@@ -659,6 +659,17 @@ jobs:
       - name: Mobile background-service contract check
         run: node scripts/check-mobile-background-service.mjs
 
+      # v2.9 续 —— 「真机脚本的解析判据」**离线自检**。
+      # 真机验证脚本要读三份 dumpsys 文本（`dumpsys window windows`／
+      # `am stack list`／`dumpsys accessibility`）⇒ ⇒ 那些判据**不需要设备**
+      # ⇒ ⇒ 就能验 ⇒ ⇒ 所以把它们抽成**纯函数**（lib/mobile-use-parsers.ps1）
+      # ⇒ ⇒ ＋ 一份**真机抓来的样本**自检 ⇒ ⇒ ⇒ CI 里没有真机也盯得住。
+      # ⚠️ 这一步只跑纯函数（`-SelfCheck` 在碰 adb **之前**就返回）⇒ ⇒ 不会去连设备。
+      # ⚠️ `shell: pwsh` —— ubuntu runner 的默认 shell 是 bash。
+      - name: Mobile use parser self-check
+        shell: pwsh
+        run: pwsh -File shadow-mobile/scripts/verify-mobile-use-on-device.ps1 -SelfCheck
+
   mobile-test:
     name: Mobile Test
     runs-on: ubuntu-latest
@@ -795,9 +806,17 @@ jobs:
     steps:
       - name: Checkout shadow
         uses: actions/checkout@v7
+        with:
+          # ⚠️ 基线 commit 的撞号集是**豁免权的出处** ⇒ ⇒ 闸要**现场从 git 历史重算**
+          # ⇒ ⇒ 必须带历史 ⇒ ⇒ fetch-depth: 0（默认 depth=1 ⇒ ⇒ 读不到基线 ⇒ ⇒
+          # ⇒ ⇒ 只能退回快照文件 ⇒ ⇒ 那条路是「回落」，不是事实本身）。
+          fetch-depth: 0
 
       - name: Gate self-test
         run: node scripts/check-ledger-codepoints.mjs --self-test
+
+      - name: Ledger codepoint drill (副本演练：绿→红→绿)
+        run: node scripts/check-ledger-codepoints.mjs --drill
 
       - name: Ledger codepoint check
         run: node scripts/check-ledger-codepoints.mjs
