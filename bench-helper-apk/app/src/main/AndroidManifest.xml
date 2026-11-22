@@ -12,5 +12,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- ONNX Runtime execution-provider probe (CPU / Vulkan / NNAPI) -->
+        <activity
+            android:name=".OrtEpProbeActivity"
+            android:exported="true"
+            android:label="ORT EP probe" />
     </application>
 </manifest>

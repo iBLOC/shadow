@@ -14,6 +14,11 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
+        // arm64 only: the armeabi-v7a slice of the ONNX Runtime AAR adds
+        // ~13 MB and some target devices only have ~300 MB free.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
     compileOptions {
@@ -39,4 +44,7 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    // ONNX Runtime Mobile: the ORT Vulkan EP is the GPU path that needs no
+    // vendored Qualcomm libraries (libvulkan.so is a system library).
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
 }
