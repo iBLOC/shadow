@@ -1,0 +1,16 @@
+# Build outputs (gradle)
+build/
+.gradle/
+local.properties
+
+# Vendored device binaries: 226 MB of MNN/QNN/Qualcomm-GPU libraries pulled off
+# a real handset. They are rebuilt by scripts/prove-android-inference-bench.ps1
+# and must never enter the repository.
+app/src/main/jniLibs/**/*.so
+
+# Benchmark model assets (MNN's own CNN zoo) - fetched, not authored.
+app/src/main/assets/mnn-benchmodels/*.mnn
+
+# The gradle wrapper jar is required by ./gradlew (the parent repo ignores
+# *.jar globally, so it needs an explicit exception here).
+!gradle/wrapper/gradle-wrapper.jar
