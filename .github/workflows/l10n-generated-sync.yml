@@ -1,0 +1,55 @@
+name: L10N Generated Sync
+
+# ⚠️ **它守的是什么** —— 移动端 l10n 的**词表 ⇄ 生成物**同步：
+#   移动端那一份 arb ＋ `flutter gen-l10n` 的产物，**现有关��闸只管桌面端**
+#   （`check-i18n-key-completeness.mjs` 自己写着「移动端……不在本闸范围」）
+#   ⇒ ⇒ 这一族在移动端**是空的**。
+#
+# ⚠️ **它挡的三种破相长得完全不一样**：
+#   ❶ 词表加了键、生成物没重生成 ⇒ ⇒ Dart 侧那个键**根本不存在**（编译红）。
+#   ❷ 生成物里有键、词表里没有 ⇒ ⇒ 那一格**永远不会被翻译** ⇒ ⇒ 中文界面
+#      显示英文（英文用户看不出来 ⇒ ⇒ 更隐蔽）。
+#   ❸ en 与 zh 两份词表对不齐 ⇒ ⇒ 缺的那个语种显示**另一种语言**。
+#
+# ⚠️ **为什么单独成文件**（与 brain-route-surface.yml 同理）：
+#   ci.yml ＋ unwired-gates.yml 都是**共享文件**（并行会话在飞）⇒ ⇒
+#   独立成文件 ⇒ ⇒ 接线面**零共享**。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  l10n-generated-sync:
+    name: L10N Generated Sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # ⚠️ 判读落盘路径（**仓外**）—— 落在仓根会污染被测面（顶层对账闸会当场判红）。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ **两步都要跑** —— 判据自检（证明这道闸**真的会红**）＋ 真判。
+      - name: 移动端 l10n 词表与生成物同步（真判）
+        run: node scripts/run-gate-once.mjs --strict scripts/check-l10n-generated-sync.mjs
+
+      - name: 移动端 l10n 词表与生成物同步（自检）
+        run: node scripts/check-l10n-generated-sync.mjs --self-test
+
+      # ⚠️ 收尾：把这一盏灯「绿得有多真」写出来（真判 N ｜ 判不了 K ｜ 红 M）。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report
