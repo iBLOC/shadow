@@ -2484,4 +2484,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get brainStartupStart => 'Start brain';
+
+  @override
+  String get modelBenchmark => 'On-device model benchmark';
+
+  @override
+  String get modelBenchmarkRun => 'Run benchmark';
+
+  @override
+  String get modelBenchmarkRunning => 'Benchmarking…';
+
+  @override
+  String get modelBenchmarkNoModels => 'No model on this device to evaluate';
+
+  @override
+  String get modelBenchmarkUnavailable =>
+      'No usable MNN runtime on this device';
+
+  @override
+  String modelBenchmarkSaved(Object path) {
+    return 'Profile saved to $path';
+  }
 }

@@ -4543,6 +4543,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start brain'**
   String get brainStartupStart;
+
+  /// No description provided for @modelBenchmark.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device model benchmark'**
+  String get modelBenchmark;
+
+  /// No description provided for @modelBenchmarkRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run benchmark'**
+  String get modelBenchmarkRun;
+
+  /// No description provided for @modelBenchmarkRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Benchmarking…'**
+  String get modelBenchmarkRunning;
+
+  /// No description provided for @modelBenchmarkNoModels.
+  ///
+  /// In en, this message translates to:
+  /// **'No model on this device to evaluate'**
+  String get modelBenchmarkNoModels;
+
+  /// No description provided for @modelBenchmarkUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No usable MNN runtime on this device'**
+  String get modelBenchmarkUnavailable;
+
+  /// No description provided for @modelBenchmarkSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile saved to {path}'**
+  String modelBenchmarkSaved(Object path);
 }
 
 class _AppLocalizationsDelegate

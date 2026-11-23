@@ -12,6 +12,7 @@ import '../services/telencephalon/telencephalon_client.dart'
     show RegisteredModel, RegisteredProvider;
 import '../theme/app_colors.dart';
 import '../widgets/glass_card.dart';
+import '../widgets/brain/model_benchmark_sheet.dart';
 import '../widgets/models/capability_labels.dart';
 import '../widgets/models/neuron_download_sheet.dart';
 
@@ -78,6 +79,26 @@ class _ModelManagementScreenState extends ConsumerState<ModelManagementScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(l10n.models),
+        actions: <Widget>[
+          // On-device model benchmark: measures the models this device already
+          // has, per backend, and writes the profile the recommender consumes.
+          IconButton(
+            icon: const Icon(Icons.speed),
+            tooltip: l10n.modelBenchmark,
+            onPressed: () {
+              showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                builder: (BuildContext sheetContext) {
+                  return const FractionallySizedBox(
+                    heightFactor: 0.75,
+                    child: ModelBenchmarkSheet(),
+                  );
+                },
+              );
+            },
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: _addSelfHosted,

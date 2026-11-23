@@ -1352,5 +1352,11 @@
   "brainStartupStoppedHint": "You stopped the brain earlier - press Start to bring it back.",
   "brainStartupHint": "The first start takes a few seconds - pages wait instead of erroring.",
   "brainStartupRetry": "Retry",
-  "brainStartupStart": "Start brain"
+  "brainStartupStart": "Start brain",
+  "modelBenchmark": "On-device model benchmark",
+  "modelBenchmarkRun": "Run benchmark",
+  "modelBenchmarkRunning": "Benchmarking…",
+  "modelBenchmarkNoModels": "No model on this device to evaluate",
+  "modelBenchmarkUnavailable": "No usable MNN runtime on this device",
+  "modelBenchmarkSaved": "Profile saved to {path}"
 }

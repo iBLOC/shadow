@@ -2403,4 +2403,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get brainStartupStart => '启动大脑';
+
+  @override
+  String get modelBenchmark => '本机模型评估';
+
+  @override
+  String get modelBenchmarkRun => '开始评估';
+
+  @override
+  String get modelBenchmarkRunning => '评估中…';
+
+  @override
+  String get modelBenchmarkNoModels => '本机还没有可评估的模型';
+
+  @override
+  String get modelBenchmarkUnavailable => '本机没有可用的 MNN 运行时';
+
+  @override
+  String modelBenchmarkSaved(Object path) {
+    return '画像已保存到 $path';
+  }
 }
