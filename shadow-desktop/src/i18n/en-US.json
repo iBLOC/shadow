@@ -753,7 +753,9 @@
     "channel": {
       "keyword": "Keyword channel (BM25)",
       "vector": "Vector channel (cosine)"
-    }
+    },
+    "preview": "Preview",
+    "previewFailed": "Cannot preview this file"
   },
   "services": {
     "title": "Telencephalon & Lobes",
@@ -1852,5 +1854,15 @@
     "openTitle": "Opened previews",
     "empty": "No preview opened yet",
     "close": "Close"
+  },
+  "video": {
+    "loading": "Loading video…",
+    "inline": "Generated video (playable)",
+    "unavailable": "The video can't be played",
+    "noSource": "There is no playable source"
+  },
+  "brainStartup": {
+    "starting": "Starting the brain...",
+    "hint": "The endbrain face comes up in the background - pages wait instead of erroring."
   }
 }

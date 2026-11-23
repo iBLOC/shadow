@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
+import { Loader2 } from 'lucide-react';
 import { isTauri } from '../lib/platform';
 import { useTelencephalonStore } from '../stores/telencephalonStore';
 // ⚠️⚠️ **「有没有配好模型」这个判定现在只有一份实现。**
@@ -32,6 +34,28 @@ import {
 
 // Paths that should be accessible even without models
 const MODEL_SETUP_PATHS = ['/models', '/models/download', '/providers', '/setup'];
+
+/**
+ * ⚠️ **等大脑就绪的「有界重试」**（2026-11-23 用户逐字：「大脑启动的 loading
+ * 应该覆盖每一个页面，在大脑启动前所有页面的接口请求都会报错，用户体验很差，
+ * 为应用增加一个加载过程直到大脑启动」）。
+ *
+ * ## 为什么第一发探活会落空
+ *
+ * 桌面端的内嵌大脑**是在 Rust 里 spawn 出来的**
+ * （`src-tauri/src/lib.rs`：`tauri::async_runtime::spawn(async move {
+ * telencephalon_http::serve(...).await; })`）⇒ ⇒ **端脑面还没绑定端口时，
+ * 前端已经在发请求了** ⇒ ⇒ 第一发探活必然落空 ⇒ ⇒ 只探一次 ⇒ ⇒ 判成
+ * 「连不上」⇒ ⇒ 页面全在报错。
+ *
+ * ## 为什么必须有上界
+ *
+ * 「问不到」**不是**「永远起不来」⇒ ⇒ 无限重试 ⇒ ⇒ 用户被永远锁在加载页
+ * ⇒ ⇒ 那是另一种骗人（把「起不来」画成「还在启动」）。⇒ ⇒ 到点就放行，
+ * 让各页自己报真话（侧栏指示器会画「未连接」）。
+ */
+const BRAIN_READY_TIMEOUT_MS = 10_000;
+const BRAIN_PROBE_INTERVAL_MS = 1_000;
 
 interface AppInitializerProps {
   children?: React.ReactNode;
@@ -117,37 +141,81 @@ async function hasConfiguredModelsWeb(): Promise<ModelConfigState> {
 }
 
 export function AppInitializer({ children }: AppInitializerProps) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const [isChecking, setIsChecking] = useState(true);
+  // ⚠️ **大脑就绪没？** —— 这一格管的是**页面能不能被渲染**。
+  const [brainReady, setBrainReady] = useState(false);
+
+  // ⚠️ **等大脑就绪**（2026-11-23）—— 这一道门**盖住每一个页面**
+  // ⇒ ⇒ 大脑没起来之前，页面那些接口请求**压根没发出去**
+  // ⇒ ⇒ 而不是「发了再失败」（那才是用户说的「体验很差」）。
+  useEffect(() => {
+    let cancelled = false;
+    const deadline = Date.now() + BRAIN_READY_TIMEOUT_MS;
+    const waitForBrain = async () => {
+      while (!cancelled) {
+        try {
+          await useTelencephalonStore.getState().refreshStatus();
+        } catch {
+          // ⚠️ **不许空 catch** —— store 自己把错误记进 state（不吞）。
+        }
+        if (useTelencephalonStore.getState().status === 'running') {
+          setBrainReady(true);
+          return;
+        }
+        // ⚠️ **必须有上界** —— 起不来就把用户永远锁在加载页 ⇒ ⇒
+        // 那是另一种骗人。放行，让各页自己报真话。
+        if (Date.now() >= deadline) {
+          setBrainReady(true);
+          return;
+        }
+        await new Promise((resolve) => setTimeout(resolve, BRAIN_PROBE_INTERVAL_MS));
+      }
+    };
+    void waitForBrain();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
+    // ⚠️ **启动即探活** —— 全仓原来只有 SettingsPage 一个调用点：
+    // 用户不开设置页，status 就永远停在初始 'stopped' ⇒ 侧栏画「未连接」、
+    // MCP 页画「请先启动端脑内核」，而大脑明明在跑（ hippocampus 面能
+    // 200 就是证明）。探活失败会如实落 'unreachable'，不吞。
+    // 每次路由变化顺路刷一次（一发 HTTP，换全应用的新鲜状态）。
+    void useTelencephalonStore.getState().refreshStatus();
+  }, [location.pathname]);
+
+  useEffect(() => {
+    // ① **本地那一格**：设置向导做完了没 —— **不需要大脑**
+    // ⇒ ⇒ 不等大脑（第一次装机时大脑可能还没起来，而用户该去的是向导）。
+    const setupComplete = localStorage.getItem('shadow_setup_complete');
+    if (!setupComplete) {
+      navigate('/setup', { replace: true });
+      setIsChecking(false);
+      return;
+    }
+
+    // ② **模型配置那一格** —— **要问大脑** ⇒ ⇒ 等大脑就绪再问。
+    // ⚠️ 顺序反了 ⇒ ⇒ 问到一个还没起来的脑 ⇒ ⇒ 判成「问不到」
+    // ⇒ ⇒ 永远不踢去向导 ⇒ ⇒ 用户明明没配模型却没人提醒。
+    if (!brainReady) return;
+
+    // Allow access to model setup paths without checking
+    if (MODEL_SETUP_PATHS.some(p => location.pathname.startsWith(p))) {
+      setIsChecking(false);
+      return;
+    }
+
+    if (location.pathname === '/onboarding') {
+      setIsChecking(false);
+      return;
+    }
+
     const init = async () => {
-      // ⚠️ **启动即探活** —— 全仓原来只有 SettingsPage 一个调用点：
-      // 用户不开设置页，status 就永远停在初始 'stopped' ⇒ 侧栏画「未连接」、
-      // MCP 页画「请先启动端脑内核」，而大脑明明在跑（ hippocampus 面能
-      // 200 就是证明）。探活失败会如实落 'unreachable'，不吞。
-      // 每次路由变化顺路刷一次（一发 HTTP，换全应用的新鲜状态）。
-      void useTelencephalonStore.getState().refreshStatus();
-
-      const setupComplete = localStorage.getItem('shadow_setup_complete');
-      if (!setupComplete) {
-        navigate('/setup', { replace: true });
-        setIsChecking(false);
-        return;
-      }
-
-      // Allow access to model setup paths without checking
-      if (MODEL_SETUP_PATHS.some(p => location.pathname.startsWith(p))) {
-        setIsChecking(false);
-        return;
-      }
-
-      if (location.pathname === '/onboarding') {
-        setIsChecking(false);
-        return;
-      }
-
       try {
         const state = await (isTauri() ? hasConfiguredModelsTauri() : hasConfiguredModelsWeb());
         // ⚠️ **只有「确认没配」才把用户踢去向导。**
@@ -166,12 +234,27 @@ export function AppInitializer({ children }: AppInitializerProps) {
     };
 
     void init();
-  }, [location.pathname, navigate]);
+  }, [location.pathname, navigate, brainReady]);
 
-  if (isChecking) {
+  // ⚠️ **两道门** —— 大脑就绪 ＋ 模型配置检查。
+  // ⇒ ⇒ 大脑没起来之前，**页面根本不渲染** ⇒ ⇒ 那些接口请求
+  // **压根没发出去**（不是「发了再失败、再遮住」⇒ ⇒ 那还是骗人）。
+  if (!brainReady || isChecking) {
     return (
       <div className="flex h-screen items-center justify-center bg-background">
-        <div className="text-sm text-muted-foreground">检查模型配置中…</div>
+        <div className="flex flex-col items-center gap-3 text-sm text-muted-foreground">
+          {!brainReady ? (
+            <>
+              <Loader2 className="h-5 w-5 animate-spin" />
+              <span>{t('brainStartup.starting')}</span>
+              <span className="max-w-md text-center text-xs opacity-70">
+                {t('brainStartup.hint')}
+              </span>
+            </>
+          ) : (
+            <span>{t('modelSetup.checkingConfig')}</span>
+          )}
+        </div>
       </div>
     );
   }

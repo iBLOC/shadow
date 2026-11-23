@@ -2452,4 +2452,36 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get imageActionNoImage =>
       'That image can no longer be read (it may have been cleaned up)';
+
+  @override
+  String get libraryPlayVideo => 'Play video';
+
+  @override
+  String get brainStartupStarting => 'Starting the brain...';
+
+  @override
+  String get brainStartupStopping => 'Stopping the brain...';
+
+  @override
+  String get brainStartupFailed => 'The brain didn\'t start';
+
+  @override
+  String get brainStartupUnknownError => 'No reason reported (check the logs)';
+
+  @override
+  String get brainStartupStopped => 'The brain is stopped';
+
+  @override
+  String get brainStartupStoppedHint =>
+      'You stopped the brain earlier - press Start to bring it back.';
+
+  @override
+  String get brainStartupHint =>
+      'The first start takes a few seconds - pages wait instead of erroring.';
+
+  @override
+  String get brainStartupRetry => 'Retry';
+
+  @override
+  String get brainStartupStart => 'Start brain';
 }

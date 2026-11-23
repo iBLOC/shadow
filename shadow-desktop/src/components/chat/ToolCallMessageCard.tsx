@@ -1,6 +1,7 @@
 import { ToolPartRouter } from './ToolPartRouter';
 import { A2uiToolSurface, a2uiEvents, a2uiReport } from './A2uiToolSurface';
-import { imageAttachmentsOf } from '../../lib/clientTools';
+import { imageAttachmentsOf, videoAttachmentOf } from '../../lib/clientTools';
+import { VideoAttachment } from './VideoAttachment';
 import type { ToolField } from './ClientToolForm';
 import type { ToolUIPart } from './toolPartTypes';
 import type { ToolCallMessage } from '../../types';
@@ -88,11 +89,19 @@ export function ToolCallMessageCard({
   // （几百 KB 的字节甩在用户脸上 = 一坨协议字节）。
   const images = imageAttachmentsOf(call.result);
 
-  // ⚠️ **结果卡片只显示 `report` 那一句** —— 事件／图片那几半**已经画出来**了；
+  // ⚠️ **视频内联** —— `generate_video` 的结果里带了视频（归档引用或直链）
+  // ⇒ ⇒ 同样画在**这条消息里**（用户往回翻还能看见）⇒ ⇒ 与图片同一路。
+  // ⚠️ 以前桌面端**一个 `<video>` 都没有** ⇒ ⇒ 视频生成了、归档了，
+  // 对话里却**没有任何能看的东西** ⇒ ⇒ 用户只能去资料库翻。
+  const video = videoAttachmentOf(call.result);
+
+  // ⚠️ **结果卡片只显示 `report` 那一句** —— 事件／图片／视频那几半**已经画出来**了；
   // 再把原始 JSON 一并甩出来 ⇒ 用户看到的是一坨协议字节（而不是人话）。
   const report = a2uiReport(call.result);
   const displayOutput =
-    (inlineEvents || images.length > 0) && report ? { value: report } : undefined;
+    (inlineEvents || images.length > 0 || video) && report
+      ? { value: report }
+      : undefined;
 
   return (
     <div className="flex flex-col gap-1">
@@ -107,6 +116,15 @@ export function ToolCallMessageCard({
               className="max-h-96 w-auto max-w-full rounded-md border border-border"
             />
           ))}
+        </div>
+      ) : null}
+      {video ? (
+        <div className="flex flex-col gap-2" data-testid="tool-call-video">
+          <VideoAttachment
+            artifactId={video.artifactId}
+            url={video.url}
+            testId="tool-call-video"
+          />
         </div>
       ) : null}
       <ToolPartRouter

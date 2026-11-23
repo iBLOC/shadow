@@ -1342,5 +1342,15 @@
       "reason": { "type": "String" }
     }
   },
-  "imageActionNoImage": "That image can no longer be read (it may have been cleaned up)"
+  "imageActionNoImage": "That image can no longer be read (it may have been cleaned up)",
+  "libraryPlayVideo": "Play video",
+  "brainStartupStarting": "Starting the brain...",
+  "brainStartupStopping": "Stopping the brain...",
+  "brainStartupFailed": "The brain didn't start",
+  "brainStartupUnknownError": "No reason reported (check the logs)",
+  "brainStartupStopped": "The brain is stopped",
+  "brainStartupStoppedHint": "You stopped the brain earlier - press Start to bring it back.",
+  "brainStartupHint": "The first start takes a few seconds - pages wait instead of erroring.",
+  "brainStartupRetry": "Retry",
+  "brainStartupStart": "Start brain"
 }

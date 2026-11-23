@@ -4483,6 +4483,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That image can no longer be read (it may have been cleaned up)'**
   String get imageActionNoImage;
+
+  /// No description provided for @libraryPlayVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Play video'**
+  String get libraryPlayVideo;
+
+  /// No description provided for @brainStartupStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting the brain...'**
+  String get brainStartupStarting;
+
+  /// No description provided for @brainStartupStopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping the brain...'**
+  String get brainStartupStopping;
+
+  /// No description provided for @brainStartupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The brain didn\'t start'**
+  String get brainStartupFailed;
+
+  /// No description provided for @brainStartupUnknownError.
+  ///
+  /// In en, this message translates to:
+  /// **'No reason reported (check the logs)'**
+  String get brainStartupUnknownError;
+
+  /// No description provided for @brainStartupStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'The brain is stopped'**
+  String get brainStartupStopped;
+
+  /// No description provided for @brainStartupStoppedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You stopped the brain earlier - press Start to bring it back.'**
+  String get brainStartupStoppedHint;
+
+  /// No description provided for @brainStartupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The first start takes a few seconds - pages wait instead of erroring.'**
+  String get brainStartupHint;
+
+  /// No description provided for @brainStartupRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get brainStartupRetry;
+
+  /// No description provided for @brainStartupStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start brain'**
+  String get brainStartupStart;
 }
 
 class _AppLocalizationsDelegate

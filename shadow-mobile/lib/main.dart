@@ -13,6 +13,7 @@ import 'theme/glass_theme.dart';
 import 'theme/shad_scheme.g.dart';
 import 'services/app_config_service.dart';
 import 'services/background/background_run_provider.dart';
+import 'widgets/brain/brain_startup_gate.dart';
 import 'widgets/config_save_error_banner.dart';
 import 'widgets/tts_error_banner.dart';
 import 'services/encephalon/encephalon_mobile_provider.dart';
@@ -175,7 +176,17 @@ class ShadowApp extends ConsumerWidget {
               // ⚠️ **「没出声」横幅也挂在根部** —— 出声失败发生在哪个页面
               // 都不该被吞掉（对话页 / 本地会话页 / 能力页都能触发）。
               const TtsErrorBanner(),
-              Expanded(child: child ?? const SizedBox.shrink()),
+              // ⚠️ **大脑就绪门**（2026-11-23）—— 挂在 **App 根部**
+              // ⇒ ⇒ **每一个页面**都被它罩住（不是只罩对话页）。
+              // ⚠️ **它不是「盖住」，是「换掉」** —— 大脑就绪之前
+              // 页面**根本没被构建** ⇒ ⇒ 那些页面的接口请求
+              // **压根没发出去**（盖住的话请求照样发 ⇒ ⇒ 失败照样发生，
+              // 只是不许你看 ⇒ ⇒ 那是骗人的）。
+              Expanded(
+                child: BrainStartupGate(
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              ),
             ],
           ),
         );

@@ -169,6 +169,46 @@ export function imageAttachmentsOf(result: unknown): GeneratedImageAttachment[] 
 }
 
 /**
+ * 工具结果里的**一段视频**（`{ video: { url?, artifactId?, status? } }`）。
+ *
+ * ⚠️ **shape 是两端共用的契约**（桌面 `ToolCallMessageCard` 与移动端
+ * `tool_call_card` 都吃它）⇒ ⇒ 改这里必须连移动端一起改
+ * （移动端那份叫 `videoSourceOfToolResult`，在
+ * `shadow-mobile/lib/widgets/chat/media_preview.dart`）。
+ *
+ * ⚠️ **归档优先**（`artifactId` 优先于 `url`）：`generate_video` 的 CDN
+ * 链接**有时效** ⇒ ⇒ 归档过就走归档那一份（字节在文档面，永不过期）
+ * ⇒ ⇒ 没归档才退回 `url`（**如实**：哪天过期就播不了）。
+ *
+ * ⚠️ **processing 形状不给块**（`{ task_id, status: 'processing' }`）
+ * ⇒ ⇒ 返回 null ⇒ ⇒ 界面**不给可点的块**（点不开的块比没有块更糟）。
+ */
+export interface GeneratedVideoAttachment {
+  /** 归档那一份的文档 id（**优先** —— 永不过期）。 */
+  artifactId?: string;
+  /** 上游 CDN 直链（**有时效**）—— 没归档时的退路。 */
+  url?: string;
+}
+
+/**
+ * 从工具执行结果里抽**一段视频**。
+ *
+ * ⚠️ 认不出 / 还在生成 ⇒ ⇒ **null**（不画一块点不开的东西）。
+ */
+export function videoAttachmentOf(result: unknown): GeneratedVideoAttachment | null {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return null;
+  const video = (result as { video?: unknown }).video;
+  if (!video || typeof video !== 'object' || Array.isArray(video)) return null;
+  const artifactRaw = (video as { artifactId?: unknown }).artifactId;
+  const artifactId =
+    typeof artifactRaw === 'string' && artifactRaw !== '' ? artifactRaw : undefined;
+  const urlRaw = (video as { url?: unknown }).url;
+  const url = typeof urlRaw === 'string' && urlRaw !== '' ? urlRaw : undefined;
+  if (!artifactId && !url) return null;
+  return { ...(artifactId ? { artifactId } : {}), ...(url ? { url } : {}) };
+}
+
+/**
  * 端脑 `tool_call.args` 的线上形态有**两种**，必须都认：
  * - **字符串**（JSON 文本）—— 端脑的 `TelencephalonStreamEvent::ToolCall`
  *   里 `args: String`，serde 序列化出来就是一段 JSON 文本；

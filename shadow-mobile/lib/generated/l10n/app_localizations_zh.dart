@@ -2373,4 +2373,34 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get imageActionNoImage => '这张图已经读不到了（可能已被系统清理）';
+
+  @override
+  String get libraryPlayVideo => '播放视频';
+
+  @override
+  String get brainStartupStarting => '大脑启动中...';
+
+  @override
+  String get brainStartupStopping => '大脑正在停止...';
+
+  @override
+  String get brainStartupFailed => '大脑起不来';
+
+  @override
+  String get brainStartupUnknownError => '没有拿到原因（看日志）';
+
+  @override
+  String get brainStartupStopped => '大脑已停止';
+
+  @override
+  String get brainStartupStoppedHint => '你之前喊停过大脑 —— 点「启动大脑」它就回来。';
+
+  @override
+  String get brainStartupHint => '第一次启动要十几秒 —— 这期间页面不请求大脑（不报错，只等）。';
+
+  @override
+  String get brainStartupRetry => '重试';
+
+  @override
+  String get brainStartupStart => '启动大脑';
 }

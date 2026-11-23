@@ -1306,5 +1306,15 @@
       "reason": { "type": "String" }
     }
   },
-  "imageActionNoImage": "这张图已经读不到了（可能已被系统清理）"
+  "imageActionNoImage": "这张图已经读不到了（可能已被系统清理）",
+  "libraryPlayVideo": "播放视频",
+  "brainStartupStarting": "大脑启动中...",
+  "brainStartupStopping": "大脑正在停止...",
+  "brainStartupFailed": "大脑起不来",
+  "brainStartupUnknownError": "没有拿到原因（看日志）",
+  "brainStartupStopped": "大脑已停止",
+  "brainStartupStoppedHint": "你之前喊停过大脑 —— 点「启动大脑」它就回来。",
+  "brainStartupHint": "第一次启动要十几秒 —— 这期间页面不请求大脑（不报错，只等）。",
+  "brainStartupRetry": "重试",
+  "brainStartupStart": "启动大脑"
 }

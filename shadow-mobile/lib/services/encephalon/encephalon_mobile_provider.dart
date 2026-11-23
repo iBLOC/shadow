@@ -26,11 +26,25 @@ class EncephalonMobileState {
   final int? agentPort;
   final String? errorMessage;
 
+  /// **用户主动停过大脑**（持久偏好，见 `AppConfigService().brainStoppedByUser`）。
+  ///
+  /// ⚠️ **为什么它必须在状态里**（2026-11-23）—— 「大脑就绪门」要分清
+  /// 两种**看起来一样**的 `stopped`：
+  /// · **还没开始启动**（App 刚起来，`_init()` 还没跑完）⇒ ⇒ 该**转圈**
+  ///   （用户看到「正在启动」）；
+  /// · **用户喊停过** ⇒ ⇒ 该说「**大脑已停止**」并给一个「启动大脑」按钮
+  ///   ⇒ ⇒ **不许**一直转圈（转圈＝假装还在启动 ⇒ ⇒ 骗人）。
+  ///
+  /// 没有这一格 ⇒ ⇒ 门分不清 ⇒ ⇒ 两种都画成转圈 ⇒ ⇒ 用户喊停之后
+  /// 整个 App 卡在「启动中」⇒ ⇒ **界面在骗人**。
+  final bool stoppedByUser;
+
   const EncephalonMobileState({
     this.status = EncephalonMobileStatus.stopped,
     this.port,
     this.agentPort,
     this.errorMessage,
+    this.stoppedByUser = false,
   });
 
   EncephalonMobileState copyWith({
@@ -38,12 +52,14 @@ class EncephalonMobileState {
     int? port,
     int? agentPort,
     String? errorMessage,
+    bool? stoppedByUser,
   }) {
     return EncephalonMobileState(
       status: status ?? this.status,
       port: port ?? this.port,
       agentPort: agentPort ?? this.agentPort,
       errorMessage: errorMessage,
+      stoppedByUser: stoppedByUser ?? this.stoppedByUser,
     );
   }
 }
@@ -132,6 +148,9 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
     // onDetachedFromEngine ⇒ 新 isolate ⇒ main() 重跑 ⇒ 15.4 秒后大脑自己起来）。
     // ⇒ 「用户喊停必须赢」⇒ 赢到底 ⇒ 跨 isolate 也要赢。
     _stoppedByUser = AppConfigService().brainStoppedByUser;
+    // ⚠️ **同一个标记也要进状态里** —— 「大脑就绪门」要靠它分清
+    // 「还没开始启动」（该转圈）与「用户喊停过」（该说已停止并给按钮）。
+    state = state.copyWith(stoppedByUser: _stoppedByUser);
     // 把「等大脑就绪」的门挂到端脑 client 上。
     //
     // 嵌入式大脑启动要几秒，这期间端脑 client 还指着没人监听的默认端口
@@ -320,6 +339,9 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
   /// 之后端脑请求又可以自动等它就绪了。
   Future<bool> start() async {
     _stoppedByUser = false;
+    // ⚠️ 状态里那一格也要跟着清 —— 否则门还停在「已停止」，
+    // 用户点了「启动大脑」却还停在那一屏 ⇒ ⇒ **点了没反应**。
+    state = state.copyWith(stoppedByUser: false);
     // ⚠️ **落盘不许挡用户的路**：用户点了「启动大脑」⇒ ⇒ 大脑必须**立刻**开始起
     //    ⇒ ⇒ 落盘是**记账**，不是前置条件 ⇒ ⇒ 慢盘/通道卡住都不能挡住他。
     //    ⇒ ⇒ 只排队、不 await（理由见 [_persistBrainStoppedByUser]）。
@@ -651,7 +673,10 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
       return true;
     }
 
-    state = state.copyWith(status: EncephalonMobileStatus.stopping);
+    state = state.copyWith(
+      status: EncephalonMobileStatus.stopping,
+      stoppedByUser: true,
+    );
     // 用户主动停的 —— 记一笔，免得「等大脑就绪」的门把它偷偷拉回来。
     _stoppedByUser = true;
     // ⚠️ **落盘**：「用户喊停」是**持久偏好** ⇒ 跨 isolate 也要赢
@@ -662,7 +687,10 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
 
     try {
       await _service.stop();
-      state = const EncephalonMobileState();
+      // ⚠️ **「用户喊停」这一格不许被重置掉** —— 重置成「没喊停」
+      // ⇒ ⇒ 门会把「已停止」画成「启动中」⇒ ⇒ 用户看到 App 永远在转圈
+      // ⇒ ⇒ **界面在骗人**（而真相是用户自己喊的停）。
+      state = const EncephalonMobileState(stoppedByUser: true);
       _log.info('嵌入式大脑已停止');
       _restoreExternalEndpoint();
       return true;

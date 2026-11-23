@@ -112,6 +112,61 @@ describe('ResourcesPage —— 读不到与没有必须分开', () => {
   });
 });
 
+describe('ResourcesPage —— 文件库里的视频能播', () => {
+  /** 一条**视频**资源（mime 决定走视频那一路）。 */
+  const videoDoc = {
+    ...doc,
+    id: 'v1',
+    name: 'clip.mp4',
+    mime: 'video/mp4',
+    size: 2048,
+  };
+
+  it('视频条目 ⇒ 有「看」的入口 ⇒ 点开真的出播放器（以前只有改名/下载/删除）', async () => {
+    client.list.mockResolvedValue([videoDoc]);
+    client.download.mockResolvedValue({
+      name: 'clip.mp4',
+      mime: 'video/mp4',
+      bytes: new Uint8Array([1, 2, 3]),
+    });
+    render(<ResourcesPage />);
+    await screen.findByTestId('resource-row-v1');
+
+    // ⚠️ 字节**按文档 id 取**（不是按直链）—— 归档那份在文档面。
+    fireEvent.click(screen.getByTestId('resource-preview-v1'));
+
+    await waitFor(() => expect(client.download).toHaveBeenCalledWith('v1'));
+    const player = await screen.findByTestId('resource-preview-video-v1-player');
+    expect(player.tagName.toLowerCase()).toBe('video');
+    expect(player).toHaveAttribute('controls');
+  });
+
+  it('⚠️ 取不回字节 ⇒ **原话说出来**（不是一块永远黑着的框）', async () => {
+    client.list.mockResolvedValue([videoDoc]);
+    client.download.mockRejectedValue(
+      new Error('HTTP 404: this document was indexed by metadata only'),
+    );
+    render(<ResourcesPage />);
+    await screen.findByTestId('resource-row-v1');
+
+    fireEvent.click(screen.getByTestId('resource-preview-v1'));
+
+    const failed = await screen.findByTestId('resource-preview-video-v1-failed');
+    expect(failed).toHaveTextContent('404');
+    expect(
+      screen.queryByTestId('resource-preview-video-v1-player'),
+      '取不回 ⇒ 不许留一个黑框假装在播',
+    ).toBeNull();
+  });
+
+  it('非视频非图片（普通文件）⇒ **不给「看」**（没有可看的东西）', async () => {
+    client.list.mockResolvedValue([doc]);
+    render(<ResourcesPage />);
+    await screen.findByTestId('resource-row-d1');
+    expect(screen.queryByTestId('resource-preview-d1')).toBeNull();
+  });
+});
+
 describe('ResourcesPage —— 上传', () => {
   it('选文件 ⇒ 传的是**裸字节**（名字/类型都对），传完刷新列表', async () => {
     client.list.mockResolvedValue([doc]);

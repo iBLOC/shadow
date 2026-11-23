@@ -31,7 +31,9 @@ import { useTranslation } from 'react-i18next';
 import {
   Download,
   FileText,
+  Image as ImageIcon,
   Pencil,
+  Play,
   Search,
   Trash2,
   Upload,
@@ -40,6 +42,7 @@ import { format } from 'date-fns';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { EmptyState } from '../components/ui/empty-state';
+import { VideoAttachment } from '../components/chat/VideoAttachment';
 import {
   documentsClient,
   type ResourceDocument,
@@ -118,6 +121,8 @@ export function ResourcesPage() {
   const [busy, setBusy] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
+  /** 正在**看**的那一条（视频／图片 ⇒ 内联播放／显示）。null ＝ 没在看。 */
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   /** 把一个异常变成一句人话。 */
@@ -501,6 +506,29 @@ export function ResourcesPage() {
                     </>
                   ) : (
                     <>
+                      {/* ⚠️ **「看」**（2026-11-23）—— 这一栏以前**只有
+                          改名／下载／删除** ⇒ ⇒ 文件库里的视频**点不开**
+                          ⇒ ⇒ 「文件库中无法播放视频」的桌面端那一半。
+                          视频 ⇒ ⇒ 内联播；图片 ⇒ ⇒ 内联显示。 */}
+                      {doc.mime?.startsWith('video/') ||
+                      doc.mime?.startsWith('image/') ? (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          disabled={busy}
+                          aria-label={t('resources.preview')}
+                          onClick={() =>
+                            setPreviewId((cur) => (cur === doc.id ? null : doc.id))
+                          }
+                          data-testid={`resource-preview-${doc.id}`}
+                        >
+                          {doc.mime?.startsWith('video/') ? (
+                            <Play size={14} />
+                          ) : (
+                            <ImageIcon size={14} />
+                          )}
+                        </Button>
+                      ) : null}
                       <Button
                         size="icon"
                         variant="ghost"
@@ -538,10 +566,82 @@ export function ResourcesPage() {
                   )}
                 </div>
               </div>
+              {/* ⚠️ **在看的那一条** ⇒ ⇒ 内联播放／显示（不跳页）。 */}
+              {previewId === doc.id && doc.mime?.startsWith('video/') ? (
+                <div className="mt-3" data-testid={`resource-preview-panel-${doc.id}`}>
+                  <VideoAttachment
+                    artifactId={doc.id}
+                    testId={`resource-preview-video-${doc.id}`}
+                  />
+                </div>
+              ) : null}
+              {previewId === doc.id && doc.mime?.startsWith('image/') ? (
+                <div className="mt-3" data-testid={`resource-preview-panel-${doc.id}`}>
+                  <ResourceImagePreview doc={doc} />
+                </div>
+              ) : null}
             </div>
           ))}
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * **一张资源图片**（内联显示）—— 字节取自文档面（裸字节通道）。
+ *
+ * ⚠️ **取不回 ⇒ 原话说出来**（不画一张破图占位 —— 失败长得像成功）。
+ */
+function ResourceImagePreview({ doc }: { doc: ResourceDocument }) {
+  const { t } = useTranslation();
+  const [state, setState] = useState<
+    { kind: 'loading' } | { kind: 'ready'; url: string } | { kind: 'failed'; reason: string }
+  >({ kind: 'loading' });
+
+  useEffect(() => {
+    let cancelled = false;
+    let objectUrl: string | undefined;
+    documentsClient
+      .download(doc.id)
+      .then((content) => {
+        if (cancelled) return;
+        const blob = new Blob([content.bytes as unknown as BlobPart], {
+          type: content.mime,
+        });
+        objectUrl = URL.createObjectURL(blob);
+        setState({ kind: 'ready', url: objectUrl });
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        setState({
+          kind: 'failed',
+          reason: e instanceof Error ? e.message : String(e),
+        });
+      });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [doc.id]);
+
+  if (state.kind === 'failed') {
+    return (
+      <p className="text-sm text-destructive" role="alert">
+        {t('resources.previewFailed')}
+        {state.reason ? `：${state.reason}` : ''}
+      </p>
+    );
+  }
+  if (state.kind === 'loading') {
+    return <p className="text-sm text-muted-foreground">{t('video.loading')}</p>;
+  }
+  return (
+    <img
+      src={state.url}
+      alt={doc.name}
+      className="max-h-96 w-auto max-w-full rounded-md border border-border"
+      data-testid={`resource-preview-image-${doc.id}`}
+    />
   );
 }

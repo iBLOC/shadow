@@ -23,7 +23,7 @@
  * ③ **本地模型那一发打的是 neuron 面**（不是端脑面）。
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 
 const navigateMock = vi.fn();
 
@@ -52,6 +52,54 @@ vi.mock('../../lib/telencephalonClient', () => ({
     // ⇒ TypeError 被 catch 吞掉 ⇒ 一发都没发出去 ⇒ 断言全红。
     readHeaders: async () => ({}),
   },
+}));
+
+// ⚠️ **大脑就绪门要探活**（2026-11-23）—— store 得有替身。
+//
+// ⚠️⚠️ **不装替身会怎样**：真 store 的 `refreshStatus` 会去**打真端脑**
+// ⇒ ⇒ 测试环境里那叫「连不上」⇒ ⇒ 门一直挡着 ⇒ ⇒ 下面那些
+// 「配没配好模型」的判据**永远等不到 child** ⇒ ⇒ 全红（而那不是缺陷，
+// 是我没给替身 ⇒ ⇒ **失败长得像实现坏了**）。
+const brain = vi.hoisted(() => ({
+  status: 'running' as
+    | 'stopped'
+    | 'starting'
+    | 'running'
+    | 'stopping'
+    | 'unreachable'
+    | 'error',
+  probes: 0,
+  /** 'manual' ⇒ 探活挂住，等测试自己放行；'auto' ⇒ 立刻有答案。 */
+  mode: 'auto' as 'manual' | 'auto',
+  autoStatus: 'running' as 'running' | 'unreachable',
+  /** ⚠️ **挂着的探活**（不是「一个」）—— 路由变化那条 effect 也会探一次
+   * ⇒ ⇒ 只放行「最后一个」⇒ ⇒ 前一个永远挂着 ⇒ ⇒ 门永远不放行
+   * ⇒ ⇒ **失败长得像功能坏了**（实测：probes=2 ⇒ 卡死）。 */
+  releases: [] as Array<() => void>,
+}));
+
+vi.mock('../../stores/telencephalonStore', () => ({
+  useTelencephalonStore: Object.assign(
+    (sel: (s: unknown) => unknown) => sel({ status: brain.status }),
+    {
+      getState: () => ({
+        status: brain.status,
+        error: null,
+        refreshStatus: async () => {
+          brain.probes += 1;
+          if (brain.mode === 'auto') {
+            brain.status = brain.autoStatus;
+            return;
+          }
+          await new Promise<void>((resolve) => {
+            brain.releases.push(resolve);
+          });
+          brain.status = brain.autoStatus;
+        },
+      }),
+    },
+  ),
+  useTelencephalonConnected: () => brain.status === 'running',
 }));
 
 import { AppInitializer } from '../AppInitializer';
@@ -174,5 +222,78 @@ describe('AppInitializer —— 「有没有配好模型」', () => {
     renderInit();
     await settled();
     expect(navigateMock).not.toHaveBeenCalledWith('/onboarding', { replace: true });
+  });
+});
+
+/**
+ * **大脑就绪门**（2026-11-23 用户逐字：「大脑启动的 loading 应该覆盖每一个
+ * 页面，在大脑启动前所有页面的接口请求都会报错，用户体验很差，为应用增加
+ * 一个加载过程直到大脑启动」）。
+ *
+ * 钉三格：
+ * ❶ 大脑没起来 ⇒ **页面不渲染**（⇒ 请求压根没发出去 ⇒ 不是「发了再遮住」）；
+ * ❷ 大脑起来 ⇒ 放行；
+ * ❸ 探活一直不通 ⇒ **有上界** ⇒ 最终放行（不把用户永远锁在加载页）。
+ */
+describe('AppInitializer —— 大脑就绪门（盖住每一个页面）', () => {
+  beforeEach(() => {
+    brain.status = 'starting';
+    brain.probes = 0;
+    brain.mode = 'auto';
+    brain.autoStatus = 'running';
+    brain.releases = [];
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** 放行**所有**挂着的探活** —— 见 brain.releases 那条注释。 */
+  function releaseProbes() {
+    const pending = brain.releases.splice(0);
+    pending.forEach((resolve) => resolve());
+  }
+
+  it('❶ 大脑没起来 ⇒ **页面不渲染** ＋ 加载文案在场', () => {
+    // ⚠️ **承重那一格** —— 页面没进 DOM ⇒ ⇒ 它的接口请求压根没发出去
+    // （不是「发了再失败、再遮住」⇒ ⇒ 那还是骗人）。
+    brain.mode = 'manual';
+    renderInit();
+    expect(screen.queryByTestId('child')).toBeNull();
+    expect(screen.getByText('brainStartup.starting')).toBeInTheDocument();
+  });
+
+  it('❷ 大脑起来 ⇒ 放行（页面这时才渲染）', async () => {
+    brain.mode = 'manual';
+    renderInit();
+    expect(screen.queryByTestId('child')).toBeNull();
+
+    // 放行探活 ⇒ ⇒ 大脑就绪。
+    // ⚠️ **必须包在 act 里** —— 状态更新在 act 之外 ⇒ ⇒ React 不落盘
+    // ⇒ ⇒ 断言会落在「更新还没生效」的那一帧 ⇒ ⇒ 假红。
+    await act(async () => {
+      releaseProbes();
+    });
+
+    await waitFor(() => expect(screen.getByTestId('child')).toBeTruthy());
+    expect(screen.queryByText('brainStartup.starting')).toBeNull();
+  });
+
+  it('❸ 探活一直不通 ⇒ **有上界** ⇒ 最终放行（不把用户锁死在加载页）', async () => {
+    vi.useFakeTimers();
+    brain.mode = 'auto';
+    brain.autoStatus = 'unreachable';
+
+    renderInit();
+    expect(screen.queryByTestId('child')).toBeNull();
+
+    // ⚠️ **推过有界窗口** ⇒ ⇒ 门自己让路。
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(11_000);
+    });
+
+    expect(screen.getByTestId('child')).toBeTruthy();
+    // ⚠️ **重试过**（不是只探一次就判死）⇒ ⇒ 「首探落空」那一格钉住了。
+    expect(brain.probes).toBeGreaterThan(1);
   });
 });

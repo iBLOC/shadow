@@ -753,7 +753,9 @@
     "channel": {
       "keyword": "关键词通道（BM25）",
       "vector": "向量通道（余弦）"
-    }
+    },
+    "preview": "看",
+    "previewFailed": "这条看不了"
   },
   "services": {
     "title": "端脑与叶区",
@@ -1852,5 +1854,15 @@
     "openTitle": "已打开的预览",
     "empty": "还没有打开过预览",
     "close": "关闭"
+  },
+  "video": {
+    "loading": "视频加载中…",
+    "inline": "生成视频（可播放）",
+    "unavailable": "视频放不出来",
+    "noSource": "没有可播的来源"
+  },
+  "brainStartup": {
+    "starting": "正在启动大脑...",
+    "hint": "端脑面是后台起来的 —— 这期间页面不请求它（不报错，只等）。"
   }
 }
