@@ -1,0 +1,82 @@
+/**
+ * 大脑就绪门的**判定** —— 纯函数 ⇒ ⇒ 判据直接钉。
+ *
+ * ## 这一格钉的是什么
+ *
+ * 桌面端那扇门**有四个态**，不是两个：
+ *
+ * · `ready` ⇒ 大脑答了 ⇒ 放行；
+ * · `starting` ⇒ **问不到** ⇒ 还在启动（端脑刚起来那十几秒就是这个）；
+ * · `failed` ⇒ **有权威的失败**（端脑面自己报 conflict/failed，或者
+ *   服务端答了 5xx）；
+ * · `unauthorized` ⇒ **大脑起来了，只是没给钥匙**（401/403）。
+ *
+ * ⚠️ 最后那一格**不许**并进 `failed` ⇒ ⇒ 大脑明明活着，说它「起不来」
+ * 是骗人 ⇒ ⇒ 而且「重试」对它没用（钥匙不对，重试一万次还是 401）。
+ */
+import { describe, it, expect } from 'vitest';
+import { brainStartupPhaseOf, brainStartupMessageOf } from '../brainStartupGate';
+import type { BrainProbeResult } from '../brainProbe';
+import type { BrainFaceStatus } from '../brainFace';
+
+const ok: BrainProbeResult = { ok: true, payload: { id: 'telencephalon' } };
+const conn: BrainProbeResult = { ok: false, kind: 'connection', message: 'network down' };
+const timeout: BrainProbeResult = { ok: false, kind: 'timeout', message: 'probe timed out after 3000ms' };
+const http503: BrainProbeResult = { ok: false, kind: 'http', status: 503, message: 'telencephalon 503: nope' };
+const http401: BrainProbeResult = { ok: false, kind: 'http', status: 401, message: 'telencephalon 401: Unauthorized' };
+
+function face(state: BrainFaceStatus['state'], error?: string): BrainFaceStatus {
+  return { state, addr: '127.0.0.1:60080', error: error ?? null, owned: state === 'listening' };
+}
+
+describe('门的判定 —— 四态', () => {
+  it('① 大脑答了 ⇒ **ready**', () => {
+    expect(brainStartupPhaseOf({ probe: ok, face: null })).toBe('ready');
+    expect(brainStartupPhaseOf({ probe: ok, face: face('conflict') })).toBe('ready');
+  });
+
+  it('② 问不到（连接层失败）⇒ **starting**（不是「起不来」）', () => {
+    expect(brainStartupPhaseOf({ probe: conn, face: null })).toBe('starting');
+    expect(brainStartupPhaseOf({ probe: conn, face: face('starting') })).toBe('starting');
+  });
+
+  it('③ 这一跳挂住（超时）⇒ **starting**（⇒ 循环继续，不许判死）', () => {
+    expect(brainStartupPhaseOf({ probe: timeout, face: null })).toBe('starting');
+  });
+
+  it('④ 端脑面自己说 **conflict** ⇒ **failed** ＋ 系统原话', () => {
+    const f = face('conflict', 'Only one usage of each socket address is normally permitted. (os error 10048)');
+    const inputs = { probe: http401, face: f };
+    // ⚠️ 端脑面那条**优先** ⇒ ⇒ 即使探活回的是 401（我们在跟别人的脑说话）。
+    expect(brainStartupPhaseOf(inputs)).toBe('failed');
+    expect(brainStartupMessageOf(inputs)).toContain('os error 10048');
+  });
+
+  it('⑤ 端脑面自己说 **failed** ⇒ **failed** ＋ 系统原话', () => {
+    const f = face('failed', 'permission denied');
+    const inputs = { probe: conn, face: f };
+    expect(brainStartupPhaseOf(inputs)).toBe('failed');
+    expect(brainStartupMessageOf(inputs)).toBe('permission denied');
+  });
+
+  it('⑥ 服务端答了 5xx ⇒ **failed** ＋ 原话', () => {
+    const inputs = { probe: http503, face: null };
+    expect(brainStartupPhaseOf(inputs)).toBe('failed');
+    expect(brainStartupMessageOf(inputs)).toContain('503');
+  });
+
+  it('⑦ 401 ⇒ **unauthorized**（**不是** failed ⇒ 大脑明明活着）', () => {
+    const inputs = { probe: http401, face: null };
+    expect(brainStartupPhaseOf(inputs)).toBe('unauthorized');
+    expect(brainStartupMessageOf(inputs)).toContain('401');
+  });
+
+  it('⑧ 没有端脑面（web 形态）时，判定只靠探活 ⇒ 不许凭空说「起不来」', () => {
+    expect(brainStartupPhaseOf({ probe: conn, face: null })).toBe('starting');
+    expect(brainStartupPhaseOf({ probe: timeout, face: null })).toBe('starting');
+  });
+
+  it('⑨ 就绪时**没有**原话（不许显示上一跳的错误）', () => {
+    expect(brainStartupMessageOf({ probe: ok, face: null })).toBeNull();
+  });
+});

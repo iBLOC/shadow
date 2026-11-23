@@ -30,8 +30,8 @@
     }
   },
   "brainFace": {
-    "conflict": "The endbrain face is not up: {addr} is held by another process. Conversations are not running on this app's brain — it takes over as soon as the port is free.",
-    "failed": "The endbrain face is not up: binding {addr} failed. Conversations are not running on this app's brain."
+    "conflict": "The endbrain face is not up: {{addr}} is held by another process. Conversations are not running on this app's brain — it takes over as soon as the port is free.",
+    "failed": "The endbrain face is not up: binding {{addr}} failed. Conversations are not running on this app's brain."
   },
   "common": {
     "add": "Add",
@@ -1863,6 +1863,12 @@
   },
   "brainStartup": {
     "starting": "Starting the brain...",
-    "hint": "The endbrain face comes up in the background - pages wait instead of erroring."
+    "hint": "The endbrain face comes up in the background - pages wait instead of erroring.",
+    "waiting": "Waiting {{seconds}}s",
+    "failed": "The brain did not start",
+    "unauthorized": "The brain is up, but the access key was rejected",
+    "retry": "Retry",
+    "skip": "Skip waiting, enter anyway",
+    "lastProbe": "Last probe: {{message}}"
   }
 }

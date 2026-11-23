@@ -1,26 +1,30 @@
 // @vitest-environment jsdom
 /**
- * `AppInitializer` —— 「有没有配好模型」这个判定。
+ * `AppInitializer` —— **两道门**：①「有没有配好模型」②「大脑就绪」。
  *
  * ## 为什么要有这个文件
  *
- * 这一发判定**决定用户会不会被踢回设置向导**，而它的输入有两半：
+ * ①「有没有配好模型」这一发判定**决定用户会不会被踢回设置向导**，而它的输入有两半：
  *
  * * **云**（`/models/providers`）⇒ 在**端脑面**上 ⇒ 端脑正把它放到
  *   **admin 门**后面 ⇒ **没配 token ⇒ 401** ⇒ 而 **web 部署没有 sidecar
  *   ⇒ 没有 admin token ⇒ 「问不到」是常态**；
  * * **本地**（`/v1/models`）⇒ 在 **neuron 面**上 ⇒ **不在端脑面**。
  *
- * ⚠️⚠️ 以前这两处都打**端脑面**（变量叫 `NEURON_BASE`、内容却是
- * `prefrontalUrl()`）⇒ ⇒ 端脑面上**根本没有** `/v1/models` ⇒ ⇒ 恒 404
- * ⇒ ⇒ `hasLocal` **一直**是 false ⇒ ⇒ 「有没有配好」**完全**取决于云那半
- * ⇒ ⇒ 而云那半一 401 ⇒ ⇒ **必然**把用户踢回向导 ⇒ ⇒
- * ⇒ **用户明明配好了，却被说成「没配模型」** —— 那是「失败长得像成功」。
+ * ⚠️⚠️ 以前这两处都打**端脑面** ⇒ ⇒ 恒 404 ⇒ ⇒ 「配没配好」**完全**取决于
+ * 云那半 ⇒ ⇒ 而云那半一 401 ⇒ ⇒ **必然**把用户踢回向导 ⇒ ⇒
+ * **用户明明配好了，却被说成「没配模型」** —— 那是「失败长得像成功」。
  *
- * ⇒ ⇒ 这里把三件事钉死：
- * ① **「问不到」≠「没配好」** ⇒ 不踢；
- * ② **「确认没配」** ⇒ 仍然踢（引导不能丢）；
- * ③ **本地模型那一发打的是 neuron 面**（不是端脑面）。
+ * ## ⚠️⚠️ **这一刀改了这扇门 ⇒ ⇒ 判据也跟着改**
+ *
+ * 旧门：`BRAIN_READY_TIMEOUT_MS = 10_000` ＋ 「到点就放行」。
+ * ⇒ ⇒ **那是个假承诺** ⇒ ⇒ 实测：探活挂住时那个上界**根本轮不到检查**
+ * ⇒ ⇒ 脑若真起不来 ⇒ ⇒ 门**永远转圈**（用户被锁死）。
+ *
+ * ⇒ ⇒ 现在这扇门：**每一跳探活自带上界**（挂住只算「这一跳没问着」）
+ * ⇒ ⇒ **没有自动放行**（用户逐字要的是「**直到大脑启动**」）
+ * ⇒ ⇒ **有权威失败信号就画「起不来」**（端脑面 conflict/failed ＋ 系统原话）
+ * ⇒ ⇒ **过了逃生窗口给一个「不等了，进入」**（用户**自己**决定）。
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
@@ -35,98 +39,109 @@ vi.mock('react-router-dom', () => ({
   Outlet: () => null,
 }));
 
-// ⚠️ 两张面用两个**可区分**的地址 ⇒ 测试能一眼看出「那一发打去了哪张面」。
-vi.mock('../../lib/platform', () => ({
-  isTauri: () => false,
-  prefrontalUrl: () => 'http://telencephalon.test',
+// ⚠️ **形态开关**：只有这两个分支会因形态而异。
+const tauri = vi.hoisted(() => ({ flag: false }));
+
+vi.mock('../../lib/platform', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../lib/platform')>();
+  return { ...actual, isTauri: () => tauri.flag, prefrontalUrl: () => 'http://telencephalon.test' };
+});
+
+// ⚠️ admin token 在 web 形态拿不到 ⇒ 免掉 @tauri-apps 的 import。
+vi.mock('../../lib/adminToken', () => ({
+  getAdminToken: async () => undefined,
+  adminHeaders: async () => ({}),
+  __resetAdminTokenCache: () => {},
 }));
 
-// ⚠️⚠️ 端脑面的 base 现在取自 **client**（用户可配的地址）—— 这一发与
-// 「列表」必须打**同一台**端脑 ⇒ ⇒ 这里把 client 的地址给成 `telencephalon.test`
-// ⇒ ⇒ 「两张面用两个**可区分**的地址」这个设计才继续成立。
+// ⚠️⚠️ 端脑面的 base 取自 **client**（用户可配的地址）—— 这一发与
+// 「列表」必须打**同一台**端脑。
 vi.mock('../../lib/telencephalonClient', () => ({
   telencephalonClient: {
     getBaseUrl: () => 'http://telencephalon.test',
     getApiKey: () => undefined,
     // ⚠️ 本地模型那发走 readHeaders()（门罩整张面）⇒ mock 缺了它
-    // ⇒ TypeError 被 catch 吞掉 ⇒ 一发都没发出去 ⇒ 断言全红。
+    // ⇒ TypeError 被 catch 吞掉 ⇒ 一发都没发出去 ⇒ ⇒ 断言全红。
     readHeaders: async () => ({}),
   },
 }));
 
-// ⚠️ **大脑就绪门要探活**（2026-11-23）—— store 得有替身。
+// ⚠️ **大脑就绪门要探活**（2026-11-23）。
 //
 // ⚠️⚠️ **不装替身会怎样**：真 store 的 `refreshStatus` 会去**打真端脑**
 // ⇒ ⇒ 测试环境里那叫「连不上」⇒ ⇒ 门一直挡着 ⇒ ⇒ 下面那些
 // 「配没配好模型」的判据**永远等不到 child** ⇒ ⇒ 全红（而那不是缺陷，
 // 是我没给替身 ⇒ ⇒ **失败长得像实现坏了**）。
-const brain = vi.hoisted(() => ({
-  status: 'running' as
-    | 'stopped'
-    | 'starting'
-    | 'running'
-    | 'stopping'
-    | 'unreachable'
-    | 'error',
-  probes: 0,
-  /** 'manual' ⇒ 探活挂住，等测试自己放行；'auto' ⇒ 立刻有答案。 */
-  mode: 'auto' as 'manual' | 'auto',
-  autoStatus: 'running' as 'running' | 'unreachable',
-  /** ⚠️ **挂着的探活**（不是「一个」）—— 路由变化那条 effect 也会探一次
-   * ⇒ ⇒ 只放行「最后一个」⇒ ⇒ 前一个永远挂着 ⇒ ⇒ 门永远不放行
-   * ⇒ ⇒ **失败长得像功能坏了**（实测：probes=2 ⇒ 卡死）。 */
-  releases: [] as Array<() => void>,
-}));
-
 vi.mock('../../stores/telencephalonStore', () => ({
   useTelencephalonStore: Object.assign(
-    (sel: (s: unknown) => unknown) => sel({ status: brain.status }),
+    (sel: (s: unknown) => unknown) => sel({ status: 'running' }),
     {
       getState: () => ({
-        status: brain.status,
+        status: 'running',
         error: null,
-        refreshStatus: async () => {
-          brain.probes += 1;
-          if (brain.mode === 'auto') {
-            brain.status = brain.autoStatus;
-            return;
-          }
-          await new Promise<void>((resolve) => {
-            brain.releases.push(resolve);
-          });
-          brain.status = brain.autoStatus;
-        },
+        // ⚠️ 门的探活要**地址**（用户可配的那一个）。
+        connection: { baseUrl: 'http://telencephalon.test', apiKey: '' },
+        refreshStatus: async () => {},
       }),
     },
   ),
-  useTelencephalonConnected: () => brain.status === 'running',
+  useTelencephalonConnected: () => true,
 }));
 
 import { AppInitializer } from '../AppInitializer';
 
-type Reply = { status: number; body?: unknown };
+type Reply = { status: number; body?: unknown; throws?: string };
+
+/**
+ * **大脑探活**的形态 —— 门的第一发（⇒ ⇒ **不是**模型那几发）。
+ *
+ * ⚠️ 为什么单独一档 —— 以前「端脑没起」是用「第一发 fetch 抛错」来演的
+ * ⇒ ⇒ 现在第一发是**大脑探活** ⇒ ⇒ 那个替身会**顺带**把门也关掉
+ * ⇒ ⇒ 「模型那几发问不到」那一格就测不到了 ⇒ ⇒ 必须分开。
+ */
+const brain = vi.hoisted(() => ({
+  /** 'ok' ⇒ 200；'throw' ⇒ 连接层失败；'hang' ⇒ **永远不答**。 */
+  mode: 'ok' as 'ok' | 'throw' | 'hang',
+  /** 'ok' 时的状态码（401 / 503 那一格用它）。 */
+  status: 200,
+  /** 探活发了几发。 */
+  probes: 0,
+}));
 
 /**
  * 按**完整 URL**（含主机）回不同的响应。
  *
  * ⚠️⚠️ **为什么必须按主机区分**：第一版只按路径片段匹配
- * （`'/v1/models'`）⇒ ⇒ 「本地模型那一发打去了哪张面」**测不出来**
+ * ⇒ ⇒ 「本地模型那一发打去了哪张面」**测不出来**
  * ⇒ ⇒ 断言⑤（云问不到 + 本地有模型 ⇒ 不踢）在**base 打错**时**照样绿**
  * ⇒ ⇒ 断言没有分辨力（这是反向验证当场抓到的）。
  * ⇒ ⇒ 现在：`neuron.test` 的 `/v1/models` 回 200，`telencephalon.test` 的**同一条
- * 路由**回 404 —— **端脑面上确实没有它**（实测：telencephalon 的 api 目录里
- * 零个 `/v1` 路由；neuron 自己的 router 只在 `build_full_app` 里 merge 到根）。
+ * 路由**回 404 —— **端脑面上确实没有它**。
  */
 let replies: Array<[string, Reply]> = [];
 
 const fetchMock = vi.fn(async (input: unknown) => {
   const url = String(input);
+  // ⚠️ **大脑探活**（形态决定打哪条路 ⇒ 两种都认）。
+  if (url.includes('/.well-known/agent.json') || url.includes('/api/telencephalon/status')) {
+    brain.probes += 1;
+    if (brain.mode === 'throw') throw new Error('network down');
+    if (brain.mode === 'hang') return new Promise<Response>(() => {}); // 永远不答
+    return {
+      ok: brain.status >= 200 && brain.status < 300,
+      status: brain.status,
+      json: async () => ({ id: 'telencephalon' }),
+      text: async () => 'brain said no',
+    } as unknown as Response;
+  }
   const hit = replies.find(([frag]) => url.includes(frag));
   const reply = hit ? hit[1] : { status: 404, body: {} };
+  if (reply.throws) throw new Error(reply.throws);
   return {
     ok: reply.status >= 200 && reply.status < 300,
     status: reply.status,
     json: async () => reply.body ?? {},
+    text: async () => '',
   } as unknown as Response;
 });
 
@@ -147,6 +162,10 @@ beforeEach(() => {
   navigateMock.mockClear();
   fetchMock.mockClear();
   replies = [];
+  brain.mode = 'ok';
+  brain.status = 200;
+  brain.probes = 0;
+  tauri.flag = false;
   // 越过「还没走过设置向导」那一关，否则它会先去 /setup 就返回了。
   localStorage.setItem('shadow_setup_complete', '1');
   vi.stubGlobal('fetch', fetchMock);
@@ -168,11 +187,11 @@ describe('AppInitializer —— 「有没有配好模型」', () => {
     expect(navigateMock).not.toHaveBeenCalledWith('/onboarding', { replace: true });
   });
 
-  it('①b 端脑没起（fetch 直接抛）⇒ 也是「问不到」⇒ **不**踢', async () => {
-    fetchMock.mockImplementationOnce(async () => {
-      throw new Error('network down');
-    });
-    replies = [['/v1/models', { status: 404 }]];
+  it('①b 端脑那几发问不到（fetch 直接抛）⇒ 也是「问不到」⇒ **不**踢', async () => {
+    replies = [
+      ['http://telencephalon.test/models/providers', { status: 0, throws: 'network down' }],
+      ['http://telencephalon.test/v1/models', { status: 404 }],
+    ];
     renderInit();
     await settled();
     expect(navigateMock).not.toHaveBeenCalledWith('/onboarding', { replace: true });
@@ -230,70 +249,136 @@ describe('AppInitializer —— 「有没有配好模型」', () => {
  * 页面，在大脑启动前所有页面的接口请求都会报错，用户体验很差，为应用增加
  * 一个加载过程直到大脑启动」）。
  *
- * 钉三格：
+ * 钉六格：
  * ❶ 大脑没起来 ⇒ **页面不渲染**（⇒ 请求压根没发出去 ⇒ 不是「发了再遮住」）；
  * ❷ 大脑起来 ⇒ 放行；
- * ❸ 探活一直不通 ⇒ **有上界** ⇒ 最终放行（不把用户永远锁在加载页）。
+ * ❸ **不再有 10 秒硬放行**（⇒ 推过 11 秒**仍然不放行**）；
+ * ❹ **探活挂住 ⇒ 门不冻**（⇒ 上界到了就换下一跳 ⇒ 循环还在跳）；
+ * ❺ 过了逃生窗口 ⇒ 出现「不等了，进入」（⇒ 用户**自己**决定）；
+ * ❻ **「起不来」专屏**（⇒ 原话 ＋ 「重试」）与「没拿到钥匙」那一格。
  */
 describe('AppInitializer —— 大脑就绪门（盖住每一个页面）', () => {
-  beforeEach(() => {
-    brain.status = 'starting';
-    brain.probes = 0;
-    brain.mode = 'auto';
-    brain.autoStatus = 'running';
-    brain.releases = [];
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  /** 放行**所有**挂着的探活** —— 见 brain.releases 那条注释。 */
-  function releaseProbes() {
-    const pending = brain.releases.splice(0);
-    pending.forEach((resolve) => resolve());
-  }
-
-  it('❶ 大脑没起来 ⇒ **页面不渲染** ＋ 加载文案在场', () => {
+  it('❶ 大脑没起来 ⇒ **页面不渲染** ＋ 加载文案在场', async () => {
     // ⚠️ **承重那一格** —— 页面没进 DOM ⇒ ⇒ 它的接口请求压根没发出去
     // （不是「发了再失败、再遮住」⇒ ⇒ 那还是骗人）。
-    brain.mode = 'manual';
+    brain.mode = 'throw';
     renderInit();
+    await waitFor(() => expect(brain.probes).toBeGreaterThan(0));
     expect(screen.queryByTestId('child')).toBeNull();
     expect(screen.getByText('brainStartup.starting')).toBeInTheDocument();
+    // ⚠️ **等了多久写出来**（用户有权知道自己在等多久）。
+    expect(screen.getByTestId('brain-waiting')).toBeTruthy();
   });
 
   it('❷ 大脑起来 ⇒ 放行（页面这时才渲染）', async () => {
-    brain.mode = 'manual';
     renderInit();
-    expect(screen.queryByTestId('child')).toBeNull();
-
-    // 放行探活 ⇒ ⇒ 大脑就绪。
-    // ⚠️ **必须包在 act 里** —— 状态更新在 act 之外 ⇒ ⇒ React 不落盘
-    // ⇒ ⇒ 断言会落在「更新还没生效」的那一帧 ⇒ ⇒ 假红。
-    await act(async () => {
-      releaseProbes();
-    });
-
-    await waitFor(() => expect(screen.getByTestId('child')).toBeTruthy());
+    await settled();
     expect(screen.queryByText('brainStartup.starting')).toBeNull();
   });
 
-  it('❸ 探活一直不通 ⇒ **有上界** ⇒ 最终放行（不把用户锁死在加载页）', async () => {
+  it('❸ **没有 10 秒硬放行**了 ⇒ ⇒ 推过 11 秒**仍然不放行**', async () => {
     vi.useFakeTimers();
-    brain.mode = 'auto';
-    brain.autoStatus = 'unreachable';
+    brain.mode = 'throw';
 
     renderInit();
     expect(screen.queryByTestId('child')).toBeNull();
 
-    // ⚠️ **推过有界窗口** ⇒ ⇒ 门自己让路。
+    // ⚠️ 旧门在这一格**会放行**（`deadline = now + 10_000`）⇒ ⇒
+    // 这一条现在必须**红** ⇒ ⇒ 它就是「假承诺」的那道判据。
     await act(async () => {
       await vi.advanceTimersByTimeAsync(11_000);
     });
 
-    expect(screen.getByTestId('child')).toBeTruthy();
+    expect(screen.queryByTestId('child')).toBeNull();
     // ⚠️ **重试过**（不是只探一次就判死）⇒ ⇒ 「首探落空」那一格钉住了。
     expect(brain.probes).toBeGreaterThan(1);
+    vi.useRealTimers();
+  });
+
+  it('❹ **探活挂住 ⇒ 门不冻**（上界到了就换下一跳）', async () => {
+    vi.useFakeTimers();
+    brain.mode = 'hang'; // 永远不答
+
+    renderInit();
+    await act(async () => {
+      // ⚠️ 探活上界是 3 秒 ⇒ ⇒ 推过 4 秒 ⇒ ⇒ **第一跳**就该被判成 timeout
+      // ⇒ ⇒ 而门必须**继续跳**（第二跳已经发出去了）。
+      await vi.advanceTimersByTimeAsync(4_000);
+    });
+
+    expect(brain.probes).toBeGreaterThan(1);
+    // ⚠️ 挂住**不许**变成放行（那才是「失败长得像成功」）。
+    expect(screen.queryByTestId('child')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('❺ 过了逃生窗口 ⇒ 出现「不等了，进入」⇒ ⇒ 用户点了才放行', async () => {
+    vi.useFakeTimers();
+    brain.mode = 'throw';
+
+    renderInit();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(31_000);
+    });
+
+    const skip = screen.getByTestId('brain-skip');
+    expect(skip).toBeTruthy();
+    expect(screen.queryByTestId('child')).toBeNull();
+
+    await act(async () => {
+      skip.click();
+    });
+    // ⚠️ **不用 `waitFor`** —— 假定时器下它不自己走 ⇒ ⇒ 会挂到超时
+    // ⇒ ⇒ 显式推一下时钟，再直接断言。
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(screen.getByTestId('child')).toBeTruthy();
+    vi.useRealTimers();
+  });
+
+  it('❻ 服务端答了 5xx ⇒ ⇒ 「起不来」专屏 ＋ 原话 ＋ 「重试」', async () => {
+    vi.useFakeTimers();
+    brain.status = 503;
+
+    renderInit();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+
+    expect(screen.getByText('brainStartup.failed')).toBeInTheDocument();
+    // ⚠️ **原话** —— 不许换成一句自己编的文案。
+    expect(screen.getByTestId('brain-failure-message').textContent).toContain('503');
+    // ⚠️ 「起不来」是**终态** ⇒ ⇒ 不许自己一直重探。
+    const probesAtFailure = brain.probes;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+    expect(brain.probes).toBe(probesAtFailure);
+
+    // ⚠️ 「重试」⇒ ⇒ **再探一次**（用户拿主意才再来一次）。
+    await act(async () => {
+      screen.getByTestId('brain-retry').click();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(brain.probes).toBeGreaterThan(probesAtFailure);
+    vi.useRealTimers();
+  });
+
+  it('❻b 401 ⇒ ⇒ 「没拿到钥匙」那一格（**不是**「起不来」）', async () => {
+    vi.useFakeTimers();
+    brain.status = 401;
+
+    renderInit();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+
+    expect(screen.getByText('brainStartup.unauthorized')).toBeInTheDocument();
+    expect(screen.queryByText('brainStartup.failed')).toBeNull();
+    expect(screen.getByTestId('brain-failure-message').textContent).toContain('401');
+    vi.useRealTimers();
   });
 });

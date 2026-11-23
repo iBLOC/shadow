@@ -2,9 +2,16 @@ import { useEffect, useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
-import { Loader2 } from 'lucide-react';
+import { AlertTriangle, Loader2 } from 'lucide-react';
 import { isTauri } from '../lib/platform';
 import { useTelencephalonStore } from '../stores/telencephalonStore';
+import { probeBrain, BRAIN_PROBE_TIMEOUT_MS } from '../lib/brainProbe';
+import {
+  brainStartupPhaseOf,
+  brainStartupMessageOf,
+  type BrainStartupPhase,
+} from '../lib/brainStartupGate';
+import { getBrainFaceStatus, type BrainFaceStatus } from '../lib/brainFace';
 // ⚠️⚠️ **「有没有配好模型」这个判定现在只有一份实现。**
 // ⇒ ⇒ 这一页以前**自己抄了一份**（hasConfiguredModelsTauri / ...Web）⇒ ⇒
 // ⇒ ⇒ 于是「改了一边忘了另一边」⇒ ⇒ 同一个病、两处症状。
@@ -48,14 +55,52 @@ const MODEL_SETUP_PATHS = ['/models', '/models/download', '/providers', '/setup'
  * 前端已经在发请求了** ⇒ ⇒ 第一发探活必然落空 ⇒ ⇒ 只探一次 ⇒ ⇒ 判成
  * 「连不上」⇒ ⇒ 页面全在报错。
  *
- * ## 为什么必须有上界
+ * ## ⚠️⚠️ **「10 秒到点就放行」是假话 —— 它已经被实测证伪了**
  *
- * 「问不到」**不是**「永远起不来」⇒ ⇒ 无限重试 ⇒ ⇒ 用户被永远锁在加载页
- * ⇒ ⇒ 那是另一种骗人（把「起不来」画成「还在启动」）。⇒ ⇒ 到点就放行，
- * 让各页自己报真话（侧栏指示器会画「未连接」）。
+ * 旧实现：`deadline = Date.now() + 10_000`，循环里**先**
+ * `await refreshStatus()`、**后**查 deadline ⇒ ⇒ **探活挂住 ⇒ ⇒
+ * 那个上界永远轮不到检查** ⇒ ⇒ 脑若真起不来 ⇒ ⇒ 门**永远转圈**
+ * （用户被锁死）。
+ *
+ * ⇒ ⇒ 而且「到点就放行」**本身**也是骗人：放行时大脑**还没起来**
+ * ⇒ ⇒ 页面照旧发请求、照旧报错 ⇒ ⇒ 用户逐字要的是「**直到大脑启动**」
+ * ⇒ ⇒ 不是「等到 10 秒就当它好了」。
+ *
+ * ⇒ ⇒ 现在这扇门：
+ *
+ * * **每一跳探活自带上界**（`lib/brainProbe.ts`）⇒ ⇒ 挂住只算
+ *   「这一跳没问着」⇒ ⇒ **循环不冻**；
+ * * **没有自动放行** ⇒ ⇒ 只有「大脑真的答了」才放行；
+ * * **有权威失败信号就画「起不来」**（端脑面 conflict/failed ＋ 系统原话）；
+ * * **过了逃生窗口给一个「不等了，进入」** ⇒ ⇒ 用户**自己**决定要不要
+ *   带着「大脑还没好」进去 ⇒ ⇒ 替代「到点就放行」那个**替用户做的决定**。
  */
-const BRAIN_READY_TIMEOUT_MS = 10_000;
 const BRAIN_PROBE_INTERVAL_MS = 1_000;
+
+/**
+ * 「不等了，进入」**出现**的时刻。
+ *
+ * ⚠️ 为什么是 30 秒 —— 原生冷启动实测脑在 **T0+14.4s** 起来（真机读数）
+ * ⇒ ⇒ 30 秒是它的两倍多 ⇒ ⇒ 不是「正常启动时间」⇒ ⇒ 是「久到该让用户
+ * 自己拿主意了」。
+ */
+const BRAIN_ESCAPE_AFTER_MS = 30_000;
+
+/**
+ * 读端脑面状态 —— **带界**。
+ *
+ * ⚠️ 为什么也要带界 —— 它是一次 Tauri IPC ⇒ ⇒ 它挂住的话，
+ * `Promise.all` 整个冻住 ⇒ ⇒ 循环停摆 ⇒ ⇒ 门永远转圈
+ * ⇒ ⇒ 而这一格的**全部意义**就是「不许冻住」。
+ */
+async function readBrainFaceBounded(timeoutMs = 1_000): Promise<BrainFaceStatus | null> {
+  const timeout = new Promise<null>((resolve) => {
+    setTimeout(() => resolve(null), timeoutMs);
+  });
+  // ⚠️ `getBrainFaceStatus` 走 `safeInvoke` ⇒ ⇒ 它**不会 reject** ⇒ ⇒
+  // `Promise.race` 之后不会留下「没人接的 rejection」。
+  return Promise.race([getBrainFaceStatus(), timeout]);
+}
 
 interface AppInitializerProps {
   children?: React.ReactNode;
@@ -146,31 +191,52 @@ export function AppInitializer({ children }: AppInitializerProps) {
   const location = useLocation();
   const [isChecking, setIsChecking] = useState(true);
   // ⚠️ **大脑就绪没？** —— 这一格管的是**页面能不能被渲染**。
-  const [brainReady, setBrainReady] = useState(false);
+  // ⚠️ **四态**（不是两态）—— 「还在启动」「起不来」「没钥匙」「好了」
+  // ⇒ ⇒ 每一种都画自己的脸 ⇒ ⇒ 不许把「起不来」画成「还在启动」。
+  const [brainPhase, setBrainPhase] = useState<BrainStartupPhase>('starting');
+  /** 出错时的**原话** —— 不许换成自己编的文案。 */
+  const [brainMessage, setBrainMessage] = useState<string | null>(null);
+  /** 已经等了多久（真话 ⇒ ⇒ 界面上写出来）。 */
+  const [brainWaitedMs, setBrainWaitedMs] = useState(0);
+  /** 用户**自己**点了「不等了，进入」⇒ ⇒ 带着「大脑还没好」进去。 */
+  const [brainBypass, setBrainBypass] = useState(false);
+  /** 第几次尝试 ⇒ ⇒ 「重试」按钮靠它重启那一轮。 */
+  const [brainAttempt, setBrainAttempt] = useState(0);
+
+  const brainReady = brainPhase === 'ready' || brainBypass;
 
   // ⚠️ **等大脑就绪**（2026-11-23）—— 这一道门**盖住每一个页面**
   // ⇒ ⇒ 大脑没起来之前，页面那些接口请求**压根没发出去**
   // ⇒ ⇒ 而不是「发了再失败」（那才是用户说的「体验很差」）。
   useEffect(() => {
     let cancelled = false;
-    const deadline = Date.now() + BRAIN_READY_TIMEOUT_MS;
+    const startedAt = Date.now();
+    setBrainPhase('starting');
+    setBrainMessage(null);
+    setBrainWaitedMs(0);
+
     const waitForBrain = async () => {
       while (!cancelled) {
-        try {
-          await useTelencephalonStore.getState().refreshStatus();
-        } catch {
-          // ⚠️ **不许空 catch** —— store 自己把错误记进 state（不吞）。
-        }
-        if (useTelencephalonStore.getState().status === 'running') {
-          setBrainReady(true);
-          return;
-        }
-        // ⚠️ **必须有上界** —— 起不来就把用户永远锁在加载页 ⇒ ⇒
-        // 那是另一种骗人。放行，让各页自己报真话。
-        if (Date.now() >= deadline) {
-          setBrainReady(true);
-          return;
-        }
+        const conn = useTelencephalonStore.getState().connection;
+        // ⚠️ **两发并行**：探活 ＋ 端脑面状态 ⇒ ⇒ 谁先答谁先算
+        // ⇒ ⇒ 但**两发都带界**（探活自带；端脑面那条也罩一个上界）
+        // ⇒ ⇒ 任何一发挂住都**不许**冻住整个循环。
+        const [probe, face] = await Promise.all([
+          probeBrain({
+            baseUrl: conn.baseUrl,
+            shadowKey: conn.apiKey,
+            timeoutMs: BRAIN_PROBE_TIMEOUT_MS,
+          }),
+          readBrainFaceBounded(),
+        ]);
+        if (cancelled) return;
+        const phase = brainStartupPhaseOf({ probe, face });
+        setBrainPhase(phase);
+        setBrainMessage(brainStartupMessageOf({ probe, face }));
+        setBrainWaitedMs(Date.now() - startedAt);
+        // ⚠️ **只有「还在启动」才继续等** ⇒ ⇒ 「起不来」/「没钥匙」是**终态**
+        // ⇒ ⇒ 不许自己一直重试（用户点「重试」才再来一次）。
+        if (phase !== 'starting') return;
         await new Promise((resolve) => setTimeout(resolve, BRAIN_PROBE_INTERVAL_MS));
       }
     };
@@ -178,7 +244,7 @@ export function AppInitializer({ children }: AppInitializerProps) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [brainAttempt]);
 
   useEffect(() => {
     // ⚠️ **启动即探活** —— 全仓原来只有 SettingsPage 一个调用点：
@@ -244,13 +310,68 @@ export function AppInitializer({ children }: AppInitializerProps) {
       <div className="flex h-screen items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-3 text-sm text-muted-foreground">
           {!brainReady ? (
-            <>
-              <Loader2 className="h-5 w-5 animate-spin" />
-              <span>{t('brainStartup.starting')}</span>
-              <span className="max-w-md text-center text-xs opacity-70">
-                {t('brainStartup.hint')}
-              </span>
-            </>
+            brainPhase === 'starting' ? (
+              <>
+                <Loader2 className="h-5 w-5 animate-spin" />
+                <span>{t('brainStartup.starting')}</span>
+                <span className="max-w-md text-center text-xs opacity-70">
+                  {t('brainStartup.hint')}
+                </span>
+                {/* ⚠️ **等了多久写出来** —— 用户有权知道自己在等多久。 */}
+                <span className="text-xs opacity-60" data-testid="brain-waiting">
+                  {t('brainStartup.waiting', {
+                    seconds: Math.floor(brainWaitedMs / 1000),
+                  })}
+                </span>
+                {/* ⚠️ **上一次探活的原话** —— 「问不到」也要说清楚。 */}
+                {brainMessage ? (
+                  <span
+                    className="max-w-md break-all text-center text-xs opacity-60"
+                    data-testid="brain-last-probe"
+                  >
+                    {t('brainStartup.lastProbe', { message: brainMessage })}
+                  </span>
+                ) : null}
+                {/* ⚠️ **逃生门**：过了窗口 ⇒ ⇒ 让**用户自己**决定
+                // ⇒ ⇒ 替代旧那个「到点自动放行」（那是替用户做的决定）。 */}
+                {brainWaitedMs >= BRAIN_ESCAPE_AFTER_MS ? (
+                  <button
+                    type="button"
+                    data-testid="brain-skip"
+                    className="rounded border px-3 py-1 text-xs opacity-80 hover:opacity-100"
+                    onClick={() => setBrainBypass(true)}
+                  >
+                    {t('brainStartup.skip')}
+                  </button>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <AlertTriangle className="h-5 w-5 text-destructive" />
+                <span>
+                  {brainPhase === 'unauthorized'
+                    ? t('brainStartup.unauthorized')
+                    : t('brainStartup.failed')}
+                </span>
+                {/* ⚠️ **原话** —— 不许换成一句自己编的文案。 */}
+                {brainMessage ? (
+                  <span
+                    className="max-w-md break-all text-center text-xs opacity-80"
+                    data-testid="brain-failure-message"
+                  >
+                    {brainMessage}
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  data-testid="brain-retry"
+                  className="rounded border px-3 py-1 text-xs opacity-80 hover:opacity-100"
+                  onClick={() => setBrainAttempt((n) => n + 1)}
+                >
+                  {t('brainStartup.retry')}
+                </button>
+              </>
+            )
           ) : (
             <span>{t('modelSetup.checkingConfig')}</span>
           )}
