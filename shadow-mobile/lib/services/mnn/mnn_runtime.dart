@@ -40,6 +40,8 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'mnn_output.dart';
+
 /// The backends MNN-LLM can be asked for.
 ///
 /// ⚠️ **The id IS the config value.** MNN's llm config spells the backend as
@@ -343,18 +345,21 @@ class MnnModelEvaluator {
       }
       genSw.stop();
 
-      // ⚠️ No text means the run did not really happen. That is a **failure**,
-      // not a slow run: recording it as "ok" with a number would be the
-      // classic "failure that looks like success".
-      final text = out ?? '';
-      if (text.trim().isEmpty) {
+      // ⚠️ **「出了字」不等于「出了人话」** —— MNN 的 OpenCL/Vulkan 那两条
+      // LLM 腿在真机上产出的是**乱码**（bench 实测：OpenCL 全"F"，Vulkan
+      // 静默挂）⇒ ⇒ 乱码照样有字符 ⇒ ⇒ 照样能折出 token 数 ⇒ ⇒ 照样能
+      // 报出一个**像模像样的速度** ⇒ ⇒ 那还是假数字。
+      // ⇒ ⇒ 所以这一轮要**按文本判**，不按秒表判。
+      final verdict = MnnOutput.judge(out);
+      if (!verdict.ok) {
         return MnnRun(
           backend: backend.id,
           ok: false,
           loadMs: loadSw.elapsedMicroseconds / 1000.0,
-          error: 'generation produced no text',
+          error: verdict.reason,
         );
       }
+      final text = verdict.text!;
 
       final approxTokens = _approxTokens(text);
       final elapsedSec = genSw.elapsedMicroseconds / 1e6;

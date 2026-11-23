@@ -15,7 +15,7 @@
  * ⇒ ⇒ 于是有了本闸：**桥要用的每个符号，必须真的在随包那个 `.so` 的导出表里**；
  * **缺符号必须是失败，不许是 stub**。
  *
- * ## 这一条链有**八段**，少一段就出假数字
+ * ## 这一条链有**九段**，少一段就出假数字
  *
  * ❶ **桥不许碰 `MNN_LLM_*`**（那个 C API 在我们这个 `.so` 里**不存在**）。
  * ❷ **桥 `dlsym` 的每个变形名，都必须在 `.so` 的导出表里**（真解析 `.dynsym`，
@@ -30,6 +30,9 @@
  * ❼ **权重缓存目录必须每次唯一**（MNN 的缓存**不带模型身份**，复用会静默
  *    产出**别的模型的乱码**——`llm_demo.cpp` 原话）。
  * ❽ **没出字 ⇒ 判失败**（不是「慢」，是「没跑」）。
+ * ❾ **出了字也不许算数**（MNN 的 OpenCL/Vulkan 那两条 LLM 腿在真机上产的是
+ *    **乱码**——bench 实测「全 F」⇒ ⇒ 乱码照样能折出 token 数 ⇒ ⇒ 照样能
+ *    报出一个**像模像样的速度**⇒ ⇒ 那一轮必须**按文本判**，不按秒表判）。
  *
  * ## 用法
  *
@@ -50,9 +53,10 @@ const BRIDGE_REL = join('shadow-mobile', 'android', 'app', 'src', 'main', 'cpp',
 const KOTLIN_REL = join('shadow-mobile', 'android', 'app', 'src', 'main', 'kotlin', 'com', 'ibloc', 'shadow', 'mnn', 'MnnBridge.kt');
 const KOTLIN_DECL_REL = join('shadow-mobile', 'android', 'app', 'src', 'main', 'kotlin', 'com', 'ibloc', 'shadow', 'mnn', 'PrefrontalMNN.kt');
 const DART_REL = join('shadow-mobile', 'lib', 'services', 'mnn', 'mnn_runtime.dart');
+const JUDGE_REL = join('shadow-mobile', 'lib', 'services', 'mnn', 'mnn_output.dart');
 const SO_REL = join('shadow-mobile', 'android', 'app', 'src', 'main', 'jniLibs', 'arm64-v8a', 'libllm.so');
 
-export const RULE_COUNT = 8;
+export const RULE_COUNT = 9;
 
 function readIn(rel) {
   const p = join(REPO_ROOT, rel);
@@ -154,6 +158,7 @@ export function evaluate(sources) {
   const kotlin = stripComments(sources.kotlin || '');
   const kotlinDecl = stripComments(sources.kotlinDecl || '');
   const dart = stripComments(sources.dart || '');
+  const judge = stripComments(sources.judge || '');
 
   const exported = sources.exported || null;
 
@@ -238,8 +243,27 @@ export function evaluate(sources) {
   // ── M8 没出字 ⇒ 判失败 ────────────────────────────────────────────
   {
     // `String.isEmpty` 是**取值器**（`text.trim().isEmpty`），不是方法。
-    if (!/\.isEmpty\b/.test(dart)) {
-      add('M8', DART_REL, 'Dart 侧不检查「有没有出字」⇒ 没跑成的运行会被记成 ok');
+    if (judge.trim().length === 0) {
+      add('M8', JUDGE_REL, '判词那一份不见了（mnn_output.dart）⇒ ⇒ 「这一轮到底有没有真的回答」没人判');
+    } else if (!/\.isEmpty\b/.test(judge)) {
+      add('M8', JUDGE_REL, '判词里不检查「有没有出字」⇒ ⇒ 没跑成的运行会被记成 ok');
+    }
+  }
+
+  // ── M9 出了字也不许算数（乱码 ⇒ 判失败）────────────────────────────
+  {
+    const call = 'MnnOutput.judge(';
+    const idx = dart.indexOf(call);
+    if (idx < 0) {
+      add('M9', DART_REL, 'Dart 侧没有判「这一轮到底有没有真的回答」⇒ ⇒ 后端产出乱码时会被当成一次真生成');
+    } else {
+      const window = dart.slice(idx, idx + 700);
+      if (!/ok:\s*false/.test(window)) {
+        add('M9', DART_REL, '判完之后没有把「不通过」落成一次**失败**的运行 ⇒ ⇒ 假答案照样会被折成速度');
+      }
+      if (!/error:\s*verdict/.test(window)) {
+        add('M9', DART_REL, '失败那一条没有带上判词（reason）⇒ ⇒ 用户看不到「这一轮为什么被判失败」');
+      }
     }
   }
 
@@ -262,6 +286,7 @@ function collect() {
     kotlin: readIn(KOTLIN_REL),
     kotlinDecl: readIn(KOTLIN_DECL_REL),
     dart: readIn(DART_REL),
+    judge: readIn(JUDGE_REL),
     exported,
     soError,
   };
@@ -292,6 +317,7 @@ function selfTest() {
     kotlin: readIn(KOTLIN_REL),
     kotlinDecl: readIn(KOTLIN_DECL_REL),
     dart: readIn(DART_REL),
+    judge: readIn(JUDGE_REL),
     exported: null,
   };
   const soPath = join(REPO_ROOT, SO_REL);
@@ -315,7 +341,8 @@ function selfTest() {
     ['M5', (s) => ({ ...s, kotlin: s.kotlin.replace(/System\.loadLibrary/g, 'nothingToLoad') })],
     ['M6', (s) => ({ ...s, dart: `${s.dart}\nFuture<String?> _stageConfig() async => null;` })],
     ['M7', (s) => ({ ...s, dart: s.dart.replace(/DateTime\.now\(\)\.microsecondsSinceEpoch/g, '0') })],
-    ['M8', (s) => ({ ...s, dart: s.dart.replace(/\.isEmpty\b/g, '.isNotEmpty') })],
+    ['M8', (s) => ({ ...s, judge: s.judge.replace(/\.isEmpty\b/g, '.isNotEmpty') })],
+    ['M9', (s) => ({ ...s, dart: s.dart.replace(/MnnOutput\.judge\(/g, 'MnnOutput.accept(') })],
   ];
 
   const clean = evaluate(base);
