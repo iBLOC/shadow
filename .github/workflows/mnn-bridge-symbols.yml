@@ -1,0 +1,57 @@
+name: MNN Bridge Symbols
+
+# ⚠️ **它守的是什么** —— 2026-11-23 融合刀取证那一格：
+#   移动端那条 MNN-LLM 通道**接上了**，但桥去 `dlsym` 五个 `MNN_LLM_*`
+#   **C API** 名字 ⇒ ⇒ 而随包发的 `libllm.so` **只导出 C++ API**
+#   （`.dynsym` 里 65 个 FUNC 符号，逐个都是变形的
+#   `MNN::Transformer::Llm::*`）⇒ ⇒ `dlsym` 全返回 null ⇒ ⇒ 桥落进
+#   「stub 模式」⇒ ⇒ **`initialize` 仍返回 TRUE、`generate` 仍返回一句编出来
+#   的字符串** ⇒ ⇒ 本机模型评估会给**每一个后端**报一个**像模像样的速度**
+#   ⇒ ⇒ **失败长得像成功**（本仓反复吃过这颗雷）。
+#
+# ⚠️ **为什么单独成文件**（与 brain-route-surface.yml 同理）：
+#   ci.yml ＋ unwired-gates.yml 都是**共享文件**（并行会话在飞）⇒ ⇒
+#   独立成文件 ⇒ ⇒ 接线面**零共享**。
+#
+# ⚠️ **它在本仓内自足** —— 判据要读的那个 `.so`
+#   （shadow-mobile/android/app/src/main/jniLibs/arm64-v8a/libllm.so）
+#   **是入库的** ⇒ ⇒ CI 上是真判（不是「判不了」）。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mnn-bridge-symbols:
+    name: MNN Bridge Symbols
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # ⚠️ 判读落盘路径（**仓外**）—— 落在仓根会污染被测面（顶层对账闸会当场判红）。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ **两步都要跑** —— 判据自检（证明这道闸**真的会红**）＋ 真判。
+      - name: MNN-LLM 桥的符号面（真判）
+        run: node scripts/run-gate-once.mjs --strict scripts/check-mnn-bridge-symbols.mjs
+
+      - name: MNN-LLM 桥的符号面（自检）
+        run: node scripts/check-mnn-bridge-symbols.mjs --self-test
+
+      # ⚠️ 收尾：把这一盏灯「绿得有多真」写出来（真判 N ｜ 判不了 K ｜ 红 M）。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report

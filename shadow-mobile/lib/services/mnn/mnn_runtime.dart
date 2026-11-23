@@ -4,11 +4,23 @@
 ///
 /// The host app already ships `libllm.so` (MNN-LLM) and a JNI bridge
 /// (`android/app/src/main/cpp/mnn_bridge.cpp`), but until 2026-11-22 the
-/// three links were all open:
+/// chain was open in **four** places, not three:
 ///   - the `com.ibloc.shadow/mnn` channel constant existed with no handler,
 ///   - the JNI symbol pointed at a Kotlin class that did not exist,
+///   - `System.loadLibrary("mnnbridge")` was never called (so even the
+///     wired symbols were never registered),
 ///   - nothing on the Dart side could call any of it.
 /// Now the channel is wired and this file is the Dart half.
+///
+/// ## ⚠️ The fourth failure mode was worse than the other three
+///
+/// The bridge used to dlsym five `MNN_LLM_*` **C API** names. The
+/// `libllm.so` we ship exports the **C++** API only (65 FUNC symbols, all
+/// mangled `MNN::Transformer::Llm::*` - verified by parsing the `.so`),
+/// so every pointer stayed null, the bridge fell into a "stub mode" that
+/// **returned TRUE for initialize and a fake answer for generate**, and
+/// the benchmark would have reported a plausible, identical speed for
+/// **every** backend. A missing symbol is now a failure, never a stub.
 ///
 /// ## What the evaluator produces
 ///
@@ -28,23 +40,28 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-/// MNN forward types (include/MNN/MNNForwardType.h).
+/// The backends MNN-LLM can be asked for.
+///
+/// ⚠️ **The id IS the config value.** MNN's llm config spells the backend as
+/// a **name** (`"cpu"` / `"opencl"` / `"vulkan"` / `"qnn"` /
+/// `"hexagon"` / `"npu"` / `"metal"` / `"cuda"`), and the engine compares
+/// those strings (`llm.cpp`: `backend_type_convert`). The numeric
+/// `MNNForwardType` values (0 / 3 / 7 / 16) are a **different** enum and
+/// are **not** what this config field takes - writing a number there would
+/// silently fall back to CPU, i.e. every backend would measure CPU.
 class MnnBackend {
-  const MnnBackend(this.id, this.type, this.label);
+  const MnnBackend(this.id, this.label);
 
-  /// MNN forward type number.
-  final int type;
-
-  /// Stable id used in the profile JSON.
+  /// Stable id - also the value written into MNN's `backend_type`.
   final String id;
 
   /// Human label.
   final String label;
 
-  static const cpu = MnnBackend('cpu', 0, 'CPU');
-  static const opencl = MnnBackend('opencl', 3, 'OpenCL');
-  static const vulkan = MnnBackend('vulkan', 7, 'Vulkan');
-  static const qnn = MnnBackend('qnn', 16, 'QNN');
+  static const cpu = MnnBackend('cpu', 'CPU');
+  static const opencl = MnnBackend('opencl', 'OpenCL');
+  static const vulkan = MnnBackend('vulkan', 'Vulkan');
+  static const qnn = MnnBackend('qnn', 'QNN');
 
   /// All backends worth probing on a phone.
   static const all = <MnnBackend>[cpu, opencl, vulkan, qnn];
@@ -61,6 +78,7 @@ class MnnRun {
     this.firstTokenMs,
     this.peakRssMb,
     this.runs = 0,
+    this.generatedChars,
     this.error,
   });
 
@@ -72,6 +90,14 @@ class MnnRun {
   final double? firstTokenMs;
   final double? peakRssMb;
   final int runs;
+
+  /// How many characters the engine actually produced.
+  ///
+  /// ⚠️ The token count is **derived** from this (chars / 4), because the
+  /// bridge does not expose MNN's own token counters. Both numbers are
+  /// written into the profile so the derivation stays auditable.
+  final int? generatedChars;
+
   final String? error;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -83,6 +109,7 @@ class MnnRun {
         if (firstTokenMs != null) 'first_token_ms': firstTokenMs,
         if (peakRssMb != null) 'peak_rss_mb': peakRssMb,
         'runs': runs,
+        if (generatedChars != null) 'generated_chars': generatedChars,
         if (error != null) 'error': error,
       };
 }
@@ -103,32 +130,48 @@ class MnnRuntime {
     }
   }
 
-  /// Initialize the engine (model dir or config path; empty = resolve only).
+  /// Create the engine instance from the model's **own** config file.
+  ///
+  /// ⚠️ **Pass the original config path, not a copy.** MNN resolves
+  /// `llm_model` / `llm_weight` / `tokenizer_file` against the directory of
+  /// the config file (`llmconfig.hpp`): a copy sitting in the cache dir
+  /// points the engine at weights that are not there.
+  ///
+  /// ⚠️ [backendName] is a **name** (`cpu` / `opencl` / `vulkan` / `qnn`),
+  /// not a number - that is how MNN's llm config spells `backend_type`.
+  ///
+  /// ⚠️ [tmpPath] must be unique per (model, backend): MNN's weight-mmap
+  /// cache carries no model identity, so a reused directory silently
+  /// produces another model's garbage output.
   static Future<bool> initialize({
-    String modelPath = '',
+    required String configPath,
+    required String backendName,
     int threadNum = 4,
-    int backendType = 0,
+    required String tmpPath,
   }) async {
     final ok = await _channel.invokeMethod<bool>('initialize', <String, dynamic>{
-      'modelPath': modelPath,
-      'threadNum': threadNum,
-      'backendType': backendType,
-    });
-    return ok ?? false;
-  }
-
-  /// Load a model from an MNN-LLM config file.
-  static Future<bool> loadModel(String configPath) async {
-    final ok = await _channel.invokeMethod<bool>('loadModel', <String, dynamic>{
       'configPath': configPath,
+      'backendName': backendName,
+      'threadNum': threadNum,
+      'tmpPath': tmpPath,
     });
     return ok ?? false;
   }
 
-  /// Run one generation. The token budget is fixed on the native side.
-  static Future<String?> generate(String prompt) async {
+  /// Load the weights of the instance created by [initialize].
+  static Future<bool> loadModel() async {
+    final ok = await _channel.invokeMethod<bool>('loadModel');
+    return ok ?? false;
+  }
+
+  /// Run one generation.
+  ///
+  /// Returns null when the engine produced nothing - that is a failure, not
+  /// an empty answer, and the caller must record it as such.
+  static Future<String?> generate(String prompt, int maxNewTokens) async {
     return _channel.invokeMethod<String>('generate', <String, dynamic>{
       'prompt': prompt,
+      'maxNewTokens': maxNewTokens,
     });
   }
 
@@ -198,11 +241,11 @@ class MnnModelEvaluator {
     return p.join(dir.path, 'models');
   }
 
-  /// Enumerate MNN-format models (a directory holding `llm.mnn` + a config).
+  /// Enumerate MNN-format models (a directory holding a config + weights).
   ///
-  /// Two layouts are accepted:
-  ///   - `{root}/{model_id}/` with `llm.mnn` inside (the taobao-mnn layout),
-  ///   - `{root}/{model_id}/config.json` + `llm.mnn` next to it.
+  /// The weight file name is read from the config (`llm_model`, default
+  /// `llm.mnn`) - MNN resolves it against the **directory of the config
+  /// file**, so that is the file that has to exist.
   Future<List<MnnModelEntry>> listModels() async {
     final root = await resolveModelRoot();
     final rootDir = Directory(root);
@@ -212,8 +255,6 @@ class MnnModelEvaluator {
     for (final entity in rootDir.listSync()) {
       if (entity is! Directory) continue;
       final dir = entity.path;
-      final weight = File(p.join(dir, 'llm.mnn'));
-      if (!weight.existsSync()) continue;
 
       String? config;
       for (final name in const <String>['config.json', 'llm_config.json']) {
@@ -224,6 +265,10 @@ class MnnModelEvaluator {
         }
       }
       if (config == null) continue;
+
+      final weightName = _weightNameOf(config);
+      final weight = File(p.join(dir, weightName));
+      if (!weight.existsSync()) continue;
 
       out.add(MnnModelEntry(
         id: p.basename(dir),
@@ -236,27 +281,40 @@ class MnnModelEvaluator {
     return out;
   }
 
+  /// The weight file name the config points at (`llm_model`).
+  static String _weightNameOf(String configPath) {
+    try {
+      final decoded = jsonDecode(File(configPath).readAsStringSync());
+      if (decoded is Map<String, dynamic>) {
+        final name = decoded['llm_model'];
+        if (name is String && name.isNotEmpty) return name;
+      }
+    } catch (_) {
+      // An unreadable config falls back to MNN's own default.
+    }
+    return 'llm.mnn';
+  }
+
   /// Run one model on one backend and report what happened.
   ///
   /// A backend that cannot start is **recorded as a failure**, not skipped -
   /// that is what keeps "the NPU path does not work here" visible in the
   /// profile instead of silently disappearing from the table.
+  ///
+  /// ⚠️ **The model's own config file is used as-is.** Writing a copy
+  /// elsewhere breaks MNN: it resolves `llm_model` / `llm_weight` /
+  /// `tokenizer_file` against the **directory of the config file**
+  /// (`llmconfig.hpp`). The backend is applied at runtime instead
+  /// (`Llm::set_config` merges into the top-level config, which is where
+  /// MNN reads `backend_type` from).
   Future<MnnRun> runOne(MnnModelEntry model, MnnBackend backend) async {
-    final sw = Stopwatch()..start();
     try {
-      // The backend is picked by the config file, so write a copy with the
-      // requested backend_type into the app's own storage and point the
-      // bridge at that copy.
-      final staged = await _stageConfig(model, backend);
-      if (staged == null) {
-        return MnnRun(backend: backend.id, ok: false, error: 'no config to stage');
-      }
-
       await MnnRuntime.release();
       final inited = await MnnRuntime.initialize(
-        modelPath: staged,
+        configPath: model.configPath,
+        backendName: backend.id,
         threadNum: threadNum,
-        backendType: backend.type,
+        tmpPath: await _tmpDirFor(model, backend),
       );
       if (!inited) {
         return MnnRun(
@@ -264,7 +322,7 @@ class MnnModelEvaluator {
       }
 
       final loadSw = Stopwatch()..start();
-      final loaded = await MnnRuntime.loadModel(staged);
+      final loaded = await MnnRuntime.loadModel();
       loadSw.stop();
       if (!loaded) {
         return MnnRun(
@@ -276,16 +334,28 @@ class MnnModelEvaluator {
 
       // Warm-up run (not timed): the first call pays for EP compilation,
       // shader warm-up and memory pools.
-      await MnnRuntime.generate(prompt);
+      await MnnRuntime.generate(prompt, maxNewTokens);
 
       final genSw = Stopwatch()..start();
       String? out;
       for (var i = 0; i < 2; i++) {
-        out = await MnnRuntime.generate(prompt);
+        out = await MnnRuntime.generate(prompt, maxNewTokens);
       }
       genSw.stop();
 
+      // ⚠️ No text means the run did not really happen. That is a **failure**,
+      // not a slow run: recording it as "ok" with a number would be the
+      // classic "failure that looks like success".
       final text = out ?? '';
+      if (text.trim().isEmpty) {
+        return MnnRun(
+          backend: backend.id,
+          ok: false,
+          loadMs: loadSw.elapsedMicroseconds / 1000.0,
+          error: 'generation produced no text',
+        );
+      }
+
       final approxTokens = _approxTokens(text);
       final elapsedSec = genSw.elapsedMicroseconds / 1e6;
       final decode = approxTokens > 0 && elapsedSec > 0 ? approxTokens / elapsedSec : null;
@@ -297,32 +367,35 @@ class MnnModelEvaluator {
         decodeTokPerS: decode,
         firstTokenMs: null,
         runs: 2,
+        generatedChars: text.length,
       );
     } catch (e) {
-      sw.stop();
       return MnnRun(backend: backend.id, ok: false, error: '$e');
     } finally {
       await MnnRuntime.release();
     }
   }
 
-  /// Write a config copy with the requested `backend_type`.
+  /// A per-(model, backend) directory for MNN's weight-mmap cache.
   ///
-  /// The original file is never touched: the copy lives in the app's cache
-  /// dir and is rewritten per (model, backend) pair.
-  Future<String?> _stageConfig(MnnModelEntry model, MnnBackend backend) async {
-    try {
-      final raw = await File(model.configPath).readAsString();
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map<String, dynamic>) return null;
-      decoded['backend_type'] = backend.id;
-      final cache = await getTemporaryDirectory();
-      final out = File(p.join(cache.path, 'mnn-bench-${model.id}-${backend.id}.json'));
-      await out.writeAsString(jsonEncode(decoded));
-      return out.path;
-    } catch (_) {
-      return null;
+  /// ⚠️ **It must be unique per run.** MNN's cache carries no model
+  /// identity; `llm_demo.cpp` says that reusing a directory makes a later
+  /// run silently produce **another model's garbage output**. The
+  /// benchmark runs many models x many backends in one process, so a
+  /// shared directory would hand us garbage text - which still counts as
+  /// tokens, and would still look like a number.
+  Future<String> _tmpDirFor(MnnModelEntry model, MnnBackend backend) async {
+    final cache = await getTemporaryDirectory();
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final dir = Directory(p.join(
+      cache.path,
+      'mnn-bench-tmp',
+      '${model.id}-${backend.id}-$stamp',
+    ));
+    if (!dir.existsSync()) {
+      dir.createSync(recursive: true);
     }
+    return dir.path;
   }
 
   /// Build the full device profile.
