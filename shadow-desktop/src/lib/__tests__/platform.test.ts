@@ -156,16 +156,6 @@ describe('platform', () => {
       expect(features.windowControl).toBe(false);
     });
 
-    it('webrtc is always true', async () => {
-      const { features } = await import('../platform');
-      expect(features.webrtc).toBe(true);
-    });
-
-    it('webRtcPeerConnection is always true', async () => {
-      const { features } = await import('../platform');
-      expect(features.webRtcPeerConnection).toBe(true);
-    });
-
     it('persistentState is always true', async () => {
       const { features } = await import('../platform');
       expect(features.persistentState).toBe(true);

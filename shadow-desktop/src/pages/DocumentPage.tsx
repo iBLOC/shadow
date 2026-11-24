@@ -7,6 +7,7 @@
 
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { ArrowLeft, FileText, Loader2 } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -37,6 +38,7 @@ interface SummaryReport {
 }
 
 export function DocumentPage() {
+  const { t } = useTranslation();
   const { taskId = '' } = useParams<{ taskId: string }>();
   const navigate = useNavigate();
   const [events, setEvents] = useState<RecordingEvent[]>([]);
@@ -79,7 +81,7 @@ export function DocumentPage() {
   if (!taskId) {
     return (
       <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-        missing task id
+        {t('document.missingTaskId')}
       </div>
     );
   }
@@ -93,7 +95,7 @@ export function DocumentPage() {
           onClick={() => navigate(-1)}
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Back
+          {t('document.back')}
         </button>
         <span className="font-mono text-sm font-medium">{taskId}</span>
       </div>
@@ -103,11 +105,14 @@ export function DocumentPage() {
         <div className="rounded-lg border border-green-500/40 bg-green-500/5 p-4">
           <div className="flex items-center gap-2 text-sm font-medium">
             <FileText className="h-4 w-4 text-green-500" />
-            Summary Report
+            {t('document.summaryReport')}
           </div>
           <pre className="mt-2 whitespace-pre-wrap break-words text-sm">{report.text}</pre>
           <div className="mt-2 text-xs text-muted-foreground">
-            {report.event_count} events · {report.person_names.join(', ') || 'no participants'}
+            {t('document.reportMeta', {
+              count: report.event_count,
+              people: report.person_names.join(', ') || t('document.noParticipants'),
+            })}
           </div>
         </div>
       )}
@@ -115,7 +120,7 @@ export function DocumentPage() {
       {/* ⚠️ 报告读不到 ⇒ 说「读不到」，**不**装作「没有报告」 */}
       {reportError && (
         <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-          Can&apos;t read the summary report: {reportError}
+          {t('document.reportUnreadable', { reason: reportError })}
         </div>
       )}
 
@@ -139,21 +144,21 @@ export function DocumentPage() {
         ) : eventsError ? (
           /* ⚠️ 「读不到」≠「没有」⇒ ⇒ 这一格说「读不到」＋原因 */
           <div className="flex items-center justify-center p-8 text-sm text-destructive">
-            Can&apos;t read the event list: {eventsError}
+            {t('document.eventsUnreadable', { reason: eventsError })}
           </div>
         ) : events.length === 0 ? (
           <div className="flex items-center justify-center p-8 text-sm text-muted-foreground">
-            No events recorded for this session.
+            {t('document.noEvents')}
           </div>
         ) : (
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs text-muted-foreground">
                 <th className="px-3 py-2">#</th>
-                <th className="px-3 py-2">Type</th>
-                <th className="px-3 py-2">Time</th>
-                <th className="px-3 py-2">Content</th>
-                <th className="px-3 py-2">Confidence</th>
+                <th className="px-3 py-2">{t('document.colType')}</th>
+                <th className="px-3 py-2">{t('document.colTime')}</th>
+                <th className="px-3 py-2">{t('document.colContent')}</th>
+                <th className="px-3 py-2">{t('document.colConfidence')}</th>
               </tr>
             </thead>
             <tbody>

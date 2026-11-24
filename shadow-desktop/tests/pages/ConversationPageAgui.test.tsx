@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { ConversationPage } from '../../src/pages/ConversationPage';
@@ -26,14 +27,6 @@ vi.mock('../../src/lib/telencephalonClient', () => {
   };
 });
 
-vi.mock('../../src/lib/wakeWordDetector', () => ({
-  WakeWordDetector: class {
-    available = false;
-    onWakeWord() { return () => {}; }
-    start() {}
-    stop() {}
-  },
-}));
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(() => Promise.resolve([])),
@@ -198,4 +191,138 @@ describe('ConversationPage —— AG-UI 那一路', () => {
       expect(assistantTexts).toContain('conversation.error');
     });
   });
+
+  // ⚠️ **叶区自己跑的工具结果**（端脑内部执行，比如 `web_fetch`）
+  // ⇒ ⇒ 这一格以前是**空的** ⇒ ⇒ 用户在屏幕上**看不到**「模型点了工具」
+  // ⇒ ⇒ 「取到了」与「背出来了」在眼前**长得一模一样**。
+  const lobeToolFrame = (name: string, payload: unknown) =>
+    'data:' +
+    JSON.stringify({
+      type: 'CUSTOM',
+      name: 'telencephalon_tool_result',
+      value: {
+        agent: 'temporal',
+        name,
+        result: JSON.stringify(payload),
+        latencyMs: 42,
+      },
+    }) +
+    '\n\n';
+
+  it('叶区自己跑的工具结果 ⇒ ⇒ 界面上**看得见**那张卡（不是一片空白）', async () => {
+    const frames = [
+      lobeToolFrame('web_fetch', {
+        ok: true,
+        output: { content: [{ type: 'text', text: 'page body' }], isError: false },
+      }),
+      'data:{"type":"TEXT_MESSAGE_CONTENT","messageId":"m1","delta":"抓到了"}\n\n',
+      'data:{"type":"RUN_FINISHED","threadId":"c1","runId":"r1"}\n\n',
+    ];
+    const fetchMock = vi.fn(async () => aguiSse(frames));
+    vi.stubGlobal('fetch', fetchMock);
+    seedConversation('conv-agui-lobe-tool');
+    renderPage();
+    await send();
+
+    // ❶ **承重断言**：不是「有消息」，而是**那一条**（名字 ＋ 状态 ＋ 交付方式）
+    await waitFor(() => {
+      const messages =
+        useConversationStore.getState().conversations.find((c) => c.id === 'conv-agui-lobe-tool')
+          ?.messages ?? [];
+      const lobe = messages.find((m) => m.tool_call?.name === 'web_fetch');
+      expect(lobe?.tool_call?.status).toBe('succeeded');
+      expect(lobe?.tool_call?.delivery).toBe('local');
+    });
+
+    // ❷ **DOM 上那张卡真的画出来了**（界面那一格，不是 store 里有个对象）
+    await waitFor(() => {
+      const card = document.querySelector('[data-testid="tool-output-web_fetch"]');
+      expect(card).toBeTruthy();
+      expect(card?.getAttribute('data-tool-state')).toBe('output-available');
+    });
+
+    // ❸ **footer 说真话**：本地工具的结果**已经**在这一轮生效
+    //    ⇒ ⇒ 不许写「随下一轮带回去」。
+    await waitFor(() => {
+      const footers = Array.from(
+        document.querySelectorAll('[data-testid="tool-call-report-status"]'),
+      ).map((el) => el.textContent ?? '');
+      expect(footers.join('|')).toContain('result used in this turn');
+    });
+  });
+
+  it('叶区自己跑的工具**失败** ⇒ ⇒ 界面上那张卡是**失败**（不许长成成功）', async () => {
+    const frames = [
+      lobeToolFrame('web_fetch', { ok: false, error: 'the engine refused the fetch' }),
+      'data:{"type":"TEXT_MESSAGE_CONTENT","messageId":"m1","delta":"抓不到"}\n\n',
+      'data:{"type":"RUN_FINISHED","threadId":"c1","runId":"r1"}\n\n',
+    ];
+    const fetchMock = vi.fn(async () => aguiSse(frames));
+    vi.stubGlobal('fetch', fetchMock);
+    seedConversation('conv-agui-lobe-tool-failed');
+    renderPage();
+    await send();
+
+    await waitFor(() => {
+      const messages =
+        useConversationStore.getState().conversations.find(
+          (c) => c.id === 'conv-agui-lobe-tool-failed',
+        )?.messages ?? [];
+      const lobe = messages.find((m) => m.tool_call?.name === 'web_fetch');
+      expect(lobe?.tool_call?.status).toBe('failed');
+      expect(lobe?.tool_call?.errorText).toContain('the engine refused the fetch');
+    });
+
+    await waitFor(() => {
+      const card = document.querySelector('[data-testid="tool-output-web_fetch"]');
+      expect(card).toBeTruthy();
+      expect(card?.getAttribute('data-tool-state')).toBe('output-error');
+    });
+  });
+
+  // ⚠️ **活体那一格**：喂**真端脑吐的字节**（父仓 `run-l4-web-live-drill.ps1`
+  //    用真引擎 ＋ 真模型抓下来的 SSE 原文）⇒ ⇒ 断言**真页面**上真的画出
+  //    了那张卡。
+  //
+  // ⚠️ **默认跳过**：没有那个文件就跳过（端脑没起 ⇒ ⇒ 不许变成一条红 ⇒ ⇒
+  //    否则它会被加白 ⇒ ⇒ 那一格就永久死了）。
+  const liveSsePath = process.env.AGUI_LIVE_SSE ?? '';
+  const describeLive = liveSsePath ? describe : describe.skip;
+
+  describeLive('AG-UI 活体：叶区本地工具的结果', () => {
+    it('真端脑吐的真字节 ⇒ ⇒ 真 DOM 上有那张卡（不是一片空白）', async () => {
+      const raw = readFileSync(liveSsePath, 'utf8');
+      const frames = raw
+        .split(/\r?\n/)
+        .filter((l) => l.startsWith('data:'))
+        .map((l) => l + '\n\n');
+      expect(frames.length).toBeGreaterThan(0);
+
+      const fetchMock = vi.fn(async () => aguiSse(frames));
+      vi.stubGlobal('fetch', fetchMock);
+      seedConversation('conv-live-lobe-tool');
+      renderPage();
+      await send();
+
+      // ❶ 真字节里**真的有**那条叶区工具结果（端脑那一侧真的出声了）
+      const hasLobeResult = frames.some((f) => f.includes('telencephalon_tool_result'));
+      expect(hasLobeResult).toBe(true);
+
+      // ❷ 真页面上真的画出那张卡
+      await waitFor(() => {
+        const card = document.querySelector('[data-testid="tool-output-web_fetch"]');
+        expect(card).toBeTruthy();
+        expect(card?.getAttribute('data-tool-state')).toBe('output-available');
+      });
+
+      // ❸ footer 说真话
+      await waitFor(() => {
+        const footers = Array.from(
+          document.querySelectorAll('[data-testid="tool-call-report-status"]'),
+        ).map((el) => el.textContent ?? '');
+        expect(footers.join('|')).toContain('result used in this turn');
+      });
+    });
+  });
 });
+

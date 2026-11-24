@@ -33,6 +33,13 @@ import '../models/capability_labels.dart';
 /// `registered` 说的）—— 引擎档的默认值必须是端脑**按 id 解析得到**的
 /// 那个 id，不是目录面（能下载的权重清单）那套命名空间。两套只有少数
 /// 恰好同名 ⇒ 拿目录面去填 ⇒ **存得进去、用不了**。
+///
+/// ⚠️ **三套命名空间**（见 `capabilityOptionsByCapability`）：
+/// - `asr` / `tts` / `image_gen` —— 已注册面（原状）；
+/// - `vision` / `forecast` —— **也是已注册面**（端脑把这两档
+///   已注册的 id 下发到 `registered`）⇒ ⇒ 目录面那套 id 端脑解析不到；
+/// - `translation` —— **对话模型那批**（翻译模型就是一枚对话模型，
+///   颞叶拿它打 `/v1/chat/completions`）—— 显式映射，不是随手塞。
 class LobeCapabilityRow extends ConsumerWidget {
   /// 叶区名（端脑登记表里的名字 —— 路由负载的键）。
   final String lobe;
@@ -54,17 +61,22 @@ class LobeCapabilityRow extends ConsumerWidget {
         (s) => s.lobeCapabilityOverrides[lobe]?[capability],
       ),
     );
-    // ⚠️ **端脑那份优先**（别处 —— 桌面矩阵卡 —— 改过的配置要看得见）；
-    // 端脑读不到（没起 / 401）⇒ 回落本地 durable 副本。
+    // ⚠️ **大脑面那份优先**（别处 —— 桌面矩阵卡 —— 改过的配置要看得见）；
+    // 大脑面读不到（没起 / 401）⇒ 回落本地 durable 副本。
+    //
+    // ⚠️⚠️ **读大脑面，不是能力目录**（2026-11-20）—— 默认模型的唯一真源
+    // 在大脑面（`/model/defaults`）⇒ ⇒ 能力目录那份**不带**默认值 ⇒ ⇒
+    // 从那儿读 ⇒ ⇒ 永远读到空 ⇒ ⇒ 界面显示「跟随全局」而实际有覆盖
+    // （失败长得像成功）。
     final serverOverride = ref.watch(
-      capabilityDefaultsProvider.select(
+      brainModelDefaultsProvider.select(
         (v) => v.valueOrNull?.lobeDefaults[lobe]?[capability],
       ),
     );
     final override = serverOverride ?? localOverride;
     // 全局分档默认（这一档此刻跟着走的那一格）—— 只用来显示「当前」。
     final globalDefault = ref.watch(
-      capabilityDefaultsProvider.select(
+      brainModelDefaultsProvider.select(
         (v) => v.valueOrNull?.defaults[capability],
       ),
     );

@@ -21,6 +21,7 @@ import { ConversationPage } from './pages/ConversationPage';
 import { MCPPage } from './pages/MCPPage';
 import { SkillsPage } from './pages/SkillsPage';
 import { MemoryPage } from './pages/MemoryPage';
+import { OntologyPage } from './pages/OntologyPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ModelsPage } from './pages/ModelsPage';
 import { SetupPage } from './pages/SetupPage';
@@ -28,10 +29,8 @@ import { DiscoveryPage } from './pages/DiscoveryPage';
 import { LogsPage } from './pages/LogsPage';
 import { TelencephalonStatusPage } from './pages/TelencephalonStatusPage';
 import { ModelDownloadPage } from './pages/ModelDownloadPage';
-import { VoicePage } from './pages/VoicePage';
 import { FlowsPage } from './pages/FlowsPage';
 import { GroupPage } from './pages/GroupPage';
-import { ResonancePage } from './pages/ResonancePage';
 import { ModelOnboardingPage } from './pages/ModelOnboardingPage';
 import { ProvidersPage } from './pages/ProvidersPage';
 import { TracePage } from './pages/TracePage';
@@ -141,13 +140,18 @@ function App() {
           <Route path="conversation" element={<ConversationPage />} />
           <Route path="models" element={<ModelsPage />} />
           <Route path="models/download" element={<ModelDownloadPage />} />
-          <Route path="voice" element={<VoicePage />} />
+          {/* ⚠️ 路径 /voice 不再是「另起一间的语音页」**（那一页挂的是端脑**没有**
+              的 WebRTC 路由 ⇒ ⇒ 死的）⇒ ⇒ 现在它**就是对话页的长对话态**
+              ⇒ ⇒ 与移动端同一句口径（移动端 2026-11-16 同款）⇒ ⇒ 深链进来
+              ⇒ ⇒ 直接是长对话（ConversationPage 按 pathname 判定初始态）。 */}
+          <Route path="voice" element={<ConversationPage />} />
           <Route path="group" element={<GroupPage />} />
           <Route path="mcp" element={<MCPPage />} />
           <Route path="jdm-editor" element={<JdmEditorPage />} />
           <Route path="skills" element={<SkillsPage />} />
           <Route path="prompt-settings" element={<PromptSettingsPage />} />
           <Route path="memory" element={<MemoryPage />} />
+          <Route path="ontology" element={<OntologyPage />} />
           <Route path="logs" element={<LogsPage />} />
           <Route path="document/:taskId" element={<DocumentPage />} />
           <Route path="previews" element={<PreviewsPage />} />
@@ -158,7 +162,6 @@ function App() {
           <Route path="settings" element={<SettingsPage />} />
           <Route path="discovery" element={<DiscoveryPage />} />
           <Route path="flows" element={<FlowsPage />} />
-          <Route path="resonance" element={<ResonancePage />} />
           <Route path="providers" element={<ProvidersPage />} />
           <Route path="trace" element={<TracePage />} />
         </Route>

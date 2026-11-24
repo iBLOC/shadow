@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTaskBoardStore } from '../stores/taskBoardStore';
 import { useAgentStore } from '../stores/agentStore';
-import { useResonanceStore } from '../stores/resonanceStore';
 import { Button, Badge } from '../components/ui';
 import { HippocampusTaskSection } from '../components/task/HippocampusTaskSection';
 import { EndbrainTaskSection } from '../components/task/EndbrainTaskSection';
@@ -37,7 +36,6 @@ export function TaskBoardPage() {
     startPlanningWithLLM
   } = useTaskBoardStore();
   const { agents } = useAgentStore();
-  const { pendingTasks, sendTaskResponse } = useResonanceStore();
 
   const [showAddTask, setShowAddTask] = useState<string | null>(null);
   const [newTask, setNewTask] = useState<Partial<Task>>({
@@ -99,31 +97,8 @@ export function TaskBoardPage() {
     });
   };
 
-  const handleAcceptTask = async (taskId: string, goal: string) => {
-    const task: Task = {
-      id: taskId,
-      title: goal.substring(0, 100),
-      description: goal,
-      columnId: 'backlog',
-      order: tasks.filter(t => t.columnId === 'backlog').length,
-      priority: 'medium',
-      type: 'normal',
-      tags: ['resonance'],
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
-
-    addTask(task);
-    await sendTaskResponse(taskId, 'accepted', 'Task accepted by Shadow');
-  };
-
-  const handleRejectTask = async (taskId: string, reason?: string) => {
-    await sendTaskResponse(taskId, 'rejected', reason || 'Task rejected by user');
-  };
-
   const sortedColumns = [...columns].sort((a, b) => a.order - b.order);
 
-  const pendingCount = pendingTasks.length;
   const runningCount = tasks.filter(t => t.workflowPhase === 'running').length;
   const completedCount = tasks.filter(t => t.workflowPhase === 'done').length;
 
@@ -135,11 +110,6 @@ export function TaskBoardPage() {
           <p className="subtitle">{t('tasks.subtitle')}</p>
         </div>
         <div className="flex items-center gap-4">
-          {pendingCount > 0 && (
-            <Badge variant="warning" size="sm">
-              {pendingCount} {t('tasks.fromResonance')}
-            </Badge>
-          )}
           <Button
             variant="primary"
             icon={<Plus size={16} />}
@@ -151,7 +121,7 @@ export function TaskBoardPage() {
       </header>
 
       <div className="grid flex-shrink-0 grid-cols-1 gap-4 md:grid-cols-3">
-        <MetricCard icon={<Clock size={24} />} value={pendingCount} label={t('tasks.pending')} tone="warning" />
+        <MetricCard icon={<Clock size={24} />} value={tasks.filter(t => t.columnId === 'backlog').length} label={t('tasks.pending')} tone="warning" />
         <MetricCard icon={<Play size={24} />} value={runningCount} label={t('tasks.running')} tone="info" />
         <MetricCard icon={<CheckCircle size={24} />} value={completedCount} label={t('tasks.completedLabel')} tone="success" />
       </div>
@@ -341,45 +311,6 @@ export function TaskBoardPage() {
           </div>
         ))}
       </div>
-
-      {pendingTasks.length > 0 && (
-        <div className="flex-shrink-0 rounded-lg border border-border bg-card p-4">
-          <h3 className="mb-3 text-sm font-semibold text-foreground">{t('tasks.resonanceTasks')}</h3>
-          <div className="flex flex-col gap-2">
-            {pendingTasks.map((task) => (
-              <div key={task.task_id} className="flex items-center gap-3 rounded-md border border-border bg-muted/30 p-3">
-                <div className="flex-1">
-                  <h4 className="mb-2 text-sm font-medium text-foreground">{task.goal.substring(0, 80)}{task.goal.length > 80 ? '...' : ''}</h4>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="default" size="sm">{task.priority}</Badge>
-                    {task.required_capabilities?.preferred_models?.[0] && (
-                      <span className="text-xs text-muted-foreground">{task.required_capabilities.preferred_models[0]}</span>
-                    )}
-                  </div>
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="success"
-                    icon={<Check size={14} />}
-                    onClick={() => handleAcceptTask(task.task_id, task.goal)}
-                  >
-                    {t('tasks.accept')}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    icon={<X size={14} />}
-                    onClick={() => handleRejectTask(task.task_id)}
-                  >
-                    {t('tasks.decline')}
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       <HippocampusTaskSection />
 

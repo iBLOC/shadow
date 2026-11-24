@@ -173,6 +173,100 @@ void main() {
       expect(find.text('Cannot reach the memory store'), findsNothing);
     });
   });
+
+  /// ⚠️ **删除入口**（2026-11-23 补上）——
+  ///
+  /// 桌面端早就有删除按钮（`MemoryPage.tsx`）⇒ ⇒ **手机上以前没有** ⇒ ⇒
+  /// 用户只能看着一条记忆**删不掉**⇒ ⇒ 「界面没有的功能＝没有那件事」
+  /// （失败长得像成功）。
+  ///
+  /// ⇒ ⇒ 这一格钉三件事：按钮**在**、**不可逆所以先确认**、确认后**真的
+  /// 打了 DELETE**（不是只画个按钮）。
+  group('删除入口（桌面上早就有，手机上补上）', () {
+    Widget app() => MaterialApp(
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ],
+      supportedLocales: const [Locale('en')],
+      locale: const Locale('en'),
+      home: const MemoryScreen(),
+    );
+
+    testWidgets('每条记忆有删除按钮 ⇒ 先确认 ⇒ 确认后真的打 DELETE', (
+      WidgetTester tester,
+    ) async {
+      final client = _OneMemoryClient();
+      await pumpWidgetForTest(
+        tester,
+        ProviderScope(
+          overrides: [prefrontalClientProvider.overrideWithValue(client)],
+          child: app(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 那一行在场。
+      expect(find.text('my name is Test Zero'), findsOneWidget);
+      // 删除按钮在场。
+      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+
+      // 点它 ⇒ **先问**（不可逆）。
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+
+      // 取消 ⇒ 不删。
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(
+        client.deletedIds,
+        isEmpty,
+        reason: '取消 ⇒ 一条都不许删（删除是不可逆副作用）',
+      );
+
+      // 再点 ⇒ 确认 ⇒ **真的打 DELETE**。
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm Delete'));
+      await tester.pumpAndSettle();
+      expect(
+        client.deletedIds,
+        ['mem-1'],
+        reason: '确认后必须真的调 DELETE（不是只画个按钮）',
+      );
+    });
+  });
+}
+
+/// 库里有**一条**记忆（且记下被删过哪些 id）。
+class _OneMemoryClient extends PrefrontalClient {
+  _OneMemoryClient() : super(baseUrl: 'http://127.0.0.1:1');
+
+  /// 被删过的 id（判据读它 ⇒ ⇒ 「真的打了 DELETE」这一格才量得到）。
+  final List<String> deletedIds = <String>[];
+
+  @override
+  Future<List<MemoryResponse>> listMemories({
+    String? tenantId,
+    String? dimension,
+    int limit = 200,
+  }) async => <MemoryResponse>[
+    MemoryResponse(
+      id: 'mem-1',
+      uri: 'memory://user/gone',
+      content: 'my name is Test Zero',
+      dimension: 'User',
+      createdAt: DateTime(2026, 11, 23),
+    ),
+  ];
+
+  @override
+  Future<int> deleteMemory(String id) async {
+    deletedIds.add(id);
+    return 0;
+  }
 }
 
 /// 记忆面**没挂**（手机上就是这个）—— 打一下就抛。

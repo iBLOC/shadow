@@ -1,7 +1,58 @@
 {
   "@@locale": "zh",
   "appTitle": "影",
+  "surfaceOntology": "本体",
+  "ontologyTitle": "本体",
+  "ontologySubtitle": "本体＝模板包：骨架 ＋ 每张表的映射 ＋ 口径。场景差异全在包里，换场景只换数据。",
+  "ontologyTenant": "租户",
+  "ontologyTemplateId": "本体 id",
+  "ontologyVersion": "版本",
+  "ontologySave": "保存本体",
+  "ontologyDryRun": "试运行（不落库）",
+  "ontologyInferFromTable": "从表格推断（LLM，回填表单）",
+  "ontologyPickFile": "选一份表格（xlsx / xls / csv）",
+  "ontologyDirectIngest": "直接摄取（agent 推断，不存模板包）",
+  "ontologyDirectConfirm": "确认直接摄取？会真的写事实",
+  "ontologyDirectHint": "「直接摄取」不用模板包：映射仍由 agent 推断（不按列名猜），写完看得见账。",
+  "ontologyDirectReport": "直接摄取报告（没有模板包）",
+  "ontologyDirectMapping": "用到的映射（agent 推的）",
+  "ontologyDirectMappingLine": "{table} → {cls}（{keyColumn}：{key}）",
+  "ontologyRefresh": "刷新列表",
+  "ontologyClasses": "类",
+  "ontologyRelationTypes": "关系类型",
+  "ontologyAttributeTypes": "属性类型",
+  "ontologyTables": "表映射",
+  "ontologyGlossary": "口径",
+  "ontologyTableName": "表名",
+  "ontologyClassName": "类",
+  "ontologyKeyColumn": "主键列",
+  "ontologyAttributesHint": "属性列：每行「列名=属性名」",
+  "ontologyRelationsHint": "关系列：每行「列名=关系名=目标类」",
+  "ontologySampleHint": "样本（首行表头）—— 试运行要用",
+  "ontologyGlossaryKey": "词",
+  "ontologyGlossaryValue": "口径",
+  "ontologyList": "已建的本体",
+  "ontologyEmpty": "还没有本体 —— 先在上面建一个。",
+  "ontologyDryRunReport": "试运行报告",
+  "ontologyWouldAdd": "会新增",
+  "ontologyWouldSkip": "会跳过（重复）",
+  "ontologyWouldOutrank": "会被压住",
+  "ontologyUnresolved": "落不到实体的关系",
+  "ontologyIngest": "摄取（写库）",
+  "ontologyIngestConfirm": "确认摄取？会真的写事实",
+  "ontologyIngestReport": "摄取报告",
+  "ontologyAdded": "新增",
+  "ontologyDuplicates": "跳过（重复）",
+  "ontologyOutranked": "被压住",
+  "ontologyEntities": "个实体",
+  "ontologyTriples": "条三元组",
   "models": "模型",
+  "modelBenchmark": "本机模型评估",
+  "modelBenchmarkRun": "开始评估",
+  "modelBenchmarkRunning": "评估中…",
+  "modelBenchmarkNoModels": "本机还没有可评估的模型",
+  "modelBenchmarkUnavailable": "本机没有可用的 MNN 运行时",
+  "modelBenchmarkSaved": "画像已保存到 {path}",
   "settings": "设置",
   "startConversation": "开始对话",
   "askSomething": "输入内容…",
@@ -50,6 +101,11 @@
   "save": "保存",
   "provider": "提供商",
   "errorGeneric": "错误：{detail}",
+  "chatBrainStarting": "大脑启动中，稍等几秒…",
+  "chatBrainNotReady": "大脑还没就绪（可能还在启动，或已被手动停止），稍等几秒再试一次。",
+  "videoTapToPlay": "轻触播放视频",
+  "previewFileMissing": "文件已经不在了（清缓存或换机）",
+  "previewNoSource": "没有可预览的内容",
   "mobileNetworkDetected": "检测到移动网络",
   "waitForWifi": "等待 WiFi",
   "downloadNow": "立即下载",
@@ -72,6 +128,15 @@
   "releaseToCancel": "松手放弃",
   "releaseToCamera": "松手打开相机",
   "photoOrVideo": "轻触拍照 · 长按录像",
+  "longConversation": "长对话",
+  "longConversationEnd": "结束长对话",
+  "longConversationTapToTalk": "点按说话，说完再点一次",
+  "longConversationRecording": "正在录音...",
+  "longConversationTranscribing": "正在转写...",
+  "longConversationThinking": "正在思考...",
+  "longConversationHeard": "听到你说话...",
+  "longConversationVideo": "视频对话",
+  "takePhoto": "拍照",
   "retry": "重试",
   "manage": "管理",
   "providers": "提供商",
@@ -277,8 +342,12 @@
   "memoryUnavailableHint": "这台设备的 {brain} 没有记忆面（海马体未启用），或请求失败。原因：{reason}",
   "@memoryUnavailableHint": {
     "placeholders": {
-      "brain": { "type": "String" },
-      "reason": { "type": "String" }
+      "brain": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
     }
   },
   "commonAll": "全部",
@@ -303,6 +372,12 @@
   "modelCatalogEmpty": "目录尚未获取",
   "capLlm": "文本",
   "capVision": "视觉",
+  "modelClassLlm": "文本模型",
+  "modelClassVlm": "视觉模型",
+  "modelClassSlm": "语音模型",
+  "modelClassVslm": "音视频模型",
+  "capForecast": "时序预测",
+  "capTranslation": "翻译",
   "capAsr": "语音识别",
   "capTts": "语音合成",
   "capEmbedding": "向量",
@@ -310,6 +385,27 @@
   "capOcr": "文字识别",
   "capImageGen": "图片生成",
   "capVideoGen": "视频生成",
+  "ttsVoiceLabel": "音色",
+  "ttsVoiceUnset": "跟随模型默认音色",
+  "ttsVoiceNoList": "「{model}」没有内置音色清单，将使用模型默认音色。",
+  "@ttsVoiceNoList": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsVoiceNotInList": "当前音色「{voice}」不在「{model}」的内置清单里（换了模型请重选，或选「跟随模型默认音色」清除）。",
+  "@ttsVoiceNotInList": {
+    "placeholders": {
+      "voice": {
+        "type": "String"
+      },
+      "model": {
+        "type": "String"
+      }
+    }
+  },
   "providersTitle": "大模型服务提供商",
   "providersEmpty": "暂未配置提供商",
   "providersEmptyHint": "点击右下角添加第一个提供商",
@@ -325,26 +421,10 @@
   "providersSelectModel": "选择模型",
   "providersRefreshModels": "刷新模型",
   "providersModelsNotFetched": "尚未获取",
-  "resonanceNotConnected": "未连接",
-  "resonanceConnecting": "连接中",
-  "resonanceConnected": "已连接",
-  "resonanceError": "错误",
-  "resonanceLocal": "本地Resonance",
-  "resonanceTitle": "Resonance管理",
-  "resonanceEmpty": "暂无Resonance实例",
-  "resonanceAddInstance": "添加实例",
-  "resonanceAddTitle": "添加Resonance实例",
-  "resonanceInstanceName": "实例名称",
-  "resonanceApiKeyOptional": "API密钥（可选）",
-  "resonanceEditTitle": "编辑Resonance实例",
-  "resonancePrimary": "主实例",
-  "resonanceSetPrimary": "设为主实例",
-  "resonanceTestConnection": "测试连接",
   "settingsMemoryUsage": "内存使用",
   "settingsDeviceDiscovery": "设备发现",
   "settingsDeviceDiscoveryDesc": "扫描和发现网络设备",
   "settingsLogsDesc": "查看应用日志和错误信息",
-  "settingsResonanceDesc": "管理Resonance服务实例",
   "skillsTitle": "技能管理",
   "skillsEmpty": "暂无技能",
   "skillsEmptyHint": "点击右下角添加自定义技能",
@@ -558,14 +638,6 @@
       }
     }
   },
-  "resonanceLatency": "延迟: {ms}ms",
-  "@resonanceLatency": {
-    "placeholders": {
-      "ms": {
-        "type": "int"
-      }
-    }
-  },
   "cameraOff": "摄像头关闭",
   "@cameraOff": {},
   "cameraReady": "摄像头就绪",
@@ -666,6 +738,52 @@
   },
   "brainLobeSectionHint": "每个叶区默认跟随上面的对话模型，也可以单独指定；语音识别 / 语音合成还能各自再单独选一个引擎。",
   "brainLobeListEmpty": "这台大脑没有可单独指定模型的叶区。",
+  "brainLobeSlotMissing": "端脑没给「{lobe}」定义模型槽位。",
+  "@brainLobeSlotMissing": {
+    "placeholders": {
+      "lobe": {
+        "type": "String"
+      }
+    }
+  },
+  "brainLobeSlotEmpty": "端脑给「{lobe}」定义的模型槽位是空的。",
+  "@brainLobeSlotEmpty": {
+    "placeholders": {
+      "lobe": {
+        "type": "String"
+      }
+    }
+  },
+  "brainLobeSlotFallback": "{capability}：未选（暂由{fallback}顶上）",
+  "@brainLobeSlotFallback": {
+    "placeholders": {
+      "capability": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "brainLobeSlotNoEngine": "{capability}：支持逐叶区配置，但此刻这台大脑没有已注册的这类引擎（没有可选的模型）",
+  "@brainLobeSlotNoEngine": {
+    "placeholders": {
+      "capability": {
+        "type": "String"
+      }
+    }
+  },
+  "brainLobeSlotUnconsumed": "{capability}：未选（端脑暂不读这一档）",
+  "@brainLobeSlotUnconsumed": {
+    "placeholders": {
+      "capability": {
+        "type": "String"
+      }
+    }
+  },
+  "brainLobeVisionMismatch": "当前生效的模型不支持看图 —— 这一叶区需要能看图的模型。",
+  "brainModelCardLobeHint": "各叶区用哪个模型，在下面这一页设置。",
+  "agentsGlobalDefaultModels": "全局默认模型",
   "brainLobeCapabilityCurrent": "当前：{model}",
   "@brainLobeCapabilityCurrent": {
     "placeholders": {
@@ -752,17 +870,18 @@
   "surfaceMcp": "MCP 工具",
   "surfaceSkills": "技能",
   "surfaceMemory": "记忆",
+  "surfaceMemoryGraph": "本体图谱",
   "surfaceResources": "资源管理",
   "surfacePromptSettings": "提示词",
   "surfaceFlows": "流程",
   "surfaceWorkflowStudio": "编排",
+  "surfaceWorkflowExperience": "任务经验",
   "surfaceComputerUse": "电脑操作",
   "surfaceJdmEditor": "规则编辑器",
   "surfaceProvisioning": "设备配网",
   "surfaceDiscovery": "设备发现",
   "surfaceLogs": "日志",
   "surfaceTrace": "追踪",
-  "surfaceResonance": "Resonance",
   "surfaceTelencephalon": "大脑",
   "surfaceSettings": "设置",
   "surfaceSetup": "初始设置",
@@ -792,16 +911,17 @@
   "@surfaceMcp": {},
   "@surfaceSkills": {},
   "@surfaceMemory": {},
+  "@surfaceMemoryGraph": {},
   "@surfacePromptSettings": {},
   "@surfaceFlows": {},
   "@surfaceWorkflowStudio": {},
+  "@surfaceWorkflowExperience": {},
   "@surfaceComputerUse": {},
   "@surfaceJdmEditor": {},
   "@surfaceProvisioning": {},
   "@surfaceDiscovery": {},
   "@surfaceLogs": {},
   "@surfaceTrace": {},
-  "@surfaceResonance": {},
   "@surfaceTelencephalon": {},
   "@surfaceSettings": {},
   "@surfaceSetup": {},
@@ -853,6 +973,12 @@
   "resetEngineConfirmDesc": "重置会重新初始化运行时，未保存的会话将丢失。此操作不可撤销。",
   "resetEngineConfirm": "重置",
   "telencephalonFlowsDesc": "浏览并运行大脑流程",
+  "flowRunCompleted": "运行完成",
+  "flowRunPaused": "这次运行暂停了 —— 在等你的回答：",
+  "flowRunCancelled": "这次运行已放弃。",
+  "flowAnswer": "回答",
+  "flowAbandon": "放弃",
+  "flowAnswerPlaceholder": "写下你的回答…",
   "settingsThemeModeLight": "浅色",
   "settingsThemeModeDark": "深色",
   "settingsDialogBackgroundDesc": "覆盖对话框与面板的底色。",
@@ -907,7 +1033,9 @@
   "memoryStorageDefaultRootHint": "留空 = 用默认位置：{path}",
   "@memoryStorageDefaultRootHint": {
     "placeholders": {
-      "path": { "type": "String" }
+      "path": {
+        "type": "String"
+      }
     }
   },
   "memoryStorageCopyIfNotExists": "copy_if_not_exists",
@@ -939,14 +1067,20 @@
   "memoryStorageMigrationDatasets": "数据集 {done}/{total}",
   "@memoryStorageMigrationDatasets": {
     "placeholders": {
-      "done": { "type": "int" },
-      "total": { "type": "int" }
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "memoryStorageMigrationCurrent": "正在搬：{name}",
   "@memoryStorageMigrationCurrent": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "memoryStorageMigrationAbort": "放弃并保留原存储",
@@ -956,7 +1090,9 @@
   "memoryStorageInvalidScheme": "位置必须以 {scheme} 开头",
   "@memoryStorageInvalidScheme": {
     "placeholders": {
-      "scheme": { "type": "String" }
+      "scheme": {
+        "type": "String"
+      }
     }
   },
   "memoryStorageInvalidOssEndpoint": "OSS 必须填写 endpoint",
@@ -1180,8 +1316,7 @@
   "cloudGuideTitle": "云端模型在供应商页",
   "cloudGuideDesc": "添加云供应商后，其支持的模型自动获取，无需手填。",
   "voiceNoteBrainAsrPending": "语音转写还没接上大脑的语音识别面 —— 打字问，或者等大脑那边接通。",
-  "@voiceNoteBrainAsrPending": {}
-,
+  "@voiceNoteBrainAsrPending": {},
   "zitiGroup": "零信任",
   "@zitiGroup": {},
   "zitiGroupDesc": "把这台手机接进零信任网：连远端大脑，或把本机大脑发布出去",
@@ -1209,14 +1344,20 @@
   "zitiIdentityLoaded": "已导入：控制器 {api} · 身份 {id}",
   "@zitiIdentityLoaded": {
     "placeholders": {
-        "api": { "type": "String" },
-        "id": { "type": "String" }
+      "api": {
+        "type": "String"
+      },
+      "id": {
+        "type": "String"
+      }
     }
   },
   "zitiIdentityLoadedNoId": "已导入：控制器 {api}",
   "@zitiIdentityLoadedNoId": {
     "placeholders": {
-        "api": { "type": "String" }
+      "api": {
+        "type": "String"
+      }
     }
   },
   "zitiIdentityPlaceholder": "粘贴身份 JSON（含 ztAPI / id / ca / cert / key）",
@@ -1250,14 +1391,20 @@
   "providersDownloadProgress": "下载中 {received} / {total}",
   "@providersDownloadProgress": {
     "placeholders": {
-      "received": { "type": "int" },
-      "total": { "type": "int" }
+      "received": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "providersDownloadReceived": "已下载 {received}",
   "@providersDownloadReceived": {
     "placeholders": {
-      "received": { "type": "int" }
+      "received": {
+        "type": "int"
+      }
     }
   },
   "providersDownloadEmpty": "大脑没有返回模型目录",
@@ -1265,28 +1412,40 @@
   "providersDownloadLegacy": "历史支持模型库（{count}）",
   "@providersDownloadLegacy": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "providersDownloadLegacyHint": "老一代模型：不再推荐，仍可下载。",
   "clientToolsImageGenerated": "已生成 {count} 张图片（{size}），已展示给用户。",
   "@clientToolsImageGenerated": {
     "placeholders": {
-      "count": { "type": "int" },
-      "size": { "type": "String" }
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
     }
   },
   "clientToolsVideoGenerated": "视频已生成并展示给用户：{url}",
   "@clientToolsVideoGenerated": {
     "placeholders": {
-      "url": { "type": "String" }
+      "url": {
+        "type": "String"
+      }
     }
   },
   "clientToolsVideoProcessing": "视频还在生成中（任务 {taskId}，模型 {model}）—— 过一会儿再让我取一次。",
   "@clientToolsVideoProcessing": {
     "placeholders": {
-      "taskId": { "type": "String" },
-      "model": { "type": "String" }
+      "taskId": {
+        "type": "String"
+      },
+      "model": {
+        "type": "String"
+      }
     }
   },
   "imageActionSaveToGallery": "保存到相册",
@@ -1297,17 +1456,151 @@
   "imageActionSaveFailed": "保存失败：{reason}",
   "@imageActionSaveFailed": {
     "placeholders": {
-      "reason": { "type": "String" }
+      "reason": {
+        "type": "String"
+      }
     }
   },
   "imageActionShareFailed": "分享失败：{reason}",
   "@imageActionShareFailed": {
     "placeholders": {
-      "reason": { "type": "String" }
+      "reason": {
+        "type": "String"
+      }
     }
   },
   "imageActionNoImage": "这张图已经读不到了（可能已被系统清理）",
+  "lanBrainGroupTitle": "局域网大脑",
+  "lanBrainGroupDesc": "不用内嵌大脑时，发现并连接局域网里另一台（桌面端）的大脑",
+  "lanBrainScan": "扫描局域网大脑",
+  "lanBrainScanning": "扫描中…",
+  "lanBrainNone": "没扫到 —— 确认桌面端已在设置里打开「局域网发现」，且两台设备在同一网络",
+  "lanBrainEmbeddedActive": "当前使用内嵌大脑（本机）",
+  "lanBrainCurrent": "当前连接局域网大脑：{url}",
+  "@lanBrainCurrent": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "lanBrainSelected": "已选中：{name}（探活后贴凭据）",
+  "@lanBrainSelected": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lanBrainProbing": "正在确认这一台是不是端脑…",
+  "lanBrainProbeOk": "确认是端脑：{name}",
+  "@lanBrainProbeOk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lanBrainProbeFail": "探活失败 —— 那台不可达，或不是我们的端脑",
+  "lanBrainAdminToken": "管理员令牌（admin token）",
+  "lanBrainAdminTokenPlaceholder": "从桌面端「设置 → 管理员令牌」复制粘贴",
+  "lanBrainTokenHint": "写门只认 admin token；不填就连上了也打不开任何门",
+  "lanBrainShadowKeyOptional": "影子锁（可选）",
+  "lanBrainShadowKeyPlaceholder": "只填 admin token 也能用（读门也认它）",
+  "lanBrainTokenRequired": "先贴 admin token —— 空凭据连上了也打不开门",
+  "lanBrainConnect": "连接这台大脑",
+  "lanBrainConnected": "已连接并立即生效",
+  "lanBrainBackToEmbedded": "回到内嵌大脑",
+  "lanBrainCleartextWarning": "注意：局域网直连是明文 HTTP，凭据在网内可见（加密接入另档提供）",
+  "libraryTitle": "资料库",
+  "libraryFilterAll": "全部",
+  "libraryFilterImages": "图片",
+  "libraryFilterVideos": "视频",
+  "libraryEmpty": "还没有归档的产物。聊天里生成的图片和视频会自动归档到这里。",
+  "libraryLoadFailed": "资料库读不出来：{error}",
+  "@libraryLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryDownloadVideo": "下载到本机",
   "libraryPlayVideo": "播放视频",
+  "libraryDownloadedTo": "已下载到 {path}",
+  "@libraryDownloadedTo": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryDeleteBytesRemain": "索引已删，字节未删净：{error}",
+  "@libraryDeleteBytesRemain": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryDeleteFailed": "索引那条没删掉",
+  "lobePrefrontal": "前额叶",
+  "lobeTemporal": "颞叶",
+  "lobeParietal": "顶叶",
+  "lobeOccipital": "枕叶",
+  "lobeHippocampus": "海马体",
+  "lobeAmygdala": "杏仁核",
+  "navTabMemory": "记忆",
+  "memoryTabLibrary": "资料库",
+  "memoryFactsTab": "本体",
+  "memoryFactsSubGraph": "图",
+  "memoryFactsMine": "我的模型",
+  "memoryFactsSchema": "本体模型",
+  "memoryFactsSchemaEmpty": "还没有本体模型",
+  "memoryFactsEmpty": "还没有本体事实",
+  "memoryFactsUnreadable": "读不到本体面",
+  "memoryFactsSourceTaught": "用户新增",
+  "memoryFactsSourceImported": "外部导入",
+  "memoryFactsSourceBuiltin": "内置",
+  "memoryFactsKindClass": "类",
+  "memoryFactsKindRelation": "关系类型",
+  "memoryFactsKindAttribute": "属性类型",
+  "memoryTabGraph": "本体图谱",
+  "memoryTabOntology": "本体记忆",
+  "memoryTabExperience": "任务经验",
+  "memoryRowsTitle": "记忆条目",
+  "memoryGraphCenterLabel": "中心节点",
+  "memoryGraphNoCenter": "还没有「影自己」的节点 —— 海马体图谱里一个影自己的节点都还没有。",
+  "memoryGraphBackToSelf": "回到影自己",
+  "memoryGraphNodeList": "节点（点一下可以改中心）",
+  "memoryGraphCounts": "图上 {shownNodes} 个节点 · {shownEdges} 条关系（图谱里一共 {totalNodes} 个节点）",
+  "@memoryGraphCounts": {
+    "placeholders": {
+      "shownNodes": {},
+      "shownEdges": {},
+      "totalNodes": {}
+    }
+  },
+  "memoryGraphEmpty": "图谱里还没有节点。",
+  "memoryGraphUnreadable": "读不到本体图谱",
+  "memoryGraphReload": "重新读取",
+  "memoryExperienceSuccess": "成功工作流经验",
+  "memoryExperienceFailure": "失败工作流经验",
+  "memoryExperienceEmpty": "这一档还没有记录。",
+  "memoryExperienceUnreadable": "读不到执行轨迹",
+  "memoryExperienceUnknown": "另有 {count} 条没有质量分 —— 既不算成功，也不算失败。",
+  "@memoryExperienceUnknown": { "placeholders": { "count": {} } },
+  "memoryExperienceNoInput": "（这一次没有留下输入）",
+  "memoryExperienceMeta": "来源 {source} · 质量分 {score}",
+  "@memoryExperienceMeta": { "placeholders": { "source": {}, "score": {} } },
+  "capabilityTabModels": "模型",
+  "capabilityTabSystem": "系统",
+  "capabilitySectionDefaults": "默认模型",
+  "capabilitySectionResources": "模型与资源",
+  "capabilitySectionLobes": "叶区与记忆",
+  "capabilityCardGlobalDefaults": "全局默认模型",
+  "capabilityCardAgentDefaults": "各 agent 默认模型",
+  "capabilityCardDefaultsDesc": "在 Agent 页面设置",
   "brainStartupStarting": "大脑启动中...",
   "brainStartupStopping": "大脑正在停止...",
   "brainStartupFailed": "大脑起不来",
@@ -1316,11 +1609,5 @@
   "brainStartupStoppedHint": "你之前喊停过大脑 —— 点「启动大脑」它就回来。",
   "brainStartupHint": "第一次启动要十几秒 —— 这期间页面不请求大脑（不报错，只等）。",
   "brainStartupRetry": "重试",
-  "brainStartupStart": "启动大脑",
-  "modelBenchmark": "本机模型评估",
-  "modelBenchmarkRun": "开始评估",
-  "modelBenchmarkRunning": "评估中…",
-  "modelBenchmarkNoModels": "本机还没有可评估的模型",
-  "modelBenchmarkUnavailable": "本机没有可用的 MNN 运行时",
-  "modelBenchmarkSaved": "画像已保存到 {path}"
+  "brainStartupStart": "启动大脑"
 }

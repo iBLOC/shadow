@@ -1,5 +1,14 @@
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 
+// ⚠️ **admin 钥匙要 mock**（P3）：`adminHeaders()` 在拿不到钥匙时**故意
+// 不带头**（空串会把门骗开）⇒ ⇒ 测试环境里没有 Tauri ⇒ ⇒ 不 mock 就
+// 断言不到那个头 ⇒ ⇒ 「runFlow 带 admin 钥匙」那一格就测不到。
+vi.mock('../adminToken', () => ({
+  adminHeaders: async () => ({ 'X-Admin-Token': 'test-admin-token' }),
+  getAdminToken: async () => 'test-admin-token',
+  __resetAdminTokenCache: () => {},
+}));
+
 describe('TelencephalonClient flow API', () => {
   let mockFetch: ReturnType<typeof vi.fn>;
   let client: import('../telencephalonClient').TelencephalonClient;
@@ -102,49 +111,72 @@ describe('TelencephalonClient flow API', () => {
   });
 
   describe('runFlow', () => {
-    it('calls POST /api/flows/by-name/{name}/invoke with inputs', async () => {
+    // ⚠️ **2026-11-19 P3：形状一次性切换** —— 以前这里钉的是
+    // `POST /api/flows/by-name/{name}/invoke` ⇒ ⇒ **服务端没有那条路由**
+    // ⇒ ⇒ 桌面的 flow run **今天是 404**（而且还漏了 admin 钥匙 ⇒ 403）。
+    // ⇒ ⇒ 现在与服务端、与移动端**同一条路**（按 id）＋ **带 admin 钥匙**
+    // ＋ 回包是**结构化 outcome**。
+    it('calls POST /api/flows/{id}/run with inputs and the admin credential', async () => {
       mockFetch.mockResolvedValue({
         ok: true,
         status: 200,
-        json: async () => ({ outputs: { result: 'done' } }),
+        json: async () => ({ status: 'completed', outputs: { result: 'done' } }),
       });
 
-      const result = await client.runFlow('my-flow', { input1: 'value1' }, { sessionId: 'sess-123' });
+      const result = await client.runFlow('flow-123', { input1: 'value1' }, { sessionId: 'sess-123' });
 
       expect(mockFetch).toHaveBeenCalledWith(
-        'http://localhost:60080/api/flows/by-name/my-flow/invoke',
+        'http://localhost:60080/api/flows/flow-123/run',
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({ inputs: { input1: 'value1' }, session_id: 'sess-123' }),
         }),
       );
+      // ⚠️ **门型 `auto` ⇒ POST ⇒ admin** ⇒ ⇒ 少递那把钥匙就是 403。
+      const [, init] = mockFetch.mock.calls[0];
+      expect((init.headers as Record<string, string>)['X-Admin-Token']).toBe(
+        'test-admin-token',
+      );
+      expect(result.status).toBe('completed');
       expect(result.outputs).toEqual({ result: 'done' });
     });
 
-    it('includes version in path when provided', async () => {
+    it('reads the paused outcome (official interruptId included)', async () => {
+      // ⚠️ **暂停不是失败** —— 它有**自己的结局** ⇒ ⇒ 客户端要认得它，
+      // 而且**那枚 id**（resume 要配的钥匙）不许丢。
       mockFetch.mockResolvedValue({
         ok: true,
         status: 200,
-        json: async () => ({ outputs: {} }),
+        json: async () => ({
+          status: 'paused',
+          requestedInput: {
+            id: 'int-abc-123',
+            reason: 'human_input',
+            message: '批准这次写库吗？',
+          },
+        }),
       });
 
-      await client.runFlow('my-flow', {}, { version: '2.0.0' });
+      const result = await client.runFlow('flow-123', {});
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        'http://localhost:60080/api/flows/by-name/my-flow/2.0.0/invoke',
-        expect.any(Object),
-      );
+      expect(result.status).toBe('paused');
+      expect(result.outputs).toBeNull();
+      expect(result.requestedInput?.id).toBe('int-abc-123');
+      expect(result.requestedInput?.message).toBe('批准这次写库吗？');
     });
   });
 
   describe('listDrafts', () => {
-    it('calls GET /api/flows/draft and returns drafts array', async () => {
+    it('calls GET /api/flows/draft and unwraps the flow of each draft', async () => {
       mockFetch.mockResolvedValue({
         ok: true,
         status: 200,
         json: async () => ({
           drafts: [
-            { id: 'draft-1', name: 'Draft1', version: '0.1.0', schema_version: '1.0' },
+            {
+              flow: { id: 'draft-1', name: 'Draft1', version: '0.1.0', schema_version: '1.0' },
+              provenance: { source: 'trace-1' },
+            },
           ],
         }),
       });
@@ -156,6 +188,8 @@ describe('TelencephalonClient flow API', () => {
         expect.any(Object),
       );
       expect(result).toHaveLength(1);
+      // ⚠️ **必须解包 `flow`** —— 服务端回的是 `[{flow, provenance}]`
+      // ⇒ ⇒ 不解包的话 id/name/version 全是 undefined（界面显示「未命名」）。
       expect(result[0].id).toBe('draft-1');
     });
 
@@ -163,7 +197,12 @@ describe('TelencephalonClient flow API', () => {
       mockFetch.mockResolvedValue({
         ok: true,
         status: 200,
-        json: async () => [{ id: 'draft-2', name: 'Draft2', version: '0.1.0', schema_version: '1.0' }],
+        json: async () => [
+          {
+            flow: { id: 'draft-2', name: 'Draft2', version: '0.1.0', schema_version: '1.0' },
+            provenance: { source: 'trace-2' },
+          },
+        ],
       });
 
       const result = await client.listDrafts();

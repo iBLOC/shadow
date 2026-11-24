@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="utf-8" />
+    <title>VAD 真振幅探针</title>
+  </head>
+  <body style="font-family: system-ui, sans-serif; padding: 16px">
+    <h1>VAD 真振幅探针</h1>
+    <p>
+      这一页**不写任何判据逻辑** ⇒ ⇒ 它只做一件事：把**产品模块**
+      <code>src/lib/voiceEndpointDetector.ts</code> 的真表（WebAudio RMS）与真判定
+      跑起来，把读数放进 <code>window.__VAD_RESULT__</code>。
+      ⇒ ⇒ 仪器（<code>scripts/probe-webaudio-rms-truth.mjs</code>）经 CDP 取走它。
+    </p>
+    <pre id="out">运行中…</pre>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

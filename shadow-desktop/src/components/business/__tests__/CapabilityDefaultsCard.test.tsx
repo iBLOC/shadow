@@ -2,7 +2,12 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CapabilityDefaultsCard } from '../CapabilityDefaultsCard';
-import { telencephalonClient, type CapabilityDefaultsView, type ModelProvider } from '../../../lib/telencephalonClient';
+import {
+  telencephalonClient,
+  type BrainModelDefaults,
+  type CapabilityDefaultsView,
+  type ModelProvider,
+} from '../../../lib/telencephalonClient';
 import { CAPABILITY_DEFAULTS_STORAGE_KEY } from '../../../lib/capabilityDefaults';
 
 // ⚠️ stub 还原纪律（与仓库其它 vitest 同一条）：不还原会泄漏给同 worker
@@ -14,9 +19,18 @@ afterEach(() => {
 
 // ⚠️ 全局 setup 把 `react-i18next` 的 `t` 做成**键透传** ⇒ 断言里用的是键名。
 
-// ⚠️ **十档**（2026-11-17 视频第 10 档）—— 端脑词表 10 档了 ⇒ ⇒ 假数据
-// 必须跟端脑**同一份** ⇒ ⇒ 否则这张卡在测一个**不存在的端脑**。
-const TEN_CAPS = ['llm', 'asr', 'tts', 'vad', 'rerank', 'embedding', 'vision', 'forecast', 'image_gen', 'video_gen'];
+// ⚠️ **十一档**（2026-11-17 视频第 10 档 ＋ 翻译那一档）—— 端脑词表
+// 11 档了 ⇒ ⇒ 假数据必须跟端脑**同一份** ⇒ ⇒ 否则这张卡在测一个**不存在的端脑**。
+const ELEVEN_CAPS = ['llm', 'asr', 'tts', 'vad', 'rerank', 'embedding', 'vision', 'forecast', 'image_gen', 'video_gen', 'translation'];
+
+/**
+ * ⚠️ **端脑说「全局默认有人读」的那几档**（2026-11-22 起端脑 capability-catalog
+ * 一直带着这一列）⇒ ⇒ **单一真源** ⇒ ⇒ 客户端据此决定**给不给那一档下拉**。
+ *
+ * ⚠️ **这就是端脑在真机上发的那一份**（设备 SM-F946U 实测：asr／tts／image_gen／
+ * video_gen／translation／rerank／embedding —— **七档**）⇒ ⇒ 夹具抄线上。
+ */
+const GLOBAL_DEFAULT_CONSUMED = ['asr', 'tts', 'image_gen', 'video_gen', 'translation', 'rerank', 'embedding'];
 
 /**
  * 端脑**服务**的那几档（`served`）—— 端脑说了算。
@@ -26,13 +40,34 @@ const TEN_CAPS = ['llm', 'asr', 'tts', 'vad', 'rerank', 'embedding', 'vision', '
  */
 const SERVED_CAPS = ['llm', 'asr', 'tts', 'rerank', 'embedding', 'vision', 'forecast', 'image_gen'];
 
-function defaultsView(defaults: Record<string, string> = {}): CapabilityDefaultsView {
+/**
+ * ⚠️⚠️ **两处 mock 分开**（2026-11-20）—— 能力目录在**端脑**面、当前默认
+ * 值在**大脑面**（用户裁决：「所有的默认模型都在大脑配置所有的种类」）⇒ ⇒
+ * 混成一处 mock ⇒ ⇒ 测不出「客户端读错面」这一族（失败长得像成功）。
+ */
+function defaultsView(voices?: Record<string, string[]>): CapabilityDefaultsView {
   return {
-    defaults,
-    capabilities: TEN_CAPS,
+    capabilities: ELEVEN_CAPS,
     engine_resolved: ['asr', 'tts', 'image_gen'],
     registered: { asr: [], tts: [], image_gen: [] },
     served: SERVED_CAPS,
+    // ⚠️ **端脑那份「全局默认有人读」的名单**（线上一直带着这一列）。
+    global_default_consumed: GLOBAL_DEFAULT_CONSUMED,
+    // ⚠️ **音色清单**（2026-11-23 MiMo 族补上）—— 端脑 capability-catalog
+    // 的 `voices`（模型 id → 内置音色清单）⇒ ⇒ 音色下拉的候选**全靠它**。
+    ...(voices ? { voices } : {}),
+  };
+}
+
+/** **大脑面那份默认模型配置**（默认模型的唯一真源）。 */
+function brainDefaultsView(
+  defaults: Record<string, string> = {},
+  ttsVoice?: string | null,
+): BrainModelDefaults {
+  return {
+    defaults,
+    // ⚠️ **第三格**（音色）—— 缺席 ≠ 清空 ⇒ ⇒ 只在显式给了的时候才带上。
+    ...(ttsVoice !== undefined ? { tts_voice: ttsVoice } : {}),
   };
 }
 
@@ -96,8 +131,20 @@ const videoProvider: ModelProvider = {
   ],
 };
 
-function mockBackend(opts: { defaults?: Record<string, string> } = {}) {
-  vi.spyOn(telencephalonClient, 'getCapabilityDefaults').mockResolvedValue(defaultsView(opts.defaults));
+function mockBackend(
+  opts: {
+    defaults?: Record<string, string>;
+    voices?: Record<string, string[]>;
+    ttsVoice?: string | null;
+  } = {},
+) {
+  vi.spyOn(telencephalonClient, 'getCapabilityDefaults').mockResolvedValue(
+    defaultsView(opts.voices),
+  );
+  // ⚠️ **大脑面那份**（默认模型的唯一真源）—— 与能力目录**分开 mock**。
+  vi.spyOn(telencephalonClient, 'getBrainModelDefaults').mockResolvedValue(
+    brainDefaultsView(opts.defaults, opts.ttsVoice),
+  );
   vi.spyOn(telencephalonClient, 'listProviders').mockResolvedValue([
     cloudProvider,
     builtinProvider,
@@ -127,8 +174,10 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     expect(values).toContain('qwenai-qwen38-max'); // 云模型（capability=chat）进文本模型档
     expect(values).toContain('minicpm5-1b'); // 内置（capability=llm）照旧
 
-    // 10 档各一行 ＝ 10 个 select；chat 桶并掉后不多出第 11 行。
-    expect(document.querySelectorAll('select')).toHaveLength(TEN_CAPS.length);
+    // ⚠️ **有下拉的行数＝「端脑说有人读的那几档」＋ 对话档**（2026-11-23）——
+    // 端脑说**没人读**的那三档（vad／vision／forecast）**不给下拉**（选了没人用
+    // ＝ 失败长得像成功）⇒ ⇒ 11 档 − 3 档 ＋ 对话档 ＝ 8 个 select。
+    expect(document.querySelectorAll('select')).toHaveLength(8);
   });
 
   it('image_gen 档的标签是「图片生成」（兜底词表十档齐全，不再露出原始能力词）', async () => {
@@ -143,6 +192,41 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     // 认得出的能力词不允许以原始词形态出现在标签上。
     expect(screen.queryByText('image_gen')).not.toBeInTheDocument();
     expect(screen.queryByText('forecast')).not.toBeInTheDocument();
+  });
+
+  it('⚠️ 端脑说**没人读**的那几档 ⇒ ⇒ 不给下拉（但**要说出来**）', async () => {
+    mockBackend();
+    render(<CapabilityDefaultsCard />);
+
+    // ⚠️ **端脑说没人读的那三档**（vad／vision／forecast）⇒ ⇒ 那一行**不许
+    // 存在**（给了个没人用的下拉 ＝ 失败长得像成功）⇒ ⇒ 行数由 select 数钉住
+    // （11 档 − 3 档 ＋ 对话档 ＝ 8，见上一条用例）。
+    await screen.findByText(LLM_ROW_LABEL);
+    expect(document.querySelectorAll('select')).toHaveLength(8);
+    // ⚠️ **但要说出来**（不是悄悄藏掉）—— 用户会找「向量模型去哪了」。
+    expect(screen.getByText('capabilityDefaults.tiersNotRead')).toBeTruthy();
+  });
+
+  it('端脑说**有人读**的那几档 ⇒ ⇒ 照旧给下拉（含海马体那两档）', async () => {
+    mockBackend();
+    render(<CapabilityDefaultsCard />);
+
+    // ⚠️ **海马体那两档**（2026-11-23 产品刀）⇒ ⇒ 端脑把它们加进「有人读」名单
+    // ⇒ ⇒ 界面**必须给下拉**（用户原话：「rerank embedding 模型等等都无法被
+    // 选择」）⇒ ⇒ 这一格不许因为「清单变了」就把下拉收掉。
+    const embRow = await findRowSelect('向量模型');
+    expect(embRow).not.toBeNull();
+    const rerankRow = await findRowSelect('重排模型');
+    expect(rerankRow).not.toBeNull();
+  });
+
+  it('负控：对话档（文本模型）**照旧有下拉**（它的全局默认走路由面）', async () => {
+    mockBackend();
+    render(<CapabilityDefaultsCard />);
+    const llmSelect = await findRowSelect(LLM_ROW_LABEL);
+    expect([...llmSelect.options].map((o) => o.value)).toContain(
+      'qwenai-qwen38-max',
+    );
   });
 
   it('⚠️ 端脑不服务那一档 ⇒ 那一档的候选**不可选**、且**说清原因**', async () => {
@@ -180,7 +264,7 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
         unknown: [],
         registered: 1,
       });
-    vi.spyOn(telencephalonClient, 'setCapabilityDefaults').mockResolvedValue(defaultsView());
+    vi.spyOn(telencephalonClient, 'setCapabilityDefaults').mockResolvedValue(brainDefaultsView());
 
     render(<CapabilityDefaultsCard />);
     const llmSelect = await findRowSelect(LLM_ROW_LABEL);
@@ -212,7 +296,7 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     const setLobeModels = vi
       .spyOn(telencephalonClient, 'setLobeModels')
       .mockResolvedValue({ default_model: null, applied: {}, overrides: {}, unknown: [], registered: 0 });
-    vi.spyOn(telencephalonClient, 'setCapabilityDefaults').mockResolvedValue(defaultsView());
+    vi.spyOn(telencephalonClient, 'setCapabilityDefaults').mockResolvedValue(brainDefaultsView());
 
     render(<CapabilityDefaultsCard />);
     const llmSelect = await findRowSelect(LLM_ROW_LABEL);
@@ -227,7 +311,7 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
   it('选内置模型（builtin-neuron）⇒ 不动路由（只写分档默认）', async () => {
     mockBackend();
     const setLobeModels = vi.spyOn(telencephalonClient, 'setLobeModels');
-    vi.spyOn(telencephalonClient, 'setCapabilityDefaults').mockResolvedValue(defaultsView());
+    vi.spyOn(telencephalonClient, 'setCapabilityDefaults').mockResolvedValue(brainDefaultsView());
 
     render(<CapabilityDefaultsCard />);
     const llmSelect = await findRowSelect(LLM_ROW_LABEL);
@@ -243,7 +327,7 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     const rejectedLobePush = vi
       .spyOn(telencephalonClient, 'setLobeModels')
       .mockRejectedValue(new Error('boom: neuron 503'));
-    vi.spyOn(telencephalonClient, 'setCapabilityDefaults').mockResolvedValue(defaultsView());
+    vi.spyOn(telencephalonClient, 'setCapabilityDefaults').mockResolvedValue(brainDefaultsView());
 
     render(<CapabilityDefaultsCard />);
     const llmSelect = await findRowSelect(LLM_ROW_LABEL);
@@ -256,5 +340,96 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     await waitFor(() => expect(rejectedLobePush).toHaveBeenCalledTimes(1));
     expect(await screen.findByText(/capabilityDefaults\.failed/)).toBeInTheDocument();
     expect(globalThis.localStorage.getItem(CAPABILITY_DEFAULTS_STORAGE_KEY)).toBeNull();
+  });
+});
+
+// ⚠️⚠️ **TTS 音色行**（2026-11-21 音色刀 ＋ 2026-11-23 MiMo 族补判据）
+// —— 这一段**原来一条判据都没有**（整个文件里没有一处提到 `voices`）⇒ ⇒
+// 桌面那个音色下拉**从没有过判据**（移动端有 ＋ 自检在 CI 里）⇒ ⇒
+// 两端不对等 ⇒ ⇒ 这一段补齐。
+describe('CapabilityDefaultsCard（TTS 音色行 · 目录面 voices 驱动）', () => {
+  /** 音色那一行的 select（标签是 `t('capabilityDefaults.voice', '音色')`）。 */
+  async function findVoiceSelect() {
+    const label = await screen.findByText('音色');
+    const row = label.closest('label');
+    expect(row).not.toBeNull();
+    return row!.querySelector('select') as HTMLSelectElement;
+  }
+
+  /** MiMo（小米）那族的九枚官方预置音色 —— **文档出处**。 */
+  const MIMO_VOICES = [
+    'mimo_default',
+    '冰糖',
+    '茉莉',
+    '苏打',
+    '白桦',
+    'Mia',
+    'Chloe',
+    'Milo',
+    'Dean',
+  ];
+
+  it('⚠️ MiMo 那一族：九枚（含中文音色）逐字在下拉里', async () => {
+    mockBackend({
+      defaults: { tts: 'mimo-v2.5-tts' },
+      voices: { 'mimo-v2.5-tts': MIMO_VOICES },
+      ttsVoice: 'mimo_default',
+    });
+    render(<CapabilityDefaultsCard />);
+
+    const voiceSelect = await findVoiceSelect();
+    const values = [...voiceSelect.options].map((o) => o.value);
+    // ⚠️ **voice id 可以是中文**（MiniMax 那族是英文连字符）⇒ ⇒ 一个
+    // 「只认 ASCII id」的界面在这一族上**会整列丢掉** ⇒ ⇒ 逐枚点清。
+    for (const v of MIMO_VOICES) {
+      expect(values).toContain(v);
+    }
+    // 当前那枚也要是对的那枚（换模型后现音色不在清单里时另有话说）。
+    expect(voiceSelect).toHaveValue('mimo_default');
+  });
+
+  it('选一枚中文音色 ⇒ 只写第三格（不碰别的档）', async () => {
+    mockBackend({
+      defaults: { tts: 'mimo-v2.5-tts', llm: 'qwenai-qwen38-max' },
+      voices: { 'mimo-v2.5-tts': MIMO_VOICES },
+      ttsVoice: 'mimo_default',
+    });
+    const setDefaults = vi
+      .spyOn(telencephalonClient, 'setBrainModelDefaults')
+      .mockResolvedValue(brainDefaultsView({ tts: 'mimo-v2.5-tts' }, '冰糖'));
+    render(<CapabilityDefaultsCard />);
+
+    const voiceSelect = await findVoiceSelect();
+    await userEvent.selectOptions(voiceSelect, '冰糖');
+
+    await waitFor(() => expect(setDefaults).toHaveBeenCalledTimes(1));
+    const [defaults, lobeDefaults, ttsVoice] = setDefaults.mock.calls[0];
+    // ⚠️ **只动第三格** —— 音色写入不许顺手改/删任何一档（整份替换语义）。
+    expect(ttsVoice).toEqual({ value: '冰糖' });
+    expect(lobeDefaults).toBeUndefined();
+    expect(defaults).toMatchObject({ llm: 'qwenai-qwen38-max' });
+  });
+
+  it('⚠️ 当前音色不在清单里（换模型后）⇒ 明说，不静默换', async () => {
+    mockBackend({
+      defaults: { tts: 'mimo-v2.5-tts' },
+      voices: { 'mimo-v2.5-tts': MIMO_VOICES },
+      ttsVoice: 'female-shaonv',
+    });
+    render(<CapabilityDefaultsCard />);
+
+    const voiceSelect = await findVoiceSelect();
+    // 现音色**仍在下拉里**（抹掉它＝静默改设置）⇒ ⇒ 并且说清它不在清单里。
+    expect([...voiceSelect.options].map((o) => o.value)).toContain('female-shaonv');
+    expect(await screen.findByText(/capabilityDefaults\.voiceNotInList/)).toBeInTheDocument();
+  });
+
+  it('⚠️ 模型没有内置音色清单 ⇒ 不画空下拉，只给一句状态话', async () => {
+    mockBackend({ defaults: { tts: 'voxcpm2' }, voices: {} });
+    render(<CapabilityDefaultsCard />);
+
+    expect(await screen.findByText(/capabilityDefaults\.voiceNoList/)).toBeInTheDocument();
+    // 「选了没人用」＝失败长得像成功 ⇒ ⇒ 不许给一个空下拉。
+    expect(screen.queryByText('音色')).not.toBeInTheDocument();
   });
 });

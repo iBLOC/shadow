@@ -49,6 +49,16 @@ class PcmAudioRecorder(private val context: Context) {
     private var audioEventSink: EventChannel.EventSink? = null
     private val streamChunkSize = 4096
 
+    /// **最近一拍的 RMS 振幅**（0..32767）—— 客户端 VAD 的**唯一真源**。
+    ///
+    /// ⚠️ **以前这里恒 0** ⇒ ⇒ `amplitudeStream` 只好拿「时间取模」伪造一条
+    /// 波形 ⇒ ⇒ 那不是 VAD，是**动画** ⇒ ⇒ 「说完自动停」永远做不出来。
+    /// ⇒ ⇒ 现在由**录制循环自己算**（读到的样本就地算 RMS）⇒ ⇒ 真值。
+    ///
+    /// ⚠️ `@Volatile` —— 录制循环在 IO 线程写、`getAmplitude()` 在主线程读。
+    @Volatile
+    private var lastRms: Int = 0
+
     /** 录制循环**自己跑**用的作用域（见 [launchRecordingLoop]）。 */
     private val recordingScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
@@ -149,6 +159,9 @@ class PcmAudioRecorder(private val context: Context) {
                 }
                 if (bytesRead > 0) {
                     audioStream.write(buffer, 0, bytesRead)
+                    // ⚠️ **真振幅**：这一拍读到的样本就地算 RMS ⇒ ⇒ 客户端
+                    // 拿得到**真**能量 ⇒ ⇒ VAD 才有地基。
+                    lastRms = computeRms(buffer, bytesRead)
                     if (audioEventSink != null && bytesRead >= streamChunkSize) {
                         val chunk = buffer.copyOf(bytesRead)
                         Handler(Looper.getMainLooper()).post {
@@ -213,12 +226,37 @@ class PcmAudioRecorder(private val context: Context) {
     }
 
     /**
-     * Get current recording amplitude (for UI visualization)
-     * @return amplitude value 0-32767
+     * **当前振幅**（0..32767）—— 客户端 VAD 的判据输入。
+     *
+     * ⚠️ **这里以前恒返回 0** ⇒ ⇒ 客户端那条 `amplitudeStream` 只好拿
+     * 「时间取模」造一条假波形 ⇒ ⇒ 那不是 VAD，是动画 ⇒ ⇒ 「说完自动停」
+     * 永远做不出来（而且**长得像能停**）。
+     *
+     * ⚠️ 现在返回的是**录制循环自己算的 RMS** ⇒ ⇒ 真值。
      */
-    fun getAmplitude(): Int {
-        // This would need to read from the buffer, simplified for now
-        return 0
+    fun getAmplitude(): Int = lastRms
+
+    /**
+     * **16-bit PCM 的 RMS**（0..32767）。
+     *
+     * ⚠️ **小端**：低字节在前 ⇒ ⇒ 样本 = `lo | (hi << 8)`。
+     * ⚠️ **只看读到的那些字节**（`length` 可能小于缓冲区）。
+     */
+    private fun computeRms(buffer: ByteArray, length: Int): Int {
+        var sum = 0L
+        var count = 0
+        var i = 0
+        while (i + 1 < length) {
+            val lo = buffer[i].toInt() and 0xFF
+            val hi = buffer[i + 1].toInt()
+            val sample = ((hi shl 8) or lo).toShort().toInt()
+            sum += sample.toLong() * sample.toLong()
+            count++
+            i += 2
+        }
+        if (count == 0) return 0
+        val rms = Math.sqrt(sum.toDouble() / count).toInt()
+        return rms.coerceIn(0, 32767)
     }
 
     /**

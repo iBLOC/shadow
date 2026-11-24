@@ -6,6 +6,7 @@ import 'package:shadow_mobile/multimodal/multimodal.dart';
 import 'package:shadow_mobile/providers/chat_provider.dart';
 import 'package:shadow_mobile/services/capabilities/capability.dart';
 import 'package:shadow_mobile/services/client_tools/client_tool_registry.dart';
+import 'package:shadow_mobile/agui/lobe_tool_result.dart';
 
 import 'agui_fakes.dart';
 
@@ -205,6 +206,142 @@ void main() {
       expect(source['type'], 'data');
       expect(source['mimeType'], 'image/png');
       expect(source['value'], base64Encode(<int>[1, 2, 3, 4, 5]));
+    });
+  });
+
+  group('AG-UI 那一路：叶区自己跑的工具结果', () {
+    /// 一条端脑发来的「叶区工具结果」帧（**真形状**：端脑 CUSTOM 面）。
+    String lobeToolResultFrame({
+      required String toolName,
+      required String resultJson,
+      int latencyMs = 289,
+    }) {
+      return aguiFrame('CUSTOM', <String, dynamic>{
+        'name': 'telencephalon_tool_result',
+        'value': <String, dynamic>{
+          'agent': 'temporal',
+          'name': toolName,
+          'result': resultJson,
+          'latencyMs': latencyMs,
+        },
+      });
+    }
+
+    test('端脑说它跑了 web_fetch ⇒ ⇒ 对话流里**那张卡真的在**', () async {
+      final brain = FakeAguiBrain(rounds: <List<String>>[
+        <String>[
+          lobeToolResultFrame(
+            toolName: 'web_fetch',
+            resultJson:
+                '{"ok":true,"output":{"content":[{"type":"text","text":"Navigated to https://example.test/uuid"}],"isError":false}}',
+          ),
+          aguiText('抓到了'),
+          aguiFinished(),
+        ],
+      ]);
+      final notifier = notifierWith(brain: brain);
+
+      await notifier.generateResponse('抓一下');
+
+      // ⚠️ **承重断言**：不是「有一条消息」，而是**那张卡**在对话流里
+      // ⇒ ⇒ 这一族以前**整族掉在 default 分支里**（只记一条日志）
+      // ⇒ ⇒ 屏幕上什么都看不见。
+      final List<ChatMessageModel> cards = notifier.state.messages
+          .where((ChatMessageModel m) => m.toolCall != null)
+          .toList();
+      expect(cards, hasLength(1));
+      final ToolCallModel call = cards.single.toolCall!;
+      expect(call.name, 'web_fetch');
+      expect(call.status, ToolCallStatus.succeeded);
+      // ⚠️ **第三档**：结果**这一轮**已经被模型用掉了 ⇒ ⇒ 不是「还没回传」。
+      expect(call.delivery, ToolCallDelivery.local);
+      // 结果原文要能拿出来（卡片上画的是它）。
+      expect(lobeToolResultPreview(call.result), contains('example.test'));
+    });
+
+    test('失败 ⇒ ⇒ 那张卡是**失败**（不许长成成功）', () async {
+      final brain = FakeAguiBrain(rounds: <List<String>>[
+        <String>[
+          lobeToolResultFrame(
+            toolName: 'web_fetch',
+            resultJson: '{"ok":false,"error":"engine refused"}',
+          ),
+          aguiFinished(),
+        ],
+      ]);
+      final notifier = notifierWith(brain: brain);
+
+      await notifier.generateResponse('抓一下');
+
+      final List<ChatMessageModel> cards = notifier.state.messages
+          .where((ChatMessageModel m) => m.toolCall != null)
+          .toList();
+      expect(cards, hasLength(1));
+      expect(cards.single.toolCall!.status, ToolCallStatus.failed);
+      expect(cards.single.toolCall!.errorText, 'engine refused');
+    });
+
+    test('形状不认识 ⇒ ⇒ 判失败（**不许**当成功）', () async {
+      final brain = FakeAguiBrain(rounds: <List<String>>[
+        <String>[
+          lobeToolResultFrame(
+            toolName: 'web_fetch',
+            resultJson: '{"output":"没有 ok 字段"}',
+          ),
+          aguiFinished(),
+        ],
+      ]);
+      final notifier = notifierWith(brain: brain);
+
+      await notifier.generateResponse('抓一下');
+
+      final List<ChatMessageModel> cards = notifier.state.messages
+          .where((ChatMessageModel m) => m.toolCall != null)
+          .toList();
+      expect(cards, hasLength(1));
+      expect(cards.single.toolCall!.status, ToolCallStatus.failed);
+      expect(cards.single.toolCall!.errorText, kUnrecognizedResultShape);
+    });
+
+    test('**活体那一格**：真端脑吐的真字节 ⇒ ⇒ 真对话流里有那张卡', () async {
+      // ⚠️ **默认跳过**：没有那个文件就跳过（端脑没起 ⇒ ⇒ 不许变成一条红
+      // ⇒ ⇒ 否则它会被加白 ⇒ ⇒ 那一格就永久死了）。
+      final String path = Platform.environment['AGUI_LIVE_SSE'] ?? '';
+      if (path.isEmpty) {
+        markTestSkipped('没有 AGUI_LIVE_SSE ⇒ ⇒ 端脑没起 ⇒ ⇒ 跳过');
+        return;
+      }
+      final File file = File(path);
+      if (!file.existsSync()) {
+        markTestSkipped('AGUI_LIVE_SSE 指的文件不在：$path');
+        return;
+      }
+      final String raw = file.readAsStringSync();
+      // ⚠️ **真字节**（原样，一行不改）⇒ ⇒ 真 driver／真协议归约那条路。
+      final List<String> frames = raw
+          .split('\n')
+          .where((String l) => l.startsWith('data:'))
+          .map((String l) => '$l\n\n')
+          .toList();
+      expect(frames.length, greaterThan(0));
+      // 真字节里**真的有**那条叶区工具结果（端脑那一侧真的出声了）。
+      expect(raw.contains('telencephalon_tool_result'), isTrue);
+
+      final brain = FakeAguiBrain(rounds: <List<String>>[frames]);
+      final notifier = notifierWith(brain: brain);
+
+      await notifier.generateResponse('抓一下');
+
+      final List<ChatMessageModel> cards = notifier.state.messages
+          .where((ChatMessageModel m) => m.toolCall != null)
+          .toList();
+      expect(cards, hasLength(1));
+      final ToolCallModel call = cards.single.toolCall!;
+      expect(call.name, 'web_fetch');
+      expect(call.status, ToolCallStatus.succeeded);
+      expect(call.delivery, ToolCallDelivery.local);
+      // 结果原文里真的有那次真抓取的 uuid ⇒ ⇒ 「模型自己抓的」不是背的。
+      expect(lobeToolResultPreview(call.result), contains('uuid'));
     });
   });
 }

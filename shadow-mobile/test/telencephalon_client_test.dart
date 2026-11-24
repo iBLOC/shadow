@@ -320,7 +320,14 @@ void main() {
             request.method == 'POST') {
           runCalled = true;
           runPath = path;
-          return http.Response(jsonEncode({'ok': true}), 200);
+          // ⚠️ **2026-11-19 P3**：回包是**结构化 outcome**（以前是裸产出）。
+          return http.Response(
+            jsonEncode({
+              'status': 'completed',
+              'outputs': {'ok': true},
+            }),
+            200,
+          );
         }
         return http.Response('Not Found: $path', 404);
       });
@@ -332,7 +339,60 @@ void main() {
       expect(listCalled, true);
       expect(runCalled, true);
       expect(runPath, '/api/flows/flow-uuid-1234/run');
-      expect(res.outputs['ok'], true);
+      expect(res.isCompleted, true);
+      expect(res.outputs?['ok'], true);
+    });
+
+    test('runFlow reads the paused outcome (official interruptId included)',
+        () async {
+      // ⚠️ **暂停不是失败** —— 它有**自己的结局** ⇒ ⇒ 客户端要认得它，
+      // 而且**那枚 id**（resume 要配的钥匙）不许丢。
+      final mockClient = http_testing.MockClient((request) async {
+        if (request.url.path == '/api/flows' && request.method == 'GET') {
+          // ⚠️ 名字解析要先能从列表里找到那条 flow（否则报「flow not found」）。
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'flow-uuid-1234',
+                'name': 'demo',
+                'version': '0.1.0',
+                'is_draft': false,
+                'tags': [],
+              },
+            ]),
+            200,
+          );
+        }
+        if (request.url.path == '/api/flows/flow-uuid-1234/run') {
+          // ⚠️ **中文 body 必须走 UTF-8 字节** —— `http.Response(String)` 默认
+          // 用 **latin1** 编码 ⇒ ⇒ 「批准这次写库吗？」直接抛
+          // `Invalid argument (string): Contains invalid characters`。
+          final payload = utf8.encode(jsonEncode({
+            'status': 'paused',
+            'requestedInput': {
+              'id': 'int-abc-123',
+              'reason': 'human_input',
+              'message': '批准这次写库吗？',
+            },
+          }));
+          return http.Response.bytes(
+            payload,
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        return http.Response('Not Found', 404);
+      });
+      final c = TelencephalonClient(
+        baseUrl: 'http://127.0.0.1:60080',
+        client: mockClient,
+      );
+      final res = await c.runFlow('demo', {'input': 'hi'});
+      expect(res.isPaused, true);
+      expect(res.isCompleted, false);
+      expect(res.outputs, isNull);
+      expect(res.requestedInput?.id, 'int-abc-123');
+      expect(res.requestedInput?.message, '批准这次写库吗？');
     });
 
     test('admin POSTs include X-Admin-Token header', () async {
@@ -385,18 +445,32 @@ void main() {
       expect(r.defaultAgent, 'temporal');
     });
 
-    test('runFlow with a UUID-shaped id short-circuits list and posts /api/flows/{id}/run',
+    test('runFlow with a UUID-shaped id short-circuits the NAME list, checks existence once, and posts /api/flows/{id}/run',
         () async {
       bool listCalled = false;
+      bool existsCalled = false;
       String? runPath;
       final mockClient = http_testing.MockClient((request) async {
         if (request.url.path == '/api/flows' && request.method == 'GET') {
           listCalled = true;
           return http.Response(jsonEncode([]), 200);
         }
+        // ⚠️ **存在性校验**（2026-11-24 新增）：端脑对**已删除的 flow** 回
+        //   200 + completed + outputs=null ⇒ ⇒ 客户端必须**自己**先确认它还在。
+        if (request.url.path == '/api/flows/12345678-1234-1234-1234-123456789abc' &&
+            request.method == 'GET') {
+          existsCalled = true;
+          return http.Response(jsonEncode({'id': '12345678-1234-1234-1234-123456789abc'}), 200);
+        }
         if (request.url.path == '/api/flows/12345678-1234-1234-1234-123456789abc/run') {
           runPath = request.url.path;
-          return http.Response(jsonEncode({'ok': true}), 200);
+          return http.Response(
+            jsonEncode({
+              'status': 'completed',
+              'outputs': {'ok': true},
+            }),
+            200,
+          );
         }
         return http.Response('Not Found', 404);
       });
@@ -405,7 +479,9 @@ void main() {
         client: mockClient,
       );
       await c.runFlow('12345678-1234-1234-1234-123456789abc', {'k': 'v'});
-      expect(listCalled, false, reason: 'id-shaped input must skip list');
+      expect(listCalled, false, reason: 'id-shaped input must skip the NAME list');
+      expect(existsCalled, true,
+          reason: 'id-shaped input still needs ONE existence check');
       expect(runPath, '/api/flows/12345678-1234-1234-1234-123456789abc/run');
     });
 
@@ -420,22 +496,181 @@ void main() {
         baseUrl: 'http://127.0.0.1:60080',
         client: mockClient,
       );
-      expect(
-        () => c.runFlow('does-not-exist', const {}),
+      // ⚠️ **await expectLater**（旧写法 `expect(() => ..., throwsA(...))` 对 Future
+      //   **不 await** ⇒ ⇒ 异步抛错可能**漏检** ⇒ ⇒ 那条判据本来可能是假绿）。
+      await expectLater(
+        c.runFlow('does-not-exist', const {}),
         throwsA(isA<TelencephalonException>()),
       );
     });
 
-    test('webrtcSignalingUrl builds a deterministic URL', () {
-      // Pure URL builder — no HTTP involved, so a local client is enough.
-      final c = TelencephalonClient(baseUrl: 'http://127.0.0.1:60080');
-      final url = c.webrtcSignalingUrl('sess-1', modality: 'voice');
-      expect(
-        url.toString(),
-        'http://127.0.0.1:60080/api/webrtc/voice/sessions/sess-1/ws',
+    test('runFlow with an id that NO LONGER EXISTS throws and never POSTs', () async {
+      // ⚠️ 端脑（线上 .so）对**已删除的 flow** 回 **200 + completed + outputs=null**
+      //   ⇒ ⇒ 客户端若不先确认它还在 ⇒ ⇒ **没有异常可抛** ⇒ ⇒ 界面**静默无反应**
+      //   （点了没反应、端脑零痕迹）⇒ ⇒ 那比「假成功」更坏。
+      var runCalled = false;
+      final mockClient = http_testing.MockClient((request) async {
+        if (request.method == 'POST') runCalled = true;
+        return http.Response('Not Found', 404);
+      });
+      final c = TelencephalonClient(
+        baseUrl: 'http://127.0.0.1:60080',
+        client: mockClient,
       );
+      await expectLater(
+        c.runFlow('11111111-2222-4333-8444-555555555555', const {}),
+        throwsA(isA<FlowNotFoundException>()),
+      );
+      expect(runCalled, false,
+          reason: 'must NOT send the run request for a deleted flow');
     });
 
+    test('存在性校验遇到 500 ⇒ 不许谎报成「flow 不存在」', () async {
+      // ⚠️ **只有 404 才说明「这条 flow 没了」** ⇒ ⇒ 网络断了／401／500 都是
+      //   **别的事**（端脑崩了／门没开）⇒ ⇒ 原样抛出去 ⇒ ⇒ **不许**谎报成
+      //   「flow 不存在」—— 谎报会把真因盖掉 ⇒ ⇒ 用户会去删一条**还在**的 flow
+      //   ⇒ ⇒ 那还是「失败长得像成功」的另一副面孔。
+      var runCalled = false;
+      final mockClient = http_testing.MockClient((request) async {
+        if (request.method == 'POST') runCalled = true;
+        return http.Response('boom', 500);
+      });
+      final c = TelencephalonClient(
+        baseUrl: 'http://127.0.0.1:60080',
+        client: mockClient,
+      );
+      await expectLater(
+        c.runFlow('11111111-2222-4333-8444-555555555555', const {}),
+        throwsA(
+          isA<TelencephalonException>()
+              .having((e) => e is! FlowNotFoundException, 'not-not-found', isTrue)
+              .having((e) => e.message, 'msg', contains('flow check → 500')),
+        ),
+      );
+      expect(runCalled, false,
+          reason: 'must NOT send the run request when the existence check failed');
+    });
+    test('runFlow with a name MISSING from a NON-EMPTY list throws (no silent fallback)',
+        () async {
+      // ⚠️ **2026-11-24 真机实测的那副面孔**（点 A 跑 B）：
+      //   旧实现带 `orElse: () => flows.first` ⇒ ⇒ 列表**非空**但没有同名时
+      //   **静默跑列表第一条** ⇒ ⇒ 用户点 A、端脑跑 B，而界面显示
+      //   「运行完成」、零提示、零错误 ⇒ ⇒ **失败长得像成功**。
+      // ⇒ ⇒ 这里必须：**抛**，而且**绝不许**发 POST /run。
+      // ⚠️ 注意：既有那条判据用的是**空列表** ⇒ ⇒ 那是「服务端没有 flow」，
+      //   **不是**这一格 ⇒ ⇒ 盲区就在这里（所以它当时是绿的）。
+      var runCalled = false;
+      final mockClient = http_testing.MockClient((request) async {
+        if (request.url.path == '/api/flows' && request.method == 'GET') {
+          return http.Response(
+            jsonEncode([
+              {
+                'id': '00000000-0000-0000-0000-000000000001',
+                'name': 'echo_flow',
+                'version': '0.1.0',
+                'is_draft': false,
+                'tags': [],
+              },
+            ]),
+            200,
+          );
+        }
+        if (request.method == 'POST') runCalled = true;
+        return http.Response('Not Found', 404);
+      });
+      final c = TelencephalonClient(
+        baseUrl: 'http://127.0.0.1:60080',
+        client: mockClient,
+      );
+      await expectLater(
+        c.runFlow('device_echo_flow', const {}),
+        throwsA(isA<FlowNotFoundException>()),
+      );
+      expect(runCalled, false,
+          reason: 'must NOT silently run some OTHER flow');
+    });
+
+    test('runFlow does NOT match a SUBSTRING name', () async {
+      // ⚠️ `echo_flow` 是 `device_echo_flow` 的**子串** ⇒ ⇒ 模糊匹配会命中
+      //   ⇒ ⇒ 「点 echo_flow 却跑了 device_echo_flow」。⇒ ⇒ 必须精确。
+      var runCalled = false;
+      final mockClient = http_testing.MockClient((request) async {
+        if (request.url.path == '/api/flows' && request.method == 'GET') {
+          return http.Response(
+            jsonEncode([
+              {
+                'id': '11111111-2222-4333-8444-555555555555',
+                'name': 'device_echo_flow',
+                'version': '0.1.0',
+                'is_draft': false,
+                'tags': [],
+              },
+            ]),
+            200,
+          );
+        }
+        if (request.method == 'POST') runCalled = true;
+        return http.Response('Not Found', 404);
+      });
+      final c = TelencephalonClient(
+        baseUrl: 'http://127.0.0.1:60080',
+        client: mockClient,
+      );
+      await expectLater(
+        c.runFlow('echo_flow', const {}),
+        throwsA(isA<FlowNotFoundException>()),
+      );
+      expect(runCalled, false, reason: 'substring is not a match');
+    });
+
+    test('resolveFlowIdByName: exact hit returns that id', () {
+      final flows = [
+        FlowMeta(
+          id: 'id-A',
+          name: 'alpha',
+          version: '0.1.0',
+          isDraft: false,
+          tags: const [],
+        ),
+        FlowMeta(
+          id: 'id-B',
+          name: 'beta',
+          version: '0.1.0',
+          isDraft: false,
+          tags: const [],
+        ),
+      ];
+      expect(resolveFlowIdByName(flows, 'beta'), 'id-B');
+    });
+
+    test('resolveFlowIdByName: unknown name throws (never the first item)',
+        () {
+      final flows = [
+        FlowMeta(
+          id: 'id-A',
+          name: 'alpha',
+          version: '0.1.0',
+          isDraft: false,
+          tags: const [],
+        ),
+      ];
+      expect(() => resolveFlowIdByName(flows, 'nope'),
+          throwsA(isA<FlowNotFoundException>()));
+    });
+
+    test('resolveFlowIdByName: substring does NOT match', () {
+      final flows = [
+        FlowMeta(
+          id: 'id-A',
+          name: 'device_echo_flow',
+          version: '0.1.0',
+          isDraft: false,
+          tags: const [],
+        ),
+      ];
+      expect(() => resolveFlowIdByName(flows, 'echo_flow'),
+          throwsA(isA<FlowNotFoundException>()));
+    });
     test('searchAgents hits /api/telencephalon/agents/search with query params',
         () async {
       String? seenPath;

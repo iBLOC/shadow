@@ -27,12 +27,7 @@ vi.mock('../../src/stores/agentStore', () => ({
   })),
 }));
 
-vi.mock('../../src/stores/resonanceStore', () => ({
-  useResonanceStore: vi.fn(() => ({
-    pendingTasks: [],
-    sendTaskResponse: vi.fn(),
-  })),
-}));
+
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({

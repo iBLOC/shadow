@@ -61,7 +61,9 @@ void main() {
             supportedLocales: const [Locale('en')],
             locale: const Locale('en'),
             home: SettingsScreen(
-              onReset: onReset ?? () {},
+              // ⚠️ **原样传**（不再兜一个空动作）—— 兜空动作会让危险区变成
+              // 「点了没反应的按钮」⇒ ⇒ 没有真动作 ⇒ ⇒ 那一格整块不画。
+              onReset: onReset,
             ),
           ),
         ),
@@ -170,11 +172,25 @@ void main() {
 
   group('破坏性操作隔离', () {
     testWidgets('重置引擎在独立的危险操作组里', (WidgetTester tester) async {
-      await pumpSettings(tester);
+      await pumpSettings(tester, onReset: () {});
 
       final l10n = l10nOf(tester);
       expect(find.text(l10n.settingsDangerZone), findsOneWidget);
       expect(find.text(l10n.resetEngine), findsOneWidget);
+    });
+
+    testWidgets('**没有真动作** ⇒ ⇒ 危险区整块不画（不给点了没反应的按钮）', (
+      WidgetTester tester,
+    ) async {
+      // ⚠️ 2026-11-24：对话页那枚齿轮被摘掉（用户逐字）⇒ ⇒ 设置内容留在
+      // 「能力」→「系统」那一档 ⇒ ⇒ 那一档**带真动作** ⇒ ⇒ 危险区跟着
+      // **动作**走，不跟着「嵌入」走。
+      // ⇒ ⇒ 这一条钉的是反面：**没有动作就不许有按钮**（失败长得像成功）。
+      await pumpSettings(tester);
+
+      final l10n = l10nOf(tester);
+      expect(find.text(l10n.settingsDangerZone), findsNothing);
+      expect(find.text(l10n.resetEngine), findsNothing);
     });
 
     testWidgets('点重置引擎不会直接执行 —— 先弹确认框', (WidgetTester tester) async {
@@ -231,13 +247,15 @@ void main() {
       expect(find.text('嵌入式 Prefrontal'), findsNothing);
     });
 
-    testWidgets('设备发现 / 端脑流程 / Resonance 入口都在', (WidgetTester tester) async {
+    testWidgets('设备发现 / 端脑流程入口都在；共鸣入口已摘（共鸣只有网页版）', (WidgetTester tester) async {
       await pumpSettings(tester);
 
       final l10n = l10nOf(tester);
       expect(find.text(l10n.settingsDeviceDiscovery), findsOneWidget);
       expect(find.text(l10n.telencephalonFlows), findsOneWidget);
-      expect(find.text(l10n.resonanceTitle), findsOneWidget);
+      // ⚠️ **2026-11-20 裁定：共鸣只有网页版** ⇒ 设置页不再有共鸣入口
+      //（那个入口的落点曾是一个打「不存在端点」的页面 ⇒ 失败长得像成功）。
+      expect(find.text('Resonance管理'), findsNothing);
     });
   });
 

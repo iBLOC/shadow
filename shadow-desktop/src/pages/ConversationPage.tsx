@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { composeSystemPrompt, telencephalonClient } from '../lib/telencephalonClient';
@@ -6,6 +7,7 @@ import { AguiClient } from '../lib/agui/client';
 import { runAguiTurn } from '../lib/agui/conversationTurn';
 import { ToolOutcomeGate } from '../lib/agui/toolOutcomeGate';
 import { buildAguiUserParts, toAguiTools, toToolOutcome } from '../lib/agui/bridge';
+import { parseLobeToolResult } from '../lib/agui/lobeToolResult';
 import { deleteConversationEverywhere, setConversationArchived } from '../lib/conversationLifecycle';
 import { computeTokenStats } from '../lib/tokenStats';
 import {
@@ -23,10 +25,10 @@ import { useThemeStore } from '../stores/themeStore';
 import { isChatBackgroundDataUrl } from '../lib/chatBackground';
 import { usePromptStore } from '../stores/promptStore';
 import { useChatDisplayStore } from '../stores/chatDisplayStore';
-import { useCompanionModeStore } from '../stores/companionModeStore';
-import { WakeWordDetector } from '../lib/wakeWordDetector';
 import { Button, EmptyState } from '../components/ui';
 import { VoiceButton } from '../components/ui/voice-button';
+import { LongConversationBar } from '../components/chat/LongConversationBar';
+import { createVideoFrameSampler, type VideoFrameSampler } from '../lib/videoFrameSampler';
 import { ChartCard } from '../components/chatbi';
 import { VisualQaClarificationChip } from '../components/chat/VisualQaClarificationChip';
 import { ConversationModeSwitcher } from '../components/chat/ConversationModeSwitcher';
@@ -67,6 +69,7 @@ import {
   Video,
   FileJson,
   Paperclip,
+  Phone,
   X,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -138,6 +141,22 @@ export function ConversationPage() {
   const [showCreateMenu, setShowCreateMenu] = useState(false);
   const createMenuRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // ⚠️ **长对话模式** —— 它**不是**另一个模式，是**同一个对话的另一种输入面**
+  // ⇒ ⇒ 消息流**一个字不动** ⇒ ⇒ agent 点名的那些面（图片／图表／a2ui）继续
+  // 长在被点名的那句话下面 ⇒ ⇒ ⇒ 用户逐字：「其实就是换一种交互模式」。
+  //
+  // ⚠️ **深链 /voice ⇒ ⇒ 直接进长对话态** —— 与移动端**同一句口径**
+  // （移动端 2026-11-16 就把独立语音页删了，/voice 只表示「进对话页的语音
+  // 输入态」）⇒ ⇒ 桌面端这一刀**同构** ⇒ ⇒ 语音**能力**没删，删的是那个
+  // **另起一间的旧页面**（那一页挂的是**端脑没有的** WebRTC 路由 ⇒ ⇒ 死的）。
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [longConversation, setLongConversation] = useState(
+    () => location.pathname === '/voice',
+  );
+  // ⚠️ **视频对话**开着吗（桌面端＝摄像头**采帧成图片附件**）。
+  const [videoOn, setVideoOn] = useState(false);
+  const videoSamplerRef = useRef<VideoFrameSampler | null>(null);
   // R-11 — computer-use preview-before-commit state. Modal lifecycle is
   // decoupled from message stream so a Cancel clears without re-rendering.
   // The setter is set from the assistant SSE handler at line ~176 and the
@@ -162,6 +181,38 @@ export function ConversationPage() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [activeConversation?.messages]);
+
+  // ⚠️ **Feishu 发布卡片的监听** —— ⚠️⚠️ 它原来住在**陪伴模式面板**里
+  // （CompanionModePanel）⇒ ⇒ 那一块本刀被拆（WebRTC 那条死腿）⇒ ⇒ **监听器
+  // 差点跟着一起没** ⇒ ⇒ ⇒ 通形：**删一块 UI ⇒ ⇒ 先看它身上有没有别的功能
+  // 寄居** ⇒ ⇒ ⇒ 有 ⇒ ⇒ **搬家**，不许跟着删。
+  useEffect(() => {
+    function onFeishuPublished(ev: Event) {
+      const detail = (ev as CustomEvent<{
+        taskId: string;
+        url: string;
+        title?: string;
+      }>).detail;
+      if (!detail || !detail.taskId || !detail.url) return;
+      if (!activeConversationId) return;
+      const title = detail.title?.trim() || detail.taskId;
+      addMessage(activeConversationId, {
+        id: crypto.randomUUID(),
+        role: 'assistant',
+        content: t('feishuPublished.messageContent', { title }),
+        timestamp: new Date(),
+        feishu_published: {
+          taskId: detail.taskId,
+          title,
+          url: detail.url,
+        },
+      });
+    }
+    window.addEventListener('shadow:feishu-published', onFeishuPublished);
+    return () => {
+      window.removeEventListener('shadow:feishu-published', onFeishuPublished);
+    };
+  }, [activeConversationId, addMessage, t]);
 
   // + 三选一弹层：点击外部 / Esc 关闭。
   useEffect(() => {
@@ -339,6 +390,80 @@ export function ConversationPage() {
     setStagedImages(prev => prev.filter(img => img.id !== id));
   };
 
+  // ⚠️ **拍照**（长对话那一面的附件入口之一）⇒ ⇒ 抓一帧 ⇒ ⇒ 变成图片附件
+  // ⇒ ⇒ 与「相册」**同一份**暂存结构 ⇒ ⇒ 端脑收到的是**真的画面**。
+  const capturePhoto = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      const video = document.createElement('video');
+      video.srcObject = stream;
+      video.muted = true;
+      await video.play();
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+      stream.getTracks().forEach((track) => track.stop());
+      const dataUrl = canvas.toDataURL('image/png');
+      const blob = await (await fetch(dataUrl)).blob();
+      const file = new File([blob], 'camera.png', { type: 'image/png' });
+      setStagedImages(prev => [...prev, { id: crypto.randomUUID(), dataUrl, file }]);
+    } catch (e) {
+      // ⚠️ **失败要说真话**（不许静悄悄变成「点了没反应」）。
+      setLifecycleError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  // ⚠️ **视频对话**（桌面端）⇒ ⇒ 摄像头**定期采帧** ⇒ ⇒ 每帧变成一张图片
+  // 附件 ⇒ ⇒ 随这一轮一起送上去 ⇒ ⇒ ⇒ **端脑零改动**（它收到的是图片）。
+  const toggleVideo = async () => {
+    if (videoSamplerRef.current?.running) {
+      videoSamplerRef.current.stop();
+      videoSamplerRef.current = null;
+      setVideoOn(false);
+      return;
+    }
+    const sampler = createVideoFrameSampler({
+      onError: (message) => setLifecycleError(message),
+    });
+    try {
+      await sampler.start((dataUrl) => {
+        void (async () => {
+          try {
+            const blob = await (await fetch(dataUrl)).blob();
+            const file = new File([blob], 'video-frame.png', { type: 'image/png' });
+            // ⚠️ **只留最近几张** ⇒ ⇒ 不然附件会塞爆。
+            setStagedImages((prev) => [
+              ...prev.slice(-3),
+              { id: crypto.randomUUID(), dataUrl, file },
+            ]);
+          } catch (e) {
+            setLifecycleError(e instanceof Error ? e.message : String(e));
+          }
+        })();
+      });
+      videoSamplerRef.current = sampler;
+      setVideoOn(true);
+    } catch {
+      // ⚠️ 失败**已经**由 onError 说出去了（这里不再重复一遍）。
+    }
+  };
+
+  /** **退出长对话** ⇒ ⇒ 换回打字输入框 ⇒ ⇒ 对话内容**留在原处**。 */
+  const exitLongConversation = () => {
+    setLongConversation(false);
+    // ⚠️ **深链进来的那一次**（路径是 /voice）⇒ ⇒ 退出时要把路径也带回去
+    // ⇒ ⇒ 否则地址栏还停在 /voice ⇒ ⇒ **刷新又回到长对话态** ⇒ ⇒ 用户退不掉。
+    if (location.pathname === '/voice') {
+      navigate('/conversation', { replace: true });
+    }
+    if (videoSamplerRef.current?.running) {
+      videoSamplerRef.current.stop();
+      videoSamplerRef.current = null;
+      setVideoOn(false);
+    }
+  };
+
   // ---- 客户端工具（端脑让这台设备干的活）--------------------------------
   //
   // 端脑**带**调用 id（`tool_call_id`）时直接用端脑那个；
@@ -447,10 +572,13 @@ export function ConversationPage() {
       });
   };
 
-  const handleSendMessage = async () => {
-    if ((!input.trim() && stagedImages.length === 0) || !activeConversationId) return;
+  const handleSendMessage = async (overrideText?: string) => {
+    // ⚠️ **长对话那一路**把转写出来的文字**直接**送进来 ⇒ ⇒ 而这个函数也会
+    // 被 onClick 调用 ⇒ ⇒ onClick 递进来的是**事件对象** ⇒ ⇒ 只认字符串。
+    const text = typeof overrideText === 'string' ? overrideText : input;
+    if ((!text.trim() && stagedImages.length === 0) || !activeConversationId) return;
     // 本轮的用户输入 —— 意图签名的原料（setInput('') 之前先抓住）。
-    const promptText = input;
+    const promptText = text;
     // ⚠️ 图片要在清空前**抓住**（setStagedImages([]) 之后就没了）
     // ⇒ ⇒ AG-UI 那一路把它们**内联**进这一轮的内容。
     const stagedImagesSnapshot = stagedImages;
@@ -458,7 +586,7 @@ export function ConversationPage() {
     const userMessage: Message = {
       id: crypto.randomUUID(),
       role: 'user',
-      content: input,
+      content: promptText,
       timestamp: new Date(),
     };
 
@@ -606,8 +734,30 @@ export function ConversationPage() {
                   errorText: error,
                 });
               },
-              // lobe 自己跑的工具结果：页面今天**不**单独渲染 ⇒ ⇒ 不画卡片。
-              onToolResult: () => {},
+              // ⚠️ **叶区自己跑的工具结果**：以前这里是**空的** ⇒ ⇒ 用户在屏幕上
+              //    **看不到**「模型点了 web_fetch」⇒ ⇒ 「取到了」与「背出来了」
+              //    在眼前**长得一模一样**（失败长得像成功）。
+              // ⇒ ⇒ 现在落成**一张卡**（与设备工具**同一条**渲染路径）。
+              onToolResult: (name, result) => {
+                const parsed = parseLobeToolResult(result);
+                const callId = `lobe-tool-${toolCallSeq.current++}-${name}`;
+                const callMessage: ToolCallMessage = {
+                  id: callId,
+                  name: name || 'tool',
+                  args: {},
+                  status: parsed.ok ? 'succeeded' : 'failed',
+                  ...(parsed.ok ? { result: parsed.output } : { errorText: parsed.error }),
+                  // ⚠️ 结果**已经**在这一轮被模型用掉了 ⇒ ⇒ **不是**「随下一轮带回去」。
+                  delivery: 'local',
+                };
+                addMessage(activeConversationId, {
+                  id: callId,
+                  role: 'assistant',
+                  content: '',
+                  timestamp: new Date(),
+                  tool_call: callMessage,
+                });
+              },
               // ⚠️ **AG-UI 承载的那块面**（官方 `ACTIVITY_SNAPSHOT`）⇒ ⇒
               // 它落在**这一轮的话**下面 ⇒ ⇒ 不是另开一块面板。
               onA2uiSurface: (ops, messageId) => {
@@ -1166,7 +1316,6 @@ export function ConversationPage() {
               <div ref={messagesEndRef} />
             </div>
 
-            <CompanionModePanel />
 
 
 
@@ -1189,15 +1338,33 @@ export function ConversationPage() {
                   ))}
                 </div>
               )}
-              <div className="flex items-end gap-3">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept={ACCEPTED_IMAGE_TYPES.join(',')}
-                  onChange={handleImageSelect}
-                  className="hidden"
-                  multiple
+              {/* ⚠️ 隐藏的文件选择器**留在外面** —— 长对话态里那枚「图片」钮
+              * 也要用它 ⇒ ⇒ 放进条件渲染里 ⇒ ⇒ 那一格就失联了。 */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept={ACCEPTED_IMAGE_TYPES.join(',')}
+                onChange={handleImageSelect}
+                className="hidden"
+                multiple
+              />
+              {longConversation ? (
+                <LongConversationBar
+                  onTranscribed={(text) => handleSendMessage(text)}
+                  onError={(error) => setLifecycleError(error)}
+                  onPickImage={() => fileInputRef.current?.click()}
+                  onCapturePhoto={() => {
+                    void capturePhoto();
+                  }}
+                  onToggleVideo={() => {
+                    void toggleVideo();
+                  }}
+                  videoOn={videoOn}
+                  onExit={exitLongConversation}
+                  disabled={isLoading}
                 />
+              ) : (
+              <div className="flex items-end gap-3">
                 <Button
                   variant="ghost"
                   size="sm"
@@ -1221,10 +1388,22 @@ export function ConversationPage() {
                 <Button
                   variant="primary"
                   icon={<Send size={18} />}
-                  onClick={handleSendMessage}
+                  onClick={() => {
+                    void handleSendMessage();
+                  }}
                   disabled={(!input.trim() && stagedImages.length === 0) || isLoading}
                 />
+                {/* ⚠️ **长对话的唯一入口** —— 一枚电话图标（与移动端同一族）。 */}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={<Phone size={18} />}
+                  onClick={() => setLongConversation(true)}
+                  disabled={isLoading}
+                  title={t('longConversation.tapToTalk')}
+                />
               </div>
+              )}
               <p className="mt-2 text-center text-xs text-muted-foreground">
                 {t('conversation.pressEnter')}, {t('conversation.shiftEnterForNewLine')}
               </p>
@@ -1325,142 +1504,6 @@ export function ConversationPage() {
         action={pendingCuAction}
         onResolved={() => setPendingCuAction(null)}
       />
-    </div>
-  );
-}
-
-function CompanionModePanel() {
-  const { t } = useTranslation();
-  const {
-    phase,
-    transcript,
-    partialTranscript,
-    error,
-    turnCount,
-    isActive,
-    wakeWordDetected,
-    start,
-    setWakeWordDetected,
-  } = useCompanionModeStore();
-
-  // DOC-03 / R-11 — the page-level `<ComputerUsePendingModal>` (in the parent
-  // `ConversationPage` render) owns `pendingCuAction`. This panel only needs
-  // to surface Feishu publish events into the active conversation, so we
-  // pull just `activeConversationId` + `addMessage` from the store.
-  const { activeConversationId, addMessage } = useConversationStore();
-
-  const [wakeDetector] = useState(() => new WakeWordDetector());
-
-  // DOC-03 share-URL card listener. DocumentPage fires a
-  // window CustomEvent when a publish completes; we surface the URL
-  // as a message in the current conversation so the user sees the
-  // Feishu link next to the chat that asked for the publish.
-  // `taskId` on the event detail disambiguates which conversation
-  // (and within a task board) the card belongs to.
-  useEffect(() => {
-    function onFeishuPublished(ev: Event) {
-      const detail = (ev as CustomEvent<{
-        taskId: string;
-        url: string;
-        title?: string;
-      }>).detail;
-      if (!detail || !detail.taskId || !detail.url) return;
-      if (!activeConversationId) return;
-      const title =
-        detail.title?.trim() || detail.taskId;
-      addMessage(activeConversationId, {
-        id: crypto.randomUUID(),
-        role: 'assistant',
-        content: t('feishuPublished.messageContent', { title }),
-        timestamp: new Date(),
-        feishu_published: {
-          taskId: detail.taskId,
-          title,
-          url: detail.url,
-        },
-      });
-    }
-    window.addEventListener('shadow:feishu-published', onFeishuPublished);
-    return () => {
-      window.removeEventListener('shadow:feishu-published', onFeishuPublished);
-    };
-  }, [activeConversationId, addMessage, t]);
-
-  useEffect(() => {
-    if (!wakeDetector.available) return;
-
-    const unsubscribe = wakeDetector.onWakeWord((event) => {
-      console.log('Wake word detected:', event.word);
-      setWakeWordDetected(true);
-
-      if (!isActive) {
-        start();
-      }
-
-      setTimeout(() => setWakeWordDetected(false), 3000);
-    });
-
-    wakeDetector.start();
-
-    return () => {
-      unsubscribe();
-      wakeDetector.stop();
-    };
-  }, [wakeDetector, isActive, start, setWakeWordDetected]);
-
-  const phaseLabel = (() => {
-    switch (phase) {
-      case 'connecting': return t('common.connecting');
-      case 'listening': return t('conversation.companion.listening');
-      case 'speaking': return t('conversation.companion.speaking');
-      case 'processing': return t('conversation.companion.processing');
-      case 'barge_in': return t('conversation.companion.bargeIn');
-      case 'error': return error || t('conversation.companion.connectError');
-      default: return wakeWordDetected 
-        ? t('conversation.companion.wakeWordDetected')
-        : t('conversation.companion.listeningForWakeWord');
-    }
-  })();
-
-  const phaseDotClass = (() => {
-    switch (phase) {
-      case 'connecting': return 'bg-yellow-500 animate-pulse';
-      case 'listening':
-      case 'speaking': return 'bg-blue-500';
-      case 'processing': return 'bg-yellow-500 animate-pulse';
-      case 'barge_in': return 'bg-purple-500';
-      case 'error': return 'bg-red-500';
-      default: return wakeWordDetected ? 'bg-green-500 animate-pulse' : 'bg-muted-foreground';
-    }
-  })();
-
-  return (
-    <div className={cn(
-      'mx-4 mb-2 flex items-center gap-3 rounded-md border border-border bg-muted/30 p-2.5 transition-colors',
-      phase === 'speaking' && 'border-foreground',
-      phase === 'error' && 'border-red-500',
-      phase === 'processing' && 'border-yellow-500',
-      phase === 'barge_in' && 'border-purple-500',
-      wakeWordDetected && 'border-green-500'
-    )}>
-      <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-muted">
-        <Mic size={20} className={wakeWordDetected ? 'text-green-500' : 'text-muted-foreground'} />
-      </div>
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        <span className={cn('h-2 w-2 flex-shrink-0 rounded-full', phaseDotClass)} />
-        <span className="truncate text-sm text-foreground">{phaseLabel}</span>
-        {isActive && turnCount > 0 && (
-          <span className="ml-auto rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-            {t('conversation.companion.turnCount', { count: turnCount })}
-          </span>
-        )}
-      </div>
-      {(transcript || partialTranscript) && (
-        <div className="mt-1.5 w-full border-t border-border pt-2 text-sm text-muted-foreground">
-          {transcript}
-          {partialTranscript && <em className="italic text-muted-foreground/60"> {partialTranscript}</em>}
-        </div>
-      )}
     </div>
   );
 }

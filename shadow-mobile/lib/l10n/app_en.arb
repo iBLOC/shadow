@@ -1,7 +1,58 @@
 {
   "@@locale": "en",
   "appTitle": "Shadow",
+  "surfaceOntology": "Ontology",
+  "ontologyTitle": "Ontology",
+  "ontologySubtitle": "An ontology is a template package: skeleton + a mapping per table + the glossary. The scenario lives in the package — change the data, not the code.",
+  "ontologyTenant": "Tenant",
+  "ontologyTemplateId": "Ontology id",
+  "ontologyVersion": "Version",
+  "ontologySave": "Save ontology",
+  "ontologyDryRun": "Dry run (writes nothing)",
+  "ontologyInferFromTable": "Infer from the table (LLM, fills the form)",
+  "ontologyPickFile": "Pick a table file (xlsx / xls / csv)",
+  "ontologyDirectIngest": "Ingest directly (agent-inferred, no package)",
+  "ontologyDirectConfirm": "Confirm direct ingest? This writes real facts",
+  "ontologyDirectHint": "Direct ingest needs no template package: the mapping is still inferred by the agent (never guessed from column names), and the ledger is visible afterwards.",
+  "ontologyDirectReport": "Direct ingest report (no template package)",
+  "ontologyDirectMapping": "Mapping used (inferred by the agent)",
+  "ontologyDirectMappingLine": "{table} → {cls} ({keyColumn}: {key})",
+  "ontologyRefresh": "Refresh list",
+  "ontologyClasses": "Classes",
+  "ontologyRelationTypes": "Relation types",
+  "ontologyAttributeTypes": "Attribute types",
+  "ontologyTables": "Table mappings",
+  "ontologyGlossary": "Glossary",
+  "ontologyTableName": "Table name",
+  "ontologyClassName": "Class",
+  "ontologyKeyColumn": "Key column",
+  "ontologyAttributesHint": "Attribute columns: one per line, \"column=attribute\"",
+  "ontologyRelationsHint": "Relation columns: one per line, \"column=relation=targetClass\"",
+  "ontologySampleHint": "Sample (first line = headers) — the dry run needs it",
+  "ontologyGlossaryKey": "Term",
+  "ontologyGlossaryValue": "Glossary",
+  "ontologyList": "Ontologies",
+  "ontologyEmpty": "No ontology yet — create one above.",
+  "ontologyDryRunReport": "Dry run report",
+  "ontologyWouldAdd": "would add",
+  "ontologyWouldSkip": "would skip (duplicate)",
+  "ontologyWouldOutrank": "would be outranked",
+  "ontologyUnresolved": "relations landing on no entity",
+  "ontologyIngest": "Ingest (writes facts)",
+  "ontologyIngestConfirm": "Confirm ingest? This writes real facts",
+  "ontologyIngestReport": "Ingest report",
+  "ontologyAdded": "added",
+  "ontologyDuplicates": "skipped (duplicate)",
+  "ontologyOutranked": "outranked",
+  "ontologyEntities": "entities",
+  "ontologyTriples": "triples",
   "models": "Models",
+  "modelBenchmark": "On-device model benchmark",
+  "modelBenchmarkRun": "Run benchmark",
+  "modelBenchmarkRunning": "Benchmarking…",
+  "modelBenchmarkNoModels": "No model on this device to evaluate",
+  "modelBenchmarkUnavailable": "No usable MNN runtime on this device",
+  "modelBenchmarkSaved": "Profile saved to {path}",
   "settings": "Settings",
   "startConversation": "Start a conversation",
   "askSomething": "Ask something...",
@@ -57,6 +108,11 @@
       }
     }
   },
+  "chatBrainStarting": "The brain is starting — give it a few seconds…",
+  "chatBrainNotReady": "The brain isn't ready yet (it may still be starting, or it was stopped manually) — wait a few seconds and try again.",
+  "videoTapToPlay": "Tap to play video",
+  "previewFileMissing": "The file is gone (cache cleared or device changed)",
+  "previewNoSource": "Nothing to preview",
   "mobileNetworkDetected": "Mobile Network Detected",
   "waitForWifi": "Wait for WiFi",
   "downloadNow": "Download Now",
@@ -79,6 +135,15 @@
   "releaseToCancel": "Release to cancel",
   "releaseToCamera": "Release to open camera",
   "photoOrVideo": "Tap: photo · Hold: video",
+  "longConversation": "Long conversation",
+  "longConversationEnd": "End long conversation",
+  "longConversationTapToTalk": "Tap to talk, tap again to send",
+  "longConversationRecording": "Recording...",
+  "longConversationTranscribing": "Transcribing...",
+  "longConversationThinking": "Thinking...",
+  "longConversationHeard": "Listening to you...",
+  "longConversationVideo": "Video conversation",
+  "takePhoto": "Take photo",
   "retry": "Retry",
   "manage": "Manage",
   "providers": "Providers",
@@ -299,8 +364,12 @@
   "memoryUnavailableHint": "The {brain} on this device has no memory face (hippocampus not enabled), or the request failed. Reason: {reason}",
   "@memoryUnavailableHint": {
     "placeholders": {
-      "brain": { "type": "String" },
-      "reason": { "type": "String" }
+      "brain": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
     }
   },
   "commonAll": "All",
@@ -325,6 +394,10 @@
   "modelCatalogEmpty": "Catalog not fetched yet",
   "capLlm": "Text",
   "capVision": "Vision",
+  "modelClassLlm": "Text model",
+  "modelClassVlm": "Vision model",
+  "modelClassSlm": "Speech model",
+  "modelClassVslm": "Audio-video model",
   "capAsr": "Speech recognition",
   "capTts": "Speech synthesis",
   "capEmbedding": "Embedding",
@@ -332,6 +405,29 @@
   "capOcr": "OCR",
   "capImageGen": "Image generation",
   "capVideoGen": "Video generation",
+  "ttsVoiceLabel": "Voice",
+  "ttsVoiceUnset": "Follow the model's default voice",
+  "ttsVoiceNoList": "\"{model}\" has no built-in voice list; the model's default voice will be used.",
+  "@ttsVoiceNoList": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsVoiceNotInList": "The current voice \"{voice}\" is not in \"{model}\"'s built-in list (pick another after switching models, or choose \"Follow the model's default voice\" to clear it).",
+  "@ttsVoiceNotInList": {
+    "placeholders": {
+      "voice": {
+        "type": "String"
+      },
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "capForecast": "Time-series forecast",
+  "capTranslation": "Translation",
   "providersTitle": "Model Providers",
   "providersEmpty": "No providers configured",
   "providersEmptyHint": "Tap the button below to add your first provider",
@@ -347,26 +443,10 @@
   "providersSelectModel": "Select model",
   "providersRefreshModels": "Refresh models",
   "providersModelsNotFetched": "Not fetched yet",
-  "resonanceNotConnected": "Not connected",
-  "resonanceConnecting": "Connecting",
-  "resonanceConnected": "Connected",
-  "resonanceError": "Error",
-  "resonanceLocal": "Local Resonance",
-  "resonanceTitle": "Resonance Management",
-  "resonanceEmpty": "No Resonance instances",
-  "resonanceAddInstance": "Add instance",
-  "resonanceAddTitle": "Add Resonance Instance",
-  "resonanceInstanceName": "Instance name",
-  "resonanceApiKeyOptional": "API key (optional)",
-  "resonanceEditTitle": "Edit Resonance Instance",
-  "resonancePrimary": "Primary",
-  "resonanceSetPrimary": "Set as primary",
-  "resonanceTestConnection": "Test connection",
   "settingsMemoryUsage": "Memory usage",
   "settingsDeviceDiscovery": "Device discovery",
   "settingsDeviceDiscoveryDesc": "Scan for and discover network devices",
   "settingsLogsDesc": "View app logs and error messages",
-  "settingsResonanceDesc": "Manage Resonance service instances",
   "skillsTitle": "Skills",
   "skillsEmpty": "No skills",
   "skillsEmptyHint": "Tap the button below to add a custom skill",
@@ -580,14 +660,6 @@
       }
     }
   },
-  "resonanceLatency": "Latency: {ms}ms",
-  "@resonanceLatency": {
-    "placeholders": {
-      "ms": {
-        "type": "int"
-      }
-    }
-  },
   "cameraOff": "Camera off",
   "@cameraOff": {},
   "cameraReady": "Camera ready",
@@ -688,6 +760,52 @@
   },
   "brainLobeSectionHint": "Each lobe follows the chat model above until you set one for it; speech recognition / speech synthesis can each pick their own engine per lobe.",
   "brainLobeListEmpty": "This brain has no lobes that can be set individually.",
+  "brainLobeSlotMissing": "The brain hasn't defined model slots for '{lobe}'.",
+  "@brainLobeSlotMissing": {
+    "placeholders": {
+      "lobe": {
+        "type": "String"
+      }
+    }
+  },
+  "brainLobeSlotEmpty": "The model slots the brain defined for '{lobe}' are empty.",
+  "@brainLobeSlotEmpty": {
+    "placeholders": {
+      "lobe": {
+        "type": "String"
+      }
+    }
+  },
+  "brainLobeSlotFallback": "{capability}: not set (the {fallback} covers it for now)",
+  "@brainLobeSlotFallback": {
+    "placeholders": {
+      "capability": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "brainLobeSlotNoEngine": "{capability}: can be set per lobe, but this brain has no engine of that kind registered right now (no model to choose from)",
+  "@brainLobeSlotNoEngine": {
+    "placeholders": {
+      "capability": {
+        "type": "String"
+      }
+    }
+  },
+  "brainLobeSlotUnconsumed": "{capability}: not set (the brain doesn't read this tier yet)",
+  "@brainLobeSlotUnconsumed": {
+    "placeholders": {
+      "capability": {
+        "type": "String"
+      }
+    }
+  },
+  "brainLobeVisionMismatch": "The model in use can't see images — this lobe needs a vision-capable model.",
+  "brainModelCardLobeHint": "Which model each lobe uses is set further down this page.",
+  "agentsGlobalDefaultModels": "Global default models",
   "brainLobeCapabilityCurrent": "Current: {model}",
   "@brainLobeCapabilityCurrent": {
     "placeholders": {
@@ -774,17 +892,18 @@
   "surfaceMcp": "MCP tools",
   "surfaceSkills": "Skills",
   "surfaceMemory": "Memory",
+  "surfaceMemoryGraph": "Ontology graph",
   "surfaceResources": "Resources",
   "surfacePromptSettings": "Prompts",
   "surfaceFlows": "Flows",
   "surfaceWorkflowStudio": "Workflow studio",
+  "surfaceWorkflowExperience": "Task experience",
   "surfaceComputerUse": "Computer use",
   "surfaceJdmEditor": "Rule editor",
   "surfaceProvisioning": "Device provisioning",
   "surfaceDiscovery": "Discovery",
   "surfaceLogs": "Logs",
   "surfaceTrace": "Trace",
-  "surfaceResonance": "Resonance",
   "surfaceTelencephalon": "Brain",
   "surfaceSettings": "Settings",
   "surfaceSetup": "Setup",
@@ -814,16 +933,17 @@
   "@surfaceMcp": {},
   "@surfaceSkills": {},
   "@surfaceMemory": {},
+  "@surfaceMemoryGraph": {},
   "@surfacePromptSettings": {},
   "@surfaceFlows": {},
   "@surfaceWorkflowStudio": {},
+  "@surfaceWorkflowExperience": {},
   "@surfaceComputerUse": {},
   "@surfaceJdmEditor": {},
   "@surfaceProvisioning": {},
   "@surfaceDiscovery": {},
   "@surfaceLogs": {},
   "@surfaceTrace": {},
-  "@surfaceResonance": {},
   "@surfaceTelencephalon": {},
   "@surfaceSettings": {},
   "@surfaceSetup": {},
@@ -875,6 +995,12 @@
   "resetEngineConfirmDesc": "Resetting reinitializes the runtime and discards unsaved sessions. This cannot be undone.",
   "resetEngineConfirm": "Reset",
   "telencephalonFlowsDesc": "Browse and run brain flows",
+  "flowRunCompleted": "Run completed",
+  "flowRunPaused": "This run paused — it is waiting for your answer:",
+  "flowRunCancelled": "This run was abandoned.",
+  "flowAnswer": "Answer",
+  "flowAbandon": "Abandon",
+  "flowAnswerPlaceholder": "Type your answer…",
   "settingsThemeModeLight": "Light",
   "settingsThemeModeDark": "Dark",
   "settingsDialogBackgroundDesc": "Override the background of dialogs and panels.",
@@ -943,7 +1069,9 @@
   "memoryStorageDefaultRootHint": "Leave empty to use the default location: {path}",
   "@memoryStorageDefaultRootHint": {
     "placeholders": {
-      "path": { "type": "String" }
+      "path": {
+        "type": "String"
+      }
     }
   },
   "memoryStorageCopyIfNotExists": "copy_if_not_exists",
@@ -975,14 +1103,20 @@
   "memoryStorageMigrationDatasets": "Datasets {done}/{total}",
   "@memoryStorageMigrationDatasets": {
     "placeholders": {
-      "done": { "type": "int" },
-      "total": { "type": "int" }
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "memoryStorageMigrationCurrent": "Copying: {name}",
   "@memoryStorageMigrationCurrent": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "memoryStorageMigrationAbort": "Abort and keep the old store",
@@ -992,7 +1126,9 @@
   "memoryStorageInvalidScheme": "The location must start with {scheme}",
   "@memoryStorageInvalidScheme": {
     "placeholders": {
-      "scheme": { "type": "String" }
+      "scheme": {
+        "type": "String"
+      }
     }
   },
   "memoryStorageInvalidOssEndpoint": "OSS requires an endpoint",
@@ -1216,8 +1352,7 @@
   "cloudGuideTitle": "Cloud models live with providers",
   "cloudGuideDesc": "Add a cloud provider and its supported models are fetched automatically.",
   "voiceNoteBrainAsrPending": "Voice transcription is not wired to the brain's speech-recognition face yet — type your question, or wait until it is connected.",
-  "@voiceNoteBrainAsrPending": {}
-,
+  "@voiceNoteBrainAsrPending": {},
   "zitiGroup": "Zero Trust",
   "@zitiGroup": {},
   "zitiGroupDesc": "Put this phone on the zero-trust network: reach a remote brain, or publish this one",
@@ -1245,14 +1380,20 @@
   "zitiIdentityLoaded": "Imported: controller {api} · identity {id}",
   "@zitiIdentityLoaded": {
     "placeholders": {
-        "api": { "type": "String" },
-        "id": { "type": "String" }
+      "api": {
+        "type": "String"
+      },
+      "id": {
+        "type": "String"
+      }
     }
   },
   "zitiIdentityLoadedNoId": "Imported: controller {api}",
   "@zitiIdentityLoadedNoId": {
     "placeholders": {
-        "api": { "type": "String" }
+      "api": {
+        "type": "String"
+      }
     }
   },
   "zitiIdentityPlaceholder": "Paste the identity JSON (ztAPI / id / ca / cert / key)",
@@ -1286,14 +1427,20 @@
   "providersDownloadProgress": "Downloading {received} / {total}",
   "@providersDownloadProgress": {
     "placeholders": {
-      "received": { "type": "int" },
-      "total": { "type": "int" }
+      "received": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "providersDownloadReceived": "{received} downloaded",
   "@providersDownloadReceived": {
     "placeholders": {
-      "received": { "type": "int" }
+      "received": {
+        "type": "int"
+      }
     }
   },
   "providersDownloadEmpty": "The brain returned no model catalog",
@@ -1301,28 +1448,40 @@
   "providersDownloadLegacy": "Legacy model library ({count})",
   "@providersDownloadLegacy": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "providersDownloadLegacyHint": "Older-generation models: no longer recommended, still downloadable.",
   "clientToolsImageGenerated": "Generated {count} image(s) ({size}) and showed them to the user.",
   "@clientToolsImageGenerated": {
     "placeholders": {
-      "count": { "type": "int" },
-      "size": { "type": "String" }
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
     }
   },
   "clientToolsVideoGenerated": "The video was generated and shown to the user: {url}",
   "@clientToolsVideoGenerated": {
     "placeholders": {
-      "url": { "type": "String" }
+      "url": {
+        "type": "String"
+      }
     }
   },
   "clientToolsVideoProcessing": "The video is still rendering (task {taskId}, model {model}) — ask me again in a moment to fetch it.",
   "@clientToolsVideoProcessing": {
     "placeholders": {
-      "taskId": { "type": "String" },
-      "model": { "type": "String" }
+      "taskId": {
+        "type": "String"
+      },
+      "model": {
+        "type": "String"
+      }
     }
   },
   "imageActionSaveToGallery": "Save to album",
@@ -1333,17 +1492,151 @@
   "imageActionSaveFailed": "Could not save: {reason}",
   "@imageActionSaveFailed": {
     "placeholders": {
-      "reason": { "type": "String" }
+      "reason": {
+        "type": "String"
+      }
     }
   },
   "imageActionShareFailed": "Could not share: {reason}",
   "@imageActionShareFailed": {
     "placeholders": {
-      "reason": { "type": "String" }
+      "reason": {
+        "type": "String"
+      }
     }
   },
   "imageActionNoImage": "That image can no longer be read (it may have been cleaned up)",
+  "lanBrainGroupTitle": "LAN brain",
+  "lanBrainGroupDesc": "Discover and connect to a brain on another device (desktop) instead of the embedded one",
+  "lanBrainScan": "Scan LAN for brains",
+  "lanBrainScanning": "Scanning…",
+  "lanBrainNone": "Nothing found — make sure LAN discovery is enabled on the desktop app and both devices are on the same network",
+  "lanBrainEmbeddedActive": "Currently using the embedded brain (this device)",
+  "lanBrainCurrent": "Currently connected to LAN brain: {url}",
+  "@lanBrainCurrent": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "lanBrainSelected": "Selected: {name} (verify, then paste credentials)",
+  "@lanBrainSelected": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lanBrainProbing": "Checking whether this is a telencephalon…",
+  "lanBrainProbeOk": "Confirmed telencephalon: {name}",
+  "@lanBrainProbeOk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lanBrainProbeFail": "Probe failed — unreachable, or not our telencephalon",
+  "lanBrainAdminToken": "Admin token",
+  "lanBrainAdminTokenPlaceholder": "Copy from the desktop app: Settings → Admin token",
+  "lanBrainTokenHint": "Write doors accept only the admin token; without it the connection opens no doors",
+  "lanBrainShadowKeyOptional": "Shadow key (optional)",
+  "lanBrainShadowKeyPlaceholder": "Admin token alone is enough (read doors accept it too)",
+  "lanBrainTokenRequired": "Paste the admin token first — empty credentials open no doors",
+  "lanBrainConnect": "Connect to this brain",
+  "lanBrainConnected": "Connected and effective immediately",
+  "lanBrainBackToEmbedded": "Back to the embedded brain",
+  "lanBrainCleartextWarning": "Note: LAN direct connection is plain HTTP; credentials are visible on the network (encrypted access ships separately)",
+  "libraryTitle": "Library",
+  "libraryFilterAll": "All",
+  "libraryFilterImages": "Images",
+  "libraryFilterVideos": "Videos",
+  "libraryEmpty": "No archived artifacts yet. Images and videos generated in chat are archived here automatically.",
+  "libraryLoadFailed": "Could not read the library: {error}",
+  "@libraryLoadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryDownloadVideo": "Download to device",
   "libraryPlayVideo": "Play video",
+  "libraryDownloadedTo": "Downloaded to {path}",
+  "@libraryDownloadedTo": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryDeleteBytesRemain": "Deleted from the index, but the bytes remain: {error}",
+  "@libraryDeleteBytesRemain": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryDeleteFailed": "The index entry was not deleted",
+  "lobePrefrontal": "Prefrontal Lobe",
+  "lobeTemporal": "Temporal Lobe",
+  "lobeParietal": "Parietal Lobe",
+  "lobeOccipital": "Occipital Lobe",
+  "lobeHippocampus": "Hippocampus",
+  "lobeAmygdala": "Amygdala",
+  "navTabMemory": "Memory",
+  "memoryTabLibrary": "Library",
+  "memoryFactsTab": "Ontology",
+  "memoryFactsSubGraph": "Graph",
+  "memoryFactsMine": "My models",
+  "memoryFactsSchema": "Ontology models",
+  "memoryFactsSchemaEmpty": "No ontology models yet",
+  "memoryFactsEmpty": "No ontology facts yet",
+  "memoryFactsUnreadable": "Cannot reach the ontology face",
+  "memoryFactsSourceTaught": "user-added",
+  "memoryFactsSourceImported": "imported",
+  "memoryFactsSourceBuiltin": "built-in",
+  "memoryFactsKindClass": "Class",
+  "memoryFactsKindRelation": "Relation",
+  "memoryFactsKindAttribute": "Attribute",
+  "memoryTabGraph": "Ontology Graph",
+  "memoryTabOntology": "Ontology Memory",
+  "memoryTabExperience": "Task Experience",
+  "memoryRowsTitle": "Memory rows",
+  "memoryGraphCenterLabel": "Center node",
+  "memoryGraphNoCenter": "There is no \"shadow self\" node yet — the hippocampus graph has no node for the shadow itself.",
+  "memoryGraphBackToSelf": "Back to shadow self",
+  "memoryGraphNodeList": "Nodes (tap one to make it the center)",
+  "memoryGraphCounts": "{shownNodes} nodes on the canvas · {shownEdges} relations ({totalNodes} nodes in the graph)",
+  "@memoryGraphCounts": {
+    "placeholders": {
+      "shownNodes": {},
+      "shownEdges": {},
+      "totalNodes": {}
+    }
+  },
+  "memoryGraphEmpty": "The graph has no nodes yet.",
+  "memoryGraphUnreadable": "Cannot read the ontology graph",
+  "memoryGraphReload": "Reload",
+  "memoryExperienceSuccess": "Successful workflow experience",
+  "memoryExperienceFailure": "Failed workflow experience",
+  "memoryExperienceEmpty": "Nothing recorded here yet.",
+  "memoryExperienceUnreadable": "Cannot read the execution traces",
+  "memoryExperienceUnknown": "{count} more traces have no quality score — neither a success nor a failure.",
+  "@memoryExperienceUnknown": { "placeholders": { "count": {} } },
+  "memoryExperienceNoInput": "(no input was recorded for this run)",
+  "memoryExperienceMeta": "source {source} · quality {score}",
+  "@memoryExperienceMeta": { "placeholders": { "source": {}, "score": {} } },
+  "capabilityTabModels": "Models",
+  "capabilityTabSystem": "System",
+  "capabilitySectionDefaults": "Default models",
+  "capabilitySectionResources": "Models & resources",
+  "capabilitySectionLobes": "Lobes & memory",
+  "capabilityCardGlobalDefaults": "Global default models",
+  "capabilityCardAgentDefaults": "Per-agent default models",
+  "capabilityCardDefaultsDesc": "Configured on the Agents page",
   "brainStartupStarting": "Starting the brain...",
   "brainStartupStopping": "Stopping the brain...",
   "brainStartupFailed": "The brain didn't start",
@@ -1352,11 +1645,5 @@
   "brainStartupStoppedHint": "You stopped the brain earlier - press Start to bring it back.",
   "brainStartupHint": "The first start takes a few seconds - pages wait instead of erroring.",
   "brainStartupRetry": "Retry",
-  "brainStartupStart": "Start brain",
-  "modelBenchmark": "On-device model benchmark",
-  "modelBenchmarkRun": "Run benchmark",
-  "modelBenchmarkRunning": "Benchmarking…",
-  "modelBenchmarkNoModels": "No model on this device to evaluate",
-  "modelBenchmarkUnavailable": "No usable MNN runtime on this device",
-  "modelBenchmarkSaved": "Profile saved to {path}"
+  "brainStartupStart": "Start brain"
 }

@@ -161,7 +161,11 @@ export class HippocampusClient {
     } catch (parseError) {
       // 空 body 也落在这里（`JSON.parse('')` 同样会抛）⇒ 保持「失败就是失败」。
       const detail = text.trim() ? text.slice(0, 300) : String(parseError);
-      throw new Error(`服务端回的不是 JSON（HTTP ${response.status}）：${detail}`);
+      // ⚠️ **原错挂 cause**（eslint 10 的 `preserve-caught-error`）：文本说给
+      //   用户听，原**对象**留着（栈与原字段）——排查时还能拿到。
+      throw new Error(`服务端回的不是 JSON（HTTP ${response.status}）：${detail}`, {
+        cause: parseError,
+      });
     }
   }
 

@@ -109,6 +109,23 @@ enum ToolCallStatus {
   failed,
 }
 
+/// 这一次的结果**是谁交付**的。
+///
+/// ⚠️ **为什么多这一档**（2026-11-23 界面那一格）：叶区**自己**跑的工具
+/// ⇒ ⇒ 结果**这一轮**已经被模型用掉了 ⇒ ⇒ **不存在**「还没回传端脑」
+/// 这一格 ⇒ ⇒ 卡片上那两句「reported／NOT reported to telencephalon」
+/// 在这一路上**都是假话** ⇒ ⇒ 所以要有第三档 [ToolCallDelivery.local]。
+///
+/// ⚠️ **可空** ⇒ ⇒ null ＝ 老那一路（靠 [ToolCallModel.reported] 那一格说）
+/// ⇒ ⇒ **既有**卡片一个字不用改。
+enum ToolCallDelivery {
+  /// 客户端跑完、结果**随下一次请求**带回去（老那一路）。
+  inline,
+
+  /// **端脑自己**跑的工具 ⇒ ⇒ 结果**这一轮**已经被模型用掉了。
+  local,
+}
+
 /// 一次工具调用的完整记录 —— 对话流里那张卡片的数据源。
 class ToolCallModel {
   /// 调用 id。端脑**带** id 时用端脑那个（`tool_call_id`），
@@ -170,6 +187,14 @@ class ToolCallModel {
   /// 回传失败的原因（工具本身成功，但结果没送回端脑）。
   final String? reportErrorText;
 
+  /// 结果**是谁交付**的（**可空** ⇒ ⇒ null ＝ 老那一路：靠 [reported] 那一格说）。
+  ///
+  /// ⚠️ **为什么多这一档**（2026-11-23 界面那一格）：叶区**自己**跑的工具
+  /// ⇒ ⇒ 结果**这一轮**已经被模型用掉了 ⇒ ⇒ **不存在**「还没回传端脑」
+  /// 这一格 ⇒ ⇒ 卡片上那两句「reported／NOT reported to telencephalon」
+  /// 在这一路上**都是假话** ⇒ ⇒ 所以要有第三档 [ToolCallDelivery.local]。
+  final ToolCallDelivery? delivery;
+
   const ToolCallModel({
     required this.id,
     required this.name,
@@ -184,6 +209,7 @@ class ToolCallModel {
     this.reported = false,
     this.reportErrorText,
     this.a2uiSurfaceIds = const [],
+    this.delivery,
   });
 
   ToolCallModel copyWith({
@@ -198,6 +224,7 @@ class ToolCallModel {
     bool? reported,
     String? reportErrorText,
     List<String>? a2uiSurfaceIds,
+    ToolCallDelivery? delivery,
   }) {
     return ToolCallModel(
       id: id,
@@ -213,6 +240,7 @@ class ToolCallModel {
       reported: reported ?? this.reported,
       reportErrorText: reportErrorText ?? this.reportErrorText,
       a2uiSurfaceIds: a2uiSurfaceIds ?? this.a2uiSurfaceIds,
+      delivery: delivery ?? this.delivery,
     );
   }
 }
@@ -355,19 +383,197 @@ typedef A2uiSurfaceEventFetcher =
 /// ⚠️ 把组件树原样喂回模型 ⇒ 模型上下文被一堆 JSON 淹了 ⇒ ⇒
 /// 这里只把 `report` 那一句交出去 ⇒ ⇒ 界面那份仍然完整。
 ///
+/// ⚠️ **产物引用（`artifacts`）跟着 report 一起过去**（2026-11-20 资料库
+/// 那一刀）：那是一份**只有 id／mime／名字的引用清单**（几十字节），
+/// **没有 base64** ⇒ ⇒ 端脑把它逐字落进 `[tool_result]` 轮文本 ⇒ ⇒
+/// 重开会话时客户端从轮文本把引用解析回来、按引用取回字节重画图片卡。
+/// ——没有这一步，「聊天里生成的图重开就没了」修不了。
+///
 /// ⚠️ 没有 `report` 的工具**原样回传**（别把别人的结果改形状）。
 ///
 /// ⚠️ **与桌面端 `pickReportPayload` 同一处规则**
-/// （`shadow-desktop/src/lib/clientTools.ts:100-108`）
+/// （`shadow-desktop/src/lib/clientTools.ts`）
 /// ⇒ ⇒ 两端给模型看的东西一样。
 Object? pickReportPayload(Object? result) {
   if (result is Map) {
     final report = result['report'];
     if (report is String && report.trim().isNotEmpty) {
-      return <String, Object?>{'report': report};
+      final refs = artifactRefsOf(result);
+      return <String, Object?>{
+        'report': report,
+        if (refs.isNotEmpty) 'artifacts': refs,
+      };
     }
   }
   return result;
+}
+
+/// 工具结果里的**产物引用清单**（`{ artifacts: [{ id, mime, name, size? }] }`）。
+///
+/// ⚠️ **只有引用，永无 base64** —— 这份清单会进模型上下文、也会落进
+/// 会话历史 ⇒ 塞字节就是把几百 KB 摊进上下文。
+/// ⚠️ 认不出的条目**跳过**（不抛）。
+List<Map<String, Object?>> artifactRefsOf(Object? result) {
+  if (result is! Map) return const [];
+  final artifacts = result['artifacts'];
+  if (artifacts is! List) return const [];
+  final out = <Map<String, Object?>>[];
+  for (final item in artifacts) {
+    if (item is! Map) continue;
+    final id = item['id'];
+    if (id is! String || id.isEmpty) continue;
+    out.add(<String, Object?>{
+      'id': id,
+      'mime': item['mime'] is String ? item['mime'] as String : '',
+      'name': item['name'] is String ? item['name'] as String : '',
+      if (item['size'] is String && (item['size'] as String).isNotEmpty)
+        'size': item['size'] as String,
+    });
+  }
+  return out;
+}
+
+/// **产物归档器** —— 生成的东西进资料库（文档面 `kind=artifact`）。
+///
+/// ⚠️ **注入的是纯运输那一半**（DocumentsClient 的 upload）—— 工具这一层
+/// 不该自己去碰端脑的地址／钥匙（与 `generateImage` 同一条家法）。
+/// 单测里可以塞假实现（或干脆不传 ⇒ 不归档 ⇒ 界面照旧能看，只是
+/// 资料库里没有、重开会话取不回 —— 如实，不装）。
+typedef ArchiveImageFn =
+    Future<Map<String, dynamic>> Function({
+      required String name,
+      required Uint8List bytes,
+      required String mime,
+      String? text,
+      String? source,
+    });
+
+/// 视频那一半：**先把上游 CDN 的 mp4 下载下来**（那个链接**有时效**，
+/// 过期就永远取不回）再归档。回 `{id, mime, name}`（文档面那条）。
+typedef ArchiveVideoFromUrlFn =
+    Future<Map<String, dynamic>> Function({
+      required String url,
+      required String taskId,
+      required String model,
+      String? text,
+      String? source,
+    });
+
+/// **重开会话时**从端脑落账的 `[tool_result]` 轮文本里解析工具回传。
+///
+/// 端脑的落账形状（`shadow.rs` `format_tool_result`）：
+/// `[tool_result] {name} → ok|failed: {payload}` —— payload 是客户端
+/// 回传的 `result` Value 原样序列化（对象 ⇒ 紧凑 JSON；字符串 ⇒ 原文）。
+///
+/// ⚠️ **取第一处分隔符** —— name 里不会有 `→ ok:`，但 payload（report
+/// 那句话）里**可能**有 ⇒ ⇒ 从第一处切开，后面整段都是 payload。
+/// ⚠️ JSON 解不动的**原样当字符串**（老轮次、非 JSON 的回传）——
+/// 解析失败回落文本泡，不崩、不装。
+({String name, bool ok, Object? payload})? parseToolResultTurnText(String text) {
+  const prefix = '[tool_result] ';
+  if (!text.startsWith(prefix)) return null;
+  final rest = text.substring(prefix.length);
+  var idx = rest.indexOf(' → ok: ');
+  var ok = true;
+  var sepLen = ' → ok: '.length;
+  final failedIdx = rest.indexOf(' → failed: ');
+  if (failedIdx != -1 && (idx == -1 || failedIdx < idx)) {
+    idx = failedIdx;
+    ok = false;
+    sepLen = ' → failed: '.length;
+  }
+  if (idx <= 0) return null;
+  final name = rest.substring(0, idx).trim();
+  if (name.isEmpty) return null;
+  final payloadText = rest.substring(idx + sepLen);
+  Object? payload = payloadText;
+  try {
+    payload = jsonDecode(payloadText);
+  } on FormatException {
+    // 不是 JSON ⇒ 原样当字符串（老轮次长得就是这样）。
+  }
+  return (name: name, ok: ok, payload: payload);
+}
+
+/// **重开会话时**把带产物引用的 `[tool_result]` 轮**重建成工具卡**。
+///
+/// 生成图片那条链的重开修复：生成时客户端把图归档进资料库、回传载荷带上
+/// `artifacts` 引用 ⇒ 端脑逐字落进轮文本 ⇒ 这里把轮文本解析回来、
+/// 重建出一张**按引用取字节**的工具卡（字节从资料库取回，不在历史里）。
+///
+/// 返回 null = 这条轮没有可重建的东西（老轮次、没有产物引用的回传）⇒
+/// 照旧画文本泡 —— **不装**（没有图硬画一张 = 失败长得像成功）。
+///
+/// ⚠️ `id` 是**合成的**（轮文本里没有 call id）⇒ 前缀 `restored-` 让
+/// 它在界面上不可能与真调用的 id 相撞。
+ToolCallModel? restoredToolCallFromTurnText(String text, {required DateTime at}) {
+  final parsed = parseToolResultTurnText(text);
+  if (parsed == null) return null;
+  final payload = parsed.payload;
+  if (payload is! Map) return null;
+  final refs = artifactRefsOf(payload);
+  if (refs.isEmpty) return null;
+  final report = payload['report'] is String
+      ? payload['report'] as String
+      : parsed.name;
+  final images = <Map<String, dynamic>>[
+    for (final ref in refs)
+      if ((ref['mime'] as String? ?? '').startsWith('image/'))
+        <String, dynamic>{
+          'artifactId': ref['id'],
+          'mime': ref['mime'] ?? 'image/png',
+          'size': ref['size'] ?? '',
+        },
+  ];
+  Map<String, dynamic>? videoRef;
+  for (final ref in refs) {
+    if ((ref['mime'] as String? ?? '').startsWith('video/')) {
+      videoRef = <String, dynamic>{
+        'artifactId': ref['id'],
+        'mime': ref['mime'] ?? 'video/mp4',
+      };
+      break;
+    }
+  }
+  return ToolCallModel(
+    id: 'restored-${at.millisecondsSinceEpoch}-${parsed.name}',
+    name: parsed.name,
+    status: parsed.ok ? ToolCallStatus.succeeded : ToolCallStatus.failed,
+    result: <String, dynamic>{
+      'report': report,
+      'images': images,
+      if (videoRef != null) 'video': videoRef,
+      'artifacts': refs,
+    },
+    // ⚠️ 这条是**历史回放**：回传那件事早已发生过（落账本身就是凭证）。
+    reported: true,
+  );
+}
+
+/// 工具结果里**按引用**的图片条目 —— 重开重建的那一路：只有 `artifactId`
+/// （字节在资料库里），没有 b64。
+///
+/// ⚠️ **同时带 b64 的条目不进来** —— 现场生成的图两个都有 ⇒ b64 那一支
+/// 已经画了 ⇒ 这里再画一遍就是**重复**（同一次生成画两张）。
+List<Map<String, Object?>> artifactImageRefsOf(Object? result) {
+  if (result is! Map) return const [];
+  final images = result['images'];
+  if (images is! List) return const [];
+  final out = <Map<String, Object?>>[];
+  for (final item in images) {
+    if (item is! Map) continue;
+    final id = item['artifactId'];
+    if (id is! String || id.isEmpty) continue;
+    final b64 = item['b64'];
+    if (b64 is String && b64.isNotEmpty) continue;
+    out.add(<String, Object?>{
+      'artifactId': id,
+      'mime': item['mime'] is String && (item['mime'] as String).isNotEmpty
+          ? item['mime'] as String
+          : 'image/png',
+    });
+  }
+  return out;
 }
 
 /// 工具执行结果里的**图片附件**（`{ images: [{ b64, size, mime? }] }`），
@@ -479,6 +685,13 @@ ClientToolRegistry buildMobileClientTools({
   // 不去动它们 ⇒ ⇒ 改成**可空** ＋ 缺了就**明确失败** ⇒ ⇒ 「没接线」
   // 绝不会长得像「成功了」。
   Future<void> Function(String? path)? setChatBackgroundPath,
+  // ⚠️ **资料库的归档那一半**（2026-11-20）—— **可空**（理由同上那几条：
+  // 既有测试构造注册表的地方不必全改）⇒ 不传 ⇒ **不归档**：图在会话里
+  // 照旧能看，只是资料库里没有、重开会话取不回 —— **如实降级**（结果里
+  // 就没有 artifacts 引用，不是假装归档成功）。
+  ArchiveImageFn? archiveImage,
+  // 视频那一半：先把上游 CDN 的 mp4 下载下来再归档（链接有时效）。
+  ArchiveVideoFromUrlFn? archiveVideoFromUrl,
 }) {
   final l10n = l10nProvider ?? currentL10n;
   // ⚠️ **一个视频任务的工具结果** —— **成功 / 还在跑** 两种形状。
@@ -512,6 +725,46 @@ ClientToolRegistry buildMobileClientTools({
         'model': model,
       },
     };
+  }
+  // ⚠️ **视频的归档那一半**（2026-11-20 资料库那一刀）—— 成功形状的回包
+  // **当场**把上游 CDN 的 mp4 下载下来归档进文档面（那个链接**有时效**
+  // ⇒ 过期就永远取不回 ⇒ 资料库那条目就废了）。失败**不掩盖生成成功**
+  // —— 视频还是这个 url（report 里照旧带着），只是资料库里没有 ⇒
+  // 顶层 `archiveErrorText` 如实说（不静默）。
+  Future<Map<String, dynamic>> archiveVideoIfNeeded(
+    Map<String, dynamic> result,
+  ) async {
+    final video = result['video'];
+    if (archiveVideoFromUrl == null || video is! Map) return result;
+    final url = video['url'];
+    if (url is! String || url.isEmpty) return result;
+    try {
+      final doc = await archiveVideoFromUrl(
+        url: url,
+        taskId: video['task_id'] is String ? video['task_id'] as String : '',
+        model: video['model'] is String ? video['model'] as String : '',
+        source: 'generate_video',
+      );
+      final id = doc['id'];
+      if (id is String && id.isNotEmpty) {
+        final out = Map<String, dynamic>.from(result);
+        out['video'] = <String, dynamic>{
+          ...Map<String, dynamic>.from(video),
+          'artifactId': id,
+        };
+        out['artifacts'] = <Map<String, Object?>>[
+          <String, Object?>{
+            'id': id,
+            'mime': doc['mime'] as String? ?? 'video/mp4',
+            'name': doc['name'] as String? ?? '',
+          },
+        ];
+        return out;
+      }
+    } catch (e) {
+      return <String, dynamic>{...result, 'archiveErrorText': '$e'};
+    }
+    return result;
   }
   final weather = weatherClient ?? WeatherClient();
   // 能力工具的**执行器** —— 工具定义在下面（必须是**字面量**形式，
@@ -619,6 +872,16 @@ ClientToolRegistry buildMobileClientTools({
             l10n: l10n(),
           ),
           'a2ui_events': events,
+          // ⚠️⚠️ **ops 那一半（2026-11-18 这一刀）** —— 官方
+          // `a2ui-middleware` v0.0.16 的 fixed schema：「backend tools return
+          // an `a2ui_operations` envelope」⇒ ⇒ 端脑在 **TOOL_CALL_RESULT**
+          // 上读它 ⇒ ⇒ 把它 paint 成 activity ⇒ ⇒ 客户端**不必再走一次
+          // A2A 取数**。
+          //
+          // ⚠️ **ops 从哪来**：**同一份**转换函数（`a2uiV1MessagesFromEvents`
+          // —— 界面那一份也是它）⇒ ⇒ 回传的那批 ops 与**画出来的那块面**
+          // 是**同一批**组件 ⇒ ⇒ 不会「画的是 A、回传的是 B」。
+          'a2ui_operations': a2uiV1MessagesFromEvents(events),
         };
       },
     ),
@@ -1122,6 +1385,47 @@ ClientToolRegistry buildMobileClientTools({
             },
         ];
 
+        // ⚠️ **归档进资料库**（2026-11-20）—— 生成的图**当场**上传文档面
+        //（`kind=artifact`）⇒ ⇒ 重开会话才能按引用取回（没有这一步，字节
+        // 只活在内存里，历史重开就只剩一句 report 文本）；资料库也才列得
+        // 出来。`text` 带上 prompt ⇒ 资料库里**按提示词能搜到这张图**。
+        //
+        // ⚠️ **归档失败不掩盖生成成功** —— 图还是这张图（内存里照旧渲染），
+        // 只是资料库里没有、重开取不回 ⇒ ⇒ 逐张如实标注，顶层带
+        // `archiveErrorText` 给卡片（**不静默**：失败长得像成功那一族）。
+        final archiveErrors = <String>[];
+        final artifacts = <Map<String, Object?>>[];
+        if (archiveImage != null) {
+          for (final img in images) {
+            final b64 = img['b64'];
+            if (b64 is! String || b64.isEmpty) continue;
+            try {
+              final doc = await archiveImage(
+                name:
+                    'image-${DateTime.now().millisecondsSinceEpoch}-${artifacts.length + 1}.png',
+                bytes: base64Decode(b64),
+                mime: img['mime'] as String? ?? 'image/png',
+                text: prompt,
+                source: 'generate_image',
+              );
+              final id = doc['id'];
+              if (id is String && id.isNotEmpty) {
+                img['artifactId'] = id;
+                artifacts.add(<String, Object?>{
+                  'id': id,
+                  'mime': doc['mime'] as String? ?? 'image/png',
+                  'name': doc['name'] as String? ?? '',
+                  if (img['size'] is String && (img['size'] as String).isNotEmpty)
+                    'size': img['size'] as String,
+                });
+              }
+            } catch (e) {
+              img['archived'] = false;
+              archiveErrors.add('$e');
+            }
+          }
+        }
+
         // ⚠️ **report ≠ 全量**：模型只需要「成了、多大了、给用户看了」这一句；
         // base64 的部分走 `images` 给界面。l10n 文案与桌面端
         // `clientTools.imageGenerated` 同键同文（两端互读比对）。
@@ -1131,6 +1435,12 @@ ClientToolRegistry buildMobileClientTools({
           //（与 a2ui 的 report 同一形态）。
           'report': l10n().clientToolsImageGenerated(images.length, firstSize),
           'images': images,
+          // ⚠️ **产物引用**（只有 id／mime／名字，**永无 base64**）——
+          // `pickReportPayload` 会带着它一起回传端脑 ⇒ 落进 `[tool_result]`
+          // 轮文本 ⇒ 重开会话时客户端据此重建这张卡。
+          if (artifacts.isNotEmpty) 'artifacts': artifacts,
+          if (archiveErrors.isNotEmpty)
+            'archiveErrorText': archiveErrors.join('; '),
         };
       },
     ),
@@ -1198,7 +1508,7 @@ ClientToolRegistry buildMobileClientTools({
                 'generate_video needs the "model" of the task when "task_id" is given (the brain does not remember it)');
           }
           final view = await query(taskId, model);
-          return videoToolResult(view, taskId, model);
+          return archiveVideoIfNeeded(videoToolResult(view, taskId, model));
         }
 
         if (prompt.isEmpty) {
@@ -1230,7 +1540,7 @@ ClientToolRegistry buildMobileClientTools({
               throw const FormatException(
                   'generate_video: the task succeeded but no video url came back');
             }
-            return videoToolResult(view, id, usedModel);
+            return archiveVideoIfNeeded(videoToolResult(view, id, usedModel));
           }
           if (status == 'failed' || status == 'cancelled') {
             final err = (view['error'] as String?) ?? '';

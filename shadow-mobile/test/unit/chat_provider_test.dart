@@ -266,7 +266,17 @@ void main() {
       // base64 必须与文件字节**逐字**一致 ⇒ ⇒ 不能是空串、不能是文件名。
       expect(source['value'], base64Encode(bytes));
       // 消息**真的**进了对话流 ⇒ ⇒ 用户不会以为它发出去了却没发。
-      expect(state.messages.length, 2);
+      // ⚠️ **三条**（2026-11-21 回显刀）：❶ 图片气泡（本地回显——以前
+      // 发图的人自己看不到那张图，对话流里只有文字泡）❷ 文字泡 ❸ 助手回复。
+      expect(state.messages.length, 3);
+      // ❶ 图片气泡：带落点 ⇒ 渲染成 ImageMessageBubble ⇒ 单击可全屏预览
+      // （media_preview 那一刀的入口）。
+      final imageEcho = state.messages.first;
+      expect(imageEcho.attachmentType, MultimodalInputType.image);
+      expect(imageEcho.attachmentPath, file.path);
+      expect(imageEcho.role, ChatRole.user);
+      // ❷ 文字泡紧随其后。
+      expect(state.messages[1].content, '这是什么');
       // 候选行清空 ⇒ ⇒ 用户再点一次发送不会把同一张图**再发一遍**。
       expect(state.attachments, isEmpty);
     });

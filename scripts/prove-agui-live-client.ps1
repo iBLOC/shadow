@@ -67,17 +67,34 @@ if (-not $appPid) {
 if (-not $appPid) { Say 'App 起不来 ⇒ 什么都没探到'; exit 2 }
 Say ('App 在跑（pid ' + $appPid + '）')
 
-# ② 端脑端口（**所有** LISTEN 端口都当候选 ⇒ ⇒ 挨个用读门认）
+# ② 端脑端口（**先问 logcat** ⇒ ⇒ 扫 /proc/net/tcp 只当兜底）
+# ⚠️⚠️ **2026-11-18 改（与 prove-agui-on-device.ps1 同款修法）** ——
+#   原实现是「扫所有 LISTEN 端口 ⇒ 挨个 forward ＋ 挨个探」。
+#   那在 **USB 设备**上能过，在 **WiFi adb 设备**上**一条都探不到**：
+#   实测（SM-F946U）—— `adb forward` 在 TLS 传输下**同时只能稳定维持一条**，
+#   建到第 2 条起**全部转发一起失效**；而每次 forward 要等一次 WiFi 往返
+#   ⇒ 探针的 4 秒超时不够。
+#   ⇒ ⇒ 端口**本来就在 logcat 里写着**（`EncephalonRuntime.*agent surface:`，
+#   仓里另外 15 个 prove 脚本**全都**用这个形状）⇒ ⇒ 直接问它，别猜。
 $candidates = @()
-$tcp = (adb -s $Serial shell 'cat /proc/net/tcp /proc/net/tcp6 2>/dev/null' 2>$null | Out-String)
-foreach ($line in ($tcp -split "`n")) {
-  if ($line -match '^\s*\d+:\s+([0-9A-Fa-f]{2,8}):([0-9A-Fa-f]{4})\s+[0-9A-Fa-f]{8}:0000\s+0A') {
-    $port = [Convert]::ToInt32($matches[2], 16)
-    if ($port -gt 1024 -and $candidates -notcontains $port) { $candidates += $port }
+$line = adb -s $Serial logcat -d -v time 2>$null |
+        Select-String -Pattern 'EncephalonRuntime.*agent surface:\s*(\d+)' |
+        Select-Object -Last 1
+if ($line -and $line.Matches[0].Groups[1].Value) {
+  $candidates = @([int]$line.Matches[0].Groups[1].Value)
+  Say ('logcat 自报端脑端口：' + $candidates[0])
+} else {
+  # 兜底：扫 `/proc/net/tcp`（⚠️ 不按 uid 过滤 —— 它的 uid 列不是最后一列）
+  $tcp = (adb -s $Serial shell 'cat /proc/net/tcp /proc/net/tcp6 2>/dev/null' 2>$null | Out-String)
+  foreach ($l in ($tcp -split "`n")) {
+    if ($l -match '^\s*\d+:\s+([0-9A-Fa-f]{2,8}):([0-9A-Fa-f]{4})\s+[0-9A-Fa-f]{8}:0000\s+0A') {
+      $port = [Convert]::ToInt32($matches[2], 16)
+      if ($port -gt 1024 -and $candidates -notcontains $port) { $candidates += $port }
+    }
   }
+  Say ('logcat 没读到端口 ⇒ 退回扫 /proc/net/tcp（候选 ' + $candidates.Count + ' 个）')
 }
 if ($candidates.Count -eq 0) { Say '没找到候选端口 ⇒ 什么都没探到'; exit 2 }
-Say ('候选监听端口（' + $candidates.Count + ' 个）')
 
 # ③ 两把钥匙（**只读不打印**）
 $shadowKey = (adb -s $Serial shell run-as $Package cat files/shadow.key 2>$null | Out-String).Trim()
@@ -86,13 +103,15 @@ if (-not $shadowKey -or -not $adminToken) { Say '读不到钥匙 ⇒ 什么都�
 Say ('两把钥匙到手（长度 ' + $shadowKey.Length + '/' + $adminToken.Length + '，不打印）')
 
 # ④ 挨个端口认端脑（读门：带 shadow key 打 /shadow/v1/agents）
+# ⚠️ **同时只留一条转发**（WiFi adb 下第 2 条起会互相拖死）⇒ ⇒ 探完立刻移除。
+# ⚠️ **超时 20 秒**（原来 4 秒是 USB 上量的；WiFi 往返要时间）。
 $brainPort = 0
 $probeLocal = 61340
 foreach ($p in $candidates) {
   $local = $probeLocal; $probeLocal++
   adb -s $Serial forward ("tcp:" + $local) ("tcp:" + $p) 2>$null | Out-Null
   try {
-    $probe = Invoke-WebRequest -Uri ("http://127.0.0.1:" + $local + "/shadow/v1/agents") -Headers @{ 'X-Shadow-Key' = $shadowKey } -TimeoutSec 4 -UseBasicParsing
+    $probe = Invoke-WebRequest -Uri ("http://127.0.0.1:" + $local + "/shadow/v1/agents") -Headers @{ 'X-Shadow-Key' = $shadowKey } -TimeoutSec 20 -UseBasicParsing
     if ($probe.StatusCode -eq 200) { Say ('端脑认出来了：设备端口 ' + $p); $brainPort = $p; break }
   } catch { }
   adb -s $Serial forward --remove ("tcp:" + $local) 2>$null | Out-Null

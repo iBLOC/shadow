@@ -17,15 +17,18 @@ import '../agui/agui_device_tool.dart';
 import '../agui/agui_driver.dart';
 import '../agui/agui_tool_outcome_gate.dart';
 import '../agui/agui_types.dart';
+import '../agui/lobe_tool_result.dart';
 import '../services/weather/weather_client.dart';
+import '../services/documents/documents_client.dart';
+import '../services/prefrontal_client.dart';
 import '../services/capabilities/capability.dart';
 import '../services/capabilities/capability_declaration.dart';
 import '../services/capabilities/sensitive_packages.dart';
 import '../utils/chat_quote.dart';
 import 'capability_policy_provider.dart';
-import 'conversation_mode_provider.dart';
 import 'a2ui_provider.dart';
 import 'telencephalon_provider.dart';
+import '../services/encephalon/encephalon_mobile_provider.dart';
 import 'theme_provider.dart';
 import '../l10n/current_l10n.dart';
 import '../agents/main_agent/main_agent_prompt.dart';
@@ -233,6 +236,16 @@ enum ChatStateL10nKey {
   /// 「file is too large …」）⇒ ⇒ 用户能做的事（换一份／转成 PDF／别发
   /// 这么大）就分得出来了。
   errorAttachmentFailed,
+
+  /// **大脑还没就绪**（用户在大脑启动完成前发了消息；或大脑被手动停着）。
+  ///
+  /// ⚠️ **这不是「掩盖失败」**：请求真的失败了，横幅照样是红横幅 ——
+  /// 但文案**点名真因**（「大脑还在启动/已被停止」）而不是甩一段裸的
+  /// `SocketException: Connection refused` ⇒ ⇒ 用户知道该做的事是
+  /// 「稍等再试」，而不是以为 App 坏了。判断条件见
+  /// [`ChatNotifier._brainRunningProvider`] 的注入点：**大脑没在跑 ＋
+  /// 失败是连接形状**才落这一档；大脑在跑时的失败照旧报原文。
+  errorBrainNotReady,
 }
 
 /// Chat state
@@ -244,7 +257,16 @@ class ChatState {
   final String? errorMessageArg;
   final bool isRecordingAudio;
   final List<MultimodalInput> attachments;
-  final VoiceState voiceState;
+
+  /// ⚠️ **这里以前还有一个 `voiceState`** —— 一个**全仓没人写、没人读**的
+  /// 死字段 ⇒ ⇒ 它与 `ConversationState.voiceState` **同名同义** ⇒ ⇒ 两份
+  /// 实现 ⇒ ⇒ 删掉（2026-11-23）⇒ ⇒ 长对话的阶段面**只有一处**：
+  /// `ConversationState.voiceState`（那是**形态**的owner ⇒ ⇒ 对话形态与
+  /// 它的阶段放在一起）。
+  ///
+  /// ⚠️ 「录音中」那一格的真相**仍然是这里**（`isRecordingAudio`）——
+  /// 麦克风开没开是**录音器**的事实，不是**形态**的事实 ⇒ ⇒ 两件事各有一个
+  /// 真源。
   final String streamingText;
   final String? sessionId;
 
@@ -277,7 +299,6 @@ class ChatState {
     this.errorMessageArg,
     this.isRecordingAudio = false,
     this.attachments = const [],
-    this.voiceState = VoiceState.idle,
     this.streamingText = '',
     this.sessionId,
     this.activeConversationAgent,
@@ -315,7 +336,6 @@ class ChatState {
     Object? errorMessageArg = _omit,
     bool? isRecordingAudio,
     List<MultimodalInput>? attachments,
-    VoiceState? voiceState,
     String? streamingText,
     // ⚠️ 用哨兵才能把它**置空** —— 「草稿会话」（还没在端脑建）就是
     // 「没有 session id」⇒ ⇒ 而 `sessionId ?? this.sessionId` 永远清不掉。
@@ -342,7 +362,6 @@ class ChatState {
                 : errorMessageArg as String?),
       isRecordingAudio: isRecordingAudio ?? this.isRecordingAudio,
       attachments: attachments ?? this.attachments,
-      voiceState: voiceState ?? this.voiceState,
       streamingText: streamingText ?? this.streamingText,
       sessionId: identical(sessionId, _omit)
           ? this.sessionId
@@ -396,7 +415,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
   /// `/api/sessions` + `/hippocampus/api/sessions`）—— 那条路在
   /// 「改嵌大脑」之后不存在了：端脑面是 `/shadow/v1/*`。
   final TelencephalonClient _telencephalonClient;
-  final MultimodalInputManager _multimodalManager = MultimodalInputManager();
+  /// **多模态输入管理器** —— **可注入**（判据能塞一个假的进来 ⇒ ⇒ 不用
+  /// 真去碰麦克风权限／录音那一族平台通道 ⇒ ⇒ 那一格才测得到）。
+  final MultimodalInputManager _multimodalManager;
 
   /// 人设提示词 —— 随**会话创建**送进端脑（`createConversation({ system })`）。
   ///
@@ -496,14 +517,34 @@ class ChatNotifier extends StateNotifier<ChatState> {
     // 那些）也是**在 provider 里 `ref.read` 完再注进来** ⇒ ⇒ 这里照抄那
     // 一族 ⇒ ⇒ 不是另立一套规矩。
     this._a2uiAgentService,
+    // 「嵌入式大脑此刻在不在跑」—— 注入的**函数**（不是值）。
+    //
+    // ⚠️ 为什么要有它：大脑启动要十几秒，这段窗口里发出的消息会失败。
+    // 就绪门（`readinessGate`）会**等**它起来，但起不来（超时／用户手动停）
+    // 时请求还是会失败 ⇒ ⇒ 失败横幅要**点名真因**（「大脑还没就绪」），
+    // 而不是甩一段裸的连接错误。没有这一格，横幅只能说「Error: …」。
+    //
+    // ⚠️ 函数而非值：状态是运行时变的（starting → running），每次失败
+    // 时**现读**。没注入（判据）⇒ 恒「在跑」⇒ 行为与从前逐字一致。
+    this._brainRunningProvider,
+    // 多模态输入管理器 —— **注入**（判据用；生产不传）。
+    MultimodalInputManager? multimodalManager,
   }) : _systemPromptProvider = systemPromptProvider ?? noSystemPrompt,
        _clientTools = clientTools ?? ClientToolRegistry(),
        _capabilityModeFor = capabilityModeFor ?? alwaysAskCapability,
        _aguiHttp = aguiHttpClient ?? http.Client(),
+       // ⚠️ **这条 lint（prefer_initializing_formals）在私有字段上没法用**
+       // ⇒ ⇒ initializing formal 会把参数名变成 `_multimodalManager`
+       // ⇒ ⇒ **外部调不了那个名字**（私有命名参数）⇒ ⇒ 只能走公开名。
+       // ignore: prefer_initializing_formals
+       _multimodalManager = multimodalManager ?? MultimodalInputManager(),
        super(const ChatState());
 
   /// A2UI 那个 service —— 由 provider 注进来（见上面那个参数）。
   final A2uiAgentService? _a2uiAgentService;
+
+  /// 「嵌入式大脑此刻在不在跑」—— 由 provider 注进来（见构造器）。
+  final bool Function()? _brainRunningProvider;
 
   // Multimodal input methods
   Future<void> pickImage() async {
@@ -553,12 +594,43 @@ class ChatNotifier extends StateNotifier<ChatState> {
     _multimodalManager.setAudioChunkCallback(callback);
   }
 
+  /// **录音振幅**（归一化 0..1）—— 客户端 VAD 的**唯一**输入。
+  ///
+  /// ⚠️ 这一条流以前**没人订阅** ⇒ ⇒ 那个「时间取模」的假波形是**死代码**
+  /// ⇒ ⇒ 现在它接的是**原生真 RMS**（录制循环就地算）⇒ ⇒ 「说完自动停」
+  /// 才有地基。
+  ///
+  /// ⚠️ **谁要判端点，谁就订它** ⇒ ⇒ 别在别处再造一份「振幅」⇒ ⇒ 一份真源。
+  Stream<double> get audioAmplitudeStream => _multimodalManager.amplitudeStream;
+
+  /// **开始录音（语音输入）** —— ⚠️ **先掐掉朗读，再开麦**。
+  ///
+  /// ⚠️ **为什么**：手机**同时**放声音和收声音 ⇒ ⇒ 朗读还在放的时候开麦
+  /// ⇒ ⇒ 麦克风把**自己的朗读**录进去（回声）⇒ ⇒ 转写出来的是「影在念
+  /// 上一条回答」⇒ ⇒ 用户说的话被吞掉 ⇒ ⇒ 失败长得像成功。
+  ///
+  /// ⚠️ **打断不是失败**：这一刀是**用户自己**要的（他要说话）⇒ ⇒ 不许
+  /// 报成故障（弹红条＝把「按我说的做」说成「出错了」）。
+  ///
+  /// ⚠️ **顺序**：① 先查权限（没权限就别白掐朗读）② 再掐朗读 ③ **最后**
+  /// 才开麦 —— 麦克风一开就在收声音了 ⇒ ⇒ 那之前必须已经安静。
+  ///
+  /// ⚠️ **只有语音输入才打断**（用户逐字：「仅当用户语音输入时才打断
+  /// TTS 播放」）⇒ ⇒ **打字不许打断**（用户可能在一边读着一边打字 ⇒
+  /// ⇒ 突然没声＝另一种「失败长得像成功」）。
   Future<void> startAudioRecording() async {
     final hasPermission = await _multimodalManager.hasAudioPermission();
     if (!hasPermission) {
       state = state.copyWith(errorMessage: 'Microphone permission denied');
       return;
     }
+    // ⚠️ **打断朗读** —— 用户开始语音输入 ⇒ ⇒ 正在播的那一记立刻掐掉
+    // （在途的合成也会作废 ⇒ ⇒ 不会在用户说完话之后又突然念起来）。
+    //
+    // ⚠️ **这一行是取证点** —— 真机上要能看见「语音输入开始 ⇒ ⇒ 打断」
+    // 这一刀真的落下去了（logcat 里有这一句 ⇒ ⇒ 后面两段能接上）。
+    debugPrint('[ChatNotifier] 语音输入开始 ⇒ 打断朗读');
+    await _ttsEngine.stop();
     final path = await _multimodalManager.startAudioRecording();
     if (path != null) {
       state = state.copyWith(isRecordingAudio: true);
@@ -669,6 +741,22 @@ class ChatNotifier extends StateNotifier<ChatState> {
       attachments: payloads,
       // ⇒ ⇒ 带附件的那一句**也是用户新说的话** ⇒ ⇒ 引用一样拼上去。
       attachPendingQuote: true,
+      // ⚠️ **本地回显也要带上附件**（2026-11-21 真机取证）：以前回显只有
+      // 文字泡 ⇒ ⇒ 发图的人**自己看不到那张图**（大脑收到了、模型看懂了，
+      // 对话流里却什么都没有）⇒ ⇒ 图/视频也就没有可点预览的入口。
+      // 有本地落点的（图/视频/文件）各回显成自己的气泡；没有落点的
+      // （内录音频等）保持原样。
+      localEcho: [
+        for (final attachment in attachments)
+          if (attachment.path != null)
+            ChatMessageModel(
+              '',
+              ChatRole.user,
+              attachmentPath: attachment.path,
+              attachmentType: attachment.type,
+              createdAt: DateTime.now(),
+            ),
+      ],
     );
 
     // ⚠️ **发成功了 ⇒ 候选行清空** ⇒ ⇒ 否则用户再点一次发送 ⇒ ⇒ 那份文件
@@ -706,6 +794,11 @@ class ChatNotifier extends StateNotifier<ChatState> {
     /// ⇒ ⇒ 否则重发一条旧消息时，会把**现在**待引用的那条也拼上去
     /// ⇒ ⇒ 那不是用户要的东西（他说的是「把那条再发一遍」）。
     bool attachPendingQuote = false,
+    /// **附件的本地回显**（图/视频/文件的气泡）—— 带附件发送时由
+    /// [`generateResponseWithAttachments`] 构造。没有它，发图的人自己
+    /// 看不到那张图（大脑收到了，对话流里却什么都没有 ⇒ 也没有可点
+    /// 预览的入口）。
+    List<ChatMessageModel> localEcho = const [],
   }) async {
     // ⚠️ **新一轮 ⇒ 「手机操作一轮一次」的授权缓存清零** ——
     // 「一轮」＝ 一次发送 ⇒ 无论从哪个入口进来（发送 / 重试 / 撤销重发，
@@ -733,6 +826,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     state = state.copyWith(
       messages: [
         ...state.messages,
+        ...localEcho,
         ChatMessageModel(outgoing, ChatRole.user, createdAt: DateTime.now()),
       ],
       isLoading: true,
@@ -866,6 +960,39 @@ class ChatNotifier extends StateNotifier<ChatState> {
             service.ingestA2uiOps(ops);
             a2uiSurfaceIds.addAll(service.surfaceIds);
             break;
+          case 'tool_result':
+            // ⚠️ **叶区自己跑的工具结果**（端脑
+            // `CUSTOM(name=telencephalon_tool_result)`）⇒ ⇒ 结果**这一轮**
+            // 已经被模型用掉了 ⇒ ⇒ **不存在**「还没回传端脑」这一格
+            // ⇒ ⇒ 卡片上**不许**说「NOT reported to telencephalon」（假话）。
+            //
+            // ⚠️ **这一族以前整族掉在 default 分支里**（只记一条日志）
+            // ⇒ ⇒ 用户屏幕上什么都看不到 ⇒ ⇒ 「取到了」与「背出来了」
+            // 在**眼前**长得一模一样（失败长得像成功）。
+            //
+            // ⚠️ **形状不认识 ⇒ 判失败**（不许当成功）—— 解析器那一层
+            // 负责这件事（与桌面端 `lobeToolResult.ts` 逐字同口径）。
+            toolCallSeen = true;
+            final String lobeName =
+                (event.name == null || event.name!.isEmpty) ? 'tool' : event.name!;
+            final LobeToolResult parsed = parseLobeToolResult(event.result);
+            final String rawId = event.toolCallId ?? '';
+            _upsertToolCall(
+              ToolCallModel(
+                // ⚠️ **序号兜底**：端脑给 id 时带上它，没给时自己造
+                // ⇒ ⇒ 一轮里两次同名工具**不会**互相覆盖（卡片按 id 认人）。
+                id: 'lobe-$lobeName${rawId.isEmpty ? '' : '-$rawId'}-${_toolCallCounter++}',
+                name: lobeName,
+                status: parsed.ok
+                    ? ToolCallStatus.succeeded
+                    : ToolCallStatus.failed,
+                result: parsed.output,
+                errorText: parsed.ok ? null : (parsed.error ?? 'tool failed'),
+                // ⚠️ **第三档**（local）—— 结果**这一轮**已经被模型用掉了。
+                delivery: ToolCallDelivery.local,
+              ),
+            );
+            break;
           case 'finished':
             // 收口事件（RUN_FINISHED）⇒ ⇒ 这一轮结束了。
             break;
@@ -941,6 +1068,36 @@ class ChatNotifier extends StateNotifier<ChatState> {
       // ⚠️ **页面已经没了 ⇒ 不许再写 state**（会抛「disposed provider」）
       // ⇒ ⇒ 失败也要安静地收场 ⇒ ⇒ 不许把 App 带崩。
       if (!mounted) return;
+      // ⚠️ **大脑没在跑 ＋ 失败是连接形状 ⇒ 点名真因**（2026-11-20 用户
+      // 逐字：「大脑启动前需要有一个 loading 不然用户发了消息就会报错」）。
+      //
+      // 启动窗口（十几秒）里发的消息，就绪门会等它起来；门等不到（超时／
+      // 用户手动停着）⇒ 请求落到没人监听的端口 ⇒ connection refused ⇒
+      // 以前这条形状直接进横幅（「Error: SocketException: …」）⇒ 用户
+      // 以为 App 坏了。现在换成友好文案 —— **这不是掩盖失败**：请求真的
+      // 失败了，横幅照样红，只是说了用户能做的事（「稍等再试」）。
+      // ⚠️ 只挑这一档：大脑在跑时的失败**照旧报原文**（那才是要修的东西）。
+      final brainUp = _brainRunningProvider?.call() ?? true;
+      final connectionShaped =
+          e is SocketException ||
+          e.toString().contains('SocketException') ||
+          e.toString().contains('Connection refused') ||
+          e.toString().contains('Connection closed');
+      if (!brainUp && connectionShaped) {
+        final friendly = currentL10n().chatBrainNotReady;
+        state = state.copyWith(
+          errorMessage: friendly,
+          errorMessageL10nKey: ChatStateL10nKey.errorBrainNotReady,
+          messages: [
+            ...state.messages,
+            ChatMessageModel(friendly, ChatRole.system, createdAt: DateTime.now()),
+          ],
+          isLoading: false,
+          attachments: [],
+          streamingText: '',
+        );
+        return;
+      }
       state = state.copyWith(
         errorMessage: 'Error: $e',
         errorMessageL10nKey: ChatStateL10nKey.errorGeneric,
@@ -1050,17 +1207,39 @@ class ChatNotifier extends StateNotifier<ChatState> {
   /// ⚠️ 线上是 `TurnRole` 的小写名：**`user` / `agent`**
   /// —— **不是** `assistant` ⇒ 只认 `assistant` 的话，
   /// **每一句**助手回复都会被画成「系统消息」气泡。
-  ChatMessageModel _messageFromTurn(ConversationTurn turn) => ChatMessageModel(
-    // 工具结果那轮带 `[tool_result] ` 前缀 ⇒ 那是**协议内部标记**：
-    // 用户该看见「工具跑过了」，不该看见前缀本身 ⇒ 剥掉。
-    turn.bodyText,
-    switch (turn.role) {
-      'user' => ChatRole.user,
-      'agent' || 'assistant' => ChatRole.assistant,
-      _ => ChatRole.system,
-    },
-    createdAt: turn.timestamp,
-  );
+  ChatMessageModel _messageFromTurn(ConversationTurn turn) {
+    // ⚠️ **重开重建**（2026-11-20 资料库那一刀）：带产物引用的
+    // `[tool_result]` 轮 ⇒ 重建工具卡 —— 图片**按引用**从资料库取回字节
+    // 重画（生成时归档过 ⇒ 字节在文档面）。没有引用的老轮次照旧画文本泡
+    // —— 没有图硬画一张 = 失败长得像成功。
+    final restored = restoredToolCallFromTurnText(
+      turn.text,
+      at: turn.timestamp,
+    );
+    if (restored != null) {
+      return ChatMessageModel(
+        '',
+        switch (turn.role) {
+          'user' => ChatRole.user,
+          'agent' || 'assistant' => ChatRole.assistant,
+          _ => ChatRole.system,
+        },
+        toolCall: restored,
+        createdAt: turn.timestamp,
+      );
+    }
+    return ChatMessageModel(
+      // 工具结果那轮带 `[tool_result] ` 前缀 ⇒ 那是**协议内部标记**：
+      // 用户该看见「工具跑过了」，不该看见前缀本身 ⇒ 剥掉。
+      turn.bodyText,
+      switch (turn.role) {
+        'user' => ChatRole.user,
+        'agent' || 'assistant' => ChatRole.assistant,
+        _ => ChatRole.system,
+      },
+      createdAt: turn.timestamp,
+    );
+  }
 
   // ---- 客户端工具（端脑让这台设备干的活）-------------------------------
 
@@ -1682,6 +1861,11 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
   return ChatNotifier(
     ref.watch(ttsEngineProvider),
     ref.watch(telencephalonClientProvider),
+    // 「大脑在不在跑」—— **现读**（函数）⇒ 启动 → 就绪的切换立刻生效，
+    // 不必重建 ChatNotifier（重建会把当前对话冲掉）。
+    brainRunningProvider: () =>
+        ref.read(encephalonMobileProvider).status ==
+        EncephalonMobileStatus.running,
     // 人设：提示词设置页存的那份（没设置就用默认人设）。
     // 用 read 而不是 watch —— 改人设不该重建 ChatNotifier（会把当前对话冲掉）。
     systemPromptProvider: () =>
@@ -1732,6 +1916,46 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
       // ⇒ ⇒ 不需要端脑路由、不需要地址、不需要 admin token
       // ⇒ ⇒ 也因此**不用 `read` 不 `watch` 的那套讲究**（它压根不看 provider）。
       weatherClient: WeatherClient(),
+      // ⚠️ **资料库的归档那一半**（2026-11-20）—— 生成的产物**当场**上传
+      // 文档面（`kind=artifact`）⇒ 重开会话才能按引用取回、资料库才列得
+      // 出来。地址／影子锁／admin token／租户都在 prefrontalClientProvider
+      // 里配好（与本体面/记忆面同一份端点 ⇒ 租户**同源**，不另造）。
+      // 同样 `read` 不 `watch`（理由同上面那几条：地址变了不该冲掉对话）。
+      archiveImage: ({required String name, required Uint8List bytes,
+          required String mime, String? text, String? source}) async {
+        final doc = await DocumentsClient(
+          endpoint: ref.read(prefrontalClientProvider),
+        ).upload(name: name, bytes: bytes, mime: mime, text: text, source: source);
+        return <String, dynamic>{
+          'id': doc.id,
+          'mime': doc.mime,
+          'name': doc.name,
+        };
+      },
+      archiveVideoFromUrl:
+          ({required String url, required String taskId,
+              required String model, String? text, String? source}) async {
+        // ⚠️ **先下载、后归档** —— 上游 CDN 的链接**有时效**（端脑的
+        // `videos.rs` 文档原话）⇒ 过期就永远取不回 ⇒ 字节必须现在拿。
+        final mp4 = await http.get(Uri.parse(url));
+        if (mp4.statusCode < 200 || mp4.statusCode >= 300) {
+          throw StateError(
+              'video download failed (HTTP ${mp4.statusCode}) — the artifact was not archived');
+        }
+        final doc = await DocumentsClient(
+          endpoint: ref.read(prefrontalClientProvider),
+        ).upload(
+          name: 'video-${DateTime.now().millisecondsSinceEpoch}.mp4',
+          bytes: mp4.bodyBytes,
+          mime: 'video/mp4',
+          source: source,
+        );
+        return <String, dynamic>{
+          'id': doc.id,
+          'mime': doc.mime,
+          'name': doc.name,
+        };
+      },
     ),
     // ⚠️ **档位在调用时才读** —— 用户随时能在设置里改档位
     // ⇒ ⇒ 改完立刻生效，不需要重建 ChatNotifier（那会把对话冲掉）。

@@ -422,6 +422,22 @@ export function selfTest() {
     { domainSymbols: ['㋰'] }
   );
 
+  D(
+    '退化⑬：信封字段写成全角冒号分隔 ⇒ ⇒ 报「分隔符写错」，不再误报「缺字段」',
+    ['状态面 fixture：条目「新条目」的信封把 scope 写成「scope：本地」⇒ ⇒ 分隔符写错（键值对必须用半角等号连接，写成冒号字段就读不出来）⇒ ⇒ 这不是缺字段，是分隔符写错'],
+    (s) => {
+      s.text = s.text.replace('scope=project', 'scope：本地');
+    }
+  );
+
+  D(
+    '退化⑭：半角冒号同样读不出键 ⇒ ⇒ 同样报「分隔符写错」（两种冒号都认）',
+    ['状态面 fixture：条目「新条目」的信封把 scope 写成「scope:agent」⇒ ⇒ 分隔符写错（键值对必须用半角等号连接，写成冒号字段就读不出来）⇒ ⇒ 这不是缺字段，是分隔符写错'],
+    (s) => {
+      s.text = s.text.replace('scope=project', 'scope:agent');
+    }
+  );
+
   // ── R6（未登记状态面）—— 用**真临时目录**做 ⇒ ⇒ 端到端 ──
   const tmp = mkdtempSync(join(tmpdir(), 'state-surface-'));
   try {

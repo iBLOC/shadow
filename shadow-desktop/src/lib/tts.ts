@@ -1,4 +1,4 @@
-import { openaiClient } from './openaiClient';
+import { telencephalonClient } from './telencephalonClient';
 import { probeDeviceAudio } from './deviceAudio';
 
 /**
@@ -17,19 +17,31 @@ import { probeDeviceAudio } from './deviceAudio';
  * 3. **静默失败** — 所有路径都不可用时，记录 console 但不阻塞调用者。
  *
  * **使用范围限制**: 本服务仅用于对话界面 (`ConversationPage`) 朗读 Agent
- * 返回内容。**陪伴模式 (WebRTC / Companion Mode)** 不绑定 TTS — 它走
- * 端脑的 WebRTC → Opus RTP 通道，要求端脑端必须实际有 TTS 模型，
- * 否则无法启动。
+ * 返回内容。
+ *
+ * ⚠️ 2026-11-23：**陪伴模式 (WebRTC / Companion Mode) 那一块整个拆了**
+ * ⇒ ⇒ 那一页挂的是端脑**没有**的 `/api/sessions/{id}/ws` ⇒ ⇒ 死的 ⇒ ⇒
+ * ⇒ ⇒ 桌面端的语音现在是 **HTTP 闭环**（客户端录一段 → voice/transcribe →
+ * ⇒ ⇒ AG-UI 送出去）⇒ ⇒ ⇒ **朗读这一套服务现在覆盖全部语音面**。
  *
  * 自动播放策略：受用户偏好控制（localStorage `shadow.tts.enabled`）
  */
 
 export interface TtsOptions {
-  /** Voice id (OpenAI compat: 'alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer') */
+  /**
+   * Voice id —— **不给就不递**（2026-11-21 音色刀）：端脑 voice 面按
+   * 「显式 → 大脑面继承的 tts_voice → 族默认」解析 ⇒ ⇒ 写死 'alloy'
+   * 会把用户在能力页选的音色整个吞掉。
+   */
   voice?: string;
-  /** TTS model (default 'tts-1') */
+  /**
+   * TTS model —— **不给就不递**：端脑按 tts 档的分档默认（→ 叶区覆盖）
+   * 解析。旧版写死 'tts-1' ⇒ 本地注册表永远没有它 ⇒ 每次都降级
+   * Web Speech（「tts-1 默认误伤」那一族）。
+   */
   model?: string;
-  /** Speed 0.25 - 4.0 */
+  /** Speed 0.25 - 4.0（⚠️ voice 门面的请求形状没有这一格 ⇒ 主路径不生效，
+   *  仅 Web Speech 降级路径用得上——不许假装递了）。 */
   speed?: number;
   /** BCP-47 language tag (用于 Web Speech fallback, 例如 'zh-CN' / 'en-US') */
   lang?: string;
@@ -63,8 +75,11 @@ export interface TtsSpeakResult {
 }
 
 const DEFAULT_OPTIONS: Required<TtsOptions> = {
-  voice: 'alloy',
-  model: 'tts-1',
+  // ⚠️ **空 = 不递**（2026-11-21）—— 模型与音色都让端脑按配置解析
+  // （分档默认 → 继承的 tts_voice → 族默认）。写死任何一枚都是替用户
+  // 做主（旧版 'tts-1'/'alloy' 两枚默认各自误伤过一族）。
+  voice: '',
+  model: '',
   speed: 1.0,
   lang: 'zh-CN',
   allowFallback: true,
@@ -74,6 +89,28 @@ const DEFAULT_OPTIONS: Required<TtsOptions> = {
 const audioCache = new Map<string, string>();
 let currentAudio: HTMLAudioElement | null = null;
 let currentUtterance: SpeechSynthesisUtterance | null = null;
+
+/**
+ * **正在等的那一次播放** —— 打断时**必须把它了结掉**。
+ *
+ * ⚠️ **为什么**：「用户开始语音输入 ⇒ ⇒ 掐掉朗读」这一刀 ⇒ ⇒ 被掐掉的
+ * 是**别人正在等的那次 `speak()`** ⇒ ⇒ 那个 promise 永远不落定 ⇒ ⇒
+ * 调用方（朗读按钮）会永远停在「正在朗读」⇒ ⇒ 而声音早就没了
+ * ⇒ ⇒ **界面在骗人**（「失败长得像成功」那一族）。
+ */
+let settleCurrentPlayback: ((spoke: boolean) => void) | null = null;
+
+/**
+ * **打断计数（epoch）** —— 「用户开始语音输入 ⇒ ⇒ 掐掉朗读」这一刀。
+ *
+ * ⚠️ **为什么不止「停掉正在播的」**：朗读是**先合成再播** ⇒ ⇒ 合成是
+ * **一次网络往返** ⇒ ⇒ 用户在那一段里开口 ⇒ ⇒ 那一刻**还没播** ⇒ ⇒
+ * 只停「正在播的」等于没停 ⇒ ⇒ 合成回来以后照样会播 ⇒ ⇒ 「打断」看起来
+ * 没生效（失败长得像成功）。
+ *
+ * ⚠️ **单调递增**（不是布尔标志）⇒ ⇒ 连续两次打断不会互相抵消。
+ */
+let playbackEpoch = 0;
 
 function cacheKey(text: string, opts: Required<TtsOptions>): string {
   return `${opts.model}|${opts.voice}|${opts.speed}|${text}`;
@@ -145,6 +182,9 @@ export const ttsService = {
   },
 
   stop(): void {
+    // ⚠️ **epoch 加一** ⇒ ⇒ **在途的合成**回来以后不许播 ⇒ ⇒ 否则这一刀
+    // 只在「恰好已经在播」的时候才生效 ⇒ ⇒ 看起来时灵时不灵。
+    playbackEpoch++;
     if (currentAudio) {
       currentAudio.pause();
       currentAudio.src = '';
@@ -154,6 +194,9 @@ export const ttsService = {
       window.speechSynthesis.cancel();
       currentUtterance = null;
     }
+    // ⚠️ **把正在等的那一次播放了结掉** —— 不许让调用方永远挂在那个
+    // promise 上（按钮会停在「正在朗读」⇒ ⇒ 而声音早就没了）。
+    if (settleCurrentPlayback) settleCurrentPlayback(false);
   },
 
   isPlaying(): boolean {
@@ -170,12 +213,16 @@ export const ttsService = {
      → 自动降级到 W3C Web Speech API (浏览器/OS 原生)
    * - 其他错误 → 抛出，保留上层错误对话框
    *
-   * 仅用于对话界面朗读 — 陪伴模式 (WebRTC) 不走此服务。
+   * 仅用于对话界面朗读。
    */
   async speak(text: string, options: TtsOptions = {}): Promise<TtsSpeakResult> {
     if (!this.isEnabled() || !text.trim()) {
       return { spoke: false, skippedMuted: false };
     }
+
+    // ⚠️ **本轮的身份** —— 「这一轮朗读」与「用户开始说话」用**同一枚
+    // 计数**对账 ⇒ ⇒ 用户在合成途中开口 ⇒ ⇒ 这一轮**不许再出声**。
+    const epoch = playbackEpoch;
 
     const opts: Required<TtsOptions> = { ...DEFAULT_OPTIONS, ...options };
 
@@ -201,15 +248,27 @@ export const ttsService = {
       const key = cacheKey(text, opts);
       let url = audioCache.get(key);
       if (!url) {
-        const blob = await openaiClient.speech({
-          model: opts.model,
-          input: text,
-          voice: opts.voice,
-          response_format: 'mp3',
-          speed: opts.speed,
-        });
+        // ⚠️ **走端脑 voice 门面**（2026-11-21 订正）—— 旧版打的是
+        // neuron 的 `/v1/audio/speech`（**本地引擎-only**）⇒ ⇒ 配置的
+        // tts 默认模型、云腿、音色继承**整条被绕过**（失败长得像成功：
+        // 界面配了云 TTS，出声却永远走 Web Speech 降级）。
+        // 门面与移动端 tts_engine 同一条：显式 → 叶区覆盖 → 分档默认；
+        // 音色：显式 → 大脑面继承 → 族默认。
+        // ⚠️ lobe='temporal' —— 朗读是颞叶的 conversation 技能，带上它
+        // 叶区级 tts 覆盖才生效（端脑没有「会话→叶区」映射，不递就丢）。
+        const blob = await telencephalonClient.synthesizeSpeech(
+          text,
+          opts.voice || undefined,
+          opts.model || undefined,
+          'temporal',
+        );
         url = URL.createObjectURL(blob);
         audioCache.set(key, url);
+      }
+      // ⚠️ **合成这一段路上用户开口了** ⇒ ⇒ 这一轮**不许再出声** ——
+      // 只停「正在播的」不够（那一刻压根还没播）⇒ ⇒ 与移动端同一策略。
+      if (epoch !== playbackEpoch) {
+        return { spoke: false, skippedMuted: false };
       }
       const played = await this.playOpenAiAudio(url);
       return { spoke: played, skippedMuted: false };
@@ -229,6 +288,12 @@ export const ttsService = {
       );
     }
 
+    // ⚠️ **已经被打断的那一轮 ⇒ 连兜底腿都不许出声**（用户正在说话 ⇒ ⇒
+    // 这时候出声就是回声 ⇒ ⇒ 用户的话被吞掉）。
+    if (epoch !== playbackEpoch) {
+      return { spoke: false, skippedMuted: false };
+    }
+
     if (!isWebSpeechAvailable()) {
       console.warn(
         '[tts] Web Speech API not available; TTS playback skipped (text:',
@@ -238,8 +303,10 @@ export const ttsService = {
       return { spoke: false, skippedMuted: false };
     }
 
-    await this.playWebSpeech(text, opts.lang);
-    return { spoke: true, skippedMuted: false };
+    // ⚠️ **说真话**：兜底腿**没播完**（被掐掉／出错了）⇒ ⇒ 不许回
+    // 「spoke: true」—— 那一说会让界面以为声音已经放完了。
+    const spoke = await this.playWebSpeech(text, opts.lang);
+    return { spoke, skippedMuted: false };
   },
 
   playOpenAiAudio(url: string): Promise<boolean> {
@@ -247,18 +314,25 @@ export const ttsService = {
 
     return new Promise<boolean>((resolve) => {
       const audio = new Audio(url);
+      // ⚠️ **一次播放只落定一次** ⇒ ⇒ 打断（stop）与自然播完抢同一个
+      // promise 时，先到的那个说了算，后到的那个不许再改口。
+      const settle = (spoke: boolean) => {
+        if (settleCurrentPlayback === settle) settleCurrentPlayback = null;
+        resolve(spoke);
+      };
+      settleCurrentPlayback = settle;
       audio.onended = () => {
         if (currentAudio === audio) currentAudio = null;
-        resolve(true);
+        settle(true);
       };
       audio.onerror = () => {
         if (currentAudio === audio) currentAudio = null;
-        resolve(false);
+        settle(false);
       };
       currentAudio = audio;
       audio.play().catch(() => {
         if (currentAudio === audio) currentAudio = null;
-        resolve(false);
+        settle(false);
       });
     });
   },
@@ -283,8 +357,12 @@ export const ttsService = {
         resolved = true;
         if (safetyTimeout !== undefined) window.clearTimeout(safetyTimeout);
         if (currentUtterance === utterance) currentUtterance = null;
+        if (settleCurrentPlayback === finalize) settleCurrentPlayback = null;
         resolve(spoke);
       };
+      // ⚠️ **登记成「正在等的那一次播放」** ⇒ ⇒ 打断（stop）能把它了结
+      // （否则调用方永远等在这儿 ⇒ ⇒ 界面永远停在「正在朗读」）。
+      settleCurrentPlayback = finalize;
 
       utterance.onend = () => finalize(true);
       utterance.onerror = () => finalize(false);

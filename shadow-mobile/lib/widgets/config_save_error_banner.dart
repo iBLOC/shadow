@@ -78,8 +78,17 @@ class _ConfigSaveErrorBannerState extends State<ConfigSaveErrorBanner> {
             ),
           ),
           IconButton(
-            icon: Icon(Icons.close, size: 16, color: fg),
-            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+            // ⚠️ **不许用 `tooltip:`**（2026-11-20 真机砖机取证）：这横幅挂在
+            // `MaterialApp.builder` 的 Column 里 —— 与 Navigator（Overlay 的
+            // 持有者）是**兄弟** ⇒ ⇒ 子树里没有 Overlay 祖先 ⇒ ⇒ 而
+            // `Tooltip` 在 build 时就要找 Overlay ⇒ ⇒ **一次保存失败 ⇒
+            // 整个 App 红屏**；且重启后 `lastSaveError` 还在 ⇒ initState
+            // 又把它喂回来 ⇒ **每次启动即砖**。⇒ 改用无 Overlay 依赖的
+            // `Semantics` 标签（读屏语义保留，悬浮气泡放弃）。
+            icon: Semantics(
+              label: MaterialLocalizations.of(context).closeButtonTooltip,
+              child: Icon(Icons.close, size: 16, color: fg),
+            ),
             onPressed: () => setState(() => _reason = null),
           ),
         ],

@@ -90,7 +90,7 @@ MainActivity (Kotlin)  ── JNI ──▶  libencephalon.so (Rust)
 
 | 端口 | 谁在听 | 说明 |
 |---|---|---|
-| `60080` | **大脑那张面**（桌面 Rust 侧 `telencephalon_http::serve` 起） | 桌面端固定；移动端嵌入式时是随机端口。 |
+| `60080` | **大脑那张面**（桌面 Rust 侧 `telencephalon_http::serve` 起） | 桌面端固定；移动端嵌入式时是随机端口。**局域网发现开启时**（`lan-discovery.json`，显式）宽绑到所有网卡 ＋ mDNS 自报 `_ibloc-brain._tcp` —— **打开才能被发现**（关＝只听回环，扫不到也连不上）；默认仍只听回环。⚠️ 发现是一条**共享路径**（按服务类型参数化）：主要用于**自己的设备组网**，共鸣（`_shadow._tcp`）复用同一套 browse/advertise 实现。 |
 | ~~`8085`~~ | ~~neuron~~ | **已作废**（2026-11-03）：neuron 改成 **router-only**，**不再自己监听** ⇒ 推理面挂在脑面根 `/v1/*`。 |
 | `8081` | 外部海马体（独立 hippocampus server 自己的默认口） | **移动端不指向它** —— 手机上默认解析到 `http://localhost:60080/hippocampus`（脑面那张面）；桌面端的海马体在进程内，不占这个端口。 |
 | `9500` | 杏仁核 amygdala | 独立进程叶区；`9501` 是它的 Prometheus。 |

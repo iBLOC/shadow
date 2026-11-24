@@ -9,6 +9,8 @@ extension ChatStateL10n on ChatState {
         return l10n.errorGeneric(errorMessageArg ?? '');
       case ChatStateL10nKey.errorAttachmentFailed:
         return l10n.chatAttachmentFailed(errorMessageArg ?? '');
+      case ChatStateL10nKey.errorBrainNotReady:
+        return l10n.chatBrainNotReady;
     }
   }
 }

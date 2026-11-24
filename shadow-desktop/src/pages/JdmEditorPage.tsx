@@ -516,8 +516,8 @@ function RuleSection({ title, items, onChange }: RuleSectionProps) {
             <option value="gt">&gt;</option>
             <option value="lt">&lt;</option>
             <option value="eq">=</option>
-            <option value="between">between</option>
-            <option value="outside">outside</option>
+            <option value="between">{t('jdmEditor.opBetween')}</option>
+            <option value="outside">{t('jdmEditor.opOutside')}</option>
           </select>
           <Input
             className="w-20"

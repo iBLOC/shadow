@@ -40,6 +40,10 @@ class CapabilityDefaultSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final viewAsync = ref.watch(capabilityDefaultsProvider);
+    // ⚠️⚠️ **当前值读大脑面**（2026-11-20）—— 默认模型的唯一真源是大脑面
+    // （`/model/defaults`）⇒ ⇒ 能力目录那份**不带**默认值 ⇒ ⇒ 混在一处读
+    // ⇒ ⇒ 界面读到空表（失败长得像成功）⇒ ⇒ 这里各读各的那一半。
+    final defaultsAsync = ref.watch(brainModelDefaultsProvider);
     final candidatesAsync = ref.watch(capabilityOptionsProvider);
 
     return viewAsync.when(
@@ -57,6 +61,8 @@ class CapabilityDefaultSection extends ConsumerWidget {
         style: Theme.of(context).textTheme.bodySmall,
       ),
       data: (view) {
+        // ⚠️ **大脑面那份当前值** —— 读不到时**说真话**（不画成「没有默认值」）。
+        final defaults = defaultsAsync.valueOrNull?.defaults ?? const <String, String>{};
         final candidates =
             candidatesAsync.valueOrNull ??
             const <String, List<CapabilityCandidateOption>>{};
@@ -67,12 +73,18 @@ class CapabilityDefaultSection extends ConsumerWidget {
             style: Theme.of(context).textTheme.bodySmall,
           );
         }
+        // ⚠️ **判据是端脑说的「全局默认有人读」那份清单**（2026-11-22）——
+        // ⇒ ⇒ 视频生成与翻译那两档**真的有下拉**了（用户原话：「全局视频
+        // 模型 翻译模型 也需要支持配置」）⇒ ⇒ 而它们**确实有人读**（端脑的
+        // videos 门面 ＋ 颞叶的翻译档）⇒ ⇒ 不是「给了个没人用的下拉」。
         final tiers = consumedCapabilityTiers(
           view.capabilities,
+          view.globalDefaultConsumed,
           view.engineResolved,
         );
         final notRead = unconsumedCapabilityTiers(
           view.capabilities,
+          view.globalDefaultConsumed,
           view.engineResolved,
         );
         // ⚠️ **当前默认值此刻用不了** ⇒ ⇒ 必须说出来 —— 「存得进去、
@@ -84,7 +96,7 @@ class CapabilityDefaultSection extends ConsumerWidget {
         // 能选的那些是**同一份** ⇒ ⇒ 不会出现「下拉里有、下面却标它用不了」
         // 这种自相矛盾。
         final unusable = unusableCapabilityDefaults(
-          view.defaults,
+          defaults,
           view.engineResolved,
           view.registered,
           catalog: {
@@ -145,9 +157,18 @@ class CapabilityDefaultSection extends ConsumerWidget {
                 // ⚠️ 端脑是**当前值的真源**；端脑刚重启（运行态槽清空）
                 // 而本地还留着 durable 副本时 ⇒ ⇒ 显示本地的值，
                 // 但**不假装它已经在端脑生效**（下发在保存时做）。
-                current: view.defaults[cap] ?? local[cap],
+                current: defaults[cap] ?? local[cap],
                 candidates: candidates[cap] ?? const [],
               ),
+            // ⚠️ **TTS 音色行**（2026-11-21 音色刀）—— 跟着 tts 那一档的
+            // 当前模型走：模型有内置音色清单 ⇒ 给下拉；没有 ⇒ 一句状态话
+            // （不画空下拉）。用户原话「每个 tts 模型都有内置的音色……
+            // 无法被选择」。
+            _TtsVoiceRow(
+              ttsModel: defaults['tts'] ?? local['tts'],
+              voicesByModel: view.voices,
+              currentVoice: defaultsAsync.valueOrNull?.ttsVoice,
+            ),
             // ⚠️ 端脑不读的档 ⇒ ⇒ **说出来**，不是悄悄藏掉（用户会找
             // 「向量模型去哪了」）⇒ ⇒ 也不给下拉（选了没人用）。
             if (notRead.isNotEmpty)
@@ -236,7 +257,8 @@ class _CapabilityRow extends ConsumerWidget {
 
     // ⚠️ 整份替换 ⇒ ⇒ 基线 = 本地副本 ∪ 端脑当前值（别把另一边的抹掉）。
     final local = ref.read(brainModelSourceProvider).capabilityDefaults;
-    final view = ref.read(capabilityDefaultsProvider).valueOrNull;
+    // ⚠️ **基线取大脑面那份**（默认模型的唯一真源）—— 不是能力目录那份。
+    final view = ref.read(brainModelDefaultsProvider).valueOrNull;
     final trimmed = (id ?? '').trim();
     final next = mergeCapabilityDefaultsForPush(
       local: local,
@@ -252,6 +274,8 @@ class _CapabilityRow extends ConsumerWidget {
           .read(brainModelSourceProvider.notifier)
           .setCapabilityDefault(capability, trimmed.isEmpty ? null : trimmed);
       ref.invalidate(capabilityDefaultsProvider);
+      // ⚠️ **大脑面那份也要重读** —— 它才是「当前值」的真源。
+      ref.invalidate(brainModelDefaultsProvider);
       if (!context.mounted) return;
       messenger.showSnackBar(
         SnackBar(
@@ -267,6 +291,122 @@ class _CapabilityRow extends ConsumerWidget {
     } catch (e) {
       // ⚠️ **说真话**：把端脑的原话带出来（它会说清是「键不认识」还是
       // 「模型没注册」）⇒ ⇒ 不许只弹一句「失败」。
+      if (!context.mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('${l10n.encephalonModelSourceFailed}: $e'),
+        ),
+      );
+    }
+  }
+}
+
+/// **TTS 音色行**（2026-11-21 音色刀）—— 跟着 tts 档的当前模型走。
+///
+/// ⚠️ 音色**不是**能力档（不进 defaults 那张表）⇒ ⇒ 写大脑面的第三格
+/// `tts_voice`（三态：这里永远「出现」——选空串＝显式 null＝清空回落
+/// 族默认；选一枚＝替换）。端脑 voice 面继承这一格 ⇒ ⇒ 合成时不必每次递。
+///
+/// ⚠️ **没有清单不画空下拉**（选了没人用＝失败长得像成功）⇒ ⇒ 一句状态话。
+/// ⚠️ **换了 tts 模型、现音色不在新清单** ⇒ ⇒ 明说 ＋ 保留显示（不静默
+/// 改掉用户设置），让用户重选或清空。
+class _TtsVoiceRow extends ConsumerWidget {
+  final String? ttsModel;
+  final Map<String, List<String>> voicesByModel;
+  final String? currentVoice;
+
+  const _TtsVoiceRow({
+    required this.ttsModel,
+    required this.voicesByModel,
+    required this.currentVoice,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final model = (ttsModel ?? '').trim();
+    // 没选 tts 模型 ⇒ 这一行没有意义（音色依附于模型）。
+    if (model.isEmpty) return const SizedBox.shrink();
+    final voices = voicesByModel[model] ?? const <String>[];
+    if (voices.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Text(
+          l10n.ttsVoiceNoList(model),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      );
+    }
+    final value = currentVoice ?? '';
+    final known = voices.contains(value);
+    final items = <DropdownMenuItem<String>>[
+      DropdownMenuItem(value: '', child: Text(l10n.ttsVoiceUnset)),
+      for (final v in voices)
+        DropdownMenuItem(
+          value: v,
+          child: Text(v, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      // ⚠️ 现音色不在清单里也显示（换模型后）——抹掉它＝静默改设置。
+      if (value.isNotEmpty && !known)
+        DropdownMenuItem(
+          value: value,
+          child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DropdownButtonFormField<String>(
+            key: ValueKey<String>('tts-voice-$model-$value'),
+            initialValue: value,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: l10n.ttsVoiceLabel,
+              border: const OutlineInputBorder(),
+              isDense: true,
+            ),
+            items: items,
+            onChanged: (v) => _apply(context, ref, v),
+          ),
+          if (value.isNotEmpty && !known)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                l10n.ttsVoiceNotInList(value, model),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// 下发音色 —— **只动第三格**（defaults 两张表原样合并带上，整份替换
+  /// 语义下不许把别处的配置抹掉）。
+  Future<void> _apply(BuildContext context, WidgetRef ref, String? v) async {
+    final l10n = AppLocalizations.of(context)!;
+    final client = ref.read(telencephalonClientProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    final local = ref.read(brainModelSourceProvider).capabilityDefaults;
+    final view = ref.read(brainModelDefaultsProvider).valueOrNull;
+    final merged = unionCapabilityDefaults(local, view?.defaults ?? const {});
+    final trimmed = (v ?? '').trim();
+    try {
+      await client.setBrainModelDefaults(
+        merged,
+        // 选空串 ⇒ 显式 null（清空，回落族默认）；选一枚 ⇒ 替换。
+        ttsVoice: (value: trimmed.isEmpty ? null : trimmed),
+      );
+      ref.invalidate(brainModelDefaultsProvider);
+      if (!context.mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.encephalonModelSourceApplied)),
+      );
+    } catch (e) {
       if (!context.mounted) return;
       messenger.showSnackBar(
         SnackBar(

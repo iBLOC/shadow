@@ -70,14 +70,28 @@ AguiInlineFile parseDataUrl(String dataUrl) {
 /// ⚠️ **只把 `report` 那一句交出去**（组件树是给界面的）⇒ ⇒ 与 legacy 路
 /// 同一条规则（`pickReportPayload`）⇒ ⇒ 两端模型看到的形状一致。
 /// ⚠️ **失败必须带 error** ⇒ ⇒ 不能只把失败原因塞进 content。
+///
+/// ⚠️⚠️ **官方 fixed schema 的信封**（2026-11-18 这一刀）：官方
+/// `a2ui-middleware` v0.0.16 写的是「**backend tools** return an
+/// `a2ui_operations` envelope」⇒ ⇒ 端脑在 **TOOL_CALL_RESULT** 上读它
+/// ⇒ ⇒ 把它 paint 成 activity ⇒ ⇒ 我们没有那个 TS 中间件 ⇒ ⇒ 这一段
+/// 就是它在**客户端这一侧**的等价物。
+///
+/// ⇒ ⇒ 结果里带 A2UI 面 ⇒ ⇒ **回传时把官方信封一起带上**
+/// （`{"a2ui_operations":[ …ops… ]}`）⇒ ⇒ 端脑画得出面 ⇒ ⇒ 客户端
+/// **不必再走一次 A2A 取数**。
+///
+/// ⚠️ **模型看不到信封**：端脑落账给模型时**剥掉**它（那边有判据钉着）
+/// ⇒ ⇒ 两端「组件树不进模型上下文」这条规则**继续成立**。
 AguiToolOutcome toToolOutcome(bool ok, Object? result, [String? errorText]) {
   if (!ok) return failedOutcome(errorText ?? 'tool failed');
   final Object? payload = pickReportPayload(result);
-  if (payload is String) {
-    return AguiToolOutcome(ok: true, content: payload);
+  final Object? enriched = _withA2uiEnvelope(payload, result);
+  if (enriched is String) {
+    return AguiToolOutcome(ok: true, content: enriched);
   }
   try {
-    return AguiToolOutcome(ok: true, content: jsonEncode(payload));
+    return AguiToolOutcome(ok: true, content: jsonEncode(enriched));
   } catch (_) {
     // 序列化不了 ⇒ ⇒ 说清是什么，不要让模型收到「null」。
     return const AguiToolOutcome(
@@ -85,4 +99,29 @@ AguiToolOutcome toToolOutcome(bool ok, Object? result, [String? errorText]) {
       content: '[tool result is not serializable]',
     );
   }
+}
+
+/// 把**官方 fixed schema 的信封**加进要回传的那份（面 ⇒ 信封）。
+///
+/// ⚠️ **官方形状**（`@ag-ui/a2ui-middleware` v0.0.16 的 `A2UI_OPERATIONS_KEY`
+/// ＋ `Oe()`）：`{"a2ui_operations": [ …ops… ]}` ⇒ ⇒ 端脑按同一个键解。
+///
+/// ⚠️ **ops 从哪来**：工具结果里的 `a2ui_operations`（**移动端那条**由
+/// `show_a2ui_surface` 直接给出 —— 与界面那一份**同一批**组件）
+/// ⇒ ⇒ **桌面端那条**也是同一个键（由 `requestA2uiSurface` 给出）
+/// ⇒ ⇒ 两端**信封形状逐字一致**，端脑只认**一个**键。
+///
+/// ⚠️ **没有面就原样返回** ⇒ ⇒ 普通工具的结果**一字不改**。
+Object? _withA2uiEnvelope(Object? payload, Object? rawResult) {
+  if (rawResult is! Map) return payload;
+  final Object? ops = rawResult['a2ui_operations'];
+  if (ops is! List || ops.isEmpty) return payload;
+  final Map<String, Object?> out = <String, Object?>{};
+  if (payload is Map) {
+    payload.forEach((Object? k, Object? v) {
+      if (k is String) out[k] = v;
+    });
+  }
+  out['a2ui_operations'] = ops;
+  return out;
 }

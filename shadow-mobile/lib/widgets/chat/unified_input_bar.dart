@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'chat_input_attachments.dart';
+
 /// **单一输入条** —— 一个输入框**同时**是「打字」和「说话」。
 ///
 /// ## 为什么不是「一个输入框 ＋ 一个麦克风钮」
@@ -533,7 +535,21 @@ class _UnifiedInputBarState extends State<UnifiedInputBar> {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           // ⚠️ 文件／图片入口 ⇒ ⇒ 「＋」在**输入框左侧**（同一个圆角框里）。
-          _buildPlusButton(theme),
+          //
+          // ⚠️ **与长对话条共用同一份按钮**（`AttachmentPlusButton`）⇒ ⇒ 菜单项
+          // 与手势**不会各写一份** ⇒ ⇒ 不会漂。
+          AttachmentPlusButton(
+            enabled: widget.enabled,
+            galleryLabel: widget.galleryLabel,
+            fileLabel: widget.fileLabel,
+            // ⚠️ 打字这条面**不传**「拍照」⇒ ⇒ 「＋」菜单里只有相册／文件
+            // ⇒ ⇒ 拍照走**右侧那枚「📷」钮**（轻触＝拍照／长按＝录像）
+            // ⇒ ⇒ 同一个能力**不许**两个入口。
+            photoLabel: null,
+            onPickImage: widget.onPickImage,
+            onPickFile: widget.onPickFile,
+            onTakePhoto: widget.onCapturePhoto,
+          ),
           // ⚠️ **只有文字区**接管长按录音 —— 若把两个钮也裹进这层
           // `Listener` ⇒ ⇒ 长按「📷」会**同时**开录音 ⇒ ⇒ 录视频与录音
           // 打架 ⇒ ⇒ 一条手势两个意思。
@@ -627,93 +643,7 @@ class _UnifiedInputBarState extends State<UnifiedInputBar> {
     );
   }
 
-  /// 「＋」菜单（**自己开**，不用 `PopupMenuButton` —— 见类注释里那条取证）。
-  Future<void> _openPlusMenu(BuildContext buttonContext) async {
-    final buttonBox = buttonContext.findRenderObject() as RenderBox?;
-    final overlayBox =
-        Overlay.of(buttonContext).context.findRenderObject() as RenderBox?;
-    if (buttonBox == null || overlayBox == null) {
-      // ⚠️ **说真话**（别静悄悄变成「点了没反应」）。
-      debugPrint('UnifiedInputBar: 「＋」菜单开不了（拿不到位置）');
-      return;
-    }
-    final buttonRect = buttonBox.localToGlobal(Offset.zero) & buttonBox.size;
-    final overlayRect = overlayBox.localToGlobal(Offset.zero) & overlayBox.size;
-    final value = await showMenu<String>(
-      context: buttonContext,
-      // ⚠️ 位置跟 `PopupMenuButton` 内部那条路**一样**（按钮矩形相对 overlay）
-      // ⇒ ⇒ 菜单照旧弹在钮的下方 ⇒ ⇒ 观感不变。
-      position: RelativeRect.fromRect(buttonRect, overlayRect),
-      items: <PopupMenuEntry<String>>[
-        PopupMenuItem<String>(
-          value: 'gallery',
-          child: Row(
-            children: [
-              const Icon(Icons.photo_library),
-              const SizedBox(width: 8),
-              Text(widget.galleryLabel),
-            ],
-          ),
-        ),
-        PopupMenuItem<String>(
-          value: 'file',
-          child: Row(
-            children: [
-              const Icon(Icons.insert_drive_file),
-              const SizedBox(width: 8),
-              Text(widget.fileLabel),
-            ],
-          ),
-        ),
-      ],
-    );
-    if (!mounted) return;
-    if (value == 'gallery') {
-      widget.onPickImage?.call();
-    } else if (value == 'file') {
-      widget.onPickFile?.call();
-    }
-  }
 
-  Widget _buildPlusButton(ThemeData theme) {
-    // ⚠️ **只支持单击** ⇒ ⇒ 这个钮上**不许**挂 `Tooltip`（它的长按会弹提示）
-    // ⇒ ⇒ 标签改用 `Semantics`（设备上仍是 `Button cd=[文件]`）。
-    //
-    // ⚠️ 为什么不用 `PopupMenuButton`：它的结构是 `Tooltip(→ InkWell(onTap))`
-    // ⇒ ⇒ `Tooltip` 的长按识别器**先赢下手势竞技场** ⇒ ⇒ `onTap` 被拒 ⇒ ⇒
-    // **长按不弹菜单，但会弹一句提示**（2026-11-16 实测取到的）。
-    return Builder(
-      builder: (buttonContext) => Semantics(
-        button: true,
-        label: widget.fileLabel,
-        // ⚠️ 读屏用户双击 ⇒ ⇒ 也得有这个动作 ⇒ ⇒ 不许只靠触摸。
-        onTap: widget.enabled ? () => _openPlusMenu(buttonContext) : null,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.enabled ? () => _openPlusMenu(buttonContext) : null,
-          // ⚠️ 长按**只被吞掉**：什么都不发生（不许弹菜单、也不许弹提示）。
-          onLongPress: widget.enabled
-              ? () {
-                  debugPrint(
-                    'UnifiedInputBar: 长按「＋」⇒ 什么都不做（只支持单击）',
-                  );
-                }
-              : null,
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Icon(
-              Icons.add,
-              // ⚠️ 「＋」与「📷」在**同一个圆角框**里 ⇒ ⇒ 颜色得一致
-              // （一个灰一个蓝看着像两件东西）。
-              color: widget.enabled
-                  ? theme.colorScheme.primary
-                  : theme.disabledColor,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _buildCameraButton(ThemeData theme) {
     return Tooltip(

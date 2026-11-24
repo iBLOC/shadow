@@ -386,37 +386,37 @@ void main() {
       expect(out, isEmpty);
     });
   });
-  group('CapabilityDefaultsView.fromJson', () {
-    test('解析词表 ＋ 当前值', () {
+  // ⚠️ **两件事分居两面**（2026-11-20）—— 端脑面说「大脑有哪些档」（能力
+  // 目录），大脑面说「用哪个」（默认模型）⇒ ⇒ 下面这两个 view 各读各的那
+  // 一半 ⇒ ⇒ 混在一处读 = 读到空表（失败长得像成功）。
+  group('CapabilityDefaultsView.fromJson —— 能力目录面（端脑）', () {
+    test('解析词表', () {
       final view = CapabilityDefaultsView.fromJson({
         'capabilities': ['llm', 'asr'],
-        'defaults': {'asr': 'whisper-1'},
       });
       expect(view.capabilities, ['llm', 'asr']);
-      expect(view.defaults, {'asr': 'whisper-1'});
-    });
-
-    test('空串值不进表（配了但没配 = 失败长得像成功）', () {
-      final view = CapabilityDefaultsView.fromJson({
-        'capabilities': ['asr'],
-        'defaults': {'asr': '   '},
-      });
-      expect(view.defaults, isEmpty);
     });
 
     test('形状不对时不炸（端脑改了形状也不能白屏）', () {
       final view = CapabilityDefaultsView.fromJson({
         'capabilities': 'not-a-list',
-        'defaults': 'not-a-map',
+        'engine_resolved': 'not-a-list',
+        'registered': 'not-a-map',
+        'per_lobe_capable': 'not-a-list',
+        'served': 'not-a-list',
       });
       expect(view.capabilities, isEmpty);
-      expect(view.defaults, isEmpty);
+      expect(view.engineResolved, isEmpty);
+      expect(view.registered, isEmpty);
+      expect(view.perLobeCapable, isNull);
+      expect(view.served, isEmpty);
     });
 
     test('engine_resolved / registered 一起解析（两套 id 命名空间的分界线）', () {
       final view = CapabilityDefaultsView.fromJson({
         'capabilities': ['asr', 'tts'],
-        'defaults': {'asr': 'whisper-base'},
+        // ⚠️ **目录面不带默认值了**（2026-11-20 默认模型迁大脑面）⇒ ⇒ 载荷
+        // 里那个 defaults 键不再存在 ⇒ ⇒ 这一面只说「大脑有哪些档」。
         'engine_resolved': ['asr', 'tts'],
         'registered': {
           'asr': ['sensevoice-small'],
@@ -429,13 +429,104 @@ void main() {
       expect(view.registered['tts'], isEmpty);
     });
 
+    test('⚠️ global_default_consumed 解析（新端脑那一格：全局默认有人读）', () {
+      final view = CapabilityDefaultsView.fromJson({
+        'capabilities': ['asr', 'tts', 'video_gen', 'translation'],
+        'engine_resolved': ['asr', 'tts'],
+        // ⚠️ **翻译那一档的读者是颞叶进程**（端脑自己没有翻译端点）⇒ ⇒
+        // 它**不在** engine_resolved 里，却**在**这一格里 ⇒ ⇒ 两列是
+        // **两句话**（合并成一个字段 ⇒ 客户端会把「按 id 解析」误当成
+        // 「没人读」）。
+        'global_default_consumed': [
+          'asr',
+          'tts',
+          'video_gen',
+          'translation',
+        ],
+      });
+      expect(view.globalDefaultConsumed, [
+        'asr',
+        'tts',
+        'video_gen',
+        'translation',
+      ]);
+    });
+
+    test('⚠️ 老端脑（没有 global_default_consumed）⇒ null（端脑没说）', () {
+      final view = CapabilityDefaultsView.fromJson({
+        'capabilities': ['asr'],
+        'engine_resolved': ['asr'],
+      });
+      expect(
+        view.globalDefaultConsumed,
+        isNull,
+        reason: 'null ＝ 端脑没说 ⇒ ⇒ 客户端退回旧口径（不许当成「一档都不支持」）',
+      );
+    });
+
     test('老端脑（没有 engine_resolved）⇒ 不许编出 registered', () {
       final view = CapabilityDefaultsView.fromJson({
         'capabilities': ['asr'],
-        'defaults': {'asr': 'whisper-base'},
+        // ⚠️ 目录面不带默认值了（2026-11-20 默认模型迁大脑面）⇒ ⇒ 当前
+        // 默认值那一格在大脑面那份（见下面那个 group）。
       });
       expect(view.engineResolved, isEmpty);
       expect(view.registered, isEmpty);
+    });
+  });
+
+  group('BrainModelDefaultsView.fromJson —— 大脑面那份（默认模型的唯一真源）', () {
+    test('⚠️ 大脑面那份是**平铺两格**（defaults / lobe_defaults 不套两层）', () {
+      // ⚠️ 这一条钉的是**线形**：大脑面那条路由（GET /model/defaults）的
+      // 线形已定为**平铺两格** ⇒ ⇒ 套两层（{defaults:{defaults:{…}}}）是
+      // **老形** ⇒ ⇒ 认它是兼容期的事，不许当成新线形。
+      final view = BrainModelDefaultsView.fromJson({
+        'defaults': {'asr': 'whisper-1'},
+        'lobe_defaults': {
+          'temporal': {'asr': 'whisper-1'},
+        },
+      });
+      expect(view.defaults, {'asr': 'whisper-1'});
+      expect(view.lobeDefaults, {
+        'temporal': {'asr': 'whisper-1'},
+      });
+    });
+
+    test('⚠️ 嵌套两层的老形状也认（兼容期不许把老客户端打瞎）', () {
+      final view = BrainModelDefaultsView.fromJson({
+        'defaults': {
+          'defaults': {'asr': 'whisper-1'},
+        },
+        'lobe_models': {
+          'lobe_models': {
+            'temporal': {'asr': 'whisper-1'},
+          },
+        },
+      });
+      expect(view.defaults, {'asr': 'whisper-1'});
+      expect(view.lobeDefaults, {
+        'temporal': {'asr': 'whisper-1'},
+      });
+    });
+
+    test('⚠️ 空串值不进表（配了但没配 = 失败长得像成功）', () {
+      final view = BrainModelDefaultsView.fromJson({
+        'defaults': {'asr': '   '},
+        'lobe_defaults': {
+          'temporal': {'asr': '   '},
+        },
+      });
+      expect(view.defaults, isEmpty);
+      expect(view.lobeDefaults, isEmpty);
+    });
+
+    test('形状不对时不炸（大脑改了形状也不能白屏）', () {
+      final view = BrainModelDefaultsView.fromJson({
+        'defaults': 'not-a-map',
+        'lobe_defaults': 'not-a-map',
+      });
+      expect(view.defaults, isEmpty);
+      expect(view.lobeDefaults, isEmpty);
     });
   });
 
@@ -467,7 +558,7 @@ void main() {
   });
 
   group('consumedCapabilityTiers / unconsumedCapabilityTiers —— 哪几档选了真有用', () {
-    // 端脑 HEAD 的词表与「按引擎 id 解析」的那几档（逐字照端脑的顺序）。
+    // 端脑 HEAD 的词表（11 档，逐字照端脑的顺序）。
     const capabilities = [
       'llm',
       'asr',
@@ -478,42 +569,59 @@ void main() {
       'vision',
       'forecast',
       'image_gen',
-      // ⚠️ **第 10 档**（2026-11-16）—— 端脑词表 10 档了。
+      // ⚠️ **第 10 档**（2026-11-16）—— 视频生成有自己的桶了。
       'video_gen',
+      // ⚠️ **第 11 档**（2026-11-19）—— 翻译（翻译模型 ＝ 一枚 chat 模型）。
+      'translation',
     ];
     const engineResolved = ['asr', 'tts', 'image_gen'];
+    // ⚠️ **端脑 2026-11-22 新下发的那一格**：「全局默认**真的有人读**」的
+    // 那几档 —— 语音识别 / 语音合成 / 图片生成 / **视频生成** / **翻译**。
+    //
+    // ⚠️ **翻译那一档的读者是颞叶进程**（不是端脑自己）⇒ ⇒ 它不在
+    // `engine_resolved` 里（那一列说的是「按引擎 id 到注册表解析」）⇒ ⇒
+    // 拿 `engine_resolved` 当代理 ⇒ ⇒ 视频与翻译**拿不到下拉**＝「存得进去、
+    // 没人用」（用户原话：「全局视频模型 翻译模型 也需要支持配置」）。
+    const globalDefaultConsumed = [
+      'asr',
+      'tts',
+      'image_gen',
+      'video_gen',
+      'translation',
+    ];
 
-    test('只给端脑真的会读的档；顺序跟端脑词表走', () {
+    test('只给端脑说「全局默认有人读」的档；顺序跟端脑词表走', () {
       expect(
-        consumedCapabilityTiers(capabilities, engineResolved),
-        ['asr', 'tts', 'image_gen'],
+        consumedCapabilityTiers(capabilities, globalDefaultConsumed),
+        ['asr', 'tts', 'image_gen', 'video_gen', 'translation'],
       );
     });
 
     test('⚠️ 对话档不在分档里 —— 它走路由面（写进分档默认是死槽）', () {
       expect(
-        consumedCapabilityTiers(capabilities, engineResolved),
+        consumedCapabilityTiers(capabilities, globalDefaultConsumed),
         isNot(contains(chatCapability)),
       );
       // 也不算「端脑不读」—— 它有读者，只是不在这张表里。
       expect(
-        unconsumedCapabilityTiers(capabilities, engineResolved),
+        unconsumedCapabilityTiers(capabilities, globalDefaultConsumed),
         isNot(contains(chatCapability)),
       );
     });
 
     test('端脑不读的档单独列出来（拿去告诉用户，不给下拉）', () {
       expect(
-        unconsumedCapabilityTiers(capabilities, engineResolved),
-        // ⚠️ `video_gen` 在「没人读」那一列（2026-11-16）—— 端脑整条链
-        // 没有视频生成端点 ⇒ ⇒ 界面不给它下拉，只说一句「端脑不读」。
-        ['vad', 'rerank', 'embedding', 'vision', 'forecast', 'video_gen'],
+        unconsumedCapabilityTiers(capabilities, globalDefaultConsumed),
+        // ⚠️ **视频与翻译不在这一列了**（2026-11-22）—— 它们各自的全局
+        // 默认**真的有人读**（端脑的 videos 门面 ＋ 颞叶的翻译档）⇒ ⇒
+        // 界面给它们下拉是对的；说「没人读」才是撒谎。
+        ['vad', 'rerank', 'embedding', 'vision', 'forecast'],
       );
     });
 
     test('两张表互补：词表 − 对话档 ＝ 有读者 ∪ 没读者，且不相交', () {
-      final read = consumedCapabilityTiers(capabilities, engineResolved);
-      final notRead = unconsumedCapabilityTiers(capabilities, engineResolved);
+      final read = consumedCapabilityTiers(capabilities, globalDefaultConsumed);
+      final notRead = unconsumedCapabilityTiers(capabilities, globalDefaultConsumed);
       expect(
         {...read, ...notRead},
         capabilities.where((c) => c != chatCapability).toSet(),
@@ -521,15 +629,34 @@ void main() {
       expect(read.toSet().intersection(notRead.toSet()), isEmpty);
     });
 
-    test('⚠️ 端脑没说哪几档有读者（老端脑）⇒ 不替它判：除对话档外原样全给', () {
+    test('⚠️ 端脑没说（老端脑没这一格）⇒ 退回旧口径（engine_resolved）', () {
       expect(
-        consumedCapabilityTiers(const ['llm', 'asr', 'tts'], const []),
+        consumedCapabilityTiers(capabilities, null, engineResolved),
+        ['asr', 'tts', 'image_gen'],
+      );
+      expect(
+        unconsumedCapabilityTiers(capabilities, null, engineResolved),
+        ['vad', 'rerank', 'embedding', 'vision', 'forecast', 'video_gen', 'translation'],
+      );
+    });
+
+    test('⚠️ 两处都没说 ⇒ 不替它判：除对话档外原样全给', () {
+      expect(
+        consumedCapabilityTiers(const ['llm', 'asr', 'tts'], null, const []),
         ['asr', 'tts'],
       );
       expect(
-        unconsumedCapabilityTiers(const ['llm', 'asr', 'tts'], const []),
+        unconsumedCapabilityTiers(const ['llm', 'asr', 'tts'], null, const []),
         isEmpty,
         reason: '没有依据 ⇒ 不许编一句「这几类没人读」',
+      );
+    });
+
+    test('⚠️ 端脑说了「一档都不支持」⇒ 就一档都不给（不许退回全给）', () {
+      expect(consumedCapabilityTiers(capabilities, const [], engineResolved), isEmpty);
+      expect(
+        unconsumedCapabilityTiers(capabilities, const [], engineResolved),
+        capabilities.where((c) => c != chatCapability).toList(),
       );
     });
   });

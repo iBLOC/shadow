@@ -83,4 +83,32 @@ describe('toToolOutcome', () => {
     expect(o.error).toBe('主题服务拒绝');
     expect(o.content).toBe('');
   });
+
+  // ⚠️⚠️ **官方 fixed schema 的信封**（2026-11-18 这一刀）——
+  //
+  // 官方 `@ag-ui/a2ui-middleware` v0.0.16 写的是「backend tools return an
+  // `a2ui_operations` envelope」⇒ ⇒ 端脑在 **TOOL_CALL_RESULT** 上读它
+  // ⇒ ⇒ 把它 paint 成 activity ⇒ ⇒ 客户端**不必再走一次 A2A 取数**。
+  it('带 A2UI 面 ⇒ ⇒ 回传里带官方信封 `a2ui_operations`', () => {
+    const o = toToolOutcome(true, {
+      report: '任务板已画出',
+      // ⚠️ **ops 那一半**（工具结果里就是它 —— 与移动端同一个键）。
+      a2ui_operations: [
+        { version: '1.0', createSurface: { surfaceId: 'shadow.tasks' } },
+      ],
+    });
+    expect(o.ok).toBe(true);
+    expect(o.content).toContain('a2ui_operations');
+    const m = JSON.parse(o.content) as Record<string, unknown>;
+    expect(Array.isArray(m.a2ui_operations)).toBe(true);
+    expect((m.a2ui_operations as unknown[]).length).toBe(1);
+    // ⚠️ **report 那一句还在** ⇒ ⇒ 端脑剥掉信封后模型仍看得见它。
+    expect(m.report).toBe('任务板已画出');
+  });
+
+  it('没有面 ⇒ ⇒ 结果**一字不改**(普通工具不许被改形状)', () => {
+    const o = toToolOutcome(true, { report: '主题已换' });
+    expect(o.content).toBe('{"report":"主题已换"}');
+    expect(o.content).not.toContain('a2ui_operations');
+  });
 });

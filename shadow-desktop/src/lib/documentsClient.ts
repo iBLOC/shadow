@@ -170,6 +170,12 @@ export interface ResourceUpload {
   kind?: string;
   /** 谁传的（`desktop` | `mobile` | …）。 */
   source?: string;
+  /**
+   * 进关键词通道的那份正文（2026-11-20 资料库那一刀补的格子）——
+   * 产物归档带 prompt ⇒ 资料库里**按提示词能搜到这张图**。
+   * 不给 ⇒ 服务端自己抽前 64KB 当预览（二进制抽不出什么）。
+   */
+  text?: string;
 }
 
 /**
@@ -283,7 +289,11 @@ export class DocumentsClient {
       return JSON.parse(text) as T;
     } catch (parseError) {
       const detail = text.trim() ? text.slice(0, 300) : String(parseError);
-      throw new Error(`服务端回的不是 JSON（HTTP ${response.status}）：${detail}`);
+      // ⚠️ **原错挂 cause**（eslint 10 的 `preserve-caught-error`）：文本已经
+      //   说给用户听了，原**对象**留着（栈与原字段）——排查时还能拿到。
+      throw new Error(`服务端回的不是 JSON（HTTP ${response.status}）：${detail}`, {
+        cause: parseError,
+      });
     }
   }
 
@@ -354,6 +364,7 @@ export class DocumentsClient {
     if (input.mime) query.set('mime', input.mime);
     if (input.kind) query.set('kind', input.kind);
     if (input.source) query.set('source', input.source);
+    if (input.text) query.set('text', input.text);
 
     const url = `${this.getBaseUrl()}/hippocampus/api/documents/${tenant}/upload?${query.toString()}`;
     const response = await fetch(url, {
@@ -376,7 +387,11 @@ export class DocumentsClient {
       raw = JSON.parse(text) as WireDocument;
     } catch (parseError) {
       const detail = text.trim() ? text.slice(0, 300) : String(parseError);
-      throw new Error(`服务端回的不是 JSON（HTTP ${response.status}）：${detail}`);
+      // ⚠️ **原错挂 cause**（eslint 10 的 `preserve-caught-error`）：文本已经
+      //   说给用户听了，原**对象**留着（栈与原字段）——排查时还能拿到。
+      throw new Error(`服务端回的不是 JSON（HTTP ${response.status}）：${detail}`, {
+        cause: parseError,
+      });
     }
     return toResourceDocument(raw);
   }

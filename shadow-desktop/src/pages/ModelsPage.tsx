@@ -142,6 +142,18 @@ interface EngineModel {
   source: string;
   default_repo?: string;
   is_default?: boolean;
+  /** ⚠️ **输入模态**（2026-11-24）—— 这条模型**吃什么**。
+   *
+   * ⚠️ 来自 neuron's `/v1/models` 那一面（**引擎自报** ＝ 部署真相）⇒ ⇒
+   * **词已是 canonical 那一套**（text / image / audio / video / pdf）⇒ ⇒
+   * 客户端**只认这一套** ⇒ ⇒ 界面这一格不会空着。
+   *
+   * ⚠️ **空数组 ＝ 引擎没说**（**不是**「只能吃文本」）⇒ ⇒ 界面不画徽章
+   * （不许拿空数组画一个空徽章 ⇒ ⇒ 那是在骗人）。
+   */
+  input_modalities?: string[];
+  /** 那份模态从哪来（`upstream` ＝ 引擎自报）⇒ ⇒ 悬停可见。 */
+  input_modalities_source?: string;
 }
 
 interface ModelDownloadTask {
@@ -1039,6 +1051,12 @@ function InstalledModelCard({ model, onRelease }: {
           <h4 className="truncate text-sm font-medium text-foreground">{model.id}</h4>
           <div className="mt-1 flex flex-wrap items-center gap-1">
             <RuntimeBadge impl={model.engine_impl} />
+          {/* ⚠️ **输入模态**（2026-11-24）—— 这条模型吃什么（`/v1/models`
+              那一列，**词已是 canonical 那一套**）＋ 那份模态从哪来。 */}
+          <ModelInputModalities
+            modalities={model.input_modalities}
+            source={model.input_modalities_source}
+          />
           </div>
         </div>
         {sizeStr && <Badge variant="outline" size="sm">{sizeStr}</Badge>}
@@ -1087,6 +1105,12 @@ function SupportedModelCard({ model, isDownloading, onDownload }: {
           <h4 className="truncate text-sm font-medium text-foreground">{model.id}</h4>
           <div className="mt-1 flex flex-wrap items-center gap-1">
             <RuntimeBadge impl={model.engine_impl} />
+          {/* ⚠️ **输入模态**（2026-11-24）—— 这条模型吃什么（`/v1/models`
+              那一列，**词已是 canonical 那一套**）＋ 那份模态从哪来。 */}
+          <ModelInputModalities
+            modalities={model.input_modalities}
+            source={model.input_modalities_source}
+          />
           </div>
         </div>
         <div className="flex flex-shrink-0 flex-wrap justify-end gap-1">

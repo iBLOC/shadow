@@ -13,7 +13,7 @@ import '../screens/mcp_screen.dart';
 import '../screens/skills_screen.dart';
 import '../screens/providers_screen.dart';
 import '../screens/conversation_screen.dart';
-import '../screens/memory_screen.dart';
+import '../screens/ontology_screen.dart';
 import '../screens/agents_screen.dart';
 import '../screens/manage/management_hub_screen.dart';
 import '../screens/prompt_settings_screen.dart';
@@ -23,7 +23,10 @@ import '../screens/flows_screen.dart';
 import '../screens/discovery_screen.dart';
 import '../screens/identity_screen.dart';
 import '../screens/logs_screen.dart';
-import '../screens/resonance_screen.dart';
+import '../screens/library_screen.dart';
+// ⚠️ **记忆中心**（2026-11-22）—— 「记忆」tab 的落地页（资料库／本体图谱／
+// 任务经验 三块 ＋ 上方 tabs）。
+import '../screens/memory_center_screen.dart';
 import '../services/encephalon/encephalon_mobile_page.dart';
 import '../widgets/main_shell.dart';
 
@@ -39,6 +42,8 @@ class AppRoutes {
   static const String manageSkills = '/manage/skills';
   static const String manageAgents = '/manage/agents';
   static const String manageMemory = '/manage/memory';
+  /// 「新建本体」—— 模板包（骨架 ＋ 表映射 ＋ 口径）⇒ ⇒ 形状与桌面端同构。
+  static const String ontology = '/ontology';
   static const String settings = '/settings';
   static const String promptSettings = '/settings/prompt';
   static const String voice = '/voice';
@@ -50,7 +55,13 @@ class AppRoutes {
   static const String flows = '/flows';
   static const String discovery = '/discovery';
   static const String logs = '/logs';
-  static const String resonance = '/resonance';
+  // **资料库**（2026-11-20）—— 生成的产物（图片／视频）归档那一页。
+  // 入口在「能力」hub 的卡片格里（不占底部 tab —— 底部四格不动）。
+  static const String library = '/library';
+
+  /// **记忆 tab**（2026-11-22）—— 三块内容 ＋ 上方 tabs（资料库／本体图谱／
+  /// 任务经验）。
+  static const String memory = '/memory';
   static const String encephalonEmbedded = '/settings/encephalon';
   static const String identity = '/settings/identity';
 
@@ -60,7 +71,6 @@ class AppRoutes {
   static const String providers = '/providers';
   static const String mcp = '/mcp';
   static const String skills = '/skills';
-  static const String memory = '/memory';
 }
 
 /// Wrap a page in MainShell with current route context
@@ -133,6 +143,25 @@ final GoRouter appRouter = GoRouter(
       pageBuilder: (context, state) =>
           _fadePage(state, _wrapInShell(state, const TaskBoardScreen())),
     ),
+    // Memory tab —— 资料库／任务经验／本体记忆（三块 ＋ 上方 tabs）
+    //
+    // ⚠️ `?tab=ontology` ⇒ ⇒ 落到**第三格**（本体记忆）⇒ ⇒ 「能力」那一侧
+    // 的记忆入口可以直接指到这一格 ⇒ ⇒ **记忆只有一个入口**（2026-11-23）。
+    GoRoute(
+      path: AppRoutes.memory,
+      name: 'memory',
+      pageBuilder: (context, state) => _fadePage(
+        state,
+        _wrapInShell(
+          state,
+          MemoryCenterScreen(
+            initialTab: state.uri.queryParameters['tab'] == 'ontology'
+                ? MemoryCenterTab.graph
+                : MemoryCenterTab.library,
+          ),
+        ),
+      ),
+    ),
     GoRoute(
       path: AppRoutes.conversation,
       name: 'conversations',
@@ -176,19 +205,35 @@ final GoRouter appRouter = GoRouter(
       pageBuilder: (context, state) =>
           _fadePage(state, _wrapInShell(state, const AgentsScreen())),
     ),
+    // ⚠️ **旧入口并进「本体记忆」那一格**（2026-11-23）——
+    //
+    // 以前「记忆管理」只有这一个独立页 ⇒ ⇒ 底 tab「记忆」里**没有**它
+    // ⇒ ⇒ 用户在"能力"那一侧找记忆、在底 tab 那一侧又找不到 ⇒ ⇒ 两个
+    // 地方各有一半 ⇒ ⇒ ⇒ 现在：底 tab「记忆」第三格 = **本体记忆**
+    // （图 ＋ 记忆条目）⇒ ⇒ 这个旧路由**重定向**到那里 ⇒ ⇒ 老 deep
+    // link 仍然进得来（落到合并后的地方）。
     GoRoute(
       path: AppRoutes.manageMemory,
       name: 'manageMemory',
-      pageBuilder: (context, state) =>
-          _fadePage(state, _wrapInShell(state, const MemoryScreen())),
+      redirect: (_, _) => '${AppRoutes.memory}?tab=ontology',
     ),
     // Settings tab
+    // 本体（新建本体那一屏）—— 与桌面端 `/ontology` 同一条路。
+    GoRoute(
+      path: AppRoutes.ontology,
+      name: 'ontology',
+      pageBuilder: (context, state) =>
+          _fadePage(state, _wrapInShell(state, const OntologyScreen())),
+    ),
     GoRoute(
       path: AppRoutes.settings,
       name: 'settings',
       pageBuilder: (context, state) {
         final extra = state.extra as Map<String, dynamic>?;
-        final onReset = extra?['onReset'] as VoidCallback? ?? () {};
+        // ⚠️ **不再兜一个空动作** —— 兜出来的空动作会让「重置引擎」那一格
+        // 变成**点了没反应的按钮**（失败长得像成功）⇒ ⇒ 没有真动作 ⇒ ⇒
+        // 那一格**整块不画**（见 SettingsScreen 的 onReset 契约）。
+        final onReset = extra?['onReset'] as VoidCallback?;
         return _fadePage(
           state,
           _wrapInShell(state, SettingsScreen(onReset: onReset)),
@@ -278,12 +323,12 @@ final GoRouter appRouter = GoRouter(
       pageBuilder: (context, state) =>
           _fadePage(state, _wrapInShell(state, const LogsPage())),
     ),
-    // Resonance
+    // **资料库** —— 生成的产物归档（与聊天重开取回同一份存储面）。
     GoRoute(
-      path: AppRoutes.resonance,
-      name: 'resonance',
+      path: AppRoutes.library,
+      name: 'library',
       pageBuilder: (context, state) =>
-          _fadePage(state, _wrapInShell(state, const ResonancePage())),
+          _fadePage(state, _wrapInShell(state, const LibraryScreen())),
     ),
     // Embedded Encephalon runtime (NDK .so) —— 与桌面端同款的大脑
     GoRoute(
@@ -319,10 +364,6 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: AppRoutes.skills,
       redirect: (context, state) => AppRoutes.manageSkills,
-    ),
-    GoRoute(
-      path: AppRoutes.memory,
-      redirect: (context, state) => AppRoutes.manageMemory,
     ),
   ],
   errorBuilder: (context, state) => Scaffold(

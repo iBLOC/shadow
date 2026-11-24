@@ -123,8 +123,13 @@ class _TtsErrorBannerState extends State<TtsErrorBanner> {
             ),
           ),
           IconButton(
-            icon: Icon(Icons.close, size: 16, color: fg),
-            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+            // ⚠️ **不许用 `tooltip:`**（与 config_save_error_banner 同一刀）：
+            // 横幅挂在 `MaterialApp.builder` 的 Column 里 ⇒ 无 Overlay 祖先
+            // ⇒ `Tooltip` 在 build 时就抛 ⇒ 一次出错＝整个 App 红屏。
+            icon: Semantics(
+              label: MaterialLocalizations.of(context).closeButtonTooltip,
+              child: Icon(Icons.close, size: 16, color: fg),
+            ),
             onPressed: () => setState(() => _reason = null),
           ),
         ],

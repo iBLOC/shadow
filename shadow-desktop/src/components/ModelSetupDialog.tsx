@@ -71,7 +71,11 @@ const PROVIDERS: Array<{
   },
 ];
 
-export function ModelSetupDialog({ open, onClose, userMessage, onConfigured }: ModelSetupDialogProps) {
+// ⚠️ **`onConfigured` 仍在 props 里，但这一格解构它**（2026-11-22）：
+//   成功那一支被删（不可达）⇒ ⇒ 它**暂时没人叫**⇒ ⇒ 但**契约先留着**
+//   （调用方不用改）⇒ ⇒ 等端脑真接上「配置 LLM」那个接口、
+//   成功那一支重写时**重新解构它**即可。
+export function ModelSetupDialog({ open, onClose, userMessage }: ModelSetupDialogProps) {
   const { t } = useTranslation();
   const [step, setStep] = useState<'pick' | 'configure' | 'testing' | 'success' | 'error'>('pick');
   const [selected, setSelected] = useState<Provider | null>(null);
@@ -113,14 +117,12 @@ export function ModelSetupDialog({ open, onClose, userMessage, onConfigured }: M
       // `src-tauri/src/**` 里**没有任何一处**读它 ⇒ ⇒ 「下次启动会自动加载」
       // 曾经是界面在**撒谎**（说了一个不存在的落点）。
       throw new Error('该能力尚未实现：端脑还没有「配置 LLM」的接口。');
-      setStep('success');
-      // ⚠️ 旧的落点 `~/.shadow/cortex/llm-config.json` **已不生效**（Rust 侧
-      // 没有读它的地方）⇒ ⇒ 这一支只有等端脑真的接上
-      // `/api/telencephalon/admin/llm` 之后才该走通。
-      setTimeout(() => {
-        onConfigured();
-        handleClose();
-      }, 1500);
+      // ⚠️ **成功那一支已被删**（2026-11-22）：它在 `throw` **之后** ⇒ ⇒
+      //   **不可达**（eslint 10 的 `no-unreachable` 逮到）⇒ ⇒ 而它写的还是
+      //   那个**已不生效**的落点 `~/.shadow/cortex/llm-config.json`
+      //   （Rust 侧没有读它的地方）⇒ ⇒ 留着它＝**界面里一份够不着的成功态**
+      //   ⇒ ⇒ 等端脑真接上 `/api/telencephalon/admin/llm` 之后，
+      //   **重新写这一支**（成功 ⇒ `setStep('success')` ＋ 收口），别把它当遗产继承。
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setStep('error');
@@ -182,7 +184,7 @@ export function ModelSetupDialog({ open, onClose, userMessage, onConfigured }: M
             {provider.requiresKey && (
               <>
                 <div>
-                  <Label htmlFor="apiKey">API Key</Label>
+                  <Label htmlFor="apiKey">{t('modelSetup.apiKey')}</Label>
                   <Input
                     id="apiKey"
                     type="password"
@@ -194,7 +196,9 @@ export function ModelSetupDialog({ open, onClose, userMessage, onConfigured }: M
                 </div>
                 {(provider.id === 'mimo' || provider.id === 'deepseek') && (
                   <div>
-                    <Label htmlFor="baseUrl">Base URL (可选)</Label>
+                    <Label htmlFor="baseUrl">
+                      {t('modelSetup.baseUrlOptional')}
+                    </Label>
                     <Input
                       id="baseUrl"
                       type="text"

@@ -85,7 +85,13 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
   /// 启动流程自己最多试 3 次（中间还有 2s / 4s 退避），所以这里留够
   /// 一次完整启动的预算 —— 但**必须有上限**：起不来也不能把用户永远
   /// 吊在「发送中」。
-  static const Duration _readyTimeout = Duration(seconds: 15);
+  ///
+  /// ⚠️ **为什么是 30s 而不是 15s**（2026-11-20）：真机冷启动实测
+  /// **15.4 秒**（本文件 2026-11-01 的取证）＞ 旧上限 15 秒 ⇒ ⇒
+  /// 启动窗口里发的**第一条消息必然超时** ⇒ 请求落到没人监听的端口
+  /// ⇒ 连接被拒 ⇒ 用户看到报警。30s = 一次完整冷启动 ＋ 退避 ＋ 余量；
+  /// 配合对话页的「大脑启动中」横幅，这一段等待**看得见**。
+  static const Duration _readyTimeout = Duration(seconds: 30);
 
   final EncephalonMobileService _service;
   final Ref<EncephalonMobileState> _ref;
@@ -472,11 +478,15 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
     final notifier = _ref.read(brainModelSourceProvider.notifier);
     final routing = _ref.read(brainModelSourceProvider).routing;
 
-    // 1) 读端脑基线（读不到 ⇒ 不盲发）。
-    CapabilityDefaultsView view;
+    // 1) 读**大脑面**基线（读不到 ⇒ 不盲发）。
+    //    ⚠️⚠️ **读大脑面，不是能力目录**（2026-11-20）—— 默认模型的唯一
+    //    真源在大脑面（`/model/defaults`）⇒ ⇒ 能力目录那份**不带**默认值
+    //    ⇒ ⇒ 从那儿读 ⇒ ⇒ 基线是空的 ⇒ ⇒ 下发时把别处的配置**抹掉**
+    //    （失败长得像成功：界面看着「设好了」，其实发的是残缺载荷）。
+    BrainModelDefaultsView view;
     try {
-      view = CapabilityDefaultsView.fromJson(
-        await client.getCapabilityDefaults(),
+      view = BrainModelDefaultsView.fromJson(
+        await client.getBrainModelDefaults(),
       );
     } catch (e) {
       _log.warning('分档默认基线读取失败，叶区覆盖未下发: $e');
@@ -589,8 +599,9 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
     var defaults = routing.capabilityDefaults;
     var lobeDefaults = routing.lobeCapabilityOverrides;
     try {
-      final view = CapabilityDefaultsView.fromJson(
-        await client.getCapabilityDefaults(),
+      // ⚠️ **读大脑面那份**（默认模型的唯一真源）—— 不是能力目录那份。
+      final view = BrainModelDefaultsView.fromJson(
+        await client.getBrainModelDefaults(),
       );
       defaults = unionCapabilityDefaults(defaults, view.defaults);
       lobeDefaults = unionLobeDefaults(lobeDefaults, view.lobeDefaults);
@@ -772,6 +783,22 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
   /// `/shadow/v1/*` + `/api/telencephalon/*`）。把它指过来只会把
   /// 「连接被拒」换成「404」，反而更难排查。
   void _pointClientsAtAgentSurface(int? agentPort) {
+    // ⚠️ **局域网大脑让位**（2026-11-19）—— 用户在发现式选择器里选了
+    // 「局域网大脑」且配了地址 ⇒ 内嵌大脑**不接管**（client 保持指
+    // 配置里那个地址 ＋ 用户为外部端脑配的那套凭据）⇒ 否则内嵌每次
+    // 启动都会把指针拽回本机随机端口 ⇒ 「选了、存了、一重启就又指回
+    // 内嵌」＝ 同一族「配了等于没配」。缺一样（没选 lan / 没配地址）
+    // ⇒ 行为与今天一模一样。
+    // ⚠️ 取舍：内嵌大脑**照旧起**（本机推理/服务状态页还要用它；
+    // 资源成本记账，停不停另刀拍板）—— 这里只让出「client 指谁」这一格。
+    final cfg = AppConfigService();
+    if (cfg.telencephalonBackendSource == 'lan' &&
+        (cfg.telencephalonBaseUrl?.isNotEmpty ?? false)) {
+      _log.info(
+        '局域网后端生效（${cfg.telencephalonBaseUrl}）—— 内嵌大脑接管让位',
+      );
+      return;
+    }
     if (agentPort == null || agentPort <= 0) {
       // ⚠️⚠️ 端脑面这会儿还没起来 —— **不能**再「保持指向外部端脑」了事。
       // native `start()` 回来时端脑面经常还在 boot 途中（agentPort==0），

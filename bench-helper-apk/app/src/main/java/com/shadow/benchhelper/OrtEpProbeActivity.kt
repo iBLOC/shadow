@@ -32,21 +32,35 @@ class OrtEpProbeActivity : ComponentActivity() {
 
     private val tag = "SHADOWBENCH"
 
+    /** Input side length is 256 - the file name carries it (see below). */
+    private val inputSide = 256
+
+    private val modelName = "probe_conv_gemm_$inputSide.onnx"
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Thread { run() }.start()
+        // ⚠️ The worker method is named `runProbe`, NOT `run`: inside a
+        // `Thread { ... }` SAM lambda a bare `run()` can resolve to
+        // `Thread.run()` (the empty override) instead of this class's
+        // method - which silently starts a thread that does nothing.
+        Thread { runProbe() }.start()
     }
 
     private fun log(msg: String) {
         Log.i(tag, "ORT: $msg")
     }
 
-    private fun run() {
+    private fun runProbe() {
         try {
             // 1. stage the model into the app's own storage
-            val model = File(filesDir, "probe_conv_gemm.onnx")
+            //
+            // ⚠️ The file name carries the input size on purpose: gradle's
+            // asset merge can serve a stale copy under an unchanged name
+            // (we shipped a 224-input model once while the code fed 256 -
+            // every EP then failed with "Got: 256 Expected: 224").
+            val model = File(filesDir, modelName)
             if (!model.exists() || model.length() == 0L) {
-                assets.open("probe_conv_gemm.onnx").use { input ->
+                assets.open(modelName).use { input ->
                     model.outputStream().use { output -> input.copyTo(output) }
                 }
             }
@@ -55,8 +69,8 @@ class OrtEpProbeActivity : ComponentActivity() {
             val env = OrtEnvironment.getEnvironment()
             log("ort env ready")
 
-            val input = FloatArray(3 * 256 * 256) { (it % 97) / 97f }
-            val shape = longArrayOf(1, 3, 256, 256)
+            val input = FloatArray(3 * inputSide * inputSide) { (it % 97) / 97f }
+            val shape = longArrayOf(1, 3, inputSide.toLong(), inputSide.toLong())
 
             // 2. CPU EP
             bench("CPU", env, model, input, shape, null)

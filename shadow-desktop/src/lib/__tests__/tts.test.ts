@@ -11,9 +11,12 @@ const mockProbeDeviceAudio = vi.hoisted(() =>
   vi.fn(async () => ({ muted: false, known: false })),
 );
 
-vi.mock('../openaiClient', () => ({
-  openaiClient: {
-    speech: (...args: unknown[]) => mockSpeech(...args),
+// ⚠️ **主路径走端脑 voice 门面**（2026-11-21 订正）—— 旧版打 neuron 的
+// `/v1/audio/speech`（本地引擎-only）⇒ 配置的 tts 默认/云腿/音色继承整条
+// 被绕过。替身跟着换面（签名：text, voice?, model?, lobe?）。
+vi.mock('../telencephalonClient', () => ({
+  telencephalonClient: {
+    synthesizeSpeech: (...args: unknown[]) => mockSpeech(...args),
   },
 }));
 
@@ -108,6 +111,35 @@ describe('ttsService — Web Speech fallback', () => {
 
     expect(mockSpeech).toHaveBeenCalledOnce();
     expect(mockSpeechSynthesis.speak).not.toHaveBeenCalled();
+  });
+
+  // ⚠️ **走门面、不写死**（2026-11-21 音色刀）—— 主路径打端脑 voice 门面
+  // （与移动端同一条），model/voice **不递**（让端脑按「分档默认 → 继承的
+  // tts_voice → 族默认」解析）；lobe='temporal'（朗读是颞叶技能，带上它
+  // 叶区级 tts 覆盖才生效）。旧版写死 'tts-1'/'alloy' 各自误伤过一族。
+  it('⚠️ 主路径走 voice 门面：不写死 model/voice，带 temporal 叶区', async () => {
+    mockSpeech.mockResolvedValue(new Blob(['mp3-data'], { type: 'audio/mpeg' }));
+
+    const { ttsService } = await import('../tts');
+    // ⚠️ 文本与别的用例不同 —— audioCache 是模块级的（同文本同 opts
+    // 会命中缓存 ⇒ 一发都不烧 ⇒ 「门面被调」钉不住）。
+    await ttsService.speak('门面形状探针');
+
+    expect(mockSpeech).toHaveBeenCalledWith('门面形状探针', undefined, undefined, 'temporal');
+  });
+
+  it('⚠️ 显式给的 model/voice 照递（显式优先于继承）', async () => {
+    mockSpeech.mockResolvedValue(new Blob(['mp3-data'], { type: 'audio/mpeg' }));
+
+    const { ttsService } = await import('../tts');
+    await ttsService.speak('显式音色探针', { model: 'speech-02-hd', voice: 'female-yujie' });
+
+    expect(mockSpeech).toHaveBeenCalledWith(
+      '显式音色探针',
+      'female-yujie',
+      'speech-02-hd',
+      'temporal',
+    );
   });
 
   it('falls back to Web Speech when telencephalon returns STRUCT_ERROR|5030|', async () => {

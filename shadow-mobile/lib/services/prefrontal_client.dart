@@ -379,6 +379,28 @@ class PrefrontalClient {
     await _request('POST', '/hippocampus/api/memory', body: request.toJson());
   }
 
+  /// 删除一条记忆 —— `DELETE /api/memory/{id}`（2026-11-23 补上）。
+  ///
+  /// ⚠️ **为什么手机端以前没有这一条**：桌面端早就有删除按钮
+  /// （`MemoryPage.tsx`）⇒ ⇒ **手机上没有** ⇒ ⇒ 两端不对等 ⇒ ⇒ 用户在
+  /// 手机上只能看着一条记忆**删不掉** ⇒ ⇒ 「界面没有的功能＝没有那件事」
+  /// （失败长得像成功）。
+  ///
+  /// ⚠️ **写门只认 admin token** ⇒ ⇒ `_request` 已经带上（见它上面那句
+  /// 注释）⇒ ⇒ 这里**不许**自己另拼一套头。
+  ///
+  /// ⚠️ **服务端现在连图节点一起删**（2026-11-23：以前只删记忆行 ⇒ ⇒ 用户
+  /// 在「本体图谱」那一格**仍然看得见**那条"已经删掉"的记忆 ⇒ ⇒ 删除在
+  /// 用户看得见的那一面没生效）⇒ ⇒ 回执里的 `graph_nodes_removed` 说清连
+  /// 着删了几枚。
+  Future<int> deleteMemory(String id) async {
+    final data = await _request<Map<String, dynamic>>(
+      'DELETE',
+      '/hippocampus/api/memory/${Uri.encodeComponent(id)}',
+    );
+    return (data['graph_nodes_removed'] as num?)?.toInt() ?? 0;
+  }
+
   /// 复制一条记忆到另一个租户 —— `POST /api/memory`。
   ///
   /// ⚠️ 海马体**没有按 uri 的 upsert** —— `POST /api/memory` 永远**追加

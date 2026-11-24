@@ -159,6 +159,12 @@ function footerText(call: ToolCallMessage): string | null {
   switch (call.status) {
     case 'succeeded': {
       const took = call.latencyMs != null ? ` in ${call.latencyMs}ms` : '';
+      // ⚠️ 叶区**自己**跑的工具 ⇒ ⇒ 结果**已经**在这一轮被模型用掉了
+      // ⇒ ⇒ 写「随下一轮带回去」是**假的**（那一句在 local 这一路上
+      // 会把「已经生效」说成「还没生效」）⇒ ⇒ 失败长得像成功。
+      if (call.delivery === 'local') {
+        return `done${took} · result used in this turn`;
+      }
       // ⚠️ AG-UI 那一路**没有**旁路回传 ⇒ ⇒ 措辞不许写「reported to
       // telencephalon」⇒ ⇒ 那句话在那一路上是**假的**。
       if (call.delivery === 'inline') {
@@ -169,6 +175,11 @@ function footerText(call: ToolCallMessage): string | null {
         : `done${took} · NOT reported to telencephalon`;
     }
     case 'failed':
+      // ⚠️ 叶区自己跑的工具失败 ⇒ ⇒ 模型**这一轮**已经看到了失败
+      // ⇒ ⇒ 措辞不许说「下一轮才带回去」。
+      if (call.delivery === 'local') {
+        return 'failed · the tool failed in this turn';
+      }
       if (call.delivery === 'inline') {
         return 'failed · failure carried in the next turn';
       }

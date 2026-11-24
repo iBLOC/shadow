@@ -92,6 +92,9 @@ class _FlowsList extends ConsumerWidget {
   }
 
   void _showRunDialog(BuildContext context, WidgetRef ref, FlowMeta flow) {
+    // ⚠️ 这个方法**不在 build 里** ⇒ ⇒ build 那个局部 `l10n` 看不到
+    // ⇒ ⇒ 这里自己取一份（`AppLocalizations.of(context)`）。
+    final l10n = AppLocalizations.of(context)!;
     final inputsController = TextEditingController(text: '{}');
     showDialog(
       context: context,
@@ -115,13 +118,88 @@ class _FlowsList extends ConsumerWidget {
                     : Map<String, dynamic>.from(
                         jsonDecode(inputsController.text) as Map,
                       );
-                final result = await ref.read(flowsProvider.notifier).runFlow(flow.name, inputs);
+                // ⚠️ **直传 id，不传 name**（2026-11-24 真机实测的修法）：
+                //   旧实现传 name ⇒ ⇒ 客户端要**按名解析** ⇒ ⇒ 解析不到时
+                //   **静默跑列表第一条** ⇒ ⇒ 「点 A 跑 B」而界面说「运行完成」。
+                // ⇒ ⇒ 列表里**本来就有 id** ⇒ ⇒ 直接用它 ⇒ ⇒ 解析那一环
+                //   **根本不存在** ⇒ ⇒ 那副面孔从根上消失。
+                final result = await ref.read(flowsProvider.notifier).runFlow(flow.id, inputs);
                 if (context.mounted) {
+                  if (result.isPaused) {
+                    // ⚠️ **暂停要能回答**（2026-11-20）—— 只显示「在等什么」
+                    //   却**不许回答** ⇒ ⇒ 那一轮永远配不回来 ⇒ ⇒
+                    //   「暂停长得像能续跑，其实配不回对」。
+                    // ⇒ ⇒ 弹框里给「回答／放弃」两个动作 ＋ 那枚 id
+                    //   **逐字**带回去（官方那把钥匙）。
+                    final interruptId = result.requestedInput?.id ?? '';
+                    final answerController = TextEditingController();
+                    showDialog(
+                      context: context,
+                      builder: (dialogCtx) => AlertDialog(
+                        title: Text(l10n.flowRunPaused),
+                        content: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(result.requestedInput?.message ?? ''),
+                            if (interruptId.isNotEmpty) Text('id: $interruptId'),
+                            TextField(
+                              controller: answerController,
+                              decoration: InputDecoration(
+                                hintText: l10n.flowAnswerPlaceholder,
+                              ),
+                              maxLines: 3,
+                            ),
+                          ],
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () async {
+                              Navigator.pop(dialogCtx);
+                              await _respondToPause(
+                                context,
+                                ref,
+                                flow.id,
+                                interruptId,
+                                'cancelled',
+                              );
+                            },
+                            child: Text(l10n.flowAbandon),
+                          ),
+                          FilledButton(
+                            onPressed: () async {
+                              Navigator.pop(dialogCtx);
+                              await _respondToPause(
+                                context,
+                                ref,
+                                flow.id,
+                                interruptId,
+                                'resolved',
+                                answerController.text,
+                              );
+                            },
+                            child: Text(l10n.flowAnswer),
+                          ),
+                        ],
+                      ),
+                    );
+                    return;
+                  }
                   showDialog(
                     context: context,
                     builder: (_) => AlertDialog(
-                      title: const Text('Flow result'),
-                      content: Text(result.outputs.toString()),
+                      // ⚠️ **暂停不是失败**（P3）—— 它有**自己的结局**
+                      // ⇒ ⇒ 这里把「在等什么」与**官方那枚 id** 说清楚
+                      // ⇒ ⇒ 而不是把 `outputs` 弹成 `null`。
+                      title: Text(
+                        result.isCancelled
+                            ? l10n.flowRunCancelled
+                            : l10n.flowRunCompleted,
+                      ),
+                      content: Text(
+                        result.isCancelled
+                            ? l10n.flowRunCancelled
+                            : (result.outputs ?? {}).toString(),
+                      ),
                       actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
                     ),
                   );
@@ -137,6 +215,69 @@ class _FlowsList extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  /// **回答一次暂停**（2026-11-20）—— 官方 `ResumeEntry` 家族。
+  ///
+  /// ⚠️ 那枚 `interruptId` **逐字**来自暂停那一次（官方那把钥匙）⇒ ⇒
+  /// 现编一枚 ⇒ ⇒ 服务端 404（「答的不是那一次」）。
+  /// ⚠️ 回答之后还是**三值**（可能再暂停 ⇒ 界面继续等）。
+  ///
+  /// ⚠️ **`ref` 显式传进来**：这是 `ConsumerWidget` ⇒ ⇒ `ref` 只在
+  ///   `build` 里可用 ⇒ ⇒ 异步回调里拿不到（analyze 当场报
+  ///   `Undefined name 'ref'`）。
+  Future<void> _respondToPause(
+    BuildContext context,
+    WidgetRef ref,
+    String flowIdOrName,
+    String interruptId,
+    String status, [
+    String answer = '',
+  ]) async {
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      final result = await ref
+          .read(flowsProvider.notifier)
+          .resumeFlow(flowIdOrName, interruptId, status, payload: answer);
+      if (!context.mounted) return;
+      if (result.isPaused) {
+        // **再停一次** —— 一次 run 可以问多轮 ⇒ ⇒ 用**新的**那枚继续等。
+        await _respondToPause(
+          context,
+          ref,
+          flowIdOrName,
+          result.requestedInput?.id ?? '',
+          'resolved',
+          answer,
+        );
+        return;
+      }
+      showDialog(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: Text(
+            result.isCancelled ? l10n.flowRunCancelled : l10n.flowRunCompleted,
+          ),
+          content: Text(
+            result.isCancelled
+                ? l10n.flowRunCancelled
+                : (result.outputs ?? {}).toString(),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Resume failed: $e')),
+        );
+      }
+    }
   }
 }
 

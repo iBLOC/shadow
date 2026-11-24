@@ -12,9 +12,6 @@ vi.mock('../../stores/telencephalonStore', () => ({
     sel({ status: store.status }),
 }));
 
-vi.mock('../../stores/resonanceStore', () => ({
-  useResonanceStore: () => ({ pendingTasks: [] }),
-}));
 
 import { Layout } from '../Layout';
 

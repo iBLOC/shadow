@@ -12,6 +12,11 @@ import { useThemeStore } from '../stores/themeStore';
 // `initReactI18next`）⇒ ⇒ 谁 import 谁炸（模块加载即失败）。
 // `core` 是**同一个实例**、只是不带 React（见 `src/i18n/core.ts` 的文件头）。
 import { ensureI18n } from '../i18n/core';
+// ⚠️ **为什么契约类型用 i18next 自己的 `TOptions`** —— i18next 27 起，
+// `t` 的类型是**重载＋泛型**的（`TFunction`），返回类型也不再是纯 `string`
+// ⇒ ⇒ **自己声明一个 `(key, opts?) => string` 去接它，接不住**（TS2345）。
+// ⇒ ⇒ 契约直接用上游的 `TOptions`（options **必填**）⇒ ⇒ 形状与上游一致。
+import type { TOptions } from 'i18next';
 import { telencephalonClient } from './telencephalonClient';
 import { safeInvokeOrThrow } from './tauriSafe';
 import {
@@ -22,6 +27,11 @@ import {
   type CuOutcome,
 } from './cuErrors';
 import { weatherClient } from './weatherClient';
+// ⚠️ **资料库的归档那一半**（2026-11-20，与移动端同一刀的桌面半边）——
+// 文档面客户端（海马体 /api/documents/*，`kind=artifact`）。
+// 单例在调用时才读 store（地址／钥匙／租户），模块加载无副作用
+// ⇒ node 环境的判据 import 本文件不受影响。
+import { documentsClient } from './documentsClient';
 // ⚠️⚠️ **协议层不静态 import** —— a2uiClient / a2uiProtocol 会拖进官方 React
 //   渲染器（@a2ui/react），而它在**模块求值**时就要 HTMLElement
 //   ⇒ ⇒ node 环境（没有 DOM）里静态 import 它 ⇒ 直接 ReferenceError
@@ -121,16 +131,53 @@ export class ClientToolRegistry {
  * ⚠️ 把组件树原样喂回模型 ⇒ 模型上下文被一堆 JSON 淹了 ⇒ ⇒
  * 这里只把 `report` 那一句交出去 ⇒ ⇒ 界面那份仍然完整。
  *
+ * ⚠️ **产物引用（`artifacts`）跟着 report 一起过去**（2026-11-20 资料库
+ * 那一刀）：只有 id／mime／名字的引用清单（几十字节），**没有 base64**
+ * ⇒ ⇒ 端脑把它逐字落进 `[tool_result]` 轮文本 ⇒ ⇒ 重开会话时客户端
+ * 据此按引用取回字节。**与移动端 `pickReportPayload` 同一处规则**。
+ *
  * ⚠️ 没有 `report` 的工具**原样回传**（别把别人的结果改形状）。
  */
 export function pickReportPayload(result: unknown): unknown {
   if (result && typeof result === 'object' && !Array.isArray(result)) {
     const report = (result as { report?: unknown }).report;
     if (typeof report === 'string' && report.trim() !== '') {
-      return { report };
+      const refs = artifactRefsOf(result);
+      return { report, ...(refs.length > 0 ? { artifacts: refs } : {}) };
     }
   }
   return result;
+}
+
+/** 工具结果里的**产物引用**（`{ artifacts: [{ id, mime, name, size? }] }`）。 */
+export interface ArtifactRef {
+  id: string;
+  mime: string;
+  name: string;
+  size?: string;
+}
+
+/** 抽产物引用清单 —— **只有引用，永无 base64**；认不出的条目跳过。 */
+export function artifactRefsOf(result: unknown): ArtifactRef[] {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return [];
+  const artifacts = (result as { artifacts?: unknown }).artifacts;
+  if (!Array.isArray(artifacts)) return [];
+  const out: ArtifactRef[] = [];
+  for (const item of artifacts) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const id = (item as { id?: unknown }).id;
+    if (typeof id !== 'string' || id === '') continue;
+    const mimeRaw = (item as { mime?: unknown }).mime;
+    const nameRaw = (item as { name?: unknown }).name;
+    const sizeRaw = (item as { size?: unknown }).size;
+    out.push({
+      id,
+      mime: typeof mimeRaw === 'string' ? mimeRaw : '',
+      name: typeof nameRaw === 'string' ? nameRaw : '',
+      ...(typeof sizeRaw === 'string' && sizeRaw !== '' ? { size: sizeRaw } : {}),
+    });
+  }
+  return out;
 }
 
 /** 图片生成工具（`generate_image`）执行结果里的**一张图片附件**。 */
@@ -354,14 +401,19 @@ async function runCu(
   } catch (e) {
     if (isCuErrorPayload(e)) {
       // 结构化失败 ⇒ ⇒ 判定就在里头 ⇒ ⇒ 原样带出去。
+      // ⚠️ **原错对象也要留住**（`{ cause }`）：文本带出去是「用户看得见」，
+      //   cause 留住是「排查时还拿得到栈与原字段」（eslint 10 的
+      //   `preserve-caught-error` 正是这一条纪律的机器版）。
       throw new Error(
         `computer-use ${action} failed [${e.code}]: ${e.message} — ${describeDisposition(e.disposition)}`,
+        { cause: e },
       )
     }
     // 环境级失败（web build 没有 Tauri／命令不存在）⇒ ⇒ **不知道有没有落地**
     // ⇒ ⇒ 保守地说「不确定」，**不许**说「没落地」。
     throw new Error(
       `computer-use ${action} failed: ${formatCuError(e)} — delivery unknown (retry unsafe)`,
+      { cause: e },
     )
   }
 }
@@ -442,9 +494,10 @@ async function runCuRead<T>(
     if (isCuErrorPayload(e)) {
       throw new Error(
         `computer-use ${action} failed [${e.code}]: ${e.message} — ${describeDisposition(e.disposition)}`,
+        { cause: e },
       )
     }
-    throw new Error(`computer-use ${action} failed: ${formatCuError(e)}`)
+    throw new Error(`computer-use ${action} failed: ${formatCuError(e)}`, { cause: e })
   }
 }
 
@@ -467,6 +520,64 @@ const IMAGE_LOBE = 'occipital';
 const VIDEO_POLL_INTERVAL_MS = 3000;
 const VIDEO_POLL_BUDGET_MS = 180000;
 
+/** base64 → 字节（归档上传用；文档面的 body 是**裸字节**）。 */
+function base64ToBytes(b64: string): Uint8Array {
+  const binary = atob(b64);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) out[i] = binary.charCodeAt(i);
+  return out;
+}
+
+/**
+ * **视频的归档那一半**（2026-11-20 资料库那一刀）—— 成功形状的回包
+ * **当场**把上游 CDN 的 mp4 下载下来归档进文档面（那个链接**有时效**，
+ * 过期就永远取不回）。失败**不掩盖生成成功**：视频还是这个 url
+ * （report 里照旧带着），只是资料库里没有 ⇒ 顶层 `archiveErrorText`
+ * 如实说（不静默）。⇒ **与移动端 `archiveVideoIfNeeded` 同一处规则**。
+ */
+async function archiveVideoIfNeeded(
+  result: { report: string; video: Record<string, unknown> },
+): Promise<{
+  report: string;
+  video: Record<string, unknown>;
+  artifacts?: ArtifactRef[];
+  archiveErrorText?: string;
+}> {
+  const video = result.video;
+  const url = video['url'];
+  if (typeof url !== 'string' || url === '') return result;
+  try {
+    // ⚠️ **先下载、后归档** —— CDN 链接有时效（端脑 videos.rs 文档原话）。
+    // 云上游的 CDN 通常不给跨域头 ⇒ 浏览器侧 fetch 可能被 CORS 拦下
+    // ⇒ 那一格**如实**进 archiveErrorText（资料库里没有这条视频，
+    // 聊天里的链接还能用一会儿 —— 用户得知道重开取不回）。
+    const resp = await fetch(url);
+    if (!resp.ok) {
+      throw new Error(`video download failed (HTTP ${resp.status})`);
+    }
+    const bytes = new Uint8Array(await resp.arrayBuffer());
+    const doc = await documentsClient.upload({
+      name: `video-${Date.now()}.mp4`,
+      bytes,
+      mime: 'video/mp4',
+      kind: 'artifact',
+      source: 'generate_video',
+    });
+    return {
+      ...result,
+      video: { ...video, artifactId: doc.id },
+      artifacts: [
+        { id: doc.id, mime: doc.mime || 'video/mp4', name: doc.name },
+      ],
+    };
+  } catch (e) {
+    return {
+      ...result,
+      archiveErrorText: e instanceof Error ? e.message : String(e),
+    };
+  }
+}
+
 /**
  * **一个视频任务的工具结果** —— **成功 / 还在跑** 两种形状。
  *
@@ -475,7 +586,7 @@ const VIDEO_POLL_BUDGET_MS = 180000;
  * 模型把失败说成「视频好了」。
  */
 function videoToolResult(
-  i18n: { t: (key: string, vars?: Record<string, unknown>) => string },
+  i18n: { t: (key: string, vars: TOptions) => string },
   view: { status: string; url?: string; error?: string },
   taskId: string,
   model: string,
@@ -629,6 +740,16 @@ export const desktopClientTools = new ClientToolRegistry()
         report: i18n.t('a2ui.surfaceDrawn', { label }),
         // ⚠️ **事件那一半给界面，`report` 那一半给模型**（见 pickReportPayload）。
         a2ui_events: result.events,
+        // ⚠️⚠️ **ops 那一半（2026-11-18 这一刀）** —— 官方
+        // `a2ui-middleware` v0.0.16 的 fixed schema：「backend tools return an
+        // `a2ui_operations` envelope」⇒ ⇒ 端脑在 **TOOL_CALL_RESULT** 上读它
+        // ⇒ ⇒ 把它 paint 成 activity ⇒ ⇒ 客户端**不必再走一次 A2A 取数**。
+        //
+        // ⚠️ **ops 从哪来**：`requestA2uiSurface` 已经把官方 SDK 解出来的
+        // **A2UI v1.0 消息**收在 `messages` 里 ⇒ ⇒ 那**就是** ops ⇒ ⇒
+        // 不用再从原始事件重推一遍（也就不用碰协议层那个会拖 React 渲染器
+        // 的模块 ⇒ ⇒ 协议层导入禁令不破）。
+        a2ui_operations: result.messages,
       };
     },
   })
@@ -921,8 +1042,38 @@ export const desktopClientTools = new ClientToolRegistry()
       const images = resp.data.map((d) => ({
         b64: d.b64_json,
         size: d.size,
-        mime: 'image/png',
+        mime: 'image/png' as const,
+        // 归档成功后由下面那一步填上（资料库那条文档的 id）。
+        artifactId: undefined as string | undefined,
       }));
+
+      // ⚠️ **归档进资料库**（2026-11-20，与移动端同一刀的桌面半边）——
+      // 生成的图**当场**上传文档面（`kind=artifact`）⇒ 资料库列得出来、
+      // localStorage 被驱逐时图也还在。归档失败**不掩盖生成成功**：
+      // 逐张如实标注，顶层 `archiveErrorText` 给卡片（不静默）。
+      const archiveErrors: string[] = [];
+      const artifacts: ArtifactRef[] = [];
+      for (const img of images) {
+        try {
+          const doc = await documentsClient.upload({
+            name: `image-${Date.now()}-${artifacts.length + 1}.png`,
+            bytes: base64ToBytes(img.b64),
+            mime: img.mime,
+            kind: 'artifact',
+            text: prompt,
+            source: 'generate_image',
+          });
+          img.artifactId = doc.id;
+          artifacts.push({
+            id: doc.id,
+            mime: doc.mime || img.mime,
+            name: doc.name,
+            ...(img.size ? { size: img.size } : {}),
+          });
+        } catch (e) {
+          archiveErrors.push(e instanceof Error ? e.message : String(e));
+        }
+      }
 
       // ⚠️ **report ≠ 全量**：模型只需要「成了、多大了、给用户看了」这一句；
       // base64 的部分走 `images` 给界面。
@@ -934,6 +1085,11 @@ export const desktopClientTools = new ClientToolRegistry()
           size: images[0]?.size ?? '',
         }),
         images,
+        // ⚠️ **产物引用**（只有 id／mime／名字，**永无 base64**）——
+        // `pickReportPayload` 会带着它一起回传端脑 ⇒ 落进 `[tool_result]`
+        // 轮文本 ⇒ 客户端重开会话时据此重建这张卡。
+        ...(artifacts.length > 0 ? { artifacts } : {}),
+        ...(archiveErrors.length > 0 ? { archiveErrorText: archiveErrors.join('; ') } : {}),
       };
     },
   })
@@ -997,7 +1153,7 @@ export const desktopClientTools = new ClientToolRegistry()
           );
         }
         const view = await telencephalonClient.queryVideo(taskId, model);
-        return videoToolResult(i18n, view, taskId, model);
+        return archiveVideoIfNeeded(videoToolResult(i18n, view, taskId, model));
       }
 
       if (!prompt) {
@@ -1030,7 +1186,7 @@ export const desktopClientTools = new ClientToolRegistry()
           if (!view.url) {
             throw new Error('generate_video: the task succeeded but no video url came back');
           }
-          return videoToolResult(i18n, view, id, usedModel);
+          return archiveVideoIfNeeded(videoToolResult(i18n, view, id, usedModel));
         }
         if (view.status === 'failed' || view.status === 'cancelled') {
           throw new Error(

@@ -16,9 +16,11 @@ import 'a2ui_inline_block.dart';
 import 'message_bubbles.dart';
 import 'tool_call_card.dart';
 import 'unified_input_bar.dart';
+import 'long_conversation_bar.dart';
 import 'camera_preview.dart';
 import 'message_action_sheet.dart';
 import 'image_action_sheet.dart';
+import 'media_preview.dart';
 
 /// Local chat view for on-device inference
 class LocalChatView extends ConsumerStatefulWidget {
@@ -374,13 +376,16 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                               : isImage
                               ? ImageMessageBubble(
                                   imagePath: msg.attachmentPath,
-                                  onTap: () {
-                                    if (msg.attachmentPath != null) {
-                                      debugPrint(
-                                        'Image tapped: ${msg.attachmentPath}',
-                                      );
-                                    }
-                                  },
+                                  // ⚠️ **单击 ⇒ ⇒ 全屏预览**（2026-11-20
+                                  // 用户逐字：「对话内容中的图片 视频支持
+                                  // 单击全屏预览」）—— 这一格以前只是
+                                  // debugPrint（点了**什么也不发生**）。
+                                  onTap: msg.attachmentPath == null
+                                      ? null
+                                      : () => openImagePreview(
+                                            context,
+                                            path: msg.attachmentPath,
+                                          ),
                                   // ⚠️ **长按 ⇒ ⇒ 保存到相册 / 分享到微信**
                                   // （2026-11-17）—— 用户自己发进来的那张
                                   // 图**也能带走**。
@@ -400,6 +405,16 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                               : isVideo
                               ? VideoMessageBubble(
                                   videoPath: msg.attachmentPath,
+                                  // ⚠️ **单击 ⇒ ⇒ 全屏播放**（同上一条
+                                  // 裁定）——以前这一格**连 tap 都没有**。
+                                  onTap: msg.attachmentPath == null
+                                      ? null
+                                      : () => openVideoPreview(
+                                            context,
+                                            VideoPreviewSource(
+                                              path: msg.attachmentPath,
+                                            ),
+                                          ),
                                 )
                               : isFile
                               ? FileMessageBubble(
@@ -564,27 +579,46 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                 // ⚠️ 以前这一行是「附件钮 ＋ 键盘/麦克风切换钮 ＋（TextField
                 // 或 VoiceInputView 二选一）＋ 发送钮」⇒ ⇒ 「我想说话」要先
                 // **切模式**、再长按 ⇒ ⇒ 两步 ⇒ ⇒ 现在**一步**。
-                UnifiedInputBar(
-                  controller: widget.promptController,
-                  enabled: chatState.canChat && !chatState.isLoading,
-                  isLoading: chatState.isLoading,
-                  hintText: l10n.tapToTypeHoldToTalk,
-                  focusedHintText: l10n.askSomething,
-                  recordingText: l10n.releaseToSend,
-                  cancelText: l10n.releaseToCancel,
-                  cancelZoneText: l10n.cancel,
-                  cameraText: l10n.releaseToCamera,
-                  galleryLabel: l10n.gallery,
-                  fileLabel: l10n.file,
-                  cameraLabel: l10n.photoOrVideo,
-                  onSend: widget.onSendMessage,
-                  onStartRecording: widget.onStartAudioRecording,
-                  onFinishRecording: widget.onFinishRecording,
-                  onPickImage: widget.onPickImage,
-                  onPickFile: widget.onPickFile,
-                  onCapturePhoto: widget.onCaptureImage,
-                  onCaptureVideo: widget.onCaptureVideo,
-                ),
+                // ⚠️ **长对话模式下输入框被替换**（用户逐字：「主要是替换输入框
+                // 保留对话内容」）⇒ ⇒ **消息流不动**（上面那一整块照旧）⇒ ⇒
+                // agent 点名的面（图片／图表／a2ui）继续长在它们被点名的那句话
+                // 下面。
+                //
+                // ⚠️ **附件／相机那一族在长对话里没有** —— 它们住在**打字**那条
+                // 输入框上 ⇒ ⇒ 退出长对话就回来（不许让「换输入框」变成「功能
+                // 消失」）⇒ ⇒ 这一格是**取舍**，不是遗漏。
+                if (isConversationMode)
+                  LongConversationBar(
+                    onStartRecording: widget.onStartAudioRecording,
+                    onFinishRecording: widget.onFinishRecording,
+                    // ⚠️ **附件与视频照常** —— 长对话**不是**另一个功能，
+                    // 只是**换了输入面** ⇒ ⇒ 同一份回调 ⇒ ⇒ 一份实现。
+                    onPickImage: widget.onPickImage,
+                    onPickFile: widget.onPickFile,
+                    onCaptureImage: widget.onCaptureImage,
+                  )
+                else
+                  UnifiedInputBar(
+                    controller: widget.promptController,
+                    enabled: chatState.canChat && !chatState.isLoading,
+                    isLoading: chatState.isLoading,
+                    hintText: l10n.tapToTypeHoldToTalk,
+                    focusedHintText: l10n.askSomething,
+                    recordingText: l10n.releaseToSend,
+                    cancelText: l10n.releaseToCancel,
+                    cancelZoneText: l10n.cancel,
+                    cameraText: l10n.releaseToCamera,
+                    galleryLabel: l10n.gallery,
+                    fileLabel: l10n.file,
+                    cameraLabel: l10n.photoOrVideo,
+                    onSend: widget.onSendMessage,
+                    onStartRecording: widget.onStartAudioRecording,
+                    onFinishRecording: widget.onFinishRecording,
+                    onPickImage: widget.onPickImage,
+                    onPickFile: widget.onPickFile,
+                    onCapturePhoto: widget.onCaptureImage,
+                    onCaptureVideo: widget.onCaptureVideo,
+                  ),
               ],
             ),
           ),

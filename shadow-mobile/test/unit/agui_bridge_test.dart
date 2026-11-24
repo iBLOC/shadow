@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/agui/agui_bridge.dart';
 import 'package:shadow_mobile/agui/agui_client.dart';
@@ -104,6 +106,47 @@ void main() {
       expect(o.ok, isFalse);
       expect(o.error, '主题服务拒绝');
       expect(o.content, isEmpty);
+    });
+
+    // ⚠️⚠️ **官方 fixed schema 的信封**（2026-11-18 这一刀）——
+    //
+    // 官方 `@ag-ui/a2ui-middleware` v0.0.16 写的是「backend tools return an
+    // `a2ui_operations` envelope」⇒ ⇒ 端脑在 **TOOL_CALL_RESULT** 上读它
+    // ⇒ ⇒ 把它 paint 成 activity ⇒ ⇒ 客户端**不必再走一次 A2A 取数**。
+    test('带 A2UI 面 ⇒ ⇒ 回传里带官方信封 `a2ui_operations`', () {
+      final AguiToolOutcome o = toToolOutcome(
+        true,
+        <String, dynamic>{
+          'report': '任务板已画出',
+          // ⚠️ **ops 那一半**（工具结果里就是它 —— 与桌面端同一个键）。
+          'a2ui_operations': <Map<String, Object?>>[
+            <String, Object?>{
+              'version': '1.0',
+              'createSurface': <String, Object?>{'surfaceId': 'shadow.tasks'},
+            },
+          ],
+        },
+      );
+      expect(o.ok, isTrue);
+      expect(o.content.contains('a2ui_operations'), isTrue);
+      // ⚠️ **信封的形状照官方**（键名 ＋ ops 数组）。
+      final Object? decoded = jsonDecode(o.content);
+      expect(decoded, isA<Map<String, dynamic>>());
+      final Map<String, dynamic> m = decoded! as Map<String, dynamic>;
+      expect(m.containsKey('a2ui_operations'), isTrue);
+      expect(m['a2ui_operations'], isA<List<dynamic>>());
+      expect((m['a2ui_operations']! as List<dynamic>).length, 1);
+      // ⚠️ **report 那一句还在** ⇒ ⇒ 端脑剥掉信封后模型仍看得见它。
+      expect(m['report'], '任务板已画出');
+    });
+
+    test('没有面 ⇒ ⇒ 结果**一字不改**(普通工具不许被改形状)', () {
+      final AguiToolOutcome o = toToolOutcome(
+        true,
+        <String, dynamic>{'report': '主题已换'},
+      );
+      expect(o.content, '{"report":"主题已换"}');
+      expect(o.content.contains('a2ui_operations'), isFalse);
     });
   });
 }

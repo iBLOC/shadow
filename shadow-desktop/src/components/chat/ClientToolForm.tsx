@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Send, Loader2, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -69,6 +70,7 @@ export function ClientToolForm({
   onCancel,
   compact = false,
 }: ClientToolFormProps) {
+  const { t } = useTranslation();
   const initialValues = useMemo(() => buildInitialValues(fields, rawInput), [
     fields,
     rawInput,
@@ -111,10 +113,10 @@ export function ClientToolForm({
           <Wrench className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" />
           <div className="flex flex-col gap-1">
             <span className="text-sm font-semibold text-foreground">
-              {title ?? `Tool "${toolName}" needs your input`}
+              {title ?? t('clientTools.toolNeedsInput', { tool: toolName })}
             </span>
             <span className="text-xs text-muted-foreground">
-              Provide the requested information to continue.
+              {t('clientTools.provideRequestedInfo')}
             </span>
           </div>
         </div>
@@ -132,13 +134,13 @@ export function ClientToolForm({
             ))
           ) : (
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${toolCallId}-value`}>Value</Label>
+              <Label htmlFor={`${toolCallId}-value`}>{t('clientTools.valueLabel')}</Label>
               <Textarea
                 id={`${toolCallId}-value`}
                 rows={4}
                 value={String(values.value ?? '')}
                 onChange={(e) => setValue('value', e.target.value)}
-                placeholder="Describe what the assistant should do next…"
+                placeholder={t('clientTools.describeNextPlaceholder')}
                 data-testid={`client-tool-input-${toolName}-value`}
               />
             </div>
@@ -159,7 +161,7 @@ export function ClientToolForm({
                 onClick={onCancel}
                 disabled={submitting}
               >
-                Cancel
+                {t('clientTools.cancel')}
               </Button>
             )}
             <Button
@@ -175,7 +177,7 @@ export function ClientToolForm({
               }
               data-testid={`client-tool-submit-${toolName}`}
             >
-              Submit
+              {t('clientTools.submit')}
             </Button>
           </div>
         </form>

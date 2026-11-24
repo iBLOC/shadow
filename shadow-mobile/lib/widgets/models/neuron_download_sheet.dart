@@ -502,6 +502,11 @@ class _EntryTile extends StatelessWidget {
       // 模型从魔搭社区下载」在 UI 上要看得见，否则来源翻车只能猜。
       if (entry.source.isNotEmpty) entry.source,
       if (entry.sizeBytes != null) fmtBytes(entry.sizeBytes),
+      // ⚠️ **输入模态**（2026-11-24）—— 这条模型**吃什么**（引擎自报 ⇒
+      // 部署真相）⇒ ⇒ **空 ＝ 引擎没说** ⇒ ⇒ 什么都不画（不许拿空数组
+      // 画一个空徽章 ⇒ ⇒ 那是在骗人）。
+      if (entry.inputModalities.isNotEmpty)
+        entry.inputModalities.join(' / '),
     ];
     return ListTile(
       dense: true,

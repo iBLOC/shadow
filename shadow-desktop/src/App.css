@@ -3,102 +3,114 @@
    shadcn/ui default slate theme (black/white/gray)
    ============================================ */
 
-/* CSS Reset */
-*,
-*::before,
-*::after {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
+/* ⚠️ **v4 要这一行** —— 每个 CSS 文件各自成「作用域」⇒ ⇒ `@apply`
+   用到的工具类**必须在本文件可见** ⇒ ⇒ 借 `@reference` 引进主入口那份。 */
+@reference './index.css';
 
-/* Body uses shadcn CSS variables from index.css */
-body {
-  @apply bg-background text-foreground;
-  font-feature-settings: "rlig" 1, "calt" 1;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  line-height: 1.5;
-}
-
-/* ============================================
-   Page Layout
-   ============================================ */
-.page {
-  max-width: 1400px;
-  margin: 0 auto;
-  animation: pageEnter 0.4s ease-out;
-}
-
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 1.5rem;
-  gap: 1rem;
-}
-
-.page-header h1 {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: hsl(var(--foreground));
-  margin-bottom: 0.25rem;
-}
-
-.subtitle {
-  color: hsl(var(--muted-foreground));
-  font-size: 0.875rem;
-}
-
-/* ============================================
-   Animations
-   ============================================ */
-@keyframes pageEnter {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
+/* ⚠️⚠️ **本文件必须整体住在 `@layer base` 里** —— v4 起 Tailwind 用
+   **原生 cascade layers** ⇒ ⇒ 「无层」的普通 CSS **压过所有有层规则**
+   ⇒ ⇒ 下面那条 `*{margin:0;padding:0}` 复位若留在无层
+   ⇒ ⇒ 它会**打死所有间距工具类**（`p-3` / `px-4` …全变成 0）
+   ⇒ ⇒ 而且**静态层完全看不出来**（build 绿、CSS 里有 `.p-3`、类集合几乎相同）
+   ⇒ ⇒ 只有**真渲染的计算样式**才逮得到。 */
+@layer base {
+  /* CSS Reset */
+  *,
+  *::before,
+  *::after {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+
+  /* Body uses shadcn CSS variables from index.css */
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    line-height: 1.5;
   }
-}
 
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
+  /* ============================================
+     Page Layout
+     ============================================ */
+  .page {
+    max-width: 1400px;
+    margin: 0 auto;
+    animation: pageEnter 0.4s ease-out;
+  }
 
-.animate-spin {
-  animation: spin 1s linear infinite;
-}
+  .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 1.5rem;
+    gap: 1rem;
+  }
 
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
+  .page-header h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: hsl(var(--foreground));
+    margin-bottom: 0.25rem;
+  }
 
-.animate-pulse {
-  animation: pulse 2s ease-in-out infinite;
-}
+  .subtitle {
+    color: hsl(var(--muted-foreground));
+    font-size: 0.875rem;
+  }
 
-/* ============================================
-   Scrollbar (subtle)
-   ============================================ */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
+  /* ============================================
+     Animations
+     ============================================ */
+  @keyframes pageEnter {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
 
-::-webkit-scrollbar-track {
-  background: transparent;
-}
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
 
-::-webkit-scrollbar-thumb {
-  background: hsl(var(--border));
-  border-radius: 4px;
-}
+  .animate-spin {
+    animation: spin 1s linear infinite;
+  }
 
-::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--muted-foreground) / 0.5);
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  .animate-pulse {
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  /* ============================================
+     Scrollbar (subtle)
+     ============================================ */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: hsl(var(--border));
+    border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--muted-foreground) / 0.5);
+  }
 }

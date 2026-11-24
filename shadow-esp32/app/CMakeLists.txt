@@ -23,6 +23,7 @@ target_sources(app PRIVATE
     src/audio.c
     src/srtp.c
     src/audio_pipeline.c
+    src/vad.c
     src/dtls.c
     src/ice.c
     src/sctp_agent.c

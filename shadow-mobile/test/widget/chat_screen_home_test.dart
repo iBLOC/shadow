@@ -69,7 +69,7 @@ void main() {
   }
 
   group('ChatScreen 首页', () {
-    testWidgets('AppBar 右侧的入口都在（设置 / 语音）', (
+    testWidgets('AppBar 右侧的入口都在（语音）＋ 齿轮**摘掉了**', (
       WidgetTester tester,
     ) async {
       await pumpChat(tester);
@@ -77,7 +77,11 @@ void main() {
       // ⚠️ 以前这三个 action 的条件是
       // `chatState.isInitialized || chatState.isLitertReady` —— 恒假
       // ⇒ AppBar 右侧**空无一物**，设置页进不去。
-      expect(find.byIcon(Icons.settings), findsOneWidget);
+      // ⚠️ 2026-11-24 用户逐字：「对话页的齿轮删除吧这里后期可能会加一个
+      // 小的虚拟形象」⇒ ⇒ 齿轮**摘掉了** ⇒ ⇒ 那一格**留给后期的小虚拟形象**
+      // ⇒ ⇒ 设置改从「能力」→「系统」那一档进（「清当前会话」那一格也搬去了
+      // 那里）⇒ ⇒ 摘它**不丢能力**（那条由 management_hub_screen_test 钉着）。
+      expect(find.byIcon(Icons.settings), findsNothing);
       expect(find.byIcon(Icons.phone), findsOneWidget);
       // ⚠️ 2026-11-18：这里**曾经**还有第三个 —— 一个常驻的 `widgets` 按钮
       // （开/关那块 A2UI **独立面板**）⇒ ⇒ 面板下线 ⇒ ⇒ 它也摘了
@@ -100,7 +104,8 @@ void main() {
       // 面板那个输入框的占位（「让端脑画界面…」）不许再出现。
       expect(find.text(l10n.askA2ui), findsNothing);
       // 其它入口一个不少（摘面板没有误伤对话）。
-      expect(find.byIcon(Icons.settings), findsOneWidget);
+      // ⚠️ 2026-11-24：齿轮也摘了（用户逐字）⇒ ⇒ 那一格留给后期的小虚拟形象。
+      expect(find.byIcon(Icons.settings), findsNothing);
       expect(find.byIcon(Icons.history), findsOneWidget);
     });
 

@@ -55,7 +55,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 7;
+export const RULE_COUNT = 10;
 
 /** Rust 行注释剥掉（行首 `//`）⇒ ⇒ 「代码层」的判据不许被注释骗过。 */
 export function codeOnly(src) {
@@ -84,6 +84,7 @@ export function evaluate(sources) {
   const mob = sources.mob || '';
   const mobCode = codeOnly(mob);
   const cargo = sources.cargo || '';
+  const buildScript = sources.buildScript || '';
 
   // G1 —— 档位开关字段（代码层）
   const g1 = hits(bootCode, 'hippocampus_local_on_android');
@@ -152,6 +153,53 @@ export function evaluate(sources) {
     }
   }
 
+  // G8 —— **默认档不许瘦**（默认 Profile 必须是带海马体的那一档）
+  //
+  //    ⚠️ 用户逐字：「海马体在移动端作为默认功能不允许删减」⇒ ⇒ 这一条
+  //    判**默认 Profile** ⇒ ⇒ 不许把默认值改回瘦档 ⇒ ⇒ 「默认功能」**可判**了。
+  {
+    const profDefault = (buildScript.match(/\[string\]\$Profile\s*=\s*'([^']+)'/) || [])[1] || '';
+    if (profDefault !== 'mobile-memory') {
+      add('G8', 'encephalon/scripts/build-android.ps1',
+        '移动端构建的默认 Profile 不是 mobile-memory（现在是 ' + (profDefault || '（没读出来）') +
+        '）⇒ ⇒ 默认档瘦了 ⇒ ⇒ **海马体在移动端作为默认功能不允许删减**');
+    }
+  }
+
+  // G9 —— **「删减」不许有口子**（构建脚本不许再许选瘦档）
+  //
+  //    ⚠️ 以前 `ValidateSet('mobile-memory', 'mobile')` ⇒ ⇒ 有人手敲一下就能
+  //    编出「移动端**没有**记忆系统」的 .so ⇒ ⇒ 那是**删减的口子**。
+  {
+    const validateSet = (buildScript.match(/ValidateSet\(([^)]*)\)/) || [])[1] || '';
+    if (hits(validateSet, 'mobile') > hits(validateSet, 'mobile-memory')) {
+      add('G9', 'encephalon/scripts/build-android.ps1',
+        '移动端构建还许选瘦档（ValidateSet 里有 ' + validateSet.trim() +
+        '）⇒ ⇒ 「删减」留了口子 ⇒ ⇒ 只准选带海马体的那一档');
+    }
+  }
+
+  // G10 —— **默认档里不许把海马体摘掉** ＋ **瘦档形态本身不许存在**
+  //
+  //    ⚠️ ❶ 判**值**不判「有没有这个词」——判 `mobile-lean` 这个**词**会在
+  //    「文档里解释病史」时被误伤（与本体闸 O16 同一族教训）⇒ ⇒ 判的是
+  //    **feature 定义行**（`mobile-lean = [` 逐字）⇒ ⇒ 病史照说不误伤。
+  //    ❷ 「名字还在、内容被掏空」也是删减 ⇒ ⇒ `mobile-memory` 必须逐字含
+  //    `hippocampus` ⇒ ⇒ 形状骗不过去。
+  {
+    const memFeatureLine = (cargo.match(/^mobile-memory\s*=\s*\[[^\]]*\]/m) || [])[0] || '';
+    if (!memFeatureLine.includes('hippocampus')) {
+      add('G10', 'encephalon/Cargo.toml',
+        'mobile-memory 这一档不含 hippocampus（现在是：' + (memFeatureLine || '（没找到这一行）') +
+        '）⇒ ⇒ 名字还在、内容被掏空 ⇒ ⇒ 形状骗人');
+    }
+    if (hits(cargo, 'mobile-lean = [') > 0) {
+      add('G10', 'encephalon/Cargo.toml',
+        'mobile-lean 那一档还在（一个明说「without the memory system」的移动端档）' +
+        '⇒ ⇒ 「移动端可以没有记忆系统」这个形态本身就不许留');
+    }
+  }
+
   return findings;
 }
 
@@ -163,9 +211,10 @@ export function readSources(repoRoot) {
     boot: join(telRoot, 'src', 'boot.rs'),
     mob: join(encRoot, 'src', 'mobile', 'mod.rs'),
     cargo: join(encRoot, 'Cargo.toml'),
+    buildScript: join(encRoot, 'scripts', 'build-android.ps1'),
   };
   const missing = [];
-  const out = { boot: '', mob: '', cargo: '' };
+  const out = { boot: '', mob: '', cargo: '', buildScript: '' };
   for (const key of Object.keys(files)) {
     if (!existsSync(files[key])) {
       missing.push(files[key]);
@@ -192,6 +241,11 @@ function fixture(overrides) {
     cargo: [
       '[patch.crates-io]',
       'object_store = { path = "../hippocampus/vendor/object_store" }',
+      'mobile-memory = ["mobile", "hippocampus"]',
+    ].join(NL),
+    buildScript: [
+      "    [ValidateSet('mobile-memory')]",
+      "    [string]$Profile = 'mobile-memory'",
     ].join(NL),
   };
   return Object.assign(base, overrides || {});
@@ -254,6 +308,39 @@ function selfTest() {
       expect: ['G7'],
       src: fixture({
         cargo: '[patch.crates-io]' + NL + 'reqwest = { git = "https://example.invalid/x" }',
+      }),
+    },
+    {
+      name: '默认档瘦了（默认 Profile 改回 mobile）',
+      expect: ['G8', 'G9'],
+      src: fixture({
+        buildScript: [
+          "    [ValidateSet('mobile-memory', 'mobile')]",
+          "    [string]$Profile = 'mobile'",
+        ].join(NL),
+      }),
+    },
+    {
+      name: '瘦档留着（mobile-lean 那个「没有记忆系统」的移动端档还在）',
+      expect: ['G10'],
+      src: fixture({
+        cargo: [
+          '[patch.crates-io]',
+          'object_store = { path = "../hippocampus/vendor/object_store" }',
+          'mobile-memory = ["mobile", "hippocampus"]',
+          'mobile-lean = ["mobile-base", "telencephalon/turso-remote"]',
+        ].join(NL),
+      }),
+    },
+    {
+      name: '名字还在、内容被掏空（mobile-memory 不含 hippocampus）',
+      expect: ['G10'],
+      src: fixture({
+        cargo: [
+          '[patch.crates-io]',
+          'object_store = { path = "../hippocampus/vendor/object_store" }',
+          'mobile-memory = ["mobile"]',
+        ].join(NL),
       }),
     },
   ];

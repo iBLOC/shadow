@@ -177,7 +177,10 @@ try {
 
   // ---------- 场景②：用户没配 ⇒ 构建期地址仍然生效 ----------
   const before = buildStub.hits.length;
-  const plain = await loadApp(browser, null);
+  // ⚠️ **返回值不用，但这次加载必须有**（它就是场景②的「App 被真的打开
+  //   一次」⇒ ⇒ 那些请求才会打在构建期那台上）⇒ ⇒ 不绑变量（eslint 10
+  //   的 `no-unused-vars` 逮到了那个绑定）⇒ ⇒ 调用留着。
+  await loadApp(browser, null);
   const buildHitsAfter = buildStub.hits.length - before;
   check('❸ 用户没配 ⇒ 流量打在构建期那台上（web 形态没被收口打断）', buildHitsAfter > 0, 'build=' + buildHitsAfter);
 

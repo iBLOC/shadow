@@ -7,9 +7,9 @@ import { useChatDisplayStore } from '../../src/stores/chatDisplayStore';
 
 // Real telencephalonClient would require the embedded neuron; mock the
 // generator so we can drive the stream end-to-end inside jsdom.
-// `setBaseUrl` exists on the real client and is called from
-// `companionModeStore` via `prefrontalClient` during module init, so the
-// mock must keep every method the import chain touches.
+// `setBaseUrl` exists on the real client and is called during module init, so
+// the mock must keep every method the import chain touches.
+// ⚠️ 2026-11-23：原注里提的 `companionModeStore` 那一族已删（WebRTC 死腿拆了）。
 // ⚠️ **AG-UI 那一路**：页面现在走 `ag-ui:stream`（POST ＋ SSE）
 // ⇒ ⇒ 这里 mock 的是 **fetch**（协议形状），不是 legacy 的 `streamMessage`。
 vi.mock('../../src/lib/telencephalonClient', () => {
@@ -46,14 +46,6 @@ function aguiSse(frames: string[]): Response {
   } as unknown as Response;
 }
 
-vi.mock('../../src/lib/wakeWordDetector', () => ({
-  WakeWordDetector: class {
-    available = false;
-    onWakeWord() { return () => {}; }
-    start() {}
-    stop() {}
-  },
-}));
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(() => Promise.resolve([])),

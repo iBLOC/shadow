@@ -126,8 +126,9 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  let raw = '';
-  req.on('data', (c) => { raw += c; });
+  // ⚠️ **body 只需要被消费掉**（读完请求体，socket 才能收口）⇒ ⇒ 内容不读
+  //   ⇒ ⇒ 不攒进变量（eslint 10 的 `no-unused-vars` 逮到了那个攒）。
+  req.on('data', () => {});
   req.on('end', () => {
     const entry = { ts: new Date().toISOString(), mode: MODE, method: req.method, path: p };
 

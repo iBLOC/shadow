@@ -855,6 +855,68 @@ void main() {
         reason: '删掉最后一格 ⇒ 整个叶区退出表 ⇒ 这份就是空表',
       );
     });
+
+    // ── 三态语义（大脑面那条 PUT 的线形）───────────────────────────────
+    //
+    // ⚠️ 「不动」与「清空」在载荷上必须**长得不一样** ⇒ ⇒ 键缺席 ≠ 空表。
+
+    test('⚠️ 三态：`lobeDefaults` 缺席（null）⇒ 载荷里**不带** `lobe_defaults` 键', () async {
+      // ⚠️ 这一条钉的是**三态**（大脑面那条 PUT 的语义）：
+      //   · 键**缺席** ⇒ 大脑面那一格**不动**（保留原值）；
+      //   · 键**出现且为空表** ⇒ **清空**那一格。
+      // ⇒ ⇒ 「不动」与「清空」必须长得不一样 ⇒ ⇒ 缺席时**不许**偷偷塞一个
+      // 空表（那会把对方写的格子整张清掉 ⇒ 失败长得像成功）。
+      final client = _FakeTelencephalonClient();
+
+      await client.setCapabilityDefaults(const {'asr': 'whisper-1'});
+
+      final absent = client.appliedCapabilityDefaults.last;
+      expect(
+        absent.containsKey('lobe_defaults'),
+        isFalse,
+        reason: '缺席＝不动；塞一个空表＝清空 ⇒ 会把对方写的格子删掉',
+      );
+      expect(absent['defaults'], {'asr': 'whisper-1'});
+
+      // 正控：**空表**（显式）必须**出现** ⇒ ⇒ 与「缺席」长得不一样。
+      await client.setCapabilityDefaults(const {}, lobeDefaults: const {});
+      final cleared = client.appliedCapabilityDefaults.last;
+      expect(
+        cleared.containsKey('lobe_defaults'),
+        isTrue,
+        reason: '空表＝清空 ⇒ 必须把这个键发出去',
+      );
+      expect(cleared['lobe_defaults'], isEmpty);
+    });
+
+    test('⚠️ 写之前必须先读一次大脑面基线（不盲发）', () async {
+      mockChannel(running: false);
+      final client = _FakeTelencephalonClient();
+      final container = makeContainer(
+        catalog: [_miniMax],
+        telencephalonClient: client,
+        settings: settingsWith(lobeCaps: const {
+          'temporal': {'asr': 'whisper-model'},
+        }),
+      );
+      container.read(encephalonMobileProvider.notifier);
+
+      await _waitUntil(
+        () => container.read(encephalonMobileProvider).status ==
+            EncephalonMobileStatus.running,
+      );
+
+      expect(
+        client.capabilityDefaultsReads,
+        greaterThanOrEqualTo(1),
+        reason: '写之前必须先读一次大脑面那份（/model/defaults）当合并基线',
+      );
+      expect(
+        client.appliedCapabilityDefaults,
+        isNotEmpty,
+        reason: '读到基线才发 ⇒ 这一格读到了 ⇒ 就要发出去',
+      );
+    });
   });
 }
 
@@ -910,14 +972,25 @@ class _FakeTelencephalonClient extends TelencephalonClient {
   /// 每次 `setCapabilityDefaults` 收到的（全局默认 ＋ 逐叶区表）。
   final List<Map<String, dynamic>> appliedCapabilityDefaults = [];
 
-  /// 端脑**当前**的两张表 —— 写路径要先读它当合并基线。
+  /// **大脑面当前**的两张表 —— 写路径要先读它当合并基线。
+  ///
+  /// ⚠️ 默认模型的**唯一真源是大脑面**（2026-11-20 用户裁决：「所有的默认
+  /// 模型都在大脑配置所有的种类」）⇒ ⇒ 写路径的基线读的是
+  /// [getBrainModelDefaults]（`GET /model/defaults`）⇒ ⇒ **不是**端脑那条
+  /// 能力目录（那条路由已下线 ⇒ ⇒ 目录面不带默认值 ⇒ ⇒ 拿它当基线 = 读到
+  /// 空表 ⇒ 失败长得像成功）。
   Map<String, String> serverDefaults = const {};
   Map<String, Map<String, String>> serverLobeDefaults = const {};
 
-  /// true ⇒ 基线读不通（大脑面挂了 / 钥匙不对）。
+  /// true ⇒ **大脑面那份**读不通（大脑挂了 / 钥匙不对）⇒ ⇒ 写路径没有可信
+  /// 基线 ⇒ ⇒ 那一面本次不发。
+  ///
+  /// ⚠️ 这个开关作用在 [getBrainModelDefaults] 上（它才是写路径的基线读）；
+  /// 能力目录面（[getCapabilityDefaults]）与写路径基线无关 ⇒ ⇒ 不受它影响。
   bool failCapabilityDefaults = false;
 
-  /// `getCapabilityDefaults` 被调了几次（钉「不盲发」：发之前必须读）。
+  /// **写路径基线读**（`getBrainModelDefaults`）读了几次 —— 钉「不盲发」：
+  /// 发之前必须读一次大脑面那份。
   int capabilityDefaultsReads = 0;
 
   _FakeTelencephalonClient() : super(baseUrl: 'http://127.0.0.1:1');
@@ -946,19 +1019,32 @@ class _FakeTelencephalonClient extends TelencephalonClient {
 
   @override
   Future<Map<String, dynamic>> getCapabilityDefaults() async {
-    capabilityDefaultsReads++;
-    if (failCapabilityDefaults) {
-      throw Exception('capability-defaults unreachable');
-    }
+    // ⚠️ **能力目录面**（端脑）—— 只有词表 / engine_resolved / registered
+    // ⇒ ⇒ **不带默认值**（2026-11-20 默认模型迁大脑面）⇒ ⇒ 拿它当写路径的
+    // 基线 = 读到空表（失败长得像成功）。
     return {
       'capabilities': const ['llm', 'asr', 'tts', 'image_gen'],
       'engine_resolved': const ['asr', 'tts', 'image_gen'],
+      'registered': const <String, List<String>>{},
+    };
+  }
+
+  /// **大脑面那份**（`GET /model/defaults`）—— 默认模型的唯一真源。
+  ///
+  /// ⚠️ **线形＝平铺两格**：`{defaults: {…}, lobe_defaults: {…}}` ⇒ ⇒ 不是
+  /// `{defaults:{defaults:{…}}, lobe_models:{lobe_models:{…}}}` 那种套两层。
+  @override
+  Future<Map<String, dynamic>> getBrainModelDefaults() async {
+    capabilityDefaultsReads++;
+    if (failCapabilityDefaults) {
+      throw Exception('brain model defaults unreachable');
+    }
+    return {
       'defaults': Map<String, String>.from(serverDefaults),
       'lobe_defaults': {
         for (final e in serverLobeDefaults.entries)
           e.key: Map<String, String>.from(e.value),
       },
-      'registered': const <String, List<String>>{},
     };
   }
 

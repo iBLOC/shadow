@@ -9,6 +9,7 @@ mod external_tools;
 mod feishu_mcp;
 mod global_keys;
 mod inline_preview;
+mod lan_discovery_config;
 mod logger;
 mod mdns;
 mod model_store;
@@ -479,6 +480,10 @@ pub fn run() {
             ziti_client_config::ziti_client_set_config,
             // 这次启动**实际在用**的模式（设置页徽章读它，不读勾选框）。
             ziti_client_config::ziti_client_runtime_mode,
+            // 「局域网大脑发现」开关（2026-11-19，重启后生效）——
+            // 开 ⇒ 脑面宽绑 ＋ mDNS 自报 `_ibloc-brain._tcp`；关 ⇒ 回环，行为与今天一致。
+            lan_discovery_config::lan_discovery_get_config,
+            lan_discovery_config::set_lan_discovery_enabled,
             // JDM editor dry-run + publish (registered here —
             // they were defined but never wired before).
             jdm_try_run_rule,

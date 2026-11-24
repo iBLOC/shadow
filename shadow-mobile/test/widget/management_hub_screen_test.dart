@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/providers/brain_model_source_provider.dart';
+import 'package:shadow_mobile/providers/chat_provider.dart';
 import 'package:shadow_mobile/screens/manage/management_hub_screen.dart';
+import 'package:shadow_mobile/screens/settings_screen.dart';
 import 'package:shadow_mobile/services/database/database_helper.dart';
 import 'package:shadow_mobile/services/prefrontal_client.dart';
 import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
@@ -21,6 +23,18 @@ class _NoNetHubNotifier extends HubNotifier {
 
   @override
   Future<void> loadAllCounts() async {}
+}
+
+/// **会数「清当前会话」被叫了几次**的替身 —— 用来钉「危险区那一格带的是
+/// **真动作**」（不是一个点了没反应的按钮）。
+class _RecordingChatNotifier extends MockChatNotifier {
+  int resetCalls = 0;
+
+  @override
+  Future<void> reset() async {
+    resetCalls += 1;
+    await super.reset();
+  }
 }
 
 void main() {
@@ -66,6 +80,10 @@ void main() {
     // 真 I/O 开库一次（fake-async 区里永远开不完）—— 与大脑页测试同款。
     await DatabaseHelper.instance.database;
   });
+
+  // ⚠️ **先声明再引用** —— overrides 那一行要用它（analyzer 会逮到
+  // 「referenced before declaration」）。
+  final chatRecorder = _RecordingChatNotifier();
 
   // 离线的假目录：选项固定 ⇒ 首卡高度固定 ⇒ 滚动断言不依赖网络。
   final overrides = <Override>[
@@ -121,21 +139,40 @@ void main() {
       ],
     ),
     hubNotifierProvider.overrideWith((ref) => _NoNetHubNotifier()),
+    // 危险区那一格的**真动作**要能被数到 ⇒ ⇒ 换一支会记账的替身。
+    chatProvider.overrideWith((ref) => chatRecorder),
+    // ⚠️ **内存那一格是异步读的** —— 加载态是不定进度条（**永远在动**）
+    // ⇒ ⇒ pumpAndSettle 会因此超时 ⇒ ⇒ 测试里直接给一个确定值（与设置页
+    // 测试同款）⇒ ⇒ 否则「那一档压根建不起来」。
+    systemMemoryProvider.overrideWith(
+      (ref) async => SystemMemoryInfo(
+        totalMb: 4096,
+        usedMb: 2048,
+        freeMb: 2048,
+        usagePercent: 50,
+      ),
+    ),
   ];
 
   Future<void> pumpHub(WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: overrides,
-        child: MaterialApp(
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-          ],
-          supportedLocales: const [Locale('en')],
-          locale: const Locale('en'),
-          home: const ManagementHubScreen(),
+        // ⚠️ **要装 shad 主题** —— 「系统」那一档嵌的是**设置页**，而设置页
+        // 里全是 shadcn 组件 ⇒ ⇒ 没有 ShadTheme ⇒ ⇒ 它们取不到配色 ⇒ ⇒
+        // 直接抛 FlutterError ⇒ ⇒ **那一档压根没建起来**（页面上一个
+        // Scrollable 都没有）⇒ ⇒ **失败长得像「那一档是空的」**。
+        child: withShadTheme(
+          MaterialApp(
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('en')],
+            locale: const Locale('en'),
+            home: const ManagementHubScreen(),
+          ),
         ),
       ),
     );
@@ -151,10 +188,22 @@ void main() {
     });
 
     testWidgets('整页一条滚动物 —— 首卡滚过去之后能看到最后一行格子', (tester) async {
+      // ⚠ 2026-11-23：能力页**重设计**后**变矮了**（首卡从那张高高的
+      // 「默认模型」大卡换成了两张**入口卡**——它搬进 Agent 页了）
+      // ⇒ ⇒ 默认 800×600 下一屏装得下 ⇒ ⇒ 「Flows 在首屏外」**不再成立**
+      // ⇒ ⇒ 但这条判据要钉的是**「整页一条滚物体」**（不是两个各自为政的
+      // 视口）⇒ ⇒ 把屏幕**调小**（窄屏手机）⇒ ⇒ 页面必然高过一屏
+      // ⇒ ⇒ 判据的**本意**被保住，只是挪到一个必然成立的地形上。
+      await tester.binding.setSurfaceSize(const Size(360, 480));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
       await pumpHub(tester);
 
       // 首卡在初始视口里。
-      expect(find.text('Default models'), findsOneWidget);
+      // ⚠ 2026-11-23：能力页**重设计**了 ⇒ ⇒ 首卡不再是那张「默认模型」大卡
+      // （它**搬进**了 Agent 页 ⇒ ⇒ 只剩一份实现）⇒ ⇒ 现在首卡是
+      // 「全局默认模型」那张**入口卡**（只做导航，不复制任何模型状态）。
+      expect(find.text('Global default models'), findsOneWidget);
       // 最后一行格子（Flows）在首屏外 —— 旧布局里它根本滚不到（固定区
       // 把 grid 压到 0），这条同时钉住「页面总高度 > 一屏」。
       expect(find.text('Flows'), findsNothing);
@@ -169,7 +218,39 @@ void main() {
       // 滚回来也通 —— 同一条滚动物，不是两个各自为政的视口。
       await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
       await tester.pumpAndSettle();
-      expect(find.text('Default models'), findsOneWidget);
+      expect(find.text('Global default models'), findsOneWidget);
+    });
+
+    testWidgets('「系统」那一档带**危险区**（清当前会话那一格搬到了这里 ＋ 带真动作）', (
+      tester,
+    ) async {
+      // ⚠️ 2026-11-24 用户逐字：「对话页的齿轮删除吧这里后期可能会加一个
+      // 小的虚拟形象」⇒ ⇒ 对话页那枚齿轮被摘掉 ⇒ ⇒ 「清当前会话」那一格
+      // 没了对话页的入口 ⇒ ⇒ **搬到这里**（同一份设置实现里的危险区）。
+      // ⇒ ⇒ 这一条钉的是「搬走了 ＋ **带真动作**」⇒ ⇒ 不钉它 ⇒ ⇒ 那一格
+      // 就静悄悄变成孤儿（点了没反应 ＝ 失败长得像成功）。
+      await pumpHub(tester);
+
+      final l10n = l10nOf(tester);
+      await tester.tap(find.text(l10n.capabilityTabSystem));
+      await tester.pumpAndSettle();
+
+      // 危险区在最底部 ⇒ ⇒ 先滚到可见再断言。
+      await tester.scrollUntilVisible(
+        find.text(l10n.settingsDangerZone),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text(l10n.settingsDangerZone), findsOneWidget);
+      expect(find.text(l10n.resetEngine), findsOneWidget);
+
+      // 真动作：确认之后**真的**清当前会话。
+      await tester.tap(find.text(l10n.resetEngine));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.resetEngineConfirmDesc), findsOneWidget);
+      await tester.tap(find.text(l10n.resetEngineConfirm));
+      await tester.pumpAndSettle();
+      expect(chatRecorder.resetCalls, 1);
     });
   });
 }

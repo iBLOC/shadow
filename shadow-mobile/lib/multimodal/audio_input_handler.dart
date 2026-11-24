@@ -68,13 +68,20 @@ class AudioInputHandler {
     onAudioChunk?.call(chunk);
   }
 
+  /// **振幅**（归一化 0..1）—— 客户端 VAD 的**唯一**输入。
+  ///
+  /// ⚠️ **这一格以前是假的** —— 它拿 `elapsed % 1000` 造了一条周期波形
+  /// ⇒ ⇒ 那不是麦克风在听，是**动画** ⇒ ⇒ 谁拿它判「说完」都会判错。
+  /// ⇒ ⇒ 现在读**原生真 RMS**（录制循环就地算）⇒ ⇒ 真值。
   Future<void> _updateAmplitude() async {
     if (_state != AudioInputState.recording) return;
     try {
-      final elapsed = await _recorder.getElapsedTimeMs();
-      final normalized = ((elapsed % 1000) / 1000.0).clamp(0.0, 1.0);
+      final rms = await _recorder.getAmplitude();
+      final normalized = (rms / 32767.0).clamp(0.0, 1.0);
       _amplitudeController.add(normalized);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('AudioInputHandler: 读振幅失败（这一拍当安静）: $e');
+    }
   }
 
   Future<Uint8List?> stopRecording() async {

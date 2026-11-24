@@ -518,7 +518,9 @@ export function WorkflowStudioPage() {
             {selectedNode ? (
               <>
                 <div>
-                  <Label className="text-[11px] text-muted-foreground">id</Label>
+                  <Label className="text-[11px] text-muted-foreground">
+                    {t('workflowStudio.fieldId')}
+                  </Label>
                   <div className="font-mono text-xs">{selectedNode.id}</div>
                 </div>
                 {Object.entries(selectedNode.config).map(([k, v]) => (

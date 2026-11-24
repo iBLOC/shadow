@@ -3,13 +3,10 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { SettingsPage } from '../../src/pages/SettingsPage';
 
-const { mockSetTheme, mockRefreshStatus, mockRefreshLobes, mockCheckAllServices, mockDiscoverServices, mockConnect, changeLanguageMock } = vi.hoisted(() => ({
+const { mockSetTheme, mockRefreshStatus, mockRefreshLobes, changeLanguageMock } = vi.hoisted(() => ({
   mockSetTheme: vi.fn(),
   mockRefreshStatus: vi.fn(),
   mockRefreshLobes: vi.fn(),
-  mockCheckAllServices: vi.fn().mockResolvedValue(undefined),
-  mockDiscoverServices: vi.fn().mockResolvedValue(undefined),
-  mockConnect: vi.fn().mockResolvedValue(undefined),
   changeLanguageMock: vi.fn(),
 }));
 
@@ -59,43 +56,6 @@ vi.mock('../../src/stores/telencephalonStore', () => {
   return { useTelencephalonStore: hook };
 });
 
-vi.mock('../../src/stores/serviceStore', () => {
-  const state = {
-    services: {
-      prefrontal: { name: 'prefrontal', displayName: 'Prefrontal', host: 'localhost', port: 8082, status: 'healthy' },
-      hippocampus: { name: 'hippocampus', displayName: 'Hippocampus', host: 'localhost', port: 8081, status: 'healthy' },
-      resonance: { name: 'resonance', displayName: 'Resonance', host: '', port: 8080, status: 'unknown' },
-    },
-    resonanceInstances: [],
-    isChecking: false,
-    checkAllServices: mockCheckAllServices,
-    hasConfiguredResonance: vi.fn(() => false),
-    getPrimaryResonance: vi.fn(() => null),
-    addResonanceInstance: vi.fn(),
-    updateResonanceInstance: vi.fn(),
-    removeResonanceInstance: vi.fn(),
-    setPrimaryResonance: vi.fn(),
-  };
-  const hook = Object.assign(vi.fn((selector?: any) => selector ? selector(state) : state), {
-    getState: vi.fn(() => state),
-  });
-  return { useServiceStore: hook };
-});
-
-vi.mock('../../src/stores/resonanceStore', () => ({
-  useResonanceStore: vi.fn(() => ({
-    discoveredServices: [],
-    resonanceInstances: [],
-    connectionStatus: 'disconnected',
-    discoverServices: mockDiscoverServices,
-    connect: mockConnect,
-    disconnect: vi.fn().mockResolvedValue(undefined),
-    addInstance: vi.fn(),
-    removeInstance: vi.fn(),
-    setPrimary: vi.fn(),
-  })),
-}));
-
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn(() => Promise.resolve()),
 }));
@@ -115,9 +75,6 @@ vi.mock('react-i18next', () => ({
 describe('Settings Flow E2E', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockDiscoverServices.mockResolvedValue(undefined);
-    mockConnect.mockResolvedValue(undefined);
-    mockCheckAllServices.mockResolvedValue(undefined);
     changeLanguageMock.mockClear();
   });
 

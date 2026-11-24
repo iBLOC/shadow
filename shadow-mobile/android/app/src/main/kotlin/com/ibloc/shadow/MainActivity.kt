@@ -533,6 +533,11 @@ class MainActivity : FlutterActivity() {
                 "getElapsedTimeMs" -> {
                     result.success(pcmAudioRecorder?.getElapsedTimeMs() ?: 0L)
                 }
+                // ⚠️ **真振幅**（客户端 VAD 的判据输入）—— 以前这条通道**不存在**
+                // ⇒ ⇒ 客户端只能伪造波形 ⇒ ⇒ 「说完自动停」做不出来。
+                "getAmplitude" -> {
+                    result.success(pcmAudioRecorder?.getAmplitude() ?: 0)
+                }
                 else -> result.notImplemented()
             }
         }

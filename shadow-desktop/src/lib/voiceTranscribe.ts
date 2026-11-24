@@ -1,0 +1,51 @@
+/**
+ * **录一段 → 转写成文字** —— 桌面端**唯一**的那条语音输入实现。
+ *
+ * ## 为什么抽出来
+ *
+ * ⚠️ 「按住说话」那一枚钮（components/ui/voice-button.tsx）与**长对话条**
+ * （components/chat/LongConversationBar.tsx）**都要**「录一段 → 一次性
+ * 转写」⇒ ⇒ 若各写一份 ⇒ ⇒ 格式转换（webm→wav16k）、叶区名（颞叶）、出错的
+ * 说法**迟早会漂** ⇒ ⇒ ⇒ 通形：**两个界面用同一个能力 ⇒ ⇒ 抽成一份**。
+ *
+ * ## 这一份做的三件事
+ *
+ * ❶ **webm/opus ⇒ 16 kHz 单声道 WAV** —— 大脑 ASR **只认 RIFF/WAVE**
+ *    （见 lib/audio.ts）。
+ * ❷ **带上叶区** —— 端脑先查颞叶的 asr 覆盖（per-lobe 优先于全局分档默认）。
+ * ❸ **走 telencephalonClient** —— 端脑的路由是
+ *    /api/telencephalon/voice/transcribe（**不是** /api/cortex/*）；
+ *    相对路径打的是前端自己的源，在 Tauri 里必然失败。
+ */
+
+import { bytesToBase64, webmToWav16k } from './audio';
+import { telencephalonClient } from './telencephalonClient';
+
+/**
+ * ⚠️ 这里直说叶区名，**不**递会话 id：端脑**没有**「会话 → 叶区」那张映射
+ * ⇒ ⇒ 递 conversation_id 会被静默丢掉 ⇒ ⇒ 用户配的颞叶语音模型永远不生效
+ * （失败长得像成功）。语音是**颞叶**的声明技能。
+ */
+export const VOICE_LOBE = 'temporal';
+
+/**
+ * 一段录音 ⇒ 一段文字。
+ *
+ * ⚠️ 录到的东西**没有**说话 ⇒ ⇒ 返回**空串**（不是「没有错误」）⇒ ⇒ 调用方
+ * 自己决定怎么告诉用户。
+ */
+export async function transcribeBlobToText(
+  blob: Blob,
+  locale = 'zh',
+): Promise<string> {
+  const wavBytes = await webmToWav16k(blob);
+  const base64Audio = bytesToBase64(wavBytes);
+  const result = await telencephalonClient.transcribeAudio(
+    base64Audio,
+    'wav',
+    locale,
+    undefined,
+    VOICE_LOBE,
+  );
+  return result.text ?? '';
+}

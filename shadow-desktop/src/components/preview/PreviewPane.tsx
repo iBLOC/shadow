@@ -231,7 +231,7 @@ export function PreviewPane() {
                 data-testid="preview-pane-kind-web"
               >
                 <ExternalLink className="h-3 w-3" />
-                Web
+                {t('preview.kindWeb')}
               </button>
               <button
                 type="button"
@@ -246,7 +246,7 @@ export function PreviewPane() {
                 data-testid="preview-pane-kind-markdown"
               >
                 <FileText className="h-3 w-3" />
-                Markdown
+                {t('preview.kindMarkdown')}
               </button>
             </div>
           </div>

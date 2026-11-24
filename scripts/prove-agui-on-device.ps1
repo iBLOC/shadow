@@ -47,25 +47,42 @@ if (-not $appPid) {
 Say ('App 在跑（pid ' + $appPid + '）⇒ 复用，不重启')
 
 # ② 端脑端口（自动发现）
+# ⚠️⚠️ **2026-11-18 改：先问 logcat，扫 `/proc/net/tcp` 降级为兜底** ——
+#   原来的实现是「扫出所有 LISTEN 端口当候选 ⇒ 挨个 forward ＋ 挨个探」。
+#   那在 **USB 设备**上能过，在 **WiFi adb 设备**上**一条都探不到**：
+#   实测（SM-F946U）—— ① `adb forward` 在 TLS 传输下**同时只能稳定维持一条**，
+#   建到第 2 条起**全部转发一起失效**（连唯一正确的那个端脑端口也超时）；
+#   ② 而每次 forward 要等一次 WiFi 往返 ⇒ 探针的 4 秒超时**不够**。
+#   ⇒ ⇒ **端口本来就是 logcat 里写着的那句**（`EncephalonRuntime.*agent surface:`，
+#   仓里另外 15 个 prove 脚本**全都**用这个形状）⇒ ⇒ 直接问它，别猜。
+#   ⇒ ⇒ 兜底那条（扫 `/proc/net/tcp`）**每次探完立刻移除转发**，保证同时只有一条。
 $candidates = @()
 if ($DevicePort) {
   $candidates = @([int]$DevicePort)
 } else {
-  $status = (adb -s $Serial shell cat ("/proc/" + $appPid + "/status") 2>$null | Out-String)
-  foreach ($line in ($status -split "`n")) {
-    if ($line -match '^Uid:\s+(\d+)') { Say ('App uid ' + $matches[1]); break }
-  }
-  # ⚠️ **不按 uid 过滤** —— `/proc/net/tcp` 的 **uid 列不是最后一列**（倒数第 6 列）
-  # ⇒ ⇒ 按 uid 挑会把候选挑空 ⇒ ⇒ 改成「**所有** LISTEN 端口都当候选」，
-  #    挨个用读门（带 shadow key 打 /shadow/v1/agents）认端脑 ⇒ ⇒ 谁应答谁就是。
-  $tcp = (adb -s $Serial shell 'cat /proc/net/tcp /proc/net/tcp6 2>/dev/null' 2>$null | Out-String)
-  foreach ($line in ($tcp -split "`n")) {
-    if ($line -match '^\s*\d+:\s+([0-9A-Fa-f]{2,8}):([0-9A-Fa-f]{4})\s+[0-9A-Fa-f]{8}:0000\s+0A') {
-      $port = [Convert]::ToInt32($matches[2], 16)
-      if ($port -gt 1024 -and $candidates -notcontains $port) { $candidates += $port }
+  # ②-1 **首选**：logcat 里端脑自报的端口（端口每次启动随机分配 ⇒ 只有它知道）
+  #     ⚠️ 本脚本**不重启 App** ⇒ ⇒ 用 `logcat -d` 读**已有**缓冲区，不清空。
+  $line = adb -s $Serial logcat -d -v time 2>$null |
+          Select-String -Pattern 'EncephalonRuntime.*agent surface:\s*(\d+)' |
+          Select-Object -Last 1
+  if ($line -and $line.Matches[0].Groups[1].Value) {
+    $candidates = @([int]$line.Matches[0].Groups[1].Value)
+    Say ('logcat 自报端脑端口：' + $candidates[0])
+  } else {
+    # ②-2 **兜底**：扫 `/proc/net/tcp`（⚠️ 不按 uid 过滤 —— 它的 uid 列不是最后一列）
+    $status = (adb -s $Serial shell cat ("/proc/" + $appPid + "/status") 2>$null | Out-String)
+    foreach ($l in ($status -split "`n")) {
+      if ($l -match '^Uid:\s+(\d+)') { Say ('App uid ' + $matches[1]); break }
     }
+    $tcp = (adb -s $Serial shell 'cat /proc/net/tcp /proc/net/tcp6 2>/dev/null' 2>$null | Out-String)
+    foreach ($l in ($tcp -split "`n")) {
+      if ($l -match '^\s*\d+:\s+([0-9A-Fa-f]{2,8}):([0-9A-Fa-f]{4})\s+[0-9A-Fa-f]{8}:0000\s+0A') {
+        $port = [Convert]::ToInt32($matches[2], 16)
+        if ($port -gt 1024 -and $candidates -notcontains $port) { $candidates += $port }
+      }
+    }
+    Say ('logcat 没读到端口 ⇒ 退回扫 /proc/net/tcp（候选 ' + $candidates.Count + ' 个）：' + ($candidates -join ', '))
   }
-  Say ('候选监听端口（' + $candidates.Count + ' 个）：' + ($candidates -join ', '))
 }
 if (-not $candidates -or $candidates.Count -eq 0) { Say '没找到候选端口 ⇒ 什么都没探到'; exit 2 }
 
@@ -76,14 +93,18 @@ if (-not $shadowKey -or -not $adminToken) { Say '读不到钥匙 ⇒ 什么都�
 Say ('两把钥匙到手（长度 ' + $shadowKey.Length + '/' + $adminToken.Length + '，不打印）')
 
 # ④ 挨个端口认端脑（读门：带 shadow key 打 /shadow/v1/agents）
+# ⚠️ **同时只留一条转发**：WiFi adb 下第 2 条起会互相拖死 ⇒ ⇒ 每次探完立刻移除。
+# ⚠️ **超时给到 20 秒**：原来 4 秒是在 USB 上量的；WiFi 往返要时间。
 $brainPort = 0
 $localPortUsed = 0
 $localPort = 61320
 foreach ($p in $candidates) {
   $local = $localPort; $localPort++
+  # ⚠️ **先把上一条拆掉再开新的** ⇒ ⇒ 任何时刻只有一条转发活着。
+  if ($localPortUsed) { adb -s $Serial forward --remove ("tcp:" + $localPortUsed) 2>$null | Out-Null; $localPortUsed = 0 }
   adb -s $Serial forward ("tcp:" + $local) ("tcp:" + $p) 2>$null | Out-Null
   try {
-    $probe = Invoke-WebRequest -Uri ("http://127.0.0.1:" + $local + "/shadow/v1/agents") -Headers @{ 'X-Shadow-Key' = $shadowKey } -TimeoutSec 4 -UseBasicParsing
+    $probe = Invoke-WebRequest -Uri ("http://127.0.0.1:" + $local + "/shadow/v1/agents") -Headers @{ 'X-Shadow-Key' = $shadowKey } -TimeoutSec 20 -UseBasicParsing
     if ($probe.StatusCode -eq 200) { Say ('端脑认出来了：设备端口 ' + $p + '（本机 ' + $local + '）'); $brainPort = $p; $localPortUsed = $local; break }
   } catch { }
   adb -s $Serial forward --remove ("tcp:" + $local) 2>$null | Out-Null

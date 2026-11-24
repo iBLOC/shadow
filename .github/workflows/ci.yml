@@ -39,6 +39,20 @@ jobs:
         working-directory: shadow-desktop
         run: pnpm install --frozen-lockfile
 
+      # ⚠️⚠️ **lint 进门（2026-11-22）** —— 这一步以前**不存在** ⇒ ⇒ 桌面端的
+      #  ESLint 尺子**从来没有在 CI 上跑过** ⇒ ⇒ 尺子量到的全是「本机那一次」的
+      #  读数 ⇒ ⇒ 以后能不能进门全靠记性。
+      #  ⇒ ⇒ 本刀先把**真债清零**（2265 → 68 → **0 errors**）⇒ ⇒ 这一步才敢接进来
+      #  （「要进门先清零」不是洁癖，是**尺子一旦进门，红就必须是真红**）。
+      #  ⚠️ **不接 `--max-warnings 0`** —— 那 134 条 warning 是**既存**的
+      #  （`no-explicit-any`／`react-hooks/exhaustive-deps` 一族）⇒ ⇒ 今天一刀
+      #  拦掉它们 ⇒ ⇒ 红灯会指向「本刀没碰过的地方」⇒ ⇒ 信号被稀释。
+      #  ⇒ ⇒ 这一步只判 **errors**（`eslint .` 默认 exit 1 只在 error 时）。
+      #  ⚠️ 与「Run tests」**同一个 job** ⇒ ⇒ 零额外检出／零额外安装成本。
+      - name: Run lint
+        working-directory: shadow-desktop
+        run: pnpm lint
+
       - name: Run tests
         working-directory: shadow-desktop
         run: pnpm exec vitest run
@@ -170,6 +184,64 @@ jobs:
 
       - name: Lobe dispatch gate check (self-test)
         run: node shadow/scripts/check-lobe-dispatch.mjs --self-test
+
+      # 顶叶时序预测闸 —— 「**顶叶能用时序大模型做数据预测**」这一刀的门面。
+      # ⚠️ 它判 **顶叶 ＋ neuron**（parietal / neuron）⇒ ⇒ 本 job 已 checkout
+      #    整套兄弟仓（parietal 在清单里）⇒ ⇒ 布局 A/B 都命中 ⇒ ⇒ 不落「判不了」。
+      # ⚠️ 它守的是**逐段的形状 ＋ 两条负控**：顶叶自取数 ＋ 按时间排序 ＋
+      #    来源记账（source/model/method/points）＋ **不许拿本地统计预测冒充
+      #    时序大模型** ⇒ ⇒ 另加 neuron 侧的**上游兼容运行时**（真上游布局）
+      #    ＋ 分位档位不许丢 ⇒ ⇒ 三段形状全对而真模型加载不了的那种「假能力」
+      #    就再也藏不住了。
+      # ⚠️ F10／F11 守的是**两条守卫不许被删**：
+      #    · F10 —— 「数值与上游 Python 真值逐点对齐」那一格的守卫（真值夹具 ＋
+      #      对数测试 ＋ HTTP 面那条端到端）⇒ ⇒ **CI 不跑 neuron 的 cargo test**
+      #      ⇒ ⇒ 守卫一删就没人发现 ⇒ ⇒ 这道静态闸是它唯一的守门人。
+      #    · F11 —— 顶叶的二进制必须**起得来**（全局 tracing 订阅器只能有一个主人
+      #      ＋ 必须有那条 spawn 真二进制的测试）⇒ ⇒ 「叶区起不来」曾经绿得
+      #      一塌糊涂。
+      # ⚠️ 用**默认**口径（不带 `--strict`）：「判不了」显眼但不阻断。
+      - name: Parietal forecast gate check
+        run: node shadow/scripts/run-gate-once.mjs shadow/scripts/check-parietal-forecast.mjs
+
+      - name: Parietal forecast gate check (self-test)
+        run: node shadow/scripts/check-parietal-forecast.mjs --self-test
+      # ── 颞叶翻译模型闸 ───────────────────────────────────────────────────
+      # ⚠️ 这一刀钉的是「**颞叶可以选择加入翻译模型**」：
+      #   · 没配翻译模型 ⇒ 翻译请求照旧走**普通模型链路**（前额叶）⇒ ⇒
+      #     **没配就逐字等于今天**（不许变成「悄悄做了一次翻译」）。
+      #   · 配了 ⇒ 颞叶**自己**用那枚模型完成翻译 ⇒ ⇒ 载荷必须写明
+      #     **这次用的是哪个模型**（`model_used` / `model_confirmed`）。
+      # ⚠️ **F7 钉的是端脑那一格**：颞叶的「不静默回落」建立在端脑的
+      #   「**点名必须点名**」契约上（点名一个不存在的模型 ⇒ 404，
+      #   **不拿别的模型顶上**）⇒ ⇒ 端脑哪天把回落改回去，颞叶这一格
+      #   就变成一句空话 ⇒ ⇒ 必须**跨仓**钉住。
+      # ⚠️ F8 守的是**那条端到端守卫不许被删**（删了 ⇒ 判红，不是「判不了」）。
+      # ⚠️ F9 守的是「**颞叶的二进制必须起得来**」（全局 tracing 订阅器
+      #   只能有一个主人 ＋ 必须有那条 spawn 真二进制的测试）。
+      # ⚠️ 用**默认**口径（不带 `--strict`）：「判不了」显眼但不阻断。
+      - name: Temporal translation gate check
+        run: node shadow/scripts/run-gate-once.mjs shadow/scripts/check-temporal-translation.mjs
+
+      - name: Temporal translation gate check (self-test)
+        run: node shadow/scripts/check-temporal-translation.mjs --self-test
+
+      # ── 叶区模型槽位闸 ───────────────────────────────────────────────────
+      # ⚠️ 这一刀钉的是「**每个叶区需要使用的模型都是不同的**」：
+      #   · 端脑下发一张「叶区 × 模型槽位」表（**单一真源**）⇒ ⇒ 前额叶只有
+      #     llm、顶叶 llm＋时序、颞叶 asr＋tts＋llm＋翻译、枕叶 vlm＋纯视觉
+      #     ⇒ ⇒ 客户端**不许**再按全局能力档给每个叶区铺一遍（那正是
+      #     「**前额叶底下冒出语音识别**」那一族的根因）。
+      #   · 「翻译 / 时序 / 纯视觉」三档是**非必选**，**空着时由对话模型顶上**
+      #     （用户原话：「不选的时候默认由 llm 完成处理」）⇒ ⇒ 这一格在端脑
+      #     是**可判的常量表** ⇒ ⇒ 客户端不许自己另造一份名单（名单漂移 =
+      #     「界面说由 LLM 顶上、实际没人顶」＝失败长得像成功）。
+      # ⚠️ 用**默认**口径（不带 `--strict`）：「判不了」显眼但不阻断。
+      - name: Lobe model slots gate check
+        run: node shadow/scripts/run-gate-once.mjs shadow/scripts/check-lobe-model-slots.mjs
+
+      - name: Lobe model slots gate check (self-test)
+        run: node shadow/scripts/check-lobe-model-slots.mjs --self-test
 
       # ── 测试里的进程级 env 竞争闸 ──────────────────────────────────────────
       # ⚠️⚠️ **为什么这道闸存在**（2026-11-08 真机实测）：`cargo test` 把**同一个

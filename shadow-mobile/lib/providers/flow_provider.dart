@@ -61,6 +61,24 @@ class FlowsNotifier extends StateNotifier<FlowsState> {
     return _client.runFlow(flowIdOrName, inputs);
   }
 
+  /// **回答一次暂停**（2026-11-20）—— 官方 `ResumeEntry` 家族。
+  ///
+  /// ⚠️ 那枚 id **逐字**来自暂停那一次（官方那把钥匙）⇒ ⇒ 现编一枚 ⇒
+  /// ⇒ 服务端 404（「答的不是那一次」）。
+  Future<FlowRunResult> resumeFlow(
+    String flowIdOrName,
+    String interruptId,
+    String status, {
+    Object? payload,
+  }) async {
+    return _client.resumeFlow(
+      flowIdOrName,
+      interruptId,
+      status,
+      payload: payload,
+    );
+  }
+
   Future<void> promoteDraft(String draftId) async {
     await _client.promoteDraft(draftId);
     await refresh();

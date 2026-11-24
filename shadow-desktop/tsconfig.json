@@ -2,7 +2,14 @@
   "compilerOptions": {
     "target": "ES2020",
     "useDefineForClassFields": true,
-    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    // ⚠️ **lib 抬到 ES2022**（target 不动，仍是 ES2020 ⇒ ⇒ 运行时不变）：
+    //   `ErrorOptions`（`new Error(msg, { cause })`）在 ES2022 lib 里才有
+    //   ⇒ ⇒ ES2020 lib 下**写不出 `{ cause }`** ⇒ ⇒ 而 eslint 10 的
+    //   `preserve-caught-error` 恰恰要求**转抛时把原错挂上去**（本仓纪律：
+    //   「错误原话冒给用户」⇒ ⇒ 原**对象**也得留住，不只是文本）。
+    //   ES2022 的 lib 是**累加**的（es2022 ⊃ es2021 ⊃ … ⊃ es2015）⇒
+    //   ⇒ 换上去只增不减 ⇒ ⇒ tsc 面上**只放宽不收紧**。
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "skipLibCheck": true,
 

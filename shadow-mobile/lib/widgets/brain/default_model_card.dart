@@ -6,11 +6,11 @@ import '../../providers/brain_model_source_provider.dart';
 import '../../services/encephalon/encephalon_mobile_provider.dart';
 import '../glass_card.dart';
 import 'capability_default_section.dart';
-import 'lobe_routing_section.dart';
 
-/// 「默认模型」卡 —— 大脑**每一类**模型各用哪个，以及哪些叶区单独指定了。
+/// 「默认模型」卡 —— 大脑**每一类**模型的**全局**默认各用哪个。
 ///
-/// 住在能力 tab 落地首屏，是「大脑用哪个模型」的唯一全局入口。
+/// 住在能力 tab 落地首屏，是「大脑用哪个模型」的**全局**入口（叶区那一层
+/// 在「代理」页 —— 见下面的「叶区段不在这里」）。
 ///
 /// ## 不是二选一
 ///
@@ -22,9 +22,15 @@ import 'lobe_routing_section.dart';
 /// - **对话模型**（[_ChatModelRow]）—— 本地权重或某个云端；写路由面
 ///   （`applyModelSource` ⇒ 落盘 + 下发大脑，不重启生效）；
 /// - **语音识别 / 语音合成 / 图片生成 …**（[CapabilityDefaultSection]）——
-///   端脑真的会读的那几档，写分档默认面；
-/// - **叶区**（[LobeRoutingSection]）—— 跟随上面的对话模型，或单独指定；
-///   与叶区 Agents 页是同一行组件、同一份状态。
+///   端脑真的会读的那几档，写分档默认面。
+///
+/// ⚠️ **叶区段不在这里** —— 它在「代理」页（`agents_screen.dart`）⇒ ⇒
+/// 「每个叶区用哪个模型」这件事**只有一处**能改。两处各算各的 ⇒ ⇒ 用户
+/// 在这一页改了、那边显示的却是另一份（那一族的老坑）。
+///
+/// ⚠️ 这一刀之前同一件事被**拆成两半**：这里有一整段叶区段（每个叶区一行
+/// ＋ 按**全局** `engine_resolved` 给**每一个**叶区渲染全部档 ⇒ ⇒ 前额叶
+/// 底下也冒出「语音识别 / 语音合成」），代理页只有一行对话下拉。
 ///
 /// ⚠️ 选项**直读大脑**的供应商目录（App 本地不镜像供应商表）：
 /// loading / error 都要说真话，不许静默空列表装作「没有云供应商」。
@@ -82,9 +88,41 @@ class DefaultModelCard extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           const CapabilityDefaultSection(),
-          const LobeRoutingSection(),
+          const SizedBox(height: 8),
+          // ⚠️ **只做导航/说明，不复制任何模型状态** —— 复制一份状态就是
+          // 「两处各算各的」那一族的老坑。
+          const _LobeModelsHint(),
         ],
       ),
+    );
+  }
+}
+
+/// 底部那一行：**各叶区用哪个模型就在下面这一页设置**。
+///
+/// ⚠️ **不再给「去代理页」那个按钮**（2026-11-23）—— 这张卡**搬进**了
+/// 代理页 ⇒ ⇒ 那个按钮会从代理页跳回代理页 ⇒ ⇒ **点了没反应**
+/// ⇒ ⇒ 不如一句话说清「在下面」。
+class _LobeModelsHint extends StatelessWidget {
+  const _LobeModelsHint();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final textTheme = Theme.of(context).textTheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Icon(
+          Icons.account_tree_outlined,
+          size: 16,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(l10n.brainModelCardLobeHint, style: textTheme.bodySmall),
+        ),
+      ],
     );
   }
 }

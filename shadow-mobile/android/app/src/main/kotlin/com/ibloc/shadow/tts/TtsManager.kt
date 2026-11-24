@@ -106,13 +106,23 @@ class TtsManager(private val context: Context) : TextToSpeech.OnInitListener {
             val mp = MediaPlayer()
             mp.setDataSource(file.absolutePath)
             mp.setOnPreparedListener {
+                // ⚠️ **打断（barge-in）可能已经把这播放器收了** ⇒ ⇒ 这一格
+                // **不许再 start** —— 对已 release 的 MediaPlayer 调 start
+                // ⇒ ⇒ 抛 IllegalStateException ⇒ ⇒ 崩在主线程上。
+                // ⇒ ⇒ 「用户开始语音输入 ⇒ ⇒ 掐掉朗读」这一刀会让 stop
+                // 来得更频繁 ⇒ ⇒ 这一格必须自己站得住。
+                synchronized(this@TtsManager) {
+                    if (mediaPlayer !== mp) return@setOnPreparedListener
+                }
                 it.start()
                 _isSpeaking.value = true
                 AppLog.d("TtsManager", "playAudioBytes: started (${bytes.size} bytes)")
             }
             mp.setOnCompletionListener {
                 _isSpeaking.value = false
-                it.release()
+                // ⚠️ **stop() 可能已经 release 过它了** ⇒ ⇒ 二次 release 要
+                // 兜住（不兜 ⇒ IllegalStateException ⇒ ⇒ 崩在主线程上）。
+                runCatching { it.release() }
                 synchronized(this@TtsManager) {
                     if (mediaPlayer === it) mediaPlayer = null
                 }
@@ -143,6 +153,8 @@ class TtsManager(private val context: Context) : TextToSpeech.OnInitListener {
     }
 
     fun stop() {
+        // ⚠️ **这一行是取证点** —— 真机 logcat 里要能看见「原生这一格真的停了」。
+        AppLog.d("TtsManager", "stop: 打断朗读")
         tts?.stop()
         synchronized(this@TtsManager) {
             runCatching { mediaPlayer?.stop() }

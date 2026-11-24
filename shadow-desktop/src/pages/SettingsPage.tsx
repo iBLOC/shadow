@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Database, Globe, Monitor, Sun, Moon, RefreshCw, Server,
-  Edit3, Mic, Save, RotateCcw,
+  Save, RotateCcw,
   HardDrive, Shield, Bell, Keyboard, ChevronRight,
   Cpu, Trash2, Plus, Brain, ChevronDown,
   AlertCircle, Boxes, Search, ScanLine, Link2, Unlink, Wand2,
@@ -38,12 +38,16 @@ import {
 } from '../lib/globalKeysClient';
 import { telencephalonClient, type ScanResult, type InstalledWasmList, type AgentSearchResponse, type McpAgentBinding, type McpServerRecord, type ModelProvider } from '../lib/telencephalonClient';
 import { providerListState, type ProviderListState } from '../lib/modelConfigProbe';
+// ⚠️ **叶区 / agent 的显示名**（2026-11-22）—— 端脑那边只有英文原名 ⇒ ⇒
+// 界面顶着英文名 ⇒ ⇒ 用户原话：「各个agent都是英语名称 这个需要i18n支持」。
+import { lobeDisplayName, lobeRawName } from '../lib/lobeLabels';
 import { AgentCapabilityPicker } from '../components/business/AgentCapabilityPicker';
 import { serializeRequiredCapabilities } from '../lib/agentCapabilities';
 import { IdentityPanel } from '../components/business/IdentityPanel';
 import { UpdateChecker } from '../components/business/UpdateChecker';
 import { VideoSourcesCard } from '../components/business/VideoSourcesCard';
 import { ZitiClientCard } from '../components/settings/ZitiClientCard';
+import { LanDiscoveryCard } from '../components/settings/LanDiscoveryCard';
 import { BackgroundRunCard } from '../components/settings/BackgroundRunCard';
 import { SubsystemPanel } from '../components/business/SubsystemPanel/SubsystemPanel';
 import { Button, Badge, EmptyState, Modal } from '../components/ui';
@@ -475,12 +479,20 @@ function ServiceAndAgentsSection() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Agent Name & Wake Word Settings */}
-      <AgentNameSettings />
-      <WakeWordSettings />
+      {/* ⚠️ **唤醒词那一格推后了**（2026-11-23）—— 用户逐字：「唤醒这个功能后续再尝试添加
+          和优化，暂时先只做 vad」）⇒ ⇒ 它原来配的词，**唯一消费者**是那一页的
+          wakeWordDetector.ts（本刀随 WebRTC 死腿一起回收了）⇒ ⇒ 留着这一格就是
+          **「配了不生效」** ⇒ ⇒ **失败长得像成功** ⇒ ⇒ 整格收掉。
+          ⚠️ 「Agent 名称」那一格同理 —— 它的提示明写「Wake word will use this name」
+          ⇒ ⇒ 它今天也**只**服务唤醒词 ⇒ ⇒ 两格**一起**推后 ⇒ ⇒ 将来做唤醒词时
+          **一起**加回来（恢复路径＝这一格 ＋ wakeWordDetector.ts ＋ 两段词表）。 */}
 
       {/* 「切到远端大脑」的开关（零信任客户端模式，重启后生效） */}
       <ZitiClientCard />
+
+      {/* 「局域网大脑发现」开关（宽绑 ＋ mDNS 自报 _ibloc-brain._tcp，重启后生效）——
+          手机端「局域网大脑」发现式选择器的另一头 */}
+      <LanDiscoveryCard />
 
       {/* v2.9 — 后台常驻：开机自启开关（托盘常驻是既有行为，这里补齐自启） */}
       <BackgroundRunCard />
@@ -573,7 +585,7 @@ function ServiceAndAgentsSection() {
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-sm font-medium">{a.name}</span>
                       <Badge variant="outline" size="sm">{a.kind}</Badge>
-                      <Badge variant="default" size="sm">v{a.version}</Badge>
+                      <Badge variant="default" size="sm">{t('settings.versionBadge', { version: a.version })}</Badge>
                       {!a.enabled && <Badge variant="warning" size="sm">{t('agents.disabled')}</Badge>}
                     </div>
                     {a.description && (
@@ -702,11 +714,14 @@ function ServiceAndAgentsSection() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-sm font-medium">{entry.name}</span>
-                      <Badge variant="outline" size="sm">v{entry.version}</Badge>
+                      <Badge variant="outline" size="sm">{t('settings.versionBadge', { version: entry.version })}</Badge>
                       <Badge variant="default" size="sm">{entry.source}</Badge>
                     </div>
                     <div className="font-mono text-xs text-muted-foreground">
-                      {(entry.size_bytes / 1024).toFixed(1)} KiB · sha256:{entry.sha256.slice(0, 12)}…
+                      {t('settings.skillMeta', {
+                        size: (entry.size_bytes / 1024).toFixed(1),
+                        digest: entry.sha256.slice(0, 12),
+                      })}
                     </div>
                     {entry.source_url && (
                       <div className="font-mono text-xs text-muted-foreground">{entry.source_url}</div>
@@ -852,126 +867,6 @@ function ServiceAndAgentsSection() {
 
 // ─── Agent Sub-components ─────────────────────────────────────────────────────
 
-function AgentNameSettings() {
-  const { t } = useTranslation();
-  const [agentName, setAgentName] = useState(() => {
-    return localStorage.getItem('shadow_agent_name') || 'Shadow';
-  });
-  const [isEditing, setIsEditing] = useState(false);
-  const [tempName, setTempName] = useState(agentName);
-
-  const handleSave = () => {
-    if (tempName.trim()) {
-      localStorage.setItem('shadow_agent_name', tempName.trim());
-      setAgentName(tempName.trim());
-    }
-    setIsEditing(false);
-  };
-
-  return (
-    <SettingsCard
-      title={t('settings.agentName')}
-      description={t('settings.agentNameDesc')}
-      icon={<Edit3 size={20} />}
-    >
-      <SettingRow label={t('settings.agentNameLabel')}>
-        {isEditing ? (
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              value={tempName}
-              onChange={(e) => setTempName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSave()}
-              className="w-[200px] rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground"
-              autoFocus
-            />
-            <Button size="sm" onClick={handleSave}>{t('common.save')}</Button>
-            <Button size="sm" variant="ghost" onClick={() => setIsEditing(false)}>{t('common.cancel')}</Button>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-foreground">{agentName}</span>
-            <Button size="sm" variant="ghost" onClick={() => { setTempName(agentName); setIsEditing(true); }}>
-              {t('common.edit')}
-            </Button>
-          </div>
-        )}
-      </SettingRow>
-      <p className="text-xs text-muted-foreground">{t('settings.agentNameHint')}</p>
-    </SettingsCard>
-  );
-}
-
-function WakeWordSettings() {
-  const { t } = useTranslation();
-  const [wakeWords, setWakeWords] = useState<string[]>(() => {
-    const saved = localStorage.getItem('shadow_wake_words');
-    return saved ? JSON.parse(saved) : ['hey shadow', '你好影'];
-  });
-  const [newWord, setNewWord] = useState('');
-
-  const persistWakeWords = (words: string[]) => {
-    setWakeWords(words);
-    localStorage.setItem('shadow_wake_words', JSON.stringify(words));
-  };
-
-  const addWakeWord = () => {
-    const trimmed = newWord.trim();
-    if (trimmed && !wakeWords.includes(trimmed)) {
-      persistWakeWords([...wakeWords, trimmed]);
-      setNewWord('');
-    }
-  };
-
-  const removeWakeWord = (idx: number) => {
-    persistWakeWords(wakeWords.filter((_: string, i: number) => i !== idx));
-  };
-
-  return (
-    <SettingsCard
-      title={t('settings.wakeWords')}
-      description={t('settings.wakeWordsDesc')}
-      icon={<Mic size={20} />}
-    >
-      <div className="flex flex-wrap gap-2">
-        {wakeWords.map((word: string, idx: number) => (
-          <span
-            key={idx}
-            className="inline-flex items-center gap-1.5 rounded-full bg-foreground/10 px-3 py-1 text-sm font-medium text-foreground"
-          >
-            "{word}"
-            <button
-              type="button"
-              onClick={() => removeWakeWord(idx)}
-              className="ml-1 text-muted-foreground hover:text-foreground"
-              aria-label={t('common.delete')}
-            >
-              ×
-            </button>
-          </span>
-        ))}
-        <span className="rounded-full border border-dashed border-border px-3 py-1 text-sm text-muted-foreground">
-          {t('settings.wakeWordsCount', { count: wakeWords.length })}
-        </span>
-      </div>
-      <div className="mt-3 flex items-center gap-2">
-        <input
-          type="text"
-          value={newWord}
-          onChange={(e) => setNewWord(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && addWakeWord()}
-          placeholder={t('settings.wakeWordsPlaceholder')}
-          className="flex-1 rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground"
-        />
-        <Button size="sm" onClick={addWakeWord} disabled={!newWord.trim()}>
-          {t('common.add')}
-        </Button>
-      </div>
-      <p className="mt-3 text-xs text-muted-foreground">{t('settings.wakeWordsHint')}</p>
-    </SettingsCard>
-  );
-}
-
 function McpBindingsPanel({
   bindings,
   onUnbind,
@@ -982,7 +877,9 @@ function McpBindingsPanel({
   const { t } = useTranslation();
   if (bindings.length === 0) {
     return (
-      <p className="text-xs text-muted-foreground">{t('mcpAgentBindings')}: 0</p>
+      <p className="text-xs text-muted-foreground">
+        {t('settings.mcpAgentBindingsEmpty')}
+      </p>
     );
   }
   return (
@@ -1097,7 +994,18 @@ function InternalAgentCard({
           <Brain size={24} />
         </div>
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold">{lobe.agent_card.name}</h3>
+          {/* ⚠️ **显示名走 i18n**（2026-11-22）—— 端脑给的是英文原名 ⇒ ⇒
+              界面顶着英文名 ⇒ ⇒ 「各个agent都是英语名称」。认不出的名字
+              **原样显示**（那是它自己的名字，不许吞）。 */}
+          <h3 className="text-sm font-semibold">{lobeDisplayName(t, lobe.agent_card.name)}</h3>
+          {/* ⚠️ **机器原名也留着**（2026-11-22）—— 译名做标题、端脑登记表的
+              真名做副行 ⇒ ⇒ 用户能抄那个键进 API ⇒ ⇒ 排查时对得上机器。
+              显示名 ＝ 原名时（认不出的名字）**不重复**摆。 */}
+          {lobeRawName(t, lobe.agent_card.name) && (
+            <p className="font-mono text-xs text-muted-foreground">
+              {lobeRawName(t, lobe.agent_card.name)}
+            </p>
+          )}
           <p className="text-xs text-muted-foreground">{lobe.kind} · {lobe.agent_card.metadata.input_modalities.join(', ') || 'text'}</p>
         </div>
         <Badge variant={healthy ? 'success' : 'outline'}>{lobe.health_status}</Badge>

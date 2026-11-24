@@ -327,7 +327,14 @@ describe('MemoryStorageCard（换存储 ⇒ 自动迁移）', () => {
     await userEvent.click(screen.getByRole('button', { name: /settings\.memoryStorage\.save/ }));
 
     await screen.findByRole('dialog');
-    expect(await screen.findByText(/disk full/)).toBeTruthy();
+    // ⚠️ **超时必须宽过卡片那一秒的轮询**（2026-11-22 jsdom 31 升级时暴露）：
+    //   `MemoryStorageCard` 迁移**进行中每秒读一次**状态（`setInterval(…, 1000)`）
+    //   ⇒ ⇒ 「迁移失败」是**下一轮**才浮现的 ⇒ ⇒ 而 `findByText` 的默认超时
+    //   **也是 1000ms** ⇒ ⇒ 两者**赛跑** ⇒ ⇒ 旧 jsdom 赢、新 jsdom 输。
+    //   ⇒ ⇒ 这里把这条依赖**写明**（显式宽过那一秒），别再靠时序碰运气。
+    expect(
+      await screen.findByText(/disk full/, undefined, { timeout: 5000 }),
+    ).toBeTruthy();
     expect(
       screen.getByRole('button', { name: /settings\.memoryStorage\.migration\.retry/ }),
     ).toBeTruthy();

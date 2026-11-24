@@ -23,7 +23,8 @@ class _StubFlowsNotifier extends FlowsNotifier {
     String flowIdOrName,
     Map<String, dynamic> inputs,
   ) async =>
-      FlowRunResult(outputs: const {'ok': true});
+      // ⚠️ **2026-11-19 P3**：回包是**结构化 outcome**（以前是裸 outputs）。
+      FlowRunResult(status: 'completed', outputs: const {'ok': true});
 
   @override
   Future<void> promoteDraft(String draftId) async {}

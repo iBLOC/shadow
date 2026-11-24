@@ -50,7 +50,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 10;
+export const RULE_COUNT = 13;
 
 /** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则 ⇒ ⇒ 不用怕反斜杠被吃）。 */
 function hits(src, needle) {
@@ -114,6 +114,15 @@ export function evaluate(sources) {
   const telDoorPolicy = sources.telDoorPolicy || '';
   const telA2AClient = sources.telA2AClient || '';
   const occipitalMain = sources.occipitalMain || '';
+  const telAgui = sources.telAgui || '';
+  const mobileBridge = sources.mobileBridge || '';
+  const desktopBridge = sources.desktopBridge || '';
+  const mobileToolRegistry = sources.mobileToolRegistry || '';
+  const desktopClientTools = sources.desktopClientTools || '';
+  const mobilePusher = sources.mobilePusher || '';
+  const mobileTelClient = sources.mobileTelClient || '';
+  const mobileConversationProvider = sources.mobileConversationProvider || '';
+  const mobileCollector = sources.mobileCollector || '';
 
   // L1 —— 出站身份面（skill / user_id 真的上线）
   {
@@ -315,6 +324,189 @@ export function evaluate(sources) {
     }
   }
 
+  // L11 —— 客户端工具面的信封（官方 fixed schema）
+  {
+    // ❶ 端脑：回传里的面要画成 activity（接线）＋ 信封不许进模型上下文。
+    const aguiImpl = stripComments(telAgui.split('#[cfg(test)]')[0]);
+    const missingTel = requireAll(telAgui, [
+      'fn a2ui_activity_from_tool_result(',
+      'fn strip_a2ui_envelope(',
+      '"a2ui_operations"',
+    ]);
+    if (missingTel.length > 0) {
+      add('L11', 'telencephalon/src/api/shadow/agui.rs',
+        '端脑这一侧不在了（缺：' + missingTel.join('、') + '）⇒ ⇒ 客户端回传里的面画不出来（官方 fixed schema 的解码与剥离）');
+    }
+    // ⚠️ **接线那一格要钉「动作」不是「词元」**（端脑那条判据被真变异
+    //    逮到过两次：钉「解码调用」被同名臂骗过；钉「push」被别处同形
+    //    骗过）⇒ ⇒ 这里钉**解码与 push 挨着**。
+    const decodeNeedle = 'a2ui_activity_from_tool_result(&tr.content)';
+    const pushNeedle = 'pending_a2ui.push(activity)';
+    const decodeAt = aguiImpl.indexOf(decodeNeedle);
+    if (decodeAt < 0) {
+      add('L11', 'telencephalon/src/api/shadow/agui.rs',
+        '客户端回传里的面**没有被解码**（缺：' + decodeNeedle + '）⇒ ⇒ 面静默消失');
+    } else {
+      const after = aguiImpl.slice(decodeAt);
+      const pushAt = after.indexOf(pushNeedle);
+      if (pushAt < 0) {
+        add('L11', 'telencephalon/src/api/shadow/agui.rs',
+          '解出来的面**没有被 push 进 pending_a2ui** ⇒ ⇒ 面静默消失（算过了、没推出去）');
+      } else {
+        const between = after.slice(decodeNeedle.length, pushAt);
+        const stripped = between.replace(/[\s]/g, '');
+        if (stripped !== '{') {
+          add('L11', 'telencephalon/src/api/shadow/agui.rs',
+            '解码与 push 之间必须挨着（实测隔着：' + between.trim() + '）⇒ ⇒ 拆开任何一处都等于面静默消失');
+        }
+      }
+    }
+    // ❷ 两端客户端：**同一个键**（`a2ui_operations`）＋ 同一个官方键名。
+    //
+    // ⚠️⚠️ **口径要钉「键被赋值」那个动作，不能判裸词**（真变异当场红
+    //    逮到的）：第一版判「文件里有没有 `a2ui_operations` 这个词」⇒ ⇒
+    //    把它改成 `a2ui_operations_removed`（**仍含那个子串**）⇒ ⇒ 裸词
+    //    照样命中 ⇒ ⇒ 闸照样绿 ⇒ ⇒ **尺子自己骗自己**（子串那一族的老
+    //    教训）⇒ ⇒ 改成钉**带引号的键 ＋ 赋值形态**。
+    const ENVELOPE_ASSIGN = /out\['a2ui_operations'\]\s*=/;
+    for (const face of [
+      { name: 'shadow-mobile/lib/agui/agui_bridge.dart', src: mobileBridge },
+      { name: 'shadow-desktop/src/lib/agui/bridge.ts', src: desktopBridge },
+    ]) {
+      const missing = requireAll(face.src, ['pickReportPayload']);
+      if (missing.length > 0) {
+        add('L11', face.name,
+          '客户端这一侧不在了（缺：' + missing.join('、') + '）⇒ ⇒ 客户端工具画的面**回传不到端脑** ⇒ ⇒ 端脑画不出面 ⇒ ⇒ 客户端只好再走一次 A2A 取数');
+      }
+      if (!ENVELOPE_ASSIGN.test(face.src)) {
+        add('L11', face.name,
+          '客户端没有把官方信封**按那个键**装上（缺 `out[\'a2ui_operations\'] = …`）⇒ ⇒ 端脑按官方键解不到 ⇒ ⇒ 面静默消失');
+      }
+    }
+    // ❸ **两端同一个键**（不许一个用 events 一个用 ops ⇒ ⇒ 端脑解出来
+    //    的东西会不一样）⇒ ⇒ 两端都得**直接给 ops**。
+    //
+    // ⚠️ 同样**不判裸词**（子串那一族）⇒ ⇒ 钉「带引号的键 ＋ 冒号」。
+    const mobileOps = /'a2ui_operations':/.test(mobileToolRegistry);
+    const desktopOps = /a2ui_operations:/.test(desktopClientTools);
+    if (!mobileOps) {
+      add('L11', 'shadow-mobile/lib/agui/agui_bridge.dart',
+        '移动端没有直接给官方信封里的 ops ⇒ ⇒ 两端同一个键含义不同 ⇒ ⇒ 端脑解出来的组件可能不一样');
+    }
+    if (!desktopOps) {
+      add('L11', 'shadow-desktop/src/lib/agui/bridge.ts',
+        '桌面端没有直接给官方信封里的 ops ⇒ ⇒ 两端同一个键含义不同 ⇒ ⇒ 端脑解出来的组件可能不一样');
+    }
+  }
+
+  // L12 —— 宿主推帧那一面（端脑有槽 ⇒ ⇒ 得有人推）
+  {
+    // ❶ 推帧器存在 ＋ 真的**按官方形状**推（字段名逐字）。
+    const missingPusher = requireAll(mobilePusher, [
+      'class VisualSnapshotPusher',
+      "'camera_id': _cameraId",
+      "'format': 'image/jpeg'",
+      "'data_b64': base64Encode(bytes)",
+      'base64Encode',
+    ]);
+    if (missingPusher.length > 0) {
+      add('L12', 'shadow-mobile/lib/services/visual_snapshot_pusher.dart',
+        '宿主推帧那一面不在了（缺：' + missingPusher.join('、') + '）⇒ ⇒ 端脑那个槽**永远是空的** ⇒ ⇒ 视觉问答只能说「还没收到任何帧」');
+    }
+    // ❷ **推的是端脑那个 admin 面**（不是 prefrontal 那个）。
+    const missingPush = requireAll(mobileTelClient, [
+      'pushVisualSnapshot',
+      "'/api/telencephalon/visual-qa/snapshot'",
+    ]);
+    if (missingPush.length > 0) {
+      add('L12', 'shadow-mobile/lib/services/telencephalon/telencephalon_client.dart',
+        '推帧那个面没接上（缺：' + missingPush.join('、') + '）⇒ ⇒ 推帧要么打到别处、要么打不出去 ⇒ ⇒ 端脑的槽还是空的');
+    }
+    // ❸ **接线那一格**（钉动作，不钉存在）—— 推帧器造了却**没人启** ⇒ ⇒
+    //    单测照样全绿 ⇒ ⇒ **面静默消失** ⇒ ⇒ 钉「开视频起推帧 ＋ 关视频停推帧」。
+    //
+    // ⚠️⚠️ **启停必须跟着「视频开关」走，不跟 VAD 出流走**（2026-11-18
+    // 这一刀改的）：**文字聊天**里也能问「摄像头**现在**看到了什么」⇒ ⇒
+    // 那条路上**没有 VAD** ⇒ ⇒ 只在出流时推 ⇒ ⇒ 文字路径上端脑的槽
+    // **永远是空的** ⇒ ⇒ 视觉问答在文字路径上仍然答不了 ⇒ ⇒ 所以
+    // **VAD 那两处不许再启停推帧**。
+    const mobileProvider = sources.mobileConversationProvider || '';
+    const starts = mobileProvider.split('_snapshotPusher?.start()').length - 1;
+    const stops = mobileProvider.split('_snapshotPusher?.stop()').length - 1;
+    if (starts < 1) {
+      add('L12', 'shadow-mobile/lib/providers/conversation_mode_provider.dart',
+        '开视频时**没有启动推帧** ⇒ ⇒ 推帧器造了却没人用 ⇒ ⇒ 端脑的槽永远是空的');
+    }
+    if (stops < 1) {
+      add('L12', 'shadow-mobile/lib/providers/conversation_mode_provider.dart',
+        '关视频时**没有停推帧** ⇒ ⇒ 推帧器还在推 ⇒ ⇒ 白耗电 ＋ 白占带宽');
+    }
+    // ⚠️ **VAD 那两处不许再启停**（文字路径要帧 ⇒ ⇒ 启停只能跟视频开关走）。
+    {
+      // ⚠️⚠️ **段边界要准**（真判当场红逮到的）：VAD 段是**那个回调函数
+      //    体内**（`_vadSubscription = …listen(…) { … };`）⇒ ⇒ 不是「到下一个
+      //    `toggleCamera` 为止」—— 那样会把**退出对话态**那处（**合法**的停
+      //    推帧：退出对话态 ⇒ 视频关 ⇒ 停）也算进 VAD 段 ⇒ ⇒ 尺子误伤
+      //    ⇒ ⇒ 这里按**花括号配平**数段。
+      const lines = mobileProvider.split('\n');
+      let inVad = false;
+      let vadCalls = 0;
+      let depth = 0;
+      for (const line of lines) {
+        if (!inVad && line.includes('_vadSubscription = ')) {
+          inVad = true;
+          depth = 0;
+        }
+        if (inVad) {
+          if (line.includes('_snapshotPusher?.')) vadCalls += 1;
+          depth += (line.match(/\{/g) || []).length;
+          depth -= (line.match(/\}/g) || []).length;
+          if (depth <= 0) inVad = false;
+        }
+      }
+      if (vadCalls > 0) {
+        add('L12', 'shadow-mobile/lib/providers/conversation_mode_provider.dart',
+          'VAD 出流那两处**还在启停推帧**（实测 ' + vadCalls + ' 处）⇒ ⇒ '
+          + '文字聊天里问「摄像头现在看到了什么」时端脑的槽永远是空的（推帧要跟**视频开关**走）');
+      }
+    }
+    // ❹ **负控**：端脑那一侧的面不许被摘掉（宿主推了、端脑没面 ⇒ 一样空）。
+    if (hits(telSnapshotFace, '/api/telencephalon/visual-qa/snapshot') === 0) {
+      add('L12', 'telencephalon/src/api/visual_snapshot.rs',
+        '端脑那个面不在了 ⇒ ⇒ 宿主推的帧**推不到地方** ⇒ ⇒ 推帧那一整族白做');
+    }
+  }
+
+  // L13 —— 采集器那三格（权限真申请 ＋ 前置按方向 ＋ 失败要出声）
+  {
+    const collector = sources.mobileCollector || '';
+    // ❶ 权限必须**真申请**（「声明 ≠ 授予」）。
+    if (hits(collector, 'Permission.camera.request()') === 0) {
+      add('L13', 'shadow-mobile/lib/services/video_frame_collector.dart',
+        '采集器**没有真申请**相机权限 ⇒ ⇒ 未授权的机器上**每一格**都失败 ⇒ ⇒ 而失败被吞掉 ⇒ ⇒ 失败长得像成功');
+    }
+    // ❷ 「前置」必须**按镜头方向**挑（索引 0 ≠ 前置）＋ 那条骗人的注释不许回来。
+    if (hits(collector, '_pickIndex(CameraLensDirection.front)') === 0) {
+      add('L13', 'shadow-mobile/lib/services/video_frame_collector.dart',
+        '默认镜头**没按方向挑** ⇒ ⇒ 「前置」取决于设备把摄像头排成什么顺序 ⇒ ⇒ `isMirrored` 那一格是反的');
+    }
+    if (hits(collector, '// Start with front camera') > 0) {
+      add('L13', 'shadow-mobile/lib/services/video_frame_collector.dart',
+        '「索引 0 就是前置」那句**骗人的注释**回来了 ⇒ ⇒ 后人会照着它写代码');
+    }
+    // ❸ 抓帧失败要出声（空 catch ⇒ 失败长得像成功）。
+    if (hits(collector, '抓帧失败') === 0) {
+      add('L13', 'shadow-mobile/lib/services/video_frame_collector.dart',
+        '抓帧失败**不出声**（空 catch）⇒ ⇒ 「抓帧失败」与「画面是黑的」长得一模一样');
+    }
+    // ❹ 开关相机要**分档**（权限被拒 ≠ 没摄像头 ≠ 初始化失败）。
+    const provider = sources.mobileConversationProvider || '';
+    if (hits(provider, 'VideoCollectorOpenStatus') === 0) {
+      add('L13', 'shadow-mobile/lib/providers/conversation_mode_provider.dart',
+        '开关相机**不分档** ⇒ ⇒ 用户不知道该去授权还是换设备 ⇒ ⇒ 三种失败长得一模一样');
+    }
+  }
+
   return findings;
 }
 
@@ -337,20 +529,32 @@ const SOURCE_FILES = {
   telDoorPolicy: { repo: 'telencephalon', files: ['src/api/door_policy.txt'] },
   telA2AClient: { repo: 'telencephalon', files: ['src/a2a/client.rs'] },
   occipitalMain: { repo: 'occipital', files: ['src/main.rs'] },
+  telAgui: { repo: 'telencephalon', files: ['src/api/shadow/agui.rs'] },
+  mobileBridge: { repo: null, files: ['shadow-mobile/lib/agui/agui_bridge.dart'] },
+  mobileToolRegistry: { repo: null, files: ['shadow-mobile/lib/services/client_tools/client_tool_registry.dart'] },
+  desktopBridge: { repo: null, files: ['shadow-desktop/src/lib/agui/bridge.ts'] },
+  desktopClientTools: { repo: null, files: ['shadow-desktop/src/lib/clientTools.ts'] },
+  mobilePusher: { repo: null, files: ['shadow-mobile/lib/services/visual_snapshot_pusher.dart'] },
+  mobileTelClient: { repo: null, files: ['shadow-mobile/lib/services/telencephalon/telencephalon_client.dart'] },
+  mobileConversationProvider: { repo: null, files: ['shadow-mobile/lib/providers/conversation_mode_provider.dart'] },
+  mobileCollector: { repo: null, files: ['shadow-mobile/lib/services/video_frame_collector.dart'] },
 };
 
 function readSources() {
   const sources = {};
   const missing = [];
   for (const [key, spec] of Object.entries(SOURCE_FILES)) {
-    // ⚠️ `sibling()` 返回**路径字符串**（布局 A 仓外优先，B 仓内兜底），
+    // ⚠️ `repo: null` ＝ **本仓内**（移动端／桌面端在父仓目录下）⇒ ⇒
+    //    兄弟仓才走 `sibling()`（布局 A 仓外优先，B 仓内兜底）⇒ ⇒
     //    找不到时是 null ⇒ ⇒ 这里不猜，落到 B 布局的路径上让 missing
     //    把话说完（退出码 2，不是 crash）。
-    const base = sibling(REPO_ROOT, spec.repo) || join(REPO_ROOT, spec.repo);
+    const base = spec.repo === null
+      ? REPO_ROOT
+      : (sibling(REPO_ROOT, spec.repo) || join(REPO_ROOT, spec.repo));
     for (const rel of spec.files) {
       const path = join(base, rel);
       if (!existsSync(path)) {
-        missing.push(spec.repo + '/' + rel);
+        missing.push((spec.repo === null ? '' : spec.repo + '/') + rel);
         continue;
       }
       // ⚠️ **原样读**（不切）⇒ ⇒ 切的动作放在 evaluate 里**逐文件**做
@@ -442,6 +646,62 @@ function selfTest() {
       '    let parts = extra.get("parts")?.as_array()?;',
       '        if !kind.eq_ignore_ascii_case("data") {',
     ].join(NL),
+    telAgui: [
+      'fn a2ui_activity_from_tool_result(result: &str) -> Option<Value> {',
+      'fn strip_a2ui_envelope(content: &str) -> String {',
+      '    if !obj.contains_key("a2ui_operations") {',
+      '    for tr in tool_results.trailing.iter().chain(tool_results.middle.iter()) {',
+      '        if let Some(activity) = a2ui_activity_from_tool_result(&tr.content) {',
+      '            pending_a2ui.push(activity);',
+      '        }',
+      '    }',
+    ].join(NL),
+    mobileBridge: [
+      "final payload = pickReportPayload(result);",
+      "out['a2ui_operations'] = ops;",
+    ].join(NL),
+    mobileToolRegistry: [
+      "'a2ui_operations': a2uiV1MessagesFromEvents(events),",
+    ].join(NL),
+    desktopBridge: [
+      'const payload = pickReportPayload(result);',
+      "out['a2ui_operations'] = ops;",
+    ].join(NL),
+    desktopClientTools: [
+      'a2ui_operations: result.messages,',
+    ].join(NL),
+    mobilePusher: [
+      'class VisualSnapshotPusher {',
+      "        'camera_id': _cameraId,",
+      "        'format': 'image/jpeg',",
+      "        'data_b64': base64Encode(bytes),",
+    ].join(NL),
+    mobileTelClient: [
+      'Future<Map<String, dynamic>> pushVisualSnapshot(',
+      "    return _post('/api/telencephalon/visual-qa/snapshot', body);",
+    ].join(NL),
+    mobileConversationProvider: [
+      // ⚠️ 夹具要与真码**同形状**（2026-11-18 这一刀改的语义）：启停推帧
+      // 跟着「**视频开关**」走 ⇒ ⇒ VAD 那两处**不许**有启停 ⇒ ⇒ 负控
+      // 「VAD 里不许再启停」才照得到真码。
+      '    _vadSubscription = _audioService!.vadStream.listen((vadState) async {',
+      '      if (vadState == \'speaking\') {',
+      '        await _videoCollector.startCapturing();',
+      '      } else if (vadState == \'idle\') {',
+      '        await _videoCollector.stopCapturing();',
+      '      }',
+      '    });',
+      '  Future<void> toggleCamera() async {',
+      '        _snapshotPusher?.start();',
+      '        _snapshotPusher?.stop();',
+      '      final VideoCollectorOpenStatus status = await _videoCollector.open();',
+      '    }',
+    ].join(NL),    mobileCollector: [
+      '    var status = await Permission.camera.status;',
+      '      status = await Permission.camera.request();',
+      '    _currentCameraIndex = _pickIndex(CameraLensDirection.front);',
+      "      debugPrint('VideoFrameCollector: 抓帧失败（跳过这一帧）: \$e');",
+    ].join(NL),
   };
 
   // ⚠️ 每条变异**显式写它要撞哪条判据**（`rule`）⇒ ⇒ 判据名与变异名**解耦**。
@@ -464,6 +724,17 @@ function selfTest() {
     { rule: 'L10', label: 'L10（Data part 没上线）', mutate: (s) => { s.telA2AClient = s.telA2AClient.replace('MessagePart::Data { data } => Some(serde_json::json!({', 'MessagePart::Data { data } => None,' + NL + '                #[allow(unreachable_patterns)] MessagePart::Data { data } => Some(serde_json::json!({'); } },
     { rule: 'L10', label: 'L10（通配臂把 Data 吃掉）', mutate: (s) => { s.telA2AClient = s.telA2AClient.replace('                    "data": data,', '                    "data": data,' + NL + '                })),' + NL + '                _ => None,' + NL + '                #[allow(unreachable_patterns)] MessagePart::Data { data } => Some(serde_json::json!({'); } },
     { rule: 'L10', label: 'L10（枕叶不会解 parts）', mutate: (s) => { s.occipitalMain = s.occipitalMain.replace('extra.get("parts")', 'extra.get("partz")'); } },
+    { rule: 'L11', label: 'L11（端脑剥信封没了）', mutate: (s) => { s.telAgui = s.telAgui.replace('fn strip_a2ui_envelope(', 'fn strip_nothing('); } },
+    { rule: 'L11', label: 'L11（回传里的面没被推出去）', mutate: (s) => { s.telAgui = s.telAgui.replace('            pending_a2ui.push(activity);', '            let _ = activity;'); } },
+    { rule: 'L11', label: 'L11（移动端不给 ops）', mutate: (s) => { s.mobileToolRegistry = s.mobileToolRegistry.replace("'a2ui_operations': a2uiV1MessagesFromEvents(events),", ''); s.mobileBridge = s.mobileBridge.replace("out['a2ui_operations'] = ops;", ''); } },
+    { rule: 'L12', label: 'L12（推帧器没了）', mutate: (s) => { s.mobilePusher = s.mobilePusher.replace('class VisualSnapshotPusher {', 'class SomethingElse {'); } },
+    { rule: 'L12', label: 'L12（开视频不启推帧）', mutate: (s) => { s.mobileConversationProvider = s.mobileConversationProvider.replace('        _snapshotPusher?.start();', ''); } },
+    { rule: 'L12', label: 'L12（关视频不停推帧）', mutate: (s) => { s.mobileConversationProvider = s.mobileConversationProvider.replace('        _snapshotPusher?.stop();', ''); } },
+    { rule: 'L12', label: 'L12（VAD 那两处又启停推帧了）', mutate: (s) => { s.mobileConversationProvider = s.mobileConversationProvider.replace('        await _videoCollector.stopCapturing();', '        await _videoCollector.stopCapturing();' + NL + '        _snapshotPusher?.stop();'); } },
+    { rule: 'L13', label: 'L13（相机权限没真申请）', mutate: (s) => { s.mobileCollector = s.mobileCollector.replace('status = await Permission.camera.request();', 'status = await Permission.camera.status;'); } },
+    { rule: 'L13', label: 'L13（前置不按方向挑）', mutate: (s) => { s.mobileCollector = s.mobileCollector.replace('_currentCameraIndex = _pickIndex(CameraLensDirection.front);', '_currentCameraIndex = 0;'); } },
+    { rule: 'L13', label: 'L13（抓帧失败不出声）', mutate: (s) => { s.mobileCollector = s.mobileCollector.replace("debugPrint('VideoFrameCollector: 抓帧失败（跳过这一帧）: $e');", ''); } },
+    { rule: 'L13', label: 'L13（开关相机不分档）', mutate: (s) => { s.mobileConversationProvider = s.mobileConversationProvider.replace('final VideoCollectorOpenStatus status = await _videoCollector.open();', 'final bool status = await _videoCollector.initialize();'); } },
   ];
 
   let total = 0;

@@ -47,7 +47,12 @@ export async function notifyIfWindowHidden(
   body: string,
 ): Promise<boolean> {
   if (!isTauri()) return false;
-  let visible = true;
+  // ⚠️ **初值就是答案的一半**：判不出来的形态按「可见」处理（宁可不发，
+  //   不许误发）⇒ ⇒ 兜底那份 `true` **不是无用赋值**——它是 catch 臂的
+  //   出口值。eslint 10 的 `no-useless-assignment` 把它算成「赋了没被用」
+  //   （因为 try 臂自己会重新赋值）⇒ ⇒ 那就把「兜底可见」直接写成**出口**，
+  //   不靠初值 ⇒ ⇒ 语义更直白，尺子也闭嘴。
+  let visible: boolean;
   try {
     const { getCurrentWindow } = await import('@tauri-apps/api/window');
     visible = await getCurrentWindow().isVisible();

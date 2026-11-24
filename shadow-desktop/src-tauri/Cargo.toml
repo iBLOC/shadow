@@ -100,6 +100,11 @@ rand = "0.8"
 md5 = "0.7"
 dirs = "5"
 
+# mDNS（2026-11-19）—— 局域网大脑自报/发现：纯 Rust 跨平台实现，取代
+# 旧 shell-out（avahi/dns-sd，Windows 上是死路）。版本不追新 minor
+# （离线构建是本仓纪律，cargo 缓存里已有 0.6.1）。
+mdns-sd = "0.6"
+
 # HTTP client
 reqwest = { version = "0.12", features = ["json"] }
 

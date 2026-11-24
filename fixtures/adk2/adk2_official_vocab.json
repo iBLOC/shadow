@@ -1,0 +1,372 @@
+{
+  "repo": "google/adk-go",
+  "branch": "main",
+  "commit": "dfe94f9cb4e8061fd782c611c5a5d8242802324d",
+  "committedAt": null,
+  "retrievedAt": "2026-11-19",
+  "source": {
+    "kind": "github-raw",
+    "base": "https://raw.githubusercontent.com/google/adk-go/main/",
+    "files": [
+      "session/session.go",
+      "workflow/config.go",
+      "workflow/state.go",
+      "workflow/workflow.go",
+      "workflow/request_input.go",
+      "platform/time.go",
+      "platform/uuid.go"
+    ]
+  },
+  "structs": {
+    "Event": {
+      "name": "Event",
+      "fields": [
+        {
+          "go": "ID",
+          "type": "string",
+          "json": "id",
+          "omitempty": false
+        },
+        {
+          "go": "Timestamp",
+          "type": "time.Time",
+          "json": "timestamp",
+          "omitempty": false
+        },
+        {
+          "go": "InvocationID",
+          "type": "string",
+          "json": "invocationId",
+          "omitempty": false
+        },
+        {
+          "go": "Branch",
+          "type": "string",
+          "json": "branch",
+          "omitempty": true
+        },
+        {
+          "go": "IsolationScope",
+          "type": "string",
+          "json": "isolationScope",
+          "omitempty": true
+        },
+        {
+          "go": "Author",
+          "type": "string",
+          "json": "author",
+          "omitempty": false
+        },
+        {
+          "go": "Actions",
+          "type": "EventActions",
+          "json": "actions",
+          "omitempty": false
+        },
+        {
+          "go": "LongRunningToolIDs",
+          "type": "[]string",
+          "json": "longRunningToolIds",
+          "omitempty": true
+        },
+        {
+          "go": "Routes",
+          "type": "[]string",
+          "json": "routes",
+          "omitempty": true
+        },
+        {
+          "go": "RequestedInput",
+          "type": "*RequestInput",
+          "json": "requestedInput",
+          "omitempty": true
+        },
+        {
+          "go": "Output",
+          "type": "any",
+          "json": "output",
+          "omitempty": true
+        },
+        {
+          "go": "NodeInfo",
+          "type": "*NodeInfo",
+          "json": "nodeInfo",
+          "omitempty": true
+        }
+      ],
+      "file": "session/session.go"
+    },
+    "NodeInfo": {
+      "name": "NodeInfo",
+      "fields": [
+        {
+          "go": "Path",
+          "type": "string",
+          "json": "path",
+          "omitempty": true
+        },
+        {
+          "go": "MessageAsOutput",
+          "type": "bool",
+          "json": "messageAsOutput",
+          "omitempty": true
+        },
+        {
+          "go": "OutputFor",
+          "type": "[]string",
+          "json": "outputFor",
+          "omitempty": true
+        }
+      ],
+      "file": "session/session.go"
+    },
+    "RequestInput": {
+      "name": "RequestInput",
+      "fields": [
+        {
+          "go": "InterruptID",
+          "type": "string",
+          "json": "interruptId",
+          "omitempty": false
+        },
+        {
+          "go": "Message",
+          "type": "string",
+          "json": "message",
+          "omitempty": true
+        },
+        {
+          "go": "ResponseSchema",
+          "type": "*jsonschema.Schema",
+          "json": "responseSchema",
+          "omitempty": true
+        },
+        {
+          "go": "Payload",
+          "type": "any",
+          "json": "payload",
+          "omitempty": true
+        }
+      ],
+      "file": "session/session.go"
+    },
+    "NodeConfig": {
+      "name": "NodeConfig",
+      "fields": [
+        {
+          "go": "ParallelWorker",
+          "type": "bool",
+          "json": null,
+          "omitempty": false
+        },
+        {
+          "go": "RerunOnResume",
+          "type": "*bool",
+          "json": null,
+          "omitempty": false
+        },
+        {
+          "go": "WaitForOutput",
+          "type": "*bool",
+          "json": null,
+          "omitempty": false
+        },
+        {
+          "go": "RetryConfig",
+          "type": "*RetryConfig",
+          "json": null,
+          "omitempty": false
+        },
+        {
+          "go": "Timeout",
+          "type": "time.Duration",
+          "json": null,
+          "omitempty": false
+        },
+        {
+          "go": "EmitsOwnSpan",
+          "type": "bool",
+          "json": null,
+          "omitempty": false
+        }
+      ],
+      "file": "workflow/config.go"
+    },
+    "RetryConfig": {
+      "name": "RetryConfig",
+      "fields": [
+        {
+          "go": "MaxAttempts",
+          "type": "int",
+          "json": null,
+          "omitempty": false
+        },
+        {
+          "go": "InitialDelay",
+          "type": "time.Duration",
+          "json": null,
+          "omitempty": false
+        },
+        {
+          "go": "MaxDelay",
+          "type": "time.Duration",
+          "json": null,
+          "omitempty": false
+        },
+        {
+          "go": "BackoffFactor",
+          "type": "float64",
+          "json": null,
+          "omitempty": false
+        },
+        {
+          "go": "Jitter",
+          "type": "float64",
+          "json": null,
+          "omitempty": false
+        },
+        {
+          "go": "ShouldRetry",
+          "type": "func(error) bool",
+          "json": null,
+          "omitempty": false
+        }
+      ],
+      "file": "workflow/config.go"
+    },
+    "NodeState": {
+      "name": "NodeState",
+      "fields": [
+        {
+          "go": "Status",
+          "type": "NodeStatus",
+          "json": "status",
+          "omitempty": false
+        },
+        {
+          "go": "Input",
+          "type": "any",
+          "json": "input",
+          "omitempty": true
+        },
+        {
+          "go": "Output",
+          "type": "any",
+          "json": "output",
+          "omitempty": true
+        },
+        {
+          "go": "TriggeredBy",
+          "type": "string",
+          "json": "triggeredBy",
+          "omitempty": true
+        },
+        {
+          "go": "Branch",
+          "type": "string",
+          "json": "branch",
+          "omitempty": true
+        },
+        {
+          "go": "Interrupts",
+          "type": "[]string",
+          "json": "interrupts",
+          "omitempty": true
+        },
+        {
+          "go": "Attempt",
+          "type": "int",
+          "json": "attempt",
+          "omitempty": true
+        },
+        {
+          "go": "ResumedInputs",
+          "type": "map[string]any",
+          "json": "resumedInputs",
+          "omitempty": true
+        }
+      ],
+      "file": "workflow/state.go"
+    },
+    "EventActions": {
+      "name": "EventActions",
+      "fields": [
+        {
+          "go": "StateDelta",
+          "type": "map[string]any",
+          "json": "stateDelta",
+          "omitempty": false
+        },
+        {
+          "go": "ArtifactDelta",
+          "type": "map[string]int64",
+          "json": "artifactDelta",
+          "omitempty": false
+        },
+        {
+          "go": "RequestedToolConfirmations",
+          "type": "map[string]toolconfirmation.ToolConfirmation",
+          "json": "requestedToolConfirmations",
+          "omitempty": true
+        },
+        {
+          "go": "RequestedAuthConfigs",
+          "type": "map[string]toolauth.Config",
+          "json": "requestedAuthConfigs",
+          "omitempty": true
+        },
+        {
+          "go": "SkipSummarization",
+          "type": "bool",
+          "json": "skipSummarization",
+          "omitempty": true
+        },
+        {
+          "go": "TransferToAgent",
+          "type": "string",
+          "json": "transferToAgent",
+          "omitempty": true
+        },
+        {
+          "go": "Escalate",
+          "type": "bool",
+          "json": "escalate",
+          "omitempty": true
+        },
+        {
+          "go": "Compaction",
+          "type": "*EventCompaction",
+          "json": "compaction",
+          "omitempty": true
+        }
+      ],
+      "file": "session/session.go"
+    }
+  },
+  "route": {
+    "types": [
+      "Route",
+      "StringRoute",
+      "IntRoute",
+      "BoolRoute",
+      "MultiRoute"
+    ],
+    "defaultSentinel": "Default"
+  },
+  "platform": {
+    "types": [
+      "TimeProvider",
+      "UUIDProvider"
+    ],
+    "funcs": [
+      "WithTimeProvider",
+      "Now",
+      "WithUUIDProvider",
+      "NewUUID"
+    ]
+  },
+  "eventPlatformCalls": [
+    "NewUUID",
+    "Now"
+  ]
+}

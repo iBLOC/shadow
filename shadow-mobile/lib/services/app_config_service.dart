@@ -17,6 +17,11 @@ class AppConfigService {
   String? _telencephalonAdminToken;
   String? _telencephalonShadowKey;
 
+  // 「端脑地址这个槽由谁定」—— null = 内嵌（默认，随内嵌大脑的随机端口
+  // 接管）；'lan' = 用户从发现式选择器选了**局域网大脑** ⇒ 接管让位
+  // （`encephalon_mobile_provider` 读它决定跳不跳过 `takeOverByAgentSurface`）。
+  String? _telencephalonBackendSource;
+
   // TTS 引擎（'android' / 'rust' / 'external'）—— null = 默认（Android 内置）。
   //
   // ⚠️ **为什么必须有它**（2026-11-09 实测）：引擎选择以前**只存在内存里**
@@ -128,6 +133,10 @@ class AppConfigService {
   /// Telencephalon shadow key — null means do not send `X-Shadow-Key`.
   String? get telencephalonShadowKey => _telencephalonShadowKey;
 
+  /// 「端脑地址这个槽由谁定」— null（默认）= 内嵌；'lan' = 局域网大脑
+  /// （发现式选择器写的；内嵌大脑接管要让位）。
+  String? get telencephalonBackendSource => _telencephalonBackendSource;
+
   /// TTS 引擎（'android' / 'rust' / 'external'）—— null = 默认（Android 内置）。
   String? get ttsEngineType => _ttsEngineType;
 
@@ -186,6 +195,8 @@ class AppConfigService {
           'telencephalonAdminToken': _telencephalonAdminToken,
         if (_telencephalonShadowKey != null)
           'telencephalonShadowKey': _telencephalonShadowKey,
+        if (_telencephalonBackendSource != null)
+          'telencephalonBackendSource': _telencephalonBackendSource,
         if (_brainStoppedByUser) 'brainStoppedByUser': true,
         // 默认 true 的键只在**关**时落盘（与上面 brainStoppedByUser 同一
         // 套「只写非默认」的规矩，配置文件里不留默认壳）。
@@ -341,6 +352,8 @@ class AppConfigService {
     _telencephalonBaseUrl = config['telencephalonBaseUrl'] as String?;
     _telencephalonAdminToken = config['telencephalonAdminToken'] as String?;
     _telencephalonShadowKey = config['telencephalonShadowKey'] as String?;
+    _telencephalonBackendSource =
+        config['telencephalonBackendSource'] as String?;
     _brainStoppedByUser = config['brainStoppedByUser'] == true;
     // ⚠️ 只有**显式 false** 才算关 —— 键缺失 / 值异常（旧文件没这键）
     // 一律回到默认 true（与字段初始值同源，别让损坏文件悄悄关掉常驻）。
@@ -361,6 +374,7 @@ class AppConfigService {
     _telencephalonBaseUrl = null;
     _telencephalonAdminToken = null;
     _telencephalonShadowKey = null;
+    _telencephalonBackendSource = null;
     _brainStoppedByUser = false;
     _backgroundKeepAlive = true;
     _accentColorValue = null;
@@ -407,6 +421,18 @@ class AppConfigService {
   /// stop sending the `X-Shadow-Key` header.
   Future<void> setTelencephalonShadowKey(String? key) async {
     _telencephalonShadowKey = (key == null || key.isEmpty) ? null : key;
+    await _saveConfig();
+  }
+
+  /// 设置「端脑地址这个槽由谁定」（持久）。
+  ///
+  /// ⚠️ **只写非默认**（本文件既有规矩）：null / 空 / 'embedded' ⇒ 落 null
+  /// （配置文件里不留默认壳）；'lan' 才落盘。
+  Future<void> setTelencephalonBackendSource(String? source) async {
+    _telencephalonBackendSource =
+        (source == null || source.isEmpty || source == 'embedded')
+            ? null
+            : source;
     await _saveConfig();
   }
 

@@ -178,6 +178,10 @@ export function resolveNav(manifest, end) {
       icon: cap.icon,
       route: side.route,
       group: cap.group,
+      // ⚠️ **深链别名**（`/voice` ⇒ ⇒ 仍是「对话」那一项）—— 桌面端以前
+      // 没有这个概念 ⇒ ⇒ 深链进来侧栏**不亮** ⇒ ⇒ 用户不知道自己站在哪
+      // ⇒ ⇒ ⇒ 与移动端**同一句口径**（移动端 chat tab 早就有 alsoRoutes）。
+      alsoRoutes: side.alsoRoutes ?? [],
     };
   };
 
@@ -215,7 +219,11 @@ export function resolveTabs(manifest) {
         id: tab.id,
         labelKey: tab.labelKey,
         route: tab.container,
-        icon: 'sparkles',
+        // ⚠️ **容器 tab 也能自带图标**（2026-11-22）—— 原来一律 sparkles
+        // ⇒ ⇒ 「能力」与「记忆」两个容器 tab **撞图标** ⇒ ⇒ 用户分不清
+        // 点的是哪一格 ⇒ ⇒ 图标由**清单**给（单一真源），缺省才回落
+        // sparkles。
+        icon: tab.icon ?? 'sparkles',
         kind: 'container',
         alsoRoutes: tab.alsoRoutes ?? [],
       };
@@ -283,6 +291,8 @@ export function buildDesktopNav(manifest) {
   L.push('  labelKey: string;');
   L.push('  route: string;');
   L.push('  icon: LucideIcon;');
+  L.push('  /** 这一项**还管着**哪些路由（深链别名）—— 侧栏高亮要认它们。 */');
+  L.push('  alsoRoutes: string[];');
   L.push('}');
   L.push('');
   L.push('export interface NavSection {');
@@ -309,7 +319,7 @@ export function buildDesktopNav(manifest) {
     L.push('      items: [');
     for (const i of s.items) {
       L.push(
-        `        { id: ${JSON.stringify(i.id)}, labelKey: ${JSON.stringify(i.labelKey)}, route: ${JSON.stringify(i.route)}, icon: ${DESKTOP_ICONS[i.icon] ?? 'Circle'} },`,
+        `        { id: ${JSON.stringify(i.id)}, labelKey: ${JSON.stringify(i.labelKey)}, route: ${JSON.stringify(i.route)}, icon: ${DESKTOP_ICONS[i.icon] ?? 'Circle'}, alsoRoutes: ${JSON.stringify(i.alsoRoutes ?? [])} },`,
       );
     }
     L.push('      ],');
@@ -319,14 +329,14 @@ export function buildDesktopNav(manifest) {
   L.push('  footer: [');
   for (const f of footer) {
     L.push(
-      `    { id: ${JSON.stringify(f.id)}, labelKey: ${JSON.stringify(f.labelKey)}, route: ${JSON.stringify(f.route)}, icon: ${DESKTOP_ICONS[f.icon] ?? 'Circle'} },`,
+      `    { id: ${JSON.stringify(f.id)}, labelKey: ${JSON.stringify(f.labelKey)}, route: ${JSON.stringify(f.route)}, icon: ${DESKTOP_ICONS[f.icon] ?? 'Circle'}, alsoRoutes: ${JSON.stringify(f.alsoRoutes ?? [])} },`,
     );
   }
   L.push('  ],');
   L.push('  conversationModes: [');
   for (const m of modes) {
     L.push(
-      `    { id: ${JSON.stringify(m.id)}, labelKey: ${JSON.stringify(m.labelKey)}, route: ${JSON.stringify(m.route)}, icon: ${DESKTOP_ICONS[m.icon] ?? 'Circle'} },`,
+      `    { id: ${JSON.stringify(m.id)}, labelKey: ${JSON.stringify(m.labelKey)}, route: ${JSON.stringify(m.route)}, icon: ${DESKTOP_ICONS[m.icon] ?? 'Circle'}, alsoRoutes: ${JSON.stringify(m.alsoRoutes ?? [])} },`,
     );
   }
   L.push('  ],');

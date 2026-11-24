@@ -9,6 +9,7 @@ import '../generated/l10n/app_localizations.dart';
 import '../asr_engine.dart';
 import '../providers/chat_provider.dart';
 import '../providers/wake_word_provider.dart';
+import '../services/encephalon/encephalon_mobile_provider.dart';
 import '../services/wake_word_service.dart';
 import '../providers/conversation_mode_provider.dart';
 import '../providers/theme_provider.dart';
@@ -42,6 +43,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   InAppCameraMode? _cameraMode;
   ProviderSubscription<AsyncValue<WakeWordEvent>>? _wakeWordSub;
 
+  /// **转写流**的订阅 —— ⚠️ **只订一次**。
+  ///
+  /// ⚠️ 以前那条是 `ref.listen(notifier)` ⇒ ⇒ **每次 notifier 的状态变一次**
+  /// 就**再订一遍**那个流 ⇒ ⇒ 订阅越堆越多 ⇒ ⇒ 而长对话**恰恰**让这个
+  /// notifier 的状态变得频繁 ⇒ ⇒ 泄漏被放大 ⇒ ⇒ 改成 initState 订一次、
+  /// dispose 退订。
+  StreamSubscription<String>? _transcriptionSub;
+
   @override
   void initState() {
     super.initState();
@@ -53,6 +62,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         }
       },
     );
+    // ⚠️ **转写流只订这一次**（理由见字段注释）⇒ ⇒ 页面没了就退订。
+    _transcriptionSub = ref
+        .read(conversationModeProvider.notifier)
+        .transcriptionStream
+        .listen((transcription) {
+          if (!mounted) return;
+          if (transcription.isNotEmpty) {
+            ref.read(chatProvider.notifier).generateResponse(transcription);
+          }
+        });
   }
 
   void _onWakeWord(WakeWordEvent event) {
@@ -72,6 +91,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void dispose() {
     _wakeWordSub?.close();
+    _transcriptionSub?.cancel();
     _promptController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -103,17 +123,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       }
     });
 
-    // Listen for transcriptions from Rust-side VAD in conversation mode
-    ref.listen<ConversationModeNotifier>(conversationModeProvider.notifier, (
-      previous,
-      next,
-    ) {
-      next.transcriptionStream.listen((transcription) {
-        if (transcription.isNotEmpty) {
-          ref.read(chatProvider.notifier).generateResponse(transcription);
-        }
-      });
-    });
 
     // ⚠️ **不再把 PCM 块实时推给 WS** —— 端脑侧**没有**
     // `/api/sessions/{id}/audio` 那条路由（端脑的语音面只有**请求-应答**的
@@ -196,11 +205,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           // ⇒ ⇒ 2026-11-18 摘掉了（理由见上面那段注释）⇒ ⇒ 现在**只有**
           // 「在对话里说一句话 ⇒ 那一句话下面长出界面」这一种形态
           // ⇒ ⇒ AppBar 上**不再有第二个界面**的入口。
-          IconButton(
-            icon: const Icon(Icons.settings),
-            onPressed: () => _showSettings(context),
-            tooltip: l10n.settings,
-          ),
+          //
+          // ⚠️ **2026-11-24 齿轮也摘掉了**（用户逐字：「对话页的齿轮删除吧
+          // 这里后期可能会加一个小的虚拟形象」）⇒ ⇒ 这一格**留给后期的小
+          // 虚拟形象**。
+          // ⇒ ⇒ 摘它**不丢能力**：设置内容早就在「能力」→「系统」那一档
+          // （同一份实现嵌进去）；「清当前会话」那一格**搬去了那里**（带真
+          // 动作）⇒ ⇒ ⇒ 通形：**摘一个入口之前先问「谁还在用它」** ⇒ ⇒
+          // 唯一消费者被摘 ⇒ ⇒ 那一格要么搬走、要么变成孤儿。
         ],
       ),
       // 折叠屏展开后屏宽 ≈ 700dp：内容限宽居中，不拉满整屏
@@ -237,6 +249,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 children: [
                   // 对话形态（对话 / 语音 / 直播 / 客服）是对话的方式，不是并列 tab
                   const ConversationModeSwitcher(),
+                  // ⚠️ **「大脑启动中」横幅**（2026-11-20 用户逐字：「大脑启动前
+                  // 需要有一个 loading 不然用户发了消息就会报错」）—— 嵌入式
+                  // 大脑冷启动要十几秒（抽资源 ＋ 加载 .so），这段窗口里发消息
+                  // 是允许的（就绪门会**等**它起来），但用户**看不见**「在等什么」
+                  // ⇒ ⇒ 一条细横幅把等待说出来 ⇒ ⇒ 用户知道慢有慢的道理。
+                  // 大脑就绪（或启动失败／被手动停）⇒ 横幅消失。
+                  if (ref.watch(encephalonMobileProvider).status ==
+                      EncephalonMobileStatus.starting)
+                    _BrainStartingBanner(l10n: l10n, isDark: isDark),
                   // ⚠️ **这里**曾经**长着 A2UI 的独立面板**（封顶屏高 42%）
                   // ⇒ ⇒ 2026-11-18 摘掉了 ⇒ ⇒ **A2UI 的面不再有「面板」这一形态**
                   // ⇒ ⇒ 它只以「**内联在对话消息里**」的样子出现
@@ -371,14 +392,43 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
-  void _showSettings(BuildContext context) {
-    context.push(
-      AppRoutes.settings,
-      extra: {
-        'onReset': () {
-          ref.read(chatProvider.notifier).reset();
-        },
-      },
+}
+
+/// 「大脑启动中」细横幅 —— 只在 `status == starting` 时挂在对话流上方。
+///
+/// ⚠️ 为什么**不禁用输入**：发送是被允许的（就绪门会等大脑起来再发）
+/// ⇒ ⇒ 禁用反而把「现在打字、大脑好了正好发出去」这条顺路堵死。
+/// 横幅只负责把「为什么回复慢」说出来。
+class _BrainStartingBanner extends StatelessWidget {
+  const _BrainStartingBanner({required this.l10n, required this.isDark});
+
+  final AppLocalizations l10n;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = isDark ? const Color(0xFFFFD54F) : const Color(0xFF8A6D00);
+    final bg = isDark ? const Color(0xFF3A3320) : const Color(0xFFFFF3CD);
+    return Container(
+      width: double.infinity,
+      color: bg,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 14,
+            height: 14,
+            child: CircularProgressIndicator(strokeWidth: 2, color: fg),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              l10n.chatBrainStarting,
+              style: TextStyle(color: fg, fontSize: 13),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -4,12 +4,16 @@ import { Alert, Card, CardContent, CardHeader, CardTitle, Loading } from '@/comp
 import {
   capabilityCandidatesByCapability,
   capabilityOptionsByCapability,
-  type CapabilityCandidateOption,
+  isVisionCapableOption,
+  tierHasGlobalDefaultReader,
 } from '@/lib/capabilityDefaults';
+// ⚠️ **叶区显示名**（2026-11-22）—— 端脑给的是英文原名 ⇒ ⇒ 这里显示本地化名字。
+import { lobeDisplayName, lobeRawName } from '@/lib/lobeLabels';
 import {
   telencephalonClient,
+  type BrainModelDefaults,
   type CapabilityDefaultsView,
-  type LobeManifestSummary,
+  type LobeModelSlotSpec,
   type LobeRoutingView,
   type ModelProvider,
 } from '@/lib/telencephalonClient';
@@ -78,21 +82,39 @@ function writeLobeSnapshot(table: Record<string, Record<string, string>>): boole
  * 覆盖表再合并写回。「跟随全局」**不进表**（把生效值回填会把「跟随全局」
  * 钉死：改全局默认时那些叶区不再跟着走）。
  *
+ * ## 叶区列表与档行的真源（2026-11-21 这一刀）
+ *
+ * ⚠️ **叶区列表来自端脑的槽位表**（`GET /lobes/model-slots`），**不是**
+ * 注册叶区清单 —— 海马体不是注册叶区（没有 native lobe 实现），它的
+ * 「向量 / 重排」两档却全靠这张表被界面看见；按注册清单遍历 ⇒ 那张卡
+ * **根本不渲染**（用户原话：「rerank embedding 模型等等都无法被选择」）。
+ *
+ * ⚠️ **每个叶区画哪几行 = 它自己声明的槽位**，不再拿全局 `engine_resolved`
+ * 硬套每个叶区（那正是「前额叶底下冒语音识别」的根因，移动端 2026-11-19
+ * 已修，桌面这一格漂移至今——两端同病，先后而已）。
+ *
  * ## 候选取哪一面
  *
- * - 按引擎 id 解析的档（端脑 `engine_resolved`：asr / tts / image_gen）⇒
- *   **已注册面**（`registered`）—— 目录面那套 id 端脑解析不到
- *   ⇒ ⇒ 存得进去、用不了。
- * - llm ⇒ 供应商目录里标 `chat` 的模型（与 `CapabilityDefaultsCard` 的
+ * - 支持逐叶区覆盖的档（端脑 `per_lobe_capable`；老端脑没这字段 ⇒ 退回
+ *   `engine_resolved` 旧口径）⇒ 候选走 `capabilityOptionsByCapability`
+ *   （已注册面 ＋ 目录面云腿的并集，与 `CapabilityDefaultsCard` 同一套
+ *   合成——2026-11-14「只给一半 ⇒ 用户少看到一半能用的模型」那一课的
+ *   口径）。**video_gen** 的候选是目录面云 id（端脑 `videos.rs` 云腿真
+ *   解析得到）。
+ * - llm ⇒ 供应商目录里标 `llm` 的模型（与 `CapabilityDefaultsCard` 的
  *   组合层别名同一口径）。
  */
 export function LobeModelMatrixCard() {
   const { t } = useTranslation();
-  const [lobes, setLobes] = useState<LobeManifestSummary[]>([]);
+  const [lobes, setLobes] = useState<LobeModelSlotSpec[]>([]);
   const [routing, setRouting] = useState<LobeRoutingView | null>(null);
   const [capabilityView, setCapabilityView] = useState<CapabilityDefaultsView | null>(
     null,
   );
+  // ⚠️ **大脑面那份默认模型配置**（2026-11-20）—— 默认模型的**唯一真源**
+  // ⇒ ⇒ 与能力目录（端脑面那一半）**分开存** ⇒ ⇒ 混在一处 ⇒ ⇒ 界面读到
+  // 空表（失败长得像成功）。
+  const [defaultsView, setDefaultsView] = useState<BrainModelDefaults | null>(null);
   const [providers, setProviders] = useState<ModelProvider[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
@@ -104,21 +126,27 @@ export function LobeModelMatrixCard() {
     setIsLoading(true);
     setError(null);
     try {
-      const [lobeList, routingView, caps, providerList] = await Promise.all([
-        telencephalonClient.getLobeManifests(),
+      // ⚠️⚠️ **读两处**（2026-11-20）—— 能力目录在**端脑**面、当前默认
+      // 值在**大脑面**（用户裁决：「所有的默认模型都在大脑配置所有的种类」）
+      // ⇒ ⇒ 混成一处读 ⇒ ⇒ 目录面那份**不带** `defaults` ⇒ ⇒ 界面读到
+      // 空表（失败长得像成功）⇒ ⇒ 这里各读各的那一半。
+      const [lobeList, routingView, caps, defaultsView, providerList] = await Promise.all([
+        telencephalonClient.getLobeModelSlots(),
         telencephalonClient.getLobeRouting(),
         telencephalonClient.getCapabilityDefaults(),
+        telencephalonClient.getBrainModelDefaults(),
         telencephalonClient.listProviders(),
       ]);
       setLobes(lobeList);
       setRouting(routingView);
       setCapabilityView(caps);
+      setDefaultsView(defaultsView);
       setProviders(providerList);
       setLoaded(true);
 
-      // ⚠️ **端脑刚重启 ⇒ 它那张逐叶区表是空的**，而本机还留着 durable
-      // 副本 ⇒ ⇒ 再下发一遍（与全局分档卡/移动端开机重放同一套路）。
-      const remoteLobeTable = caps.lobe_defaults ?? {};
+      // ⚠️ **逐叶区那张表来自大脑面**（默认模型的唯一真源）⇒ ⇒ 不是端脑面
+      // 那条 capability-defaults（那条已下线）。
+      const remoteLobeTable = defaultsView.lobe_defaults ?? {};
       const snapshot = readLobeSnapshot();
       if (
         Object.keys(remoteLobeTable).length === 0 &&
@@ -126,10 +154,10 @@ export function LobeModelMatrixCard() {
       ) {
         try {
           const view = await telencephalonClient.setCapabilityDefaults(
-            caps.defaults ?? {},
+            defaultsView.defaults ?? {},
             snapshot,
           );
-          setCapabilityView(view);
+          setDefaultsView(view);
         } catch (e) {
           // 重下发失败**要说真话**，但不挡住界面。
           setError(String(e));
@@ -154,9 +182,17 @@ export function LobeModelMatrixCard() {
     void load();
   }, [load]);
 
-  /** 按引擎 id 解析的档（端脑说了算）—— 客户端不自己列举。 */
-  const engineTiers = useMemo(
-    () => (capabilityView?.engine_resolved ?? []).filter((c) => c !== 'llm'),
+  /**
+   * 支持逐叶区覆盖的档（端脑 `per_lobe_capable` 说了算）。
+   *
+   * ⚠️ **老端脑没这个字段 ⇒ 退回旧口径**（`engine_resolved`）—— 与移动端
+   * `lobe_model_slots.dart` 逐字同规则；两端各造一份名单就是漂移的开始。
+   */
+  const perLobeCapable = useMemo(
+    () =>
+      capabilityView?.per_lobe_capable ??
+      capabilityView?.engine_resolved ??
+      [],
     [capabilityView],
   );
 
@@ -178,29 +214,31 @@ export function LobeModelMatrixCard() {
     [providers],
   );
 
-  /** 引擎档的候选（已注册面）。 */
-  const engineOptions = useMemo(() => {
-    const opts: Record<string, CapabilityCandidateOption[]> = {};
-    const resolved = capabilityView?.engine_resolved ?? [];
-    for (const cap of resolved) {
-      const ids = capabilityView?.registered?.[cap] ?? [];
-      if (ids.length > 0) {
-        opts[cap] = ids.map((id) => ({ id, label: id, usableNow: true }));
-      }
-    }
-    return opts;
-  }, [capabilityView]);
+  /**
+   * 非 llm 档的候选 —— 与 `CapabilityDefaultsCard` **同一套合成**
+   * （已注册面 ∪ 目录面云腿；`video_gen` 的候选正是目录面那批云视频模型，
+   * 只读注册面就永远是空下拉 ⇒ 「选不上」的另一半根因）。
+   */
+  const tierOptions = useMemo(
+    () =>
+      capabilityOptionsByCapability(capabilityCandidatesByCapability(providers), {
+        engineResolved: capabilityView?.engine_resolved ?? [],
+        registered: capabilityView?.registered ?? {},
+        served: capabilityView?.served,
+      }),
+    [providers, capabilityView],
+  );
 
   /** 某叶区某引擎档的**覆盖**（空串 = 跟随全局）。
    *
-   *  ⚠️ 读的是 `capability-defaults` 的 `lobe_defaults`（**同一张表**，但
-   *  它随 PUT 的响应一起回来 ⇒ ⇒ 写完立刻刷新，不必再多读一次路由视图）。 */
+   *  ⚠️ 读的是**大脑面**那份 `lobe_defaults`（默认模型的唯一真源）——
+   *  ⚠️ **不是**能力目录那份（能力目录是端脑面那一半，不带默认值）。 */
   const overrideOf = (lobe: string, cap: string): string =>
-    capabilityView?.lobe_defaults?.[lobe]?.[cap] ?? '';
+    defaultsView?.lobe_defaults?.[lobe]?.[cap] ?? '';
 
   /** 全局分档默认（给「跟随全局」那一行显示当前值）。 */
   const globalDefaultOf = (cap: string): string =>
-    capabilityView?.defaults?.[cap] ?? '';
+    defaultsView?.defaults?.[cap] ?? '';
 
   /** 某叶区 llm 的覆盖：`undefined` = 跟随全局；`null` = 强制本地。 */
   const lobeLlmOf = (lobe: string): string | null | undefined =>
@@ -218,7 +256,7 @@ export function LobeModelMatrixCard() {
       setError(null);
       setNotice(null);
       try {
-        const fresh = await telencephalonClient.getCapabilityDefaults();
+        const fresh = await telencephalonClient.getBrainModelDefaults();
         const merged: Record<string, Record<string, string>> = {};
         for (const [name, caps] of Object.entries(fresh.lobe_defaults ?? {})) {
           merged[name] = { ...caps };
@@ -238,7 +276,7 @@ export function LobeModelMatrixCard() {
           fresh.defaults ?? {},
           merged,
         );
-        setCapabilityView(view);
+        setDefaultsView(view);
         // ⚠️ **存不住要说真话** —— 端脑那份已经生效了（这是权威），但下次
         // 大脑重启时这一格会回到默认 ⇒ ⇒ 不许假装持久住了。
         const cached = writeLobeSnapshot(merged);
@@ -332,16 +370,41 @@ export function LobeModelMatrixCard() {
           </p>
         ) : (
           <div className="flex flex-col gap-4">
-            {lobes.map((lobe) => (
+            {lobes.map((lobe) => {
+              // ⚠️ **行 = 这一叶区自己声明的槽位**（端脑槽位表）—— 不再
+              // 拿全局名单硬套每个叶区；llm 走路由面、其余档走分档面。
+              const llmSlot = lobe.slots.find((s) => s.type === 'llm');
+              const tierSlots = lobe.slots.filter((s) => s.type !== 'llm');
+              // ⚠️ **这一叶区的对话模型要能看图 ⇒ ⇒ 下拉只列能看图的那一类**
+              // （端脑槽位表说它的 `input` 里带 `image`）—— 用户原话：
+              // 「llm 不能兼容成 vlm」⇒ ⇒ 给一个纯文本模型当选项
+              // ＝ 给一个**必然失败**的选项（失败长得像成功）。
+              //
+              // ⚠️ **「能看图」判的是输入模态／形态**（不是能力档）——
+              // 官方文档里逐字写着全模态的那一族（MiMo v2.6 …）能力档**全是**
+              // `llm` ⇒ ⇒ 只看能力档 ⇒ ⇒ 枕叶那一档**永远看不见**它们
+              // （2026-11-23）。
+              const llmNeedsVision = (llmSlot?.input ?? []).includes('image');
+              const llmOptionsForLobe = llmNeedsVision
+                ? llmOptions.filter((o) => isVisionCapableOption(o))
+                : llmOptions;
+              return (
               <section key={lobe.name} className="rounded-md border border-input p-3">
-                <h4 className="text-sm font-medium">{lobe.name}</h4>
+                <h4 className="text-sm font-medium">{lobeDisplayName(t, lobe.name)}</h4>
+                {/* ⚠️ **机器原名也留着**（2026-11-22）—— 与设置页同一规则
+                    （译名做标题、真名做副行）⇒ ⇒ 两端说法一致。 */}
+                {lobeRawName(t, lobe.name) && (
+                  <p className="font-mono text-xs text-muted-foreground">
+                    {lobeRawName(t, lobe.name)}
+                  </p>
+                )}
                 {lobe.description && (
                   <p className="mb-2 text-xs text-muted-foreground">
                     {lobe.description}
                   </p>
                 )}
                 <div className="grid gap-2 sm:grid-cols-2">
-                  {/* 文本模型（llm）—— 路由面 */}
+                  {llmSlot && (
                   <label className="flex flex-col gap-1 text-sm">
                     <span className="font-medium">
                       {t('capabilityDefaults.llm', '文本模型')}
@@ -364,18 +427,55 @@ export function LobeModelMatrixCard() {
                           : t('lobeModelMatrix.followGlobalLocal')}
                       </option>
                       <option value="__local__">{t('lobeModelMatrix.forceLocal')}</option>
-                      {llmOptions.map((o) => (
+                      {llmOptionsForLobe.map((o) => (
                         <option key={o.id} value={o.id}>
                           {o.label}
                         </option>
                       ))}
                     </select>
                   </label>
+                  )}
 
-                  {/* 按引擎 id 解析的档（asr / tts / image_gen）—— 分档面 */}
-                  {engineTiers.map((cap) => {
+                  {tierSlots.map((slot) => {
+                    const cap = slot.type;
+                    // ⚠️ **给不给下拉由端脑说了算**（`per_lobe_capable`）；
+                    // 没有候选也不画空下拉（「选了没人用」＝失败长得像成功），
+                    // 只给一句状态说明。
+                    const droppable = perLobeCapable.includes(cap);
+                    const options = tierOptions[cap] ?? [];
+                    // ⚠️ **「这一格空着 ⇒ 用全局那一枚」**（2026-11-23 产品刀）——
+                    // 端脑在**槽位表**里**逐格**声明（`global_default`）⇒ ⇒ 那是
+                    // 「这一格空着会怎样」的**权威**（客户端不许自己猜）。
+                    const slotUsesGlobalDefault = slot.global_default === true;
+                    // ⚠️ **这一档的全局默认端脑有没有人读**（`global_default_consumed`
+                    // —— 端脑那份清单是**单一真源**）⇒ ⇒ 用来**核**上面那句声明：
+                    // 槽位说「空着用全局」、清单说「没人读」⇒ ⇒ 两边对不上 ⇒ ⇒
+                    // 界面**不许**装懂（那正是「失败长得像成功」）。
+                    const globalIsRead = tierHasGlobalDefaultReader(
+                      cap,
+                      capabilityView?.global_default_consumed,
+                      capabilityView?.engine_resolved,
+                      capabilityView?.capabilities,
+                    );
+                    if (!droppable) {
+                      return (
+                        <p key={cap} className="text-xs text-muted-foreground">
+                          {t('lobeModelMatrix.tierNotPerLobe', {
+                            tier: t(`capabilityDefaults.${cap}`, cap),
+                          })}
+                        </p>
+                      );
+                    }
+                    if (options.length === 0) {
+                      return (
+                        <p key={cap} className="text-xs text-muted-foreground">
+                          {t('lobeModelMatrix.noRegisteredEngine', {
+                            tier: t(`capabilityDefaults.${cap}`, cap),
+                          })}
+                        </p>
+                      );
+                    }
                     const override = overrideOf(lobe.name, cap);
-                    const options = engineOptions[cap] ?? [];
                     const globalValue = globalDefaultOf(cap);
                     const known = options.some((o) => o.id === override);
                     return (
@@ -392,11 +492,19 @@ export function LobeModelMatrixCard() {
                           }
                         >
                           <option value="">
-                            {globalValue
-                              ? t('lobeModelMatrix.followGlobalWith', {
-                                  model: globalValue,
-                                })
-                              : t('lobeModelMatrix.followGlobalLocal')}
+                            {slotUsesGlobalDefault
+                              ? globalIsRead
+                                ? globalValue
+                                  ? t('lobeModelMatrix.slotUsesGlobalDefault', {
+                                      model: globalValue,
+                                    })
+                                  : t('lobeModelMatrix.slotUsesGlobalButGlobalEmpty')
+                                : t('lobeModelMatrix.slotGlobalNotRead')
+                              : globalValue
+                                ? t('lobeModelMatrix.followGlobalWith', {
+                                    model: globalValue,
+                                  })
+                                : t('lobeModelMatrix.followGlobalLocal')}
                           </option>
                           {options.map((o) => (
                             <option key={o.id} value={o.id}>
@@ -414,7 +522,8 @@ export function LobeModelMatrixCard() {
                   })}
                 </div>
               </section>
-            ))}
+              );
+            })}
           </div>
         )}
       </CardContent>

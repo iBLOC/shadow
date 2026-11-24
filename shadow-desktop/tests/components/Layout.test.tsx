@@ -9,22 +9,14 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
-const { resonanceState, telencephalonState } = vi.hoisted(() => {
+const { telencephalonState } = vi.hoisted(() => {
   return {
-    resonanceState: {
-      pendingTasks: [] as unknown[],
-      connectionStatus: 'disconnected' as 'connected' | 'connecting' | 'disconnected',
-    },
     telencephalonState: {
       status: 'stopped' as 'stopped' | 'starting' | 'running' | 'unreachable' | 'error',
     },
   };
 });
 
-vi.mock('../../src/stores/resonanceStore', () => ({
-  useResonanceStore: (selector?: (s: typeof resonanceState) => unknown) =>
-    selector ? selector(resonanceState) : resonanceState,
-}));
 
 vi.mock('../../src/stores/telencephalonStore', () => ({
   useTelencephalonStore: (selector?: (s: typeof telencephalonState) => unknown) =>
@@ -55,8 +47,6 @@ function renderLayout(initialRoute: string = '/conversation') {
 
 describe('Layout', () => {
   beforeEach(() => {
-    resonanceState.pendingTasks = [];
-    resonanceState.connectionStatus = 'disconnected';
     telencephalonState.status = 'stopped';
   });
 
@@ -107,22 +97,23 @@ describe('Layout', () => {
       expect(screen.getByText('surface.settings')).toBeInTheDocument();
     });
 
-    it('does not render tasks badge when pendingTasks is empty', () => {
-      resonanceState.pendingTasks = [];
+    // ⚠️ **共鸣只有网页版 ⇒ App 端的共鸣推送任务那一格已摘**（⧼2026-11-20⧽）。
+    // 以前这里有两个用例：一个钉「空时无徽章」、一个钉「有待办时显示 2」。
+    // 后者钉的是**已摘掉的形状**——徽章的数据源（resonanceStore）已经不在了，
+    // 所以那条断言现在钉的是「不再渲染任务徽章」这一条。
+    it('不再渲染任务徽章（共鸣推送任务那一格已摘）', () => {
       const { container } = renderLayout();
       const badges = container.querySelectorAll('[class*="rounded-full"]');
       const navBadges = Array.from(badges).filter(el => el.textContent && /^\d+$/.test(el.textContent.trim()));
       expect(navBadges.length).toBe(0);
     });
 
-    it('shows a badge on 任务 when there are pending tasks', () => {
-      resonanceState.pendingTasks = [{ id: 't1' }, { id: 't2' }];
+    it('共鸣那一格摘掉后，导航里不再有任何数字徽章', () => {
       const { container } = renderLayout();
       const badges = Array.from(container.querySelectorAll('[class*="rounded-full"]')).filter(
         el => el.textContent && /^\d+$/.test(el.textContent.trim()),
       );
-      expect(badges.length).toBe(1);
-      expect(badges[0].textContent).toBe('2');
+      expect(badges.length).toBe(0);
     });
   });
 
@@ -151,14 +142,12 @@ describe('Layout', () => {
   describe('connection indicator', () => {
     it('shows disconnected label when telencephalon is stopped', () => {
       telencephalonState.status = 'stopped';
-      resonanceState.connectionStatus = 'disconnected';
       renderLayout();
       expect(screen.getByText(/common\.status\.disconnected/i)).toBeInTheDocument();
     });
 
     it('shows disconnected label when telencephalon is unreachable', () => {
       telencephalonState.status = 'unreachable';
-      resonanceState.connectionStatus = 'disconnected';
       renderLayout();
       expect(screen.getByText(/common\.status\.disconnected/i)).toBeInTheDocument();
     });
@@ -169,26 +158,18 @@ describe('Layout', () => {
       expect(screen.getByText(/common\.status\.connecting/i)).toBeInTheDocument();
     });
 
-    it('shows connected label when telencephalon running — even if resonance is not connecting（指示器只回答「大脑在不在」）', () => {
+    it('shows connected label when telencephalon running（指示器只回答「大脑在不在」）', () => {
       // ⚠️ 旧语义：running ＋ resonance connecting ⇒ 黄「connecting」、
       // running ＋ resonance disconnected ⇒ 灰「未连接」⇒ 大脑明明在跑
       // 也说没连。新语义（U+352E 刀）：running ⇒ 绿「已连接」。
+      // ⚠️ 2026-11-20：共鸣那一格已摘（共鸣只有网页版）⇒ 指示器不再有第二个数据源。
       telencephalonState.status = 'running';
-      resonanceState.connectionStatus = 'connecting';
-      renderLayout();
-      expect(screen.getByText(/common\.status\.connected/i)).toBeInTheDocument();
-    });
-
-    it('shows connected label when telencephalon running and resonance connected', () => {
-      telencephalonState.status = 'running';
-      resonanceState.connectionStatus = 'connected';
       renderLayout();
       expect(screen.getByText(/common\.status\.connected/i)).toBeInTheDocument();
     });
 
     it('applies green-500 to connection dot when fully connected', () => {
       telencephalonState.status = 'running';
-      resonanceState.connectionStatus = 'connected';
       const { container } = renderLayout();
       const dot = container.querySelector('[class*="bg-green-500"]');
       expect(dot).toBeDefined();

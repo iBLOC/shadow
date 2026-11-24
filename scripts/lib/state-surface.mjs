@@ -283,20 +283,40 @@ export const DEBT_KINDS = [
   'ambiguous-cross-ref',
 ];
 
-export function parseEnvelopeLine(line) {
+/**
+ * 信封 token 的分隔符必须是**半角等号** ⇒ ⇒ 写成冒号（key:value）的 token
+ * 会读不出键 ⇒ ⇒ 旧版在这里**静默丢弃** ⇒ ⇒ 「scope：agent」（全角冒号）
+ * 被误报成「缺字段 scope」（2026-11-19 实测：共享记忆 275 条存量全是这个形状，
+ * 报错把人往「补字段」方向带，真修法是把分隔符改对）。
+ * ⇒ ⇒ 现在把这种 token 识别出来（misSep）⇒ ⇒ 报错语义改成「分隔符写错」。
+ */
+export function parseEnvelopeLineDetailed(line) {
   if (!RE_ENVELOPE_LINE.test(line)) return null;
   const rest = line.replace(RE_ENVELOPE_LINE, '');
   const env = {};
+  const misSep = [];
   for (const part of rest.split('|')) {
     const s = part.trim();
     if (!s) continue;
     const eq = s.indexOf('=');
-    if (eq < 0) continue;
+    if (eq < 0) {
+      const colon = s.match(/^([A-Za-z]+)[:：](.+)$/);
+      if (colon && ENVELOPE_KEYS.indexOf(colon[1].toLowerCase()) >= 0) {
+        misSep.push({ key: colon[1].toLowerCase(), token: s });
+      }
+      continue;
+    }
     const k = s.slice(0, eq).trim().toLowerCase();
     if (!k) continue;
     env[k] = s.slice(eq + 1).trim();
   }
-  return env;
+  return { env: env, misSep: misSep };
+}
+
+/** 兼容薄壳：返回值形状与旧版逐字一致（只是 env map）。 */
+export function parseEnvelopeLine(line) {
+  const parsed = parseEnvelopeLineDetailed(line);
+  return parsed ? parsed.env : null;
 }
 
 /** 找一条目里的信封行（可能多条 ⇒ 多条本身是违规）。 */
@@ -305,11 +325,16 @@ export function findEnvelope(body) {
   const found = [];
   for (const line of lines) {
     if (!RE_ENVELOPE_LINE.test(line)) continue;
-    found.push({ raw: line, env: parseEnvelopeLine(line) });
+    found.push({ raw: line, parsed: parseEnvelopeLineDetailed(line) });
   }
+  // ⚠️ misSep 与 env **同源**（都取最后一条信封行）⇒ ⇒ 多条信封行时
+  //    missingKey 判的是最后一条 ⇒ ⇒ misSepToken 也必须来自同一条，
+  //    否则「报错说分隔符写错」指的却是前面那条（张冠李戴）。
+  const last = found.length ? found[found.length - 1].parsed : { env: null, misSep: [] };
   return {
     count: found.length,
-    env: found.length ? found[found.length - 1].env : null,
+    env: last.env,
+    misSep: last.misSep,
     raws: found.map((x) => x.raw),
   };
 }
@@ -544,7 +569,9 @@ export function analyzeSurface(surface) {
     for (const k of ENVELOPE_KEYS) {
       if (!(k in map) || map[k] === '') {
         counts['missing-envelope-key']++;
-        details.missingKey.push({ title: e.title, key: k });
+        // ⚠️ misSepToken —— 这个 key 是不是「写了但分隔符错」⇒ ⇒ 报错语义分支用
+        const sepTok = (envAll.misSep || []).find((t) => t.key === k);
+        details.missingKey.push({ title: e.title, key: k, misSepToken: sepTok ? sepTok.token : null });
       }
     }
     if (map.epoch && !/^\d{4}-\d{2}-\d{2}$/.test(map.epoch) && !/^v\d/.test(map.epoch)) {
@@ -636,9 +663,22 @@ export function judgeSurface(surface, debt) {
     });
   }
   for (const x of a.details.missingKey) {
+    // ⚠️ token 显示**截断**（60 字符）—— 信封里混了全角竖线时 split 不断开，
+    //    token 可能吞进半截信封（几百字符）⇒ ⇒ 消息不可读。判定层保留全文，显示层截断。
+    const shownTok = x.misSepToken && x.misSepToken.length > 60 ? x.misSepToken.slice(0, 60) + '…' : x.misSepToken;
     v.push({
       rule: 'R1',
-      msg: '状态面 ' + id + '：条目「' + x.title + '」的信封缺字段 ' + x.key,
+      msg: x.misSepToken
+        ? '状态面 ' +
+          id +
+          '：条目「' +
+          x.title +
+          '」的信封把 ' +
+          x.key +
+          ' 写成「' +
+          shownTok +
+          '」⇒ ⇒ 分隔符写错（键值对必须用半角等号连接，写成冒号字段就读不出来）⇒ ⇒ 这不是缺字段，是分隔符写错'
+        : '状态面 ' + id + '：条目「' + x.title + '」的信封缺字段 ' + x.key,
     });
   }
   for (const x of a.details.badValue) {

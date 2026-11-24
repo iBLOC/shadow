@@ -2,8 +2,8 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Mic, MicOff, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { telencephalonClient } from '@/lib/telencephalonClient';
-import { bytesToBase64, webmToWav16k } from '@/lib/audio';
+import { transcribeBlobToText } from '@/lib/voiceTranscribe';
+import { ttsService } from '@/lib/tts';
 
 interface VoiceButtonProps {
   onTranscription: (text: string) => void;
@@ -14,16 +14,6 @@ interface VoiceButtonProps {
 
 type RecordingState = 'idle' | 'recording' | 'processing';
 
-/**
- * 语音是**颞叶**的活 —— 端脑的叶区占位记录里，颞叶的声明技能就是
- * `asr / tts`（「听觉处理」）。
- *
- * ⚠️ 这里直说叶区名，**不**递会话 id：端脑**没有**「会话 → 叶区」那张
- * 映射 ⇒ ⇒ 递 `conversation_id` 会被静默丢掉 ⇒ ⇒ 用户配的颞叶语音模型
- * 永远不生效（失败长得像成功）。
- */
-const VOICE_LOBE = 'temporal';
-
 export function VoiceButton({ onTranscription, onError, disabled, className }: VoiceButtonProps) {
   const { t } = useTranslation();
   const [state, setState] = useState<RecordingState>('idle');
@@ -33,6 +23,14 @@ export function VoiceButton({ onTranscription, onError, disabled, className }: V
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const startRecording = useCallback(async () => {
+    // ⚠️ **语音输入 ⇒ 打断朗读**（用户逐字：「仅当用户**语音输入**时才
+    // 打断 TTS 播放」）⇒ ⇒ **麦克风一开就在收声音** ⇒ ⇒ 那之前必须已经
+    // 安静 ⇒ ⇒ 否则朗读被录进去（回声）⇒ ⇒ 用户说的话被吞掉
+    // ⇒ ⇒ 失败长得像成功。
+    //
+    // ⚠️ **只有语音输入才打断** ⇒ ⇒ 打字**不许**打断（用户可能在一边
+    // 读着一边打字 ⇒ ⇒ 突然没声＝另一种「失败长得像成功」）。
+    ttsService.stop();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ 
         audio: {
@@ -88,31 +86,13 @@ export function VoiceButton({ onTranscription, onError, disabled, className }: V
 
   const processAudio = useCallback(async (audioBlob: Blob) => {
     try {
-      // ⚠️ **必须转成 WAV 再送** —— 浏览器录的是 `audio/webm;codecs=opus`，
-      // 而大脑 ASR（neuron）**只认 RIFF/WAVE** ⇒ ⇒ 直接送 webm 只会拿到
-      // 「audio does not look like WAV」⇒ ⇒ 转换在**录音这一侧**做
-      // （WebAudio 解 opus → 降单声道 → 重采样 16 kHz → 16-bit WAV）。
-      const wavBytes = await webmToWav16k(audioBlob);
-      const base64Audio = bytesToBase64(wavBytes);
+      // ⚠️ **转写这一份是共用实现**（lib/voiceTranscribe.ts）⇒ ⇒ 这一枚钮与
+      // **长对话条**走**同一条路**（webm→wav16k、颞叶叶区、出错的说法）⇒ ⇒
+      // ⇒ ⇒ 一份实现，不许两份。
+      const text = await transcribeBlobToText(audioBlob);
 
-      // ⚠️ **走 `telencephalonClient`，不要裸 fetch 相对路径** ——
-      // 端脑的路由是 `/api/telencephalon/voice/transcribe`（**不是** `/api/cortex/*`）；
-      // 而相对路径 `/api/telencephalon/...` 打的是**前端自己的源**（同源），
-      // 不是端脑 ⇒ 在 Tauri 里必然失败。
-      // 走 client 还顺带拿到两件事：① 可配置的 `baseUrl` ② `X-Shadow-Key`。
-      // （`telencephalonClient.transcribeAudio` 已经封装好了这条路。）
-      // ⚠️ **带上叶区** ⇒ 端脑先查颞叶的 asr 覆盖（per-lobe 优先于全局
-      // 分档默认）。`VOICE_LOBE` 就是颞叶 —— 语音是它的声明技能。
-      const result = await telencephalonClient.transcribeAudio(
-        base64Audio,
-        'wav',
-        'zh',
-        undefined,
-        VOICE_LOBE,
-      );
-
-      if (result.text) {
-        onTranscription(result.text);
+      if (text) {
+        onTranscription(text);
       } else {
         onError?.(t('voice.noSpeechDetected'));
       }

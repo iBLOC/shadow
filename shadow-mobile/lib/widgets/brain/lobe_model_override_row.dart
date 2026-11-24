@@ -29,11 +29,22 @@ class LobeModelOverrideRow extends ConsumerWidget {
   /// 标题下的一行说明（叶区是干什么的；空 = 不画）。
   final String? subtitle;
 
+  /// 只列**能看图**的候选（大脑目录里 `capability == 'vision'` 那一类）。
+  ///
+  /// ⚠️ 端脑的槽位表说这一叶区的对话模型 `input` 里带 `image`
+  /// ⇒ ⇒ 它的对话模型**必须能看图** ⇒ ⇒ 给一个纯文本模型当选项
+  /// ＝ 给一个**必然失败**的选项（失败长得像成功）。
+  ///
+  /// ⚠️ 只影响**候选**；「当前实际生效」那一行仍然按**全部**选项算
+  /// ⇒ ⇒ 界面不会把「生效中但看不了图」这件事藏起来（另有一句提醒）。
+  final bool visionOnly;
+
   const LobeModelOverrideRow({
     super.key,
     required this.lobe,
     this.title,
     this.subtitle,
+    this.visionOnly = false,
   });
 
   @override
@@ -47,24 +58,43 @@ class LobeModelOverrideRow extends ConsumerWidget {
     final override = sourceState.lobeOverrides[lobe];
     final rawValue = override?.raw ?? _kFollowGlobal;
 
+    // ⚠️ **候选按这一叶区的要求过滤** —— 槽位表说它的对话模型 `input`
+    // 里带 `image` ⇒ ⇒ 只列**能看图**的那一类 ⇒ ⇒ 不给一个必然失败的
+    // 选项（纯文本模型当视觉上游必坏）。
+    final candidates = visionOnly
+        ? options
+              .where((o) => o.chatCategory == ModelChatCategory.vision)
+              .toList()
+        : options;
+
     // 覆盖指向的供应商**被删了** ⇒ 下拉框里没有这一项 ⇒ 退回「跟随
     // 全局」。（不退回的话 `DropdownButton` 会因为找不到匹配项而断言失败 ——
     // 整个页面直接崩。）
     final selectable = <String>{
       _kFollowGlobal,
       BrainModelSource.local,
-      for (final o in options) BrainModelSource.cloud(o.id).raw ?? '',
+      for (final o in candidates) BrainModelSource.cloud(o.id).raw ?? '',
     };
     final currentValue =
         selectable.contains(rawValue) ? rawValue : _kFollowGlobal;
 
     // 「当前实际生效」—— 跟路由负载用**同一套**算法
     // （`effectiveLobeSource`），否则界面显示的跟实际跑的不是一回事。
+    // ⚠️ 这里传**全部**选项（不是过滤后的候选）⇒ ⇒ 「生效中但看不了图」
+    // 那一格能被**说出来**（下面那句提醒）⇒ ⇒ 界面不撒这个谎。
     final effective = effectiveLobeSource(
       routing: sourceState.routing,
       lobe: lobe,
       options: options,
     );
+
+    // ⚠️ **生效中的那个看不了图** ⇒ ⇒ 说出来（不静默）：这一叶区要的是
+    // 能看图的对话模型，而现在生效的是纯文本那一类。
+    final effectiveId = effective.cloudModelId;
+    final visionMismatch =
+        visionOnly &&
+        effectiveId != null &&
+        !candidates.any((o) => o.id == effectiveId);
 
     final textTheme = Theme.of(context).textTheme;
     final description = subtitle?.trim() ?? '';
@@ -87,6 +117,13 @@ class LobeModelOverrideRow extends ConsumerWidget {
                 _effectiveText(l10n, effective, options),
                 style: textTheme.bodySmall,
               ),
+              if (visionMismatch)
+                Text(
+                  l10n.brainLobeVisionMismatch,
+                  style: textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
             ],
           ),
         ),
@@ -109,7 +146,7 @@ class LobeModelOverrideRow extends ConsumerWidget {
                 value: BrainModelSource.local,
                 child: Text(l10n.encephalonModelLocalNeuron),
               ),
-              for (final o in options)
+              for (final o in candidates)
                 DropdownMenuItem(
                   value: BrainModelSource.cloud(o.id).raw,
                   child: Text(

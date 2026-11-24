@@ -1,4 +1,5 @@
 import { CheckCircle, XCircle, AlertTriangle, Wrench, Loader2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
@@ -39,6 +40,7 @@ export function ToolOutputCard({
   title,
   compact = false,
 }: ToolOutputCardProps) {
+  const { t } = useTranslation();
   return (
     <Card
       className={cn(
@@ -62,10 +64,13 @@ export function ToolOutputCard({
           <StateBadge state={state} />
         </div>
 
-        {!compact && input && (
+        {/* ⚠️ **空参数不画**：叶区本地工具的结果**没有**参数（端脑的
+            ToolResult 事件不带 args）⇒ ⇒ 画一个 "{}" 出来只是噪音
+            ⇒ ⇒ 用户看到的是一坨协议字节。 */}
+        {!compact && input && Object.keys(input).length > 0 && (
           <details className="rounded-md border border-border bg-muted/30 p-2 text-xs">
             <summary className="cursor-pointer select-none font-medium text-foreground">
-              Input
+              {t('clientTools.inputLabel')}
             </summary>
             <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all text-foreground">
               {JSON.stringify(input, null, 2)}
@@ -105,29 +110,30 @@ function StateIcon({ state }: { state: ToolOutputState }) {
 }
 
 function StateBadge({ state }: { state: ToolOutputState }) {
+  const { t } = useTranslation();
   switch (state) {
     case 'output-available':
       return (
         <Badge variant="success" size="sm">
-          completed
+          {t('clientTools.stateCompleted')}
         </Badge>
       );
     case 'output-error':
       return (
         <Badge variant="destructive" size="sm">
-          failed
+          {t('clientTools.stateFailed')}
         </Badge>
       );
     case 'output-denied':
       return (
         <Badge variant="secondary" size="sm">
-          denied
+          {t('clientTools.stateDenied')}
         </Badge>
       );
     case 'running':
       return (
         <Badge variant="default" size="sm">
-          running
+          {t('clientTools.stateRunning')}
         </Badge>
       );
     default:
@@ -136,6 +142,7 @@ function StateBadge({ state }: { state: ToolOutputState }) {
 }
 
 function OutputBody({ output }: { output: unknown }) {
+  const { t } = useTranslation();
   if (output === null || output === undefined) {
     return null;
   }
@@ -155,7 +162,7 @@ function OutputBody({ output }: { output: unknown }) {
         className="rounded-md border border-border bg-muted/30 p-2 text-xs"
       >
         <summary className="cursor-pointer select-none font-medium text-foreground">
-          Output
+          {t('clientTools.outputLabel')}
         </summary>
         <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all text-foreground">
           {JSON.stringify(output, null, 2)}

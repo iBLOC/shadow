@@ -80,40 +80,6 @@ vi.mock('../../src/stores/telencephalonStore', () => {
   return { useTelencephalonStore: hook };
 });
 
-vi.mock('../../src/stores/serviceStore', () => {
-  const mockState = {
-    services: {
-      resonance: { name: 'resonance' as const, displayName: 'Resonance', host: 'localhost', port: 8080, status: 'unknown' as const },
-      prefrontal: { name: 'prefrontal' as const, displayName: 'Prefrontal (Agent)', host: 'localhost', port: 8082, status: 'unknown' as const },
-      neuron: { name: 'neuron' as const, displayName: 'Neuron (Embedded Engine)', host: 'localhost', port: 8085, status: 'unknown' as const },
-      hippocampus: { name: 'hippocampus' as const, displayName: 'Hippocampus', host: 'localhost', port: 8081, status: 'unknown' as const },
-    },
-    resonanceInstances: [],
-    isChecking: false,
-    checkAllServices: vi.fn(),
-    hasConfiguredResonance: vi.fn(() => false),
-    getPrimaryResonance: vi.fn(() => null),
-    addResonanceInstance: vi.fn(),
-    updateResonanceInstance: vi.fn(),
-    removeResonanceInstance: vi.fn(),
-    setPrimaryResonance: vi.fn(),
-  };
-  const hook: any = vi.fn((selector?: any) => selector ? selector(mockState) : mockState);
-  hook.getState = vi.fn(() => mockState);
-  return { useServiceStore: hook };
-});
-
-vi.mock('../../src/stores/resonanceStore', () => ({
-  useResonanceStore: vi.fn(() => ({
-    discoveredServices: [],
-    resonanceInstances: [],
-    connectionStatus: 'disconnected',
-    discoverServices: vi.fn(),
-    connect: vi.fn(),
-    disconnect: vi.fn(),
-  })),
-}));
-
 const renderWithRouter = () =>
   render(
     <MemoryRouter initialEntries={['/settings']}>

@@ -902,7 +902,8 @@ export function ProvidersPage() {
                       </span>
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {item.base_url || '（没有 base URL ⇒ 用大脑的预设目录）'} · key {item.key_len ?? 0} 位
+                      {item.base_url || t('providers.noBaseUrl')} ·{' '}
+                      {t('providers.keyLength', { len: item.key_len ?? 0 })}
                     </p>
                   </div>
                   <Button
@@ -1011,7 +1012,11 @@ export function ProvidersPage() {
                   {provider.api_key && (
                     <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
                       <Key size={12} />
-                      <span>API Key: {provider.api_key.substring(0, 8)}…</span>
+                      <span>
+                        {t('providers.apiKeyPreview', {
+                          prefix: provider.api_key.substring(0, 8),
+                        })}
+                      </span>
                     </div>
                   )}
 
@@ -1411,7 +1416,7 @@ export function ProvidersPage() {
                 ))}
                 {availablePresets.length === 0 && (
                   <div className="col-span-2 py-6 text-center text-sm text-muted-foreground">
-                    所有预设供应商均已添加
+                    {t('providers.allPresetsAdded')}
                   </div>
                 )}
               </div>
@@ -1528,8 +1533,8 @@ export function ProvidersPage() {
                   }}
                   className="rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
                 >
-                  <option value="openai">OpenAI</option>
-                  <option value="claude">Claude</option>
+                  <option value="openai">{t('providers.vendorOpenAI')}</option>
+                  <option value="claude">{t('providers.vendorClaude')}</option>
                 </select>
               </div>
               {customForm.baseUrl.trim() ? (
@@ -1642,8 +1647,8 @@ export function ProvidersPage() {
                     }
                     className="rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
                   >
-                    <option value="openai">OpenAI</option>
-                    <option value="claude">Claude</option>
+                    <option value="openai">{t('providers.vendorOpenAI')}</option>
+                    <option value="claude">{t('providers.vendorClaude')}</option>
                   </select>
                 </div>
                 <Input

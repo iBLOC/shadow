@@ -8,6 +8,10 @@
  * libopus configuration. */
 #define SHADOW_AUDIO_FRAME_SAMPLES 960
 
+/* 一拍是 **60 ms** —— 端点判定（vad.h）按**帧长**累加时间 ⇒ ⇒ 这里必须
+ * 与 SHADOW_AUDIO_FRAME_SAMPLES 对得上（16 kHz / 960 点 = 60 ms）。 */
+#define SHADOW_AUDIO_FRAME_MS       60
+
 /* Ring buffer depth. 4 frames = 240 ms of latency headroom
  * between the I²S capture thread and the consumer (opus encode
  * in dialog_task). Keeps the I²S peripheral fully fed at 16 kHz

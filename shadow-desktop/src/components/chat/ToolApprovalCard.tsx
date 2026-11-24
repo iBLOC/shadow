@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Check, X, AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -42,6 +43,7 @@ export function ToolApprovalCard({
   onDeny,
   compact = false,
 }: ToolApprovalCardProps) {
+  const { t } = useTranslation();
   const [submitting, setSubmitting] = useState<'approve' | 'deny' | null>(
     null,
   );
@@ -85,10 +87,10 @@ export function ToolApprovalCard({
           <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0 text-warning" />
           <div className="flex flex-col gap-1">
             <span className="text-sm font-semibold text-foreground">
-              {title ?? `Tool "${toolName}" requires approval`}
+              {title ?? t('clientTools.toolRequiresApproval', { tool: toolName })}
             </span>
             <span className="text-xs text-muted-foreground">
-              The assistant is asking to run this tool. Review and confirm.
+              {t('clientTools.reviewAndConfirm')}
             </span>
           </div>
         </div>
@@ -96,7 +98,7 @@ export function ToolApprovalCard({
         {!compact && (
           <details className="rounded-md border border-border bg-muted/30 p-2 text-xs">
             <summary className="cursor-pointer select-none font-medium text-foreground">
-              Input
+              {t('clientTools.inputLabel')}
             </summary>
             <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-all text-foreground">
               {JSON.stringify(input, null, 2)}
@@ -125,7 +127,7 @@ export function ToolApprovalCard({
             }
             data-testid={`tool-approval-deny-${toolName}`}
           >
-            Deny
+            {t('clientTools.deny')}
           </Button>
           <Button
             variant="default"
@@ -141,7 +143,7 @@ export function ToolApprovalCard({
             }
             data-testid={`tool-approval-approve-${toolName}`}
           >
-            Approve
+            {t('clientTools.approve')}
           </Button>
         </div>
       </CardContent>

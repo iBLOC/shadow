@@ -6,7 +6,10 @@ import '../../providers/chat_provider.dart';
 import '../../services/capabilities/capability.dart';
 import '../../services/capabilities/capability_i18n.dart';
 import '../../services/client_tools/client_tool_registry.dart';
+import '../../agui/lobe_tool_result.dart';
 import '../responsive.dart';
+import 'artifact_image.dart';
+import 'media_preview.dart';
 import 'image_action_sheet.dart';
 
 /// 一次**客户端工具调用**的卡片。
@@ -35,6 +38,22 @@ class ToolCallCard extends ConsumerWidget {
     // **这张卡片里**（用户往回翻还能看见）；base64 本身**不许**再进
     // 「结果」那几行文字（几百 KB 的字节摊在界面上 = 一坨协议字节）。
     final imageBytes = imageAttachmentBytesOf(call.result);
+    // ⚠️ **重开重建的那一路**（2026-11-20 资料库那一刀）：历史里的工具卡
+    // 只有产物引用（字节在资料库里）⇒ 按 id 取回渲染。同时带 b64 的条目
+    // 不算（那是现场生成的 ⇒ 上面那支已经画了 ⇒ 这里再来就是重复）。
+    final artifactImages = artifactImageRefsOf(call.result);
+    // ⚠️ **归档失败如实说**（不静默）—— 生成成功了、但资料库里没有
+    // ⇒ 重开取不回 ⇒ 用户得知道这件事（承 `reportErrorText` 同一条家法）。
+    final archiveErrorText = call.result is Map
+        ? (call.result as Map)['archiveErrorText']
+        : null;
+    // ⚠️ **叶区自己跑的工具的结果原文**（2026-11-23 界面那一格）——
+    // 端脑那边给的**原样内容**（抓回来的页／摘要…）⇒ ⇒ 用户该看见它
+    // ⇒ ⇒ 不许只剩一个「成功了」的空壳。
+    final String? lobePreview =
+        call.delivery == ToolCallDelivery.local
+            ? lobeToolResultPreview(call.result)
+            : null;
 
     return Align(
       alignment: Alignment.centerLeft,
@@ -132,6 +151,14 @@ class ToolCallCard extends ConsumerWidget {
                 style: TextStyle(fontSize: 12, color: scheme.error),
               ),
             ],
+            // ⚠️ **结果原文**（只有叶区自己跑的那一族有）⇒ ⇒ 截断会说出来。
+            if (lobePreview != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                lobePreview,
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              ),
+            ],
             if (imageBytes.isNotEmpty) ...[
               const SizedBox(height: 8),
               for (final bytes in imageBytes)
@@ -146,6 +173,32 @@ class ToolCallCard extends ConsumerWidget {
                   ),
                 ),
             ],
+            if (artifactImages.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              for (final ref in artifactImages)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    // ⚠️ 字节从**资料库**取回（文档面）——取回中占位、
+                    // 取不回**原话说出来**；取回后长按动作与上面同一张表。
+                    child: ArtifactImageTile(
+                      artifactId: ref['artifactId'] as String,
+                    ),
+                  ),
+                ),
+            ],
+            // ⚠️ **视频块**（2026-11-20 用户逐字：「对话内容中的图片
+            // 视频支持单击全屏预览」）—— 以前 `generate_video` 的成功
+            // 结果在卡片里**只有 report 那一行字**：视频明明生成了、
+            // 归档了，对话里却**没有任何能点的东西** ⇒ ⇒ 用户只能去
+            // 资料库翻。现在卡片里给一块可点的视频（单击 ⇒ 全屏播放；
+            // 归档过 ⇒ 走资料库字节，CDN 链接过期也播得开）。
+            // ⚠️ **processing 形状不给块**（点不开的块比没有块更糟）。
+            if (videoSourceOfToolResult(call.result) case final videoSource?) ...[
+              const SizedBox(height: 8),
+              VideoPreviewTile(source: videoSource),
+            ],
             if (call.reportErrorText != null) ...[
               const SizedBox(height: 4),
               Text(
@@ -154,6 +207,15 @@ class ToolCallCard extends ConsumerWidget {
                   fontSize: 11,
                   color: isDark ? scheme.error : scheme.error,
                 ),
+              ),
+            ],
+            if (archiveErrorText is String && archiveErrorText.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                // ⚠️ 归档失败**如实说**（与上面 reportErrorText 同一家法）——
+                // 生成成功 ≠ 进了资料库；这句话在，用户才知道重开取不回。
+                'not archived to library: $archiveErrorText',
+                style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
               ),
             ],
             if (call.status == ToolCallStatus.awaitingApproval) ...[
@@ -189,14 +251,24 @@ class ToolCallCard extends ConsumerWidget {
   }
 
   /// 底部那行小字：耗时 + 「结果有没有回传端脑」。
+  ///
+  /// ⚠️ **叶区自己跑的工具**（2026-11-23 界面那一格）—— 结果**这一轮**
+  /// 已经被模型用掉了 ⇒ ⇒ **不存在**「还没回传端脑」这一格 ⇒ ⇒ 那两句
+  /// 在这一路上**都是假话** ⇒ ⇒ 说真话（与桌面端逐字同源）。
   String? get _footerText {
     if (call.status == ToolCallStatus.succeeded) {
       final took = call.latencyMs != null ? ' in ${call.latencyMs}ms' : '';
+      if (call.delivery == ToolCallDelivery.local) {
+        return 'done$took · result used in this turn';
+      }
       return call.reported
           ? 'done$took · reported to telencephalon'
           : 'done$took · NOT reported to telencephalon';
     }
     if (call.status == ToolCallStatus.failed) {
+      if (call.delivery == ToolCallDelivery.local) {
+        return 'failed · the tool failed in this turn';
+      }
       return call.reported
           ? 'failed · reported to telencephalon'
           : 'failed · NOT reported to telencephalon';

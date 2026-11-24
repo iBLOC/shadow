@@ -174,8 +174,13 @@ async function buildWeb(out) {
 
 /**
  * 跑一个模式 ⇒ 返回该模式的断言结果。
+ *
+ * ⚠️ **第三个参数 `baseOut` 已删**（2026-11-22）：它**从进来就没被读过**
+ *   ⇒ ⇒ eslint 10 的 `no-unused-vars` 逮到 ⇒ ⇒ 但**删参数不等于删事实**
+ *   ⇒ ⇒ 构建目录那一份在调用方仍然要用（`buildWeb(buildOut)`）⇒ ⇒ 只把
+ *   这条**死参数**摘掉。
  */
-async function runMode(mode, browser, baseOut) {
+async function runMode(mode, browser) {
   const OUT = outDir(mode);
   const STUB_LOG = path.join(OUT, 'stub-requests.jsonl');
   // ⚠️ **每轮先清空记账** —— 否则读数是**历次累加**（跑第二轮时第一轮的还在）
@@ -441,7 +446,7 @@ try {
 
   const all = [];
   for (const mode of MODES) {
-    all.push(...(await runMode(mode, browser, buildOut)));
+    all.push(...(await runMode(mode, browser)));
   }
   const failed = all.filter((f) => !f.ok);
   console.log('==== 合计：' + (all.length - failed.length) + ' 过 / ' + failed.length + ' 红 ====');

@@ -24,11 +24,12 @@ import 'test_helper.dart';
 void main() {
   testSetup();
 
-  group('对话形态清单：隐藏掉的两格', () {
-    test('形态清单只剩「对话 / 语音」⇒ 直播 / 客服的入口没了', () {
-      // ⚠️ 逐字钉住**顺序与集合** —— 只钉「不含 livestream」的话，
+  group('对话形态清单：只剩「对话」一格（2026-11-23 入口收口）', () {
+    test('形态清单只剩「对话」⇒ 语音 / 直播 / 客服三个入口都没了', () {
+      // ⚠️ 逐字钉住**顺序与集合** —— 只钉「不含 voice」的话，
       // 哪天清单被清空了也会绿 ⇒ ⇒ 那就变成「一个入口都没有」。
-      expect(conversationModes.map((m) => m.id).toList(), ['chat', 'voice']);
+      expect(conversationModes.map((m) => m.id).toList(), ['chat']);
+      expect(conversationModes.any((m) => m.id == 'voice'), isFalse);
       expect(conversationModes.any((m) => m.id == 'livestream'), isFalse);
       expect(conversationModes.any((m) => m.id == 'customer-service'), isFalse);
     });
@@ -44,17 +45,31 @@ void main() {
     });
 
     test('底 tab 仍是四个 ⇒ ⇒ 隐藏没顺手砍掉别的入口', () {
+      // ⚠ 2026-11-23：底 tab **换过一轮**（用户逐字：「四个tab分别为 对话／
+      // 任务／记忆／能力」）⇒ ⇒ **「我」退场、「记忆」进场** ⇒ ⇒ 数目仍
+      // 是四格 ⇒ ⇒ 这条判据的**本意**（隐藏直播／客服没顺手砍掉别的入口）
+      // **仍然成立** ⇒ ⇒ 只改**那一份名字**，不改**判据要钉的东西**。
       expect(
         mobileNavTabs.map((t) => t.id).toList(),
-        ['chat', 'tasks', 'capability', 'me'],
+        ['chat', 'tasks', 'memory', 'capability'],
       );
     });
 
-    test('语音这一格**没被误伤** —— 用户只让删那个独立页面', () {
-      // ⚠️ 「删语音页」≠「删语音」—— 语音是**对话页的输入模式**，
-      // 那一格必须还在 ⇒ 否则用户点不到「按住说话」。
-      expect(conversationModes.any((m) => m.id == 'voice'), isTrue);
+    test('收口的是**入口**，不是能力 ⇒ ⇒ 语音的能力与路由都留档', () {
+      // ⚠️ 2026-11-23（用户逐字：「语音对话和上面的电话图标只保留电话图标」）：
+      // **形态条上那一格**没了 ⇒ ⇒ 但**语音能力**与 **`/voice` 深链**都留着
+      // ⇒ ⇒ 语音的**唯一入口**变成 AppBar 那枚**电话图标**（它现在是**长对话
+      // 模式**的开关）⇒ ⇒ 能力没被误伤。
       expect(AppRoutes.voice, '/voice');
+      expect(AppRoutes.voice, isNot('/'));
+    });
+
+    test('底 tab 的「对话」那一格**覆盖** /voice ⇒ ⇒ 深链进来时它要亮', () {
+      // ⚠️ `/voice` **不在**形态清单里了（形态条只剩一格）⇒ ⇒ 底 tab 的高亮
+      // 就靠 alsoRoutes 兜住 ⇒ ⇒ 少了这一条，从深链进来时「对话」那一格
+      // **不亮** ⇒ ⇒ 用户不知道自己站在哪。
+      final chatTab = mobileNavTabs.firstWhere((t) => t.id == 'chat');
+      expect(chatTab.alsoRoutes, contains('/voice'));
     });
   });
 
@@ -78,8 +93,8 @@ void main() {
     });
   });
 
-  group('承载级：切换器上真机上只画两格', () {
-    testWidgets('形态切换条只画「对话 / 语音」⇒ 直播 / 客服**看不见**', (
+  group('承载级：形态切换条**整条不画**（清单只剩一格）', () {
+    testWidgets('对话页顶上**一个格都没有** ⇒ ⇒ 语音只剩 AppBar 那枚电话图标', (
       tester,
     ) async {
       final router = GoRouter(
@@ -109,9 +124,10 @@ void main() {
 
       // ⚠️ 断言用**本地化实例**，不写死中英文 —— 翻译一改不该跟着改。
       final l10n = l10nOf(tester);
-      expect(find.text(l10n.surfaceChat), findsOneWidget);
-      expect(find.text(l10n.surfaceVoice), findsOneWidget);
-      // 这两格是**隐藏**掉的 ⇒ ⇒ 界面上不许出现（哪怕文案换成别的说法）。
+      // ⚠️ 清单**只剩一格** ⇒ ⇒ 切换器**自己**缩成零高 ⇒ ⇒ 界面上**一个格都
+      // 不许有**（哪怕文案换成别的说法）。
+      expect(find.text(l10n.surfaceChat), findsNothing);
+      expect(find.text(l10n.surfaceVoice), findsNothing);
       expect(find.text(l10n.surfaceLivestream), findsNothing);
       expect(find.text(l10n.surfaceCustomerService), findsNothing);
     });

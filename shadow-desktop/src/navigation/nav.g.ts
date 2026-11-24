@@ -11,7 +11,6 @@ import {
   Activity,
   Box,
   Brain,
-  Cloud,
   Database,
   Eye,
   FileCode,
@@ -20,9 +19,9 @@ import {
   LayoutGrid,
   MessageSquare,
   MessageSquareQuote,
-  Mic,
   MousePointer,
   Plug,
+  Puzzle,
   Radar,
   ScrollText,
   Settings,
@@ -37,6 +36,8 @@ export interface NavItem {
   labelKey: string;
   route: string;
   icon: LucideIcon;
+  /** 这一项**还管着**哪些路由（深链别名）—— 侧栏高亮要认它们。 */
+  alsoRoutes: string[];
 }
 
 export interface NavSection {
@@ -60,7 +61,7 @@ export const desktopNav: NavManifest = {
       labelKey: "nav.section.converse",
       collapsible: false,
       items: [
-        { id: "chat", labelKey: "surface.chat", route: "/conversation", icon: MessageSquare },
+        { id: "chat", labelKey: "surface.chat", route: "/conversation", icon: MessageSquare, alsoRoutes: ["/voice"] },
       ],
     },
     {
@@ -68,8 +69,8 @@ export const desktopNav: NavManifest = {
       labelKey: "nav.section.work",
       collapsible: false,
       items: [
-        { id: "tasks", labelKey: "surface.tasks", route: "/tasks", icon: LayoutGrid },
-        { id: "group", labelKey: "surface.group", route: "/group", icon: Users },
+        { id: "tasks", labelKey: "surface.tasks", route: "/tasks", icon: LayoutGrid, alsoRoutes: [] },
+        { id: "group", labelKey: "surface.group", route: "/group", icon: Users, alsoRoutes: [] },
       ],
     },
     {
@@ -77,15 +78,16 @@ export const desktopNav: NavManifest = {
       labelKey: "nav.section.capability",
       collapsible: true,
       items: [
-        { id: "models", labelKey: "surface.models", route: "/models", icon: Box },
-        { id: "providers", labelKey: "surface.providers", route: "/providers", icon: Plug },
-        { id: "mcp", labelKey: "surface.mcp", route: "/mcp", icon: Wrench },
-        { id: "skills", labelKey: "surface.skills", route: "/skills", icon: Sparkles },
-        { id: "memory", labelKey: "surface.memory", route: "/memory", icon: Database },
-        { id: "resources", labelKey: "surface.resources", route: "/resources", icon: FileText },
-        { id: "flows", labelKey: "surface.flows", route: "/flows", icon: Workflow },
-        { id: "prompt-settings", labelKey: "surface.promptSettings", route: "/prompt-settings", icon: MessageSquareQuote },
-        { id: "workflow-studio", labelKey: "surface.workflowStudio", route: "/workflow-studio", icon: GitBranch },
+        { id: "models", labelKey: "surface.models", route: "/models", icon: Box, alsoRoutes: [] },
+        { id: "providers", labelKey: "surface.providers", route: "/providers", icon: Plug, alsoRoutes: [] },
+        { id: "mcp", labelKey: "surface.mcp", route: "/mcp", icon: Wrench, alsoRoutes: [] },
+        { id: "skills", labelKey: "surface.skills", route: "/skills", icon: Sparkles, alsoRoutes: [] },
+        { id: "memory", labelKey: "surface.memory", route: "/memory", icon: Database, alsoRoutes: [] },
+        { id: "resources", labelKey: "surface.resources", route: "/resources", icon: FileText, alsoRoutes: [] },
+        { id: "flows", labelKey: "surface.flows", route: "/flows", icon: Workflow, alsoRoutes: [] },
+        { id: "prompt-settings", labelKey: "surface.promptSettings", route: "/prompt-settings", icon: MessageSquareQuote, alsoRoutes: [] },
+        { id: "workflow-studio", labelKey: "surface.workflowStudio", route: "/workflow-studio", icon: GitBranch, alsoRoutes: [] },
+        { id: "ontology", labelKey: "surface.ontology", route: "/ontology", icon: Puzzle, alsoRoutes: [] },
       ],
     },
     {
@@ -93,22 +95,20 @@ export const desktopNav: NavManifest = {
       labelKey: "nav.section.more",
       collapsible: true,
       items: [
-        { id: "computer-use", labelKey: "surface.computerUse", route: "/computer-use", icon: MousePointer },
-        { id: "jdm-editor", labelKey: "surface.jdmEditor", route: "/jdm-editor", icon: FileCode },
-        { id: "previews", labelKey: "surface.previews", route: "/previews", icon: Eye },
-        { id: "trace", labelKey: "surface.trace", route: "/trace", icon: Activity },
-        { id: "logs", labelKey: "surface.logs", route: "/logs", icon: ScrollText },
-        { id: "discovery", labelKey: "surface.discovery", route: "/discovery", icon: Radar },
-        { id: "resonance", labelKey: "surface.resonance", route: "/resonance", icon: Cloud },
-        { id: "telencephalon", labelKey: "surface.telencephalon", route: "/cortex-status", icon: Brain },
+        { id: "computer-use", labelKey: "surface.computerUse", route: "/computer-use", icon: MousePointer, alsoRoutes: [] },
+        { id: "jdm-editor", labelKey: "surface.jdmEditor", route: "/jdm-editor", icon: FileCode, alsoRoutes: [] },
+        { id: "previews", labelKey: "surface.previews", route: "/previews", icon: Eye, alsoRoutes: [] },
+        { id: "trace", labelKey: "surface.trace", route: "/trace", icon: Activity, alsoRoutes: [] },
+        { id: "logs", labelKey: "surface.logs", route: "/logs", icon: ScrollText, alsoRoutes: [] },
+        { id: "discovery", labelKey: "surface.discovery", route: "/discovery", icon: Radar, alsoRoutes: [] },
+        { id: "telencephalon", labelKey: "surface.telencephalon", route: "/cortex-status", icon: Brain, alsoRoutes: [] },
       ],
     },
   ],
   footer: [
-    { id: "settings", labelKey: "surface.settings", route: "/settings", icon: Settings },
+    { id: "settings", labelKey: "surface.settings", route: "/settings", icon: Settings, alsoRoutes: [] },
   ],
   conversationModes: [
-    { id: "chat", labelKey: "surface.chat", route: "/conversation", icon: MessageSquare },
-    { id: "voice", labelKey: "surface.voice", route: "/voice", icon: Mic },
+    { id: "chat", labelKey: "surface.chat", route: "/conversation", icon: MessageSquare, alsoRoutes: ["/voice"] },
   ],
 };

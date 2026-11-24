@@ -14,6 +14,7 @@ import '../widgets/log_panel_section.dart';
 import '../widgets/settings/appearance_section.dart';
 import '../widgets/settings/background_run_settings_group.dart';
 import '../widgets/settings/capability_grants_section.dart';
+import '../widgets/settings/lan_brain_settings_group.dart';
 import '../widgets/settings/memory_storage_section.dart';
 import '../widgets/settings/service_status_block.dart';
 import '../widgets/settings/settings_row.dart';
@@ -106,7 +107,8 @@ class SystemMemoryInfo {
 /// ① 外观        主题 · 主题色 · 玻璃强度 · 对话框背景
 /// ② 语音与辅助  TTS（1 组 2 项）· 无障碍
 /// ③ 运行时      内存 · 服务状态 · 模型仓库
-/// ④ 连接        设备发现 · 端脑流程 · 嵌入式大脑 · Resonance
+/// ④ 连接        设备发现 · 局域网大脑 · 端脑流程 · 嵌入式大脑
+///               （⚠️ 2026-11-20：共鸣那一格已摘 —— 共鸣只有网页版）
 /// ⑤ 能力授权    日历读/写 · 联系人 · 短信 · 相册（每项独立一档）
 /// ⚙ 高级（折叠） 日志 · 后端地址
 /// ⚠ 危险操作     重置引擎（独立成块，二次确认）
@@ -115,27 +117,42 @@ class SystemMemoryInfo {
 /// 破坏性操作**单独隔离**在最底部并要求确认 —— 它跟外观同列时，
 /// 点错了不可逆。
 class SettingsScreen extends ConsumerWidget {
-  final VoidCallback onReset;
+  /// **破坏性动作**（清当前会话／重置运行时）—— ⚠️ **为空 ⇒ ⇒ 危险区整块
+  /// 不画** ⇒ ⇒ **不给一个点了没反应的按钮**（失败长得像成功）。
+  final VoidCallback? onReset;
+
+  /// **嵌进别的页面**（2026-11-22）—— 能力页（能力 ＋ 设置）把设置**并进**
+  /// 自己 ⇒ ⇒ 这里要能**只出内容、不出外壳**（Scaffold／标题栏）⇒ ⇒ 同一份
+  /// 实现，两处呈现（不重写一份 ⇒ ⇒ 漂）。
+  ///
+  /// ⚠️ **「重置引擎」那一格跟着 [onReset] 走，不跟着 [embedded] 走**
+  /// —— 2026-11-24 对话页那枚齿轮被摘掉（用户逐字：「对话页的齿轮删除吧
+  /// 这里后期可能会加一个小的虚拟形象」）⇒ ⇒ 这一格改由「能力」→「系统」
+  /// 那一档承担 ⇒ ⇒ 那一份**带真的动作**（清当前会话）⇒ ⇒
+  /// ⇒ ⇒ 通形：**「谁提供动作」与「谁提供外壳」是两件事** ⇒ ⇒ 危险区跟着
+  /// **动作**走，外壳跟着**嵌入**走。
+  final bool embedded;
 
   const SettingsScreen({
     super.key,
     required this.onReset,
+    this.embedded = false,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    // ⚠️ **危险区跟着「有没有真动作」走** ⇒ ⇒ 局部取一份（公开 final 字段
+    // 在 null 检查后**不会**被提升 ⇒ ⇒ 得自己拿一份）。
+    final reset = onReset;
 
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: GlassAppBar(title: l10n.settings, showBackButton: true),
-      body: Container(
-        padding: const EdgeInsets.all(AppTokens.spaceLg),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+    final content = Container(
+      padding: const EdgeInsets.all(AppTokens.spaceLg),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
               // ── ① 外观 ───────────────────────────────────────────
               _Section(
                 children: [
@@ -226,17 +243,6 @@ class SettingsScreen extends ConsumerWidget {
                             ),
                           ),
                           _NavRow(
-                            icon: Icons.cloud_sync,
-                            title: l10n.resonanceTitle,
-                            subtitle: l10n.settingsResonanceDesc,
-                            onTap: () => context.push('/resonance'),
-                          ),
-                          const ShadSeparator.horizontal(
-                            margin: EdgeInsets.symmetric(
-                              horizontal: AppTokens.spaceLg,
-                            ),
-                          ),
-                          _NavRow(
                             icon: Icons.badge_outlined,
                             title: l10n.identityTitle,
                             subtitle: l10n.identityTitleDesc,
@@ -311,6 +317,28 @@ class SettingsScreen extends ConsumerWidget {
                 ],
               ),
 
+              // ── 局域网大脑发现 ────────────────────────────────
+              //
+              // ⚠️ 2026-11-13 删「端脑地址手工表单」时说好的「发现式选择器」
+              // （那一刀台账 U+3532）—— 后端只能**选**不能填：扫桌面端
+              // 自报的 `_ibloc-brain._tcp`，选完探活、贴凭据、落配置槽。
+              // 与零信任那一节是**并列的两种远端形态**（明文直连 vs 零信任网）
+              // ⇒ 单独一节，别混进去。
+              _Section(
+                children: [
+                  SettingsGroup(
+                    title: l10n.lanBrainGroupTitle,
+                    icon: Icons.lan_outlined,
+                    description: l10n.lanBrainGroupDesc,
+                    children: [
+                      SettingsBlock(
+                        children: const [LanBrainSettingsGroup()],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+
               // ── 高级（折叠）──────────────────────────────────────
               _Section(
                 children: [
@@ -368,7 +396,12 @@ class SettingsScreen extends ConsumerWidget {
               ),
 
               // ── 危险操作（隔离）─────────────────────────────────
-              _Section(
+              //
+              // ⚠️ **跟着「有没有真动作」走**（不看 embedded）—— 有真动作
+              // ⇒ ⇒ 这一格在；没有 ⇒ ⇒ **整块不画** ⇒ ⇒ **不给一个点了没
+              // 反应的按钮** ⇒ ⇒ 失败长得像成功。
+              if (reset != null)
+                _Section(
                 children: [
                   SettingsGroup(
                     title: l10n.settingsDangerZone,
@@ -381,21 +414,28 @@ class SettingsScreen extends ConsumerWidget {
                         subtitle: l10n.resetEngineDesc,
                         icon: Icons.restart_alt,
                         destructive: true,
-                        onTap: () => _confirmReset(context),
+                        onTap: () => _confirmReset(context, reset),
                       ),
                     ],
                   ),
                 ],
               ),
-            ],
-          ),
+          ],
         ),
       ),
+    );
+    // ⚠️ **嵌进去的那一份没有外壳**（能力页 ＝ 能力 ＋ 设置 ⇒ 设置住进
+    // 能力页里）⇒ ⇒ 同一份实现，两处呈现。
+    if (embedded) return content;
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: GlassAppBar(title: l10n.settings, showBackButton: true),
+      body: content,
     );
   }
 
   /// 破坏性操作必须二次确认 —— 原来的「重置引擎」一点就执行。
-  Future<void> _confirmReset(BuildContext context) async {
+  Future<void> _confirmReset(BuildContext context, VoidCallback reset) async {
     final l10n = AppLocalizations.of(context)!;
 
     final confirmed = await showShadDialog<bool>(
@@ -417,7 +457,7 @@ class SettingsScreen extends ConsumerWidget {
     );
 
     if (confirmed == true) {
-      onReset();
+      reset();
     }
   }
 }

@@ -80,19 +80,6 @@ void main() {
     },
   );
 
-  const defaultLobes = [
-    NativeLobeInfo(
-      name: 'prefrontal',
-      openaiBaseUrl: 'http://127.0.0.1:1/v1',
-      description: 'Task scheduling',
-    ),
-    NativeLobeInfo(
-      name: 'temporal',
-      openaiBaseUrl: 'http://127.0.0.1:1/v1',
-      description: 'Conversation / chat',
-    ),
-  ];
-
   /// 当前那张卡用的假 client（[buildCard] 里现建，用例改它的「端脑当前值」）。
   _FakeTelencephalonClient? fakeClient;
   _FakeAppSettings? fakeSettings;
@@ -100,10 +87,8 @@ void main() {
   Widget buildCard({
     List<RegisteredProvider>? providers,
     CapabilityDefaultsView view = defaultView,
-    List<NativeLobeInfo> lobes = defaultLobes,
-    Object? lobesError,
-    /// 端脑**当前**已有哪些格子（别的客户端写的）—— 假 client 用它当
-    /// 写路径的合并基线。
+    /// **大脑面当前**已有哪些格子（别的客户端写的）—— 假 client 用它当
+    /// 写路径的合并基线（默认模型的唯一真源＝大脑面那条 `/model/defaults`）。
     Map<String, String> serverDefaults = const {},
     Map<String, Map<String, String>> serverLobeDefaults = const {},
     /// 本机已存的**模型路由**（叶区覆盖的来源，开机从这里重放）。
@@ -136,12 +121,6 @@ void main() {
               view.registered,
             ),
           ),
-        ),
-        // 原生叶区清单 —— 读得到 / 读不到两种都要能造。
-        nativeLobesProvider.overrideWith(
-          (ref) => lobesError != null
-              ? Future<List<NativeLobeInfo>>.error(lobesError)
-              : Future.value(lobes),
         ),
         // 设置仓储换内存版（真库那次读是真实文件 I/O，fake-async 卡死）。
         // 存进 [fakeSettings] —— 有用例要核「本地副本到底存了哪一份」。
@@ -188,12 +167,6 @@ void main() {
         key.value.startsWith('chat-default-');
   });
 
-  /// 某个叶区那一行的下拉。
-  Finder lobeDropdown(String lobe) => find.descendant(
-        of: find.widgetWithText(LobeModelOverrideRow, lobe),
-        matching: find.byType(DropdownButton<String>),
-      );
-
   /// 打开一个下拉、点其中一项（菜单项在浮层里 ⇒ 取 `.last`）。
   Future<void> pick(WidgetTester tester, Finder dropdown, String item) async {
     // 上一次操作的 SnackBar 还贴在屏幕底部 ⇒ 可能正好盖住要点的那一行
@@ -216,16 +189,6 @@ void main() {
     expect(routingCalls, isNotEmpty);
     final args = routingCalls.last.arguments as Map;
     return jsonDecode(args['json'] as String) as Map;
-  }
-
-  /// 最后一次下发到**分档默认面**的负载（逐叶区覆盖在 `lobe_defaults`）。
-  Map<dynamic, dynamic> lastCapabilityDefaultsPayload() {
-    expect(
-      lastCapabilityDefaultsPushed,
-      isNotNull,
-      reason: '这一刀必须打到分档默认面（lobe_defaults），不是路由负载',
-    );
-    return lastCapabilityDefaultsPushed!;
   }
 
   group('默认模型卡 · 对话模型这一行', () {
@@ -469,325 +432,60 @@ void main() {
     });
   });
 
-  group('默认模型卡 · 叶区（跟随全局，或单独指定）', () {
-    testWidgets('每个原生叶区一行，默认都是「跟随全局」', (tester) async {
-      await tester.pumpWidget(buildCard(providers: [brainProvider()]));
-      await tester.pumpAndSettle();
-
-      final l10n = l10nOf(tester);
-      expect(find.text(l10n.encephalonLobeRoutingTitle), findsOneWidget);
-      expect(find.byType(LobeModelOverrideRow), findsNWidgets(2));
-      expect(find.text('prefrontal'), findsOneWidget);
-      expect(find.text('temporal'), findsOneWidget);
-      // 「跟随全局」＝ 两个叶区的**对话**行（语音行也有同名选项，那是
-      // 下拉展开后的菜单项，收起态不计）。
-      expect(
-        find.descendant(
-          of: find.byType(LobeModelOverrideRow),
-          matching: find.text(l10n.encephalonLobeFollowGlobal),
-        ),
-        findsNWidgets(2),
-      );
-      // 跟随全局 ⇒ 当前生效的就是全局那条云端。
-      expect(
-        find.text(l10n.encephalonLobeEffectiveCloud('DeepSeek')),
-        findsNWidgets(2),
-      );
-    });
-
-    testWidgets('⚠️ 一个叶区单独留在本地 ⇒ 只有它进覆盖表，全局默认不动',
+  group('默认模型卡 · 当前值读大脑面那份（2026-11-20 迁移）', () {
+    testWidgets('⚠️ 大脑面配的当前模型 id 要看得见（能力目录面那份**不带**默认值）',
         (tester) async {
-      await tester.pumpWidget(buildCard(providers: [brainProvider()]));
-      await tester.pumpAndSettle();
-
-      final l10n = l10nOf(tester);
-      await pick(
-        tester,
-        lobeDropdown('temporal'),
-        l10n.encephalonModelLocalNeuron,
-      );
-
-      final payload = lastRoutingPayload();
-      final lobeModels = payload['lobe_models'] as Map;
-      // `null` = 该叶区强制本地；没出现在表里的叶区 = 跟随全局默认。
-      expect(lobeModels.containsKey('temporal'), isTrue);
-      expect(lobeModels['temporal'], isNull);
-      expect(
-        lobeModels.containsKey('prefrontal'),
-        isFalse,
-        reason: '跟随全局的叶区不许被钉死 —— 改全局默认时它得跟着变',
-      );
-      expect(payload['default_model'], 'deepseek-chat');
-
-      // 界面上也是混合态：一个本地、一个跟着全局的云端。
-      expect(find.text(l10n.encephalonLobeEffectiveLocal), findsOneWidget);
-      expect(
-        find.text(l10n.encephalonLobeEffectiveCloud('DeepSeek')),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('全局留在本地、一个叶区单独走云端', (tester) async {
-      await tester.pumpWidget(buildCard(providers: [brainProvider()]));
-      await tester.pumpAndSettle();
-
-      final l10n = l10nOf(tester);
-      await pick(tester, chatDropdown, l10n.encephalonModelLocalNeuron);
-      await pick(tester, lobeDropdown('prefrontal'), 'DeepSeek');
-
-      final payload = lastRoutingPayload();
-      expect(payload['default_model'], isNull);
-      expect((payload['lobe_models'] as Map)['prefrontal'], 'deepseek-chat');
-    });
-
-    testWidgets('⚠️ 读不到叶区清单 ⇒ 说出来，不画成「没有叶区」', (tester) async {
+      // ⚠️ 这一条钉的是「**当前值的真源**」—— 默认模型那份**迁到大脑面**
+      // （`GET /model/defaults`）⇒ ⇒ 端脑那条能力目录**不再带默认值**
+      // ⇒ ⇒ 界面必须从大脑面那份读当前值 ⇒ ⇒ 读不到就画成「没配过」
+      // （失败长得像成功：别处配过、这儿看着像没配）。
       await tester.pumpWidget(buildCard(
         providers: [brainProvider()],
-        lobesError: Exception('lobes unreachable'),
+        serverDefaults: const {'asr': 'whisper-model'},
       ));
       await tester.pumpAndSettle();
 
-      final l10n = l10nOf(tester);
-      expect(find.textContaining('lobes unreachable'), findsOneWidget);
-      expect(find.text(l10n.brainLobeListEmpty), findsNothing);
-      expect(find.byType(LobeModelOverrideRow), findsNothing);
+      // 假 client 给的大脑面那份：asr 这一档现在落在 whisper-model。
+      final asrDropdown = find.byWidgetPredicate((w) =>
+          w is DropdownButtonFormField<String> &&
+          w.key is ValueKey<String> &&
+          (w.key as ValueKey<String>).value.startsWith('cap-default-asr-'));
+      expect(asrDropdown, findsOneWidget);
+      expect(
+        tester.widget<DropdownButtonFormField<String>>(asrDropdown).initialValue,
+        'whisper-model',
+        reason: '当前值读大脑面那份 ⇒ 假 client 给了就该显示出来',
+      );
+      expect(find.text('whisper-model'), findsOneWidget);
     });
+  });
 
-    testWidgets('端脑真的没有原生叶区 ⇒ 如实说没有', (tester) async {
-      await tester.pumpWidget(buildCard(
-        providers: [brainProvider()],
-        lobes: const [],
-      ));
-      await tester.pumpAndSettle();
-
-      final l10n = l10nOf(tester);
-      expect(find.text(l10n.brainLobeListEmpty), findsOneWidget);
-    });
-
-    testWidgets('⚠️ 每个叶区多出语音识别 / 语音合成两行（只在端脑说它有读者时）',
-        (tester) async {
-      await tester.pumpWidget(buildCard(providers: [brainProvider()]));
-      await tester.pumpAndSettle();
-
-      final l10n = l10nOf(tester);
-      // 2 个叶区 × 2 档（asr / tts —— defaultView.engineResolved 里那两档）。
-      expect(find.byType(LobeCapabilityRow), findsNWidgets(4));
-      // 行标签是用户语言的能力词，不是 asr/tts：全局一行 ＋ 每个叶区一行。
-      expect(find.text(l10n.capAsr), findsNWidgets(3));
-      expect(find.text(l10n.capTts), findsNWidgets(3));
-      // ⚠️ 这份视图的 `engineResolved` 里**没有** image_gen ⇒ 不画那一行
-      // （画不画**由端脑说**，客户端不自己列举）。端脑哪天把 image_gen
-      // 加进 engine_resolved，这里自动多两行（它的调用方已经带
-      // `lobe: 'occipital'` ⇒ 配了真生效）。
-      expect(find.text(l10n.capImageGen), findsNothing);
-    });
-
-    testWidgets('⚠️ 端脑没说哪几档有 per-lobe 读者（老端脑）⇒ 不画那些行', (
+  group('默认模型卡 · 叶区段搬走了（模型选择合并成一页）', () {
+    testWidgets('⚠️ 首卡**不再**有叶区段 —— 叶区用哪个模型在「代理」页设', (
       tester,
     ) async {
-      await tester.pumpWidget(buildCard(
-        providers: [brainProvider()],
-        view: const CapabilityDefaultsView(
-          capabilities: ['llm', 'asr'],
-          // engineResolved 空 ⇒ 客户端没依据说「这档有 per-lobe 消费点」。
-        ),
-      ));
+      await tester.pumpWidget(buildCard(providers: [brainProvider()]));
       await tester.pumpAndSettle();
 
+      // ⚠️ 首卡只留**全局**两段（对话模型下拉 ＋ 全局分档默认）⇒ ⇒
+      // 「每个叶区用哪个模型」这件事**只有一处**能改（两处各算各的 ⇒ ⇒
+      // 用户在这一页改了、那边显示的却是另一份）。
+      expect(find.byType(LobeModelOverrideRow), findsNothing);
       expect(find.byType(LobeCapabilityRow), findsNothing);
     });
 
-    testWidgets('⚠️ 给某个叶区单独指定语音识别 ⇒ 下发 lobe_defaults（分档默认面），别的叶区不进表',
-        (tester) async {
-      await tester.pumpWidget(buildCard(
-        providers: [brainProvider()],
-        view: const CapabilityDefaultsView(
-          capabilities: ['llm', 'asr'],
-          engineResolved: ['asr'],
-          registered: {
-            'asr': ['whisper-model'],
-          },
-        ),
-      ));
-      await tester.pumpAndSettle();
-
-      final l10n = l10nOf(tester);
-      // 第一个叶区（prefrontal）的 asr 行。
-      final row = find.descendant(
-        of: find.widgetWithText(LobeCapabilityRow, l10n.capAsr).first,
-        matching: find.byType(DropdownButton<String>),
-      );
-      await pick(tester, row, 'whisper-model');
-
-      // ⚠️ 走**分档默认面**（`lobe_defaults`），不是 `lobes/models`
-      // （2026-11-13 订正：那一面没有这个字段 ⇒ 塞进去会被静默丢掉）。
-      final pushed = lastCapabilityDefaultsPayload();
-      final caps = pushed['lobe_defaults'] as Map;
-      expect(caps['prefrontal'], {'asr': 'whisper-model'});
-      expect(
-        caps.containsKey('temporal'),
-        isFalse,
-        reason: '没被覆盖的叶区不进表 —— 跟随全局',
-      );
-      // 路由那份负载里**不许**再出现（两位读者都没有这个字段）。
-      expect(lastRoutingPayload().containsKey('lobe_capability_models'), isFalse);
-    });
-
-    testWidgets('⚠️ 删掉**最后一格** ⇒ 下发的必须是「空表」，不许省略这个字段', (
+    testWidgets('底部那行说明在，**不再有「去代理页」按钮**（卡片已在代理页）', (
       tester,
     ) async {
-      // 端脑那一面是三态：**缺席＝不动／出现＝整份替换（空表＝清空）**。
-      // ⚠️ 真机 2026-11-13 逮到：以前服务端把「空表」与「不带字段」同貌处理
-      // ⇒ 清空被静默吞掉 ⇒ 界面说「已应用」而覆盖还在（失败长得像成功）。
-      // 服务端已修（Option），客户端这边钉住「**必须把空表发出去**」——
-      // 省略字段＝「什么都不改」，那才是把同一个 bug 搬到客户端。
-      await tester.pumpWidget(buildCard(
-        providers: [brainProvider()],
-        view: const CapabilityDefaultsView(
-          capabilities: ['llm', 'asr'],
-          engineResolved: ['asr'],
-          registered: {
-            'asr': ['whisper-model'],
-          },
-        ),
-        serverLobeDefaults: const {
-          'prefrontal': {'asr': 'whisper-model'},
-        },
-        initialRouting: const BrainModelRouting(
-          lobeCapabilityOverrides: {
-            'prefrontal': {'asr': 'whisper-model'},
-          },
-        ),
-      ));
+      await tester.pumpWidget(buildCard(providers: [brainProvider()]));
       await tester.pumpAndSettle();
 
       final l10n = l10nOf(tester);
-      final row = find.descendant(
-        of: find.widgetWithText(LobeCapabilityRow, l10n.capAsr).first,
-        matching: find.byType(DropdownButton<String>),
-      );
-      // 那一格现在显式覆盖着 ⇒ 选「跟随全局」＝删掉最后一格。
-      await pick(tester, row, l10n.encephalonLobeFollowGlobal);
-
-      final pushed = lastCapabilityDefaultsPushed!;
-      expect(
-        pushed.containsKey('lobe_defaults'),
-        isTrue,
-        reason: '空表必须**带字段**发出去 ⇒ 省略＝不动＝清空没发生',
-      );
-      expect(pushed['lobe_defaults'], isEmpty);
-    });
-
-    testWidgets('⚠️ 写之前先读端脑基线（不许盲发 —— 那一发会抹掉对方写的格子）',
-        (tester) async {
-      await tester.pumpWidget(buildCard(
-        providers: [brainProvider()],
-        view: const CapabilityDefaultsView(
-          capabilities: ['llm', 'asr'],
-          engineResolved: ['asr'],
-          registered: {
-            'asr': ['whisper-model'],
-          },
-        ),
-      ));
-      await tester.pumpAndSettle();
-
-      final before = fakeClient!.capabilityDefaultsReads;
-      final l10n = l10nOf(tester);
-      final row = find.descendant(
-        of: find.widgetWithText(LobeCapabilityRow, l10n.capAsr).first,
-        matching: find.byType(DropdownButton<String>),
-      );
-      await pick(tester, row, 'whisper-model');
-
-      expect(
-        fakeClient!.capabilityDefaultsReads,
-        greaterThan(before),
-        reason: 'PUT 是整份替换 ⇒ 不先读基线就是把别人的表当自己的发上去',
-      );
-    });
-
-    testWidgets('⚠️ 桌面矩阵卡已写的格子**不许被本机一次写抹掉**（并集下发）',
-        (tester) async {
-      // 摆出现场：端脑那张表里 temporal 的 asr 是**别的客户端**写的，
-      // 本机这份 durable 副本**不知道**它。
-      await tester.pumpWidget(buildCard(
-        providers: [brainProvider()],
-        view: const CapabilityDefaultsView(
-          capabilities: ['llm', 'asr'],
-          engineResolved: ['asr'],
-          registered: {
-            'asr': ['whisper-model', 'sensevoice-small'],
-          },
-          lobeDefaults: {
-            'temporal': {'asr': 'sensevoice-small'},
-          },
-        ),
-        serverLobeDefaults: const {
-          'temporal': {'asr': 'sensevoice-small'},
-        },
-      ));
-      await tester.pumpAndSettle();
-
-      final l10n = l10nOf(tester);
-      // 本机给 prefrontal 设一格。
-      final row = find.descendant(
-        of: find.widgetWithText(LobeCapabilityRow, l10n.capAsr).first,
-        matching: find.byType(DropdownButton<String>),
-      );
-      await pick(tester, row, 'whisper-model');
-
-      final caps = lastCapabilityDefaultsPushed!['lobe_defaults'] as Map;
-      expect(caps['prefrontal'], {'asr': 'whisper-model'});
-      // ⚠️ **这一条是本用例的全部意义**：对方写的 temporal 必须还在。
-      expect(
-        caps['temporal'],
-        {'asr': 'sensevoice-small'},
-        reason: '端脑那张表有两个写者 ⇒ 本机一次写不许把对方抹掉',
-      );
-      // 本地 durable 副本也要存**合并后**那份 —— 它是开机重放的源，
-      // 存窄了＝重启一次又把对方的格子重放没了。
-      final persisted = BrainModelRouting.decode(
-        fakeSettings!.values[BrainModelSource.routingSettingKey],
-      );
-      expect(persisted.lobeCapabilityOverrides['temporal'], {
-        'asr': 'sensevoice-small',
-      });
-      expect(persisted.lobeCapabilityOverrides['prefrontal'], {
-        'asr': 'whisper-model',
-      });
-    });
-
-    testWidgets('⚠️ 基线读不到 ⇒ 不发（宁可不生效，也不拿半份表去整份替换）',
-        (tester) async {
-      await tester.pumpWidget(buildCard(
-        providers: [brainProvider()],
-        view: const CapabilityDefaultsView(
-          capabilities: ['llm', 'asr'],
-          engineResolved: ['asr'],
-          registered: {
-            'asr': ['whisper-model'],
-          },
-        ),
-        failDefaultsRead: true,
-      ));
-      await tester.pumpAndSettle();
-
-      lastCapabilityDefaultsPushed = null;
-      final l10n = l10nOf(tester);
-      final row = find.descendant(
-        of: find.widgetWithText(LobeCapabilityRow, l10n.capAsr).first,
-        matching: find.byType(DropdownButton<String>),
-      );
-      await pick(tester, row, 'whisper-model');
-
-      expect(
-        lastCapabilityDefaultsPushed,
-        isNull,
-        reason: '没有基线就发全量＝拿自己那一份去整份替换别人的表',
-      );
-      // 而且要说出来（失败不许长得像成功）。
-      expect(find.text(l10n.encephalonLobeRoutingFailed), findsOneWidget);
+      expect(find.text(l10n.brainModelCardLobeHint), findsOneWidget);
+      // ⚠️ **不再给跳页按钮**（2026-11-23）—— 这张卡**搬进**了代理页
+      // ⇒ ⇒ 那个按钮会从代理页跳回代理页 ⇒ ⇒ **点了没反应**
+      // ⇒ ⇒ 不给一个必然无效的入口（那正是「失败长得像成功」）。
+      expect(find.byType(TextButton), findsNothing);
     });
   });
 
@@ -871,35 +569,58 @@ class _FakeTelencephalonClient extends TelencephalonClient {
   @override
   Future<List<RegisteredProvider>> listProviders() async => const [];
 
-  /// 端脑**当前**的分档默认（写路径要先读它当**合并基线**）。
+  /// **大脑面当前**的分档默认（写路径要先读它当**合并基线**）。
   ///
   /// 用例用它摆出「别的客户端（桌面矩阵卡）已经写了哪些格子」⇒ ⇒
   /// 才能钉住「本机一次写不许把对方抹掉」。
+  ///
+  /// ⚠️ 默认模型的**唯一真源是大脑面**（2026-11-20 用户裁决）⇒ ⇒ 这两张表
+  /// 走 `GET /model/defaults` ⇒ ⇒ 端脑那条能力目录**不再带默认值**。
   Map<String, String> serverDefaults = const {};
   Map<String, Map<String, String>> serverLobeDefaults = const {};
 
-  /// 基线读了几次（钉「**不许盲发**」：写之前必须有一次 GET）。
+  /// **写路径基线读**（`getBrainModelDefaults`）读了几次 —— 钉「**不许盲
+  /// 发**」：写之前必须有一次 GET（大脑面那份）。
   int capabilityDefaultsReads = 0;
 
   /// 置 true ⇒ 读取失败（大脑没起 / 钥匙不对）—— 用来钉「读不到基线 ⇒
   /// **不发**」这一格。
+  ///
+  /// ⚠️ 真件里这两面读不通是**同一个原因**（大脑没起 / 钥匙不对）⇒ ⇒
+  /// 一个开关一起管。
   bool failCapabilityDefaultsRead = false;
 
   @override
   Future<Map<String, dynamic>> getCapabilityDefaults() async {
-    capabilityDefaultsReads++;
+    // ⚠️ **能力目录面**（端脑）—— 只有词表 / engine_resolved / registered
+    // ⇒ ⇒ **不带默认值**（2026-11-20 默认模型迁大脑面）⇒ ⇒ 拿它当当前值
+    // = 读到空表（失败长得像成功：界面看着「没配过」）。
     if (failCapabilityDefaultsRead) {
-      throw Exception('capability-defaults unreachable');
+      throw Exception('capability-catalog unreachable');
     }
     return {
       'capabilities': const ['llm', 'asr', 'tts', 'image_gen'],
       'engine_resolved': const ['asr', 'tts', 'image_gen'],
+      'registered': const <String, List<String>>{},
+    };
+  }
+
+  /// **大脑面那份**（`GET /model/defaults`）—— 默认模型的唯一真源。
+  ///
+  /// ⚠️ **线形＝平铺两格**：`{defaults: {…}, lobe_defaults: {…}}` ⇒ ⇒ 不是
+  /// `{defaults:{defaults:{…}}, lobe_models:{lobe_models:{…}}}` 那种套两层。
+  @override
+  Future<Map<String, dynamic>> getBrainModelDefaults() async {
+    capabilityDefaultsReads++;
+    if (failCapabilityDefaultsRead) {
+      throw Exception('brain model defaults unreachable');
+    }
+    return {
       'defaults': Map<String, String>.from(serverDefaults),
       'lobe_defaults': {
         for (final e in serverLobeDefaults.entries)
           e.key: Map<String, String>.from(e.value),
       },
-      'registered': const <String, List<String>>{},
     };
   }
 

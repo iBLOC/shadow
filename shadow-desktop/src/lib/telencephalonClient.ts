@@ -11,6 +11,12 @@ import { readDoorHeaders } from './readDoorHeaders';
 const SHADOW_NEURON_SYSTEM =
   "You are Shadow (影), the user's personal AI avatar running locally. " +
   'Reply helpfully and concisely in the language the user writes in. ' +
+  // ⚠️ **记忆层**（2026-11-23 真机取证那一格）：系统会在提示末尾给你一段
+  // `[相关记忆]` ⇒ ⇒ 那是**海马体（长期记忆）**里关于这位用户的事实 ⇒ ⇒
+  // 回答涉及用户个人信息的问题（姓名、偏好、之前说过的话）时**以它为准**
+  // ⇒ ⇒ 不要因为「不确定」就反问用户（那一段没有的，才是真的没有）。
+  'The system may append a [相关记忆] block: facts about this user retrieved from long-term memory. ' +
+  "When a question is about the user's own information (name, preferences, past statements), answer from that block. " +
   // Qwen3 soft switch — skips the <think> reasoning block entirely,
   // which otherwise burns minutes of CPU generation before any answer
   // text appears (the bridge also strips think blocks as a fallback).
@@ -347,30 +353,104 @@ export interface FlowDefinition {
   };
 }
 
+/**
+ * **一次 flow 运行的结局**（P3，2026-11-19）。
+ *
+ * ⚠️ **为什么不是一个裸 outputs map**：服务端现在回**一支结构化 outcome**
+ * ⇒ ⇒ 「跑完了」与「**暂停等人**」在 HTTP 上必须**分得开** ⇒ ⇒
+ * 以前两者都是 500 ＋ 一串 Rust Debug 文本 ⇒ ⇒ 客户端分不出来，
+ * 官方那枚 `interruptId`（resume 要配的钥匙）也**拿不到**。
+ *
+ * - 跑完：`{status:"completed", outputs:{…}}`
+ * - 暂停：`{status:"paused", requestedInput:{id, reason, message?}}`
+ * - 弃了：`{status:"cancelled", requestedInput:{id}}`（回答 resume 的
+ *   `status:"cancelled"` 那一支 ⇒ ⇒ **自己的结局**，不是失败）。
+ */
+export interface FlowRequestedInput {
+  /** 官方 `interruptId` —— **逐字**来自引擎 ⇒ ⇒ resume 要带的就是它。 */
+  id: string;
+  reason: string;
+  message?: string;
+}
+
 export interface FlowRunResult {
-  outputs: Record<string, unknown>;
+  status: 'completed' | 'paused' | 'cancelled';
+  outputs: Record<string, unknown> | null;
+  /**
+   * ⚠️ 字段名**逐字**是端脑那一族（`requestedInput`，camelCase）⇒ ⇒
+   * ADK 2.0 的 `Event` 就叫这个名字（旧的 snake_case 是**旧 wire 名**
+   * ⇒ ⇒ 官方消费者读不到）。
+   */
+  requestedInput?: FlowRequestedInput;
 }
 
 /**
- * **分档默认模型** —— 「这一类能力用哪个模型」。
+ * **真的解析**一次运行的结局 —— 不靠类型断言。
  *
- * ⚠️ 键是**能力词**（llm / asr / tts …）⇒ ⇒ 端脑的 `Capability` 词表是
- * 单一真源（`GET` 把合法词表一起回来）⇒ ⇒ 界面照它渲染选择器。
+ * ⚠️ **为什么不能只断言类型**（P3 撞出来的）：`request<FlowRunResult>()` 只是
+ * TS 的类型断言（**运行期不校验**）⇒ ⇒ 服务端回 `{status:"paused",
+ * requestedInput:{…}}`（**没有 `outputs` 那一格**）⇒ ⇒ 断言出来的对象里
+ * `outputs` 是 **`undefined`** 而不是 `null` ⇒ ⇒ 界面 `outputs ?? {}` 之类的
+ * 写法会把「暂停」显示成「空产出」（**失败长得像成功**的同族）⇒ ⇒
+ * 这里逐字段归一，和移动端**同一种读法**。
+ *
+ * ⚠️ **三值结局**（2026-11-20）：resume 那一刀给「弃了」自己的结局
+ * （`status:"cancelled"`）⇒ ⇒ 以前这里把**任何非 paused 的值**压成
+ * `'completed'` ⇒ ⇒ 「弃了」会被显示成「跑完了（没有产出）」——
+ * 失败长得像成功的同族 ⇒ ⇒ 现在**逐字透传**那三个值，认不出的才回落
+ * `'completed'`（向前兼容：服务端加新结局 ⇒ ⇒ 客户端不会崩）。
+ */
+/**
+ * **说人话的失败** —— 界面直接显示这句，**不带**内部类名前缀。
+ *
+ * ⚠️ 2026-11-24：端脑（**线上那个二进制**）对**已删除的 flow** 回
+ *   **200 + {status:completed, outputs:null}** ⇒ ⇒ 客户端若不自己把关
+ *   ⇒ ⇒ `parseFlowRunResult` 会把「认不出的 status」**回落成 completed**
+ *   ⇒ ⇒ 界面显示「跑完了（没有产出）」⇒ ⇒ **假成功**（失败长得像成功）。
+ */
+export class FlowNotFoundError extends Error {
+  readonly flowId: string;
+  constructor(flowId: string) {
+    super(`flow not found: ${flowId} (it may have been deleted)`);
+    this.flowId = flowId;
+    this.name = 'FlowNotFoundError';
+    Object.setPrototypeOf(this, FlowNotFoundError.prototype);
+  }
+  // ⚠️ 不甩 `Error: ` 前缀 —— 界面直接显示这一句。
+  override toString(): string {
+    return this.message;
+  }
+}
+
+export function parseFlowRunResult(raw: unknown): FlowRunResult {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const status: FlowRunResult['status'] =
+    r.status === 'paused' || r.status === 'cancelled' ? r.status : 'completed';
+  const outputs = (r.outputs ?? null) as Record<string, unknown> | null;
+  const ri = r.requestedInput as Record<string, unknown> | undefined;
+  if (!ri) {
+    return { status, outputs };
+  }
+  const requested: FlowRequestedInput = {
+    id: String(ri.id ?? ''),
+    reason: String(ri.reason ?? ''),
+    ...(ri.message !== undefined && ri.message !== null ? { message: String(ri.message) } : {}),
+  };
+  return { status, outputs, requestedInput: requested };
+}
+
+/**
+ * **大脑的「能力目录」** —— 「大脑有哪些档、哪几档可选、候选是谁」。
+ *
+ * ⚠️ **它不是「默认模型配置」**（2026-11-20 用户裁决）—— 默认模型那份
+ * **迁到大脑面**（`/model/defaults`）⇒ ⇒ 这一面**不再带** `defaults` /
+ * `lobe_defaults` ⇒ ⇒ 客户端读**两处**：能力目录读这里、当前默认值读
+ * 大脑面（[BrainModelDefaults]）⇒ ⇒ 各读各的那一半。
+ *
+ * ⚠️ 键是**能力词**（llm / asr / tts / rerank / embedding …）⇒ ⇒ 端脑的
+ * `Capability` 词表是单一真源 ⇒ ⇒ 界面照它渲染选择器。
  */
 export interface CapabilityDefaultsView {
-  defaults: Record<string, string>;
-
-  /**
-   * **逐叶区的分档覆盖**（叶区 → 能力词 → 模型 id）。
-   *
-   * 端脑的解析链：显式 `model` → **叶区覆盖** → 全局分档默认 → 第一个
-   * 注册的引擎。不在表里＝该叶区该档**跟随全局**（与 llm 的
-   * `lobe_models` 同一约定：只装显式覆盖）。
-   *
-   * ⚠️ **`llm` 不在这张表里** —— 逐叶区 llm 走 `lobes/models` 路由面
-   * （那里有持久化与引擎注册）⇒ ⇒ 端脑收到 `llm` 会整份拒绝（4008）。
-   */
-  lobe_defaults?: Record<string, Record<string, string>>;
   capabilities: string[];
 
   /**
@@ -399,6 +479,72 @@ export interface CapabilityDefaultsView {
    * `capabilityDefaults.ts` 的 [TELEENCEPHALON_UNSERVED_TIERS]）。
    */
   served?: string[];
+
+  /**
+   * **支持逐叶区覆盖的那几档**（能力词）—— 端脑说了算（`per_lobe_capable`）。
+   *
+   * ⚠️ 与 `engine_resolved` **两句话**：那一列说「怎么解析」，这一列说
+   * 「界面给不给这一档的逐叶区下拉」。**老端脑没这个字段** ⇒ ⇒ 客户端
+   * 退回旧口径（`engine_resolved`），与移动端 `lobe_model_slots.dart`
+   * 同一规则（两端不许各造一份名单）。
+   */
+  per_lobe_capable?: string[];
+
+  /**
+   * **「全局默认模型」那张表里真的有读者**的那几档（2026-11-22 新增）。
+   *
+   * ⚠️ **与 `engine_resolved` 是两句话** —— 那一列说「怎么解析」，这一列
+   * 说「**全局默认**这一格有没有人读」⇒ ⇒ 客户端据此决定**给不给全局
+   * 下拉**（视频生成与翻译那两档就靠它才进得了界面）。
+   *
+   * ⚠️ **翻译那一档在这一列里、却不在端脑自己的端点里** —— 服务它的是
+   * **颞叶进程** ⇒ ⇒ 「端脑服务」与「全局默认有人读」**确实是两句话**。
+   *
+   * ⚠️ **老端脑没这个字段** ⇒ ⇒ 缺席（客户端退回旧口径）。
+   */
+  global_default_consumed?: string[];
+
+  /**
+   * **「模型 id → 内置音色」目录**（2026-11-21 音色刀）—— 端脑经 synapse
+   * 出厂音色表（每枚 id 都有探针出处）解析供应商的有效模型清单。
+   * **没有清单的模型不在表里** ⇒ ⇒ 界面如实说「没有内置音色清单」，
+   * 不画空下拉。老端脑没这个字段 ⇒ 缺席。
+   */
+  voices?: Record<string, string[]>;
+}
+
+/**
+ * **大脑面那份默认模型配置**（2026-11-20）—— 全局分档默认 ＋ 逐叶区自定义。
+ *
+ * ⚠️ **默认模型的唯一真源在大脑面**（`/model/defaults`）—— 用户原话：
+ * 「所有的默认模型都在大脑配置所有的种类；端脑如果保留，也只是单纯继承
+ * 叶区的自定义配置，最好也存储在大脑这一层」⇒ ⇒ 端脑面那条
+ * capability-defaults 只说「大脑有哪些档」，**不说「用哪个模型」**。
+ *
+ * ⚠️ **形状与端脑那份一致**（`defaults` / `lobe_defaults`）—— 迁移期两端
+ * 并存 ⇒ ⇒ 同一份载荷形状 ⇒ ⇒ 客户端只改**地址**不改形状。
+ */
+export interface BrainModelDefaults {
+  /** 全局分档默认（能力词 → 模型 id）—— **所有种类**。 */
+  defaults?: Record<string, string>;
+
+  /**
+   * **逐叶区的分档覆盖**（叶区 → 能力词 → 模型 id）。
+   *
+   * 端脑的解析链：显式 `model` → **叶区覆盖** → 全局分档默认 → 第一个
+   * 注册的引擎。不在表里＝该叶区该档**跟随全局**（与 llm 的
+   * `lobe_models` 同一约定：只装显式覆盖）。
+   *
+   * ⚠️ **`llm` 不在这张表里** —— 逐叶区 llm 走 `lobes/models` 路由面
+   * （那里有持久化与引擎注册）⇒ ⇒ 大脑面收到 `llm` 会整份拒绝。
+   */
+  lobe_defaults?: Record<string, Record<string, string>>;
+
+  /**
+   * **TTS 音色**（2026-11-21 音色刀）—— 用户选的那枚 voice id；
+   * 缺席/null = 没选（voice 面回落族默认）。真源在大脑面，端脑只继承。
+   */
+  tts_voice?: string | null;
 }
 
 /**
@@ -457,6 +603,40 @@ export interface LobeManifestSummary {
   name: string;
   description?: string;
   version?: string;
+}
+
+/**
+ * 端脑槽位表里的一档 —— ⚠️ **线上键叫 `type`**（`CapabilityRequirement.capability`
+ * 带 `#[serde(rename = "type")]`，自端脑 74f0969 起如此；端脑集成测
+ * `tests/lobe_model_slots.rs` 读的就是 `s["type"]`）。移动端曾按 `capability`
+ * 读 ⇒ 真机每档空词、测试照绿（夹具同错）⇒ 桌面直接按线上形状落笔。
+ */
+export interface LobeModelSlotWire {
+  type: string;
+  required?: boolean;
+  fallback?: string | null;
+  input?: string[];
+  output?: string[];
+  /**
+   * **这一格空着 ⇒ 用全局分档默认那一枚**（2026-11-23 产品刀）。
+   *
+   * ⚠️ **它与 `fallback` 是两句话** —— `fallback` 说的是「**哪一档**顶上」
+   * （能力档 → 形态档）；这一格说的是「**这一档自己**空着 ⇒ 用全局那一枚」
+   * （同一档的另一处设置）⇒ ⇒ 两件事各管各的。
+   *
+   * ⚠️ **端脑是唯一真源**（`CapabilityRequirement.global_default`）⇒ ⇒
+   * 客户端**不许**自己猜「这一格空着会怎样」。
+   *
+   * ⚠️ **老端脑没这个字段** ⇒ ⇒ 缺席（客户端退回旧口径）。
+   */
+  global_default?: boolean;
+}
+
+/** 一个叶区的模型槽位（`GET /lobes/model-slots`）。 */
+export interface LobeModelSlotSpec {
+  name: string;
+  description?: string;
+  slots: LobeModelSlotWire[];
 }
 
 export interface AgentMutationResult {
@@ -542,6 +722,19 @@ export interface ModelInfo {
   /** 这份模态**从哪来**（`upstream` / `catalog` / `default`）。 */
   input_modalities_source?: string;
   supports_vision: boolean;
+  /**
+   * **模型形态**（`llm` / `vlm` / `slm` / `vslm`）—— 端脑算的那一列
+   * （由输入模态推出来；单一真源在 synapse 的 `providers::model_class`）。
+   *
+   * ⚠️ **线上真有这么一列**（端脑 `ModelInfo.model_class`）⇒ ⇒ 客户端**不许**
+   * 自己再推一遍（推两遍 ⇒ ⇒ 两份真相 ⇒ ⇒ 必漂）。
+   *
+   * ⚠️ **为什么这一列必须在这个类型里声明**（2026-11-23）：端脑线上发的是
+   * `model_class`，而本类型**以前没声明它** ⇒ ⇒ 夹具写不出真实形状 ⇒ ⇒
+   * 「枕叶那一档列不列得出本机那两枚 VL」这一格**没法判**（失败长得像成功）
+   * ⇒ ⇒ **形状不许只存在一份**（端脑 Rust ＋ 桌面 TS 各记各的 ⇒ ⇒ 必漂）。
+   */
+  model_class?: string;
   supports_function_calling: boolean;
   /**
    * 这条模型的能力**从哪来**（`user` / `upstream` / `catalog` /
@@ -1281,9 +1474,6 @@ export class TelencephalonClient {
     });
   }
 
-  webrtcSignalingUrl(sessionId: string, modality: string = 'voice'): string {
-    return `${this.baseUrl}/api/webrtc/${modality}/sessions/${encodeURIComponent(sessionId)}/ws`;
-  }
 
   async listFlows(opts: { name?: string; tag?: string; isDraft?: boolean } = {}): Promise<FlowMeta[]> {
     const params = new URLSearchParams();
@@ -1306,41 +1496,128 @@ export class TelencephalonClient {
     });
   }
 
+  /**
+   * 跑一条 flow —— **按 id**（P3，2026-11-19）。
+   *
+   * ⚠️ **为什么不再按名字**：以前打的是 `/api/flows/by-name/{name}/invoke`
+   * ⇒ ⇒ **服务端根本没有这条路由**（端点地图那一行是 `missing`）⇒ ⇒
+   * 桌面的 flow run **今天是 404** ⇒ ⇒ 而且它还**漏了 admin 钥匙**
+   * （门型 `auto` ⇒ POST ⇒ admin）⇒ ⇒ 即便补上路由也会 403。
+   * ⇒ ⇒ 现在与服务端、与移动端**同一条路**（`POST /api/flows/{id}/run`），
+   * 且**带 admin 钥匙**。`FlowMeta` 本来就带 `id` ⇒ ⇒ 零额外往返。
+   */
   async runFlow(
-    flowName: string,
+    flowId: string,
     inputs: Record<string, unknown>,
-    opts: { sessionId?: string; version?: string } = {},
+    opts: { sessionId?: string } = {},
   ): Promise<FlowRunResult> {
+    // ⚠️ **发 run 前先确认这条 flow 还在**（2026-11-24，与移动端**同构**）。
+    //   为什么必须：端脑对**已删除的 flow** 回 **200 + completed + outputs=null**
+    //   ⇒ ⇒ 这里**没有异常可抛** ⇒ ⇒ `parseFlowRunResult` 把它当成功
+    //   ⇒ ⇒ 界面显示「跑完了（没有产出）」⇒ ⇒ **假成功**。
+    // ⇒ ⇒ 这一格只能由客户端把关 ⇒ ⇒ 查不到就**明确说出来**。
+    await this.assertFlowExists(flowId);
     const body: Record<string, unknown> = { inputs };
     if (opts.sessionId) body.session_id = opts.sessionId;
-    const versionPath = opts.version ? `/${encodeURIComponent(opts.version)}` : '';
-    return this.request<FlowRunResult>(
-      `/api/flows/by-name/${encodeURIComponent(flowName)}${versionPath}/invoke`,
-      { method: 'POST', body: JSON.stringify(body) },
+    const raw = await this.request<unknown>(
+      `/api/flows/${encodeURIComponent(flowId)}/run`,
+      {
+        method: 'POST',
+        headers: await adminHeaders(),
+        body: JSON.stringify(body),
+      },
     );
+    return parseFlowRunResult(raw);
+  }
+
+  /**
+   * **确认这条 flow 还在** —— 不在就**明确抛出来**（不许静默）。
+   *
+   * ⚠️ 用**单条查询**（`GET /api/flows/{id}`）而不是列表 ⇒ ⇒
+   *   「按 id 跑」那条路**零额外往返**地多一次存在性确认。
+   */
+  private async assertFlowExists(flowId: string): Promise<void> {
+    try {
+      await this.request<unknown>(`/api/flows/${encodeURIComponent(flowId)}`);
+    } catch (e) {
+      // ⚠️ **只把 404 说成「flow 不存在」** —— 网络断了／401／500 都不是这件事
+      //   ⇒ ⇒ 原样抛出去（**不许谎报**，那会把真因盖掉）。
+      const msg = String((e as Error)?.message ?? e);
+      if (msg.indexOf('telencephalon 404') >= 0) {
+        throw new FlowNotFoundError(flowId);
+      }
+      throw e;
+    }
+  }
+
+  /**
+   * **回答一次暂停**（2026-11-20）—— 官方 `ResumeEntry` 家族。
+   *
+   * ⚠️ **键名逐字官方**（camelCase）：`interruptId` / `status` / `payload`
+   * ⇒ ⇒ 与 AG-UI 那条腿（`RunAgentInput.resume`）**同一套词汇** ⇒ ⇒
+   * 服务端按 `interruptId` **配对**（配不上 ⇒ 404 点名那枚 id）。
+   *
+   * ⚠️ **钥匙**：那枚 id **逐字**来自暂停那次的 `requestedInput.id` ——
+   * 现编一枚 ⇒ ⇒ 服务端 404（那不是「暂停丢了」，是「答的不是那一次」）。
+   *
+   * ⚠️ 门型与 run 同一把（`auto` ⇒ POST ⇒ admin）⇒ ⇒ 带 admin 钥匙。
+   */
+  async resumeFlow(
+    flowId: string,
+    interruptId: string,
+    status: 'resolved' | 'cancelled',
+    payload?: unknown,
+  ): Promise<FlowRunResult> {
+    const raw = await this.request<unknown>(
+      `/api/flows/${encodeURIComponent(flowId)}/resume`,
+      {
+        method: 'POST',
+        headers: await adminHeaders(),
+        body: JSON.stringify({
+          resume: [{ interruptId, status, ...(payload !== undefined ? { payload } : {}) }],
+        }),
+      },
+    );
+    return parseFlowRunResult(raw);
   }
 
   async listDrafts(): Promise<FlowDefinition[]> {
-    const resp = await this.request<{ drafts?: FlowDefinition[] } | FlowDefinition[]>('/api/flows/draft');
-    if (Array.isArray(resp)) return resp;
-    return resp.drafts ?? [];
+    // ⚠️ 服务端回的是 `[{flow, provenance}]` ⇒ ⇒ **必须解包 `flow`** ——
+    // 以前直接把数组当 FlowDefinition[] ⇒ ⇒ id/name/version 全是 undefined
+    // ⇒ ⇒ 界面显示「未命名」（失败长得像成功）。
+    const resp = await this.request<
+      { flow: FlowDefinition; provenance?: unknown }[] | { drafts?: { flow: FlowDefinition }[] }
+    >('/api/flows/draft');
+    const rows = Array.isArray(resp) ? resp : (resp.drafts ?? []);
+    return rows.map((row) => row.flow);
   }
 
   async promoteDraft(draftId: string): Promise<FlowDefinition> {
     return this.request<FlowDefinition>(
       `/api/flows/draft/${encodeURIComponent(draftId)}/promote`,
-      { method: 'POST', body: '{}' },
+      {
+        method: 'POST',
+        headers: await adminHeaders(),
+        // ⚠️ **对象**，不是字符串 `'{}'`（以前那串字面量当 body 发出去 ⇒
+        //    服务端收到的是 JSON 字符串而不是对象 ⇒ ⇒ 静悄悄不生效）。
+        body: JSON.stringify({}),
+      },
     );
   }
 
   async rejectDraft(draftId: string): Promise<void> {
-    await fetch(`${this.baseUrl}/api/flows/draft/${encodeURIComponent(draftId)}/reject`, {
+    const resp = await fetch(`${this.baseUrl}/api/flows/draft/${encodeURIComponent(draftId)}/reject`, {
       method: 'POST',
       headers: {
         ...(await adminHeaders()),
         ...(this.apiKey ? { 'X-Shadow-Key': this.apiKey } : {}),
       },
     });
+    // ⚠️ **失败不许静悄悄**（以前这个 fetch **从不看 `resp.ok`** ⇒ ⇒ 500
+    //    也当成功 ⇒ ⇒ 「点了没反应」＝「不知道成没成」）。
+    if (!resp.ok) {
+      throw new Error(`reject draft failed: ${resp.status}`);
+    }
   }
 
   async createPromptAgent(req: {
@@ -1572,13 +1849,19 @@ export class TelencephalonClient {
    * **大脑 TTS** —— `model` 不给就用端脑那档（tts）的**分档默认**。
    *
    * `lobe` 语义同 {@link transcribeAudio}（叶区覆盖优先于全局）。
+   *
+   * ⚠️ **voice 不给就不递**（2026-11-21 音色刀）—— 端脑 voice 面的解析序
+   * 是「显式 voice → 大脑面继承的 tts_voice → 族默认」⇒ ⇒ 这里写死一枚
+   * （旧版默认 'alloy'）会把用户在能力页选的音色**整个吞掉**
+   * （失败长得像成功：界面说选了，出声还是默认那枚）。
    */
   async synthesizeSpeech(
     text: string,
-    voice: string = 'alloy',
+    voice?: string,
     model?: string,
     lobe?: string,
   ): Promise<Blob> {
+    const trimmedVoice = (voice ?? '').trim();
     const response = await fetch(`${this.baseUrl}/api/telencephalon/voice/synthesize`, {
       method: 'POST',
       headers: {
@@ -1587,14 +1870,20 @@ export class TelencephalonClient {
       },
       body: JSON.stringify({
         text,
-        voice,
+        ...(trimmedVoice ? { voice: trimmedVoice } : {}),
         ...(model ? { model } : {}),
         ...(lobe ? { lobe } : {}),
       }),
     });
 
     if (!response.ok) {
-      throw new Error(`Speech synthesis failed: ${response.statusText}`);
+      // ⚠️ **带出端脑原话**（错误体是 {error:{code,message}}）——
+      // 只报 statusText 的话，上层「模型没注册 ⇒ 降级 Web Speech」的
+      // 判定认不出它（失败长得像成功）。
+      const detail = await response.text().catch(() => '');
+      throw new Error(
+        `Speech synthesis failed: HTTP ${response.status} ${response.statusText} ${detail}`.trim(),
+      );
     }
 
     return response.blob();
@@ -1668,10 +1957,14 @@ export class TelencephalonClient {
   }
 
   /**
-   * **分档默认模型** —— 「这一类能力用哪个模型」。
+   * **大脑的「能力目录」** —— 「大脑有哪些档、哪几档可选、候选是谁」。
    *
-   * ⚠️ 键是**能力词**（llm / asr / tts …）⇒ ⇒ 端脑的 `Capability` 词表是
-   * 单一真源（`GET` 把合法词表一起回来）⇒ ⇒ 界面照它渲染选择器。
+   * ⚠️ **它不是「默认模型配置」**（2026-11-20 用户裁决）—— 默认模型那份
+   * **迁到大脑面**（`/model/defaults`）⇒ ⇒ 这一面只说「有哪些档」⇒ ⇒
+   * **两件事分居两面**，客户端读两处，各读各的那一半。
+   *
+   * ⚠️ 键是**能力词**（llm / asr / tts / rerank / embedding …）⇒ ⇒ 端脑的
+   * `Capability` 词表是单一真源 ⇒ ⇒ 界面照它渲染选择器。
    */
   async getCapabilityDefaults(): Promise<CapabilityDefaultsView> {
     // ⚠️ **显式类型参数**（`this.request<CapabilityDefaultsView>(…)`）——
@@ -1679,34 +1972,74 @@ export class TelencephalonClient {
     // `this.request(` 就**抓不到** ⇒ ⇒ 这个端点就**不在清单里** ⇒ ⇒
     // 端点漂移（端脑哪天少这条路由）永远抓不到。
     return this.request<CapabilityDefaultsView>(
-      '/api/telencephalon/lobes/capability-defaults',
+      '/api/telencephalon/lobes/capability-catalog',
     );
   }
 
   /**
-   * 写**分档默认模型**（写门 ⇒ 要 admin 钥匙 ⇒ `request()` 递的那把）。
+   * **读大脑面那份默认模型配置** —— 全局分档默认 ＋ 逐叶区自定义。
+   *
+   * ⚠️ **默认模型的唯一真源在大脑面**（`/model/defaults`）—— 用户原话：
+   * 「所有的默认模型都在大脑配置所有的种类」⇒ ⇒ 这一面**替代**端脑面那条
+   * capability-defaults（那条已下线）⇒ ⇒ 客户端读它。
+   */
+  async getBrainModelDefaults(): Promise<BrainModelDefaults> {
+    // ⚠️ **显式类型参数** ⇒ ⇒ 才进得了契约清单（端点漂移才抓得到）。
+    return this.request<BrainModelDefaults>('/model/defaults');
+  }
+
+  /**
+   * 写**大脑面那份默认模型配置**（写门 ⇒ 要 admin 钥匙 ⇒ `request()` 递的那把）。
    *
    * ⚠️ **`defaults` 整份替换** —— 下发的是全量 ⇒ ⇒ 两端不会各留一半。
    *
-   * ⚠️ **`lobeDefaults` 是可加段**（2026-11-13）：不带 ⇒ 端脑**不动**
+   * ⚠️ **`lobeDefaults` 是可加段**（2026-11-13）：不带 ⇒ 大脑面**不动**
    * 已有的逐叶区表（旧客户端/只要改全局的调用方不该顺手抹掉叶区选择）；
    * 带了 ⇒ 整份替换那张表（空对象 = 清空 ⇒ 全部叶区回到跟随全局）。
+   */
+  async setBrainModelDefaults(
+    defaults: Record<string, string>,
+    lobeDefaults?: Record<string, Record<string, string>>,
+    // ⚠️ **音色三态**（2026-11-21）—— 包装对象把三件事分开：
+    // 参数缺席（undefined）⇒ 键不带（不动）；`{value: null}` ⇒ 键出现
+    // 且为 null（清空，回落族默认）；`{value: 'x'}` ⇒ 替换成那一枚。
+    // 与大脑面 `Option<Option<String>>`（配 deserialize_with）逐字同形。
+    ttsVoice?: { value: string | null },
+  ): Promise<BrainModelDefaults> {
+    // ⚠️ 同上：**显式类型参数** ⇒ ⇒ 才进得了契约清单。
+    //
+    // ⚠️⚠️ **线形 = 平铺两格**（2026-11-20 真撞）—— `defaults` 与
+    // `lobe_defaults` 各是**一张表**（不再包一层）⇒ ⇒ 与大脑面那份同形。
+    //
+    // ⚠️ **三态** —— `lobeDefaults` 不传 ⇒ **键不带**（缺席＝不动）；
+    // 显式空对象 ⇒ 键**出现**（＝清空）⇒ ⇒ 两者必须**长得不一样**。
+    return this.request<BrainModelDefaults>('/model/defaults', {
+      method: 'PUT',
+      body: JSON.stringify({
+        defaults,
+        ...(lobeDefaults !== undefined ? { lobe_defaults: lobeDefaults } : {}),
+        ...(ttsVoice !== undefined ? { tts_voice: ttsVoice.value } : {}),
+      }),
+    });
+  }
+
+  /**
+   * 写**分档默认模型** —— **转发大脑面**。
+   *
+   * ⚠️⚠️ **它现在打的是大脑面那条路由**（2026-11-20）—— 端脑面那份
+   * capability-defaults **下线**了（「所有的默认模型都在大脑配置所有的种类」
+   * —— 用户裁决）⇒ ⇒ 端脑那份存储的身份变成「**继承来的值**」⇒ ⇒
+   * 客户端**只**写大脑面 ⇒ ⇒ 大脑面写完**继承**给端脑 ⇒ ⇒ 端脑读到的
+   * 就是那份。
+   *
+   * ⚠️ **为什么保留这个方法名** —— 调用方（模型页）认的是「设置分档默认」
+   * 这个**动作**⇒ ⇒ 动作没变，只是**落点**从端脑挪到了大脑面。
    */
   async setCapabilityDefaults(
     defaults: Record<string, string>,
     lobeDefaults?: Record<string, Record<string, string>>,
-  ): Promise<CapabilityDefaultsView> {
-    // ⚠️ 同上：**显式类型参数** ⇒ ⇒ 才进得了契约清单。
-    return this.request<CapabilityDefaultsView>(
-      '/api/telencephalon/lobes/capability-defaults',
-      {
-        method: 'PUT',
-        body: JSON.stringify({
-          defaults,
-          ...(lobeDefaults !== undefined ? { lobe_defaults: lobeDefaults } : {}),
-        }),
-      },
-    );
+  ): Promise<BrainModelDefaults> {
+    return this.setBrainModelDefaults(defaults, lobeDefaults);
   }
 
   /**
@@ -1781,6 +2114,22 @@ export class TelencephalonClient {
   async getLobeManifests(): Promise<LobeManifestSummary[]> {
     const body = await this.request<{ lobes?: LobeManifestSummary[] }>(
       '/api/telencephalon/lobes/manifest',
+    );
+    return body.lobes ?? [];
+  }
+
+  /**
+   * **叶区模型槽位表**（逐叶区：这一叶区需要哪几档）。
+   *
+   * ⚠️ **叶区列表的真源是这张表**，不是注册叶区清单 —— 海马体**不是**
+   * 注册叶区（没有 native lobe 实现），它的「向量 / 重排」两档却全靠这张
+   * 表被界面看见（2026-11-21；端脑 2026-11-20 就加了行，两端页面当时
+   * 都按注册叶区遍历 ⇒ 那张卡根本没渲染 ⇒ 用户原话「rerank embedding
+   * 等等都无法被选择」）。
+   */
+  async getLobeModelSlots(): Promise<LobeModelSlotSpec[]> {
+    const body = await this.request<{ lobes?: LobeModelSlotSpec[] }>(
+      '/api/telencephalon/lobes/model-slots',
     );
     return body.lobes ?? [];
   }

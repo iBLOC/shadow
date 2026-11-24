@@ -135,8 +135,7 @@ export function BindModelDialog({
               {t('questionnaire.bindModel.title', { agent: agentName })}
             </DialogTitle>
             <DialogDescription>
-              No model providers are configured yet. Add a provider in
-              Settings → Models first.
+              {t('questionnaire.bindModel.noProviders')}
             </DialogDescription>
           </DialogHeader>
         </DialogContent>
@@ -162,7 +161,7 @@ export function BindModelDialog({
           </DialogDescription>
           {requiredCapabilities.length > 0 && (
             <div className="mt-2 flex flex-wrap gap-1 text-xs text-muted-foreground">
-              <span>Agent requires:</span>
+              <span>{t('questionnaire.bindModel.agentRequires')}</span>
               {requiredCapabilities.map((c) => (
                 <span
                   key={c}
@@ -226,7 +225,7 @@ export function BindModelDialog({
             <QuestionnaireChoices>
               {modelItems.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
-                  No models available for this provider.
+                  {t('questionnaire.bindModel.noModels')}
                 </p>
               ) : (
                 modelItems.map((m) => (

@@ -106,8 +106,12 @@ export const features = {
   notifications: isTauri(),
   fileSystem: isTauri(),
   desktopOnlyPages: isTauri() ? [] as string[] : ['setup', 'models'],
-  webrtc: true,
-  webRtcPeerConnection: true,
+  // ⚠️ **webrtc / webRtcPeerConnection 两个能力位删掉了**（2026-11-23）——
+  // ⇒ ⇒ 客户端那条 WebRTC 腿**整条拆了**（陪伴模式面板 ＋ 独立语音页 ＋
+  // webrtcCompanion ＋ companionModeStore）⇒ ⇒ 那条路走的是端脑**没有**的
+  // `/api/sessions/{id}/ws` ⇒ ⇒ **死的** ⇒ ⇒ ⇒ 桌面端现在的语音是**HTTP
+  // 闭环**（客户端录一段 → voice/transcribe → AG-UI HTTP 送出去）⇒ ⇒
+  // ⇒ ⇒ 「这个平台支不支持 WebRTC」**不再是客户端的能力** ⇒ ⇒ 能力位不许留。
   mDNS: isTauri(),
   persistentState: true,
 } as const;

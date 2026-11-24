@@ -39,6 +39,16 @@ export interface CapabilityModelCandidate {
    * 用不了」（2026-11-09 实测根因——别让它回来）。
    */
   cloud: boolean;
+
+  /**
+   * **模型形态**（llm / vlm / slm / vslm）—— 端脑算的那一列。
+   *
+   * ⚠️ 没有它 ＝ **端脑还没给**（旧端脑）⇒ ⇒ 退回「模态 → 能力档」那一层。
+   */
+  modelClass?: string;
+
+  /** **输入模态**（旧端脑只有形态、没有模态时用这一层）。 */
+  inputModalities: string[];
 }
 
 /**
@@ -55,6 +65,22 @@ export interface CatalogModelEntry {
   display_name?: string;
   capability?: string;
   capabilities?: string[];
+  /**
+   * **输入模态**（`text` / `image` / `audio` / `video` / `pdf`）——
+   * 端脑读面算出来的（上游 → 出厂清单 → 兜底 `text`）。
+   *
+   * ⚠️ **「能不能看图」判的是它**（不是能力档）—— 官方文档里逐字写着全模态
+   * 的那一族（MiMo v2.6 …）能力档**全**是 `llm` ⇒ ⇒ 只看能力档 ⇒ ⇒ 它们
+   * 全被当纯文本模型（用户原话）。
+   */
+  input_modalities?: string[];
+  /**
+   * **模型形态**（llm / vlm / slm / vslm）—— **端脑算的**（单一真源在
+   * synapse 的 `providers::model_class` ⇒ ⇒ 由输入模态推出来）。
+   *
+   * ⚠️ 客户端**不许**自己再推一遍（推两遍 ⇒ ⇒ 两份真相 ⇒ ⇒ 必漂）。
+   */
+  model_class?: string;
 }
 
 /** 大脑供应商目录里的一家。 */
@@ -115,6 +141,15 @@ export function capabilityCandidatesByCapability(
         id,
         label: providerName ? `${providerName} · ${modelName}` : modelName,
         cloud,
+        // ⚠️ **形态与模态都带上**（2026-11-23）—— 「能不能看图」判的是
+        // **这一枚模型** ⇒ ⇒ 少了这份 ⇒ ⇒ 枕叶那一档**看不见**全模态那一族。
+        modelClass:
+          typeof m.model_class === 'string' && m.model_class.trim()
+            ? m.model_class.trim().toLowerCase()
+            : undefined,
+        inputModalities: (m.input_modalities ?? [])
+          .filter((x): x is string => typeof x === 'string')
+          .map((x) => x.trim().toLowerCase()),
       });
     }
   }
@@ -199,6 +234,13 @@ export interface EngineResolvedInfo {
    * （[TELEENCEPHALON_UNSERVED_TIERS]），**不许**当成「全都服务」。
    */
   served?: string[];
+
+  /**
+   * 「**全局默认有人读**」的那几档（端脑 `global_default_consumed`）—— 端脑说了算。
+   *
+   * ⚠️ **老端脑没这个字段** ⇒ ⇒ 缺席（客户端退回旧口径：`engineResolved`）。
+   */
+  globalDefaultConsumed?: string[];
 }
 
 /** 下拉框里的一条可选项。 */
@@ -221,6 +263,17 @@ export interface CapabilityCandidateOption {
    * `false`（不许给用户一个必然失败的选项）。
    */
   usableNow: boolean;
+
+  /**
+   * **模型形态**（llm / vlm / slm / vslm）—— 端脑算的那一列。
+   *
+   * ⚠️ 「能不能看图」的权威（见 [isVisionCapableOption]）—— 没有它
+   * （旧端脑）⇒ ⇒ 退回模态 / 能力档那一层。
+   */
+  modelClass?: string;
+
+  /** **输入模态** —— 形态那一列缺席时的第二判据。 */
+  inputModalities: string[];
 }
 
 /**
@@ -276,10 +329,131 @@ export function isServedCapability(cap: string, info?: EngineResolvedInfo): bool
   return !TELEENCEPHALON_UNSERVED_TIERS.has(cap);
 }
 
+/* ────────────────────────────────────────────────────────────────────────────
+ * 「**全局默认有人读**」—— 端脑那份清单（2026-11-23 桌面端补上这一格）
+ *
+ * ⚠️ **判据是端脑说的「全局默认有人读」那份清单**（`global_default_consumed`）
+ * ⇒ ⇒ 端脑加一个读者，客户端自动跟着变（端脑那一份是**单一真源**）。
+ *
+ * ⚠️ **三档来源，逐级回退**（与移动端 `brain_model_source_provider.dart` 的
+ * `_globalDefaultReaders` **逐字同源** —— 两端不许各造一份口径）：
+ * - 端脑说了（哪怕是**空列表**）⇒ ⇒ **以它为准**（空列表＝「一档都没人读」）；
+ * - 端脑**没说**（老端脑没这个字段）⇒ ⇒ 退回 `engine_resolved`；
+ * - 连 `engine_resolved` 都是空 ⇒ ⇒ **不替它判**（全部候选档）。
+ *
+ * ⚠️ **为什么不能拿 `engine_resolved` 当唯一判据** —— 那一列说的是「这一档
+ * 的默认模型**按引擎 id 到注册表**解析」⇒ ⇒ **视频生成与翻译都不按引擎 id
+ * 解析**（视频走云供应商、翻译就是一枚对话模型）⇒ ⇒ 用那一列当代理 ⇒ ⇒
+ * 视频与翻译**拿不到全局下拉**（用户原话：「全局视频模型 翻译模型 也需要
+ * 支持配置」）⇒ ⇒ **存得进去、没人读**＝失败长得像成功。
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * 「全局默认有人读」那份清单 —— 三档来源，逐级回退。
+ *
+ * ⚠️ **端脑说了（哪怕是空列表）⇒ ⇒ 以它为准**。
+ */
+export function globalDefaultReaders(
+  globalDefaultConsumed: string[] | undefined,
+  engineResolved: string[] | undefined,
+  capabilities: string[] | undefined,
+): Set<string> {
+  if (globalDefaultConsumed !== undefined && globalDefaultConsumed !== null) {
+    return new Set(globalDefaultConsumed);
+  }
+  if ((engineResolved ?? []).length > 0) return new Set(engineResolved);
+  return new Set(capabilities ?? []);
+}
+
+/**
+ * 某一档的**全局默认**端脑真的有人读吗。
+ *
+ * ⚠️ **判据只有端脑那一份清单** —— 客户端不许自己造名单（名单漂移 ＝ 界面
+ * 说「跟全局」而端脑压根不读 ⇒ ⇒ **失败长得像成功**）。
+ */
+export function tierHasGlobalDefaultReader(
+  capability: string,
+  globalDefaultConsumed: string[] | undefined,
+  engineResolved: string[] | undefined,
+  capabilities: string[] | undefined,
+): boolean {
+  return globalDefaultReaders(
+    globalDefaultConsumed,
+    engineResolved,
+    capabilities,
+  ).has(capability);
+}
+
+/**
+ * 「**对话**」那一档的能力词 —— 与移动端 `chatCapability` **同一个拼法**。
+ *
+ * ⚠️ **它被排除在「分档默认」那两张表之外** —— 对话档的全局默认走**路由面**
+ * （`default_model`）⇒ ⇒ 两个面各管各的（端脑那份名单里也**没有**它）。
+ */
+export const CHAT_CAPABILITY = 'llm';
+
+/**
+ * 分档默认里**端脑真的会读**的那几档（不含对话档）。
+ *
+ * ⚠️ 与移动端 `consumedCapabilityTiers` **逐字同源** —— 两端不许各造一份。
+ *
+ * ⚠️ **顺序跟端脑的词表走**（客户端不自己排序）。
+ */
+export function consumedCapabilityTiers(
+  capabilities: string[] | undefined,
+  globalDefaultConsumed: string[] | undefined,
+  engineResolved: string[] | undefined,
+): string[] {
+  const consumed = globalDefaultReaders(
+    globalDefaultConsumed,
+    engineResolved,
+    capabilities,
+  );
+  return (capabilities ?? []).filter(
+    (cap) => cap !== CHAT_CAPABILITY && consumed.has(cap),
+  );
+}
+
+/**
+ * 分档默认里**端脑不读**的那几档（要拿去告诉用户「这几类暂时没得选」）。
+ *
+ * ⚠️ 与 [consumedCapabilityTiers] **互补**：词表 − 对话档 − 有读者的档。
+ *
+ * ⚠️ **端脑没说哪几档有读者**（新字段缺席 ＋ 旧字段也是空）⇒ ⇒ **空列表**
+ * （**不许编一句「这几类没人读」**）。
+ */
+export function unconsumedCapabilityTiers(
+  capabilities: string[] | undefined,
+  globalDefaultConsumed: string[] | undefined,
+  engineResolved: string[] | undefined,
+): string[] {
+  if (
+    globalDefaultConsumed === undefined ||
+    globalDefaultConsumed === null
+  ) {
+    if ((engineResolved ?? []).length === 0) return [];
+  }
+  const consumed = globalDefaultReaders(
+    globalDefaultConsumed,
+    engineResolved,
+    capabilities,
+  );
+  return (capabilities ?? []).filter(
+    (cap) => cap !== CHAT_CAPABILITY && !consumed.has(cap),
+  );
+}
+
+/**
+ * ⚠️ **`video_gen` 在列**（2026-11-21）—— 端脑 `api/videos.rs` 的门面走
+ * 「先查云供应商模型表 ⇒ 命中代理云端」这同一条分流（与 images/voice 逐字
+ * 同形）⇒ ⇒ 目录面标了 `video_gen` 的云模型 id 真的能用；不在列时能力页
+ * 连那一行都凑不齐（用户原话：「视频模型……无法被选择」）。
+ */
 export const CATALOG_RESOLVED_TIERS: ReadonlySet<string> = new Set([
   'image_gen',
   'asr',
   'tts',
+  'video_gen',
 ]);
 
 /**
@@ -295,9 +469,15 @@ export const CATALOG_RESOLVED_TIERS: ReadonlySet<string> = new Set([
  * ⚠️ 与移动端 `brain_model_source_provider.dart` 的 `cloudOnlyUnionTiers`
  * **必须一模一样**（两端纯模块同源，改一边就改另一边）。
  */
+/**
+ * ⚠️ **`video_gen` 在列**（2026-11-21）—— 视频档**没有本地引擎命名空间**
+ * （`videos.rs` 只查云供应商表；内置目录若混进本地 id ⇒ 存得进去、必失败）
+ * ⇒ ⇒ 只并云供应商条目。
+ */
 export const CLOUD_ONLY_UNION_TIERS: ReadonlySet<string> = new Set([
   'asr',
   'tts',
+  'video_gen',
 ]);
 
 /**
@@ -319,6 +499,13 @@ export function capabilityOptionsByCapability(
 ): Record<string, CapabilityCandidateOption[]> {
   const engineResolved = new Set(info?.engineResolved ?? []);
   const registered = info?.registered ?? {};
+  // ⚠️ **注册面 = engine_resolved ∪ `registered` 的键**（2026-11-21）——
+  // 端脑只为 `REGISTRY_BACKED` 那几档下发键 ⇒ ⇒ 键本身就是「这一档有
+  // 注册表」的声明。旧口径只认 engine_resolved（asr / tts / image_gen）
+  // ⇒ ⇒ embedding / rerank 的候选永远合成不出来 ⇒ ⇒ 海马体两档
+  // 「契约通了、候选没通」（用户原话：「rerank embedding 模型等等都
+  // 无法被选择」）。与移动端 `capabilityOptionsByCapability` 同一口径。
+  const registeredFace = new Set([...engineResolved, ...Object.keys(registered)]);
   const out: Record<string, CapabilityCandidateOption[]> = {};
 
   for (const [cap, list] of Object.entries(catalog ?? {})) {
@@ -326,11 +513,13 @@ export function capabilityOptionsByCapability(
     // 「词表里有」≠「端脑能调」⇒ ⇒ 否则给用户一个必然失败的选项
     // （**存得进去、用不了**）。
     const served = isServedCapability(cap, info);
-    if (!engineResolved.has(cap)) {
+    if (!registeredFace.has(cap)) {
       out[cap] = (list ?? []).map((c) => ({
         id: c.id,
         label: c.label,
         usableNow: served,
+        modelClass: c.modelClass,
+        inputModalities: c.inputModalities ?? [],
       }));
       continue;
     }
@@ -340,6 +529,10 @@ export function capabilityOptionsByCapability(
       id,
       label: labels.get(id) ?? id,
       usableNow: served,
+      // ⚠️ **已注册的那个 id** ⇒ ⇒ 形态按 **id** 回目录面取（同一个 id 在
+      // 目录面里有一份形态）—— 取不到 ⇒ ⇒ 空（界面退回旧口径）。
+      modelClass: (list ?? []).find((c) => c.id === id)?.modelClass,
+      inputModalities: (list ?? []).find((c) => c.id === id)?.inputModalities ?? [],
     }));
     if (CATALOG_RESOLVED_TIERS.has(cap)) {
       const seen = new Set(options.map((o) => o.id));
@@ -348,22 +541,77 @@ export function capabilityOptionsByCapability(
         // ⚠️ asr/tts 只并**云供应商**条目 —— 内置目录的本地 id 端脑解析
         // 不到（[CLOUD_ONLY_UNION_TIERS]）。image_gen 整档并（原状）。
         if (CLOUD_ONLY_UNION_TIERS.has(cap) && !c.cloud) continue;
-        options.push({ id: c.id, label: c.label, usableNow: served });
+        options.push({
+          id: c.id,
+          label: c.label,
+          usableNow: served,
+          modelClass: c.modelClass,
+          inputModalities: c.inputModalities ?? [],
+        });
       }
     }
     out[cap] = options;
   }
 
-  // ⚠️ **按引擎 id 解析、但目录面里没有这一档** ⇒ ⇒ 也要列出来（已注册的
+  // ⚠️ **翻译那一档：候选＝对话模型那批**（显式映射，与移动端逐字同源）——
+  // 翻译模型**就是一枚对话模型**（颞叶是拿它打 `/v1/chat/completions` 的）
+  // ⇒ ⇒ 候选必须取**目录面里 `llm` 那一档**（对话模型那批）⇒ ⇒ 这是
+  // **说得出理由**的映射，不是「找不到就随便塞」。
+  //
+  // ⚠️ **端脑自己没有翻译端点** —— 服务它的是**颞叶进程** ⇒ ⇒ 端脑的
+  // `served` 里有它（2026-11-22）⇒ ⇒ 候选**可用**（不许标成「此刻用不了」
+  // ⇒ ⇒ 那会让用户以为翻译模型选不了＝失败长得像成功）。
+  const chatCandidates = catalog?.llm ?? [];
+  out.translation = (chatCandidates ?? []).map((c) => ({
+    id: c.id,
+    label: c.label,
+    usableNow: isServedCapability('translation', info),
+    modelClass: c.modelClass,
+    inputModalities: c.inputModalities ?? [],
+  }));
+
+  // ⚠️ **注册面档、但目录面里没有这一档** ⇒ ⇒ 也要列出来（已注册的
   // id 是唯一真相 ⇒ ⇒ 它可能压根不在供应商目录里，比如部署注册的自建 id）。
-  for (const cap of engineResolved) {
+  for (const cap of registeredFace) {
     if (out[cap]) continue;
     const ids = registered[cap] ?? [];
     if (ids.length === 0) continue;
-    out[cap] = ids.map((id) => ({ id, label: id, usableNow: isServedCapability(cap, info) }));
+    out[cap] = ids.map((id) => ({
+      id,
+      label: id,
+      usableNow: isServedCapability(cap, info),
+      // ⚠️ **同一个 id 在目录面里有一份形态/模态** ⇒ ⇒ 取不到 ⇒ ⇒ 空
+      // （界面退回旧口径）⇒ ⇒ 不许这里自己再推一遍（推两遍 ⇒ ⇒ 必漂）。
+      modelClass: (catalog?.[cap] ?? []).find((c) => c.id === id)?.modelClass,
+      inputModalities: (catalog?.[cap] ?? []).find((c) => c.id === id)?.inputModalities ?? [],
+    }));
   }
 
   return out;
+}
+
+/**
+ * **这一条候选「能不能看图」** —— 枕叶那一档的候选口径。
+ *
+ * ⚠️ **判据的顺序**（2026-11-23）：**形态**（端脑算的，单一真源在 synapse）
+ * → ⇒ **模态**（旧端脑没给形态时）→ ⇒ **能力档**（再旧一档的端脑）。
+ *
+ * ⚠️ **为什么不能只看能力档**（用户原话）：官方文档里逐字写着全模态的那
+ * 一族（MiMo v2.6 / Gemini / Qwen-Omni …）能力档**全是 `llm`** ⇒ ⇒ 只看
+ * 能力档 ⇒ ⇒ 它们全被当纯文本模型 ⇒ ⇒ 用户传图直接 400。
+ *
+ * ⚠️ **与移动端 `chatCategoryOf` 同一口径**（两端纯模块同源）。
+ */
+export function isVisionCapableOption(option: {
+  modelClass?: string;
+  inputModalities?: string[];
+}): boolean {
+  const shape = (option?.modelClass ?? '').trim().toLowerCase();
+  if (shape === 'vlm' || shape === 'vslm') return true;
+  if (shape === 'llm' || shape === 'slm') return false;
+  // ⚠️ **形态不知道 ⇒ 看模态**（旧端脑）。
+  const modalities = option?.inputModalities ?? [];
+  return modalities.some((m) => m === 'image' || m === 'video');
 }
 
 /**
@@ -385,6 +633,10 @@ export function unusableCapabilityDefaults(
 ): { capability: string; modelId: string }[] {
   const engineResolved = new Set(info?.engineResolved ?? []);
   const registered = info?.registered ?? {};
+  // ⚠️ **注册面 = engine_resolved ∪ `registered` 的键**（与
+  // [capabilityOptionsByCapability] 同一口径，2026-11-21）——
+  // embedding / rerank 配了个注册表里没有的 id 同样用不了，必须报得出来。
+  const registeredFace = new Set([...engineResolved, ...Object.keys(registered)]);
   const out: { capability: string; modelId: string }[] = [];
   for (const [cap, modelId] of Object.entries(defaults ?? {})) {
     const id = (modelId ?? '').trim();
@@ -395,7 +647,7 @@ export function unusableCapabilityDefaults(
       out.push({ capability: cap, modelId: id });
       continue;
     }
-    if (!engineResolved.has(cap)) continue;
+    if (!registeredFace.has(cap)) continue;
     const ids = registered[cap] ?? [];
     if (ids.includes(id)) continue;
     if (

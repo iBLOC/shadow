@@ -4,15 +4,33 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/audio_ws_service.dart';
 import '../services/video_frame_collector.dart';
 import '../services/prefrontal_client.dart';
+import '../services/visual_snapshot_pusher.dart';
+import '../l10n/current_l10n.dart';
+import 'telencephalon_provider.dart';
 
 enum ConversationMode { message, conversation }
 
+/// **长对话的阶段**。
+///
+/// ⚠️ **今天它说的是「这一轮还在飞没」**（`processing` ＝ 转写 → 生成 →
+/// 朗读还没走完）⇒ ⇒ 「录音中」那一格**不靠它** ⇒ ⇒ 那一格的真相在
+/// `ChatState.isRecordingAudio`（麦克风开没开）⇒ ⇒ 两件事各有一个真源
+/// ⇒ ⇒ 不许一份事实写两处。
+///
+/// ⚠️ `listening` / `recording` / `speaking` 三个值目前**没有活写者**
+/// ⇒ ⇒ 它们是给那条**死掉的 WS 音频腿**留的位置（端脑侧压根没有
+/// `/api/sessions/{id}/audio` 那条路由）⇒ ⇒ 留着不碍事，但**不许**拿它们
+/// 当「界面现在是什么态」的判据。
 enum VoiceState { idle, listening, recording, processing, speaking }
 
 enum VideoState { off, on, streaming }
 
 class ConversationState {
   final ConversationMode mode;
+  /// **长对话这一轮还在飞没**（`processing`）—— 长对话的阶段面。
+  ///
+  /// ⚠️ 「录音中」**不在这里** ⇒ ⇒ 那一格的真相是 `ChatState.isRecordingAudio`
+  /// ⇒ ⇒ 「麦克风开着」与「这一轮在飞」是**两件事**，各有一个真源。
   final VoiceState voiceState;
   final VideoState videoState;
   final bool isMirrored;
@@ -51,6 +69,12 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
   AudioWsService? _audioService;
   final VideoFrameCollector _videoCollector;
   final PrefrontalClient _prefrontalClient;
+  /// **宿主推帧那一半**（2026-11-18 这一刀）：视频在出流时，把**最新一帧**
+  /// 推进端脑的快照槽 ⇒ ⇒ 「摄像头**现在**看到了什么」那一档才有帧可问。
+  ///
+  /// ⚠️ **可注入**（同采集器那一路的规矩）⇒ ⇒ 单测能塞一个假的进来 ⇒ ⇒
+  /// 不用真的连相机、也不用真的打端脑。
+  final VisualSnapshotPusher? _snapshotPusher;
   String? _sessionId;
   final String? _baseUrl;
 
@@ -66,12 +90,19 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
     String? baseUrl,
     VideoFrameCollector? videoCollector,
     PrefrontalClient? prefrontalClient,
-  }) : _sessionId = sessionId,
-       _baseUrl = baseUrl,
-       _videoCollector = videoCollector ?? VideoFrameCollector(),
-       _prefrontalClient =
-           prefrontalClient ?? PrefrontalClient(baseUrl: baseUrl),
-       super(const ConversationState());
+    VisualSnapshotPusher? snapshotPusher,
+  })  : _sessionId = sessionId,
+        _baseUrl = baseUrl,
+        _videoCollector = videoCollector ?? VideoFrameCollector(),
+        _prefrontalClient =
+            prefrontalClient ?? PrefrontalClient(baseUrl: baseUrl),
+        // ⚠️ **这条 lint（prefer_initializing_formals）在私有字段上没法用**
+        // ⇒ ⇒ initializing formal 会把参数名变成 `_snapshotPusher`
+        // ⇒ ⇒ **外部调不了那个名字**（私有命名参数）⇒ ⇒ 只能走公开名
+        // ⇒ ⇒ 这条 info 是**故意留着**的。
+        // ignore: prefer_initializing_formals
+        _snapshotPusher = snapshotPusher,
+        super(const ConversationState());
 
   Future<String?> _createSession() async {
     try {
@@ -129,12 +160,17 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
         state = state.copyWith(voiceState: VoiceState.speaking);
         if (state.videoState == VideoState.on) {
           await _videoCollector.startCapturing();
+          // ⚠️ **推帧器不在这儿启**（2026-11-18 这一刀改的）—— 它跟着
+          // 「**视频开没开**」走（见 `toggleCamera`）⇒ ⇒ 因为**文字聊天**
+          // 里也能问「摄像头现在看到了什么」⇒ ⇒ 那条路上**没有 VAD** ⇒ ⇒
+          // 只在出流时推 ⇒ ⇒ 文字路径上端脑的槽**永远是空的**。
           state = state.copyWith(videoState: VideoState.streaming);
         }
       } else if (vadState == 'idle') {
         state = state.copyWith(voiceState: VoiceState.idle);
         if (state.videoState == VideoState.streaming) {
           await _videoCollector.stopCapturing();
+          // ⚠️ **推帧器不在这儿停**（同上）—— 它跟着「视频开没开」走。
           state = state.copyWith(videoState: VideoState.on);
         }
       }
@@ -147,6 +183,27 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
     });
 
     return await _audioService!.connect();
+  }
+
+  /// **长对话这一轮**的编号 —— 判「回来的那一轮还是不是这一轮」用。
+  int _voiceTurn = 0;
+
+  /// **开一轮**（录完 → 转写 → 生成 → 朗读）⇒ ⇒ 返回这一轮的号。
+  ///
+  /// ⚠️ **为什么要有这个号**：用户在朗读途中点麦克风（**打断**）⇒ ⇒ 上一轮
+  /// 的 await 会在这一刻回来 ⇒ ⇒ 它若无条件写「空闲」⇒ ⇒ 就会把**正在录的
+  /// 那一轮**盖成空闲 ⇒ ⇒ 界面说「空闲」而麦克风开着 ⇒ ⇒ 失败长得像成功。
+  /// ⇒ ⇒ 回来的那一轮**号对不上** ⇒ ⇒ 不许盖。
+  int beginVoiceTurn() {
+    _voiceTurn++;
+    state = state.copyWith(voiceState: VoiceState.processing);
+    return _voiceTurn;
+  }
+
+  /// **收一轮** ⇒ ⇒ 只有「回来的还是这一轮」才回到空闲。
+  void endVoiceTurn(int token) {
+    if (token != _voiceTurn) return;
+    state = state.copyWith(voiceState: VoiceState.idle);
   }
 
   /// **进对话态** —— 按住说话的那一格。
@@ -168,7 +225,12 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
       await _videoCollector.initialize();
     }
 
-    state = state.copyWith(mode: ConversationMode.conversation);
+    state = state.copyWith(
+      mode: ConversationMode.conversation,
+      // ⚠️ **进长对话 ⇒ 阶段归零** —— 上一轮要是还在飞（用户退出又进来），
+      // 那一轮的收尾会把这一格盖掉 ⇒ ⇒ 进形态时先把「没有轮次在飞」说清楚。
+      voiceState: VoiceState.idle,
+    );
   }
 
   void sendAudioData(Uint8List audioData) {
@@ -186,24 +248,55 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
     if (state.mode == ConversationMode.conversation &&
         state.videoState == VideoState.streaming) {
       await _videoCollector.stopCapturing();
+      _snapshotPusher?.stop();
     }
     state = state.copyWith(
       mode: ConversationMode.message,
       videoState: VideoState.off,
+      // ⚠️ **退出长对话 ⇒ 阶段也归零** ⇒ ⇒ 下一轮从「空闲」起。
+      voiceState: VoiceState.idle,
     );
   }
 
   Future<void> toggleCamera() async {
     if (state.videoState == VideoState.off) {
-      final ok = await _videoCollector.initialize();
-      if (ok) {
+      // ⚠️ **分档**（2026-11-18 这一刀）：以前只回 bool ⇒ ⇒ 「权限被拒」
+      // 与「没摄像头」与「初始化失败」**长得一模一样** ⇒ ⇒ 用户不知道
+      // 该去授权还是换设备 ⇒ ⇒ 现在**各有各的一档 ＋ 各自的真话**。
+      final VideoCollectorOpenStatus status =
+          await _videoCollector.openFront(holder: CameraHolder.chat);
+      if (status == VideoCollectorOpenStatus.ok) {
+        // ⚠️⚠️ **视频一开就推帧**（这一刀改的关键一处）—— 推帧器跟着
+        // 「**视频开没开**」走，**不跟 VAD 出流走** ⇒ ⇒ 因为**文字聊天**
+        // 里也能问「摄像头**现在**看到了什么」⇒ ⇒ 那条路上**没有 VAD**
+        // ⇒ ⇒ 只在出流时推 ⇒ ⇒ 端脑的槽**永远是空的** ⇒ ⇒ 视觉问答
+        // 在文字路径上仍然答不了。
+        _snapshotPusher?.start();
         state = state.copyWith(
           videoState: VideoState.on,
           isMirrored: _videoCollector.isMirrored,
+          errorMessage: null,
         );
+        return;
       }
+      final l10n = currentL10n();
+      final String why = switch (status) {
+        VideoCollectorOpenStatus.permissionDenied => l10n.cameraPermissionDenied,
+        VideoCollectorOpenStatus.noCamera => l10n.cameraUnavailable,
+        VideoCollectorOpenStatus.ok => '',
+        // ⚠️ **要的那颗镜头这台设备没有** ⇒ ⇒ 复用「相机不可用」那一句
+        // ⇒ ⇒ 不新增 l10n 键（仓里那三个键已经够说这句话）。
+        VideoCollectorOpenStatus.noRequestedLens => l10n.cameraUnavailable,
+        // ⚠️ **相机正被监控那一档占着**（手机上相机独占 ⇒ ⇒ 不能并存）
+        // ⇒ ⇒ 复用「相机不可用」那一句（**不新增 l10n 键**）
+        // ⇒ ⇒ ⚠️ **欠一格文案**：「为什么不可用」今天没说出来。
+        VideoCollectorOpenStatus.cameraBusy => l10n.cameraUnavailable,
+        VideoCollectorOpenStatus.failed => l10n.cameraOpenFailed,
+      };
+      state = state.copyWith(errorMessage: why);
     } else {
       await _videoCollector.stopCapturing();
+      _snapshotPusher?.stop();
       state = state.copyWith(videoState: VideoState.off);
     }
   }
@@ -213,6 +306,31 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
 
     await _videoCollector.switchCamera();
     state = state.copyWith(isMirrored: _videoCollector.isMirrored);
+  }
+
+  /// **相机被监控那一档顶掉了**（后摄优先 ⇒ ⇒ 聊天这一路的镜头被换走）。
+  ///
+  /// ⚠️ **界面必须跟着变** —— 否则预览还**按前置**在画 ⇒ ⇒ 用户看着像没变
+  /// ⇒ ⇒ 而实际上镜头已经对着车后 ⇒ ⇒ **失败长得像成功**。
+  void onCameraDisplaced() {
+    if (state.videoState == VideoState.off) return;
+    state = state.copyWith(isMirrored: _videoCollector.isMirrored);
+  }
+
+  /// **把前置要回来**（监控那一档放手了 ⇒ ⇒ 聊天这一路若还开着视频 ⇒ ⇒ 还原）。
+  ///
+  /// ⚠️ **只在「聊天那一路还开着视频」时才还原** ⇒ ⇒ 否则会把一个用户
+  /// **已经关掉**的相机又打开（⇒ ⇒ 白耗电 ＋ 界面状态对不上）。
+  ///
+  /// ⚠️ **相机独占** ⇒ ⇒ 监控那一档放手之后这里才**抢得回来**
+  /// ⇒ ⇒ 抢不回来 ⇒ ⇒ cameraBusy ⇒ ⇒ 界面**说真话**（不许静默）。
+  Future<void> restoreCameraIfNeeded() async {
+    if (state.videoState != VideoState.on) return;
+    final VideoCollectorOpenStatus status =
+        await _videoCollector.openFront(holder: CameraHolder.chat);
+    if (status == VideoCollectorOpenStatus.ok) {
+      state = state.copyWith(isMirrored: _videoCollector.isMirrored);
+    }
   }
 
   bool get hasCamera =>
@@ -243,7 +361,20 @@ final videoCollectorProvider = Provider<VideoFrameCollector>((ref) {
 
 final conversationModeProvider =
     StateNotifierProvider<ConversationModeNotifier, ConversationState>((ref) {
+      // ⚠️ **推帧器**（2026-11-18 这一刀）—— 宿主把**最新一帧**推进端脑的
+      // 快照槽 ⇒ ⇒ 视觉问答那一档才有帧可问。
+      //
+      // ⚠️ **端脑那个 client**（不是 prefrontal 那个）⇒ ⇒ 因为那个面在
+      // **端脑**上，而且是 **admin 门**（端脑 client 才带 `X-Admin-Token`）。
+      final telencephalonClient = ref.watch(telencephalonClientProvider);
+      final collector = ref.watch(videoCollectorProvider);
+      final pusher = VisualSnapshotPusher(
+        grabFrame: () => grabFrameBytesFrom(collector.controller),
+        post: telencephalonClient.pushVisualSnapshot,
+      );
+      ref.onDispose(() => pusher.dispose());
       return ConversationModeNotifier(
-        videoCollector: ref.watch(videoCollectorProvider),
+        videoCollector: collector,
+        snapshotPusher: pusher,
       );
     });

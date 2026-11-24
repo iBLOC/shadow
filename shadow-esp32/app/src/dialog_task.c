@@ -49,6 +49,7 @@
 #include <shadow_esp32/ws_client.h>
 #include <shadow_esp32/audio.h>
 #include <shadow_esp32/audio_pipeline.h>
+#include <shadow_esp32/vad.h>
 #include <shadow_esp32/srtp.h>
 #include <shadow_esp32/dtls.h>
 #include <shadow_esp32/ice.h>
@@ -383,6 +384,15 @@ static void dialog_task_fn(void *p1, void *p2, void *p3)
     struct shadow_opus_encoder *enc = shadow_opus_encoder_open();
     struct shadow_opus_decoder *dec = shadow_opus_decoder_open();
 
+    /* ── 端点判定（**客户端** VAD）─────────────────────────────────
+     * ⚠️ **大脑是通用 AG-UI 服务** ⇒ ⇒ 它不认识「麦克风」⇒ ⇒ 音频流、端点
+     * 判定**都在设备端** ⇒ ⇒ 端脑**零改动**（这一族不做任何服务端 VAD）。
+     *
+     * ⚠️ 这一份是**纯 C**（不依赖 Zephyr）⇒ ⇒ 判定逻辑在开发机上被
+     * app/tests/vad_host_test.c 直接测（读数在那份判据里）。 */
+    struct shadow_vad vad;
+    shadow_vad_init(&vad, NULL);
+
     if (send_srtp == NULL || recv_srtp == NULL ||
         enc == NULL || dec == NULL) {
         LOG_ERR("codec/srtp init failed");
@@ -404,19 +414,37 @@ static void dialog_task_fn(void *p1, void *p2, void *p3)
         /* --- SEND: mic → opus → SRTP → UDP --- */
         int rc_pcm = shadow_audio_pipeline_read_pcm(pcm_in);
         if (rc_pcm == 0) {
-            int n_opus = shadow_opus_encoder_encode(enc, pcm_in,
-                                                     opus_buf,
-                                                     sizeof(opus_buf));
-            if (n_opus > 0) {
-                int n_srtp = shadow_srtp_protect(send_srtp,
-                                                   srtp_buf,
-                                                   sizeof(srtp_buf),
-                                                   opus_buf,
-                                                   (size_t)n_opus);
-                if (n_srtp > 0) {
-                    zsock_sendto(media_fd, srtp_buf, (size_t)n_srtp, 0,
-                                 (struct sockaddr *)&remote_addr,
-                                 sizeof(remote_addr));
+            /* --- 端点判定（设备端）--- */
+            enum shadow_vad_event vad_ev =
+                shadow_vad_push_frame(&vad, pcm_in, SHADOW_OPUS_FRAME_SAMPLES,
+                                      SHADOW_AUDIO_FRAME_MS);
+            if (vad_ev == SHADOW_VAD_EVENT_SPEECH_START) {
+                LOG_INF("vad: 开口（说话开始）");
+            } else if (vad_ev == SHADOW_VAD_EVENT_SPEECH_END) {
+                LOG_INF("vad: 端点（这一段说完了 ⇒ 该交出去了）");
+            }
+
+            /* ⚠️ **只在说话时上行** —— 静默帧**不发** ⇒ ⇒ 一是省带宽，
+             * 二是给端脑**干净的回合边界**（端点之后那一段安静不会混进
+             * 下一句）。
+             *
+             * ⚠️ 注意：hangover（说完之后的 800 ms 尾音）**仍在**说话态里
+             * ⇒ ⇒ 尾音**不会被切掉** ⇒ ⇒ 那是最容易把字切掉的地方。 */
+            if (shadow_vad_is_speaking(&vad)) {
+                int n_opus = shadow_opus_encoder_encode(enc, pcm_in,
+                                                         opus_buf,
+                                                         sizeof(opus_buf));
+                if (n_opus > 0) {
+                    int n_srtp = shadow_srtp_protect(send_srtp,
+                                                       srtp_buf,
+                                                       sizeof(srtp_buf),
+                                                       opus_buf,
+                                                       (size_t)n_opus);
+                    if (n_srtp > 0) {
+                        zsock_sendto(media_fd, srtp_buf, (size_t)n_srtp, 0,
+                                     (struct sockaddr *)&remote_addr,
+                                     sizeof(remote_addr));
+                    }
                 }
             }
         }

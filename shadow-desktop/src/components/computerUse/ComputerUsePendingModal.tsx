@@ -14,6 +14,11 @@
 // elevate this to a session-level consent instead of per-action.
 
 import { useTranslation } from 'react-i18next'
+// ⚠️ **契约类型用 i18next 自己的 `TOptions`** —— i18next 27 起，`t` 的类型
+// 是**重载＋泛型**的（`TFunction`），返回类型也不再是纯 `string`
+// ⇒ ⇒ **自己声明一个 `(key, opts?) => string` 去接它，接不住**（TS2345）。
+// ⇒ ⇒ 契约直接用上游的 `TOptions`（options **必填**）。
+import type { TOptions } from 'i18next'
 import { MousePointer, Keyboard, AlertTriangle } from 'lucide-react'
 import {
   Dialog,
@@ -40,7 +45,7 @@ export interface ComputerUsePendingModalProps {
 
 function actionLabel(
   action: ComputerUseAction,
-  t: (key: string, opts?: Record<string, unknown>) => string,
+  t: (key: string, opts: TOptions) => string,
 ): { icon: 'mouse' | 'keyboard'; label: string } {
   switch (action.kind) {
     case 'mouse_click':
@@ -49,7 +54,10 @@ function actionLabel(
         label: t('conversation.computerUsePending.actionMouseClick', {
           x: action.x,
           y: action.y,
-          button: t(`conversation.computerUsePending.${action.button}`),
+          // ⚠️ **补 `{}`** —— 契约的 options 现在**必填**（对齐 i18next 27 的
+          // `TOptions` 形状）⇒ ⇒ 而 `t(key, {})` 与 `t(key)` 在实测里**逐字同果**
+          // （键不存在时都返回键本身）⇒ ⇒ 零行为变化。
+          button: t(`conversation.computerUsePending.${action.button}`, {}),
         }),
       }
     case 'mouse_move':

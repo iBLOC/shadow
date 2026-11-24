@@ -38,7 +38,7 @@
       "group": "converse",
       "labelKey": "surface.chat",
       "icon": "chat",
-      "desktop": { "route": "/conversation", "nav": true },
+      "desktop": { "route": "/conversation", "nav": true, "alsoRoutes": ["/voice"] },
       "mobile": { "route": "/", "nav": true }
     },
     {
@@ -54,7 +54,7 @@
       "group": "converse",
       "labelKey": "surface.voice",
       "icon": "mic",
-      "desktop": { "route": "/voice", "nav": false, "mode": true },
+      "desktop": { "route": "/voice", "nav": false, "mode": true, "_note": "2026-11-23：**独立语音页删了**（src/pages/VoicePage.tsx）—— 那一页**整个**挂在 companionModeStore 上 ⇒ ⇒ 走 WebRTC 的 /api/sessions/{id}/ws ⇒ ⇒ **端脑没有这条路由**（端脑只有 /api/sessions 与 /api/sessions/{id}/messages 那些请求-应答路由）⇒ ⇒ **死的** ⇒ ⇒ ⇒ 语音**能力**没删，删的是那个**另起一间的旧页面** ⇒ ⇒ `/voice` 现在**就是对话页的长对话态**（深链进来直接是长对话）⇒ ⇒ ⇒ 与移动端 2026-11-16 同款（那一刀删的是不记记忆的 VoiceConversationScreen）。⚠️ **端脑那条 WebRTC 路由还在**（/api/webrtc/{modality}/sessions/{id}/ws）⇒ ⇒ **ESP32 固件今天还在用它** ⇒ ⇒ **这一刀只拆客户端那一半** ⇒ ⇒ 端脑零改动。" },
       "mobile": { "route": "/voice", "nav": false, "mode": true }
     },
     {
@@ -110,6 +110,14 @@
       "icon": "board",
       "desktop": { "route": "/tasks", "aliases": ["/"], "nav": true },
       "mobile": { "route": "/tasks", "nav": true }
+    },
+    {
+      "id": "ontology",
+      "group": "capability",
+      "labelKey": "surface.ontology",
+      "icon": "psychology",
+      "desktop": { "route": "/ontology", "nav": true },
+      "mobile": { "route": "/ontology", "nav": false, "secondary": true }
     },
     {
       "id": "group",
@@ -214,7 +222,36 @@
       "labelKey": "surface.resources",
       "icon": "file",
       "desktop": { "route": "/resources", "nav": true },
-      "mobile": { "route": null, "nav": false, "_endSideExclusive": "资源管理这一刀只做桌面端（2026-11-17）—— 海马体的文档面（/api/documents/*）是**两端共用**的，但移动端的入口与页面还没做 ⇒ ⇒ 桌面端先把「文件/产物」这一格立起来。⚠️ 桌面端专属 ≠ 能力专属：移动端接上同一个端点就能用。"}
+      "mobile": {
+        "route": "/library",
+        "nav": false,
+        "secondary": true,
+        "_note": "2026-11-22：移动端**资料库页已经做完**（lib/screens/library_screen.dart，读海马体文档面的产物档）⇒ ⇒ 它以前**没登记进清单**（路由漂移告警）⇒ ⇒ 现在登记 ⇒ ⇒ 它是「记忆」tab 里的**第一块**（/memory 的上方 tabs）⇒ ⇒ 独立路由 /library 留着（旧 deep link）"
+      }
+    },
+    {
+      "id": "memory-graph",
+      "group": "capability",
+      "labelKey": "surface.memoryGraph",
+      "icon": "database",
+      "desktop": { "route": null, "nav": false, "_endSideExclusive": "本体图谱（以「影自己」为中心的关系图）目前**只有移动端**有 —— 它是「记忆」tab 的第二块" },
+      "mobile": {
+        "route": null,
+        "nav": false,
+        "_embeddedIn": "「记忆」tab 的**第二块**（/memory 的上方 tabs）⇒ ⇒ **不是独立路由** ⇒ ⇒ 读端脑代理的海马体图谱面（GET /api/telencephalon/hippocampus/graph，中心节点缺省＝影自己）"
+      }
+    },
+    {
+      "id": "workflow-experience",
+      "group": "work",
+      "labelKey": "surface.workflowExperience",
+      "icon": "workflow",
+      "desktop": { "route": null, "nav": false, "_endSideExclusive": "工作流经验（成功/失败）目前**只有移动端**有 —— 它是「记忆」tab 的第三块" },
+      "mobile": {
+        "route": null,
+        "nav": false,
+        "_embeddedIn": "「记忆」tab 的**第三块**（/memory 的上方 tabs）⇒ ⇒ 读端脑的执行轨迹面（GET /api/flows/traces，ADK2.0 的 attempt→learn 那一圈）⇒ ⇒ **成功/失败按质量分分档**（成功 ≥ 0.5 ／ 失败 ≤ 0.3 ／ 没有分＝未知）"
+      }
     },
     {
       "id": "prompt-settings",
@@ -291,14 +328,6 @@
       "mobile": { "route": null, "nav": false, "_endSideExclusive": "追踪是开发者/运维面，桌面端专属" }
     },
     {
-      "id": "resonance",
-      "group": "ops",
-      "labelKey": "surface.resonance",
-      "icon": "cloud",
-      "desktop": { "route": "/resonance", "nav": false },
-      "mobile": { "route": "/resonance", "nav": false }
-    },
-    {
       "id": "telencephalon",
       "group": "ops",
       "labelKey": "surface.telencephalon",
@@ -312,7 +341,7 @@
       "labelKey": "surface.settings",
       "icon": "settings",
       "desktop": { "route": "/settings", "nav": false },
-      "mobile": { "route": "/settings", "nav": true }
+      "mobile": { "route": "/settings", "nav": false, "_note": "2026-11-22：设置**不再是底 tab** ⇒ ⇒ 它的内容并进「能力」tab（能力页 ＝ 能力 ＋ 设置）⇒ ⇒ 路由留着，从能力页进" }
     },
     {
       "id": "identity",
@@ -360,7 +389,8 @@
             "resources",
             "flows",
             "prompt-settings",
-            "workflow-studio"
+            "workflow-studio",
+            "ontology"
           ]
         },
         {
@@ -374,21 +404,22 @@
             "trace",
             "logs",
             "discovery",
-            "resonance",
             "telencephalon"
           ]
         }
       ],
       "footer": ["settings"],
-      "conversationModes": ["chat", "voice"]
+      "_conversationModes_note": "桌面端的对话形态清单 —— **唯一真源**（生成器按它产出 nav.g.ts 的 conversationModes，切换器只画这一份）。2026-11-23：**「语音对话」这一格下线了**（用户逐字：「现在的模式不再需要webrtc了吧 都是http了」）⇒ ⇒ 那一格背后是**独立语音页**（VoicePage.tsx）⇒ ⇒ 那一页**整个**挂在 companionModeStore 上 ⇒ ⇒ 走 WebRTC 的 /api/sessions/{id}/ws ⇒ ⇒ **端脑没有这条路由** ⇒ ⇒ **死的** ⇒ ⇒ ⇒ 形态清单**只剩「对话」一格** ⇒ ⇒ 切换条**整条不画**（清单只剩一格 ⇒ ⇒ 切换器自己缩成零高）⇒ ⇒ 语音的**唯一入口**是对话页里那枚**电话图标**（它现在是**长对话模式**的开关）⇒ ⇒ **能力条目 voice 与 /voice 路由留档**（深链仍进同一个对话页 ⇒ ⇒ 进去就是长对话态）⇒ ⇒ 恢复形态条＝把 id voice 加回这一份 ＋ 重跑 node scripts/gen_nav.mjs。⚠️ /voice **不在**这一份里 ⇒ ⇒ 侧栏高亮靠 chat 项的 alsoRoutes 兜住（否则从深链进来时「对话」那一格**不亮** ⇒ ⇒ 用户不知道自己站在哪）。",
+      "conversationModes": ["chat"]
     },
     "mobile": {
+      "_tabs_note": "2026-11-22：**四个 tab ＝ 对话 / 任务 / 记忆 / 能力**（用户逐字：「四个tab分别为 对话（A2UI渲染AGUI传输） 任务（智能体待处理的任务） 记忆（包含资料库…） 能力（…）」）⇒ ⇒ 「我」这个 tab **退场** ⇒ ⇒ 设置的内容并进「能力」tab（能力页 ＝ 能力 ＋ 设置）⇒ ⇒ 「记忆」是**容器**（三块内容 ＋ 上方 tabs：资料库／本体图谱／任务经验）⇒ ⇒ 容器 tab 的图标由这一份给（icon 字段）—— 原来容器 tab 一律 sparkles ⇒ ⇒ 两个容器 tab 会撞图标。",
       "tabs": [
         {
           "id": "chat",
           "labelKey": "nav.tab.chat",
           "capability": "chat",
-          "alsoRoutes": ["/conversations"]
+          "alsoRoutes": ["/conversations", "/voice"]
         },
         {
           "id": "tasks",
@@ -396,32 +427,39 @@
           "capability": "tasks"
         },
         {
+          "id": "memory",
+          "labelKey": "nav.tab.memory",
+          "container": "/memory",
+          "icon": "database"
+        },
+        {
           "id": "capability",
           "labelKey": "nav.tab.capability",
           "container": "/manage",
           "alsoRoutes": ["/flows"]
-        },
-        {
-          "id": "me",
-          "labelKey": "nav.tab.me",
-          "capability": "settings"
         }
       ],
-      "_conversationModes_note": "移动端的对话形态清单 —— **唯一真源**（生成器按它产出 nav.g.dart 的 conversationModes，切换器只画这一份）。2026-11-16：直播 / 客服两格**入口已隐藏**（用户诉求逐字：「直播和智能客服页面先隐藏」）⇒ ⇒ 从这一份里去掉 ⇒ ⇒ 它们的页面与路由仍在代码里（留档）⇒ ⇒ 恢复＝把两个 id 加回这一份 ＋ 重跑 node scripts/gen_nav.mjs。",
-      "conversationModes": ["chat", "voice"]
+      "_conversationModes_note": "移动端的对话形态清单 —— **唯一真源**（生成器按它产出 nav.g.dart 的 conversationModes，切换器只画这一份）。2026-11-16：直播 / 客服两格**入口已隐藏**（用户诉求逐字：「直播和智能客服页面先隐藏」）⇒ ⇒ 从这一份里去掉 ⇒ ⇒ 它们的页面与路由仍在代码里（留档）⇒ ⇒ 恢复＝把两个 id 加回这一份 ＋ 重跑 node scripts/gen_nav.mjs。2026-11-23：**「语音对话」这一格也下线了**（用户逐字：「语音对话和上面的电话图标只保留电话图标」）⇒ ⇒ 这一份**只剩「对话」一格** ⇒ ⇒ 形态切换条**整条不画**（清单只剩一格 ⇒ ⇒ 切换器自己缩成零高）⇒ ⇒ 语音的**唯一入口**是 AppBar 那枚**电话图标**（它现在是**长对话模式**的开关）⇒ ⇒ **能力条目 voice 与 /voice 路由留档**（深链仍进同一个对话页 ⇒ ⇒ 进去就是长对话态）⇒ ⇒ 恢复形态条＝把 id voice 加回这一份 ＋ 重跑 node scripts/gen_nav.mjs。⚠️ /voice **不在**这一份里 ⇒ ⇒ 底 tab 的高亮靠 chat tab 的 alsoRoutes 兜住（否则从深链进来时「对话」那一格**不亮** ⇒ ⇒ 用户不知道自己站在哪）。",
+      "conversationModes": ["chat"]
     }
   },
 
   "_containers": {
     "_note": "容器路由不是能力本身 —— 它们把一组能力聚合到一个入口。",
     "mobile": [
-      { "route": "/manage", "labelKey": "surface.manage", "holds": ["agents", "models", "providers", "mcp", "skills", "memory", "flows"] }
+      { "route": "/manage", "labelKey": "surface.manage", "holds": ["agents", "models", "providers", "mcp", "skills", "memory", "flows"] },
+      {
+        "route": "/memory",
+        "labelKey": "nav.tab.memory",
+        "holds": ["resources", "memory-graph", "workflow-experience"],
+        "_note": "「记忆」容器（2026-11-22）—— 三块内容 ＋ **上方 tabs** 切换：① 资料库（resources，海马体文档面的产物档）② 本体图谱（memory-graph，端脑代理的海马体图谱，中心节点缺省＝**影自己**）③ 任务执行经验（workflow-experience，ADK2.0 的成功/失败工作流经验）"
+      }
     ]
   },
 
   "_legacyRoutes": {
     "_note": "兼容旧 deep link 的重定向，不是能力入口。桌面端暂无。",
-    "mobile": ["/agents", "/models", "/providers", "/mcp", "/skills", "/memory"]
+    "mobile": ["/agents", "/models", "/providers", "/mcp", "/skills"]
   },
 
   "_runtime": {

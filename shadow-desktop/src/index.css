@@ -7,11 +7,24 @@
  *   2. 把「表现层规则」（玻璃、光源）挂上去
  * ============================================================ */
 
+/* ⚠️⚠️ **v4：入口三件套** —— ① `source(none)` 关掉「自动探测全树」
+   （v3 靠 `content` 白名单；v4 默认扫全树 ⇒ ⇒ 那会把 tests/ scripts/ e2e-tests/
+   里的类名也扫进来 ⇒ ⇒ CSS 胖一截）；② `@config` 把**现有**的 JS 配置
+   （主题／插件）接回来；③ `@custom-variant dark` 把 class 暗色变体补上
+   （v4 的 JS 配置**不认** `darkMode`）。
+
+   ⚠️ **扫描面必须与 v3 的 `content` 逐字同构** ⇒ ⇒ 下面那两条 `@source`
+   就是 v3 两条 glob 的逐字搬运（**判决性**验证过：只存在于 tests/ 的标记类
+   **不进产物**，而 src/ 里的真类**进**）。 */
+@import 'tailwindcss' source(none);
 @import './styles/tokens.css';
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@config '../tailwind.config.ts';
+@custom-variant dark (&:is(.dark *));
+@plugin 'tailwindcss-animate';
+
+@source './index.html';
+@source './src/**/*.{js,ts,jsx,tsx}';
 
 @layer base {
   * {

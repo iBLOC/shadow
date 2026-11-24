@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { Outlet, NavLink } from 'react-router-dom';
+import { Outlet, NavLink, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight } from 'lucide-react';
 import { ShadowMark } from './brand/ShadowMark';
-import { useResonanceStore } from '../stores/resonanceStore';
 import { useTelencephalonStore } from '../stores/telencephalonStore';
 import { desktopNav, type NavItem, type NavSection } from '../navigation/nav.g';
 import { cn } from '../lib/utils';
@@ -17,7 +16,6 @@ import { cn } from '../lib/utils';
  */
 export function Layout() {
   const { t } = useTranslation();
-  const { pendingTasks } = useResonanceStore();
   const telencephalonStatus = useTelencephalonStore((s) => s.status);
 
   /** 可折叠段默认收起 —— 能力与「更多」是低频，不该占常驻位置 */
@@ -68,11 +66,6 @@ export function Layout() {
               section={section}
               expanded={expanded[section.id] === true}
               onToggle={() => toggle(section.id)}
-              badgeFor={(item) =>
-                item.id === 'tasks' && pendingTasks.length > 0
-                  ? pendingTasks.length
-                  : undefined
-              }
             />
           ))}
         </nav>
@@ -113,7 +106,8 @@ function NavSectionView({
   section: NavSection;
   expanded: boolean;
   onToggle: () => void;
-  badgeFor: (item: NavItem) => number | undefined;
+  /** 可选 —— 共鸣任务徽章摘除后目前没有产生徽章的来源（⧼2026-11-20⧽） */
+  badgeFor?: (item: NavItem) => number | undefined;
 }) {
   const { t } = useTranslation();
 
@@ -121,7 +115,7 @@ function NavSectionView({
     return (
       <div className="space-y-0.5">
         {section.items.map((item) => (
-          <NavEntry key={item.id} item={item} badge={badgeFor(item)} />
+          <NavEntry key={item.id} item={item} badge={badgeFor?.(item)} />
         ))}
       </div>
     );
@@ -153,7 +147,7 @@ function NavSectionView({
       {expanded && (
         <div className="mt-1 space-y-0.5">
           {section.items.map((item) => (
-            <NavEntry key={item.id} item={item} badge={badgeFor(item)} />
+            <NavEntry key={item.id} item={item} badge={badgeFor?.(item)} />
           ))}
         </div>
       )}
@@ -164,6 +158,7 @@ function NavSectionView({
 function NavEntry({ item, badge }: { item: NavItem; badge?: number }) {
   const { t } = useTranslation();
   const Icon = item.icon;
+  const location = useLocation();
 
   return (
     <NavLink
@@ -171,7 +166,11 @@ function NavEntry({ item, badge }: { item: NavItem; badge?: number }) {
       className={({ isActive }) =>
         cn(
           'flex items-center gap-3 rounded-md px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-lg:justify-center max-lg:px-3',
-          isActive && 'bg-primary/10 text-foreground',
+          // ⚠️ **深链别名也要亮** —— `/voice` 现在是「对话」那一项的长对话态
+          // ⇒ ⇒ 深链进来侧栏**不亮** ⇒ ⇒ 用户不知道自己站在哪 ⇒ ⇒ ⇒ 与
+          // 移动端**同一句口径**（移动端 chat tab 早就有 alsoRoutes）。
+          (isActive || item.alsoRoutes.includes(location.pathname)) &&
+            'bg-primary/10 text-foreground',
         )
       }
     >

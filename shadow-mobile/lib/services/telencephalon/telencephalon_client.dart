@@ -640,6 +640,36 @@ class FlowMeta {
   );
 }
 
+/// **按名字精确解析 flow 的 id** —— **找不到就抛，绝不兜底到第一条**。
+///
+/// ⚠️ **2026-11-24 真机实测**（旧实现带 `orElse: () => flows.first`）：
+///   列表**非空**但没有同名时 ⇒ ⇒ **静默跑列表第一条** ⇒ ⇒
+///   用户点的是 A、端脑跑的是 B，而界面显示**「运行完成」**、零提示 ⇒ ⇒
+///   **失败长得像成功**（最毒的那副面孔）。
+/// ⇒ ⇒ 这里**精确匹配**（不做子串：`echo_flow` **不是** `device_echo_flow`）。
+/// ⇒ ⇒ 找不到就是找不到 ⇒ ⇒ **抛出来**（至少出声）。
+String resolveFlowIdByName(List<FlowMeta> flows, String name) {
+  for (final f in flows) {
+    if (f.name == name) return f.id;
+  }
+  throw FlowNotFoundException(name);
+}
+
+/// **说人话的失败** —— 界面直接显示这句，**不带** Dart 的内部类名前缀。
+///
+/// ⚠️ 旧文案是 `Run failed: TelencephalonException: flow not found: X`
+///   ⇒ ⇒ **把内部类型甩给用户** ⇒ ⇒ 覆写 `toString` 把它藏起来。
+/// ⚠️ 继承 `TelencephalonException` ⇒ ⇒ 既有的 `isA<TelencephalonException>()`
+///   判据**不破**。
+class FlowNotFoundException extends TelencephalonException {
+  final String flowName;
+  FlowNotFoundException(this.flowName)
+      : super('flow not found: $flowName');
+
+  @override
+  String toString() => 'flow not found: $flowName (it may have been deleted)';
+}
+
 class FlowDefinition {
   final String id;
   final String name;
@@ -663,11 +693,72 @@ class FlowDefinition {
   );
 }
 
+/// **一次 flow 运行的结局**（P3，2026-11-19）。
+///
+/// ⚠️ **为什么不是一个裸 outputs map**：服务端现在回**一支结构化 outcome**
+/// ⇒ ⇒ 「跑完了」与「**暂停等人**」必须**分得开** ⇒ ⇒ 以前两者都是
+/// HTTP 500 ＋ 一串 Rust Debug 文本 ⇒ ⇒ 手机上只能弹一个
+/// 「Run failed: Execution { … }」⇒ ⇒ **暂停长得像崩溃**，官方那枚
+/// `interruptId`（resume 要配的钥匙）也**拿不到**。
+///
+/// - 跑完：`{status:"completed", outputs:{…}}`
+/// - 暂停：`{status:"paused", requestedInput:{id, reason, message?}}`
+///   （字段名**逐字**是端脑那一族 camelCase —— 旧的 snake_case 是**旧 wire
+///   名** ⇒ ⇒ 官方消费者读不到）
+class FlowRequestedInput {
+  /// 官方 `interruptId` —— **逐字**来自引擎 ⇒ ⇒ resume 要带的就是它。
+  final String id;
+  final String reason;
+  final String? message;
+
+  const FlowRequestedInput({
+    required this.id,
+    required this.reason,
+    this.message,
+  });
+
+  factory FlowRequestedInput.fromJson(Map<String, dynamic> json) =>
+      FlowRequestedInput(
+        id: (json['id'] as String?) ?? '',
+        reason: (json['reason'] as String?) ?? '',
+        message: json['message'] as String?,
+      );
+}
+
 class FlowRunResult {
-  final Map<String, dynamic> outputs;
-  FlowRunResult({required this.outputs});
-  factory FlowRunResult.fromJson(Map<String, dynamic> json) =>
-      FlowRunResult(outputs: json);
+  /// `completed` ／ `paused` ／ `cancelled`
+  final String status;
+  final Map<String, dynamic>? outputs;
+  final FlowRequestedInput? requestedInput;
+
+  /// **跑完了**？
+  bool get isCompleted => status == 'completed';
+
+  /// **暂停等人**？
+  bool get isPaused => status == 'paused';
+
+  /// **弃了**（回答 resume 的 `status:"cancelled"` 那一支）？
+  ///
+  /// ⚠️ 2026-11-20：**三值结局** —— 以前这里只有 completed/paused 两值
+  /// ⇒ ⇒ 「弃了」会被读成「跑完了（没有产出）」——失败长得像成功的同族
+  bool get isCancelled => status == 'cancelled';
+
+  FlowRunResult({
+    required this.status,
+    this.outputs,
+    this.requestedInput,
+  });
+
+  factory FlowRunResult.fromJson(Map<String, dynamic> json) {
+    final raw = json['requestedInput'];
+    return FlowRunResult(
+      status: (json['status'] as String?) ?? 'completed',
+      outputs: json['outputs'] as Map<String, dynamic>?,
+      requestedInput: raw is Map
+          ? FlowRequestedInput.fromJson(Map<String, dynamic>.from(raw))
+          : null,
+    );
+  }
 }
 
 /// 端脑任务 —— temporal lobe 的 `TaskStore` 里的一条记录。
@@ -853,6 +944,43 @@ class TelencephalonClient {
   Future<Map<String, dynamic>> _get(String path) async {
     final decoded = await _getJson(path);
     return decoded as Map<String, dynamic>;
+  }
+
+  // ── 记忆中心（2026-11-22）────────────────────────────────────
+  //
+  // ⚠️ **这两张面都经端脑** —— 移动端**不直连**海马体（那是存储实现的
+  // 脸）⇒ ⇒ 界面上看到的与机器存的是同一份 ⇒ ⇒ 端脑是移动端的后端门面。
+
+  /// **本体图谱**（端脑代理的海马体图谱）—— 中心节点缺省 ＝ **影自己**。
+  ///
+  /// ⚠️ **读不到就说读不到** —— 端脑 503（海马体没起）／401（钥匙不对）
+  /// ⇒ ⇒ 界面如实说，**不许**画成「还没有节点」（那是两件事）。
+  Future<MemoryGraphView> fetchMemoryGraph({
+    String? center,
+    int limit = 60,
+  }) async {
+    final c = center?.trim();
+    final query = <String, String>{'limit': '$limit'};
+    if (c != null && c.isNotEmpty) query['center'] = c;
+    final path =
+        '/api/telencephalon/hippocampus/graph?${Uri(queryParameters: query).query}';
+    final json = await _get(path);
+    return MemoryGraphView.fromJson(json);
+  }
+
+  /// **工作流执行轨迹**（ADK2.0 的 attempt→learn 那一圈）。
+  ///
+  /// ⚠️ **成功/失败按质量分分档**（端脑那一份打分口径）：成功 ≥ 0.5 ／
+  /// 失败 ≤ 0.3 ／ **没有分 ＝ 未知**（既不算成功，也不算失败 —— 那是
+  /// 第三种状态，不许塞进任何一边）。
+  Future<List<FlowTraceSummary>> fetchRecentFlowTraces({int limit = 50}) async {
+    final decoded = await _getJson('/api/flows/traces?limit=$limit');
+    if (decoded is! List) return const <FlowTraceSummary>[];
+    final out = <FlowTraceSummary>[];
+    for (final row in decoded) {
+      if (row is Map<String, dynamic>) out.add(FlowTraceSummary.fromJson(row));
+    }
+    return out;
   }
 
   Future<Map<String, dynamic>> _post(
@@ -1254,7 +1382,12 @@ class TelencephalonClient {
     bool? isDraft,
   }) async {
     final query = <String, String>{};
-    if (name != null) query['name'] = name;
+    // ⚠️ **端脑不认 `name` 这个 query 参数**（2026-11-24 真机实测：
+    //   `?name=zzz_no_such` **照样回全量** ⇒ ⇒ axum 静默忽略未知 query 参数）
+    //   ⇒ ⇒ **不许发过去**：发过去会让人以为「服务端已经过滤了」
+    //   ⇒ ⇒ 于是「找不到名字」被当成「服务端没这条」
+    //   ⇒ ⇒ 而真因是**客户端自己**的兜底 ⇒ ⇒ 静默跑错。
+    // ⇒ ⇒ 名字过滤**在这一层本地做**（精确匹配，不做子串）。
     if (tag != null) query['tag'] = tag;
     if (isDraft != null) query['is_draft'] = isDraft.toString();
     final uri = (await _u('/api/flows')).replace(
@@ -1264,9 +1397,14 @@ class TelencephalonClient {
     if (r.statusCode != 200)
       throw TelencephalonException('listFlows → ${r.statusCode}');
     final list = jsonDecode(r.body) as List<dynamic>;
-    return list
+    var metas = list
         .map((e) => FlowMeta.fromJson(e as Map<String, dynamic>))
         .toList();
+    // ⚠️ **本地精确过滤**（端脑不认 `name` ⇒ ⇒ 过滤只能在这一层做）。
+    if (name != null) {
+      metas = metas.where((m) => m.name == name).toList();
+    }
+    return metas;
   }
 
   Future<FlowDefinition> createFlow(FlowDefinition flow) async {
@@ -1290,11 +1428,57 @@ class TelencephalonClient {
     final resolvedId = _looksLikeFlowId(flowIdOrName)
         ? flowIdOrName
         : await _resolveFlowIdByName(flowIdOrName);
+    // ⚠️ **直传 id 时要确认它还在**（按名那条刚查过列表 ⇒ 不必再查）。
+    //   为什么必须查：端脑（**线上那个 .so**）对**不存在的 flow** 回
+    //   **200 + {"status":"completed","outputs":null}**（源码写的是 404 ⇒ ⇒
+    //   线上比仓库旧）⇒ ⇒ 客户端**没有异常可抛** ⇒ ⇒ 界面**静默无反应**
+    //   （点了没反应、端脑零痕迹）⇒ ⇒ 那比「假成功」更坏。
+    // ⇒ ⇒ 这一格只能由客户端把关 ⇒ ⇒ 查不到就**明确说出来**。
+    if (_looksLikeFlowId(flowIdOrName)) {
+      await _assertFlowExists(resolvedId);
+    }
     final body = <String, dynamic>{'inputs': inputs};
     if (sessionId != null) body['session_id'] = sessionId;
     final json = await _adminPost(
       '/api/flows/${Uri.encodeComponent(resolvedId)}/run',
       body,
+    );
+    return FlowRunResult.fromJson(json);
+  }
+
+  /// **回答一次暂停**（2026-11-20）—— 官方 `ResumeEntry` 家族。
+  ///
+  /// ⚠️ **键名逐字官方**（camelCase）：`interruptId` / `status` / `payload`
+  /// ⇒ ⇒ 与桌面端、与 AG-UI 那条腿**同一套词汇** ⇒ ⇒ 服务端按
+  /// `interruptId` **配对**（配不上 ⇒ 404 点名那枚 id）。
+  ///
+  /// ⚠️ **钥匙**：那枚 id **逐字**来自暂停那次的 `requestedInput.id`
+  /// ——现编一枚 ⇒ ⇒ 服务端 404（「答的不是那一次」）。
+  ///
+  /// ⚠️ 门型与 run 同一把（`auto` ⇒ POST ⇒ admin）⇒ ⇒ 走 `_adminPost`。
+  Future<FlowRunResult> resumeFlow(
+    String flowIdOrName,
+    String interruptId,
+    String status, {
+    Object? payload,
+  }) async {
+    final resolvedId = _looksLikeFlowId(flowIdOrName)
+        ? flowIdOrName
+        : await _resolveFlowIdByName(flowIdOrName);
+    // ⚠️ **直传 id 时要确认它还在**（按名那条刚查过列表 ⇒ 不必再查）。
+    //   为什么必须查：端脑（**线上那个 .so**）对**不存在的 flow** 回
+    //   **200 + {"status":"completed","outputs":null}**（源码写的是 404 ⇒ ⇒
+    //   线上比仓库旧）⇒ ⇒ 客户端**没有异常可抛** ⇒ ⇒ 界面**静默无反应**
+    //   （点了没反应、端脑零痕迹）⇒ ⇒ 那比「假成功」更坏。
+    // ⇒ ⇒ 这一格只能由客户端把关 ⇒ ⇒ 查不到就**明确说出来**。
+    if (_looksLikeFlowId(flowIdOrName)) {
+      await _assertFlowExists(resolvedId);
+    }
+    final entry = <String, dynamic>{'interruptId': interruptId, 'status': status};
+    if (payload != null) entry['payload'] = payload;
+    final json = await _adminPost(
+      '/api/flows/${Uri.encodeComponent(resolvedId)}/resume',
+      <String, dynamic>{'resume': [entry]},
     );
     return FlowRunResult.fromJson(json);
   }
@@ -1324,16 +1508,33 @@ class TelencephalonClient {
     return uuidLike.hasMatch(s);
   }
 
-  Future<String> _resolveFlowIdByName(String name) async {
-    final flows = await listFlows(name: name);
-    if (flows.isEmpty) {
-      throw TelencephalonException('flow not found: $name');
+  /// **确认这条 flow 还在** —— 不在就**明确抛出来**（不许静默）。
+  ///
+  /// ⚠️ 端脑（线上 .so）对**不存在的 flow** 回 **200 + completed + outputs=null**
+  ///   ⇒ ⇒ 客户端若不自己把关 ⇒ ⇒ 界面**毫无反馈** ⇒ ⇒ 用户只知道「点了没反应」。
+  Future<void> _assertFlowExists(String id) async {
+    // ⚠️ 用**单条查询**（`GET /api/flows/{id}`）而不是**列表** ⇒ ⇒
+    //   「id 形态短路名字列表」那条契约**不变**（列表不查）⇒ ⇒
+    //   而且多一次请求、只查这一条。
+    final uri = await _u('/api/flows/${Uri.encodeComponent(id)}');
+    final r = await _http.get(uri, headers: _headers());
+    // ⚠️ **只把 404 说成「flow 不存在」** —— 网络断了／401／500 都不是这件事
+    //   ⇒ ⇒ 原样抛出去（**不许谎报**，那会把真因盖掉）。
+    if (r.statusCode == 404) {
+      throw FlowNotFoundException(id);
     }
-    final match = flows.firstWhere(
-      (f) => f.name == name,
-      orElse: () => flows.first,
-    );
-    return match.id;
+    if (r.statusCode != 200) {
+      throw TelencephalonException('flow check → ' + r.statusCode.toString());
+    }
+  }
+
+  Future<String> _resolveFlowIdByName(String name) async {
+    // ⚠️ **不许兜底到第一条**（2026-11-24 真机实测）：
+    //   旧的 `orElse: () => flows.first` ⇒ ⇒ **点 A 跑 B**，而界面显示
+    //   「运行完成」、零提示、零错误 ⇒ ⇒ **失败长得像成功**。
+    // ⇒ ⇒ 找不到就是找不到 ⇒ ⇒ **抛出来**（至少出声）。
+    final flows = await listFlows(name: name);
+    return resolveFlowIdByName(flows, name);
   }
 
   Future<List<FlowDefinition>> listDrafts() async {
@@ -1559,12 +1760,83 @@ class TelencephalonClient {
     return await _adminPost('/api/telencephalon/admin/agents/create', body);
   }
 
-  /// **分档默认模型** —— 「这一类能力用哪个模型」。
+  /// 端脑的**叶区模型槽位表** —— 每个叶区**自己**需要哪几档模型。
   ///
-  /// ⚠️ 键是**能力词**（llm / asr / tts …）⇒ ⇒ 端脑的 `Capability` 词表
-  /// 是单一真源（这个 GET 把合法词表一起回来）。
+  /// ⚠️ **只读端点**（`GET /api/telencephalon/lobes/model-slots`）⇒ ⇒
+  /// 「哪个叶区要哪几档」这件事**由端脑说**，客户端不自己列举 ⇒ ⇒
+  /// 端脑改了叶区职责，这里自动跟着变。
+  ///
+  /// ⚠️ 以前客户端拿**全局**的 `engine_resolved`（asr / tts / image_gen）
+  /// 给**每一个**叶区渲染全部档 ⇒ ⇒ 前额叶底下也会冒出「语音识别 /
+  /// 语音合成」两行 —— 那个叶区根本不需要语音 ⇒ ⇒ 「哪个叶区要哪档」
+  /// 必须是**逐叶区**的表（就是这一条）。
+  ///
+  /// 回包形状：
+  /// ```json
+  /// {"lobes": [
+  ///   {"name": "temporal", "description": "Conversation / chat",
+  ///    "slots": [
+  ///      {"capability": "llm", "required": true, "fallback": null,
+  ///       "input": ["text"], "output": ["text"]},
+  ///      {"capability": "translation", "required": false, "fallback": "llm",
+  ///       "input": ["text"], "output": ["text"]}
+  ///    ]}
+  /// ]}
+  /// ```
+  Future<Map<String, dynamic>> getLobeModelSlots() async {
+    return await _get('/api/telencephalon/lobes/model-slots');
+  }
+
+  /// **大脑的「能力目录」** —— 词表 / 服务哪几档 / 哪几档支持逐叶区覆盖 /
+  /// 哪几档此刻已注册（候选 id）。
+  ///
+  /// ⚠️ **它不是「默认模型配置」**（2026-11-20）—— 默认模型那份**迁到大
+  /// 脑面**（用户裁决：「所有的默认模型都在大脑配置所有的种类」）⇒ ⇒ 端脑
+  /// 面这条路由只剩「能力目录」，**默认模型的值**从大脑面读（见
+  /// [getBrainModelDefaults]）。
+  ///
+  /// ⚠️ **两件事分居两面**（不许混回一条路由）—— 混了「谁说了算」就又变回
+  /// 没定 ⇒ ⇒ 端脑面说「有哪些档」，大脑面说「用哪个」。
   Future<Map<String, dynamic>> getCapabilityDefaults() async {
-    return await _get('/api/telencephalon/lobes/capability-defaults');
+    return await _get('/api/telencephalon/lobes/capability-catalog');
+  }
+
+  /// **读大脑面那份默认模型配置**（2026-11-20）—— 全局分档默认 ＋ 逐叶区
+  /// 自定义。
+  ///
+  /// ⚠️ **同一个 baseUrl** —— 大脑面把端脑 router **merge 进同一张 face**
+  /// ⇒ ⇒ `/model/defaults` 与端脑那几条路由**同一把地址** ⇒ ⇒ 不需要第二
+  /// 个 client。
+  Future<Map<String, dynamic>> getBrainModelDefaults() async {
+    return await _get('/model/defaults');
+  }
+
+  /// **写大脑面那份默认模型配置**（整份替换）—— 端脑只继承，不自己存。
+  Future<Map<String, dynamic>> setBrainModelDefaults(
+    Map<String, String> defaults, {
+    Map<String, Map<String, String>>? lobeDefaults,
+    // ⚠️ **音色三态**（2026-11-21）—— record 包装把三件事分开：
+    // 参数缺席（null）⇒ 键不带（不动）；`(value: null)` ⇒ 键出现且为
+    // null（清空，回落族默认）；`(value: 'x')` ⇒ 替换成那一枚。
+    // 与大脑面 `Option<Option<String>>` 逐字同形。
+    ({String? value})? ttsVoice,
+  }) async {
+    // ⚠️⚠️ **线形 = 平铺两格**（2026-11-20 真撞）—— 大脑面那份的载荷是
+    // `{defaults: {...}, lobe_defaults: {...}}`（各是**一张表**，不再包一层）
+    // ⇒ ⇒ 写成嵌套两层 ⇒ ⇒ serde **静默丢字段** ⇒ ⇒ 「写进去了、界面说
+    // 改好了、其实存的是空的」（失败长得像成功）。
+    //
+    // ⚠️ **三态** —— `lobeDefaults` 为 null ⇒ **键不带**（缺席＝不动）；
+    // 显式空表 ⇒ 键**出现**（＝清空）⇒ ⇒ 两者必须**长得不一样**。
+    return await _put('/model/defaults', {
+      'defaults': defaults,
+      if (lobeDefaults != null)
+        'lobe_defaults': {
+          for (final e in lobeDefaults.entries)
+            e.key: Map<String, String>.from(e.value),
+        },
+      if (ttsVoice != null) 'tts_voice': ttsVoice.value,
+    });
   }
 
   /// 写**分档默认模型**（写门 ⇒ `_headers()` 两把钥匙都带）。
@@ -1579,14 +1851,11 @@ class TelencephalonClient {
     Map<String, String> defaults, {
     Map<String, Map<String, String>>? lobeDefaults,
   }) async {
-    return await _put('/api/telencephalon/lobes/capability-defaults', {
-      'defaults': defaults,
-      if (lobeDefaults != null)
-        'lobe_defaults': {
-          for (final e in lobeDefaults.entries)
-            e.key: Map<String, String>.from(e.value),
-        },
-    });
+    // ⚠️ **端脑面那条 PUT 路由下线了**（2026-11-20）—— 默认模型那份
+    // **迁到大脑面**（用户裁决）⇒ ⇒ 这里**转发到大脑面** ⇒ ⇒ 端脑那份
+    // 存储由大脑面下发（继承），端脑自己不再存。
+    await setBrainModelDefaults(defaults, lobeDefaults: lobeDefaults);
+    return await getCapabilityDefaults();
   }
 
   Future<Map<String, dynamic>> generateAgentDescription(
@@ -1731,14 +2000,15 @@ class TelencephalonClient {
     '/api/telencephalon/tasks/${Uri.encodeComponent(taskId)}',
   );
 
-/// Build the telencephalon WebRTC signaling URL for a session.
-/// Endpoint not yet exposed by telencephalon (spec §4 unimplemented).
-/// Kept here as the canonical URL when telencephalon adds the endpoint.
-  Uri webrtcSignalingUrl(String sessionId, {String modality = 'voice'}) {
-    return Uri.parse(
-      '$_baseUrl/api/webrtc/$modality/sessions/${Uri.encodeComponent(sessionId)}/ws',
-    );
-  }
+  // ⚠️ **WebRTC 信令 URL 这个方法删掉了**（2026-11-23）——
+  //
+  // ⚠️⚠️ **原来那句注释是错的**：它写着「端脑还没暴露这条端点（spec §4 未实现）」
+  // ⇒ ⇒ 而端脑**确实有**：`/api/webrtc/{modality}/sessions/{id}/ws`
+  // （`telencephalon/src/api/webrtc_route.rs`）⇒ ⇒ **ESP32 固件今天就在用它**
+  // ⇒ ⇒ ⇒ 「读不到」与「真的没有」必须分说：那条端点**存在**，只是**客户端不需要**。
+  //
+  // ⇒ ⇒ 客户端的语音现在是 **HTTP 闭环**（录一段 → voice/transcribe → AG-UI）
+  // ⇒ ⇒ 这一段 WebRTC **零消费方** ⇒ ⇒ ⇒ 连同那句**错的注释**一起删。
 
   // ============ 云供应商（**大脑是唯一提供方**）============
 
@@ -1991,6 +2261,68 @@ class TelencephalonClient {
   }
 
   // =========================================================================
+  // 视觉快照面（`/api/telencephalon/visual-qa/snapshot` —— admin 门）
+  // =========================================================================
+
+  /// **推一帧摄像头快照**（latest-wins ⇒ ⇒ 端脑那一槽只留**最新**那一帧）。
+  ///
+  /// ⚠️ **门型 admin** ⇒ ⇒ 这条带 `X-Admin-Token`（`_headers` 里自动加
+  /// ⇒ ⇒ 没配 token ⇒ ⇒ 401 ⇒ ⇒ **真因要说出来**（`_post` 会抛
+  /// `TelencephalonException` ⇒ ⇒ 那一层负责把它画给用户）。
+  ///
+  /// ⚠️ **body 形状**（端脑 `src/api/visual_snapshot.rs` 的 `VisualSnapshotFrame`）：
+  /// `camera_id` / `format` / `data_b64` / `captured_at`（后两个可省）⇒ ⇒
+  /// 字段名**逐字照**端脑那份（那是线上契约）。
+  Future<Map<String, dynamic>> pushVisualSnapshot(
+    Map<String, dynamic> body,
+  ) async {
+    return _post('/api/telencephalon/visual-qa/snapshot', body);
+  }
+
+  // =========================================================================
+  // 视觉任务面（`/api/telencephalon/visual-tasks` ＋ admin 面按 task id 推帧）
+  // =========================================================================
+
+  /// **列出端脑那边的视觉监控任务**（`GET /api/telencephalon/visual-tasks`）。
+  ///
+  /// ⚠️ **这一面是读面**（端脑 `src/api/visual_task_admin.rs` 的
+  /// `list_visual_tasks_handler` ⇒ ⇒ 免 admin 的那一张）⇒ ⇒ `_get` 递的
+  /// 两把钥匙哪一把都够。
+  ///
+  /// ⚠️ **响应形状逐字**（端脑 `VisualTaskListResponse`）⇒ ⇒
+  /// `count` ＋ `tasks[]` ⇒ ⇒ 这里只把 `tasks` 那一条**原样**交出去
+  /// ⇒ ⇒ 解析在手机那一侧的投影里做（**一处**规矩）。
+  Future<List<Map<String, dynamic>>> listVisualTasks() async {
+    final Map<String, dynamic> json =
+        await _get('/api/telencephalon/visual-tasks');
+    final Object? tasks = json['tasks'];
+    if (tasks is! List) return <Map<String, dynamic>>[];
+    return tasks.whereType<Map<String, dynamic>>().toList();
+  }
+
+  /// **按 task id 推一帧**（`POST /api/telencephalon/admin/visual-tasks/{id}/frames`）。
+  ///
+  /// ⚠️ **门型 admin** ⇒ ⇒ 没配 token ⇒ ⇒ 401 ⇒ ⇒ `_post` 会抛
+  /// `TelencephalonException` ⇒ ⇒ **真因说出来**（不许静默）。
+  ///
+  /// ⚠️ **body 形状逐字照** `visual-qa/snapshot` 那个面（端脑那边吃的是
+  /// `VisualSnapshotFrame`：`camera_id` / `format` / `data_b64` / `captured_at`）。
+  ///
+  /// ⚠️ **投递地址不泄漏成契约** —— 客户端只递 **task id** ⇒ ⇒ 服务端自己
+  /// 从 `task.frame_source_url` 反解（`local_delivery_id`）⇒ ⇒ 那个
+  /// `local://<uuid>` **不许**出现在客户端代码里。
+  Future<Map<String, dynamic>> pushVisualTaskFrame(
+    String taskId,
+    Map<String, dynamic> body,
+  ) async {
+    return _post(
+      '/api/telencephalon/admin/visual-tasks/'
+      '${Uri.encodeComponent(taskId)}/frames',
+      body,
+    );
+  }
+
+  // =========================================================================
   // 配置中心（`/api/telencephalon/config/*`）—— 记忆存储的落点写在这里
   // =========================================================================
 
@@ -2216,6 +2548,13 @@ class RegisteredModel {
   /// ⚠️ 没有它 ＝ **不知道** ⇒ ⇒ 界面不乱标来源。
   final String? inputModalitiesSource;
 
+  /// **模型形态**（llm / vlm / slm / vslm）—— **端脑算的**（单一真源在
+  /// synapse 的 `providers::model_class` ⇒ ⇒ 由**输入模态**推出来）。
+  ///
+  /// ⚠️ **客户端不许自己再推一遍**（推两遍 ⇒ ⇒ 两份真相 ⇒ ⇒ 必漂）。
+  /// ⚠️ 没有它 ＝ **端脑还没给**（旧端脑）⇒ ⇒ 退回「模态 → 能力档」那一层。
+  final String? modelClass;
+
   const RegisteredModel({
     required this.id,
     required this.name,
@@ -2223,6 +2562,7 @@ class RegisteredModel {
     this.available,
     this.inputModalities = const [],
     this.inputModalitiesSource,
+    this.modelClass,
   });
 
   factory RegisteredModel.fromJson(Map<String, dynamic> json) => RegisteredModel(
@@ -2245,6 +2585,9 @@ class RegisteredModel {
             .whereType<String>()
             .toList(),
     inputModalitiesSource: json['input_modalities_source'] as String?,
+    // ⚠️ **形态**（2026-11-23）—— 端脑算好的那一列（「能不能看图」的权威）。
+    // ⚠️ 老端脑没这个字段 ⇒ ⇒ null（界面退回旧口径）。
+    modelClass: json['model_class'] as String?,
   );
 
   /// 取**第一个**能力（没有 ⇒ null）。
@@ -2343,6 +2686,22 @@ class NeuronCatalogEntry {
   /// 不让用户手填（「添加自持模型 ＝ 挑一个下载」那一刀）。
   final List<String> capabilities;
 
+  /// **输入模态**（2026-11-24）—— 这条模型吃什么。
+  ///
+  /// ⚠️ 来自 neuron 的 `/v1/models` 那一面（**引擎自报** ＝ 部署真相）⇒ ⇒
+  /// **词已是 canonical 那一套**（text / image / audio / video / pdf）⇒ ⇒
+  /// 客户端**只认这一套** ⇒ ⇒ 界面这一格不会空着。
+  ///
+  /// ⚠️ **空 ＝ 引擎没说**（**不是**「只能吃文本」）⇒ ⇒ 界面不画
+  /// （不许拿空数组画一个空徽章 ⇒ ⇒ 那是在骗人）。
+  final List<String> inputModalities;
+
+  /// 那份模态从哪来（`upstream` ＝ 引擎自报；空 ＝ 没说）。
+  ///
+  /// ⚠️ 这一面**恒为 `upstream`**（neuron 只在引擎自报时才给模态）⇒ ⇒
+  /// 界面上**不必**再画一个来源标签（画了也只是把同一件事说两遍）。
+  final String? inputModalitiesSource;
+
   const NeuronCatalogEntry({
     required this.id,
     required this.engine,
@@ -2353,6 +2712,8 @@ class NeuronCatalogEntry {
     this.recommended = true,
     this.source = '',
     this.capabilities = const [],
+    this.inputModalities = const [],
+    this.inputModalitiesSource,
   });
 
   factory NeuronCatalogEntry.fromJson(Map<String, dynamic> json) =>
@@ -2368,6 +2729,14 @@ class NeuronCatalogEntry {
         capabilities:
             (json['capabilities'] as List?)?.whereType<String>().toList() ??
             const [],
+        // ⚠️ **输入模态**（2026-11-24）—— 服务端出的**已是 canonical 词**
+        // （text / image / …）⇒ ⇒ 客户端**只认这一套** ⇒ ⇒ 界面那一格
+        // 不会空着（此前两端都没这一列 ⇒ ⇒ 客户端拿到引擎原词却按
+        // canonical 判 ⇒ ⇒ 空着）。
+        inputModalities:
+            (json['input_modalities'] as List?)?.whereType<String>().toList() ??
+            const [],
+        inputModalitiesSource: json['input_modalities_source'] as String?,
       );
 
   /// pull 端点要的 id —— **去掉 engine 前缀**（`asr/x` → `x`；
@@ -2420,3 +2789,167 @@ class NeuronPullJob {
   /// 失败（错误文本在 [error]）。
   bool get isFailed => status == 'failed';
 }
+
+// ═══════════════════════════════════════════════════════════════
+// 记忆中心的两张面（2026-11-22）
+// ═══════════════════════════════════════════════════════════════
+
+/// **本体图谱**（端脑代理的海马体图谱）—— 中心节点 ＋ 一跳邻域。
+class MemoryGraphView {
+  /// 中心节点（null ＝ 还没有「影自己」的节点 ⇒ 界面要说清楚）。
+  final MemoryGraphNode? center;
+
+  /// 中心怎么来的：**requested**（用户指定）／**shadow_self**（影自己）。
+  final String centerSource;
+
+  final List<MemoryGraphNode> nodes;
+  final List<MemoryGraphEdge> edges;
+
+  /// 租户里一共多少节点／多少边（界面用来如实说「图上只画了一部分」）。
+  final int nodesTotal;
+  final int edgesTotal;
+
+  const MemoryGraphView({
+    required this.center,
+    required this.centerSource,
+    required this.nodes,
+    required this.edges,
+    required this.nodesTotal,
+    required this.edgesTotal,
+  });
+
+  factory MemoryGraphView.fromJson(Map<String, dynamic> json) {
+    final rawNodes = json['nodes'];
+    final rawEdges = json['edges'];
+    final rawCenter = json['center'];
+    return MemoryGraphView(
+      center: rawCenter is Map<String, dynamic>
+          ? MemoryGraphNode.fromJson(rawCenter)
+          : null,
+      centerSource: json['center_source'] as String? ?? 'shadow_self',
+      nodes: rawNodes is List
+          ? [
+              for (final n in rawNodes)
+                if (n is Map<String, dynamic>) MemoryGraphNode.fromJson(n),
+            ]
+          : const <MemoryGraphNode>[],
+      edges: rawEdges is List
+          ? [
+              for (final e in rawEdges)
+                if (e is Map<String, dynamic>) MemoryGraphEdge.fromJson(e),
+            ]
+          : const <MemoryGraphEdge>[],
+      nodesTotal: (json['nodes_total'] as num?)?.toInt() ?? 0,
+      edgesTotal: (json['edges_total'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  /// **中心之外的邻居**（画放射图用）。
+  List<MemoryGraphNode> get neighbors {
+    final id = center?.nodeId;
+    if (id == null) return const <MemoryGraphNode>[];
+    return nodes.where((n) => n.nodeId != id).toList();
+  }
+}
+
+/// 图谱里的一个节点。
+class MemoryGraphNode {
+  final String nodeId;
+  final List<String> labels;
+  final Map<String, dynamic> properties;
+
+  const MemoryGraphNode({
+    required this.nodeId,
+    required this.labels,
+    required this.properties,
+  });
+
+  factory MemoryGraphNode.fromJson(Map<String, dynamic> json) {
+    final rawLabels = json['labels'];
+    final rawProps = json['properties'];
+    return MemoryGraphNode(
+      nodeId: json['node_id'] as String? ?? '',
+      labels: rawLabels is List ? [for (final l in rawLabels) ''] : const <String>[],
+      properties: rawProps is Map<String, dynamic>
+          ? rawProps
+          : const <String, dynamic>{},
+    );
+  }
+
+  /// **给人看的名字** —— 节点 id 是命名空间（hippocampus:person:小明）
+  /// ⇒ ⇒ 末段才是那件事的名字 ⇒ ⇒ 完整 id 另作副行（能抄、能对账）。
+  String get shortName {
+    final parts = nodeId.split(':');
+    if (parts.length < 2) return nodeId;
+    final tail = parts.last.trim();
+    return tail.isEmpty ? nodeId : tail;
+  }
+}
+
+/// 图谱里的一条关系。
+class MemoryGraphEdge {
+  final String sourceNodeId;
+  final String targetNodeId;
+  final String relationship;
+  final String fact;
+
+  const MemoryGraphEdge({
+    required this.sourceNodeId,
+    required this.targetNodeId,
+    required this.relationship,
+    required this.fact,
+  });
+
+  factory MemoryGraphEdge.fromJson(Map<String, dynamic> json) {
+    return MemoryGraphEdge(
+      sourceNodeId: json['source_node_id'] as String? ?? '',
+      targetNodeId: json['target_node_id'] as String? ?? '',
+      relationship: json['relationship'] as String? ?? '',
+      fact: json['fact'] as String? ?? '',
+    );
+  }
+}
+
+/// **一次工作流执行轨迹** —— 成功/失败由质量分分档。
+///
+/// ⚠️ **「未知」是第三种状态** —— 没有质量分 ⇒ ⇒ 既不算成功，也不算失败
+/// ⇒ ⇒ 不许塞进任何一边（那会让界面说错事实）。
+class FlowTraceSummary {
+  final String id;
+  final String? flowId;
+  final String source;
+  final String? userInput;
+  final double? qualityScore;
+  final DateTime? createdAt;
+
+  const FlowTraceSummary({
+    required this.id,
+    this.flowId,
+    required this.source,
+    this.userInput,
+    this.qualityScore,
+    this.createdAt,
+  });
+
+  factory FlowTraceSummary.fromJson(Map<String, dynamic> json) {
+    final rawScore = json['quality_score'];
+    return FlowTraceSummary(
+      id: json['id'] as String? ?? '',
+      flowId: json['flow_id'] as String?,
+      source: json['source'] as String? ?? '',
+      userInput: json['user_input'] as String?,
+      qualityScore: rawScore is num ? rawScore.toDouble() : null,
+      createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
+    );
+  }
+
+  /// **成功** —— 端脑那一份打分口径：成功的分**至少 0.5**。
+  bool get isSuccess => (qualityScore ?? 0) >= 0.5;
+
+  /// **失败** —— 有分但**不到 0.5**（超时失败 0.3 / 直接失败 0.0）。
+  bool get isFailure => qualityScore != null && qualityScore! < 0.5;
+
+  /// **未知** —— 没有质量分（这一格不该被算成失败）。
+  bool get isUnknown => qualityScore == null;
+}
+

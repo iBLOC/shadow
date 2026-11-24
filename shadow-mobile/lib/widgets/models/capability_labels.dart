@@ -26,6 +26,14 @@ String catalogCapabilityLabel(AppLocalizations l10n, String? capability) {
       return l10n.capRerank;
     case 'ocr':
       return l10n.capOcr;
+    case 'forecast':
+      // ⚠️ **顶叶那一档** —— 时序预测（用户原话：「顶叶支持 llm 和时序
+      // 模型」）。端脑的槽位表把它叫 `forecast`。
+      return l10n.capForecast;
+    case 'translation':
+      // ⚠️ **颞叶那一档** —— 翻译模型（用户原话：「颞叶需要 asr tts llm
+      // 翻译模型」）。端脑的槽位表把它叫 `translation`。
+      return l10n.capTranslation;
     case 'image_gen':
       // ⚠️ **词是 `image_gen`（带下划线）** —— 端脑词表与 synapse 云端目录
       // 同一拼法；写错一个字母这行就「认不出」了（default 会原样显示）。
@@ -36,5 +44,32 @@ String catalogCapabilityLabel(AppLocalizations l10n, String? capability) {
       return l10n.capVideoGen;
     default:
       return capability ?? '';
+  }
+}
+
+/// **模型形态**的用户语言（llm / vlm / slm / vslm）。
+///
+/// ⚠️ **形态 ≠ 能力档** —— 能力档说的是「做什么」（asr / tts / forecast …）；
+/// 形态说的是「**是什么形状的模型**」（能不能看图、能不能听声音）⇒ ⇒
+/// 同一个 `llm` 能力档，背后可以是 llm / vlm / slm / vslm 四种形态。
+///
+/// ⚠️ **用户语言不出现缩写**（产品要求）—— 那一栏说「视觉模型」，不说
+/// 「vlm」⇒ ⇒ 认不出的形态**原样显示**（不吞）。
+///
+/// ⚠️ **与能力档那张表分开** —— 两套词表各管各的；混在一起就会出现
+/// 「vision（纯视觉识别能力档）」与「vlm（能看图的对话模型形态）」互相
+/// 顶缸。
+String modelClassLabel(AppLocalizations l10n, String? modelClass) {
+  switch (modelClass) {
+    case 'llm':
+      return l10n.modelClassLlm;
+    case 'vlm':
+      return l10n.modelClassVlm;
+    case 'slm':
+      return l10n.modelClassSlm;
+    case 'vslm':
+      return l10n.modelClassVslm;
+    default:
+      return modelClass ?? '';
   }
 }

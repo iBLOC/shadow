@@ -569,6 +569,8 @@ WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这�
 | `/api/telencephalon/agents` \| `/list` \| `/registry` \| `/exposed` \| `/search` \| `/discover` \| `/mirror` | GET | agents_registry / agent_management / agent_search | ✅ | 叶区与 agent 清单 |
 | `/api/telencephalon/lobes/capabilities` \| `/manifest` \| `/manifest/{name}` \| `/runtime/{name}` | GET | lobe_manifest / lobe_runtime | — | 叶区能力面 |
 | `/api/telencephalon/lobes/capability-defaults` | GET | lobe_manifest | ✅ | 叶区**分档默认模型**（这台大脑每一类能力分别用哪个模型）⇒ ⇒ 读门（影子锁 ∪ admin token） |
+| `/api/telencephalon/lobes/model-slots` | GET | lobe_manifest | ✅ | **每个叶区要哪几档模型**（槽位表：前额叶 llm／顶叶 llm＋时序／颞叶 asr＋tts＋llm＋翻译／枕叶 vlm＋纯视觉；非必选那三档**空着时由对话模型顶上**）⇒ ⇒ 客户端照它渲染，**不自己造名单** |
+| `/api/telencephalon/lobes/routing` | GET | lobe_manifest | —（**颞叶／顶叶／枕叶**在用） | **逐叶区的「能力 → 模型」映射**（写面 `PUT /lobes/capability-defaults` 存的那份，**整份存整份发**）⇒ ⇒ 三叶区**读它**才拿到「本叶区这一档用哪枚模型」（env ＞ 端脑 ＞ 未选）⇒ ⇒ 读门（影子锁 ∪ admin token）⇒ ⇒ **这是 2026-11-19 那一刀三叶区的新钥匙** |
 | `/api/telencephalon/lobes/list` | GET | lobe_runtime | ✅ | 叶区清单 |
 | ~~`/api/telencephalon/devices` \| `/{id}`~~ | GET | ~~device~~ | — | **已下线**（2026-11-03 端脑仓下线「设备 MCP server」整条路：`src/api/device.rs` 删除 ⇒ 这张面不复存在） |
 | `/api/telencephalon/video-sources` \| `/{id}` | GET | video_source | — | 视频源清单 |
@@ -868,8 +870,10 @@ hippocampus nest 在 `/hippocampus`）；表侧 = `scripts/client-endpoint-map.t
 **每个调用点都在表里** ⇒ ⇒ 闸会盯住「新增调用点没登记 / 表过期 / 映射失真 / 表说谎」。
 
 - **60 条 aligned** ⇒ ⇒ `telencephalonClient.ts` 本来就是照着端脑写的 ⇒ ⇒ 路径基本全对得上。
-- **1 条 missing**：`POST /api/flows/by-name/{param}/invoke` ⇒ ⇒ 端脑**没有**这条路由
-  ⇒ ⇒ 「按名跑流程」今天就是 **404**（实测）⇒ ⇒ 归产品决定，不阻断。
+- ~~**1 条 missing**：`POST /api/flows/by-name/{param}/invoke`~~ ⇒ ⇒ **2026-11-19（P3）已处置**：
+  桌面的「按名跑流程」那条调用**删了**（改为按 id 打 `POST /api/flows/{id}/run`，与移动端
+  同一条路）⇒ ⇒ 端脑**不需要**补这条路由 ⇒ ⇒ 「按名跑流程今天 404」那一格**关闭**
+  ⇒ ⇒ 端点地图那行 `missing` 也一并删掉（`check-flow-wire.mjs` 的 **F4** 钉着它不许回来）。
 
 ### 8.4 ⚠️ 修③：桌面端接上端脑的会话内容口径（人设那条**不能**变成大脑发言）
 
@@ -926,7 +930,7 @@ hippocampus nest 在 `/hippocampus`）；表侧 = `scripts/client-endpoint-map.t
 
 - **桌面端那 29 个 `prefrontalClient` 调用点迁到端脑面**（路径 + 形状 + 凭据三件事一起迁）；
 - **移动端 `prefrontal_client.dart` 的 44 个调用点**仍未逐条对账；
-- **`POST /api/flows/by-name/{param}/invoke`** ⇒ 端脑要么补路由、要么产品改口径（现在 404）；
+- ~~**`POST /api/flows/by-name/{param}/invoke`** ⇒ 端脑要么补路由、要么产品改口径（现在 404）。~~ ⇒ ⇒ **2026-11-19（P3）已处置**：客户端那条调用**删了**（改按 id 跑）⇒ ⇒ 端脑不补路由、端点地图那行也删了 ⇒ ⇒ **这一格关闭**；
 - 桌面端一旦有人接会话历史 UI ⇒ 必须走 `displayableTurns` ⇒ ⇒ 否则人设又会被画出来；
 - **真机复验**仍欠（要重编 `.so` + 重打 APK + 装机）。
 ## 九、凭据闸的「该不该红」也要机器判（2026-11-01）
@@ -1037,7 +1041,7 @@ shadow key **无处可配** ⇒ ⇒ **web 上任何需要 shadow 的读面必然
 - **移动端那 26 条「端脑压根没有」的调用点** ⇒ ⇒ 归产品决定（是迁到端脑面、
   还是这块功能在移动端**就不该有**）⇒ ⇒ 表里只报告，不阻断。
 - **桌面端那 29 个 `prefrontalClient` 调用点迁到端脑面**（路径＋形状＋凭据三件事一起迁）。
-- **`POST /api/flows/by-name/{param}/invoke`** ⇒ 端脑补路由 or 产品改口径（现在 404）。
+- ~~**`POST /api/flows/by-name/{param}/invoke`** ⇒ 端脑补路由 or 产品改口径（现在 404）。~~ ⇒ ⇒ **2026-11-19（P3）已处置**：客户端调用已删（改按 id 跑）⇒ ⇒ **这一格关闭**；
 - **真机复验**仍欠（要重编 `.so` ＋ 重打 APK ＋ 装机）。
 ## 十一、端脑的会话面**没有删除、也没有标题**（2026-11-01 实测）
 

@@ -29,16 +29,33 @@ class BrainModelOption {
   /// 没给 —— 按文本处理，与旧链路「type 缺省 = text」一致）。
   final String? capability;
 
+  /// **输入模态**（text / image / audio / video / pdf）—— 端脑读面算的。
+  ///
+  /// ⚠️ **「能不能看图」由它说了算**（2026-11-23）—— 判据**不是**能力档
+  /// （`llm`）⇒ ⇒ 官方文档里逐字写着全模态的那一族（MiMo v2.6 …）**全部**
+  /// 被能力档说成「纯文本」⇒ ⇒ 用户传图直接 400（失败长得像成功）。
+  final List<String> inputModalities;
+
+  /// **模型形态**（llm / vlm / slm / vslm）—— **端脑算的**（单一真源在
+  /// synapse 的 `providers::model_class`）。
+  ///
+  /// ⚠️ **客户端不许自己再推一遍** ⇒ ⇒ 两端各推一遍 ⇒ ⇒ 两份真相 ⇒ ⇒ 必漂。
+  /// ⚠️ 没有它 ＝ **端脑还没给**（旧端脑）⇒ ⇒ 退回「模态 → 能力档」那一层。
+  final String? modelClass;
+
   const BrainModelOption({
     required this.id,
     required this.name,
     required this.model,
     required this.baseUrl,
     this.capability,
+    this.inputModalities = const [],
+    this.modelClass,
   });
 
   /// 分组（用户语言：文本模型 / 视觉模型）。null = 不能当对话上游。
-  ModelChatCategory? get chatCategory => chatCategoryOf(capability);
+  ModelChatCategory? get chatCategory =>
+      chatCategoryOf(capability, inputModalities, modelClass);
 }
 
 /// 大脑的模型来源（**单个**取值）。
@@ -365,7 +382,25 @@ enum ModelChatCategory {
 /// 返回 null = **不能当对话上游**（asr / tts / embedding / rerank / ocr）
 /// ⇒ 大脑页的模型来源选择器**不显示**它 —— 选它当 LLM 上游必坏，
 /// 界面不给一个必然失败的选项。
-ModelChatCategory? chatCategoryOf(String? capability) {
+ModelChatCategory? chatCategoryOf(
+  String? capability, [
+  List<String> modalities = const [],
+  String? modelClass,
+]) {
+  // ⚠️ **形态优先**（2026-11-23）—— 端脑算的那一列（单一真源在 synapse）：
+  // 「能看图」的真源是**输入模态** ⇒ ⇒ 能力档（`llm`）**说不了**这件事
+  // ⇒ ⇒ MiMo v2.6（官方逐字：Full-modal Understanding）此前**被当成纯文本
+  // 模型**（用户原话）⇒ ⇒ 根因就在「只看能力档」这一格。
+  final shape = (modelClass ?? '').trim().toLowerCase();
+  if (shape.isNotEmpty) {
+    if (shape == 'vlm' || shape == 'vslm') return ModelChatCategory.vision;
+    if (shape == 'llm' || shape == 'slm') return ModelChatCategory.text;
+    // ⚠️ **不认识的形态词** ⇒ ⇒ 往下走（不许当成「能看」）。
+  }
+  // ⚠️ **模态**（旧端脑没给形态时用这一层）—— 吃图片**或**视频 ⇒ ⇒ 能看。
+  if (modalities.any((m) => m == 'image' || m == 'video')) {
+    return ModelChatCategory.vision;
+  }
   switch (capability) {
     case 'vision':
       return ModelChatCategory.vision;
@@ -402,20 +437,28 @@ List<BrainModelOption> usableBrainOptions(List<RegisteredProvider> providers) {
     final endpoint = p.baseUrl.trim();
     if (model.isEmpty || endpoint.isEmpty) continue;
     // capability 取**选中那条**的标注（目录没回模型列表时 = null）。
+    // ⚠️ **模态与形态也取选中那条**（2026-11-23）—— 「能不能看图」判的是
+    // **那一枚模型**，不是那家供应商 ⇒ ⇒ 少取一份 ⇒ ⇒ 「能看图」判错人。
     String? capability;
+    List<String> modalities = const [];
+    String? modelClass;
     for (final m in p.models) {
       if (m.id == model) {
         capability = m.capability;
+        modalities = m.inputModalities;
+        modelClass = m.modelClass;
         break;
       }
     }
-    if (chatCategoryOf(capability) == null) continue;
+    if (chatCategoryOf(capability, modalities, modelClass) == null) continue;
     options.add(BrainModelOption(
       id: p.id,
       name: p.name,
       model: model,
       baseUrl: endpoint,
       capability: capability,
+      inputModalities: modalities,
+      modelClass: modelClass,
     ));
   }
   return options;
@@ -789,9 +832,6 @@ class CapabilityDefaultsView {
   /// 合法能力词（llm / asr / tts …）。
   final List<String> capabilities;
 
-  /// 当前的分档默认（能力词 → 上游模型 id）。
-  final Map<String, String> defaults;
-
   /// **按引擎 id 解析**的能力词（asr / tts）—— 端脑说了算。
   ///
   /// ⚠️ 客户端**不许自己造**这张表 ⇒ ⇒ 也不许拿目录面（能下载的权重清单）
@@ -803,6 +843,32 @@ class CapabilityDefaultsView {
   /// ⚠️ **空列表 = 这台大脑此刻没注册这类引擎**（不是「没有这个能力」）。
   final Map<String, List<String>> registered;
 
+  /// **哪些能力档支持逐叶区覆盖**（端脑说的）—— null ＝ 老端脑没这个字段。
+  ///
+  /// ⚠️ 与 [engineResolved] **是两件事，不许互相顶替**：那一列说的是
+  /// 「这一档的**默认模型**是按引擎 id 到注册表解析」，这一列说的是
+  /// 「这一档**逐叶区**的覆盖有没有人读」⇒ ⇒ 分列两个字段。
+  ///
+  /// ⚠️ **null ≠ 空列表**：null ＝ 端脑**没说**（老端脑 ⇒ ⇒ 退回旧口径
+  /// [engineResolved]）；空列表 ＝ 端脑**说了**「一档都不支持逐叶区覆盖」。
+  final List<String>? perLobeCapable;
+
+  /// **「全局默认模型」那张表里真的有读者**的那几档（能力词）—— 端脑说
+  /// 的（2026-11-22 新增）。
+  ///
+  /// ⚠️ **与 [engineResolved] 是两件事，不许互相顶替** —— 那一列说的是
+  /// 「这一档的默认模型**按引擎 id 到注册表**解析」；这一列说的是
+  /// 「**全局默认**这一格有没有人读」⇒ ⇒ 客户端据此决定**给不给全局
+  /// 下拉**。
+  ///
+  /// ⚠️ **翻译那一档在这一列里、却不在 `served` 里** —— 端脑自己**不服务**
+  /// 翻译（它是个话头处理器，不是模型）⇒ ⇒ 但**颞叶进程**读它的全局
+  /// 默认 ⇒ ⇒ 「端脑服务」与「全局默认有人读」**确实是两句话**。
+  ///
+  /// ⚠️ **null ＝ 端脑没说**（老端脑没这个字段）⇒ ⇒ 退回旧口径
+  /// （[engineResolved]）；**空列表 ＝ 端脑说了「一档都不支持」**。
+  final List<String>? globalDefaultConsumed;
+
   /// **端脑此刻服务的那几档**（能力词）。
   ///
   /// ⚠️ 「词表里有」与「端脑服务」是**两句话**：`video_gen`（第 10 档）在
@@ -813,19 +879,20 @@ class CapabilityDefaultsView {
   /// [telencephalonUnservedTiers]）。
   final List<String> served;
 
-  /// **逐叶区的分档覆盖**（叶区 → 能力词 → 引擎 id）—— 端脑当前的那一份。
-  ///
-  /// ⚠️ 与 [defaults] 同一分工：**端脑是权威**，本地那份只是「开机重下发」
-  /// 的 durable 副本 ⇒ ⇒ 显示时**先看这里**（别处改过的配置要看得见）。
-  final Map<String, Map<String, String>> lobeDefaults;
+  /// **「模型 id → 内置音色」目录**（2026-11-21 音色刀）—— 端脑经 synapse
+  /// 出厂音色表（每枚 id 都有探针出处）解析供应商的有效模型清单。
+  /// **没有清单的模型不在表里** ⇒ ⇒ 界面如实说「这一档没有内置音色清单」，
+  /// 不画空下拉（用户原话「每个 tts 模型都有内置的音色……无法被选择」）。
+  final Map<String, List<String>> voices;
 
   const CapabilityDefaultsView({
     this.capabilities = const [],
-    this.defaults = const {},
     this.engineResolved = const [],
     this.registered = const {},
+    this.perLobeCapable,
+    this.globalDefaultConsumed,
     this.served = const [],
-    this.lobeDefaults = const {},
+    this.voices = const {},
   });
 
   factory CapabilityDefaultsView.fromJson(Map<String, dynamic> json) {
@@ -836,16 +903,11 @@ class CapabilityDefaultsView {
         if (c is String && c.trim().isNotEmpty) capabilities.add(c.trim());
       }
     }
-    final defaults = <String, String>{};
-    final rawDefaults = json['defaults'];
-    if (rawDefaults is Map) {
-      rawDefaults.forEach((key, value) {
-        // ⚠️ 值只认**非空字符串** ⇒ ⇒ 坏数据不进来（空串 = 配了但没配）。
-        if (value is String && value.trim().isNotEmpty) {
-          defaults['$key'] = value.trim();
-        }
-      });
-    }
+    // ⚠️⚠️ **`defaults` / `lobe_defaults` 不在这里了**（2026-11-20）——
+    // 默认模型那份**迁到大脑面**（用户裁决：「所有的默认模型都在大脑配置所有
+    // 的种类」）⇒ ⇒ 这一面只说「大脑有哪些档」⇒ ⇒ 当前默认值从**大脑面**
+    // 读（[BrainModelDefaultsView]）⇒ ⇒ 混在一处读 ⇒ ⇒ 读到空表
+    // （失败长得像成功）。
     // ⚠️ **engine_resolved / registered** —— 两套 id 命名空间的分界线。
     final engineResolved = <String>[];
     final rawEngineResolved = json['engine_resolved'];
@@ -874,11 +936,112 @@ class CapabilityDefaultsView {
         if (c is String && c.trim().isNotEmpty) served.add(c.trim());
       }
     }
-    // ⚠️ **lobe_defaults** —— 逐叶区分档覆盖（端脑权威那份）。
+    // ⚠️ **per_lobe_capable**（端脑说哪几档支持逐叶区覆盖）——
+    // **null ＝ 端脑没说**（老端脑没这个字段 ⇒ ⇒ 退回旧口径
+    // [engineResolved]）；**空列表 ＝ 端脑说了「一档都不支持」**。
+    // ⚠️ 这两个形状**不是一回事** ⇒ ⇒ 不许把 null 归一成空列表。
+    List<String>? perLobeCapable;
+    final rawPerLobeCapable = json['per_lobe_capable'];
+    if (rawPerLobeCapable is List) {
+      perLobeCapable = <String>[
+        for (final c in rawPerLobeCapable)
+          if (c is String && c.trim().isNotEmpty) c.trim(),
+      ];
+    }
+    // ⚠️ **global_default_consumed**（2026-11-22）—— 「全局默认有人读」的
+    // 那几档 —— 客户端据此决定**给不给全局下拉**（视频 / 翻译那两档就靠它
+    // 才出现在界面上）。
+    // ⚠️ **null ＝ 端脑没说**（老端脑没这个字段）⇒ ⇒ 退回旧口径；
+    // **空列表 ＝ 端脑说了「一档都不支持」**。
+    List<String>? globalDefaultConsumed;
+    final rawGlobalDefaultConsumed = json['global_default_consumed'];
+    if (rawGlobalDefaultConsumed is List) {
+      globalDefaultConsumed = <String>[
+        for (final c in rawGlobalDefaultConsumed)
+          if (c is String && c.trim().isNotEmpty) c.trim(),
+      ];
+    }
+    // ⚠️ **voices**（2026-11-21）—— 模型 id → 内置音色清单；老端脑没这个
+    // 字段 ⇒ 空表（界面如实说「没有清单」）。
+    final voices = <String, List<String>>{};
+    final rawVoices = json['voices'];
+    if (rawVoices is Map) {
+      rawVoices.forEach((model, list) {
+        if (list is! List) return;
+        final ids = <String>[
+          for (final v in list)
+            if (v is String && v.trim().isNotEmpty) v.trim(),
+        ];
+        if (ids.isNotEmpty) voices['$model'] = ids;
+      });
+    }
+    return CapabilityDefaultsView(
+      capabilities: capabilities,
+      engineResolved: engineResolved,
+      registered: registered,
+      perLobeCapable: perLobeCapable,
+      globalDefaultConsumed: globalDefaultConsumed,
+      served: served,
+      voices: voices,
+    );
+  }
+}
+
+/// **大脑面那份默认模型配置**（2026-11-20）—— 全局分档默认 ＋ 逐叶区自定义。
+///
+/// ⚠️ **默认模型的唯一真源在大脑面** —— 用户原话：「所有的默认模型都在大脑
+/// 配置所有的种类；端脑如果保留，也只是单纯继承叶区的自定义配置，最好也
+/// 存储在大脑这一层」⇒ ⇒ 端脑面那条 capability-defaults **下线**了 ⇒ ⇒
+/// 这一面**替代**它。
+///
+/// ⚠️ **两件事分居两面**（不许混回一条路由）—— 端脑面说「有哪些档」，大脑面
+/// 说「用哪个」⇒ ⇒ 混了「谁说了算」就又变回没定。
+class BrainModelDefaultsView {
+  /// 全局分档默认（能力词 → 上游模型 id）—— **所有种类**。
+  final Map<String, String> defaults;
+
+  /// **逐叶区的分档覆盖**（叶区 → 能力词 → 模型 id）。
+  ///
+  /// ⚠️ **大脑面是权威**，本地那份只是「开机重下发」的 durable 副本 ⇒ ⇒
+  /// 显示时**先看这里**（别处改过的配置要看得见）。
+  final Map<String, Map<String, String>> lobeDefaults;
+
+  /// **TTS 音色**（2026-11-21 音色刀）—— 用户选的那枚 voice id；
+  /// null = 没选（voice 面回落族默认）。真源在大脑面，端脑只继承。
+  final String? ttsVoice;
+
+  const BrainModelDefaultsView({
+    this.defaults = const {},
+    this.lobeDefaults = const {},
+    this.ttsVoice,
+  });
+
+  factory BrainModelDefaultsView.fromJson(Map<String, dynamic> json) {
+    final defaults = <String, String>{};
+    // ⚠️ **载荷形状**：`{defaults: {defaults: {...}}, lobe_models: {lobe_models: {...}}}`
+    // ⇒ ⇒ 值在**里层**那个 `defaults` / `lobe_models` 里（Rust 那两格是
+    // 结构体 ⇒ ⇒ serde 把它们各包一层）⇒ ⇒ 两层都要认（外层缺 ⇒ 兼容旧形）。
+    final outerDefaults = json['defaults'];
+    final rawDefaults = outerDefaults is Map && outerDefaults['defaults'] is Map
+        ? outerDefaults['defaults'] as Map
+        : outerDefaults;
+    if (rawDefaults is Map) {
+      rawDefaults.forEach((key, value) {
+        // ⚠️ 值只认**非空字符串** ⇒ ⇒ 坏数据不进来（空串 = 配了但没配）。
+        if (value is String && value.trim().isNotEmpty) {
+          defaults['$key'] = value.trim();
+        }
+      });
+    }
     final lobeDefaults = <String, Map<String, String>>{};
-    final rawLobeDefaults = json['lobe_defaults'];
-    if (rawLobeDefaults is Map) {
-      rawLobeDefaults.forEach((lobe, caps) {
+    final outerLobes = json['lobe_models'] ?? json['lobe_defaults'];
+    final rawLobes = outerLobes is Map && outerLobes['lobe_models'] is Map
+        ? outerLobes['lobe_models'] as Map
+        : (outerLobes is Map && outerLobes['lobe_defaults'] is Map
+            ? outerLobes['lobe_defaults'] as Map
+            : outerLobes);
+    if (rawLobes is Map) {
+      rawLobes.forEach((lobe, caps) {
         if (caps is! Map) return;
         final one = <String, String>{};
         caps.forEach((cap, id) {
@@ -887,13 +1050,14 @@ class CapabilityDefaultsView {
         if (one.isNotEmpty) lobeDefaults['$lobe'] = one;
       });
     }
-    return CapabilityDefaultsView(
-      capabilities: capabilities,
+    // ⚠️ **tts_voice**（2026-11-21）—— 空串当缺席（「配了但没配」不进来）。
+    final rawVoice = json['tts_voice'];
+    final ttsVoice =
+        rawVoice is String && rawVoice.trim().isNotEmpty ? rawVoice.trim() : null;
+    return BrainModelDefaultsView(
       defaults: defaults,
-      engineResolved: engineResolved,
-      registered: registered,
-      served: served,
       lobeDefaults: lobeDefaults,
+      ttsVoice: ttsVoice,
     );
   }
 }
@@ -1104,9 +1268,15 @@ class CapabilityCandidateOption {
 /// 挡在外面是对的；**云腿落地之后**，挡在外面就成了「用户少看到一半能用
 /// 的模型」⇒ ⇒ 两刀是一对，缺谁都不行。
 ///
+/// ⚠️ **`video_gen` 在列**（2026-11-21）—— 端脑 `api/videos.rs` 的门面
+/// 走「先查云供应商模型表 ⇒ 命中代理云端」这同一条分流（与 images/voice
+/// 逐字同形，U+3796 匹配器实测过）⇒ ⇒ 目录面标了 `video_gen` 的云模型 id
+/// （MiniMax-H3 那族）**真的能用**；不在列时能力页连那一行都凑不齐
+/// （用户原话：「视频模型……无法被选择」）。
+///
 /// ⚠️ 与桌面端 `capabilityDefaults.ts` 的 `CATALOG_RESOLVED_TIERS`
 /// **必须一模一样**（两端纯模块同源，改一边就改另一边）。
-const Set<String> catalogResolvedTiers = {'image_gen', 'asr', 'tts'};
+const Set<String> catalogResolvedTiers = {'image_gen', 'asr', 'tts', 'video_gen'};
 
 /// [catalogResolvedTiers] 之中，目录面**只并「云供应商」条目**的那几档。
 ///
@@ -1117,9 +1287,24 @@ const Set<String> catalogResolvedTiers = {'image_gen', 'asr', 'tts'};
 /// ⚠️ `image_gen` **不在**：内置目录的 imagegen 条目（`moss-image`）在
 /// imagegen 注册表那套同名 ⇒ 维持原状（整档并）。
 ///
+/// ⚠️ **`video_gen` 在列**（2026-11-21）—— 视频档**没有本地引擎命名空间**
+/// （`videos.rs` 只查云供应商表；内置目录若混进本地 id ⇒ 存得进去、必失败）
+/// ⇒ ⇒ 只并云供应商条目。
+///
 /// ⚠️ 与桌面端 `capabilityDefaults.ts` 的 `CLOUD_ONLY_UNION_TIERS`
 /// **必须一模一样**（两端纯模块同源，改一边就改另一边）。
-const Set<String> cloudOnlyUnionTiers = {'asr', 'tts'};
+const Set<String> cloudOnlyUnionTiers = {'asr', 'tts', 'video_gen'};
+
+/// **候选取「已注册面」的那几档**（端脑 `engine_resolved` 说的那几档之外）。
+///
+/// ⚠️ `vision` / `forecast`：端脑把这两档**此刻已注册**的引擎 id 下发到
+/// `registered`（neuron 的 `vision_registry` / `chronos2_registry`）⇒ ⇒
+/// 候选取**已注册面** ⇒ ⇒ **不许**拿目录面（能下载的权重清单）那套 id 去
+/// 填 ⇒ ⇒ 那是「**存得进去、用不了**」（2026-11-09 那族病的同形复发）。
+///
+/// ⚠️ 这两档**不并**目录面（不像 [catalogResolvedTiers] 那几档）—— 端脑
+/// 没有为它们开「云供应商那条腿」⇒ ⇒ 目录面的 id 端脑解析不到。
+const Set<String> registeredFaceTiers = {'vision', 'forecast'};
 
 /// **端脑整条链没有服务路径的那几档**（产品事实，不随端脑版本变）。
 ///
@@ -1161,17 +1346,33 @@ bool isServedCapability(String cap, List<String>? served) {
 /// —— 它们既有本地引擎注册表、又有云供应商那条腿；其中 **asr/tts 只并云
 /// 供应商的条目**（[cloudOnlyUnionTiers]——内置目录的本地 id 端脑解析不到），
 /// image_gen 维持整档并 ⇒ 只给一半 ⇒ 用户少看到一半能用的模型。
+///
+/// ⚠️ **[registeredFaceTiers] 那几档（vision / forecast）⇒ 候选取「已注册
+/// 面」**（端脑把这两档已注册的 id 下发到 `registered`）⇒ ⇒ **不并**目录面
+/// ⇒ ⇒ 目录面那套 id 是「存得进去、用不了」。
+///
+/// ⚠️ **翻译那一档（[translationCapability]）是「显式映射」**：翻译模型**就是
+/// 一枚对话模型**（颞叶是拿它打 `/v1/chat/completions` 的）⇒ ⇒ 候选取
+/// **目录面里 `llm` 那一档**（对话模型那批）⇒ ⇒ 这是**说得出理由**的映射，
+/// 不是「找不到就随便塞」。
 Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
   Map<String, List<CapabilityModelCandidate>> catalog,
   List<String> engineResolved,
   Map<String, List<String>> registered,
 ) {
   final resolved = engineResolved.toSet();
+  // ⚠️ **候选取「已注册面」的那几档** —— 端脑 `engine_resolved` 说的那几档
+  // ＋ **`registered` 里出现的每一个键**（端脑只为 `REGISTRY_BACKED` 那几档
+  // 下发键 ⇒ ⇒ 键本身就是「这一档有注册表」的声明——2026-11-21：
+  // embedding / rerank 在这张键表里却不在旧硬编码名单里 ⇒ ⇒ 海马体两档的
+  // 候选永远合成不出来，「契约通了、候选没通」）
+  // ＋ [registeredFaceTiers]（vision / forecast 的老端脑兜底，兼容保留）。
+  final registeredFace = {...resolved, ...registered.keys, ...registeredFaceTiers};
   final out = <String, List<CapabilityCandidateOption>>{};
   for (final entry in catalog.entries) {
     final cap = entry.key;
     final list = entry.value;
-    if (!resolved.contains(cap)) {
+    if (!registeredFace.contains(cap)) {
       out[cap] = [
         for (final c in list) CapabilityCandidateOption(id: c.id, label: c.label),
       ];
@@ -1197,7 +1398,7 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
   }
   // ⚠️ **按引擎 id 解析、但目录面里没有这一档** ⇒ ⇒ 也要列出来（已注册的
   // id 才是唯一真相 ⇒ ⇒ 它可能压根不在供应商目录里）。
-  for (final cap in resolved) {
+  for (final cap in registeredFace) {
     if (out.containsKey(cap)) continue;
     final ids = registered[cap] ?? const <String>[];
     if (ids.isEmpty) continue;
@@ -1205,6 +1406,17 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
       for (final id in ids) CapabilityCandidateOption(id: id, label: id),
     ];
   }
+  // ⚠️ **翻译那一档：候选＝对话模型那批**（显式映射，见上面的说明）。
+  // · 翻译模型**就是一枚对话模型** —— 颞叶是拿它打 `/v1/chat/completions`
+  //   的 ⇒ ⇒ 候选必须取**目录面里 `llm` 那一档**（对话模型那批）；
+  // · 目录面里没有对话模型 ⇒ ⇒ 这一档是空列表 ⇒ ⇒ 界面只给状态说明
+  //   （不给一个只能选「跟随全局」的空下拉）。
+  final chatCandidates =
+      catalog[chatCapability] ?? const <CapabilityModelCandidate>[];
+  out[translationCapability] = [
+    for (final c in chatCandidates)
+      CapabilityCandidateOption(id: c.id, label: c.label),
+  ];
   return out;
 }
 
@@ -1241,7 +1453,11 @@ List<({String capability, String modelId})> unusableCapabilityDefaults(
       out.add((capability: cap, modelId: id));
       return;
     }
-    if (!resolved.contains(cap)) return;
+    // ⚠️ **注册面 = engine_resolved ∪ registered 的键**（与
+    // [capabilityOptionsByCapability] 同一口径，2026-11-21）——
+    // embedding / rerank 这类「有注册表、不按引擎 id 解析对话」的档，
+    // 配了个注册表里没有的 id 同样**用不了**，必须报得出来。
+    if (!resolved.contains(cap) && !registered.containsKey(cap)) return;
     final ids = registered[cap] ?? const <String>[];
     if (ids.contains(id)) return;
     // ⚠️ **别把「能用」报成「用不了」**：image_gen 那一档的云模型 id
@@ -1262,27 +1478,62 @@ List<({String capability, String modelId})> unusableCapabilityDefaults(
 /// 往分档默认里写 `llm` ⇒ ⇒ 存得进去、路由一点不动（真机 2026-11-11 实测）。
 const String chatCapability = 'llm';
 
+/// 「翻译」这一档的能力词。
+///
+/// ⚠️ **翻译模型就是一枚对话模型** —— 颞叶是拿它打 `/v1/chat/completions`
+/// 的 ⇒ ⇒ 它的候选取**对话模型那批**（目录面里 `llm` 那一档）。
+const String translationCapability = 'translation';
+
 /// 分档默认里**端脑真的会读**的那几档（不含对话档）。
 ///
-/// ⚠️ 分档默认那张表在端脑里**只有按引擎 id 解析的档有读者**（语音识别 /
-/// 语音合成 / 图片生成 —— 端脑用 `engine_resolved` 说出来）；其余档
-/// （向量 / 重排 / …）写得进去、没人读 ⇒ ⇒ 给一个下拉就是「选了没用」
-/// ⇒ ⇒ 失败长得像成功 ⇒ ⇒ 界面只给选了真有用的档。
+/// ⚠️ **判据是端脑说的「全局默认有人读」那份清单**（2026-11-22 新增的
+/// `global_default_consumed`）⇒ ⇒ 语音识别 / 语音合成 / 图片生成 /
+/// **视频生成** / **翻译** 那五档。
 ///
-/// ⚠️ **端脑没说**（`engine_resolved` 为空 —— 老端脑不带这个字段）⇒ ⇒
-/// 客户端没有依据判断哪档有读者 ⇒ ⇒ **不替它判**：除对话档外原样全给。
+/// ⚠️ **为什么不再拿 `engine_resolved` 当代理** —— 那一列说的是「这一档
+/// 的默认模型**按引擎 id 到注册表**解析」⇒ ⇒ **视频生成与翻译都不按引擎
+/// id 解析**（视频走云供应商、翻译就是一枚对话模型）⇒ ⇒ 用那一列当代理
+/// ⇒ ⇒ 视频与翻译**拿不到下拉**（用户原话：「全局视频模型 翻译模型 也需要
+/// 支持配置」）⇒ ⇒ **存得进去、没人读**＝失败长得像成功。
+///
+/// ⚠️ **端脑没说**（`global_default_consumed` 为 null —— 老端脑没这个
+/// 字段）⇒ ⇒ 退回旧口径（`engine_resolved`）；**两处都没说** ⇒ ⇒
+/// **不替它判**：除对话档外原样全给。
 ///
 /// 顺序跟端脑的词表走（[capabilities] 的顺序）。
 List<String> consumedCapabilityTiers(
   List<String> capabilities,
-  List<String> engineResolved,
-) {
-  final resolved = engineResolved.toSet();
+  List<String>? globalDefaultConsumed, [
+  List<String> engineResolved = const [],
+]) {
+  final consumed = _globalDefaultReaders(
+    globalDefaultConsumed,
+    engineResolved,
+    capabilities,
+  );
   return [
     for (final cap in capabilities)
-      if (cap != chatCapability && (resolved.isEmpty || resolved.contains(cap)))
-        cap,
+      if (cap != chatCapability && consumed.contains(cap)) cap,
   ];
+}
+
+/// **「全局默认有人读」那份清单** —— 三档来源，逐级回退。
+///
+/// ⚠️ **null（端脑没说）⇒ 退回 `engine_resolved`**；
+/// ⚠️ **连 `engine_resolved` 都是空 ⇒ 不替它判**（⇒ ⇒ 全部候选档）；
+/// ⚠️ **端脑说了（哪怕是空列表）⇒ ⇒ 以它为准**。
+Set<String> _globalDefaultReaders(
+  List<String>? globalDefaultConsumed,
+  List<String> engineResolved,
+  List<String> capabilities,
+) {
+  if (globalDefaultConsumed != null) {
+    return globalDefaultConsumed.toSet();
+  }
+  if (engineResolved.isNotEmpty) {
+    return engineResolved.toSet();
+  }
+  return capabilities.toSet();
 }
 
 /// 分档默认里**端脑不读**的那几档（要拿去告诉用户「这几类暂时没得选」）。
@@ -1291,15 +1542,230 @@ List<String> consumedCapabilityTiers(
 /// 端脑没说哪几档有读者 ⇒ ⇒ 空列表（不许编一句「这几类没人读」）。
 List<String> unconsumedCapabilityTiers(
   List<String> capabilities,
-  List<String> engineResolved,
-) {
-  final resolved = engineResolved.toSet();
-  if (resolved.isEmpty) return const [];
+  List<String>? globalDefaultConsumed, [
+  List<String> engineResolved = const [],
+]) {
+  // ⚠️ **端脑没说**（新字段缺席 ＋ 旧字段也是空）⇒ ⇒ 空列表。
+  if (globalDefaultConsumed == null && engineResolved.isEmpty) {
+    return const [];
+  }
+  final consumed = _globalDefaultReaders(
+    globalDefaultConsumed,
+    engineResolved,
+    capabilities,
+  );
   return [
     for (final cap in capabilities)
-      if (cap != chatCapability && !resolved.contains(cap)) cap,
+      if (cap != chatCapability && !consumed.contains(cap)) cap,
   ];
 }
+
+/// 分档里**端脑真的会读它的 per-lobe 覆盖**的那几档（固定那两档）。
+///
+/// ⚠️ 这两档是端脑 **voice 面**（asr / tts）认请求体的 `lobe` 的
+/// ⇒ ⇒ 它们在 `lobe_defaults`（分档默认面）上有 per-lobe 读者
+/// ⇒ ⇒ 界面给下拉是有效的。
+const Set<String> consumedPerLobeTiers = {'asr', 'tts'};
+
+/// 某一档分档**端脑真的读**它的 per-lobe 覆盖吗？
+///
+/// ⚠️ **只有真的有人读**，界面才给下拉 —— 给了下拉却没人读 ⇒ ⇒
+/// 「选了没人用」（失败长得像成功）。
+///
+/// - `llm` —— 走**路由面**（`lobe_models`）⇒ 有读者；
+/// - **端脑说了**（`per_lobe_capable` 非 null）⇒ ⇒ **以它为准**（它说哪
+///   几档支持逐叶区覆盖，就是哪几档）；
+/// - 端脑**没说**（老端脑没这个字段）⇒ ⇒ 退回旧口径：
+///   [consumedPerLobeTiers]（asr / tts）＋ 端脑 `engine_resolved` 里那几档
+///   （按引擎 id 解析的那族，voice 面 / images 面认请求体的 `lobe`）。
+///
+/// ⚠️ **客户端不许自己硬编码那份名单** —— 「哪几档支持逐叶区覆盖」是端脑
+/// 的事实（它改了自己的消费点，客户端就自动跟着变）⇒ ⇒ 只在端脑**没说**
+/// 时才用旧口径兜底。
+///
+/// ⚠️ 这里判的是「**这一档有没有读者**」，**不是**「给哪些叶区渲染这一档」
+/// —— 后者由**逐叶区的槽位表**决定（[lobeModelSlotsProvider]）。
+/// 拿**全局** `engine_resolved` 给**每个**叶区渲染全部档 ⇒ ⇒ 前额叶底下
+/// 也会冒出「语音识别 / 语音合成」（那正是这一刀拆掉的那个根因）。
+bool tierHasPerLobeReader(
+  String capability,
+  List<String> engineResolved, [
+  List<String>? perLobeCapable,
+]) {
+  if (capability == chatCapability) return true;
+  // ⚠️ **端脑说了 ⇒ ⇒ 以它为准**（它比 `engine_resolved` 更贴近「这一档
+  // 有没有人读它的逐叶区覆盖」）。
+  if (perLobeCapable != null) return perLobeCapable.contains(capability);
+  // ⚠️ **端脑没说（老端脑）⇒ ⇒ 退回旧口径** —— 行为与上一刀逐字一致。
+  if (consumedPerLobeTiers.contains(capability)) return true;
+  return engineResolved.contains(capability);
+}
+
+/// 这一档在叶区里**给不给下拉**（两个条件都要满足）。
+///
+/// - **有读者** —— 端脑说这一档的逐叶区覆盖有人读（[tierHasPerLobeReader]）；
+/// - **有候选** —— 下拉里至少有一个可选 id。
+///
+/// ⚠️ **「有候选」这一条只约束端脑**新加**的那几档**（旧口径下没人读的
+/// 档）—— 旧口径下就有读者的那几档（asr / tts / image_gen）**保持原样**
+/// （候选为空也给下拉）⇒ ⇒ 老端脑下行为与上一刀**逐字一致**。
+///
+/// ⚠️ 空下拉（只能选「跟随全局」）＝「选了没人用」＝失败长得像成功 ⇒ ⇒
+/// 端脑新加的那几档没有候选时**只给状态说明**，不给下拉。
+bool tierOffersPerLobeDropdown(
+  String capability,
+  List<String> engineResolved,
+  List<String>? perLobeCapable, {
+  required bool hasCandidates,
+}) {
+  if (!tierHasPerLobeReader(capability, engineResolved, perLobeCapable)) {
+    return false;
+  }
+  // ⚠️ 旧口径下就有读者 ⇒ ⇒ 原样（空候选也给下拉）。
+  if (tierHasPerLobeReader(capability, engineResolved, null)) return true;
+  return hasCandidates;
+}
+
+/// 端脑给的**叶区模型槽位表**里的一条槽位。
+///
+/// ⚠️ **槽位表是端脑说的**（`GET /api/telencephalon/lobes/model-slots`）
+/// ⇒ ⇒ 客户端**不自己列举**每个叶区需要哪几档模型 ⇒ ⇒ 端脑改了叶区职责，
+/// 这里自动跟着变。
+class LobeModelSlot {
+  /// 能力词（llm / asr / tts / translation / forecast / vision …）。
+  final String capability;
+
+  /// **必选**？false = 这一档**非必选**（空着时由 [fallback] 顶上）。
+  final bool isRequired;
+
+  /// 这一档**空着时由谁顶上**（null = 没有兜底）。
+  final String? fallback;
+
+  /// 输入模态（text / audio / image …）。
+  final List<String> input;
+
+  /// 输出模态（text / audio / detections …）。
+  final List<String> output;
+
+  const LobeModelSlot({
+    required this.capability,
+    this.isRequired = false,
+    this.fallback,
+    this.input = const [],
+    this.output = const [],
+  });
+
+  /// 这一档的**对话模型**必须能看图（`input` 里带 `image`）。
+  ///
+  /// 用户语言：那个叶区要处理图片 ⇒ ⇒ 它的对话模型得是**能看图**的那一类
+  /// ⇒ ⇒ 下拉里只列能看图的候选（不给一个必然失败的选项）。
+  bool get needsVision => input.contains('image');
+
+  /// 这一档是不是**对话**那一类（走路由面 `lobe_models`）。
+  bool get isChat => capability == chatCapability;
+
+  static LobeModelSlot fromJson(Map<String, dynamic> json) {
+    return LobeModelSlot(
+      // ⚠️ **线上键叫 `type`**（端脑 `CapabilityRequirement.capability` 带
+      // `#[serde(rename = "type")]`，自 74f0969 起如此——端脑集成测
+      // `tests/lobe_model_slots.rs` 读的就是 `s["type"]`）。以前这里读
+      // `json['capability']` ⇒ ⇒ 真机上**每档的词都是空串** ⇒ ⇒ 下拉匹配
+      // 全落空，而测试绿着——因为夹具也写着 `capability`（**夹具抄愿望、
+      // 不抄线上**，2026-11-21 大小写案的姊妹现场）。读线上那把键。
+      capability: json['type'] as String? ?? '',
+      // ⚠️ 端脑的键叫 `required`（Dart 里 `required` 是内建标识符，
+      // 当字段名用会跟构造器的 `required` 修饰符打架 ⇒ ⇒ 这里改叫
+      // `isRequired`，**取值语义不变**）。
+      isRequired: json['required'] == true,
+      fallback: json['fallback'] as String?,
+      input: (json['input'] as List?)?.cast<String>() ?? const [],
+      output: (json['output'] as List?)?.cast<String>() ?? const [],
+    );
+  }
+
+  @override
+  String toString() => 'LobeModelSlot($capability, required: $isRequired, '
+      'fallback: $fallback)';
+}
+
+/// 一个叶区的**槽位清单**。
+class LobeModelSlotSpec {
+  /// 叶区名（端脑登记表里的名字 —— 路由负载 `lobe_models` 的键）。
+  final String name;
+
+  /// 叶区是干什么的。
+  final String description;
+
+  /// 这一叶区需要的模型档位（**逐叶区**，不是全局那一份）。
+  final List<LobeModelSlot> slots;
+
+  const LobeModelSlotSpec({
+    required this.name,
+    this.description = '',
+    this.slots = const [],
+  });
+
+  static LobeModelSlotSpec fromJson(Map<String, dynamic> json) {
+    final rawSlots = json['slots'];
+    return LobeModelSlotSpec(
+      name: json['name'] as String? ?? '',
+      description: json['description'] as String? ?? '',
+      slots: rawSlots is List
+          ? rawSlots
+                .whereType<Map>()
+                .map(
+                  (e) => LobeModelSlot.fromJson(Map<String, dynamic>.from(e)),
+                )
+                .toList()
+          : const [],
+    );
+  }
+}
+
+/// 端脑的**叶区模型槽位表**（叶区 → 这一叶区需要哪几档模型）。
+class LobeModelSlotsView {
+  /// 全部叶区的槽位清单。
+  final List<LobeModelSlotSpec> lobes;
+
+  const LobeModelSlotsView({this.lobes = const []});
+
+  /// 某个叶区的槽位清单。
+  ///
+  /// ⚠️ **null = 端脑没给这一叶区定义槽位** —— 那**不是**「这一叶区
+  /// 不需要任何模型」（这两件事不一样，界面要分开说）。
+  LobeModelSlotSpec? forLobe(String name) {
+    for (final l in lobes) {
+      if (l.name == name) return l;
+    }
+    return null;
+  }
+
+  static LobeModelSlotsView fromJson(Map<String, dynamic> json) {
+    final raw = json['lobes'];
+    return LobeModelSlotsView(
+      lobes: raw is List
+          ? raw
+                .whereType<Map>()
+                .map(
+                  (e) => LobeModelSlotSpec.fromJson(
+                    Map<String, dynamic>.from(e),
+                  ),
+                )
+                .toList()
+          : const [],
+    );
+  }
+}
+
+/// 端脑的**叶区模型槽位表**（逐叶区：哪个叶区需要哪几档模型）。
+///
+/// ⚠️ **单一真源是端脑** ⇒ ⇒ 客户端不再拿**全局** `engine_resolved`
+/// 给每个叶区渲染全部档（那正是「前额叶底下冒语音识别」的根因）。
+final lobeModelSlotsProvider = FutureProvider<LobeModelSlotsView>((ref) async {
+  final client = ref.watch(telencephalonClientProvider);
+  final raw = await client.getLobeModelSlots();
+  return LobeModelSlotsView.fromJson(raw);
+});
 
 /// 端脑注册的**原生叶区**清单（直读端脑 —— 叶区列表不硬编码）。
 ///
@@ -1310,11 +1776,26 @@ final nativeLobesProvider = FutureProvider<List<NativeLobeInfo>>((ref) async {
   return client.listNativeLobes();
 });
 
-/// 端脑的**分档默认模型**（词表 ＋ 当前值）—— 端脑是单一真源。
+/// **大脑的「能力目录」**（词表 / 服务哪几档 / 已注册面）—— 端脑是单一真源。
+///
+/// ⚠️ **它不含当前默认值**（2026-11-20）—— 默认模型那份**迁到大脑面** ⇒ ⇒
+/// 当前默认值读 [brainModelDefaultsProvider] ⇒ ⇒ **两件事分居两面**。
 final capabilityDefaultsProvider = FutureProvider<CapabilityDefaultsView>((ref) async {
   final client = ref.watch(telencephalonClientProvider);
   final raw = await client.getCapabilityDefaults();
   return CapabilityDefaultsView.fromJson(raw);
+});
+
+/// **大脑面那份默认模型配置**（当前值）—— 默认模型的**唯一真源**。
+///
+/// ⚠️ **为什么单独一个 provider** —— 「有哪些档」（端脑）与「用哪个」
+/// （大脑面）是**两件事** ⇒ ⇒ 混在一个 provider 里 ⇒ ⇒ 读端脑那份时顺带把
+/// 默认值读成空表（失败长得像成功）⇒ ⇒ 分开 ⇒ ⇒ 各读各的那一半。
+final brainModelDefaultsProvider =
+    FutureProvider<BrainModelDefaultsView>((ref) async {
+  final client = ref.watch(telencephalonClientProvider);
+  final raw = await client.getBrainModelDefaults();
+  return BrainModelDefaultsView.fromJson(raw);
 });
 
 /// 候选模型（按能力分组）—— 直读大脑供应商目录。

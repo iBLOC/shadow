@@ -41,19 +41,34 @@ class TtsSpeakResult {
   /// `speak(reportSkip: …)`）。
   final bool skipped;
 
+  /// **被打断**（用户开始语音输入 ⇒ ⇒ 主动掐掉的那一记朗读）。
+  ///
+  /// ⚠️ **既不是失败，也不是静音跳过** —— 用户**自己**要说话 ⇒ ⇒ 那一刀
+  /// 是**他要的** ⇒ ⇒ 不许当成故障（弹红条＝把「按我说的做」说成「出错
+  /// 了」）⇒ ⇒ 但它**必须有自己的名字**（不许与「静音跳过」混成一件事
+  /// —— 那是两种不同的原因，混了界面就会说错理由）。
+  final bool interrupted;
+
   /// 没出声的**原因**（原话，不重包）⇒ ⇒ 界面能说清「为什么没声」。
   final String? reason;
 
   const TtsSpeakResult.spoke()
       : spoke = true,
         skipped = false,
+        interrupted = false,
         reason = null;
   const TtsSpeakResult.failed(this.reason)
       : spoke = false,
-        skipped = false;
+        skipped = false,
+        interrupted = false;
   const TtsSpeakResult.skippedMuted(this.reason)
       : spoke = false,
-        skipped = true;
+        skipped = true,
+        interrupted = false;
+  const TtsSpeakResult.interruptedByUser(this.reason)
+      : spoke = false,
+        skipped = false,
+        interrupted = true;
 }
 
 /// **一档探针读数** —— **三态**（不是布尔）。
@@ -197,6 +212,23 @@ class TtsEngine {
   TtsEngineType _engineType = TtsEngineType.brain;
   String _externalUrl = '';
   bool _isInitialized = false;
+
+  /// **打断计数（epoch）** —— 「用户开始语音输入 ⇒ ⇒ 掐掉朗读」这一刀。
+  ///
+  /// ⚠️ **为什么不止「停掉正在播的」**：合成是**一次网络往返** ⇒ ⇒ 用户
+  /// 在那一段里开口 ⇒ ⇒ 那一刻压根**还没播** ⇒ ⇒ 只停「正在播的」等于
+  /// 没停 ⇒ ⇒ 合成回来以后照样会播 ⇒ ⇒ 「打断」看起来没生效（失败长得
+  /// 像成功）⇒ ⇒ 所以**在途的那一轮**要用**同一枚计数**对账。
+  ///
+  /// ⚠️ **单调递增**（不是布尔标志）⇒ ⇒ 连续两次打断不会互相抵消。
+  int _bargeInEpoch = 0;
+
+  /// **这一轮是不是已经被打断了** —— 用户开始说话之后，这一轮朗读
+  /// **不许再出声**（哪怕它此刻正在半路 synthesize）。
+  bool _interrupted(int epoch) => epoch != _bargeInEpoch;
+
+  /// **打断的理由**（原话，不重包）⇒ ⇒ 界面能说清「为什么没读完」。
+  static const String _bargeInReason = '用户开始语音输入 ⇒ 已打断朗读';
 
   /// HTTP client —— **测试可注入**（Rust 腿的「大脑这条腿说不了 ⇒ 回退」判据
   /// 要能真实打到 400/连接失败，而不是靠真机）。形状照
@@ -444,6 +476,10 @@ class TtsEngine {
   }) async {
     if (text.isEmpty) return const TtsSpeakResult.spoke();
 
+    // ⚠️ **本轮的身份** —— 「这一轮朗读」与「用户开始说话」用**同一枚
+    // 计数**对账 ⇒ ⇒ 用户在合成途中开口 ⇒ ⇒ 这一轮**不许再出声**。
+    final epoch = _bargeInEpoch;
+
     // ⚠️ **设备「该安静」⇒ 一次合成都不发**（省 TTS 算力）——
     // · 音量 0 那一档：合成出来的音频**没人听得见** ⇒ ⇒ 那一发纯属浪费；
     // · 静音／振动／勿扰那两档：媒体流其实**还有声**，但用户说了「静音模
@@ -468,6 +504,11 @@ class TtsEngine {
       }
     }
 
+    // ⚠️ **已经被打断的那一轮 ⇒ 一次合成都不发**（省算力，也不吵）——
+    if (_interrupted(epoch)) {
+      return const TtsSpeakResult.interruptedByUser(_bargeInReason);
+    }
+
     // ⚠️ **先读回持久化的引擎选择**（每一条腿都要）——
     //   ❶ 用户在设置页**选过**的那条腿必须真的被用（不读配置 ⇒ ⇒
     //      「选过 Rust 却被 brain 腿接管」⇒ ⇒ 「配了等于没配」）；
@@ -477,21 +518,29 @@ class TtsEngine {
 
     switch (_engineType) {
       case TtsEngineType.brain:
-        return _speakBrain(text, lang, lobe: lobe, allowFallback: allowFallback);
+        return _speakBrain(
+          text,
+          lang,
+          epoch: epoch,
+          lobe: lobe,
+          allowFallback: allowFallback,
+        );
       case TtsEngineType.rust:
-        return _speakRust(text, lang, allowFallback: allowFallback);
+        return _speakRust(text, lang, epoch: epoch, allowFallback: allowFallback);
       case TtsEngineType.external:
         if (_externalUrl.isNotEmpty) {
-          return _speakExternal(text, lang);
+          return _speakExternal(text, lang, epoch: epoch);
         }
         // ⚠️ **外部地址没配 ⇒ 这一格「说不出来」** ⇒ ⇒ 留痕，不静默。
         final reason = '外部 TTS 地址没配';
         debugPrint('TtsEngine.speak: $reason');
-        if (allowFallback) return _speakAndroid(text, lang);
+        if (allowFallback) {
+          return _speakAndroid(text, lang, epoch: epoch);
+        }
         _reportFailure(reason);
         return TtsSpeakResult.failed(reason);
       case TtsEngineType.androidBuiltIn:
-        return _speakAndroid(text, lang);
+        return _speakAndroid(text, lang, epoch: epoch);
     }
   }
 
@@ -511,14 +560,18 @@ class TtsEngine {
   Future<TtsSpeakResult> _speakBrain(
     String text,
     String lang, {
+    required int epoch,
     String? lobe,
     required bool allowFallback,
   }) async {
+    if (_interrupted(epoch)) {
+      return const TtsSpeakResult.interruptedByUser(_bargeInReason);
+    }
     final port = runtimeAgentPort?.call() ?? 0;
     if (port <= 0) {
       final reason = '端脑没起来（端口未知）';
       debugPrint('TtsEngine._speakBrain: $reason');
-      if (allowFallback) return _speakAndroid(text, lang);
+      if (allowFallback) return _speakAndroid(text, lang, epoch: epoch);
       _reportFailure(reason);
       return TtsSpeakResult.failed(reason);
     }
@@ -541,7 +594,7 @@ class TtsEngine {
       );
     } catch (e) {
       debugPrint('TtsEngine._speakBrain: 端脑不可达 ($e)');
-      if (allowFallback) return _speakAndroid(text, lang);
+      if (allowFallback) return _speakAndroid(text, lang, epoch: epoch);
       final reason = '端脑不可达：$e';
       _reportFailure(reason);
       return TtsSpeakResult.failed(reason);
@@ -551,11 +604,16 @@ class TtsEngine {
       final reason =
           '端脑合成失败（HTTP ${response.statusCode}）：${_excerpt(response.body)}';
       debugPrint('TtsEngine._speakBrain: $reason');
-      if (allowFallback) return _speakAndroid(text, lang);
+      if (allowFallback) return _speakAndroid(text, lang, epoch: epoch);
       _reportFailure(reason);
       return TtsSpeakResult.failed(reason);
     }
 
+    // ⚠️ **合成这一段路上用户开口了** ⇒ ⇒ 这一轮**不许再出声** ——
+    // 只停「正在播的」不够（那一刻压根还没播）。
+    if (_interrupted(epoch)) {
+      return const TtsSpeakResult.interruptedByUser(_bargeInReason);
+    }
     final played = await _playAudioBytes(response.bodyBytes);
     if (!played) {
       final reason = '端脑合成成功，但音频没播出来';
@@ -568,7 +626,14 @@ class TtsEngine {
   /// Android 内置 TTS（原生通道）—— **唯一实现**：正常腿与其它腿的
   /// 回退都走这一条。同一条规则写两份 ⇒ 变异只打掉一份时另一份会把
   /// 断言喂饱（假绿教训，别再犯）。
-  Future<TtsSpeakResult> _speakAndroid(String text, String lang) async {
+  Future<TtsSpeakResult> _speakAndroid(
+    String text,
+    String lang, {
+    required int epoch,
+  }) async {
+    if (_interrupted(epoch)) {
+      return const TtsSpeakResult.interruptedByUser(_bargeInReason);
+    }
     final initialized = await initialize();
     if (!initialized) {
       // ⚠️ **这台设备上 Android 内置 TTS 可能压根起不来**（真机实测
@@ -597,8 +662,12 @@ class TtsEngine {
   Future<TtsSpeakResult> _speakRust(
     String text,
     String lang, {
+    required int epoch,
     required bool allowFallback,
   }) async {
+    if (_interrupted(epoch)) {
+      return const TtsSpeakResult.interruptedByUser(_bargeInReason);
+    }
     final http.Response response;
     try {
       response = await _http.post(
@@ -615,7 +684,7 @@ class TtsEngine {
     } catch (e) {
       // 大脑没起来（端口 0 / 连接拒绝）：对「模型没设置」来说是同一个事实。
       debugPrint('TtsEngine._speakRust: brain unreachable ($e)');
-      if (allowFallback) return _speakAndroid(text, lang);
+      if (allowFallback) return _speakAndroid(text, lang, epoch: epoch);
       final reason = '本地大脑不可达：$e';
       _reportFailure(reason);
       return TtsSpeakResult.failed(reason);
@@ -628,7 +697,7 @@ class TtsEngine {
         'TtsEngine._speakRust: HTTP ${response.statusCode} '
         '${_excerpt(response.body)}',
       );
-      if (allowFallback) return _speakAndroid(text, lang);
+      if (allowFallback) return _speakAndroid(text, lang, epoch: epoch);
       final reason = '本地大脑回 ${response.statusCode}：${_excerpt(response.body)}';
       _reportFailure(reason);
       return TtsSpeakResult.failed(reason);
@@ -641,13 +710,17 @@ class TtsEngine {
         debugPrint('TtsEngine._speakRust: No audio in response');
         // ⚠️ `await` —— 不加的话这条 `return` 把一个 Future 从 try 里抛出去
         // ⇒ ⇒ 异常会**绕过**这个 try 的 catch ⇒ ⇒ 错误没人接。
-        if (allowFallback) return await _speakAndroid(text, lang);
+        if (allowFallback) return await _speakAndroid(text, lang, epoch: epoch);
         final reason = '本地大脑回 200 但没有音频';
         _reportFailure(reason);
         return TtsSpeakResult.failed(reason);
       }
 
       final audioBytes = base64Decode(audioBase64);
+      // ⚠️ **合成这一段路上用户开口了** ⇒ ⇒ 这一轮**不许再出声**。
+      if (_interrupted(epoch)) {
+        return const TtsSpeakResult.interruptedByUser(_bargeInReason);
+      }
       final played = await _playAudioBytes(audioBytes);
       if (!played) {
         final reason = '本地大脑合成成功，但音频没播出来';
@@ -657,7 +730,7 @@ class TtsEngine {
       return const TtsSpeakResult.spoke();
     } catch (e) {
       debugPrint('TtsEngine._speakRust error: $e');
-      if (allowFallback) return _speakAndroid(text, lang);
+      if (allowFallback) return _speakAndroid(text, lang, epoch: epoch);
       final reason = '本地大脑的音频解不开：$e';
       _reportFailure(reason);
       return TtsSpeakResult.failed(reason);
@@ -710,7 +783,14 @@ class TtsEngine {
     }
   }
 
-  Future<TtsSpeakResult> _speakExternal(String text, String lang) async {
+  Future<TtsSpeakResult> _speakExternal(
+    String text,
+    String lang, {
+    required int epoch,
+  }) async {
+    if (_interrupted(epoch)) {
+      return const TtsSpeakResult.interruptedByUser(_bargeInReason);
+    }
     try {
       final client = HttpClient();
       final request = await client.postUrl(Uri.parse(_externalUrl));
@@ -732,6 +812,9 @@ class TtsEngine {
       // 字节 ／ JSON 里 base64 的音频。**都不是** ⇒ ⇒ 老实说「不像音频」。
       final contentType = response.headers.value('content-type') ?? '';
       if (contentType.contains('audio/')) {
+        if (_interrupted(epoch)) {
+          return const TtsSpeakResult.interruptedByUser(_bargeInReason);
+        }
         final played = await _playAudioBytes(bytes);
         if (!played) {
           const reason = '外部 TTS 回了音频，但没播出来';
@@ -743,6 +826,9 @@ class TtsEngine {
       final data = _tryJsonMap(bytes);
       final audioBase64 = data?['audio'] as String?;
       if (audioBase64 != null && audioBase64.isNotEmpty) {
+        if (_interrupted(epoch)) {
+          return const TtsSpeakResult.interruptedByUser(_bargeInReason);
+        }
         final played = await _playAudioBytes(base64Decode(audioBase64));
         if (!played) {
           const reason = '外部 TTS 回了音频，但没播出来';
@@ -763,7 +849,18 @@ class TtsEngine {
     }
   }
 
+  /// **打断朗读** —— 用户开始语音输入时调用（也用于「点一下就停」）。
+  ///
+  /// ⚠️ **两件事一起做**：① 原生那边停（MediaPlayer／Android TTS）
+  /// ② **epoch 加一** ⇒ ⇒ **在途的合成**回来以后不许播 ⇒ ⇒ 否则这一刀
+  /// 只在「恰好已经在播」的时候才生效 ⇒ ⇒ 看起来时灵时不灵。
+  ///
+  /// ⚠️ **打断不是失败** ⇒ ⇒ 不进失败流（不弹红条）—— 用户自己开口要说话，
+  /// 按他说的做 ⇒ ⇒ 不该被说成「出错了」。
   Future<void> stop() async {
+    _bargeInEpoch++;
+    // ⚠️ **这一行是取证点** —— 真机 logcat 里要能看见「打断」真的发生了。
+    debugPrint('[TtsEngine] 打断朗读（epoch=$_bargeInEpoch）');
     try {
       await _channel.invokeMethod<bool>('stop');
     } catch (e) {

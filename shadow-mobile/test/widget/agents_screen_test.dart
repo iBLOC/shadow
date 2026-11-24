@@ -10,6 +10,9 @@ import 'package:shadow_mobile/screens/agents_screen.dart';
 import 'package:shadow_mobile/services/database/app_settings.dart';
 import 'package:shadow_mobile/services/database/database_helper.dart';
 import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/widgets/brain/default_model_card.dart';
+import 'package:shadow_mobile/widgets/brain/lobe_model_override_row.dart';
+import 'package:shadow_mobile/widgets/glass_card.dart';
 import 'test_helper.dart';
 
 void main() {
@@ -157,6 +160,44 @@ void main() {
           brainProviderOptionsProvider.overrideWith(
             (ref) => Future.value(usableBrainOptions(_brainProviders())),
           ),
+          // 分档默认（哪几档按引擎 id 解析 ⇒ ⇒ 它们有 per-lobe 读者）
+          // 与候选 —— 同样覆盖注入，不真发 HTTP。
+          capabilityDefaultsProvider.overrideWith(
+            (ref) => Future.value(
+              const CapabilityDefaultsView(
+                capabilities: ['llm', 'asr', 'tts', 'embedding', 'rerank'],
+                engineResolved: ['asr', 'tts'],
+                // ⚠️ 2026-11-21：海马体两档在 `per_lobe_capable` 里（端脑
+                // 说了算）；候选取 registered 的键（注册面合成器认它）。
+                perLobeCapable: [
+                  'asr',
+                  'tts',
+                  'embedding',
+                  'rerank',
+                ],
+                registered: {
+                  'asr': ['whisper-model'],
+                  'tts': <String>[],
+                  'embedding': ['bge-m3'],
+                  'rerank': <String>[],
+                },
+              ),
+            ),
+          ),
+          capabilityOptionsProvider.overrideWith(
+            (ref) => Future.value(
+              capabilityOptionsByCapability(
+                const {},
+                const ['asr', 'tts'],
+                const {
+                  'asr': ['whisper-model'],
+                  'tts': <String>[],
+                  'embedding': ['bge-m3'],
+                  'rerank': <String>[],
+                },
+              ),
+            ),
+          ),
           // 设置仓储换内存版（真库那次读是真实文件 I/O，fake-async 卡死）。
           appSettingsRepositoryProvider.overrideWithValue(_FakeAppSettings()),
           // 端脑 client 换假的 —— 叶区登记表与下发路由不真发 HTTP。
@@ -187,6 +228,21 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    /// 某个叶区那张卡（按卡里的叶区名定位）。
+    Finder agentCard(String lobe) => find.ancestor(
+          of: find.text(lobe),
+          matching: find.byType(GlassCard),
+        );
+
+    /// 某个叶区那一行的**对话**下拉（槽位表里 `llm` 那一档）。
+    Finder chatDropdown(String lobe) => find.descendant(
+          of: find.descendant(
+            of: agentCard(lobe),
+            matching: find.byType(LobeModelOverrideRow),
+          ),
+          matching: find.byType(DropdownButton<String>),
+        );
+
     testWidgets('native lobe gets the override dropdown, prompt agent does not', (
       WidgetTester tester,
     ) async {
@@ -196,7 +252,59 @@ void main() {
       expect(find.text('temporal'), findsOneWidget);
       expect(find.text('writer'), findsOneWidget);
       // 只有原生叶区有下拉 —— prompt agent 不给一个静默无效的选项。
-      expect(find.byType(DropdownButton<String>), findsOneWidget);
+      expect(chatDropdown('temporal'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: agentCard('writer'),
+          matching: find.byType(DropdownButton<String>),
+        ),
+        findsNothing,
+      );
+    });
+
+    // ⚠️ **海马体卡在场**（2026-11-21 这一刀）—— 它不是注册叶区、不在
+    // agent 清单里，全靠端脑槽位表被看见；只按 agent 遍历 ⇒ 那张卡
+    // 根本不渲染 ⇒ 用户原话「rerank embedding 模型等等都无法被选择」。
+    // ⚠️ **全局默认模型是收起的可展开区**（2026-11-23）—— 那张卡很高
+    // ⇒ ⇒ 常驻展开会把下面的 agent 列表顶出懒加载视口 ⇒ ⇒ 前几个 agent
+    // 变成「看不见」（**失败长得像成功**：列表看着像空的）⇒ ⇒ 收着。
+    testWidgets('全局默认模型在，但**默认收着**（展开才建那张卡）', (
+      tester,
+    ) async {
+      await pumpWidgetForTest(tester, buildScreen());
+      await pumpUntil(tester, () => find.text('temporal').evaluate().isNotEmpty);
+
+      // 入口在（标题行）—— 用户一眼能找到「全局默认模型」在哪儿。
+      expect(find.text('Global default models'), findsOneWidget);
+      // 卡片**不在**首屏树里 —— 收着（不占 agent 列表的视口）。
+      expect(find.byType(DefaultModelCard), findsNothing);
+      // 展开后才建那张卡（同一份实现，不是另一张）。
+      await tester.tap(find.text('Global default models'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DefaultModelCard), findsOneWidget);
+
+      // 展开那张卡会去起大脑（起不来 ⇒ 2s/4s 重试）⇒ ⇒ 不冲的话测试退出
+      // 时挂着 Timer，触发 pending-timer 断言（与同组其它用例同款处理）。
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('hippocampus card comes from the slot table, not the agent list', (
+      WidgetTester tester,
+    ) async {
+      await pumpWidgetForTest(tester, buildScreen());
+      await pumpUntil(
+        tester,
+        () => find.text('hippocampus').evaluate().isNotEmpty,
+      );
+
+      expect(find.text('hippocampus'), findsOneWidget);
+      // 两档行都在（向量 ＋ 重排）——候选有没有由端脑 registered 说了算：
+      // embedding 有注册候选 ⇒ 独立 label ＋ 下拉；rerank 此刻空 ⇒ 状态句
+      // （档名嵌在整句里 ⇒ textContaining）。这一格钉的是**行在场**
+      // （不渲染＝选不上的真身）。
+      expect(find.text('Embedding'), findsWidgets);
+      expect(find.textContaining('Rerank'), findsWidgets);
     });
 
     testWidgets('dropdown offers follow-global, local, and cloud options', (
@@ -205,7 +313,7 @@ void main() {
       await pumpWidgetForTest(tester, buildScreen());
       await pumpUntil(tester, () => find.text('temporal').evaluate().isNotEmpty);
 
-      await tester.tap(find.byType(DropdownButton<String>));
+      await tester.tap(chatDropdown('temporal'));
       await tester.pumpAndSettle();
 
       expect(find.text('Follow global').last, findsOneWidget);
@@ -219,7 +327,7 @@ void main() {
       await pumpWidgetForTest(tester, buildScreen());
       await pumpUntil(tester, () => find.text('temporal').evaluate().isNotEmpty);
 
-      await tester.tap(find.byType(DropdownButton<String>));
+      await tester.tap(chatDropdown('temporal'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('DeepSeek').last);
       await tester.pumpAndSettle();
@@ -298,6 +406,74 @@ class _FakeAgentClient extends TelencephalonClient {
 
   @override
   Future<List<RegisteredProvider>> listProviders() async => _brainProviders();
+
+  /// 端脑的**叶区模型槽位表**（逐叶区：哪个叶区要哪几档模型）。
+  ///
+  /// ⚠️ 颞叶要对话 ＋ 语音识别 ＋ 语音合成 ⇒ ⇒ 那张卡上**三行**（三个
+  /// 下拉）；翻译那一档端脑**不消费** per-lobe 覆盖 ⇒ ⇒ 只给一句说明，
+  /// **没有下拉**。
+  @override
+  Future<Map<String, dynamic>> getLobeModelSlots() async => {
+        'lobes': [
+          {
+            'name': 'temporal',
+            'description': 'Conversation / chat',
+            'slots': [
+              {
+                'type': 'llm',
+                'required': true,
+                'fallback': null,
+                'input': ['text'],
+                'output': ['text'],
+              },
+              {
+                'type': 'asr',
+                'required': true,
+                'fallback': null,
+                'input': ['audio'],
+                'output': ['text'],
+              },
+              {
+                'type': 'tts',
+                'required': true,
+                'fallback': null,
+                'input': ['text'],
+                'output': ['audio'],
+              },
+              {
+                'type': 'translation',
+                'required': false,
+                'fallback': 'llm',
+                'input': ['text'],
+                'output': ['text'],
+              },
+            ],
+          },
+          // ⚠️ **海马体只在槽位表里**（它不是注册叶区、不在 agent 清单）——
+          // 2026-11-21 这一刀起，界面要照槽位表给它一张卡（用户原话
+          // 「rerank embedding 模型等等都无法被选择」；夹具键叫 `type`＝线上形状）。
+          {
+            'name': 'hippocampus',
+            'description': 'Long-term memory: vector retrieval + rerank',
+            'slots': [
+              {
+                'type': 'embedding',
+                'required': true,
+                'fallback': null,
+                'input': ['text'],
+                'output': ['text'],
+              },
+              {
+                'type': 'rerank',
+                'required': true,
+                'fallback': null,
+                'input': ['text'],
+                'output': ['text'],
+              },
+            ],
+          },
+        ],
+      };
 
   @override
   Future<Map<String, dynamic>> applyLobeModels({

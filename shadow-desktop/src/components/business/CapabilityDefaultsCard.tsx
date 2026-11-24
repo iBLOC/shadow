@@ -2,11 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Card, CardContent, CardHeader, CardTitle, Loading } from '@/components/ui';
 import {
+  CHAT_CAPABILITY,
   capabilityCandidatesByCapability,
   capabilityOptionsByCapability,
+  consumedCapabilityTiers,
   isServedCapability,
   mergeCapabilityDefaultsForPush,
   readCapabilityDefaultsSnapshot,
+  unconsumedCapabilityTiers,
   unusableCapabilityDefaults,
   writeCapabilityDefaultsSnapshot,
   type CapabilityCandidateOption,
@@ -52,6 +55,11 @@ export function CapabilityDefaultsCard() {
   // ⚠️ **llm 档的路由注册要用供应商明细**（id/base_url/模型归属）——
   // 分档卡的 llm 行选了云模型 ⇒ 顺手把它注册成远端引擎（见 apply）。
   const [providers, setProviders] = useState<ModelProvider[]>([]);
+  // ⚠️ **音色目录与当前音色**（2026-11-21 音色刀）—— 目录来自端脑
+  // capability-catalog 的 `voices`（synapse 出厂表，探针出处）；当前值
+  // 来自大脑面 `tts_voice`（唯一真源）。
+  const [voices, setVoices] = useState<Record<string, string[]>>({});
+  const [ttsVoice, setTtsVoice] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -61,14 +69,22 @@ export function CapabilityDefaultsCard() {
     setIsLoading(true);
     setError(null);
     try {
-      const [view, providers] = await Promise.all([
+      // ⚠️⚠️ **读两处**（2026-11-20）—— 能力目录在**端脑**面、当前默认
+      // 值在**大脑面**（用户裁决：「所有的默认模型都在大脑配置所有的种类」）
+      // ⇒ ⇒ 混成一处读 ⇒ ⇒ 目录面那份**不带** `defaults` ⇒ ⇒ 界面读到
+      // 空表（失败长得像成功）⇒ ⇒ 这里各读各的那一半。
+      const [view, defaultsView, providers] = await Promise.all([
         telencephalonClient.getCapabilityDefaults(),
+        telencephalonClient.getBrainModelDefaults(),
         telencephalonClient.listProviders(),
       ]);
-      const remote = view.defaults ?? {};
+      const remote = defaultsView.defaults ?? {};
       setCapabilities(view.capabilities ?? []);
       setDefaults(remote);
       setProviders(providers);
+      // ⚠️ **音色两半**（2026-11-21）—— 目录在端脑面、当前值在大脑面。
+      setVoices(view.voices ?? {});
+      setTtsVoice(defaultsView.tts_voice ?? null);
       // ⚠️ **目录面只是「有哪些模型可以下载」** ⇒ ⇒ 按引擎 id 解析的那两档
       // ⇒ ⇒ 候选取**已注册面**（端脑真解析引擎用的那套 id）⇒ ⇒ 否则用户
       // 选一个端脑永远解析不到的 id ⇒ ⇒ 存得进去、用不了。
@@ -78,6 +94,9 @@ export function CapabilityDefaultsCard() {
         // ⚠️ **端脑说服务哪几档**（2026-11-16）—— 「词表里有」与「端脑
         // 服务」是两句话 ⇒ ⇒ 视频那一档端脑整条链没有服务路径。
         served: view.served ?? [],
+        // ⚠️ **端脑说「全局默认有人读」的那几档**（2026-11-22）—— 单一真源 ⇒ ⇒
+        // 「没人读的那几档」不许给下拉（给了个没人用的下拉 ＝ 失败长得像成功）。
+        globalDefaultConsumed: view.global_default_consumed,
       };
       setEngineInfo(info);
       // ⚠️ **chat→llm 的别名已撤**（2026-11-13 晚）：端脑**读面**做了词表
@@ -136,6 +155,25 @@ export function CapabilityDefaultsCard() {
   );
   const notRegistered = unusable.filter(
     (u) => isServedCapability(u.capability, engineInfo),
+  );
+  // ⚠️ **哪几档的全局默认端脑真的有人读**（端脑那份清单是**单一真源**）⇒ ⇒
+  // 没人读的那几档**不给下拉**（只说一句实话）⇒ ⇒ 与移动端**同一口径**
+  // （见 capabilityDefaults.ts 里那两个同源函数）。
+  // ⚠️ **这一档的标签**（那一行与下面那句注记**用同一份** —— 两处各写一遍
+  // ⇒ ⇒ 两处说的话会漂）⇒ ⇒ 认得出的能力词走中文兜底，认不出的原样显示。
+  const labelOf = (cap: string): string =>
+    CAPABILITY_FALLBACK_LABELS[cap]
+      ? t(`capabilityDefaults.${cap}`, CAPABILITY_FALLBACK_LABELS[cap])
+      : t(`capabilityDefaults.${cap}`, cap);
+  const tiers = consumedCapabilityTiers(
+    capabilities,
+    engineInfo.globalDefaultConsumed,
+    engineInfo.engineResolved,
+  );
+  const notRead = unconsumedCapabilityTiers(
+    capabilities,
+    engineInfo.globalDefaultConsumed,
+    engineInfo.engineResolved,
   );
 
   const apply = useCallback(
@@ -209,6 +247,37 @@ export function CapabilityDefaultsCard() {
     [defaults, providers, t],
   );
 
+  /**
+   * **下发音色**（2026-11-21 音色刀）—— 只动大脑面第三格 `tts_voice`；
+   * defaults 两张表原样合并带上（整份替换语义下不许抹掉别处的配置）。
+   * 选空串 ⇒ 显式 null（清空，回落族默认）；选一枚 ⇒ 替换。
+   */
+  const applyVoice = useCallback(
+    async (voice: string) => {
+      setSaving('tts_voice');
+      setError(null);
+      setNotice(null);
+      // ⚠️ **只动第三格** —— defaults 两张表原样并集带上（远端优先），
+      // 不许借音色写入顺手改/删任何一档（整份替换语义）。
+      const next = { ...readCapabilityDefaultsSnapshot(), ...defaults };
+      try {
+        const trimmed = voice.trim();
+        const view = await telencephalonClient.setBrainModelDefaults(
+          next,
+          undefined,
+          { value: trimmed || null },
+        );
+        setTtsVoice(view.tts_voice ?? null);
+        setNotice(t('capabilityDefaults.applied'));
+      } catch (e) {
+        setError(`${t('capabilityDefaults.failed')}: ${String(e)}`);
+      } finally {
+        setSaving(null);
+      }
+    },
+    [defaults, t],
+  );
+
   return (
     <Card>
       <CardHeader>
@@ -265,6 +334,10 @@ export function CapabilityDefaultsCard() {
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {capabilities.map((cap) => {
+              // ⚠️ **端脑不读这一档 ⇒ ⇒ 不给下拉**（选了没人用）⇒ ⇒
+              // **对话档（`llm`）除外** —— 它的全局默认走**路由面**
+              // （`default_model`）⇒ ⇒ 端脑那份名单里本来就没有它。
+              if (cap !== CHAT_CAPABILITY && !tiers.includes(cap)) return null;
               const value = defaults[cap] ?? '';
               const list = candidates[cap] ?? [];
               // ⚠️ **当前值不在候选里也要显示出来** —— 那个模型可能已经被
@@ -272,14 +345,7 @@ export function CapabilityDefaultsCard() {
               const known = list.some((c) => c.id === value);
               return (
                 <label key={cap} className="flex flex-col gap-1 text-sm">
-                  <span className="font-medium">
-                    {CAPABILITY_FALLBACK_LABELS[cap]
-                      ? t(
-                          `capabilityDefaults.${cap}`,
-                          CAPABILITY_FALLBACK_LABELS[cap],
-                        )
-                      : t(`capabilityDefaults.${cap}`, cap)}
-                  </span>
+                  <span className="font-medium">{labelOf(cap)}</span>
                   <select
                     className="rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground"
                     value={value}
@@ -304,6 +370,61 @@ export function CapabilityDefaultsCard() {
               );
             })}
           </div>
+        )}
+
+        {/* ⚠️ **端脑不读的那几档 ⇒ ⇒ 说出来**（不是悄悄藏掉）—— 用户会找
+            「向量模型去哪了」⇒ ⇒ 一句话点清「这几类暂时没得选」⇒ ⇒ 与移动端
+            同一句口径（两端不许各写一句）。 */}
+        {!isLoading && notRead.length > 0 && (
+          <p className="text-xs text-muted-foreground">
+            {t('capabilityDefaults.tiersNotRead', {
+              tiers: notRead.map((cap) => labelOf(cap)).join(' / '),
+            })}
+          </p>
+        )}
+
+        {/* ⚠️ **TTS 音色行**（2026-11-21 音色刀）—— 跟着 tts 档的当前
+            模型走：有内置清单 ⇒ 下拉；没有 ⇒ 一句状态话（不画空下拉）。
+            用户原话「每个 tts 模型都有内置的音色……无法被选择」。 */}
+        {!isLoading && (defaults['tts'] ?? '') !== '' && (
+          (voices[defaults['tts']] ?? []).length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              {t('capabilityDefaults.voiceNoList', { model: defaults['tts'] })}
+            </p>
+          ) : (
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="font-medium">
+                {t('capabilityDefaults.voice', '音色')}
+              </span>
+              <select
+                className="rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground"
+                value={ttsVoice ?? ''}
+                disabled={saving === 'tts_voice'}
+                onChange={(e) => void applyVoice(e.target.value)}
+              >
+                <option value="">{t('capabilityDefaults.voiceUnset')}</option>
+                {(voices[defaults['tts']] ?? []).map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+                {/* ⚠️ 现音色不在清单里也显示（换模型后）——抹掉它＝静默改设置。 */}
+                {ttsVoice &&
+                  !(voices[defaults['tts']] ?? []).includes(ttsVoice) && (
+                    <option value={ttsVoice}>{ttsVoice}</option>
+                  )}
+              </select>
+              {ttsVoice &&
+                !(voices[defaults['tts']] ?? []).includes(ttsVoice) && (
+                  <span className="text-xs text-destructive">
+                    {t('capabilityDefaults.voiceNotInList', {
+                      voice: ttsVoice,
+                      model: defaults['tts'],
+                    })}
+                  </span>
+                )}
+            </label>
+          )
         )}
       </CardContent>
     </Card>

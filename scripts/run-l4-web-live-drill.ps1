@@ -44,6 +44,7 @@ param(
     [string]$ProviderId = '',
     [string]$Model = '',
     [string]$NonceUrl = 'https://httpbin.org/uuid',
+    [string]$SseOut = '',
     [switch]$KeepBrain
 )
 
@@ -57,14 +58,45 @@ function Write-Good([string]$Text) { Write-Host $Text -ForegroundColor Green }
 function Write-Bad([string]$Text) { Write-Host $Text -ForegroundColor Yellow }
 
 function Resolve-BrainExe {
-    $candidates = @()
-    if ($BrainExe) { $candidates += $BrainExe }
-    $candidates += (Join-Path $IblocRoot 'encephalon\target\debug\deps\encephalon_server.exe')
-    $candidates += (Join-Path $IblocRoot 'encephalon\target\debug\encephalon-server.exe')
-    foreach ($c in $candidates) {
-        if ($c -and (Test-Path -LiteralPath $c)) { return (Resolve-Path -LiteralPath $c).Path }
+    # ⚠️⚠️ **只钉一次**（2026-11-23 真撞）—— 第二台端脑启动时又钉一遍 ⇒ ⇒
+    #    `Copy-Item` 要**覆盖正在运行**的那份 exe ⇒ ⇒ Windows 报
+    #    「另一个进程正在使用此文件」⇒ ⇒ 负控那台**起不来** ⇒ ⇒
+    #    ⇒ 「正控过了、负控没跑」＝**读数只到一半**（差分证明那一半永远跑不到）。
+    #    ⇒ ⇒ 改成：**第一次钉住后就复用**（脚本级缓存）⇒ ⇒ 两台跑**同一份**字节。
+    if ($script:PinnedBrainExe -and (Test-Path -LiteralPath $script:PinnedBrainExe)) {
+        return $script:PinnedBrainExe
     }
-    throw ("找不到端脑宿主二进制（试过：" + ($candidates -join '; ') + "）。编法：cargo build --manifest-path <iBLOC>\encephalon\Cargo.toml --bin encephalon-server --no-default-features --features 'telencephalon'")
+    # ⚠️ **共享工作树里 target 里的产物是「共享产物」** ⇒ ⇒ 兄弟会话重编就会
+    #    **覆盖**它 ⇒ ⇒ 一次真机读数可能悄悄跑在**别人的代码**上
+    #    （实测：兄弟重编后端脑 exe 的时间戳回到前一晚 ⇒ ⇒ 路由少了 ⇒ ⇒ 404）。
+    # ⇒ ⇒ 所以：**复制一份到台架**（只跑那一份）＋ **记下 sha256** ⇒ ⇒
+    #    读数必须能说清「跑的是哪一个二进制」。
+    $pinned = Join-Path $ProofDir 'brain-host.exe'
+    if ($BrainExe) {
+        if (-not (Test-Path -LiteralPath $BrainExe)) { throw ("-BrainExe 指的路径不存在：" + $BrainExe) }
+        $src = (Resolve-Path -LiteralPath $BrainExe).Path
+        Copy-Item -LiteralPath $src -Destination $pinned -Force
+    }
+    else {
+        $candidates = @(
+            (Join-Path $IblocRoot 'encephalon\target\debug\deps\encephalon_server.exe'),
+            (Join-Path $IblocRoot 'encephalon\target\debug\encephalon-server.exe')
+        )
+        $src = $null
+        foreach ($c in $candidates) {
+            if (Test-Path -LiteralPath $c) { $src = (Resolve-Path -LiteralPath $c).Path; break }
+        }
+        if (-not $src) {
+            throw ("找不到端脑宿主二进制（试过：" + ($candidates -join '; ') + "）。编法：cargo build --manifest-path <iBLOC>\encephalon\Cargo.toml --bin encephalon-server --no-default-features --features 'telencephalon'")
+        }
+        Copy-Item -LiteralPath $src -Destination $pinned -Force
+    }
+    $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $pinned).Hash
+    [System.IO.File]::WriteAllText((Join-Path $ProofDir 'brain-host.sha256'), $sha, (New-Object System.Text.UTF8Encoding($false)))
+    Write-Step ("端脑宿主已**钉住**：" + $pinned)
+    Write-Step ("钉住那一份的 sha256：" + $sha)
+    $script:PinnedBrainExe = $pinned
+    return $pinned
 }
 
 function New-BrainConfig {
@@ -282,7 +314,7 @@ function Get-Uuid {
 }
 
 function Invoke-AguiTurn {
-    param([string]$ConvId, [string]$Prompt, [int]$BindPort = 0)
+    param([string]$ConvId, [string]$Prompt, [int]$BindPort = 0, [string]$DumpPath = '')
     if ($BindPort -eq 0) { $BindPort = $Port }
     $req = @{
         threadId = $ConvId
@@ -291,6 +323,12 @@ function Invoke-AguiTurn {
         tools = @()
     }
     $resp = Invoke-Brain -Method 'POST' -Path "/shadow/v1/conversations/$ConvId/ag-ui:stream" -Body $req -BindPort $BindPort
+    # ⚠️ **真字节落盘**：这一格（真端脑吐的帧）要喂给客户端的活体判据
+    #    ⇒ ⇒ 落的是**原样**的 SSE 文本，一行都不改。
+    if ($DumpPath) {
+        [System.IO.File]::WriteAllText($DumpPath, [string]$resp.Content, (New-Object System.Text.UTF8Encoding($false)))
+        Write-Step ("真 SSE 字节已落盘：" + $DumpPath + "（" + ([string]$resp.Content).Length + " 字符）")
+    }
     $events = @()
     $text = ''
     foreach ($line in ($resp.Content -split [char]10)) {
@@ -316,8 +354,13 @@ $control = $null
 try {
     $brain = Start-Brain -BindPort $Port -ConfigName 'config.yaml' -Suffix 'main' -WithWeb $true
 
-    $r = Invoke-Brain -Method 'PUT' -Path '/api/telencephalon/lobes/capability-defaults' -Body @{ defaults = @{ llm = $Model } }
-    Write-Step ("llm 默认模型 = " + $Model + "（" + $r.StatusCode + "）")
+    # ⚠️⚠️ **端脑面那条 `capability-defaults` 已于 2026-11-20 下线**（默认模型的
+    #    唯一真源是大脑面 `/model/defaults`，端脑只**继承**）⇒ ⇒ 打那条路由＝**404**
+    #    ⇒ ⇒ 「配置写不进去、而且不报错」（失败长得像成功）⇒ ⇒ 这里打**大脑面**。
+    #    （取证：端脑仓 `src/api/lobe_manifest.rs` 里那条判据
+    #    `the_capability_defaults_route_does_not_come_back` **钉死**它必须 404。）
+    $r = Invoke-Brain -Method 'PUT' -Path '/model/defaults' -Body @{ defaults = @{ llm = $Model }; lobe_defaults = @{} }
+    Write-Step ("大脑面 llm 默认模型 = " + $Model + "（" + $r.StatusCode + "）")
 
     # ---- 注册远端引擎：叶区按 model id 注册，key 由大脑的 provider 目录解析 ----
     $providers = Get-Content -LiteralPath (Join-Path $ProofDir 'providers.json') -Raw | ConvertFrom-Json
@@ -341,7 +384,7 @@ try {
 
     # ---- 正控：引擎在、工具在 ----
     Write-Step '正控：打一轮 AG-UI 真对话（引擎在）…'
-    $pos = Invoke-AguiTurn -ConvId $conv -Prompt $prompt
+    $pos = Invoke-AguiTurn -ConvId $conv -Prompt $prompt -DumpPath $SseOut
     $posText = $pos.Text
     $posUuid = Get-Uuid $posText
     $posTool = @($pos.Events | Where-Object { $_.type -eq 'CUSTOM' -and $_.name -eq 'telencephalon_tool_result' -and $_.value.name -eq 'web_fetch' })
@@ -364,7 +407,7 @@ try {
     # ---- 负控：另一台**没有 web 能力**的端脑 ⇒ ⇒ 同一句 prompt ----
     Write-Step '负控：起一台**没有 web 能力**的端脑（差分证明）…'
     $control = Start-Brain -BindPort $ControlPort -ConfigName 'config.noweb.yaml' -Suffix 'ctl' -WithWeb $false
-    $r = Invoke-Brain -Method 'PUT' -Path '/api/telencephalon/lobes/capability-defaults' -Body @{ defaults = @{ llm = $Model } } -BindPort $ControlPort
+    $r = Invoke-Brain -Method 'PUT' -Path '/model/defaults' -Body @{ defaults = @{ llm = $Model }; lobe_defaults = @{} } -BindPort $ControlPort
     $regCtl = @{
         providers = @(@{ id = $ProviderId; base_url = $baseUrl; model = $Model })
         default_model = $Model

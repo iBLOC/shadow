@@ -200,18 +200,37 @@ pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face:
     //
     // ⇒ ⇒ 状态由 `bind_until_owned` **自己**写（conflict ＋ 真实原因）
     // ⇒ ⇒ 界面能说真话：「现在连的那个 60080 不是这个 App 的大脑」。
+    // ⚠️ **局域网发现开关**（2026-11-19）—— 默认姿态是**回环**（暴露面闸
+    //    `check-bind-exposure.mjs` 钉死的纪律）；只有用户在设置页**显式打开**
+    //    （`lan-discovery.json`）才宽绑 ＋ mDNS 自报。门照旧认凭据
+    //    （读门 shadow∪admin、写门 admin）——「门锁上了」不因绑面变化而变。
+    let lan_enabled = crate::lan_discovery_config::load_enabled();
+    let bind_addr = if lan_enabled {
+        // 门策略照旧（读门 shadow∪admin、写门 admin）；默认仍是回环
+        // （DEFAULT_ADDR 常量未动）—— 宽绑只在这个 if 臂里、且由
+        // lan-discovery.json 显式驱动。
+        SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), DEFAULT_ADDR.port()) // bind-exposure: 局域网发现显式开启（lan-discovery.json enabled），门策略照旧，默认仍回环
+    } else {
+        DEFAULT_ADDR
+    };
     let listener = brain_face::bind_until_owned(
         &face,
-        DEFAULT_ADDR,
+        bind_addr,
         Duration::from_secs(BIND_RETRY_SECS),
     )
     .await;
 
     // ⚠️ **地址从「真的那个 listener」取** —— 不是从常量猜 ⇒ ⇒ 端口被换过
     //    （将来桌面端换口）时，海马体拿到的仍然是**真在监听的那个**。
-    let bound_addr = listener.local_addr().unwrap_or(DEFAULT_ADDR);
+    let bound_addr = listener.local_addr().unwrap_or(bind_addr);
 
-    let brain_face = match build_face(stack, hippocampus_data_dir, bound_addr).await {
+    // ⚠️ **内部接线留在回环**：`build_face` / `note_bound` 递出去的地址是
+    //    海马体与叶区**自己打自己**用的 ⇒ ⇒ 宽绑（0.0.0.0）时不能把通配地址
+    //    递给它们（连接语义含糊）⇒ ⇒ 换成回环派生（同一个端口，回环那侧
+    //    本来就被这张 listener 服务着）⇒ ⇒ **只有 listener 与 mDNS 用真绑定口**。
+    let face_addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), bound_addr.port());
+
+    let brain_face = match build_face(stack, hippocampus_data_dir, face_addr).await {
         Ok(f) => f,
         Err(e) => {
             tracing::error!("telencephalon http: building the telencephalon surface failed ({e})");
@@ -230,12 +249,42 @@ pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face:
     //
     // ⚠️ 「router-only」形态下 neuron 没有独立 listener ⇒ ⇒ 叶区的 LLM
     // 端点指的就是**这张面** ⇒ ⇒ 这一步是推理链的最后一跳。
-    brain_face.note_bound(bound_addr).await;
+    brain_face.note_bound(face_addr).await;
 
     tracing::info!(
-        "telencephalon http listening on http://{DEFAULT_ADDR} \
+        "telencephalon http listening on http://{face_addr} \
          (端脑 → 叶区：{SHADOW_API_PREFIX}/*, 海马体：{HIPPOCAMPUS_PREFIX}/*)"
     );
+
+    // ⚠️ **mDNS 自报与绑定同生**（2026-11-19）——只在开关开着、且**绑定已
+    //    成功、面已建好**之后自报；绑不上（还在重试）就到不了这一行
+    //    ⇒ 不广告一张不存在的脸。把手活在 serve 栈帧上 ⇒ `axum::serve`
+    //    返回（进程退出/面停止）自报即停。TXT 只有非密属性（role/ver）。
+    //    自报失败**不拦面**——脑面照常监听，只是手机暂时发现不了（日志说真话）。
+    let _brain_ad = if lan_enabled {
+        match crate::mdns::advertise_brain(
+            bound_addr.port(),
+            &[
+                ("role".to_string(), "telencephalon".to_string()),
+                ("ver".to_string(), "1".to_string()),
+            ],
+        ) {
+            Ok(ad) => {
+                tracing::info!(
+                    "局域网大脑已自报：{}（端口 {}）—— 手机端可在设置里发现",
+                    ad.fullname,
+                    bound_addr.port()
+                );
+                Some(ad)
+            }
+            Err(e) => {
+                tracing::warn!("局域网大脑自报失败（脑面照常监听）: {e}");
+                None
+            }
+        }
+    } else {
+        None
+    };
     // ⚠️ **双面挂载**（2026-11-03）—— 见 `encephalon::ziti` 的模块文档。
     // ⇒ ⇒ 回环 TCP 面留着（端脑自环回 + 前端 + SSE/WS），另起一张零信任面
     // ⇒ ⇒ 没配 `ZITI_HOST_IDENTITY` ⇒ **不起** ⇒ ⇒ 桌面端行为与今天**一模一样**。

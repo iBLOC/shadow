@@ -13,7 +13,179 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTitle => 'Shadow';
 
   @override
+  String get surfaceOntology => 'Ontology';
+
+  @override
+  String get ontologyTitle => 'Ontology';
+
+  @override
+  String get ontologySubtitle =>
+      'An ontology is a template package: skeleton + a mapping per table + the glossary. The scenario lives in the package — change the data, not the code.';
+
+  @override
+  String get ontologyTenant => 'Tenant';
+
+  @override
+  String get ontologyTemplateId => 'Ontology id';
+
+  @override
+  String get ontologyVersion => 'Version';
+
+  @override
+  String get ontologySave => 'Save ontology';
+
+  @override
+  String get ontologyDryRun => 'Dry run (writes nothing)';
+
+  @override
+  String get ontologyInferFromTable =>
+      'Infer from the table (LLM, fills the form)';
+
+  @override
+  String get ontologyPickFile => 'Pick a table file (xlsx / xls / csv)';
+
+  @override
+  String get ontologyDirectIngest =>
+      'Ingest directly (agent-inferred, no package)';
+
+  @override
+  String get ontologyDirectConfirm =>
+      'Confirm direct ingest? This writes real facts';
+
+  @override
+  String get ontologyDirectHint =>
+      'Direct ingest needs no template package: the mapping is still inferred by the agent (never guessed from column names), and the ledger is visible afterwards.';
+
+  @override
+  String get ontologyDirectReport =>
+      'Direct ingest report (no template package)';
+
+  @override
+  String get ontologyDirectMapping => 'Mapping used (inferred by the agent)';
+
+  @override
+  String ontologyDirectMappingLine(
+    Object cls,
+    Object key,
+    Object keyColumn,
+    Object table,
+  ) {
+    return '$table → $cls ($keyColumn: $key)';
+  }
+
+  @override
+  String get ontologyRefresh => 'Refresh list';
+
+  @override
+  String get ontologyClasses => 'Classes';
+
+  @override
+  String get ontologyRelationTypes => 'Relation types';
+
+  @override
+  String get ontologyAttributeTypes => 'Attribute types';
+
+  @override
+  String get ontologyTables => 'Table mappings';
+
+  @override
+  String get ontologyGlossary => 'Glossary';
+
+  @override
+  String get ontologyTableName => 'Table name';
+
+  @override
+  String get ontologyClassName => 'Class';
+
+  @override
+  String get ontologyKeyColumn => 'Key column';
+
+  @override
+  String get ontologyAttributesHint =>
+      'Attribute columns: one per line, \"column=attribute\"';
+
+  @override
+  String get ontologyRelationsHint =>
+      'Relation columns: one per line, \"column=relation=targetClass\"';
+
+  @override
+  String get ontologySampleHint =>
+      'Sample (first line = headers) — the dry run needs it';
+
+  @override
+  String get ontologyGlossaryKey => 'Term';
+
+  @override
+  String get ontologyGlossaryValue => 'Glossary';
+
+  @override
+  String get ontologyList => 'Ontologies';
+
+  @override
+  String get ontologyEmpty => 'No ontology yet — create one above.';
+
+  @override
+  String get ontologyDryRunReport => 'Dry run report';
+
+  @override
+  String get ontologyWouldAdd => 'would add';
+
+  @override
+  String get ontologyWouldSkip => 'would skip (duplicate)';
+
+  @override
+  String get ontologyWouldOutrank => 'would be outranked';
+
+  @override
+  String get ontologyUnresolved => 'relations landing on no entity';
+
+  @override
+  String get ontologyIngest => 'Ingest (writes facts)';
+
+  @override
+  String get ontologyIngestConfirm => 'Confirm ingest? This writes real facts';
+
+  @override
+  String get ontologyIngestReport => 'Ingest report';
+
+  @override
+  String get ontologyAdded => 'added';
+
+  @override
+  String get ontologyDuplicates => 'skipped (duplicate)';
+
+  @override
+  String get ontologyOutranked => 'outranked';
+
+  @override
+  String get ontologyEntities => 'entities';
+
+  @override
+  String get ontologyTriples => 'triples';
+
+  @override
   String get models => 'Models';
+
+  @override
+  String get modelBenchmark => 'On-device model benchmark';
+
+  @override
+  String get modelBenchmarkRun => 'Run benchmark';
+
+  @override
+  String get modelBenchmarkRunning => 'Benchmarking…';
+
+  @override
+  String get modelBenchmarkNoModels => 'No model on this device to evaluate';
+
+  @override
+  String get modelBenchmarkUnavailable =>
+      'No usable MNN runtime on this device';
+
+  @override
+  String modelBenchmarkSaved(Object path) {
+    return 'Profile saved to $path';
+  }
 
   @override
   String get settings => 'Settings';
@@ -134,6 +306,24 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get chatBrainStarting =>
+      'The brain is starting — give it a few seconds…';
+
+  @override
+  String get chatBrainNotReady =>
+      'The brain isn\'t ready yet (it may still be starting, or it was stopped manually) — wait a few seconds and try again.';
+
+  @override
+  String get videoTapToPlay => 'Tap to play video';
+
+  @override
+  String get previewFileMissing =>
+      'The file is gone (cache cleared or device changed)';
+
+  @override
+  String get previewNoSource => 'Nothing to preview';
+
+  @override
   String get mobileNetworkDetected => 'Mobile Network Detected';
 
   @override
@@ -198,6 +388,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get photoOrVideo => 'Tap: photo · Hold: video';
+
+  @override
+  String get longConversation => 'Long conversation';
+
+  @override
+  String get longConversationEnd => 'End long conversation';
+
+  @override
+  String get longConversationTapToTalk => 'Tap to talk, tap again to send';
+
+  @override
+  String get longConversationRecording => 'Recording...';
+
+  @override
+  String get longConversationTranscribing => 'Transcribing...';
+
+  @override
+  String get longConversationThinking => 'Thinking...';
+
+  @override
+  String get longConversationHeard => 'Listening to you...';
+
+  @override
+  String get longConversationVideo => 'Video conversation';
+
+  @override
+  String get takePhoto => 'Take photo';
 
   @override
   String get retry => 'Retry';
@@ -735,6 +952,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get capVision => 'Vision';
 
   @override
+  String get modelClassLlm => 'Text model';
+
+  @override
+  String get modelClassVlm => 'Vision model';
+
+  @override
+  String get modelClassSlm => 'Speech model';
+
+  @override
+  String get modelClassVslm => 'Audio-video model';
+
+  @override
   String get capAsr => 'Speech recognition';
 
   @override
@@ -754,6 +983,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get capVideoGen => 'Video generation';
+
+  @override
+  String get ttsVoiceLabel => 'Voice';
+
+  @override
+  String get ttsVoiceUnset => 'Follow the model\'s default voice';
+
+  @override
+  String ttsVoiceNoList(String model) {
+    return '\"$model\" has no built-in voice list; the model\'s default voice will be used.';
+  }
+
+  @override
+  String ttsVoiceNotInList(String voice, String model) {
+    return 'The current voice \"$voice\" is not in \"$model\"\'s built-in list (pick another after switching models, or choose \"Follow the model\'s default voice\" to clear it).';
+  }
+
+  @override
+  String get capForecast => 'Time-series forecast';
+
+  @override
+  String get capTranslation => 'Translation';
 
   @override
   String get providersTitle => 'Model Providers';
@@ -802,51 +1053,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providersModelsNotFetched => 'Not fetched yet';
 
   @override
-  String get resonanceNotConnected => 'Not connected';
-
-  @override
-  String get resonanceConnecting => 'Connecting';
-
-  @override
-  String get resonanceConnected => 'Connected';
-
-  @override
-  String get resonanceError => 'Error';
-
-  @override
-  String get resonanceLocal => 'Local Resonance';
-
-  @override
-  String get resonanceTitle => 'Resonance Management';
-
-  @override
-  String get resonanceEmpty => 'No Resonance instances';
-
-  @override
-  String get resonanceAddInstance => 'Add instance';
-
-  @override
-  String get resonanceAddTitle => 'Add Resonance Instance';
-
-  @override
-  String get resonanceInstanceName => 'Instance name';
-
-  @override
-  String get resonanceApiKeyOptional => 'API key (optional)';
-
-  @override
-  String get resonanceEditTitle => 'Edit Resonance Instance';
-
-  @override
-  String get resonancePrimary => 'Primary';
-
-  @override
-  String get resonanceSetPrimary => 'Set as primary';
-
-  @override
-  String get resonanceTestConnection => 'Test connection';
-
-  @override
   String get settingsMemoryUsage => 'Memory usage';
 
   @override
@@ -858,9 +1064,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsLogsDesc => 'View app logs and error messages';
-
-  @override
-  String get settingsResonanceDesc => 'Manage Resonance service instances';
 
   @override
   String get skillsTitle => 'Skills';
@@ -1147,11 +1350,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String resonanceLatency(int ms) {
-    return 'Latency: ${ms}ms';
-  }
-
-  @override
   String get cameraOff => 'Camera off';
 
   @override
@@ -1315,6 +1513,42 @@ class AppLocalizationsEn extends AppLocalizations {
       'This brain has no lobes that can be set individually.';
 
   @override
+  String brainLobeSlotMissing(String lobe) {
+    return 'The brain hasn\'t defined model slots for \'$lobe\'.';
+  }
+
+  @override
+  String brainLobeSlotEmpty(String lobe) {
+    return 'The model slots the brain defined for \'$lobe\' are empty.';
+  }
+
+  @override
+  String brainLobeSlotFallback(String capability, String fallback) {
+    return '$capability: not set (the $fallback covers it for now)';
+  }
+
+  @override
+  String brainLobeSlotNoEngine(String capability) {
+    return '$capability: can be set per lobe, but this brain has no engine of that kind registered right now (no model to choose from)';
+  }
+
+  @override
+  String brainLobeSlotUnconsumed(String capability) {
+    return '$capability: not set (the brain doesn\'t read this tier yet)';
+  }
+
+  @override
+  String get brainLobeVisionMismatch =>
+      'The model in use can\'t see images — this lobe needs a vision-capable model.';
+
+  @override
+  String get brainModelCardLobeHint =>
+      'Which model each lobe uses is set further down this page.';
+
+  @override
+  String get agentsGlobalDefaultModels => 'Global default models';
+
+  @override
   String brainLobeCapabilityCurrent(String model) {
     return 'Current: $model';
   }
@@ -1457,6 +1691,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get surfaceMemory => 'Memory';
 
   @override
+  String get surfaceMemoryGraph => 'Ontology graph';
+
+  @override
   String get surfaceResources => 'Resources';
 
   @override
@@ -1467,6 +1704,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get surfaceWorkflowStudio => 'Workflow studio';
+
+  @override
+  String get surfaceWorkflowExperience => 'Task experience';
 
   @override
   String get surfaceComputerUse => 'Computer use';
@@ -1485,9 +1725,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get surfaceTrace => 'Trace';
-
-  @override
-  String get surfaceResonance => 'Resonance';
 
   @override
   String get surfaceTelencephalon => 'Brain';
@@ -1654,6 +1891,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get telencephalonFlowsDesc => 'Browse and run brain flows';
+
+  @override
+  String get flowRunCompleted => 'Run completed';
+
+  @override
+  String get flowRunPaused =>
+      'This run paused — it is waiting for your answer:';
+
+  @override
+  String get flowRunCancelled => 'This run was abandoned.';
+
+  @override
+  String get flowAnswer => 'Answer';
+
+  @override
+  String get flowAbandon => 'Abandon';
+
+  @override
+  String get flowAnswerPlaceholder => 'Type your answer…';
 
   @override
   String get settingsThemeModeLight => 'Light';
@@ -2454,7 +2710,277 @@ class AppLocalizationsEn extends AppLocalizations {
       'That image can no longer be read (it may have been cleaned up)';
 
   @override
+  String get lanBrainGroupTitle => 'LAN brain';
+
+  @override
+  String get lanBrainGroupDesc =>
+      'Discover and connect to a brain on another device (desktop) instead of the embedded one';
+
+  @override
+  String get lanBrainScan => 'Scan LAN for brains';
+
+  @override
+  String get lanBrainScanning => 'Scanning…';
+
+  @override
+  String get lanBrainNone =>
+      'Nothing found — make sure LAN discovery is enabled on the desktop app and both devices are on the same network';
+
+  @override
+  String get lanBrainEmbeddedActive =>
+      'Currently using the embedded brain (this device)';
+
+  @override
+  String lanBrainCurrent(String url) {
+    return 'Currently connected to LAN brain: $url';
+  }
+
+  @override
+  String lanBrainSelected(String name) {
+    return 'Selected: $name (verify, then paste credentials)';
+  }
+
+  @override
+  String get lanBrainProbing => 'Checking whether this is a telencephalon…';
+
+  @override
+  String lanBrainProbeOk(String name) {
+    return 'Confirmed telencephalon: $name';
+  }
+
+  @override
+  String get lanBrainProbeFail =>
+      'Probe failed — unreachable, or not our telencephalon';
+
+  @override
+  String get lanBrainAdminToken => 'Admin token';
+
+  @override
+  String get lanBrainAdminTokenPlaceholder =>
+      'Copy from the desktop app: Settings → Admin token';
+
+  @override
+  String get lanBrainTokenHint =>
+      'Write doors accept only the admin token; without it the connection opens no doors';
+
+  @override
+  String get lanBrainShadowKeyOptional => 'Shadow key (optional)';
+
+  @override
+  String get lanBrainShadowKeyPlaceholder =>
+      'Admin token alone is enough (read doors accept it too)';
+
+  @override
+  String get lanBrainTokenRequired =>
+      'Paste the admin token first — empty credentials open no doors';
+
+  @override
+  String get lanBrainConnect => 'Connect to this brain';
+
+  @override
+  String get lanBrainConnected => 'Connected and effective immediately';
+
+  @override
+  String get lanBrainBackToEmbedded => 'Back to the embedded brain';
+
+  @override
+  String get lanBrainCleartextWarning =>
+      'Note: LAN direct connection is plain HTTP; credentials are visible on the network (encrypted access ships separately)';
+
+  @override
+  String get libraryTitle => 'Library';
+
+  @override
+  String get libraryFilterAll => 'All';
+
+  @override
+  String get libraryFilterImages => 'Images';
+
+  @override
+  String get libraryFilterVideos => 'Videos';
+
+  @override
+  String get libraryEmpty =>
+      'No archived artifacts yet. Images and videos generated in chat are archived here automatically.';
+
+  @override
+  String libraryLoadFailed(String error) {
+    return 'Could not read the library: $error';
+  }
+
+  @override
+  String get libraryDownloadVideo => 'Download to device';
+
+  @override
   String get libraryPlayVideo => 'Play video';
+
+  @override
+  String libraryDownloadedTo(String path) {
+    return 'Downloaded to $path';
+  }
+
+  @override
+  String libraryDeleteBytesRemain(String error) {
+    return 'Deleted from the index, but the bytes remain: $error';
+  }
+
+  @override
+  String get libraryDeleteFailed => 'The index entry was not deleted';
+
+  @override
+  String get lobePrefrontal => 'Prefrontal Lobe';
+
+  @override
+  String get lobeTemporal => 'Temporal Lobe';
+
+  @override
+  String get lobeParietal => 'Parietal Lobe';
+
+  @override
+  String get lobeOccipital => 'Occipital Lobe';
+
+  @override
+  String get lobeHippocampus => 'Hippocampus';
+
+  @override
+  String get lobeAmygdala => 'Amygdala';
+
+  @override
+  String get navTabMemory => 'Memory';
+
+  @override
+  String get memoryTabLibrary => 'Library';
+
+  @override
+  String get memoryFactsTab => 'Ontology';
+
+  @override
+  String get memoryFactsSubGraph => 'Graph';
+
+  @override
+  String get memoryFactsMine => 'My models';
+
+  @override
+  String get memoryFactsSchema => 'Ontology models';
+
+  @override
+  String get memoryFactsSchemaEmpty => 'No ontology models yet';
+
+  @override
+  String get memoryFactsEmpty => 'No ontology facts yet';
+
+  @override
+  String get memoryFactsUnreadable => 'Cannot reach the ontology face';
+
+  @override
+  String get memoryFactsSourceTaught => 'user-added';
+
+  @override
+  String get memoryFactsSourceImported => 'imported';
+
+  @override
+  String get memoryFactsSourceBuiltin => 'built-in';
+
+  @override
+  String get memoryFactsKindClass => 'Class';
+
+  @override
+  String get memoryFactsKindRelation => 'Relation';
+
+  @override
+  String get memoryFactsKindAttribute => 'Attribute';
+
+  @override
+  String get memoryTabGraph => 'Ontology Graph';
+
+  @override
+  String get memoryTabOntology => 'Ontology Memory';
+
+  @override
+  String get memoryTabExperience => 'Task Experience';
+
+  @override
+  String get memoryRowsTitle => 'Memory rows';
+
+  @override
+  String get memoryGraphCenterLabel => 'Center node';
+
+  @override
+  String get memoryGraphNoCenter =>
+      'There is no \"shadow self\" node yet — the hippocampus graph has no node for the shadow itself.';
+
+  @override
+  String get memoryGraphBackToSelf => 'Back to shadow self';
+
+  @override
+  String get memoryGraphNodeList => 'Nodes (tap one to make it the center)';
+
+  @override
+  String memoryGraphCounts(
+    Object shownNodes,
+    Object shownEdges,
+    Object totalNodes,
+  ) {
+    return '$shownNodes nodes on the canvas · $shownEdges relations ($totalNodes nodes in the graph)';
+  }
+
+  @override
+  String get memoryGraphEmpty => 'The graph has no nodes yet.';
+
+  @override
+  String get memoryGraphUnreadable => 'Cannot read the ontology graph';
+
+  @override
+  String get memoryGraphReload => 'Reload';
+
+  @override
+  String get memoryExperienceSuccess => 'Successful workflow experience';
+
+  @override
+  String get memoryExperienceFailure => 'Failed workflow experience';
+
+  @override
+  String get memoryExperienceEmpty => 'Nothing recorded here yet.';
+
+  @override
+  String get memoryExperienceUnreadable => 'Cannot read the execution traces';
+
+  @override
+  String memoryExperienceUnknown(Object count) {
+    return '$count more traces have no quality score — neither a success nor a failure.';
+  }
+
+  @override
+  String get memoryExperienceNoInput => '(no input was recorded for this run)';
+
+  @override
+  String memoryExperienceMeta(Object source, Object score) {
+    return 'source $source · quality $score';
+  }
+
+  @override
+  String get capabilityTabModels => 'Models';
+
+  @override
+  String get capabilityTabSystem => 'System';
+
+  @override
+  String get capabilitySectionDefaults => 'Default models';
+
+  @override
+  String get capabilitySectionResources => 'Models & resources';
+
+  @override
+  String get capabilitySectionLobes => 'Lobes & memory';
+
+  @override
+  String get capabilityCardGlobalDefaults => 'Global default models';
+
+  @override
+  String get capabilityCardAgentDefaults => 'Per-agent default models';
+
+  @override
+  String get capabilityCardDefaultsDesc => 'Configured on the Agents page';
 
   @override
   String get brainStartupStarting => 'Starting the brain...';
@@ -2484,25 +3010,4 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get brainStartupStart => 'Start brain';
-
-  @override
-  String get modelBenchmark => 'On-device model benchmark';
-
-  @override
-  String get modelBenchmarkRun => 'Run benchmark';
-
-  @override
-  String get modelBenchmarkRunning => 'Benchmarking…';
-
-  @override
-  String get modelBenchmarkNoModels => 'No model on this device to evaluate';
-
-  @override
-  String get modelBenchmarkUnavailable =>
-      'No usable MNN runtime on this device';
-
-  @override
-  String modelBenchmarkSaved(Object path) {
-    return 'Profile saved to $path';
-  }
 }

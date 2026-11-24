@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global window, localStorage */
+/* global window */
 // Prove the Univer editor surface (DOC-01/02/03) in a REAL browser (web build):
 //   1. snapshot from document_load_snapshot really becomes a Univer workbook (canvas appears);
 //   2. publish button really invokes document_publish_feishu with a 3-level sheets array

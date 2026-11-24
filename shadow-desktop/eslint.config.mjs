@@ -78,6 +78,23 @@ export default [
     languageOptions: {
       globals: {
         ...globals.node,
+        // ⚠️ **vitest 的全局**（`globals: true` 那一档）：`describe`／`it`／
+        //   `test`／`expect`／`vi`／`beforeEach`… 是**vitest 注入**的，不是
+        //   import 的 ⇒ ⇒ 不声明出来 ⇒ ⇒ 每处都报「未定义」（eslint 10 的
+        //   组合里实测 4 条）⇒ ⇒ 与 tsconfig 的 `types: ["vitest/globals"]`
+        //   **同一件事的两个面**（一个是类型面、一个是 lint 面）⇒ ⇒ 两边都得有。
+        describe: 'readonly',
+        it: 'readonly',
+        test: 'readonly',
+        expect: 'readonly',
+        expectTypeOf: 'readonly',
+        assertType: 'readonly',
+        suite: 'readonly',
+        beforeAll: 'readonly',
+        afterAll: 'readonly',
+        beforeEach: 'readonly',
+        afterEach: 'readonly',
+        vi: 'readonly',
       },
     },
     rules: {
@@ -92,6 +109,38 @@ export default [
       sourceType: 'module',
       globals: {
         ...globals.node,
+      },
+    },
+    rules: {
+      'i18next/no-literal-string': 'off',
+    },
+  },
+
+  // 4b. **e2e 规格**（WDIO + Mocha）—— Node 全局 ＋ Mocha 的那几个全局。
+  //
+  // ⚠️ **为什么以前它们在报错**（2026-11-22 实测：lint 的红里 **38 条**
+  //   `no-undef` 落在这儿）：`js.configs.recommended` **不带 files** ⇒ 基础
+  //   规则对**所有**文件生效，而 `no-undef` 只认**声明过的**全局 ⇒ ⇒
+  //   `describe`／`test`／`expect`／`browser` 这些 **Mocha／WDIO 注入的全局**
+  //   不在任何 `globals.*` 里 ⇒ ⇒ 每一处都报「未定义」。
+  //   ⇒ ⇒ 解法不是逐条 suppress，而是**把那一族全局声明出来**
+  //   （与「尺子量错了对象」同族：**尺子缺了量表**，不是代码错了）。
+  {
+    files: ['e2e-tests/**/*.js', 'e2e-tests/**/*.mjs'],
+    languageOptions: {
+      sourceType: 'module',
+      globals: {
+        ...globals.node,
+        ...globals.mocha,
+        // WDIO 的 `browser` / `driver` 是**注入的全局**（不是 import）。
+        browser: 'readonly',
+        driver: 'readonly',
+        $: 'readonly',
+        $$: 'readonly',
+        // ⚠️ **`expect` 是 Playwright 自己的**（`@playwright/test` 注入），
+        //   **不是** vitest 的那个 ⇒ ⇒ 两个测试族各有各的 `expect`
+        //   ⇒ ⇒ 这里显式声明它（否则每个 `expect(...)` 都报「未定义」）。
+        expect: 'readonly',
       },
     },
     rules: {
@@ -115,9 +164,16 @@ export default [
       'node_modules/**',
       'dist/**',
       'dist-web/**',
+      // ⚠️ **`.local/` 是本机 scratch 目录**（探针产物：`dist-web-probe/`
+      //   等，19 MB 的**压缩后的 web 构建产物**）⇒ ⇒ 它**不是源码**⇒ ⇒
+      //   不许被 lint 量（2026-11-22 实测：lint 的 2265 个红里 **1880+ 个
+      //   来自这里**——压缩后的 bundle ⇒ ⇒ 量的是**构建产物**，不是我们的代码
+      //   ⇒ ⇒ 「尺子量错了对象」那一族）。
+      '.local/**',
       'src-tauri/**',
       '.opencode/**',
       '**/*.config.js',
+      '**/*.conf.js',
       '**/*.config.ts',
       '**/*.config.mjs',
     ],

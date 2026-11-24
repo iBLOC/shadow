@@ -1,0 +1,587 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../generated/l10n/app_localizations.dart';
+import '../providers/telencephalon_provider.dart';
+import '../services/telencephalon/telencephalon_client.dart';
+import '../theme/app_colors.dart';
+import '../widgets/brain/memory_rows_panel.dart';
+import '../widgets/brain/ontology_facts_panel.dart';
+import '../widgets/brain/ontology_graph_view.dart';
+import '../widgets/glass_card.dart';
+import 'library_screen.dart';
+
+/// 「记忆」tab 里的**三块内容**（用户逐字：「记忆（包含资料库…成功工作流经验以及
+/// 失败工作流经验 三块内容支持上方tabs切换）」）。
+///
+/// ⚠️ **三块不是三张路由，是一页三格** —— 切 tab 不换页（页面栈不涨）
+/// ⇒ ⇒ 旧 deep link（/library）仍然进得来（落到第一块）。
+enum MemoryCenterTab { library, graph, experience }
+
+/// **记忆中心**（2026-11-22）—— 「记忆」tab 的落地页。
+///
+/// ① **资料库** —— 生成产物的归档（复用 LibraryScreen 那一页，**不重写**
+///    一份 ⇒ ⇒ 两处永远说同一件事）；
+/// ② **本体图谱** —— 海马体的本体图（端脑代理），**默认中心节点是影自己**
+///    ⇒ ⇒ 点别的节点可以改中心；
+/// ③ **任务经验** —— ADK2.0 的**成功**／**失败**工作流经验（端脑的执行轨迹面）
+/// ⇒ ⇒ 成功/失败按质量分分档，**没有分＝未知**（第三种状态，不塞进任何一边）。
+class MemoryCenterScreen extends ConsumerStatefulWidget {
+  const MemoryCenterScreen({super.key, this.initialTab = MemoryCenterTab.library});
+
+  /// 旧 deep link（/library）落到哪一块。
+  final MemoryCenterTab initialTab;
+
+  @override
+  ConsumerState<MemoryCenterScreen> createState() => _MemoryCenterScreenState();
+}
+
+class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
+  late MemoryCenterTab _tab = widget.initialTab;
+
+  // ⚠️ **「本体记忆」那一格里的两个子视图**（2026-11-24）：
+  // **图**（记忆派生出来的那张投影）／**本体**（schema ＋ 三元组 ⇒ ⇒
+  // 「我的模型 ＋ 本体模型」）⇒ ⇒ ⇒ 两个面**摆在一格** ⇒ ⇒ 用户不必在
+  // 两个地方找「本体」。
+  bool _showFacts = false;
+
+  // ── 图谱 ─────────────────────────────────────────────────
+  MemoryGraphView? _graph;
+  String? _graphError;
+  bool _graphLoading = false;
+
+  /// **用户改过的中心节点**（null ＝ 缺省 ＝ 影自己）。
+  String? _centerOverride;
+
+  // ── 任务经验 ─────────────────────────────────────────────
+  List<FlowTraceSummary> _traces = const <FlowTraceSummary>[];
+  String? _traceError;
+  bool _traceLoading = false;
+
+  bool _graphLoaded = false;
+  bool _tracesLoaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_tab == MemoryCenterTab.graph) _loadGraph();
+    if (_tab == MemoryCenterTab.experience) _loadTraces();
+  }
+
+  void _selectTab(MemoryCenterTab tab) {
+    if (_tab == tab) return;
+    setState(() => _tab = tab);
+    // ⚠️ **懒加载** —— 每一格**第一次**进去才读（不进来就别打扰后端）。
+    if (tab == MemoryCenterTab.graph && !_graphLoaded) _loadGraph();
+    if (tab == MemoryCenterTab.experience && !_tracesLoaded) _loadTraces();
+  }
+
+  Future<void> _loadGraph() async {
+    setState(() {
+      _graphLoading = true;
+      _graphError = null;
+    });
+    try {
+      final client = ref.read(telencephalonClientProvider);
+      final view = await client.fetchMemoryGraph(center: _centerOverride);
+      if (!mounted) return;
+      setState(() {
+        _graph = view;
+        _graphLoading = false;
+        _graphLoaded = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _graphError = '$e';
+        _graphLoading = false;
+        _graphLoaded = true;
+      });
+    }
+  }
+
+  Future<void> _loadTraces() async {
+    setState(() {
+      _traceLoading = true;
+      _traceError = null;
+    });
+    try {
+      final client = ref.read(telencephalonClientProvider);
+      final rows = await client.fetchRecentFlowTraces();
+      if (!mounted) return;
+      setState(() {
+        _traces = rows;
+        _traceLoading = false;
+        _tracesLoaded = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _traceError = '$e';
+        _traceLoading = false;
+        _tracesLoaded = true;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: isDark ? AppColors.darkGradient : AppColors.lightGradient,
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Row(
+                  children: [
+                    _tabChip(
+                      l10n,
+                      MemoryCenterTab.library,
+                      l10n.memoryTabLibrary,
+                      Icons.description_outlined,
+                    ),
+                    const SizedBox(width: 8),
+                    _tabChip(
+                      l10n,
+                      MemoryCenterTab.experience,
+                      l10n.memoryTabExperience,
+                      Icons.history_toggle_off,
+                    ),
+                    const SizedBox(width: 8),
+                    // ⚠️ **本体记忆**放在**第三格**（2026-11-23）——「记忆管理」
+                    // 与「本体」**并进这一格** ⇒ ⇒ 底 tab「记忆」这一面
+                    // 就是记忆的**唯一**入口 ⇒ ⇒ 「能力」那一侧不再有第二处。
+                    _tabChip(
+                      l10n,
+                      MemoryCenterTab.graph,
+                      l10n.memoryTabOntology,
+                      Icons.hub_outlined,
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(child: _body(l10n)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tabChip(
+    AppLocalizations l10n,
+    MemoryCenterTab tab,
+    String label,
+    IconData icon,
+  ) {
+    final active = _tab == tab;
+    return Expanded(
+      child: InkWell(
+        onTap: () => _selectTab(tab),
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: active
+                ? AppColors.primary.withValues(alpha: 0.18)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: active
+                  ? AppColors.primary
+                  : Colors.grey.withValues(alpha: 0.35),
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 15),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _body(AppLocalizations l10n) {
+    switch (_tab) {
+      case MemoryCenterTab.library:
+        // ⚠️ **资料库那一页原样嵌进来**（它自己有标题栏与刷新）
+        // ⇒ ⇒ **不重写一份**（两份实现 ⇒ ⇒ 漂）。
+        return const LibraryScreen();
+      case MemoryCenterTab.graph:
+        return _graphTab(l10n);
+      case MemoryCenterTab.experience:
+        return _experienceTab(l10n);
+    }
+  }
+
+  // ── 图谱 ───────────────────────────────────────────────────
+
+  /// 「本体记忆」那一格 = **图** ／ **本体**（2026-11-24）。
+  ///
+  /// ⚠️ **两个面摆在一格** ⇒ ⇒ 用户不必在两个地方找「本体」⇒ ⇒
+  /// ⚠️ 「本体」那一面（schema ＋ 三元组）**此前没有界面** ⇒ ⇒ 用户的
+  /// 模型落了**没人看见** ⇒ ⇒ ⇒ 这一格补上。
+  Widget _graphTab(AppLocalizations l10n) {
+    return Column(
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: SegmentedButton<bool>(
+                  segments: <ButtonSegment<bool>>[
+                    ButtonSegment<bool>(
+                      value: false,
+                      // ⚠️ **不许复用 `memoryTabGraph`**（那是「本体图谱」那块
+                      // **内容**的名字 ⇒ ⇒ 而「本体图谱」**不许**当 chip 出现
+                      // ⇒ ⇒ ⇒ 子视图这一格叫「图」）
+                      label: Text(l10n.memoryFactsSubGraph),
+                      icon: const Icon(Icons.hub_outlined, size: 16),
+                    ),
+                    ButtonSegment<bool>(
+                      value: true,
+                      label: Text(l10n.memoryFactsTab),
+                      icon: const Icon(Icons.account_tree_outlined, size: 16),
+                    ),
+                  ],
+                  selected: <bool>{_showFacts},
+                  onSelectionChanged: (Set<bool> picked) =>
+                      setState(() => _showFacts = picked.first),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(child: _showFacts ? _factsBody() : _graphBody(l10n)),
+      ],
+    );
+  }
+
+  /// **本体**那一面（我的模型 ＋ 本体模型）。
+  Widget _factsBody() {
+    return const SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 16),
+      child: OntologyFactsPanel(),
+    );
+  }
+
+  Widget _graphBody(AppLocalizations l10n) {
+    if (_graphLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final error = _graphError;
+    if (error != null) {
+      // ⚠️ **读不到就说读不到** —— 不画成「还没有节点」（那是两件事）。
+      return _centeredCard(
+        l10n,
+        icon: Icons.cloud_off_outlined,
+        title: l10n.memoryGraphUnreadable,
+        detail: error,
+        action: _reloadButton(l10n, _loadGraph),
+      );
+    }
+    final view = _graph;
+    if (view == null) {
+      return _centeredCard(
+        l10n,
+        icon: Icons.hub_outlined,
+        title: l10n.memoryGraphEmpty,
+        detail: '',
+        action: _reloadButton(l10n, _loadGraph),
+      );
+    }
+    final center = view.center;
+    return RefreshIndicator(
+      onRefresh: _loadGraph,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l10n.memoryGraphCenterLabel,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                    if (_centerOverride != null)
+                      TextButton(
+                        onPressed: () {
+                          setState(() => _centerOverride = null);
+                          _loadGraph();
+                        },
+                        child: Text(l10n.memoryGraphBackToSelf),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  center?.nodeId ?? l10n.memoryGraphNoCenter,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                // ⚠️ **整张图一次画出来**（2026-11-23）—— 旧的那张手写放射图
+                // 只有「中心 ＋ 一圈邻域」⇒ ⇒ 本体里的东西分散在很多节点上
+                // ⇒ ⇒ 用户只看见中心那一圈 ⇒ ⇒ **"看不到"被读成"没有"**
+                // ⇒ ⇒ 换成 **graphview** 的力导向图（可缩放、可拖拽）。
+                if (view.nodes.isNotEmpty)
+                  OntologyGraphView(
+                    graph: view,
+                    onNodeTap: (node) {
+                      setState(() => _centerOverride = node.nodeId);
+                      _loadGraph();
+                    },
+                  ),
+                const SizedBox(height: 8),
+                Text(
+                  l10n.memoryGraphCounts(
+                    '${view.nodes.length}',
+                    '${view.edges.length}',
+                    '${view.nodesTotal}',
+                  ),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  l10n.memoryGraphNodeList,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                for (final node in view.nodes)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      node.nodeId == center?.nodeId
+                          ? Icons.adjust
+                          : Icons.circle_outlined,
+                      size: 18,
+                    ),
+                    title: Text(node.shortName),
+                    subtitle: Text(node.nodeId),
+                    onTap: node.nodeId == center?.nodeId
+                        ? null
+                        : () {
+                            setState(() => _centerOverride = node.nodeId);
+                            _loadGraph();
+                          },
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          // ⚠️ **记忆条目管理并进这一格**（2026-11-23）—— 以前「记忆管理」
+          // 只存在于「能力」那一侧（`/manage/memory` 独立页）⇒ ⇒ 移动端底
+          // tab「记忆」里**没有**它 ⇒ ⇒ 用户在两个地方找同一件事 ⇒ ⇒ ⇒
+          // 合并之后：底 tab「记忆」这一面 = **资料库 ＋ 任务经验 ＋ 本体记忆**
+          // （图 ＋ 条目）⇒ ⇒ 「记忆」只有一个入口。
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      l10n.memoryRowsTitle,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const MemoryRowsPanel(scrollable: false),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _reloadButton(AppLocalizations l10n, Future<void> Function() onTap) {
+    return TextButton.icon(
+      onPressed: onTap,
+      icon: const Icon(Icons.refresh, size: 16),
+      label: Text(l10n.memoryGraphReload),
+    );
+  }
+
+  Widget _centeredCard(
+    AppLocalizations l10n, {
+    required IconData icon,
+    required String title,
+    required String detail,
+    Widget? action,
+  }) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: GlassCard(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 28, color: Colors.grey),
+              const SizedBox(height: 8),
+              Text(title, textAlign: TextAlign.center),
+              if (detail.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  detail,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+              if (action != null) ...[
+                const SizedBox(height: 6),
+                action,
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ── 任务经验 ───────────────────────────────────────────────
+
+  Widget _experienceTab(AppLocalizations l10n) {
+    if (_traceLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final error = _traceError;
+    if (error != null) {
+      return _centeredCard(
+        l10n,
+        icon: Icons.cloud_off_outlined,
+        title: l10n.memoryExperienceUnreadable,
+        detail: error,
+        action: _reloadButton(l10n, _loadTraces),
+      );
+    }
+    if (_traces.isEmpty) {
+      return _centeredCard(
+        l10n,
+        icon: Icons.history_toggle_off,
+        title: l10n.memoryExperienceEmpty,
+        detail: '',
+        action: _reloadButton(l10n, _loadTraces),
+      );
+    }
+    final success = _traces.where((t) => t.isSuccess).toList();
+    final failure = _traces.where((t) => t.isFailure).toList();
+    final unknown = _traces.where((t) => t.isUnknown).length;
+    return RefreshIndicator(
+      onRefresh: _loadTraces,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _traceSection(l10n, l10n.memoryExperienceSuccess, success, true),
+          const SizedBox(height: 12),
+          _traceSection(l10n, l10n.memoryExperienceFailure, failure, false),
+          if (unknown > 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              l10n.memoryExperienceUnknown(unknown),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _traceSection(
+    AppLocalizations l10n,
+    String title,
+    List<FlowTraceSummary> rows,
+    bool success,
+  ) {
+    return GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                success ? Icons.check_circle_outline : Icons.error_outline,
+                size: 16,
+                color: success ? Colors.green : Colors.orange,
+              ),
+              const SizedBox(width: 6),
+              Text(title, style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(width: 6),
+              Text(
+                '(${rows.length})',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (rows.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                l10n.memoryExperienceEmpty,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          for (final row in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    (row.userInput?.trim().isNotEmpty ?? false)
+                        ? row.userInput!.trim()
+                        : l10n.memoryExperienceNoInput,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    l10n.memoryExperienceMeta(
+                      row.source,
+                      row.qualityScore?.toStringAsFixed(2) ?? '-',
+                    ),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// **放射状的本体图** —— 中心是「影自己」，四周是它连着的那些节点。
+///
+/// ⚠️ **只画一跳** —— 端脑给的就是一跳邻域 ⇒ ⇒ 图上不会出现「其实
+/// 不认识」的节点 ⇒ ⇒ 界面说的与机器给的是同一份。

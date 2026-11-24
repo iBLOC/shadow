@@ -1,0 +1,899 @@
+#!/usr/bin/env node
+/**
+ * 「闪念胶囊」闸（M1 捕捉 ＋ M2 扫描器）—— 纯对话裁定的门面
+ * ============================================================================
+ *
+ * ## 它钉什么
+ *
+ * 用户裁定（2026-11-20，汇总）：**「这个功能是纯对话中完成的，页面中不要加
+ * 这个入口」** ＋ **「前额叶负责任务规划，当然是前额叶来完成任务相关的管理」**。
+ *
+ * M1（捕捉与查询）：随口说的想法要有**捕捉**这一档；想法行落**海马体**
+ * （`memory://idea/<sha>`，dimension 是白名单枚举 ⇒ kind 走 uri 前缀分家）；
+ * 出口只有**对话** ⇒ 两端 App **不许**出现想法库的页/路由/词表键。
+ *
+ * M2（扫描评估器）：想法库要**有人定期梳理**——扫描器必须**在 boot 里真的
+ * 被 spawn**（learner daemon 写了没人调 ⇒ 生产零影响 ⇒ 那一课在这一格兑现）；
+ * 限流三件（门槛/每日上限/冷却）必须被 tick 真消费（防打扰曲线）；建关联
+ * **只走海马体 relations 面**；提议轮文本**必须逐字带 proposal id**
+ * （M3 配对的钥匙 —— id 不进轮文本，M3 永远配不上，而全程没有一处报错）。
+ *
+ * ## 九条
+ *
+ *   C1 **契约面**：端脑意图清单（`INTENT_SYSTEM_PROMPT`）有 `idea_capture`／
+ *      `idea_query` 两行 ＋「照抄、不评价」纪律词；解析两臂存在且载荷**必填**。
+ *   C2 **落地面**：分发段真转发（`store_idea`/`query_ideas`）；落地臂真写
+ *      海马体一行且失败**如实报错**。
+ *   C3 **uri 命名空间**：`memory://idea/` 前缀 ＋ 内容哈希（同想法落同行）。
+ *   C4 **两端零页面入口**（负控）：路由行/词表键 `idea` 零命中；想法线文件
+ *      不许存在。
+ *   C5 **空库如实说**：查询臂有空库分支＋无匹配分支 —— 不编事实。
+ *   C6 **扫描器真的在跑**：boot 里 spawn 接线**在场**（剥注释后判——写在
+ *      注释里不算）＋ 扫描器本体有 `spawn`/`tokio::spawn`/env 间隔。
+ *   C7 **限流三件被消费**：三常量在 ＋ `proposal_gate` 段真消费（缺一道
+ *      ＝ 打扰曲线没闸）。
+ *   C8 **关联只走面**：扫描器经 `hippo_store::add_relation`（camelCase ＋
+ *      `/api/relations`）；**负控**：扫描器不许碰 graph/lance 底层。
+ *   C9 **提议带钥匙**：提议轮文本逐字插 `p.id` ＋「想法提议」标记；tick 流
+ *      里提议账（`upsert_memory`）与轮文本**同刀装**。
+ *
+ * ## 用法
+ *
+ *   node scripts/check-idea-capsule.mjs              # 判
+ *   node scripts/check-idea-capsule.mjs --self-test  # 判据自检（N/N）
+ *
+ * 退出码：**0 绿 / 1 红 / 2 判不了**（源没读全 ⇒ ≠ 没问题）。
+ */
+
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { sibling } from './lib/sibling-repo.mjs';
+
+const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const NL = String.fromCharCode(10);
+
+/** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
+export const RULE_COUNT = 13;
+
+/** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则 ⇒ ⇒ 不用怕反斜杠被吃）。 */
+function hits(src, needle) {
+  if (!needle || !src) return 0;
+  return src.split(needle).length - 1;
+}
+
+/** 从 `from` 锚切到 `to` 锚（**语义切段**——裸搜整份文件会被邻居臂顶缸）。 */
+export function segmentBetween(src, from, to) {
+  if (!src) return '';
+  const start = src.indexOf(from);
+  if (start < 0) return '';
+  const rest = src.slice(start);
+  const end = to ? rest.indexOf(to) : -1;
+  return end >= 0 ? rest.slice(0, end) : rest;
+}
+
+/** 路由行里带不带某个词（按**行**判——路由写法换形状躲不掉）。 */
+export function routeLinesWith(src, marker, word) {
+  if (!src) return [];
+  return src
+    .split(NL)
+    .filter((line) => line.includes(marker) && line.toLowerCase().includes(word));
+}
+
+/**
+ * 去掉注释（行注释 ＋ 块注释）⇒ ⇒ 判「代码」的规则都吃剥过的
+ * （**写在注释里的接线不算接线**）。
+ */
+export function stripComments(src) {
+  return src
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .split(NL)
+    .map((line) => {
+      let idx = -1;
+      for (let i = 0; i + 1 < line.length; i++) {
+        if (line[i] === '/' && line[i + 1] === '/' && line[i - 1] !== ':') {
+          idx = i;
+          break;
+        }
+      }
+      return idx >= 0 ? line.slice(0, idx) : line;
+    })
+    .join(NL);
+}
+
+/**
+ * 纯函数：各源文件的内容 ＋「哪些禁入文件还在」⇒ ⇒ 结论。
+ * ⚠️ **零 I/O** ⇒ ⇒ 自检喂合成夹具 ⇒ ⇒ 自检不会恒绿。
+ */
+export function evaluate(sources) {
+  const findings = [];
+  const add = (rule, file, detail) => findings.push({ rule, file, detail });
+
+  const intentSrc = sources.intentSrc || '';
+  const lobesSrc = sources.lobesSrc || '';
+  const hippoSrc = sources.hippoSrc || '';
+  const bootSrc = stripComments(sources.bootSrc || '');
+  const scoutSrc = stripComments(sources.scoutSrc || '');
+  const desktopApp = sources.desktopApp || '';
+  const mobileRouter = sources.mobileRouter || '';
+  const wordLists =
+    (sources.desktopI18nZh || '') +
+    (sources.desktopI18nEn || '') +
+    (sources.mobileArbZh || '') +
+    (sources.mobileArbEn || '');
+  const presentFiles = sources.presentFiles || [];
+
+  // C1 —— 契约面：清单里有两档 ＋ 照抄纪律 ＋ 解析两臂必填
+  {
+    const promptSegment = segmentBetween(
+      intentSrc,
+      'pub const INTENT_SYSTEM_PROMPT',
+      'pub async fn analyze_intent_via_brain',
+    );
+    // ⚠️ **先问真文件里它长什么样**：Rust 源码里清单行写的是 `\"idea_capture\"`
+    //   （带转义引号）⇒ ⇒ 钉 `"idea_capture"` 的尺子差一个反斜杠就瞎
+    //   （真文件上当场误报红过一次）⇒ ⇒ 判裸词，切段已把 parse 臂隔离在外。
+    if (
+      !promptSegment.includes('idea_capture') ||
+      !promptSegment.includes('idea_query')
+    ) {
+      add('C1', 'telencephalon/src/lobes/intent.rs',
+        '意图清单里没有 idea_capture/idea_query ⇒ ⇒ 模型永远不会挑这两档 ⇒ ⇒ 随口说的想法只能落 chat、会话一关就没');
+    }
+    if (!promptSegment.includes('不要改写、不要评价')) {
+      add('C1', 'telencephalon/src/lobes/intent.rs',
+        '清单没有「照抄不评价」的纪律词 ⇒ ⇒ 模型会改写/评判想法 ⇒ ⇒ 捕捉变成了复述');
+    }
+    const parseArm = segmentBetween(intentSrc, '"idea_capture" =>', '"idea_query" =>');
+    if (!parseArm.includes('require(')) {
+      add('C1', 'telencephalon/src/lobes/intent.rs',
+        'idea_capture 的解析臂没有必填校验 ⇒ ⇒ 空想法会写成一行空行 ⇒ ⇒ 「存进去了、其实什么也没有」');
+    }
+    if (!segmentBetween(intentSrc, '"idea_query" =>', '"agent_query" =>').includes('IdeaQuery(')) {
+      add('C1', 'telencephalon/src/lobes/intent.rs',
+        'idea_query 的解析臂不见了 ⇒ ⇒ 查询意图映射不出来（清单与解析两半必须同在）');
+    }
+  }
+
+  // C2 —— 落地面：真转发 ＋ 真写海马体 ＋ 失败如实
+  {
+    const forwardSegment = segmentBetween(lobesSrc, 'Intent::IdeaCapture', 'Intent::AgentQuery');
+    if (
+      !forwardSegment.includes('forward_to_prefrontal(') ||
+      !forwardSegment.includes('"store_idea"') ||
+      !forwardSegment.includes('"query_ideas"')
+    ) {
+      add('C2', 'telencephalon/src/lobes/mod.rs',
+        '想法两档没有经 forward_to_prefrontal 转发给前额叶（store_idea/query_ideas）⇒ ⇒ 落到默认臂就是普通聊天 ⇒ ⇒ 一个字也不会进库');
+    }
+    const landingArm = segmentBetween(lobesSrc, '"store_idea" =>', '"query_ideas" =>');
+    if (
+      !landingArm.includes('upsert_memory(') ||
+      !landingArm.includes('idea_memory_uri(') ||
+      !landingArm.includes('DIM_USER')
+    ) {
+      add('C2', 'telencephalon/src/lobes/mod.rs',
+        'store_idea 臂没有真的写海马体一行（upsert_memory ＋ idea_memory_uri ＋ DIM_USER）⇒ ⇒「已放进你的想法库」就是一句谎话');
+    }
+    if (!landingArm.includes('map_err(')) {
+      add('C2', 'telencephalon/src/lobes/mod.rs',
+        'store_idea 臂的写失败被吞了 ⇒ ⇒ 海马体不在时回复照常「放好了」⇒ ⇒ 失败长得像成功');
+    }
+  }
+
+  // C3 —— uri 命名空间：memory://idea/ ＋ 内容哈希
+  {
+    if (
+      !hippoSrc.includes('pub const IDEA_URI_PREFIX') ||
+      !hippoSrc.includes('memory://idea/')
+    ) {
+      add('C3', 'telencephalon/src/hippo_store.rs',
+        '想法行的 uri 前缀（memory://idea/）不见了 ⇒ ⇒ 想法与「记住 X」的行混在一起 ⇒ ⇒ 想法列表不再可信');
+    }
+    const uriFn = segmentBetween(hippoSrc, 'pub fn idea_memory_uri', 'pub const DEFAULT_TENANT');
+    if (!uriFn.includes('Sha256::digest')) {
+      add('C3', 'telencephalon/src/hippo_store.rs',
+        'idea_memory_uri 不是由内容哈希派生 ⇒ ⇒ 同一个想法说两遍会攒出重复行');
+    }
+  }
+
+  // C4 —— 两端零页面入口（纯对话裁定本身）
+  {
+    if (routeLinesWith(desktopApp, 'Route path=', 'idea').length > 0 || hits(desktopApp, 'IdeaPage') > 0) {
+      add('C4', 'shadow-desktop/src/App.tsx',
+        '桌面 App 里出现了想法库的路由/页面引用 ⇒ ⇒ 「纯对话完成」的裁定被推翻了');
+    }
+    if (routeLinesWith(mobileRouter, 'GoRoute(', 'idea').length > 0) {
+      add('C4', 'shadow-mobile/lib/router/app_router.dart',
+        '移动 App 里出现了想法库的路由 ⇒ ⇒ 「纯对话完成」的裁定被推翻了');
+    }
+    if (hits(wordLists, '"idea') > 0) {
+      add('C4', '两端词表（i18n/arb）',
+        '词表里出现了 idea 开头的键 ⇒ ⇒ 界面在为想法页面做准备了（页面不许有 ⇒ ⇒ 键也不许有）');
+    }
+    for (const path of presentFiles) {
+      add('C4', path,
+        '想法那条线的文件又回来了 ⇒ ⇒ 「纯对话完成」的裁定被推翻了');
+    }
+  }
+
+  // C5 —— 空库如实说（不编事实）
+  {
+    const queryArm = segmentBetween(lobesSrc, '"query_ideas" =>', '"check_reminders" =>');
+    if (!queryArm.includes('is_empty()') || !queryArm.includes('想法库还是空的')) {
+      add('C5', 'telencephalon/src/lobes/mod.rs',
+        'query_ideas 的空库分支不见了 ⇒ ⇒ 空库时要么报错要么编一个列表 ⇒ ⇒ 「如实说空」这条纪律断了');
+    }
+    if (!queryArm.includes('没有匹配')) {
+      add('C5', 'telencephalon/src/lobes/mod.rs',
+        'query_ideas 的过滤无匹配分支不见了 ⇒ ⇒ 带检索词查空时没有一句诚实的回话');
+    }
+  }
+
+  // C6 —— 扫描器真的在跑（learner 教训：写了没 spawn ＝ 生产零影响）
+  {
+    if (!bootSrc.includes('IdeaScout::spawn_from_env(')) {
+      add('C6', 'telencephalon/src/boot.rs',
+        'boot 里没有想法扫描器的 spawn 接线 ⇒ ⇒ 扫描器永远不跑 ⇒ ⇒ 想法库永远没人梳理（learner daemon 那一课的重演）');
+    }
+    if (
+      !scoutSrc.includes('pub fn spawn(') ||
+      !scoutSrc.includes('tokio::spawn') ||
+      !scoutSrc.includes('interval_from_env')
+    ) {
+      add('C6', 'telencephalon/src/lobes/idea_scout.rs',
+        '扫描器本体缺 spawn/循环/env 间隔那一格 ⇒ ⇒ 接了线也起不来循环');
+    }
+  }
+
+  // C7 —— 限流三件被 tick 真消费（防打扰曲线）
+  {
+    const gateFn = segmentBetween(scoutSrc, 'pub fn proposal_gate', 'pub fn format_proposal_turn');
+    if (
+      !scoutSrc.includes('pub const SCORE_THRESHOLD') ||
+      !scoutSrc.includes('pub const MAX_PROPOSALS_PER_DAY') ||
+      !scoutSrc.includes('pub const COOLDOWN_DAYS')
+    ) {
+      add('C7', 'telencephalon/src/lobes/idea_scout.rs',
+        '限流三常量（门槛/每日上限/冷却）缺了 ⇒ ⇒ 打扰曲线没有闸 ⇒ ⇒ 用户很快会关掉这个功能');
+    }
+    if (
+      !gateFn.includes('SCORE_THRESHOLD') ||
+      !gateFn.includes('MAX_PROPOSALS_PER_DAY') ||
+      !gateFn.includes('COOLDOWN_DAYS')
+    ) {
+      add('C7', 'telencephalon/src/lobes/idea_scout.rs',
+        'proposal_gate 没有真消费三道闸 ⇒ ⇒ 常量写在那就只是装饰（「写了没被读」与「写了没 spawn」同族）');
+    }
+  }
+
+  // C8 —— 关联只走海马体 relations 面（负控：不许碰底层引擎）
+  {
+    const helper = segmentBetween(hippoSrc, 'pub async fn add_relation', '// ---- URI builders');
+    if (
+      !helper.includes('/api/relations') ||
+      !helper.includes('camelCase')
+    ) {
+      add('C8', 'telencephalon/src/hippo_store.rs',
+        'add_relation 助手没有打 /api/relations（camelCase 契约）⇒ ⇒ 关联写进了谁也读不到的地方');
+    }
+    if (!scoutSrc.includes('hippo_store::add_relation(')) {
+      add('C8', 'telencephalon/src/lobes/idea_scout.rs',
+        '扫描器没有经 relations 面建关联 ⇒ ⇒ 要么没建、要么绕过面直写底层');
+    }
+    if (scoutSrc.includes('graph_backend') || scoutSrc.includes('lance')) {
+      add('C8', 'telencephalon/src/lobes/idea_scout.rs',
+        '扫描器碰了 graph/lance 底层 ⇒ ⇒ 那是另一套数据集 ⇒ ⇒ 写进去的边 relations 面看不见（失败长得像成功）');
+    }
+  }
+
+  // C9 —— 提议带钥匙（proposal id 逐字进轮文本 ＋ 账与轮同刀装）
+  {
+    const formatFn = segmentBetween(scoutSrc, 'pub fn format_proposal_turn', 'fn proposal_row_content');
+    // ⚠️ 判 `p.id,`（带逗号）不判 `p.id`——后者会被 `p.idea_text` 的**前缀**
+    //   喂饱（子串陷阱，自检 M-C9 当场逮到）。
+    if (!formatFn.includes('p.id,') || !formatFn.includes('想法提议')) {
+      add('C9', 'telencephalon/src/lobes/idea_scout.rs',
+        '提议轮文本没有逐字带 proposal id ⇒ ⇒ 用户回「做吧」时 M3 无物可配 ⇒ ⇒ 而全程没有一处报错（提议照发、会话照显）');
+    }
+    const tickFn = segmentBetween(scoutSrc, 'pub async fn tick', 'mod tests');
+    if (
+      !tickFn.includes('format_proposal_turn(') ||
+      !tickFn.includes('upsert_memory(')
+    ) {
+      add('C9', 'telencephalon/src/lobes/idea_scout.rs',
+        'tick 流里提议账与轮文本没有同刀装 ⇒ ⇒ 轮发出去了账上没有（或反过来）⇒ ⇒ M3 配对面断了半边');
+    }
+  }
+
+  // C10 —— 确认契约面：清单行＋「认不出就留空」＋parse 臂＋转发带会话键
+  {
+    const promptSegment = segmentBetween(
+      intentSrc,
+      'pub const INTENT_SYSTEM_PROMPT',
+      'pub async fn analyze_intent_via_brain',
+    );
+    if (!promptSegment.includes('idea_confirm') || !promptSegment.includes('不知道就留空')) {
+      add('C10', 'telencephalon/src/lobes/intent.rs',
+        '清单里没有 idea_confirm（或没教「认不出就留空」）⇒ ⇒ 「做吧」永远出不了 chat 臂 ⇒ ⇒ 提议永远没人答');
+    }
+    const confirmParseArm = segmentBetween(intentSrc, '"idea_confirm" =>', '"agent_query" =>');
+    if (!confirmParseArm.includes('IdeaConfirmation')) {
+      add('C10', 'telencephalon/src/lobes/intent.rs',
+        'idea_confirm 的解析臂不见了 ⇒ ⇒ 确认意图映射不出来（清单与解析两半必须同在）');
+    }
+    const confirmForward = segmentBetween(lobesSrc, 'Intent::IdeaConfirm', 'Intent::AgentQuery');
+    if (
+      !confirmForward.includes('"answer_idea"') ||
+      !confirmForward.includes('extract_conversation_id(')
+    ) {
+      add('C10', 'telencephalon/src/lobes/mod.rs',
+        '确认臂没有经 answer_idea 转发（或没带会话键）⇒ ⇒ 配对面收不到「哪份会话欠一个回答」⇒ ⇒ 按会话配对断了');
+    }
+  }
+
+  // C11 —— 配对纪律：显式错点名／已答拒绝／0 个如实／≥2 个列候选不猜
+  {
+    // ⚠️ 收尾锚是 `impl IdeaScout {`：真文件里 resolve_pending 排在
+    //   update_proposal_status **之后** ⇒ 拿 update 当收尾会吃穿到 tests
+    //   模块（测试字符串会把尺子顶缸）。
+    const resolveFn = segmentBetween(scoutSrc, 'pub fn resolve_pending', 'impl IdeaScout {');
+    if (
+      !resolveFn.includes('not silently swapped') ||
+      !resolveFn.includes('consumed once') ||
+      !resolveFn.includes('no pending idea proposal') ||
+      !resolveFn.includes('name one of:')
+    ) {
+      add('C11', 'telencephalon/src/lobes/idea_scout.rs',
+        '配对纪律缺了一格（显式错点名／已答拒绝／0 个如实／≥2 个列候选）⇒ ⇒ 「做吧」要么被硬接到默认动作、要么被静默猜一条 ⇒ ⇒ resume 那刀的口径被推翻');
+    }
+  }
+
+  // C12 —— 键只许消费一次：cancelled 支与 consumed 支**各自**改账
+  {
+    const answerArm = segmentBetween(lobesSrc, '"answer_idea" =>', '"check_reminders" =>');
+    if (
+      !answerArm.includes('update_proposal_status(&proposal_id, "cancelled")') ||
+      !answerArm.includes('update_proposal_status(&proposal_id, "consumed")')
+    ) {
+      add('C12', 'telencephalon/src/lobes/mod.rs',
+        'cancelled 或 consumed 支没有把提议账从 pending 改走 ⇒ ⇒ 同一枚「做吧」能答两次 ⇒ ⇒ 两次回答都「跑成了」');
+    }
+  }
+
+  // C13 —— 执行物化带溯源：create＋confirm＋idea 溯源 tag＋失败如实
+  {
+    const answerArm = segmentBetween(lobesSrc, '"answer_idea" =>', '"check_reminders" =>');
+    if (
+      !answerArm.includes('create_task(') ||
+      !answerArm.includes('confirm_task(') ||
+      !answerArm.includes('tags: Some(vec![format!("idea:')
+    ) {
+      add('C13', 'telencephalon/src/lobes/mod.rs',
+        'confirmed 支没有物化成任务（或物化时丢了 idea 溯源 tag）⇒ ⇒「已立项」是句谎话，或任务再也无法反查回想法');
+    }
+  }
+
+  return findings;
+}
+
+/** 跨仓判据源 —— 每个文件一个 key。 */
+const SOURCE_SPECS = [
+  { key: 'intentSrc', repo: 'telencephalon', rel: 'src/lobes/intent.rs' },
+  { key: 'lobesSrc', repo: 'telencephalon', rel: 'src/lobes/mod.rs' },
+  { key: 'hippoSrc', repo: 'telencephalon', rel: 'src/hippo_store.rs' },
+  { key: 'bootSrc', repo: 'telencephalon', rel: 'src/boot.rs' },
+  { key: 'scoutSrc', repo: 'telencephalon', rel: 'src/lobes/idea_scout.rs' },
+  { key: 'desktopApp', repo: null, rel: 'shadow-desktop/src/App.tsx' },
+  { key: 'mobileRouter', repo: null, rel: 'shadow-mobile/lib/router/app_router.dart' },
+  { key: 'desktopI18nZh', repo: null, rel: 'shadow-desktop/src/i18n/zh-CN.json' },
+  { key: 'desktopI18nEn', repo: null, rel: 'shadow-desktop/src/i18n/en-US.json' },
+  { key: 'mobileArbZh', repo: null, rel: 'shadow-mobile/lib/l10n/app_zh.arb' },
+  { key: 'mobileArbEn', repo: null, rel: 'shadow-mobile/lib/l10n/app_en.arb' },
+];
+
+/**
+ * **想法那条线的文件** —— 它们**不许**存在（纯对话裁定：页面/入口不许有）。
+ */
+const FORBIDDEN_FILES = [
+  'shadow-desktop/src/pages/IdeaPage.tsx',
+  'shadow-desktop/src/pages/IdeaLibraryPage.tsx',
+  'shadow-desktop/src/stores/ideaStore.ts',
+  'shadow-mobile/lib/screens/idea_screen.dart',
+  'shadow-mobile/lib/screens/idea_library_screen.dart',
+];
+
+function readSources() {
+  const sources = {};
+  const missing = [];
+  for (const spec of SOURCE_SPECS) {
+    const repoRoot = spec.repo ? sibling(REPO_ROOT, spec.repo) : REPO_ROOT;
+    const path = repoRoot ? join(repoRoot, spec.rel) : join(REPO_ROOT, spec.rel);
+    if (!existsSync(path)) {
+      missing.push((spec.repo ? spec.repo + '/' : '') + spec.rel);
+      continue;
+    }
+    sources[spec.key] = readFileSync(path, 'utf8');
+  }
+  const presentFiles = FORBIDDEN_FILES.filter((rel) => existsSync(join(REPO_ROOT, rel)));
+  return { sources, missing, presentFiles };
+}
+
+/** 夹具 —— 与真文件**同形状**（变异要打在夹具真正有的那几行上）。 */
+function goodFixtures() {
+  return {
+    intentSrc: [
+      'pub enum Intent {',
+      '    Chat,',
+      '    MemoryStore(String),',
+      '    /// 随口说的想法（纯对话，零页面）。',
+      '    IdeaCapture(String),',
+      '    IdeaQuery(String),',
+      '    AgentQuery(String),',
+      '}',
+      '',
+      'pub const INTENT_SYSTEM_PROMPT: &str = concat!(',
+      '    "你是意图分类器。\\n",',
+      '    "  \\"idea_capture\\" —— 用户随口说想法。字段：content（想法原文，照抄用户的话，不要改写、不要评价）。\\n",',
+      '    "  \\"idea_query\\" —— 用户想看自己有哪些想法。字段：query（可空）。\\n",',
+      '    "  \\"idea_confirm\\" —— 用户在回应一条想法提议。字段：confirmed(bool)，proposal_id(知道就填：从上下文认提议号；不知道就留空，端脑会自己取)。\\n",',
+      '    "  \\"agent_query\\" —— 查智能体。字段：query。\\n",',
+      ');',
+      '',
+      'pub fn parse_intent_json(content: &str) -> Result<Intent, String> {',
+      '    match kind {',
+      '        "idea_capture" => {',
+      '            let content = text_of("content").unwrap_or_default();',
+      '            require("content", &content)?;',
+      '            Ok(Intent::IdeaCapture(content))',
+      '        }',
+      '        "idea_query" => Ok(Intent::IdeaQuery(text_of("query").unwrap_or_default())),',
+      '        "idea_confirm" => Ok(Intent::IdeaConfirm(IdeaConfirmation {',
+      '            proposal_id: text_of("proposal_id").unwrap_or_default(),',
+      '            confirmed: v.get("confirmed").and_then(|x| x.as_bool()).unwrap_or(true),',
+      '        })),',
+      '        "agent_query" => Ok(Intent::AgentQuery(text_of("query").unwrap_or_default())),',
+      '    }',
+      '}',
+      '',
+      'pub async fn analyze_intent_via_brain() -> Result<Intent, String> { todo!() }',
+    ].join(NL),
+    lobesSrc: [
+      '            intent::Intent::IdeaCapture(content) => {',
+      '                let payload = serde_json::json!({ "text": trimmed });',
+      '                let response = forward_to_prefrontal(',
+      '                    "store_idea",',
+      '                    &serde_json::to_string(&payload).unwrap_or_default(),',
+      '                    &telencephalon_url,',
+      '                    self_admin_token,',
+      '                )',
+      '                .await?;',
+      '                Ok(vec![TelencephalonStreamEvent::Delta { text: response }])',
+      '            }',
+      '            intent::Intent::IdeaQuery(query) => {',
+      '                let response = forward_to_prefrontal(',
+      '                    "query_ideas", &query, &telencephalon_url, self_admin_token,',
+      '                )',
+      '                .await?;',
+      '                Ok(vec![TelencephalonStreamEvent::Delta { text: response }])',
+      '            }',
+      '            intent::Intent::AgentQuery(_query) => { todo!() }',
+      '            intent::Intent::IdeaConfirm(confirmation) => {',
+      '                let conversation_id = extract_conversation_id(&message);',
+      '                let payload = serde_json::json!({',
+      '                    "confirmed": confirmation.confirmed,',
+      '                    "proposal_id": confirmation.proposal_id,',
+      '                    "conversation_id": conversation_id,',
+      '                });',
+      '                let response = forward_to_prefrontal(',
+      '                    "answer_idea",',
+      '                    &serde_json::to_string(&payload).unwrap_or_default(),',
+      '                    &telencephalon_url,',
+      '                    self_admin_token,',
+      '                )',
+      '                .await?;',
+      '                Ok(vec![TelencephalonStreamEvent::Delta { text: response }])',
+      '            }',
+      '            "store_idea" => {',
+      '                let uri = crate::hippo_store::idea_memory_uri(&text);',
+      '                crate::hippo_store::upsert_memory(',
+      '                    &uri, &text, crate::hippo_store::DIM_USER,',
+      '                )',
+      '                .await',
+      '                .map_err(|e| format!("idea store failed: {e}"))?;',
+      '                Ok(vec![TelencephalonStreamEvent::Delta { text: reply }])',
+      '            }',
+      '            "query_ideas" => {',
+      '                let ideas = crate::hippo_store::list_memories(crate::hippo_store::DIM_USER)',
+      '                    .await?',
+      '                    .filter(|m| m.uri.starts_with(crate::hippo_store::IDEA_URI_PREFIX));',
+      '                if ideas.is_empty() {',
+      '                    return "想法库还是空的。";',
+      '                }',
+      '                if filtered.is_empty() {',
+      '                    return "想法库里没有匹配「x」的想法。";',
+      '                }',
+      '            }',
+      '            "answer_idea" => {',
+      '                let proposals = crate::lobes::idea_scout::load_proposals().await;',
+      '                let matched = crate::lobes::idea_scout::resolve_pending(',
+      '                    &proposals, request.conversation_id.as_deref(), &request.proposal_id, now,',
+      '                )',
+      '                .map_err(|e| format!("idea proposal pairing refused: {e}"))?',
+      '                .clone();',
+      '                if !request.confirmed {',
+      '                    crate::lobes::idea_scout::update_proposal_status(&proposal_id, "cancelled")',
+      '                        .await',
+      '                        .map_err(|e| format!("status update failed: {e}"))?;',
+      '                    return "已先放着";',
+      '                }',
+      '                crate::lobes::idea_scout::update_proposal_status(&proposal_id, "consumed")',
+      '                    .await',
+      '                    .map_err(|e| format!("status update failed: {e}"))?;',
+      '                let task = self.task_store',
+      '                    .create_task(task_store::CreateTaskRequest {',
+      '                        title: matched.idea_text.clone(),',
+      '                        tags: Some(vec![format!("idea:{proposal_id}")]),',
+      '                        reminder: None,',
+      '                    })',
+      '                    .await?;',
+      '                let task = self.task_store.confirm_task(confirmation).await?;',
+      '            }',
+      '            "check_reminders" => { todo!() }',
+    ].join(NL),
+    hippoSrc: [
+      'pub fn user_memory_uri(content: &str) -> String {',
+      '    format!("memory://user/{hex}")',
+      '}',
+      '',
+      'pub const IDEA_URI_PREFIX: &str = "memory://idea/";',
+      '',
+      'pub fn idea_memory_uri(content: &str) -> String {',
+      '    let digest = Sha256::digest(content.trim().as_bytes());',
+      '    format!("{IDEA_URI_PREFIX}{hex}")',
+      '}',
+      '',
+      'pub async fn add_relation(',
+      '    source_id: &str, target_id: &str, relationship: &str,',
+      ') -> Result<(), TelencephalonError> {',
+      '    #[derive(Serialize)]',
+      '    #[serde(rename_all = "camelCase")]',
+      '    struct AddRelationBody { source_id: &str, target_id: &str, relationship: &str }',
+      '    let res = auth',
+      '        .authenticated(client().post(format!("{}/api/relations", hippo_url())))',
+      '        .json(&body)',
+      '        .send()',
+      '        .await?;',
+      '    check_status(res, "add_relation").await.map(|_| ())',
+      '}',
+      '',
+      'pub const DEFAULT_TENANT: &str = "default";',
+    ].join(NL),
+    bootSrc: [
+      '    // ── 想法扫描器 ──',
+      '    crate::lobes::idea_scout::IdeaScout::spawn_from_env(',
+      '        std::sync::Arc::new(state.clone()),',
+      '        conv_store.clone(),',
+      '    );',
+      '',
+      '    Ok((state, conv_store, hippocampus_state))',
+    ].join(NL),
+    scoutSrc: [
+      'pub const PROPOSAL_URI_PREFIX: &str = "memory://idea-proposal/";',
+      '',
+      'pub const SCORE_THRESHOLD: u32 = 70;',
+      'pub const MAX_PROPOSALS_PER_DAY: usize = 3;',
+      'pub const COOLDOWN_DAYS: i64 = 7;',
+      '',
+      'pub fn proposal_gate(',
+      '    score: u32, idea_uri: &str, past_proposals: &[ProposalRecord], today_count: usize,',
+      ') -> Result<(), String> {',
+      '    if score < SCORE_THRESHOLD {',
+      '        return Err("below threshold".to_string());',
+      '    }',
+      '    if today_count >= MAX_PROPOSALS_PER_DAY {',
+      '        return Err("daily cap".to_string());',
+      '    }',
+      '    for p in past_proposals {',
+      '        if p.idea_uris.iter().any(|u| u == idea_uri)',
+      '            && chrono::Utc::now().signed_duration_since(p.created_at)',
+      '                < chrono::Duration::days(COOLDOWN_DAYS) {',
+      '            return Err("cooldown".to_string());',
+      '        }',
+      '    }',
+      '    Ok(())',
+      '}',
+      '',
+      'pub fn format_proposal_turn(p: &ProposalRecord) -> String {',
+      '    format!("💡【想法提议 · {}】\\n「{}」\\n可行性 {}/100", p.id, p.idea_text, p.score)',
+      '}',
+      '',
+      'fn proposal_row_content(p: &ProposalRecord) -> String { todo!() }',
+      '',
+      'pub(crate) async fn load_proposals() -> Vec<ProposalRecord> { todo!() }',
+      '',
+      'pub(crate) async fn update_proposal_status(id: &str, status: &str) -> Result<ProposalRecord, String> {',
+      '    let proposals = load_proposals().await;',
+      '    let mut updated = original.clone();',
+      '    updated.status = status.to_string();',
+      '    crate::hippo_store::upsert_memory(&uri, &proposal_row_content(&updated), DIM_RESOURCES).await?;',
+      '    Ok(updated)',
+      '}',
+      '',
+      'pub fn is_expired(p: &ProposalRecord, now: DateTime<Utc>) -> bool { todo!() }',
+      '',
+      'pub fn resolve_pending<',
+      "    'a>(",
+      '    records: &\'a [ProposalRecord],',
+      '    conversation_id: Option<&str>,',
+      '    explicit_id: &str,',
+      '    now: DateTime<Utc>,',
+      ') -> Result<&\'a ProposalRecord, String> {',
+      '    if !explicit.trim().is_empty() {',
+      '        let Some(found) = records.iter().find(|p| p.id == explicit) else {',
+      '            return Err("no such proposal: not silently swapped".to_string());',
+      '        };',
+      '        if found.status != "pending" {',
+      '            return Err("already answered: the key is consumed once".to_string());',
+      '        }',
+      '        if is_expired(found, now) {',
+      '            return Err("proposal has expired".to_string());',
+      '        }',
+      '        return Ok(found);',
+      '    }',
+      '    let candidates: Vec<&ProposalRecord> = records.iter().filter(|p| p.status == "pending").collect();',
+      '    match candidates.len() {',
+      '        0 => Err("no pending idea proposal to pair with".to_string()),',
+      '        1 => Ok(candidates[0]),',
+      '        n => Err(format!("{n} pending proposals: name one of: {}", ids.join(", "))),',
+      '    }',
+      '}',
+      '',
+      'impl IdeaScout {',
+      '    pub fn interval_from_env() -> Duration { todo!() }',
+      '    pub fn spawn_from_env(state: Arc<AppState>, conv_store: Arc<ConversationStore>) {',
+      '        let interval = Self::interval_from_env();',
+      '        Self::spawn(state, conv_store, interval);',
+      '    }',
+      '    pub fn spawn(state: Arc<AppState>, conv_store: Arc<ConversationStore>, interval: Duration) {',
+      '        tokio::spawn(async move { loop { tokio::time::sleep(interval).await; } });',
+      '    }',
+      '    pub async fn tick(&self, state: &AppState, conv_store: &ConversationStore) -> ScoutReport {',
+      '        crate::hippo_store::add_relation(&a, &b, "similar_to").await?;',
+      '        let turn_text = format_proposal_turn(&proposal);',
+      '        crate::hippo_store::upsert_memory(&uri, &content, DIM_RESOURCES).await?;',
+      '        conv_store.append(&conv.id, turn).await;',
+      '    }',
+      '}',
+      '',
+      'mod tests { todo!() }',
+    ].join(NL),
+    desktopApp: [
+      'export function App() {',
+      '  return (',
+      '    <Routes>',
+      '      <Route element={<Layout />}>',
+      '        <Route path="conversation" element={<ConversationPage />} />',
+      '      </Route>',
+      '    </Routes>',
+      '  );',
+      '}',
+    ].join(NL),
+    mobileRouter: [
+      "import 'package:shadow_mobile/screens/conversation_screen.dart';",
+      'final routes = GoRouter(',
+      '  routes: [',
+      "    GoRoute(path: '/conversation', builder: (c, s) => const ConversationScreen()),",
+      '  ],',
+      ');',
+    ].join(NL),
+    desktopI18nZh: ['{ "tasks": { "title": "任务" } }'].join(NL),
+    desktopI18nEn: ['{ "tasks": { "title": "Tasks" } }'].join(NL),
+    mobileArbZh: ['{ "@@locale": "zh", "tasksTitle": "任务" }'].join(NL),
+    mobileArbEn: ['{ "@@locale": "en", "tasksTitle": "Tasks" }'].join(NL),
+    presentFiles: [],
+  };
+}
+
+/** 自检：干净夹具 ＋ 每条判据一种坏法（各**恰好**命中自己那条）。 */
+function selfTest() {
+  const good = goodFixtures();
+  const mutations = [
+    {
+      name: 'M-C1 意图清单里删掉 idea 两行 ⇒ 模型永远挑不到这两档',
+      key: 'intentSrc',
+      text: good.intentSrc
+        .replace('    "  \\"idea_capture\\" —— 用户随口说想法。字段：content（想法原文，照抄用户的话，不要改写、不要评价）。\\n",\n', '')
+        .replace('    "  \\"idea_query\\" —— 用户想看自己有哪些想法。字段：query（可空）。\\n",\n', '')
+        .replace('不要改写、不要评价', '照抄即可'),
+      rule: 'C1',
+    },
+    {
+      name: 'M-C2 store_idea 臂不再写海马体 ⇒ 回复成了谎话',
+      key: 'lobesSrc',
+      text: good.lobesSrc.replace(
+        [
+          '                let uri = crate::hippo_store::idea_memory_uri(&text);',
+          '                crate::hippo_store::upsert_memory(',
+          '                    &uri, &text, crate::hippo_store::DIM_USER,',
+          '                )',
+          '                .await',
+          '                .map_err(|e| format!("idea store failed: {e}"))?;',
+        ].join(NL),
+        '                let reply = "💡 已放进你的想法库";',
+      ),
+      rule: 'C2',
+    },
+    {
+      name: 'M-C3 uri 前缀改回 user ⇒ 想法与「记住 X」混行',
+      key: 'hippoSrc',
+      text: good.hippoSrc.replace('pub const IDEA_URI_PREFIX: &str = "memory://idea/";', 'pub const IDEA_URI_PREFIX: &str = "memory://user/";'),
+      rule: 'C3',
+    },
+    {
+      name: 'M-C4 桌面 App 里又加回了想法库路由（纯对话裁定被推翻）',
+      key: 'desktopApp',
+      text: good.desktopApp.replace(
+        '        <Route path="conversation" element={<ConversationPage />} />',
+        '        <Route path="conversation" element={<ConversationPage />} />\n        <Route path="ideas" element={<IdeaPage />} />',
+      ),
+      rule: 'C4',
+    },
+    {
+      name: 'M-C5 空库不再如实说 ⇒ 编一句含糊话',
+      key: 'lobesSrc',
+      text: good.lobesSrc.replace('return "想法库还是空的。";', 'return "想到什么都可以告诉我。";'),
+      rule: 'C5',
+    },
+    {
+      name: 'M-C6 boot 里摘掉扫描器接线 ⇒ 第二个 learner daemon（写了没 spawn）',
+      key: 'bootSrc',
+      text: good.bootSrc.replace(
+        '    crate::lobes::idea_scout::IdeaScout::spawn_from_env(',
+        '    // crate::lobes::idea_scout::IdeaScout::spawn_from_env(',
+      ).replace('    );', '    // );'),
+      rule: 'C6',
+    },
+    {
+      name: 'M-C7 proposal_gate 摘掉冷却那道闸 ⇒ 同一想法天天被提',
+      key: 'scoutSrc',
+      text: good.scoutSrc.replace(
+        [
+          '    for p in past_proposals {',
+          '        if p.idea_uris.iter().any(|u| u == idea_uri)',
+          '            && chrono::Utc::now().signed_duration_since(p.created_at)',
+          '                < chrono::Duration::days(COOLDOWN_DAYS) {',
+          '            return Err("cooldown".to_string());',
+          '        }',
+          '    }',
+        ].join(NL),
+        '    let _ = past_proposals; let _ = idea_uri;',
+      ),
+      rule: 'C7',
+    },
+    {
+      name: 'M-C8 扫描器绕过面直写底层 ⇒ 边进了一个谁也读不到的数据集',
+      key: 'scoutSrc',
+      text: good.scoutSrc.replace(
+        '        crate::hippo_store::add_relation(&a, &b, "similar_to").await?;',
+        '        graph_backend.add_edge(&a, &b, "similar_to").await?;',
+      ),
+      rule: 'C8',
+    },
+    {
+      name: 'M-C9 提议轮文本不带 proposal id ⇒ M3 永远配不上且零报错',
+      key: 'scoutSrc',
+      text: good.scoutSrc.replace(
+        '    format!("💡【想法提议 · {}】\\n「{}」\\n可行性 {}/100", p.id, p.idea_text, p.score)',
+        '    format!("💡【想法提议】我认为值得做：{}", p.idea_text)',
+      ),
+      rule: 'C9',
+    },
+    {
+      name: 'M-C10 清单删掉 idea_confirm 行 ⇒ 「做吧」永远出不了 chat 臂',
+      key: 'intentSrc',
+      text: good.intentSrc
+        .replace('    "  \\"idea_confirm\\" —— 用户在回应一条想法提议。字段：confirmed(bool)，proposal_id(知道就填：从上下文认提议号；不知道就留空，端脑会自己取)。\\n",\n', '')
+        .replace(
+          [
+            '        "idea_confirm" => Ok(Intent::IdeaConfirm(IdeaConfirmation {',
+            '            proposal_id: text_of("proposal_id").unwrap_or_default(),',
+            '            confirmed: v.get("confirmed").and_then(|x| x.as_bool()).unwrap_or(true),',
+            '        })),',
+          ].join(NL) + NL,
+          '',
+        ),
+      rule: 'C10',
+    },
+    {
+      name: 'M-C11 配对把「≥2 列候选」改成静默取第一个 ⇒ 猜就是替用户做主',
+      key: 'scoutSrc',
+      text: good.scoutSrc.replace(
+        [
+          '    match candidates.len() {',
+          '        0 => Err("no pending idea proposal to pair with".to_string()),',
+          '        1 => Ok(candidates[0]),',
+          '        n => Err(format!("{n} pending proposals: name one of: {}", ids.join(", "))),',
+          '    }',
+        ].join(NL),
+        '    return Ok(candidates.first()?);',
+      ),
+      rule: 'C11',
+    },
+    {
+      name: 'M-C12 consumed 支不再改账 ⇒ 同一枚「做吧」能答两次',
+      key: 'lobesSrc',
+      text: good.lobesSrc.replace(
+        '                crate::lobes::idea_scout::update_proposal_status(&proposal_id, "consumed")\n',
+        '',
+      ),
+      rule: 'C12',
+    },
+    {
+      name: 'M-C13 物化任务丢掉 idea 溯源 tag ⇒ 任务无法反查回想法',
+      key: 'lobesSrc',
+      text: good.lobesSrc.replace(
+        '                        tags: Some(vec![format!("idea:{proposal_id}")]),',
+        '                        tags: None,',
+      ),
+      rule: 'C13',
+    },
+  ];
+
+  const cleanFindings = evaluate({ ...good });
+  if (cleanFindings.length > 0) {
+    console.log('  ❌ 干净夹具不该红：');
+    for (const f of cleanFindings) console.log('     [' + f.rule + '] ' + f.detail);
+    process.exit(1);
+  }
+  console.log('  ✅ 干净夹具全绿');
+
+  let failed = 0;
+  const total = mutations.length;
+  for (const m of mutations) {
+    const sources = { ...good, [m.key]: m.text };
+    const findings = evaluate(sources);
+    const rules = new Set(findings.map((f) => f.rule));
+    const only = rules.size === 1 && rules.has(m.rule);
+    if (!only) {
+      failed++;
+      console.log('  ❌ ' + m.name + '：期望恰好 ' + m.rule + ' 一条红，实得 [' + [...rules].join(', ') + ']');
+      for (const f of findings) console.log('     [' + f.rule + '] ' + f.detail);
+    } else {
+      console.log('  ✅ ' + m.name + ' ⇒ 恰好 ' + m.rule + ' 一条红');
+    }
+  }
+  console.log('判据自检：' + (total - failed) + '/' + total);
+  if (failed > 0) {
+    console.error('❌ 自检失败：' + failed + ' 条');
+    process.exit(1);
+  }
+  console.log('✅ 自检通过');
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  if (args.includes('--self-test')) {
+    selfTest();
+    return;
+  }
+  const { sources, missing, presentFiles } = readSources();
+  if (missing.length > 0) {
+    console.error('❌ 判不了：判据源没读全 ⇒ ⇒ 缺失：');
+    for (const m of missing) console.error('   - ' + m);
+    console.error('（这不是「没问题」，是「没判」）');
+    process.exit(2);
+  }
+  const findings = evaluate({ ...sources, presentFiles });
+  if (findings.length > 0) {
+    console.error('❌ 「闪念胶囊」闸红：' + findings.length + ' 条');
+    for (const f of findings) {
+      console.error('  [' + f.rule + '] ' + f.file);
+      console.error('      ' + f.detail);
+    }
+    process.exit(1);
+  }
+  console.log('✅ 「闪念胶囊」闸绿：' + RULE_COUNT + '/' + RULE_COUNT + ' 条判据');
+}
+
+main();

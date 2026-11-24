@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../generated/l10n/app_localizations.dart';
 import '../services/prefrontal_client.dart';
+import '../widgets/brain/memory_rows_panel.dart';
 import '../widgets/empty_state.dart';
 
 final memoryNotifierProvider =
@@ -186,6 +187,26 @@ class MemoryNotifier extends StateNotifier<MemoryState> {
   void setDimension(String? dimension) {
     state = state.copyWith(selectedDimension: dimension);
   }
+
+  /// 删除一条记忆（2026-11-23 补上）—— **桌面上早就有，手机上以前没有**。
+  ///
+  /// ⚠️ **不可逆** ⇒ ⇒ 确认框在**界面**那一层 ⇒ ⇒ 这里只管做。
+  /// ⚠️ **删完必须重列** ⇒ ⇒ 界面上那一行**要消失** ⇒ ⇒ 不然用户看着它
+  /// 还在（界面说的与盘上发生的不是一回事）。
+  ///
+  /// ⚠️ **服务端现在连图节点一起删** ⇒ ⇒ 用户在「本体图谱」那一格**也**
+  /// 看不见它了（以前只删记忆行 ⇒ ⇒ 那一格仍看得见 ⇒ ⇒ 删除在用户看得见
+  /// 的那一面没生效）。
+  Future<bool> deleteMemory(String id) async {
+    try {
+      await _client.deleteMemory(id);
+      await loadMemories();
+      return true;
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+      return false;
+    }
+  }
 }
 
 class MemoryScreen extends ConsumerWidget {
@@ -279,7 +300,7 @@ class MemoryScreen extends ConsumerWidget {
                 ? _buildUnavailableState(context, memoryState.error!)
                 : memoryState.filteredMemories.isEmpty
                 ? _buildEmptyState(context)
-                : _buildMemoryList(context, memoryState.filteredMemories),
+                : _buildMemoryList(context, ref),
           ),
         ],
       ),
@@ -321,81 +342,12 @@ class MemoryScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildMemoryList(BuildContext context, List<MemoryInfo> memories) {
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      itemCount: memories.length,
-      itemBuilder: (context, index) {
-        final memory = memories[index];
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: _MemoryCard(memory: memory),
-        );
-      },
-    );
-  }
-}
+  /// 记忆条目列表 —— **与「本体记忆」那一格共用一份**（2026-11-23）。
+  ///
+  /// ⚠️ **为什么共用**：以前这一面只有独立页有 ⇒ ⇒ 移动端底 tab「记忆」里
+  /// **没有** ⇒ ⇒ 两个地方各写一份 ⇒ ⇒ 迟早一处有确认、一处没有 ⇒ ⇒
+  /// ⇒ **一份实现**。
+  Widget _buildMemoryList(BuildContext context, WidgetRef ref) =>
+      const MemoryRowsPanel();
 
-class _MemoryCard extends StatelessWidget {
-  final MemoryInfo memory;
-
-  const _MemoryCard({required this.memory});
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _getDimensionColor(memory.dimension),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    memory.dimension,
-                    style: const TextStyle(color: Colors.white, fontSize: 12),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                if (memory.score != null)
-                  Text(
-                    'Score: ${memory.score!.toStringAsFixed(2)}',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.outline,
-                      fontSize: 12,
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(memory.content),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Color _getDimensionColor(String dimension) {
-    switch (dimension) {
-      case 'User':
-        return Colors.blue;
-      case 'Agent':
-        return Colors.purple;
-      case 'Session':
-        return Colors.green;
-      case 'Resources':
-        return Colors.orange;
-      default:
-        return Colors.grey;
-    }
-  }
 }

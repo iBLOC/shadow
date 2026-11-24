@@ -131,6 +131,77 @@ describe('generate_image（图片生成客户端工具）', () => {
     // 没有 report 的结果**原样回传**（不把别人的结果改形状）。
     expect(pickReportPayload({ hello: 1 })).toEqual({ hello: 1 });
   });
+
+  // ⚠️ **资料库那一刀**（2026-11-20，与移动端同一刀的桌面半边）：
+  // 归档成功 ⇒ images 带 artifactId ＋ 顶层 artifacts 引用；归档失败
+  // ⇒ 顶层 archiveErrorText **如实说**（不静默、不掩盖生成成功）。
+  it('归档成功：上传文档面（kind=artifact），结果带 artifacts 引用（永无 base64）', async () => {
+    const { documentsClient } = await import('../documentsClient');
+    const uploadSpy = vi.spyOn(documentsClient, 'upload').mockResolvedValue({
+      id: 'doc-art-1',
+      tenantId: 't1',
+      name: 'image-1.png',
+      mime: 'image/png',
+      size: 3,
+      blobKey: 't1/doc-art-1/image-1.png',
+      text: 'a teal eclipse',
+      tags: [],
+      source: 'generate_image',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      kind: 'artifact',
+      extracted: true,
+      truncated: false,
+    });
+    vi.spyOn(telencephalonClient, 'generateImage').mockResolvedValue({
+      created: 1,
+      data: [{ b64_json: 'QUJD', size: '1024x1024', seed: 42 }],
+    });
+
+    const result = (await theTool().execute({ prompt: 'a teal eclipse' }, {})) as {
+      images: { artifactId?: string }[];
+      artifacts: { id: string; mime: string; name: string; size?: string }[];
+      archiveErrorText?: string;
+    };
+
+    // ⚠️ 上传带 kind=artifact ＋ text=prompt（资料库按提示词搜得到这张图）。
+    expect(uploadSpy).toHaveBeenCalledTimes(1);
+    const call = uploadSpy.mock.calls[0][0];
+    expect(call.kind).toBe('artifact');
+    expect(call.text).toBe('a teal eclipse');
+    expect(call.source).toBe('generate_image');
+
+    expect(result.images[0].artifactId).toBe('doc-art-1');
+    expect(result.artifacts).toEqual([
+      { id: 'doc-art-1', mime: 'image/png', name: 'image-1.png', size: '1024x1024' },
+    ]);
+    expect(result.archiveErrorText).toBeUndefined();
+
+    // 回传载荷带引用、不带 base64（与移动端 pickReportPayload 同一处规则）。
+    const payload = pickReportPayload(result) as { artifacts?: unknown[] };
+    expect((payload.artifacts ?? []).map((a) => (a as { id: string }).id)).toEqual(['doc-art-1']);
+    expect(JSON.stringify(payload)).not.toContain('QUJD');
+  });
+
+  it('归档失败：生成照旧成功，archiveErrorText 如实说（不静默）', async () => {
+    const { documentsClient } = await import('../documentsClient');
+    vi.spyOn(documentsClient, 'upload').mockRejectedValue(
+      new Error('the blob store is not configured'),
+    );
+    vi.spyOn(telencephalonClient, 'generateImage').mockResolvedValue({
+      created: 1,
+      data: [{ b64_json: 'QUJD', size: '1024x1024', seed: 42 }],
+    });
+
+    const result = (await theTool().execute({ prompt: 'x' }, {})) as {
+      images: unknown[];
+      artifacts?: unknown[];
+      archiveErrorText?: string;
+    };
+    expect(result.images).toHaveLength(1); // 图还是这张图（生成成功不被掩盖）
+    expect(result.artifacts).toBeUndefined();
+    expect(result.archiveErrorText).toContain('blob store is not configured');
+  });
 });
 
 describe('report 两端同文（桌面 i18n ↔ 移动 arb 互读比对）', () => {

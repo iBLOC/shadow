@@ -87,12 +87,18 @@ void main() {
       expect(find.text(l10n.askA2ui), findsNothing);
     });
 
-    testWidgets('对话的入口一个不少（摘面板没有误伤）', (
+    testWidgets('AppBar 上**没有**齿轮了（2026-11-24 用户裁决）＋ 其余入口还在', (
       WidgetTester tester,
     ) async {
       await pumpChat(tester);
 
-      expect(find.byIcon(Icons.settings), findsOneWidget);
+      // ⚠️ 2026-11-24 用户逐字：「对话页的齿轮删除吧这里后期可能会加一个
+      // 小的虚拟形象」⇒ ⇒ 那一格**留给后期的小虚拟形象**。
+      // ⇒ ⇒ 摘它**不丢能力**：设置内容在「能力」→「系统」那一档（同一份
+      // 实现嵌进去）；「清当前会话」那一格**搬去了那里**（带真动作）
+      // ⇒ ⇒ 那两件事由 management_hub_screen_test 钉着。
+      expect(find.byIcon(Icons.settings), findsNothing);
+      // 其余入口一个不少（摘面板／摘齿轮都没有误伤）。
       expect(find.byIcon(Icons.history), findsOneWidget);
     });
   });

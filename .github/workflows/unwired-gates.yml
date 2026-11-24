@@ -124,18 +124,76 @@ jobs:
         run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
       - name: a2ui-session-identity
         run: node scripts/run-gate-once.mjs scripts/check-a2ui-session-identity.mjs
+      # ⚠️ **AG-UI ／ A2UI 的 wire 形状闸**（跨仓：父仓 ＋ 端脑 ＋ 桌面端 ＋ 移动端）。
+      # ⚠️ 2026-11-18 接线：它之前**没接进任何 workflow** ⇒ ⇒ 「有闸但没人跑」那一族
+      #    ⇒ ⇒ 而它同一天加了 **V 组（上游词表对齐，@ag-ui/core@1.0.5）**
+      #    ⇒ ⇒ 「判据加了却没人跑」⇒ ⇒ 接进来（端脑仓在这个 workflow 里**已经 checkout**
+      #    ⇒ ⇒ 跨仓那一面读得到 ⇒ ⇒ 真判不是「判不了」）。
+      # ⚠️ token 缺失 ⇒ ⇒ 端脑没检出 ⇒ ⇒ 闸自己报「判不了」（退出码 2）⇒ ⇒
+      #    被 run-gate-once 转成「显眼但不阻断」⇒ ⇒ 不会因**无关原因**让 CI 变红。
+      - name: agui-a2ui-wire
+        run: node scripts/run-gate-once.mjs scripts/check-agui-a2ui-wire.mjs
+      # ⚠️ **ADK 2.0 的官方名词对齐闸**（跨仓：synapse ＋ 端脑）。
+      # ⚠️ 2026-11-18 接线：它钉的是「我们的 ADK 2.0 名字**逐字**在官方词表里」
+      #    ⇒ ⇒ 真相源是仓内快照（scripts/refresh-adk2-upstream-vocab.mjs 的产物）
+      #    ⇒ ⇒ **不依赖网络** ⇒ ⇒ CI 上必真判（不是「判不了」）。
+      # ⚠️ synapse ＋ telencephalon 在这个 workflow 里**都已 checkout** ⇒ ⇒
+      #    跨仓那一面读得到 ⇒ ⇒ 两道接点（端口／事件面）都判得到。
+      - name: adk2-official-names
+        run: node scripts/run-gate-once.mjs scripts/check-adk2-official-names.mjs
       # ⚠️ 能力面的凭据：每一处打这面的请求都带门认的凭据
       - name: agent-surface-credentials
         run: node scripts/run-gate-once.mjs scripts/check-agent-surface-credentials.mjs
       # ⚠️ 后门：放行分支 / 字面量默认凭据 / 前端硬编码
       - name: auth-backdoors
         run: node scripts/run-gate-once.mjs scripts/check-auth-backdoors.mjs
+      # ⚠️ **资料库闸**（2026-11-20）—— 钉的是「**聊天里生成的产物归档进资料库、
+      #   重开会话还能看见**」那条链（跨仓：移动端 ＋ 桌面端 ＋ 端脑）。
+      # ⚠️ 为什么它链式地量：这条链最容易断成「**每段各自绿、整条不通**」
+      #   —— 归档了，但回传载荷没带引用 ⇒ ⇒ 端脑落账的轮文本里没有 id
+      #   ⇒ ⇒ 重开时解析不出引用 ⇒ ⇒ 图片又只剩一句 report 文本
+      #   —— 而且**没有任何一处报错**（失败长得像成功那一族）。
+      # ⚠️ F7 守的是**端脑那条「回传 result 逐字落账」的测试不许被删**
+      #   （CI 不跑端脑的 cargo test ⇒ ⇒ 这道静态闸是它唯一的守门人）。
+      - name: artifact-library
+        run: node scripts/run-gate-once.mjs scripts/check-artifact-library.mjs
+      - name: artifact-library (self-test)
+        run: node scripts/check-artifact-library.mjs --self-test
       # ⚠️ 源码级宽绑定
       - name: bind-exposure
         run: node scripts/run-gate-once.mjs scripts/check-bind-exposure.mjs
+      # ⚠️⚠️ **默认模型归大脑面**（2026-11-20）—— 「所有的默认模型都在大脑配置
+      #    所有的种类」（用户裁决）⇒ ⇒ 大脑面是唯一真源、端脑面那条配置路由
+      #    **下线**、能力目录**另起一条** ⇒ ⇒ 这道闸钉那三条＋两档放开＋
+      #    海马体槽位＋门禁＋装配位置 ⇒ ⇒ 缺一条就红。
+      - name: brain-model-defaults
+        run: node scripts/run-gate-once.mjs scripts/check-brain-model-defaults.mjs
+
+      - name: brain-model-defaults (self-test)
+        run: node scripts/check-brain-model-defaults.mjs --self-test
+
+      # ⚠️ **TTS 音色链**（2026-11-21 音色刀）—— 出厂音色表 → 目录面的
+      # `voices` → 大脑面第三格 `tts_voice` → 下发 → voice 面消费 → 两端
+      # 客户端 ⇒ ⇒ 少一段就是「界面选得到、没人用」（失败长得像成功）。
+      # ⚠️ **另起一道闸**（不并进 brain-model-defaults）—— 那道闸有兄弟会话
+      # 在并行改（F13/F14），两个刀碰同一文件 ⇒ ⇒ 互相覆盖。
+      - name: tts-voice-surface
+        run: node scripts/run-gate-once.mjs scripts/check-tts-voice-surface.mjs
+
+      - name: tts-voice-surface (self-test)
+        run: node scripts/check-tts-voice-surface.mjs --self-test
+
       # ⚠️ 客户端与端脑的「话怎么说」对不对得上
       - name: client-dialect
         run: node scripts/run-gate-once.mjs scripts/check-client-dialect.mjs
+      # ⚠️ **记忆层真的被用上**（2026-11-23 真机取证那一刀）——
+      # ⚠️ 「检索在」「块挂在提示词里」两格都绿，而模型**不用它** ⇒ ⇒ 因为
+      #    客户端 persona 把「不确定 → 询问用户」写成了硬规则 ⇒ ⇒ 界面正常、
+      #    回答正常、只是**没有记忆** ⇒ ⇒ 「失败长得像成功」。
+      - name: memory-layer-surface
+        run: node scripts/run-gate-once.mjs scripts/check-memory-layer-surface.mjs
+      - name: memory-layer-surface (self-test)
+        run: node scripts/check-memory-layer-surface.mjs --self-test
       # ⚠️ 客户端调用点 ↔ 端脑路由表
       - name: client-endpoint-map
         run: node scripts/run-gate-once.mjs scripts/check-client-endpoint-map.mjs
@@ -157,6 +215,48 @@ jobs:
       # ⚠️ 端脑路由矩阵
       - name: endpoint-matrix
         run: node scripts/run-gate-once.mjs scripts/check-endpoint-matrix.mjs
+      # ⚠️ **flow 线形状**（2026-11-19 P3 接线：落地即接，不留「有闸没人跑」）。
+      #    钉：服务端 run 回结构化 outcome、暂停带**官方那枚 interruptId**
+      #    （不许现编 UUID）、两端读同一个形状、by-name/invoke 零命中、
+      #    run 调用点带 admin 凭据、失败面走 ApiError。
+      # ⚠️ **CI 次序约束**（承父仓 U+37F9 条⑧③那条教训）：这道闸读**端脑的
+      #    源码** ⇒ ⇒ CI 上读的是端脑仓 **HEAD** ⇒ ⇒ **端脑那一侧必须先推**、
+      #    父仓后推 ⇒ ⇒ 否则 CI 红而真因是「次序」不是「形状」。
+      # ⚠️ 端脑在这个 workflow 里**已经 checkout** ⇒ ⇒ 跨仓那一面读得到。
+      - name: flow-wire
+        run: node scripts/run-gate-once.mjs scripts/check-flow-wire.mjs
+      # ⚠️⚠️ **「闪念胶囊」M1（2026-11-20）**—— 用户裁定「这个功能是纯对话
+      #    中完成的，页面中不要加这个入口」＋「前额叶负责任务规划」⇒ ⇒ 想法
+      #    捕捉/查询两档、海马体 idea 行（uri 前缀分家，dimension 是白名单）、
+      #    **两端零页面入口**（路由行/词表键/文件三把尺子）。
+      # ⚠️ 端脑那份判据源在兄弟仓 ⇒ ⇒ 本 workflow 已 checkout 端脑 ⇒ ⇒ CI 上
+      #    真判；两端 App 的负控在本仓树内 ⇒ ⇒ 同样真判。
+      - name: idea-capsule
+        run: node scripts/run-gate-once.mjs scripts/check-idea-capsule.mjs
+
+      - name: idea-capsule (self-test)
+        run: node scripts/check-idea-capsule.mjs --self-test
+      # ⚠️ **局域网大脑发现**（两端 ＋ 桌面 Rust 侧，全部在**本仓目录树**内
+      #    ⇒ ⇒ 不需要检出兄弟仓 ⇒ ⇒ CI 上必真判，不是「判不了」）。
+      # ⚠️ 2026-11-19 接线（落地即接，不留「有闸没人跑」那个洞）：钉默认绑定
+      #    仍回环＋逃生阀同行、自报排在绑后、TXT 无密、两端服务类型逐字一致、
+      #    手机落槽走配置槽、接管让位认 backendSource。
+      - name: lan-discovery
+        run: node scripts/run-gate-once.mjs scripts/check-lan-discovery.mjs
+      # ⚠️ **「共鸣只有网页版」**（用户裁定 2026-11-20）—— 两端 App 里**不许**
+      #    再有共鸣这个面：真源／路由／文件／任务板侧栏／文案词表五处。
+      # ⚠️ 全部在**本仓目录树**内 ⇒ ⇒ 不需要检出兄弟仓 ⇒ ⇒ CI 上必真判。
+      # ⚠️ **不许把 `_shadow._tcp` 那条共享发现路径一起删掉**（那是自己的设备
+      #    组网在用 ⇒ ⇒ 共鸣只是**复用**它）—— 那一条由 lan-discovery 的 D9 钉。
+      - name: resonance-web-only
+        run: node scripts/run-gate-once.mjs scripts/check-resonance-web-only.mjs
+      # ⚠️ **flow learner（思维定式蒸馏）**—— P2 的前置那一格：学习管线
+      #    要有工人（同一族第三案：提醒调度器／巩固器／learner 全是
+      #    「形状写好了、没人调」）⇒ boot spawn 接线＋默认开＋关掉大声说
+      #    ＋ tenant 与记忆面同源（不许硬编码 default）＋ LLM 自调用带凭据
+      #    ＋ 零命中零外呼。全部在**本仓目录树**内 ⇒ CI 上必真判。
+      - name: flow-learner
+        run: node scripts/run-gate-once.mjs scripts/check-flow-learner.mjs
       # ⚠️ Rust MSRV 下限
       - name: msrv-floor
         # ⚠️ 必须带 --manifest-path（2026-11-13 本机实测）：不带 ⇒ 闸在仓根找不到 Cargo.toml

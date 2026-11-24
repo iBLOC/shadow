@@ -757,12 +757,38 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y protobuf-compiler
           protoc --version
+          # ⚠️ **把 protoc 的位置交给构建**（lance-encoding 的 build script 要它）
+          #   ⇒ ⇒ 否则它只能去翻 cargo registry ⇒ ⇒ CI 上未必有 ⇒ ⇒ 编不过。
+          echo "PROTOC=$(command -v protoc)" >> "$GITHUB_ENV"
 
-      - name: Build the brain runtime (libencephalon.so, mobile-memory)
-        shell: pwsh
+      # ⚠️⚠️ **NDK 必须排在编 .so 之前**（2026-11-22 实测订正）—— 交叉编译要
+      #   NDK 的 clang / llvm-ar ⇒ ⇒ 而「Accept Android SDK licenses」那一步
+      #   原来**排在**编 .so **之后** ⇒ ⇒ runner 镜像里没有那个 NDK 版本
+      #   ⇒ ⇒ 编 .so 那步必炸 ⇒ ⇒ 整个 release job 在出包之前就死了。
+      - name: Accept Android SDK licenses and install the pinned NDK
+        shell: bash
         run: |
-          # ⚠️ **档位 mobile-memory** ⇒ 端脑带海马体（功能必需）
-          ./encephalon/scripts/build-android.ps1 -Profile mobile-memory
+          set -e
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/tools/bin:$PATH"
+          yes | timeout 180 sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "ndk;30.0.14904198" "platform-tools" > /dev/null
+          sdkmanager --list_installed 2>/dev/null | grep -E "ndk;|platform-tools" || true
+
+      # ⚠️⚠️ **这一份 .so 必须由 CI 自己编**（`libencephalon.so` **不入 git**）
+      #   ⇒ ⇒ checkout 拿不到 ⇒ ⇒ 发出去的 APK **没有端脑运行时**
+      #   ⇒ ⇒ Kotlin 把 UnsatisfiedLinkError **catch 掉** ⇒ ⇒ App 起得来、
+      #   但**没有脑** ⇒ ⇒ **失败长得像成功**。
+      #
+      # ⚠️ **为什么调本仓的脚本、不调兄弟仓那个 .ps1**（2026-11-22 实测）：
+      #   · 那个脚本**只跑得起来在 Windows 上**（Join-Path 里写死反斜杠、
+      #     `$env:TEMP`、`$env:USERPROFILE`、`prebuilt\windows-x86_64`）
+      #     ⇒ ⇒ **Linux runner 上必炸**；
+      #   · 而 CI 检出的兄弟仓是**钉死的 commit** ⇒ ⇒ 那份仓里**还没有**
+      #     `-Profile` ⇒ ⇒ 连参数都传不进去。
+      # ⇒ ⇒ 所以这一份住在**本仓**（本仓的内容 CI 永远是当前 HEAD）。
+      - name: Build the brain runtime (libencephalon.so, hippocampus)
+        shell: bash
+        run: bash shadow/scripts/build-android-ci.sh
 
       - name: Verify the brain runtime landed in the APK source tree
         run: |
@@ -803,22 +829,6 @@ jobs:
         working-directory: shadow/shadow-mobile
         run: flutter pub get
 
-      # 两件前置，缺一不可：
-      # ① **许可证**：不接受 ⇒ ⇒ Gradle 直接报
-      #    "LicenceNotAcceptedException: Failed to install the following
-      #    Android SDK packages as some licences have not been accepted"。
-      # ② **NDK**：app 的 build.gradle 钉死了 `ndkVersion = "30.0.14904198"`
-      #    ⇒ ⇒ runner 镜像里没有这个版本 ⇒ ⇒ 得自己装（否则 Gradle 去下载
-      #    那个版本，而下载也要先有许可证）。
-      - name: Accept Android SDK licenses and install the pinned NDK
-        shell: bash
-        run: |
-          set -e
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/tools/bin:$PATH"
-          yes | timeout 180 sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "ndk;30.0.14904198" "platform-tools" > /dev/null
-          sdkmanager --list_installed 2>/dev/null | grep -E "ndk;|platform-tools" || true
-
       - name: Build APK
         working-directory: shadow/shadow-mobile
         # ⚠️ **不能**加 `--split-per-abi`：AGP 里「ndk abiFilters」与
@@ -831,6 +841,24 @@ jobs:
         #    ⇒ ⇒ 不拆包反而**正是它的本意**：
         #    出一个含那个 ABI 的通用 APK。
         run: flutter build apk --release
+
+      # ⚠️⚠️ **第三道产物闸：发出去的包里**到底有没有海马体** —— 2026-11-22 实测补齐。
+      #   「APK 里那份 ↔ jniLibs 那份**逐字节相同**」**不等于**「包里有海马体」
+      #   （两份**都是旧的**时它照样绿）⇒ ⇒ 而当年那个没有海马体的旧 APK
+      #   **就是靠这道一致性闸过的绿灯** ⇒ ⇒ 必须**单独判**海马体在不在。
+      #   ⚠️ 退出码 2 =「判不了」（这里读不了 APK）⇒ ⇒ 显式说判不了，不许当成绿。
+      - name: Verify the shipped APK carries the hippocampus
+        shell: bash
+        run: |
+          set +e
+          node shadow/scripts/check-apk-hippocampus.mjs --apk shadow/shadow-mobile/build/app/outputs/flutter-apk/app-release.apk
+          code=$?
+          set -e
+          if [ "$code" = "2" ]; then
+            echo "::warning::海马体那一格判不了（读不了这个 APK）—— 绝不当成绿"
+            exit 0
+          fi
+          exit "$code"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7

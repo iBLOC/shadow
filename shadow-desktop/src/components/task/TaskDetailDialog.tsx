@@ -92,7 +92,8 @@ function stepLabel(target: TaskStep['target'], stepId: string): string {
 }
 
 function SubtaskRow({ step }: { step: TaskStep }) {
-  const t = step.target;
+  const { t } = useTranslation();
+  const target = step.target;
   const startedAt = step.started_at ? new Date(step.started_at) : null;
   const completedAt = step.completed_at ? new Date(step.completed_at) : null;
   const duration =
@@ -105,23 +106,33 @@ function SubtaskRow({ step }: { step: TaskStep }) {
       <div className="flex items-center gap-2">
         {STEP_STATUS_ICON[step.status] ?? <Circle className="h-4 w-4" />}
         <span className="text-sm font-medium text-foreground">
-          #{step.order} {stepLabel(t, step.step_id)}
+          #{step.order} {stepLabel(target, step.step_id)}
         </span>
         <StatusBadge status={step.status} />
         {step.depends_on && step.depends_on.length > 0 && (
           <span className="text-xs text-muted-foreground">
-            依赖: {step.depends_on.join(', ')}
+            {t('tasks.detail.dependsOn', { deps: step.depends_on.join(', ') })}
           </span>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
         {startedAt && (
-          <span>开始: {format(startedAt, 'MMM d HH:mm:ss')}</span>
+          <span>
+            {t('tasks.detail.startedAt', {
+              time: format(startedAt, 'MMM d HH:mm:ss'),
+            })}
+          </span>
         )}
         {completedAt && (
-          <span>完成: {format(completedAt, 'MMM d HH:mm:ss')}</span>
+          <span>
+            {t('tasks.detail.completedAtLabel', {
+              time: format(completedAt, 'MMM d HH:mm:ss'),
+            })}
+          </span>
         )}
-        {duration !== null && <span>耗时: {duration}s</span>}
+        {duration !== null && (
+          <span>{t('tasks.detail.duration', { seconds: duration })}</span>
+        )}
       </div>
       {step.error && (
         <div className="mt-1 rounded bg-red-500/10 p-2 text-xs text-red-500">
@@ -133,10 +144,11 @@ function SubtaskRow({ step }: { step: TaskStep }) {
 }
 
 function ProgressBar({ ratio, completed, total }: { ratio: number; completed: number; total: number }) {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between text-xs">
-        <span className="text-muted-foreground">子任务进度</span>
+        <span className="text-muted-foreground">{t('tasks.detail.subtaskProgress')}</span>
         <span className="font-medium text-foreground">
           {completed} / {total} ({Math.round(ratio * 100)}%)
         </span>
@@ -355,7 +367,9 @@ export function TaskDetailDialog({
 
             {task.tags && task.tags.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-muted-foreground">Tags:</span>
+                <span className="text-xs text-muted-foreground">
+                  {t('tasks.detail.tagsLabel')}
+                </span>
                 {task.tags.map((tag) => (
                   <Badge key={tag} size="sm" variant="default">
                     {tag}

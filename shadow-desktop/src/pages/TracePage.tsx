@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Activity,
   ChevronDown,
@@ -48,6 +49,7 @@ function toWebSocketUrl(httpBase: string): string {
 }
 
 export function TracePage() {
+  const { t } = useTranslation();
   const [traces, setTraces] = useState<TraceEvent[]>([]);
   const [nodes, setNodes] = useState<Map<string, TraceNode>>(new Map());
   const [isConnected, setIsConnected] = useState(false);
@@ -164,9 +166,9 @@ export function TracePage() {
   const getSuccessBadge = (success?: boolean) => {
     if (success === undefined) return null;
     return success ? (
-      <Badge variant="success" size="sm">成功</Badge>
+      <Badge variant="success" size="sm">{t('trace.success')}</Badge>
     ) : (
-      <Badge variant="danger" size="sm">失败</Badge>
+      <Badge variant="danger" size="sm">{t('trace.failed')}</Badge>
     );
   };
 
@@ -176,8 +178,8 @@ export function TracePage() {
         <div className="flex items-center gap-3">
           <Activity size={24} className="text-primary" />
           <div>
-            <h1 className="text-lg font-semibold text-foreground">执行追踪</h1>
-            <p className="text-xs text-muted-foreground">实时查看 Flow 执行链路</p>
+            <h1 className="text-lg font-semibold text-foreground">{t('trace.title')}</h1>
+            <p className="text-xs text-muted-foreground">{t('trace.subtitle')}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -187,7 +189,7 @@ export function TracePage() {
               isConnected ? 'bg-green-500' : 'bg-red-500'
             )} />
             <span className="text-xs text-muted-foreground">
-              {isConnected ? '已连接' : '未连接'}
+              {isConnected ? t('trace.connected') : t('trace.notConnected')}
             </span>
           </div>
           <Button
@@ -196,7 +198,7 @@ export function TracePage() {
             onClick={() => setIsPaused(!isPaused)}
             icon={isPaused ? <Play size={14} /> : <Pause size={14} />}
           >
-            {isPaused ? '继续' : '暂停'}
+            {isPaused ? t('trace.resume') : t('trace.pause')}
           </Button>
           <Button
             variant="ghost"
@@ -204,7 +206,7 @@ export function TracePage() {
             onClick={clearTraces}
             icon={<RotateCcw size={14} />}
           >
-            清空
+            {t('trace.clear')}
           </Button>
           <Button
             variant="ghost"
@@ -212,7 +214,7 @@ export function TracePage() {
             onClick={exportTraces}
             icon={<Download size={14} />}
           >
-            导出
+            {t('trace.export')}
           </Button>
         </div>
       </header>
@@ -223,21 +225,21 @@ export function TracePage() {
           size="sm"
           onClick={() => setFilter('all')}
         >
-          全部 ({traces.length})
+          {t('trace.filterAll', { count: traces.length })}
         </Button>
         <Button
           variant={filter === 'success' ? 'default' : 'ghost'}
           size="sm"
           onClick={() => setFilter('success')}
         >
-          成功 ({traces.filter(t => t.success === true).length})
+          {t('trace.filterSuccess', { count: traces.filter(t => t.success === true).length })}
         </Button>
         <Button
           variant={filter === 'error' ? 'default' : 'ghost'}
           size="sm"
           onClick={() => setFilter('error')}
         >
-          失败 ({traces.filter(t => t.success === false).length})
+          {t('trace.filterFailed', { count: traces.filter(t => t.success === false).length })}
         </Button>
       </div>
 
@@ -245,7 +247,7 @@ export function TracePage() {
         {filteredTraces.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-4 py-20">
             <Activity size={48} className="text-muted-foreground" />
-            <p className="text-muted-foreground">等待执行追踪...</p>
+            <p className="text-muted-foreground">{t('trace.waiting')}</p>
           </div>
         ) : (
           <div className="space-y-2">
@@ -257,9 +259,9 @@ export function TracePage() {
                 >
                   {node.expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                   <span className="font-mono text-sm font-medium">{node.id}</span>
-                  <Badge variant="outline" size="sm">{node.events.length} 事件</Badge>
+                  <Badge variant="outline" size="sm">{t('trace.eventCount', { count: node.events.length })}</Badge>
                   {node.events.some(e => e.success === false) && (
-                    <Badge variant="danger" size="sm">有错误</Badge>
+                    <Badge variant="danger" size="sm">{t('trace.hasError')}</Badge>
                   )}
                 </button>
                 {node.expanded && (
@@ -274,7 +276,7 @@ export function TracePage() {
                             {event.latency_ms !== undefined && (
                               <span className="flex items-center gap-1 text-xs text-muted-foreground">
                                 <Clock size={12} />
-                                {event.latency_ms}ms
+                                {t('trace.latencyMs', { ms: event.latency_ms })}
                               </span>
                             )}
                           </div>

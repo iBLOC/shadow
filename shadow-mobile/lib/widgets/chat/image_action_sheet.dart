@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../generated/l10n/app_localizations.dart';
 import '../../services/media/media_actions.dart';
+import 'media_preview.dart';
 
 /// 长按「聊天里的图片」弹出来的两个动作。
 enum ImageAction {
@@ -245,11 +246,17 @@ Future<Uint8List?> _readOrNull(String path) async {
   }
 }
 
-/// **聊天里的一张图** —— 长按 ⇒ ⇒ 「保存到相册 / 分享到微信」。
+/// **聊天里的一张图** —— 单击 ⇒ ⇒ 全屏预览；长按 ⇒ ⇒ 「保存到相册 /
+/// 分享到微信」。
 ///
 /// ⚠️ **手势与动作分开**：这一层只管「长按 ⇒ ⇒ 弹菜单」⇒ ⇒ 真动作在
 /// [runImageAction]（**可注入** ⇒ ⇒ 判据能造一个假通道 ⇒ ⇒ 钉的是
 /// 「点了菜单项 ⇒ ⇒ 真的打到了宿主那一侧」）。
+///
+/// ⚠️ **单击那一格**（2026-11-20 用户逐字：「对话内容中的图片 视频支持
+/// 单击全屏预览」）—— 以前这一层**只有长按**：工具产出的图在聊天里
+/// 缩成一格，想看大图**没有入口**。预览走 [openImagePreview]
+/// （**四处渲染点共用这一份**）。
 ///
 /// ⚠️ **图片来源有两处**：工具产出的图（`generate_image` 的 base64）与用户
 /// 自己发进来的图（磁盘上的文件）⇒ ⇒ 两者在这里**汇成同一份字节**⇒ ⇒
@@ -269,6 +276,7 @@ class LongPressImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
+      onTap: () => openImagePreview(context, bytes: bytes),
       onLongPress: () async {
         final l10n = AppLocalizations.of(context);
         if (l10n == null) return;

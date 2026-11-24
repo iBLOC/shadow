@@ -13,7 +13,169 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appTitle => '影';
 
   @override
+  String get surfaceOntology => '本体';
+
+  @override
+  String get ontologyTitle => '本体';
+
+  @override
+  String get ontologySubtitle => '本体＝模板包：骨架 ＋ 每张表的映射 ＋ 口径。场景差异全在包里，换场景只换数据。';
+
+  @override
+  String get ontologyTenant => '租户';
+
+  @override
+  String get ontologyTemplateId => '本体 id';
+
+  @override
+  String get ontologyVersion => '版本';
+
+  @override
+  String get ontologySave => '保存本体';
+
+  @override
+  String get ontologyDryRun => '试运行（不落库）';
+
+  @override
+  String get ontologyInferFromTable => '从表格推断（LLM，回填表单）';
+
+  @override
+  String get ontologyPickFile => '选一份表格（xlsx / xls / csv）';
+
+  @override
+  String get ontologyDirectIngest => '直接摄取（agent 推断，不存模板包）';
+
+  @override
+  String get ontologyDirectConfirm => '确认直接摄取？会真的写事实';
+
+  @override
+  String get ontologyDirectHint => '「直接摄取」不用模板包：映射仍由 agent 推断（不按列名猜），写完看得见账。';
+
+  @override
+  String get ontologyDirectReport => '直接摄取报告（没有模板包）';
+
+  @override
+  String get ontologyDirectMapping => '用到的映射（agent 推的）';
+
+  @override
+  String ontologyDirectMappingLine(
+    Object cls,
+    Object key,
+    Object keyColumn,
+    Object table,
+  ) {
+    return '$table → $cls（$keyColumn：$key）';
+  }
+
+  @override
+  String get ontologyRefresh => '刷新列表';
+
+  @override
+  String get ontologyClasses => '类';
+
+  @override
+  String get ontologyRelationTypes => '关系类型';
+
+  @override
+  String get ontologyAttributeTypes => '属性类型';
+
+  @override
+  String get ontologyTables => '表映射';
+
+  @override
+  String get ontologyGlossary => '口径';
+
+  @override
+  String get ontologyTableName => '表名';
+
+  @override
+  String get ontologyClassName => '类';
+
+  @override
+  String get ontologyKeyColumn => '主键列';
+
+  @override
+  String get ontologyAttributesHint => '属性列：每行「列名=属性名」';
+
+  @override
+  String get ontologyRelationsHint => '关系列：每行「列名=关系名=目标类」';
+
+  @override
+  String get ontologySampleHint => '样本（首行表头）—— 试运行要用';
+
+  @override
+  String get ontologyGlossaryKey => '词';
+
+  @override
+  String get ontologyGlossaryValue => '口径';
+
+  @override
+  String get ontologyList => '已建的本体';
+
+  @override
+  String get ontologyEmpty => '还没有本体 —— 先在上面建一个。';
+
+  @override
+  String get ontologyDryRunReport => '试运行报告';
+
+  @override
+  String get ontologyWouldAdd => '会新增';
+
+  @override
+  String get ontologyWouldSkip => '会跳过（重复）';
+
+  @override
+  String get ontologyWouldOutrank => '会被压住';
+
+  @override
+  String get ontologyUnresolved => '落不到实体的关系';
+
+  @override
+  String get ontologyIngest => '摄取（写库）';
+
+  @override
+  String get ontologyIngestConfirm => '确认摄取？会真的写事实';
+
+  @override
+  String get ontologyIngestReport => '摄取报告';
+
+  @override
+  String get ontologyAdded => '新增';
+
+  @override
+  String get ontologyDuplicates => '跳过（重复）';
+
+  @override
+  String get ontologyOutranked => '被压住';
+
+  @override
+  String get ontologyEntities => '个实体';
+
+  @override
+  String get ontologyTriples => '条三元组';
+
+  @override
   String get models => '模型';
+
+  @override
+  String get modelBenchmark => '本机模型评估';
+
+  @override
+  String get modelBenchmarkRun => '开始评估';
+
+  @override
+  String get modelBenchmarkRunning => '评估中…';
+
+  @override
+  String get modelBenchmarkNoModels => '本机还没有可评估的模型';
+
+  @override
+  String get modelBenchmarkUnavailable => '本机没有可用的 MNN 运行时';
+
+  @override
+  String modelBenchmarkSaved(Object path) {
+    return '画像已保存到 $path';
+  }
 
   @override
   String get settings => '设置';
@@ -134,6 +296,21 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get chatBrainStarting => '大脑启动中，稍等几秒…';
+
+  @override
+  String get chatBrainNotReady => '大脑还没就绪（可能还在启动，或已被手动停止），稍等几秒再试一次。';
+
+  @override
+  String get videoTapToPlay => '轻触播放视频';
+
+  @override
+  String get previewFileMissing => '文件已经不在了（清缓存或换机）';
+
+  @override
+  String get previewNoSource => '没有可预览的内容';
+
+  @override
   String get mobileNetworkDetected => '检测到移动网络';
 
   @override
@@ -198,6 +375,33 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get photoOrVideo => '轻触拍照 · 长按录像';
+
+  @override
+  String get longConversation => '长对话';
+
+  @override
+  String get longConversationEnd => '结束长对话';
+
+  @override
+  String get longConversationTapToTalk => '点按说话，说完再点一次';
+
+  @override
+  String get longConversationRecording => '正在录音...';
+
+  @override
+  String get longConversationTranscribing => '正在转写...';
+
+  @override
+  String get longConversationThinking => '正在思考...';
+
+  @override
+  String get longConversationHeard => '听到你说话...';
+
+  @override
+  String get longConversationVideo => '视频对话';
+
+  @override
+  String get takePhoto => '拍照';
 
   @override
   String get retry => '重试';
@@ -725,6 +929,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get capVision => '视觉';
 
   @override
+  String get modelClassLlm => '文本模型';
+
+  @override
+  String get modelClassVlm => '视觉模型';
+
+  @override
+  String get modelClassSlm => '语音模型';
+
+  @override
+  String get modelClassVslm => '音视频模型';
+
+  @override
   String get capAsr => '语音识别';
 
   @override
@@ -744,6 +960,28 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get capVideoGen => '视频生成';
+
+  @override
+  String get ttsVoiceLabel => '音色';
+
+  @override
+  String get ttsVoiceUnset => '跟随模型默认音色';
+
+  @override
+  String ttsVoiceNoList(String model) {
+    return '「$model」没有内置音色清单，将使用模型默认音色。';
+  }
+
+  @override
+  String ttsVoiceNotInList(String voice, String model) {
+    return '当前音色「$voice」不在「$model」的内置清单里（换了模型请重选，或选「跟随模型默认音色」清除）。';
+  }
+
+  @override
+  String get capForecast => '时序预测';
+
+  @override
+  String get capTranslation => '翻译';
 
   @override
   String get providersTitle => '大模型服务提供商';
@@ -791,51 +1029,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providersModelsNotFetched => '尚未获取';
 
   @override
-  String get resonanceNotConnected => '未连接';
-
-  @override
-  String get resonanceConnecting => '连接中';
-
-  @override
-  String get resonanceConnected => '已连接';
-
-  @override
-  String get resonanceError => '错误';
-
-  @override
-  String get resonanceLocal => '本地Resonance';
-
-  @override
-  String get resonanceTitle => 'Resonance管理';
-
-  @override
-  String get resonanceEmpty => '暂无Resonance实例';
-
-  @override
-  String get resonanceAddInstance => '添加实例';
-
-  @override
-  String get resonanceAddTitle => '添加Resonance实例';
-
-  @override
-  String get resonanceInstanceName => '实例名称';
-
-  @override
-  String get resonanceApiKeyOptional => 'API密钥（可选）';
-
-  @override
-  String get resonanceEditTitle => '编辑Resonance实例';
-
-  @override
-  String get resonancePrimary => '主实例';
-
-  @override
-  String get resonanceSetPrimary => '设为主实例';
-
-  @override
-  String get resonanceTestConnection => '测试连接';
-
-  @override
   String get settingsMemoryUsage => '内存使用';
 
   @override
@@ -846,9 +1039,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsLogsDesc => '查看应用日志和错误信息';
-
-  @override
-  String get settingsResonanceDesc => '管理Resonance服务实例';
 
   @override
   String get skillsTitle => '技能管理';
@@ -1131,11 +1321,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String resonanceLatency(int ms) {
-    return '延迟: ${ms}ms';
-  }
-
-  @override
   String get cameraOff => '摄像头关闭';
 
   @override
@@ -1295,6 +1480,40 @@ class AppLocalizationsZh extends AppLocalizations {
   String get brainLobeListEmpty => '这台大脑没有可单独指定模型的叶区。';
 
   @override
+  String brainLobeSlotMissing(String lobe) {
+    return '端脑没给「$lobe」定义模型槽位。';
+  }
+
+  @override
+  String brainLobeSlotEmpty(String lobe) {
+    return '端脑给「$lobe」定义的模型槽位是空的。';
+  }
+
+  @override
+  String brainLobeSlotFallback(String capability, String fallback) {
+    return '$capability：未选（暂由$fallback顶上）';
+  }
+
+  @override
+  String brainLobeSlotNoEngine(String capability) {
+    return '$capability：支持逐叶区配置，但此刻这台大脑没有已注册的这类引擎（没有可选的模型）';
+  }
+
+  @override
+  String brainLobeSlotUnconsumed(String capability) {
+    return '$capability：未选（端脑暂不读这一档）';
+  }
+
+  @override
+  String get brainLobeVisionMismatch => '当前生效的模型不支持看图 —— 这一叶区需要能看图的模型。';
+
+  @override
+  String get brainModelCardLobeHint => '各叶区用哪个模型，在下面这一页设置。';
+
+  @override
+  String get agentsGlobalDefaultModels => '全局默认模型';
+
+  @override
   String brainLobeCapabilityCurrent(String model) {
     return '当前：$model';
   }
@@ -1436,6 +1655,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get surfaceMemory => '记忆';
 
   @override
+  String get surfaceMemoryGraph => '本体图谱';
+
+  @override
   String get surfaceResources => '资源管理';
 
   @override
@@ -1446,6 +1668,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get surfaceWorkflowStudio => '编排';
+
+  @override
+  String get surfaceWorkflowExperience => '任务经验';
 
   @override
   String get surfaceComputerUse => '电脑操作';
@@ -1464,9 +1689,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get surfaceTrace => '追踪';
-
-  @override
-  String get surfaceResonance => 'Resonance';
 
   @override
   String get surfaceTelencephalon => '大脑';
@@ -1620,6 +1842,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get telencephalonFlowsDesc => '浏览并运行大脑流程';
+
+  @override
+  String get flowRunCompleted => '运行完成';
+
+  @override
+  String get flowRunPaused => '这次运行暂停了 —— 在等你的回答：';
+
+  @override
+  String get flowRunCancelled => '这次运行已放弃。';
+
+  @override
+  String get flowAnswer => '回答';
+
+  @override
+  String get flowAbandon => '放弃';
+
+  @override
+  String get flowAnswerPlaceholder => '写下你的回答…';
 
   @override
   String get settingsThemeModeLight => '浅色';
@@ -2375,7 +2615,266 @@ class AppLocalizationsZh extends AppLocalizations {
   String get imageActionNoImage => '这张图已经读不到了（可能已被系统清理）';
 
   @override
+  String get lanBrainGroupTitle => '局域网大脑';
+
+  @override
+  String get lanBrainGroupDesc => '不用内嵌大脑时，发现并连接局域网里另一台（桌面端）的大脑';
+
+  @override
+  String get lanBrainScan => '扫描局域网大脑';
+
+  @override
+  String get lanBrainScanning => '扫描中…';
+
+  @override
+  String get lanBrainNone => '没扫到 —— 确认桌面端已在设置里打开「局域网发现」，且两台设备在同一网络';
+
+  @override
+  String get lanBrainEmbeddedActive => '当前使用内嵌大脑（本机）';
+
+  @override
+  String lanBrainCurrent(String url) {
+    return '当前连接局域网大脑：$url';
+  }
+
+  @override
+  String lanBrainSelected(String name) {
+    return '已选中：$name（探活后贴凭据）';
+  }
+
+  @override
+  String get lanBrainProbing => '正在确认这一台是不是端脑…';
+
+  @override
+  String lanBrainProbeOk(String name) {
+    return '确认是端脑：$name';
+  }
+
+  @override
+  String get lanBrainProbeFail => '探活失败 —— 那台不可达，或不是我们的端脑';
+
+  @override
+  String get lanBrainAdminToken => '管理员令牌（admin token）';
+
+  @override
+  String get lanBrainAdminTokenPlaceholder => '从桌面端「设置 → 管理员令牌」复制粘贴';
+
+  @override
+  String get lanBrainTokenHint => '写门只认 admin token；不填就连上了也打不开任何门';
+
+  @override
+  String get lanBrainShadowKeyOptional => '影子锁（可选）';
+
+  @override
+  String get lanBrainShadowKeyPlaceholder => '只填 admin token 也能用（读门也认它）';
+
+  @override
+  String get lanBrainTokenRequired => '先贴 admin token —— 空凭据连上了也打不开门';
+
+  @override
+  String get lanBrainConnect => '连接这台大脑';
+
+  @override
+  String get lanBrainConnected => '已连接并立即生效';
+
+  @override
+  String get lanBrainBackToEmbedded => '回到内嵌大脑';
+
+  @override
+  String get lanBrainCleartextWarning => '注意：局域网直连是明文 HTTP，凭据在网内可见（加密接入另档提供）';
+
+  @override
+  String get libraryTitle => '资料库';
+
+  @override
+  String get libraryFilterAll => '全部';
+
+  @override
+  String get libraryFilterImages => '图片';
+
+  @override
+  String get libraryFilterVideos => '视频';
+
+  @override
+  String get libraryEmpty => '还没有归档的产物。聊天里生成的图片和视频会自动归档到这里。';
+
+  @override
+  String libraryLoadFailed(String error) {
+    return '资料库读不出来：$error';
+  }
+
+  @override
+  String get libraryDownloadVideo => '下载到本机';
+
+  @override
   String get libraryPlayVideo => '播放视频';
+
+  @override
+  String libraryDownloadedTo(String path) {
+    return '已下载到 $path';
+  }
+
+  @override
+  String libraryDeleteBytesRemain(String error) {
+    return '索引已删，字节未删净：$error';
+  }
+
+  @override
+  String get libraryDeleteFailed => '索引那条没删掉';
+
+  @override
+  String get lobePrefrontal => '前额叶';
+
+  @override
+  String get lobeTemporal => '颞叶';
+
+  @override
+  String get lobeParietal => '顶叶';
+
+  @override
+  String get lobeOccipital => '枕叶';
+
+  @override
+  String get lobeHippocampus => '海马体';
+
+  @override
+  String get lobeAmygdala => '杏仁核';
+
+  @override
+  String get navTabMemory => '记忆';
+
+  @override
+  String get memoryTabLibrary => '资料库';
+
+  @override
+  String get memoryFactsTab => '本体';
+
+  @override
+  String get memoryFactsSubGraph => '图';
+
+  @override
+  String get memoryFactsMine => '我的模型';
+
+  @override
+  String get memoryFactsSchema => '本体模型';
+
+  @override
+  String get memoryFactsSchemaEmpty => '还没有本体模型';
+
+  @override
+  String get memoryFactsEmpty => '还没有本体事实';
+
+  @override
+  String get memoryFactsUnreadable => '读不到本体面';
+
+  @override
+  String get memoryFactsSourceTaught => '用户新增';
+
+  @override
+  String get memoryFactsSourceImported => '外部导入';
+
+  @override
+  String get memoryFactsSourceBuiltin => '内置';
+
+  @override
+  String get memoryFactsKindClass => '类';
+
+  @override
+  String get memoryFactsKindRelation => '关系类型';
+
+  @override
+  String get memoryFactsKindAttribute => '属性类型';
+
+  @override
+  String get memoryTabGraph => '本体图谱';
+
+  @override
+  String get memoryTabOntology => '本体记忆';
+
+  @override
+  String get memoryTabExperience => '任务经验';
+
+  @override
+  String get memoryRowsTitle => '记忆条目';
+
+  @override
+  String get memoryGraphCenterLabel => '中心节点';
+
+  @override
+  String get memoryGraphNoCenter => '还没有「影自己」的节点 —— 海马体图谱里一个影自己的节点都还没有。';
+
+  @override
+  String get memoryGraphBackToSelf => '回到影自己';
+
+  @override
+  String get memoryGraphNodeList => '节点（点一下可以改中心）';
+
+  @override
+  String memoryGraphCounts(
+    Object shownNodes,
+    Object shownEdges,
+    Object totalNodes,
+  ) {
+    return '图上 $shownNodes 个节点 · $shownEdges 条关系（图谱里一共 $totalNodes 个节点）';
+  }
+
+  @override
+  String get memoryGraphEmpty => '图谱里还没有节点。';
+
+  @override
+  String get memoryGraphUnreadable => '读不到本体图谱';
+
+  @override
+  String get memoryGraphReload => '重新读取';
+
+  @override
+  String get memoryExperienceSuccess => '成功工作流经验';
+
+  @override
+  String get memoryExperienceFailure => '失败工作流经验';
+
+  @override
+  String get memoryExperienceEmpty => '这一档还没有记录。';
+
+  @override
+  String get memoryExperienceUnreadable => '读不到执行轨迹';
+
+  @override
+  String memoryExperienceUnknown(Object count) {
+    return '另有 $count 条没有质量分 —— 既不算成功，也不算失败。';
+  }
+
+  @override
+  String get memoryExperienceNoInput => '（这一次没有留下输入）';
+
+  @override
+  String memoryExperienceMeta(Object source, Object score) {
+    return '来源 $source · 质量分 $score';
+  }
+
+  @override
+  String get capabilityTabModels => '模型';
+
+  @override
+  String get capabilityTabSystem => '系统';
+
+  @override
+  String get capabilitySectionDefaults => '默认模型';
+
+  @override
+  String get capabilitySectionResources => '模型与资源';
+
+  @override
+  String get capabilitySectionLobes => '叶区与记忆';
+
+  @override
+  String get capabilityCardGlobalDefaults => '全局默认模型';
+
+  @override
+  String get capabilityCardAgentDefaults => '各 agent 默认模型';
+
+  @override
+  String get capabilityCardDefaultsDesc => '在 Agent 页面设置';
 
   @override
   String get brainStartupStarting => '大脑启动中...';
@@ -2403,24 +2902,4 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get brainStartupStart => '启动大脑';
-
-  @override
-  String get modelBenchmark => '本机模型评估';
-
-  @override
-  String get modelBenchmarkRun => '开始评估';
-
-  @override
-  String get modelBenchmarkRunning => '评估中…';
-
-  @override
-  String get modelBenchmarkNoModels => '本机还没有可评估的模型';
-
-  @override
-  String get modelBenchmarkUnavailable => '本机没有可用的 MNN 运行时';
-
-  @override
-  String modelBenchmarkSaved(Object path) {
-    return '画像已保存到 $path';
-  }
 }

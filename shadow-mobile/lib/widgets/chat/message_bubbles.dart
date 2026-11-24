@@ -197,32 +197,47 @@ class AudioMessageBubble extends StatelessWidget {
 class VideoMessageBubble extends StatelessWidget {
   final String? videoPath;
 
-  const VideoMessageBubble({super.key, required this.videoPath});
+  /// ⚠️ **单击 ⇒ ⇒ 全屏播放**（2026-11-20 用户逐字：「对话内容中的图片
+  /// 视频支持单击全屏预览」）—— 这一格以前**连 tap 都没有**：用户发了
+  /// 一段视频进来，界面上只有一块「Video」牌子，**点它什么也不发生**。
+  final VoidCallback? onTap;
+
+  const VideoMessageBubble({super.key, required this.videoPath, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.videocam, color: AppColors.primary, size: 40),
-          const SizedBox(width: 8),
-          Text(
-            videoPath != null ? 'Video' : 'Video (no file)',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: isDark ? Colors.white : Colors.black87,
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              // 就绪 ⇒ 一枚**播放**钮（告诉用户这块能点）；没文件 ⇒ 灰。
+              videoPath != null
+                  ? Icons.play_circle_outline
+                  : Icons.videocam,
+              color: AppColors.primary,
+              size: 40,
             ),
-          ),
-        ],
+            const SizedBox(width: 8),
+            Text(
+              videoPath != null ? 'Video' : 'Video (no file)',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: isDark ? Colors.white : Colors.black87,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

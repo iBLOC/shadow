@@ -18,6 +18,7 @@ import 'widgets/config_save_error_banner.dart';
 import 'widgets/tts_error_banner.dart';
 import 'services/encephalon/encephalon_mobile_provider.dart';
 import 'providers/telencephalon_provider.dart';
+import 'providers/visual_task_monitor_provider.dart';
 import 'services/reminder_inbox.dart';
 import 'services/background/background_run_service.dart';
 
@@ -90,6 +91,14 @@ void main() async {
     adminToken: () => reminderClient.adminToken,
     deliver: (n) => BackgroundRunService().showReminder(n.message),
   ).start();
+
+  // 视觉监控那一格的手机侧泵（2026-11-23 这一刀）—— App 可见时轮询端脑
+  // 那一列**视觉任务** ⇒ ⇒ 有「等人喂帧」的任务 ⇒ ⇒ 开**后摄** 1 Hz 取帧
+  // ⇒ ⇒ 按 **task id** 推过去 ⇒ ⇒ 没有任务 ⇒ ⇒ **不开相机**（省电）。
+  //
+  // ⚠️ **不解析 agent 的散文回复** —— 任务 id 怎么送达手机，靠的是**轮询**
+  // 端脑那张公开面 ⇒ ⇒ 那是给机器用的那一半。
+  container.read(visualTaskMonitorProvider).start();
 
   // 「手机操作」那道闸的**原生侧**状态 ⇒ ⇒ 启动时必须推一次。
   //

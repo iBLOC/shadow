@@ -350,6 +350,12 @@ const DART_CALLS = [
   // 那条）⇒ ⇒ 它是**真的在发**的形态 ⇒ ⇒ 不认它 ⇒ ⇒ 那条调用点**永远
   // 漏报**（闸说「客户端的每个调用点都在表里」，而它压根没看见过它）。
   { name: '_postBytes', method: 'POST' },
+  // ⚠️ 2026-11-20：资料库那一刀 —— 文档面的**取回**也是**回二进制**
+  // （`GET /api/documents/{tenant}/{id}/content` 回的是文件内容本身，
+  // 带 Content-Type，不是 JSON ⇒ 不能走会 jsonDecode 的那条）
+  // ⇒ ⇒ 同族：`{ name: '_getBytes', method: 'GET' }`。
+  // ⇒ ⇒ 不认它 ⇒ ⇒ 那条调用点**永远漏报**（与 `_postBytes` 同一条教训）。
+  { name: '_getBytes', method: 'GET' },
 ];
 
 /** 取一段文本里的第一个标识符（跳过空白）。 */

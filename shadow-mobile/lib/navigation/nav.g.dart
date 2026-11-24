@@ -52,7 +52,7 @@ const mobileNavTabs = <NavTab>[
     route: '/',
     icon: Icons.chat_bubble_outline,
     kind: 'capability',
-    alsoRoutes: ['/conversations'],
+    alsoRoutes: ['/conversations', '/voice'],
   ),
   NavTab(
     id: 'tasks',
@@ -62,19 +62,19 @@ const mobileNavTabs = <NavTab>[
     kind: 'capability',
   ),
   NavTab(
+    id: 'memory',
+    labelKey: 'nav.tab.memory',
+    route: '/memory',
+    icon: Icons.memory,
+    kind: 'container',
+  ),
+  NavTab(
     id: 'capability',
     labelKey: 'nav.tab.capability',
     route: '/manage',
     icon: Icons.auto_awesome,
     kind: 'container',
     alsoRoutes: ['/flows'],
-  ),
-  NavTab(
-    id: 'me',
-    labelKey: 'nav.tab.me',
-    route: '/settings',
-    icon: Icons.settings_outlined,
-    kind: 'capability',
   ),
 ];
 
@@ -84,12 +84,6 @@ const conversationModes = <ConversationMode>[
     labelKey: 'surface.chat',
     route: '/',
     icon: Icons.chat_bubble_outline,
-  ),
-  ConversationMode(
-    id: 'voice',
-    labelKey: 'surface.voice',
-    route: '/voice',
-    icon: Icons.mic_none,
   ),
 ];
 
@@ -112,8 +106,8 @@ String navLabel(AppLocalizations l10n, String labelKey) {
       return l10n.navTabCapability;
     case 'nav.tab.chat':
       return l10n.navTabChat;
-    case 'nav.tab.me':
-      return l10n.navTabMe;
+    case 'nav.tab.memory':
+      return l10n.navTabMemory;
     case 'nav.tab.tasks':
       return l10n.navTabTasks;
     case 'surface.a2ui':
@@ -148,6 +142,8 @@ String navLabel(AppLocalizations l10n, String labelKey) {
       return l10n.surfaceMcp;
     case 'surface.memory':
       return l10n.surfaceMemory;
+    case 'surface.memoryGraph':
+      return l10n.surfaceMemoryGraph;
     case 'surface.modelDownload':
       return l10n.surfaceModelDownload;
     case 'surface.modelOnboarding':
@@ -156,6 +152,8 @@ String navLabel(AppLocalizations l10n, String labelKey) {
       return l10n.surfaceModelSettings;
     case 'surface.models':
       return l10n.surfaceModels;
+    case 'surface.ontology':
+      return l10n.surfaceOntology;
     case 'surface.previews':
       return l10n.surfacePreviews;
     case 'surface.promptSettings':
@@ -164,8 +162,6 @@ String navLabel(AppLocalizations l10n, String labelKey) {
       return l10n.surfaceProviders;
     case 'surface.provisioning':
       return l10n.surfaceProvisioning;
-    case 'surface.resonance':
-      return l10n.surfaceResonance;
     case 'surface.resources':
       return l10n.surfaceResources;
     case 'surface.settings':
@@ -182,6 +178,8 @@ String navLabel(AppLocalizations l10n, String labelKey) {
       return l10n.surfaceTrace;
     case 'surface.voice':
       return l10n.surfaceVoice;
+    case 'surface.workflowExperience':
+      return l10n.surfaceWorkflowExperience;
     case 'surface.workflowStudio':
       return l10n.surfaceWorkflowStudio;
     default:

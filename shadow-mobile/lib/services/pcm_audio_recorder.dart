@@ -89,6 +89,25 @@ class PcmAudioRecorder {
     }
   }
 
+  /// **当前振幅**（0..32767 的 RMS）—— 客户端 VAD 的判据输入。
+  ///
+  /// ⚠️ **这条通道以前不存在** ⇒ ⇒ 客户端那条 `amplitudeStream` 只好拿
+  /// 「时间取模」伪造一条波形 ⇒ ⇒ 那不是 VAD，是**动画** ⇒ ⇒ 「说完自动停」
+  /// 永远做不出来（而且**长得像能停**）。
+  ///
+  /// ⚠️ 原生那边由录制循环**就地算 RMS**（`PcmAudioRecorder.computeRms`）
+  /// ⇒ ⇒ 真值。
+  Future<int> getAmplitude() async {
+    try {
+      return await _channel.invokeMethod<int>('getAmplitude') ?? 0;
+    } catch (e) {
+      // ⚠️ **读不到 ≠ 没有声音** —— 这一格要**说真话**：真因进日志，
+      // 返回 0（⇒ 判据会当安静 ⇒ ⇒ 不会误判成「说完」）。
+      debugPrint('PcmAudioRecorder.getAmplitude error: $e');
+      return 0;
+    }
+  }
+
   void dispose() {
     _stopListening();
   }

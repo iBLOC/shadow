@@ -104,11 +104,322 @@ abstract class AppLocalizations {
   /// **'Shadow'**
   String get appTitle;
 
+  /// No description provided for @surfaceOntology.
+  ///
+  /// In en, this message translates to:
+  /// **'Ontology'**
+  String get surfaceOntology;
+
+  /// No description provided for @ontologyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ontology'**
+  String get ontologyTitle;
+
+  /// No description provided for @ontologySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'An ontology is a template package: skeleton + a mapping per table + the glossary. The scenario lives in the package — change the data, not the code.'**
+  String get ontologySubtitle;
+
+  /// No description provided for @ontologyTenant.
+  ///
+  /// In en, this message translates to:
+  /// **'Tenant'**
+  String get ontologyTenant;
+
+  /// No description provided for @ontologyTemplateId.
+  ///
+  /// In en, this message translates to:
+  /// **'Ontology id'**
+  String get ontologyTemplateId;
+
+  /// No description provided for @ontologyVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version'**
+  String get ontologyVersion;
+
+  /// No description provided for @ontologySave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save ontology'**
+  String get ontologySave;
+
+  /// No description provided for @ontologyDryRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Dry run (writes nothing)'**
+  String get ontologyDryRun;
+
+  /// No description provided for @ontologyInferFromTable.
+  ///
+  /// In en, this message translates to:
+  /// **'Infer from the table (LLM, fills the form)'**
+  String get ontologyInferFromTable;
+
+  /// No description provided for @ontologyPickFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a table file (xlsx / xls / csv)'**
+  String get ontologyPickFile;
+
+  /// No description provided for @ontologyDirectIngest.
+  ///
+  /// In en, this message translates to:
+  /// **'Ingest directly (agent-inferred, no package)'**
+  String get ontologyDirectIngest;
+
+  /// No description provided for @ontologyDirectConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm direct ingest? This writes real facts'**
+  String get ontologyDirectConfirm;
+
+  /// No description provided for @ontologyDirectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct ingest needs no template package: the mapping is still inferred by the agent (never guessed from column names), and the ledger is visible afterwards.'**
+  String get ontologyDirectHint;
+
+  /// No description provided for @ontologyDirectReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct ingest report (no template package)'**
+  String get ontologyDirectReport;
+
+  /// No description provided for @ontologyDirectMapping.
+  ///
+  /// In en, this message translates to:
+  /// **'Mapping used (inferred by the agent)'**
+  String get ontologyDirectMapping;
+
+  /// No description provided for @ontologyDirectMappingLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{table} → {cls} ({keyColumn}: {key})'**
+  String ontologyDirectMappingLine(
+    Object cls,
+    Object key,
+    Object keyColumn,
+    Object table,
+  );
+
+  /// No description provided for @ontologyRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh list'**
+  String get ontologyRefresh;
+
+  /// No description provided for @ontologyClasses.
+  ///
+  /// In en, this message translates to:
+  /// **'Classes'**
+  String get ontologyClasses;
+
+  /// No description provided for @ontologyRelationTypes.
+  ///
+  /// In en, this message translates to:
+  /// **'Relation types'**
+  String get ontologyRelationTypes;
+
+  /// No description provided for @ontologyAttributeTypes.
+  ///
+  /// In en, this message translates to:
+  /// **'Attribute types'**
+  String get ontologyAttributeTypes;
+
+  /// No description provided for @ontologyTables.
+  ///
+  /// In en, this message translates to:
+  /// **'Table mappings'**
+  String get ontologyTables;
+
+  /// No description provided for @ontologyGlossary.
+  ///
+  /// In en, this message translates to:
+  /// **'Glossary'**
+  String get ontologyGlossary;
+
+  /// No description provided for @ontologyTableName.
+  ///
+  /// In en, this message translates to:
+  /// **'Table name'**
+  String get ontologyTableName;
+
+  /// No description provided for @ontologyClassName.
+  ///
+  /// In en, this message translates to:
+  /// **'Class'**
+  String get ontologyClassName;
+
+  /// No description provided for @ontologyKeyColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Key column'**
+  String get ontologyKeyColumn;
+
+  /// No description provided for @ontologyAttributesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Attribute columns: one per line, \"column=attribute\"'**
+  String get ontologyAttributesHint;
+
+  /// No description provided for @ontologyRelationsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Relation columns: one per line, \"column=relation=targetClass\"'**
+  String get ontologyRelationsHint;
+
+  /// No description provided for @ontologySampleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sample (first line = headers) — the dry run needs it'**
+  String get ontologySampleHint;
+
+  /// No description provided for @ontologyGlossaryKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Term'**
+  String get ontologyGlossaryKey;
+
+  /// No description provided for @ontologyGlossaryValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Glossary'**
+  String get ontologyGlossaryValue;
+
+  /// No description provided for @ontologyList.
+  ///
+  /// In en, this message translates to:
+  /// **'Ontologies'**
+  String get ontologyList;
+
+  /// No description provided for @ontologyEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No ontology yet — create one above.'**
+  String get ontologyEmpty;
+
+  /// No description provided for @ontologyDryRunReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Dry run report'**
+  String get ontologyDryRunReport;
+
+  /// No description provided for @ontologyWouldAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'would add'**
+  String get ontologyWouldAdd;
+
+  /// No description provided for @ontologyWouldSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'would skip (duplicate)'**
+  String get ontologyWouldSkip;
+
+  /// No description provided for @ontologyWouldOutrank.
+  ///
+  /// In en, this message translates to:
+  /// **'would be outranked'**
+  String get ontologyWouldOutrank;
+
+  /// No description provided for @ontologyUnresolved.
+  ///
+  /// In en, this message translates to:
+  /// **'relations landing on no entity'**
+  String get ontologyUnresolved;
+
+  /// No description provided for @ontologyIngest.
+  ///
+  /// In en, this message translates to:
+  /// **'Ingest (writes facts)'**
+  String get ontologyIngest;
+
+  /// No description provided for @ontologyIngestConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm ingest? This writes real facts'**
+  String get ontologyIngestConfirm;
+
+  /// No description provided for @ontologyIngestReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Ingest report'**
+  String get ontologyIngestReport;
+
+  /// No description provided for @ontologyAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'added'**
+  String get ontologyAdded;
+
+  /// No description provided for @ontologyDuplicates.
+  ///
+  /// In en, this message translates to:
+  /// **'skipped (duplicate)'**
+  String get ontologyDuplicates;
+
+  /// No description provided for @ontologyOutranked.
+  ///
+  /// In en, this message translates to:
+  /// **'outranked'**
+  String get ontologyOutranked;
+
+  /// No description provided for @ontologyEntities.
+  ///
+  /// In en, this message translates to:
+  /// **'entities'**
+  String get ontologyEntities;
+
+  /// No description provided for @ontologyTriples.
+  ///
+  /// In en, this message translates to:
+  /// **'triples'**
+  String get ontologyTriples;
+
   /// No description provided for @models.
   ///
   /// In en, this message translates to:
   /// **'Models'**
   String get models;
+
+  /// No description provided for @modelBenchmark.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device model benchmark'**
+  String get modelBenchmark;
+
+  /// No description provided for @modelBenchmarkRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run benchmark'**
+  String get modelBenchmarkRun;
+
+  /// No description provided for @modelBenchmarkRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Benchmarking…'**
+  String get modelBenchmarkRunning;
+
+  /// No description provided for @modelBenchmarkNoModels.
+  ///
+  /// In en, this message translates to:
+  /// **'No model on this device to evaluate'**
+  String get modelBenchmarkNoModels;
+
+  /// No description provided for @modelBenchmarkUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No usable MNN runtime on this device'**
+  String get modelBenchmarkUnavailable;
+
+  /// No description provided for @modelBenchmarkSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile saved to {path}'**
+  String modelBenchmarkSaved(Object path);
 
   /// No description provided for @settings.
   ///
@@ -338,6 +649,36 @@ abstract class AppLocalizations {
   /// **'Error: {detail}'**
   String errorGeneric(String detail);
 
+  /// No description provided for @chatBrainStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'The brain is starting — give it a few seconds…'**
+  String get chatBrainStarting;
+
+  /// No description provided for @chatBrainNotReady.
+  ///
+  /// In en, this message translates to:
+  /// **'The brain isn\'t ready yet (it may still be starting, or it was stopped manually) — wait a few seconds and try again.'**
+  String get chatBrainNotReady;
+
+  /// No description provided for @videoTapToPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to play video'**
+  String get videoTapToPlay;
+
+  /// No description provided for @previewFileMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is gone (cache cleared or device changed)'**
+  String get previewFileMissing;
+
+  /// No description provided for @previewNoSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to preview'**
+  String get previewNoSource;
+
   /// No description provided for @mobileNetworkDetected.
   ///
   /// In en, this message translates to:
@@ -469,6 +810,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap: photo · Hold: video'**
   String get photoOrVideo;
+
+  /// No description provided for @longConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Long conversation'**
+  String get longConversation;
+
+  /// No description provided for @longConversationEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End long conversation'**
+  String get longConversationEnd;
+
+  /// No description provided for @longConversationTapToTalk.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to talk, tap again to send'**
+  String get longConversationTapToTalk;
+
+  /// No description provided for @longConversationRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording...'**
+  String get longConversationRecording;
+
+  /// No description provided for @longConversationTranscribing.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribing...'**
+  String get longConversationTranscribing;
+
+  /// No description provided for @longConversationThinking.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking...'**
+  String get longConversationThinking;
+
+  /// No description provided for @longConversationHeard.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening to you...'**
+  String get longConversationHeard;
+
+  /// No description provided for @longConversationVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video conversation'**
+  String get longConversationVideo;
+
+  /// No description provided for @takePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Take photo'**
+  String get takePhoto;
 
   /// No description provided for @retry.
   ///
@@ -1448,6 +1843,30 @@ abstract class AppLocalizations {
   /// **'Vision'**
   String get capVision;
 
+  /// No description provided for @modelClassLlm.
+  ///
+  /// In en, this message translates to:
+  /// **'Text model'**
+  String get modelClassLlm;
+
+  /// No description provided for @modelClassVlm.
+  ///
+  /// In en, this message translates to:
+  /// **'Vision model'**
+  String get modelClassVlm;
+
+  /// No description provided for @modelClassSlm.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech model'**
+  String get modelClassSlm;
+
+  /// No description provided for @modelClassVslm.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio-video model'**
+  String get modelClassVslm;
+
   /// No description provided for @capAsr.
   ///
   /// In en, this message translates to:
@@ -1489,6 +1908,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Video generation'**
   String get capVideoGen;
+
+  /// No description provided for @ttsVoiceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get ttsVoiceLabel;
+
+  /// No description provided for @ttsVoiceUnset.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow the model\'s default voice'**
+  String get ttsVoiceUnset;
+
+  /// No description provided for @ttsVoiceNoList.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{model}\" has no built-in voice list; the model\'s default voice will be used.'**
+  String ttsVoiceNoList(String model);
+
+  /// No description provided for @ttsVoiceNotInList.
+  ///
+  /// In en, this message translates to:
+  /// **'The current voice \"{voice}\" is not in \"{model}\"\'s built-in list (pick another after switching models, or choose \"Follow the model\'s default voice\" to clear it).'**
+  String ttsVoiceNotInList(String voice, String model);
+
+  /// No description provided for @capForecast.
+  ///
+  /// In en, this message translates to:
+  /// **'Time-series forecast'**
+  String get capForecast;
+
+  /// No description provided for @capTranslation.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation'**
+  String get capTranslation;
 
   /// No description provided for @providersTitle.
   ///
@@ -1580,96 +2035,6 @@ abstract class AppLocalizations {
   /// **'Not fetched yet'**
   String get providersModelsNotFetched;
 
-  /// No description provided for @resonanceNotConnected.
-  ///
-  /// In en, this message translates to:
-  /// **'Not connected'**
-  String get resonanceNotConnected;
-
-  /// No description provided for @resonanceConnecting.
-  ///
-  /// In en, this message translates to:
-  /// **'Connecting'**
-  String get resonanceConnecting;
-
-  /// No description provided for @resonanceConnected.
-  ///
-  /// In en, this message translates to:
-  /// **'Connected'**
-  String get resonanceConnected;
-
-  /// No description provided for @resonanceError.
-  ///
-  /// In en, this message translates to:
-  /// **'Error'**
-  String get resonanceError;
-
-  /// No description provided for @resonanceLocal.
-  ///
-  /// In en, this message translates to:
-  /// **'Local Resonance'**
-  String get resonanceLocal;
-
-  /// No description provided for @resonanceTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Resonance Management'**
-  String get resonanceTitle;
-
-  /// No description provided for @resonanceEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'No Resonance instances'**
-  String get resonanceEmpty;
-
-  /// No description provided for @resonanceAddInstance.
-  ///
-  /// In en, this message translates to:
-  /// **'Add instance'**
-  String get resonanceAddInstance;
-
-  /// No description provided for @resonanceAddTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Add Resonance Instance'**
-  String get resonanceAddTitle;
-
-  /// No description provided for @resonanceInstanceName.
-  ///
-  /// In en, this message translates to:
-  /// **'Instance name'**
-  String get resonanceInstanceName;
-
-  /// No description provided for @resonanceApiKeyOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'API key (optional)'**
-  String get resonanceApiKeyOptional;
-
-  /// No description provided for @resonanceEditTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit Resonance Instance'**
-  String get resonanceEditTitle;
-
-  /// No description provided for @resonancePrimary.
-  ///
-  /// In en, this message translates to:
-  /// **'Primary'**
-  String get resonancePrimary;
-
-  /// No description provided for @resonanceSetPrimary.
-  ///
-  /// In en, this message translates to:
-  /// **'Set as primary'**
-  String get resonanceSetPrimary;
-
-  /// No description provided for @resonanceTestConnection.
-  ///
-  /// In en, this message translates to:
-  /// **'Test connection'**
-  String get resonanceTestConnection;
-
   /// No description provided for @settingsMemoryUsage.
   ///
   /// In en, this message translates to:
@@ -1693,12 +2058,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'View app logs and error messages'**
   String get settingsLogsDesc;
-
-  /// No description provided for @settingsResonanceDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Manage Resonance service instances'**
-  String get settingsResonanceDesc;
 
   /// No description provided for @skillsTitle.
   ///
@@ -2186,12 +2545,6 @@ abstract class AppLocalizations {
   /// **'{count} devices found'**
   String discoveryDeviceCount(int count);
 
-  /// No description provided for @resonanceLatency.
-  ///
-  /// In en, this message translates to:
-  /// **'Latency: {ms}ms'**
-  String resonanceLatency(int ms);
-
   /// No description provided for @cameraOff.
   ///
   /// In en, this message translates to:
@@ -2486,6 +2839,54 @@ abstract class AppLocalizations {
   /// **'This brain has no lobes that can be set individually.'**
   String get brainLobeListEmpty;
 
+  /// No description provided for @brainLobeSlotMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The brain hasn\'t defined model slots for \'{lobe}\'.'**
+  String brainLobeSlotMissing(String lobe);
+
+  /// No description provided for @brainLobeSlotEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The model slots the brain defined for \'{lobe}\' are empty.'**
+  String brainLobeSlotEmpty(String lobe);
+
+  /// No description provided for @brainLobeSlotFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'{capability}: not set (the {fallback} covers it for now)'**
+  String brainLobeSlotFallback(String capability, String fallback);
+
+  /// No description provided for @brainLobeSlotNoEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'{capability}: can be set per lobe, but this brain has no engine of that kind registered right now (no model to choose from)'**
+  String brainLobeSlotNoEngine(String capability);
+
+  /// No description provided for @brainLobeSlotUnconsumed.
+  ///
+  /// In en, this message translates to:
+  /// **'{capability}: not set (the brain doesn\'t read this tier yet)'**
+  String brainLobeSlotUnconsumed(String capability);
+
+  /// No description provided for @brainLobeVisionMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The model in use can\'t see images — this lobe needs a vision-capable model.'**
+  String get brainLobeVisionMismatch;
+
+  /// No description provided for @brainModelCardLobeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Which model each lobe uses is set further down this page.'**
+  String get brainModelCardLobeHint;
+
+  /// No description provided for @agentsGlobalDefaultModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Global default models'**
+  String get agentsGlobalDefaultModels;
+
   /// No description provided for @brainLobeCapabilityCurrent.
   ///
   /// In en, this message translates to:
@@ -2756,6 +3157,12 @@ abstract class AppLocalizations {
   /// **'Memory'**
   String get surfaceMemory;
 
+  /// No description provided for @surfaceMemoryGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Ontology graph'**
+  String get surfaceMemoryGraph;
+
   /// No description provided for @surfaceResources.
   ///
   /// In en, this message translates to:
@@ -2779,6 +3186,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Workflow studio'**
   String get surfaceWorkflowStudio;
+
+  /// No description provided for @surfaceWorkflowExperience.
+  ///
+  /// In en, this message translates to:
+  /// **'Task experience'**
+  String get surfaceWorkflowExperience;
 
   /// No description provided for @surfaceComputerUse.
   ///
@@ -2815,12 +3228,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Trace'**
   String get surfaceTrace;
-
-  /// No description provided for @surfaceResonance.
-  ///
-  /// In en, this message translates to:
-  /// **'Resonance'**
-  String get surfaceResonance;
 
   /// No description provided for @surfaceTelencephalon.
   ///
@@ -3127,6 +3534,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Browse and run brain flows'**
   String get telencephalonFlowsDesc;
+
+  /// No description provided for @flowRunCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Run completed'**
+  String get flowRunCompleted;
+
+  /// No description provided for @flowRunPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'This run paused — it is waiting for your answer:'**
+  String get flowRunPaused;
+
+  /// No description provided for @flowRunCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'This run was abandoned.'**
+  String get flowRunCancelled;
+
+  /// No description provided for @flowAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer'**
+  String get flowAnswer;
+
+  /// No description provided for @flowAbandon.
+  ///
+  /// In en, this message translates to:
+  /// **'Abandon'**
+  String get flowAbandon;
+
+  /// No description provided for @flowAnswerPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Type your answer…'**
+  String get flowAnswerPlaceholder;
 
   /// No description provided for @settingsThemeModeLight.
   ///
@@ -4484,11 +4927,489 @@ abstract class AppLocalizations {
   /// **'That image can no longer be read (it may have been cleaned up)'**
   String get imageActionNoImage;
 
+  /// No description provided for @lanBrainGroupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN brain'**
+  String get lanBrainGroupTitle;
+
+  /// No description provided for @lanBrainGroupDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Discover and connect to a brain on another device (desktop) instead of the embedded one'**
+  String get lanBrainGroupDesc;
+
+  /// No description provided for @lanBrainScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan LAN for brains'**
+  String get lanBrainScan;
+
+  /// No description provided for @lanBrainScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning…'**
+  String get lanBrainScanning;
+
+  /// No description provided for @lanBrainNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found — make sure LAN discovery is enabled on the desktop app and both devices are on the same network'**
+  String get lanBrainNone;
+
+  /// No description provided for @lanBrainEmbeddedActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Currently using the embedded brain (this device)'**
+  String get lanBrainEmbeddedActive;
+
+  /// No description provided for @lanBrainCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Currently connected to LAN brain: {url}'**
+  String lanBrainCurrent(String url);
+
+  /// No description provided for @lanBrainSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected: {name} (verify, then paste credentials)'**
+  String lanBrainSelected(String name);
+
+  /// No description provided for @lanBrainProbing.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking whether this is a telencephalon…'**
+  String get lanBrainProbing;
+
+  /// No description provided for @lanBrainProbeOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed telencephalon: {name}'**
+  String lanBrainProbeOk(String name);
+
+  /// No description provided for @lanBrainProbeFail.
+  ///
+  /// In en, this message translates to:
+  /// **'Probe failed — unreachable, or not our telencephalon'**
+  String get lanBrainProbeFail;
+
+  /// No description provided for @lanBrainAdminToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin token'**
+  String get lanBrainAdminToken;
+
+  /// No description provided for @lanBrainAdminTokenPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy from the desktop app: Settings → Admin token'**
+  String get lanBrainAdminTokenPlaceholder;
+
+  /// No description provided for @lanBrainTokenHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write doors accept only the admin token; without it the connection opens no doors'**
+  String get lanBrainTokenHint;
+
+  /// No description provided for @lanBrainShadowKeyOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Shadow key (optional)'**
+  String get lanBrainShadowKeyOptional;
+
+  /// No description provided for @lanBrainShadowKeyPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin token alone is enough (read doors accept it too)'**
+  String get lanBrainShadowKeyPlaceholder;
+
+  /// No description provided for @lanBrainTokenRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the admin token first — empty credentials open no doors'**
+  String get lanBrainTokenRequired;
+
+  /// No description provided for @lanBrainConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to this brain'**
+  String get lanBrainConnect;
+
+  /// No description provided for @lanBrainConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected and effective immediately'**
+  String get lanBrainConnected;
+
+  /// No description provided for @lanBrainBackToEmbedded.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the embedded brain'**
+  String get lanBrainBackToEmbedded;
+
+  /// No description provided for @lanBrainCleartextWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Note: LAN direct connection is plain HTTP; credentials are visible on the network (encrypted access ships separately)'**
+  String get lanBrainCleartextWarning;
+
+  /// No description provided for @libraryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get libraryTitle;
+
+  /// No description provided for @libraryFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get libraryFilterAll;
+
+  /// No description provided for @libraryFilterImages.
+  ///
+  /// In en, this message translates to:
+  /// **'Images'**
+  String get libraryFilterImages;
+
+  /// No description provided for @libraryFilterVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos'**
+  String get libraryFilterVideos;
+
+  /// No description provided for @libraryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No archived artifacts yet. Images and videos generated in chat are archived here automatically.'**
+  String get libraryEmpty;
+
+  /// No description provided for @libraryLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the library: {error}'**
+  String libraryLoadFailed(String error);
+
+  /// No description provided for @libraryDownloadVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Download to device'**
+  String get libraryDownloadVideo;
+
   /// No description provided for @libraryPlayVideo.
   ///
   /// In en, this message translates to:
   /// **'Play video'**
   String get libraryPlayVideo;
+
+  /// No description provided for @libraryDownloadedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded to {path}'**
+  String libraryDownloadedTo(String path);
+
+  /// No description provided for @libraryDeleteBytesRemain.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted from the index, but the bytes remain: {error}'**
+  String libraryDeleteBytesRemain(String error);
+
+  /// No description provided for @libraryDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The index entry was not deleted'**
+  String get libraryDeleteFailed;
+
+  /// No description provided for @lobePrefrontal.
+  ///
+  /// In en, this message translates to:
+  /// **'Prefrontal Lobe'**
+  String get lobePrefrontal;
+
+  /// No description provided for @lobeTemporal.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporal Lobe'**
+  String get lobeTemporal;
+
+  /// No description provided for @lobeParietal.
+  ///
+  /// In en, this message translates to:
+  /// **'Parietal Lobe'**
+  String get lobeParietal;
+
+  /// No description provided for @lobeOccipital.
+  ///
+  /// In en, this message translates to:
+  /// **'Occipital Lobe'**
+  String get lobeOccipital;
+
+  /// No description provided for @lobeHippocampus.
+  ///
+  /// In en, this message translates to:
+  /// **'Hippocampus'**
+  String get lobeHippocampus;
+
+  /// No description provided for @lobeAmygdala.
+  ///
+  /// In en, this message translates to:
+  /// **'Amygdala'**
+  String get lobeAmygdala;
+
+  /// No description provided for @navTabMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get navTabMemory;
+
+  /// No description provided for @memoryTabLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get memoryTabLibrary;
+
+  /// No description provided for @memoryFactsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Ontology'**
+  String get memoryFactsTab;
+
+  /// No description provided for @memoryFactsSubGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Graph'**
+  String get memoryFactsSubGraph;
+
+  /// No description provided for @memoryFactsMine.
+  ///
+  /// In en, this message translates to:
+  /// **'My models'**
+  String get memoryFactsMine;
+
+  /// No description provided for @memoryFactsSchema.
+  ///
+  /// In en, this message translates to:
+  /// **'Ontology models'**
+  String get memoryFactsSchema;
+
+  /// No description provided for @memoryFactsSchemaEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No ontology models yet'**
+  String get memoryFactsSchemaEmpty;
+
+  /// No description provided for @memoryFactsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No ontology facts yet'**
+  String get memoryFactsEmpty;
+
+  /// No description provided for @memoryFactsUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot reach the ontology face'**
+  String get memoryFactsUnreadable;
+
+  /// No description provided for @memoryFactsSourceTaught.
+  ///
+  /// In en, this message translates to:
+  /// **'user-added'**
+  String get memoryFactsSourceTaught;
+
+  /// No description provided for @memoryFactsSourceImported.
+  ///
+  /// In en, this message translates to:
+  /// **'imported'**
+  String get memoryFactsSourceImported;
+
+  /// No description provided for @memoryFactsSourceBuiltin.
+  ///
+  /// In en, this message translates to:
+  /// **'built-in'**
+  String get memoryFactsSourceBuiltin;
+
+  /// No description provided for @memoryFactsKindClass.
+  ///
+  /// In en, this message translates to:
+  /// **'Class'**
+  String get memoryFactsKindClass;
+
+  /// No description provided for @memoryFactsKindRelation.
+  ///
+  /// In en, this message translates to:
+  /// **'Relation'**
+  String get memoryFactsKindRelation;
+
+  /// No description provided for @memoryFactsKindAttribute.
+  ///
+  /// In en, this message translates to:
+  /// **'Attribute'**
+  String get memoryFactsKindAttribute;
+
+  /// No description provided for @memoryTabGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Ontology Graph'**
+  String get memoryTabGraph;
+
+  /// No description provided for @memoryTabOntology.
+  ///
+  /// In en, this message translates to:
+  /// **'Ontology Memory'**
+  String get memoryTabOntology;
+
+  /// No description provided for @memoryTabExperience.
+  ///
+  /// In en, this message translates to:
+  /// **'Task Experience'**
+  String get memoryTabExperience;
+
+  /// No description provided for @memoryRowsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory rows'**
+  String get memoryRowsTitle;
+
+  /// No description provided for @memoryGraphCenterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Center node'**
+  String get memoryGraphCenterLabel;
+
+  /// No description provided for @memoryGraphNoCenter.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no \"shadow self\" node yet — the hippocampus graph has no node for the shadow itself.'**
+  String get memoryGraphNoCenter;
+
+  /// No description provided for @memoryGraphBackToSelf.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to shadow self'**
+  String get memoryGraphBackToSelf;
+
+  /// No description provided for @memoryGraphNodeList.
+  ///
+  /// In en, this message translates to:
+  /// **'Nodes (tap one to make it the center)'**
+  String get memoryGraphNodeList;
+
+  /// No description provided for @memoryGraphCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'{shownNodes} nodes on the canvas · {shownEdges} relations ({totalNodes} nodes in the graph)'**
+  String memoryGraphCounts(
+    Object shownNodes,
+    Object shownEdges,
+    Object totalNodes,
+  );
+
+  /// No description provided for @memoryGraphEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The graph has no nodes yet.'**
+  String get memoryGraphEmpty;
+
+  /// No description provided for @memoryGraphUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot read the ontology graph'**
+  String get memoryGraphUnreadable;
+
+  /// No description provided for @memoryGraphReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload'**
+  String get memoryGraphReload;
+
+  /// No description provided for @memoryExperienceSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Successful workflow experience'**
+  String get memoryExperienceSuccess;
+
+  /// No description provided for @memoryExperienceFailure.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed workflow experience'**
+  String get memoryExperienceFailure;
+
+  /// No description provided for @memoryExperienceEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing recorded here yet.'**
+  String get memoryExperienceEmpty;
+
+  /// No description provided for @memoryExperienceUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot read the execution traces'**
+  String get memoryExperienceUnreadable;
+
+  /// No description provided for @memoryExperienceUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more traces have no quality score — neither a success nor a failure.'**
+  String memoryExperienceUnknown(Object count);
+
+  /// No description provided for @memoryExperienceNoInput.
+  ///
+  /// In en, this message translates to:
+  /// **'(no input was recorded for this run)'**
+  String get memoryExperienceNoInput;
+
+  /// No description provided for @memoryExperienceMeta.
+  ///
+  /// In en, this message translates to:
+  /// **'source {source} · quality {score}'**
+  String memoryExperienceMeta(Object source, Object score);
+
+  /// No description provided for @capabilityTabModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Models'**
+  String get capabilityTabModels;
+
+  /// No description provided for @capabilityTabSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get capabilityTabSystem;
+
+  /// No description provided for @capabilitySectionDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Default models'**
+  String get capabilitySectionDefaults;
+
+  /// No description provided for @capabilitySectionResources.
+  ///
+  /// In en, this message translates to:
+  /// **'Models & resources'**
+  String get capabilitySectionResources;
+
+  /// No description provided for @capabilitySectionLobes.
+  ///
+  /// In en, this message translates to:
+  /// **'Lobes & memory'**
+  String get capabilitySectionLobes;
+
+  /// No description provided for @capabilityCardGlobalDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Global default models'**
+  String get capabilityCardGlobalDefaults;
+
+  /// No description provided for @capabilityCardAgentDefaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Per-agent default models'**
+  String get capabilityCardAgentDefaults;
+
+  /// No description provided for @capabilityCardDefaultsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Configured on the Agents page'**
+  String get capabilityCardDefaultsDesc;
 
   /// No description provided for @brainStartupStarting.
   ///
@@ -4543,42 +5464,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start brain'**
   String get brainStartupStart;
-
-  /// No description provided for @modelBenchmark.
-  ///
-  /// In en, this message translates to:
-  /// **'On-device model benchmark'**
-  String get modelBenchmark;
-
-  /// No description provided for @modelBenchmarkRun.
-  ///
-  /// In en, this message translates to:
-  /// **'Run benchmark'**
-  String get modelBenchmarkRun;
-
-  /// No description provided for @modelBenchmarkRunning.
-  ///
-  /// In en, this message translates to:
-  /// **'Benchmarking…'**
-  String get modelBenchmarkRunning;
-
-  /// No description provided for @modelBenchmarkNoModels.
-  ///
-  /// In en, this message translates to:
-  /// **'No model on this device to evaluate'**
-  String get modelBenchmarkNoModels;
-
-  /// No description provided for @modelBenchmarkUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'No usable MNN runtime on this device'**
-  String get modelBenchmarkUnavailable;
-
-  /// No description provided for @modelBenchmarkSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Profile saved to {path}'**
-  String modelBenchmarkSaved(Object path);
 }
 
 class _AppLocalizationsDelegate

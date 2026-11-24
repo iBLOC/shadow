@@ -383,7 +383,9 @@ export class WeatherClient {
     }
 
     if (!response.ok) {
-      let body = ''
+      // ⚠️ **初值没被用**（try 臂自己会赋值 ⇒ eslint 10 的
+      //   `no-useless-assignment`）⇒ ⇒ 那就让每条臂各自给出值。
+      let body: string
       try {
         body = await response.text()
       } catch (e) {

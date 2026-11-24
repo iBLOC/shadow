@@ -167,6 +167,16 @@ export const KNOWN_DEBT = [
   },
   {
     repo: 'shadow-desktop',
+    file: 'src/lib/ontologyClient.ts',
+    kind: 'R5',
+    // ⚠️ **这一条是本体面把 fetch 抽成 `send()` 时带进来的**（2026-11-18 那一刀）
+    //    ⇒ ⇒ 「错误响应体读不出来」⇒ ⇒ 只少了响应体那一段 ⇒ ⇒ **错误照样抛出**
+    //    ⇒ ⇒ 不是伪装成成功 ⇒ ⇒ 登记进来，别让它隐形。
+    why: '本体面把 fetch 抽成共用 `send()` 时带进来的：读**错误响应体**失败 ⇒ ⇒ 错误信息少一段 ⇒ ⇒ **错误照样抛出**（HTTP 状态码与文案都在）⇒ ⇒ 不是伪装成成功。',
+    when: '端脑的错误响应体约定稳定后（能保证非空）复核。',
+  },
+  {
+    repo: 'shadow-desktop',
     file: 'src/lib/httpInterceptor.ts',
     kind: 'R5',
     why: '响应体不是 JSON / 不是我们的错误格式 ⇒ ⇒ 当作「非 API 错误」⇒ ⇒ 后面照常按普通错误处理 ⇒ ⇒ 不是伪装成功。',

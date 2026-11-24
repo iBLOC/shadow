@@ -961,50 +961,58 @@ class _AddTaskDialogState extends State<_AddTaskDialog> {
     final l10n = AppLocalizations.of(context)!;
     return AlertDialog(
       title: Text(l10n.taskAdd),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: _titleController,
-            decoration: InputDecoration(
-              labelText: l10n.taskTitleField,
-              border: OutlineInputBorder(),
-            ),
-            autofocus: true,
-          ),
-          const SizedBox(height: 16),
-          DropdownButtonFormField<String>(
-            initialValue: _priority,
-            decoration: InputDecoration(
-              labelText: l10n.taskPriority,
-              border: OutlineInputBorder(),
-            ),
-            items: [
-              DropdownMenuItem(value: 'low', child: Text(l10n.priorityLow)),
-              DropdownMenuItem(
-                value: 'medium',
-                child: Text(l10n.priorityMedium),
+      // ⚠️ **内容必须可滚动** —— 标题框 `autofocus: true` ⇒ ⇒ 弹窗一开
+      // 键盘就顶上来 ⇒ ⇒ 可用高度被压到内容高度以下 ⇒ ⇒ 裸 `Column`
+      // 会 RenderFlex 溢出（真机实测：BOTTOM OVERFLOWED BY 112 PIXELS
+      // ⇒ ⇒ 优先级框被裁掉一半、「取消／添加」压在「截止时间」框上）。
+      // 同仓 `TaskEditDialog` 本来就包了 `SingleChildScrollView`
+      // ⇒ ⇒ **只漏了这一个** ⇒ ⇒ 这里补同款。
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _titleController,
+              decoration: InputDecoration(
+                labelText: l10n.taskTitleField,
+                border: OutlineInputBorder(),
               ),
-              DropdownMenuItem(value: 'high', child: Text(l10n.priorityHigh)),
-              DropdownMenuItem(
-                value: 'urgent',
-                child: Text(l10n.priorityUrgent),
-              ),
-            ],
-            onChanged: (value) {
-              if (value != null) setState(() => _priority = value);
-            },
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _dueTimeController,
-            decoration: InputDecoration(
-              labelText: l10n.taskDueTimeField,
-              border: OutlineInputBorder(),
-              helperText: l10n.taskDueTimeHint,
+              autofocus: true,
             ),
-          ),
-        ],
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              initialValue: _priority,
+              decoration: InputDecoration(
+                labelText: l10n.taskPriority,
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                DropdownMenuItem(value: 'low', child: Text(l10n.priorityLow)),
+                DropdownMenuItem(
+                  value: 'medium',
+                  child: Text(l10n.priorityMedium),
+                ),
+                DropdownMenuItem(value: 'high', child: Text(l10n.priorityHigh)),
+                DropdownMenuItem(
+                  value: 'urgent',
+                  child: Text(l10n.priorityUrgent),
+                ),
+              ],
+              onChanged: (value) {
+                if (value != null) setState(() => _priority = value);
+              },
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _dueTimeController,
+              decoration: InputDecoration(
+                labelText: l10n.taskDueTimeField,
+                border: OutlineInputBorder(),
+                helperText: l10n.taskDueTimeHint,
+              ),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(
