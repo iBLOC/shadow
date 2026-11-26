@@ -37,6 +37,8 @@
       "id": "chat",
       "group": "converse",
       "labelKey": "surface.chat",
+      "canonical": "/chat",
+      "form": { "desktop": "page", "mobile": "page" },
       "icon": "chat",
       "desktop": { "route": "/conversation", "nav": true, "alsoRoutes": ["/voice"] },
       "mobile": { "route": "/", "nav": true }
@@ -45,6 +47,8 @@
       "id": "conversations",
       "group": "converse",
       "labelKey": "surface.conversations",
+      "canonical": "/conversations",
+      "form": { "desktop": "embedded", "mobile": "page" },
       "icon": "history",
       "desktop": { "route": null, "nav": false },
       "mobile": { "route": "/conversations", "nav": false, "secondary": true }
@@ -53,6 +57,8 @@
       "id": "voice",
       "group": "converse",
       "labelKey": "surface.voice",
+      "canonical": "/voice",
+      "form": { "desktop": "page", "mobile": "page" },
       "icon": "mic",
       "desktop": { "route": "/voice", "nav": false, "mode": true, "_note": "2026-11-23：**独立语音页删了**（src/pages/VoicePage.tsx）—— 那一页**整个**挂在 companionModeStore 上 ⇒ ⇒ 走 WebRTC 的 /api/sessions/{id}/ws ⇒ ⇒ **端脑没有这条路由**（端脑只有 /api/sessions 与 /api/sessions/{id}/messages 那些请求-应答路由）⇒ ⇒ **死的** ⇒ ⇒ ⇒ 语音**能力**没删，删的是那个**另起一间的旧页面** ⇒ ⇒ `/voice` 现在**就是对话页的长对话态**（深链进来直接是长对话）⇒ ⇒ ⇒ 与移动端 2026-11-16 同款（那一刀删的是不记记忆的 VoiceConversationScreen）。⚠️ **端脑那条 WebRTC 路由还在**（/api/webrtc/{modality}/sessions/{id}/ws）⇒ ⇒ **ESP32 固件今天还在用它** ⇒ ⇒ **这一刀只拆客户端那一半** ⇒ ⇒ 端脑零改动。" },
       "mobile": { "route": "/voice", "nav": false, "mode": true }
@@ -61,6 +67,8 @@
       "id": "livestream",
       "group": "converse",
       "labelKey": "surface.livestream",
+      "canonical": "/livestream",
+      "form": { "desktop": "none", "mobile": "page" },
       "icon": "broadcast",
       "desktop": { "route": null, "nav": false },
       "mobile": {
@@ -74,6 +82,8 @@
       "id": "customer-service",
       "group": "converse",
       "labelKey": "surface.customerService",
+      "canonical": "/customer-service",
+      "form": { "desktop": "none", "mobile": "page" },
       "icon": "headset",
       "desktop": { "route": null, "nav": false },
       "mobile": {
@@ -87,6 +97,8 @@
       "id": "a2ui",
       "group": "converse",
       "labelKey": "surface.a2ui",
+      "canonical": null,
+      "form": { "desktop": "embedded", "mobile": "embedded" },
       "icon": "sparkles",
       "desktop": {
         "route": null,
@@ -107,6 +119,8 @@
       "id": "tasks",
       "group": "work",
       "labelKey": "surface.tasks",
+      "canonical": "/tasks",
+      "form": { "desktop": "page", "mobile": "page" },
       "icon": "board",
       "desktop": { "route": "/tasks", "aliases": ["/"], "nav": true },
       "mobile": { "route": "/tasks", "nav": true }
@@ -115,6 +129,8 @@
       "id": "ontology",
       "group": "capability",
       "labelKey": "surface.ontology",
+      "canonical": "/ontology",
+      "form": { "desktop": "page", "mobile": "page" },
       "icon": "psychology",
       "desktop": { "route": "/ontology", "nav": true },
       "mobile": { "route": "/ontology", "nav": false, "secondary": true }
@@ -123,6 +139,8 @@
       "id": "group",
       "group": "work",
       "labelKey": "surface.group",
+      "canonical": "/group",
+      "form": { "desktop": "page", "mobile": "none" },
       "icon": "users",
       "desktop": { "route": "/group", "nav": true },
       "mobile": { "route": null, "nav": false, "secondary": true, "_retired": "2026-11-03：移动端入口已下线 —— 端脑**没有** group 这个概念（`/api/group/*` 一律 404）⇒ ⇒ 客户端不再给一个必然失败的入口。代码留档在 shadow-mobile/lib/screens/group_screen.dart ＋ services/group_service.dart ⇒ ⇒ 要恢复 revert 即可。⚠️ 桌面端那面**不受影响**：GroupPage 是纯本地能力，不打服务端。" }
@@ -131,6 +149,8 @@
       "id": "document",
       "group": "work",
       "labelKey": "surface.document",
+      "canonical": "/document/:taskId",
+      "form": { "desktop": "page", "mobile": "none" },
       "icon": "file",
       "desktop": { "route": "/document/:taskId", "nav": false, "secondary": true },
       "mobile": { "route": null, "nav": false }
@@ -139,6 +159,8 @@
       "id": "previews",
       "group": "work",
       "labelKey": "surface.previews",
+      "canonical": "/previews",
+      "form": { "desktop": "page", "mobile": "none" },
       "icon": "eye",
       "desktop": { "route": "/previews", "nav": false, "secondary": true },
       "mobile": { "route": null, "nav": false }
@@ -148,6 +170,8 @@
       "id": "agents",
       "group": "capability",
       "labelKey": "surface.agents",
+      "canonical": "/agents",
+      "form": { "desktop": "embedded", "mobile": "page" },
       "icon": "robot",
       "desktop": { "route": null, "nav": false },
       "mobile": { "route": "/manage/agents", "nav": false }
@@ -156,6 +180,8 @@
       "id": "models",
       "group": "capability",
       "labelKey": "surface.models",
+      "canonical": "/models",
+      "form": { "desktop": "page", "mobile": "page" },
       "icon": "cube",
       "desktop": { "route": "/models", "nav": false },
       "mobile": { "route": "/manage/models", "nav": false }
@@ -164,6 +190,8 @@
       "id": "model-download",
       "group": "capability",
       "labelKey": "surface.modelDownload",
+      "canonical": "/models/download",
+      "form": { "desktop": "page", "mobile": "none" },
       "icon": "download",
       "desktop": { "route": "/models/download", "nav": false },
       "mobile": { "route": null, "nav": false }
@@ -172,6 +200,8 @@
       "id": "model-onboarding",
       "group": "capability",
       "labelKey": "surface.modelOnboarding",
+      "canonical": "/onboarding",
+      "form": { "desktop": "page", "mobile": "none" },
       "icon": "rocket",
       "desktop": { "route": "/onboarding", "nav": false },
       "mobile": { "route": null, "nav": false }
@@ -180,6 +210,8 @@
       "id": "model-settings",
       "group": "capability",
       "labelKey": "surface.modelSettings",
+      "canonical": null,
+      "form": { "desktop": "none", "mobile": "none" },
       "icon": "sliders",
       "desktop": { "route": null, "nav": false },
       "mobile": { "route": null, "nav": false }
@@ -188,6 +220,8 @@
       "id": "providers",
       "group": "capability",
       "labelKey": "surface.providers",
+      "canonical": "/providers",
+      "form": { "desktop": "page", "mobile": "page" },
       "icon": "plug",
       "desktop": { "route": "/providers", "nav": false },
       "mobile": { "route": "/manage/providers", "nav": false }
@@ -196,6 +230,8 @@
       "id": "mcp",
       "group": "capability",
       "labelKey": "surface.mcp",
+      "canonical": "/mcp",
+      "form": { "desktop": "page", "mobile": "page" },
       "icon": "wrench",
       "desktop": { "route": "/mcp", "nav": true },
       "mobile": { "route": "/manage/mcp", "nav": false }
@@ -204,6 +240,8 @@
       "id": "skills",
       "group": "capability",
       "labelKey": "surface.skills",
+      "canonical": "/skills",
+      "form": { "desktop": "page", "mobile": "page" },
       "icon": "sparkles",
       "desktop": { "route": "/skills", "nav": true },
       "mobile": { "route": "/manage/skills", "nav": false }
@@ -212,6 +250,8 @@
       "id": "memory",
       "group": "capability",
       "labelKey": "surface.memory",
+      "canonical": "/memory",
+      "form": { "desktop": "page", "mobile": "page" },
       "icon": "database",
       "desktop": { "route": "/memory", "nav": true },
       "mobile": { "route": "/manage/memory", "nav": false }
@@ -220,6 +260,8 @@
       "id": "resources",
       "group": "capability",
       "labelKey": "surface.resources",
+      "canonical": "/resources",
+      "form": { "desktop": "page", "mobile": "page" },
       "icon": "file",
       "desktop": { "route": "/resources", "nav": true },
       "mobile": {
@@ -233,6 +275,8 @@
       "id": "memory-graph",
       "group": "capability",
       "labelKey": "surface.memoryGraph",
+      "canonical": null,
+      "form": { "desktop": "none", "mobile": "embedded" },
       "icon": "database",
       "desktop": { "route": null, "nav": false, "_endSideExclusive": "本体图谱（以「影自己」为中心的关系图）目前**只有移动端**有 —— 它是「记忆」tab 的第二块" },
       "mobile": {
@@ -245,6 +289,8 @@
       "id": "workflow-experience",
       "group": "work",
       "labelKey": "surface.workflowExperience",
+      "canonical": null,
+      "form": { "desktop": "none", "mobile": "embedded" },
       "icon": "workflow",
       "desktop": { "route": null, "nav": false, "_endSideExclusive": "工作流经验（成功/失败）目前**只有移动端**有 —— 它是「记忆」tab 的第三块" },
       "mobile": {
@@ -257,6 +303,8 @@
       "id": "prompt-settings",
       "group": "capability",
       "labelKey": "surface.promptSettings",
+      "canonical": "/prompt-settings",
+      "form": { "desktop": "page", "mobile": "page" },
       "icon": "quote",
       "desktop": { "route": "/prompt-settings", "nav": true },
       "mobile": { "route": "/settings/prompt", "nav": false }
@@ -265,6 +313,8 @@
       "id": "flows",
       "group": "capability",
       "labelKey": "surface.flows",
+      "canonical": "/flows",
+      "form": { "desktop": "page", "mobile": "page" },
       "icon": "workflow",
       "desktop": { "route": "/flows", "nav": true },
       "mobile": { "route": "/flows", "nav": false }
@@ -273,6 +323,8 @@
       "id": "workflow-studio",
       "group": "capability",
       "labelKey": "surface.workflowStudio",
+      "canonical": "/workflow-studio",
+      "form": { "desktop": "page", "mobile": "none" },
       "icon": "git-branch",
       "desktop": { "route": "/workflow-studio", "nav": true },
       "mobile": { "route": null, "nav": false }
@@ -282,6 +334,8 @@
       "id": "computer-use",
       "group": "tools",
       "labelKey": "surface.computerUse",
+      "canonical": "/computer-use",
+      "form": { "desktop": "page", "mobile": "none" },
       "icon": "cursor",
       "desktop": { "route": "/computer-use", "nav": true },
       "mobile": { "route": null, "nav": false, "_endSideExclusive": "电脑操作是桌面端专属（桌面自动化），移动端不提供" }
@@ -290,6 +344,8 @@
       "id": "jdm-editor",
       "group": "tools",
       "labelKey": "surface.jdmEditor",
+      "canonical": "/jdm-editor",
+      "form": { "desktop": "page", "mobile": "none" },
       "icon": "code",
       "desktop": { "route": "/jdm-editor", "nav": true },
       "mobile": { "route": null, "nav": false, "_endSideExclusive": "规则编辑器是桌面端专属（需要宽屏与代码编辑）" }
@@ -298,6 +354,8 @@
       "id": "provisioning",
       "group": "tools",
       "labelKey": "surface.provisioning",
+      "canonical": null,
+      "form": { "desktop": "none", "mobile": "none" },
       "icon": "wifi",
       "desktop": { "route": null, "nav": false },
       "mobile": { "route": null, "nav": false, "_orphan": "页面存在但没有路由，也没有入口 —— 待接线", "_endSideExclusive": "ESP32 配网是设备端专属 —— 已拍板暂搁置" }
@@ -307,6 +365,8 @@
       "id": "discovery",
       "group": "ops",
       "labelKey": "surface.discovery",
+      "canonical": "/discovery",
+      "form": { "desktop": "page", "mobile": "page" },
       "icon": "radar",
       "desktop": { "route": "/discovery", "nav": false },
       "mobile": { "route": "/discovery", "nav": false, "_endSideExclusive": "设备发现在移动与设备端专属" }
@@ -315,6 +375,8 @@
       "id": "logs",
       "group": "ops",
       "labelKey": "surface.logs",
+      "canonical": "/logs",
+      "form": { "desktop": "page", "mobile": "page" },
       "icon": "scroll",
       "desktop": { "route": "/logs", "nav": true },
       "mobile": { "route": "/logs", "nav": false }
@@ -323,6 +385,8 @@
       "id": "trace",
       "group": "ops",
       "labelKey": "surface.trace",
+      "canonical": "/trace",
+      "form": { "desktop": "page", "mobile": "none" },
       "icon": "activity",
       "desktop": { "route": "/trace", "nav": true },
       "mobile": { "route": null, "nav": false, "_endSideExclusive": "追踪是开发者/运维面，桌面端专属" }
@@ -331,6 +395,8 @@
       "id": "telencephalon",
       "group": "ops",
       "labelKey": "surface.telencephalon",
+      "canonical": "/telencephalon",
+      "form": { "desktop": "page", "mobile": "page" },
       "icon": "brain",
       "desktop": { "route": "/cortex-status", "nav": true },
       "mobile": { "route": "/settings/encephalon", "nav": false }
@@ -339,6 +405,8 @@
       "id": "settings",
       "group": "ops",
       "labelKey": "surface.settings",
+      "canonical": "/settings",
+      "form": { "desktop": "page", "mobile": "page" },
       "icon": "settings",
       "desktop": { "route": "/settings", "nav": false },
       "mobile": { "route": "/settings", "nav": false, "_note": "2026-11-22：设置**不再是底 tab** ⇒ ⇒ 它的内容并进「能力」tab（能力页 ＝ 能力 ＋ 设置）⇒ ⇒ 路由留着，从能力页进" }
@@ -347,6 +415,8 @@
       "id": "identity",
       "group": "ops",
       "labelKey": "surface.identity",
+      "canonical": "/identity",
+      "form": { "desktop": "embedded", "mobile": "page" },
       "icon": "badge",
       "desktop": { "route": null, "nav": false, "secondary": true, "_embeddedIn": "设置 → 数据组里的 IdentityPanel 面板（无独立路由）" },
       "mobile": { "route": "/settings/identity", "nav": false, "secondary": true },
@@ -356,6 +426,8 @@
       "id": "setup",
       "group": "ops",
       "labelKey": "surface.setup",
+      "canonical": "/setup",
+      "form": { "desktop": "page", "mobile": "none" },
       "icon": "rocket",
       "desktop": { "route": "/setup", "nav": false },
       "mobile": { "route": null, "nav": false, "_orphan": "setup_wizard_screen.dart 存在但没有路由 —— 待接线" }

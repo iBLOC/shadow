@@ -207,6 +207,79 @@ function selfTest() {
     return v.errors.length === 1 && v.errors[0].includes('/alias');
   });
 
+  // ── C1（规范路径）／ C2（两端形态）──
+  add('C1：两端路由都等于 canonical ⇒ ⇒ 零提示', () => {
+    const surface = surfaceOf([
+      {
+        id: 'chat',
+        group: 'core',
+        canonical: '/chat',
+        form: { desktop: 'page', mobile: 'page' },
+        desktop: { route: '/chat' },
+        mobile: { route: '/chat' },
+      },
+    ]);
+    const v = judgeSurface(surface, new Set(['/chat']), new Set(['/chat']));
+    return v.errors.length === 0 && v.warnings.length === 0;
+  });
+
+  add('C1：路由 ≠ canonical ⇒ ⇒ 恰好 1 条提示且点名 canonical（迁移批次未完成）', () => {
+    const surface = surfaceOf([
+      {
+        id: 'chat',
+        group: 'core',
+        canonical: '/chat',
+        form: { desktop: 'page', mobile: 'page' },
+        // ⚠️ '/chat' 登记成别名 ⇒ ⇒ 它进「已登记」集合 ⇒ ⇒ 反向漂移那条
+        // 不会顺手多报一条 ⇒ ⇒ 这一格数到的**只有** C1 那一格。
+        desktop: { route: '/conversation', aliases: ['/chat'] },
+        mobile: { route: '/chat' },
+      },
+    ]);
+    const v = judgeSurface(surface, new Set(['/conversation', '/chat']), new Set(['/chat']));
+    return (
+      v.errors.length === 0 &&
+      v.warnings.length === 1 &&
+      v.warnings[0].includes('C1') &&
+      v.warnings[0].includes('/chat')
+    );
+  });
+
+  add('C2：两端 form 不一致 ⇒ ⇒ 恰好 1 条提示且点名能力 id', () => {
+    const surface = surfaceOf([
+      {
+        id: 'agents',
+        group: 'core',
+        canonical: '/agents',
+        form: { desktop: 'embedded', mobile: 'page' },
+        desktop: { route: null },
+        mobile: { route: '/agents' },
+      },
+    ]);
+    const v = judgeSurface(surface, new Set([]), new Set(['/agents']));
+    return (
+      v.errors.length === 0 &&
+      v.warnings.length === 1 &&
+      v.warnings[0].includes('C2') &&
+      v.warnings[0].includes('agents')
+    );
+  });
+
+  add('C2：端侧专属（有一端 form=none）⇒ ⇒ 不判、不提示', () => {
+    const surface = surfaceOf([
+      {
+        id: 'group',
+        group: 'core',
+        canonical: '/group',
+        form: { desktop: 'page', mobile: 'none' },
+        desktop: { route: '/group' },
+        mobile: { route: null },
+      },
+    ]);
+    const v = judgeSurface(surface, new Set(['/group']), new Set([]));
+    return v.errors.length === 0 && v.warnings.length === 0;
+  });
+
   add('桌面端路由抽取：无前导斜杠的子路由要补成 /xxx', () => {
     const out = extractDesktopRoutes('<Route path="chat" />\n<Route path="/settings" />');
     return out.size === 2 && out.has('/chat') && out.has('/settings');
@@ -371,6 +444,38 @@ function judgeSurface(surface, dRoutes, mRoutes) {
         errors.push(`能力 ${cap.id} 声明的移动端路由 "${m}" 在 shadow-mobile/lib/router/app_router.dart 里不存在`);
       }
     }
+
+    // ── C1：规范路径（canonical）────────────────────────────────
+    // 同一个能力在两端的路径必须**逐字相同** —— 这是「同一件事只有一个名字」
+    // 的机械保证。以前没有这一条 ⇒ ⇒ `/models` 与 `/manage/models`、
+    // `/cortex-status` 与 `/settings/encephalon` **天生长出来且永不变红**。
+    //
+    // ⚠️ 这一格现在是**提示位**：清单里写了 canonical 而两端还没迁过去
+    // ⇒ ⇒ 提示（迁移批次未完成）⇒ ⇒ 等批次做完（提示清零）再升为阻断。
+    if (cap.canonical) {
+      for (const end of ['desktop', 'mobile']) {
+        const r = cap[end]?.route;
+        if (r && r !== cap.canonical) {
+          warnings.push(
+            `C1 能力 ${cap.id} 的${end === 'desktop' ? '桌面端' : '移动端'}路由 "${r}" ≠ 规范路径 "${cap.canonical}"（迁移批次未完成）`,
+          );
+        }
+      }
+    }
+
+    // ── C2：两端形态（form）────────────────────────────────────
+    // 同一能力在两端必须**长成同一个东西**（page / embedded / none）。
+    // 以前没有这一条 ⇒ ⇒ 桌面端把「智能体」塞进设置、移动端给它独立页，
+    // 契约**看不见这件事** ⇒ ⇒ 于是它就一直这样。
+    //
+    // 有一端是 `none` ⇒ ⇒ 端侧专属（已裁定的分叉）⇒ ⇒ 不判。
+    const df = cap.form?.desktop;
+    const mf = cap.form?.mobile;
+    if (df && mf && df !== 'none' && mf !== 'none' && df !== mf) {
+      warnings.push(
+        `C2 能力 ${cap.id} 两端形态不一致：桌面端 "${df}" / 移动端 "${mf}"（迁移批次未完成）`,
+      );
+    }
   }
 
   // 容器路由（聚合多个能力的入口）与 legacy 重定向也算「已登记」
@@ -407,6 +512,16 @@ function judgeSurface(surface, dRoutes, mRoutes) {
 const surfaceVerdict = judgeSurface(surface, dRoutes, mRoutes);
 for (const e of surfaceVerdict.errors) errors.push(e);
 for (const w of surfaceVerdict.warnings) warnings.push(w);
+
+// C1/C2 的迁移欠账条数 —— **它就是这份设计的待办清单**（机器可读）。
+{
+  const c1 = surfaceVerdict.warnings.filter((w) => w.startsWith('C1 ')).length;
+  const c2 = surfaceVerdict.warnings.filter((w) => w.startsWith('C2 ')).length;
+  infos.push(
+    `规范路径迁移欠账：C1（路由≠canonical）${c1} 条 ＋ C2（两端形态不一致）${c2} 条` +
+      (c1 + c2 === 0 ? ' ⇒ ⇒ 已清零 ⇒ ⇒ 可以升为阻断' : ' ⇒ ⇒ 清零后这一格升为阻断'),
+  );
+}
 
 // ─────────────────────────────────────────────────────────────
 // 4. token ↔ 两端落地文件：既查数值，也查「生成物有没有漂移」
