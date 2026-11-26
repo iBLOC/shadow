@@ -1,0 +1,11 @@
+/* 官方 Next+Tailwind 配方（astryx core README）—— 桌面端已实为 Tailwind 4.3.5，
+   所以这一段就是桌面端将来要用的那份。 */
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import '@astryxdesign/core/reset.css';
+@import '@astryxdesign/core/astryx.css';
+@import '@astryxdesign/theme-neutral/theme.css';
+@import '@astryxdesign/core/tailwind-theme.css';
+@import 'tailwindcss/utilities.css' layer(utilities);

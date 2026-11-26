@@ -233,12 +233,19 @@ const re = /<Route\s+path="([^"]+)"/g;   // 扁平取字符串，不做父子拼
 
 | 批 | 内容 | 验证方式 | 风险 |
 |---|---|---|---|
-| **B0 尖峰** | 仓外隔离工程装 astryx ＋ 渲染一页（已做一半：依赖 41 s 装完，`@astryxdesign/core@0.7.17`） | 真跑 Vite build ＋ 浏览器渲染截图 | 零（仓外） |
+| **B0 尖峰** | **✅ 已做**（2026-11-26）：仓外隔离工程装 astryx ＋ 渲染一个「Shadow 外壳」原型 ⇒ 工程已入仓 `tools/astryx-spike/`（可复跑），截图 `captures/astryx-spike/b0-{dark,light}.png` | **已取**：构建 **EXIT=0**（4126 模块／CSS 347 KB／JS 833 KB gzip 265 KB）＋ **暗色渲染✔** ＋ **亮色渲染✔** ＋ **Tailwind v4 桥接✔**（混用的 `p-4 / bg-surface / border-border` 全部生效） | 零（仓外，桌面端源码零改动） |
 | **B1 主题层** | 引入三个 CSS ＋ `Theme` provider ＋ `data-astryx-theme`/`data-theme`；用 `defineTheme()` 把 Shadow 的 accent（反色）与 token 值覆盖进去；**`design-tokens.json` 改为由 astryx 主题反向投影** | 主题层单测 ＋ 亮/暗两态截图对撞 | 低 |
 | **B2 外壳** | 侧栏换成 `SideNav`（四段 ＋ 折叠 ＋ 窄屏 rail ＋ `resizable`）；`Layout` → `AppShell` | 侧栏高亮判据 ＋ 窄屏（`max-lg`）判据 | 中（高亮/折叠状态要重写） |
 | **B3 UI 原语** | 25 个 `components/ui/*.tsx` 逐个换成 astryx 组件（`Button`/`Card`/`Dialog`/`Select`/`Tabs`/`Badge`/`EmptyState`/`Toast`…） | 每换一批跑一次既有 vitest ＋ 视觉对撞 | 中（25 个文件，每个都有既有判据） |
 | **B4 对话页** | `ConversationPage` 用 `ChatLayout`/`ChatComposer`/`ChatMessage`/`ChatMessageBubble`/`ChatToolCalls` 重写外壳（**内部逻辑不动**） | 既有对话判据 ＋ 真机截图 | 中高（对话是主干，回归面最大） |
 | **B5 清债** | 351 处原始色阶 class、119 处硬编码 hex 收进 token；删死代码（`LocalEnginePanel`/`HfTokenSettings`） | 新闸「两端零原始色阶 class」 | 低（但工作量大） |
+
+**B0 的三条结论（别外推）**：
+1. **「主色是反色」是 astryx 的原生语义** —— 上游 `--color-accent: light-dark(#1b1b1b,#f1f1f1)` ⇒ ⇒ 暗色下是光、亮色下是影 ⇒ ⇒ 与我们的硬规则②**天然一致**，不需要额外实现；
+2. **不需要动构建管线** —— 预编译 CSS ＋ `@layer` 顺序（`reset` → `astryx-base` → `astryx-theme`），Tailwind 4 的 `@layer` 声明照抄官方配方；
+3. **中文不用额外处理** —— 上游字体是 Figtree，浏览器回落系统字体栈后中文正常。
+
+**B0 没有证明的**（不许外推）：❌ 桌面端源码零改动 ⇒ ⇒ 不许说「桌面端已经用上 astryx」；❌ 移动端那一侧还没验；⚠️ `ChatToolCalls` 默认只显示**当前在跑**的那条 ⇒ ⇒ B4 要核对既有 `ToolCallMessageCard` 的完成态语义；⚠️ JS 833 KB（gzip 265 KB）桌面端可接受，但**移动端不可能照搬**（那是 React 产物）。
 
 **不做**：不引入 `@astryxdesign/build`（StyleX 源码构建路径）⇒ 保持预编译 CSS 路线，构建管线零改动。
 
