@@ -1,48 +1,47 @@
-// 顶叶 Workflow Studio — 工作流编排画布 (R-12/R-13 v1)。
+// 顶叶 Workflow Studio — 工作流编排画布。
 //
-// 用户目标：以自然语言或可视化方式编排"低级判别工作流"——
-// source(采集/传感器) → transform(变换) → agent(脑叶/外部agent)
-// → sink(存储/通知)。本页产出符合 parietal workflow-schema 的
-// JSON 描述符，可直接被 iBLOC/parietal 的 workflow-runtime 执行。
+// ⚠️ **canonical 是端脑**（2026-11-27 这一刀）：节点种类与参数**由端脑导出**
+//   （GET /api/flows/schema）⇒ ⇒ 客户端**不许**另抄一份 kind 清单。
+//
+//   ⚠️ **以前这页抄错了**（这一刀撞出来的事实）：它抄的是 **parietal 那一族**
+//   （source／transform／agent／sink／rule）⇒ ⇒ 那是 2026-09-25
+//   「workflow schema 迁往 telencephalon」那一次搬家**之前**的东西
+//   ⇒ ⇒ 与服务端那 16 种**零重叠**⇒ ⇒ **用户画的图服务端根本不认**
+//   ⇒ ⇒ 而且它只存 localStorage ⇒ ⇒ **从不调 /api/flows**
+//   ⇒ ⇒ 作者面那一格**是空的**（服务端那 15 种能跑的节点，用户一个也画不出来）。
 //
 // 设计哲学（与拒 qiankun 同源）：
 // - 零第三方画布依赖（不用 reactflow/dagre，~150KB）——自研
 //   pointer-event 拖拽 + SVG 连线，v1 够用且完全可控。
-// - 持久化走 localStorage（同名覆盖），导出/导入走 JSON 文本，
-//   与 parietal workflow-schema 保持字段一一对应。
-//
-// 节点四种 (对齐 workflow-schema::Node)：
-//   source    采集源（diencephalon sensor / 麦克风 / 相机）
-//   transform 变换（过滤/聚合，v1 为 JSON op 透传）
-//   agent     脑叶或外部 agent（颞叶=音频 / 枕叶=视觉 / A2A 天工等）
-//   sink      输出（feishu_card / diencephalon:archive_clip / 通知）
-//
-// 连线规则：单向 source→…→sink；环会在导出前被客户端 DFS 拦下
-// （与 parietal workflow-schema::validate 的三色 DFS 同规则）。
+// - **真相源只有一处**：kind 与参数从端脑读 ⇒ ⇒ 端脑加一种节点，这里自动多一个按钮。
+// - localStorage 只当**草稿缓存**（离线也能改）⇒ ⇒ 真图存在端脑（POST /api/flows）。
+// - 连线规则：单向；环会在存之前被客户端 DFS 拦下。
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowRight, Save, Trash2, Upload, Zap } from 'lucide-react'
+import { ArrowRight, Play, Save, Trash2, Upload, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
-
-type NodeKind = 'source' | 'transform' | 'agent' | 'sink' | 'rule'
+import {
+  telencephalonClient,
+  type FlowDefinition,
+  type FlowKindSpec,
+  type FlowSchema,
+} from '@/lib/telencephalonClient'
 
 interface EditorNode {
   id: string
-  kind: NodeKind
+  /** **canonical 的 kind 名**（端脑给的，逐字照抄）。 */
+  kind: string
   x: number
   y: number
-  /** kind-specific fields:
-   *  source: source, filter[]
-   *  agent: lobe, prompt
-   *  sink: sink, channel
-   *  transform: op (JSON string, v1 透传)
-   *  rule: variable, rules (紧凑比较列表字符串, 如 "gt:25,lt:20") */
-  config: Record<string, string>
+  /** 这个 kind 的配置（**住在节点的 type 那一格**）。 */
+  params: Record<string, unknown>
+  /** 节点级参数（timeout_ms／retry）—— **住在 FlowNode.params 那一格**。 */
+  policy: Record<string, unknown>
 }
 
 interface EditorEdge {
@@ -53,20 +52,155 @@ interface EditorEdge {
 const NODE_W = 176
 const NODE_H = 64
 
-const KIND_COLORS: Record<NodeKind, string> = {
-  source: 'border-blue-500/60 bg-blue-500/10',
-  transform: 'border-amber-500/60 bg-amber-500/10',
-  agent: 'border-violet-500/60 bg-violet-500/10',
-  sink: 'border-green-500/60 bg-green-500/10',
-  rule: 'border-rose-500/60 bg-rose-500/10',
+/** 节点卡片的颜色 —— 按 kind 名散列（**不按一份硬编码表** ⇒ ⇒ 端脑加一种节点也有颜色）。 */
+const KIND_PALETTE = [
+  'border-blue-500/60 bg-blue-500/10',
+  'border-amber-500/60 bg-amber-500/10',
+  'border-violet-500/60 bg-violet-500/10',
+  'border-green-500/60 bg-green-500/10',
+  'border-rose-500/60 bg-rose-500/10',
+  'border-cyan-500/60 bg-cyan-500/10',
+]
+
+function kindColor(kind: string): string {
+  let h = 0
+  for (let i = 0; i < kind.length; i++) h = (h * 31 + kind.charCodeAt(i)) >>> 0
+  return KIND_PALETTE[h % KIND_PALETTE.length]
 }
 
-const KIND_LABELS: Record<NodeKind, string> = {
-  source: 'Source',
-  transform: 'Transform',
-  agent: 'Agent',
-  sink: 'Sink',
-  rule: 'Rule (zen)',
+/** 一枚 flow id（uuid v4 形状）。 */
+function newFlowId(): string {
+  const c = globalThis.crypto
+  if (c && typeof c.randomUUID === 'function') return c.randomUUID()
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => {
+    const r = Math.floor(Math.random() * 16)
+    const v = ch === 'x' ? r : (r & 0x3) | 0x8
+    return v.toString(16)
+  })
+}
+
+/** 一种节点**新建时**的默认配置（照着端脑给的目录填）。 */
+function defaultParams(spec: FlowKindSpec): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const p of spec.params) {
+    if (p.default !== undefined) {
+      out[p.name] = p.default
+      continue
+    }
+    switch (p.ty) {
+      case 'number':
+        out[p.name] = 0
+        break
+      case 'bool':
+        out[p.name] = false
+        break
+      case 'list':
+        out[p.name] = []
+        break
+      case 'json':
+        out[p.name] = {}
+        break
+      case 'enum':
+        out[p.name] = p.values?.[0] ?? ''
+        break
+      default:
+        out[p.name] = ''
+    }
+  }
+  return out
+}
+
+/** 画成一行文本（json／list 那两族用）。 */
+function asText(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (value === undefined || value === null) return ''
+  if (typeof value === 'object') return JSON.stringify(value, null, 2)
+  return String(value)
+}
+
+/** 一行文本 ⇒ 该类型的值（**能解析就解析，解析不了就原样留着** ⇒ ⇒ 服务端去报错）。 */
+function fromText(ty: string, text: string): unknown {
+  if (ty === 'number') {
+    const n = Number(text)
+    return Number.isFinite(n) ? n : text
+  }
+  if (ty === 'json' || ty === 'list') {
+    try {
+      return JSON.parse(text)
+    } catch {
+      return text
+    }
+  }
+  return text
+}
+
+/** 画布 ⇒ **服务端形状**的 flow 定义。 */
+function buildFlowDefinition(
+  id: string,
+  name: string,
+  schema: FlowSchema,
+  nodes: EditorNode[],
+  edges: EditorEdge[],
+): FlowDefinition {
+  return {
+    id,
+    name,
+    version: '0.1.0',
+    schema_version: schema.schema_version,
+    description: null,
+    inputs: [],
+    outputs: [],
+    variables: [],
+    nodes: nodes.map((n) => ({
+      id: n.id,
+      type: { type: n.kind, ...n.params },
+      title: null,
+      description: null,
+      position: { x: n.x, y: n.y },
+      params: n.policy,
+      outputs: [],
+    })),
+    edges: edges.map((e) => ({
+      from: e.from,
+      to: e.to,
+      when: null,
+      branch: null,
+      to_port: null,
+    })),
+    metadata: { tags: [], created_by: null, provenance: null },
+  }
+}
+
+/** **服务端形状**的 flow 定义 ⇒ 画布（导入用）。 */
+function parseFlowDefinition(raw: unknown): { nodes: EditorNode[]; edges: EditorEdge[] } {
+  const def = (raw ?? {}) as { nodes?: unknown[]; edges?: unknown[] }
+  const nodes: EditorNode[] = (def.nodes ?? []).map((item, i) => {
+    const n = (item ?? {}) as {
+      id?: string
+      type?: Record<string, unknown>
+      params?: Record<string, unknown>
+      position?: { x?: number; y?: number }
+    }
+    const type = n.type ?? {}
+    const kind = typeof type.type === 'string' ? type.type : 'unknown'
+    const params: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(type)) {
+      if (k !== 'type') params[k] = v
+    }
+    return {
+      id: n.id ?? 'n' + i,
+      kind,
+      x: n.position?.x ?? 60 + (i % 4) * 220,
+      y: n.position?.y ?? 60 + Math.floor(i / 4) * 140,
+      params,
+      policy: n.params ?? {},
+    }
+  })
+  const edges: EditorEdge[] = (def.edges ?? []).map((item) => {
+    const e = (item ?? {}) as { from?: string; to?: string }
+    return { from: e.from ?? '', to: e.to ?? '' }
+  })
+  return { nodes, edges }
 }
 
 function detectCycle(nodes: string[], edges: EditorEdge[]): boolean {
@@ -83,7 +217,7 @@ function detectCycle(nodes: string[], edges: EditorEdge[]): boolean {
       return
     }
     grey.add(n)
-    for (const c of adj.get(n) ?? []) visit(c)
+    adj.get(n)?.forEach((to) => visit(to))
     grey.delete(n)
     black.add(n)
   }
@@ -110,27 +244,88 @@ export function WorkflowStudioPage() {
   const canvasRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<{ id: string; dx: number; dy: number } | null>(null)
 
-  // --- localStorage 持久化 ---
-  const storageKey = `shadow.workflow.${name}`
+  // ── canonical：节点目录（端脑给的） ──────────────────────────────────
+  const [schema, setSchema] = useState<FlowSchema | null>(null)
+  const [schemaError, setSchemaError] = useState<string | null>(null)
+  const [droppedKinds, setDroppedKinds] = useState<string[]>([])
+  // ⚠️ **「端脑已退役」单独一格**（2026-11-27 第四刀）—— 它与「端脑不认」
+  //   是**两件不同的事** ⇒ ⇒ 提示也不许混成一句。
+  const [retiredKinds, setRetiredKinds] = useState<string[]>([])
+
+  const loadSchema = useCallback(async () => {
+    setSchemaError(null)
+    try {
+      setSchema(await telencephalonClient.getFlowSchema())
+    } catch (e) {
+      // ⚠️ **读不到 ≠ 没有** ⇒ ⇒ 不许回落成一份硬编码清单
+      //   （回落 = 客户端又抄了一份 kind 清单 ⇒ ⇒ 真相源裂成两半）。
+      setSchema(null)
+      setSchemaError(
+        t('workflowStudio.schemaLoadFailed') + ' ' + (e instanceof Error ? e.message : String(e)),
+      )
+    }
+  }, [t])
+
   useEffect(() => {
+    void loadSchema()
+  }, [loadSchema])
+
+  // ── 草稿缓存（localStorage） ───────────────────────────────────────
+  const storageKey = 'shadow.workflow.' + name
+  const draftLoaded = useRef<string | null>(null)
+
+  useEffect(() => {
+    // ⚠️ **等目录到位再开草稿** ⇒ ⇒ 否则分不清哪些 kind 端脑还认
+    //   （老草稿里可能有 parietal 那一族 ⇒ ⇒ 服务端不认）。
+    if (!schema) return
+    if (draftLoaded.current === storageKey) return
+    draftLoaded.current = storageKey
     try {
       const raw = localStorage.getItem(storageKey)
       if (raw) {
         const data = JSON.parse(raw)
-        setNodes(data.nodes ?? [])
-        setEdges(data.edges ?? [])
+        // ⚠️ **两族分开**（2026-11-27 第四刀）：
+        //   · 「端脑不认」＝ 目录里**压根没有**这一种（老画布抄的那一族）；
+        //   · 「端脑已退役」＝ 目录里**有**，但 available 为假（端脑**有意**
+        //     不提供它 ⇒ ⇒ 画出来必定编不出来）。
+        //   ⇒ ⇒ 两者都丢，但**说法必须不一样**（否则用户以为是自己写错了图）。
+        const known = new Set(schema.kinds.map((k) => k.kind))
+        const retired = new Set(
+          schema.kinds.filter((k) => k.available === false).map((k) => k.kind),
+        )
+        const loaded: EditorNode[] = (data.nodes ?? []).map(
+          (n: EditorNode, i: number) => ({
+            id: n.id ?? 'n' + i,
+            kind: n.kind,
+            x: n.x ?? 60 + (i % 4) * 220,
+            y: n.y ?? 60 + Math.floor(i / 4) * 140,
+            params: n.params ?? {},
+            policy: n.policy ?? {},
+          }),
+        )
+        const kept = loaded.filter((n) => known.has(n.kind) && !retired.has(n.kind))
+        const unknown = loaded.filter((n) => !known.has(n.kind)).map((n) => n.kind)
+        const gone = loaded
+          .filter((n) => known.has(n.kind) && retired.has(n.kind))
+          .map((n) => n.kind)
+        setNodes(kept)
+        setEdges(
+          ((data.edges ?? []) as EditorEdge[]).filter(
+            (e) => kept.some((n) => n.id === e.from) && kept.some((n) => n.id === e.to),
+          ),
+        )
+        // ⚠️ **丢掉的要说出来** —— 不许悄悄丢。
+        if (unknown.length > 0) setDroppedKinds([...new Set(unknown)])
+        if (gone.length > 0) setRetiredKinds([...new Set(gone)])
       }
       setStorageError(null)
     } catch (e) {
-      // ⚠️ **读不到 ≠ 没有** —— 以前这里 `catch { /* 无存档 — 空画布。 */ }`
-      // ⇒ ⇒ 存档读失败（隐私模式 / 配额 / 坏 JSON）被说成「没有存档」。
-      // ⇒ ⇒ 现在说「读不到」＋原因（原文）。
       setStorageError(
         t('workflowStudio.loadFailed') + ' ' + (e instanceof Error ? e.message : String(e)),
       )
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name])
+  }, [name, schema])
 
   const persist = useCallback(
     (n: EditorNode[], e: EditorEdge[]) => {
@@ -138,9 +333,8 @@ export function WorkflowStudioPage() {
         localStorage.setItem(storageKey, JSON.stringify({ nodes: n, edges: e }))
         setStorageError(null)
       } catch (e) {
-        // ⚠️ **写不进 ≠ 写进了** —— 以前这里 `catch { /* 配额满等 — 静默。 */ }`
-        // ⇒ ⇒ 配额满时用户以为改动存下来了（刷新就没了）。
-        // ⇒ ⇒ 现在说「保存失败」＋原因（原文）。
+        // ⚠️ **写不进 ≠ 写进了** —— 以前这里是空 catch ⇒ ⇒ 配额满时用户
+        // 以为改动存下来了（刷新就没了）⇒ ⇒ 现在说「保存失败」＋原因（原文）。
         setStorageError(
           t('workflowStudio.saveFailed') + ' ' + (e instanceof Error ? e.message : String(e)),
         )
@@ -158,25 +352,17 @@ export function WorkflowStudioPage() {
     [persist],
   )
 
-  // --- 节点操作 ---
+  // ── 节点操作 ───────────────────────────────────────────────────────
   const addNode = useCallback(
-    (kind: NodeKind) => {
-      const id = `${kind}-${Math.random().toString(36).slice(2, 6)}`
+    (spec: FlowKindSpec) => {
+      const id = spec.kind + '-' + Math.random().toString(36).slice(2, 6)
       const node: EditorNode = {
         id,
-        kind,
+        kind: spec.kind,
         x: 80 + Math.random() * 320,
         y: 80 + Math.random() * 200,
-        config:
-          kind === 'source'
-            ? { source: 'home-mic', filter: '' }
-            : kind === 'agent'
-              ? { lobe: 'temporal', prompt: '' }
-              : kind === 'sink'
-                ? { sink: 'feishu_card', channel: '' }
-                : kind === 'rule'
-                  ? { variable: 'value', rules: 'gt:25,lt:20' }
-                  : { op: '{}' },
+        params: defaultParams(spec),
+        policy: {},
       }
       updateAll([...nodes, node], edges)
       setSelected(id)
@@ -196,11 +382,11 @@ export function WorkflowStudioPage() {
     [nodes, edges, updateAll, connectFrom],
   )
 
-  const updateConfig = useCallback(
-    (id: string, key: string, value: string) => {
+  const updateParam = useCallback(
+    (id: string, paramName: string, value: unknown) => {
       updateAll(
         nodes.map((n) =>
-          n.id === id ? { ...n, config: { ...n.config, [key]: value } } : n,
+          n.id === id ? { ...n, params: { ...n.params, [paramName]: value } } : n,
         ),
         edges,
       )
@@ -208,7 +394,19 @@ export function WorkflowStudioPage() {
     [nodes, edges, updateAll],
   )
 
-  // --- 拖拽 ---
+  const updatePolicy = useCallback(
+    (id: string, paramName: string, value: unknown) => {
+      updateAll(
+        nodes.map((n) =>
+          n.id === id ? { ...n, policy: { ...n.policy, [paramName]: value } } : n,
+        ),
+        edges,
+      )
+    },
+    [nodes, edges, updateAll],
+  )
+
+  // ── 拖拽 ───────────────────────────────────────────────────────────
   const onNodePointerDown = (e: React.PointerEvent, id: string) => {
     const node = nodes.find((n) => n.id === id)
     if (!node || !canvasRef.current) return
@@ -228,9 +426,7 @@ export function WorkflowStudioPage() {
     const rect = canvasRef.current.getBoundingClientRect()
     const x = Math.max(0, e.clientX - rect.left - drag.dx)
     const y = Math.max(0, e.clientY - rect.top - drag.dy)
-    setNodes((prev) =>
-      prev.map((n) => (n.id === drag.id ? { ...n, x, y } : n)),
-    )
+    setNodes((prev) => prev.map((n) => (n.id === drag.id ? { ...n, x, y } : n)))
   }
 
   const onCanvasPointerUp = useCallback(() => {
@@ -240,7 +436,7 @@ export function WorkflowStudioPage() {
     }
   }, [nodes, edges, persist])
 
-  // --- 连线 ---
+  // ── 连线 ───────────────────────────────────────────────────────────
   const toggleConnect = useCallback(
     (id: string) => {
       if (!connectFrom) {
@@ -251,71 +447,111 @@ export function WorkflowStudioPage() {
         setConnectFrom(null)
         return
       }
-      // 自环 / 重复边拒绝。
-      if (
-        connectFrom === id ||
-        edges.some((e) => e.from === connectFrom && e.to === id)
-      ) {
+      if (edges.some((e) => e.from === connectFrom && e.to === id)) {
         setConnectFrom(null)
         return
       }
-      updateAll([...nodes, ...[]], [...edges, { from: connectFrom, to: id }])
+      updateAll(nodes, [...edges, { from: connectFrom, to: id }])
       setConnectFrom(null)
     },
     [connectFrom, edges, nodes, updateAll],
   )
 
-  // --- 校验 + 导出 ---
   const cyclic = useMemo(
     () => detectCycle(nodes.map((n) => n.id), edges),
     [nodes, edges],
   )
 
+  // ── 存到端脑 / 跑一次 ─────────────────────────────────────────────
+  // ⚠️ **id 只生成一次**（一次草稿＝一张图 ⇒ ⇒ 重画不动它的身份）。
+  const [flowId] = useState<string>(() => newFlowId())
+  const [busy, setBusy] = useState(false)
+  const [runResult, setRunResult] = useState<string | null>(null)
+
+  /** 存到端脑 —— **真的 POST /api/flows**（作者面不许只存 localStorage）。 */
+  const saveToBrain = useCallback(async (): Promise<boolean> => {
+    if (!schema) {
+      setError(t('workflowStudio.needSchema'))
+      return false
+    }
+    if (cyclic) {
+      setError(t('workflowStudio.errorCycle'))
+      return false
+    }
+    setError('')
+    try {
+      const def = buildFlowDefinition(flowId, name, schema, nodes, edges)
+      await telencephalonClient.createFlow(def)
+      setOkMsg(t('workflowStudio.savedToBrain'))
+      return true
+    } catch (e) {
+      setOkMsg('')
+      setError(
+        t('workflowStudio.saveToBrainFailed') + ' ' + (e instanceof Error ? e.message : String(e)),
+      )
+      return false
+    }
+  }, [schema, cyclic, flowId, name, nodes, edges, t])
+
+  const save = useCallback(async () => {
+    setBusy(true)
+    try {
+      await saveToBrain()
+    } finally {
+      setBusy(false)
+    }
+  }, [saveToBrain])
+
+  const run = useCallback(async () => {
+    setBusy(true)
+    setRunResult(null)
+    try {
+      // ⚠️ **跑的就是画布上这张图** ⇒ ⇒ 先存再跑（不存就跑 = 跑的是上一张）。
+      const saved = await saveToBrain()
+      if (!saved) return
+      const r = await telencephalonClient.runFlow(flowId, {})
+      if (r.status === 'paused') {
+        setRunResult(r.requestedInput?.message ?? t('workflowStudio.paused'))
+      } else if (r.status === 'cancelled') {
+        setRunResult(t('workflowStudio.cancelled'))
+      } else {
+        setRunResult(JSON.stringify(r.outputs, null, 2))
+      }
+    } catch (e) {
+      setRunResult(
+        t('workflowStudio.runFailed') + ' ' + (e instanceof Error ? e.message : String(e)),
+      )
+    } finally {
+      setBusy(false)
+    }
+  }, [saveToBrain, flowId, t])
+
+  // ── 导出 / 导入（服务端形状） ──────────────────────────────────────
   const exportJson = useCallback(() => {
+    if (!schema) {
+      setError(t('workflowStudio.needSchema'))
+      return
+    }
     if (cyclic) {
       setError(t('workflowStudio.errorCycle'))
       return
     }
-    const descriptor = {
-      name,
-      version: 1,
-      nodes: nodes.map((n) => ({ id: n.id, kind: n.kind, ...n.config })),
-      edges: edges.map((e) => ({ from: e.from, to: e.to })),
-    }
-    const blob = new Blob([JSON.stringify(descriptor, null, 2)], {
-      type: 'application/json',
-    })
+    const def = buildFlowDefinition(flowId, name, schema, nodes, edges)
+    const blob = new Blob([JSON.stringify(def, null, 2)], { type: 'application/json' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `${name}.workflow.json`
+    a.download = name + '.workflow.json'
     a.click()
     URL.revokeObjectURL(a.href)
-    setOkMsg(t('workflowStudio.exported', { file: `${name}.workflow.json` }))
-  }, [name, nodes, edges, cyclic, t])
+    setOkMsg(t('workflowStudio.exported', { file: name + '.workflow.json' }))
+  }, [schema, cyclic, flowId, name, nodes, edges, t])
 
   const importJson = useCallback(
     (text: string) => {
       try {
-        const data = JSON.parse(text)
-        const importedNodes: EditorNode[] = (data.nodes ?? []).map(
-          (n: { id: string; kind: NodeKind; [k: string]: unknown }, i: number) => ({
-            id: n.id,
-            kind: n.kind,
-            x: 60 + (i % 4) * 220,
-            y: 60 + Math.floor(i / 4) * 140,
-            config: Object.fromEntries(
-              Object.entries(n).filter(
-                ([k]) => !['id', 'kind'].includes(k),
-              ),
-            ) as Record<string, string>,
-          }),
-        )
-        const importedEdges: EditorEdge[] = (data.edges ?? []).map((e: { from: string; to: string }) => ({
-          from: e.from,
-          to: e.to,
-        }))
-        updateAll(importedNodes, importedEdges)
-        setOkMsg(t('workflowStudio.imported', { count: importedNodes.length }))
+        const parsed = parseFlowDefinition(JSON.parse(text))
+        updateAll(parsed.nodes, parsed.edges)
+        setOkMsg(t('workflowStudio.imported', { count: parsed.nodes.length }))
       } catch (e) {
         setError(String(e))
       }
@@ -324,6 +560,7 @@ export function WorkflowStudioPage() {
   )
 
   const selectedNode = nodes.find((n) => n.id === selected) ?? null
+  const selectedSpec = schema?.kinds.find((k) => k.kind === selectedNode?.kind) ?? null
 
   return (
     <div className="flex h-full flex-col gap-3 p-2">
@@ -337,31 +574,54 @@ export function WorkflowStudioPage() {
             placeholder={t('workflowStudio.namePlaceholder')}
             data-testid="workflow-name"
           />
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => addNode('source')}>
-            <Zap className="h-3.5 w-3.5" />{t('workflowStudio.addNodeSource')}
-          </Button>
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => addNode('transform')}>
-            {t('workflowStudio.addNodeTransform')}
-          </Button>
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => addNode('agent')}>
-            {t('workflowStudio.addNodeAgent')}
-          </Button>
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => addNode('rule')}>
-            {t('workflowStudio.addNodeRule')}
-          </Button>
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => addNode('sink')}>
-            {t('workflowStudio.addNodeSink')}
-          </Button>
+          {/* ⚠️ **只画「可达」的**（2026-11-27 第四刀）—— 端脑把退役的 kind
+              仍留在目录里（老图仍要能反序列化）⇒ ⇒ 那一格 available 为假
+              ⇒ ⇒ 画出来必定编不出来 ⇒ ⇒ 不给按钮。
+              ⚠️ 「缺这一格」当作可达（老端脑没这一格 ⇒ ⇒ 不能因为服务端
+              没升级就把整块画布清空）。 */}
+          {schema?.kinds.filter((k) => k.available !== false).map((k) => (
+            <Button
+              key={k.kind}
+              variant="outline"
+              size="sm"
+              className="gap-1.5 font-mono"
+              onClick={() => addNode(k)}
+              data-testid={'workflow-add-' + k.kind}
+            >
+              <Zap className="h-3.5 w-3.5" />+ {k.kind}
+            </Button>
+          ))}
           <span className="flex-1" />
           <Button
             variant="secondary"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => void save()}
+            disabled={busy || !schema || nodes.length === 0}
+            data-testid="workflow-save"
+          >
+            <Save className="h-3.5 w-3.5" />
+            {t('workflowStudio.saveToBrain')}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => void run()}
+            disabled={busy || !schema || nodes.length === 0}
+            data-testid="workflow-run"
+          >
+            <Play className="h-3.5 w-3.5" />
+            {busy ? t('workflowStudio.busy') : t('workflowStudio.run')}
+          </Button>
+          <Button
+            variant="outline"
             size="sm"
             className="gap-1.5"
             onClick={exportJson}
             disabled={nodes.length === 0 || cyclic}
             data-testid="workflow-export"
           >
-            <Save className="h-3.5 w-3.5" />
             {t('workflowStudio.export')}
           </Button>
           <label>
@@ -388,19 +648,49 @@ export function WorkflowStudioPage() {
         </CardContent>
       </Card>
 
+      {schemaError && (
+        <p className="text-xs text-destructive" role="alert" data-testid="workflow-schema-error">
+          {schemaError}
+          <button
+            className="ml-2 underline"
+            onClick={() => void loadSchema()}
+            data-testid="workflow-schema-retry"
+          >
+            {t('workflowStudio.retry')}
+          </button>
+        </p>
+      )}
+      {droppedKinds.length > 0 && (
+        <p className="text-xs text-destructive" data-testid="workflow-dropped-kinds">
+          {t('workflowStudio.droppedKinds', { kinds: droppedKinds.join(', ') })}
+        </p>
+      )}
+      {retiredKinds.length > 0 && (
+        <p className="text-xs text-destructive" data-testid="workflow-retired-kinds">
+          {t('workflowStudio.retiredKinds', { kinds: retiredKinds.join(', ') })}
+        </p>
+      )}
       {error && (
-        <p className="text-xs text-destructive" role="alert">{error}</p>
+        <p className="text-xs text-destructive" role="alert">
+          {error}
+        </p>
       )}
       {storageError && (
         <p className="text-xs text-destructive" role="alert" data-testid="workflow-storage-error">
           {storageError}
         </p>
       )}
-      {okMsg && (
-        <p className="text-xs text-green-600">{okMsg}</p>
-      )}
+      {okMsg && <p className="text-xs text-green-600">{okMsg}</p>}
       {cyclic && (
         <p className="text-xs text-destructive">{t('workflowStudio.cycleDetected')}</p>
+      )}
+      {runResult && (
+        <pre
+          className="max-h-64 overflow-auto rounded-md border border-border bg-muted/40 p-3 text-sm"
+          data-testid="workflow-run-result"
+        >
+          {runResult}
+        </pre>
       )}
 
       {/* 画布 + 属性面板 */}
@@ -424,9 +714,9 @@ export function WorkflowStudioPage() {
               const y2 = b.y + NODE_H / 2
               const mx = (x1 + x2) / 2
               return (
-                <g key={`${e.from}->${e.to}`}>
+                <g key={e.from + '->' + e.to}>
                   <path
-                    d={`M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`}
+                    d={'M ' + x1 + ' ' + y1 + ' C ' + mx + ' ' + y1 + ', ' + mx + ' ' + y2 + ', ' + x2 + ' ' + y2}
                     stroke="currentColor"
                     className="text-muted-foreground"
                     fill="none"
@@ -439,12 +729,7 @@ export function WorkflowStudioPage() {
                     stroke="transparent"
                     strokeWidth={12}
                     className="cursor-pointer"
-                    onClick={() =>
-                      updateAll(
-                        nodes,
-                        edges.filter((x) => x !== e),
-                      )
-                    }
+                    onClick={() => updateAll(nodes, edges.filter((x) => x !== e))}
                   />
                 </g>
               )
@@ -470,13 +755,13 @@ export function WorkflowStudioPage() {
               key={n.id}
               className={cn(
                 'absolute flex select-none flex-col justify-center rounded-lg border-2 px-3 py-2 text-xs shadow-sm',
-                KIND_COLORS[n.kind],
+                kindColor(n.kind),
                 selected === n.id && 'ring-2 ring-primary',
                 connectFrom === n.id && 'ring-2 ring-green-500',
               )}
               style={{ left: n.x, top: n.y, width: NODE_W, minHeight: NODE_H }}
               onPointerDown={(e) => onNodePointerDown(e, n.id)}
-              data-testid={`workflow-node-${n.id}`}
+              data-testid={'workflow-node-' + n.id}
             >
               <div className="flex items-center justify-between gap-1">
                 <span className="font-mono text-[10px] text-muted-foreground">{n.id}</span>
@@ -490,7 +775,7 @@ export function WorkflowStudioPage() {
                   <Trash2 className="h-3 w-3" />
                 </button>
               </div>
-              <span className="font-medium">{KIND_LABELS[n.kind]}</span>
+              <span className="font-mono font-medium">{n.kind}</span>
               {/* 连线桩：左入右出 */}
               <button
                 className="absolute -right-2 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full border border-border bg-card hover:bg-primary"
@@ -506,7 +791,7 @@ export function WorkflowStudioPage() {
 
           {nodes.length === 0 && (
             <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
-              {t('workflowStudio.empty')}
+              {schema ? t('workflowStudio.empty') : t('workflowStudio.needSchema')}
             </div>
           )}
         </div>
@@ -515,7 +800,7 @@ export function WorkflowStudioPage() {
         <Card className="w-72 flex-shrink-0">
           <CardContent className="flex flex-col gap-3 p-4 text-sm">
             <div className="font-medium">{t('workflowStudio.properties')}</div>
-            {selectedNode ? (
+            {selectedNode && selectedSpec ? (
               <>
                 <div>
                   <Label className="text-[11px] text-muted-foreground">
@@ -523,18 +808,73 @@ export function WorkflowStudioPage() {
                   </Label>
                   <div className="font-mono text-xs">{selectedNode.id}</div>
                 </div>
-                {Object.entries(selectedNode.config).map(([k, v]) => (
-                  <div key={k} className="flex flex-col gap-1">
-                    <Label className="text-[11px] text-muted-foreground">{k}</Label>
-                    <Input
-                      value={v}
-                      onChange={(e) =>
-                        updateConfig(selectedNode.id, k, e.target.value)
-                      }
-                      className="h-7 text-xs"
-                    />
+                {selectedSpec.params.map((p) => (
+                  <div key={p.name} className="flex flex-col gap-1">
+                    <Label className="text-[11px] text-muted-foreground">
+                      {p.name}
+                      {p.required ? ' *' : ''}
+                    </Label>
+                    {p.ty === 'enum' ? (
+                      <select
+                        className="h-7 rounded-md border border-border bg-transparent px-2 text-xs"
+                        value={String(selectedNode.params[p.name] ?? '')}
+                        onChange={(e) => updateParam(selectedNode.id, p.name, e.target.value)}
+                        data-testid={'workflow-param-' + p.name}
+                      >
+                        {(p.values ?? []).map((v) => (
+                          <option key={v} value={v}>
+                            {v}
+                          </option>
+                        ))}
+                      </select>
+                    ) : p.ty === 'bool' ? (
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selectedNode.params[p.name])}
+                        onChange={(e) => updateParam(selectedNode.id, p.name, e.target.checked)}
+                        data-testid={'workflow-param-' + p.name}
+                      />
+                    ) : p.ty === 'json' || p.ty === 'list' ? (
+                      <textarea
+                        className="min-h-16 rounded-md border border-border bg-transparent px-2 py-1 font-mono text-[11px]"
+                        value={asText(selectedNode.params[p.name])}
+                        onChange={(e) =>
+                          updateParam(selectedNode.id, p.name, fromText(p.ty, e.target.value))
+                        }
+                        data-testid={'workflow-param-' + p.name}
+                      />
+                    ) : (
+                      <Input
+                        type={p.ty === 'number' ? 'number' : 'text'}
+                        value={asText(selectedNode.params[p.name])}
+                        onChange={(e) =>
+                          updateParam(selectedNode.id, p.name, fromText(p.ty, e.target.value))
+                        }
+                        className="h-7 text-xs"
+                        data-testid={'workflow-param-' + p.name}
+                      />
+                    )}
                   </div>
                 ))}
+                <div className="mt-2 border-t border-border pt-2">
+                  <div className="text-[11px] text-muted-foreground">
+                    {t('workflowStudio.policyTitle')}
+                  </div>
+                  {(schema?.node_params ?? []).map((p) => (
+                    <div key={p.name} className="mt-1 flex flex-col gap-1">
+                      <Label className="text-[11px] text-muted-foreground">{p.name}</Label>
+                      <Input
+                        type={p.ty === 'number' ? 'number' : 'text'}
+                        value={asText(selectedNode.policy[p.name])}
+                        onChange={(e) =>
+                          updatePolicy(selectedNode.id, p.name, fromText(p.ty, e.target.value))
+                        }
+                        className="h-7 text-xs"
+                        data-testid={'workflow-policy-' + p.name}
+                      />
+                    </div>
+                  ))}
+                </div>
                 <Button
                   variant="ghost"
                   size="sm"
@@ -546,9 +886,7 @@ export function WorkflowStudioPage() {
                 </Button>
               </>
             ) : (
-              <p className="text-xs text-muted-foreground">
-                {t('workflowStudio.noSelection')}
-              </p>
+              <p className="text-xs text-muted-foreground">{t('workflowStudio.noSelection')}</p>
             )}
             <div className="mt-2 flex items-center gap-2 border-t border-border pt-2 text-[11px] text-muted-foreground">
               <ArrowRight className="h-3 w-3" />

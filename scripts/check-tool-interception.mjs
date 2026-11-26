@@ -98,11 +98,6 @@ const KNOWN_GAPS = [
     when: 'P1（把 gate 挂到出站 A2A 汇聚点）',
   },
   {
-    file: 'src/flow/adapter/lobe.rs',
-    why: 'flow 的 lobe 节点直接发 tasks/send，绕过 ToolRegistry',
-    when: 'P1（把 gate 挂到出站 A2A 汇聚点）',
-  },
-  {
     file: 'src/visual_qa/router.rs',
     why: '视觉问答的跨机派发直接发 tasks/send，绕过 ToolRegistry',
     when: 'P1（把 gate 挂到出站 A2A 汇聚点）',
@@ -279,14 +274,25 @@ function collectGateLines(stripped) {
   return out;
 }
 
-/** 检查 1：dispatch 里的接缝不许被拆。 */
-function checkDispatchSeam(stripped) {
-  const lines = stripped.split('\n');
-  const start = lines.findIndex((l) => l.includes('pub async fn dispatch('));
-  if (start < 0) return { ok: false, why: '找不到 ToolRegistry::dispatch' };
-  const indent = (lines[start].match(/^\s*/) || [''])[0].length;
-  let end = start + 1;
-  for (let i = start + 1; i < lines.length; i++) {
+/**
+ * 取一个函数体的原文。
+ *
+ * ⚠️ **签名可能跨多行**（2026-11-26 真撞）：dispatch_as 的签名是四行
+ *   ⇒ ⇒ 「缩进回到函数头那一层」会在**签名的收尾行**就停
+ *   ⇒ ⇒ 函数体只剩签名 ⇒ ⇒ 门明明在里面却量成「没有」
+ *   ⇒ ⇒ **先找到开括号那一行**，从那儿开始按缩进收尾。
+ */
+function functionBody(lines, start) {
+  let sigEnd = start;
+  for (let i = start; i < lines.length; i++) {
+    if (lines[i].includes('{')) {
+      sigEnd = i;
+      break;
+    }
+  }
+  const indent = (lines[sigEnd].match(/^\s*/) || [''])[0].length;
+  let end = sigEnd + 1;
+  for (let i = sigEnd + 1; i < lines.length; i++) {
     const l = lines[i];
     if (l.trim() === '') continue;
     const ind = (l.match(/^\s*/) || [''])[0].length;
@@ -296,9 +302,32 @@ function checkDispatchSeam(stripped) {
     }
     end = i;
   }
-  const body = lines.slice(start, end + 1).join('\n');
-  const ok = body.includes('intercept::gate()');
-  return { ok, why: ok ? '' : 'ToolRegistry::dispatch 里没有 intercept::gate() 调用 —— 接缝被拆了' };
+  return lines.slice(start, end + 1).join('\n');
+}
+
+/**
+ * 检查 1：dispatch 里的接缝不许被拆。
+ *
+ * ⚠️ **接缝可以「挪一层」但不许消失**（2026-11-26 订正）：
+ *   端脑那条工具面把「面与主体」拆开了 ⇒ ⇒ dispatch 变成**委托**
+ *   dispatch_as ⇒ ⇒ 门住在 dispatch_as 那一层
+ *   ⇒ ⇒ 「dispatch 的函数体里没有 gate()」**不等于**接缝被拆
+ *   ⇒ ⇒ 量的是「门还在不在那条路上」，不是「门住在哪个函数体里」
+ *   ⇒ ⇒ 否则这条闸会**假红**（接缝好好的，却报「被拆了」）。
+ */
+function checkDispatchSeam(stripped) {
+  const lines = stripped.split('\n');
+  const start = lines.findIndex((l) => l.includes('pub async fn dispatch('));
+  if (start < 0) return { ok: false, why: '找不到 ToolRegistry::dispatch' };
+  const body = functionBody(lines, start);
+  if (body.includes('intercept::gate()')) return { ok: true, why: '' };
+  if (body.includes('dispatch_as(')) {
+    const asStart = lines.findIndex((l) => l.includes('pub async fn dispatch_as('));
+    if (asStart >= 0 && functionBody(lines, asStart).includes('intercept::gate()')) {
+      return { ok: true, why: '' };
+    }
+  }
+  return { ok: false, why: 'ToolRegistry::dispatch 里没有 intercept::gate() 调用 —— 接缝被拆了' };
 }
 
 /** 检查 3：能力声明字段必须带 #[serde(default)]。 */
@@ -556,6 +585,38 @@ function selfTest() {
     [['device:', 'DeviceToolProvider']]
   );
   check('样本8c：invoke 不解析名字时不算命名不一致', notResolving.ok);
+
+  const seamDirect = checkDispatchSeam(strip(
+    'impl ToolRegistry {\n' +
+    '  pub async fn dispatch(&self, inv: ToolInvocation) -> Result<ToolResult, ToolError> {\n' +
+    '    let _ = crate::tools::intercept::gate();\n' +
+    '    Ok(ToolResult { name: String::new(), provider: ToolProviderKind::Wasm, output: Value::Null, ok: true })\n' +
+    '  }\n' +
+    '}\n'
+  ));
+  check('样本11：门直接住在 dispatch 里 ⇒ ⇒ 判绿', seamDirect.ok);
+
+  const seamDelegated = checkDispatchSeam(strip(
+    'impl ToolRegistry {\n' +
+    '  pub async fn dispatch(&self, inv: ToolInvocation) -> Result<ToolResult, ToolError> {\n' +
+    '    self.dispatch_as(Surface::Flow, Principal::Admin, None, inv).await\n' +
+    '  }\n' +
+    '  pub async fn dispatch_as(&self, s: Surface, p: Principal, sid: Option<String>, inv: ToolInvocation) -> Result<ToolResult, ToolError> {\n' +
+    '    let _ = crate::tools::intercept::gate();\n' +
+    '    Ok(ToolResult { name: String::new(), provider: ToolProviderKind::Wasm, output: Value::Null, ok: true })\n' +
+    '  }\n' +
+    '}\n'
+  ));
+  check('样本12：门挪到 dispatch_as 那一层（委托）⇒ ⇒ 仍然判绿（接缝没拆）', seamDelegated.ok);
+
+  const seamGone = checkDispatchSeam(strip(
+    'impl ToolRegistry {\n' +
+    '  pub async fn dispatch(&self, inv: ToolInvocation) -> Result<ToolResult, ToolError> {\n' +
+    '    Ok(ToolResult { name: String::new(), provider: ToolProviderKind::Wasm, output: Value::Null, ok: true })\n' +
+    '  }\n' +
+    '}\n'
+  ));
+  check('样本13：门真的没了 ⇒ ⇒ 判红（尺子的牙还在）', !seamGone.ok);
 
   if (failed) {
     console.error('\n自检失败: ' + failed + ' 条 ⇒ 探测器坏了（退出码 2）');

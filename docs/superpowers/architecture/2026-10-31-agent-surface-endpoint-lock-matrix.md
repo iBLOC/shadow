@@ -580,6 +580,7 @@ WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这�
 | `/api/telencephalon/config` \| `/{section}` \| `/{section}/{key}` | GET | config_api | — | **这台大脑的全部配置**（配置中心 = Turso）⇒ ⚠️ 秘密项回包是掩码 ***（不是明文）⇒ 读门拿到的是「配置长什么样」而不是「钥匙是什么」；⚠️ 仅带 Turso 的构建有这张面 |
 | `/api/telencephalon/prefrontal/agents` | GET | prefrontal | — | 前额叶 agent 清单 |
 | `/api/flows` \| `/{id}` \| `/executions` \| `/traces` \| `/draft` | GET | flow | ✅ | 工作流定义与执行历史 |
+| `/api/flows/schema` | GET | flow | ✅ | **节点种类的机器可读目录**（canonical）⇒ ⇒ 客户端**照着它画**（桌面端 Workflow Studio）⇒ ⇒ 端脑加一种节点，客户端自动多一个按钮 ⇒ ⇒ 真相源只有端脑那一份（客户端不许自己抄）⇒ ⇒ 读门（auto ⇒ GET ⇒ read）⇒ ⇒ **不需要 admin 钥匙** |
 | `/shadow/v1/agents` \| `/{name}` | GET | shadow | ✅ | 叶区元数据（**已锁**） |
 | `/shadow/v1/conversations` \| `/{id}` | GET | shadow | ✅ | **会话历史**（隐私；**已锁**） |
 | `/a2a` | POST | a2ui_gateway | — | **A2UI 产出面**（把**任务标题**、**agent 名字**渲染成界面吐出来 ⇒ 是一张**数据面**，不是静态面）；⚠️ **已锁**（2026-10-31 新增，与 `/shadow/v1/*` **同一道门** ⇒ `api::shadow_auth::require_shadow_key`）；⚠️ 它同时是 **A2A v0.3 的 JSON-RPC 入口** ⇒ 跨机对端最终要**每台一份凭据**（见 D 类）；⚠️ 2026-11-17 起 **A2UI 有两条承载**：**面向用户的走 AG-UI**（`POST /shadow/v1/conversations/{id}/ag-ui:stream` ⇒ 官方 `ACTIVITY_SNAPSHOT`）⇒ ⇒ **本条（A2A）保留**给 agent↔agent ＋ 旧客户端（v0.8 那条路**不断**） |

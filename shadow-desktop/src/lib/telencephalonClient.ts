@@ -2,6 +2,7 @@ import { isTauri } from './platform';
 import { DEFAULT_TELEENCEPHALON_URL } from './endpointDefaults';
 import { adminHeaders } from './adminToken';
 import { readDoorHeaders } from './readDoorHeaders';
+import { ASR_CAPABILITY } from './asrReadiness';
 
 // ⚠️ 默认地址**只有一处** —— lib/platform.ts 里那个常量
 // ⇒ ⇒ 与 store 的默认值（stores/telencephalonStore.ts）同源 ⇒ ⇒ 两处不许漂。
@@ -262,6 +263,20 @@ export interface SendMessageResponse {
   timestamp: number;
 }
 
+/**
+ * **取消那一轮**的答话（端脑 `POST /shadow/v1/conversations/{id}/ag-ui:cancel`）。
+ *
+ * ⚠️ **裸体**（端脑这一面没有 `{success,data}` 信封）。
+ */
+export interface CancelAguiTurnResult {
+  /** 有没有真的取消掉一轮。 */
+  cancelled: boolean;
+  /** 那一轮**收口并落库**了没有（模型下一轮看得见用户问过什么）。 */
+  persisted: boolean;
+  /** 说清楚「为什么没取消」（`null`＝一切照做）。 */
+  reason?: string | null;
+}
+
 export interface StreamEvent {
   type:
     | 'delta'
@@ -333,6 +348,50 @@ export interface FlowMeta {
   version: string;
   is_draft: boolean;
   tags: string[];
+}
+
+/**
+ * **一种节点配置字段的描述**（端脑导出 ⇒ ⇒ 客户端照着画）。
+ *
+ * ⚠️ **ty 是服务端说的那个词**：string／number／bool／json／list／enum。
+ */
+export interface FlowParamSpec {
+  name: string
+  ty: 'string' | 'number' | 'bool' | 'json' | 'list' | 'enum'
+  required: boolean
+  default?: unknown
+  values?: string[]
+}
+
+/**
+ * **一种节点的描述**（kind 名逐字等于端脑线上那个 tag）。
+ *
+ * ⚠️ **「在册」≠「可达」**（2026-11-27 第四刀）：
+ *   · **在册**＝ 端脑的 wire schema 收（老图仍要能反序列化）；
+ *   · **可达**＝ 生产上**真能编出来**。
+ *   ⇒ ⇒ 端脑把退役的 kind **仍留在目录里**（只是 available 为假）
+ *   ⇒ ⇒ 客户端**只画可达的**（画出来必定跑得了）。
+ */
+export interface FlowKindSpec {
+  kind: string
+  params: FlowParamSpec[]
+  /** **可达**：这一种生产上真能编出来吗？false ⇒ ⇒ 不许画。 */
+  available: boolean
+}
+
+/**
+ * **节点种类的机器可读目录**（canonical）—— 客户端**照着它画**。
+ *
+ * ⚠️ **为什么客户端不许另抄一份 kind 清单**（2026-11-27 这一刀）：
+ *   桌面端那页画布（WorkflowStudioPage）抄的是 parietal 那一族
+ *   （source／transform／agent／sink／rule）⇒ ⇒ 与服务端那 16 种
+ *   **零重叠**⇒ ⇒ 用户画的图服务端根本不认 ⇒ ⇒ 作者面那一格是空的。
+ *   ⇒ ⇒ 现在：清单由**端脑**导出 ⇒ ⇒ 客户端只读。
+ */
+export interface FlowSchema {
+  schema_version: string
+  kinds: FlowKindSpec[]
+  node_params: FlowParamSpec[]
 }
 
 export interface FlowDefinition {
@@ -419,6 +478,31 @@ export class FlowNotFoundError extends Error {
   // ⚠️ 不甩 `Error: ` 前缀 —— 界面直接显示这一句。
   override toString(): string {
     return this.message;
+  }
+}
+
+/**
+ * **端脑回的错**（带状态码 ＋ 错误体）。
+ *
+ * ⚠️ **为什么要单独一类**：语音输入那条腿要按**错误体的形状**分因
+ * （「这台大脑没装引擎」vs「那枚还没注册」vs「真失败」）
+ * ⇒ ⇒ 只靠 `message` 里的字符串去认，太脆
+ * ⇒ ⇒ 这里把 `status` 与 `body` 摆到脸上。
+ *
+ * ⚠️ **`message` 的形状与旧版逐字相同**
+ * ⇒ ⇒ 既有那些「认 message 里那个串」的判定
+ * （TTS 的降级判定 `isModelNotRegisteredError`）**不受影响**。
+ */
+export class TelencephalonError extends Error {
+  readonly status: number;
+  /** 端脑回的**错误体**原文（判因的证据）。 */
+  readonly body: string;
+  constructor(status: number, body: string, message: string) {
+    super(message);
+    this.name = 'TelencephalonError';
+    this.status = status;
+    this.body = body;
+    Object.setPrototypeOf(this, TelencephalonError.prototype);
   }
 }
 
@@ -947,9 +1031,78 @@ export interface NeuronCatalogEntry {
   /** **盘上真的有吗** —— false ＝ 目录里有、还没下载。 */
   available: boolean;
   size_bytes?: number;
+  /** 盘上**几个文件**（大脑自报）—— 用来判「available 是不是在说假话」。 */
+  file_count?: number;
   /** 默认仓库（`huggingface:owner/repo`）—— 直接当 pull 的 reference。 */
   default_repo?: string;
+  /**
+   * **落点**（大脑自报：这条模型下载后会落在哪个目录）—— 注册时
+   * **原样递给端脑**（`pathOrRepo`）⇒ ⇒ 运行时才知道去哪儿找权重。
+   *
+   * ⚠️ 真机读数（2026-11-25）：`asr/whisper-base` 那条的 `path` 逐字是
+   * `/data/user/0/com.ibloc.shadow/files/models/asr/whisper-base`。
+   */
+  path?: string;
+  /**
+   * **引擎档**（candle / mistralrs / litert / …）—— 大脑自报的真
+   * **AsrImpl 名**。
+   *
+   * ⚠️⚠️ **不许拿 `engine` 顶替它** —— `engine` 是**引擎族**
+   * （`asr` 那一类），而注册面要的是**具体实现名**
+   * ⇒ ⇒ 真机读数：`engine_impl=candle` ⇒ ⇒ 注册面 **200**；
+   * `sherpa`／`tract` 那一族在这个 build 里没编进去 ⇒ ⇒ **500
+   * 「Invalid ASR engine」**。
+   *
+   * ⚠️ 与移动端 `NeuronCatalogEntry.engineImpl` **逐字同源**。
+   */
+  engine_impl?: string;
   capabilities: string[];
+}
+
+/**
+ * **盘上真有吗** —— 界面据此说「已下载」。
+ *
+ * ⚠️ **真机读数（2026-11-25）**：`available=true` **不等于**盘上有权重
+ * —— 那台脑上 `available=true` 而 `size_bytes=0`／`file_count=0`
+ * ⇒ ⇒ 那个目录**是空的** ⇒ ⇒ 拿 `available` 说「已下载」＝**说假话**
+ * ⇒ ⇒ 用户点完「下载」看到一枚绿勾，却什么也没拿到。
+ *
+ * ⚠️ **只在大脑**明确**说「零字节 ＋ 零文件」时才降级**；字段没填（null）
+ * ⇒ ⇒ 保留旧口径 ⇒ ⇒ 不许在别的设备上把真的说成没有。
+ *
+ * ⚠️ 与移动端 `NeuronCatalogEntry.isOnDisk` **逐字同源**。
+ */
+export function neuronCatalogOnDisk(entry: {
+  available: boolean;
+  size_bytes?: number;
+  file_count?: number;
+}): boolean {
+  return (
+    entry.available && !(entry.size_bytes === 0 && entry.file_count === 0)
+  );
+}
+
+/**
+ * **这条目录条目要不要注册成 ASR 引擎** —— 纯函数。
+ *
+ * ⚠️ **引擎名不猜**：目录条目自带 `engine_impl`（大脑自报的真 AsrImpl
+ * 名）⇒ ⇒ 不许客户端自己拼一个。
+ *
+ * ⚠️ **能力词要认 `asr`** —— 条目的 `capabilities` 里没有它 ⇒ ⇒
+ * 不注册（那一枚不是语音识别的）。
+ *
+ * ⚠️ 与移动端 `shouldRegisterAsrEngine` **逐字同源** ⇒ ⇒ 两端不许
+ * 各判各的（一端注册一端不注册 ⇒ ⇒ 「下载完能不能转写」两端不一致）。
+ */
+export function shouldRegisterAsrEngine(entry: {
+  capabilities?: readonly string[];
+  engine_impl?: string;
+}): boolean {
+  const caps = (entry.capabilities ?? []).map((c) =>
+    (c ?? '').trim().toLowerCase(),
+  );
+  const engine = (entry.engine_impl ?? '').trim();
+  return caps.includes('asr') && engine.length > 0;
 }
 
 /** 一个下载任务（`GET /v1/models/pull` 的 `data[]` 元素）。 */
@@ -1244,7 +1397,14 @@ export class TelencephalonClient {
     const resp = await fetch(`${this.baseUrl}${path}`, { ...init, headers });
     if (!resp.ok) {
       const text = await resp.text().catch(() => '');
-      throw new Error(`telencephalon ${resp.status}: ${text || resp.statusText}`);
+      // ⚠️ **带状态码与错误体**（不是只有一句 message）⇒ ⇒ 语音那条腿要按
+      // **体的形状**分因（「没装引擎」≠「端脑转写失败」）。
+      // ⚠️ message 的**形状与旧版逐字相同** ⇒ ⇒ 既有判定不受影响。
+      throw new TelencephalonError(
+        resp.status,
+        text,
+        `telencephalon ${resp.status}: ${text || resp.statusText}`,
+      );
     }
     if (resp.status === 204) return undefined as T;
     return resp.json() as Promise<T>;
@@ -1351,6 +1511,31 @@ export class TelencephalonClient {
       method: 'POST',
       body: JSON.stringify(req),
     });
+  }
+
+  /**
+   * **停止正在跑的那一轮** —— `POST /shadow/v1/conversations/{id}/ag-ui:cancel`。
+   *
+   * ⚠️ **为什么必须有这一跳**：端脑这一侧**原本没有「取消」这个动作**
+   * ⇒ ⇒ 客户端能做的只是「断开 SSE」⇒ ⇒ 服务端**不知道**用户按了停止
+   * ⇒ ⇒ 那次推理照跑、结果被丢弃 ⇒ ⇒ 「停止」在用户那边像是停了、
+   * 在服务端却**没停**。
+   *
+   * ⇒ ⇒ 这一跳让端脑**真的取消**那一轮（**在飞的那次 LLM 请求被 drop**）
+   * ⇒ ⇒ 并且**把被取消的那一轮落库** ⇒ ⇒ **模型下一轮看得见用户问过什么**
+   * ⇒ ⇒ 「打断」才真是插话，而不是换题。
+   *
+   * ⚠️ **端脑这一面没有信封**（`{success,data}` 那套是 prefrontal 的方言）
+   * ⇒ ⇒ 答的是**裸体** ⇒ ⇒ 这里**不许**去读 `env.success`。
+   *
+   * ⚠️ **「没有在跑的轮」不是错** ⇒ ⇒ 端脑答 `cancelled: false` ⇒ ⇒
+   * 客户端**不要**把它当故障弹红框（「我按了停止，它说没有在跑」不是错）。
+   */
+  async cancelAguiTurn(conversationId: string): Promise<CancelAguiTurnResult> {
+    return this.request(
+      `/shadow/v1/conversations/${encodeURIComponent(conversationId)}/ag-ui:cancel`,
+      { method: 'POST' },
+    );
   }
 
   async *streamMessage(
@@ -1487,6 +1672,16 @@ export class TelencephalonClient {
 
   async getFlow(id: string): Promise<FlowDefinition> {
     return this.request<FlowDefinition>(`/api/flows/${encodeURIComponent(id)}`);
+  }
+
+  /**
+   * **节点种类的机器可读目录**（canonical）—— 客户端**照着它画**。
+   *
+   * ⚠️ **读面就够了**（door_policy：GET /api/flows/* ⇒ auto ⇒ read）
+   *   ⇒ ⇒ 这一格不需要 admin 钥匙 ⇒ ⇒ 画布在只读形态下也能开。
+   */
+  async getFlowSchema(): Promise<FlowSchema> {
+    return this.request<FlowSchema>('/api/flows/schema');
   }
 
   async createFlow(flow: FlowDefinition): Promise<FlowDefinition> {
@@ -1702,6 +1897,50 @@ export class TelencephalonClient {
 
   async listProviders(): Promise<ModelProvider[]> {
     return this.request<ModelProvider[]>('/models/providers');
+  }
+  /**
+   * **读「这台大脑的 asr 档现在指向谁」** —— 一层封装（端脑的
+   * `provider_for_model` 那套分流）。
+   *
+   * ⚠️ **读两处** —— 缺一格就会判错：
+   * ① **大脑面** `/model/defaults` ⇒ asr 档当前指着的 id
+   *    （默认模型的唯一真源在大脑面 —— 端脑面那条 capability-defaults
+   *    **已下线** ⇒ ⇒ 打它会 404）；
+   * ② **端脑面** `/models/providers` ⇒ 哪些 id 属于**云供应商**
+   *    （`provider_type !== 'neuron'`）⇒ ⇒ 云腿只会命中这些
+   *    （端脑的 `provider_for_model` 只在云供应商里找 —— 内置条目不在
+   *    存储里 ⇒ ⇒ 天然不会命中）；
+   * ③ **读不到就回落** —— 任一格读失败 ⇒ ⇒ 返回 `null` ⇒ ⇒ 调用方
+   *    走「本地模型」那个出口（那一格**永远存在**）⇒ ⇒ 不许因此说
+   *    「云腿不可用」。
+   */
+  async readAsrReadiness(): Promise<{
+    tierModelId: string;
+    cloudModelIds: string[];
+  } | null> {
+    try {
+      const [defaults, providers] = await Promise.all([
+        this.getBrainModelDefaults(),
+        this.listProviders(),
+      ]);
+      const tierModelId = (defaults?.defaults?.[ASR_CAPABILITY] ?? '').trim();
+      // ⚠️ **云 id 的口径 = 端脑那套分流**（`provider_for_model` 只在云
+      // 供应商里找）⇒ ⇒ 内置 neuron 目录的本地 id 不算云。
+      const cloudModelIds: string[] = [];
+      for (const p of providers ?? []) {
+        const type = (p.provider_type ?? '').trim().toLowerCase();
+        if (type === 'neuron') continue;
+        for (const m of p.models ?? []) {
+          const id = (m.id ?? '').trim();
+          if (id) cloudModelIds.push(id);
+        }
+      }
+      return { tierModelId, cloudModelIds };
+    } catch {
+      // ⚠️ **判不了 ≠ 没有** —— 读不到就说读不到（返回 null）⇒ ⇒ 调用方
+      // 回落本地出口 ⇒ ⇒ 绝不许在这里编一个「云腿不可用」。
+      return null;
+    }
   }
 
   async searchAgents(opts: { skill?: string; q?: string } = {}): Promise<AgentSearchResponse> {
@@ -2434,6 +2673,41 @@ export class TelencephalonClient {
         `/v1/models/pull/${encodeURIComponent(jobId)}`,
         { method: 'DELETE' },
       ),
+
+    /**
+     * **注册一枚能力模型**（端脑的注册面
+     * `POST /api/telencephalon/neuron/admin/model`）—— **写门** ⇒ ⇒ 带
+     * admin 钥匙（`request()` 已经带上了）。
+     *
+     * ⚠️ **字段名是 camelCase**（端脑的 `ModelRegistration` 是
+     * `#[serde(rename_all = "camelCase")]`）⇒ ⇒ snake_case 会被 serde
+     * 挡在 **400「missing field modelId」** ⇒ ⇒ **那一格会探不成**
+     * （尺子没对着被测物）。
+     *
+     * ⚠️ **引擎名不许猜**：目录条目自带 `engine_impl`（大脑自报的真
+     * AsrImpl 名）⇒ ⇒ 真机读数：`candle`／`whisper` ⇒ ⇒ **200**；
+     * `sherpa`／`tract` 那一族在这个 build 里没编进去 ⇒ ⇒ 端脑回
+     * **500「Invalid ASR engine: unknown AsrImpl: X」** ⇒ ⇒ **失败要
+     * 带出去**（不许换个引擎名糊过去）。
+     *
+     * ⚠️ 与移动端 `neuronRegisterModel` **逐字同源** ⇒ ⇒ 两端同一份
+     * 请求形状。
+     */
+    registerModel: (req: {
+      capability: string;
+      modelId: string;
+      engine: string;
+      pathOrRepo?: string;
+    }): Promise<void> =>
+      this.request<unknown>('/api/telencephalon/neuron/admin/model', {
+        method: 'POST',
+        body: JSON.stringify({
+          capability: req.capability,
+          modelId: req.modelId,
+          engine: req.engine,
+          ...(req.pathOrRepo ? { pathOrRepo: req.pathOrRepo } : {}),
+        }),
+      }).then(() => undefined),
   };
 
   issueSubsystemToken = async (

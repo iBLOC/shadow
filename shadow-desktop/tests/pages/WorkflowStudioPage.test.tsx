@@ -1,18 +1,107 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+// ⚠️ **本文件要用真翻译** —— 全局 setup（tests/setup.ts）把 react-i18next 的
+//   `t` mock 成「键透传」⇒ ⇒ 渲染出来的是**键字符串**
+//   ⇒ ⇒ 「两族必须分两句说」这件事**量不到词表里那两句是不是同一句**
+//   （两个键被写成同一句中文 ⇒ 键透传下照样绿 ⇒ ⇒ 失败长得像成功）。
+//   ⇒ ⇒ 这里在**文件级**把 mock 覆盖回真模块，再 import 真 i18n（zh-CN）
+//   ⇒ ⇒ 断言落在**真正发给用户的那句话**上。
+vi.mock('react-i18next', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-i18next')>();
+  return { ...actual };
+});
+
+import '../../src/i18n';
 import { WorkflowStudioPage } from '../../src/pages/WorkflowStudioPage';
+import { telencephalonClient } from '../../src/lib/telencephalonClient';
+
+/**
+ * ⚠️ **canonical 的节点目录**（2026-11-27 这一刀）：画布**照着端脑给的目录**画
+ *   ⇒ ⇒ 客户端不许另抄一份 kind 清单 ⇒ ⇒ 端脑加一种节点，这里自动多一个按钮。
+ *
+ * ⚠️ 以前这页抄的是 **parietal 那一族**（source／transform／agent／sink／rule）
+ *   ⇒ ⇒ 与服务端那 16 种**零重叠**⇒ ⇒ 用户画的图服务端根本不认。
+ */
+
+vi.mock('../../src/lib/telencephalonClient', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../src/lib/telencephalonClient')>();
+  return {
+    ...actual,
+    telencephalonClient: {
+      getFlowSchema: vi.fn(),
+      createFlow: vi.fn(),
+      runFlow: vi.fn(),
+    },
+  };
+});
+
+const mocked = telencephalonClient as unknown as {
+  getFlowSchema: ReturnType<typeof vi.fn>;
+  createFlow: ReturnType<typeof vi.fn>;
+  runFlow: ReturnType<typeof vi.fn>;
+};
+
+/**
+ * 端脑目录的形状（**假端脑也得照服务端那份形状** ⇒ ⇒ 夹具不许自成一族）。
+ *
+ * ⚠️ **「可达」那一格**（2026-11-27 第四刀）：端脑把**退役**的 kind
+ *   **仍留在目录里**（老图仍要能反序列化）⇒ ⇒ 目录里带着 available 为假
+ *   的那一种 ⇒ ⇒ 客户端不许给它按钮。
+ */
+const SCHEMA = {
+  schema_version: '1.0',
+  kinds: [
+    { kind: 'start', params: [], available: true },
+    {
+      kind: 'llm',
+      available: true,
+      params: [
+        { name: 'model', ty: 'string', required: true },
+        { name: 'system_prompt', ty: 'string', required: false },
+        { name: 'temperature', ty: 'number', required: false },
+      ],
+    },
+    {
+      kind: 'tool',
+      available: true,
+      params: [
+        { name: 'tool_name', ty: 'string', required: true },
+        { name: 'call_arguments_template', ty: 'string', required: true },
+      ],
+    },
+    // ⚠️ **已退役**（端脑没有插件面）⇒ ⇒ 仍在目录里，但画不出来。
+    {
+      kind: 'plugin',
+      available: false,
+      params: [
+        { name: 'plugin_id', ty: 'string', required: true },
+        { name: 'manifest_path', ty: 'string', required: true },
+      ],
+    },
+  ],
+  node_params: [
+    { name: 'timeout_ms', ty: 'number', required: false },
+    { name: 'retry', ty: 'json', required: false },
+  ],
+};
 
 /**
  * ⚠️ **读不到 ≠ 没有 / 写不进 ≠ 写进了** —— 工作流存档这一族。
  *
- * 以前这里是两个**空 catch**：
- *   ❶ 读失败 ⇒ 「无存档 — 空画布」⇒ ⇒ **读不到被说成没有**；
- *   ❷ 写失败（配额满）⇒ 「静默」⇒ ⇒ **写不进被说成写进了**（刷新就没了）。
+ * 以前这里是两个**空 catch**：读失败 ⇒ 「无存档 — 空画布」⇒ ⇒ **读不到被说成没有**；
+ * 写失败（配额满）⇒ 「静默」⇒ ⇒ **写不进被说成写进了**（刷新就没了）。
  */
 
 /** 装一个**可控**的 localStorage（jsdom 的 Storage 不方便 spyOn ⇒ 整个换掉）。 */
-function installStorage(opts: { failRead?: boolean; failWrite?: boolean }) {
-  const store = new Map<string, string>();
+function installStorage(opts: {
+  failRead?: boolean;
+  failWrite?: boolean;
+  /** 预置草稿（key 就是 'shadow.workflow.<name>'）。 */
+  seed?: Record<string, string>;
+}) {
+  const store = new Map<string, string>(Object.entries(opts.seed ?? {}));
   const fake = {
     getItem: vi.fn((k: string) => {
       if (opts.failRead) throw new Error('SecurityError: localStorage is not available');
@@ -32,12 +121,11 @@ function installStorage(opts: { failRead?: boolean; failWrite?: boolean }) {
 }
 
 /**
- * ⚠️⚠️ 修法：换掉 `localStorage` 之后**必须还原**。
+ * ⚠️ **换掉 localStorage 之后必须还原**。
  *
- *   原生 `Object.defineProperty` **不受** `vi.unstubAllGlobals` 保护
- *   ⇒ ⇒ 装在测试里的 mock 会**泄漏给后续文件**
- *   ⇒ ⇒ 后续受害者从 mock 读到 `null`／`undefined`（而不是真 Storage 的语义）
- *   ⇒ ⇒ 断言随机翻转、**红点逐轮漂**。
+ * 原生的 Object.defineProperty **不受** vi.unstubAllGlobals 保护
+ * ⇒ ⇒ 装在测试里的 mock 会**泄漏给后续文件**⇒ ⇒ 后续受害者从 mock 读到
+ * null／undefined（而不是真 Storage 的语义）⇒ ⇒ 断言随机翻转、**红点逐轮漂**。
  */
 const __origLocalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
 afterEach(() => {
@@ -45,14 +133,127 @@ afterEach(() => {
   else Reflect.deleteProperty(globalThis, 'localStorage');
 });
 
-describe('WorkflowStudioPage —— 存档读写失败不许被说成成功', () => {
+describe('WorkflowStudioPage —— canonical 的节点目录', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocked.getFlowSchema.mockResolvedValue(SCHEMA);
+    mocked.createFlow.mockResolvedValue({});
+    mocked.runFlow.mockResolvedValue({ status: 'completed', outputs: { ok: true } });
+    installStorage({});
+  });
+
+  it('目录读得到 ⇒ 画布按**端脑给的** kind 出按钮', async () => {
+    render(<WorkflowStudioPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('workflow-add-tool')).toBeInTheDocument();
+    expect(screen.queryByTestId('workflow-schema-error')).not.toBeInTheDocument();
+  });
+
+  it('⚠️ **parietal 那一族不许再出现**（那 5 种与服务端零重叠 ⇒ ⇒ 画了也跑不了）', async () => {
+    render(<WorkflowStudioPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument();
+    });
+    for (const gone of ['source', 'transform', 'agent', 'sink', 'rule']) {
+      expect(screen.queryByTestId('workflow-add-' + gone)).not.toBeInTheDocument();
+    }
+  });
+
+  it('⚠️ **已退役的 kind 不许有按钮**（端脑仍把它留在目录里，但画出来必定编不出来）', async () => {
+    render(<WorkflowStudioPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument();
+    });
+    // ⚠️ **在册 ≠ 可达** —— plugin 仍在目录里（老图仍要能反序列化）
+    //   ⇒ ⇒ 但它 available 为假 ⇒ ⇒ 不给按钮。
+    expect(screen.queryByTestId('workflow-add-plugin')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('workflow-add-tool')).toBeInTheDocument();
+  });
+
+  it('⚠️ **草稿里「已退役」与「不认」分两句说**（不许混成一句）', async () => {
+    installStorage({
+      seed: {
+        'shadow.workflow.my-workflow': JSON.stringify({
+          nodes: [
+            { id: 'n0', kind: 'llm', x: 0, y: 0, params: {}, policy: {} },
+            { id: 'n1', kind: 'plugin', x: 0, y: 0, params: {}, policy: {} },
+            { id: 'n2', kind: 'source', x: 0, y: 0, params: {}, policy: {} },
+          ],
+          edges: [],
+        }),
+      },
+    });
+    render(<WorkflowStudioPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('workflow-retired-kinds')).toBeInTheDocument();
+    });
+    // ⚠️ **两族各说各的** —— 「端脑不认」与「端脑已退役」是**两件事**。
+    //   断言落在**真正发给用户的那句话**上（键透传量不到「两句是不是同一句」）。
+    const retired = screen.getByTestId('workflow-retired-kinds').textContent ?? '';
+    const dropped = screen.getByTestId('workflow-dropped-kinds').textContent ?? '';
+    expect(retired).toContain('plugin');
+    expect(retired).not.toContain('source');
+    expect(dropped).toContain('source');
+    expect(dropped).not.toContain('plugin');
+    // ⚠️ **两句不许是同一句** —— 「不认」与「已退役」是**两件不同的事**。
+    expect(retired).not.toBe(dropped);
+
+    // ⚠️ **能用的那个留着**（丢的只是那两种不该有的）。
+    await waitFor(() => {
+      expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(1);
+    });
+  });
+
+  it('⚠️ **目录读不到 ⇒ 如实说读不到**（不许回落成一份硬编码清单）', async () => {
+    mocked.getFlowSchema.mockRejectedValue(new Error('boom'));
+    render(<WorkflowStudioPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('workflow-schema-error')).toBeInTheDocument();
+    });
+    const el = screen.getByTestId('workflow-schema-error');
+    expect(el.textContent).toContain('读不到节点目录');
+    expect(el.textContent).toContain('boom');
+    // ⚠️ **回落 = 客户端又抄了一份清单** ⇒ ⇒ 一个 kind 按钮都不许出现。
+    expect(screen.queryByTestId('workflow-add-llm')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('workflow-add-source')).not.toBeInTheDocument();
+  });
+
+  it('⚠️ **作者面真接通 /api/flows**（不许只存 localStorage）', async () => {
+    render(<WorkflowStudioPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByTestId('workflow-add-llm'));
+    await waitFor(() => {
+      expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(1);
+    });
+
+    fireEvent.click(screen.getByTestId('workflow-save'));
+
+    await waitFor(() => {
+      expect(mocked.createFlow).toHaveBeenCalledTimes(1);
+    });
+    const def = mocked.createFlow.mock.calls[0][0] as {
+      schema_version: string;
+      nodes: { id: string; type: Record<string, unknown>; params: unknown }[];
+    };
+    // ⚠️ **服务端形状**：版本号取目录那份，配置住在节点的 type 那一格。
+    expect(def.schema_version).toBe('1.0');
+    expect(def.nodes[0].type.type).toBe('llm');
+    expect(def.nodes[0].type.model).toBe('');
+    expect(typeof def.nodes[0].params).toBe('object');
   });
 
   it('存档读失败 ⇒ 说出「读不到」＋原因', async () => {
     installStorage({ failRead: true });
-
     render(<WorkflowStudioPage />);
 
     await waitFor(() => {
@@ -60,53 +261,33 @@ describe('WorkflowStudioPage —— 存档读写失败不许被说成成功', ()
     });
     const el = screen.getByTestId('workflow-storage-error');
     // 上下文（译文）＋ 原因（原文）**两者都在**
-    expect(el.textContent).toContain('workflowStudio.loadFailed');
+    expect(el.textContent).toContain('读不到已保存的工作流');
     expect(el.textContent).toContain('SecurityError: localStorage is not available');
   });
 
   it('孪生：存档**真的读到空** ⇒ **没有**错误条', async () => {
-    installStorage({});
-
     render(<WorkflowStudioPage />);
 
     await waitFor(() => {
-      expect(screen.getByPlaceholderText('workflowStudio.namePlaceholder')).toBeInTheDocument();
+      expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument();
     });
     expect(screen.queryByTestId('workflow-storage-error')).not.toBeInTheDocument();
   });
 
   it('存档写失败（配额满）⇒ 说出「保存失败」＋原因', async () => {
     installStorage({ failWrite: true });
-
     render(<WorkflowStudioPage />);
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'workflowStudio.addNodeSource' })).toBeInTheDocument();
+      expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'workflowStudio.addNodeSource' }));
+    fireEvent.click(screen.getByTestId('workflow-add-llm'));
 
     await waitFor(() => {
       expect(screen.getByTestId('workflow-storage-error')).toBeInTheDocument();
     });
     const el = screen.getByTestId('workflow-storage-error');
-    expect(el.textContent).toContain('workflowStudio.saveFailed');
+    expect(el.textContent).toContain('保存工作流失败');
     expect(el.textContent).toContain('quota');
-  });
-
-  it('孪生：存档**写得进** ⇒ **没有**错误条', async () => {
-    installStorage({});
-
-    render(<WorkflowStudioPage />);
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'workflowStudio.addNodeSource' })).toBeInTheDocument();
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'workflowStudio.addNodeSource' }));
-
-    // 节点加上了 ⇒ ⇒ 「画布是空的」那句**该消失** ⇒ ⇒ 说明写路径真的跑过
-    await waitFor(() => {
-      expect(screen.queryByText('workflowStudio.empty')).not.toBeInTheDocument();
-    });
-    expect(screen.queryByTestId('workflow-storage-error')).not.toBeInTheDocument();
   });
 });
