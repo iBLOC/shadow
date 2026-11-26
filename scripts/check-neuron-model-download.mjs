@@ -29,7 +29,7 @@
  * ⚠️ 为什么要有闸：这一刀的每一格都是「**换了名／挪了文件／删了行 ⇒ 编译
  *    照样过**」的形状 ⇒ ⇒ 唯一的证据是**形状**。
  *
- * ## 七条
+ * ## 八条
  *
  *   N1 国内默认源：合并段 `SOURCE_PRIORITY`（modelscope ＜ hf-mirror ＜
  *      huggingface）＋ `default_repo` 跟第一源 ＋ `/v1/models` 露出 `recommended`
@@ -47,6 +47,11 @@
  *   N6 懒注册：`try_register_downloaded` ＋ runtime_for miss 路径先试它
  *   N7 客户端面：历史库段（ExpansionTile）＋ `recommended`/`engine_impl`/
  *      `source` 解析 ＋ 失败行把服务端错误亮出来（`j.error`）
+ *   N8 **mel 滤波器组内嵌在 crate 里** —— candle 的 whisper 运行时**必须**
+ *      有它，而它**不在模型仓里**（在 HF 的 `spaces/lmz/candle-whisper` 那个
+ *      space 里）⇒ ⇒ 以前「拉完模型」之后**还要手动补一个文件**⇒ ⇒
+ *      「下载完即用」在下载腿上是**假的** ⇒ ⇒ 现在逐字内嵌上游原件
+ *      （sha256 钉死）＋ 加载面在**盘上缺**那份时**回落到内嵌那份**
  *
  * ## 用法
  *
@@ -57,6 +62,7 @@
  */
 
 import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -66,7 +72,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 7;
+export const RULE_COUNT = 8;
 
 /** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则 ⇒ ⇒ 不用怕反斜杠被吃）。 */
 function hits(src, needle) {
@@ -280,6 +286,26 @@ export function evaluate(sources) {
     }
   }
 
+  // N8 —— candle-whisper 的 mel 滤波器组**内嵌在 crate 里**（⇒ ⇒「拉完
+  // 模型」不必再手动补一个文件 ⇒ ⇒「下载完即用」在这一格是真的）
+  {
+    const expectedSha =
+      '36659f7523af90b41a32be885049e79577d3bf6e5e277a71764c55ac0c9b23bd';
+    if ((sources.melFilters || '').toLowerCase() !== expectedSha) {
+      add('N8', 'neuron/src/asr/mel_filters.safetensors',
+        '内嵌的 mel 滤波器组不是上游那份原件（sha256 不符）⇒ ⇒ 装出来的 whisper 用的不是同一组滤波器 ⇒ ⇒ 转写结果会悄悄变');
+    }
+    const missing = requireAll(sources.whisper || '', [
+      'include_bytes!("mel_filters.safetensors")',
+      'EMBEDDED_MEL_FILTERS',
+      'Self::load_mel_safetensors_bytes(EMBEDDED_MEL_FILTERS, num_mel_bins)',
+    ]);
+    if (missing.length > 0) {
+      add('N8', 'neuron/src/asr/whisper.rs',
+        'mel 滤波器组没有内嵌兜底（缺：' + missing.join('、') + '）⇒ ⇒「拉完模型」之后还要手动补一个文件 ⇒ ⇒「下载完即用」是假的');
+    }
+  }
+
   return findings;
 }
 
@@ -298,6 +324,26 @@ function readSource(paths) {
     }
   }
   return { src: null, path: paths[0] };
+}
+
+/**
+ * 二进制源 —— 只读它的 **sha256**（不读文本）⇒ ⇒ 内嵌权重那种「非文本」
+ * 的文件也能进闸。
+ *
+ * ⚠️ **读不到 ⇒ ⇒ 报「缺失」而不是「判不了」** ⇒ ⇒ 闸会**判红**
+ * （⇒ ⇒ 「内嵌副本没了」是一个**真缺陷**，不是一个「环境不齐」）。
+ */
+function readBinarySource(paths) {
+  for (const p of paths) {
+    if (existsSync(p)) {
+      try {
+        return { src: createHash('sha256').update(readFileSync(p)).digest('hex'), path: p };
+      } catch {
+        // 读不动 ⇒ 按缺失处理（下面的判据会判红）。
+      }
+    }
+  }
+  return { src: '<missing>', path: paths[0] };
 }
 
 function collectSources() {
@@ -324,6 +370,8 @@ function collectSources() {
     desktopLib: readSource(s('shadow-desktop', 'src-tauri', 'src', 'lib.rs')),
     mobileClient: readSource(s('shadow-mobile', 'lib', 'services', 'telencephalon', 'telencephalon_client.dart')),
     mobileSheet: readSource(s('shadow-mobile', 'lib', 'widgets', 'models', 'neuron_download_sheet.dart')),
+    whisper: readSource(n('src', 'asr', 'whisper.rs')),
+    melFilters: readBinarySource(n('src', 'asr', 'mel_filters.safetensors')),
   };
 }
 
@@ -396,6 +444,12 @@ function compliantFixture() {
       'if (entry.engineImpl.isNotEmpty)',
       'if ((j.error ?? \'\').isNotEmpty)',
     ].join(NL),
+    whisper: [
+      'const EMBEDDED_MEL_FILTERS: &[u8] = include_bytes!("mel_filters.safetensors");',
+      'Self::load_mel_safetensors_bytes(EMBEDDED_MEL_FILTERS, num_mel_bins)',
+    ].join(NL),
+    melFilters:
+      '36659f7523af90b41a32be885049e79577d3bf6e5e277a71764c55ac0c9b23bd',
   };
 }
 
@@ -430,6 +484,7 @@ export function selfTest() {
     ['N5', (s) => ({ ...s, encMobile: s.encMobile.replace('model_dir: data_dir.map(', 'model_dir: None, // data_dir.map') })],
     ['N6', (s) => ({ ...s, llmRegistry: s.llmRegistry.replace('self.try_register_downloaded(model_id)', 'self.try_register_downloaded("x")') })],
     ['N7', (s) => ({ ...s, mobileSheet: s.mobileSheet.replace('j.error', 'jobFailure') })],
+    ['N8', (s) => ({ ...s, melFilters: 'deadbeef' })],
   ];
   for (const [rule, mutate] of mutations) {
     check(`变异 → 恰好 ${rule} 一条红`, () => {
@@ -440,7 +495,7 @@ export function selfTest() {
   }
 
   check('判据条数与 RULE_COUNT 一致（尺子自己也要被量）', () => {
-    assertEq(RULE_COUNT, 7, 'RULE_COUNT');
+    assertEq(RULE_COUNT, 8, 'RULE_COUNT');
     // N1 有两处落点（catalog ＋ handlers）—— 变异覆盖了两者。
     assertEq(mutations.filter(([r]) => r === 'N1').length, 2, 'N1 的变异道数');
   });
