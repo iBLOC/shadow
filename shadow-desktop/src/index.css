@@ -16,8 +16,34 @@
    ⚠️ **扫描面必须与 v3 的 `content` 逐字同构** ⇒ ⇒ 下面那两条 `@source`
    就是 v3 两条 glob 的逐字搬运（**判决性**验证过：只存在于 tests/ 的标记类
    **不进产物**，而 src/ 里的真类**进**）。 */
+/* ⚠️⚠️ **astryx 的层序必须钉在 Tailwind 之前**（B1，2026-11-27）
+   ------------------------------------------------------------------
+   astryx 自带三层（`reset` / `astryx-base` / `astryx-theme`）。CSS layer 的
+   优先级由**首次声明顺序**决定 ⇒ ⇒ 若它们出现在 Tailwind 的 `utilities`
+   之后 ⇒ ⇒ **astryx 的组件样式会压过我们的工具类** ⇒ ⇒ 我们在 astryx 组件上
+   写的 `p-4` / `bg-card` 全部失效 ⇒ ⇒ 而且**静态层看不出来**（类还在、CSS 还在）。
+   ⇒ ⇒ 所以这一行必须在文件最顶部：把 astryx 三层排在最前（优先级最低），
+   Tailwind 四层自然排在它们之后（更高）⇒ ⇒ 工具类仍能覆盖组件样式。
+   与官方 Tailwind v4 配方同序（官方那行是
+   `@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;`
+   —— 我们额外把 astryx 的 reset 又提前一档，因为它比 preflight 更该低）。 */
+@layer reset, astryx-base, astryx-theme;
+
 @import 'tailwindcss' source(none);
 @import './styles/tokens.css';
+
+/* astryx：预编译 CSS（**不需要构建插件**）—— reset（语义复位）＋ 组件样式
+   ＋ 主题 token。theme.css 由 `@astryxdesign/theme-neutral` 提供，用的是
+   upstream neutral 那一套（`--color-accent: light-dark(#1b1b1b,#f1f1f1)`
+   ⇒ ⇒ 与我们「主色是反色」的硬规则同构）。
+   ⚠️ 我们**不** import `@astryxdesign/core/tailwind-theme.css` ——
+   那一份是「把 astryx token 映射成 Tailwind 工具类名」的桥（B0 尖峰验过能用），
+   但它会把 `bg-surface` / `border-border` / `rounded-md` 这些**我们已经在用的
+   类名**重新定义一遍 ⇒ ⇒ 与本仓 `tokens.css` 的语义撞车。
+   B3 真换组件时再按需引；现在先保住现有工具类的语义。 */
+@import '@astryxdesign/core/reset.css';
+@import '@astryxdesign/core/astryx.css';
+@import '@astryxdesign/theme-neutral/theme.css';
 
 @config '../tailwind.config.ts';
 @custom-variant dark (&:is(.dark *));
