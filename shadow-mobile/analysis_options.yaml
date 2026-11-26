@@ -61,6 +61,13 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+    # ⚠️ **vendored 第三方包不参与本仓的 lint**（2026-11-27）——
+    # `third_party/astryx_ui` 是社区实现的 astryx（MIT，见那份 NOTICE）。
+    # **它的代码不是我们的代码**：我们不改它（改了就没法重新 vendor），
+    # 也就不该拿本仓的规则去判它。不 exclude 的话 `flutter analyze` 会把
+    # 258 个 dart 文件按我们这套规则全扫一遍 ⇒ ⇒ 一堆与产品无关的 issue
+    # ⇒ ⇒ 真正的问题被淹掉（闸的读数失去意义）。
+    - third_party/**
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options
