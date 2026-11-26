@@ -159,7 +159,7 @@ export function TracePage() {
       case 'node_end': return <CheckCircle size={14} className="text-green-500" />;
       case 'flow_end': return <Zap size={14} className="text-yellow-500" />;
       case 'flow_error': return <XCircle size={14} className="text-red-500" />;
-      default: return <Activity size={14} className="text-gray-500" />;
+      default: return <Activity size={14} className="text-muted-foreground" />;
     }
   };
 

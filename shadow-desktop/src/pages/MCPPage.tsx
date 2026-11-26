@@ -399,7 +399,7 @@ function StatusBadge({ state }: { state: string }) {
   const colorMap: Record<string, string> = {
     running: 'bg-green-500/20 text-green-600 border-green-500/30',
     error: 'bg-red-500/20 text-red-600 border-red-500/30',
-    stopped: 'bg-gray-500/20 text-gray-600 border-gray-500/30',
+    stopped: 'bg-muted/20 text-muted-foreground border-border',
   };
   return (
     <span className={cn('inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium', colorMap[state] ?? colorMap.stopped)}>

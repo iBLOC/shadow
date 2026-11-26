@@ -964,7 +964,7 @@ export function ProvidersPage() {
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-md text-gray-500">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground">
                         {provider.preset_id ? <Cpu size={20} /> : <Server size={20} />}
                       </div>
                       <div>
