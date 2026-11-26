@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>海马体 · 数据流向架构图</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#f7f5f0; --card:#ffffff; --line:#e9e3d6; --line-soft:#f0ece2;
+    --ink:#14171e; --ink2:#3a4256; --muted:#7c7a72;
+    --primary:#2f6f5e; --primary-soft:rgba(47,111,94,.08);
+    --warm:#c97b3f; --warm-soft:rgba(201,123,63,.10);
+    --rose:#b06367; --rose-soft:rgba(176,99,103,.10);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--cream); color:var(--ink);
+    font-family:'Outfit','PingFang SC','Microsoft YaHei',sans-serif;
+    font-size:15px; line-height:1.6;
+    background-image:
+      radial-gradient(1200px 400px at 88% -8%, rgba(47,111,94,.055), transparent 60%),
+      radial-gradient(900px 380px at 4% 104%, rgba(201,123,63,.05), transparent 60%);
+  }
+  .wrap{max-width:1080px; margin:0 auto; padding:44px 22px 72px}
+  h1{font-family:'DM Serif Display',serif; font-weight:400; font-size:34px; line-height:1.2; letter-spacing:-.01em; margin:0 0 10px}
+  .sub{color:var(--ink2); font-size:15px; max-width:74ch; margin:0 0 26px}
+  .eyebrow{font-family:'JetBrains Mono',monospace; font-size:12px; letter-spacing:.14em; color:var(--primary); text-transform:uppercase; margin:0 0 12px}
+  h2{font-family:'DM Serif Display',serif; font-weight:400; font-size:23px; margin:0 0 6px; letter-spacing:-.005em}
+  .note{color:var(--muted); font-size:13.5px; margin:0 0 16px; max-width:80ch}
+  section{margin-top:46px}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px 20px; box-shadow:0 2px 8px rgba(0,0,0,.04)}
+  .stat-strip{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:22px 0 0}
+  .stat{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px 16px}
+  .stat .k{font-family:'JetBrains Mono',monospace; font-size:22px; color:var(--primary); line-height:1.1}
+  .stat .v{font-size:12.5px; color:var(--muted); margin-top:5px; line-height:1.45}
+  .figure{background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px 14px 10px; box-shadow:0 4px 16px -2px rgba(0,0,0,.06); overflow-x:auto}
+  .figure svg{display:block; width:100%; height:auto; min-width:940px}
+  .legend{display:flex; flex-wrap:wrap; gap:16px; padding:10px 8px 4px; font-size:12.5px; color:var(--muted)}
+  .legend i{display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:6px; vertical-align:-1px}
+  table{width:100%; border-collapse:collapse; font-size:13.5px}
+  th{font-family:'JetBrains Mono',monospace; font-weight:500; font-size:11.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); text-align:left; padding:0 10px 8px; border-bottom:1px solid var(--line)}
+  td{padding:9px 10px; border-bottom:1px solid var(--line-soft); vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  td.mono{font-family:'JetBrains Mono',monospace; font-size:12.5px; white-space:nowrap}
+  .tag{display:inline-block; font-family:'JetBrains Mono',monospace; font-size:11px; padding:2px 7px; border-radius:999px; border:1px solid var(--line); color:var(--ink2); background:#fbfaf7}
+  .tag.hot{border-color:rgba(201,123,63,.45); color:var(--warm); background:var(--warm-soft)}
+  .tag.cold{border-color:rgba(47,111,94,.40); color:var(--primary); background:var(--primary-soft)}
+  .grid3{display:grid; grid-template-columns:repeat(3,1fr); gap:14px}
+  .grid3 .card h3{font-family:'DM Serif Display',serif; font-weight:400; font-size:17px; margin:0 0 7px}
+  .grid3 .card p{margin:0; font-size:13.5px; color:var(--ink2)}
+  .rule{display:flex; gap:10px; align-items:flex-start; margin-top:10px; font-size:13px; color:var(--ink2)}
+  .rule b{color:var(--ink)}
+  .warn{border-left:2px solid var(--rose); padding-left:12px; color:var(--ink2); font-size:13.5px}
+  .kv{display:grid; grid-template-columns:150px 1fr; row-gap:9px; column-gap:16px; margin:0; font-size:13.5px}
+  .kv dt{color:var(--muted); border-bottom:1px dashed var(--line); padding-bottom:7px}
+  .kv dd{margin:0; border-bottom:1px dashed var(--line); padding-bottom:7px}
+  footer{margin-top:52px; padding-top:18px; border-top:1px solid var(--line); color:var(--muted); font-size:12.5px}
+  @media (max-width:860px){
+    .stat-strip{grid-template-columns:repeat(2,1fr)}
+    .grid3{grid-template-columns:1fr}
+    h1{font-size:28px}
+    .wrap{padding:30px 16px 56px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <p class="eyebrow">iBLOC · hippocampus / telencephalon · 2026-11-24</p>
+  <h1>记忆的数据流向：写入落在热层，晋升进冷层，读面跨两层</h1>
+  <p class="sub">
+    这一刀把「热记忆不向量化」从想法变成了一张真的表（<code>hot.lance</code>），
+    并把检索面改成<b>跨两层</b>：新写的记忆先落在没有向量列的热层里（省下每条一次
+    provider 调用与 6 KB/行），晋升时批量向量化搬进冷层，关键词通道在两层上都读，
+    向量通道只在冷层上读。图里每一根箭头都是代码里真实存在的一条路。
+  </p>
+
+  <div class="stat-strip">
+    <div class="stat"><div class="k">6 KB</div><div class="v">热层每行省下的向量列<br>（Lance 每数据集固定 schema ⇒ 必须分表）</div></div>
+    <div class="stat"><div class="k">1 → N</div><div class="v">每条一次 provider 调用<br>→ 一批一次（晋升时算）</div></div>
+    <div class="stat"><div class="k">0.990</div><div class="v">真实散文中文真词 hit@1<br>（n-gram 2..3，默认分析器）</div></div>
+    <div class="stat"><div class="k">2.4%</div><div class="v">负控假命中率（n-gram 2..3 默认档）<br>（ICU 是 89.6% ⇒ 不切）</div></div>
+  </div>
+
+  <section>
+    <h2>主图：一条记忆从被说出来，到被找回来</h2>
+    <p class="note">
+      上排＝写入面；中排＝存储面（热层 ⇄ 冷层 ⇄ 本体面）；下排＝读面。
+      实线＝数据流；虚线＝控制流（门控、晋升器、时钟）。箭头上的字是<b>代码里真实存在的那个函数或那张表</b>。
+    </p>
+    <div class="figure">
+      <svg viewBox="0 0 1200 860" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="海马体数据流向架构图">
+        <defs>
+          <marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#3a4256"/>
+          </marker>
+          <marker id="arwWarm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#c97b3f"/>
+          </marker>
+          <marker id="arwRose" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#b06367"/>
+          </marker>
+        </defs>
+
+        <!-- lane rails -->
+        <g font-family="'JetBrains Mono',monospace" font-size="11" fill="#7c7a72" letter-spacing="1.6">
+          <text x="14" y="58">WRITE</text>
+          <text x="14" y="256">STORE</text>
+          <text x="14" y="486">READ</text>
+        </g>
+        <g stroke="#e9e3d6" stroke-dasharray="3 5">
+          <line x1="96" y1="20" x2="96" y2="840"/>
+          <line x1="10" y1="212" x2="1190" y2="212"/>
+          <line x1="10" y1="442" x2="1190" y2="442"/>
+        </g>
+
+        <!-- ===== WRITE row ===== -->
+        <g>
+          <rect x="130" y="28" width="212" height="62" rx="12" fill="#ffffff" stroke="#e9e3d6"/>
+          <text x="146" y="53" font-size="14.5" fill="#14171e" font-weight="500">端脑 · 桌面 · MCP</text>
+          <text x="146" y="73" font-size="12" fill="#7c7a72">POST /api/memory</text>
+
+          <rect x="382" y="28" width="176" height="62" rx="12" fill="#ffffff" stroke="#e9e3d6"/>
+          <text x="398" y="53" font-size="14.5" fill="#14171e" font-weight="500">门控 door_policy</text>
+          <text x="398" y="73" font-size="12" fill="#7c7a72">POST ⇒ admin 门</text>
+
+          <rect x="598" y="28" width="234" height="62" rx="12" fill="#ffffff" stroke="#e9e3d6"/>
+          <text x="614" y="53" font-size="14.5" fill="#14171e" font-weight="500">hippocampus-server</text>
+          <text x="614" y="73" font-size="12" fill="#7c7a72">handlers · add_memory</text>
+
+          <rect x="872" y="28" width="256" height="62" rx="12" fill="#ffffff" stroke="#e9e3d6"/>
+          <text x="888" y="53" font-size="14.5" fill="#14171e" font-weight="500">HybridRAGEngine</text>
+          <text x="888" y="73" font-size="12" fill="#7c7a72">写：insert_memory</text>
+
+          <path d="M342 59 H378" stroke="#3a4256" stroke-width="1.6" marker-end="url(#arw)"/>
+          <path d="M558 59 H594" stroke="#3a4256" stroke-width="1.6" marker-end="url(#arw)"/>
+          <path d="M832 59 H868" stroke="#3a4256" stroke-width="1.6" marker-end="url(#arw)"/>
+          <path d="M1000 90 V150" stroke="#3a4256" stroke-width="1.6" marker-end="url(#arw)"/>
+          <text x="1008" y="126" font-size="11.5" fill="#7c7a72">存储后端</text>
+        </g>
+
+        <!-- ===== STORE row ===== -->
+        <g>
+          <rect x="130" y="228" width="330" height="100" rx="14" fill="#fdf7f0" stroke="#c97b3f" stroke-opacity=".55"/>
+          <text x="150" y="256" font-size="15" fill="#14171e" font-weight="600">热层 hot.lance</text>
+          <text x="150" y="279" font-size="12.5" fill="#3a4256">新写入的唯一源 · <tspan font-family="'JetBrains Mono',monospace">没有 embedding 列</tspan></text>
+          <text x="150" y="299" font-size="12.5" fill="#3a4256">写入时 <tspan font-family="'JetBrains Mono',monospace">不算向量</tspan> ⇒ 省一次 provider 调用</text>
+          <text x="150" y="317" font-size="11.5" fill="#7c7a72">FTS 倒排（n-gram 2..3）· 关键词通道立刻看得见</text>
+
+          <rect x="548" y="228" width="330" height="100" rx="14" fill="#f3f8f6" stroke="#2f6f5e" stroke-opacity=".45"/>
+          <text x="568" y="256" font-size="15" fill="#14171e" font-weight="600">冷层 memory.lance</text>
+          <text x="568" y="279" font-size="12.5" fill="#3a4256">历史记忆 · <tspan font-family="'JetBrains Mono',monospace">embedding</tspan> 列（1536 维，不可空）</text>
+          <text x="568" y="299" font-size="12.5" fill="#3a4256">向量 IVF 索引 · FTS 倒排</text>
+          <text x="568" y="317" font-size="11.5" fill="#7c7a72">盘上是用户真相；出厂骨架只在读面合并</text>
+
+          <rect x="946" y="228" width="200" height="100" rx="14" fill="#ffffff" stroke="#e9e3d6"/>
+          <text x="964" y="256" font-size="15" fill="#14171e" font-weight="600">本体面</text>
+          <text x="964" y="279" font-size="12.5" fill="#3a4256">graph/lance</text>
+          <text x="964" y="299" font-size="12.5" fill="#3a4256">nodes · edges</text>
+          <text x="964" y="317" font-size="11.5" fill="#7c7a72">三元组落 GraphNode/Edge</text>
+
+          <!-- hot -> cold : promotion -->
+          <path d="M460 258 H544" stroke="#c97b3f" stroke-width="2.2" marker-end="url(#arwWarm)"/>
+          <text x="502" y="240" font-size="12" fill="#c97b3f" text-anchor="middle" font-weight="500">晋升</text>
+          <path d="M502 274 C502 300 502 300 502 314" stroke="#c97b3f" stroke-width="1.4" stroke-dasharray="4 4" fill="none"/>
+          <text x="502" y="330" font-size="11" fill="#c97b3f" text-anchor="middle">批量向量化</text>
+
+          <!-- engine -> hot -->
+          <path d="M960 90 C960 150 300 150 296 224" stroke="#3a4256" stroke-width="1.6" fill="none" marker-end="url(#arw)"/>
+          <!-- engine -> ontology -->
+          <path d="M1090 90 V150 C1090 180 1037 180 1037 224" stroke="#3a4256" stroke-width="1.6" fill="none" marker-end="url(#arw)"/>
+          <!-- engine -> cold (direct writes: consolidator / update) -->
+          <path d="M1000 90 V150 C1000 200 713 200 713 224" stroke="#7c7a72" stroke-width="1.4" stroke-dasharray="5 4" fill="none" marker-end="url(#arw)"/>
+          <text x="722" y="196" font-size="11" fill="#7c7a72">巩固器 / 改写冷行</text>
+        </g>
+
+        <!-- ===== READ row ===== -->
+        <g>
+          <rect x="130" y="474" width="252" height="100" rx="14" fill="#ffffff" stroke="#e9e3d6"/>
+          <text x="148" y="500" font-size="14.5" fill="#14171e" font-weight="600">关键词通道</text>
+          <text x="148" y="522" font-size="12.5" fill="#3a4256">热层 FTS ∪ 冷层 FTS</text>
+          <text x="148" y="542" font-size="12.5" fill="#3a4256">两套 BM25 ⇒ 各自归一再合并</text>
+          <text x="148" y="562" font-size="11.5" fill="#7c7a72">⇒ 相对 margin 过滤（绝对分不成立）</text>
+
+          <rect x="420" y="474" width="232" height="100" rx="14" fill="#ffffff" stroke="#e9e3d6"/>
+          <text x="438" y="500" font-size="14.5" fill="#14171e" font-weight="600">向量通道</text>
+          <text x="438" y="522" font-size="12.5" fill="#3a4256">冷层 IVF 近似最近邻</text>
+          <text x="438" y="542" font-size="12.5" fill="#3a4256">热层无向量 ⇒ 窗口期看不见</text>
+          <text x="438" y="562" font-size="11.5" fill="#7c7a72">余弦 1/(1+d)，被压在 ~0.18–0.24</text>
+
+          <rect x="690" y="474" width="204" height="100" rx="14" fill="#ffffff" stroke="#e9e3d6"/>
+          <text x="708" y="500" font-size="14.5" fill="#14171e" font-weight="600">图通道</text>
+          <text x="708" y="522" font-size="12.5" fill="#3a4256">本体节点 / 边</text>
+          <text x="708" y="542" font-size="12.5" fill="#3a4256">孤儿节点不合成</text>
+          <text x="708" y="562" font-size="11.5" fill="#7c7a72">（被删记忆的影子不许复活）</text>
+
+          <rect x="932" y="474" width="196" height="100" rx="14" fill="#ffffff" stroke="#e9e3d6"/>
+          <text x="950" y="500" font-size="14.5" fill="#14171e" font-weight="600">融合 Raw</text>
+          <text x="950" y="522" font-size="12.5" fill="#3a4256">BM25 量级胜出</text>
+          <text x="950" y="542" font-size="12.5" fill="#3a4256">（≈20× 向量通道）</text>
+          <text x="950" y="562" font-size="11.5" fill="#7c7a72">maxnorm / rrf 量过，更差</text>
+
+          <path d="M296 324 V470" stroke="#3a4256" stroke-width="1.6" fill="none" marker-end="url(#arw)"/>
+          <path d="M713 324 V380 C713 400 256 400 256 470" stroke="#3a4256" stroke-width="1.6" fill="none" marker-end="url(#arw)"/>
+          <path d="M713 324 V470" stroke="#3a4256" stroke-width="1.6" fill="none" marker-end="url(#arw)"/>
+          <path d="M1037 324 V380 C1037 430 792 430 792 470" stroke="#3a4256" stroke-width="1.6" fill="none" marker-end="url(#arw)"/>
+
+          <path d="M382 517 H416" stroke="#3a4256" stroke-width="1.6" marker-end="url(#arw)"/>
+          <path d="M652 517 H686" stroke="#3a4256" stroke-width="1.6" marker-end="url(#arw)"/>
+          <path d="M894 517 H928" stroke="#3a4256" stroke-width="1.6" marker-end="url(#arw)"/>
+        </g>
+
+        <!-- ===== rerank + result ===== -->
+        <g>
+          <rect x="300" y="626" width="240" height="80" rx="14" fill="#ffffff" stroke="#e9e3d6"/>
+          <text x="318" y="652" font-size="14.5" fill="#14171e" font-weight="600">重排（用户选的那枚）</text>
+          <text x="318" y="673" font-size="12.5" fill="#3a4256">没选 ⇒ 整段跳过</text>
+          <text x="318" y="692" font-size="12.5" fill="#3a4256">失败 ⇒ 保留融合顺序（出声）</text>
+
+          <rect x="660" y="626" width="240" height="80" rx="14" fill="#f3f8f6" stroke="#2f6f5e" stroke-opacity=".45"/>
+          <text x="678" y="652" font-size="14.5" fill="#14171e" font-weight="600">结果 → 端脑 → 客户端</text>
+          <text x="678" y="673" font-size="12.5" fill="#3a4256">SearchResult（memory + score）</text>
+          <text x="678" y="692" font-size="12.5" fill="#3a4256">分数是融合分，不是原始 BM25</text>
+
+          <path d="M1030 560 V600 C1030 620 420 620 420 622" stroke="#3a4256" stroke-width="1.6" fill="none" marker-end="url(#arw)"/>
+          <path d="M540 666 H656" stroke="#3a4256" stroke-width="1.6" marker-end="url(#arw)"/>
+          <path d="M780 666 V606 C780 590 1010 590 1010 574" stroke="#3a4256" stroke-width="1.6" fill="none" marker-end="url(#arw)"/>
+        </g>
+
+        <!-- promoter clock -->
+        <g>
+          <rect x="946" y="626" width="182" height="80" rx="14" fill="#fdf7f0" stroke="#c97b3f" stroke-opacity=".5"/>
+          <text x="964" y="652" font-size="14.5" fill="#14171e" font-weight="600">晋升器（后台）</text>
+          <text x="964" y="673" font-size="12.5" fill="#3a4256">每 30 秒一跳</text>
+          <text x="964" y="692" font-size="12.5" fill="#3a4256">窗口：256 行 / 300 秒</text>
+          <path d="M1037 626 V340" stroke="#c97b3f" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#arwWarm)"/>
+        </g>
+
+        <!-- s3 -->
+        <g>
+          <rect x="130" y="626" width="150" height="80" rx="14" fill="#ffffff" stroke="#e9e3d6"/>
+          <text x="146" y="652" font-size="13.5" fill="#14171e" font-weight="600">S3 一路上行</text>
+          <text x="146" y="672" font-size="12" fill="#3a4256">备份，非共享</text>
+          <text x="146" y="690" font-size="12" fill="#7c7a72">local_s3_sync</text>
+          <path d="M205 626 V350 C205 330 295 330 295 328" stroke="#7c7a72" stroke-width="1.3" stroke-dasharray="4 4" fill="none" marker-end="url(#arw)"/>
+        </g>
+      </svg>
+      <div class="legend">
+        <span><i style="background:#c97b3f"></i>热层 ⇄ 冷层（晋升：批量向量化）</span>
+        <span><i style="background:#2f6f5e"></i>已被读面证明成立的那一段</span>
+        <span><i style="background:#e9e3d6"></i>既有面（写入 / 存储 / 读 / 融合）</span>
+        <span>虚线 ＝ 控制流（门控、时钟、备份）</span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>存储面：一个根，十二张表</h2>
+    <p class="note">
+      Lance 的 schema <b>按数据集固定</b>，所以「热层不要向量列」这件事只能靠<b>另一张表</b>表达 ——
+      这不是风格选择，是格式逼出来的。迁移与备份走的是<b>同一份清单</b>（<code>migrate::DATASETS</code>），
+      漏一张 ⇒ 迁移后那一块留在旧根且<b>不报错</b>。
+    </p>
+    <div class="card" style="padding:16px 18px">
+      <table>
+        <thead><tr><th>数据集</th><th>作用</th><th>向量</th><th>谁在写</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">hot.lance</td><td>热层：新记忆的唯一源，窗口期</td><td><span class="tag hot">无向量列</span></td><td>写入面（insert_memory）</td></tr>
+          <tr><td class="mono">memory.lance</td><td>冷层：历史记忆 + 向量空间</td><td><span class="tag cold">1536 维</span></td><td>晋升器 / 巩固器 / 改写</td></tr>
+          <tr><td class="mono">graph/nodes</td><td>本体节点（含 episode 链接）</td><td>—</td><td>本体面 / 观察者</td></tr>
+          <tr><td class="mono">graph/edges</td><td>本体边</td><td>—</td><td>本体面</td></tr>
+          <tr><td class="mono">documents.lance</td><td>文档索引（另一张向量空间）</td><td><span class="tag cold">有</span></td><td>文档面</td></tr>
+          <tr><td class="mono">sessions.lance</td><td>会话</td><td>—</td><td>会话管理</td></tr>
+          <tr><td class="mono">messages.lance</td><td>消息</td><td>—</td><td>会话管理</td></tr>
+          <tr><td class="mono">consolidator_state.lance</td><td>巩固器状态（待巩固计数）</td><td>—</td><td>巩固器</td></tr>
+          <tr><td class="mono">consolidation_runs.lance</td><td>巩固批次记录</td><td>—</td><td>巩固器</td></tr>
+          <tr><td class="mono">visual_faces / objects / persons</td><td>视觉图三张 payload 表</td><td>—</td><td>视觉面</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>多端多脑共享：三条纪律，各自有代价</h2>
+    <div class="grid3">
+      <div class="card">
+        <h3>一个数据根，一个写者</h3>
+        <p>Lance 数据集是<b>单写者</b>的 ⇒ ⇒ 两个海马体进程不能指向同一个根。要共享记忆，就跑<b>一个</b>海马体服务，用 <code>tenant_id</code> 分人。</p>
+      </div>
+      <div class="card">
+        <h3>租户在列里，不在 JSON 里</h3>
+        <p><code>tenant_id</code> 是顶层列 ⇒ ⇒ 谓词能下推进扫描（prefilter）⇒ ⇒ 跨租户的行不会进候选集，也不会被任何重排救回来。</p>
+      </div>
+      <div class="card">
+        <h3>S3 是备份，不是共享存储</h3>
+        <p><code>local_s3_sync</code> 是<b>一路上行</b>：本地覆盖远端。它救的是「机器没了」，不是「两台脑一起写」。</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>这一刀量到的几件事</h2>
+    <div class="card">
+      <dl class="kv">
+        <dt>默认分析器</dt><dd>n-gram(2,3)：真实散文（<b>2000 文档 / 3947 查询</b>）中文词组 hit@1 <b>0.990</b>、真词 hit@1 <b>0.960</b>、整段命中 <b>0.999</b>、负控假命中 <b>2.4%</b>、零部署负担（无词典、无模型文件）。</dd>
+        <dt>被否掉的那一枚</dt><dd>ICU：真词 0.808、负控假命中 <b>89.6%</b>（平均 6.6 条）、p95 <b>4.1 ms</b>、体积省 5 倍 ⇒ ⇒ 「越过 5 万条切 ICU」降级为<b>出声线</b>，不是切换线。</dd>
+        <dt>jieba</dt><dd>词典分词族里最好的一档（真词 <b>0.969</b>），但假命中 31.6%、p95 ~100 ms、词典 4.84 MB 要进 APK ⇒ ⇒ 不做默认。</dd>
+        <dt>绝对阈值</dt><dd><b>不成立</b>：BM25 没有绝对量纲 —— 假命中的最高分 9.158 <b>高于</b> 真命中的最低分 2.086；而在 ICU 上用绝对分数线把假命中压下去（89.6% → 20.4%）要付 hit@1 <b>−14.4 pp</b>（0.818 → 0.674）⇒ ⇒ 那正是这笔交易要买的东西。</dd>
+        <dt>相对 margin</dt><dd>唯一「不依赖绝对量纲」的阈值，但读数显示它在默认分析器上是 <b>no-op</b>：margin 0.00 → 0.30，hit@1 / hit@10 / MRR <b>逐字相同</b>（0.9899 / 1.0000 / 0.9947）⇒ ⇒ <b>默认关</b>。它也<b>救不了 ICU</b>：假命中率在 0.00 → 0.50 恒为 0.896（相对门永远留住头名 ⇒ 「回没回东西」这一格根本不变）。它的真职责是<b>给重排减负</b>（ICU 负控候选 6.57 → 5.78 条），不是滤垃圾。</dd>
+        <dt>重排</dt><dd>oracle 上界量出来了（真答案落在候选集里的比例）：n-gram <b>0.9989</b>（当前 hit@1 0.9648 ⇒ 天花板高出 <b>3.4 pp</b>）／ICU <b>0.9429</b>（当前 0.8177 ⇒ 高出 <b>12.5 pp</b>）／jieba 0.9613（0.8780 ⇒ 8.3 pp）⇒ ⇒ <b>重排的空间与「当前排序有多差」成正比</b>。真实增量仍<b>量不了</b>：本机与设备都没有重排模型。</dd>
+        <dt>「5 万切 ICU」的真正切换条件</dt><dd>不是规模，是<b>先有一枚真重排模型</b>：ICU 那 12.5 pp 的空间只有重排能兑现（默认分析器只有 3.4 pp 可拿）⇒ ⇒ 在那之前切 ICU 的期望收益是 0（甚至负）⇒ ⇒ 规模线只是<b>出声线</b>，不是切换线。</dd>
+      </dl>
+    </div>
+    <p class="warn" style="margin-top:14px">
+      读数的边界：<b>真机那一格只到设备</b>（三星 SM-F946U，端脑在 App 内，端口随重启变）；
+      设备上 embedding 全 0（hash-bag 兜底）⇒ ⇒ <b>向量通道在设备上量不了真实语义</b>；
+      语料取自工作树 ⇒ ⇒ 绝对值随工作树漂，<b>相对排序稳定</b>；
+      阈值／重排那一格量的是 <b>oracle 上界</b>（真答案在不在候选集里），不是收益本身；<br>
+      <b>同名指标的两枚仪器</b>：本页权威读数＝<code>tok-threshold</code>（2000 文档 / 3947 查询）⇒ n-gram 假命中 <b>2.4%</b>、ICU <b>89.6%</b>；另一枚 <code>tok-real</code>（2000 句 / 3079 查询 / 250 负控）在同族语料上读到 <b>1.2%</b> / <b>92.0%</b> ⇒ ⇒ 差异来自<b>负控集不同</b>，不是同一格的两个答案 ⇒ ⇒ <b>跨仪器搬数要标来源</b>。
+    </p>
+  </section>
+
+  <footer>
+    图里的每个框都对应仓里真实存在的一张表或一个函数；没有一格是「计划中」。
+    判据级读数与台账见 <code>hippocampus/AGENTS.md</code>（U+328F 热层条 ＋ U+3290 阈值政策条）。
+  </footer>
+</div>
+</body>
+</html>
