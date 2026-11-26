@@ -38,6 +38,38 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 #    ⇒ ⇒ ⇒ 降 Rust 侧只动这三行 ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ ⇒ 所以走后者。
 tauri-build = { version = "~2.6", features = [] }
 
+[features]
+# 出厂档旋钮 —— 默认**空**：桌面端不因构建就要求机器上有 CUDA toolkit。
+#
+# ⚠ 2026-11-25（刀 8）：桌面端**经大脑**（encephalon → telencephalon → neuron）
+# 编译**那个** neuron ⇒ ⇒ 整条链**止于 candle** ⇒ ⇒ **GPU 与
+# FlashAttention-2 在出厂二进制里根本不存在**（不是「慢」，是「没有」）⇒ ⇒
+# 这三跳各加一个显式透传档 ⇒ ⇒ 「GPU 那条路」从此是**可以被要求的东西**。
+#
+# ⚠ **不进 default**：`flash-attn`／`cuda` 在**构建期**要 nvcc ⇒ ⇒
+# 进了 default ⇒ ⇒ 没有 CUDA toolkit 的机器（与 CI runner）全都编不过 ⇒ ⇒
+# 出厂默认必须仍是 CPU。发行 GPU 档时显式加 `--features flash-attn`。
+default = ["face-embedding", "speaker-embedding"]
+cuda = ["encephalon/cuda"]
+# 人脸能力（2026-11-25 刀 11）—— 桌面端这一跳的转发。
+#
+# ⚠ **进 default**：用户要的是「内置、无需配置、打包进安装包」⇒ ⇒
+#   **默认那一档**就得带着它（不是「装个开关自己开」）。
+# ⚠ 纯 Rust 后端（tract）⇒ ⇒ **构建期不要 nvcc、不要 onnxruntime.dll**。
+# ⚠ 权重由 `scripts/fetch-bundled-models.mjs` 拉进 `src-tauri/resources/models/face/`，
+#   打包时由 `tauri.conf.json` 的 bundle.resources 带走 ⇒ ⇒ 运行时**零配置**。
+face-embedding = ["encephalon/face-embedding"]
+# 声纹（CAM++）—— 桌面端这一跳的转发（2026-11-25）。
+# ⚠️ 纯 Rust 后端（tract）⇒ ⇒ 桌面端**不必带 onnxruntime.dll**；
+# 权重随安装包走（models/campplus.onnx，exe 同级）⇒ ⇒ 用户零配置。
+speaker-embedding = ["encephalon/speaker-embedding"]
+# FA 蕴含 CUDA：**每跳都显式写**（不许靠下游传递，更不许靠「反正 FA 自己会带」）。
+flash-attn = ["encephalon/flash-attn", "cuda"]
+#
+# ⚠⚠️ **这一档在构建期要 CUDA 工具链（nvcc）** ⇒ ⇒ ① 发行 GPU 档的机器／runner
+# 必须先装 nvcc；② **任何 `--all-features` 的扫描都会带上它** ⇒ ⇒
+# 桌面端自己的 CI 若将来扫全 feature，也得先装 nvcc（或把这一档排除）。
+
 [dependencies]
 # default-features = false ONLY to drop "common-controls-v6": it makes
 # muda statically import comctl32!TaskDialogIndirect, which exists only

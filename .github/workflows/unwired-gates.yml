@@ -141,6 +141,19 @@ jobs:
       #    跨仓那一面读得到 ⇒ ⇒ 两道接点（端口／事件面）都判得到。
       - name: adk2-official-names
         run: node scripts/run-gate-once.mjs scripts/check-adk2-official-names.mjs
+      # ⚠️ **ADK 2.0 工作流 × 工具面闸**（跨仓：synapse ＋ 端脑 ＋ 桌面端）。
+      # ⚠️ 2026-11-26 接线：它钉的是「**工具是不是工作流的一部分**」那一族
+      #    ⇒ ⇒ 四条阻断不变量（编译面必须是 ADK 2.0 引擎／引擎保留 ToolNode／
+      #    schema 保留 tool 节点／工具注册表保留可枚举入口）
+      #    ⇒ ⇒ ＋ 七条**事实快照**（节点装配矩阵／llm 被丢的参数／工具面四个名字／
+      #    Studio 节点种类／ToolNode 构造点／UnknownTool 构造点／flow↛工具注册表）。
+      # ⚠️ synapse ＋ telencephalon 在这个 workflow 里**都已 checkout** ⇒ ⇒
+      #    跨仓那一面读得到 ⇒ ⇒ 真判不是「判不了」。
+      - name: adk2-workflow-tools
+        run: node scripts/run-gate-once.mjs scripts/check-adk2-workflow-tools.mjs
+      # ⚠️ D3（接进 CI 的闸，自检必须印**可数读数** N/N ⇒ ⇒ 读数才可比）
+      - name: adk2-workflow-tools (self-test)
+        run: node scripts/check-adk2-workflow-tools.mjs --self-test
       # ⚠️ 能力面的凭据：每一处打这面的请求都带门认的凭据
       - name: agent-surface-credentials
         run: node scripts/run-gate-once.mjs scripts/check-agent-surface-credentials.mjs

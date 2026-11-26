@@ -328,7 +328,10 @@ jobs:
     #    要下 linuxdeploy、msi 要 WiX）还要再加 ⇒ ⇒ ⇒ ⇒ ⇒ 90 分钟不够，
     #    而「超时被杀」和「编不过」在日志里长得**几乎一样** ⇒ ⇒ ⇒ ⇒
     #    ⇒ ⇒ ⇒ 给足。
-    timeout-minutes: 150
+    # ⚠⚠️ 240（2026-11-25）：Windows 那格现在走 **desktop-gpu** 档
+    #    （带 CUDA FA2 ⇒ ⇒ 多编一整套 CUDA 内核）⇒ ⇒ 150 分钟不够 ⇒ ⇒
+    #    而「超时被杀」和「编不过」在日志里长得**几乎一样** ⇒ ⇒ 给足。
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
@@ -598,9 +601,33 @@ jobs:
           cargo metadata --locked --manifest-path shadow/shadow-desktop/src-tauri/Cargo.toml > /dev/null
           echo "::notice::Desktop lock verified — the build below will use exactly these versions."
 
-      - name: Build Tauri
-        working-directory: shadow/shadow-desktop
-        run: pnpm tauri build
+      # ⚠⚠️ **发行档由渠道表决定** —— 发行链里**不许**硬编码 feature
+      #    （scripts/neuron-channels.json 是唯一出处 ⇒ ⇒ 闸 G19 钉住）。
+      #    · windows-latest：下面装完 CUDA 工具链 ⇒ ⇒ **desktop-gpu** 档（带 CUDA FA2）
+      #    · ubuntu／macOS：没有 nvcc ⇒ ⇒ **desktop-cpu** 档（脚本会**出声**说明为什么退）
+      - name: Install the CUDA toolkit (Windows GPU 档)
+        if: matrix.os == 'windows-latest'
+        shell: bash
+        run: |
+          set -eu
+          choco install cuda-toolkit -y --no-progress
+          # ⚠ **装完必须把 PATH 接上** —— GitHub Actions 的每个 step 都从 job
+          #    开始时的环境拿 PATH ⇒ ⇒ 新装的工具链**不在** PATH 里
+          #    ⇒ ⇒ 不显式接上，后面那步照样「没有 nvcc」⇒ ⇒ 静默退成 CPU 档
+          #    ⇒ ⇒ 而产物看上去还是「正常发版」⇒ ⇒ 那种漂移最难发现。
+          CUDA_DIR="$(ls -d '/c/Program Files/NVIDIA GPU Computing Toolkit/CUDA/'* | tail -1)"
+          echo "CUDA_DIR=$CUDA_DIR" >> "$GITHUB_ENV"
+          echo "$CUDA_DIR/bin" >> "$GITHUB_PATH"
+          # ⚠ **断言它真的在** —— 装了不等于用了（与 RUSTUP_TOOLCHAIN 同一条纪律）。
+          export PATH="$CUDA_DIR/bin:$PATH"
+          which nvcc || (echo "::error::nvcc is not on PATH after installing the CUDA toolkit"; exit 1)
+          nvcc --version
+
+      - name: Decide the release channel (渠道表决定的档位)
+        run: node shadow/scripts/release-desktop.mjs --dry-run
+
+      - name: Build Tauri (渠道表决定的档位)
+        run: node shadow/scripts/release-desktop.mjs
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
@@ -829,6 +856,21 @@ jobs:
         working-directory: shadow/shadow-mobile
         run: flutter pub get
 
+      # ⚠️ **内置权重（声纹）必须进 APK 的 assets**（2026-11-25）——
+      #   APK 的 assets 是**压缩包里的条目**，neuron（.so）读不到 ⇒ ⇒
+      #   Kotlin 启动时把 assets/models/campplus.onnx 拷到 filesDir/models
+      #   ⇒ ⇒ 大脑把那个目录指给 neuron（NEURON_MODELS_DIR）⇒ ⇒ 零配置。
+      # ⚠️ **权重不入库**（28 MB 二进制）⇒ ⇒ 出包前必须先拉并校验 sha256
+      #   ⇒ ⇒ 拉不到／校验不过 ⇒ ⇒ **不构建**（宁可没有包，不发一个没权重的包）。
+      - name: Fetch the bundled weights into the APK assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          node shadow/scripts/fetch-bundled-models.mjs \
+            --only campplus \
+            --out shadow/shadow-mobile/android/app/src/main/assets
+          ls -l shadow/shadow-mobile/android/app/src/main/assets/models/
+
       - name: Build APK
         working-directory: shadow/shadow-mobile
         # ⚠️ **不能**加 `--split-per-abi`：AGP 里「ndk abiFilters」与
@@ -856,6 +898,25 @@ jobs:
           set -e
           if [ "$code" = "2" ]; then
             echo "::warning::海马体那一格判不了（读不了这个 APK）—— 绝不当成绿"
+            exit 0
+          fi
+          exit "$code"
+
+      # ⚠️⚠️ **第四道产物闸：发出去的包里**到底有没有**声纹那条腿**** —— 2026-11-26 实测补齐。
+      #   「APK 里那份 ↔ jniLibs 那份**逐字节相同**」**不等于**「包里有声纹」
+      #   （两份**都是旧的**时它照样绿）⇒ ⇒ 而**实测**：旧 `.so` 里 `speaker-embedding`
+      #   **命中 2 处**（假判据！）⇒ ⇒ 真判别符是 `campplus.onnx`（旧包 **0** 处）⇒ ⇒
+      #   ⇒ 必须**单独判**「权重在不在包里 ＋ 腿在不在 `.so` 里 ＋ 拷贝那一格接上了没有」。
+      #   ⚠️ 退出码 2 =「判不了」⇒ ⇒ 显式说判不了，不许当成绿。
+      - name: Verify the shipped APK carries the voiceprint leg
+        shell: bash
+        run: |
+          set +e
+          node shadow/scripts/check-apk-voiceprint.mjs --apk shadow/shadow-mobile/build/app/outputs/flutter-apk/app-release.apk
+          code=$?
+          set -e
+          if [ "$code" = "2" ]; then
+            echo "::warning::声纹那一格判不了（读不了这个 APK）—— 绝不当成绿"
             exit 0
           fi
           exit "$code"

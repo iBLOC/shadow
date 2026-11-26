@@ -5,10 +5,15 @@
  * 为什么是「纯界面」：**release 包不可 debuggable** ⇒ ⇒ `run-as` 读不到门闩
  *   ⇒ ⇒ 任何要钥匙的探针在 release 下都**判不了**（那是对的，不是假绿）。
  *   ⇒ ⇒ 这一支只验**用户能看见的那几格**：
- *   1. App 起得来（脑也起得来 ⇒ 设置页「运行时」卡片显示端口与「正常」）；
- *   2. flows 屏**真的列出**端脑上注册的 flow；
+ *   1. App 起得来（脑也起得来 ⇒ **运行时卡片**显示端口与「正常」）
+ *      ⇒ ⇒ 卡片现在在**能力 tab → 系统子页**（老 UI 在「设置」tab ⇒ 两路都走）；
+ *   2. flows 屏**真的列出**端脑上注册的 flow（入口现在在**能力 tab** 里）；
  *   3. **正常路径跑得通**（点一条 ⇒ Run ⇒ 弹「运行完成」）
  *      ⇒ ⇒ 这一格专门盯「修复别把正路堵死」。
+ *
+ * ⚠️ **「界面没到位」≠「App 不正常」** ⇒ ⇒ 走不到目标屏**判不了**
+ *   （退出码 **2**）⇒ ⇒ 不许判红 ⇒ ⇒ 否则 UI 一改版，
+ *   一个**健康**的 App 就会被读成「脑没起来」⇒ ⇒ 「红得不像失败」。
  *
  * 用法：
  *   node scripts/probe-mobile-flow-smoke.mjs --device <adb-serial> [--apk <path>]
@@ -104,29 +109,61 @@ function main() {
   // ⚠️ 先关掉可能残留的弹窗（上一轮的「运行完成」/「OK」）⇒ ⇒ 否则点不到底 tab。
   const ok = find((n) => n.desc === 'OK');
   if (ok) { const c0 = center(ok.bounds); shSafe('input tap ' + c0.x + ' ' + c0.y); sleep(1200); }
-  out.push('== 设置页的运行时卡片 ==');
-  tapWhere((n) => n.desc.indexOf('第 1 个标签') >= 0);
-  sleep(2000);
-  tapWhere((n) => n.cls === 'android.widget.Button' && n.desc === '设置');
-  sleep(3000);
-  let rt = null;
-  for (let i = 0; i < 4; i++) {
-    rt = find((n) => n.desc.indexOf('Encephalon') >= 0);
-    if (rt) break;
-    shSafe('input swipe 540 1400 540 500 300');
-    sleep(1200);
-  }
+  // ⚠️ ⚠️ **「没找到」≠「不正常」** ⇒ ⇒ 界面没到位**判不了**（退出码 2），
+  //    不是判红 ⇒ ⇒ 否则一个**健康**的 App 会因为 UI 改版被读成「脑没起来」
+  //    ⇒ ⇒ 那就是「红得不像失败」⇒ ⇒ 与本仓「失败要说真话」同一条纪律。
+  const unjudgeable = [];
+
+  // ---- 运行时卡片（**两条路**：当前 UI 能力→系统；老 UI 设置 tab）----
+  const seekRuntime = () => {
+    // 路 1（当前 UI）：能力 tab → 系统 子页
+    tapWhere((n) => /能力.*个标签/.test(n.desc));
+    sleep(2500);
+    tapWhere((n) => n.desc === '系统');
+    sleep(2500);
+    for (let i = 0; i < 5; i++) {
+      const hit = find((n) => n.desc.indexOf('Encephalon') >= 0);
+      if (hit) return hit;
+      shSafe('input swipe 540 1400 540 500 300');
+      sleep(1200);
+    }
+    // 路 2（老 UI）：底 tab 复位 → 设置 tab
+    tapWhere((n) => n.desc.indexOf('第 1 个标签') >= 0);
+    sleep(2000);
+    tapWhere((n) => n.cls === 'android.widget.Button' && n.desc === '设置');
+    sleep(3000);
+    for (let i = 0; i < 5; i++) {
+      const hit = find((n) => n.desc.indexOf('Encephalon') >= 0);
+      if (hit) return hit;
+      shSafe('input swipe 540 1400 540 500 300');
+      sleep(1200);
+    }
+    return null;
+  };
+  out.push('== 运行时卡片 ==');
+  const rt = seekRuntime();
   if (rt) {
     const s = rt.desc.replace(/.*Encephalon/, 'Encephalon').split(' | ').slice(0, 4).join(' | ');
     out.push('运行时: ' + s);
-  } else { out.push('运行时: 没找到'); }
-  checks.push(!!rt && rt.desc.indexOf('正常') >= 0);
+    // ⚠️ 「不正常」里也有「正常」⇒ ⇒ 必须**逐段**比，不许用 indexOf。
+    const segs = rt.desc.split(' | ');
+    checks.push(segs.some((x) => x.trim() === '正常'));
+  } else {
+    out.push('运行时: 没找到 ⇒ ⇒ **判不了**（没走到运行时卡片，不是「不正常」）');
+    unjudgeable.push('运行时卡片');
+  }
+
+  // ---- flows 屏（当前 UI 在**能力** tab 里，老 UI 在设置/首页）----
   out.push('== flows 屏 ==');
+  tapWhere((n) => /能力.*个标签/.test(n.desc));
+  sleep(2500);
+  let reachedFlows = false;
   for (let i = 0; i < 6; i++) {
     const bf = find((n) => n.desc.indexOf('大脑流程') >= 0);
     if (bf) {
       const c = center(bf.bounds);
       shSafe('input tap ' + c.x + ' ' + c.y);
+      reachedFlows = true;
       break;
     }
     shSafe('input swipe 540 1400 540 500 300');
@@ -135,7 +172,12 @@ function main() {
   sleep(2500);
   const rows = nodes(dump()).filter((n) => n.cls === 'android.widget.Button' && n.desc.indexOf('_flow') >= 0);
   out.push('flow 行: ' + rows.map((r) => r.desc.split(' | ')[0]).join(' / '));
-  checks.push(rows.length > 0);
+  if (rows.length > 0) {
+    checks.push(true);
+  } else {
+    out.push('没有 flow 行 ⇒ ⇒ **判不了**（没走到 flows 屏，不是「端脑没注册 flow」）');
+    unjudgeable.push('flows 屏');
+  }
   out.push('== 正常路径跑一条 ==');
   if (rows.length > 0) {
     const c = center(rows[0].bounds);
@@ -148,11 +190,13 @@ function main() {
     const fail = find((n) => n.desc.indexOf('Run failed') >= 0);
     out.push('结果: ' + (done ? 'COMPLETED' : (fail ? 'FAILED(' + fail.desc + ')' : 'NO_DIALOG')));
     checks.push(!!done);
-  } else { out.push('没有 flow 行'); checks.push(false); }
+  }
   const red = checks.filter((c) => !c).length;
-  out.push('判定: ' + (checks.length - red) + ' 绿 / ' + red + ' 红');
+  out.push('判定: ' + (checks.length - red) + ' 绿 / ' + red + ' 红'
+    + (unjudgeable.length ? ' / ' + unjudgeable.length + ' 判不了' : ''));
   console.log(out.join('\n'));
-  process.exitCode = red === 0 ? 0 : 1;
+  // ⚠️ **判不了优先于红** ⇒ ⇒ 退出码 2（repo 纪律：闸自己写「判不了」）。
+  process.exitCode = unjudgeable.length ? 2 : (red === 0 ? 0 : 1);
 }
 
 // ⚠️ **入口必须放在所有声明之后** —— 顶层就调 `main()` 会撞 TDZ

@@ -33,6 +33,12 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "resources": {
+      "resources/models/face/yunet.onnx": "models/face/yunet.onnx",
+      "resources/models/face/mobile_facenet.onnx": "models/face/mobile_facenet.onnx",
+      "resources/models/face/mobile_facenet.data": "models/face/mobile_facenet.data",
+      "resources/models/campplus.onnx": "models/campplus.onnx"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

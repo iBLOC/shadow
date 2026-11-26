@@ -390,6 +390,21 @@ jobs:
       - name: Desktop single A2UI carrier check (self-test)
         run: node scripts/check-desktop-single-a2ui-carrier.mjs --self-test
 
+      # 「一轮对话的控制面」闸 —— **等待回复期间**两端能做什么，钉在同一份口径上。
+      # ⚠️ 2026-11-26 那一刀：用户逐字提的「撤销没用／没有终止按钮／发不了下一条／
+      #   下一条要能排队或打断／队列里的也能推入打断」⇒ ⇒ 两端**曾经一件都不成立**
+      #   （移动端「撤销」是写死的空操作；两端都没有停止钮；等待期整个输入条被禁）。
+      # ⚠️ 判据**钉两端同口径**（停止钮／两种模式且默认排队／队列可推入打断／
+      #   「已停止」标记／两端都真的叫端脑取消／**停止的顺序**：先叫端脑、再断本地）
+      #   ⇒ ⇒ 并**判端脑那条路由在不在**（不在 ⇒ ⇒ 两端那一跳 404 ⇒ ⇒
+      #   「停止」只停在客户端 ⇒ ⇒ 失败长得像成功）。
+      # ⚠️ **端脑不在 ⇒ ⇒ 退出码 2（判不了）**，不是绿。
+      - name: Chat turn control check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-chat-turn-control.mjs
+
+      - name: Chat turn control check (self-test)
+        run: node scripts/check-chat-turn-control.mjs --self-test
+
       # 两端供应商面**逐项对齐**闸 —— 「供应商都是大脑提供的」这句话的守门人。
       # ⚠️ 桌面端与移动端打的是**同一张端脑表** ⇒ ⇒ 两端必须发**同一组字段**、
       # 打**同一组端点** ⇒ ⇒ 而「少发一个字段」的后果是**静默降级**：大脑对
