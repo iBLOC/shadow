@@ -1,0 +1,170 @@
+/**
+ * **语音输入失败的归因** —— 与移动端 `lib/asr_engine.dart` 的
+ * `classifyAsrFailure` **逐条同源**（同一套字形判据、同一套三类）
+ * ⇒ ⇒ 两端不会各说各话（在哪端按的钮，听到的话就该是同一句）。
+ *
+ * ## 为什么要有这一刀
+ *
+ * ⚠️ 端脑对「这台大脑一个 ASR 引擎都没注册」回的是 **503** ＋
+ * `NoRegisteredModel: register at least one ASR model`
+ * ⇒ ⇒ 旧版桌面端把**原始 JSON 整段**甩给用户
+ * （`telencephalon 503: {"error":{"code":5002,...}}`）
+ * ⇒ ⇒ 一个**配置缺口**长成了**服务故障**
+ * ⇒ ⇒ 用户会去查网络／端口／钥匙 ⇒ ⇒ 真因在「这台大脑还没装语音识别引擎」。
+ *
+ * ⚠️ **判据靠错误体的字形，不靠状态码** —— 端脑对「没装引擎」回 503、
+ * 对「配了但那枚还没注册」也回 503、对「显式 id 不认识」回 400
+ * ⇒ ⇒ 状态码**分不开**这三族 ⇒ ⇒ 必须按体里的形状判。
+ */
+
+/** **一次转写失败的归因**。 */
+export type AsrFailureKind =
+  | 'noEngineRegistered'
+  | 'modelNotRegistered'
+  | 'failed';
+
+/** **归因 ＋ 端脑原话**（原话是证据，不许被重包掉）。 */
+export interface AsrFailure {
+  kind: AsrFailureKind;
+  /** 端脑回的**状态码**（带着走：界面那句话要写「HTTP 几」）。 */
+  status: number;
+  /** 端脑的**原话**（截断到 `DETAIL_LIMIT`）。 */
+  detail: string;
+}
+
+/** 端脑原话的**上限**（太长的体只留前面这一段）。 */
+const DETAIL_LIMIT = 160;
+
+/** 把端脑的体压成**一行**（日志/横幅里不许糊一整段换行）。 */
+function excerpt(body: string): string {
+  const oneLine = body.replace(/\s+/g, ' ').trim();
+  return oneLine.length <= DETAIL_LIMIT
+    ? oneLine
+    : `${oneLine.slice(0, DETAIL_LIMIT)}…`;
+}
+
+/**
+ * **纯函数**：把端脑的失败回包归成三类。
+ *
+ * ⚠️ **判据字形与移动端那份逐字同源**
+ * （`shadow-mobile/lib/asr_engine.dart` 的 `classifyAsrFailure`）
+ * ⇒ ⇒ 两端不许各说各话。
+ */
+export function classifyAsrFailure(status: number, body: string): AsrFailure {
+  const detail = excerpt(body);
+  if (
+    body.includes('NoRegisteredModel') ||
+    body.includes('register at least one ASR model')
+  ) {
+    return { kind: 'noEngineRegistered', status, detail };
+  }
+  if (body.includes('ModelNotRegistered')) {
+    return { kind: 'modelNotRegistered', status, detail };
+  }
+  return { kind: 'failed', status, detail };
+}
+
+/**
+ * **归因 ⇒ 词表键**。
+ *
+ * ⚠️ i18n 完备性闸**只认 `t('...')` 字面量** ⇒ ⇒ 这里这张表是**动态键**
+ * ⇒ ⇒ 那道闸判不了 ⇒ ⇒ 兜底靠「两份词表逐键对齐」（闸的第二条）
+ * ⇒ ⇒ **两份词表都得有这三键**。
+ */
+export const ASR_FAILURE_I18N_KEY: Record<AsrFailureKind, string> = {
+  noEngineRegistered: 'voice.asr.noEngineRegistered',
+  modelNotRegistered: 'voice.asr.modelNotRegistered',
+  failed: 'voice.asr.failed',
+};
+
+/** **转写失败**（带归因）—— 界面拿它拼人话。 */
+export class AsrTranscribeError extends Error {
+  readonly kind: AsrFailureKind;
+  readonly status: number;
+  readonly detail: string;
+
+  constructor(kind: AsrFailureKind, status: number, detail: string) {
+    super(`ASR transcription failed (${kind}, HTTP ${status}): ${detail}`);
+    this.name = 'AsrTranscribeError';
+    this.kind = kind;
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+/**
+ * 把归因翻成界面那句人话。
+ *
+ * ⚠️ **一个地方** ⇒ ⇒ 「按住说话」那一枚钮与「长对话条」不许各拼一次。
+ *
+ * ⚠️ `t` 的类型故意放松（收 `unknown`）⇒ ⇒ 不与 react-i18next 的
+ * 泛型签名打架 ⇒ ⇒ 也不许在这里偷偷换一套词表。
+ */
+export function asrFailureText(failure: AsrTranscribeError, t: unknown): string {
+  const translate = t as (
+    key: string,
+    opts?: Record<string, unknown>,
+  ) => string;
+  // ⚠️ **端脑原话不进界面**（用户逐字：「这个提示太丑了」）⇒ ⇒ 它只进
+  // 控制台 ⇒ ⇒ 证据不丢，界面干净。
+  console.warn(
+    `[asr] ${failure.kind} (HTTP ${failure.status}): ${failure.detail}`,
+  );
+  return translate(ASR_FAILURE_I18N_KEY[failure.kind], {
+    status: failure.status,
+  });
+}
+
+/**
+ * **配置缺口族** —— 只有这两族给「去添加模型」的出口。
+ *
+ * ⚠ 与移动端 `lib/widgets/tts_error_banner.dart` 的 `_showShortcuts`
+ * **逐字同源**（同一套判定：没装引擎 ＋ 那枚没注册）⇒ ⇒ 两端「给不给
+ * 出口」是同一件事。
+ *
+ * ⚠ **真失败族（`failed`）不给出口** ⇒ ⇒ 给了就是**假出口**（跳过去
+ * 帮不上忙）⇒ ⇒ 出口必须是**真出口**。
+ */
+export function isAsrConfigGap(
+  kind: AsrFailureKind | null | undefined,
+): boolean {
+  return kind === 'noEngineRegistered' || kind === 'modelNotRegistered';
+}
+
+/**
+ * **两个出口落在桌面端自己的路由上**。
+ *
+ * ⚠ **不是照抄移动端的 `/manage/providers`／`/manage/models`** —— 桌面端
+ * 的路由表（`src/App.tsx`）是另一套 ⇒ ⇒ 照抄＝跳到不存在的页。
+ *
+ * ❶ `/providers` ⇒ ⇒ `ProvidersPage`（添加云供应商）；
+ * ❷ `/models/download` ⇒ ⇒ `ModelDownloadPage`（neuron 目录 → 挑一个
+ * 本地模型下载）⇒ ⇒ **正是移动端那枚「下载本地模型」钮落的那一页**。
+ */
+export const ASR_SHORTCUT_ROUTE = {
+  cloudProvider: '/providers',
+  localModel: '/models/download',
+} as const;
+
+/**
+ * **「指档」那一页**（桌面端自己的路由）—— 能力档卡住在模型页里
+ * （`ModelsPage` 的 `CapabilityDefaultsCard`）⇒ ⇒ 桌面端**没有**一个
+ * 单独的「能力档」路由 ⇒ ⇒ 指到模型页。
+ *
+ * ⚠️ 与移动端**不同**（移动端那张卡在代理页）⇒ ⇒ 两端**路由不同**、
+ * **判据同源**（`asrReadiness.ts` / `asr_readiness.dart`）。
+ */
+export const ASR_CAPABILITY_TIER_ROUTE = '/models';
+
+/**
+ * ⚠️ **这里曾经有过一个「云出口该指向哪一页」的函数** —— 已被真机读数
+ * **推翻**（2026-11-25，MIX4，界面级）。
+ *
+ * ❌ **那个前提是错的**：它主张「档没指 ⇒ ⇒ 云出口先指能力档页」
+ * ⇒ ⇒ 但那一页的「语音识别」下拉里**只有**供应商目录里的模型
+ * ⇒ ⇒ **零供应商 ⇒ ⇒ 那一格根本无从指起**（真机逐字：下拉只有「不指定」）
+ * ⇒ ⇒ 顺序被说反了 ⇒ ⇒ 那枚钮会把人送到**做不成那一手**的页。
+ *
+ * ✅ **现在的口径**：**「添加云供应商」永远落供应商页**（钮上的字就是它的承诺）
+ * ⇒ ⇒ 「指档」是**另一格**，由 `ASR_CAPABILITY_TIER_ROUTE` 那一枚钮承担。
+ */

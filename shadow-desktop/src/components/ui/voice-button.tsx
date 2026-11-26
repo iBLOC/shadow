@@ -2,12 +2,13 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Mic, MicOff, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { AsrTranscribeError, asrFailureText, type AsrFailureKind } from '@/lib/asrFailure';
 import { transcribeBlobToText } from '@/lib/voiceTranscribe';
 import { ttsService } from '@/lib/tts';
 
 interface VoiceButtonProps {
   onTranscription: (text: string) => void;
-  onError?: (error: string) => void;
+  onError?: (error: string, kind?: AsrFailureKind) => void;
   disabled?: boolean;
   className?: string;
 }
@@ -97,8 +98,22 @@ export function VoiceButton({ onTranscription, onError, disabled, className }: V
         onError?.(t('voice.noSpeechDetected'));
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to process audio';
-      onError?.(message);
+      // ⚠️ **归因过的那句**（「这台大脑没装语音识别引擎」≠「端脑转写失败」）
+      // ⇒ ⇒ 界面要看到**能指路的**那句话，不许甩原始 JSON。
+      const kind = error instanceof AsrTranscribeError ? error.kind : undefined;
+      const message =
+        error instanceof AsrTranscribeError
+          ? asrFailureText(error, t)
+          : error instanceof Error
+            ? error.message
+            : 'Failed to process audio';
+      // ⚠️ **归因跟着走**（第二格）⇒ ⇒ 横幅据此决定给不给「去添加模型」
+      // 的出口 ⇒ ⇒ **不是 ASR 归因时不多递一个参数**（别的断言不许对不上）。
+      if (kind) {
+        onError?.(message, kind);
+      } else {
+        onError?.(message);
+      }
     } finally {
       setState('idle');
       setRecordingTime(0);

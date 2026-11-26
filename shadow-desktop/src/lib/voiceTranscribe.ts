@@ -19,7 +19,8 @@
  */
 
 import { bytesToBase64, webmToWav16k } from './audio';
-import { telencephalonClient } from './telencephalonClient';
+import { AsrTranscribeError, classifyAsrFailure } from './asrFailure';
+import { TelencephalonError, telencephalonClient } from './telencephalonClient';
 
 /**
  * ⚠️ 这里直说叶区名，**不**递会话 id：端脑**没有**「会话 → 叶区」那张映射
@@ -40,12 +41,23 @@ export async function transcribeBlobToText(
 ): Promise<string> {
   const wavBytes = await webmToWav16k(blob);
   const base64Audio = bytesToBase64(wavBytes);
-  const result = await telencephalonClient.transcribeAudio(
-    base64Audio,
-    'wav',
-    locale,
-    undefined,
-    VOICE_LOBE,
-  );
-  return result.text ?? '';
+  try {
+    const result = await telencephalonClient.transcribeAudio(
+      base64Audio,
+      'wav',
+      locale,
+      undefined,
+      VOICE_LOBE,
+    );
+    return result.text ?? '';
+  } catch (e) {
+    // ⚠️ **按错误体的形状分因** —— 「这台大脑没装语音识别引擎」是**配置
+    // 缺口**，「端脑转写失败」是**服务故障** ⇒ ⇒ 两件事不许混成一句
+    // ⇒ ⇒ 更不许把原始 JSON 整段甩给用户。
+    if (e instanceof TelencephalonError) {
+      const { kind, status, detail } = classifyAsrFailure(e.status, e.body);
+      throw new AsrTranscribeError(kind, status, detail);
+    }
+    throw e;
+  }
 }

@@ -25,6 +25,7 @@ void main() {
   int videos = 0;
   int images = 0;
   int files = 0;
+  int stops = 0;
 
   Widget wrap(Widget child) {
     return MaterialApp(
@@ -53,6 +54,9 @@ void main() {
       galleryLabel: '相册',
       fileLabel: '文件',
       cameraLabel: '轻触拍照 · 长按录像',
+      onStop: () => stops++,
+      stopLabel: '停止生成',
+      cancellingLabel: '正在取消…',
       onStartRecording: () => started++,
       onFinishRecording: (cancel) async {
         finished = cancel;
@@ -203,16 +207,28 @@ void main() {
 
     // ⚠️ 转圈不许**盖住字** —— 它住在输入区容器里、文字框**右边**、
     // 「📷」**左边**（固定占位 ⇒ 「＋」「📷」不跳）。
+    //
+    // ⚠️ **「📷」那一格在等回话时换成了「停止」** ⇒ ⇒ 那一轮期间相机
+    // 本来就不可用 ⇒ ⇒ 那一格是空的 ⇒ ⇒ 停止钮放进去 ⇒ ⇒ **位置不动**。
     final spinnerX = tester.getCenter(find.byType(CircularProgressIndicator)).dx;
-    final cameraX = tester.getCenter(find.byIcon(Icons.camera_alt)).dx;
+    final stopX = tester.getCenter(find.byIcon(Icons.stop_circle_outlined)).dx;
     final fieldX = tester.getCenter(find.byType(TextField)).dx;
-    expect(spinnerX, lessThan(cameraX), reason: '转圈在「📷」的左边');
+    expect(spinnerX, lessThan(stopX), reason: '转圈在「停止」的左边');
     expect(spinnerX, greaterThan(fieldX), reason: '转圈在文字框的右边（不许盖住字）');
 
-    // 不等回话了 ⇒ 转圈消失。
+    // ⚠️ **等回话时「📷」让位给「停止」** ⇒ ⇒ 想停**停得掉**
+    // ⇒ ⇒（以前整条输入条被禁 ⇒ ⇒ 用户只能杀进程）。
+    expect(find.byIcon(Icons.camera_alt), findsNothing,
+        reason: '等回话时相机那一格是停止钮');
+    await tester.tap(find.byIcon(Icons.stop_circle_outlined));
+    await tester.pump();
+    expect(stops, 1, reason: '点停止 ⇒ ⇒ 真的叫停那一轮');
+
+    // 不等回话了 ⇒ 转圈消失、「📷」回来。
     await tester.pumpWidget(wrap(bar()));
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byIcon(Icons.camera_alt), findsOneWidget);
   });
 
   testWidgets('❽ 录音态弹的是**整屏遮罩**（**不在**文字框里）', (tester) async {

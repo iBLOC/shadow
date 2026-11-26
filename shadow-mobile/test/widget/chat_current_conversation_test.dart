@@ -93,10 +93,14 @@ void main() {
         findsOneWidget,
       );
       // 叶区名没丢 —— 它是副标签。
+      //
+      // ⚠️ 2026-11-26 改口径：这里以前逐字断 `temporal`（端脑的机器名）
+      // ⇒ ⇒ 而仓里的规矩是「叶区名走 i18n」（`widgets/models/lobe_labels.dart`）
+      // ⇒ ⇒ 现在显示用户语言里的名字。**不变式没变**：叶区名仍在标题行里。
       expect(
         find.descendant(
           of: header(),
-          matching: find.textContaining('temporal'),
+          matching: find.textContaining(l10nOf(tester).lobeTemporal),
         ),
         findsOneWidget,
       );
@@ -115,7 +119,7 @@ void main() {
       expect(
         find.descendant(
           of: header(),
-          matching: find.textContaining('temporal'),
+          matching: find.textContaining(l10nOf(tester).lobeTemporal),
         ),
         findsOneWidget,
       );

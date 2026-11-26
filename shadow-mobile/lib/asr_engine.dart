@@ -22,6 +22,74 @@ class AsrResult {
   bool get ok => text != null;
 }
 
+/// **转写失败的归因** —— 「没配」与「坏了」必须分开说。
+///
+/// ⚠️ 为什么：**端脑那边「这台大脑一个 ASR 引擎都没注册」回的是 503
+/// ＋ `NoRegisteredModel: register at least one ASR model`**
+/// ⇒ ⇒ 旧版一律包成「端脑转写失败（HTTP 503）」⇒ ⇒ 一个**配置缺口**
+/// 被报成了**服务故障** ⇒ ⇒ 用户会去查网络／端口／钥匙 ⇒ ⇒ 真因在
+/// 「这台大脑还没装语音识别引擎」。
+enum AsrFailureKind {
+  /// 大脑里**一个 ASR 引擎都没注册**（`NoRegisteredModel`）。
+  noEngineRegistered,
+
+  /// 配置指向的那枚引擎**还没注册**（`ModelNotRegistered`）。
+  modelNotRegistered,
+
+  /// **真失败**（引擎跑了但失败／网络／门）。
+  failed,
+}
+
+/// **一次转写失败的归因**（kind ＋ 人话 ＋ **端脑原话**）。
+class AsrFailure {
+  /// 归因。
+  final AsrFailureKind kind;
+
+  /// **界面那句话**（干净 ⇒ ⇒ 不带 JSON ⇒ ⇒ 用户读得懂）。
+  final String reason;
+
+  /// **端脑原话**（证据 ⇒ ⇒ **只进日志**，不进界面）。
+  final String detail;
+
+  const AsrFailure(this.kind, this.reason, this.detail);
+}
+
+/// **纯函数**：把端脑的失败回包归成三类。
+///
+/// ⚠️ **判据靠错误体的字形，不靠状态码**：端脑对「没装引擎」回 **503**、
+/// 对「配了但那枚还没注册」也回 **503**、对「显式 id 不认识」回 **400**
+/// ⇒ ⇒ 状态码**分不开**这三族 ⇒ ⇒ 必须按体里的形状判。
+///
+/// ⚠️ **判据字形与桌面端那份逐字同源**
+/// （`shadow-desktop/src/lib/asrFailure.ts` 的 `classifyAsrFailure`）
+/// ⇒ ⇒ 两端不许各说各话。
+///
+/// ⚠️ **原话不重包**：端脑说了哪一档／哪一枚（`capability default 'asr' ->
+/// xxx`／`lobe 'temporal' override -> xxx`）**是证据** ⇒ ⇒ 留在 reason 里。
+AsrFailure classifyAsrFailure({required int status, required String body}) {
+  final detail = AsrEngine._excerpt(body);
+  if (body.contains('NoRegisteredModel') ||
+      body.contains('register at least one ASR model')) {
+    return AsrFailure(
+      AsrFailureKind.noEngineRegistered,
+      '这台大脑还没装语音识别引擎 —— 可以添加云供应商，或下载一个本地模型',
+      detail,
+    );
+  }
+  if (body.contains('ModelNotRegistered')) {
+    return AsrFailure(
+      AsrFailureKind.modelNotRegistered,
+      '配的那枚语音识别模型还没注册 —— 换一个能用的（添加云供应商，或下载一个本地模型）',
+      detail,
+    );
+  }
+  return AsrFailure(
+    AsrFailureKind.failed,
+    '转写失败（HTTP $status）',
+    detail,
+  );
+}
+
 /// **语音输入** —— 录一段 → 端脑转写 → 文本。
 ///
 /// ## 为什么是「一次性」而不是「实时流」
@@ -55,20 +123,60 @@ class AsrEngine {
 
   static String? _lastFailure;
   static String? get lastFailure => _lastFailure;
-  static void clearFailure() => _lastFailure = null;
+
+  /// **最近那一次的归因**（横幅据此决定要不要给「去添加模型」的入口）。
+  ///
+  /// ⚠️ **null ＝ 没有归因**（例如「没录到声音」那一族）⇒ ⇒ 横幅**不给**入口
+  /// ⇒ ⇒ 入口只出现在**配置缺口**那一族（去添加/下载模型才有用）。
+  static AsrFailureKind? _lastFailureKind;
+  static AsrFailureKind? get lastFailureKind => _lastFailureKind;
+
+  /// **最近那一次的端脑原话**（证据 ⇒ ⇒ **不进界面**，进这里 ＋ 日志）。
+  ///
+  /// ⚠️ 为什么单开一格：界面那句话**干净**（用户逐字：「太丑了」）
+  /// ⇒ ⇒ 原话不许糊在横幅上 ⇒ ⇒ 但**证据不许丢** ⇒ ⇒ 它住在这一格
+  /// ⇒ ⇒ 日志里也逐字留着（真机读数靠那一行）。
+  static String? _lastFailureDetail;
+  static String? get lastFailureDetail => _lastFailureDetail;
+
+  static void clearFailure() {
+    _lastFailure = null;
+    _lastFailureKind = null;
+    _lastFailureDetail = null;
+  }
 
   /// **报一个语音输入的失败**（公开出口）⇒ ⇒ 界面听得见。
   ///
   /// ⚠️ 录音那一段（原生录音器没交出音频）也走这条 ⇒ ⇒ 不许静默返回。
-  static void reportFailure(String reason) => _reportFailure(reason);
+  ///
+  /// ⚠️ [kind] ＝ 归因 ⇒ ⇒ 横幅据此决定**要不要给快捷入口**
+  /// （「没装引擎」该给「去添加模型」，「没录到声音」不该给）。
+  /// ⚠️ [detail] ＝ **端脑原话** ⇒ ⇒ **只进日志，不进界面**
+  /// ⇒ ⇒ 界面那句话不许糊一坨 JSON（那是给人看的，不是给人读原��的）。
+  static void reportFailure(
+    String reason, {
+    AsrFailureKind? kind,
+    String? detail,
+  }) =>
+      _reportFailure(reason, kind: kind, detail: detail);
 
-  static void _reportFailure(String reason) {
+  static void _reportFailure(
+    String reason, {
+    AsrFailureKind? kind,
+    String? detail,
+  }) {
     // ⚠️ **日志也要留一句** ⇒ ⇒ 真机读数能逐字搜到「为什么没听见」。
+    //
+    // ⚠️ **原话也进日志**（界面不许糊 JSON ⇒ ⇒ 证据留在 logcat 里
+    // ⇒ ⇒ 「界面干净」与「证据不丢」两件事各归各）。
     //
     // ⚠️ 标记串 `AsrEngine.` 是**独有**的 ⇒ ⇒ 将来在 kernel_blob 里也能搜到
     // （证明「装上去的 ＝ 这棵树的构建」）。
-    debugPrint('AsrEngine.fail: $reason');
+    debugPrint('AsrEngine.fail: $reason'
+        '${detail == null || detail.isEmpty ? '' : ' · $detail'}');
     _lastFailure = reason;
+    _lastFailureKind = kind;
+    _lastFailureDetail = (detail == null || detail.isEmpty) ? null : detail;
     if (!_failures.isClosed) _failures.add(reason);
   }
 
@@ -175,10 +283,12 @@ class AsrEngine {
     }
 
     if (response.statusCode != 200) {
-      final reason =
-          '端脑转写失败（HTTP ${response.statusCode}）：${_excerpt(response.body)}';
-      _reportFailure(reason);
-      return AsrResult.failed(reason);
+      // ⚠️ **分因**（不是一律「端脑转写失败」）—— 「这台大脑没装语音识别
+      // 引擎」是**配置缺口**，不是端脑坏了 ⇒ ⇒ 两句话说不同的事。
+      final failure =
+          classifyAsrFailure(status: response.statusCode, body: response.body);
+      _reportFailure(failure.reason, kind: failure.kind, detail: failure.detail);
+      return AsrResult.failed(failure.reason);
     }
 
     try {

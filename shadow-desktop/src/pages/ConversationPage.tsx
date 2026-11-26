@@ -5,11 +5,27 @@ import { invoke } from '@tauri-apps/api/core';
 import { composeSystemPrompt, telencephalonClient } from '../lib/telencephalonClient';
 import { AguiClient } from '../lib/agui/client';
 import { runAguiTurn } from '../lib/agui/conversationTurn';
+import type { AguiContentPart } from '../lib/agui/types';
+import {
+  beginCancel,
+  closeTurn,
+  decidePromote,
+  decideSend,
+  finishTurn,
+  initialChatTurnState,
+  isTurnBusy,
+  removeQueued,
+  setSendMode,
+  type ChatSendMode,
+  type ChatTurnState,
+  type QueuedChatMessage,
+} from '../lib/chatTurnControl';
 import { ToolOutcomeGate } from '../lib/agui/toolOutcomeGate';
 import { buildAguiUserParts, toAguiTools, toToolOutcome } from '../lib/agui/bridge';
 import { parseLobeToolResult } from '../lib/agui/lobeToolResult';
 import { deleteConversationEverywhere, setConversationArchived } from '../lib/conversationLifecycle';
 import { computeTokenStats } from '../lib/tokenStats';
+import { isIntentionalAbort } from '../lib/abort';
 import {
   buildChatConversationDebugJson,
   buildChatMessageDebugJson,
@@ -28,6 +44,9 @@ import { useChatDisplayStore } from '../stores/chatDisplayStore';
 import { Button, EmptyState } from '../components/ui';
 import { VoiceButton } from '../components/ui/voice-button';
 import { LongConversationBar } from '../components/chat/LongConversationBar';
+import { ConversationErrorBanner } from '../components/chat/ConversationErrorBanner';
+import { isAsrConfigGap, type AsrFailureKind } from '../lib/asrFailure';
+import { asrReadiness, type AsrReadiness } from '../lib/asrReadiness';
 import { createVideoFrameSampler, type VideoFrameSampler } from '../lib/videoFrameSampler';
 import { ChartCard } from '../components/chatbi';
 import { VisualQaClarificationChip } from '../components/chat/VisualQaClarificationChip';
@@ -70,6 +89,7 @@ import {
   FileJson,
   Paperclip,
   Phone,
+  Square,
   X,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -115,7 +135,51 @@ export function ConversationPage() {
   } = useConversationStore();
 
   const [input, setInput] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  /**
+   * **一轮对话的控制面**（`lib/chatTurnControl.ts` 那份纯状态机）。
+   *
+   * ⚠️ **为什么不是一个 `isLoading` 布尔**：原来那个布尔**只**表示
+   * 「有一轮在飞」⇒ ⇒ ① 等待期**发不了**下一条（按钮禁了，Enter 键那条
+   * 路却**没禁** ⇒ ⇒ 真会并发发两条 ⇒ ⇒ 那个布尔被第二条**提前熄灭**
+   * ⇒ ⇒ 「正在回复」的指示灯说假话）；② 说不出「排队中」还是「在飞」
+   * ⇒ ⇒ 界面没法告诉用户「你那句在等」。
+   *
+   * ⇒ ⇒ 现在**唯一**的真相源是 `turnState.phase` ⇒ ⇒ 「在飞」是它的
+   * 派生（`isTurnBusy`）⇒ ⇒ 不可能再分叉。
+   */
+  const [turnState, setTurnState] = useState<ChatTurnState>(initialChatTurnState());
+  /**
+   * 状态机的**同步副本** —— 异步回调里读 `useState` 拿到的是**旧值**
+   * ⇒ ⇒ 判定必须读这份 ref（`useState` 的那份只给界面渲染用）。
+   */
+  const turnStateRef = useRef<ChatTurnState>(turnState);
+  /**
+   * **这一轮的中止器** —— 停止按钮按下去 ⇒ ⇒ 它 abort ⇒ ⇒ **这一发真的断了**
+   * （AG-UI 那条 `AbortSignal` 管线早就铺好了，只是**从来没人用过**）。
+   */
+  const turnAbortRef = useRef<AbortController | null>(null);
+  /**
+   * 这一轮收口时**要不要自动发队首**。
+   *
+   * ⚠️ **打断的那一轮不要** —— 新的那条优先（队列保持原顺序）⇒ ⇒
+   * 否则「打断」会变成「插队到队尾」⇒ ⇒ 看起来像没生效。
+   */
+  const turnDrainsQueueRef = useRef(true);
+  /**
+   * 这一轮**是不是被用户按停的**。
+   *
+   * ⚠️ **「按停」不是「出错」** ⇒ ⇒ 不许落一条红色错误气泡 ⇒ ⇒
+   * 半截回复要**留着并标出来**（`stopped: true`）⇒ ⇒ 界面不许说它跑完了。
+   */
+  const stoppedRef = useRef(false);
+  /** 「正在回复」—— **派生**自状态机（不再有第二个真相源）。 */
+  const isLoading = isTurnBusy(turnState);
+
+  /** 写状态机 —— **ref 与 state 一起写**（异步回调读的是 ref 那份）。 */
+  const applyTurnState = useCallback((next: ChatTurnState) => {
+    turnStateRef.current = next;
+    setTurnState(next);
+  }, []);
   // 本轮工具轨迹（「历史工具记录喂思维定式」）—— ref 不触发渲染，
   // 轮末 finally 里一次性喂给端脑。
   const turnToolTrajectory = useRef<ToolTrajectoryStep[]>([]);
@@ -124,6 +188,54 @@ export function ConversationPage() {
   const [showArchived, setShowArchived] = useState(false);
   // ⚠️ 动作失败时的**原话**（不说真话 = 界面骗人）。
   const [lifecycleError, setLifecycleError] = useState<string | null>(null);
+  /**
+   * **归因**（第二格）—— 只有「配置缺口」那一族才带「去添加模型」的出口。
+   */
+  const [lifecycleErrorKind, setLifecycleErrorKind] = useState<AsrFailureKind | null>(
+    null,
+  );
+  /**
+   * **「这台大脑的 asr 档现在指向谁」** —— 出口的第三格。
+   *
+   * ⚠️ **读不到 ⇒ ⇒ `null`** ⇒ ⇒ 横幅回落成「两个出口都指向那两页」
+   * ⇒ ⇒ 绝不给用户一个「跳过去没有那页」的出口。
+   *
+   * ⚠️ 与移动端 `tts_error_banner.dart` **逐字同源**（同一个判据源、
+   * 同一个「读不到就回落」口径）。
+   */
+  const [asrTierState, setAsrTierState] = useState<AsrReadiness | null>(null);
+  /**
+   * 摆一条生命周期错误 —— **归因跟着走**。
+   *
+   * ⚠️ 归因**只在 ASR 那一族**有 ⇒ ⇒ 别的错误（归档／删除）传 `null`
+   * ⇒ ⇒ 横幅上**不会**留着上一条 ASR 的出口。
+   */
+  const showLifecycleError = useCallback(
+    (message: string | null, kind?: AsrFailureKind) => {
+      setLifecycleError(message);
+      setLifecycleErrorKind(message === null ? null : (kind ?? null));
+      // ⚠️ **配置缺口那一族 ⇒ ⇒ 读一次「这台大脑的 asr 档指向谁」** ——
+      // ⇒ ⇒ 出口才说得清「还差哪一格」（端脑的云腿要先解析出一个 id ⇒
+      // ⇒ asr 档没指 ⇒ 加完供应商还是 `NoRegisteredModel`）。
+      // ⚠️ **读不到 ⇒ ⇒ 回落 `null`** ⇒ ⇒ 横幅给「两个出口都指向那两页」
+      // ⇒ ⇒ 判不了 ≠ 没有。
+      if (message !== null && isAsrConfigGap(kind)) {
+        void telencephalonClient
+          .readAsrReadiness()
+          .then((raw) =>
+            setAsrTierState(
+              raw
+                ? asrReadiness(raw.tierModelId, raw.cloudModelIds)
+                : null,
+            ),
+          )
+          .catch(() => setAsrTierState(null));
+      } else {
+        setAsrTierState(null);
+      }
+    },
+    [],
+  );
   // 调试 JSON：右键消息弹出的菜单（屏幕坐标 + 是第几条消息）。
   // 右键是桌面端「长按」的等价手势 —— 触屏上的长按在这里没有可靠的事件源。
   const [debugMenu, setDebugMenu] = useState<{
@@ -410,7 +522,7 @@ export function ConversationPage() {
       setStagedImages(prev => [...prev, { id: crypto.randomUUID(), dataUrl, file }]);
     } catch (e) {
       // ⚠️ **失败要说真话**（不许静悄悄变成「点了没反应」）。
-      setLifecycleError(e instanceof Error ? e.message : String(e));
+      showLifecycleError(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -424,7 +536,7 @@ export function ConversationPage() {
       return;
     }
     const sampler = createVideoFrameSampler({
-      onError: (message) => setLifecycleError(message),
+      onError: (message) => showLifecycleError(message),
     });
     try {
       await sampler.start((dataUrl) => {
@@ -438,7 +550,7 @@ export function ConversationPage() {
               { id: crypto.randomUUID(), dataUrl, file },
             ]);
           } catch (e) {
-            setLifecycleError(e instanceof Error ? e.message : String(e));
+            showLifecycleError(e instanceof Error ? e.message : String(e));
           }
         })();
       });
@@ -572,6 +684,18 @@ export function ConversationPage() {
       });
   };
 
+  /**
+   * **按发送** ⇒ ⇒ **该走哪条路**？—— 判定在**纯函数**里（可判据），
+   * 这一层只负责执行。
+   *
+   * ⚠️ **为什么原来那个函数不许直接发**：它在等待期**也**会发 ⇒ ⇒
+   * Enter 键那条路**绕过了**被禁用的发送钮 ⇒ ⇒ **两轮并发** ⇒ ⇒
+   * 那个 `isLoading` 布尔被第二条**提前熄灭** ⇒ ⇒ 「正在回复」的指示灯
+   * 说假话 ⇒ ⇒ 而且用户那句**要么被静默丢、要么并发跑出去**。
+   *
+   * ⇒ ⇒ 现在**只有这一条路**能发消息（按钮与 Enter 键都走它）⇒ ⇒
+   * 等待期的行为由**模式**决定（排队 / 打断）⇒ ⇒ 不再有「第二处发消息」。
+   */
   const handleSendMessage = async (overrideText?: string) => {
     // ⚠️ **长对话那一路**把转写出来的文字**直接**送进来 ⇒ ⇒ 而这个函数也会
     // 被 onClick 调用 ⇒ ⇒ onClick 递进来的是**事件对象** ⇒ ⇒ 只认字符串。
@@ -582,23 +706,75 @@ export function ConversationPage() {
     // ⚠️ 图片要在清空前**抓住**（setStagedImages([]) 之后就没了）
     // ⇒ ⇒ AG-UI 那一路把它们**内联**进这一轮的内容。
     const stagedImagesSnapshot = stagedImages;
+    // ⚠️ **内容在这里就定好** ⇒ ⇒ 排队的那一条与真发出去的那一条
+    // **同形**（同一份附件字节）⇒ ⇒ 「排队」不会把附件弄丢。
+    const content: AguiContentPart[] = buildAguiUserParts(promptText, stagedImagesSnapshot);
+    const message: QueuedChatMessage = {
+      id: crypto.randomUUID(),
+      text: promptText,
+      content,
+    };
+
+    // ⚠️ **清输入框**（不管是直接发还是进队列 —— 用户那句话已经被记住了）。
+    setInput('');
+    setStagedImages([]);
+
+    const decision = decideSend(turnStateRef.current, message);
+    applyTurnState(decision.state);
+    switch (decision.effect.kind) {
+      case 'start':
+        await startTurn(decision.effect.message);
+        break;
+      case 'enqueue':
+        // ⚠️ **进队列** ⇒ ⇒ 界面上出现一条「排队中」的气泡 ⇒ ⇒
+        // 用户看得见「我那句在等」⇒ ⇒ 不是静默丢。
+        break;
+      case 'cancel-then-start':
+        // ⚠️ **打断** ⇒ ⇒ 先取消当前轮（服务端落库 ＋ 本地断流）⇒ ⇒
+        // **再**发这条新的。
+        await interruptAndStart(decision.effect.message);
+        break;
+    }
+  };
+
+  /**
+   * **跑一轮**（AG-UI）—— 真话都从这里出。
+   *
+   * ⚠️ **为什么与「按发送」分开**：判定（走哪条路）是纯函数 ⇒ ⇒ 可判据；
+   * 这一层只管**跑**。
+   */
+  const startTurn = async (message: QueuedChatMessage) => {
+    const promptText = message.text;
+    // ⚠️ **会话 id 在这一轮里**收窄一次** ⇒ ⇒ 下面那一大段不用反复判空
+    // ⇒ ⇒ （队列里那条被发出来时，会话可能已经被切走了 ⇒ ⇒ 那就**不发**。
+    // ⇒ ⇒ **静默发到一个已经不在的会话上**＝消息凭空消失。）
+    const convLocalId = activeConversationId;
+    if (!convLocalId) return;
 
     const userMessage: Message = {
-      id: crypto.randomUUID(),
+      id: message.id,
       role: 'user',
       content: promptText,
       timestamp: new Date(),
     };
 
-    addMessage(activeConversationId, userMessage);
-    setInput('');
-    setStagedImages([]);
-    setIsLoading(true);
+    addMessage(convLocalId, userMessage);
 
     try {
-      const conversation = conversations.find(c => c.id === activeConversationId);
+      const conversation = conversations.find(c => c.id === convLocalId);
       let conversationId = conversation?.sessionId;
       let lastError: Error | null = null;
+      // ⚠️ **流式气泡的 id 提到循环外** ⇒ ⇒ 「被停止」那一格要能找到它
+      // ⇒ ⇒ 把半截回复**标出来**（不许让它看起来像一条完整的回复）。
+      let streamingId: string | null = null;
+      // ⚠️ **这一轮的中止器** ⇒ ⇒ 停止按钮按下去 ⇒ ⇒ 它 abort
+      // ⇒ ⇒ **这一发真的断了**（AG-UI 那条 `AbortSignal` 管线早就铺好，
+      // 只是从来没人创建过这个控制器）。
+      //
+      // ⚠️ **提到循环外**：重试（会话失效那一次）要**沿用同一个信号**
+      // ⇒ ⇒ 否则「重试到一半按停止」会停不掉。
+      const abort = new AbortController();
+      turnAbortRef.current = abort;
 
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
@@ -610,7 +786,7 @@ export function ConversationPage() {
               system: composeSystemPrompt(systemPrompt),
             });
             conversationId = newConv.id;
-            setSessionId(activeConversationId, conversationId);
+            setSessionId(convLocalId, conversationId);
           }
 
           let accumulated = '';
@@ -618,7 +794,7 @@ export function ConversationPage() {
           // Local engines stream slowly (seconds per token on CPU) —
           // render the reply incrementally instead of only after the
           // stream ends, which looked like a hung app.
-          let streamingId: string | null = null;
+          streamingId = null;
           // Token-stats window opens at the first streamed delta so the
           // speed measures generation, not connection setup.
           let firstDeltaAt: number | null = null;
@@ -641,7 +817,9 @@ export function ConversationPage() {
             {
               conversationId: convId,
               // ⚠️ 图片**内联**（端脑不去拉远程 URL）⇒ ⇒ 客户端必须带字节。
-              content: buildAguiUserParts(promptText, stagedImagesSnapshot),
+              // ⚠️ **排队的那一条与直发的那一条同形**（内容在按发送时就定好了）
+              // ⇒ ⇒ 「排队」不会把附件弄丢。
+              content: message.content,
               // **这台设备能跑的工具**告诉模型 —— 端脑透传给 LLM，
               // 模型才知道 `set_theme` 要吃一个 `color`。
               tools: toAguiTools(desktopClientTools),
@@ -652,7 +830,7 @@ export function ConversationPage() {
                 if (firstDeltaAt === null) firstDeltaAt = Date.now();
                 if (!streamingId) {
                   streamingId = crypto.randomUUID();
-                  addMessage(activeConversationId, {
+                  addMessage(convLocalId, {
                     id: streamingId,
                     role: 'assistant',
                     content: delta,
@@ -660,7 +838,7 @@ export function ConversationPage() {
                     token_stats: liveStats(),
                   });
                 } else {
-                  updateMessage(activeConversationId, streamingId, {
+                  updateMessage(convLocalId, streamingId, {
                     content: acc,
                     token_stats: liveStats(),
                   });
@@ -685,7 +863,7 @@ export function ConversationPage() {
                   // 带回去的 ⇒ ⇒ 卡片不能写「已回传端脑」。
                   delivery: 'inline',
                 };
-                addMessage(activeConversationId, {
+                addMessage(convLocalId, {
                   id: callId,
                   role: 'assistant',
                   content: '',
@@ -694,7 +872,7 @@ export function ConversationPage() {
                 });
                 const pending: PendingClientTool = {
                   telencephalonConversationId: convId,
-                  localConversationId: activeConversationId,
+                  localConversationId: convLocalId,
                   call: callMessage,
                 };
                 pendingToolCalls.current.set(callId, pending);
@@ -702,7 +880,7 @@ export function ConversationPage() {
                 if (!tool) {
                   // 端脑点了一个这台设备不会的活。**明确失败并交回** ——
                   // 闷着不吭声的话，模型会一直等一个永远不来的结果。
-                  patchToolCall(activeConversationId, callId, {
+                  patchToolCall(convLocalId, callId, {
                     status: 'failed',
                     errorText: `unsupported tool: ${call.toolCallName}`,
                   });
@@ -714,11 +892,11 @@ export function ConversationPage() {
                     `unsupported tool: ${call.toolCallName}`,
                   );
                 } else if (tool.requiresApproval) {
-                  patchToolCall(activeConversationId, callId, {
+                  patchToolCall(convLocalId, callId, {
                     status: 'awaiting-approval',
                   });
                 } else if (tool.collectsInput) {
-                  patchToolCall(activeConversationId, callId, {
+                  patchToolCall(convLocalId, callId, {
                     status: 'awaiting-input',
                   });
                 } else {
@@ -750,7 +928,7 @@ export function ConversationPage() {
                   // ⚠️ 结果**已经**在这一轮被模型用掉了 ⇒ ⇒ **不是**「随下一轮带回去」。
                   delivery: 'local',
                 };
-                addMessage(activeConversationId, {
+                addMessage(convLocalId, {
                   id: callId,
                   role: 'assistant',
                   content: '',
@@ -766,7 +944,7 @@ export function ConversationPage() {
                   // ⚠️ 这一轮**只有面、没有话** ⇒ ⇒ 也要落一条消息
                   // ⇒ ⇒ 否则面无处安放 ⇒ ⇒ 用户什么都看不到。
                   streamingId = crypto.randomUUID();
-                  addMessage(activeConversationId, {
+                  addMessage(convLocalId, {
                     id: streamingId,
                     role: 'assistant',
                     content: '',
@@ -774,12 +952,15 @@ export function ConversationPage() {
                     a2ui_surface: surface,
                   });
                 } else {
-                  updateMessage(activeConversationId, streamingId, {
+                  updateMessage(convLocalId, streamingId, {
                     a2ui_surface: surface,
                   });
                 }
               },
             },
+            // ⚠️ **中止信号递进去** ⇒ ⇒ 这一轮可以被**真的停掉**
+            // ⇒ ⇒ 「停止」不是「把界面藏起来」，是**这一发真的断了**。
+            { signal: abort.signal },
           );
           accumulated = turn.text;
           if (turn.firstDeltaAt !== null) firstDeltaAt = turn.firstDeltaAt;
@@ -811,13 +992,13 @@ export function ConversationPage() {
           })();
           if (streamingId) {
             // The streaming bubble already exists — finalize it.
-            updateMessage(activeConversationId, streamingId, {
+            updateMessage(convLocalId, streamingId, {
               content: finalContent,
               chatbi: chatbiPayload,
               token_stats: finalStats ?? liveStats(),
             });
           } else {
-            addMessage(activeConversationId, {
+            addMessage(convLocalId, {
               id: crypto.randomUUID(),
               role: 'assistant',
               content: finalContent,
@@ -828,6 +1009,15 @@ export function ConversationPage() {
           }
           return;
         } catch (error) {
+          // ⚠️ **「用户按了停止」不是错误** ⇒ ⇒ 不许落一条红色错误气泡
+          // ⇒ ⇒（那会让「我按了停止」看起来像「它坏了」⇒ ⇒ 界面在说假话）。
+          //
+          // ⚠️ 判据：`AbortError` ＝ **我们自己叫停的**（`lib/abort.ts` 那份
+          // 判别器）⇒ ⇒ 真故障（断网、超时）**照样**报错。
+          if (isIntentionalAbort(error, abort.signal)) {
+            stoppedRef.current = true;
+            break;
+          }
           lastError = error instanceof Error ? error : new Error(String(error));
           const errorStr = String(error).toLowerCase();
           const isSessionError =
@@ -838,7 +1028,7 @@ export function ConversationPage() {
             errorStr.includes('conversation');
 
           if (isSessionError && attempt === 0) {
-            setSessionId(activeConversationId, '');
+            setSessionId(convLocalId, '');
             conversationId = undefined;
             continue;
           }
@@ -846,17 +1036,47 @@ export function ConversationPage() {
         }
       }
 
-      const errorMessage: Message = {
-        id: crypto.randomUUID(),
-        role: 'assistant',
-        content: t('conversation.error', { error: lastError?.message || 'Unknown error' }),
-        timestamp: new Date(),
-      };
-      addMessage(activeConversationId, errorMessage);
+      // ⚠️ **被停止的那一轮** ⇒ ⇒ 半截回复**留着**（用户看得见它）⇒ ⇒
+      // 但要**标出来**（它不是一条完整的回复）⇒ ⇒ 界面不许说它跑完了。
+      if (stoppedRef.current) {
+        if (streamingId) {
+          updateMessage(convLocalId, streamingId, {
+            stopped: true,
+          });
+        } else {
+          addMessage(convLocalId, {
+            id: crypto.randomUUID(),
+            role: 'assistant',
+            content: t('conversation.stoppedEmpty'),
+            timestamp: new Date(),
+            stopped: true,
+          });
+        }
+      } else {
+        const errorMessage: Message = {
+          id: crypto.randomUUID(),
+          role: 'assistant',
+          content: t('conversation.error', { error: lastError?.message || 'Unknown error' }),
+          timestamp: new Date(),
+        };
+        addMessage(convLocalId, errorMessage);
+      }
     } finally {
-      setIsLoading(false);
+      turnAbortRef.current = null;
+      stoppedRef.current = false;
+      // ⚠️ **收口那一轮** ⇒ ⇒ 「正在回复」的灯熄灭 ⇒ ⇒ 然后**轮到队列**
+      // ⇒ ⇒ 队首自动发（用户 2026-11-26 裁定：停止后自动发队首）。
+      // ⚠️ **打断的那一轮不自动发** ⇒ ⇒ 新的那条优先（队列保持原顺序）。
+      const drained = turnDrainsQueueRef.current
+        ? finishTurn(turnStateRef.current)
+        : { state: closeTurn(turnStateRef.current), next: null };
+      applyTurnState(drained.state);
       // 出错的轮也算「轮末」⇒ 轨迹照喂（带 ok:false 的失败步骤）。
       flushToolTrajectory(promptText);
+      if (drained.next) {
+        // ⚠️ **队列里的那条现在才真的发出去**（它进队列时**没有**加过气泡）。
+        await startTurn(drained.next);
+      }
     }
   };
 
@@ -867,22 +1087,100 @@ export function ConversationPage() {
     }
   };
 
+  /**
+   * **停止正在跑的那一轮** —— 用户按「停止」。
+   *
+   * ⚠️ **顺序是关键**：**先叫服务端停**（服务端要**落库** ⇒ ⇒ 模型下一轮
+   * 才看得见用户问过什么）**再断本地流**。
+   *
+   * ⚠️ **为什么不能先断本地流**：断了 ⇒ ⇒ 连接关掉 ⇒ ⇒ 端脑那一侧的驱动
+   * **被 drop** ⇒ ⇒ 它的取消令牌**没人处理** ⇒ ⇒ **不落库** ⇒ ⇒
+   * 「停止」在用户那边成了，服务端那边那一轮**从对话里消失了**。
+   *
+   * ⚠️ **端脑取消成功 ⇒ ⇒ 那一轮自己会收口**（`RUN_FINISHED` 带
+   * `outcome: cancelled`）⇒ ⇒ 本地**不必**再断流 ⇒ ⇒ 界面收到那一帧
+   * 就知道「这一轮被停了」。
+   *
+   * ⚠️ **兜底**：端脑没响应（网络断了／它正忙）⇒ ⇒ 本地 abort
+   * ⇒ ⇒ 界面**立刻**停下来（不能吊死用户）。
+   */
+  const stopActiveTurn = async () => {
+    if (!isTurnBusy(turnStateRef.current)) return;
+    applyTurnState(beginCancel(turnStateRef.current));
+    const convId = conversations.find((c) => c.id === activeConversationId)?.sessionId;
+    if (convId) {
+      try {
+        await telencephalonClient.cancelAguiTurn(convId);
+      } catch {
+        // ⚠️ **端脑没响应不是「用户按错了」** ⇒ ⇒ 不弹红框（那会把
+        // 「我按了停止」说成「它坏了」）⇒ ⇒ 走下面的本地兜底。
+      }
+    }
+    // ⚠️ **本地兜底**：服务端那一轮要是没收口（网络／它正忙）⇒ ⇒
+    // 这一发**本地断掉** ⇒ ⇒ 界面立刻停下来。
+    if (isTurnBusy(turnStateRef.current)) {
+      turnAbortRef.current?.abort();
+    }
+  };
+
+  /**
+   * **打断** —— 取消当前轮，**然后**发那条新的。
+   *
+   * ⚠️ **新的那条优先** ⇒ ⇒ 当前轮收口时**不**自动发队首
+   * ⇒ ⇒ 队列保持原顺序（新的那条跑完之后，队首再上）。
+   */
+  const interruptAndStart = async (message: QueuedChatMessage) => {
+    turnDrainsQueueRef.current = false;
+    await stopActiveTurn();
+    turnDrainsQueueRef.current = true;
+    await startTurn(message);
+  };
+
+  /**
+   * 队列里那条「**立即发送**」⇒ ⇒ **推入打断**（取消当前轮 → 先发它）。
+   */
+  const promoteQueued = async (queueId: string) => {
+    const decision = decidePromote(turnStateRef.current, queueId);
+    applyTurnState(decision.state);
+    switch (decision.effect.kind) {
+      case 'start':
+        await startTurn(decision.effect.message);
+        break;
+      case 'cancel-then-start':
+        await interruptAndStart(decision.effect.message);
+        break;
+      case 'not-found':
+        // ⚠️ **队列里没有这一条** ⇒ ⇒ 什么都不做（不许编一条出来）。
+        break;
+    }
+  };
+
+  /** 队列里那条「移除」。 */
+  const dropQueued = (queueId: string) => {
+    applyTurnState(removeQueued(turnStateRef.current, queueId));
+  };
+
+  /** 切发送模式（排队 / 打断）。 */
+  const changeSendMode = (mode: ChatSendMode) => {
+    applyTurnState(setSendMode(turnStateRef.current, mode));
+  };
+
   /** 归档 / 取消归档 —— 端脑先动，本地后动（详见 lib/conversationLifecycle.ts）。 */
   const handleArchive = async (conv: Conversation, archived: boolean) => {
-    setLifecycleError(null);
+    showLifecycleError(null);
     const outcome = await setConversationArchived(conv.id, archived);
     if (!outcome.ok) {
-      setLifecycleError(outcome.error || t('conversation.archiveFailed'));
+      showLifecycleError(outcome.error || t('conversation.archiveFailed'));
     }
   };
 
   /** 删除 —— 不可逆 ⇒ ⇒ 先跟用户确认。 */
   const handleDelete = async (conv: Conversation) => {
     if (!window.confirm(t('conversation.deleteConfirm'))) return;
-    setLifecycleError(null);
+    showLifecycleError(null);
     const outcome = await deleteConversationEverywhere(conv.id);
     if (!outcome.ok) {
-      setLifecycleError(outcome.error || t('conversation.deleteFailed'));
+      showLifecycleError(outcome.error || t('conversation.deleteFailed'));
     }
   };
 
@@ -980,12 +1278,16 @@ export function ConversationPage() {
         </div>
 
         {lifecycleError ? (
-          <div
-            className="mx-2 mb-1 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-            data-testid="conversation-lifecycle-error"
-          >
-            {lifecycleError}
-          </div>
+          <ConversationErrorBanner
+            message={lifecycleError}
+            kind={lifecycleErrorKind}
+            asrReadiness={asrTierState}
+            onNavigate={(route) => {
+              // ⚠️ 跳走之前**收掉这条横幅** ⇒ ⇒ 否则旧出口留在屏上。
+              showLifecycleError(null);
+              navigate(route);
+            }}
+          />
         ) : null}
 
         <div className="flex-1 overflow-y-auto p-2">
@@ -1271,6 +1573,19 @@ export function ConversationPage() {
                           msg.role === 'user' && 'flex-row-reverse text-right'
                         )}>
                           <span>{new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                          {/* ⚠️ **「已停止」** —— 这一轮是**用户按停的**。
+                           * ⇒ ⇒ 它**不是**一条完整的回复 ⇒ ⇒ 必须标出来
+                           * ⇒ ⇒ 否则界面会让人以为它跑完了 ⇒ ⇒ **界面在说假话**。
+                           * ⚠️ 与「出错」**分开**（出错是另一条红色气泡）。 */}
+                          {msg.stopped && (
+                            <span
+                              className="rounded bg-muted px-1.5 py-0.5 text-[10px]"
+                              data-testid="message-stopped"
+                              title={t('conversation.stoppedHint')}
+                            >
+                              {t('conversation.stopped')}
+                            </span>
+                          )}
                           {showTokenStats && msg.token_stats && msg.role === 'assistant' && (
                             <span
                               className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] tabular-nums"
@@ -1320,6 +1635,73 @@ export function ConversationPage() {
 
 
             <div className="border-t border-border bg-card p-4">
+              {/* ⚠️ **排队中**的那几条 —— 用户看得见「我那句在等」。
+               *
+               * ⚠️ **为什么排在输入区上面**：它们**还没发出去** ⇒ ⇒ 不在
+               * 消息流里（消息流＝已经说出口的话）⇒ ⇒ 摆在这儿。
+               *
+               * ⚠️ **每条带「立即发送」** ⇒ ⇒ 点了就**推入打断**
+               * （取消当前轮 → 先发它）⇒ ⇒ 与移动端**同口径**。
+               */}
+              {turnState.queue.length > 0 && (
+                <div className="mb-2 flex flex-col gap-1" data-testid="chat-queue">
+                  {turnState.queue.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-sm"
+                      data-testid="chat-queue-item"
+                    >
+                      <span className="flex-1 truncate text-muted-foreground">{item.text}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {t('conversation.queued')}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          void promoteQueued(item.id);
+                        }}
+                        title={t('conversation.sendNow')}
+                      >
+                        {t('conversation.sendNow')}
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => dropQueued(item.id)}
+                        aria-label={t('conversation.removeFromQueue')}
+                        title={t('conversation.removeFromQueue')}
+                      >
+                        <X size={14} />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {/* ⚠️ **发送模式**（排队 / 打断）—— **只在有轮次在飞时出现**。
+               *
+               * ⚠️ **为什么要有这一格**：等待期再发一条，**走哪条路**是
+               * 用户的决定 ⇒ ⇒ 「排队」不丢消息、「打断」立刻插话 ⇒ ⇒
+               * 两个都得有 ⇒ ⇒ 而**默认是排队**（误触不会掐掉正在跑的推理）。
+               */}
+              {isLoading && (
+                <div className="mb-2 flex items-center gap-2" data-testid="chat-send-mode">
+                  <span className="text-xs text-muted-foreground">
+                    {t('conversation.sendModeLabel')}
+                  </span>
+                  {(['queue', 'interrupt'] as ChatSendMode[]).map((mode) => (
+                    <Button
+                      key={mode}
+                      size="sm"
+                      variant={turnState.mode === mode ? 'primary' : 'ghost'}
+                      onClick={() => changeSendMode(mode)}
+                      title={t(`conversation.sendMode.${mode}Hint`)}
+                    >
+                      {t(`conversation.sendMode.${mode}`)}
+                    </Button>
+                  ))}
+                </div>
+              )}
               {stagedImages.length > 0 && (
                 <div className="mb-2 flex gap-2 overflow-x-auto px-4 py-2">
                   {stagedImages.map(img => (
@@ -1351,7 +1733,7 @@ export function ConversationPage() {
               {longConversation ? (
                 <LongConversationBar
                   onTranscribed={(text) => handleSendMessage(text)}
-                  onError={(error) => setLifecycleError(error)}
+                  onError={(error, kind) => showLifecycleError(error, kind)}
                   onPickImage={() => fileInputRef.current?.click()}
                   onCapturePhoto={() => {
                     void capturePhoto();
@@ -1382,17 +1764,48 @@ export function ConversationPage() {
                 />
                 <VoiceButton
                   onTranscription={(text) => setInput(prev => prev ? `${prev} ${text}` : text)}
-                  onError={(error) => console.error('Voice error:', error)}
+                  onError={(error, kind) => {
+                    // ⚠️ **失败要说给用户听** —— 以前只 `console.error`
+                    // ⇒ ⇒ 界面**一声不吭**（失败长得像成功）
+                    // ⇒ ⇒ 现在摆到**用户看得见**的那条横幅上。
+                    // ⚠️ **归因也跟着走** ⇒ ⇒ 「没装引擎」那一族才有出口。
+                    showLifecycleError(error, kind);
+                    console.error('Voice error:', error);
+                  }}
                   disabled={isLoading}
                 />
-                <Button
-                  variant="primary"
-                  icon={<Send size={18} />}
-                  onClick={() => {
-                    void handleSendMessage();
-                  }}
-                  disabled={(!input.trim() && stagedImages.length === 0) || isLoading}
-                />
+                {/* ⚠️ **发送 / 停止** —— **同一个位置**，按状态换。
+                 *
+                 * ⚠️ **等待回复时那个钮是「停止」** ⇒ ⇒ 不是把钮禁了
+                 * ⇒ ⇒ 用户想停**停得掉**（以前**整条路都停不掉**）。
+                 * ⚠️ **「正在取消…」那一格也要有话说** ⇒ ⇒ 取消要等端脑
+                 * 收口并落库（几百毫秒）⇒ ⇒ 不说 ⇒ ⇒ 看起来像「按了没反应」。
+                 */}
+                {turnState.phase === 'running' ? (
+                  <Button
+                    variant="primary"
+                    icon={<Square size={18} />}
+                    onClick={() => {
+                      void stopActiveTurn();
+                    }}
+                    title={t('conversation.stopGenerating')}
+                  >
+                    {t('conversation.stop')}
+                  </Button>
+                ) : turnState.phase === 'cancelling' ? (
+                  <Button variant="primary" disabled title={t('conversation.cancelling')}>
+                    {t('conversation.cancelling')}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="primary"
+                    icon={<Send size={18} />}
+                    onClick={() => {
+                      void handleSendMessage();
+                    }}
+                    disabled={!input.trim() && stagedImages.length === 0}
+                  />
+                )}
                 {/* ⚠️ **长对话的唯一入口** —— 一枚电话图标（与移动端同一族）。 */}
                 <Button
                   variant="ghost"

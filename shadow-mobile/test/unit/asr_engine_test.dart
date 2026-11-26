@@ -203,4 +203,139 @@ void main() {
     await emitted;
     expect(AsrEngine.lastFailure, contains('没录到声音'));
   });
+
+  // ── 分因那一刀（2026-11-25）：「没配」与「坏了」不许混成一句 ──────
+  //
+  // ⚠️ **端脑的真实回包形状**（照抄端脑 src/api/voice.rs）：
+  //   · 引擎一个都没注册 ⇒ **503** ＋ "neuron ASR: NoRegisteredModel:
+  //     register at least one ASR model"
+  //   · 配了但那枚没注册 ⇒ **503** ＋ "neuron ASR (lobe 'temporal'
+  //     override -> xxx): ModelNotRegistered: xxx"
+  //   · 显式 id 不认识   ⇒ **400** ＋ "neuron ASR: ModelNotRegistered: xxx"
+  //   · 引擎跑了但失败   ⇒ **503** ＋ "neuron ASR: <引擎自己的话>"
+  // ⇒ ⇒ **状态码分不开前三族** ⇒ ⇒ 判据必须按**字形**判。
+
+  test('⓬ 503 + NoRegisteredModel ⇒ 说「没装语音识别引擎」，**不许**说「端脑转写失败」', () async {
+    final engine = AsrEngine(
+      httpClient: scripted(
+        status: 503,
+        body: jsonEncode({
+          'error': {
+            'code': 5002,
+            'message':
+                'neuron ASR: NoRegisteredModel: register at least one ASR model',
+          },
+        }),
+      ),
+    );
+
+    final result = await engine.transcribe(pcm(160));
+
+    expect(result.ok, isFalse);
+    expect(result.reason, contains('还没装语音识别引擎'));
+    // ⚠️ **不许**把配置缺口说成端脑故障（那会让用户去查网络/端口/钥匙）。
+    expect(result.reason, isNot(contains('端脑转写失败')));
+    // ⚠️ **界面不许糊一坨 JSON**（用户逐字：「这个提示太丑了」）⇒ ⇒
+    // ⇒ 端脑原话**只进日志**，不进这句人话。
+    expect(result.reason, isNot(contains('NoRegisteredModel')));
+    expect(result.reason, isNot(contains('{')));
+    // ⚠️ **归因要跟得上**（横幅据此决定给不给「去添加模型」的入口）。
+    expect(AsrEngine.lastFailureKind, AsrFailureKind.noEngineRegistered);
+  });
+
+  test('⓭ 503 + ModelNotRegistered（颞叶那一格指向一枚没注册的）⇒ 说「那枚还没注册」', () async {
+    final engine = AsrEngine(
+      httpClient: scripted(
+        status:  503,
+        body: jsonEncode({
+          'error': {
+            'code': 5003,
+            'message':
+                "neuron ASR (lobe 'temporal' override -> probe-asr-candle): "
+                'ModelNotRegistered: probe-asr-candle',
+          },
+        }),
+      ),
+    );
+
+    final result = await engine.transcribe(pcm(160), lobe: 'temporal');
+
+    expect(result.ok, isFalse);
+    expect(result.reason, contains('还没注册'));
+    expect(result.reason, isNot(contains('端脑转写失败')));
+    // ⚠️ **界面那句干净**（原话不许糊在横幅上 ⇒ ⇒ 用户逐字「太丑了」）。
+    expect(result.reason, isNot(contains('probe-asr-candle')));
+    // ⚠️ **但证据不许丢** ⇒ ⇒ 原话住在 detail 那一格（＋ 日志里逐字留着）。
+    expect(AsrEngine.lastFailureDetail, contains('probe-asr-candle'));
+  });
+
+  test('⓮ 503 + 引擎自己的话 ⇒ **仍是**「端脑转写失败」（真失败不许被说成没配）', () async {
+    final engine = AsrEngine(
+      httpClient: scripted(
+        status: 503,
+        body: jsonEncode({
+          'error': {
+            'code': 5002,
+            'message': 'neuron ASR: whisper decode failed',
+          },
+        }),
+      ),
+    );
+
+    final result = await engine.transcribe(pcm(160));
+
+    expect(result.ok, isFalse);
+    expect(result.reason, contains('转写失败'));
+    expect(result.reason, contains('503'));
+    expect(result.reason, isNot(contains('还没注册')));
+    // ⚠️ **真失败那一族不许给「去添加模型」的入口**（跳过去帮不上忙
+    // ⇒ ⇒ 给了就是**假出口**）。
+    expect(AsrEngine.lastFailureKind, AsrFailureKind.failed);
+  });
+
+  test('⓯ 400 + ModelNotRegistered ⇒ 仍归「还没注册」（状态码分不开 ⇒ 靠字形）', () async {
+    final engine = AsrEngine(
+      httpClient: scripted(
+        status: 400,
+        body: jsonEncode({
+          'error': {
+            'code': 4004,
+            'message': 'neuron ASR: ModelNotRegistered: probe-nonexistent-xyz',
+          },
+        }),
+      ),
+    );
+
+    final result = await engine.transcribe(pcm(160));
+
+    expect(result.ok, isFalse);
+    expect(result.reason, contains('还没注册'));
+    expect(result.reason, isNot(contains('端脑转写失败')));
+  });
+
+  test('⓰ 纯函数 classifyAsrFailure：三族 ＋ 负控（空体 ⇒ 真失败那一族）', () {
+    final noEngine = classifyAsrFailure(
+      status: 503,
+      body: 'neuron_error: NoRegisteredModel: register at least one ASR model',
+    );
+    expect(noEngine.kind, AsrFailureKind.noEngineRegistered);
+    expect(noEngine.reason, contains('还没装语音识别引擎'));
+    // ⚠️ **原话另有一格**（进日志用）⇒ ⇒ 界面那句与证据**分开**。
+    expect(noEngine.detail, contains('NoRegisteredModel'));
+    expect(noEngine.reason, isNot(contains('NoRegisteredModel')));
+
+    final notRegistered = classifyAsrFailure(
+      status: 503,
+      body: 'neuron ASR: ModelNotRegistered: xxx',
+    );
+    expect(notRegistered.kind, AsrFailureKind.modelNotRegistered);
+
+    final real = classifyAsrFailure(status: 500, body: 'boom');
+    expect(real.kind, AsrFailureKind.failed);
+    expect(real.reason, contains('HTTP 500'));
+
+    // ⚠️ **负控**：空体不许被猜成「没装引擎」（那会凭空造一个原因）。
+    final empty = classifyAsrFailure(status: 503, body: '');
+    expect(empty.kind, AsrFailureKind.failed);
+  });
 }

@@ -149,6 +149,22 @@ class UnifiedInputBar extends StatefulWidget {
   /// 发送。
   final VoidCallback? onSend;
 
+  /// **停止正在跑的那一轮**（等待回复时**占用相机钮那个位置**）。
+  ///
+  /// ⚠️ **为什么占用相机那一格**：那一轮期间相机本来就**不可用**
+  /// （`enabled` 为假 ⇒ 图标变灰）⇒ ⇒ 那一格是**空的** ⇒ ⇒ 停止钮
+  /// 放进去 ⇒ ⇒ **位置不动**（用户不用重新找）⇒ ⇒ 而且命中区够大。
+  ///
+  /// ⚠️ **为什么必须有它**：以前等待期**整条输入条被禁** ⇒ ⇒ 用户想停
+  /// **停不掉** ⇒ ⇒ 只能杀进程。
+  final VoidCallback? onStop;
+
+  /// 「停止」那一格的标签（无障碍朗读用）。
+  final String stopLabel;
+
+  /// 「正在取消…」那一格的标签。
+  final String cancellingLabel;
+
   /// 长按到点 ⇒ 开始录音。
   final VoidCallback? onStartRecording;
 
@@ -188,6 +204,9 @@ class UnifiedInputBar extends StatefulWidget {
     required this.fileLabel,
     required this.cameraLabel,
     this.onSend,
+    this.onStop,
+    this.stopLabel = '停止',
+    this.cancellingLabel = '正在取消…',
     this.onStartRecording,
     required this.onFinishRecording,
     this.onPickImage,
@@ -643,9 +662,37 @@ class _UnifiedInputBarState extends State<UnifiedInputBar> {
     );
   }
 
-
-
   Widget _buildCameraButton(ThemeData theme) {
+    // ⚠️ **等待回复时 ⇒ ⇒ 那一格换成「停止」**。
+    //
+    // 为什么占用相机那一格：那一轮期间相机本来就**不可用**（`enabled` 为假
+    // ⇒ 图标变灰）⇒ ⇒ 那一格是**空的**⇒ ⇒ 停止钮放进去 ⇒ ⇒ **位置不动**
+    // （用户不用重新找）⇒ ⇒ 而且命中区够大（44×44）。
+    //
+    // ⚠️ **「正在取消…」那一格也要有话说** ⇒ ⇒ 取消要等端脑收口并落库
+    // （几百毫秒）⇒ ⇒ 不说 ⇒ ⇒ 看起来像「按了没反应」。
+    if (widget.isLoading) {
+      return Tooltip(
+        message: widget.stopLabel,
+        child: Semantics(
+          button: true,
+          label: widget.stopLabel,
+          child: GestureDetector(
+            onTap: widget.onStop,
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              child: Icon(
+                Icons.stop_circle_outlined,
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Tooltip(
       message: widget.cameraLabel,
       child: GestureDetector(

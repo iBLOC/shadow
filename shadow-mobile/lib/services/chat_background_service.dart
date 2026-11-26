@@ -29,6 +29,35 @@ class ChatBackgroundService {
     return target.path;
   }
 
+  /// 把一段**图片字节**存进应用文档目录，返回稳定路径。
+  ///
+  /// ⚠️ **为什么不在这里压缩**：压缩是 image_picker 那一侧的事（选图时
+  /// 就压好了）⇒ ⇒ 这里只管**搬** ⇒ ⇒ 同一份实现对「相册选的图」与
+  /// 「对话里生成的图」一视同仁。
+  static Future<String> saveImageBytes(
+    List<int> bytes, {
+    String extension = '.png',
+  }) async {
+    final docs = await getApplicationDocumentsDirectory();
+    final target = File('${docs.path}/$_baseName$extension');
+    await target.writeAsBytes(bytes);
+    return target.path;
+  }
+
+  /// 把一段**视频字节**存进应用文档目录，返回稳定路径。
+  ///
+  /// ⚠️ **为什么要搬进来**：CDN 直链**有时效** ⇒ ⇒ 直接拿链接当背景
+  /// ⇒ ⇒ 几天后背景自己没了 ⇒ ⇒ 必须落一份**自己的**。
+  static Future<String> saveVideoBytes(
+    List<int> bytes, {
+    String extension = '.mp4',
+  }) async {
+    final docs = await getApplicationDocumentsDirectory();
+    final target = File('${docs.path}/$_baseName$extension');
+    await target.writeAsBytes(bytes);
+    return target.path;
+  }
+
   /// 删掉旧背景文件（换图 / 恢复默认时清尾巴）。
   ///
   /// 删不掉不算失败 —— 新背景已经生效，旧文件留着只是占点磁盘。

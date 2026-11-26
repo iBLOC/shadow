@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { LongConversationBar } from '../LongConversationBar';
+import { AsrTranscribeError } from '@/lib/asrFailure';
 import { VoiceEndpointDetector, type AmplitudeMeter } from '@/lib/voiceEndpointDetector';
 import { transcribeBlobToText } from '@/lib/voiceTranscribe';
 
@@ -211,5 +212,25 @@ describe('LongConversationBar —— 长对话条（桌面端）', () => {
       expect(onError).toHaveBeenCalledWith('voice.noSpeechDetected');
     });
     expect(onTranscribed).not.toHaveBeenCalled();
+  });
+
+  it('ⓖ ASR 失败 ⇒ ⇒ **归因跟着走**（第二格：横幅据此决定给不给出口）', async () => {
+    vi.mocked(transcribeBlobToText).mockRejectedValueOnce(
+      new AsrTranscribeError('noEngineRegistered', 503, 'NoRegisteredModel'),
+    );
+    const { onError } = renderBar();
+
+    fireEvent.click(screen.getByLabelText('voice.startRecording'));
+    await waitFor(() => {
+      expect(FakeMediaRecorder.instances).toHaveLength(1);
+    });
+    fireEvent.click(screen.getByLabelText('voice.stopRecording'));
+
+    await waitFor(() => {
+      expect(onError).toHaveBeenCalledWith(
+        'voice.asr.noEngineRegistered',
+        'noEngineRegistered',
+      );
+    });
   });
 });

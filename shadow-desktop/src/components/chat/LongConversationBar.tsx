@@ -8,6 +8,7 @@ import {
   createWebAudioMeter,
   type AmplitudeMeter,
 } from '@/lib/voiceEndpointDetector';
+import { AsrTranscribeError, asrFailureText, type AsrFailureKind } from '@/lib/asrFailure';
 import { transcribeBlobToText } from '@/lib/voiceTranscribe';
 
 /**
@@ -38,7 +39,7 @@ export interface LongConversationBarProps {
   /** 这一段转写出来了 ⇒ ⇒ **直接发出去**（长对话里**没有**输入框可填）。 */
   onTranscribed: (text: string) => void | Promise<void>;
   /** 出错了（说真话，不静悄悄变成「没反应」）。 */
-  onError?: (message: string) => void;
+  onError?: (message: string, kind?: AsrFailureKind) => void;
   /** 附件：图片（相册）。 */
   onPickImage?: () => void;
   /** 附件：拍照。 */
@@ -145,9 +146,22 @@ export function LongConversationBar({
         onError?.(message);
       }
     } catch (e) {
-      const message = e instanceof Error ? e.message : String(e);
+      // ⚠️ **归因过的那句**（「这台大脑没装语音识别引擎」≠「端脑转写失败」）
+      // ⇒ ⇒ 界面要看到**能指路的**那句话，不许甩原始 JSON。
+      const kind = e instanceof AsrTranscribeError ? e.kind : undefined;
+      const message =
+        e instanceof AsrTranscribeError
+          ? asrFailureText(e, t)
+          : e instanceof Error
+            ? e.message
+            : String(e);
       setError(message);
-      onError?.(message);
+      // ⚠️ **归因跟着走**（第二格）⇒ ⇒ 横幅据此决定给不给出口。
+      if (kind) {
+        onError?.(message, kind);
+      } else {
+        onError?.(message);
+      }
     } finally {
       finishingRef.current = false;
       detectorRef.current.reset();

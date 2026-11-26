@@ -8,7 +8,9 @@ import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
 
 import '../tts_engine.dart';
+import '../chat_turn_control.dart';
 import '../multimodal/multimodal.dart';
+import '../services/brain/brain_face_client.dart';
 import '../services/telencephalon/telencephalon_client.dart';
 import '../services/client_tools/client_tool_registry.dart';
 import '../agui/agui_bridge.dart';
@@ -164,6 +166,15 @@ class ChatMessageModel {
   /// ⇒ ⇒ 这里才有 id ⇒ ⇒ 界面才画得出（没有 id ⇒ 界面上什么都没有）。
   final List<String> a2uiSurfaceIds;
 
+  /// ⚠️ **这一轮被用户按停了**（不是出错）。
+  ///
+  /// ⚠️ **为什么要有这一格**：停止之后半截回复**留着**（用户看得见它）⇒ ⇒
+  /// 但要**标出来** ⇒ ⇒ 否则界面会让人以为它**跑完了** ⇒ ⇒ **界面在说假话**。
+  ///
+  /// ⚠️ 与「出错」**分开**：出错是**另一条**系统气泡；「按停」是**这一条
+  /// 回复自己**带一个「已停止」的标。
+  final bool stopped;
+
   ChatMessageModel(
     this.content,
     this.role, {
@@ -175,6 +186,7 @@ class ChatMessageModel {
     this.ttsSkipped = false,
     this.ttsSkipReason,
     this.a2uiSurfaceIds = const <String>[],
+    this.stopped = false,
   });
 
   /// 复制一份（改其中一格）⇒ ⇒ 标记「已跳过」时**不动**其它字段。
@@ -184,6 +196,7 @@ class ChatMessageModel {
     bool? ttsSkipped,
     String? ttsSkipReason,
     List<String>? a2uiSurfaceIds,
+    bool? stopped,
   }) {
     return ChatMessageModel(
       content ?? this.content,
@@ -196,6 +209,7 @@ class ChatMessageModel {
       ttsSkipped: ttsSkipped ?? this.ttsSkipped,
       ttsSkipReason: ttsSkipReason ?? this.ttsSkipReason,
       a2uiSurfaceIds: a2uiSurfaceIds ?? this.a2uiSurfaceIds,
+      stopped: stopped ?? this.stopped,
     );
   }
 }
@@ -251,7 +265,6 @@ enum ChatStateL10nKey {
 /// Chat state
 class ChatState {
   final List<ChatMessageModel> messages;
-  final bool isLoading;
   final String? errorMessage;
   final ChatStateL10nKey? errorMessageL10nKey;
   final String? errorMessageArg;
@@ -291,9 +304,32 @@ class ChatState {
   /// [_sendToTelencephalon] 里那一格）⇒ ⇒ 否则下一句普通发言也会带着它。
   final QuotedMessage? quotedMessage;
 
+  /// **一轮对话的控制面**（`lib/chat_turn_control.dart` 那份状态机）。
+  ///
+  /// ⚠️ **为什么不再是一个 `isLoading` 布尔**：那个布尔**只**表示
+  /// 「有一轮在飞」⇒ ⇒ ① 等待期**发不了**下一条（而且是**静默丢**——
+  /// `generateResponse` 里 `if (state.isLoading) return;` ⇒ ⇒ 用户按了
+  /// 发送**什么都不发生**）⇒ ⇒ ② 说不出「排队中」还是「在飞」⇒ ⇒
+  /// 界面没法告诉用户「你那句在等」。
+  ///
+  /// ⇒ ⇒ 现在**唯一**的真相源是这一份 ⇒ ⇒ 「在飞」是它的**派生**
+  /// ⇒ ⇒ 不可能再分叉（桌面端那份**逐字同口径**）。
+  final ChatTurnState turn;
+
+  /// 用户选的发送模式（排队 / 打断）—— **默认排队**。
+  ///
+  /// ⚠️ **为什么默认是排队**：安全默认 —— 用户**按了发送就该有反应**，
+  /// 而「打断」会掐掉正在跑的推理 ⇒ ⇒ 那是**要显式选的**动作。
+  ChatSendMode get sendMode => turn.mode;
+
+  /// **排队中**的消息（有序）⇒ ⇒ 队首先发。
+  List<QueuedChatMessage> get pendingQueue => turn.queue;
+
+  /// **有没有轮次在飞** —— **派生**自 [turn]（不再有第二个真相源）。
+  bool get isLoading => turn.phase != ChatTurnPhase.idle;
+
   const ChatState({
     this.messages = const [],
-    this.isLoading = false,
     this.errorMessage,
     this.errorMessageL10nKey,
     this.errorMessageArg,
@@ -304,6 +340,12 @@ class ChatState {
     this.activeConversationAgent,
     this.failedSwitchSessionId,
     this.quotedMessage,
+    this.turn = const ChatTurnState(
+      mode: ChatSendMode.queue,
+      phase: ChatTurnPhase.idle,
+      queue: <QueuedChatMessage>[],
+      activeId: null,
+    ),
   });
 
   /// 能不能发消息。
@@ -330,7 +372,6 @@ class ChatState {
 
   ChatState copyWith({
     List<ChatMessageModel>? messages,
-    bool? isLoading,
     Object? errorMessage = _omit,
     Object? errorMessageL10nKey = _omit,
     Object? errorMessageArg = _omit,
@@ -343,12 +384,12 @@ class ChatState {
     Object? activeConversationAgent = _omit,
     Object? failedSwitchSessionId = _omit,
     Object? quotedMessage = _omit,
+    ChatTurnState? turn,
   }) {
     final explicitError = !identical(errorMessage, _omit);
     final clearError = explicitError && errorMessage == null;
     return ChatState(
       messages: messages ?? this.messages,
-      isLoading: isLoading ?? this.isLoading,
       errorMessage: explicitError ? errorMessage as String? : this.errorMessage,
       errorMessageL10nKey: clearError
           ? null
@@ -375,6 +416,7 @@ class ChatState {
       quotedMessage: identical(quotedMessage, _omit)
           ? this.quotedMessage
           : quotedMessage as QuotedMessage?,
+      turn: turn ?? this.turn,
     );
   }
 }
@@ -459,6 +501,37 @@ class ChatNotifier extends StateNotifier<ChatState> {
   ///
   /// ⚠️ 判据注入一个**假**的 ⇒ ⇒ 真端脑那一格不必起 ⇒ ⇒ 判据跑得快、跑得稳。
   final http.Client _aguiHttp;
+
+  /// **这一轮的中止器** —— 「停止」按下去 ⇒ ⇒ 取消它 ⇒ ⇒ 这一发**真的断了**
+  /// （订阅被取消 ⇒ ⇒ 连接关闭 ⇒ ⇒ 端脑那一侧看见断连）。
+  ///
+  /// ⚠️ **为什么不用外层的 `subscription.cancel()`**：Dart 的 `async*`
+  /// 取消**只在下一个 `yield` 处生效** ⇒ ⇒ 而那一层卡在 `await for`
+  /// ⇒ ⇒ **取消传不下去** ⇒ ⇒ `cancel()` **永远不返回** ⇒ ⇒ 那一发
+  /// 永远断不了 ⇒ ⇒ 「停止」按了没反应。（实测过的坑，见
+  /// `lib/agui/agui_client.dart` 里 [`AguiCancelToken`] 那段说明。）
+  ///
+  /// ⚠️ **这是兜底**：真正的「停」是**端脑那一侧**的取消令牌
+  /// （`POST /shadow/v1/conversations/{id}/ag-ui:cancel`）⇒ ⇒ 那一跳
+  /// 会**真的取消在飞的那次推理**并**落库**⇒ ⇒ 这一个只管「界面立刻
+  /// 停下来」。
+  AguiCancelToken? _activeTurnCancel;
+
+
+  /// **排队中那些消息附带的界面回显**（附件气泡之类）——
+  /// 排队那一格**不发出去** ⇒ ⇒ 等它**真的发出去**时才落进消息流。
+  ///
+  /// ⚠️ **为什么不在状态机里**：状态机那份（`lib/chat_turn_control.dart`）
+  /// **不认识**消息模型 ⇒ ⇒ 塞进去就是两份形状 ⇒ ⇒ 这里用一张旁表，
+  /// 按消息 id 对。
+  final Map<String, List<ChatMessageModel>> _queueEchoes = {};
+
+  /// **这一轮是不是被用户按停的**。
+  ///
+  /// ⚠️ **两个来源都算**：① 用户按了「停止」（本地那一下）⇒ ⇒ ② 端脑回的
+  /// `RUN_FINISHED { outcome: cancelled }`（服务端确认）⇒ ⇒
+  /// **任一为真 ⇒ 这一轮就是「被停的」** ⇒ ⇒ 半截回复**标出来**。
+  bool _stoppedThisTurn = false;
 
   /// **本轮已点过头的「手机操作」** —— 「模拟用户行为一轮只授权一次」的缓存。
   ///
@@ -674,8 +747,127 @@ class ChatNotifier extends StateNotifier<ChatState> {
     );
   }
 
+  /// 写状态机 —— **唯一**的写入口（state 里的那一格就是它）。
+  void _applyTurnState(ChatTurnState next) {
+    state = state.copyWith(turn: next);
+  }
+
+  /// **新消息 id** —— 排队那一格与真正发出去的那一条**同一个 id**
+  /// ⇒ ⇒ 界面上「排队中」的那条与消息流里那一条**对得上**。
+  String _newMessageId() =>
+      '${DateTime.now().microsecondsSinceEpoch}-${_messageIdCounter++}';
+
+  int _messageIdCounter = 0;
+
+  /// **停止正在跑的那一轮** —— 用户按「停止」。
+  ///
+  /// ⚠️ **顺序是关键**：**先叫端脑停**（端脑要**落库** ⇒ ⇒ 模型下一轮
+  /// 才看得见用户问过什么）**再断本地流**。
+  ///
+  /// ⚠️ **为什么不能先断本地流**：断了 ⇒ ⇒ 连接关掉 ⇒ ⇒ 端脑那一侧的驱动
+  /// **被 drop** ⇒ ⇒ 它的取消令牌**没人处理** ⇒ ⇒ **不落库** ⇒ ⇒
+  /// 「停止」在用户那边成了，服务端那边那一轮**从对话里消失了**。
+  ///
+  /// ⚠️ **端脑取消成功 ⇒ ⇒ 那一轮自己会收口**（流结束）⇒ ⇒ 本地**不必**
+  /// 再断流 ⇒ ⇒ 界面收到流结束就知道「这一轮被停了」。
+  ///
+  /// ⚠️ **兜底**：端脑没响应（网络断了／它正忙）⇒ ⇒ 本地取消订阅
+  /// ⇒ ⇒ 界面**立刻**停下来（不能吊死用户）。
+  Future<void> stopCurrentTurn() async {
+    if (!state.isLoading) return;
+    _stoppedThisTurn = true;
+    _applyTurnState(beginCancel(state.turn));
+    final String? sessionId = state.sessionId;
+    if (sessionId != null && sessionId.isNotEmpty) {
+      try {
+        await _telencephalonClient.cancelAguiTurn(sessionId);
+      } catch (_) {
+        // ⚠️ **端脑没响应不是「用户按错了」** ⇒ ⇒ 不弹红框（那会把
+        // 「我按了停止」说成「它坏了」）⇒ ⇒ 走下面的本地兜底。
+      }
+    }
+    // ⚠️ **本地兜底**：服务端那一轮要是没收口 ⇒ ⇒ 这一发**本地断掉**。
+    if (state.isLoading) {
+      _activeTurnCancel?.cancel();
+      _activeTurnCancel = null;
+    }
+  }
+
+  /// **打断** —— 取消当前轮，**然后**发那条新的。
+  ///
+  /// ⚠️ **新的那条优先** ⇒ ⇒ 当前轮收口时**不**自动发队首
+  /// ⇒ ⇒ 队列保持原顺序（新的那条跑完之后，队首再上）。
+  Future<void> _interruptAndStart(
+    QueuedChatMessage message, {
+    bool attachPendingQuote = false,
+  }) async {
+    _drainQueueOnFinish = false;
+    await stopCurrentTurn();
+    _drainQueueOnFinish = true;
+    final List<ChatMessageModel> echo =
+        _queueEchoes.remove(message.id) ?? const <ChatMessageModel>[];
+    await _sendToTelencephalon(
+      message.text,
+      attachPendingQuote: attachPendingQuote,
+      prebuiltContent: message.content,
+      messageId: message.id,
+      localEcho: echo,
+    );
+  }
+
+  /// **这一轮收口时要不要自动发队首**。
+  ///
+  /// ⚠️ **打断的那一轮不要** —— 新的那条优先（队列保持原顺序）。
+  bool _drainQueueOnFinish = true;
+
+  /// 队列里那条「**立即发送**」⇒ ⇒ **推入打断**（取消当前轮 → 先发它）。
+  Future<void> promoteQueued(String queueId) async {
+    final PromoteDecision decision = decidePromote(state.turn, queueId);
+    _applyTurnState(decision.state);
+    switch (decision.effect) {
+      case PromoteStartEffect(:final QueuedChatMessage message):
+        final List<ChatMessageModel> echo =
+            _queueEchoes.remove(message.id) ?? const <ChatMessageModel>[];
+        await _sendToTelencephalon(
+          message.text,
+          prebuiltContent: message.content,
+          messageId: message.id,
+          localEcho: echo,
+        );
+      case PromoteCancelThenStartEffect(:final QueuedChatMessage message):
+        await _interruptAndStart(message);
+      case PromoteNotFoundEffect():
+        // ⚠️ **队列里没有这一条** ⇒ ⇒ 什么都不做（不许编一条出来）。
+        break;
+    }
+  }
+
+  /// 队列里那条「移除」。
+  void dropQueued(String queueId) {
+    _queueEchoes.remove(queueId);
+    _applyTurnState(removeQueued(state.turn, queueId));
+  }
+
+  /// 切发送模式（排队 / 打断）。
+  ///
+  /// ⚠️ **名字叫 `changeSendMode` 而不是 `setSendMode`** ⇒ ⇒ 后者与状态机
+  /// 那份**顶层函数同名**⇒ ⇒ 同名会**遮蔽**它 ⇒ ⇒ 这一格就会调到
+  /// 自己（签名还不一样）⇒ ⇒ 编译直接红。
+  void changeSendMode(ChatSendMode mode) {
+    _applyTurnState(setSendMode(state.turn, mode));
+  }
+
+  /// **按发送** ⇒ ⇒ **该走哪条路**？—— 判定在**纯函数**里
+  /// （`lib/chat_turn_control.dart`）⇒ ⇒ 这一层只负责执行。
+  ///
+  /// ⚠️ **为什么原来那个函数不许直接发**：它在等待期**也**直接返回
+  /// ⇒ ⇒ 用户按了发送**什么都不发生**（**静默丢**）⇒ ⇒ 而且界面**一声
+  /// 不吭** ⇒ ⇒ 「我明明按了发送」与「它没收到」长得一模一样。
+  ///
+  /// ⇒ ⇒ 现在**只有这一条路**能发消息 ⇒ ⇒ 等待期的行为由**模式**决定
+  /// （排队 / 打断）⇒ ⇒ 不再有「按了没反应」。
   Future<void> generateResponse(String prompt) async {
-    if (prompt.isEmpty || state.isLoading) return;
+    if (prompt.isEmpty) return;
 
     // ⚠️ 这里**曾经**有个守卫：`mode == ChatMode.litert && isLitertReady`。
     // 那两个条件说的都是**本地** LiteRT 引擎 ⇒ 没装本地模型的设备上
@@ -687,7 +879,77 @@ class ChatNotifier extends StateNotifier<ChatState> {
     // ⚠️ **「用户新说的话」** ⇒ ⇒ 带上前面积压的那条引用
     // ⇒ ⇒ 重试那条路**不走这里**（它自己调 [_sendToTelencephalon]）
     // ⇒ ⇒ 「重发原文」就是原文。
-    await _sendToTelencephalon(prompt, attachPendingQuote: true);
+    //
+    // ⚠️ **内容不在这里定好** ⇒ ⇒ 引用是在 [_submit] 里**消费**的
+    // ⇒ ⇒ 这里先拼好 ⇒ ⇒ 引用就**丢了**（界面上引用了、模型压根不知道）
+    // ⇒ ⇒ ⇒ **内容必须在引用消费之后才生成**。
+    await _submit(
+      QueuedChatMessage(id: _newMessageId(), text: prompt, content: const []),
+      attachPendingQuote: true,
+    );
+  }
+
+  /// **送一条消息出去**（判定 → 执行）。
+  ///
+  /// ⚠️ **判定是纯函数** ⇒ ⇒ 可判据（`lib/chat_turn_control.dart`）：
+  /// · 空闲 ⇒ ⇒ 直接发；
+  /// · 在飞 ＋ 排队 ⇒ ⇒ **进队列**（界面出现「排队中」）；
+  /// · 在飞 ＋ 打断 ⇒ ⇒ **取消当前轮，然后立刻发这一条**。
+  ///
+  /// ⚠️ **引用在这一格消费**（不是在里面）⇒ ⇒ 因为**内容必须在引用消费
+  /// 之后才生成** ⇒ ⇒ 否则「界面引用了、模型压根不知道」⇒ ⇒ 而排队的那
+  /// 一条更要紧（它要等很久才发出去 ⇒ ⇒ 引用的句子不能等那么久才拼）。
+  Future<void> _submit(
+    QueuedChatMessage message, {
+    bool attachPendingQuote = false,
+    List<ChatMessageModel> localEcho = const [],
+    List<Map<String, String>>? attachments,
+  }) async {
+    // ⚠️ **引用在这一格消费**（不是在里面）⇒ ⇒ 因为**内容必须在引用消费
+    // 之后才生成** ⇒ ⇒ 否则「界面引用了、模型压根不知道」。
+    final String outgoing = attachPendingQuote
+        ? _consumePendingQuote(message.text)
+        : message.text;
+    final List<Map<String, dynamic>> content = buildAguiUserContent(
+      outgoing,
+      attachments == null
+          ? const <AguiInlineFile>[]
+          : aguiInlineFilesFromAttachments(attachments),
+    );
+    final QueuedChatMessage effective = QueuedChatMessage(
+      id: message.id,
+      text: outgoing,
+      content: content,
+    );
+    final SendDecision decision = decideSend(state.turn, effective);
+    _applyTurnState(decision.state);
+    switch (decision.effect) {
+      case StartEffect(:final QueuedChatMessage message):
+        await _sendToTelencephalon(
+          message.text,
+          // ⚠️ **引用已经消费过了** ⇒ ⇒ 这里**不许**再消费一遍
+          // ⇒ ⇒ 否则引用被拼两次。
+          attachPendingQuote: false,
+          prebuiltContent: message.content,
+          messageId: message.id,
+          localEcho: localEcho,
+          attachments: attachments,
+        );
+      case EnqueueEffect():
+        // ⚠️ **进队列** ⇒ ⇒ 界面上出现一条「排队中」的气泡 ⇒ ⇒
+        // 用户看得见「我那句在等」⇒ ⇒ 不是静默丢。
+        //
+        // ⚠️ **附件回显随它一起等** ⇒ ⇒ 等它**真的发出去**时才落进消息流
+        // ⇒ ⇒ 附件气泡不会「先出现、后没有」。
+        if (localEcho.isNotEmpty) _queueEchoes[message.id] = localEcho;
+        break;
+      case CancelThenStartEffect(:final QueuedChatMessage message):
+        // ⚠️ **打断** ⇒ ⇒ 先取消当前轮（服务端落库 ＋ 本地断流）⇒ ⇒
+        // **再**发这条新的。
+        if (localEcho.isNotEmpty) _queueEchoes[message.id] = localEcho;
+        await _interruptAndStart(message);
+        break;
+    }
   }
 
   /// 带附件的发送。
@@ -709,8 +971,8 @@ class ChatNotifier extends StateNotifier<ChatState> {
     String prompt,
     List<MultimodalInput> attachments,
   ) async {
-    if (state.isLoading) return;
-
+    // ⚠️ **不再因为「在飞」就静默丢** ⇒ ⇒ 走同一条路（排队 / 打断）
+    // ⇒ ⇒ 用户按了发送**必有反应**。
     if (attachments.length > AttachmentEncoder.maxAttachmentsPerMessage) {
       _setAttachmentFailure(
         'too many attachments (max ${AttachmentEncoder.maxAttachmentsPerMessage})',
@@ -736,11 +998,37 @@ class ChatNotifier extends StateNotifier<ChatState> {
       payloads.add(payload);
     }
 
-    await _sendToTelencephalon(
-      prompt,
-      attachments: payloads,
+    // ⚠️ **候选行在「发出去」这一刻就清** —— 不是等这一轮跑完。
+    //
+    // ⚠️ **为什么**（2026-11-26 用户逐字：「图片已经发送出去了但是还在
+    // 输入框里没有被删除」）：清空那一行原来挂在 `await _submit(...)`
+    // **之后** ⇒ ⇒ 而 `_submit` 里那一跳是**整轮对话**（端脑流式回完
+    // 才返回）⇒ ⇒ 那张图会在输入框里**挂到这一轮说完**（几十秒）⇒ ⇒
+    // 用户看着就是「图明明发出去了，输入框里还留着它」⇒ ⇒ **失败长得
+    // 像成功**。
+    //
+    // ⚠️ **清在「附件都读成了 base64」之后** ⇒ ⇒ 读失败那一支**不走到
+    // 这里** ⇒ ⇒ 附件还在候选行里 ⇒ ⇒ 用户还能重发。
+    state = state.copyWith(attachments: const []);
+
+    // ⚠️ **记住这一轮发出去的那张图** —— 「用我刚发的那张图生成」时，
+    // 模型给的是 `last` ⇒ ⇒ 客户端要能把它**取回来**。
+    for (final attachment in attachments) {
+      if (attachment.type == MultimodalInputType.image ||
+          attachment.type == MultimodalInputType.camera) {
+        final path = attachment.path;
+        if (path != null && path.isNotEmpty) {
+          _lastSentImagePath = path;
+        }
+        break;
+      }
+    }
+
+    await _submit(
+      QueuedChatMessage(id: _newMessageId(), text: prompt, content: const []),
       // ⇒ ⇒ 带附件的那一句**也是用户新说的话** ⇒ ⇒ 引用一样拼上去。
       attachPendingQuote: true,
+      attachments: payloads,
       // ⚠️ **本地回显也要带上附件**（2026-11-21 真机取证）：以前回显只有
       // 文字泡 ⇒ ⇒ 发图的人**自己看不到那张图**（大脑收到了、模型看懂了，
       // 对话流里却什么都没有）⇒ ⇒ 图/视频也就没有可点预览的入口。
@@ -758,12 +1046,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
             ),
       ],
     );
-
-    // ⚠️ **发成功了 ⇒ 候选行清空** ⇒ ⇒ 否则用户再点一次发送 ⇒ ⇒ 那份文件
-    // 会被**再发一遍**。
-    if (state.attachments.isNotEmpty) {
-      state = state.copyWith(attachments: const []);
-    }
+    // ⚠️ **候选行已经在上面清过了**（交出去那一刻就清）⇒ ⇒ 这里**不再**清
+    // ⇒ ⇒ 否则「发完了才清」那条老路径会让人以为清空是「发成功」的标志
+    // ⇒ ⇒ 而真相是「**交出去了**」。
   }
 
   /// **一份附件发不出去** ⇒ ⇒ 记下**原因**（横幅要说得清是哪一份、为什么）。
@@ -799,6 +1084,13 @@ class ChatNotifier extends StateNotifier<ChatState> {
     /// 看不到那张图（大脑收到了，对话流里却什么都没有 ⇒ 也没有可点
     /// 预览的入口）。
     List<ChatMessageModel> localEcho = const [],
+    /// ⚠️ **这一轮的内容**（文本 ＋ 内联附件）—— **排队的那一条已经定好了**
+    /// ⇒ ⇒ 排队的那一句与真发出去的那一句**同形**（同一份附件字节）
+    /// ⇒ ⇒ 「排队」不会把附件弄丢。
+    List<Map<String, dynamic>>? prebuiltContent,
+    /// ⚠️ **这一条自己的 id** —— 排队那一格与真正发出去的那一条**同一个 id**
+    /// ⇒ ⇒ 界面上「排队中」的那条与消息流里那一条**对得上**。
+    String? messageId,
   }) async {
     // ⚠️ **新一轮 ⇒ 「手机操作一轮一次」的授权缓存清零** ——
     // 「一轮」＝ 一次发送 ⇒ 无论从哪个入口进来（发送 / 重试 / 撤销重发，
@@ -806,6 +1098,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
     _turnGrantedMobileUse.clear();
     _sensitiveTargetSeenThisTurn = false;
     _turnToolTrajectory.clear();
+    // ⚠️ **新一轮 ⇒ 「被按停」的标记清零** ⇒ ⇒ 否则上一轮的标记会
+    // **染到这一轮** ⇒ ⇒ 这一轮的回复被标成「已停止」⇒ ⇒ 界面在说假话。
+    _stoppedThisTurn = false;
     // ⚠️ **闸门（漏斗就在这儿）**：上一次切会话失败了 ⇒ 现在**不知道自己在
     // 哪条会话里** ⇒ ⇒ 不许写 ⇒ ⇒ 否则用户以为自己在 B、消息却落进 A
     // ⇒ ⇒ **消息落错会话**（它看起来是成功的）。
@@ -829,9 +1124,20 @@ class ChatNotifier extends StateNotifier<ChatState> {
         ...localEcho,
         ChatMessageModel(outgoing, ChatRole.user, createdAt: DateTime.now()),
       ],
-      isLoading: true,
+      turn: ChatTurnState(
+        mode: state.turn.mode,
+        phase: ChatTurnPhase.running,
+        queue: state.turn.queue,
+        activeId: messageId,
+      ),
       errorMessage: null,
     );
+
+    // ⚠️ **这一轮攒下来的字** —— 提到 `try` **外面** ⇒ ⇒ 因为「被按停」
+    // 那一格**不走成功路径**（驱动会抛「没有 RUN_FINISHED」）⇒ ⇒
+    // 半截回复**要在 catch 里救回来** ⇒ ⇒ 救不回来 ⇒ ⇒ 用户按了停止 ⇒ ⇒
+    // **已经生成的那半句凭空消失** ⇒ ⇒ **界面在说假话**。
+    final StringBuffer buffer = StringBuffer();
 
     try {
       // 端脑（嵌入式大脑）侧的会话 —— `/shadow/v1/conversations`。
@@ -857,7 +1163,6 @@ class ChatNotifier extends StateNotifier<ChatState> {
         state = state.copyWith(activeConversationAgent: createdAgent);
       }
 
-      final buffer = StringBuffer();
       state = state.copyWith(streamingText: '');
 
       // token 读数的计时窗 —— 起算点是**首个 delta 到达**，速度反映的是
@@ -892,10 +1197,12 @@ class ChatNotifier extends StateNotifier<ChatState> {
             // `prompt` ⇒ ⇒ 模型看到的与界面上那条气泡**是同一句**
             // ⇒ ⇒ 引用**真的**到了模型那里（不然就是「界面上引用了、
             // 模型压根不知道」）。
-            content: buildAguiUserContent(
-              outgoing,
-              aguiInlineFilesFromAttachments(attachments),
-            ),
+            content:
+                prebuiltContent ??
+                buildAguiUserContent(
+                  outgoing,
+                  aguiInlineFilesFromAttachments(attachments),
+                ),
           ),
         ],
         // ⚠️ **「彻底关闭」的能力不进这个数组** ⇒ ⇒ 模型**看不见**它
@@ -907,8 +1214,18 @@ class ChatNotifier extends StateNotifier<ChatState> {
         ),
       );
 
-      final Stream<AguiDriverEvent> aguiEvents =
-          _buildAguiDriver().streamTurn(sessionId, aguiRequest);
+      // ⚠️ **这一轮的中止器** ⇒ ⇒ 「停止」按下去 ⇒ ⇒ 取消它 ⇒ ⇒
+      // **这一发真的断了**（最里层那个 HTTP 响应体的订阅被取消 ⇒ ⇒
+      // 连接关闭 ⇒ ⇒ 端脑那一侧看见断连）⇒ ⇒ 见
+      // `lib/agui/agui_client.dart` 里 [`AguiCancelToken`] 那段说明。
+      final AguiCancelToken turnCancel = AguiCancelToken();
+      _activeTurnCancel = turnCancel;
+
+      final Stream<AguiDriverEvent> aguiEvents = _buildAguiDriver().streamTurn(
+        sessionId,
+        aguiRequest,
+        cancel: turnCancel,
+      );
 
       await for (final AguiDriverEvent event in aguiEvents) {
         switch (event.kind) {
@@ -995,6 +1312,18 @@ class ChatNotifier extends StateNotifier<ChatState> {
             break;
           case 'finished':
             // 收口事件（RUN_FINISHED）⇒ ⇒ 这一轮结束了。
+            //
+            // ⚠️ **接住 `outcome`** —— 端脑说「这一轮被取消了」⇒ ⇒ 那是
+            // **服务端对「停止」的确认** ⇒ ⇒ 这一轮**不是跑完了**⇒ ⇒
+            // 半截回复要**标出来**（界面不许说它跑完了）。
+            //
+            // ⚠️ 以前这一格**把 `outcome` 静默丢了** ⇒ ⇒ 「被取消」与
+            // 「跑完了」在界面上**长得一模一样** ⇒ ⇒ **失败长得像成功**。
+            if (event.outcome == 'cancelled' ||
+                event.endState == 'CANCELLED' ||
+                event.endState == 'INTERRUPTED') {
+              _stoppedThisTurn = true;
+            }
             break;
           default:
             // tool_result / progress 等：移动端目前不渲染，先记一条日志。
@@ -1003,7 +1332,13 @@ class ChatNotifier extends StateNotifier<ChatState> {
       }
       final response = buffer.toString();
       // ⚠️ **只有面、没有话**也是一次**有答案**的回合 ⇒ ⇒ 不许报「抱歉」。
-      if (response.isEmpty && !toolCallSeen && a2uiSurfaceIds.isEmpty) {
+      //
+      // ⚠️ **被按停的那一轮除外** ⇒ ⇒ 「它啥也没说」不是「它坏了」⇒ ⇒
+      // 不许报「抱歉」⇒ ⇒ 用户看到的是「已停止」⇒ ⇒ 而不是一句道歉。
+      if (response.isEmpty &&
+          !toolCallSeen &&
+          a2uiSurfaceIds.isEmpty &&
+          !_stoppedThisTurn) {
         throw Exception(currentL10n().chatSorryErrorShort);
       }
 
@@ -1034,9 +1369,12 @@ class ChatNotifier extends StateNotifier<ChatState> {
               createdAt: DateTime.now(),
               tokenStats: stats,
               a2uiSurfaceIds: a2uiSurfaceIds,
+              // ⚠️ **被按停的那一轮 ⇒ ⇒ 标出来** ⇒ ⇒ 否则界面会让人以为
+              // 它跑完了 ⇒ ⇒ **界面在说假话**。
+              stopped: _stoppedThisTurn,
             ),
         ],
-        isLoading: false,
+        turn: closeTurn(state.turn),
         attachments: [],
         streamingText: '',
       );
@@ -1068,6 +1406,31 @@ class ChatNotifier extends StateNotifier<ChatState> {
       // ⚠️ **页面已经没了 ⇒ 不许再写 state**（会抛「disposed provider」）
       // ⇒ ⇒ 失败也要安静地收场 ⇒ ⇒ 不许把 App 带崩。
       if (!mounted) return;
+      // ⚠️ **「被按停」不是出错** ⇒ ⇒ 不许落一条红色错误横幅 ⇒ ⇒
+      // **半截回复要救回来**（用户看得见它）⇒ ⇒ 而且要**标出来**（它不是
+      // 一条完整的回复）⇒ ⇒ 界面不许说它跑完了。
+      //
+      // ⚠️ **为什么这一格在这儿**：流被切断时驱动会抛「没有 RUN_FINISHED」
+      // ⇒ ⇒ **走不到成功路径** ⇒ ⇒ 不在这儿救 ⇒ ⇒ **已经生成的那半句
+      // 凭空消失** ⇒ ⇒ 用户按了停止、屏幕上什么都没留下 ⇒ ⇒ 界面在说假话。
+      if (_stoppedThisTurn) {
+        state = state.copyWith(
+          messages: [
+            ...state.messages,
+            if (buffer.toString().isNotEmpty)
+              ChatMessageModel(
+                buffer.toString(),
+                ChatRole.assistant,
+                createdAt: DateTime.now(),
+                stopped: true,
+              ),
+          ],
+          turn: closeTurn(state.turn),
+          attachments: [],
+          streamingText: '',
+        );
+        return;
+      }
       // ⚠️ **大脑没在跑 ＋ 失败是连接形状 ⇒ 点名真因**（2026-11-20 用户
       // 逐字：「大脑启动前需要有一个 loading 不然用户发了消息就会报错」）。
       //
@@ -1092,7 +1455,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
             ...state.messages,
             ChatMessageModel(friendly, ChatRole.system, createdAt: DateTime.now()),
           ],
-          isLoading: false,
+          turn: closeTurn(state.turn),
           attachments: [],
           streamingText: '',
         );
@@ -1106,11 +1469,36 @@ class ChatNotifier extends StateNotifier<ChatState> {
           ...state.messages,
           ChatMessageModel('Error: $e', ChatRole.system, createdAt: DateTime.now()),
         ],
-        isLoading: false,
+        turn: closeTurn(state.turn),
         attachments: [],
         streamingText: '',
       );
+    } finally {
+      // ⚠️ **这一轮收口** ⇒ ⇒ 「正在回复」的灯熄灭 ⇒ ⇒ 然后**轮到队列**
+      // ⇒ ⇒ 队首自动发（用户 2026-11-26 裁定：停止后自动发队首）。
+      // ⚠️ **打断的那一轮不自动发** ⇒ ⇒ 新的那条优先（队列保持原顺序）。
+      await _drainQueue();
     }
+  }
+
+  /// **这一轮收口了 ⇒ ⇒ 轮到队列** ⇒ ⇒ 队首自动发。
+  Future<void> _drainQueue() async {
+    _activeTurnCancel = null;
+    if (!mounted) return;
+    final TurnFinish finish = _drainQueueOnFinish
+        ? finishTurn(state.turn)
+        : TurnFinish(closeTurn(state.turn), null);
+    _applyTurnState(finish.state);
+    final QueuedChatMessage? next = finish.next;
+    if (next == null) return;
+    final List<ChatMessageModel> echo =
+        _queueEchoes.remove(next.id) ?? const <ChatMessageModel>[];
+    await _sendToTelencephalon(
+      next.text,
+      prebuiltContent: next.content,
+      messageId: next.id,
+      localEcho: echo,
+    );
   }
 
   /// 切到**已有的**端脑会话，并把它的历史装进当前对话流。
@@ -1146,7 +1534,14 @@ class ChatNotifier extends StateNotifier<ChatState> {
             .where((t) => !t.isSystemTurn)
             .map(_messageFromTurn)
             .toList(),
-        isLoading: false,
+        // ⚠️ **切会话 ⇒ 那一轮不算了** ⇒ ⇒ 「正在回复」的灯灭 ⇒ ⇒
+        // 而且**队列也清掉**（那些是上一条会话的话 ⇒ ⇒ 留着会发错会话）。
+        turn: ChatTurnState(
+          mode: state.turn.mode,
+          phase: ChatTurnPhase.idle,
+          queue: const <QueuedChatMessage>[],
+          activeId: null,
+        ),
         streamingText: '',
         errorMessage: null,
       );
@@ -1195,7 +1590,14 @@ class ChatNotifier extends StateNotifier<ChatState> {
       // 新开一条 ⇒ 上一次切会话的失败**作废** ⇒ 闸门打开。
       failedSwitchSessionId: null,
       messages: const [],
-      isLoading: false,
+      // ⚠️ **新开一条 ⇒ 那一轮不算了** ⇒ ⇒ 而且**队列也清掉**（那些是上一条
+      // 会话的话 ⇒ ⇒ 留着会发错会话 ⇒ ⇒ **消息落错会话**）。
+      turn: ChatTurnState(
+        mode: state.turn.mode,
+        phase: ChatTurnPhase.idle,
+        queue: const <QueuedChatMessage>[],
+        activeId: null,
+      ),
       streamingText: '',
       errorMessage: null,
     );
@@ -1851,6 +2253,13 @@ class ChatNotifier extends StateNotifier<ChatState> {
   }
 }
 
+/// **最近一次发出去的图片路径**（模块级）。
+///
+/// ⚠️ **为什么是模块级**：解析参考图的那个闭包在**provider 那一层**造
+/// （它才有 `ref` ⇒ 才拿得到资料库），而「刚发出去的那张图」是
+/// **notifier** 记的 ⇒ ⇒ 两边要碰同一个格子 ⇒ ⇒ 进程内一份。
+String? _lastSentImagePath;
+
 /// Provider for TtsEngine
 final ttsEngineProvider = Provider<TtsEngine>((ref) {
   return TtsEngine();
@@ -1890,6 +2299,35 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
       //
       // ⚠️ 落盘路径**由原生层给**（`copyMediaToAppFiles` 把 content URI
       // 搬进 App 目录）⇒ ⇒ 这里只负责把那条**稳定路径**记下来。
+      // ⚠️ **参考图解析**（2026-11-26）—— `artifact:<id>`（资料库里
+      // 那张）／ `last`（用户刚发的那张）⇒ ⇒ 取回**字节**。
+      resolveReferenceImage: (spec) async {
+        if (spec.startsWith('artifact:')) {
+          final id = spec.substring('artifact:'.length).trim();
+          if (id.isEmpty) return null;
+          try {
+            final content = await ref
+                .read(documentsClientProvider)
+                .download(id);
+            return content.bytes;
+          } catch (e) {
+            debugPrint('[chat] 参考图取回失败: \$e');
+            return null;
+          }
+        }
+        if (spec == 'last') {
+          final path = _lastSentImagePath;
+          if (path == null) return null;
+          try {
+            final file = File(path);
+            if (!await file.exists()) return null;
+            return await file.readAsBytes();
+          } catch (_) {
+            return null;
+          }
+        }
+        return null;
+      },
       setChatBackgroundPath: (path) => ref
           .read(themeAppearanceProvider.notifier)
           .setChatBackgroundPath(path),
@@ -1923,9 +2361,66 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
       // 同样 `read` 不 `watch`（理由同上面那几条：地址变了不该冲掉对话）。
       archiveImage: ({required String name, required Uint8List bytes,
           required String mime, String? text, String? source}) async {
+        final endpoint = ref.read(prefrontalClientProvider);
+        // ⚠️ **图片 ⇒ 抽文本 ⇒ 再向量化**（用户 2026-11-25 的口径）：
+        // **有多模态向量化模型 ⇒ ⇒ 直接向量化**；**没有 ⇒ ⇒ 先 OCR／
+        // 图像理解** ⇒ ⇒ 拿到文本再交给文本向量模型。
+        //
+        // ⚠️ **抽不到不许挡归档** —— 图档不进库，比「这张图没有正文」
+        // 严重得多 ⇒ ⇒ 每一段都吞掉它的错 ⇒ ⇒ 归档照走。
+        var body = text;
+        var textSource = text == null ? null : 'caller';
+        List<double>? multimodal;
+        if (mime.startsWith('image/') && body == null) {
+          try {
+            final brain = BrainFaceClient(endpoint: endpoint);
+            final catalog = await brain.catalog();
+            if (catalog.hasMultimodalEmbedding) {
+              multimodal = await brain.embedImage(
+                bytes,
+                mime: mime,
+                catalog: catalog,
+              );
+            }
+            if (multimodal == null) {
+              final extracted = await brain.extractText(
+                bytes,
+                mime: mime,
+                catalog: catalog,
+              );
+              if (extracted.hasText) {
+                body = extracted.text;
+                textSource = extracted.source;
+              }
+            }
+          } catch (_) {
+            // ⚠️ **抽文本失败 ≠ 归档失败** —— 归档继续（这一格说实话就好）。
+          }
+        }
         final doc = await DocumentsClient(
-          endpoint: ref.read(prefrontalClientProvider),
-        ).upload(name: name, bytes: bytes, mime: mime, text: text, source: source);
+          endpoint: endpoint,
+        ).upload(
+          name: name,
+          bytes: bytes,
+          mime: mime,
+          text: body,
+          source: source,
+          textSource: textSource,
+        );
+        if (multimodal != null) {
+          // ⚠️ **直接向量化那一支** —— 索引行用**那枚能吃图的向量模型**
+          // 算出来的向量，而不是「先抽文本再算」。
+          try {
+            await DocumentsClient(endpoint: endpoint).update(
+              doc.id,
+              embedding: multimodal,
+              vectorSource: 'multimodalEmbeddingModel',
+            );
+          } catch (_) {
+            // ⚠️ 换向量失败 ⇒ ⇒ 那一行**仍然是**上传时算的那个向量
+            // （不是没有）⇒ ⇒ 不许在这里报错。
+          }
+        }
         return <String, dynamic>{
           'id': doc.id,
           'mime': doc.mime,

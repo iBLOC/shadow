@@ -237,8 +237,18 @@ void main() {
       expect(find.text('第一条问题'), findsOneWidget);
       expect(find.text('另一条会话的问题'), findsOneWidget);
       // 叶区名没丢 —— 它在副标签那行。
-      expect(find.textContaining('temporal'), findsOneWidget);
-      expect(find.textContaining('prefrontal'), findsOneWidget);
+      //
+      // ⚠️ 2026-11-26 改口径：副标签此前逐字显示端脑给的机器名，而仓里的
+      // 规矩是「叶区名要走 i18n」（`widgets/models/lobe_labels.dart`）⇒ ⇒
+      // 现在显示用户语言里的名字。**不变式没变**：叶区名仍在副标签里。
+      expect(
+        find.textContaining(l10n.lobeTemporal),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(l10n.lobePrefrontal),
+        findsOneWidget,
+      );
       expect(find.text(l10n.conversationEmpty), findsNothing);
     });
 

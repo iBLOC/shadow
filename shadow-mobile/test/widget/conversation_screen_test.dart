@@ -253,7 +253,16 @@ void main() {
       // 叶区名不再占标题位（它挪到副标签去了）。
       expect(find.text('temporal'), findsNothing);
       // ⚠️ 但它**没丢** —— 副标签那行还带着它（两条 ⇒ 两处）。
-      expect(find.textContaining('temporal'), findsNWidgets(2));
+      //
+      // ⚠️ 2026-11-26 改口径：副标签此前逐字显示端脑给的机器名 `temporal`
+      // ⇒ ⇒ 而仓里的规矩是「叶区名要走 i18n」（`widgets/models/lobe_labels.dart`
+      // 开头写着用户原话：「各个 agent 都是英语名称 这个需要 i18n 支持」）
+      // ⇒ ⇒ 现在显示的是**用户语言**里的名字（中文「颞叶」）。
+      // **不变式没变**：叶区名仍在副标签里（不是被吞了，也不回到标题位）。
+      expect(
+        find.textContaining(l10nOf(tester).lobeTemporal),
+        findsNWidgets(2),
+      );
     });
 
     testWidgets('人设那条轮次不进标题（它是配置，不是对话）', (
@@ -291,7 +300,11 @@ void main() {
 
       expect(find.text(l10nOf(tester).conversationNewSession), findsOneWidget);
       expect(find.textContaining('[system]'), findsNothing);
-      expect(find.textContaining('temporal'), findsOneWidget);
+      // 叶区名走用户语言（同上面那条的改口径：不变式是「它还在副标签里」）。
+      expect(
+        find.textContaining(l10nOf(tester).lobeTemporal),
+        findsOneWidget,
+      );
     });
 
     testWidgets('过长的第一句 ⇒ 截断（带省略号），全文不出现', (

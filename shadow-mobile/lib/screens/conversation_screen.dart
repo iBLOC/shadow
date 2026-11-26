@@ -10,6 +10,7 @@ import '../providers/telencephalon_provider.dart';
 import '../services/telencephalon/telencephalon_client.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/glass_button.dart';
+import '../widgets/models/lobe_labels.dart';
 import '../widgets/empty_state.dart';
 import '../theme/app_colors.dart';
 import '../generated/l10n/app_localizations.dart';
@@ -318,7 +319,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     ConversationsState state,
   ) {
     return ListView.builder(
-      padding: const EdgeInsets.all(16),
+      // ⚠️ **底部留出悬浮键的位置**（2026-11-26 真机走查）：「新对话」那枚
+      // 键浮在右下角 ⇒ ⇒ 列表滚到底时最后一条的「⋯」菜单正好被它盖住
+      // ⇒ ⇒ 够不着。底部内边距 ≥ 键高 ＋ 边距。
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       itemCount: state.conversations.length,
       itemBuilder: (context, index) {
         final conv = state.conversations[index];
@@ -596,21 +600,27 @@ class _ConversationCard extends StatelessWidget {
   String _subtitle(BuildContext context, ConversationInfo conv) {
     final time = _formatTime(context, conv.updatedAt);
     if (conv.agent.isEmpty) return time;
-    return '${conv.agent} · $time';
+    // 叶区 id（`temporal`）⇒ 显示名（「颞叶」）—— 用户认的是名字，不是标识符。
+    final l10n = AppLocalizations.of(context)!;
+    final lobe = lobeDisplayName(l10n, conv.agent);
+    return lobe.isEmpty ? time : '$lobe · $time';
   }
 
   String _formatTime(BuildContext context, DateTime time) {
     final now = DateTime.now();
     final diff = now.difference(time);
+    final l10n = AppLocalizations.of(context)!;
 
     if (diff.inMinutes < 60) {
-      return AppLocalizations.of(context)!.commonMinutesAgo(diff.inMinutes);
+      return l10n.commonMinutesAgo(diff.inMinutes);
     } else if (diff.inHours < 24) {
-      return AppLocalizations.of(context)!.commonHoursAgo(diff.inHours);
+      return l10n.commonHoursAgo(diff.inHours);
     } else if (diff.inDays < 7) {
-      return AppLocalizations.of(context)!.commonDaysAgo(diff.inDays);
+      return l10n.commonDaysAgo(diff.inDays);
     } else {
-      return '${time.month}/${time.day}/${time.year}';
+      // 按当前语言的惯用顺序写（中文 2026/11/18，英文 11/18/2026）——
+      // 以前写死「月/日/年」，中文界面上读起来是倒的。
+      return MaterialLocalizations.of(context).formatShortDate(time);
     }
   }
 }
