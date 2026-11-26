@@ -18,6 +18,18 @@ dependencies:
   # 主题映射见 lib/theme/shad_scheme.g.dart（由 scripts/gen_tokens.mjs 生成）。
   shadcn_ui: ^0.57.3
 
+  # ── astryx（2026-11-27）──────────────────────────────────────────
+  # 桌面端用 Meta 开源的 astryx（@astryxdesign/core，React）；移动端没有官方
+  # Flutter 版 ⇒ ⇒ 用社区的独立实现 `astryx_ui`（MIT ＋ 完整 Meta NOTICE）。
+  #
+  # ⚠️ **vendor 成 path 依赖**（不是 pub 依赖）：本机 `flutter pub add astryx_ui`
+  # 挂在 `Got TLS error ... https://pub.dev`（pub.dev 不可达）；它的三个运行时
+  # 依赖本机缓存已有 ⇒ ⇒ path + 离线解析就能真接上，而且**可提交、可复现**。
+  # 副本位置：third_party/astryx_ui（上游 2026-11-21 / 0.0.8-dev，
+  # 与上游的唯一差异是删了 dev_dependencies.very_good_analysis，组件源码一字未改）。
+  astryx_ui:
+    path: third_party/astryx_ui
+
   cupertino_icons: ^1.0.8
   flutter_riverpod: ^2.5.1
   intl: ^0.20.2
@@ -27,6 +39,17 @@ dependencies:
   url_launcher: ^6.2.0
   path_provider: ^2.1.0
   connectivity_plus: ^6.0.0
+
+  # HTML 报告在 App 里看（2026-11-25）。
+  #
+  # ⚠️ **为什么是 webview，而不是“导出到外部打开”**：
+  # ├─ “导出给系统浏览器”在 Android 上要用 `file://`（Chrome 绝大多数拒绝）
+  # └─ └─ 要真正地“看报告”，那就得能在 App 里渲染 HTML。
+  #
+  # ⚠️ **依赖版本钉死**（不用 `^`）—— 这个仓的依赖分层很平稳（与
+  # 上面 sqflite 那把“唯一跳变来自 safe tier”的纠执同理）。
+  # 本地 pub 缓存里已有 4.13.0（及 webview_flutter_android 4.10.13）⇒ ⇒ 可以**离线**解析。
+  webview_flutter: 4.13.0
 
   # v2.5 BLE provisioning of shadow-esp32
   flutter_blue_plus: ^1.31.0
@@ -104,6 +127,7 @@ dependencies:
   speech_to_text: ^7.0.0
   video_player: ^2.14.1
   graphview: ^1.5.1
+  flutter_markdown_plus: ^1.0.12
   
 dev_dependencies:
   flutter_test:

@@ -1,0 +1,40 @@
+name: astryx_ui
+description: >-
+  A Flutter design system, token-compatible with Astryx. Faithful theme engine,
+  themeable components, built on flutter/widgets.
+version: 0.0.8-dev
+homepage: https://astryxui.web.app/
+repository: https://github.com/JayashBhandary/astryx_ui
+issue_tracker: https://github.com/JayashBhandary/astryx_ui/issues
+documentation: https://astryxui.web.app/introduction
+topics:
+  - user-interface
+  - design-system
+  - widgets
+  - theming
+
+# ⚠️ **这一份是 vendor 副本**（2026-11-27 由 shadow-mobile 认领）
+# 上游：https://github.com/JayashBhandary/astryx_ui @ 2026-11-21（0.0.8-dev）
+# 为什么 vendor 而不是 pub 依赖：本机 `flutter pub add astryx_ui` 挂在
+#   `Got TLS error trying to find package ... at https://pub.dev`（pub.dev 不可达）；
+#   而它的三个运行时依赖（collection / lucide_icons_flutter / meta）本机缓存已有
+#   ⇒ ⇒ 用 path 依赖 + 离线解析就能真接上。
+# 与上游的差异**只有这一处**：删掉 `dev_dependencies.very_good_analysis`
+#   （本机缓存没有它，而它对**使用方**没有任何作用 —— 只是上游自己的 lint 规则）。
+#   ⇒ ⇒ 组件源码**一字未改**。
+# 许可：MIT（见 LICENSE）＋ 完整 Meta 上游声明（见 NOTICE，随分发必须带）。
+
+environment:
+  sdk: ">=3.9.0 <4.0.0"
+  flutter: ">=3.35.0"
+
+dependencies:
+  # Deep-equality helpers for theme class == / hashCode.
+  collection: ">=1.19.0 <2.0.0"
+  flutter:
+    sdk: flutter
+  # Default icon registry. Astryx maps its semantic icon names onto Lucide
+  # (packages/themes/*/src/icons.tsx); this keeps that mapping intact.
+  lucide_icons_flutter: ">=3.0.0 <4.0.0"
+  # @immutable, @internal, @visibleForTesting annotations.
+  meta: ">=1.16.0 <2.0.0"
