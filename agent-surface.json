@@ -23,6 +23,14 @@
       "route 写实际路径，不要写「页���名」",
       "requires 声明该能力依赖哪个 lobe/skill，运行时不可用时两端都要能标灰"
     ],
+    "_knownFormDivergences": [
+      {
+        "id": "conversations",
+        "desktop": "embedded",
+        "mobile": "page",
+        "why": "桌面端会话历史是对话页左侧 280px 侧栏（宽屏同屏切换比跳页快）；移动端屏幕窄，历史必须是独立页。**这是真实的产品形态分叉，不是遗漏** —— 闸（C2）读这一份放行。"
+      }
+    ],
     "_known_divergences": [
       "**已裁定（2026-10-29，用户拍板）：承认端侧专属，只保证同名同语义。** 电脑操作 / 编排 / 规则编辑器 / 追踪 / 产出 = 桌面端专属；直播 / 客服 / 配网 / 设备发现 = 移动与设备端专属。不强行把两端能力补齐，但同一个能力在两端必须是同一个 id、同一个 labelKey、同一套语义。",
       "chat：桌面在 /conversation，移动在 /（首页）—— 入口语义已统一为「对话是主干」，两端默认落地页都是对话",
@@ -40,8 +48,8 @@
       "canonical": "/chat",
       "form": { "desktop": "page", "mobile": "page" },
       "icon": "chat",
-      "desktop": { "route": "/conversation", "nav": true, "alsoRoutes": ["/voice"] },
-      "mobile": { "route": "/", "nav": true }
+      "desktop": { "route": "/chat", "nav": true, "alsoRoutes": ["/voice", "/conversation"], "aliases": ["/conversation"] },
+      "mobile": { "route": "/chat", "nav": true, "aliases": ["/"] }
     },
     {
       "id": "conversations",
@@ -171,10 +179,10 @@
       "group": "capability",
       "labelKey": "surface.agents",
       "canonical": "/agents",
-      "form": { "desktop": "embedded", "mobile": "page" },
+      "form": { "desktop": "page", "mobile": "page" },
       "icon": "robot",
-      "desktop": { "route": null, "nav": false },
-      "mobile": { "route": "/manage/agents", "nav": false }
+      "desktop": { "route": "/agents", "nav": false },
+      "mobile": { "route": "/agents", "nav": false, "aliases": ["/manage/agents"] }
     },
     {
       "id": "models",
@@ -184,7 +192,7 @@
       "form": { "desktop": "page", "mobile": "page" },
       "icon": "cube",
       "desktop": { "route": "/models", "nav": false },
-      "mobile": { "route": "/manage/models", "nav": false }
+      "mobile": { "route": "/models", "nav": false, "aliases": ["/manage/models"] }
     },
     {
       "id": "model-download",
@@ -224,7 +232,7 @@
       "form": { "desktop": "page", "mobile": "page" },
       "icon": "plug",
       "desktop": { "route": "/providers", "nav": false },
-      "mobile": { "route": "/manage/providers", "nav": false }
+      "mobile": { "route": "/providers", "nav": false, "aliases": ["/manage/providers"] }
     },
     {
       "id": "mcp",
@@ -234,7 +242,7 @@
       "form": { "desktop": "page", "mobile": "page" },
       "icon": "wrench",
       "desktop": { "route": "/mcp", "nav": true },
-      "mobile": { "route": "/manage/mcp", "nav": false }
+      "mobile": { "route": "/mcp", "nav": false, "aliases": ["/manage/mcp"] }
     },
     {
       "id": "skills",
@@ -244,7 +252,7 @@
       "form": { "desktop": "page", "mobile": "page" },
       "icon": "sparkles",
       "desktop": { "route": "/skills", "nav": true },
-      "mobile": { "route": "/manage/skills", "nav": false }
+      "mobile": { "route": "/skills", "nav": false, "aliases": ["/manage/skills"] }
     },
     {
       "id": "memory",
@@ -254,7 +262,7 @@
       "form": { "desktop": "page", "mobile": "page" },
       "icon": "database",
       "desktop": { "route": "/memory", "nav": true },
-      "mobile": { "route": "/manage/memory", "nav": false }
+      "mobile": { "route": "/memory", "nav": false, "aliases": ["/manage/memory"] }
     },
     {
       "id": "resources",
@@ -265,10 +273,11 @@
       "icon": "file",
       "desktop": { "route": "/resources", "nav": true },
       "mobile": {
-        "route": "/library",
+        "route": "/resources",
         "nav": false,
         "secondary": true,
-        "_note": "2026-11-22：移动端**资料库页已经做完**（lib/screens/library_screen.dart，读海马体文档面的产物档）⇒ ⇒ 它以前**没登记进清单**（路由漂移告警）⇒ ⇒ 现在登记 ⇒ ⇒ 它是「记忆」tab 里的**第一块**（/memory 的上方 tabs）⇒ ⇒ 独立路由 /library 留着（旧 deep link）"
+        "aliases": ["/library"],
+        "_note": "2026-11-22：移动端**资料库页已经做完**（lib/screens/library_screen.dart，读海马体文档面的产物档）⇒ ⇒ 它以前**没登记进清单**（路由漂移告警）⇒ ⇒ 现在登记 ⇒ ⇒ 它是「记忆」tab 里的**第一块**（/memory 的上方 tabs）⇒ ⇒ 2026-11-27：本端路由改成**规范路径** /resources（与桌面端逐字同路径）；旧 /library 作为**别名**保留（旧 deep link 仍进得来）"
       }
     },
     {
@@ -307,7 +316,7 @@
       "form": { "desktop": "page", "mobile": "page" },
       "icon": "quote",
       "desktop": { "route": "/prompt-settings", "nav": true },
-      "mobile": { "route": "/settings/prompt", "nav": false }
+      "mobile": { "route": "/prompt-settings", "nav": false, "aliases": ["/settings/prompt"] }
     },
     {
       "id": "flows",
@@ -398,8 +407,8 @@
       "canonical": "/telencephalon",
       "form": { "desktop": "page", "mobile": "page" },
       "icon": "brain",
-      "desktop": { "route": "/cortex-status", "nav": true },
-      "mobile": { "route": "/settings/encephalon", "nav": false }
+      "desktop": { "route": "/telencephalon", "nav": true, "aliases": ["/cortex-status"] },
+      "mobile": { "route": "/telencephalon", "nav": false, "aliases": ["/settings/encephalon"] }
     },
     {
       "id": "settings",
@@ -416,11 +425,11 @@
       "group": "ops",
       "labelKey": "surface.identity",
       "canonical": "/identity",
-      "form": { "desktop": "embedded", "mobile": "page" },
+      "form": { "desktop": "page", "mobile": "page" },
       "icon": "badge",
-      "desktop": { "route": null, "nav": false, "secondary": true, "_embeddedIn": "设置 → 数据组里的 IdentityPanel 面板（无独立路由）" },
-      "mobile": { "route": "/settings/identity", "nav": false, "secondary": true },
-      "_note": "「这台机器是谁」—— 账号级身份 + 跨设备搬运（导出/导入）。两端都在设置面内，但**形态不同**：桌面端是数据组里的一个面板，移动端是独立路由页。"
+      "desktop": { "route": "/identity", "nav": false, "secondary": true },
+      "mobile": { "route": "/identity", "nav": false, "secondary": true, "aliases": ["/settings/identity"] },
+      "_note": "「这台机器是谁」—— 账号级身份 + 跨设备搬运（导出/导入）。2026-11-27：**两端都升成独立页**（此前桌面端只是设置里的一个面板 ⇒ ⇒ 同一能力两种形态）。桌面端 /identity 目前落到设置页的数据节（SettingsPage initialSection='data'）⇒ ⇒ 真拆成独立页是后续；契约这一格从此是 page。"
     },
     {
       "id": "setup",
@@ -491,7 +500,7 @@
           "id": "chat",
           "labelKey": "nav.tab.chat",
           "capability": "chat",
-          "alsoRoutes": ["/conversations", "/voice"]
+          "alsoRoutes": ["/conversations", "/voice", "/"]
         },
         {
           "id": "tasks",
@@ -508,7 +517,19 @@
           "id": "capability",
           "labelKey": "nav.tab.capability",
           "container": "/manage",
-          "alsoRoutes": ["/flows"]
+          "alsoRoutes": [
+            "/models",
+            "/providers",
+            "/mcp",
+            "/skills",
+            "/agents",
+            "/resources",
+            "/prompt-settings",
+            "/telencephalon",
+            "/settings",
+            "/flows",
+            "/ontology"
+          ]
         }
       ],
       "_conversationModes_note": "移动端的对话形态清单 —— **唯一真源**（生成器按它产出 nav.g.dart 的 conversationModes，切换器只画这一份）。2026-11-16：直播 / 客服两格**入口已隐藏**（用户诉求逐字：「直播和智能客服页面先隐藏」）⇒ ⇒ 从这一份里去掉 ⇒ ⇒ 它们的页面与路由仍在代码里（留档）⇒ ⇒ 恢复＝把两个 id 加回这一份 ＋ 重跑 node scripts/gen_nav.mjs。2026-11-23：**「语音对话」这一格也下线了**（用户逐字：「语音对话和上面的电话图标只保留电话图标」）⇒ ⇒ 这一份**只剩「对话」一格** ⇒ ⇒ 形态切换条**整条不画**（清单只剩一格 ⇒ ⇒ 切换器自己缩成零高）⇒ ⇒ 语音的**唯一入口**是 AppBar 那枚**电话图标**（它现在是**长对话模式**的开关）⇒ ⇒ **能力条目 voice 与 /voice 路由留档**（深链仍进同一个对话页 ⇒ ⇒ 进去就是长对话态）⇒ ⇒ 恢复形态条＝把 id voice 加回这一份 ＋ 重跑 node scripts/gen_nav.mjs。⚠️ /voice **不在**这一份里 ⇒ ⇒ 底 tab 的高亮靠 chat tab 的 alsoRoutes 兜住（否则从深链进来时「对话」那一格**不亮** ⇒ ⇒ 用户不知道自己站在哪）。",
@@ -530,8 +551,19 @@
   },
 
   "_legacyRoutes": {
-    "_note": "兼容旧 deep link 的重定向，不是能力入口。桌面端暂无。",
-    "mobile": ["/agents", "/models", "/providers", "/mcp", "/skills"]
+    "_note": "兼容旧 deep link 的重定向，不是能力入口。2026-11-27：**翻面了** —— 以前 `/models` 重定向到 `/manage/models`（移动端把能力收在 /manage 之下）；现在规范路径是 `/models`（与桌面端逐字同路径），于是旧 `/manage/*` **反过来**重定向到 canonical。桌面端的旧路由（`/cortex-status`、`/conversation`）走**能力条目的 aliases** 那一格，不在这里。",
+    "mobile": [
+      "/manage/models",
+      "/manage/providers",
+      "/manage/mcp",
+      "/manage/skills",
+      "/manage/agents",
+      "/manage/memory",
+      "/library",
+      "/settings/prompt",
+      "/settings/encephalon",
+      "/settings/identity"
+    ]
   },
 
   "_runtime": {

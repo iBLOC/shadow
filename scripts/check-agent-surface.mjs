@@ -223,7 +223,7 @@ function selfTest() {
     return v.errors.length === 0 && v.warnings.length === 0;
   });
 
-  add('C1：路由 ≠ canonical ⇒ ⇒ 恰好 1 条提示且点名 canonical（迁移批次未完成）', () => {
+  add('C1：路由 ≠ canonical ⇒ ⇒ 恰好 1 条**阻断**且点名 canonical（2026-11-27 已升格）', () => {
     const surface = surfaceOf([
       {
         id: 'chat',
@@ -238,14 +238,14 @@ function selfTest() {
     ]);
     const v = judgeSurface(surface, new Set(['/conversation', '/chat']), new Set(['/chat']));
     return (
-      v.errors.length === 0 &&
-      v.warnings.length === 1 &&
-      v.warnings[0].includes('C1') &&
-      v.warnings[0].includes('/chat')
+      v.errors.length === 1 &&
+      v.errors[0].includes('C1') &&
+      v.errors[0].includes('/chat') &&
+      v.warnings.length === 0
     );
   });
 
-  add('C2：两端 form 不一致 ⇒ ⇒ 恰好 1 条提示且点名能力 id', () => {
+  add('C2：两端 form 不一致 ⇒ ⇒ 恰好 1 条**阻断**且点名能力 id（2026-11-27 已升格）', () => {
     const surface = surfaceOf([
       {
         id: 'agents',
@@ -258,10 +258,10 @@ function selfTest() {
     ]);
     const v = judgeSurface(surface, new Set([]), new Set(['/agents']));
     return (
-      v.errors.length === 0 &&
-      v.warnings.length === 1 &&
-      v.warnings[0].includes('C2') &&
-      v.warnings[0].includes('agents')
+      v.errors.length === 1 &&
+      v.errors[0].includes('C2') &&
+      v.errors[0].includes('agents') &&
+      v.warnings.length === 0
     );
   });
 
@@ -278,6 +278,87 @@ function selfTest() {
     ]);
     const v = judgeSurface(surface, new Set(['/group']), new Set([]));
     return v.errors.length === 0 && v.warnings.length === 0;
+  });
+
+  // ── 2026-11-27：移动端别名 ＋ 已知形态分叉 ──
+  add('移动端别名存在 ⇒ ⇒ 零 error、零 warning（别名算「已登记」）', () => {
+    const surface = surfaceOf([
+      {
+        id: 'models',
+        group: 'core',
+        canonical: '/models',
+        form: { desktop: 'page', mobile: 'page' },
+        desktop: { route: '/models' },
+        mobile: { route: '/models', aliases: ['/manage/models'] },
+      },
+    ]);
+    const v = judgeSurface(surface, new Set(['/models']), new Set(['/models', '/manage/models']));
+    return v.errors.length === 0 && v.warnings.length === 0;
+  });
+
+  add('移动端声明的别名在代码里不存在 ⇒ ⇒ 恰好 1 条 error 且点名', () => {
+    const surface = surfaceOf([
+      {
+        id: 'models',
+        group: 'core',
+        canonical: '/models',
+        form: { desktop: 'page', mobile: 'page' },
+        desktop: { route: '/models' },
+        mobile: { route: '/models', aliases: ['/manage/models'] },
+      },
+    ]);
+    const v = judgeSurface(surface, new Set(['/models']), new Set(['/models']));
+    return v.errors.length === 1 && v.errors[0].includes('/manage/models');
+  });
+
+  add('C2：登记进 _knownFormDivergences 的真实分叉 ⇒ ⇒ 不提示', () => {
+    const surface = surfaceOf(
+      [
+        {
+          id: 'conversations',
+          group: 'core',
+          canonical: '/conversations',
+          form: { desktop: 'embedded', mobile: 'page' },
+          desktop: { route: null },
+          mobile: { route: '/conversations' },
+        },
+      ],
+      {
+        _meta: {
+          groups: { core: {} },
+          _knownFormDivergences: [
+            { id: 'conversations', desktop: 'embedded', mobile: 'page', why: '宽屏侧栏 / 窄屏独立页' },
+          ],
+        },
+      },
+    );
+    const v = judgeSurface(surface, new Set([]), new Set(['/conversations']));
+    return v.errors.length === 0 && v.warnings.length === 0;
+  });
+
+  add('C2：登记了 id 但两端 form 已变 ⇒ ⇒ 白名单不生效、照样提示（不许拿旧登记挡新分叉）', () => {
+    const surface = surfaceOf(
+      [
+        {
+          id: 'conversations',
+          group: 'core',
+          canonical: '/conversations',
+          form: { desktop: 'page', mobile: 'embedded' },
+          desktop: { route: null },
+          mobile: { route: '/conversations' },
+        },
+      ],
+      {
+        _meta: {
+          groups: { core: {} },
+          _knownFormDivergences: [
+            { id: 'conversations', desktop: 'embedded', mobile: 'page', why: '旧形态' },
+          ],
+        },
+      },
+    );
+    const v = judgeSurface(surface, new Set([]), new Set(['/conversations']));
+    return v.errors.length === 1 && v.errors[0].includes('C2');
   });
 
   add('桌面端路由抽取：无前导斜杠的子路由要补成 /xxx', () => {
@@ -444,19 +525,30 @@ function judgeSurface(surface, dRoutes, mRoutes) {
         errors.push(`能力 ${cap.id} 声明的移动端路由 "${m}" 在 shadow-mobile/lib/router/app_router.dart 里不存在`);
       }
     }
+    // ⚠️ **移动端别名**（2026-11-27）—— 与桌面端对称。
+    // 规范路径落地后，旧 deep link（`/manage/models`、`/settings/prompt`…）
+    // 仍必须存在（否则老深链断）⇒ ⇒ 它们登记成 aliases ⇒ ⇒ 既算「已登记」，
+    // 又必须真实存在于路由表（两边都判）。
+    for (const alias of cap.mobile?.aliases ?? []) {
+      declaredMobile.add(alias);
+      if (!mRoutes.has(alias)) {
+        errors.push(`能力 ${cap.id} 声明的移动端别名 "${alias}" 在 shadow-mobile/lib/router/app_router.dart 里不存在`);
+      }
+    }
 
     // ── C1：规范路径（canonical）────────────────────────────────
     // 同一个能力在两端的路径必须**逐字相同** —— 这是「同一件事只有一个名字」
     // 的机械保证。以前没有这一条 ⇒ ⇒ `/models` 与 `/manage/models`、
     // `/cortex-status` 与 `/settings/encephalon` **天生长出来且永不变红**。
     //
-    // ⚠️ 这一格现在是**提示位**：清单里写了 canonical 而两端还没迁过去
-    // ⇒ ⇒ 提示（迁移批次未完成）⇒ ⇒ 等批次做完（提示清零）再升为阻断。
+    // ⚠️ **2026-11-27：已从提示位升为阻断** —— 迁移批次做完了（欠账清零），
+    // 闸从此有牙：再长出一个「同一个能力两个名字」的路径 ⇒ ⇒ **红**。
+    // （上一轮写的是「清零后升为阻断」⇒ ⇒ 这一步就是兑现它。）
     if (cap.canonical) {
       for (const end of ['desktop', 'mobile']) {
         const r = cap[end]?.route;
         if (r && r !== cap.canonical) {
-          warnings.push(
+          errors.push(
             `C1 能力 ${cap.id} 的${end === 'desktop' ? '桌面端' : '移动端'}路由 "${r}" ≠ 规范路径 "${cap.canonical}"（迁移批次未完成）`,
           );
         }
@@ -469,10 +561,15 @@ function judgeSurface(surface, dRoutes, mRoutes) {
     // 契约**看不见这件事** ⇒ ⇒ 于是它就一直这样。
     //
     // 有一端是 `none` ⇒ ⇒ 端侧专属（已裁定的分叉）⇒ ⇒ 不判。
+    // `_meta._knownFormDivergences` 里登记过的 ⇒ ⇒ 真实产品分叉（带理由）
+    //   ⇒ ⇒ 不判（**登记不是豁免审查**：理由要写在清单里给人看）。
     const df = cap.form?.desktop;
     const mf = cap.form?.mobile;
-    if (df && mf && df !== 'none' && mf !== 'none' && df !== mf) {
-      warnings.push(
+    const known = (surface._meta?._knownFormDivergences ?? []).some(
+      (k) => k.id === cap.id && k.desktop === df && k.mobile === mf,
+    );
+    if (df && mf && df !== 'none' && mf !== 'none' && df !== mf && !known) {
+      errors.push(
         `C2 能力 ${cap.id} 两端形态不一致：桌面端 "${df}" / 移动端 "${mf}"（迁移批次未完成）`,
       );
     }
@@ -513,14 +610,20 @@ const surfaceVerdict = judgeSurface(surface, dRoutes, mRoutes);
 for (const e of surfaceVerdict.errors) errors.push(e);
 for (const w of surfaceVerdict.warnings) warnings.push(w);
 
-// C1/C2 的迁移欠账条数 —— **它就是这份设计的待办清单**（机器可读）。
+// C1/C2 的迁移欠账条数 —— 2026-11-27 起它们算**阻断**（不再是待办清单）。
 {
-  const c1 = surfaceVerdict.warnings.filter((w) => w.startsWith('C1 ')).length;
-  const c2 = surfaceVerdict.warnings.filter((w) => w.startsWith('C2 ')).length;
+  const c1 = surfaceVerdict.errors.filter((e) => e.startsWith('C1 ')).length;
+  const c2 = surfaceVerdict.errors.filter((e) => e.startsWith('C2 ')).length;
+  const known = (surface._meta?._knownFormDivergences ?? []).length;
   infos.push(
-    `规范路径迁移欠账：C1（路由≠canonical）${c1} 条 ＋ C2（两端形态不一致）${c2} 条` +
-      (c1 + c2 === 0 ? ' ⇒ ⇒ 已清零 ⇒ ⇒ 可以升为阻断' : ' ⇒ ⇒ 清零后这一格升为阻断'),
+    `规范路径一致性（C1 路由＝canonical／C2 两端同形态，**阻断级**）：违规 C1 ${c1} 条 ＋ C2 ${c2} 条` +
+      (c1 + c2 === 0 ? ' ⇒ ⇒ 全绿' : ' ⇒ ⇒ 有违规'),
   );
+  if (known > 0) {
+    infos.push(
+      `已登记的真实形态分叉 ${known} 条（_meta._knownFormDivergences ⇒ ⇒ 带理由，C2 放行）`,
+    );
+  }
 }
 
 // ─────────────────────────────────────────────────────────────

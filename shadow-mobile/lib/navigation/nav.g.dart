@@ -49,10 +49,10 @@ const mobileNavTabs = <NavTab>[
   NavTab(
     id: 'chat',
     labelKey: 'nav.tab.chat',
-    route: '/',
+    route: '/chat',
     icon: Icons.chat_bubble_outline,
     kind: 'capability',
-    alsoRoutes: ['/conversations', '/voice'],
+    alsoRoutes: ['/conversations', '/voice', '/'],
   ),
   NavTab(
     id: 'tasks',
@@ -74,7 +74,7 @@ const mobileNavTabs = <NavTab>[
     route: '/manage',
     icon: Icons.auto_awesome,
     kind: 'container',
-    alsoRoutes: ['/flows'],
+    alsoRoutes: ['/models', '/providers', '/mcp', '/skills', '/agents', '/resources', '/prompt-settings', '/telencephalon', '/settings', '/flows', '/ontology'],
   ),
 ];
 
@@ -82,7 +82,7 @@ const conversationModes = <ConversationMode>[
   ConversationMode(
     id: 'chat',
     labelKey: 'surface.chat',
-    route: '/',
+    route: '/chat',
     icon: Icons.chat_bubble_outline,
   ),
 ];

@@ -61,7 +61,7 @@ export const desktopNav: NavManifest = {
       labelKey: "nav.section.converse",
       collapsible: false,
       items: [
-        { id: "chat", labelKey: "surface.chat", route: "/conversation", icon: MessageSquare, alsoRoutes: ["/voice"] },
+        { id: "chat", labelKey: "surface.chat", route: "/chat", icon: MessageSquare, alsoRoutes: ["/voice","/conversation"] },
       ],
     },
     {
@@ -101,7 +101,7 @@ export const desktopNav: NavManifest = {
         { id: "trace", labelKey: "surface.trace", route: "/trace", icon: Activity, alsoRoutes: [] },
         { id: "logs", labelKey: "surface.logs", route: "/logs", icon: ScrollText, alsoRoutes: [] },
         { id: "discovery", labelKey: "surface.discovery", route: "/discovery", icon: Radar, alsoRoutes: [] },
-        { id: "telencephalon", labelKey: "surface.telencephalon", route: "/cortex-status", icon: Brain, alsoRoutes: [] },
+        { id: "telencephalon", labelKey: "surface.telencephalon", route: "/telencephalon", icon: Brain, alsoRoutes: [] },
       ],
     },
   ],
@@ -109,6 +109,6 @@ export const desktopNav: NavManifest = {
     { id: "settings", labelKey: "surface.settings", route: "/settings", icon: Settings, alsoRoutes: [] },
   ],
   conversationModes: [
-    { id: "chat", labelKey: "surface.chat", route: "/conversation", icon: MessageSquare, alsoRoutes: ["/voice"] },
+    { id: "chat", labelKey: "surface.chat", route: "/chat", icon: MessageSquare, alsoRoutes: ["/voice","/conversation"] },
   ],
 };

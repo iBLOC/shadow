@@ -136,7 +136,7 @@ class _CloudGuideCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     return GlassCard(
       child: InkWell(
-        onTap: () => context.push(AppRoutes.manageProviders),
+        onTap: () => context.push(AppRoutes.providers),
         child: Row(
           children: [
             CircleAvatar(

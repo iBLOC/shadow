@@ -23,6 +23,8 @@ import { SkillsPage } from './pages/SkillsPage';
 import { MemoryPage } from './pages/MemoryPage';
 import { OntologyPage } from './pages/OntologyPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { AgentsPage } from './pages/AgentsPage';
+import { IdentityPage } from './pages/IdentityPage';
 import { ModelsPage } from './pages/ModelsPage';
 import { SetupPage } from './pages/SetupPage';
 import { DiscoveryPage } from './pages/DiscoveryPage';
@@ -134,10 +136,18 @@ function App() {
         <Route path="/onboarding" element={<ModelOnboardingPage />} />
         <Route path="/" element={<AppInitializer><Layout /></AppInitializer>}>
           {/* 对话为主：默认落地页是对话，不是任务看板。
-              重定向而不是直接渲染，是为了让侧栏的「对话」项保持高亮。 */}
-          <Route index element={<Navigate to="/conversation" replace />} />
+              重定向而不是直接渲染，是为了让侧栏的「对话」项保持高亮。
+              ⚠️ 2026-11-27：规范路径改成 `/chat`（与移动端逐字同路径）——
+              `/conversation` 保留为**别名**（旧深链、快捷键、书签都还进得来）。 */}
+          <Route index element={<Navigate to="/chat" replace />} />
           <Route path="tasks" element={<TaskBoardPage />} />
+          <Route path="chat" element={<ConversationPage />} />
           <Route path="conversation" element={<ConversationPage />} />
+          {/* 智能体 / 身份 —— 2026-11-27 从设置里升成**独立页**。
+              零复制：让 SettingsPage 直接落到对应那一节（initialSection），
+              不切那 600 行的函数、不产生第二份实现。 */}
+          <Route path="agents" element={<AgentsPage />} />
+          <Route path="identity" element={<IdentityPage />} />
           <Route path="models" element={<ModelsPage />} />
           <Route path="models/download" element={<ModelDownloadPage />} />
           {/* ⚠️ 路径 /voice 不再是「另起一间的语音页」**（那一页挂的是端脑**没有**
@@ -159,6 +169,10 @@ function App() {
           <Route path="computer-use" element={<ComputerUsePage />} />
           <Route path="workflow-studio" element={<WorkflowStudioPage />} />
           <Route path="cortex-status" element={<TelencephalonStatusPage />} />
+          {/* ⚠️ 2026-11-27：规范路径是 `/telencephalon`（`cortex` 这个名字
+              2026-09 就改名了，路径一直没跟上）—— `/cortex-status` 保留
+              为**别名**（旧深链、书签、端脑状态页的深链接都还进得来）。 */}
+          <Route path="telencephalon" element={<TelencephalonStatusPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="discovery" element={<DiscoveryPage />} />
           <Route path="flows" element={<FlowsPage />} />

@@ -56,7 +56,7 @@ export async function runShortcutAction(
       return;
 
     case 'nav_conversation':
-      await showAndNavigate(navigate, '/conversation');
+      await showAndNavigate(navigate, '/chat');
       return;
 
     case 'nav_settings':
@@ -73,7 +73,7 @@ export async function runShortcutAction(
         createdAt: new Date(),
         updatedAt: new Date(),
       });
-      navigate('/conversation');
+      navigate('/chat');
       return;
     }
 
@@ -91,7 +91,7 @@ export async function runShortcutAction(
           .updateConversation(live.id, {
             recordingEndedAt: new Date().toISOString(),
           });
-        await showAndNavigate(navigate, '/conversation');
+        await showAndNavigate(navigate, '/chat');
         return;
       }
       const started = await safeInvoke<RecordingSessionDto>('recording_start', {
@@ -110,7 +110,7 @@ export async function runShortcutAction(
           recordingWallclockStartMs: started.wallclock_start_ms,
         });
       }
-      await showAndNavigate(navigate, '/conversation');
+      await showAndNavigate(navigate, '/chat');
       return;
     }
 

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../generated/l10n/app_localizations.dart';
+import '../router/app_router.dart';
 import '../services/accessibility_controller.dart';
 import '../theme/app_tokens.g.dart';
 import '../widgets/glass_app_bar.dart';
@@ -246,7 +247,7 @@ class SettingsScreen extends ConsumerWidget {
                             icon: Icons.badge_outlined,
                             title: l10n.identityTitle,
                             subtitle: l10n.identityTitleDesc,
-                            onTap: () => context.push('/settings/identity'),
+                            onTap: () => context.push(AppRoutes.identity),
                           ),
                         ],
                       ),
@@ -388,7 +389,7 @@ class SettingsScreen extends ConsumerWidget {
                         icon: Icons.psychology_alt,
                         title: l10n.settingsEncephalonEmbedded,
                         subtitle: l10n.settingsEncephalonEmbeddedDesc,
-                        onTap: () => context.push('/settings/encephalon'),
+                        onTap: () => context.push(AppRoutes.telencephalon),
                       ),
                     ],
                   ),

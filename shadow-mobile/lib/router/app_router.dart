@@ -31,21 +31,50 @@ import '../services/encephalon/encephalon_mobile_page.dart';
 import '../widgets/main_shell.dart';
 
 /// Route names
+///
+/// ⚠️ **2026-11-27：规范路径（canonical）** —— 同一个能力在两端**逐字同路径**。
+/// 以前移动端把能力收在 `/manage/*` 之下（`/manage/models`），桌面端在
+/// `/models` ⇒ ⇒ 同一个能力两个名字 ⇒ ⇒ 深链记不住、文档要写两套、闸也判不出来
+/// （`scripts/check-agent-surface.mjs` 的 C1 就是这一条的尺子）。
+///
+/// 现在：`/models` `/providers` `/mcp` `/skills` `/agents` `/resources`
+/// `/prompt-settings` `/telencephalon` `/identity` `/chat` 是**规范路径**；
+/// 旧的 `/manage/*` `/library` `/settings/{prompt,encephalon,identity}` 一律
+/// **重定向**过去（旧 deep link 一个都不断）。
 class AppRoutes {
-  static const String chat = '/';
+  /// 规范首页（对话）。`/` 仍是 home 别名 ⇒ ⇒ 首次启动不会 404。
+  static const String chat = '/chat';
+
+  /// home 别名（旧深链 / 书签 / initialLocation）
+  static const String home = '/';
+
   static const String taskBoard = '/tasks';
   static const String conversation = '/conversations';
   static const String manage = '/manage';
+
+  // ── 规范能力路由（与桌面端逐字同路径）──────────────────────
+  static const String providers = '/providers';
+  static const String models = '/models';
+  static const String mcp = '/mcp';
+  static const String skills = '/skills';
+  static const String agents = '/agents';
+  static const String resources = '/resources';
+  static const String promptSettings = '/prompt-settings';
+  static const String telencephalon = '/telencephalon';
+  static const String identity = '/identity';
+
+  // ── 旧路由（只作重定向源留档；深层 4 个由下面的 redirect 处理）──
   static const String manageProviders = '/manage/providers';
   static const String manageModels = '/manage/models';
   static const String manageMcp = '/manage/mcp';
   static const String manageSkills = '/manage/skills';
   static const String manageAgents = '/manage/agents';
   static const String manageMemory = '/manage/memory';
+
   /// 「新建本体」—— 模板包（骨架 ＋ 表映射 ＋ 口径）⇒ ⇒ 形状与桌面端同构。
   static const String ontology = '/ontology';
   static const String settings = '/settings';
-  static const String promptSettings = '/settings/prompt';
+  static const String settingsPrompt = '/settings/prompt';
   static const String voice = '/voice';
   static const String liveStream = '/livestream';
   static const String customerService = '/customer-service';
@@ -55,22 +84,17 @@ class AppRoutes {
   static const String flows = '/flows';
   static const String discovery = '/discovery';
   static const String logs = '/logs';
-  // **资料库**（2026-11-20）—— 生成的产物（图片／视频）归档那一页。
-  // 入口在「能力」hub 的卡片格里（不占底部 tab —— 底部四格不动）。
+
+  /// 旧「资料库」路径 —— 规范路径是 `/resources`（与桌面端同路径）。
   static const String library = '/library';
 
   /// **记忆 tab**（2026-11-22）—— 三块内容 ＋ 上方 tabs（资料库／本体图谱／
   /// 任务经验）。
   static const String memory = '/memory';
-  static const String encephalonEmbedded = '/settings/encephalon';
-  static const String identity = '/settings/identity';
 
-  // Legacy routes (redirect)
-  static const String agents = '/agents';
-  static const String models = '/models';
-  static const String providers = '/providers';
-  static const String mcp = '/mcp';
-  static const String skills = '/skills';
+  /// 旧「端脑 / 身份」路径 —— 规范路径是 `/telencephalon` 与 `/identity`。
+  static const String settingsEncephalon = '/settings/encephalon';
+  static const String settingsIdentity = '/settings/identity';
 }
 
 /// Wrap a page in MainShell with current route context
@@ -110,6 +134,16 @@ final GoRouter appRouter = GoRouter(
   debugLogDiagnostics: true,
   observers: [appRouteObserver],
   routes: [
+    // ── 对话（规范路径 `/chat`）────────────────────────────────
+    // ⚠️ 2026-11-27：规范路径与桌面端逐字同路径。`/` 作为 **home 别名**
+    // 保留（首次启动、旧深链、底 tab 的 route 仍是 `/`）⇒ ⇒ 两条路由
+    // 渲染**同一个** ChatScreen。
+    GoRoute(
+      path: AppRoutes.home,
+      name: 'home',
+      pageBuilder: (context, state) =>
+          _fadePage(state, _wrapInShell(state, const ChatScreen())),
+    ),
     // Chat (default tab)
     GoRoute(
       path: AppRoutes.chat,
@@ -175,35 +209,108 @@ final GoRouter appRouter = GoRouter(
       pageBuilder: (context, state) =>
           _fadePage(state, _wrapInShell(state, const ManagementHubScreen())),
     ),
+    // ── 规范能力路由（2026-11-27）：与桌面端**逐字同路径** ──────────
+    // 下面这一组是**真路由**（页面本身）；紧随其后的 `/manage/*` 那一组
+    // 是**旧 deep link 的重定向源** ⇒ ⇒ 老链接一个都不断。
     GoRoute(
-      path: AppRoutes.manageProviders,
-      name: 'manageProviders',
+      path: AppRoutes.providers,
+      name: 'providers',
       pageBuilder: (context, state) =>
           _fadePage(state, _wrapInShell(state, const ProvidersScreen())),
     ),
     GoRoute(
-      path: AppRoutes.manageModels,
-      name: 'manageModels',
+      path: AppRoutes.models,
+      name: 'models',
       pageBuilder: (context, state) =>
           _fadePage(state, _wrapInShell(state, const ModelManagementScreen())),
     ),
     GoRoute(
-      path: AppRoutes.manageMcp,
-      name: 'manageMcp',
+      path: AppRoutes.mcp,
+      name: 'mcp',
       pageBuilder: (context, state) =>
           _fadePage(state, _wrapInShell(state, const MCPScreen())),
     ),
     GoRoute(
-      path: AppRoutes.manageSkills,
-      name: 'manageSkills',
+      path: AppRoutes.skills,
+      name: 'skills',
       pageBuilder: (context, state) =>
           _fadePage(state, _wrapInShell(state, const SkillsScreen())),
     ),
     GoRoute(
-      path: AppRoutes.manageAgents,
-      name: 'manageAgents',
+      path: AppRoutes.agents,
+      name: 'agents',
       pageBuilder: (context, state) =>
           _fadePage(state, _wrapInShell(state, const AgentsScreen())),
+    ),
+    // **资料库**（规范路径 `/resources`，与桌面端同路径）—— 生成的产物
+    // 归档（与聊天重开取回同一份存储面）。
+    GoRoute(
+      path: AppRoutes.resources,
+      name: 'resources',
+      pageBuilder: (context, state) =>
+          _fadePage(state, _wrapInShell(state, const LibraryScreen())),
+    ),
+    // Prompt settings
+    GoRoute(
+      path: AppRoutes.promptSettings,
+      name: 'promptSettings',
+      pageBuilder: (context, state) =>
+          _fadePage(state, _wrapInShell(state, const PromptSettingsScreen())),
+    ),
+    // Embedded Encephalon runtime (NDK .so) —— 与桌面端同款的大脑
+    GoRoute(
+      path: AppRoutes.telencephalon,
+      name: 'telencephalon',
+      pageBuilder: (context, state) =>
+          _fadePage(state, _wrapInShell(state, const EncephalonMobilePage())),
+    ),
+    // 「当前是谁」—— 账号级身份 + 跨设备搬运（导出/导入）
+    GoRoute(
+      path: AppRoutes.identity,
+      name: 'identity',
+      pageBuilder: (context, state) =>
+          _fadePage(state, _wrapInShell(state, const IdentityScreen())),
+    ),
+
+    // ── 旧 deep link 重定向（2026-11-27 翻面）──────────────────
+    // ⚠️ 方向**反了**：以前 `/models` → `/manage/models`（移动端把能力
+    // 收在 /manage 之下）；现在规范路径是 `/models` ⇒ ⇒ 旧 `/manage/*`
+    // 反过来重定向到 canonical。用户的老书签、对话里的旧深链都还进得来。
+    GoRoute(
+      path: AppRoutes.manageProviders,
+      redirect: (_, _) => AppRoutes.providers,
+    ),
+    GoRoute(
+      path: AppRoutes.manageModels,
+      redirect: (_, _) => AppRoutes.models,
+    ),
+    GoRoute(
+      path: AppRoutes.manageMcp,
+      redirect: (_, _) => AppRoutes.mcp,
+    ),
+    GoRoute(
+      path: AppRoutes.manageSkills,
+      redirect: (_, _) => AppRoutes.skills,
+    ),
+    GoRoute(
+      path: AppRoutes.manageAgents,
+      redirect: (_, _) => AppRoutes.agents,
+    ),
+    GoRoute(
+      path: AppRoutes.library,
+      redirect: (_, _) => AppRoutes.resources,
+    ),
+    GoRoute(
+      path: AppRoutes.settingsPrompt,
+      redirect: (_, _) => AppRoutes.promptSettings,
+    ),
+    GoRoute(
+      path: AppRoutes.settingsEncephalon,
+      redirect: (_, _) => AppRoutes.telencephalon,
+    ),
+    GoRoute(
+      path: AppRoutes.settingsIdentity,
+      redirect: (_, _) => AppRoutes.identity,
     ),
     // ⚠️ **旧入口并进「本体记忆」那一格**（2026-11-23）——
     //
@@ -239,13 +346,6 @@ final GoRouter appRouter = GoRouter(
           _wrapInShell(state, SettingsScreen(onReset: onReset)),
         );
       },
-    ),
-    // Prompt settings
-    GoRoute(
-      path: AppRoutes.promptSettings,
-      name: 'promptSettings',
-      pageBuilder: (context, state) =>
-          _fadePage(state, _wrapInShell(state, const PromptSettingsScreen())),
     ),
     // 语音形态 —— **合并进常规对话页**（2026-11-11）。
     //
@@ -323,48 +423,9 @@ final GoRouter appRouter = GoRouter(
       pageBuilder: (context, state) =>
           _fadePage(state, _wrapInShell(state, const LogsPage())),
     ),
-    // **资料库** —— 生成的产物归档（与聊天重开取回同一份存储面）。
-    GoRoute(
-      path: AppRoutes.library,
-      name: 'library',
-      pageBuilder: (context, state) =>
-          _fadePage(state, _wrapInShell(state, const LibraryScreen())),
-    ),
-    // Embedded Encephalon runtime (NDK .so) —— 与桌面端同款的大脑
-    GoRoute(
-      path: AppRoutes.encephalonEmbedded,
-      name: 'encephalonEmbedded',
-      pageBuilder: (context, state) =>
-          _fadePage(state, _wrapInShell(state, const EncephalonMobilePage())),
-    ),
-    // 「当前是谁」—— 账号级身份 + 跨设备搬运（导出/导入）
-    GoRoute(
-      path: AppRoutes.identity,
-      name: 'identity',
-      pageBuilder: (context, state) =>
-          _fadePage(state, _wrapInShell(state, const IdentityScreen())),
-    ),
-    // Legacy redirects
-    GoRoute(
-      path: AppRoutes.agents,
-      redirect: (context, state) => AppRoutes.manageAgents,
-    ),
-    GoRoute(
-      path: AppRoutes.models,
-      redirect: (context, state) => AppRoutes.manageModels,
-    ),
-    GoRoute(
-      path: AppRoutes.providers,
-      redirect: (context, state) => AppRoutes.manageProviders,
-    ),
-    GoRoute(
-      path: AppRoutes.mcp,
-      redirect: (context, state) => AppRoutes.manageMcp,
-    ),
-    GoRoute(
-      path: AppRoutes.skills,
-      redirect: (context, state) => AppRoutes.manageSkills,
-    ),
+    // ⚠️ 2026-11-27：`/resources`（资料库）、`/telencephalon`（端脑）、
+    // `/identity`（身份）三条**规范路径**已经在上面的「规范能力路由」那一组
+    // 里注册过 ⇒ ⇒ 这里**不再重复**（GoRouter 里同一路径注册两次是错）。
   ],
   errorBuilder: (context, state) => Scaffold(
     body: Center(

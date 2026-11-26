@@ -70,8 +70,24 @@ const SECTIONS: { id: SettingsSection; icon: typeof Server; labelKey: string }[]
   { id: 'system', icon: Shield, labelKey: 'settings.section.system' },
 ];
 
-export function SettingsPage() {
-  const [activeSection, setActiveSection] = useState<SettingsSection>('service');
+/**
+ * 设置页。
+ *
+ * ⚠️ **`initialSection`（2026-11-27）** —— 让**别的规范路由**落到同一份实现
+ * 上，而不是各自复制一份那段 JSX：
+ *   · `/agents`   → `initialSection="service"`（智能体住在服务与智能体那一节）
+ *   · `/identity` → `initialSection="data"`（身份住在数据组里）
+ * 见 `pages/AgentsPage.tsx` / `pages/IdentityPage.tsx` 顶上的说明。
+ *
+ * 不传 ⇒ ⇒ 与以前逐字一致（默认 `service`）。
+ */
+export function SettingsPage({
+  initialSection = 'service',
+}: {
+  initialSection?: SettingsSection;
+} = {}) {
+  const [activeSection, setActiveSection] =
+    useState<SettingsSection>(initialSection);
 
   return (
     <div className="flex h-full gap-6 p-6">
