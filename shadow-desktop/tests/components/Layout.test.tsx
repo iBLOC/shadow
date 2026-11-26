@@ -86,7 +86,10 @@ describe('Layout', () => {
 
     it('reveals capability items when the section is expanded', () => {
       renderLayout();
-      fireEvent.click(screen.getByText('nav.section.capability'));
+      // ⚠️ 2026-11-27（B2）：段头换成 astryx `SideNavSection` ⇒ ⇒ 折叠开关是
+      // `endContent` 里那枚按钮（`aria-label` ＝ 段名），**不是标题文本本身**。
+      // 判据钉「用户能点的那个东西」，而不是某一个文本节点。
+      fireEvent.click(screen.getByRole('button', { name: 'nav.section.capability' }));
       expect(screen.getByText('surface.mcp')).toBeInTheDocument();
       expect(screen.getByText('surface.skills')).toBeInTheDocument();
       expect(screen.getByText('surface.memory')).toBeInTheDocument();
@@ -118,12 +121,16 @@ describe('Layout', () => {
   });
 
   describe('active nav highlighting', () => {
-    it('marks active NavLink with bg-primary/10 class', () => {
+    // ⚠️ 2026-11-27（B2）：选中态**换了载体** —— 以前是 NavLink 给的
+    // `bg-primary/10` class，现在是 astryx `SideNavItem` 的
+    // **`aria-current="page"`**。后者更好（读屏软件认它，样式怎么画都行）。
+    // ⇒ ⇒ 判据要钉**现在的行为**（第九刀那条纪律：口径变更先审判据）。
+    it('marks the active nav item with aria-current="page"', () => {
       const { container } = renderLayout('/mcp');
       // /mcp 在「能力」段里 —— 段默认收起，先展开
-      fireEvent.click(screen.getByText('nav.section.capability'));
+      fireEvent.click(screen.getByRole('button', { name: 'nav.section.capability' }));
       const activeLinks = Array.from(container.querySelectorAll('a')).filter(
-        (el) => el.className.includes('bg-primary/10')
+        (el) => el.getAttribute('aria-current') === 'page'
       );
       expect(activeLinks.length).toBe(1);
       expect(activeLinks[0]).toHaveTextContent('surface.mcp');
@@ -135,7 +142,7 @@ describe('Layout', () => {
         (el) => el.textContent === 'surface.settings',
       );
       expect(settingsLink).toBeDefined();
-      expect(settingsLink!.className).toContain('bg-primary/10');
+      expect(settingsLink!.getAttribute('aria-current')).toBe('page');
     });
   });
 

@@ -47,7 +47,7 @@ describe('runShortcutAction', () => {
     await runShortcutAction('conversation_new', navigate);
 
     expect(safeInvokeMock).toHaveBeenCalledWith('show_window');
-    expect(navigate).toHaveBeenCalledWith('/conversation');
+    expect(navigate).toHaveBeenCalledWith('/chat');
     const { conversations, activeConversationId } = useConversationStore.getState();
     expect(conversations).toHaveLength(1);
     expect(conversations[0].kind).toBe('text');
@@ -81,7 +81,7 @@ describe('runShortcutAction', () => {
       recordingWallclockStartMs: 1000,
     });
     expect(activeConversationId).toBe('sess-1');
-    expect(navigate).toHaveBeenCalledWith('/conversation');
+    expect(navigate).toHaveBeenCalledWith('/chat');
     expect(safeInvokeMock).not.toHaveBeenCalledWith('recording_stop', expect.anything());
   });
 
@@ -120,7 +120,7 @@ describe('runShortcutAction', () => {
       .getState()
       .conversations.find((c) => c.id === 'sess-live');
     expect(stopped?.recordingEndedAt).toBeTruthy();
-    expect(navigate).toHaveBeenCalledWith('/conversation');
+    expect(navigate).toHaveBeenCalledWith('/chat');
   });
 
   it('ignores unknown action ids', async () => {

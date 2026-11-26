@@ -1,26 +1,89 @@
-import { useState } from 'react';
-import { Outlet, NavLink, useLocation } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Outlet, Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight } from 'lucide-react';
+import {
+  SideNav,
+  SideNavItem,
+  SideNavSection,
+} from '@astryxdesign/core/SideNav';
 import { ShadowMark } from './brand/ShadowMark';
 import { useTelencephalonStore } from '../stores/telencephalonStore';
 import { desktopNav, type NavItem, type NavSection } from '../navigation/nav.g';
 import { cn } from '../lib/utils';
 
 /**
- * 侧栏 —— 导航结构来自 agent-surface.json（由 scripts/gen_nav.mjs 生成）。
+ * 侧栏 —— 导航结构来自 agent-surface.json（由 scripts/gen_nav.mjs 生成），
+ * **列表本体交给 astryx 的 `SideNav`**（B2，2026-11-27）。
  *
- * 为什么分段而不是平铺：对话为主的产品里，12 个平级入口会把「对话」这个
- * 唯一主干稀释掉。现在常驻只留 3 行（对话 / 任务 / 群组），能力收成一块、
- * 低频与运维收进「更多」，默认收起。
+ * ## 这一批换的是什么、没换什么
+ *
+ * 换：`<nav>` 里那套手写的 `NavEntry` / 段头 / 选中态 → astryx 的
+ * `SideNav` + `SideNavSection` + `SideNavItem`
+ * （`as={Link}` 让它用 react-router 的 Link ⇒ **不整页刷新**）。
+ *
+ * 没换（**故意的**）：
+ * · `<aside>` 外壳、`glass` 半影层、260px 宽、logo 块 —— 视觉语言的一部分；
+ * · **状态指示器**（`.h-2.5` 那个点）—— 它有判据钉着
+ *   （`Layout.indicator.test.tsx` 四格：绿/灰/红/黄脉冲）⇒ ⇒ 换掉等于
+ *   把「大脑在不在」这条真话的载体换掉 ⇒ ⇒ B2 不碰它。
+ * · `<main>` 与页面内容 —— 那是 B3/B4 的事。
+ *
+ * ## 窄屏（`minWidth` 是 800 ⇒ 一定会触发）
+ *
+ * 用 astryx 自己的折叠机制（`collapsible` + `isCollapsed` 受控），
+ * 由 `matchMedia('(max-width: 1023px)')` 驱动 ⇒ ⇒ 收成图标栏，
+ * 而不是我们手写 `max-lg:justify-center` 去猜它的内部结构。
  */
+
+/** 与 Tailwind `lg` 断点一致（1024px）—— 窄于它就收成图标栏。 */
+const NARROW_QUERY = '(max-width: 1023px)';
+
+/**
+ * ⚠️ **`matchMedia` 在 jsdom 里不存在**（`Layout.indicator.test.tsx` 就跑在
+ * jsdom 上）⇒ ⇒ 直接调会**在渲染期抛错**，四格全红，而红因跟被测行为无关
+ * ⇒ ⇒ 所以这里先判「环境有没有这个 API」：没有就当**宽屏**（测试环境的
+ * 默认形态）。真浏览器（WebView2 / Edge）一定有。
+ */
+function useIsNarrow(): boolean {
+  const supported =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function';
+  const [narrow, setNarrow] = useState(() =>
+    supported ? window.matchMedia(NARROW_QUERY).matches : false,
+  );
+  useEffect(() => {
+    if (!supported) return;
+    const mq = window.matchMedia(NARROW_QUERY);
+    const onChange = (e: MediaQueryListEvent) => setNarrow(e.matches);
+    mq.addEventListener('change', onChange);
+    setNarrow(mq.matches);
+    return () => mq.removeEventListener('change', onChange);
+  }, [supported]);
+  return narrow;
+}
+
+/**
+ * 「这一项是不是当前所在的页」—— **三格**都要判：
+ * ① 精确命中；② 深链别名（`alsoRoutes`，如 `/voice` 归「对话」）；
+ * ③ 子路径前缀（`/models/download` 归「模型」）。
+ *
+ * ⚠️ 与 react-router 的 `NavLink` 默认语义对齐（`end=false`）——
+ * 少判第 ③ 格 ⇒ ⇒ 进 `/models/download` 时侧栏**一格都不亮**。
+ */
+function isNavItemActive(item: NavItem, pathname: string): boolean {
+  if (pathname === item.route) return true;
+  if (item.alsoRoutes.includes(pathname)) return true;
+  return item.route !== '/' && pathname.startsWith(`${item.route}/`);
+}
+
 export function Layout() {
   const { t } = useTranslation();
+  const pathname = useLocation().pathname;
   const telencephalonStatus = useTelencephalonStore((s) => s.status);
+  const narrow = useIsNarrow();
 
   /** 可折叠段默认收起 —— 能力与「更多」是低频，不该占常驻位置 */
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-
   const toggle = (id: string) =>
     setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
 
@@ -39,53 +102,62 @@ export function Layout() {
     }
     return { dot: 'bg-muted-foreground', label: t('common.status.disconnected') };
   };
+  const indicator = getTelencephalonIndicator();
 
   return (
     <div className="flex h-screen bg-background text-foreground shadow-ambient">
-      <aside className="flex w-[260px] flex-shrink-0 flex-col border-r border-border glass p-4 max-lg:w-20 max-lg:p-3">
-        {/* Logo / Header */}
-        <div className="mb-6 p-3 max-lg:p-2 max-lg:mb-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center max-lg:mx-auto">
+      <aside className="flex flex-shrink-0 flex-col border-r border-border glass p-4">
+        {/* Logo / Header —— 原样保留（品牌几何在 brand/geom.mjs） */}
+        <div className={cn('mb-6 p-3', narrow && 'px-1')}>
+          <div className={cn('flex items-center gap-3', narrow && 'justify-center')}>
+            <div className={cn('flex h-11 w-11 items-center justify-center', narrow && 'mx-auto')}>
               <ShadowMark size={28} />
             </div>
-            <div className="flex flex-col leading-tight max-lg:hidden">
-              <span className="text-lg font-bold tracking-wide">{t('layout.brandName')}</span>
-              <span className="text-xs text-muted-foreground tracking-widest uppercase">
-                {t('layout.brandSubtitle')}
-              </span>
-            </div>
+            {!narrow && (
+              <div className="flex flex-col leading-tight">
+                <span className="text-lg font-bold tracking-wide">{t('layout.brandName')}</span>
+                <span className="text-xs text-muted-foreground tracking-widest uppercase">
+                  {t('layout.brandSubtitle')}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Navigation */}
-        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
+        {/* 导航列表 —— astryx SideNav（列表语义、选中态、图标都由它管） */}
+        <SideNav
+          className="min-h-0 flex-1"
+          collapsible={{ isCollapsed: narrow, hasButton: false }}
+        >
           {desktopNav.sections.map((section) => (
             <NavSectionView
               key={section.id}
               section={section}
+              pathname={pathname}
               expanded={expanded[section.id] === true}
               onToggle={() => toggle(section.id)}
             />
           ))}
-        </nav>
+        </SideNav>
 
-        {/* Footer */}
+        {/* Footer —— 状态指示器与设置入口原样保留（判据钉着那枚点） */}
         <div className="mt-auto flex flex-col gap-2 border-t border-border pt-4">
-          {(() => {
-            const indicator = getTelencephalonIndicator();
-            return (
-              <div className="flex items-center gap-3 rounded-md border border-border bg-muted/50 px-4 py-3 max-lg:hidden">
-                <div className={cn('h-2.5 w-2.5 flex-shrink-0 rounded-full', indicator.dot)} />
-                <span className="text-xs text-muted-foreground font-medium">
-                  {indicator.label}
-                </span>
-              </div>
-            );
-          })()}
+          <div
+            className={cn(
+              'flex items-center gap-3 rounded-md border border-border bg-muted/50 px-4 py-3',
+              narrow && 'justify-center px-0',
+            )}
+          >
+            <div className={cn('h-2.5 w-2.5 flex-shrink-0 rounded-full', indicator.dot)} />
+            {!narrow && (
+              <span className="text-xs text-muted-foreground font-medium">
+                {indicator.label}
+              </span>
+            )}
+          </div>
 
           {desktopNav.footer.map((item) => (
-            <NavEntry key={item.id} item={item} />
+            <NavEntry key={item.id} item={item} pathname={pathname} />
           ))}
         </div>
       </aside>
@@ -99,11 +171,13 @@ export function Layout() {
 
 function NavSectionView({
   section,
+  pathname,
   expanded,
   onToggle,
   badgeFor,
 }: {
   section: NavSection;
+  pathname: string;
   expanded: boolean;
   onToggle: () => void;
   /** 可选 —— 共鸣任务徽章摘除后目前没有产生徽章的来源（⧼2026-11-20⧽） */
@@ -113,74 +187,74 @@ function NavSectionView({
 
   if (!section.collapsible) {
     return (
-      <div className="space-y-0.5">
+      <SideNavSection title={t(section.labelKey)}>
         {section.items.map((item) => (
-          <NavEntry key={item.id} item={item} badge={badgeFor?.(item)} />
+          <NavEntry key={item.id} item={item} pathname={pathname} badge={badgeFor?.(item)} />
         ))}
-      </div>
+      </SideNavSection>
     );
   }
 
   return (
-    <div className="mt-2 border-t border-border pt-2 first:mt-0 first:border-t-0 first:pt-0">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={expanded}
-        className={cn(
-          'flex w-full items-center justify-between rounded-md px-4 py-2 text-xs font-semibold uppercase tracking-wider',
-          'text-muted-foreground transition-colors hover:text-foreground',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          'max-lg:justify-center max-lg:px-0',
-        )}
-      >
-        <span className="max-lg:hidden">{t(section.labelKey)}</span>
-        <ChevronRight
-          size={14}
+    <SideNavSection
+      title={t(section.labelKey)}
+      endContent={
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={expanded}
+          aria-label={t(section.labelKey)}
           className={cn(
-            'transition-transform duration-200',
-            expanded && 'rotate-90',
-            'max-lg:hidden',
+            'rounded p-1 text-muted-foreground transition-colors hover:text-foreground',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           )}
-        />
-      </button>
-      {expanded && (
-        <div className="mt-1 space-y-0.5">
-          {section.items.map((item) => (
-            <NavEntry key={item.id} item={item} badge={badgeFor?.(item)} />
-          ))}
-        </div>
-      )}
-    </div>
+        >
+          <ChevronRight
+            size={14}
+            className={cn('transition-transform duration-200', expanded && 'rotate-90')}
+          />
+        </button>
+      }
+    >
+      {expanded &&
+        section.items.map((item) => (
+          <NavEntry key={item.id} item={item} pathname={pathname} badge={badgeFor?.(item)} />
+        ))}
+    </SideNavSection>
   );
 }
 
-function NavEntry({ item, badge }: { item: NavItem; badge?: number }) {
+function NavEntry({
+  item,
+  pathname,
+  badge,
+}: {
+  item: NavItem;
+  pathname: string;
+  badge?: number;
+}) {
   const { t } = useTranslation();
   const Icon = item.icon;
-  const location = useLocation();
+  const selected = isNavItemActive(item, pathname);
 
   return (
-    <NavLink
-      to={item.route}
-      className={({ isActive }) =>
-        cn(
-          'flex items-center gap-3 rounded-md px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground max-lg:justify-center max-lg:px-3',
-          // ⚠️ **深链别名也要亮** —— `/voice` 现在是「对话」那一项的长对话态
-          // ⇒ ⇒ 深链进来侧栏**不亮** ⇒ ⇒ 用户不知道自己站在哪 ⇒ ⇒ ⇒ 与
-          // 移动端**同一句口径**（移动端 chat tab 早就有 alsoRoutes）。
-          (isActive || item.alsoRoutes.includes(location.pathname)) &&
-            'bg-primary/10 text-foreground',
-        )
+    <SideNavItem
+      label={t(item.labelKey)}
+      icon={<Icon size={20} />}
+      href={item.route}
+      // ⚠️ **必须有这一行** —— astryx 的 `SideNavItem` 默认渲染裸 `<a href>`
+      // ⇒ ⇒ 点侧栏会**整页刷新**（在 Tauri 里等于重载整个前端）。
+      // 反向验证过：删掉它 ⇒ ⇒ `Layout.shell.test.tsx` ❷ 立刻红
+      // （`expected '/chat' to be '/tasks'`）。
+      as={Link}
+      isSelected={selected}
+      endContent={
+        badge !== undefined && badge > 0 ? (
+          <span className="rounded-full bg-destructive px-2 py-0.5 text-[11px] font-semibold text-destructive-foreground min-w-[20px] text-center">
+            {badge}
+          </span>
+        ) : undefined
       }
-    >
-      <Icon size={20} className="flex-shrink-0" />
-      <span className="max-lg:hidden">{t(item.labelKey)}</span>
-      {badge !== undefined && badge > 0 && (
-        <span className="ml-auto rounded-full bg-destructive px-2 py-0.5 text-[11px] font-semibold text-destructive-foreground min-w-[20px] text-center max-lg:absolute max-lg:top-1 max-lg:right-1 max-lg:min-w-[16px] max-lg:px-1 max-lg:text-[10px]">
-          {badge}
-        </span>
-      )}
-    </NavLink>
+    />
   );
 }
