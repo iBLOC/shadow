@@ -1,0 +1,81 @@
+{
+  "note": "随发行包走的 neuron 内置权重 —— 「用户零配置」的兑现处。",
+  "discipline": [
+    "每个文件都必须钉 sha256 —— 发行包里的权重必须是那一份字节（半路被换过 = 不是那个模型）。",
+    "权重**不入库**（4.4 MB 二进制）⇒ ⇒ 发行构建前跑 scripts/fetch-bundled-models.mjs 拉下来并校验。",
+    "许可必须逐条写清 —— 内置进安装包 = 随产品分发 ⇒ ⇒ 许可不清就是法务风险。",
+    "渠道 ⇒ 该渠道带哪些权重 ⇒ 闸 G17 对账（渠道表 ↔ 本清单 ↔ Tauri 的 resources 映射）。",
+    "「源码里有」与「产品里有」之间隔着一个**发行构建** —— 没跑 fetch 脚本的发行包 = 没有权重。"
+  ],
+  "models": [
+    {
+      "id": "face-yunet",
+      "file": "models/face/yunet.onnx",
+      "bytes": 232589,
+      "sha256": "8F2383E4DD3CFBB4553EA8718107FC0423210DC964F9F4280604804ED2552FA4",
+      "license": "Apache-2.0",
+      "upstream": "opencv/opencv_zoo · face_detection_yunet（2023mar 导出）",
+      "kind": "file",
+      "url": "https://hf-mirror.com/opencv/face_detection_yunet/resolve/main/face_detection_yunet_2023mar.onnx",
+      "mirror": "https://huggingface.co/opencv/face_detection_yunet/resolve/main/face_detection_yunet_2023mar.onnx",
+      "role": "检脸 + 5 关键点（arcface 对齐的输入）",
+      "feature": "face-embedding",
+      "channels": [
+        "desktop-cpu",
+        "desktop-gpu"
+      ]
+    },
+    {
+      "id": "face-mobilfacenet-onnx",
+      "file": "models/face/mobile_facenet.onnx",
+      "bytes": 378799,
+      "sha256": "566E2481E871E9B339B546C31033A9C4A80C03770FA35B581F56D8E96F3155BD",
+      "license": "Apache-2.0",
+      "upstream": "qualcomm/AI-Hub Models · mobile_facenet v0.67.0（mobile_facenet-onnx-float.zip）",
+      "kind": "archive-member",
+      "url": "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/mobile_facenet/releases/v0.67.0/mobile_facenet-onnx-float.zip",
+      "archive_member": "mobile_facenet-onnx-float/mobile_facenet_onnx/mobile_facenet.onnx",
+      "role": "128 维人脸嵌入（ArcFace loss 训的；模型卡：LFW 99.48%）",
+      "feature": "face-embedding",
+      "channels": [
+        "desktop-cpu",
+        "desktop-gpu"
+      ]
+    },
+    {
+      "id": "face-mobilfacenet-data",
+      "file": "models/face/mobile_facenet.data",
+      "bytes": 3947008,
+      "sha256": "5164EE5CDD52328DA0B1959913E23FD1866B1696B690FC4AD0BBC5CD32AE319C",
+      "license": "Apache-2.0",
+      "upstream": "qualcomm/AI-Hub Models · mobile_facenet v0.67.0（mobile_facenet-onnx-float.zip）",
+      "kind": "archive-member",
+      "url": "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/mobile_facenet/releases/v0.67.0/mobile_facenet-onnx-float.zip",
+      "archive_member": "mobile_facenet-onnx-float/mobile_facenet_onnx/mobile_facenet.data",
+      "role": "上一个 ONNX 的**外部权重**（ONNX external data）—— 必须与模型同目录",
+      "feature": "face-embedding",
+      "channels": [
+        "desktop-cpu",
+        "desktop-gpu"
+      ]
+    },
+    {
+      "id": "campplus",
+      "file": "models/campplus.onnx",
+      "bytes": 28303423,
+      "sha256": "A6AC6A63997761AE2997373E2EE1C47040854B4B759EA41EC48E4E42DF0F4D73",
+      "license": "Apache-2.0",
+      "upstream": "3D-Speaker CAM++ 说话人编码器（iic/speech_campplus_sv_zh-cn_16k-common 的模型本体）· 随 inclusionAI/Ming-3.0-tts-0.5B 分发（上游仓的 LFS oid 与本清单逐字一致）",
+      "kind": "file",
+      "url": "https://hf-mirror.com/inclusionAI/Ming-3.0-tts-0.5B/resolve/main/campplus.onnx",
+      "mirror": "https://huggingface.co/inclusionAI/Ming-3.0-tts-0.5B/resolve/main/campplus.onnx",
+      "role": "192 维声纹嵌入（CAM++）—— 声纹识别与音色克隆共用这一份权重（纯 Rust tract 执行，发行包不必带 onnxruntime.dll）",
+      "feature": "speaker-embedding",
+      "channels": [
+        "desktop-cpu",
+        "desktop-gpu",
+        "mobile-android"
+      ]
+    }
+  ]
+}

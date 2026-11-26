@@ -792,12 +792,43 @@ self.forward_standard_attn(&q, &k, &v, attn_mask, b, l)
 
 **仍然欠着的**
 
-- **手机（CPU）那条路的 f32 仍是「源码级」** —— candle-nn 的 CPU flash 内核是 dtype 泛型（源码级✔）⇒ ⇒ 但**没在手机上真跑过 qwen3 ＋ f32** ⇒ ⇒ 那一格是**源码级读数**，不是真机读数。
+- ~~**手机（CPU）那条路的 f32 仍是「源码级」**~~ —— **已被 §⑪⓴续（刀 15 续）真机读数取代**（2026-11-26）：arm64 Android 真机上 **qwen3 ＋ f32 在 CPU 上真加载真生成成功** ⇒ ⇒ 那一格已从**源码级**升为**真机级**。
 - **Metal 那条腿没量** —— `dtype_prereq_for_arch` 只认「CUDA」⇒ ⇒ macOS 上那一格**判不了**。
 - **「自动降到 bf16 会丢精度」那一档没测** —— 判据允许（f32 跑不起来 ⇒ 只能落 bf16 ⇒ 哪怕丢精度）⇒ ⇒ 但没有「盘上是 f32 的 qwen3 权重」可测 ⇒ ⇒ 那一格**仍欠**。
 - **上游那条路没有开关** —— qwen3 在 CUDA 上走不走 flash 内核是 **build 决定的**（`#[cfg(feature)]`），neuron 的 `NEURON_USE_FLASH_ATTN` 旋钮**管不到它** ⇒ ⇒ 「FA 旋钮在 qwen3 上是假旋钮」这一族仍然成立（**只有 dtype 这条腿补上了**）。
 - **发行链本身（真发版那一次）仍没跑过** ⇒ ⇒ 产物级读数仍欠。
 - 本轮**未提交**（共享工作树 ⇒ ⇒ **逐路径 `git add`**，绝不 `git add -A`）。
+
+### ⓴续 ✅ 刀 15 续 已落（2026-11-26）：「手机那条路」—— 而这一刀真正的收获是**Android 的 target_os 不是 "linux"**
+
+> **续的是哪一刀** —— §⑪⓴ 那把（dtype_runnable_for_arch 单一真相源 ＋ 闸 G24）⇒ ⇒ **本节是它的手机续集** ⇒ ⇒ 文档里另有「刀 16」（llamacpp 那把，别的会话）⇒ ⇒ **本节不占那个号**。
+>
+> **这一刀的起点**：§⑪⓴ 末尾那条欠账 —— 「手机（CPU）那条路的 f32 仍是**源码级**」⇒ ⇒ 本节把它变成**真机级**，**并顺带修掉三个只有真机能撞出来的洞**。
+
+**❶ 三个洞（全部由真机撞出来，全部源码级看不见）**
+
+| 洞 | 源码级为什么看不见 | 真机逐字证据 | 修法 |
+|---|---|---|---|
+| **① target_os 陷阱** | cfg 写 target_os="linux" 读起来**完全正常** ⇒ ⇒ 编译在 Windows／Linux 上**永远绿** | Android 的 target_os 是 **"android"** ⇒ ⇒ ram_bytes_platform() 的 /proc/meminfo 腿**整条不存在** ⇒ ⇒ 手机上内存轴**恒为 None** | cfg 扩到 any(linux, android)；**同一个洞在 scheduler/mem_probe.rs 还有第二处**（手机的调度器预算落进 **12 GiB 兜底常量**） |
+| **② 「总量」≠「可用」** | 判据里两个数是**手动填**的 ⇒ ⇒ 差多少都测不出来 | rk3566：MemTotal **1.91 GiB** 而 MemAvailable **1.03 GiB** ⇒ ⇒ **差 46%** ⇒ ⇒ 用总量 ⇒ ⇒ 说「1.40 GiB 装得下」⇒ ⇒ 真加载 ⇒ ⇒ **被 OOM killer 杀掉** | 新增 ram_available_bytes（「现在可用」）⇒ ⇒ 容量池用**它**；Windows 上同口径（ullAvailPhys）⇒ ⇒ **三平台同语义** |
+| **③ 同一个池两套值** | 两处各读各的字段 ⇒ ⇒ **编译与判据都看不出** | 候选搜索用「可用」、末尾「装不下」用「总量」⇒ ⇒ **同一档在同一个决策里被判出两个相反结论** | 末尾那段统一走 pool_of |
+
+**❷ 修完之后的真机读数（arm64 Android 两台，探针交叉编译 --no-default-features --features candle ＝**产品同档**：无 cuda／无 flash-attn）**
+
+- **格 B｜SM-F946U 自动档** —— ram_available **5.11 GiB** ⇒ ⇒ f32 物化 2.80 GiB **装得下** ⇒ ⇒ **CPU 路 f32 真加载 1.3 s ＋ 真生成 5.6 s**（模型真答了）⇒ ⇒ **VERDICT: OK** ⇒ ⇒ ⇒ **坐实「CPU 那条路没有那颗雷」**（上游分派：CPU 设备 ⇒ forward_cpu_flash_attn ⇒ ⇒ candle-nn 的 **dtype 泛型**内核 ⇒ ⇒ f32 明确在列）—— **这一格桌面机永远拿不到**（桌面 24 GiB 显存 ＋ 15.91 GiB 内存 ⇒ ⇒ 降级窗是空的）；
+- **格 A｜SM-F946U ＋ ballast 3000 MiB**（把「可用内存」**压进**降级窗）⇒ ⇒ ram_available **2.72 GiB**（落进 [1.40, 2.80) 窗口）⇒ ⇒ 策略逐字：「内存装不下 f32（要 3 006 600 656 字节，而内存只有 2 923 925 504 字节）⇒ ⇒ **自动降到 bf16** —— 盘上就是每参数 2 字节 ⇒ ⇒ **不丢精度**」⇒ ⇒ 真加载 **BF16** ＋ **真生成 40.0 s** ⇒ ⇒ **VERDICT: OK** ⇒ ⇒ ⇒ **「装不下 ⇒ 无损降级 ⇒ 真跑成」真机拿到**；
+- **格 C｜强制档（绕开策略）在手机上** ⇒ ⇒ f32 **跑得起来** ⇒ ⇒ 加载成功是**对的** ⇒ ⇒ ⇒ **verdict 订正**为 FORCE_LOAD_SUCCEEDED_AND_RUNNABLE（此前那句文案把「加载成功」直接读成「**兜底没生效**」⇒ ⇒ 在手机语境下是**误判**）⇒ ⇒ ⇒ 通形：**判据的结论不许由「观测到的一个事实」直接推出来**，中间隔着「前提」，前提要**显式问**；
+- **格 D｜yx15（rk3566，1.91 GiB）修复前后** ⇒ ⇒ **修复前**：策略用**总量**说「装得下」⇒ ⇒ 真加载 ⇒ ⇒ **OOM killer 逐字** oom_reaper: reaped process 25746 (dtype_probe), now anon-rss:0kB ⇒ ⇒ **修复后**：用**可用** 1.03 GiB ⇒ ⇒ 照实说「装不下」⇒ ⇒ **拒绝加载、服务不倒**（STRATEGY_SAYS_NO）—— ⇒ ⇒ ⇒ 「失败要说真话」在真机上兑现；
+- **回归｜桌面 GPU 档真机** ⇒ ⇒ 仍选 **bf16 ／ Nvidia**（理由逐字：起始档 f32 **跑不起来** ⇒ ⇒ 落 bf16 ⇒ 不丢精度）＋ 真加载真生成 **0.9 s** ⇒ ⇒ ⇒ **口径变更没伤桌面**。
+
+**❸ 这一刀补的判据（src/accel_tests.rs ＋10 条 ⇒ ⇒ cargo test --offline --lib accel ⇒ ⇒ 77 过 / 0 红）** —— Android 同腿（**源码文本判据**，因为它要跨平台验）／MemTotal 与 MemAvailable 严格分开／池测不到 ⇒ 不许承诺无损降级／池测不到 ⇒ 降级候选**真的不存在**／手机形状（1.91 GiB）⇒ 无损降 bf16／容量池用「可用」而不是「总量」／mem_probe 认 android／同一个池不许有两套值／「会不会丢精度」跟盘上事实（**降级与建议不许各说各话**）。
+
+**❹ 仍然欠着的（本节新增）**
+
+- ~~**产品的 APK 里还没带上这一刀的修复**~~ —— **已被 §⑪⓴续续（刀 15 续续）的产品级读数取代**（2026-11-26）：新 @@BT@@.so@@BT@@（含本刀修复）→ 重打 APK → 四道产物级闸全绿 → 装机 yx15 → 走**端脑 HTTP 面**真打 ⇒ ⇒ **产品级✔**（逐字响应见 §⑪⓴续续）；
+- ~~**App 沙箱里的权重没走通**~~ —— **已被 §⑪⓴续续（刀 15 续续）取代**（2026-11-26）：yx15 是 root shell ⇒ ⇒ 权重直接写进 @@BT@@/data/data/com.ibloc.shadow/files/models/llm/@@BT@@（qwen3-0.6b 1.5 GB ＋ qwen2.5-0.5b 988 MB，@@BT@@chown@@BT@@ 回 App 的 uid）⇒ ⇒ **已走通**；
+- **「降级窗非空」那格用的是 ballast（人为构造）** —— 真机上**没有一台设备的可用内存天然落进那个窗口** ⇒ ⇒ 它量的是「**压低之后**的池」⇒ ⇒ **不是**「这台机器本来就能跑」⇒ ⇒ 不许说成「这台手机跑得成」；
+- **Metal 那条腿仍判不了**（本机无 Mac）；**「自动降到 bf16 会丢精度」那一档仍没测**（没有「盘上是 f32 的 qwen3 权重」）；**全仓 clippy/rustfmt 仍红**（别的会话在飞面）；**ASR 那三条判据红**（别的会话的 src/asr/* 在飞面，环境变量被并行测试抢 ⇒ ⇒ 本刀不碰）。
 
 ### ❿ 这一刀（五刀）**没有**做的（仍欠）
 
@@ -806,6 +837,39 @@ self.forward_standard_attn(&q, &k, &v, attn_mask, b, l)
 - **FA 的加速读数仍是 debug 档一格** —— 见 §④❺ 与 §⑩ 第 8／23 条；
 - **显存测法只覆盖 NVIDIA** —— Metal（Apple）那条腿没有对应实现 ⇒ ⇒ macOS 上 `vram_bytes` 仍是 `None` ⇒ ⇒ 账本那一半仍走兜底常量；
 - **多卡口径只在单卡上验过** —— 本机 **1 张卡** ⇒ ⇒ 「取设备 0」与「CUDA 序号 vs 物理序号」那条分歧**本机验不出来**（判据里钉死了「不许求和」，但那是**判据级**）。
+
+### ⓴续续 ✅ 刀 15 续续 已落（2026-11-26）：「模型库落点只有一个真相源」—— 而这一刀真正的收获是**同一个模型在同一个请求里被判出两个相反的结论**
+
+> **续的是哪一刀** —— §⑪⓴续那把（手机那条路的三个洞：Android 的 target_os／可用 vs 总量／同池两套值）⇒ ⇒ **本节是它的产品续集** ⇒ ⇒ 文档里另有「刀 16／17／18」（别的会话）⇒ ⇒ **本节不占那个号**。
+> **这一刀的起点** —— §⑪⓴续 ❹ 的第一条欠账（「产品的 APK 里还没带上这一刀的修复 ＋ App 沙箱里的权重没走通 ＋ 端脑 HTTP 面真打一次」）⇒ ⇒ 本节把它变成**产品级**，**并顺带修掉两个真洞、撞出两个新洞**。
+
+**❶ 这一刀修掉的洞**
+
+- **第五个洞：模型库落点有两个真相源** —— 注册面（boot 扫描／懒注册）走 @@BT@@config.model_dirs@@BT@@（宿主用 @@BT@@with_model_dirs@@BT@@ 交进来的那份），加载面（@@BT@@CandleLlmRuntime::resolve_model_path@@BT@@）走 @@BT@@resolved_model_dir()@@BT@@（Android 无 @@BT@@$HOME@@BT@@ ⇒ ⇒ @@BT@@./.neuron/models@@BT@@）⇒ ⇒ **引擎注册上了、权重找不到**（真机逐字：@@BT@@model 'qwen3-0.6b' not found under ./.neuron/models@@BT@@）⇒ ⇒ 失败长得像「模型没下载」。⇒ **修法**：@@BT@@config.rs@@BT@@ 新增 @@BT@@model_roots()／model_roots_from()@@BT@@（**模型库根的单一真相源**；认 @@BT@@NEURON_MODELS_DIR@@BT@@ ＝ 端脑指给宿主的 @@BT@@<data_dir>/models@@BT@@；**多根按平台分隔符拆** ⇒ ⇒ Windows 的盘符 @@BT@@C:@@BT@@ 不被当分隔符）＋ **把根沿加载链传下去**（registry 把 @@BT@@config.model_dirs@@BT@@ 原样递给 candle 那条腿）⇒ ⇒ 注册面与加载面**结构上**同源。
+- **第六个洞（诚实洞）：「没注册」与「注册被拒」被混成一句话** —— 策略层算出「内存装不下」⇒ ⇒ 注册面拒了 ⇒ ⇒ 理由只落在 @@BT@@eprintln!@@BT@@ 里 ⇒ ⇒ 请求那一层只剩 @@BT@@no engine registered for model 'qwen3-0.6b'@@BT@@ ⇒ ⇒ **失败长得像「模型没下载」** ⇒ ⇒ 而盘上**明明有**那份权重。⇒ **修法**：注册表**记下被拒的真实原因**（typed：@@BT@@Refused(why)@@BT@@ vs @@BT@@NotOnDisk@@BT@@；「盘上没有」**不记**，因为那句话说对了）＋ **boot 扫描与懒注册两处都记**（真机上发生的是 boot 那处）＋ @@BT@@ApiError::NoEngineForModelWithReason@@BT@@（**type code 不变** ⇒ ⇒ 客户端按 @@BT@@type@@BT@@ 分支的老代码不受影响；**message 带真相**）。
+
+**❷ 产品级读数（arm64 Android 真机 yx15 ＋ 端脑 HTTP 面，@@BT@@X-Admin-Token@@BT@@；端口**每次进程随机** ⇒ 从 logcat 抓 —— 那一格记的「35167」是旧进程的值，不作数）**
+
+| 格 | 请求 | 逐字响应 |
+| --- | --- | --- |
+| 修复前 | @@BT@@POST /v1/chat/completions@@BT@@ model=@@BT@@qwen3-0.6b@@BT@@ | HTTP 500 ｜ @@BT@@model 'qwen3-0.6b' not found under ./.neuron/models@@BT@@ |
+| 修复后 | 同上 | HTTP 404 ｜ @@BT@@no engine registered for model 'qwen3-0.6b' (refused: neuron_error: InsufficientResources: model=qwen3-0.6b, required=3006600656, available=1064243936)@@BT@@ |
+| 负控（盘上没有） | model=@@BT@@qwen3-nonexistent-xyz@@BT@@ | HTTP 404 ｜ @@BT@@no engine registered for model 'qwen3-nonexistent-xyz'@@BT@@（**没有**「(refused: …)」⇒ ⇒ 两档被区分开） |
+| 校准表放行后 | model=@@BT@@qwen2.5-0.5b@@BT@@ | **OOM killer 收割了整个 App**（逐字：@@BT@@lowmemorykiller: Kill 'com.ibloc.shadow' (31884), uid 10177, oom_adj 0 to free 243456kB; reason: low watermark is breached and swap is low (576kB < 150316kB)@@BT@@ ⇒ ⇒ **连坐 4 个进程**） |
+
+⇒ @@BT@@available=1064243936@@BT@@ 是「**此刻可用**」而不是总量（2 052 341 760）⇒ ⇒ §⑪⓴续那一格在**产品里**生效。
+
+**❸ 撞出的新洞（本节仍欠）**
+
+- **第三个洞：两个估算器** —— 注册面（accel）用**此刻可用**内存 ⇒ ⇒ 照实拒；服务面（调度器）用**静态表**（出厂表自认：「cpu value measured 2026-09-30: scheduler unload RSS delta, **bf16 checkpoint loaded as f32**」⇒ ⇒ 2 424 637 184 B）＋**总内存 80% 的预算**（1 641 873 360 B）⇒ ⇒ **同一个模型在同一个请求里被判出两个相反的结论**（与 §⑪⓴续的「同一个池两套值」同族）⇒ ⇒ ⇒ **代价已量到**（上表第四行：OOM 逐字 ＋ 连坐 4 个进程）⇒ ⇒ ⇒ **修法方向**：❶ 估算跟**条目选定的 dtype** 走（出厂表的 cpu 值是 f32 物化 ⇒ ⇒ 要按 dtype 折算）＋ ❷ 预算轴用**此刻可用内存**（不是总内存的 80%）＋ ❸ 调度器直接用注册面算出的 @@BT@@required_bytes@@BT@@（**别再估一遍**）⇒ ⇒ **本节未修**（改的是**调度器准入语义**，牵动所有能力面 ⇒ ⇒ 该带自己的读数单独落刀）。
+- **「产品级真生成」仍欠** —— yx15（可用 ~0.99 GiB）**物理上装不下** qwen3-0.6b（f32 2.80 GiB／bf16 1.40 GiB）⇒ ⇒ 校准表放行后被 OOM 收割 ⇒ ⇒；SM-F946U（可用 6.47 GiB）**装得下**，但**无 root ⇒ ⇒ 读不到 App 自己生成的 @@BT@@shadow.key／admin.key@@BT@@** ⇒ ⇒ 门 401（逐字：@@BT@@telencephalon_door_closed@@BT@@，「读门认 shadow key 或 admin token」）⇒ ⇒ ⇒ ⇒ ⇒ **下一格**：让 App 在**无 root** 的机器上自己把权重拉进沙箱（或一条「取回本机 key」的产品面）⇒ ⇒ ⇒ ⇒ ⇒ ⇒ **⇒ 本节不许把「装不下」说成「跑成了」**。
+- **ASR 那条腿的 Windows 盘符洞**（**别的会话在飞面**，本节不动）—— @@BT@@asr_model_roots()@@BT@@ 用 @@BT@@v.split(':')@@BT@@ 拆多根 ⇒ ⇒ Windows 的 @@BT@@C:Users...@@BT@@ 被劈成 @@BT@@C@@BT@@ ＋ @@BT@@Users...@@BT@@ ⇒ ⇒ **修法已备**：让它**委托** @@BT@@NeuronConfig::model_roots()@@BT@@（本刀已把平台分隔符那格修好）⇒ ⇒ ⇒ **那三条红判据的根因在此**；另两条（whisper 的「断言找不到」）是**断言本身在撒谎** —— 本机 @@BT@@~/.neuron/models/asr/whisper-base@@BT@@ **真的存在**。
+
+**❹ 判据与闸（读数）**
+
+- 判据：neuron @@BT@@cargo test --offline --lib@@BT@@ ⇒ **1014 过 / 3 红**（那 3 条是别的会话的 @@BT@@src/asr/*@@BT@@ 在飞面 ⇒ ⇒ 与本刀零交集）⇒ ⇒ **本刀＋10 条**（4 条纯函数／env 槽 ＋ 3 条 config 根 ＋ 2 条机制 ＋ 1 条渲染）⇒ ⇒ 全部**零环境依赖**（不碰进程环境 ⇒ ⇒ 不给共享工作树再加一个 env racer）；
+- 产物级：@@BT@@.so@@BT@@ 判别串「the embedded slot is NEURON_MODELS_DIR」×1、「(refused: 」×1 ＋ 四道产物级闸（APK 面／海马体／声纹／JNI 面）EXIT=0；
+- 父仓三闸 EXIT=0（码位面／状态面／**加速链 29 条全绿**）。
 
 ---
 

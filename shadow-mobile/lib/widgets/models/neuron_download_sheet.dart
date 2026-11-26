@@ -143,7 +143,15 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
             .toList();
         for (final j in succeeded) {
           final entry = _entryForJob(j);
-          if (entry != null) await _saveDefaultsFor(entry);
+          if (entry == null) continue;
+          await _saveDefaultsFor(entry);
+          // ⚠️ **ASR 模型下载完 ⇒ ⇒ 自动注册那枚引擎** ——
+          // ⇒ ⇒ 「添加自持模型」这条出口自己把注册接上（用户不用知道
+          // ⇒ ⇒ 「注册」这一手）；真机读数：端脑的注册面
+          // ⇒ ⇒ `engine=candle|whisper` ⇒ ⇒ **200**（真进 neuron's
+          // ⇒ ⇒ ASR registry ⇒ ⇒ 转写错误从「没装引擎」前进到
+          // ⇒ ⇒ 「引擎找不到权重」那一层）。
+          await _registerAsrIfNeeded(entry);
         }
         await _loadCatalog();
       } else {
@@ -179,6 +187,43 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
           );
     } catch (e) {
       _log.warning('目录模型默认参数落盘失败 (${entry.id}): $e');
+    }
+  }
+
+  /// **下载完的 ASR 模型 ⇒ ⇒ 自动注册**（真机读数：端脑的注册面
+  /// `POST /api/telencephalon/neuron/admin/model` ⇒
+  /// `engine=candle|whisper` ⇒ ⇒ **200**；`sherpa`／`tract` 那一族
+  /// ⇒ ⇒ **500「Invalid ASR engine」**）。
+  ///
+  /// ⚠️ **引擎名不猜**：目录条目自带 `engine_impl`（大脑自报的真
+  /// AsrImpl 名）⇒ ⇒ 不许客户端自己拼一个。
+  ///
+  /// ⚠️ **失败要带出去**（不许静悄悄、也不许换个引擎名糊过去）。
+  Future<void> _registerAsrIfNeeded(NeuronCatalogEntry entry) async {
+    if (!shouldRegisterAsrEngine(entry)) {
+      // ⚠️ 不注册的理由**要说清楚**（条目没带 asr 能力词／engine_impl）。
+      _log.warning(
+        '不注册 ASR 引擎（条目没带可用的 asr 能力词／engine_impl）(${entry.id})',
+      );
+      return;
+    }
+    final engine = entry.engineImpl;
+    try {
+      await _client.neuronRegisterModel(
+        capability: 'asr',
+        modelId: entry.modelId,
+        engine: engine,
+        pathOrRepo: entry.path,
+      );
+      _log.info('ASR 引擎已注册 (${entry.id}, engine=$engine)');
+    } catch (e) {
+      // ⚠️ **说真话**：注册失败 ≠ 下载失败，但**不许当没事发生**。
+      _log.warning('ASR 引擎注册失败 (${entry.id}, engine=$engine): $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('语音识别引擎注册失败：$e')),
+        );
+      }
     }
   }
 
@@ -335,7 +380,7 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
         ),
       );
     }
-    final downloadedCount = catalog.where((e) => e.available).length;
+    final downloadedCount = catalog.where((e) => e.isOnDisk).length;
     // ⚠️ 两段式（2026-11-18 用户逐字：「像 qwen2.5 这类的老模型不再
     // 推荐下载 用户可以在历史支持模型库中选择下载」）：推荐档在上
     // （当前世代），老模型收进「历史支持模型库」—— **仍可下载**，
@@ -636,7 +681,9 @@ class _EntryTile extends StatelessWidget {
       }
       // cancelled 或未知终态：按「未下载」落回下载按钮。
     }
-    if (entry.available) {
+    // ⚠️ **「已下载」只给盘上真有的** —— 真机读数：`available=true` 而
+    // 那个目录是空的（size_bytes=0／file_count=0）⇒ ⇒ 绿勾会说假话。
+    if (entry.isOnDisk) {
       return const Icon(Icons.check_circle, size: 18, color: AppColors.success);
     }
     final canPull = entry.defaultRepo != null && entry.defaultRepo!.isNotEmpty;

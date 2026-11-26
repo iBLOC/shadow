@@ -750,6 +750,11 @@ class MainActivity : FlutterActivity() {
                         // （客户端要用同一把钥匙敲门：X-Shadow-Key / X-Admin-Token）。
                         try {
                             val runtime = EncephalonRuntime.getInstance()
+                            // ⚠️ **内置权重（声纹）先落地** —— APK 的 assets 是
+                            // 压缩包里的条目，neuron（.so）读不到 ⇒ ⇒ 拷到
+                            // filesDir/models（大脑那一侧的 model_dir 就是它）
+                            // ⇒ ⇒ 必须在 brain 起来**之前**。
+                            BuiltinModels.install(applicationContext)
                             val started = runtime.start(port, dataDir)
                             // 第一次启动时这两个文件是大脑刚写下的 ⇒ 必须
                             // start 之后读（否则读到空串 ⇒ 客户端不带钥匙 ⇒ 401）。

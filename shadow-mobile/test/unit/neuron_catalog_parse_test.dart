@@ -10,8 +10,12 @@ void main() {
         'available': true,
         'size_bytes': 123456789,
         'default_repo': 'huggingface:openbmb/MiniCPM5-1B',
+        'path':
+            '/data/user/0/com.ibloc.shadow/files/models/llm/minicpm5-1b',
       });
       expect(e.id, 'llm/minicpm5-1b');
+      // ⚠️ **落点**（大脑自报）⇒ ⇒ 注册时原样递 `pathOrRepo`。
+      expect(e.path, endsWith('models/llm/minicpm5-1b'));
       expect(e.engine, 'llm');
       expect(e.available, isTrue);
       expect(e.sizeBytes, 123456789);
@@ -123,4 +127,87 @@ void main() {
       expect(cancelled.isFailed, isFalse);
     });
   });
+
+  group('「已下载」只给盘上真有的（2026-11-25 真机读数）', () {
+    test('available=true 但零字节 ＋ 零文件 ⇒ ⇒ **不在盘上**（不许发绿勾）', () {
+      // ⚠️ 真机逐字：{"id":"asr/whisper-tiny","available":true,
+      //   "size_bytes":0,"file_count":0} ⇒ ⇒ 那个目录**是空的**。
+      final e = NeuronCatalogEntry.fromJson(const {
+        'id': 'asr/whisper-tiny',
+        'engine': 'asr',
+        'engine_impl': 'candle',
+        'available': true,
+        'size_bytes': 0,
+        'file_count': 0,
+      });
+      expect(e.available, isTrue);
+      expect(e.isOnDisk, isFalse);
+    });
+
+    test('available=true 且有体量 ⇒ ⇒ 在盘上（绿勾照旧）', () {
+      final e = NeuronCatalogEntry.fromJson(const {
+        'id': 'asr/whisper-small',
+        'engine': 'asr',
+        'available': true,
+        'size_bytes': 1234,
+        'file_count': 4,
+      });
+      expect(e.isOnDisk, isTrue);
+    });
+
+    test('体量字段没填（null）⇒ ⇒ 保留旧口径（不许在别的设备上把真的说成没有）', () {
+      final e = NeuronCatalogEntry.fromJson(const {
+        'id': 'llm/qwen3-0.6b',
+        'engine': 'llm',
+        'available': true,
+      });
+      expect(e.isOnDisk, isTrue);
+    });
+
+    test('available=false ⇒ ⇒ 永远不在盘上', () {
+      final e = NeuronCatalogEntry.fromJson(const {
+        'id': 'asr/sensevoice-small',
+        'engine': 'asr',
+        'available': false,
+        'size_bytes': 1234,
+      });
+      expect(e.isOnDisk, isFalse);
+    });
+  });
+
+  group('下载完 ⇒ 要不要自动注册 ASR 引擎', () {
+    test('❶ 带 asr 能力词 ＋ engine_impl ⇒ ⇒ 注册（引擎名不猜）', () {
+      final e = NeuronCatalogEntry.fromJson(const {
+        'id': 'asr/whisper-tiny',
+        'engine': 'asr',
+        'engine_impl': 'candle',
+        'capabilities': ['asr'],
+        'available': true,
+      });
+      expect(shouldRegisterAsrEngine(e), isTrue);
+      // ⚠️ **引擎名用目录自带的**（大脑自报的真 AsrImpl 名）。
+      expect(e.engineImpl, 'candle');
+      expect(e.modelId, 'whisper-tiny');
+    });
+
+    test('❷ 没有 asr 能力词 ⇒ ⇒ 不注册（注册面是写门，不许乱发）', () {
+      final e = NeuronCatalogEntry.fromJson(const {
+        'id': 'llm/qwen3-0.6b',
+        'engine': 'llm',
+        'engine_impl': 'candle',
+        'capabilities': ['llm'],
+      });
+      expect(shouldRegisterAsrEngine(e), isFalse);
+    });
+
+    test('❸ 没有 engine_impl ⇒ ⇒ 不注册（引擎名不许猜）', () {
+      final e = NeuronCatalogEntry.fromJson(const {
+        'id': 'asr/whisper-tiny',
+        'engine': 'asr',
+        'capabilities': ['asr'],
+      });
+      expect(shouldRegisterAsrEngine(e), isFalse);
+    });
+  });
 }
+

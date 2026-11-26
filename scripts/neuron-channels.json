@@ -1,0 +1,211 @@
+{
+  "note": "渠道表 —— neuron 的 feature 集由「渠道」决定，渠道由大脑实现；消费者不许直接引用 neuron。",
+  "discipline": [
+    "neuron 的依赖边只许从持有方来（端脑 telencephalon ／ 大脑 encephalon）—— 消费者（桌面端／移动端／叶区）一律不许有。",
+    "渠道 ⇒ 大脑的档 ⇒ 端脑的档 ⇒ neuron 的档：逐跳转发，**每一跳都必须显式写**。",
+    "默认档不带 GPU（构建期要 nvcc）—— 「能编」比「快」更要紧。",
+    "渠道 ⇒ 该渠道带哪些**内置权重**（bundled_models）⇒ ⇒ 与 scripts/neuron-bundled-models.json 对账（闸 G17）。",
+    "**「零配置」= 权重真在包里** —— 光有 feature 不算 ⇒ ⇒ bundled_models 少一项就是没零配置。",
+    "⚠ **GPU 不是一个跨平台的档** —— Windows／Linux 是 CUDA，macOS 是 Metal ⇒ ⇒ 带 GPU 的渠道必须写清 platforms ＋ gpu_backend ⇒ ⇒ 不许把「GPU 档」写成一行跨三平台的承诺。",
+    "⚠ **发行段（release）＝ 这一档怎么发出去** —— 命令、构建期前置条件、缺前置条件时怎么办 ⇒ ⇒ 发行链不许硬编码档位（只许从这张表取 ⇒ 闸 G19）。"
+  ],
+  "channels": [
+    {
+      "id": "desktop-cpu",
+      "host": "desktop",
+      "host_artifact": "shadow-desktop.exe（内嵌大脑）",
+      "features": [
+        "face-embedding",
+        "speaker-embedding"
+      ],
+      "no_default_features": false,
+      "neuron_features": [
+        "candle",
+        "face-embedding",
+        "speaker-embedding"
+      ],
+      "bundled_models": [
+        "face-yunet",
+        "face-mobilfacenet-onnx",
+        "face-mobilfacenet-data",
+        "campplus"
+      ],
+      "note": "出厂默认（CPU）—— 没有 CUDA toolkit 的机器与 CI runner 都编得过。人脸模型随安装包走（用户零配置）。声纹（CAM++）也随包走（models/campplus.onnx，**纯 Rust tract 执行 ⇒ ⇒ 不带 onnxruntime.dll**）。",
+      "platforms": [
+        "windows",
+        "linux",
+        "macos"
+      ],
+      "release": {
+        "command": "pnpm tauri build --features face-embedding,speaker-embedding",
+        "requires": [],
+        "missing_requirement_behavior": "no-fallback-needed",
+        "note": "三个平台的**出厂默认**发行档 —— 没有 CUDA toolkit 的机器与 CI runner 都编得过。"
+      }
+    },
+    {
+      "id": "desktop-gpu",
+      "host": "desktop",
+      "host_artifact": "shadow-desktop.exe（内嵌大脑，带 CUDA FA2）",
+      "features": [
+        "flash-attn",
+        "face-embedding",
+        "speaker-embedding"
+      ],
+      "no_default_features": false,
+      "neuron_features": [
+        "candle",
+        "cuda",
+        "flash-attn",
+        "face-embedding",
+        "speaker-embedding"
+      ],
+      "bundled_models": [
+        "face-yunet",
+        "face-mobilfacenet-onnx",
+        "face-mobilfacenet-data",
+        "campplus"
+      ],
+      "note": "构建期要 nvcc；**发行档切这一档仍欠**（发行 runner 要装 CUDA 工具链）。人脸模型与 CPU 档同款；声纹（CAM++）也是同款（纯 Rust ⇒ 不带 onnxruntime.dll）。",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "gpu_backend": "cuda",
+      "release": {
+        "command": "pnpm tauri build --features flash-attn,face-embedding,speaker-embedding",
+        "requires": [
+          "nvcc"
+        ],
+        "missing_requirement_behavior": "fallback-to-desktop-cpu-and-say-so",
+        "runner_setup": {
+          "windows": "choco install cuda-toolkit -y --no-progress",
+          "linux": "（发行 runner 暂不带 CUDA ⇒ ⇒ linux 发行档仍走 desktop-cpu）"
+        },
+        "note": "⚠ **没有 nvcc 就不许假装着这一档** —— 发行入口（scripts/release-desktop.mjs）会退回 desktop-cpu 并出声（机器没卡时运行时自动走 CPU，见 neuron 的降级段）。"
+      }
+    },
+    {
+      "id": "mobile-android",
+      "host": "encephalon",
+      "host_artifact": "libencephalon.so（aarch64-linux-android，装进 App）",
+      "features": [
+        "mobile-memory",
+        "speaker-embedding"
+      ],
+      "no_default_features": true,
+      "neuron_features": [
+        "candle",
+        "speaker-embedding"
+      ],
+      "bundled_models": [
+        "campplus"
+      ],
+      "note": "Android 没有 CUDA ⇒ ⇒ 移动端档一律不带 GPU／FA（闸 G11／G12 钉住）。✅ **声纹这一档进了移动端**（用户 2026-11-25 拍板：「移动端声纹是必要的」）：权重从 APK 的 assets 拷到 <filesDir>/models（Kotlin 的 BuiltinModels）⇒ ⇒ 大脑把那个目录指给 neuron（NEURON_MODELS_DIR）⇒ ⇒ 用户零配置；**纯 Rust（tract）执行 ⇒ ⇒ 不带 onnxruntime.dll**（移动端本来要带 arm64 的 .so）。⚠ **人脸能力这一档仍然没进移动端**：那三份权重要从 APK 的 assets 拷到 App 的 filesDir ⇒ ⇒ 那一格**没接上**，不许假装有。",
+      "platforms": [
+        "android"
+      ],
+      "release": {
+        "command": "bash shadow/scripts/build-android-ci.sh",
+        "profile": "mobile-memory",
+        "features_source": [
+          "scripts/build-android-ci.sh",
+          "encephalon:scripts/build-android.ps1"
+        ],
+        "requires": [
+          "Android SDK ＋ NDK 30",
+          "rustup target aarch64-linux-android",
+          "protoc（lance-encoding 的 build script 要）"
+        ],
+        "missing_requirement_behavior": "fail-the-build",
+        "note": "⚠️ **这一档的「怎么发出去」有两份脚本**：CI（`shadow/scripts/build-android-ci.sh`）与本地（`encephalon/scripts/build-android.ps1`）⇒ ⇒ **两份都只传 `mobile-memory` 这一个 profile** ⇒ ⇒ ⇒ 所以「声纹那一档」必须**被 profile 蕴含**（`mobile-base` 里）⇒ ⇒ 而**不是**靠发行命令多传一个 flag ⇒ ⇒ ⇒ **「忘了多传一个 flag」这个口子就不存在**（与海马体那条纪律同形）。⇒ ⇒ 闸 **G29** 逐条对账：渠道声明的档 ⇒ ⇒ **构建路径真的启用**它 ⇒ ⇒ **经 manifest 的 feature 图解析**，不许只比字符串（G19 那条比的是 `--features` 的**字面** ⇒ ⇒ 而这一档**从来不是**那个形状 ⇒ ⇒ 2026-11-26 之前**根本没被判过** ⇒ ⇒ 「表说带、实际没编」）。"
+      }
+    },
+    {
+      "id": "standalone-server",
+      "host": "encephalon",
+      "host_artifact": "encephalon-server.exe（独立大脑）",
+      "features": [
+        "telencephalon",
+        "hippocampus"
+      ],
+      "no_default_features": true,
+      "neuron_features": [
+        "candle"
+      ],
+      "bundled_models": [],
+      "note": "独立形态：代理运行时 ＋ 端脑 ＋ 海马体，无 DMN 规则、无零信任面。⚠ **人脸能力这一档还没进独立服务器**：它的打包路径与桌面端不同（没有 Tauri 的 resources）⇒ ⇒ 那一格**没接上**。⚠⚠️ **2026-11-26：这一档今天**不是出厂档** —— `release.yml` 里**零命中**（没有任何 job 产出这个产物）⇒ ⇒ 它**没有发行路径** ⇒ ⇒ ⇒ 所以「它要不要含声纹」这个问题**今天没有落点**（声明一个没有产物的东西 = 假的）⇒ ⇒ ⇒ 「先有发行路径，再谈声纹」⇒ ⇒ 声纹那条腿是**纯 Rust**（tract）＋ 权重落在 exe 同级 `models/` ⇒ ⇒ ⇒ 发行路径一旦存在，**零改动**就能带上它。",
+      "platforms": [
+        "windows",
+        "linux",
+        "macos"
+      ],
+      "release": null
+    }
+  ],
+  "platforms": {
+    "windows": {
+      "gpu_backend": "cuda",
+      "note": "CUDA 路线：neuron 的 cuda ＋ flash-attn 两档（构建期要 nvcc ⇒ ⇒ 发行 runner 要装 CUDA 工具链）。"
+    },
+    "linux": {
+      "gpu_backend": "cuda",
+      "note": "CUDA 路线同上；但发行 runner 装 CUDA 工具链很重 ⇒ ⇒ **当前发行档仍走 CPU**。"
+    },
+    "macos": {
+      "gpu_backend": "metal",
+      "note": "⚠ macOS 的 GPU 是 **Metal**，不是 CUDA ⇒ ⇒ neuron 的 flash-attn 档（CUDA-only）在 macOS 上**没有意义** ⇒ ⇒ 真正的 macOS GPU 档要 neuron/metal（candle 的 Metal 后端）⇒ ⇒ 而那一档今天**一跳都没转** ⇒ ⇒ 见 known_gaps。"
+    },
+    "android": {
+      "gpu_backend": "none",
+      "note": "Android 没有 CUDA ⇒ ⇒ 移动端档一律不带 GPU／FA（闸 G11／G12 钉住）。"
+    }
+  },
+  "known_gaps": [
+    {
+      "id": "desktop-macos-gpu",
+      "status": "not-wired",
+      "gpu_backend": "metal",
+      "missing_hops": [
+        {
+          "repo": "desktop",
+          "manifest": "src-tauri/Cargo.toml",
+          "feature": "metal"
+        },
+        {
+          "repo": "encephalon",
+          "manifest": "Cargo.toml",
+          "feature": "metal"
+        },
+        {
+          "repo": "telencephalon",
+          "manifest": "Cargo.toml",
+          "feature": "metal"
+        }
+      ],
+      "why": "macOS 的 GPU 是 Metal，不是 CUDA ⇒ ⇒ neuron 的 flash-attn 档（CUDA-only）在 macOS 上**没有意义** ⇒ ⇒ 真正的 macOS GPU 档要 neuron/metal（candle 的 Metal 后端）⇒ ⇒ 而 metal 那一档今天**一跳都没转**（桌面端 → 大脑 → 端脑 → neuron）⇒ ⇒ ⇒ **渠道表不许把它写成已接** —— 这一格明写在 known_gaps 里（闸 G20 逐跳核对：真的没接才绿）。"
+    },
+    {
+      "id": "llm-eats-audio",
+      "status": "not-wired",
+      "missing_hops": [
+        {
+          "repo": "desktop",
+          "manifest": "src-tauri/Cargo.toml",
+          "feature": "llamacpp"
+        },
+        {
+          "repo": "encephalon",
+          "manifest": "Cargo.toml",
+          "feature": "llamacpp"
+        },
+        {
+          "repo": "telencephalon",
+          "manifest": "Cargo.toml",
+          "feature": "llamacpp"
+        }
+      ],
+      "why": "「LLM 能吃音频」这一格今天**没接** ⇒ ⇒ **形状全有，执行者没有**：❶ **形状层已经齐了** —— 端脑 src/lobes/mod.rs 把音频附件按 MIME 分档变成 input_audio（data URI ＋ format）〔判据 an_audio_file_becomes_an_input_audio_part〕；neuron 的 canonical::ContentBlock::Audio → Modality::AudioInput；颞叶的 audio_pipeline.rs 有 AudioSegment 载荷（text 可选 ＋ audio 可选）⇒ ⇒ ❷ **执行者只有一条**：neuron 的 **llama.cpp ＋ mtmd** 腿（llamacpp feature；llamacpp_runtime.rs 的 mtmd 上下文带 support_audio）⇒ ⇒ 而 **文本类后端会把 ContentBlock::Audio 直接剥掉**（canonical/content.rs 注释逐字写着：只有 mtmd 后端拿到 MediaAttachment，其余后端拿到空向量 ＋ 折叠成纯文本）⇒ ⇒ ❸ **llamacpp 这一档今天一跳都没转**（桌面端 → 大脑 → 端脑 → neuron；三个 manifest 里都没有这一档）⇒ ⇒ **出厂二进制里那条「LLM 吃音频」的路不存在**（不是慢，是没有）⇒ ⇒ ❹ **颞叶那条音频管线也没接进运行中的 lobe**（TemporalAudioPipeline 只在 temporal/src/audio_pipeline.rs 里被引用〔定义 ＋ 自测〕，temporal/src/main.rs 零引用）⇒ ⇒ ❺ **客户端那一米**：移动端能把 wav／mp3 当附件真发端脑，桌面端**没有**音频入口；两端的语音输入都还是「ASR → 文本进输入框」⇒ ⇒ **说话人在客户端到端脑之间就丢了**⇒ ⇒ ⚠ **这一格不许写成已接** —— 明写在这儿（闸 G20 逐跳核对：真的没接才绿）⇒ ⇒ 接的顺序：**颞叶的运行时装配**（先把「只有形状」变成「跑起来」）⇒ ⇒ **再把 llamacpp 那一档接进出厂链**（它要 cmake ＋ C++ 工具链 ⇒ ⇒ 出厂包会重 ⇒ ⇒ 不能顺手塞进默认档）⇒ ⇒ **最后才是客户端那一米**。⇒ ⇒ ⚠️ **2026-11-25 第二刀之后**：neuron 侧的两道门（请求侧认 `input_audio` ＋ 线侧音频走附件 ＋ 纯文本腿明确报错）**已经打开**（判据级✔ ＋ 反向验证✔）⇒ ⇒ **剩下的缺口收窄成三件**：❶ `llamacpp` 那一档没进出厂链（`llamacpp_runtime.rs` 在 `#[cfg(feature = 「llamacpp」)]` 之后 ⇒ ⇒ 默认档里**那条腿根本不存在**）❷ 颞叶的运行时装配 ❸ 客户端那一米（桌面端音频入口 ＋ 说话人回传）❹ **远端腿已能带音频**（2026-11-25 第三刀：`canonical_request_to_openai_wire` 的媒体走 OpenAI parts 数组〔音频 ⇒ `input_audio` 裸 base64 ＋ format〕＋ 远端腿**覆写** `execute_with_media`〔不覆写就是一段永远不执行的死代码〕＋ 开了离场脱敏时音频**明确报错**不外发）⇒ ⇒ **但真机级仍欠三件**：❶ 本机编不出 neuron 的 mtmd 档（**缺 libclang** ⇒ ⇒ 仓库自己的脚本逐字写着「the Windows host this repo is usually developed on has no cmake/libclang, so the llama.cpp leg cannot be built there」）❷ synapse 的云端面结构上只带文本（`providers/openai.rs` 的 `content: String`）❸ 还没有一个真能吃音频的上游（预编译 llama-server ＋ 音频 GGUF ＋ mmproj）⇒ ⇒ ⚠️ **2026-11-25 第四刀之后（用户裁决：「长对话暂时不再使用webrtc方案而是UI层用vad截取好发给颞叶 颞叶评估llm能否输入音频不能输入音频使用asr转换文本 如果能输入则直接输入 语音消息用户送手直接截断发给颞叶」）**：**判据源那一格补上了** —— neuron 现在把「这枚 chat 模型能不能吃音频」变成一条**可读的事实**：❶ 能力面**分报图/音**〔`Modality::AudioInput` 枚举早就存在，但生产代码**从不报它**；旧判据一个 `supports_media()` 把图与音混成了一件事〕❷ **音频专用投影器不再被误杀**〔旧判据是「没有 vision ⇒ 当纯文本」⇒ ⇒ Qwen2-Audio 那种〔vision=false／audio=true〕会被**整个丢掉** ⇒ ⇒ 那不是「不支持」，是「能用的东西被杀了」；现在按「图或音有一项能用就留」判〕❸ **读面** `GET /v1/capabilities/llm`〔逐引擎的输入模态 ＋ 音频**三态**〔supported／unsupported／**unknown**〕＋ 原因 ＋ 出处〕⇒ ⇒ **「判不了 ≠ 没有」**：远端引擎的上游能不能吃音频**不是本进程的事实** ⇒ ⇒ 如实报 unknown ⇒ ⇒ 消费方据此回落（ASR）⇒ ⇒ ⇒ **剩下的缺口收窄成五件**：❶ **颞叶那一格**：它的 A2A 上下文只有 `asr_text` ＋ `video_frames`〔**没有音频载荷**〕⇒ ⇒ 「UI 截好的音频发给颞叶」今天**没有落点**；且颞叶**还没有**「按能力分叉」的裁决（能 ⇒ 直送／不能 ⇒ ASR）❷ **长对话那条 WebRTC 腿暂缓**（用户裁决：不再使用）❸ `llamacpp` 那一档没进出厂链 ❹ 本机编不出 mtmd 档（缺 libclang）⑤ 客户端那一米（桌面端音频入口 ＋ **松手即发**）⇒ ⇒ ⚠️ **2026-11-25 第五刀之后（用户裁决：「保证支持音频载荷视频载荷图片载荷文本载荷」）**：**协议层四种载荷统一支持** —— 新增 `src/capabilities/payloads.rs` 作为**四种载荷的单一真相源**（文本／图片／音频／视频 ⇒ ⇒ 各自映射到一个模态 ⇒ ⇒ 协议层一律 accepted）⇒ ⇒ **视频那一格今天四门都关着，本刀全开**：❶ **请求侧不认 `video_url`**（旧版整段跳过 ⇒ ⇒ 静默丢）⇒ ⇒ 现在认（data URI ＋ http(s) URL；mime 不是 `video/*` ⇒ ⇒ 明确报错，不猜）❷ **多模态腿把视频折成 JSON 混进 prompt**（失败长得像成功）⇒ ⇒ 现在视频 ⇒ ⇒ `MediaAttachment` ＋ mtmd marker（与图片／音频同构）❸ **dispatch 不把视频算媒体** ⇒ ⇒ 请求走纯文本腿 ⇒ ⇒ 现在算媒体❹ **纯文本腿把视频折成 JSON** ⇒ ⇒ 现在**明确拒绝**（与音频对称）❺ **线侧（远端腿）把视频静默丢掉**（`_ => {}`）⇒ ⇒ 现在发 `video_url` part ⇒ ⇒ ⚠️ **但「协议层支持」≠「模型能吃」** —— **引擎层今天仍然没有视频执行者**（llama.cpp 的 mtmd 只解图／音 ⇒ ⇒ 没有任何引擎能解视频）＋ **今天也没有生产者**（端脑发的是**摄像头源**〔视觉那条路〕不是 chat 载荷；颞叶那边是 `video_frames` **帧**不是载荷）⇒ ⇒ ⇒ **读面已扩成四载荷逐格**（`GET /v1/capabilities/llm` 的 `payload_support` 段：文本／图片／音频／视频逐格 ＋ 状态 ＋ 原因 ＋ 模态）⇒ ⇒ 消费方据此逐载荷问「接得住吗」"
+    }
+  ]
+}

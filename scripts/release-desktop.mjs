@@ -1,0 +1,241 @@
+#!/usr/bin/env node
+/**
+ * 桌面端**发行入口** —— 「发行档切 GPU 档」的那一格。
+ *
+ * # 这条不变量是什么
+ *
+ * 「neuron 支持 GPU／FlashAttention」这句话，只有在**真正发出去的那个二进制**
+ * 里真带着 CUDA／FA 时才成立。
+ *
+ * 实测（2026-11-25 之前）：发布工作流的 desktop job 跑的是 pnpm tauri build
+ * ⇒ ⇒ **不带任何 feature** ⇒ ⇒ 发出去的三个平台全是 CPU 档
+ * ⇒ ⇒ GPU 与 FA 那两条路在**出厂二进制里根本不存在**（不是「慢」，是「没有」）。
+ *
+ * # 这个脚本做什么
+ *
+ * · **档位只许从渠道表取**（scripts/neuron-channels.json）⇒ ⇒ 发行链不许硬编码
+ *   feature ⇒ ⇒ 表与发行不许各说各的（闸 G19 钉住）。
+ * · **构建期前置条件要先查**（GPU 档要 nvcc）⇒ ⇒ 查不到 ⇒ ⇒ **退 CPU 档并出声**
+ *   ⇒ ⇒ **不许假装着 GPU 档**（那会让发行产物与表对不上，而且没人知道）。
+ * · **Windows 上要把 MSVC 环境注进来**（nvcc 要 cl.exe ＋ INCLUDE/LIB）
+ *   ⇒ ⇒ 不注入就是「nvcc fatal: Cannot find compiler 'cl.exe' in PATH」。
+ * · **CUDA 13.x 的两个上游 bug 要绕**（NVCC_PREPEND_FLAGS）⇒ ⇒ 不绕就是
+ *   空错误信息（nvcc 死在 CCCL 头文件的 #error C1189）。
+ *
+ * # 用法
+ *
+ *   node scripts/release-desktop.mjs --dry-run     # 只报决策，不构建
+ *   node scripts/release-desktop.mjs                # 真构建
+ *   node scripts/release-desktop.mjs --json         # 机器可读（闸／CI 用）
+ */
+import { readFileSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const DESKTOP = join(ROOT, 'shadow-desktop');
+const TABLE_PATH = join(ROOT, 'scripts', 'neuron-channels.json');
+
+const PLATFORM = { win32: 'windows', darwin: 'macos', linux: 'linux' }[process.platform];
+
+const argv = process.argv.slice(2);
+const DRY = argv.includes('--dry-run');
+const AS_JSON = argv.includes('--json');
+
+function fail(msg) {
+  if (AS_JSON) console.log(JSON.stringify({ ok: false, error: msg }, null, 2));
+  else console.error('[release-desktop] ❌ ' + msg);
+  process.exit(1);
+}
+
+if (!existsSync(TABLE_PATH)) fail('读不到渠道表 ' + TABLE_PATH);
+let table;
+try {
+  table = JSON.parse(readFileSync(TABLE_PATH, 'utf8'));
+} catch (e) {
+  fail('渠道表读不成：' + e.message);
+}
+const channels = (table && table.channels) || [];
+
+/** 构建期前置条件满足吗？ */
+function requirementMet(req) {
+  if (req === 'nvcc') {
+    const probe = process.platform === 'win32'
+      ? spawnSync('cmd', ['/c', 'where nvcc'], { encoding: 'utf8' })
+      : spawnSync('sh', ['-c', 'command -v nvcc'], { encoding: 'utf8' });
+    const found = probe.status === 0 && (probe.stdout || '').trim().length > 0;
+    return {
+      ok: found,
+      detail: found
+        ? 'nvcc 在 PATH 里（' + (probe.stdout || '').trim().split(/\r?\n/)[0] + '）'
+        : 'nvcc **不在** PATH 里',
+    };
+  }
+  return { ok: false, detail: '不认识的前置条件：' + req };
+}
+
+/** 这一档能不能在这个平台上发？（平台的 GPU 后端与这一档的后端必须一致） */
+function platformFits(ch) {
+  const list = ch.platforms || [];
+  if (!list.length) return { ok: false, detail: '这一档没写 platforms ⇒ ⇒ 判不了它能在哪儿发' };
+  if (!list.includes(PLATFORM)) {
+    const backends = list.map((p) => (table.platforms && table.platforms[p] ? table.platforms[p].gpu_backend : '?')).join('/');
+    return { ok: false, detail: '这一档只发 ' + list.join('/') + '（后端 ' + backends + '），当前平台是 ' + PLATFORM };
+  }
+  if (ch.gpu_backend) {
+    const want = table.platforms && table.platforms[PLATFORM] && table.platforms[PLATFORM].gpu_backend;
+    if (want && want !== ch.gpu_backend) {
+      return { ok: false, detail: '当前平台的 GPU 后端是 ' + want + '，而这一档的后端是 ' + ch.gpu_backend + ' ⇒ ⇒ 对不上' };
+    }
+  }
+  return { ok: true, detail: PLATFORM + ' 在这一档的 platforms 里（后端 ' + (ch.gpu_backend || 'cpu') + '）' };
+}
+
+const candidates = channels.filter((c) => c.host === 'desktop');
+if (!candidates.length) fail('渠道表里没有 desktop 的渠道');
+
+// ⚠ **GPU 档优先** —— 先问「能不能发 GPU 档」，不行才退 CPU 档。
+const ordered = candidates.slice().sort((a, b) => {
+  const ga = a.gpu_backend && a.gpu_backend !== 'cpu' ? 0 : 1;
+  const gb = b.gpu_backend && b.gpu_backend !== 'cpu' ? 0 : 1;
+  return ga - gb;
+});
+
+let chosen = null;
+let degraded = null;
+const notes = [];
+
+for (const ch of ordered) {
+  const fit = platformFits(ch);
+  if (!fit.ok) { notes.push(ch.id + '：' + fit.detail); continue; }
+  const rel = ch.release;
+  if (!rel) { notes.push(ch.id + '：没有 release 段 ⇒ ⇒ 不作发行档'); continue; }
+  const unmet = [];
+  for (const r of rel.requires || []) {
+    const m = requirementMet(r);
+    if (!m.ok) unmet.push(r + '（' + m.detail + '）');
+  }
+  if (unmet.length) {
+    notes.push(ch.id + '：构建期前置条件不满足 —— ' + unmet.join('、'));
+    // ⚠ 退档的目标是**渠道表点名的那个 CPU 渠道**，不是「这一档自己」。
+    const targetId = String(rel.missing_requirement_behavior || '').replace(/^fallback-to-/, '').replace(/-and-say-so$/, '');
+    const target = candidates.find((c) => c.id === targetId);
+    if (target && !degraded) degraded = { target, unmet, from: ch.id };
+    continue;
+  }
+  chosen = ch;
+  break;
+}
+
+if (!chosen && degraded) chosen = degraded.target;
+if (!chosen) fail('没有一条渠道能在当前平台发行（' + notes.join('；') + '）');
+
+const features = chosen.features || [];
+const cmd = (chosen.release && chosen.release.command) || 'pnpm tauri build';
+
+const decision = {
+  ok: true,
+  platform: PLATFORM,
+  channel: chosen.id,
+  gpu_backend: chosen.gpu_backend || 'cpu',
+  features,
+  command: cmd,
+  degraded: !!degraded,
+  degraded_reason: degraded
+    ? (degraded.from + ' 的构建期前置条件不满足（' + degraded.unmet.join('、') + '）⇒ ⇒ 按渠道表退到 ' + chosen.id)
+    : null,
+  notes,
+};
+
+if (AS_JSON) {
+  console.log(JSON.stringify(decision, null, 2));
+} else {
+  console.log('[release-desktop] 平台：' + PLATFORM);
+  for (const n of notes) console.log('[release-desktop] · ' + n);
+  if (degraded) {
+    console.log('[release-desktop] ⚠️ **退 CPU 档** —— ' + decision.degraded_reason);
+    console.log('[release-desktop] ⚠️ 这一档**没有** CUDA／FA（GPU 那条路在出厂二进制里根本不存在）');
+  } else {
+    console.log('[release-desktop] 决定：**' + chosen.id + '**（后端 ' + decision.gpu_backend + '，features = ' + (features.join(',') || '空') + '）');
+  }
+  console.log('[release-desktop] 命令：' + cmd);
+}
+
+if (DRY) {
+  console.log('[release-desktop] --dry-run ⇒ ⇒ 不构建。');
+  process.exit(0);
+}
+
+// ---- Windows：把 MSVC 环境注进来（nvcc 要 cl.exe） ----
+function vsInstallPath() {
+  if (process.env.SHADOW_VS_PATH) return process.env.SHADOW_VS_PATH;
+  const vswhere = join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
+  if (existsSync(vswhere)) {
+    const res = spawnSync(vswhere, ['-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], { encoding: 'utf8' });
+    if (res.status === 0 && (res.stdout || '').trim()) return res.stdout.trim();
+  }
+  return null;
+}
+
+function msvcEnv() {
+  if (process.platform !== 'win32') return {};
+  const root = vsInstallPath();
+  if (!root) return {};
+  const vcvars = join(root, 'VC', 'Auxiliary', 'Build', 'vcvars64.bat');
+  if (!existsSync(vcvars)) return {};
+  const res = spawnSync('cmd', ['/c', 'call "' + vcvars + '" >nul && set'], { encoding: 'utf8' });
+  if (res.status !== 0) return {};
+  const env = {};
+  for (const line of (res.stdout || '').split(/\r?\n/)) {
+    const i = line.indexOf('=');
+    if (i <= 0) continue;
+    env[line.slice(0, i)] = line.slice(i + 1);
+  }
+  return env;
+}
+
+const extraEnv = {};
+if (process.platform === 'win32') {
+  const m = msvcEnv();
+  if (Object.keys(m).length) {
+    Object.assign(extraEnv, m);
+    console.log('[release-desktop] MSVC 环境已注入（cl.exe 在 PATH 里）');
+  } else {
+    console.log('[release-desktop] ⚠️ **没找到 MSVC 环境** —— nvcc 会报「Cannot find compiler cl.exe」');
+  }
+  // ⚠️ CUDA 13.x 的两个上游 bug（candle-kernels 的 build.rs 缺 /Zc:preprocessor；
+  //    mistral.rs 的 marlin 内核缺 <string>）⇒ ⇒ 不注入就是空错误信息。
+  if (!process.env.NVCC_PREPEND_FLAGS) {
+    extraEnv.NVCC_PREPEND_FLAGS = '-include string -Xcompiler /Zc:preprocessor';
+    console.log('[release-desktop] NVCC_PREPEND_FLAGS 已注入（CUDA 13.x 的两个上游 bug 的本地绕法）');
+  }
+}
+
+// ---- 发行前：把内置权重拉进 resources/（「零配置」的闭环那一半） ----
+//
+// ⚠️ 「用户零配置」⇒ ⇒ **发行机也不配置** ⇒ ⇒ 拉取必须**自动发生**；
+// ⚠️ 权重是 4.4 MB 二进制 ⇒ ⇒ **不入库** ⇒ ⇒ 发行构建前必须先把它拉下来；
+// ⚠️ 对不上 sha256 ⇒ ⇒ 拉取器**不装坏字节**并以退出码 2 失败 ⇒ ⇒
+//    这里必须**失败退出** ⇒ ⇒ 「宁可没有包，不发一个没有权重的包」。
+const bundled = chosen.bundled_models || [];
+if (bundled.length) {
+  console.log('[release-desktop] 拉内置权重（' + bundled.length + ' 个）……');
+  const fetchRes = spawnSync('node', [join(ROOT, 'scripts', 'fetch-bundled-models.mjs')], {
+    cwd: ROOT,
+    stdio: 'inherit',
+    shell: false,
+  });
+  if (fetchRes.status !== 0) {
+    console.error("[release-desktop] ❌ 内置权重拉取／校验失败 ⇒ ⇒ **不构建**（宁可没有包，不发一个没有权重的包）");
+    process.exit(fetchRes.status === null ? 1 : fetchRes.status);
+  }
+}
+
+const res = spawnSync(cmd, {
+  cwd: DESKTOP,
+  stdio: 'inherit',
+  shell: true,
+  env: { ...process.env, ...extraEnv },
+});
+process.exit(res.status === null ? 1 : res.status);

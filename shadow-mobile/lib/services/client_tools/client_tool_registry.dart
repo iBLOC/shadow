@@ -625,6 +625,37 @@ List<String> a2uiSurfaceIdsFromToolResult(Object? result) {
 /// 主题色的两端色调由 `app_colors.dart` 的 `deriveAccentTones` 派生
 /// （与桌面端 `accent.g.ts` 同一套算法）：两端算出来的明暗两端色调必须
 /// 一致，否则「模型让手机换主题」换出来的颜色和桌面端对不上。
+/// **参考图 ⇒ ⇒ 字节**（data URL / 宿主解析）。
+///
+/// ⚠️ **data URL 自己解**；`artifact:` / `last` 交给**宿主**（它才知道
+/// 资料库与这一轮发了什么）⇒ ⇒ 宿主解不出来 ⇒ ⇒ **没有** ⇒ ⇒ 明确失败。
+Future<List<int>?> _resolveReferenceImageBytes(
+  String spec,
+  ReferenceImageResolver? resolver,
+) async {
+  if (spec.startsWith('data:')) {
+    final comma = spec.indexOf(',');
+    if (comma < 0) return null;
+    try {
+      return base64Decode(spec.substring(comma + 1));
+    } catch (_) {
+      return null;
+    }
+  }
+  if (resolver == null) return null;
+  return resolver(spec);
+}
+
+/// **参考图解析器** —— 「模型给的那一串」⇒ ⇒ **字节**。
+///
+/// ⚠️ **为什么是字节**：data URL 的 base64 在**注册表**那一层拼（那儿
+/// 有 `dart:convert`）⇒ ⇒ 宿主（chat provider）只负责**取回**。
+///
+/// ⚠️ **认三种写法**（2026-11-26 用户逐字：「图片生成工具不支持图参考
+/// 生成」）：`data:` URL ／ `artifact:<id>`（资料库里那张）／ `last`
+/// （用户刚发的那张）。
+typedef ReferenceImageResolver = Future<List<int>?> Function(String spec);
+
 ClientToolRegistry buildMobileClientTools({
   required Future<void> Function(Color color) setAccentColor,
   required Future<void> Function(bool dark) setDarkMode,
@@ -692,6 +723,10 @@ ClientToolRegistry buildMobileClientTools({
   ArchiveImageFn? archiveImage,
   // 视频那一半：先把上游 CDN 的 mp4 下载下来再归档（链接有时效）。
   ArchiveVideoFromUrlFn? archiveVideoFromUrl,
+  // ⚠️ **参考图解析**（可空）—— 宿主那一半（取回字节）。
+  // ⚠️ **可空**：没接 ⇒ ⇒ 带参考图的调用**明确失败**（不许悄悄按文生图跑
+  // ⇒ ⇒ 那会让用户以为「按这张图生成的」，其实生成的是另一张图）。
+  ReferenceImageResolver? resolveReferenceImage,
 }) {
   final l10n = l10nProvider ?? currentL10n;
   // ⚠️ **一个视频任务的工具结果** —— **成功 / 还在跑** 两种形状。
@@ -1335,6 +1370,10 @@ ClientToolRegistry buildMobileClientTools({
       name: 'generate_image',
       description:
           'Generate an image from a text prompt. Use this when the user asks to draw, create, or generate a picture/illustration/photo. The generated image is shown to the user in the chat.',
+      // ⚠️ **「生成媒体」是一档能力**（2026-11-26 用户逐字：「工具调用中的
+      // 生成图片生成视频也需要作为一个权限类似于读取相册」）⇒ ⇒ 出图要
+      // 用户点头（档位在设置里改：每次询问 / 完全访问 / 彻底关闭）。
+      capability: Capability.mediaGenerate,
       parameters: <String, dynamic>{
         'type': 'object',
         'properties': <String, dynamic>{
@@ -1353,6 +1392,20 @@ ClientToolRegistry buildMobileClientTools({
             'description':
                 'Image model id to use. Omit to use the configured image_gen default (a cloud provider model or the local model, whichever is configured).',
           },
+          'required_permissions': <String, dynamic>{
+            'type': 'array',
+            'items': <String, dynamic>{
+              'type': 'string',
+              'enum': ['media_generate'],
+            },
+            'description':
+                'Declare which device permission this call needs on this phone. For the media-generation tools it must be exactly [\"media_generate\"] — the permission that lets the assistant create images and videos on this phone. The app checks the declaration against the real requirement and refuses the call if they do not match.',
+          },
+          'reference_image': <String, dynamic>{
+            'type': 'string',
+            'description':
+                'Reference image for the new picture. Use it when the user wants the new image based on an existing one (for example "make it like this photo"). Give a data URL ("data:image/png;base64,..."), "artifact:<id>" for an image generated earlier in this conversation (its id is in the tool result), or "last" for the image the user just sent in this message. Omit it for text-to-image.',
+          },
         },
         'required': ['prompt'],
       },
@@ -1364,10 +1417,32 @@ ClientToolRegistry buildMobileClientTools({
         final size = (args['size'] as String?)?.trim();
         final model = (args['model'] as String?)?.trim();
 
+        // ⚠️ **参考图**（2026-11-26）—— 模型给的那一串 ⇒ ⇒ 解析成**字节**
+        // ⇒ ⇒ 拼成 data URL 随请求走 ⇒ ⇒ 端脑那一侧拿它当「按这张图生成」。
+        //
+        // ⚠️ **解不出来 ⇒ ⇒ 明确失败** —— 不许悄悄按文生图跑（那会让用户
+        // 以为「按参考图生成的」，其实生成的是另一张图）。
+        final reference = (args['reference_image'] as String?)?.trim() ?? '';
+        String? referenceImage;
+        if (reference.isNotEmpty) {
+          final bytes = await _resolveReferenceImageBytes(
+            reference,
+            resolveReferenceImage,
+          );
+          if (bytes == null || bytes.isEmpty) {
+            throw FormatException(
+              'generate_image: cannot resolve the reference image "\$reference"',
+            );
+          }
+          referenceImage =
+              'data:image/png;base64,\${base64Encode(bytes)}';
+        }
+
         final resp = await generateImage(<String, dynamic>{
           'prompt': prompt,
           if (size != null && size.isNotEmpty) 'size': size,
           if (model != null && model.isNotEmpty) 'model': model,
+          if (referenceImage != null) 'reference_image': referenceImage,
           // ⚠️ **出图是枕叶的活**（视觉处理那一叶）⇒ 带上叶区 ⇒ 端脑先查
           // 枕叶的 `image_gen` 覆盖，再回落全局分档默认。不带 ⇒ 用户配的
           // 叶区覆盖永远不生效（「存得进去、用不了」那一族）。
@@ -1452,6 +1527,9 @@ ClientToolRegistry buildMobileClientTools({
       name: 'generate_video',
       description:
           'Generate a video from a text prompt. Use this when the user asks to make, create or render a video, animation or clip. The finished video link is shown to the user in the chat.',
+      // ⚠️ 与出图**同一档**（「生成媒体」）⇒ ⇒ 一档管两种媒体 ⇒ ⇒ 用户
+      // 不用为「出图放开、出视频问」配两套档位。
+      capability: Capability.mediaGenerate,
       parameters: <String, dynamic>{
         'type': 'object',
         'properties': <String, dynamic>{
@@ -1468,6 +1546,15 @@ ClientToolRegistry buildMobileClientTools({
           'duration': <String, dynamic>{
             'type': 'integer',
             'description': 'Length of the video in seconds, 4 to 15. Defaults to 5.',
+          },
+          'required_permissions': <String, dynamic>{
+            'type': 'array',
+            'items': <String, dynamic>{
+              'type': 'string',
+              'enum': ['media_generate'],
+            },
+            'description':
+                'Declare which device permission this call needs on this phone. For the media-generation tools it must be exactly [\"media_generate\"] — the permission that lets the assistant create images and videos on this phone. The app checks the declaration against the real requirement and refuses the call if they do not match.',
           },
           'resolution': <String, dynamic>{
             'type': 'string',

@@ -1,0 +1,108 @@
+name: neuron-accel-chain
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# 这道闸判的是「neuron 的 GPU／FA／MoE 专家下沉那条链，在**出厂链与 CI** 上
+# 还是不是一条真的链」⇒ ⇒ 它要读**兄弟仓**（neuron／telencephalon／
+# encephalon…）⇒ ⇒ 检出布局与 release.yml **逐条相同**（同一批 commit）。
+jobs:
+  gate:
+    name: 加速链闸（声明层 ＋ 自检）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+        with:
+          path: shadow
+
+      - name: Require cross-repo token
+        env:
+          IBLOC_TOKEN: ${{ secrets.IBLOC_TOKEN }}
+        shell: bash
+        run: |
+          if [ -z "$IBLOC_TOKEN" ]; then
+            echo "::error::secrets.IBLOC_TOKEN is not configured."
+            echo "::error::The iBLOC stack is a local-path workspace; the sibling
+            echo "::error::repos are private and cannot be checked out with the
+            echo "::error::default GITHUB_TOKEN (scoped to iBLOC/shadow only)."
+            exit 1
+          fi
+
+      # ⚠⚠️ **钉版清单 —— 与 release.yml 的那份逐条相同** ⇒ ⇒ 改一处就要改两处。
+      - name: Checkout telencephalon
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/telencephalon
+          path: telencephalon
+          ref: ecc5f9e0276f45ff2170d3334623a61d4193c074
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - name: Checkout encephalon
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/encephalon
+          path: encephalon
+          ref: 9027e3dd17cb74643a476e3d31e1eb7b8507b976
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - name: Checkout diencephalon
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/diencephalon
+          path: diencephalon
+          ref: 7d1f596ce1495d21562c65236f300880e53a5d4c
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - name: Checkout synapse
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/synapse
+          path: synapse
+          ref: 28979f93368bfeb9c71fee05c6aeb03ede393954
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - name: Checkout prefrontal
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/prefrontal
+          path: prefrontal
+          ref: e62af06068173a0c6650bab7d0eb803300d332db
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - name: Checkout hippocampus
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/hippocampus
+          path: hippocampus
+          ref: ae6b73aa74506ec9c7e07d965df4c45960f58650
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - name: Checkout neuron
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/neuron
+          path: neuron
+          ref: c14b77fd65bdb290ba113c558022b5d7f8308cfe
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - name: Checkout ziti-rust
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/ziti-rust
+          path: ziti-rust
+          ref: 2403c57
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 闸自检（退化副本必须让闸变红）
+        run: node shadow/scripts/check-neuron-accel-chain.mjs --self-test
+
+      - name: 加速链闸
+        run: node shadow/scripts/check-neuron-accel-chain.mjs

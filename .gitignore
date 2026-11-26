@@ -117,6 +117,11 @@ temp/
 # ⇒ 整棵树按「本地状态」忽略掉。
 .local/
 
+# 发行前拉取器（scripts/fetch-bundled-models.mjs）的产物 ——
+# ⚠️ 内置权重是 4.4 MB 的二进制 ⇒ ⇒ **不入库**（清单 scripts/neuron-bundled-models.json
+#    钉 sha256／bytes／许可／上游 ⇒ ⇒ 发行机在构建前拉取并校验）。
+shadow-desktop/src-tauri/resources/
+
 # OpenCode
 .opencode/
 

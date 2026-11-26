@@ -1,0 +1,171 @@
+#!/usr/bin/env node
+/**
+ * 内置权重的发行前拉取器 —— 「用户零配置」的兑现那一半。
+ *
+ * # 这条不变量是什么
+ *
+ * 「人脸模型内置在产品里」这句话，**只有在发行包里真带着那几个字节**时才成立。
+ * 权重是 4.4 MB 的二进制 ⇒ ⇒ 不入库 ⇒ ⇒ 发行构建前必须先跑这个脚本，
+ * 把字节拉下来**并按 sha256 校验**（拉错了 = 不是那个模型 = 脸认错人）。
+ *
+ * # 契约
+ *
+ * - 读 `scripts/neuron-bundled-models.json`（唯一真相）；
+ * - 逐个文件：已在位且 sha256 对得上 ⇒ 跳过（幂等）；
+ * - 否则下载 ⇒ 校验 sha256 ⇒ **对不上就删掉并以退出码 2 失败**（不装坏字节）；
+ * - `kind: "archive-member"` 的条目从 zip 里解出指定成员（自带最小 ZIP 解包器，
+ *   不依赖 tar／unzip —— Windows／Linux／macOS 都能跑）；
+ * - 落地目录默认 `shadow-desktop/src-tauri/resources/`（Tauri 的 bundle.resources 从这儿取）。
+ *
+ * # 退出码
+ *
+ *   0 = 全部就位且校验通过；
+ *   2 = 拉取／校验失败（或 `--check` 发现缺件）⇒ ⇒ **判不了不是绿**。
+ */
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { inflateRawSync } from 'node:zlib';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(HERE, '..');
+const MANIFEST = join(HERE, 'neuron-bundled-models.json');
+
+const argv = process.argv.slice(2);
+const CHECK_ONLY = argv.includes('--check');
+// ⚠️ **点名拉取**（--only id1,id2）—— APK 只带声纹那一份（28 MB），
+// 而桌面端带三条人脸权重 ⇒ ⇒ 两边共用一张清单，但**各拉各的**。
+// ⇒ ⇒ 点名的权重在清单里一个都没有 ⇒ ⇒ **判不了** ⇒ ⇒ 退出码 2（不是绿）。
+const onlyIdx = argv.indexOf('--only');
+const ONLY = onlyIdx >= 0
+  ? String(argv[onlyIdx + 1] || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+  : [];
+const outIdx = argv.indexOf('--out');
+const OUT_ROOT = resolve(outIdx >= 0 ? argv[outIdx + 1] : join(ROOT, 'shadow-desktop', 'src-tauri', 'resources'));
+
+function sha256(buf) {
+  return createHash('sha256').update(buf).digest('hex').toUpperCase();
+}
+
+/** 最小 ZIP 解包器：读 EOCD → 中央目录 → 按成员名解出（store / deflate）。 */
+function unzip(buf, want) {
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= 0 && i >= buf.length - 22 - 65535; i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('not a zip (no end-of-central-directory)');
+  const count = buf.readUInt16LE(eocd + 10);
+  let off = buf.readUInt32LE(eocd + 16);
+  for (let n = 0; n < count; n++) {
+    if (buf.readUInt32LE(off) !== 0x02014b50) throw new Error('bad central directory');
+    const method = buf.readUInt16LE(off + 10);
+    const csize = buf.readUInt32LE(off + 20);
+    const usize = buf.readUInt32LE(off + 24);
+    const nameLen = buf.readUInt16LE(off + 28);
+    const extraLen = buf.readUInt16LE(off + 30);
+    const commentLen = buf.readUInt16LE(off + 32);
+    const lho = buf.readUInt32LE(off + 42);
+    const name = buf.toString('utf8', off + 46, off + 46 + nameLen);
+    if (name === want) {
+      if (buf.readUInt32LE(lho) !== 0x04034b50) throw new Error('bad local header');
+      const lNameLen = buf.readUInt16LE(lho + 26);
+      const lExtraLen = buf.readUInt16LE(lho + 28);
+      const start = lho + 30 + lNameLen + lExtraLen;
+      const raw = buf.subarray(start, start + csize);
+      const out = method === 0 ? Buffer.from(raw) : method === 8 ? inflateRawSync(raw) : null;
+      if (!out) throw new Error('unsupported zip compression method ' + method);
+      if (out.length !== usize) throw new Error('zip size mismatch: ' + out.length + ' != ' + usize);
+      return out;
+    }
+    off += 46 + nameLen + extraLen + commentLen;
+  }
+  throw new Error('member not found in zip: ' + want);
+}
+
+async function download(url) {
+  const res = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': 'iBLOC-shadow-build/1.0' } });
+  if (!res.ok) throw new Error('HTTP ' + res.status + ' for ' + url);
+  return Buffer.from(await res.arrayBuffer());
+}
+
+async function main() {
+  if (!existsSync(MANIFEST)) {
+    console.error('FAIL —— 读不到 ' + MANIFEST);
+    process.exit(2);
+  }
+  const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8'));
+  const all = manifest.models || [];
+  if (!all.length) {
+    console.error('FAIL —— 清单里一个权重都没有 ⇒ ⇒ 判不了');
+    process.exit(2);
+  }
+  const models = ONLY.length ? all.filter((m) => ONLY.includes(m.id)) : all;
+  if (!models.length) {
+    console.error('FAIL —— 点名的权重在清单里一个都没有（' + ONLY.join('、') + '）⇒ ⇒ 判不了');
+    process.exit(2);
+  }
+  const archives = new Map();
+  let failed = 0;
+  for (const m of models) {
+    const target = join(OUT_ROOT, m.file);
+    if (existsSync(target)) {
+      const got = sha256(readFileSync(target));
+      if (got === m.sha256) {
+        console.log('[OK]   ' + m.id + ' 已在位（sha256 对得上）');
+        continue;
+      }
+      if (CHECK_ONLY) {
+        console.error('[FAIL] ' + m.id + ' 字节不对（sha ' + got + ' != ' + m.sha256 + '）');
+        failed++;
+        continue;
+      }
+      console.log('[WARN] ' + m.id + ' 已有字节 sha256 不对 ⇒ ⇒ 重拉');
+      rmSync(target, { force: true });
+    } else if (CHECK_ONLY) {
+      console.error('[FAIL] ' + m.id + ' 不在位（' + target + '）');
+      failed++;
+      continue;
+    }
+    try {
+      let bytes;
+      if (m.kind === 'archive-member') {
+        if (!archives.has(m.url)) archives.set(m.url, await download(m.url));
+        bytes = unzip(archives.get(m.url), m.archive_member);
+      } else {
+        bytes = await download(m.url);
+      }
+      const got = sha256(bytes);
+      if (got !== m.sha256) {
+        console.error('[FAIL] ' + m.id + ' sha256 不对：拿到 ' + got + '，要 ' + m.sha256 + ' ⇒ ⇒ **不装坏字节**');
+        failed++;
+        continue;
+      }
+      if (bytes.length !== m.bytes) {
+        console.error('[FAIL] ' + m.id + ' 字节数不对：' + bytes.length + ' != ' + m.bytes);
+        failed++;
+        continue;
+      }
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, bytes);
+      console.log('[DONE] ' + m.id + ' → ' + target + '（' + bytes.length + ' B）');
+    } catch (e) {
+      console.error('[FAIL] ' + m.id + ' —— ' + e.message);
+      failed++;
+    }
+  }
+  console.log('');
+  if (failed) {
+    console.error('FAIL —— ' + failed + '/' + models.length + ' 个权重没就位');
+    process.exit(2);
+  }
+  console.log('OK —— ' + models.length + ' 个权重就位且 sha256 全部通过（' + OUT_ROOT + '）');
+}
+
+main().catch((e) => {
+  console.error('FAIL —— ' + (e && e.stack ? e.stack : e));
+  process.exit(2);
+});

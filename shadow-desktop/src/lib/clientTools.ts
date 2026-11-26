@@ -180,6 +180,39 @@ export function artifactRefsOf(result: unknown): ArtifactRef[] {
   return out;
 }
 
+/**
+ * **参考图 ⇒ data URL**（2026-11-26）—— 与移动端同一份形状。
+ *
+ * ⚠️ `data:` URL 原样；`artifact:<id>` ⇒ 取回资料库那份；
+ * ⚠️ `last`（用户刚发的那张）**桌面端取不到** ⇒ ⇒ 明确失败（不许悄悄
+ * 按文生图跑 ⇒ ⇒ 那会让用户以为「按这张图生成的」）。
+ */
+async function resolveReferenceImage(spec: string): Promise<string | null> {
+  if (spec.startsWith('data:')) return spec;
+  if (spec.startsWith('artifact:')) {
+    const id = spec.slice('artifact:'.length).trim();
+    if (!id) return null;
+    try {
+      const content = await documentsClient.download(id);
+      const mime = content.mime || 'image/png';
+      return `data:${mime};base64,${bytesToBase64(content.bytes)}`;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/** **字节 ⇒ base64**（浏览器面自带 `btoa`）。 */
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
 /** 图片生成工具（`generate_image`）执行结果里的**一张图片附件**。 */
 export interface GeneratedImageAttachment {
   /** data URL（`data:image/png;base64,…`）—— 直接给 `<img src>` 用。 */
@@ -1015,6 +1048,20 @@ export const desktopClientTools = new ClientToolRegistry()
           description:
             'Image model id to use. Omit to use the configured image_gen default (a cloud provider model or the local model, whichever is configured).',
         },
+        required_permissions: {
+          type: 'array',
+          items: {
+            type: 'string',
+            enum: ['media_generate'],
+          },
+          description:
+            'Declare which device permission this call needs on this phone. For the media-generation tools it must be exactly [\"media_generate\"] — the permission that lets the assistant create images and videos on this phone. The app checks the declaration against the real requirement and refuses the call if they do not match.',
+        },
+        reference_image: {
+          type: 'string',
+          description:
+            'Reference image for the new picture. Use it when the user wants the new image based on an existing one (for example "make it like this photo"). Give a data URL ("data:image/png;base64,..."), "artifact:<id>" for an image generated earlier in this conversation (its id is in the tool result), or "last" for the image the user just sent in this message. Omit it for text-to-image.',
+        },
       },
       required: ['prompt'],
     },
@@ -1029,10 +1076,27 @@ export const desktopClientTools = new ClientToolRegistry()
       const model =
         typeof args.model === 'string' && args.model.trim() ? args.model.trim() : undefined;
 
+      // ⚠️ **参考图**（2026-11-26，与移动端同一份形状）—— 解析成 data URL
+      // ⇒ ⇒ 端脑那一侧拿它当「按这张图生成」。
+      //
+      // ⚠️ **解不出来 ⇒ ⇒ 明确失败** —— 不许悄悄按文生图跑。
+      const reference =
+        typeof args.reference_image === 'string' ? args.reference_image.trim() : '';
+      let referenceImage: string | undefined;
+      if (reference) {
+        referenceImage = await resolveReferenceImage(reference);
+        if (!referenceImage) {
+          throw new Error(
+            `generate_image: cannot resolve the reference image "${reference}"`,
+          );
+        }
+      }
+
       const resp = await telencephalonClient.generateImage({
         prompt,
         ...(size ? { size } : {}),
         ...(model ? { model } : {}),
+        ...(referenceImage ? { reference_image: referenceImage } : {}),
         // ⚠️ **出图是枕叶的活**（视觉处理那一叶）⇒ 带上叶区 ⇒ 端脑先查枕叶
         // 的 `image_gen` 覆盖，再回落全局分档默认。不带 ⇒ 用户配的叶区
         // 覆盖永远不生效（「存得进去、用不了」那一族）。
@@ -1117,6 +1181,15 @@ export const desktopClientTools = new ClientToolRegistry()
         duration: {
           type: 'integer',
           description: 'Length of the video in seconds, 4 to 15. Defaults to 5.',
+        },
+        required_permissions: {
+          type: 'array',
+          items: {
+            type: 'string',
+            enum: ['media_generate'],
+          },
+          description:
+            'Declare which device permission this call needs on this phone. For the media-generation tools it must be exactly [\"media_generate\"] — the permission that lets the assistant create images and videos on this phone. The app checks the declaration against the real requirement and refuses the call if they do not match.',
         },
         resolution: {
           type: 'string',

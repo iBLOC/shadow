@@ -4,7 +4,11 @@ import { Download, Loader2, X } from 'lucide-react';
 import { Button, Card, CardContent, CardHeader, CardTitle, CardDescription } from '../ui';
 import { Badge } from '../ui/badge';
 import { Progress } from '../ui/progress';
-import { telencephalonClient } from '../../lib/telencephalonClient';
+import {
+  neuronCatalogOnDisk,
+  shouldRegisterAsrEngine,
+  telencephalonClient,
+} from '../../lib/telencephalonClient';
 import type { NeuronCatalogEntry, NeuronPullJob } from '../../lib/telencephalonClient';
 import { AGENT_CAPABILITY_FALLBACK_LABELS } from '../../lib/agentCapabilities';
 
@@ -39,6 +43,10 @@ export function NeuronCatalogCard({ entry }: { entry: NeuronCatalogEntry }) {
     .map((c) => AGENT_CAPABILITY_FALLBACK_LABELS[c] ?? c)
     .join(' / ');
 
+  // ⚠️ **「已下载」只给盘上真有的** —— 真机读数：`available=true` 而那个
+  // 目录是空的（size_bytes=0／file_count=0）⇒ ⇒ 绿勾会说假话。
+  const onDisk = neuronCatalogOnDisk(entry);
+
   const start = useCallback(async () => {
     if (!entry.default_repo) return;
     setStarting(true);
@@ -63,7 +71,7 @@ export function NeuronCatalogCard({ entry }: { entry: NeuronCatalogEntry }) {
           <div className="flex-1">
             <CardTitle className="flex flex-wrap items-center gap-2">
               {modelId}
-              {entry.available ? (
+              {onDisk ? (
                 <Badge variant="success">{t('neuronCatalog.downloaded')}</Badge>
               ) : (
                 <Badge variant="secondary">{t('neuronCatalog.notDownloaded')}</Badge>
@@ -81,14 +89,14 @@ export function NeuronCatalogCard({ entry }: { entry: NeuronCatalogEntry }) {
           <code className="text-xs text-muted-foreground block break-all">{entry.default_repo}</code>
         )}
         {error && <div className="text-xs text-destructive break-all">{error}</div>}
-        {!entry.available && entry.default_repo && (
+        {!onDisk && entry.default_repo && (
           <Button onClick={() => void start()} disabled={starting} icon={
             starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />
           }>
             {t('neuronCatalog.download')}
           </Button>
         )}
-        {!entry.default_repo && !entry.available && (
+        {!entry.default_repo && !onDisk && (
           <div className="text-xs text-muted-foreground">{t('neuronCatalog.noRepo')}</div>
         )}
       </CardContent>
@@ -162,6 +170,69 @@ function PullJobRow({
   );
 }
 
+/**
+ * **任务 ⇒ 目录条目** —— 引擎 ＋ reference 各自对上就算同一条。
+ *
+ * ⚠️ **目录此刻还在手里** —— 任务完结那一刻目录还没刷新 ⇒ ⇒ 得趁刷新前查
+ * ⇒ ⇒ 查不到就**不注册**（不许拿一个猜出来的条目去注册）。
+ */
+export function entryForPullJob(
+  job: NeuronPullJob,
+  entries: readonly NeuronCatalogEntry[],
+): NeuronCatalogEntry | null {
+  for (const e of entries) {
+    if (e.engine === job.engine && (e.default_repo ?? '') === job.reference) {
+      return e;
+    }
+  }
+  return null;
+}
+
+/**
+ * **下载完的 ASR 模型 ⇒ ⇒ 自动注册**（真机读数：端脑的注册面
+ * `POST /api/telencephalon/neuron/admin/model` ⇒
+ * `engine=candle|whisper` ⇒ ⇒ **200**；`sherpa`／`tract` 那一族
+ * ⇒ ⇒ **500「Invalid ASR engine」**）。
+ *
+ * ⚠️ **引擎名不猜**：目录条目自带 `engine_impl`（大脑自报的真
+ * AsrImpl 名）⇒ ⇒ 不许客户端自己拼一个。
+ *
+ * ⚠️ **失败要带出去**（不许静悄悄、也不许换个引擎名糊过去）。
+ *
+ * ⚠️ 与移动端 `neuron_download_sheet.dart` 的 `_registerAsrIfNeeded`
+ * **逐字同源** ⇒ ⇒ 两端「下载完能不能转写」是同一件事。
+ */
+export async function registerAsrEngineIfNeeded(
+  entry: NeuronCatalogEntry,
+): Promise<{ registered: boolean; error?: string }> {
+  if (!shouldRegisterAsrEngine(entry)) {
+    // ⚠️ 不注册的理由**要说清楚**（条目没带 asr 能力词／engine_impl）。
+    console.warn(
+      `[neuron] 不注册 ASR 引擎（条目没带可用的 asr 能力词／engine_impl）(${entry.id})`,
+    );
+    return { registered: false };
+  }
+  const engine = (entry.engine_impl ?? '').trim();
+  const modelId = entry.id.includes('/')
+    ? entry.id.substring(entry.id.indexOf('/') + 1)
+    : entry.id;
+  try {
+    await telencephalonClient.neuron.registerModel({
+      capability: 'asr',
+      modelId,
+      engine,
+      ...(entry.path ? { pathOrRepo: entry.path } : {}),
+    });
+    console.info(`[neuron] ASR 引擎已注册 (${entry.id}, engine=${engine})`);
+    return { registered: true };
+  } catch (e) {
+    // ⚠️ **说真话**：注册失败 ≠ 下载失败，但**不许当没事发生**。
+    const msg = e instanceof Error ? e.message : String(e);
+    console.warn(`[neuron] ASR 引擎注册失败 (${entry.id}, engine=${engine}): ${msg}`);
+    return { registered: false, error: msg };
+  }
+}
+
 /** 整个 neuron 目录段（目录条目 ＋ 在跑的下载任务）。 */
 export function NeuronCatalogSection() {
   const { t } = useTranslation();
@@ -169,12 +240,45 @@ export function NeuronCatalogSection() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [jobs, setJobs] = useState<NeuronPullJob[]>([]);
   const jobsRef = useRef<NeuronPullJob[]>([]);
+  // ⚠️ **目录条目的 ref** —— 任务完结那一刻要用它找「这条任务对应哪条目录」
+  // ⇒ ⇒ 而目录刷新是异步的 ⇒ ⇒ 不能靠闭包里的 state（那会拿到旧值）。
+  const entriesRef = useRef<NeuronCatalogEntry[] | null>(null);
+
+  // ⚠️ **已注册过的 job_id**（去重）—— 注册面是**写面** ⇒ ⇒ 同一个任务
+  // 重复注册就是重复写 ⇒ ⇒ 而且「注册成功」这一格会被反复触发。
+  const registeredJobsRef = useRef<Set<string>>(new Set());
 
   const refreshJobs = useCallback(async () => {
     try {
       const next = await telencephalonClient.neuron.pullJobs();
       setJobs(next);
       jobsRef.current = next;
+      // ⚠️ **下载成功 ⇒ ⇒ 自动注册那枚引擎** —— 「添加自持模型」这条出口
+      // 自己把注册接上（用户不用知道「注册」这一手）；真机读数：端脑的
+      // 注册面 ⇒ ⇒ `engine=candle|whisper` ⇒ ⇒ **200**（真进 neuron's
+      // ASR registry ⇒ ⇒ 转写错误从「没装引擎」前进到「引擎找不到权重」
+      // 那一层）。
+      //
+      // ⚠️ **只挑「这一拍刚跑完且成功」的任务** —— 失败／取消不注册
+      // （盘上没有的模型不该有引擎）。
+      // ⚠️ **去重按 job_id** —— 一个任务只注册一次。
+      const finished = next.filter(
+        (j) =>
+          j.status === 'completed' &&
+          !registeredJobsRef.current.has(j.job_id),
+      );
+      for (const j of finished) {
+        const entry = entryForPullJob(j, entriesRef.current ?? []);
+        // ⚠️⚠️ **目录还没加载 ⇒ ⇒ 不记这一条** —— 记了就**永久跳过**
+        // （下一拍目录到了、这一条却因为「已处理」被跳过）⇒ ⇒ 那枚
+        // 引擎**永远注册不上** ⇒ ⇒ 用户下载完了、转写还是不通
+        // ⇒ ⇒ **失败长得像成功**。
+        // ⚠️ **查不到条目 ⇒ ⇒ 同样不记**（不许拿猜出来的条目去注册）。
+        if (!entry) continue;
+        await registerAsrEngineIfNeeded(entry);
+        // ⚠️ **处理过了才记** ⇒ ⇒ 去重按 job_id（写门不许重复写）。
+        registeredJobsRef.current.add(j.job_id);
+      }
     } catch (e) {
       // 读不到任务列表不炸整个段（目录还在）—— 但**要出声**：
       // 静默吞掉＝「轮询坏了」没人知道（失败长得像成功）。
@@ -184,7 +288,9 @@ export function NeuronCatalogSection() {
 
   const refreshCatalog = useCallback(async () => {
     try {
-      setEntries(await telencephalonClient.neuron.catalog());
+      const next = await telencephalonClient.neuron.catalog();
+      setEntries(next);
+      entriesRef.current = next;
       setLoadError(null);
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : String(e));

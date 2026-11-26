@@ -1,0 +1,71 @@
+name: APK Voiceprint Surface
+
+# ⚠️ **它守的是什么** —— 2026-11-26 实测（iBLOC/shadow）：
+#   端脑运行时 `libencephalon.so` 的**编译档位**决定它带不带**声纹那条腿**
+#   （`mobile-memory` 档**经 `mobile-base`** 蕴含 `speaker-embedding` ⇒ ⇒ 才编）
+#   ⇒ ⇒ 而 `check-apk-surface.mjs` 是**一致性闸**（入口／JNI 符号／`DT_NEEDED`／
+#   「APK 里那份 ↔ `jniLibs` 那份逐字节相同」）⇒ ⇒ **两份都是旧的时它照样绿**
+#   ⇒ ⇒ 装到手机上，**声纹整个不存在**（端脑照常起来 ⇒ ⇒ **失败长得像成功**）。
+#
+# ⚠⚠️ **为什么不能用「`speaker-embedding`」当判据** —— 实测：
+#   旧 `.so`（**没有**声纹腿）里 `speaker-embedding` **命中 2 处**（那是档名／能力表
+#   里的字面量）⇒ ⇒ 新 `.so` 也命中 ⇒ ⇒ **两边都有 ⇒ ⇒ 它不是判别项**
+#   ⇒ ⇒ 真判别符是 `campplus.onnx`（neuron 的 `BUILTIN_MODEL_FILE` ⇒ ⇒ 那一档
+#   没编进包里时**那个字面量根本不在二进制里**）⇒ ⇒ 旧包实测 **0** 处。
+#   ⇒ ⇒ 这道闸**把那个假判据也一并扫出来并标注「不能当判据」**。
+#
+# ⚠⚠️ **为什么单独成文件**（与 apk-hippocampus.yml 同理）：
+#   ci.yml 是**共享文件**（并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ 接线面**零共享**。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk-voiceprint:
+    name: APK Voiceprint Surface
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # ⚠️ 判读落盘路径（**仓外**）—— 分母要覆盖**这一盏灯里所有**真跑的闸
+      # ⇒ ⇒ 落在仓根会污染被测面 ⇒ ⇒ 用 RUNNER_TEMP。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ **两步都要跑** —— 判据自检（证明这道闸**真的会红**）＋ 产物级校验。
+      - name: 声纹面（产物级）
+        run: |
+          set +e
+          node scripts/run-gate-once.mjs --strict scripts/check-apk-voiceprint.mjs
+          code=$?
+          set -e
+          # ⚠️ 退出码 2 =「判不了」（CI 上没有 APK 产物）
+          # ⇒ ⇒ **显式说判不了**，不许把 2 当绿（那是构造出来的零）。
+          if [ "$code" = "2" ]; then
+            echo "::warning::声纹那一格在 CI 上判不了（没有 APK 产物）—— 绝不当成绿"
+            exit 0
+          fi
+          exit "$code"
+
+      - name: 声纹面（自检）
+        run: node scripts/check-apk-voiceprint.mjs --self-test
+
+      # ⚠️ 收尾：把这一盏灯「绿得有多真」写出来 —— 带分母的读数
+      #    （真判 N ｜ 判不了 K ｜ 红 M）⇒ ⇒ 「判不了」不当红（它不是「有问题」）
+      #    ⇒ ⇒ 但也不当绿（它不是「没问题」）。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report

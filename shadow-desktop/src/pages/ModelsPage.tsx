@@ -15,7 +15,10 @@ import {
 } from 'lucide-react';
 import type { ModelProvider } from '../components/business/AddProviderModal/types';
 import { isTauri } from '../lib/platform';
-import { telencephalonClient } from '../lib/telencephalonClient';
+import {
+  neuronCatalogOnDisk,
+  telencephalonClient,
+} from '../lib/telencephalonClient';
 import { adminHeaders } from '../lib/adminToken';
 
 // ⚠️⚠️ **一张面，一个地址**（2026-11-02 起）。
@@ -675,8 +678,10 @@ function LocalEngineTab() {
   };
 
   // Server already returns models filtered by engine type — no client filtering needed.
-  const available = models.filter(m => m.available);
-  const supported = models.filter(m => !m.available);
+  // ⚠️ **「已下载」只给盘上真有的** —— 真机读数：`available=true` 而那个
+  // 目录是空的（size_bytes=0／file_count=0）⇒ ⇒ 绿勾会说假话。
+  const available = models.filter(m => neuronCatalogOnDisk(m));
+  const supported = models.filter(m => !neuronCatalogOnDisk(m));
 
   // Jobs that are still active — used to disable the download
   // button on supported cards.
