@@ -29,6 +29,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { OntologyFactsSection } from '../components/business/OntologyFactsSection';
+import { useIdentityStore } from '../stores/identityStore';
 import { Button } from '../components/ui/button';
 import { bytesToBase64 } from '../lib/audio';
 import {
@@ -149,7 +150,15 @@ function parseRelations(text: string): { column: string; name: string; targetCla
 export function OntologyPage() {
   const { t } = useTranslation();
 
-  const [tenant, setTenant] = useState('');
+  // ⚠️ **租户默认取「身份那个」**（用户自己的桶）—— 用户改了就用改的。
+  //
+  // ⚠️ 原来这一格是 `useState('')` ⇒ ⇒ 身份（`GET /shadow/v1/identity`）还没
+  // 解析完，**第一屏**就去要模板 ⇒ ⇒ 要不到 ⇒ ⇒ 屏上摆一条「本体面要一个租户」
+  // 的**红错** ⇒ ⇒ 那不是用户的错（2026-11-24 真浏览器级那一刀当场看见的）。
+  const [tenantOverride, setTenantOverride] = useState<string | null>(null);
+  const identityTenant = useIdentityStore((s) => s.tenantId);
+  const identityResolved = useIdentityStore((s) => s.resolved);
+  const tenant = (tenantOverride ?? identityTenant).trim();
   const [templateId, setTemplateId] = useState('');
   const [version, setVersion] = useState(1);
   const [classes, setClasses] = useState<ClassTemplate[]>([]);
@@ -191,9 +200,11 @@ export function OntologyPage() {
   };
 
   useEffect(() => {
+    // ⚠️ 身份还没定 ⇒ ⇒ **先不发请求**（发了也是错的桶 ⇒ ⇒ 还会摆一条假红错）。
+    if (!identityResolved) return;
     void refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenant]);
+  }, [tenant, identityResolved]);
 
   /** 把编辑态组装成线上的模板包（**空的块就不发** ⇒ ⇒ 服务端不会收到空数组噪音）。 */
   const buildPackage = useMemo((): TemplatePackage => {
@@ -466,7 +477,7 @@ export function OntologyPage() {
             <input
               className={inputClass}
               value={tenant}
-              onChange={(e) => setTenant(e.target.value)}
+              onChange={(e) => setTenantOverride(e.target.value)}
               placeholder="default"
             />
           </label>

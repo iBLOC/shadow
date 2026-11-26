@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'dart:async';
@@ -168,7 +169,14 @@ class ShadowApp extends ConsumerWidget {
         //
         // 主题色是**运行时可变**的槽位，所以每次重建都重新投影一遍。
         final brightness = Theme.of(context).brightness;
-        return ShadTheme(
+        // ⚠️ **状态栏图标的黑白挂在 App 根部** —— 没有 AppBar 的页面
+        // （对话页／记忆中心／能力页都是自绘标题行）此前**没有任何人替它们
+        // 说这句话** ⇒ ⇒ 图标停在启动主题留下的白色 ⇒ ⇒ 亮色页面上
+        // 时间／电量整条看不见（2026-11-26 真机走查）。
+        final statusBarStyle = GlassTheme.statusBarStyleFor(brightness);
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: statusBarStyle,
+          child: ShadTheme(
           data: ShadThemeData(
             colorScheme: ShadScheme.of(
               brightness: brightness,
@@ -198,6 +206,7 @@ class ShadowApp extends ConsumerWidget {
               ),
             ],
           ),
+        ),
         );
       },
     );

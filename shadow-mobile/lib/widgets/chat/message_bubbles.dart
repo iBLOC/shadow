@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../multimodal/multimodal.dart';
+import 'media_preview.dart';
 
 /// Voice message bubble
 class VoiceMessageBubble extends StatelessWidget {
@@ -112,39 +113,61 @@ class ImageMessageBubble extends StatelessWidget {
       onLongPress: onLongPress,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
-        child: fileExists
-            ? Image.file(
-                file,
-                width: 200,
-                height: 200,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return Container(
-                    width: 200,
-                    height: 200,
-                    color: Colors.grey[300],
-                    child: const Center(
-                      child: Icon(
-                        Icons.broken_image,
-                        color: Colors.grey,
-                        size: 48,
-                      ),
-                    ),
-                  );
-                },
-              )
-            : Container(
-                width: 200,
-                height: 200,
-                color: Colors.grey[300],
-                child: const Center(
-                  child: Icon(
-                    Icons.image_not_supported,
-                    color: Colors.grey,
-                    size: 48,
-                  ),
+        // ⚠️ **按图片自己的比例画**（2026-11-26 用户逐字：「聊天列表的
+        // 图片预览尺寸很奇怪应该直接适配图片尺寸」）⇒ ⇒ 原来这里写死
+        // `width: 200, height: 200, fit: BoxFit.cover` ⇒ ⇒ **方形裁切**
+        // ⇒ ⇒ 竖图被裁掉两头、横图被裁掉两边 ⇒ ⇒ 看不出那是什么图。
+        //
+        // ⇒ ⇒ 现在只给**上限**（最大 240×320）⇒ ⇒ `Image` 自己按原图
+        // 比例缩放（`BoxFit.contain` ＋ 约束按长宽比缩 ⇒ ⇒ 比例**一点
+        // 不变**）⇒ ⇒ 小图不小、大图不撑破。
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 240, maxHeight: 320),
+          child: fileExists
+              ? Image.file(
+                  file,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) {
+                    return const _MissingMediaBox(
+                      icon: Icons.broken_image,
+                    );
+                  },
+                )
+              : const _MissingMediaBox(icon: Icons.image_not_supported),
+        ),
+      ),
+    );
+  }
+}
+
+/// **取不到画面时的占位** —— 写明「没有」而不是画一张破图假装还在。
+class _MissingMediaBox extends StatelessWidget {
+  final IconData icon;
+  final String? label;
+
+  const _MissingMediaBox({required this.icon, this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 200,
+      height: 200,
+      color: Colors.grey[300],
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: Colors.grey, size: 48),
+            if (label != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  label!,
+                  style: TextStyle(fontSize: 12, color: Colors.grey[700]),
                 ),
               ),
+          ],
+        ),
       ),
     );
   }
@@ -206,38 +229,42 @@ class VideoMessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // ⚠️ **没有文件** ⇒ ⇒ 说清楚（不许画一个空封面假装有）。
+    final path = videoPath;
+    if (path == null || path.isEmpty) {
+      return const _MissingMediaBox(
+        icon: Icons.videocam,
+        label: 'Video (no file)',
+      );
+    }
 
+    // ⚠️ **首帧当封面**（2026-11-26 用户逐字：「视频使用首帧作为封面」）
+    // ⇒ ⇒ 原来这一格只有一块「Video」牌子 ⇒ ⇒ 用户根本不知道这段
+    // 视频讲的是什么 ⇒ ⇒ 「预览」等于没有预览。
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              // 就绪 ⇒ 一枚**播放**钮（告诉用户这块能点）；没文件 ⇒ 灰。
-              videoPath != null
-                  ? Icons.play_circle_outline
-                  : Icons.videocam,
-              color: AppColors.primary,
-              size: 40,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              videoPath != null ? 'Video' : 'Video (no file)',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: isDark ? Colors.white : Colors.black87,
+      child: Stack(
+        children: [
+          VideoPosterFrame(path: path, width: 180, height: 240),
+          // ⚠️ **播放键** —— 告诉用户这一块能点（全屏播放）。
+          Positioned.fill(
+            child: Center(
+              child: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.black.withValues(alpha: 0.45),
+                ),
+                child: const Icon(
+                  Icons.play_arrow,
+                  color: Colors.white,
+                  size: 26,
+                ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

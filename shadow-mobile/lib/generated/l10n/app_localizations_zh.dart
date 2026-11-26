@@ -244,6 +244,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String get messageActionUndo => '撤销';
 
   @override
+  String get chatStopGenerating => '停止生成';
+
+  @override
+  String get chatCancelling => '正在取消…';
+
+  @override
+  String get chatStopped => '已停止';
+
+  @override
+  String get chatStoppedHint => '这一轮是你按停的，半截回复留在这里；它仍然算在对话里（模型下一轮看得见）。';
+
+  @override
+  String get chatQueued => '排队中';
+
+  @override
+  String get chatSendNow => '立即发送';
+
+  @override
+  String get chatRemoveFromQueue => '从队列里移除';
+
+  @override
+  String get chatSendModeLabel => '这一轮在飞时，新消息';
+
+  @override
+  String get chatSendModeQueue => '排队';
+
+  @override
+  String get chatSendModeQueueHint => '新消息排队等这一轮跑完再发（不会丢消息）。';
+
+  @override
+  String get chatSendModeInterrupt => '打断';
+
+  @override
+  String get chatSendModeInterruptHint => '新消息立刻掐掉当前轮并马上发（当前轮仍算在对话里）。';
+
+  @override
   String get messageActionQuote => '引用';
 
   @override
@@ -515,8 +551,20 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String asrFailed(Object reason) {
-    return '语音没听清：$reason';
+    return '语音输入失败：$reason';
   }
+
+  @override
+  String get asrAddCloudProvider => '添加云供应商';
+
+  @override
+  String get asrDownloadLocalModel => '下载本地模型';
+
+  @override
+  String get asrPickVoiceModel => '指定语音识别模型';
+
+  @override
+  String get asrTierNotSet => '这台大脑的语音识别档还没指到任何模型 —— 先加供应商或下载本地模型，再回来指定它';
 
   @override
   String get ttsEngineAndroid => 'Android 内置';
@@ -1907,6 +1955,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsChatBackgroundClear => '清除';
 
   @override
+  String get settingsChatBackgroundFromChat => '从对话里选';
+
+  @override
   String settingsChatBackgroundFailed(String error) {
     return '设置背景失败：$error';
   }
@@ -2118,6 +2169,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get capabilityPhotos => '读取相册';
 
   @override
+  String get capabilityMediaGenerate => '生成图片/视频';
+
+  @override
   String get capabilityAuthAsk => '每次询问';
 
   @override
@@ -2151,7 +2205,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get capabilityUnsupportedPlatform => '当前平台不支持这个能力';
 
   @override
+  String get capabilityNoSystemPermission => '这一档没有系统权限';
+
+  @override
   String get capabilityMobileUse => '手机操作';
+
+  @override
+  String get capabilityRequestMediaGenerate => '要生成一张图片或一段视频（会消耗你的模型额度）';
+
+  @override
+  String capabilityArgMediaGenerate(String prompt) {
+    return '它想画的是：$prompt';
+  }
+
+  @override
+  String get capabilityArgMediaGenerateEmpty => '一张图片或一段视频（没给提示词）';
 
   @override
   String get capabilityRequestMobileUse => '要操作这台手机';
@@ -2690,13 +2758,47 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryFilterAll => '全部';
 
   @override
+  String get libraryFilterDocuments => '文档';
+
+  @override
   String get libraryFilterImages => '图片';
 
   @override
   String get libraryFilterVideos => '视频';
 
   @override
-  String get libraryEmpty => '还没有归档的产物。聊天里生成的图片和视频会自动归档到这里。';
+  String get libraryFilterReports => '报告';
+
+  @override
+  String get libraryEmpty => '这里还没有文件。聊天里生成的图片和视频会自动归档到这里；你传上来的文件也会列在这里。';
+
+  @override
+  String get libraryEmptyCategory => '这一类还是空的。';
+
+  @override
+  String get libraryKindArtifact => '产物';
+
+  @override
+  String get libraryKindFile => '文件';
+
+  @override
+  String get libraryOpenReport => '打开报告';
+
+  @override
+  String get libraryOpenDocument => '打开';
+
+  @override
+  String get libraryDownloadFile => '下载到本机';
+
+  @override
+  String libraryCannotPreview(String mime) {
+    return '这一份在 App 里看不了（$mime）——请下载到本机再打开。';
+  }
+
+  @override
+  String libraryReportLoadFailed(String reason) {
+    return '这一份读不出来：$reason';
+  }
 
   @override
   String libraryLoadFailed(String error) {
@@ -2902,4 +3004,133 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get brainStartupStart => '启动大脑';
+
+  @override
+  String get memoryManageTitle => '记忆管理';
+
+  @override
+  String get memoryManageReload => '重新读取';
+
+  @override
+  String memoryManageCounts(int hot, int cold) {
+    return '$hot 条热记忆（还没进向量空间）· $cold 条冷记忆';
+  }
+
+  @override
+  String get memoryManageHot => '热记忆';
+
+  @override
+  String get memoryManageCold => '冷记忆';
+
+  @override
+  String get memoryManageGraph => '图记忆';
+
+  @override
+  String get memoryManageDocuments => '文档';
+
+  @override
+  String get memoryManageHotHint => '刚写进来、还没进向量空间';
+
+  @override
+  String get memoryManageColdHint => '已进向量空间，能被按意思找';
+
+  @override
+  String get memoryManageGraphHint => '本体图谱：节点与关系';
+
+  @override
+  String get memoryManageDocumentsHint => '资料库：文件、正文与向量';
+
+  @override
+  String get memoryManageSearchHint => '按文件名、正文或意思找';
+
+  @override
+  String get memoryManageSearchByName => '按文件找';
+
+  @override
+  String get memoryManageSearchByContent => '按内容找';
+
+  @override
+  String get memoryManageSearchByMeaning => '按意思找';
+
+  @override
+  String get memoryManageSearchEmpty => '没有命中。';
+
+  @override
+  String get memoryManageNoDocuments => '这一档还没有文档。';
+
+  @override
+  String get memoryManageTextSourceCaller => '正文：调用方给的';
+
+  @override
+  String get memoryManageTextSourceBytes => '正文：文件本身就是文本';
+
+  @override
+  String get memoryManageTextSourceOcr => '正文：OCR 认出来的';
+
+  @override
+  String get memoryManageTextSourceVision => '正文：图像理解读出来的';
+
+  @override
+  String get memoryManageTextSourceNone => '正文：没有（只能按文件名找）';
+
+  @override
+  String get memoryManageTextSourceUnknown => '正文：没记来源';
+
+  @override
+  String get memoryManageVectorSourceModel => '向量：向量模型算的';
+
+  @override
+  String get memoryManageVectorSourceMultimodal => '向量：多模态向量模型算的';
+
+  @override
+  String get memoryManageVectorSourceHashBag => '向量：哈希兜底（这台机器上没有向量模型，按意思找没有语义）';
+
+  @override
+  String get memoryManageVectorSourceUnknown => '向量：没记来源';
+
+  @override
+  String get memoryManageHotEmpty => '热层现在没有条目 —— 刚写进来的那几条还没晋升到冷层。';
+
+  @override
+  String get memoryManageColdEmpty => '冷层现在没有条目。';
+
+  @override
+  String get memoryManagePickHint => '点上面任意一类，这里会列出它的明细。';
+
+  @override
+  String get commonOk => '确定';
+
+  @override
+  String get flowRunCompletedNoOutput => '这次运行跑完了，没有返回内容。';
+
+  @override
+  String hubCountActive(int count) {
+    return '$count 个可用';
+  }
+
+  @override
+  String hubCountServers(int count) {
+    return '$count 个服务';
+  }
+
+  @override
+  String hubCountFlows(int count) {
+    return '$count 条流程';
+  }
+
+  @override
+  String hubCountOnline(int count) {
+    return '$count 个在线';
+  }
+
+  @override
+  String hubCountDocs(int count) {
+    return '$count 份文档';
+  }
+
+  @override
+  String get hubModelsLocal => '本地模型';
+
+  @override
+  String get hubOntologySubtitle => '模板包 · 本体';
 }

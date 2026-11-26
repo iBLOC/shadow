@@ -116,6 +116,10 @@ final capabilitySystemPermissionProvider =
       if (capability == Capability.mobileUse) {
         return AccessibilityController.isEnabled;
       }
+      // ⚠️ **没有系统权限的能力**（生成媒体）⇒ ⇒ 系统层**恒为已授予**
+      // ⇒ ⇒ 设置页那行显示的是「这一档没有系统权限」而不是「未授予」
+      // ⇒ ⇒ 不给用户一个点不开的「去授权」入口。
+      if (!capability.requiresOsPermission) return true;
       const channel = DeviceDataChannel();
       return channel.hasOsPermission(capability.wire);
     });

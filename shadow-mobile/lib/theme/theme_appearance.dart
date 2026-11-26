@@ -34,11 +34,18 @@ class ThemeAppearance {
   /// 渲染端对「文件不在」要能退回默认，不许把聊天页画崩。
   final String? chatBackgroundPath;
 
+  /// 聊天页背景**视频**的落盘路径。null = 没有视频背景。
+  ///
+  /// ⚠️ **与 [chatBackgroundPath] 分槽** —— 静态图与视频是两种介质
+  /// ⇒ ⇒ 同一个字段装不下 ⇒ ⇒ 渲染端按「视频优先，图其次」取。
+  final String? chatBackgroundVideoPath;
+
   const ThemeAppearance({
     this.accentSeed = AppTokens.accentSeed,
     this.glassIntensity = 1.0,
     this.surfaceOverride,
     this.chatBackgroundPath,
+    this.chatBackgroundVideoPath,
   });
 
   ThemeAppearance copyWith({
@@ -48,6 +55,8 @@ class ThemeAppearance {
     bool clearSurfaceOverride = false,
     String? chatBackgroundPath,
     bool clearChatBackgroundPath = false,
+    String? chatBackgroundVideoPath,
+    bool clearChatBackgroundVideoPath = false,
   }) {
     return ThemeAppearance(
       accentSeed: accentSeed ?? this.accentSeed,
@@ -58,6 +67,9 @@ class ThemeAppearance {
       chatBackgroundPath: clearChatBackgroundPath
           ? null
           : (chatBackgroundPath ?? this.chatBackgroundPath),
+      chatBackgroundVideoPath: clearChatBackgroundVideoPath
+          ? null
+          : (chatBackgroundVideoPath ?? this.chatBackgroundVideoPath),
     );
   }
 
@@ -67,7 +79,8 @@ class ThemeAppearance {
     return other.accentSeed == accentSeed &&
         other.glassIntensity == glassIntensity &&
         other.surfaceOverride == surfaceOverride &&
-        other.chatBackgroundPath == chatBackgroundPath;
+        other.chatBackgroundPath == chatBackgroundPath &&
+        other.chatBackgroundVideoPath == chatBackgroundVideoPath;
   }
 
   @override
@@ -76,5 +89,6 @@ class ThemeAppearance {
     glassIntensity,
     surfaceOverride,
     chatBackgroundPath,
+    chatBackgroundVideoPath,
   );
 }

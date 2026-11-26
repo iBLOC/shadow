@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../client_tools/client_tool_registry.dart';
+import '../asr/asr_readiness.dart';
 import '../capabilities/capability_declaration.dart';
 import '../../utils/conversation_title.dart';
 
@@ -1209,6 +1210,29 @@ class TelencephalonClient {
     return Conversation.fromJson(json);
   }
 
+  /// **停止正在跑的那一轮** —— `POST /shadow/v1/conversations/{id}/ag-ui:cancel`。
+  ///
+  /// ⚠️ **为什么必须有这一跳**：端脑这一侧**原本没有「取消」这个动作**
+  /// ⇒ ⇒ 客户端能做的只是「断开 SSE」⇒ ⇒ 服务端**不知道**用户按了停止
+  /// ⇒ ⇒ 那次推理照跑、结果被丢弃 ⇒ ⇒ 「停止」在用户那边像是停了、
+  /// 在服务端却**没停**。
+  ///
+  /// ⇒ ⇒ 这一跳让端脑**真的取消**那一轮（**在飞的那次 LLM 请求被 drop**）
+  /// ⇒ ⇒ 并且**把被取消的那一轮落库** ⇒ ⇒ **模型下一轮看得见用户问过什么**
+  /// ⇒ ⇒ 「打断」才真是插话，而不是换题。
+  ///
+  /// ⚠️ **端脑这一面没有信封** ⇒ ⇒ 答的是**裸体** ⇒ ⇒ 不许去读
+  /// `success`／`data` 那一套。
+  ///
+  /// ⚠️ **「没有在跑的轮」不是错** ⇒ ⇒ 端脑答 `cancelled: false` ⇒ ⇒
+  /// 客户端**不要**把它当故障弹红框（「我按了停止，它说没有在跑」不是错）。
+  Future<Map<String, dynamic>> cancelAguiTurn(String conversationId) {
+    return _post(
+      '/shadow/v1/conversations/${Uri.encodeComponent(conversationId)}/ag-ui:cancel',
+      <String, dynamic>{},
+    );
+  }
+
   /// 列出会话。
   ///
   /// ⚠️ **默认只列未归档的** —— 归档是软标记，默认列表里不该再看见它
@@ -1801,6 +1825,57 @@ class TelencephalonClient {
     return await _get('/api/telencephalon/lobes/capability-catalog');
   }
 
+  /// **读「这台大脑的 asr 档现在指向谁」** —— 一层封装（端脑的
+  /// `provider_for_model` 那套分流）。
+  ///
+  /// ⚠️ **读两处** —— 缺一格就会判错：
+  /// ① **大脑面** `/model/defaults` ⇒ asr 档当前指着的 id
+  ///    （默认模型的唯一真源在大脑面 —— 端脑面那条 capability-defaults
+  ///    **已下线** ⇒ ⇒ 打它会 404）；
+  /// ② **端脑面** `/models/providers` ⇒ 哪些 id 属于**云供应商**
+  ///    （`provider_type !== 'neuron'`）⇒ ⇒ 云腿只会命中这些
+  ///    （端脑的 `provider_for_model` 只在云供应商里找 —— 内置条目不在
+  ///    存储里 ⇒ ⇒ 天然不会命中）；
+  /// ③ **读不到就回落** —— 任一格读失败 ⇒ ⇒ 返回 `null` ⇒ ⇒ 调用方
+  ///    走「本地模型」那个出口（那一格**永远存在**）⇒ ⇒ 不许因此说
+  ///    「云腿不可用」。
+  ///
+  /// ⚠️ 与桌面端 `readAsrReadiness` **逐字同源**。
+  Future<({String tierModelId, List<String> cloudModelIds})?> readAsrReadiness() async {
+    try {
+      final raw = await getBrainModelDefaults();
+      final providers = await listProviders();
+      // ⚠️ **大脑面那份的形状** —— `defaults` 是**一张表**（能力词 → id）。
+      final table = raw['defaults'];
+      final tierModelId =
+          (table is Map ? (table[asrCapability] as String? ?? '') : '').trim();
+      // ⚠️ **云 id 的口径 = 端脑那套分流**（`provider_for_model` 只在云
+      // 供应商里找）⇒ ⇒ 内置 neuron 目录的本地 id 不算云。
+      // ⚠️ **内置条目的判据有两层** —— 端脑的 `provider_for_model` 只在
+      // **存储里**找（内置条目压根不在存储里）⇒ ⇒ 天然不会命中 ⇒ ⇒
+      // 客户端用同一个口径：
+      // ① `provider_type == 'neuron'`（**老脑也有这一列**）—— 主判据；
+      // ② `builtin == true`（**新脑才自报**）—— 兜底。
+      // ⚠️⚠️ **不许只看 `builtin`** —— 老脑**没有**这个字段 ⇒ ⇒ 它默认
+      // false ⇒ ⇒ 内置目录的本地 id（`whisper-base` 那一套）会被**误判成
+      // 云** ⇒ ⇒ 云腿「已接上」⇒ ⇒ 出口指向供应商页 ⇒ ⇒ 那一格（指档）
+      // 永远不给 ⇒ ⇒ **半出口**又回来了。
+      final cloudModelIds = <String>[];
+      for (final p in providers) {
+        final isBuiltin = p.builtin || p.providerType == 'neuron';
+        if (isBuiltin) continue;
+        for (final m in p.models) {
+          final id = m.id.trim();
+          if (id.isNotEmpty) cloudModelIds.add(id);
+        }
+      }
+      return (tierModelId: tierModelId, cloudModelIds: cloudModelIds);
+    } catch (_) {
+      // ⚠️ **判不了 ≠ 没有** —— 读不到就说读不到（返回 null）⇒ ⇒ 调用方
+      // 回落本地出口 ⇒ ⇒ 绝不许在这里编一个「云腿不可用」。
+      return null;
+    }
+  }
   /// **读大脑面那份默认模型配置**（2026-11-20）—— 全局分档默认 ＋ 逐叶区
   /// 自定义。
   ///
@@ -2217,6 +2292,44 @@ class TelencephalonClient {
     }
   }
 
+  /// **注册一枚能力模型**（端脑的注册面
+  /// `POST /api/telencephalon/neuron/admin/model`）—— **写门** ⇒ ⇒ 带
+  /// admin 钥匙（`_headers` 已经带上了）。
+  ///
+  /// ⚠️ **字段名是 camelCase**（端脑的 `ModelRegistration` 是
+  /// `#[serde(rename_all = "camelCase")]`）⇒ ⇒ snake_case 会被 serde
+  /// 挡在 **400「missing field modelId」** ⇒ ⇒ **那一格会探不成**
+  /// （尺子没对着被测物）。
+  ///
+  /// ⚠️ **引擎名不许猜**：目录条目自带 `engine_impl`（大脑自报的真
+  /// AsrImpl 名）⇒ ⇒ 真机读数：`candle`／`whisper` ⇒ ⇒ **200**；
+  /// `sherpa`／`tract` 那一族在这个 build 里没编进去 ⇒ ⇒ 端脑回
+  /// **500「Invalid ASR engine: unknown AsrImpl: X」** ⇒ ⇒ **失败要
+  /// 带出去**（不许换个引擎名糊过去）。
+  Future<void> neuronRegisterModel({
+    required String capability,
+    required String modelId,
+    required String engine,
+    String? pathOrRepo,
+  }) async {
+    final r = await _http.post(
+      await _u('/api/telencephalon/neuron/admin/model'),
+      headers: _headers(jsonBody: true),
+      body: jsonEncode(<String, dynamic>{
+        'capability': capability,
+        'modelId': modelId,
+        'engine': engine,
+        if (pathOrRepo != null && pathOrRepo.isNotEmpty)
+          'pathOrRepo': pathOrRepo,
+      }),
+    );
+    if (r.statusCode != 200 && r.statusCode != 201) {
+      throw TelencephalonException(
+        'POST /api/telencephalon/neuron/admin/model → ${r.statusCode}: ${r.body}',
+      );
+    }
+  }
+
   // =========================================================================
   // 图片生成面（`image_gen` 档的门面 —— admin 门）
   // =========================================================================
@@ -2461,6 +2574,17 @@ class RegisteredProvider {
   /// 说清这份不是实时拉的**。
   final String? modelsSource;
   ///
+  /// **供应商类型**（`neuron` / `openai_compatible` / `openai` …）。
+  ///
+  /// ⚠️ **为什么要有这一列** —— 「这一枚模型是云的还是本地的」这个判据
+  /// **要靠它**（端脑的 `provider_for_model` 只在**云供应商**里找 ⇒ ⇒
+  /// 内置条目（`provider_type == 'neuron'`）天然不会命中 ⇒ ⇒ 客户端
+  /// 必须用**同一个口径**判 ⇒ ⇒ 不许自己另造一套）。
+  ///
+  /// ⚠️ **老脑也有这一列** ⇒ ⇒ 它是**主判据**（`builtin` 只是新脑才自报
+  /// 的兜底）⇒ ⇒ 只看 `builtin` ⇒ ⇒ 老脑上会把本地 id 误判成云。
+  final String providerType;
+
   /// **内置供应商**（neuron）—— 大脑自带的那个**本地模型**供应商。
   ///
   /// ⚠️ 它在注册表里**只读**（读视图里合成，不在存储里）⇒ ⇒ 界面据此不给
@@ -2481,6 +2605,7 @@ class RegisteredProvider {
     this.lastRefreshedAt,
     this.modelsSource,
     this.builtin = false,
+    this.providerType = '',
   });
 
   factory RegisteredProvider.fromJson(Map<String, dynamic> json) {
@@ -2508,6 +2633,9 @@ class RegisteredProvider {
       // ⚠️ 大脑那边的内置条目会自报家门（`builtin: true`）⇒ ⇒ 老数据没这个
       // 字段时按「不是内置」处理（**不**把普通供应商误判成内置）。
       builtin: json['builtin'] as bool? ?? false,
+      // ⚠️ **原样存**（归一化留给判据那一层做）⇒ ⇒ 客户端看到的与
+      // 大脑说的逐字一致。
+      providerType: providerType,
     );
   }
 
@@ -2666,9 +2794,16 @@ class NeuronCatalogEntry {
   final bool available;
   final int? sizeBytes;
 
+  /// 盘上**几个文件**（大脑自报）—— 用来判「available 是不是在说假话」。
+  final int? fileCount;
+
   /// 默认仓库（`modelscope:owner/repo` / `huggingface:owner/repo`）
   /// —— **直接当 pull 的 reference**。
   final String? defaultRepo;
+
+  /// **落点**（大脑自报：这条模型下载后会落在哪个目录）—— 注册时
+  /// **原样递给端脑**（`pathOrRepo`）⇒ ⇒ 运行时才知道去哪儿找权重。
+  final String? path;
 
   /// 引擎档（candle / mistralrs / litert / …）—— 同一个模型在不同
   /// 引擎下**要下载的文件不一样**，行上把它亮出来，用户挑的才是
@@ -2707,7 +2842,9 @@ class NeuronCatalogEntry {
     required this.engine,
     required this.available,
     this.sizeBytes,
+    this.fileCount,
     this.defaultRepo,
+    this.path,
     this.engineImpl = '',
     this.recommended = true,
     this.source = '',
@@ -2722,7 +2859,9 @@ class NeuronCatalogEntry {
         engine: json['engine'] as String? ?? '',
         available: json['available'] as bool? ?? false,
         sizeBytes: json['size_bytes'] as int?,
+        fileCount: json['file_count'] as int?,
         defaultRepo: json['default_repo'] as String?,
+        path: json['path'] as String?,
         engineImpl: json['engine_impl'] as String? ?? '',
         recommended: json['recommended'] as bool? ?? true,
         source: json['source'] as String? ?? '',
@@ -2739,11 +2878,35 @@ class NeuronCatalogEntry {
         inputModalitiesSource: json['input_modalities_source'] as String?,
       );
 
+  /// **盘上真有吗** —— 界面据此说「已下载」。
+  ///
+  /// ⚠️ **真机读数（2026-11-25）**：`available=true` **不等于**盘上有
+  /// 权重 —— 那台脑上 `available=true` 而 `size_bytes=0`／
+  /// `file_count=0` ⇒ ⇒ 那个目录**是空的** ⇒ ⇒ 拿 `available` 说
+  /// 「已下载」＝**说假话** ⇒ ⇒ 用户点完「下载」看到一枚绿勾，却什么
+  /// 也没拿到。
+  ///
+  /// ⚠️ **只在大脑**明确**说「零字节 ＋ 零文件」时才降级**；字段没填
+  /// （null）⇒ ⇒ 保留旧口径 ⇒ ⇒ 不许在别的设备上把真的说成没有。
+  bool get isOnDisk => available && !(sizeBytes == 0 && fileCount == 0);
+
   /// pull 端点要的 id —— **去掉 engine 前缀**（`asr/x` → `x`；
   /// `llm/a/b` → `a/b`，按**第一个**斜杠拆）。
   String get modelId =>
       id.contains('/') ? id.substring(id.indexOf('/') + 1) : id;
 }
+
+/// **该注册吗** —— 下载完的条目要不要自动注册成 ASR 引擎。
+///
+/// ⚠️ **只有带 asr 能力词、且带 engine_impl 的条目**才注册（注册面是
+/// **写门** ⇒ ⇒ 不许乱发）。
+///
+/// ⚠️ **引擎名不猜**：用目录条目自带的 `engine_impl`（大脑自报的真
+/// AsrImpl 名）⇒ ⇒ 真机读数：`candle`／`whisper` ⇒ ⇒ **200**；
+/// `sherpa`／`tract` 那一族在这个 build 里没编进去 ⇒ ⇒ 端脑回
+/// **500「Invalid ASR engine」** ⇒ ⇒ **失败要带出去**。
+bool shouldRegisterAsrEngine(NeuronCatalogEntry entry) =>
+    entry.capabilities.contains('asr') && entry.engineImpl.isNotEmpty;
 
 /// 一个下载任务（`GET /v1/models/pull` 的 `data[]` 元素）。
 class NeuronPullJob {

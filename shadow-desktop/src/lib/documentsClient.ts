@@ -33,9 +33,12 @@
  *    回的是文件内容（带 `Content-Type`），不是 JSON ⇒ ⇒ 必须走
  *    `arrayBuffer()`。
  * 3. **搜索是 POST** —— `POST /api/documents/search`（没有 GET 那一条）。
- * 4. **两个通道分开回** —— `DocumentSearchResults` 是 `{keyword, vector}`
- *    **两个数组**，不是融合后的一个列表 ⇒ ⇒ 两边的分数**不可比**
- *    （BM25 vs 余弦相似度）⇒ ⇒ 界面不许把它们排成一张表。
+ * 4. **三个通道分开回** —— `DocumentSearchResults` 是
+ *    `{keyword, content, vector}` **三个数组**，不是融合后的一个列表
+ *    ⇒ ⇒ 三边的分数**互不可比**（两套 BM25 词表 ＋ 余弦相似度）
+ *    ⇒ ⇒ 界面不许把它们排成一张表。
+ *    ⚠️ 2026-11-24：`content` 是**正文列**（中文正文可搜到），
+ *    `keyword` 是**名字列**（两个 BM25 分属两套词表）。
  * 5. **删除回包是 snake_case** —— `DeleteDocumentResponse` **没有**
  *    `rename_all = "camelCase"` ⇒ ⇒ 回的是 `bytes_deleted` / `bytes_error`
  *    （而请求侧的结构体是 camelCase）⇒ ⇒ 一半 camelCase 一半 snake_case
@@ -78,9 +81,19 @@ interface WireHit {
   channel: string;
 }
 
-/** `DocumentSearchResults` —— 两个通道分开。 */
+/**
+ * `DocumentSearchResults` —— **三个**通道分开。
+ *
+ * ⚠️ 2026-11-24：文档面有**两个关键词通道** ——
+ * `keyword` 走 **name** 列（「按文件找」），
+ * `content` 走 **text** 列（「按内容找」），
+ * 外加 `vector` 走向量。
+ * ⇒ ⇒ 三个数组，**两两分数都不可比**（BM25 两套词表 ＋ 余弦）
+ * ⇒ ⇒ 界面不许把它们排成一张表。
+ */
 interface WireSearchResults {
   keyword: WireHit[];
+  content: WireHit[];
   vector: WireHit[];
 }
 
@@ -129,13 +142,22 @@ export interface ResourceDocument {
 export interface ResourceSearchHit {
   document: ResourceDocument;
   score: number;
-  /** `keyword` | `vector` —— **两个通道的分数不可比**。 */
+  /** `keyword` | `content` | `vector` —— **三个通道的分数互不可比**。 */
   channel: string;
 }
 
-/** 搜索的结果 —— 两个通道分开，不融合。 */
+/**
+ * 搜索的结果 —— **三个**通道分开，不融合。
+ *
+ * ⚠️ `keyword`（名字列 BM25）／`content`（正文列 BM25）／`vector`（余弦）
+ * ⇒ ⇒ **三者的分数互不可比** ⇒ ⇒ 界面分三段画，不排成一张表。
+ */
 export interface ResourceSearchResults {
+  /** 「按文件找」—— 名字列的 BM25。 */
   keyword: ResourceSearchHit[];
+  /** 「按内容找」—— 正文列的 BM25（与 `keyword` **不可比**）。 */
+  content: ResourceSearchHit[];
+  /** 「按意思找」—— 向量余弦。 */
   vector: ResourceSearchHit[];
 }
 
@@ -347,6 +369,7 @@ export class DocumentsClient {
       }));
     return {
       keyword: map(raw.keyword),
+      content: map(raw.content),
       vector: map(raw.vector),
     };
   }

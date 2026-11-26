@@ -28,6 +28,8 @@ String capabilityLabel(AppLocalizations l10n, Capability capability) {
       return l10n.capabilityNotificationsRead;
     case Capability.mobileUse:
       return l10n.capabilityMobileUse;
+    case Capability.mediaGenerate:
+      return l10n.capabilityMediaGenerate;
   }
 }
 
@@ -59,6 +61,8 @@ String capabilityRequestText(
       return l10n.capabilityRequestPhotos;
     case Capability.notificationsRead:
       return l10n.capabilityRequestNotificationsRead;
+    case Capability.mediaGenerate:
+      return l10n.capabilityRequestMediaGenerate;
     case Capability.mobileUse:
       switch (toolName) {
         case 'mobile_read_screen':
@@ -149,6 +153,11 @@ String capabilityArgsSummary(
       return l10n.capabilityArgRecentPhotos(_limitOf(args, 30));
     case Capability.notificationsRead:
       return l10n.capabilityArgRecentNotifications(_limitOf(args, 30));
+    case Capability.mediaGenerate:
+      // ⚠️ **提示词就是「模型想画什么」** ⇒ ⇒ 用户点头前要看得懂这一句。
+      final prompt = _argOf(args, 'prompt');
+      if (prompt.isEmpty) return l10n.capabilityArgMediaGenerateEmpty;
+      return l10n.capabilityArgMediaGenerate(prompt);
     case Capability.mobileUse:
       switch (toolName) {
         case 'mobile_tap':

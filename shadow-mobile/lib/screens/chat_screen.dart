@@ -15,6 +15,7 @@ import '../providers/conversation_mode_provider.dart';
 import '../providers/theme_provider.dart';
 import '../widgets/continue_on_desktop_dialog.dart';
 import '../widgets/chat/local_chat_view.dart';
+import '../widgets/chat/media_preview.dart';
 import '../widgets/chat/in_app_camera_overlay.dart';
 import '../services/in_app_camera_service.dart';
 import '../widgets/chat/mode_switcher.dart';
@@ -116,6 +117,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     // 聊天背景图 —— 设置里选的图；null = 用默认渐变底。
     final bgPath = ref.watch(themeAppearanceProvider).chatBackgroundPath;
+    // ⚠️ **视频背景** —— 对话里刚生成的那段视频可以直接当背景
+    // （2026-11-26 用户逐字：「聊天记录的上下文刚生成的图片或者视频都可以
+    // 作为聊天背景」）⇒ ⇒ 背景不止是「一张图」。
+    final bgVideoPath =
+        ref.watch(themeAppearanceProvider).chatBackgroundVideoPath;
 
     ref.listen(chatProvider, (previous, next) {
       if (previous?.messages.length != next.messages.length) {
@@ -224,7 +230,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       // 「图没了」自然落回默认渐变，不许把聊天页画崩。
       body: Stack(
         children: [
-          if (bgPath != null) ...[
+          // ⚠️ **视频背景优先** —— 两个槽位互斥（换图时清视频）⇒ ⇒
+          // 这里再判一次只是兜底（老配置里可能两个都有）。
+          if (bgVideoPath != null) ...[
+            Positioned.fill(
+              child: ChatVideoBackground(path: bgVideoPath),
+            ),
+            Positioned.fill(
+              child: ColoredBox(
+                color:
+                    (isDark
+                            ? AppColors.darkBackground
+                            : AppColors.lightBackground)
+                        .withValues(alpha: 0.72),
+              ),
+            ),
+          ] else if (bgPath != null) ...[
             Positioned.fill(
               child: Image.file(
                 File(bgPath),

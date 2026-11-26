@@ -36,6 +36,7 @@ import {
   type OntologySchemaView,
   type OntologyTriple,
 } from '../../lib/ontologyClient';
+import { useIdentityStore } from '../../stores/identityStore';
 
 /**
  * 三元组对象端的**人话**（tagged union ⇒ ⇒ 必须**按 kind 分派**再取字段
@@ -62,7 +63,16 @@ export function OntologyFactsSection() {
   const [facts, setFacts] = useState<Facts | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // ⚠️ **租户是异步到的** —— 身份（`GET /shadow/v1/identity`）解析完才知道
+  // 落在哪个桶 ⇒ ⇒ 面板必须**等它**，而且**它到了要重取**（原来不等 ⇒ ⇒ 一次
+  // 假失败就永久停在「读不到」⇒ ⇒ 桌面端的「内置」那一栏从来没有成立过）。
+  const identityResolved = useIdentityStore((s) => s.resolved);
+  const identityTenant = useIdentityStore((s) => s.tenantId);
+
   useEffect(() => {
+    // ⚠️ **租户还没定 ⇒ ⇒ 先不发请求** —— 发了也是「本体面要一个租户」那种
+    // **假失败** ⇒ ⇒ 等身份解析完再取。
+    if (!identityResolved || !identityTenant.trim()) return;
     let alive = true;
     (async () => {
       try {
@@ -73,6 +83,9 @@ export function OntologyFactsSection() {
           ontologyClient.listTriples(),
         ]);
         if (!alive) return;
+        // ⚠️ 成功时**顺手把旧的错误抹掉** —— 否则上一轮的错误一直挂在最前
+        // 面 ⇒ ⇒ 新的读数明明到了，屏上还是「读不到」。
+        setError(null);
         setFacts({ schema, triples });
       } catch (e) {
         if (!alive) return;
@@ -82,7 +95,7 @@ export function OntologyFactsSection() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [identityResolved, identityTenant]);
 
   if (error) {
     return (

@@ -108,10 +108,15 @@ class AguiDriver {
   });
 
   /// 跑一轮（工具闭环在里面）⇒ ⇒ 逐个事件吐出来。
+  ///
+  /// ⚠️ **`cancel`＝中止器** ⇒ ⇒ 取消它 ⇒ ⇒ **这一发真的断了**
+  /// ⇒ ⇒ （透传给最里层那个 HTTP 响应体的订阅 ⇒ ⇒ 见
+  /// [`AguiCancelToken`] 那段「为什么需要它」）。
   Stream<AguiDriverEvent> streamTurn(
     String conversationId,
-    AguiRunRequest req,
-  ) async* {
+    AguiRunRequest req, {
+    AguiCancelToken? cancel,
+  }) async* {
     // 每一轮**重发全量** messages[]（AG-UI 的哲学）⇒ ⇒ 用副本，别动调用方的数组。
     //
     // ⚠️ **请求面要整份带上**（tools／threadId／runId）⇒ ⇒ 只发 messages
@@ -136,8 +141,11 @@ class AguiDriver {
         tools: req.tools,
       );
 
-      await for (final AguiEvent ev
-          in client.streamTurn(conversationId, request.toJson())) {
+      await for (final AguiEvent ev in client.streamTurn(
+        conversationId,
+        request.toJson(),
+        cancel: cancel,
+      )) {
         state = reduceAguiEvent(state, ev);
         if (!ev.isKnown) continue;
         switch (ev.type) {

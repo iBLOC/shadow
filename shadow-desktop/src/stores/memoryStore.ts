@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Memory, SearchResult } from '../types';
 import { hippocampusClient } from '../lib/hippocampusClient';
+import { ontologyClient } from '../lib/ontologyClient';
 
 /** 新增记忆时调用方能给的东西（其余字段由服务端生成）。 */
 export interface NewMemoryInput {
@@ -186,6 +187,12 @@ export const useMemoryStore = create<MemoryState>()(
       // 个桶）；这里保留成公开 API，是为了「换一副灵魂」这件事仍可表达。
       setPersona: (personaId) => {
         hippocampusClient.setTenantId(personaId);
+        // ⚠️ **本体面那本客户端也得拿到同一个租户**（2026-11-24 真浏览器级那一刀
+        // 逮到的）：原来**只**喂了记忆面那一本 ⇒ ⇒ 本体面永远拿不到租户 ⇒ ⇒
+        // `ontologyClient.tenant()` 当场抛「本体面要一个租户」⇒ ⇒ 桌面端的
+        // 「内置」那一栏**从来没有成立过**（判据级全绿，是因为把 `currentTenant`
+        // 与客户端都 mock 了）⇒ ⇒ 两条写入路径必须是**同一个**。
+        ontologyClient.setTenantId(personaId);
         set({ personaId });
       },
 

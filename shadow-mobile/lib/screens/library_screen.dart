@@ -12,6 +12,7 @@ import '../theme/app_colors.dart';
 import '../widgets/chat/image_action_sheet.dart';
 import '../widgets/chat/media_preview.dart';
 import '../widgets/glass_app_bar.dart';
+import '../widgets/library/report_viewer_screen.dart';
 
 /// **资料库** —— 生成的产物（图片／视频）归档的那一页。
 ///
@@ -35,12 +36,38 @@ class LibraryScreen extends ConsumerStatefulWidget {
   ConsumerState<LibraryScreen> createState() => _LibraryScreenState();
 }
 
-enum _LibraryFilter { all, images, videos }
+/// **资料库的四档** —— 文档 / 图片 / 视频 / 报告。
+///
+/// ⚠️ **互斥且穷尽** —— 一行**只**落一档 ⇒ ⇒ 四档条数加起来
+/// **等于**总数。「报告」不许同时算进「文档」。
+enum LibraryCategory { all, documents, images, videos, reports }
+
+/// **把一份列表分进四档**（纯函数 ⇒ ⇒ 判据能直接测）。
+///
+/// ⚠️ **一个地方只有这一份** —— 屏上的分档与判据同源
+/// ⇒ ⇒ 不会「界面跟判据走了」。
+List<LibraryDocument> bucketByCategory(
+  List<LibraryDocument> docs,
+  LibraryCategory category,
+) {
+  switch (category) {
+    case LibraryCategory.all:
+      return docs;
+    case LibraryCategory.documents:
+      return docs.where((d) => d.isDocument).toList();
+    case LibraryCategory.images:
+      return docs.where((d) => d.isImage).toList();
+    case LibraryCategory.videos:
+      return docs.where((d) => d.isVideo).toList();
+    case LibraryCategory.reports:
+      return docs.where((d) => d.isReport).toList();
+  }
+}
 
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   List<LibraryDocument>? _items;
   String? _error;
-  _LibraryFilter _filter = _LibraryFilter.all;
+  LibraryCategory _category = LibraryCategory.all;
   /// 缩略图字节缓存（一次会话内不重复下载同一张图）。
   final Map<String, Uint8List> _thumbCache = <String, Uint8List>{};
 
@@ -55,9 +82,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       final docs = await ref.read(documentsClientProvider).list(limit: 200);
       if (!mounted) return;
       setState(() {
-        // ⚠️ 只收**产物**那一档 —— 用户自己传的资源（资源管理那一面）
-        // 不该混进资料库（`kind` 是上传时写死的 `artifact`）。
-        _items = docs.where((d) => d.kind == 'artifact').toList();
+        // ⚠️ **列的是**「文件与产物**」全部**（不只是产物）。
+        //
+        // 为什么改了：分档是**文档 / 图片 / 视频 / 报告**⇒ ⇒ 这是**文件**的
+        // 分类，不是「产物」的分类 ⇒ ⇒ 而手机上**没有「资源管理」那一面**
+        // （桌面端才有）⇒ ⇒ 若只收产物，**用户传上来的报告永远看不到**
+        // ⇒ ⇒ 那个分档会永远是空的 ⇒ ⇒ 一个永远空的分档就是假功能。
+        //
+        // 且每行都带着**自己的 kind**（产物 / 文件）⇒ ⇒ 两者不会在屏上混成一个。
+        _items = docs;
         _error = null;
       });
     } catch (e) {
@@ -69,14 +102,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     }
   }
 
-  List<LibraryDocument> get _filtered {
-    final items = _items ?? const <LibraryDocument>[];
-    return switch (_filter) {
-      _LibraryFilter.all => items,
-      _LibraryFilter.images => items.where((d) => d.isImage).toList(),
-      _LibraryFilter.videos => items.where((d) => d.isVideo).toList(),
-    };
-  }
+  List<LibraryDocument> get _filtered =>
+      bucketByCategory(_items ?? const <LibraryDocument>[], _category);
 
   @override
   Widget build(BuildContext context) {
@@ -85,6 +112,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final scheme = Theme.of(context).colorScheme;
     final images = _filtered.where((d) => d.isImage).toList();
     final videos = _filtered.where((d) => d.isVideo).toList();
+    final docs = _filtered.where((d) => d.isDocument).toList();
+    final reports = _filtered.where((d) => d.isReport).toList();
 
     return Scaffold(
       appBar: GlassAppBar(
@@ -102,15 +131,22 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: Row(
+                // ⚠️ **Wrap 不是 Row** —— 五个 chip 在窄屏上**必须能换行**
+                // ⇒ ⇒ 否则最右那个（报告）被挤出屏外 ⇒ ⇒ 那一类点不到。
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
                   children: [
-                    _filterChip(l10n, _LibraryFilter.all, l10n.libraryFilterAll),
-                    const SizedBox(width: 8),
-                    _filterChip(
-                        l10n, _LibraryFilter.images, l10n.libraryFilterImages),
-                    const SizedBox(width: 8),
-                    _filterChip(
-                        l10n, _LibraryFilter.videos, l10n.libraryFilterVideos),
+                    _categoryChip(
+                        l10n, LibraryCategory.all, l10n.libraryFilterAll),
+                    _categoryChip(l10n, LibraryCategory.documents,
+                        l10n.libraryFilterDocuments),
+                    _categoryChip(
+                        l10n, LibraryCategory.images, l10n.libraryFilterImages),
+                    _categoryChip(
+                        l10n, LibraryCategory.videos, l10n.libraryFilterVideos),
+                    _categoryChip(l10n, LibraryCategory.reports,
+                        l10n.libraryFilterReports),
                   ],
                 ),
               ),
@@ -121,12 +157,39 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         ? const Center(child: CircularProgressIndicator())
                         : _items!.isEmpty
                             ? _emptyState(context, l10n, scheme)
-                            : RefreshIndicator(
+                            : _filtered.isEmpty
+                                // ⚠️ **「这一类空」与「整个库空」不是一件事**
+                                // ⇒ ⇒ 切到「报告」一档、而库里还有图片 ⇒ ⇒ 那是
+                                // 「这一类还是空的」，不是「你的文件都没了」。
+                                ? _categoryEmptyState(context, l10n, scheme)
+                                : RefreshIndicator(
                                 onRefresh: _reload,
                                 child: CustomScrollView(
                                   physics:
                                       const AlwaysScrollableScrollPhysics(),
                                   slivers: [
+                                    if (reports.isNotEmpty)
+                                      SliverPadding(
+                                        padding:
+                                            const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                                        sliver: SliverList.builder(
+                                          itemCount: reports.length,
+                                          itemBuilder: (context, i) => _fileTile(
+                                              context, l10n, scheme, reports[i],
+                                              isReport: true),
+                                        ),
+                                      ),
+                                    if (docs.isNotEmpty)
+                                      SliverPadding(
+                                        padding:
+                                            const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                                        sliver: SliverList.builder(
+                                          itemCount: docs.length,
+                                          itemBuilder: (context, i) => _fileTile(
+                                              context, l10n, scheme, docs[i],
+                                              isReport: false),
+                                        ),
+                                      ),
                                     if (videos.isNotEmpty)
                                       SliverPadding(
                                         padding:
@@ -167,11 +230,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     );
   }
 
-  Widget _filterChip(AppLocalizations l10n, _LibraryFilter value, String label) {
+  Widget _categoryChip(
+    AppLocalizations l10n,
+    LibraryCategory value,
+    String label,
+  ) {
     return ChoiceChip(
       label: Text(label),
-      selected: _filter == value,
-      onSelected: (_) => setState(() => _filter = value),
+      selected: _category == value,
+      onSelected: (_) => setState(() => _category = value),
     );
   }
 
@@ -223,6 +290,109 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// **「这一类还是空的」** —— 与「整个库还是空的」不同。
+  Widget _categoryEmptyState(
+    BuildContext context,
+    AppLocalizations l10n,
+    ColorScheme scheme,
+  ) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Text(
+          l10n.libraryEmptyCategory,
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+        ),
+      ),
+    );
+  }
+
+  // ---- 报告／文档条目 -------------------------------------------------------
+
+  /// **一份报告或文档** —— 名字 ＋ 大小 ＋ **能做什么**。
+  ///
+  /// ⚠️ **能做什么按格式说** ⇒ ⇒ 纯文本族（HTML／Markdown／…）⇒ ⇒ App 里直接看；
+  /// **别的格式**（PDF 那些）⇒ ⇒ 看不了 ⇒ ⇒ 只给「下载到本机」
+  /// ⇒ ⇒ **不许**给一个点了没反应的眼睛。
+  Widget _fileTile(
+    BuildContext context,
+    AppLocalizations l10n,
+    ColorScheme scheme,
+    LibraryDocument doc, {
+    required bool isReport,
+  }) {
+    final canPreview = doc.isTextual;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            isReport
+                ? Icons.description_outlined
+                : Icons.insert_drive_file_outlined,
+            size: 28,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  doc.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${doc.mime} · ${_sizeLabel(doc.size)} · '
+                  '${doc.isArtifact ? l10n.libraryKindArtifact : l10n.libraryKindFile}',
+                  style:
+                      TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+          if (canPreview)
+            IconButton(
+              tooltip: isReport
+                  ? l10n.libraryOpenReport
+                  : l10n.libraryOpenDocument,
+              icon: const Icon(Icons.open_in_new, size: 20),
+              onPressed: () => _openDocument(context, doc),
+            )
+          else
+            IconButton(
+              tooltip: l10n.libraryDownloadFile,
+              icon: const Icon(Icons.download_outlined, size: 20),
+              onPressed: () => _downloadToDevice(context, doc),
+            ),
+          IconButton(
+            tooltip: l10n.commonDelete,
+            icon: Icon(Icons.delete_outline,
+                size: 20, color: scheme.error.withValues(alpha: 0.8)),
+            onPressed: () => _confirmDelete(context, doc),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// **打开一份报告／文档** —— App 里一个 webview。
+  void _openDocument(BuildContext context, LibraryDocument doc) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ReportViewerScreen(document: doc),
       ),
     );
   }
@@ -385,7 +555,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           IconButton(
             tooltip: l10n.libraryDownloadVideo,
             icon: const Icon(Icons.download_outlined, size: 20),
-            onPressed: () => _downloadVideo(context, doc),
+            onPressed: () => _downloadToDevice(context, doc),
           ),
           IconButton(
             tooltip: l10n.commonDelete,
@@ -398,7 +568,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     );
   }
 
-  Future<void> _downloadVideo(BuildContext context, LibraryDocument doc) async {
+  /// **下载到本机** —— 任何一档（视频／报告／PDF）都行。
+  ///
+  /// ⚠️ **名字不空就原样用** ⇒ ⇒ 不自作主张改名（下载后的文件名
+  /// 要与索引行里的名字一致）。
+  Future<void> _downloadToDevice(
+      BuildContext context, LibraryDocument doc) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -408,7 +583,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       final dir = Directory(p.join(docs.path, 'library'));
       if (!dir.existsSync()) dir.createSync(recursive: true);
       final name = doc.name.isEmpty
-          ? 'video-${DateTime.now().millisecondsSinceEpoch}.mp4'
+          ? 'file-${DateTime.now().millisecondsSinceEpoch}'
           : doc.name;
       final file = File(p.join(dir.path, name));
       await file.writeAsBytes(content.bytes, flush: true);

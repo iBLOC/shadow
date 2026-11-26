@@ -198,9 +198,14 @@ class _FlowsList extends ConsumerWidget {
                       content: Text(
                         result.isCancelled
                             ? l10n.flowRunCancelled
-                            : (result.outputs ?? {}).toString(),
+                            : describeFlowOutputs(result.outputs, l10n),
                       ),
-                      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: Text(l10n.commonOk),
+                        ),
+                      ],
                     ),
                   );
                 }
@@ -323,4 +328,19 @@ class _DraftsList extends ConsumerWidget {
       },
     );
   }
+}
+
+/// 运行结果弹窗里的那句话 —— **给人看的**。
+///
+/// ⚠️ 以前是 `(outputs ?? {}).toString()` ⇒ ⇒ 空产出时弹窗正文就是一个
+/// `{}`（2026-11-26 真机走查逮到），非空时是 Dart 的 `{a: 1}`（还不是
+/// JSON）。空产出要说成一句话；有产出给缩进过的 JSON。
+String describeFlowOutputs(
+  Map<String, dynamic>? outputs,
+  AppLocalizations l10n,
+) {
+  if (outputs == null || outputs.isEmpty) {
+    return l10n.flowRunCompletedNoOutput;
+  }
+  return const JsonEncoder.withIndent('  ').convert(outputs);
 }

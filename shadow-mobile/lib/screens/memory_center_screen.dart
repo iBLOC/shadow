@@ -5,6 +5,7 @@ import '../generated/l10n/app_localizations.dart';
 import '../providers/telencephalon_provider.dart';
 import '../services/telencephalon/telencephalon_client.dart';
 import '../theme/app_colors.dart';
+import '../widgets/brain/memory_manage_panel.dart';
 import '../widgets/brain/memory_rows_panel.dart';
 import '../widgets/brain/ontology_facts_panel.dart';
 import '../widgets/brain/ontology_graph_view.dart';
@@ -16,7 +17,7 @@ import 'library_screen.dart';
 ///
 /// ⚠️ **三块不是三张路由，是一页三格** —— 切 tab 不换页（页面栈不涨）
 /// ⇒ ⇒ 旧 deep link（/library）仍然进得来（落到第一块）。
-enum MemoryCenterTab { library, graph, experience }
+enum MemoryCenterTab { manage, library, graph, experience }
 
 /// **记忆中心**（2026-11-22）—— 「记忆」tab 的落地页。
 ///
@@ -32,12 +33,19 @@ class MemoryCenterScreen extends ConsumerStatefulWidget {
   /// 旧 deep link（/library）落到哪一块。
   final MemoryCenterTab initialTab;
 
+
+
   @override
   ConsumerState<MemoryCenterScreen> createState() => _MemoryCenterScreenState();
 }
 
 class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
-  late MemoryCenterTab _tab = widget.initialTab;
+  // ⚠️ **旧 deep link（/library）落到「资料库」那一格** —— 而「记忆管理」
+  // 是**第一格**（用户 2026-11-25：「记忆」这一个入口要看得见四类记忆）
+  // ⇒ ⇒ 一个旧链接不该把用户丢进一个它不认识的新格。
+  late MemoryCenterTab _tab = widget.initialTab == MemoryCenterTab.manage
+      ? MemoryCenterTab.library
+      : widget.initialTab;
 
   // ⚠️ **「本体记忆」那一格里的两个子视图**（2026-11-24）：
   // **图**（记忆派生出来的那张投影）／**本体**（schema ＋ 三元组 ⇒ ⇒
@@ -141,6 +149,16 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 child: Row(
                   children: [
+                    // ⚠️ **「记忆管理」放在第一格**（2026-11-25）—— 四类记忆
+                    // （热／冷／图／文档）**收在一处** ⇒ ⇒ 用户不必在三个格子
+                    // 之间找「我那条记忆在哪」。
+                    _tabChip(
+                      l10n,
+                      MemoryCenterTab.manage,
+                      l10n.memoryManageTitle,
+                      Icons.dashboard_customize_outlined,
+                    ),
+                    const SizedBox(width: 8),
                     _tabChip(
                       l10n,
                       MemoryCenterTab.library,
@@ -223,6 +241,8 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
 
   Widget _body(AppLocalizations l10n) {
     switch (_tab) {
+      case MemoryCenterTab.manage:
+        return const MemoryManagePanel();
       case MemoryCenterTab.library:
         // ⚠️ **资料库那一页原样嵌进来**（它自己有标题栏与刷新）
         // ⇒ ⇒ **不重写一份**（两份实现 ⇒ ⇒ 漂）。

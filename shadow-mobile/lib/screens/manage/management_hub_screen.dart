@@ -187,13 +187,13 @@ class ManagementHubScreen extends ConsumerWidget {
             ? '...'
             : (hubState.providerError != null
                   ? l10n.unknown
-                  : '${hubState.providerCount} active'),
+                  : l10n.hubCountActive(hubState.providerCount)),
         onTap: () => context.push('/manage/providers'),
       ),
       _ManagementCard(
         icon: Icons.inventory_2,
         title: l10n.models,
-        subtitle: hubState.isLoading ? '...' : 'local',
+        subtitle: hubState.isLoading ? '...' : l10n.hubModelsLocal,
         onTap: () => context.push('/manage/models'),
       ),
       _ManagementCard(
@@ -205,7 +205,7 @@ class ManagementHubScreen extends ConsumerWidget {
             ? '...'
             : (hubState.mcpError != null
                   ? l10n.unknown
-                  : '${hubState.mcpServerCount} servers'),
+                  : l10n.hubCountServers(hubState.mcpServerCount)),
         onTap: () => context.push('/manage/mcp'),
       ),
       _ManagementCard(
@@ -217,14 +217,14 @@ class ManagementHubScreen extends ConsumerWidget {
             ? '...'
             : (hubState.skillError != null
                   ? l10n.unknown
-                  : '${hubState.skillCount} active'),
+                  : l10n.hubCountActive(hubState.skillCount)),
         onTap: () => context.push('/manage/skills'),
       ),
       _ManagementCard(
         icon: Icons.hub_outlined,
         title: l10n.surfaceOntology,
         // ⚠️ 本体面**读不到**也不能显示成「0」⇒ ⇒ 显示「未知」。
-        subtitle: hubState.isLoading ? '...' : '模板包 · 本体',
+        subtitle: hubState.isLoading ? '...' : l10n.hubOntologySubtitle,
         onTap: () => context.push('/ontology'),
       ),
       _ManagementCard(
@@ -237,7 +237,7 @@ class ManagementHubScreen extends ConsumerWidget {
             ? '...'
             : (hubState.flowError != null
                   ? l10n.unknown
-                  : '${hubState.flowCount} flows'),
+                  : l10n.hubCountFlows(hubState.flowCount)),
         onTap: () => context.push('/flows'),
       ),
     ];
@@ -259,7 +259,7 @@ class ManagementHubScreen extends ConsumerWidget {
             ? '...'
             : (hubState.agentError != null
                   ? l10n.unknown
-                  : '${hubState.agentCount} online'),
+                  : l10n.hubCountOnline(hubState.agentCount)),
         onTap: () => context.push('/manage/agents'),
       ),
       _ManagementCard(
@@ -271,7 +271,7 @@ class ManagementHubScreen extends ConsumerWidget {
             ? '...'
             : (hubState.memoryError != null
                   ? l10n.unknown
-                  : '${hubState.memoryCount} docs'),
+                  : l10n.hubCountDocs(hubState.memoryCount)),
         // ⚠️ **指到记忆中心的第三格**（2026-11-23）—— 「记忆管理」已并进
         // 底 tab「记忆」的**本体记忆**那一格（图 ＋ 记忆条目）⇒ ⇒ ⇒
         // 这里不再有第二处入口 ⇒ ⇒ 「记忆」只有一个入口。

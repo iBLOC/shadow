@@ -1,309 +1,407 @@
 {
   "version": 1,
-  "scrapedAt": "2026-11-12T01:40:56.871Z",
+  "scrapedAt": "2026-11-25T05:47:26.664Z",
   "baseUrl": "http://127.0.0.1:60080",
-  "endpointCount": 43,
+  "endpointCount": 57,
   "endpoints": [
     {
       "method": "DELETE",
       "path": "/api/telencephalon/admin/agents/{name}/{version}",
       "probePath": "/api/telencephalon/admin/agents/probe-agent/0.0.0",
       "needsAdmin": true,
-      "source": "src\\lib\\telencephalonClient.ts:1089"
+      "source": "src\\lib\\telencephalonClient.ts:1729"
     },
     {
       "method": "POST",
       "path": "/api/telencephalon/admin/agents/create",
       "probePath": "/api/telencephalon/admin/agents/create",
       "needsAdmin": true,
-      "source": "src\\lib\\telencephalonClient.ts:1032"
+      "source": "src\\lib\\telencephalonClient.ts:1672"
     },
     {
       "method": "POST",
       "path": "/api/telencephalon/admin/agents/generate-description",
       "probePath": "/api/telencephalon/admin/agents/generate-description",
       "needsAdmin": true,
-      "source": "src\\lib\\telencephalonClient.ts:1058"
+      "source": "src\\lib\\telencephalonClient.ts:1698"
     },
     {
       "method": "GET",
       "path": "/api/telencephalon/admin/agents/installed",
       "probePath": "/api/telencephalon/admin/agents/installed",
       "needsAdmin": true,
-      "source": "src\\lib\\telencephalonClient.ts:1085"
+      "source": "src\\lib\\telencephalonClient.ts:1725"
     },
     {
       "method": "POST",
       "path": "/api/telencephalon/admin/agents/register",
       "probePath": "/api/telencephalon/admin/agents/register",
       "needsAdmin": true,
-      "source": "src\\lib\\telencephalonClient.ts:1051"
+      "source": "src\\lib\\telencephalonClient.ts:1691"
     },
     {
       "method": "DELETE",
       "path": "/api/telencephalon/admin/mcp/agents/{agentName}/servers/{serverId}",
       "probePath": "/api/telencephalon/admin/mcp/agents/probe-agent/servers/probe-mcp",
       "needsAdmin": true,
-      "source": "src\\lib\\telencephalonClient.ts:1198"
+      "source": "src\\lib\\telencephalonClient.ts:1838"
     },
     {
       "method": "POST",
       "path": "/api/telencephalon/admin/mcp/agents/{agentName}/servers/{serverId}",
       "probePath": "/api/telencephalon/admin/mcp/agents/probe-agent/servers/probe-mcp",
       "needsAdmin": true,
-      "source": "src\\lib\\telencephalonClient.ts:1191"
+      "source": "src\\lib\\telencephalonClient.ts:1831"
     },
     {
       "method": "POST",
       "path": "/api/telencephalon/admin/mcp/servers",
       "probePath": "/api/telencephalon/admin/mcp/servers",
       "needsAdmin": true,
-      "source": "src\\lib\\telencephalonClient.ts:1163"
+      "source": "src\\lib\\telencephalonClient.ts:1803"
     },
     {
       "method": "DELETE",
       "path": "/api/telencephalon/admin/mcp/servers/{id}",
       "probePath": "/api/telencephalon/admin/mcp/servers/probe",
       "needsAdmin": true,
-      "source": "src\\lib\\telencephalonClient.ts:1170"
+      "source": "src\\lib\\telencephalonClient.ts:1810"
     },
     {
       "method": "POST",
       "path": "/api/telencephalon/admin/mcp/servers/{id}/start",
       "probePath": "/api/telencephalon/admin/mcp/servers/probe/start",
       "needsAdmin": true,
-      "source": "src\\lib\\telencephalonClient.ts:1177"
+      "source": "src\\lib\\telencephalonClient.ts:1817"
     },
     {
       "method": "POST",
       "path": "/api/telencephalon/admin/mcp/servers/{id}/stop",
       "probePath": "/api/telencephalon/admin/mcp/servers/probe/stop",
       "needsAdmin": true,
-      "source": "src\\lib\\telencephalonClient.ts:1184"
+      "source": "src\\lib\\telencephalonClient.ts:1824"
     },
     {
       "method": "POST",
       "path": "/api/telencephalon/admin/token",
       "probePath": "/api/telencephalon/admin/token",
       "needsAdmin": true,
-      "source": "src\\lib\\telencephalonClient.ts:1485"
+      "source": "src\\lib\\telencephalonClient.ts:2485"
     },
     {
       "method": "PATCH",
       "path": "/api/telencephalon/agents/{name}/config",
       "probePath": "/api/telencephalon/agents/probe-agent/config",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1110"
+      "source": "src\\lib\\telencephalonClient.ts:1750"
     },
     {
       "method": "GET",
       "path": "/api/telencephalon/agents/discover",
       "probePath": "/api/telencephalon/agents/discover",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1079"
+      "source": "src\\lib\\telencephalonClient.ts:1719"
     },
     {
       "method": "POST",
       "path": "/api/telencephalon/agents/scan",
       "probePath": "/api/telencephalon/agents/scan",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1068"
+      "source": "src\\lib\\telencephalonClient.ts:1708"
     },
     {
       "method": "GET",
       "path": "/api/telencephalon/agents/search${qs ? ",
       "probePath": "/api/telencephalon/agents/search${qs ? ",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1104"
+      "source": "src\\lib\\telencephalonClient.ts:1744"
     },
     {
       "method": "POST",
       "path": "/api/telencephalon/agents/sync/{providerId}",
       "probePath": "/api/telencephalon/agents/sync/probe-provider",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1072"
+      "source": "src\\lib\\telencephalonClient.ts:1712"
+    },
+    {
+      "method": "GET",
+      "path": "/api/telencephalon/config/{section}",
+      "probePath": "/api/telencephalon/config/{section}",
+      "needsAdmin": false,
+      "source": "src\\lib\\telencephalonClient.ts:2380"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/telencephalon/config/{section}/{key}",
+      "probePath": "/api/telencephalon/config/{section}/{key}",
+      "needsAdmin": false,
+      "source": "src\\lib\\telencephalonClient.ts:2401"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/telencephalon/config/{section}/{key}",
+      "probePath": "/api/telencephalon/config/{section}/{key}",
+      "needsAdmin": false,
+      "source": "src\\lib\\telencephalonClient.ts:2391"
     },
     {
       "method": "GET",
       "path": "/api/telencephalon/hippocampus/preview/consolidator",
       "probePath": "/api/telencephalon/hippocampus/preview/consolidator",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1456"
+      "source": "src\\lib\\telencephalonClient.ts:2347"
+    },
+    {
+      "method": "GET",
+      "path": "/api/telencephalon/hippocampus/preview/graph/{nodeId}",
+      "probePath": "/api/telencephalon/hippocampus/preview/graph/probe-node",
+      "needsAdmin": false,
+      "source": "src\\lib\\telencephalonClient.ts:2352"
     },
     {
       "method": "GET",
       "path": "/api/telencephalon/hippocampus/preview/stats",
       "probePath": "/api/telencephalon/hippocampus/preview/stats",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1449"
+      "source": "src\\lib\\telencephalonClient.ts:2340"
     },
     {
       "method": "GET",
-      "path": "/api/telencephalon/lobes/capability-defaults",
-      "probePath": "/api/telencephalon/lobes/capability-defaults",
+      "path": "/api/telencephalon/hippocampus/preview/storage-defaults",
+      "probePath": "/api/telencephalon/hippocampus/preview/storage-defaults",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1251"
+      "source": "src\\lib\\telencephalonClient.ts:2361"
     },
     {
-      "method": "PUT",
-      "path": "/api/telencephalon/lobes/capability-defaults",
-      "probePath": "/api/telencephalon/lobes/capability-defaults",
+      "method": "GET",
+      "path": "/api/telencephalon/hippocampus/storage-migration",
+      "probePath": "/api/telencephalon/hippocampus/storage-migration",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1269"
+      "source": "src\\lib\\telencephalonClient.ts:2417"
+    },
+    {
+      "method": "POST",
+      "path": "/api/telencephalon/hippocampus/storage-migration",
+      "probePath": "/api/telencephalon/hippocampus/storage-migration",
+      "needsAdmin": false,
+      "source": "src\\lib\\telencephalonClient.ts:2424"
+    },
+    {
+      "method": "POST",
+      "path": "/api/telencephalon/hippocampus/storage-migration/cancel",
+      "probePath": "/api/telencephalon/hippocampus/storage-migration/cancel",
+      "needsAdmin": false,
+      "source": "src\\lib\\telencephalonClient.ts:2430"
+    },
+    {
+      "method": "POST",
+      "path": "/api/telencephalon/images/generations",
+      "probePath": "/api/telencephalon/images/generations",
+      "needsAdmin": false,
+      "source": "src\\lib\\telencephalonClient.ts:1930"
+    },
+    {
+      "method": "GET",
+      "path": "/api/telencephalon/lobes/capability-catalog",
+      "probePath": "/api/telencephalon/lobes/capability-catalog",
+      "needsAdmin": false,
+      "source": "src\\lib\\telencephalonClient.ts:2002"
+    },
+    {
+      "method": "GET",
+      "path": "/api/telencephalon/lobes/manifest",
+      "probePath": "/api/telencephalon/lobes/manifest",
+      "needsAdmin": false,
+      "source": "src\\lib\\telencephalonClient.ts:2147"
+    },
+    {
+      "method": "GET",
+      "path": "/api/telencephalon/lobes/model-slots",
+      "probePath": "/api/telencephalon/lobes/model-slots",
+      "needsAdmin": false,
+      "source": "src\\lib\\telencephalonClient.ts:2163"
+    },
+    {
+      "method": "POST",
+      "path": "/api/telencephalon/lobes/models",
+      "probePath": "/api/telencephalon/lobes/models",
+      "needsAdmin": false,
+      "source": "src\\lib\\telencephalonClient.ts:2089"
+    },
+    {
+      "method": "GET",
+      "path": "/api/telencephalon/lobes/routing",
+      "probePath": "/api/telencephalon/lobes/routing",
+      "needsAdmin": false,
+      "source": "src\\lib\\telencephalonClient.ts:2142"
     },
     {
       "method": "GET",
       "path": "/api/telencephalon/mcp/agents/{agentName}/servers",
       "probePath": "/api/telencephalon/mcp/agents/probe-agent/servers",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1136"
+      "source": "src\\lib\\telencephalonClient.ts:1776"
     },
     {
       "method": "GET",
       "path": "/api/telencephalon/mcp/agents/{agentName}/tools",
       "probePath": "/api/telencephalon/mcp/agents/probe-agent/tools",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1142"
+      "source": "src\\lib\\telencephalonClient.ts:1782"
     },
     {
       "method": "GET",
       "path": "/api/telencephalon/mcp/servers",
       "probePath": "/api/telencephalon/mcp/servers",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1120"
+      "source": "src\\lib\\telencephalonClient.ts:1760"
     },
     {
       "method": "GET",
       "path": "/api/telencephalon/mcp/servers/{id}",
       "probePath": "/api/telencephalon/mcp/servers/probe",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1124"
+      "source": "src\\lib\\telencephalonClient.ts:1764"
     },
     {
       "method": "GET",
       "path": "/api/telencephalon/mcp/servers/{id}/tools",
       "probePath": "/api/telencephalon/mcp/servers/probe/tools",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1130"
+      "source": "src\\lib\\telencephalonClient.ts:1770"
     },
     {
       "method": "GET",
       "path": "/api/telencephalon/neuron/preview/models",
       "probePath": "/api/telencephalon/neuron/preview/models",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1461"
+      "source": "src\\lib\\telencephalonClient.ts:2368"
     },
     {
       "method": "GET",
       "path": "/api/telencephalon/neuron/preview/stats",
       "probePath": "/api/telencephalon/neuron/preview/stats",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1468"
+      "source": "src\\lib\\telencephalonClient.ts:2370"
     },
     {
       "method": "GET",
       "path": "/api/telencephalon/notifications",
       "probePath": "/api/telencephalon/notifications",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1364"
+      "source": "src\\lib\\telencephalonClient.ts:2255"
     },
     {
       "method": "GET",
       "path": "/api/telencephalon/tasks",
       "probePath": "/api/telencephalon/tasks",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1280"
+      "source": "src\\lib\\telencephalonClient.ts:2171"
     },
     {
       "method": "POST",
       "path": "/api/telencephalon/tasks",
       "probePath": "/api/telencephalon/tasks",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1303"
+      "source": "src\\lib\\telencephalonClient.ts:2194"
     },
     {
       "method": "DELETE",
       "path": "/api/telencephalon/tasks/{taskId}",
       "probePath": "/api/telencephalon/tasks/{taskId}",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1352"
+      "source": "src\\lib\\telencephalonClient.ts:2243"
     },
     {
       "method": "POST",
       "path": "/api/telencephalon/tasks/{taskId}/confirm",
       "probePath": "/api/telencephalon/tasks/{taskId}/confirm",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1317"
+      "source": "src\\lib\\telencephalonClient.ts:2208"
     },
     {
       "method": "POST",
       "path": "/api/telencephalon/tasks/{taskId}/update",
       "probePath": "/api/telencephalon/tasks/{taskId}/update",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1344"
+      "source": "src\\lib\\telencephalonClient.ts:2235"
     },
     {
       "method": "POST",
       "path": "/api/telencephalon/thalamus/manage/sensors",
       "probePath": "/api/telencephalon/thalamus/manage/sensors",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1432"
+      "source": "src\\lib\\telencephalonClient.ts:2323"
     },
     {
       "method": "DELETE",
       "path": "/api/telencephalon/thalamus/manage/sensors/{name}",
       "probePath": "/api/telencephalon/thalamus/manage/sensors/probe-agent",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1437"
+      "source": "src\\lib\\telencephalonClient.ts:2328"
     },
     {
       "method": "PUT",
       "path": "/api/telencephalon/thalamus/manage/sensors/{name}/config",
       "probePath": "/api/telencephalon/thalamus/manage/sensors/probe-agent/config",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1441"
+      "source": "src\\lib\\telencephalonClient.ts:2332"
     },
     {
       "method": "POST",
       "path": "/api/telencephalon/thalamus/preview/query",
       "probePath": "/api/telencephalon/thalamus/preview/query",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1426"
+      "source": "src\\lib\\telencephalonClient.ts:2317"
     },
     {
       "method": "GET",
       "path": "/api/telencephalon/thalamus/preview/sensors",
       "probePath": "/api/telencephalon/thalamus/preview/sensors",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1414"
+      "source": "src\\lib\\telencephalonClient.ts:2305"
     },
     {
       "method": "GET",
       "path": "/api/telencephalon/thalamus/preview/sensors/{name}/stats",
       "probePath": "/api/telencephalon/thalamus/preview/sensors/probe-agent/stats",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1416"
+      "source": "src\\lib\\telencephalonClient.ts:2307"
     },
     {
       "method": "GET",
       "path": "/api/telencephalon/thalamus/preview/sensors/{name}/tail{qs}",
       "probePath": "/api/telencephalon/thalamus/preview/sensors/probe-agent/tail{qs}",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1419"
+      "source": "src\\lib\\telencephalonClient.ts:2310"
     },
     {
       "method": "GET",
       "path": "/api/telencephalon/video-sources",
       "probePath": "/api/telencephalon/video-sources",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1382"
+      "source": "src\\lib\\telencephalonClient.ts:2273"
+    },
+    {
+      "method": "POST",
+      "path": "/api/telencephalon/videos/generations",
+      "probePath": "/api/telencephalon/videos/generations",
+      "needsAdmin": false,
+      "source": "src\\lib\\telencephalonClient.ts:1964"
+    },
+    {
+      "method": "GET",
+      "path": "/api/telencephalon/videos/generations/{taskId}?model={model}",
+      "probePath": "/api/telencephalon/videos/generations/{taskId}?model={model}",
+      "needsAdmin": false,
+      "source": "src\\lib\\telencephalonClient.ts:1986"
     },
     {
       "method": "POST",
       "path": "/api/telencephalon/voice/transcribe",
       "probePath": "/api/telencephalon/voice/transcribe",
       "needsAdmin": false,
-      "source": "src\\lib\\telencephalonClient.ts:1218"
+      "source": "src\\lib\\telencephalonClient.ts:1868"
     }
   ]
 }

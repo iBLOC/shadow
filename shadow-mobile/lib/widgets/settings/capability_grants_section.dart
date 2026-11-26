@@ -242,7 +242,11 @@ class _CapabilityGrantRow extends ConsumerWidget {
       title: capabilityLabel(l10n, capability),
       icon: _capabilityIcon(capability),
       subtitle: supported
-          ? '${_modeDescription(l10n, mode, capability)} · ${_systemStateText(l10n, capability, granted)}'
+          ? (capability.requiresOsPermission
+                ? '${_modeDescription(l10n, mode, capability)} · ${_systemStateText(l10n, capability, granted)}'
+                // ⚠️ **没有系统权限的那一档** ⇒ ⇒ 只说应用层那一档的语义
+                // ⇒ ⇒ 不拼一个「· 系统权限未授予」（那一层压根不存在）。
+                : _modeDescription(l10n, mode, capability))
           : l10n.capabilityUnsupportedPlatform,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -282,7 +286,8 @@ class _CapabilityGrantRow extends ConsumerWidget {
           // 只是把人卡在那儿（要去系统设置里自己找是哪个开关）。
           // ⚠️ 平台不支持 ⇒ ⇒ 没有「系统权限」可授 ⇒ ⇒ 不给那个入口
           // ⇒ ⇒ 否则会点到一个**打不开**的系统设置页。
-          if (!granted && supported) ...[
+          // ⚠️ **没有系统权限的那一档** ⇒ ⇒ 不给「去授权」入口（点了打不开）。
+          if (!granted && supported && capability.requiresOsPermission) ...[
             const SizedBox(width: 6),
             ShadButton.link(
               padding: EdgeInsets.zero,
@@ -315,6 +320,10 @@ String _systemStateText(
         ? l10n.capabilityServiceGranted
         : l10n.capabilityServiceMissing;
   }
+  if (!capability.requiresOsPermission) {
+    // ⚠️ **这一档没有系统权限** ⇒ ⇒ 说清楚（别让用户去找一个不存在的开关）。
+    return l10n.capabilityNoSystemPermission;
+  }
   if (capability == Capability.notificationsRead) {
     // 通知使用权也是「服务开关」—— 说「系统权限未授予」会让用户去权限页
     // 找一个根本不存在的开关 ⇒ ⇒ 界面必须说实话（与手机操作同一族）。
@@ -344,6 +353,8 @@ IconData _capabilityIcon(Capability capability) {
       return Icons.notifications_outlined;
     case Capability.mobileUse:
       return Icons.touch_app_outlined;
+    case Capability.mediaGenerate:
+      return Icons.palette_outlined;
   }
 }
 

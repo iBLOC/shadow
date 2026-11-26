@@ -119,6 +119,152 @@ class _PreviewError extends StatelessWidget {
   }
 }
 
+// ── 视频首帧封面 ──────────────────────────────────────────────────────────
+
+/// **视频首帧封面** —— 用**第一帧**当封面（2026-11-26 用户逐字：「视频使用
+/// 首帧作为封面」）。
+///
+/// ⚠️ **为什么不用「一个带播放键的方块」**：那不叫封面 ⇒ ⇒ 用户看不到
+/// 这段视频讲的是什么 ⇒ ⇒ 认不出是哪一段 ⇒ ⇒ 「预览」这一格等于没有
+/// 预览。
+///
+/// ⚠️ **为什么停在第 0 帧**：封面是封面 ⇒ ⇒ **不自动播**（自动播会在
+/// 消息流里自己动起来 ⇒ ⇒ 一堆消息滚过去像幻灯片）⇒ ⇒ 初始化完就把
+/// 位置钉在开头。
+///
+/// ⚠️ **失败要说出来** —— 取不到首帧（文件没了 / 编码不支持 / 插件不在）
+/// ⇒ ⇒ 画一块**写明原因**的占位 ⇒ ⇒ 不许画一张纯黑当封面。
+class VideoPosterFrame extends StatefulWidget {
+  /// 本机文件（用户发进来的视频）。
+  final String? path;
+
+  /// 远端直链（工具产出的视频）。
+  final String? url;
+
+  final double width;
+  final double height;
+  final BorderRadius borderRadius;
+
+  const VideoPosterFrame({
+    super.key,
+    this.path,
+    this.url,
+    this.width = 180,
+    this.height = 240,
+    this.borderRadius = const BorderRadius.all(Radius.circular(12)),
+  });
+
+  @override
+  State<VideoPosterFrame> createState() => _VideoPosterFrameState();
+}
+
+class _VideoPosterFrameState extends State<VideoPosterFrame> {
+  VideoPlayerController? _controller;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Future<void> _start() async {
+    try {
+      final local = widget.path;
+      final remote = widget.url;
+      if ((local == null || local.isEmpty) &&
+          (remote == null || remote.isEmpty)) {
+        setState(() => _error = 'no video source');
+        return;
+      }
+      final controller =
+          (local != null && local.isNotEmpty)
+          ? VideoPlayerController.file(File(local))
+          : VideoPlayerController.networkUrl(Uri.parse(remote!));
+      await controller.initialize();
+      if (!mounted) {
+        controller.dispose();
+        return;
+      }
+      setState(() {
+        _controller = controller;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = '$e');
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    final scheme = Theme.of(context).colorScheme;
+    Widget child;
+    if (controller != null) {
+      // ⚠️ **按视频自己的比例**画（不拉伸）⇒ ⇒ 封面不变形。
+      final aspect = controller.value.aspectRatio;
+      child = AspectRatio(
+        aspectRatio: (aspect.isFinite && aspect > 0) ? aspect : 16 / 9,
+        child: VideoPlayer(controller),
+      );
+    } else if (_error != null) {
+      child = _PosterError(text: _error!);
+    } else {
+      child = const Center(
+        child: SizedBox(
+          width: 20,
+          height: 20,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+    return SizedBox(
+      width: widget.width,
+      height: widget.height,
+      child: ClipRRect(
+        borderRadius: widget.borderRadius,
+        child: ColoredBox(
+          color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+          child: Center(child: child),
+        ),
+      ),
+    );
+  }
+}
+
+/// **首帧取不到时的占位** —— 写明原因（不许纯黑假装有封面）。
+class _PosterError extends StatelessWidget {
+  final String text;
+
+  const _PosterError({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(8),
+      child: Center(
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontSize: 11,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ── 视频 ──────────────────────────────────────────────────────────────
 
 /// 视频来源的**三种形状**（一处枚举，四处渲染点共用）：
@@ -160,6 +306,69 @@ VideoPreviewSource? videoSourceOfToolResult(Object? result) {
   return source.playable ? source : null;
 }
 
+/// **聊天背景视频** —— 循环、静音、铺满整页。
+///
+/// ⚠️ **为什么静音**：背景是**装饰**，出声会盖住对话（更盖住朗读）
+/// ⇒ ⇒ 视频当背景**永远**不出声。
+///
+/// ⚠️ **放不了就不放** —— 退回默认渐变底 ⇒ ⇒ 不许黑屏（背景没了也
+/// 不该让对话页变成一块黑）。
+class ChatVideoBackground extends StatefulWidget {
+  final String path;
+
+  const ChatVideoBackground({super.key, required this.path});
+
+  @override
+  State<ChatVideoBackground> createState() => _ChatVideoBackgroundState();
+}
+
+class _ChatVideoBackgroundState extends State<ChatVideoBackground> {
+  VideoPlayerController? _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Future<void> _start() async {
+    try {
+      final controller = VideoPlayerController.file(File(widget.path));
+      await controller.initialize();
+      await controller.setLooping(true);
+      await controller.setVolume(0);
+      await controller.play();
+      if (!mounted) {
+        controller.dispose();
+        return;
+      }
+      setState(() => _controller = controller);
+    } catch (_) {
+      // ⚠️ **放不了就不放** —— 聊天页退回默认渐变底（不黑屏）。
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (controller == null) return const SizedBox.shrink();
+    return FittedBox(
+      fit: BoxFit.cover,
+      child: SizedBox(
+        width: controller.value.size.width,
+        height: controller.value.size.height,
+        child: VideoPlayer(controller),
+      ),
+    );
+  }
+}
+
 /// **控制器工厂（可注入）**——判据给一个假的，就能在不起真播放器的
 /// 情况下钉住「三态各自都画」；生产不传 ⇒ 走真 [VideoPlayerController]。
 typedef VideoControllerFactory =
@@ -192,7 +401,14 @@ Future<void> openVideoPreview(
 }
 
 /// 工具卡 / 气泡里那块**可点的视频**——单击 ⇒ 全屏预览。
-class VideoPreviewTile extends StatelessWidget {
+///
+/// ⚠️ **首帧当封面**（2026-11-26 用户逐字：「视频使用首帧作为封面」）
+/// ⇒ ⇒ 工具产出的视频也走**同一份**首帧实现（`VideoPosterFrame`）⇒ ⇒
+/// 两处渲染点**不会各画一个样子**。
+///
+/// ⚠️ **归档那份优先** —— CDN 直链有时效 ⇒ ⇒ 取回字节落到临时目录再
+/// 取首帧 ⇒ ⇒ 链接过期了封面还在。
+class VideoPreviewTile extends ConsumerStatefulWidget {
   final VideoPreviewSource source;
   final VideoControllerFactory? controllerFactory;
 
@@ -203,35 +419,97 @@ class VideoPreviewTile extends StatelessWidget {
   });
 
   @override
+  ConsumerState<VideoPreviewTile> createState() => _VideoPreviewTileState();
+}
+
+class _VideoPreviewTileState extends ConsumerState<VideoPreviewTile> {
+  /// 归档那份取回后的本地文件（首帧从它取）。
+  String? _localPath;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolveLocal();
+  }
+
+  Future<void> _resolveLocal() async {
+    final artifactId = widget.source.artifactId;
+    if (artifactId == null || artifactId.isEmpty) return;
+    try {
+      final content = await ref
+          .read(documentsClientProvider)
+          .download(artifactId);
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/shadow-video-poster-$artifactId.mp4');
+      await file.writeAsBytes(content.bytes);
+      if (!mounted) return;
+      setState(() => _localPath = file.path);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = '$e');
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
+    final local = _localPath;
     return GestureDetector(
       onTap: () => openVideoPreview(
         context,
-        source,
-        controllerFactory: controllerFactory,
+        widget.source,
+        controllerFactory: widget.controllerFactory,
       ),
-      child: Container(
-        height: 72,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.play_circle_outline, size: 28, color: scheme.primary),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                l10n?.videoTapToPlay ?? 'Tap to play video',
-                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-                overflow: TextOverflow.ellipsis,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Stack(
+            children: [
+              VideoPosterFrame(
+                path: local,
+                url: local == null ? widget.source.url : null,
+                width: 240,
+                height: 135,
+                borderRadius: const BorderRadius.all(Radius.circular(8)),
               ),
+              Positioned.fill(
+                child: Center(
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.black.withValues(alpha: 0.45),
+                    ),
+                    child: const Icon(
+                      Icons.play_arrow,
+                      color: Colors.white,
+                      size: 24,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            l10n?.videoTapToPlay ?? 'Tap to play video',
+            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            overflow: TextOverflow.ellipsis,
+          ),
+          // ⚠️ **取回失败要说出来** —— 不许一块空白当封面（那等于
+          // 「视频没了」，而真相是「封面没取到」）。
+          if (_error != null)
+            Text(
+              _error!,
+              style: TextStyle(fontSize: 11, color: scheme.error),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
-          ],
-        ),
+        ],
       ),
     );
   }

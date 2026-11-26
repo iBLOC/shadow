@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shadow_mobile/chat_turn_control.dart';
 import 'package:shadow_mobile/providers/chat_provider.dart';
 import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
 
@@ -77,7 +78,14 @@ void main() {
     final notifier = ChatNotifier(MockTts(), client, aguiHttpClient: client.brain);
     notifier.state = ChatState(
       messages: [user('问题'), assistant('答')],
-      isLoading: true,
+      // ⚠️ **「在飞」现在由状态机说了算**（`isLoading` 是它的**派生**）
+      // ⇒ ⇒ 这一格必须显式说「在飞」⇒ ⇒ 否则这族判据就**测不到东西**。
+      turn: ChatTurnState(
+        mode: ChatSendMode.queue,
+        phase: ChatTurnPhase.running,
+        queue: <QueuedChatMessage>[],
+        activeId: 'turn-1',
+      ),
     );
     notifier.undoMessage(0);
     await notifier.retryFromUserMessage(0);

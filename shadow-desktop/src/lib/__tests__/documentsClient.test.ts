@@ -8,8 +8,8 @@ import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
  * 想象的形状：
  *
  * - `GET  /api/documents?tenantId=&limit=`（回 `{documents:[…]}`）
- * - `POST /api/documents/search`（**不是** GET）⇒ 回**两个数组**
- *   （`{keyword:[…], vector:[…]}` ⇒ ⇒ 两边分数**不可比**）
+ * - `POST /api/documents/search`（**不是** GET）⇒ 回**三个数组**
+ *   （`{keyword:[…], content:[…], vector:[…]}` ⇒ ⇒ 三边分数**互不可比**）
  * - `POST /api/documents/{tenant}/upload`（**裸字节** body，不是 JSON）
  * - `GET  /api/documents/{tenant}/{id}/content`（**裸字节**回包）
  * - `PATCH /api/documents/{tenant}/{id}`（body **camelCase**）
@@ -127,10 +127,11 @@ describe('documentsClient —— 文档面端点契约', () => {
     expect(doc.truncated).toBe(false);
   });
 
-  it('搜索走 POST /api/documents/search，两个通道分开回', async () => {
+  it('搜索走 POST /api/documents/search，三个通道分开回', async () => {
     mockFetch.mockResolvedValue(
       jsonResponse({
         keyword: [{ document: wireDocument, score: 3.2, channel: 'keyword' }],
+        content: [{ document: wireDocument, score: 5.4, channel: 'content' }],
         vector: [],
       }),
     );
@@ -149,6 +150,11 @@ describe('documentsClient —— 文档面端点契约', () => {
     });
     expect(results.keyword).toHaveLength(1);
     expect(results.keyword[0].score).toBe(3.2);
+    // ⚠️ **三个通道**（2026-11-24）—— 正文通道是**正文列**的 BM25，
+    // 与名字通道**分数不可比** ⇒ ⇒ 分开回，不融合。
+    expect(results.content).toHaveLength(1);
+    expect(results.content[0].channel).toBe('content');
+    expect(results.content[0].score).toBe(5.4);
     expect(results.vector).toHaveLength(0);
   });
 

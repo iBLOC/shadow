@@ -2,12 +2,16 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../generated/l10n/app_localizations.dart';
+import '../../providers/chat_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/chat_background_service.dart';
+import '../../services/documents/documents_client.dart';
+import '../../utils/generated_media.dart';
 import '../../theme/app_tokens.g.dart';
 import '../../widgets/glass_card.dart';
 import 'accent_color_picker.dart';
@@ -217,10 +221,14 @@ class AppearanceSectionBody extends ConsumerWidget {
     final appearance = ref.read(themeAppearanceProvider);
     final currentSurface = appearance.surfaceOverride;
     final currentBgPath = appearance.chatBackgroundPath;
+    // ⚠️ **对话里刚生成的媒体** —— 背景的第二个来源（相册之外的）。
+    final generatedMedia = generatedMediaOf(ref.read(chatProvider).messages);
 
     // (kind, color)：surface=对话框底色（null=跟随主题）、pick/clear=聊天背景图。
-    final (kind, color) =
-        await showShadSheet<(String, Color?)>(
+    // ⚠️ **第三个格子带「哪一份媒体」** —— 「从对话里选」那一条要把它
+    // 带到落地那一段 ⇒ ⇒ 形状里得有一个位置放它。
+    final (kind, color, media) =
+        await showShadSheet<(String, Color?, GeneratedMedia?)>(
           context: context,
           side: ShadSheetSide.bottom,
           builder: (sheetContext) {
@@ -247,7 +255,7 @@ class AppearanceSectionBody extends ConsumerWidget {
                         color: theme.colorScheme.mutedForeground,
                       ),
                       onTap: () =>
-                          Navigator.of(sheetContext).pop(('pick', null)),
+                          Navigator.of(sheetContext).pop(('pick', null, null)),
                     ),
                     SettingsRow(
                       title: l10n.settingsChatBackgroundClear,
@@ -257,8 +265,46 @@ class AppearanceSectionBody extends ConsumerWidget {
                         color: theme.colorScheme.mutedForeground,
                       ),
                       onTap: () =>
-                          Navigator.of(sheetContext).pop(('clear', null)),
+                          Navigator.of(sheetContext).pop(('clear', null, null)),
                     ),
+                    // ⚠️ **「从对话里选」** —— 对话里刚生成的图 / 视频
+                    // （2026-11-26 用户逐字：「聊天记录的上下文刚生成的图片
+                    // 或者视频都可以作为聊天背景」）⇒ ⇒ 背景**不只**能从
+                    // 相册来 ⇒ ⇒ 刚画出来的那张**当场**就能当背景。
+                    if (generatedMedia.isNotEmpty) ...[
+                      const SizedBox(height: AppTokens.spaceMd),
+                      const ShadSeparator.horizontal(
+                        margin: EdgeInsets.symmetric(
+                          horizontal: AppTokens.spaceLg,
+                        ),
+                      ),
+                      const SizedBox(height: AppTokens.spaceMd),
+                      Text(
+                        l10n.settingsChatBackgroundFromChat,
+                        style: theme.textTheme.p.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: AppTokens.spaceXs),
+                      SizedBox(
+                        height: 88,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: generatedMedia.length,
+                          itemBuilder: (context, index) {
+                            final item = generatedMedia[index];
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: GestureDetector(
+                                onTap: () => Navigator.of(sheetContext)
+                                    .pop(('generated', null, item)),
+                                child: _GeneratedMediaThumb(media: item),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: AppTokens.spaceMd),
                     const ShadSeparator.horizontal(
                       margin: EdgeInsets.symmetric(
@@ -283,7 +329,7 @@ class AppearanceSectionBody extends ConsumerWidget {
                             )
                           : null,
                       onTap: () =>
-                          Navigator.of(sheetContext).pop(('surface', null)),
+                          Navigator.of(sheetContext).pop(('surface', null, null)),
                     ),
                     for (final option in _surfaceOptions)
                       SettingsRow(
@@ -299,7 +345,7 @@ class AppearanceSectionBody extends ConsumerWidget {
                             : null,
                         onTap: () =>
                             Navigator.of(sheetContext)
-                                .pop(('surface', option.color)),
+                                .pop(('surface', option.color, null)),
                       ),
                     const SizedBox(height: AppTokens.spaceMd),
                     ShadButton.outline(
@@ -313,7 +359,7 @@ class AppearanceSectionBody extends ConsumerWidget {
             );
           },
         ) ??
-        ('none', null);
+        ('none', null, null);
 
     switch (kind) {
       case 'surface':
@@ -321,8 +367,12 @@ class AppearanceSectionBody extends ConsumerWidget {
       case 'clear':
         await ChatBackgroundService.deleteIfExist(currentBgPath);
         await notifier.setChatBackgroundPath(null);
+        // ⚠️ **视频背景也要清** —— 否则「清了背景」却还留着会动的那一段。
+        await notifier.setChatBackgroundVideoPath(null);
       case 'pick':
         await _pickChatBackgroundImage(context, ref, currentBgPath);
+      case 'generated':
+        await _applyGeneratedMedia(context, ref, media, currentBgPath);
     }
   }
 
@@ -349,6 +399,11 @@ class AppearanceSectionBody extends ConsumerWidget {
       await ref
           .read(themeAppearanceProvider.notifier)
           .setChatBackgroundPath(newPath);
+      // ⚠️ **换成静态图 ⇒ 视频背景让位**（两个槽位互斥 ⇒ ⇒ 界面只有
+      // 一层背景 ⇒ ⇒ 不叠着放）。
+      await ref
+          .read(themeAppearanceProvider.notifier)
+          .setChatBackgroundVideoPath(null);
     } catch (e) {
       // 失败要把真因说出来 —— 不许静默吞掉让用户以为设置成功了。
       if (!context.mounted) return;
@@ -356,6 +411,93 @@ class AppearanceSectionBody extends ConsumerWidget {
         SnackBar(content: Text(l10n.settingsChatBackgroundFailed('$e'))),
       );
     }
+  }
+
+  /// 把「对话里刚生成的那一份」设成聊天背景（2026-11-26 用户逐字：
+  /// 「聊天记录的上下文刚生成的图片或者视频都可以作为聊天背景」）。
+  ///
+  /// ⚠️ **视频就是「会动的那一段」** —— 不是首帧静图（首帧是**封面**
+  /// 那一族的事）⇒ ⇒ 背景视频循环、静音。
+  Future<void> _applyGeneratedMedia(
+    BuildContext context,
+    WidgetRef ref,
+    GeneratedMedia? media,
+    String? currentBgPath,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    if (media == null) return;
+    final notifier = ref.read(themeAppearanceProvider.notifier);
+    try {
+      final bytes = await _resolveGeneratedBytes(ref, media);
+      if (bytes == null || bytes.isEmpty) {
+        throw StateError('the media bytes are not available');
+      }
+      final String newPath;
+      if (media.isVideo) {
+        newPath = await ChatBackgroundService.saveVideoBytes(bytes);
+        await notifier.setChatBackgroundVideoPath(newPath);
+        await notifier.setChatBackgroundPath(null);
+      } else {
+        newPath = await ChatBackgroundService.saveImageBytes(
+          bytes,
+          extension: _extensionOf(media.mime, '.png'),
+        );
+        await notifier.setChatBackgroundPath(newPath);
+        await notifier.setChatBackgroundVideoPath(null);
+      }
+      // ⚠️ **旧文件删掉** —— 但**不许删掉刚写的那一份**（同一个落盘
+      // 路径 ⇒ ⇒ 删了就等于把新背景删了 ⇒ ⇒ 界面回到「没背景」）。
+      if (currentBgPath != null && currentBgPath != newPath) {
+        await ChatBackgroundService.deleteIfExist(currentBgPath);
+      }
+    } catch (e) {
+      // ⚠️ **失败要把真因说出来** —— 不许静默吞掉让用户以为设置成功了。
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.settingsChatBackgroundFailed('$e'))),
+      );
+    }
+  }
+
+  /// 把「对话里刚生成的那一份」取成字节。
+  ///
+  /// ⚠️ **取不回就说取不回** —— 不许拿「手边随便一张」顶替（那等于把
+  /// **别的图**设成了背景，而用户以为是自己刚生成的那张）。
+  Future<List<int>?> _resolveGeneratedBytes(
+    WidgetRef ref,
+    GeneratedMedia media,
+  ) async {
+    final bytes = media.bytes;
+    if (bytes != null && bytes.isNotEmpty) return bytes;
+    final artifactId = media.artifactId;
+    if (artifactId != null && artifactId.isNotEmpty) {
+      final content = await ref
+          .read(documentsClientProvider)
+          .download(artifactId);
+      return content.bytes;
+    }
+    final url = media.url;
+    if (url != null && url.isNotEmpty) {
+      final response = await http.get(Uri.parse(url));
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return response.bodyBytes;
+      }
+      throw StateError('download failed (HTTP ${response.statusCode})');
+    }
+    return null;
+  }
+
+  /// mime ⇒ 落盘扩展名（认不出来就用调用方给的默认）。
+  static String _extensionOf(String? mime, String fallback) {
+    final m = (mime ?? '').toLowerCase();
+    if (m.contains('jpeg') || m.contains('jpg')) return '.jpg';
+    if (m.contains('webp')) return '.webp';
+    if (m.contains('gif')) return '.gif';
+    if (m.contains('png')) return '.png';
+    if (m.contains('mp4')) return '.mp4';
+    if (m.contains('webm')) return '.webm';
+    if (m.contains('mov')) return '.mov';
+    return fallback;
   }
 
   /// 任意色号 —— 打开自定义取色器（hex 直填 + H/S/L 滑杆）。
@@ -534,6 +676,44 @@ class _AccentCustomSwatch extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 「从对话里选」那一格里的一件媒体（图或视频）。
+class _GeneratedMediaThumb extends StatelessWidget {
+  final GeneratedMedia media;
+
+  const _GeneratedMediaThumb({required this.media});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bytes = media.bytes;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox(
+        width: 88,
+        height: 88,
+        child: media.isVideo
+            ? ColoredBox(
+                color: theme.colorScheme.surfaceContainerHighest,
+                child: const Center(
+                  child: Icon(Icons.play_circle_outline, size: 28),
+                ),
+              )
+            : (bytes != null
+                  ? Image.memory(
+                      bytes,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const ColoredBox(
+                        color: Color(0x22000000),
+                      ),
+                    )
+                  : const ColoredBox(
+                      color: Color(0x22000000),
+                    )),
       ),
     );
   }

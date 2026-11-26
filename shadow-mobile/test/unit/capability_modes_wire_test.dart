@@ -27,6 +27,7 @@ void main() {
             Capability.photos => AuthorizationMode.askEveryTime,
             Capability.notificationsRead => AuthorizationMode.askEveryTime,
             Capability.mobileUse => AuthorizationMode.fullAccess,
+            Capability.mediaGenerate => AuthorizationMode.askEveryTime,
           });
       expect(payload, {
         'calendar_read': 'ask',
@@ -36,6 +37,7 @@ void main() {
         'photos': 'ask',
         'notifications_read': 'ask',
         'mobile_use': 'full',
+        'media_generate': 'ask',
       });
     });
 

@@ -112,6 +112,72 @@ void main() {
       expect(flows, isEmpty);
     });
 
+    // ⚠️ **注册面**（`POST /api/telencephalon/neuron/admin/model`）——
+    // 「下载完自动注册 ASR 引擎」那一手靠它 ⇒ ⇒ 这一族钉的是**请求形状**。
+    group('neuronRegisterModel()', () {
+      test('❶ POST camelCase 字段 ＋ 带 admin 钥匙 ＋ 落点原样递', () async {
+        late http.Request captured;
+        final c = TelencephalonClient(
+          baseUrl: 'http://127.0.0.1:60080',
+          client: http_testing.MockClient((request) async {
+            captured = request;
+            return http.Response(jsonEncode({'status': 'loaded'}), 200);
+          }),
+        );
+        c.setAdminToken('the-real-admin-key');
+        try {
+          await c.neuronRegisterModel(
+            capability: 'asr',
+            modelId: 'whisper-tiny',
+            engine: 'candle',
+            pathOrRepo:
+                '/data/user/0/com.ibloc.shadow/files/models/asr/whisper-tiny',
+          );
+        } finally {
+          c.dispose();
+        }
+        expect(captured.method, 'POST');
+        expect(captured.url.path, '/api/telencephalon/neuron/admin/model');
+        // ⚠️ **camelCase**（端脑 serde rename_all）⇒ ⇒ snake_case 会被
+        // ⇒ ⇒ 400「missing field modelId」挡掉 ⇒ ⇒ **那一格探不成**。
+        final body = jsonDecode(captured.body) as Map<String, dynamic>;
+        expect(body['capability'], 'asr');
+        expect(body['modelId'], 'whisper-tiny');
+        expect(body['engine'], 'candle');
+        expect(body['pathOrRepo'], endsWith('asr/whisper-tiny'));
+        expect(body.containsKey('model_id'), isFalse);
+        // ⚠️ **写门** ⇒ ⇒ admin 钥匙必须带上。
+        expect(captured.headers['X-Admin-Token'], 'the-real-admin-key');
+      });
+
+      test('❷ 非 2xx ⇒ ⇒ 抛错（失败要带出去，不许静悄悄）', () async {
+        final c = TelencephalonClient(
+          baseUrl: 'http://127.0.0.1:60080',
+          client: http_testing.MockClient((request) async {
+            return http.Response(
+              jsonEncode({
+                'error':
+                    'neuron register_model failed: Invalid ASR engine: unknown AsrImpl: sherpa',
+              }),
+              500,
+            );
+          }),
+        );
+        try {
+          await expectLater(
+            c.neuronRegisterModel(
+              capability: 'asr',
+              modelId: 'sensevoice-small',
+              engine: 'sherpa',
+            ),
+            throwsA(isA<TelencephalonException>()),
+          );
+        } finally {
+          c.dispose();
+        }
+      });
+    });
+
     // 服务端（telencephalon flow/api/drafts.rs）回的是**裸 JSON 数组**，元素是
     // DraftFlow = { flow, provenance }（嵌套）。旧实现用 `_get`（假定对象体）
     // 对数组 cast 直接抛 ⇒ 端脑流程页整个进 error 态 —— 这三条钉住三种形状。

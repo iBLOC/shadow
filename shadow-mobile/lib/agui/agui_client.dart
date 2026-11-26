@@ -1,8 +1,51 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
 import 'agui_events.dart';
+
+/// **这一轮的中止器** —— 取消它 ⇒ ⇒ 这一发**真的断了**。
+///
+/// ## 为什么需要它（**这一格是踩出来的**）
+///
+/// Dart 的 `async*` 取消**只在下一个 `yield` 处生效** ⇒ ⇒ 而那一层正
+/// 卡在 `await for`（等上游）⇒ ⇒ **取消根本传不下去** ⇒ ⇒
+/// `subscription.cancel()` **永远不返回** ⇒ ⇒ 那一发永远断不了
+/// ⇒ ⇒ 「停止」按下去**什么都不会发生**。
+///
+/// ⇒ ⇒ 所以中止器**不靠外层的取消** ⇒ ⇒ 它直接挂住**最里层**那个
+/// HTTP 响应体的订阅 ⇒ ⇒ 取消 ⇒ ⇒ **订阅被取消**（连接关闭 ⇒ ⇒
+/// 端脑那一侧看见断连）＋ **门被关上**（`await for` 那一格立刻结束）。
+class AguiCancelToken {
+  final List<void Function()> _onCancel = <void Function()>[];
+  bool _cancelled = false;
+
+  /// 已经被取消了没有。
+  bool get isCancelled => _cancelled;
+
+  /// 挂一个「取消时要做的动作」。
+  ///
+  /// ⚠️ **已经取消过了 ⇒ ⇒ 立刻做**（那一格不能等 —— 挂上来的时候
+  /// 事情早发生完了 ⇒ ⇒ 不做 ⇒ ⇒ 那一发永远断不了）。
+  void onCancel(void Function() action) {
+    if (_cancelled) {
+      action();
+      return;
+    }
+    _onCancel.add(action);
+  }
+
+  /// **取消这一轮** ⇒ ⇒ 上游断 ＋ 门关。
+  void cancel() {
+    if (_cancelled) return;
+    _cancelled = true;
+    for (final void Function() action in List<void Function()>.of(_onCancel)) {
+      action();
+    }
+    _onCancel.clear();
+  }
+}
 
 /// AG-UI 的适配端点（端脑 `ag-ui:stream`）。
 String aguiStreamPath(String conversationId) {
@@ -135,10 +178,15 @@ class AguiClient {
         _http = httpClient ?? http.Client();
 
   /// 跑一轮（POST ＋ SSE）⇒ ⇒ 逐个事件吐出来。
+  ///
+  /// ⚠️ **`cancel`＝中止器** ⇒ ⇒ 取消它 ⇒ ⇒ **这一发真的断了**
+  /// （订阅被取消 ⇒ ⇒ 连接关闭 ⇒ ⇒ 端脑那一侧看见断连）⇒ ⇒ 见
+  /// [`AguiCancelToken`] 那段「为什么需要它」。
   Stream<AguiEvent> streamTurn(
     String conversationId,
-    Map<String, dynamic> request,
-  ) async* {
+    Map<String, dynamic> request, {
+    AguiCancelToken? cancel,
+  }) async* {
     final Map<String, String> headers = <String, String>{
       'Content-Type': 'application/json',
       ...await readHeaders(),
@@ -158,9 +206,30 @@ class AguiClient {
       );
     }
 
+    // ⚠️ **自己拿订阅**（不是 `await for` 拿的）⇒ ⇒ 中止器**够得着**它
+    // ⇒ ⇒ 取消 ⇒ ⇒ **订阅被取消**（连接关闭）＋ **门关上**
+    // ⇒ ⇒ `await for` 那一格**立刻**结束 ⇒ ⇒ 整条链**解开**。
+    final StreamController<List<int>> gate = StreamController<List<int>>();
+    final StreamSubscription<List<int>> sub = response.stream.listen(
+      (List<int> chunk) {
+        if (!gate.isClosed) gate.add(chunk);
+      },
+      onError: (Object error, StackTrace stack) {
+        if (!gate.isClosed) gate.addError(error, stack);
+      },
+      onDone: () {
+        if (!gate.isClosed) gate.close();
+      },
+    );
+    cancel?.onCancel(() {
+      sub.cancel();
+      if (!gate.isClosed) gate.close();
+    });
+
     String buffer = '';
-    await for (final String piece
-        in const Utf8Decoder(allowMalformed: true).bind(response.stream)) {
+    await for (final String piece in const Utf8Decoder(
+      allowMalformed: true,
+    ).bind(gate.stream)) {
       buffer += piece;
       final SseParseResult parsed = parseSseDataLines(buffer);
       buffer = parsed.rest;

@@ -95,6 +95,11 @@ class DocumentsClient {
           headers: _headers(contentType: 'application/json'),
           body: body == null ? null : jsonEncode(body),
         ),
+      'PATCH' => await _client.patch(
+          uri,
+          headers: _headers(contentType: 'application/json'),
+          body: body == null ? null : jsonEncode(body),
+        ),
       'DELETE' => await _client.delete(uri, headers: _headers()),
       _ => throw ArgumentError('文档面不支持这个方法：$method'),
     };
@@ -173,6 +178,7 @@ class DocumentsClient {
     String? text,
     String? source,
     String? tenantId,
+    String? textSource,
   }) async {
     final tenant = _tenant(tenantId);
     final query = <String, String>{
@@ -181,6 +187,9 @@ class DocumentsClient {
       'kind': kind,
       if (text != null && text.isNotEmpty) 'text': text,
       if (source != null && source.isNotEmpty) 'source': source,
+      // ⚠️ **「这段正文从哪来」** —— 调用方抽的（OCR／图像理解）要带着
+      // 它的出处一起进来 ⇒ ⇒ 索引行记的是「从哪来」，不是「这是文本」。
+      if (textSource != null && textSource.isNotEmpty) 'textSource': textSource,
     };
     final suffix = Uri(queryParameters: query).query;
     // ⚠️ **body 是裸字节** —— 见类头那条契约陷阱。
@@ -190,6 +199,61 @@ class DocumentsClient {
       contentType: mime,
     );
     final decoded = _decodeJson(response);
+    return LibraryDocument.fromJson(decoded);
+  }
+
+  /// **三通道搜索** —— `POST /api/documents/search`。
+  ///
+  /// ⚠️ **三段各回各的**（与桌面端 `documentsClient.ts` 同构）：
+  /// **按文件找**（名字列 BM25）／**按内容找**（正文列 BM25）／**按意思找**
+  /// （向量）⇒ ⇒ **互不可比** ⇒ ⇒ 界面分三段渲染，不合成一个分数。
+  ///
+  /// ⚠️ 老服务端没有 `content` 这一段 ⇒ ⇒ **那一段读到 null 就当空**
+  /// （降级不崩）⇒ ⇒ 「没这一段」与「这一段空」在屏上长得一样，
+  /// 但都不是「搜索失败」。
+  Future<LibrarySearchResults> search(
+    String query, {
+    int limit = 20,
+    String? tenantId,
+  }) async {
+    final tenant = _tenant(tenantId);
+    final decoded = await _request<Map<String, dynamic>>(
+      'POST',
+      '/hippocampus/api/documents/search',
+      body: <String, dynamic>{
+        'query': query,
+        'tenantId': tenant,
+        'limit': limit,
+      },
+    );
+    return LibrarySearchResults.fromJson(decoded);
+  }
+
+  /// **改一行** —— `PATCH /api/documents/{tenant}/{id}`。
+  ///
+  /// ⚠️ **改向量**是这一条存在的理由之一（2026-11-25）：图片与文档要做
+  /// 向量化索引 ⇒ ⇒ 若这台大脑有一枚**能吃图片的**向量模型 ⇒ ⇒ 调用方
+  /// 把它算好的向量递上来 ⇒ ⇒ 索引行就用**它**。
+  Future<LibraryDocument> update(
+    String id, {
+    String? name,
+    String? kind,
+    List<double>? embedding,
+    String? vectorSource,
+    String? tenantId,
+  }) async {
+    final tenant = _tenant(tenantId);
+    final decoded = await _request<Map<String, dynamic>>(
+      'PATCH',
+      '/hippocampus/api/documents/'
+          '${Uri.encodeComponent(tenant)}/${Uri.encodeComponent(id)}',
+      body: <String, dynamic>{
+        if (name != null) 'name': name,
+        if (kind != null) 'kind': kind,
+        if (embedding != null) 'embedding': embedding,
+        if (vectorSource != null) 'vectorSource': vectorSource,
+      },
+    );
     return LibraryDocument.fromJson(decoded);
   }
 
@@ -264,6 +328,20 @@ class LibraryDocument {
   /// `metadata.kind` —— 产物是 `artifact`（自由词表）。
   final String kind;
 
+  /// **正文从哪来**（`metadata.textSource`）：
+  /// `caller`／`bytes`／`ocr`／`vision`／`none`。
+  ///
+  /// ⚠️ **null ＝ 这一行没记来源**（不是「没有正文」）⇒ ⇒ 界面能说
+  /// 「没写来源」而不是「没有正文」。
+  final String? textSource;
+
+  /// **向量从哪来**（`metadata.vectorSource`）：
+  /// `multimodalEmbeddingModel`／`embeddingModel`／`hashBagFallback`。
+  ///
+  /// ⚠️ `hashBagFallback` ＝ **这个向量不是语义向量**（是确定性哈希
+  /// 兜底）⇒ ⇒ 「按意思找」那一段在这台机器上**没有语义**。
+  final String? vectorSource;
+
   const LibraryDocument({
     required this.id,
     required this.tenantId,
@@ -275,6 +353,8 @@ class LibraryDocument {
     required this.createdAt,
     required this.updatedAt,
     required this.kind,
+    this.textSource,
+    this.vectorSource,
   });
 
   factory LibraryDocument.fromJson(Map<String, dynamic> json) {
@@ -301,11 +381,48 @@ class LibraryDocument {
       createdAt: parseDate(json['created_at']),
       updatedAt: parseDate(json['updated_at']),
       kind: (kind is String && kind.isNotEmpty) ? kind : 'file',
+      textSource: meta['textSource'] is String
+          ? meta['textSource'] as String
+          : null,
+      vectorSource: meta['vectorSource'] is String
+          ? meta['vectorSource'] as String
+          : null,
     );
   }
 
   bool get isImage => mime.startsWith('image/');
   bool get isVideo => mime.startsWith('video/');
+
+  /// **【HTML 报告】** —— `text/html`（含 `application/xhtml+xml`）。
+  ///
+  /// ⚠️ **判据是 mime，不是名字** —— 一个叫 `report.html` 的 markdown
+  /// 文件仍然是 markdown ⇒ ⇒ 报告那一格说的是**它是什么格式**。
+  bool get isReport {
+    final m = mime.toLowerCase();
+    return m == 'text/html' || m == 'application/xhtml+xml';
+  }
+
+  /// **【文档】** —— 不是图、不是视频、也不是报告的那一档。
+  ///
+  /// ⚠️ **四档互斥且穷尽** —— 文档 / 图片 / 视频 / 报告 ⇒ ⇒
+  /// 一行**只**落一档 ⇒ ⇒ 屏上四个条数加起来**等于**总数
+  /// （不许同一行在「报告」与「文档」里各算一次）。
+  bool get isDocument => !isImage && !isVideo && !isReport;
+
+  /// **【能在 App 里直接看】** 那一档 —— 纯文本族（HTML → Markdown →
+  /// 纯文本 → JSON → CSV）。
+  ///
+  /// ⚠️ **PDF 那些看不了** ⇒ ⇒ 它们不在这一档里 ⇒ ⇒ 界面上只能给「下载到本机」。
+  bool get isTextual =>
+      isReport ||
+      mime.startsWith('text/') ||
+      mime == 'application/json' ||
+      mime == 'application/xml';
+
+  /// **【产物】** —— 聊天里生成后归档的那一档。
+  ///
+  /// ⚠️ 用户自己传的文件不是产物 ⇒ ⇒ 两者在屏上要长得不一样。
+  bool get isArtifact => kind == 'artifact';
 }
 
 /// 取回的一份字节（`Content-Type` 由服务端按存的 mime 给）。
@@ -327,4 +444,78 @@ class LibraryDeleteResult {
     required this.bytesDeleted,
     required this.bytesError,
   });
+}
+
+/// **一条命中** —— 文档 ＋ 那一通道的分数 ＋ 通道名。
+///
+/// ⚠️ **分数不可比** —— BM25（名字列／正文列）与余弦（向量列）是三种
+/// 量纲 ⇒ ⇒ 界面分三段渲染，不把它们排成一张表。
+class LibraryDocumentHit {
+  final LibraryDocument document;
+  final double score;
+
+  /// `keyword`（按文件找）／`content`（按内容找）／`vector`（按意思找）。
+  final String channel;
+
+  const LibraryDocumentHit({
+    required this.document,
+    required this.score,
+    required this.channel,
+  });
+
+  factory LibraryDocumentHit.fromJson(Map<String, dynamic> json) {
+    final doc = (json['document'] is Map<String, dynamic>)
+        ? json['document'] as Map<String, dynamic>
+        : const <String, dynamic>{};
+    return LibraryDocumentHit(
+      document: LibraryDocument.fromJson(doc),
+      score: (json['score'] as num?)?.toDouble() ?? 0,
+      channel: json['channel'] as String? ?? 'keyword',
+    );
+  }
+}
+
+/// **三通道的结果** —— 各自一段，互不融合。
+///
+/// ⚠️ **老服务端没有 `content` 那一段** ⇒ ⇒ 读到 null 就当空列表
+/// （降级不崩）⇒ ⇒ 「没有这一段」与「这一段空」不是同一件事，但都
+/// **不是**「搜索失败」。
+class LibrarySearchResults {
+  /// 按**文件名**找（名字列 BM25）。
+  final List<LibraryDocumentHit> keyword;
+
+  /// 按**正文**找（正文列 BM25）。
+  final List<LibraryDocumentHit> content;
+
+  /// 按**意思**找（向量）。
+  final List<LibraryDocumentHit> vector;
+
+  const LibrarySearchResults({
+    this.keyword = const <LibraryDocumentHit>[],
+    this.content = const <LibraryDocumentHit>[],
+    this.vector = const <LibraryDocumentHit>[],
+  });
+
+  factory LibrarySearchResults.fromJson(Map<String, dynamic> json) {
+    List<LibraryDocumentHit> read(String key) {
+      final raw = (json[key] as List?) ?? const [];
+      return raw
+          .whereType<Map<String, dynamic>>()
+          .map(LibraryDocumentHit.fromJson)
+          .toList();
+    }
+
+    return LibrarySearchResults(
+      keyword: read('keyword'),
+      content: read('content'),
+      vector: read('vector'),
+    );
+  }
+
+  /// 三段合起来的条数（**只是条数**，不是分数之和）。
+  int get total =>
+      keyword.length + content.length + vector.length;
+
+  /// 三个通道**都**空的 ⇒ ⇒ 这一次搜索**没命中**。
+  bool get isEmpty => total == 0;
 }

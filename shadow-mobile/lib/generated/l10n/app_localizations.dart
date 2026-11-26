@@ -553,6 +553,78 @@ abstract class AppLocalizations {
   /// **'Undo'**
   String get messageActionUndo;
 
+  /// No description provided for @chatStopGenerating.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop generating'**
+  String get chatStopGenerating;
+
+  /// No description provided for @chatCancelling.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping…'**
+  String get chatCancelling;
+
+  /// No description provided for @chatStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get chatStopped;
+
+  /// No description provided for @chatStoppedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You stopped this turn; the half reply is kept here. It still counts as part of the conversation (the model sees it next turn).'**
+  String get chatStoppedHint;
+
+  /// No description provided for @chatQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued'**
+  String get chatQueued;
+
+  /// No description provided for @chatSendNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Send now'**
+  String get chatSendNow;
+
+  /// No description provided for @chatRemoveFromQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from queue'**
+  String get chatRemoveFromQueue;
+
+  /// No description provided for @chatSendModeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'While a turn is running, a new message'**
+  String get chatSendModeLabel;
+
+  /// No description provided for @chatSendModeQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue'**
+  String get chatSendModeQueue;
+
+  /// No description provided for @chatSendModeQueueHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue the new message until this turn finishes (nothing is lost).'**
+  String get chatSendModeQueueHint;
+
+  /// No description provided for @chatSendModeInterrupt.
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupt'**
+  String get chatSendModeInterrupt;
+
+  /// No description provided for @chatSendModeInterruptHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut off the current turn and send this one right away (the cut-off turn still counts as part of the conversation).'**
+  String get chatSendModeInterruptHint;
+
   /// No description provided for @messageActionQuote.
   ///
   /// In en, this message translates to:
@@ -1072,8 +1144,32 @@ abstract class AppLocalizations {
   /// No description provided for @asrFailed.
   ///
   /// In en, this message translates to:
-  /// **'Speech was not recognized: {reason}'**
+  /// **'Voice input failed: {reason}'**
   String asrFailed(Object reason);
+
+  /// No description provided for @asrAddCloudProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a cloud provider'**
+  String get asrAddCloudProvider;
+
+  /// No description provided for @asrDownloadLocalModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Download a local model'**
+  String get asrDownloadLocalModel;
+
+  /// No description provided for @asrPickVoiceModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a speech-recognition model'**
+  String get asrPickVoiceModel;
+
+  /// No description provided for @asrTierNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'This brain has no speech-recognition tier set yet — add a provider or download a local model first, then point the tier at it'**
+  String get asrTierNotSet;
 
   /// No description provided for @ttsEngineAndroid.
   ///
@@ -3661,6 +3757,12 @@ abstract class AppLocalizations {
   /// **'Clear'**
   String get settingsChatBackgroundClear;
 
+  /// No description provided for @settingsChatBackgroundFromChat.
+  ///
+  /// In en, this message translates to:
+  /// **'From this conversation'**
+  String get settingsChatBackgroundFromChat;
+
   /// No description provided for @settingsChatBackgroundFailed.
   ///
   /// In en, this message translates to:
@@ -4039,6 +4141,12 @@ abstract class AppLocalizations {
   /// **'Read photos'**
   String get capabilityPhotos;
 
+  /// No description provided for @capabilityMediaGenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate images and videos'**
+  String get capabilityMediaGenerate;
+
   /// No description provided for @capabilityAuthAsk.
   ///
   /// In en, this message translates to:
@@ -4105,11 +4213,35 @@ abstract class AppLocalizations {
   /// **'Not supported on this platform'**
   String get capabilityUnsupportedPlatform;
 
+  /// No description provided for @capabilityNoSystemPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'No system permission for this capability'**
+  String get capabilityNoSystemPermission;
+
   /// No description provided for @capabilityMobileUse.
   ///
   /// In en, this message translates to:
   /// **'Phone control'**
   String get capabilityMobileUse;
+
+  /// No description provided for @capabilityRequestMediaGenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'to generate an image or a video (this uses your model quota)'**
+  String get capabilityRequestMediaGenerate;
+
+  /// No description provided for @capabilityArgMediaGenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'the picture it wants to make: {prompt}'**
+  String capabilityArgMediaGenerate(String prompt);
+
+  /// No description provided for @capabilityArgMediaGenerateEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'an image or a video (no prompt given)'**
+  String get capabilityArgMediaGenerateEmpty;
 
   /// No description provided for @capabilityRequestMobileUse.
   ///
@@ -5065,6 +5197,12 @@ abstract class AppLocalizations {
   /// **'All'**
   String get libraryFilterAll;
 
+  /// No description provided for @libraryFilterDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents'**
+  String get libraryFilterDocuments;
+
   /// No description provided for @libraryFilterImages.
   ///
   /// In en, this message translates to:
@@ -5077,11 +5215,65 @@ abstract class AppLocalizations {
   /// **'Videos'**
   String get libraryFilterVideos;
 
+  /// No description provided for @libraryFilterReports.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports'**
+  String get libraryFilterReports;
+
   /// No description provided for @libraryEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No archived artifacts yet. Images and videos generated in chat are archived here automatically.'**
+  /// **'No files here yet. Images and videos generated in chat are archived here automatically; files you upload are listed here too.'**
   String get libraryEmpty;
+
+  /// No description provided for @libraryEmptyCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'This category is still empty.'**
+  String get libraryEmptyCategory;
+
+  /// No description provided for @libraryKindArtifact.
+  ///
+  /// In en, this message translates to:
+  /// **'Artifact'**
+  String get libraryKindArtifact;
+
+  /// No description provided for @libraryKindFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get libraryKindFile;
+
+  /// No description provided for @libraryOpenReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Open report'**
+  String get libraryOpenReport;
+
+  /// No description provided for @libraryOpenDocument.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get libraryOpenDocument;
+
+  /// No description provided for @libraryDownloadFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Download to this device'**
+  String get libraryDownloadFile;
+
+  /// No description provided for @libraryCannotPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'This one cannot be previewed in the app ({mime}) — download it and open it locally.'**
+  String libraryCannotPreview(String mime);
+
+  /// No description provided for @libraryReportLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'This one could not be read: {reason}'**
+  String libraryReportLoadFailed(String reason);
 
   /// No description provided for @libraryLoadFailed.
   ///
@@ -5464,6 +5656,240 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start brain'**
   String get brainStartupStart;
+
+  /// No description provided for @memoryManageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory management'**
+  String get memoryManageTitle;
+
+  /// No description provided for @memoryManageReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload'**
+  String get memoryManageReload;
+
+  /// No description provided for @memoryManageCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'{hot} hot (not in the vector space yet) · {cold} cold'**
+  String memoryManageCounts(int hot, int cold);
+
+  /// No description provided for @memoryManageHot.
+  ///
+  /// In en, this message translates to:
+  /// **'Hot'**
+  String get memoryManageHot;
+
+  /// No description provided for @memoryManageCold.
+  ///
+  /// In en, this message translates to:
+  /// **'Cold'**
+  String get memoryManageCold;
+
+  /// No description provided for @memoryManageGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Graph'**
+  String get memoryManageGraph;
+
+  /// No description provided for @memoryManageDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents'**
+  String get memoryManageDocuments;
+
+  /// No description provided for @memoryManageHotHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Just written, not in the vector space yet'**
+  String get memoryManageHotHint;
+
+  /// No description provided for @memoryManageColdHint.
+  ///
+  /// In en, this message translates to:
+  /// **'In the vector space — findable by meaning'**
+  String get memoryManageColdHint;
+
+  /// No description provided for @memoryManageGraphHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ontology graph: nodes and relations'**
+  String get memoryManageGraphHint;
+
+  /// No description provided for @memoryManageDocumentsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Library: files, text and vectors'**
+  String get memoryManageDocumentsHint;
+
+  /// No description provided for @memoryManageSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Find by file name, by content or by meaning'**
+  String get memoryManageSearchHint;
+
+  /// No description provided for @memoryManageSearchByName.
+  ///
+  /// In en, this message translates to:
+  /// **'By file name'**
+  String get memoryManageSearchByName;
+
+  /// No description provided for @memoryManageSearchByContent.
+  ///
+  /// In en, this message translates to:
+  /// **'By content'**
+  String get memoryManageSearchByContent;
+
+  /// No description provided for @memoryManageSearchByMeaning.
+  ///
+  /// In en, this message translates to:
+  /// **'By meaning'**
+  String get memoryManageSearchByMeaning;
+
+  /// No description provided for @memoryManageSearchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No hits.'**
+  String get memoryManageSearchEmpty;
+
+  /// No description provided for @memoryManageNoDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'No documents yet.'**
+  String get memoryManageNoDocuments;
+
+  /// No description provided for @memoryManageTextSourceCaller.
+  ///
+  /// In en, this message translates to:
+  /// **'Text: supplied by the caller'**
+  String get memoryManageTextSourceCaller;
+
+  /// No description provided for @memoryManageTextSourceBytes.
+  ///
+  /// In en, this message translates to:
+  /// **'Text: the file itself is text'**
+  String get memoryManageTextSourceBytes;
+
+  /// No description provided for @memoryManageTextSourceOcr.
+  ///
+  /// In en, this message translates to:
+  /// **'Text: read by OCR'**
+  String get memoryManageTextSourceOcr;
+
+  /// No description provided for @memoryManageTextSourceVision.
+  ///
+  /// In en, this message translates to:
+  /// **'Text: read by image understanding'**
+  String get memoryManageTextSourceVision;
+
+  /// No description provided for @memoryManageTextSourceNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Text: none (findable by file name only)'**
+  String get memoryManageTextSourceNone;
+
+  /// No description provided for @memoryManageTextSourceUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Text: source not recorded'**
+  String get memoryManageTextSourceUnknown;
+
+  /// No description provided for @memoryManageVectorSourceModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Vector: from an embedding model'**
+  String get memoryManageVectorSourceModel;
+
+  /// No description provided for @memoryManageVectorSourceMultimodal.
+  ///
+  /// In en, this message translates to:
+  /// **'Vector: from a multimodal embedding model'**
+  String get memoryManageVectorSourceMultimodal;
+
+  /// No description provided for @memoryManageVectorSourceHashBag.
+  ///
+  /// In en, this message translates to:
+  /// **'Vector: hash-bag fallback (no embedding model on this machine — no meaning)'**
+  String get memoryManageVectorSourceHashBag;
+
+  /// No description provided for @memoryManageVectorSourceUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Vector: source not recorded'**
+  String get memoryManageVectorSourceUnknown;
+
+  /// No description provided for @memoryManageHotEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The hot layer is empty - the rows just written have not been promoted to the cold layer yet.'**
+  String get memoryManageHotEmpty;
+
+  /// No description provided for @memoryManageColdEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The cold layer is empty.'**
+  String get memoryManageColdEmpty;
+
+  /// No description provided for @memoryManagePickHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a category above to list its items here.'**
+  String get memoryManagePickHint;
+
+  /// No description provided for @commonOk.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get commonOk;
+
+  /// No description provided for @flowRunCompletedNoOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'The run finished with no output.'**
+  String get flowRunCompletedNoOutput;
+
+  /// No description provided for @hubCountActive.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} active'**
+  String hubCountActive(int count);
+
+  /// No description provided for @hubCountServers.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} servers'**
+  String hubCountServers(int count);
+
+  /// No description provided for @hubCountFlows.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} flows'**
+  String hubCountFlows(int count);
+
+  /// No description provided for @hubCountOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} online'**
+  String hubCountOnline(int count);
+
+  /// No description provided for @hubCountDocs.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} docs'**
+  String hubCountDocs(int count);
+
+  /// No description provided for @hubModelsLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local models'**
+  String get hubModelsLocal;
+
+  /// No description provided for @hubOntologySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Template packages · ontology'**
+  String get hubOntologySubtitle;
 }
 
 class _AppLocalizationsDelegate

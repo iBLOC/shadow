@@ -61,6 +61,7 @@ class ThemeAppearanceNotifier extends StateNotifier<ThemeAppearance> {
             ? null
             : Color(_config.surfaceOverrideValue!),
         chatBackgroundPath: _config.chatBackgroundPath,
+        chatBackgroundVideoPath: _config.chatBackgroundVideoPath,
       );
     } catch (e) {
       // 读配置失败就用默认值 —— 外观不该因为配置文件坏了就进不去 App
@@ -98,6 +99,15 @@ class ThemeAppearanceNotifier extends StateNotifier<ThemeAppearance> {
         ? state.copyWith(clearSurfaceOverride: true)
         : state.copyWith(surfaceOverride: color);
     await _config.setSurfaceOverride(color?.toARGB32());
+  }
+
+  /// 设置聊天背景**视频**（落盘路径）。null / 空串 = 去掉视频背景。
+  Future<void> setChatBackgroundVideoPath(String? path) async {
+    final next = (path == null || path.isEmpty) ? null : path;
+    state = next == null
+        ? state.copyWith(clearChatBackgroundVideoPath: true)
+        : state.copyWith(chatBackgroundVideoPath: next);
+    await _config.setChatBackgroundVideoPath(next);
   }
 
   /// 设置聊天背景图（落盘路径）。null / 空串 = 恢复默认渐变底。

@@ -261,6 +261,18 @@ describe('memoryStore', () => {
     expect(url).toContain('tenantId=persona-ada');
   });
 
+  it('setPersona 换人格 = **两本**客户端都换租户（本体面那本原来漏了）', async () => {
+    mockFetch.mockResolvedValue(jsonResponse([]));
+    const { useMemoryStore } = await import('../../stores/memoryStore');
+    const { ontologyClient } = await import('../../lib/ontologyClient');
+
+    // ⚠️ **两个不同的值** —— 只测一次分不清「接上了」与「恰好是常量」。
+    useMemoryStore.getState().setPersona('persona-ada');
+    expect(ontologyClient.currentTenant()).toBe('persona-ada');
+    useMemoryStore.getState().setPersona('persona-bob');
+    expect(ontologyClient.currentTenant()).toBe('persona-bob');
+  });
+
   it('clearError clears error state', async () => {
     mockFetch.mockResolvedValue(errorResponse());
     const { useMemoryStore } = await import('../../stores/memoryStore');

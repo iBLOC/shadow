@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/telencephalon/telencephalon_client.dart';
+import 'chat/markdown_text.dart';
 import 'responsive.dart';
 import 'visual_qa_clarification_chip.dart';
 
@@ -97,7 +98,12 @@ class MessageBubble extends StatelessWidget {
               ? Theme.of(context).colorScheme.primary
               : isSystem
               ? Theme.of(context).colorScheme.errorContainer
-              : Theme.of(context).colorScheme.surfaceContainerHighest,
+              // 助手回复是一张**卡片** ⇒ ⇒ 底色走主题里的「卡片」那一档
+              // （比页面底色浮一档）。以前取的是 `surfaceContainerHighest`，
+              // 而那个角色在主题里**没填** ⇒ ⇒ 兑成了页面底色 ⇒ ⇒ 卡片
+              // 与页面没有区分，只剩一圈描边。
+              : Theme.of(context).cardTheme.color ??
+                    Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(12),
           // 助手回复是一张**卡片**（与桌面端同一条样式：border border-border
           // bg-card）—— 用户气泡实底主色、系统气泡错误底色，都不描边。
@@ -108,16 +114,22 @@ class MessageBubble extends StatelessWidget {
                     color: Theme.of(context).colorScheme.outlineVariant,
                   ),
         ),
-        child: Text(
-          message.content,
-          style: TextStyle(
-            color: isUser
-                ? Theme.of(context).colorScheme.onPrimary
-                : isSystem
-                ? Theme.of(context).colorScheme.onErrorContainer
-                : Theme.of(context).colorScheme.onSurface,
-          ),
-        ),
+        // 用户原话照画（用户打的星号就是星号）；**助手与系统消息按
+        // Markdown 画** —— 模型的回复是 Markdown 写的，裸 Text 会把
+        // `**` 与 `#` 原样给用户看（2026-11-26 真机走查）。
+        child: isUser
+            ? Text(
+                message.content,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onPrimary,
+                ),
+              )
+            : MarkdownText(
+                message.content,
+                color: isSystem
+                    ? Theme.of(context).colorScheme.onErrorContainer
+                    : Theme.of(context).colorScheme.onSurface,
+              ),
       ),
     );
   }

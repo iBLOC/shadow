@@ -120,7 +120,7 @@ void main() {
       // ⚠️ **13**（2026-11-17）：`set_chat_background` 加进来 ⇒ ⇒ 它也带
       // **相册**那一档（背景图来自相册 ⇒ ⇒ 读相册要授权）⇒ ⇒ 这一格
       // **多一个**能力工具要盯 ⇒ ⇒ 数目跟着工具走，不是拍脑袋的数。
-      expect(checked, 13, reason: '**每一个**能力工具都要被这一格点到');
+      expect(checked, 15, reason: '**每一个**能力工具都要被这一格点到');
       expect(
         covered,
         {
@@ -130,6 +130,7 @@ void main() {
           'sms',
           'photos',
           'notifications_read',
+          'media_generate',
           'mobile_use',
         },
         reason: '七档能力都要在 tools 数组里向模型说清「要哪一档」',

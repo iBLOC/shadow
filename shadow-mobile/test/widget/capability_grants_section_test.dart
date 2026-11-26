@@ -106,7 +106,7 @@ void main() {
       expect(find.text(label), findsOneWidget, reason: '$label 那一行不见了');
     }
     // ⚠️ 默认档位 = 每次询问（fail-closed）—— 七项各一个下拉。
-    expect(find.text('每次询问'), findsNWidgets(7));
+    expect(find.text('每次询问'), findsNWidgets(8));
     expect(find.text('完全访问'), findsNothing);
   });
 
@@ -278,7 +278,7 @@ void main() {
     expect(find.text('彻底关闭'), findsOneWidget);
     expect(find.textContaining('模型看不到这个能力'), findsOneWidget);
     // ⚠️ 别的六行**不受影响** ⇒ ⇒ 分档是独立的。
-    expect(find.text('每次询问'), findsNWidgets(6));
+    expect(find.text('每次询问'), findsNWidgets(7));
   });
 
   testWidgets('iOS 上短信那一行标成「当前平台不支持」且不给「去授权」入口', (

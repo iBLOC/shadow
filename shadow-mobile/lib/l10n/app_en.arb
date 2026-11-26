@@ -75,6 +75,18 @@
   "messageDebugJsonCopiedToast": "Chat JSON copied to clipboard",
   "messageActionRetry": "Retry",
   "messageActionUndo": "Undo",
+  "chatStopGenerating": "Stop generating",
+  "chatCancelling": "Stopping…",
+  "chatStopped": "Stopped",
+  "chatStoppedHint": "You stopped this turn; the half reply is kept here. It still counts as part of the conversation (the model sees it next turn).",
+  "chatQueued": "Queued",
+  "chatSendNow": "Send now",
+  "chatRemoveFromQueue": "Remove from queue",
+  "chatSendModeLabel": "While a turn is running, a new message",
+  "chatSendModeQueue": "Queue",
+  "chatSendModeQueueHint": "Queue the new message until this turn finishes (nothing is lost).",
+  "chatSendModeInterrupt": "Interrupt",
+  "chatSendModeInterruptHint": "Cut off the current turn and send this one right away (the cut-off turn still counts as part of the conversation).",
   "messageActionQuote": "Quote",
   "chatQuoteMarker": "Quote: ",
   "chatQuoteFromUser": "Your message",
@@ -185,7 +197,11 @@
   "ttsSkipped": "Read-aloud skipped: {reason}",
   "ttsSkippedNotice": "Read-aloud skipped ({reason})",
   "ttsSpeakAnyway": "Read aloud anyway",
-  "asrFailed": "Speech was not recognized: {reason}",
+  "asrFailed": "Voice input failed: {reason}",
+  "asrAddCloudProvider": "Add a cloud provider",
+  "asrDownloadLocalModel": "Download a local model",
+  "asrPickVoiceModel": "Pick a speech-recognition model",
+  "asrTierNotSet": "This brain has no speech-recognition tier set yet — add a provider or download a local model first, then point the tier at it",
   "ttsEngineAndroid": "Android Built-in",
   "ttsEngineExternal": "External Service",
   "ttsStatus": "Engine Status",
@@ -1016,6 +1032,7 @@
   "settingsChatBackgroundDesc": "Pick a background image for the chat page.",
   "settingsChatBackgroundPick": "Choose image",
   "settingsChatBackgroundClear": "Clear",
+  "settingsChatBackgroundFromChat": "From this conversation",
   "settingsChatBackgroundFailed": "Failed to set background: {error}",
   "settingsConfigSaveFailed": "Not saved: {error}",
   "@settingsConfigSaveFailed": {
@@ -1138,6 +1155,7 @@
   "capabilityContacts": "Read contacts",
   "capabilitySms": "Read SMS",
   "capabilityPhotos": "Read photos",
+  "capabilityMediaGenerate": "Generate images and videos",
   "capabilityAuthAsk": "Ask every time",
   "capabilityAuthFull": "Full access",
   "capabilityAuthDisabled": "Disabled",
@@ -1149,7 +1167,18 @@
   "capabilitySystemMissing": "System permission not granted",
   "capabilityRejectedDisabled": "This capability has been disabled in settings",
   "capabilityUnsupportedPlatform": "Not supported on this platform",
+  "capabilityNoSystemPermission": "No system permission for this capability",
   "capabilityMobileUse": "Phone control",
+  "capabilityRequestMediaGenerate": "to generate an image or a video (this uses your model quota)",
+  "capabilityArgMediaGenerate": "the picture it wants to make: {prompt}",
+  "@capabilityArgMediaGenerate": {
+    "placeholders": {
+      "prompt": {
+        "type": "String"
+      }
+    }
+  },
+  "capabilityArgMediaGenerateEmpty": "an image or a video (no prompt given)",
   "capabilityRequestMobileUse": "to control this phone",
   "capabilityRequestMobileReadScreen": "to read what is currently on this phone screen",
   "capabilityRequestMobileTap": "to tap a point on this phone screen",
@@ -1550,9 +1579,33 @@
   "lanBrainCleartextWarning": "Note: LAN direct connection is plain HTTP; credentials are visible on the network (encrypted access ships separately)",
   "libraryTitle": "Library",
   "libraryFilterAll": "All",
+  "libraryFilterDocuments": "Documents",
   "libraryFilterImages": "Images",
   "libraryFilterVideos": "Videos",
-  "libraryEmpty": "No archived artifacts yet. Images and videos generated in chat are archived here automatically.",
+  "libraryFilterReports": "Reports",
+  "libraryEmpty": "No files here yet. Images and videos generated in chat are archived here automatically; files you upload are listed here too.",
+  "libraryEmptyCategory": "This category is still empty.",
+  "libraryKindArtifact": "Artifact",
+  "libraryKindFile": "File",
+  "libraryOpenReport": "Open report",
+  "libraryOpenDocument": "Open",
+  "libraryDownloadFile": "Download to this device",
+  "libraryCannotPreview": "This one cannot be previewed in the app ({mime}) — download it and open it locally.",
+  "@libraryCannotPreview": {
+    "placeholders": {
+      "mime": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryReportLoadFailed": "This one could not be read: {reason}",
+  "@libraryReportLoadFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "libraryLoadFailed": "Could not read the library: {error}",
   "@libraryLoadFailed": {
     "placeholders": {
@@ -1645,5 +1698,85 @@
   "brainStartupStoppedHint": "You stopped the brain earlier - press Start to bring it back.",
   "brainStartupHint": "The first start takes a few seconds - pages wait instead of erroring.",
   "brainStartupRetry": "Retry",
-  "brainStartupStart": "Start brain"
+  "brainStartupStart": "Start brain",
+  "memoryManageTitle": "Memory management",
+  "memoryManageReload": "Reload",
+  "memoryManageCounts": "{hot} hot (not in the vector space yet) · {cold} cold",
+  "@memoryManageCounts": {
+    "placeholders": {
+      "hot": { "type": "int" },
+      "cold": { "type": "int" }
+    }
+  },
+  "memoryManageHot": "Hot",
+  "memoryManageCold": "Cold",
+  "memoryManageGraph": "Graph",
+  "memoryManageDocuments": "Documents",
+  "memoryManageHotHint": "Just written, not in the vector space yet",
+  "memoryManageColdHint": "In the vector space — findable by meaning",
+  "memoryManageGraphHint": "Ontology graph: nodes and relations",
+  "memoryManageDocumentsHint": "Library: files, text and vectors",
+  "memoryManageSearchHint": "Find by file name, by content or by meaning",
+  "memoryManageSearchByName": "By file name",
+  "memoryManageSearchByContent": "By content",
+  "memoryManageSearchByMeaning": "By meaning",
+  "memoryManageSearchEmpty": "No hits.",
+  "memoryManageNoDocuments": "No documents yet.",
+  "memoryManageTextSourceCaller": "Text: supplied by the caller",
+  "memoryManageTextSourceBytes": "Text: the file itself is text",
+  "memoryManageTextSourceOcr": "Text: read by OCR",
+  "memoryManageTextSourceVision": "Text: read by image understanding",
+  "memoryManageTextSourceNone": "Text: none (findable by file name only)",
+  "memoryManageTextSourceUnknown": "Text: source not recorded",
+  "memoryManageVectorSourceModel": "Vector: from an embedding model",
+  "memoryManageVectorSourceMultimodal": "Vector: from a multimodal embedding model",
+  "memoryManageVectorSourceHashBag": "Vector: hash-bag fallback (no embedding model on this machine — no meaning)",
+  "memoryManageVectorSourceUnknown": "Vector: source not recorded",
+  "memoryManageHotEmpty": "The hot layer is empty - the rows just written have not been promoted to the cold layer yet.",
+  "memoryManageColdEmpty": "The cold layer is empty.",
+  "memoryManagePickHint": "Pick a category above to list its items here.",
+  "commonOk": "OK",
+  "flowRunCompletedNoOutput": "The run finished with no output.",
+  "hubCountActive": "{count} active",
+  "@hubCountActive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hubCountServers": "{count} servers",
+  "@hubCountServers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hubCountFlows": "{count} flows",
+  "@hubCountFlows": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hubCountOnline": "{count} online",
+  "@hubCountOnline": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hubCountDocs": "{count} docs",
+  "@hubCountDocs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hubModelsLocal": "Local models",
+  "hubOntologySubtitle": "Template packages · ontology"
 }

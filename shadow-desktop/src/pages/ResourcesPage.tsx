@@ -24,6 +24,10 @@
  * · **按 kind 过滤**：服务端 `metadata.kind` 是自由词表，过滤还在后面。
  * · **PDF/DOCX 抽取**：服务端目前只做 UTF-8 预览 ⇒ ⇒ 二进制文件只能
  *   **按名字**搜到（行里会如实标 `extracted: false`）。
+ *
+ * ⚠️ **三个通道**（2026-11-24）：`keyword` 名字列／`content` 正文列／
+ * `vector` 向量 ⇒ ⇒ 中文正文现在**搜得到**了（正文列走 n-gram），
+ * 而「改名后旧名不再命中」由**改名留痕＋纯子串剔除**守住。
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -57,7 +61,7 @@ function formatBytes(size: number): string {
   return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** 一条命中（两个通道都用这一个形状画，但**分开标通道**）。 */
+/** 一条命中（三个通道都用这一个形状画，但**分开标通道**）。 */
 function HitRow({
   hit,
   onDownload,
@@ -103,6 +107,9 @@ export function ResourcesPage() {
 
   const [documents, setDocuments] = useState<ResourceDocument[]>([]);
   const [keywordHits, setKeywordHits] = useState<ResourceSearchHit[]>([]);
+  /** ⚠️ **正文通道**（2026-11-24）—— 与 `keyword` 分开，
+   *  因为两边的 BM25 分属两套词表（名字列 vs 正文列）⇒ ⇒ 分数不可比。 */
+  const [contentHits, setContentHits] = useState<ResourceSearchHit[]>([]);
   const [vectorHits, setVectorHits] = useState<ResourceSearchHit[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
   const [query, setQuery] = useState('');
@@ -161,6 +168,7 @@ export function ResourcesPage() {
     try {
       const results = await documentsClient.search(q, 20);
       setKeywordHits(results.keyword);
+      setContentHits(results.content);
       setVectorHits(results.vector);
       setHasSearched(true);
     } catch (e) {
@@ -387,8 +395,8 @@ export function ResourcesPage() {
 
       {hasSearched ? (
         <div className="flex flex-col gap-4">
-          {/* ⚠️ **两个通道分开画** —— BM25 与余弦相似度**不可比**
-              ⇒ ⇒ 排成一张表就是骗人。 */}
+          {/* ⚠️ **三个通道分开画** —— 两套 BM25（名字列 vs 正文列）
+              与余弦相似度**互不可比** ⇒ ⇒ 排成一张表就是骗人。 */}
           <section data-testid="resource-keyword-section">
             <h2 className="mb-2 text-sm font-medium text-muted-foreground">
               {t('resources.channel.keyword')}
@@ -402,6 +410,30 @@ export function ResourcesPage() {
                 {keywordHits.map((hit) => (
                   <HitRow
                     key={`kw-${hit.document.id}`}
+                    hit={hit}
+                    onDownload={(doc) => void onDownload(doc)}
+                    disabled={busy}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+          {/* ⚠️ **正文通道**（2026-11-24）—— 中文正文在这里被找到。
+              ⚠️ 它与名字通道**分数不可比**（两套 BM25 词表）⇒ ⇒
+              单独一段，不与上一段混排。 */}
+          <section data-testid="resource-content-section">
+            <h2 className="mb-2 text-sm font-medium text-muted-foreground">
+              {t('resources.channel.content')}
+            </h2>
+            {contentHits.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {t('resources.channelEmpty')}
+              </p>
+            ) : (
+              <ul className="flex flex-col divide-y divide-border">
+                {contentHits.map((hit) => (
+                  <HitRow
+                    key={`ct-${hit.document.id}`}
                     hit={hit}
                     onDownload={(doc) => void onDownload(doc)}
                     disabled={busy}

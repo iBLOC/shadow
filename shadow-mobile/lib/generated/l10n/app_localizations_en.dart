@@ -254,6 +254,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get messageActionUndo => 'Undo';
 
   @override
+  String get chatStopGenerating => 'Stop generating';
+
+  @override
+  String get chatCancelling => 'Stopping…';
+
+  @override
+  String get chatStopped => 'Stopped';
+
+  @override
+  String get chatStoppedHint =>
+      'You stopped this turn; the half reply is kept here. It still counts as part of the conversation (the model sees it next turn).';
+
+  @override
+  String get chatQueued => 'Queued';
+
+  @override
+  String get chatSendNow => 'Send now';
+
+  @override
+  String get chatRemoveFromQueue => 'Remove from queue';
+
+  @override
+  String get chatSendModeLabel => 'While a turn is running, a new message';
+
+  @override
+  String get chatSendModeQueue => 'Queue';
+
+  @override
+  String get chatSendModeQueueHint =>
+      'Queue the new message until this turn finishes (nothing is lost).';
+
+  @override
+  String get chatSendModeInterrupt => 'Interrupt';
+
+  @override
+  String get chatSendModeInterruptHint =>
+      'Cut off the current turn and send this one right away (the cut-off turn still counts as part of the conversation).';
+
+  @override
   String get messageActionQuote => 'Quote';
 
   @override
@@ -528,8 +567,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String asrFailed(Object reason) {
-    return 'Speech was not recognized: $reason';
+    return 'Voice input failed: $reason';
   }
+
+  @override
+  String get asrAddCloudProvider => 'Add a cloud provider';
+
+  @override
+  String get asrDownloadLocalModel => 'Download a local model';
+
+  @override
+  String get asrPickVoiceModel => 'Pick a speech-recognition model';
+
+  @override
+  String get asrTierNotSet =>
+      'This brain has no speech-recognition tier set yet — add a provider or download a local model first, then point the tier at it';
 
   @override
   String get ttsEngineAndroid => 'Android Built-in';
@@ -1960,6 +2012,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsChatBackgroundClear => 'Clear';
 
   @override
+  String get settingsChatBackgroundFromChat => 'From this conversation';
+
+  @override
   String settingsChatBackgroundFailed(String error) {
     return 'Failed to set background: $error';
   }
@@ -2183,6 +2238,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get capabilityPhotos => 'Read photos';
 
   @override
+  String get capabilityMediaGenerate => 'Generate images and videos';
+
+  @override
   String get capabilityAuthAsk => 'Ask every time';
 
   @override
@@ -2219,7 +2277,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get capabilityUnsupportedPlatform => 'Not supported on this platform';
 
   @override
+  String get capabilityNoSystemPermission =>
+      'No system permission for this capability';
+
+  @override
   String get capabilityMobileUse => 'Phone control';
+
+  @override
+  String get capabilityRequestMediaGenerate =>
+      'to generate an image or a video (this uses your model quota)';
+
+  @override
+  String capabilityArgMediaGenerate(String prompt) {
+    return 'the picture it wants to make: $prompt';
+  }
+
+  @override
+  String get capabilityArgMediaGenerateEmpty =>
+      'an image or a video (no prompt given)';
 
   @override
   String get capabilityRequestMobileUse => 'to control this phone';
@@ -2794,14 +2869,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryFilterAll => 'All';
 
   @override
+  String get libraryFilterDocuments => 'Documents';
+
+  @override
   String get libraryFilterImages => 'Images';
 
   @override
   String get libraryFilterVideos => 'Videos';
 
   @override
+  String get libraryFilterReports => 'Reports';
+
+  @override
   String get libraryEmpty =>
-      'No archived artifacts yet. Images and videos generated in chat are archived here automatically.';
+      'No files here yet. Images and videos generated in chat are archived here automatically; files you upload are listed here too.';
+
+  @override
+  String get libraryEmptyCategory => 'This category is still empty.';
+
+  @override
+  String get libraryKindArtifact => 'Artifact';
+
+  @override
+  String get libraryKindFile => 'File';
+
+  @override
+  String get libraryOpenReport => 'Open report';
+
+  @override
+  String get libraryOpenDocument => 'Open';
+
+  @override
+  String get libraryDownloadFile => 'Download to this device';
+
+  @override
+  String libraryCannotPreview(String mime) {
+    return 'This one cannot be previewed in the app ($mime) — download it and open it locally.';
+  }
+
+  @override
+  String libraryReportLoadFailed(String reason) {
+    return 'This one could not be read: $reason';
+  }
 
   @override
   String libraryLoadFailed(String error) {
@@ -3010,4 +3119,141 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get brainStartupStart => 'Start brain';
+
+  @override
+  String get memoryManageTitle => 'Memory management';
+
+  @override
+  String get memoryManageReload => 'Reload';
+
+  @override
+  String memoryManageCounts(int hot, int cold) {
+    return '$hot hot (not in the vector space yet) · $cold cold';
+  }
+
+  @override
+  String get memoryManageHot => 'Hot';
+
+  @override
+  String get memoryManageCold => 'Cold';
+
+  @override
+  String get memoryManageGraph => 'Graph';
+
+  @override
+  String get memoryManageDocuments => 'Documents';
+
+  @override
+  String get memoryManageHotHint => 'Just written, not in the vector space yet';
+
+  @override
+  String get memoryManageColdHint =>
+      'In the vector space — findable by meaning';
+
+  @override
+  String get memoryManageGraphHint => 'Ontology graph: nodes and relations';
+
+  @override
+  String get memoryManageDocumentsHint => 'Library: files, text and vectors';
+
+  @override
+  String get memoryManageSearchHint =>
+      'Find by file name, by content or by meaning';
+
+  @override
+  String get memoryManageSearchByName => 'By file name';
+
+  @override
+  String get memoryManageSearchByContent => 'By content';
+
+  @override
+  String get memoryManageSearchByMeaning => 'By meaning';
+
+  @override
+  String get memoryManageSearchEmpty => 'No hits.';
+
+  @override
+  String get memoryManageNoDocuments => 'No documents yet.';
+
+  @override
+  String get memoryManageTextSourceCaller => 'Text: supplied by the caller';
+
+  @override
+  String get memoryManageTextSourceBytes => 'Text: the file itself is text';
+
+  @override
+  String get memoryManageTextSourceOcr => 'Text: read by OCR';
+
+  @override
+  String get memoryManageTextSourceVision =>
+      'Text: read by image understanding';
+
+  @override
+  String get memoryManageTextSourceNone =>
+      'Text: none (findable by file name only)';
+
+  @override
+  String get memoryManageTextSourceUnknown => 'Text: source not recorded';
+
+  @override
+  String get memoryManageVectorSourceModel => 'Vector: from an embedding model';
+
+  @override
+  String get memoryManageVectorSourceMultimodal =>
+      'Vector: from a multimodal embedding model';
+
+  @override
+  String get memoryManageVectorSourceHashBag =>
+      'Vector: hash-bag fallback (no embedding model on this machine — no meaning)';
+
+  @override
+  String get memoryManageVectorSourceUnknown => 'Vector: source not recorded';
+
+  @override
+  String get memoryManageHotEmpty =>
+      'The hot layer is empty - the rows just written have not been promoted to the cold layer yet.';
+
+  @override
+  String get memoryManageColdEmpty => 'The cold layer is empty.';
+
+  @override
+  String get memoryManagePickHint =>
+      'Pick a category above to list its items here.';
+
+  @override
+  String get commonOk => 'OK';
+
+  @override
+  String get flowRunCompletedNoOutput => 'The run finished with no output.';
+
+  @override
+  String hubCountActive(int count) {
+    return '$count active';
+  }
+
+  @override
+  String hubCountServers(int count) {
+    return '$count servers';
+  }
+
+  @override
+  String hubCountFlows(int count) {
+    return '$count flows';
+  }
+
+  @override
+  String hubCountOnline(int count) {
+    return '$count online';
+  }
+
+  @override
+  String hubCountDocs(int count) {
+    return '$count docs';
+  }
+
+  @override
+  String get hubModelsLocal => 'Local models';
+
+  @override
+  String get hubOntologySubtitle => 'Template packages · ontology';
 }

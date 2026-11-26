@@ -66,7 +66,9 @@ const doc = {
 
 beforeEach(() => {
   client.list.mockReset().mockResolvedValue([]);
-  client.search.mockReset().mockResolvedValue({ keyword: [], vector: [] });
+  client.search
+    .mockReset()
+    .mockResolvedValue({ keyword: [], content: [], vector: [] });
   client.upload.mockReset().mockResolvedValue(doc);
   client.download.mockReset().mockResolvedValue({
     name: 'notes.md',
@@ -267,9 +269,16 @@ describe('ResourcesPage —— 删除的三件事实', () => {
 });
 
 describe('ResourcesPage —— 搜索', () => {
-  it('⚠️ 两个通道**分开**画（BM25 与余弦相似度不可比）', async () => {
+  it('⚠️ 三个通道**分开**画（两套 BM25 与余弦相似度互不可比）', async () => {
     client.search.mockResolvedValue({
       keyword: [{ document: doc, score: 3.2, channel: 'keyword' }],
+      content: [
+        {
+          document: { ...doc, id: 'd3', name: 'body.md' },
+          score: 5.4,
+          channel: 'content',
+        },
+      ],
       vector: [
         {
           document: { ...doc, id: 'd2', name: 'other.md' },
@@ -288,11 +297,45 @@ describe('ResourcesPage —— 搜索', () => {
 
     await screen.findByTestId('resource-keyword-section');
     const keyword = screen.getByTestId('resource-keyword-section');
+    const content = screen.getByTestId('resource-content-section');
     const vector = screen.getByTestId('resource-vector-section');
     expect(keyword).toHaveTextContent('notes.md');
     expect(keyword).not.toHaveTextContent('other.md');
+    expect(keyword).not.toHaveTextContent('body.md');
+    // ⚠️ **正文命中单独成段**（2026-11-24）—— 中文正文在这里被找到。
+    expect(content).toHaveTextContent('body.md');
+    expect(content).not.toHaveTextContent('notes.md');
     expect(vector).toHaveTextContent('other.md');
     expect(vector).not.toHaveTextContent('notes.md');
+  });
+
+  it('⚠️ 三个通道都空 ⇒ 画的是「这一通道没有命中」，**不画**空态（空态只在没搜过时有）', async () => {
+    client.search.mockResolvedValue({
+      keyword: [],
+      content: [],
+      vector: [],
+    });
+    render(<ResourcesPage />);
+    await waitFor(() => expect(client.list).toHaveBeenCalled());
+
+    fireEvent.change(screen.getByTestId('resource-search-input'), {
+      target: { value: '光合作用' },
+    });
+    fireEvent.click(screen.getByText('resources.search'));
+
+    await screen.findByTestId('resource-content-section');
+    // ⚠️ 三段都在（**都空**）⇒ ⇒ 用户看见的是「这一通道没有命中」
+    //    ⇒ ⇒ 不是「这里什么都没有」。
+    expect(screen.getByTestId('resource-keyword-section')).toHaveTextContent(
+      'resources.channelEmpty',
+    );
+    expect(screen.getByTestId('resource-content-section')).toHaveTextContent(
+      'resources.channelEmpty',
+    );
+    expect(screen.getByTestId('resource-vector-section')).toHaveTextContent(
+      'resources.channelEmpty',
+    );
+    expect(screen.queryByTestId('resource-load-error')).toBeNull();
   });
 
   it('搜索请求把词送出去（POST 那一路由客户端判据钉住）', async () => {

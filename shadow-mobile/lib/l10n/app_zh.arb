@@ -75,6 +75,18 @@
   "messageDebugJsonCopiedToast": "聊天 JSON 已复制到剪贴板",
   "messageActionRetry": "重试",
   "messageActionUndo": "撤销",
+  "chatStopGenerating": "停止生成",
+  "chatCancelling": "正在取消…",
+  "chatStopped": "已停止",
+  "chatStoppedHint": "这一轮是你按停的，半截回复留在这里；它仍然算在对话里（模型下一轮看得见）。",
+  "chatQueued": "排队中",
+  "chatSendNow": "立即发送",
+  "chatRemoveFromQueue": "从队列里移除",
+  "chatSendModeLabel": "这一轮在飞时，新消息",
+  "chatSendModeQueue": "排队",
+  "chatSendModeQueueHint": "新消息排队等这一轮跑完再发（不会丢消息）。",
+  "chatSendModeInterrupt": "打断",
+  "chatSendModeInterruptHint": "新消息立刻掐掉当前轮并马上发（当前轮仍算在对话里）。",
   "messageActionQuote": "引用",
   "chatQuoteMarker": "引用：",
   "chatQuoteFromUser": "你的消息",
@@ -171,7 +183,11 @@
   "ttsSkipped": "已跳过朗读：{reason}",
   "ttsSkippedNotice": "已跳过朗读（{reason}）",
   "ttsSpeakAnyway": "仍要朗读",
-  "asrFailed": "语音没听清：{reason}",
+  "asrFailed": "语音输入失败：{reason}",
+  "asrAddCloudProvider": "添加云供应商",
+  "asrDownloadLocalModel": "下载本地模型",
+  "asrPickVoiceModel": "指定语音识别模型",
+  "asrTierNotSet": "这台大脑的语音识别档还没指到任何模型 —— 先加供应商或下载本地模型，再回来指定它",
   "ttsEngineAndroid": "Android 内置",
   "ttsEngineExternal": "外部服务",
   "ttsStatus": "引擎状态",
@@ -994,6 +1010,7 @@
   "settingsChatBackgroundDesc": "为聊天页选一张背景图。",
   "settingsChatBackgroundPick": "选择图片",
   "settingsChatBackgroundClear": "清除",
+  "settingsChatBackgroundFromChat": "从对话里选",
   "settingsChatBackgroundFailed": "设置背景失败：{error}",
   "settingsConfigSaveFailed": "没存上：{error}",
   "surfaceA2ui": "生成式界面",
@@ -1102,6 +1119,7 @@
   "capabilityContacts": "读取联系人",
   "capabilitySms": "读取短信",
   "capabilityPhotos": "读取相册",
+  "capabilityMediaGenerate": "生成图片/视频",
   "capabilityAuthAsk": "每次询问",
   "capabilityAuthFull": "完全访问",
   "capabilityAuthDisabled": "彻底关闭",
@@ -1113,7 +1131,18 @@
   "capabilitySystemMissing": "系统权限未授予",
   "capabilityRejectedDisabled": "这个能力已在设置中关闭",
   "capabilityUnsupportedPlatform": "当前平台不支持这个能力",
+  "capabilityNoSystemPermission": "这一档没有系统权限",
   "capabilityMobileUse": "手机操作",
+  "capabilityRequestMediaGenerate": "要生成一张图片或一段视频（会消耗你的模型额度）",
+  "capabilityArgMediaGenerate": "它想画的是：{prompt}",
+  "@capabilityArgMediaGenerate": {
+    "placeholders": {
+      "prompt": {
+        "type": "String"
+      }
+    }
+  },
+  "capabilityArgMediaGenerateEmpty": "一张图片或一段视频（没给提示词）",
   "capabilityRequestMobileUse": "要操作这台手机",
   "capabilityRequestMobileReadScreen": "要读取这台手机当前屏幕上的内容",
   "capabilityRequestMobileTap": "要点这台手机屏幕上的一个位置",
@@ -1514,9 +1543,33 @@
   "lanBrainCleartextWarning": "注意：局域网直连是明文 HTTP，凭据在网内可见（加密接入另档提供）",
   "libraryTitle": "资料库",
   "libraryFilterAll": "全部",
+  "libraryFilterDocuments": "文档",
   "libraryFilterImages": "图片",
   "libraryFilterVideos": "视频",
-  "libraryEmpty": "还没有归档的产物。聊天里生成的图片和视频会自动归档到这里。",
+  "libraryFilterReports": "报告",
+  "libraryEmpty": "这里还没有文件。聊天里生成的图片和视频会自动归档到这里；你传上来的文件也会列在这里。",
+  "libraryEmptyCategory": "这一类还是空的。",
+  "libraryKindArtifact": "产物",
+  "libraryKindFile": "文件",
+  "libraryOpenReport": "打开报告",
+  "libraryOpenDocument": "打开",
+  "libraryDownloadFile": "下载到本机",
+  "libraryCannotPreview": "这一份在 App 里看不了（{mime}）——请下载到本机再打开。",
+  "@libraryCannotPreview": {
+    "placeholders": {
+      "mime": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryReportLoadFailed": "这一份读不出来：{reason}",
+  "@libraryReportLoadFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "libraryLoadFailed": "资料库读不出来：{error}",
   "@libraryLoadFailed": {
     "placeholders": {
@@ -1609,5 +1662,85 @@
   "brainStartupStoppedHint": "你之前喊停过大脑 —— 点「启动大脑」它就回来。",
   "brainStartupHint": "第一次启动要十几秒 —— 这期间页面不请求大脑（不报错，只等）。",
   "brainStartupRetry": "重试",
-  "brainStartupStart": "启动大脑"
+  "brainStartupStart": "启动大脑",
+  "memoryManageTitle": "记忆管理",
+  "memoryManageReload": "重新读取",
+  "memoryManageCounts": "{hot} 条热记忆（还没进向量空间）· {cold} 条冷记忆",
+  "@memoryManageCounts": {
+    "placeholders": {
+      "hot": { "type": "int" },
+      "cold": { "type": "int" }
+    }
+  },
+  "memoryManageHot": "热记忆",
+  "memoryManageCold": "冷记忆",
+  "memoryManageGraph": "图记忆",
+  "memoryManageDocuments": "文档",
+  "memoryManageHotHint": "刚写进来、还没进向量空间",
+  "memoryManageColdHint": "已进向量空间，能被按意思找",
+  "memoryManageGraphHint": "本体图谱：节点与关系",
+  "memoryManageDocumentsHint": "资料库：文件、正文与向量",
+  "memoryManageSearchHint": "按文件名、正文或意思找",
+  "memoryManageSearchByName": "按文件找",
+  "memoryManageSearchByContent": "按内容找",
+  "memoryManageSearchByMeaning": "按意思找",
+  "memoryManageSearchEmpty": "没有命中。",
+  "memoryManageNoDocuments": "这一档还没有文档。",
+  "memoryManageTextSourceCaller": "正文：调用方给的",
+  "memoryManageTextSourceBytes": "正文：文件本身就是文本",
+  "memoryManageTextSourceOcr": "正文：OCR 认出来的",
+  "memoryManageTextSourceVision": "正文：图像理解读出来的",
+  "memoryManageTextSourceNone": "正文：没有（只能按文件名找）",
+  "memoryManageTextSourceUnknown": "正文：没记来源",
+  "memoryManageVectorSourceModel": "向量：向量模型算的",
+  "memoryManageVectorSourceMultimodal": "向量：多模态向量模型算的",
+  "memoryManageVectorSourceHashBag": "向量：哈希兜底（这台机器上没有向量模型，按意思找没有语义）",
+  "memoryManageVectorSourceUnknown": "向量：没记来源",
+  "memoryManageHotEmpty": "热层现在没有条目 —— 刚写进来的那几条还没晋升到冷层。",
+  "memoryManageColdEmpty": "冷层现在没有条目。",
+  "memoryManagePickHint": "点上面任意一类，这里会列出它的明细。",
+  "commonOk": "确定",
+  "flowRunCompletedNoOutput": "这次运行跑完了，没有返回内容。",
+  "hubCountActive": "{count} 个可用",
+  "@hubCountActive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hubCountServers": "{count} 个服务",
+  "@hubCountServers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hubCountFlows": "{count} 条流程",
+  "@hubCountFlows": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hubCountOnline": "{count} 个在线",
+  "@hubCountOnline": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hubCountDocs": "{count} 份文档",
+  "@hubCountDocs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hubModelsLocal": "本地模型",
+  "hubOntologySubtitle": "模板包 · 本体"
 }

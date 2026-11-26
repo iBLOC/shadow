@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../generated/l10n/app_localizations.dart';
+import '../../chat_turn_control.dart';
 import '../../providers/chat_provider.dart';
 import '../../utils/conversation_title.dart';
 import '../../utils/chat_quote.dart';
@@ -21,6 +22,7 @@ import 'camera_preview.dart';
 import 'message_action_sheet.dart';
 import 'image_action_sheet.dart';
 import 'media_preview.dart';
+import '../models/lobe_labels.dart';
 
 /// Local chat view for on-device inference
 class LocalChatView extends ConsumerStatefulWidget {
@@ -74,7 +76,11 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
     final agent = state.activeConversationAgent;
     final head = title ?? l10n.conversationNewSession;
     if (agent == null || agent.isEmpty) return head;
-    return '$head · $agent';
+    // 叶区名走**用户语言**（与列表页同一条规矩：`lobeDisplayName`）。
+    // ⚠️ 以前这里逐字贴端脑的机器名 ⇒ ⇒ 同一件事在列表页叫「颞叶」、
+    // 在对话页顶上叫 `temporal` ⇒ ⇒ 一处两名（2026-11-26 真机复拍逮到）。
+    final lobe = lobeDisplayName(l10n, agent);
+    return '$head · $lobe';
   }
 
   /// 第一条**用户**发言 —— 会话的标题就是它。
@@ -479,6 +485,41 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                                                   .toStringAsFixed(1),
                                             ),
                                   ),
+                                  // ⚠️ **「已停止」** —— 这一轮是**用户按停的**。
+                                  // ⇒ ⇒ 它**不是**一条完整的回复 ⇒ ⇒ 必须
+                                  // 标出来 ⇒ ⇒ 否则界面会让人以为它跑完了
+                                  // ⇒ ⇒ **界面在说假话**。
+                                  // ⚠️ 与「出错」**分开**（出错是另一条系统气泡）。
+                                  if (msg.stopped)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Tooltip(
+                                        message: l10n.chatStoppedHint,
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.stop_circle_outlined,
+                                              size: 14,
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.onSurfaceVariant,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              l10n.chatStopped,
+                                              style: Theme.of(
+                                                context,
+                                              ).textTheme.labelSmall?.copyWith(
+                                                color: Theme.of(
+                                                  context,
+                                                ).colorScheme.onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
                                   // ⚠️ **「这次没朗读」就地看得见** ＋ 一个
                                   // 「仍要朗读」开关（用户 2026-11-16 原话：
                                   // 「回复的时候给个开关提示如果用户执意要
@@ -573,6 +614,40 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                     onDismiss: () =>
                         ref.read(chatProvider.notifier).clearQuotedMessage(),
                   ),
+                // ⚠️ **排队中**的那几条 —— 用户看得见「我那句在等」。
+                //
+                // ⚠️ **为什么摆在输入区上面**：它们**还没发出去**⇒ ⇒ 不在
+                // 消息流里（消息流＝已经说出口的话）⇒ ⇒ 摆在这儿。
+                //
+                // ⚠️ **每条带「立即发送」** ⇒ ⇒ 点了就**推入打断**
+                // （取消当前轮 → 先发它）⇒ ⇒ 与桌面端**同口径**。
+                if (chatState.pendingQueue.isNotEmpty)
+                  _QueuedMessagesBar(
+                    queue: chatState.pendingQueue,
+                    queuedLabel: l10n.chatQueued,
+                    sendNowLabel: l10n.chatSendNow,
+                    removeLabel: l10n.chatRemoveFromQueue,
+                    onSendNow: (String id) =>
+                        ref.read(chatProvider.notifier).promoteQueued(id),
+                    onRemove: (String id) =>
+                        ref.read(chatProvider.notifier).dropQueued(id),
+                  ),
+                // ⚠️ **发送模式**（排队 / 打断）—— **只在有轮次在飞时出现**。
+                //
+                // ⚠️ **为什么要有这一格**：等待期再发一条，**走哪条路**是
+                // 用户的决定 ⇒ ⇒ 「排队」不丢消息、「打断」立刻插话 ⇒ ⇒
+                // 两个都得有 ⇒ ⇒ 而**默认是排队**（误触不会掐掉正在跑的推理）。
+                if (chatState.isLoading)
+                  _SendModeBar(
+                    mode: chatState.sendMode,
+                    label: l10n.chatSendModeLabel,
+                    queueLabel: l10n.chatSendModeQueue,
+                    queueHint: l10n.chatSendModeQueueHint,
+                    interruptLabel: l10n.chatSendModeInterrupt,
+                    interruptHint: l10n.chatSendModeInterruptHint,
+                    onChanged: (ChatSendMode mode) =>
+                        ref.read(chatProvider.notifier).changeSendMode(mode),
+                  ),
                 // ⚠️ **一个**输入框 —— 轻触打字、长按说话；文件入口挪到
                 // 右边变成「＋」；相机钮轻触拍照、**长按录像**。
                 //
@@ -600,8 +675,20 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                 else
                   UnifiedInputBar(
                     controller: widget.promptController,
-                    enabled: chatState.canChat && !chatState.isLoading,
+                    // ⚠️ **等待回复时**输入框**不再禁用** ⇒ ⇒ 用户可以
+                    // **接着打字**、**接着发下一条**（按模式：排队 / 打断）。
+                    //
+                    // ⚠️ 以前是 `canChat && !isLoading` ⇒ ⇒ 整个输入条
+                    // 被禁 ⇒ ⇒ 用户**连字都打不了** ⇒ ⇒ 「发下一条」
+                    // 更是没门 ⇒ ⇒ 而「我按了发送、界面没动静」与
+                    // 「它没收到」**长得一模一样**。
+                    enabled: chatState.canChat,
                     isLoading: chatState.isLoading,
+                    onStop: () {
+                      ref.read(chatProvider.notifier).stopCurrentTurn();
+                    },
+                    stopLabel: l10n.chatStopGenerating,
+                    cancellingLabel: l10n.chatCancelling,
                     hintText: l10n.tapToTypeHoldToTalk,
                     focusedHintText: l10n.askSomething,
                     recordingText: l10n.releaseToSend,
@@ -655,6 +742,20 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
     // （工具卡片的内容是空的、附件气泡的是**路径** ⇒ ⇒ 引用它们没有
     // 意义 ⇒ ⇒ 那一格在菜单里就被裁掉了）。
     final canQuote = canCopy;
+    // ⚠️ **这一条是不是正在生成的那一条**？
+    //
+    // ⚠️ **为什么长按它就应该是「停止生成」**：用户看到「正在回话」⇒ ⇒
+    // 他长按最新那条 ⇒ ⇒ 想要的是**停下来**⇒ ⇒ 而菜单里写着「撤销」
+    // ⇒ ⇒ 他点了 ⇒ ⇒ 以前那一格是**写死的空操作**
+    // （`undoMessage` 第一行 `if (state.isLoading) return;`）⇒ ⇒
+    // **点了没反应** ⇒ ⇒ 用户的话变成了「撤销没用」。
+    //
+    // ⇒ ⇒ **钮上的字＝它会做的事** ⇒ ⇒ 这一条正在生成 ⇒ ⇒ 菜单那一项
+    // 写「停止生成」、按下去**真的停掉这一轮**。
+    final isGenerating =
+        widget.chatState.isLoading &&
+        index == widget.chatState.messages.length - 1 &&
+        msg.role == ChatRole.user;
     final action = await showMessageActionSheet(
       context,
       canCopy: canCopy,
@@ -663,14 +764,17 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
       canCopyJson: true,
       canCopyConversationJson: widget.chatState.messages.isNotEmpty,
       canRetry: canRetry,
-      canUndo: !toolCard,
+      // ⚠️ **等待期间**：只有「正在生成的那一条」给这一项（写成「停止生成」）
+      // ⇒ ⇒ 别的那些**不给**（撤销它们在生成期间是空操作 ⇒ ⇒ 给了就是
+      // 「按了没反应」⇒ ⇒ 那才是真的在骗人）。
+      canUndo: !toolCard && (!widget.chatState.isLoading || isGenerating),
       canQuote: canQuote,
       labels: MessageActionLabels(
         copy: l10n.messageActionCopy,
         copyJson: l10n.messageActionCopyJson,
         copyConversationJson: l10n.messageActionCopyConversationJson,
         retry: l10n.messageActionRetry,
-        undo: l10n.messageActionUndo,
+        undo: isGenerating ? l10n.chatStopGenerating : l10n.messageActionUndo,
         cancel: l10n.cancel,
         quote: l10n.messageActionQuote,
       ),
@@ -739,7 +843,13 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
           await notifier.retryAssistantMessage(index);
         }
       case MessageAction.undo:
-        notifier.undoMessage(index);
+        // ⚠️ **正在生成的那一条 ⇒ ⇒ 这一项是「停止生成」** ⇒ ⇒ 真的停掉
+        // 这一轮（端脑取消 ＋ 本地断流）⇒ ⇒ 钮上的字＝它会做的事。
+        if (isGenerating) {
+          await notifier.stopCurrentTurn();
+        } else {
+          notifier.undoMessage(index);
+        }
       case MessageAction.quote:
         // ⚠️ **引用**＝把这一条放进「待发的那句」里 ⇒ ⇒ 引用条出现在
         // 输入框上方 ⇒ ⇒ **下一句**发出去时会带着它（见
@@ -849,6 +959,198 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
       case MessageRole.system:
         return ChatMessage.system(content);
     }
+  }
+}
+
+/// **排队中**的那几条 —— 输入区上方那一摞「我那句在等」。
+///
+/// ⚠️ **为什么摆在输入区上方**：它们**还没发出去** ⇒ ⇒ 不在消息流里
+/// （消息流＝已经说出口的话）⇒ ⇒ 摆在这儿。
+///
+/// ⚠️ **每条带「立即发送」** ⇒ ⇒ 点了就**推入打断**（取消当前轮 → 先发它）
+/// ⇒ ⇒ 与桌面端**同口径**（`lib/chat_turn_control.dart` 那份状态机）。
+class _QueuedMessagesBar extends StatelessWidget {
+  final List<QueuedChatMessage> queue;
+  final String queuedLabel;
+  final String sendNowLabel;
+  final String removeLabel;
+  final void Function(String id) onSendNow;
+  final void Function(String id) onRemove;
+
+  const _QueuedMessagesBar({
+    required this.queue,
+    required this.queuedLabel,
+    required this.sendNowLabel,
+    required this.removeLabel,
+    required this.onSendNow,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final QueuedChatMessage item in queue)
+            Container(
+              key: ValueKey<String>('queued-${item.id}'),
+              margin: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: scheme.outlineVariant,
+                  style: BorderStyle.solid,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          item.text,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        Text(
+                          queuedLabel,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => onSendNow(item.id),
+                    child: Text(sendNowLabel),
+                  ),
+                  IconButton(
+                    onPressed: () => onRemove(item.id),
+                    icon: const Icon(Icons.close, size: 18),
+                    tooltip: removeLabel,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// **发送模式**（排队 / 打断）—— 等待回复期间那一行小钮。
+///
+/// ⚠️ **默认是「排队」**：用户**按了发送就该有反应**，而「打断」会掐掉
+/// 正在跑的推理 ⇒ ⇒ 那是**要显式选的**动作。
+class _SendModeBar extends StatelessWidget {
+  final ChatSendMode mode;
+  final String label;
+  final String queueLabel;
+  final String queueHint;
+  final String interruptLabel;
+  final String interruptHint;
+  final void Function(ChatSendMode mode) onChanged;
+
+  const _SendModeBar({
+    required this.mode,
+    required this.label,
+    required this.queueLabel,
+    required this.queueHint,
+    required this.interruptLabel,
+    required this.interruptHint,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: 8),
+          _ModeChip(
+            label: queueLabel,
+            hint: queueHint,
+            selected: mode == ChatSendMode.queue,
+            onTap: () => onChanged(ChatSendMode.queue),
+          ),
+          const SizedBox(width: 6),
+          _ModeChip(
+            label: interruptLabel,
+            hint: interruptHint,
+            selected: mode == ChatSendMode.interrupt,
+            onTap: () => onChanged(ChatSendMode.interrupt),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// **模式那一枚小钮**（排队 / 打断）。
+class _ModeChip extends StatelessWidget {
+  final String label;
+  final String hint;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ModeChip({
+    required this.label,
+    required this.hint,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Tooltip(
+      message: hint,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: selected
+                ? scheme.primary.withValues(alpha: 0.16)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: selected ? scheme.primary : scheme.outlineVariant,
+            ),
+          ),
+          child: Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: selected ? scheme.primary : scheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

@@ -924,6 +924,17 @@ class MemoryResponse {
   final DateTime createdAt;
   final double? score;
 
+  /// **这一行带不带向量** —— 热层与冷层的**判据**。
+  ///
+  /// ⚠️ **为什么这一个字段就能分两层**（2026-11-25 源码级读数）：
+  /// 冷层 `memory.lance` 的 `embedding` 列是**非空**的（schema 规定）
+  /// ⇒ ⇒ 冷层的行**必有**向量；而热层 `hot.lance` **根本没有这一列**
+  /// ⇒ ⇒ 热层的行**没有**向量 ⇒ ⇒ 「有没有向量」＝「还在不在热层」。
+  ///
+  /// ⇒ ⇒ `false` ＝ **热层**（刚写入、还没进向量空间）；
+  /// `true` ＝ **冷层**（已进向量空间，能被「按意思找」���到）。
+  final bool hasVector;
+
   MemoryResponse({
     required this.id,
     required this.content,
@@ -931,6 +942,7 @@ class MemoryResponse {
     this.uri = '',
     this.dimension = 'Agent',
     this.score,
+    this.hasVector = false,
   });
 
   MemoryResponse copyWith({
@@ -961,6 +973,8 @@ class MemoryResponse {
         json['created_at'] ?? DateTime.now().toIso8601String(),
       ),
       score: json['score']?.toDouble(),
+      // ⚠️ **热／冷的判据**（见字段注释）—— 只有真向量才算冷层。
+      hasVector: json['embedding'] != null,
     );
   }
 }

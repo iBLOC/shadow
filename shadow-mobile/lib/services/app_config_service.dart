@@ -54,6 +54,10 @@ class AppConfigService {
   // 聊天页背景图（落盘路径）。只存路径不存字节 —— 图跟着设备走。
   String? _chatBackgroundPath;
 
+  // 聊天页背景**视频**（落盘路径）。与背景图分槽存 —— 两者是不同
+  // 介质（静态图 / 会动的视频），不能塞进同一个字段。
+  String? _chatBackgroundVideoPath;
+
   // 「`default` 桶 → 账号人格桶」的一次性迁移标记。
   //
   // 存的是**搬给谁**（那个人格），但语义是**这台设备已经搬过一次** ——
@@ -163,6 +167,9 @@ class AppConfigService {
   /// 聊天页背景图（落盘路径）— null 表示用默认渐变底。
   String? get chatBackgroundPath => _chatBackgroundPath;
 
+  /// 聊天页背景**视频**（落盘路径）— null 表示没有视频背景。
+  String? get chatBackgroundVideoPath => _chatBackgroundVideoPath;
+
   /// 初始化配置服务
   ///
   /// Always (re)reads the config file. The settings screen hydrates through
@@ -207,6 +214,8 @@ class AppConfigService {
           'surfaceOverride': _surfaceOverrideValue,
         if (_chatBackgroundPath != null)
           'chatBackgroundPath': _chatBackgroundPath,
+        if (_chatBackgroundVideoPath != null)
+          'chatBackgroundVideoPath': _chatBackgroundVideoPath,
         if (_tenantMigrationTarget != null)
           'tenantMigrationTarget': _tenantMigrationTarget,
         // ⚠️ **只写非默认** —— 默认引擎是 **brain**（跟随能力页的默认模型）
@@ -363,6 +372,7 @@ class AppConfigService {
     _glassIntensity = (config['glassIntensity'] as num?)?.toDouble();
     _surfaceOverrideValue = config['surfaceOverride'] as int?;
     _chatBackgroundPath = config['chatBackgroundPath'] as String?;
+    _chatBackgroundVideoPath = config['chatBackgroundVideoPath'] as String?;
     _ttsEngineType = config['ttsEngineType'] as String?;
     _ttsExternalUrl = config['ttsExternalUrl'] as String?;
     _tenantMigrationTarget = config['tenantMigrationTarget'] as String?;
@@ -381,6 +391,7 @@ class AppConfigService {
     _glassIntensity = null;
     _surfaceOverrideValue = null;
     _chatBackgroundPath = null;
+    _chatBackgroundVideoPath = null;
     _tenantMigrationTarget = null;
     _ttsEngineType = null;
     _ttsExternalUrl = null;
@@ -487,6 +498,12 @@ class AppConfigService {
   /// 设置聊天背景图路径。传 null / 空串恢复默认渐变底（不落空壳）。
   Future<void> setChatBackgroundPath(String? value) async {
     _chatBackgroundPath = (value == null || value.isEmpty) ? null : value;
+    await _saveConfig();
+  }
+
+  /// 设置聊天背景**视频**路径。传 null / 空串 = 去掉视频背景。
+  Future<void> setChatBackgroundVideoPath(String? value) async {
+    _chatBackgroundVideoPath = (value == null || value.isEmpty) ? null : value;
     await _saveConfig();
   }
 

@@ -51,6 +51,17 @@ class MemoryState {
     );
   }
 
+  /// **还在热层的那些**（刚写入、**还没**进向量空间）。
+  ///
+  /// ⚠️ 热层是**写缓冲窗口**（短命）⇒ ⇒ 多数时候这里很空 ⇒ ⇒ 那不是
+  /// 「坏了」，是「刚写的那几条还没晋升」。
+  List<MemoryInfo> get hotMemories =>
+      memories.where((m) => m.isHot).toList();
+
+  /// **已经进冷层的那些**（有向量、能被「按意思找」碰到）。
+  List<MemoryInfo> get coldMemories =>
+      memories.where((m) => !m.isHot).toList();
+
   List<MemoryInfo> get filteredMemories {
     // ⚠️⚠️ **维度名的大小写**（2026-11-17 修）——
     // 界面上的筛选值是 **'User'／'Agent'／'Session'**（首字母大写），
@@ -101,12 +112,23 @@ class MemoryInfo {
   final DateTime createdAt;
   final double? score;
 
+  /// **还在热层吗** —— `true` ＝ 还在热层（**没有**向量）。
+  ///
+  /// ⚠️ **判据**（2026-11-25 源码级读数）：热层 `hot.lance` **没有**
+  /// `embedding` 列 ⇒ ⇒ 热层的行没有向量；冷层 `memory.lance` 的
+  /// `embedding` 列**非空** ⇒ ⇒ 冷层的行必有向量 ⇒ ⇒ 「有没有向量」
+  /// 就是「在哪一层」。
+  ///
+  /// ⚠️ **热层是写缓冲窗口** ⇒ ⇒ 它短命 ⇒ ⇒ 多数时候看到的是冷层。
+  final bool isHot;
+
   MemoryInfo({
     required this.id,
     required this.content,
     required this.dimension,
     required this.createdAt,
     this.score,
+    this.isHot = false,
   });
 
   factory MemoryInfo.fromJson(Map<String, dynamic> json) {
@@ -116,6 +138,11 @@ class MemoryInfo {
       dimension: json['dimension'] ?? 'Agent',
       createdAt: DateTime.tryParse(json['created_at'] ?? '') ?? DateTime.now(),
       score: json['score']?.toDouble(),
+      // ⚠️ **热／冷的判据** —— 服务端给的是「有没有向量」。
+      // （`isHot` 显式给了就用它；否则按「有没有 embedding 字段」判。）
+      isHot: json.containsKey('isHot')
+          ? json['isHot'] == true
+          : json['embedding'] == null,
     );
   }
 }
@@ -148,6 +175,8 @@ class MemoryNotifier extends StateNotifier<MemoryState> {
                 'dimension': m.dimension,
                 'created_at': m.createdAt.toIso8601String(),
                 'score': m.score,
+                // ⚠️ **热／冷** —— 服务端已经判过了（有没有向量）。
+                'isHot': !m.hasVector,
               }),
             )
             .toList(),

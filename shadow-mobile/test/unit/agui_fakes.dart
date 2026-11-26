@@ -21,7 +21,8 @@ class ToolMockClient extends TelencephalonClient {
   /// 「思维定式」ingest 调用的记录（测试断言用）。
   final List<Map<String, dynamic>> ingestCalls = <Map<String, dynamic>>[];
 
-  ToolMockClient() : super(baseUrl: 'http://127.0.0.1:60080');
+  ToolMockClient({super.client})
+    : super(baseUrl: 'http://127.0.0.1:60080');
 
   @override
   Future<void> ingestTrace({
@@ -111,6 +112,17 @@ class FakeAguiBrain extends http.BaseClient {
   /// 每帧之间的间隔（**造「真的流过」的计时窗**用）。
   final Duration frameDelay;
 
+  /// ⚠️ **这一轮一直开着**（吐完那些帧就**不收尾**）⇒ ⇒ 「正在飞」那一格
+  /// 测得到 ⇒ ⇒ 否则每一轮都秒完 ⇒ ⇒ 「停止」那一格根本无从按下。
+  final bool holdOpen;
+
+  /// ⚠️ **这一发的流被取消了没有**（客户端真的断开了没有）⇒ ⇒
+  /// 「真终止」那一格的眼睛（停在界面上的不算）。
+  bool streamCancelled = false;
+
+  /// **端脑的取消端点被调过几次**。
+  int cancelCalls = 0;
+
   int _round = 0;
 
   FakeAguiBrain({
@@ -119,6 +131,7 @@ class FakeAguiBrain extends http.BaseClient {
     this.statuses = const <int>[],
     this.bodies = const <String>[],
     this.frameDelay = Duration.zero,
+    this.holdOpen = false,
   });
 
   /// 已经接过几轮请求（0 起）—— 断言「结果随**下一次**请求带回去」用。
@@ -155,6 +168,24 @@ class FakeAguiBrain extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final String body = await request.finalize().bytesToString();
     requestUrls.add(request.url.toString());
+    // ⚠️ **取消端点**（端脑 `POST /shadow/v1/conversations/{id}/ag-ui:cancel`）
+    // ⇒ ⇒ 答「取消成功」⇒ ⇒ 「真终止」那一格才走得通。
+    if (request.url.path.endsWith('/ag-ui:cancel')) {
+      cancelCalls++;
+      return http.StreamedResponse(
+        Stream<List<int>>.value(
+          utf8.encode(
+            jsonEncode(<String, dynamic>{
+              'cancelled': true,
+              'persisted': true,
+              'reason': null,
+            }),
+          ),
+        ),
+        200,
+        headers: const <String, String>{'content-type': 'application/json'},
+      );
+    }
     final Map<String, dynamic> parsed =
         jsonDecode(body) as Map<String, dynamic>;
     requests.add(parsed);
@@ -175,11 +206,13 @@ class FakeAguiBrain extends http.BaseClient {
     _recordToolNames(frames);
     if (status >= 200 && status < 300) {
       return http.StreamedResponse(
-        frameDelay == Duration.zero
-            ? Stream<List<int>>.fromIterable(
-                frames.map((String frame) => utf8.encode(frame)),
-              )
-            : _delayed(frames),
+        holdOpen
+            ? _neverEnding(frames)
+            : (frameDelay == Duration.zero
+                  ? Stream<List<int>>.fromIterable(
+                      frames.map((String frame) => utf8.encode(frame)),
+                    )
+                  : _delayed(frames)),
         status,
         headers: const <String, String>{'content-type': 'text/event-stream'},
       );
@@ -200,6 +233,30 @@ class FakeAguiBrain extends http.BaseClient {
       await Future<void>.delayed(frameDelay);
       yield utf8.encode(frame);
     }
+  }
+
+  /// ⚠️ **吐完就一直开着**（不收尾）⇒ ⇒ 「这一轮还在飞」测得到。
+  ///
+  /// ⚠️ **为什么用 `StreamController` 而不是 `async*` + `await Completer()`**：
+  /// Dart 对 `async*` 里**挂起的 `await`** 同样**不响应取消** ⇒ ⇒ 那种写法
+  /// 的「finally」永远跑不到 ⇒ ⇒ 「这一发真的断了」那一格就**测不到**
+  /// ⇒ ⇒ 夹具自己把要测的东西挡掉了。
+  ///
+  /// ⇒ ⇒ 真流（`StreamController`）的 `onCancel` 才是**真连接被断开**的
+  /// 形状（`package:http` 的 `IOClient` 也是这样：响应体被取消 ⇒ ⇒ 连接
+  /// 关掉）。
+  Stream<List<int>> _neverEnding(List<String> frames) {
+    final StreamController<List<int>> controller =
+        StreamController<List<int>>();
+    controller.onCancel = () {
+      // ⚠️ **客户端真的断开了这一发** ⇒ ⇒ 记下来（停在界面上的不算 ⇒ ⇒
+      // 那一格得看这里）。
+      streamCancelled = true;
+    };
+    for (final String frame in frames) {
+      controller.add(utf8.encode(frame));
+    }
+    return controller.stream;
   }
 
   /// 把这一轮请求里那条 **tool 消息**记成 legacy 形状的回传。

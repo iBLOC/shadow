@@ -261,4 +261,72 @@ describe('AguiClient.streamTurn', () => {
     }
     expect(seen).toEqual(['RUN_FINISHED']);
   });
+
+  /**
+   * ⚠️ **中止信号真的递给了 fetch** ⇒ ⇒ 「停止」是**这一发真的断了**，
+   * 而不是「界面把回复藏起来」。
+   *
+   * ⚠️ **为什么这一格要紧**：`AbortSignal` 那条管线（`client → driver →
+   * turn`）**早就铺好了**，只是**从来没人创建过控制器**⇒ ⇒ 传输层有能力
+   * 而产品面没有消费者 ⇒ ⇒ 这一格钉的是「信号真的到了 fetch」。
+   */
+  it('中止信号 ⇒ ⇒ 真的递给了 fetch（这一发能被断掉）', async () => {
+    const calls: { init: RequestInit }[] = [];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      calls.push({ init });
+      return fakeResponse(['data:{"type":"RUN_FINISHED","threadId":"t","runId":"r"}']);
+    }) as unknown as typeof fetch;
+    const client = new AguiClient({
+      baseUrl: 'http://127.0.0.1:8787',
+      readHeaders: async () => ({}),
+      fetchImpl,
+    });
+    const controller = new AbortController();
+    for await (const _ of client.streamTurn(
+      'c',
+      { messages: [{ role: 'user', content: 'hi' }] },
+      controller.signal,
+    )) {
+      void _;
+    }
+    expect(calls).toHaveLength(1);
+    expect(calls[0].init.signal).toBe(controller.signal);
+  });
+
+  /**
+   * ⚠️ **信号已经被取消 ⇒ ⇒ 这一发**立刻**失败**（不是等它跑完）。
+   *
+   * ⚠️ **为什么**：用户按「停止」⇒ ⇒ 界面必须**立刻**停下来 ⇒ ⇒
+   * 若 abort 只是「标记一下」、流还在慢慢跑 ⇒ ⇒ 界面看起来卡住了。
+   */
+  it('信号已取消 ⇒ ⇒ 这一发立刻以 AbortError 结束（不是慢慢跑完）', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      // ⚠️ **真 fetch 的行为**：信号已取消 ⇒ ⇒ 立刻 reject AbortError。
+      if (init.signal?.aborted) {
+        throw init.signal.reason ?? new DOMException('The operation was aborted.', 'AbortError');
+      }
+      return fakeResponse(['data:{"type":"RUN_FINISHED","threadId":"t","runId":"r"}']);
+    }) as unknown as typeof fetch;
+    const client = new AguiClient({
+      baseUrl: 'http://127.0.0.1:8787',
+      readHeaders: async () => ({}),
+      fetchImpl,
+    });
+    let caught: unknown = null;
+    try {
+      for await (const _ of client.streamTurn(
+        'c',
+        { messages: [{ role: 'user', content: 'hi' }] },
+        controller.signal,
+      )) {
+        void _;
+      }
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeTruthy();
+    expect((caught as { name?: string }).name).toBe('AbortError');
+  });
 });
