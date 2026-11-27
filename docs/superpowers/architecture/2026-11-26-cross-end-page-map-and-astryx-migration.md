@@ -236,9 +236,45 @@ const re = /<Route\s+path="([^"]+)"/g;   // 扁平取字符串，不做父子拼
 | **B0 尖峰** | **✅ 已做**（2026-11-26）：仓外隔离工程装 astryx ＋ 渲染一个「Shadow 外壳」原型 ⇒ 工程已入仓 `tools/astryx-spike/`（可复跑），截图 `captures/astryx-spike/b0-{dark,light}.png` | **已取**：构建 **EXIT=0**（4126 模块／CSS 347 KB／JS 833 KB gzip 265 KB）＋ **暗色渲染✔** ＋ **亮色渲染✔** ＋ **Tailwind v4 桥接✔**（混用的 `p-4 / bg-surface / border-border` 全部生效） | 零（仓外，桌面端源码零改动） |
 | **B1 主题层** | 引入三个 CSS ＋ `Theme` provider ＋ `data-astryx-theme`/`data-theme`；用 `defineTheme()` 把 Shadow 的 accent（反色）与 token 值覆盖进去；**`design-tokens.json` 改为由 astryx 主题反向投影** | 主题层单测 ＋ 亮/暗两态截图对撞 | 低 |
 | **B2 外壳** | 侧栏换成 `SideNav`（四段 ＋ 折叠 ＋ 窄屏 rail ＋ `resizable`）；`Layout` → `AppShell` | 侧栏高亮判据 ＋ 窄屏（`max-lg`）判据 | 中（高亮/折叠状态要重写） |
-| **B3 UI 原语** | 25 个 `components/ui/*.tsx` 逐个换成 astryx 组件（`Button`/`Card`/`Dialog`/`Select`/`Tabs`/`Badge`/`EmptyState`/`Toast`…） | 每换一批跑一次既有 vitest ＋ 视觉对撞 | 中（25 个文件，每个都有既有判据） |
+| **B3 UI 原语** | 见下方 §4.3.1 的**三分类表**（「25 个逐个换」不能照字面做） | 每换一格跑既有 vitest ＋ 委托探针 | 中 |
 | **B4 对话页** | `ConversationPage` 用 `ChatLayout`/`ChatComposer`/`ChatMessage`/`ChatMessageBubble`/`ChatToolCalls` 重写外壳（**内部逻辑不动**） | 既有对话判据 ＋ 真机截图 | 中高（对话是主干，回归面最大） |
-| **B5 清债** | 351 处原始色阶 class、119 处硬编码 hex 收进 token；删死代码（`LocalEnginePanel`/`HfTokenSettings`） | 新闸「两端零原始色阶 class」 | 低（但工作量大） |
+| **B5 清债** | 中性色阶归零（**已做**）＋ hex **按文件登记棘轮**（已做）＋ 死代码（`LocalEnginePanel`/`HfTokenSettings` 零挂载、移动端 `status_indicator`/`loading_shimmer` 零调用） | 新闸 `tests/styles/designTokens.test.ts`（5 格） | 低（但工作量大） |
+
+### 4.3.1 B3 的三分类（2026-11-27 实测，**这就是 B3 的边界**）
+
+**先把「25 个原语」按真实调用量与可替换性分开** —— 不分就一定会写出「换了 3 个却说换完了」或者「为了换完而破坏语义」两种假话。
+
+#### ✅ 能换（保 API 委托，调用点零改动）
+
+| 原语 | 调用点 | 已做 |
+|---|---|---|
+| `EmptyState`（桌面） | 6 | ✓ 委托 astryx `EmptyState`＋`Button` |
+| `EmptyState`（移动） | 8 | ✓ 委托 `AstryxEmptyState` |
+| `Separator`（桌面） | 5 | ✓ 委托 astryx `Divider` |
+
+#### ⛔ **不能换**（不是难，是换了会丢语义／让闸红）
+
+| 原语 | 调用点 | 为什么不能换 |
+|---|---|---|
+| `Button`（桌面） | **129+** | astryx `Button` **强制 `label: string`**，我们用 children；且 icon＋text 混排、`asChild`、variant 族都对不上 ⇒ 换 = 改 129 个调用点 + 破坏全部 class 断言 |
+| `Badge`（桌面） | **82** | astryx 只有 `error/info/neutral/success/warning` **五个** variant，我们有 9 个（含 `outline`／`accent`／`secondary`）⇒ 映射会**丢三个变体的语义**（`outline` 是描边、`accent` 是类别色）⇒ 比不换更糟 |
+| `Card`（桌面） | 45 | 我们是 `Card`/`CardHeader`/`CardTitle`/`CardContent`/`CardFooter` **一族**，astryx 只有单卡 ⇒ 换 = 拆掉组合 API |
+| `Loading`（桌面） | 5 | 判据钉着 `svg` ＋ `animate-spin`；astryx `Spinner` 渲染 `span` ⇒ ⇒ **这是正当的视觉契约，不是过期断言** |
+| **`GlassCard`（移动）** | **21** | 它是**半影层（玻璃）的唯一载体**（模糊＋玻璃强度可调＋辉光信号）；astryx `Card` 是**实心卡**、没有模糊 ⇒ ⇒ 换掉会**直接让跨端闸红**（`check-agent-surface.mjs` 有一条「移动端 GlassCard 缺少 `BackdropFilter`（半影层）」）⇒ ⇒ 这条闸本身就是「玻璃语义必须两端对等」的守卫 |
+| `GlassAppBar`／`GlassButton`（移动） | 5／4 | 同属玻璃家族，同上 |
+
+#### 🗑️ 零调用（是 **B5 的死代码债**，不该在 B3 里花时间）
+
+桌面：`AlertDialog`、`IconPlaceholder`、`Questionnaire`、`Skeleton`、`Textarea`
+移动：`status_indicator.dart`（`StatusIndicator` 零调用 —— 测试里提到的
+`AgentStatusIndicator` 是 **A2UI 目录的组件名**，不是这个类）、`loading_shimmer.dart`（近零，只有自己的 `ShimmerList` 在用）
+
+⇒ ⇒ **给零调用的组件换底层 = 0 产品收益**；它们的正确处置是「删还是留」（**产品决定，不许猜**），不是 B3。
+
+**结论**：B3 的**可换上限很小**（桌面 2 格 ＋ 移动 1 格）。这不是偷懒，是三个硬事实叠出来的：
+① astryx 的 API 形状与我们的调用点不同（`label` vs children、单卡 vs 卡族、5 variant vs 9 variant）；
+② 有两条**既有判据**在保护我们自己的视觉语义（`svg`＋`animate-spin`、`BackdropFilter`）；
+③ 25 个里 7 个零调用。
 
 **B0 的三条结论（别外推）**：
 1. **「主色是反色」是 astryx 的原生语义** —— 上游 `--color-accent: light-dark(#1b1b1b,#f1f1f1)` ⇒ ⇒ 暗色下是光、亮色下是影 ⇒ ⇒ 与我们的硬规则②**天然一致**，不需要额外实现；
