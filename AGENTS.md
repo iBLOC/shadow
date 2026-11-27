@@ -1,3 +1,27 @@
+**Updated**: 2026-11-27 (㤲 **「连坐 26 步的假红拔了 —— 而这一刀真正的收获:钥匙生成面搬家那天起，闸一直在替旧家站岗」** —— 用户逐字（「继续」）＋ 承 父仓 U+392E 条（上一刀：occipital 两条存量红收账——CI 检出块补上的第一天就把它们逮住），本条记**这一刀落了什么**、**六处真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-11-27 | authority=measured | scope=project | source=用户逐字（「继续」）＋ 承 父仓 U+392E 条 | 改动=父仓（**改** scripts/lib/key-reach.mjs〔**mobileEmbeddedReach** 改三参（＋brainHostText）；admin 判据＝embeddedWired ∧ brainMints（大脑 ⟪ensure_secret⟫ ＋ ⟪ADMIN_TOKEN_FILE: &str = "admin.key"⟫／⟪SHADOW_KEY_FILE⟫ 代码形状）∧ hostHandsBack（宿主 ⟪HostSecrets.read⟫ ＋ ⟪ADMIN_TOKEN_FILE⟫）；shadow 判定不变（独立论证：旧 .so 时端脑门敞 ⇒ 也通；且保证一条变异只撞一格）〕｜ **改** scripts/lib/credentials.mjs〔READ_DOOR_BUILDERS 词元表 ＋1：⟪_headers⟫（移动端读门构建器，影子锁 ∪ admin 两把都递）⇒ 就地看不再失明〕｜ **改** scripts/check-agent-surface-credentials.mjs〔判据源 ＋1 ⟪brainHostPath⟫（CI 兄弟仓 checkout 布局 ⟪../encephalon/src/mobile/host.rs⟫）＋ 读不到＝⟪throw⟫＝**退出码 2** ＋ 自检夹具换新词元 ＋ 新 2 条负控（宿主读回缺格／大脑生成面缺格 ⇒ optional）〕）｜ 零改动：端脑／大脑／synapse／桌面端／移动端**生产代码**（Kotlin/Dart/host.rs 全程只读；纯闸面刀） | 读数=**判据级✔**（闸真跑 ⟪EXIT=0⟫：① 8 绿／② 8 条件绿〔已接受契约，只报告不阻断〕／③ 26 绿 ＋ 自检 **39/39**〔含新 2 负控〕）｜**反向验证级✔**（**真文件上 3 组**：探针 A〔Kotlin ⟪ADMIN_TOKEN_FILE→MISSING_FILE⟫ ⇒ admin=optional〕／探针 B〔⟪ensure_secret→mints_secret⟫（变异名不互含）⇒ admin=optional〕／变异 C〔文件级拿掉 ⟪|_headers⟫ ⇒ 闸**恰好红 2**（telencephalon_client.dart:2316／:2469，路线图恰好那两条转 🔴）⇒ 还原复绿 ⟪EXIT=0⟫〕）｜**流水线级✔**（CI run 45968214356 @ ⟪3da25b54⟫：**agent-surface-credentials ✓** ⇒ 存量红转绿、连坐解除；adk2-workflow-tools ＋ self-test 继续 ✓；连坐解除**第一天**新暴露 ⟪auth-backdoors ✗⟫＝**存量红另刀**（本地复跑坐实同红））｜⚠️ **真机级不适用**（纯闸面刀；移动端「两把钥匙恒有」那一格的读数仍停在判据级＋提交考古） | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（把「闸替旧家站岗」收掉）** —— ❶ **病根是判据漂移，不是门没锁**：CI 上 ⟪agent-surface-credentials⟫ 一步红 ⇒ 连坐 skip 26 步 ⇒ 「后面 20+ 步从没跑过」＝假红比真红更贵。历史铁证：⟪50167011⟫（宿主生成第二把钥匙）⇒ ⟪0cc3489b⟫（Android 退回「包装」，生成面挪进大脑 ⟪host.rs⟫ 的 ⟪ensure_secret⟫ 读或生成 ⟪shadow.key⟫／⟪admin.key⟫，Kotlin 只剩 ⟪HostSecrets.read⟫ 读回）⇒ 闸的 ⟪mobileEmbeddedReach⟫ 还在找 Kotlin 里的 ⟪ShadowKey.getOrCreate⟫／⟪AdminKey.getOrCreate⟫ ⇒ 判据源永远找不到 ⇒ 恒假红。
+　❷ **admin 判据重钉三段**：embeddedWired（Kotlin 里有 ⟪ADMIN_TOKEN_FILE⟫ 读回＋client 接线）∧ brainMints（大脑生成面，词元钉**代码形状**不钉注释）∧ hostHandsBack（宿主读回）⇒ 「谁拥有生成面」这一格跟着口径搬了家。
+　❸ **词元表 ＋1 ⟪_headers⟫**：两处红点走裸 ⟪_http.post/delete⟫ ＋ ⟪headers: _headers(jsonBody: true)⟫ ⇒ 移动端读门构建器不在词元表 ⇒ 就地看失明 ⇒ 假红。全局加而非按端分表：移动端四个同名实现全是同族两把都递 ⇒ 语义为真；误伤面核过（桌面零命中；a2ui 那处只在注释）。
+　❹ **判据源 ＋1 ＋「判不了」自喊**：⟪brainHostPath⟫ 按 CI checkout 布局 ⟪resolve(REPO,'..','encephalon',...)⟫ 解析；读不到 ⟪throw⟫＝**退出码 2** ⇒ 「闸崩」不再与「闸判红」逐字同形。
+　❺ **自检 ＋2 负控**：宿主读回缺格 ⇒ admin=optional／大脑生成面缺格 ⇒ admin=optional ⇒ 夹具词元跟着新口径换 ⇒ 自检 **39/39**。
+　❻ **五个数字**：闸判据 **42**（①8＋②8＋③26）／自检 **39**／反向验证 **3** 组／词元表 **+1**／判据源 **+1**。
+
+② **⚠️ 六处真撞（这一刀自己撞出来的）** —— ❶ **口径搬家，闸没搬家** ⇒ 闸替旧家站岗（旧家早已没人住）⇒ 通形:**判据源的词元要钉「现在谁拥有这一格」，产品口径挪了家闸要跟着挪**。
+　❷ **「读到了词元」不等于「词元表认得构建器」** —— ⟪headers:⟫ 参数里那一格没人量 ⇒ 通形:**同一条链上每一步都要单独钉**（与 ⟪max_tokens⟫「送到≠生效」同族）。
+　❸ **词元表扩一格先查误伤面** —— 按端分表 vs 全局：四个同名实现全同族 ⇒ 全局安全；桌面零命中才敢加 ⇒ 通形:**词元表扩一格先看全局命中分布**。
+　❹ **变异名不许与原名互含（复验）** —— ⟪ensure_secret_removed⟫ 子串假命中会让「恰好一条红」变「没咬到」⇒ 用 ⟪mints_secret⟫。
+　❺ **CI 红先本地复跑真闸** —— ⟪gh run view --log-failed⟫ 只给 UNKNOWN STEP 段拿不到红因 ⇒ 本地复跑闸秒级定位 ⇒ 通形:**日志拿不到红因就下到闸本身**。
+　❻ **三面各算各的（复验）** —— 取号看三面最大：工作树面父仓水位 U+3928（老）／索引面与提交树面 U+392E ⇒ 取「三面最大＋族规缓冲」。
+
+③ **⚠️ 读数与权威等级** —— 见信封 ⇒ ⇒ 判据级＋反向验证级＋流水线级 ✔ ⇒ ⚠️ 真机级不适用（闸面刀）⇒ 但不许说「移动端真机上两把钥匙验证过」—— 那一格仍是**判据级＋提交考古**（⟪.so⟫ 行为没在真机抓过）。
+
+④ **⚠️ 仍然欠着的** —— ❶ **⟪auth-backdoors⟫ 存量红**（run 45968214356 连坐解除第一天暴露；本地复跑坐实：C 规则 2 条 —— ⟪third_party/astryx_ui/lib/src/foundation/hotkeys.dart:118⟫ 字面量 ⟪"?"⟫ ＋ ⟪shadow-mobile/lib/services/documents/documents_client.dart:473⟫ 字面量 ⟪"keyword"⟫ ⇒ 像规则过宽的误报，但按「红比漏报更坑」走闸内裁决：收窄词元或改写代码，**另刀**）⇒ 它后面 ⟪artifact-library⟫ 一族 20+ 步**依然欠首跑**。❷ 形态②桌面·web 的 8 条件 401 仍是**已接受契约**（用户 2026-11-01 拍板 web 版暂不做放钥匙入口）⇒ 只报告不阻断。❸ 「判读汇总（带分母的绿灯）」两步还没亮过 ⇒ 连坐链没走到底过一次。❹ 移动端真机级（两把钥匙 ⟪恒有⟫ 没在真 ⟪.so⟫ 上抓过）。
+
+⑤ **⚠️ 圈码：本条占 U+3932（㤲）** —— 官方口径（父仓 ⟪scripts/check-ledger-codepoint-take.mjs --next⟫，**落笔前那一遍才作数**：预备读数 ⟪2026-11-27T08:46Z⟫ @ ⟪3da25b54⟫ ＋ 落笔脚本内 in-script 那一遍，两读首候选一致才落）⇒ ⇒ 三个面各算各的 ⇒ ⇒ 三面最大＝移动端 **U+3930** ⇒ ⇒ 官方首候选 **U+3931**（**奇位** ⇒ 与端脑那一族相撞）⇒ ⇒ **留一格缓冲取 U+3932**（**偶位**＝父仓族）⇒ ⇒ 落笔前全树双查（字形由 ⟪String.fromCodePoint⟫ 生成 ＋ 码位串**字面 ⟪split()⟫ 计数、禁正则**，扫描面＝iBLOC 家族 Depth 3 **72 本 AGENTS.md**）⇒ ⇒ **U+3932：字形 0／串 0 ⇒ CLEAN**（三面一致：工作树／索引／提交树全 0；负控 **U+3924 字形 2**、**U+3928 字形 2**、**U+3930 字形 2** 有命中 ⇒ ⇒ 扫描器**不是恒零的假读数**）＋ 落笔后复扫 ⇒ ⇒ 通形:**族规要在官方口径之上再压一道**。
+
 **Updated**: 2026-11-27 (㤮 **「两条红活了半年 —— 而这一刀真正的收获:**CI 检出块补上的第一天就把它们逮住」** —— 用户逐字（「继续」）＋ 承 父仓 U+392C 条（上一刀：CI 补三仓检出），本条记**这一刀落了什么**、**六处真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-11-27 | authority=measured | scope=project | source=用户逐字（「继续」）＋ 承 父仓 U+392C 条 | 改动=occipital（**改** src/neuron_client.rs〔**测试 1**：mock 从 classify 旧协议跟到 ⟪/v1/vision/faces/embed⟫ 新端点 ⇒ 判据升级成「多张脸取**分数最高**那张」（两张 mock 脸 0.72／0.95，断言**逐字等于**高分那张）＋ 测试名 ⟪embed_face_returns_512_dim_vector⟫ ⇒ ⟪embed_face_takes_the_highest_scoring_face⟫（内置 128 维，老名字撒谎 512）｜ **新** ⟪deterministic_embedding_with_dim⟫（pub 测试辅助，维度跟随常量）〕｜ **改** src/main.rs〔**测试 2** mock 候选：写死 ⟪deterministic_embedding_helper⟫（512）⇒ ⟪deterministic_embedding_with_dim("fallback", FACE_EMBEDDING_DIM)⟫ ⇒ 种子与维度**跟随同一常量** ⇒ cosine=1.0 ⇒ persons 真填充〕）｜ 零改动：temporal／parietal／prefrontal／端脑／synapse／桌面端／移动端 | 读数=**判据级✔**（occipital 全量 ⟪cargo test --offline⟫ ⇒ **45 过 / 0 红**（43＋2 恰好转绿；lib 3 过））｜**反向验证级✔**（**真文件上恰好红一条**：❶ ⟪max_by⇒min_by⟫（取最低分）⇒ 恰好红测试 1（断言「必须取分数最高那张脸的嵌入」）；❷ mock 维度写死 512 ⇒ 恰好红测试 2（persons 空）；两处复原后全量复绿）｜⚠️ **真机级欠**（ADK 主线没在真机上点过一次）｜⚠️ **流水线级欠**（第七刀＋本刀提交后 CI 未跑）| status=active | supersedes=none
