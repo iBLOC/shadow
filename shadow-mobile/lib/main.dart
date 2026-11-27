@@ -17,6 +17,7 @@ import 'services/background/background_run_provider.dart';
 import 'widgets/brain/brain_startup_gate.dart';
 import 'widgets/config_save_error_banner.dart';
 import 'widgets/tts_error_banner.dart';
+import 'theme/astryx_bridge.dart';
 import 'services/encephalon/encephalon_mobile_provider.dart';
 import 'providers/telencephalon_provider.dart';
 import 'providers/visual_task_monitor_provider.dart';
@@ -176,7 +177,19 @@ class ShadowApp extends ConsumerWidget {
         final statusBarStyle = GlassTheme.statusBarStyleFor(brightness);
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: statusBarStyle,
-          child: ShadTheme(
+          // ⚠️ **astryx 的作用域挂在 App 根部**（2026-11-27）——
+          // 与桌面端的 `AstryxThemeProvider`（main.tsx 根部）**同一句口径**：
+          // 明暗只有一个真相源（这里的 `Theme.of(context).brightness`），
+          // 两套系统一起变。
+          //
+          // 为什么挂在**这一层**而不是某个页面里：
+          // · 页面级挂 ⇒ ⇒ 每加一个用到 astryx 组件的页面就要记得再包一次
+          //   ⇒ ⇒ 忘一处就是「组件在那一页没有主题」（比不接还糟）；
+          // · 挂根部 ⇒ ⇒ 新增页面**天生**就在作用域里。
+          // 上游这份包明确支持「inside an existing app」的增量接入 ⇒ ⇒
+          // 不换 MaterialApp 的底，Material 存量页面继续能跑。
+          child: ShadowAstryxScope(
+            child: ShadTheme(
           data: ShadThemeData(
             colorScheme: ShadScheme.of(
               brightness: brightness,
@@ -207,6 +220,7 @@ class ShadowApp extends ConsumerWidget {
             ],
           ),
         ),
+          ),
         );
       },
     );
