@@ -60,8 +60,14 @@
  *      ⇒ ⇒ A2A 入口用唯一读法（synapse::a2a::protocol）取出上限
  *      ⇒ ⇒ 真进对面叶区承载体（prefrontal）的 LlmRequest（每请求覆盖配置档；
  *         没带 ⇒ 仍是配置档 ⇒ 行为逐字不变）⇒ ⇒ provider 请求体真的写那一格。
- *      ⚠️ 叶区那一族（temporal／parietal／occipital 技能）的消费点是 **P0 主线欠账**
+ *      ⚠️ 叶区那一族（temporal／parietal／occipital 技能）的消费点 —— **第七刀已销账（B13）**
  *         （用户口径：叶区才是真 agent；大脑只准基础工具／环境／服务＋workflow 执行）。
+ *   B13 **叶区那一族把上限真消费进各自那次 LLM 调用**（2026-11-27 第七刀新加）
+ *      —— B12 销的是 prefrontal 的账；叶区三仓的技能各自调 LLM ⇒ ⇒ 每一处都要真消费
+ *      ⇒ ⇒ 读法只用技能层那一格（ctx.max_tokens()；不许自抄 synapse 的 protocol 读法）
+ *      ⇒ ⇒ temporal：直送＋翻译两条路的请求体真的写那一格（没带 ⇒ 不写，逐字一致）
+ *      ⇒ ⇒ parietal：对话模型顶上那条路真的写（时序模型 /v1/forecast 不是 OpenAI chat ⇒ 无此格）
+ *      ⇒ ⇒ occipital：VLM 顶上那条腿认（没带 ⇒ 存量默认 512／1024，行为逐字不变）。
  *
  * ## 九条事实快照（今天绿 ⇒ ⇒ 事实变了就红 ⇒ ⇒ 要人工核）
  *
@@ -110,7 +116,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 21;
+export const RULE_COUNT = 33;
 
 /**
  * 事实基线（实测 ⇒ ⇒ 快照位的「今天」）。
@@ -398,6 +404,17 @@ export function evaluate(sources) {
   const preA2aHandler = stripComments(sources.preA2aHandler || '');
   const preAgent = stripComments(sources.preAgent || '');
   const preLlm = stripComments(sources.preLlm || '');
+  // ⚠️ **叶区三仓**（2026-11-27 第七刀）—— B13 的判据源。
+  const temporalMain = stripComments(sources.temporalMain || '');
+  const temporalDirectAudio = stripComments(sources.temporalDirectAudio || '');
+  const temporalTranslation = stripComments(sources.temporalTranslation || '');
+  const parietalForecast = stripComments(sources.parietalForecast || '');
+  const parietalLlm = stripComments(sources.parietalLlm || '');
+  const occNeuron = stripComments(sources.occNeuron || '');
+  const occMain = stripComments(sources.occMain || '');
+  const temporalTree = sources.temporalTree || {};
+  const parietalTree = sources.parietalTree || {};
+  const occipitalTree = sources.occipitalTree || {};
   const adapters = {};
   for (const [k, v] of Object.entries(sources.telAdapters || {})) adapters[k] = stripComments(v);
   const synTree = sources.synTree || {};
@@ -684,10 +701,7 @@ export function evaluate(sources) {
   //   ⇒ ⇒ 真进对面叶区承载体（prefrontal）的 LlmRequest（每请求覆盖配置档；
   //       没带 ⇒ 仍是配置档 ⇒ 行为逐字不变）
   //   ⇒ ⇒ provider 组请求体那一格真的写它。
-  //   ⚠️ **叶区那一族（temporal／parietal／occipital 技能）是 P0 主线欠账**
-  //      —— 用户口径（2026-11-27）：叶区才是真 agent；大脑只准基础工具／
-  //      环境／服务 ＋ workflow 执行（flow 引擎驻大脑：编排 tools／丘脑调用等）
-  //      ⇒ ⇒ 技能层 ctx.max_tokens() 的消费点落在下一刀，本条先钉住现存承载体。
+  //   ⚠️ 叶区那一族（temporal／parietal／occipital 技能）的消费点 —— **第七刀已销账（B13）**。
   {
     // ❶ A2A 入口用唯一读法接这一格（钉调用点，不许对面自抄一份）。
     if (hits(preA2aHandler, 'crate::a2a::protocol::extract_max_tokens(&message)') === 0) {
@@ -715,6 +729,84 @@ export function evaluate(sources) {
     if (hits(compatSeg, 'max_tokens: request.max_tokens') === 0) {
       add('B12', 'prefrontal/src/llm.rs',
         'provider 的请求体**没有**写上限那一格 ⇒ ⇒ 送到 LlmRequest 也白送');
+    }
+  }
+  // ── B13：叶区那一族把上限真消费进各自那次 LLM 调用（2026-11-27 第七刀新加）──
+  //
+  // ⚠️ **B12 销的是 prefrontal 的账；叶区三仓的技能各自调 LLM ⇒ ⇒ 每一处都要真消费**
+  //   「对面读得到」（B11）与「对面真消费」按**承载体**分开数：
+  //   prefrontal 是 B12 的承载体；temporal／parietal／occipital 的技能是 B13 的。
+  //   ⚠️ **读法只用技能层那一格**（ctx.max_tokens()）——不许自抄 synapse 的 protocol 读法
+  //     ⇒ ⇒ 两份口径迟早漂（B12❶ 同一族教训）。
+  {
+    // ❶ temporal 直送：请求体那一格真的写（条件写入，没带 ⇒ 不写 ⇒ 逐字一致）。
+    if (hits(temporalDirectAudio, 'if let Some(cap) = max_tokens {') === 0
+      || hits(temporalDirectAudio, 'body["max_tokens"] = json!(cap);') === 0) {
+      add('B13', 'temporal/src/direct_audio.rs',
+        '直送的请求体**没有**上限那一格（条件写入没了）⇒ ⇒ 图上写的上限在直送路不生效');
+    }
+    // ❷ 直送的调用点：上限真的被传（钉调用点，不是定义）。
+    if (hits(temporalMain, 'direct.send(&model, text, &payload, max_tokens)') === 0) {
+      add('B13', 'temporal/src/main.rs',
+        '直送的调用点**没有**带上限 ⇒ ⇒ 那一格停在「读到」');
+    }
+    // ❸ 读法：两个 handle（直送＋对话）都要用技能层那一格。
+    if (hits(temporalMain, 'let max_tokens = ctx.max_tokens();') < 2) {
+      add('B13', 'temporal/src/main.rs',
+        '技能层读法少了（两个 handle 都要 ctx.max_tokens()）⇒ ⇒ 有的路径生效、有的不生效');
+    }
+    // ❹ temporal 翻译：请求体那一格（活链——resolve_translation 生产调用它）。
+    if (hits(temporalTranslation, 'if let Some(cap) = max_tokens {') === 0
+      || hits(temporalTranslation, 'body["max_tokens"] = json!(cap);') === 0) {
+      add('B13', 'temporal/src/translation.rs',
+        '翻译的请求体**没有**上限那一格 ⇒ ⇒ 翻译那条路不生效');
+    }
+    // ❺ 翻译的调用点：两个 handle 都要带。
+    if (hits(temporalMain, '&mm.asr_text, max_tokens)') === 0
+      || hits(temporalMain, '&text, max_tokens)') === 0) {
+      add('B13', 'temporal/src/main.rs',
+        '翻译的调用点**没有**带上限（两个 handle 都要带）⇒ ⇒ 翻译那条路停在「读到」');
+    }
+    // ❻ 翻译内部：resolve_translation ⇒ translate_with 真透传。
+    if (hits(temporalTranslation, 'client.translate_with(text, &model, max_tokens)') === 0) {
+      add('B13', 'temporal/src/translation.rs',
+        'translate_with 的调用点**没有**透传上限 ⇒ ⇒ 那一格断在中间');
+    }
+    // ❼ parietal：对话模型顶上那条路的请求体（时序模型 /v1/forecast 无此格）。
+    if (hits(parietalLlm, 'if let Some(cap) = max_tokens {') === 0
+      || hits(parietalLlm, 'body["max_tokens"] = json!(cap);') === 0) {
+      add('B13', 'parietal/src/llm_client.rs',
+        '对话模型那条路的请求体**没有**上限那一格 ⇒ ⇒ 图上写的上限在 parietal 不生效');
+    }
+    // ❽ parietal 透传链：handle 读法 ⇒ forecast_with_llm（钉两处，缺一即断）。
+    if (hits(parietalForecast, 'let max_tokens = ctx.max_tokens();') === 0
+      || hits(parietalForecast, 'self.forecast_with_llm(&series, req.horizon, &mut warnings, &slot, max_tokens)') === 0) {
+      add('B13', 'parietal/src/forecast.rs',
+        'handle 的读法或透传断了 ⇒ ⇒ 那一格停在「技能层」进不了 LLM 请求');
+    }
+    // ❾ occipital 存量默认两格：没带 ⇒ unwrap_or(512)／(1024)（不许悄悄删默认）。
+    if (hits(occNeuron, '"max_tokens": max_tokens.unwrap_or(512),') === 0) {
+      add('B13', 'occipital/src/neuron_client.rs',
+        'understand_image 的存量默认那一格没了（unwrap_or(512)）⇒ ⇒ 没带上限的旧行为变了');
+    }
+    if (hits(occNeuron, '"max_tokens": max_tokens.unwrap_or(1024),') === 0) {
+      add('B13', 'occipital/src/neuron_client.rs',
+        'stream_video 的存量默认那一格没了（unwrap_or(1024)）⇒ ⇒ 没带上限的旧行为变了');
+    }
+    // ❿ occipital 接线：detect 带参 ⇒ process 透传 ⇒ handle 读法 ⇒ 调用点。
+    if (hits(occMain, 'let mut result = self.pipeline.process(frame, max_tokens).await?;') === 0
+      || hits(occMain, 'let max_tokens = ctx.max_tokens();') === 0
+      || hits(occMain, '.detect(&frame, max_tokens)') === 0) {
+      add('B13', 'occipital/src/main.rs',
+        'FaceDetector 的接线断了（process 透传／handle 读法／调用点）⇒ ⇒ 那一格进不了 VLM 请求');
+    }
+    // ⓫ **不许自抄读法**：三仓整棵 src 树里不许出现 protocol 那一份（唯一读法在 synapse）。
+    const copiedRead = [temporalTree, parietalTree, occipitalTree]
+      .some((tree) => Object.values(tree).some((src) => hits(src, 'max_tokens_from_metadata') > 0));
+    if (copiedRead) {
+      add('B13', 'temporal|parietal|occipital（整棵 src 树）',
+        '叶区自抄了 protocol 的读法（max_tokens_from_metadata）⇒ ⇒ 两份口径迟早漂'
+          + ' ⇒ ⇒ 读法只有技能层那一格（ctx.max_tokens()）');
     }
   }
   // ── F2：llm 节点被丢弃的参数集合 ────────────────────────────────
@@ -903,6 +995,14 @@ const SOURCE_FILES = {
   preA2aHandler: { repo: 'prefrontal', files: ['src/server/a2a_handler.rs'] },
   preAgent: { repo: 'prefrontal', files: ['src/agent.rs'] },
   preLlm: { repo: 'prefrontal', files: ['src/llm.rs'] },
+  // ⚠️ **叶区三仓**（2026-11-27 第七刀）：技能层各自调 LLM ⇒ ⇒ 判据源在它们那里。
+  temporalMain: { repo: 'temporal', files: ['src/main.rs'] },
+  temporalDirectAudio: { repo: 'temporal', files: ['src/direct_audio.rs'] },
+  temporalTranslation: { repo: 'temporal', files: ['src/translation.rs'] },
+  parietalForecast: { repo: 'parietal', files: ['src/forecast.rs'] },
+  parietalLlm: { repo: 'parietal', files: ['src/llm_client.rs'] },
+  occNeuron: { repo: 'occipital', files: ['src/neuron_client.rs'] },
+  occMain: { repo: 'occipital', files: ['src/main.rs'] },
 };
 
 const ADAPTER_FILES = [
@@ -977,8 +1077,16 @@ export function readSources() {
   sources.synTree = collectTree(join(repoBase('synapse'), 'src'));
   sources.telTree = collectTree(join(repoBase('telencephalon'), 'src'));
   sources.telFlowTree = collectTree(join(repoBase('telencephalon'), 'src/flow'));
+  // ⚠️ **叶区三仓的树**（2026-11-27 第七刀）：B13 的「不许自抄读法」是零引用判定
+  //   ⇒ ⇒ 判据源必须是**整棵 src 树**（自抄可能发生在任何一个文件里）。
+  sources.temporalTree = collectTree(join(repoBase('temporal'), 'src'));
+  sources.parietalTree = collectTree(join(repoBase('parietal'), 'src'));
+  sources.occipitalTree = collectTree(join(repoBase('occipital'), 'src'));
   if (Object.keys(sources.synTree).length === 0) missing.push('synapse/src/（零引用判定需要整棵树）');
   if (Object.keys(sources.telFlowTree).length === 0) missing.push('telencephalon/src/flow/（零引用判定需要整棵树）');
+  if (Object.keys(sources.temporalTree).length === 0) missing.push('temporal/src/（零引用判定需要整棵树）');
+  if (Object.keys(sources.parietalTree).length === 0) missing.push('parietal/src/（零引用判定需要整棵树）');
+  if (Object.keys(sources.occipitalTree).length === 0) missing.push('occipital/src/（零引用判定需要整棵树）');
   return { sources, missing };
 }
 
@@ -1216,6 +1324,49 @@ export function goodFixtures() {
       '    let _wasm_prefix = "wasm:";',
     ].join(NL),
     telWeb: ['"web_fetch"', '"web_read"'].join(NL),
+    // ⚠️ **叶区三仓的夹具**（2026-11-27 第七刀）—— 与真文件同形状的那几行。
+    temporalDirectAudio: [
+      'pub async fn send(',
+      '    max_tokens: Option<u32>,',
+      '    if let Some(cap) = max_tokens {',
+      '        body["max_tokens"] = json!(cap);',
+      '    }',
+    ].join(NL),
+    temporalMain: [
+      '    let max_tokens = ctx.max_tokens();',
+      '    let audio = self.decide_audio(&extra, &mm.asr_text, max_tokens).await;',
+      '    match direct.send(&model, text, &payload, max_tokens).await {',
+      '    let max_tokens = ctx.max_tokens();',
+      '    translation::resolve_translation(self.translation.as_deref(), &mm.asr_text, max_tokens)',
+      '    translation::resolve_translation(self.translation.as_deref(), &text, max_tokens)',
+    ].join(NL),
+    temporalTranslation: [
+      '    max_tokens: Option<u32>,',
+      '    if let Some(cap) = max_tokens {',
+      '        body["max_tokens"] = json!(cap);',
+      '    let outcome = client.translate_with(text, &model, max_tokens).await?;',
+    ].join(NL),
+    parietalLlm: [
+      '    max_tokens: Option<u32>,',
+      '    if let Some(cap) = max_tokens {',
+      '        body["max_tokens"] = json!(cap);',
+    ].join(NL),
+    parietalForecast: [
+      '    let max_tokens = ctx.max_tokens();',
+      '    self.forecast_with_llm(&series, req.horizon, &mut warnings, &slot, max_tokens)',
+    ].join(NL),
+    occNeuron: [
+      '            "max_tokens": max_tokens.unwrap_or(512),',
+      '            "max_tokens": max_tokens.unwrap_or(1024),',
+    ].join(NL),
+    occMain: [
+      '    let mut result = self.pipeline.process(frame, max_tokens).await?;',
+      '    let max_tokens = ctx.max_tokens();',
+      '    .detect(&frame, max_tokens)',
+    ].join(NL),
+    temporalTree: { 'main.rs': 'let max_tokens = ctx.max_tokens();' },
+    parietalTree: { 'forecast.rs': 'let max_tokens = ctx.max_tokens();' },
+    occipitalTree: { 'main.rs': 'let max_tokens = ctx.max_tokens();' },
     telState: [
       'let tool_registry = Arc::new(crate::tools::default_registry_with(http, mcp, rt, web));',
       'let node_adapter_registry = Arc::new(NodeAdapterRegistry::with_default_adapters()',
@@ -1679,6 +1830,110 @@ export function selfTest() {
         'const drawable = schema.kinds;',
       ),
       rule: 'F9',
+    },
+    {
+      name: 'M-B13a 直送的请求体那一格没了（送到≠生效）',
+      key: 'temporalDirectAudio',
+      text: good.temporalDirectAudio
+        .replace('    if let Some(cap) = max_tokens {' + NL, '')
+        .replace('        body["max_tokens"] = json!(cap);' + NL, ''),
+      rule: 'B13',
+    },
+    {
+      name: 'M-B13b 直送的调用点不带上限',
+      key: 'temporalMain',
+      text: good.temporalMain.replace(
+        'direct.send(&model, text, &payload, max_tokens)',
+        'direct.send(&model, text, &payload, None)',
+      ),
+      rule: 'B13',
+    },
+    {
+      name: 'M-B13c 技能层读法少了一个 handle',
+      key: 'temporalMain',
+      text: good.temporalMain.replace(
+        '    let max_tokens = ctx.max_tokens();' + NL,
+        '',
+      ),
+      rule: 'B13',
+    },
+    {
+      name: 'M-B13d 翻译的请求体那一格没了',
+      key: 'temporalTranslation',
+      text: good.temporalTranslation
+        .replace('    if let Some(cap) = max_tokens {' + NL, '')
+        .replace('        body["max_tokens"] = json!(cap);' + NL, ''),
+      rule: 'B13',
+    },
+    {
+      name: 'M-B13e 翻译的调用点不带上限',
+      key: 'temporalMain',
+      text: good.temporalMain
+        .replace('&mm.asr_text, max_tokens)', '&mm.asr_text, None)')
+        .replace('&text, max_tokens)', '&text, None)'),
+      rule: 'B13',
+    },
+    {
+      name: 'M-B13f translate_with 不透传上限',
+      key: 'temporalTranslation',
+      text: good.temporalTranslation.replace(
+        'client.translate_with(text, &model, max_tokens)',
+        'client.translate_with(text, &model, None)',
+      ),
+      rule: 'B13',
+    },
+    {
+      name: 'M-B13g parietal 对话路的请求体那一格没了',
+      key: 'parietalLlm',
+      text: good.parietalLlm
+        .replace('    if let Some(cap) = max_tokens {' + NL, '')
+        .replace('        body["max_tokens"] = json!(cap);' + NL, ''),
+      rule: 'B13',
+    },
+    {
+      name: 'M-B13h parietal 的读法断了（那一格停在技能层）',
+      key: 'parietalForecast',
+      text: good.parietalForecast.replace(
+        'let max_tokens = ctx.max_tokens();',
+        'let max_tokens = None;',
+      ),
+      rule: 'B13',
+    },
+    {
+      name: 'M-B13i understand_image 的存量默认那一格死了',
+      key: 'occNeuron',
+      text: good.occNeuron.replace(
+        '"max_tokens": max_tokens.unwrap_or(512),',
+        '"max_tokens": 512,',
+      ),
+      rule: 'B13',
+    },
+    {
+      name: 'M-B13j stream_video 的存量默认那一格死了',
+      key: 'occNeuron',
+      text: good.occNeuron.replace(
+        '"max_tokens": max_tokens.unwrap_or(1024),',
+        '"max_tokens": 1024,',
+      ),
+      rule: 'B13',
+    },
+    {
+      name: 'M-B13k occipital 的接线断了（调用点不带）',
+      key: 'occMain',
+      text: good.occMain.replace(
+        '.detect(&frame, max_tokens)',
+        '.detect(&frame, None)',
+      ),
+      rule: 'B13',
+    },
+    {
+      name: 'M-B13l 叶区自抄了 protocol 的读法',
+      key: 'temporalTree',
+      text: {
+        ...(good.temporalTree || {}),
+        'a2a.rs': 'let m = crate::a2a::protocol::max_tokens_from_metadata(&extra);',
+      },
+      rule: 'B13',
     },
   ];
 
