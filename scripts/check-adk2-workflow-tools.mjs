@@ -17,7 +17,7 @@
  *   （同一批 provider ＋ 同一道策略门）⇒ ⇒ 两个世界合上了第一格。
  *   这一刀把尺子也一起更新了（**债销了 ⇒ ⇒ 基线变 ⇒ ⇒ 判据不许再让它回去**）。
  *
- * ## 十一条阻断不变量（今天绿 ⇒ ⇒ 以后必须一直绿）
+ * ## 十二条阻断不变量（今天绿 ⇒ ⇒ 以后必须一直绿）
  *
  *   B1 端脑 flow 的编译面**必须**是 ADK 2.0 引擎
  *      （synapse::adk::workflow::engine），且**不许**退回旧 BSP 图引擎
@@ -55,6 +55,13 @@
  *   B11 **对面那一格不许停在「送到」**（2026-11-27 第五刀新加）
  *      —— 远端叶区那一侧必须有**一个**读法（wire 层 ＋ 技能层）
  *      ⇒ ⇒ 否则端脑送过去了、对面读不到 ⇒ ⇒ 那一格是「送到」不是「生效」。
+ *   B12 **对面那一格必须真进对面的 LLM 请求体**（2026-11-27 第六刀新加）
+ *      —— 「读得到」与「真消费」分成**两格**：wire 有读法 ≠ 对面用得上
+ *      ⇒ ⇒ A2A 入口用唯一读法（synapse::a2a::protocol）取出上限
+ *      ⇒ ⇒ 真进对面叶区承载体（prefrontal）的 LlmRequest（每请求覆盖配置档；
+ *         没带 ⇒ 仍是配置档 ⇒ 行为逐字不变）⇒ ⇒ provider 请求体真的写那一格。
+ *      ⚠️ 叶区那一族（temporal／parietal／occipital 技能）的消费点是 **P0 主线欠账**
+ *         （用户口径：叶区才是真 agent；大脑只准基础工具／环境／服务＋workflow 执行）。
  *
  * ## 九条事实快照（今天绿 ⇒ ⇒ 事实变了就红 ⇒ ⇒ 要人工核）
  *
@@ -103,7 +110,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 20;
+export const RULE_COUNT = 21;
 
 /**
  * 事实基线（实测 ⇒ ⇒ 快照位的「今天」）。
@@ -388,6 +395,9 @@ export function evaluate(sources) {
   const telAgentLoopRaw = sources.telAgentLoop || '';
   const synA2aServer = stripComments(sources.synA2aServer || '');
   const synStatelessSkill = stripComments(sources.synStatelessSkill || '');
+  const preA2aHandler = stripComments(sources.preA2aHandler || '');
+  const preAgent = stripComments(sources.preAgent || '');
+  const preLlm = stripComments(sources.preLlm || '');
   const adapters = {};
   for (const [k, v] of Object.entries(sources.telAdapters || {})) adapters[k] = stripComments(v);
   const synTree = sources.synTree || {};
@@ -667,6 +677,46 @@ export function evaluate(sources) {
           + ' ⇒ ⇒ 挖法会各说各话');
     }
   }
+  // ── B12：对面那一格必须真进对面的 LLM 请求体（2026-11-27 第六刀新加）────
+  //
+  // ⚠️ **B11 量的是「对面读得到」，本条量「对面真消费」** —— 读得到 ≠ 用得上
+  //   ⇒ ⇒ A2A 入口必须用唯一读法（synapse::a2a::protocol）把上限取出来
+  //   ⇒ ⇒ 真进对面叶区承载体（prefrontal）的 LlmRequest（每请求覆盖配置档；
+  //       没带 ⇒ 仍是配置档 ⇒ 行为逐字不变）
+  //   ⇒ ⇒ provider 组请求体那一格真的写它。
+  //   ⚠️ **叶区那一族（temporal／parietal／occipital 技能）是 P0 主线欠账**
+  //      —— 用户口径（2026-11-27）：叶区才是真 agent；大脑只准基础工具／
+  //      环境／服务 ＋ workflow 执行（flow 引擎驻大脑：编排 tools／丘脑调用等）
+  //      ⇒ ⇒ 技能层 ctx.max_tokens() 的消费点落在下一刀，本条先钉住现存承载体。
+  {
+    // ❶ A2A 入口用唯一读法接这一格（钉调用点，不许对面自抄一份）。
+    if (hits(preA2aHandler, 'crate::a2a::protocol::extract_max_tokens(&message)') === 0) {
+      add('B12', 'prefrontal/src/server/a2a_handler.rs',
+        'A2A 入口**没有**用唯一读法接上限那一格（crate::a2a::protocol::extract_max_tokens）'
+          + '⇒ ⇒ 对面自抄读法 ⇒ ⇒ 两份口径迟早漂');
+    }
+    // ❷ 那一格真进 LlmRequest（每请求覆盖配置档 —— 钉那一段）。
+    const cappedSeg = segmentBetween(
+      preAgent,
+      'pub async fn process_with_tools_capped(',
+      'let response = self.runtime.llm().chat(request)',
+    );
+    if (hits(cappedSeg, 'max_tokens.or(self.llm_config.max_tokens)') === 0) {
+      add('B12', 'prefrontal/src/agent.rs',
+        '带过来的上限**没有**进 LlmRequest（每请求覆盖配置档那一条没了）'
+          + '⇒ ⇒ 图上写的上限在对面不生效');
+    }
+    // ❸ provider 组请求体那一格真的写它（钉 OpenAiCompatibleProvider 的请求体）。
+    const compatSeg = segmentBetween(
+      preLlm,
+      'pub struct OpenAiCompatibleProvider {',
+      'pub struct OllamaProvider {',
+    );
+    if (hits(compatSeg, 'max_tokens: request.max_tokens') === 0) {
+      add('B12', 'prefrontal/src/llm.rs',
+        'provider 的请求体**没有**写上限那一格 ⇒ ⇒ 送到 LlmRequest 也白送');
+    }
+  }
   // ── F2：llm 节点被丢弃的参数集合 ────────────────────────────────
   const llmFields = parseLlmParamFields(telKindsCode);
   // ⚠️ **词元钉到 params.<字段>**（2026-11-26 第二刀）：只钉字段名 ⇒ ⇒
@@ -850,6 +900,9 @@ const SOURCE_FILES = {
   telAgentLoop: { repo: 'telencephalon', files: ['src/tools/agent_loop.rs'] },
   synA2aServer: { repo: 'synapse', files: ['src/lobe/a2a_server.rs'] },
   synStatelessSkill: { repo: 'synapse', files: ['src/lobe/stateless_skill.rs'] },
+  preA2aHandler: { repo: 'prefrontal', files: ['src/server/a2a_handler.rs'] },
+  preAgent: { repo: 'prefrontal', files: ['src/agent.rs'] },
+  preLlm: { repo: 'prefrontal', files: ['src/llm.rs'] },
 };
 
 const ADAPTER_FILES = [
@@ -1296,6 +1349,40 @@ export function goodFixtures() {
       '        None',
       '    }',
       '}',
+    ].join(NL),
+    preA2aHandler: [
+      'async fn handle_task(&self, task_id: String, message: A2AMessage) -> Result<Task, A2ATaskError> {',
+      '    let max_tokens = crate::a2a::protocol::extract_max_tokens(&message).map(|n| n as usize);',
+      '    agent.process_with_tools_capped(&session, &user_message, max_tokens)',
+      '}',
+    ].join(NL),
+    preAgent: [
+      'pub async fn process_with_tools(&self, session: &Session, user_input: &str) -> Result<String> {',
+      '    self.process_with_tools_capped(session, user_input, None).await',
+      '}',
+      'pub async fn process_with_tools_capped(',
+      '    max_tokens: Option<usize>,',
+      ') -> Result<String> {',
+      '    let request = LlmRequest {',
+      '        max_tokens: max_tokens.or(self.llm_config.max_tokens),',
+      '    };',
+      '    let response = self.runtime.llm().chat(request).await?;',
+      '}',
+    ].join(NL),
+    preLlm: [
+      'pub struct OpenAiCompatibleProvider {',
+      '    base_url: String,',
+      '}',
+      'impl OpenAiCompatibleProvider {',
+      '    pub async fn chat(&self, request: LlmRequest) -> Result<LlmResponse> {',
+      '        let chat_request = ChatRequest {',
+      '            max_tokens: request.max_tokens,',
+      '        };',
+      '        let response = req.json(&chat_request).send().await?;',
+      '    }',
+      '}',
+      'pub struct OllamaProvider {',
+      '}',
     ].join(NL),    telEditor: [
       'export default function App() { return null; }',
     ].join(NL),
@@ -1447,6 +1534,33 @@ export function selfTest() {
         'fn max_tokens_removed(&self) -> Option<u32>',
       ),
       rule: 'B11',
+    },
+    {
+      name: 'M-B12a 对面入口不再用唯一读法（自抄一份）',
+      key: 'preA2aHandler',
+      text: good.preA2aHandler.replace(
+        'crate::a2a::protocol::extract_max_tokens(&message)',
+        'extract_max_tokens_local(&message)',
+      ),
+      rule: 'B12',
+    },
+    {
+      name: 'M-B12b 带过来的上限没进 LlmRequest（覆盖没了）',
+      key: 'preAgent',
+      text: good.preAgent.replace(
+        'max_tokens.or(self.llm_config.max_tokens)',
+        'self.llm_config.max_tokens',
+      ),
+      rule: 'B12',
+    },
+    {
+      name: 'M-B12c provider 请求体不写那一格',
+      key: 'preLlm',
+      text: good.preLlm.replace(
+        'max_tokens: request.max_tokens,',
+        'max_tokens: None,',
+      ),
+      rule: 'B12',
     },    {
       name: 'M-F8 带配置节点的参数声明了没人读',
       key: 'telAdapters',
