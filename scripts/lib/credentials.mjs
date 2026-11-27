@@ -35,7 +35,12 @@ export const SHADOW_GETTER = 'shadowHeaders|getApiKey|shadowKey';
  * ⇒ ⇒ **假红**（明明递了两把钥匙却报「必 401」）
  * ⇒ ⇒ 而「红」比漏报**更坑**：会让人去改**已经改对了**的代码 ⇒ ⇒ 引入新 bug。
  */
-export const READ_DOOR_BUILDERS = 'readDoorHeaders|readHeaders';
+export const READ_DOOR_BUILDERS = 'readDoorHeaders|readHeaders|_headers';
+// ⚠️ **`_headers`（移动端）**：telencephalon_client 的读门构建器（影子锁 ∪
+// admin，拿不到就不带）—— 裸 `_http.post/delete` 那一族用 `headers: _headers(...)`
+// ⇒ ⇒ 只认桌面两个词元时**就地看失明** ⇒ ⇒ 明明递了两把钥匙却报「必 401」
+// ⇒ ⇒ 假红。移动端四个同名实现（telencephalon／brain_face／documents）全是
+// 同一族（两把都递、空值不下发）⇒ ⇒ 词元全局安全。
 
 /**
  * 这一段文本里有没有「读门钥匙构建器」的**调用**？

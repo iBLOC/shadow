@@ -101,23 +101,39 @@ export function desktopAdminReach(adminTokenText, form) {
 /**
  * 移动端（内嵌端脑）：两把钥匙拿得到吗？
  *
+ * ⚠️ **生成面在大脑，不在宿主**（2026-11-12 `0cc3489b` 退回「包装」）——
+ * 大脑 `encephalon/src/mobile/host.rs` 的 `ensure_secret` 在 start 里
+ * **读或生成** `<dataDir>/shadow.key` / `admin.key`（0600）；Kotlin 宿主
+ * **只读不造**（`HostSecrets.read`，start 回传 ＋ getStatus 恢复两格），
+ * 再由 provider 递进 client。⇒ ⇒ 旧判据找的 `ShadowKey.getOrCreate` /
+ * `AdminKey.getOrCreate` 在 Kotlin 里**已经不存在** ⇒ ⇒ 那是**判据漂移**
+ * （宿主改实现不带闸 ⇒ 形态③ admin 恒判「读不到」⇒ 写门假红）。
+ *
  * @param {string} providerText `shadow-mobile/lib/providers/telencephalon_provider.dart` 全文
- * @param {string} kotlinText `MainActivity.kt` 全文（宿主自动生成钥匙）
+ * @param {string} kotlinText `MainActivity.kt` 全文（宿主**读回**两把钥匙）
+ * @param {string} brainHostText `encephalon/src/mobile/host.rs` 全文（大脑**读或生成**）
  */
-export function mobileEmbeddedReach(providerText, kotlinText) {
+export function mobileEmbeddedReach(providerText, kotlinText, brainHostText) {
   // provider 的**内嵌**分支：把宿主给的那两把钥匙递进 client
   const embeddedWired =
     /_agentSurfaceOwned\s*=\s*true/.test(providerText) &&
     /_client\.setApiKey\s*\(shadowKey\)/.test(providerText) &&
     /_client\.setAdminToken\s*\(adminToken\)/.test(providerText);
-  // 宿主**自动生成**（getOrCreate）⇒ 恒有（不存在「没配」这个状态）
-  const hostAuto = /ShadowKey\.getOrCreate/.test(kotlinText) && /AdminKey\.getOrCreate/.test(kotlinText);
+  // 大脑**读或生成**（`ensure_secret` ＋ 两枚文件名常量钉在代码形状上）
+  const brain = brainHostText || '';
+  const brainMints =
+    /ensure_secret/.test(brain) &&
+    /ADMIN_TOKEN_FILE\s*:\s*&str\s*=\s*"admin\.key"/.test(brain) &&
+    /SHADOW_KEY_FILE\s*:\s*&str\s*=\s*"shadow\.key"/.test(brain);
+  // 宿主**读回**（start 回传 ＋ getStatus 恢复两格，同一对词元）
+  const hostHandsBack =
+    /HostSecrets\.read/.test(kotlinText) && /ADMIN_TOKEN_FILE/.test(kotlinText);
 
   const shadow = embeddedWired
-    ? { reach: ALWAYS, how: '宿主自动生成（`ShadowKey.getOrCreate`）⇒ 恒有；旧 `.so` 时端脑自己也没配 key ⇒ 门是敞的 ⇒ 也通' }
+    ? { reach: ALWAYS, how: '大脑读或生成（`ensure_secret`）＋宿主读回（`HostSecrets`）⇒ 恒有；旧 `.so` 时端脑自己也没配 key ⇒ 门是敞的 ⇒ 也通' }
     : { reach: OPTIONAL, how: '内嵌分支的接线**读不到** ⇒ 不能保证恒有' };
-  const admin = embeddedWired && hostAuto
-    ? { reach: ALWAYS, how: '宿主自动生成（`AdminKey.getOrCreate`）⇒ 恒有' }
-    : { reach: OPTIONAL, how: 'admin token 的来源**读不到** ⇒ 不能保证恒有' };
-  return { shadow, admin, embeddedWired, hostAuto };
+  const admin = embeddedWired && brainMints && hostHandsBack
+    ? { reach: ALWAYS, how: '大脑读或生成（`ensure_secret` ＋ `ADMIN_TOKEN_FILE`）＋宿主读回（`HostSecrets.read`）＋client 接线 ⇒ 恒有' }
+    : { reach: OPTIONAL, how: 'admin token 的链路（大脑生成 ⇒ 宿主读回 ⇒ client 接线）有一格**读不到** ⇒ 不能保证恒有' };
+  return { shadow, admin, embeddedWired, brainMints, hostHandsBack };
 }

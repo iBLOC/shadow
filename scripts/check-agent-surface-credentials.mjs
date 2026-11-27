@@ -401,12 +401,18 @@ function computeForms(files) {
     REPO, 'shadow-mobile', 'android', 'app', 'src', 'main', 'kotlin',
     'com', 'ibloc', 'shadow', 'MainActivity.kt',
   );
-  if (!clientFile || !adminFile || !providerFile || !existsSync(kotlinPath)) {
+  // ⚠️ 形态③的生成面在**大脑**（`0cc3489b` 退回「包装」之后）⇒ ⇒ 判据源
+  //    还要读 encephalon 的 `mobile/host.rs`（兄弟仓 ⇒ CI 的 checkout 布局
+  //    也是兄弟目录）。读不到 ＝ 判据源不可用 ＝ 退出码 2。
+  const brainHostPath = resolve(REPO, '..', 'encephalon', 'src', 'mobile', 'host.rs');
+  if (!clientFile || !adminFile || !providerFile || !existsSync(kotlinPath) || !existsSync(brainHostPath)) {
     throw new Error(
-      '读不到形态判据源（telencephalonClient.ts / adminToken.ts / telencephalon_provider.dart / MainActivity.kt）—— 判据源不可用。',
+      '读不到形态判据源（telencephalonClient.ts / adminToken.ts / telencephalon_provider.dart / MainActivity.kt / encephalon mobile host.rs）—— 判据源不可用。',
     );
   }
   const kotlin = stripKotlinComments(readFileSync(kotlinPath, 'utf8'));
+  // 词元钉在代码形状上（`NAME: &str = "..."`）⇒ 注释里的 `admin.key` 撞不上 ⇒ 不剥注释。
+  const brainHost = readFileSync(brainHostPath, 'utf8');
 
   // ⚠️ 桌面端「其它源文件」⇒ **排除** client 自身与 store ——
   //    store 里那句 `telencephalonClient.setApiKey(...)` 是**接线**，不是**用户入口**
@@ -423,7 +429,7 @@ function computeForms(files) {
   const dShadow = desktopShadowReach(clientFile.text, desktopOthers);
   const dAdminTauri = desktopAdminReach(adminFile.text, 'tauri');
   const dAdminWeb = desktopAdminReach(adminFile.text, 'web');
-  const m = mobileEmbeddedReach(providerFile.text, kotlin);
+  const m = mobileEmbeddedReach(providerFile.text, kotlin, brainHost);
 
   const forms = [
     {
@@ -790,9 +796,23 @@ function selfTest() {
 
   const mReach = mobileEmbeddedReach(
     '_agentSurfaceOwned = true; _client.setApiKey(shadowKey); _client.setAdminToken(adminToken);',
-    'ShadowKey.getOrCreate(filesDir); AdminKey.getOrCreate(filesDir);',
+    'val adminToken = HostSecrets.read(filesDir, HostSecrets.ADMIN_TOKEN_FILE);',
+    'pub const SHADOW_KEY_FILE: &str = "shadow.key"; pub const ADMIN_TOKEN_FILE: &str = "admin.key"; pub fn ensure_secret(data_dir: &Path, name: &str)',
   );
   check('可达性：内嵌端脑两把钥匙都恒有', mReach.shadow.reach === ALWAYS && mReach.admin.reach === ALWAYS);
+  // 负控：链路三格缺任何一格 ⇒ admin 掉成 optional（不许恒有）
+  const mNoHandBack = mobileEmbeddedReach(
+    '_agentSurfaceOwned = true; _client.setApiKey(shadowKey); _client.setAdminToken(adminToken);',
+    'val adminToken = AdminKey.getOrCreate(filesDir);',
+    'pub const ADMIN_TOKEN_FILE: &str = "admin.key"; pub fn ensure_secret(data_dir: &Path, name: &str)',
+  );
+  check('可达性：宿主读回缺格 ⇒ admin 拿不到（optional）', mNoHandBack.admin.reach === OPTIONAL, mNoHandBack.admin.reach);
+  const mNoBrain = mobileEmbeddedReach(
+    '_agentSurfaceOwned = true; _client.setApiKey(shadowKey); _client.setAdminToken(adminToken);',
+    'val adminToken = HostSecrets.read(filesDir, HostSecrets.ADMIN_TOKEN_FILE);',
+    'pub fn unrelated() {}',
+  );
+  check('可达性：大脑生成面缺格 ⇒ admin 拿不到（optional）', mNoBrain.admin.reach === OPTIONAL, mNoBrain.admin.reach);
 
   // ── 定案：门认 shadow 或 admin ⇒ 取「更好的那把」──
   const fNothing = { locked: null, admin: false, shadow: false };
