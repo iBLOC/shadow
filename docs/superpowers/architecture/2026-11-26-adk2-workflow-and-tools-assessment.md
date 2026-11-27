@@ -224,7 +224,7 @@ cargo test --offline --manifest-path …\teleph-flow-probe\Cargo.toml --test flo
 | **P0**（**已落地** 2026-11-26 第二刀） | 生产注册表装上那**九种**（带配置的那几个要有配置来源） | **已做**：上一刀落的**工厂**（按节点参数构建）＋ 这一刀的**六条工厂**（llm／knowledge／http_request／lobe／skill／tool）＋ **build.rs 两个特判**（subflow／loop 要 blob ⇒ ⇒ 走不了同步工厂）⇒ ⇒ 装不上 **9 ⇒ 1**（只剩 ⟪plugin⟫）；详见 ⟪2026-11-26-adk2-workflow-node-params.md⟫ |
 | **P0**（**已落地** 2026-11-26 第二刀） | ⟪llm⟫ 节点六格参数逐格生效（尤其 ⟪user_message_template⟫ 与 ⟪tools⟫） | **已做**：六格全部落到请求体 ＋ ⟪tools⟫ 那一格**自带工具环**（回什么工具调用 ⇒ ⇒ 经 ⟪ToolRegistry::dispatch_as⟫ 派发 ⇒ ⇒ 同一道策略门 ⇒ ⇒ 再喂回去）⇒ ⇒ 被丢的参数 **5 ⇒ 0** |
 | **P0**（**已落地** 2026-11-27 第四刀） | ⟪plugin⟫ 节点**没有承载体**（端脑压根没有插件面） | **已做**：选**「明确退役」**（不建插件面 ⇒ ⇒ 整个生态查无承载体）⇒ ⇒ 退役名单是**唯一真相源**（⟪src/flow/schema/availability.rs⟫）⇒ ⇒ 目录每一种带 **available** 一格（**在册**／**可达**两格）⇒ ⇒ 客户端**只画可达的**＋ 编译期 ⟪UnsupportedKind⟫（**退役**与**漏装配**长得不一样）＋ ⟪POST /api/flows⟫ **存之前就拒**（422）＋ 父仓闸 **B9**；详见 ⟪2026-11-27-adk2-workflow-reachability.md⟫ |
-| **P0**（**新欠** 2026-11-26 第二刀；**优先级 2026-11-27 随口径改**） | ⟪lobe⟫ 节点的 ⟪max_tokens⟫ 是「**送到**」不是「生效」 | 叶区那一侧认它，或这一格退役 ⇒ ⇒ **2026-11-27 第四刀不销这一条**（端脑侧已送到 metadata；叶区／颞叶从来不读这一格 ⇒ ⇒ 要改那条链 ⇒ ⇒ 另一刀） |
+| **P0**（**已落地** 2026-11-27 第五刀） | ⟪lobe⟫ 节点的 ⟪max_tokens⟫ 是「**送到**」不是「生效」 | **已做**：**「送到」与「生效」分成两格** ⇒ ⇒ 端脑**原生叶区真生效**（⟪extract_max_tokens⟫ 两读法 ⇒ ⇒ 两条聊天路的**请求体**里真的有那一格 ⇒ ⇒ 真 socket 抓请求体为证）⇒ ⇒ 远端形态「送到可证／对面读得到可证／**对面生效仍欠**」（承载体在部署仓）⇒ ⇒ 父仓闸 **B10**（原生真生效）＋ **B11**（对面有唯一读法）；详见 ⟪2026-11-27-adk2-workflow-max-tokens-effectiveness.md⟫ |
 | **P1**（**新欠** 2026-11-26 第二刀） | ⟪http_request⟫ 默认**只准打回环**（SSRF 门） | 要放开是**产品决定**（schema 里那一格还没有） |
 | **P1**（**已落地** 2026-11-27 第三刀） | 桌面端 Studio（5 节点）与服务端 schema（16 种）**对不上** ⇒ ⇒ 编辑器画的图跑不了 | **已做**：**canonical 定案＝服务端那 16 种**（parietal 自己的 AGENTS.md 写着 workflow schema ＋ runtime 已于 2026-09-25 迁往 telencephalon ⇒ ⇒ 客户端抄的那份**已经没人认**）⇒ ⇒ 端脑新增 ⟪GET /api/flows/schema⟫ 导出目录 ⇒ ⇒ 桌面端画布**照着它画**（客户端不再有清单）＋ 真接 ⟪POST /api/flows⟫ ⇒ ⇒ 端脑仓 ⟪apps/editor⟫（第二个画布副本）**明确退役**；详见 ⟪2026-11-27-adk2-workflow-authoring-surface.md⟫ |
 | **P1** | ⟪code⟫ 节点仍是直通桩 | 真跑（宿主语言动态节点那一族） |
@@ -232,7 +232,7 @@ cargo test --offline --manifest-path …\teleph-flow-probe\Cargo.toml --test flo
 | **P2** | 工作流面与对话面**合流**（今天一个走图、一个走函数调用环） | 这一族是「大合流」，不宜与上面几条混着做 |
 
 ⚠️ **本条只落评估与尺子** —— **没有动任何生产代码**（端脑／synapse／桌面端／移动端零改动）⇒ ⇒ 上面那张表是**下一刀**的清单，不是本刀的完成度。
-⚠️ **后续两刀已经把其中三条销了**（P0①／P0②／P0③）⇒ ⇒ 以 ⟪2026-11-26-adk2-workflow-tool-node.md⟫ ＋ ⟪2026-11-26-adk2-workflow-node-params.md⟫ 为准。
+⚠️ **后续几刀已经把其中五条销了**（P0①／P0②／P0③／P0④／P0⑤）⇒ ⇒ 以 ⟪2026-11-26-adk2-workflow-tool-node.md⟫ ＋ ⟪2026-11-26-adk2-workflow-node-params.md⟫ ＋ ⟪2026-11-27-adk2-workflow-reachability.md⟫ ＋ ⟪2026-11-27-adk2-workflow-max-tokens-effectiveness.md⟫ 为准。
 
 ---
 
@@ -245,4 +245,4 @@ cargo test --offline --manifest-path …\teleph-flow-probe\Cargo.toml --test flo
   - 装配：端脑 ⟪src/flow/{schema/kinds,adapter/registry,runtime/build}.rs⟫
   - 工具：端脑 ⟪src/tools/{mod,agent_loop,intercept,web_provider}.rs⟫
   - 线上形状闸：父仓 ⟪scripts/check-flow-wire.mjs⟫（十条）＋ ⟪scripts/check-adk2-official-names.mjs⟫（十七条）
-  - **本刀的尺子**：父仓 ⟪scripts/check-adk2-workflow-tools.mjs⟫（十一条 ＋ 十三格自检）
+  - **本刀的尺子**：父仓 ⟪scripts/check-adk2-workflow-tools.mjs⟫（二十条 ＋ 三十四格自检）

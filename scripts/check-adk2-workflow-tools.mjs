@@ -17,7 +17,7 @@
  *   （同一批 provider ＋ 同一道策略门）⇒ ⇒ 两个世界合上了第一格。
  *   这一刀把尺子也一起更新了（**债销了 ⇒ ⇒ 基线变 ⇒ ⇒ 判据不许再让它回去**）。
  *
- * ## 九条阻断不变量（今天绿 ⇒ ⇒ 以后必须一直绿）
+ * ## 十一条阻断不变量（今天绿 ⇒ ⇒ 以后必须一直绿）
  *
  *   B1 端脑 flow 的编译面**必须**是 ADK 2.0 引擎
  *      （synapse::adk::workflow::engine），且**不许**退回旧 BSP 图引擎
@@ -48,6 +48,13 @@
  *      ⇒ ⇒ 目录说「可达」的那种**必须真能编出来**
  *      ⇒ ⇒ 生产装不上的必须**明说退役**（不许沉默）
  *      ⇒ ⇒ 否则「照着目录画」＝「照着画一个跑不了的东西」。
+ *   B10 **上限那一格必须真进推理请求体**（2026-11-27 第五刀新加）
+ *      —— 「送到」与「生效」分成**两格**：声明了 ≠ 读到了 ≠ 进了请求体
+ *      ⇒ ⇒ 请求体那一格必须真的有 max_tokens（只在有值时写）
+ *      ⇒ ⇒ 工具链那条路**同口径**（不许「带不带工具」决定上限生不生效）。
+ *   B11 **对面那一格不许停在「送到」**（2026-11-27 第五刀新加）
+ *      —— 远端叶区那一侧必须有**一个**读法（wire 层 ＋ 技能层）
+ *      ⇒ ⇒ 否则端脑送过去了、对面读不到 ⇒ ⇒ 那一格是「送到」不是「生效」。
  *
  * ## 九条事实快照（今天绿 ⇒ ⇒ 事实变了就红 ⇒ ⇒ 要人工核）
  *
@@ -96,7 +103,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 18;
+export const RULE_COUNT = 20;
 
 /**
  * 事实基线（实测 ⇒ ⇒ 快照位的「今天」）。
@@ -374,6 +381,13 @@ export function evaluate(sources) {
   const desktopClient = sources.desktopClient || '';
   const telFlowApi = stripComments(sources.telFlowApi || '');
   const telEditor = stripComments(sources.telEditor || '');
+  // ⚠️ **这两个是原样**（不剥注释）⇒ ⇒ 段切分的标记要落在**代码**上
+  //   ⇒ ⇒ 用文档注释当结束标记 ⇒ ⇒ 剥掉之后就找不到了 ⇒ ⇒ 尺子会变钝。
+  const telLobesRaw = sources.telLobes || '';
+  const telLobesCode = stripComments(telLobesRaw);
+  const telAgentLoopRaw = sources.telAgentLoop || '';
+  const synA2aServer = stripComments(sources.synA2aServer || '');
+  const synStatelessSkill = stripComments(sources.synStatelessSkill || '');
   const adapters = {};
   for (const [k, v] of Object.entries(sources.telAdapters || {})) adapters[k] = stripComments(v);
   const synTree = sources.synTree || {};
@@ -595,6 +609,64 @@ export function evaluate(sources) {
     }
   }
 
+  // ── B10：上限那一格必须**真进推理请求体**（2026-11-27 第五刀新加）────
+  //
+  // ⚠️ **为什么单列一条**：F8 量的是「参数声明了但适配器没读」
+  //   ⇒ ⇒ 那一格**读到**就算过 ⇒ ⇒ 而「读到了却没进请求体」**没人量**
+  //   ⇒ ⇒ 「送到」与「生效」被混成一句 ⇒ ⇒ 正是这一刀要分开的那两格。
+  //
+  // ⚠️ **词元要钉到「请求体那一格」那一步**（与第四刀同一族的教训）：
+  //   整份文件裸搜 'max_tokens' ⇒ ⇒ **测试段**里也写着它
+  //   ⇒ ⇒ 把请求体那一处删了照样绿 ⇒ ⇒ 尺子量错了层
+  //   ⇒ ⇒ 只看「组装请求体」到「把它发出去」这一段。
+  {
+    // ❶ 纯聊天那条路的请求体（**钉到那一段**）。
+    const llmFn = segmentBetween(
+      telLobesRaw,
+      'pub(crate) async fn call_llm_with_token(',
+      'pub(crate) async fn resolve_model(',
+    );
+    const llmBody = segmentBetween(llmFn, 'serde_json::json!({', 'send_chat_completion(body,');
+    if (hits(stripComments(llmBody), 'max_tokens') === 0) {
+      add('B10', 'telencephalon/src/lobes/mod.rs',
+        '上限那一格**没有**进推理请求体（call_llm_with_token 的请求体里没有 max_tokens）'
+          + '⇒ ⇒ 「声明了、也读到了」但上限不生效 ⇒ ⇒ 「送到」被报成了「生效」');
+    }
+    // ❷ 那一格必须**真被读**（钉到调用点，不是定义）。
+    if (hits(telLobesCode, 'extract_max_tokens(&message)') === 0) {
+      add('B10', 'telencephalon/src/lobes/mod.rs',
+        '上限那一格**没人读**（extract_max_tokens 没有调用点）'
+          + '⇒ ⇒ 参数声明在节点上、叶区却拿不到 ⇒ ⇒ 那一格停在「声明」');
+    }
+    // ❸ 工具链那条路**同口径**（否则「带不带工具」决定上限生不生效）。
+    const toolBody = segmentBetween(
+      telAgentLoopRaw,
+      'let mut body = json!({',
+      'send_chat_completion(body,',
+    );
+    if (hits(stripComments(toolBody), 'max_tokens') === 0) {
+      add('B10', 'telencephalon/src/tools/agent_loop.rs',
+        '工具链那条路的请求体**没有**上限那一格 ⇒ ⇒ 「带不带工具」会决定上限生不生效');
+    }
+  }
+
+  // ── B11：对面那一格不许停在「送到」（2026-11-27 第五刀新加）─────────
+  //
+  // ⚠️ **这一条量的是「对面读得到」，**不是**「对面生效」**
+  //   ⇒ ⇒ 对面用不用是**对面部署**的事（承载体在部署仓，不在端脑这一刀）
+  //   ⇒ ⇒ 不许把这一条说成「远端形态已生效」。
+  {
+    if (hits(synA2aServer, 'pub fn extract_max_tokens(body: &Value)') === 0) {
+      add('B11', 'synapse/src/lobe/a2a_server.rs',
+        '对面**没有**读这一格的办法（extract_max_tokens）⇒ ⇒ 端脑送过去了、对面读不到'
+          + ' ⇒ ⇒ 那一格停在「送到」');
+    }
+    if (hits(synStatelessSkill, 'fn max_tokens(&self) -> Option<u32>') === 0) {
+      add('B11', 'synapse/src/lobe/stateless_skill.rs',
+        '技能那一层**没有**这一格（SkillContext::max_tokens）⇒ ⇒ 每个技能都得自己挖 metadata'
+          + ' ⇒ ⇒ 挖法会各说各话');
+    }
+  }
   // ── F2：llm 节点被丢弃的参数集合 ────────────────────────────────
   const llmFields = parseLlmParamFields(telKindsCode);
   // ⚠️ **词元钉到 params.<字段>**（2026-11-26 第二刀）：只钉字段名 ⇒ ⇒
@@ -774,6 +846,10 @@ const SOURCE_FILES = {
   desktopClient: { repo: null, files: ['shadow-desktop/src/lib/telencephalonClient.ts'] },
   telFlowApi: { repo: 'telencephalon', files: ['src/flow/api/mod.rs'] },
   telEditor: { repo: 'telencephalon', files: ['apps/editor/src/App.tsx'] },
+  telLobes: { repo: 'telencephalon', files: ['src/lobes/mod.rs'] },
+  telAgentLoop: { repo: 'telencephalon', files: ['src/tools/agent_loop.rs'] },
+  synA2aServer: { repo: 'synapse', files: ['src/lobe/a2a_server.rs'] },
+  synStatelessSkill: { repo: 'synapse', files: ['src/lobe/stateless_skill.rs'] },
 };
 
 const ADAPTER_FILES = [
@@ -1162,7 +1238,65 @@ export function goodFixtures() {
       '        .route("/api/flows/schema", get(schema::get_flow_schema))',
       '}',
     ].join(NL),
-    telEditor: [
+    telLobes: [
+      'pub(crate) async fn call_llm_with_token(',
+      '    text: &str,',
+      '    max_tokens: Option<u32>,',
+      ') -> Result<String, String> {',
+      '    let mut body = serde_json::json!({',
+      '        "model": model,',
+      '        "messages": messages,',
+      '        "stream": false,',
+      '    });',
+      '    if let Some(m) = max_tokens {',
+      '        body["max_tokens"] = serde_json::json!(m);',
+      '    }',
+      '    let v = send_chat_completion(body, openai_base_url, trace).await?;',
+      '    Ok(v)',
+      '}',
+      'pub(crate) async fn resolve_model(',
+      ') -> Result<String, String> {',
+      '    Ok(String::new())',
+      '}',
+      'fn extract_max_tokens(message: &Message) -> Option<u32> {',
+      '    let _ = message;',
+      '    None',
+      '}',
+      'fn handle(message: &Message) {',
+      '    let max_tokens = extract_max_tokens(&message);',
+      '    let _ = max_tokens;',
+      '}',
+    ].join(NL),
+    telAgentLoop: [
+      'pub async fn run_conversation_with_token(',
+      '    max_tokens: Option<u32>,',
+      ') -> Result<LoopOutcome, String> {',
+      '    let mut body = json!({',
+      '        "model": model,',
+      '        "messages": messages,',
+      '        "stream": false,',
+      '    });',
+      '    if let Some(m) = max_tokens {',
+      '        body["max_tokens"] = json!(m);',
+      '    }',
+      '    let response = crate::lobes::send_chat_completion(body, openai_base_url, trace.clone()).await?;',
+      '    Ok(response)',
+      '}',
+    ].join(NL),
+    synA2aServer: [
+      'pub fn extract_max_tokens(body: &Value) -> Option<u32> {',
+      '    let metadata = request_metadata(body, request_message(body));',
+      '    metadata.get("max_tokens").and_then(|v| v.as_u64()).and_then(|n| u32::try_from(n).ok())',
+      '}',
+    ].join(NL),
+    synStatelessSkill: [
+      'pub trait SkillContext: Send + Sync {',
+      '    fn user_id(&self) -> &str;',
+      '    fn max_tokens(&self) -> Option<u32> {',
+      '        None',
+      '    }',
+      '}',
+    ].join(NL),    telEditor: [
       'export default function App() { return null; }',
     ].join(NL),
   };
@@ -1266,6 +1400,54 @@ export function selfTest() {
       rule: 'B9',
     },
     {
+      name: 'M-B10a 上限那一格没进请求体（送到≠生效）',
+      key: 'telLobes',
+      text: good.telLobes.replace(
+        '    if let Some(m) = max_tokens {' + NL
+          + '        body["max_tokens"] = serde_json::json!(m);' + NL
+          + '    }' + NL,
+        '',
+      ),
+      rule: 'B10',
+    },
+    {
+      name: 'M-B10b 工具链那条路不带上限（带不带工具决定上限生不生效）',
+      key: 'telAgentLoop',
+      text: good.telAgentLoop.replace(
+        '    if let Some(m) = max_tokens {' + NL
+          + '        body["max_tokens"] = json!(m);' + NL
+          + '    }' + NL,
+        '',
+      ),
+      rule: 'B10',
+    },
+    {
+      name: 'M-B10c 那一格没人读（声明了、没人拿）',
+      key: 'telLobes',
+      text: good.telLobes.replace(
+        'extract_max_tokens(&message)',
+        'extract_max_tokens_removed(&message)',
+      ),
+      rule: 'B10',
+    },
+    {
+      name: 'M-B11a 对面没有读这一格的办法',
+      key: 'synA2aServer',
+      text: good.synA2aServer.replace(
+        'pub fn extract_max_tokens',
+        'pub fn extract_max_tokens_removed',
+      ),
+      rule: 'B11',
+    },
+    {
+      name: 'M-B11b 技能那一层拿不到这一格',
+      key: 'synStatelessSkill',
+      text: good.synStatelessSkill.replace(
+        'fn max_tokens(&self) -> Option<u32>',
+        'fn max_tokens_removed(&self) -> Option<u32>',
+      ),
+      rule: 'B11',
+    },    {
       name: 'M-F8 带配置节点的参数声明了没人读',
       key: 'telAdapters',
       text: {
