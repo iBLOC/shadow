@@ -1531,6 +1531,48 @@ abstract class AppLocalizations {
   /// **'This also deletes the copy in the hippocampus (the session and every message in it). It cannot be undone.'**
   String get conversationDeleteBody;
 
+  /// No description provided for @conversationMultiSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get conversationMultiSelect;
+
+  /// No description provided for @conversationSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get conversationSelectAll;
+
+  /// No description provided for @conversationBatchDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete selected'**
+  String get conversationBatchDelete;
+
+  /// No description provided for @conversationSelectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String conversationSelectedCount(int count);
+
+  /// No description provided for @conversationBatchDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {count} conversations?'**
+  String conversationBatchDeleteConfirmTitle(int count);
+
+  /// No description provided for @conversationBatchDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {count} conversations'**
+  String conversationBatchDeleted(int count);
+
+  /// No description provided for @conversationBatchDeletePartial.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} failed to delete: {error}'**
+  String conversationBatchDeletePartial(int count, String error);
+
   /// No description provided for @conversationActionFailed.
   ///
   /// In en, this message translates to:

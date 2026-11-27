@@ -159,6 +159,60 @@ class ConversationsNotifier extends StateNotifier<ConversationsState> {
     await _client.deleteConversation(id);
     await loadConversations();
   }
+
+  /// **批量**物理删除（多选）—— 逐条发端点，**没删成的留下并说真话**。
+  ///
+  /// ⚠️ 端脑只有单条 `DELETE` 端点 ⇒ ⇒ 批量就是**逐条**发 ⇒ ⇒ 于是
+  /// 「删成几条」与「哪几条没删成」是**两格**：中途某条失败**不许**
+  /// 让后面的不删，也**不许**把整批说成全删了（失败长得像成功）
+  /// ⇒ ⇒ 回执把成功数、失败 id、第一句原话**全部带回去**给界面说。
+  Future<ConversationBatchDeleteResult> deleteMany(
+    Iterable<String> ids,
+  ) async {
+    var deleted = 0;
+    final failedIds = <String>[];
+    String? firstError;
+    for (final id in ids) {
+      try {
+        await _client.deleteConversation(id);
+        deleted++;
+      } catch (e) {
+        failedIds.add(id);
+        firstError ??= e.toString();
+      }
+    }
+    // ⚠️ 只在**最后**重拉一次 —— N 条就是 N 次 DELETE ＋ 1 次列表拉取，
+    // 不是每删一条拉一次全量列表（每条会话带着完整 history，纯浪费）。
+    await loadConversations();
+    return ConversationBatchDeleteResult(
+      deleted: deleted,
+      failedIds: failedIds,
+      firstError: firstError,
+    );
+  }
+}
+
+/// 批量删除的一笔回执。
+///
+/// ⚠️ 「删了几条」与「哪几条没删成」是**两格** —— 只回一个布尔或一个总数
+/// ⇒ ⇒ 部分失败时用户看到的是「删完了」⇒ **失败长得像成功**。
+class ConversationBatchDeleteResult {
+  /// 真删成功的条数。
+  final int deleted;
+
+  /// 没删成的会话 id（界面把它们**留在选中集**里 ⇒ 用户可以直接重试）。
+  final List<String> failedIds;
+
+  /// 第一条失败的原话（端脑回的状态码 ＋ 正文，或连接错误）。
+  final String? firstError;
+
+  const ConversationBatchDeleteResult({
+    required this.deleted,
+    required this.failedIds,
+    this.firstError,
+  });
+
+  bool get allSucceeded => failedIds.isEmpty;
 }
 
 /// 会话标题 = **用户自己说过的第一句话**。
@@ -188,6 +242,49 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     with RouteAware {
   /// 本页所在的路由（用来订阅路由观察器）。
   Route<dynamic>? _route;
+
+  /// **多选模式**开着吗（批量删除用）。
+  bool _selectMode = false;
+
+  /// 多选里被选中的会话 id。
+  ///
+  /// ⚠️ 存 **id** 不存下标 ⇒ ⇒ 列表重拉（刷新／退回重进／归档箱切换）之后
+  /// 下标会漂、id 不会；用的时候再跟**当前列表**求交集
+  /// ⇒ ⇒ 陈旧的选择（会话已在别处被删）不会被算进「已选 N 项」，
+  /// 更不会被发去删。
+  final Set<String> _selectedIds = <String>{};
+
+  /// 进多选，并顺手选中一条（长按某张卡的那个入口）。
+  void _enterSelectModeWith(String id) {
+    setState(() {
+      _selectMode = true;
+      _selectedIds
+        ..clear()
+        ..add(id);
+    });
+  }
+
+  /// 进多选，不预选任何一条（AppBar 上那个入口）。
+  void _enterSelectMode() {
+    setState(() {
+      _selectMode = true;
+      _selectedIds.clear();
+    });
+  }
+
+  /// 退多选 —— 选择**清空**（多选不是常驻态，退出就是退出）。
+  void _exitSelectMode() {
+    setState(() {
+      _selectMode = false;
+      _selectedIds.clear();
+    });
+  }
+
+  void _toggleSelected(String id) {
+    setState(() {
+      if (!_selectedIds.add(id)) _selectedIds.remove(id);
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -254,34 +351,81 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   Widget build(BuildContext context) {
     final ref = this.ref;
     final convState = ref.watch(conversationsNotifierProvider);
+    final l10n = AppLocalizations.of(context)!;
+
+    // ⚠️ 已选集合按**当前列表**求交集再算数 —— 选择存的是 id，列表重拉后
+    // 某条可能已经不在（别处删了／归档箱切走了）⇒ ⇒ 不在的就**不算**。
+    final selected = convState.conversations
+        .where((c) => _selectedIds.contains(c.id))
+        .toList();
 
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Text(AppLocalizations.of(context)!.conversationManagement),
-        actions: [
-          // ⚠️ **归档箱开关** —— 归档是软标记，默认列表看不见它
-          // ⇒ ⇒ 用户得有一个地方能把它翻出来（否则「归档」= 藏没了）。
-          IconButton(
-            icon: Icon(
-              convState.showArchived
-                  ? Icons.unarchive_outlined
-                  : Icons.archive_outlined,
-            ),
-            tooltip: AppLocalizations.of(context)!.conversationArchiveBox,
-            onPressed: () => ref
-                .read(conversationsNotifierProvider.notifier)
-                .toggleArchiveBox(),
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () => ref
-                .read(conversationsNotifierProvider.notifier)
-                .loadConversations(),
-          ),
-        ],
+        // ⚠️ **多选模式的 AppBar 是另一套壳**：标题说「已选 N 项」，
+        // 左上角退多选，右侧只有「全选／删除所选」两个动作
+        // ⇒ ⇒ 归档箱、刷新、新对话那些单条世界的动作**全部让位**。
+        leading: _selectMode
+            ? IconButton(
+                icon: const Icon(Icons.close),
+                tooltip: l10n.commonCancel,
+                onPressed: _exitSelectMode,
+              )
+            : null,
+        title: Text(
+          _selectMode
+              ? l10n.conversationSelectedCount(selected.length)
+              : l10n.conversationManagement,
+        ),
+        actions: _selectMode
+            ? [
+                IconButton(
+                  icon: const Icon(Icons.select_all),
+                  tooltip: l10n.conversationSelectAll,
+                  onPressed: () => setState(() {
+                    for (final c in convState.conversations) {
+                      _selectedIds.add(c.id);
+                    }
+                  }),
+                ),
+                // ⚠️ 一条都没选时**禁用**（置灰）—— 不许弹出「删除 0 条」
+                // 这种把「什么都没选」说成一次操作的对话框。
+                IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: l10n.conversationBatchDelete,
+                  onPressed: selected.isEmpty
+                      ? null
+                      : () => _confirmBatchDelete(context, ref, selected),
+                ),
+              ]
+            : [
+                // ⚠️ **归档箱开关** —— 归档是软标记，默认列表看不见它
+                // ⇒ ⇒ 用户得有一个地方能把它翻出来（否则「归档」= 藏没了）。
+                IconButton(
+                  icon: Icon(
+                    convState.showArchived
+                        ? Icons.unarchive_outlined
+                        : Icons.archive_outlined,
+                  ),
+                  tooltip: l10n.conversationArchiveBox,
+                  onPressed: () => ref
+                      .read(conversationsNotifierProvider.notifier)
+                      .toggleArchiveBox(),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.refresh),
+                  onPressed: () => ref
+                      .read(conversationsNotifierProvider.notifier)
+                      .loadConversations(),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.checklist),
+                  tooltip: l10n.conversationMultiSelect,
+                  onPressed: _enterSelectMode,
+                ),
+              ],
       ),
       body: convState.isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -298,18 +442,22 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
                   ? Icons.archive_outlined
                   : Icons.chat_bubble_outline,
               title: convState.showArchived
-                  ? AppLocalizations.of(context)!.conversationArchiveBoxEmpty
-                  : AppLocalizations.of(context)!.conversationEmpty,
+                  ? l10n.conversationArchiveBoxEmpty
+                  : l10n.conversationEmpty,
               description: convState.showArchived
                   ? null
-                  : AppLocalizations.of(context)!.conversationEmptyHint,
+                  : l10n.conversationEmptyHint,
             )
           : _buildConversationList(context, ref, convState),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _startNewConversation(context, ref),
-        icon: const Icon(Icons.add),
-        label: Text(AppLocalizations.of(context)!.conversationNewChat),
-      ),
+      // ⚠️ 多选模式下「新对话」让位 —— 多选是「清理旧会话」这件事，
+      // 开新对话是另一件事，两个动作不许同时躺在屏上。
+      floatingActionButton: _selectMode
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => _startNewConversation(context, ref),
+              icon: const Icon(Icons.add),
+              label: Text(l10n.conversationNewChat),
+            ),
     );
   }
 
@@ -346,6 +494,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
           child: _ConversationCard(
             conversation: conv,
             runningBadge: runningBadge,
+            selectMode: _selectMode,
+            selected: _selectedIds.contains(conv.id),
+            onToggleSelected: () => _toggleSelected(conv.id),
+            onLongPress: () => _enterSelectModeWith(conv.id),
             onArchive: () => _runAction(
               context,
               ref,
@@ -461,6 +613,71 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     });
   }
 
+  /// 批量删除前**问一句** —— 一次删 N 条，比单条更不可逆。
+  ///
+  /// ⚠️ 确认框标题必须带上**条数**（「删除 3 条会话？」）——
+  /// 「确定删除吗？」没有说清要删多少 ⇒ 用户对不上自己选的数。
+  ///
+  /// ⚠️ **部分失败要说真话**：回执里没删成的 id **留在选中集**
+  /// ⇒ 标题退回「已选 M 项」（M＝没删成的那些）⇒ 用户能直接重试；
+  /// 失败原话（端脑回的状态码＋正文）逐字上屏 —— 静默吞掉
+  /// ＝ 用户以为全删了 ⇒ **失败长得像成功**。
+  Future<void> _confirmBatchDelete(
+    BuildContext context,
+    WidgetRef ref,
+    List<ConversationInfo> selected,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.conversationBatchDeleteConfirmTitle(selected.length)),
+        content: Text(l10n.conversationDeleteBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.commonDelete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    // ⚠️ showDialog 之后 **context 可能已经没了** ⇒ ⇒ 用之前先问一句。
+    if (!context.mounted) return;
+    await _runAction(context, ref, () async {
+      final result = await ref
+          .read(conversationsNotifierProvider.notifier)
+          .deleteMany(selected.map((c) => c.id));
+      if (!context.mounted) return;
+      if (result.allSucceeded) {
+        setState(() {
+          _selectMode = false;
+          _selectedIds.clear();
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(l10n.conversationBatchDeleted(result.deleted)),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              l10n.conversationBatchDeletePartial(
+                result.failedIds.length,
+                result.firstError ?? '',
+              ),
+            ),
+          ),
+        );
+      }
+    });
+  }
+
   /// 「新对话」⇒ **真的**开一条端脑会话并切过去。
   ///
   /// ⚠️ 以前这里弹一个对话框，里面有个**标题输入框** ⇒ 但端脑的会话
@@ -494,30 +711,61 @@ class _ConversationCard extends StatelessWidget {
   /// **运行中徽章**（「运行中 · 读屏」）—— 只有正在跑的那条会话非空。
   final String? runningBadge;
 
+  /// **多选模式**开着吗 —— 开着时：点卡片＝切换选中（**不跳对话页**），
+  /// 头像让位给勾选框，「⋯」单条菜单**收起来**（批量语义下单条动作让位）。
+  final bool selectMode;
+
+  /// 多选模式下这一条被选中吗（普通模式恒 false，不参与画法）。
+  final bool selected;
+
+  /// 切换这一条的选中态（多选模式点卡片／勾选框都走它）。
+  final VoidCallback? onToggleSelected;
+
+  /// **长按**进多选并选中这一条（普通模式的入口之一）。
+  final VoidCallback? onLongPress;
+
   const _ConversationCard({
     required this.conversation,
     required this.onArchive,
     required this.onUnarchive,
     required this.onDelete,
     this.runningBadge,
+    this.selectMode = false,
+    this.selected = false,
+    this.onToggleSelected,
+    this.onLongPress,
   });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return GlassCard(
-      onTap: () {
-        context.push(AppRoutes.chat, extra: {'sessionId': conversation.id});
-      },
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: AppColors.primary.withValues(alpha: 0.2),
-            child: Text(
-              '${conversation.messageCount}',
-              style: TextStyle(color: AppColors.primary),
-            ),
-          ),
+    // ⚠️ 长按入口包在 GlassCard **外层**（GlassCard 只有 onTap）
+    // ⇒ ⇒ 手势竞技场里长按赢了就把点击取消，两个手势不打架。
+    return GestureDetector(
+      onLongPress: onLongPress,
+      child: GlassCard(
+        onTap: () {
+          if (selectMode) {
+            onToggleSelected?.call();
+            return;
+          }
+          context.push(AppRoutes.chat, extra: {'sessionId': conversation.id});
+        },
+        child: Row(
+          children: [
+            if (selectMode)
+              Checkbox(
+                value: selected,
+                onChanged: (_) => onToggleSelected?.call(),
+              )
+            else
+              CircleAvatar(
+                backgroundColor: AppColors.primary.withValues(alpha: 0.2),
+                child: Text(
+                  '${conversation.messageCount}',
+                  style: TextStyle(color: AppColors.primary),
+                ),
+              ),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
@@ -556,7 +804,10 @@ class _ConversationCard extends StatelessWidget {
           // `.../unarchive` / `DELETE /shadow/v1/conversations/{id}`
           // ⇒ ⇒ 以前那条「端脑没有删除会话的端点 ⇒ 按钮必然 404 ⇒
           // 不如不留」的注释已经过期 ⇒ ⇒ 那个洞现在补上了。
-          PopupMenuButton<String>(
+          // ⚠️ 多选模式下「⋯」**收起来** —— 单条动作（归档／单删）与
+          // 批量语义混在一张卡上 ⇒ 用户分不清这一下点的是哪一层的意思。
+          if (!selectMode)
+            PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert),
             onSelected: (value) {
               switch (value) {
@@ -589,6 +840,7 @@ class _ConversationCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
       ),
     );
   }

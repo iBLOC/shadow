@@ -12,6 +12,7 @@ import 'package:shadow_mobile/providers/telencephalon_provider.dart';
 import 'package:shadow_mobile/router/app_router.dart';
 import 'package:shadow_mobile/screens/conversation_screen.dart';
 import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/theme/astryx_bridge.dart';
 import 'test_helper.dart';
 
 /// 端脑那边回什么。
@@ -53,19 +54,40 @@ Future<void> pumpConversationScreen(
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
-      child: MaterialApp(
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-        ],
-        supportedLocales: const [Locale('en')],
-        locale: const Locale('en'),
-        home: const ConversationScreen(),
+      // ⚠️ **Astryx 作用域必须包在根部**（2026-11-27 顺手收账）：EmptyState
+      // 已委托 AstryxEmptyState（986200de）⇒ 它要求祖先有 AstryxTheme
+      // ⇒ 真 App 在 main.dart 根部挂了 ShadowAstryxScope ⇒ 而这份测试
+      // 裸起 MaterialApp ⇒ 空列表那条分支一进 EmptyState 就抛
+      // 「No AstryxTheme found」⇒ 7 条用例全红（与本文件测的东西无关）。
+      child: ShadowAstryxScope(
+        child: MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+          ],
+          supportedLocales: const [Locale('en')],
+          locale: const Locale('en'),
+          home: const ConversationScreen(),
+        ),
       ),
     ),
   );
   await tester.pumpAndSettle();
+  // ⚠️ **把「等大脑就绪」的门摘掉**（多选批量删除那刀加的）——
+  //
+  // 列表一渲染就 watch 了 chatProvider ⇒ ⇒ a2ui 那条链
+  // （a2uiAgentServiceProvider → a2uiServerUrlProvider）watch 了
+  // encephalonMobileProvider ⇒ ⇒ EncephalonMobileNotifier 一构造就把
+  // 「等嵌入式大脑起来」的门挂到端脑 client 上 ⇒ ⇒ widget 测试里大脑
+  // **永远不会起来**（没有平台通道）⇒ ⇒ 门后的**每一次** client 请求
+  // 都挂着不返回 ⇒ ⇒ 归档／删除这些**写动作**从来没被这份测试碰到过
+  //（也正因为如此，此前这份文件只测过 GET）。
+  //
+  // 生产语义不变：真机上大脑起来了门自己放行；这里摘掉只是**测试环境**
+  // 没有「大脑起来」那一格。单一删除／归档的单条路径将来真要在这里
+  // 测，同样吃这一句。
+  container.read(telencephalonClientProvider).setReadinessGate(null);
 }
 
 /// 端脑**真的**会回的那份会话 JSON —— 逐字照抄 Rust 那边的 serde 形状。
@@ -115,7 +137,9 @@ void main() {
           ),
           GoRoute(
             path: '/conversations',
-            builder: (context, state) => const ConversationScreen(),
+            // 同上：ShadowAstryxScope 必须在根部（EmptyState 委托 astryx 后的硬前提）。
+            builder: (context, state) =>
+                ShadowAstryxScope(child: const ConversationScreen()),
           ),
         ],
       );
@@ -353,15 +377,17 @@ void main() {
 
       Widget screen() => UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-          ],
-          supportedLocales: const [Locale('en')],
-          locale: const Locale('en'),
-          home: const ConversationScreen(),
+        child: ShadowAstryxScope(
+          child: MaterialApp(
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('en')],
+            locale: const Locale('en'),
+            home: const ConversationScreen(),
+          ),
         ),
       );
 
@@ -427,6 +453,280 @@ void main() {
 
       expect(find.text(l10nOf(tester).conversationEmpty), findsNothing);
       expect(find.textContaining('401'), findsWidgets);
+    });
+  });
+
+  /// ====== 多选批量删除 ======
+  ///
+  /// ⚠️ 这组判据的**断言承重**都落在「端脑那边收到了什么」上
+  /// （DELETE 的条数与 id）与「界面说了什么」上（已选 N 项／回执）——
+  /// 不是断「某个函数被调过」⇒ ⇒ 函数搬了家判据也不钝。
+  group('ConversationScreen 多选批量删除', () {
+    /// 三条会话的服务端形状（id 固定 ⇒ 按id 断 DELETE 落点）。
+    /// 标题 = 各自第一句用户话（互不相同 ⇒ find.text 分得清）。
+    List<Map<String, dynamic>> serverList(Iterable<String> ids) => ids
+        .map(
+          (id) => _serverConv(id, 'temporal', [
+            {'role': 'user', 'text': '问题-$id'},
+          ]),
+        )
+        .toList();
+
+    final jsonHeaders = {'content-type': 'application/json; charset=utf-8'};
+
+    testWidgets('长按进多选 ⇒ 点卡片只切换选中，不跳页也不发请求', (
+      WidgetTester tester,
+    ) async {
+      final requests = <String>[];
+      await pumpConversationScreen(
+        tester,
+        handler: (req) async {
+          requests.add('${req.method} ${req.url.path}');
+          return http.Response(
+            jsonEncode(serverList(['conv-a', 'conv-b'])),
+            200,
+            headers: jsonHeaders,
+          );
+        },
+      );
+
+      // 普通模式：FAB 在，多选入口在 AppBar 上。
+      expect(find.byType(FloatingActionButton), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byIcon(Icons.checklist),
+        ),
+        findsOneWidget,
+      );
+
+      // 长按第一条 ⇒ 进多选并选中它 ⇒ FAB 让位，勾选框每条一个。
+      await tester.longPress(find.text('问题-conv-a'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(l10nOf(tester).conversationSelectedCount(1)),
+        findsOneWidget,
+      );
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byType(Checkbox), findsNWidgets(2));
+
+      // 点另一条 ⇒ 只切换选中（2 selected）⇒ **不发任何请求**（没跳页、
+      // 没重拉）⇒ 「选择」是纯界面态，不碰端脑。
+      final before = requests.length;
+      await tester.tap(find.text('问题-conv-b'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(l10nOf(tester).conversationSelectedCount(2)),
+        findsOneWidget,
+      );
+      expect(requests.length, before, reason: '切换选中不许发请求、不许跳页');
+    });
+
+    testWidgets('AppBar 多选钮也能进；零选中时删除钮禁用（不弹框）', (
+      WidgetTester tester,
+    ) async {
+      var deletes = 0;
+      await pumpConversationScreen(
+        tester,
+        handler: (req) async {
+          if (req.method == 'DELETE') {
+            deletes++;
+            return http.Response('{"deleted":true}', 200, headers: jsonHeaders);
+          }
+          return http.Response(
+            jsonEncode(serverList(['conv-a', 'conv-b'])),
+            200,
+            headers: jsonHeaders,
+          );
+        },
+      );
+
+      await tester.tap(find.byIcon(Icons.checklist));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(l10nOf(tester).conversationSelectedCount(0)),
+        findsOneWidget,
+      );
+
+      // 删除钮必须**置灰**（onPressed == null）—— 「删除 0 条」不是一次操作。
+      final deleteButton = tester.widget<IconButton>(
+        find
+            .ancestor(
+              of: find.byIcon(Icons.delete_outline),
+              matching: find.byType(IconButton),
+            )
+            .first,
+      );
+      expect(deleteButton.onPressed, isNull);
+
+      // 点它也不弹确认框（禁用钮不响应）。
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(deletes, 0);
+    });
+
+    testWidgets('全选 ⇒ 已选=列表长度；确认框写明条数；取消 ⇒ 零 DELETE', (
+      WidgetTester tester,
+    ) async {
+      var deletes = 0;
+      await pumpConversationScreen(
+        tester,
+        handler: (req) async {
+          if (req.method == 'DELETE') {
+            deletes++;
+            return http.Response('{"deleted":true}', 200, headers: jsonHeaders);
+          }
+          return http.Response(
+            jsonEncode(serverList(['conv-a', 'conv-b'])),
+            200,
+            headers: jsonHeaders,
+          );
+        },
+      );
+
+      await tester.tap(find.byIcon(Icons.checklist));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.select_all));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(l10nOf(tester).conversationSelectedCount(2)),
+        findsOneWidget,
+      );
+
+      // 确认框标题必须带上**条数** —— 「确定删除吗」没说清要删多少。
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pumpAndSettle();
+      expect(find.text(l10nOf(tester).conversationBatchDeleteConfirmTitle(2)), findsOneWidget);
+
+      // 取消 ⇒ 一个 DELETE 都不发。
+      await tester.tap(find.text(l10nOf(tester).commonCancel));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(deletes, 0);
+    });
+
+    testWidgets('确认后逐条发 DELETE（三条都到）；成功 ⇒ 回执说条数并退出多选', (
+      WidgetTester tester,
+    ) async {
+      final remaining = <String>{'conv-a', 'conv-b', 'conv-c'};
+      final deletes = <String>[];
+      await pumpConversationScreen(
+        tester,
+        handler: (req) async {
+          if (req.method == 'DELETE') {
+            final id = req.url.pathSegments.last;
+            deletes.add(id);
+            remaining.remove(id);
+            return http.Response('{"deleted":true}', 200, headers: jsonHeaders);
+          }
+          return http.Response(
+            jsonEncode(serverList(remaining)),
+            200,
+            headers: jsonHeaders,
+          );
+        },
+      );
+
+      await tester.tap(find.byIcon(Icons.checklist));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.select_all));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nOf(tester).commonDelete));
+      await tester.pumpAndSettle();
+
+      // ⚠️ 端脑只有单条 DELETE ⇒ 批量 = 逐条发 ⇒ **三条都要到**。
+      expect(deletes.toSet(), {'conv-a', 'conv-b', 'conv-c'});
+      expect(find.text(l10nOf(tester).conversationBatchDeleted(3)), findsOneWidget);
+      // 成功 ⇒ 退出多选（标题回到「会话管理」，勾选框消失）。
+      expect(find.text(l10nOf(tester).conversationManagement), findsOneWidget);
+      expect(find.byType(Checkbox), findsNothing);
+      // 列表重拉过 ⇒ 删掉的三条真的不在了（不是嘴上说删了）。
+      expect(find.text('问题-conv-a'), findsNothing);
+    });
+
+    testWidgets('部分失败要说真话：原话上屏、没删成的留在选中集', (
+      WidgetTester tester,
+    ) async {
+      final remaining = <String>{'conv-a', 'conv-b', 'conv-c'};
+      await pumpConversationScreen(
+        tester,
+        handler: (req) async {
+          if (req.method == 'DELETE') {
+            final id = req.url.pathSegments.last;
+            if (id == 'conv-b') {
+              return http.Response(
+                '{"error":{"code":500,"message":"boom"}}',
+                500,
+                headers: jsonHeaders,
+              );
+            }
+            remaining.remove(id);
+            return http.Response('{"deleted":true}', 200, headers: jsonHeaders);
+          }
+          return http.Response(
+            jsonEncode(serverList(remaining)),
+            200,
+            headers: jsonHeaders,
+          );
+        },
+      );
+
+      await tester.tap(find.byIcon(Icons.checklist));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.select_all));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.delete_outline));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10nOf(tester).commonDelete));
+      await tester.pumpAndSettle();
+
+      // conv-a／conv-c 真删了（列表里消失）；conv-b 删失败（还在）。
+      expect(find.text('问题-conv-a'), findsNothing);
+      expect(find.text('问题-conv-c'), findsNothing);
+      expect(find.text('问题-conv-b'), findsOneWidget);
+      // 回执说真话：失败条数 ＋ 原话（带端脑回的状态码）。
+      expect(find.textContaining('1 failed to delete'), findsOneWidget);
+      expect(find.textContaining('500'), findsWidgets);
+      // 没删成的**留在选中集** ⇒ 标题是「已选 1 项」⇒ 用户能直接重试。
+      expect(
+        find.text(l10nOf(tester).conversationSelectedCount(1)),
+        findsOneWidget,
+      );
+      // 且留在选中集里的那一条，勾选框是真的勾上的。
+      final boxes = tester.widgetList<Checkbox>(find.byType(Checkbox));
+      expect(boxes.where((b) => b.value == true).length, 1);
+    });
+
+    testWidgets('取消（×）退多选 ⇒ 选择清空、恢复管理标题与 FAB', (
+      WidgetTester tester,
+    ) async {
+      await pumpConversationScreen(
+        tester,
+        handler: (req) async {
+          return http.Response(
+            jsonEncode(serverList(['conv-a', 'conv-b'])),
+            200,
+            headers: jsonHeaders,
+          );
+        },
+      );
+
+      await tester.longPress(find.text('问题-conv-a'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.select_all), findsOneWidget);
+      // ⚠️ 多选模式下「⋯」单条菜单**收起来** —— 单条动作（归档／单删）与
+      // 批量语义不许混在一张卡上。
+      expect(find.byIcon(Icons.more_vert), findsNothing);
+
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+      expect(find.text(l10nOf(tester).conversationManagement), findsOneWidget);
+      expect(find.byIcon(Icons.select_all), findsNothing);
+      expect(find.byType(Checkbox), findsNothing);
+      expect(find.byType(FloatingActionButton), findsOneWidget);
     });
   });
 }

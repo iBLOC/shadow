@@ -303,6 +303,44 @@
   "conversationToolFindAndClick": "按文字点",
   "conversationToolGlobalAction": "全局动作",
   "conversationDeleteBody": "这会连海马体里的那份一起删掉（会话与它的全部消息），不可撤销。",
+  "conversationMultiSelect": "多选",
+  "conversationSelectAll": "全选",
+  "conversationBatchDelete": "删除所选",
+  "conversationSelectedCount": "已选 {count} 项",
+  "@conversationSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "conversationBatchDeleteConfirmTitle": "删除 {count} 条会话？",
+  "@conversationBatchDeleteConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "conversationBatchDeleted": "已删除 {count} 条会话",
+  "@conversationBatchDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "conversationBatchDeletePartial": "{count} 条删除失败：{error}",
+  "@conversationBatchDeletePartial": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "conversationActionFailed": "操作失败：{error}",
   "@conversationActionFailed": {
     "placeholders": {

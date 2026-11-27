@@ -325,6 +325,44 @@
   "conversationToolFindAndClick": "Find & tap",
   "conversationToolGlobalAction": "Global action",
   "conversationDeleteBody": "This also deletes the copy in the hippocampus (the session and every message in it). It cannot be undone.",
+  "conversationMultiSelect": "Select",
+  "conversationSelectAll": "Select all",
+  "conversationBatchDelete": "Delete selected",
+  "conversationSelectedCount": "{count} selected",
+  "@conversationSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "conversationBatchDeleteConfirmTitle": "Delete {count} conversations?",
+  "@conversationBatchDeleteConfirmTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "conversationBatchDeleted": "Deleted {count} conversations",
+  "@conversationBatchDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "conversationBatchDeletePartial": "{count} failed to delete: {error}",
+  "@conversationBatchDeletePartial": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "conversationActionFailed": "Action failed: {error}",
   "@conversationActionFailed": {
     "placeholders": {

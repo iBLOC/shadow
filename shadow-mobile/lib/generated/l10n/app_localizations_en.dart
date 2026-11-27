@@ -788,6 +788,35 @@ class AppLocalizationsEn extends AppLocalizations {
       'This also deletes the copy in the hippocampus (the session and every message in it). It cannot be undone.';
 
   @override
+  String get conversationMultiSelect => 'Select';
+
+  @override
+  String get conversationSelectAll => 'Select all';
+
+  @override
+  String get conversationBatchDelete => 'Delete selected';
+
+  @override
+  String conversationSelectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String conversationBatchDeleteConfirmTitle(int count) {
+    return 'Delete $count conversations?';
+  }
+
+  @override
+  String conversationBatchDeleted(int count) {
+    return 'Deleted $count conversations';
+  }
+
+  @override
+  String conversationBatchDeletePartial(int count, String error) {
+    return '$count failed to delete: $error';
+  }
+
+  @override
   String conversationActionFailed(String error) {
     return 'Action failed: $error';
   }

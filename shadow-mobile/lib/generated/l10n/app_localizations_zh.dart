@@ -766,6 +766,35 @@ class AppLocalizationsZh extends AppLocalizations {
   String get conversationDeleteBody => '这会连海马体里的那份一起删掉（会话与它的全部消息），不可撤销。';
 
   @override
+  String get conversationMultiSelect => '多选';
+
+  @override
+  String get conversationSelectAll => '全选';
+
+  @override
+  String get conversationBatchDelete => '删除所选';
+
+  @override
+  String conversationSelectedCount(int count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String conversationBatchDeleteConfirmTitle(int count) {
+    return '删除 $count 条会话？';
+  }
+
+  @override
+  String conversationBatchDeleted(int count) {
+    return '已删除 $count 条会话';
+  }
+
+  @override
+  String conversationBatchDeletePartial(int count, String error) {
+    return '$count 条删除失败：$error';
+  }
+
+  @override
   String conversationActionFailed(String error) {
     return '操作失败：$error';
   }
