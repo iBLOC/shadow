@@ -48,7 +48,15 @@ vi.mock('@astryxdesign/core/Button', () => ({
   },
 }));
 
-import { EmptyState } from '../../src/components/ui';
+const astryxDivider = vi.hoisted(() => ({ calls: [] as any[] }));
+vi.mock('@astryxdesign/core/Divider', () => ({
+  Divider: (props: any) => {
+    astryxDivider.calls.push(props);
+    return <div data-testid="astryx-divider" data-orientation={props.orientation} />;
+  },
+}));
+
+import { EmptyState, Separator } from '../../src/components/ui';
 
 describe('B3 委托进度：原语 → astryx', () => {
   it('EmptyState：真的委托给 astryx（不是自己画了一遍）', () => {
@@ -91,5 +99,15 @@ describe('B3 委托进度：原语 → astryx', () => {
     render(<EmptyState title="x" glass />);
     // className 是**透传给 astryx** 的那一格 ⇒ ⇒ 半影层由我们补
     expect(String(astryxEmpty.calls[0].className)).toContain('backdrop-blur-sm');
+  });
+
+  it('Separator：真的委托给 astryx Divider，orientation 逐字透传（B3 第 2 格）', () => {
+    astryxDivider.calls = [];
+    render(<Separator className="my-6" />);
+    expect(screen.getByTestId('astryx-divider')).toBeInTheDocument();
+    expect(astryxDivider.calls).toHaveLength(1);
+    expect(astryxDivider.calls[0].orientation).toBe('horizontal');
+    // 间距 class 照常透传（调用点 `my-6` 不许失效）
+    expect(String(astryxDivider.calls[0].className)).toContain('my-6');
   });
 });
