@@ -53,23 +53,62 @@ function scan(): { neutral: string[]; hex: string[]; files: number } {
   const files = walk(SRC);
   const neutral: string[] = [];
   const hex: string[] = [];
+  // ⚠️ **路径统一成正斜杠** —— 本机是 Windows（walk 给的是 `src\components\…`），
+  // 而登记表与 CI（Linux）都是正斜杠 ⇒ ⇒ 不归一就会出现「同一文件两个 key」
+  // （第一条逐文件判据就是这么红的：登记表里的 src/lib/cloudProviders.ts
+  //  与扫描出的 src\lib\cloudProviders.ts 对不上）。
+  const rel = (f: string) => f.slice(SRC.length + 1).split('\\').join('/');
   for (const f of files) {
     const text = readFileSync(f, 'utf8');
-    for (const m of text.match(NEUTRAL_SCALE) ?? []) neutral.push(`${f.replace(SRC, 'src')}: ${m}`);
-    for (const m of text.match(HEX) ?? []) hex.push(`${f.replace(SRC, 'src')}: ${m}`);
+    for (const m of text.match(NEUTRAL_SCALE) ?? []) neutral.push(`src/${rel(f)}: ${m}`);
+    for (const m of text.match(HEX) ?? []) hex.push(`src/${rel(f)}: ${m}`);
   }
   return { neutral, hex, files: files.length };
 }
 
 /**
- * 硬编码 hex 的**上限**（棘轮基线，2026-11-27 实测 **177**）。
+ * 硬编码 hex 的**登记表**（棘轮，2026-11-27 实测口径 ts＋tsx）。
  *
- * ⚠️ **这个数是「ts ＋ tsx」的口径**。另一个口径（只扫 tsx）量出来是 123
- * ⇒ ⇒ 两个尺子给出两个数 —— 记在这里，免得下一个人以为是同一件事。
+ * ## 为什么不是「总数 177」那种粗棘轮
  *
- * ⚠️ 只许往下调：收完一批债就把这个数改小。**不许为了让闸绿而调大**。
+ * 实测分布把 177 处拆开来看，**130 处（73%）是第三方品牌色**：
+ * `#ff6900`（阿里）／`#10a37f`（OpenAI）／`#d4a574`（Anthropic）／
+ * `#6e5494`（Moonshot）／`#4285f4`（Google）…… 它们集中在
+ * `cloudProviders.ts`（provider 元数据表）与消费方（模型页／设置页／供应商卡）。
+ *
+ * ⚠️ **品牌色不是债**：token 承载的是**语义**（`--primary` / `--border`），
+ * 而品牌色是**别人公司的识别色** —— 把它塞进 token 等于把「OpenAI 是绿色」
+ * 变成我们的语义，那是错的。⇒ ⇒ 粗棘轮会把「正当的品牌色」也判成债，
+ * 进而逼人写出 `--color-openai: #10a37f` 这种假 token。
+ *
+ * ## 这个棘轮怎么转
+ *
+ * 按**文件**登记当前数量 ⇒ ⇒ ① 单文件只许降不许升；② **出现新文件带 hex
+ * ⇒ 红**（新代码不该引新颜色）。想加一处正当的品牌色 ⇒ 先想清楚它是品牌还是
+ * 语义；是品牌就在这张表里加一行并在提交信息里说明。
  */
-const HEX_BUDGET = 177;
+const HEX_REGISTRY: Record<string, number> = {
+  // ── 第三方品牌色（provider 元数据与它的消费方）──
+  'src/lib/cloudProviders.ts': 39,
+  'src/pages/ModelsPage.tsx': 49,
+  'src/pages/SetupPage.tsx': 42,
+  'src/components/business/ProviderCard/ProviderCard.tsx': 15,
+  'src/components/business/ProviderForm/ProviderForm.tsx': 4,
+  // ── 生成物（由 design-tokens.json 投影，勿手改）──
+  'src/styles/accent.g.ts': 13,
+  // ── 智能体角色色（按 agent 区分的那一族，无 token 语义）──
+  'src/components/business/AgentCard/AgentCard.tsx': 8,
+  // ── 外观预览里的示例暗色值 ──
+  'src/pages/SettingsPage.tsx': 3,
+  // ── 判据里引用上游 astryx 的反色取值（`--color-accent` 的两端）──
+  'src/styles/astryxTheme.ts': 2,
+  'src/lib/clientTools.ts': 1,
+  // ── 默认主题色种子 ──
+  'src/stores/themeStore.ts': 1,
+};
+
+/** 兼容旧口径的总量上限（= 登记表之和，只许降）。 */
+const HEX_BUDGET = Object.values(HEX_REGISTRY).reduce((a, b) => a + b, 0);
 
 describe('设计数值单一来源（B5）', () => {
   const r = scan();
@@ -92,10 +131,24 @@ describe('设计数值单一来源（B5）', () => {
     expect(hits).toEqual(['bg-gray-500', 'text-slate-400', 'border-zinc-700']);
   });
 
-  it(`❸ 硬编码 hex 不超过棘轮基线 ${HEX_BUDGET} 处（只许降不许升）`, () => {
-    expect(r.hex.length, `超了 ${r.hex.length - HEX_BUDGET} 处：\n${r.hex.slice(0, 8).join('\n')}`).toBeLessThanOrEqual(
-      HEX_BUDGET,
-    );
+  it(`❸ 硬编码 hex 按**文件**登记：单文件只许降，新增文件带 hex ⇒ 红（总量上限 ${HEX_BUDGET}）`, () => {
+    const byFile = new Map<string, number>();
+    for (const hit of r.hex) {
+      const file = hit.split(':')[0];
+      byFile.set(file, (byFile.get(file) ?? 0) + 1);
+    }
+
+    const overBudget: string[] = [];
+    const unregistered: string[] = [];
+    for (const [file, n] of byFile) {
+      const allowed = HEX_REGISTRY[file];
+      if (allowed === undefined) unregistered.push(`${file}: ${n} 处（未登记）`);
+      else if (n > allowed) overBudget.push(`${file}: ${n} 处 > 登记 ${allowed}`);
+    }
+
+    expect(unregistered, `新文件带硬编码颜色 —— 先判断它是品牌还是语义：\n${unregistered.join('\n')}`).toEqual([]);
+    expect(overBudget, `超出登记数量（只许降）：\n${overBudget.join('\n')}`).toEqual([]);
+    expect(r.hex.length).toBeLessThanOrEqual(HEX_BUDGET);
   });
 
   it('❹ 扫描器不是空转（真扫到了源码文件）', () => {
