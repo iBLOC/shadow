@@ -152,7 +152,7 @@ class AsrEngine {
   /// ⚠️ [kind] ＝ 归因 ⇒ ⇒ 横幅据此决定**要不要给快捷入口**
   /// （「没装引擎」该给「去添加模型」，「没录到声音」不该给）。
   /// ⚠️ [detail] ＝ **端脑原话** ⇒ ⇒ **只进日志，不进界面**
-  /// ⇒ ⇒ 界面那句话不许糊一坨 JSON（那是给人看的，不是给人读原��的）。
+  /// ⇒ ⇒ 界面那句话不许糊一坨 JSON（那是给人看的，不是给人读原话的）。
   static void reportFailure(
     String reason, {
     AsrFailureKind? kind,

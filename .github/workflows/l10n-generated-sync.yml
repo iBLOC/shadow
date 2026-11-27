@@ -1,7 +1,7 @@
 name: L10N Generated Sync
 
 # ⚠️ **它守的是什么** —— 移动端 l10n 的**词表 ⇄ 生成物**同步：
-#   移动端那一份 arb ＋ `flutter gen-l10n` 的产物，**现有关��闸只管桌面端**
+#   移动端那一份 arb ＋ `flutter gen-l10n` 的产物，**现有关键闸只管桌面端**
 #   （`check-i18n-key-completeness.mjs` 自己写着「移动端……不在本闸范围」）
 #   ⇒ ⇒ 这一族在移动端**是空的**。
 #
