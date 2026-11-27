@@ -116,4 +116,20 @@ export const REGISTERED_REVERTS = [
       '（逐面量过：`bc15b34^` 全角 ｜ → `bc15b34` ASCII | → `c226bb9` 全角 ｜ → **HEAD ASCII |**）' +
       '⇒ ⇒ 已由后续演进恢复 ⇒ ⇒ 登记在册，放行。',
   },
+  {
+    commit: '72564cc9ca14ca89af93242c9777cca7e9d23ba3',
+    file: 'shadow-mobile/lib/l10n/app_en.arb',
+    why:
+      '2026-11-27 并发「共享工作树整树快照」：这一笔用**落后于 `6443167` 的基线**写整树 ⇒ ⇒ ' +
+      '它的 patch 把 `6443167` 加的 7 行（`brainStartupStart` ＋ 6 个 `modelBenchmark` 键）**原样倒回** ⇒ ⇒ ' +
+      '「倒回（inverted）」命中 ⇒ ⇒ ⇒ 但同一笔里这些键**被重新添加**（新格式/重排）⇒ ⇒ **内容没有丢** ⇒ ⇒ ' +
+      '逐字核实：这 7 个键今天逐字仍在 HEAD ⇒ ⇒ 登记在册，放行。',
+  },
+  {
+    commit: '72564cc9ca14ca89af93242c9777cca7e9d23ba3',
+    file: 'shadow-mobile/lib/l10n/app_zh.arb',
+    why:
+      '同一笔在 zh 侧的同款事件：`6443167` 加的 7 个键被 patch 删除又在同一笔内重新添加（重排）⇒ ⇒ ' +
+      '内容没有丢 ⇒ ⇒ 逐字核实 HEAD 今天 zh 侧仍有 `modelBenchmark`/`brainStartupStart` ⇒ ⇒ 登记在册，放行。',
+  },
 ];

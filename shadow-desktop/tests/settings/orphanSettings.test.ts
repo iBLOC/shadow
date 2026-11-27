@@ -95,7 +95,7 @@ function findSelfContainedKeys(files: Map<string, string>): string[] {
 
 describe('「界面能改的持久化项」不许配了不生效', () => {
   const files = readSrcFiles();
-  const { writes, reads } = collectKeys(files);
+  const { reads } = collectKeys(files);
 
   it('❶ 页面里写入的每个持久化键，都必须在**别的文件**里有消费方', () => {
     const pageWrites = new Map<string, string[]>();

@@ -201,6 +201,9 @@ describe('generate_image（图片生成客户端工具）', () => {
     expect(result.images).toHaveLength(1); // 图还是这张图（生成成功不被掩盖）
     expect(result.artifacts).toBeUndefined();
     expect(result.archiveErrorText).toContain('blob store is not configured');
+    // ⚠️ spy 必须真的被调用：archiveErrorText 来自 mock 拒绝 ⇒ upload spy 必须被调过，
+    //    否则「替身生效」不可验证 ⇒ ⇒ 这条用例可能恒绿（R5 替身空转）。
+    expect(documentsClient.upload).toHaveBeenCalled();
   });
 });
 

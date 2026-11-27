@@ -69,6 +69,8 @@ export const RUNTIME_READERS = [
   'CARGO_PROFILE_DEV_DEBUG', 'CARGO_PROFILE_TEST_DEBUG', 'CARGO_INCREMENTAL',
   //    release 档同理（发布流水线用它压掉产物体积）。
   'CARGO_PROFILE_RELEASE_DEBUG',
+  // ⚠️ Android 交叉编译的目标 linker 变量（scripts/build-android-ci.sh 设，cargo／cc-rs 本身读 ⇒ ⇒ 本仓文本没有读者）：
+  'CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER',
   // ⚠️ west / Zephyr 构建链自己读（shadow-esp32 的 CI 设了它们）：
   'ZEPHYR_BASE', 'WEST_USER_DATA',
 ];

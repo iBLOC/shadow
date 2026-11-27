@@ -120,14 +120,15 @@ describe('capabilityOptionsByCapability —— 「此刻能不能用」', () => 
   // ⚠️ 候选自 2026-11-14 起带 `cloud` 标记（内置目录＝false）—— asr/tts 档
   //    并目录面 id 时**只并云供应商的**（`CLOUD_ONLY_UNION_TIERS`）⇒ ⇒ 这组
   //    全是内置条目的夹具，并集后一个都不该出现 ⇒ ⇒ 与上面那句判据同语。
+  // ⚠️ 类型要求 `inputModalities` —— 这一组夹具只钉 id/cloud 并集，模态留空不影响断言
   const CATALOG = {
     asr: [
-      { id: 'whisper-base', label: '本地 neuron（内置） · whisper-base', cloud: false },
-      { id: 'whisper-tiny', label: '本地 neuron（内置） · whisper-tiny', cloud: false },
-      { id: 'sensevoice-small', label: '本地 neuron（内置） · sensevoice-small', cloud: false },
+      { id: 'whisper-base', label: '本地 neuron（内置） · whisper-base', cloud: false, inputModalities: [] },
+      { id: 'whisper-tiny', label: '本地 neuron（内置） · whisper-tiny', cloud: false, inputModalities: [] },
+      { id: 'sensevoice-small', label: '本地 neuron（内置） · sensevoice-small', cloud: false, inputModalities: [] },
     ],
-    tts: [{ id: 'voxcpm2', label: '本地 neuron（内置） · voxcpm2', cloud: false }],
-    llm: [{ id: 'Qwen/Qwen3-0.6B', label: '本地 neuron（内置） · Qwen/Qwen3-0.6B', cloud: false }],
+    tts: [{ id: 'voxcpm2', label: '本地 neuron（内置） · voxcpm2', cloud: false, inputModalities: [] }],
+    llm: [{ id: 'Qwen/Qwen3-0.6B', label: '本地 neuron（内置） · Qwen/Qwen3-0.6B', cloud: false, inputModalities: [] }],
   };
 
   it('按引擎 id 解析的档 ⇒ 候选取「已注册面」，不取目录面', () => {

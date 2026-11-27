@@ -150,7 +150,8 @@ describe('ConversationPage —— AG-UI 那一路', () => {
 
     // ⚠️ **两次请求**：第二轮那条的末尾必须带着工具结果 ⇒ ⇒ 端脑那边就是「续轮」。
     // ⚠️ 只数 **AG-UI 那条路**的调用（页面还会去读能力词表 ⇒ ⇒ 那是别的 fetch）。
-    const aguiCalls = fetchMock.mock.calls.filter((c) => String(c[0]).includes('/ag-ui:stream'));
+    const allCalls = fetchMock.mock.calls as unknown as [string, { body?: unknown }][];
+    const aguiCalls = allCalls.filter((c) => String(c[0]).includes('/ag-ui:stream'));
     await waitFor(() => {
       expect(aguiCalls.length).toBeGreaterThanOrEqual(2);
     });

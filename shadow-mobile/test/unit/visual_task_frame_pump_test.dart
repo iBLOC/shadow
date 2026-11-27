@@ -228,33 +228,31 @@ void main() {
   test('❺ 可喂的判定：端脑字面量 ＋ **只有 local:// 有投递地址**', () {
     // ⚠️ 端脑 `VisualTaskStatus` **没有** `rename_all` ⇒ ⇒ 字面量是
     // `Running`（**不是** `running`）⇒ ⇒ 判据钉死大小写。
-    expect(
-      const VisualTaskRef(
-        id: 'a',
-        status: 'Running',
-        frameSourceUrl: 'local://u',
-      ).isRunning,
-      isTrue,
+    const runningRef = const VisualTaskRef(
+      id: 'a',
+      status: 'Running',
+      frameSourceUrl: 'local://u',
+    );
+    expect(runningRef.isRunning, isTrue);
+    const lowercaseRef = const VisualTaskRef(
+      id: 'a',
+      status: 'running',
+      frameSourceUrl: 'local://u',
     );
     expect(
-      const VisualTaskRef(
-        id: 'a',
-        status: 'running',
-        frameSourceUrl: 'local://u',
-      ).isRunning,
+      lowercaseRef.isRunning,
       isFalse,
       reason: '端脑字面量是 `Running`（不是 `running`）',
     );
 
     // ⚠️ **投递地址**只有 `local://` 有（端脑 `local_delivery_id`）
     // ⇒ ⇒ 其余源**不可喂**（喂了也是 409）。
-    expect(
-      const VisualTaskRef(
-        id: 'a',
-        status: 'Running',
-        frameSourceUrl: 'local://u',
-      ).isFeedable,
-      isTrue,
+    const feedableRef = const VisualTaskRef(
+      id: 'a',
+      status: 'Running',
+      frameSourceUrl: 'local://u',
+    );
+    expect(feedableRef.isFeedable, isTrue,
     );
     for (final String url in <String>[
       'http://telencephalon-local/x/frame',
