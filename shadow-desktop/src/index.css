@@ -100,8 +100,16 @@
    * ------------------------------------------------------------ */
   .glass {
     background: var(--glass-surface);
-    backdrop-filter: blur(var(--shadow-glass-blur)) saturate(var(--shadow-glass-saturation));
+    /* ⚠️⚠️ **顺序有讲究（2026-11-27 真渲染逮到）** ——
+       以前这两行是「标准在前、`-webkit-` 在后」⇒ ⇒ **CSS 压缩器把两条
+       同值声明去重、只保留最后一条** ⇒ ⇒ 产物里只剩 `-webkit-backdrop-filter`
+       ⇒ ⇒ 而 Edge 147（Chromium 147）已不再认这个老别名 ⇒ ⇒
+       **`getComputedStyle().backdropFilter` 量出来是 `none`**
+       ⇒ ⇒ 也就是：**桌面端的玻璃层（半影层）一直没生效**，而
+       jsdom 判据 / 静态检查 / 构建全绿 ⇒ ⇒ 只有真浏览器的计算样式逮得到。
+       ⇒ ⇒ 修法：**标准属性放最后**（去重时保留的就是它）。 */
     -webkit-backdrop-filter: blur(var(--shadow-glass-blur)) saturate(var(--shadow-glass-saturation));
+    backdrop-filter: blur(var(--shadow-glass-blur)) saturate(var(--shadow-glass-saturation));
   }
 
   /* ------------------------------------------------------------

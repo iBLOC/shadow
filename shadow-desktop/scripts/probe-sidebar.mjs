@@ -9,7 +9,10 @@
 import { chromium } from '@playwright/test';
 
 const URL = process.argv[2] || 'http://localhost:4173/chat';
-const browser = await chromium.launch({ channel: 'msedge', headless: true });
+// ⚠️ **加 --headed 才有 GPU 合成** —— 只有有头模式才量得到 backdrop-filter
+// （headless 会把它算成 none，见文件头顶的说明）。
+const headed = process.argv.includes('--headed');
+const browser = await chromium.launch({ channel: 'msedge', headless: !headed });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));

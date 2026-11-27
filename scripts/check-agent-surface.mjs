@@ -386,6 +386,31 @@ function selfTest() {
     return judgeSources(['AGENTS.md']).verdict === 'ok';
   });
 
+  // ── 4.4b：`.glass` 的属性顺序（真渲染逮到的存量 bug） ──
+  // 「标准在前、-webkit- 在后」⇒ 压缩器去重只留 -webkit- ⇒ 玻璃不生效。
+  add('.glass 顺序判定：标准 backdrop-filter 在 -webkit- 之后 ⇒ 合规', () => {
+    const css = `.glass {
+    background: var(--glass-surface);
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+  }`;
+    const lines = glassBlockOf(css).map((l) => l.trim());
+    const stdAt = lines.findIndex((l) => l.startsWith('backdrop-filter:'));
+    const wkAt = lines.findIndex((l) => l.startsWith('-webkit-backdrop-filter:'));
+    return stdAt > wkAt && wkAt >= 0;
+  });
+
+  add('.glass 顺序判定：标准在前 ⇒ 判红（压缩后会只剩 -webkit-）', () => {
+    const css = `.glass {
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }`;
+    const lines = glassBlockOf(css).map((l) => l.trim());
+    const stdAt = lines.findIndex((l) => l.startsWith('backdrop-filter:'));
+    const wkAt = lines.findIndex((l) => l.startsWith('-webkit-backdrop-filter:'));
+    return wkAt >= 0 && stdAt >= 0 && stdAt < wkAt;
+  });
+
   let bad = 0;
   for (const c of cases) {
     let ok = false;
@@ -679,6 +704,42 @@ if (tokens) {
   if (!mobileHasGlass) {
     errors.push('移动端 GlassCard 缺少 BackdropFilter（半影层）');
   }
+
+  // ── 4.4b **`.glass` 里标准 `backdrop-filter` 必须排在 `-webkit-` 之后** ──
+  // 2026-11-27 真渲染逮到的存量 bug：原来是「标准在前、-webkit- 在后」⇒ ⇒
+  // CSS 压缩器把两条同值声明**去重、只保留最后一条** ⇒ ⇒ 产物里只剩
+  // `-webkit-backdrop-filter` ⇒ ⇒ 而 Edge 147（Chromium 147）不再认这个老别名
+  // ⇒ ⇒ `getComputedStyle().backdropFilter` = `none`
+  // ⇒ ⇒ **桌面端玻璃层一直没生效**，而 jsdom 判据 / 静态检查 / 构建全绿。
+  // ⇒ ⇒ 这条闸判的就是那个「顺序」—— 它是「玻璃真的会生效」的**唯一源码级信号**。
+  if (desktopHasGlass) {
+    const block = glassBlockOf(desktopCss);
+    const lines = block.map((l) => l.trim());
+    const stdAt = lines.findIndex((l) => l.startsWith('backdrop-filter:'));
+    const wkAt = lines.findIndex((l) => l.startsWith('-webkit-backdrop-filter:'));
+    if (stdAt < 0) {
+      errors.push('桌面端 .glass 里没有**标准** `backdrop-filter` —— 只有 -webkit- 时新 Chromium 不认，玻璃层不生效');
+    } else if (wkAt >= 0 && stdAt < wkAt) {
+      errors.push(
+        '桌面端 .glass 的标准 `backdrop-filter` 排在 `-webkit-backdrop-filter` **之前** —— CSS 压缩器会去重只留最后一条 ⇒ 产物里只剩 -webkit- ⇒ 玻璃层不生效（把标准那条放最后）',
+      );
+    }
+  }
+}
+
+/**
+ * 取 `index.css` 里 `.glass { … }` 那一段（按行返回，便于判顺序）。
+ *
+ * ⚠️ 不能用 `indexOf('backdrop-filter')` 找标准属性 —— `-webkit-backdrop-filter`
+ * 里**包含**这个子串 ⇒ ⇒ 会命中错的位置。按行判 `startsWith` 才分得开。
+ */
+function glassBlockOf(css) {
+  const start = css.indexOf('.glass');
+  if (start < 0) return [];
+  const open = css.indexOf('{', start);
+  const close = css.indexOf('}', open);
+  if (open < 0 || close < 0) return [];
+  return css.slice(open + 1, close).split('\n');
 }
 
 // ─────────────────────────────────────────────────────────────
