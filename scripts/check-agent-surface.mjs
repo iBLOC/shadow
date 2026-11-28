@@ -394,7 +394,9 @@ function selfTest() {
     -webkit-backdrop-filter: blur(20px);
     backdrop-filter: blur(20px);
   }`;
-    const lines = glassBlockOf(css).map((l) => l.trim());
+    const blocks = backdropBlocksOf(css);
+    if (blocks.length !== 1) return false;
+    const lines = blocks[0].lines.map((l) => l.trim());
     const stdAt = lines.findIndex((l) => l.startsWith('backdrop-filter:'));
     const wkAt = lines.findIndex((l) => l.startsWith('-webkit-backdrop-filter:'));
     return stdAt > wkAt && wkAt >= 0;
@@ -405,10 +407,27 @@ function selfTest() {
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
   }`;
-    const lines = glassBlockOf(css).map((l) => l.trim());
+    const blocks = backdropBlocksOf(css);
+    if (blocks.length !== 1) return false;
+    const lines = blocks[0].lines.map((l) => l.trim());
     const stdAt = lines.findIndex((l) => l.startsWith('backdrop-filter:'));
     const wkAt = lines.findIndex((l) => l.startsWith('-webkit-backdrop-filter:'));
     return wkAt >= 0 && stdAt >= 0 && stdAt < wkAt;
+  });
+
+  add('4.4b 加固：**第二个**带 backdrop-filter 的块也在视野里（变体不许漏）', () => {
+    const css = `.glass {
+    -webkit-backdrop-filter: blur(20px);
+    backdrop-filter: blur(20px);
+  }
+  .glass-dialog {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }`;
+    const blocks = backdropBlocksOf(css);
+    // 第一版尺子只看第一个块 ⇒ 这一段会「只看到合规的 .glass」而漏掉
+    // 顺序反了的 .glass-dialog ⇒ ⇒ 加固后必须两个都找到。
+    return blocks.length === 2 && blocks[1].selector === '.glass-dialog';
   });
 
   let bad = 0;
@@ -712,34 +731,58 @@ if (tokens) {
   // ⇒ ⇒ `getComputedStyle().backdropFilter` = `none`
   // ⇒ ⇒ **桌面端玻璃层一直没生效**，而 jsdom 判据 / 静态检查 / 构建全绿。
   // ⇒ ⇒ 这条闸判的就是那个「顺序」—— 它是「玻璃真的会生效」的**唯一源码级信号**。
+  //
+  // ⚠️ **扫 index.css 里所有含 backdrop-filter 的块**（2026-11-28 加固）——
+  // 第一版只读第一个 `.glass` 块 ⇒ ⇒ 将来出现 `.glass-dialog` 之类变体
+  // （同样写两条声明）就**不在闸的视野里** ⇒ ⇒ 同一个 bug 换个类名再长出来。
+  // （今天实测：全仓只有 index.css 一处 .glass、App.css 等零处 —— 这一条
+  //   加固的是**将来**。）
   if (desktopHasGlass) {
-    const block = glassBlockOf(desktopCss);
-    const lines = block.map((l) => l.trim());
-    const stdAt = lines.findIndex((l) => l.startsWith('backdrop-filter:'));
-    const wkAt = lines.findIndex((l) => l.startsWith('-webkit-backdrop-filter:'));
-    if (stdAt < 0) {
-      errors.push('桌面端 .glass 里没有**标准** `backdrop-filter` —— 只有 -webkit- 时新 Chromium 不认，玻璃层不生效');
-    } else if (wkAt >= 0 && stdAt < wkAt) {
-      errors.push(
-        '桌面端 .glass 的标准 `backdrop-filter` 排在 `-webkit-backdrop-filter` **之前** —— CSS 压缩器会去重只留最后一条 ⇒ 产物里只剩 -webkit- ⇒ 玻璃层不生效（把标准那条放最后）',
-      );
+    for (const block of backdropBlocksOf(desktopCss)) {
+      const lines = block.lines.map((l) => l.trim());
+      const stdAt = lines.findIndex((l) => l.startsWith('backdrop-filter:'));
+      const wkAt = lines.findIndex((l) => l.startsWith('-webkit-backdrop-filter:'));
+      const where = `（${block.selector}，index.css 第 ${block.line} 行起）`;
+      if (stdAt < 0) {
+        errors.push(`桌面端 ${where} 只声明了 \`-webkit-backdrop-filter\` —— 新 Chromium 不认这个老别名，玻璃层不生效`);
+      } else if (wkAt >= 0 && stdAt < wkAt) {
+        errors.push(
+          `桌面端 ${where} 的标准 \`backdrop-filter\` 排在 \`-webkit-backdrop-filter\` **之前** —— CSS 压缩器会去重只留最后一条 ⇒ 产物里只剩 -webkit- ⇒ 玻璃层不生效（把标准那条放最后）`,
+        );
+      }
     }
   }
 }
 
 /**
- * 取 `index.css` 里 `.glass { … }` 那一段（按行返回，便于判顺序）。
+ * 找出 CSS 里**所有**声明了 `backdrop-filter`（含 `-webkit-` 前缀形）的规则块。
+ *
+ * 返回 `{ selector, line, lines[] }` 数组 —— `line` 是块首的 1-based 行号
+ * （闸的报错要能点过去）。
  *
  * ⚠️ 不能用 `indexOf('backdrop-filter')` 找标准属性 —— `-webkit-backdrop-filter`
  * 里**包含**这个子串 ⇒ ⇒ 会命中错的位置。按行判 `startsWith` 才分得开。
  */
-function glassBlockOf(css) {
-  const start = css.indexOf('.glass');
-  if (start < 0) return [];
-  const open = css.indexOf('{', start);
-  const close = css.indexOf('}', open);
-  if (open < 0 || close < 0) return [];
-  return css.slice(open + 1, close).split('\n');
+function backdropBlocksOf(css) {
+  const blocks = [];
+  let cursor = 0;
+  while (cursor < css.length) {
+    const open = css.indexOf('{', cursor);
+    if (open < 0) break;
+    const close = css.indexOf('}', open);
+    if (close < 0) break;
+    // 选择器 = 上一个 `}`（或文件头）到这个 `{` 之间
+    const prevClose = css.lastIndexOf('}', cursor < open ? cursor : cursor);
+    const selectorStart = prevClose >= 0 ? prevClose + 1 : 0;
+    const selector = css.slice(selectorStart, open).trim();
+    const body = css.slice(open + 1, close);
+    if (/(^|[^-])backdrop-filter\s*:/.test(body) || /-webkit-backdrop-filter\s*:/.test(body)) {
+      const line = css.slice(0, open).split('\n').length;
+      blocks.push({ selector, line, lines: body.split('\n') });
+    }
+    cursor = close + 1;
+  }
+  return blocks;
 }
 
 // ─────────────────────────────────────────────────────────────

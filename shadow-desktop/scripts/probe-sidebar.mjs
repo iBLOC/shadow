@@ -19,6 +19,28 @@ page.on('pageerror', (e) => errors.push(String(e)));
 
 await page.addInitScript(() => {
   localStorage.setItem('shadow_setup_complete', '1');
+  // ⚠️ **明暗预种**（2026-11-28）—— B1 的「明暗只有一个真相源」这一格在
+  // 真浏览器里还没验过：themeStore 是 zustand persist（key=theme-storage），
+  // 预种 `?mode=light` ⇒ 页面起来后 astryx 的 `data-theme` 必须是 light
+  // 且 `.dark` class 不在；`?mode=dark` 反之。两种都跑过 ⇒ 两向都验了。
+  const mode = new URLSearchParams(location.search).get('mode');
+  if (mode === 'light' || mode === 'dark') {
+    localStorage.setItem(
+      'theme-storage',
+      JSON.stringify({
+        state: {
+          theme: mode,
+          appearance: {
+            accentSeed: '#71717A',
+            glassIntensity: 1,
+            surfaceOverride: null,
+            chatBackground: null,
+          },
+        },
+        version: 0,
+      }),
+    );
+  }
 });
 await page.goto(URL, { waitUntil: 'load', timeout: 60000 });
 await page.waitForTimeout(2500);
@@ -74,6 +96,12 @@ const out = await page.evaluate(() => {
     statusDot: dot ? { cls: dot.className.slice(0, 40), h: Math.round(dot.getBoundingClientRect().height) } : null,
     astryxThemeAttr: document.documentElement.getAttribute('data-astryx-theme'),
     themeAttr: document.documentElement.getAttribute('data-theme'),
+    /** 明暗那一格：astryx 的 data-theme 必须与 `.dark` class 同步（一个真相源）。 */
+    modeSync: (() => {
+      const dt = document.documentElement.getAttribute('data-theme');
+      const dark = document.documentElement.classList.contains('dark');
+      return { dataTheme: dt, hasDarkClass: dark, inSync: dt === null ? null : (dt === 'dark') === dark };
+    })(),
   };
 });
 
