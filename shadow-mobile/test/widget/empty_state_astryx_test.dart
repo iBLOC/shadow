@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:shadow_mobile/theme/astryx_bridge.dart';
+import 'package:shadow_mobile/theme/app_tokens.g.dart';
 import 'package:shadow_mobile/widgets/empty_state.dart';
 import 'package:shadow_mobile/widgets/glass_button.dart';
 
@@ -16,7 +17,10 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData.light(),
-        home: ShadowAstryxScope(child: Scaffold(body: child)),
+        home: ShadowAstryxScope(
+          accentSeed: AppTokens.accentSeed,
+          child: Scaffold(body: child),
+        ),
       ),
     );
     await tester.pump();

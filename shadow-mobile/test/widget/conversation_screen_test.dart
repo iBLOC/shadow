@@ -13,6 +13,7 @@ import 'package:shadow_mobile/router/app_router.dart';
 import 'package:shadow_mobile/screens/conversation_screen.dart';
 import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
 import 'package:shadow_mobile/theme/astryx_bridge.dart';
+import 'package:shadow_mobile/theme/app_tokens.g.dart';
 import 'test_helper.dart';
 
 /// 端脑那边回什么。
@@ -60,6 +61,7 @@ Future<void> pumpConversationScreen(
       // 裸起 MaterialApp ⇒ 空列表那条分支一进 EmptyState 就抛
       // 「No AstryxTheme found」⇒ 7 条用例全红（与本文件测的东西无关）。
       child: ShadowAstryxScope(
+        accentSeed: AppTokens.accentSeed,
         child: MaterialApp(
           localizationsDelegates: const [
             AppLocalizations.delegate,
@@ -139,7 +141,10 @@ void main() {
             path: '/conversations',
             // 同上：ShadowAstryxScope 必须在根部（EmptyState 委托 astryx 后的硬前提）。
             builder: (context, state) =>
-                ShadowAstryxScope(child: const ConversationScreen()),
+                ShadowAstryxScope(
+                  accentSeed: AppTokens.accentSeed,
+                  child: const ConversationScreen(),
+                ),
           ),
         ],
       );
@@ -378,6 +383,7 @@ void main() {
       Widget screen() => UncontrolledProviderScope(
         container: container,
         child: ShadowAstryxScope(
+          accentSeed: AppTokens.accentSeed,
           child: MaterialApp(
             localizationsDelegates: const [
               AppLocalizations.delegate,

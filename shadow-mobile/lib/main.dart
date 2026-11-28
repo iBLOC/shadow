@@ -188,7 +188,13 @@ class ShadowApp extends ConsumerWidget {
           // · 挂根部 ⇒ ⇒ 新增页面**天生**就在作用域里。
           // 上游这份包明确支持「inside an existing app」的增量接入 ⇒ ⇒
           // 不换 MaterialApp 的底，Material 存量页面继续能跑。
+          //
+          // ⚠️ **主题色同一个 seed 进两套词汇表**（2026-11-29）：`accentSeed`
+          // 同时喂给 `ShadowAstryxScope`（投影进 astryx 的 `--color-accent`
+          // 等槽位）和下面的 `ShadScheme.of` —— 同一个数值，两套组件词汇表，
+          // 不许「astryx 组件渲染上游灰、邻居渲染用户主题色」。
           child: ShadowAstryxScope(
+            accentSeed: appearance.accentSeed,
             child: ShadTheme(
           data: ShadThemeData(
             colorScheme: ShadScheme.of(
