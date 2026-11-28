@@ -1,5 +1,6 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
+import { Badge as AstryxBadge } from "@astryxdesign/core/Badge"
 
 import { cn } from "@/lib/utils"
 
@@ -36,15 +37,58 @@ export interface BadgeProps
   pulse?: boolean
 }
 
-function Badge({ className, variant, size, dot, pulse, ...props }: BadgeProps) {
-  return (
-    <div className={cn(badgeVariants({ variant }), size === 'sm' && 'text-xs px-2 py-0.5', className)} {...props}>
-      {dot && (
-        <span className={cn("mr-1.5 h-2 w-2 rounded-full bg-current", pulse && 'animate-pulse')} />
-      )}
-      {props.children}
-    </div>
-  )
+/**
+ * 我们 9 个 variant 到 astryx 原生 variant 的映射 —— 只作**语义底座**：
+ * 视觉由 CVA 类全量覆盖（utilities 层强于 astryx-base ⇒ 逐字不变）。
+ * accent 恰好有原生 purple；outline 系落 neutral。
+ */
+const VARIANT_TO_ASTRYX: Record<
+  string,
+  'neutral' | 'info' | 'success' | 'warning' | 'error' | 'purple'
+> = {
+  default: 'neutral',
+  secondary: 'neutral',
+  destructive: 'error',
+  danger: 'error',
+  outline: 'neutral',
+  success: 'success',
+  warning: 'warning',
+  info: 'info',
+  accent: 'purple',
 }
+
+const Badge = React.forwardRef<
+  HTMLDivElement,
+  BadgeProps
+>(({ className, variant, size, dot, pulse, children, ...props }, ref) => {
+  /**
+   * ⚠️ **2026-11-28：本体换成 astryx `Badge`**（D2，用户指令同 Button）。
+   * ① **零视觉变化** —— CVA 类全量带上（utilities 强于 astryx-base）；
+   * ② **dot/pulse 原样** —— 我们的圆点 span 进 `label`（ReactNode）里，
+   *    astryx 的截断包装不改内容；
+   * ③ **标记类 `astryx-badge`** —— 内层 span 与 Button 同族会摞竖
+   *    ⇒ index.css 里 `.astryx-badge > span` 压成横排（同 Button 的修法）。
+   *
+   * ⚠️ astryx 根元素是 **span**（我们从前是 div）—— CVA 全是 inline-flex
+   *    ⇒ 布局语义不变；有判据/调用点按 div 查的话由测试结果兜。
+   */
+  return (
+    <AstryxBadge
+      ref={ref as React.Ref<HTMLSpanElement>}
+      variant={VARIANT_TO_ASTRYX[variant ?? 'default'] ?? 'neutral'}
+      label={
+        <>
+          {dot && (
+            <span className={cn('mr-1.5 h-2 w-2 rounded-full bg-current', pulse && 'animate-pulse')} />
+          )}
+          {children}
+        </>
+      }
+      className={cn('astryx-badge', badgeVariants({ variant }), size === 'sm' && 'text-xs px-2 py-0.5', className)}
+      {...props}
+    />
+  )
+})
+Badge.displayName = "Badge"
 
 export { Badge, badgeVariants }

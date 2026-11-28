@@ -181,6 +181,12 @@
   gap: 8px !important;
   width: max-content !important;
 }
+/* ⚠️ Badge 的内层 label span —— 与 Button 同族摞竖陷阱，同法治。 */
+.astryx-badge > span {
+  display: inline-flex !important;
+  align-items: center !important;
+  width: max-content !important;
+}
 
 /* ⚠️ **root 也要压** —— astryx 自己的 root 类是 display:flex ＋ **wrap**，
    且宽度受它内部 max-width 约束 ⇒ 内容 66px 被塞进 42px ⇒ 竖排。
