@@ -188,6 +188,29 @@
   width: max-content !important;
 }
 
+/* ⚠️ D3 Card 壳 —— astryx Card 的容器规则是无层 ID 级（`:not(#\#)` 族），
+   工具类压不过 ⇒ 逐字钉回原几何（同 Button/Badge 的「无层 + !important」修法）：
+   ① **padding** —— 原 Card 根没有内 padding（padding 住在 Header/Content/Footer），
+      astryx 容器自带内 padding ⇒ 钉回 0；
+   ② **overflow** —— astryx 写 `overflow: clip` ⇒ 卡内下拉/绝对定位子元素被裁 ⇒
+      钉回 visible；调用点显式 `overflow-hidden`（SettingsCard）逐字尊重；
+   ③ **background** —— transparent 变体写 `background-color: transparent` 而无层
+      ⇒ 压过层内的 `.glass` ⇒ 玻璃/实心背景语义被抹（「规则在」≠「规则生效」
+      —— 同 backdrop-filter 去重那一刀的教训）⇒ 我们的背景用同一武器。 */
+.astryx-card {
+  padding: 0 !important;
+  overflow: visible !important;
+}
+.astryx-card.overflow-hidden {
+  overflow: hidden !important;
+}
+.astryx-card.glass {
+  background: var(--glass-surface) !important;
+}
+.astryx-card.bg-card {
+  background-color: var(--color-background-card) !important;
+}
+
 /* ⚠️ **root 也要压** —— astryx 自己的 root 类是 display:flex ＋ **wrap**，
    且宽度受它内部 max-width 约束 ⇒ 内容 66px 被塞进 42px ⇒ 竖排。
    无层＋后注入 ⇒ 必须 !important。w-full 调用点排除（它们要真的占满）。 */

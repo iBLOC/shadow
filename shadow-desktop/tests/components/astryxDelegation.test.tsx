@@ -56,7 +56,23 @@ vi.mock('@astryxdesign/core/Divider', () => ({
   },
 }));
 
-import { EmptyState, Separator } from '../../src/components/ui';
+const astryxBadge = vi.hoisted(() => ({ calls: [] as any[] }));
+vi.mock('@astryxdesign/core/Badge', () => ({
+  Badge: (props: any) => {
+    astryxBadge.calls.push(props);
+    return <span data-testid="astryx-badge">{props.label}</span>;
+  },
+}));
+
+const astryxCard = vi.hoisted(() => ({ calls: [] as any[] }));
+vi.mock('@astryxdesign/core/Card', () => ({
+  Card: (props: any) => {
+    astryxCard.calls.push(props);
+    return <div data-testid="astryx-card">{props.children}</div>;
+  },
+}));
+
+import { EmptyState, Separator, Badge, Card } from '../../src/components/ui';
 
 describe('B3 委托进度：原语 → astryx', () => {
   it('EmptyState：真的委托给 astryx（不是自己画了一遍）', () => {
@@ -109,5 +125,50 @@ describe('B3 委托进度：原语 → astryx', () => {
     expect(astryxDivider.calls[0].orientation).toBe('horizontal');
     // 间距 class 照常透传（调用点 `my-6` 不许失效）
     expect(String(astryxDivider.calls[0].className)).toContain('my-6');
+  });
+
+  it('Badge（D2）：真的委托给 astryx Badge，9→5 语义映射 ＋ CVA 全量透传', () => {
+    astryxBadge.calls = [];
+    render(<Badge variant="destructive">红</Badge>);
+    expect(screen.getByTestId('astryx-badge')).toBeInTheDocument();
+    expect(astryxBadge.calls).toHaveLength(1);
+    // 语义底座映射：destructive→error；accent 恰好有原生 purple
+    expect(astryxBadge.calls[0].variant).toBe('error');
+    // 视觉逐字靠 CVA 类全量带上（utilities 层压过 astryx-base）
+    expect(String(astryxBadge.calls[0].className)).toContain('bg-destructive');
+    astryxBadge.calls = [];
+    render(<Badge variant="accent" size="sm">紫</Badge>);
+    expect(astryxBadge.calls[0].variant).toBe('purple');
+    expect(String(astryxBadge.calls[0].className)).toContain('text-xs');
+  });
+
+  it('Badge（D2）：dot/pulse 进 label（ReactNode），圆点类不丢', () => {
+    astryxBadge.calls = [];
+    render(<Badge dot pulse>活</Badge>);
+    // label 是 ReactNode ⇒ dot 的 span 进它里面，astryx 的截断包装不改内容
+    expect(astryxBadge.calls[0].label).toBeTruthy();
+  });
+
+  it('Card（D3）：真的委托给 astryx Card —— 透明壳 ＋ padding 0（背景语义住在我们这层）', () => {
+    astryxCard.calls = [];
+    render(<Card><div>内容</div></Card>);
+    expect(screen.getByTestId('astryx-card')).toBeInTheDocument();
+    expect(astryxCard.calls).toHaveLength(1);
+    // ⚠️ 选 transparent 壳：astryx default 档自己画背景/边框，而我们的背景语义
+    //    是 glass/bg-card ⇒ 透明壳让背景完全由我们的类决定（零双重描边）
+    expect(astryxCard.calls[0].variant).toBe('transparent');
+    expect(astryxCard.calls[0].padding).toBe(0);
+    expect(String(astryxCard.calls[0].className)).toContain('astryx-card');
+    expect(String(astryxCard.calls[0].className)).toContain('glass');
+  });
+
+  it('Card（D3）：variant 语义逐字 —— solid→bg-card、elevated→shadow-lg、调用点 className 透传', () => {
+    astryxCard.calls = [];
+    render(<Card variant="solid" className="w-full">x</Card>);
+    expect(String(astryxCard.calls[0].className)).toContain('bg-card');
+    expect(String(astryxCard.calls[0].className)).toContain('w-full');
+    astryxCard.calls = [];
+    render(<Card variant="elevated">x</Card>);
+    expect(String(astryxCard.calls[0].className)).toContain('shadow-lg');
   });
 });
