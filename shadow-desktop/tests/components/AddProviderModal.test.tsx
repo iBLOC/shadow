@@ -75,7 +75,8 @@ describe('AddProviderModal', () => {
         onClose={() => {}}
       />
     );
-    const addButton = screen.getByText('common.add');
+    // ⚠️ astryx Button 把 children 包进 span ⇒ 按 role 取按钮（不伸进内部）
+    const addButton = screen.getByRole('button', { name: 'common.add' });
     expect(addButton).toBeDisabled();
   });
 

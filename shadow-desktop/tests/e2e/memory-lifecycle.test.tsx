@@ -310,7 +310,9 @@ describe('Memory Lifecycle E2E', () => {
         createMockStore({ isLoading: true })
       );
       renderPage();
-      const searchBtn = screen.getByText(/common\.loading/i);
+      // ⚠️ astryx Button 把 children 包进 span ⇒ 按**语义**取按钮（role），
+      //    不伸进组件内部（内部形状不是判据的锚点）。
+      const searchBtn = screen.getByRole('button', { name: /common\.loading/i });
       expect(searchBtn).toBeDisabled();
     });
   });

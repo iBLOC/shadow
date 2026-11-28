@@ -83,6 +83,26 @@ function applyAppearance(appearance: Appearance) {
     `rgb(${r} ${g} ${b} / ${dark ? 0.08 : 0.07})`,
   );
 
+  // ⚠️ **astryx 的主题色跟着用户走**（2026-11-28）—— astryx 组件读的是
+  // **它自己的** token（`--color-accent`），不是我们的 `--primary`。
+  // 不接这一格 ⇒ 用户换了主题色，astryx 组件（EmptyState 的按钮等）仍停在
+  // 上游黑白反色 ⇒ 「主题功能正常使用」被打破。
+  // light-dark(亮色值, 暗色值)：与 astryx 上游同构（亮色下近影、暗色下近光），
+  // 两个值都来自我们的 deriveAccentTones ⇒ 同一个 seed 两端同色调。
+  root.style.setProperty(
+    '--color-accent',
+    `light-dark(${tones.lightTone}, ${tones.darkTone})`,
+  );
+  root.style.setProperty(
+    '--color-on-accent',
+    `light-dark(${tones.lightToneFg}, ${tones.darkToneFg})`,
+  );
+  // hover/pressed 用的 muted 档（astryx 的 accent-muted 语义）
+  root.style.setProperty(
+    '--color-accent-muted',
+    `light-dark(color-mix(in srgb, ${tones.lightTone} 80%, white), color-mix(in srgb, ${tones.darkTone} 80%, black))`,
+  );
+
   // 玻璃强度：alpha 往 1 走就是「关掉玻璃」（落回实心表面）。
   const base = dark ? glassSurfaceAlpha.dark : glassSurfaceAlpha.light;
   const k = Math.min(1, Math.max(0, appearance.glassIntensity));

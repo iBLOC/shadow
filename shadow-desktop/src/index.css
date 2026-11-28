@@ -112,6 +112,9 @@
     backdrop-filter: blur(var(--shadow-glass-blur)) saturate(var(--shadow-glass-saturation));
   }
 
+  /* ⚠️ astryx Button 内容 span 的修正**已搬出 @layer**（见文件尾）——
+     StyleX 的原子类是无层的 ⇒ 层内规则按 origin 输给它 ⇒ 必须无层且更晚。 */
+
   /* ------------------------------------------------------------
    * 光源层
    *
@@ -146,4 +149,47 @@
   .dark .shadow-mark [data-part='back'] {
     fill: var(--logo-ink);
   }
+}
+
+/* ============================================================
+ * astryx Button 内容 span 修正（2026-11-28，D1 wrapper）
+ * ⚠️ **必须无层、必须在文件尾** —— StyleX 的原子类（span 上的
+ *    x78zum5 等注入类）**无层** ⇒ 任何 @layer 内的规则都输给它
+ *    （unlayered > layered 是 origin 规则，与先后无关）；
+ *    同为无层时才比源码顺序 ⇒ 放文件尾保证「更晚」。
+ *
+ * 症状（真渲染逮到）：astryx 把 children 包进一个吃满宽度的
+ * span ⇒ 我们 CVA 的 px-4 之后内容被挤窄（98px→74px）⇒
+ * 「新对话」icon＋文本钮竖排、文字换行。
+ * 修法：内容 span 钉成 inline-flex ＋ max-content ⇒
+ * 宽度回到内容驱动（与迁移前逐字一致）。
+ * 第二个 span 是他们的点击覆盖层，不动。
+ * ============================================================ */
+.astryx-button > span:first-of-type {
+  display: inline-flex !important;
+  align-items: center !important;
+  width: max-content !important;
+  flex-grow: 0 !important;
+  flex-shrink: 0 !important;
+}
+/* ⚠️ **内层内容 span** —— 真凶（2026-11-28 真渲染逮到）：外层之下还有一个
+   xb3r6kr 内层把 svg 与文字摞成竖排。同样无层后注入 ⇒ !important。 */
+.astryx-button > span:first-of-type > span {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  width: max-content !important;
+}
+
+/* ⚠️ **root 也要压** —— astryx 自己的 root 类是 display:flex ＋ **wrap**，
+   且宽度受它内部 max-width 约束 ⇒ 内容 66px 被塞进 42px ⇒ 竖排。
+   无层＋后注入 ⇒ 必须 !important。w-full 调用点排除（它们要真的占满）。 */
+.astryx-button {
+  display: inline-flex !important;
+  width: max-content !important;
+  flex-wrap: nowrap !important;
+}
+.astryx-button.w-full {
+  width: 100% !important;
 }
