@@ -32,7 +32,7 @@ void main() {
       overrides: [
         providersNotifierProvider.overrideWith((ref) => notifier),
       ],
-      child: MaterialApp(
+      child: MaterialApp(builder: astryxRootBuilder,
         localizationsDelegates: const [
           AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,
@@ -51,7 +51,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -72,7 +72,7 @@ void main() {
       await pumpWidgetForTest(
         tester,
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -92,7 +92,7 @@ void main() {
       await pumpWidgetForTest(
         tester,
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -112,7 +112,7 @@ void main() {
       await pumpWidgetForTest(
         tester,
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,

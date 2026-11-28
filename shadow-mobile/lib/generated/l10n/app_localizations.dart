@@ -1735,6 +1735,12 @@ abstract class AppLocalizations {
   /// **'No matching logs'**
   String get logsNoMatch;
 
+  /// No description provided for @logsAutoScroll.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-scroll'**
+  String get logsAutoScroll;
+
   /// No description provided for @logsCopied.
   ///
   /// In en, this message translates to:

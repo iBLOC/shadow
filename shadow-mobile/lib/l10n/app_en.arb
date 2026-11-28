@@ -397,6 +397,7 @@
   "logsClear": "Clear",
   "logsEmpty": "No logs yet",
   "logsNoMatch": "No matching logs",
+  "logsAutoScroll": "Auto-scroll",
   "logsCopied": "Copied to clipboard",
   "mcpTitle": "MCP Servers",
   "mcpAddServer": "Add server",

@@ -166,7 +166,7 @@ void main() {
         appSettingsRepositoryProvider.overrideWithValue(fakeSettings!),
         telencephalonClientProvider.overrideWithValue(fakeClient!),
       ],
-      child: const MaterialApp(
+      child: const MaterialApp(builder: astryxRootBuilder,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: Locale('en'),

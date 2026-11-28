@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../generated/l10n/app_localizations.dart';
+import 'astryx_controls.dart';
 import '../../providers/chat_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/chat_background_service.dart';
@@ -173,8 +174,9 @@ class AppearanceSectionBody extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: AppTokens.spaceSm),
-              ShadSlider(
-                initialValue: appearance.glassIntensity,
+              SettingSlider(
+                label: l10n.settingsGlassIntensity,
+                value: appearance.glassIntensity,
                 onChanged: (v) => notifier.setGlassIntensity(v, persist: false),
                 onChangeEnd: (_) => notifier.persistGlassIntensity(),
               ),

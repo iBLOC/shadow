@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:astryx_ui/astryx_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,8 @@ import 'package:shadow_mobile/providers/service_provider.dart';
 import 'package:shadow_mobile/providers/theme_provider.dart';
 import 'package:shadow_mobile/services/app_config_service.dart';
 import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/theme/astryx_bridge.dart';
+import 'package:shadow_mobile/theme/astryx_scheme.dart';
 import 'package:shadow_mobile/theme/app_tokens.g.dart';
 import 'package:shadow_mobile/theme/shad_scheme.g.dart';
 import 'package:shadow_mobile/tts_engine.dart';
@@ -139,6 +142,12 @@ Future<void> completePendingMicrotasks(WidgetTester tester) async {
 ///
 /// 用的是生产同一套 `ShadScheme.of(...)` 投影 —— 测试与真机看到的是
 /// 同一份色板。
+///
+/// ⚠️ 2026-11-29 M1：根部**同时**挂 astryx 主题（与产品根部的
+/// `ShadowAstryxScope` 同一句口径：同一个 seed、两套词汇表）。
+/// 不挂 ⇒ ⇒ 任何嵌了 astryx 组件（如日志面板的 `SettingSwitch`）的
+/// 测试树报「No AstryxTheme found in the widget tree」——
+/// 测试环境必须镜像产品根部，否则「测到了」与「产品里能跑」两格。
 Widget withShadTheme(Widget child, {Brightness brightness = Brightness.light}) {
   return ShadTheme(
     data: ShadThemeData(
@@ -148,7 +157,29 @@ Widget withShadTheme(Widget child, {Brightness brightness = Brightness.light}) {
       ),
       brightness: brightness,
     ),
-    child: child,
+    // mode 用本函数的 brightness —— 它已经喂给 ShadThemeData，
+    // 两套词汇表取同一个值，不许「shad 渲染暗、astryx 渲染亮」。
+    child: AstryxThemeProvider(
+      theme: shadowAstryxTheme(accentSeed: AppTokens.accentSeed),
+      mode: brightness == Brightness.dark
+          ? AstryxColorMode.dark
+          : AstryxColorMode.light,
+      child: child,
+    ),
+  );
+}
+
+/// `MaterialApp` 的 `builder:` —— **镜像产品根部**（main.dart 把
+/// `ShadowAstryxScope` 挂在 App 根，页面级挂忘一处就是「那一页没有主题」）。
+///
+/// 任何测试树嵌了委托到 astryx 的组件（`EmptyState` → `AstryxEmptyState`、
+/// 设置页的 `SettingSwitch`…）都要走这一句 ⇒ ⇒ 否则组件抛
+/// 「No AstryxTheme found in the widget tree」。
+/// 挂在 `builder:` 而不是某个页面里：与产品同一格，新增页面天生在作用域里。
+Widget astryxRootBuilder(BuildContext context, Widget? child) {
+  return ShadowAstryxScope(
+    accentSeed: AppTokens.accentSeed,
+    child: child ?? const SizedBox.shrink(),
   );
 }
 

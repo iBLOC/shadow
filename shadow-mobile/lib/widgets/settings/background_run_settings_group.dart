@@ -7,6 +7,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../../generated/l10n/app_localizations.dart';
 import '../../services/background/background_run_provider.dart';
 import '../../theme/app_tokens.g.dart';
+import 'astryx_controls.dart';
 import 'settings_row.dart';
 
 /// 后台常驻设置 —— 客户端要求「支持后台运行」：前台服务保活的开关、
@@ -36,7 +37,8 @@ class _BackgroundRunSettingsGroupState
           title: l10n.backgroundKeepAlive,
           icon: Icons.all_inclusive,
           subtitle: l10n.backgroundKeepAliveHint,
-          trailing: ShadSwitch(
+          trailing: SettingSwitch(
+            label: l10n.backgroundKeepAlive,
             value: state.enabled,
             onChanged: (value) => notifier.setEnabled(value),
           ),

@@ -15,7 +15,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -36,7 +36,7 @@ void main() {
       await pumpWidgetForTest(
         tester,
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -56,7 +56,7 @@ void main() {
       await pumpWidgetForTest(
         tester,
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -76,7 +76,7 @@ void main() {
       await pumpWidgetForTest(
         tester,
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -96,7 +96,7 @@ void main() {
       await pumpWidgetForTest(
         tester,
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -125,7 +125,7 @@ void main() {
   /// （不含 hippocampus）⇒ `/hippocampus/api/search` 404 ⇒ 以前画成
   /// 「暂无记忆」⇒ ⇒ **把「这台设备没有记忆面」说成「你还没存过东西」**。
   group('三态：空 / 读不到 / 有值 必须长得不一样', () {
-    Widget app() => MaterialApp(
+    Widget app() => MaterialApp(builder: astryxRootBuilder,
       localizationsDelegates: const [
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
@@ -183,7 +183,7 @@ void main() {
   /// ⇒ ⇒ 这一格钉三件事：按钮**在**、**不可逆所以先确认**、确认后**真的
   /// 打了 DELETE**（不是只画个按钮）。
   group('删除入口（桌面上早就有，手机上补上）', () {
-    Widget app() => MaterialApp(
+    Widget app() => MaterialApp(builder: astryxRootBuilder,
       localizationsDelegates: const [
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,

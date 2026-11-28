@@ -12,6 +12,7 @@ import '../theme/app_tokens.g.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/log_panel_section.dart';
+import '../widgets/settings/astryx_controls.dart';
 import '../widgets/settings/appearance_section.dart';
 import '../widgets/settings/background_run_settings_group.dart';
 import '../widgets/settings/capability_grants_section.dart';
@@ -667,7 +668,8 @@ class _AccessibilityRowState extends State<AccessibilityRow>
       title: l10n.accessibilityControl,
       subtitle: _isEnabled ? l10n.accessibilityOn : l10n.accessibilityOff,
       icon: Icons.accessibility,
-      trailing: ShadSwitch(
+      trailing: SettingSwitch(
+        label: l10n.accessibilityControl,
         value: _isEnabled,
         onChanged: (value) async {
           if (value) {

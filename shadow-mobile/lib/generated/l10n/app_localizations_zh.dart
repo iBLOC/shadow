@@ -878,6 +878,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get logsNoMatch => '无匹配日志';
 
   @override
+  String get logsAutoScroll => '自动滚动';
+
+  @override
   String get logsCopied => '已复制到剪贴板';
 
   @override

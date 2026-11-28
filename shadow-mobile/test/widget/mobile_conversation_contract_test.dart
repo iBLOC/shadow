@@ -168,7 +168,7 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -608,7 +608,7 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: MaterialApp.router(
+          child: MaterialApp.router(builder: astryxRootBuilder,
             routerConfig: appRouter,
             localizationsDelegates: const [
               AppLocalizations.delegate,
@@ -622,7 +622,18 @@ void main() {
       );
       await tester.pump();
 
-      appRouter.go(AppRoutes.chat, extra: {'sessionId': 'conv-a'});
+      // ⚠️ **摘「等大脑就绪」门**（既有 harness 口径，同
+      // conversation_screen_test.dart）—— 渲染 ChatScreen 时 a2ui 链会给
+      // 真 client 装「等大脑就绪」门；假端脑**永远不会**「起来」⇒ 门长开
+      // ⇒ 路由级 `switchTo` 挂在 `_u()` 的 await 上 ⇒ 请求连假运输层都到不了。
+      container.read(telencephalonClientProvider).setReadinessGate(null);
+
+      // ⚠️ 产品里「从会话列表点开一条历史会话」走的是
+      // `context.push(AppRoutes.chat, extra: {sessionId})`（conversation_screen.dart）
+      // ⇒ 判据照抄**产品真实导航**：`go` 到**当前已所在的** `/chat` 会被
+      // go_router 判为无操作 ⇒ pageBuilder 不跑 ⇒ 切换压根不发生 ⇒
+      // 「测的是我们以为的导航，不是产品那条导航」⇒ 失败长得像成功。
+      appRouter.push(AppRoutes.chat, extra: {'sessionId': 'conv-a'});
       await tester.pump();
       await tester.pump();
 

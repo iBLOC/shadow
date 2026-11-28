@@ -901,6 +901,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get logsNoMatch => 'No matching logs';
 
   @override
+  String get logsAutoScroll => 'Auto-scroll';
+
+  @override
   String get logsCopied => 'Copied to clipboard';
 
   @override

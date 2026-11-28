@@ -10,6 +10,7 @@ import '../providers/log_provider.dart';
 import '../services/log_service.dart';
 import '../theme/app_tokens.g.dart';
 import 'glass_card.dart';
+import 'settings/astryx_controls.dart';
 
 /// 日志面板 —— shadcn 版。
 ///
@@ -157,7 +158,8 @@ class _LogPanelSectionState extends ConsumerState<LogPanelSection> {
                   },
                 ),
                 // 自动滚动
-                ShadSwitch(
+                SettingSwitch(
+                  label: l10n.logsAutoScroll,
                   value: logState.autoScroll,
                   onChanged: (value) {
                     ref.read(logServiceProvider.notifier).setAutoScroll(value);

@@ -12,6 +12,7 @@ import 'package:shadow_mobile/screens/mcp_screen.dart';
 import 'package:shadow_mobile/screens/skills_screen.dart';
 import 'package:shadow_mobile/screens/memory_screen.dart';
 import 'package:shadow_mobile/screens/conversation_screen.dart';
+import 'widget/test_helper.dart';
 
 void main() {
   setUpAll(() {
@@ -22,7 +23,7 @@ void main() {
     testWidgets('ChatScreen renders correctly', (WidgetTester tester) async {
       await tester.pumpWidget(
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -47,7 +48,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -68,7 +69,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -87,7 +88,7 @@ void main() {
     testWidgets('AgentsScreen renders correctly', (WidgetTester tester) async {
       await tester.pumpWidget(
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -106,7 +107,7 @@ void main() {
     testWidgets('MCPScreen renders correctly', (WidgetTester tester) async {
       await tester.pumpWidget(
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -125,7 +126,7 @@ void main() {
     testWidgets('SkillsScreen renders correctly', (WidgetTester tester) async {
       await tester.pumpWidget(
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -144,7 +145,7 @@ void main() {
     testWidgets('MemoryScreen renders correctly', (WidgetTester tester) async {
       await tester.pumpWidget(
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -165,7 +166,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,

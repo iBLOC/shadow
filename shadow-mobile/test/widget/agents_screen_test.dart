@@ -69,7 +69,7 @@ void main() {
     ) async {
       await tester.pumpWidget(
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -90,7 +90,7 @@ void main() {
       await pumpWidgetForTest(
         tester,
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -110,7 +110,7 @@ void main() {
       await pumpWidgetForTest(
         tester,
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -132,7 +132,7 @@ void main() {
       await pumpWidgetForTest(
         tester,
         ProviderScope(
-          child: MaterialApp(
+          child: MaterialApp(builder: astryxRootBuilder,
             localizationsDelegates: const [
               AppLocalizations.delegate,
               GlobalMaterialLocalizations.delegate,
@@ -203,7 +203,7 @@ void main() {
           // 端脑 client 换假的 —— 叶区登记表与下发路由不真发 HTTP。
           telencephalonClientProvider.overrideWithValue(_FakeAgentClient()),
         ],
-        child: MaterialApp(
+        child: MaterialApp(builder: astryxRootBuilder,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('en'),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../generated/l10n/app_localizations.dart';
+import 'astryx_controls.dart';
 import '../../theme/app_tokens.g.dart';
 
 /// 「#RGB / #RRGGBB / #RRGGBBAA（取前 6 位）」→ [Color]；认不得返回 null。
@@ -187,8 +188,9 @@ class _LabeledSlider extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: ShadSlider(
-            initialValue: value.clamp(min, max),
+          child: SettingSlider(
+            label: label,
+            value: value.clamp(min, max),
             min: min,
             max: max,
             divisions: divisions,

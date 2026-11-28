@@ -375,6 +375,7 @@
   "logsClear": "清除",
   "logsEmpty": "暂无日志",
   "logsNoMatch": "无匹配日志",
+  "logsAutoScroll": "自动滚动",
   "logsCopied": "已复制到剪贴板",
   "mcpTitle": "MCP 服务管理",
   "mcpAddServer": "添加服务器",

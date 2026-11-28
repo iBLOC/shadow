@@ -126,7 +126,7 @@ void main() {
         // 端脑 client 换假的 —— 叶区登记表、槽位表与下发都不真发 HTTP。
         telencephalonClientProvider.overrideWithValue(fakeClient!),
       ],
-      child: const MaterialApp(
+      child: const MaterialApp(builder: astryxRootBuilder,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: Locale('en'),

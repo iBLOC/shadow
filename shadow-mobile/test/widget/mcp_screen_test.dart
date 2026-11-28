@@ -98,7 +98,7 @@ void main() {
 
   Widget buildScreen() => ProviderScope(
     overrides: [telencephalonClientProvider.overrideWithValue(client)],
-    child: MaterialApp(
+    child: MaterialApp(builder: astryxRootBuilder,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: const Locale('en'),
