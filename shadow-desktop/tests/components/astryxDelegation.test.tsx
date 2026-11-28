@@ -72,7 +72,7 @@ vi.mock('@astryxdesign/core/Card', () => ({
   },
 }));
 
-import { EmptyState, Separator, Badge, Card } from '../../src/components/ui';
+import { EmptyState, Separator, Badge, Card, StatusBadge, PriorityBadge } from '../../src/components/ui';
 
 describe('B3 委托进度：原语 → astryx', () => {
   it('EmptyState：真的委托给 astryx（不是自己画了一遍）', () => {
@@ -170,5 +170,18 @@ describe('B3 委托进度：原语 → astryx', () => {
     astryxCard.calls = [];
     render(<Card variant="elevated">x</Card>);
     expect(String(astryxCard.calls[0].className)).toContain('shadow-lg');
+  });
+
+  it('StatusBadge/PriorityBadge（D4 边界）：没有自己的本体 —— 已经骑在委托后的 Badge 上', () => {
+    astryxBadge.calls = [];
+    render(<StatusBadge status="connecting" size="sm" />);
+    expect(astryxBadge.calls).toHaveLength(1);
+    // 语义映射链：connecting→warning（astryx warning 档）＋ size sm 的 CVA 类照旧
+    expect(astryxBadge.calls[0].variant).toBe('warning');
+    expect(String(astryxBadge.calls[0].className)).toContain('text-xs');
+    astryxBadge.calls = [];
+    render(<PriorityBadge priority="urgent" />);
+    // urgent→destructive→astryx error —— Badge 的 9→5 映射对这两族同样成立
+    expect(astryxBadge.calls[0].variant).toBe('error');
   });
 });

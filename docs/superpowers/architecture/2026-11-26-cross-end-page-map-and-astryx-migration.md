@@ -240,28 +240,38 @@ const re = /<Route\s+path="([^"]+)"/g;   // 扁平取字符串，不做父子拼
 | **B4 对话页** | `ConversationPage` 用 `ChatLayout`/`ChatComposer`/`ChatMessage`/`ChatMessageBubble`/`ChatToolCalls` 重写外壳（**内部逻辑不动**） | 既有对话判据 ＋ 真机截图 | 中高（对话是主干，回归面最大） |
 | **B5 清债** | 中性色阶归零（**已做**）＋ hex **按文件登记棘轮**（已做）＋ 死代码（`LocalEnginePanel`/`HfTokenSettings` 零挂载、移动端 `status_indicator`/`loading_shimmer` 零调用） | 新闸 `tests/styles/designTokens.test.ts`（5 格） | 低（但工作量大） |
 
-### 4.3.1 B3 的三分类（2026-11-27 实测，**这就是 B3 的边界**）
+### 4.3.1 B3 的三分类（2026-11-27 实测；**2026-11-29 订正：三格已被「保 API 委托」破掉**）
 
 **先把「25 个原语」按真实调用量与可替换性分开** —— 不分就一定会写出「换了 3 个却说换完了」或者「为了换完而破坏语义」两种假话。
 
-#### ✅ 能换（保 API 委托，调用点零改动）
+⚠️ **第一版判据的错误**：它把「换」理解为**直接替换**（调用点改写成 astryx 的 API）。
+D1–D3 证明还有第二种路径：**保 API 委托** —— wrapper 收下我们原有的 props，
+本体换 astryx，视觉逐字钉回（astryx 的 StyleX 原子类是无层 ID 级 specificity，
+工具类压不过 ⇒ 无层＋`!important` 几何钉 —— 同「规则在 ≠ 规则生效」那一族）。
+于是 `Button`/`Badge`/`Card` 不是「不能换」，是「**不能照字面换，可以委托换**」。
 
-| 原语 | 调用点 | 已做 |
+#### ✅ 能换（保 API 委托，调用点零改动）——**已做 5 格**
+
+| 原语 | 调用点 | 已做 ＋ 真渲染读数 |
 |---|---|---|
 | `EmptyState`（桌面） | 6 | ✓ 委托 astryx `EmptyState`＋`Button` |
-| `EmptyState`（移动） | 8 | ✓ 委托 `AstryxEmptyState` |
+| `EmptyState`（移动） | 8 | ✓ 委托 `AstryxEmptyState`（真机 MIX4 两向明暗验过） |
 | `Separator`（桌面） | 5 | ✓ 委托 astryx `Divider` |
+| `Button`（桌面，**D1**） | **129+** | ✓ CVA 全量透传 ＋ 内层 span 压平（`.astryx-button` 无层钉）；真渲染 98×40 逐字 |
+| `Badge`（桌面，**D2**） | **82** | ✓ 9→5 语义映射（destructive→error、accent→purple…）＋ CVA 全量覆盖；真渲染明暗两向几何逐字；**StatusBadge／PriorityBadge 骑在它上**（委托判据已钉） |
+| `Card`（桌面，**D3**） | 45 | ✓ 根换 astryx `Card`（**transparent 壳**＋padding 0：背景语义完全住在我们这层）＋ 无层钉 padding/overflow；组合族（Header/Title/…）照旧；真渲染 light＋dark 逐字段＝baseline（radius 16／border 1px／glass bg／backdrop blur(20px) saturate(1.4)／overflow visible／padding 0） |
 
 #### ⛔ **不能换**（不是难，是换了会丢语义／让闸红）
 
 | 原语 | 调用点 | 为什么不能换 |
 |---|---|---|
-| `Button`（桌面） | **129+** | astryx `Button` **强制 `label: string`**，我们用 children；且 icon＋text 混排、`asChild`、variant 族都对不上 ⇒ 换 = 改 129 个调用点 + 破坏全部 class 断言 |
-| `Badge`（桌面） | **82** | astryx 只有 `error/info/neutral/success/warning` **五个** variant，我们有 9 个（含 `outline`／`accent`／`secondary`）⇒ 映射会**丢三个变体的语义**（`outline` 是描边、`accent` 是类别色）⇒ 比不换更糟 |
-| `Card`（桌面） | 45 | 我们是 `Card`/`CardHeader`/`CardTitle`/`CardContent`/`CardFooter` **一族**，astryx 只有单卡 ⇒ 换 = 拆掉组合 API |
 | `Loading`（桌面） | 5 | 判据钉着 `svg` ＋ `animate-spin`；astryx `Spinner` 渲染 `span` ⇒ ⇒ **这是正当的视觉契约，不是过期断言** |
 | **`GlassCard`（移动）** | **21** | 它是**半影层（玻璃）的唯一载体**（模糊＋玻璃强度可调＋辉光信号）；astryx `Card` 是**实心卡**、没有模糊 ⇒ ⇒ 换掉会**直接让跨端闸红**（`check-agent-surface.mjs` 有一条「移动端 GlassCard 缺少 `BackdropFilter`（半影层）」）⇒ ⇒ 这条闸本身就是「玻璃语义必须两端对等」的守卫 |
 | `GlassAppBar`／`GlassButton`（移动） | 5／4 | 同属玻璃家族，同上 |
+| `Select`／`Dialog`／`AlertDialog`／`Tabs`（桌面） | 3／8／1／2 | 本体是 **Radix**（portal／焦点管理／键盘语义）；astryx 的 `Selector`/`Dialog` 是另一套 DOM＋行为契约，我们的判据钉着 Radix 的 DOM 形状 ⇒ 换 =  redesign，不是委托 |
+| `Input`／`Textarea`（桌面） | 22／4 | astryx 的 Field 家族（`TextInput`/`TextArea`）**label 是 always-rendered 的语义位**，而我们的 `Input` 是自定义复合体（optional label＋icon 定位＋error＋hint）⇒ 委托会引入 wrapper DOM ⇒ 布局回归面 22 个文件 ⇒ **要换需专门一刀**（先定 label 语义映射），不是顺手委托 |
+| `Progress`（桌面） | 3 | astryx `ProgressBar` **强制 `label: string`**（a11y 契约），我们没有 label 概念 ⇒ 硬塞 label ＝ 假语义 |
+| `Label`／`Modal`／`Alert`（桌面） | 11／5／2 | astryx 没有对应原语（无 standalone `Label`；`Modal` 语义住在 Dialog/BottomSheet/Drawer，与我们的自有 overlay 不同族；无 `Alert`）⇒ **没有可委托的本体** |
 
 #### 🗑️ 零调用（是 **B5 的死代码债**，不该在 B3 里花时间）
 
