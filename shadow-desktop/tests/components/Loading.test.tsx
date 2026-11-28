@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { Loading, Skeleton } from '../../src/components/ui';
+import { Loading } from '../../src/components/ui';
 
 describe('Loading', () => {
   it('renders loading spinner', () => {
@@ -39,33 +39,6 @@ describe('Loading', () => {
   });
 });
 
-describe('Skeleton', () => {
-  it('renders skeleton placeholder', () => {
-    const { container } = render(<Skeleton />);
-    expect(container.firstChild).toHaveClass('animate-pulse');
-  });
+// ⚠️ 2026-11-28：`Skeleton` 原语已删（产品零调用 ⇒ 清理 shadcn 死件）——
+// 将来要骨架屏时用 astryx 的 `Skeleton`（B3 三分类表）。
 
-  it('renders with custom width', () => {
-    const { container } = render(<Skeleton style={{ width: 100 }} />);
-    const skeleton = container.firstChild as HTMLElement;
-    expect(skeleton.style.width).toBe('100px');
-  });
-
-  it('renders with custom height', () => {
-    const { container } = render(<Skeleton style={{ height: 50 }} />);
-    const skeleton = container.firstChild as HTMLElement;
-    expect(skeleton.style.height).toBe('50px');
-  });
-
-  it('renders with custom border radius', () => {
-    const { container } = render(<Skeleton style={{ borderRadius: '12px' }} />);
-    const skeleton = container.firstChild as HTMLElement;
-    expect(skeleton.style.borderRadius).toBe('12px');
-  });
-
-  it('renders full border radius', () => {
-    const { container } = render(<Skeleton style={{ borderRadius: '9999px' }} />);
-    const skeleton = container.firstChild as HTMLElement;
-    expect(skeleton.style.borderRadius).toBe('9999px');
-  });
-});
