@@ -5624,7 +5624,7 @@ abstract class AppLocalizations {
   /// No description provided for @capabilitySectionLobes.
   ///
   /// In en, this message translates to:
-  /// **'Lobes & memory'**
+  /// **'Lobes'**
   String get capabilitySectionLobes;
 
   /// No description provided for @capabilityCardGlobalDefaults.
@@ -5915,23 +5915,11 @@ abstract class AppLocalizations {
   /// **'{count} online'**
   String hubCountOnline(int count);
 
-  /// No description provided for @hubCountDocs.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} docs'**
-  String hubCountDocs(int count);
-
   /// No description provided for @hubModelsLocal.
   ///
   /// In en, this message translates to:
   /// **'Local models'**
   String get hubModelsLocal;
-
-  /// No description provided for @hubOntologySubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Template packages · ontology'**
-  String get hubOntologySubtitle;
 }
 
 class _AppLocalizationsDelegate

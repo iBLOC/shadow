@@ -1724,7 +1724,7 @@
   "capabilityTabSystem": "System",
   "capabilitySectionDefaults": "Default models",
   "capabilitySectionResources": "Models & resources",
-  "capabilitySectionLobes": "Lobes & memory",
+  "capabilitySectionLobes": "Lobes",
   "capabilityCardGlobalDefaults": "Global default models",
   "capabilityCardAgentDefaults": "Per-agent default models",
   "capabilityCardDefaultsDesc": "Configured on the Agents page",
@@ -1807,14 +1807,5 @@
       }
     }
   },
-  "hubCountDocs": "{count} docs",
-  "@hubCountDocs": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "hubModelsLocal": "Local models",
-  "hubOntologySubtitle": "Template packages · ontology"
+  "hubModelsLocal": "Local models"
 }

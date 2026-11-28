@@ -205,7 +205,9 @@ void main() {
       );
       expect(state.agentError, isNull);
       expect(state.mcpError, isNull);
-      expect(state.memoryError, isNull);
+      // ⚠️ memoryError 那一格已摘（2026-11-28）——「记忆」卡退场
+      // ⇒ 计数没人消费 ⇒ loadAllCounts 里的 searchMemory('') 一起摘了
+      // ⇒ 这一格不再是「逐项记错」名单的一员。
       expect(state.flowError, isNull);
       expect(state.flowCount, 1, reason: '别的项不该被这一项拖成未知');
     });

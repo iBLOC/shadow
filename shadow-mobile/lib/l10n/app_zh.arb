@@ -1688,7 +1688,7 @@
   "capabilityTabSystem": "系统",
   "capabilitySectionDefaults": "默认模型",
   "capabilitySectionResources": "模型与资源",
-  "capabilitySectionLobes": "叶区与记忆",
+  "capabilitySectionLobes": "叶区",
   "capabilityCardGlobalDefaults": "全局默认模型",
   "capabilityCardAgentDefaults": "各 agent 默认模型",
   "capabilityCardDefaultsDesc": "在 Agent 页面设置",
@@ -1771,14 +1771,5 @@
       }
     }
   },
-  "hubCountDocs": "{count} 份文档",
-  "@hubCountDocs": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "hubModelsLocal": "本地模型",
-  "hubOntologySubtitle": "模板包 · 本体"
+  "hubModelsLocal": "本地模型"
 }

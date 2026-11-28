@@ -3109,7 +3109,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get capabilitySectionResources => 'Models & resources';
 
   @override
-  String get capabilitySectionLobes => 'Lobes & memory';
+  String get capabilitySectionLobes => 'Lobes';
 
   @override
   String get capabilityCardGlobalDefaults => 'Global default models';
@@ -3276,13 +3276,5 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String hubCountDocs(int count) {
-    return '$count docs';
-  }
-
-  @override
   String get hubModelsLocal => 'Local models';
-
-  @override
-  String get hubOntologySubtitle => 'Template packages · ontology';
 }

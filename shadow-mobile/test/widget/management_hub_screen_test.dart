@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
+import 'package:shadow_mobile/navigation/nav.g.dart';
 import 'package:shadow_mobile/providers/brain_model_source_provider.dart';
 import 'package:shadow_mobile/providers/chat_provider.dart';
 import 'package:shadow_mobile/screens/manage/management_hub_screen.dart';
@@ -19,7 +20,9 @@ import 'test_helper.dart';
 /// ⇒ pumpAndSettle 超时 ⇒ 覆写成空（构造器里的那次调用按 Dart 虚分派
 /// 落到这里的覆写，不会碰到网络）。
 class _NoNetHubNotifier extends HubNotifier {
-  _NoNetHubNotifier() : super(PrefrontalClient());
+  // ⚠️ 2026-11-28：HubNotifier 不再持有 PrefrontalClient（「记忆」卡退场
+  // ⇒ 数文档那次 searchMemory 摘了）⇒ 构造不再要 client。
+  _NoNetHubNotifier() : super();
 
   @override
   Future<void> loadAllCounts() async {}
@@ -185,6 +188,38 @@ void main() {
 
       expect(find.text('Capabilities'), findsOneWidget);
       expect(find.text('Manage'), findsNothing);
+    });
+
+    testWidgets('本体／记忆／资料库三卡不在这页（都在底 tab「记忆」那一面）', (tester) async {
+      // ⚠️ 2026-11-28 用户逐字：「能力页面不再需要展示本体 记忆 资料库
+      // 他们呢现在都在第三个记忆选项卡内」⇒ ⇒ 记忆中心本来就有全部三块
+      // （资料库①／本体图谱②／本体记忆③，memory_center_screen_test 钉着）
+      // ⇒ ⇒ 能力页再摆一遍＝同一件事两个入口 ⇒ ⇒ 摘卡。
+      // ⚠️ 负控要钉**三张卡的名字都不在屏上**，同时**保留的卡仍在**
+      // ⇒ ⇒ 只断「摘了的」不断「留的」＝尺子看不见摘多了的情况。
+      // ⚠️ 画布加高 —— 代理卡在最后一格（叶区），默认 800×600 视口外
+      // Sliver 懒建 ⇒ find.text 会把「在列表里但在视口外」读成「不存在」。
+      await tester.binding.setSurfaceSize(const Size(800, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await pumpHub(tester);
+
+      final l10n = l10nOf(tester);
+      // 摘掉的三张。
+      expect(find.text(l10n.surfaceOntology), findsNothing);
+      expect(find.text(l10n.memory), findsNothing);
+      expect(find.text(l10n.libraryTitle), findsNothing);
+      // 留下的卡（供应商／本地模型／MCP／技能／流程／代理）。
+      // ⚠️ 「在场」是这一面的承重，不是张数 —— 「Models」这个词在页面上
+      // 有两个合法落点（资源卡＋分区标题）⇒ 钉 findsWidgets 不钉 exactly(1)。
+      expect(find.text(l10n.providers), findsOneWidget);
+      expect(find.text(l10n.models), findsWidgets);
+      expect(find.text(l10n.mcp), findsOneWidget);
+      expect(find.text(l10n.skills), findsOneWidget);
+      expect(find.text(navLabel(l10n, 'surface.flows')), findsOneWidget);
+      expect(find.text(l10n.agents), findsOneWidget);
+      // 分区标题跟着口径走：这一段只剩叶区（Agent）了 ⇒ 不许再叫「叶区与记忆」。
+      expect(find.text(l10n.capabilitySectionLobes), findsOneWidget);
+      expect(l10n.capabilitySectionLobes, isNot(contains('memory')));
     });
 
     testWidgets('整页一条滚动物 —— 首卡滚过去之后能看到最后一行格子', (tester) async {

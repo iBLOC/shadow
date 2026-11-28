@@ -20,10 +20,16 @@ import '../settings_screen.dart';
 ///
 /// ⚠️ **两个 tab 的分工**——
 /// · **模型**：默认模型（全局 ＋ 各 agent）＋ 模型与资源（供应商／本地模型／
-///   MCP／技能／本体／流程）＋ 叶区与记忆（Agent／记忆条目／资料库）；
+///   MCP／技能／流程）＋ 叶区（Agent）；
 /// · **系统**：原来设置页的那些组（外观／语音／运行时／连接／能力授权／
 ///   存储／零信任／局域网／高级）—— **同一份实现**（设置页那页原样嵌进来，
 ///   不重写一份 ⇒ ⇒ 两处不会各说各话）。
+///
+/// ⚠️ **本体／记忆／资料库不在这页**（2026-11-28 用户逐字：「能力页面不再
+/// 需要展示本体 记忆 资料库 他们呢现在都在第三个记忆选项卡内」）—— 底 tab
+/// 「记忆」（记忆中心）本来就有全部三块：资料库①／本体图谱②／本体记忆③
+/// ⇒ ⇒ 能力页再摆一遍＝**同一件事两个入口** ⇒ ⇒ 摘卡不摘路（deep link
+/// `/ontology`、`/library`、`/memory?tab=ontology` 都还在）。
 ///
 /// ⚠️ **默认模型只有一份实现** —— 全局默认模型与各 agent 默认模型**都在
 /// Agent 页**（/manage/agents）⇒ ⇒ 这里只给**入口**（两张卡）⇒ ⇒ 同一个
@@ -221,13 +227,6 @@ class ManagementHubScreen extends ConsumerWidget {
         onTap: () => context.push('/manage/skills'),
       ),
       _ManagementCard(
-        icon: Icons.hub_outlined,
-        title: l10n.surfaceOntology,
-        // ⚠️ 本体面**读不到**也不能显示成「0」⇒ ⇒ 显示「未知」。
-        subtitle: hubState.isLoading ? '...' : l10n.hubOntologySubtitle,
-        onTap: () => context.push('/ontology'),
-      ),
-      _ManagementCard(
         icon: Icons.account_tree,
         title: navLabel(l10n, 'surface.flows'),
         // ⚠️ 「读不到」**不能**显示成「0 flows」—— 那看起来像
@@ -243,7 +242,8 @@ class ManagementHubScreen extends ConsumerWidget {
     ];
   }
 
-  /// 「叶区与记忆」那几格（Agent／记忆条目／资料库）。
+  /// 「叶区」那一格（Agent）—— ⚠️ **记忆／资料库两卡已摘**（2026-11-28，
+  /// 见类头注释）：底 tab「记忆」那一面本来就有全部三块 ⇒ 这里不再摆第二份。
   List<Widget> _lobeCards(
     BuildContext context,
     HubState hubState,
@@ -261,31 +261,6 @@ class ManagementHubScreen extends ConsumerWidget {
                   ? l10n.unknown
                   : l10n.hubCountOnline(hubState.agentCount)),
         onTap: () => context.push('/manage/agents'),
-      ),
-      _ManagementCard(
-        icon: Icons.memory,
-        title: l10n.memory,
-        // ⚠️ **「读不到」不能显示成「0」** —— 端脑没起来 / 钥匙不对 /
-        // 地址不对，三种情况都会让这个数取不到 ⇒ ⇒ 显示「未知」。
-        subtitle: hubState.isLoading
-            ? '...'
-            : (hubState.memoryError != null
-                  ? l10n.unknown
-                  : l10n.hubCountDocs(hubState.memoryCount)),
-        // ⚠️ **指到记忆中心的第三格**（2026-11-23）—— 「记忆管理」已并进
-        // 底 tab「记忆」的**本体记忆**那一格（图 ＋ 记忆条目）⇒ ⇒ ⇒
-        // 这里不再有第二处入口 ⇒ ⇒ 「记忆」只有一个入口。
-        onTap: () => context.push('/memory?tab=ontology'),
-      ),
-      _ManagementCard(
-        // **资料库**（2026-11-20）—— 生成的产物（图片／视频）归档那一页。
-        // 聊天里生成的图在这里能翻、能存相册、能删；重开会话时聊天里
-        // 那张图也从同一个地方取回字节（一个存储面，两个读者）。
-        // ⚠️ 它也是「记忆」tab 的第一块 ⇒ ⇒ 两处进的是**同一页**。
-        icon: Icons.photo_library_outlined,
-        title: l10n.libraryTitle,
-        subtitle: '${l10n.libraryFilterImages} · ${l10n.libraryFilterVideos}',
-        onTap: () => context.push('/library'),
       ),
     ];
   }

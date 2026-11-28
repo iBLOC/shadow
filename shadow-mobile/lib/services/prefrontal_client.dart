@@ -1195,8 +1195,13 @@ class HubState {
   final int skillCount;
   final int agentCount;
   final int mcpServerCount;
-  final int memoryCount;
   final int flowCount;
+
+  // ⚠️ **memoryCount／memoryError 已摘**（2026-11-28）—— 能力页的「记忆」卡
+  // 退场（底 tab「记忆」那一面本来就有全部三块 ⇒ 同一件事不需要两个入口）
+  // ⇒ ⇒ 这一格的计数**没人消费** ⇒ 连带把 loadAllCounts 里那次
+  // `searchMemory('')`（**真海马体调用**）一起摘掉 —— 刷新一次就发一次
+  // 没人看的请求，是死功。
   final bool isLoading;
   final String? error;
 
@@ -1216,14 +1221,12 @@ class HubState {
   final String? skillError;
   final String? agentError;
   final String? mcpError;
-  final String? memoryError;
 
   const HubState({
     this.providerCount = 0,
     this.skillCount = 0,
     this.agentCount = 0,
     this.mcpServerCount = 0,
-    this.memoryCount = 0,
     this.flowCount = 0,
     this.isLoading = false,
     this.error,
@@ -1232,7 +1235,6 @@ class HubState {
     this.skillError,
     this.agentError,
     this.mcpError,
-    this.memoryError,
   });
 
   HubState copyWith({
@@ -1240,7 +1242,6 @@ class HubState {
     int? skillCount,
     int? agentCount,
     int? mcpServerCount,
-    int? memoryCount,
     int? flowCount,
     bool? isLoading,
     String? error,
@@ -1249,14 +1250,12 @@ class HubState {
     String? skillError,
     String? agentError,
     String? mcpError,
-    String? memoryError,
   }) {
     return HubState(
       providerCount: providerCount ?? this.providerCount,
       skillCount: skillCount ?? this.skillCount,
       agentCount: agentCount ?? this.agentCount,
       mcpServerCount: mcpServerCount ?? this.mcpServerCount,
-      memoryCount: memoryCount ?? this.memoryCount,
       flowCount: flowCount ?? this.flowCount,
       isLoading: isLoading ?? this.isLoading,
       error: error,
@@ -1265,7 +1264,6 @@ class HubState {
       skillError: skillError,
       agentError: agentError,
       mcpError: mcpError,
-      memoryError: memoryError,
     );
   }
 }
@@ -1282,12 +1280,14 @@ class _Count {
 
 /// Hub notifier that fetches counts from Prefrontal API
 class HubNotifier extends StateNotifier<HubState> {
-  final PrefrontalClient _client;
-
+  // ⚠️ **不再持有 PrefrontalClient**（2026-11-28）—— 唯一的用处是给「记忆」卡
+  // 数文档（`searchMemory('')`），那一卡退场 ⇒ 字段跟着退场（留着＝死功 ＋
+  // 「构造就得起一个真 client」的负担）。
+  //
   /// 流程走端脑（telencephalon）—— 它是端脑面才有的能力。
   final TelencephalonClient _telencephalonClient;
 
-  HubNotifier(this._client, {TelencephalonClient? telencephalonClient})
+  HubNotifier({TelencephalonClient? telencephalonClient})
     : _telencephalonClient = telencephalonClient ?? TelencephalonClient(),
       super(const HubState()) {
     loadAllCounts();
@@ -1312,24 +1312,24 @@ class HubNotifier extends StateNotifier<HubState> {
     // `Future.wait([...])` ⇒ ⇒ 其中任何一条失败，整个 wait 抛掉 ⇒ ⇒
     // **五张卡的数一个都拿不到** ⇒ ⇒ 管理中枢**整体是哑的**。
     //
-    // ⚠️ 而那五条里有**四条**是**旧方言**（端脑**没有**这些路由 ⇒ 一律 404）：
+    // ⚠️ 而那几条里有**几条**是**旧方言**（端脑**没有**这些路由 ⇒ 一律 404）：
     // `/api/providers`、`/api/skills`、`/api/agents`、`/api/mcp/servers`。
     //
     // 现在：端脑面取（`/models/providers`、`/shadow/v1/agents`、
-    // `/api/telencephalon/mcp/servers`），记忆面取（`/hippocampus/api/search`）
-    // ⇒ ⇒ 读不到的那**一项**显示「未知」，其余照常显示。
+    // `/api/telencephalon/mcp/servers`）⇒ ⇒ 读不到的那**一项**显示「未知」，
+    // 其余照常显示。
+    // ⚠️ **记忆计数那条已摘**（2026-11-28）—— 「记忆」卡退场 ⇒ 没人消费这个数
+    // ⇒ 每次刷新都发一次 `searchMemory('')`（真海马体调用）是死功。
     final results = await Future.wait([
       _count(() async => (await _telencephalonClient.listProviders()).length),
       _count(() async => (await _telencephalonClient.listAgents()).agents.length),
       _count(() async => (await _telencephalonClient.listMcpServers()).length),
-      _count(() async => (await _client.searchMemory('')).length),
       _count(() async => (await _telencephalonClient.listFlows()).length),
     ]);
     final providers = results[0];
     final agents = results[1];
     final mcpServers = results[2];
-    final memories = results[3];
-    final flows = results[4];
+    final flows = results[3];
 
     // ⚠️ 技能数**未定义**（不是 0）：端脑**没有**「技能登记表」这张面 ——
     // `skills` 只是叶区上的**标签**（`GET /shadow/v1/agents` 里每个叶区带一串）
@@ -1341,14 +1341,12 @@ class HubNotifier extends StateNotifier<HubState> {
       skillCount: skills.value,
       agentCount: agents.value,
       mcpServerCount: mcpServers.value,
-      memoryCount: memories.value,
       flowCount: flows.value,
       isLoading: false,
       providerError: providers.error,
       skillError: skills.error,
       agentError: agents.error,
       mcpError: mcpServers.error,
-      memoryError: memories.error,
       flowError: flows.error,
     );
   }
@@ -1435,7 +1433,6 @@ final prefrontalClientProvider = Provider<PrefrontalClient>((ref) {
 
 /// Provider for management hub state
 final hubNotifierProvider = StateNotifierProvider<HubNotifier, HubState>((ref) {
-  final client = ref.watch(prefrontalClientProvider);
   // ⚠️ 流程计数走的是**端脑面** ⇒ 必须用**共享那个**端脑 client。
   //
   // 自己 new 一个会同时坏两处：
@@ -1450,7 +1447,6 @@ final hubNotifierProvider = StateNotifierProvider<HubNotifier, HubState>((ref) {
   // 负责**先递钥匙、再改地址** ⇒ 嵌入式端脑起来之后它就是对的，
   // 而且端脑面整体上锁之后这条请求**依然通**（它带着钥匙）。
   return HubNotifier(
-    client,
     telencephalonClient: ref.watch(telencephalonClientProvider),
   );
 });

@@ -2996,7 +2996,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get capabilitySectionResources => '模型与资源';
 
   @override
-  String get capabilitySectionLobes => '叶区与记忆';
+  String get capabilitySectionLobes => '叶区';
 
   @override
   String get capabilityCardGlobalDefaults => '全局默认模型';
@@ -3153,13 +3153,5 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String hubCountDocs(int count) {
-    return '$count 份文档';
-  }
-
-  @override
   String get hubModelsLocal => '本地模型';
-
-  @override
-  String get hubOntologySubtitle => '模板包 · 本体';
 }
