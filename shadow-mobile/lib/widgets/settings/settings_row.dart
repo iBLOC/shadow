@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../theme/app_tokens.g.dart';
+import 'astryx_controls.dart';
 
 /// 设置页原语 —— 移动端设置页的「行」「组」「子块」「折叠」。
 ///
@@ -230,17 +231,13 @@ class SettingsGroup extends StatelessWidget {
     );
   }
 
-  /// 块之间插分隔线（shadcn 的 `ShadSeparator`，不依赖 Material）。
+  /// 块之间插分隔线（`SettingSeparator` —— astryx `AstryxDivider` 的委托）。
   static List<Widget> _withSeparators(List<Widget> children) {
     if (children.isEmpty) return const [];
     final result = <Widget>[];
     for (var i = 0; i < children.length; i++) {
       if (i > 0) {
-        result.add(
-          const ShadSeparator.horizontal(
-            margin: EdgeInsets.symmetric(horizontal: AppTokens.spaceLg),
-          ),
-        );
+        result.add(const SettingSeparator());
       }
       result.add(children[i]);
     }

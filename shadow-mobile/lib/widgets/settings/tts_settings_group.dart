@@ -1,9 +1,11 @@
+import 'package:astryx_ui/astryx_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../generated/l10n/app_localizations.dart';
 import '../../theme/app_tokens.g.dart';
 import '../../tts_engine.dart';
+import 'astryx_controls.dart';
 import 'settings_row.dart';
 
 /// 语音合成设置 —— 原来 4 个平铺 tile，现在合并成**一组 2 项**：
@@ -134,9 +136,7 @@ class _TtsSettingsGroupState extends State<TtsSettingsGroup> {
           ),
         ),
         if (_engineType == TtsEngineType.external) ...[
-          const ShadSeparator.horizontal(
-            margin: EdgeInsets.symmetric(horizontal: AppTokens.spaceLg),
-          ),
+          const SettingSeparator(),
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppTokens.spaceLg,
@@ -158,20 +158,24 @@ class _TtsSettingsGroupState extends State<TtsSettingsGroup> {
                   Row(
                     children: [
                       Expanded(
-                        child: ShadInput(
+                        child: SettingField(
                           controller: _urlController,
-                          placeholder: Text(l10n.ttsExternalUrlHint),
+                          placeholder: l10n.ttsExternalUrlHint,
                           keyboardType: TextInputType.url,
                         ),
                       ),
                       const SizedBox(width: AppTokens.spaceSm),
-                      ShadIconButton.outline(
+                      SettingIconButton(
                         icon: const Icon(Icons.close, size: 18),
+                        label: l10n.commonCancel,
+                        variant: AstryxButtonVariant.secondary,
                         onPressed: () => setState(() => _isEditingUrl = false),
                       ),
                       const SizedBox(width: AppTokens.spaceSm),
-                      ShadIconButton(
+                      SettingIconButton(
                         icon: const Icon(Icons.check, size: 18),
+                        label: l10n.commonSave,
+                        variant: AstryxButtonVariant.primary,
                         onPressed: _saveUrl,
                       ),
                     ],
@@ -191,8 +195,10 @@ class _TtsSettingsGroupState extends State<TtsSettingsGroup> {
                           ),
                         ),
                       ),
-                      ShadIconButton.ghost(
+                      SettingIconButton(
                         icon: const Icon(Icons.edit, size: 18),
+                        label: l10n.commonEdit,
+                        variant: AstryxButtonVariant.ghost,
                         onPressed: () => setState(() => _isEditingUrl = true),
                       ),
                     ],
@@ -201,15 +207,13 @@ class _TtsSettingsGroupState extends State<TtsSettingsGroup> {
             ),
           ),
         ],
-        const ShadSeparator.horizontal(
-          margin: EdgeInsets.symmetric(horizontal: AppTokens.spaceLg),
-        ),
+        const SettingSeparator(),
         // ② 状态与试听
         SettingsRow(
           title: l10n.ttsTest,
           icon: Icons.play_circle_outline,
           subtitle: _engineReady ? l10n.ttsReady : l10n.ttsNotReady,
-          trailing: ShadIconButton.ghost(
+          trailing: SettingIconButton(
             icon: Icon(
               Icons.play_arrow,
               size: 20,
@@ -217,6 +221,8 @@ class _TtsSettingsGroupState extends State<TtsSettingsGroup> {
                   ? theme.colorScheme.primary
                   : theme.colorScheme.mutedForeground,
             ),
+            label: l10n.ttsTest,
+            variant: AstryxButtonVariant.ghost,
             onPressed: _engineReady ? _testSpeech : null,
           ),
         ),

@@ -8,7 +8,7 @@ import '../../services/accessibility_controller.dart';
 import '../../services/capabilities/capability.dart';
 import '../../services/capabilities/capability_i18n.dart';
 import '../../services/capabilities/device_data_channel.dart';
-import '../../theme/app_tokens.g.dart';
+import 'astryx_controls.dart';
 import 'settings_row.dart';
 
 /// **能力授权** —— 用户自己决定「模型能碰这台手机上的哪些东西」。
@@ -192,9 +192,7 @@ class _CapabilityGrantsSectionState
             onGrantSystemPermission: _grantSystemPermission,
           ),
           if (capability != Capability.values.last)
-            const ShadSeparator.horizontal(
-              margin: EdgeInsets.symmetric(horizontal: AppTokens.spaceLg),
-            ),
+            const SettingSeparator(),
         ],
       ],
     );

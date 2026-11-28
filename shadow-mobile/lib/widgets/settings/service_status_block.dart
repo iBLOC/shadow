@@ -5,6 +5,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../../generated/l10n/app_localizations.dart';
 import '../../providers/service_provider.dart';
 import '../../theme/app_tokens.g.dart';
+import 'astryx_controls.dart';
 import 'settings_row.dart';
 
 /// 服务状态 —— 哪些后端服务活着、延迟多少。
@@ -37,9 +38,7 @@ class _ServiceStatusBlockState extends ConsumerState<ServiceStatusBlock> {
       children: [
         for (var i = 0; i < services.length; i++) ...[
           if (i > 0)
-            const ShadSeparator.horizontal(
-              margin: EdgeInsets.symmetric(horizontal: AppTokens.spaceLg),
-            ),
+            const SettingSeparator(),
           _ServiceStatusRow(service: services[i], theme: theme),
         ],
       ],

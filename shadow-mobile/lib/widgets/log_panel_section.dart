@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:astryx_ui/astryx_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -165,12 +166,16 @@ class _LogPanelSectionState extends ConsumerState<LogPanelSection> {
                     ref.read(logServiceProvider.notifier).setAutoScroll(value);
                   },
                 ),
-                ShadIconButton.ghost(
+                SettingIconButton(
                   icon: const Icon(Icons.download, size: 18),
+                  label: l10n.logsExport,
+                  variant: AstryxButtonVariant.ghost,
                   onPressed: _exportLogs,
                 ),
-                ShadIconButton.ghost(
+                SettingIconButton(
                   icon: const Icon(Icons.delete_outline, size: 18),
+                  label: l10n.logsClearAll,
+                  variant: AstryxButtonVariant.ghost,
                   onPressed: () {
                     ref.read(logServiceProvider.notifier).clearLogs();
                   },

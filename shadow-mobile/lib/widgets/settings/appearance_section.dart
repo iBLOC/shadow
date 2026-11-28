@@ -91,9 +91,7 @@ class AppearanceSectionBody extends ConsumerWidget {
             ),
           ),
         ),
-        const ShadSeparator.horizontal(
-          margin: EdgeInsets.symmetric(horizontal: AppTokens.spaceLg),
-        ),
+        const SettingSeparator(),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppTokens.spaceLg,
@@ -142,9 +140,7 @@ class AppearanceSectionBody extends ConsumerWidget {
             ],
           ),
         ),
-        const ShadSeparator.horizontal(
-          margin: EdgeInsets.symmetric(horizontal: AppTokens.spaceLg),
-        ),
+        const SettingSeparator(),
         Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppTokens.spaceLg,
@@ -183,9 +179,7 @@ class AppearanceSectionBody extends ConsumerWidget {
             ],
           ),
         ),
-        const ShadSeparator.horizontal(
-          margin: EdgeInsets.symmetric(horizontal: AppTokens.spaceLg),
-        ),
+        const SettingSeparator(),
         // 「背景」合并入口 —— 聊天背景图 ＋ 对话框底色一处设好。
         // 图与纯色是两种值类型，仍分槽存；合的只是入口，设置页少一行。
         SettingsRow(
@@ -275,11 +269,7 @@ class AppearanceSectionBody extends ConsumerWidget {
                     // 相册来 ⇒ ⇒ 刚画出来的那张**当场**就能当背景。
                     if (generatedMedia.isNotEmpty) ...[
                       const SizedBox(height: AppTokens.spaceMd),
-                      const ShadSeparator.horizontal(
-                        margin: EdgeInsets.symmetric(
-                          horizontal: AppTokens.spaceLg,
-                        ),
-                      ),
+                      const SettingSeparator(),
                       const SizedBox(height: AppTokens.spaceMd),
                       Text(
                         l10n.settingsChatBackgroundFromChat,
@@ -308,11 +298,7 @@ class AppearanceSectionBody extends ConsumerWidget {
                       ),
                     ],
                     const SizedBox(height: AppTokens.spaceMd),
-                    const ShadSeparator.horizontal(
-                      margin: EdgeInsets.symmetric(
-                        horizontal: AppTokens.spaceLg,
-                      ),
-                    ),
+                    const SettingSeparator(),
                     const SizedBox(height: AppTokens.spaceMd),
                     Text(
                       l10n.settingsDialogBackground,

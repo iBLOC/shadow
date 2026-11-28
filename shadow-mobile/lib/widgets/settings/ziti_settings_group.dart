@@ -1,9 +1,11 @@
+import 'package:astryx_ui/astryx_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../generated/l10n/app_localizations.dart';
 import '../../services/ziti_config_service.dart';
 import '../../theme/app_tokens.g.dart';
+import 'astryx_controls.dart';
 import 'settings_row.dart';
 
 /// **零信任配置** —— 「这台手机在零信任网里扮演什么角色」的可视化设置面。
@@ -209,15 +211,15 @@ class _ZitiSettingsGroupState extends State<ZitiSettingsGroup> {
             color: theme.colorScheme.mutedForeground,
           ),
         ),
-        const ShadSeparator.horizontal(
+        const SettingSeparator(
           margin: EdgeInsets.symmetric(vertical: AppTokens.spaceMd),
         ),
         // ② 服务名
         _label(context, l10n.zitiService),
         const SizedBox(height: AppTokens.spaceSm),
-        ShadInput(
+        SettingField(
           controller: _serviceCtl,
-          placeholder: Text(l10n.zitiServicePlaceholder),
+          placeholder: l10n.zitiServicePlaceholder,
           onChanged: (value) {
             setState(() {
               _config = ZitiConfig(
@@ -236,7 +238,7 @@ class _ZitiSettingsGroupState extends State<ZitiSettingsGroup> {
             color: theme.colorScheme.mutedForeground,
           ),
         ),
-        const ShadSeparator.horizontal(
+        const SettingSeparator(
           margin: EdgeInsets.symmetric(vertical: AppTokens.spaceMd),
         ),
         // ③ 身份
@@ -251,22 +253,23 @@ class _ZitiSettingsGroupState extends State<ZitiSettingsGroup> {
         const SizedBox(height: AppTokens.spaceSm),
         SizedBox(
           height: 120,
-          child: ShadTextarea(
+          child: SettingTextarea(
             controller: _pasteCtl,
-            placeholder: Text(l10n.zitiIdentityPlaceholder),
+            placeholder: l10n.zitiIdentityPlaceholder,
           ),
         ),
         const SizedBox(height: AppTokens.spaceSm),
         Row(
           children: [
-            ShadButton(
+            SettingButton(
+              label: l10n.zitiImport,
               onPressed: _busy ? null : _importIdentity,
-              child: Text(l10n.zitiImport),
             ),
             const SizedBox(width: AppTokens.spaceSm),
-            ShadButton.outline(
+            SettingButton(
+              label: l10n.zitiClearIdentity,
+              variant: AstryxButtonVariant.ghost,
               onPressed: _busy || _summary == null ? null : _clearIdentity,
-              child: Text(l10n.zitiClearIdentity),
             ),
           ],
         ),
@@ -277,15 +280,15 @@ class _ZitiSettingsGroupState extends State<ZitiSettingsGroup> {
             color: theme.colorScheme.mutedForeground,
           ),
         ),
-        const ShadSeparator.horizontal(
+        const SettingSeparator(
           margin: EdgeInsets.symmetric(vertical: AppTokens.spaceMd),
         ),
         // ④ 保存
         Row(
           children: [
-            ShadButton(
+            SettingButton(
+              label: l10n.save,
               onPressed: _busy ? null : _save,
-              child: Text(l10n.save),
             ),
             if (_saved) ...[
               const SizedBox(width: AppTokens.spaceSm),
@@ -337,15 +340,12 @@ class _ZitiSettingsGroupState extends State<ZitiSettingsGroup> {
 
   Widget _modeButton(String label, ZitiMode mode) {
     final selected = _config.mode == mode;
-    if (selected) {
-      return ShadButton(
-        onPressed: _busy ? null : () => _pickMode(mode),
-        child: Text(label),
-      );
-    }
-    return ShadButton.outline(
+    // 原「选中 = 实心 primary / 未选 = outline」的对等映射：
+    // 选中走中性实面（secondary），未选走透明（ghost）。
+    return SettingButton(
+      label: label,
+      variant: selected ? AstryxButtonVariant.secondary : AstryxButtonVariant.ghost,
       onPressed: _busy ? null : () => _pickMode(mode),
-      child: Text(label),
     );
   }
 }

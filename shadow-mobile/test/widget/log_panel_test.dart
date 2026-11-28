@@ -1,9 +1,11 @@
+import 'package:astryx_ui/astryx_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/providers/log_provider.dart';
 import 'package:shadow_mobile/widgets/log_panel_section.dart';
@@ -242,5 +244,44 @@ void main() {
         reason: 'connectMnn 必须幂等 —— 否则每次展开都重复回放同一批存量');
     expect(find.textContaining('Encephalon started on port 41207'),
         findsOneWidget);
+  });
+
+  testWidgets('工具栏按钮换底层后：真是 AstryxIconButton，且原来的无名图标按钮有了无障碍名', (tester) async {
+    await pumpPanel(tester);
+    // 委托层「保 API，换底层」——树里真出现 astryx 组件，而不是 import 成功就算数。
+    expect(find.byType(ShadIconButton), findsNothing);
+    expect(find.byType(AstryxIconButton), findsNWidgets(2),
+        reason: '导出／清除两枚图标按钮走 SettingIconButton → AstryxIconButton');
+
+    final l10n = l10nOf(tester);
+    // 原来 ShadIconButton 没有无障碍名（读屏只听到「按钮」）——委托层
+    // 补上这一格是净增，钉的是「真正发给读屏的那句话」。
+    final buttons = find.byType(AstryxIconButton);
+    // matchesSemantics 对未列的 flag 是**严格**的：真节点带 isButton/
+    // isEnabled/isFocusable —— 不列反而红（与 astryx_controls_test 同一课）。
+    expect(
+      tester.getSemantics(buttons.at(0)),
+      matchesSemantics(
+        label: l10n.logsExport,
+        hasTapAction: true,
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        isFocusable: true,
+      ),
+      reason: '导出按钮的无障碍名来自 l10n —— 丢了读屏只听到「按钮」',
+    );
+    expect(
+      tester.getSemantics(buttons.at(1)),
+      matchesSemantics(
+        label: l10n.logsClearAll,
+        hasTapAction: true,
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        isFocusable: true,
+      ),
+      reason: '清除按钮同理（名字配错＝读屏说错动作，比没有名字更糟）',
+    );
   });
 }

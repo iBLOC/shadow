@@ -1,3 +1,4 @@
+import 'package:astryx_ui/astryx_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -10,6 +11,7 @@ import '../../services/encephalon/encephalon_mobile_provider.dart';
 import '../../services/mdns_discovery.dart';
 import '../../services/telencephalon/telencephalon_client.dart';
 import '../../theme/app_tokens.g.dart';
+import 'astryx_controls.dart';
 import 'settings_row.dart';
 
 /// **局域网大脑发现** —— 2026-11-13 删「端脑地址手工表单」时说好的
@@ -259,9 +261,9 @@ class _LanBrainSettingsGroupState extends ConsumerState<LanBrainSettingsGroup> {
         // ② 扫描
         Row(
           children: [
-            ShadButton(
+            SettingButton(
+              label: _scanning ? l10n.lanBrainScanning : l10n.lanBrainScan,
               onPressed: _scanning ? null : _scan,
-              child: Text(_scanning ? l10n.lanBrainScanning : l10n.lanBrainScan),
             ),
           ],
         ),
@@ -288,7 +290,7 @@ class _LanBrainSettingsGroupState extends ConsumerState<LanBrainSettingsGroup> {
         ],
         // ③ 选中 ⇒ 凭据
         if (_selected != null) ...[
-          const ShadSeparator.horizontal(
+          const SettingSeparator(
             margin: EdgeInsets.symmetric(vertical: AppTokens.spaceMd),
           ),
           _label(context, l10n.lanBrainSelected(_selected!.name)),
@@ -317,9 +319,9 @@ class _LanBrainSettingsGroupState extends ConsumerState<LanBrainSettingsGroup> {
           const SizedBox(height: AppTokens.spaceSm),
           _label(context, l10n.lanBrainAdminToken),
           const SizedBox(height: AppTokens.spaceSm),
-          ShadInput(
+          SettingField(
             controller: _tokenCtl,
-            placeholder: Text(l10n.lanBrainAdminTokenPlaceholder),
+            placeholder: l10n.lanBrainAdminTokenPlaceholder,
           ),
           const SizedBox(height: AppTokens.spaceXs),
           Text(
@@ -331,16 +333,16 @@ class _LanBrainSettingsGroupState extends ConsumerState<LanBrainSettingsGroup> {
           const SizedBox(height: AppTokens.spaceSm),
           _label(context, l10n.lanBrainShadowKeyOptional),
           const SizedBox(height: AppTokens.spaceSm),
-          ShadInput(
+          SettingField(
             controller: _shadowCtl,
-            placeholder: Text(l10n.lanBrainShadowKeyPlaceholder),
+            placeholder: l10n.lanBrainShadowKeyPlaceholder,
           ),
           const SizedBox(height: AppTokens.spaceSm),
           Row(
             children: [
-              ShadButton(
+              SettingButton(
+                label: l10n.lanBrainConnect,
                 onPressed: _saving ? null : _connect,
-                child: Text(l10n.lanBrainConnect),
               ),
               if (_saved) ...[
                 const SizedBox(width: AppTokens.spaceSm),
@@ -356,12 +358,13 @@ class _LanBrainSettingsGroupState extends ConsumerState<LanBrainSettingsGroup> {
         ],
         // ④ 回到内嵌
         if (isLan) ...[
-          const ShadSeparator.horizontal(
+          const SettingSeparator(
             margin: EdgeInsets.symmetric(vertical: AppTokens.spaceMd),
           ),
-          ShadButton.outline(
+          SettingButton(
+            label: l10n.lanBrainBackToEmbedded,
+            variant: AstryxButtonVariant.ghost,
             onPressed: _saving ? null : _backToEmbedded,
-            child: Text(l10n.lanBrainBackToEmbedded),
           ),
         ],
         const SizedBox(height: AppTokens.spaceSm),

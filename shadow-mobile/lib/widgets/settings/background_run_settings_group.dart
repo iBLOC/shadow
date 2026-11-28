@@ -1,12 +1,12 @@
 import 'dart:io' show Platform;
 
+import 'package:astryx_ui/astryx_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../generated/l10n/app_localizations.dart';
 import '../../services/background/background_run_provider.dart';
-import '../../theme/app_tokens.g.dart';
 import 'astryx_controls.dart';
 import 'settings_row.dart';
 
@@ -43,9 +43,7 @@ class _BackgroundRunSettingsGroupState
             onChanged: (value) => notifier.setEnabled(value),
           ),
         ),
-        const ShadSeparator.horizontal(
-          margin: EdgeInsets.symmetric(horizontal: AppTokens.spaceLg),
-        ),
+        const SettingSeparator(),
         // ② 运行状态 —— 前台服务此刻在不在跑（系统侧事实，不是开关）。
         SettingsRow(
           title: l10n.backgroundServiceStatus,
@@ -63,9 +61,7 @@ class _BackgroundRunSettingsGroupState
         ),
         // ③ 电池优化白名单 —— 只在 Android 上出现（别的平台没有这个概念）。
         if (Platform.isAndroid) ...[
-          const ShadSeparator.horizontal(
-            margin: EdgeInsets.symmetric(horizontal: AppTokens.spaceLg),
-          ),
+          const SettingSeparator(),
           SettingsRow(
             title: l10n.batteryOptimization,
             icon: Icons.battery_saver,
@@ -78,9 +74,10 @@ class _BackgroundRunSettingsGroupState
                     size: 20,
                     color: theme.colorScheme.primary,
                   )
-                : ShadButton.outline(
+                : SettingButton(
+                    label: l10n.batteryOptimizationRequest,
+                    variant: AstryxButtonVariant.ghost,
                     onPressed: notifier.requestBatteryExemption,
-                    child: Text(l10n.batteryOptimizationRequest),
                   ),
           ),
         ],

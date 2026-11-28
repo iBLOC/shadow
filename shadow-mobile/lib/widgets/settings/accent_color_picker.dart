@@ -1,3 +1,4 @@
+import 'package:astryx_ui/astryx_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -107,10 +108,10 @@ class _AccentColorPickerState extends State<AccentColorPicker> {
           ],
         ),
         const SizedBox(height: AppTokens.spaceMd),
-        ShadInput(
+        SettingField(
           controller: _hexCtrl,
           focusNode: _hexFocus,
-          placeholder: const Text('#RRGGBB'),
+          placeholder: '#RRGGBB',
           onChanged: _commitHex,
         ),
         const SizedBox(height: AppTokens.spaceMd),
@@ -140,13 +141,14 @@ class _AccentColorPickerState extends State<AccentColorPicker> {
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            ShadButton.outline(
-              child: Text(l10n.cancel),
+            SettingButton(
+              label: l10n.cancel,
+              variant: AstryxButtonVariant.ghost,
               onPressed: () => Navigator.of(context).pop(),
             ),
             const SizedBox(width: AppTokens.spaceSm),
-            ShadButton(
-              child: Text(l10n.settingsAccentApply),
+            SettingButton(
+              label: l10n.settingsAccentApply,
               onPressed: () => Navigator.of(context).pop(_color),
             ),
           ],

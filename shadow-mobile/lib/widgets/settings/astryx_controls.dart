@@ -19,10 +19,38 @@
 // · Progress：原调用点写死 `minHeight: 8/4` ＋ `borderRadius` ——
 //   那是视觉契约，astryx `AstryxProgressBar` 的几何与强制 label
 //   对不上（与桌面端 D4 的「能换 ≠ 该换」同一判据）⇒ ⇒ 不换。
+//
+// ## M1-b 再进五族（Separator / Button / Field / Textarea / IconButton）
+//
+// · Separator：原调用点全是 `ShadSeparator.horizontal(margin: …)`
+//   —— 委托层把 margin 逐字保留（Padding 包 `AstryxDivider`），
+//   颜色读投影主题。
+// · Button：原调用点一律 `onPressed` ＋ `child: Text(...)` ⇒ ⇒
+//   API 收成 `label: String` 是逐字等价，且 astryx 的 label 进
+//   无障碍树。variant 的对等映射：实心 `ShadButton()`（shad 的
+//   primary＝主题近黑/近白实面）→ astryx 默认 secondary（中性实面，
+//   不抢 accent）；`ShadButton.outline` → ghost；`.destructive` 留在
+//   原处（见下）。
+// · Field / Textarea：controller＋focusNode＋placeholder＋keyboardType
+//   逐格透传；multiline 走 `AstryxTextInput.multiline`。
+// · IconButton：走 `.custom`（原调用点传的是 `Icon(...)`），
+//   **label 必填** —— 原来这些按钮没有无障碍名，委托层补上；
+//   variant 逐格透传（outline→secondary、ghost→ghost、实心→primary）。
+//
+// 仍然不换的（三分类边界，照桌面端 §4.3.1 同一口径记账）：
+// `ShadSelect`／`ShadOption`（下拉的装配形状与 astryx selector 一族
+// 不同）；`ShadDialog`／`ShadSheet`／`ShadSonner`（弹层与 toast 是
+// 一套系统，换底层＝换交互；其 actions 槽里的按钮也留在原处，同一
+//  chrome 里混两套按钮词汇会出样式问题）；`ShadButton.link`（astryx
+// 按钮族没有 link 变体，它是一行内联文字链接，不是控件）；
+// `ShadProgress`（视觉契约如上）；`GlassButton`／`GlassCard`
+// （跨端闸的玻璃语义守卫）。
 // ============================================================
 
 import 'package:astryx_ui/astryx_ui.dart';
 import 'package:flutter/widgets.dart';
+
+import '../../theme/app_tokens.g.dart';
 
 /// 设置行里的开关 —— 原 `ShadSwitch` 的委托。
 class SettingSwitch extends StatelessWidget {
@@ -105,6 +133,139 @@ class SettingSlider extends StatelessWidget {
           onChangeEnd: end == null ? null : (v) => end(v.toDouble()),
         );
       },
+    );
+  }
+}
+
+/// 设置页里的分隔线 —— 原 `ShadSeparator.horizontal` 的委托。
+///
+/// margin 逐字照原调用点（默认 `spaceLg` 左右），线本身读 astryx
+/// 投影主题的 border 色。
+class SettingSeparator extends StatelessWidget {
+  const SettingSeparator({
+    this.margin = const EdgeInsets.symmetric(horizontal: AppTokens.spaceLg),
+    super.key,
+  });
+
+  final EdgeInsetsGeometry margin;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: margin,
+      child: const AstryxDivider(axis: Axis.horizontal),
+    );
+  }
+}
+
+/// 设置页里的按钮 —— 原 `ShadButton(child: Text(...))` 的委托。
+///
+/// 全部 12 处调用点的形状都是 `onPressed` ＋ `Text(label)` ⇒ ⇒
+/// `label: String` 是逐字等价，且进无障碍树；`variant` 透传
+/// （默认 secondary 与原 outlined 同为「中性动作」那一格）。
+class SettingButton extends StatelessWidget {
+  const SettingButton({
+    required this.label,
+    this.onPressed,
+    this.variant,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final AstryxButtonVariant? variant;
+
+  @override
+  Widget build(BuildContext context) {
+    return AstryxButton(
+      label: label,
+      onPressed: onPressed,
+      variant: variant,
+    );
+  }
+}
+
+/// 设置页里的文本字段 —— 原 `ShadInput` 的委托。
+class SettingField extends StatelessWidget {
+  const SettingField({
+    this.controller,
+    this.focusNode,
+    this.placeholder,
+    this.keyboardType,
+    this.onChanged,
+    super.key,
+  });
+
+  final TextEditingController? controller;
+  final FocusNode? focusNode;
+  final String? placeholder;
+  final TextInputType? keyboardType;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return AstryxTextInput(
+      controller: controller,
+      focusNode: focusNode,
+      placeholder: placeholder,
+      keyboardType: keyboardType,
+      onChanged: onChanged,
+    );
+  }
+}
+
+/// 多行文本字段 —— 原 `ShadTextarea` 的委托。
+class SettingTextarea extends StatelessWidget {
+  const SettingTextarea({
+    this.controller,
+    this.focusNode,
+    this.placeholder,
+    this.onChanged,
+    super.key,
+  });
+
+  final TextEditingController? controller;
+  final FocusNode? focusNode;
+  final String? placeholder;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return AstryxTextInput.multiline(
+      controller: controller,
+      focusNode: focusNode,
+      placeholder: placeholder,
+      onChanged: onChanged,
+    );
+  }
+}
+
+/// 图标按钮 —— 原 `ShadIconButton`（含 `.outline`／`.ghost`）的委托。
+///
+/// astryx 的 `label` 必填（无名的图标按钮对读屏机不可见）——
+/// 原来没有的那一格由调用点补上，这是委托层带来的**净增**而非损失。
+/// `variant` 逐格透传（outline → 中性实面 secondary，ghost → 透明）。
+class SettingIconButton extends StatelessWidget {
+  const SettingIconButton({
+    required this.icon,
+    required this.label,
+    this.onPressed,
+    this.variant,
+    super.key,
+  });
+
+  final Widget icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final AstryxButtonVariant? variant;
+
+  @override
+  Widget build(BuildContext context) {
+    return AstryxIconButton.custom(
+      label: label,
+      onPressed: onPressed,
+      variant: variant,
+      child: icon,
     );
   }
 }

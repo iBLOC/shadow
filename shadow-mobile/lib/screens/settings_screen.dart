@@ -176,11 +176,7 @@ class SettingsScreen extends ConsumerWidget {
                     icon: Icons.mic_none,
                     children: [
                       SettingsBlock(children: const [TtsSettingsGroup()]),
-                      const ShadSeparator.horizontal(
-                        margin: EdgeInsets.symmetric(
-                          horizontal: AppTokens.spaceLg,
-                        ),
-                      ),
+                      const SettingSeparator(),
                       const AccessibilityRow(),
                     ],
                   ),
@@ -195,17 +191,9 @@ class SettingsScreen extends ConsumerWidget {
                     icon: Icons.memory,
                     children: [
                       const MemoryUsageBlock(),
-                      const ShadSeparator.horizontal(
-                        margin: EdgeInsets.symmetric(
-                          horizontal: AppTokens.spaceLg,
-                        ),
-                      ),
+                      const SettingSeparator(),
                       const ServiceStatusBlock(),
-                      const ShadSeparator.horizontal(
-                        margin: EdgeInsets.symmetric(
-                          horizontal: AppTokens.spaceLg,
-                        ),
-                      ),
+                      const SettingSeparator(),
                       // v2.9 — 后台常驻（前台服务保活）。
                       const BackgroundRunSettingsGroup(),
                     ],
@@ -228,22 +216,14 @@ class SettingsScreen extends ConsumerWidget {
                             subtitle: l10n.settingsDeviceDiscoveryDesc,
                             onTap: () => context.push('/discovery'),
                           ),
-                          const ShadSeparator.horizontal(
-                            margin: EdgeInsets.symmetric(
-                              horizontal: AppTokens.spaceLg,
-                            ),
-                          ),
+                          const SettingSeparator(),
                           _NavRow(
                             icon: Icons.account_tree,
                             title: l10n.telencephalonFlows,
                             subtitle: l10n.telencephalonFlowsDesc,
                             onTap: () => context.push('/flows'),
                           ),
-                          const ShadSeparator.horizontal(
-                            margin: EdgeInsets.symmetric(
-                              horizontal: AppTokens.spaceLg,
-                            ),
-                          ),
+                          const SettingSeparator(),
                           _NavRow(
                             icon: Icons.badge_outlined,
                             title: l10n.identityTitle,
@@ -357,11 +337,7 @@ class SettingsScreen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const ShadSeparator.horizontal(
-                              margin: EdgeInsets.symmetric(
-                                horizontal: AppTokens.spaceLg,
-                              ),
-                            ),
+                            const SettingSeparator(),
                             Padding(
                               padding: const EdgeInsets.all(AppTokens.spaceLg),
                               child: SizedBox(
@@ -372,11 +348,7 @@ class SettingsScreen extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      const ShadSeparator.horizontal(
-                        margin: EdgeInsets.symmetric(
-                          horizontal: AppTokens.spaceLg,
-                        ),
-                      ),
+                      const SettingSeparator(),
                       // 「端脑后端地址」手工表单**已删**（2026-11-13 产品裁定）：
                       // 客户端不再允许直接填地址 —— 后端只能**选**零信任/局域网里
                       // 的程序（发现式选择器另刀做）；「大脑」在端脑的**上一层**，
@@ -542,14 +514,13 @@ class MemoryUsageBlock extends ConsumerWidget {
             SettingsRow(
               title: l10n.settingsMemoryUsage,
               icon: Icons.memory,
-              trailing: ShadIconButton.ghost(
+              trailing: SettingIconButton(
                 icon: const Icon(Icons.refresh, size: 18),
+                label: l10n.commonRefresh,
                 onPressed: () => ref.refresh(systemMemoryProvider),
               ),
             ),
-            const ShadSeparator.horizontal(
-              margin: EdgeInsets.symmetric(horizontal: AppTokens.spaceLg),
-            ),
+            const SettingSeparator(),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppTokens.spaceLg,
