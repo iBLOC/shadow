@@ -215,6 +215,11 @@
 　❸ **桌面构建探底两条** —— ❸-1 ⟪src-tauri⟫ 构建缺 ⟪resources/models/campplus.onnx⟧ ⇒ 落点在 ⟪src-tauri/resources/⟧（⟪.gitignore:123⟧ **有意**忽略 ⇒ 本地化资产）；根上 ⟪scripts/fetch-bundled-models.mjs⟧ 就是设计好的取数脚本（落点逐字一致）⇒ 从本地现成副本补齐 ⇒ 构建推进过这一格（依赖已全缓存 ⇒ 下次快）；❸-2 真窗口验证**被 encephalon 在飞面挡住**：⟪a2a_server::boot()⟫ async fn 体 **query depth 溢出**（+130，rustc 建议 ⟪lib.rs⟫ 加 ⟪#![recursion_limit=256]⟧）；⟪a2a_server.rs⟧（+12）与 ⟪lib.rs⟧（+9/-5）都是别人的在飞 ⇒ 不碰 ⇒ **需要那个会话知道：这批改动把桌面端整条构建链挡住了**（⟪src-tauri⟧ 依赖 encephalon）。
 　❹ **全量 vitest 那 1 条红是负载超时** —— ⟪conversation-lifecycle⟫ 全量跑 10s 超时，**单跑 18/18 全绿（2.5 s）** ⇒ cargo 编译抢满 CPU 把超时饿死（与 ⟪videoGen⟫ 那条同形状）⇒ 归因「负载」不归因代码。
 　❺ **仍然欠**：B4（那 9 行）；真 Tauri 窗口（等 encephalon 收口 ⇒ 探针 ⟪probe-tauri-window.mjs⟫ 已入库即用）；移动端更多页面用上 astryx（B3 三分类边界内）；未推远端。**本节不占新码位**（㤢 的补记）。
+⑫ **✅ 补七：移动端明暗**双向**真机销账（MIX4 ⟪cmd uimode⟫ 强制切换）** ——
+　❶ **做法** —— ⟪adb shell cmd uimode night no|yes⟫ 强制系统亮/暗 ＋ ⟪force-stop⟧ 重启 ⇒ ⟪themeModeProvider⟧ 跟系统 ⇒ 桥（读 ⟪Theme.of(context).brightness⟧）跟着翻。
+　❷ **读数** —— **亮色**：主页／能力 hub／MCP 空态**全部**白底深字、状态栏深图标、紫点缀正常、AstryxEmptyState ＋ 焦散辉光自适应亮底；**暗色**（⑪ 已记）：同链路全对；⟪logcat⟫ 两轮**零异常**。⇒ ⇒ 桌面端 B1 的「明暗一个真相源」两向验证（⑩❷）在移动端的**对应格**自此也有了真机读数。
+　❸ **设备已恢复暗色**（⟪night yes⟧ 复原，不留测试态）。
+　❹ **仍然欠**：同 ⑪❺（B4／真 Tauri 窗口／未推远端）。**本节不占新码位**（㤢 的补记）。
 
 **Updated**: 2026-11-27 (㤠 **「把「作者」这一格做实」—— 而这一刀真正的收获:**「服务端会跑」与「客户端能画」是**两格** ⇒ ⇒ 上一刀把服务端那一格做实了（15 种能编、参数逐格生效）⇒ ⇒ 而客户端那一格**一直是空的** ⇒ ⇒ 两个画布（桌面端 Studio ＋ 端脑仓 apps/editor）都停在 2026-09-25「workflow schema 迁往 telencephalon」那一次**搬家之前** ⇒ ⇒ 产出的是 parietal 那一族 ⇒ ⇒ 与服务端那 16 种**零重叠** ⇒ ⇒ **用户画的图服务端根本不认** ⇒ ⇒ 而且只存 localStorage ⇒ ⇒ **从不调 /api/flows** ⇒ ⇒ 于是这一刀真正的收获是**「在册（服务端）／在册（客户端）／可达」是三格** ⇒ ⇒ 这一刀把**客户端那一格**做实了：**工作流只有一份 schema**（catalog.rs ＋ GET /api/flows/schema）⇒ ⇒ 客户端照着它画**」** —— 用户逐字（「继续」）＋ 承 父仓 U+391E 条（「配置住在节点上」：❶「参数声明在哪一格、读就必须在哪一格」；❷ 那一刀真正的收获是**「在册」与「可达」是两格**），本条记**这一刀落了什么**、**六处真撞**、**读数**，以及**仍然欠着的**.)
 
