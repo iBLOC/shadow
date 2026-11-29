@@ -74,6 +74,16 @@ const SCHEMA = {
         { name: 'call_arguments_template', ty: 'string', required: true },
       ],
     },
+    // ⚠️ **必填的数字**（真目录里 loop 的 max_iterations 就是 `n(...)` ⇒ 必填）
+    // —— 「必填而没填」这一格以前只有服务端 422 才说真话。
+    {
+      kind: 'loop',
+      available: true,
+      params: [
+        { name: 'condition_expression', ty: 'string', required: true },
+        { name: 'max_iterations', ty: 'number', required: true },
+      ],
+    },
     // ⚠️ **已退役**（端脑没有插件面）⇒ ⇒ 仍在目录里，但画不出来。
     {
       kind: 'plugin',
@@ -375,6 +385,55 @@ describe('WorkflowStudioPage —— canonical 的节点目录', () => {
       nodes: { type: Record<string, unknown> }[];
     };
     expect('temperature' in def2.nodes[0].type).toBe(false);
+  });
+
+  // ── 「必填而没填」也是一格形状（以前只有服务端 422 才说真话） ──
+
+  it('⚠️ **必填数字清空 ⇒ 存被拦＋原话挂到字段下面**（字段一直显示 `*`，以前只有存时撞服务端 422 才知道)', async () => {
+    render(<WorkflowStudioPage />);
+    await waitFor(() => expect(screen.getByTestId('workflow-add-loop')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('workflow-add-loop'));
+    await waitFor(() => expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(1));
+
+    // 必填的数字预填 0（键存在）—— 用户清空它
+    const ta = screen.getByTestId('workflow-param-max_iterations') as HTMLInputElement;
+    expect(ta.value).toBe('0');
+    fireEvent.change(ta, { target: { value: '' } });
+
+    await waitFor(() => expect(screen.getByTestId('workflow-param-error-max_iterations')).toBeInTheDocument());
+    expect(screen.getByTestId('workflow-param-error-max_iterations').textContent).toContain('必填');
+
+    fireEvent.click(screen.getByTestId('workflow-save'));
+    await waitFor(() => expect(screen.getByTestId('workflow-error')).toBeInTheDocument());
+    // ⚠️ **不 POST** ⇒ 服务端没机会 422，用户不白折腾
+    expect(mocked.createFlow).not.toHaveBeenCalled();
+    const banner = screen.getByTestId('workflow-error').textContent ?? '';
+    expect(banner).toContain('max_iterations');
+    expect(banner).toContain('必填，不能留空');
+
+    // 填回 ⇒ 提示消失、存成功 ⇒ 「判住」不是「禁编辑」
+    fireEvent.change(ta, { target: { value: '7' } });
+    expect(screen.queryByTestId('workflow-param-error-max_iterations')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('workflow-save'));
+    await waitFor(() => expect(mocked.createFlow).toHaveBeenCalledTimes(1));
+    const def = mocked.createFlow.mock.calls[0][0] as { nodes: { type: Record<string, unknown> }[] };
+    expect(def.nodes[0].type.max_iterations).toBe(7);
+  });
+
+  it('⚠️ **孪生负控：可选数字没填不触发「必填」判** —— 三值语义（缺席 ≠ 0）属于可选参数，不许被守卫压成「必须填)', async () => {
+    render(<WorkflowStudioPage />);
+    await waitFor(() => expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('workflow-add-llm'));
+    await waitFor(() => expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(1));
+
+    const ta = screen.getByTestId('workflow-param-temperature') as HTMLInputElement;
+    fireEvent.change(ta, { target: { value: '' } });
+    // 可选 ＋ 没填 ⇒ 既不提示也不拦
+    expect(screen.queryByTestId('workflow-param-error-temperature')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('workflow-save'));
+    await waitFor(() => expect(mocked.createFlow).toHaveBeenCalledTimes(1));
+    const def = mocked.createFlow.mock.calls[0][0] as { nodes: { type: Record<string, unknown> }[] };
+    expect('temperature' in def.nodes[0].type).toBe(false);
   });
 
   it('存档读失败 ⇒ 说出「读不到」＋原因', async () => {

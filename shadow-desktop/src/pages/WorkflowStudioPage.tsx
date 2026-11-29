@@ -190,8 +190,20 @@ function shapeOf(ty: string, value: unknown): string | null {
 }
 
 /**
+ * ⚠️ **「必填而没填」也是一格形状** —— 必填的数字被清空 ⇒ 键消失 ⇒ 服务端
+ * 存时 422，而字段一直显示 `*` ⇒ ⇒ 又是「失败长得像成功」。可选的没填是
+ * 正当的三值语义（缺席 ≠ 0，见 㤢⑲），所以这一格只判**必填**。
+ * ⚠️ **同一句话喂两处**：inline 提示与存前守卫都走它（「能编辑」与「能存」
+ * 不许各说各话 —— 承 㤨④④）。
+ */
+function paramError(p: FlowParamSpec, value: unknown): string | null {
+  if (value === undefined) return p.required ? '必填，不能留空' : null
+  return shapeOf(p.ty, value)
+}
+
+/**
  * **存之前**把整张图所有节点的参数＋policy 形状判住 ⇒ ⇒ 不合法就不 POST
- * （以前只有服务端 422 才说真话 ⇒ ⇒ 用户存一次撞一次墙）。
+ * (以前只有服务端 422 才说真话 ⇒ ⇒ 用户存一次撞一次墙)。
  */
 function paramShapeErrors(
   nodes: EditorNode[],
@@ -203,12 +215,12 @@ function paramShapeErrors(
     const spec = kinds.find((k) => k.kind === n.kind)
     if (!spec) continue
     for (const p of spec.params) {
-      const why = shapeOf(p.ty, n.params[p.name])
+      const why = paramError(p, n.params[p.name])
       if (why) bad.push(`${n.id} · ${p.name}：${why}`)
     }
     for (const p of nodeParams) {
-      const why = shapeOf(p.ty, n.policy?.[p.name])
-      if (why) bad.push(`${n.id} · policy.${p.name}：${why}`)
+      const why = paramError(p, n.policy?.[p.name])
+      if (why) bad.push(`${n.id} · ${p.name}：${why}`)
     }
   }
   return bad
@@ -910,7 +922,7 @@ export function WorkflowStudioPage() {
                 {selectedSpec.params.map((p) => {
                   // 打字中途的半截 JSON 是常态 ⇒ 输入框不报错，但**这一格原话
                   // 挂到字段下面**，存之前同一句话拦下（「能编辑」≠「能存」）。
-                  const err = shapeOf(p.ty, selectedNode.params[p.name])
+                  const err = paramError(p, selectedNode.params[p.name])
                   return (
                   <div key={p.name} className="flex flex-col gap-1">
                     <Label className="text-[11px] text-muted-foreground">
@@ -973,7 +985,7 @@ export function WorkflowStudioPage() {
                     {t('workflowStudio.policyTitle')}
                   </div>
                   {(schema?.node_params ?? []).map((p) => {
-                    const err = shapeOf(p.ty, selectedNode.policy[p.name])
+                    const err = paramError(p, selectedNode.policy[p.name])
                     return (
                     <div key={p.name} className="mt-1 flex flex-col gap-1">
                       <Label className="text-[11px] text-muted-foreground">{p.name}</Label>

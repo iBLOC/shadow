@@ -91,6 +91,8 @@
  *      ⇒ ⇒ 0 是合法值不是哨兵（⟪build.rs⟫ 把 JSON 0 读成 Some(0) ⇒ ⇒ 立即超时）
  *      ⇒ ⇒ 可选数字**不许预填**；空串 ⇒ 「没填」；清空 ⇒ **删键**
  *      ⇒ ⇒ ⟪out[name]=undefined⟫ 键仍存在 ⇒ ⇒ 服务端仍读到「那一格存在」
+ *      ⇒ ⇒ **必填而留空**也是一格形状 —— 存之前判住（㤢㑈 补十六），
+ *        界面显示 `*` 不等于守卫判过
  *
  * ⚠️ **快照位钉的是「欠到哪了」不是「对错」** —— F1 的第四格／F2／F5 今天的
  *   基线**就是缺陷**（8 种节点装不上、5 个参数被丢、ToolNode 没人造）。
@@ -997,6 +999,11 @@ export function evaluate(sources) {
       add('F10', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
         'Studio 清空参数**写 undefined 而不是删键** ⇒ ⇒ 键仍存在 ⇒ ⇒ 服务端仍读到「那一格存在」');
     }
+    // ❹ 「必填而没填」也是一格形状 —— 守卫与 inline 提示**同一句话**。
+    if (hits(studioCode, "p.required ? '必填，不能留空'") === 0) {
+      add('F10', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
+        'Studio 存之前不判「必填而留空」 ⇒ ⇒ 字段显示 `*` 却只有服务端 422 说真话');
+    }
   }
   return findings;
 }
@@ -1456,6 +1463,10 @@ export function goodFixtures() {
       '    if (value === undefined) delete out[name]',
       '    else out[name] = value',
       '}',
+      "function paramError(p, value) {",
+      "    if (value === undefined) return p.required ? '必填，不能留空' : null",
+      '    return shapeOf(p.ty, value)',
+      '}',
     ].join(NL),
     desktopClient: [
       'export interface FlowKindSpec {',
@@ -1899,6 +1910,15 @@ export function selfTest() {
         '    if (value === undefined) delete out[name]' + NL +
           '    else out[name] = value' + NL,
         '    out[name] = value' + NL,
+      ),
+      rule: 'F10',
+    },
+    {
+      name: 'M-F10d 存之前不判「必填而留空」（守卫与提示脱钩）',
+      key: 'desktopStudio',
+      text: good.desktopStudio.replace(
+        "    if (value === undefined) return p.required ? '必填，不能留空' : null" + NL,
+        '',
       ),
       rule: 'F10',
     },
