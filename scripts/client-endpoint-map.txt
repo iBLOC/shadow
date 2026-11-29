@@ -243,3 +243,4 @@ shadow-mobile/lib/services/ontology_client.dart GET /hippocampus/api/ontology/{p
 shadow-mobile/lib/services/ontology_client.dart GET /hippocampus/api/ontology/{param}/triples{param} outer hippocampus GET /hippocampus/api/ontology/{tenant}/triples
 shadow-mobile/lib/services/ontology_client.dart GET /hippocampus/api/ontology/{param}/entity/{param} outer hippocampus GET /hippocampus/api/ontology/{tenant}/entity/{name}
 shadow-mobile/lib/services/ontology_client.dart POST /api/telencephalon/data/task aligned telencephalon POST /api/telencephalon/data/task
+shadow-mobile/lib/services/telencephalon/telencephalon_client.dart GET /api/telencephalon/hippocampus/graph aligned telencephalon GET /api/telencephalon/hippocampus/graph
