@@ -61,6 +61,9 @@ const SCHEMA = {
         { name: 'model', ty: 'string', required: true },
         { name: 'system_prompt', ty: 'string', required: false },
         { name: 'temperature', ty: 'number', required: false },
+        // ⚠️ **list 那一族**（2026-11-29 这一刀）：参数表单以前对 json/list
+        //   一律 textarea 裸存 ⇒ ⇒ 非法形状只有服务端 422 才说真话。
+        { name: 'stop_sequences', ty: 'list', required: false },
       ],
     },
     {
@@ -250,6 +253,81 @@ describe('WorkflowStudioPage —— canonical 的节点目录', () => {
     expect(def.nodes[0].type.type).toBe('llm');
     expect(def.nodes[0].type.model).toBe('');
     expect(typeof def.nodes[0].params).toBe('object');
+  });
+
+  // ── 「能编辑」与「能存」是两格（㤨④④：目录的参数编辑还粗） ──
+
+  it('⚠️ **list 有两读法**：每行一项 ⇒ 存成数组（以前只认 JSON ⇒ 写两行存成一整条字符串，只有服务端 422 说真话）', async () => {
+    render(<WorkflowStudioPage />);
+    await waitFor(() => expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('workflow-add-llm'));
+    await waitFor(() => expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(1));
+
+    const ta = screen.getByTestId('workflow-param-stop_sequences') as HTMLTextAreaElement;
+    fireEvent.change(ta, { target: { value: 'alpha\nbeta' } });
+    // 每行一项是**合法**形状 ⇒ 没有提示
+    expect(screen.queryByTestId('workflow-param-error-stop_sequences')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('workflow-save'));
+    await waitFor(() => expect(mocked.createFlow).toHaveBeenCalledTimes(1));
+    const def = mocked.createFlow.mock.calls[0][0] as {
+      nodes: { type: Record<string, unknown> }[];
+    };
+    expect(def.nodes[0].type.stop_sequences).toEqual(['alpha', 'beta']);
+
+    // 另一读法：真 JSON 数组也认 ⇒ ⇒ 存的是数组，不是字符串
+    fireEvent.change(ta, { target: { value: '["x","y"]' } });
+    fireEvent.click(screen.getByTestId('workflow-save'));
+    await waitFor(() => expect(mocked.createFlow).toHaveBeenCalledTimes(2));
+    const def2 = mocked.createFlow.mock.calls[1][0] as {
+      nodes: { type: Record<string, unknown> }[];
+    };
+    expect(def2.nodes[0].type.stop_sequences).toEqual(['x', 'y']);
+  });
+
+  it('⚠️ **存之前形状判住**：半截 JSON 打字中途不报错，但**存被拦＋原话挂到字段下面**（不 POST）', async () => {
+    render(<WorkflowStudioPage />);
+    await waitFor(() => expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('workflow-add-llm'));
+    await waitFor(() => expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(1));
+
+    const retry = screen.getByTestId('workflow-policy-retry') as HTMLInputElement;
+    fireEvent.change(retry, { target: { value: '{1,2' } });
+
+    // inline 提示**原话**落在界面上（照 ArtifactImageTile 的先例：原因原样说出来）
+    await waitFor(() => expect(screen.getByTestId('workflow-policy-error-retry')).toBeInTheDocument());
+    expect(screen.getByTestId('workflow-policy-error-retry').textContent).toContain('要合法 JSON');
+
+    fireEvent.click(screen.getByTestId('workflow-save'));
+    // ⚠️ **不 POST** ⇒ 服务端不会被撞、用户不白折腾
+    await waitFor(() => expect(screen.getByTestId('workflow-error')).toBeInTheDocument());
+    expect(mocked.createFlow).not.toHaveBeenCalled();
+    const banner = screen.getByTestId('workflow-error').textContent ?? '';
+    expect(banner).toContain('retry');
+    expect(banner).toContain('要合法 JSON');
+
+    // 修好 ⇒ 提示消失、存成功 ⇒ 「判住」不是「禁编辑」
+    fireEvent.change(retry, { target: { value: '{"a":1}' } });
+    expect(screen.queryByTestId('workflow-policy-error-retry')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('workflow-save'));
+    await waitFor(() => expect(mocked.createFlow).toHaveBeenCalledTimes(1));
+  });
+
+  it('⚠️ **list 只许两读法**：JSON 对象不是数组 ⇒ 当场提示＋存被拦（两读法不等于任意形状）', async () => {
+    render(<WorkflowStudioPage />);
+    await waitFor(() => expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('workflow-add-llm'));
+    await waitFor(() => expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(1));
+
+    const ta = screen.getByTestId('workflow-param-stop_sequences') as HTMLTextAreaElement;
+    fireEvent.change(ta, { target: { value: '{"a":1}' } });
+
+    await waitFor(() => expect(screen.getByTestId('workflow-param-error-stop_sequences')).toBeInTheDocument());
+    expect(screen.getByTestId('workflow-param-error-stop_sequences').textContent).toContain('每行一项');
+
+    fireEvent.click(screen.getByTestId('workflow-save'));
+    await waitFor(() => expect(screen.getByTestId('workflow-error')).toBeInTheDocument());
+    expect(mocked.createFlow).not.toHaveBeenCalled();
   });
 
   it('存档读失败 ⇒ 说出「读不到」＋原因', async () => {

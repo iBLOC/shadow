@@ -29,6 +29,7 @@ import {
   telencephalonClient,
   type FlowDefinition,
   type FlowKindSpec,
+  type FlowParamSpec,
   type FlowSchema,
 } from '@/lib/telencephalonClient'
 
@@ -114,24 +115,93 @@ function defaultParams(spec: FlowKindSpec): Record<string, unknown> {
 function asText(value: unknown): string {
   if (typeof value === 'string') return value
   if (value === undefined || value === null) return ''
+  // ⚠️ **list 的往返口径**：字符串数组画成「每行一项」⇒ ⇒ 编辑时看到的
+  //   就是服务端存的那几行（而不是一行 JSON 数组）⇒ ⇒ 从Text 再读回同一形状。
+  if (Array.isArray(value) && value.every((v) => typeof v === 'string')) {
+    return value.join('\n')
+  }
   if (typeof value === 'object') return JSON.stringify(value, null, 2)
   return String(value)
 }
 
-/** 一行文本 ⇒ 该类型的值（**能解析就解析，解析不了就原样留着** ⇒ ⇒ 服务端去报错）。 */
+/**
+ * 一行文本 ⇒ 该类型的值。
+ * ⚠️ **解析不了就原样留着** —— 打字中途的半截 JSON 是常态，敲键不许报错；
+ *   但**存之前**被 ⟪paramShapeErrors⟫ 拦下（「能编辑」与「能存」是两格）。
+ * ⚠️ **list 有两读法**：JSON 数组，或**每行一项**（以前只有 JSON ——
+ *   写「a\\nb」会被存成一整条字符串 ⇒ ⇒ 服务端去报错，用户白折腾）。
+ */
 function fromText(ty: string, text: string): unknown {
   if (ty === 'number') {
     const n = Number(text)
     return Number.isFinite(n) ? n : text
   }
   if (ty === 'json' || ty === 'list') {
+    let parsed: unknown
     try {
-      return JSON.parse(text)
+      parsed = JSON.parse(text)
     } catch {
-      return text
+      parsed = undefined
     }
+    if (ty === 'json') return parsed === undefined ? text : parsed
+    if (Array.isArray(parsed)) return parsed
+    // JSON 解析成功但不是数组（如 {"a":1}）⇒ ⇒ 原样留着，存之前形状判住。
+    if (parsed !== undefined && typeof parsed === 'object') return parsed
+    return text
+      .split('\n')
+      .map((s) => s.trim())
+      .filter((s) => s !== '')
   }
   return text
+}
+
+/**
+ * 每一类型要什么形状；对 ⇒ null，不对 ⇒ **原话**（同一句话喂 inline 提示
+ * 与存之前的守卫 ⇒ ⇒ 两处说的是同一件事，不会各说各话）。
+ * ⚠️ **原话不走 i18n**：这是技术形状描述，照 ⟪ArtifactImageTile⟫ 的先例
+ *   （「取不回」的原因原样落在界面上）——键版欠到 i18n 文件收口再补。
+ */
+function shapeOf(ty: string, value: unknown): string | null {
+  if (value === undefined || value === null) return null // 没填 ⇒ 不判
+  if (ty === 'number') return Number.isFinite(Number(value)) ? null : '要是一个数字'
+  if (ty === 'json') {
+    if (typeof value === 'object') return null
+    try {
+      const parsed = JSON.parse(String(value))
+      return parsed !== null && typeof parsed === 'object' ? null : '要合法 JSON（对象或数组）'
+    } catch {
+      return '要合法 JSON（对象或数组）'
+    }
+  }
+  if (ty === 'list') {
+    return Array.isArray(value) ? null : '要数组：JSON 数组或每行一项'
+  }
+  return null
+}
+
+/**
+ * **存之前**把整张图所有节点的参数＋policy 形状判住 ⇒ ⇒ 不合法就不 POST
+ * （以前只有服务端 422 才说真话 ⇒ ⇒ 用户存一次撞一次墙）。
+ */
+function paramShapeErrors(
+  nodes: EditorNode[],
+  kinds: FlowKindSpec[],
+  nodeParams: FlowParamSpec[],
+): string[] {
+  const bad: string[] = []
+  for (const n of nodes) {
+    const spec = kinds.find((k) => k.kind === n.kind)
+    if (!spec) continue
+    for (const p of spec.params) {
+      const why = shapeOf(p.ty, n.params[p.name])
+      if (why) bad.push(`${n.id} · ${p.name}：${why}`)
+    }
+    for (const p of nodeParams) {
+      const why = shapeOf(p.ty, n.policy?.[p.name])
+      if (why) bad.push(`${n.id} · policy.${p.name}：${why}`)
+    }
+  }
+  return bad
 }
 
 /** 画布 ⇒ **服务端形状**的 flow 定义。 */
@@ -478,6 +548,13 @@ export function WorkflowStudioPage() {
       setError(t('workflowStudio.errorCycle'))
       return false
     }
+    // ⚠️ **存之前形状判住** —— 以前只有服务端 422 才说真话（存一次撞一次墙）；
+    //   半截 JSON／非数组的 list 现在当场拦，且**同一句话**喂 inline 提示。
+    const badShapes = paramShapeErrors(nodes, schema.kinds, schema.node_params ?? [])
+    if (badShapes.length) {
+      setError('参数形状不对：' + badShapes.join('；'))
+      return false
+    }
     setError('')
     try {
       const def = buildFlowDefinition(flowId, name, schema, nodes, edges)
@@ -671,7 +748,7 @@ export function WorkflowStudioPage() {
         </p>
       )}
       {error && (
-        <p className="text-xs text-destructive" role="alert">
+        <p className="text-xs text-destructive" role="alert" data-testid="workflow-error">
           {error}
         </p>
       )}
@@ -808,7 +885,11 @@ export function WorkflowStudioPage() {
                   </Label>
                   <div className="font-mono text-xs">{selectedNode.id}</div>
                 </div>
-                {selectedSpec.params.map((p) => (
+                {selectedSpec.params.map((p) => {
+                  // 打字中途的半截 JSON 是常态 ⇒ 输入框不报错，但**这一格原话
+                  // 挂到字段下面**，存之前同一句话拦下（「能编辑」≠「能存」）。
+                  const err = shapeOf(p.ty, selectedNode.params[p.name])
+                  return (
                   <div key={p.name} className="flex flex-col gap-1">
                     <Label className="text-[11px] text-muted-foreground">
                       {p.name}
@@ -854,13 +935,24 @@ export function WorkflowStudioPage() {
                         data-testid={'workflow-param-' + p.name}
                       />
                     )}
+                    {err && (
+                      <p
+                        className="text-[10px] text-destructive"
+                        data-testid={'workflow-param-error-' + p.name}
+                      >
+                        {err}
+                      </p>
+                    )}
                   </div>
-                ))}
+                  )
+                })}
                 <div className="mt-2 border-t border-border pt-2">
                   <div className="text-[11px] text-muted-foreground">
                     {t('workflowStudio.policyTitle')}
                   </div>
-                  {(schema?.node_params ?? []).map((p) => (
+                  {(schema?.node_params ?? []).map((p) => {
+                    const err = shapeOf(p.ty, selectedNode.policy[p.name])
+                    return (
                     <div key={p.name} className="mt-1 flex flex-col gap-1">
                       <Label className="text-[11px] text-muted-foreground">{p.name}</Label>
                       <Input
@@ -872,8 +964,17 @@ export function WorkflowStudioPage() {
                         className="h-7 text-xs"
                         data-testid={'workflow-policy-' + p.name}
                       />
+                      {err && (
+                        <p
+                          className="text-[10px] text-destructive"
+                          data-testid={'workflow-policy-error-' + p.name}
+                        >
+                          {err}
+                        </p>
+                      )}
                     </div>
-                  ))}
+                    )
+                  })}
                 </div>
                 <Button
                   variant="ghost"
