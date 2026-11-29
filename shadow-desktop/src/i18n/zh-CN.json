@@ -180,7 +180,13 @@
       "me": "我"
     }
   },
+  "artifactImage": {
+    "loading": "图片取回中…",
+    "unavailable": "图片取不回来",
+    "alt": "生成的图片"
+  },
   "conversation": {
+    "historyNotSaved": "这一轮没存下来（本地存储写不下）—— 盘上还是上一次的样子，关掉重开就看不到它",
     "title": "对话",
     "newChat": "新对话",
     "noConversations": "暂无对话",
@@ -1181,6 +1187,7 @@
     "empty": "目录为空（端脑未内嵌 neuron 或目录源未配置）。"
   },
   "clientTools": {
+    "notArchived": "没进资料库 —— 重开之后这张图取不回来",
     "imageGenerated": "已生成 {{count}} 张图片（{{size}}），已展示给用户。",
     "videoGenerated": "视频已生成并展示给用户：{{url}}",
     "videoProcessing": "视频还在生成中（任务 {{taskId}}，模型 {{model}}）—— 过一会儿再让我取一次。",

@@ -47,6 +47,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { EmptyState } from '../components/ui/empty-state';
 import { VideoAttachment } from '../components/chat/VideoAttachment';
+import { ArtifactImageTile } from '../components/chat/ArtifactImageTile';
 import {
   documentsClient,
   type ResourceDocument,
@@ -609,7 +610,14 @@ export function ResourcesPage() {
               ) : null}
               {previewId === doc.id && doc.mime?.startsWith('image/') ? (
                 <div className="mt-3" data-testid={`resource-preview-panel-${doc.id}`}>
-                  <ResourceImagePreview doc={doc} />
+                  {/* ⚠️ **同一个渲染器**（聊天卡片/资料库页/移动端孪生共用
+                     ArtifactImageTile）⇒ ⇒ 三态与「取不回原话说出来」的口径
+                     只有一份，不另写一份。 */}
+                  <ArtifactImageTile
+                    artifactId={doc.id}
+                    testId={`resource-preview-image-${doc.id}`}
+                    alt={doc.name}
+                  />
                 </div>
               ) : null}
             </div>
@@ -617,63 +625,5 @@ export function ResourcesPage() {
         </div>
       )}
     </div>
-  );
-}
-
-/**
- * **一张资源图片**（内联显示）—— 字节取自文档面（裸字节通道）。
- *
- * ⚠️ **取不回 ⇒ 原话说出来**（不画一张破图占位 —— 失败长得像成功）。
- */
-function ResourceImagePreview({ doc }: { doc: ResourceDocument }) {
-  const { t } = useTranslation();
-  const [state, setState] = useState<
-    { kind: 'loading' } | { kind: 'ready'; url: string } | { kind: 'failed'; reason: string }
-  >({ kind: 'loading' });
-
-  useEffect(() => {
-    let cancelled = false;
-    let objectUrl: string | undefined;
-    documentsClient
-      .download(doc.id)
-      .then((content) => {
-        if (cancelled) return;
-        const blob = new Blob([content.bytes as unknown as BlobPart], {
-          type: content.mime,
-        });
-        objectUrl = URL.createObjectURL(blob);
-        setState({ kind: 'ready', url: objectUrl });
-      })
-      .catch((e: unknown) => {
-        if (cancelled) return;
-        setState({
-          kind: 'failed',
-          reason: e instanceof Error ? e.message : String(e),
-        });
-      });
-    return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [doc.id]);
-
-  if (state.kind === 'failed') {
-    return (
-      <p className="text-sm text-destructive" role="alert">
-        {t('resources.previewFailed')}
-        {state.reason ? `：${state.reason}` : ''}
-      </p>
-    );
-  }
-  if (state.kind === 'loading') {
-    return <p className="text-sm text-muted-foreground">{t('video.loading')}</p>;
-  }
-  return (
-    <img
-      src={state.url}
-      alt={doc.name}
-      className="max-h-96 w-auto max-w-full rounded-md border border-border"
-      data-testid={`resource-preview-image-${doc.id}`}
-    />
   );
 }

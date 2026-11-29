@@ -132,6 +132,7 @@ export function ConversationPage() {
     addMessage,
     updateMessage,
     setSessionId,
+    persistError,
   } = useConversationStore();
 
   const [input, setInput] = useState('');
@@ -1418,6 +1419,14 @@ export function ConversationPage() {
         {/* Says it out loud when this app's own endbrain face is not the
             one answering on 60080 — see src/lib/brainFace.ts. */}
         <BrainFaceBanner />
+        {/* ⚠️ **写盘失败要说真话**（2026-11-27）—— 本地存储写不下 ⇒ ⇒
+            内存里变了、**盘上没变** ⇒ ⇒ 用户得知道「这一轮没存下来」
+            ⇒ ⇒ 不许界面装作存好了（失败长得像成功那一族）。 */}
+        {persistError ? (
+          <ConversationErrorBanner
+            message={`${t('conversation.historyNotSaved')}：${persistError}`}
+          />
+        ) : null}
         {activeConversation ? (
           activeConversation.kind === 'audio' || activeConversation.kind === 'video' ? (
             <RecordingPanel

@@ -249,6 +249,49 @@ export function imageAttachmentsOf(result: unknown): GeneratedImageAttachment[] 
 }
 
 /**
+ * 工具结果里**按引用**的图片条目 —— 只有 `artifactId`（字节在资料库里），没有 b64。
+ *
+ * ⚠️ **shape 是两端共用的契约**（移动端孪生：`shadow-mobile/lib/services/
+ * client_tools/client_tool_registry.dart` 的 `artifactImageRefsOf`）
+ * ⇒ ⇒ 改这里必须连移动端一起改。
+ *
+ * ⚠️ **同时带 b64 的条目不进来** —— 现场生成的图两个都有 ⇒ ⇒ b64 那一支
+ * 已经画了 ⇒ ⇒ 这里再画一遍就是**重复**（同一次生成画两张）。
+ *
+ * ⚠️ **这一支回答的是「重开之后那张图从哪儿来」**：历史里的工具卡**只有
+ * 引用**（字节在资料库里，**不在会话历史里**）⇒ ⇒ 按 id 取回字节重画。
+ */
+export interface ArtifactImageRef {
+  /** 资料库那条文档的 id（**字节在那一面**）。 */
+  artifactId: string;
+  /** MIME（`image/png` 之类）—— 取回字节后要按它建 blob。 */
+  mime: string;
+}
+
+/**
+ * 从工具执行结果里抽**按引用的图片附件**。
+ *
+ * ⚠️ 认不出的条目**跳过**（不抛）—— 一张坏图不该把整块结果画崩。
+ */
+export function artifactImageRefsOf(result: unknown): ArtifactImageRef[] {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return [];
+  const images = (result as { images?: unknown }).images;
+  if (!Array.isArray(images)) return [];
+  const out: ArtifactImageRef[] = [];
+  for (const item of images) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const id = (item as { artifactId?: unknown }).artifactId;
+    if (typeof id !== 'string' || id === '') continue;
+    const b64 = (item as { b64?: unknown }).b64;
+    if (typeof b64 === 'string' && b64 !== '') continue;
+    const mimeRaw = (item as { mime?: unknown }).mime;
+    const mime = typeof mimeRaw === 'string' && mimeRaw !== '' ? mimeRaw : 'image/png';
+    out.push({ artifactId: id, mime });
+  }
+  return out;
+}
+
+/**
  * 工具结果里的**一段视频**（`{ video: { url?, artifactId?, status? } }`）。
  *
  * ⚠️ **shape 是两端共用的契约**（桌面 `ToolCallMessageCard` 与移动端
@@ -1084,12 +1127,18 @@ export const desktopClientTools = new ClientToolRegistry()
         typeof args.reference_image === 'string' ? args.reference_image.trim() : '';
       let referenceImage: string | undefined;
       if (reference) {
-        referenceImage = await resolveReferenceImage(reference);
-        if (!referenceImage) {
+        // ⚠️ **解不出来 ⇒ ⇒ 明确失败**（不许悄悄按文生图跑）。
+        // ⚠️ **先收进局部量再判空** —— `resolveReferenceImage` 的返回是
+        // `string | null`（解不出来就是 null）⇒ ⇒ 直接赋给 `string | undefined`
+        // 那一格是**类型错**（存量，2026-11-27 这一刀顺手吸收）⇒ ⇒
+        // 收窄之后再判空，行为**一个字不变**。
+        const resolved = await resolveReferenceImage(reference);
+        if (!resolved) {
           throw new Error(
             `generate_image: cannot resolve the reference image "${reference}"`,
           );
         }
+        referenceImage = resolved;
       }
 
       const resp = await telencephalonClient.generateImage({

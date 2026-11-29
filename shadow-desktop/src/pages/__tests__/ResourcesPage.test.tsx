@@ -169,6 +169,61 @@ describe('ResourcesPage —— 文件库里的视频能播', () => {
   });
 });
 
+/**
+ * 图片预览**并入唯一渲染器**（销 㤦④❺：资源页曾另写一份取字节＋三态逻辑）。
+ * 判据钉的是「**走 ArtifactImageTile 的三态口径**」——同一份字节、同一套
+ * testId 后缀、同一句「取不回」的原话通道。
+ */
+describe('ResourcesPage —— 图片预览走唯一渲染器（ArtifactImageTile）', () => {
+  /** 一条**图片**资源（mime 决定走图片那一路）。 */
+  const imageDoc = {
+    ...doc,
+    id: 'p1',
+    name: 'shot.png',
+    mime: 'image/png',
+    size: 1024,
+  };
+
+  it('点开 ⇒ 按文档 id 取字节 ⇒ 画真 img，**alt 用资源自己的名字**', async () => {
+    client.list.mockResolvedValue([imageDoc]);
+    client.download.mockResolvedValue({
+      name: 'shot.png',
+      mime: 'image/png',
+      bytes: new Uint8Array([137, 80, 70, 71]),
+    });
+    render(<ResourcesPage />);
+    await screen.findByTestId('resource-row-p1');
+
+    fireEvent.click(screen.getByTestId('resource-preview-p1'));
+
+    await waitFor(() => expect(client.download).toHaveBeenCalledWith('p1'));
+    const img = await screen.findByTestId('resource-preview-image-p1-image');
+    expect(img.tagName.toLowerCase()).toBe('img');
+    // ⚠️ alt 不是聊天那张图的通用 alt —— 资源页里每张图**有名字**。
+    expect(img).toHaveAttribute('alt', 'shot.png');
+  });
+
+  it('⚠️ 取不回 ⇒ **原话说出来**（含原因），不画一张破图占位', async () => {
+    client.list.mockResolvedValue([imageDoc]);
+    client.download.mockRejectedValue(
+      new Error('HTTP 404: this document was indexed by metadata only'),
+    );
+    render(<ResourcesPage />);
+    await screen.findByTestId('resource-row-p1');
+
+    fireEvent.click(screen.getByTestId('resource-preview-p1'));
+
+    const failed = await screen.findByTestId(
+      'resource-preview-image-p1-failed',
+    );
+    expect(failed).toHaveTextContent('404');
+    expect(
+      screen.queryByTestId('resource-preview-image-p1-image'),
+      '取不回 ⇒ 不许留一张破图假装在画',
+    ).toBeNull();
+  });
+});
+
 describe('ResourcesPage —— 上传', () => {
   it('选文件 ⇒ 传的是**裸字节**（名字/类型都对），传完刷新列表', async () => {
     client.list.mockResolvedValue([doc]);

@@ -17,7 +17,7 @@
  * ⇒ ⇒ 所以判据量的是**端到端那一段**：归档 → 引用进回传 → 落账 →
  * 解析回来 → 按引用取字节，五格一环扣一环。
  *
- * ## 八条
+ * ## 十一条
  *
  *   F1 回传面：两端 `pickReportPayload` 把 `artifacts` 引用跟着 report
  *      一起交出去（只有 id／mime／名字，几十字节）
@@ -34,6 +34,16 @@
  *      `[tool_result]` 轮文本的那条测试不许被删（整条链压在它上面）
  *   F8 端脑 blob 默认注入：内嵌形态下没有 `BLOB_BACKEND` ⇒ Fs
  *      `<dataDir>/blobs`（否则手机上文档面整条 503，归档是死的）
+ *   F9 **桌面端那一半（渲染）**：桌面端按 `artifactId` 从资料库取回字节重画
+ *      （孪生：`artifactImageRefsOf` ＋ `ArtifactImageTile` ＋ 卡片真的挂上）
+ *      —— 以前桌面端**只认 base64** ⇒ ⇒ 重开之后那张图**取不回来**
+ *   F10 **桌面端那一半（写盘）**：会话历史写进 localStorage 时把**图片字节换成
+ *      引用**（只换**有归档**的）⇒ ⇒ 一张 base64 撑不爆约 5MB 的配额
+ *      ⇒ ⇒ 那一轮**存得下来** ⇒ ⇒ 重开之后历史还在
+ *   F11 **历史物理引擎（桌面端 Tauri）**：Tauri 下历史落**文件**
+ *      （`conversation_history_read/write`，NotFound⇒None、原子写）；
+ *      localStorage 退居 **web/dev 回落 ＋ 迁移源**（文件还没有时读它，
+ *      写成功后请出去）；异步写盘错误仍要说给界面听（`onStorageError`）
  *
  * ## 用法
  *
@@ -53,7 +63,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 8;
+export const RULE_COUNT = 11;
 
 /** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则 ⇒ ⇒ 不用怕反斜杠被吃）。 */
 function hits(src, needle) {
@@ -115,6 +125,12 @@ export function evaluate(sources) {
   const mobLibrary = stripComments(sources.mobileLibrary || '', 'dart');
   const deskTools = stripComments(sources.desktopTools || '', 'ts');
   const deskDocs = stripComments(sources.desktopDocuments || '', 'ts');
+  const deskCard = stripComments(sources.desktopCard || '', 'ts');
+  const deskTile = stripComments(sources.desktopArtifactTile || '', 'ts');
+  const deskStore = stripComments(sources.desktopStore || '', 'ts');
+  const deskStorage = stripComments(sources.desktopStorage || '', 'ts');
+  const deskHistoryRust = stripComments(sources.deskHistoryRust || '', 'rust');
+  const deskLibRs = stripComments(sources.desktopLibRs || '', 'rust');
   const brainBoot = stripComments(sources.brainBoot || '', 'rust');
   const brainTest = stripComments(sources.brainToolResultsTest || '', 'rust');
 
@@ -221,6 +237,119 @@ export function evaluate(sources) {
     if (problems.length) add('F5', '重开重建（移动端）', problems.join('；'));
   }
 
+  // ---- F9 桌面端那一半：按引用取字节渲染（与移动端孪生） ----
+  {
+    const problems = [];
+    if (hits(deskTools, 'artifactImageRefsOf') === 0) {
+      problems.push('桌面端工具库没有按引用的图片抽取（artifactImageRefsOf）');
+    }
+    if (hits(deskTile, 'ArtifactImageTile') === 0) {
+      problems.push('桌面端没有按引用取字节的渲染（ArtifactImageTile）');
+    }
+    if (hits(deskTile, 'documentsClient') === 0 || hits(deskTile, '.download(artifactId)') === 0) {
+      problems.push('桌面端的 ArtifactImageTile 没有按 artifactId 取字节');
+    }
+    if (hits(deskTile, 'role="alert"') === 0) {
+      problems.push('桌面端取不回字节时没有「原话说出来」那一支（role=alert）');
+    }
+    // ⚠️ **卡片真的挂了它** —— 「组件存在但没人挂」与「没有这一支」长得一样。
+    if (hits(deskCard, 'artifactImageRefsOf') === 0) {
+      problems.push('桌面端工具卡不认按引用的图片条目');
+    }
+    if (hits(deskCard, 'ArtifactImageTile') === 0) {
+      problems.push('桌面端工具卡没有挂按引用取字节的那一支');
+    }
+    if (problems.length) add('F9', '重开重建（桌面端）', problems.join('；'));
+  }
+
+  // ---- F10 桌面端那一半：写盘那一份不许留 base64 ----
+  {
+    const problems = [];
+    if (hits(deskStore, 'partialize') === 0) {
+      problems.push('桌面端会话历史没有 partialize（写盘那份是内存那份的整份拷贝）');
+    }
+    if (hits(deskStore, 'stripImageBytesForStorage') === 0) {
+      problems.push('桌面端写盘时没有把图片字节换成引用');
+    }
+    if (hits(deskStorage, 'stripImageBytesForStorage') === 0) {
+      problems.push('桌面端没有剥图片字节的那一段（stripImageBytesForStorage）');
+    }
+    if (hits(deskStorage, 'delete next.b64') === 0) {
+      problems.push('剥字节那一段没有真的把 b64 拿掉');
+    }
+    // ⚠️ **没归档不许剥** —— 剥了那张图就**彻底没了**（字节不在资料库里、
+    // 也不在历史里）⇒ ⇒ 「有归档才换引用」那一格必须钉住。
+    if (hits(deskStorage, 'hasArchive') === 0) {
+      problems.push('剥字节没有「有归档才剥」那一格（没归档的图会被彻底剥掉）');
+    }
+    // ⚠️ **写不下要说真话**（盘上没变 ⇒ ⇒ 不许界面装作存好了）。
+    if (hits(deskStore, 'persistError') === 0) {
+      problems.push('桌面端写盘失败没有说出来（persistError）');
+    }
+    if (problems.length) add('F10', '会话历史写盘（桌面端）', problems.join('；'));
+  }
+
+  // ---- F11 历史物理引擎：Tauri 下落文件，localStorage 退居回落＋迁移源 ----
+  {
+    const problems = [];
+    // ⚠️ 桌面端（Tauri）有自己的文件系统 ⇒ 历史不该住在 WebView 的 localStorage
+    // （约 5MB 配额、清掉 WebView 数据就没了）。web/dev 形态没有 Tauri ⇒
+    // localStorage 照旧（它仍是那三种场合的真运行面）。
+    if (hits(deskStorage, 'isTauriRuntime') === 0) {
+      problems.push('桌面端存储不认运行形态（isTauriRuntime）⇒ Tauri 下也写 localStorage');
+    }
+    if (hits(deskStorage, '__TAURI_INTERNALS__') === 0) {
+      problems.push('运行形态检测没有钉到 Tauri 的注入面（__TAURI_INTERNALS__）');
+    }
+    if (
+      hits(deskStorage, 'conversation_history_read') === 0 ||
+      hits(deskStorage, 'conversation_history_write') === 0
+    ) {
+      problems.push('Tauri 那一支没有走自有文件命令（conversation_history_read/write）');
+    }
+    // ⚠️ **迁移那一格** —— 老用户的历史还住在 localStorage：文件还没有时读它，
+    // 第一次**成功写盘之后**把它请出去（5MB 配额还给人用）。写成功之前不许删
+    // —— 删了又没写进去，那份历史就彻底没了。
+    const writeSeg = section(deskStorage, 'setItem: async', 'removeItem: async');
+    if (!writeSeg) {
+      problems.push('找不到 Tauri 写盘那一段（setItem: async）');
+    } else if (hits(writeSeg, 'localStorage.removeItem') === 0) {
+      problems.push('写成功之后没有把 localStorage 那份旧的请出去（迁移收尾）');
+    }
+    // ⚠️ **异步写盘错误也要说给界面听** —— commit 里那句看不见异步的错
+    // ⇒ ⇒ 引擎推（onStorageError）＋ store 订阅，两端都得在场。
+    if (hits(deskStorage, 'onStorageError') === 0 || hits(deskStore, 'onStorageError') === 0) {
+      problems.push('异步写盘失败没有推给界面（onStorageError 引擎与 store 两端都在场）');
+    }
+    // ⚠️ Rust 侧：命令真的在（「还没有 ≠ 读不到」＋ 原子写）。
+    if (
+      hits(deskHistoryRust, 'conversation_history_read') === 0 ||
+      hits(deskHistoryRust, 'conversation_history_write') === 0
+    ) {
+      problems.push('桌面 crate 没有历史落盘命令（conversation_history.rs）');
+    } else {
+      const readSeg = section(deskHistoryRust, 'conversation_history_read', 'conversation_history_write');
+      if (hits(readSeg, 'ErrorKind::NotFound') === 0) {
+        problems.push('读历史不认「还没有」那一格（NotFound 必须是 Ok(None)）');
+      }
+      const writeRustSeg = section(deskHistoryRust, 'conversation_history_write', 'conversation_history_remove');
+      if (hits(writeRustSeg, 'rename') === 0) {
+        problems.push('写历史不是原子写（先 .tmp 再 rename）');
+      }
+    }
+    // ⚠️ **注册必须钉到调用点**（invoke_handler）—— 定义了没人调与没有一样。
+    const handlerSeg = section(deskLibRs, 'invoke_handler(tauri::generate_handler![', '])');
+    if (!handlerSeg) {
+      problems.push('lib.rs 找不到 invoke_handler 注册段');
+    } else if (
+      hits(handlerSeg, 'conversation_history::conversation_history_read') === 0 ||
+      hits(handlerSeg, 'conversation_history::conversation_history_write') === 0
+    ) {
+      problems.push('历史命令没有注册进 invoke_handler（定义了没人调）');
+    }
+    if (problems.length) add('F11', '历史物理引擎（桌面端 Tauri）', problems.join('；'));
+  }
+
   // ---- F6 文档面契约：裸字节上传 ＋ snake_case 删除 ＋ 资料库只收 artifact ----
   {
     const problems = [];
@@ -246,8 +375,12 @@ export function evaluate(sources) {
     if (hits(mobDocs, '/hippocampus/api/documents') === 0) {
       problems.push('移动端文档面没走端脑透传的 /hippocampus/api/documents');
     }
-    if (hits(mobLibrary, "kind == 'artifact'") === 0) {
-      problems.push('资料库页不过滤 kind=artifact（用户自己传的资源会混进来）');
+    // ⚠️ **口径变了**（2026-11-27 并发那笔 `3a515ecd`）：资料库页从
+    // 「只列产物」改成「**全列**，但每行**带着自己的 kind**」（产物 / 文件）
+    // ⇒ ⇒ 一个永远空的分档＝假功能 ⇒ ⇒ 那一格改成量**新口径**：
+    // 产物与用户自己传的文件**不许混在一起而不说**。
+    if (hits(mobLibrary, 'isArtifact') === 0) {
+      problems.push('资料库页没有标出每一条自己的 kind（产物与用户自己传的文件混在一起而不说）');
     }
     if (hits(deskDocs, 'body: input.bytes as unknown as BodyInit') === 0) {
       problems.push('桌面端上传的 body 不是裸字节');
@@ -309,6 +442,12 @@ const SOURCE_SPECS = [
   { key: 'mobileLibrary', repo: null, rel: 'shadow-mobile/lib/screens/library_screen.dart', lang: 'dart' },
   { key: 'desktopTools', repo: null, rel: 'shadow-desktop/src/lib/clientTools.ts', lang: 'ts' },
   { key: 'desktopDocuments', repo: null, rel: 'shadow-desktop/src/lib/documentsClient.ts', lang: 'ts' },
+  { key: 'desktopCard', repo: null, rel: 'shadow-desktop/src/components/chat/ToolCallMessageCard.tsx', lang: 'ts' },
+  { key: 'desktopArtifactTile', repo: null, rel: 'shadow-desktop/src/components/chat/ArtifactImageTile.tsx', lang: 'ts' },
+  { key: 'desktopStore', repo: null, rel: 'shadow-desktop/src/stores/conversationStore.ts', lang: 'ts' },
+  { key: 'desktopStorage', repo: null, rel: 'shadow-desktop/src/lib/conversationStorage.ts', lang: 'ts' },
+  { key: 'deskHistoryRust', repo: null, rel: 'shadow-desktop/src-tauri/src/conversation_history.rs', lang: 'rust' },
+  { key: 'desktopLibRs', repo: null, rel: 'shadow-desktop/src-tauri/src/lib.rs', lang: 'rust' },
   { key: 'brainBoot', repo: 'telencephalon', rel: 'src/boot.rs', lang: 'rust' },
   { key: 'brainToolResultsTest', repo: 'telencephalon', rel: 'tests/shadow_tool_results.rs', lang: 'rust' },
   { key: 'hippocampusServer', repo: 'hippocampus', rel: 'hippocampus-server/src/lib.rs', lang: 'rust' },
@@ -381,7 +520,8 @@ function selfTest() {
       "                    child: ArtifactImageTile(",
     ].join(NL),
     mobileLibrary: [
-      "        _items = docs.where((d) => d.kind == 'artifact').toList();",
+      "        _items = docs;",
+      "                  '${doc.isArtifact ? l10n.libraryKindArtifact : l10n.libraryKindFile}',",
     ].join(NL),
     desktopTools: [
       "export function pickReportPayload(result: unknown): unknown {",
@@ -390,6 +530,7 @@ function selfTest() {
       "}",
       "export function artifactRefsOf(result: unknown): ArtifactRef[] {",
       "  const artifacts = (result as { artifacts?: unknown }).artifacts;",
+      "export function artifactImageRefsOf(result: unknown): ArtifactImageRef[] {",
       "    name: 'generate_image',",
       "          const doc = await documentsClient.upload({",
       "            kind: 'artifact',",
@@ -400,6 +541,60 @@ function selfTest() {
     ].join(NL),
     desktopDocuments: [
       "      body: input.bytes as unknown as BodyInit,",
+    ].join(NL),
+    desktopCard: [
+      "import { artifactImageRefsOf, imageAttachmentsOf, videoAttachmentOf } from '../../lib/clientTools';",
+      "import { ArtifactImageTile } from './ArtifactImageTile';",
+      "  const artifactImages = artifactImageRefsOf(call.result);",
+      "            <ArtifactImageTile",
+      "              artifactId={ref.artifactId}",
+    ].join(NL),
+    desktopArtifactTile: [
+      "export function ArtifactImageTile({ artifactId, testId }: ArtifactImageTileProps) {",
+      "    documentsClient",
+      "      .download(artifactId)",
+      '        role="alert"',
+    ].join(NL),
+    desktopStore: [
+      "      storage: createConversationStorage<ConversationState>(),",
+      "      partialize: (state) => ({",
+      "        conversations: stripImageBytesForStorage(state.conversations),",
+      "        persistError: null,",
+      "      }),",
+      "onStorageError(reportStorageError);",
+    ].join(NL),
+    desktopStorage: [
+      "export function stripImageBytesForStorage(conversations: Conversation[]): Conversation[] {",
+      "        const hasArchive = typeof artifactId === 'string' && artifactId !== '';",
+      "        if (!hasArchive) return item;",
+      "        delete next.b64;",
+      "export function isTauriRuntime(): boolean {",
+      "  const win = window as unknown as { __TAURI_INTERNALS__?: unknown };",
+      "  return win.__TAURI_INTERNALS__ != null;",
+      "}",
+      "    getItem: async (name) => {",
+      "        const read = await invoke<string | null>('conversation_history_read');",
+      "    setItem: async (name, value) => {",
+      "        await invoke('conversation_history_write', { contents: value });",
+      "        window.localStorage.removeItem(name);",
+      "    removeItem: async (name) => {",
+      "export function onStorageError(listener: (message: string | null) => void): () => void {",
+    ].join(NL),
+    deskHistoryRust: [
+      "#[tauri::command]",
+      "pub async fn conversation_history_read() -> Result<Option<String>, String> {",
+      "        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),",
+      "pub async fn conversation_history_write(contents: String) -> Result<(), String> {",
+      "    tokio::fs::rename(&tmp, &path)",
+      "pub async fn conversation_history_remove() -> Result<(), String> {",
+    ].join(NL),
+    desktopLibRs: [
+      "mod conversation_history;",
+      "        .invoke_handler(tauri::generate_handler![",
+      "            conversation_history::conversation_history_read,",
+      "            conversation_history::conversation_history_write,",
+      "            conversation_history::conversation_history_remove,",
+      "        ])",
     ].join(NL),
     brainBoot: [
       "        let blob_override = if std::env::var_os(\"BLOB_BACKEND\").is_some() {",
@@ -456,11 +651,28 @@ function selfTest() {
     { rule: 'F8', label: 'F8（blob 默认注入没了）', mutate: (s) => {
       s.brainBoot = s.brainBoot.replace('BlobConfig::Fs', 'BlobConfig::None');
     } },
+    { rule: 'F9', label: 'F9（桌面端不按引用取字节渲染）', mutate: (s) => {
+      // ⚠️ **变异名不许包含原名** —— 'ArtifactImageTileX' 里**含** 'ArtifactImageTile'
+      // ⇒ ⇒ 子串计数照样命中 ⇒ ⇒ 尺子「没咬到」（真撞过：变异零红被当成判据对）。
+      s.desktopCard = s.desktopCard.split('ArtifactImageTile').join('ArtifactTileX');
+    } },
+    { rule: 'F10', label: 'F10（写盘那一份仍留着 base64）', mutate: (s) => {
+      s.desktopStorage = s.desktopStorage.split('delete next.b64').join('// kept');
+    } },
     { rule: 'F8', label: 'F8b（「谁赢」那条规则不唯一）', mutate: (s) => {
       s.hippocampusServer = s.hippocampusServer.replace(
         'blob_override.unwrap_or_else(BlobConfig::from_env)',
         'blob_override.unwrap_or(BlobConfig::from_env)',
       );
+    } },
+    { rule: 'F11', label: 'F11（引擎不认形态 ⇒ Tauri 下也写 localStorage）', mutate: (s) => {
+      s.desktopStorage = s.desktopStorage.replace('isTauriRuntime', 'engineChoiceGone');
+    } },
+    { rule: 'F11', label: 'F11b（迁移收尾没了 ⇒ 写成功也不清旧的）', mutate: (s) => {
+      s.desktopStorage = s.desktopStorage.replace('window.localStorage.removeItem(name);', 'sessionStorageKeep();');
+    } },
+    { rule: 'F11', label: 'F11c（命令定义了但没注册进 invoke_handler）', mutate: (s) => {
+      s.desktopLibRs = s.desktopLibRs.replace('conversation_history::conversation_history_read', 'history_read_gone');
     } },
   ];
 

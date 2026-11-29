@@ -180,7 +180,13 @@
       "me": "Me"
     }
   },
+  "artifactImage": {
+    "loading": "Fetching the image…",
+    "unavailable": "The image can't be fetched",
+    "alt": "Generated image"
+  },
   "conversation": {
+    "historyNotSaved": "This turn wasn't saved (local storage is full) — what's on disk is still the previous state; reopen and you'll lose it",
     "title": "Conversation",
     "newChat": "New Chat",
     "noConversations": "No conversations yet",
@@ -1257,6 +1263,7 @@
     "empty": "Catalog is empty (no neuron embedded in the brain, or no catalog source configured)."
   },
   "clientTools": {
+    "notArchived": "Not archived to the library — after reopening, this image can't be fetched",
     "imageGenerated": "Generated {{count}} image(s) ({{size}}) and showed them to the user.",
     "videoGenerated": "The video was generated and shown to the user: {{url}}",
     "videoProcessing": "The video is still rendering (task {{taskId}}, model {{model}}) — ask me again in a moment to fetch it.",

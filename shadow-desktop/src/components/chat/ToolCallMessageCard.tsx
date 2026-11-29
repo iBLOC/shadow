@@ -1,7 +1,10 @@
+import { useTranslation } from 'react-i18next';
+
 import { ToolPartRouter } from './ToolPartRouter';
 import { A2uiToolSurface, a2uiEvents, a2uiReport } from './A2uiToolSurface';
-import { imageAttachmentsOf, videoAttachmentOf } from '../../lib/clientTools';
+import { artifactImageRefsOf, imageAttachmentsOf, videoAttachmentOf } from '../../lib/clientTools';
 import { VideoAttachment } from './VideoAttachment';
+import { ArtifactImageTile } from './ArtifactImageTile';
 import type { ToolField } from './ClientToolForm';
 import type { ToolUIPart } from './toolPartTypes';
 import type { ToolCallMessage } from '../../types';
@@ -80,6 +83,8 @@ export function ToolCallMessageCard({
   onDeny,
   onSubmitInput,
 }: ToolCallMessageCardProps) {
+  const { t } = useTranslation();
+
   // ⚠️ **A2UI 内联** —— 工具结果里带了 A2UI 事件 ⇒ ⇒ 界面就画在**这条消息里**
   // （不是顶部面板、不是另一个页面）⇒ ⇒ 用户往回翻还能看见它。
   const inlineEvents = a2uiEvents(call.result);
@@ -88,6 +93,25 @@ export function ToolCallMessageCard({
   // **这条消息里**（用户往回翻还能看见）；base64 本身**不许**再进输出卡片
   // （几百 KB 的字节甩在用户脸上 = 一坨协议字节）。
   const images = imageAttachmentsOf(call.result);
+
+  // ⚠️ **按引用取字节的那一支**（2026-11-27，与移动端孪生）——
+  // 历史里的工具卡**只有引用**（字节在资料库里，**不在会话历史里**）
+  // ⇒ ⇒ 按 id 取回字节重画 ⇒ ⇒ 「重开之后那张图还在」这件事才成立。
+  //
+  // ⚠️ **两支不重叠**：带 b64 的条目**不进来** ⇒ ⇒ 同一次生成**只画一张**
+  // （现场画的那一张已经在了）。
+  const artifactImages = artifactImageRefsOf(call.result);
+
+  // ⚠️ **归档失败如实说**（不静默）—— 生成成功了、但资料库里**没有**
+  // ⇒ ⇒ 重开取不回 ⇒ ⇒ 用户得知道这件事（与移动端同一句口径）。
+  const archiveErrorRaw =
+    call.result && typeof call.result === 'object' && !Array.isArray(call.result)
+      ? (call.result as { archiveErrorText?: unknown }).archiveErrorText
+      : undefined;
+  const archiveError =
+    typeof archiveErrorRaw === 'string' && archiveErrorRaw !== ''
+      ? archiveErrorRaw
+      : null;
 
   // ⚠️ **视频内联** —— `generate_video` 的结果里带了视频（归档引用或直链）
   // ⇒ ⇒ 同样画在**这条消息里**（用户往回翻还能看见）⇒ ⇒ 与图片同一路。
@@ -99,7 +123,7 @@ export function ToolCallMessageCard({
   // 再把原始 JSON 一并甩出来 ⇒ 用户看到的是一坨协议字节（而不是人话）。
   const report = a2uiReport(call.result);
   const displayOutput =
-    (inlineEvents || images.length > 0 || video) && report
+    (inlineEvents || images.length > 0 || artifactImages.length > 0 || video) && report
       ? { value: report }
       : undefined;
 
@@ -114,6 +138,17 @@ export function ToolCallMessageCard({
               src={img.url}
               alt={img.size ? `generated image (${img.size})` : 'generated image'}
               className="max-h-96 w-auto max-w-full rounded-md border border-border"
+            />
+          ))}
+        </div>
+      ) : null}
+      {artifactImages.length > 0 ? (
+        <div className="flex flex-col gap-2" data-testid="tool-call-artifact-images">
+          {artifactImages.map((ref, i) => (
+            <ArtifactImageTile
+              key={`${ref.artifactId}-${i}`}
+              artifactId={ref.artifactId}
+              testId={`tool-call-artifact-image-${i}`}
             />
           ))}
         </div>
@@ -139,6 +174,17 @@ export function ToolCallMessageCard({
           onSubmitInput ? (_toolCallId, output) => onSubmitInput(output) : undefined
         }
       />
+      {archiveError ? (
+        <div
+          className="px-2 text-xs text-muted-foreground"
+          data-testid="tool-call-archive-error"
+        >
+          {/* ⚠️ **原话独立于 i18n 插值** —— 插值会被词表吃掉，
+              这一句必须**原样**落在界面上（失败要原话说出来）。 */}
+          {t('clientTools.notArchived')}
+          {archiveError ? `：${archiveError}` : ''}
+        </div>
+      ) : null}
       {footerText(call) && (
         <div
           className="px-2 text-xs text-muted-foreground"

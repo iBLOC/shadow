@@ -2,6 +2,7 @@ mod admin_token;
 mod brain_face;
 mod computer_use;
 mod config_manager;
+mod conversation_history;
 mod crypto;mod device_notifications;
 mod device_audio;
 
@@ -555,6 +556,11 @@ pub fn run() {
             document_feishu_enabled,
             document_load_snapshot,
             document_save_snapshot,
+            // 会话历史落盘（桌面端 Tauri 形态）—— 历史不再只住 WebView 的
+            // localStorage：Tauri 下落 `config_dir/shadow/conversation-history.json`。
+            conversation_history::conversation_history_read,
+            conversation_history::conversation_history_write,
+            conversation_history::conversation_history_remove,
             preview::preview_open,
             preview::preview_close,
             inline_preview::inline_preview_open,
