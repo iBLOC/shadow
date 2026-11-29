@@ -31,7 +31,9 @@
  *   `admin_key` / `shadow` + `key` / `credential`）出现
  *   `unwrap_or_else(|| "字面量".to_string())` / `.unwrap_or("字面量")`。
  *   ⇒ 这就是「那把钥匙根本不是秘密」。
- * - **C：前端硬编码凭据默认值** —— TS/Dart 里 `?? '字面量'` 且那一行谈到 token/key。
+ * - **C：前端硬编码凭据默认值** —— TS/Dart 里 `?? '字面量'` 且那一行谈到**凭据标识符**
+ *   （admin_token / apiKey / credential / secret …）——⚠️ 不是「行里有 key 这几个字母」
+ *   （键盘 key、检索 keyword 都是真现场的误报形状，见 checkFrontendLiteralDefault 注释）。
  *
  * ## 防假绿（这条最重要）
  *
@@ -270,7 +272,20 @@ function checkLiteralDefault(code, file, lineOf, lang) {
 
 /**
  * C：前端硬编码凭据默认值 —— 纯函数（零 I/O）⇒ ⇒ 自检能喂夹具证伪它。
+ *
+ * ⚠️ **收紧（2026-11-29）**：原来的行级词表是裸子串 `(token|key|secret|credential)`
+ * ⇒ ⇒ 两个真现场被喂饱：
+ *   - 移动端 vendored astryx ⟪hotkeys.dart:118⟫ —— ⟪key.debugName ?? '?'⟫
+ *     （键盘的 key：热键**显示标签**的回退字符，不是凭据）
+ *   - 移动端 ⟪documents_client.dart:473⟫ —— ⟪channel ?? 'keyword'⟫
+ *     （检索**通道名**，「keyword」里含「key」）
+ * ⇒ ⇒ 「这一行谈凭据」要用**凭据标识符形状**判（admin_token / apiKey / …），
+ * 不是「行里有这几个字母」——裸 ⟪key⟫ 在键盘／索引／缓存语境里遍地都是。
+ * 裸 ⟪token⟫ 仍算凭据，但必须是**整词**（⟪tokenizer⟫ 不算）。
  */
+const FRONTEND_CRED_RE =
+  /(admin[_-]?token|admin[_-]?key|api[_-]?key|auth[_-]?token|access[_-]?token|shadow.*key|private[_-]?key|credential|secret|password)|(?<![A-Za-z0-9])token(?![A-Za-z0-9])/i;
+
 function checkFrontendLiteralDefault(code, file) {
   const hits = [];
   const lines = String(code || '').split('\n');
@@ -279,7 +294,7 @@ function checkFrontendLiteralDefault(code, file) {
     if (!m) return;
     const literal = m[1] ?? m[2] ?? '';
     if (!literal) return;
-    if (!/(token|key|secret|credential)/i.test(line)) return;
+    if (!FRONTEND_CRED_RE.test(line)) return;
     hits.push({
       rule: 'C',
       file,
@@ -386,6 +401,26 @@ function selfTest() {
 
   add('孪生：C 不命中 —— 同一行形状但那行不谈凭据', () => {
     const hits = checkFrontendLiteralDefault("const themeName = cfg.X ?? 'dark';\n", 'x.ts');
+    return hits.length === 0;
+  });
+
+  add('C 命中（标识符形状）：apiKey 的字面量默认值', () => {
+    const hits = checkFrontendLiteralDefault(
+      "const apiKey = process.env.API_KEY ?? 'hunter2-shipped-in-the-bundle';\n",
+      'x.ts',
+    );
+    return hits.length === 1 && hits[0].rule === 'C' && hits[0].literal === 'hunter2-shipped-in-the-bundle';
+  });
+
+  add('孪生：C 不命中 —— 真现场两形状逐字入仓（子串 key 不算凭据）', () => {
+    // ⚠️ 这两行逐字抄自 2026-11-29 被误报的真现场（hotkeys.dart:118 ＋
+    // documents_client.dart:473）⇒ ⇒ 若将来词表又放宽，这条夹具立刻红。
+    const hits = checkFrontendLiteralDefault(
+      "if (label.isEmpty) return key.debugName ?? '?';\n" +
+        "channel: json['channel'] as String? ?? 'keyword',\n" +
+        "const tokenizer = cfg.model ?? 'gpt2';\n",
+      'x.dart',
+    );
     return hits.length === 0;
   });
 
