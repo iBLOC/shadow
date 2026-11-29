@@ -86,6 +86,11 @@
  *      —— 目录说了「可达」⇒ ⇒ 客户端就得**照着画可达的**
  *      ⇒ ⇒ 不画可达的 ＝ 用户画不出端脑支持的那种
  *      ⇒ ⇒ 画了不可达的 ＝ 用户画出一个必定编不出来的东西
+ *   F10 **数字链不许把三值压成两值：「没填」≠「填 0」**（2026-11-29 㤢⑲ 新加）
+ *      —— 端脑那侧 ⟪timeout_ms: Option<u64>⟫ 是**三值**（缺席/0/其它）
+ *      ⇒ ⇒ 0 是合法值不是哨兵（⟪build.rs⟫ 把 JSON 0 读成 Some(0) ⇒ ⇒ 立即超时）
+ *      ⇒ ⇒ 可选数字**不许预填**；空串 ⇒ 「没填」；清空 ⇒ **删键**
+ *      ⇒ ⇒ ⟪out[name]=undefined⟫ 键仍存在 ⇒ ⇒ 服务端仍读到「那一格存在」
  *
  * ⚠️ **快照位钉的是「欠到哪了」不是「对错」** —— F1 的第四格／F2／F5 今天的
  *   基线**就是缺陷**（8 种节点装不上、5 个参数被丢、ToolNode 没人造）。
@@ -116,7 +121,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 33;
+export const RULE_COUNT = 34;
 
 /**
  * 事实基线（实测 ⇒ ⇒ 快照位的「今天」）。
@@ -966,6 +971,33 @@ export function evaluate(sources) {
         '客户端的 FlowKindSpec **没有**「可达」那一格 ⇒ ⇒ 客户端看不见端脑的判断');
     }
   }
+
+  // ── F10：数字链「没填」≠「填 0」（2026-11-29 㤢⑲ 新加）──────────────
+  //
+  // ⚠️ **为什么单列一条**：端脑那侧 ⟪timeout_ms: Option<u64>⟫ 是**三值**
+  //   （缺席/0/其它）⇒ ⇒ 0 是**合法值**不是哨兵
+  //   （⟪build.rs⟫ 的 ⟪.and_then(|v| v.as_u64())⟫ 把 JSON 里的 0 读成 Some(0)
+  //   ⇒ ⇒ 每次派发**立即超时**，而图上「存成功了」——失败长得像成功）。
+  //   客户端预填 0 或「写 undefined 保键」都把三值压成两值。
+  // ⚠️ **词元钉到代码那一步，不钉注释**（stripComments 先剥注释）。
+  {
+    const studioCode = stripComments(desktopStudio);
+    // ❶ 可选数字**不预填** —— 只有必填才填 0 让键存在。
+    if (hits(studioCode, 'if (p.required) out[p.name] = 0') === 0) {
+      add('F10', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
+        'Studio **把可选数字预填成 0** ⇒ ⇒ 「没填」被说成「填了 0」 ⇒ ⇒ 端脑读 Some(0) ⇒ ⇒ 立即超时');
+    }
+    // ❷ 空串 ⇒ 「没填」那一格（undefined），不是 0。
+    if (hits(studioCode, "if (text.trim() === '') return undefined") === 0) {
+      add('F10', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
+        'Studio 数字空串**又被静默转成 0** ⇒ ⇒ 「空」与「没填」两格塌成一格');
+    }
+    // ❸ 清空 ⇒ **删键** —— ⟪out[name]=undefined⟫ 键仍存在（'x' in obj 为真）。
+    if (hits(studioCode, 'delete out[name]') === 0) {
+      add('F10', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
+        'Studio 清空参数**写 undefined 而不是删键** ⇒ ⇒ 键仍存在 ⇒ ⇒ 服务端仍读到「那一格存在」');
+    }
+  }
   return findings;
 }
 
@@ -1413,6 +1445,17 @@ export function goodFixtures() {
       'await telencephalonClient.createFlow(def);',
       'await telencephalonClient.runFlow(flowId, {});',
       'const drawable = schema.kinds.filter((k) => k.available !== false);',
+      // F10 的三格（形状与真文件一致 —— 缩进逐字对齐变异串）
+      'function defaultParams(spec) {',
+      '        if (p.required) out[p.name] = 0',
+      '}',
+      "function fromText(ty, text) {",
+      "    if (text.trim() === '') return undefined",
+      '}',
+      'function withParam(base, name, value) {',
+      '    if (value === undefined) delete out[name]',
+      '    else out[name] = value',
+      '}',
     ].join(NL),
     desktopClient: [
       'export interface FlowKindSpec {',
@@ -1830,6 +1873,34 @@ export function selfTest() {
         'const drawable = schema.kinds;',
       ),
       rule: 'F9',
+    },
+    {
+      name: 'M-F10a 可选数字又被预填 0',
+      key: 'desktopStudio',
+      text: good.desktopStudio.replace(
+        '        if (p.required) out[p.name] = 0' + NL,
+        '        out[p.name] = 0' + NL,
+      ),
+      rule: 'F10',
+    },
+    {
+      name: 'M-F10b 数字空串又被转成 0',
+      key: 'desktopStudio',
+      text: good.desktopStudio.replace(
+        "    if (text.trim() === '') return undefined" + NL,
+        '',
+      ),
+      rule: 'F10',
+    },
+    {
+      name: 'M-F10c 清空又写 undefined 而不是删键',
+      key: 'desktopStudio',
+      text: good.desktopStudio.replace(
+        '    if (value === undefined) delete out[name]' + NL +
+          '    else out[name] = value' + NL,
+        '    out[name] = value' + NL,
+      ),
+      rule: 'F10',
     },
     {
       name: 'M-B13a 直送的请求体那一格没了（送到≠生效）',
