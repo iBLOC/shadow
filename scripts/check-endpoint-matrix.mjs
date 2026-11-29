@@ -88,7 +88,39 @@ function walkRust(dir, out = []) {
   return out;
 }
 
-/** 把源码里的 `.route("…"` 逐条解析出来。 */
+/**
+ * 把源码里的 `.route("…"` 逐条解析出来。
+ *
+ * ⚠️ **只判「产品段」**：`#[cfg(test)]` 里的**夹具路由**不是大脑的真面 ——
+ * voice.rs 的 mock 上游写的是字面量（`/audio/speech`／`/t2a_v2`／`/chat/completions`
+ * 那一族），providers.rs 的也写字面量（`/v1/models`）⇒ ⇒ 闸按**源码文本**扫
+ * ⇒ ⇒ 20 条假「源码里有、表里没有」⇒ ⇒ **判定表被夹具带跑**（把假面登记进表
+ * 才是更坏的选择：那张表记录的是「该锁什么」）。
+ * providers.rs 里已有「路径做成运行期变量 ⇒ 闸看不见」的写法，但那是**代码侧
+ * 迁就尺子**；尺子自己应分得清夹具与产品 ⇒ ⇒ 逐文件切 `#[cfg(test)]`
+ * （与 check-lobe-dispatch／check-adk2-workflow-tools 同一族做法）。
+ */
+function routesInText(text, fileLabel) {
+  const routes = [];
+  // `.route("path", …)` —— 路径是**第一个**参数；中间可能有换行。
+  const re = /\.route\(\s*"([^"]+)"/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    const path = m[1];
+    // 方法：在这一行（或往后几行）里找 `get(` / `post(` / `put(` / `delete(` / `patch(`。
+    const tail = text.slice(m.index, m.index + 220);
+    const method =
+      /\b(get|post|put|delete|patch|head)\s*\(/.exec(tail)?.[1]?.toUpperCase() ?? 'GET';
+    routes.push({ path, method, file: fileLabel });
+  }
+  return routes;
+}
+
+/** 第一个 `#[cfg(test)]` 之前才是产品面（Rust 惯例：测试在后）。 */
+function productText(raw) {
+  return raw.split('#[cfg(test)]')[0];
+}
+
 function routesInSource(sourceRoot) {
   const files = [
     ...walkRust(join(sourceRoot, 'src', 'api')),
@@ -96,18 +128,12 @@ function routesInSource(sourceRoot) {
   ];
   const routes = [];
   for (const file of files) {
-    const text = readFileSync(file, 'utf8');
-    // `.route("path", …)` —— 路径是**第一个**参数；中间可能有换行。
-    const re = /\.route\(\s*"([^"]+)"/g;
-    let m;
-    while ((m = re.exec(text)) !== null) {
-      const path = m[1];
-      // 方法：在这一行（或往后几行）里找 `get(` / `post(` / `put(` / `delete(` / `patch(`。
-      const tail = text.slice(m.index, m.index + 220);
-      const method =
-        /\b(get|post|put|delete|patch|head)\s*\(/.exec(tail)?.[1]?.toUpperCase() ?? 'GET';
-      routes.push({ path, method, file: file.replace(sourceRoot + '\\', '') });
-    }
+    routes.push(
+      ...routesInText(
+        productText(readFileSync(file, 'utf8')),
+        file.replace(sourceRoot + '\\', ''),
+      ),
+    );
   }
   return routes;
 }
@@ -405,6 +431,21 @@ function selfTest() {
     '`GET /api/telencephalon/agents` 这一行的方法写在反引号里。',
   ].join('\n');
 
+  // —— 源码侧：尺子自己要分得清「夹具」与「产品」（不依赖端脑源码在位）——
+  const SRC = [
+    'let app = Router::new()',
+    '    .route("/api/real/surface", get(list));',
+    '#[cfg(test)]',
+    'mod tests {',
+    '    let mock = Router::new().route(',
+    '        "/fixture/mock-upstream",',
+    '        post(|| async {}),',
+    '    );',
+    '}',
+  ].join('\n');
+  const prod = routesInText(productText(SRC), 'fixture.rs');
+  const raw = routesInText(SRC, 'fixture.rs'); // 不切 ⇒ 对照：证明「是切这一刀在起作用」
+
   const toks = mentionedPathsIn(SAMPLE);
   const has = (t) => toks.includes(t);
   const cases = [
@@ -415,9 +456,13 @@ function selfTest() {
     ['方法前缀被剥掉', has('/api/telencephalon/agents')],
     ['跨行跨度不会被当成路径（它本来就不是触发器）', !toks.some((t) => t.includes('\n'))],
     ['认出来的 token 数合理（不是 0，也不是全文）', toks.length >= 6 && toks.length <= 14],
+    ['源码侧：cfg(test) 之前的真路由被认出（含多行 .route( 换行 "path")', prod.some((r) => r.path === '/api/real/surface' && r.method === 'GET')],
+    ['源码侧：cfg(test) 里的夹具路由不算产品面', !prod.some((r) => r.path === '/fixture/mock-upstream')],
+    ['对照：不切 cfg(test) 时夹具会被算成路由 ⇒ 是切这一刀在起作用（负控）', raw.some((r) => r.path === '/fixture/mock-upstream')],
+    ['对照：夹具那条多行路由的方法被认成 POST ⇒ 多行形状尺子不钝', raw.some((r) => r.path === '/fixture/mock-upstream' && r.method === 'POST')],
   ];
 
-  console.log('自检：文档形态 → 路径 token');
+  console.log('自检：文档形态 → 路径 token ＋ 源码解析（夹具/产品分家）');
   for (const [name, ok] of cases) {
     console.log(`  ${ok ? '✔' : '✘'} ${name}`);
   }

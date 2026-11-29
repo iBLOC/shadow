@@ -528,6 +528,10 @@ WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这�
 | `/api/flows/traces/ingest` | POST | flow | — | 灌 trace |
 | `/api/flows/draft/{id}/promote` | POST | flow | ✅ | 把草稿转正 ⇒ 进正式执行路径 |
 | `/api/flows/draft/{id}/reject` | POST | flow | ✅ | 驳回草稿 |
+| `/api/flows/{id}/resume` | POST | flow | ✅ | **恢复一条暂停的工作流**（暂停→恢复链 2026-11-19/20 闭合：回包里的 `interruptId` 逐字抄自引擎，答案按 id 配对 ⇒ 执行权重与 `/run` 同级）⇒ ⇒ 2026-11-29 补录：`src/flow/api/mod.rs` |
+| `/api/telencephalon/data/task` | POST | data_task | ✅ | **跑本体「数据任务」**（桌面本体页与移动端本体客户端都在用 ⇒ 递叶区 agent 执行 ⇒ 有模型消耗与写副作用）⇒ ⇒ 2026-11-29 补录：`src/api/data_task.rs` |
+| `/api/telencephalon/images/generations` | POST | images | ✅ | **出图**（烧云额度；key 密封在端脑 ⇒ 客户端不许直连 provider）⇒ 与 `videos/generations` 同族（出图一步、视频两步）⇒ ⇒ 2026-11-29 补录：`src/api/images.rs` |
+| `/models/capability-overrides` | PUT | providers | ✅ | **人工覆盖「能力 → 模型」分档**（写门 `admin_door` 已就位 ⇒ 改这一格改变分档与叶区匹配行为）⇒ ⇒ 2026-11-29 补录：`src/api/providers.rs` |
 | `/models/providers` | POST | providers | — | 加 provider |
 | `/models/providers/{id}` | PUT,DELETE | providers | — | 改/删 provider（含 api_key） |
 | `/models/providers/{id}/auto-match` | POST | providers | — | 自动匹配模型 |
@@ -571,6 +575,8 @@ WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这�
 | `/api/telencephalon/lobes/capability-defaults` | GET | lobe_manifest | ✅ | 叶区**分档默认模型**（这台大脑每一类能力分别用哪个模型）⇒ ⇒ 读门（影子锁 ∪ admin token） |
 | `/api/telencephalon/lobes/model-slots` | GET | lobe_manifest | ✅ | **每个叶区要哪几档模型**（槽位表：前额叶 llm／顶叶 llm＋时序／颞叶 asr＋tts＋llm＋翻译／枕叶 vlm＋纯视觉；非必选那三档**空着时由对话模型顶上**）⇒ ⇒ 客户端照它渲染，**不自己造名单** |
 | `/api/telencephalon/lobes/routing` | GET | lobe_manifest | —（**颞叶／顶叶／枕叶**在用） | **逐叶区的「能力 → 模型」映射**（写面 `PUT /lobes/capability-defaults` 存的那份，**整份存整份发**）⇒ ⇒ 三叶区**读它**才拿到「本叶区这一档用哪枚模型」（env ＞ 端脑 ＞ 未选）⇒ ⇒ 读门（影子锁 ∪ admin token）⇒ ⇒ **这是 2026-11-19 那一刀三叶区的新钥匙** |
+| `/api/telencephalon/lobes/capability-catalog` | GET | lobe_manifest | —（**桌面**在用） | **机器可读的「有哪些能力」目录**（能力词表/分档卡照它读 ⇒ 客户端不许自己造能力名单）⇒ ⚠️ 这一条现在**没有门** ⇒ ⇒ 2026-11-29 补录：`src/api/lobe_manifest.rs` |
+| `/models/capability-overrides` | GET | providers | — | **「能力 → 模型」人工覆盖表本身**（分档卡与模型页显示覆盖来源）⇒ ⇒ 读门 `read_door`（影子锁 ∪ admin token）已就位 ⇒ ⇒ 2026-11-29 补录：`src/api/providers.rs` |
 | `/api/telencephalon/lobes/list` | GET | lobe_runtime | ✅ | 叶区清单 |
 | ~~`/api/telencephalon/devices` \| `/{id}`~~ | GET | ~~device~~ | — | **已下线**（2026-11-03 端脑仓下线「设备 MCP server」整条路：`src/api/device.rs` 删除 ⇒ 这张面不复存在） |
 | `/api/telencephalon/video-sources` \| `/{id}` | GET | video_source | — | 视频源清单 |
