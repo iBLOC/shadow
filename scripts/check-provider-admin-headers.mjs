@@ -567,6 +567,8 @@ const SELF_TEST_POLICY = [
   '# 移动端那一族的形状：auto 门按方法派生 / read 门',
   '/api/sessions/* * auto',
   '/v1/models * read',
+  '# auto 按方法派生：真表里的 /v1/* 那一行（GET=读，POST=写）—— 叶区 TTS 腿现场',
+  '/v1/audio/speech * auto',
 ].join('\n');
 
 const SELF_TEST_ENTRIES = parsePolicyText(SELF_TEST_POLICY).entries;
@@ -1622,6 +1624,63 @@ Future<void> probe() async {
   await http.post(Uri.parse('$kBase/models/providers'), body: '{}',
       headers: {'Content-Type': 'application/json'});
   expect(last.statusCode, anyOf(401, 403), reason: '这一发应当被拒');
+}`],
+    want: 'red',
+  },
+  {
+    name: 'D39 base 住在**类级 getter**里 ⇒ 追真值判得住（旧版：作用域判据把 getter 自己那一格当成「隔壁函数的局部」⇒ 追不到 base ⇒ 判不了＝假读数）',
+    files: [`static int? Function()? runtimeNeuronPort;
+
+static String get _rustTtsUrl => 'http://127.0.0.1:\${runtimeNeuronPort?.call() ?? 0}/v1/audio/speech';
+
+Map<String, String> _doorHeaders() {
+  final h = <String, String>{};
+  final token = adminToken;
+  if (token != null) h['X-Admin-Token'] = token;
+  return h;
+}
+
+Future<void> speakRust(String text) async {
+  await http.post(Uri.parse(_rustTtsUrl),
+      body: jsonEncode({'text': text}),
+      headers: {'Content-Type': 'application/json', ..._doorHeaders()});
+}`],
+    want: 'conditional',
+    wantBuilders: 1,
+  },
+  {
+    name: 'D40 base 来自**函数返回的字面量**（名字不含 host 词 ⇒ 旧版只追变量赋值 ⇒ 路径抽不出 ⇒ 判不了）',
+    files: [`String brainFace() {
+  return 'http://127.0.0.1:60080';
+}
+
+Future<void> load() async {
+  await http.get(Uri.parse('\${brainFace()}/v1/models'), headers: {'X-Shadow-Key': key()});
+}`],
+    want: 'green',
+  },
+  {
+    name: 'D41 headers 里 `...await injected()` 追不到定义 ⇒ 「判不了」不许写成「没递任何头」（真现场 agui_client.dart:190-198 —— `readHeaders` 是注入的函数）',
+    files: [`Future<void> stream(String conversationId) async {
+  final Map<String, String> headers = <String, String>{
+    'Content-Type': 'application/json',
+    ...await readHeaders(),
+  };
+  final http.Request req = http.Request(
+    'POST',
+    Uri.parse('$baseUrl/shadow/v1/conversations/x/ag-ui:stream'),
+  );
+  req.headers.addAll(headers);
+}`],
+    want: 'unknown',
+  },
+  {
+    name: 'D42 `...X()` 展开追到了**真构建器但没有凭据** ⇒ 仍是红（盲区不许吞掉真缺陷 —— 与 D41 是两格）',
+    files: [`Map<String, String> plainHeaders() => {'Content-Type': 'application/json'};
+
+Future<void> stream() async {
+  final req = http.Request('POST', Uri.parse('http://127.0.0.1:60080/models/providers'));
+  req.headers.addAll(<String, String>{...plainHeaders()});
 }`],
     want: 'red',
   },

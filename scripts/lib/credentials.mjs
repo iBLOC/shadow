@@ -1265,7 +1265,15 @@ export function dartResolveLocal(ctx, name, at = null) {
         const decl = dartFnOf(ctx, m.index);
         // 文件／类级别（不在任何函数里）⇒ 可见；
         // 同一个函数或**祖先**函数里 ⇒ 可见；另一个函数里 ⇒ 不可见。
-        if (decl && !(decl === cur || (decl.start <= cur.start && decl.end >= cur.end))) continue;
+        // ⚠️ **类级 getter／方法本身不是「另一个函数里的同名局部」** ——
+        // `static String get _rustTtsUrl => 'http://127.0.0.1:…/v1/audio/speech';`
+        // 的声明那一格在函数表里（⟪dartFnOf⟫ 返回它自己，⟪start⟫ 正是声明的位置）
+        // ⇒ 旧判据「不在这一发所在函数内 ⇒ 跳过」把**类级那一格**当成别人的局部
+        // ⇒ 真现场 tts_engine.dart:673 追不到 base ⇒ 路径 null ⇒
+        // 「判不了」＝**假读数**（那一发明明挂 ⟪_doorHeaders⟫，面与门都看得见）。
+        // 通形：**作用域判据坐在函数表上 —— 「表里有这一格」不等于「这一格在别的函数里」。**
+        if (decl && decl !== cur && decl.start !== m.index &&
+            !(decl.start <= cur.start && decl.end >= cur.end)) continue;
       }
       let i = m.index + m[0].length, depth = 0;
       while (i < code.length) {
@@ -1343,18 +1351,49 @@ function replaceOutsideDartStrings(text, re, cb) {
   return out;
 }
 
+/**
+ * 路径段也可以是**同文件那个函数返回值** ——
+ * `Uri.parse('$baseUrl${aguiStreamPath(conversationId)}')` 里
+ * ⟪aguiStreamPath⟫ 就在同一本文件，函数体是 ⟪return '/shadow/v1/conversations/…/ag-ui:stream';⟫
+ * ⇒ 不追这一跳 ⇒ 路径段折叠成 ⟪{}⟫ ⇒ 连字面锚都没有 ⇒
+ * 真现场 agui_client.dart:194 被记成「判不了」＝**假读数**
+ * （那一发挂 ⟪readHeaders⟫，读门 ∪ admin 两把都递）。
+ *
+ * ⚠️ **只认「函数体就是一个 ⟪return⟫ 字面量」** —— 别的形状（条件分支／拼接／
+ * 运行时值）不猜；猜出来的路径比看不见更坑（通形：**追到字面量才算追完，追不到要说「追不到」**）。
+ * 作用域判据与 ⟪dartResolveLocal⟫ 同一把尺（参数不是函数；别的函数里的同名函数不算）。
+ */
+export function dartFnReturnLiteral(ctx, name, at = null) {
+  const code = ctx.code;
+  const cur = at === null ? null : dartFnOf(ctx, at);
+  // ⚠️ 名字若是这一发所在函数的**参数** ⇒ 它是运行时值，不许追（同 ⟪dartResolveLocal⟫）。
+  if (cur && cur.params.includes(name)) return null;
+  for (const m of [...code.matchAll(new RegExp('\\b' + name + '\\s*(?:<[^<>]*>)?\\s*\\([^()]*\\)\\s*(?:async\\s*)?\\{', 'g'))]) {
+    const decl = dartFnOf(ctx, m.index);
+    if (cur && decl && decl !== cur && decl.start !== m.index &&
+        !(decl.start <= cur.start && decl.end >= cur.end)) continue;
+    const ret = /^\s*return\s+(['"`])((?:[^\\]|\\.)*?)\1\s*;/.exec(code.slice(m.index + m[0].length, m.index + m[0].length + 400));
+    if (ret) return ret[2];
+  }
+  return null;
+}
+
 export function dartExpandVars(ctx, expr, at = null) {
   let out = expr;
   for (let guard = 0; guard < 5; guard += 1) {
     const before = out;
-    out = out.replace(/\$\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}|\$([A-Za-z_][A-Za-z0-9_]*)/g, (mm, a, b) => {
-      const name = a || b;
-      const value = dartResolveLocal(ctx, name, at);
-      if (!value) return mm;
-      const lit = /^\s*(['"`])((?:[^\\]|\\.)*?)\1\s*$/.exec(value);
-      if (!lit) return mm;
-      return lit[2];
-    });
+    out = out.replace(
+      /\$\{\s*([A-Za-z_][A-Za-z0-9_]*)(\s*\([^{}]*\))?\s*\}|\$([A-Za-z_][A-Za-z0-9_]*)/g,
+      (mm, name, call, bare) => {
+        const n = name || bare;
+        const value = call ? dartFnReturnLiteral(ctx, n, at) : dartResolveLocal(ctx, n, at);
+        if (!value) return mm;
+        if (call) return value;              // 函数体那个字面量**的内容**（外层引号还在）
+        const lit = /^\s*(['"`])((?:[^\\]|\\.)*?)\1\s*$/.exec(value);
+        if (!lit) return mm;
+        return lit[2];
+      },
+    );
       // ⚠️ **地址也可能住在常量名里**（不在插值中）：
     // `Uri.parse(kWeatherGeocodingBase).replace(queryParameters: …)` ⇒
     // 不展开 ⇒ 写死的外部 host 看不见 ⇒ 「别的面」那一格失明 ⇒
@@ -1623,7 +1662,28 @@ export function dartCredentialShape(ctx, text, seen = new Set(), at = null) {
       if (DART_AMBIGUOUS_FNS.has(name)) {
         out.push({ via: name + '()', unresolved: true, why: `构建器 ${name}() 有多份定义 ⇒ 不许猜哪一份 ⇒ 这一格判不了` });
       }
-      continue; // 表外、也没有定义 ⇒ 不是构建器，不追
+      // ⚠️ **`...X()` 那一格追不到定义 ⇒ 「判不了」，不是「没递任何头」** ——
+      // 真现场 agui_client.dart:190-198：
+      //   `final Map<String,String> headers = <String,String>{ 'Content-Type': …, ...await readHeaders() };`
+      //   `req.headers.addAll(headers);`
+      // `readHeaders` 是**注入的**函数（构造参数／字段），定义在别的类里 ⇒
+      // 旧版 `continue` ⇒ out 空 ⇒ 这一发读成「这一跳没递任何头」＝**假红**，
+      // 而它的凭据**确实**来自那一跳（只是静态追不到）。
+      // 「展开」这一格尤其危险：`...` 就是 Dart 里递头集合的标准写法，
+      // 尺子对它失明 ⇒ 看不见的那格被写成缺陷。
+      // 通形：**「追不到」与「没有」是两个句子 —— 后者是缺陷，前者是尺子的盲区。**
+      // ⚠️ 展开的标记**不能**读 `m[0]`：`...await readHeaders()` 里
+      // `...` 与调用之间隔着 `await` ⇒ 正则的可选组跨不过它 ⇒ `m[0]` 只有
+      // `readHeaders(`。读**调用点之前那一截文本**才分得开（与「段切分的
+      // 标记要落在代码上」同一课：标记的位置不等于标记的内容）。
+      const isSpread = /\.\.\.\s*(?:await\s*)$/.test(t.slice(0, m.index));
+      if (isSpread) {
+        out.push({
+          via: name + '()', unresolved: true,
+          why: `headers 里展开（...）了 ${name}()，扫描面里追不到它的定义 ⇒ 不许猜它递什么 ⇒ 这一格判不了`,
+        });
+      }
+      continue; // 表外、也没有定义、且不是展开 ⇒ 不是构建器，不追
     }
     seen.add(name);
     const pairs = dartBuilderPairs(ctx, name, seen, at);
