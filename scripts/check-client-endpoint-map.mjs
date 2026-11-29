@@ -26,8 +26,11 @@
  * - **表里有过期行**（客户端已经不打它了）⇒ 退出码 1（表不许过期）。
  * - **表里说服务端有、但服务端实际没有** ⇒ 退出码 1（端脑改了路由 ⇒ 表过期）。
  * - **表里标 missing、但服务端其实有同路径的路由** ⇒ 退出码 1（表说谎了）。
- * - **表里标 missing 且服务端确实没有** ⇒ 只报告，不失败
- *   （需要产品决定，不是机器能判的）。
+ * - **表里标 missing 且服务端确实没有** ⇒ 只报告，不失败。
+ *   ⚠️ 2026-11-29（另刀）：这一格**分家** —— 「调用点存在」≠「调用点可达」：
+ *   🔴 真缺口（宿主函数有生产调用方 ⇒ 用户真的打）／🧨 死链（宿主函数零生产
+ *   调用方 ⇒ 用户打不到，登记它等于骗读者）／🧪 只在测试里活／❓ 判不了
+ *   （宿主形状抽不出 ⇒ 自报盲区，不许把「没量到」写成「死链」）。
  * - **防假绿**：客户端解析出 0 个调用点 ⇒ 退出码 2。
  *
  * ## 用法
@@ -137,6 +140,7 @@ function parseArgs(argv) {
     source: sibling(REPO, 'telencephalon'),
     neuron: sibling(REPO, 'neuron'),
     hippocampus: sibling(REPO, 'hippocampus'),
+    encephalon: sibling(REPO, 'encephalon'),
     selfTest: false,
     dump: null,
     discover: false,
@@ -145,6 +149,7 @@ function parseArgs(argv) {
     if (argv[i] === '--source') opts.source = resolve(argv[++i]);
     else if (argv[i] === '--neuron') opts.neuron = resolve(argv[++i]);
     else if (argv[i] === '--hippocampus') opts.hippocampus = resolve(argv[++i]);
+    else if (argv[i] === '--encephalon') opts.encephalon = resolve(argv[++i]);
     else if (argv[i] === '--self-test') opts.selfTest = true;
     else if (argv[i] === '--dump') opts.dump = argv[++i];
     else if (argv[i] === '--discover') opts.discover = true;
@@ -698,7 +703,8 @@ function extractDartCallSites(text, external) {
       }
       const p = normalizeDartPath(joined);
       if (p.indexOf('/') !== 0) continue;
-      sites.push({ method: method, path: p });
+      // `at` ＝ 调用点左括号的位置 ⇒ 可达性分析要知道「这一发住在哪个函数里」
+      sites.push({ method: method, path: p, at: open });
     }
   }
   const seen = new Set();
@@ -716,6 +722,249 @@ function extractCallSites(file, external) {
   const text = readFileSync(file, 'utf8');
   if (file.endsWith('.dart')) return extractDartCallSites(text, external);
   return extractTsCallSites(text, external);
+}
+
+// ---------------------------------------------------------------------------
+// 调用点的**可达性**：「调用点存在」与「调用点可达」是两格
+// ---------------------------------------------------------------------------
+// ⚠️ 2026-11-29（另刀）：23 条 `missing` 里，有的真是「服务端没有对应面，用户
+// 真的打」（产品决定）；有的住在**零生产调用方**的函数里（死链：代码存在，
+// 没有任何路径走到它）——后者**用户根本打不到**，把它记进「需要产品决定」
+// 是分母说谎：真缺口与死链在报告里长得一模一样（与「送到≠生效」「在册≠可达」
+// 同族：报告要落在**那一格**的真形状）。
+//
+// 量法（无 AST，只有括号深度包含）：
+// ① 从调用点往回扫，找到**最近一个命名函数**的体左括号（控制流 `if (x) {`
+//    被词表过滤；匿名箭头没有名字 ⇒ 继续往外）；
+// ② 在客户端**生产树**数这个名字的真调用（定义与接口签名不算）；
+// ③ 在**测试树**数这个名字的真调用。
+// ⇒ ⇒ 生产 >0 ＝ 可达；生产 0·测试 >0 ＝ 只在测试里活；0/0 ＝ 死链。
+// ⚠️ 宿主前缀/接口签名形状：`issue(url): Promise<void>;`（接口签名）与
+// `issue: async () => {`（属性定义）都不是调用 —— 把签名当调用会让死链
+// 假装成「有人在用」。
+const CONTROL_WORDS = new Set(['if', 'for', 'while', 'switch', 'catch', 'try', 'else', 'finally', 'do', 'return', 'await']);
+
+function matchingOpenParen(text, close, mask) {
+  let d = 0;
+  for (let i = close; i >= 0; i--) {
+    if (mask[i]) continue;
+    if (text[i] === ')') d++;
+    else if (text[i] === '(') { d--; if (d === 0) return i; }
+  }
+  return -1;
+}
+
+function identEndingAt(text, k) {
+  let e = k;
+  while (e >= 0 && isIdentChar(text[e])) e--;
+  return text.slice(e + 1, k + 1);
+}
+
+/** 这一块 `{` 的**函数头**：往回扫到第一个参数表的右圆括号。
+ *  ⚠️ 不能只看 `{` 前面那一个字符 —— TS 的返回类型注解
+ *  （`async issue(u: string): Promise<void> {`）把 `{` 前面那一格填成了 `>`，
+ *  只认 `)`／`=>` 的尺子对**整个桌面端客户端**失明（实测 27 条调用点宿主全 null）。
+ *  边界：遇到 `;` 或花括号 ⇒ 这不是同一个函数头（对象字面量／`else {`／顶层）。 */
+function blockHeadName(text, mask, brace) {
+  let j = brace - 1;
+  while (j >= 0) {
+    if (mask[j]) { j--; continue; }
+    const ch = text[j];
+    if (ch === ';') return null;
+    if (ch === '}') {
+      // ⚠️ 函数头的**返回类型注解**可以是对象字面量形状：
+      // `async prepareMigration(id): Promise<{ ready: boolean; size: number }> {`
+      // ⇒ ⇒ 裸扫到 `}` 就放弃 ⇒ 整个带返回类型的方法**没有宿主**（实测 27 条里 4 条 null）。
+      // 跳过配对的 `{`，继续往回找参数表。
+      const open = matchingOpenBrace(text, j, mask);
+      if (open < 0) return null;
+      j = open - 1;
+      continue;
+    }
+    if (ch === '{') return null; // 对象字面量／`else {`：这不是函数头
+    if (ch !== ')') { j--; continue; }
+    const op = matchingOpenParen(text, j, mask);
+    if (op < 0) return null;
+    let k = op - 1;
+    while (k >= 0 && (isSpaceChar(text[k]) || mask[k])) k--;
+    // `run: async () => {`／`fire() async {` —— `async` 是修饰词不是名字
+    if (k >= 4 && text.slice(k - 4, k + 1) === 'async') {
+      k -= 5;
+      while (k >= 0 && (isSpaceChar(text[k]) || mask[k])) k--;
+    }
+    // `const issueCert = (url) => {` —— `=` 是赋值，不是名字的一部分
+    if (text[k] === '=') {
+      k--;
+      while (k >= 0 && (isSpaceChar(text[k]) || mask[k])) k--;
+    }
+    // `requestCertificate: async (url) => {` —— 对象字面量里的**函数属性**
+    // （zustand store 的真现场：certificateStore.ts）。名字在 `:` 左边；
+    // 不认这一格 ⇒ ⇒ 那一格永远是「判不了」，而「判不了」会被读者当成「没问题」。
+    if (text[k] === ':') {
+      k--;
+      while (k >= 0 && (isSpaceChar(text[k]) || mask[k])) k--;
+    }
+    const name = identEndingAt(text, k);
+    if (!name || CONTROL_WORDS.has(name) || name === 'function') return null;
+    return name;
+  }
+  return null;
+}
+
+function matchingOpenBrace(text, close, mask) {
+  let d = 0;
+  for (let i = close; i >= 0; i--) {
+    if (mask[i]) continue;
+    if (text[i] === '}') d++;
+    else if (text[i] === '{') { d--; if (d === 0) return i; }
+  }
+  return -1;
+}
+
+/** 调用点 `at` 住在哪个**命名函数**里？找不到 ⇒ null（顶层/判不了）。 */
+function enclosingFunctionName(text, mask, at) {
+  let depth = 0;
+  for (let i = at - 1; i >= 0; i--) {
+    if (mask[i]) continue;
+    const ch = text[i];
+    if (ch === '}') { depth++; continue; }
+    if (ch !== '{') continue;
+    if (depth > 0) { depth--; continue; }
+    // depth 0 的左括号：这一块的体包含 `at`。它是不是**函数**的体？
+    const name = blockHeadName(text, mask, i);
+    if (name) return name;
+    // 匿名箭头／控制流／对象字面量 ⇒ 往外找
+  }
+  return null;
+}
+
+/** `name` 在 `pos` 处的出现是什么：定义／接口签名／调用（含引用）。 */
+function refKind(text, mask, pos, name) {
+  let i = pos + name.length;
+  while (i < text.length && (isSpaceChar(text[i]) || mask[i])) i++;
+  if (text[i] === ':') {
+    // `issue: async () => {` ＝ 属性定义；`onTap: handler` ＝ 引用（也是使用）
+    let j = i + 1;
+    while (j < text.length && (isSpaceChar(text[j]) || mask[j])) j++;
+    if (text.slice(j, j + 5) === 'async') {
+      j += 5;
+      while (j < text.length && (isSpaceChar(text[j]) || mask[j])) j++;
+    }
+    if (text[j] === '(') return 'def';
+    return 'use';
+  }
+  if (text[i] === '=') {
+    // `const issueCert = (url) => { ... }` ＝ **定义**（不是调用）；
+    // `handler = onPeer` ＝ 引用（算使用）。把定义当调用会让死链假装「有人在用」。
+    let j = i + 1;
+    while (j < text.length && (isSpaceChar(text[j]) || mask[j])) j++;
+    if (text[j] === '(') {
+      const closeDef = matchParen(text, j, mask);
+      if (closeDef >= 0) {
+        let k = closeDef + 1;
+        while (k < text.length && (isSpaceChar(text[k]) || mask[k])) k++;
+        if (text[k] === '=' && text[k + 1] === '>') return 'def';
+      }
+    }
+    return 'use';
+  }
+  if (text[i] !== '(') return 'use';
+  const close = matchParenBalanced(text, i, mask);
+  if (close < 0) return 'use';   // 括号不配对 ⇒ 形状判不了，不许猜成「调用」
+  let j = close + 1;
+  while (j < text.length && (isSpaceChar(text[j]) || mask[j])) j++;
+  if (text[j] === ':') return 'sig'; // `issue(url): Promise<void>;`
+  if (text[j] === '=' && text[j + 1] === '>') return 'def';
+  if (text[j] === '{') return 'def';
+  if (text.slice(j, j + 5) === 'async') {
+    let k = j + 5;
+    // ⚠️ 2026-11-29：Dart 的**生成器**写 `async* {` —— 只认 `async {`
+    // ⇒ ⇒ 定义行被判成「调用」⇒ ⇒ 死链自称「有人在用」（真现场：
+    // prefrontal_client.dart 的 chatCompletionsStream）。
+    while (k < text.length && (isSpaceChar(text[k]) || text[k] === '*')) k++;
+    if (text[k] === '{') return 'def';
+  }
+  return 'call';
+}
+
+/** 配对括号；不配对 ⇒ -1（matchParen 的「取到文件尾」兜底在判形状时是危险的）。 */
+function matchParenBalanced(text, open, mask) {
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    if (mask[i]) continue;
+    const c = text[i];
+    if (c === '(') depth++;
+    else if (c === ')') { depth--; if (depth === 0) return i; }
+  }
+  return -1;
+}
+
+/** 名字 `name` 的真调用次数，按生产／测试分家。
+ *  ⚠️ 2026-11-29：**按语言分家** —— Dart 里的 `exportSession(...)` 调的是
+ *  Dart 自己的方法，不可能调桌面端那个 TS 方法。不分家 ⇒ ⇒ 同名跨端撞车
+ *  ⇒ ⇒ 死链被喂成「live」（真现场：desktop prefrontalClient.exportSession
+ *  的「生产调用方 1」其实是 mobile session_transfer_service 自己的方法）。
+ *  已知盲区（如实记）：同一语言内跨文件的同名函数仍可能混计。 */
+function countNameCalls(index, name, lang, hostFile) {
+  let prod = 0;
+  let test = 0;
+  let self = 0;
+  for (const e of index) {
+    if (lang && e.lang !== lang) continue;
+    let from = 0;
+    for (;;) {
+      const pos = e.text.indexOf(name, from);
+      if (pos < 0) break;
+      from = pos + name.length;
+      if (e.mask[pos]) continue;
+      if (pos > 0 && isIdentChar(e.text[pos - 1])) continue;
+      if (pos + name.length < e.text.length && isIdentChar(e.text[pos + name.length])) continue;
+      const kind = refKind(e.text, e.mask, pos, name);
+      if (kind !== 'call' && kind !== 'use') continue;
+      // ⚠️ 2026-11-29（同一刀的第二格）：**自引用不算调用方**。
+      // 真现场：group_service.dart 的 `createGroup` 是个包装器，体内那一行
+      // `_service.createGroup(...)` 是委托给内层客户端 —— 把它数成「生产调用方」
+      // ⇒ ⇒ 一个**没人调**的包装器也能自称「可达」（与「送到≠生效」同族：
+      // 名字出现 ≠ 有人调用它）。
+      if (hostFile && e.file === hostFile && enclosingFunctionName(e.text, e.mask, pos) === name) {
+        self++;
+        continue;
+      }
+      if (e.isTest) test++;
+      else prod++;
+    }
+  }
+  return { prod, test, self };
+}
+
+/** missing 那一格的**分家**：live／dead／test-only／unknown（自检与主流程共用同一份口径）。 */
+function classifyMissing(site, text, mask, refIndex, lang, file) {
+  if (!site || site.at === undefined) return { bucket: 'unknown', host: null, prod: 0, test: 0, self: 0 };
+  const host = enclosingFunctionName(text, mask, site.at);
+  if (!host) return { bucket: 'unknown', host: null, prod: 0, test: 0, self: 0 };
+  const c = countNameCalls(refIndex, host, lang, file);
+  const bucket = c.prod > 0 ? 'live' : c.test > 0 ? 'test-only' : 'dead';
+  return { bucket, host, prod: c.prod, test: c.test, self: c.self };
+}
+
+/** 可达性的**分母**：客户端生产树 ＋ 测试树的全集（不是「表里登记过的文件」）。 */
+function buildRefIndex() {
+  const TEST_ROOTS = ['shadow-mobile/test', 'shadow-desktop/tests'];
+  const index = [];
+  const blindTestRoots = [];
+  for (const root of [...CLIENT_ROOTS, ...TEST_ROOTS]) {
+    const dir = join(REPO, root);
+    if (!existsSync(dir)) {
+      if (TEST_ROOTS.includes(root)) blindTestRoots.push(root);
+      continue;
+    }
+    for (const full of walkClientFiles(dir)) {
+      const rel = full.slice(REPO.length + 1).replace(/\\/g, '/');
+      const text = readFileSync(full, 'utf8');
+      index.push({ file: rel, text, mask: scanSource(text).mask, lang: rel.endsWith('.dart') ? 'dart' : 'ts', isTest: isTestClientFile(rel) });
+    }
+  }
+  return { index, blindTestRoots };
 }
 /**
  * ⚠️ 2026-11-29：「一张面一个 base」的包裹方法把**面前缀**写在 url 模板里
@@ -992,7 +1241,8 @@ function extractTsCallSites(text, external) {
       // 否则表里的 `/api/memory` 与真发出去的 `/hippocampus/api/memory` 对不上。
       const prefix = name === 'request' ? (wrapper ? wrapper.prefix : null) : (wrapper && wrapper.prefixes.get(name)) || null;
       if (prefix && !p.startsWith(prefix)) p = prefix + p;
-      sites.push({ method: method.toUpperCase(), path: normalizeClientPath(p) });
+      // `at` ＝ 调用点左括号的位置 ⇒ 可达性分析要知道「这一发住在哪个函数里」
+      sites.push({ method: method.toUpperCase(), path: normalizeClientPath(p), at: open });
     }
   }
   const seen = new Set();
@@ -1258,6 +1508,21 @@ function buildUniverses(opts) {
     process.exit(2);
   }
   const telencephalon = setOf(surfaceRoutes(opts.source));
+  // ⚠️ 2026-11-29（另刀）：**大脑自己注册的那几格也在同一张面上**。
+  // 客户端打 `/model/defaults`（GET/PUT），这条路由住在**大脑**的
+  // `encephalon/src/surface.rs`（`model_defaults_router` merge），不在端脑仓
+  // ⇒ ⇒ 三面账的服务端侧只解析端脑仓 ⇒ ⇒ 那四条调用点被判 `missing`
+  // ⇒ ⇒ 「服务端没有对应面」是**尺子视野**造成的假缺口（与「判据源搬家、
+  // 闸没搬家」同族：端脑面只是**一张 router**，注册者不止端脑仓）。
+  // 读不到大脑仓 ⇒ 不装绿，**自报盲区**（那一格没量到 ≠ 那一格没有）。
+  let brainRoutes = null;
+  if (existsSync(join(opts.encephalon, 'src'))) {
+    brainRoutes = new Set();
+    for (const f of walkRs(join(opts.encephalon, 'src'))) {
+      for (const r of routesIn(f)) brainRoutes.add(r.method + ' ' + normalizeRoutePath(r.path));
+    }
+    for (const k of brainRoutes) telencephalon.add(k);
+  }
   const hippoRoutes = [];
   for (const f of walkRs(join(opts.hippocampus, 'hippocampus-server', 'src'))) {
     for (const r of routesIn(f)) hippoRoutes.push({ method: r.method, path: '/hippocampus' + r.path });
@@ -1270,6 +1535,7 @@ function buildUniverses(opts) {
     telencephalon: telencephalon,
     hippocampus: setOf(hippoRoutes),
     neuron: setOf(neuronRoutes),
+    brain: brainRoutes, // null ⇒ 大脑仓不在位 ⇒ 那一格没量到（要自报，不装绿）
   };
 }
 
@@ -1686,6 +1952,92 @@ function selfTest() {
   const groupSites = extractCallSites(join(REPO, groupService));
   check('group_service 的调用点抽得出（否则闸看不见它们）', groupSites.length > 0);
 
+  // ⚠️ 2026-11-29（另刀）：`missing` 那一格**分家**的尺子要有牙 ——
+  // 「调用点存在」≠「调用点可达」。夹具在**内存里**造现场（不碰共享工作树），
+  // 每一格配一道「删掉那一行就应当变色」的变异（同一课：尺子有牙且不误伤）。
+  const NL = String.fromCharCode(10);
+  function reachFixture(lang, src, url, others) {
+    const sc = scanSource(src);
+    const at = src.indexOf(url);
+    const hostFile = lang === 'dart' ? 'a.dart' : 'a.ts';
+    const idx = [{ file: hostFile, text: src, mask: sc.mask, lang, isTest: false }];
+    for (const [f, s] of (others || [])) {
+      idx.push({ file: f, text: s, mask: scanSource(s).mask, lang: f.endsWith('.dart') ? 'dart' : 'ts', isTest: isTestClientFile(f) });
+    }
+    return classifyMissing({ method: 'GET', path: url, at }, src, sc.mask, idx, lang, hostFile);
+  }
+  const dartHost = [
+    'class Api {',
+    '  Future<void> fetchPeers() async {',
+    "    await _http.get(Uri.parse('$baseUrl/api/peers'));",
+    '  }',
+    '}',
+  ].join(NL);
+  check('可达性：宿主函数有生产调用方 ⇒ live（不是「判不了」）',
+    reachFixture('dart', dartHost + NL + 'void screen() { api.fetchPeers(); }', '/api/peers').bucket === 'live');
+  check('可达性：删掉那行调用方 ⇒ dead —— 同一夹具只差一行（尺子有牙）',
+    reachFixture('dart', dartHost, '/api/peers').bucket === 'dead');
+  check('可达性：调用方只在测试树 ⇒ test-only（既不是 live 也不是 dead）',
+    reachFixture('dart', dartHost, '/api/peers', [['shadow-mobile/test/peers_test.dart', 'void t() { api.fetchPeers(); }']]).bucket === 'test-only');
+  check('可达性：注释里的同名调用不算调用方（mask 不喂假绿）',
+    reachFixture('dart', dartHost + NL + '// api.fetchPeers(); ← 注释', '/api/peers').bucket === 'dead');
+  // 宿主形状的四种真现场（每一种都实测过抽不出／误判）：
+  check('宿主形状：调用点在 if 块里 ⇒ 宿主是方法名（`if` 不是函数）',
+    reachFixture('dart', ['class Api {', '  Future<void> run() async {', '    if (ready) {', "      await _http.get(Uri.parse('$baseUrl/api/x'));", '    }', '  }', '}'].join(NL), '/api/x').host === 'run');
+  check('宿主形状：调用点在 try 块里 ⇒ 宿主仍是方法名（`try` 不是函数）',
+    reachFixture('dart', ['class Api {', '  Future<void> run() async {', '    try {', "      await _http.get(Uri.parse('$baseUrl/api/y'));", '    } catch (e) { }', '  }', '}'].join(NL), '/api/y').host === 'run');
+  check('宿主形状：匿名箭头不吞宿主 —— 往外找到命名函数（`forEach((n) => {…})`）',
+    reachFixture('ts', ['async function main() {', "  [1,2].forEach((n) => { fetch('/api/anon' + n); });", '}'].join(NL), '/api/anon').host === 'main');
+  check('宿主形状：对象字面量里的函数属性也是宿主（zustand store 的真现场）',
+    reachFixture('ts', ['const store = {', '  issue: async (url: string) => {', "    await fetch('/api/cert/issue');", '  },', '};'].join(NL), '/api/cert/issue').host === 'issue');
+  check('计数不喂饱自己：接口签名 `issue(url): Promise<void>;` 不算调用方（定义≠使用）',
+    reachFixture('ts', ['interface Face {', '  issue(url: string): Promise<void>;', '}', 'const face: Face = {', '  issue: async (url: string) => {', "    await fetch('/api/cert/issue');", '  },', '};'].join(NL), '/api/cert/issue').bucket === 'dead');
+  check('计数不喂饱自己：Dart 生成器 `async* {` 的定义行不算调用方（真现场 chatCompletionsStream 曾被判 live）',
+    reachFixture('dart', ['class Api {', '  Stream<String> chat({', '    required String text,', '  }) async* {', "    yield _http.get(Uri.parse('$baseUrl/api/chat/completions'));", '  }', '}'].join(NL), '/api/chat/completions').bucket === 'dead');
+  check('可达性按语言分家：Dart 里的同名调用不是桌面端 TS 方法的调用方（真现场 exportSession）',
+    reachFixture('ts', ['class Client {', '  async exportSession(id: string): Promise<unknown> {', "    await fetch('/api/sessions/export');", '  }', '}'].join(NL), '/api/sessions/export', [['shadow-mobile/lib/widgets/dialog.dart', 'void d() { transfer.exportSession(id); }']]).bucket === 'dead');
+  check('判不了要自喊：没有宿主函数（文件顶层的调用）⇒ unknown，不许写成 dead 或 live',
+    reachFixture('dart', "final probe = _http.get(Uri.parse('$baseUrl/api/top'));", '/api/top').bucket === 'unknown');
+  // 自引用那一格（真现场：group_service 的包装器体内 `_service.createGroup(...)`）：
+  const wrapperSrc = [
+    'class Wrapper {',
+    '  Future<void> createGroup(String pin) async {',
+    "    return _inner.createGroup(pin, Uri.parse('$baseUrl/api/group/create'));",
+    '  }',
+    '}',
+  ].join(NL);
+  check('计数不喂饱自己：包装器体内对内层客户端的同名委托不算调用方 ⇒ dead（自引用 1 处）',
+    (() => {
+      const v = reachFixture('dart', wrapperSrc, '/api/group/create');
+      return v.bucket === 'dead' && v.self === 1 && v.prod === 0;
+    })());
+  check('自引用分家：外部调用方 + 体内委托 ⇒ live，生产 1／自引用 1（两个数不许混成一个）',
+    (() => {
+      const v = reachFixture('dart', wrapperSrc + NL + 'void screen() { wrapper.createGroup("x"); }', '/api/group/create');
+      return v.bucket === 'live' && v.prod === 1 && v.self === 1;
+    })());
+
+  // 真文件上的锚点（读数来自真树，不是夹具）：
+  const realIdx = buildRefIndex().index;
+  function reachReal(file, url) {
+    const text = readFileSync(join(REPO, file), 'utf8');
+    const sc = scanSource(text);
+    const sites = file.endsWith('.dart') ? extractDartCallSites(text, []) : extractTsCallSites(text, []);
+    const site = sites.find((x) => x.path === url);
+    return classifyMissing(site, text, sc.mask, realIdx, file.endsWith('.dart') ? 'dart' : 'ts', file);
+  }
+  check('真现场：certificateStore 的 requestCertificate 只有测试调用 ⇒ test-only（不是「真缺口」）',
+    reachReal('shadow-desktop/src/stores/certificateStore.ts', '/api/v1/shadow/cert/issue').bucket === 'test-only');
+  check('真现场：group_service 的 createGroup 有生产调用方 ⇒ live（用户真打）',
+    reachReal('shadow-mobile/lib/services/group_service.dart', '/api/group/create').bucket === 'live');
+  check('真现场：createGroup 的「生产调用方 2」里有一格是体内委托 —— 自引用数出来（1）／外部调用方 1',
+    (() => {
+      const v = reachReal('shadow-mobile/lib/services/group_service.dart', '/api/group/create');
+      return v.self === 1 && v.prod === 1;
+    })());
+  check('真现场：discoveryClient 的 startDiscovery 只有测试调用 ⇒ test-only（六条同族）',
+    reachReal('shadow-desktop/src/lib/discoveryClient.ts', '/api/discovery/start').bucket === 'test-only');
+
   console.log('  自检：' + (total - failed) + '/' + total);
   console.log(failed ? '❌ 自检有 ' + failed + ' 条红' : '✅ 自检全过');
   process.exit(failed ? 1 : 0);
@@ -1746,6 +2098,7 @@ if (opts.selfTest) {
   const scan = scanClientRoots();
   const files = [...new Set([...rows.map((r) => r.file), ...scan.found])];
   const extracted = new Map();
+  const texts = new Map(); // rel → { text, mask }（可达性分析用）
   const externalSites = [];
   let totalSites = 0;
   for (const f of files) {
@@ -1755,8 +2108,10 @@ if (opts.selfTest) {
       process.exit(1);
     }
     const ext = [];
-    const sites = extractCallSites(full, ext);
+    const text = readFileSync(full, 'utf8');
+    const sites = f.endsWith('.dart') ? extractDartCallSites(text, ext) : extractTsCallSites(text, ext);
     extracted.set(f, sites);
+    texts.set(f, { text, mask: scanSource(text).mask });
     totalSites += sites.length;
     for (const e of ext) externalSites.push(f + '  ' + e);
   }
@@ -1764,6 +2119,11 @@ if (opts.selfTest) {
     console.error('客户端解析出 0 个调用点 —— 这不是「全对」，是解析器坏了。');
     process.exit(2);
   }
+
+  // ⚠️ 2026-11-29（另刀）：**可达性分母** ＝ 客户端生产树 ＋ 测试树的全集
+  //（不是「表里登记过的文件」——同一课：分母要自己发现，否则「零调用方」
+  // 只是「我没扫到»）。测试目录不在位 ⇒ 自报盲区，不许把「没扫」写成「死链」。
+  const { index: refIndex, blindTestRoots } = buildRefIndex();
 
   const unregistered = [];
   for (const [f, sites] of extracted) {
@@ -1792,19 +2152,40 @@ if (opts.selfTest) {
   }
 
   const lying = [];
-  const realGaps = [];
+  // ⚠️ 2026-11-29（另刀）：`missing` 这一格**分家** —— 「调用点存在」与
+  // 「调用点可达」是两格：住在**零生产调用方**的函数里 = 死链；只在测试里
+  // 被调 = 测试专用；生产有调用方 = 真缺口（用户真的打）。把三者塞进同一句
+  // 「需要产品决定」会让分母说谎（与「送到≠生效」「在册≠可达」同族）。
+  const gapLive = [];
+  const gapDead = [];
+  const gapTestOnly = [];
+  const gapUnknown = [];
   for (const r of rows) {
     if (r.status !== 'missing') continue;
     const key = r.method + ' ' + normalizeRoutePath(r.path);
     let found = false;
     for (const face of ['telencephalon', 'hippocampus', 'neuron']) {
       if (universes[face].has(key)) {
-        lying.push(r.file + '  ' + r.method + ' ' + r.path + '  ⇒ 表说「端脑没有」，但 ' + face + ' 上有同路径的路由');
+        lying.push(r.file + '  ' + r.method + ' ' + r.path + '  ⇒ 表说「没有」，但 ' + face + ' 上有同路径的路由');
         found = true;
         break;
       }
     }
-    if (!found) realGaps.push(r.file + '  ' + r.method + ' ' + r.path);
+    if (found) continue;
+    const sites = extracted.get(r.file) || [];
+    const site = sites.find((s) => s.method === r.method && s.path === r.path);
+    const t = texts.get(r.file);
+    if (!site || !t || site.at === undefined) {
+      gapUnknown.push(r.file + '  ' + r.method + ' ' + r.path);
+      continue;
+    }
+    const v = classifyMissing(site, t.text, t.mask, refIndex, r.file.endsWith('.dart') ? 'dart' : 'ts', r.file);
+    const counts = '（生产调用方 ' + v.prod + '／测试 ' + v.test + (v.self > 0 ? '／自引用 ' + v.self + ' 处不算' : '') + '）';
+    const line = r.file + '  ' + r.method + ' ' + r.path + (v.host ? '   宿主函数 ' + v.host + ' ' + counts : '   （宿主函数形状抽不出）');
+    if (v.bucket === 'live') gapLive.push(line);
+    else if (v.bucket === 'test-only') gapTestOnly.push(line);
+    else if (v.bucket === 'dead') gapDead.push(line);
+    else gapUnknown.push(line);
   }
 
   const byStatus = {};
@@ -1813,17 +2194,47 @@ if (opts.selfTest) {
   console.log('对照表：' + MAP_PATH);
   console.log('  ' + rows.length + ' 条登记 · ' + byStatus.aligned + ' aligned / ' + byStatus.outer + ' outer / ' + byStatus.differs + ' differs / ' + byStatus.missing + ' missing');
   console.log('客户端侧：' + files.length + ' 个文件 · ' + totalSites + ' 个调用点');
-  console.log('服务端侧：端脑 ' + universes.telencephalon.size + ' 条 · hippocampus ' + universes.hippocampus.size + ' 条 · neuron ' + universes.neuron.size + ' 条');
+  console.log('服务端侧：端脑面 ' + universes.telencephalon.size + ' 条（含大脑注册 ' + (universes.brain ? universes.brain.size : 0) + ' 条） · hippocampus ' + universes.hippocampus.size + ' 条 · neuron ' + universes.neuron.size + ' 条');
+  // ⚠️ 2026-11-29（另刀）：「端脑面」不等于「端脑仓」——**大脑（encephalon）自己**
+  // 也注册路由（/model/defaults 等），只解析端脑仓 ⇒ 那几条调用点被判 missing
+  // ⇒ ⇒ 假缺口。大脑仓不在位时**自喊**，不装绿（与「判不了要自喊」同族）。
+  if (!universes.brain) {
+    console.log('  ⚠️ 大脑仓不在位（--encephalon） ⇒ 大脑注册的那张面**没量到** ⇒ missing 那一格可能偏大（不阻断，但读数不完整）');
+  }
 
   const problems = [];
   if (unregistered.length) { console.log(''); console.log('❌ 客户端有调用点、但表里没登记：'); for (const p of unregistered) console.log('  ' + p); problems.push('unregistered'); }
   if (stale.length) { console.log(''); console.log('❌ 表里的行客户端已经不打它了（表不许过期）：'); for (const p of stale) console.log('  ' + p); problems.push('stale'); }
   if (wrongServer.length) { console.log(''); console.log('❌ 表里说服务端有、但服务端实际没有：'); for (const p of wrongServer) console.log('  ' + p); problems.push('wrong-server'); }
   if (lying.length) { console.log(''); console.log('❌ 表说「端脑没有」、但端脑其实有同路径的路由（表说谎了）：'); for (const p of lying) console.log('  ' + p); problems.push('lying'); }
-  if (realGaps.length) {
+  if (gapLive.length || gapDead.length || gapTestOnly.length || gapUnknown.length) {
     console.log('');
-    console.log('⚠️ ' + realGaps.length + ' 条调用点在服务端**没有对应面** ⇒ 需要产品决定（不阻断）：');
-    for (const p of realGaps) console.log('  ' + p);
+    console.log('⚠️ ' + (gapLive.length + gapDead.length + gapTestOnly.length + gapUnknown.length) +
+      ' 条调用点在服务端**没有对应面** —— 这一格**分家**（不阻断）：');
+    console.log('  「服务端没有面」与「调用点住在哪儿」是两格：住在**零生产调用方**的函数里 = 死链（用户打不到）；' +
+      '只在测试里被调 = 测试专用；生产有调用方 = 真缺口（用户真的打）。');
+    console.log('  已知盲区（如实记，不阻断）：① 跨端按语言分家，但**同一语言内跨文件的同名函数**仍可能混计；' +
+      '② 宿主形状抽不出 ⇒ 归「判不了」，不许猜成「死链」；' +
+      '③ 自引用只认「宿主函数自己体内」——宿主体内**嵌套函数**里的同名调用仍可能混计。');
+    if (gapLive.length) {
+      console.log('  🔴 真缺口（可达，' + gapLive.length + ' 条）：');
+      for (const p of gapLive) console.log('    ' + p);
+    }
+    if (gapDead.length) {
+      console.log('  🧨 死链（宿主函数生产零调用方，' + gapDead.length + ' 条）：');
+      for (const p of gapDead) console.log('    ' + p);
+    }
+    if (gapTestOnly.length) {
+      console.log('  🧪 只在测试里活（生产打不到，' + gapTestOnly.length + ' 条）：');
+      for (const p of gapTestOnly) console.log('    ' + p);
+    }
+    if (gapUnknown.length) {
+      console.log('  ❓ 判不了（宿主形状抽不出／调用点没抓到，' + gapUnknown.length + ' 条）：');
+      for (const p of gapUnknown) console.log('    ' + p);
+    }
+    if (blindTestRoots.length) {
+      console.log('  ⚠️ 测试面不在扫描视野（' + blindTestRoots.join('、') + '） ⇒ 上面的「生产/测试」计数偏保守（不阻断）');
+    }
   }
   // ⚠️ 2026-11-29（另刀）：「外部域那一发」必须**说出来**，不能静默 ——
   // 不登记是对的（三面账只记端脑／海马体／neuron），但「不登记」与「不报告」
