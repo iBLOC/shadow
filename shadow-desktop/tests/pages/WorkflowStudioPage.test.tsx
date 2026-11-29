@@ -248,6 +248,8 @@ describe('WorkflowStudioPage —— canonical 的节点目录', () => {
     await waitFor(() => {
       expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(1);
     });
+    // ⚠️ **model 是必填字符串**（㤢⑵）—— 留空存被拦 ⇒ 先填
+    fireEvent.change(screen.getByTestId('workflow-param-model'), { target: { value: 'gpt-4o' } });
 
     fireEvent.click(screen.getByTestId('workflow-save'));
 
@@ -261,7 +263,8 @@ describe('WorkflowStudioPage —— canonical 的节点目录', () => {
     // ⚠️ **服务端形状**：版本号取目录那份，配置住在节点的 type 那一格。
     expect(def.schema_version).toBe('1.0');
     expect(def.nodes[0].type.type).toBe('llm');
-    expect(def.nodes[0].type.model).toBe('');
+    // ⚠️ 必填字符串**填了就在**（以前留空存成 `''` —— 㤢⑵ 判住了那一格）
+    expect(def.nodes[0].type.model).toBe('gpt-4o');
     expect(typeof def.nodes[0].params).toBe('object');
   });
 
@@ -272,6 +275,8 @@ describe('WorkflowStudioPage —— canonical 的节点目录', () => {
     await waitFor(() => expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument());
     fireEvent.click(screen.getByTestId('workflow-add-llm'));
     await waitFor(() => expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(1));
+    // 必填 model 先填（留空存被拦 —— 㤢⑵）
+    fireEvent.change(screen.getByTestId('workflow-param-model'), { target: { value: 'gpt-4o' } });
 
     const ta = screen.getByTestId('workflow-param-stop_sequences') as HTMLTextAreaElement;
     fireEvent.change(ta, { target: { value: 'alpha\nbeta' } });
@@ -300,6 +305,8 @@ describe('WorkflowStudioPage —— canonical 的节点目录', () => {
     await waitFor(() => expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument());
     fireEvent.click(screen.getByTestId('workflow-add-llm'));
     await waitFor(() => expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(1));
+    // 必填 model 先填 ⇒ 拦住的**只有** retry 那一格
+    fireEvent.change(screen.getByTestId('workflow-param-model'), { target: { value: 'gpt-4o' } });
 
     const retry = screen.getByTestId('workflow-policy-retry') as HTMLInputElement;
     fireEvent.change(retry, { target: { value: '{1,2' } });
@@ -347,6 +354,8 @@ describe('WorkflowStudioPage —— canonical 的节点目录', () => {
     await waitFor(() => expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument());
     fireEvent.click(screen.getByTestId('workflow-add-llm'));
     await waitFor(() => expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(1));
+    // 必填 model 先填（留空存被拦 —— 㤢⑵）
+    fireEvent.change(screen.getByTestId('workflow-param-model'), { target: { value: 'gpt-4o' } });
 
     fireEvent.click(screen.getByTestId('workflow-save'));
     await waitFor(() => expect(mocked.createFlow).toHaveBeenCalledTimes(1));
@@ -366,6 +375,8 @@ describe('WorkflowStudioPage —— canonical 的节点目录', () => {
     await waitFor(() => expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument());
     fireEvent.click(screen.getByTestId('workflow-add-llm'));
     await waitFor(() => expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(1));
+    // 必填 model 先填
+    fireEvent.change(screen.getByTestId('workflow-param-model'), { target: { value: 'gpt-4o' } });
 
     const ta = screen.getByTestId('workflow-param-temperature') as HTMLInputElement;
     fireEvent.change(ta, { target: { value: '5' } });
@@ -394,6 +405,8 @@ describe('WorkflowStudioPage —— canonical 的节点目录', () => {
     await waitFor(() => expect(screen.getByTestId('workflow-add-loop')).toBeInTheDocument());
     fireEvent.click(screen.getByTestId('workflow-add-loop'));
     await waitFor(() => expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(1));
+    // 必填字符串先填 ⇒ 拦住的**只有** max_iterations 那一格
+    fireEvent.change(screen.getByTestId('workflow-param-condition_expression'), { target: { value: 'x < 3' } });
 
     // 必填的数字预填 0（键存在）—— 用户清空它
     const ta = screen.getByTestId('workflow-param-max_iterations') as HTMLInputElement;
@@ -425,6 +438,8 @@ describe('WorkflowStudioPage —— canonical 的节点目录', () => {
     await waitFor(() => expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument());
     fireEvent.click(screen.getByTestId('workflow-add-llm'));
     await waitFor(() => expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(1));
+    // 必填 model 先填 ⇒ 「没填」这一格测的是 temperature
+    fireEvent.change(screen.getByTestId('workflow-param-model'), { target: { value: 'gpt-4o' } });
 
     const ta = screen.getByTestId('workflow-param-temperature') as HTMLInputElement;
     fireEvent.change(ta, { target: { value: '' } });
@@ -434,6 +449,72 @@ describe('WorkflowStudioPage —— canonical 的节点目录', () => {
     await waitFor(() => expect(mocked.createFlow).toHaveBeenCalledTimes(1));
     const def = mocked.createFlow.mock.calls[0][0] as { nodes: { type: Record<string, unknown> }[] };
     expect('temperature' in def.nodes[0].type).toBe(false);
+  });
+
+  // ── 「留空」就是「没填」—— 每一类型都成立（㤢⑵：必填字符串以前 `''` 一路放行） ──
+
+  it('⚠️ **必填字符串留空 ⇒ 存之前判住＋当场挂提示**（以前只有服务端存一份空模板才算「成功」—— 失败再前一格)', async () => {
+    render(<WorkflowStudioPage />);
+    await waitFor(() => expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('workflow-add-llm'));
+    await waitFor(() => expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(1));
+
+    // model 是必填字符串（目录里的 ⟪s("model")⟫）⇒ **当场**提示，不用等存撞 422
+    await waitFor(() => expect(screen.getByTestId('workflow-param-error-model')).toBeInTheDocument());
+    expect(screen.getByTestId('workflow-param-error-model').textContent).toContain('必填，不能留空');
+
+    fireEvent.click(screen.getByTestId('workflow-save'));
+    await waitFor(() => expect(screen.getByTestId('workflow-error')).toBeInTheDocument());
+    // ⚠️ **不 POST** ⇒ 服务端没机会存一份「空模板」再在跑的时候失败
+    expect(mocked.createFlow).not.toHaveBeenCalled();
+    const banner = screen.getByTestId('workflow-error').textContent ?? '';
+    expect(banner).toContain('model');
+
+    // 填回 ⇒ 提示消失、存成功 ⇒ 「判住」不是「禁编辑」
+    fireEvent.change(screen.getByTestId('workflow-param-model'), { target: { value: 'gpt-4o' } });
+    expect(screen.queryByTestId('workflow-param-error-model')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('workflow-save'));
+    await waitFor(() => expect(mocked.createFlow).toHaveBeenCalledTimes(1));
+    const def = mocked.createFlow.mock.calls[0][0] as { nodes: { type: Record<string, unknown> }[] };
+    expect(def.nodes[0].type.model).toBe('gpt-4o');
+  });
+
+  it('⚠️ **孪生负控：可选字符串留空不触发「必填」判，且存出的形状里键缺席**（「没填」不许被存成 `""` —— 承 ⑲ 三值语义到字符串那一格)', async () => {
+    render(<WorkflowStudioPage />);
+    await waitFor(() => expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('workflow-add-llm'));
+    await waitFor(() => expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(1));
+    fireEvent.change(screen.getByTestId('workflow-param-model'), { target: { value: 'gpt-4o' } });
+
+    const sp = screen.getByTestId('workflow-param-system_prompt') as HTMLInputElement;
+    // 填了再清空 ⇒ 正当的「没填」：不提示、不拦，且**键不在**存出的形状里
+    fireEvent.change(sp, { target: { value: 'be brief' } });
+    fireEvent.change(sp, { target: { value: '' } });
+    expect(screen.queryByTestId('workflow-param-error-system_prompt')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('workflow-save'));
+    await waitFor(() => expect(mocked.createFlow).toHaveBeenCalledTimes(1));
+    const def = mocked.createFlow.mock.calls[0][0] as { nodes: { type: Record<string, unknown> }[] };
+    expect('system_prompt' in def.nodes[0].type).toBe(false);
+  });
+
+  it('⚠️ **可选 JSON 清空不许误判「要合法 JSON」**（以前清空 ⟪retry⟫ 被拦成形状不对 —— 守卫判**必填的空**，放行**可选的空**)', async () => {
+    render(<WorkflowStudioPage />);
+    await waitFor(() => expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('workflow-add-llm'));
+    await waitFor(() => expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(1));
+    fireEvent.change(screen.getByTestId('workflow-param-model'), { target: { value: 'gpt-4o' } });
+
+    const retry = screen.getByTestId('workflow-policy-retry') as HTMLInputElement;
+    fireEvent.change(retry, { target: { value: '{1,2' } });
+    await waitFor(() => expect(screen.getByTestId('workflow-policy-error-retry')).toBeInTheDocument());
+
+    // 清空 ⇒ 「没填」那一格 ⇒ 提示消失（不是「要合法 JSON」）⇒ 存成功 ⇒ 键缺席
+    fireEvent.change(retry, { target: { value: '' } });
+    expect(screen.queryByTestId('workflow-policy-error-retry')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('workflow-save'));
+    await waitFor(() => expect(mocked.createFlow).toHaveBeenCalledTimes(1));
+    const def = mocked.createFlow.mock.calls[0][0] as { nodes: { params: Record<string, unknown> }[] };
+    expect('retry' in def.nodes[0].params).toBe(false);
   });
 
   it('存档读失败 ⇒ 说出「读不到」＋原因', async () => {

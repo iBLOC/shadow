@@ -193,11 +193,18 @@ function shapeOf(ty: string, value: unknown): string | null {
  * ⚠️ **「必填而没填」也是一格形状** —— 必填的数字被清空 ⇒ 键消失 ⇒ 服务端
  * 存时 422，而字段一直显示 `*` ⇒ ⇒ 又是「失败长得像成功」。可选的没填是
  * 正当的三值语义（缺席 ≠ 0，见 㤢⑲），所以这一格只判**必填**。
+ * ⚠️ **「留空」就是「没填」，对每一类型都成立** —— 数字清空回到
+ * ⟪undefined⟫（⑲），而字符串清空是 `''`：⟪shapeOf⟫ 没有字符串分支 ⇒ ⇒
+ * 必填字符串留空一路放行 ⇒ ⇒ 存得进去、跑的时候空模板**失败长得像成功**
+ * （真目录里 ⟪s("model")⟫／⟪s("query_template")⟫ 都是必填字符串）。
+ * ⚠️ **可选的空串不许误判** —— 以前清空一个可选 json 字段会撞
+ * 「要合法 JSON」⇒ ⇒ 正当的「没填」被拦成「形状不对」（真撞见台账 㤢⑵）。
  * ⚠️ **同一句话喂两处**：inline 提示与存前守卫都走它（「能编辑」与「能存」
  * 不许各说各话 —— 承 㤨④④）。
  */
 function paramError(p: FlowParamSpec, value: unknown): string | null {
-  if (value === undefined) return p.required ? '必填，不能留空' : null
+  const unfilled = value === undefined || (typeof value === 'string' && value.trim() === '')
+  if (unfilled) return p.required ? '必填，不能留空' : null
   return shapeOf(p.ty, value)
 }
 
@@ -226,6 +233,22 @@ function paramShapeErrors(
   return bad
 }
 
+/**
+ * ⚠️ **「留空」在 wire 上就是「没填」** —— 承 㤢⑲「没填 ≠ 填 0」（⟪withParam⟫
+ * 清空 ⇒ 删键）：数字清空键已经消失；字符串清空是 `''` —— 键存在本身被
+ * 服务端读到（⟪build.rs⟫ 把 `""` 读成有值 ⇒ ⇒ 「没填」被存成「填了空」）。
+ * ⟪paramError⟫ 存前拦**必填**的空；可选的空在这里**换成缺席** ⇒ ⇒ 三值语义
+ * 在字符串那一格也成立。
+ */
+function dropBlank(obj: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(obj)) {
+    if (typeof v === 'string' && v.trim() === '') continue
+    out[k] = v
+  }
+  return out
+}
+
 /** 画布 ⇒ **服务端形状**的 flow 定义。 */
 function buildFlowDefinition(
   id: string,
@@ -245,11 +268,11 @@ function buildFlowDefinition(
     variables: [],
     nodes: nodes.map((n) => ({
       id: n.id,
-      type: { type: n.kind, ...n.params },
+      type: { type: n.kind, ...dropBlank(n.params) },
       title: null,
       description: null,
       position: { x: n.x, y: n.y },
-      params: n.policy,
+      params: dropBlank(n.policy),
       outputs: [],
     })),
     edges: edges.map((e) => ({

@@ -93,6 +93,10 @@
  *      ⇒ ⇒ ⟪out[name]=undefined⟫ 键仍存在 ⇒ ⇒ 服务端仍读到「那一格存在」
  *      ⇒ ⇒ **必填而留空**也是一格形状 —— 存之前判住（㤢㑈 补十六），
  *        界面显示 `*` 不等于守卫判过
+ *      ⇒ ⇒ **「留空就是没填」对每一类型成立**（㤢㑉 补十七）：守卫的
+ *        「没填」= ⟪undefined⟫ **或空串**（必填字符串留空以前一路放行 ⇒ ⇒
+ *        存一份空模板 ⇒ ⇒ 跑时空模板 —— 失败长得像成功再前一格）；
+ *        可选的空串在 wire 上**换成缺席**（⟪dropBlank⟫）
  *
  * ⚠️ **快照位钉的是「欠到哪了」不是「对错」** —— F1 的第四格／F2／F5 今天的
  *   基线**就是缺陷**（8 种节点装不上、5 个参数被丢、ToolNode 没人造）。
@@ -123,7 +127,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 34;
+export const RULE_COUNT = 36;
 
 /**
  * 事实基线（实测 ⇒ ⇒ 快照位的「今天」）。
@@ -1004,6 +1008,17 @@ export function evaluate(sources) {
       add('F10', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
         'Studio 存之前不判「必填而留空」 ⇒ ⇒ 字段显示 `*` 却只有服务端 422 说真话');
     }
+    // ❺ 「留空」就是「没填」**对每一类型成立** —— 守卫的「没填」必须也判空串
+    //   （只认 ⟪undefined⟫ ⇒ ⇒ 必填字符串留空一路放行 ⇒ ⇒ 存一份空模板 —— 㤢㑉 补十七）。
+    if (hits(studioCode, "typeof value === 'string' && value.trim() === ''") === 0) {
+      add('F10', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
+        'Studio 守卫只认 ⟪undefined⟫ 为「没填」 ⇒ ⇒ 字符串留空被存成「填了空」');
+    }
+    // ❻ 可选的空串在 wire 上**换成缺席** —— 三值语义到字符串那一格。
+    if (hits(studioCode, "if (typeof v === 'string' && v.trim() === '') continue") === 0) {
+      add('F10', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
+        'Studio 把可选的空串照原样发上去 ⇒ ⇒ 「没填」被存成「填了空」⇒ ⇒ 服务端读到那一格存在');
+    }
   }
   return findings;
 }
@@ -1464,9 +1479,14 @@ export function goodFixtures() {
       '    else out[name] = value',
       '}',
       "function paramError(p, value) {",
-      "    if (value === undefined) return p.required ? '必填，不能留空' : null",
-      '    return shapeOf(p.ty, value)',
-      '}',
+      "    const unfilled = value === undefined || (typeof value === 'string' && value.trim() === '')",
+      "    if (unfilled) return p.required ? '必填，不能留空' : null",
+      "    return shapeOf(p.ty, value)",
+      "}",
+      "function dropBlank(obj) {",
+      "    if (typeof v === 'string' && v.trim() === '') continue",
+      "    out[k] = v",
+      "}",
     ].join(NL),
     desktopClient: [
       'export interface FlowKindSpec {',
@@ -1917,7 +1937,25 @@ export function selfTest() {
       name: 'M-F10d 存之前不判「必填而留空」（守卫与提示脱钩）',
       key: 'desktopStudio',
       text: good.desktopStudio.replace(
-        "    if (value === undefined) return p.required ? '必填，不能留空' : null" + NL,
+        "    if (unfilled) return p.required ? '必填，不能留空' : null" + NL,
+        '',
+      ),
+      rule: 'F10',
+    },
+    {
+      name: 'M-F10e 「没填」又只认 ⟪undefined⟫（字符串留空被存成「填了空」）',
+      key: 'desktopStudio',
+      text: good.desktopStudio.replace(
+        "    const unfilled = value === undefined || (typeof value === 'string' && value.trim() === '')" + NL,
+        "    const unfilled = value === undefined" + NL,
+      ),
+      rule: 'F10',
+    },
+    {
+      name: 'M-F10f 可选的空串又被照原样发上去（不换成缺席）',
+      key: 'desktopStudio',
+      text: good.desktopStudio.replace(
+        "    if (typeof v === 'string' && v.trim() === '') continue" + NL,
         '',
       ),
       rule: 'F10',
