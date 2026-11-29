@@ -193,15 +193,21 @@ function scanTemplate(text, start) {
   let content = '';
   let i = start + 1;
   let atStart = true;
+  // ⚠️ 2026-11-29：开头那个 `${…}` 被**整段丢掉**（base 前缀，pathOf 也剥它）——
+  // 丢掉之后字面量里再也看不见 base ⇒ ⇒ 「这一发打的是**外部域**」这一格
+  // 判不出来 ⇒ ⇒ 会造出一条假登记（`GET /{param}/resolve/main/{param}`）。
+  // 所以把开头插值**留一份**：`base`。
+  let base = null;
   while (i < text.length) {
     const ch = text[i];
     if (ch === '\\') { content += text[i + 1] === undefined ? '' : text[i + 1]; i += 2; atStart = false; continue; }
-    if (ch === BT) return { end: i, content: content };
+    if (ch === BT) return { end: i, content: content, base: base };
     if (ch === '$' && text[i + 1] === '{') {
       const region = scanBalancedRegion(text, i + 1);
       const raw = text.slice(i, region.end + 1);
       const expr = raw.slice(2, raw.length - 1).trim();
       const isQuery = isBareIdent(expr) && isQueryStringIdent(text, expr, start);
+      if (atStart && !base && isBareIdent(expr)) base = expr;
       if (!atStart && raw.indexOf('?') < 0 && !isQuery) content += '{param}';
       i = region.end + 1;
       atStart = false;
@@ -211,7 +217,7 @@ function scanTemplate(text, start) {
     atStart = false;
     i++;
   }
-  return { end: text.length - 1, content: content };
+  return { end: text.length - 1, content: content, base: base };
 }
 
 /** 从 '{' 开始按花括号深度找配对的 '}'（跳过里面的字符串与嵌套模板）。 */
@@ -298,7 +304,7 @@ function scanSource(text) {
     if (c === BT) {
       const tpl = scanTemplate(text, i);
       for (let k = i; k <= tpl.end && k < mask.length; k++) mask[k] = 1;
-      literals.push({ start: i, end: tpl.end, quote: BT, content: tpl.content });
+      literals.push({ start: i, end: tpl.end, quote: BT, content: tpl.content, base: tpl.base });
       i = tpl.end + 1;
       continue;
     }
@@ -413,6 +419,20 @@ function firstIdent(s) {
 }
 
 /** Dart 的赋值形态：`final path = …` / `var path = …` / `String path = …`。 */
+/** 找到 `ident =` 声明**赋值号之后**的位置（找不到 ⇒ null）。
+ *  与 findDartAssign 分工：后者取字面量，前者取「RHS 开头」——
+ *  `Uri.parse(kBase)` 这种 RHS 开头没有字面量，只能靠这一格。 */
+function dartAssignAt(text, ident, before) {
+  const re = new RegExp('(?:final|var|const|late)\\s+' + ident + '\\s*=\\s*', 'g');
+  let m, last = null;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index >= before) break;
+    last = m;
+  }
+  if (!last) return null;
+  return { start: last.index + last[0].length };
+}
+
 function findDartAssign(text, name, before, literals) {
   const kws = ['final', 'var', 'const', 'late', 'String'];
   let found = -1;
@@ -462,10 +482,65 @@ function joinPathLiterals(text, lits) {
   for (let k = 1; k < lits.length; k++) {
     // 隔开的「空白」要看**引号之间**那段 —— end 指向收尾引号本身，
     // slice(end, start) 会把引号喂进 trim ⇒ ⇒ 真拼接被误判成「中间有表达式」。
-    if (text.slice(lits[k - 1].end + 1, lits[k].start).trim()) joined += '{param}';
+    const gap = text.slice(lits[k - 1].end + 1, lits[k].start);
+    // ⚠️ 2026-11-29：查询串尾巴 —— `'/shadow/v1/conversations' + (query ? '?' + query : '')`
+    // 照字面拼 ⇒ ⇒ 造出 `/shadow/v1/conversations{param}` —— 一个**根本不存在的段**
+    // （真发出去的只有 `/shadow/v1/conversations`）。路径停在第一个 `?` 前，
+    // 尾巴是查询 ⇒ ⇒ 比看不见更坏：表里有条假的。
+    if (gap.includes('?') || lits[k].content.startsWith('?')) break;
+    if (gap.trim()) joined += '{param}';
     joined += lits[k].content;
   }
   return joined;
+}
+
+/** 拼 URL 的 base 若是**字面量外部域**（真形状：
+ *  `const HF_MIRROR = 'https://huggingface.co'` … `fetch(`${HF_MIRROR}/${repo}/resolve/main/${file}`)`），
+ *  这一发打的是**别人家的服务器**（模型下载、天气 API）⇒ ⇒ 不在「客户端 ↔ 大脑三面」
+ *  的账范围之内 ⇒ ⇒ 不造登记（造一条假登记比看不见更坏），**如实报告**为外部调用点。
+ *  ⚠️ 已知盲点：base 住在**另一文件**或**运行期配置**时判不出 —— 只判同文件字面量。 */
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '0.0.0.0']);
+
+/** base 那一格是谁：字面量里直接写 host，或 `${base}`／`$base` 的 base 在同文件
+ *  有个字面量值。判不出（住在另一文件／运行期配置）⇒ 返回 null ⇒ 当作三面之内。 */
+function hostOfUrl(text, literals, joined, baseIdent) {
+  const direct = /https?:\/\/([A-Za-z0-9.-]+)/.exec(joined);
+  if (direct) return direct[1];
+  let ident = baseIdent;
+  if (!ident) {
+    // Dart 的裸插值 `$base`（TS 的 `${…}` 由 scanTemplate 记进 base）
+    const m = /^\$([A-Za-z_][\w$]*)/.exec(joined);
+    if (m) ident = m[1];
+  }
+  if (!ident) return null;
+  const lit = assignLiteralNear(text, ident, literals);
+  if (!lit) return null;
+  const h = /https?:\/\/([A-Za-z0-9.-]+)/.exec(lit.content);
+  return h ? h[1] : null;
+}
+
+/** ⚠️ 不能用「下一个字面量」当 base 的值：`const base = env.BRAIN_URL;` 后面
+ *  隔几行出现一个外部镜像字面量，就会把**产品调用**误判成外部。
+ *  所以要求字面量紧贴赋值号（≤120 字符）—— 够不着就判不出（判不出 ⇒ 当作
+ *  三面之内，比凭空扣一个「外部」帽子上更安全）。 */
+function assignLiteralNear(text, ident, literals) {
+  const re = new RegExp('(?:const|let|var)\\s+' + ident + '\\s*=\\s*', 'g');
+  let m, last = null;
+  while ((m = re.exec(text)) !== null) last = m;
+  if (!last) return null;
+  const after = last.index + last[0].length;
+  for (const l of literals) {
+    if (l.start < after) continue;
+    if (l.start - after > 120) break;
+    return l;
+  }
+  return null;
+}
+
+function externalHostOf(text, literals, joined, baseIdent) {
+  const host = hostOfUrl(text, literals, joined, baseIdent);
+  if (!host) return null;
+  return LOOPBACK_HOSTS.has(host) ? null : host;
 }
 
 /** `${helperName(...)}` —— 路径住在 helper 的 return 里（真形状：
@@ -485,7 +560,7 @@ function resolveDartHelperPath(text, literals, name) {
 }
 
 /** 一个 Dart 客户端文件里**真的在发**的请求。 */
-function extractDartCallSites(text) {
+function extractDartCallSites(text, external) {
   const scanned = scanSource(text);
   const literals = scanned.literals;
   const mask = scanned.mask;
@@ -534,10 +609,16 @@ function extractDartCallSites(text) {
       // `/` ⇒ 被拒 ⇒ ⇒ 「宿主变量拼 URL」的调用点**永远盲**（prefrontal_client
       // 的构造点此前看不见正是这一格）。剥掉开头的 `$ident/`，剩下就是路径。
       const stripBase = (x) => x.replace(/^\$[A-Za-z_][\w$]*(?=\/)/, '');
+      const baseOf = (x) => (/^\$([A-Za-z_][\w$]*)/.exec(x) || [])[1];
       const pathLits = literals.filter((l) => l.start > pathStart && l.start < pathEnd);
       let joined = null;
+      let baseIdent = null;
       if (pathLits.length > 0) {
-        joined = stripBase(joinPathLiterals(text, pathLits));
+        const rawJoined = joinPathLiterals(text, pathLits);
+        // base 被 stripBase 剥掉 ⇒ ⇒ 之后再也看不见它 ⇒ ⇒ 外部域判不出来 ⇒
+        // 所以**剥之前**先记下这一格。
+        baseIdent = baseOf(rawJoined) || pathLits[0].base || null;
+        joined = stripBase(rawJoined);
         // ⚠️ 2026-11-29：`${helper(...)}` —— 路径住在 helper 的 return 里
         //（agui_client.dart `Uri.parse('$baseUrl${aguiStreamPath(id)}')`）⇒ ⇒ 追同文件定义
         if (joined.trim().charAt(0) !== '/') {
@@ -553,8 +634,22 @@ function extractDartCallSites(text) {
         while (s < seg.length && isSpaceChar(seg[s])) s++;
         const ident = firstIdent(seg.slice(s));
         if (!ident) continue;
-        const found = findDartAssign(text, ident, at, literals);
-        if (!found) continue;
+        // ⚠️ 2026-11-29（另刀）：真形状 `Uri.parse(kWeatherForecastBase).replace(...)`
+        // —— 括号里是**标识符**（const 域名），字面量不在括号里；
+        // 直接找 `uri =` 后面的第一个字面量抓到的是 queryParameters 的键
+        //（'latitude'）⇒ ⇒ 整条调用点盲（天气那一族此前看不见正是这一格）。
+        // 先认 `Uri.parse(<ident>)` 那一格，再追那个标识符的声明。
+        let target = null;
+        const decl = dartAssignAt(text, ident, at);
+        if (decl) {
+          const head = text.slice(decl.start, Math.min(decl.start + 200, at));
+          const pm = /^Uri\.parse\(\s*([A-Za-z_][\w$]*)\s*\)/.exec(head);
+          if (pm) target = findDartAssign(text, pm[1], decl.start, literals);
+        }
+        if (!target) target = findDartAssign(text, ident, at, literals);
+        if (!target) continue;
+        const found = target;
+        baseIdent = baseIdent || found.base || baseOf(found.content) || null;
         // 声明本身也可能是拼接：从找到的字面量往后，**只被空白隔开**的都连上
         joined = found.content;
         let runEnd = found.end;
@@ -565,6 +660,13 @@ function extractDartCallSites(text) {
           runEnd = l.end;
         }
         joined = stripBase(joined);
+      }
+      // ⚠️ 2026-11-29：外部域（天气 API / 模型下载镜像）不在三面账内 ⇒
+      // 不造登记，如实报告（与 TS 侧同一口径，见 externalHostOf）。
+      const extHost = externalHostOf(text, literals, joined, baseIdent);
+      if (extHost) {
+        if (external) external.push(extHost + ' ' + joined);
+        continue;
       }
       const p = normalizeDartPath(joined);
       if (p.indexOf('/') !== 0) continue;
@@ -580,11 +682,12 @@ function extractDartCallSites(text) {
   });
 }
 
-/** 客户端文件（TS / Dart）里**真的在发**的请求。 */
-function extractCallSites(file) {
+/** 客户端文件（TS / Dart）里**真的在发**的请求。
+ *  `external` 若传入 ⇒ 收集「打到**外部域**的调用点」（如实报告，不进三面账）。 */
+function extractCallSites(file, external) {
   const text = readFileSync(file, 'utf8');
-  if (file.endsWith('.dart')) return extractDartCallSites(text);
-  return extractTsCallSites(text);
+  if (file.endsWith('.dart')) return extractDartCallSites(text, external);
+  return extractTsCallSites(text, external);
 }
 /**
  * ⚠️ 2026-11-29：「一张面一个 base」的包裹方法把**面前缀**写在 url 模板里
@@ -597,8 +700,10 @@ function extractCallSites(file) {
  */
 function findRequestWrapper(text) {
   const mask = scanSource(text).mask;
-  const defRe = /(?:private\s+)?async\s+request\w*\s*<[^>]*>\([^)]*\)[^{]*\{/g;
+  const defRe = /(?:private\s+)?async\s+(request\w*)\s*<[^>]*>\([^)]*\)[^{]*\{/g;
   let m2;
+  let first = null;
+  const prefixes = new Map();
   while ((m2 = defRe.exec(text)) !== null) {
     const open = m2.index + m2[0].length - 1;
     // 包裹体按**花括号深度**切（matchParen 只配圆括号，不能借用它找函数体）
@@ -611,23 +716,190 @@ function findRequestWrapper(text) {
     if (close < 0) continue;
     const body = text.slice(open, close);
     const pre = /`\$\{[^{}]*\}(\/[A-Za-z0-9_\/-]+)\$\{[A-Za-z_$][\w$]*\}`/.exec(body);
-    if (pre) return { start: m2.index, end: close, prefix: pre[1] };
+    if (!pre) continue;
+    prefixes.set(m2[1], pre[1]);
+    if (!first) first = { start: m2.index, end: close, prefix: pre[1] };
   }
-  return null;
+  if (!first) return null;
+  first.prefixes = prefixes;
+  return first;
 }
 
-function extractTsCallSites(text) {
+/** ⚠️ 2026-11-29（另刀）：**真调用点常常不写 `fetch(`** ——
+ *  ❶ 别名：`const fetchImpl = options.fetchImpl ?? fetch;` … `await fetchImpl(url, …)`
+ *     （a2uiClient.ts / brainProbe.ts / agui/client.ts —— 注入 fetch 是为了判据，
+ *      生产走全局 fetch ⇒ ⇒ 只认字面 `fetch(` ⇒ ⇒ **整个客户端的调用面看不见**）
+ *  ❶ 包裹方法：`private async requestJson(endpoint, init) { … fetch(url) … }`
+ *     … `this.requestJson('/api/documents', { method: 'POST' })`（documentsClient.ts）
+ *  ⇒ ⇒ 判据：**函数体里真的有 fetch(/this.request( 的那一个，就是发请求的那一个**。
+ *  已知盲点（如实记）：别名/包裹的 URL 来自**另一文件**（构造参数传入）时够不着。 */
+function findFetchHelpers(text, mask) {
+  const names = new Set();
+  // 别名：右侧是「fetch 的引用」（不是一次 fetch 调用）
+  const aliasRe = /(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*[^;()\n]*\bfetch\b/g;
+  let m3;
+  while ((m3 = aliasRe.exec(text)) !== null) {
+    if (mask[m3.index]) continue;
+    names.add(m3[1]);
+  }
+  // 包裹方法：函数体里真的发 fetch / this.request
+  const defRe = /(?:private\s+)?async\s+([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\([^)]*\)[^{]*\{/g;
+  while ((m3 = defRe.exec(text)) !== null) {
+    if (mask[m3.index]) continue;
+    const open = m3.index + m3[0].length - 1;
+    let depth = 0, close = -1;
+    for (let i = open; i < text.length; i++) {
+      if (mask[i]) continue;
+      if (text[i] === '{') depth++;
+      else if (text[i] === '}') { depth--; if (depth === 0) { close = i; break; } }
+    }
+    if (close < 0) continue;
+    let reachesFetch = false;
+    for (let i = open; i < close; i++) {
+      if (mask[i]) continue;
+      if (text.startsWith('fetch(', i) && !isIdentChar(text[i - 1])) { reachesFetch = true; break; }
+      if (text.startsWith('this.request(', i)) { reachesFetch = true; break; }
+    }
+    if (reachesFetch) names.add(m3[1]);
+  }
+  return names;
+}
+
+/** 表达式里 `?`／`:`／`||`／`??` 把**备选分支**隔开 —— 每条分支的字面量是**另一条**
+ *  真路径；把三元拼成一条 ⇒ 造出**根本不存在的 URL**（比看不见更坏：表里有条假的）。
+ *  字面量内部由 mask 屏蔽，所以模板里的 `${…}` 不会被切开。 */
+function splitBranches(text, mask, from, end) {
+  const parts = [];
+  let start = from, i = from;
+  while (i < end) {
+    if (mask[i]) { i++; continue; }
+    if (text[i] === '?' || text[i] === ':') { parts.push({ from: start, to: i }); i += 1; start = i; }
+    else if (text.startsWith('||', i)) { parts.push({ from: start, to: i }); i += 2; start = i; }
+    else i++;
+  }
+  parts.push({ from: start, to: end });
+  return parts.filter((p) => p.to > p.from);
+}
+
+/** `doFetch(this.baseUrl + aguiStreamPath(id), …)` —— 路径住在**同文件 helper 的 return**里。
+ *  ⚠️ 一条 return 一个表达式；三元／|| 的**每条分支**各自一条路径。
+ *  找不到 ⇒ 盲（不凭空造调用点）。 */
+function resolveHelperPaths(text, mask, literals, name, external) {
+  const defRe = new RegExp('(?:function\\s+|const\\s+|let\\s+)' + name + '\\s*(?:<[^>]*>)?\\([^)]*\\)[^{]*\\{');
+  const dm = defRe.exec(text);
+  if (!dm) return [];
+  const open = dm.index + dm[0].length - 1;
+  let depth = 0, close = -1;
+  for (let i = open; i < text.length; i++) {
+    if (mask[i]) continue;
+    if (text[i] === '{') depth++;
+    else if (text[i] === '}') { depth--; if (depth === 0) { close = i; break; } }
+  }
+  if (close < 0) return [];
+  const out = [];
+  const retRe = /\breturn\b/g;
+  let rm;
+  while ((rm = retRe.exec(text)) !== null) {
+    if (rm.index <= open || rm.index >= close || mask[rm.index]) continue;
+    // 表达式结束 = 深度 0 的 ';'
+    let end = rm.index + 6, d = 0;
+    for (let i = rm.index + 6; i < close; i++) {
+      if (mask[i]) continue;
+      const c = text[i];
+      if (c === '(' || c === '[') d++;
+      else if (c === ')' || c === ']') d--;
+      else if (c === ';' && d === 0) { end = i; break; }
+    }
+    for (const br of splitBranches(text, mask, rm.index + 6, end)) {
+      const lits = literals.filter((l) => l.start >= br.from && l.start < br.to);
+      if (!lits.length) continue;
+      const joined = joinPathLiterals(text, lits);
+      const host = externalHostOf(text, literals, joined, lits[0].base);
+      if (host) {
+        if (external) external.push(host + ' ' + joined);
+        continue;
+      }
+      const p = pathOf(joined);
+      if (p) out.push(p);
+    }
+  }
+  return out;
+}
+
+/** 第一个参数那一格里**真正发出去的路径**：
+ *  ❶ 字面量（相邻字面量拼接 ⇒ 整条路径，中间有表达式 ⇒ {param}）；
+ *  ❶ 变量 ⇒ 往前找赋值，**递归**解析 RHS（`const url = brainProbeUrl(…)` ——
+ *     路径不在赋值那一格，住在 helper 的 return）；
+ *  ❸ helper 调用 ⇒ 追同文件定义。
+ *  递归深度限 3：只防环，不猜。 */
+function pathsFromExpr(text, mask, literals, from, to, depth, external) {
+  if (depth > 3 || to <= from) return [];
+  const lits = literals.filter((l) => l.start >= from && l.start < to);
+  if (lits.length > 0) {
+    const joined = joinPathLiterals(text, lits);
+    const host = externalHostOf(text, literals, joined, lits[0].base);
+    if (host) {
+      if (external) external.push(host + ' ' + joined);
+      return [];
+    }
+    const p = pathOf(joined);
+    if (p) return [p];
+  }
+  const seg = text.slice(from, to);
+  const ident = /^\s*([A-Za-z_$][\w$]*)/.exec(seg);
+  if (ident) {
+    // ⚠️ 必须带 'g' —— 无 g 的 exec 每次从头扫，同一个匹配返回两次 ⇒ 死循环
+    const re = new RegExp('(?:const|let|var)\\s+' + ident[1] + '\\s*=\\s*', 'g');
+    let am, last = null;
+    while ((am = re.exec(text)) !== null) {
+      if (am.index >= from) break;
+      last = am;
+    }
+    if (last) {
+      const rhsStart = last.index + last[0].length;
+      let end = rhsStart, d = 0;
+      for (let i = rhsStart; i < from; i++) {
+        if (mask[i]) continue;
+        const c = text[i];
+        if (c === '(' || c === '[') d++;
+        else if (c === ')' || c === ']') d--;
+        else if (c === ';' && d === 0) { end = i; break; }
+      }
+      const rhs = pathsFromExpr(text, mask, literals, rhsStart, Math.min(end, from), depth + 1, external);
+      if (rhs.length) return rhs;
+    }
+  }
+  const hm = /([A-Za-z_$][\w$]*)\s*\(/.exec(seg);
+  if (hm) return resolveHelperPaths(text, mask, literals, hm[1], external);
+  return [];
+}
+
+function extractTsCallSites(text, external) {
   const scanned = scanSource(text);
   const literals = scanned.literals;
   const mask = scanned.mask;
   const sites = [];
   const wrapper = findRequestWrapper(text);
-  const callRe = /(this\.request|fetch)/g;
+  const helpers = findFetchHelpers(text, mask);
+  const helperRe = [...helpers]
+    .filter((n) => n !== 'request' && n !== 'fetch')
+    .map((n) => '(?<![A-Za-z0-9_$])' + n.replace(/\$/g, '\\$') + '(?![A-Za-z0-9_$])')
+    .join('|');
+  // ⚠️ 2026-11-29：`this.requestJson(` —— 若只写 `this\.request`，正则**先**匹配
+  // `this.request`， lastIndex 跳到 `Json` 前面，helper 词元再也赶不上 ⇒ ⇒
+  // 包裹方法族**永远看不见**。所以 `this.request` 必须吃完整标识符（`this.request\w*`）。
+  // ⚠️ `fetch` 后面必须**不是标识符字符** —— 否则它吃掉 `fetchImpl` 的前四个字符，
+  // lastIndex 跳到 `Impl` 前面，helper 词元再也赶不上（与 `this.request` 同一课）。
+  const callRe = new RegExp('(this\\.request\\w*|fetch(?![A-Za-z0-9_$])' + (helperRe ? '|' + helperRe : '') + ')', 'g');
   let m;
   while ((m = callRe.exec(text)) !== null) {
     if (mask[m.index]) continue;
     // 包裹体内的 fetch 是 `this.request` 的**实现**，不是独立调用点
     if (wrapper && m.index > wrapper.start && m.index < wrapper.end) continue;
+    // 定义那一行本身（`async requestJson(` / `function requestX(`）不是调用点
+    const before = text.slice(Math.max(0, m.index - 12), m.index);
+    if (/async\s+$/.test(before) || /function\s+$/.test(before)) continue;
+    const name = m[0].startsWith('this.') ? m[0].slice(5) : m[0];
     let i = m.index + m[0].length;
     while (i < text.length && /\s/.test(text[i])) i++;
     // ⚠️ 泛型参数可能**嵌套**（this.request<ApiEnvelope<SessionResponse[]>>(…)）
@@ -645,22 +917,19 @@ function extractTsCallSites(text) {
     const open = i;
     const close = matchParen(text, open, mask);
     const span = text.slice(open, close + 1);
-    let lit = null;
-    for (const l of literals) {
-      if (l.start > open && l.start < close && pathOf(l.content) !== null) { lit = l; break; }
-    }
-    if (!lit) {
-      const ident = /^\s*([A-Za-z_$][\w$]*)/.exec(span.slice(1));
-      if (ident) lit = findAssign(text, ident[1], m.index, literals);
-    }
-    if (!lit) continue;
-    let p = pathOf(lit.content);
-    if (!p) continue;
-    // 包裹方法把面前缀写在 url 模板里 ⇒ ⇒ 登记路径必须补回前缀，
-    // 否则表里的 `/api/memory` 与真发出去的 `/hippocampus/api/memory` 对不上。
-    if (wrapper && m[0] === 'this.request' && !p.startsWith(wrapper.prefix)) p = wrapper.prefix + p;
+    const argEnd = firstTopLevelComma(text, open + 1, close, mask) ?? close;
+    const paths = pathsFromExpr(text, mask, literals, open + 1, argEnd, 0, external);
+    if (paths.length === 0) continue;
     const method = (/method:\s*'([A-Za-z]+)'/.exec(span) || [])[1] || 'GET';
-    sites.push({ method: method.toUpperCase(), path: normalizeClientPath(p) });
+    for (const raw of paths) {
+      let p = raw;
+      if (!p) continue;
+      // 包裹方法把面前缀写在 url 模板里 ⇒ ⇒ 登记路径必须补回前缀，
+      // 否则表里的 `/api/memory` 与真发出去的 `/hippocampus/api/memory` 对不上。
+      const prefix = name === 'request' ? (wrapper ? wrapper.prefix : null) : (wrapper && wrapper.prefixes.get(name)) || null;
+      if (prefix && !p.startsWith(prefix)) p = prefix + p;
+      sites.push({ method: method.toUpperCase(), path: normalizeClientPath(p) });
+    }
   }
   const seen = new Set();
   return sites.filter((s) => {
@@ -730,10 +999,13 @@ function parseMap(text) {
 // （Dart：_request 家族 + request/requestList + 裸 `_http.*`；TS：`this.request` / `fetch`）
 // ⇒ ⇒ ⚠️ 2026-11-29（另刀）：`http.Request('POST', uri)` **构造那一格已认** ——
 // 「先组装 Request 再 `_http.send(req)`」这一族从构造点恢复；`send(req)` 本身
-// 不带 URL，不重复量。仍**看不见**的：URL 是**构造字段**或住在另一文件
-//（shadow_key_sse_transport.dart 的 `url` 由 provider 传入）；TS 的
-// `this.requestJson(...)`（callRe 只认 `this.request` 后紧跟 `(`）
-// ⇒ ⇒ 如实记为已知盲点，不装绿。
+// 不带 URL，不重复量。
+// ⚠️ 2026-11-29（另刀）：TS 侧**包裹方法**（`this.requestJson(...)`）与
+// **fetch 别名**（`const doFetch = opts.fetchImpl ?? fetch`）也已收 ——
+// 判据＝「函数体里真的发 `fetch(`/`this.request(` 的那个就是发请求的那个」。
+// 仍**看不见**的（如实记，不装绿）：URL 是**构造字段**或住在另一文件
+//（shadow_key_sse_transport.dart 的 `url` 由 provider 传入）；**外部域**那一格
+// 不在三面账内 ⇒ ⇒ 不登记，但**如实报告**（见下面 externalHostOf）。
 const CLIENT_ROOTS = ['shadow-mobile/lib', 'shadow-desktop/src'];
 
 /** 测试文件不算客户端（它们的 fetch 是断言，不是产品发出去的请求）。 */
@@ -770,13 +1042,18 @@ function discoverClientFiles() {
     for (const full of walkClientFiles(join(REPO, root))) {
       const rel = full.slice(REPO.length + 1).replace(/\\/g, '/');
       if (isTestClientFile(rel)) continue;
-      let sites;
+      let sites, ext;
       try {
-        sites = extractCallSites(full);
+        ext = [];
+        sites = extractCallSites(full, ext);
       } catch (e) {
         continue;
       }
-      if (sites.length > 0) found.add(rel);
+      // ⚠️ 2026-11-29（另刀）：判据不能只看「三面之内」——
+      // 一个文件**只**打外部域（天气 API／模型下载镜像）时 sites 是 0，
+      // 不发现它 ⇒ ⇒ 外部域那一格**永远进不了报告** ⇒ ⇒ 「不登记」与「没扫」
+      // 在日志里长得一模一样（与「判不了要自喊」同族）。
+      if (sites.length > 0 || ext.length > 0) found.add(rel);
     }
   }
   return [...found].sort();
@@ -1014,6 +1291,100 @@ function selfTest() {
   check('TS 裸整 URL：路径抽得出（不失明）', bareSites.some((s) => s.method === 'PUT' && s.path === '/api/xyz'));
   check('TS 裸整 URL：没有路径 ⇒ 不凭空造调用点', !bareSites.some((s) => s.path === '/' || s.path === ''));
 
+  // ⚠️ 2026-11-29（另刀）：钉住「真调用点不写 `fetch(`」这一族 ——
+  // 桌面端三个客户端（documentsClient／agui／a2ui／brainProbe）发请求的方式是
+  // ❶ 包裹方法 `this.requestJson('/api/documents', …)`（面前缀写在包裹体里）
+  // ❷ 注入的 fetch 别名 `const doFetch = opts.fetchImpl ?? fetch;`
+  // ❸ 路径住在**同文件 helper 的 return**（含三元分支）
+  // ⇒ ⇒ 只认字面 `fetch(` ⇒ ⇒ **整个客户端的调用面看不见**，而闸照样全绿
+  //（与「尺子看不见比尺子判红更危险」同族）。
+  const wrapperSnippet = [
+    'class C {',
+    '  private async requestJson<T>(',
+    '    endpoint: string,',
+    '    init: { method?: string } = {},',
+    '  ): Promise<T> {',
+    '    const url = ' + BT + D + '{this.getBaseUrl()}/hippocampus' + D + '{endpoint}' + BT + ';',
+    "    return fetch(url, { method: init.method ?? 'GET' });",
+    '  }',
+    "  async a() { return this.requestJson('/api/documents', { method: 'POST' }); }",
+    '  async b() { return this.requestJson(' + BT + D + '{tenant}/api/documents/' + D + '{id}' + BT + ', {}); }',
+    '}',
+  ].join(String.fromCharCode(10));
+  const wrapperExt = [];
+  const wrapperSites = extractTsCallSites(wrapperSnippet, wrapperExt);
+  check('TS 包裹方法（requestJson）：调用点抽得出（恰好两条）', wrapperSites.length === 2);
+  check('TS 包裹方法：面前缀补回（不是蒸发）', wrapperSites.some((s) => s.method === 'POST' && s.path === '/hippocampus/api/documents'));
+  check('TS 包裹方法：带插值的调用点也补前缀', wrapperSites.some((s) => s.method === 'GET' && s.path === '/hippocampus/api/documents/{param}'));
+  check('TS 包裹方法：包裹体里的 fetch 不造伪调用点', !wrapperSites.some((s) => s.path === '/hippocampus/{param}'));
+
+  const aliasSnippet = [
+    'class C {',
+    '  async run(opts: { fetchImpl?: typeof fetch }) {',
+    '    const doFetch = opts.fetchImpl ?? fetch;',
+    "    return doFetch('http://127.0.0.1:60080/api/flows', { method: 'POST' });",
+    '  }',
+    '}',
+  ].join(String.fromCharCode(10));
+  const aliasSites = extractTsCallSites(aliasSnippet);
+  check('TS fetch 别名：调用点抽得出', aliasSites.some((s) => s.method === 'POST' && s.path === '/api/flows'));
+  check('TS fetch 别名：别名定义行本身不算调用点', aliasSites.length === 1);
+
+  const helperSnippet = [
+    'function pathFor(id: string, kind: string) {',
+    '  return id ? ' + BT + D + '{id}/api/a' + BT + ' : ' + BT + '/api/b/' + D + '{kind}' + BT + ';',
+    '}',
+    "const url = pathFor(x, 'y');",
+    'fetch(url);',
+  ].join(String.fromCharCode(10));
+  const helperSites = extractTsCallSites(helperSnippet);
+  check('TS helper 三元：两条分支各自一条真路径', helperSites.length === 2 && helperSites.some((s) => s.path === '/api/b/{param}'));
+  check('TS helper 三元：不拼成一条根本不存在的 URL', !helperSites.some((s) => s.path.indexOf('/api/a') >= 0 && s.path.indexOf('/api/b') >= 0));
+
+  const querySnippet = [
+    "fetch('/api/tasks?tenantId=' + t);",
+    'fetch(' + BT + '/api/tasks' + D + '{query}' + BT + ');',
+  ].join(String.fromCharCode(10));
+  const querySites = extractTsCallSites(querySnippet);
+  check('TS 查询尾巴：拼接不造出带 query 的假路径', querySites.some((s) => s.path === '/api/tasks') && !querySites.some((s) => s.path.indexOf('?') >= 0));
+
+  // ⚠️ 2026-11-29（另刀）：**可达**这一格 —— 桌面端确有「这一发打的是外部域」的调用点
+  //（下载镜像 huggingface.co／天气 API）。它们不在端脑／海马体／neuron 三面账内，
+  // ⇒ ⇒ 造一条假登记比看不见更坏；判据＝**如实报告**，不登记、不阻断。
+  const extSnippet = [
+    "const MIRROR = 'https://hf-mirror.com';",
+    "const BASE = 'http://127.0.0.1:60080';",
+    'const envBase = process.env.BRAIN_URL;',
+    'fetch(' + BT + D + '{MIRROR}/resolve/main/x.gguf' + BT + ');',
+    'fetch(' + BT + D + '{BASE}/api/abc' + BT + ');',
+    'fetch(' + BT + D + '{envBase}/api/def' + BT + ');',
+  ].join(String.fromCharCode(10));
+  const extSites = [];
+  const extOut = [];
+  const extReported = extractTsCallSites(extSnippet, extOut);
+  check('外部域：字面外部 base ⇒ 不造登记（同文件另两条仍登记）', extReported.length === 2 && !extReported.some((s) => s.path.indexOf('resolve') >= 0));
+  check('外部域：外部 base ⇒ 如实报告 1 条', extOut.length === 1 && extOut[0].indexOf('hf-mirror.com') >= 0);
+  check('回环 base ⇒ 仍在三面之内（不误判成外部）', extReported.some((s) => s.path === '/api/abc'));
+  check('base 住在运行期配置 ⇒ 判不出 ⇒ 不凭空扣「外部」帽子', extReported.some((s) => s.path === '/api/def') && !extOut.some((e) => e.indexOf('envBase') >= 0));
+
+  const dartExtSnippet = [
+    'class C {',
+    "  static const kWeatherBase = 'https://api.open-meteo.com';",
+    '  Future<void> go() async {',
+    '    final uri = Uri.parse(kWeatherBase).replace(',
+    "      path: '/v1/forecast',",
+    '      queryParameters: { latitude: 1 },',
+    '    );',
+    '    await _http.get(uri).timeout(Duration(seconds: 5));',
+    '  }',
+    '}',
+  ].join(String.fromCharCode(10));
+  const dartExt = [];
+  const dartOut = [];
+  const dartReported = extractDartCallSites(dartExtSnippet, dartOut);
+  check('Dart Uri.parse(<const 域名>)：不凭空造调用点（此前抓到 queryParameters 的键）', dartReported.length === 0);
+  check('Dart Uri.parse(<const 域名>)：外部域如实报告', dartOut.length === 1 && dartOut[0].indexOf('api.open-meteo.com') >= 0);
+
   // ⚠️ 2026-11-02：钉住「客户端文件是**自己发现**的」——
   // 原来闸只扫表里登记过的文件 ⇒ ⇒ 新写的客户端文件**永远漏报**。
   const discovered = discoverClientFiles();
@@ -1048,10 +1419,20 @@ if (opts.selfTest) {
   // --dump：让抽取器**自证**（2026-11-01 教训：数出来的条数必须能自己看）
   const full = resolve(REPO, opts.dump);
   if (!existsSync(full)) { console.error('文件不存在: ' + full); process.exit(2); }
-  const sites = extractCallSites(full);
-  if (sites.length === 0) { console.error('抽出 0 个调用点 —— 抽取器坏了，不是「没有」。'); process.exit(2); }
-  console.log(opts.dump + ' ⇒ ' + sites.length + ' 个调用点');
+  const ext = [];
+  const sites = extractCallSites(full, ext);
+  // ⚠️ 2026-11-29：一个文件的产品调用点为零，**可能**是因为它那一发打的是外部域
+  // （天气 API / 下载镜像）—— 那不是「抽取器坏了」。只有「两边都 0」才可疑。
+  if (sites.length === 0 && ext.length === 0) {
+    console.error('抽出 0 个调用点 —— 抽取器坏了，不是「没有」。');
+    process.exit(2);
+  }
+  console.log(opts.dump + ' ⇒ ' + sites.length + ' 个调用点（三面之内）');
   for (const s of sites) console.log('  ' + s.method + ' ' + s.path);
+  if (ext.length) {
+    console.log('  —— 外部域调用点 ' + ext.length + ' 条（不在三面账内，如实报告）');
+    for (const e of ext) console.log('  ' + e);
+  }
   process.exit(0);
 } else {
   if (!existsSync(MAP_PATH)) {
@@ -1076,6 +1457,7 @@ if (opts.selfTest) {
   // 「客户端的每个调用点都在表里」是**假话**（漏报）。
   const files = [...new Set([...rows.map((r) => r.file), ...discoverClientFiles()])];
   const extracted = new Map();
+  const externalSites = [];
   let totalSites = 0;
   for (const f of files) {
     const full = join(REPO, f);
@@ -1083,9 +1465,11 @@ if (opts.selfTest) {
       console.error('对照表指向的客户端文件不存在: ' + f);
       process.exit(1);
     }
-    const sites = extractCallSites(full);
+    const ext = [];
+    const sites = extractCallSites(full, ext);
     extracted.set(f, sites);
     totalSites += sites.length;
+    for (const e of ext) externalSites.push(f + '  ' + e);
   }
   if (totalSites === 0) {
     console.error('客户端解析出 0 个调用点 —— 这不是「全对」，是解析器坏了。');
@@ -1151,6 +1535,14 @@ if (opts.selfTest) {
     console.log('');
     console.log('⚠️ ' + realGaps.length + ' 条调用点在服务端**没有对应面** ⇒ 需要产品决定（不阻断）：');
     for (const p of realGaps) console.log('  ' + p);
+  }
+  // ⚠️ 2026-11-29（另刀）：「外部域那一发」必须**说出来**，不能静默 ——
+  // 不登记是对的（三面账只记端脑／海马体／neuron），但「不登记」与「不报告」
+  // 在日志里长得一模一样 ⇒ ⇒ 尺子的视野边界要写在读数里（与「判不了要自喊」同族）。
+  if (externalSites.length) {
+    console.log('');
+    console.log('ℹ 外部域调用点 ' + externalSites.length + ' 条（base 是字面外部域名 ⇒ 不在三面账内，**如实报告**不阻断）：');
+    for (const p of externalSites) console.log('  ' + p);
   }
   console.log('');
   if (problems.length === 0) {

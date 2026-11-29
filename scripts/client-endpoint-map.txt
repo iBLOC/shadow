@@ -307,3 +307,15 @@ shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /api/tel
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart DELETE /models/providers/{param} aligned telencephalon DELETE /models/providers/{id}
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart DELETE /v1/models/pull/{param} outer neuron DELETE /v1/models/pull/{job_id}
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart DELETE /api/telencephalon/config/{param}/{param} aligned telencephalon DELETE /api/telencephalon/config/{section}/{key}
+# —— 2026-11-29：抽取器收「包裹方法 / fetch 别名 / helper 里的路径」盲点后
+#    新看见的桌面端调用点（服务端面逐条已核：a2ui_gateway.rs:43 的 /a2a、
+#    海马体 documents 四条与移动端孪生同一面、data/task 与 ag-ui:stream 同）
+shadow-desktop/src/lib/documentsClient.ts GET /hippocampus/api/documents outer hippocampus GET /hippocampus/api/documents
+shadow-desktop/src/lib/documentsClient.ts POST /hippocampus/api/documents/search outer hippocampus POST /hippocampus/api/documents/search
+shadow-desktop/src/lib/documentsClient.ts PATCH /hippocampus/api/documents/{param}/{param} outer hippocampus PATCH /hippocampus/api/documents/{tenant}/{id}
+shadow-desktop/src/lib/documentsClient.ts DELETE /hippocampus/api/documents/{param}/{param} outer hippocampus DELETE /hippocampus/api/documents/{tenant}/{id}
+shadow-desktop/src/lib/ontologyClient.ts POST /api/telencephalon/data/task aligned telencephalon POST /api/telencephalon/data/task
+shadow-desktop/src/lib/a2uiClient.ts POST /a2a aligned telencephalon POST /a2a
+shadow-desktop/src/lib/agui/client.ts POST /shadow/v1/conversations/{param}/ag-ui:stream aligned telencephalon POST /shadow/v1/conversations/{id}/ag-ui:stream
+shadow-desktop/src/lib/brainProbe.ts GET /api/telencephalon/status aligned telencephalon GET /api/telencephalon/status
+shadow-desktop/src/lib/brainProbe.ts GET /.well-known/agent.json aligned telencephalon GET /.well-known/agent.json
