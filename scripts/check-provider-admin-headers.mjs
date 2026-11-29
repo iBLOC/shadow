@@ -79,7 +79,7 @@ import { stripComments, makeLineIndex } from './lib/strip-comments.mjs';
 // `scripts/lib/credentials.mjs` 来 ⇒ ⇒ **本文件不再抄一份** ⇒ ⇒ 抄一次就会
 // 漂一次 ⇒ ⇒ 漂了就会出**假红**（明明递了钥匙却报「必 401」）⇒ ⇒ 而「红」
 // 比漏报更坑：会让人去改**已经改对**的代码 ⇒ ⇒ 引入新 bug。
-import { findAssignment, canPassDoor, scanRustHost } from './lib/credentials.mjs';
+import { findAssignment, canPassDoor, scanRustHost, scanDartLeg } from './lib/credentials.mjs';
 // ⚠️⚠️ **分母搬家**：路由→门这一跳**只经** `lib/door-policy.mjs` 的镜像
 // （与端脑 `src/api/door.rs` 逐条对齐，由 check-door-policy-parity 判住）。
 // 本文件里**不许再写一把第二尺子** ⇒ ⇒ 抄一次漂一次 ⇒ 漂了出假红。
@@ -106,7 +106,10 @@ let DESKTOP_SRC = join(REPO, 'shadow-desktop', 'src');
 // ⇒ ⇒ 门一上，宿主腿的每一发都会 401，而闸照样报「全绿」
 // ⇒ ⇒ **失败长得像成功**。
 let TAURI_SRC = join(REPO, 'shadow-desktop', 'src-tauri', 'src');
-const MOBILE_LIB = join(REPO, 'shadow-mobile', 'lib');
+// ⚠️ **第四族客户端 —— 移动端 Dart 腿**。这一腿的分母从 2026-11-30 才接进
+// （此前只报「提到了哪条完整路径」，凭据判定是**另刀** ⇒ 手机那一侧的每一发
+// 凭据**从没被量过** ⇒ 「另刀」就是「尺子看不见」的另一种写法）。
+let MOBILE_SRC = join(REPO, 'shadow-mobile', 'lib');
 
 // ⚠️ **头名 / 取钥匙的入口 / 「这一发带没带凭据」** —— 一律从
 // `scripts/lib/credentials.mjs` 来（端脑的 admin token 头 = `X-Admin-Token`；
@@ -510,30 +513,20 @@ function scanClient(root, entries) {
 }
 
 /**
- * 移动端：这张面**是不是**被调用了？（dart 只做「有没有」判断）
+ * 移动端 Dart 腿的**真分母** —— 每一本 .dart 的原文交给
+ * `scripts/lib/credentials.mjs::scanDartLeg`（注释剥掉／括号表／函数区间
+ * 都在那把尺子里做 ⇒ 本文件不再重抄一份，重抄就会漂）。
  *
- * ⚠️ 这里用**完整路由**（不含 `{…}` 的那些），**不用**前缀 ——
- * 前缀 `/models` 会把移动端一大堆 `/v1/models`、本地路由 `/models` 一锅端
- * （第一版扫出 26 条**全是误报**）⇒ ⇒ 只有 `/models/providers` 与
- * `/api/telencephalon/chat/completions` 这种**完整路径**才值得报。
+ * ⚠️ 旧版这一格只数「提到了哪条完整路径」 —— 那是**有没有调用**的判断，
+ * 不是**带没带凭据**的判断 ⇒ ⇒ 「凭据判定另刀」四个字把手机那一侧
+ * **49 发**的凭据判定挂了一年多，而闸照样报绿。
+ * 通形：**尺子搬家时，旧尺子要连它那一格一起撤 —— 留着它，「绿」的含义
+ * 就悄悄变了**（与「闸里有一条规则，但那条规则量的是旧口径」同一族）。
  */
-function scanMobile(root, concreteRoutes) {
-  const hits = [];
-  if (!existsSync(root)) return hits;
-  for (const f of walk(root).filter((f) => f.endsWith('.dart'))) {
-    const raw = readFileSync(f, 'utf8');
-    const code = stripComments(raw, { nested: false });
-    const lineOf = makeLineIndex(code);
-    for (const route of concreteRoutes) {
-      let i = -1;
-      while ((i = code.indexOf(route, i + 1)) !== -1) {
-        const before = i > 0 ? code[i - 1] : '';
-        if (/[A-Za-z0-9_]/.test(before)) continue; // 路径段边界
-        hits.push({ rel: relative(REPO, f).replace(/\\/g, '/'), line: lineOf(i), route });
-      }
-    }
-  }
-  return hits;
+function dartSources(root) {
+  return walk(root)
+    .filter((f) => f.endsWith('.dart'))
+    .map((f) => ({ rel: relative(REPO, f).replace(/\\/g, '/'), raw: readFileSync(f, 'utf8') }));
 }
 
 /* ------------------------------------------------------------------ *
@@ -571,6 +564,9 @@ const SELF_TEST_POLICY = [
   '# 真缺陷现场（补二十九这一刀要修的那格）：前缀门 + 条件挂钥匙',
   '/shadow/v1/* * read',
   '/shadow/v1/conversations/* DELETE admin',
+  '# 移动端那一族的形状：auto 门按方法派生 / read 门',
+  '/api/sessions/* * auto',
+  '/v1/models * read',
 ].join('\n');
 
 const SELF_TEST_ENTRIES = parsePolicyText(SELF_TEST_POLICY).entries;
@@ -1063,6 +1059,612 @@ const RUST_SELF_TEST_CASES = [
   },
 ];
 
+/**
+ * **第四族客户端（移动端 Dart 腿）的自检 —— 变异有牙**。
+ *
+ * ⚠️ 为什么这一族需要自己的夹具：Dart 的语法形状与 TS/Rust 都不同 ——
+ * 集合字面量里的**条件条目没有花括号**、`http.Request('POST', uri)` 这一族
+ * 的钥匙挂在**下一跳**（`request.headers.addAll(…)`）、构建器可以住在
+ * **另一个文件**、同名构建器可以有多份。每一处都是「尺子看不见」的洞，
+ * 而**看不见**长得像**没问题**。
+ *
+ * ⇒ 每一格都有一条正控 ＋ 一条变异：恒挂⇒绿／塞空串⇒红／条件递⇒⚠️／
+ * 追不到⇒判不了／多份同名⇒不许猜⇒判不了／外部 host⇒别的面。
+ */
+const DART_SELF_TEST_CASES = [
+  {
+    name: 'D1 真现场探活形状：打 **open 门**的 agent card ⇒ 绿（这一发不受门管）',
+    files: [`Future<void> probePeer(String url) async {
+  final r = await _client.get(Uri.parse('$url/.well-known/agent.json'));
+  print(r.statusCode);
+}`],
+    want: 'green',
+  },
+  {
+    name: 'D2 回环 host ＋ 根本没带 headers ⇒ 红（门一上必 401）',
+    files: [`Future<void> load() async {
+  final r = await _http.get('http://127.0.0.1:60080/models/providers');
+  print(r.statusCode);
+}`],
+    want: 'red',
+  },
+  {
+    name: 'D3 写死外部 host（天气 API）⇒ ○ 别的面 ⇒ 不误伤分母',
+    files: [`Future<void> weather() async {
+  final r = await _http.get('https://wttr.in/Beijing?format=j1');
+  print(r.body);
+}`],
+    want: 'other',
+  },
+  {
+    name: 'D4 inline map 恒挂 admin ⇒ 绿',
+    files: [`Future<void> create() async {
+  await _http.post('http://127.0.0.1:60080/models/providers',
+      headers: {'Content-Type': 'application/json', 'X-Admin-Token': adminToken()});
+}`],
+    want: 'green',
+  },
+  {
+    name: 'D5 写门上只递 shadow key ⇒ 红（那道门只认 admin）',
+    files: [`Future<void> create() async {
+  await _http.post('http://127.0.0.1:60080/models/providers', headers: {'X-Shadow-Key': key});
+}`],
+    want: 'red',
+  },
+  {
+    name: 'D6 ⚠️ 钥匙挂在条件里 ⇒ 「条件递」：不判红，也不许算绿（旧版把这一格读成恒挂）',
+    files: [`Map<String, String> _doorHeaders() {
+  final h = <String, String>{};
+  if (token != null) h['X-Shadow-Key'] = token;
+  return h;
+}
+
+Future<void> load() async {
+  await _http.get('http://127.0.0.1:60080/v1/models', headers: _doorHeaders());
+}`],
+    want: 'conditional',
+    wantBuilders: 1,
+    wantBrokenBuilders: 0,
+  },
+  {
+    name: 'D7 ❌ 构建器塞**空串字面量** ⇒ 真红（空串与空串 ct_eq 相等 ⇒ 门被骗开）＋ 构建器报 ❌',
+    files: [`Map<String, String> _doorHeaders() {
+  return {'X-Admin-Token': ''};
+}
+
+Future<void> create() async {
+  await _http.post('http://127.0.0.1:60080/models/providers', headers: _doorHeaders());
+}`],
+    want: 'red',
+    wantBuilders: 1,
+    wantBrokenBuilders: 1,
+  },
+  {
+    name: 'D8 表外构建器（名字不在词元表）⇒ 真追真值 ⇒ 绿（只认表 ⇒ 假红）',
+    files: [`Map<String, String> doorHeaders() => {'X-Admin-Token': adminToken()};
+
+Future<void> run() async {
+  await _http.post('http://127.0.0.1:60080/models/providers', headers: doorHeaders());
+}`],
+    want: 'green',
+    wantBuilders: 1,
+  },
+  {
+    name: 'D9 headers 递一个**追不到定义**的函数 ⇒ 判不了（旧版读成「没递任何头」＝假红）',
+    files: [`Future<void> run() async {
+  await _http.get('http://127.0.0.1:60080/v1/models', headers: mysteryHeaders());
+}`],
+    want: 'unknown',
+  },
+  {
+    name: 'D10 同名构建器**两份**、调用文件没有本地定义 ⇒ 不许猜哪一份 ⇒ 判不了',
+    files: [`Future<void> run() async {
+  await _http.get('http://127.0.0.1:60080/v1/models', headers: _headers());
+}`,
+      `Map<String, String> _headers() => {'X-Admin-Token': a()};`,
+      `Map<String, String> _headers() => {'X-Shadow-Key': b()};`],
+    want: 'unknown',
+  },
+  {
+    name: 'D11 同名两份但**每一处都在自己文件里有定义** ⇒ 读自己那份 ⇒ 判得住（不许把「多份」写成盲区）',
+    files: [`Map<String, String> _headers() => {'X-Admin-Token': a()};
+
+Future<void> run() async {
+  await _http.post('http://127.0.0.1:60080/models/providers', headers: _headers());
+}`,
+      `Map<String, String> _headers() => {'X-Admin-Token': c()};
+
+Future<void> run2() async {
+  await _http.post('http://127.0.0.1:60080/models/providers', headers: _headers());
+}`],
+    want: 'green',
+    wantSafe: true,
+  },
+  {
+    name: 'D12 helper 形状：**路径住在调用点、钥匙住在构建器** ⇒ 逐调用点判 ⇒ 绿',
+    files: [`class Api {
+  Map<String, String> _auth() => {'X-Admin-Token': adminToken()};
+
+  Future<void> request(String path) async {
+    final r = await _http.post('\${base}$path', headers: _auth());
+    print(r.statusCode);
+  }
+
+  void run() {
+    request('/models/providers');
+  }
+}`],
+    want: 'green',
+    wantBuilders: 1,
+  },
+  {
+    name: 'D13 helper 的构建器不带凭据 ⇒ 红（路径能判、钥匙那一格不能漏）',
+    files: [`class Api {
+  Map<String, String> _auth() => {'Content-Type': 'application/json'};
+
+  Future<void> request(String path) async {
+    final r = await _http.post('\${base}$path', headers: _auth());
+    print(r.statusCode);
+  }
+
+  void run() {
+    request('/models/providers');
+  }
+}`],
+    want: 'red',
+  },
+  {
+    name: 'D14 helper 调用点的路径是运行时值 ⇒ 判不了（照实说，不静默丢）',
+    files: [`class Api {
+  Map<String, String> _auth() => {'X-Admin-Token': adminToken()};
+
+  Future<void> request(String path) async {
+    final r = await _http.post('\${base}$path', headers: _auth());
+    print(r.statusCode);
+  }
+
+  void run(String route) {
+    request(route);
+  }
+}`],
+    want: 'unknown',
+  },
+  {
+    name: 'D15 `auto` 门上的 POST ⇒ 按方法派生成**写门** ⇒ 只带 shadow ⇒ 红',
+    files: [`Future<void> send(String id) async {
+  await _http.post('http://127.0.0.1:60080/api/sessions/$id/export', headers: {'X-Shadow-Key': key});
+}`],
+    want: 'red',
+  },
+  {
+    name: 'D16 路径没进门型表 ⇒ ○（服务端默认关；该不该进表由 check-door-policy 判）',
+    files: [`Future<void> ocr() async {
+  await _http.post('http://127.0.0.1:60080/api/ontology/triples', headers: {'X-Admin-Token': adminToken()});
+}`],
+    want: 'unlisted',
+  },
+  {
+    name: 'D17 构建器住在**另一个文件** ⇒ 有跨文件索引才真判得住 ⇒ 绿（旧版只能「判不了」）',
+    files: [`Future<void> run() async {
+  await _http.post('http://127.0.0.1:60080/models/providers', headers: brainHeaders());
+}`,
+      `Map<String, String> brainHeaders() => {'X-Admin-Token': adminToken()};`],
+    want: 'green',
+    wantBuilders: 1,
+  },
+  {
+    name: "D18 `http.Request('POST', uri)` ＋ `headers.addAll(…)` ⇒ 钥匙挂在**下一跳**这一族也要认",
+    files: [`Future<void> send() async {
+  final request = http.Request('POST', Uri.parse('http://127.0.0.1:60080/models/providers'));
+  request.headers.addAll({'X-Admin-Token': adminToken()});
+  final r = await request;
+  print(r.statusCode);
+}`],
+    want: 'green',
+  },
+  {
+    name: 'D19 内联 map 塞**空串字面量** ⇒ 真红（旧版只看头名 ⇒ 假绿）',
+    files: [`Future<void> create() async {
+  await _http.post('http://127.0.0.1:60080/models/providers', headers: {'X-Admin-Token': ''});
+}`],
+    want: 'red',
+  },
+  {
+    name: 'D20 构建器**转手**给另一份构建器 ⇒ 递归追真值 ⇒ 绿（不递归 ⇒ 假红）',
+    files: [`class Api {
+  Map<String, String> headers() => {..._auth()};
+  Map<String, String> _auth() => {'X-Admin-Token': adminToken()};
+
+  Future<void> run() async {
+    await _http.post('http://127.0.0.1:60080/models/providers', headers: headers());
+  }
+}`],
+    want: 'green',
+    wantBuilders: 1,
+    wantBrokenBuilders: 0,
+  },
+  {
+    name: 'D21 同一构建器：一把恒挂真值 ＋ 一把挂在条件里 ⇒ 绿（恒挂那一把过门），不许因「有一把条件」判成坏构建器',
+    files: [`Map<String, String> _doorHeaders() {
+  final h = <String, String>{};
+  h['X-Shadow-Key'] = key();
+  if (admin != null) h['X-Admin-Token'] = admin;
+  return h;
+}
+
+Future<void> load() async {
+  await _http.get('http://127.0.0.1:60080/v1/models', headers: _doorHeaders());
+}`],
+    want: 'green',
+    wantBuilders: 1,
+    wantBrokenBuilders: 0,
+  },
+  {
+    // ⚠️ 空串的另一族形状：不是字面量，而是**拿不到时的兜底**。
+    // `verify_admin_token` 的 `ct_eq` 对「空」与「空」相等 ⇒ 两种都把门骗开；
+    // 只看字面量 ⇒ 这一族从尺子底下溜走（假绿）。
+    name: 'D22 构建器赋值 `?? \'\'` 兜底 ⇒ 真红（只认字面量 ⇒ 假绿）',
+    files: [`Map<String, String> _doorHeaders() {
+  final h = <String, String>{};
+  h['X-Admin-Token'] = brainToken ?? '';
+  return h;
+}
+
+Future<void> run() async {
+  await _http.post('http://127.0.0.1:60080/models/providers', headers: _doorHeaders());
+}`],
+    want: 'red',
+    wantBuilders: 1,
+    wantBrokenBuilders: 1,
+  },
+  {
+    name: 'D23 内联 map 里 `?: \'\'` 兜底 ⇒ 真红（同一族，另一形状）',
+    files: [`Future<void> run() async {
+  await _http.post('http://127.0.0.1:60080/models/providers',
+      headers: {'X-Admin-Token': token ?: ''});
+}`],
+    want: 'red',
+  },
+  {
+    // 这一格钉的是**顺序**：真钥匙挂在条件里、空串恒挂 ⇒
+    // 若「条件递」先判，这一发读成 ⚠️（照实报告不阻断）⇒ 空串失明。
+    name: 'D24 一把条件递的真钥匙 ＋ 一把恒挂的空串 ⇒ 真红（空串先判，不许被「条件递」掩盖）',
+    files: [`Map<String, String> _doorHeaders() {
+  final h = <String, String>{};
+  if (key != null) h['X-Shadow-Key'] = key;
+  h['X-Admin-Token'] = token ?? '';
+  return h;
+}
+
+Future<void> load() async {
+  await _http.get('http://127.0.0.1:60080/v1/models', headers: _doorHeaders());
+}`],
+    want: 'red',
+    wantBuilders: 1,
+    wantBrokenBuilders: 1,
+  },
+  {
+    // 这一格钉的是**作用域**：`$url` 是 probePeer 的参数（运行时值），
+    // 而同名 `url` 住在另一个函数里 ⇒ 追它 ⇒ 路由读成另一条真路由。
+    name: 'D25 同名变量住在另一个函数 ⇒ 不许串值（参数不是常量）',
+    files: [`Future<void> probePeer(String url) async {
+  await _client.get('$url/.well-known/agent.json');
+}
+
+void discover() {
+  final url = 'http://127.0.0.1:60080/models/providers';
+  print(url);
+}`],
+    want: 'green',
+  },
+  {
+    // 两格合钉：① **带类型参数的方法**（`_send<T>(…)`）必须进函数表，
+    // 否则 helper 进不了表 ⇒ 它的调用点整族逃出分母；
+    // ② 路由那一格的 **method 来自调用点的字面量**（POST），不是 helper
+    // 内部那一发的 GET ⇒ 门判成 admin 而不是 read。
+    name: 'D26 带类型参数的 helper ＋ 调用点的 method 字面量 ⇒ 逐点判门',
+    files: [`Future<T> _send<T>(String method, String path) async {
+  final uri = Uri.parse('http://127.0.0.1:60080$path');
+  if (method == 'GET') return _http.get(uri, headers: {'X-Shadow-Key': key});
+  return _http.post(uri, headers: {'X-Shadow-Key': key});
+}
+
+Future<void> create() async {
+  await _send('POST', '/api/sessions/new');
+}`],
+    want: 'red',
+  },
+  {
+    // 「先归面，再判门」 —— 面那一格在 **helper 调用点这一跳**也要判：
+    // 地址住在局部变量的表达式里（`Uri.parse(kBase).replace(queryParameters: …)`），
+    // 只认字面量的尺子看不见写死的外部 host ⇒ 第三方 API 逃进大脑分母。
+    name: 'D27 helper 调用点写死外部 host ⇒ ○ 别的面（经 helper 这一跳也要归面）',
+    files: [`const String kWeatherBase = 'https://api.open-meteo.com/v1/forecast';
+
+Future<Map<String, dynamic>> _fetchJson(Uri uri) async {
+  final r = await _http.get(uri);
+  return jsonDecode(r.body);
+}
+
+Future<void> forecast() async {
+  final uri = Uri.parse(kWeatherBase).replace(
+      queryParameters: <String, String>{'latitude': '1'});
+  await _fetchJson(uri);
+}`],
+    want: 'other',
+  },
+  {
+    // 真现场 weather_client 的形状搬到回环 host 上：查询那一格是**字面量**，
+    // 若不按语义切分，路径读成 `/v1/modelslimit10` ⇒ 「未进门型表」＝假读数。
+    name: 'D28 queryParameters 的字面量不许当路径（切分按语义，不按「所有字面量」）',
+    files: [`Future<Map<String, dynamic>> _get(Uri uri) async {
+  return _http.get(uri);
+}
+
+Future<void> models() async {
+  final uri = Uri.parse('http://127.0.0.1:60080/v1/models').replace(
+      queryParameters: <String, String>{'limit': '10'});
+  await _get(uri);
+}`],
+    want: 'red',
+  },
+  {
+    // helper **体内**那一发由 helper 的钥匙形状判；调用点逐点判。
+    // 若体内那一发不被跳过 ⇒ 它（路径是参数＝运行时值）重复进「判不了」，
+    // 且它本身没有钥匙 ⇒ 读数多一条。
+    name: 'D29 helper 体内那一发不重复判（调用点逐点判 ⇒ 2 条全绿）',
+    files: [`Future<T> _request<T>(String method, String path) async {
+  return _http.get(Uri.parse('http://127.0.0.1:60080$path'));
+}
+
+void a() { _request('GET', '/.well-known/agent.json'); }
+void b() { _request('GET', '/.well-known/agent.json'); }`],
+    want: 'green',
+  },
+  {
+    // ⚠️ **上限本身是钝口**：真现场 weather_client.dart:286 那个 `uri` 表达式
+    // 是「多行 ＋ 多参数」形状（712 字符），旧上限 600 ⇒ 追到一半就停 ⇒
+    // 同一文件里 :234 看得见外部 host、:286 读成「判不了」＝**同一形状两个读数**。
+    // 这一格钉住「长表达式也要追完」：退化（上限调低／inline 规则删）⇒ 这条
+    // 从「红」滑进「判不了」⇒ 自检恰好红一条。
+    name: 'D30 局部变量的表达式很长（多行多参数）⇒ 不许「追到一半就停」',
+    files: [`const String kBrainBase = 'http://127.0.0.1:60080/models/providers';
+
+Future<Map<String, dynamic>> _fetchJson(Uri uri) async {
+  final r = await _http.get(uri);
+  return jsonDecode(r.body);
+}
+
+Future<void> models() async {
+  final uri = Uri.parse(kBrainBase).replace(
+      queryParameters: <String, String>{
+        'limit': '20',
+        'offset': '0',
+        'category': 'llm',
+        'sort': 'updatedAt',
+        'fields': 'id,name,provider,context_length,price_input,price_output,modalities,tags,notes,owner,updated_at',
+        'filter': 'enabled=true,visible=true,deprecated=false,archived=false',
+        'expand': 'capabilities,pricing,limits,rates,quotas,regions,licenses',
+        'sortDir': 'desc',
+        'lang': 'zh-CN,en-US,ja-JP,de-DE',
+        'fields2': 'capabilities,pricing,limits,rates,quotas,regions,licenses,modifiers,segments',
+        'template': 'compact|extended|raw|verbose|debug|trace|profile',
+      },
+  );
+  await _fetchJson(uri);
+}`],
+    want: 'red',
+  },
+  {
+    // ⚠️ **`async*`（Stream 生成器）那一族函数进不了函数表** —— 真现场
+    // prefrontal_client.dart 的 `chatCompletionsStream({...}) async* {` 卡在
+    // 「`)` → `async` → `{`」这条形状里（星号插在中间）⇒ 函数表漏一格 ⇒
+    // ① 它体内的 `final uri = …` 被当成文件级可见 ⇒ 串到隔壁 `request`／
+    // `requestList` 的 8 处站点（全读成 `/api/chat/completions`＝假读数）；
+    // ② helper 那一半进不了表 ⇒ 调用点一族逃出分母。
+    // 这一格钉「函数表认全形状」：退化（星号处理删掉）⇒ 这里从「绿 2」
+    // 滑成「体内那一发被判／调用点不判」⇒ 自检恰好红一条。
+    name: 'D31 async* 生成器进不了函数表 ⇒ helper 那一族调用点逃出分母',
+    files: [`const String kBase = 'http://127.0.0.1:60080';
+
+Stream<String> streamPosts(String path) async* {
+  final uri = Uri.parse('$kBase$path');
+  final r = await _http.get(uri);
+  yield r.body;
+}
+
+void a() { streamPosts('/.well-known/agent.json'); }
+void b() { streamPosts('/.well-known/agent.json'); }`],
+    want: 'green',
+  },
+  {
+    // ⚠️ **路径字面量里的每一段不是标识符** —— 真现场 group_service.dart:157
+    // `_client.request('POST', '/api/group/create', body: {…})`：`group` 前面是
+    // `/` ⇒ 旧尺子把它当标识符 ⇒ 隔壁 `final group = GroupInfo.fromJson(...)`
+    // 喂饱 ⇒ 路径读成 `/api/GroupInfo.fromJson(await _client.request(`＝**假读数**。
+    // 这一格钉「字符串外才替换」：退化（守卫删掉）⇒ 路径从真路由滑成垃圾
+    // ⇒ 桶从「红」变成「未进表」⇒ 自检恰好红一条。
+    // ⚠️ **夹具的门表也要挑**：迷你策略里有 `/models/* * admin` 通配 ⇒
+    // 垃圾路径照样配到一道门 ⇒ 守卫删了也不红 ⇒ **尺子退化读不出来**。
+    // 选 `/v1/models`（表里只有这一条精确行，没有通配兜底）⇒ 守卫删掉 ⇒
+    // 路径变成 `/v1/ModelCatalog.fromJson(...)` ⇒ 未进表 ⇒ 恰好红一条。
+    name: 'D32 路径字面量里的段名撞隔壁局部 ⇒ 不许在引号内替换标识符',
+    files: [`const String kBase = 'http://127.0.0.1:60080';
+
+Future<Map<String, dynamic>> request(String method, String path, {Map<String, dynamic>? body}) async {
+  final uri = Uri.parse('$kBase$path');
+  final r = await _http.post(uri, body: jsonEncode(body));
+  return jsonDecode(r.body);
+}
+
+Future<void> listModels() async {
+  final data = await request('GET', '/v1/models', body: null);
+  final models = ModelCatalog.fromJson(data['data'], data['meta'], data['extra']);
+  print(models);
+}`],
+    want: 'red',
+  },
+  {
+    // ⚠️ **追赋值追的是「这一发作用域里」的那一份** —— 真现场
+    // prefrontal_client.dart：`requestHeaders` 三份定义（`_request<T>@127`
+    // 两把钥匙都在条件里；`request@589`／`requestList@636` 只有 Content-Type）。
+    // 不带作用域锚 ⇒ helper 调用点配到隔壁函数的钥匙 ⇒ 「没递任何凭据」的
+    // 真缺口读成「⚠️ 条件递」＝**假读数比假红更坑**（把缺陷写成已接受契约）。
+    // 这一格钉作用域：尺子退化（丢 `at` 锚）⇒ 桶从「红」滑成「条件递」
+    // ⇒ 自检恰好红一条。
+    name: 'D33 同名变量住在隔壁函数 ⇒ 追赋值不许跨作用域喂钥匙',
+    files: [`const String kBase = 'http://127.0.0.1:60080';
+
+Future<Map<String, dynamic>> _request(String method, String path) async {
+  final requestHeaders = {
+    'Content-Type': 'application/json',
+    if (token != null) 'X-Admin-Token': token,
+  };
+  final r = await _http.post(Uri.parse('$kBase$path'), headers: requestHeaders);
+  return jsonDecode(r.body);
+}
+
+Future<void> request(String method, String path) async {
+  final requestHeaders = {'Content-Type': 'application/json'};
+  final r = await _http.post(Uri.parse('$kBase$path'), headers: requestHeaders);
+  print(r.body);
+}
+
+void createFlow() { request('POST', '/models/providers'); }`],
+    want: 'red',
+  },
+  {
+    // ⚠️ **带 receiver 的同名方法不是这一族调用** —— 真现场 prefrontal_client.dart
+    // 的 helper `request(method, path)` 被 permission_handler 的
+    // `Permission.microphone.request()`／`Permission.camera.request()`
+    // （四处）按「helper 名字」正则命中 ⇒ **假站点**进分母，读成「判不了」
+    // ＝分母虚高（通形：**名字命中 ≠ 这一发是那个函数 —— 对象决定归属**）。
+    // 这一格钉归属：尺子退化（receiver 守卫删掉／词元表放宽）⇒ 假站点进
+    // 「判不了」桶 ⇒ 桶数从 1 变 2 ⇒ 自检恰好红一条；被排除的那几处也要
+    // **照实自报**（wantSkipped），不许静默消失。
+    name: 'D34 带 receiver 的同名方法（Permission.microphone.request）⇒ 不许进分母',
+    files: [`const String kBase = 'http://127.0.0.1:60080';
+
+Future<Map<String, dynamic>> request(String method, String path) async {
+  final headers = {
+    'Content-Type': 'application/json',
+    if (shadowKey != null) 'X-Shadow-Key': shadowKey,
+  };
+  final r = await _http.post(Uri.parse('$kBase$path'), headers: headers);
+  return jsonDecode(r.body);
+}
+
+Future<void> captureAudio() async {
+  await Permission.microphone.request();
+  await request('POST', '/v1/models');
+}`],
+    want: 'conditional',
+    wantSkipped: 1,
+  },
+  {
+    // ⚠️ **负控那一发** —— 「不带钥匙」正是这一发的**目的**。真现场
+    // integration_test/account_export_test.dart:82（紧接一条
+    // `expect(unkeyed.statusCode, anyOf(401, 403))`）。尺子只读请求形状、
+    // 不读断言 ⇒ 负控读成**真红** ⇒ 连坐把后面 20+ 步又埋回去。
+    // 这一格钉配对：尺子退化（负控规则删掉／配对改成「只看邻近」⇒ 变量名
+    // 不再对得上）⇒ 这一发进「红」桶 ⇒ 桶数从 1 变 2 ⇒ 自检恰好红一条。
+    name: 'D35 测试区负控（断言要求 401/403）⇒ 不许读成真红',
+    rels: ['integration_test/negative_probe.dart'],
+    files: [`const String kBase = 'http://127.0.0.1:60080';
+
+Future<void> probe() async {
+  final unkeyed = await http.get(Uri.parse('$kBase/shadow/v1/identity'));
+  expect(unkeyed.statusCode, anyOf(401, 403), reason: '端脑面要求 shadow key ⇒ 不带 key 必须被拒');
+}`],
+    want: 'negative',
+  },
+  {
+    // ⚠️ **负控规则不许变成「测试区一律放过」** —— 真现场
+    // integration_test/xplat_memory_test.dart:176（admin 门只递 Content-Type，
+    // 断言是 200）是**真缺陷**。若规则写成「测试区 ⇒ 不判」，这一发进
+    // 「负控」桶 ⇒ 桶数从 1 变 2 ⇒ 恰好红一条 ⇒ 通形:**自报桶不许变成
+    // 免判桶**。
+    name: 'D36 测试区的真红（断言是 200，不是「必须被拒」）⇒ 负控规则不许放过',
+    rels: ['integration_test/real_gap_probe.dart'],
+    files: [`const String kBase = 'http://127.0.0.1:60080';
+
+Future<void> probe() async {
+  final r = await http.post(Uri.parse('$kBase/models/providers'), body: '{}',
+      headers: {'Content-Type': 'application/json'});
+  expect(r.statusCode, 200, reason: '注册成功');
+}`],
+    want: 'red',
+  },
+  {
+    // ⚠️ **配对靠变量名，不靠「邻近」** —— 真现场 integration_test/account_export_test.dart
+    // 里那一发有赋值目标（`final unkeyed = await http.get(...)`）；若尺子只看
+    // 「后面 600 字符里有没有 401/403」，**隔壁那一发**的断言会把这一发喂饱 ⇒
+    // 真红读成负控（通形：自报桶被邻近喂饱＝新的假绿）。这一格钉配对：
+    // 尺子退化（配对放宽成「只看邻近」）⇒ 这一发进「负控」桶 ⇒ 恰好红一条。
+    name: 'D37 负控配对要认「这一发的结果变量」⇒ 隔壁断言不许喂饱',
+    rels: ['integration_test/pairing_probe.dart'],
+    files: [`const String kBase = 'http://127.0.0.1:60080';
+
+Future<void> probe() async {
+  final r = await http.post(Uri.parse('$kBase/models/providers'), body: '{}',
+      headers: {'Content-Type': 'application/json'});
+  expect(r.statusCode, 200, reason: '注册成功');
+  expect(guard.statusCode, anyOf(401, 403), reason: '隔壁那一发被拒');
+}`],
+    want: 'red',
+  },
+  {
+    name: 'D38 负控配对「没有结果变量」⇒ 不许猜 ⇒ 留在红桶让人看见',
+    rels: ['integration_test/no_target_probe.dart'],
+    files: [`const String kBase = 'http://127.0.0.1:60080';
+
+Future<void> probe() async {
+  await http.post(Uri.parse('$kBase/models/providers'), body: '{}',
+      headers: {'Content-Type': 'application/json'});
+  expect(last.statusCode, anyOf(401, 403), reason: '这一发应当被拒');
+}`],
+    want: 'red',
+  },
+];
+
+function runDartSelfTest() {
+  let failed = 0;
+  let total = 0;
+  for (const c of DART_SELF_TEST_CASES) {
+    const s = scanDartLeg(
+      // 负控那一格按**路径**判归属（真表里的「测试区」词元），所以夹具
+      // 必须能带自己的 rel，不能一律叫 probe_N.dart。
+      c.files.map((raw, i) => ({ rel: (c.rels || [])[i] || `probe_${i + 1}.dart`, raw })),
+      SELF_TEST_ENTRIES,
+    );
+    const b = {
+      green: s.green.length, red: s.red.length, conditional: s.conditional.length,
+      unknown: s.unknown.length, other: s.other.length, unlisted: s.unlisted.length,
+      negative: s.negative.length,
+    };
+    const sites = b.green + b.red + b.conditional + b.unknown + b.other + b.unlisted + b.negative;
+    const wantOk = sites > 0 && b[c.want] === sites;
+    const builderOk = c.wantBuilders === undefined || s.builders.length === c.wantBuilders;
+    const brokenOk =
+      c.wantBrokenBuilders === undefined ||
+      s.builders.filter((x) => x.broken).length === c.wantBrokenBuilders;
+    const safeOk = c.wantSafe === undefined || s.ambiguousBuilders.every((x) => x.safe === c.wantSafe);
+    // 「排除」那一格也要判：被 receiver 守卫挡掉的处数必须**照实自报**，
+    // 不许静默消失 ⇒ 自检钉住它。
+    const skippedOk = c.wantSkipped === undefined || (s.skipped || []).length === c.wantSkipped;
+    const ok = wantOk && builderOk && brokenOk && safeOk && skippedOk;
+    total++;
+    if (!ok) failed++;
+    console.log(
+      `  ${ok ? '✅' : '❌'} ${c.name} ⇒ 期望 ${c.want}，实测 ${JSON.stringify(b)}／构建器 ${s.builders.length}` +
+        (c.wantBrokenBuilders !== undefined ? `／坏构建器 ${s.builders.filter((x) => x.broken).length}` : '') +
+        (c.wantSafe !== undefined ? `／同名多份都有本地定义 ${s.ambiguousBuilders.every((x) => x.safe)}` : '') +
+        (c.wantSkipped !== undefined ? `／自报排除 ${s.skipped.length}（期望 ${c.wantSkipped}）` : ''),
+    );
+  }
+  return { failed, total };
+}
+
 function runRustSelfTest() {
   let failed = 0;
   let total = 0;
@@ -1100,12 +1702,16 @@ function runRustSelfTest() {
  * 而那 28 里没有一条能指出该改哪一行）⇒ ⇒ **通形:读数要分家，
  * 否则「有多少处没验成」这一格本身就成了噪声**。
  */
-function summarize(wiring, desktop, rust) {
+function summarize(wiring, desktop, rust, dart = { red: [], unknown: [], conditional: [], builders: [] }) {
   // ⚠️ **构建器坏了也是真红**：那一行打印里写着 ❌，可旧版判决只数「站点」的红
   // ⇒ 一个坏构建器能打印红而退出 0 ⇒ 「闸说红、CI 说绿」同一形状。
-  const builderRed = (rust.builders || []).filter((b) => !b.ok).length;
-  const red = desktop.red.length + rust.red.length + builderRed;
-  const unknown = desktop.unknown.length + rust.unknown.length;
+  // 「条件递」的构建器不是坏 —— 真红只有一种：钥匙**塞空串**（空串与空串
+  // `ct_eq` 相等 ⇒ 门被骗开）⇒ 阻断；挂在条件里 ⇒ 照实报告，不阻断。
+  const builderRed =
+    (rust.builders || []).filter((b) => b.broken).length +
+    (dart.builders || []).filter((b) => b.broken).length;
+  const red = desktop.red.length + rust.red.length + (dart.red || []).length + builderRed;
+  const unknown = desktop.unknown.length + rust.unknown.length + (dart.unknown || []).length;
   const lines = [];
   let exit = 0;
   if (wiring.mounted === false) {
@@ -1123,7 +1729,16 @@ function summarize(wiring, desktop, rust) {
       text: `⚠️ 另有 ${unknown} 处**判不了**（base 是运行时值／路径抽不出）⇒ 这一格**没验成**，不是「没问题」；不阻断，欠刀照记。`,
     });
   }
-  return { exit, red, unknown, lines };
+  // ⚠️ **「条件递」是第三种读数**：钥匙挂在条件里 ⇒ 拿不到钥匙的那一发不带凭据。
+  // 把它算进「绿」＝假绿；把它算进「红」＝把可达性那一半的债记成凭据那一半。
+  // ⇒ 不阻断，但必须**说出来**（与「判不了」同一口径）。
+  if ((dart.conditional || []).length > 0) {
+    lines.push({
+      level: 'warn',
+      text: `⚠️ 移动端 ${dart.conditional.length} 处钥匙**挂在条件里**（拿不到就不带那个头）⇒ 不阻断（可达性是另一刀），但这一格**没验成**：不许算进「绿」。`,
+    });
+  }
+  return { exit, red, unknown, conditional: (dart.conditional || []).length, lines };
 }
 
 function runSelfTest() {
@@ -1173,6 +1788,36 @@ function runSelfTest() {
     total++;
     if (!t5) failed++;
     console.log(`  ${t5 ? '✅' : '❌'} 面没挂门时仍按真红阻断 ⇒ 期望 exit 1／红 4，实测 exit ${v3.exit}／红 ${v3.red}`);
+    // ⚠️ Dart 腿的**第三种读数**（条件递）＋**坏构建器也是红**：
+    // 两者都只出现在判决里，不数进站点红 ⇒ 旧尺子对它们完全失明。
+    const v6 = summarize(mounted,
+      { red: [], unknown: [] },
+      { red: [], unknown: [] },
+      { red: [], unknown: [], conditional: rows(3), builders: [{ ok: false, broken: true, name: '_headers' }] });
+    const t6 = v6.exit === 1 && v6.red === 1 && v6.conditional === 3 &&
+      v6.lines.some((l) => l.level === 'warn' && l.text.includes('挂在条件里'));
+    total++;
+    if (!t6) failed++;
+    console.log(`  ${t6 ? '✅' : '❌'} Dart 腿判决：条件递不阻断但必须说出来，坏构建器算真红 ⇒ 实测 exit ${v6.exit}／红 ${v6.red}／条件递 ${v6.conditional}`);
+    const v7 = summarize(mounted,
+      { red: [], unknown: [] },
+      { red: [], unknown: [] },
+      { red: [], unknown: [], conditional: rows(3), builders: [{ ok: true, broken: false, name: '_headers' }] });
+    const t7 = v7.exit === 0 && v7.red === 0 && v7.conditional === 3;
+    total++;
+    if (!t7) failed++;
+    console.log(`  ${t7 ? '✅' : '❌'} 条件递单独不阻断（构建器健康时） ⇒ 期望 exit 0／红 0／条件递 3，实测 exit ${v7.exit}／红 ${v7.red}／条件递 ${v7.conditional}`);
+    // ⚠️ **「条件递」的构建器不是坏构建器** —— 把「没有恒挂」算成红，
+    // 就把可达性那一半的债记成凭据那一半（真现场 32 处全是条件递 ⇒
+    // 整道闸永远红 ⇒ 红变成噪声 ⇒ 真红被淹没）。牙：broken 才算红。
+    const v8 = summarize(mounted,
+      { red: [], unknown: [] },
+      { red: [], unknown: [] },
+      { red: [], unknown: [], conditional: rows(3), builders: [{ ok: false, broken: false, allConditional: true, name: 'headers' }] });
+    const t8 = v8.exit === 0 && v8.red === 0 && v8.conditional === 3;
+    total++;
+    if (!t8) failed++;
+    console.log(`  ${t8 ? '✅' : '❌'} 条件递的构建器不算真红（可达性是另一刀） ⇒ 期望 exit 0／红 0，实测 exit ${v8.exit}／红 ${v8.red}`);
   }
   for (const c of SELF_TEST_CASES) {
     const code = stripComments(c.code, { nested: false });
@@ -1209,6 +1854,11 @@ function runSelfTest() {
   const rust = runRustSelfTest();
   failed += rust.failed;
   total += rust.total;
+  // ⚠️ Dart 腿的夹具形状与 TS/Rust 不同（两种请求形状 ＋ 构建器按**名字解析**），
+  // 但「退化一处 ⇒ 恰好一条红」的口径是同一个 ⇒ 三族进同一个分母。
+  const dart = runDartSelfTest();
+  failed += dart.failed;
+  total += dart.total;
   return { failed, total };
 }
 
@@ -1243,6 +1893,13 @@ function main() {
   const rIdx = args.indexOf('--tauri');
   if (rIdx !== -1 && args[rIdx + 1]) {
     TAURI_SRC = resolve(process.cwd(), args[rIdx + 1]);
+  }
+  // `--mobile <path>`：把**第四族客户端（移动端 Dart 腿）**指到别的 checkout
+  // （反向验证：对着「拿掉构建器里那一格」的那一份跑 ⇒ 闸必须报红；
+  //  复原 ⇒ sha256 逐字一致、退出码 0）。
+  const mIdx = args.indexOf('--mobile');
+  if (mIdx !== -1 && args[mIdx + 1]) {
+    MOBILE_SRC = resolve(process.cwd(), args[mIdx + 1]);
   }
 
   if (args.includes('--self-test')) {
@@ -1297,12 +1954,16 @@ function main() {
 
   const desktop = scanClient(DESKTOP_SRC, entries);
 
-  // ⚠️ 移动端这一腿**只报「提到了哪条完整路径」** —— 它的凭据判定是**另刀**
-  // （Dart 那一侧的钥匙链形状与 TS/Rust 不同，不能借用同一把尺子）。
-  // 只取**没有 `*`** 的行：带 `*` 的行（`/shadow/v1/*`）会把不相干的字符串
-  // 一锅端 ⇒ 第一版扫出 26 条**全是误报**（同一课：分母形状决定读数形状）。
-  const literalRoutes = [...new Set(entries.filter((r) => !r.pattern.includes('*')).map((r) => r.pattern))];
-  const mobileHits = scanMobile(MOBILE_LIB, literalRoutes);
+  // ⚠️ **第四族客户端 —— 移动端 Dart 腿**（这一刀接进分母）。
+  // 它的钥匙链形状与 TS／Rust 不同：凭据住在**构建器**（`_headers()`／
+  // `_doorHeaders()`），而「钥匙拿不到就不带那个头」（绝不塞空串 —— 空串与
+  // 空串 `ct_eq` 相等 ⇒ 等于把门骗开）⇒ ⇒ **「恒挂」与「条件递」必须分成
+  // 两格**：只判「有没有头」会把「条件递」读成「有凭据」＝假绿。
+  if (!existsSync(MOBILE_SRC)) {
+    console.error(`❌ 移动端源码不可读：${relative(REPO, MOBILE_SRC).replace(/\\/g, '/')} ⇒ 第四族进不了分母 ⇒ 退出码 2。`);
+    return 2;
+  }
+  const dart = scanDartLeg(dartSources(MOBILE_SRC), entries);
 
   console.log(`  桌面端: ${desktop.scanned} 个文件`);
   console.log(
@@ -1326,13 +1987,88 @@ function main() {
     console.log(`  ○ ${u.rel}:${u.line}  ${u.route}  — ${u.why}`);
   }
   console.log('');
-  if (mobileHits.length > 0) {
-    const byRoute = {};
-    for (const m of mobileHits) byRoute[m.route] = (byRoute[m.route] ?? 0) + 1;
-    console.log(`  移动端提到 ${Object.keys(byRoute).length} 条完整路径（共 ${mobileHits.length} 处）—— 凭据判定另刀，照实报告：`);
-    for (const [route, n] of Object.entries(byRoute)) console.log(`     ${route}  ×${n}`);
-  } else {
-    console.log('  移动端: 0 处提到门表里的完整路径 ⇒ 这道门不会把手机锁在外面。');
+
+  console.log(`  移动端(Dart): ${dart.scanned} 发直接打大脑面 ＋ helper 调用点逐点判（钥匙住在构建器里）`);
+  console.log(
+    `    绿 ${dart.green.length} / 红 ${dart.red.length} / 条件递 ${dart.conditional.length} / 判不了 ${dart.unknown.length} / 别的面 ${dart.other.length} / 未进门型表 ${dart.unlisted.length} / 负控 ${dart.negative.length}`,
+  );
+  // ⚠️ **分母口径自己要说出来** —— 默认只扫 `shadow-mobile/lib`（产品腿）。
+  // `test/`／`integration_test/` 里的每一发**也**打真端脑面（真机跑时），
+  // 只是不是产品代码 ⇒ 这一族在默认口径里**不被判** ⇒ 照实说，
+  // 不是「没有这一族」（通形:**尺子看不见的时候要说「我没看」，
+  // 而不是沉默** —— 与「判不了」自报同一族）。
+  const mobileRoot = join(REPO, 'shadow-mobile');
+  const testRoots = ['test', 'integration_test']
+    .map((d) => join(mobileRoot, d))
+    .filter((p) => existsSync(p));
+  if (testRoots.length && MOBILE_SRC !== mobileRoot) {
+    console.log(
+      `  ○ 测试区不在这一轮的分母（${testRoots.map((p) => relative(REPO, p).replace(/\\/g, '/')).join('、')}）` +
+        ` ⇒ 这一族的凭据形状**不被判**；要判：--mobile <shadow-mobile 根目录>`,
+    );
+  }
+  console.log('');
+  for (const b of dart.builders) {
+    // ✅ 恒挂真钥匙 ／ ⚠️ 条件递（不阻断，但没验成） ／ ❌ 真坏（塞空串／没有凭据）
+    console.log(`  ${b.broken ? '❌' : b.ok ? '✅' : '⚠️'} ${b.rel}:${b.line}  构建器 ${b.name} → ${b.headers} — ${b.why}`);
+  }
+  if (dart.ambiguousBuilders.length) {
+    // 「多份同名」不是缺陷，**跨文件调用猜哪一份**才是 ⇒ 逐名量「用它的文件
+    // 自己有没有定义」：都有 ⇒ 每一处都读到自己那份 ⇒ 这一格判得住；
+    // 有文件用它而自己没有定义 ⇒ 那处才是真盲区（那一发已判「判不了」）。
+    for (const b of dart.ambiguousBuilders) {
+      console.log(
+        `  ${b.safe ? '✅' : '⚠️'} 同名构建器 ${b.name}() 有 ${b.where.split('，').length} 份（${b.where}）—— ` +
+          (b.safe
+            ? '每一处调用点所在的文件**自己有定义** ⇒ 读的是自己那份，不靠猜'
+            : `这些文件用它却没有本地定义 ⇒ 那一发不许猜：${b.dangling.join('，')}`),
+      );
+    }
+  }
+  for (const g of dart.green) {
+    console.log(`  ✅ ${g.rel}:${g.line}  ${g.route}  — ${g.how}`);
+  }
+  // 「条件递」不阻断：钥匙拿不到时这一发不带凭据 ⇒ 门一上就是 401，而
+  // 「能不能拿到钥匙」是可达性那一半（与桌面 web 的已接受契约同族）⇒
+  // 照实报告，不装绿，也不冒充真红。
+  for (const c of dart.conditional) {
+    console.log(`  ⚠️ ${c.rel}:${c.line}  ${c.route}  — 条件递：${c.why}`);
+  }
+  for (const u of dart.unknown) {
+    console.log(`  ⚠️ ${u.rel}:${u.line}  ${u.route}  — 判不了：${u.why}`);
+  }
+  for (const r of dart.red) {
+    console.log(`  ❌ ${r.rel}:${r.line}  ${r.route}  — ${r.why}`);
+    console.log(`       ⇒ 门一上，这一发就是 401。`);
+  }
+  for (const o of dart.other) {
+    console.log(`  ○ ${o.rel}:${o.line}  ${o.route}  — ${o.why}`);
+  }
+  for (const u of dart.unlisted) {
+    console.log(`  ○ ${u.rel}:${u.line}  ${u.route}  — ${u.why}`);
+  }
+  // ⚠️ **负控那一发** —— 测试区里「故意不带钥匙」的探针（紧接一条「必须被拒」
+  // 断言）不是缺陷，是**这一发的目的**；不阻断，但照实自报，不许静默归类。
+  // 通形：**自报桶不是免判桶** —— 测试区真红照样红（见 D36 夹具）。
+  if (dart.negative.length) {
+    console.log(`  ○ 负控 ${dart.negative.length} 处（测试区探针，断言要求被拒 ⇒ 不带钥匙正是目的）：`);
+    for (const n of dart.negative) {
+      console.log(`    ${n.rel}:${n.line}  ${n.route}  — ${n.why}`);
+    }
+  }
+  // ⚠️ **带 receiver 的同名方法被排除** —— 真现场 `Permission.microphone.request()`
+  // （permission_handler）被「helper 名字」正则命中 ⇒ 四处**假站点**曾进分母。
+  // 排除不是静默消失：每一处照实自报，将来谁改词元表都能看见这一格。
+  if (dart.skipped && dart.skipped.length) {
+    const byShape = new Map();
+    for (const s of dart.skipped) {
+      const k = s.receiver + '.' + s.name + '()';
+      if (!byShape.has(k)) byShape.set(k, []);
+      byShape.get(k).push(`${s.rel}:${s.line}`);
+    }
+    for (const [shape, where] of byShape) {
+      console.log(`  ○ 排除 ${shape}（${where.length} 处：${where.join('，')}） — receiver 不在 HTTP 词元表 ⇒ 这一发不是这一族调用`);
+    }
   }
   console.log('');
 
@@ -1370,7 +2106,7 @@ function main() {
   }
   console.log('');
 
-  const v = summarize(wiring, desktop, rust);
+  const v = summarize(wiring, desktop, rust, dart);
   for (const l of v.lines) {
     if (l.level === 'error') console.error(l.text);
     else console.log(l.text);

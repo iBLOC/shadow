@@ -755,6 +755,8 @@ export function scanRustHost(sources, entries) {
       builders.push({
         rel: p.rel, line: p.lineOf(b.start), name: b.name,
         ok: b.pairs.some((x) => x.kind && x.ok && !x.conditional),
+        // 真红那一格只有一种：钥匙**塞空串**（空串与空串 `ct_eq` 相等 ⇒ 门被骗开）。
+        broken: b.pairs.some((x) => x.kind && !x.ok),
         headers: b.pairs.map((x) => x.header).join(', '),
         why: b.pairs
           .map((x) => (x.conditional ? `挂在条件里（if ${x.cond}）⇒ 条件为假时这一发不带这一头` : x.why))
@@ -939,4 +941,1124 @@ export function rustAttachesPass(attaches, accepts) {
     return { ok: true, why: `${a.via} 递 ${a.header}（真钥匙）` };
   }
   return { ok: false, why: '递的头不是凭据 ⇒ 必 401' };
+}
+
+/* ------------------------------------------------------------------ *
+ * 4. 移动端 Dart 腿 —— 「这一发能不能过这道门」
+ * ------------------------------------------------------------------ */
+
+/**
+ * ⚠️⚠️ **接收者白名单 —— Dart 的 `.get(`/`.delete(` 不是 HTTP 专属。**
+ * `db.delete(...)`（SQLite）、`_settings.get(...)`（SharedPreferences）、
+ * `file.delete(...)`／`dir.delete(...)` 都同形 ⇒ 不认接收者 ⇒ 门表里
+ * `/v1/* * auto` 那一行会把**一次 SQLite 删除**当成「打大脑的一发」
+ * ⇒ 假红 ⇒ 而「红」比漏报更坑（会让人去改已经改对的代码）。
+ */
+export const DART_HTTP_RECEIVERS = new Set(['http', '_http', 'http2', '_client', 'client', 'dio', '_dio']);
+
+/** 「读门钥匙构建器」的词元：影子锁 ∪ admin，拿不到就**不带那个头**（绝不塞空串）。 */
+export const DART_READ_DOOR_BUILDERS = ['_doorHeaders', '_headers', 'readDoorHeaders', 'readHeaders'];
+
+const DART_NOT_FUNCS = new Set(['if', 'for', 'while', 'do', 'switch', 'catch', 'return', 'await', 'try', 'else', 'then', 'case', 'assert', 'throw', 'new', 'super']);
+
+/** Dart 的字符串字面量（含三引号与 `${…}` 插值）⇒ 返回结束后的下标。 */
+export function skipDartString(src, i) {
+  const n = src.length;
+  const q = src[i];
+  if (q !== "'" && q !== '"') return i + 1;
+  const triple = src[i + 1] === q && src[i + 2] === q;
+  const term = triple ? q + q + q : q;
+  let j = i + (triple ? 3 : 1);
+  while (j < n) {
+    if (src[j] === '\\') { j += 2; continue; }
+    if (src[j] === '$' && src[j + 1] === '{') {
+      let k = j + 1, depth = 0;
+      while (k < n) {
+        const c = src[k];
+        // ⚠️ 每一支都要推进 k —— 只 depth += 1 而不 k += 1 ⇒
+        // ⇒ **遇到第一个 `${` 就死循环**（本刀第一版真跑 213 本 .dart 时闸跑不完的真因）
+        if (c === '{') { depth += 1; k += 1; continue; }
+        if (c === '}') { depth -= 1; if (depth === 0) { k += 1; break; } k += 1; continue; }
+        if (c === "'" || c === '"') { k = skipDartString(src, k); continue; }
+        k += 1;
+      }
+      j = k;
+      continue;
+    }
+    if (src.startsWith(term, j)) return j + term.length;
+    j += 1;
+  }
+  return n;
+}
+
+/**
+ * **一遍扫完的括号配平表** —— open 下标 ⇒ close 下标。
+ *
+ * ⚠️⚠️ 为什么不能「每次问一对、每次从头扫」：
+ * Dart 文件里函数／调用的括号有**上千对**，每对扫一遍全文 ⇒
+ * ⇒ **平方级**（本刀第一版真跑 60 本 .dart 时，闸**跑不完**）。
+ * ⇒ 一遍建表（O(n)），后面每次配平 O(1)。
+ * ⚠️ 字符串里的括号不算（Dart 的 `'…'`／`"…"`／三引号／`${…}` 都要跳）。
+ */
+export function dartBracketPairs(code) {
+  const pairs = new Map();
+  const stack = [];
+  const closeOf = { ')': '(', ']': '[', '}': '{' };
+  let i = 0;
+  while (i < code.length) {
+    const ch = code[i];
+    if (ch === "'" || ch === '"') { i = skipDartString(code, i); continue; }
+    if (ch === '(' || ch === '[' || ch === '{') { stack.push([ch, i]); i += 1; continue; }
+    if (ch === ')' || ch === ']' || ch === '}') {
+      // 括号本来就不配平（源码异常）⇒ 丢掉栈顶，别把后面的配对错位
+      if (stack.length && stack[stack.length - 1][0] === closeOf[ch]) {
+        pairs.set(stack.pop()[1], i);
+      }
+      i += 1;
+      continue;
+    }
+    i += 1;
+  }
+  return pairs;
+}
+
+/** Dart 的括号配平（字符串里的括号不算）—— 有表用表，没表现扫。 */
+export function dartMatchDelim(src, open, pairs) {
+  if (pairs && pairs.has(open)) return pairs.get(open);
+  const openCh = src[open];
+  const closeCh = openCh === '{' ? '}' : openCh === '(' ? ')' : openCh === '[' ? ']' : null;
+  if (!closeCh) return -1;
+  let depth = 0, i = open;
+  while (i < src.length) {
+    const ch = src[i];
+    if (ch === "'" || ch === '"') { i = skipDartString(src, i); continue; }
+    if (ch === openCh) { depth += 1; i += 1; continue; }
+    if (ch === closeCh) { depth -= 1; if (depth === 0) return i; i += 1; continue; }
+    i += 1;
+  }
+  return -1;
+}
+
+/** 顶层逗号切参数（括号／字符串内的逗号不算）。 */
+export function dartTopLevelArgs(text) {
+  const out = [];
+  let depth = 0, start = 0, i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === "'" || ch === '"') { i = skipDartString(text, i); continue; }
+    if (ch === '(' || ch === '[' || ch === '{') depth += 1;
+    else if (ch === ')' || ch === ']' || ch === '}') { if (depth > 0) depth -= 1; }
+    else if (ch === ',' && depth === 0) { out.push(text.slice(start, i).trim()); start = i + 1; }
+    i += 1;
+  }
+  out.push(text.slice(start).trim());
+  return out.filter((a) => a !== '');
+}
+
+/** 参数名列表（含 `{…}` 命名可选参数）。 */
+export function dartParamNames(paramsText) {
+  const names = [];
+  for (const chunk of dartTopLevelArgs(paramsText)) {
+    const t = chunk.trim();
+    if (!t) continue;
+    if (t.startsWith('{')) {
+      const inner = t.slice(1, t.endsWith('}') ? t.length - 1 : t.length).trim();
+      for (const p of dartTopLevelArgs(inner)) {
+        const nm = p.split('=')[0].trim().split(/\s+/).filter(Boolean).pop();
+        if (nm) names.push(nm);
+      }
+      continue;
+    }
+    const nm = t.split('=')[0].trim().split(/\s+/).filter(Boolean).pop();
+    if (nm) names.push(nm);
+  }
+  return names;
+}
+
+/** 函数／getter 的区间 —— 「追变量」只能在同一函数体内追。 */
+export function dartFnRanges(code, pairs) {
+  const out = [];
+  const re = /(?<![A-Za-z0-9_.])([A-Za-z_][A-Za-z0-9_]*)\s*\(/g;
+  // ⚠️ **带类型参数的方法** —— `Future<T> _request<T>(String method, String path, {…})`
+  // 第一个尺子要求「名字紧贴 `(`」；类型参数插在中间 ⇒ **名字与括号之间隔着一个 `>`**
+  // ⇒ 声明根本进不了函数表 ⇒ helper 的调用点一族被读成「直接打大脑」，
+  // 而路径那一格是参数 ⇒ 折叠成 `/{}` ⇒ 「未进门型表」＝**假读数**
+  // （真现场 documents_client.dart 的四处 switch 分支打的是
+  // `POST /api/documents/upload` 一类真路由）。
+  // 通形：**读法／形状有几族，尺子必须每一族都认** —— 与「箭头体看不见」同一课。
+  const gren = /(?<![A-Za-z0-9_.])([A-Za-z_][A-Za-z0-9_]*)\s*<[^<>]*>\s*\(/g;
+  const cand = [];
+  let m;
+  while ((m = re.exec(code)) !== null) cand.push(m);
+  while ((m = gren.exec(code)) !== null) cand.push(m);
+  cand.sort((a, b) => a.index - b.index);
+  for (const m of cand) {
+    const name = m[1];
+    if (DART_NOT_FUNCS.has(name)) continue;
+    const open = m.index + m[0].length - 1;
+    const close = dartMatchDelim(code, open, pairs);
+    if (close < 0) continue;
+    let j = close + 1;
+    while (j < code.length && /\s/.test(code[j])) j += 1;
+    if (code.startsWith('async', j)) { j += 5; while (j < code.length && /\s/.test(code[j])) j += 1; }
+    // ⚠️ **`async*`（Stream 生成器）** —— `Stream<String> chatCompletionsStream({…}) async* {`
+    // 尺子只认「`)` 后面紧跟 `async` 然后 `{`」⇒ 那个星号卡在中间 ⇒
+    // 这一族函数进不了函数表 ⇒ 它**体内的局部变量**被当成文件级可见 ⇒
+    // 串到别的函数：真现场 prefrontal_client.dart 的 `request`／`requestList`
+    // 里 8 处站点全都读成 `/api/chat/completions`（那是 `chatCompletionsStream`
+    // 里 `final uri = …`）＝**同一形状两个读数**，helper 那一半也进不了表。
+    // 通形：**作用域判据坐在函数表上 —— 表漏一种形状，作用域就漏一格。**
+    if (code[j] === '*') { j += 1; while (j < code.length && /\s/.test(code[j])) j += 1; }
+    if (code[j] === '{') {
+      const end = dartMatchDelim(code, j, pairs);
+      if (end < 0) continue;
+      out.push({
+        name, start: m.index, end, bodyStart: j + 1,
+        body: code.slice(j + 1, end),
+        params: dartParamNames(code.slice(open + 1, close)),
+      });
+      continue;
+    }
+    // ⚠️ **箭头体** —— `Map<String, String> _headers(...) => <String, String>{ … }`
+    // 只认 `{` 紧跟 `)` 的函数 ⇒ 移动端那一族读门构建器（`_headers`）
+    // **整根尺子看不见**（「构建器函数体找不到」＝判不了，而真现场恒挂条件钥匙）。
+    // 通形：读法有几种形状，尺子必须每一种都认 —— 与「元数据两读法」同一族。
+    if (code.startsWith('=>', j)) {
+      let k = j + 2;
+      while (k < code.length && /\s/.test(code[k])) k += 1;
+      let end;
+      if (code[k] === '{') {
+        end = dartMatchDelim(code, k, pairs);
+        if (end < 0) continue;
+      } else {
+        let d = 0, q = k;
+        while (q < code.length) {
+          const ch = code[q];
+          if (ch === "'" || ch === '"') { q = skipDartString(code, q); continue; }
+          if (ch === '(' || ch === '[' || ch === '{') d += 1;
+          else if (ch === ')' || ch === ']' || ch === '}') { if (d > 0) d -= 1; }
+          else if (ch === ';' && d === 0) break;
+          q += 1;
+        }
+        end = q;
+      }
+      out.push({
+        name, start: m.index, end, bodyStart: k,
+        body: code.slice(k, end + 1),
+        params: dartParamNames(code.slice(open + 1, close)),
+      });
+    }
+  }
+  // getter 形状（`String get _rustTtsUrl => …;`）没有括号 ⇒ 单独扫。
+  const gre = /\bget\s+([A-Za-z_][A-Za-z0-9_]*)\s*=>/g;
+  while ((m = gre.exec(code)) !== null) {
+    let i = m.index + m[0].length, depth = 0;
+    while (i < code.length) {
+      const ch = code[i];
+      if (ch === "'" || ch === '"') { i = skipDartString(code, i); continue; }
+      if (ch === '(' || ch === '[' || ch === '{') depth += 1;
+      else if (ch === ')' || ch === ']' || ch === '}') { if (depth > 0) depth -= 1; }
+      else if (ch === ';' && depth === 0) break;
+      i += 1;
+    }
+    out.push({ name: m[1], start: m.index, end: i, body: code.slice(m.index + m[0].length, i), params: [] });
+  }
+  return out;
+}
+
+/**
+ * 每一个「打 HTTP 的一发」。
+ *
+ * ⚠️ 两族形状都要认，少认一族 ⇒ 分母缺一族：
+ *   ① `_http.post(url, headers: …)` —— 具名参数里有 headers；
+ *   ② `http.Request('POST', uri)` ＋ `request.headers.addAll(…)` ——
+ *      Dart 的 `http.Request` 没有 `headers:` 参数，凭据挂在**下一跳**
+ *      （与「读到 ≠ 生效」同族：这一族的钥匙不在同一格里）。
+ */
+export function dartHttpSites(code, pairs) {
+  const sites = [];
+  const re = /(?<![A-Za-z0-9_.])([A-Za-z_][A-Za-z0-9_]*)\.(get|post|put|delete|patch|head)\(/g;
+  let m;
+  while ((m = re.exec(code)) !== null) {
+    if (!DART_HTTP_RECEIVERS.has(m[1])) continue;
+    const open = m.index + m[0].length - 1;
+    const close = dartMatchDelim(code, open, pairs);
+    if (close < 0) continue;
+    sites.push({
+      start: m.index, receiver: m[1], method: m[2].toUpperCase(), open, close,
+      body: code.slice(open + 1, close), shape: 'named',
+    });
+  }
+  const rre = /(?<![A-Za-z0-9_.])([A-Za-z_][A-Za-z0-9_]*)\.Request\(/g;
+  while ((m = rre.exec(code)) !== null) {
+    if (!DART_HTTP_RECEIVERS.has(m[1])) continue;
+    const open = m.index + m[0].length - 1;
+    const close = dartMatchDelim(code, open, pairs);
+    if (close < 0) continue;
+    const args = dartTopLevelArgs(code.slice(open + 1, close));
+    const methodLit = (args[0] || '').match(/['"]([A-Za-z]+)['"]/);
+    sites.push({
+      start: m.index, receiver: m[1], method: (methodLit ? methodLit[1] : 'GET').toUpperCase(),
+      open, close, body: args.slice(1).join(','), shape: 'request',
+    });
+  }
+  return sites;
+}
+
+/**
+ * 一本 .dart 的**解析上下文** —— 括号表／函数区间／行号一次建，后面多处用。
+ * ⚠️ 每处调用各自重算函数区间 ⇒ 平方级 ⇒ 闸跑不完（本刀第一版的真撞）。
+ */
+export function dartCtx(rel, raw) {
+  const code = stripComments(raw, { nested: true });
+  const pairs = dartBracketPairs(code);
+  const fns = dartFnRanges(code, pairs);
+  const fnByName = new Map();
+  for (const f of fns) if (!fnByName.has(f.name)) fnByName.set(f.name, f);
+  // ⚠️ **站点表只算一次，且偏移是「整份文件」的偏移** ——
+  // 按 `fn.body` 重扫 ⇒ 每一发的位置是 body 相对 ⇒ 作用域／门／行号
+  // 落在**错的函数**（真现场：prefrontal_client.dart `_request` 的 `$path`
+  // 被另一个函数的字面量喂饱）。通形：**位置是契约的一部分 —— 两套坐标系
+  // 混用，尺子看起来正常，读数全是错的。**
+  return {
+    rel, code, pairs, fns, fnByName, lineOf: makeLineIndex(code), condCache: new Map(),
+    sites: dartHttpSites(code, pairs),
+  };
+}
+
+/** 位置落在**哪个**函数体内（嵌套取最内层 ⇒ 闭包可见性按「祖先函数」判）。 */
+export function dartFnOf(ctx, idx) {
+  let best = null;
+  for (const f of ctx.fns) {
+    if (f.start <= idx && idx <= f.end) {
+      if (!best || (f.end - f.start) < (best.end - best.start)) best = f;
+    }
+  }
+  return best;
+}
+
+/** 变量／getter 的真表达式（跨行也要取全 —— 按第一个换行截断 ⇒ 尺子钝）。
+ *
+ * ⚠️ **同名变量住在另一个函数里** —— 第一版按整份文件搜第一个命中 ⇒
+ * 跨函数串值：`probePeer` 里的 `$url` 被 `discoverPeers` 里的
+ * `final url = 'http://localhost:60080'` 喂饱 ⇒ 路由读成另一条真路由 ⇒
+ * **假读数比假红更坑**（它可能把一条真缺口读成「已带钥匙」）。
+ * 通形：**追变量只能追「这一发看得见」的那一份 —— 作用域也是契约的一部分。**
+ */
+export function dartResolveLocal(ctx, name, at = null) {
+  const code = ctx.code;
+  const cur = at === null ? null : dartFnOf(ctx, at);
+  // ⚠️ **名字若是这一发所在函数的参数 ⇒ 它是运行时值，不许追赋值。**
+  // `_request<T>(String method, String path, {…})` 里的 `$path` 曾被**另一本文件／
+  // 另一个函数**里的 `final path = '/hippocampus/api/memory'` 喂饱 ⇒
+  // 路径那一格看起来有字面锚 ⇒ helper 进不了 helper 表 ⇒
+  // **它的调用点整族逃出分母**（真现场 prefrontal_client.dart 的 `_request`
+  // 四处分支被读成「未进门型表」＝假读数）。
+  // 通形：**追变量前先问「这个名字在这一发里是什么」** —— 参数不是常量。
+  if (cur && cur.params.includes(name)) return null;
+  for (const re of [
+    new RegExp('\\b(?:final\\s+|const\\s+)?' + name + '\\s*=[^=]', 'g'),
+    new RegExp('\\bget\\s+' + name + '\\s*=>', 'g'),
+  ]) {
+    for (const m of [...code.matchAll(re)]) {
+      if (cur) {
+        const decl = dartFnOf(ctx, m.index);
+        // 文件／类级别（不在任何函数里）⇒ 可见；
+        // 同一个函数或**祖先**函数里 ⇒ 可见；另一个函数里 ⇒ 不可见。
+        if (decl && !(decl === cur || (decl.start <= cur.start && decl.end >= cur.end))) continue;
+      }
+      let i = m.index + m[0].length, depth = 0;
+      while (i < code.length) {
+        const ch = code[i];
+        if (ch === "'" || ch === '"') { i = skipDartString(code, i); continue; }
+        if (ch === '(' || ch === '[' || ch === '{') { depth += 1; i += 1; continue; }
+        if (ch === ')' || ch === ']' || ch === '}') { if (depth > 0) depth -= 1; i += 1; continue; }
+        if (ch === ';' && depth === 0) return code.slice(m.index + m[0].length, i).trim();
+        i += 1;
+      }
+      return code.slice(m.index + m[0].length).trim();
+    }
+  }
+  return null;
+}
+
+/** 这一发的 URL 表达式（`Uri.parse(…)` 剥一层；变量追回真表达式）。 */
+export function dartUrlExpr(ctx, site) {
+  const args = dartTopLevelArgs(site.body);
+  let expr = args[0] || '';
+  const parse = /^Uri\.parse\((.*)\)$/.exec(expr.trim());
+  if (parse) expr = parse[1].trim();
+  if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(expr)) {
+    const resolved = dartResolveLocal(ctx, expr, site.start);
+    if (resolved) expr = resolved;
+  }
+  return expr;
+}
+
+/**
+ * `Uri.parse(BASE).replace(queryParameters: { 'name': name, … })` ——
+ * 查询那一格是**字面量字符串**，而尺子按「字符串字面量拼成路径」读 ⇒
+ * 真现场 weather_client.dart:342 读成 `GET /namecount1formatjsonlanguagezh`
+ * ＝ **假读数**（尺子把查询参数当成路径段）。
+ * 通形：**同一表达式里几格各有含义，切分要按语义，不是按「所有字面量」。**
+ */
+export function dartUrlOnly(expr) {
+  const m = /\bqueryParameters\s*:/.exec(expr || '');
+  return m ? expr.slice(0, m.index) : (expr || '');
+}
+
+/**
+ * 插值里的变量**本身是另一个字符串字面量** ——
+ * `String get base => '${_endpoint.baseUrl}/v1';` ⇒ `'$base/models'`
+ * ⇒ 不展开 ⇒ 路径丢掉 `/v1` ⇒ 与门表对不上 ⇒ 那一格被记成
+ * 「未进门型表」＝**假读数**（真现场 brain_face_client.dart:82 打的是
+ * `GET /v1/models`〔read 门〕，却被读成 `/models`）。
+ * 通形：**路径住在变量里时，尺子要追回变量的值，不是只认字面量。**
+ */
+/**
+ * ⚠️ **只在字符串外替换** —— 路径字面量里的每一段不是标识符。
+ * 真现场：`_client.request('POST', '/api/group/create', body: {…})` 里
+ * `group` 前面是 `/`（不是引号）⇒ 旧尺子把它当标识符 ⇒ 隔壁 `final group =
+ * GroupInfo.fromJson(response['data'])` 喂饱 ⇒ 路径读成
+ * `/api/GroupInfo.fromJson(await _client.request(` ＝**假读数**。
+ * 通形：**「名字出现在文本里」不等于「这一格是那个变量」 —— 作用域判据要先
+ * 问「它在引号里吗」。**
+ */
+function replaceOutsideDartStrings(text, re, cb) {
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === "'" || ch === '"') {
+      const end = skipDartString(text, i);
+      out += text.slice(i, end);
+      i = end;
+      continue;
+    }
+    let j = i;
+    while (j < text.length && text[j] !== "'" && text[j] !== '"') j += 1;
+    out += text.slice(i, j).replace(re, cb);
+    i = j;
+  }
+  return out;
+}
+
+export function dartExpandVars(ctx, expr, at = null) {
+  let out = expr;
+  for (let guard = 0; guard < 5; guard += 1) {
+    const before = out;
+    out = out.replace(/\$\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}|\$([A-Za-z_][A-Za-z0-9_]*)/g, (mm, a, b) => {
+      const name = a || b;
+      const value = dartResolveLocal(ctx, name, at);
+      if (!value) return mm;
+      const lit = /^\s*(['"`])((?:[^\\]|\\.)*?)\1\s*$/.exec(value);
+      if (!lit) return mm;
+      return lit[2];
+    });
+      // ⚠️ **地址也可能住在常量名里**（不在插值中）：
+    // `Uri.parse(kWeatherGeocodingBase).replace(queryParameters: …)` ⇒
+    // 不展开 ⇒ 写死的外部 host 看不见 ⇒ 「别的面」那一格失明 ⇒
+    // 第三方 API（天气／CDN）被算进大脑分母＝**假读数**。
+    // 边界：不在字符串里（引号后）、不是属性访问（`.` 后）、不是函数调用（`(` 前）。
+    // ⚠️ **「不在字符串里」必须由尺子自己算** —— 旧写法用 `(?<!['"])` 的
+    // 零宽断言当「在引号外」的判据：`'/api/group/create'` 里 `group` 前面是 `/`
+    // ⇒ 断言放行 ⇒ 隔壁同名局部被塞进**路径字面量内部** ⇒ 假读数。
+    out = replaceOutsideDartStrings(out, /(?<![A-Za-z0-9_.$'"])([A-Za-z_][A-Za-z0-9_]*)(?!\s*\()/g, (mm, name) => {
+      const value = dartResolveLocal(ctx, name, at);
+      if (!value) return mm;
+      const lit = /^\s*(['"`])((?:[^\\]|\\.)*?)\1\s*$/.exec(value);
+      if (lit) return lit[1] + lit[2] + lit[1];
+      // ⚠️ **值本身是表达式**（`final uri = Uri.parse(kBase).replace(queryParameters: …)`）
+      // —— 只追到「字面量」才算追完的话，这一格看不见：helper 调用点写的是
+      // `_fetchJson(uri)`，而地址住在**同函数里那个局部变量的表达式**里
+      // ⇒ 真现场 weather_client.dart 两处调用点读成「判不了」＝**假读数**
+      // （写死外部 host 那一格经 helper 这一跳看不见）。
+      // inline 进去后，下一轮 guard 会展开里面的常量名（`kWeatherGeocodingBase`）。
+      // 通形：**变量不是叶子 —— 只认字面量的尺子，追到一半就停。**
+      // ⚠️ **上限本身是钝口**：真现场 weather_client.dart:286 的 `uri` 表达式
+      // 712 字符（多行多参数）＞旧上限 600 ⇒ 追到一半就停 ⇒ 同一文件里
+      // :234 看得见外部 host、:286 读成「判不了」＝**同一形状两个读数**。
+      // 通形：**尺子的长度限制也是读数的一部分 —— 上限要对照真现场，不能凭感觉。**
+      if (value.length <= 2000 && /['"`]/.test(value) && /[A-Za-z_][A-Za-z0-9_]*\s*\(/.test(value)) return value;
+      return mm;
+  });
+    if (out === before) break;
+  }
+  return out;
+}
+
+/**
+ * 把 Dart 的 URL 表达式还原成**门表形状的路径**：
+ * `'$_baseUrl/api/sessions/$id/export'` ⇒ `/api/sessions/{}/export`
+ * （插值段 ⇒ `{}`，`concreteize` 换成 `*`）。
+ */
+export function dartPathOf(expr) {
+  if (!expr) return null;
+  expr = dartUrlOnly(expr);
+  let text = '';
+  let i = 0;
+  while (i < expr.length) {
+    const ch = expr[i];
+    if (ch === "'" || ch === '"') {
+      const end = skipDartString(expr, i);
+      const triple = expr[i + 1] === ch && expr[i + 2] === ch;
+      let raw = expr.slice(i + (triple ? 3 : 1), end - (triple ? 3 : 1));
+      // ⚠️ 「先归面，再判门」：插值段里有两种东西 ——
+      //   ① **地址**（`$_endpoint.baseUrl`／`$base`／`$peer`）⇒ 它是 host，不是路径；
+      //   ② **路径里的变量**（`$id`／`$sessionId`）⇒ 折叠成 `{}`。
+      // 把 ① 也折叠成 `{}` ⇒ 路径变成 `/{}{}/models` ⇒ 与门表对不上 ⇒
+      // **整格判不了**（真现场：`GET /v1/models` 被读成 `/{}/v1/models`）。
+      raw = raw.replace(
+        /\$\{([^{}]*)\}|\$([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)/g,
+        (mm, inner, ident) => {
+          // ⚠️ 地址也可以是**方法调用**（`${baseUrl()}/api/x`／`${peer.baseUrl()}/v1`）
+          // ⇒ 名字尾巴是 `()`，不带它判 ⇒ `baseUrl()` 不是「地址词」 ⇒
+          // 路径变成 `/{}/api/telencephalon/notifications` ⇒ 与门表对不上 ⇒
+          // **真现场被记成「未进门型表」**＝假读数（尺子看不见它声称量的东西）。
+          const id = (inner || ident || '').trim().replace(/\(\s*\)$/, '');
+          const root = id.split('.')[0].toLowerCase();
+          const leaf = id.split('.').pop().toLowerCase();
+          // ⚠️ **名字结尾**是地址词（`$_localUrl`／`$brainBaseUrl`／`$peer.baseUrl`）
+          // ⇒ 它是 host，不是路径段。第一版只认逐字 `baseurl` ⇒
+          // `$_localUrl/api/sessions/{}/export` 被读成 `/{}/api/sessions/{}/export`
+          // ⇒ 与门表对不上 ⇒ 那一格被记成「未进门型表」＝**假读数**
+          // （真缺陷 session_transfer_service.dart:126 因此逃过判定）。
+          const HOSTISH = /(baseurl|base|url|host|endpoint|peer|origin|addr|server)$/;
+          if (HOSTISH.test(root) || HOSTISH.test(leaf)) return '';
+          return '{}';
+        },
+      );
+      text += raw;
+      i = end;
+      continue;
+    }
+    i += 1;
+  }
+  if (!text) return null;
+  text = text.replace(/^https?:\/\/[^/]+/i, '');
+  const q = text.indexOf('?');
+  if (q >= 0) text = text.slice(0, q);
+  if (!text.startsWith('/')) text = '/' + text;
+  // ⚠️ **没有字面锚 ⇒ 判不了，不是「未进门型表」** ——
+  // 「未进表」是一句断言（服务端默认关，该不该进表由 check-door-policy 判）；
+  // 而路径那一格**全部**是运行时值（折叠成 `/{}/{}{}`）时，尺子连路由都没看见。
+  // 把「看不见」记成「未进表」＝假读数（真现场：documents_client 的 helper
+  // 调用点一族曾被记成 10 条「未进门型表」）。
+  // 通形：**「判不了」与「判成红」必须逐字不同形** —— 与闸的 EXIT 1／EXIT 2 同一族。
+  if (!text.replace(/\{\}/g, '').replace(/\//g, '')) return null;
+  return text === '/' ? null : text;
+}
+
+/**
+ * 「先归面，再判门」 —— Dart 版。
+ * 写死**非回环 host** ⇒ 别的面（天气 API／CDN／第三方进程）⇒ 不进分母；
+ * 否则这一发打的是**大脑面**（内嵌端脑或局域网上的另一台大脑 —— 同一张面、
+ * 同一套门）。
+ */
+export function dartFace(expr) {
+  const hosts = [...(expr || '').matchAll(/https?:\/\/([A-Za-z0-9.-]+)/gi)].map((mm) => mm[1]);
+  const external = hosts.filter((h) => h !== 'localhost' && h !== '127.0.0.1');
+  if (external.length) return { face: 'other', why: '写死外部 host：' + external[0] };
+  return { face: 'brain' };
+}
+
+/** 这一发的 `headers:` 那一格（括号配平取整个，不按第一个逗号截断）。 */
+export function dartHeadersText(code, site, pairs) {
+  if (site.shape === 'request') {
+    const after = code.slice(site.close, site.close + 1200);
+    const m = after.match(/\b([A-Za-z_][A-Za-z0-9_]*)\.headers\.addAll\(/);
+    if (!m) return '';
+    const open = site.close + m.index + m[0].length - 1;
+    const close = dartMatchDelim(code, open, pairs);
+    return close < 0 ? '' : code.slice(open + 1, close);
+  }
+  const body = site.body;
+  let depth = 0, i = 0, found = -1;
+  while (i < body.length) {
+    const ch = body[i];
+    if (ch === "'" || ch === '"') { i = skipDartString(body, i); continue; }
+    if (ch === '(' || ch === '[' || ch === '{') depth += 1;
+    else if (ch === ')' || ch === ']' || ch === '}') depth -= 1;
+    else if (depth === 0 && body.startsWith('headers:', i)) { found = i + 8; break; }
+    i += 1;
+  }
+  if (found < 0) return '';
+  while (found < body.length && /\s/.test(body[found])) found += 1;
+  if (body[found] === '{') {
+    const end = dartMatchDelim(body, found);
+    return end < 0 ? body.slice(found) : body.slice(found, end + 1);
+  }
+  let d = 0, j = found;
+  while (j < body.length) {
+    const ch = body[j];
+    if (ch === "'" || ch === '"') { j = skipDartString(body, j); continue; }
+    if (ch === '(' || ch === '[' || ch === '{') d += 1;
+    else if (ch === ')' || ch === ']' || ch === '}') { if (d > 0) d -= 1; }
+    else if (ch === ',' && d === 0) break;
+    j += 1;
+  }
+  return body.slice(found, j).trim();
+}
+
+/**
+ * 「这一条 key 是不是挂在条件里」 —— Dart 的集合字面量条件条目
+ * （`if (token != null)\n  'X-Admin-Token': token,`）**没有花括号**，
+ * 所以「条件块区间」那一族尺子对它完全钝。
+ * 通形：**同一语义有两种语法形状，判据必须两种都量**（只量带括号的那一种，
+ * ⇒ 「条件递」会被读成「恒挂」⇒ 尺子假绿）。
+ */
+export function dartEntryConditional(body, index) {
+  const lineStart = body.lastIndexOf('\n', index) + 1;
+  if (/\bif\s*\(/.test(body.slice(lineStart, index))) return true;
+  // 条件**跨行**（`if (k != null &&\n    k.isNotEmpty)\n  'X-Shadow-Key': k,`）
+  // ⇒ 守卫的右括号在上方某行收尾。只退一行 ⇒ 真现场
+  // `documents_client.dart` 的 admin 头被读成「恒挂」＝尺子假绿。
+  // 通形：**语法形状跨行时，判据不能按「行」算，要按配平算。**
+  let k = index - 1;
+  while (k >= 0 && /\s/.test(body[k])) k -= 1;
+  if (k < 0 || body[k] !== ')') return false;
+  let depth = 0, j = k;
+  while (j >= 0) {
+    const ch = body[j];
+    if (ch === ')') depth += 1;
+    else if (ch === '(') { depth -= 1; if (depth === 0) break; }
+    j -= 1;
+  }
+  if (j <= 0) return false;
+  // 「那个右括号属于 `if (`」 —— 不是别的调用（`jsonDecode(...)`）的收尾。
+  return /\bif\s*$/.test(body.slice(Math.max(0, j - 12), j));
+}
+
+/** 构建器体里的「条件块」区间（Dart 版，与 rustConditionRanges 同一判据形状）。 */
+export function dartConditionRanges(body) {
+  const out = [];
+  const re = /\bif\s*\(/g;
+  let m;
+  while ((m = re.exec(body)) !== null) {
+    const brace = body.indexOf('{', m.index);
+    if (brace < 0) continue;
+    const end = dartMatchDelim(body, brace);
+    if (end < 0) continue;
+    out.push({ start: brace, end, cond: body.slice(m.index + 3, brace).trim() });
+  }
+  return out;
+}
+
+/**
+ * 钥匙那一格的**形状**：直接写头名／展开构建器／裸变量（追赋值）。
+ * 返回 [{header, kind, conditional, via, ok, why}] —— 递归追变量，
+ * 但 `seen` 防环（`headers = headers` 这种自引用会把尺子卡死）。
+ */
+// 「把门骗开」的钥匙值有**两种形状**，只量第一种会让第二种溜走：
+//   ❶ `''` —— 字面量，恒空；
+//   ❷ `x ?? ''`／`x || ''`／`x ?: ''` —— **拿不到时**恒空（正是移动端
+//      这一族修掉的写法：「拿不到就不带那个头」的反面）。
+// `verify_admin_token` 的 `ct_eq` 对「空」与「空」相等 ⇒ 两种都等于把门骗开。
+function dartEmptyishValue(value) {
+  if (/^['"]{2}$/.test(value)) return '空串字面量';
+  if (/(?:\?\?|\|\||\?:)\s*['"]{2}/.test(value)) return '拿不到时塞空串兜底';
+  return null;
+}
+
+/**
+ * 追名字时「**这一发看得见的那一份**」：
+ *   ① `at` 落在某个同名函数体内（嵌套／局部构建器）⇒ 那一份；
+ *   ② 否则本文件的第一份定义；③ 否则跨文件索引。
+ *
+ * ⚠️ 真撞（反向验证 V1 逮到）：真现场 `prefrontal_client.dart` 里
+ * `requestHeaders` 有**三份**定义 —— `_request<T>@127`（两把钥匙都在条件里）、
+ * `request@589` 与 `requestList@636`（只有 Content-Type）。按「名字」追 ⇒
+ * helper 调用点配到**隔壁函数**的钥匙 ⇒ 一条「没递任何凭据」的真缺口读成
+ * 「⚠️ 条件递」＝**假读数比假红更坑**：假红是噪音，假读数把真缺口写成
+ * 已接受契约。通形：**追变量／追构建器追的是「这一发的作用域里」的那一份
+ * —— 名字不是契约，作用域才是**（与「参数不是常量」同一族）。
+ */
+function dartVisibleFn(ctx, name, at = null) {
+  if (at !== null) {
+    for (const f of ctx.fns) {
+      if (f.name === name && f.start <= at && at <= f.end) return f;
+    }
+  }
+  return ctx.fnByName.get(name) || null;
+}
+
+export function dartCredentialShape(ctx, text, seen = new Set(), at = null) {
+  const t = (text || '').trim();
+  if (!t) return [];
+  const out = [];
+  const headerRe = /['"](X-Admin-Token|X-Shadow-Key|X-Internal-Token|X-Admin-Key)['"]/g;
+  let m;
+  while ((m = headerRe.exec(t)) !== null) {
+    const header = m[1];
+    const kind = /admin/i.test(header) ? 'admin' : /internal/i.test(header) ? 'internal' : 'shadow';
+    let conditional = false;
+    const cond = t.slice(0, m.index);
+    if (/\bif\s*\(/.test(cond)) conditional = true;
+    // ⚠️ **空串字面量＝把门骗开**（`verify_admin_token` 的 `ct_eq` 对
+    // 「空」与「空」相等）⇒ 「递了一个头」不等于「递了一把钥匙」。
+    // 旧版只看头名 ⇒ `{'X-Admin-Token': ''}` 判绿 ⇒ 尺子假绿。
+    const value = t.slice(m.index + m[0].length + 1, m.index + m[0].length + 60)
+      .split(/[,\n;}]|\s(?=[)}])/)[0].trim();
+    const emptyish = dartEmptyishValue(value);
+    out.push({
+      header, kind, conditional, via: 'inline map', ok: !emptyish,
+      why: emptyish ? `钥匙值是${emptyish} ⇒ 门被 ct_eq 骗开` : '',
+    });
+  }
+  // 展开／调用构建器：`..._doorHeaders()`、`_headers(jsonBody: true)`
+  //
+  // ⚠️ **词元表不是判据**：真现场 `reminder_inbox.dart:144` 的构建器叫
+  // `headers()`（不带下划线），不在表里 ⇒ 那一发被读成「没递任何头」＝
+  // **假红**；而同一发在真机上两把钥匙都递。通形：**表是词汇表，追真值
+  // 才是判据 —— 只认表里的名字，尺子对表外的名字完全失明。**
+  const callRe = /(?:\.\.\.\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*\(/g;
+  while ((m = callRe.exec(t)) !== null) {
+    const name = m[1];
+    if (name === 'Uri' || name === 'json' || name === 'Map' || name === 'await') continue;
+    if (seen.has(name)) continue;
+    const fn = dartVisibleFn(ctx, name, at)
+      || (DART_GLOBAL_BUILDERS && DART_GLOBAL_BUILDERS.get(name))
+      || (DART_ALL_FNS && DART_ALL_FNS.get(name));
+    if (!fn) {
+      if (DART_AMBIGUOUS_FNS.has(name)) {
+        out.push({ via: name + '()', unresolved: true, why: `构建器 ${name}() 有多份定义 ⇒ 不许猜哪一份 ⇒ 这一格判不了` });
+      }
+      continue; // 表外、也没有定义 ⇒ 不是构建器，不追
+    }
+    seen.add(name);
+    const pairs = dartBuilderPairs(ctx, name, seen, at);
+    if (!pairs) { out.push({ via: name + '()', unresolved: true, why: '构建器 ' + name + '() 的函数体找不到（跨仓／跨文件没扫到）⇒ 这一格判不了' }); continue; }
+    if (pairs.length === 0) {
+      // ⚠️ **追到了构建器，但它没有凭据** —— 这与「追不到」是两格：
+      // 前者是缺陷（这一发确实不带钥匙），后者是尺子的盲区。
+      // 旧版把两者都写成「判不了」⇒ 真缺陷被盲区掩盖。
+      out.push({
+        via: name + '()', ok: false,
+        why: `构建器 ${name}() 追到了真定义，但它递的头里**没有凭据** ⇒ 门一上必 401`,
+      });
+      continue;
+    }
+    for (const p of pairs) out.push({ ...p, via: name + '()' });
+  }
+  // ⚠️ **递的是一个追不到定义的函数调用** —— 这一格是「静态判不了」，
+  // 不是「没递钥匙」。旧版：表外的名字且没有定义 ⇒ out 为空 ⇒ 站点读成
+  // 「这一跳没递任何头」＝**假红**（把尺子的盲区写成缺陷 ⇒ 真红被假红稀释）。
+  if (out.length === 0 && /^[A-Za-z_][A-Za-z0-9_]*\s*\(/.test(t)) {
+    const name = t.match(/^[A-Za-z_][A-Za-z0-9_]*/)[0];
+    out.push({
+      via: name + '()', unresolved: true,
+      why: `headers 递的是 ${name}()，扫描面里找不到它的定义 ⇒ 不许猜它递什么 ⇒ 这一格判不了`,
+    });
+  }
+  // 裸变量：`headers: requestHeaders` ⇒ 追它的赋值
+  // ⚠️ **必须带 `at`** —— 没有作用域 ⇒ 追到隔壁函数那份同名 map（见上面
+  // dartVisibleFn 的注释）⇒ 真缺口读成「条件递」。
+  if (out.length === 0 && /^[A-Za-z_][A-Za-z0-9_]*$/.test(t)) {
+    const assign = dartResolveLocal(ctx, t, at);
+    if (assign) {
+      for (const p of dartCredentialShape(ctx, assign, seen, at)) out.push({ ...p, via: t + '（追赋值）' });
+    } else {
+      out.push({ via: t, unresolved: true, why: 'headers 的值是运行时值 ⇒ 静态判不了这一格' });
+    }
+  }
+  return out;
+}
+
+/**
+ * 一个读门构建器（`Map<String,String> _doorHeaders() { … }`）能递哪几把钥匙。
+ *
+ * ⚠️ **构建器可以住在别的文件**（移动端那一族：`_doorHeaders()` 定义在
+ * asr_engine.dart，调用点在别的类里）⇒ 找不到 ⇒ 「判不了」而不是「没递」，
+ * 不许装绿，也不许判红。
+ */
+/** scanDartLeg 建好的跨文件构建器索引 —— 「构建器住在别的文件」这一格
+ * 过去只能判「判不了」；有了索引才真判得住（找不到仍是「判不了」）。 */
+let DART_GLOBAL_BUILDERS = null;
+
+/**
+ * ⚠️ **词元表以外的构建器** —— 真现场 `reminder_inbox.dart:131` 的
+ * `Map<String,String> headers()`（两把钥匙都在条件里）不在表里，
+ * 只认表 ⇒ 那一发读成「没递任何头」＝**假红**。
+ * ⇒ 追**可解析的真函数**才是判据；同名多份 ⇒ 不许猜哪一份 ⇒ 「判不了」。
+ * （同名多份的名单也照实报告，不许静默跳过。）
+ */
+let DART_ALL_FNS = null;
+let DART_AMBIGUOUS_FNS = new Set();
+
+export function dartBuilderPairs(ctx, name, seen = new Set(), at = null) {
+  seen.add(name);
+  const fn = dartVisibleFn(ctx, name, at)
+    || (DART_GLOBAL_BUILDERS ? DART_GLOBAL_BUILDERS.get(name) : null)
+    || (DART_ALL_FNS ? DART_ALL_FNS.get(name) : null);
+  if (!fn) return null;
+  if (!fn.conds) fn.conds = dartConditionRanges(fn.body);
+  const conds = fn.conds;
+  const pairs = [];
+  const re = /['"](X-Admin-Token|X-Shadow-Key|X-Internal-Token|X-Admin-Key)['"]\s*:/g;
+  let m;
+  while ((m = re.exec(fn.body)) !== null) {
+    const header = m[1];
+    const kind = /admin/i.test(header) ? 'admin' : /internal/i.test(header) ? 'internal' : 'shadow';
+    // 条件块里 ⇒ 「钥匙拿不到时这一发不带这一头」
+    const insideCond = conds.some((c) => m.index >= c.start && m.index <= c.end);
+    const conditional = insideCond || dartEntryConditional(fn.body, m.index);
+    // ⚠️ 偏移量有牙：`m[0]` 含引号和冒号（`'X-Admin-Token':`），
+    // 用 `m[1].length + 2` 落在**冒号**上 ⇒ 读到的「值」是 `:` ⇒
+    // `{'X-Admin-Token': ''}` 判绿 ⇒ 假绿（与内联 map 同一族教训）。
+    // ⚠️ 值到哪儿为止 —— `{'X-Admin-Token': ''}` 的「值」后面紧跟着
+    // `};` ⇒ 只按逗号切会得到 `''};` ⇒ 空串字面量**读不出来** ⇒ 假绿。
+    const value = fn.body.slice(m.index + m[0].length + 1, m.index + m[0].length + 60)
+      .split(/[,\n;}]|\s(?=[)}])/)[0].trim();
+    const emptyish = dartEmptyishValue(value);
+    pairs.push({
+      header, kind, conditional, ok: !emptyish,
+      why: emptyish ? `${emptyish} ⇒ 门被 ct_eq 骗开`
+                   : conditional ? '挂在条件里（拿不到就不带）' : '恒挂',
+    });
+  }
+  // `h['X-Admin-Token'] = token;` 形状（构建器先建 map 再填）
+  const setRe = /\[\s*['"](X-Admin-Token|X-Shadow-Key|X-Internal-Token|X-Admin-Key)['"]\s*\]\s*=/g;
+  while ((m = setRe.exec(fn.body)) !== null) {
+    const header = m[1];
+    const kind = /admin/i.test(header) ? 'admin' : /internal/i.test(header) ? 'internal' : 'shadow';
+    const insideCond = conds.some((c) => m.index >= c.start && m.index <= c.end);
+    const conditional = insideCond || dartEntryConditional(fn.body, m.index);
+    const value = fn.body.slice(m.index + m[0].length, m.index + m[0].length + 60).split(';')[0].trim();
+    const emptyish = dartEmptyishValue(value);
+    pairs.push({
+      header, kind, conditional, ok: !emptyish,
+      why: emptyish ? `赋值的是${emptyish} ⇒ 门被 ct_eq 骗开`
+                   : conditional ? '挂在条件里（拿不到就不带）' : '恒挂',
+    });
+  }
+  // ⚠️ **构建器转手** —— `headers() => {..._auth()}`：钥匙住在另一份构建器里。
+  // 不递归 ⇒ 这一族读成「构建器没有凭据」＝假红；递归 ⇒ 要防环（seen）。
+  if (pairs.length === 0) {
+    for (const nm of fn.body.matchAll(/([A-Za-z_][A-Za-z0-9_]*)\s*\(/g)) {
+      const inner = nm[1];
+      if (inner === name || seen.has(inner)) continue;
+      const sub = dartBuilderPairs(ctx, inner, seen, at);
+      if (sub && sub.length) pairs.push(...sub.map((p) => ({ ...p, via: `${name}() → ${inner}()` })));
+    }
+  }
+  return pairs;
+}
+
+/**
+ * 「这一发能不能过这道门」 —— Dart 版，顺序就是牙（与 Rust 版同一排序）：
+ *   ① 有一把真钥匙且**恒挂** ⇒ 过；
+ *   ② 有一把**恒挂的空串** ⇒ 红 —— 先于「条件递」判；
+ *   ③ 钥匙只挂在条件里 ⇒ ⚠️「条件递」：钥匙拿不到时这一发不带凭据 ⇒ 必 401,
+ *      但「拿不拿得到」是可达性那一半的事（桌面 web 的已接受契约同族）⇒ **照实报告，不判红**；
+ *   ④ 递的头这道门不认 ⇒ 红；
+ *   ⑤ 追不到真值 ⇒ 「判不了」（不判红也不装绿）；
+ *   ⑥ 递的头不是凭据（只有 Content-Type）⇒ 红。
+ */
+export function dartAttachesPass(attaches, accepts) {
+  if (!attaches.length) return { ok: false, why: '这一跳没递任何头 ⇒ 门一上必 401' };
+  const acceptSet = new Set(accepts);
+  for (const a of attaches) {
+    if (a.kind && acceptSet.has(a.kind) && a.ok && !a.conditional) {
+      return { ok: true, why: `${a.via} 递 ${a.header}（真钥匙，且恒挂）` };
+    }
+  }
+  // ⚠️ **顺序就是牙**（第二版教训）：旧顺序把「条件递」排在空串之前 ⇒
+  // 「一把条件递的真钥匙 ＋ 一把恒挂的空串」读成 ⚠️ 条件递 ⇒
+  // 空串那一格**完全失明**（真缺陷长得像已接受契约）。
+  // 空串不是钥匙，是钥匙的**空壳**：这一发看起来带凭据，实际带 0 字节。
+  for (const a of attaches) {
+    if (a.kind && !a.ok && !a.unresolved) {
+      return { ok: false, why: `${a.via} 递 ${a.header} —— ${a.why}` };
+    }
+  }
+  for (const a of attaches) {
+    if (a.unresolved) return { ok: false, unknown: true, why: a.why };
+  }
+  for (const a of attaches) {
+    if (a.kind && acceptSet.has(a.kind) && a.conditional) {
+      return { ok: false, conditional: true, why: `${a.via} 递 ${a.header} —— 挂在条件里 ⇒ 钥匙拿不到时这一发**不带凭据**` };
+    }
+  }
+  for (const a of attaches) {
+    if (a.kind && !acceptSet.has(a.kind)) {
+      return { ok: false, why: `递的是 ${a.header}（经由 ${a.via}），这道门只认 ${[...acceptSet].join('/')} ⇒ 必 401` };
+    }
+  }
+  return { ok: false, why: '递的头不是凭据 ⇒ 必 401' };
+}
+
+/**
+ * 扫移动端 Dart 腿。
+ *
+ * ⚠️ **两遍**：`_request(method, path)` 这一族**路径住在调用点**，
+ * 凭据住在**构建器** ⇒ 只按站点判 ⇒ 「路径来自参数」那一格永远判不了。
+ * 第一遍建 helper registry（含它的凭据形状），第二遍判**调用点**的路由
+ * （与 Rust 腿的 helper 同一形状 —— 抄一次就会漂一次，所以两族共用同一判据顺序）。
+ */
+export function scanDartLeg(sources, entries) {
+  const red = [], unknown = [], conditional = [], green = [], other = [], unlisted = [], builders = [];
+  // 带 receiver 的同名方法（非 HTTP 词元表对象）不算这一族调用 ⇒ 照实自报
+  const skipped = [];
+  // 测试区「故意不带钥匙」的负控那一发 ⇒ 照实自报，不判红
+  const negative = [];
+
+  const parsed = sources.map((src) => dartCtx(src.rel, src.raw));
+
+  // ⚠️ 构建器可以住在**别的文件** —— 没有跨文件索引 ⇒ 那一格只能判「判不了」；
+  // 有索引才真判得住。
+  //
+  // ⚠️ **一份索引、一种单位** —— 旧版有两套索引（一份按词元表、一份按真现场），
+  // 两份各自报一次 ⇒ 同一个 `_doorHeaders` 出现两行，一行是**字节偏移**
+  // (`@5544`)、一行是**行号** (`@195`) ⇒ 读数自相矛盾 ⇒ 通形:**同一格量的东西
+  // 只允许一个来源、一个单位**，否则「报告」本身成了噪声。
+  DART_GLOBAL_BUILDERS = new Map();
+  const ambiguousBuilders = [];
+
+  // ⚠️ **词元表之外还有真构建器** —— 真现场 `reminder_inbox.dart:131` 的
+  // `Map<String,String> headers()`（两把钥匙都在条件里）不在表里 ⇒ 只按表判
+  // ⇒ 那一发读成「没递任何头」＝**假红**。
+  // ⇒ 索引**全部**可解析的函数：同名多份 ⇒ 不许猜 ⇒ 「判不了」＋照实报告。
+  DART_ALL_FNS = new Map();
+  DART_AMBIGUOUS_FNS = new Set();
+  const allDefs = new Map();
+  for (const p of parsed) {
+    for (const fn of p.fns) {
+      if (!allDefs.has(fn.name)) allDefs.set(fn.name, []);
+      allDefs.get(fn.name).push({ p, fn });
+    }
+  }
+  for (const [name, defs] of allDefs) {
+    if (defs.length === 1) DART_ALL_FNS.set(name, defs[0].fn);
+    else DART_AMBIGUOUS_FNS.add(name);
+  }
+
+  // 「钥匙构建器」单独报 —— 第 2 跳的牙在这里。名字来自**真现场**
+  // （出现在 `headers:` 那一格的函数名），不是来自词汇表；
+  // 一份构建器只报一次（报在它的**定义**处），不许每引用文件重复。
+  const builderNames = new Set(DART_READ_DOOR_BUILDERS);
+  for (const p of parsed) {
+    const useRe = /headers:\s*([A-Za-z_][A-Za-z0-9_]*)\s*\(/g;
+    let mm;
+    while ((mm = useRe.exec(p.code)) !== null) builderNames.add(mm[1]);
+  }
+  for (const name of builderNames) {
+    if (DART_AMBIGUOUS_FNS.has(name)) {
+      const defs = allDefs.get(name);
+      // 「多份同名」本身不是缺陷 —— 缺陷是**跨文件调用时猜哪一份**。
+      // ⇒ 量「每一处调用点所在的文件自己有没有定义」：都有 ⇒ 这一格判得住；
+      // 有文件用它而自己没有定义 ⇒ 那一处才是真盲区。
+      const using = [];
+      for (const p of parsed) {
+        if (new RegExp(`headers:\\s*${name}\\s*\\(`).test(p.code)) using.push(p);
+      }
+      ambiguousBuilders.push({
+        name,
+        where: defs.map((d) => `${d.p.rel}@${d.p.lineOf(d.fn.start)}`).join('，'),
+        safe: using.every((p) => p.fns.some((f) => f.name === name)),
+        dangling: using.filter((p) => !p.fns.some((f) => f.name === name)).map((p) => p.rel),
+      });
+      continue;
+    }
+    const defs = allDefs.get(name);
+    if (!defs || !defs.length) continue;
+    const { p, fn } = defs[0];
+    const pairs = dartBuilderPairs(p, name);
+    if (!pairs || !pairs.some((x) => x.kind)) continue;
+    builders.push({
+      rel: p.rel, line: p.lineOf(fn.start), name,
+      ok: pairs.some((x) => x.kind && x.ok && !x.conditional),
+      // ⚠️ **「条件递」不是「坏构建器」** —— 真红只有一格：钥匙**塞空串**
+      // （空串与空串 `ct_eq` 相等 ⇒ 门被骗开）或**没有凭据**。挂在条件里
+      // 只是「拿不到就不带」⇒ 照实报告，不阻断（与站点那一族的口径一致）。
+      broken: pairs.some((x) => x.kind && !x.ok),
+      allConditional: pairs.filter((x) => x.kind).every((x) => x.conditional),
+      headers: pairs.map((x) => x.header).join(', '),
+      why: pairs.map((x) => x.conditional ? `${x.header} 挂在条件里` : `${x.header} 恒挂`).join('；'),
+    });
+  }
+
+  // helper registry：URL 的路径段来自参数 ⇒ 它的「站点」是调用点
+  const helpers = new Map();
+  for (const p of parsed) {
+    for (const fn of p.fns) {
+      const pathParam = fn.params.find((nm) => /\b(path|route|endpoint|uri|url)\b/i.test(nm));
+      if (!pathParam) continue;
+      // ⚠️ **筛整份文件的站点表，不是重扫 fn.body** —— 重扫得到的偏移是 body 相对，
+      // 与 helper 的 start／end（整份文件坐标）不在同一坐标系 ⇒
+      // 「这一发在不在 helper 体内」判错 ⇒ 调用点一族被跳过 / 内部那一发重复判。
+      const sites = p.sites.filter((s) => s.start >= (fn.bodyStart ?? fn.start) && s.start <= fn.end);
+      for (const site of sites) {
+        const expr = dartUrlExpr(p, site);
+        const path = dartPathOf(dartExpandVars(p, expr, site.start));
+        // ⚠️ 路径那一格**全部**是参数 ⇒ 尺子连字面锚都没有（dartPathOf 判不了）
+        // ⇒ 这正是 helper 的形状：路由住在**调用点**的参数里。
+        // 第一版要求 `path.includes('{')` ⇒ 这一族进不了 helper 表 ⇒
+        // 四处调用点被记成「未进门型表」＝假读数。
+        if (path && !path.includes('{')) continue;
+        // 路径那一格是参数 ⇒ helper
+        // ⚠️ `site.start` 是作用域锚 —— helper 体内那一发的同名变量若与
+        // 隔壁函数的变量撞名，追赋值必须追**这一发看得见**的那一份。
+        const attaches = dartCredentialShape(p, dartHeadersText(p.code, site, p.pairs), new Set(), site.start);
+        // ⚠️ **按「文件＋名字」登记，不是按名字** —— `_request` 在移动端三本文件里
+        // 各自有定义（documents／ontology／prefrontal）⇒ 按名字登记 ⇒ 最后一份
+        // 覆盖前三份 ⇒ 另两本的**内部那一发**既不被跳过（defRel 对不上）、
+        // 调用点又配到**别人的**钥匙 ⇒ **假读数**。通形：**同名 helper 的归属
+        // 跟文件走，跟名字不走**（与「同名多份构建器」同一族）。
+        helpers.set(p.rel + '::' + fn.name, {
+          name: fn.name, defRel: p.rel, defLine: p.lineOf(fn.start),
+          start: fn.start, end: fn.end, method: site.method, attaches, pathParam,
+        });
+        break;
+      }
+    }
+  }
+
+  const push = (bucket, rec) => bucket.push(rec);
+
+  // ⚠️ **负控那一发** —— 「不带凭据」正是这一发的**目的**。真现场
+  // integration_test/account_export_test.dart:82：
+  //   final unkeyed = await http.get(Uri.parse(identityUrl));
+  //   expect(unkeyed.statusCode, anyOf(401, 403), reason: '…不带 key 必须被拒');
+  // 尺子只读请求形状、不读断言 ⇒ 把负控读成**真红**（假红比真红更贵：
+  // 连坐解除那天刚把 26 步救活，一条假红又能把它们埋回去）。
+  // 配对靠「断言里的变量名出现在这一发里」，不靠「邻近」 ⇒ 通形:**判据要读
+  // 这一发的目的，不只读它的形状**（与「判存在性 ≠ 判那一位」同族）。
+  const isNegativeControl = (p, at) => {
+    // 「测试区」按**目录形状**认，不是按 rel 的开头 —— 真表里的 rel 是
+    // `shadow-mobile/integration_test/…`（带仓名前缀）⇒ 只认开头会漏掉整族。
+    if (!/(^|\/)(integration_test|test)\//.test(p.rel)) return false;
+    const tail = p.code.slice(at, Math.min(at + 600, p.code.length));
+    const mm = tail.match(/expect\(\s*([A-Za-z_][A-Za-z0-9_]*)\.statusCode\s*,\s*(?:anyOf\(\s*40[13]\s*,\s*40[13]\s*\)|40[13])/);
+    if (!mm) return false;
+    // 这一发的**结果变量**＝往左同一句里的赋值目标；断言的主语必须是它。
+    // 没有赋值目标 ⇒ 不许猜 ⇒ 不判负控（fail-closed：留在红桶让人看见）。
+    const head = p.code.slice(Math.max(0, at - 200), at);
+    const assign = /(?:final|var)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:await\s+)?$/m.exec(head);
+    return !!assign && assign[1] === mm[1];
+  };
+
+  const classify = (bucketOk, bucketBad, p, at, rel, line, method, path, call, attaches) => {
+    const verdict = dartAttachesPass(attaches, call.accepts);
+    if (verdict.ok) push(bucketOk, { rel, line, route: method + ' ' + path, door: call.door, how: verdict.why });
+    else if (verdict.conditional) push(conditional, { rel, line, route: method + ' ' + path, door: call.door, why: verdict.why });
+    else if (verdict.unknown) push(unknown, { rel, line, route: method + ' ' + path, why: verdict.why });
+    else if (isNegativeControl(p, at)) {
+      push(negative, {
+        rel, line, route: method + ' ' + path, door: call.door,
+        why: '测试区负控：紧接一条「必须被拒」断言 ⇒「不带钥匙」正是这一发的目的',
+      });
+    } else push(bucketBad, { rel, line, route: method + ' ' + path, door: call.door, why: verdict.why });
+  };
+
+  // ── 站点 A：helper 的调用点（跨文件） ──
+  for (const helper of helpers.values()) {
+    const callRe = new RegExp('(?<![A-Za-z0-9_])' + helper.name + '\\s*\\(', 'g');
+    for (const p of parsed) {
+      let m;
+      while ((m = callRe.exec(p.code)) !== null) {
+        if (p.rel === helper.defRel && m.index >= helper.start && m.index <= helper.end) continue;
+        // 本文件**自己**有同名 helper ⇒ 这一发归它判，不许配到另一本的钥匙
+        if (p.rel !== helper.defRel && p.fnByName.has(helper.name)) continue;
+        // ⚠️ **带 receiver 的同名方法不是这一族调用** —— 真现场
+        // `Permission.microphone.request()`／`Permission.camera.request()`
+        // （permission_handler 的 API）被「helper 名字」正则命中 ⇒
+        // **四处假站点**进了分母（读成「判不了」＝分母虚高）。
+        // 只有 receiver 在 HTTP 词元表里（`_client.request(...)`）才算这一族；
+        // 其余照实自报（skipped），不许静默消失。
+        // 通形：**名字命中 ≠ 这一发是那个函数 —— 对象决定归属。**
+        let rj = m.index - 1;
+        while (rj >= 0 && /\s/.test(p.code[rj])) rj -= 1;
+        if (rj >= 0 && p.code[rj] === '.') {
+          let rk = rj - 1;
+          while (rk >= 0 && /[A-Za-z0-9_]/.test(p.code[rk])) rk -= 1;
+          const receiver = p.code.slice(rk + 1, rj);
+          if (!DART_HTTP_RECEIVERS.has(receiver)) {
+            skipped.push({ rel: p.rel, line: p.lineOf(m.index), receiver, name: helper.name });
+            continue;
+          }
+        }
+        const line = p.lineOf(m.index);
+        const open = m.index + m[0].length - 1;
+        const close = dartMatchDelim(p.code, open, p.pairs);
+        if (close < 0) continue;
+        const args = dartTopLevelArgs(p.code.slice(open + 1, close));
+        // ⚠️ 路由住在**哪一格**不能靠「第一个能折叠成路径的参数」——
+        // `request('POST', '/api/group/create', body: {'name': 'x'})` 里
+        // `'POST'` 折叠成 `/POST`、`'name'` 折叠成 `/name` ⇒
+        // **路由那一格被 method／body 喂饱**（尺子假绿，通形＝「判据被邻近参数喂饱」）。
+        const isMethodLit = (a) => /^\s*['"]?(GET|POST|PUT|DELETE|PATCH|HEAD)['"]?\s*$/i.test(a);
+        // `Uri.parse('/api/x')`／`Uri.parse('${base}/api/x')` —— 剥一层再判路径。
+        const unwrap = (a) => {
+          const mm = /^\s*Uri\.(?:parse|tryParse)\((.*)\)\s*$/.exec(a);
+          return mm ? mm[1].trim() : a;
+        };
+        // ⚠️ **「哪一格是 URL」按语义认，不是按「第一个带引号的参数」** ——
+        // ① 先展开再判形状：`_fetchJson(uri)` 里 `uri` 字面上没有引号，
+        //    地址住在**同函数那个局部变量的表达式**里 ⇒ 第一版读成「判不了」
+        //    ＝假读数（真现场 weather_client.dart 两处调用点）；
+        // ② 形状判据要挡住 body 的字面量：`{'name': 'x'}` 折叠成 `/name`
+        //    ⇒ 路由那一格被邻近参数喂饱。
+        // 通形：**形状判据要看展开后的真表达式，不看写下来的 token。**
+        const urlLike = (e) =>
+          /https?:\/\//i.test(e) ||
+          /(['"`])\/[^'"']/.test(e) ||
+          /\$\{[^}]*(?:baseurl|base|url|host|endpoint|peer|origin|addr|server)[^}]*\}\//.test(e) ||
+          /\$[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*\//.test(e);
+        const urlCands = args.filter((a) => !isMethodLit(a))
+          .map((a) => dartExpandVars(p, unwrap(a), m.index))
+          .filter(urlLike);
+        // 「先归面，再判门」 —— helper 的调用点**也要归面**：
+        // 第一版只判门 ⇒ 天气／CDN 等第三方 API 经 helper 调用点这一跳
+        // **逃进大脑分母**（真现场 weather_client.dart `_fetchJson(Uri uri)`
+        // 的调用点写死 `https://api.open-meteo.com/…`）。
+        // 通形：**分母的门是同一套，面也是同一套 —— 只补门不补面＝半只尺子。**
+        const litPath = urlCands.map(dartPathOf).find((x) => x);
+        const methodLit = args.filter(isMethodLit).map((a) => a.replace(/['"]/g, '')).find((x) => /^(GET|POST|PUT|DELETE|PATCH|HEAD)$/.test(x || ''));
+        const method = (methodLit || helper.method).toUpperCase();
+        if (!litPath) {
+          push(unknown, { rel: p.rel, line, route: method + ' (路径认不出)', why: 'helper 调用点的路径是运行时值 ⇒ 静态判不了路由' });
+          continue;
+        }
+        const faceExpr = urlCands.find((e) => dartPathOf(e) === litPath) || urlCands[0];
+        const face = dartFace(faceExpr);
+        if (face.face === 'other') {
+          push(other, { rel: p.rel, line, route: method + ' ' + litPath, why: face.why + '（经 helper 调用点这一跳）' });
+          continue;
+        }
+        const call = doorOfCall(litPath, method, entries);
+        if (call.door === 'closed') {
+          push(unlisted, { rel: p.rel, line, route: method + ' ' + litPath, why: '未进门型表 ⇒ 服务端默认关；该不该进表由 check-door-policy 判' });
+          continue;
+        }
+        if (!call.accepts || call.accepts.length === 0) {
+          push(green, { rel: p.rel, line, route: method + ' ' + litPath, door: call.door, how: '这道门不收钥匙（open）' });
+          continue;
+        }
+        classify(green, red, p, m.index, p.rel, line, method, litPath, call, helper.attaches);
+      }
+    }
+  }
+
+  // ── 站点 B：直接打大脑的一发 ──
+  let scanned = 0;
+  for (const p of parsed) {
+    for (const site of dartHttpSites(p.code, p.pairs)) {
+      // 在 helper 定义体内的这一发已经在「调用点」那一半判过 ⇒ 不重复判
+      const isHelperSite = [...helpers.values()].some((h) => h.defRel === p.rel && site.start >= h.start && site.start <= h.end);
+      if (isHelperSite) continue;
+      scanned += 1;
+      const expr = dartExpandVars(p, dartUrlExpr(p, site), site.start);
+      const face = dartFace(expr);
+      if (face.face === 'other') { push(other, { rel: p.rel, line: p.lineOf(site.start), route: site.method + ' ' + (dartPathOf(expr) || '(路径认不出)'), why: face.why }); continue; }
+      const path = dartPathOf(expr);
+      if (!path) { push(unknown, { rel: p.rel, line: p.lineOf(site.start), route: site.method + ' (路径认不出)', why: 'URL 是运行时值／认不出路径 ⇒ 静态判不了路由' }); continue; }
+      const call = doorOfCall(path, site.method, entries);
+      if (call.door === 'closed') { push(unlisted, { rel: p.rel, line: p.lineOf(site.start), route: site.method + ' ' + path, why: '未进门型表 ⇒ 服务端默认关；该不该进表由 check-door-policy 判' }); continue; }
+      if (!call.accepts || call.accepts.length === 0) { push(green, { rel: p.rel, line: p.lineOf(site.start), route: site.method + ' ' + path, door: call.door, how: '这道门不收钥匙（open）' }); continue; }
+      const attaches = dartCredentialShape(p, dartHeadersText(p.code, site, p.pairs), new Set(), site.start);
+      classify(green, red, p, site.start, p.rel, p.lineOf(site.start), site.method, path, call, attaches);
+    }
+  }
+
+  return { red, unknown, conditional, green, other, unlisted, negative, builders, ambiguousBuilders, scanned, skipped };
 }
