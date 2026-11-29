@@ -315,6 +315,9 @@ function lexStrings(text) {
 function pathOf(content) {
   let s = content.trim();
   s = s.replace(/^\$\{[^}]*\}/, '');
+  // ⚠️ 2026-11-29：裸整 URL 字面量（`fetch('http://host/api/x')`）——
+  // 剥掉 scheme+host 后那一格才是路径 ⇒ ⇒ 不剥 ⇒ ⇒ 这一形状**永远失明**。
+  s = s.replace(/^https?:\/\/[^/]+(?=\/)/, '');
   if (!s.startsWith('/')) return null;
   return s;
 }
@@ -382,6 +385,17 @@ const DART_CALLS = [
   // ⇒ ⇒ 同族：`{ name: '_getBytes', method: 'GET' }`。
   // ⇒ ⇒ 不认它 ⇒ ⇒ 那条调用点**永远漏报**（与 `_postBytes` 同一条教训）。
   { name: '_getBytes', method: 'GET' },
+  // ⚠️ 2026-11-29：裸 `_http.*` 那一族 —— 移动端端脑客户端有一串
+  // `_http.get(url, headers: _headers())` 直接发（不走 json 包装）
+  // ⇒ ⇒ 不认它们 ⇒ ⇒ 那 7 条调用点**永远漏报**。
+  // ⚠️ `_http.send(req)`（先组装整 Request 再发）这一表**认不了**：
+  // URL 住在对象里，不在调用点的参数上 ⇒ ⇒ 如实记为已知盲点（见范围注释），
+  // 不装作「抽得出」。
+  { name: '_http.get', method: 'GET' },
+  { name: '_http.post', method: 'POST' },
+  { name: '_http.put', method: 'PUT' },
+  { name: '_http.delete', method: 'DELETE' },
+  { name: '_http.patch', method: 'PATCH' },
 ];
 
 /** 取一段文本里的第一个标识符（跳过空白）。 */
@@ -538,15 +552,48 @@ function extractCallSites(file) {
   if (file.endsWith('.dart')) return extractDartCallSites(text);
   return extractTsCallSites(text);
 }
+/**
+ * ⚠️ 2026-11-29：「一张面一个 base」的包裹方法把**面前缀**写在 url 模板里
+ * （`const url = `${base}/hippocampus${endpoint}``）⇒ ⇒ 抽取器只看**参数字面量**
+ * ⇒ ⇒ 记录成 `/api/memory`（前缀蒸发）⇒ ⇒ 真发出去的是 `/hippocampus/api/memory`
+ * ⇒ ⇒ 表里的登记与真请求**对不上**，而闸看不见（与「送到≠生效」同族）。
+ * ⇒ ⇒ 找到包裹体的前缀，把 `this.request(...)` 的登记路径补回；包裹体里的
+ * `fetch` 本身不是独立调用点（它是 `this.request` 的实现）⇒ ⇒ 跳过，不造伪调用点。
+ * 已知盲点（如实记）：一文件里多个不同前缀的包裹，只认**第一个**匹配。
+ */
+function findRequestWrapper(text) {
+  const mask = scanSource(text).mask;
+  const defRe = /(?:private\s+)?async\s+request\w*\s*<[^>]*>\([^)]*\)[^{]*\{/g;
+  let m2;
+  while ((m2 = defRe.exec(text)) !== null) {
+    const open = m2.index + m2[0].length - 1;
+    // 包裹体按**花括号深度**切（matchParen 只配圆括号，不能借用它找函数体）
+    let depth = 0, close = -1;
+    for (let i = open; i < text.length; i++) {
+      if (mask[i]) continue;
+      if (text[i] === '{') depth++;
+      else if (text[i] === '}') { depth--; if (depth === 0) { close = i; break; } }
+    }
+    if (close < 0) continue;
+    const body = text.slice(open, close);
+    const pre = /`\$\{[^{}]*\}(\/[A-Za-z0-9_\/-]+)\$\{[A-Za-z_$][\w$]*\}`/.exec(body);
+    if (pre) return { start: m2.index, end: close, prefix: pre[1] };
+  }
+  return null;
+}
+
 function extractTsCallSites(text) {
   const scanned = scanSource(text);
   const literals = scanned.literals;
   const mask = scanned.mask;
   const sites = [];
+  const wrapper = findRequestWrapper(text);
   const callRe = /(this\.request|fetch)/g;
   let m;
   while ((m = callRe.exec(text)) !== null) {
     if (mask[m.index]) continue;
+    // 包裹体内的 fetch 是 `this.request` 的**实现**，不是独立调用点
+    if (wrapper && m.index > wrapper.start && m.index < wrapper.end) continue;
     let i = m.index + m[0].length;
     while (i < text.length && /\s/.test(text[i])) i++;
     // ⚠️ 泛型参数可能**嵌套**（this.request<ApiEnvelope<SessionResponse[]>>(…)）
@@ -573,8 +620,11 @@ function extractTsCallSites(text) {
       if (ident) lit = findAssign(text, ident[1], m.index, literals);
     }
     if (!lit) continue;
-    const p = pathOf(lit.content);
+    let p = pathOf(lit.content);
     if (!p) continue;
+    // 包裹方法把面前缀写在 url 模板里 ⇒ ⇒ 登记路径必须补回前缀，
+    // 否则表里的 `/api/memory` 与真发出去的 `/hippocampus/api/memory` 对不上。
+    if (wrapper && m[0] === 'this.request' && !p.startsWith(wrapper.prefix)) p = wrapper.prefix + p;
     const method = (/method:\s*'([A-Za-z]+)'/.exec(span) || [])[1] || 'GET';
     sites.push({ method: method.toUpperCase(), path: normalizeClientPath(p) });
   }
@@ -638,11 +688,15 @@ function parseMap(text) {
 // discoveryClient / hippocampusClient / openaiClient / ModelsPage /
 // certificateStore / resonanceStore 等）⇒ ⇒ 桌面端此刻有 200+ 文件在飞
 // ⇒ ⇒ 现在给它们登记 = **给在飞改动埋雷**（对方一改 ⇒ 表立刻过期 ⇒ 闸红）
-// ⇒ ⇒ **待桌面端那批改动落地后再扩扫** ⇒ ⇒ 这里**如实标注**，不装作「全绿」。
+// ⇒ ⇒ 2026-11-29：这一格**收账** —— 桌面端发现范围扩到 `shadow-desktop/src`
+// （测试文件仍由 isTestClientFile 排除），新看见的 46 条调用点**逐条登记**
+// ⇒ ⇒ 实测 53 条新调用点（桌面 46 ＋ 移动端裸 `_http.*` 7）⇒ 闸真跑 EXIT=0。
 //
-// ⚠️ 另：抽取器只认**几种调用形态**（Dart：_request 家族 + request /
-// requestList）⇒ ⇒ 直接用 http.get / http.post 发的**仍会漏**。
-const CLIENT_ROOTS = ['shadow-mobile/lib'];
+// ⚠️ 另：抽取器只认**字面量路径出现在参数或 url 赋值里**的形态
+// （Dart：_request 家族 + request/requestList + 裸 `_http.*`；TS：`this.request` / `fetch`）
+// ⇒ ⇒ `_http.send(req)`（整 Request 先组装好）与 `this.requestJson(...)`（callRe 只认
+// `this.request` 后紧跟 `(`）仍**看不见** ⇒ ⇒ 如实记为已知盲点，不装绿。
+const CLIENT_ROOTS = ['shadow-mobile/lib', 'shadow-desktop/src'];
 
 /** 测试文件不算客户端（它们的 fetch 是断言，不是产品发出去的请求）。 */
 function isTestClientFile(rel) {
@@ -830,12 +884,74 @@ function selfTest() {
   check('Dart：${…} 里的引号不吞尾巴', joinSites.some((s) => s.method === 'GET' && s.path === '/hippocampus/api/ontology/{param}/triples{param}'));
   check('Dart：拼接不凭空造出第三个调用点', joinSites.length === 3);
 
+  // ⚠️ 2026-11-29：钉住「包裹方法把**面前缀**写在 url 模板里」——
+  // 桌面端 hippocampusClient / documentsClient / ontologyClient 的调用点只递
+  // `/api/memory`，前缀住在包裹体的 `${base}/hippocampus${endpoint}` ⇒ ⇒
+  // 抽取器不补前缀 ⇒ ⇒ 登记路径**前缀蒸发**，真发出去的路径与表对不上，
+  // 而闸「全绿」（尺子量的是它见过的形状，不是真发出去的形状 —— 与「送到≠生效」同族）。
+  const wrapSnippet = [
+    'class C {',
+    '  private async request<T>(',
+    '    endpoint: string,',
+    '    init: { method?: string } = {},',
+    '  ): Promise<T> {',
+    '    const url = ' + BT + D + '{this.getBaseUrl()}/hippocampus' + D + '{endpoint}' + BT + ';',
+    '    return fetch(url, { method: init.method ?? ' + "'GET'" + ' });',
+    '  }',
+    '  async a() { return this.request(' + BT + D + '{tenant}/api/memory' + BT + ', { method: ' + "'POST'" + ' }); }',
+    "  async b() { return this.request('/api/memory/" + D + '{id}' + "', {}); }",
+    "  async c() { return this.request('/hippocampus/api/documents', {}); }",
+    '}',
+  ].join(String.fromCharCode(10));
+  const wrapSites = extractTsCallSites(wrapSnippet);
+  check('TS 包裹：调用点路径补回前缀', wrapSites.some((s) => s.method === 'POST' && s.path === '/hippocampus/api/memory'));
+  check('TS 包裹：带插值的调用点也补前缀', wrapSites.some((s) => s.method === 'GET' && s.path === '/hippocampus/api/memory/{param}'));
+  check('TS 包裹：已带前缀的调用点不重复加前缀', wrapSites.some((s) => s.method === 'GET' && s.path === '/hippocampus/api/documents'));
+  check('TS 包裹：包裹体里的 fetch 不造伪调用点', !wrapSites.some((s) => s.path === '/hippocampus/{param}'));
+  check('TS 包裹：不凭空造调用点（恰好三条）', wrapSites.length === 3);
+
+  // ⚠️ 2026-11-29：钉住「裸 `_http.*` 也抽得出」——移动端端脑客户端直接
+  // `_http.get(url, headers: …)` 发（不走 json 包装）；`_http.send(req)`
+  // （整 Request 先组装好）认不了 ⇒ ⇒ 钉住「不凭空造」。
+  const rawDartSnippet = [
+    'class C {',
+    '  Future<void> a() async {',
+    "    final r = await _http.get('/api/flows', headers: _headers());",
+    "    await _http.post('/v1/models/pull', body: {});",
+    "    await _http.delete('/models/providers/$id', headers: _headers());",
+    "    await _http.send(Request(url: 'http://x/whatever'));",
+    '  }',
+    '}',
+  ].join(String.fromCharCode(10));
+  const rawSites = extractDartCallSites(rawDartSnippet);
+  check('Dart：裸 _http.get/_http.post/_http.delete 抽得出', rawSites.length === 3);
+  check('Dart：裸 _http 的方法认得', rawSites.some((s) => s.method === 'GET' && s.path === '/api/flows') && rawSites.some((s) => s.method === 'POST' && s.path === '/v1/models/pull'));
+  check('Dart：裸 _http 的 $id 插值归一化', rawSites.some((s) => s.method === 'DELETE' && s.path === '/models/providers/{param}'));
+  check('Dart：_http.send 认不了 ⇒ 不凭空造调用点', !rawSites.some((s) => s.path === '/whatever' || s.path.indexOf('whatever') >= 0));
+
+  // ⚠️ 2026-11-29：钉住「裸整 URL 字面量」那一格 —— pathOf 曾只认
+  // `${...}` 开头或 `/` 开头 ⇒ ⇒ `fetch('http://host/api/x')` 这种**整 URL**
+  // 字面量失明 ⇒ ⇒ 剥 scheme+host 的那一格要有牙（反向验证探针逮到的形状）。
+  const bareUrlSnippet = [
+    'class C {',
+    "  async a() { return (await fetch('http://127.0.0.1:60080/api/xyz', { method: 'PUT' })).json(); }",
+    "  async b() { return fetch('http://127.0.0.1:60080'); }",
+    '}',
+  ].join(String.fromCharCode(10));
+  const bareSites = extractTsCallSites(bareUrlSnippet);
+  check('TS 裸整 URL：路径抽得出（不失明）', bareSites.some((s) => s.method === 'PUT' && s.path === '/api/xyz'));
+  check('TS 裸整 URL：没有路径 ⇒ 不凭空造调用点', !bareSites.some((s) => s.path === '/' || s.path === ''));
+
   // ⚠️ 2026-11-02：钉住「客户端文件是**自己发现**的」——
   // 原来闸只扫表里登记过的文件 ⇒ ⇒ 新写的客户端文件**永远漏报**。
   const discovered = discoverClientFiles();
   const groupService = 'shadow-mobile/lib/services/group_service.dart';
   check('客户端文件能被自己发现（不止表里登记的那些）', discovered.length > 2);
   check('移动端 group_service 也在被发现的范围里', discovered.indexOf(groupService) >= 0);
+  // ⚠️ 2026-11-29：发现范围扩到桌面端 ⇒ ⇒ 钉住「桌面端客户端真在范围内」
+  // （2026-11-02 记的 ≈35 条桌面漏报正是这一格欠账）。
+  check('桌面端客户端也在被发现的范围里', discovered.indexOf('shadow-desktop/src/lib/hippocampusClient.ts') >= 0);
+  check('桌面端测试文件不算客户端', !discovered.some((f) => f.startsWith('shadow-desktop/src/') && (f.includes('/__tests__/') || f.includes('.test.'))));
   const groupSites = extractCallSites(join(REPO, groupService));
   check('group_service 的调用点抽得出（否则闸看不见它们）', groupSites.length > 0);
 
