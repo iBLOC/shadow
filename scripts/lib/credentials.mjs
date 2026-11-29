@@ -1,5 +1,12 @@
+import { stripComments, matchBrace, matchDelim, skipString, skipCharOrLifetime, makeLineIndex } from './strip-comments.mjs';
+
 /**
  * 客户端凭据判定 —— **共享判据**（providers 闸与 A/B 面闸用同一份 ⇒ 免得两个闸各说各话）。
+ *
+ * ⚠️ 这份判据**不只认 JS 形状**：桌面端打大脑面有**三族客户端** ——
+ * TS（浏览器/Tauri 前端）、Dart（移动端）、**Rust（Tauri 宿主腿）**。
+ * Rust 那一族住在 `scripts/lib/credentials.mjs` 下半部分的
+ * 「Rust 宿主腿」段 ⇒ ⇒ 同一个真源、同一份判据 ⇒ ⇒ **抄一次就会漂一次**。
  *
  * ## 这份判据解决的是什么坑
  *
@@ -260,4 +267,540 @@ export function canPassDoor(code, callText, accepts) {
     tried.push(kind + '：' + r.how);
   }
   return { ok: false, how: '没有这道门认的凭据 —— ' + tried.join('；') };
+}
+
+/* ==================================================================== *
+ * 第三族客户端：Rust 宿主腿（Tauri）
+ * ==================================================================== *
+ *
+ * ⚠️⚠️ **「分母缺一族」这个病**（本段存在的理由）：
+ * 打大脑面 `x-admin-token` / `x-shadow-key` 那几张门，客户端有**三族**：
+ *   ① TS（桌面前端）② Dart（移动端）③ **Rust（`shadow-desktop/src-tauri/src`）**。
+ * Rust 那一腿**比 TS 更靠近门** —— 它是真进程里 `reqwest` 发的那一发 ——
+ * 而凭据闸的分母只数①② ⇒ ⇒ **19 处生产请求在尺子的视野之外**。
+ * 「闸绿」≠「这一族被量过」（与「在册 ≠ 可达」「送到 ≠ 生效」同一族）。
+ *
+ * ## Rust 那一族的「每一跳」是**三跳**，不是一跳
+ *
+ *   1. 请求链上挂了构建器 —— `.headers(brain_headers())`
+ *   2. 构建器**真插**那个头 —— `headers.insert(HeaderName::from_static("x-admin-token"), v)`
+ *      （⚠️ 只在字符串里提到头名、没有 insert ⇒ 尺子钝）
+ *   3. 值来自**真源** —— `crate::admin_token::admin_token()`
+ *      （⚠️ 只读 env 或写死字面量 ⇒ 「有钥匙」是假话；
+ *      ⇒ 写死字面量正是 auth-backdoors 那一族要拦的形状）
+ *
+ * ⚠️ 钥匙住在 **helper 定义**里（`brain_get`/`brain_post`/…），调用点只递
+ * base+path ⇒ ⇒ 判据必须在**helper 定义**处取 attach，再把结论**摊到每个调用点**。
+ * （若按调用点所在函数体裸搜 `.headers(` ⇒ 调用点没有它 ⇒ ⇒ **假红**。）
+ */
+
+/** Rust 里认得的凭据头名 ⇒ kind。 */
+export const RUST_HEADER_KINDS = {
+  'x-admin-token': 'admin',
+  'x-shadow-key': 'shadow',
+  'x-internal-token': 'internal',
+};
+
+/**
+ * 「真源」那一格：admin token 的**唯一**来源（进程内 OnceLock）。
+ * ⚠️ 只读 env / 写死字面量 ⇒ 不算真源 ⇒ 判红（钥匙来路不明 = 后门形状）。
+ */
+export const RUST_ADMIN_TRUTH_SOURCE =
+  /\badmin_token\s*\(\s*\)|\bget_admin_token\s*\(\s*\)|\bdesktop_admin_token\s*\(\s*\)/;
+
+/** `#[cfg(test)]`／`#[cfg(...test...)]` 的**区间**（行号不变 ⇒ 只判生产区）。 */
+export function rustTestRanges(code) {
+  const out = [];
+  const re = /#\[\s*cfg\s*\(([^)]*)\)\s*\]/g;
+  let m;
+  while ((m = re.exec(code)) !== null) {
+    if (!/\btest\b/.test(m[1])) continue;
+    const open = code.indexOf('{', m.index + m[0].length);
+    if (open < 0 || open > m.index + m[0].length + 200) continue;
+    const close = matchBrace(code, open);
+    if (close < 0) continue;
+    out.push([m.index, close]);
+    re.lastIndex = close + 1;
+  }
+  return out;
+}
+
+/** fn 定义（`pub`／`pub(crate)`／`async` 都认）＋ 参数表 + 函数体。 */
+export function rustFnRanges(code) {
+  const out = [];
+  const re = /\bfn\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/g;
+  let m;
+  while ((m = re.exec(code)) !== null) {
+    const open = m.index + m[0].length - 1;
+    const close = matchDelim(code, open);
+    if (close < 0) continue;
+    const brace = code.indexOf('{', close + 1);
+    if (brace < 0 || brace > close + 400) continue;
+    const end = matchBrace(code, brace);
+    if (end < 0) continue;
+    const params = splitTopLevelRust(code.slice(open + 1, close)).map((p, i) => {
+      const id = /^([A-Za-z_][A-Za-z0-9_]*)/.exec(p.trim());
+      return { name: id ? id[1] : null, index: i };
+    });
+    out.push({ name: m[1], start: m.index, end, body: code.slice(brace + 1, end), params });
+    re.lastIndex = end;
+  }
+  return out;
+}
+
+/** 按顶层逗号切（括号配平、字符串/char-lifetime 跳过）。 */
+export function splitTopLevelRust(text) {
+  const out = [];
+  let depth = 0, start = 0, i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '"') { i = skipString(text, i); continue; }
+    if (ch === "'") { i = skipCharOrLifetime(text, i); continue; }
+    if (ch === '(' || ch === '[' || ch === '{') { depth++; i++; continue; }
+    if (ch === ')' || ch === ']' || ch === '}') { if (depth > 0) depth--; i++; continue; }
+    if (ch === ',' && depth === 0) { out.push(text.slice(start, i)); start = i + 1; i++; continue; }
+    i++;
+  }
+  out.push(text.slice(start));
+  return out;
+}
+
+/** `open` 那个 `(` 的第 nth（0 基）个顶层参数文本。 */
+export function rustArgAt(code, open, nth) {
+  return splitTopLevelRust(firstArgOfRust(code, open))[nth] ?? null;
+}
+
+function firstArgOfRust(code, open) {
+  let depth = 0, i = open + 1;
+  while (i < code.length) {
+    const ch = code[i];
+    if (ch === '"') { i = skipString(code, i); continue; }
+    if (ch === "'") { i = skipCharOrLifetime(code, i); continue; }
+    if (ch === '(' || ch === '{' || ch === '[') { depth++; i++; continue; }
+    if (ch === ')' || ch === '}' || ch === ']') {
+      if (depth === 0) return code.slice(open + 1, i);
+      depth--; i++; continue;
+    }
+    i++;
+  }
+  return code.slice(open + 1);
+}
+
+/**
+ * 请求链：`<客户端>.get(...)... .send()`。
+ * ⚠️ 只认**客户端 receiver**（`client`／`reqwest`／`.new()`）⇒ ⇒
+ * `map.get(key)` 这种同名方法不会被当成一发请求（否则尺子会数字典读取）。
+ */
+export function rustRequestChain(body) {
+  const re = /\.([a-z]+)\s*\(/g;
+  let m;
+  while ((m = re.exec(body)) !== null) {
+    const method = m[1].toUpperCase();
+    if (!['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD'].includes(method)) continue;
+    const receiver = body.slice(Math.max(0, m.index - 60), m.index);
+    if (!/(client|reqwest|\.new\(\))/i.test(receiver)) continue;
+    const open = m.index + m[0].length - 1;
+    const url = firstArgOfRust(body, open);
+    if (!url.trim()) continue;
+    const send = body.indexOf('.send(', open);
+    if (send < 0) continue;
+    return { method, url, urlPos: m.index, sendPos: send };
+  }
+  return null;
+}
+
+/**
+ * 这一跳**真递**了哪几把钥匙 —— 两个形状都要认：
+ *   A. `.headers(<ident>)` / `.headers(<ident>())` ⇒ 查构建器 registry
+ *   B. `.header("x-admin-token", value)` ⇒ 就地递
+ *
+ * ⚠️⚠️ 旧版只认裸标识符（`\.headers\(\s*([A-Za-z_]\w*)\s*\)`）⇒ ⇒
+ * `.headers(brain_headers())`（**带括号**的真形状）**扫不到** ⇒ ⇒ 假红。
+ * ⚠️ 钥匙必须在 `.send()` **之前**递。
+ */
+export function rustChainAttaches(body, builders, sendPos) {
+  const out = [];
+  const re = /\.headers\(\s*([A-Za-z_][A-Za-z0-9_]*)(?:\s*\(\s*\))?\s*\)|\.header\(\s*("[^"]+)"\s*,/g;
+  let m;
+  while ((m = re.exec(body)) !== null) {
+    if (m.index > sendPos) continue;
+    if (m[1]) {
+      const ident = m[1];
+      const builder = builders.get(ident);
+      if (builder) {
+        for (const t of builder.pairs) out.push({ ...t, via: ident, pos: m.index });
+      } else {
+        out.push({
+          kind: null,
+          via: ident,
+          ok: false,
+          unresolved: true,
+          why: `.headers(${ident}) —— ${ident} 不是认得的钥匙构建器 ⇒ 判不了`,
+          pos: m.index,
+        });
+      }
+    } else {
+      // ⚠️ 捕获组带引号（`"x-admin-token"`）⇒ 不剥引号 ⇒ 查不到 kind ⇒ ⇒
+      // **真递钥匙的 inline 形状被判成「不是凭据头」**（假红比假绿更坑：
+      // 会让人去改已经改对的代码）。
+      const header = m[2].replace(/"/g, '');
+      const name = header.toLowerCase();
+      const kind = RUST_HEADER_KINDS[name] ?? null;
+      const open = m.index + m[0].length - 1;
+      const value = (rustArgAt(body, open, 1) || '').trim();
+      if (!kind) {
+        out.push({ kind: null, via: 'inline:' + header, ok: false, unknownHeader: true,
+          why: `递的头 ${header} 不是凭据头`, pos: m.index });
+        continue;
+      }
+      out.push({ kind, via: 'inline:' + m[2], ...rustValueTruth(kind, value, body), pos: m.index });
+    }
+  }
+  return out;
+}
+
+/**
+ * 一个头值**到底是不是一把真钥匙**（第 2、3 跳）：
+ *   - 写死字面量 ⇒ 假（后门形状）；
+ *   - admin 那一把必须来自真源 `admin_token()`（env 单独读 ⇒ 不算）。
+ */
+export function rustValueTruth(kind, value, body) {
+  const literal = /^\s*"[^"]*"\s*$/.test(value) || /from_static\s*\(\s*"[^"]*"\s*\)/.test(value);
+  if (literal) return { ok: false, why: '值是写死的字面量 ⇒ 不是真钥匙' };
+  if (kind === 'admin' && !RUST_ADMIN_TRUTH_SOURCE.test(body)) {
+    return { ok: false, why: '值没有来自真源 admin_token()（只读 env／来源不明）' };
+  }
+  return { ok: true, why: '来自真源（' + (value || '').slice(0, 40) + '）' };
+}
+
+/**
+ * 「钥匙构建器」registry：一个 fn 若**真插**某个凭据头 ⇒ 它是构建器。
+ *
+ * ⚠️⚠️ 判据落在 **insert/append/header 调用**上，不是「字符串里出现头名」：
+ * 只把 `"x-admin-token"` 写在注释或字符串里而不 insert ⇒ ⇒ 尺子**不能**把它当成
+ * 「递了钥匙」（否则「构建器存在」这一格是**假绿**）。
+ */
+export function rustHeaderBuilders(code) {
+  const map = new Map();
+  for (const fn of rustFnRanges(code)) {
+    const pairs = [];
+    const re = /\.(insert|append|header)\s*\(/g;
+    let m;
+    while ((m = re.exec(fn.body)) !== null) {
+      const open = m.index + m[0].length - 1;
+      const nameArg = (rustArgAt(fn.body, open, 0) || '').trim();
+      const lit = /"([^"]+)"/.exec(nameArg);
+      const name = lit ? lit[1].toLowerCase() : null;
+      if (!name) continue;
+      const kind = RUST_HEADER_KINDS[name] ?? null;
+      const value = kind ? (rustArgAt(fn.body, open, 1) || '').trim() : '';
+      pairs.push({
+        header: name,
+        kind,
+        via: fn.name,
+        ...(kind ? rustValueTruth(kind, value, fn.body) : { ok: false, why: `递的头 ${name} 不是凭据头` }),
+        pos: m.index,
+      });
+    }
+    if (pairs.length) map.set(fn.name, { name: fn.name, body: fn.body, start: fn.start, pairs });
+  }
+  return map;
+}
+
+/** URL 表达式里的**路径部分**（`format!("{}{}", base, "/models/providers")` ⇒ `/models/providers`）。 */
+export function rustUrlPathOf(urlExpr) {
+  const t = (urlExpr || '').trim();
+  const fmt = /^\s*&?\s*format!\s*\((.*)\)\s*$/s.exec(t);
+  if (fmt) {
+    const args = splitTopLevelRust(fmt[1]);
+    const joined = args.map((a) => {
+      const lit = /^\s*(&\s*)?"([^"]*)"$/.exec((a || '').trim());
+      // ⚠️ **组 2 才是头名／路径** —— 组 1 是那个可选的 `&`。
+      // 取 lit[1] ⇒ 每个字面量都拼成空串 ⇒ ⇒ 整份 URL 变成 "" ⇒ ⇒
+      // **这张尺子永远认不出路径** ⇒ ⇒ inline 站点全被归成「另一张路由」
+      // ⇒ ⇒ 分母静默缩水（真缺陷能长期存活的原因，与「只认裸标识符的
+      // `.headers(`」同族）。
+      return lit ? lit[2] : '{}';
+    }).join('');
+    const m = /^[a-z][a-z0-9+.-]*:\/\/[^/]*(\/.*)?$/i.exec(joined);
+    if (m) return (m[1] || '/').replace(/\{\}+/g, '{}');
+    // ⚠️ **没有 scheme 的真形状**：`format!("{}{}", base, "/models/providers")`
+    // ⇒ 拼完是 `{}{}{}/models/providers` —— 占位符就是 base。
+    // 不剥这一截 ⇒ ⇒ 路径**认不出** ⇒ ⇒ 这一发被归成「另一张路由」
+    // ⇒ ⇒ 分母缩水（与「只认裸标识符的 `.headers(`」同一族：
+    // **尺子只认一种写法，另一写法就失明**）。
+    const slash = joined.indexOf('/');
+    if (slash >= 0) return joined.slice(slash).replace(/\{\}+/g, '{}');
+    return null;
+  }
+  const lit = /^\s*&?\s*"([^"]*)"$/.exec(t);
+  if (lit) {
+    const m = /^[a-z][a-z0-9+.-]*:\/\/[^/]+(\/.*)?$/i.exec(lit[1]);
+    return m ? (m[1] || '/') : (lit[1].startsWith('/') ? lit[1] : null);
+  }
+  return null;
+}
+
+/** 把 `format!("/models/providers/{}", id)` 归一成可匹配的路径模式。 */
+export function rustPathPattern(argText) {
+  const t = (argText || '').trim();
+  const fmt = /^\s*&?\s*format!\s*\(\s*"([^"]*)"/.exec(t);
+  if (fmt) return fmt[1].replace(/\{[^}]*\}/g, '{}');
+  const lit = /^\s*&?\s*"([^"]*)"$/.exec(t);
+  if (lit) return lit[1];
+  return null;
+}
+
+/**
+ * base 归因：这一发打的是**哪张面**？
+ * ⚠️ 与 TS 闸的 NEURON／UNKNOWN 口径同形 —— **别的面不判**，
+ * 「判不了」要**说出来**（不许静默丢掉）。
+ */
+export function rustBaseFace(expr) {
+  const t = (expr || '').trim();
+  if (!t) return { face: 'unknown', why: 'base 是空的' };
+  if (/\bbrain_base\s*\(\s*\)/.test(t) || /DEFAULT_ADDR/.test(t)) return { face: 'brain' };
+  if (/neuron|prefrontal|opencode/i.test(t)) return { face: 'other', why: '别的面：' + t.slice(0, 30) };
+  const lit = /^\s*&?\s*"([^"]*)"$/.exec(t);
+  if (lit) return { face: 'other', why: '写死地址：' + lit[1] };
+  const fmt = /^\s*&?\s*format!\s*\(\s*"([^"]*)"/.exec(t);
+  if (fmt) return { face: 'other', why: '别的进程／运行时 base：' + fmt[1] };
+  return { face: 'unknown', why: 'base 来源认不出来：' + t.slice(0, 40) };
+}
+
+/**
+ * helper 的 URL 形状：`brain_get(base, path)` ⇒ base 来自参数 0、path 来自参数 1。
+ * 认不出 ⇒ null ⇒ 调用点**判不了**（照实报告）。
+ */
+export function rustHelperShape(fn, chain) {
+  const url = (chain.url || '').trim();
+  const names = fn.params.map((p) => p.name);
+  const baseIdx = names.findIndex((n) => /^(base|addr|host)$/.test(n || ''));
+  const pathIdx = names.findIndex((n) => /^(path|route|endpoint)$/.test(n || ''));
+  if (baseIdx >= 0 && pathIdx >= 0) return { baseIdx, pathIdx, staticPath: null };
+  if (baseIdx >= 0 && rustPathPattern(url)) return { baseIdx, pathIdx: -1, staticPath: rustPathPattern(url) };
+  return null;
+}
+
+/** 路由匹配（段数相等；`{}` 段通配）。与 TS 闸同一口径。 */
+export function rustRouteMatch(entries, method, pattern) {
+  if (!pattern) return null;
+  for (const e of entries) {
+    if (e.method !== method) continue;
+    const sp = e.path.split('/').filter(Boolean);
+    const cp = pattern.split('/').filter(Boolean);
+    if (sp.length !== cp.length) continue;
+    let ok = true;
+    for (let i = 0; i < sp.length; i++) {
+      const sw = sp[i].startsWith('{'), cw = cp[i].startsWith('{');
+      if (sw || cw) continue;
+      if (sp[i] !== cp[i]) { ok = false; break; }
+    }
+    if (ok) return e;
+  }
+  return null;
+}
+
+/**
+ * URL 表达式若是**本地绑定**（`let url = format!("http://{}/x", DEFAULT_ADDR);
+ * client.get(&url)` ⇒ 链上的 `&url`），解析回真表达式。
+ *
+ * ⚠️ 不解析 ⇒ 「URL 是运行时值」这一格**永远判不了** ⇒ ⇒ 尺子钝。
+ * ⚠️ 参数名不解析（它的真值在**调用点**那一层，另一条路径已经处理）。
+ */
+export function rustResolveLocal(body, urlText, params) {
+  const t = (urlText || '').trim().replace(/^&/, '').trim();
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(t)) return urlText;
+  if ((params || []).some((p) => p.name === t)) return urlText;
+  const re = new RegExp('\\b(?:let\\s+)?(?:mut\\s+)?' + t + '\\s*=\\s*');
+  const m = re.exec(body);
+  if (!m) return urlText;
+  // ⚠️ 真形状常常**跨行**：
+  //   let url = format!(
+  //       "http://{}/shadow/v1/identity",
+  //       crate::telencephalon_http::DEFAULT_ADDR
+  //   );
+  // ⇒ ⇒ 按「第一个换行」截断 ⇒ 只拿到 `format!(` ⇒ ⇒ 这一发变成「判不了」
+  // ⇒ ⇒ 尺子钝（与「按第一个逗号截断 headers」同一族教训）。
+  let i = m.index + m[0].length, depth = 0;
+  while (i < body.length) {
+    const ch = body[i];
+    if (ch === '"') { i = skipString(body, i); continue; }
+    if (ch === "'") { i = skipCharOrLifetime(body, i); continue; }
+    if (ch === '(' || ch === '[' || ch === '{') { depth++; i++; continue; }
+    if (ch === ')' || ch === ']' || ch === '}') { if (depth > 0) depth--; i++; continue; }
+    if (ch === ';' && depth === 0) return body.slice(m.index + m[0].length, i);
+    i++;
+  }
+  return body.slice(m.index + m[0].length);
+}
+
+/**
+ * 扫 Rust 宿主腿（`src-tauri/src`）。
+ * @param {Array<{rel:string, raw:string}>} sources 已读好的文件
+ * @param {Array<{method:string,path:string,accepts:string[]}>} entries 服务端门表
+ *
+ * ⚠️⚠️ **两遍**：helper 与构建器是**跨文件**的（`brain_get` 住在
+ * provider_manager.rs，调用点在 external_tools.rs）⇒ ⇒ 第一遍建**全局** registry，
+ * 第二遍才判站点。只按文件内 registry 判 ⇒ ⇒ 跨文件调用点**不进分母**
+ * ⇒ ⇒ 「分母缺一族」变成「分母缺一文件」——同一个病，换了一层皮。
+ */
+export function scanRustHost(sources, entries) {
+  const red = [], unknown = [], green = [], test = [], other = [], builders = [];
+
+  const parsed = sources.map((src) => {
+    const code = stripComments(src.raw, { nested: true, rust: true });
+    return {
+      rel: src.rel, code,
+      lineOf: makeLineIndex(code),
+      ranges: rustTestRanges(code),
+      fns: rustFnRanges(code),
+      builders: rustHeaderBuilders(code),
+    };
+  });
+
+  const globalBuilders = new Map();
+  for (const p of parsed) for (const [k, v] of p.builders) if (!globalBuilders.has(k)) globalBuilders.set(k, v);
+
+  // 「钥匙构建器」单独报 —— 第 2/3 跳的牙在这里。
+  for (const p of parsed) {
+    for (const b of p.builders.values()) {
+      if (!b.pairs.some((x) => x.kind)) continue;
+      builders.push({
+        rel: p.rel, line: p.lineOf(b.start), name: b.name,
+        ok: b.pairs.some((x) => x.kind && x.ok),
+        headers: b.pairs.map((x) => x.header).join(', '),
+        why: b.pairs.map((x) => x.why).join('；'),
+      });
+    }
+  }
+
+  // helper registry（全局）：URL 由参数拼出来的 fn ⇒ 它的「站点」是**调用点**。
+  const helpers = new Map();
+  for (const p of parsed) {
+    const visible = new Map([...globalBuilders, ...p.builders]);
+    for (const fn of p.fns) {
+      const chain = rustRequestChain(fn.body);
+      if (!chain) continue;
+      const shape = rustHelperShape(fn, chain);
+      if (!shape) continue;
+      helpers.set(fn.name, {
+        fn, chain, shape,
+        attaches: rustChainAttaches(fn.body, visible, chain.sendPos),
+        defRel: p.rel, defLine: p.lineOf(fn.start),
+      });
+    }
+  }
+
+  const pushSite = (rec, attaches) => {
+    const verdict = rustAttachesPass(attaches, rec.accepts);
+    if (verdict.ok) green.push(rec);
+    else if (verdict.unknown) unknown.push({ ...rec, why: verdict.why });
+    else red.push({ ...rec, why: verdict.why });
+  };
+
+  // ── 站点 A：helper 的调用点（跨文件） ──
+  for (const helper of helpers.values()) {
+    const callRe = new RegExp('(?<![A-Za-z0-9_])' + helper.fn.name + '\\s*\\(', 'g');
+    for (const p of parsed) {
+      let m;
+      while ((m = callRe.exec(p.code)) !== null) {
+        if (p.rel === helper.defRel && m.index >= helper.fn.start && m.index <= helper.fn.end) continue;
+        const open = m.index + m[0].length - 1;
+        const line = p.lineOf(m.index);
+        const baseArg = rustArgAt(p.code, open, helper.shape.baseIdx);
+        const pathArg = helper.shape.pathIdx >= 0
+          ? rustArgAt(p.code, open, helper.shape.pathIdx)
+          : helper.shape.staticPath;
+        const pattern = rustPathPattern(pathArg);
+        const attachText = helper.attaches.map((a) => a.via).join(',') || '无';
+        if (p.ranges.some(([a, b]) => m.index >= a && m.index <= b)) {
+          // ⚠️ 测试区里的调用点**不在分母**（它们打的是假端脑），
+          // 但照实记录 —— 「分母 17」这个数要有出处。
+          test.push({ rel: p.rel, line, route: helper.chain.method + ' ' + (pattern || '(路径认不出)'), via: attachText, why: '测试区（假端脑）⇒ 不在分母' });
+          continue;
+        }
+        const route = rustRouteMatch(entries, helper.chain.method, pattern);
+        if (!route) {
+          const face = rustBaseFace(baseArg);
+          if (face.face === 'other') {
+            other.push({ rel: p.rel, line, route: helper.chain.method + ' ' + (pattern || '(路径认不出)'), why: face.why });
+          } else if (pattern) {
+            other.push({ rel: p.rel, line, route: helper.chain.method + ' ' + pattern, why: '大脑面上的另一张路由（不在门表里）' });
+          } else {
+            unknown.push({ rel: p.rel, line, route: helper.chain.method + ' (路径认不出)', why: 'helper 调用点的路径是运行时值 ⇒ 静态判不了路由' });
+          }
+          continue;
+        }
+        pushSite({ rel: p.rel, line, route: helper.chain.method + ' ' + route.path, via: attachText, door: route.accepts.join('/'), accepts: route.accepts, helper: helper.fn.name }, helper.attaches);
+      }
+    }
+  }
+
+  // ── 站点 B：inline 请求（URL 住在函数体里） ──
+  for (const p of parsed) {
+    for (const fn of p.fns) {
+      if (helpers.has(fn.name)) continue; // 站点在调用点，定义处不算
+      const chain = rustRequestChain(fn.body);
+      if (!chain) continue;
+      const visible = new Map([...globalBuilders, ...p.builders]);
+      const attaches = rustChainAttaches(fn.body, visible, chain.sendPos);
+      const urlExpr = rustResolveLocal(fn.body, chain.url, fn.params);
+      const pattern = rustUrlPathOf(urlExpr) ?? rustPathPattern(urlExpr);
+      const line = p.lineOf(fn.start);
+      const attachText = attaches.map((a) => a.via).join(',') || '无';
+      if (p.ranges.some(([a, b]) => fn.start >= a && fn.start <= b)) {
+        test.push({ rel: p.rel, line, route: chain.method + ' ' + (pattern || '?'), via: attachText, why: '测试区（假端脑）⇒ 不在分母' });
+        continue;
+      }
+      const face = rustBaseFace(urlExpr);
+      if (face.face === 'other') {
+        other.push({ rel: p.rel, line, route: chain.method + ' ' + (pattern || '(外部 URL)'), why: face.why });
+        continue;
+      }
+      if (!pattern) {
+        // 对端来源静态不可判 —— 分两种，别糊在一起：
+        //   ① fn 体内**没有**大脑 base 词元 ⇒ 对端由调用方传入（外部地址）
+        //      ⇒ 不是这张门 ⇒ 归「别的面」（不误伤）；
+        //   ② fn 体内**有**大脑 base，路径却是运行时值 ⇒ 真「判不了」
+        //      ⇒ 照实报告，不许静默丢掉。
+        if (!/DEFAULT_ADDR|brain_base|telencephalon_http/.test(fn.body)) {
+          other.push({ rel: p.rel, line, route: chain.method + ' (URL 由调用方传入)', why: 'fn 内没有大脑 base 词元 ⇒ 对端是外部地址，不是这张门' });
+        } else {
+          unknown.push({ rel: p.rel, line, route: chain.method + ' (URL 是运行时值)', why: '对端是大脑，但路径来自运行时值 ⇒ 静态判不了路由' });
+        }
+        continue;
+      }
+      const route = rustRouteMatch(entries, chain.method, pattern);
+      if (!route) {
+        other.push({ rel: p.rel, line, route: chain.method + ' ' + pattern, why: '大脑面上的另一张路由（不在门表里）' });
+        continue;
+      }
+      pushSite({ rel: p.rel, line, route: chain.method + ' ' + route.path, via: attachText, door: route.accepts.join('/'), accepts: route.accepts }, attaches);
+    }
+  }
+
+  return { red, unknown, green, test, other, builders, files: sources.length };
+}
+
+/**
+ * 「这一发能不能过这道门」 —— Rust 版：
+ *   递的头里**有一把真钥匙**（kind ∈ accepts 且 `ok`）⇒ 过；
+ *   递的头是**认不得的构建器** ⇒ 「判不了」（不判红、也不判绿）。
+ */
+export function rustAttachesPass(attaches, accepts) {
+  if (!attaches.length) {
+    return { ok: false, why: '这一跳没递任何头 ⇒ 门一上必 401' };
+  }
+  const acceptSet = new Set(accepts);
+  for (const a of attaches) {
+    if (a.unresolved) return { ok: false, unknown: true, why: a.why };
+    if (!a.kind) continue;
+    if (!acceptSet.has(a.kind)) {
+      return { ok: false, why: `递的是 ${a.header}（经由 ${a.via}），这道门只认 ${[...acceptSet].join('/')} ⇒ 必 401` };
+    }
+    if (!a.ok) return { ok: false, why: `${a.via} 递 ${a.header} —— ${a.why}` };
+    return { ok: true, why: `${a.via} 递 ${a.header}（真钥匙）` };
+  }
+  return { ok: false, why: '递的头不是凭据 ⇒ 必 401' };
 }

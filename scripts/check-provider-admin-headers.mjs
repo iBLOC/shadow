@@ -27,6 +27,24 @@
  * ⚠️ 靠人读代码数点子是不可靠的（漏一处 ⇒ 门一上就坏）⇒ ⇒ 这里做成**闸**：
  * **机器可判** ⇒ 「门一上之前」跑一次，就知道清单。
  *
+ * ## 分母里有**三族客户端**（2026-11-29 收第三族）
+ *
+ * * **TS** —— 浏览器 / Tauri 前端（`shadow-desktop/src`）；
+ * * **Dart** —— 移动端（`shadow-mobile/lib`）；
+ * * **Rust** —— Tauri **宿主腿**（`shadow-desktop/src-tauri/src`）：
+ *   `brain_get`／`brain_post`／`brain_post_secret`／`brain_put`／`brain_delete`
+ *   这五个 helper 的**调用点**是真站点（跨文件！`external_tools.rs` 也调用它们），
+ *   钥匙住在 `brain_headers()`。
+ *
+ * Rust 那一腿的判据是**三跳**，每一跳都要单独钉（与 `max_tokens`
+ * 「送到 ≠ 生效」同一族）：
+ *   ① 请求链上真挂 `.headers(brain_headers())`；
+ *   ② 构建器**真插**那个头（头名写在注释／字符串里不算）；
+ *   ③ 插的**值**来自真源 `admin_token()`（写死字面量／只读 env ⇒ 红）。
+ *
+ * ⇒ 只钉① ⇒ 「挂了一个递错钥匙的构建器」照样绿；只钉③ ⇒ 「构建器存在但
+ * 链条没挂」照样绿 ⇒ ⇒ **三段各判各的**。
+ *
  * ## 判据来自哪里（不是手抄）
  *
  * ⚠️ 路由清单**从服务端源码里解析**（`../telencephalon/src/api/providers.rs`
@@ -56,7 +74,7 @@ import { stripComments, makeLineIndex } from './lib/strip-comments.mjs';
 // `scripts/lib/credentials.mjs` 来 ⇒ ⇒ **本文件不再抄一份** ⇒ ⇒ 抄一次就会
 // 漂一次 ⇒ ⇒ 漂了就会出**假红**（明明递了钥匙却报「必 401」）⇒ ⇒ 而「红」
 // 比漏报更坑：会让人去改**已经改对**的代码 ⇒ ⇒ 引入新 bug。
-import { findAssignment, canPassDoor } from './lib/credentials.mjs';
+import { findAssignment, canPassDoor, scanRustHost } from './lib/credentials.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const REPO = resolve(HERE, '..');
@@ -68,6 +86,14 @@ let TELENCEPHALON_DIR =
   sibling(REPO, 'telencephalon');
 let TELENCEPHALON_SRC = resolve(TELENCEPHALON_DIR, 'src', 'api', 'providers.rs');
 let DESKTOP_SRC = join(REPO, 'shadow-desktop', 'src');
+// ⚠️ **第三族客户端 —— Tauri 宿主腿（Rust）**。
+// 桌面端打这张面有两族：浏览器/Tauri 前端是 TS，宿主进程是 Rust。
+// 2026-11-29 之前这份闸的分母只有 TS ＋ Dart ⇒ ⇒ 宿主腿 19 处真调用
+// （`provider_manager.rs`／`external_tools.rs`）**不在分母**
+// ⇒ ⇒ 「分母缺一族」：门表、TS、Dart 三面都判，Rust 那一族**看不见**
+// ⇒ ⇒ 门一上，宿主腿的每一发都会 401，而闸照样报「全绿」
+// ⇒ ⇒ **失败长得像成功**。
+let TAURI_SRC = join(REPO, 'shadow-desktop', 'src-tauri', 'src');
 const MOBILE_LIB = join(REPO, 'shadow-mobile', 'lib');
 
 // ⚠️ **头名 / 取钥匙的入口 / 「这一发带没带凭据」** —— 一律从
@@ -82,7 +108,8 @@ function printHelp() {
 providers 面的「客户端会不会 401」判定闸
 
   node scripts/check-provider-admin-headers.mjs              判定
-  node scripts/check-provider-admin-headers.mjs --self-test  探测器自检
+  node scripts/check-provider-admin-headers.mjs --self-test  探测器自检（TS ＋ Rust 夹具）
+  node scripts/check-provider-admin-headers.mjs --tauri <path>  把宿主腿指到别的 checkout（反向验证）
 
 退出码：0 = 全绿 / 1 = 有红 / 2 = 探测器坏了（判据源缺失或自检不过）
 `.trim());
@@ -432,6 +459,22 @@ function walk(dir, out = []) {
     else out.push(p);
   }
   return out;
+}
+
+/**
+ * 第三族客户端的源码 —— `src-tauri/src` 下**所有** `.rs`（含子目录：
+ * `feishu_mcp/`／`recording/`）。
+ *
+ * ⚠️ 分母是**目录形状**决定的：只读顶层 ⇒ 子目录里的调用点不进分母
+ * ⇒ 「分母缩水」与「分母缺一族」是同一个病（补二十七 ❺ 收的那一族）。
+ */
+function readRustSources(dir) {
+  return walk(dir)
+    .filter((p) => p.endsWith('.rs'))
+    .map((p) => ({
+      rel: relative(REPO, p).replace(/\\/g, '/'),
+      raw: readFileSync(p, 'utf8'),
+    }));
 }
 
 /** 从 `fetch(` 起，取出**整个调用**的文本（括号配平，跳过字符串/模板）。 */
@@ -795,6 +838,217 @@ const SELF_TEST_CASES = [
   },
 ];
 
+/**
+ * Rust 宿主腿的自检夹具 —— **每一条都对应一个「尺子看不见」的形状**。
+ *
+ * ⚠️ 夹具里的 Rust 形状必须是**真仓里的真写法**（`format!("{}{}", base, path)`、
+ * `client.get(...).headers(brain_headers()).send()`）—— 抄假设的形状，
+ * 尺子对真代码就失明（与「夹具要抄真回包形状不抄假设」同一课）。
+ */
+const RUST_TRUTH =
+  'headers.insert(HeaderName::from_static("x-admin-token"), HeaderValue::from_str(&crate::admin_token::admin_token()).unwrap());';
+const RUST_GET = 'fn brain_get(base: &str, path: &str) -> Value {\n' +
+  '    let client = reqwest::Client::new();\n' +
+  '    client.get(format!("{}{}", base, path)).headers(brain_headers()).send().unwrap()\n' +
+  '}\n';
+const RUST_SITE = 'fn list_providers() { brain_get(&brain_base(), "/models/providers"); }\n';
+
+const RUST_SELF_TEST_CASES = [
+  {
+    name: 'R1 helper 经真源构建器递 admin 钥匙 ⇒ 绿',
+    want: 'green',
+    files: [
+      'fn brain_headers() -> HeaderMap {\n' +
+      '    let mut headers = HeaderMap::new();\n' +
+      '    ' + RUST_TRUTH + '\n' +
+      '    headers.insert("content-type", HeaderValue::from_static("application/json"));\n' +
+      '    headers\n' +
+      '}\n' + RUST_GET + RUST_SITE,
+    ],
+  },
+  {
+    name: 'R2 helper 没挂任何头 ⇒ 红（门一上必 401）',
+    want: 'red',
+    files: [
+      'fn brain_get(base: &str, path: &str) -> Value {\n' +
+      '    let client = reqwest::Client::new();\n' +
+      '    client.get(format!("{}{}", base, path)).send().unwrap()\n' +
+      '}\n' + RUST_SITE,
+    ],
+  },
+  {
+    name: 'R3 写门上只递 shadow key ⇒ 红（写门只认 admin）',
+    want: 'red',
+    files: [
+      'fn brain_headers() -> HeaderMap {\n' +
+      '    let mut h = HeaderMap::new();\n' +
+      '    h.insert("x-shadow-key", HeaderValue::from_str(&key).unwrap());\n' +
+      '    h\n' +
+      '}\n' +
+      'fn brain_post(base: &str, path: &str, body: String) -> Value {\n' +
+      '    let client = reqwest::Client::new();\n' +
+      '    client.post(format!("{}{}", base, path)).headers(brain_headers()).send().unwrap()\n' +
+      '}\n' +
+      'fn add_provider() { brain_post(&brain_base(), "/models/providers", body); }\n',
+    ],
+  },
+  {
+    name: 'R4 admin 值只读 env ⇒ 红（真源是 admin_token()，不是 env）',
+    want: 'red',
+    files: [
+      'fn brain_headers() -> HeaderMap {\n' +
+      '    let mut h = HeaderMap::new();\n' +
+      '    h.insert(HeaderName::from_static("x-admin-token"), HeaderValue::from_str(&std::env::var("SHADOW_ADMIN_TOKEN").unwrap()).unwrap());\n' +
+      '    h\n' +
+      '}\n' + RUST_GET + RUST_SITE,
+    ],
+  },
+  {
+    name: 'R5 admin 值写死字面量 ⇒ 红（硬编码钥匙＝后门形状）',
+    want: 'red',
+    files: [
+      'fn brain_headers() -> HeaderMap {\n' +
+      '    let mut h = HeaderMap::new();\n' +
+      '    h.insert(HeaderName::from_static("x-admin-token"), HeaderValue::from_static("dev-admin-key"));\n' +
+      '    h\n' +
+      '}\n' + RUST_GET + RUST_SITE,
+    ],
+  },
+  {
+    name: 'R6 inline `.header("x-admin-token", 真源)` ⇒ 绿（捕获组带引号 ⇒ 不剥就判「不是凭据头」）',
+    want: 'green',
+    files: [
+      'fn preview_provider() {\n' +
+      '    let client = reqwest::Client::new();\n' +
+      '    client.post(format!("{}{}", brain_base(), "/models/providers"))\n' +
+      '        .header("x-admin-token", crate::admin_token::admin_token())\n' +
+      '        .send().unwrap()\n' +
+      '}\n',
+    ],
+  },
+  {
+    name: 'R7 读门上递 shadow key ⇒ 绿（那道门认 shadow ∪ admin）',
+    want: 'green',
+    files: [
+      'fn read_headers() -> HeaderMap {\n' +
+      '    let mut h = HeaderMap::new();\n' +
+      '    h.insert("x-shadow-key", HeaderValue::from_str(&shadow_key()).unwrap());\n' +
+      '    h\n' +
+      '}\n' +
+      'fn brain_get(base: &str, path: &str) -> Value {\n' +
+      '    let client = reqwest::Client::new();\n' +
+      '    client.get(format!("{}{}", base, path)).headers(read_headers()).send().unwrap()\n' +
+      '}\n' + RUST_SITE,
+    ],
+  },
+  {
+    name: 'R8 `.headers(认不得的构建器)` ⇒ 判不了（不装绿、也不判红）',
+    want: 'unknown',
+    files: [
+      'fn brain_get(base: &str, path: &str) -> Value {\n' +
+      '    let client = reqwest::Client::new();\n' +
+      '    client.get(format!("{}{}", base, path)).headers(mystery_headers()).send().unwrap()\n' +
+      '}\n' + RUST_SITE,
+    ],
+  },
+  {
+    name: 'R9 base 是别的进程 ⇒ 别的面（不误伤）',
+    want: 'other',
+    files: [
+      'fn opencode_ping() {\n' +
+      '    let client = reqwest::Client::new();\n' +
+      '    client.post(format!("http://127.0.0.1:{}", inst.port)).send().unwrap()\n' +
+      '}\n',
+    ],
+  },
+  {
+    name: 'R10 路径是运行时值 ⇒ 判不了（照实说，不静默丢）',
+    want: 'unknown',
+    files: [
+      'fn brain_get(base: &str, path: &str) -> Value {\n' +
+      '    let client = reqwest::Client::new();\n' +
+      '    client.get(format!("{}{}", base, path)).headers(brain_headers()).send().unwrap()\n' +
+      '}\n' +
+      'fn call_it() { brain_get(&brain_base(), runtime_route()); }\n',
+    ],
+  },
+  {
+    name: 'R11 `#[cfg(test)]` 里的调用点 ⇒ 不在分母（假端脑）',
+    want: 'test',
+    files: [
+      'fn brain_headers() -> HeaderMap {\n' +
+      '    let mut h = HeaderMap::new();\n' +
+      '    ' + RUST_TRUTH + '\n' +
+      '    h\n' +
+      '}\n' + RUST_GET +
+      '#[cfg(test)]\nmod tests {\n' +
+      '    fn fake() { brain_get("http://127.0.0.1:1", "/models/providers"); }\n' +
+      '}\n',
+    ],
+  },
+  {
+    name: 'R12 inline URL 没有 scheme（`format!("{}{}", brain_base(), "/route")`）⇒ 路径认得出 ⇒ 绿',
+    want: 'green',
+    files: [
+      'fn fetch_providers_inline() {\n' +
+      '    let client = reqwest::Client::new();\n' +
+      '    client.get(format!("{}{}", brain_base(), "/models/providers"))\n' +
+      '        .header("x-shadow-key", shadow_key())\n' +
+      '        .send().unwrap()\n' +
+      '}\n',
+    ],
+  },
+  {
+    name: 'R13 构建器真插的只有非凭据头（注释里的头名不算）⇒ 红',
+    want: 'red',
+    files: [
+      'fn brain_headers() -> HeaderMap {\n' +
+      '    // 以前这里 insert 过 "x-admin-token"，后来搬走了\n' +
+      '    let mut h = HeaderMap::new();\n' +
+      '    h.insert("content-type", HeaderValue::from_static("application/json"));\n' +
+      '    h\n' +
+      '}\n' + RUST_GET + RUST_SITE,
+    ],
+  },
+  {
+    name: 'R14 helper 住在 A 文件、调用点在 B 文件 ⇒ 跨文件进分母 ⇒ 绿',
+    want: 'green',
+    files: [
+      'fn brain_headers() -> HeaderMap {\n' +
+      '    let mut h = HeaderMap::new();\n' +
+      '    ' + RUST_TRUTH + '\n' +
+      '    h\n' +
+      '}\n' +
+      'fn brain_post(base: &str, path: &str, body: String) -> Value {\n' +
+      '    let client = reqwest::Client::new();\n' +
+      '    client.post(format!("{}{}", base, path)).headers(brain_headers()).send().unwrap()\n' +
+      '}\n',
+      'fn seed() { brain_post(&brain_base(), "/models/providers", body); }\n',
+    ],
+  },
+];
+
+function runRustSelfTest() {
+  let failed = 0;
+  let total = 0;
+  for (const c of RUST_SELF_TEST_CASES) {
+    const s = scanRustHost(
+      c.files.map((raw, i) => ({ rel: `probe_${i + 1}.rs`, raw })),
+      SELF_TEST_SERVER,
+    );
+    const b = {
+      green: s.green.length, red: s.red.length, unknown: s.unknown.length,
+      other: s.other.length, test: s.test.length,
+    };
+    const sites = b.green + b.red + b.unknown + b.other + b.test;
+    const ok = sites > 0 && b[c.want] === sites;
+    total++;
+    if (!ok) failed++;
+    console.log(`  ${ok ? '✅' : '❌'} ${c.name} ⇒ 期望 ${c.want}，实测 ${JSON.stringify(b)}`);
+  }
+  return { failed, total };
+}
+
 function runSelfTest() {
   let failed = 0;
   let total = 0;
@@ -844,6 +1098,11 @@ function runSelfTest() {
     if (!ok) failed++;
     console.log(`  ${ok ? '✅' : '❌'} ${c.name} ⇒ 期望 ${c.want}，实测 ${got}`);
   }
+  // ⚠️ **第三族客户端的自检是另一套形状**（Rust 的钥匙链三跳），
+  // 与 TS 夹具共用同一个「恰好一条红」的口径 ⇒ 两边进同一个分母。
+  const rust = runRustSelfTest();
+  failed += rust.failed;
+  total += rust.total;
   return { failed, total };
 }
 
@@ -870,6 +1129,13 @@ function main() {
   const dIdx = args.indexOf('--desktop');
   if (dIdx !== -1 && args[dIdx + 1]) {
     DESKTOP_SRC = resolve(process.cwd(), args[dIdx + 1]);
+  }
+  // `--tauri <path>`：把**第三族客户端（宿主腿）**指到别的 checkout
+  // （反向验证：对着「拿掉 `.headers(brain_headers())` 的那一份」跑
+  // ⇒ 闸必须报红；复原 ⇒ 逐字一致、退出码 0）。
+  const rIdx = args.indexOf('--tauri');
+  if (rIdx !== -1 && args[rIdx + 1]) {
+    TAURI_SRC = resolve(process.cwd(), args[rIdx + 1]);
   }
 
   if (args.includes('--self-test')) {
@@ -942,7 +1208,39 @@ function main() {
   }
   console.log('');
 
-  const bad = desktop.red.length + desktop.unknown.length;
+  // ⚠️ **第三族客户端 —— Tauri 宿主腿（Rust）**。
+  // 读不到 ⇒ 「判不了」⇒ 退出码 2：**那一族进不了分母时，这份闸对它
+  // 是瞎的，而「瞎」不等于「绿」**（与「闸崩」不再与「闸判红」逐字同形
+  // 同一课 —— 崩和判红必须长得不一样）。
+  if (!existsSync(TAURI_SRC)) {
+    console.error(`❌ 宿主腿源码不可读：${relative(REPO, TAURI_SRC)} ⇒ 第三族进不了分母 ⇒ 退出码 2。`);
+    return 2;
+  }
+  const rust = scanRustHost(readRustSources(TAURI_SRC), entries);
+  console.log(`  宿主腿（Rust）: ${rust.files} 个 .rs，钥匙构建器 ${rust.builders.length} 个`);
+  console.log(`    绿 ${rust.green.length} / 红 ${rust.red.length} / 判不了 ${rust.unknown.length} / 别的面 ${rust.other.length} / 测试区 ${rust.test.length}`);
+  console.log('');
+  for (const b of rust.builders) {
+    console.log(`  ${b.ok ? '✅' : '❌'} ${b.rel}:${b.line}  构建器 ${b.name} → ${b.headers}${b.why ? ' — ' + b.why : ''}`);
+  }
+  for (const g of rust.green) {
+    console.log(`  ✅ ${g.rel}:${g.line}  ${g.route}  — ${g.via}`);
+  }
+  for (const u of rust.unknown) {
+    console.log(`  ⚠️ ${u.rel}:${u.line}  ${u.route}  — 判不了：${u.why}`);
+  }
+  for (const r of rust.red) {
+    console.log(`  ❌ ${r.rel}:${r.line}  ${r.route}  — ${r.why}`);
+    console.log(`       ⇒ 门一上，这一发就是 401。`);
+  }
+  // 「别的面」不是红：那一发打的是**别的进程**（opencode／内嵌预览），
+  // 不是这张门 ⇒ 照实列出来，但不阻断 ⇒ 也不静默丢掉。
+  for (const o of rust.other) {
+    console.log(`  ○ ${o.rel}:${o.line}  ${o.route}  — ${o.why}`);
+  }
+  console.log('');
+
+  const bad = desktop.red.length + desktop.unknown.length + rust.red.length + rust.unknown.length;
   if (wiring.mounted === false) {
     console.error(`❌ 这张面还没挂门（${wiring.reason}）⇒ 门一上会有 ${bad} 处 401。`);
     return 1;
@@ -955,4 +1253,9 @@ function main() {
   return 0;
 }
 
-process.exit(main());
+// ⚠️ **直接跑才判** —— 被 import（探针／反向验证）时不自动跑、不 exit：
+// 否则「拿真文件做反向验证」的探针会被这份闸的默认行为打断。
+const SELF = fileURLToPath(import.meta.url);
+if (process.argv[1] && resolve(process.argv[1]) === SELF) {
+  process.exit(main());
+}
