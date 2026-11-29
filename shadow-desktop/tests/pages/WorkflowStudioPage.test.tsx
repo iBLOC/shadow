@@ -330,6 +330,53 @@ describe('WorkflowStudioPage —— canonical 的节点目录', () => {
     expect(mocked.createFlow).not.toHaveBeenCalled();
   });
 
+  // ── 「没填」与「填了 0」是两格（端脑那侧 0 是 Some(0) ⇒ 立即超时） ──
+
+  it('⚠️ **可选数字不预填 0**：新建 llm 节点 ⇒ 存出的形状里**没有** temperature 键（「没填」不许被说成「填了 0」）', async () => {
+    render(<WorkflowStudioPage />);
+    await waitFor(() => expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('workflow-add-llm'));
+    await waitFor(() => expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(1));
+
+    fireEvent.click(screen.getByTestId('workflow-save'));
+    await waitFor(() => expect(mocked.createFlow).toHaveBeenCalledTimes(1));
+    const def = mocked.createFlow.mock.calls[0][0] as {
+      nodes: { type: Record<string, unknown> }[];
+    };
+    // ⚠️ **「键缺席」与「键存在且为 0」是两格** —— ⟪build.rs⟫ 把 0 读成 Some(0)
+    //   ⇒ ⇒ 每次派发立即超时。没填的可选参数必须**不发送**。
+    expect('temperature' in def.nodes[0].type).toBe(false);
+    // 界面上那一格是**空的**，不是 0
+    const ta = screen.getByTestId('workflow-param-temperature') as HTMLInputElement;
+    expect(ta.value).toBe('');
+  });
+
+  it('⚠️ **清空数字字段 = 回到「没填」**（不是静默存成 0）：填 5 存成功 ⇒ 清空 ⇒ 键消失 ⇒ 再存不发送那一格', async () => {
+    render(<WorkflowStudioPage />);
+    await waitFor(() => expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('workflow-add-llm'));
+    await waitFor(() => expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(1));
+
+    const ta = screen.getByTestId('workflow-param-temperature') as HTMLInputElement;
+    fireEvent.change(ta, { target: { value: '5' } });
+    fireEvent.click(screen.getByTestId('workflow-save'));
+    await waitFor(() => expect(mocked.createFlow).toHaveBeenCalledTimes(1));
+    const def1 = mocked.createFlow.mock.calls[0][0] as {
+      nodes: { type: Record<string, unknown> }[];
+    };
+    expect(def1.nodes[0].type.temperature).toBe(5);
+
+    // 清空 ⇒ 「没填」那一格回来 ⇒ 那一格**不在**存出的形状里
+    fireEvent.change(ta, { target: { value: '' } });
+    expect(screen.queryByTestId('workflow-param-error-temperature')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('workflow-save'));
+    await waitFor(() => expect(mocked.createFlow).toHaveBeenCalledTimes(2));
+    const def2 = mocked.createFlow.mock.calls[1][0] as {
+      nodes: { type: Record<string, unknown> }[];
+    };
+    expect('temperature' in def2.nodes[0].type).toBe(false);
+  });
+
   it('存档读失败 ⇒ 说出「读不到」＋原因', async () => {
     installStorage({ failRead: true });
     render(<WorkflowStudioPage />);

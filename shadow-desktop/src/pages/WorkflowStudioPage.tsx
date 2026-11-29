@@ -80,7 +80,13 @@ function newFlowId(): string {
   })
 }
 
-/** 一种节点**新建时**的默认配置（照着端脑给的目录填）。 */
+/**
+ * 一种节点**新建时**的默认配置（照着端脑给的目录填）。
+ * ⚠️ **可选的数字不许预填 0** —— 端脑那侧 `timeout_ms: Option<u64>`，
+ *   「键缺席」与「键存在且为 0」是**两格**（⟪build.rs⟫ 把 0 读成 `Some(0)`
+ *   ⇒ ⇒ 每次派发**立即超时**）⇒ ⇒ 「用户没填」被说成「用户填了 0」就是
+ *   失败长得像成功 ⇒ ⇒ 可选数字**留空**；必填才填 0 让键存在。
+ */
 function defaultParams(spec: FlowKindSpec): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const p of spec.params) {
@@ -90,7 +96,7 @@ function defaultParams(spec: FlowKindSpec): Record<string, unknown> {
     }
     switch (p.ty) {
       case 'number':
-        out[p.name] = 0
+        if (p.required) out[p.name] = 0
         break
       case 'bool':
         out[p.name] = false
@@ -133,6 +139,10 @@ function asText(value: unknown): string {
  */
 function fromText(ty: string, text: string): unknown {
   if (ty === 'number') {
+    // ⚠️ **留空 = 没填 ≠ 0** —— 「键缺席」与「键存在且为 0」在端脑那侧是
+    //   两格（⟪build.rs⟫ 把 0 读成 `Some(0)` ⇒ ⇒ 立即超时）⇒ ⇒ 清空字段
+    //   必须回到「没填」，而不是静默存成 0。
+    if (text.trim() === '') return undefined
     const n = Number(text)
     return Number.isFinite(n) ? n : text
   }
@@ -452,11 +462,23 @@ export function WorkflowStudioPage() {
     [nodes, edges, updateAll, connectFrom],
   )
 
+  /**
+   * 写一格参数。**undefined 是「清空」那一格** ⇒ ⇒ 那一格**不许留在存出的形状里**：
+   * ⟪'temperature' in obj⟫ 对值为 undefined 的键仍为真 ⇒ ⇒ 「键存在」本身就被服务端
+   * 读到（⟪build.rs⟫ 把 0 读成 `Some(0)` 是同一族）⇒ ⇒ 清空必须**删键**，不是写 undefined。
+   */
+  const withParam = (base: Record<string, unknown>, name: string, value: unknown) => {
+    const out = { ...base }
+    if (value === undefined) delete out[name]
+    else out[name] = value
+    return out
+  }
+
   const updateParam = useCallback(
     (id: string, paramName: string, value: unknown) => {
       updateAll(
         nodes.map((n) =>
-          n.id === id ? { ...n, params: { ...n.params, [paramName]: value } } : n,
+          n.id === id ? { ...n, params: withParam(n.params, paramName, value) } : n,
         ),
         edges,
       )
@@ -468,7 +490,7 @@ export function WorkflowStudioPage() {
     (id: string, paramName: string, value: unknown) => {
       updateAll(
         nodes.map((n) =>
-          n.id === id ? { ...n, policy: { ...n.policy, [paramName]: value } } : n,
+          n.id === id ? { ...n, policy: withParam(n.policy, paramName, value) } : n,
         ),
         edges,
       )
