@@ -7,6 +7,8 @@
  *   1. design-tokens.json 是设计数值的唯一真相源 —— 校验两端没有各写各的。
  *   2. agent-surface.json 是能力清单 —— 校验清单里的每条路由在两端真实存在，
  *      且两端的每条真实路由都在清单里登记过（不许悄悄出现/消失）。
+ *      同一能力两端同路径（C1）／同形态（C2）／桌面端路由扁平（C3）／
+ *      规范名不用旧名（C4）—— 全部**阻断级**。
  *   3. 两端的文案 key 体系在 capability 接入后应当一致（surface.*）。
  *   4. 导航结构只有一份定义（agent-surface.json 的 navigation 段）——
  *      两端导航都是生成物，校验它们没漂移。
@@ -37,10 +39,17 @@ import {
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-// ⚠️ 自检**必须抢在「读文件」的分支之前** ⇒ ⇒ 否则它一进来就撞上读源失败。
-if (process.argv.includes('--self-test')) {
-  selfTest();
-}
+// C4 的旧名黑名单 —— 钉在文件头部：自检在**读源之前**跑 ⇒ ⇒ 判据闭包引用的
+// 任何 const 都必须先求值（TDZ 陷阱：const 在 selfTest() 调用之后才定义
+// ⇒ ⇒ 判据执行时抛 ReferenceError ⇒ ⇒ 自检假红）。
+const LEGACY_CANONICAL_SEGMENTS = new Set([
+  'manage',        // doc §3.2：旧 /manage/* 容器
+  'cortex-status', // 旧 /cortex-status → /telencephalon
+  'library',       // 旧 /library（deep link 重定向）
+  'conversation',  // 旧单数 deep link —— canonical 是 conversations
+  'telecephalon',  // 拼写漂移守卫：规范名是 telencephalon
+  // ⚠️ 段精确匹配：'conversations'（规范）不会命中 'conversation'（旧名）。
+]);
 
 /**
  * 生成物清单 —— 与 scripts/gen_tokens.mjs / scripts/gen_nav.mjs 保持一致。
@@ -115,6 +124,12 @@ const infos = [];
 
 const readJson = (rel) => JSON.parse(readFileSync(join(ROOT, rel), 'utf8'));
 const readText = (rel) => readFileSync(join(ROOT, rel), 'utf8');
+
+// ⚠️ 自检**必须抢在「读文件」的分支之前** ⇒ ⇒ 否则它一进来就撞上读源失败；
+// 而它又必须**晚于**判据引用的 const 求值（见头部 LEGACY_CANONICAL_SEGMENTS）。
+if (process.argv.includes('--self-test')) {
+  selfTest();
+}
 
 // ─────────────────────────────────────────────────────────────
 // 判据纯函数 + 判据自检（合成夹具 ⇒ ⇒ **不需要两端仓在位**）
@@ -430,6 +445,87 @@ function selfTest() {
     return blocks.length === 2 && blocks[1].selector === '.glass-dialog';
   });
 
+  // ── C3（桌面路由扁平）／ C4（规范名不用旧名）—— 2026-11-29 进闸 ──
+  add('C3：布局根挂自闭合的扁平子路由（真仓形状）⇒ 0 红', () => {
+    const src = `<Routes>
+        <Route path="/" element={<AppInitializer><Layout /></AppInitializer>}>
+          <Route index element={<Navigate to="/chat" replace />} />
+          <Route path="chat" element={<ChatPage />} />
+          <Route path="models/download" element={<ModelDownloadPage />} />
+        </Route>
+      </Routes>`;
+    return findNestedRoutes(src).length === 0;
+  });
+
+  add('C3：嵌套 <Route path="models"><Route path="download"> ⇒ 恰好 1 条红且点名 models（扁平正则拼不了父子，doc §根因④）', () => {
+    const src = `<Route path="/" element={<Layout>}>
+          <Route path="models"><Route path="download" element={<X />} /></Route>
+        </Route>`;
+    const v = findNestedRoutes(src);
+    return v.length === 1 && v[0].includes('C3') && v[0].includes('"models"');
+  });
+
+  add('C3 正控：element={<X/>} 的自闭合不许被误读成开标签（括号感知扫描的坑位）', () => {
+    return findNestedRoutes('<Route path="/setup" element={<SetupPage />} />').length === 0;
+  });
+
+  add('C4：canonical 用旧名 /manage/models ⇒ 恰好 1 条红点名 C4（路由与 canonical 一致 ⇒ 只有 C4 咬）', () => {
+    const surface = surfaceOf([
+      {
+        id: 'models',
+        group: 'core',
+        canonical: '/manage/models',
+        form: { desktop: 'page', mobile: 'page' },
+        desktop: { route: '/manage/models' },
+        mobile: { route: '/manage/models' },
+      },
+    ]);
+    const v = judgeSurface(surface, new Set(['/manage/models']), new Set(['/manage/models']));
+    return v.errors.length === 1 && v.errors[0].includes('C4');
+  });
+
+  add('C4：旧名挂在 aliases ⇒ 不判（兼容旧 deep link 正是它的工作）', () => {
+    const surface = surfaceOf([
+      {
+        id: 'models',
+        group: 'core',
+        canonical: '/models',
+        desktop: { route: '/models', aliases: ['/manage/models'] },
+        mobile: { route: '/models' },
+      },
+    ]);
+    const v = judgeSurface(surface, new Set(['/models', '/manage/models']), new Set(['/models']));
+    return v.errors.length === 0;
+  });
+
+  // 反向验证 —— 在**内存里**退化真源 ⇒ ⇒ 共享工作树一个字不动
+  add('C4 真文件反向验证：真清单+真路由表不退化 0 条 C4 红；内存里把 models canonical 改成旧名 ⇒ 恰好 1 条 C4 红', () => {
+    if (!existsSync(join(ROOT, 'agent-surface.json'))) return false;
+    const surface = readJson('agent-surface.json');
+    const dRoutes = extractDesktopRoutes(readText('shadow-desktop/src/App.tsx'));
+    const mRoutes = extractMobileRoutes(readText('shadow-mobile/lib/router/app_router.dart'));
+    const baseline = judgeSurface(surface, dRoutes, mRoutes);
+    if (baseline.errors.filter((e) => e.startsWith('C4 ')).length !== 0) return false;
+    const degraded = JSON.parse(JSON.stringify(surface)); // 内存退化，不落盘
+    const cap = degraded.capabilities.find((c) => c.canonical === '/models');
+    if (!cap) return false;
+    cap.canonical = '/manage/models';
+    // 让路由跟着 canonical ⇒ C1 不误红 ⇒ C4 恰好一条可数
+    if (cap.desktop?.route) cap.desktop.route = '/manage/models';
+    if (cap.mobile?.route) cap.mobile.route = '/manage/models';
+    const c4 = judgeSurface(degraded, dRoutes, mRoutes).errors.filter((e) => e.startsWith('C4 '));
+    return c4.length === 1 && c4[0].includes('manage');
+  });
+
+  add('C3 真文件反向验证：真 App.tsx 零嵌套；内存里追加嵌套写法 ⇒ 恰好 1 条红（工作树一字未动）', () => {
+    if (!existsSync(join(ROOT, 'shadow-desktop/src/App.tsx'))) return false;
+    const src = readText('shadow-desktop/src/App.tsx');
+    if (findNestedRoutes(src).length !== 0) return false;
+    const degraded = src + '\n<Route path="models"><Route path="download" element={<X />} /></Route>\n';
+    const v = findNestedRoutes(degraded);
+    return v.length === 1 && v[0].includes('models');
+  });
+
   let bad = 0;
   for (const c of cases) {
     let ok = false;
@@ -520,6 +616,52 @@ function extractMobileRoutes(src) {
   return out;
 }
 
+/**
+ * C3 —— 桌面端路由必须保持「布局路由下的扁平全路径」（doc §根因④ 硬约束）。
+ *
+ * 闸抽路由用的是扁平正则（不做父子拼接）⇒ 嵌套写法
+ * `<Route path="models"><Route path="download">` 会被抽成 `/download`
+ * ⇒ 立刻误判漂移。机械信号：只有布局根（`path="/"`）允许挂孩子 ——
+ * 任何「开而不自闭」的 Route 标签且路径不是根，就是嵌套。
+ *
+ * ⚠️ 不能取第一个 `>`：标签里 `element={<Layout>}` 的**内层 `>` 先出现**
+ * ⇒ 自闭合标签会被读成开标签 ⇒ 必须括号感知、跳过字符串。
+ */
+function findNestedRoutes(src) {
+  const errors = [];
+  const re = /<Route\b/g;
+  let m;
+  while ((m = re.exec(src)) !== null) {
+    let j = m.index + 6;
+    let depth = 0;
+    let quote = null;
+    while (j < src.length) {
+      const ch = src[j];
+      if (quote) {
+        if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'" || ch === '`') {
+        quote = ch;
+      } else if (ch === '{') {
+        depth += 1;
+      } else if (ch === '}') {
+        depth -= 1;
+      } else if (ch === '>' && depth === 0) {
+        break;
+      }
+      j += 1;
+    }
+    const tag = src.slice(m.index, j + 1);
+    if (tag.endsWith('/>')) continue; // 叶子路由：自闭合
+    const path = (tag.match(/\bpath="([^"]+)"/) || [])[1] ?? '';
+    if (path !== '/') {
+      errors.push(
+        `C3 嵌套路由 <Route path="${path}"> 挂了子路由 —— 桌面端路由必须扁平全路径（如 path="models/download"），扁平正则拼不了父子（doc §根因④）`,
+      );
+    }
+  }
+  return errors;
+}
+
 const dRoutes = extractDesktopRoutes(readText('shadow-desktop/src/App.tsx'));
 const mRoutes = extractMobileRoutes(readText('shadow-mobile/lib/router/app_router.dart'));
 
@@ -530,6 +672,8 @@ infos.push(
 // ─────────────────────────────────────────────────────────────
 // 3. 清单 ↔ 两端路由 交叉校验
 // ─────────────────────────────────────────────────────────────
+// C4 禁段名单见文件头部 LEGACY_CANONICAL_SEGMENTS（钉头部是因为自检抢在
+// 读源之前跑 —— TDZ）。
 function judgeSurface(surface, dRoutes, mRoutes) {
   const errors = [];
   const warnings = [];
@@ -617,6 +761,22 @@ function judgeSurface(surface, dRoutes, mRoutes) {
         `C2 能力 ${cap.id} 两端形态不一致：桌面端 "${df}" / 移动端 "${mf}"（迁移批次未完成）`,
       );
     }
+
+    // ── C4：规范路径不许用旧名 ─────────────────────────────────
+    // doc §3.1 命名规范：「路径用能力的名词，不用历史名」（cortex-status → telencephalon）。
+    // 旧名只许活在 aliases／_legacyRoutes（兼容旧 deep link）；canonical 用旧名
+    // ⇒ ⇒ 「同一件事只有一个名字」的统一直接失效 ⇒ ⇒ 阻断。
+    if (cap.canonical) {
+      const seg = cap.canonical
+        .split('/')
+        .filter(Boolean)
+        .find((s) => LEGACY_CANONICAL_SEGMENTS.has(s.toLowerCase()));
+      if (seg) {
+        errors.push(
+          `C4 能力 ${cap.id} 的规范路径 "${cap.canonical}" 含旧名段 "${seg}" —— 旧名只许待在 aliases/legacy（doc §3.1）`,
+        );
+      }
+    }
   }
 
   // 容器路由（聚合多个能力的入口）与 legacy 重定向也算「已登记」
@@ -654,14 +814,20 @@ const surfaceVerdict = judgeSurface(surface, dRoutes, mRoutes);
 for (const e of surfaceVerdict.errors) errors.push(e);
 for (const w of surfaceVerdict.warnings) warnings.push(w);
 
-// C1/C2 的迁移欠账条数 —— 2026-11-27 起它们算**阻断**（不再是待办清单）。
+// C3：桌面端路由必须扁平 —— 这条硬约束以前只写在 doc §根因④，没有任何尺子
+// ⇒ 「嵌套写法让闸误抽」只能靠人自觉 ⇒ ⇒ 这一刀进闸。
+for (const e of findNestedRoutes(readText('shadow-desktop/src/App.tsx'))) errors.push(e);
+
+// C1–C4 的迁移欠账条数 —— 2026-11-27 起它们算**阻断**（不再是待办清单）。
 {
   const c1 = surfaceVerdict.errors.filter((e) => e.startsWith('C1 ')).length;
   const c2 = surfaceVerdict.errors.filter((e) => e.startsWith('C2 ')).length;
+  const c3 = errors.filter((e) => e.startsWith('C3 ')).length;
+  const c4 = surfaceVerdict.errors.filter((e) => e.startsWith('C4 ')).length;
   const known = (surface._meta?._knownFormDivergences ?? []).length;
   infos.push(
-    `规范路径一致性（C1 路由＝canonical／C2 两端同形态，**阻断级**）：违规 C1 ${c1} 条 ＋ C2 ${c2} 条` +
-      (c1 + c2 === 0 ? ' ⇒ ⇒ 全绿' : ' ⇒ ⇒ 有违规'),
+    `规范路径一致性（C1 路由＝canonical／C2 两端同形态／C3 桌面路由扁平／C4 canonical 不用旧名，**阻断级**）：违规 C1 ${c1} 条 ＋ C2 ${c2} 条 ＋ C3 ${c3} 条 ＋ C4 ${c4} 条` +
+      (c1 + c2 + c3 + c4 === 0 ? ' ⇒ ⇒ 全绿' : ' ⇒ ⇒ 有违规'),
   );
   if (known > 0) {
     infos.push(
