@@ -261,6 +261,32 @@ function scanSource(text) {
         const ch = text[j];
         if (ch === '\\') { content += text[j + 1] === undefined ? '' : text[j + 1]; j += 2; continue; }
         if (ch === quote) break;
+        // ⚠️ 2026-11-29：`${…}` 里的**嵌套引号** —— Dart 的
+        // `'…triples' '${suffix.isEmpty ? '' : '?$suffix'}'` 按「下一个引号」
+        // 朴素切分 ⇒ ⇒ 一条字符串裂成四段 ⇒ ⇒ 拼接判据拼出垃圾，而 `}` 后面那
+        // 个引号还会开一条**吞掉代码**的假「字符串」。遇到 `${` 就扫到配对的
+        // `}`（跳过内部引号），把插值**逐字**放进 content（normalizeDartPath 会换成 {param}）。
+        if (ch === '$' && text[j + 1] === '{') {
+          let depth = 1;
+          let k = j + 2;
+          while (k < text.length && depth > 0) {
+            const c2 = text[k];
+            if (c2 === '{') depth++;
+            else if (c2 === '}') depth--;
+            else if (c2 === "'" || c2 === '"') {
+              const q = c2;
+              k++;
+              while (k < text.length && text[k] !== q) {
+                if (text[k] === '\\') k++;
+                k++;
+              }
+            }
+            k++;
+          }
+          content += text.slice(j, k);
+          j = k;
+          continue;
+        }
         content += ch;
         j++;
       }
@@ -396,14 +422,32 @@ function findDartAssign(text, name, before, literals) {
   return null;
 }
 
-/** 跳过空白与逗号后取第一个标识符（`_request('GET', path)` 的第二个参数）。 */
-function firstIdentAfterComma(s) {
-  let i = 0;
-  while (i < s.length && (isSpaceChar(s[i]) || s[i] === ',')) i++;
-  if (i >= s.length || !isIdentChar(s[i])) return null;
-  const start = i;
-  while (i < s.length && isIdentChar(s[i])) i++;
-  return s.slice(start, i);
+/** 参数区里**第一个深度 1 的逗号**（字面量内部由 mask 屏蔽）——切「第一个参数」的边界。 */
+function firstTopLevelComma(text, from, close, mask) {
+  let depth = 0;
+  for (let i = from; i < close; i++) {
+    if (mask[i]) continue;
+    const c = text[i];
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') depth--;
+    else if (c === ',' && depth === 0) return i;
+  }
+  return close;
+}
+
+/** 把**路径参数段**里的字面量拼成整条路径 —— Dart 相邻字面量 `'a' 'b'` 是隐式拼接。
+ *  两段字面量之间**只有空白** ⇒ ⇒ 逐字相连；中间有**表达式**（`'a' + x`）⇒ ⇒ 用 {param} 占位。
+ *  ⚠️ 2026-11-29：抽取器只取**第一段** ⇒ ⇒ 真调用点被截断成 `/admin/visual-tasks/`
+ *  （尾巴 `${taskId}/frames` 蒸发）⇒ ⇒ 表里那条「登记」与真发出去的路径对不上。 */
+function joinPathLiterals(text, lits) {
+  let joined = lits[0].content;
+  for (let k = 1; k < lits.length; k++) {
+    // 隔开的「空白」要看**引号之间**那段 —— end 指向收尾引号本身，
+    // slice(end, start) 会把引号喂进 trim ⇒ ⇒ 真拼接被误判成「中间有表达式」。
+    if (text.slice(lits[k - 1].end + 1, lits[k].start).trim()) joined += '{param}';
+    joined += lits[k].content;
+  }
+  return joined;
 }
 
 /** 一个 Dart 客户端文件里**真的在发**的请求。 */
@@ -435,35 +479,46 @@ function extractDartCallSites(text) {
       if (text[i] !== '(') continue;
       const open = i;
       const close = matchParen(text, open, mask);
-      const span = text.slice(open, close + 1);
-      const lits = literals.filter((l) => l.start > open && l.start < close);
-      if (lits.length === 0) continue;
+      // ⚠️ 2026-11-29：路径参数是**一段**，不是「第一个字面量」 ——
+      // `'…/visual-tasks/' '${Uri.encodeComponent(id)}/frames'` 只取第一段
+      // ⇒ ⇒ 截断的路径进表 ⇒ ⇒ 表与真调用点对不上（真发出去的尾巴蒸发）。
+      const arg1End = firstTopLevelComma(text, open + 1, close, mask);
       let method = call.method;
-      let pathLit = lits[0];
+      let pathStart = open;
+      let pathEnd = arg1End;
       if (call.method === null) {
-        // `_request('GET', 'path')` ⇒ 第一个是方法，第二个是路径
-        method = lits[0].content.trim().toUpperCase();
+        // `_request('GET', 'path')` ⇒ 第一个参数是方法，第二个参数是路径
+        const methodLits = literals.filter((l) => l.start > open && l.start < arg1End);
+        if (methodLits.length === 0) continue;
+        method = methodLits[0].content.trim().toUpperCase();
         if (!/^[A-Z]+$/.test(method)) continue;
-        const rest = text.slice(lits[0].end + 1, close);
-        const restLits = literals.filter((l) => l.start > lits[0].end && l.start < close);
-        if (restLits.length > 0 && restLits[0].content.indexOf('/') === 0) {
-          pathLit = restLits[0];
-        } else {
-          // 变量形态：`_request('GET', path)`
-          const ident = firstIdentAfterComma(rest);
-          if (!ident) continue;
-          const found = findDartAssign(text, ident, at, literals);
-          if (!found) continue;
-          pathLit = found;
-        }
-      } else if (pathLit.content.indexOf('/') !== 0) {
-        const ident = firstIdent(span.slice(1));
+        pathStart = arg1End;
+        pathEnd = firstTopLevelComma(text, arg1End + 1, close, mask);
+      }
+      const pathLits = literals.filter((l) => l.start > pathStart && l.start < pathEnd);
+      let joined;
+      if (pathLits.length > 0 && pathLits[0].content.trim().charAt(0) === '/') {
+        joined = joinPathLiterals(text, pathLits);
+      } else {
+        // 变量形态：`_get(path)` / `_request('GET', path)` ⇒ 找声明
+        const seg = text.slice(pathStart + 1, pathEnd);
+        let s = 0;
+        while (s < seg.length && isSpaceChar(seg[s])) s++;
+        const ident = firstIdent(seg.slice(s));
         if (!ident) continue;
         const found = findDartAssign(text, ident, at, literals);
         if (!found) continue;
-        pathLit = found;
+        // 声明本身也可能是拼接：从找到的字面量往后，**只被空白隔开**的都连上
+        joined = found.content;
+        let runEnd = found.end;
+        for (const l of literals) {
+          if (l.start <= runEnd) continue;
+          if (text.slice(runEnd + 1, l.start).trim()) break;
+          joined += l.content;
+          runEnd = l.end;
+        }
       }
-      const p = normalizeDartPath(pathLit.content);
+      const p = normalizeDartPath(joined);
       if (p.indexOf('/') !== 0) continue;
       sites.push({ method: method, path: p });
     }
@@ -753,6 +808,27 @@ function selfTest() {
       (s) => s.method === 'PATCH' && s.path === '/api/telencephalon/agents/{param}/config',
     ),
   );
+
+  // ⚠️ 2026-11-29：钉住「**相邻字面量拼接**」——真调用点正是这个形状：
+  //   `_post('/api/telencephalon/admin/visual-tasks/' '${Uri.encodeComponent(taskId)}/frames', body)`
+  // 只取第一段 ⇒ ⇒ 路径截断成 `/admin/visual-tasks/` ⇒ ⇒ 表里那条「登记」与真发
+  // 的路径对不上，而闸看不出来（尺子量的是自己见过的形状，不是真发出去的形状）。
+  // 同时钉住 `${…}` **嵌套引号**：`'…triples' '${suffix.isEmpty ? '' : '?$suffix'}'` ——
+  // 朴素引号扫描把这条裂成四段，`}` 后那个引号开一条吞代码的假「字符串」。
+  const joinSnippet = [
+    'class C {',
+    '  Future<void> a() async {',
+    "    await _post('/api/telencephalon/admin/visual-tasks/' '${Uri.encodeComponent(taskId)}/frames', {});",
+    "    await _get('/hippocampus/api/ontology/${Uri.encodeComponent(tenant)}/triples'",
+    "      '${suffix.isEmpty ? '' : '?$suffix'}',",
+    "    await _delete('/hippocampus/api/memory/$id');",
+    '  }',
+    '}',
+  ].join(String.fromCharCode(10));
+  const joinSites = extractDartCallSites(joinSnippet);
+  check('Dart：相邻字面量拼接（路径不截断）', joinSites.some((s) => s.method === 'POST' && s.path === '/api/telencephalon/admin/visual-tasks/{param}/frames'));
+  check('Dart：${…} 里的引号不吞尾巴', joinSites.some((s) => s.method === 'GET' && s.path === '/hippocampus/api/ontology/{param}/triples{param}'));
+  check('Dart：拼接不凭空造出第三个调用点', joinSites.length === 3);
 
   // ⚠️ 2026-11-02：钉住「客户端文件是**自己发现**的」——
   // 原来闸只扫表里登记过的文件 ⇒ ⇒ 新写的客户端文件**永远漏报**。
