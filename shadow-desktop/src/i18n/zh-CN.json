@@ -1412,6 +1412,8 @@
     "endpointSaved": "已保存（重启后仍然有效）"
   },
   "workflowStudio": {
+    "branchBinding": "分支绑定",
+    "branchCatchAll": "兜底（不绑定分支）",
     "namePlaceholder": "workflow-name",
     "schemaLoadFailed": "读不到节点目录（端脑没答）",
     "needSchema": "先连上端脑才画得了（节点目录还没读到手）",

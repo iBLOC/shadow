@@ -13,7 +13,12 @@ vi.mock('react-i18next', async (importOriginal) => {
 });
 
 import '../../src/i18n';
-import { WorkflowStudioPage } from '../../src/pages/WorkflowStudioPage';
+import {
+  WorkflowStudioPage,
+  buildFlowDefinition,
+  parseFlowDefinition,
+  unboundBranchErrors,
+} from '../../src/pages/WorkflowStudioPage';
 import { telencephalonClient } from '../../src/lib/telencephalonClient';
 
 /**
@@ -83,6 +88,22 @@ const SCHEMA = {
         { name: 'condition_expression', ty: 'string', required: true },
         { name: 'max_iterations', ty: 'number', required: true },
       ],
+    },
+    // ⚠️ **condition 那一族**（2026-11-29 这一刀）：服务端 ⟪validate.rs⟫ 判
+    //   「condition 声明的每一分支必须有一条出边绑定它」⇒ ⇒ 夹具照真目录的形状
+    //   （expression ＋ branches），answer 也补进来（服务端要求 ≥1 个 answer）。
+    {
+      kind: 'condition',
+      available: true,
+      params: [
+        { name: 'expression', ty: 'string', required: true },
+        { name: 'branches', ty: 'list', required: true },
+      ],
+    },
+    {
+      kind: 'answer',
+      available: true,
+      params: [{ name: 'value_template', ty: 'string', required: true }],
     },
     // ⚠️ **已退役**（端脑没有插件面）⇒ ⇒ 仍在目录里，但画不出来。
     {
@@ -515,6 +536,142 @@ describe('WorkflowStudioPage —— canonical 的节点目录', () => {
     await waitFor(() => expect(mocked.createFlow).toHaveBeenCalledTimes(1));
     const def = mocked.createFlow.mock.calls[0][0] as { nodes: { params: Record<string, unknown> }[] };
     expect('retry' in def.nodes[0].params).toBe(false);
+  });
+
+  // ⚠️ **condition 的分支绑定**（2026-11-29 这一刀）：服务端判「声明的每一分支
+  //   必须有一条出边绑定它」，而画布以前把 ⟪branch⟫ 写死成 null ⇒ ⇒
+  // **结构性**画不出合法图（存一次撞一次 422，且用户无从修）。四格：绑定进 wire／
+  //   存前判住／孪生负控／草稿往返。节点 id 是随机的 ⇒ ⇒ 判据用**前缀正则**。
+  it('⚠️ **分支绑定真进 wire**（画布选「yes」⇒ 存出的那条边 ⟪branch⟫ 就是 yes；画布上也**看得见**那个 label —— 以前那一格写死 null）', async () => {
+    render(<WorkflowStudioPage />);
+    await waitFor(() => expect(screen.getByTestId('workflow-add-condition')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('workflow-add-answer'));
+    fireEvent.change(screen.getByTestId('workflow-param-value_template'), { target: { value: 'done' } });
+    fireEvent.click(screen.getByTestId('workflow-add-condition'));
+    await waitFor(() => expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(2));
+
+    fireEvent.change(screen.getByTestId('workflow-param-expression'), { target: { value: 'score > 3' } });
+    fireEvent.change(screen.getByTestId('workflow-param-branches'), { target: { value: 'yes' } });
+    fireEvent.click(screen.getByTestId(/^workflow-connect-condition/));
+    fireEvent.click(screen.getByTestId(/^workflow-connect-answer/));
+    fireEvent.change(screen.getByTestId(/^workflow-edge-branch-condition/), { target: { value: 'yes' } });
+
+    fireEvent.click(screen.getByTestId('workflow-save'));
+    await waitFor(() => expect(mocked.createFlow).toHaveBeenCalledTimes(1));
+    const def = mocked.createFlow.mock.calls[0][0] as {
+      nodes: { type: Record<string, unknown> }[];
+      edges: { from: string; to: string; branch: string | null }[];
+    };
+    expect(def.edges.length).toBe(1);
+    expect(def.edges[0].branch).toBe('yes');
+    // 「绑定」不许只住在数据里 —— 画布那条边上要**看得见**绑的是哪个分支。
+    expect(screen.getByTestId(/^workflow-edge-label-condition/).textContent).toContain('yes');
+  });
+
+  it('⚠️ **声明的分支没绑定 ⇒ 存前判住**（inline 原话 ＋ 横幅点名「no」 ＋ 不 POST；补第二条出边绑定「no」 ⇒ 存成功、两条边各自带自己的 label)', async () => {
+    render(<WorkflowStudioPage />);
+    await waitFor(() => expect(screen.getByTestId('workflow-add-condition')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('workflow-add-answer'));
+    fireEvent.change(screen.getByTestId('workflow-param-value_template'), { target: { value: 'ok' } });
+    fireEvent.click(screen.getByTestId('workflow-add-answer'));
+    fireEvent.change(screen.getByTestId('workflow-param-value_template'), { target: { value: 'ok' } });
+    fireEvent.click(screen.getByTestId('workflow-add-condition'));
+    await waitFor(() => expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(3));
+
+    fireEvent.change(screen.getByTestId('workflow-param-expression'), { target: { value: 'score > 3' } });
+    // list 那一族的「每行一项」读法 ⇒ ⇒ 两行＝两个分支声明
+    fireEvent.change(screen.getByTestId('workflow-param-branches'), { target: { value: 'yes\nno' } });
+    fireEvent.click(screen.getByTestId(/^workflow-connect-condition/));
+    fireEvent.click(screen.getAllByTestId(/^workflow-connect-answer/)[0]);
+    fireEvent.change(screen.getByTestId(/^workflow-edge-branch-condition/), { target: { value: 'yes' } });
+
+    // inline：**哪一个**分支没绑定，原话说出来（不许泛泛「分支有问题」）
+    const inline = screen.getByTestId('workflow-branch-error-no');
+    expect(inline.textContent).toContain('no');
+    expect(screen.queryByTestId('workflow-branch-error-yes')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('workflow-save'));
+    await waitFor(() => expect(screen.getByTestId('workflow-error')).toBeInTheDocument());
+    const banner = screen.getByTestId('workflow-error').textContent ?? '';
+    expect(banner).toContain('分支绑定不完整');
+    expect(banner).toContain('no');
+    // ⚠️ **不 POST** —— 服务端那侧的 422 不是用户该撞的墙（画布能判住就先判住）
+    expect(mocked.createFlow).not.toHaveBeenCalled();
+
+    // 补一条出边绑定「no」 ⇒ 提示消失 ⇒ 存成功，两条边各自的绑定都在 wire 上
+    fireEvent.click(screen.getByTestId(/^workflow-connect-condition/));
+    fireEvent.click(screen.getAllByTestId(/^workflow-connect-answer/)[1]);
+    const selects = screen.getAllByTestId(/^workflow-edge-branch-condition/);
+    fireEvent.change(selects[1], { target: { value: 'no' } });
+    expect(screen.queryByTestId('workflow-branch-error-no')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('workflow-save'));
+    await waitFor(() => expect(mocked.createFlow).toHaveBeenCalledTimes(1));
+    const def = mocked.createFlow.mock.calls[0][0] as { edges: { branch: string | null }[] };
+    expect(def.edges.map((e) => e.branch).sort()).toEqual(['no', 'yes']);
+  });
+
+  it('孪生负控：**非 condition 的边**不许被凭空绑一个分支（⟪branch⟫ 照旧 null —— 「兜底」那一格不许变成绑定)', async () => {
+    render(<WorkflowStudioPage />);
+    await waitFor(() => expect(screen.getByTestId('workflow-add-llm')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('workflow-add-answer'));
+    fireEvent.change(screen.getByTestId('workflow-param-value_template'), { target: { value: 'done' } });
+    fireEvent.click(screen.getByTestId('workflow-add-llm'));
+    await waitFor(() => expect(screen.getAllByTestId(/^workflow-node-/).length).toBe(2));
+    fireEvent.change(screen.getByTestId('workflow-param-model'), { target: { value: 'gpt-4o' } });
+    fireEvent.click(screen.getByTestId(/^workflow-connect-llm/));
+    fireEvent.click(screen.getByTestId(/^workflow-connect-answer/));
+
+    fireEvent.click(screen.getByTestId('workflow-save'));
+    await waitFor(() => expect(mocked.createFlow).toHaveBeenCalledTimes(1));
+    const def = mocked.createFlow.mock.calls[0][0] as { edges: { branch: string | null }[] };
+    expect(def.edges[0].branch).toBeNull();
+    expect(screen.queryByTestId(/^workflow-edge-label-llm/)).not.toBeInTheDocument();
+  });
+
+  it('⚠️ **草稿往返**：存进草稿的绑定重开还在（label 在画布上看得见，存出的 wire 带 ⟪branch⟫ —— 不许「重开丢绑定」)', async () => {
+    installStorage({
+      seed: {
+        // ⚠️ **key 是「shadow.workflow.<默认工作流名>」** —— 草稿按名字存
+        'shadow.workflow.my-workflow': JSON.stringify({
+          nodes: [
+            {
+              id: 'cond',
+              kind: 'condition',
+              x: 0,
+              y: 0,
+              params: { expression: 'x > 1', branches: ['yes'] },
+              policy: {},
+            },
+            { id: 'end', kind: 'answer', x: 200, y: 0, params: { value_template: 'done' }, policy: {} },
+          ],
+          edges: [{ from: 'cond', to: 'end', branch: 'yes' }],
+        }),
+      },
+    });
+    render(<WorkflowStudioPage />);
+    await waitFor(() => expect(screen.getByTestId('workflow-edge-label-cond-end')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('workflow-save'));
+    await waitFor(() => expect(mocked.createFlow).toHaveBeenCalledTimes(1));
+    const def = mocked.createFlow.mock.calls[0][0] as { edges: { branch: string | null }[] };
+    expect(def.edges[0].branch).toBe('yes');
+  });
+
+  it('⚠️ **导入带绑定的合法图再存，绑定不许丢**（⟪parseFlowDefinition⟫ 的 ⟪branch⟫ 那一格以前**没有任何尺子量** —— 反向验证 V3 删它照样全绿 ⇒ ⇒ 每个消费方都要单独钉，承 㤢⑯❶）', () => {
+    const serverShape = {
+      nodes: [
+        { id: 'cond', type: { type: 'condition', expression: 'x > 1', branches: ['yes', 'no'] } },
+        { id: 'a1', type: { type: 'answer', value_template: 'ok' } },
+        { id: 'a2', type: { type: 'answer', value_template: 'nope' } },
+      ],
+      edges: [{ from: 'cond', to: 'a1', branch: 'yes' }],
+    };
+    const { nodes, edges } = parseFlowDefinition(serverShape);
+    expect(edges[0].branch).toBe('yes');
+    // 「no」没绑定 ⇒ 同一句判据（服务端 ⟪UnboundBranchLabel⟫ 的客户端镜像）点名它
+    expect(unboundBranchErrors(nodes, edges).map((b) => b.label)).toEqual(['no']);
+    const def = buildFlowDefinition('f1', 'imported', SCHEMA as never, nodes, edges);
+    expect(def.edges[0].branch).toBe('yes');
   });
 
   it('存档读失败 ⇒ 说出「读不到」＋原因', async () => {

@@ -1412,6 +1412,8 @@
     "endpointSaved": "Saved (still applies after restart)"
   },
   "workflowStudio": {
+    "branchBinding": "Branch bindings",
+    "branchCatchAll": "Catch-all (no branch binding)",
     "namePlaceholder": "workflow-name",
     "schemaLoadFailed": "Can't read the node catalog (the endbrain did not answer)",
     "needSchema": "Connect to the endbrain first — the node catalog is not in hand yet",

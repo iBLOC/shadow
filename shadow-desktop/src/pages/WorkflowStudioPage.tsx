@@ -48,6 +48,18 @@ interface EditorNode {
 interface EditorEdge {
   from: string
   to: string
+  /**
+   * **分支绑定** —— condition 节点的出边可以绑定一个分支标签；
+   * `null`／缺席 = 兜底（catch-all，⟪build.rs⟫ 那侧「没有标签 ⇒ 兜底那一支」）。
+   *
+   * ⚠️ **这一格以前压根不存在**（2026-11-29 这一刀撞出来的事实）：
+   *   服务端 ⟪validate.rs⟫ 判「condition 声明的每一个分支标签必须有一条
+   *   绑定它的出边」（⟪UnboundBranchLabel⟫）⇒ ⇒ 而画布**结构性**画不出合法图
+   *   （⟪buildFlowDefinition⟫ 把 ⟪branch⟫ 写死成 ⟪null⟫）⇒ ⇒ 用户画得出
+   *   condition，存出去必定 422，**且画面上没有任何一处能修它**
+   *   ⇒ ⇒ 「能画／能存／能跑」三格中的第二格是空的（承 㤢⑵「UI 每一格许诺都要有尺子」）。
+   */
+  branch?: string | null
 }
 
 const NODE_W = 176
@@ -234,6 +246,40 @@ function paramShapeErrors(
 }
 
 /**
+ * condition 节点**声明**的分支标签 —— list（目录里的形状）或每行一条文本
+ * （textarea 那一族的读法）**都认**（承「元数据两读法都要认」那一族）。
+ */
+function branchLabelsOf(node: EditorNode): string[] {
+  const raw = node.params.branches
+  const items = Array.isArray(raw) ? raw : String(raw ?? '').split('\n')
+  return items.map((v) => String(v).trim()).filter((v) => v !== '')
+}
+
+/**
+ * **服务端判住的那一格，客户端存之前必须也判住** —— condition 声明的每一个
+ * 分支标签必须有一条出边绑定它（⟪validate.rs⟫ ⟪UnboundBranchLabel⟫）⇒ ⇒
+ * 以前画布没有这一格 ⇒ ⇒ 「画得出来、存不进去」。
+ *
+ * ⚠️ **同一句话喂两处**：属性面板的 inline 提示与存前的横幅都走它
+ * （承 㤢⑵「能编辑」与「能存」不许各说各话）。
+ */
+export function unboundBranchErrors(
+  nodes: EditorNode[],
+  edges: EditorEdge[],
+): { label: string; why: string }[] {
+  const bad: { label: string; why: string }[] = []
+  for (const n of nodes) {
+    if (n.kind !== 'condition') continue
+    for (const label of branchLabelsOf(n)) {
+      if (!edges.some((e) => e.from === n.id && e.branch === label)) {
+        bad.push({ label, why: `分支「${label}」没有连线绑定（${n.id}）` })
+      }
+    }
+  }
+  return bad
+}
+
+/**
  * ⚠️ **「留空」在 wire 上就是「没填」** —— 承 㤢⑲「没填 ≠ 填 0」（⟪withParam⟫
  * 清空 ⇒ 删键）：数字清空键已经消失；字符串清空是 `''` —— 键存在本身被
  * 服务端读到（⟪build.rs⟫ 把 `""` 读成有值 ⇒ ⇒ 「没填」被存成「填了空」）。
@@ -250,7 +296,7 @@ function dropBlank(obj: Record<string, unknown>): Record<string, unknown> {
 }
 
 /** 画布 ⇒ **服务端形状**的 flow 定义。 */
-function buildFlowDefinition(
+export function buildFlowDefinition(
   id: string,
   name: string,
   schema: FlowSchema,
@@ -279,7 +325,8 @@ function buildFlowDefinition(
       from: e.from,
       to: e.to,
       when: null,
-      branch: null,
+      // ⚠️ **这一格以前写死 null** ⇒ ⇒ condition 图必定 422（见 EditorEdge 注释）。
+      branch: e.branch ?? null,
       to_port: null,
     })),
     metadata: { tags: [], created_by: null, provenance: null },
@@ -287,7 +334,7 @@ function buildFlowDefinition(
 }
 
 /** **服务端形状**的 flow 定义 ⇒ 画布（导入用）。 */
-function parseFlowDefinition(raw: unknown): { nodes: EditorNode[]; edges: EditorEdge[] } {
+export function parseFlowDefinition(raw: unknown): { nodes: EditorNode[]; edges: EditorEdge[] } {
   const def = (raw ?? {}) as { nodes?: unknown[]; edges?: unknown[] }
   const nodes: EditorNode[] = (def.nodes ?? []).map((item, i) => {
     const n = (item ?? {}) as {
@@ -312,8 +359,10 @@ function parseFlowDefinition(raw: unknown): { nodes: EditorNode[]; edges: Editor
     }
   })
   const edges: EditorEdge[] = (def.edges ?? []).map((item) => {
-    const e = (item ?? {}) as { from?: string; to?: string }
-    return { from: e.from ?? '', to: e.to ?? '' }
+    // ⚠️ **branch 那一格也要抄回来** —— 否则导入一张合法图再存，绑定丢了 ⇒
+    //   「导入能读、再存就坏」（同一份形状读一半＝第二份真相源的另一面）。
+    const e = (item ?? {}) as { from?: string; to?: string; branch?: string | null }
+    return { from: e.from ?? '', to: e.to ?? '', branch: e.branch ?? null }
   })
   return { nodes, edges }
 }
@@ -533,6 +582,20 @@ export function WorkflowStudioPage() {
     [nodes, edges, updateAll],
   )
 
+  /**
+   * 改一条边的**分支绑定**（空串 = 兜底 ⇒ 存成 ⟪null⟫，⟪build.rs⟫ 那侧
+   * 「没有标签 ⇒ 兜底那一支」）。
+   */
+  const updateEdgeBranch = useCallback(
+    (from: string, to: string, branch: string) => {
+      updateAll(
+        nodes,
+        edges.map((e) => (e.from === from && e.to === to ? { ...e, branch: branch || null } : e)),
+      )
+    },
+    [nodes, edges, updateAll],
+  )
+
   // ── 拖拽 ───────────────────────────────────────────────────────────
   const onNodePointerDown = (e: React.PointerEvent, id: string) => {
     const node = nodes.find((n) => n.id === id)
@@ -610,6 +673,13 @@ export function WorkflowStudioPage() {
     const badShapes = paramShapeErrors(nodes, schema.kinds, schema.node_params ?? [])
     if (badShapes.length) {
       setError('参数形状不对：' + badShapes.join('；'))
+      return false
+    }
+    // ⚠️ **分支绑定判住** —— 服务端 validate() 判这一格（UnboundBranchLabel），
+    //   画布以前没有这一格 ⇒ ⇒ 存一次撞一次 422，而用户**无从修**。
+    const badBranches = unboundBranchErrors(nodes, edges)
+    if (badBranches.length) {
+      setError('分支绑定不完整：' + badBranches.map((b) => b.why).join('；'))
       return false
     }
     setError('')
@@ -857,6 +927,18 @@ export function WorkflowStudioPage() {
                     strokeWidth={1.5}
                     markerEnd="url(#arrow)"
                   />
+                  {/* ⚠️ **绑定的分支标签画在线上** —— 用户得看得见哪条边绑哪个分支
+                      （只藏在面板里＝「能改」与「看得见」又是两格）。 */}
+                  {e.branch && (
+                    <text
+                      x={mx}
+                      y={(y1 + y2) / 2 - 6}
+                      className="fill-muted-foreground font-mono text-[10px]"
+                      data-testid={'workflow-edge-label-' + e.from + '-' + e.to}
+                    >
+                      {e.branch}
+                    </text>
+                  )}
                   {/* 点击删除边的热区 */}
                   <line
                     x1={x1} y1={y1} x2={x2} y2={y2}
@@ -914,6 +996,7 @@ export function WorkflowStudioPage() {
               <button
                 className="absolute -right-2 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full border border-border bg-card hover:bg-primary"
                 title={t('workflowStudio.connectOut')}
+                data-testid={'workflow-connect-' + n.id}
                 onClick={(ev) => {
                   ev.stopPropagation()
                   toggleConnect(n.id)
@@ -1003,6 +1086,53 @@ export function WorkflowStudioPage() {
                   </div>
                   )
                 })}
+                {/* ⚠️ **分支绑定这一格**（2026-11-29 这一刀）：服务端判「condition
+                    声明的每一个分支必须有一条出边绑定它」⇒ ⇒ 画布必须给一处**能改**
+                    的地方（以前没有 ⇒ ⇒ 结构性画不出合法图，存一次撞一次 422）。
+                    ⚠️ 提示用**原话**照 paramError/ArtifactImageTile 的先例（词表键版欠着）。 */}
+                {selectedNode.kind === 'condition' &&
+                  (() => {
+                    const labels = branchLabelsOf(selectedNode)
+                    const unbound = unboundBranchErrors([selectedNode], edges)
+                    return (
+                      <div className="mt-2 border-t border-border pt-2">
+                            <div className="text-[11px] text-muted-foreground">
+                              {t('workflowStudio.branchBinding')}
+                            </div>
+                        {edges
+                          .filter((e) => e.from === selectedNode.id)
+                          .map((e) => (
+                            <div key={e.from + '->' + e.to} className="mt-1 flex items-center gap-2">
+                              <span className="font-mono text-[11px] text-muted-foreground">
+                                → {e.to}
+                              </span>
+                              <select
+                                className="h-7 rounded-md border border-border bg-transparent px-2 text-xs"
+                                value={e.branch ?? ''}
+                                onChange={(ev) => updateEdgeBranch(e.from, e.to, ev.target.value)}
+                                data-testid={`workflow-edge-branch-${e.from}-${e.to}`}
+                              >
+                                <option value="">{t('workflowStudio.branchCatchAll')}</option>
+                                {labels.map((label) => (
+                                  <option key={label} value={label}>
+                                    {label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          ))}
+                        {unbound.map((b) => (
+                          <p
+                            key={b.label}
+                            className="mt-1 text-[10px] text-destructive"
+                            data-testid={'workflow-branch-error-' + b.label}
+                          >
+                            {b.why}
+                          </p>
+                        ))}
+                      </div>
+                    )
+                  })()}
                 <div className="mt-2 border-t border-border pt-2">
                   <div className="text-[11px] text-muted-foreground">
                     {t('workflowStudio.policyTitle')}

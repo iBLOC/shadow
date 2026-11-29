@@ -97,6 +97,13 @@
  *        「没填」= ⟪undefined⟫ **或空串**（必填字符串留空以前一路放行 ⇒ ⇒
  *        存一份空模板 ⇒ ⇒ 跑时空模板 —— 失败长得像成功再前一格）；
  *        可选的空串在 wire 上**换成缺席**（⟪dropBlank⟫）
+ *   F11 **condition 的分支绑定：能画 ＋ 判住 ＋ 真进 wire**（2026-11-29 㤢⑶ 新加）
+ *      —— 服务端 ⟪validate.rs⟫ 判「声明的每一个分支标签必须有一条出边绑定」
+ *      （⟪UnboundBranchLabel⟫）⇒ ⇒ 画布那一格以前写死 null ⇒ ⇒ 用户**结构性地
+ *      画不出合法图**：「画得出来」与「存得进去」两格各说各话（承「在册/可达」）
+ *      ⇒ ⇒ 边映射真带 ⟪branch⟫（钉到 **build 的段** —— 裸搜会被 parse 那处喂饱）
+ *      ⇒ ⇒ 绑定选择器真接回边模型（钉到**调用点**，不是定义）
+ *      ⇒ ⇒ 存之前判住（inline 与横幅**同一句话**），且 ⟪createFlow⟫ 之前 return false
  *
  * ⚠️ **快照位钉的是「欠到哪了」不是「对错」** —— F1 的第四格／F2／F5 今天的
  *   基线**就是缺陷**（8 种节点装不上、5 个参数被丢、ToolNode 没人造）。
@@ -127,7 +134,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 36;
+export const RULE_COUNT = 37;
 
 /**
  * 事实基线（实测 ⇒ ⇒ 快照位的「今天」）。
@@ -1020,6 +1027,55 @@ export function evaluate(sources) {
         'Studio 把可选的空串照原样发上去 ⇒ ⇒ 「没填」被存成「填了空」⇒ ⇒ 服务端读到那一格存在');
     }
   }
+  // ⚠️ **F11 「condition 的分支绑定：能画 ＋ 判住 ＋ 真进 wire」**（㤢⑶ 新加）
+  //   服务端 ⟪validate.rs⟫ 判「每一个声明的分支标签必须有一条出边绑定」
+  //   （⟪UnboundBranchLabel⟫）⇒ ⇒ 画布那一格以前写死 null ⇒ ⇒ 用户**结构性地
+  //   画不出合法图**：「画得出来」与「存得进去」两格各说各话（承「在册/可达」）。
+  //   ⚠️ 词元钉法：❶ 钉到 **build 的段**（整份裸搜会被 parse 那处喂饱 —— 同一课
+  //   第四刀已经踩过）；❷ 钉到 onChange 的**调用点**（不是 ⟪updateEdgeBranch⟫ 定义）。
+  {
+    const studioCode = stripComments(desktopStudio);
+    // ❶ wire 的边真带分支 —— 钉到 build 段，不是整份裸搜。
+    const buildSeg = segmentBetween(
+      studioCode,
+      'edges: edges.map((e) => ({',
+      'metadata: { tags:',
+    );
+    if (hits(buildSeg, 'branch: e.branch ?? null') === 0) {
+      add('F11', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
+        'Studio wire 的边写死分支 ⇒ ⇒ condition 图必定 422，用户从画布**无从修**');
+    }
+    // ❷ 导入那一条也抄回那一格 —— 否则合法图往返一次变成非法图。
+    if (hits(studioCode, "branch: e.branch ?? null }") === 0) {
+      add('F11', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
+        'Studio 导入丢掉分支绑定 ⇒ ⇒ 服务端存的合法图往返后自己撞 422');
+    }
+    // ❸ 绑定选择器存在（「能画」那一格）。
+    if (hits(studioCode, 'workflow-edge-branch-') === 0) {
+      add('F11', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
+        'Studio 没有 condition 出边的绑定选择器 ⇒ ⇒ 「能画」那一格缺席');
+    }
+    // ❴ 选择器真写回边模型 —— 钉到**调用点**（onChange），不是函数定义。
+    if (hits(studioCode, 'updateEdgeBranch(e.from, e.to,') === 0) {
+      add('F11', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
+        'Studio 选择器 onChange 不写回边 ⇒ ⇒ 选择器是装饰，画完照样非法');
+    }
+    // ❵ 判住：存之前判，且 ⟪createFlow⟫ 之前 return false —— 只说不拦不算判住。
+    const guardSeg = segmentBetween(
+      studioCode,
+      'const badBranches = unboundBranchErrors(nodes, edges)',
+      'createFlow(def)',
+    );
+    if (hits(guardSeg, 'return false') === 0) {
+      add('F11', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
+        'Studio 分支判据只说出来不拦 ⇒ ⇒ createFlow 照样被存一份非法图（失败长得像成功）');
+    }
+    // ❻ 判据语义与服务端同：**标签被哪条边绑定**，不是「有没有出边」。
+    if (hits(studioCode, 'e.branch === label') === 0) {
+      add('F11', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
+        'Studio 只判「有没有出边」不判「标签绑在哪条边」 ⇒ ⇒ 判据与服务端不同源');
+    }
+  }
   return findings;
 }
 
@@ -1487,6 +1543,23 @@ export function goodFixtures() {
       "    if (typeof v === 'string' && v.trim() === '') continue",
       "    out[k] = v",
       "}",
+      // F11 的形状（build 段 / parse 行 / 选择器 / 守卫 —— 缩进逐字对齐变异串）
+      '    edges: edges.map((e) => ({',
+      '      branch: e.branch ?? null,',
+      '    })),',
+      '    metadata: { tags: [], created_by: null, provenance: null },',
+      "    return { from: e.from ?? '', to: e.to ?? '', branch: e.branch ?? null }",
+      '                data-testid={`workflow-edge-branch-${e.from}-${e.to}`}',
+      '                onChange={(ev) => updateEdgeBranch(e.from, e.to, ev.target.value)}',
+      '    const badBranches = unboundBranchErrors(nodes, edges)',
+      '    if (badBranches.length) {',
+      "      setError('分支绑定不完整：' + badBranches.map((b) => b.why).join('；'))",
+      '      return false',
+      '    }',
+      // ⚠️ ⟪createFlow⟫ 在夹具里**只许出现一次** —— 第二份会把 M-F4b 喂饱（尺子钝）。
+      '      if (!edges.some((e) => e.from === n.id && e.branch === label)) {',
+      '        bad.push({ label })',
+      '      }',
     ].join(NL),
     desktopClient: [
       'export interface FlowKindSpec {',
@@ -1959,6 +2032,61 @@ export function selfTest() {
         '',
       ),
       rule: 'F10',
+    },
+    // ---- F11（㤢⑶）：condition 分支绑定，一格一处变异 ----
+    {
+      name: 'M-F11a wire 的边又写死 branch: null（build 段退化）',
+      key: 'desktopStudio',
+      text: good.desktopStudio.replace(
+        '      branch: e.branch ?? null,' + NL,
+        '      branch: null,' + NL,
+      ),
+      rule: 'F11',
+    },
+    {
+      name: 'M-F11b parse 又丢掉那一格（合法图往返变非法）',
+      key: 'desktopStudio',
+      text: good.desktopStudio.replace(
+        "branch: e.branch ?? null }" + NL,
+        "branch: null }" + NL,
+      ),
+      rule: 'F11',
+    },
+    {
+      name: 'M-F11c 绑定选择器又没有（「能画」那一格缺席）',
+      key: 'desktopStudio',
+      text: good.desktopStudio.replace(
+        '                data-testid={`workflow-edge-branch-${e.from}-${e.to}`}' + NL,
+        '',
+      ),
+      rule: 'F11',
+    },
+    {
+      name: 'M-F11d 选择器 onChange 又不写回边（装饰）',
+      key: 'desktopStudio',
+      text: good.desktopStudio.replace(
+        '                onChange={(ev) => updateEdgeBranch(e.from, e.to, ev.target.value)}' + NL,
+        '                onChange={() => undefined}' + NL,
+      ),
+      rule: 'F11',
+    },
+    {
+      name: 'M-F11e 分支判据只说出来不拦（createFlow 之前不 return false）',
+      key: 'desktopStudio',
+      text: good.desktopStudio.replace(
+        '      return false' + NL,
+        '',
+      ),
+      rule: 'F11',
+    },
+    {
+      name: 'M-F11f 判据语义退化：只判「有没有出边」不判标签绑在哪条边',
+      key: 'desktopStudio',
+      text: good.desktopStudio.replace(
+        '      if (!edges.some((e) => e.from === n.id && e.branch === label)) {' + NL,
+        '      if (!edges.some((e) => e.from === n.id)) {' + NL,
+      ),
+      rule: 'F11',
     },
     {
       name: 'M-B13a 直送的请求体那一格没了（送到≠生效）',
