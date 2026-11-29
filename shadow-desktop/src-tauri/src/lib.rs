@@ -850,7 +850,15 @@ async fn identity_import(code: String, shadow_key: String) -> Result<serde_json:
         crate::telencephalon_http::DEFAULT_ADDR
     );
     let client = reqwest::Client::new();
-    let mut request = client.post(&url).json(&serde_json::json!({ "code": code }));
+    // ⚠️ **这把钥匙不能挂在条件里**：`/shadow/v1/identity` 挂在读门后面
+    // （`/shadow/v1/*` ⇒ 读门 = shadow ∪ admin），而 `shadow_key` 是前端
+    // 传进来的格 —— 一旦它为空，这一发**不带任何凭据** ⇒ 必 401，而用户
+    // 看到的是「导入失败」（其实是「没带钥匙」）。
+    // ⇒ ⇒ admin 钥匙**恒挂**（读门与写门都开），影子锁是额外的一把。
+    let mut request = client
+        .post(&url)
+        .headers(crate::provider_manager::brain_headers())
+        .json(&serde_json::json!({ "code": code }));
     if !shadow_key.trim().is_empty() {
         request = request.header("X-Shadow-Key", shadow_key.trim());
     }

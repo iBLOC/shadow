@@ -51,6 +51,7 @@ export function parsePolicyText(raw) {
       return;
     }
     entries.push({
+      pattern,
       segments,
       tailWildcard: segments[segments.length - 1] === '*',
       method: method === '*' ? null : method,
@@ -88,6 +89,59 @@ export function moreSpecific(c, cur) {
   if (cm !== rm) return cm;
   if (c.segments.length !== cur.segments.length) return c.segments.length > cur.segments.length;
   return c.line < cur.line;
+}
+
+/**
+ * 门 → **这道门认哪几把钥匙**。
+ *
+ * ⚠️ 这张表住在**镜像**里，不在闸里 —— 因为「哪扇门认哪几把钥匙」是
+ * **服务端事实**（`auth_middleware.rs` 的 `credential_matches_door`），
+ * 闸抄一份 ⇒ 漂一次 ⇒ 假红（明明递了钥匙却报「必 401」）。
+ *
+ * - `null` —— **认不出**（判不了，不猜）；
+ * - `[]` —— `open`：这道门**不收钥匙** ⇒ 谁都能进 ⇒ 这一发不受门管；
+ * - `closed` —— **没进门型表** ⇒ 服务端默认关（fail-closed）⇒ 这一发
+ *   「未进门型表」照实报告，不装绿也不判红。
+ */
+export const ACCEPTS_BY_DOOR = {
+  open: [],
+  read: ['shadow', 'admin'],
+  admin: ['admin'],
+  owner: ['internal', 'admin'],
+  shadow: ['shadow'],
+  closed: null,
+};
+
+/** 这道门认哪几把钥匙？认不出 ⇒ `null`。 */
+export function acceptsFor(door) {
+  return Object.prototype.hasOwnProperty.call(ACCEPTS_BY_DOOR, door) ? ACCEPTS_BY_DOOR[door] : null;
+}
+
+/**
+ * 把**客户端形状的路径**还原成**门表形状的路径**：
+ * `{id}`／`${providerId}`／`{...}` ⇒ `*`（通配段）。
+ *
+ * ⚠️ 门表里的路径**没有** `{…}` 段（只有 `*` 尾巴），所以客户端那一侧的
+ * 插值段必须先换成 `*` 才能喂进 `resolveDoor` —— **不写第二把尺子**。
+ */
+export function concreteize(pattern) {
+  return pattern
+    .split('/')
+    .filter(Boolean)
+    .map((s) => (s.startsWith('{') || s.startsWith('$') ? '*' : s))
+    .join('/');
+}
+
+/**
+ * 「客户端这一发打的是哪扇门」 —— **唯一**的路由→门推导。
+ *
+ * `resolveDoor` 的返回里没有「认哪几把钥匙」⇒ 这一层补上；
+ * 没匹配到任何行 ⇒ `door: 'closed'`（服务端 fail-closed 的另一半）。
+ */
+export function doorOfCall(pattern, method, entries) {
+  const p = concreteize(pattern);
+  const r = resolveDoor(p, method, entries);
+  return { ...r, pattern: p, accepts: acceptsFor(r.door) };
 }
 
 export function resolveDoor(path, method, entries) {

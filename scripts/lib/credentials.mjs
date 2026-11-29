@@ -1,4 +1,10 @@
 import { stripComments, matchBrace, matchDelim, skipString, skipCharOrLifetime, makeLineIndex } from './strip-comments.mjs';
+// ⚠️⚠️ **路由→门这一跳走镜像**（`lib/door-policy.mjs`）—— 权威在端脑的
+// `src/api/door.rs` ＋ `src/api/door_policy.txt`，而镜像本身由
+// `check-door-policy-parity.mjs` 机器对账。
+// ⇒ 闸里**再写一把匹配器** ⇒ ⇒ 「哪条路由归哪扇门」就有两份答案
+// ⇒ ⇒ 一份认 `/models/providers/*`（前缀）另一份不认 ⇒ ⇒ 分母静默缩水。
+import { doorOfCall } from './door-policy.mjs';
 
 /**
  * 客户端凭据判定 —— **共享判据**（providers 闸与 A/B 面闸用同一份 ⇒ 免得两个闸各说各话）。
@@ -418,17 +424,42 @@ export function rustRequestChain(body) {
  * `.headers(brain_headers())`（**带括号**的真形状）**扫不到** ⇒ ⇒ 假红。
  * ⚠️ 钥匙必须在 `.send()` **之前**递。
  */
-export function rustChainAttaches(body, builders, sendPos) {
+export function rustChainAttaches(body, builders, sendPos, params = []) {
   const out = [];
-  const re = /\.headers\(\s*([A-Za-z_][A-Za-z0-9_]*)(?:\s*\(\s*\))?\s*\)|\.header\(\s*("[^"]+)"\s*,/g;
+  const guards = rustConditionRanges(body);
+  const guardOf = (pos) => guards.find((g) => pos > g.start && pos < g.end) || null;
+  // ⚠️⚠️ **这一格曾经是假红的入口**：只认裸标识符的 `.headers(brain_headers())`
+  // ⇒ 而宿主腿里跨模块的写法是 `.headers(crate::provider_manager::brain_headers())`
+  // ⇒ 正则**不匹配** ⇒ 这一发「没递任何头」⇒ 真递钥匙的形状被判 401。
+  // ⇒ ⇒ 通形:**尺子只认一种写法，另一写法就失明**（与「只认带 scheme 的 URL」同族）。
+  const re =
+    /\.headers\(\s*((?:[A-Za-z_][A-Za-z0-9_]*::)*[A-Za-z_][A-Za-z0-9_]*)(?:\s*\(\s*\))?\s*\)|\.header\(\s*("[^"]+)"\s*,/g;
   let m;
   while ((m = re.exec(body)) !== null) {
     if (m.index > sendPos) continue;
+    const guard = guardOf(m.index);
+    const conditional = !!guard && /\.is_empty\s*\(\s*\)/.test(guard.cond);
     if (m[1]) {
-      const ident = m[1];
+      // `crate::provider_manager::brain_headers` ⇒ 构建器登记住在**函数名**那一层，
+      // 所以查表用最后一段；`via` 保留全路径，读读数的人能看到是哪模块。
+      const ident = m[1].split('::').filter(Boolean).pop();
       const builder = builders.get(ident);
       if (builder) {
-        for (const t of builder.pairs) out.push({ ...t, via: ident, pos: m.index });
+        // ⚠️⚠️ **条件性不许停在构建器那一跳**：构建器内部 `if !token.is_empty()`
+        // 里的 insert ⇒ 每一发都是条件挂 ⇒ 站点也必须判条件挂。
+        // 旧版只量**站点**那一层的条件 ⇒ 构建器行 ❌、站点行 ✅ ⇒
+        // 「打印里的红」与「判决里的红」脱钩 ⇒ **失败长得像成功**。
+        // ⇒ ⇒ 通形:**上一跳的缺陷要往下传**（与「送到 ≠ 生效」同一族，
+        // 只是方向相反：上游坏 ⇒ 下游跟着坏）。
+        for (const t of builder.pairs) {
+          out.push({
+            ...t,
+            via: ident,
+            pos: m.index,
+            conditional: conditional || t.conditional,
+            cond: guard ? guard.cond : t.cond,
+          });
+        }
       } else {
         out.push({
           kind: null,
@@ -437,6 +468,8 @@ export function rustChainAttaches(body, builders, sendPos) {
           unresolved: true,
           why: `.headers(${ident}) —— ${ident} 不是认得的钥匙构建器 ⇒ 判不了`,
           pos: m.index,
+          conditional,
+          cond: guard ? guard.cond : null,
         });
       }
     } else {
@@ -446,14 +479,21 @@ export function rustChainAttaches(body, builders, sendPos) {
       const header = m[2].replace(/"/g, '');
       const name = header.toLowerCase();
       const kind = RUST_HEADER_KINDS[name] ?? null;
-      const open = m.index + m[0].length - 1;
+      // ⚠️⚠️ **这里曾经是一把钝尺**：正则 `m[0]` 是 `.header("x-admin-token",`
+      // （含头名与逗号），按 `m.index + m[0].length - 1` 算「开括号」⇒ 算到的其实是
+      // **逗号** ⇒ 从逗号往后找 `)` ⇒ 只剩值本身 ⇒ `splitTopLevelRust` 只有一格
+      // ⇒ `argAt(…, 1)` 取到 `null` ⇒ ⇒ **值永远是空串** ⇒ 「来自真源（）」恒绿。
+      // ⇒ 「inline 头写死字面量／只读 env／值住在参数里」这一族**结构性看不见**
+      // ⇒ ⇒ 通形:**取参数要从开括号算，不是从正则的末尾算**（正则多吃掉几个字符，
+      // 尺子就钝一格，而自检照样绿——旧 R6 那条「绿」是巧合，不是判据）。
+      const open = body.indexOf('(', m.index);
       const value = (rustArgAt(body, open, 1) || '').trim();
       if (!kind) {
-        out.push({ kind: null, via: 'inline:' + header, ok: false, unknownHeader: true,
-          why: `递的头 ${header} 不是凭据头`, pos: m.index });
+        out.push({ kind: null, header, via: 'inline:' + header, ok: false, unknownHeader: true,
+          why: `递的头 ${header} 不是凭据头`, pos: m.index, conditional, cond: guard ? guard.cond : null });
         continue;
       }
-      out.push({ kind, via: 'inline:' + m[2], ...rustValueTruth(kind, value, body), pos: m.index });
+      out.push({ kind, header, via: 'inline:' + header, ...rustValueTruth(kind, value, body, params), pos: m.index, conditional, cond: guard ? guard.cond : null });
     }
   }
   return out;
@@ -462,13 +502,31 @@ export function rustChainAttaches(body, builders, sendPos) {
 /**
  * 一个头值**到底是不是一把真钥匙**（第 2、3 跳）：
  *   - 写死字面量 ⇒ 假（后门形状）；
- *   - admin 那一把必须来自真源 `admin_token()`（env 单独读 ⇒ 不算）。
+ *   - admin 那一把必须来自真源 `admin_token()`（env 单独读 ⇒ 不算）；
+ *   - **钥匙住在函数参数里** ⇒ 「判不了」——真值在**调用点**那一层，
+ *     静态看不见 ⇒ 不许说「来自真源」。
+ *
+ * ⚠️⚠️ 这一格是**补二十九**新钉的牙（旧版恒判「来自真源」⇒ 假绿）：
+ * 桌面宿主腿里 `identity_import(code, shadow_key)` 的钥匙是**前端递进来的参数**，
+ * 而桌面前端**没有**影子锁可配（`telencephalon_http.rs:395` 原话：「桌面前端的
+ * `X-Shadow-Key` 仍然递不出来 ⇒ 它走的是 admin 那一支」）⇒ ⇒ 那一跳挂在
+ * `if !shadow_key.trim().is_empty()` 里 ⇒ ⇒ **参数为空时不带钥匙** ⇒ ⇒ 必 401。
+ * 「挂了一个条件里的钥匙」与「没挂钥匙」在界面上**长得一模一样**。
  */
-export function rustValueTruth(kind, value, body) {
+export function rustValueTruth(kind, value, body, params = []) {
   const literal = /^\s*"[^"]*"\s*$/.test(value) || /from_static\s*\(\s*"[^"]*"\s*\)/.test(value);
   if (literal) return { ok: false, why: '值是写死的字面量 ⇒ 不是真钥匙' };
   if (kind === 'admin' && !RUST_ADMIN_TRUTH_SOURCE.test(body)) {
     return { ok: false, why: '值没有来自真源 admin_token()（只读 env／来源不明）' };
+  }
+  // 值形状 `shadow_key` / `&shadow_key` / `shadow_key.trim()` ⇒ 根名字是**参数**
+  const root = /^\s*(&\s*)?([A-Za-z_][A-Za-z0-9_]*)(?:\s*\.\s*[A-Za-z_]+\s*\(\s*\))?\s*$/.exec(value);
+  if (root && params.some((p) => p.name === root[2])) {
+    return {
+      ok: false,
+      unresolved: true,
+      why: `钥匙住在**函数参数** ${root[2]} 里 ⇒ 真值由调用方递进来，静态看不见 ⇒ 判不了（不许说「来自真源」）`,
+    };
   }
   return { ok: true, why: '来自真源（' + (value || '').slice(0, 40) + '）' };
 }
@@ -484,6 +542,7 @@ export function rustHeaderBuilders(code) {
   const map = new Map();
   for (const fn of rustFnRanges(code)) {
     const pairs = [];
+    const guards = rustConditionRanges(fn.body);
     const re = /\.(insert|append|header)\s*\(/g;
     let m;
     while ((m = re.exec(fn.body)) !== null) {
@@ -494,11 +553,15 @@ export function rustHeaderBuilders(code) {
       if (!name) continue;
       const kind = RUST_HEADER_KINDS[name] ?? null;
       const value = kind ? (rustArgAt(fn.body, open, 1) || '').trim() : '';
+      const guard = guards.find((g) => m.index > g.start && m.index < g.end) || null;
+      const conditional = !!guard && /\.is_empty\s*\(\s*\)/.test(guard.cond);
       pairs.push({
         header: name,
         kind,
         via: fn.name,
-        ...(kind ? rustValueTruth(kind, value, fn.body) : { ok: false, why: `递的头 ${name} 不是凭据头` }),
+        ...(kind ? rustValueTruth(kind, value, fn.body, fn.params) : { ok: false, why: `递的头 ${name} 不是凭据头` }),
+        conditional,
+        cond: guard ? guard.cond : null,
         pos: m.index,
       });
     }
@@ -582,23 +645,32 @@ export function rustHelperShape(fn, chain) {
   return null;
 }
 
-/** 路由匹配（段数相等；`{}` 段通配）。与 TS 闸同一口径。 */
-export function rustRouteMatch(entries, method, pattern) {
-  if (!pattern) return null;
-  for (const e of entries) {
-    if (e.method !== method) continue;
-    const sp = e.path.split('/').filter(Boolean);
-    const cp = pattern.split('/').filter(Boolean);
-    if (sp.length !== cp.length) continue;
-    let ok = true;
-    for (let i = 0; i < sp.length; i++) {
-      const sw = sp[i].startsWith('{'), cw = cp[i].startsWith('{');
-      if (sw || cw) continue;
-      if (sp[i] !== cp[i]) { ok = false; break; }
-    }
-    if (ok) return e;
+// ⚠️ 尺子搬家记录：这里曾经有一把**第二尺子**（`rustRouteMatch`：段数相等 +
+// `{}` 通配），它只认 providers 那一族路由的形状 ⇒ ⇒ 权威门表里的 `*` 尾巴／
+// `auto`／前缀匹配**一概看不见** ⇒ ⇒ 「分母缺一门」。路由→门这一跳现在**只剩**
+// `lib/door-policy.mjs` 的 `doorOfCall`（镜像 + 一致性闸判过）
+// ⇒ ⇒ 通形:**同一件事不许有两份实现**。
+
+/**
+ * 「钥匙挂在条件里」这一格的尺子：找出**条件块**的区间。
+ *
+ * ⚠️ 判据只在条件里有 `.is_empty()` 时才咬 ⇒ ⇒ 构建器里那个
+ * `if let Ok(value) = HeaderValue::from_str(&token)`（值构不成头就不挂头，
+ * **fail-closed**）不算「挂在条件里」——它判的是「能不能构成头」，
+ * 不是「这把钥匙存不存在」。把两者混为一谈 ⇒ ⇒ 真构建器被判红。
+ */
+export function rustConditionRanges(body) {
+  const out = [];
+  const re = /\bif\b/g;
+  let m;
+  while ((m = re.exec(body)) !== null) {
+    const brace = body.indexOf('{', m.index);
+    if (brace < 0) continue;
+    const end = matchBrace(body, brace);
+    if (end < 0) continue;
+    out.push({ start: brace, end, cond: body.slice(m.index + 2, brace).trim() });
   }
-  return null;
+  return out;
 }
 
 /**
@@ -638,7 +710,8 @@ export function rustResolveLocal(body, urlText, params) {
 /**
  * 扫 Rust 宿主腿（`src-tauri/src`）。
  * @param {Array<{rel:string, raw:string}>} sources 已读好的文件
- * @param {Array<{method:string,path:string,accepts:string[]}>} entries 服务端门表
+ * @param {Array} entries **权威门表**（`telencephalon/src/api/door_policy.txt`）
+ *   经 `lib/door-policy.mjs` 解析出的镜像条目 —— 不是 providers.rs 那一族路由。
  *
  * ⚠️⚠️ **两遍**：helper 与构建器是**跨文件**的（`brain_get` 住在
  * provider_manager.rs，调用点在 external_tools.rs）⇒ ⇒ 第一遍建**全局** registry，
@@ -646,7 +719,7 @@ export function rustResolveLocal(body, urlText, params) {
  * ⇒ ⇒ 「分母缺一族」变成「分母缺一文件」——同一个病，换了一层皮。
  */
 export function scanRustHost(sources, entries) {
-  const red = [], unknown = [], green = [], test = [], other = [], builders = [];
+  const red = [], unknown = [], green = [], test = [], other = [], unlisted = [], builders = [];
 
   const parsed = sources.map((src) => {
     const code = stripComments(src.raw, { nested: true, rust: true });
@@ -662,15 +735,30 @@ export function scanRustHost(sources, entries) {
   const globalBuilders = new Map();
   for (const p of parsed) for (const [k, v] of p.builders) if (!globalBuilders.has(k)) globalBuilders.set(k, v);
 
+  // ⚠️ **只有被链上引用过的头源才算「构建器」**。一个发请求的 fn 里 inline 挂头
+  // （`identity_import` 那种）是**站点**，不是构建器 ⇒ 不筛 ⇒ 同一处报两次
+  // （一次「构建器 ❌」＋一次「站点 ❌」）⇒ 「红」这一格的分母含糊。
+  const referenced = new Set();
+  const refRe = /\.headers\(\s*((?:[A-Za-z_][A-Za-z0-9_]*::)*[A-Za-z_][A-Za-z0-9_]*)/g;
+  for (const p of parsed) {
+    let mm;
+    while ((mm = refRe.exec(p.code)) !== null) {
+      referenced.add(mm[1].split('::').filter(Boolean).pop());
+    }
+  }
+
   // 「钥匙构建器」单独报 —— 第 2/3 跳的牙在这里。
   for (const p of parsed) {
     for (const b of p.builders.values()) {
       if (!b.pairs.some((x) => x.kind)) continue;
+      if (!referenced.has(b.name)) continue;
       builders.push({
         rel: p.rel, line: p.lineOf(b.start), name: b.name,
-        ok: b.pairs.some((x) => x.kind && x.ok),
+        ok: b.pairs.some((x) => x.kind && x.ok && !x.conditional),
         headers: b.pairs.map((x) => x.header).join(', '),
-        why: b.pairs.map((x) => x.why).join('；'),
+        why: b.pairs
+          .map((x) => (x.conditional ? `挂在条件里（if ${x.cond}）⇒ 条件为假时这一发不带这一头` : x.why))
+          .join('；'),
       });
     }
   }
@@ -686,7 +774,7 @@ export function scanRustHost(sources, entries) {
       if (!shape) continue;
       helpers.set(fn.name, {
         fn, chain, shape,
-        attaches: rustChainAttaches(fn.body, visible, chain.sendPos),
+        attaches: rustChainAttaches(fn.body, visible, chain.sendPos, fn.params),
         defRel: p.rel, defLine: p.lineOf(fn.start),
       });
     }
@@ -720,19 +808,36 @@ export function scanRustHost(sources, entries) {
           test.push({ rel: p.rel, line, route: helper.chain.method + ' ' + (pattern || '(路径认不出)'), via: attachText, why: '测试区（假端脑）⇒ 不在分母' });
           continue;
         }
-        const route = rustRouteMatch(entries, helper.chain.method, pattern);
-        if (!route) {
-          const face = rustBaseFace(baseArg);
-          if (face.face === 'other') {
-            other.push({ rel: p.rel, line, route: helper.chain.method + ' ' + (pattern || '(路径认不出)'), why: face.why });
-          } else if (pattern) {
-            other.push({ rel: p.rel, line, route: helper.chain.method + ' ' + pattern, why: '大脑面上的另一张路由（不在门表里）' });
-          } else {
-            unknown.push({ rel: p.rel, line, route: helper.chain.method + ' (路径认不出)', why: 'helper 调用点的路径是运行时值 ⇒ 静态判不了路由' });
-          }
+        // ⚠️ **先归面，再判门**：权威门表里有 `/v1/* * auto` 这样的行，
+        // 若先查门，打**别的进程**的 base（neuron／opencode／写死地址）
+        // 也被归进「大脑面」⇒ ⇒ 假红。分母的定义要先于分母的判。
+        const face = rustBaseFace(baseArg);
+        if (face.face === 'other') {
+          other.push({ rel: p.rel, line, route: helper.chain.method + ' ' + (pattern || '(路径认不出)'), why: face.why });
           continue;
         }
-        pushSite({ rel: p.rel, line, route: helper.chain.method + ' ' + route.path, via: attachText, door: route.accepts.join('/'), accepts: route.accepts, helper: helper.fn.name }, helper.attaches);
+        if (face.face === 'unknown') {
+          unknown.push({ rel: p.rel, line, route: helper.chain.method + ' ' + (pattern || '(路径认不出)'), why: 'base 来源认不出来 ⇒ 对端是哪台机器判不了' });
+          continue;
+        }
+        if (!pattern) {
+          unknown.push({ rel: p.rel, line, route: helper.chain.method + ' (路径认不出)', why: 'helper 调用点的路径是运行时值 ⇒ 静态判不了路由' });
+          continue;
+        }
+        const call = doorOfCall(pattern, helper.chain.method, entries);
+        if (call.door === 'closed') {
+          unlisted.push({ rel: p.rel, line, route: helper.chain.method + ' ' + pattern, why: '未进门型表 ⇒ 服务端默认关；该不该进表由 check-door-policy 判' });
+          continue;
+        }
+        if (!call.accepts) {
+          unknown.push({ rel: p.rel, line, route: helper.chain.method + ' ' + pattern, why: '门表那一格的门型认不出 ⇒ 判不了' });
+          continue;
+        }
+        if (call.accepts.length === 0) {
+          green.push({ rel: p.rel, line, route: helper.chain.method + ' ' + call.pattern, via: attachText, door: 'open', accepts: [] });
+          continue;
+        }
+        pushSite({ rel: p.rel, line, route: helper.chain.method + ' ' + call.pattern, via: attachText, door: call.door, accepts: call.accepts, helper: helper.fn.name }, helper.attaches);
       }
     }
   }
@@ -744,7 +849,7 @@ export function scanRustHost(sources, entries) {
       const chain = rustRequestChain(fn.body);
       if (!chain) continue;
       const visible = new Map([...globalBuilders, ...p.builders]);
-      const attaches = rustChainAttaches(fn.body, visible, chain.sendPos);
+      const attaches = rustChainAttaches(fn.body, visible, chain.sendPos, fn.params);
       const urlExpr = rustResolveLocal(fn.body, chain.url, fn.params);
       const pattern = rustUrlPathOf(urlExpr) ?? rustPathPattern(urlExpr);
       const line = p.lineOf(fn.start);
@@ -771,28 +876,59 @@ export function scanRustHost(sources, entries) {
         }
         continue;
       }
-      const route = rustRouteMatch(entries, chain.method, pattern);
-      if (!route) {
-        other.push({ rel: p.rel, line, route: chain.method + ' ' + pattern, why: '大脑面上的另一张路由（不在门表里）' });
+      const call = doorOfCall(pattern, chain.method, entries);
+      if (call.door === 'closed') {
+        unlisted.push({ rel: p.rel, line, route: chain.method + ' ' + pattern, why: '未进门型表 ⇒ 服务端默认关；该不该进表由 check-door-policy 判' });
         continue;
       }
-      pushSite({ rel: p.rel, line, route: chain.method + ' ' + route.path, via: attachText, door: route.accepts.join('/'), accepts: route.accepts }, attaches);
+      if (!call.accepts) {
+        unknown.push({ rel: p.rel, line, route: chain.method + ' ' + pattern, why: '门表那一格的门型认不出 ⇒ 判不了' });
+        continue;
+      }
+      if (call.accepts.length === 0) {
+        green.push({ rel: p.rel, line, route: chain.method + ' ' + call.pattern, via: attachText, door: 'open', accepts: [] });
+        continue;
+      }
+      pushSite({ rel: p.rel, line, route: chain.method + ' ' + call.pattern, via: attachText, door: call.door, accepts: call.accepts }, attaches);
     }
   }
 
-  return { red, unknown, green, test, other, builders, files: sources.length };
+  return { red, unknown, green, test, other, unlisted, builders, files: sources.length };
 }
 
 /**
- * 「这一发能不能过这道门」 —— Rust 版：
- *   递的头里**有一把真钥匙**（kind ∈ accepts 且 `ok`）⇒ 过；
- *   递的头是**认不得的构建器** ⇒ 「判不了」（不判红、也不判绿）。
+ * 「这一发能不能过这道门」 —— Rust 版，**按确定性排序**：
+ *   ① 有一把真钥匙（kind ∈ accepts 且 `ok`）⇒ 过；
+ *   ② 钥匙挂在 `if !key.is_empty()` 里 ⇒ 条件为假时这一发**不带凭据** ⇒ 红；
+ *   ③ 递的头不被这道门认 ⇒ 红；
+ *   ④ 真值住在函数参数里 ⇒ 「判不了」（不判红、也不装绿）；
+ *   ⑤ 递的头不是凭据 ⇒ 红。
+ *
+ * ⚠️⚠️ 顺序就是牙：真钥匙优先 ⇒ ⇒ 「admin 恒有 + shadow 挂在条件里」
+ * 是**过**（有一把就够）；而「只有一把条件里的钥匙」是**红**。
+ * 若把「判不了」排在最前 ⇒ ⇒ 条件里的钥匙会被记成「判不了」⇒ ⇒
+ * 真缺陷**停在 unknown** 那一格（判不了比红更隐蔽）。
  */
 export function rustAttachesPass(attaches, accepts) {
   if (!attaches.length) {
     return { ok: false, why: '这一跳没递任何头 ⇒ 门一上必 401' };
   }
   const acceptSet = new Set(accepts);
+  // ⚠️⚠️ **这一格曾经是假绿的入口**：`ok` 量的是「值的形状是不是一把真钥匙」，
+  // 不是「这一发**恒**带这把钥匙」。一把挂在 `if !key.is_empty()` 里的钥匙
+  // 在①那一格与恒挂的钥匙**逐字同形** ⇒ 「条件为假时不带凭据」这一族
+  // 结构性看不见 ⇒ ⇒ **通形:「钥匙真」与「钥匙恒挂」是两格**
+  // （与「送到 ≠ 生效」「在册 ≠ 可达」同族）。
+  for (const a of attaches) {
+    if (a.kind && acceptSet.has(a.kind) && a.ok && !a.conditional) {
+      return { ok: true, why: `${a.via} 递 ${a.header}（真钥匙，且恒挂）` };
+    }
+  }
+  for (const a of attaches) {
+    if (a.conditional && a.kind && acceptSet.has(a.kind)) {
+      return { ok: false, why: `${a.via} 递 ${a.header} —— 挂在条件里（if ${a.cond}）⇒ 条件为假时这一发**不带任何凭据** ⇒ 必 401` };
+    }
+  }
   for (const a of attaches) {
     if (a.unresolved) return { ok: false, unknown: true, why: a.why };
     if (!a.kind) continue;

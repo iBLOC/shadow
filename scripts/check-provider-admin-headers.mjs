@@ -47,16 +47,21 @@
  *
  * ## 判据来自哪里（不是手抄）
  *
- * ⚠️ 路由清单**从服务端源码里解析**（`../telencephalon/src/api/providers.rs`
- * 的 `provider_routes()`）⇒ ⇒ **服务端改了路由，闸自动跟着改**；
- * ⇒ 解析不到 ⇒ **退出码 2**（判据过期/源不在）⇒ **绝不「静默全绿」**。
+ * ⚠️ 分母**不是某几个路由文件**，而是**权威门表**
+ * `../telencephalon/src/api/door_policy.txt`（81 行）经
+ * `scripts/lib/door-policy.mjs` 的镜像推出「这一发归哪扇门 → 那扇门认哪几把钥匙」
+ * ⇒ ⇒ **服务端改了门，闸自动跟着改**；
+ * ⇒ 门表读不到 / 解析不出 ⇒ **退出码 2**（判据过期/源不在）⇒ **绝不「静默全绿」**。
  *
- * ## 退出码
+ * ## 退出码 —— 「真红」与「判不了」必须分家
  *
- * * `0` —— 全绿（每一处打这张面的请求都带了凭据）；
- * * `1` —— **有红**（有调用点没带凭据 ⇒ 门一上就会 401）；
- * * `2` —— **探测器坏了**（判据源找不到 / 解析不出路由 / 自检不过）⇒
- *   ⇒ 「不知道」**不等于**「没问题」。
+ * * `0` —— 没有真红。**但**若有「判不了」的调用点（base 是运行时值／路径抽不出），
+ *   必须**说出来**：那一格**没验成**，不是「没问题」（通形:**盲区不阻断，但必须自报**，
+ *   与 `check-client-endpoint-map` 的 blind 同一口径）；
+ * * `1` —— **有真红**（调用点确实没带这道门认的凭据 ⇒ 门一上就会 401），
+ *   或这张面**还没挂门**；
+ * * `2` —— **探测器坏了**（门表读不到 / 解析不出 / 自检不过）⇒
+ *   ⇒ 「不知道」**不等于**「没问题」，也**不等于**「有问题」。
  *
  * ## 用法
  *
@@ -75,6 +80,10 @@ import { stripComments, makeLineIndex } from './lib/strip-comments.mjs';
 // 漂一次 ⇒ ⇒ 漂了就会出**假红**（明明递了钥匙却报「必 401」）⇒ ⇒ 而「红」
 // 比漏报更坑：会让人去改**已经改对**的代码 ⇒ ⇒ 引入新 bug。
 import { findAssignment, canPassDoor, scanRustHost } from './lib/credentials.mjs';
+// ⚠️⚠️ **分母搬家**：路由→门这一跳**只经** `lib/door-policy.mjs` 的镜像
+// （与端脑 `src/api/door.rs` 逐条对齐，由 check-door-policy-parity 判住）。
+// 本文件里**不许再写一把第二尺子** ⇒ ⇒ 抄一次漂一次 ⇒ 漂了出假红。
+import { parsePolicyText, doorOfCall } from './lib/door-policy.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const REPO = resolve(HERE, '..');
@@ -84,7 +93,10 @@ const REPO = resolve(HERE, '..');
 let TELENCEPHALON_DIR =
   process.env.SHADOW_TELENCEPHALON_DIR ||
   sibling(REPO, 'telencephalon');
+// ⚠️ **分母住在门表，不在 providers.rs**：`providers.rs` 只是**这一族路由**的定义处，
+// 而「归哪道门」住在服务端真正读的 `src/api/door_policy.txt`（81 行）。
 let TELENCEPHALON_SRC = resolve(TELENCEPHALON_DIR, 'src', 'api', 'providers.rs');
+let DOOR_POLICY = resolve(TELENCEPHALON_DIR, 'src', 'api', 'door_policy.txt');
 let DESKTOP_SRC = join(REPO, 'shadow-desktop', 'src');
 // ⚠️ **第三族客户端 —— Tauri 宿主腿（Rust）**。
 // 桌面端打这张面有两族：浏览器/Tauri 前端是 TS，宿主进程是 Rust。
@@ -105,238 +117,80 @@ const MOBILE_LIB = join(REPO, 'shadow-mobile', 'lib');
 
 function printHelp() {
   console.log(`
-providers 面的「客户端会不会 401」判定闸
+「客户端会不会 401」判定闸 —— 分母 = 服务端**真正读的那份**门型表
 
   node scripts/check-provider-admin-headers.mjs              判定
   node scripts/check-provider-admin-headers.mjs --self-test  探测器自检（TS ＋ Rust 夹具）
   node scripts/check-provider-admin-headers.mjs --tauri <path>  把宿主腿指到别的 checkout（反向验证）
+  node scripts/check-provider-admin-headers.mjs --doors        把整份门表逐行打印
 
-退出码：0 = 全绿 / 1 = 有红 / 2 = 探测器坏了（判据源缺失或自检不过）
+退出码：0 = 全绿 / 1 = 有红 / 2 = 判不了（门表读不到／坏了／自检不过）
 `.trim());
 }
 
 /* ------------------------------------------------------------------ *
- * 1. 判据源：服务端的路由表
+ * 1. 判据源：服务端**真正读的那份**门型表
  * ------------------------------------------------------------------ */
 
-/**
- * 从 `providers.rs` 解析出「这张面上的路由」。
- *
- * ⚠️ 解析的是**整个文件**的 `.route("…")` —— 因为这张面的**每一条**路由
- * 都在**某道门**后面（2026-10-31 起是**三道**：读=shadow∪admin、
- * 写=admin、主人=进程内内部凭据∪admin，见 `providers::provider_routes`）。
- *
- * ⇒ 这里**故意取全集**（过近似）：客户端那一侧的要求是「打这张面的请求
- * **一律带 admin token**」—— 而 admin token 能开这三道门里的**每一道**
- * ⇒ ⇒ 过近似不会漏判，只可能多要求一把钥匙 ⇒ ⇒ 闸的判定仍然成立。
- *
- * ⇒ 路由清单变了 ⇒ 闸自动跟着变 ⇒ 不会「判据过期还在报绿」。
- *
- * @returns {{routes: string[], prefixes: string[]}}
- */
-/**
- * 取出 `code` 里从 `open`（一个 `(` 的位置）开始、**括号配平**的那段文本。
- */
-function balancedText(code, open) {
-  let depth = 0;
-  let inStr = null;
-  for (let i = open; i < code.length; i++) {
-    const ch = code[i];
-    if (inStr) {
-      if (ch === '\\') { i++; continue; }
-      if (ch === inStr) inStr = null;
-      continue;
-    }
-    if (ch === '"' || ch === "'" || ch === '`') { inStr = ch; continue; }
-    if (ch === '(') depth++;
-    else if (ch === ')') {
-      depth--;
-      if (depth === 0) return code.slice(open + 1, i);
-    }
-  }
-  return code.slice(open + 1);
-}
+// ⚠️ 这一节曾经从 `providers.rs` 的源码里**猜门**（读 `route_layer(...)` 的
+// 括号内容、认 `require_admin_token` 等词元）⇒ ⇒ 只看得见那一族路由 ⇒
+// 「分母缺一门」。门型住在**表**里，不在源码里 ⇒ 源码那一侧的解析全部撤掉。
 
-/**
- * 门 → 这道门认哪几把钥匙。
- *
- * ⚠️ **门名是从服务端源码里读出来的** ⇒ 服务端改门 ⇒ 闸自动跟着改
- * ⇒ 不抄第二份门表。
- *
- * - `read`  ⇒ **shadow key 或 admin token**（读的是「这台大脑自己的配置」，
- *   回吐的只有掩码 ⇒ 不泄密 ⇒ 属 shadow 域；admin 是更强的钥匙，当然也能开）；
- * - `admin` ⇒ **只有 admin token**（「谁能重配这台大脑的上游」⇒ admin 域；
- *   shadow key 开不了它 —— 两个域是分开的）；
- * - `owner` ⇒ **端脑进程内的内部凭据，或 admin token**（主人门：端脑自己
- *   经回环调云端代理 ⇒ 主人不能被自己的门挡住；但那把内部钥匙只活在
- *   端脑内存里 ⇒ **客户端拿不到** ⇒ 对客户端而言只剩 admin token）；
- * - `shadow` ⇒ **shadow key**（`/shadow/v1/*` 那种门）。
- *
- * @returns {string[]|null} 认不出来 ⇒ `null`（判不了，不猜）
- */
-function doorAccepts(kind) {
-  switch (kind) {
-    case 'read':
-      return ['shadow', 'admin'];
-    case 'admin':
-      return ['admin'];
-    case 'owner':
-      return ['internal', 'admin'];
-    case 'shadow':
-      return ['shadow'];
-    default:
-      return null;
-  }
-}
-
-/**
- * 从一段路由/中间件文本里认出「这是哪道门」。
- *
- * ⚠️ **两种写法都要认**（服务端两种都用过，漏一种 ⇒ 整张表被判成「没有门」）：
- * - ① **逐条挂**：`route_layer(read_door)` / `route_layer(admin_door.clone())`
- *   ⇒ 门名是**变量名**（`read_door` / `admin_door` / `owner_door`）；
- * - ② **整表挂**：`Router::new().route(…).route_layer(from_fn_with_state(state, require_admin_token))`
- *   ⇒ 门名藏在**中间件函数名**里（`require_admin_token` / `require_read_credential` …）。
- */
-const DOOR_BY_MIDDLEWARE = [
-  [/require_admin_token/, 'admin'],
-  [/require_read_credential/, 'read'],
-  [/require_owner_credential|require_internal_token/, 'owner'],
-  [/require_shadow_key/, 'shadow'],
-];
+// 「哪道门认哪几把钥匙」住在 **`lib/door-policy.mjs` 的 ACCEPTS_BY_DOOR**，
+// 不在这里 —— 闸抄一份 ⇒ 漂一次 ⇒ 假红（明明递了钥匙却报「必 401」）。
 
 const DOOR_LABEL = {
+  open: '显式开口（无凭据）',
   read: '读门（shadow 或 admin）',
   admin: '写门（只有 admin）',
   owner: '主人门（内部凭据或 admin）',
   shadow: 'shadow 门（只有 shadow key）',
+  auto: '按方法派生（GET/HEAD=读，其余=写）',
+  closed: '未进门型表（服务端默认关）',
 };
 
-function resolveDoor(text) {
-  const byVar = /\b(read|admin|owner|shadow)_?door\b/i.exec(text);
-  if (byVar) return byVar[1].toLowerCase();
-  for (const [re, kind] of DOOR_BY_MIDDLEWARE) {
-    if (re.test(text)) return kind;
-  }
-  return null;
-}
+// ⚠️ **尺子搬家记录**：这里曾经有一把 `stripTestModule()` —— 因为旧分母是从
+// `providers.rs` **源码**里扒 `.route(...)`，测试段里的**假对端 router** 会写出
+// 同一个 `(方法, 路径)`，于是同一个端点出现两行、结论相反（潜伏的假红）。
+// 分母换成权威门表之后，**闸不再读 Rust 源码里的路由** ⇒ 那一族风险不存在了
+// ⇒ 旧尺子连同它的自检格一起撤掉。
+// **通形:分母换源时，旧源上的守卫要一起撤 —— 一把量不到任何真东西的尺子
+// 照样绿，而「绿」的含义已经悄悄变了。**
+// （Rust 宿主腿那一侧的 `#[cfg(test)]` 区间判断**仍然有效** —— 那判的是
+// **客户端**调用点，不是判据源，见 `lib/credentials.mjs` 的 `rustTestRanges`。）
 
 /**
- * **截掉 `#[cfg(test)] mod tests` 段**（纯函数 ⇒ 自检能直接喂合成样例）。
+ * **分母 = 权威门表**（`telencephalon/src/api/door_policy.txt`）。
  *
- * ⚠️⚠️ **为什么必须截**（2026-11-01 被并行会话当场指出）：
+ * ⚠️⚠️ 旧版分母是 `providers.rs` 里那一族 `.route(...)`（十几条）⇒ ⇒
+ * 大脑面上其余 60+ 道门**结构性看不见** ⇒ ⇒ 「分母缺一门」：
+ * 那 60+ 道门上的客户端调用点**一条都没判过**，而闸报「全绿」。
  *
- * 测试夹具里也有 `.route("/api/telencephalon/chat/completions", …)`
- * （那是**假对端**的 router）⇒ 混进表里 ⇒ ⇒ 同一个 `(方法, 路径)` 出现
- * **两行、结论相反**（一行说「主人门」、一行说「没有门」）⇒ ⇒
- * 读的人会以为「**主人门还有一份没挂门的副本**」⇒ ⇒ **那是假的** ⇒ ⇒
- * 而且哪天有人真调它，那一发会被「（没有门）」那行**误判** ⇒ ⇒ **潜伏的假红**。
- *
- * ⇒ ⇒ 这与「注释里也别写那个 route 调用的形状」**同族**：
- * **闸扫的是原始文本 ⇒ 测试代码与注释都会漏进来** ⇒ ⇒ 两者都要挡。
- *
- * ⚠️ 只在 `#[cfg(test)]` **后面跟着 `mod`** 时才截
- * （`#[cfg(test)]` 标在单个辅助函数上不算 ⇒ 截那里会漏掉后面的真路由）。
+ * ⇒ 这一份表是服务端中间件**真正读的那份**（`check-door-policy` 判它完备，
+ * `check-door-policy-parity` 判 JS 镜像与 Rust 逐条一致）⇒ ⇒ 拿它作分母
+ * ＝ 拿服务端事实作分母；**不再**从 Rust 源码里猜门。
  */
-function stripTestModule(code) {
-  let cut = -1;
-  const cfgRe = /#\[cfg\(test\)\]/g;
-  let cm;
-  while ((cm = cfgRe.exec(code)) !== null) {
-    if (/\bmod\s+[A-Za-z_]/.test(code.slice(cm.index, cm.index + 120))) {
-      cut = cm.index;
-      break;
-    }
+function loadDoorTable() {
+  if (!existsSync(DOOR_POLICY)) {
+    throw new Error(`判据源不存在：${DOOR_POLICY} ⇒ 分母读不到 ⇒ 判不了（闸崩不许与闸判绿同形）`);
   }
-  return cut === -1 ? code : code.slice(0, cut);
-}
-
-/**
- * 从 `providers.rs` 解析出「**每条路由归哪道门管**」。
- *
- * ⚠️ 解析的是**方法 + 路径 + 门**三元组，不是光路径 ——
- * 因为 `/models/providers` 这**一个路径**上有两道不同的门：
- * `GET` 归读门（shadow 或 admin），`POST` 归写门（只有 admin）
- * ⇒ ⇒ 只按路径判 ⇒ 必然判错一半。
- *
- * @returns {{method: string, path: string, door: string|null, accepts: string[]|null}[]}
- */
-function parseServerDoors() {
-  if (!existsSync(TELENCEPHALON_SRC)) {
-    throw new Error(`判据源不存在：${TELENCEPHALON_SRC}`);
-  }
-  const raw = readFileSync(TELENCEPHALON_SRC, 'utf8');
-  let code = stripComments(raw, { nested: true, rust: true });
-  // ⚠️ **测试段必须截掉**（见 `stripTestModule` 的注释：测试夹具里的**假对端**
-  // router 也会写出同一个 `(方法, 路径)` ⇒ 混进表里 ⇒ 报告自相矛盾）。
-  code = stripTestModule(code);
-
-  // ---- ① 逐条路由（顺带记下每条 `.route(...)` 覆盖的字符区间）----
-  const entries = [];
-  const spans = [];
-  const re = /\.route\(\s*"([^"]+)"/g;
-  let m;
-  while ((m = re.exec(code)) !== null) {
-    const path = m[1];
-    const open = code.indexOf('(', m.index);
-    const text = balancedText(code, open);
-    const spanEnd = code.indexOf(')', open + text.length + 1);
-    spans.push([m.index, spanEnd === -1 ? code.length : spanEnd]);
-    const method = /\b(get|post|put|delete|patch)\s*\(/.exec(text);
-    entries.push({
-      method: method ? method[1].toUpperCase() : 'GET',
-      path,
-      door: resolveDoor(text),
-      accepts: null,
-    });
-  }
-  if (entries.length === 0) {
-    throw new Error(`判据源里解析不出任何 .route(...)：${TELENCEPHALON_SRC}`);
-  }
-
-  // ---- ② 整表挂的门（不在任何一条 `.route(...)` 区间里的 `route_layer`）----
-  const tableDoors = [];
-  const layerRe = /\.route_layer\(/g;
-  let l;
-  while ((l = layerRe.exec(code)) !== null) {
-    const insideRoute = spans.some(([a, b]) => l.index >= a && l.index <= b);
-    if (insideRoute) continue;
-    const open = code.indexOf('(', l.index);
-    const text = balancedText(code, open);
-    const kind = resolveDoor(text);
-    if (kind) tableDoors.push(kind);
-  }
-  const tableDoor = tableDoors.length === 1 ? tableDoors[0] : tableDoors.length > 1 ? '多门' : null;
-
-  // ---- ③ 定案 ----
-  for (const e of entries) {
-    if (!e.door && tableDoor && tableDoor !== '多门') e.door = tableDoor;
-    e.accepts = e.door ? doorAccepts(e.door) : null;
-    e.tableDoor = tableDoor;
-  }
-  // ⚠️ **防假绿**：一条门都解析不出来 ⇒ **不是**「没问题」，而是两种可能之一：
-  //   (a) **门被摘掉了**（有人把门变量置成 `None`，或把 `route_layer` 撤了）
-  //       ⇒ 那是**服务端出事了**，必须报得比「解析器坏了」更响；
-  //   (b) 判据解析器坏了（挂法变了，我不认识）。
-  // ⇒ ⇒ 两种都**退出码 2**（「不知道」≠「没问题」），但**话要说对**。
-  if (!entries.some((e) => e.door)) {
-    const neutered = /let\s+\w*door\w*\s*(?::[^=]+)?=\s*None\b/.test(code);
-    const mentions =
-      (code.match(/route_layer/g) ?? []).length +
-      (code.match(/require_(?:admin_token|read_credential|owner_credential|shadow_key)/g) ?? []).length;
-    if (neutered) {
-      throw new Error(
-        `判据源里**一条路由都没挂门**，而且门变量被置成了 \`None\`：${TELENCEPHALON_SRC}\n` +
-          '   ⇒ 这不是「解析器坏了」，是**门被摘掉了** —— 服务端现在这张面**谁都能进**。',
-      );
-    }
+  const { entries, errors } = parsePolicyText(readFileSync(DOOR_POLICY, 'utf8'));
+  if (errors.length) {
     throw new Error(
-      `判据源里解析不出任何门（route_layer / require_*）：${TELENCEPHALON_SRC}\n` +
-        `   ⇒ 门机制字样出现 ${mentions} 次但都不在路由上 ⇒ 这不是「这张面没有门」，\n` +
-        '   ⇒ 是**挂法变了**（我读不懂）或**门被摘了** ⇒ 别把「没读到」说成「没问题」。',
+      `门表解析失败（${errors.length} 行）：${errors.slice(0, 3).join(' | ')}\n` +
+        '   ⇒ 这不是「这张面没有门」，是**表坏了／我读不懂** ⇒ 别把「没读到」说成「没问题」。',
     );
   }
-  return entries;
+  if (!entries.length) throw new Error(`门表是空的：${DOOR_POLICY} ⇒ 判不了`);
+  // ⚠️ 防「整张表被摘门」：若表里**一道锁门都没有** ⇒ 不是「全绿」，是服务端出事。
+  const locked = entries.filter((e) => e.door !== 'open');
+  if (!locked.length) {
+    throw new Error(
+      `门表里**没有一道锁门**（${entries.length} 行全是 open）：${DOOR_POLICY}\n` +
+        '   ⇒ 这张面**谁都能进** ⇒ 不是「客户端全绿」，是**门被摘了**。',
+    );
+  }
+  return { entries, locked: locked.length };
 }
 
 /**
@@ -413,31 +267,11 @@ function clientPathPattern(urlText) {
   return content;
 }
 
-/**
- * 服务端路径模板 ↔ 客户端路径模式。**两边**的 `{…}` 都当通配段。
- */
-function routeMatches(serverPath, clientPattern) {
-  const sp = serverPath.split('/').filter(Boolean);
-  const cp = clientPattern.split('/').filter(Boolean);
-  if (sp.length !== cp.length) return false;
-  for (let i = 0; i < sp.length; i++) {
-    const sWild = sp[i].startsWith('{') && sp[i].endsWith('}');
-    const cWild = cp[i].startsWith('{') && cp[i].endsWith('}');
-    if (sWild || cWild) continue;
-    if (sp[i] !== cp[i]) return false;
-  }
-  return true;
-}
-
-/** 客户端这一发打的是服务端哪条路由？（方法 + 路径都要对上） */
-function matchRoute(entries, method, clientPattern) {
-  if (!clientPattern) return null;
-  for (const e of entries) {
-    if (e.method !== method) continue;
-    if (routeMatches(e.path, clientPattern)) return e;
-  }
-  return null;
-}
+// ⚠️ 这里曾经有一把**第二尺子**（`routeMatches`／`matchRoute`：段数相等 +
+// `{}` 通配，只认 providers 那一族路由的形状）⇒ ⇒ 权威门表里的 `*` 尾巴／
+// `auto`／前缀匹配**一概看不见** ⇒ ⇒ 「分母缺一门」的另一半。
+// 「这一发打的是哪扇门」现在**只剩** `lib/door-policy.mjs` 的 `doorOfCall`
+// （镜像 + check-door-policy-parity 判住）⇒ ⇒ **通形:同一件事不许有两份实现。**
 
 /** 这个 fetch 用的是哪个 HTTP 方法？（没写 ⇒ GET） */
 function methodOf(callText) {
@@ -596,13 +430,14 @@ function classifySurface(code, urlText) {
 
 /**
  * @param {string} root 扫描根
- * @param {{method: string, path: string, door: string|null, accepts: string[]|null}[]} entries 服务端的门表
- * @returns {{red: object[], unknown: object[], green: object[], scanned: number}}
+ * @param {object[]} entries 权威门表条目（`lib/door-policy.mjs` 解析出的镜像）
+ * @returns {{red: object[], unknown: object[], green: object[], unlisted: object[], scanned: number}}
  */
 function scanClient(root, entries) {
   const red = [];
   const unknown = [];
   const green = [];
+  const unlisted = [];
   let scanned = 0;
 
   const files = walk(root).filter((f) => /\.(ts|tsx)$/.test(f) && !/__tests__|\.test\.tsx?$/.test(f));
@@ -619,54 +454,59 @@ function scanClient(root, entries) {
     while ((idx = code.indexOf('fetch(', idx + 1)) !== -1) {
       const callText = extractCall(code, idx);
       const urlText = firstArg(callText);
-      const p = clientPathPattern(urlText);
       const method = methodOf(callText);
-      const route = matchRoute(entries, method, p);
-      if (!route) continue;
-
       const rel = relative(REPO, f).replace(/\\/g, '/');
       const line = lineOf(idx);
-      const label = `${method} ${route.path}`;
+
+      // ⚠️⚠️ **先归面，再判门** —— 顺序就是牙：
+      // 权威表里有 `/v1/* * auto` 这一行 ⇒ ⇒ 若不先认「这一发打的是 neuron／
+      // 前额叶／别的进程」，那一行会把**别的进程**的调用也纳进分母
+      // ⇒ ⇒ 假红（人家那台机器根本没有这道门）。
+      const { surface, reason } = classifySurface(code, urlText);
+      if (surface === 'NEURON') {
+        green.push({ rel, line, route: '(别的进程) ' + urlText.slice(0, 40), how: `打在 neuron 面（${reason}）⇒ 不受这道门管` });
+        continue;
+      }
+      if (surface === 'UNKNOWN') {
+        unknown.push({ rel, line, route: '(面认不出) ' + urlText.slice(0, 40), why: reason });
+        continue;
+      }
+
+      const p = clientPathPattern(urlText);
+      if (!p) {
+        unknown.push({ rel, line, route: '(路径认不出)', why: 'URL 的路径部分是运行时值 ⇒ 静态判不了路由' });
+        continue;
+      }
+      const call = doorOfCall(p, method, entries);
+      const label = `${method} ${call.pattern}`;
 
       if (isUnifiedClient) {
         green.push({ rel, line, route: label, how: '走 telencephalonClient.request()（统一注入）' });
         continue;
       }
-
-      const { surface, reason } = classifySurface(code, urlText);
-      if (surface === 'NEURON') {
-        // neuron 面**没有**这张路由 ⇒ 不在这道门的范围内。
-        green.push({ rel, line, route: label, how: `打在 neuron 面（${reason}）⇒ 不受这道门管` });
+      if (call.door === 'closed') {
+        // ⚠️ **未进门型表** ⇒ 服务端**默认关**（fail-closed）⇒ 这一发「该不该进表」
+        // 由 check-door-policy 判；这里照实报告，**不装绿也不判红**。
+        unlisted.push({ rel, line, route: label, why: '未进门型表 ⇒ 服务端默认关；该不该进表由 check-door-policy 判' });
         continue;
       }
-      if (surface === 'UNKNOWN') {
-        unknown.push({ rel, line, route: label, why: reason });
+      if (call.accepts === null) {
+        unknown.push({ rel, line, route: label, why: `门 ${call.door} 认不出它认哪几把钥匙 ⇒ 判不了` });
         continue;
       }
-      if (!route.accepts) {
-        if (!route.door) {
-          // 这条路由**真的没有门** ⇒ 谁都能进 ⇒ 这一发不受门管。
-          green.push({ rel, line, route: label, how: '这条路由**没有门** ⇒ 不受门管' });
-          continue;
-        }
-        // 有门、但认不出它认哪几把钥匙 ⇒ 判不了，不猜。
-        unknown.push({
-          rel,
-          line,
-          route: label,
-          why: `门 ${route.door} 认不出它认哪几把钥匙`,
-        });
+      if (call.accepts.length === 0) {
+        green.push({ rel, line, route: label, how: `${DOOR_LABEL.open} ⇒ 这一发不受门管` });
         continue;
       }
-      const cred = canPassDoor(code, callText, route.accepts);
+      const cred = canPassDoor(code, callText, call.accepts);
       if (cred.ok) {
-        green.push({ rel, line, route: label, how: cred.how });
+        green.push({ rel, line, route: label, door: call.door, how: cred.how });
       } else {
-        red.push({ rel, line, route: label, why: cred.how });
+        red.push({ rel, line, route: label, door: call.door, why: cred.how });
       }
     }
   }
-  return { red, unknown, green, scanned };
+  return { red, unknown, green, unlisted, scanned };
 }
 
 /**
@@ -703,33 +543,37 @@ function scanMobile(root, concreteRoutes) {
 /**
  * 自检用的**服务端门表**（合成）—— 不依赖兄弟仓 ⇒ 自检自带判据源。
  *
- * ⚠️ 刻意复刻真服务端那张表的**形状**：`/models/providers` 这**一个路径**
- * 上有**两道不同的门**（GET 读门 / POST 写门）⇒ ⇒ 只按路径判的闸必然判错。
+ * ⚠️⚠️ 它**不是**一份「对象表」，而是**同一份格式的门型文本**，走**同一个解析器**
+ * （`lib/door-policy.mjs` 的 `parsePolicyText`）⇒ ⇒ 真表形状变了而夹具的形状不变
+ * ⇒ ⇒ 尺子钝 ⇒ ⇒ 旧版夹具用 `read_door`／`admin_door` 这类**自造词元**，
+ * 真表里的 `*` 尾巴／`*` 方法／`auto` 三种形状**进不了自检**（旧版分母里没有它们，
+ * 所以旧尺子对它们**失明**，而自检照样全绿）。
+ *
+ * ⇒ 刻意复刻真表的**三处形状**：一个路径**两道门**（GET/POST）、
+ * `*` 尾巴前缀匹配、`auto` 按方法派生、`open` 显式开口。
  */
-const SELF_TEST_SERVER = [
-  { method: 'GET', path: '/models/providers', door: 'read_door', accepts: ['shadow', 'admin'] },
-  { method: 'POST', path: '/models/providers', door: 'admin_door', accepts: ['admin'] },
-  { method: 'PUT', path: '/models/providers/{id}', door: 'admin_door', accepts: ['admin'] },
-  { method: 'DELETE', path: '/models/providers/{id}', door: 'admin_door', accepts: ['admin'] },
-  {
-    method: 'POST',
-    path: '/models/providers/{id}/fetch-models',
-    door: 'admin_door',
-    accepts: ['admin'],
-  },
-  {
-    method: 'POST',
-    path: '/api/telencephalon/chat/completions',
-    door: 'owner_door',
-    accepts: ['internal', 'admin'],
-  },
-  {
-    method: 'DELETE',
-    path: '/models/{provider_id}/{model_id}',
-    door: 'admin_door',
-    accepts: ['admin'],
-  },
-];
+// ⚠️ 门表一行**只有三格**（pattern / method / door）⇒ 行内注释会被解析器
+// 数成第 4 格 ⇒ 夹具自己坏了 ⇒ 闸以「判不了」（退出码 2）自喊。
+// 注释只能写成整行 `#`（真表里的注释同一形状）。
+const SELF_TEST_POLICY = [
+  '# 自检夹具 —— 与真表同一形状、同一解析器、同一镜像',
+  '# 一个路径两道门（GET/POST）：旧尺子只认 providers 那一族',
+  '/models/providers GET read',
+  '/models/providers POST admin',
+  '# `*` 尾巴 + `*` 方法：旧尺子看不见（段数相等 + `{}` 通配才匹配）',
+  '/models/providers/* * admin',
+  '/models/* * admin',
+  '/api/telencephalon/chat/completions * owner',
+  '# `auto`：GET=读，其余=写 —— 按方法派生，表里没有第二行',
+  '/v1/agents/* * auto',
+  '# 显式开口：不收钥匙 ⇒ 这一发不受门管',
+  '/.well-known/agent.json * open',
+  '# 真缺陷现场（补二十九这一刀要修的那格）：前缀门 + 条件挂钥匙',
+  '/shadow/v1/* * read',
+  '/shadow/v1/conversations/* DELETE admin',
+].join('\n');
+
+const SELF_TEST_ENTRIES = parsePolicyText(SELF_TEST_POLICY).entries;
 
 const SELF_TEST_CASES = [
   {
@@ -788,9 +632,11 @@ const SELF_TEST_CASES = [
     want: 'none',
   },
   {
-    name: '/v1/models 不是这张面（不是 /models 前缀）',
+    // ⚠️ 权威门表里有 `/v1/* * auto` ⇒ ⇒ 若**先**查门再归面，这一发会被收进分母
+    // ⇒ 假红。旧版分母只有 providers 那一族，所以「先归面」这一跳**从未被判过**。
+    name: '⚠️ 顺序就是牙：neuron 面的 `/v1/models` 归「别的进程」⇒ 绿（不被 `/v1/* auto` 误收）',
     code: "const NEURON_BASE = neuronUrl();\nawait fetch(`${NEURON_BASE}/v1/models?engine=llm`);",
-    want: 'none',
+    want: 'green',
   },
   {
     name: '端脑面 + 路由在插值里（/models/{provider}/{model}）⇒ 红',
@@ -834,6 +680,43 @@ const SELF_TEST_CASES = [
     // ⚠️ 本地副本**不认**「读门钥匙构建器」⇒ ⇒ 这一条会红。
     name: '共享判据：走读门钥匙构建器（readDoorHeaders）⇒ 绿（那道门认 shadow 或 admin）',
     code: "const API_BASE = prefrontalUrl();\nawait fetch(`${API_BASE}/models/providers`, { headers: await readDoorHeaders(k) });",
+    want: 'green',
+  },
+
+  /* ---- 分母搬到权威门表之后，**新形状**必须有牙（旧尺子对这些形状失明） ---- */
+  {
+    name: '⚠️ `auto` 门 + GET ⇒ 派生成**读门** ⇒ 没带凭据 ⇒ 红（旧分母里没有 auto）',
+    code: "const API_BASE = prefrontalUrl();\nawait fetch(`${API_BASE}/v1/agents/t1`);",
+    want: 'red',
+  },
+  {
+    name: '⚠️ `auto` 门 + GET + shadow key ⇒ 绿（读门认 shadow）',
+    code: "const API_BASE = prefrontalUrl();\nawait fetch(`${API_BASE}/v1/agents/t1`, { headers: { 'X-Shadow-Key': k } });",
+    want: 'green',
+  },
+  {
+    name: '⚠️ `auto` 门 + POST ⇒ 派生成**写门** ⇒ 只带 shadow ⇒ 红（同一前缀，方法不同门不同）',
+    code: "const API_BASE = prefrontalUrl();\nawait fetch(`${API_BASE}/v1/agents/t1`, { method: 'POST', headers: { 'X-Shadow-Key': k } });",
+    want: 'red',
+  },
+  {
+    name: '⚠️ `*` 尾巴前缀匹配（`/models/providers/*`）也要进分母 ⇒ 没带凭据 ⇒ 红',
+    code: "const API_BASE = prefrontalUrl();\nawait fetch(`${API_BASE}/models/providers/p7/test`, { method: 'POST' });",
+    want: 'red',
+  },
+  {
+    name: '⚠️ `open` 显式开口 ⇒ 不收钥匙 ⇒ 绿（这一发不受门管，不许判红）',
+    code: "const API_BASE = prefrontalUrl();\nawait fetch(`${API_BASE}/.well-known/agent.json`);",
+    want: 'open',
+  },
+  {
+    name: '⚠️ 门表里没有的路由 ⇒ 服务端**默认关** ⇒ 照实报告（不装绿、也不判红）',
+    code: "const API_BASE = prefrontalUrl();\nawait fetch(`${API_BASE}/totally/unlisted/path`, { method: 'POST' });",
+    want: 'unlisted',
+  },
+  {
+    name: '⚠️ **先归面再判门**：neuron 面上的 `/v1/agents/x` 归「别的进程」⇒ 绿（若顺序反了，`/v1/* auto` 会把它误收进分母 ⇒ 假红）',
+    code: "const NEURON_BASE = neuronUrl();\nawait fetch(`${NEURON_BASE}/v1/agents/t1`);",
     want: 'green',
   },
 ];
@@ -1026,6 +909,158 @@ const RUST_SELF_TEST_CASES = [
       'fn seed() { brain_post(&brain_base(), "/models/providers", body); }\n',
     ],
   },
+  // ⚠️ R15–R20：分母换成权威门表之后，Rust 腿才**第一次**看得见
+  // `open`／`auto`／前缀门／未进门型表这四种形状；每一格都有牙。
+  {
+    name: 'R15 钥匙挂在条件里（`if !shadow_key.trim().is_empty()`）⇒ 条件为假时这一发不带任何凭据 ⇒ 红',
+    want: 'red',
+    files: [
+      'fn identity_import(code: String, shadow_key: String) -> Value {\n' +
+      '    let client = reqwest::Client::new();\n' +
+      '    let mut request = client.post(format!("{}{}", brain_base(), "/shadow/v1/identity"))\n' +
+      '        .json(&serde_json::json!({ "code": code }));\n' +
+      '    if !shadow_key.trim().is_empty() {\n' +
+      '        request = request.header("X-Shadow-Key", shadow_key.trim());\n' +
+      '    }\n' +
+      '    request.send().unwrap()\n' +
+      '}\n',
+    ],
+  },
+  {
+    name: 'R16 条件里的 shadow ＋ 始终挂的 admin 构建器 ⇒ 绿（修 R15 的正控）',
+    want: 'green',
+    files: [
+      'fn brain_headers() -> HeaderMap {\n' +
+      '    let mut h = HeaderMap::new();\n' +
+      '    ' + RUST_TRUTH + '\n' +
+      '    h\n' +
+      '}\n' +
+      'fn identity_import(code: String, shadow_key: String) -> Value {\n' +
+      '    let client = reqwest::Client::new();\n' +
+      '    let mut request = client.post(format!("{}{}", brain_base(), "/shadow/v1/identity"))\n' +
+      '        .headers(brain_headers());\n' +
+      '    if !shadow_key.trim().is_empty() {\n' +
+      '        request = request.header("X-Shadow-Key", shadow_key.trim());\n' +
+      '    }\n' +
+      '    request.send().unwrap()\n' +
+      '}\n',
+    ],
+  },
+  {
+    name: 'R17 `open` 门（显式不收钥匙）⇒ 绿，不许判红',
+    want: 'green',
+    files: [
+      'fn agent_card() {\n' +
+      '    let client = reqwest::Client::new();\n' +
+      '    client.get(format!("{}{}", brain_base(), "/.well-known/agent.json")).send().unwrap()\n' +
+      '}\n',
+    ],
+  },
+  {
+    name: 'R18 路径未进门型表 ⇒ ○ 未进门型表（不装绿、也不判红；服务端默认关）',
+    want: 'unlisted',
+    files: [
+      'fn probe() {\n' +
+      '    let client = reqwest::Client::new();\n' +
+      '    client.get(format!("{}{}", brain_base(), "/totally/unlisted/path")).headers(brain_headers()).send().unwrap()\n' +
+      '}\n',
+    ],
+  },
+  {
+    name: 'R19 `auto` 门上的 POST ⇒ 派生成写门 ⇒ 只带 shadow ⇒ 红',
+    want: 'red',
+    files: [
+      'fn agent_run() {\n' +
+      '    let client = reqwest::Client::new();\n' +
+      '    client.post(format!("{}{}", brain_base(), "/v1/agents/t7"))\n' +
+      '        .header("x-shadow-key", shadow_key()).send().unwrap()\n' +
+      '}\n',
+    ],
+  },
+  {
+    name: 'R20 钥匙值来自函数参数 ⇒ 判不了（不许说「来自真源」⇒ 旧版那一格是假绿）',
+    want: 'unknown',
+    files: [
+      'fn bridge(key: String) {\n' +
+      '    let client = reqwest::Client::new();\n' +
+      '    client.get(format!("{}{}", brain_base(), "/models/providers"))\n' +
+      '        .header("x-shadow-key", key).send().unwrap()\n' +
+      '}\n',
+    ],
+  },
+  // ⚠️ R21/R22：inline 头**值**那一格曾经恒是空串（开括号算错）⇒ 下面两条
+  // 在旧版里都是绿；它们是「尺子钝」的铁证，现在必须红。
+  {
+    name: 'R21 inline 头值写死字面量 ⇒ 红（旧版取值为空串 ⇒ 恒绿）',
+    want: 'red',
+    files: [
+      'fn probe_lit() {\n' +
+      '    let client = reqwest::Client::new();\n' +
+      '    client.get(format!("{}{}", brain_base(), "/models/providers"))\n' +
+      '        .header("x-admin-token", "dev-admin-key").send().unwrap()\n' +
+      '}\n',
+    ],
+  },
+  {
+    name: 'R22 inline 头值只读 env ⇒ 红（真源是 admin_token()，不是 env）',
+    want: 'red',
+    files: [
+      'fn probe_env() {\n' +
+      '    let client = reqwest::Client::new();\n' +
+      '    client.get(format!("{}{}", brain_base(), "/models/providers"))\n' +
+      '        .header("x-admin-token", std::env::var("SHADOW_ADMIN_TOKEN").unwrap_or_default()).send().unwrap()\n' +
+      '}\n',
+    ],
+  },
+  // ⚠️ R23：跨模块写法 `.headers(crate::provider_manager::brain_headers())` ——
+  // 旧版正则只认裸标识符 ⇒ 真挂钥匙的站点被判「没递任何头」⇒ **假红**。
+  // 这一格是「identity_import 修完之后闸能不能看见它」的直接牙。
+  {
+    name: 'R23 跨模块的钥匙构建器（`crate::…::brain_headers()`）⇒ 认得 ⇒ 绿（旧版只认裸标识符 ⇒ 假红）；且发请求的 fn 不算构建器（同一处不许报两次）',
+    want: 'green',
+    wantBuilders: 1,
+    files: [
+      'fn brain_headers() -> HeaderMap {\n' +
+      '    let mut h = HeaderMap::new();\n' +
+      '    ' + RUST_TRUTH + '\n' +
+      '    h\n' +
+      '}\n' +
+      'fn identity_import(code: String, shadow_key: String) -> Value {\n' +
+      '    let client = reqwest::Client::new();\n' +
+      '    let mut request = client.post(format!("{}{}", brain_base(), "/shadow/v1/identity"))\n' +
+      '        .headers(crate::provider_manager::brain_headers());\n' +
+      '    if !shadow_key.trim().is_empty() {\n' +
+      '        request = request.header("X-Shadow-Key", shadow_key.trim());\n' +
+      '    }\n' +
+      '    request.send().unwrap()\n' +
+      '}\n',
+    ],
+  },
+  // ⚠️ R24：**条件性不许停在构建器那一跳**。构建器内部 `if !token.is_empty()`
+  // 里的 insert ⇒ 每一发都是条件挂 ⇒ 站点必须红。旧版只看**站点**那一层的
+  // 条件 ⇒ 构建器行报 ❌ 而站点判绿 ⇒ 打印与判决脱钩（失败长得像成功）。
+  {
+    name: 'R24 构建器内部挂在条件里 ⇒ 每一发都条件挂 ⇒ 站点红（旧版站点判绿 ⇒ 尺子瞎）',
+    want: 'red',
+    wantBuilders: 1,
+    files: [
+      'fn brain_headers() -> HeaderMap {\n' +
+      '    let mut h = HeaderMap::new();\n' +
+      '    let token = crate::admin_token::admin_token().to_string();\n' +
+      '    if !token.is_empty() {\n' +
+      '        h.insert(HeaderName::from_static("x-admin-token"), HeaderValue::from_str(&token).unwrap());\n' +
+      '    }\n' +
+      '    h\n' +
+      '}\n' +
+      'fn list_providers() -> Value {\n' +
+      '    let client = reqwest::Client::new();\n' +
+      '    let resp = client.get(format!("{}{}", brain_base(), "/models/providers"))\n' +
+      '        .headers(crate::provider_manager::brain_headers())\n' +
+      '        .send().unwrap();\n' +
+      '    resp\n' +
+      '}\n',
+    ],
+  },
 ];
 
 function runRustSelfTest() {
@@ -1034,47 +1069,110 @@ function runRustSelfTest() {
   for (const c of RUST_SELF_TEST_CASES) {
     const s = scanRustHost(
       c.files.map((raw, i) => ({ rel: `probe_${i + 1}.rs`, raw })),
-      SELF_TEST_SERVER,
+      SELF_TEST_ENTRIES,
     );
     const b = {
       green: s.green.length, red: s.red.length, unknown: s.unknown.length,
-      other: s.other.length, test: s.test.length,
+      other: s.other.length, test: s.test.length, unlisted: s.unlisted.length,
     };
-    const sites = b.green + b.red + b.unknown + b.other + b.test;
-    const ok = sites > 0 && b[c.want] === sites;
+    const sites = b.green + b.red + b.unknown + b.other + b.test + b.unlisted;
+    const wantOk = sites > 0 && b[c.want] === sites;
+    const builderOk = c.wantBuilders === undefined || s.builders.length === c.wantBuilders;
+    const ok = wantOk && builderOk;
     total++;
     if (!ok) failed++;
-    console.log(`  ${ok ? '✅' : '❌'} ${c.name} ⇒ 期望 ${c.want}，实测 ${JSON.stringify(b)}`);
+    console.log(
+      `  ${ok ? '✅' : '❌'} ${c.name} ⇒ 期望 ${c.want}${c.wantBuilders !== undefined ? '／构建器 ' + c.wantBuilders : ''}，实测 ${JSON.stringify(b)}／构建器 ${s.builders.length}`,
+    );
   }
   return { failed, total };
+}
+
+/**
+ * 汇总判决 —— **真红**与**判不了**是两格，不许共用同一个计数：
+ *
+ * * 真红 = 「这一发确实没有这道门认的凭据」⇒ 阻断（退出码 1）；
+ * * 判不了 = **尺子的盲区**（base 是运行时值／抽不出路径）⇒ 不阻断，
+ *   但必须**说出来** —— 它是欠刀清单，不是「没问题」。
+ *
+ * ⚠️⚠️ 把 unknown 算进 bad ⇒ 「看不见」与「确实没带钥匙」逐字同形 ⇒
+ * 真缺陷的读数被盲区噪声稀释（27 处判不了混进 1 处真红 ⇒ 读数变成「28」，
+ * 而那 28 里没有一条能指出该改哪一行）⇒ ⇒ **通形:读数要分家，
+ * 否则「有多少处没验成」这一格本身就成了噪声**。
+ */
+function summarize(wiring, desktop, rust) {
+  // ⚠️ **构建器坏了也是真红**：那一行打印里写着 ❌，可旧版判决只数「站点」的红
+  // ⇒ 一个坏构建器能打印红而退出 0 ⇒ 「闸说红、CI 说绿」同一形状。
+  const builderRed = (rust.builders || []).filter((b) => !b.ok).length;
+  const red = desktop.red.length + rust.red.length + builderRed;
+  const unknown = desktop.unknown.length + rust.unknown.length;
+  const lines = [];
+  let exit = 0;
+  if (wiring.mounted === false) {
+    exit = 1;
+    lines.push({ level: 'error', text: `❌ 这张面还没挂门（${wiring.reason}）⇒ 门一上会有 ${red} 处 401。` });
+  } else if (red > 0) {
+    exit = 1;
+    lines.push({ level: 'error', text: `❌ ${red} 处打这张面的请求**确实**没有这道门认的凭据 ⇒ 门一上就会 401。` });
+  } else {
+    lines.push({ level: 'ok', text: '✅ 分母里每一处**能判**的调用点都带了这道门认的凭据。' });
+  }
+  if (unknown > 0) {
+    lines.push({
+      level: 'warn',
+      text: `⚠️ 另有 ${unknown} 处**判不了**（base 是运行时值／路径抽不出）⇒ 这一格**没验成**，不是「没问题」；不阻断，欠刀照记。`,
+    });
+  }
+  return { exit, red, unknown, lines };
 }
 
 function runSelfTest() {
   let failed = 0;
   let total = 0;
 
-  // ⚠️ 判据源里的**测试段**必须被截掉 —— 测试夹具里的**假对端 router**
-  // 也会写出同一个 `(方法, 路径)` ⇒ 混进表里 ⇒ ⇒ 同一个端点出现**两行、
-  // 结论相反**（一行说「主人门」、一行说「没有门」）⇒ ⇒ 报告自相矛盾 ⇒ ⇒
-  // 而且哪天有人真调它，那一发会被「（没有门）」那行**误判** ⇒ 潜伏的假红。
+  // ⚠️ 分母搬到**门表**之后，判据源不再解析 Rust 源码 ⇒ 「测试段里的假 router」
+  // 这一族风险**不存在了** ⇒ 那把旧尺子（源码解析 + `#[cfg(test)]` 截断）
+  // 整条撤掉，连它的自检格一起撤。
+  // 留着它 = 一把量不到任何真东西的尺子，而自检照样全绿 ⇒
+  // **通形:尺子搬家，旧尺子要连它的自检一起撤，否则「绿」的含义悄悄变了。**
+  // 新尺子的牙：夹具与真表**同一解析器**，坏行必须**自喊**（不静默吞掉）。
   {
-    const synth = [
-      'Router::new()',
-      '    .route("/models/providers", get(list_providers).route_layer(read_door))',
-      '#[cfg(test)]',
-      'mod tests {',
-      '    Router::new().route("/api/telencephalon/chat/completions", post(fake_proxy))',
-      '}',
-    ].join('\n');
-    const cut = stripTestModule(synth);
-    const t1 = !cut.includes('/api/telencephalon/chat/completions');
+    const bad = parsePolicyText('/models/providers GET read\n/models/providers BADGATE read\n');
+    const t1 = bad.errors.length === 1 && bad.entries.length === 1;
     total++;
     if (!t1) failed++;
-    console.log(`  ${t1 ? '✅' : '❌'} 判据源里测试段的假路由被截掉 ⇒ 期望 截掉，实测 ${t1 ? '截掉' : '还在'}`);
-    const t2 = cut.includes('/models/providers');
+    console.log(`  ${t1 ? '✅' : '❌'} 门表坏行自喊（不静默吞）⇒ 期望 1 错／1 条，实测 ${bad.errors.length} 错／${bad.entries.length} 条`);
+    const t2 = SELF_TEST_ENTRIES.some((e) => e.tailWildcard && e.method === null);
     total++;
     if (!t2) failed++;
-    console.log(`  ${t2 ? '✅' : '❌'} 真路由还在 ⇒ 期望 还在，实测 ${t2 ? '还在' : '被截掉了'}`);
+    // ⚠️ 模板字符串里的反引号必须**转义** —— 不转义时这条打印被解析成
+    // 「字符串 * 字符串 * 字符串」⇒ 输出是裸的 `NaN` ⇒ 这一格**没说话**
+    // （断言照样跑，可读数是噪声）。通形:**自检的输出也是判据的一部分**。
+    console.log(`  ${t2 ? '✅' : '❌'} 夹具里有「\`*\` 方法 + \`*\` 尾巴」那一行（旧尺子看不见的形状）⇒ 实测 ${t2 ? '有' : '没有'}`);
+  }
+  // ⚠️ **判决本身也要有牙**：把「判不了」算进阻断 ⇒ 读数 28 里没有一行能
+  // 指出该改哪一处；把「判不了」干脆不报 ⇒ 盲区装绿。两条都要判。
+  {
+    // ⚠️ 夹具喂的是**行数组**，不是计数 —— 计数喂进去 `.length` 是 undefined，
+    // 判决格自己就假红（尺子自己坏，而「坏」长得像「判红」）。
+    const mounted = { mounted: true, reason: '' };
+    const rows = (n) => Array.from({ length: n }, (_, i) => ({ n: i }));
+    const v1 = summarize(mounted, { red: [], unknown: rows(5) }, { red: [], unknown: [] });
+    const t3 = v1.exit === 0 && v1.red === 0 && v1.unknown === 5 &&
+      v1.lines.some((l) => l.level === 'warn' && l.text.includes('没验成'));
+    total++;
+    if (!t3) failed++;
+    console.log(`  ${t3 ? '✅' : '❌'} 判决分家：判不了 ⇒ 不阻断（EXIT 0）**但必须说出来**（那一格没验成）⇒ 实测 exit ${v1.exit}／红 ${v1.red}／判不了 ${v1.unknown}`);
+    const v2 = summarize(mounted, { red: rows(2), unknown: rows(5) }, { red: rows(1), unknown: rows(3) });
+    const t4 = v2.exit === 1 && v2.red === 3 && v2.unknown === 8;
+    total++;
+    if (!t4) failed++;
+    console.log(`  ${t4 ? '✅' : '❌'} 真红必须阻断，且红／盲区各算各的 ⇒ 期望 exit 1／红 3／判不了 8，实测 exit ${v2.exit}／红 ${v2.red}／判不了 ${v2.unknown}`);
+    const v3 = summarize({ mounted: false, reason: '门没挂' }, { red: rows(4), unknown: [] }, { red: [], unknown: [] });
+    const t5 = v3.exit === 1 && v3.red === 4;
+    total++;
+    if (!t5) failed++;
+    console.log(`  ${t5 ? '✅' : '❌'} 面没挂门时仍按真红阻断 ⇒ 期望 exit 1／红 4，实测 exit ${v3.exit}／红 ${v3.red}`);
   }
   for (const c of SELF_TEST_CASES) {
     const code = stripComments(c.code, { nested: false });
@@ -1083,14 +1181,22 @@ function runSelfTest() {
     if (idx !== -1) {
       const callText = extractCall(code, idx);
       const urlText = firstArg(callText);
-      const p = clientPathPattern(urlText);
-      const route = p ? matchRoute(SELF_TEST_SERVER, methodOf(callText), p) : null;
-      if (route) {
-        const { surface } = classifySurface(code, urlText);
-        if (surface === 'NEURON') got = 'green';
-        else if (surface === 'UNKNOWN') got = 'unknown';
-        else if (!route.accepts) got = 'unknown';
-        else got = canPassDoor(code, callText, route.accepts).ok ? 'green' : 'red';
+      // ⚠️ **顺序就是牙**：先归面（这发打的是大脑面还是别的进程），再判门。
+      // 若先判门，`/v1/* * auto` 会把云端 provider 的 `/v1/models` 误收进
+      // 大脑面 ⇒ 那一发被判成「该带钥匙」⇒ 假红。
+      const { surface } = classifySurface(code, urlText);
+      if (surface === 'NEURON') got = 'green';
+      else if (surface === 'UNKNOWN') got = 'unknown';
+      else {
+        const p = clientPathPattern(urlText);
+        if (!p) got = 'unknown';
+        else {
+          const call = doorOfCall(p, methodOf(callText), SELF_TEST_ENTRIES);
+          if (call.door === 'closed') got = 'unlisted';
+          else if (call.accepts === null) got = 'unknown';
+          else if (call.accepts.length === 0) got = 'open';
+          else got = canPassDoor(code, callText, call.accepts).ok ? 'green' : 'red';
+        }
       }
     }
     const ok = got === c.want;
@@ -1123,6 +1229,7 @@ function main() {
   if (tIdx !== -1 && args[tIdx + 1]) {
     TELENCEPHALON_DIR = resolve(process.cwd(), args[tIdx + 1]);
     TELENCEPHALON_SRC = resolve(TELENCEPHALON_DIR, 'src', 'api', 'providers.rs');
+    DOOR_POLICY = resolve(TELENCEPHALON_DIR, 'src', 'api', 'door_policy.txt');
   }
   // `--desktop <path>`：把**被判定方**指到别的 checkout
   // （反向验证：对着「补头之前」的客户端跑 ⇒ 闸必须报红）。
@@ -1149,23 +1256,30 @@ function main() {
     console.log('\n✅ 自检全过（' + (st.total - st.failed) + '/' + st.total + '）。');
     return 0;
   }
-  let entries;
+  let table;
   try {
-    entries = parseServerDoors();
+    table = loadDoorTable();
   } catch (e) {
     console.error(`❌ 判据源不可用：${e.message}`);
     console.error('   ⇒ 「不知道」不等于「没问题」⇒ 退出码 2。');
     return 2;
   }
+  const entries = table.entries;
   const wiring = parseWiring();
 
-  console.log('providers 门 —— 客户端凭据判定闸');
-  console.log(`  判据源: ${relative(REPO, TELENCEPHALON_SRC).replace(/\\/g, '/')}`);
-  console.log(`  门表（方法 + 路径 + 归哪道门，${entries.length} 条）：`);
-  for (const e of entries) {
-    const accepts = e.accepts ? e.accepts.join(' 或 ') : '认不出来';
-    const door = e.door ? (DOOR_LABEL[e.door] ?? e.door) : '（没有门）';
-    console.log(`    ${e.method.padEnd(6)} ${e.path.padEnd(44)} ${door} — 认 ${accepts}`);
+  console.log('大脑面 —— 客户端凭据判定闸');
+  console.log(`  判据源（分母）: ${relative(REPO, DOOR_POLICY).replace(/\\/g, '/')}`);
+  const doorTally = {};
+  for (const e of entries) doorTally[e.door] = (doorTally[e.door] ?? 0) + 1;
+  console.log(
+    `  门表 ${entries.length} 行：` +
+      Object.entries(doorTally).map(([d, n]) => `${DOOR_LABEL[d] ?? d} ${n}`).join(' ／ '),
+  );
+  if (args.includes('--doors')) {
+    for (const e of entries) {
+      const accepts = e.accepts === null ? '认不出来' : e.accepts.length === 0 ? '不收钥匙' : e.accepts.join(' 或 ');
+      console.log(`    ${(e.method ?? '*').padEnd(6)} ${e.pattern.padEnd(46)} ${DOOR_LABEL[e.door] ?? e.door} — 认 ${accepts}`);
+    }
   }
   console.log('');
 
@@ -1182,11 +1296,18 @@ function main() {
   console.log('');
 
   const desktop = scanClient(DESKTOP_SRC, entries);
-  const concrete = entries.filter((r) => !r.path.includes('{')).map((r) => r.path);
-  const mobileHits = scanMobile(MOBILE_LIB, concrete);
+
+  // ⚠️ 移动端这一腿**只报「提到了哪条完整路径」** —— 它的凭据判定是**另刀**
+  // （Dart 那一侧的钥匙链形状与 TS/Rust 不同，不能借用同一把尺子）。
+  // 只取**没有 `*`** 的行：带 `*` 的行（`/shadow/v1/*`）会把不相干的字符串
+  // 一锅端 ⇒ 第一版扫出 26 条**全是误报**（同一课：分母形状决定读数形状）。
+  const literalRoutes = [...new Set(entries.filter((r) => !r.pattern.includes('*')).map((r) => r.pattern))];
+  const mobileHits = scanMobile(MOBILE_LIB, literalRoutes);
 
   console.log(`  桌面端: ${desktop.scanned} 个文件`);
-  console.log(`    绿 ${desktop.green.length} / 红 ${desktop.red.length} / 判不了 ${desktop.unknown.length}`);
+  console.log(
+    `    绿 ${desktop.green.length} / 红 ${desktop.red.length} / 判不了 ${desktop.unknown.length} / 未进门型表 ${desktop.unlisted.length}`,
+  );
   console.log('');
 
   for (const h of desktop.green) {
@@ -1199,12 +1320,19 @@ function main() {
     console.log(`  ❌ ${r.rel}:${r.line}  ${r.route}  — ${r.why}`);
     console.log(`       ⇒ 门一上，这一发就是 401。`);
   }
+  // 「未进门型表」不是红：服务端对**表里没有的路由**是 fail-closed（默认关），
+  // 「该不该进表」由 check-door-policy 判 ⇒ 照实列出来，不装绿也不判红。
+  for (const u of desktop.unlisted) {
+    console.log(`  ○ ${u.rel}:${u.line}  ${u.route}  — ${u.why}`);
+  }
   console.log('');
   if (mobileHits.length > 0) {
-    console.log(`  移动端也提到了这张面（${mobileHits.length} 处）—— 请人工确认：`);
-    for (const m of mobileHits) console.log(`     ${m.rel}:${m.line}  ${m.route}`);
+    const byRoute = {};
+    for (const m of mobileHits) byRoute[m.route] = (byRoute[m.route] ?? 0) + 1;
+    console.log(`  移动端提到 ${Object.keys(byRoute).length} 条完整路径（共 ${mobileHits.length} 处）—— 凭据判定另刀，照实报告：`);
+    for (const [route, n] of Object.entries(byRoute)) console.log(`     ${route}  ×${n}`);
   } else {
-    console.log('  移动端: 0 处调用这张面 ⇒ 这道门不会把手机锁在外面。');
+    console.log('  移动端: 0 处提到门表里的完整路径 ⇒ 这道门不会把手机锁在外面。');
   }
   console.log('');
 
@@ -1218,7 +1346,9 @@ function main() {
   }
   const rust = scanRustHost(readRustSources(TAURI_SRC), entries);
   console.log(`  宿主腿（Rust）: ${rust.files} 个 .rs，钥匙构建器 ${rust.builders.length} 个`);
-  console.log(`    绿 ${rust.green.length} / 红 ${rust.red.length} / 判不了 ${rust.unknown.length} / 别的面 ${rust.other.length} / 测试区 ${rust.test.length}`);
+  console.log(
+    `    绿 ${rust.green.length} / 红 ${rust.red.length} / 判不了 ${rust.unknown.length} / 别的面 ${rust.other.length} / 测试区 ${rust.test.length} / 未进门型表 ${rust.unlisted.length}`,
+  );
   console.log('');
   for (const b of rust.builders) {
     console.log(`  ${b.ok ? '✅' : '❌'} ${b.rel}:${b.line}  构建器 ${b.name} → ${b.headers}${b.why ? ' — ' + b.why : ''}`);
@@ -1240,17 +1370,12 @@ function main() {
   }
   console.log('');
 
-  const bad = desktop.red.length + desktop.unknown.length + rust.red.length + rust.unknown.length;
-  if (wiring.mounted === false) {
-    console.error(`❌ 这张面还没挂门（${wiring.reason}）⇒ 门一上会有 ${bad} 处 401。`);
-    return 1;
+  const v = summarize(wiring, desktop, rust);
+  for (const l of v.lines) {
+    if (l.level === 'error') console.error(l.text);
+    else console.log(l.text);
   }
-  if (bad > 0) {
-    console.error(`❌ ${bad} 处打这张面的请求没有这道门认的凭据 ⇒ 门一上就会 401。`);
-    return 1;
-  }
-  console.log('✅ 每一处打这张面的请求都带了这道门认的凭据 ⇒ 门一上不会 401。');
-  return 0;
+  return v.exit;
 }
 
 // ⚠️ **直接跑才判** —— 被 import（探针／反向验证）时不自动跑、不 exit：
