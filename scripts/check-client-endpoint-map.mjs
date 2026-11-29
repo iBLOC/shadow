@@ -388,9 +388,13 @@ const DART_CALLS = [
   // ⚠️ 2026-11-29：裸 `_http.*` 那一族 —— 移动端端脑客户端有一串
   // `_http.get(url, headers: _headers())` 直接发（不走 json 包装）
   // ⇒ ⇒ 不认它们 ⇒ ⇒ 那 7 条调用点**永远漏报**。
-  // ⚠️ `_http.send(req)`（先组装整 Request 再发）这一表**认不了**：
-  // URL 住在对象里，不在调用点的参数上 ⇒ ⇒ 如实记为已知盲点（见范围注释），
-  // 不装作「抽得出」。
+  // ⚠️ 2026-11-29（另刀）：`_http.send(req)` 的盲点收在**构造那一格** ——
+  // `http.Request('POST', uri)` 正是 URL 逐字写出来的那一行 ⇒ ⇒ 认构造词元，
+  // 「先组装 Request 再 send」这一族全部恢复（移动端 4 处真构造点）。
+  // `send(req)` 本身仍不带 URL（它不是调用点的那一格）——不重复量。
+  // 仍然盲、如实记：URL 是**构造字段**（shadow_key_sse_transport.dart）或
+  // 住在另一文件的 provider ⇒ ⇒ 跨文件静态追踪够不着，不装作抽得出。
+  { name: 'http.Request', method: null },
   { name: '_http.get', method: 'GET' },
   { name: '_http.post', method: 'POST' },
   { name: '_http.put', method: 'PUT' },
@@ -464,6 +468,22 @@ function joinPathLiterals(text, lits) {
   return joined;
 }
 
+/** `${helperName(...)}` —— 路径住在 helper 的 return 里（真形状：
+ *  agui_client.dart `Uri.parse('$baseUrl${aguiStreamPath(id)}')`，
+ *  helper 在**同一文件**：`String aguiStreamPath(String id) { return '/shadow/…'; }`）。
+ *  ⚠️ 启发式：取定义之后 400 字符内第一个以 `/` 开头的字面量；
+ *  找不到 ⇒ ⇒ 盲（不凭空造调用点）。 */
+function resolveDartHelperPath(text, literals, name) {
+  const at = text.indexOf('String ' + name + '(');
+  if (at < 0) return null;
+  for (const l of literals) {
+    if (l.start <= at) continue;
+    if (l.start - at > 400) break;
+    if (l.content.trim().charAt(0) === '/') return l.content;
+  }
+  return null;
+}
+
 /** 一个 Dart 客户端文件里**真的在发**的请求。 */
 function extractDartCallSites(text) {
   const scanned = scanSource(text);
@@ -509,12 +529,25 @@ function extractDartCallSites(text) {
         pathStart = arg1End;
         pathEnd = firstTopLevelComma(text, arg1End + 1, close, mask);
       }
+      // ⚠️ 2026-11-29（另刀）：Dart 的宿主前缀是裸 `$baseUrl`（TS 模板 `${...}`
+      // 已被 pathOf 剥）⇒ ⇒ `$baseUrl/api/x` 归一化成 `{param}/api/x` ⇒ 开头不是
+      // `/` ⇒ 被拒 ⇒ ⇒ 「宿主变量拼 URL」的调用点**永远盲**（prefrontal_client
+      // 的构造点此前看不见正是这一格）。剥掉开头的 `$ident/`，剩下就是路径。
+      const stripBase = (x) => x.replace(/^\$[A-Za-z_][\w$]*(?=\/)/, '');
       const pathLits = literals.filter((l) => l.start > pathStart && l.start < pathEnd);
-      let joined;
-      if (pathLits.length > 0 && pathLits[0].content.trim().charAt(0) === '/') {
-        joined = joinPathLiterals(text, pathLits);
-      } else {
-        // 变量形态：`_get(path)` / `_request('GET', path)` ⇒ 找声明
+      let joined = null;
+      if (pathLits.length > 0) {
+        joined = stripBase(joinPathLiterals(text, pathLits));
+        // ⚠️ 2026-11-29：`${helper(...)}` —— 路径住在 helper 的 return 里
+        //（agui_client.dart `Uri.parse('$baseUrl${aguiStreamPath(id)}')`）⇒ ⇒ 追同文件定义
+        if (joined.trim().charAt(0) !== '/') {
+          const hm = /\$\{([A-Za-z_][\w$]*)\(/.exec(joined);
+          const viaHelper = hm ? resolveDartHelperPath(text, literals, hm[1]) : null;
+          if (viaHelper) joined = viaHelper;
+        }
+      }
+      if (!joined || joined.trim().charAt(0) !== '/') {
+        // 变量形态：`_get(path)` / `http.Request('POST', uri)` ⇒ 找声明
         const seg = text.slice(pathStart + 1, pathEnd);
         let s = 0;
         while (s < seg.length && isSpaceChar(seg[s])) s++;
@@ -531,6 +564,7 @@ function extractDartCallSites(text) {
           joined += l.content;
           runEnd = l.end;
         }
+        joined = stripBase(joined);
       }
       const p = normalizeDartPath(joined);
       if (p.indexOf('/') !== 0) continue;
@@ -694,8 +728,12 @@ function parseMap(text) {
 //
 // ⚠️ 另：抽取器只认**字面量路径出现在参数或 url 赋值里**的形态
 // （Dart：_request 家族 + request/requestList + 裸 `_http.*`；TS：`this.request` / `fetch`）
-// ⇒ ⇒ `_http.send(req)`（整 Request 先组装好）与 `this.requestJson(...)`（callRe 只认
-// `this.request` 后紧跟 `(`）仍**看不见** ⇒ ⇒ 如实记为已知盲点，不装绿。
+// ⇒ ⇒ ⚠️ 2026-11-29（另刀）：`http.Request('POST', uri)` **构造那一格已认** ——
+// 「先组装 Request 再 `_http.send(req)`」这一族从构造点恢复；`send(req)` 本身
+// 不带 URL，不重复量。仍**看不见**的：URL 是**构造字段**或住在另一文件
+//（shadow_key_sse_transport.dart 的 `url` 由 provider 传入）；TS 的
+// `this.requestJson(...)`（callRe 只认 `this.request` 后紧跟 `(`）
+// ⇒ ⇒ 如实记为已知盲点，不装绿。
 const CLIENT_ROOTS = ['shadow-mobile/lib', 'shadow-desktop/src'];
 
 /** 测试文件不算客户端（它们的 fetch 是断言，不是产品发出去的请求）。 */
@@ -928,6 +966,40 @@ function selfTest() {
   check('Dart：裸 _http 的方法认得', rawSites.some((s) => s.method === 'GET' && s.path === '/api/flows') && rawSites.some((s) => s.method === 'POST' && s.path === '/v1/models/pull'));
   check('Dart：裸 _http 的 $id 插值归一化', rawSites.some((s) => s.method === 'DELETE' && s.path === '/models/providers/{param}'));
   check('Dart：_http.send 认不了 ⇒ 不凭空造调用点', !rawSites.some((s) => s.path === '/whatever' || s.path.indexOf('whatever') >= 0));
+
+  // ⚠️ 2026-11-29（另刀）：钉住 `http.Request('POST', uri)` 构造族 ——
+  // 宿主变量 / helper 插值 / 多行嵌套三种真形状必须抽得出；
+  // 「URL 是字段」与「只在注释里」两格必须**不**凭空造调用点。
+  const reqSnippet = [
+    'class C {',
+    "  String streamPath(String id) { return '/shadow/v1/conversations/${Uri.encodeComponent(id)}/ag-ui:stream'; }",
+    '  Future<void> go(String baseUrl) async {',
+    "    final uri = Uri.parse('$baseUrl/api/chat/completions');",
+    "    final req = http.Request('POST', uri);",
+    "    await client.send(req);",
+    "    http.Request('POST', Uri.parse('$baseUrl${streamPath(id)}')).send();",
+    '    final request = http.Request(',
+    "      'POST',",
+    "      await _u('/shadow/v1/conversations/${Uri.encodeComponent(cid)}/messages:stream'),",
+    '    );',
+    "    await _http.send(request);",
+    '  }',
+    '}',
+  ].join(String.fromCharCode(10));
+  const reqSites = extractDartCallSites(reqSnippet);
+  check('http.Request：宿主变量 + 路径 ⇒ 抽得出', reqSites.some((s) => s.method === 'POST' && s.path === '/api/chat/completions'));
+  check('http.Request：`${helper(...)}` 插值 ⇒ 追同文件定义', reqSites.some((s) => s.method === 'POST' && s.path === '/shadow/v1/conversations/{param}/ag-ui:stream'));
+  check('http.Request：多行构造 + 嵌套 _u ⇒ 抽得出', reqSites.some((s) => s.method === 'POST' && s.path === '/shadow/v1/conversations/{param}/messages:stream'));
+  const reqBlind = [
+    'class C {',
+    '  final String url;',
+    '  C(this.url);',
+    "  Future<void> go() async { http.Request('POST', Uri.parse(url)).send(); }",
+    "  /// 另一刀：http.Request('POST', '/api/incomment') 只是注释",
+    '}',
+  ].join(String.fromCharCode(10));
+  const reqBlindSites = extractDartCallSites(reqBlind);
+  check('http.Request：URL 是字段 / 只在注释里 ⇒ 不凭空造调用点', reqBlindSites.length === 0);
 
   // ⚠️ 2026-11-29：钉住「裸整 URL 字面量」那一格 —— pathOf 曾只认
   // `${...}` 开头或 `/` 开头 ⇒ ⇒ `fetch('http://host/api/x')` 这种**整 URL**

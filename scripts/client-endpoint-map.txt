@@ -156,6 +156,7 @@ shadow-mobile/lib/services/prefrontal_client.dart GET /api/soul/{param} missing 
 shadow-mobile/lib/services/prefrontal_client.dart PUT /api/soul/{param} missing none - -
 shadow-mobile/lib/services/prefrontal_client.dart GET /api/soul/{param}/history missing none - -
 shadow-mobile/lib/services/prefrontal_client.dart GET /api/soul/{param}/version/{param} missing none - -
+shadow-mobile/lib/services/prefrontal_client.dart POST /api/chat/completions missing none - -
 shadow-mobile/lib/services/prefrontal_client.dart POST /hippocampus/api/sessions outer hippocampus POST /hippocampus/api/sessions
 shadow-mobile/lib/services/prefrontal_client.dart GET /hippocampus/api/sessions outer hippocampus GET /hippocampus/api/sessions
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart GET /.well-known/agent.json aligned telencephalon GET /.well-known/agent.json
@@ -174,6 +175,8 @@ shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /shadow/
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /shadow/v1/conversations/{param}/messages aligned telencephalon POST /shadow/v1/conversations/{id}/messages
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /shadow/v1/conversations/{param}/tool-results aligned telencephalon POST /shadow/v1/conversations/{id}/tool-results
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /shadow/v1/conversations/{param}/ag-ui:cancel aligned telencephalon POST /shadow/v1/conversations/{id}/ag-ui:cancel
+shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /shadow/v1/conversations/{param}/messages:stream aligned telencephalon POST /shadow/v1/conversations/{id}/messages:stream
+shadow-mobile/lib/agui/agui_client.dart POST /shadow/v1/conversations/{param}/ag-ui:stream aligned telencephalon POST /shadow/v1/conversations/{id}/ag-ui:stream
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /models/providers aligned telencephalon POST /models/providers
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart PUT /models/providers/{param} aligned telencephalon PUT /models/providers/{id}
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /models/providers/preview aligned telencephalon POST /models/providers/preview
