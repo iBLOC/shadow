@@ -543,6 +543,21 @@ function externalHostOf(text, literals, joined, baseIdent) {
   return LOOPBACK_HOSTS.has(host) ? null : host;
 }
 
+/** 外部那一格的**读数**：`scanTemplate` 把 base 剥进 `base` 字段 ⇒ ⇒ `joined` 只剩
+ *  尾巴（`?{param}`）⇒ ⇒ 报告写成 `api.open-meteo.com ?{param}` —— 读者看不出真发
+ *  出去的 URL 是什么（与「送到≠生效」同族：**报告要落在真正发出去的那一条**）。
+ *  尾巴以 `?` 开头或为空 ⇒ 补回 base 字面量。 */
+function externalLine(text, literals, joined, baseIdent) {
+  const host = externalHostOf(text, literals, joined, baseIdent);
+  if (!host) return null;
+  let shown = joined;
+  if (!shown || shown.startsWith('?')) {
+    const lit = baseIdent ? assignLiteralNear(text, baseIdent, literals) : null;
+    if (lit) shown = lit.content + shown;
+  }
+  return host + ' ' + shown;
+}
+
 /** `${helperName(...)}` —— 路径住在 helper 的 return 里（真形状：
  *  agui_client.dart `Uri.parse('$baseUrl${aguiStreamPath(id)}')`，
  *  helper 在**同一文件**：`String aguiStreamPath(String id) { return '/shadow/…'; }`）。
@@ -608,8 +623,21 @@ function extractDartCallSites(text, external) {
       // 已被 pathOf 剥）⇒ ⇒ `$baseUrl/api/x` 归一化成 `{param}/api/x` ⇒ 开头不是
       // `/` ⇒ 被拒 ⇒ ⇒ 「宿主变量拼 URL」的调用点**永远盲**（prefrontal_client
       // 的构造点此前看不见正是这一格）。剥掉开头的 `$ident/`，剩下就是路径。
-      const stripBase = (x) => x.replace(/^\$[A-Za-z_][\w$]*(?=\/)/, '');
-      const baseOf = (x) => (/^\$([A-Za-z_][\w$]*)/.exec(x) || [])[1];
+      // ⚠️ 2026-11-29（另刀）：宿主前缀**还有第二种写法** —— Dart 的 `${baseUrl()}/…`
+      //（真形状 reminder_inbox.dart：`Uri.parse('${baseUrl()}/api/telencephalon/notifications')`）
+      // ⇒ ⇒ 归一化后开头是 `{param}` ⇒ 不是 `/` ⇒ 整条调用点**永远盲**
+      //（提醒那一族两条真调用点此前看不见正是这一格 —— 与「裸 `$baseUrl`」同一族，
+      // 只是写法不同，尺子只认一种写法就等于看不见另一种）。
+      // ⚠️ 只剥「标识符（可带**空**括号）」这种**宿主形状**：`${Uri.encodeComponent(id)}`
+      // 带点带参数 ⇒ 不匹配 ⇒ 不误剥 —— 剥掉一段真路径前缀比看不见更坏（造出假路径）。
+      const interpBase = (x) => {
+        const m = /^\$\{([A-Za-z_][\w$]*)\s*(?:\(\s*\))?\}(?=\/)/.exec(x);
+        return m ? m[1] : null;
+      };
+      const stripBase = (x) => x
+        .replace(/^\$[A-Za-z_][\w$]*(?=\/)/, '')
+        .replace(/^\$\{[A-Za-z_][\w$]*(?:\s*\(\s*\))?\}(?=\/)/, '');
+      const baseOf = (x) => (/^\$([A-Za-z_][\w$]*)/.exec(x) || [])[1] || interpBase(x);
       const pathLits = literals.filter((l) => l.start > pathStart && l.start < pathEnd);
       let joined = null;
       let baseIdent = null;
@@ -663,9 +691,9 @@ function extractDartCallSites(text, external) {
       }
       // ⚠️ 2026-11-29：外部域（天气 API / 模型下载镜像）不在三面账内 ⇒
       // 不造登记，如实报告（与 TS 侧同一口径，见 externalHostOf）。
-      const extHost = externalHostOf(text, literals, joined, baseIdent);
-      if (extHost) {
-        if (external) external.push(extHost + ' ' + joined);
+      const extLine = externalLine(text, literals, joined, baseIdent);
+      if (extLine) {
+        if (external) external.push(extLine);
         continue;
       }
       const p = normalizeDartPath(joined);
@@ -742,6 +770,18 @@ function findFetchHelpers(text, mask) {
     if (mask[m3.index]) continue;
     names.add(m3[1]);
   }
+  // ⚠️ 2026-11-29（另刀）：**字段型**别名 —— 真形状 weatherClient.ts：
+  //   `private readonly fetchImpl: typeof fetch` … `this.fetchImpl = opts.fetchImpl ?? (…)=>fetch(…)`
+  //   … `await this.fetchImpl(url, { signal })`
+  // ⇒ ⇒ 只认 `const x = … fetch` ⇒ ⇒ 这一族的调用面**永远看不见**。
+  // 判据取**声明那一格**：字段类型写 `typeof fetch` ＝「它就是 fetch」的铁证，
+  // 不需要猜右侧的表达式（右侧常常是 `opts.x ?? (input, init) => fetch(input, init)`，
+  // 带括号带箭头，`[^;()\n]*` 那种朴素正则根本扫不到）。
+      const fieldRe = /([A-Za-z_$][\w$]*)\s*:\s*typeof\s+fetch\b/g;
+  while ((m3 = fieldRe.exec(text)) !== null) {
+    if (mask[m3.index]) continue;
+    names.add(m3[1]);
+  }
   // 包裹方法：函数体里真的发 fetch / this.request
   const defRe = /(?:private\s+)?async\s+([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\([^)]*\)[^{]*\{/g;
   while ((m3 = defRe.exec(text)) !== null) {
@@ -759,6 +799,15 @@ function findFetchHelpers(text, mask) {
       if (mask[i]) continue;
       if (text.startsWith('fetch(', i) && !isIdentChar(text[i - 1])) { reachesFetch = true; break; }
       if (text.startsWith('this.request(', i)) { reachesFetch = true; break; }
+      // ⚠️ 2026-11-29（另刀）：**间接**发请求 —— 真形状 weatherClient.ts：
+      //   `private async fetchJson(url) { … response = await this.fetchImpl(url, { signal }) }`
+      //   而 `fetchImpl` 是 `typeof fetch` 字段 ⇒ ⇒ 「函数体里有没有 `fetch(`」这一判
+      //   **只认裸调用** ⇒ ⇒ 包裹那一层永远进不了 helper 集 ⇒ ⇒ 它的调用点（open-meteo
+      //   两条真请求）仍盲 —— 与「别名只认 const」同一族：**每一跳都要单独认**。
+      if (text.startsWith('this.', i)) {
+        const nm = firstIdent(text.slice(i + 5));
+        if (nm && names.has(nm) && text[i + 5 + nm.length] === '(') { reachesFetch = true; break; }
+      }
     }
     if (reachesFetch) names.add(m3[1]);
   }
@@ -814,9 +863,9 @@ function resolveHelperPaths(text, mask, literals, name, external) {
       const lits = literals.filter((l) => l.start >= br.from && l.start < br.to);
       if (!lits.length) continue;
       const joined = joinPathLiterals(text, lits);
-      const host = externalHostOf(text, literals, joined, lits[0].base);
-      if (host) {
-        if (external) external.push(host + ' ' + joined);
+      const line = externalLine(text, literals, joined, lits[0].base);
+      if (line) {
+        if (external) external.push(line);
         continue;
       }
       const p = pathOf(joined);
@@ -837,9 +886,9 @@ function pathsFromExpr(text, mask, literals, from, to, depth, external) {
   const lits = literals.filter((l) => l.start >= from && l.start < to);
   if (lits.length > 0) {
     const joined = joinPathLiterals(text, lits);
-    const host = externalHostOf(text, literals, joined, lits[0].base);
-    if (host) {
-      if (external) external.push(host + ' ' + joined);
+    const line = externalLine(text, literals, joined, lits[0].base);
+    if (line) {
+      if (external) external.push(line);
       return [];
     }
     const p = pathOf(joined);
@@ -857,14 +906,29 @@ function pathsFromExpr(text, mask, literals, from, to, depth, external) {
     }
     if (last) {
       const rhsStart = last.index + last[0].length;
-      let end = rhsStart, d = 0;
+      // ⚠️ 2026-11-29（另刀）：本仓 TS **不写分号**（ASI）⇒ ⇒ 「右半边一直到 `;`」
+      // 这一判据把 `const url = `${GEOCODING_BASE}?${params.toString()}`` 的右半边
+      // 判成**空**（找不到分隔符 ⇒ end = rhsStart）⇒ ⇒ 变量型调用点（weatherClient
+      // 的 open-meteo 两条真请求）永远盲 —— 「分隔符不存在」≠「右半边是空」。
+      // 无分号时取**深度归零后的第一个换行**为语句边界；圆／方／花括号都计入深度，
+      // 所以跨行的表达式（多行对象、链式调用）不会被切错；行尾是运算符 ⇒ 表达式
+      // 还没结束 ⇒ 那一行不是边界。
+      let end = -1, d = 0;
       for (let i = rhsStart; i < from; i++) {
         if (mask[i]) continue;
         const c = text[i];
-        if (c === '(' || c === '[') d++;
-        else if (c === ')' || c === ']') d--;
-        else if (c === ';' && d === 0) { end = i; break; }
+        if (c === '(' || c === '[' || c === '{') d++;
+        else if (c === ')' || c === ']' || c === '}') d--;
+        else if (d === 0 && (c === ';' || c === '\n')) {
+          if (c === '\n') {
+            const prev = text.slice(rhsStart, i).trim().slice(-1);
+            if ('.,?:&|+-*/'.includes(prev)) continue;
+          }
+          end = i;
+          break;
+        }
       }
+      if (end < 0) end = from;
       const rhs = pathsFromExpr(text, mask, literals, rhsStart, Math.min(end, from), depth + 1, external);
       if (rhs.length) return rhs;
     }
@@ -1036,8 +1100,94 @@ function walkClientFiles(dir, out = []) {
  *
  * ⚠️ 判据 = 「这个文件里抽得出调用点」⇒ ⇒ 本地 SQLite / 纯 UI 文件不算。
  */
-function discoverClientFiles() {
+/** 「发请求的形状」词元表 —— 回答**尺子自己的问题**：这个文件**有没有**请求，
+ *  而不是抽取器**能不能**抽出请求。
+ *  ⚠️ 用 mask 过滤：注释里的 `fetch(` 不算，否则每份带注释的客户端都被判「看不见」。 */
+/** ⚠️ 2026-11-29（另刀）：词元必须带**边界** —— 裸 `dio.` 命中 `audio.play()`
+ *  （au**dio.**），裸 `_request` 命中 `_requestHandler`（a2a_client.dart 的委托回调，
+ *  它**不发**请求，只是把 transport 递进去）⇒ ⇒ 盲区清单被**假盲**灌水 ⇒
+ *  ⇒ 「看不见」的名单本身说谎：读者以为 9 个文件有请求抽不出来，实际其中 3 个
+ *  压根没有请求（与「词元表扩一格先查误伤面」同一课 —— 表每一格都要量一次误伤面）。
+ *  返回 Map（词元 → 次数）：盲区报告要能说出**是哪一族词元**触发的。 */
+const REQUEST_SHAPE_PATTERNS = [
+  /(?<![A-Za-z0-9_$])fetch\(/g,
+  /(?<![A-Za-z0-9_$])_http\./g,
+  /(?<![A-Za-z0-9_$])http\.(?:Request|get|post|put|patch|delete|head)\(/g,
+  /(?<![A-Za-z0-9_$])dio\./g,
+  /(?<![A-Za-z0-9_$])requestJson\(/g,
+  // ⚠️ `send(` 要带**接收者**：a2a_client.dart 里 `Future<void> send(...)` 是
+  // **本地方法定义**（它把请求递给委托回调），裸 `send(` 会把它当成发请求。
+  /(?<![A-Za-z0-9_$])[A-Za-z_$][\w$]*\.send\(/g,
+  /XMLHttpRequest/g,
+  /(?<![A-Za-z0-9_$])_request\(/g,
+];
+function requestShapeTokens(text, mask) {
+  const seen = new Map();
+  for (const re of REQUEST_SHAPE_PATTERNS) {
+    re.lastIndex = 0;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      if (mask[m.index]) continue;
+      seen.set(m[0], (seen.get(m[0]) || 0) + 1);
+    }
+  }
+  return seen;
+}
+function shapeTotal(shape) {
+  let n = 0;
+  for (const c of shape.values()) n += c;
+  return n;
+}
+/** 盲区清单的**分类** —— 同一个「看不见」可以是两种原因：
+ *  ① 第一个参数里没有字面量 ⇒ URL 是**运行时值**（CDN 链接／blob／service-worker
+ *     透传）⇒ 静态表本来也登记不了 ⇒ 这是尺子结构上的视野边界，不是缺陷；
+ *  ② 第一个参数**有字面量**却抽不出 ⇒ 抽取器仍有盲点 ⇒ 那是**真债**。
+ *  两者在日志里长得一模一样 ⇒ ⇒ 分开说，否则真债会被「结构性局限」掩住
+ *  （与「送到≠生效」「在册≠可达」同族：报告要落在**那一格**的真形状）。 */
+const HTTP_METHOD_WORDS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
+function blindShapeSplit(text) {
+  const { mask, literals } = scanSource(text);
+  const runtime = [];
+  const structural = [];
+  for (const re of REQUEST_SHAPE_PATTERNS) {
+    re.lastIndex = 0;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      if (mask[m.index]) continue;
+      let open = m.index;
+      while (open < text.length && text[open] !== '(') open++;
+      const close = open < text.length ? matchParen(text, open, mask) : -1;
+      if (close < 0) { structural.push(m[0]); continue; }
+      const arg1End = firstTopLevelComma(text, open + 1, close, mask);
+      const arg1Lits = literals.filter((l) => l.start > open && l.start < arg1End);
+      // ⚠️ 方法字面量那一格**不是路径**：`http.Request('POST', Uri.parse(url))`
+      //（真现场 shadow_key_sse_transport.dart:80）第一个参数是 `'POST'`
+      // ⇒ ⇒ 按「括号里有字面量」判会把它报成「抽取器漏」⇒ ⇒ **假真债**。
+      // ⇒ ⇒ 路径那一格在第二个参数（与抽取器自己的 `_request('GET','path')` 同一口径）。
+      let pathFrom = open + 1;
+      let pathTo = arg1End;
+      if (arg1Lits.length === 1 && HTTP_METHOD_WORDS.has(arg1Lits[0].content.trim().toUpperCase())) {
+        pathFrom = arg1End;
+        pathTo = firstTopLevelComma(text, arg1End + 1, close, mask);
+      }
+      const pathLit = literals.some((l) => l.start >= pathFrom && l.start < pathTo);
+      (pathLit ? structural : runtime).push(m[0]);
+    }
+  }
+  return { runtime, structural };
+}
+
+/** 扫客户端树，**同时**交出两件事：
+ *  found ＝ 抽取器真看得见（有调用点／有外部域）的文件；
+ *  blind ＝ 有发请求的形状、抽取器**一条都抽不出来**的文件。
+ *  ⚠️ 2026-11-29（另刀）：视野边界要**写在读数里** —— 「扫过了但看不见」与
+ *  「没扫」在日志里长得一模一样；沉默的尺子比判红的尺子更危险。
+ *  （blind 不阻断：它是**尺子的盲区清单**，不是客户端的缺陷；但它必须说出来。） */
+function scanClientRoots() {
   const found = new Set();
+  const blind = [];
+  let blindRuntime = 0;
+  let blindStructural = 0;
   for (const root of CLIENT_ROOTS) {
     for (const full of walkClientFiles(join(REPO, root))) {
       const rel = full.slice(REPO.length + 1).replace(/\\/g, '/');
@@ -1053,10 +1203,27 @@ function discoverClientFiles() {
       // 一个文件**只**打外部域（天气 API／模型下载镜像）时 sites 是 0，
       // 不发现它 ⇒ ⇒ 外部域那一格**永远进不了报告** ⇒ ⇒ 「不登记」与「没扫」
       // 在日志里长得一模一样（与「判不了要自喊」同族）。
-      if (sites.length > 0 || ext.length > 0) found.add(rel);
+      if (sites.length > 0 || ext.length > 0) { found.add(rel); continue; }
+      const text = readFileSync(full, 'utf8');
+      const shape = requestShapeTokens(text, scanSource(text).mask);
+      const total = shapeTotal(shape);
+      if (total > 0) {
+        const split = blindShapeSplit(text);
+        const why = split.structural.length > 0
+          ? '⚠️ 其中 ' + split.structural.length + ' 处括号里**有字面量**却抽不出 ⇒ 抽取器仍有盲点（真债）'
+          : 'URL 全是**运行时值**（CDN／blob／透传）⇒ 静态表登记不了（视野边界，不是缺陷）';
+        blind.push(rel + '  (' + total + ' 处抽不出来：' +
+          [...shape.keys()].sort().join('、') + ' —— ' + why + ')');
+        blindRuntime += split.runtime.length;
+        blindStructural += split.structural.length;
+      }
     }
   }
-  return [...found].sort();
+  return { found: [...found].sort(), blind, blindRuntime, blindStructural };
+}
+
+function discoverClientFiles() {
+  return scanClientRoots().found;
 }
 
 // ---------------------------------------------------------------------------
@@ -1385,9 +1552,130 @@ function selfTest() {
   check('Dart Uri.parse(<const 域名>)：不凭空造调用点（此前抓到 queryParameters 的键）', dartReported.length === 0);
   check('Dart Uri.parse(<const 域名>)：外部域如实报告', dartOut.length === 1 && dartOut[0].indexOf('api.open-meteo.com') >= 0);
 
+  // ⚠️ 2026-11-29（另刀）：钉住「**插值里的 host 前缀**」这一格 —— 真形状
+  //   reminder_inbox.dart:143  Uri.parse('${baseUrl()}/api/telencephalon/notifications')
+  //   :144  _http.get(uri, headers: headers())
+  // 旧判据的剥前缀正则写坏（`(?:\(\s*))` 把括号组**闭合**成匹配错位的那一枚括号）
+  // ⇒ ⇒ `${baseUrl()}/…` 这一族**整条失明** ⇒ ⇒ 两条真调用点**凭空消失**，
+  //    表看起来像「客户端没改」（与「尺子看不见比尺子判红更危险」同族）。
+  const interpSnippet = [
+    'class C {',
+    '  Future<void> a() async {',
+    "    final uri = Uri.parse('${baseUrl()}/api/telencephalon/notifications');",
+    "    final r = await _http.get(uri, headers: _headers());",
+    "    final uri2 = Uri.parse('${baseUrl()}/api/telencephalon/notifications/ack');",
+    "    await _http.post(uri2, headers: {..._headers(), 'Content-Type': 'application/json'}, body: jsonEncode({'ids': ids}));",
+    '  }',
+    '}',
+  ].join(String.fromCharCode(10));
+  const interpSites = extractDartCallSites(interpSnippet);
+  check('Dart：`${host()}/…` 插值前缀认得（两条真调用点都在）',
+    interpSites.length === 2
+    && interpSites.some((s) => s.method === 'GET' && s.path === '/api/telencephalon/notifications')
+    && interpSites.some((s) => s.method === 'POST' && s.path === '/api/telencephalon/notifications/ack'));
+  // **负控**：`${helper(arg)}` 不是 host —— 剥它等于**造**一条根本不存在的路径，
+  // 比看不见更坏（判据只认「标识符 + 空括号」这一形状）。
+  const interpTrap = extractDartCallSites([
+    'class C {',
+    '  Future<void> a() async {',
+    "    await _http.get('${Uri.encodeComponent(id)}/api/x');",
+    '  }',
+    '}',
+  ].join(String.fromCharCode(10)));
+  check('Dart：`${helper(arg)}` 不是 host ⇒ 不剥前缀、不造假路径', interpTrap.length === 0);
+
+  // ⚠️ 2026-11-29（另刀）：钉住「每一跳都要单独认」——真形状 weatherClient.ts：
+  //   `private readonly fetchImpl: typeof fetch;` … `await this.fetchImpl(url, { signal })`
+  //   而调用点写的是 `this.fetchJson(url)`（**间接**：fetchJson 的体里才碰 fetchImpl）
+  // ⇒ ⇒ 只认 `const x = … fetch`（别名）／只认函数体里裸 `fetch(`（包裹）
+  // ⇒ ⇒ open-meteo 那两条真请求**永远看不见**。
+  // 同一文件的另一格：本仓 TS **不写分号**（ASI）⇒ ⇒ 「右半边直到 `;`」把
+  // `const url = `${GEOCODING_BASE}?${params.toString()}`` 的右半边判成**空**
+  // ⇒ ⇒ 变量型调用点盲 ——「分隔符不存在」≠「右半边是空」。
+  const fieldSnippet = [
+    "const GEOCODING_BASE = 'https://geocoding-api.open-meteo.com/v1/search';",
+    'class C {',
+    '  private readonly fetchImpl: typeof fetch;',
+    '  C(opts: { fetchImpl?: typeof fetch }) {',
+    '    this.fetchImpl = opts.fetchImpl ?? ((input, init) => fetch(input, init));',
+    '  }',
+    '  private async fetchJson(url: string) {',
+    '    const response = await this.fetchImpl(url, { signal: controller.signal });',
+    '    return response.json();',
+    '  }',
+    '  async a() {',
+    '    const params = new URLSearchParams({ q: name });',
+    '    const url = ' + BT + D + '{GEOCODING_BASE}?' + D + '{params.toString()}' + BT,
+    '    return this.fetchJson(url);',
+    '  }',
+    '}',
+  ].join(String.fromCharCode(10));
+  const fieldExt = [];
+  const fieldSites = extractTsCallSites(fieldSnippet, fieldExt);
+  check('TS 字段型别名（`x: typeof fetch`）＋间接包裹 ⇒ 调用点够得着',
+    fieldExt.length >= 1 && !fieldSites.some((s) => s.path.indexOf('search') >= 0));
+  check('TS：ASI（无分号）变量右半边解析得出 ⇒ 外部域报告是**真 URL**（不是只剩尾巴）',
+    fieldExt.some((e) => e === 'geocoding-api.open-meteo.com https://geocoding-api.open-meteo.com/v1/search?{param}'));
+  check('TS：外部域那一格不造登记（三面之内仍 0 条）', fieldSites.length === 0);
+
+  // ⚠️ 2026-11-29（另刀）：**尺子自己的视野**要进读数 —— 「扫过了但看不见」与
+  // 「没扫」在日志里长得一模一样；沉默的尺子比判红的尺子更危险。
+  const shapeOnly = [
+    'class C {',
+    "  // await fetch('/api/x') —— 只是注释",
+    '  void y() {}',
+    '}',
+  ].join(String.fromCharCode(10));
+  check('盲区词元表：注释里的 fetch( 不算（否则每份带注释的客户端都被判「看不见」）',
+    shapeTotal(requestShapeTokens(shapeOnly, scanSource(shapeOnly).mask)) === 0);
+  // ⚠️ 2026-11-29（另刀）：词元**边界** —— 真现场里 tts.ts 的 8 处「发请求的形状」
+  // 全部来自 `audio.play()`（au**dio.**），a2a_client.dart 的 5 处全部来自
+  // `_requestHandler`（委托回调 —— 它**不发**请求，只把 transport 递进去）
+  // ⇒ ⇒ 盲区名单被**假盲**灌水：读者以为 9 个文件抽不出来，其中 3 个压根没有请求。
+  const boundaryTrap = [
+    'class A {',
+    '  DelegateCallback? _requestHandler;',
+    '  void p() { audio.play(); audio.pause(); }',
+    '  void q() { this._requestHandler = h; }',
+    '  Future<void> send(A2AMessage m) async { await send(m); }',
+    '}',
+  ].join(String.fromCharCode(10));
+  check('盲区词元表：`audio.play()`／`_requestHandler`／裸 `send(` 不是请求（假盲归零）',
+    shapeTotal(requestShapeTokens(boundaryTrap, scanSource(boundaryTrap).mask)) === 0);
+  check('盲区词元表：带接收者的 `_client.send(` 仍算形状（边界不是一刀切）',
+    shapeTotal(requestShapeTokens('await _client.send(req);', [0]) ) === 1);
+  const boundaryReal = [
+    "  final r = await _http.get(Uri.parse('$baseUrl/api/x'));",
+    '  const resp = await fetch(url);',
+    '  await dio.post(path, data: body);',
+  ].join(String.fromCharCode(10));
+  check('盲区词元表：真形状仍被数到（_http.／fetch(／dio. 三族恰好 3 处）',
+    shapeTotal(requestShapeTokens(boundaryReal, scanSource(boundaryReal).mask)) === 3);
+  // 盲区**分类**那一格：「看不见」可以是视野边界，也可以是抽取器漏 —— 两格分开钉。
+  const runtimeUrl = 'final r = await _http.get(Uri.parse(url));\nawait _client.send(req, body);';
+  const rtSplit = blindShapeSplit(runtimeUrl);
+  check('盲区分类：第一个参数是**变量** ⇒ 归「运行时值」（2 处），不误判成抽取器漏',
+    rtSplit.runtime.length === 2 && rtSplit.structural.length === 0);
+  const litUrl = "await client.send('/api/telemetry', body);";
+  const stSplit = blindShapeSplit(litUrl);
+  check('盲区分类：第一个参数**有字面量**却抽不出 ⇒ 归「抽取器漏」（真债，不掩成视野边界）',
+    stSplit.structural.length === 1 && stSplit.runtime.length === 0);
+  // 负控：方法字面量不是路径（真现场 `http.Request('POST', Uri.parse(url))`）。
+  const methodWord = "final r = await http.Request('POST', Uri.parse(url));";
+  const mwSplit = blindShapeSplit(methodWord);
+  check('盲区分类：`Request(\'POST\', Uri.parse(url))` 的 \'POST\' 不是路径 ⇒ 归运行时值，不误报真债',
+    mwSplit.runtime.length === 1 && mwSplit.structural.length === 0);
+  const roots = scanClientRoots();
+  check('尺子视野：假盲不进名单（tts.ts 的 `audio.`／a2a_client 的委托回调）',
+    !roots.blind.some((b) => b.startsWith('shadow-desktop/src/lib/tts.ts')) &&
+    !roots.blind.some((b) => b.startsWith('shadow-mobile/lib/agents/a2a/a2a_client.dart')));
+  check('尺子视野：抽得出的文件不进盲区名单（reminder_inbox 已修）',
+    !roots.blind.some((b) => b.startsWith('shadow-mobile/lib/services/reminder_inbox.dart')));
+  check('尺子视野：盲区名单不是恒零（读数有负控）', roots.blind.length > 0);
+
   // ⚠️ 2026-11-02：钉住「客户端文件是**自己发现**的」——
   // 原来闸只扫表里登记过的文件 ⇒ ⇒ 新写的客户端文件**永远漏报**。
-  const discovered = discoverClientFiles();
+  const discovered = roots.found;   // 同一遍扫描：found／blind 是一次扫描的两格读数
   const groupService = 'shadow-mobile/lib/services/group_service.dart';
   check('客户端文件能被自己发现（不止表里登记的那些）', discovered.length > 2);
   check('移动端 group_service 也在被发现的范围里', discovered.indexOf(groupService) >= 0);
@@ -1455,7 +1743,8 @@ if (opts.selfTest) {
   // ⚠️ 2026-11-02：**不只扫表里登记的文件** —— 表里没有的新客户端文件
   // （例如移动端 `services/group_service.dart`）必须自己被发现 ⇒ ⇒ 否则
   // 「客户端的每个调用点都在表里」是**假话**（漏报）。
-  const files = [...new Set([...rows.map((r) => r.file), ...discoverClientFiles()])];
+  const scan = scanClientRoots();
+  const files = [...new Set([...rows.map((r) => r.file), ...scan.found])];
   const extracted = new Map();
   const externalSites = [];
   let totalSites = 0;
@@ -1543,6 +1832,16 @@ if (opts.selfTest) {
     console.log('');
     console.log('ℹ 外部域调用点 ' + externalSites.length + ' 条（base 是字面外部域名 ⇒ 不在三面账内，**如实报告**不阻断）：');
     for (const p of externalSites) console.log('  ' + p);
+  }
+  // ⚠️ 2026-11-29（另刀）：**尺子的视野边界要写在读数里**。
+  // 一个文件有发请求的形状、抽取器一条都抽不出来 ⇒ ⇒ 它既不进表也不进报告，
+  // 日志里与「这个文件没有请求」逐字同形 ⇒ ⇒ 假绿。自报不阻断，但不许沉默。
+  if (scan.blind.length) {
+    console.log('');
+    console.log('ℹ 抽取器**看不见**的文件 ' + scan.blind.length + ' 个（有发请求的形状、抽不出调用点 ⇒ 尺子的盲区，不阻断）：');
+    for (const p of scan.blind) console.log('  ' + p);
+    console.log('  盲区分类：运行时值型 ' + scan.blindRuntime + ' 处（静态表登记不了）／' +
+      '抽取器漏型 ' + scan.blindStructural + ' 处（真债，要另刀）');
   }
   console.log('');
   if (problems.length === 0) {

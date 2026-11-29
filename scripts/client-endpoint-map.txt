@@ -319,3 +319,9 @@ shadow-desktop/src/lib/a2uiClient.ts POST /a2a aligned telencephalon POST /a2a
 shadow-desktop/src/lib/agui/client.ts POST /shadow/v1/conversations/{param}/ag-ui:stream aligned telencephalon POST /shadow/v1/conversations/{id}/ag-ui:stream
 shadow-desktop/src/lib/brainProbe.ts GET /api/telencephalon/status aligned telencephalon GET /api/telencephalon/status
 shadow-desktop/src/lib/brainProbe.ts GET /.well-known/agent.json aligned telencephalon GET /.well-known/agent.json
+# —— 2026-11-29：抽取器收 Dart 插值 host 前缀（`${baseUrl()}/…`）盲点后
+#    新看见的移动端调用点（reminder_inbox.dart:143／:165 —— 桌面端孪生
+#    telencephalonClient.ts 早已登记同一面，服务端面 /api/telencephalon/notifications
+#    与 …/notifications/ack 均已存在 ⇒ aligned）
+shadow-mobile/lib/services/reminder_inbox.dart GET /api/telencephalon/notifications aligned telencephalon GET /api/telencephalon/notifications
+shadow-mobile/lib/services/reminder_inbox.dart POST /api/telencephalon/notifications/ack aligned telencephalon POST /api/telencephalon/notifications/ack
