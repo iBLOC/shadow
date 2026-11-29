@@ -322,6 +322,275 @@ function lexStrings(text) {
   return scanSource(text).literals;
 }
 
+// ---------------------------------------------------------------------------
+// Rust 侧（桌面端**宿主腿** shadow-desktop/src-tauri/src）—— 2026-11-29 另刀
+// ---------------------------------------------------------------------------
+// ⚠️ **不能复用 scanSource**：它把 `'` 当引号 —— TS/Dart 成立，Rust 不成立。
+// 真现场 provider_manager.rs:476 `Arc<'_, AppState>`：那个撇号按「下一个撇号
+// 收尾」切分 ⇒ ⇒ **10664 个字符**（整段生产代码）被 mask 成「字面量内部」
+// ⇒ ⇒ 那以下每一个真调用点都被判「在字符串里」⇒ ⇒ 凭空消失，而表看起来像
+// 「宿主没改」。（与 2026-11-01 那次 Dart 撇号吞 686 字符**同一课**：
+// ⇒ 换语言不换坑 —— 字面量扫描器每加一种语言都要重新量一次撇号那一格。）
+function rustScanSource(text) {
+  const mask = new Uint8Array(text.length);
+  const literals = [];
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    if (c === '/' && text[i + 1] === '/') {
+      const nl = text.indexOf('\n', i);
+      const stop = nl === -1 ? text.length : nl;
+      for (let k = i; k < stop; k++) mask[k] = 1;
+      i = stop;
+      continue;
+    }
+    if (c === '/' && text[i + 1] === '*') {
+      const end = text.indexOf('*/', i + 2);
+      const stop = end === -1 ? text.length : end + 2;
+      for (let k = i; k < stop; k++) mask[k] = 1;
+      i = stop;
+      continue;
+    }
+    // 原始字符串 r"..." / r#"..."# —— 内容逐字，不处理转义
+    if (c === 'r' && (text[i + 1] === '"' || text[i + 1] === '#')) {
+      const hashes = text[i + 1] === '#' ? 1 : 0;
+      const open = i + 1 + hashes;
+      if (text[open] !== '"') { i++; continue; }
+      const closer = '"' + '#'.repeat(hashes);
+      const end = text.indexOf(closer, open + 1);
+      if (end === -1) { i = open + 1; continue; }
+      const content = text.slice(open + 1, end);
+      for (let k = i; k <= end + hashes - 1 && k < mask.length; k++) mask[k] = 1;
+      literals.push({ start: i, end: end + hashes - 1, quote: 'r', content: content });
+      i = end + hashes;
+      continue;
+    }
+    if (c === '"') {
+      let j = i + 1;
+      let content = '';
+      while (j < text.length) {
+        if (text[j] === '\\') { content += text[j + 1] === undefined ? '' : text[j + 1]; j += 2; continue; }
+        if (text[j] === '"') break;
+        content += text[j];
+        j++;
+      }
+      for (let k = i; k <= j && k < mask.length; k++) mask[k] = 1;
+      literals.push({ start: i, end: j, quote: '"', content: content });
+      i = j + 1;
+      continue;
+    }
+    // Rust 的撇号只有两种正当形状：字符字面量 `'a'` / `'\n'`。
+    // 其余（`Arc<'_, AppState>`、`&'a str`）是**生命周期** ⇒ 不是字面量。
+    if (c === "'") {
+      // ⚠️ 2026-11-29（本刀真撞）：字符字面量**闭合撇号的位置**取决于有没有转义 ——
+      // `'a'` 跨 3 格（i..i+2），`'\n'` 跨 4 格（i..i+3）。一刀切 `stop = i + 3`
+      // ⇒ 多遮一格：真现场 lib.rs 的 `trim_end_matches('/')` 被遮成 `'/')`，
+      // 把**闭合括号**当作字面量内容 ⇒ matchParenBalanced 找不到闭合
+      // ⇒ 一条能静态钉的 URL 被报成「运行时值」（尺子钝，不是代码钝）。
+      const close = text[i + 1] === '\\' ? i + 3 : i + 2;
+      const isCharLit = text[close] === "'";
+      if (isCharLit) {
+        const stop = close;
+        for (let k = i; k <= stop && k < mask.length; k++) mask[k] = 1;
+        // ⚠️ 字面量只遮罩，**不进 literals 表**：`'/'` 的内容是 `/`，
+        // 若把它当作 URL 字面量，真现场 `format!("{}/v1/models", base.trim_end_matches('/'))`
+        // 会被拼成 `{}/v1/models/` —— 一条路径被多出一个斜杠（形状对不上 ⇒ 假 stale）。
+        i = stop + 1;
+        continue;
+      }
+      i++;
+      continue;
+    }
+    i++;
+  }
+  return { literals, mask };
+}
+
+/** Rust 的**生产与测试住在同一个文件**里（`#[cfg(test)] mod tests { … }`）
+ *  ⇒ path-based 的 isTestClientFile 对 Rust 失效 ⇒ 测试区要按**区间**判。
+ *  ⚠️ 不判这一格 ⇒ 测试区里打「假端脑」（裸 TcpListener）的调用点会被数成
+ *  「生产调用方」⇒ 死链自称「有人在用」（与「名字出现 ≠ 有人调用」同族）。 */
+function rustTestRanges(text, mask) {
+  const ranges = [];
+  for (let i = 0; i < text.length; i++) {
+    if (mask[i]) continue;
+    if (!text.startsWith('#[cfg(test)]', i)) continue;
+    let j = i + 12;
+    while (j < text.length && text[j] !== '{') j++;
+    if (j >= text.length) continue;
+    let depth = 0;
+    for (let k = j; k < text.length; k++) {
+      if (mask[k]) continue;
+      if (text[k] === '{') depth++;
+      else if (text[k] === '}') {
+        depth--;
+        if (depth === 0) { ranges.push([j, k]); i = k; break; }
+      }
+    }
+  }
+  return ranges;
+}
+
+/** Rust format! 的占位符 `{}` / `{name}` ⇒ {param}（与 TS `${…}`／Dart `$name` 同一口径）。 */
+function normalizeRustPath(p) {
+  return p.split('?')[0].replace(/\{[^}]*\}/g, '{param}');
+}
+
+const RUST_BRAIN_HELPERS = {
+  brain_get: 'GET',
+  brain_head: 'HEAD',
+  brain_post: 'POST',
+  brain_post_secret: 'POST',
+  brain_put: 'PUT',
+  brain_delete: 'DELETE',
+};
+
+/** 宿主腿的 base 是不是**大脑面**（端脑 60080）？
+ *  ⚠️ 判据钉在「base 表达式」那一格，不钉整行 —— `format!("http://{}/session", inst.port)`
+ *  也是回环地址，但那是**另一个本地进程**（opencode），不是大脑。 */
+function rustBaseIsBrain(baseArg) {
+  return /brain_base\(\)|DEFAULT_ADDR|brain_face_base/.test(baseArg);
+}
+
+/** 调用点的**最外层**花括号块起点（函数体／impl 体）。
+ *  用途：同名变量在**别的函数**里绑定时，「找最近的 `let url = format!(`」
+ *  不能跨出这个块 —— 否则一条不存在的调用点会被登记进表。 */
+function rustEnclosingBlockStart(text, mask, pos) {
+  const stack = [];
+  for (let i = 0; i < pos; i++) {
+    if (mask[i]) continue;
+    if (text[i] === '{') stack.push(i);
+    else if (text[i] === '}') stack.pop();
+  }
+  return stack.length ? stack[0] : -1;
+}
+
+function extractRustCallSites(text, external) {
+  const { mask, literals } = rustScanSource(text);
+  const ranges = rustTestRanges(text, mask);
+  const inTest = (pos) => ranges.some(([a, b]) => pos >= a && pos <= b);
+  const sites = [];
+
+  // ① helper 族：brain_get(base, "/path"[, body]) …
+  const helperRe = /(?<![A-Za-z0-9_])(brain_get|brain_head|brain_post_secret|brain_post|brain_put|brain_delete)\s*\(/g;
+  let m;
+  while ((m = helperRe.exec(text)) !== null) {
+    if (mask[m.index]) continue;
+    const head = text.slice(Math.max(0, m.index - 4), m.index);
+    if (head.trim().endsWith('fn')) continue; // 定义本身不算调用点
+    const open = m.index + m[0].length - 1;
+    const close = matchParenBalanced(text, open, mask);
+    if (close < 0) continue;
+    if (inTest(m.index)) {
+      if (external) external.push('Rust ' + m[1] + '(…) 在 #[cfg(test)] 区（打的是**假端脑**，不进三面账）');
+      continue;
+    }
+    const baseEnd = firstTopLevelComma(text, open + 1, close, mask);
+    const pathEnd = firstTopLevelComma(text, baseEnd + 1, close, mask);
+    const baseArg = text.slice(open + 1, baseEnd).replace(/\s+/g, ' ').trim();
+    const pathLits = literals.filter((l) => l.start > baseEnd && l.start < pathEnd);
+    if (pathLits.length === 0) {
+      if (external) external.push('Rust ' + m[1] + ' 的路径是运行时值：' + text.slice(baseEnd + 1, pathEnd).replace(/\s+/g, ' ').slice(0, 50));
+      continue;
+    }
+    const path = normalizeRustPath(pathLits.map((l) => l.content).join(''));
+    if (!path.startsWith('/')) continue;
+    if (!rustBaseIsBrain(baseArg)) {
+      if (external) external.push('Rust ' + m[1] + ' ' + path + ' 的 base 不是大脑面：' + baseArg.slice(0, 40));
+      continue;
+    }
+    sites.push({ method: RUST_BRAIN_HELPERS[m[1]], path: path, at: m.index });
+  }
+
+  // ② 裸 reqwest：client.get(format!("http://{}/path", DEFAULT_ADDR))
+  //    ／ client.post(&url)（url 在同一文件里由 format! 绑定）
+  // ⚠️ 接收者**必须是真的客户端**：Rust 里 `.get(` 是 HashMap／serde_json::Value
+  // 的日常方法（provider_manager.rs 一个文件就有 24 处字典访问）⇒ 裸搜 `\.get(`
+  // 会把字典访问喂进分母；而真请求常**跨行链式**（`client` 换行再 `.post(&url)`）
+  // ⇒ 不认跨行又漏掉真腿。两头都说谎 ⇒ 先钉「哪个变量是 reqwest 客户端」。
+  const clientNames = new Set();
+  const clientBindRe = /(?<![A-Za-z0-9_])(\w+)\s*=\s*(?:reqwest::)?Client(?:::(?:new|builder))?\s*\(/g;
+  let cb;
+  while ((cb = clientBindRe.exec(text)) !== null) {
+    if (mask[cb.index]) continue;
+    clientNames.add(cb[1]);
+  }
+  const rawRe = /(?<![A-Za-z0-9_])(\w+)\s*\.\s*(get|post|put|delete|patch|head)\s*\(/g;
+  while ((m = rawRe.exec(text)) !== null) {
+    if (mask[m.index]) continue;
+    if (!clientNames.has(m[1])) continue;   // 字典访问／别的对象 ⇒ 不是请求
+    const open = m.index + m[0].length - 1;
+    const close = matchParenBalanced(text, open, mask);
+    if (close < 0) continue;
+    if (inTest(m.index)) {
+      if (external) external.push('Rust ' + m[1] + '.' + m[2] + '(...) 在 #[cfg(test)] 区（打的是假端脑，不进三面账）');
+      continue;
+    }
+    const argEnd = firstTopLevelComma(text, open + 1, close, mask);
+    const arg = text.slice(open + 1, argEnd).replace(/\s+/g, ' ').trim();
+    // 变量形态：let url = format!("…", …) —— 往前找**同一文件**里的绑定
+    let lit = literals.filter((l) => l.start > open && l.start < argEnd);
+    let bindingArgs = '';
+    if (lit.length === 0) {
+      const name = arg.replace(/^&/, '').trim();
+      if (isBareIdent(name)) {
+        // ⚠️ 2026-11-29（本刀真撞）：真文件 lib.rs 有两格 `let url = format!(…)`
+        // —— 848（identity，DEFAULT_ADDR）与 1226（`{}/v1/models`，api_base 运行时）。
+        // 「找**第一个**同名绑定」会把 1228 那次 GET 记成 `/shadow/v1/identity`
+        // ⇒ ⇒ 表里登记一条**代码里不存在**的调用点（尺子喂假绿）。
+        // ⇒ 正解：取**调用点之前最近**的那格绑定，且它必须住在**同一个函数体**里
+        // （跨函数同名变量 ⇒ 拒绝，如实报「运行时值」）。
+        const bindRe = new RegExp('let\\s+' + name + '\\s*=\\s*format!\\s*\\(');
+        const scopeFloor = rustEnclosingBlockStart(text, mask, m.index);
+        let bindPos = -1;
+        let from = 0;
+        for (;;) {
+          const p = text.indexOf(name, from);
+          if (p < 0) break;
+          from = p + name.length;
+          if (mask[p]) continue;
+          if (p > m.index) break;                       // 绑定在调用点之后 ⇒ 不是这一格
+          if (scopeFloor >= 0 && p < scopeFloor) continue; // 别的函数里的同名变量
+          if (bindRe.test(text.slice(Math.max(0, p - 10), p + name.length + 24))) bindPos = p;
+        }
+        if (bindPos >= 0) {
+          const bindOpen = text.indexOf('(', bindPos + name.length);
+          const bindClose = matchParenBalanced(text, bindOpen, mask);
+          if (bindClose >= 0) {
+            lit = literals.filter((l) => l.start > bindOpen && l.start < bindClose);
+            bindingArgs = text.slice(bindOpen + 1, bindClose);
+          }
+        }
+      }
+    }
+    if (lit.length === 0) {
+      // 字面量抽不出 ⇒ **如实说**「这一格看不见」——静默跳过＝把「没扫」写成「没有」
+      if (external) external.push('Rust ' + m[1] + '.' + m[2] + ' 的 URL 是运行时值（静态钉不了）：' + arg.slice(0, 40));
+      continue;
+    }
+    const joined = lit.map((l) => l.content).join('');
+    let path;
+    if (joined.includes('://')) {
+      const afterScheme = joined.split('://')[1];
+      path = afterScheme.includes('/') ? '/' + afterScheme.split('/').slice(1).join('/') : '/';
+    } else if (joined.replace(/^\{[^}]*\}/, '').startsWith('/')) {
+      // `format!("{}/v1/models", api_base…)` —— base 是运行时变量，
+      // 路径那一格仍是字面量 ⇒ 剥掉开头的占位符再判
+      path = joined.replace(/^\{[^}]*\}/, '');
+    } else {
+      if (external) external.push('Rust ' + m[1] + '.' + m[2] + ' 的 URL 形状抽不出：' + joined.slice(0, 40));
+      continue;
+    }
+    const argsText = bindingArgs || text.slice(open + 1, close);
+    if (rustBaseIsBrain(argsText)) {
+      sites.push({ method: m[2].toUpperCase(), path: normalizeRustPath(path), at: m.index });
+    } else {
+      if (external) external.push('Rust ' + m[1] + '.' + m[2] + ' 打的是**别的进程／运行时 base**：' + joined.slice(0, 60));
+    }
+  }
+  return sites;
+}
+
 /** 字面量内容 ⇒ 路径候选（去掉 ${base} 前缀；不是路径就 null）。 */
 function pathOf(content) {
   let s = content.trim();
@@ -716,11 +985,12 @@ function extractDartCallSites(text, external) {
   });
 }
 
-/** 客户端文件（TS / Dart）里**真的在发**的请求。
- *  `external` 若传入 ⇒ 收集「打到**外部域**的调用点」（如实报告，不进三面账）。 */
+/** 客户端文件（TS / Dart / Rust 宿主腿）里**真的在发**的请求。
+ *  `external` 若传入 ⇒ 收集「打到**外部域／别的进程**的调用点」（如实报告，不进三面账）。 */
 function extractCallSites(file, external) {
   const text = readFileSync(file, 'utf8');
   if (file.endsWith('.dart')) return extractDartCallSites(text, external);
+  if (file.endsWith('.rs')) return extractRustCallSites(text, external);
   return extractTsCallSites(text, external);
 }
 
@@ -930,7 +1200,11 @@ function countNameCalls(index, name, lang, hostFile) {
         self++;
         continue;
       }
-      if (e.isTest) test++;
+      // ⚠️ 2026-11-29（另刀）：Rust 的测试区住在**同一个文件**里（#[cfg(test)]）
+      // ⇒ 路径-based 的 isTest 判不到 ⇒ 区间判（真现场 provider_manager.rs 的
+      // fake_brain 测试打的是裸 TcpListener，不是大脑）。
+      const inRustTest = e.lang === 'rust' && e.testRanges.some(([a, b]) => pos >= a && pos <= b);
+      if (e.isTest || inRustTest) test++;
       else prod++;
     }
   }
@@ -961,7 +1235,17 @@ function buildRefIndex() {
     for (const full of walkClientFiles(dir)) {
       const rel = full.slice(REPO.length + 1).replace(/\\/g, '/');
       const text = readFileSync(full, 'utf8');
-      index.push({ file: rel, text, mask: scanSource(text).mask, lang: rel.endsWith('.dart') ? 'dart' : 'ts', isTest: isTestClientFile(rel) });
+      // ⚠️ 2026-11-29（另刀）：Rust 的**生产与测试在同一个文件里** ⇒ 测试区按
+      // `#[cfg(test)]` 区间判（isTestClientFile 只看路径，对 Rust 失效）。
+      const sc = rel.endsWith('.rs') ? rustScanSource(text) : scanSource(text);
+      index.push({
+        file: rel,
+        text,
+        mask: sc.mask,
+        lang: rel.endsWith('.rs') ? 'rust' : rel.endsWith('.dart') ? 'dart' : 'ts',
+        isTest: isTestClientFile(rel),
+        testRanges: rel.endsWith('.rs') ? rustTestRanges(text, sc.mask) : [],
+      });
     }
   }
   return { index, blindTestRoots };
@@ -1320,7 +1604,12 @@ function parseMap(text) {
 // 仍**看不见**的（如实记，不装绿）：URL 是**构造字段**或住在另一文件
 //（shadow_key_sse_transport.dart 的 `url` 由 provider 传入）；**外部域**那一格
 // 不在三面账内 ⇒ ⇒ 不登记，但**如实报告**（见下面 externalHostOf）。
-const CLIENT_ROOTS = ['shadow-mobile/lib', 'shadow-desktop/src'];
+// ⚠️ 2026-11-29（另刀）：**第三族客户端** —— 桌面端的 TS 层只是**一半**：
+// 真发请求的还有 Tauri 宿主腿（src-tauri/src：provider_manager.rs 的
+// brain_* helper 族、external_tools.rs 的 reveal、lib.rs 的 identity_import），
+// 它们打的是同一张大脑面。不进分母 ⇒ 「每个调用点都在表里」对宿主腿**是假话**
+// （与「分母要自己发现」同一课 —— 桌面端那一格曾被另刀补过，这次补的是 Rust 腿）。
+const CLIENT_ROOTS = ['shadow-mobile/lib', 'shadow-desktop/src', 'shadow-desktop/src-tauri/src'];
 
 /** 测试文件不算客户端（它们的 fetch 是断言，不是产品发出去的请求）。 */
 function isTestClientFile(rel) {
@@ -1340,7 +1629,7 @@ function walkClientFiles(dir, out = []) {
     const full = join(dir, entry);
     const st = statSync(full);
     if (st.isDirectory()) walkClientFiles(full, out);
-    else if (/\.(dart|ts|tsx)$/.test(entry)) out.push(full);
+    else if (/\.(dart|ts|tsx|rs)$/.test(entry)) out.push(full);
   }
   return out;
 }
@@ -1370,14 +1659,32 @@ const REQUEST_SHAPE_PATTERNS = [
   /(?<![A-Za-z0-9_$])[A-Za-z_$][\w$]*\.send\(/g,
   /XMLHttpRequest/g,
   /(?<![A-Za-z0-9_$])_request\(/g,
+  // ⚠️ 2026-11-29（另刀）：Rust 宿主腿的形状。接收者**必须带名字** ——
+  // 裸 `.get(` 会命中 `vec.get(i)`／`map.get(k)`（它们不发请求）⇒ 盲区名单
+  // 被假盲灌水（同一课：词元表每一格都要量一次误伤面）。
+  /(?<![A-Za-z0-9_])reqwest::/g,
+  /(?<![A-Za-z0-9_])brain_(?:get|head|post|put|delete)\(/g,
+  // Rust 的链式写法常**跨行**（`client` 换行再 `.post(&url)`）⇒ 接收者与点之间要有 \s*
+  /(?<![A-Za-z0-9_])(?:client|req|request)\s*\.\s*(?:get|post|put|delete|patch|head)\(/g,
 ];
-function requestShapeTokens(text, mask) {
+/** Rust 的 `X.send(` 不是请求形状（见 requestShapeTokens 的注释）⇒ 词元表在 Rust 里
+ *  要摘掉这一格；其余语言（Dart／TS）的 `X.send(` 仍是真形状（真现场
+ *  shadow_key_sse_transport.dart 的 `_client.send(req)`）。 */
+const RUST_SEND_NOT_REQUEST = /\.send\($/;
+function requestShapeTokens(text, mask, lang) {
   const seen = new Map();
   for (const re of REQUEST_SHAPE_PATTERNS) {
     re.lastIndex = 0;
     let m;
     while ((m = re.exec(text)) !== null) {
       if (mask[m.index]) continue;
+      // ⚠️ 2026-11-29（本刀真撞）：Rust 里 `.send()` **不是**「发一次带 URL 的请求」——
+      // reqwest 的 URL 住在 `.get()`／`.post()`（那一格已数过），`.send()` 只是把
+      // **已组装的请求**发出去；tungstenite／websocket 的 `send` 发的是**帧**。
+      // ⇒ ⇒ 按通用 `X.send(` 词元判，真现场 ws_client.rs（129／262 两处）被列进
+      // 「看不见」名单，而那个文件**根本不发 HTTP 请求** ⇒ ⇒ 假盲灌水
+      // （同一课：词元表每一格都要量一次误伤面）。
+      if (lang === 'rust' && RUST_SEND_NOT_REQUEST.test(m[0])) continue;
       seen.set(m[0], (seen.get(m[0]) || 0) + 1);
     }
   }
@@ -1395,15 +1702,31 @@ function shapeTotal(shape) {
  *  两者在日志里长得一模一样 ⇒ ⇒ 分开说，否则真债会被「结构性局限」掩住
  *  （与「送到≠生效」「在册≠可达」同族：报告要落在**那一格**的真形状）。 */
 const HTTP_METHOD_WORDS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
-function blindShapeSplit(text) {
-  const { mask, literals } = scanSource(text);
+/** 字面量**是不是路径形状**。
+ *  ⚠️ 2026-11-29（本刀真撞）：Rust 宿主腿的真现场 `write.send(Message::Text(msg.into()))`
+ *  ＋ `client.send("test message".to_string())`（ws_client.rs:129／:262 —— websocket 帧）
+ *  括号里**有字面量**却抽不出 ⇒ ⇒ 按「有字面量却抽不出」判，它被报成「抽取器漏（真债）」；
+ *  而那一格是**载荷**不是 URL（reqwest 的 URL 住在 `.get()`／`.post()`，`.send()` 只是
+ *  「把已组装好的请求发出去」；tungstenite 的 `send` 发的是帧）⇒ ⇒ **假真债**：
+ *  真债名单被灌水，读者会去修一个根本不存在的洞（与「假盲灌水」同一课 ——
+ *  每一格判据都要量一次误伤面）。 ⇒ ⇒ 第三格分开说：「字面量是载荷」≠「抽取器漏」。 */
+function isPathShaped(s) {
+  const t = s.trim();
+  return t.startsWith('/') || t.includes('://');
+}
+function blindShapeSplit(text, lang) {
+  // ⚠️ 2026-11-29（另刀）：Rust 的字面量扫描**不能**复用 scanSource（撇号那一格
+  // 在 Rust 里是生命周期／字符字面量，见 rustScanSource 的注释）⇒ 语言分家。
+  const { mask, literals } = lang === 'rust' ? rustScanSource(text) : scanSource(text);
   const runtime = [];
   const structural = [];
+  const payload = [];
   for (const re of REQUEST_SHAPE_PATTERNS) {
     re.lastIndex = 0;
     let m;
     while ((m = re.exec(text)) !== null) {
       if (mask[m.index]) continue;
+      if (lang === 'rust' && RUST_SEND_NOT_REQUEST.test(m[0])) continue;  // 见 RUST_SEND_NOT_REQUEST
       let open = m.index;
       while (open < text.length && text[open] !== '(') open++;
       const close = open < text.length ? matchParen(text, open, mask) : -1;
@@ -1420,11 +1743,13 @@ function blindShapeSplit(text) {
         pathFrom = arg1End;
         pathTo = firstTopLevelComma(text, arg1End + 1, close, mask);
       }
-      const pathLit = literals.some((l) => l.start >= pathFrom && l.start < pathTo);
-      (pathLit ? structural : runtime).push(m[0]);
+      const litsHere = literals.filter((l) => l.start >= pathFrom && l.start < pathTo);
+      if (litsHere.some((l) => isPathShaped(l.content))) structural.push(m[0]);
+      else if (litsHere.length > 0) payload.push(m[0]);   // 字面量存在，但那一格是载荷
+      else runtime.push(m[0]);
     }
   }
-  return { runtime, structural };
+  return { runtime, structural, payload };
 }
 
 /** 扫客户端树，**同时**交出两件事：
@@ -1438,6 +1763,7 @@ function scanClientRoots() {
   const blind = [];
   let blindRuntime = 0;
   let blindStructural = 0;
+  let blindPayload = 0;
   for (const root of CLIENT_ROOTS) {
     for (const full of walkClientFiles(join(REPO, root))) {
       const rel = full.slice(REPO.length + 1).replace(/\\/g, '/');
@@ -1455,21 +1781,25 @@ function scanClientRoots() {
       // 在日志里长得一模一样（与「判不了要自喊」同族）。
       if (sites.length > 0 || ext.length > 0) { found.add(rel); continue; }
       const text = readFileSync(full, 'utf8');
-      const shape = requestShapeTokens(text, scanSource(text).mask);
+      const lang = rel.endsWith('.rs') ? 'rust' : rel.endsWith('.dart') ? 'dart' : 'ts';
+      const shape = requestShapeTokens(text, (lang === 'rust' ? rustScanSource(text) : scanSource(text)).mask, lang);
       const total = shapeTotal(shape);
       if (total > 0) {
-        const split = blindShapeSplit(text);
+        const split = blindShapeSplit(text, lang);
         const why = split.structural.length > 0
           ? '⚠️ 其中 ' + split.structural.length + ' 处括号里**有字面量**却抽不出 ⇒ 抽取器仍有盲点（真债）'
-          : 'URL 全是**运行时值**（CDN／blob／透传）⇒ 静态表登记不了（视野边界，不是缺陷）';
+          : split.payload.length > 0
+            ? '其中 ' + split.payload.length + ' 处括号里的字面量是**载荷**（websocket 帧／请求 body），不是 URL ⇒ 词元误伤，不是抽取器漏'
+            : 'URL 全是**运行时值**（CDN／blob／透传）⇒ 静态表登记不了（视野边界，不是缺陷）';
         blind.push(rel + '  (' + total + ' 处抽不出来：' +
           [...shape.keys()].sort().join('、') + ' —— ' + why + ')');
         blindRuntime += split.runtime.length;
         blindStructural += split.structural.length;
+        blindPayload += split.payload.length;
       }
     }
   }
-  return { found: [...found].sort(), blind, blindRuntime, blindStructural };
+  return { found: [...found].sort(), blind, blindRuntime, blindStructural, blindPayload };
 }
 
 function discoverClientFiles() {
@@ -1939,6 +2269,112 @@ function selfTest() {
     !roots.blind.some((b) => b.startsWith('shadow-mobile/lib/services/reminder_inbox.dart')));
   check('尺子视野：盲区名单不是恒零（读数有负控）', roots.blind.length > 0);
 
+  // ⚠️ 2026-11-29（另刀）：**第三族客户端**（Tauri Rust 宿主腿 shadow-desktop/src-tauri/src）
+  // 进分母 ⇒ 尺子要有 Rust 自己的夹具 —— 通用扫描器在 Rust 里**结构性**失明：
+  // 撇号是生命周期／字符字面量，测试区住在**同一个文件**里（#[cfg(test)]），
+  // `.get(` 是 HashMap 的日常方法。每一格都要钉一次，否则宿主腿的 9 条调用点
+  // 要么看不见、要么被吞（与「判不了要自喊」同族：分母的来源必须可验证）。
+  const RNL = String.fromCharCode(10);
+  const rustSrc = [
+    'fn brain_get(base: &str, path: &str) -> String { String::new() }',   // 定义 ≠ 调用点
+    'async fn sync() -> Result<()> {',
+    '  let client = reqwest::Client::new();',
+    '  let url = format!("http://{}/models/providers/{}", DEFAULT_ADDR, id);',
+    '  client',
+    '    .get(&url)',
+    '    .send()',
+    '    .await?;',
+    '  brain_post(brain_base(), "/models/providers/preview", body);',
+    '  brain_put(brain_base(), format!("/models/providers/{}", id), body);',
+    '  let map = HashMap::new();',
+    '  let k = map.get("key");',
+    '  Ok(())',
+    '}',
+    '#[cfg(test)]',
+    'mod tests {',
+    '  #[tokio::test]',
+    '  async fn t() {',
+    '    let client = reqwest::Client::new();',
+    '    client.get(format!("http://{}/shadow/v1/identity", DEFAULT_ADDR)).await.unwrap();',
+    '  }',
+    '}',
+  ].join(RNL);
+  const rustExt = [];
+  const rustSites = extractRustCallSites(rustSrc, rustExt);
+  check('Rust：helper 族 + 跨行链式（client 换行再 .get(&url)）都抽得出（3 条）', rustSites.length === 3);
+  check('Rust：`fn brain_get(…)` 是**定义**，不算调用点（否则分母被定义灌水）',
+    !rustSites.some((s) => s.path === '' || s.path === 'base'));
+  check('Rust：`{}` 占位符 ⇒ {param}（与 TS ${…}／Dart $name 同一口径）',
+    rustSites.filter((s) => s.path === '/models/providers/{param}').length === 2);
+  check('Rust：HashMap 的 `map.get("key")` 不是请求（接收者必须是真客户端）',
+    rustSites.every((s) => s.path.startsWith('/models')) && !rustSites.some((s) => s.path === 'key'));
+  check('Rust：#[cfg(test)] 区里的假端脑调用不进分母（测试区按区间判，isTestClientFile 对 Rust 失效）',
+    rustExt.some((e) => e.indexOf('#[cfg(test)]') >= 0) && !rustSites.some((s) => s.path === '/shadow/v1/identity'));
+
+  // 「找**第一个**同名绑定」会把后一次 GET 记成前一条路径 ⇒ 表里登记一条
+  // **代码里不存在**的调用点（真现场 lib.rs:848 identity vs :1226 models）。
+  const rustNearSrc = [
+    'let client = reqwest::Client::new();',
+    'let url = format!("http://{}/models/providers", DEFAULT_ADDR);',
+    'let url = format!("http://{}/models/providers/{}", DEFAULT_ADDR, id);',
+    'client.get(&url).await?;',
+  ].join(RNL);
+  const nearSites = extractRustCallSites(rustNearSrc, []);
+  check('Rust：同名变量取**调用点之前最近**的绑定（取第一个＝登记一条不存在的调用点）',
+    nearSites.length === 1 && nearSites[0].path === '/models/providers/{param}');
+  const rustCrossFn = [
+    'fn other() { let url = format!("http://{}/secret/path", DEFAULT_ADDR); }',
+    'fn main() { let client = reqwest::Client::new(); client.get(&url).await?; }',
+  ].join(RNL);
+  const crossExt = [];
+  check('Rust：跨函数的同名变量不许喂调用点（跨函数 ⇒ 如实报「运行时值」）',
+    extractRustCallSites(rustCrossFn, crossExt).length === 0 &&
+    crossExt.some((e) => e.indexOf('运行时值') >= 0));
+
+  // 撇号那一格的两条真撞：生命周期不遮代码；字符字面量的**闭合位置**取决于转义。
+  const rustLifetimeSrc = [
+    'let client = reqwest::Client::new();',
+    "let st: Arc<'_, AppState> = state.clone();",
+    'client.get(format!("http://{}/models/providers", DEFAULT_ADDR)).await?;',
+  ].join(RNL);
+  check('Rust：生命周期 `Arc<\'_, AppState>` 不是字面量（否则后面的代码被遮成盲区）',
+    extractRustCallSites(rustLifetimeSrc, []).length === 1);
+  const rustCharExt = [];
+  const rustCharSrc = [
+    'let client = reqwest::Client::new();',
+    "let url = format!(\"{}/v1/models\", api_base.trim_end_matches('/'));",
+    'client.get(&url).await?;',
+  ].join(RNL);
+  check('Rust：字符字面量只遮罩、不进 URL 表（`trim_end_matches(\'/\')` 多遮一格会把括号吞掉 ⇒ 尺子钝）',
+    extractRustCallSites(rustCharSrc, rustCharExt).length === 0 &&
+    rustCharExt.some((e) => e.indexOf('{}/v1/models') >= 0 && e.indexOf('{}/v1/models/') < 0));
+  const rustRawExt = [];
+  const rustRawSrc = [
+    'let client = reqwest::Client::new();',
+    'client.post(format!("http://{}/models/providers/preview", DEFAULT_ADDR), r#"{"path":"/api/inside"}"#).await?;',
+  ].join(RNL);
+  check('Rust：原始字符串 r#"…"# 是**载荷**，不是路径（raw body 里的 /api/inside 不造调用点）',
+    extractRustCallSites(rustRawSrc, rustRawExt).length === 1);
+  check('Rust：helper 的路径是运行时值 ⇒ 如实报告，不静默跳过（「没扫」≠「没有」）',
+    extractRustCallSites('brain_post(brain_base(), runtime_path.clone(), body);', []).length === 0 &&
+    (() => { const e = []; extractRustCallSites('brain_post(brain_base(), runtime_path.clone(), body);', e); return e.some((x) => x.indexOf('运行时值') >= 0); })());
+
+  // ⚠️ 2026-11-29（本刀真撞）：Rust 的 `X.send(` **不是**请求形状（reqwest 的 URL 住在
+  // `.get()`／`.post()`；tungstenite 的 `send` 发的是 websocket 帧）⇒ 真现场
+  // ws_client.rs 被列进「看不见」名单，而那个文件**根本不发 HTTP 请求** ⇒ 假盲灌水。
+  const rustSendSrc = 'write.send(Message::Text(msg.into()));' + RNL + 'client.get(&url).await?;';
+  check('盲区词元表：Rust 里 `write.send(` 不算请求形状（只数 .get/.post 那一格）',
+    shapeTotal(requestShapeTokens(rustSendSrc, rustScanSource(rustSendSrc).mask, 'rust')) === 1);
+  check('盲区词元表：Dart 的 `_client.send(` 仍算形状（摘格只针对 Rust，不一刀切）',
+    shapeTotal(requestShapeTokens('_client.send(req);', [0], 'dart')) === 1);
+  // 第三格：括号里有字面量，但那一格是**载荷**（帧／body）⇒ 不是抽取器漏。
+  const payloadSrc = 'await client.send("ping-event-frame", token);';
+  const plSplit = blindShapeSplit(payloadSrc, 'ts');
+  check('盲区分类：字面量存在但不是路径形状 ⇒ 归「词元误伤」，不冒充「抽取器漏（真债）」',
+    plSplit.payload.length === 1 && plSplit.structural.length === 0 && plSplit.runtime.length === 0);
+  check('尺子视野：Rust 宿主腿文件不进盲区名单（ws_client 的 send 是帧，不是请求）',
+    !roots.blind.some((b) => b.indexOf('src-tauri/src/ws_client.rs') >= 0));
+
   // ⚠️ 2026-11-02：钉住「客户端文件是**自己发现**的」——
   // 原来闸只扫表里登记过的文件 ⇒ ⇒ 新写的客户端文件**永远漏报**。
   const discovered = roots.found;   // 同一遍扫描：found／blind 是一次扫描的两格读数
@@ -1957,12 +2393,16 @@ function selfTest() {
   // 每一格配一道「删掉那一行就应当变色」的变异（同一课：尺子有牙且不误伤）。
   const NL = String.fromCharCode(10);
   function reachFixture(lang, src, url, others) {
-    const sc = scanSource(src);
+    const sc = lang === 'rust' ? rustScanSource(src) : scanSource(src);
     const at = src.indexOf(url);
-    const hostFile = lang === 'dart' ? 'a.dart' : 'a.ts';
-    const idx = [{ file: hostFile, text: src, mask: sc.mask, lang, isTest: false }];
+    const hostFile = lang === 'dart' ? 'a.dart' : lang === 'rust' ? 'a.rs' : 'a.ts';
+    const idx = [{ file: hostFile, text: src, mask: sc.mask, lang, isTest: false,
+      testRanges: lang === 'rust' ? rustTestRanges(src, sc.mask) : [] }];
     for (const [f, s] of (others || [])) {
-      idx.push({ file: f, text: s, mask: scanSource(s).mask, lang: f.endsWith('.dart') ? 'dart' : 'ts', isTest: isTestClientFile(f) });
+      const l = f.endsWith('.dart') ? 'dart' : f.endsWith('.rs') ? 'rust' : 'ts';
+      const sc2 = l === 'rust' ? rustScanSource(s) : scanSource(s);
+      idx.push({ file: f, text: s, mask: sc2.mask, lang: l, isTest: isTestClientFile(f),
+        testRanges: l === 'rust' ? rustTestRanges(s, sc2.mask) : [] });
     }
     return classifyMissing({ method: 'GET', path: url, at }, src, sc.mask, idx, lang, hostFile);
   }
@@ -2021,10 +2461,11 @@ function selfTest() {
   const realIdx = buildRefIndex().index;
   function reachReal(file, url) {
     const text = readFileSync(join(REPO, file), 'utf8');
-    const sc = scanSource(text);
-    const sites = file.endsWith('.dart') ? extractDartCallSites(text, []) : extractTsCallSites(text, []);
+    const lang = file.endsWith('.dart') ? 'dart' : file.endsWith('.rs') ? 'rust' : 'ts';
+    const sc = lang === 'rust' ? rustScanSource(text) : scanSource(text);
+    const sites = extractCallSites(join(REPO, file), []);
     const site = sites.find((x) => x.path === url);
-    return classifyMissing(site, text, sc.mask, realIdx, file.endsWith('.dart') ? 'dart' : 'ts', file);
+    return classifyMissing(site, text, sc.mask, realIdx, lang, file);
   }
   check('真现场：certificateStore 的 requestCertificate 只有测试调用 ⇒ test-only（不是「真缺口」）',
     reachReal('shadow-desktop/src/stores/certificateStore.ts', '/api/v1/shadow/cert/issue').bucket === 'test-only');
@@ -2109,9 +2550,12 @@ if (opts.selfTest) {
     }
     const ext = [];
     const text = readFileSync(full, 'utf8');
-    const sites = f.endsWith('.dart') ? extractDartCallSites(text, ext) : extractTsCallSites(text, ext);
+    const lang = f.endsWith('.dart') ? 'dart' : f.endsWith('.rs') ? 'rust' : 'ts';
+    const sites = lang === 'dart' ? extractDartCallSites(text, ext)
+      : lang === 'rust' ? extractRustCallSites(text, ext)
+      : extractTsCallSites(text, ext);
     extracted.set(f, sites);
-    texts.set(f, { text, mask: scanSource(text).mask });
+    texts.set(f, { text, mask: (lang === 'rust' ? rustScanSource(text) : scanSource(text)).mask, lang });
     totalSites += sites.length;
     for (const e of ext) externalSites.push(f + '  ' + e);
   }
@@ -2179,7 +2623,7 @@ if (opts.selfTest) {
       gapUnknown.push(r.file + '  ' + r.method + ' ' + r.path);
       continue;
     }
-    const v = classifyMissing(site, t.text, t.mask, refIndex, r.file.endsWith('.dart') ? 'dart' : 'ts', r.file);
+    const v = classifyMissing(site, t.text, t.mask, refIndex, t.lang || (r.file.endsWith('.dart') ? 'dart' : 'ts'), r.file);
     const counts = '（生产调用方 ' + v.prod + '／测试 ' + v.test + (v.self > 0 ? '／自引用 ' + v.self + ' 处不算' : '') + '）';
     const line = r.file + '  ' + r.method + ' ' + r.path + (v.host ? '   宿主函数 ' + v.host + ' ' + counts : '   （宿主函数形状抽不出）');
     if (v.bucket === 'live') gapLive.push(line);
@@ -2252,7 +2696,8 @@ if (opts.selfTest) {
     console.log('ℹ 抽取器**看不见**的文件 ' + scan.blind.length + ' 个（有发请求的形状、抽不出调用点 ⇒ 尺子的盲区，不阻断）：');
     for (const p of scan.blind) console.log('  ' + p);
     console.log('  盲区分类：运行时值型 ' + scan.blindRuntime + ' 处（静态表登记不了）／' +
-      '抽取器漏型 ' + scan.blindStructural + ' 处（真债，要另刀）');
+      '抽取器漏型 ' + scan.blindStructural + ' 处（真债，要另刀）／' +
+      '载荷误伤型 ' + scan.blindPayload + ' 处（括号里的字面量是 body／websocket 帧，不是 URL ⇒ 词元表误伤，不是抽取器漏）');
   }
   console.log('');
   if (problems.length === 0) {

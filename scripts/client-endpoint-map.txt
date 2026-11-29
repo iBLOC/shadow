@@ -325,3 +325,19 @@ shadow-desktop/src/lib/brainProbe.ts GET /.well-known/agent.json aligned telence
 #    与 …/notifications/ack 均已存在 ⇒ aligned）
 shadow-mobile/lib/services/reminder_inbox.dart GET /api/telencephalon/notifications aligned telencephalon GET /api/telencephalon/notifications
 shadow-mobile/lib/services/reminder_inbox.dart POST /api/telencephalon/notifications/ack aligned telencephalon POST /api/telencephalon/notifications/ack
+# —— 2026-11-29：抽取器收**第三族客户端**（Tauri Rust 宿主腿 shadow-desktop/src-tauri/src）
+#    后新看见的调用点。服务端面逐条已核（telencephalon src/api/providers.rs:1040-1102
+#    写面 ＋ :89 identity；宿主 helper 族 brain_get／brain_post／brain_post_secret／
+#    brain_put／brain_delete 的 base ＝ brain_base()／DEFAULT_ADDR ⇒ 打同一张大脑面）。
+#    同刀另记：src-tauri 里另 5 处打的是**别的进程／运行时 base**（inline_preview 的
+#    parsed.as_str()／lib.rs 的 {}/v1/models／opencode_manager 的 127.0.0.1:{}/session×2）
+#    ＋ 4 处在 #[cfg(test)] 区打假端脑 ⇒ 都不进三面账，照实报告不登记。
+shadow-desktop/src-tauri/src/provider_manager.rs GET /models/providers aligned telencephalon GET /models/providers
+shadow-desktop/src-tauri/src/provider_manager.rs POST /models/providers aligned telencephalon POST /models/providers
+shadow-desktop/src-tauri/src/provider_manager.rs PUT /models/providers/{param} aligned telencephalon PUT /models/providers/{id}
+shadow-desktop/src-tauri/src/provider_manager.rs DELETE /models/providers/{param} aligned telencephalon DELETE /models/providers/{id}
+shadow-desktop/src-tauri/src/provider_manager.rs POST /models/providers/{param}/fetch-models aligned telencephalon POST /models/providers/{id}/fetch-models
+shadow-desktop/src-tauri/src/provider_manager.rs POST /models/providers/preview aligned telencephalon POST /models/providers/preview
+shadow-desktop/src-tauri/src/external_tools.rs POST /models/providers aligned telencephalon POST /models/providers
+shadow-desktop/src-tauri/src/external_tools.rs POST /models/providers/{param}/reveal aligned telencephalon POST /models/providers/{id}/reveal
+shadow-desktop/src-tauri/src/lib.rs POST /shadow/v1/identity aligned telencephalon POST /shadow/v1/identity
