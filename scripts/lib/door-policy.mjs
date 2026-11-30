@@ -128,7 +128,16 @@ export function concreteize(pattern) {
   return pattern
     .split('/')
     .filter(Boolean)
-    .map((s) => (s.startsWith('{') || s.startsWith('$') ? '*' : s))
+    .flatMap((s) => {
+      if (s.startsWith('{') || s.startsWith('$')) return ['*'];
+      // ⚠️ 真现场最常见的是**插值粘在字面段尾巴**：
+      //   `${this.getBaseUrl()}/hippocampus${endpoint}` ⇒ 切段后是 `hippocampus{}`
+      //   ⇒ 旧版逐字比对 `hippocampus{}` ≠ `hippocampus` ⇒ 门表里有 `/hippocampus/*`
+      //   ⇒ 尺子却说「未进门型表」⇒ ⇒ 「服务端有门、尺子看不见」的另一半。
+      const glued = /^([^{}$]+)\{\}$/.exec(s);
+      if (glued) return [glued[1], '*'];
+      return [s];
+    })
     .join('/');
 }
 

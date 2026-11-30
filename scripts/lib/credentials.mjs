@@ -66,17 +66,15 @@ export function hasReadDoorBuilder(text) {
   return new RegExp('\\b(' + READ_DOOR_BUILDERS + ')\\s*\\(').test(text);
 }
 
-/** 在文件里找 `const|let|var <name> = <rhs>` 的 rhs 文本。 */
-export function findAssignment(code, name) {
-  // ⚠️ 允许**类型注解**：`const headers: Record<string, string> = {...}`
-  //    （TypeScript 客户端全是这种写法 ⇒ 不允许的话赋值根本找不到 ⇒ 误报成红）
-  const re = new RegExp(
-    '\\b(?:const|let|var)\\s+' + name.replace(/[$]/g, '\\$') + '\\s*(?::[^=;\\n]+)?=\\s*',
-    'g',
-  );
-  const m = re.exec(code);
-  if (!m) return null;
-  let i = m.index + m[0].length;
+/**
+ * 从 `start` 起取**一个表达式**，直到语句结束（深度 0 的 `;`／换行／闭括号）。
+ *
+ * ⚠️ 逗号**不**截断（对象字面量里的逗号是内容）。
+ * ⇒ 「取表达式」这一跳**只有一把尺子**：变量赋值／类字段赋值／函数返回三处
+ * 共用它 ⇒ 否则一处认逗号另一处不认 ⇒ 追链会漂（通形:**同一件事不许有两份实现**）。
+ */
+export function takeExpression(code, start) {
+  let i = start;
   let depth = 0;
   let inStr = null;
   while (i < code.length) {
@@ -93,10 +91,28 @@ export function findAssignment(code, name) {
       if (depth === 0) break;
       depth--;
     } else if (ch === ';' && depth === 0) break;
+    // ⚠️ **`\r` 也是行尾**：真现场是 CRLF ⇒ 行尾那一站是 `\r` 然后 `\n`。
+    // 旧版只认 `\n` ⇒ 切出来的表达式尾巴带一个裸 `\r` ⇒
+    // 「行尾逗号剥不掉」⇒ 对象字面量里的 base 整族假判不了
+    // （Windows 独有的盲区：尺子看不见，不是代码有问题）。
+    else if (ch === '\r' && depth === 0) break;
     else if (ch === '\n' && depth === 0) break;
     i++;
   }
-  return code.slice(m.index + m[0].length, i);
+  return code.slice(start, i);
+}
+
+/** 在文件里找 `const|let|var <name> = <rhs>` 的 rhs 文本。 */
+export function findAssignment(code, name) {
+  // ⚠️ 允许**类型注解**：`const headers: Record<string, string> = {...}`
+  //    （TypeScript 客户端全是这种写法 ⇒ 不允许的话赋值根本找不到 ⇒ 误报成红）
+  const re = new RegExp(
+    '\\b(?:const|let|var)\\s+' + name.replace(/[$]/g, '\\$') + '\\s*(?::[^=;\\n]+)?=\\s*',
+    'g',
+  );
+  const m = re.exec(code);
+  if (!m) return null;
+  return takeExpression(code, m.index + m[0].length);
 }
 
 /**
@@ -156,7 +172,9 @@ export function credentialViaMutation(code, name, kind) {
     kind === 'admin'
       ? new RegExp('\\b(' + ADMIN_GETTER + '|' + ADMIN_HEADER + ')\\b')
       : new RegExp('\\b(' + SHADOW_GETTER + '|' + SHADOW_HEADER + ')\\b');
-  const esc = name.replace(/[$]/g, '\\$');
+  // ⚠️ 名字里可能带**点**（`this.headers`／`opts.headers`）—— 不转义 ⇒
+  // `.` 匹配任意字符 ⇒ 尺子喂饱自己（假绿）。
+  const esc = name.replace(/[.$]/g, '\\$&');
   // name['X-Shadow-Key'] = …  /  name.X = …
   const reProp = new RegExp('\\b' + esc + '\\s*(\\[[^\\]]*\\]|\\.[A-Za-z_$][\\w$]*)\\s*=\\s*([^;\\n]*)', 'g');
   let m;
@@ -185,6 +203,33 @@ export function credentialViaMutation(code, name, kind) {
  * ⇒ ⇒ **假红**（明明递了两把钥匙却报「必 401」）
  * ⇒ ⇒ 而「红」比漏报**更坑**：会让人去改**已经改对了**的代码。
  */
+/**
+ * `headers: await this.doorHeaders(method)` —— 钥匙住在**委托方法**里：
+ * 这一发的文本里**没有** `readDoorHeaders`／`X-Admin-Token` 任何词元 ⇒
+ * 只认词元的尺子 return false ⇒ ⇒ 「必 401」的**假红**
+ * （真现场：`documentsClient.ts:292`／`hippocampusClient.ts:118`／
+ * `prefrontalClient.ts:371` 全是这一形状）。
+ *
+ * ⇒ 追**被调用那个函数的定义**，看它返回的东西里有没有那一格。
+ * ⚠️ 追不到定义 ⇒ 不算「没递」⇒ 让「判不了」桶说话，不许猜。
+ */
+export function delegateBodies(code, value) {
+  const re = /([A-Za-z_$][A-Za-z0-9_$]*(?:\s*\.\s*[A-Za-z_$][A-Za-z0-9_$]*)*)\s*\(/g;
+  const out = [];
+  let m;
+  while ((m = re.exec(value || '')) !== null) {
+    const name = m[1].trim().split('.').pop();
+    if (!name) continue;
+    const body = jsFunctionBody(code, name);
+    if (body) out.push(body);
+  }
+  return out;
+}
+
+export function delegateReadDoorBuilder(code, value) {
+  return delegateBodies(code, value).some((b) => hasReadDoorBuilder(b));
+}
+
 export function readDoorBuilderIn(code, callText) {
   const value = headerValue(callText);
   if (value !== null) {
@@ -194,6 +239,8 @@ export function readDoorBuilderIn(code, callText) {
       const rhs = findAssignment(code, ident[1]);
       if (rhs && hasReadDoorBuilder(rhs)) return true;
     }
+    // 委托那一支：值是**调用**（不是裸标识符）⇒ 追函数体
+    if (delegateReadDoorBuilder(code, value)) return true;
     return false;
   }
   const shorthand = /[{,]\s*headers\s*[,}]/.test(callText);
@@ -220,6 +267,11 @@ export function credentialIn(code, callText, kind) {
   const value = headerValue(callText);
   if (value !== null) {
     if (CRED.test(value)) return { ok: true, how: '直接带 ' + kind + ' 凭据' };
+    // ⚠️ 钥匙住在**委托方法**里（`headers: { ...this.headers, ...(await this.doorHeaders(method)) }`）
+    // ⇒ 这一发的文本里没有凭据词元 ⇒ 只认词元的尺子报「必 401」⇒ ⇒ 假红。
+    for (const body of delegateBodies(code, value)) {
+      if (CRED.test(body)) return { ok: true, how: '走**委托方法**（其函数体里带 ' + kind + ' 凭据）' };
+    }
     // 值是一个裸标识符 ⇒ 追它的赋值。
     const ident = /^\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*$/.exec(value);
     if (ident) {
@@ -242,6 +294,11 @@ export function credentialIn(code, callText, kind) {
     const rhs = findAssignment(code, 'headers');
     if (rhs && CRED.test(rhs)) {
       return { ok: true, how: 'headers（简写）—— 它来自 ' + kind + ' 凭据' };
+    }
+    if (rhs) {
+      for (const body of delegateBodies(code, rhs)) {
+        if (CRED.test(body)) return { ok: true, how: 'headers（简写）—— 委托方法的函数体里带 ' + kind + ' 凭据' };
+      }
     }
     if (credentialViaMutation(code, 'headers', kind)) {
       return { ok: true, how: 'headers（简写）—— 它后来被塞过 ' + kind + ' 凭据' };
@@ -273,6 +330,564 @@ export function canPassDoor(code, callText, accepts) {
     tried.push(kind + '：' + r.how);
   }
   return { ok: false, how: '没有这道门认的凭据 —— ' + tried.join('；') };
+}
+
+/* ==================================================================== *
+ * 桌面端 JS 腿：**先归面，再判门**（补三十二这一刀的共享判据）
+ * ==================================================================== *
+ *
+ * 上一轮桌面端这一腿只有一把**扁平**尺子：
+ *   `` `${API_BASE}/models/providers` `` —— base 必须是**一个裸标识符**，
+ *   而且必须有一行 `const API_BASE = …`。
+ * ⇒ ⇒ 真实客户端里 base 的四种写法**全都看不见** ⇒ ⇒ 那一发进「判不了」桶：
+ *   ① URL 住在**上一条语句的变量**里（`const url = `${this.getBaseUrl()}…`; fetch(url)`）；
+ *   ② base 是**类字段**（`this.baseUrl = …` —— `findAssignment` 结构上只认
+ *      `const|let|var`，成员赋值进不了它的视野）；
+ *   ③ base 是**方法调用**（`this.getBaseUrl()` —— 插值正则停在 `(`）；
+ *   ④ 钥匙住在**委托方法**里（`headers: ...(await this.doorHeaders(method))`，
+ *      构建器在**另一处**的函数体里 ⇒ 「调用名」这一跳没追）。
+ * ⇒ ⇒ 桌面端那一腿的分母**不是「全判」而是「全判不了」**，而「判不了」在报告里
+ *    跟「没问题」长得像（桶不同，但读者一眼看不出）⇒ 「尺子看不见」比「尺子判红」更危险。
+ *
+ * ⚠️⚠️ **「别的面」这一格必须有桶**：云端 provider（huggingface.co）、
+ * peer 机器上的另一台端脑、局域网探活……这些**没有**我们的门 ⇒
+ * 若把它们的路径喂进门表，`/v1/* * auto` 那一行会把**别的进程**的调用
+ * 也纳进分母 ⇒ ⇒ **假红**（人家那台机器根本没有这道门）。
+ * ⇒ 归面发生在判门**之前** ⇒ 「先归面，再判门」的顺序就是牙。
+ */
+
+/** 回环 host 的写法（真机上内嵌大脑也是回环，只是端口不同）。 */
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '0.0.0.0', '::1']);
+
+/** 表达式文本里的字面 host（没有 ⇒ null）。 */
+export function literalHostOf(text) {
+  const m = /https?:\/\/([A-Za-z0-9._-]+)(?::(\d+))?/i.exec(text || '');
+  return m ? { host: m[1].toLowerCase(), port: m[2] } : null;
+}
+
+/**
+ * 这个字面 host 属于**哪张面**？（对照大脑面的默认地址）
+ *
+ * ⚠️ **「别的面」这一格不能写成「不是回环就是别的进程」** —— 桌面端与移动端
+ * 都支持「局域网上的另一台大脑」（发现式选择器配的就是这种地址），
+ * 那**同一张面、同一套门** ⇒ 归大脑面；只有**端口也不是大脑那个端口**
+ * 的写死 host（huggingface.co／天气 API／前额叶 8082）才是「别的面」。
+ * ⇒ 口径与 Dart 腿的 `dartFace` 一致：写死外部 host ⇒ 不进分母。
+ */
+export function faceOfHost(host, brain) {
+  if (!host) return null;
+  const brainPort = brain.port || '';
+  if (host.host === brain.host && (!host.port || host.port === brainPort)) {
+    return { face: 'brain', why: '写死大脑面地址：' + host.host + (host.port ? ':' + host.port : '') };
+  }
+  if (brainPort && host.port === brainPort) {
+    return { face: 'brain', why: '写死 host，但端口是大脑面那个端口 ⇒ 局域网上的另一台大脑：' + host.host + ':' + host.port };
+  }
+  if (LOOPBACK_HOSTS.has(host.host)) {
+    return { face: 'other', why: '回环但端口不是大脑面：' + host.host + ':' + (host.port || '?') };
+  }
+  return { face: 'other', why: '写死外部 host：' + host.host };
+}
+
+/**
+ * `this.<field> = <expr>`（类字段赋值）的**所有**表达式。
+ * ⚠️ `==` 不是赋值 ⇒ 锚点带负向断言；否则 `if (this.baseUrl == x)` 会被当成赋值。
+ */
+export function jsMemberValues(code, field) {
+  const esc = field.replace(/[$]/g, '\\$');
+  const re = new RegExp('\\bthis\\s*\\.\\s*' + esc + '\\s*=(?!=)', 'g');
+  const out = [];
+  let m;
+  while ((m = re.exec(code)) !== null) {
+    const e = takeExpression(code, m.index + m[0].length);
+    if (e.trim()) out.push(e);
+  }
+  return out;
+}
+
+/**
+ * `<name>` 的**函数定义体**（`function name(){}`／`name(): T { ... }`／`name => ...`）。
+ *
+ * ⚠️ 调用点 `this.getBaseUrl()` 与定义 `getBaseUrl(): string {` 在文本上
+ * **只差一个前缀** ⇒ ⇒ 判「定义」靠两格：
+ *   ❶ 名字前面**不是** `.`（调用点总带 `this.`／对象前缀）；
+ *   ❷ 括号之后（可带返回类型）紧跟 `{` 或 `=>`。
+ * ⇒ 缺 ❶ ⇒ 每一个调用点都会被当成定义 ⇒ 尺子钝。
+ */
+export function jsFunctionBody(code, name) {
+  const esc = name.replace(/[$]/g, '\\$');
+  const re = new RegExp(
+    '\\b' + esc + '\\s*\\([^()]*\\)\\s*(?::[^{=;\\n]+)?\\s*(?:=>|\\{)',
+    'g',
+  );
+  let m;
+  while ((m = re.exec(code)) !== null) {
+    const before = code[m.index - 1];
+    if (before && /[A-Za-z0-9_$.]/.test(before)) continue; // 调用点
+    const open = m.index + m[0].length - 1;
+    if (code[open] === '{') {
+      const close = matchBrace(code, open);
+      if (close !== -1) return code.slice(open + 1, close);
+      return code.slice(open + 1);
+    }
+    return takeExpression(code, open + 1);
+  }
+  return null;
+}
+
+/** 形参默认值：`constructor(baseUrl: string = 'http://localhost:8082')`。 */
+export function jsParamDefault(code, name) {
+  const esc = name.replace(/[$]/g, '\\$');
+  const re = new RegExp('\\b' + esc + '\\s*(?::[^=,;)]+)?=\\s*', 'g');
+  let m;
+  while ((m = re.exec(code)) !== null) {
+    const before = code.slice(Math.max(0, m.index - 12), m.index);
+    if (/[a-zA-Z0-9_$.,(]\s*$/.test(before)) {
+      const e = takeExpression(code, m.index + m[0].length);
+      if (e.trim()) return e;
+    }
+  }
+  return null;
+}
+
+/**
+ * 跨文件追 base —— `useTelencephalonStore.getState().connection.baseUrl` 的
+ * **那一格住在另一本文件** ⇒ 只在当前文件找赋值 ⇒ 看不见 ⇒ 「判不了」。
+ *
+ * ⚠️ 判据源是**导入语句本身**（不是文件名猜测）：`import { X } from './y'`
+ * ⇒ 解析相对路径 ⇒ 在闸已经读过的源码表里找 `y` ⇒ 追 `X` 的定义。
+ */
+export function importTargetRel(fileRel, spec) {
+  if (!spec.startsWith('.')) return null;
+  // ⚠️ **`../` 必须归一**：真现场桌面端每一本文件都写 `from '../../stores/…'`。
+  // 旧版只把 spec 接在目录后面（不解析 `..`）⇒ key 变成
+  // `…/AddProviderModal/../../stores/telencephalonStore` ⇒ 查不到 ⇒
+  // 「不是本文件导入的 store」⇒ 跨文件追 base **整族**假判不了
+  // （尺子看不见，不是代码有问题 —— 与 Map 索引／函数体偏移同族）。
+  const parts = (fileRel.includes('/') ? fileRel.slice(0, fileRel.lastIndexOf('/')) : '')
+    .split('/').filter(Boolean);
+  for (const seg of spec.split('/')) {
+    if (!seg || seg === '.') continue;
+    if (seg === '..') parts.pop();
+    else parts.push(seg);
+  }
+  return parts.join('/');
+}
+
+/** `name` 是从哪本文件导入的？认不出来 ⇒ `null`（不猜）。 */
+export function importedFrom(fileRel, code, name) {
+  const esc = name.replace(/[$.]/g, '\\$&');
+  const re = /import\s+(?:type\s+)?(?:[\w$]+\s*,\s*)*\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/g;
+  let m;
+  while ((m = re.exec(code)) !== null) {
+    for (const part of m[1].split(',')) {
+      const p = part.trim();
+      if (!p) continue;
+      const as = /\bas\s+([A-Za-z_$][A-Za-z0-9_$]*)$/.exec(p);
+      const local = as ? as[1] : p.split(/\s+/)[0];
+      if (local === name) return importTargetRel(fileRel, m[2]);
+    }
+  }
+  const def = new RegExp('import\\s+' + esc + '\\s+from\\s*[\'"]([^\'"]+)[\'"]').exec(code);
+  return def ? importTargetRel(fileRel, def[1]) : null;
+}
+
+/**
+ * import 的 spec 常常**没有扩展名**（`from './telencephalonStore'），
+ * 而闸读过的源码表 keyed 带扩展名 ⇒ 直接查 key ⇒ 「查无此模块」
+ * ⇒ ⇒ 跨文件那一跳**假判不了**（尺子看不见，不是代码有问题）。
+ * ⇒ 按 `.ts`／`.tsx`／`.js`／`.mjs` 逐一探；都探不到 ⇒ `null`（不猜）。
+ */
+/**
+ * ⚠️ **codeMap 有两种形状**：真扫描用 `Map`（`scanClient` 里 `new Map()`），
+ * 探针／夹具用普通对象。`ctx.codeMap[key]` 对 **Map 恒是 undefined**
+ * ⇒ 每一处跨文件那一跳都「查无此模块」⇒ 「假判不了」——
+ * 尺子看不见，不是代码有问题（这一格此前**整族**失明：跨文件追 base
+ * 的四条路（getState／选择器／导入的函数／导入的对象方法）全都走 moduleKey）。
+ * ⇒ ⇒ 取模块源码走**这一条**唯一的路，两种形状都认。
+ */
+export function moduleSource(ctx, key) {
+  if (!ctx || !ctx.codeMap || !key) return null;
+  const m = ctx.codeMap;
+  if (typeof m.get === 'function') return m.get(key) ?? null;
+  return m[key] ?? null;
+}
+
+export function moduleKey(ctx, targetRel) {
+  if (!ctx || !ctx.codeMap || !targetRel) return null;
+  if (moduleSource(ctx, targetRel)) return targetRel;
+  for (const ext of ['.ts', '.tsx', '.js', '.mjs']) {
+    if (moduleSource(ctx, targetRel + ext)) return targetRel + ext;
+  }
+  return null;
+}
+
+/** 对象字面量里 `field: <expr>` 的**每一支**表达式（类型声明 `field: string;` 也进来，
+ *  它追不到 host ⇒ 自动变成「这一跳没有 host」，不会把面归错）。 */
+export function objectMemberExprs(code, field) {
+  const esc = field.replace(/[$.]/g, '\\$&');
+  const re = new RegExp('\\b' + esc + '\\s*:\\s*', 'g');
+  const out = [];
+  let m;
+  while ((m = re.exec(code)) !== null) {
+    const before = code[m.index - 1];
+    if (before && /[A-Za-z0-9_$]/.test(before)) continue;
+    // ⚠️ **先 trim 再剥逗号**：真现场是 **CRLF** ⇒ `takeExpression` 在行尾换行处
+    // 断，切出来的尾巴是 `DEFAULT_BASE_URL,\r`。旧版先剥逗号再 trim ⇒ `\r` 挡在
+    // 逗号后面 ⇒ `,+$` 不匹配 ⇒ 表达式带着逗号 ⇒ 「形状认不出」⇒
+    // **每一处对象字面量里的 base 都假判不了**（Windows 独有的盲区：
+    // 尺子看不见，不是代码有问题 —— 与 Map 索引／函数体偏移同族）。
+    const e = takeExpression(code, m.index + m[0].length).trim().replace(/,+$/, '').trim();
+    if (e) out.push(e);
+  }
+  return out;
+}
+
+/** 深度 0 的箭头函数体（`x => y`／`() => y`）。 */
+function arrowBody(e) {
+  let depth = 0;
+  let inStr = null;
+  for (let i = 0; i < e.length; i++) {
+    const ch = e[i];
+    if (inStr) {
+      if (ch === '\\') { i++; continue; }
+      if (ch === inStr) inStr = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') { inStr = ch; continue; }
+    if (ch === '(' || ch === '{' || ch === '[') depth++;
+    else if (ch === ')' || ch === '}' || ch === ']') depth--;
+    else if (depth === 0 && e.startsWith('=>', i)) return e.slice(i + 2);
+  }
+  return null;
+}
+
+/** 深度 0 的 `||`／`??` 切分（字符串内不切）。 */
+function splitBranches(expr) {
+  const out = [];
+  let depth = 0;
+  let inStr = null;
+  let start = 0;
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i];
+    if (inStr) {
+      if (ch === '\\') { i++; continue; }
+      if (ch === inStr) inStr = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') { inStr = ch; continue; }
+    if (ch === '(' || ch === '{' || ch === '[') depth++;
+    else if (ch === ')' || ch === '}' || ch === ']') depth--;
+    else if (depth === 0 && (expr.startsWith('||', i) || expr.startsWith('??', i))) {
+      out.push(expr.slice(start, i));
+      start = i + 2;
+      i++;
+    }
+  }
+  out.push(expr.slice(start));
+  return out.filter((s) => s.trim());
+}
+
+/** 整段文本是不是**一对配平**的括号包裹（字符串里的括号不算）？ */
+function balanced(text, openCh, closeCh) {
+  let depth = 0;
+  let inStr = null;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inStr) {
+      if (ch === '\\') { i++; continue; }
+      if (ch === inStr) inStr = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') { inStr = ch; continue; }
+    if (ch === openCh) depth++;
+    else if (ch === closeCh) {
+      depth--;
+      if (depth === 0 && i !== text.length - 1) return false;
+    }
+  }
+  return depth === 0;
+}
+
+/**
+ * 追一个表达式直到**拿到 host**：变量赋值 → 类字段 → 函数返回 → 形参默认值。
+ *
+ * ⚠️ 深度上限 3 ＋ `seen` 集 ⇒ 环（`a = b; b = a`）不会让尺子吊死；
+ * ⚠️ 追不到 ⇒ 返回「判不了」并**点名那一跳**（而不是猜「大概是大脑面」）。
+ * ⚠️ `||`／`??` 的**每个分支**都要追：一个分支是大脑面另一个是别的进程 ⇒
+ *   这一发打哪张面**静态说不清** ⇒ 「判不了」比猜更诚实。
+ */
+export function resolveFaceExpr(code, expr, brain, seen = new Set(), depth = 0, ctx = null) {
+  let e = (expr || '').trim().replace(/^await\s+/, '');
+  if (!e) return { face: 'unknown', why: '空表达式' };
+  // ⚠️ **预算是尺子的，不是代码的**：真现场那一族（client 变量 → 选择器 → store 里的
+  // 那一格 → `?? ` 两支 → 跨文件 import → 写死字面量）一条链就有 6 跳。旧版预算 4 跳
+  // ⇒ 每一处真链都在**最后那一跳**被判「判不了」⇒ 整族失明（尺子钝，不是代码坏）。
+  if (depth > 8) return { face: 'unknown', why: `追链超过尺子预算 8 跳（不是代码问题，是尺子看不见）：${e.slice(0, 30)}` };
+
+  const h = literalHostOf(e);
+  if (h) return faceOfHost(h, brain);
+
+  if (e.startsWith('(') && balanced(e, 0, '(', ')')) {
+    return resolveFaceExpr(code, e.slice(1, -1), brain, seen, depth, ctx);
+  }
+
+  // `null`／`undefined` 那一支是**运行时值**（没有写死 host）⇒ 诚实的措辞是
+  // 「这一跳的面由别处决定」，而不是「找不到 null 的赋值」——后者读起来像代码坏。
+  if (/^\s*(?:null|undefined)\s*$/.test(e)) return { face: 'unknown', why: '运行时值（没有写死 host）' };
+
+  // ⚠️ **一支追不到 host ≠ 整条链判不了**：`buildTimeTelencephalonUrl() ?? DEFAULT_…`
+  // 的第一支是运行时配置（没有写死 host），第二支是真 host ⇒ ⇒ 这一发的**面**
+  // 由写死的支决定；只有**每一支都**追不到才叫「判不了」。
+  // 反过来：只要有一支写死的是**别的进程**的 host ⇒ 「别的面」（顺序就是牙）。
+  const branches = splitBranches(e);
+  if (branches.length > 1) {
+    const faces = branches.map((b) => resolveFaceExpr(code, b, brain, new Set(seen), depth + 1, ctx));
+    const known = faces.filter((f) => f.face !== 'unknown');
+    // 「判不了」的理由要**每一支都说出来**：只报第一支会让读表的人以为另一支没追。
+    if (!known.length) return { face: 'unknown', why: `${faces.length} 支都追不到 host：${faces.map((f) => f.why).join('；')}` };
+    if (known.some((f) => f.face === 'other')) {
+      return { face: 'other', why: known.filter((f) => f.face === 'other').map((f) => f.why).join('；') };
+    }
+    const extra = faces.length - known.length;
+    return {
+      face: 'brain',
+      why: known[0].why + (extra ? `；另有 ${extra} 支是运行时值（没有写死 host）` : ''),
+    };
+  }
+
+  // ⚠️ **环的钥匙必须带「哪本文件」**：`DEFAULT_TELEENCEPHALON_URL` 在 platform.ts
+  // 里没有赋值 ⇒ 下一跳是**另一本文件里的同一个名字** ⇒ 旧版按裸标识符判环
+  // ⇒ 「追链成环」⇒ 每一处跨文件那一跳都假判不了（尺子看不见，不是代码有问题）。
+  // 真正的环是「同一本文件里同一表达式追回自己」⇒ 键 = 文件 + 表达式。
+  const ringKey = ((ctx && ctx.fileRel) || '') + '|' + e;
+  if (seen.has(ringKey)) return { face: 'unknown', why: '追链成环（同一文件里的同一表达式追回自己）：' + e.slice(0, 30) };
+  seen.add(ringKey);
+
+  // zustand 那一族：`useXStore.getState().connection.baseUrl` ——
+  // 那一格住在**另一本文件**的对象字面量里 ⇒ 跨文件追，不猜。
+  const store = /^\s*(?:this\s*\.\s*)?([A-Za-z_$][A-Za-z0-9_$]*)\s*\.\s*getState\s*\(\s*\)\s*\.\s*([A-Za-z_$][A-Za-z0-9_$]*(?:\s*\.\s*[A-Za-z_$][A-Za-z0-9_$]*)*)\s*$/.exec(e);
+  if (store && ctx && ctx.codeMap) {
+    const target = moduleKey(ctx, importedFrom(ctx.fileRel, code, store[1]));
+    if (!target) {
+      return { face: 'unknown', why: `${store[1]} 不是本文件导入的 store ⇒ 状态那一格追不到` };
+    }
+    const field = store[2].split('.').filter(Boolean).pop();
+    const exprs = objectMemberExprs(moduleSource(ctx, target), field);
+    if (!exprs.length) return { face: 'unknown', why: `${target} 里没有 ${field} 这一格` };
+    const sub = { fileRel: target, codeMap: ctx.codeMap };
+    const faces = exprs.map((x) => resolveFaceExpr(moduleSource(ctx, target), x, brain, new Set(seen), depth + 1, sub));
+    const known = faces.filter((f) => f.face !== 'unknown');
+    if (!known.length) return { face: 'unknown', why: `${store[1]}.getState().${field} 的每一支都追不到 host` };
+    if (known.some((f) => f.face === 'other')) {
+      return { face: 'other', why: known.filter((f) => f.face === 'other').map((f) => f.why).join('；') };
+    }
+    return { face: 'brain', why: `${store[1]}.getState().${field} 的兜底追到大脑地址（${known[0].why}）` };
+  }
+
+  // zustand 的**选择器**形状：`useXStore((s) => s.connection.baseUrl)` ——
+  // 真现场（`AddProviderModal.tsx:21`／`TelencephalonStatusPage.tsx:38`）就是
+  // 这一写法 ⇒ 只认 `.getState()` 那一支 ⇒ 那三发写操作进「判不了」桶
+  // ⇒ 「尺子看不见」的另一半（探测那两发的分母恰恰在这儿）。
+  const selector = /^\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\(\s*\(?([A-Za-z_$][A-Za-z0-9_$]*)\)?\s*=>\s*([A-Za-z_$][A-Za-z0-9_$]*(?:\s*\.\s*[A-Za-z_$][A-Za-z0-9_$]*)*)\s*\)$/.exec(e);
+  if (selector && ctx && ctx.codeMap) {
+    const target = moduleKey(ctx, importedFrom(ctx.fileRel, code, selector[1]));
+    if (!target) {
+      return { face: 'unknown', why: `${selector[1]} 不是本文件导入的 store ⇒ 状态那一格追不到` };
+    }
+    const field2 = selector[3].split('.').filter(Boolean).pop();
+    const exprs2 = objectMemberExprs(moduleSource(ctx, target), field2);
+    if (!exprs2.length) return { face: 'unknown', why: `${target} 里没有 ${field2} 这一格` };
+    const sub2 = { fileRel: target, codeMap: ctx.codeMap };
+    const faces2 = exprs2.map((x) => resolveFaceExpr(moduleSource(ctx, target), x, brain, new Set(seen), depth + 1, sub2));
+    const known2 = faces2.filter((f) => f.face !== 'unknown');
+    if (!known2.length) return { face: 'unknown', why: `${selector[1]}((s) => s.${field2}) 的每一支都追不到 host` };
+    if (known2.some((f) => f.face === 'other')) {
+      return { face: 'other', why: known2.filter((f) => f.face === 'other').map((f) => f.why).join('；') };
+    }
+    return { face: 'brain', why: `${selector[1]}((s) => s.${field2}) 追到大脑地址（${known2[0].why}）` };
+  }
+
+  const ident = /^\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*$/.exec(e);
+  if (ident) {
+    const rhs = findAssignment(code, ident[1]);
+    if (rhs) return resolveFaceExpr(code, rhs, brain, seen, depth + 1, ctx);
+    const def = jsParamDefault(code, ident[1]);
+    if (def) return resolveFaceExpr(code, def, brain, seen, depth + 1, ctx);
+    // 本文件没有 ⇒ 它可能是**导入**进来的（判据源在另一本文件）
+    if (ctx && ctx.codeMap) {
+      const target = moduleKey(ctx, importedFrom(ctx.fileRel, code, ident[1]));
+      if (target) {
+        return resolveFaceExpr(
+          moduleSource(ctx, target), ident[1], brain, seen, depth + 1,
+          { fileRel: target, codeMap: ctx.codeMap },
+        );
+      }
+    }
+    return { face: 'unknown', why: `找不到 ${ident[1]} 的赋值或默认值（本文件与它导入的模块里都没有）` };
+  }
+
+  const member = /^\s*this\s*\.\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*$/.exec(e);
+  if (member) {
+    const vals = jsMemberValues(code, member[1]);
+    if (!vals.length) return { face: 'unknown', why: `this.${member[1]} 只有声明，没有赋值` };
+    const faces = vals.map((v) => resolveFaceExpr(code, v, brain, new Set(seen), depth + 1, ctx));
+    const known = faces.filter((f) => f.face !== 'unknown');
+    if (!known.length) return { face: 'unknown', why: `this.${member[1]} 的每一支都追不到 host` };
+    if (known.some((f) => f.face === 'other')) {
+      return { face: 'other', why: known.filter((f) => f.face === 'other').map((f) => f.why).join('；') };
+    }
+    return { face: 'brain', why: known[0].why };
+  }
+
+  // `this.getBaseUrl()`／`getBaseUrl()`／`prefrontalUrl()` —— 追**函数体里的 return**
+  const call = /^\s*(?:this\s*\.\s*)?([A-Za-z_$][A-Za-z0-9_$]*)\s*\(/.exec(e);
+  if (call) {
+    const body = jsFunctionBody(code, call[1]);
+    if (body) {
+      const ret = /\breturn\b/.exec(body);
+      if (!ret) return { face: 'unknown', why: `${call[1]}() 的函数体里没有 return ⇒ 追不到 base` };
+      return resolveFaceExpr(code, takeExpression(body, ret.index + 6), brain, seen, depth + 1, ctx);
+    }
+    // 定义住在**另一本文件**：`import { prefrontalUrl } from './endpointDefaults'`
+    // ⇒ 本文件里没有它的函数体 ⇒ 旧尺子判「认不出」⇒ 「尺子看不见」的另一半。
+    if (ctx && ctx.codeMap) {
+      const target = moduleKey(ctx, importedFrom(ctx.fileRel, code, call[1]));
+      if (target) {
+        const b2 = jsFunctionBody(moduleSource(ctx, target), call[1]);
+        if (b2) {
+          const r2 = /\breturn\b/.exec(b2);
+          if (r2) {
+            // ⚠️ `r2.index` 是**函数体里的**偏移，不是**文件里的**偏移。
+            // 旧版把它喂给整份文件 ⇒ 切出来的「表达式」其实是**上一行 import
+            // 的括号内容**（真现场：`buildTimeTelencephalonUrl, DEFAULT_TELEENCEPHALON_URL`）
+            // ⇒ ⇒ 每一处跨文件那一跳都判不了 ⇒ 「假判不了」——
+            // 尺子看不见，不是代码有问题（与 Map 索引那一格同族）。
+            return resolveFaceExpr(
+              moduleSource(ctx, target), takeExpression(b2, r2.index + 6), brain,
+              seen, depth + 1, { fileRel: target, codeMap: ctx.codeMap },
+            );
+          }
+          return { face: 'unknown', why: `${call[1]}() 的定义在 ${target}，但函数体里没有 return` };
+        }
+      }
+    }
+    return { face: 'unknown', why: `${call[1]}() 的定义追不到（本文件与它导入的模块里都没有）` };
+  }
+
+  // `someImport.getBaseUrl()` —— 接收者住在另一本文件 ⇒ 跨文件追那个方法
+  const methodCall = /^\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\.\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\(/.exec(e);
+  if (methodCall && ctx && ctx.codeMap && !/\.\s*getState\s*\(/.test(e) && !/^\s*this\s*\./.test(e)) {
+    const target = moduleKey(ctx, importedFrom(ctx.fileRel, code, methodCall[1]));
+    if (!target) {
+      return { face: 'unknown', why: `${methodCall[1]} 不是本文件导入的对象 ⇒ 追不到它的方法` };
+    }
+    const body2 = jsFunctionBody(moduleSource(ctx, target), methodCall[2]);
+    if (!body2) return { face: 'unknown', why: `${methodCall[1]}.${methodCall[2]}() 的定义追不到` };
+    const ret2 = /\breturn\b/.exec(body2);
+    if (!ret2) return { face: 'unknown', why: `${methodCall[1]}.${methodCall[2]}() 的函数体里没有 return` };
+    // 同一条教训：`ret2.index` 是**函数体里的**偏移 ⇒ 切段要从**函数体**起算。
+    return resolveFaceExpr(
+      moduleSource(ctx, target), takeExpression(body2, ret2.index + 6), brain,
+      seen, depth + 1, { fileRel: target, codeMap: ctx.codeMap },
+    );
+  }
+
+  // 箭头函数赋值：`const getBaseUrl = () => …`
+  const ab = arrowBody(e);
+  if (ab) return resolveFaceExpr(code, ab, brain, seen, depth + 1, ctx);
+
+  return { face: 'unknown', why: '表达式形状认不出：' + e.slice(0, 40) };
+}
+
+/** 模板文本拆成「字面段」＋「插值表达式」序列（括号配平，不靠正则尾巴）。 */
+export function splitTemplate(content) {
+  const out = [];
+  let i = 0;
+  let lit = '';
+  while (i < content.length) {
+    const ch = content[i];
+    if (ch === '\\') { lit += ch + (content[i + 1] || ''); i += 2; continue; }
+    if (ch === '$' && content[i + 1] === '{') {
+      let depth = 0;
+      let j = i + 1;
+      for (; j < content.length; j++) {
+        const c = content[j];
+        if (c === '{') depth++;
+        else if (c === '}') {
+          depth--;
+          if (depth === 0) break;
+        }
+      }
+      out.push({ kind: 'expr', text: content.slice(i + 2, j) });
+      i = j + 1;
+      continue;
+    }
+    lit += ch;
+    i++;
+  }
+  if (lit.trim()) out.unshift({ kind: 'lit', text: lit });
+  return out.filter((p) => p.text.trim());
+}
+
+/**
+ * `fetch(url, …)` 里那个 `url` 是**裸标识符**时，追它的赋值 ⇒
+ * 拿到模板字面量文本 ⇒ 才可能归面／判路径。
+ *
+ * ⚠️ 追不到（住在形参／响应 payload／Request 对象里）⇒ `null`
+ * ⇒ 那一发进「判不了」桶 —— **不许猜**它是哪张面。
+ */
+export function urlLiteralOf(code, argText) {
+  const t = (argText || '').trim();
+  if (/^(`|["'])/.test(t)) return t;
+  const ident = /^([A-Za-z_$][A-Za-z0-9_$]*)$/.exec(t);
+  if (!ident) return null;
+  const rhs = findAssignment(code, ident[1]);
+  if (!rhs) return null;
+  const r = rhs.trim().replace(/^await\s+/, '');
+  return /^(`|["'])/.test(r) ? r : null;
+}
+
+/**
+ * 「这一发打的是**哪张面**」 —— 只从 URL 字面量里能追到的 host 推出。
+ *
+ * @returns {face:'brain'|'other'|'unknown', why:string}
+ */
+export function classifyFace(code, urlText, brain, ctx = null) {
+  const t = (urlText || '').trim();
+  let content = null;
+  if (t.startsWith('`') && t.endsWith('`')) content = t.slice(1, -1);
+  else if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
+    content = t.slice(1, -1);
+  }
+  if (content === null) {
+    return { face: 'unknown', why: 'URL 不是字面量/模板（可能是变量、Request 对象或参数）' };
+  }
+  // ⚠️ `data:`／`blob:` —— 没有 host、不归任何门 ⇒ 「别的面」桶：
+  // 照实报告，不装绿（它不是「递了钥匙的请求」），也不判红（它没有门）。
+  if (/^(data|blob):/i.test(content)) {
+    return { face: 'other', why: '内联字节（' + content.slice(0, 10) + '…）不是网络面 ⇒ 不受门表管' };
+  }
+  const parts = splitTemplate(content);
+  const faces = [];
+  const hops = [];
+  for (const p of parts) {
+    if (p.kind === 'lit') {
+      const h = literalHostOf(p.text);
+      if (h) faces.push(faceOfHost(h, brain));
+      continue;
+    }
+    const r = resolveFaceExpr(code, p.text, brain, new Set(), 0, ctx);
+    if (r.face === 'unknown') { hops.push(r.why); continue; } // 这一跳没有 host ⇒ 当作路径段，不归面
+    faces.push(r);
+  }
+  if (!faces.length) {
+    return { face: 'unknown', why: hops.length ? 'base 追不到 host —— ' + hops[0] : 'URL 里没有 host' };
+  }
+  if (faces.some((f) => f.face === 'other')) {
+    return { face: 'other', why: faces.filter((f) => f.face === 'other').map((f) => f.why).join('；') };
+  }
+  return { face: 'brain', why: faces[0].why };
 }
 
 /* ==================================================================== *

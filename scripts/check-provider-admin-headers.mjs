@@ -79,7 +79,7 @@ import { stripComments, makeLineIndex } from './lib/strip-comments.mjs';
 // `scripts/lib/credentials.mjs` 来 ⇒ ⇒ **本文件不再抄一份** ⇒ ⇒ 抄一次就会
 // 漂一次 ⇒ ⇒ 漂了就会出**假红**（明明递了钥匙却报「必 401」）⇒ ⇒ 而「红」
 // 比漏报更坑：会让人去改**已经改对**的代码 ⇒ ⇒ 引入新 bug。
-import { findAssignment, canPassDoor, scanRustHost, scanDartLeg } from './lib/credentials.mjs';
+import { canPassDoor, scanRustHost, scanDartLeg, urlLiteralOf, classifyFace, literalHostOf } from './lib/credentials.mjs';
 // ⚠️⚠️ **分母搬家**：路由→门这一跳**只经** `lib/door-policy.mjs` 的镜像
 // （与端脑 `src/api/door.rs` 逐条对齐，由 check-door-policy-parity 判住）。
 // 本文件里**不许再写一把第二尺子** ⇒ ⇒ 抄一次漂一次 ⇒ 漂了出假红。
@@ -383,48 +383,25 @@ function firstArg(callText) {
 }
 
 /**
- * URL 参数里，**紧跟在插值 `}` 之后**（或开头）的路径字面量。
- * @returns {string|null}
+ * 「别的面」这一桶存在的前提：**大脑面地址那个字面量**必须有**出处**。
+ *
+ * 真现场：`shadow-desktop/src/lib/endpointDefaults.ts` 里
+ * `DEFAULT_TELEENCEPHALON_URL = 'http://127.0.0.1:60080'` ——
+ * 桌面端默认打的那台端脑 ⇒ 「这一发的 host 等于它」才算「打大脑面」。
+ *
+ * ⚠️⚠️ 读不到／那一格不在 ⇒ **throw** ⇒ 退出码 2（「闸崩」不许与「闸判红」
+ * 逐字同形 —— 与 Dart 腿同一口径）。不许猜一个默认地址：猜 ⇒ 假绿。
  */
-function pathLiteral(urlText) {
-  const m = /\$\{[^}]*\}\s*([^`'"$]*)/.exec(urlText);
-  if (m) return m[1].split('?')[0].split('#')[0];
-  const s = urlText.replace(/^["'`]/, '').split('?')[0].split('#')[0];
-  return s.startsWith('/') ? s : null;
-}
-
-/** `${BASE}` 里的那个 base 变量名。 */
-function baseVar(urlText) {
-  const m = /\$\{\s*([A-Za-z_$][A-Za-z0-9_$.]*)\s*\}/.exec(urlText);
-  return m ? m[1] : null;
-}
-
-/** 这份代码打的是**哪张面**？ */
-function classifySurface(code, urlText) {
-  const base = baseVar(urlText);
-  if (!base) {
-    // 不是插值 ⇒ 要么是绝对 URL，要么是常量字面量 ⇒ 判不了。
-    return { surface: 'UNKNOWN', reason: 'URL 里没有 base 插值' };
+function brainFaceLiteral(desktopSrc) {
+  const p = resolve(desktopSrc, 'lib/endpointDefaults.ts');
+  const raw = readFileSync(p, 'utf8');
+  const m = /DEFAULT_TELEENCEPHALON_URL\s*=\s*['"`]([^'"`]+)['"`]/.exec(raw);
+  if (!m) {
+    throw new Error('endpointDefaults.ts 读到了，但没有 DEFAULT_TELEENCEPHALON_URL 那一格 ⇒ 「大脑面地址」没有出处，分母判不了');
   }
-  const rhs = findAssignment(code, base);
-  if (rhs === null) {
-    return { surface: 'UNKNOWN', reason: `找不到 ${base} 的赋值` };
-  }
-  if (/neuronUrl\s*\(/.test(rhs)) return { surface: 'NEURON', reason: `${base} = neuronUrl()` };
-  if (/prefrontalUrl\s*\(/.test(rhs)) return { surface: 'TELE', reason: `${base} = prefrontalUrl()` };
-  // ⚠️ **端脑面的地址有三个合法出处** ⇒ ⇒ 认得出来才判得准：
-  // * `prefrontalUrl()` —— platform 的**兜底**地址（写死）；
-  // * `store.connection.baseUrl` —— 用户在设置里改的（**运行时真相**）；
-  // * `telencephalonClient.getBaseUrl()` —— **client 手里那个**
-  //   （store 复原时推给它的 ⇒ ⇒ 与「列表」那一发**同一个地址**）。
-  // ⇒ ⇒ 「列表」与「探针」必须打**同一台**端脑 ⇒ ⇒ 第三种形状也得认。
-  if (/connection\.baseUrl|useTelencephalonStore|telencephalonStore|telencephalonClient/.test(rhs)) {
-    return {
-      surface: 'TELE',
-      reason: `${base} = 端脑面（store.connection.baseUrl / telencephalonClient.getBaseUrl()）`,
-    };
-  }
-  return { surface: 'UNKNOWN', reason: `${base} 的来源认不出来` };
+  const h = literalHostOf(m[1]);
+  if (!h) throw new Error('DEFAULT_TELEENCEPHALON_URL 的值认不出 host：' + m[1]);
+  return h;
 }
 
 /* ------------------------------------------------------------------ *
@@ -432,84 +409,121 @@ function classifySurface(code, urlText) {
  * ------------------------------------------------------------------ */
 
 /**
+ * 桌面 TS 腿**唯一**的判据：归面 → 判门 → 判钥匙。
+ *
+ * ⚠️⚠️ **四处盲区**（这一刀的病根，逐条钉住）：
+ *   ① **URL 住在变量里**（`const url = ...; fetch(url, …)`）—— 旧尺子只看
+ *      第一个参数的插值 ⇒ 那一发直接「URL 里没有 base 插值」⇒ 判不了；
+ *   ② **base 是类字段**（`this.baseUrl = …`）／**base 是方法调用**
+ *      （`${this.getBaseUrl()}…`）—— 旧尺子只找裸标识符的赋值；
+ *   ③ **钥匙住在委托方法**（`headers: { ...this.headers, ...(await this.doorHeaders(m)) }`）
+ *      —— 这一发的文本里没有凭据词元 ⇒ 只认词元的尺子报「必 401」⇒ **假红**；
+ *   ④ **「别的面」没有桶** —— 打 neuron／外部 provider 的请求被塞进
+ *      「判不了」桶 ⇒ 分母里混进「不该判」的发 ⇒ 读分母的人分不清
+ *      「我看不见」与「它本来不归这道门」。
+ * ⇒ ⇒ 所以：面追不到 ⇒ 「判不了」（自报）；面是别的进程 ⇒ 「别的面」（照实报告）。
+ *
+ * @returns bucket 之一：green / red / unknown / other / unlisted / open
+ */
+function judgeCall(code, callText, entries, brain, ctx, isUnifiedClient) {
+  const method = methodOf(callText);
+  const urlText = firstArg(callText);
+  const lit = urlLiteralOf(code, urlText);
+
+  // ① 先归面 —— 顺序就是牙（`/v1/* * auto` 会把别的进程也吞进分母）。
+  if (lit === null) {
+    return {
+      bucket: 'unknown',
+      route: '(面认不出) ' + urlText.slice(0, 40),
+      why: 'URL 不是字面量/模板 ⇒ 面追不到（可能是函数参数、Request 对象或运行时值）',
+    };
+  }
+  const face = classifyFace(code, lit, brain, ctx);
+  if (face.face === 'unknown') {
+    return { bucket: 'unknown', route: '(面认不出) ' + urlText.slice(0, 40), why: face.why };
+  }
+  if (face.face === 'other') {
+    return { bucket: 'other', route: '(别的面) ' + urlText.slice(0, 40), how: face.why + ' ⇒ 不受端脑门表管' };
+  }
+
+  // ② 判门
+  const p = clientPathPattern(lit);
+  if (!p) {
+    return { bucket: 'unknown', route: '(路径认不出)', why: 'URL 的路径部分是运行时值 ⇒ 静态判不了路由' };
+  }
+  const call = doorOfCall(p, method, entries);
+  const label = `${method} ${call.pattern}`;
+
+  if (isUnifiedClient) {
+    return { bucket: 'green', route: label, how: '走 telencephalonClient.request()（统一注入）' };
+  }
+  if (call.door === 'closed') {
+    // ⚠️ **未进门型表** ⇒ 服务端**默认关**（fail-closed）⇒ 这一发「该不该进表」
+    // 由 check-door-policy 判；这里照实报告，**不装绿也不判红**。
+    return { bucket: 'unlisted', route: label, why: '未进门型表 ⇒ 服务端默认关；该不该进表由 check-door-policy 判' };
+  }
+  if (call.accepts === null) {
+    return { bucket: 'unknown', route: label, why: `门 ${call.door} 认不出它认哪几把钥匙 ⇒ 判不了` };
+  }
+  if (call.accepts.length === 0) {
+    // ⚠️ 「不受门管」与「带对了钥匙」是**两格**：把它算进 green 会让读数
+    // 说不清「多少处真的验成了」⇒ 桶分家，判决仍不阻断。
+    return { bucket: 'open', route: label, how: `${DOOR_LABEL.open} ⇒ 这一发不受门管` };
+  }
+
+  // ③ 判钥匙
+  const cred = canPassDoor(code, callText, call.accepts);
+  return cred.ok
+    ? { bucket: 'green', route: label, door: call.door, how: cred.how }
+    : { bucket: 'red', route: label, door: call.door, why: cred.how };
+}
+
+/**
  * @param {string} root 扫描根
  * @param {object[]} entries 权威门表条目（`lib/door-policy.mjs` 解析出的镜像）
- * @returns {{red: object[], unknown: object[], green: object[], unlisted: object[], scanned: number}}
+ * @param {object} brain 大脑面地址的字面量出处（`{host, port}`）
+ * @returns {{red, unknown, green, other, unlisted, scanned}}
  */
-function scanClient(root, entries) {
+function scanClient(root, entries, brain) {
   const red = [];
   const unknown = [];
   const green = [];
+  const other = [];
   const unlisted = [];
   let scanned = 0;
 
   const files = walk(root).filter((f) => /\.(ts|tsx)$/.test(f) && !/__tests__|\.test\.tsx?$/.test(f));
+
+  // ⚠️ **面追不到 host，往往不是追不到，是跨文件**：
+  // `useTelencephalonStore.getState().connection.baseUrl` 的真值住在
+  // `stores/telencephalonStore.ts`，而那个又来自 `lib/endpointDefaults.ts`。
+  // ⇒ 没有 codeMap ⇒ 「运行时真相」那一半永远进不了分母。
+  const codeMap = new Map();
+  const relOf = (f) => relative(REPO, f).replace(/\\/g, '/');
+  for (const f of files) codeMap.set(relOf(f), stripComments(readFileSync(f, 'utf8'), { nested: false }));
+
   for (const f of files) {
-    const raw = readFileSync(f, 'utf8');
-    const code = stripComments(raw, { nested: false });
+    const rel = relOf(f);
+    const code = codeMap.get(rel);
     const lineOf = makeLineIndex(code);
     scanned++;
 
     // 统一注入路径：`telencephalonClient.request()` 自己带那个头 ⇒ 豁免。
-    const isUnifiedClient = /telencephalonClient\.ts$/.test(f.replace(/\\/g, '/'));
+    const isUnifiedClient = /telencephalonClient\.ts$/.test(rel);
 
     let idx = -1;
     while ((idx = code.indexOf('fetch(', idx + 1)) !== -1) {
       const callText = extractCall(code, idx);
-      const urlText = firstArg(callText);
-      const method = methodOf(callText);
-      const rel = relative(REPO, f).replace(/\\/g, '/');
+      const r = judgeCall(code, callText, entries, brain, { fileRel: rel, codeMap }, isUnifiedClient);
       const line = lineOf(idx);
-
-      // ⚠️⚠️ **先归面，再判门** —— 顺序就是牙：
-      // 权威表里有 `/v1/* * auto` 这一行 ⇒ ⇒ 若不先认「这一发打的是 neuron／
-      // 前额叶／别的进程」，那一行会把**别的进程**的调用也纳进分母
-      // ⇒ ⇒ 假红（人家那台机器根本没有这道门）。
-      const { surface, reason } = classifySurface(code, urlText);
-      if (surface === 'NEURON') {
-        green.push({ rel, line, route: '(别的进程) ' + urlText.slice(0, 40), how: `打在 neuron 面（${reason}）⇒ 不受这道门管` });
-        continue;
-      }
-      if (surface === 'UNKNOWN') {
-        unknown.push({ rel, line, route: '(面认不出) ' + urlText.slice(0, 40), why: reason });
-        continue;
-      }
-
-      const p = clientPathPattern(urlText);
-      if (!p) {
-        unknown.push({ rel, line, route: '(路径认不出)', why: 'URL 的路径部分是运行时值 ⇒ 静态判不了路由' });
-        continue;
-      }
-      const call = doorOfCall(p, method, entries);
-      const label = `${method} ${call.pattern}`;
-
-      if (isUnifiedClient) {
-        green.push({ rel, line, route: label, how: '走 telencephalonClient.request()（统一注入）' });
-        continue;
-      }
-      if (call.door === 'closed') {
-        // ⚠️ **未进门型表** ⇒ 服务端**默认关**（fail-closed）⇒ 这一发「该不该进表」
-        // 由 check-door-policy 判；这里照实报告，**不装绿也不判红**。
-        unlisted.push({ rel, line, route: label, why: '未进门型表 ⇒ 服务端默认关；该不该进表由 check-door-policy 判' });
-        continue;
-      }
-      if (call.accepts === null) {
-        unknown.push({ rel, line, route: label, why: `门 ${call.door} 认不出它认哪几把钥匙 ⇒ 判不了` });
-        continue;
-      }
-      if (call.accepts.length === 0) {
-        green.push({ rel, line, route: label, how: `${DOOR_LABEL.open} ⇒ 这一发不受门管` });
-        continue;
-      }
-      const cred = canPassDoor(code, callText, call.accepts);
-      if (cred.ok) {
-        green.push({ rel, line, route: label, door: call.door, how: cred.how });
-      } else {
-        red.push({ rel, line, route: label, door: call.door, why: cred.how });
-      }
+      if (r.bucket === 'red') red.push({ rel, line, ...r });
+      else if (r.bucket === 'unknown') unknown.push({ rel, line, ...r });
+      else if (r.bucket === 'other') other.push({ rel, line, ...r });
+      else if (r.bucket === 'unlisted') unlisted.push({ rel, line, ...r });
+      else green.push({ rel, line, ...r });
     }
   }
-  return { red, unknown, green, unlisted, scanned };
+  return { red, unknown, green, other, unlisted, scanned };
 }
 
 /**
@@ -569,9 +583,91 @@ const SELF_TEST_POLICY = [
   '/v1/models * read',
   '# auto 按方法派生：真表里的 /v1/* 那一行（GET=读，POST=写）—— 叶区 TTS 腿现场',
   '/v1/audio/speech * auto',
+  '# 真现场形状：插值**粘在字面段尾巴**（`/hippocampus${endpoint}`）⇒ 这一行必须匹配得上，',
+  '# 否则「服务端有门、尺子看不见」（牙在 concreteize 的 glued 分支）',
+  '/hippocampus/* * auto',
 ].join('\n');
 
 const SELF_TEST_ENTRIES = parsePolicyText(SELF_TEST_POLICY).entries;
+
+/**
+ * ⚠️⚠️ **夹具必须抄真现场的「跨文件形状」，不抄省事形状**。
+ *
+ * 真代码里大脑地址**从来不在本文件**：
+ *   `lib/endpointDefaults.ts` 写死字面量 → `lib/platform.ts` 的 `prefrontalUrl()`
+ *   → `stores/telencephalonStore.ts` 的 `connection.baseUrl` → 页面里的
+ *   `useTelencephalonStore((s) => s.connection.baseUrl)`。
+ * 旧版夹具写 `const API_BASE = prefrontalUrl();` 而**没有** `prefrontalUrl` 的定义
+ * ⇒ 旧尺子只靠「路径里有 `/models/providers` 这一串」认面 ⇒ 它**从不追 base**
+ * ⇒ ⇒ base 是别的进程、URL 住在变量、钥匙住在委托方法 —— 三族形状**进不了自检**
+ * ⇒ 自检全绿而尺子对真代码失明（「夹具抄假设不抄真回包形状」同一课，
+ * 这一刀把它搬到**判据源**这一侧）。
+ *
+ * ⇒ ⇒ 新夹具：每一发都带**真形状的四跳**（字面量／类字段／方法调用／选择器／委托）。
+ */
+const SELF_TEST_BRAIN = literalHostOf('http://127.0.0.1:60080');
+const SELF_TEST_MODULES = new Map([
+  ['endpointDefaults.ts',
+    "export const DEFAULT_TELEENCEPHALON_URL = 'http://127.0.0.1:60080';\n" +
+    "export function buildTimeTelencephalonUrl(): string | null {\n" +
+    "  return null;\n" +
+    "}\n"],
+  ['platform.ts',
+    "import { buildTimeTelencephalonUrl, DEFAULT_TELEENCEPHALON_URL } from './endpointDefaults';\n" +
+    "export function prefrontalUrl(): string {\n" +
+    "  return buildTimeTelencephalonUrl() ?? DEFAULT_TELEENCEPHALON_URL;\n" +
+    "}\n" +
+    "export function neuronUrl(): string {\n" +
+    "  return 'http://127.0.0.1:8085';\n" +
+    "}\n"],
+  ['telencephalonStore.ts',
+    "import { DEFAULT_TELEENCEPHALON_URL } from './endpointDefaults';\n" +
+    "const DEFAULT_BASE_URL = DEFAULT_TELEENCEPHALON_URL;\n" +
+    "export const useTelencephalonStore = {\n" +
+    "  getState: () => ({ connection: { baseUrl: DEFAULT_BASE_URL } }),\n" +
+    "};\n"],
+  ['telencephalonClient.ts',
+    "import { DEFAULT_TELEENCEPHALON_URL } from './endpointDefaults';\n" +
+    "export const telencephalonClient = {\n" +
+    "  getBaseUrl(): string {\n" +
+    "    return DEFAULT_TELEENCEPHALON_URL;\n" +
+    "  },\n" +
+    "};\n"],
+  // ⚠️ 真现场的**目录形状**：`components/business/X/X.tsx` 写
+  // `from '../../stores/telencephalonStore'`，而那一格又来自 `../../lib/endpointDefaults`
+  // ⇒ 夹具若不复刻「嵌套 + `../`」，尺子对真代码失明（与「夹具抄假设不抄真形状」同一课）。
+  ['components/stores/telencephalonStore.ts',
+    "import { DEFAULT_TELEENCEPHALON_URL } from '../../lib/endpointDefaults';\n" +
+    "const DEFAULT_BASE_URL = DEFAULT_TELEENCEPHALON_URL;\n" +
+    "export const useTelencephalonStore = {\n" +
+    "  getState: () => ({ connection: { baseUrl: DEFAULT_BASE_URL } }),\n" +
+    "};\n"],
+  ['lib/endpointDefaults.ts',
+    "export const DEFAULT_TELEENCEPHALON_URL = 'http://127.0.0.1:60080';\n"],
+  // ⚠️ 真现场每一行结尾是 **`\r\n`**。这一格**故意**用 CRLF 写：
+  // 若夹具只用 `\n`，「行尾那个裸 `\r`」那一站永远进不了自检
+  // ⇒ 尺子在 Windows 上对真代码失明（「夹具抄假设不抄真形状」同一课）。
+  // ⚠️ 逗号后面那个**空格**也故意：`baseUrl: X, \r\n` ⇒ 表达式尾巴是 `X, `
+  // ⇒ 「先剥逗号再 trim」剥不掉（逗号后面是空格）⇒ 这一格钉的是
+  // **「先 trim 再剥逗号」**那一站 —— 退它 ⇒ 恰好这一格红。
+  // ⚠️ 另一站（「`\r` 也算行尾」）**单退没有牙**：先剥逗号那站替它站岗 ⇒ 自检照绿；
+  // 两站都退才见牙 —— 真扫描里恰好 5 行转回「判不了」。
+  // ⇒ 通形:**冗余修复的牙要成对退** —— 只退一站的负控测不出备份那一站。
+  ['stores/crlfStore.ts',
+    "import { DEFAULT_TELEENCEPHALON_URL } from '../lib/endpointDefaults';\r\n" +
+    "export const useCrlfStore = {\r\n" +
+    "  getState: () => ({\r\n" +
+    "    connection: {\r\n" +
+    "      baseUrl: DEFAULT_TELEENCEPHALON_URL, \r\n" +
+    "      apiKey: '',\r\n" +
+    "    },\r\n" +
+    "  }),\r\n" +
+    "};\r\n"],
+]);
+const SELF_TEST_PRELUDE =
+  "import { prefrontalUrl, neuronUrl } from './platform';\n" +
+  "import { telencephalonClient } from './telencephalonClient';\n" +
+  "import { useTelencephalonStore } from './telencephalonStore';\n";
 
 const SELF_TEST_CASES = [
   {
@@ -620,9 +716,9 @@ const SELF_TEST_CASES = [
     want: 'red',
   },
   {
-    name: 'neuron 面 ⇒ 不受这道门管',
+    name: '⚠️ neuron 面 ⇒ 「别的面」桶（旧尺子把它塞进「判不了」⇒ 分母混进不该判的发）',
     code: "const NEURON_BASE = neuronUrl();\nawait fetch(`${NEURON_BASE}/models/providers`);",
-    want: 'green',
+    want: 'other',
   },
   {
     name: '注释里提到这条路由 ⇒ 不算命中',
@@ -632,9 +728,9 @@ const SELF_TEST_CASES = [
   {
     // ⚠️ 权威门表里有 `/v1/* * auto` ⇒ ⇒ 若**先**查门再归面，这一发会被收进分母
     // ⇒ 假红。旧版分母只有 providers 那一族，所以「先归面」这一跳**从未被判过**。
-    name: '⚠️ 顺序就是牙：neuron 面的 `/v1/models` 归「别的进程」⇒ 绿（不被 `/v1/* auto` 误收）',
+    name: '⚠️ 顺序就是牙：neuron 面的 `/v1/models` 归「别的面」⇒ 不被 `/v1/* auto` 误收进分母（若先判门，这一发会被判成「该带钥匙」⇒ 假红）',
     code: "const NEURON_BASE = neuronUrl();\nawait fetch(`${NEURON_BASE}/v1/models?engine=llm`);",
-    want: 'green',
+    want: 'other',
   },
   {
     name: '端脑面 + 路由在插值里（/models/{provider}/{model}）⇒ 红',
@@ -713,8 +809,103 @@ const SELF_TEST_CASES = [
     want: 'unlisted',
   },
   {
-    name: '⚠️ **先归面再判门**：neuron 面上的 `/v1/agents/x` 归「别的进程」⇒ 绿（若顺序反了，`/v1/* auto` 会把它误收进分母 ⇒ 假红）',
+    name: '⚠️ **先归面再判门**：neuron 面上的 `/v1/agents/x` 归「别的面」⇒ 分母里没有这一发（若顺序反了，`/v1/* auto` 会把它误收 ⇒ 假红）',
     code: "const NEURON_BASE = neuronUrl();\nawait fetch(`${NEURON_BASE}/v1/agents/t1`);",
+    want: 'other',
+  },
+
+  /* ---- 桌面端 TS 腿的**四处盲区**（这一刀要判住的那四格，每格一道负控） ---- */
+  {
+    name: '⚠️ 盲区①：URL 住在**上一条语句的变量**里（fetch(url)）+ 带钥匙 ⇒ 绿（旧尺子：url 不是模板 ⇒ 「判不了」⇒ 分母虚高）',
+    code: "const API_BASE = prefrontalUrl();\nconst url = `${API_BASE}/models/providers`;\nawait fetch(url, { headers: await adminHeaders() });",
+    want: 'green',
+  },
+  {
+    name: '⚠️ 盲区①的负控：同一个变量 URL + 没带钥匙 ⇒ 红（追到变量 ≠ 放过这一发）',
+    code: "const API_BASE = prefrontalUrl();\nconst url = `${API_BASE}/models/providers`;\nawait fetch(url);",
+    want: 'red',
+  },
+  {
+    name: '⚠️ 盲区①的另一支：URL 是 **Request 对象** ⇒ 「判不了」（追不到就不猜，自报盲区）',
+    code: "const API_BASE = prefrontalUrl();\nconst req = new Request(`${API_BASE}/models/providers`);\nawait fetch(req);",
+    want: 'unknown',
+  },
+  {
+    name: '⚠️ 盲区②：base 是**类字段**（this.baseUrl = …）⇒ 没带钥匙 ⇒ 红（findAssignment 只认 const|let|var ⇒ 旧尺子**结构性**看不见这一族）',
+    code: "class Svc {\n  baseUrl: string;\n  constructor() { this.baseUrl = prefrontalUrl(); }\n  run() { return fetch(`${this.baseUrl}/models/providers`); }\n}",
+    want: 'red',
+  },
+  {
+    name: '⚠️ 盲区②的正控：同一个类字段 + 带 adminHeaders() ⇒ 绿',
+    code: "class Svc {\n  baseUrl: string;\n  constructor() { this.baseUrl = prefrontalUrl(); }\n  run() { return fetch(`${this.baseUrl}/models/providers`, { headers: await adminHeaders() }); }\n}",
+    want: 'green',
+  },
+  {
+    name: '⚠️ 盲区③：base 是**方法调用**（this.getBaseUrl()）＋ 插值**粘在字面段尾巴**（真现场 hippocampusClient.ts:117）⇒ 红（牙在 concreteize 的 glued 分支：坏掉 ⇒ 路径变成 `hippocampus{}` ⇒ 门表里的 `/hippocampus/*` 白写 ⇒ 这一发被判「未进门型表」）',
+    code: "class Svc {\n  private getBaseUrl(): string {\n    return useTelencephalonStore.getState().connection.baseUrl || prefrontalUrl();\n  }\n  run(endpoint: string) {\n    const url = `${this.getBaseUrl()}/hippocampus${endpoint}`;\n    return fetch(url, { method: 'POST' });\n  }\n}",
+    want: 'red',
+  },
+  {
+    name: '⚠️ 盲区③的正控：同一条路 + 走**委托钥匙构建器** ⇒ 绿（真现场 hippocampusClient.ts:122／documentsClient.ts:296 的形状）',
+    code: "class Svc {\n  private getBaseUrl(): string { return prefrontalUrl(); }\n  private doorHeaders(): Promise<Record<string, string>> {\n    return readDoorHeaders(useTelencephalonStore.getState().connection.apiKey);\n  }\n  run(endpoint: string) {\n    const url = `${this.getBaseUrl()}/hippocampus${endpoint}`;\n    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await this.doorHeaders()) } });\n  }\n}",
+    want: 'green',
+  },
+  {
+    name: '⚠️ 盲区④的负控：钥匙住在委托方法里，但**委托体里只有 Content-Type** ⇒ 红（「住在委托方法」≠「递了钥匙」）',
+    code: "const API_BASE = prefrontalUrl();\nclass Svc {\n  private doorHeaders(): Record<string, string> { return { 'Content-Type': 'application/json' }; }\n  run() { return fetch(`${API_BASE}/models/providers`, { method: 'POST', headers: { ...(await this.doorHeaders()) } }); }\n}",
+    want: 'red',
+  },
+  {
+    name: '⚠️ 盲区⑤：打**外部 provider**（huggingface.co）⇒ 「别的面」桶（旧尺子把它塞进「判不了」⇒ 分母混进不该判的发 ⇒ 读分母的人分不清「我看不见」与「它不归这道门」）',
+    code: "await fetch('https://huggingface.co/api/models?search=x', { headers: { Authorization: `Bearer ${hfToken}` } });",
+    want: 'other',
+  },
+  {
+    name: '⚠️ 盲区⑤的另一支：**内联字节**（data:  URI）不是网络面 ⇒ 「别的面」（旧尺子：面认不出 ⇒ 进「判不了」桶）',
+    code: "await fetch('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABC');",
+    want: 'other',
+  },
+  {
+    name: '⚠️ 盲区⑤的 peer 支（订正）：局域网那台**别的机器**上的端脑 ⇒ **同一张面、同一套门** ⇒ 照样判（写死 peer host 不是「看不见」的理由）',
+    code: "await fetch('http://10.0.0.9:60080/models/providers', { method: 'POST' });",
+    want: 'red',
+  },
+  {
+    name: '⚠️ 盲区⑤的 peer 支的另一格：peer host ＋ **不是大脑那个端口**（前额叶 8082）⇒ 「别的面」（端口这一格决定面，不是 host 是不是回环）',
+    code: "await fetch('http://10.0.0.9:8082/api/agents', { method: 'POST' });",
+    want: 'other',
+  },
+  {
+    name: '⚠️ 路径**全是运行时值**（`${API_BASE}${path}`）⇒ 「判不了」（自报，不装绿也不判红）',
+    code: "const API_BASE = prefrontalUrl();\nconst path = runtimePath();\nawait fetch(`${API_BASE}${path}`);",
+    want: 'unknown',
+  },
+  {
+    name: '⚠️ 盲区⑥（这一刀新钉）：**嵌套目录里的 `../` import** 必须归一 —— 真现场每一本桌面端文件都写 ' +
+      "`from '../../stores/telencephalonStore'`；旧版只把 spec 接在目录后面 ⇒ key 变成 " +
+      "`…/AddProviderModal/../../stores/…` ⇒ 查不到 ⇒ 整族「假判不了」（尺子钝，不是代码坏）",
+    fileRel: 'components/business/AddProviderModal/AddProviderModal.tsx',
+    prelude: "import { useTelencephalonStore } from '../../stores/telencephalonStore';\n",
+    code: "const baseUrl = useTelencephalonStore((s) => s.connection.baseUrl);\n" +
+      "await fetch(`${baseUrl}/models/providers`, { method: 'POST', headers: await adminHeaders() });",
+    want: 'green',
+  },
+  {
+    name: '⚠️ 盲区⑥的另一格（同一形状的**反证**）：归一后那一格**真找不到** ⇒ 诚实的读数是「判不了」，不是「没递钥匙」',
+    fileRel: 'components/business/AddProviderModal/AddProviderModal.tsx',
+    prelude: "import { useTelencephalonStore } from '../../store/telencephalonStore';\n",
+    code: "const baseUrl = useTelencephalonStore((s) => s.connection.baseUrl);\n" +
+      "await fetch(`${baseUrl}/models/providers`, { method: 'POST' });",
+    want: 'unknown',
+  },
+  {
+    name: '⚠️ 盲区⑦（这一刀新钉）：**CRLF 行尾的逗号** —— 真文件每一行结尾是 `\\r\\n`；' +
+      '旧版先剥逗号再 trim ⇒ 切出来的尾巴是 `DEFAULT_TELEENCEPHALON_URL,\\r` ⇒ 逗号剥不掉 ⇒ ' +
+      '「形状认不出」⇒ 对象字面量里的 base **整族**假判不了（Windows 独有的盲区）',
+    fileRel: 'pages/CrlfProbePage.tsx',
+    prelude: "import { useCrlfStore } from '../stores/crlfStore';\n",
+    code: "const baseUrl = useCrlfStore.getState().connection.baseUrl;\n" +
+      "await fetch(`${baseUrl}/models/providers`, { method: 'POST', headers: await adminHeaders() });",
     want: 'green',
   },
 ];
@@ -1788,6 +1979,16 @@ function summarize(wiring, desktop, rust, dart = { red: [], unknown: [], conditi
       text: `⚠️ 另有 ${unknown} 处**判不了**（base 是运行时值／路径抽不出）⇒ 这一格**没验成**，不是「没问题」；不阻断，欠刀照记。`,
     });
   }
+  // ⚠️ **「别的面」是第三种读数**（旧版把它塞进「判不了」⇒ 分母混进不该判的发）：
+  // 那一发打的是别的进程／内联字节 ⇒ 门表管不到它 ⇒ 照实说出来，
+  // 读分母的人才分得清「我看不见」与「它本来不归这道门」。
+  const other = (desktop.other || []).length + (rust.other || []).length + (dart.other || []).length;
+  if (other > 0) {
+    lines.push({
+      level: 'ok',
+      text: `◍ ${other} 处打的是**别的进程／内联字节**（外部 provider／别的端口／data: URI）⇒ 不归端脑门表管；照实列出，不算绿也不算红。`,
+    });
+  }
   // ⚠️ **「条件递」是第三种读数**：钥匙挂在条件里 ⇒ 拿不到钥匙的那一发不带凭据。
   // 把它算进「绿」＝假绿；把它算进「红」＝把可达性那一半的债记成凭据那一半。
   // ⇒ 不阻断，但必须**说出来**（与「判不了」同一口径）。
@@ -1847,6 +2048,14 @@ function runSelfTest() {
     total++;
     if (!t5) failed++;
     console.log(`  ${t5 ? '✅' : '❌'} 面没挂门时仍按真红阻断 ⇒ 期望 exit 1／红 4，实测 exit ${v3.exit}／红 ${v3.red}`);
+    // ⚠️ **「别的面」是第三种读数**：它既不是绿也不是红，但**必须说出来**，
+    // 否则读分母的人分不清「我看不见」与「它本来不归这道门」。
+    const vOther = summarize(mounted, { red: [], unknown: [], other: rows(3) }, { red: [], unknown: [], other: rows(2) });
+    const tOther = vOther.exit === 0 && vOther.red === 0 &&
+      vOther.lines.some((l) => l.level === 'ok' && l.text.includes('别的进程') && l.text.includes('5 处'));
+    total++;
+    if (!tOther) failed++;
+    console.log(`  ${tOther ? '✅' : '❌'} 「别的面」不阻断**但照实列出**（3＋2=5）⇒ 实测 exit ${vOther.exit}，自报行 ${vOther.lines.some((l) => l.text.includes('5 处')) ? '有' : '没有'}`);
     // ⚠️ Dart 腿的**第三种读数**（条件递）＋**坏构建器也是红**：
     // 两者都只出现在判决里，不数进站点红 ⇒ 旧尺子对它们完全失明。
     const v6 = summarize(mounted,
@@ -1879,29 +2088,24 @@ function runSelfTest() {
     console.log(`  ${t8 ? '✅' : '❌'} 条件递的构建器不算真红（可达性是另一刀） ⇒ 期望 exit 0／红 0，实测 exit ${v8.exit}／红 ${v8.red}`);
   }
   for (const c of SELF_TEST_CASES) {
-    const code = stripComments(c.code, { nested: false });
+    // ⚠️ 夹具**必须带真现场的跨文件形状**（见 SELF_TEST_MODULES）：
+    // 旧版夹具只写 `const API_BASE = prefrontalUrl();` 而没有它的定义
+    // ⇒ 尺子靠「路径里有 /models/providers」认面 ⇒ **从不追 base**
+    // ⇒ base 住在变量／类字段／方法／委托四族形状进不了自检
+    // ⇒ 自检全绿而尺子对真代码失明（「夹具抄假设不抄真形状」同一课）。
+    // ⚠️ 有的夹具**故意站在嵌套目录里**（见 c.fileRel），因为真现场每一本文件
+    // 都写 `from '../../stores/…'`；若夹具只站在根目录，`../` 那一格永远进不了自检。
+    const code = stripComments((c.prelude ?? SELF_TEST_PRELUDE) + c.code, { nested: false });
     const idx = code.indexOf('fetch(');
     let got = 'none';
     if (idx !== -1) {
       const callText = extractCall(code, idx);
-      const urlText = firstArg(callText);
       // ⚠️ **顺序就是牙**：先归面（这发打的是大脑面还是别的进程），再判门。
       // 若先判门，`/v1/* * auto` 会把云端 provider 的 `/v1/models` 误收进
       // 大脑面 ⇒ 那一发被判成「该带钥匙」⇒ 假红。
-      const { surface } = classifySurface(code, urlText);
-      if (surface === 'NEURON') got = 'green';
-      else if (surface === 'UNKNOWN') got = 'unknown';
-      else {
-        const p = clientPathPattern(urlText);
-        if (!p) got = 'unknown';
-        else {
-          const call = doorOfCall(p, methodOf(callText), SELF_TEST_ENTRIES);
-          if (call.door === 'closed') got = 'unlisted';
-          else if (call.accepts === null) got = 'unknown';
-          else if (call.accepts.length === 0) got = 'open';
-          else got = canPassDoor(code, callText, call.accepts).ok ? 'green' : 'red';
-        }
-      }
+      // ⇒ ⇒ 自检与真扫描走**同一个** judgeCall（同一把尺子，不抄第二份）。
+      got = judgeCall(code, callText, SELF_TEST_ENTRIES, SELF_TEST_BRAIN,
+        { fileRel: c.fileRel || 'probe.ts', codeMap: SELF_TEST_MODULES }, false).bucket;
     }
     const ok = got === c.want;
     total++;
@@ -2011,7 +2215,20 @@ function main() {
   }
   console.log('');
 
-  const desktop = scanClient(DESKTOP_SRC, entries);
+  // ⚠️ 「别的面」这一桶的前提：大脑面那个地址必须有**出处**。读不到 ⇒ 退出码 2
+  // （「闸崩」不许与「闸判红」逐字同形 —— 与 Dart 腿／门表那一格同一口径）。
+  let brain;
+  try {
+    brain = brainFaceLiteral(DESKTOP_SRC);
+  } catch (e) {
+    console.error(`❌ 大脑面地址的出处读不到：${e.message}`);
+    console.error('   ⇒ 没有出处就没有「哪张面」⇒ 分母判不了 ⇒ 退出码 2（不装绿，也不判红）。');
+    return 2;
+  }
+  console.log(`  大脑面地址的出处: ${relative(DESKTOP_SRC, 'lib/endpointDefaults.ts').replace(/\\/g, '/')} ⇒ ${brain.host}${brain.port ? ':' + brain.port : ''}`);
+  console.log('');
+
+  const desktop = scanClient(DESKTOP_SRC, entries, brain);
 
   // ⚠️ **第四族客户端 —— 移动端 Dart 腿**（这一刀接进分母）。
   // 它的钥匙链形状与 TS／Rust 不同：凭据住在**构建器**（`_headers()`／
@@ -2026,7 +2243,7 @@ function main() {
 
   console.log(`  桌面端: ${desktop.scanned} 个文件`);
   console.log(
-    `    绿 ${desktop.green.length} / 红 ${desktop.red.length} / 判不了 ${desktop.unknown.length} / 未进门型表 ${desktop.unlisted.length}`,
+    `    绿 ${desktop.green.length} / 红 ${desktop.red.length} / 判不了 ${desktop.unknown.length} / 别的面 ${desktop.other.length} / 未进门型表 ${desktop.unlisted.length}`,
   );
   console.log('');
 
@@ -2044,6 +2261,11 @@ function main() {
   // 「该不该进表」由 check-door-policy 判 ⇒ 照实列出来，不装绿也不判红。
   for (const u of desktop.unlisted) {
     console.log(`  ○ ${u.rel}:${u.line}  ${u.route}  — ${u.why}`);
+  }
+  // 「别的面」也不是红：那一发打的是**别的进程／内联字节**，端脑门表管不到它。
+  // 把它单列，读分母的人才分得清「我看不见」与「它本来不归这道门」（盲区⑤的病根）。
+  for (const o of desktop.other) {
+    console.log(`  ◍ ${o.rel}:${o.line}  ${o.route}  — ${o.how}`);
   }
   console.log('');
 
