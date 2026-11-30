@@ -105,7 +105,13 @@ void main() {
         ),
       );
 
-      expect(find.byType(TextField), findsOneWidget);
+      // ⚠️ 2026-11-30：设置页多了「影的名字」输入框（它有 maxLength 30）
+      // ⇒ ⇒ 这一格量的是**提示词**那一栏 ⇒ ⇒ 按「没有长度上限」挑出它
+      //（两栏都是 TextField，光按类型数会把名字框也数进来）。
+      expect(
+        find.byWidgetPredicate((w) => w is TextField && w.maxLength == null),
+        findsOneWidget,
+      );
     });
 
     testWidgets('shows reset button', (WidgetTester tester) async {
@@ -175,7 +181,10 @@ void main() {
         ),
       );
 
-      final textField = find.byType(TextField);
+      // 同上：挑「提示词」那一栏（名字框带 maxLength 30）。
+      final textField = find.byWidgetPredicate(
+        (w) => w is TextField && w.maxLength == null,
+      );
       expect(textField, findsOneWidget);
 
       await tester.enterText(textField, 'You are a helpful assistant.');

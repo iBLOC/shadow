@@ -149,13 +149,16 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                // ⚠️ **五格了**（2026-11-29 加「账目」）—— 窄屏放不下
-                // ⇒ ⇒ 这一行改成**横向滚动**（不是换行：chips 换行会把
-                // 上面那块内容压得很矮）。
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
+                // ⚠️ **五格也排一行、不横向滚**（2026-11-30 修回归）——
+                // 2026-11-29 先试过「横向 SingleChildScrollView」⇒ ⇒ 两个
+                // 真坑：① chips 里的 Expanded 在**无界宽度**下渲染期报
+                // 「RenderFlex children have non-zero flex…」；② 这一行
+                // 成了树里**第一个 Scrollable** ⇒ ⇒ 判据的
+                // scrollUntilVisible 默认就滚它（横轴）⇒ ⇒ 纵列永远滚不到。
+                // ⇒ ⇒ 回到**固定宽度行 ＋ Expanded 均分**：五格任何屏宽都
+                // 看得见（窄屏文字省略，点得到），判据也不用知道布局细节。
+                child: Row(
+                  children: [
                       // ⚠️ **「记忆管理」放在第一格**（2026-11-25）—— 四类记忆
                       // （热／冷／图／文档）**收在一处** ⇒ ⇒ 用户不必在三个格子
                       // 之间找「我那条记忆在哪」。
@@ -202,7 +205,6 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
                     ],
                   ),
                 ),
-              ),
               Expanded(child: _body(l10n)),
             ],
           ),
@@ -218,6 +220,9 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
     IconData icon,
   ) {
     final active = _tab == tab;
+    // ⚠️ **Expanded 是对的**（2026-11-30 复归）—— 那一行是**固定宽度**的
+    // Row ⇒ ⇒ 五格均分、任何屏宽都点得到；只有把它塞进横向滚动时
+    // Expanded 才会撞「无界宽度下 non-zero flex」那条断言。
     return Expanded(
       child: InkWell(
         onTap: () => _selectTab(tab),
