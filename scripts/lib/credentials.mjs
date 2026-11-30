@@ -628,7 +628,15 @@ export function resolveFaceExpr(code, expr, brain, seen = new Set(), depth = 0, 
   const h = literalHostOf(e);
   if (h) return faceOfHost(h, brain);
 
-  if (e.startsWith('(') && balanced(e, 0, '(', ')')) {
+  // ⚠️ **括号包裹的表达式**（真现场 documentsClient.ts:118／hippocampusClient.ts:117：
+  // `return (
+  //   store.baseUrl || prefrontalUrl()
+  // );` ⇒ base 的 return 那一句**整段裹在括号里**）⇒ 剥掉括号再追。
+  // ⚠️⚠️ 这一站曾经**从未生效**：`balanced(e, 0, '(', ')')` 把 `0` 当开括号字符
+  // 传进三参签名 ⇒ 「开括号 = NUL」永远匹配不上 ⇒ 那一站恒假 ⇒ 真现场四发
+  // 「表达式形状认不出：(」⇒ 假判不了（自检没有这一形状的夹具 ⇒ 尺子钝没人知道）。
+  // ⇒ 修法＝把实参传对；牙＝盲区⑧夹具（退化回 `0` ⇒ 恰好那一格红）。
+  if (e.startsWith('(') && balanced(e, '(', ')')) {
     return resolveFaceExpr(code, e.slice(1, -1), brain, seen, depth, ctx);
   }
 
@@ -745,9 +753,21 @@ export function resolveFaceExpr(code, expr, brain, seen = new Set(), depth = 0, 
   if (call) {
     const body = jsFunctionBody(code, call[1]);
     if (body) {
-      const ret = /\breturn\b/.exec(body);
-      if (!ret) return { face: 'unknown', why: `${call[1]}() 的函数体里没有 return ⇒ 追不到 base` };
-      return resolveFaceExpr(code, takeExpression(body, ret.index + 6), brain, seen, depth + 1, ctx);
+      // ⚠️ **每一支 return 都要追**（allReturnExprs）—— early-return 的守卫支
+      // （真现场 prefrontalClient 的 `if (this.overrideBaseUrl) return …`）值由
+      // 调用方决定 ⇒ 只看第一个 return ⇒ 整族假判不了（盲区⑩）。
+      // 合并规则与 `||`／`??` 分支同一口径：有已知支 ⇒ 已知支决定；
+      // 有一支写死别的进程 ⇒ 「别的面」；全追不到 ⇒ 「判不了」并点名每一支。
+      const rets = allReturnExprs(body);
+      if (!rets.length) return { face: 'unknown', why: `${call[1]}() 的函数体里没有 return ⇒ 追不到 base` };
+      const rfaces = rets.map((rx) => resolveFaceExpr(code, rx, brain, new Set(seen), depth + 1, ctx));
+      const rknown = rfaces.filter((f) => f.face !== 'unknown');
+      if (!rknown.length) return { face: 'unknown', why: `${call[1]}() 的每一支 return 都追不到 host：${rfaces.map((f) => f.why).join('；')}` };
+      if (rknown.some((f) => f.face === 'other')) {
+        return { face: 'other', why: rknown.filter((f) => f.face === 'other').map((f) => f.why).join('；') };
+      }
+      const remp = rfaces.length - rknown.length;
+      return { face: 'brain', why: rknown[0].why + (remp ? `；另有 ${remp} 支 return 是运行时值（没有写死 host）` : '') };
     }
     // 定义住在**另一本文件**：`import { prefrontalUrl } from './endpointDefaults'`
     // ⇒ 本文件里没有它的函数体 ⇒ 旧尺子判「认不出」⇒ 「尺子看不见」的另一半。
@@ -837,7 +857,7 @@ export function splitTemplate(content) {
  * ⚠️ 追不到（住在形参／响应 payload／Request 对象里）⇒ `null`
  * ⇒ 那一发进「判不了」桶 —— **不许猜**它是哪张面。
  */
-export function urlLiteralOf(code, argText) {
+export function urlLiteralOf(code, argText, ctx = null) {
   const t = (argText || '').trim();
   if (/^(`|["'])/.test(t)) return t;
   const ident = /^([A-Za-z_$][A-Za-z0-9_$]*)$/.exec(t);
@@ -845,7 +865,94 @@ export function urlLiteralOf(code, argText) {
   const rhs = findAssignment(code, ident[1]);
   if (!rhs) return null;
   const r = rhs.trim().replace(/^await\s+/, '');
-  return /^(`|["'])/.test(r) ? r : null;
+  if (/^(`|["'])/.test(r)) return r;
+  // ⚠️ 右边**不是字面量**（真现场 modelDownloadService.ts:187：
+  // `const url = getModelDownloadUrl(model); fetch(url, …)`）⇒ 旧版直接 null
+  // ⇒ 那一发「URL 不是字面量/模板」⇒ 失明。⇒ 顺着函数 return 往里追，
+  // 直到拿到模板/字面量为止（盲区⑨夹具退化那一站 ⇒ 恰好那一格红）。
+  return chaseUrlLiteral(code, r, ctx);
+}
+
+/**
+ * 裸标识符 URL 的**追链到字面量**那一站：赋值右边不是字面量时，顺着
+ * 「函数 return」往里追，直到拿到模板/字面量为止。
+ *
+ * ⚠️ 只追**写死的字面量**：追到的是运行时值（形参、成员读取）⇒ null
+ * ⇒ 调用方照旧「判不了」⇒ **不许猜**（与 resolveFaceExpr 同一口径）。
+ */
+function chaseUrlLiteral(code, expr, ctx = null, depth = 0) {
+  if (depth > 6) return null;
+  const t = (expr || '').trim().replace(/^await\s+/, '');
+  if (/^(`|["'])/.test(t)) return t;
+  const ident = /^([A-Za-z_$][A-Za-z0-9_$]*)$/.exec(t);
+  if (ident) {
+    const rhs = findAssignment(code, ident[1]);
+    if (rhs) return chaseUrlLiteral(code, rhs, ctx, depth + 1);
+    const def = jsParamDefault(code, ident[1]);
+    if (def) return chaseUrlLiteral(code, def, ctx, depth + 1);
+    if (ctx && ctx.codeMap) {
+      const target = moduleKey(ctx, importedFrom(ctx.fileRel, code, ident[1]));
+      if (target) return chaseUrlLiteral(moduleSource(ctx, target), ident[1], ctx, depth + 1);
+    }
+    return null;
+  }
+  const call = /^\s*(?:this\s*\.\s*)?([A-Za-z_$][A-Za-z0-9_$]*)\s*\(/.exec(t);
+  if (call) {
+    const body = jsFunctionBody(code, call[1]);
+    if (body) {
+      for (const rx of allReturnExprs(body)) {
+        const gotLocal = chaseUrlLiteral(body, rx, ctx, depth + 1);
+        if (gotLocal) return gotLocal;
+      }
+    }
+    if (ctx && ctx.codeMap) {
+      const target = moduleKey(ctx, importedFrom(ctx.fileRel, code, call[1]));
+      if (target) {
+        const b2 = jsFunctionBody(moduleSource(ctx, target), call[1]);
+        if (b2) {
+          for (const rx of allReturnExprs(b2)) {
+            const gotImport = chaseUrlLiteral(b2, rx, ctx, depth + 1);
+            if (gotImport) return gotImport;
+          }
+        }
+      }
+    }
+    return null;
+  }
+  return null;
+}
+
+/**
+ * 函数体里**所有**顶层 `return` 的表达式（括号配平；嵌套块／字符串里的 return 不算）。
+ *
+ * ⚠️ 为什么不只要第一个：真现场 prefrontalClient.ts 的 `getBaseUrl()` 是
+ * **early-return** 形状 —— `if (this.overrideBaseUrl) return this.overrideBaseUrl;`
+ * 打头，而那一支的值由**调用方**决定 ⇒ 只看第一个 return ⇒ 「每一支都追不到」
+ * ⇒ 假判不了；**每一支都追**＋按 `||`／`??` 的同一合并规则（有一支写死别的进程
+ * ⇒ 「别的面」；有已知支 ⇒ 已知支决定＋点名其余是运行时值）⇒ 面判得出
+ * （盲区⑩夹具退化那一站 ⇒ 恰好那一格红）。
+ */
+function allReturnExprs(body) {
+  const out = [];
+  let depth = 0;
+  let inStr = null;
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (inStr) {
+      if (ch === '\\') { i++; continue; }
+      if (ch === inStr) inStr = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') { inStr = ch; continue; }
+    if (ch === '{' || ch === '(' || ch === '[') { depth++; continue; }
+    if (ch === '}' || ch === ')' || ch === ']') { depth--; continue; }
+    if (depth === 0 && body.startsWith('return', i) &&
+        !/[A-Za-z0-9_$]/.test(body[i - 1] || ' ') &&
+        !/[A-Za-z0-9_$]/.test(body[i + 6] || ' ')) {
+      out.push(takeExpression(body, i + 6));
+    }
+  }
+  return out;
 }
 
 /**

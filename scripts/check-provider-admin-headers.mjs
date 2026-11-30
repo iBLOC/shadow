@@ -428,7 +428,7 @@ function brainFaceLiteral(desktopSrc) {
 function judgeCall(code, callText, entries, brain, ctx, isUnifiedClient) {
   const method = methodOf(callText);
   const urlText = firstArg(callText);
-  const lit = urlLiteralOf(code, urlText);
+  const lit = urlLiteralOf(code, urlText, ctx);
 
   // ① 先归面 —— 顺序就是牙（`/v1/* * auto` 会把别的进程也吞进分母）。
   if (lit === null) {
@@ -906,6 +906,21 @@ const SELF_TEST_CASES = [
     prelude: "import { useCrlfStore } from '../stores/crlfStore';\n",
     code: "const baseUrl = useCrlfStore.getState().connection.baseUrl;\n" +
       "await fetch(`${baseUrl}/models/providers`, { method: 'POST', headers: await adminHeaders() });",
+    want: 'green',
+  },
+  {
+    name: '⚠️ 盲区⑧（补三十三新钉）：base 的 return **整段裹在括号里**（真现场 documentsClient.ts:118／hippocampusClient.ts:117 的形状）⇒ 绿（那一站曾因 `balanced(e, 0, …)` 传参错位**从未生效** ⇒ 真现场四发恒「表达式形状认不出：(」；退它 ⇒ 恰好这一格红）',
+    code: "class ParenClient {\n  private getBaseUrl(): string {\n    return (\n      useTelencephalonStore.getState().connection.baseUrl || prefrontalUrl()\n    );\n  }\n  run() {\n    const url = `${this.getBaseUrl()}/models/providers`;\n    return fetch(url, { headers: await adminHeaders() });\n  }\n}",
+    want: 'green',
+  },
+  {
+    name: '⚠️ 盲区⑨（补三十三新钉）：URL 变量的右边是**函数调用**（真现场 modelDownloadService.ts:187 `const url = getModelDownloadUrl(model)`）⇒ 「别的面」（函数 return 里的模板写死外部 host；旧尺子：右边不是字面量 ⇒ 那一发「URL 不是字面量/模板」失明；退追链那一站 ⇒ 恰好这一格红）',
+    code: "const HF_MIRROR = 'https://huggingface.co';\nfunction modelUrl(repo: string): string {\n  return `${HF_MIRROR}/${repo}/resolve/main`;\n}\nconst url = modelUrl('x/y');\nawait fetch(url, { headers: { Authorization: `Bearer ${hfToken}` } });",
+    want: 'other',
+  },
+  {
+    name: '⚠️ 盲区⑩（补三十三新钉）：`getBaseUrl()` 是 **early-return** 形状（真现场 prefrontalClient.ts:330-335 —— 守卫支 `if (this.overrideBaseUrl) return …` 的值由调用方决定）⇒ 绿（每一支 return 都追、按分支同一规则合并；旧尺子只看第一个 return ⇒ 「每一支都追不到 host」假判不了；退成只看第一支 ⇒ 恰好这一格红）',
+    code: "class MRClient {\n  private overrideBaseUrl?: string;\n  constructor(baseUrl?: string) {\n    this.overrideBaseUrl = baseUrl;\n  }\n  private getBaseUrl(): string {\n    if (this.overrideBaseUrl) return this.overrideBaseUrl;\n    return useTelencephalonStore.getState().connection.baseUrl;\n  }\n  run() {\n    const url = `${this.getBaseUrl()}/models/providers`;\n    return fetch(url, { headers: await adminHeaders() });\n  }\n}",
     want: 'green',
   },
 ];
