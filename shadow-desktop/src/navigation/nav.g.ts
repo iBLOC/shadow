@@ -88,6 +88,7 @@ export const desktopNav: NavManifest = {
         { id: "prompt-settings", labelKey: "surface.promptSettings", route: "/prompt-settings", icon: MessageSquareQuote, alsoRoutes: [] },
         { id: "workflow-studio", labelKey: "surface.workflowStudio", route: "/workflow-studio", icon: GitBranch, alsoRoutes: [] },
         { id: "ontology", labelKey: "surface.ontology", route: "/ontology", icon: Puzzle, alsoRoutes: [] },
+        { id: "bookkeeping", labelKey: "surface.bookkeeping", route: "/bookkeeping", icon: ScrollText, alsoRoutes: [] },
       ],
     },
     {

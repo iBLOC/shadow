@@ -5,6 +5,7 @@ import { A2uiToolSurface, a2uiEvents, a2uiReport } from './A2uiToolSurface';
 import { artifactImageRefsOf, imageAttachmentsOf, videoAttachmentOf } from '../../lib/clientTools';
 import { VideoAttachment } from './VideoAttachment';
 import { ArtifactImageTile } from './ArtifactImageTile';
+import { BookkeepingCard } from './BookkeepingCard';
 import type { ToolField } from './ClientToolForm';
 import type { ToolUIPart } from './toolPartTypes';
 import type { ToolCallMessage } from '../../types';
@@ -162,18 +163,29 @@ export function ToolCallMessageCard({
           />
         </div>
       ) : null}
-      <ToolPartRouter
-        part={toToolUIPart(call, displayOutput)}
-        toolName={call.name}
-        input={call.args}
-        fields={fields}
-        title={call.description ?? call.name}
-        onApprove={onApprove ? () => onApprove() : undefined}
-        onDeny={onDeny ? () => onDeny() : undefined}
-        onSubmitInput={
-          onSubmitInput ? (_toolCallId, output) => onSubmitInput(output) : undefined
-        }
-      />
+      {call.name === 'bookkeeping_record' ? (
+        // ⚠️ 记账走**自己的卡**（待入账/已入账/失败三态 ＋ 缺格点名）——
+        // 通用审批卡只把 JSON 摊在 `<details>` 里，用户看不清「要记的是
+        // 哪一笔」；而这一格恰恰要在**确认前**看清。
+        <BookkeepingCard
+          call={call}
+          onApprove={onApprove ? () => onApprove() : undefined}
+          onDeny={onDeny ? () => onDeny() : undefined}
+        />
+      ) : (
+        <ToolPartRouter
+          part={toToolUIPart(call, displayOutput)}
+          toolName={call.name}
+          input={call.args}
+          fields={fields}
+          title={call.description ?? call.name}
+          onApprove={onApprove ? () => onApprove() : undefined}
+          onDeny={onDeny ? () => onDeny() : undefined}
+          onSubmitInput={
+            onSubmitInput ? (_toolCallId, output) => onSubmitInput(output) : undefined
+          }
+        />
+      )}
       {archiveError ? (
         <div
           className="px-2 text-xs text-muted-foreground"

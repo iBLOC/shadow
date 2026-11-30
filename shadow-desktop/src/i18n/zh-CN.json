@@ -44,6 +44,11 @@
     "unavailable": "视频放不出来",
     "noSource": "没有可播的来源"
   },
+  "artifactImage": {
+    "loading": "图片取回中…",
+    "unavailable": "图片取不回来",
+    "alt": "生成的图片"
+  },
   "brainFace": {
     "conflict": "端脑面没起来：{{addr}} 被别的进程占着。现在的对话不会走这个 App 的大脑 —— 关掉占用者后会自动接管。",
     "failed": "端脑面没起来：{{addr}} 绑定失败。现在的对话不会走这个 App 的大脑。"
@@ -180,13 +185,7 @@
       "me": "我"
     }
   },
-  "artifactImage": {
-    "loading": "图片取回中…",
-    "unavailable": "图片取不回来",
-    "alt": "生成的图片"
-  },
   "conversation": {
-    "historyNotSaved": "这一轮没存下来（本地存储写不下）—— 盘上还是上一次的样子，关掉重开就看不到它",
     "title": "对话",
     "newChat": "新对话",
     "noConversations": "暂无对话",
@@ -214,6 +213,7 @@
     "selectOrCreate": "选择或创建新对话",
     "noResponse": "未收到回复",
     "error": "错误: {{error}}",
+    "historyNotSaved": "这一轮没存下来（本地存储写不下）—— 盘上还是上一次的样子，关掉重开就看不到它",
     "pressEnter": "按 Enter 发送",
     "shiftEnterForNewLine": "Shift+Enter 换行",
     "stop": "停止",
@@ -1187,8 +1187,8 @@
     "empty": "目录为空（端脑未内嵌 neuron 或目录源未配置）。"
   },
   "clientTools": {
-    "notArchived": "没进资料库 —— 重开之后这张图取不回来",
     "imageGenerated": "已生成 {{count}} 张图片（{{size}}），已展示给用户。",
+    "notArchived": "没进资料库 —— 重开之后这张图取不回来",
     "videoGenerated": "视频已生成并展示给用户：{{url}}",
     "videoProcessing": "视频还在生成中（任务 {{taskId}}，模型 {{model}}）—— 过一会儿再让我取一次。",
     "toolNeedsInput": "工具「{{tool}}」需要你补充信息",
@@ -1419,8 +1419,6 @@
     "endpointSaved": "已保存（重启后仍然有效）"
   },
   "workflowStudio": {
-    "branchBinding": "分支绑定",
-    "branchCatchAll": "兜底（不绑定分支）",
     "namePlaceholder": "workflow-name",
     "schemaLoadFailed": "读不到节点目录（端脑没答）",
     "needSchema": "先连上端脑才画得了（节点目录还没读到手）",
@@ -1435,6 +1433,8 @@
     "cancelled": "这次跑被取消了",
     "droppedKinds": "存档里有端脑不认的节点（已丢弃）：{{kinds}}",
     "retiredKinds": "存档里有端脑已停用的节点（已丢弃 —— 端脑不再提供这一种，画出来也跑不了）：{{kinds}}",
+    "branchBinding": "分支绑定",
+    "branchCatchAll": "兜底（不绑定分支）",
     "policyTitle": "节点级参数（timeout_ms／retry）",
     "export": "导出 JSON",
     "import": "导入",
@@ -1686,6 +1686,7 @@
     "livestream": "直播",
     "customerService": "智能客服",
     "ontology": "本体",
+    "bookkeeping": "账目",
     "tasks": "任务",
     "group": "群组",
     "document": "文档",
@@ -1715,6 +1716,51 @@
     "setup": "初始设置",
     "prefrontalEmbedded": "嵌入式前额叶",
     "identity": "身份"
+  },
+  "bookkeeping": {
+    "title": "账目",
+    "subtitle": "发一张订单截图，确认后记进本体；这里按月份看支出与收入。",
+    "month": "月份",
+    "retry": "刷新",
+    "loading": "正在读账目…",
+    "loadError": "账目读不出来",
+    "expense": "支出",
+    "income": "收入",
+    "balance": "结余",
+    "count": "笔",
+    "summaryEmpty": "这个月还没有汇总。",
+    "empty": "这个月还没有账目",
+    "emptyHint": "在对话里发一张订单截图，或说一句「午饭 35 块」。",
+    "goChat": "去对话",
+    "direction": {
+      "expense": "支出",
+      "income": "收入"
+    },
+    "category": {
+      "food": "餐饮",
+      "transport": "交通",
+      "shopping": "购物",
+      "housing": "居住",
+      "entertainment": "娱乐",
+      "medical": "医疗",
+      "education": "教育",
+      "salary": "工资",
+      "red_packet": "红包",
+      "refund": "退款",
+      "other": "其他"
+    },
+    "card": {
+      "pending": "待入账",
+      "committed": "已入账",
+      "failed": "入账失败",
+      "missing": "还缺：",
+      "confirm": "确认入账",
+      "writing": "正在写入本体…",
+      "merchant": "商家",
+      "category": "分类",
+      "note": "备注",
+      "entryId": "账目 id"
+    }
   },
   "a2ui": {
     "missingRoot": "这个界面缺少根节点。",

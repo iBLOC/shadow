@@ -22,6 +22,8 @@ import { MCPPage } from './pages/MCPPage';
 import { SkillsPage } from './pages/SkillsPage';
 import { MemoryPage } from './pages/MemoryPage';
 import { OntologyPage } from './pages/OntologyPage';
+// 账目页 —— 本体派生的记账视图（发订单截图 → 确认入账 → 这里看）。
+import { BookkeepingPage } from './pages/BookkeepingPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { AgentsPage } from './pages/AgentsPage';
 import { IdentityPage } from './pages/IdentityPage';
@@ -162,6 +164,7 @@ function App() {
           <Route path="prompt-settings" element={<PromptSettingsPage />} />
           <Route path="memory" element={<MemoryPage />} />
           <Route path="ontology" element={<OntologyPage />} />
+          <Route path="bookkeeping" element={<BookkeepingPage />} />
           <Route path="logs" element={<LogsPage />} />
           <Route path="document/:taskId" element={<DocumentPage />} />
           <Route path="previews" element={<PreviewsPage />} />
