@@ -94,6 +94,28 @@ const ALLOWED_DIVERGENCES = [
       '⚠️ 写日历与读日历是**两个独立档位**（一个是副作用面，一个是外泄面）。',
   },
   {
+    tool: 'calendar_delete_event',
+    end: 'desktop',
+    status: 'accepted',
+    reason:
+      '✅ 手机独有的能力（删日历）—— 桌面端没有「这台手机的日历」可删。' +
+      '⚠️ 它与写日历同走 `calendar_write` 那一档授权（同一个副作用面）；' +
+      '`requiresApproval: true`（删一条日程找不回来，先问用户）。' +
+      '现场：2026-11-30 用户说「删除刚才的日程」⇒ ⇒ 手机端当时没有删除工具，' +
+      '模型只好撞到任务系统 ⇒ ⇒ 5022「there is no task to update」。',
+  },
+  {
+    tool: 'shadow_set_name',
+    end: 'desktop',
+    status: 'known-gap',
+    reason:
+      '⚠️ 已知缺口（2026-11-30）：影的名字（用户给的称呼）目前只有**移动端**能设 —— ' +
+      '移动端有设置页字段 + `shadow_set_name` 工具 + 本体图中心显示；' +
+      '桌面端还没有这套（设置页、持久层、提示词注入都缺）。' +
+      '⇒ 模型在电脑上叫不出这个工具，桌面端也不会用用户起的名字自称。' +
+      '待补：桌面端补同名工具 + 设置入口 + 系统提示词注入。',
+  },
+  {
     tool: 'contacts_search',
     end: 'desktop',
     status: 'accepted',

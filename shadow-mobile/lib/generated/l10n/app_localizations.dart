@@ -1903,6 +1903,18 @@ abstract class AppLocalizations {
   /// **'Restore default'**
   String get promptRestoreDefault;
 
+  /// No description provided for @shadowNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Your shadow\'s name'**
+  String get shadowNameLabel;
+
+  /// No description provided for @shadowNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Name your shadow (leave empty to show \"Shadow\")'**
+  String get shadowNameHint;
+
   /// No description provided for @providerBuiltin.
   ///
   /// In en, this message translates to:
@@ -5926,6 +5938,228 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Local models'**
   String get hubModelsLocal;
+
+  /// No description provided for @surfaceBookkeeping.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookkeeping'**
+  String get surfaceBookkeeping;
+
+  /// No description provided for @bookkeepingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookkeeping'**
+  String get bookkeepingTitle;
+
+  /// No description provided for @bookkeepingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send an order screenshot, confirm it, and it lands in the ontology; review expenses and income by month here.'**
+  String get bookkeepingSubtitle;
+
+  /// No description provided for @bookkeepingMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get bookkeepingMonth;
+
+  /// No description provided for @bookkeepingRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get bookkeepingRetry;
+
+  /// No description provided for @bookkeepingLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading entries…'**
+  String get bookkeepingLoading;
+
+  /// No description provided for @bookkeepingLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the ledger'**
+  String get bookkeepingLoadError;
+
+  /// No description provided for @bookkeepingExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense'**
+  String get bookkeepingExpense;
+
+  /// No description provided for @bookkeepingIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Income'**
+  String get bookkeepingIncome;
+
+  /// No description provided for @bookkeepingBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance'**
+  String get bookkeepingBalance;
+
+  /// No description provided for @bookkeepingCount.
+  ///
+  /// In en, this message translates to:
+  /// **'entries'**
+  String get bookkeepingCount;
+
+  /// No description provided for @bookkeepingSummaryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No totals for this month yet.'**
+  String get bookkeepingSummaryEmpty;
+
+  /// No description provided for @bookkeepingEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No entries this month'**
+  String get bookkeepingEmpty;
+
+  /// No description provided for @bookkeepingEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Send an order screenshot in chat, or say \"lunch was 35\".'**
+  String get bookkeepingEmptyHint;
+
+  /// No description provided for @bookkeepingGoChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Open chat'**
+  String get bookkeepingGoChat;
+
+  /// No description provided for @bookkeepingDirectionExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Expense'**
+  String get bookkeepingDirectionExpense;
+
+  /// No description provided for @bookkeepingDirectionIncome.
+  ///
+  /// In en, this message translates to:
+  /// **'Income'**
+  String get bookkeepingDirectionIncome;
+
+  /// No description provided for @bookkeepingCatFood.
+  ///
+  /// In en, this message translates to:
+  /// **'Food'**
+  String get bookkeepingCatFood;
+
+  /// No description provided for @bookkeepingCatTransport.
+  ///
+  /// In en, this message translates to:
+  /// **'Transport'**
+  String get bookkeepingCatTransport;
+
+  /// No description provided for @bookkeepingCatShopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Shopping'**
+  String get bookkeepingCatShopping;
+
+  /// No description provided for @bookkeepingCatHousing.
+  ///
+  /// In en, this message translates to:
+  /// **'Housing'**
+  String get bookkeepingCatHousing;
+
+  /// No description provided for @bookkeepingCatEntertainment.
+  ///
+  /// In en, this message translates to:
+  /// **'Entertainment'**
+  String get bookkeepingCatEntertainment;
+
+  /// No description provided for @bookkeepingCatMedical.
+  ///
+  /// In en, this message translates to:
+  /// **'Medical'**
+  String get bookkeepingCatMedical;
+
+  /// No description provided for @bookkeepingCatEducation.
+  ///
+  /// In en, this message translates to:
+  /// **'Education'**
+  String get bookkeepingCatEducation;
+
+  /// No description provided for @bookkeepingCatSalary.
+  ///
+  /// In en, this message translates to:
+  /// **'Salary'**
+  String get bookkeepingCatSalary;
+
+  /// No description provided for @bookkeepingCatRedPacket.
+  ///
+  /// In en, this message translates to:
+  /// **'Red packet'**
+  String get bookkeepingCatRedPacket;
+
+  /// No description provided for @bookkeepingCatRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund'**
+  String get bookkeepingCatRefund;
+
+  /// No description provided for @bookkeepingCatOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get bookkeepingCatOther;
+
+  /// No description provided for @bookkeepingCardPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending entry'**
+  String get bookkeepingCardPending;
+
+  /// No description provided for @bookkeepingCardCommitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded'**
+  String get bookkeepingCardCommitted;
+
+  /// No description provided for @bookkeepingCardFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording failed'**
+  String get bookkeepingCardFailed;
+
+  /// No description provided for @bookkeepingCardMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing: '**
+  String get bookkeepingCardMissing;
+
+  /// No description provided for @bookkeepingCardMerchant.
+  ///
+  /// In en, this message translates to:
+  /// **'Merchant'**
+  String get bookkeepingCardMerchant;
+
+  /// No description provided for @bookkeepingCardCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get bookkeepingCardCategory;
+
+  /// No description provided for @bookkeepingCardNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get bookkeepingCardNote;
+
+  /// No description provided for @bookkeepingCardEntryId.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry id'**
+  String get bookkeepingCardEntryId;
+
+  /// No description provided for @memoryTabLedger.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries'**
+  String get memoryTabLedger;
 }
 
 class _AppLocalizationsDelegate

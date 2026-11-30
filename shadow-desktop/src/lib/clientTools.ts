@@ -18,6 +18,11 @@ import { ensureI18n } from '../i18n/core';
 // ⇒ ⇒ 契约直接用上游的 `TOptions`（options **必填**）⇒ ⇒ 形状与上游一致。
 import type { TOptions } from 'i18next';
 import { telencephalonClient } from './telencephalonClient';
+import type {
+  BookkeepingEntry,
+  BookkeepingEntryDraft,
+  BookkeepingLedger,
+} from './telencephalonClient';
 import { safeInvokeOrThrow } from './tauriSafe';
 import {
   describeDisposition,
@@ -677,6 +682,145 @@ function videoToolResult(
     report: i18n.t('clientTools.videoProcessing', { taskId, model }),
     video: { task_id: taskId, status: 'processing', model },
   };
+}
+
+/**
+ * **记账**工具的固定词表 —— 与端脑 `src/bookkeeping/mod.rs` 的
+ * `DIRECTIONS` / `CATEGORIES` **逐字一致**（端脑是权威；这里只是给模型
+ * 的 JSON Schema 枚举，以及客户端拦截明显传错的参数）。
+ */
+const BOOKKEEPING_DIRECTIONS = ['expense', 'income'] as const;
+const BOOKKEEPING_CATEGORIES = [
+  'food',
+  'transport',
+  'shopping',
+  'housing',
+  'entertainment',
+  'medical',
+  'education',
+  'salary',
+  'red_packet',
+  'refund',
+  'other',
+] as const;
+
+function bookkeepingText(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed === '' ? undefined : trimmed;
+}
+
+/**
+ * 模型给的参数 → 端脑写路由的草稿。
+ *
+ * ⚠️ **拿不准就抛**（不许悄悄记一笔错的）：方向/金额/日期缺了或读不出
+ * ⇒ ⇒ 明确失败，模型会看到原因并去问用户。
+ * ⚠️ `clientEntryId` 是**幂等键**：同一次执行生成一次；端脑按它落同一个
+ * 本体主体（属性后写取代先写）。
+ */
+function bookkeepingDraftFromArgs(
+  args: Record<string, unknown>,
+): BookkeepingEntryDraft {
+  const direction = bookkeepingText(args.direction)?.toLowerCase() ?? '';
+  if (!(BOOKKEEPING_DIRECTIONS as readonly string[]).includes(direction)) {
+    throw new Error(
+      `bookkeeping_record: direction must be "expense" or "income" (got ${JSON.stringify(
+        args.direction,
+      )})`,
+    );
+  }
+
+  const rawAmount = typeof args.amount === 'number' ? args.amount : Number(args.amount);
+  if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
+    throw new Error(
+      `bookkeeping_record: amount must be a positive number (got ${JSON.stringify(
+        args.amount,
+      )})`,
+    );
+  }
+
+  const occurredAt =
+    bookkeepingText(args.occurred_at) ?? bookkeepingText(args.occurredAt);
+  if (!occurredAt) {
+    throw new Error(
+      'bookkeeping_record: occurred_at is required — ask the user when the screenshot has no date',
+    );
+  }
+
+  const currencyRaw = bookkeepingText(args.currency);
+  const currency = currencyRaw?.toUpperCase();
+  if (currency && (currency.length !== 3 || !/^[A-Z]{3}$/.test(currency))) {
+    throw new Error(
+      `bookkeeping_record: currency must be a 3-letter ISO 4217 code (got ${JSON.stringify(
+        currencyRaw,
+      )})`,
+    );
+  }
+
+  const categoryRaw = bookkeepingText(args.category)?.toLowerCase();
+  if (
+    categoryRaw &&
+    !(BOOKKEEPING_CATEGORIES as readonly string[]).includes(categoryRaw)
+  ) {
+    throw new Error(
+      `bookkeeping_record: category is not in the fixed vocabulary (got ${JSON.stringify(
+        categoryRaw,
+      )})`,
+    );
+  }
+
+  return {
+    clientEntryId: crypto.randomUUID(),
+    direction: direction as BookkeepingEntryDraft['direction'],
+    amount: rawAmount,
+    ...(currency ? { currency } : {}),
+    ...(bookkeepingText(args.merchant)
+      ? { merchant: bookkeepingText(args.merchant) }
+      : {}),
+    occurredAt,
+    ...(categoryRaw ? { category: categoryRaw } : {}),
+    ...(bookkeepingText(args.note) ? { note: bookkeepingText(args.note) } : {}),
+    // 人／地点 ⇒ 本体图里的**实体**（端脑把关系类型也一并登记）。
+    ...(bookkeepingText(args.person)
+      ? { person: bookkeepingText(args.person) }
+      : {}),
+    ...(bookkeepingText(args.place)
+      ? { place: bookkeepingText(args.place) }
+      : {}),
+  };
+}
+
+/** 入账成功的**回执**（模型看到的那一句 —— 卡片的完整形状留在本地）。 */
+function bookkeepingReceipt(entry: BookkeepingEntry): string {
+  const merchant = entry.merchant ? ` at ${entry.merchant}` : '';
+  return `recorded: ${entry.occurredAt} ${entry.direction} ${entry.currency} ${entry.amount.toFixed(
+    2,
+  )}${merchant} (${entry.category}) [${entry.id}]`;
+}
+
+/** 账目读面的**回执**（月汇总 ＋ 最多 50 条明细）。 */
+function bookkeepingLedgerReport(ledger: BookkeepingLedger): string {
+  const head =
+    ledger.summary
+      .map(
+        (row) =>
+          `${row.currency} expense ${row.expense.toFixed(2)} / income ${row.income.toFixed(
+            2,
+          )} (${row.count})`,
+      )
+      .join('; ') || 'no entries';
+  const shown = ledger.entries.slice(0, 50);
+  const lines = shown.map((entry) => {
+    const merchant = entry.merchant ? ` ${entry.merchant}` : '';
+    return `- ${entry.occurredAt} ${entry.direction} ${entry.currency} ${entry.amount.toFixed(
+      2,
+    )}${merchant} (${entry.category})`;
+  });
+  const more =
+    ledger.entries.length > shown.length
+      ? `\n… ${ledger.entries.length - shown.length} more`
+      : '';
+  return `${ledger.month}: ${head}\n${lines.join('\n')}${more}`;
 }
 
 /**
@@ -1373,5 +1517,114 @@ export const desktopClientTools = new ClientToolRegistry()
         days: args.days,
         units: args.units,
       }),
+  })
+  // ── 记账（与移动端逐字同形；端脑 `src/bookkeeping` 是权威）─────────
+  //
+  // ⚠️ **`requiresApproval: true` 是本能力的安全阀**：模型的抽取结果先落
+  // 成一张「待入账」卡，**用户点允许之后**才执行 ⇒ ⇒ 才把草稿交给端脑写进
+  // 本体。没有这一格 ⇒ ⇒ 模型看错一次金额就直接记错了。
+  .register({
+    name: 'bookkeeping_record',
+    description:
+      "Record one expense or income entry in the user's bookkeeping ledger. Use this after reading an order, receipt, payment or transfer screenshot, or when the user dictates a transaction. The app shows a pending-entry card and the entry is written ONLY after the user approves it: never say it is recorded before that. If the direction, amount or date is unreadable, ask the user instead of guessing.",
+    requiresApproval: true,
+    parameters: {
+      type: 'object',
+      properties: {
+        direction: {
+          type: 'string',
+          enum: ['expense', 'income'],
+          description:
+            'Money going out (expense) or coming in (income). Read it from the screenshot; never guess.',
+        },
+        amount: {
+          type: 'number',
+          description:
+            'Positive amount in the receipt currency, e.g. 35.50. Never guess: if unreadable, ask the user.',
+        },
+        currency: {
+          type: 'string',
+          description:
+            'ISO 4217 currency code, e.g. CNY or USD. Defaults to CNY when the screenshot shows ¥ or RMB.',
+        },
+        merchant: {
+          type: 'string',
+          description:
+            'Merchant, payee or payer name exactly as printed. Omit it when unreadable.',
+        },
+        occurred_at: {
+          type: 'string',
+          description:
+            'Date/time printed on the screenshot, ISO 8601 (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS). If the screenshot has no date, ask the user.',
+        },
+        category: {
+          type: 'string',
+          enum: [
+            'food',
+            'transport',
+            'shopping',
+            'housing',
+            'entertainment',
+            'medical',
+            'education',
+            'salary',
+            'red_packet',
+            'refund',
+            'other',
+          ],
+          description: 'Best-fit category. Use other when unsure.',
+        },
+        note: {
+          type: 'string',
+          description:
+            'Extra detail worth keeping (items, order id). Optional.',
+        },
+        person: {
+          type: 'string',
+          description:
+            'Person tied to this transaction (consignee, buyer, payer), exactly as printed, e.g. a name on the shipping slip. It becomes a person entity in the ontology graph. Omit when unreadable.',
+        },
+        place: {
+          type: 'string',
+          description:
+            'Place tied to this transaction (shipping address, pickup locker, store location), exactly as printed. It becomes a place entity in the ontology graph. Omit when unreadable.',
+        },
+      },
+      required: ['direction', 'amount', 'occurred_at'],
+    },
+    execute: async (args) => {
+      const entry = await telencephalonClient.createBookkeepingEntry(
+        bookkeepingDraftFromArgs(args),
+      );
+      return { report: bookkeepingReceipt(entry), entry };
+    },
+  })
+  .register({
+    name: 'bookkeeping_list',
+    description:
+      "List the user's bookkeeping entries and the monthly totals (expense and income per currency). Use this when the user asks how much they spent or earned in a month.",
+    parameters: {
+      type: 'object',
+      properties: {
+        month: {
+          type: 'string',
+          description: 'Month as YYYY-MM. Omit for the current month.',
+        },
+        direction: {
+          type: 'string',
+          enum: ['expense', 'income'],
+          description: 'Filter by direction. Omit for both.',
+        },
+      },
+    },
+    execute: async (args) => {
+      const month = bookkeepingText(args.month);
+      const direction = bookkeepingText(args.direction)?.toLowerCase();
+      const ledger = await telencephalonClient.listBookkeepingEntries({
+        ...(month ? { month } : {}),
+        ...(direction ? { direction } : {}),
+      });
+      return { report: bookkeepingLedgerReport(ledger), ledger };
+    },
   })
 ;

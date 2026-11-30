@@ -30,6 +30,7 @@ import '../utils/chat_quote.dart';
 import 'capability_policy_provider.dart';
 import 'a2ui_provider.dart';
 import 'telencephalon_provider.dart';
+import 'shadow_name_provider.dart';
 import '../services/encephalon/encephalon_mobile_provider.dart';
 import 'theme_provider.dart';
 import '../l10n/current_l10n.dart';
@@ -2277,8 +2278,19 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
         EncephalonMobileStatus.running,
     // 人设：提示词设置页存的那份（没设置就用默认人设）。
     // 用 read 而不是 watch —— 改人设不该重建 ChatNotifier（会把当前对话冲掉）。
-    systemPromptProvider: () =>
-        ref.read(customPromptProvider) ?? MainAgentPrompt.defaultSystemPrompt,
+    systemPromptProvider: () {
+      final base =
+          ref.read(customPromptProvider) ??
+          MainAgentPrompt.defaultSystemPrompt;
+      // ⚠️ **影的名字**（2026-11-30）—— 用户起过名 ⇒ 附在**最后**：
+      // 名字是「这个实例叫什么」的当下事实，不该被用户自己写的人设盖住
+      // （人设里不写名字时，这一句仍然生效）。
+      final name = ref.read(shadowNameProvider)?.trim();
+      if (name == null || name.isEmpty) return base;
+      return '$base\n\n## 你的名字\n'
+          '用户给你起的名字是「$name」。自我介绍、自称、被问到「你是谁」时都用这个名字，'
+          '不要自称「影」或「AI 助手」。';
+    },
     // 客户端工具 —— 端脑让**这台设备**干的活。
     //
     // A2UI 那个 service —— **注进去**（`ChatNotifier` 是 `StateNotifier`，
@@ -2350,6 +2362,20 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
           ref.read(telencephalonClientProvider).generateVideo(body),
       queryVideo: (taskId, model) =>
           ref.read(telencephalonClientProvider).queryVideo(taskId, model),
+      // 记账的**纯运输**那一半 —— 写门 admin / 读门 read ⇒ client 两把
+      // 钥匙都带；同样 `read` 不 `watch`（地址变了不该冲掉对话）。
+      createBookkeepingEntry: (draft) => ref
+          .read(telencephalonClientProvider)
+          .createBookkeepingEntry(draft),
+      listBookkeepingEntries: (query) => ref
+          .read(telencephalonClientProvider)
+          .listBookkeepingEntries(
+            month: query['month'] as String?,
+            direction: query['direction'] as String?,
+          ),
+      // **影的名字** —— 用户说了名字 ⇒ 落盘（AppConfigService）⇒ 提示词与
+      // 本体图中心立刻跟着变；`read` 不 `watch`（换名字不该冲掉对话）。
+      setShadowName: (name) => ref.read(shadowNameProvider.notifier).setName(name),
       // 天气工具的取数那一半 —— **直连公开数据源**（免 Key、免注册）
       // ⇒ ⇒ 不需要端脑路由、不需要地址、不需要 admin token
       // ⇒ ⇒ 也因此**不用 `read` 不 `watch` 的那套讲究**（它压根不看 provider）。

@@ -84,6 +84,17 @@ class FakeDeviceDataChannel extends DeviceDataChannel {
     lastLimit = limit;
     return events;
   }
+
+  /// 断言用：删了几次、删的是哪一条。
+  int calendarDeletes = 0;
+  String? lastDeletedId;
+
+  @override
+  Future<Map<String, Object?>> deleteCalendar({required String eventId}) async {
+    calendarDeletes++;
+    lastDeletedId = eventId;
+    return <String, Object?>{'id': eventId, 'title': '检查发货', 'removed': 1};
+  }
 }
 
 /// **假的无障碍层** —— 单测里不必真的连原生层。

@@ -442,6 +442,7 @@ class DeviceDataBridge(
         "hasPermission" -> Outcome.Ok(hasOsPermission(args))
         "readCalendar" -> readCalendar(args)
         "writeCalendar" -> writeCalendar(args)
+        "deleteCalendar" -> deleteCalendar(args)
         "readContacts" -> readContacts(args)
         "readSms" -> readSms(args)
         "readPhotos" -> readPhotos(args)
@@ -688,6 +689,58 @@ class DeviceDataBridge(
                 "allDay" to false,
             )
         )
+    }
+
+    /// **删日历 —— 只按 `eventId` 删那一条。**
+    ///
+    /// ⚠️ **不按标题猜**：用户说「删掉那个提醒」时，先让模型 `readCalendar`
+    /// 读到具体 id，再带着 id 来这里 —— 删错一条日程是**找不回来的**。
+    ///
+    /// ⚠️ `eventId` 来自 `readCalendar` 的 `id`（`Instances.EVENT_ID`）⇒ ⇒
+    /// 与写入的 `eventId` 同一个命名空间（都是 Events 的 `_ID`）。
+    private fun deleteCalendar(args: Map<*, *>?): Outcome {
+        val eventId = argString(args, "eventId")
+            ?: return Outcome.Err(ERROR_DEVICE_DATA, "缺少参数：eventId", null)
+
+        val denied = missingPermission(Capability.CALENDAR_WRITE)
+        if (denied != null) {
+            AppLog.w(TAG, "deleteCalendar 被拒：$denied")
+            return Outcome.Err(ERROR_PERMISSION_DENIED, denied, null)
+        }
+
+        val numericId = eventId.toLongOrNull()
+            ?: return Outcome.Err(ERROR_DEVICE_DATA, "eventId 不是数字：$eventId", null)
+
+        val resolver = context.contentResolver
+        val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, numericId)
+        // ⚠️ 先读回标题再删 —— 回执里要有**删掉的是什么**（对账用）；
+        //    读不到也照删（用户点了删就是要删），只是回执少一个名字。
+        val title = readEventTitle(resolver, numericId)
+        val removed = resolver.delete(uri, null, null)
+        if (removed <= 0) {
+            return Outcome.Err(ERROR_DEVICE_DATA, "没有这条事件：$eventId", null)
+        }
+        AppLog.i(TAG, "deleteCalendar：$eventId（$title）")
+        return Outcome.Ok(
+            mapOf(
+                "id" to eventId,
+                "title" to title,
+                "removed" to removed,
+            )
+        )
+    }
+
+    /// 读一条事件的标题（删之前留一份回执；读不到 ⇒ null）。
+    private fun readEventTitle(resolver: ContentResolver, eventId: Long): String? {
+        val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
+        resolver.query(uri, arrayOf(CalendarContract.Events.TITLE), null, null, null)
+            ?.use { c ->
+                if (c.moveToFirst()) {
+                    val idx = c.getColumnIndex(CalendarContract.Events.TITLE)
+                    if (idx >= 0 && !c.isNull(idx)) return c.getString(idx)
+                }
+            }
+        return null
     }
 
     /// 挑一个**可写**的日历。

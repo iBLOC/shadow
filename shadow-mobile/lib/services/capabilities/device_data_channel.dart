@@ -189,6 +189,17 @@ class DeviceDataChannel {
     return _asMap(raw);
   }
 
+  /// **删日历**（按事件 id 删那一条）。
+  ///
+  /// ⚠️ 只认 `eventId`（`readCalendar` 回的那一格）—— 「按标题猜要删哪条」
+  /// 不属于这一层：那是**选行**，必须先读一遍让模型挑，挑完才删。
+  Future<Map<String, Object?>> deleteCalendar({required String eventId}) async {
+    final raw = await _channel.invokeMethod<Object?>('deleteCalendar', {
+      'eventId': eventId,
+    });
+    return _asMap(raw);
+  }
+
   /// 读通讯录（可带一个模糊搜索词）。
   Future<List<Map<String, Object?>>> readContacts({
     String? query,

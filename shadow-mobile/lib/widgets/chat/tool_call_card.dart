@@ -9,6 +9,7 @@ import '../../services/client_tools/client_tool_registry.dart';
 import '../../agui/lobe_tool_result.dart';
 import '../responsive.dart';
 import 'artifact_image.dart';
+import 'bookkeeping_summary.dart';
 import 'media_preview.dart';
 import 'image_action_sheet.dart';
 
@@ -117,6 +118,10 @@ class ToolCallCard extends ConsumerWidget {
                   style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
                 ),
               ],
+            ] else if (call.name == 'bookkeeping_record') ...[
+              // ⚠️ 记账走**结构化摘要**（金额/商家/时间/分类/备注 ＋ 缺格点名）
+              // —— 通用那套 `key: value` 只会把协议名摊给用户。
+              BookkeepingSummary(call: call, l10n: l10n),
             ] else if (call.args.isNotEmpty) ...[
               const SizedBox(height: 6),
               ...call.args.entries
@@ -223,9 +228,15 @@ class ToolCallCard extends ConsumerWidget {
               Row(
                 children: [
                   FilledButton(
-                    onPressed: () => ref
-                        .read(chatProvider.notifier)
-                        .approveToolCall(call.id),
+                    // ⚠️ **缺必填 ⇒ 允许按钮按灰**（记账）—— 不许让用户批准
+                    // 一张注定失败的账；端脑那边还会再校验一次。
+                    onPressed:
+                        call.name == 'bookkeeping_record' &&
+                            bookkeepingMissingFields(call.args).isNotEmpty
+                        ? null
+                        : () => ref
+                              .read(chatProvider.notifier)
+                              .approveToolCall(call.id),
                     child: Text(l10n.toolCallAllow),
                   ),
                   const SizedBox(width: 8),
@@ -297,6 +308,18 @@ class ToolCallCard extends ConsumerWidget {
   }
 
   String _title(AppLocalizations l10n) {
+    // 记账是**产品动作**，不是命令名 —— 标题说「待入账 / 已入账 / 失败」，
+    // 不把 `bookkeeping_record` 这个协议名怼到用户脸上。
+    if (call.name == 'bookkeeping_record') {
+      switch (call.status) {
+        case ToolCallStatus.succeeded:
+          return l10n.bookkeepingCardCommitted;
+        case ToolCallStatus.failed:
+          return l10n.bookkeepingCardFailed;
+        default:
+          return l10n.bookkeepingCardPending;
+      }
+    }
     final capability = call.capability;
     if (capability == null) return call.name;
     return capabilityLabel(l10n, capability);
@@ -305,6 +328,9 @@ class ToolCallCard extends ConsumerWidget {
   /// 卡片说明 —— 能力工具说「模型想做什么」；
   /// 普通工具沿用注册表里那一句（那是**给模型**的说明）。
   String? _description(AppLocalizations l10n) {
+    // 记账的说明由结构化摘要承担（金额/商家/时间/分类）⇒ ⇒ 不再把
+    // 「给模型看的那句英文」摊给用户。
+    if (call.name == 'bookkeeping_record') return null;
     final capability = call.capability;
     if (capability != null) {
       // ⚠️ 带**工具名** ⇒ ⇒ 「手机操作」那一族六个工具能各说各的话

@@ -151,6 +151,22 @@ class CapabilityTools {
     return <String, dynamic>{'event': saved};
   }
 
+  /// **删日历事件**（按 `event_id`）。
+  ///
+  /// ⚠️ `event_id` 必须是真的（`calendar_read` 回的那一格）—— 缺了 ⇒ ⇒
+  /// **明确失败**，不许按标题猜（删错一条 = 用户的日程没了）。
+  Future<Object?> deleteCalendar(Map<String, dynamic> args) async {
+    final eventId = (args['event_id'] as String?)?.trim();
+    if (eventId == null || eventId.isEmpty) {
+      throw const FormatException(
+        'calendar_delete_event expects "event_id" (read the calendar first)',
+      );
+    }
+    await _ensureOsPermission(Capability.calendarWrite, channel);
+    final removed = await channel.deleteCalendar(eventId: eventId);
+    return <String, dynamic>{'deleted': removed};
+  }
+
   /// 读联系人（可带一个名字过滤词）。
   Future<Object?> readContacts(Map<String, dynamic> args) async {
     final query = (args['query'] as String?)?.trim();

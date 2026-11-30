@@ -991,6 +991,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get promptRestoreDefault => 'Restore default';
 
   @override
+  String get shadowNameLabel => 'Your shadow\'s name';
+
+  @override
+  String get shadowNameHint =>
+      'Name your shadow (leave empty to show \"Shadow\")';
+
+  @override
   String get providerBuiltin => 'Built-in';
 
   @override
@@ -3280,4 +3287,117 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get hubModelsLocal => 'Local models';
+
+  @override
+  String get surfaceBookkeeping => 'Bookkeeping';
+
+  @override
+  String get bookkeepingTitle => 'Bookkeeping';
+
+  @override
+  String get bookkeepingSubtitle =>
+      'Send an order screenshot, confirm it, and it lands in the ontology; review expenses and income by month here.';
+
+  @override
+  String get bookkeepingMonth => 'Month';
+
+  @override
+  String get bookkeepingRetry => 'Refresh';
+
+  @override
+  String get bookkeepingLoading => 'Reading entries…';
+
+  @override
+  String get bookkeepingLoadError => 'Could not read the ledger';
+
+  @override
+  String get bookkeepingExpense => 'Expense';
+
+  @override
+  String get bookkeepingIncome => 'Income';
+
+  @override
+  String get bookkeepingBalance => 'Balance';
+
+  @override
+  String get bookkeepingCount => 'entries';
+
+  @override
+  String get bookkeepingSummaryEmpty => 'No totals for this month yet.';
+
+  @override
+  String get bookkeepingEmpty => 'No entries this month';
+
+  @override
+  String get bookkeepingEmptyHint =>
+      'Send an order screenshot in chat, or say \"lunch was 35\".';
+
+  @override
+  String get bookkeepingGoChat => 'Open chat';
+
+  @override
+  String get bookkeepingDirectionExpense => 'Expense';
+
+  @override
+  String get bookkeepingDirectionIncome => 'Income';
+
+  @override
+  String get bookkeepingCatFood => 'Food';
+
+  @override
+  String get bookkeepingCatTransport => 'Transport';
+
+  @override
+  String get bookkeepingCatShopping => 'Shopping';
+
+  @override
+  String get bookkeepingCatHousing => 'Housing';
+
+  @override
+  String get bookkeepingCatEntertainment => 'Entertainment';
+
+  @override
+  String get bookkeepingCatMedical => 'Medical';
+
+  @override
+  String get bookkeepingCatEducation => 'Education';
+
+  @override
+  String get bookkeepingCatSalary => 'Salary';
+
+  @override
+  String get bookkeepingCatRedPacket => 'Red packet';
+
+  @override
+  String get bookkeepingCatRefund => 'Refund';
+
+  @override
+  String get bookkeepingCatOther => 'Other';
+
+  @override
+  String get bookkeepingCardPending => 'Pending entry';
+
+  @override
+  String get bookkeepingCardCommitted => 'Recorded';
+
+  @override
+  String get bookkeepingCardFailed => 'Recording failed';
+
+  @override
+  String get bookkeepingCardMissing => 'Missing: ';
+
+  @override
+  String get bookkeepingCardMerchant => 'Merchant';
+
+  @override
+  String get bookkeepingCardCategory => 'Category';
+
+  @override
+  String get bookkeepingCardNote => 'Note';
+
+  @override
+  String get bookkeepingCardEntryId => 'Entry id';
+
+  @override
+  String get memoryTabLedger => 'Entries';
 }

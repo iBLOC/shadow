@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../generated/l10n/app_localizations.dart';
 import '../providers/telencephalon_provider.dart';
+import '../providers/shadow_name_provider.dart';
 import '../services/telencephalon/telencephalon_client.dart';
 import '../theme/app_colors.dart';
+import '../widgets/brain/bookkeeping_panel.dart';
 import '../widgets/brain/memory_manage_panel.dart';
 import '../widgets/brain/memory_rows_panel.dart';
 import '../widgets/brain/ontology_facts_panel.dart';
@@ -17,7 +19,7 @@ import 'library_screen.dart';
 ///
 /// ⚠️ **三块不是三张路由，是一页三格** —— 切 tab 不换页（页面栈不涨）
 /// ⇒ ⇒ 旧 deep link（/library）仍然进得来（落到第一块）。
-enum MemoryCenterTab { manage, library, graph, experience }
+enum MemoryCenterTab { manage, library, graph, experience, ledger }
 
 /// **记忆中心**（2026-11-22）—— 「记忆」tab 的落地页。
 ///
@@ -147,42 +149,58 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Row(
-                  children: [
-                    // ⚠️ **「记忆管理」放在第一格**（2026-11-25）—— 四类记忆
-                    // （热／冷／图／文档）**收在一处** ⇒ ⇒ 用户不必在三个格子
-                    // 之间找「我那条记忆在哪」。
-                    _tabChip(
-                      l10n,
-                      MemoryCenterTab.manage,
-                      l10n.memoryManageTitle,
-                      Icons.dashboard_customize_outlined,
-                    ),
-                    const SizedBox(width: 8),
-                    _tabChip(
-                      l10n,
-                      MemoryCenterTab.library,
-                      l10n.memoryTabLibrary,
-                      Icons.description_outlined,
-                    ),
-                    const SizedBox(width: 8),
-                    _tabChip(
-                      l10n,
-                      MemoryCenterTab.experience,
-                      l10n.memoryTabExperience,
-                      Icons.history_toggle_off,
-                    ),
-                    const SizedBox(width: 8),
-                    // ⚠️ **本体记忆**放在**第三格**（2026-11-23）——「记忆管理」
-                    // 与「本体」**并进这一格** ⇒ ⇒ 底 tab「记忆」这一面
-                    // 就是记忆的**唯一**入口 ⇒ ⇒ 「能力」那一侧不再有第二处。
-                    _tabChip(
-                      l10n,
-                      MemoryCenterTab.graph,
-                      l10n.memoryTabOntology,
-                      Icons.hub_outlined,
-                    ),
-                  ],
+                // ⚠️ **五格了**（2026-11-29 加「账目」）—— 窄屏放不下
+                // ⇒ ⇒ 这一行改成**横向滚动**（不是换行：chips 换行会把
+                // 上面那块内容压得很矮）。
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      // ⚠️ **「记忆管理」放在第一格**（2026-11-25）—— 四类记忆
+                      // （热／冷／图／文档）**收在一处** ⇒ ⇒ 用户不必在三个格子
+                      // 之间找「我那条记忆在哪」。
+                      _tabChip(
+                        l10n,
+                        MemoryCenterTab.manage,
+                        l10n.memoryManageTitle,
+                        Icons.dashboard_customize_outlined,
+                      ),
+                      const SizedBox(width: 8),
+                      _tabChip(
+                        l10n,
+                        MemoryCenterTab.library,
+                        l10n.memoryTabLibrary,
+                        Icons.description_outlined,
+                      ),
+                      const SizedBox(width: 8),
+                      _tabChip(
+                        l10n,
+                        MemoryCenterTab.experience,
+                        l10n.memoryTabExperience,
+                        Icons.history_toggle_off,
+                      ),
+                      const SizedBox(width: 8),
+                      // ⚠️ **本体记忆**放在**第三格**（2026-11-23）——「记忆管理」
+                      // 与「本体」**并进这一格** ⇒ ⇒ 底 tab「记忆」这一面
+                      // 就是记忆的**唯一**入口 ⇒ ⇒ 「能力」那一侧不再有第二处。
+                      _tabChip(
+                        l10n,
+                        MemoryCenterTab.graph,
+                        l10n.memoryTabOntology,
+                        Icons.hub_outlined,
+                      ),
+                      const SizedBox(width: 8),
+                      // ⚠️ **账目**（2026-11-29）—— 记账数据以**本体**为唯一
+                      // 真相源 ⇒ ⇒ 与「本体」同一族 ⇒ ⇒ 住在「记忆」这一面；
+                      // 深链 `/bookkeeping` 是同一份 `BookkeepingPanel`。
+                      _tabChip(
+                        l10n,
+                        MemoryCenterTab.ledger,
+                        l10n.memoryTabLedger,
+                        Icons.receipt_long,
+                      ),
+                    ],
+                  ),
                 ),
               ),
               Expanded(child: _body(l10n)),
@@ -251,6 +269,9 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
         return _graphTab(l10n);
       case MemoryCenterTab.experience:
         return _experienceTab(l10n);
+      case MemoryCenterTab.ledger:
+        // 账目以本体为唯一真相源 ⇒ ⇒ 这一格是**派生读面**（不建第二份存储）。
+        return const BookkeepingPanel();
     }
   }
 
@@ -360,8 +381,18 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
                   ],
                 ),
                 const SizedBox(height: 4),
+                // ⚠️ **中心显示名字，不显示节点 id**（2026-11-30）——
+                // 中心是「影自己」时显示用户起的名字（没起名显示「影」）；
+                // 用户点开别的节点看邻域时，显示那一枚**给人看的名字**。
+                // 节点 id（`ontology:entity:user:xxx`）是命名空间，用户不需要
+                // 知道它，更不该把设备名当成影的名字展示。
                 Text(
-                  center?.nodeId ?? l10n.memoryGraphNoCenter,
+                  graphCenterDisplayName(
+                    center,
+                    shadowName: ref.watch(shadowNameProvider),
+                    isSelfSource: view.centerSource == 'shadow_self',
+                    fallback: l10n.memoryGraphNoCenter,
+                  ),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
@@ -372,6 +403,7 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
                 if (view.nodes.isNotEmpty)
                   OntologyGraphView(
                     graph: view,
+                    shadowName: ref.watch(shadowNameProvider),
                     onNodeTap: (node) {
                       setState(() => _centerOverride = node.nodeId);
                       _loadGraph();
@@ -401,7 +433,17 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
                           : Icons.circle_outlined,
                       size: 18,
                     ),
-                    title: Text(node.shortName),
+                    // ⚠️ 自我节点与图中心**不显示节点 id**（设备名/命名空间
+                    // 是实现细节）⇒ ⇒ 显示名字（没起名显示「影」）。
+                    title: Text(
+                      graphNodeDisplayName(
+                        node,
+                        shadowName: ref.watch(shadowNameProvider),
+                        isSelf:
+                            node.nodeId == center?.nodeId ||
+                            node.nodeId.startsWith('ontology:entity:user:'),
+                      ),
+                    ),
                     subtitle: Text(node.nodeId),
                     onTap: node.nodeId == center?.nodeId
                         ? null

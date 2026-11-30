@@ -58,6 +58,13 @@ class AppConfigService {
   // 介质（静态图 / 会动的视频），不能塞进同一个字段。
   String? _chatBackgroundVideoPath;
 
+  // **用户给影起的名字**（未命名 ⇒ null）。
+  //
+  // ⚠️ 这是「用户的东西」，不是模型自说自话的名字：模型在自我介绍时
+  // **邀请**用户起名，用户给了才落这一格；落盘之后自我介绍与本体图中心
+  // 都显示这个名字（否则显示「影」）。
+  String? _shadowName;
+
   // 「`default` 桶 → 账号人格桶」的一次性迁移标记。
   //
   // 存的是**搬给谁**（那个人格），但语义是**这台设备已经搬过一次** ——
@@ -170,6 +177,9 @@ class AppConfigService {
   /// 聊天页背景**视频**（落盘路径）— null 表示没有视频背景。
   String? get chatBackgroundVideoPath => _chatBackgroundVideoPath;
 
+  /// **用户给影起的名字** — null 表示还没起名（界面显示「影」）。
+  String? get shadowName => _shadowName;
+
   /// 初始化配置服务
   ///
   /// Always (re)reads the config file. The settings screen hydrates through
@@ -216,6 +226,9 @@ class AppConfigService {
           'chatBackgroundPath': _chatBackgroundPath,
         if (_chatBackgroundVideoPath != null)
           'chatBackgroundVideoPath': _chatBackgroundVideoPath,
+        // ⚠️ 空名字不写（配置文件里不留空壳；用户清空名字 ＝ 回到「影」）。
+        if (_shadowName != null && _shadowName!.isNotEmpty)
+          'shadowName': _shadowName,
         if (_tenantMigrationTarget != null)
           'tenantMigrationTarget': _tenantMigrationTarget,
         // ⚠️ **只写非默认** —— 默认引擎是 **brain**（跟随能力页的默认模型）
@@ -373,6 +386,7 @@ class AppConfigService {
     _surfaceOverrideValue = config['surfaceOverride'] as int?;
     _chatBackgroundPath = config['chatBackgroundPath'] as String?;
     _chatBackgroundVideoPath = config['chatBackgroundVideoPath'] as String?;
+    _shadowName = config['shadowName'] as String?;
     _ttsEngineType = config['ttsEngineType'] as String?;
     _ttsExternalUrl = config['ttsExternalUrl'] as String?;
     _tenantMigrationTarget = config['tenantMigrationTarget'] as String?;
@@ -392,6 +406,7 @@ class AppConfigService {
     _surfaceOverrideValue = null;
     _chatBackgroundPath = null;
     _chatBackgroundVideoPath = null;
+    _shadowName = null;
     _tenantMigrationTarget = null;
     _ttsEngineType = null;
     _ttsExternalUrl = null;
@@ -504,6 +519,22 @@ class AppConfigService {
   /// 设置聊天背景**视频**路径。传 null / 空串 = 去掉视频背景。
   Future<void> setChatBackgroundVideoPath(String? value) async {
     _chatBackgroundVideoPath = (value == null || value.isEmpty) ? null : value;
+    await _saveConfig();
+  }
+
+  /// **给影起名**（落盘）。传 null / 空串 = 回到「影」（不提名字）。
+  ///
+  /// ⚠️ 长度有上限（30 字）—— 名字是**称呼**，不是一段简介；超长的名字
+  /// 在图上放不下、在自我介绍里也念不完。
+  Future<void> setShadowName(String? value) async {
+    final trimmed = value?.trim();
+    // ⚠️ 按**码点**截（不按 UTF-16 码元）—— 截在半对代理上会得到坏字符。
+    final limited = trimmed == null || trimmed.isEmpty
+        ? null
+        : (trimmed.runes.length > 30
+              ? String.fromCharCodes(trimmed.runes.take(30))
+              : trimmed);
+    _shadowName = limited;
     await _saveConfig();
   }
 

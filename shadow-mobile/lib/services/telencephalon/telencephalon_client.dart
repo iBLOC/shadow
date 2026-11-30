@@ -1050,6 +1050,35 @@ class TelencephalonClient {
     }
   }
 
+  /// **入账**（`POST /shadow/v1/bookkeeping/entries`，写门 admin）。
+  ///
+  /// ⚠️ 只有用户在本机点了「允许」才会走到这里（客户端工具
+  /// `bookkeeping_record` 声明了 `requiresApproval`）—— 这一层只把校验过的
+  /// 草稿交给端脑写进**本体**（`bookkeeping:<uuid>` 主体 ＋ 七格固定属性）。
+  Future<Map<String, dynamic>> createBookkeepingEntry(
+    Map<String, dynamic> draft,
+  ) {
+    return _adminPost('/shadow/v1/bookkeeping/entries', draft);
+  }
+
+  /// **账目读面**（`GET /shadow/v1/bookkeeping/entries`，读门）。
+  ///
+  /// 端脑从本体三元组**派生**（不建第二份存储）：按月过滤、按币种分组。
+  Future<Map<String, dynamic>> listBookkeepingEntries({
+    String? month,
+    String? direction,
+  }) {
+    final query = <String, String>{};
+    if (month != null && month.isNotEmpty) query['month'] = month;
+    if (direction != null && direction.isNotEmpty) query['direction'] = direction;
+    // ⚠️ 查询串写在字面量里（`?` 紧挨着路径，与 graph 面同一写法）：
+    // 端点地图的尺子把「? 之后」整段剥掉；写成 `$qs` 会被认成路径参数
+    // ⇒ ⇒ 表里的行「客户端有调用点、但表里没登记」当场红。
+    return _adminGet(
+      '/shadow/v1/bookkeeping/entries?${Uri(queryParameters: query).query}',
+    );
+  }
+
   /// PATCH —— 端脑**改单个叶区**用的动词。
   ///
   /// ⚠️ **门型**：`/api/telencephalon/agents/*` 在门型表里是 `auto`

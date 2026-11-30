@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:graphview/GraphView.dart';
 
 import '../../services/telencephalon/telencephalon_client.dart';
+import '../../providers/shadow_name_provider.dart';
 
 /// 「本体记忆」的图 —— 力导向布局（2026-11-23 落地，2026-11-26 重写渲染层）。
 ///
@@ -35,7 +36,19 @@ class OntologyGraphView extends StatefulWidget {
   final MemoryGraphView graph;
   final void Function(MemoryGraphNode node)? onNodeTap;
 
-  const OntologyGraphView({super.key, required this.graph, this.onNodeTap});
+  /// **用户给影起的名字**（null ＝ 没起名）。
+  ///
+  /// ⚠️ **中心节点不显示节点 id / 设备名**（2026-11-30 用户逐字：「中心节点
+  /// 应该是自己用一个图标代替」「你用 MIX4 不需要标识当然是哪个设备」）——
+  /// 中心那个点就是**影自己**：一个图标 ＋ 名字（没起名就显示「影」）。
+  final String? shadowName;
+
+  const OntologyGraphView({
+    super.key,
+    required this.graph,
+    this.onNodeTap,
+    this.shadowName,
+  });
 
   /// 画布的高 —— 节点只落在这一块里。
   static const double height = 320;
@@ -170,10 +183,22 @@ class _OntologyGraphViewState extends State<OntologyGraphView> {
     return _NodeKind.other;
   }
 
+  /// 这个节点是**影自己**吗？
+  ///
+  /// 两种形状都算（读者只关心一件事：**别把设备名/节点 id 当成名字显示**）：
+  ///  - 图中心（`resolve_center` 选的「影自己」那一枚）；
+  ///  - 本体里的自我实体（`ontology:entity:user:*`）。
+  bool _isSelf(MemoryGraphNode node) {
+    final centerId = widget.graph.center?.nodeId;
+    if (centerId != null && node.nodeId == centerId) return true;
+    return node.nodeId.startsWith('ontology:entity:user:');
+  }
+
   Widget _nodeWidget(Node node) {
     final id = node.key?.value as String?;
     final data = id == null ? null : _byId[id];
     if (data == null) return const SizedBox.shrink();
+    if (_isSelf(data)) return _selfWidget();
     final kind = _kindOf(data);
     final theme = Theme.of(context);
     final label = (data.properties['name'] as String?) ?? data.shortName;
@@ -204,6 +229,40 @@ class _OntologyGraphViewState extends State<OntologyGraphView> {
           ),
         ],
       ),
+    );
+  }
+
+  /// **影自己**那个节点 —— 一个图标 ＋ 名字（没起名显示「影」）。
+  ///
+  /// ⚠️ 不显示节点 id、不显示设备名：那是**实现细节**（用户不需要知道
+  /// 「这台设备叫 MIX4」），而「影是谁」是用户起的名字。
+  Widget _selfWidget() {
+    final theme = Theme.of(context);
+    final name = shadowDisplayName(widget.shadowName);
+    final color = theme.colorScheme.primary;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: color.withValues(alpha: 0.16),
+            border: Border.all(color: color, width: 1.5),
+          ),
+          child: Icon(Icons.person, size: 26, color: color),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 

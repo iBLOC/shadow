@@ -14,6 +14,7 @@ import '../screens/skills_screen.dart';
 import '../screens/providers_screen.dart';
 import '../screens/conversation_screen.dart';
 import '../screens/ontology_screen.dart';
+import '../screens/bookkeeping_screen.dart';
 import '../screens/agents_screen.dart';
 import '../screens/manage/management_hub_screen.dart';
 import '../screens/prompt_settings_screen.dart';
@@ -73,6 +74,8 @@ class AppRoutes {
 
   /// 「新建本体」—— 模板包（骨架 ＋ 表映射 ＋ 口径）⇒ ⇒ 形状与桌面端同构。
   static const String ontology = '/ontology';
+  /// 账目 —— 本体派生的记账视图（与「记忆」tab 里的那一格同一份实现）。
+  static const String bookkeeping = '/bookkeeping';
   static const String settings = '/settings';
   static const String settingsPrompt = '/settings/prompt';
   static const String voice = '/voice';
@@ -331,6 +334,13 @@ final GoRouter appRouter = GoRouter(
       name: 'ontology',
       pageBuilder: (context, state) =>
           _fadePage(state, _wrapInShell(state, const OntologyScreen())),
+    ),
+    // 账目（记账）—— 深链入口；日常从「记忆」tab 的「账目」格进。
+    GoRoute(
+      path: AppRoutes.bookkeeping,
+      name: 'bookkeeping',
+      pageBuilder: (context, state) =>
+          _fadePage(state, _wrapInShell(state, const BookkeepingScreen())),
     ),
     GoRoute(
       path: AppRoutes.settings,

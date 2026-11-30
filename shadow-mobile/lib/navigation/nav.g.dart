@@ -114,6 +114,8 @@ String navLabel(AppLocalizations l10n, String labelKey) {
       return l10n.surfaceA2ui;
     case 'surface.agents':
       return l10n.surfaceAgents;
+    case 'surface.bookkeeping':
+      return l10n.surfaceBookkeeping;
     case 'surface.chat':
       return l10n.surfaceChat;
     case 'surface.computerUse':

@@ -1214,6 +1214,53 @@ export interface VideoTaskResponse {
   ratio?: string;
 }
 
+/** **记账**：入账草稿（客户端工具 → 端脑写路由）。 */
+export interface BookkeepingEntryDraft {
+  /** 幂等键（客户端生成 UUID）—— 重试落在同一个本体主体上。 */
+  clientEntryId: string;
+  direction: 'expense' | 'income';
+  amount: number;
+  currency?: string;
+  merchant?: string;
+  /** ISO 8601：`YYYY-MM-DD` 或 `YYYY-MM-DDTHH:MM[:SS]`。 */
+  occurredAt: string;
+  category?: string;
+  note?: string;
+  /** 关联人（收货人 / 下单人）—— 落成本体里的**人实体**。 */
+  person?: string;
+  /** 地点（收货地址 / 门店）—— 落成本体里的**地点实体**。 */
+  place?: string;
+}
+
+/** 一条**已入账**的账目（本体主体 `bookkeeping:<uuid>`）。 */
+export interface BookkeepingEntry {
+  id: string;
+  direction: string;
+  amount: number;
+  currency: string;
+  merchant?: string;
+  occurredAt: string;
+  category: string;
+  note?: string;
+}
+
+/** 按币种分组的月度汇总（**不跨币种求和**）。 */
+export interface BookkeepingSummaryRow {
+  currency: string;
+  expense: number;
+  income: number;
+  count: number;
+}
+
+/** 账目读面（从本体派生）。 */
+export interface BookkeepingLedger {
+  month: string;
+  /** 有账目的月份（降序）—— 切月用。 */
+  months: string[];
+  entries: BookkeepingEntry[];
+  summary: BookkeepingSummaryRow[];
+}
+
 /**
  * 配置中心的一条配置（`GET /api/telencephalon/config/{section}` 的 `entries[]`）。
  *
@@ -2192,6 +2239,40 @@ export class TelencephalonClient {
   async queryVideo(taskId: string, model: string): Promise<VideoTaskResponse> {
     return this.request<VideoTaskResponse>(
       `/api/telencephalon/videos/generations/${encodeURIComponent(taskId)}?model=${encodeURIComponent(model)}`,
+    );
+  }
+
+  /**
+   * **入账**（`POST /shadow/v1/bookkeeping/entries`，**写门**）。
+   *
+   * ⚠️ 只有用户在本机点了「允许」才会走到这里（客户端工具
+   * `bookkeeping_record` 声明了 `requiresApproval`）—— 这一层不替用户
+   * 做决定，只把校验过的草稿交给端脑写进**本体**。
+   */
+  async createBookkeepingEntry(
+    draft: BookkeepingEntryDraft,
+  ): Promise<BookkeepingEntry> {
+    return this.request<BookkeepingEntry>('/shadow/v1/bookkeeping/entries', {
+      method: 'POST',
+      body: JSON.stringify(draft),
+    });
+  }
+
+  /**
+   * **账目读面**（`GET /shadow/v1/bookkeeping/entries`，读门）。
+   *
+   * 端脑从本体三元组**派生**（不建第二份存储）：按月过滤、按币种分组。
+   * `month` 缺省 ⇒ 当前月；`direction` 缺省 ⇒ 收支都要。
+   */
+  async listBookkeepingEntries(
+    query: { month?: string; direction?: string } = {},
+  ): Promise<BookkeepingLedger> {
+    const qs = new URLSearchParams();
+    if (query.month) qs.set('month', query.month);
+    if (query.direction) qs.set('direction', query.direction);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request<BookkeepingLedger>(
+      `/shadow/v1/bookkeeping/entries${suffix}`,
     );
   }
 

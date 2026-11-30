@@ -967,6 +967,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get promptRestoreDefault => '恢复默认';
 
   @override
+  String get shadowNameLabel => '影的名字';
+
+  @override
+  String get shadowNameHint => '给影起个名字（留空则显示「影」）';
+
+  @override
   String get providerBuiltin => '内置';
 
   @override
@@ -3157,4 +3163,115 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get hubModelsLocal => '本地模型';
+
+  @override
+  String get surfaceBookkeeping => '账目';
+
+  @override
+  String get bookkeepingTitle => '账目';
+
+  @override
+  String get bookkeepingSubtitle => '发一张订单截图，确认后记进本体；这里按月份看支出与收入。';
+
+  @override
+  String get bookkeepingMonth => '月份';
+
+  @override
+  String get bookkeepingRetry => '刷新';
+
+  @override
+  String get bookkeepingLoading => '正在读账目…';
+
+  @override
+  String get bookkeepingLoadError => '账目读不出来';
+
+  @override
+  String get bookkeepingExpense => '支出';
+
+  @override
+  String get bookkeepingIncome => '收入';
+
+  @override
+  String get bookkeepingBalance => '结余';
+
+  @override
+  String get bookkeepingCount => '笔';
+
+  @override
+  String get bookkeepingSummaryEmpty => '这个月还没有汇总。';
+
+  @override
+  String get bookkeepingEmpty => '这个月还没有账目';
+
+  @override
+  String get bookkeepingEmptyHint => '在对话里发一张订单截图，或说一句「午饭 35 块」。';
+
+  @override
+  String get bookkeepingGoChat => '去对话';
+
+  @override
+  String get bookkeepingDirectionExpense => '支出';
+
+  @override
+  String get bookkeepingDirectionIncome => '收入';
+
+  @override
+  String get bookkeepingCatFood => '餐饮';
+
+  @override
+  String get bookkeepingCatTransport => '交通';
+
+  @override
+  String get bookkeepingCatShopping => '购物';
+
+  @override
+  String get bookkeepingCatHousing => '居住';
+
+  @override
+  String get bookkeepingCatEntertainment => '娱乐';
+
+  @override
+  String get bookkeepingCatMedical => '医疗';
+
+  @override
+  String get bookkeepingCatEducation => '教育';
+
+  @override
+  String get bookkeepingCatSalary => '工资';
+
+  @override
+  String get bookkeepingCatRedPacket => '红包';
+
+  @override
+  String get bookkeepingCatRefund => '退款';
+
+  @override
+  String get bookkeepingCatOther => '其他';
+
+  @override
+  String get bookkeepingCardPending => '待入账';
+
+  @override
+  String get bookkeepingCardCommitted => '已入账';
+
+  @override
+  String get bookkeepingCardFailed => '入账失败';
+
+  @override
+  String get bookkeepingCardMissing => '还缺：';
+
+  @override
+  String get bookkeepingCardMerchant => '商家';
+
+  @override
+  String get bookkeepingCardCategory => '分类';
+
+  @override
+  String get bookkeepingCardNote => '备注';
+
+  @override
+  String get bookkeepingCardEntryId => '账目 id';
+
+  @override
+  String get memoryTabLedger => '账目';
 }

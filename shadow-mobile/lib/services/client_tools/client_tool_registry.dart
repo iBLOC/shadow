@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' show Random;
 import 'dart:typed_data' show Uint8List;
 import 'dart:ui' show Color;
 // ⚠️ `TargetPlatform` 在 **package:flutter/foundation.dart** 里
@@ -727,6 +728,23 @@ ClientToolRegistry buildMobileClientTools({
   // ⚠️ **可空**：没接 ⇒ ⇒ 带参考图的调用**明确失败**（不许悄悄按文生图跑
   // ⇒ ⇒ 那会让用户以为「按这张图生成的」，其实生成的是另一张图）。
   ReferenceImageResolver? resolveReferenceImage,
+  // ⚠️ **记账的运输那一半**（2026-11-29）—— **可空**（理由同上面那几条：
+  // 既有测试构造注册表的地方不必全改）⇒ 不传 ⇒ 工具**响亮失败**
+  // （「没接线」绝不长得像「已入账」）。
+  //
+  // 注入的是**纯运输**：`TelencephalonClient.createBookkeepingEntry` /
+  // `listBookkeepingEntries`；校验、幂等键与 report 都在下面的工具里
+  // （与桌面端同构）。
+  Future<Map<String, dynamic>> Function(Map<String, dynamic> draft)?
+  createBookkeepingEntry,
+  Future<Map<String, dynamic>> Function(Map<String, dynamic> query)?
+  listBookkeepingEntries,
+  // ⚠️ **影的名字**（2026-11-30）—— **可空**：不接 ⇒ 工具**响亮失败**。
+  //
+  // 用户说「你叫小影」时模型调这个工具 ⇒ ⇒ 名字落 AppConfigService
+  // （关掉 App 还在）⇒ ⇒ 自我介绍、本体图中心都用它。
+  // ⚠️ **模型不许自己起名**：名字只能来自用户的这句话（或设置页）。
+  Future<void> Function(String? name)? setShadowName,
 }) {
   final l10n = l10nProvider ?? currentL10n;
   // ⚠️ **一个视频任务的工具结果** —— **成功 / 还在跑** 两种形状。
@@ -1014,6 +1032,35 @@ ClientToolRegistry buildMobileClientTools({
         'required': ['title', 'start'],
       },
       execute: (args) => capabilityTools.writeCalendar(args),
+    ),
+    ClientTool(
+      name: 'calendar_delete_event',
+      description:
+          'Delete one event from the calendar on this phone by its event id. Use when the user asks to cancel/delete a reminder, meeting or any schedule on the phone calendar. If you do not know the id, call calendar_read first and pick the matching event. This is NOT the task system: schedules and calendar events live on the phone calendar, tasks live in the brain.',
+      capability: Capability.calendarWrite,
+      // ⚠️ **删一条日程是找不回来的** ⇒ ⇒ 与「记住 / 遗忘」同一档：先问用户。
+      requiresApproval: true,
+      parameters: <String, dynamic>{
+        'type': 'object',
+        'properties': <String, dynamic>{
+          'required_permissions': <String, dynamic>{
+            'type': 'array',
+            'items': <String, dynamic>{
+              'type': 'string',
+              'enum': ['calendar_write'],
+            },
+            'description':
+                'Declare which device permission this call needs on this phone. It must be exactly ["calendar_write"] for this tool. The app checks the declaration against the real requirement and refuses the call if they do not match.',
+          },
+          'event_id': <String, dynamic>{
+            'type': 'string',
+            'description':
+                'The event id from calendar_read. Required: never guess it.',
+          },
+        },
+        'required': ['event_id'],
+      },
+      execute: (args) => capabilityTools.deleteCalendar(args),
     ),
     ClientTool(
       name: 'contacts_search',
@@ -1697,6 +1744,163 @@ ClientToolRegistry buildMobileClientTools({
             units: args['units'],
           ),
     ),
+    // ── 记账（与桌面端逐字同形；端脑 `src/bookkeeping` 是权威）─────────
+    //
+    // ⚠️ **`requiresApproval: true` 是本能力的安全阀**：模型的抽取结果先落
+    // 成一张「待入账」卡，**用户点允许之后**才执行 ⇒ ⇒ 才把草稿交给端脑写进
+    // 本体。没有这一格 ⇒ ⇒ 模型看错一次金额就直接记错了。
+    ClientTool(
+      name: 'bookkeeping_record',
+      description:
+          "Record one expense or income entry in the user's bookkeeping ledger. Use this after reading an order, receipt, payment or transfer screenshot, or when the user dictates a transaction. The app shows a pending-entry card and the entry is written ONLY after the user approves it: never say it is recorded before that. If the direction, amount or date is unreadable, ask the user instead of guessing.",
+      requiresApproval: true,
+      parameters: <String, dynamic>{
+        'type': 'object',
+        'properties': <String, dynamic>{
+          'direction': <String, dynamic>{
+            'type': 'string',
+            'enum': ['expense', 'income'],
+            'description':
+                'Money going out (expense) or coming in (income). Read it from the screenshot; never guess.',
+          },
+          'amount': <String, dynamic>{
+            'type': 'number',
+            'description':
+                'Positive amount in the receipt currency, e.g. 35.50. Never guess: if unreadable, ask the user.',
+          },
+          'currency': <String, dynamic>{
+            'type': 'string',
+            'description':
+                'ISO 4217 currency code, e.g. CNY or USD. Defaults to CNY when the screenshot shows ¥ or RMB.',
+          },
+          'merchant': <String, dynamic>{
+            'type': 'string',
+            'description':
+                'Merchant, payee or payer name exactly as printed. Omit it when unreadable.',
+          },
+          'occurred_at': <String, dynamic>{
+            'type': 'string',
+            'description':
+                'Date/time printed on the screenshot, ISO 8601 (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS). If the screenshot has no date, ask the user.',
+          },
+          'category': <String, dynamic>{
+            'type': 'string',
+            'enum': [
+              'food',
+              'transport',
+              'shopping',
+              'housing',
+              'entertainment',
+              'medical',
+              'education',
+              'salary',
+              'red_packet',
+              'refund',
+              'other',
+            ],
+            'description': 'Best-fit category. Use other when unsure.',
+          },
+          'note': <String, dynamic>{
+            'type': 'string',
+            'description':
+                'Extra detail worth keeping (items, order id). Optional.',
+          },
+          'person': <String, dynamic>{
+            'type': 'string',
+            'description':
+                'Person tied to this transaction (consignee, buyer, payer), exactly as printed, e.g. a name on the shipping slip. It becomes a person entity in the ontology graph. Omit when unreadable.',
+          },
+          'place': <String, dynamic>{
+            'type': 'string',
+            'description':
+                'Place tied to this transaction (shipping address, pickup locker, store location), exactly as printed. It becomes a place entity in the ontology graph. Omit when unreadable.',
+          },
+        },
+        'required': ['direction', 'amount', 'occurred_at'],
+      },
+      execute: (args) async {
+        if (createBookkeepingEntry == null) {
+          // ⚠️ **没接线 ⇒ 响亮失败** —— 不许让「没接线」长得像「已入账」。
+          throw StateError('bookkeeping_record is not wired on this client');
+        }
+        final entry = await createBookkeepingEntry(
+          _bookkeepingDraftFromArgs(args),
+        );
+        return <String, dynamic>{
+          'report': _bookkeepingReceipt(entry),
+          'entry': entry,
+        };
+      },
+    ),
+    ClientTool(
+      name: 'bookkeeping_list',
+      description:
+          "List the user's bookkeeping entries and the monthly totals (expense and income per currency). Use this when the user asks how much they spent or earned in a month.",
+      parameters: <String, dynamic>{
+        'type': 'object',
+        'properties': <String, dynamic>{
+          'month': <String, dynamic>{
+            'type': 'string',
+            'description': 'Month as YYYY-MM. Omit for the current month.',
+          },
+          'direction': <String, dynamic>{
+            'type': 'string',
+            'enum': ['expense', 'income'],
+            'description': 'Filter by direction. Omit for both.',
+          },
+        },
+      },
+      execute: (args) async {
+        if (listBookkeepingEntries == null) {
+          throw StateError('bookkeeping_list is not wired on this client');
+        }
+        final query = <String, dynamic>{};
+        final month = _bookkeepingText(args['month']);
+        if (month != null) query['month'] = month;
+        final direction = _bookkeepingText(args['direction'])?.toLowerCase();
+        if (direction != null) query['direction'] = direction;
+        final ledger = await listBookkeepingEntries(query);
+        return <String, dynamic>{
+          'report': _bookkeepingLedgerReport(ledger),
+          'ledger': ledger,
+        };
+      },
+    ),
+    // ── 影的名字 ────────────────────────────────────────────────
+    //
+    // ⚠️ **只由用户的话触发**：自我介绍时**邀请**用户起名；用户给了
+    // （「你叫小影」）才调这一格 ⇒ ⇒ 名字落盘 ⇒ ⇒ 之后自我介绍、本体图
+    // 中心都用它。模型**不许**自己编一个名字。
+    //
+    // ⚠️ 没有 `requiresApproval`：这不是动用户的数据，是**用户刚说的
+    // 那句话**落到设置里（与「记住 X」同一档）。
+    ClientTool(
+      name: 'shadow_set_name',
+      description:
+          'Save the name the USER just chose for you (the assistant). Call this only when the user explicitly names you, e.g. "you are Xiao Ying" / "call yourself Luna". Never invent a name on your own: if the user has not named you, do not call this tool. Pass an empty string to clear the name when the user asks to go back to the default.',
+      parameters: <String, dynamic>{
+        'type': 'object',
+        'properties': <String, dynamic>{
+          'name': <String, dynamic>{
+            'type': 'string',
+            'description':
+                'The exact name the user gave you. Empty string clears it.',
+          },
+        },
+        'required': ['name'],
+      },
+      execute: (args) async {
+        final save = setShadowName;
+        if (save == null) {
+          throw StateError('shadow_set_name is not wired on this client');
+        }
+        final name = (args['name'] as String?)?.trim() ?? '';
+        await save(name.isEmpty ? null : name);
+        return <String, dynamic>{
+          'saved': name.isEmpty ? null : name,
+        };
+      },
+    ),
   ]);
 }
 
@@ -1718,4 +1922,159 @@ Color? _parseColor(Object? raw) {
   final value = int.tryParse(text, radix: 16);
   if (value == null) return null;
   return Color(0xFF000000 | value);
+}
+
+// ── 记账 ─────────────────────────────────────────────────────────────
+//
+// ⚠️ 固定词表与端脑 `src/bookkeeping/mod.rs` 的 `DIRECTIONS` / `CATEGORIES`
+// **逐字一致**（端脑是权威；这里只是给模型的枚举 ＋ 客户端拦截明显传错的
+// 参数）。**模型看错一次金额就记错账** ⇒ ⇒ 参数读不出来一律明确失败。
+
+const List<String> _bookkeepingDirections = <String>['expense', 'income'];
+const List<String> _bookkeepingCategories = <String>[
+  'food',
+  'transport',
+  'shopping',
+  'housing',
+  'entertainment',
+  'medical',
+  'education',
+  'salary',
+  'red_packet',
+  'refund',
+  'other',
+];
+
+String? _bookkeepingText(Object? value) {
+  if (value is! String) return null;
+  final trimmed = value.trim();
+  return trimmed.isEmpty ? null : trimmed;
+}
+
+/// 生成一个 RFC 4122 v4 UUID（幂等键）。不引新依赖。
+String _bookkeepingUuidV4() {
+  final rng = Random.secure();
+  final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  String hex(int b) => b.toRadixString(16).padLeft(2, '0');
+  final h = bytes.map(hex).join();
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-'
+      '${h.substring(16, 20)}-${h.substring(20)}';
+}
+
+/// 模型给的参数 → 端脑写路由的草稿。
+///
+/// ⚠️ **拿不准就抛**（不许悄悄记一笔错的）：方向/金额/日期缺了或读不出
+/// ⇒ ⇒ 模型会看到原因并去问用户。
+Map<String, dynamic> _bookkeepingDraftFromArgs(Map<String, dynamic> args) {
+  final direction = (_bookkeepingText(args['direction']) ?? '').toLowerCase();
+  if (!_bookkeepingDirections.contains(direction)) {
+    throw ArgumentError(
+      'bookkeeping_record: direction must be "expense" or "income" '
+      '(got ${jsonEncode(args['direction'])})',
+    );
+  }
+
+  final rawAmount = args['amount'];
+  final amount = rawAmount is num
+      ? rawAmount.toDouble()
+      : double.tryParse(rawAmount?.toString() ?? '');
+  if (amount == null || !amount.isFinite || amount <= 0) {
+    throw ArgumentError(
+      'bookkeeping_record: amount must be a positive number '
+      '(got ${jsonEncode(rawAmount)})',
+    );
+  }
+
+  final occurredAt =
+      _bookkeepingText(args['occurred_at']) ??
+      _bookkeepingText(args['occurredAt']);
+  if (occurredAt == null) {
+    throw ArgumentError(
+      'bookkeeping_record: occurred_at is required — ask the user when the '
+      'screenshot has no date',
+    );
+  }
+
+  final currencyRaw = _bookkeepingText(args['currency']);
+  final currency = currencyRaw?.toUpperCase();
+  if (currency != null && !RegExp(r'^[A-Z]{3}$').hasMatch(currency)) {
+    throw ArgumentError(
+      'bookkeeping_record: currency must be a 3-letter ISO 4217 code '
+      '(got ${jsonEncode(currencyRaw)})',
+    );
+  }
+
+  final categoryRaw = _bookkeepingText(args['category'])?.toLowerCase();
+  if (categoryRaw != null && !_bookkeepingCategories.contains(categoryRaw)) {
+    throw ArgumentError(
+      'bookkeeping_record: category is not in the fixed vocabulary '
+      '(got ${jsonEncode(categoryRaw)})',
+    );
+  }
+
+  final merchant = _bookkeepingText(args['merchant']);
+  final note = _bookkeepingText(args['note']);
+  final person = _bookkeepingText(args['person']);
+  final place = _bookkeepingText(args['place']);
+
+  return <String, dynamic>{
+    'clientEntryId': _bookkeepingUuidV4(),
+    'direction': direction,
+    'amount': amount,
+    if (currency != null) 'currency': currency,
+    if (merchant != null) 'merchant': merchant,
+    'occurredAt': occurredAt,
+    if (categoryRaw != null) 'category': categoryRaw,
+    if (note != null) 'note': note,
+    // 人／地点 ⇒ 本体图里的**实体**（端脑把关系类型也一并登记）。
+    if (person != null) 'person': person,
+    if (place != null) 'place': place,
+  };
+}
+
+/// 入账成功的**回执**（模型看到的那一句 —— 卡片的完整形状留在本地）。
+String _bookkeepingReceipt(Map<String, dynamic> entry) {
+  final occurred = entry['occurredAt'] as String? ?? '';
+  final direction = entry['direction'] as String? ?? '';
+  final currency = entry['currency'] as String? ?? 'CNY';
+  final amount = (entry['amount'] as num?)?.toDouble() ?? 0;
+  final merchant = entry['merchant'] as String?;
+  final category = entry['category'] as String? ?? 'other';
+  final id = entry['id'] as String? ?? '';
+  return 'recorded: $occurred $direction $currency '
+      '${amount.toStringAsFixed(2)}'
+      '${merchant != null ? ' at $merchant' : ''} ($category) [$id]';
+}
+
+/// 账目读面的**回执**（月汇总 ＋ 最多 50 条明细）。
+String _bookkeepingLedgerReport(Map<String, dynamic> ledger) {
+  final month = ledger['month'] as String? ?? '';
+  final summary = ledger['summary'] as List<dynamic>? ?? const <dynamic>[];
+  final head = summary.isEmpty
+      ? 'no entries'
+      : summary.map((raw) {
+          final row = raw as Map<String, dynamic>;
+          final currency = row['currency'] as String? ?? '';
+          final expense = (row['expense'] as num?)?.toDouble() ?? 0;
+          final income = (row['income'] as num?)?.toDouble() ?? 0;
+          final count = row['count'] as num? ?? 0;
+          return '$currency expense ${expense.toStringAsFixed(2)} / income '
+              '${income.toStringAsFixed(2)} ($count)';
+        }).join('; ');
+  final entries = ledger['entries'] as List<dynamic>? ?? const <dynamic>[];
+  final shown = entries.take(50).map((raw) {
+    final entry = raw as Map<String, dynamic>;
+    final occurred = entry['occurredAt'] as String? ?? '';
+    final direction = entry['direction'] as String? ?? '';
+    final currency = entry['currency'] as String? ?? '';
+    final amount = (entry['amount'] as num?)?.toDouble() ?? 0;
+    final merchant = entry['merchant'] as String?;
+    final category = entry['category'] as String? ?? '';
+    return '- $occurred $direction $currency ${amount.toStringAsFixed(2)}'
+        '${merchant != null ? ' $merchant' : ''} ($category)';
+  }).join('\n');
+  final more = entries.length > 50 ? '\n… ${entries.length - 50} more' : '';
+  return '$month: $head\n$shown$more';
 }
