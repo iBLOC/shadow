@@ -67,6 +67,11 @@ export interface QueuedChatMessage {
   text: string;
   /** 这一轮的内容（文本 ＋ 内联附件）—— 与真正发出去的那份**同形**。 */
   content: AguiContentPart[];
+  /**
+   * 这一轮用户发的图在资料库里的 artifactId（发送那一刻归档）。
+   * 排队那一条带着它 ⇒ ⇒ 被发出来时气泡仍然按引用画、工具仍然拿得到证据。
+   */
+  artifactIds?: string[];
 }
 
 /** **一轮对话的控制面状态**。 */

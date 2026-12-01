@@ -21,7 +21,7 @@ import {
   type QueuedChatMessage,
 } from '../lib/chatTurnControl';
 import { ToolOutcomeGate } from '../lib/agui/toolOutcomeGate';
-import { buildAguiUserParts, toAguiTools, toToolOutcome } from '../lib/agui/bridge';
+import { buildAguiUserParts, parseDataUrl, toAguiTools, toToolOutcome } from '../lib/agui/bridge';
 import { parseLobeToolResult } from '../lib/agui/lobeToolResult';
 import { deleteConversationEverywhere, setConversationArchived } from '../lib/conversationLifecycle';
 import { computeTokenStats } from '../lib/tokenStats';
@@ -41,6 +41,9 @@ import { useThemeStore } from '../stores/themeStore';
 import { isChatBackgroundDataUrl } from '../lib/chatBackground';
 import { usePromptStore } from '../stores/promptStore';
 import { useChatDisplayStore } from '../stores/chatDisplayStore';
+import { documentsClient } from '../lib/documentsClient';
+import { setTurnAttachmentArtifactIds } from '../lib/chatAttachmentArtifacts';
+import { ArtifactImageTile } from '../components/chat/ArtifactImageTile';
 import { Button, EmptyState } from '../components/ui';
 import { VoiceButton } from '../components/ui/voice-button';
 import { LongConversationBar } from '../components/chat/LongConversationBar';
@@ -647,7 +650,9 @@ export function ConversationPage() {
     let errorText: string | undefined;
     let ok = true;
     try {
-      result = await tool.execute(call.args, { input });
+      // ⚠️ `toolCallId` 让**同一次工具调用**的重试/重批共用一个幂等键
+      //    （记账的 clientEntryId 由它派生 ⇒ ⇒ 网络失败重试不重复入账）。
+      result = await tool.execute(call.args, { input, toolCallId: call.id });
     } catch (err) {
       ok = false;
       errorText = err instanceof Error ? err.message : String(err);
@@ -707,6 +712,27 @@ export function ConversationPage() {
     // ⚠️ 图片要在清空前**抓住**（setStagedImages([]) 之后就没了）
     // ⇒ ⇒ AG-UI 那一路把它们**内联**进这一轮的内容。
     const stagedImagesSnapshot = stagedImages;
+    // ⚠️ **所有聊天图片都归档**（2026-12-01 用户口径）—— 发出去那一刻就
+    // 把字节写进**资料库**（kind=artifact）⇒ ⇒ 图不只活在协议里：重开、
+    // 资源页都看得见；记账的**证据图**也用它（随工具上下文下发）。
+    // ⚠️ 归档失败**不挡发送**（只记日志）—— 「没归档」不许长得像「没发出去」。
+    const artifactIds: string[] = [];
+    for (const img of stagedImagesSnapshot) {
+      try {
+        const { mediaType, base64 } = parseDataUrl(img.dataUrl);
+        const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+        const doc = await documentsClient.upload({
+          name: img.file?.name || 'chat-image',
+          bytes,
+          mime: mediaType,
+          kind: 'artifact',
+          source: 'chat_attachment',
+        });
+        artifactIds.push(doc.id);
+      } catch (err) {
+        console.warn('chat image archive failed', err);
+      }
+    }
     // ⚠️ **内容在这里就定好** ⇒ ⇒ 排队的那一条与真发出去的那一条
     // **同形**（同一份附件字节）⇒ ⇒ 「排队」不会把附件弄丢。
     const content: AguiContentPart[] = buildAguiUserParts(promptText, stagedImagesSnapshot);
@@ -714,6 +740,7 @@ export function ConversationPage() {
       id: crypto.randomUUID(),
       text: promptText,
       content,
+      artifactIds,
     };
 
     // ⚠️ **清输入框**（不管是直接发还是进队列 —— 用户那句话已经被记住了）。
@@ -752,11 +779,19 @@ export function ConversationPage() {
     const convLocalId = activeConversationId;
     if (!convLocalId) return;
 
+    // 这一轮的图引用：用户气泡按它画；工具执行时当作证据图候选。
+    setTurnAttachmentArtifactIds(message.artifactIds ?? []);
     const userMessage: Message = {
       id: message.id,
       role: 'user',
       content: promptText,
       timestamp: new Date(),
+      // ⚠️ **只存引用、不存字节** —— 重开时按 artifactId 从资料库取回。
+      attachments: (message.artifactIds ?? []).map((id) => ({
+        id,
+        name: 'chat-image',
+        type: 'image',
+      })),
     };
 
     addMessage(convLocalId, userMessage);
@@ -1571,6 +1606,21 @@ export function ConversationPage() {
                             msg.role === 'user' ? 'bg-primary text-primary-foreground' : 'border border-border bg-card text-foreground'
                           )}>
                             {msg.content}
+                          </div>
+                        ) : null}
+                        {/* ⚠️ **用户自己发的图**（2026-12-01）—— 发送那一刻
+                          * 归档进资料库，气泡按**引用**画（字节不在消息里）
+                          * ⇒ ⇒ 重开、资源页都看得见同一张。 */}
+                        {msg.role === 'user' && (msg.attachments?.length ?? 0) > 0 ? (
+                          <div className="flex flex-wrap gap-2" data-testid="user-attachments">
+                            {msg.attachments!.map((att) => (
+                              <ArtifactImageTile
+                                key={att.id}
+                                artifactId={att.id}
+                                alt={att.name}
+                                testId="user-attachment-image"
+                              />
+                            ))}
                           </div>
                         ) : null}
                         {msg.a2ui_surface ? (

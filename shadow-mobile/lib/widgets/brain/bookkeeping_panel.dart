@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -28,6 +30,9 @@ class _BookkeepingPanelState extends ConsumerState<BookkeepingPanel> {
   String? _error;
   bool _loading = true;
   String? _month;
+  // 行内操作：哪一行在忙（删除/更正）＋ 那一次的原话失败（不与读失败混）。
+  String? _busyId;
+  String? _actionError;
 
   @override
   void initState() {
@@ -58,6 +63,65 @@ class _BookkeepingPanelState extends ConsumerState<BookkeepingPanel> {
         _error = e.toString();
         _loading = false;
       });
+    }
+  }
+
+  /// **撤回一笔**（硬删，行内已二次确认）—— 删完重读，数字只有派生那一份。
+  Future<void> _deleteEntry(String id) async {
+    setState(() {
+      _busyId = id;
+      _actionError = null;
+    });
+    try {
+      await ref.read(telencephalonClientProvider).deleteBookkeepingEntry(id);
+      await _load(_month);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _actionError = e.toString());
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  /// **更正一笔**：先冲正原笔（写反向新笔、原笔不动），再记一条新的。
+  Future<void> _correctEntry(
+    Map<String, dynamic> entry,
+    Map<String, dynamic> patch,
+  ) async {
+    final id = entry['id'] as String;
+    final l10n = AppLocalizations.of(context)!;
+    setState(() {
+      _busyId = id;
+      _actionError = null;
+    });
+    try {
+      final client = ref.read(telencephalonClientProvider);
+      await client.reverseBookkeepingEntry(
+        id,
+        clientEntryId: _bookkeepingUuidV4(),
+        // 冲正笔落在**原日期**（同月配平）。
+        occurredAt: entry['occurredAt'] as String?,
+        note: '${l10n.bookkeepingReverses} $id',
+      );
+      await client.createBookkeepingEntry(<String, dynamic>{
+        'clientEntryId': _bookkeepingUuidV4(),
+        'direction': patch['direction'],
+        'amount': patch['amount'],
+        'currency': entry['currency'],
+        if ((patch['merchant'] as String?)?.isNotEmpty == true)
+          'merchant': patch['merchant'],
+        'occurredAt': patch['occurredAt'],
+        if ((patch['category'] as String?)?.isNotEmpty == true)
+          'category': patch['category'],
+        if ((patch['note'] as String?)?.isNotEmpty == true) 'note': patch['note'],
+        if (entry['evidence'] != null) 'evidenceArtifactId': entry['evidence'],
+      });
+      await _load(_month);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _actionError = e.toString());
+    } finally {
+      if (mounted) setState(() => _busyId = null);
     }
   }
 
@@ -205,6 +269,15 @@ class _BookkeepingPanelState extends ConsumerState<BookkeepingPanel> {
               ),
             ),
           ),
+        if (_actionError != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              '${l10n.bookkeepingActionFailed}: $_actionError',
+              key: const Key('bookkeeping-action-error'),
+              style: TextStyle(fontSize: 12, color: scheme.error),
+            ),
+          ),
         Expanded(
           child: entries.isEmpty
               ? EmptyState(
@@ -220,10 +293,14 @@ class _BookkeepingPanelState extends ConsumerState<BookkeepingPanel> {
                   itemCount: entries.length,
                   itemBuilder: (context, index) {
                     final entry = entries[index] as Map<String, dynamic>;
+                    final id = entry['id'] as String? ?? '$index';
                     return _EntryTile(
-                      key: Key('bookkeeping-entry-${entry['id'] ?? index}'),
+                      key: Key('bookkeeping-entry-$id'),
                       entry: entry,
                       l10n: l10n,
+                      busy: _busyId == entry['id'],
+                      onDelete: _deleteEntry,
+                      onCorrect: _correctEntry,
                     );
                   },
                 ),
@@ -288,20 +365,99 @@ class _SummaryPill extends StatelessWidget {
   }
 }
 
-class _EntryTile extends StatelessWidget {
-  const _EntryTile({super.key, required this.entry, required this.l10n});
+class _EntryTile extends StatefulWidget {
+  const _EntryTile({
+    super.key,
+    required this.entry,
+    required this.l10n,
+    required this.busy,
+    required this.onDelete,
+    required this.onCorrect,
+  });
 
   final Map<String, dynamic> entry;
   final AppLocalizations l10n;
+  final bool busy;
+  final Future<void> Function(String id) onDelete;
+  final Future<void> Function(
+    Map<String, dynamic> entry,
+    Map<String, dynamic> patch,
+  )
+  onCorrect;
+
+  @override
+  State<_EntryTile> createState() => _EntryTileState();
+}
+
+class _EntryTileState extends State<_EntryTile> {
+  // 删除是**两步**（硬删不可恢复）；更正是**冲正＋新笔**（原笔保留）。
+  bool _confirming = false;
+  bool _editing = false;
+  late String _direction;
+  late final TextEditingController _amount;
+  late final TextEditingController _merchant;
+  late final TextEditingController _occurredAt;
+  late final TextEditingController _category;
+  late final TextEditingController _note;
+
+  @override
+  void initState() {
+    super.initState();
+    final entry = widget.entry;
+    _direction = entry['direction'] == 'income' ? 'income' : 'expense';
+    _amount = TextEditingController(
+      text: ((entry['amount'] as num?)?.toDouble() ?? 0).toStringAsFixed(2),
+    );
+    _merchant = TextEditingController(text: entry['merchant'] as String? ?? '');
+    _occurredAt = TextEditingController(
+      text: entry['occurredAt'] as String? ?? '',
+    );
+    _category = TextEditingController(text: entry['category'] as String? ?? '');
+    _note = TextEditingController(text: entry['note'] as String? ?? '');
+  }
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _merchant.dispose();
+    _occurredAt.dispose();
+    _category.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  bool get _canSave {
+    final amount = double.tryParse(_amount.text.trim());
+    return amount != null &&
+        amount.isFinite &&
+        amount > 0 &&
+        _occurredAt.text.trim().isNotEmpty;
+  }
+
+  void _save() {
+    if (!_canSave) return;
+    widget.onCorrect(widget.entry, <String, dynamic>{
+      'direction': _direction,
+      'amount': double.parse(_amount.text.trim()),
+      'merchant': _merchant.text.trim(),
+      'occurredAt': _occurredAt.text.trim(),
+      'category': _category.text.trim(),
+      'note': _note.text.trim(),
+    });
+    setState(() => _editing = false);
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = widget.l10n;
+    final entry = widget.entry;
     final income = entry['direction'] == 'income';
     final merchant = entry['merchant'] as String?;
     final occurredAt = entry['occurredAt'] as String? ?? '';
     final category = entry['category'] as String?;
     final note = entry['note'] as String?;
+    final reverses = entry['reverses'] as String?;
     final currency = entry['currency'] as String? ?? '';
     final amount = (entry['amount'] as num?)?.toDouble() ?? 0;
     final directionText = income
@@ -311,68 +467,251 @@ class _EntryTile extends StatelessWidget {
     return GlassCard(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: (income ? scheme.tertiary : scheme.error).withValues(
-                alpha: 0.12,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: (income ? scheme.tertiary : scheme.error).withValues(
+                    alpha: 0.12,
+                  ),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  directionText,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: income ? scheme.tertiary : scheme.error,
+                  ),
+                ),
               ),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              directionText,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: income ? scheme.tertiary : scheme.error,
+              if (reverses != null) ...[
+                const SizedBox(width: 6),
+                Container(
+                  key: const Key('bookkeeping-reverses'),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: scheme.outlineVariant),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    l10n.bookkeepingReverses,
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      merchant?.isNotEmpty == true ? merchant! : '—',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      [
+                        occurredAt,
+                        bookkeepingCategoryLabel(l10n, category),
+                        if (note != null && note.isNotEmpty) note,
+                      ].join(' · '),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
               ),
-            ),
+              const SizedBox(width: 8),
+              Text(
+                '${income ? '+' : '−'}${amount.toStringAsFixed(2)} $currency',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: income ? scheme.tertiary : scheme.error,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                key: const Key('bookkeeping-correct'),
+                onPressed: widget.busy || _editing
+                    ? null
+                    : () => setState(() {
+                        _confirming = false;
+                        _editing = true;
+                      }),
+                child: Text(l10n.bookkeepingCorrect),
+              ),
+              TextButton(
+                key: const Key('bookkeeping-delete'),
+                onPressed: widget.busy || _confirming
+                    ? null
+                    : () => setState(() {
+                        _editing = false;
+                        _confirming = true;
+                      }),
+                child: Text(
+                  l10n.bookkeepingDelete,
+                  style: TextStyle(color: scheme.error),
+                ),
+              ),
+            ],
+          ),
+          if (_confirming)
+            Column(
+              key: const Key('bookkeeping-delete-confirm'),
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  merchant?.isNotEmpty == true ? merchant! : '—',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: scheme.onSurface,
-                  ),
+                  l10n.bookkeepingDeleteConfirm,
+                  style: TextStyle(fontSize: 12, color: scheme.error),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  [
-                    occurredAt,
-                    bookkeepingCategoryLabel(l10n, category),
-                    if (note != null && note.isNotEmpty) note,
-                  ].join(' · '),
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    FilledButton(
+                      key: const Key('bookkeeping-delete-yes'),
+                      onPressed: widget.busy
+                          ? null
+                          : () => widget.onDelete(entry['id'] as String),
+                      child: Text(l10n.bookkeepingDeleteYes),
+                    ),
+                    const SizedBox(width: 8),
+                    TextButton(
+                      onPressed: () => setState(() => _confirming = false),
+                      child: Text(l10n.bookkeepingCancel),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            '${income ? '+' : '−'}${amount.toStringAsFixed(2)} $currency',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: income ? scheme.tertiary : scheme.error,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          if (_editing) ...[
+            // 锚：更正表单在（判据按这个 key 找它）。
+            const SizedBox(
+              key: Key('bookkeeping-correct-form'),
+              height: 6,
             ),
-          ),
+            Row(
+              children: [
+                DropdownButton<String>(
+                  value: _direction,
+                  isDense: true,
+                  items: [
+                    DropdownMenuItem(
+                      value: 'expense',
+                      child: Text(l10n.bookkeepingDirectionExpense),
+                    ),
+                    DropdownMenuItem(
+                      value: 'income',
+                      child: Text(l10n.bookkeepingDirectionIncome),
+                    ),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => _direction = value ?? _direction),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    key: const Key('bookkeeping-correct-amount'),
+                    controller: _amount,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(isDense: true),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(currency, style: const TextStyle(fontSize: 12)),
+              ],
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              key: const Key('bookkeeping-correct-merchant'),
+              controller: _merchant,
+              decoration: InputDecoration(
+                isDense: true,
+                labelText: l10n.bookkeepingMerchant,
+              ),
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              key: const Key('bookkeeping-correct-date'),
+              controller: _occurredAt,
+              decoration: const InputDecoration(isDense: true),
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              key: const Key('bookkeeping-correct-category'),
+              controller: _category,
+              decoration: InputDecoration(
+                isDense: true,
+                labelText: l10n.bookkeepingCategoryLabel,
+              ),
+            ),
+            const SizedBox(height: 6),
+            TextField(
+              key: const Key('bookkeeping-correct-note'),
+              controller: _note,
+              decoration: InputDecoration(
+                isDense: true,
+                labelText: l10n.bookkeepingNote,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.bookkeepingCorrectHint,
+              style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => setState(() => _editing = false),
+                  child: Text(l10n.bookkeepingCancel),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  key: const Key('bookkeeping-correct-save'),
+                  onPressed: widget.busy || !_canSave ? null : _save,
+                  child: Text(l10n.bookkeepingSave),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
+}
+
+/// 生成一个 v4 UUID（冲正笔的幂等键；与工具层同一个姿势，不引新依赖）。
+String _bookkeepingUuidV4() {
+  final rng = Random.secure();
+  final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  String hex(int b) => b.toRadixString(16).padLeft(2, '0');
+  final h = bytes.map(hex).join();
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-'
+      '${h.substring(16, 20)}-${h.substring(20)}';
 }

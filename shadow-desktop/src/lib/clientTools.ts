@@ -37,6 +37,7 @@ import { weatherClient } from './weatherClient';
 // 单例在调用时才读 store（地址／钥匙／租户），模块加载无副作用
 // ⇒ node 环境的判据 import 本文件不受影响。
 import { documentsClient } from './documentsClient';
+import { turnAttachmentArtifactIds } from './chatAttachmentArtifacts';
 // ⚠️⚠️ **协议层不静态 import** —— a2uiClient / a2uiProtocol 会拖进官方 React
 //   渲染器（@a2ui/react），而它在**模块求值**时就要 HTMLElement
 //   ⇒ ⇒ node 环境（没有 DOM）里静态 import 它 ⇒ 直接 ReferenceError
@@ -106,6 +107,11 @@ export interface ClientTool {
 export interface ClientToolContext {
   /** 用户在表单里填的内容（没有表单就是 undefined）。 */
   input?: Record<string, unknown>;
+  /**
+   * 这次工具调用的**稳定 id**（同一次调用重试/重批复用同一个）。
+   * 记账的 `clientEntryId` 由它派生 ⇒ ⇒ 网络失败重试不会重复入账。
+   */
+  toolCallId?: string;
 }
 
 /** 客户端工具注册表 —— 工具名 → 工具。 */
@@ -715,11 +721,24 @@ function bookkeepingText(value: unknown): string | undefined {
  *
  * ⚠️ **拿不准就抛**（不许悄悄记一笔错的）：方向/金额/日期缺了或读不出
  * ⇒ ⇒ 明确失败，模型会看到原因并去问用户。
- * ⚠️ `clientEntryId` 是**幂等键**：同一次执行生成一次；端脑按它落同一个
- * 本体主体（属性后写取代先写）。
+ * ⚠️ `clientEntryId` 是**幂等键**：**同一次工具调用**（toolCallId）只生成
+ * 一次、重试/重批都复用它；端脑按它落同一个本体主体（属性后写取代先写）
+ * ⇒ ⇒ 网络失败重试不会重复入账。
  */
+const bookkeepingEntryIds = new Map<string, string>();
+
+function bookkeepingEntryIdFor(toolCallId: string | undefined): string {
+  if (!toolCallId) return crypto.randomUUID();
+  const existing = bookkeepingEntryIds.get(toolCallId);
+  if (existing) return existing;
+  const id = crypto.randomUUID();
+  bookkeepingEntryIds.set(toolCallId, id);
+  return id;
+}
+
 function bookkeepingDraftFromArgs(
   args: Record<string, unknown>,
+  toolCallId?: string,
 ): BookkeepingEntryDraft {
   const direction = bookkeepingText(args.direction)?.toLowerCase() ?? '';
   if (!(BOOKKEEPING_DIRECTIONS as readonly string[]).includes(direction)) {
@@ -770,7 +789,7 @@ function bookkeepingDraftFromArgs(
   }
 
   return {
-    clientEntryId: crypto.randomUUID(),
+    clientEntryId: bookkeepingEntryIdFor(toolCallId),
     direction: direction as BookkeepingEntryDraft['direction'],
     amount: rawAmount,
     ...(currency ? { currency } : {}),
@@ -786,6 +805,11 @@ function bookkeepingDraftFromArgs(
       : {}),
     ...(bookkeepingText(args.place)
       ? { place: bookkeepingText(args.place) }
+      : {}),
+    // 证据图：这一轮那张订单/收据截图归档后的 artifactId（客户端带，
+    // 模型不填这一格）。⚠️ 只放**引用**，账目里没有图片字节。
+    ...(turnAttachmentArtifactIds()[0]
+      ? { evidenceArtifactId: turnAttachmentArtifactIds()[0] }
       : {}),
   };
 }
@@ -1592,9 +1616,9 @@ export const desktopClientTools = new ClientToolRegistry()
       },
       required: ['direction', 'amount', 'occurred_at'],
     },
-    execute: async (args) => {
+    execute: async (args, ctx) => {
       const entry = await telencephalonClient.createBookkeepingEntry(
-        bookkeepingDraftFromArgs(args),
+        bookkeepingDraftFromArgs(args, ctx.toolCallId),
       );
       return { report: bookkeepingReceipt(entry), entry };
     },

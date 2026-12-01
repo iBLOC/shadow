@@ -1230,6 +1230,10 @@ export interface BookkeepingEntryDraft {
   person?: string;
   /** 地点（收货地址 / 门店）—— 落成本体里的**地点实体**。 */
   place?: string;
+  /** 冲正自（更正那条路：新笔指回被冲的那一笔）。 */
+  reverses?: string;
+  /** 证据图（订单/收据截图归档后的 artifactId；由客户端从当轮附件带）。 */
+  evidenceArtifactId?: string;
 }
 
 /** 一条**已入账**的账目（本体主体 `bookkeeping:<uuid>`）。 */
@@ -1242,6 +1246,10 @@ export interface BookkeepingEntry {
   occurredAt: string;
   category: string;
   note?: string;
+  /** 这一笔冲的是哪一笔（只有「更正」产生的冲正笔带这一格）。 */
+  reverses?: string;
+  /** 证据图（artifactId）—— 有就点得开原图。 */
+  evidence?: string;
 }
 
 /** 按币种分组的月度汇总（**不跨币种求和**）。 */
@@ -2273,6 +2281,37 @@ export class TelencephalonClient {
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
     return this.request<BookkeepingLedger>(
       `/shadow/v1/bookkeeping/entries${suffix}`,
+    );
+  }
+
+  /**
+   * **撤回**一笔账（`DELETE /shadow/v1/bookkeeping/entries/{id}`，写门）。
+   *
+   * ⚠️ 端脑/海马体这一面是**硬删**（不可恢复）⇒ ⇒ 界面必须先让用户确认。
+   * 只给「用户明确要删这一笔」用；「更正」走 {@link reverseBookkeepingEntry}。
+   */
+  async deleteBookkeepingEntry(
+    id: string,
+  ): Promise<{ id: string; retracted: number }> {
+    return this.request<{ id: string; retracted: number }>(
+      `/shadow/v1/bookkeeping/entries/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    );
+  }
+
+  /**
+   * **冲正**一笔账（`POST /shadow/v1/bookkeeping/entries/{id}/reverse`，写门）。
+   *
+   * 写一条**反向**新笔并把 `bookkeeping_reverses` 指回原笔；原笔不动。
+   * `clientEntryId` 是幂等键（同一次「更正」的重试复用同一个）。
+   */
+  async reverseBookkeepingEntry(
+    id: string,
+    body: { clientEntryId: string; occurredAt?: string; note?: string },
+  ): Promise<BookkeepingEntry> {
+    return this.request<BookkeepingEntry>(
+      `/shadow/v1/bookkeeping/entries/${encodeURIComponent(id)}/reverse`,
+      { method: 'POST', body: JSON.stringify(body) },
     );
   }
 

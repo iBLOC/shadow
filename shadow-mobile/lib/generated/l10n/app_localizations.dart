@@ -6029,6 +6029,78 @@ abstract class AppLocalizations {
   /// **'Open chat'**
   String get bookkeepingGoChat;
 
+  /// No description provided for @bookkeepingDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get bookkeepingDelete;
+
+  /// No description provided for @bookkeepingCorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct'**
+  String get bookkeepingCorrect;
+
+  /// No description provided for @bookkeepingDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this entry? This cannot be undone.'**
+  String get bookkeepingDeleteConfirm;
+
+  /// No description provided for @bookkeepingDeleteYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete it'**
+  String get bookkeepingDeleteYes;
+
+  /// No description provided for @bookkeepingCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get bookkeepingCancel;
+
+  /// No description provided for @bookkeepingSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get bookkeepingSave;
+
+  /// No description provided for @bookkeepingActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That step did not go through'**
+  String get bookkeepingActionFailed;
+
+  /// No description provided for @bookkeepingReverses.
+  ///
+  /// In en, this message translates to:
+  /// **'Reversal'**
+  String get bookkeepingReverses;
+
+  /// No description provided for @bookkeepingCorrectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct = reverse the original (it stays) + record a new entry; both remain in the ledger.'**
+  String get bookkeepingCorrectHint;
+
+  /// No description provided for @bookkeepingMerchant.
+  ///
+  /// In en, this message translates to:
+  /// **'Merchant'**
+  String get bookkeepingMerchant;
+
+  /// No description provided for @bookkeepingCategoryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get bookkeepingCategoryLabel;
+
+  /// No description provided for @bookkeepingNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get bookkeepingNote;
+
   /// No description provided for @bookkeepingDirectionExpense.
   ///
   /// In en, this message translates to:

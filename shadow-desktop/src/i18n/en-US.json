@@ -1732,6 +1732,18 @@
     "empty": "No entries this month",
     "emptyHint": "Send an order screenshot in chat, or say \"lunch was 35\".",
     "goChat": "Open chat",
+    "delete": "Delete",
+    "correct": "Correct",
+    "deleteConfirm": "Delete this entry? This cannot be undone.",
+    "deleteYes": "Delete it",
+    "cancel": "Cancel",
+    "save": "Save",
+    "actionFailed": "That step did not go through",
+    "reverses": "Reversal",
+    "correctHint": "Correct = reverse the original (it stays) + record a new entry; both remain in the ledger.",
+    "merchant": "Merchant",
+    "categoryLabel": "Category",
+    "note": "Note",
     "direction": {
       "expense": "Expense",
       "income": "Income"

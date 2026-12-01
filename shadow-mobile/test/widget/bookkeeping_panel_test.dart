@@ -16,6 +16,9 @@ class _FakeLedgerClient extends TelencephalonClient {
 
   final Map<String, dynamic>? ledger;
   final Object? error;
+  final List<String> deleted = <String>[];
+  final List<Map<String, dynamic>> reversed = <Map<String, dynamic>>[];
+  final List<Map<String, dynamic>> created = <Map<String, dynamic>>[];
 
   @override
   Future<Map<String, dynamic>> listBookkeepingEntries({
@@ -25,6 +28,34 @@ class _FakeLedgerClient extends TelencephalonClient {
     final failure = error;
     if (failure != null) throw failure;
     return ledger ?? <String, dynamic>{};
+  }
+
+  @override
+  Future<void> deleteBookkeepingEntry(String id) async {
+    deleted.add(id);
+  }
+
+  @override
+  Future<Map<String, dynamic>> reverseBookkeepingEntry(
+    String id, {
+    required String clientEntryId,
+    String? occurredAt,
+    String? note,
+  }) async {
+    reversed.add(<String, dynamic>{
+      'id': id,
+      'clientEntryId': clientEntryId,
+      'occurredAt': occurredAt,
+    });
+    return <String, dynamic>{'id': 'bookkeeping:reversal'};
+  }
+
+  @override
+  Future<Map<String, dynamic>> createBookkeepingEntry(
+    Map<String, dynamic> draft,
+  ) async {
+    created.add(draft);
+    return <String, dynamic>{'id': 'bookkeeping:new'};
   }
 }
 
@@ -120,5 +151,52 @@ void main() {
     expect(find.byKey(const Key('bookkeeping-error')), findsOneWidget);
     expect(find.textContaining('brain unreachable'), findsOneWidget);
     expect(find.byKey(const Key('bookkeeping-empty')), findsNothing);
+  });
+
+  testWidgets('删除：两步确认之后才真删，删完重读', (tester) async {
+    final client = _FakeLedgerClient(ledger: ledger);
+    await tester.pumpWidget(build(client));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    await tester.tap(find.byKey(const Key('bookkeeping-delete')).first);
+    await tester.pump();
+    // 第一步只出现确认条 —— 此时还没调用删除。
+    expect(find.byKey(const Key('bookkeeping-delete-confirm')), findsOneWidget);
+    expect(client.deleted, isEmpty);
+
+    await tester.tap(find.byKey(const Key('bookkeeping-delete-yes')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // 列表里第一笔是 bookkeeping:a（按 occurredAt 降序）。
+    expect(client.deleted, <String>['bookkeeping:a']);
+  });
+
+  testWidgets('更正：冲正原笔 ＋ 记一笔新的（原笔不动）', (tester) async {
+    final client = _FakeLedgerClient(ledger: ledger);
+    await tester.pumpWidget(build(client));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    await tester.tap(find.byKey(const Key('bookkeeping-correct')).first);
+    await tester.pump();
+    expect(find.byKey(const Key('bookkeeping-correct-form')), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('bookkeeping-correct-amount')),
+      '30',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('bookkeeping-correct-save')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(client.reversed.single['id'], 'bookkeeping:a');
+    expect(client.reversed.single['occurredAt'], '2026-11-29T12:30');
+    expect(client.created.single['amount'], 30.0);
+    expect(client.created.single['direction'], 'expense');
+    // 更正笔不带 reverses（只有冲正笔指回原笔）。
+    expect(client.created.single.containsKey('reverses'), isFalse);
   });
 }

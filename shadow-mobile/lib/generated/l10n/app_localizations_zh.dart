@@ -3210,6 +3210,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bookkeepingGoChat => '去对话';
 
   @override
+  String get bookkeepingDelete => '删除';
+
+  @override
+  String get bookkeepingCorrect => '更正';
+
+  @override
+  String get bookkeepingDeleteConfirm => '删除这一笔？删了就找不回来了。';
+
+  @override
+  String get bookkeepingDeleteYes => '确认删除';
+
+  @override
+  String get bookkeepingCancel => '取消';
+
+  @override
+  String get bookkeepingSave => '保存';
+
+  @override
+  String get bookkeepingActionFailed => '这一步没成功';
+
+  @override
+  String get bookkeepingReverses => '冲正';
+
+  @override
+  String get bookkeepingCorrectHint => '更正＝冲正原笔（原笔保留）＋ 记一笔新的；两笔都会留在账目里。';
+
+  @override
+  String get bookkeepingMerchant => '商家';
+
+  @override
+  String get bookkeepingCategoryLabel => '分类';
+
+  @override
+  String get bookkeepingNote => '备注';
+
+  @override
   String get bookkeepingDirectionExpense => '支出';
 
   @override

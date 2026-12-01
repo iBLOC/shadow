@@ -1732,6 +1732,18 @@
     "empty": "这个月还没有账目",
     "emptyHint": "在对话里发一张订单截图，或说一句「午饭 35 块」。",
     "goChat": "去对话",
+    "delete": "删除",
+    "correct": "更正",
+    "deleteConfirm": "删除这一笔？删了就找不回来了。",
+    "deleteYes": "确认删除",
+    "cancel": "取消",
+    "save": "保存",
+    "actionFailed": "这一步没成功",
+    "reverses": "冲正",
+    "correctHint": "更正＝冲正原笔（原笔保留）＋ 记一笔新的；两笔都会留在账目里。",
+    "merchant": "商家",
+    "categoryLabel": "分类",
+    "note": "备注",
     "direction": {
       "expense": "支出",
       "income": "收入"

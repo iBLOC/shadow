@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { Loader2, Receipt, RefreshCw } from 'lucide-react';
+import { Loader2, Pencil, Receipt, RefreshCw, Trash2 } from 'lucide-react';
 
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card, CardContent } from '../components/ui/card';
+import { Input } from '../components/ui/input';
 import {
   Select,
   SelectContent,
@@ -52,6 +53,9 @@ export function BookkeepingPage() {
   const [month, setMonth] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // 行内操作：哪一行在忙（删除/更正）＋ 那一次的原话失败（不与读失败混）。
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const load = useCallback(async (nextMonth: string | null) => {
     setLoading(true);
@@ -73,6 +77,62 @@ export function BookkeepingPage() {
   useEffect(() => {
     void load(null);
   }, [load]);
+
+  /**
+   * **撤回一笔**（硬删，用户已在行内二次确认过）。删完重读 —— 数字只有
+   * 派生那一份，页面不自己扣减。
+   */
+  const handleDelete = useCallback(
+    async (id: string) => {
+      setBusyId(id);
+      setActionError(null);
+      try {
+        await telencephalonClient.deleteBookkeepingEntry(id);
+        await load(month);
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [load, month],
+  );
+
+  /**
+   * **更正一笔**：先**冲正**原笔（写反向新笔、原笔不动），再记一条新的。
+   * 冲正笔的 `reverses` 指回原笔 ⇒ ⇒ 账目页看得见「哪一笔被冲了」。
+   */
+  const handleCorrect = useCallback(
+    async (entry: BookkeepingEntry, patch: CorrectPatch) => {
+      setBusyId(entry.id);
+      setActionError(null);
+      try {
+        await telencephalonClient.reverseBookkeepingEntry(entry.id, {
+          // 冲正笔落在**原日期**（同月配平）；幂等键每次更正生成一次。
+          clientEntryId: crypto.randomUUID(),
+          occurredAt: entry.occurredAt,
+          note: `${t('bookkeeping.reverses')} ${entry.id}`,
+        });
+        await telencephalonClient.createBookkeepingEntry({
+          clientEntryId: crypto.randomUUID(),
+          direction: patch.direction,
+          amount: patch.amount,
+          currency: entry.currency,
+          merchant: patch.merchant || undefined,
+          occurredAt: patch.occurredAt,
+          category: patch.category || undefined,
+          note: patch.note || undefined,
+          evidenceArtifactId: entry.evidence,
+        });
+        await load(month);
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [load, month, t],
+  );
 
   const monthOptions = Array.from(
     new Set([...(ledger?.months ?? []), ledger?.month].filter((m): m is string => !!m)),
@@ -148,6 +208,19 @@ export function BookkeepingPage() {
         </div>
       ) : ledger ? (
         <>
+          {actionError ? (
+            <Card
+              className="border-destructive/40 bg-destructive/5"
+              data-testid="bookkeeping-action-error"
+            >
+              <CardContent className="flex flex-col gap-1 p-3">
+                <span className="text-xs font-semibold text-destructive">
+                  {t('bookkeeping.actionFailed')}
+                </span>
+                <span className="break-words text-xs text-destructive/90">{actionError}</span>
+              </CardContent>
+            </Card>
+          ) : null}
           <section
             className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
             data-testid="bookkeeping-summary"
@@ -183,7 +256,14 @@ export function BookkeepingPage() {
             <Card>
               <CardContent className="divide-y divide-border p-0">
                 {ledger.entries.map((entry) => (
-                  <EntryRow key={entry.id} entry={entry} t={(key) => t(key)} />
+                  <EntryRow
+                    key={entry.id}
+                    entry={entry}
+                    busy={busyId === entry.id}
+                    onDelete={handleDelete}
+                    onCorrect={handleCorrect}
+                    t={(key) => t(key)}
+                  />
                 ))}
               </CardContent>
             </Card>
@@ -226,51 +306,206 @@ function SummaryCard({
   );
 }
 
+/** 更正表单的改动（用户改完之后的整组值）。 */
+interface CorrectPatch {
+  direction: 'expense' | 'income';
+  amount: number;
+  merchant: string;
+  occurredAt: string;
+  category: string;
+  note: string;
+}
+
 function EntryRow({
   entry,
+  busy,
+  onDelete,
+  onCorrect,
   t,
 }: {
   entry: BookkeepingEntry;
+  busy: boolean;
+  onDelete: (id: string) => Promise<void>;
+  onCorrect: (entry: BookkeepingEntry, patch: CorrectPatch) => Promise<void>;
   t: (key: string) => string;
 }) {
   const income = entry.direction === 'income';
+  // 删除是**两步**（硬删不可恢复）：先点「删除」⇒ 行内出现确认。
+  const [confirming, setConfirming] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState<CorrectPatch>({
+    direction: entry.direction === 'income' ? 'income' : 'expense',
+    amount: entry.amount,
+    merchant: entry.merchant ?? '',
+    occurredAt: entry.occurredAt,
+    category: entry.category,
+    note: entry.note ?? '',
+  });
+  const amountInvalid = !Number.isFinite(form.amount) || form.amount <= 0;
+
   return (
-    <div
-      className="flex items-center justify-between gap-3 px-4 py-3"
-      data-testid="bookkeeping-entry"
-    >
-      <div className="min-w-0 flex flex-col gap-0.5">
+    <div className="flex flex-col gap-2 px-4 py-3" data-testid="bookkeeping-entry">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 flex flex-col gap-0.5">
+          <div className="flex items-center gap-2">
+            <Badge variant={income ? 'success' : 'warning'} size="sm">
+              {directionLabel(entry.direction, t)}
+            </Badge>
+            <span className="truncate text-sm font-medium text-foreground">
+              {entry.merchant || '—'}
+            </span>
+            {entry.reverses ? (
+              <Badge variant="outline" size="sm" data-testid="bookkeeping-reverses">
+                {t('bookkeeping.reverses')}
+              </Badge>
+            ) : null}
+          </div>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span>{entry.occurredAt}</span>
+            <span>·</span>
+            <span>{categoryLabel(entry.category, t)}</span>
+            {entry.note ? (
+              <>
+                <span>·</span>
+                <span className="truncate">{entry.note}</span>
+              </>
+            ) : null}
+          </div>
+        </div>
         <div className="flex items-center gap-2">
-          <Badge variant={income ? 'success' : 'warning'} size="sm">
-            {directionLabel(entry.direction, t)}
-          </Badge>
-          <span className="truncate text-sm font-medium text-foreground">
-            {entry.merchant || '—'}
+          <div
+            className={`shrink-0 text-right text-sm font-semibold tabular-nums ${
+              income ? 'text-success' : 'text-destructive'
+            }`}
+          >
+            {income ? '+' : '−'}
+            {money(entry.amount)}
+            <span className="ml-1 text-xs font-normal text-muted-foreground">
+              {entry.currency}
+            </span>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            data-testid="bookkeeping-correct"
+            disabled={busy || editing}
+            onClick={() => {
+              setConfirming(false);
+              setEditing((v) => !v);
+            }}
+            icon={<Pencil className="h-3.5 w-3.5" />}
+          >
+            {t('bookkeeping.correct')}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            data-testid="bookkeeping-delete"
+            disabled={busy || confirming}
+            onClick={() => {
+              setEditing(false);
+              setConfirming(true);
+            }}
+            icon={<Trash2 className="h-3.5 w-3.5" />}
+          >
+            {t('bookkeeping.delete')}
+          </Button>
+        </div>
+      </div>
+
+      {confirming ? (
+        <div
+          className="flex flex-wrap items-center gap-2 rounded border border-destructive/40 bg-destructive/5 px-3 py-2"
+          data-testid="bookkeeping-delete-confirm"
+        >
+          <span className="text-xs text-destructive">
+            {t('bookkeeping.deleteConfirm')}
+          </span>
+          <Button
+            variant="destructive"
+            size="sm"
+            data-testid="bookkeeping-delete-yes"
+            disabled={busy}
+            onClick={() => void onDelete(entry.id)}
+          >
+            {t('bookkeeping.deleteYes')}
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setConfirming(false)}>
+            {t('bookkeeping.cancel')}
+          </Button>
+        </div>
+      ) : null}
+
+      {editing ? (
+        <div className="flex flex-col gap-2" data-testid="bookkeeping-correct-form">
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              value={form.direction}
+              onValueChange={(value) =>
+                setForm((f) => ({ ...f, direction: value as CorrectPatch['direction'] }))
+              }
+            >
+              <SelectTrigger className="w-28">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="expense">{t('bookkeeping.direction.expense')}</SelectItem>
+                <SelectItem value="income">{t('bookkeeping.direction.income')}</SelectItem>
+              </SelectContent>
+            </Select>
+            <Input
+              className="w-28"
+              data-testid="bookkeeping-correct-amount"
+              value={form.amount}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, amount: Number(e.target.value) }))
+              }
+            />
+            <span className="text-xs text-muted-foreground">{entry.currency}</span>
+            <Input
+              className="w-40"
+              placeholder={t('bookkeeping.merchant')}
+              value={form.merchant}
+              onChange={(e) => setForm((f) => ({ ...f, merchant: e.target.value }))}
+            />
+            <Input
+              className="w-44"
+              data-testid="bookkeeping-correct-date"
+              value={form.occurredAt}
+              onChange={(e) => setForm((f) => ({ ...f, occurredAt: e.target.value }))}
+            />
+            <Input
+              className="w-32"
+              placeholder={t('bookkeeping.categoryLabel')}
+              value={form.category}
+              onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              className="min-w-64 flex-1"
+              placeholder={t('bookkeeping.note')}
+              value={form.note}
+              onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
+            />
+            <Button
+              size="sm"
+              data-testid="bookkeeping-correct-save"
+              disabled={busy || amountInvalid || form.occurredAt.trim() === ''}
+              onClick={() => void onCorrect(entry, form)}
+            >
+              {t('bookkeeping.save')}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setEditing(false)}>
+              {t('bookkeeping.cancel')}
+            </Button>
+          </div>
+          {/* 更正＝冲正＋新笔：把这件事说给用户听（不悄悄改历史）。 */}
+          <span className="text-[11px] text-muted-foreground">
+            {t('bookkeeping.correctHint')}
           </span>
         </div>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span>{entry.occurredAt}</span>
-          <span>·</span>
-          <span>{categoryLabel(entry.category, t)}</span>
-          {entry.note ? (
-            <>
-              <span>·</span>
-              <span className="truncate">{entry.note}</span>
-            </>
-          ) : null}
-        </div>
-      </div>
-      <div
-        className={`shrink-0 text-right text-sm font-semibold tabular-nums ${
-          income ? 'text-success' : 'text-destructive'
-        }`}
-      >
-        {income ? '+' : '−'}
-        {money(entry.amount)}
-        <span className="ml-1 text-xs font-normal text-muted-foreground">
-          {entry.currency}
-        </span>
-      </div>
+      ) : null}
     </div>
   );
 }

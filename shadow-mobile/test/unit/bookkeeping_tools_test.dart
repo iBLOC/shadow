@@ -142,6 +142,78 @@ void main() {
         throwsA(isA<StateError>()),
       );
     });
+
+    test('同一次工具调用重试复用 clientEntryId；不同调用各一个', () async {
+      final drafts = <Map<String, dynamic>>[];
+      final registry = registryWith(
+        createBookkeepingEntry: (draft) async {
+          drafts.add(draft);
+          return <String, dynamic>{
+            'id': 'bookkeeping:abc',
+            'direction': 'expense',
+            'amount': 35.5,
+            'currency': 'CNY',
+            'occurredAt': '2026-11-29T12:30',
+            'category': 'food',
+          };
+        },
+      );
+      final tool = registry.lookup('bookkeeping_record')!;
+      const args = <String, dynamic>{
+        'direction': 'expense',
+        'amount': 35.5,
+        'occurred_at': '2026-11-29T12:30',
+      };
+
+      await tool.executeWithContext!(
+        args,
+        const ClientToolContext(toolCallId: 'call-1'),
+      );
+      // 同一次调用重试/重批 ⇒ ⇒ 同一个幂等键（端脑落在同一个本体主体上）。
+      await tool.executeWithContext!(
+        args,
+        const ClientToolContext(toolCallId: 'call-1'),
+      );
+      await tool.executeWithContext!(
+        args,
+        const ClientToolContext(toolCallId: 'call-2'),
+      );
+
+      expect(drafts, hasLength(3));
+      expect(drafts[0]['clientEntryId'], drafts[1]['clientEntryId']);
+      expect(drafts[2]['clientEntryId'], isNot(drafts[0]['clientEntryId']));
+      expect(drafts[0]['clientEntryId'], matches(uuid));
+    });
+
+    test('当轮图片的 artifactId 进草稿（证据图）', () async {
+      final drafts = <Map<String, dynamic>>[];
+      final registry = registryWith(
+        createBookkeepingEntry: (draft) async {
+          drafts.add(draft);
+          return <String, dynamic>{
+            'id': 'bookkeeping:abc',
+            'direction': 'expense',
+            'amount': 35.5,
+            'currency': 'CNY',
+            'occurredAt': '2026-11-29T12:30',
+            'category': 'food',
+          };
+        },
+      );
+      final tool = registry.lookup('bookkeeping_record')!;
+      await tool.executeWithContext!(
+        <String, dynamic>{
+          'direction': 'expense',
+          'amount': 35.5,
+          'occurred_at': '2026-11-29T12:30',
+        },
+        const ClientToolContext(
+          toolCallId: 'call-evidence',
+          attachmentArtifactIds: <String>['doc-9'],
+        ),
+      );
+      expect(drafts.single['evidenceArtifactId'], 'doc-9');
+    });
   });
 
   group('bookkeeping_list', () {

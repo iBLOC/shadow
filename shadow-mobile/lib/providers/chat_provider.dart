@@ -176,6 +176,13 @@ class ChatMessageModel {
   /// 回复自己**带一个「已停止」的标。
   final bool stopped;
 
+  /// 这一条**用户消息**带的图，在资料库里的 artifactId（归档之后）。
+  ///
+  /// ⚠️ 归档发生在**发出去那一刻** ⇒ ⇒ 「所有聊天图片都归档」；这一格让
+  /// 当前会话里的气泡能按引用画（字节不在消息里）。⚠️ 从服务端历史重建
+  /// 的旧轮**没有**这一格（端脑的会话轮只存文本）⇒ ⇒ 那一格仍欠（见台账）。
+  final List<String> artifactIds;
+
   ChatMessageModel(
     this.content,
     this.role, {
@@ -188,6 +195,7 @@ class ChatMessageModel {
     this.ttsSkipReason,
     this.a2uiSurfaceIds = const <String>[],
     this.stopped = false,
+    this.artifactIds = const <String>[],
   });
 
   /// 复制一份（改其中一格）⇒ ⇒ 标记「已跳过」时**不动**其它字段。
@@ -211,6 +219,7 @@ class ChatMessageModel {
       ttsSkipReason: ttsSkipReason ?? this.ttsSkipReason,
       a2uiSurfaceIds: a2uiSurfaceIds ?? this.a2uiSurfaceIds,
       stopped: stopped ?? this.stopped,
+      artifactIds: artifactIds,
     );
   }
 }
@@ -462,6 +471,14 @@ class ChatNotifier extends StateNotifier<ChatState> {
   /// 真去碰麦克风权限／录音那一族平台通道 ⇒ ⇒ 那一格才测得到）。
   final MultimodalInputManager _multimodalManager;
 
+  /// 聊天图片归档（可空 ⇒ 没接线就不归档，**如实降级**）。
+  final Future<String?> Function({
+    required String name,
+    required Uint8List bytes,
+    required String mime,
+  })?
+  _archiveChatImage;
+
   /// 人设提示词 —— 随**会话创建**送进端脑（`createConversation({ system })`）。
   ///
   /// 端脑把它记进会话记录并转发给叶区，模型才真的按这个人设说话。
@@ -603,10 +620,21 @@ class ChatNotifier extends StateNotifier<ChatState> {
     this._brainRunningProvider,
     // 多模态输入管理器 —— **注入**（判据用；生产不传）。
     MultimodalInputManager? multimodalManager,
+    // ⚠️ **聊天图片归档**（2026-12-01）—— **注入**（`StateNotifier` 没有
+    // `ref` ⇒ ⇒ 资料库客户端在 provider 里 `ref.read` 完再注进来，与
+    // `telencephalonClient` 那一族同一口径）。没注入（判据）⇒ 不归档：
+    // 图照样发，只是资料库里没有（**如实降级**，不是假装归档成功）。
+    Future<String?> Function({
+      required String name,
+      required Uint8List bytes,
+      required String mime,
+    })?
+    archiveChatImage,
   }) : _systemPromptProvider = systemPromptProvider ?? noSystemPrompt,
        _clientTools = clientTools ?? ClientToolRegistry(),
        _capabilityModeFor = capabilityModeFor ?? alwaysAskCapability,
        _aguiHttp = aguiHttpClient ?? http.Client(),
+       _archiveChatImage = archiveChatImage,
        // ⚠️ **这条 lint（prefer_initializing_formals）在私有字段上没法用**
        // ⇒ ⇒ initializing formal 会把参数名变成 `_multimodalManager`
        // ⇒ ⇒ **外部调不了那个名字**（私有命名参数）⇒ ⇒ 只能走公开名。
@@ -999,6 +1027,39 @@ class ChatNotifier extends StateNotifier<ChatState> {
       payloads.add(payload);
     }
 
+    // ⚠️ **所有聊天图片都归档**（2026-12-01 用户口径）—— 发出去那一刻
+    // 就把字节写进**资料库**（`kind=artifact`）⇒ ⇒ 图不再只活在协议里：
+    // 重开、别的面（资料库页）都看得见；记账的**证据图**也用它（这一轮
+    // 的 artifactId 会随工具上下文下发给 `bookkeeping_record`）。
+    //
+    // ⚠️ **归档失败不许挡住发送**（与生成图那条同一口径）：图照样发给
+    // 大脑，只是资料库里没有；原因记日志（不把「没归档」说成「没发出去」）。
+    final archivedByPath = <String, String>{};
+    for (var i = 0; i < attachments.length; i++) {
+      final attachment = attachments[i];
+      if (attachment.type != MultimodalInputType.image &&
+          attachment.type != MultimodalInputType.camera) {
+        continue;
+      }
+      final path = attachment.path;
+      if (path == null || path.isEmpty) continue;
+      try {
+        final file = File(path);
+        final bytes = await file.readAsBytes();
+        final mime = payloads[i]['media_type'] ?? 'application/octet-stream';
+        final name = file.uri.pathSegments.isNotEmpty
+            ? file.uri.pathSegments.last
+            : 'chat-image.jpg';
+        final archive = _archiveChatImage;
+        if (archive == null) continue;
+        final id = await archive(name: name, bytes: bytes, mime: mime);
+        if (id != null && id.isNotEmpty) archivedByPath[path] = id;
+      } catch (e) {
+        _log.warning('chat image archive failed: $e');
+      }
+    }
+    _turnAttachmentArtifactIds = archivedByPath.values.toList(growable: false);
+
     // ⚠️ **候选行在「发出去」这一刻就清** —— 不是等这一轮跑完。
     //
     // ⚠️ **为什么**（2026-11-26 用户逐字：「图片已经发送出去了但是还在
@@ -1043,6 +1104,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
               ChatRole.user,
               attachmentPath: attachment.path,
               attachmentType: attachment.type,
+              artifactIds: archivedByPath[attachment.path] != null
+                  ? <String>[archivedByPath[attachment.path]!]
+                  : const <String>[],
               createdAt: DateTime.now(),
             ),
       ],
@@ -1837,7 +1901,18 @@ class ChatNotifier extends StateNotifier<ChatState> {
     String? errorText;
     var ok = true;
     try {
-      result = await tool.execute(args);
+      // ⚠️ 优先走「带本次调用上下文」的那一格：记账的 clientEntryId 由
+      //    callId 派生 ⇒ ⇒ 同一次调用的重试/重批共用一个幂等键。
+      final withContext = tool.executeWithContext;
+      result = withContext != null
+          ? await withContext(
+              args,
+              ClientToolContext(
+                toolCallId: callId,
+                attachmentArtifactIds: _turnAttachmentArtifactIds,
+              ),
+            )
+          : await tool.execute(args);
     } catch (e) {
       ok = false;
       errorText = e.toString();
@@ -2261,6 +2336,12 @@ class ChatNotifier extends StateNotifier<ChatState> {
 /// **notifier** 记的 ⇒ ⇒ 两边要碰同一个格子 ⇒ ⇒ 进程内一份。
 String? _lastSentImagePath;
 
+/// 这一轮用户发的图，在资料库里的 artifactId（发送那一刻归档）。
+///
+/// ⚠️ 工具执行时要把它们带上（记账的证据图就是这一轮的那张）⇒ ⇒
+/// `ClientToolContext.attachmentArtifactIds`；每轮发送开头重置。
+List<String> _turnAttachmentArtifactIds = const <String>[];
+
 /// Provider for TtsEngine
 final ttsEngineProvider = Provider<TtsEngine>((ref) {
   return TtsEngine();
@@ -2268,6 +2349,31 @@ final ttsEngineProvider = Provider<TtsEngine>((ref) {
 
 /// Provider for ChatNotifier
 final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
+  // ⚠️ **聊天图片归档**（2026-12-01 用户口径：所有聊天图片都归档）——
+  // `StateNotifier` 没有 `ref` ⇒ ⇒ 在这里 `ref.read` 完**注进去**。
+  // 归档失败返回 null（图照样发，只是资料库里没有 ⇒ 如实降级）。
+  Future<String?> archiveChatImage({
+    required String name,
+    required Uint8List bytes,
+    required String mime,
+  }) async {
+    try {
+      final doc = await ref
+          .read(documentsClientProvider)
+          .upload(
+            name: name,
+            bytes: bytes,
+            mime: mime,
+            source: 'chat_attachment',
+          );
+      return doc.id;
+    } catch (e) {
+      // 归档失败不挡发送；原因记日志（界面不把「没归档」说成「没发出去」）。
+      Logger('ChatProvider').warning('archiveChatImage failed: $e');
+      return null;
+    }
+  }
+
   return ChatNotifier(
     ref.watch(ttsEngineProvider),
     ref.watch(telencephalonClientProvider),
@@ -2296,6 +2402,8 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
     // A2UI 那个 service —— **注进去**（`ChatNotifier` 是 `StateNotifier`，
     // 它**没有 `ref`** ⇒ ⇒ 那一格只能注入 ⇒ ⇒ 2026-11-17 修的编译缺口）。
     a2uiAgentService: ref.watch(a2uiAgentServiceProvider),
+    // 聊天图片归档（注入；`ChatNotifier` 没有 `ref`）。
+    archiveChatImage: archiveChatImage,
     //
     // 主题色 / 明暗走的是**用户的外观偏好** provider，和设置页改的
     // 是同一份 ⇒ 模型让手机换主题，换完设置页里也是同一个值。

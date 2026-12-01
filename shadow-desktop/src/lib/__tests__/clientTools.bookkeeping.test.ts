@@ -149,3 +149,43 @@ describe('bookkeeping_list', () => {
     expect(result.report).toContain('麦当劳');
   });
 });
+
+describe('bookkeeping_record 的幂等键与证据图', () => {
+  it('同一次工具调用的重试复用 clientEntryId；不同调用各一个', async () => {
+    let seq = 0;
+    vi.stubGlobal('crypto', {
+      randomUUID: () => `uuid-${++seq}`,
+    });
+    client.createBookkeepingEntry.mockResolvedValue(ENTRY);
+    const tool = desktopClientTools.lookup('bookkeeping_record')!;
+    const args = { direction: 'expense', amount: 35.5, occurred_at: '2026-11-29' };
+
+    await tool.execute(args, { toolCallId: 'call-1' });
+    await tool.execute(args, { toolCallId: 'call-1' });
+    await tool.execute(args, { toolCallId: 'call-2' });
+
+    const ids = client.createBookkeepingEntry.mock.calls.map(
+      (c: unknown[]) => (c[0] as { clientEntryId: string }).clientEntryId,
+    );
+    expect(ids[0]).toBe(ids[1]);
+    expect(ids[2]).not.toBe(ids[0]);
+  });
+
+  it('当轮图片归档后，草稿带 evidenceArtifactId（证据图）', async () => {
+    const { setTurnAttachmentArtifactIds } = await import('../chatAttachmentArtifacts');
+    setTurnAttachmentArtifactIds(['doc-7']);
+    client.createBookkeepingEntry.mockResolvedValue(ENTRY);
+    const tool = desktopClientTools.lookup('bookkeeping_record')!;
+
+    await tool.execute(
+      { direction: 'expense', amount: 35.5, occurred_at: '2026-11-29' },
+      { toolCallId: 'call-evidence' },
+    );
+
+    const draft = client.createBookkeepingEntry.mock.calls[0][0] as {
+      evidenceArtifactId?: string;
+    };
+    expect(draft.evidenceArtifactId).toBe('doc-7');
+    setTurnAttachmentArtifactIds([]);
+  });
+});

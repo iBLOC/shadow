@@ -26,8 +26,15 @@ subject + 带类型字面量的属性，并**自动登记属性类型**（`inges
 | `bookkeeping_occurred_at` | date | `YYYY-MM-DD` 或 `YYYY-MM-DDTHH:MM[:SS]`，必填 |
 | `bookkeeping_category` | string | `food|transport|shopping|housing|entertainment|medical|education|salary|red_packet|refund|other` |
 | `bookkeeping_note` | string | 可选 |
+| `bookkeeping_reverses` | string | 可选：这一笔冲的是哪一笔（冲正笔指回原笔） |
+| `bookkeeping_evidence` | string | 可选：订单/收据截图归档后的 artifactId（证据图） |
 
-- `clientEntryId`：客户端每次执行生成；同一 id 重试 ⇒ 同一 subject ⇒ 幂等（后写取代先写）。
+- 关系：`owns_bookkeeping`（`user:{tenant}` →账目）—— 账目因此进**本体图邻域**；
+  `bookkeeping_to_merchant/person/place`（账目 → 实体）。
+- `clientEntryId`：客户端每次**工具调用**生成；同一 `toolCallId` 的重试/重批复用
+  同一个 id ⇒ 同一 subject ⇒ 幂等（后写取代先写）⇒ 网络失败重试不重复入账。
+- 归属关系（`user:{tenant}` →账目）在**必填三格之后**写（给本体图用；读面只认
+  三格齐全，所以它不影响「半截写不可见」那一格）。
 
 ## 3. 写序＝提交语义
 
@@ -52,6 +59,25 @@ subject + 带类型字面量的属性，并**自动登记属性类型**（`inges
 
 `bookkeeping_list`（只读）回答「这个月花了多少」；模型只引用工具返回的数字。
 
+### 5.1 改/删（2026-12-01）
+
+- **删除 ＝ 撤回**（`DELETE /shadow/v1/bookkeeping/entries/{id}`，admin）：逐条
+  `retract` 这笔账在本体上的全部行（属性 ＋ 实体关系 ＋ 归属关系）⇒ 硬删、
+  不可恢复 ⇒ 界面**两步确认**。
+- **更正 ＝ 冲正 ＋ 新笔**（`POST /shadow/v1/bookkeeping/entries/{id}/reverse`）：
+  写一条方向相反的新笔并把 `bookkeeping_reverses` 指回原笔；原笔不动
+  ⇒ 审计痕迹完整；汇总照常包含冲正笔（原笔＋冲正笔配平，更正笔再计一次）。
+- 撤回要一条新的 HTTP 面：海马体 `DELETE /api/ontology/{tenant}/triples/{id}`
+  （store 的 `retract` 原本没有 HTTP 面 ⇒ 新增 handler ＋ 路由 ＋ face 描述）。
+
+### 5.2 证据图（2026-12-01）
+
+- 用户发的**所有聊天图片**在发送那一刻归档进资料库（`kind=artifact`,
+  `source=chat_attachment`）；桌面端用户气泡按 artifactId 取字节重画。
+- 记账草稿带 `evidenceArtifactId`（当轮第一张图的归档 id）⇒ 账目有证据字节，
+  且与资料库里那份是同一对象。
+- 归档失败**不挡发送**（只记日志）：图照样给大脑，资料库里没有 ⇒ 如实降级。
+
 ## 6. 闸（scripts/check-bookkeeping.mjs，K1–K8）
 
 - K1 只有一处存储（写 teach / 读 triples，GET 不写）
@@ -62,6 +88,10 @@ subject + 带类型字面量的属性，并**自动登记属性类型**（`inges
 - K6 写序与可见性（可选先写、必填后写；派生要求三格齐全）
 - K7 派生读面（months/entries/summary 从本体来；月过滤；按币种分组）
 - K8 入口/词表（agent-surface、两端路由、i18n/l10n 键、endpoint map）
+- K9 改/删（撤回硬删＝两步确认；冲正指回原笔＋新笔；路由/门型/两端界面）
+- K10 归属关系（seed 登记 `owns_bookkeeping`；入账在三格之后写）
+- K11 幂等（`clientEntryId` 按 `toolCallId` 复用，两端都递下去）
+- K12 证据图（聊天图片发送即归档；草稿带 `evidenceArtifactId`）
 
 `--self-test`：9 条内存变异，每条**恰好一红**；闸只在直接运行时判。已接 CI。
 
@@ -91,21 +121,19 @@ subject + 带类型字面量的属性，并**自动登记属性类型**（`inges
    ⇒ 处置：`git reset HEAD -- <paths>` 把 index 复原（内容零变化）；教条：**收尾必查
    `git status | grep '^D'`**，工作树＝HEAD 时那不是「在飞删除」，是索引噪音。
 
-## 8. 仍然欠着（v1 边界）
+## 8. 仍然欠着（v2 边界）
 
 - **真机级欠**：没有真 Tauri 窗口/真手机跑过「发截图 → 识别 → 确认 → 入账 → 账目页看得见」；读数是进程内＋契约级。
-- 用户发的截图**仍不归档**（全产品既有缺口）⇒ 账目没有证据字节，来源只有对话本身。
-- 没有改/删面（见 6.4）。
-- 不写 user→账目关系（关系类型没有 HTTP 教授面）⇒ 本体图视图里账目不成邻域；账目页按前缀派生。
+- **移动端旧轮图片不能按引用重画**：端脑的会话轮只存文本 ⇒ 重开之后用户发的图在气泡里没有（图仍在资料库页）；桌面端已按 artifactId 重画。
+- 撤回是**硬删**（海马体 `retract` 删边）⇒ 删了不可恢复；界面用两步确认兜着（没有回收站）。
+- 冲正笔与原笔的**配对**只在 `bookkeeping_reverses` 那一格（账目页标「冲正」），没有做「两笔折叠成一组」的展示。
 - 纯文本聊天模型发图会明确报错（既有闸），记账不绕过这一格。
 
-## 9. 读数
+## 9. 读数（2026-12-01 补）
 
-- 端脑 `cargo test --offline --lib bookkeeping`：**10/10**（假存储模拟 supersede/写序/半截不可见/月形状/多币种/幂等）。
-- 桌面新增判据：**15/15**（工具定义／卡片三态／页面）；全量 vitest **1969 过 / 0 红 / 35 跳**。
-- 移动新增判据：**14/14**（工具 8＋卡片 3＋面板 3）；全量 **1492 过 / 15 跳 / 3 红** —— 三条红是台账记录的**基线三件**（`flow_resume`／`generate_image`／`generate_video`），零新增。
-- 收尾修复：`memory_center` **10/10**（修前六红：chips 的 Expanded 撞无界宽度）；能力工具计数 **16**（`calendar_delete_event`）＋设置页两格按语义挑输入框，两文件 **13/13**。
-- 闸级：check-bookkeeping 8/8＋自检 9/9；端点地图记账条目 0 违例；agent-surface 0 阻断；client-tools 0 阻断；i18n 键完备；l10n 生成物同步；门策略＋镜像 parity 全绿；账本闸零违规。
-- 编译级：`cargo check --offline --lib` EXIT=0；桌面 `tsc --noEmit` EXIT=0；`flutter analyze` 本刀文件零新增。
-- ⚠️ 真机级欠：发截图 → 识别 → 确认 → 入账 → 账目页，没在真机／真 Tauri 窗口走过。
-- ⚠️ 流水线级欠：桌面那半与闸未提交；端脑在侧分支 `fix/agui-attachment-only-turn`，CI 没跑过这一刀。
+- 端脑 `cargo test --offline --lib bookkeeping`：**21/21**（含撤回/冲正/归属/证据/幂等的新判据）；全量 lib **1325 过 / 1 红** —— 那 1 条是台账记录的**既有红** `api::images::tests::png_dimensions_are_read_from_the_header`（不是本刀面）。
+- 桌面新增判据：**19/19**（工具定义 10／卡片三态 4／页面 5，含删除/更正/幂等/证据）；全量 vitest 见 CI 前最后一轮读数。
+- 移动新增判据：**15/15**（工具 10＋卡片 3＋面板 5，含删除/更正/幂等/证据）；全量 **1496 过 / 15 跳 / 3 红** —— 三条红是台账记录的**基线三件**（`flow_resume`／`generate_image`／`generate_video`），零新增。
+- 闸级：check-bookkeeping **12/12**＋自检 **13/13**（K9 改/删、K10 归属、K11 幂等、K12 证据）；端点地图记账条目 0 违例；门策略 83 条规则全命中；i18n 1271/1271；l10n 同步；账本闸零违规。
+- 编译级：端脑 `cargo check --offline --lib` EXIT=0；海马体 `cargo check -p hippocampus-server` EXIT=0；桌面 `tsc --noEmit` EXIT=0；`flutter analyze` 本刀文件 0 error。
+- ⚠️ 真机级欠：发截图 → 识别 → 确认 → 入账 → 账目页（＋删除/更正/证据图），没在真机／真 Tauri 窗口走过。

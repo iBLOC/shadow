@@ -67,6 +67,8 @@ shadow-desktop/src/lib/telencephalonClient.ts POST /api/flows aligned telencepha
 shadow-desktop/src/lib/telencephalonClient.ts POST /api/flows/{param}/run aligned telencephalon POST /api/flows/{id}/run
 shadow-desktop/src/lib/telencephalonClient.ts POST /shadow/v1/bookkeeping/entries aligned telencephalon POST /shadow/v1/bookkeeping/entries
 shadow-desktop/src/lib/telencephalonClient.ts GET /shadow/v1/bookkeeping/entries aligned telencephalon GET /shadow/v1/bookkeeping/entries
+shadow-desktop/src/lib/telencephalonClient.ts DELETE /shadow/v1/bookkeeping/entries/{param} aligned telencephalon DELETE /shadow/v1/bookkeeping/entries/{id}
+shadow-desktop/src/lib/telencephalonClient.ts POST /shadow/v1/bookkeeping/entries/{param}/reverse aligned telencephalon POST /shadow/v1/bookkeeping/entries/{id}/reverse
 shadow-desktop/src/lib/telencephalonClient.ts POST /api/flows/{param}/resume aligned telencephalon POST /api/flows/{id}/resume
 shadow-desktop/src/lib/telencephalonClient.ts GET /api/flows/draft aligned telencephalon GET /api/flows/draft
 shadow-desktop/src/lib/telencephalonClient.ts POST /api/flows/draft/{param}/promote aligned telencephalon POST /api/flows/draft/{id}/promote
@@ -170,6 +172,8 @@ shadow-mobile/lib/asr_engine.dart POST /api/telencephalon/voice/transcribe align
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /shadow/v1/identity aligned telencephalon POST /shadow/v1/identity
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /shadow/v1/bookkeeping/entries aligned telencephalon POST /shadow/v1/bookkeeping/entries
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart GET /shadow/v1/bookkeeping/entries aligned telencephalon GET /shadow/v1/bookkeeping/entries
+shadow-mobile/lib/services/telencephalon/telencephalon_client.dart DELETE /shadow/v1/bookkeeping/entries/{param} aligned telencephalon DELETE /shadow/v1/bookkeeping/entries/{id}
+shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /shadow/v1/bookkeeping/entries/{param}/reverse aligned telencephalon POST /shadow/v1/bookkeeping/entries/{id}/reverse
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /shadow/v1/conversations aligned telencephalon POST /shadow/v1/conversations
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /shadow/v1/conversations/{param}/import aligned telencephalon POST /shadow/v1/conversations/{id}/import
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /shadow/v1/conversations/{param}/messages aligned telencephalon POST /shadow/v1/conversations/{id}/messages

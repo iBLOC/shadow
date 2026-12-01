@@ -3336,6 +3336,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bookkeepingGoChat => 'Open chat';
 
   @override
+  String get bookkeepingDelete => 'Delete';
+
+  @override
+  String get bookkeepingCorrect => 'Correct';
+
+  @override
+  String get bookkeepingDeleteConfirm =>
+      'Delete this entry? This cannot be undone.';
+
+  @override
+  String get bookkeepingDeleteYes => 'Delete it';
+
+  @override
+  String get bookkeepingCancel => 'Cancel';
+
+  @override
+  String get bookkeepingSave => 'Save';
+
+  @override
+  String get bookkeepingActionFailed => 'That step did not go through';
+
+  @override
+  String get bookkeepingReverses => 'Reversal';
+
+  @override
+  String get bookkeepingCorrectHint =>
+      'Correct = reverse the original (it stays) + record a new entry; both remain in the ledger.';
+
+  @override
+  String get bookkeepingMerchant => 'Merchant';
+
+  @override
+  String get bookkeepingCategoryLabel => 'Category';
+
+  @override
+  String get bookkeepingNote => 'Note';
+
+  @override
   String get bookkeepingDirectionExpense => 'Expense';
 
   @override

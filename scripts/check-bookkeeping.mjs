@@ -23,6 +23,14 @@
  *   K7 **派生读面**：月过滤 / 按币种分组 / 月份列表都从本体派生；
  *      **不跨币种求和**。
  *   K8 **入口/词表**：agent-surface、两端路由、两端词表、endpoint map。
+ *   K9 **改/删两件事**：删除＝撤回（硬删，两步确认）；更正＝冲正（反向新笔
+ *      指回原笔）＋新笔 —— 路由/门型/领域函数/两端界面都要在。
+ *   K10 **归属关系**：`user:{tenant}` →账目 的关系在 seed 里登记、入账时
+ *      在三格之后写（不写 ⇒ 本体图里没有这笔账）。
+ *   K11 **幂等**：`clientEntryId` 按 `toolCallId` 复用（同一次调用的重试/
+ *      重批落在同一个本体主体上 ⇒ 不重复入账）。
+ *   K12 **证据图**：聊天图片发送那一刻归档（`source: chat_attachment`），
+ *      账目草稿带 `evidenceArtifactId`（有图可点开）。
  *
  * ## 用法
  *
@@ -39,7 +47,7 @@ import { fileURLToPath } from 'node:url';
 import { sibling } from './lib/sibling-repo.mjs';
 
 const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const RULE_COUNT = 8;
+const RULE_COUNT = 12;
 
 function hits(src, needle) {
   if (!needle) return 0;
@@ -84,6 +92,15 @@ export function readSources() {
     brainAgentLoop: readText(brainFiles.brainAgentLoop),
 
     desktopTools: readText(join(REPO_ROOT, 'shadow-desktop', 'src', 'lib', 'clientTools.ts')),
+    desktopClient: readText(
+      join(REPO_ROOT, 'shadow-desktop', 'src', 'lib', 'telencephalonClient.ts'),
+    ),
+    desktopPage: readText(
+      join(REPO_ROOT, 'shadow-desktop', 'src', 'pages', 'BookkeepingPage.tsx'),
+    ),
+    desktopConversation: readText(
+      join(REPO_ROOT, 'shadow-desktop', 'src', 'pages', 'ConversationPage.tsx'),
+    ),
     desktopCard: readText(
       join(REPO_ROOT, 'shadow-desktop', 'src', 'components', 'chat', 'ToolCallMessageCard.tsx'),
     ),
@@ -94,6 +111,10 @@ export function readSources() {
     mobileTools: readText(
       join(REPO_ROOT, 'shadow-mobile', 'lib', 'services', 'client_tools', 'client_tool_registry.dart'),
     ),
+    mobileClient: readText(
+      join(REPO_ROOT, 'shadow-mobile', 'lib', 'services', 'telencephalon', 'telencephalon_client.dart'),
+    ),
+    mobileChat: readText(join(REPO_ROOT, 'shadow-mobile', 'lib', 'providers', 'chat_provider.dart')),
     mobileCard: readText(
       join(REPO_ROOT, 'shadow-mobile', 'lib', 'widgets', 'chat', 'tool_call_card.dart'),
     ),
@@ -370,6 +391,138 @@ export function evaluate(s) {
     }
   }
 
+  // ── K9 改/删两件事（删除＝撤回硬删；更正＝冲正＋新笔）──────────
+  {
+    const doorHas = (method, suffix) =>
+      s.brainDoor
+        .split('\n')
+        .some(
+          (line) =>
+            line.trim().startsWith('/shadow/v1/bookkeeping/entries') &&
+            line.includes(suffix) &&
+            line.includes(method) &&
+            line.includes('admin'),
+        );
+    const apiRoutes =
+      api.includes('delete(retract_entry_handler)') &&
+      api.includes('post(reverse_entry_handler)') &&
+      api.includes('"/shadow/v1/bookkeeping/entries/{id}"') &&
+      api.includes('"/shadow/v1/bookkeeping/entries/{id}/reverse"');
+    const brainOps =
+      brain.includes('pub async fn retract_entry') &&
+      brain.includes('pub async fn reverse_entry') &&
+      brain.includes('reverses: Some(original.id.clone())');
+    const hardDelete = brain.includes('io.retract(id)');
+    const doorOk = doorHas('DELETE', '/*') && doorHas('POST', '/*/reverse');
+    const clientsOk =
+      s.desktopClient.includes('deleteBookkeepingEntry(') &&
+      s.desktopClient.includes('reverseBookkeepingEntry(') &&
+      s.mobileClient.includes('deleteBookkeepingEntry(') &&
+      s.mobileClient.includes('reverseBookkeepingEntry(');
+    const uiOk =
+      s.desktopPage.includes('bookkeeping-delete-confirm') &&
+      s.desktopPage.includes('bookkeeping-correct-form') &&
+      s.mobilePanel.includes('bookkeeping-delete-confirm') &&
+      s.mobilePanel.includes('bookkeeping-correct-form');
+    if (!apiRoutes || !brainOps || !hardDelete || !doorOk || !clientsOk || !uiOk) {
+      fail(
+        'K9',
+        'retract/reverse',
+        !apiRoutes
+          ? '端脑没有 DELETE /{id} 与 POST /{id}/reverse 两条路由'
+          : !brainOps
+            ? '撤回/冲正的领域函数缺失（或冲正没有指回原笔）'
+            : !hardDelete
+              ? '撤回没有真的 retract（会留下幽灵账目）'
+              : !doorOk
+                ? '门型表没有给撤回/冲正开写门（admin）'
+                : !clientsOk
+                  ? '两端客户端缺删除/冲正方法'
+                  : '两端账目页缺删除确认或更正表单',
+      );
+    }
+  }
+
+  // ── K10 归属关系（账目进本体图邻域）──────────────────────────
+  {
+    const seedOk =
+      brain.includes('"owns_bookkeeping"') && brain.includes('pub const R_OWNS');
+    const userOk = brain.includes('crate::hippo_store::user_entity_id(&auth.tenant)');
+    const marker = 'io.teach_entity(&io.user_subject(), R_OWNS, &validated.subject)';
+    const writeOk = brain.includes(marker);
+    const afterRequired =
+      brain.indexOf('validated.required_triples()') >= 0 &&
+      brain.indexOf('validated.required_triples()') < brain.indexOf(marker);
+    if (!seedOk || !userOk || !writeOk || !afterRequired) {
+      fail(
+        'K10',
+        'ownership',
+        !seedOk
+          ? 'schema 种子没有登记归属关系（写出来是幽灵关系）'
+          : !userOk
+            ? '用户主体没有从海马体租户推出'
+            : !writeOk
+              ? '入账没有写 user→账目 关系（账目进不了本体图）'
+              : '归属关系没有在三格之后写（写序被破坏）',
+      );
+    }
+  }
+
+  // ── K11 幂等（同一次工具调用重试复用 clientEntryId）────────────
+  {
+    const desktopOk =
+      s.desktopTools.includes('function bookkeepingEntryIdFor(toolCallId') &&
+      s.desktopTools.includes('bookkeepingEntryIds.get(toolCallId)') &&
+      s.desktopTools.includes('bookkeepingEntryIdFor(toolCallId)');
+    const desktopCallOk = s.desktopConversation.includes('toolCallId: call.id');
+    const mobileOk =
+      s.mobileTools.includes('String _bookkeepingEntryIdFor(String? toolCallId)') &&
+      s.mobileTools.includes('_bookkeepingEntryIds[key]') &&
+      s.mobileTools.includes('toolCallId: ctx.toolCallId');
+    const mobileCallOk = s.mobileChat.includes('toolCallId: callId');
+    if (!desktopOk || !desktopCallOk || !mobileOk || !mobileCallOk) {
+      fail(
+        'K11',
+        'idempotency',
+        !desktopOk
+          ? '桌面端的幂等键没有按 toolCallId 复用'
+          : !desktopCallOk
+            ? '桌面端执行工具时没有把 toolCallId 递下去'
+            : !mobileOk
+              ? '移动端的幂等键没有按 toolCallId 复用'
+              : '移动端执行工具时没有把 callId 递下去',
+      );
+    }
+  }
+
+  // ── K12 证据图（聊天图片归档 ＋ 账目引用）──────────────────────
+  {
+    const brainEvidence =
+      brain.includes('pub evidence_artifact_id') &&
+      brain.includes('(P_EVIDENCE, evidence.clone(), "string")');
+    const desktopArchive =
+      s.desktopConversation.includes("source: 'chat_attachment'") &&
+      s.desktopConversation.includes('setTurnAttachmentArtifactIds(') &&
+      s.desktopConversation.includes('user-attachments') &&
+      s.desktopTools.includes('turnAttachmentArtifactIds()[0]');
+    const mobileArchive =
+      s.mobileChat.includes("source: 'chat_attachment'") &&
+      s.mobileChat.includes('_turnAttachmentArtifactIds') &&
+      s.mobileTools.includes('evidenceArtifactId:') &&
+      s.mobileTools.includes('attachmentArtifactIds');
+    if (!brainEvidence || !desktopArchive || !mobileArchive) {
+      fail(
+        'K12',
+        'evidence',
+        !brainEvidence
+          ? '账目面没有证据图那一格（上传了也无处引用）'
+          : !desktopArchive
+            ? '桌面端没有把聊天图片归档并带进草稿'
+            : '移动端没有把聊天图片归档并带进草稿',
+      );
+    }
+  }
+
   return findings;
 }
 
@@ -458,7 +611,10 @@ function selfTest() {
         s.brainDoor = s.brainDoor
           .split('\n')
           .map((line) =>
-            line.includes('/shadow/v1/bookkeeping/entries')
+            // ⚠️ 只动**基础那条**（不带 `/*`）—— 带 `/*` 的是撤回/冲正，
+            //    动它们会让 K9 也红 ⇒ ⇒ 自检就不再是「恰好一条」。
+            line.includes('/shadow/v1/bookkeeping/entries') &&
+            !line.includes('/*')
               ? line.replace('admin', 'read')
               : line,
           )
@@ -469,10 +625,12 @@ function selfTest() {
       rule: 'K5',
       label: 'K5（谓词漂了）',
       mutate: (s) => {
-        s.brainBookkeeping = s.brainBookkeeping.replace(
-          'pub const P_AMOUNT: &str = "bookkeeping_amount";',
-          'pub const P_AMOUNT: &str = "amount";',
-        );
+        // ⚠️ **全局替换**：同一个词元在常量与 schema 种子里各有一处
+        // （两处都要漂，才叫「词汇漂了」）；只换第一处 ⇒ 判据被另一处喂饱
+        // ⇒ ⇒ 变异零红（自检自己逮到过一次）。
+        s.brainBookkeeping = s.brainBookkeeping
+          .split('"bookkeeping_amount"')
+          .join('"amount"');
       },
     },
     {
@@ -502,6 +660,46 @@ function selfTest() {
         s.agentSurface = s.agentSurface.replace(
           '"id": "bookkeeping"',
           '"id": "ledgerGone"',
+        );
+      },
+    },
+    {
+      rule: 'K9',
+      label: 'K9（冲正那扇门没开）',
+      mutate: (s) => {
+        s.brainDoor = s.brainDoor
+          .split('\n')
+          .filter((line) => !line.includes('/*/reverse'))
+          .join('\n');
+      },
+    },
+    {
+      rule: 'K10',
+      label: 'K10（归属关系没登记）',
+      mutate: (s) => {
+        // 常量与 schema 种子两处都要漂（同上一条）。
+        s.brainBookkeeping = s.brainBookkeeping
+          .split('"owns_bookkeeping"')
+          .join('"ownsGone"');
+      },
+    },
+    {
+      rule: 'K11',
+      label: 'K11（幂等键不复用）',
+      mutate: (s) => {
+        s.desktopTools = s.desktopTools.replace(
+          'bookkeepingEntryIds.get(toolCallId)',
+          "bookkeepingEntryIds.get('fixed')",
+        );
+      },
+    },
+    {
+      rule: 'K12',
+      label: 'K12（聊天图片不归档）',
+      mutate: (s) => {
+        s.desktopConversation = s.desktopConversation.replace(
+          "source: 'chat_attachment'",
+          "source: 'chat_image'",
         );
       },
     },

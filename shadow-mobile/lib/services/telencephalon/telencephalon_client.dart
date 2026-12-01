@@ -1079,6 +1079,36 @@ class TelencephalonClient {
     );
   }
 
+  /// **撤回**一笔账（`DELETE /shadow/v1/bookkeeping/entries/{id}`，写门）。
+  ///
+  /// ⚠️ 端脑/海马体这一面是**硬删**（不可恢复）⇒ ⇒ 界面必须先让用户确认；
+  /// 「更正」走 [reverseBookkeepingEntry]（原笔留着、写反向新笔）。
+  Future<void> deleteBookkeepingEntry(String id) async {
+    await _adminDelete(
+      '/shadow/v1/bookkeeping/entries/${Uri.encodeComponent(id)}',
+    );
+  }
+
+  /// **冲正**一笔账（`POST /shadow/v1/bookkeeping/entries/{id}/reverse`）。
+  ///
+  /// 写一条**反向**新笔并把 `bookkeeping_reverses` 指回原笔；原笔不动。
+  /// `clientEntryId` 是幂等键（同一次「更正」的重试复用同一个）。
+  Future<Map<String, dynamic>> reverseBookkeepingEntry(
+    String id, {
+    required String clientEntryId,
+    String? occurredAt,
+    String? note,
+  }) {
+    return _adminPost(
+      '/shadow/v1/bookkeeping/entries/${Uri.encodeComponent(id)}/reverse',
+      <String, dynamic>{
+        'clientEntryId': clientEntryId,
+        if (occurredAt != null && occurredAt.isNotEmpty) 'occurredAt': occurredAt,
+        if (note != null && note.trim().isNotEmpty) 'note': note,
+      },
+    );
+  }
+
   /// PATCH —— 端脑**改单个叶区**用的动词。
   ///
   /// ⚠️ **门型**：`/api/telencephalon/agents/*` 在门型表里是 `auto`

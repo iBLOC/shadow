@@ -67,6 +67,18 @@ class ClientTool {
   /// 这样模型知道自己这条路走不通，而不是卡在等结果上）。
   final Future<Object?> Function(Map<String, dynamic> args) execute;
 
+  /// 需要**本次工具调用**上下文的执行入口（可选）。
+  ///
+  /// ⚠️ 单开一格而不是改 [execute] 的签名：三十多个工具与它们的判据都按
+  /// 单参形状写死 ⇒ ⇒ 改签名会把它们全部变成编译错。只有真的需要
+  /// `toolCallId` 的工具（记账的幂等键）才走这一格；
+  /// 执行方**优先用这一格**（见 `chat_provider._runToolCall`）。
+  final Future<Object?> Function(
+    Map<String, dynamic> args,
+    ClientToolContext ctx,
+  )?
+  executeWithContext;
+
   const ClientTool({
     required this.name,
     required this.description,
@@ -74,6 +86,23 @@ class ClientTool {
     this.parameters,
     this.capability,
     required this.execute,
+    this.executeWithContext,
+  });
+}
+
+/// 执行客户端工具时可以带上的**本次调用**上下文。
+class ClientToolContext {
+  /// 这次工具调用的稳定 id（同一次调用重试/重批复用同一个）——
+  /// 记账的 `clientEntryId` 由它派生 ⇒ ⇒ 网络失败重试不会重复入账。
+  final String? toolCallId;
+
+  /// 这一轮用户发的图在资料库里的 artifactId（发送那一刻归档）。
+  /// 记账的**证据图**取第一张（订单截图）。
+  final List<String> attachmentArtifactIds;
+
+  const ClientToolContext({
+    this.toolCallId,
+    this.attachmentArtifactIds = const <String>[],
   });
 }
 
@@ -1818,19 +1847,16 @@ ClientToolRegistry buildMobileClientTools({
         },
         'required': ['direction', 'amount', 'occurred_at'],
       },
-      execute: (args) async {
-        if (createBookkeepingEntry == null) {
-          // ⚠️ **没接线 ⇒ 响亮失败** —— 不许让「没接线」长得像「已入账」。
-          throw StateError('bookkeeping_record is not wired on this client');
-        }
-        final entry = await createBookkeepingEntry(
-          _bookkeepingDraftFromArgs(args),
-        );
-        return <String, dynamic>{
-          'report': _bookkeepingReceipt(entry),
-          'entry': entry,
-        };
-      },
+      execute: (args) => _executeBookkeepingRecord(
+        args,
+        create: createBookkeepingEntry,
+      ),
+      executeWithContext: (args, ctx) => _executeBookkeepingRecord(
+        args,
+        create: createBookkeepingEntry,
+        toolCallId: ctx.toolCallId,
+        attachmentArtifactIds: ctx.attachmentArtifactIds,
+      ),
     ),
     ClientTool(
       name: 'bookkeeping_list',
@@ -1963,11 +1989,59 @@ String _bookkeepingUuidV4() {
       '${h.substring(16, 20)}-${h.substring(20)}';
 }
 
+/// 同一次工具调用（toolCallId）只生成一次 `clientEntryId`、重试/重批复用
+/// ⇒ ⇒ 端脑按同一个本体主体落账（属性后写取代先写）⇒ ⇒ 网络失败重试
+/// **不会重复入账**。
+final Map<String, String> _bookkeepingEntryIds = <String, String>{};
+
+String _bookkeepingEntryIdFor(String? toolCallId) {
+  final key = toolCallId?.trim();
+  if (key == null || key.isEmpty) return _bookkeepingUuidV4();
+  final existing = _bookkeepingEntryIds[key];
+  if (existing != null) return existing;
+  final id = _bookkeepingUuidV4();
+  _bookkeepingEntryIds[key] = id;
+  return id;
+}
+
+/// 记账工具的执行体（`execute` 与 `executeWithContext` 共用一份）。
+///
+/// ⚠️ 运输那一半（`create`）**从调用方传进来** —— 它是
+/// `buildClientToolRegistry` 的可空注入参数，顶层函数看不见那个作用域。
+Future<Object?> _executeBookkeepingRecord(
+  Map<String, dynamic> args, {
+  required Future<Map<String, dynamic>> Function(Map<String, dynamic>)?
+  create,
+  String? toolCallId,
+  List<String> attachmentArtifactIds = const <String>[],
+}) async {
+  if (create == null) {
+    // ⚠️ **没接线 ⇒ 响亮失败** —— 不许让「没接线」长得像「已入账」。
+    throw StateError('bookkeeping_record is not wired on this client');
+  }
+  final entry = await create(
+    _bookkeepingDraftFromArgs(
+      args,
+      toolCallId: toolCallId,
+      evidenceArtifactId:
+          attachmentArtifactIds.isEmpty ? null : attachmentArtifactIds.first,
+    ),
+  );
+  return <String, dynamic>{
+    'report': _bookkeepingReceipt(entry),
+    'entry': entry,
+  };
+}
+
 /// 模型给的参数 → 端脑写路由的草稿。
 ///
 /// ⚠️ **拿不准就抛**（不许悄悄记一笔错的）：方向/金额/日期缺了或读不出
 /// ⇒ ⇒ 模型会看到原因并去问用户。
-Map<String, dynamic> _bookkeepingDraftFromArgs(Map<String, dynamic> args) {
+Map<String, dynamic> _bookkeepingDraftFromArgs(
+  Map<String, dynamic> args, {
+  String? toolCallId,
+  String? evidenceArtifactId,
+}) {
   final direction = (_bookkeepingText(args['direction']) ?? '').toLowerCase();
   if (!_bookkeepingDirections.contains(direction)) {
     throw ArgumentError(
@@ -2020,7 +2094,7 @@ Map<String, dynamic> _bookkeepingDraftFromArgs(Map<String, dynamic> args) {
   final place = _bookkeepingText(args['place']);
 
   return <String, dynamic>{
-    'clientEntryId': _bookkeepingUuidV4(),
+    'clientEntryId': _bookkeepingEntryIdFor(toolCallId),
     'direction': direction,
     'amount': amount,
     if (currency != null) 'currency': currency,
@@ -2031,6 +2105,10 @@ Map<String, dynamic> _bookkeepingDraftFromArgs(Map<String, dynamic> args) {
     // 人／地点 ⇒ 本体图里的**实体**（端脑把关系类型也一并登记）。
     if (person != null) 'person': person,
     if (place != null) 'place': place,
+    // 证据图：当轮那张订单/收据截图归档后的 artifactId（由客户端带，
+    // 模型不填这一格）。
+    if (evidenceArtifactId != null && evidenceArtifactId.isNotEmpty)
+      'evidenceArtifactId': evidenceArtifactId,
   };
 }
 
