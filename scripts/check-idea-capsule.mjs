@@ -18,7 +18,7 @@
  * **只走海马体 relations 面**；提议轮文本**必须逐字带 proposal id**
  * （M3 配对的钥匙 —— id 不进轮文本，M3 永远配不上，而全程没有一处报错）。
  *
- * ## 十四条
+ * ## 十五条
  *
  *   C1 **契约面**：端脑意图清单（`INTENT_SYSTEM_PROMPT`）有 `idea_capture`／
  *      `idea_query` 两行 ＋「照抄、不评价」纪律词；解析两臂存在且载荷**必填**。
@@ -44,6 +44,10 @@
  *      想法库 → 提议 → 「做吧」 → 带溯源的任务」是否**真接得上**，须有同一条
  *      E2E 测试里**五段锚都在场**的见证（判**代码**，剥注释——doc 散文里有
  *      同一词元不算）。
+ *   C15 **执行计划每一跳单独钉**：decompose 那一刀从契约到物化有六跳 —— prompt
+ *      契约点名 `steps` / parse 防御性消费（上限 `MAX_STEPS_PER_PROPOSAL`）/
+ *      提议账带字段 / 提议轮真读它 / tick 写进账行 / 「做吧」臂物化成带
+ *      `idea-step` 的步骤任务 ⇒ ⇒ 「初步计划」不许停在回复里的散文。
  *
  * ## 用法
  *
@@ -62,7 +66,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 14;
+export const RULE_COUNT = 15;
 
 /** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则 ⇒ ⇒ 不用怕反斜杠被吃）。 */
 function hits(src, needle) {
@@ -372,13 +376,46 @@ export function evaluate(sources) {
   // C13 —— 执行物化带溯源：create＋confirm＋idea 溯源 tag＋失败如实
   {
     const answerArm = segmentBetween(lobesSrc, '"answer_idea" =>', '"check_reminders" =>');
+    // ⚠️ 锚钉**主任务那一行的逐字形状**：步骤任务的 tags 写法不同（多行＋
+    //   idea-step），不能顶缸；主任务丢溯源＝「已立项」反查断链。
     if (
       !answerArm.includes('create_task(') ||
       !answerArm.includes('confirm_task(') ||
-      !answerArm.includes('tags: Some(vec![format!("idea:')
+      !answerArm.includes('tags: Some(vec![format!("idea:{proposal_id}")]),')
     ) {
       add('C13', 'telencephalon/src/lobes/mod.rs',
         'confirmed 支没有物化成任务（或物化时丢了 idea 溯源 tag）⇒ ⇒「已立项」是句谎话，或任务再也无法反查回想法');
+    }
+  }
+
+  // C15 —— 执行计划每一跳单独钉（契约→解析→账→轮→写→物化）
+  {
+    // ⚠️ 六跳各用**语义切段**（裸搜整份文件会被 doc 散文与测试段顶缸——
+    // scoutSrc 已剥注释；lobesSrc 这里也要剥：arm 里的注释写着 idea-step）。
+    const promptSegment = segmentBetween(scoutSrc, 'pub fn evaluation_prompt', 'pub fn parse_evaluation');
+    const parseSegment = segmentBetween(scoutSrc, 'pub fn parse_evaluation', 'pub fn proposal_gate');
+    const recordSegment = segmentBetween(scoutSrc, 'pub struct ProposalRecord', 'pub fn evaluation_prompt');
+    const turnSegment = segmentBetween(scoutSrc, 'pub fn format_proposal_turn', 'impl IdeaScout {');
+    const tickSegment = segmentBetween(scoutSrc, 'impl IdeaScout {', 'mod tests {');
+    const lobesNoComments = stripComments(lobesSrc);
+    const answerArm = segmentBetween(lobesNoComments, '"answer_idea" =>', '"check_reminders" =>');
+    const links = [
+      // ⚠️ 真形状是 Rust 字符串里的 `\"steps\"`（转义引号）⇒ ⇒ 判裸词 `steps`
+      //   （与 M-C1 同一坑：钉带引号的词元永远找不到）。段切＋剥注释已挡住顶缸。
+      ['契约：prompt 点名 steps 字段', promptSegment.includes('steps')],
+      ['解析：parse 真消费 MAX_STEPS_PER_PROPOSAL（上限＋防御）', parseSegment.includes('MAX_STEPS_PER_PROPOSAL')],
+      ['账：ProposalRecord 带 steps 字段', recordSegment.includes('steps: Vec<String>')],
+      ['轮：提议轮真读 p.steps（计划进轮文本，不是只在回复里）', turnSegment.includes('p.steps')],
+      ['写：tick 把 ev.steps 写进提议账行', tickSegment.includes('ev.steps')],
+      ['物化：「做吧」臂把 steps 逐条 create＋confirm 成带 idea-step 的步骤任务',
+        answerArm.includes('matched.steps.iter()') && answerArm.includes('"idea-step"')],
+    ];
+    for (const [label, ok] of links) {
+      if (!ok) {
+        add('C15', 'telencephalon/src/lobes/idea_scout.rs ＋ src/lobes/mod.rs',
+          `执行计划缺跳 ${label} ⇒ ⇒ 「初步计划」停在散文或账行：用户批准的是一条计划，` +
+          '任务板上却只有一条任务（或步骤进不了账）⇒ 每一跳都要单独钉');
+      }
     }
   }
 
@@ -572,6 +609,21 @@ function goodFixtures() {
       '                    })',
       '                    .await?;',
       '                let task = self.task_store.confirm_task(confirmation).await?;',
+      '                for (i, step) in matched.steps.iter().enumerate() {',
+      '                    let step_task = self.task_store',
+      '                        .create_task(task_store::CreateTaskRequest {',
+      '                            title: step.clone(),',
+      '                            tags: Some(vec![format!("idea:{proposal_id}"), "idea-step".to_string()]),',
+      '                            reminder: None,',
+      '                        })',
+      '                        .await?;',
+      '                    self.task_store.confirm_task(task_store::TaskConfirmation {',
+      '                        task_id: step_task.id.clone(),',
+      '                        confirmed: true,',
+      '                        modifications: None,',
+      '                    })',
+      '                    .await?;',
+      '                }',
       '            }',
       '            "check_reminders" => { todo!() }',
     ].join(NL),
@@ -618,6 +670,28 @@ function goodFixtures() {
       'pub const SCORE_THRESHOLD: u32 = 70;',
       'pub const MAX_PROPOSALS_PER_DAY: usize = 3;',
       'pub const COOLDOWN_DAYS: i64 = 7;',
+      'pub const MAX_STEPS_PER_PROPOSAL: usize = 4;',
+      '',
+      'pub struct ProposalRecord {',
+      '    pub id: String,',
+      '    #[serde(default)]',
+      '    pub steps: Vec<String>,',
+      '}',
+      '',
+      'pub fn evaluation_prompt(ideas: &[(String, String)]) -> String {',
+      '    concat!(',
+      '        "每行一条对象：{\\"uri\\":..., \\"score\\":..., \\"summary\\":..., \\"related\\": [...], \\"steps\\": [把想法落成行动的具体步骤：2到4条祈使句，按先后顺序；想不出就空数组]}",',
+      '    )',
+      '}',
+      '',
+      'pub fn parse_evaluation(raw: &str) -> Result<Vec<IdeaEvaluation>, String> {',
+      '    let steps = item',
+      '        .get("steps")',
+      '        .and_then(|x| x.as_array())',
+      '        .map(|a| a.iter().filter_map(|s| s.as_str()).take(MAX_STEPS_PER_PROPOSAL).collect())',
+      '        .unwrap_or_default();',
+      '    Ok(evaluations)',
+      '}',
       '',
       'pub fn proposal_gate(',
       '    score: u32, idea_uri: &str, past_proposals: &[ProposalRecord], today_count: usize,',
@@ -639,6 +713,7 @@ function goodFixtures() {
       '}',
       '',
       'pub fn format_proposal_turn(p: &ProposalRecord) -> String {',
+      '    let plan = if p.steps.is_empty() { String::new() } else { format!("\\n初步计划：{}", p.steps.join("\\n")) };',
       '    format!("💡【想法提议 · {}】\\n「{}」\\n可行性 {}/100", p.id, p.idea_text, p.score)',
       '}',
       '',
@@ -694,6 +769,7 @@ function goodFixtures() {
       '    }',
       '    pub async fn tick(&self, state: &AppState, conv_store: &ConversationStore) -> ScoutReport {',
       '        crate::hippo_store::add_relation(&a, &b, "similar_to").await?;',
+      '        let proposal = ProposalRecord { id: id.clone(), steps: ev.steps.clone() };',
       '        let turn_text = format_proposal_turn(&proposal);',
       '        crate::hippo_store::upsert_memory(&uri, &content, DIM_RESOURCES).await?;',
       '        conv_store.append(&conv.id, turn).await;',
@@ -882,7 +958,7 @@ function selfTest() {
       rule: 'C12',
     },
     {
-      name: 'M-C13 物化任务丢掉 idea 溯源 tag ⇒ 任务无法反查回想法',
+      name: 'M-C13 主任务丢掉 idea 溯源 tag ⇒ 任务无法反查回想法',
       key: 'lobesSrc',
       text: good.lobesSrc.replace(
         '                        tags: Some(vec![format!("idea:{proposal_id}")]),',
@@ -898,6 +974,12 @@ function selfTest() {
         '    let _ = body;', // 断言拆了，散文还在 ⇒ 不剥注释的尺子会被顶缸
       ),
       rule: 'C14',
+    },
+    {
+      name: 'M-C15 prompt 契约摘掉 steps 那一格 ⇒ 计划停在散文，步骤进不了账',
+      key: 'scoutSrc',
+      text: good.scoutSrc.replace(', \\"steps\\": [把想法落成行动的具体步骤：2到4条祈使句，按先后顺序；想不出就空数组]', ''),
+      rule: 'C15',
     },
   ];
 
