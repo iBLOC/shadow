@@ -169,6 +169,32 @@ jobs:
       - name: Bookkeeping gate check (self-test)
         run: node shadow/scripts/check-bookkeeping.mjs --self-test
 
+      # 说话人事实闸 —— 「这一轮是谁说的」能不能活到重开。
+      # ⚠️ 它判**海马体 ＋ 端脑** ⇒ ⇒ 必须在本 job（本 job 已 checkout 整套
+      #    兄弟仓，海马体与端脑都在清单里）⇒ ⇒ 布局 A/B 都命中 ⇒ ⇒ 不落「判不了」。
+      # ⚠️ 十二条判据里 S3（演进失败说真话）/ S9（写失败不许长得像成功）/
+      #    S10（整个 handler 面零裸 String）/ S11（失败路径的判据不许退化）/
+      #    S12（「没有」不许被压成「坏了」）是**安全阀** —— 摘掉它们编译照样过
+      #    ⇒ ⇒ 唯一的证据是**形状**。
+      - name: Speaker facts gate check
+        run: node shadow/scripts/run-gate-once.mjs shadow/scripts/check-speaker-facts.mjs
+
+      - name: Speaker facts gate check (self-test)
+        run: node shadow/scripts/check-speaker-facts.mjs --self-test
+
+      # 读面租户闸 —— 「读错了桶」不许长得像「没有记忆」。
+      # ⚠️ 它判 **端脑**（`src/api/hippocampus_public.rs` ＋ `src/hippo_store.rs`
+      #    ＋ 那条行为级 e2e）⇒ ⇒ 必须在本 job（本 job 已 checkout 端脑）。
+      # ⚠️ 四条判据里 T2（读面不写死租户字面量）是这次真缺陷的靶子：五处写死
+      #    `"default"` ⇒ ⇒ 挂了设备身份的机器上「写进去的看不见」（数据在
+      #    persona 桶、读面盯着另一个桶）⇒ ⇒ 编译得过、跑得起来、界面不报错
+      #    ⇒ ⇒ 唯一的证据是**形状**；T4 是它的行为级见证（不许只剩形状）。
+      - name: Read-face tenant gate check
+        run: node shadow/scripts/run-gate-once.mjs shadow/scripts/check-tenant-source.mjs
+
+      - name: Read-face tenant gate check (self-test)
+        run: node shadow/scripts/check-tenant-source.mjs --self-test
+
       # 本地模型下载闸 —— 「**手机上真的能把模型下下来、下下来就能用**」这一刀的门面。
       # ⚠️ 它判 **neuron ＋ 端脑 ＋ 大脑宿主 ＋ 两端客户端**（neuron / telencephalon /
       #    encephalon / shadow-mobile / shadow-desktop）⇒ ⇒ 必须在本 job（本 job 已
