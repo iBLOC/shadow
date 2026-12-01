@@ -144,6 +144,16 @@
       "mobile": { "route": "/ontology", "nav": false, "secondary": true }
     },
     {
+      "id": "bookkeeping",
+      "group": "capability",
+      "labelKey": "surface.bookkeeping",
+      "canonical": "/bookkeeping",
+      "form": { "desktop": "page", "mobile": "page" },
+      "icon": "scroll",
+      "desktop": { "route": "/bookkeeping", "nav": true },
+      "mobile": { "route": "/bookkeeping", "nav": false, "secondary": true }
+    },
+    {
       "id": "group",
       "group": "work",
       "labelKey": "surface.group",
@@ -471,7 +481,8 @@
             "flows",
             "prompt-settings",
             "workflow-studio",
-            "ontology"
+            "ontology",
+            "bookkeeping"
           ]
         },
         {

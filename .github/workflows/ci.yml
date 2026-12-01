@@ -158,6 +158,17 @@ jobs:
       - name: Ontology network gate check (self-test)
         run: node shadow/scripts/check-ontology-network.mjs --self-test
 
+      # 记账闸 —— 「订单截图 → VLM → 用户确认 → 本体账目」这一刀的门面。
+      # ⚠️ 它判**端脑 ＋ 两端客户端 ＋ 父仓入口** ⇒ ⇒ 必须在本 job（已 checkout
+      #    端脑）⇒ ⇒ 布局 A/B 都命中 ⇒ ⇒ 不落「判不了」。
+      # ⚠️ 八条判据里 K2（确认才写）/ K6（写序＝提交语义）是**安全阀** ——
+      #    摘掉它们编译照样过 ⇒ ⇒ 唯一的证据是**形状**。
+      - name: Bookkeeping gate check
+        run: node shadow/scripts/run-gate-once.mjs shadow/scripts/check-bookkeeping.mjs
+
+      - name: Bookkeeping gate check (self-test)
+        run: node shadow/scripts/check-bookkeeping.mjs --self-test
+
       # 本地模型下载闸 —— 「**手机上真的能把模型下下来、下下来就能用**」这一刀的门面。
       # ⚠️ 它判 **neuron ＋ 端脑 ＋ 大脑宿主 ＋ 两端客户端**（neuron / telencephalon /
       #    encephalon / shadow-mobile / shadow-desktop）⇒ ⇒ 必须在本 job（本 job 已
