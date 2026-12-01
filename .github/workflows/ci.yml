@@ -779,6 +779,18 @@ jobs:
       - name: Ledger take-discipline check
         run: node scripts/run-gate-once.mjs --strict scripts/check-ledger-codepoint-take.mjs
 
+      # ⚠️ 台账**可读性**闸（2026-12-01 新增）—— 与上面那道「码本自洽」闸**是两种性质**：
+      #   码位闸查「自洽」（码位两两不同 ＋ 注解与真实码位一致）；
+      #   这一道查「**可读**」（条目不许被压成一行、段落不许被逗号顶替）。
+      #   ⇒ ⇒ 2026-12-01 那次「整条压成一行」的事故里，码位闸**一条都红不了**
+      #   （条目数不变、码位不变、圈码声明照旧在）⇒ ⇒ 台账已经不能读而闸报「零违规」。
+      # ⇒ ⇒ 基线豁免集也要 git 历史 ⇒ ⇒ 同一个 job（fetch-depth: 0）里跑。
+      - name: Ledger readability self-test
+        run: node scripts/check-ledger-readability.mjs --self-test
+
+      - name: Ledger readability check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-ledger-readability.mjs
+
   # ── 跨仓 Legacy residue 闸（2026-11-06 改名前：Cortex 残留闸）──────
   # ⚠️ iBLOC 这套栈是**十几个独立 git 仓** ⇒ 闸只住在 shadow 仓的话，
   #    **另外那些仓没人盯**（2026-11 实测：prefrontal 的 tool 描述里还写着
