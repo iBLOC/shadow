@@ -1067,10 +1067,13 @@ class TelencephalonClient {
   Future<Map<String, dynamic>> listBookkeepingEntries({
     String? month,
     String? direction,
+    bool deleted = false,
   }) {
     final query = <String, String>{};
     if (month != null && month.isNotEmpty) query['month'] = month;
     if (direction != null && direction.isNotEmpty) query['direction'] = direction;
+    // ⚠️ `deleted=1` 那一面是**回收站**（只列软撤的账目）；缺省＝正常那一面。
+    if (deleted) query['deleted'] = '1';
     // ⚠️ 查询串写在字面量里（`?` 紧挨着路径，与 graph 面同一写法）：
     // 端点地图的尺子把「? 之后」整段剥掉；写成 `$qs` 会被认成路径参数
     // ⇒ ⇒ 表里的行「客户端有调用点、但表里没登记」当场红。
@@ -1079,13 +1082,29 @@ class TelencephalonClient {
     );
   }
 
-  /// **撤回**一笔账（`DELETE /shadow/v1/bookkeeping/entries/{id}`，写门）。
+  /// **删除**一笔账（`DELETE /shadow/v1/bookkeeping/entries/{id}`，写门）。
   ///
-  /// ⚠️ 端脑/海马体这一面是**硬删**（不可恢复）⇒ ⇒ 界面必须先让用户确认；
-  /// 「更正」走 [reverseBookkeepingEntry]（原笔留着、写反向新笔）。
+  /// ⚠️ **软撤**（不是硬删）：端脑写一格 `bookkeeping_deleted` ⇒ ⇒ 这一笔
+  /// 进**回收站**（读面 `?deleted=1`）⇒ ⇒ **删错了能捞回来**。
+  /// 彻底抹掉走 [purgeBookkeepingEntry]（不可恢复）。
   Future<void> deleteBookkeepingEntry(String id) async {
     await _adminDelete(
       '/shadow/v1/bookkeeping/entries/${Uri.encodeComponent(id)}',
+    );
+  }
+
+  /// **恢复**一笔软撤的账（`POST /shadow/v1/bookkeeping/entries/{id}/restore`）。
+  Future<void> restoreBookkeepingEntry(String id) async {
+    await _adminPost(
+      '/shadow/v1/bookkeeping/entries/${Uri.encodeComponent(id)}/restore',
+      <String, dynamic>{},
+    );
+  }
+
+  /// **彻底抹掉**一笔账（`DELETE .../{id}/purge`）—— 硬删、不可恢复。
+  Future<void> purgeBookkeepingEntry(String id) async {
+    await _adminDelete(
+      '/shadow/v1/bookkeeping/entries/${Uri.encodeComponent(id)}/purge',
     );
   }
 

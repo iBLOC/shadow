@@ -56,30 +56,36 @@ export function BookkeepingPage() {
   // 行内操作：哪一行在忙（删除/更正）＋ 那一次的原话失败（不与读失败混）。
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  // **回收站那一面**（`deleted=1`）：只列软撤的账目，可恢复／可彻底删。
+  const [inBin, setInBin] = useState(false);
 
-  const load = useCallback(async (nextMonth: string | null) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const next = await telencephalonClient.listBookkeepingEntries(
-        nextMonth ? { month: nextMonth } : {},
-      );
-      setLedger(next);
-      setMonth(next.month);
-    } catch (err) {
-      // 原话保留 —— 页面下方原样展示（不塞进 i18n 插值）。
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const load = useCallback(
+    async (nextMonth: string | null, deleted = false) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const next = await telencephalonClient.listBookkeepingEntries({
+          ...(nextMonth ? { month: nextMonth } : {}),
+          ...(deleted ? { deleted: true } : {}),
+        });
+        setLedger(next);
+        setMonth(next.month);
+      } catch (err) {
+        // 原话保留 —— 页面下方原样展示（不塞进 i18n 插值）。
+        setError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
-    void load(null);
-  }, [load]);
+    void load(null, inBin);
+  }, [load, inBin]);
 
   /**
-   * **撤回一笔**（硬删，用户已在行内二次确认过）。删完重读 —— 数字只有
+   * **删除一笔**（软撤 ⇒ 进回收站，可恢复）。删完重读 —— 数字只有
    * 派生那一份，页面不自己扣减。
    */
   const handleDelete = useCallback(
@@ -88,14 +94,52 @@ export function BookkeepingPage() {
       setActionError(null);
       try {
         await telencephalonClient.deleteBookkeepingEntry(id);
-        await load(month);
+        await load(month, inBin);
       } catch (err) {
         setActionError(err instanceof Error ? err.message : String(err));
       } finally {
         setBusyId(null);
       }
     },
-    [load, month],
+    [load, month, inBin],
+  );
+
+  /**
+   * **恢复**一笔（把软撤标记撤掉 ⇒ 它回到正常那一面）。
+   */
+  const handleRestore = useCallback(
+    async (id: string) => {
+      setBusyId(id);
+      setActionError(null);
+      try {
+        await telencephalonClient.restoreBookkeepingEntry(id);
+        await load(month, inBin);
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [load, month, inBin],
+  );
+
+  /**
+   * **彻底抹掉**一笔（硬删、不可恢复；只给回收站里的「彻底删除」）。
+   */
+  const handlePurge = useCallback(
+    async (id: string) => {
+      setBusyId(id);
+      setActionError(null);
+      try {
+        await telencephalonClient.purgeBookkeepingEntry(id);
+        await load(month, inBin);
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [load, month, inBin],
   );
 
   /**
@@ -124,14 +168,14 @@ export function BookkeepingPage() {
           note: patch.note || undefined,
           evidenceArtifactId: entry.evidence,
         });
-        await load(month);
+        await load(month, inBin);
       } catch (err) {
         setActionError(err instanceof Error ? err.message : String(err));
       } finally {
         setBusyId(null);
       }
     },
-    [load, month, t],
+    [load, month, t, inBin],
   );
 
   const monthOptions = Array.from(
@@ -149,12 +193,22 @@ export function BookkeepingPage() {
           <p className="subtitle">{t('bookkeeping.subtitle')}</p>
         </div>
         <div className="flex items-center gap-2">
+          {/* ⚠️ **回收站**（2026-12-01）—— 删除是**软撤** ⇒ ⇒ 删错了能捞回来
+           * ⇒ ⇒ 这一面只列软撤的账目，可恢复／可彻底删。 */}
+          <Button
+            variant={inBin ? 'default' : 'outline'}
+            data-testid="bookkeeping-bin-toggle"
+            onClick={() => setInBin((v) => !v)}
+            icon={<Trash2 className="h-4 w-4" />}
+          >
+            {t('bookkeeping.bin')}
+          </Button>
           {monthOptions.length > 0 ? (
             <Select
               value={month ?? undefined}
               onValueChange={(value) => {
                 setMonth(value);
-                void load(value);
+                void load(value, inBin);
               }}
             >
               <SelectTrigger className="w-36" data-testid="bookkeeping-month">
@@ -171,7 +225,7 @@ export function BookkeepingPage() {
           ) : null}
           <Button
             variant="outline"
-            onClick={() => void load(month)}
+            onClick={() => void load(month, inBin)}
             disabled={loading}
             icon={
               loading ? (
@@ -195,7 +249,7 @@ export function BookkeepingPage() {
             {/* 原话逐字落在界面上。 */}
             <span className="break-words text-xs text-destructive/90">{error}</span>
             <div>
-              <Button variant="outline" size="sm" onClick={() => void load(month)}>
+              <Button variant="outline" size="sm" onClick={() => void load(month, inBin)}>
                 {t('bookkeeping.retry')}
               </Button>
             </div>
@@ -255,16 +309,29 @@ export function BookkeepingPage() {
           ) : (
             <Card>
               <CardContent className="divide-y divide-border p-0">
-                {ledger.entries.map((entry) => (
-                  <EntryRow
-                    key={entry.id}
-                    entry={entry}
-                    busy={busyId === entry.id}
-                    onDelete={handleDelete}
-                    onCorrect={handleCorrect}
-                    t={(key) => t(key)}
-                  />
-                ))}
+                {/* ⚠️ **冲正与原笔折成一组**（P2）—— 冲正笔（`reverses` 有值）
+                 * 不单独占一行 ⇒ ⇒ 它挂在原笔下面 ⇒ ⇒ 用户看到的是「这一笔
+                 * 被冲正了」，不是两行互不相干的记录。 */}
+                {ledger.entries
+                  .filter((entry) => !entry.reverses)
+                  .map((entry) => (
+                    <EntryRow
+                      key={entry.id}
+                      entry={entry}
+                      reversal={
+                        entry.reversedBy
+                          ? ledger.entries.find((e) => e.id === entry.reversedBy)
+                          : undefined
+                      }
+                      busy={busyId === entry.id}
+                      inBin={inBin}
+                      onDelete={handleDelete}
+                      onCorrect={handleCorrect}
+                      onRestore={handleRestore}
+                      onPurge={handlePurge}
+                      t={(key) => t(key)}
+                    />
+                  ))}
               </CardContent>
             </Card>
           )}
@@ -318,15 +385,24 @@ interface CorrectPatch {
 
 function EntryRow({
   entry,
+  reversal,
   busy,
+  inBin,
   onDelete,
   onCorrect,
+  onRestore,
+  onPurge,
   t,
 }: {
   entry: BookkeepingEntry;
+  /** 与这一笔配对的**冲正笔**（原笔才有）—— 折成一组显示。 */
+  reversal?: BookkeepingEntry;
   busy: boolean;
+  inBin: boolean;
   onDelete: (id: string) => Promise<void>;
   onCorrect: (entry: BookkeepingEntry, patch: CorrectPatch) => Promise<void>;
+  onRestore: (id: string) => Promise<void>;
+  onPurge: (id: string) => Promise<void>;
   t: (key: string) => string;
 }) {
   const income = entry.direction === 'income';
@@ -388,7 +464,7 @@ function EntryRow({
             variant="ghost"
             size="sm"
             data-testid="bookkeeping-correct"
-            disabled={busy || editing}
+            disabled={busy || editing || inBin}
             onClick={() => {
               setConfirming(false);
               setEditing((v) => !v);
@@ -397,21 +473,64 @@ function EntryRow({
           >
             {t('bookkeeping.correct')}
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            data-testid="bookkeeping-delete"
-            disabled={busy || confirming}
-            onClick={() => {
-              setEditing(false);
-              setConfirming(true);
-            }}
-            icon={<Trash2 className="h-3.5 w-3.5" />}
-          >
-            {t('bookkeeping.delete')}
-          </Button>
+          {inBin ? (
+            /* 回收站那一面：恢复（撤回软撤标记）／彻底删除（硬删、不可恢复）。 */
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                data-testid="bookkeeping-restore"
+                disabled={busy}
+                onClick={() => void onRestore(entry.id)}
+              >
+                {t('bookkeeping.restore')}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                data-testid="bookkeeping-purge"
+                disabled={busy}
+                onClick={() => void onPurge(entry.id)}
+              >
+                {t('bookkeeping.purge')}
+              </Button>
+            </>
+          ) : (
+            <Button
+              variant="ghost"
+              size="sm"
+              data-testid="bookkeeping-delete"
+              disabled={busy || confirming}
+              onClick={() => {
+                setEditing(false);
+                setConfirming(true);
+              }}
+              icon={<Trash2 className="h-3.5 w-3.5" />}
+            >
+              {t('bookkeeping.delete')}
+            </Button>
+          )}
         </div>
       </div>
+
+      {/* ⚠️ **冲正笔折在原笔下面**（P2）—— 一组两笔，用户看见的是
+       * 「这一笔被冲正了」，不是两行互不相干的记录。 */}
+      {reversal ? (
+        <div
+          className="flex items-center gap-2 pl-6 text-xs text-muted-foreground"
+          data-testid="bookkeeping-reversal-pair"
+        >
+          <Badge variant="outline" size="sm">
+            {t('bookkeeping.reverses')}
+          </Badge>
+          <span>
+            {directionLabel(reversal.direction, t)} {money(reversal.amount)}{' '}
+            {reversal.currency}
+          </span>
+          <span>·</span>
+          <span>{reversal.occurredAt}</span>
+        </div>
+      ) : null}
 
       {confirming ? (
         <div

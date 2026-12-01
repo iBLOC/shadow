@@ -33,6 +33,8 @@ class _BookkeepingPanelState extends ConsumerState<BookkeepingPanel> {
   // 行内操作：哪一行在忙（删除/更正）＋ 那一次的原话失败（不与读失败混）。
   String? _busyId;
   String? _actionError;
+  // **回收站那一面**（`deleted=1`）：只列软撤的账目，可恢复／可彻底删。
+  bool _inBin = false;
 
   @override
   void initState() {
@@ -41,7 +43,7 @@ class _BookkeepingPanelState extends ConsumerState<BookkeepingPanel> {
     _load(null);
   }
 
-  Future<void> _load(String? month) async {
+  Future<void> _load(String? month, {bool? deleted}) async {
     setState(() {
       _loading = true;
       _error = null;
@@ -49,7 +51,10 @@ class _BookkeepingPanelState extends ConsumerState<BookkeepingPanel> {
     try {
       final ledger = await ref
           .read(telencephalonClientProvider)
-          .listBookkeepingEntries(month: month);
+          .listBookkeepingEntries(
+            month: month,
+            deleted: deleted ?? _inBin,
+          );
       if (!mounted) return;
       setState(() {
         _ledger = ledger;
@@ -74,6 +79,40 @@ class _BookkeepingPanelState extends ConsumerState<BookkeepingPanel> {
     });
     try {
       await ref.read(telencephalonClientProvider).deleteBookkeepingEntry(id);
+      await _load(_month);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _actionError = e.toString());
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  /// **恢复**一笔（把软撤标记撤掉 ⇒ 它回到正常那一面）。
+  Future<void> _restoreEntry(String id) async {
+    setState(() {
+      _busyId = id;
+      _actionError = null;
+    });
+    try {
+      await ref.read(telencephalonClientProvider).restoreBookkeepingEntry(id);
+      await _load(_month);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _actionError = e.toString());
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  /// **彻底抹掉**一笔（硬删、不可恢复；只给回收站里的「彻底删除」）。
+  Future<void> _purgeEntry(String id) async {
+    setState(() {
+      _busyId = id;
+      _actionError = null;
+    });
+    try {
+      await ref.read(telencephalonClientProvider).purgeBookkeepingEntry(id);
       await _load(_month);
     } catch (e) {
       if (!mounted) return;
@@ -191,6 +230,10 @@ class _BookkeepingPanelState extends ConsumerState<BookkeepingPanel> {
 
     final summary = ledger['summary'] as List<dynamic>? ?? const <dynamic>[];
     final entries = ledger['entries'] as List<dynamic>? ?? const <dynamic>[];
+    // ⚠️ **冲正笔折在原笔下面** ⇒ ⇒ 顶层只列「不是冲正笔」的那些。
+    final topEntries = entries
+        .where((e) => (e as Map)['reverses'] == null)
+        .toList(growable: false);
     final months = <String>{
       ...(ledger['months'] as List<dynamic>? ?? const <dynamic>[])
           .whereType<String>(),
@@ -236,6 +279,16 @@ class _BookkeepingPanelState extends ConsumerState<BookkeepingPanel> {
                 ),
               ),
               const Spacer(),
+              // ⚠️ **回收站**（2026-12-01）—— 删除是**软撤** ⇒ ⇒ 删错了能捞回来
+              // ⇒ ⇒ 这一面只列软撤的账目，可恢复／可彻底删。
+              TextButton(
+                key: const Key('bookkeeping-bin-toggle'),
+                onPressed: () {
+                  setState(() => _inBin = !_inBin);
+                  _load(_month);
+                },
+                child: Text(l10n.bookkeepingBin),
+              ),
               IconButton(
                 tooltip: l10n.bookkeepingRetry,
                 onPressed: _loading ? null : () => _load(_month),
@@ -290,17 +343,29 @@ class _BookkeepingPanelState extends ConsumerState<BookkeepingPanel> {
                 )
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  itemCount: entries.length,
+                  itemCount: topEntries.length,
                   itemBuilder: (context, index) {
-                    final entry = entries[index] as Map<String, dynamic>;
+                    final entry = topEntries[index] as Map<String, dynamic>;
                     final id = entry['id'] as String? ?? '$index';
+                    // ⚠️ **冲正与原笔折成一组**（P2）—— 冲正笔不单独占一行。
+                    final reversedBy = entry['reversedBy'] as String?;
+                    final reversal = reversedBy == null
+                        ? null
+                        : entries
+                            .cast<Map<String, dynamic>>()
+                            .where((e) => e['id'] == reversedBy)
+                            .firstOrNull;
                     return _EntryTile(
                       key: Key('bookkeeping-entry-$id'),
                       entry: entry,
+                      reversal: reversal,
                       l10n: l10n,
                       busy: _busyId == entry['id'],
+                      inBin: _inBin,
                       onDelete: _deleteEntry,
                       onCorrect: _correctEntry,
+                      onRestore: _restoreEntry,
+                      onPurge: _purgeEntry,
                     );
                   },
                 ),
@@ -371,19 +436,29 @@ class _EntryTile extends StatefulWidget {
     required this.entry,
     required this.l10n,
     required this.busy,
+    required this.inBin,
     required this.onDelete,
     required this.onCorrect,
+    required this.onRestore,
+    required this.onPurge,
+    this.reversal,
   });
 
   final Map<String, dynamic> entry;
   final AppLocalizations l10n;
   final bool busy;
+  /// 回收站那一面（只列软撤的账目）。
+  final bool inBin;
+  /// 与这一笔配对的**冲正笔**（原笔才有）—— 折成一组显示。
+  final Map<String, dynamic>? reversal;
   final Future<void> Function(String id) onDelete;
   final Future<void> Function(
     Map<String, dynamic> entry,
     Map<String, dynamic> patch,
   )
   onCorrect;
+  final Future<void> Function(String id) onRestore;
+  final Future<void> Function(String id) onPurge;
 
   @override
   State<_EntryTile> createState() => _EntryTileState();
@@ -553,29 +628,59 @@ class _EntryTileState extends State<_EntryTile> {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              TextButton(
-                key: const Key('bookkeeping-correct'),
-                onPressed: widget.busy || _editing
-                    ? null
-                    : () => setState(() {
-                        _confirming = false;
-                        _editing = true;
-                      }),
-                child: Text(l10n.bookkeepingCorrect),
-              ),
-              TextButton(
-                key: const Key('bookkeeping-delete'),
-                onPressed: widget.busy || _confirming
-                    ? null
-                    : () => setState(() {
-                        _editing = false;
-                        _confirming = true;
-                      }),
-                child: Text(
-                  l10n.bookkeepingDelete,
-                  style: TextStyle(color: scheme.error),
+              if (widget.inBin)
+                // 回收站那一面：恢复（撤回软撤标记）／彻底删除（硬删）。
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      key: const Key('bookkeeping-restore'),
+                      onPressed: widget.busy
+                          ? null
+                          : () => widget.onRestore(widget.entry['id'] as String),
+                      child: Text(l10n.bookkeepingRestore),
+                    ),
+                    TextButton(
+                      key: const Key('bookkeeping-purge'),
+                      onPressed: widget.busy
+                          ? null
+                          : () => widget.onPurge(widget.entry['id'] as String),
+                      child: Text(
+                        l10n.bookkeepingPurge,
+                        style: TextStyle(color: scheme.error),
+                      ),
+                    ),
+                  ],
+                )
+              else
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      key: const Key('bookkeeping-correct'),
+                      onPressed: widget.busy || _editing
+                          ? null
+                          : () => setState(() {
+                              _confirming = false;
+                              _editing = true;
+                            }),
+                      child: Text(l10n.bookkeepingCorrect),
+                    ),
+                    TextButton(
+                      key: const Key('bookkeeping-delete'),
+                      onPressed: widget.busy || _confirming
+                          ? null
+                          : () => setState(() {
+                              _editing = false;
+                              _confirming = true;
+                            }),
+                      child: Text(
+                        l10n.bookkeepingDelete,
+                        style: TextStyle(color: scheme.error),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
             ],
           ),
           if (_confirming)
@@ -698,6 +803,27 @@ class _EntryTileState extends State<_EntryTile> {
               ],
             ),
           ],
+          // ⚠️ **冲正笔折在原笔下面**（P2）—— 一组两笔。
+          if (widget.reversal != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 24, top: 4),
+              child: Row(
+                key: const Key('bookkeeping-reversal-pair'),
+                children: [
+                  Text(
+                    l10n.bookkeepingReverses,
+                    style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '${widget.reversal!['direction'] == 'income' ? l10n.bookkeepingDirectionIncome : l10n.bookkeepingDirectionExpense} '
+                    '${((widget.reversal!['amount'] as num?)?.toDouble() ?? 0).toStringAsFixed(2)} '
+                    '${widget.reversal!['currency'] ?? ''}',
+                    style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );

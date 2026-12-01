@@ -3336,6 +3336,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bookkeepingGoChat => 'Open chat';
 
   @override
+  String get bookkeepingBin => 'Bin';
+
+  @override
+  String get bookkeepingRestore => 'Restore';
+
+  @override
+  String get bookkeepingPurge => 'Delete forever';
+
+  @override
   String get bookkeepingDelete => 'Delete';
 
   @override

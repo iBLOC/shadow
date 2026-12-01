@@ -3210,6 +3210,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bookkeepingGoChat => '去对话';
 
   @override
+  String get bookkeepingBin => '回收站';
+
+  @override
+  String get bookkeepingRestore => '恢复';
+
+  @override
+  String get bookkeepingPurge => '彻底删除';
+
+  @override
   String get bookkeepingDelete => '删除';
 
   @override

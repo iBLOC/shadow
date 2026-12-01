@@ -18,6 +18,13 @@ const SHADOW_NEURON_SYSTEM =
   // ⇒ ⇒ 不要因为「不确定」就反问用户（那一段没有的，才是真的没有）。
   'The system may append a [相关记忆] block: facts about this user retrieved from long-term memory. ' +
   "When a question is about the user's own information (name, preferences, past statements), answer from that block. " +
+  // ⚠️ **更正纪律**（2026-12-01 真机现场）：用户说「实付 0 是先用后付，不能记成 0」
+  // ⇒ ⇒ 那**不是**要你记住新东西 ⇒ ⇒ 不许回「记住了」⇒ ⇒ 用
+  // `bookkeeping_record` 带**同一个 client_entry_id**（上一条回执里那个
+  // `bookkeeping:<uuid>`）改那一条；用户**问**「要不要改」⇒ ⇒ 那是问句，
+  // 先回答，**不要**把它当事实存进记忆。
+  'A correction from the user is not a request to remember: when they correct something you recorded (e.g. "实付 0 is pay-later, you cannot record 0"), fix it with bookkeeping_correct (it REVERSES the original entry and records the corrected one - the original stays for the audit trail), and never reply as if you merely stored something. ' +
+  'When the user asks a question about what you recorded ("should I change it?"), answer the question - do not store the question as a fact. ' +
   // Qwen3 soft switch — skips the <think> reasoning block entirely,
   // which otherwise burns minutes of CPU generation before any answer
   // text appears (the bridge also strips think blocks as a fallback).
@@ -1248,8 +1255,13 @@ export interface BookkeepingEntry {
   note?: string;
   /** 这一笔冲的是哪一笔（只有「更正」产生的冲正笔带这一格）。 */
   reverses?: string;
+  /** 这一笔**已被哪一笔冲正**（读面从 `bookkeeping_reverses` 反推）⇒ ⇒
+   *  界面能把「原笔＋冲正笔」折成一组。 */
+  reversedBy?: string;
   /** 证据图（artifactId）—— 有就点得开原图。 */
   evidence?: string;
+  /** 这一笔已软撤（回收站里）；正常那一面不会返回它。 */
+  deleted?: boolean;
 }
 
 /** 按币种分组的月度汇总（**不跨币种求和**）。 */
@@ -2273,11 +2285,13 @@ export class TelencephalonClient {
    * `month` 缺省 ⇒ 当前月；`direction` 缺省 ⇒ 收支都要。
    */
   async listBookkeepingEntries(
-    query: { month?: string; direction?: string } = {},
+    query: { month?: string; direction?: string; deleted?: boolean } = {},
   ): Promise<BookkeepingLedger> {
     const qs = new URLSearchParams();
     if (query.month) qs.set('month', query.month);
     if (query.direction) qs.set('direction', query.direction);
+    // ⚠️ `deleted=1` 那一面是**回收站**（只列软撤的账目）；缺省＝正常那一面。
+    if (query.deleted) qs.set('deleted', '1');
     const suffix = qs.toString() ? `?${qs.toString()}` : '';
     return this.request<BookkeepingLedger>(
       `/shadow/v1/bookkeeping/entries${suffix}`,
@@ -2285,16 +2299,38 @@ export class TelencephalonClient {
   }
 
   /**
-   * **撤回**一笔账（`DELETE /shadow/v1/bookkeeping/entries/{id}`，写门）。
+   * **删除**一笔账（`DELETE /shadow/v1/bookkeeping/entries/{id}`，写门）。
    *
-   * ⚠️ 端脑/海马体这一面是**硬删**（不可恢复）⇒ ⇒ 界面必须先让用户确认。
-   * 只给「用户明确要删这一笔」用；「更正」走 {@link reverseBookkeepingEntry}。
+   * ⚠️ **软撤**（不是硬删）：端脑写一格 `bookkeeping_deleted` ⇒ ⇒ 这一笔
+   * 进**回收站**（读面 `?deleted=1`）⇒ ⇒ **删错了能捞回来**。
+   * 彻底抹掉走 {@link purgeBookkeepingEntry}（不可恢复）。
    */
-  async deleteBookkeepingEntry(
-    id: string,
-  ): Promise<{ id: string; retracted: number }> {
-    return this.request<{ id: string; retracted: number }>(
+  async deleteBookkeepingEntry(id: string): Promise<BookkeepingEntry> {
+    return this.request<BookkeepingEntry>(
       `/shadow/v1/bookkeeping/entries/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    );
+  }
+
+  /**
+   * **恢复**一笔软撤的账（`POST /shadow/v1/bookkeeping/entries/{id}/restore`）。
+   */
+  async restoreBookkeepingEntry(id: string): Promise<BookkeepingEntry> {
+    return this.request<BookkeepingEntry>(
+      `/shadow/v1/bookkeeping/entries/${encodeURIComponent(id)}/restore`,
+      { method: 'POST' },
+    );
+  }
+
+  /**
+   * **彻底抹掉**一笔账（`DELETE .../{id}/purge`，写门）—— 硬删、不可恢复。
+   * 只给回收站里的「彻底删除」用。
+   */
+  async purgeBookkeepingEntry(
+    id: string,
+  ): Promise<{ id: string; purged: number }> {
+    return this.request<{ id: string; purged: number }>(
+      `/shadow/v1/bookkeeping/entries/${encodeURIComponent(id)}/purge`,
       { method: 'DELETE' },
     );
   }

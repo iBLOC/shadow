@@ -14,6 +14,8 @@ vi.mock('../../lib/telencephalonClient', () => ({
   telencephalonClient: {
     listBookkeepingEntries: vi.fn(),
     deleteBookkeepingEntry: vi.fn(),
+    restoreBookkeepingEntry: vi.fn(),
+    purgeBookkeepingEntry: vi.fn(),
     reverseBookkeepingEntry: vi.fn(),
     createBookkeepingEntry: vi.fn(),
   },
@@ -25,6 +27,8 @@ import { telencephalonClient } from '../../lib/telencephalonClient';
 const client = telencephalonClient as unknown as {
   listBookkeepingEntries: ReturnType<typeof vi.fn>;
   deleteBookkeepingEntry: ReturnType<typeof vi.fn>;
+  restoreBookkeepingEntry: ReturnType<typeof vi.fn>;
+  purgeBookkeepingEntry: ReturnType<typeof vi.fn>;
   reverseBookkeepingEntry: ReturnType<typeof vi.fn>;
   createBookkeepingEntry: ReturnType<typeof vi.fn>;
 };
@@ -129,6 +133,18 @@ describe('账目页', () => {
     // 删完重读（数字只有派生那一份）。
     await waitFor(() =>
       expect(client.listBookkeepingEntries.mock.calls.length).toBeGreaterThanOrEqual(2),
+    );
+  });
+
+  it('回收站：切过去只列软撤的账目，可恢复', async () => {
+    client.listBookkeepingEntries.mockResolvedValue(LEDGER);
+    client.restoreBookkeepingEntry.mockResolvedValue(LEDGER.entries[0]);
+    renderPage();
+
+    await screen.findAllByTestId('bookkeeping-entry');
+    fireEvent.click(screen.getByTestId('bookkeeping-bin-toggle'));
+    await waitFor(() =>
+      expect(client.listBookkeepingEntries).toHaveBeenCalledWith({ deleted: true }),
     );
   });
 

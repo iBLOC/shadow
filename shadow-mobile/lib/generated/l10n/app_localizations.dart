@@ -6029,6 +6029,24 @@ abstract class AppLocalizations {
   /// **'Open chat'**
   String get bookkeepingGoChat;
 
+  /// No description provided for @bookkeepingBin.
+  ///
+  /// In en, this message translates to:
+  /// **'Bin'**
+  String get bookkeepingBin;
+
+  /// No description provided for @bookkeepingRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get bookkeepingRestore;
+
+  /// No description provided for @bookkeepingPurge.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete forever'**
+  String get bookkeepingPurge;
+
   /// No description provided for @bookkeepingDelete.
   ///
   /// In en, this message translates to:

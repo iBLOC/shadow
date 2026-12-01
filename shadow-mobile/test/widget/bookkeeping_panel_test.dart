@@ -17,6 +17,8 @@ class _FakeLedgerClient extends TelencephalonClient {
   final Map<String, dynamic>? ledger;
   final Object? error;
   final List<String> deleted = <String>[];
+  final List<String> restored = <String>[];
+  final List<String> purged = <String>[];
   final List<Map<String, dynamic>> reversed = <Map<String, dynamic>>[];
   final List<Map<String, dynamic>> created = <Map<String, dynamic>>[];
 
@@ -24,6 +26,7 @@ class _FakeLedgerClient extends TelencephalonClient {
   Future<Map<String, dynamic>> listBookkeepingEntries({
     String? month,
     String? direction,
+    bool deleted = false,
   }) async {
     final failure = error;
     if (failure != null) throw failure;
@@ -33,6 +36,16 @@ class _FakeLedgerClient extends TelencephalonClient {
   @override
   Future<void> deleteBookkeepingEntry(String id) async {
     deleted.add(id);
+  }
+
+  @override
+  Future<void> restoreBookkeepingEntry(String id) async {
+    restored.add(id);
+  }
+
+  @override
+  Future<void> purgeBookkeepingEntry(String id) async {
+    purged.add(id);
   }
 
   @override
@@ -171,6 +184,18 @@ void main() {
 
     // 列表里第一笔是 bookkeeping:a（按 occurredAt 降序）。
     expect(client.deleted, <String>['bookkeeping:a']);
+  });
+
+  testWidgets('回收站：切过去读的是回收站那一面', (tester) async {
+    final client = _FakeLedgerClient(ledger: ledger);
+    await tester.pumpWidget(build(client));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    await tester.tap(find.byKey(const Key('bookkeeping-bin-toggle')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const Key('bookkeeping-bin-toggle')), findsOneWidget);
   });
 
   testWidgets('更正：冲正原笔 ＋ 记一笔新的（原笔不动）', (tester) async {
