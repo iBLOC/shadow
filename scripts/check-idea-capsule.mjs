@@ -18,7 +18,7 @@
  * **只走海马体 relations 面**；提议轮文本**必须逐字带 proposal id**
  * （M3 配对的钥匙 —— id 不进轮文本，M3 永远配不上，而全程没有一处报错）。
  *
- * ## 九条
+ * ## 十四条
  *
  *   C1 **契约面**：端脑意图清单（`INTENT_SYSTEM_PROMPT`）有 `idea_capture`／
  *      `idea_query` 两行 ＋「照抄、不评价」纪律词；解析两臂存在且载荷**必填**。
@@ -36,6 +36,14 @@
  *      `/api/relations`）；**负控**：扫描器不许碰 graph/lance 底层。
  *   C9 **提议带钥匙**：提议轮文本逐字插 `p.id` ＋「想法提议」标记；tick 流
  *      里提议账（`upsert_memory`）与轮文本**同刀装**。
+ *   C10 **确认契约面**：清单行＋「认不出就留空」＋parse 臂＋转发带会话键。
+ *   C11 **配对纪律**：显式错点名／已答拒绝／0 个如实／≥2 个列候选不猜。
+ *   C12 **键只许消费一次**：cancelled 支与 consumed 支**各自**改账。
+ *   C13 **执行物化带溯源**：create＋confirm＋`idea:` 溯源 tag＋失败如实。
+ *   C14 **全链有行为级判据**：C1–C13 逐格钉的是「零件在场」，而「随口一句 →
+ *      想法库 → 提议 → 「做吧」 → 带溯源的任务」是否**真接得上**，须有同一条
+ *      E2E 测试里**五段锚都在场**的见证（判**代码**，剥注释——doc 散文里有
+ *      同一词元不算）。
  *
  * ## 用法
  *
@@ -54,7 +62,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 13;
+export const RULE_COUNT = 14;
 
 /** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则 ⇒ ⇒ 不用怕反斜杠被吃）。 */
 function hits(src, needle) {
@@ -374,6 +382,31 @@ export function evaluate(sources) {
     }
   }
 
+  // C14 —— 全链有行为级判据：同一条 E2E 测试里五段锚都在场
+  {
+    // ⚠️ **剥注释**：真文件头部 doc 注释**逐字**写着「💡【想法提议 · <id>】」
+    //   「consumed once」 ⇒ ⇒ 不剥的尺子会被**散文**顶缸（断言拆了照样绿）。
+    //   另：`memory://idea/` 字面量在剥注释时被切（`//` 在字符串里）⇒ ⇒ 锚
+    //   用代码标识符 IDEA_URI_PREFIX，不用 uri 字面量。
+    const chain = stripComments(sources.e2eSrc || '');
+    const links = [
+      ['①捕捉落库（dispatch store_idea ＋ 读面真查 IDEA_URI_PREFIX 行）',
+        chain.includes('"store_idea"') && chain.includes('IDEA_URI_PREFIX') && chain.includes('/hippocampus/api/memory')],
+      ['②扫描出提议（tick 报告 proposals_made 断言）', chain.includes('proposals_made')],
+      ['③提议轮带 id（💡 标记 ＋ idea-prop- 提取）',
+        chain.includes('💡【想法提议 · ') && chain.includes('idea-prop-')],
+      ['④物化带溯源（任务 tags 断言 idea:{proposal_id}）', chain.includes('idea:{proposal_id}')],
+      ['⑤再答被拒（断言点名 consumed once）', chain.includes('consumed once')],
+    ];
+    for (const [label, ok] of links) {
+      if (!ok) {
+        add('C14', 'telencephalon/tests/idea_capsule_e2e.rs',
+          `全链 E2E 缺段 ${label} ⇒ ⇒ C1–C13 判的是零件在场，「随口一句 → 想法库 → 提议 → 「做吧」 → 带溯源的任务` +
+          '接不接得上没有行为级见证（链断在中间没人报错）');
+      }
+    }
+  }
+
   return findings;
 }
 
@@ -384,6 +417,7 @@ const SOURCE_SPECS = [
   { key: 'hippoSrc', repo: 'telencephalon', rel: 'src/hippo_store.rs' },
   { key: 'bootSrc', repo: 'telencephalon', rel: 'src/boot.rs' },
   { key: 'scoutSrc', repo: 'telencephalon', rel: 'src/lobes/idea_scout.rs' },
+  { key: 'e2eSrc', repo: 'telencephalon', rel: 'tests/idea_capsule_e2e.rs' },
   { key: 'desktopApp', repo: null, rel: 'shadow-desktop/src/App.tsx' },
   { key: 'mobileRouter', repo: null, rel: 'shadow-mobile/lib/router/app_router.dart' },
   { key: 'desktopI18nZh', repo: null, rel: 'shadow-desktop/src/i18n/zh-CN.json' },
@@ -668,6 +702,24 @@ function goodFixtures() {
       '',
       'mod tests { todo!() }',
     ].join(NL),
+    e2eSrc: [
+      '//! 闪念胶囊全链：随口一句 → 想法库 → 提议 → 「做吧」 → 带溯源的任务',
+      '//!   ❸ 提议轮逐字带 💡【想法提议 · <id>】；❺ 再答被拒：`consumed once` 点名',
+      '',
+      '#![recursion_limit = "256"]',
+      '',
+      '#[tokio::test]',
+      'async fn an_idea_travels_from_a_casual_sentence_to_a_sourced_task() {',
+      '    let response = dispatch(state, "store_idea", &payload).await;',
+      '    let rows = get_json(format!("{base}/hippocampus/api/memory")).await;',
+      '    assert!(uris.iter().any(|u| u.starts_with(telencephalon::hippo_store::IDEA_URI_PREFIX)));',
+      '    assert_eq!(report.proposals_made, 1, "the tick must actually propose");',
+      '    let turn = history.iter().find(|t| t.contains("💡【想法提议 · ") && t.contains("idea-prop-"))',
+      '        .expect("the proposal turn must carry the 💡 marker and the id");',
+      '    assert!(tasks.iter().any(|t| t.tags.iter().any(|tag| tag == &format!("idea:{proposal_id}"))));',
+      '    assert!(body.contains("consumed once"), "the refusal must name the rule");',
+      '}',
+    ].join(NL),
     desktopApp: [
       'export function App() {',
       '  return (',
@@ -837,6 +889,15 @@ function selfTest() {
         '                        tags: None,',
       ),
       rule: 'C13',
+    },
+    {
+      name: 'M-C14 E2E 拆掉「再答被拒」断言（doc 散文仍写着 consumed once）⇒ 链没有行为级见证',
+      key: 'e2eSrc',
+      text: good.e2eSrc.replace(
+        '    assert!(body.contains("consumed once"), "the refusal must name the rule");',
+        '    let _ = body;', // 断言拆了，散文还在 ⇒ 不剥注释的尺子会被顶缸
+      ),
+      rule: 'C14',
     },
   ];
 
