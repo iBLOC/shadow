@@ -1550,7 +1550,7 @@ export const desktopClientTools = new ClientToolRegistry()
   .register({
     name: 'bookkeeping_record',
     description:
-      "Record one expense or income entry in the user's bookkeeping ledger. Use this after reading an order, receipt, payment or transfer screenshot, or when the user dictates a transaction. The app shows a pending-entry card and the entry is written ONLY after the user approves it: never say it is recorded before that. If the direction, amount or date is unreadable, ask the user instead of guessing.",
+      "Record one expense or income entry in the user's bookkeeping ledger. Use this after reading an order, receipt, payment or transfer screenshot, or when the user dictates a transaction. The app shows a pending-entry card and the entry is written ONLY after the user approves it: never say it is recorded before that. If the direction, amount or date is unreadable, ask the user instead of guessing. To CORRECT an entry you already recorded (the user says the amount was wrong), use bookkeeping_correct instead - calling this tool again would create a SECOND entry. A screenshot that shows 实付 ¥0 because of pay-later is NOT a zero expense: record the amount that will actually be charged.",
     requiresApproval: true,
     parameters: {
       type: 'object',
@@ -1621,6 +1621,127 @@ export const desktopClientTools = new ClientToolRegistry()
         bookkeepingDraftFromArgs(args, ctx.toolCallId),
       );
       return { report: bookkeepingReceipt(entry), entry };
+    },
+  })
+  .register({
+    name: 'bookkeeping_correct',
+    description:
+      "Correct one bookkeeping entry that was already recorded: it REVERSES the original entry (a reversing entry is written, the original stays untouched for the audit trail) and then records the corrected entry. Use this when the user says a recorded amount/date/merchant was wrong (e.g. \"实付 0 是先用后付，实际要付 8.9 元\" or \"刚才那笔记错了\"). You need the original entry id - take it from the [bookkeeping:<uuid>] part of the earlier receipt; if you do not have it, list the entries first. Do NOT call bookkeeping_record for the correction: that would create a second entry instead of correcting the first.",
+    requiresApproval: true,
+    parameters: {
+      type: 'object',
+      properties: {
+        entry_id: {
+          type: 'string',
+          description:
+            'The id of the entry to correct, e.g. "bookkeeping:8f14e45f-..." (from the earlier receipt). Required: never guess it.',
+        },
+        direction: {
+          type: 'string',
+          enum: ['expense', 'income'],
+          description: 'Corrected direction (money out or coming in).',
+        },
+        amount: {
+          type: 'number',
+          description:
+            'The CORRECTED amount - what will actually be charged (not the pay-later placeholder).',
+        },
+        occurred_at: {
+          type: 'string',
+          description:
+            'The date of the transaction, ISO 8601 (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS). The reversing entry lands on this same date so the month balances.',
+        },
+        currency: {
+          type: 'string',
+          description:
+            'ISO 4217 currency code, e.g. CNY or USD. Defaults to CNY.',
+        },
+        merchant: {
+          type: 'string',
+          description:
+            'Merchant / payee exactly as printed. Omit when unreadable.',
+        },
+        category: {
+          type: 'string',
+          enum: [
+            'food',
+            'transport',
+            'shopping',
+            'housing',
+            'entertainment',
+            'medical',
+            'education',
+            'salary',
+            'red_packet',
+            'refund',
+            'other',
+          ],
+          description: 'Best-fit category. Use other when unsure.',
+        },
+        note: {
+          type: 'string',
+          description: 'Extra detail worth keeping. Optional.',
+        },
+      },
+      required: ['entry_id', 'direction', 'amount', 'occurred_at'],
+    },
+    execute: async (args) => {
+      const entryId = bookkeepingText(args.entry_id);
+      if (!entryId) {
+        throw new Error(
+          'bookkeeping_correct: entry_id is required — read the id from the earlier receipt or list the entries first',
+        );
+      }
+      const direction = bookkeepingText(args.direction)?.toLowerCase() ?? '';
+      if (!(BOOKKEEPING_DIRECTIONS as readonly string[]).includes(direction)) {
+        throw new Error(
+          `bookkeeping_correct: direction must be "expense" or "income" (got ${JSON.stringify(args.direction)})`,
+        );
+      }
+      const rawAmount = args.amount;
+      const amount =
+        typeof rawAmount === 'number'
+          ? rawAmount
+          : Number(rawAmount);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        throw new Error(
+          `bookkeeping_correct: amount must be a positive number (got ${JSON.stringify(rawAmount)})`,
+        );
+      }
+      const occurredAt = bookkeepingText(args.occurred_at);
+      if (!occurredAt) {
+        throw new Error(
+          'bookkeeping_correct: occurred_at is required — the reversing entry lands on the same date so the month balances',
+        );
+      }
+      const currency = bookkeepingText(args.currency)?.toUpperCase();
+      const category = bookkeepingText(args.category)?.toLowerCase();
+      const merchant = bookkeepingText(args.merchant);
+      const note = bookkeepingText(args.note);
+
+      // ⚠️ **两跳，顺序与 UI 那条路逐字同形**：① 冲正原笔（写反向新笔、
+      // 原笔不动）② 再记一条新的（新的幂等键）。
+      const { t } = ensureI18n();
+      await telencephalonClient.reverseBookkeepingEntry(entryId, {
+        clientEntryId: crypto.randomUUID(),
+        occurredAt,
+        note: `${t('bookkeeping.reverses')} ${entryId}`,
+      });
+      const entry = await telencephalonClient.createBookkeepingEntry({
+        clientEntryId: crypto.randomUUID(),
+        direction: direction as BookkeepingEntryDraft['direction'],
+        amount,
+        ...(currency ? { currency } : {}),
+        ...(merchant ? { merchant } : {}),
+        occurredAt,
+        ...(category ? { category } : {}),
+        ...(note ? { note } : {}),
+      });
+      return {
+        report: `corrected: reversed ${entryId} and recorded ${bookkeepingReceipt(entry)}`,
+        reversed: entryId,
+        entry,
+      };
     },
   })
   .register({

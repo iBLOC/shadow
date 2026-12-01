@@ -14,6 +14,7 @@ vi.mock('../telencephalonClient', () => ({
   telencephalonClient: {
     createBookkeepingEntry: vi.fn(),
     listBookkeepingEntries: vi.fn(),
+    reverseBookkeepingEntry: vi.fn(),
   },
 }));
 
@@ -23,6 +24,7 @@ import { telencephalonClient } from '../telencephalonClient';
 const client = telencephalonClient as unknown as {
   createBookkeepingEntry: ReturnType<typeof vi.fn>;
   listBookkeepingEntries: ReturnType<typeof vi.fn>;
+  reverseBookkeepingEntry: ReturnType<typeof vi.fn>;
 };
 
 const ENTRY = {
@@ -119,6 +121,82 @@ describe('bookkeeping_record', () => {
         {},
       ),
     ).rejects.toThrow(/direction/);
+    expect(client.createBookkeepingEntry).not.toHaveBeenCalled();
+  });
+});
+
+describe('bookkeeping_correct', () => {
+  // ⚠️ **更正＝冲正＋新笔**（2026-12-01 用户裁定）—— 与 UI 那条路**逐字
+  // 同形**：① 冲正原笔（写反向新笔、原笔**不动**、留痕）② 再记一条新的。
+  // ⇒ ⇒ 不许就地改写原笔（那会绕过「更正留痕」这条裁定）。
+  it('要求用户先批准（更正＝两次写）', () => {
+    const tool = desktopClientTools.lookup('bookkeeping_correct');
+    expect(tool).toBeDefined();
+    expect(tool!.requiresApproval).toBe(true);
+  });
+
+  it('两跳：先冲正原笔、再记一条新的', async () => {
+    client.reverseBookkeepingEntry.mockResolvedValue({ id: ENTRY.id });
+    client.createBookkeepingEntry.mockResolvedValue({
+      ...ENTRY,
+      amount: 8.9,
+    });
+
+    const tool = desktopClientTools.lookup('bookkeeping_correct')!;
+    const result = (await tool.execute(
+      {
+        entry_id: ENTRY.id,
+        direction: 'expense',
+        amount: 8.9,
+        occurred_at: '2026-11-30',
+        category: 'shopping',
+      },
+      {},
+    )) as { report: string; reversed: string };
+
+    expect(client.reverseBookkeepingEntry).toHaveBeenCalledTimes(1);
+    expect(client.reverseBookkeepingEntry.mock.calls[0][0]).toBe(ENTRY.id);
+    // 冲正笔落在**原日期**（同月配平）。
+    expect(client.reverseBookkeepingEntry.mock.calls[0][1]).toMatchObject({
+      occurredAt: '2026-11-30',
+    });
+    expect(client.createBookkeepingEntry).toHaveBeenCalledTimes(1);
+    expect(client.createBookkeepingEntry.mock.calls[0][0]).toMatchObject({
+      direction: 'expense',
+      amount: 8.9,
+      occurredAt: '2026-11-30',
+      category: 'shopping',
+    });
+    expect(result.reversed).toBe(ENTRY.id);
+    expect(result.report).toContain('corrected:');
+  });
+
+  it('缺 entry_id ⇒ 明确失败（不许猜要改哪一条）', async () => {
+    const tool = desktopClientTools.lookup('bookkeeping_correct')!;
+    await expect(
+      tool.execute(
+        { direction: 'expense', amount: 8.9, occurred_at: '2026-11-30' },
+        {},
+      ),
+    ).rejects.toThrow(/entry_id/);
+    expect(client.reverseBookkeepingEntry).not.toHaveBeenCalled();
+    expect(client.createBookkeepingEntry).not.toHaveBeenCalled();
+  });
+
+  it('金额不合法 ⇒ 一次写都不发', async () => {
+    const tool = desktopClientTools.lookup('bookkeeping_correct')!;
+    await expect(
+      tool.execute(
+        {
+          entry_id: ENTRY.id,
+          direction: 'expense',
+          amount: 0,
+          occurred_at: '2026-11-30',
+        },
+        {},
+      ),
+    ).rejects.toThrow(/amount/);
+    expect(client.reverseBookkeepingEntry).not.toHaveBeenCalled();
     expect(client.createBookkeepingEntry).not.toHaveBeenCalled();
   });
 });

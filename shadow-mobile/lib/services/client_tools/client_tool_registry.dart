@@ -768,6 +768,17 @@ ClientToolRegistry buildMobileClientTools({
   createBookkeepingEntry,
   Future<Map<String, dynamic>> Function(Map<String, dynamic> query)?
   listBookkeepingEntries,
+  // ⚠️ **冲正那一半**（2026-12-01）—— **可空**：不接 ⇒ 工具**响亮失败**
+  // （「没接线」绝不长得像「已更正」）。
+  //
+  // ⚠️ 注入的是**纯运输**：传 (原笔 id, 冲正草稿) ⇒ ⇒ 端脑那边是
+  // `POST /shadow/v1/bookkeeping/entries/{id}/reverse`。
+  //
+  // ⚠️ **产品语义（与 UI 那条路逐字同形）**：更正 ＝ **冲正原笔**（写反向
+  // 新笔、原笔**不动**、留痕）**＋ 再记一条新的** ⇒ ⇒ 不许就地改写原笔
+  // （那会绕过「更正留痕」这条裁定）。
+  Future<Map<String, dynamic>> Function(String id, Map<String, dynamic> body)?
+  reverseBookkeepingEntry,
   // ⚠️ **影的名字**（2026-11-30）—— **可空**：不接 ⇒ 工具**响亮失败**。
   //
   // 用户说「你叫小影」时模型调这个工具 ⇒ ⇒ 名字落 AppConfigService
@@ -1781,7 +1792,7 @@ ClientToolRegistry buildMobileClientTools({
     ClientTool(
       name: 'bookkeeping_record',
       description:
-          "Record one expense or income entry in the user's bookkeeping ledger. Use this after reading an order, receipt, payment or transfer screenshot, or when the user dictates a transaction. The app shows a pending-entry card and the entry is written ONLY after the user approves it: never say it is recorded before that. If the direction, amount or date is unreadable, ask the user instead of guessing.",
+          "Record one expense or income entry in the user's bookkeeping ledger. Use this after reading an order, receipt, payment or transfer screenshot, or when the user dictates a transaction. The app shows a pending-entry card and the entry is written ONLY after the user approves it: never say it is recorded before that. If the direction, amount or date is unreadable, ask the user instead of guessing. To CORRECT an entry you already recorded (the user says the amount was wrong), use bookkeeping_correct instead - calling this tool again would create a SECOND entry. A screenshot that shows 实付 ¥0 because of pay-later is NOT a zero expense: record the amount that will actually be charged.",
       requiresApproval: true,
       parameters: <String, dynamic>{
         'type': 'object',
@@ -1857,6 +1868,134 @@ ClientToolRegistry buildMobileClientTools({
         toolCallId: ctx.toolCallId,
         attachmentArtifactIds: ctx.attachmentArtifactIds,
       ),
+    ),
+    ClientTool(
+      name: 'bookkeeping_correct',
+      description:
+          "Correct one bookkeeping entry that was already recorded: it REVERSES the original entry (a reversing entry is written, the original stays untouched for the audit trail) and then records the corrected entry. Use this when the user says a recorded amount/date/merchant was wrong (e.g. \"实付 0 是先用后付，实际要付 8.9 元\" or \"刚才那笔记错了\"). You need the original entry id - take it from the [bookkeeping:<uuid>] part of the earlier receipt; if you do not have it, list the entries first. Do NOT call bookkeeping_record for the correction: that would create a second entry instead of correcting the first.",
+      requiresApproval: true,
+      parameters: <String, dynamic>{
+        'type': 'object',
+        'properties': <String, dynamic>{
+          'entry_id': <String, dynamic>{
+            'type': 'string',
+            'description':
+                'The id of the entry to correct, e.g. "bookkeeping:8f14e45f-..." (from the earlier receipt). Required: never guess it.',
+          },
+          'direction': <String, dynamic>{
+            'type': 'string',
+            'enum': ['expense', 'income'],
+            'description': 'Corrected direction (money out or coming in).',
+          },
+          'amount': <String, dynamic>{
+            'type': 'number',
+            'description':
+                'The CORRECTED amount - what will actually be charged (not the pay-later placeholder).',
+          },
+          'occurred_at': <String, dynamic>{
+            'type': 'string',
+            'description':
+                'The date of the transaction, ISO 8601 (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS). The reversing entry lands on this same date so the month balances.',
+          },
+          'currency': <String, dynamic>{
+            'type': 'string',
+            'description':
+                'ISO 4217 currency code, e.g. CNY or USD. Defaults to CNY.',
+          },
+          'merchant': <String, dynamic>{
+            'type': 'string',
+            'description':
+                'Merchant / payee exactly as printed. Omit when unreadable.',
+          },
+          'category': <String, dynamic>{
+            'type': 'string',
+            'enum': [
+              'food',
+              'transport',
+              'shopping',
+              'housing',
+              'entertainment',
+              'medical',
+              'education',
+              'salary',
+              'red_packet',
+              'refund',
+              'other',
+            ],
+            'description': 'Best-fit category. Use other when unsure.',
+          },
+          'note': <String, dynamic>{
+            'type': 'string',
+            'description': 'Extra detail worth keeping. Optional.',
+          },
+        },
+        'required': ['entry_id', 'direction', 'amount', 'occurred_at'],
+      },
+      execute: (args) async {
+        if (reverseBookkeepingEntry == null || createBookkeepingEntry == null) {
+          // ⚠️ **没接线 ⇒ 响亮失败** —— 不许让「没接线」长得像「已更正」。
+          throw StateError('bookkeeping_correct is not wired on this client');
+        }
+        final entryId = _bookkeepingText(args['entry_id']);
+        if (entryId == null || entryId.isEmpty) {
+          throw const FormatException(
+            'bookkeeping_correct: entry_id is required — read the id from the '
+            'earlier receipt or list the entries first',
+          );
+        }
+        final direction = (_bookkeepingText(args['direction']) ?? '').toLowerCase();
+        if (!_bookkeepingDirections.contains(direction)) {
+          throw ArgumentError(
+            'bookkeeping_correct: direction must be "expense" or "income" '
+            '(got ${jsonEncode(args['direction'])})',
+          );
+        }
+        final rawAmount = args['amount'];
+        final amount = rawAmount is num
+            ? rawAmount.toDouble()
+            : double.tryParse(rawAmount?.toString() ?? '');
+        if (amount == null || !amount.isFinite || amount <= 0) {
+          throw ArgumentError(
+            'bookkeeping_correct: amount must be a positive number '
+            '(got ${jsonEncode(rawAmount)})',
+          );
+        }
+        final occurredAt = _bookkeepingText(args['occurred_at']);
+        if (occurredAt == null) {
+          throw ArgumentError(
+            'bookkeeping_correct: occurred_at is required — the reversing entry '
+            'lands on the same date so the month balances',
+          );
+        }
+        final currency = _bookkeepingText(args['currency'])?.toUpperCase();
+        final category = _bookkeepingText(args['category'])?.toLowerCase();
+        final merchant = _bookkeepingText(args['merchant']);
+        final note = _bookkeepingText(args['note']);
+
+        // ⚠️ **两跳，顺序与 UI 那条路逐字同形**：① 冲正原笔（写反向新笔、
+        // 原笔不动）② 再记一条新的（新的幂等键）。
+        await reverseBookkeepingEntry(entryId, <String, dynamic>{
+          'clientEntryId': _bookkeepingUuidV4(),
+          'occurredAt': occurredAt,
+          'note': '${l10n().bookkeepingReverses} $entryId',
+        });
+        final entry = await createBookkeepingEntry(<String, dynamic>{
+          'clientEntryId': _bookkeepingUuidV4(),
+          'direction': direction,
+          'amount': amount,
+          if (currency != null) 'currency': currency,
+          if (merchant != null) 'merchant': merchant,
+          'occurredAt': occurredAt,
+          if (category != null) 'category': category,
+          if (note != null) 'note': note,
+        });
+        return <String, dynamic>{
+          'report':
+              'corrected: reversed ${entryId} and recorded ${_bookkeepingReceipt(entry)}',
+          'reversed': entryId,
+          'entry': entry,
+        };
+      },
     ),
     ClientTool(
       name: 'bookkeeping_list',

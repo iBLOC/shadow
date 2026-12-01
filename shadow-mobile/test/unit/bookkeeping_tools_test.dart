@@ -15,6 +15,8 @@ void main() {
     createBookkeepingEntry,
     Future<Map<String, dynamic>> Function(Map<String, dynamic> query)?
     listBookkeepingEntries,
+    Future<Map<String, dynamic>> Function(String id, Map<String, dynamic> body)?
+    reverseBookkeepingEntry,
   }) {
     return buildMobileClientTools(
       setAccentColor: (_) async {},
@@ -24,6 +26,7 @@ void main() {
       generateImage: (_) async => <String, dynamic>{},
       createBookkeepingEntry: createBookkeepingEntry,
       listBookkeepingEntries: listBookkeepingEntries,
+      reverseBookkeepingEntry: reverseBookkeepingEntry,
     );
   }
 
@@ -180,10 +183,11 @@ void main() {
       );
 
       expect(drafts, hasLength(3));
-      expect(drafts[0]['clientEntryId'], drafts[1]['clientEntryId']);
+expect(drafts[0]['clientEntryId'], drafts[1]['clientEntryId']);
       expect(drafts[2]['clientEntryId'], isNot(drafts[0]['clientEntryId']));
       expect(drafts[0]['clientEntryId'], matches(uuid));
     });
+
 
     test('当轮图片的 artifactId 进草稿（证据图）', () async {
       final drafts = <Map<String, dynamic>>[];
@@ -213,6 +217,99 @@ void main() {
         ),
       );
       expect(drafts.single['evidenceArtifactId'], 'doc-9');
+    });
+  });
+
+  group('bookkeeping_correct', () {
+    // ⚠️ **更正＝冲正＋新笔**（2026-12-01 用户裁定）—— 与 UI 那条路**逐字
+    // 同形**：① 冲正原笔（写反向新笔、原笔**不动**、留痕）② 再记一条新的。
+    // ⇒ ⇒ 不许就地改写原笔（那会绕过「更正留痕」这条裁定）。
+    test('要求用户先批准（更正＝两次写）', () {
+      final registry = registryWith(
+        createBookkeepingEntry: (_) async => <String, dynamic>{},
+        reverseBookkeepingEntry: (_, __) async => <String, dynamic>{},
+      );
+      final tool = registry.lookup('bookkeeping_correct');
+      expect(tool, isNotNull);
+      expect(tool!.requiresApproval, isTrue);
+    });
+
+    test('两跳：先冲正原笔、再记一条新的', () async {
+      final reversed = <String>[];
+      final drafts = <Map<String, dynamic>>[];
+      final registry = registryWith(
+        createBookkeepingEntry: (draft) async {
+          drafts.add(draft);
+          return <String, dynamic>{
+            'id': 'bookkeeping:new',
+            'direction': 'expense',
+            'amount': 8.9,
+            'currency': 'CNY',
+            'occurredAt': '2026-11-30',
+            'category': 'shopping',
+          };
+        },
+        reverseBookkeepingEntry: (id, body) async {
+          reversed.add(id);
+          return <String, dynamic>{'id': id};
+        },
+      );
+      final result = await registry.lookup('bookkeeping_correct')!.execute(
+        <String, dynamic>{
+          'entry_id': 'bookkeeping:8f14e45f-ceea-467a-9e4b-3a1b2c3d4e5f',
+          'direction': 'expense',
+          'amount': 8.9,
+          'occurred_at': '2026-11-30',
+          'category': 'shopping',
+        },
+      );
+      expect(reversed, <String>['bookkeeping:8f14e45f-ceea-467a-9e4b-3a1b2c3d4e5f']);
+      expect(drafts, hasLength(1));
+      expect(drafts.single['amount'], 8.9);
+      expect(drafts.single['direction'], 'expense');
+      expect(drafts.single['occurredAt'], '2026-11-30');
+      // 冲正笔与新笔**两个不同的幂等键**（否则重试会把新笔冲掉）。
+      expect(drafts.single['clientEntryId'], matches(uuid));
+      final report = (result as Map)['report'] as String;
+      expect(report, contains('corrected:'));
+    });
+
+    test('缺 entry_id ⇒ 明确失败（不许猜要改哪一条）', () async {
+      var reversed = false;
+      var created = false;
+      final registry = registryWith(
+        createBookkeepingEntry: (_) async {
+          created = true;
+          return <String, dynamic>{};
+        },
+        reverseBookkeepingEntry: (_, __) async {
+          reversed = true;
+          return <String, dynamic>{};
+        },
+      );
+      await expectLater(
+        registry.lookup('bookkeeping_correct')!.execute(<String, dynamic>{
+          'direction': 'expense',
+          'amount': 8.9,
+          'occurred_at': '2026-11-30',
+        }),
+        throwsA(isA<FormatException>()),
+      );
+      expect(reversed, isFalse);
+      expect(created, isFalse);
+    });
+
+    test('没接线 ⇒ 响亮失败（不许假装更正了）', () async {
+      final registry = registryWith();
+      await expectLater(
+        registry.lookup('bookkeeping_correct')!.execute(<String, dynamic>{
+          'entry_id': 'bookkeeping:8f14e45f-ceea-467a-9e4b-3a1b2c3d4e5f',
+          'direction': 'expense',
+          'amount': 8.9,
+          'occurred_at': '2026-11-30',
+        }),
+        throwsA(isA<StateError>()),
+      );
     });
   });
 

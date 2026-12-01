@@ -2481,6 +2481,15 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
             month: query['month'] as String?,
             direction: query['direction'] as String?,
           ),
+      // **冲正那一半**（更正＝冲正＋新笔，与 UI 那条路同形）。
+      reverseBookkeepingEntry: (id, body) => ref
+          .read(telencephalonClientProvider)
+          .reverseBookkeepingEntry(
+            id,
+            clientEntryId: body['clientEntryId'] as String,
+            occurredAt: body['occurredAt'] as String?,
+            note: body['note'] as String?,
+          ),
       // **影的名字** —— 用户说了名字 ⇒ 落盘（AppConfigService）⇒ 提示词与
       // 本体图中心立刻跟着变；`read` 不 `watch`（换名字不该冲掉对话）。
       setShadowName: (name) => ref.read(shadowNameProvider.notifier).setName(name),
