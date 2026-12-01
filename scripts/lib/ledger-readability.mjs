@@ -6,7 +6,7 @@
  *
  * 2026-12-01 三次实测事故（同一个族，三种形态）：
  *
- *   ① **整份压扁** —— 父仓 AGENTS.md 被并发会话的提交从 **590 条**压成
+ *   ① **整份压扁** —— 父仓 AGENTS.md 被并发会话整份覆写，从 **590 条**压成
  *      **9 条**（⇒ ⇒ 移动端台账里 28 处「父仓 → U+XXXX」枚举全部悬空）。
  *   ② **整条丢失** —— 父仓 U+3934 条**查无此条**（工作树与 HEAD 都没有）。
  *   ③ **整条压成一行** —— 桌面端 U+3906 条在盘上是**一整行 8908 字符**，
@@ -22,7 +22,7 @@
  * ⇒ ⇒ 所以要**另立一格**：闸查的是「自洽」，这一格查的是「**可读**」⇒ ⇒
  * 两者是不同的性质 ⇒ ⇒ 不能用同一道闸冒充。
  *
- * ## 三条判据
+ * ## 四条判据
  *
  *   R1 **单行条目**：一条条目的**正文**必须**跨行**（标题行独占一行 ⇒ ⇒
  *      正文另起行）⇒ ⇒ 形态 ③ 会在这一条上红。
@@ -31,6 +31,32 @@
  *   R3 **正文不许悬空**：每条条目的正文里**至少要有一个独占行首的段落
  *      标记行**（① ② ③ … 或全角空格缩进的 ❶ ❷ ❸ …）⇒ ⇒ 「标题行
  *      ＋ 一整段正文挤在一行」不许过。
+ *   R4 **整本不许塌**：**工作树面**的条目数相对**提交树面**塌了 ⇒ ⇒
+ *      形态 ①／② 那一格（**数量塌陷**）⇒ ⇒ 详见下面那一节的取证。
+ *
+ * ## ⚠️ R4 的口径：**比例**，不是绝对数
+ *
+ * ⚠️⚠️ **「条目退役」是合法演进** —— 提交面回退闸明确把「B 把那一条删掉」
+ * 划在射程**之外**（否则闸恒红）⇒ ⇒ 所以「条目数少了」**本身不是病**。
+ *
+ * ⇒ ⇒ 实测（父仓最近 40 次提交）：合法演进最多一次掉 **5 条**（676→681 那批
+ * 里掉 5，其余各掉 1）⇒ ⇒ 而形态 ① 是 **683 → 9（掉 674）**。
+ *
+ * ⇒ ⇒ 所以判据用**比例**：掉到 **50% 以下**（即少于一半）⇒ ⇒ 判红
+ * ⇒ ⇒ 合法退役（掉 1～5 条 ⇒ 掉幅 < 2%）**碰不到它** ⇒ ⇒ 闸不会恒红。
+ *
+ * ## ⚠️ 为什么 R4 必须判**工作树面**
+ *
+ * ⚠️⚠️ **实测出来的盲区**（2026-12-01，本机的真形状）：
+ *   把工作树面的父仓台账压成 **1 条**（**不进暂存区**）⇒ ⇒
+ *     · 提交前闸（check-precommit-hook.mjs）⇒ ⇒ **EXIT=0**
+ *       （它判的是「**暂存面** vs HEAD」⇒ ⇒ 这一笔没动暂存区 ⇒ ⇒ 不判）；
+ *     · 暂存面回退闸（check-index-revert.mjs）⇒ ⇒ **看不见**（同因）；
+ *     · 提交面回退闸 ⇒ ⇒ 只扫**历史**⇒ ⇒ 这一笔还没进历史 ⇒ ⇒ 看不见；
+ *     · 码位闸 ⇒ ⇒ **41 条红**（靠「移动端枚举指向父仓旧号」**间接**逮到
+ *       ⇒ ⇒ 若那批枚举恰好不引用被压掉的那几条 ⇒ ⇒ 它一条都红不了）。
+ *   ⇒ ⇒ **「工作树面」那一格没有任何闸在看** ⇒ ⇒ 而那正是并发会话覆写
+ *   ⇒ ⇒ **发生的地方**（工作树）⇒ ⇒ 这一格必须补。
  *
  * ## ⚠️ 豁免的出处＝**历史事实**，不是「今天某个文件里的一行」
  *
@@ -48,7 +74,7 @@ import { createHash } from 'node:crypto';
 import { extractEntries } from './ledger-codepoints.mjs';
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 3;
+export const RULE_COUNT = 4;
 
 /**
  * 基线 commit —— 豁免集的唯一出处。
@@ -66,6 +92,15 @@ export const BASELINE_COMMIT = 'b26af2956d3267be1ec358fc646edeb074c48d17';
  */
 export const BASELINE_EXEMPT_DIGEST =
   '35e654a97d801fe9484a07fdc46ff2c1b090b7faaa395a9a880eb742c4714407';
+
+/**
+ * ⚠️ R4 的阈值 —— **掉到 50% 以下**才判红。
+ *
+ * ⚠️ 为什么不是「少一条就红」：**条目退役是合法演进**（提交面回退闸明确
+ * 把它划在射程之外）⇒ ⇒ 实测合法演进最多一次掉 5 条（掉幅 < 2%）
+ * ⇒ ⇒ 而事故是 683 → 9（掉 99%）⇒ ⇒ 50% 这一刀把两者分得很开。
+ */
+export const COLLAPSE_RATIO = 0.5;
 
 /** 段落标记行（独占行首）：① ② ③ … ／ 全角空格缩进的 ❶ ❷ ❸ … */
 const PARA_LINE = /^[\u2460-\u2469\u246a-\u2473]/;
@@ -90,7 +125,7 @@ export function identityKey(ledger, cp) {
  * 账本闸对「什么是一条目」各说各话。
  *
  * @param {string} text 台账全文
- * @returns {{cp: string|null, head: string, bodyLines: string[], startLine: number}[]}
+ * @returns {{cp: string|null, head: string, bodyLines: string[], startLine: number, endLine: number}[]}
  */
 export function entryBodies(text) {
   const { entries, lines } = extractEntries(text);
@@ -114,7 +149,7 @@ export function entryBodies(text) {
  * ⚠️ **零 I/O** ⇒ ⇒ 自检喂合成夹具 ⇒ ⇒ 自检不会恒绿。
  *
  * @param {{name: string, text: string}[]} ledgers
- * @param {{exempt?: string[]}} opts
+ * @param {{exempt?: string[], counts?: {worktree: {name: string, count: number}[], commit: {name: string, count: number}[]}}} opts
  * @returns {{rule: string, ledger: string, cp: string|null, detail: string}[]}
  */
 export function evaluate(ledgers, opts = {}) {
@@ -166,6 +201,24 @@ export function evaluate(ledgers, opts = {}) {
           '这条的正文里**没有任何独占行首的段落标记行**（① ② ③ … 或全角空格缩进的 ❶ ❷ …）⇒ ⇒ ' +
           '段落结构全塌在一行里 ⇒ ⇒ 读的人看不出这条分了哪几段');
       }
+    }
+  }
+
+  // R4 —— 整本不许塌（工作树面 vs 提交树面）
+  if (opts.counts && opts.counts.worktree && opts.counts.commit) {
+    const wt = new Map((opts.counts.worktree || []).map((x) => [x.name, x.count]));
+    const cm = new Map((opts.counts.commit || []).map((x) => [x.name, x.count]));
+    for (const [name, wtCount] of wt) {
+      const cmCount = cm.get(name);
+      if (typeof cmCount !== 'number' || cmCount <= 0) continue; // 没有可比基线 ⇒ ⇒ 不判
+      if (wtCount >= cmCount) continue; // 持平或变多 ⇒ ⇒ 合法演进
+      const ratio = wtCount / cmCount;
+      if (ratio >= COLLAPSE_RATIO) continue; // 掉幅 < 50% ⇒ ⇒ 合法退役那一档
+      add('R4', name, null,
+        '工作树面**只 ' + wtCount + ' 条**，提交树面有 **' + cmCount + ' 条**（' +
+        Math.round((1 - ratio) * 100) + '% 塌了）⇒ ⇒ 整本被顶掉了 ⇒ ⇒ ' +
+        '这一格没有任何别的闸在看（提交前闸只看暂存面／暂存面回退闸同因／' +
+        '提交面回退闸只扫历史）⇒ ⇒ 并发会话整份覆写了共享台账？');
     }
   }
 

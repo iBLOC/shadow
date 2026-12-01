@@ -27,7 +27,16 @@
  *   R1 单行条目 —— 正文必须跨行
  *   R2 段落被连续 ASCII 逗号顶替
  *   R3 正文里至少要有一个独占行首的段落标记行
+ *   R4 整本不许塌 —— 工作树面的条目数相对提交树面掉到 50% 以下
  *
+ * ⚠️ **R4 为什么必须判「工作树面」**：实测（2026-12-01）把工作树面的父仓
+ * 台账压成 1 条（**不进暂存区**）⇒ ⇒ 提交前闸 EXIT=0（「这一笔没动台账
+ * ⇒ ⇒ 不判」）／暂存面回退闸看不见（同因）／提交面回退闸只扫历史
+ * ⇒ ⇒ **工作树面那一格没有任何闸在看** ⇒ ⇒ 而那正是覆写发生的地方。
+ * ⚠️ **R4 为什么用比例不用绝对数**：**条目退役是合法演进**（提交面回退闸
+ * 明确把它划在射程之外）⇒ ⇒ 实测合法演进最多一次掉 5 条 ⇒ ⇒ 而事故是
+ * 683 → 9 ⇒ ⇒ 50% 这一刀把两者分得很开 ⇒ ⇒ 闸不会恒红。
+
  * ## 三个面
  *
  * 工作树 ／ 索引 ／ 提交树 **各判一遍** ⇒ ⇒ 谁红就点名哪个面 ⇒ ⇒
@@ -53,6 +62,7 @@ import {
   BASELINE_COMMIT,
   BASELINE_EXEMPT_DIGEST,
   baselineExemptSet,
+  entryBodies,
   evaluate,
   exemptDigest,
 } from './lib/ledger-readability.mjs';
@@ -124,11 +134,24 @@ function loadExempt() {
 }
 
 /** 判一个面。 */
-function judgeFace(kind, exempt) {
+function judgeFace(kind, exempt, counts) {
   const { ledgers, missing } = readFace(kind);
   if (missing.length > 0) return { kind, cannotJudge: missing };
-  const findings = evaluate(ledgers, { exempt });
+  const findings = evaluate(ledgers, { exempt, counts });
   return { kind, findings };
+}
+
+/**
+ * 各面的**条目数**（按台账库自己的切分 ⇒ ⇒ 两种锚形状都认）。
+ * ⚠️ R4 要拿「工作树面 vs 提交树面」比 ⇒ ⇒ 两个面的计数必须**同一把尺子**。
+ */
+function faceCounts(kind) {
+  const { ledgers, missing } = readFace(kind);
+  if (missing.length > 0) return null;
+  return ledgers.map((l) => ({
+    name: l.name,
+    count: entryBodies(l.text).length,
+  }));
 }
 
 /**
@@ -229,10 +252,21 @@ function selfTest() {
     ledgers: good.map((l) => (l.name === '父仓' ? { ...l, text: noParaParent() } : l)),
   });
 
+  // M-R4 —— 整本塌陷（工作树面条目数掉到提交树面的 50% 以下）
+  cases.push({
+    name: 'M-R4 整本塌陷（工作树面只剩 1 条 / 提交树面 10 条）',
+    rule: 'R4',
+    ledgers: good,
+    counts: {
+      worktree: [{ name: '父仓', count: 1 }, { name: '移动端', count: 2 }],
+      commit: [{ name: '父仓', count: 10 }, { name: '移动端', count: 2 }],
+    },
+  });
+
   let failed = 0;
   const total = cases.length;
   for (const c of cases) {
-    const findings = evaluate(c.ledgers, { exempt: [] });
+    const findings = evaluate(c.ledgers, { exempt: [], counts: c.counts });
     const rules = new Set(findings.map((f) => f.rule));
     const only = rules.size === 1 && rules.has(c.rule);
     if (!only) {
@@ -269,7 +303,41 @@ function selfTest() {
     }
   }
 
-  console.log('判据自检：' + (total + 2 - failed) + '/' + (total + 2));
+  // R4 的**边界**：合法退役（掉 5 条 / 676 条 ⇒ 掉幅 < 2%）**不许红**
+  {
+    const findings = evaluate(good, {
+      exempt: [],
+      counts: {
+        worktree: [{ name: '父仓', count: 671 }, { name: '移动端', count: 152 }],
+        commit: [{ name: '父仓', count: 676 }, { name: '移动端', count: 152 }],
+      },
+    });
+    if (findings.length !== 0) {
+      failed++;
+      console.log('  ❌ R4 把「合法退役」判红了：期望零红，实得 ' + findings.length + ' 条');
+    } else {
+      console.log('  ✅ R4 的边界：合法退役（掉 5 条）不红 ⇒ ⇒ 闸不会恒红');
+    }
+  }
+
+  // R4 的**另一半**：工作树面**比**提交树面多（正常演进）不许红
+  {
+    const findings = evaluate(good, {
+      exempt: [],
+      counts: {
+        worktree: [{ name: '父仓', count: 690 }, { name: '移动端', count: 152 }],
+        commit: [{ name: '父仓', count: 676 }, { name: '移动端', count: 152 }],
+      },
+    });
+    if (findings.length !== 0) {
+      failed++;
+      console.log('  ❌ R4 把「正常演进」判红了：期望零红，实得 ' + findings.length + ' 条');
+    } else {
+      console.log('  ✅ R4 的另一半：工作树面比提交树面多（新增条目）不红');
+    }
+  }
+
+  console.log('判据自检：' + (total + 4 - failed) + '/' + (total + 4));
   if (failed > 0) {
     console.error('❌ 自检失败：' + failed + ' 条');
     process.exit(1);
@@ -292,8 +360,20 @@ function main() {
   }
 
   let red = 0;
+  // ⚠️ R4 的两个计数：**工作树面**与**提交树面**（同一把尺子 ⇒ ⇒ 同一把尺子切）
+  const wtCounts = faceCounts('worktree');
+  const cmCounts = faceCounts('commit');
+  const counts = wtCounts && cmCounts ? { worktree: wtCounts, commit: cmCounts } : null;
+
+  // ⚠️ R4 是**跨面**判据（工作树面 vs 提交树面）⇒ ⇒ 它不属于某一个面
+  // ⇒ ⇒ 只判一次、单独报（否则三个面各报一遍 ⇒ ⇒ 同一个事实喊三声）。
+  let r4Findings = [];
+  if (counts) {
+    r4Findings = evaluate([], { exempt: ex.set, counts }).filter((f) => f.rule === 'R4');
+  }
+
   for (const face of faces) {
-    const res = judgeFace(face, ex.set);
+    const res = judgeFace(face, ex.set, null);
     if (res.cannotJudge) {
       console.error('❌ 判不了：' + face + ' 面读不到 ⇒ ⇒ ' + res.cannotJudge.join('、'));
       process.exit(2);
@@ -306,6 +386,15 @@ function main() {
     console.error('❌ ' + face + ' 面：' + res.findings.length + ' 条红');
     for (const f of res.findings) {
       console.error('  [' + f.rule + '] ' + f.ledger + '（' + (f.cp ? 'U+' + f.cp : '—') + '）');
+      console.error('      ' + f.detail);
+    }
+  }
+
+  if (r4Findings.length > 0) {
+    red++;
+    console.error('❌ 跨面：' + r4Findings.length + ' 条红（**这一格没有任何别的闸在看**）');
+    for (const f of r4Findings) {
+      console.error('  [' + f.rule + '] ' + f.ledger);
       console.error('      ' + f.detail);
     }
   }
