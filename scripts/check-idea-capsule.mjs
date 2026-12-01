@@ -15,10 +15,12 @@
  * M2（扫描评估器）：想法库要**有人定期梳理**——扫描器必须**在 boot 里真的
  * 被 spawn**（learner daemon 写了没人调 ⇒ 生产零影响 ⇒ 那一课在这一格兑现）；
  * 限流三件（门槛/每日上限/冷却）必须被 tick 真消费（防打扰曲线）；建关联
- * **只走海马体 relations 面**；提议轮文本**必须逐字带 proposal id**
- * （M3 配对的钥匙 —— id 不进轮文本，M3 永远配不上，而全程没有一处报错）。
+ * **只走本体面**（⚠️ 2026-12-01 换面：旧口径钉的 `POST /api/relations` 在
+ * 海马体**唯一的存储实现**上恒失败 ⇒ ⇒ 闸绿着而那一格是空的）；提议轮文本
+ * **必须逐字带 proposal id**（M3 配对的钥匙 —— id 不进轮文本，M3 永远配不上，
+ * 而全程没有一处报错）。
  *
- * ## 十五条
+ * ## 十六条
  *
  *   C1 **契约面**：端脑意图清单（`INTENT_SYSTEM_PROMPT`）有 `idea_capture`／
  *      `idea_query` 两行 ＋「照抄、不评价」纪律词；解析两臂存在且载荷**必填**。
@@ -32,8 +34,10 @@
  *      注释里不算）＋ 扫描器本体有 `spawn`/`tokio::spawn`/env 间隔。
  *   C7 **限流三件被消费**：三常量在 ＋ `proposal_gate` 段真消费（缺一道
  *      ＝ 打扰曲线没闸）。
- *   C8 **关联只走面**：扫描器经 `hippo_store::add_relation`（camelCase ＋
- *      `/api/relations`）；**负控**：扫描器不许碰 graph/lance 底层。
+ *   C8 **关联只走能写的那张面**：扫描器经 `hippo_store::teach_relation`
+ *      （本体面 `/api/ontology/{租户}/teach` ＋ `objectType=entity`）；**负控**：
+ *      扫描器不许再打 `/api/relations`（那张面在唯一的存储实现上恒失败 ⇒ ⇒
+ *      相似边一次都没成功过）＋ 不许碰 graph/lance 底层。
  *   C9 **提议带钥匙**：提议轮文本逐字插 `p.id` ＋「想法提议」标记；tick 流
  *      里提议账（`upsert_memory`）与轮文本**同刀装**。
  *   C10 **确认契约面**：清单行＋「认不出就留空」＋parse 臂＋转发带会话键。
@@ -48,6 +52,10 @@
  *      契约点名 `steps` / parse 防御性消费（上限 `MAX_STEPS_PER_PROPOSAL`）/
  *      提议账带字段 / 提议轮真读它 / tick 写进账行 / 「做吧」臂物化成带
  *      `idea-step` 的步骤任务 ⇒ ⇒ 「初步计划」不许停在回复里的散文。
+ *   C16 **去重要有真源**：跨 tick 去重读**本体回读**（`list_ontology_triples`）
+ *      ⇒ ⇒ 不许再靠那个**从来没人写**的字段；关系类型**先播种**
+ *      （`import_ontology` ＋ seed 点名 `similar_to`）⇒ ⇒ 不是幽灵关系；
+ *      E2E 里要有「相似边落进本体 ＋ 第二个 tick 不重写」的**行为级见证**。
  *
  * ## 用法
  *
@@ -66,7 +74,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 15;
+export const RULE_COUNT = 16;
 
 /** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则 ⇒ ⇒ 不用怕反斜杠被吃）。 */
 function hits(src, needle) {
@@ -279,23 +287,35 @@ export function evaluate(sources) {
     }
   }
 
-  // C8 —— 关联只走海马体 relations 面（负控：不许碰底层引擎）
+  // C8 —— 关联只走**能写的那张面**（本体面）＋ 负控：不许打恒失败的那张
   {
-    const helper = segmentBetween(hippoSrc, 'pub async fn add_relation', '// ---- URI builders');
+    // ⚠️⚠️ **2026-12-01 换面**：旧口径钉的是 `hippo_store::add_relation`
+    //   （`POST /api/relations`）⇒ ⇒ 而那张面在海马体**唯一的存储实现**
+    //   （`LanceStorage::add_relation`）上**恒失败**（「graph ops deferred」）
+    //   ⇒ ⇒ 旧口径钉的是一张**写不进去的面** ⇒ ⇒ 闸一直绿着，而「建关联」
+    //   那一格**是空的**（失败被吞进报告，只有日志看得见）。
+    //   ⇒ ⇒ 现在钉本体面（能写、关系多值、三元组投影进图 ⇒ 用户看得见）。
+    const helper = segmentBetween(hippoSrc, 'pub async fn teach_relation', 'pub async fn import_ontology');
     if (
-      !helper.includes('/api/relations') ||
-      !helper.includes('camelCase')
+      !helper.includes('/api/ontology') ||
+      !helper.includes('teach') ||
+      !helper.includes('entity')
     ) {
       add('C8', 'telencephalon/src/hippo_store.rs',
-        'add_relation 助手没有打 /api/relations（camelCase 契约）⇒ ⇒ 关联写进了谁也读不到的地方');
+        'teach_relation 助手没有打本体面（/api/ontology/{租户}/teach ＋ objectType=entity）⇒ ⇒ 关联写进了谁也读不到的地方');
     }
-    if (!scoutSrc.includes('hippo_store::add_relation(')) {
+    const writer = segmentBetween(scoutSrc, 'async fn write_idea_relations', 'pub fn format_proposal_turn');
+    if (!writer.includes('hippo_store::teach_relation(')) {
       add('C8', 'telencephalon/src/lobes/idea_scout.rs',
-        '扫描器没有经 relations 面建关联 ⇒ ⇒ 要么没建、要么绕过面直写底层');
+        '扫描器没有经本体面建关联 ⇒ ⇒ 要么没建、要么绕过面直写底层');
+    }
+    if (scoutSrc.includes('/api/relations') || scoutSrc.includes('add_relation')) {
+      add('C8', 'telencephalon/src/lobes/idea_scout.rs',
+        '扫描器还在打 /api/relations ⇒ ⇒ 那张面在海马体唯一的存储实现上恒失败 ⇒ ⇒ 相似边一次都没成功过（失败长得像成功）');
     }
     if (scoutSrc.includes('graph_backend') || scoutSrc.includes('lance')) {
       add('C8', 'telencephalon/src/lobes/idea_scout.rs',
-        '扫描器碰了 graph/lance 底层 ⇒ ⇒ 那是另一套数据集 ⇒ ⇒ 写进去的边 relations 面看不见（失败长得像成功）');
+        '扫描器碰了 graph/lance 底层 ⇒ ⇒ 那是另一套数据集 ⇒ ⇒ 写进去的边本体面看不见（失败长得像成功）');
     }
   }
 
@@ -419,6 +439,42 @@ export function evaluate(sources) {
     }
   }
 
+  // C16 —— 跨 tick 去重要有**真源**（本体回读）＋ 关系类型先播种
+  {
+    const writer = segmentBetween(scoutSrc, 'async fn write_idea_relations', 'pub fn format_proposal_turn');
+    const seedSegment = segmentBetween(scoutSrc, 'pub const IDEA_SCHEMA_SEED', 'pub struct IdeaEvaluation');
+    const links = [
+      // ⚠️ 旧口径的去重源是提议行里那个 `linked_pairs` ⇒ ⇒ **从来没人写过
+      //   它** ⇒ ⇒ 去重是虚构的 ⇒ ⇒ 现在去重读**本体**（唯一真源）。
+      ['去重读本体（list_ontology_triples）', writer.includes('list_ontology_triples')],
+      ['已关联过的对从本体三元组里读（linked_pairs_from_triples 真被调用）',
+        writer.includes('linked_pairs_from_triples')],
+      ['关系类型先播种（写之前调 seed_idea_relation_type_once）',
+        writer.includes('seed_idea_relation_type_once')],
+      ['播种走本体 schema（import_ontology ＋ seed 点名 similar_to）',
+        scoutSrc.includes('import_ontology') && seedSegment.includes('similar_to')],
+    ];
+    for (const [label, ok] of links) {
+      if (!ok) {
+        add('C16', 'telencephalon/src/lobes/idea_scout.rs',
+          `关联去重/播种缺一格 ${label} ⇒ ⇒ 同一对想法会被写两遍（去重靠一个从来没人写的字段 ⇒ 去重是虚构的）`);
+      }
+    }
+    // ⚠️ **行为级见证**：E2E 里要有「相似边落进本体 ＋ 第二个 tick 不重写」。
+    //   三个锚各管一件事：本体那条路由（边落在哪儿）/ `similar_to`（那是
+    //   什么边）/ `report2.relations_written`（**第二个** tick 的那一格 ——
+    //   少了它，去重那一格就没有见证）。
+    const chain = stripComments(sources.e2eSrc || '');
+    const witnessed =
+      chain.includes('/api/ontology/') &&
+      chain.includes('similar_to') &&
+      chain.includes('report2.relations_written');
+    if (!witnessed) {
+      add('C16', 'telencephalon/tests/idea_capsule_e2e.rs',
+        'E2E 没有「相似边落进本体 ＋ 第二个 tick 不重写」的见证 ⇒ ⇒ 关联那一格是空的也没有人知道');
+    }
+  }
+
   // C14 —— 全链有行为级判据：同一条 E2E 测试里五段锚都在场
   {
     // ⚠️ **剥注释**：真文件头部 doc 注释**逐字**写着「💡【想法提议 · <id>】」
@@ -491,7 +547,7 @@ function readSources() {
 }
 
 /** 夹具 —— 与真文件**同形状**（变异要打在夹具真正有的那几行上）。 */
-function goodFixtures() {
+export function goodFixtures() {
   return {
     intentSrc: [
       'pub enum Intent {',
@@ -653,6 +709,31 @@ function goodFixtures() {
       '    check_status(res, "add_relation").await.map(|_| ())',
       '}',
       '',
+      'pub async fn teach_relation(',
+      '    subject: &str, predicate: &str, entity: &str, object_type: &str,',
+      ') -> Result<(), TelencephalonError> {',
+      '    let body = serde_json::json!({',
+      '        "subject": subject, "predicate": predicate, "object": entity,',
+      '        "objectType": object_type, "taughtBy": "user",',
+      '    });',
+      '    let res = auth',
+      '        .authenticated(client().post(format!("{}/api/ontology/{}/teach", hippo_url(), tenant)))',
+      '        .json(&body)',
+      '        .send()',
+      '        .await?;',
+      '    check_status(res, "teach_relation").await.map(|_| ())',
+      '}',
+      '',
+      'pub async fn import_ontology(schema_json: &str) -> Result<(), TelencephalonError> {',
+      '    let body = serde_json::json!({ "format": "json", "content": schema_json });',
+      '    let res = auth',
+      '        .authenticated(client().post(format!("{}/api/ontology/{}/import", hippo_url(), tenant)))',
+      '        .json(&body)',
+      '        .send()',
+      '        .await?;',
+      '    check_status(res, "import_ontology").await.map(|_| ())',
+      '}',
+      '',
       'pub const DEFAULT_TENANT: &str = "default";',
     ].join(NL),
     bootSrc: [
@@ -671,6 +752,10 @@ function goodFixtures() {
       'pub const MAX_PROPOSALS_PER_DAY: usize = 3;',
       'pub const COOLDOWN_DAYS: i64 = 7;',
       'pub const MAX_STEPS_PER_PROPOSAL: usize = 4;',
+      'pub const IDEA_RELATION_PREDICATE: &str = "similar_to";',
+      'pub const IDEA_SCHEMA_SEED: &str = r#"{ "relations": [{ "id": "similar_to" }] }"#;',
+      '',
+      'pub struct IdeaEvaluation { pub uri: String }',
       '',
       'pub struct ProposalRecord {',
       '    pub id: String,',
@@ -718,6 +803,35 @@ function goodFixtures() {
       '}',
       '',
       'fn proposal_row_content(p: &ProposalRecord) -> String { todo!() }',
+      '',
+      'pub fn linked_pairs_from_triples(triples: &[serde_json::Value]) -> Vec<(String, String)> {',
+      '    let mut out = Vec::new();',
+      '    for t in triples {',
+      '        if t.get("predicate").and_then(|p| p.as_str()) != Some(IDEA_RELATION_PREDICATE) { continue; }',
+      '        out.push(pair_key("a", "b"));',
+      '    }',
+      '    out',
+      '}',
+      '',
+      'pub(crate) async fn seed_idea_relation_type_once() -> Result<(), String> {',
+      '    crate::hippo_store::import_ontology(IDEA_SCHEMA_SEED).await.map_err(|e| e.to_string())',
+      '}',
+      '',
+      'async fn write_idea_relations(evaluations: &[IdeaEvaluation]) -> (usize, Vec<(String, String)>, Option<String>) {',
+      '    let triples = crate::hippo_store::list_ontology_triples().await.map_err(|e| e.to_string())?;',
+      '    let mut seen = linked_pairs_from_triples(&triples);',
+      '    let subject = idea_entity_name("a");',
+      '    let object = idea_entity_name("b");',
+      '    let key = pair_key(&subject, &object);',
+      '    if seen.contains(&key) { return (0, Vec::new(), None); }',
+      '    seed_idea_relation_type_once().await?;',
+      '    crate::hippo_store::teach_relation(&subject, IDEA_RELATION_PREDICATE, &object, "entity").await?;',
+      '    (1, Vec::new(), None)',
+      '}',
+      '',
+      'pub fn idea_entity_name(text: &str) -> String { text.trim().to_string() }',
+      '',
+      'pub fn pair_key(a: &str, b: &str) -> (String, String) { (a.to_string(), b.to_string()) }',
       '',
       'pub(crate) async fn load_proposals() -> Vec<ProposalRecord> { todo!() }',
       '',
@@ -768,8 +882,8 @@ function goodFixtures() {
       '        tokio::spawn(async move { loop { tokio::time::sleep(interval).await; } });',
       '    }',
       '    pub async fn tick(&self, state: &AppState, conv_store: &ConversationStore) -> ScoutReport {',
-      '        crate::hippo_store::add_relation(&a, &b, "similar_to").await?;',
-      '        let proposal = ProposalRecord { id: id.clone(), steps: ev.steps.clone() };',
+      '        let (relations_written, written_pairs, relation_note) = write_idea_relations(&evaluations).await;',
+      '        let proposal = ProposalRecord { id: id.clone(), steps: ev.steps.clone(), linked_pairs: written_pairs };',
       '        let turn_text = format_proposal_turn(&proposal);',
       '        crate::hippo_store::upsert_memory(&uri, &content, DIM_RESOURCES).await?;',
       '        conv_store.append(&conv.id, turn).await;',
@@ -790,6 +904,9 @@ function goodFixtures() {
       '    let rows = get_json(format!("{base}/hippocampus/api/memory")).await;',
       '    assert!(uris.iter().any(|u| u.starts_with(telencephalon::hippo_store::IDEA_URI_PREFIX)));',
       '    assert_eq!(report.proposals_made, 1, "the tick must actually propose");',
+      '    let triples = get_json(format!("{base}/hippocampus/api/ontology/default/triples")).await;',
+      '    assert!(triples.iter().any(|t| t["predicate"] == "similar_to"), "the similarity edge must land in the ontology");',
+      '    assert_eq!(report2.relations_written, 0, "the second tick must not rewrite the edge");',
       '    let turn = history.iter().find(|t| t.contains("💡【想法提议 · ") && t.contains("idea-prop-"))',
       '        .expect("the proposal turn must carry the 💡 marker and the id");',
       '    assert!(tasks.iter().any(|t| t.tags.iter().any(|tag| tag == &format!("idea:{proposal_id}"))));',
@@ -903,8 +1020,8 @@ function selfTest() {
       name: 'M-C8 扫描器绕过面直写底层 ⇒ 边进了一个谁也读不到的数据集',
       key: 'scoutSrc',
       text: good.scoutSrc.replace(
-        '        crate::hippo_store::add_relation(&a, &b, "similar_to").await?;',
-        '        graph_backend.add_edge(&a, &b, "similar_to").await?;',
+        '    crate::hippo_store::teach_relation(&subject, IDEA_RELATION_PREDICATE, &object, "entity").await?;',
+        '    graph_backend.add_edge(&subject, &object, "similar_to").await?;',
       ),
       rule: 'C8',
     },
@@ -980,6 +1097,15 @@ function selfTest() {
       key: 'scoutSrc',
       text: good.scoutSrc.replace(', \\"steps\\": [把想法落成行动的具体步骤：2到4条祈使句，按先后顺序；想不出就空数组]', ''),
       rule: 'C15',
+    },
+    {
+      name: 'M-C16 去重不再读本体 ⇒ 同一对想法会被写两遍（去重是虚构的）',
+      key: 'scoutSrc',
+      text: good.scoutSrc.replace(
+        '    let triples = crate::hippo_store::list_ontology_triples().await.map_err(|e| e.to_string())?;',
+        '    let triples: Vec<serde_json::Value> = Vec::new();',
+      ),
+      rule: 'C16',
     },
   ];
 
