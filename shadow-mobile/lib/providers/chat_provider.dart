@@ -1059,6 +1059,16 @@ class ChatNotifier extends StateNotifier<ChatState> {
       }
     }
     _turnAttachmentArtifactIds = archivedByPath.values.toList(growable: false);
+    // ⚠️ **引用随附件载荷走**（2026-12-01）—— AG-UI 的 part metadata 带上
+    // 「这张图在资料库里的 id」⇒ ⇒ 端脑落进会话轮 ⇒ ⇒ 重开时按引用重画。
+    for (var i = 0; i < attachments.length; i++) {
+      final path = attachments[i].path;
+      if (path == null || path.isEmpty || i >= payloads.length) continue;
+      final id = archivedByPath[path];
+      if (id != null && id.isNotEmpty) {
+        payloads[i]['artifactId'] = id;
+      }
+    }
 
     // ⚠️ **候选行在「发出去」这一刻就清** —— 不是等这一轮跑完。
     //
@@ -1705,6 +1715,12 @@ class ChatNotifier extends StateNotifier<ChatState> {
         _ => ChatRole.system,
       },
       createdAt: turn.timestamp,
+      // ⚠️ **重开按引用重画**（2026-12-01）—— 用户轮发过的图片在资料库里，
+      // 历史里只有引用；气泡按引用取字节（[ArtifactImageTile]）。
+      artifactIds: turn.artifactIds,
+      attachmentType: turn.artifactIds.isEmpty
+          ? null
+          : MultimodalInputType.image,
     );
   }
 
