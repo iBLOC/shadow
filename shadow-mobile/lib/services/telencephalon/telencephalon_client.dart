@@ -280,10 +280,13 @@ class ConversationTurn {
   final String role;
   final String text;
   final DateTime timestamp;
+  /// 这一轮用户**发过的图片**在资料库里的引用（重开按引用重画）。
+  final List<String> artifactIds;
   ConversationTurn({
     required this.role,
     required this.text,
     required this.timestamp,
+    this.artifactIds = const <String>[],
   });
 
   /// 端脑（telencephalon）的会话轮次把时间放在 `at`（RFC3339 字符串），
@@ -294,6 +297,10 @@ class ConversationTurn {
         role: (json['role'] as String?) ?? 'agent',
         text: (json['text'] as String?) ?? '',
         timestamp: parseTurnTimestamp(json),
+        artifactIds: ((json['artifact_ids'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .where((id) => id.isNotEmpty)
+            .toList(),
       );
 
   /// 这条轮次是**人设**（端脑存的第一条 agent 轮次，带 `[system] ` 前缀）。

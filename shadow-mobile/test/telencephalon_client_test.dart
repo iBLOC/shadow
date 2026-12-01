@@ -943,6 +943,25 @@ void main() {
       expect(turn.timestamp.millisecondsSinceEpoch, 1793236863987);
     });
 
+    /// ⚠️ **重开按引用重画**（2026-12-01）—— 用户轮的图片引用随历史回来；
+    /// 老轮次没有这一格 ⇒ 空列表（不是 null ⇒ 调用方不用判空）。
+    test('ConversationTurn.fromJson() reads artifact_ids of a user turn', () {
+      final turn = ConversationTurn.fromJson({
+        'role': 'user',
+        'text': '看看这张',
+        'at': '2026-12-01T00:00:00Z',
+        'artifact_ids': <String>['artifact-1', 'artifact-2'],
+      });
+      expect(turn.artifactIds, <String>['artifact-1', 'artifact-2']);
+
+      final old = ConversationTurn.fromJson({
+        'role': 'user',
+        'text': 'hi',
+        'at': '2026-12-01T00:00:00Z',
+      });
+      expect(old.artifactIds, isEmpty);
+    });
+
     test('Conversation.fromJson() parses a conversation that has turns', () {
       final conv = Conversation.fromJson(telencephalonConversation());
       expect(conv.id, 'c1');

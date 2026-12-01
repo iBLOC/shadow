@@ -64,6 +64,21 @@ describe('buildAguiUserParts', () => {
       buildAguiUserParts('hi', [{ id: 'i1', dataUrl: 'not-a-data-url' }]),
     ).toThrow(/base64 data URL/);
   });
+
+  /// ⚠️ 归档后的资料库引用**跟着 part 走**（2026-12-01）—— 端脑只把它
+  /// 落进会话轮，重开时客户端按引用重画；没有引用时**不加空 metadata**。
+  it('归档后的 artifactId 进 part 的 metadata', () => {
+    const parts = buildAguiUserParts(
+      '这是什么',
+      [{ id: 'i1', dataUrl: 'data:image/png;base64,aGVsbG8=' }],
+      new Map([[0, 'artifact-42']]),
+    );
+    expect(parts[1]).toEqual({
+      type: 'image',
+      source: { type: 'data', value: 'aGVsbG8=', mimeType: 'image/png' },
+      metadata: { artifactId: 'artifact-42' },
+    });
+  });
 });
 
 describe('toToolOutcome', () => {

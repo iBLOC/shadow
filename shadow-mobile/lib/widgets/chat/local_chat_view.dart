@@ -14,6 +14,7 @@ import '../../theme/app_colors.dart';
 import '../../multimodal/multimodal.dart';
 import '../../widgets/chat_bubble.dart';
 import 'a2ui_inline_block.dart';
+import 'artifact_image.dart';
 import 'message_bubbles.dart';
 import 'tool_call_card.dart';
 import 'unified_input_bar.dart';
@@ -380,28 +381,49 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                                       .playVoiceMessage(index),
                                 )
                               : isImage
-                              ? ImageMessageBubble(
-                                  imagePath: msg.attachmentPath,
-                                  // ⚠️ **单击 ⇒ ⇒ 全屏预览**（2026-11-20
-                                  // 用户逐字：「对话内容中的图片 视频支持
-                                  // 单击全屏预览」）—— 这一格以前只是
-                                  // debugPrint（点了**什么也不发生**）。
-                                  onTap: msg.attachmentPath == null
-                                      ? null
-                                      : () => openImagePreview(
-                                            context,
-                                            path: msg.attachmentPath,
+                              ? (msg.attachmentPath == null &&
+                                      msg.artifactIds.isNotEmpty)
+                                  // ⚠️ **重开按引用重画**（2026-12-01）——
+                                  // 旧轮的图只有资料库引用（字节在文档面）；
+                                  // 没有引用也没有本地路径 ⇒ 照旧画文本泡
+                                  // （没有图硬画一张＝失败长得像成功）。
+                                  ? Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        for (final artifactId
+                                            in msg.artifactIds)
+                                          Padding(
+                                            padding:
+                                                const EdgeInsets.only(bottom: 4),
+                                            child: ArtifactImageTile(
+                                              artifactId: artifactId,
+                                            ),
                                           ),
-                                  // ⚠️ **长按 ⇒ ⇒ 保存到相册 / 分享到微信**
-                                  // （2026-11-17）—— 用户自己发进来的那张
-                                  // 图**也能带走**。
-                                  onLongPress: msg.attachmentPath == null
-                                      ? null
-                                      : () => showImageActionsForFile(
-                                            context,
-                                            msg.attachmentPath!,
-                                          ),
-                                )
+                                      ],
+                                    )
+                                  : ImageMessageBubble(
+                                      imagePath: msg.attachmentPath,
+                                      // ⚠️ **单击 ⇒ ⇒ 全屏预览**（2026-11-20
+                                      // 用户逐字：「对话内容中的图片 视频支持
+                                      // 单击全屏预览」）—— 这一格以前只是
+                                      // debugPrint（点了**什么也不发生**）。
+                                      onTap: msg.attachmentPath == null
+                                          ? null
+                                          : () => openImagePreview(
+                                                context,
+                                                path: msg.attachmentPath,
+                                              ),
+                                      // ⚠️ **长按 ⇒ ⇒ 保存到相册 / 分享到微信**
+                                      // （2026-11-17）—— 用户自己发进来的那张
+                                      // 图**也能带走**。
+                                      onLongPress: msg.attachmentPath == null
+                                          ? null
+                                          : () => showImageActionsForFile(
+                                                context,
+                                                msg.attachmentPath!,
+                                              ),
+                                    )
                               : isAudio
                               ? AudioMessageBubble(
                                   onPlay: () => ref

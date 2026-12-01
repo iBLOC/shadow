@@ -60,8 +60,13 @@ export function parseDataUrl(dataUrl: string): AguiInlineFile {
 export function buildAguiUserParts(
   text: string,
   images: StagedImage[] = [],
+  /** 第 i 张图归档后的资料库引用（归档失败的没有 ⇒ 那一张不带）。 */
+  artifactIds?: ReadonlyMap<number, string>,
 ): AguiContentPart[] {
-  const files = images.map((img) => parseDataUrl(img.dataUrl));
+  const files = images.map((img, index) => ({
+    ...parseDataUrl(img.dataUrl),
+    artifactId: artifactIds?.get(index),
+  }));
   return buildAguiUserContent(text, files);
 }
 

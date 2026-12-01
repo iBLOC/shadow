@@ -14,6 +14,8 @@ export interface AguiInlineFile {
   base64: string;
   /** 文件名（可选 —— AG-UI 的 part 里没有这一位 ⇒ ⇒ 我们放进 metadata）。 */
   filename?: string;
+  /** 资料库引用（可选 —— 端脑只落进会话轮，重开时客户端按引用重画）。 */
+  artifactId?: string;
 }
 
 /**
@@ -41,6 +43,15 @@ export function buildAguiUserContent(
     parts.push({
       type: kind,
       source: { type: 'data', value: f.base64, mimeType: f.mediaType },
+      // ⚠️ 资料库引用随 part 走（端脑只把它落进会话轮，不用它读字节）。
+      ...(f.artifactId || f.filename
+        ? {
+            metadata: {
+              ...(f.artifactId ? { artifactId: f.artifactId } : {}),
+              ...(f.filename ? { filename: f.filename } : {}),
+            },
+          }
+        : {}),
     });
   }
   return parts;

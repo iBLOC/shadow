@@ -31,6 +31,21 @@
  *      重批落在同一个本体主体上 ⇒ 不重复入账）。
  *   K12 **证据图**：聊天图片发送那一刻归档（`source: chat_attachment`），
  *      账目草稿带 `evidenceArtifactId`（有图可点开）。
+ *   K13 **枕叶有「读这张图」那一面，且 VLM 可换**：`image_understanding`
+ *      技能注册在枕叶、`NeuronVisionClient` 的 chat 模型能按请求换
+ *      （端脑递下来的那枚生效值）；否则「枕叶没配 VLM」这一格永远说不清。
+ *   K14 **三段分派在端脑**：模型吃图 ⇒ 直送；不吃 ⇒ 读
+ *      `lobe_models["occipital"]`，配了就走枕叶、没配就走卡片 —— 分派
+ *      与真正发请求用的是**同一份模型解析序**。
+ *   K15 **图没读到就不猜**：图从请求体里拿掉、系统提示词写「没有读取」、
+ *      卡片是基础目录可渲染的 v1.0 面（两端都画得出来）。
+ *   K16 **卡片与提示词真的送达**：`TelencephalonStreamEvent::A2ui` 经
+ *      driver 到 AG-UI 的 `ACTIVITY_SNAPSHOT`；`TurnPrompt.vision` 真的
+ *      拼进 system 消息（写了不接 ⇒ 失败长得像成功）。
+ *   K17 **按钮不是假按钮**：卡片的 `openModelSettings` 在端脑 / 桌面 /
+ *      移动三处**逐字一致**（只改一端 ⇒ 画得出来、按下去没人管）。
+ *   K18 **会话轮存图片引用**：用户轮的 `artifact_ids` 落盘（同一格事实信封）、
+ *      AG-UI part 带 `metadata.artifactId`、移动端按引用重画（重开不走丢）。
  *
  * ## 用法
  *
@@ -47,7 +62,7 @@ import { fileURLToPath } from 'node:url';
 import { sibling } from './lib/sibling-repo.mjs';
 
 const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const RULE_COUNT = 12;
+const RULE_COUNT = 18;
 
 function hits(src, needle) {
   if (!needle) return 0;
@@ -65,6 +80,25 @@ function blockAround(src, marker, after = 3200) {
   return src.slice(i, Math.min(src.length, i + after));
 }
 
+/**
+ * 取一个**工具定义块** —— 从标记到**下一个**工具定义为止。
+ *
+ * ⚠️ 为什么不用固定窗口：`bookkeeping_record` 的描述会变长（2026-12-01 那一刀
+ * 加了「实付 ¥0 是先用后付」）⇒ ⇒ 固定 3200 字符的窗口会把块尾的 `required`
+ * 切掉 ⇒ ⇒ K3 当场红（**判据自己**的窗口太短，不是代码错了）。
+ * ⚠️ 也不能无限放大：放太大就会把下一个工具的 schema 算进来 ⇒ ⇒ 「缺格」
+ * 被邻居喂饱 ⇒ ⇒ 变异零红。
+ */
+function toolBlock(src, marker) {
+  const i = src.indexOf(marker);
+  if (i < 0) return '';
+  const rest = src.slice(i);
+  const cuts = [rest.indexOf('.register({', 1), rest.indexOf('ClientTool(', 1)].filter(
+    (n) => n > 0,
+  );
+  return rest.slice(0, cuts.length ? Math.min(...cuts) : rest.length);
+}
+
 /** 工具块里的 description（单行双引号）——两端都按这一份形状抽取。 */
 function describedAs(block) {
   const m = block.match(/description:\s*\n?\s*(["'])([\s\S]*?)\1/);
@@ -76,24 +110,48 @@ function describedAs(block) {
  */
 export function readSources() {
   const tel = sibling(REPO_ROOT, 'telencephalon');
+  const occ = sibling(REPO_ROOT, 'occipital');
   const brainFiles = {
     brainBookkeeping: join(tel, 'src', 'bookkeeping', 'mod.rs'),
     brainApi: join(tel, 'src', 'api', 'bookkeeping.rs'),
     brainDoor: join(tel, 'src', 'api', 'door_policy.txt'),
     brainAgentLoop: join(tel, 'src', 'tools', 'agent_loop.rs'),
+    // 附件三段分派（K13–K16）—— 分派在叶子层，卡片与事件在另外几处。
+    brainLobes: join(tel, 'src', 'lobes', 'mod.rs'),
+    brainA2ui: join(tel, 'src', 'a2a', 'a2ui_v1.rs'),
+    brainClient: join(tel, 'src', 'a2a', 'client.rs'),
+    brainAgui: join(tel, 'src', 'api', 'shadow', 'agui.rs'),
+    brainShadow: join(tel, 'src', 'api', 'shadow.rs'),
+    // 会话轮的持久化（图片引用那一格走同一份事实信封）。
+    brainConversations: join(tel, 'src', 'api', 'shadow', 'conversations.rs'),
+    occipitalMain: join(occ, 'src', 'main.rs'),
+    occipitalNeuron: join(occ, 'src', 'neuron_client.rs'),
   };
   const missing = [];
   if (!existsSync(brainFiles.brainBookkeeping)) missing.push(tel);
+  if (!existsSync(brainFiles.occipitalMain)) missing.push(occ);
 
   const sources = {
     brainBookkeeping: readText(brainFiles.brainBookkeeping),
     brainApi: readText(brainFiles.brainApi),
     brainDoor: readText(brainFiles.brainDoor),
     brainAgentLoop: readText(brainFiles.brainAgentLoop),
+    brainLobes: readText(brainFiles.brainLobes),
+    brainA2ui: readText(brainFiles.brainA2ui),
+    brainClient: readText(brainFiles.brainClient),
+    brainAgui: readText(brainFiles.brainAgui),
+    brainShadow: readText(brainFiles.brainShadow),
+    brainConversations: readText(brainFiles.brainConversations),
+    occipitalMain: readText(brainFiles.occipitalMain),
+    occipitalNeuron: readText(brainFiles.occipitalNeuron),
 
     desktopTools: readText(join(REPO_ROOT, 'shadow-desktop', 'src', 'lib', 'clientTools.ts')),
     desktopClient: readText(
       join(REPO_ROOT, 'shadow-desktop', 'src', 'lib', 'telencephalonClient.ts'),
+    ),
+    // AG-UI part 的 metadata（artifactId 从这儿进请求体）。
+    desktopAguiClient: readText(
+      join(REPO_ROOT, 'shadow-desktop', 'src', 'lib', 'agui', 'client.ts'),
     ),
     desktopPage: readText(
       join(REPO_ROOT, 'shadow-desktop', 'src', 'pages', 'BookkeepingPage.tsx'),
@@ -115,11 +173,20 @@ export function readSources() {
       join(REPO_ROOT, 'shadow-mobile', 'lib', 'services', 'telencephalon', 'telencephalon_client.dart'),
     ),
     mobileChat: readText(join(REPO_ROOT, 'shadow-mobile', 'lib', 'providers', 'chat_provider.dart')),
+    // 用户气泡按引用重画（重开时旧轮没有本地路径）。
+    mobileLocalChat: readText(
+      join(REPO_ROOT, 'shadow-mobile', 'lib', 'widgets', 'chat', 'local_chat_view.dart'),
+    ),
     mobileCard: readText(
       join(REPO_ROOT, 'shadow-mobile', 'lib', 'widgets', 'chat', 'tool_call_card.dart'),
     ),
     mobilePanel: readText(
       join(REPO_ROOT, 'shadow-mobile', 'lib', 'widgets', 'brain', 'bookkeeping_panel.dart'),
+    ),
+    // A2UI 面里的按钮出口（K17）—— 动作名三处逐字一致（端脑卡片 /
+    // 桌面 handler / 移动 handler）。
+    mobileA2uiInline: readText(
+      join(REPO_ROOT, 'shadow-mobile', 'lib', 'widgets', 'chat', 'a2ui_inline_block.dart'),
     ),
     mobileRouter: readText(join(REPO_ROOT, 'shadow-mobile', 'lib', 'router', 'app_router.dart')),
     mobileMemoryCenter: readText(
@@ -165,8 +232,8 @@ export function evaluate(s) {
 
   const brain = s.brainBookkeeping;
   const api = s.brainApi;
-  const desktopRecord = blockAround(s.desktopTools, "name: 'bookkeeping_record'");
-  const mobileRecord = blockAround(s.mobileTools, "name: 'bookkeeping_record'");
+  const desktopRecord = toolBlock(s.desktopTools, "name: 'bookkeeping_record'");
+  const mobileRecord = toolBlock(s.mobileTools, "name: 'bookkeeping_record'");
 
   // ── K1 只有一处存储 ─────────────────────────────────────────
   {
@@ -404,16 +471,28 @@ export function evaluate(s) {
             line.includes('admin'),
         );
     const apiRoutes =
-      api.includes('delete(retract_entry_handler)') &&
+      api.includes('delete(delete_entry_handler)') &&
+      api.includes('post(restore_entry_handler)') &&
+      api.includes('delete(purge_entry_handler)') &&
       api.includes('post(reverse_entry_handler)') &&
       api.includes('"/shadow/v1/bookkeeping/entries/{id}"') &&
+      api.includes('"/shadow/v1/bookkeeping/entries/{id}/restore"') &&
+      api.includes('"/shadow/v1/bookkeeping/entries/{id}/purge"') &&
       api.includes('"/shadow/v1/bookkeeping/entries/{id}/reverse"');
     const brainOps =
-      brain.includes('pub async fn retract_entry') &&
+      brain.includes('pub async fn soft_delete_entry') &&
+      brain.includes('pub async fn restore_entry') &&
+      brain.includes('pub async fn purge_entry') &&
       brain.includes('pub async fn reverse_entry') &&
       brain.includes('reverses: Some(original.id.clone())');
+    // **硬删仍然在**（回收站里的「彻底删除」）—— 用户点删除走**软撤**，
+    // 但要真的抹掉时还是逐条 retract（不留下幽灵）。
     const hardDelete = brain.includes('io.retract(id)');
-    const doorOk = doorHas('DELETE', '/*') && doorHas('POST', '/*/reverse');
+    const doorOk =
+      doorHas('DELETE', '/*') &&
+      doorHas('POST', '/*/reverse') &&
+      doorHas('POST', '/*/restore') &&
+      doorHas('DELETE', '/*/purge');
     const clientsOk =
       s.desktopClient.includes('deleteBookkeepingEntry(') &&
       s.desktopClient.includes('reverseBookkeepingEntry(') &&
@@ -519,6 +598,153 @@ export function evaluate(s) {
           : !desktopArchive
             ? '桌面端没有把聊天图片归档并带进草稿'
             : '移动端没有把聊天图片归档并带进草稿',
+      );
+    }
+  }
+
+  // ── K13 枕叶会「读这张图」（且 VLM 可换）────────────────────────
+  {
+    const skillOk =
+      s.occipitalMain.includes('struct ImageUnderstandingSkill') &&
+      s.occipitalMain.includes('"image_understanding"') &&
+      s.occipitalMain.includes('.skill(Arc::new(ImageUnderstandingSkill::new(') &&
+      s.occipitalMain.includes('understanding_request_from_context');
+    const modelOk =
+      s.occipitalNeuron.includes('pub fn with_chat_model') &&
+      s.occipitalNeuron.includes('self.chat_model = m.into();') &&
+      s.occipitalMain.includes('with_chat_model(model)');
+    if (!skillOk || !modelOk) {
+      fail(
+        'K13',
+        'occipital',
+        !skillOk
+          ? '枕叶没有注册 image_understanding 技能（端脑无处读图）'
+          : '枕叶的 VLM id 不能按请求换（界面选了 A、跑的仍是 B）',
+      );
+    }
+  }
+
+  // ── K14 三段分派在端脑（吃图 ⇒ 直送；不吃 ⇒ 枕叶；没配 ⇒ 卡片）────
+  {
+    // ⚠️ **只钉 `occipital_vlm_model` 那一段里的读法** —— 全局 `.get("occipital")`
+    // 现在还有第二处（`occipital_understanding_ready` 读注册记录）⇒ ⇒ 全局词元
+    // 会被那一处喂饱（变异打掉 VLM 覆盖的读法，判据仍然绿）。
+    const vlmBlock = blockAround(s.brainLobes, 'pub(crate) fn occipital_vlm_model', 900);
+    const dispatchOk =
+      s.brainLobes.includes('pub(crate) async fn plan_vision_route') &&
+      s.brainLobes.includes('model_accepts_kind(&model, AttachmentKind::Image)') &&
+      s.brainLobes.includes('lobe_model_overrides()') &&
+      vlmBlock.includes('.get("occipital")') &&
+      // 「配了模型 ≠ 枕叶在跑」—— 这一格不许省（否则用户会收到
+      // 一句「去配模型」而配完仍然读不了）。枕叶没跑时走**同一枚
+      // 配置的 VLM**（不是换模型）。
+      s.brainLobes.includes('occipital_understanding_ready') &&
+      s.brainLobes.includes('describe_image_with_brain_vlm') &&
+      // **四个叶区同一种形态**（2026-12-01）—— 枕叶也有内嵌实现，
+      // 与 temporal/prefrontal/parietal 一样进程内跑。
+      s.brainLobes.includes('impl NativeLobe for OccipitalLobe') &&
+      s.brainLobes.includes('let occipital: Arc<dyn NativeLobe> = Arc::new(OccipitalLobe::new());') &&
+      s.brainLobes.includes('get_runtime("occipital")') &&
+      s.brainLobes.includes('dispatch_to_skill(IMAGE_UNDERSTANDING_SKILL');
+    if (!dispatchOk) {
+      fail(
+        'K14',
+        'telencephalon (vision dispatch)',
+        '附件三段分派不在（或枕叶 VLM 的读法没接上）',
+      );
+    }
+  }
+
+  // ── K15 图没读到 ⇒ 不猜（图拿掉 ＋ 提示 ＋ 可渲染的卡）─────────────
+  {
+    const noGuess =
+      s.brainLobes.includes('没有被读取') &&
+      s.brainLobes.includes('render_vision_config_v1(VISION_CONFIG_SURFACE_ID)') &&
+      s.brainLobes.includes('!rejected.contains(i)');
+    const cardBlock = blockAround(s.brainA2ui, 'pub fn render_vision_config_v1', 2600);
+    const cardOk =
+      cardBlock.includes('createSurface') &&
+      cardBlock.includes('BASIC_CATALOG_V1_ID') &&
+      cardBlock.includes('"Text"') &&
+      cardBlock.includes('occipital');
+    if (!noGuess || !cardOk) {
+      fail(
+        'K15',
+        'vision honesty',
+        !noGuess
+          ? '图没读到时没有说真话（图还留在请求体里 / 没有「没有被读取」那一句）'
+          : '配置卡不是基础目录可渲染的 v1.0 面（客户端会画成一块空白）',
+      );
+    }
+  }
+
+  // ── K16 卡片与提示词真的送达（写了不接 ⇒ 失败长得像成功）──────────
+  {
+    const eventOk =
+      s.brainClient.includes('A2ui {') &&
+      s.brainShadow.includes('TelencephalonStreamEvent::A2ui { .. }') &&
+      s.brainAgui.includes('TelencephalonStreamEvent::A2ui { surface_id, ops }') &&
+      s.brainAgui.includes('a2ui_activity(&surface_id, ops)') &&
+      s.brainLobes.includes('TelencephalonStreamEvent::A2ui { surface_id, ops }');
+    const promptOk =
+      s.brainLobes.includes('pub vision: Option<String>') &&
+      s.brainLobes.includes('prompt.vision = Some(note)') &&
+      s.brainLobes.includes('prompt.vision.as_deref()');
+    if (!eventOk || !promptOk) {
+      fail(
+        'K16',
+        'vision delivery',
+        !eventOk
+          ? 'A2ui 事件没有从叶子经 driver 送到 AG-UI 的 activity'
+          : '「图没读到」那一格没有拼进系统提示词',
+      );
+    }
+  }
+
+  // ── K17 A2UI 动作名三处逐字一致（按钮不是假按钮）───────────────────
+  {
+    // 端脑卡片里的动作名 / 桌面 handler / 移动 handler —— 三处**同一个字**。
+    // ⚠️ 只在一端改名 ⇒ 按钮画得出来、按下去没人管 ⇒ **假按钮**。
+    const action = 'openModelSettings';
+    const cardOk = s.brainA2ui.includes(`"name": "${action}"`);
+    const desktopOk = s.desktopConversation.includes(action);
+    const mobileOk = s.mobileA2uiInline.includes(action);
+    if (!cardOk || !desktopOk || !mobileOk) {
+      fail(
+        'K17',
+        'a2ui action',
+        !cardOk
+          ? '卡片里没有那个动作名（按钮点了不知道去哪儿）'
+          : !desktopOk
+            ? '桌面端没接这个动作（假按钮）'
+            : '移动端没接这个动作（假按钮）',
+      );
+    }
+  }
+
+  // ── K18 会话轮存图片引用（重开按引用重画）────────────────────────
+  {
+    const brainOk =
+      s.brainConversations.includes('pub artifact_ids: Vec<String>') &&
+      s.brainConversations.includes('pub fn with_artifacts') &&
+      s.brainConversations.includes('pub fn turn_facts_of') &&
+      s.brainShadow.includes('user_turn_with_artifacts') &&
+      s.brainShadow.includes('artifact_id: Option<String>') &&
+      s.brainAgui.includes('"artifactId"');
+    const desktopOk = s.desktopAguiClient.includes('artifactId');
+    const mobileOk =
+      s.mobileClient.includes('artifact_ids') &&
+      s.mobileChat.includes('turn.artifactIds') &&
+      s.mobileLocalChat.includes('ArtifactImageTile');
+    if (!brainOk || !desktopOk || !mobileOk) {
+      fail(
+        'K18',
+        'turn artifacts',
+        !brainOk
+          ? '端脑没有把这一轮的图片引用落进会话轮（重开就丢图）'
+          : !desktopOk
+            ? '桌面端 AG-UI part 没带 artifactId'
+            : '移动端没读/没按引用重画（旧轮图片看不见）',
       );
     }
   }
@@ -700,6 +926,63 @@ function selfTest() {
         s.desktopConversation = s.desktopConversation.replace(
           "source: 'chat_attachment'",
           "source: 'chat_image'",
+        );
+      },
+    },
+    {
+      rule: 'K13',
+      label: 'K13（枕叶没有读图技能）',
+      mutate: (s) => {
+        s.occipitalMain = s.occipitalMain
+          .split('"image_understanding"')
+          .join('"image_read"');
+      },
+    },
+    {
+      rule: 'K14',
+      label: 'K14（枕叶 VLM 读成别的叶区）',
+      mutate: (s) => {
+        // ⚠️ **全局替换**：`.get("occipital")` 现在有两处（读 VLM 覆盖 ＋
+        // 读注册记录的就绪检查）；只换第一处 ⇒ 判据被另一处喂饱 ⇒ 变异零红。
+        s.brainLobes = s.brainLobes
+          .split('.get("occipital")')
+          .join('.get("temporal")');
+      },
+    },
+    {
+      rule: 'K15',
+      label: 'K15（配置卡不可渲染 / 不点名枕叶）',
+      mutate: (s) => {
+        s.brainA2ui = s.brainA2ui.split('occipital').join('visual-lobe');
+      },
+    },
+    {
+      rule: 'K16',
+      label: 'K16（「图没读到」没拼进提示词）',
+      mutate: (s) => {
+        s.brainLobes = s.brainLobes.replace(
+          'prompt.vision = Some(note);',
+          'let _ = note;',
+        );
+      },
+    },
+    {
+      rule: 'K17',
+      label: 'K17（假按钮：动作名只有一边）',
+      mutate: (s) => {
+        s.mobileA2uiInline = s.mobileA2uiInline.replace(
+          'openModelSettings',
+          'openSettings',
+        );
+      },
+    },
+    {
+      rule: 'K18',
+      label: 'K18（用户轮的图片引用不落盘）',
+      mutate: (s) => {
+        s.brainConversations = s.brainConversations.replace(
+          'pub artifact_ids: Vec<String>,',
+          '',
         );
       },
     },

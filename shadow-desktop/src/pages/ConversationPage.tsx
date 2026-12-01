@@ -6,6 +6,7 @@ import { composeSystemPrompt, telencephalonClient } from '../lib/telencephalonCl
 import { AguiClient } from '../lib/agui/client';
 import { runAguiTurn } from '../lib/agui/conversationTurn';
 import type { AguiContentPart } from '../lib/agui/types';
+import type { ActionPayload } from '@a2ui/web_core';
 import {
   beginCancel,
   closeTurn,
@@ -267,6 +268,20 @@ export function ConversationPage() {
   // **另起一间的旧页面**（那一页挂的是**端脑没有的** WebRTC 路由 ⇒ ⇒ 死的）。
   const location = useLocation();
   const navigate = useNavigate();
+  // ⚠️ **A2UI 面里的按钮出口**（2026-12-01）—— 端脑的
+  // `shadow.configure-vision` 卡片带一个「去设置」按钮；不接这一格
+  // ⇒ ⇒ 按钮看得见、点了没反应（假按钮）。
+  //
+  // ⚠️ 引用要**稳定**：`A2uiOpsSurface` 用它做 `useMemo` 的依赖 ⇒ ⇒
+  // 每次渲染一个新函数 ⇒ 面会被重新喂进 processor ⇒ 等于每帧重建。
+  const onA2uiAction = useCallback(
+    (action: ActionPayload) => {
+      if (action.name === 'openModelSettings') {
+        navigate('/models');
+      }
+    },
+    [navigate],
+  );
   const [longConversation, setLongConversation] = useState(
     () => location.pathname === '/voice',
   );
@@ -717,7 +732,9 @@ export function ConversationPage() {
     // 资源页都看得见；记账的**证据图**也用它（随工具上下文下发）。
     // ⚠️ 归档失败**不挡发送**（只记日志）—— 「没归档」不许长得像「没发出去」。
     const artifactIds: string[] = [];
-    for (const img of stagedImagesSnapshot) {
+    // 第 i 张图 → 归档后的引用（AG-UI part 的 metadata 用它；端脑落进会话轮）。
+    const artifactIdByImage = new Map<number, string>();
+    for (const [index, img] of stagedImagesSnapshot.entries()) {
       try {
         const { mediaType, base64 } = parseDataUrl(img.dataUrl);
         const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
@@ -729,13 +746,18 @@ export function ConversationPage() {
           source: 'chat_attachment',
         });
         artifactIds.push(doc.id);
+        artifactIdByImage.set(index, doc.id);
       } catch (err) {
         console.warn('chat image archive failed', err);
       }
     }
     // ⚠️ **内容在这里就定好** ⇒ ⇒ 排队的那一条与真发出去的那一条
     // **同形**（同一份附件字节）⇒ ⇒ 「排队」不会把附件弄丢。
-    const content: AguiContentPart[] = buildAguiUserParts(promptText, stagedImagesSnapshot);
+    const content: AguiContentPart[] = buildAguiUserParts(
+      promptText,
+      stagedImagesSnapshot,
+      artifactIdByImage,
+    );
     const message: QueuedChatMessage = {
       id: crypto.randomUUID(),
       text: promptText,
@@ -1625,7 +1647,10 @@ export function ConversationPage() {
                         ) : null}
                         {msg.a2ui_surface ? (
                           // ⚠️ **面画在这条消息下面** —— 不是顶部面板、不是另开一页。
-                          <A2uiOpsSurface messages={msg.a2ui_surface.messages} />
+                          <A2uiOpsSurface
+                            messages={msg.a2ui_surface.messages}
+                            onAction={onA2uiAction}
+                          />
                         ) : null}
                         <div className={cn(
                           'flex items-center gap-2 px-2 text-xs text-muted-foreground',

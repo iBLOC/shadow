@@ -184,6 +184,13 @@ export interface AguiTextPart {
 export interface AguiBinaryPart {
   type: 'image' | 'document' | 'audio';
   source: AguiSource;
+  /**
+   * 客户端事实（可选）—— 目前放 `artifactId`（资料库引用）与 `filename`。
+   *
+   * ⚠️ 端脑**不靠它读字节**（字节在 `source.value` 里）；它只把
+   * `metadata.artifactId` 落进会话轮 ⇒ ⇒ 重开时客户端按引用重画。
+   */
+  metadata?: Record<string, unknown>;
 }
 
 export type AguiContentPart = AguiTextPart | AguiBinaryPart;

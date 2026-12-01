@@ -200,8 +200,23 @@ void main() {
       ]);
     });
 
-    test('**没有**远程 URL 这条入口(端脑不去拉 ⇒ ⇒ 客户端必须内联)', () {
+    test('归档引用 ⇒ 进 part 的 metadata（端脑落进会话轮）', () {
       final List<Map<String, dynamic>> parts = buildAguiUserContent(
+        'x',
+        <AguiInlineFile>[
+          const AguiInlineFile(
+            mediaType: 'image/png',
+            base64: 'aGVsbG8=',
+            artifactId: 'artifact-42',
+          ),
+        ],
+      );
+      expect(parts[1]['metadata'], <String, dynamic>{
+        'artifactId': 'artifact-42',
+      });
+    });
+
+    test('**没有**远程 URL 这条入口(端脑不去拉 ⇒ ⇒ 客户端必须内联)', () {      final List<Map<String, dynamic>> parts = buildAguiUserContent(
         'x',
         <AguiInlineFile>[const AguiInlineFile(mediaType: 'application/pdf', base64: 'QUJD')],
       );

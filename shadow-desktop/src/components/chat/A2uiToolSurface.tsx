@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 
 import { buildSurfaceFromEvents, surfaceFromMessages } from '../../lib/a2uiProtocol';
 import type { A2uiMessage } from '../../lib/a2uiProtocol';
+import type { ActionListener } from '@a2ui/web_core';
 import { A2uiSurface } from './A2uiSurface';
 
 /**
@@ -70,10 +71,22 @@ export function A2uiToolSurface({ events }: { events: readonly unknown[] }) {
  * ⚠️ 载荷已经是**官方 ops 数组**（A2UI v1.0 消息）⇒ ⇒ **零翻译**
  * ⇒ ⇒ 端脑不合规就是官方 SDK 拒 ⇒ ⇒ 这里**如实不画**（不画一个假的空面板）。
  */
-export function A2uiOpsSurface({ messages }: { messages: readonly unknown[] }) {
+export function A2uiOpsSurface({
+  messages,
+  onAction,
+}: {
+  messages: readonly unknown[];
+  /**
+   * 面里的按钮按下去之后去哪儿。
+   *
+   * ⚠️ 不传 ⇒ 面照画、按钮**没有出口**（假按钮）—— 调用方要为**带按钮的面**
+   * 传这一个（2026-12-01：`shadow.configure-vision` 的「去设置」）。
+   */
+  onAction?: ActionListener;
+}) {
   const surface = useMemo(
-    () => surfaceFromMessages(messages as A2uiMessage[]),
-    [messages],
+    () => surfaceFromMessages(messages as A2uiMessage[], [], onAction),
+    [messages, onAction],
   );
   if (!surface) return null;
 

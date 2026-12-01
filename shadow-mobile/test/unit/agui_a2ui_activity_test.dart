@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:a2ui_core/a2ui_core.dart' show A2uiRendererAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shadow_mobile/agui/a2ui_activity.dart';
@@ -196,6 +197,67 @@ void main() {
       service.ingestA2uiOps(ops);
       expect(service.surfaceIds, contains('shadow.tasks'));
       expect(service.surfaceById('shadow.tasks'), isNotNull);
+      await service.dispose();
+    });
+
+    /// ⚠️ **按钮要有出口**（2026-12-01）—— 官方 Button 把动作解成
+    /// `A2uiRendererAction`，service 必须把它广播出去；不广播 ⇒
+    /// 卡片上的「去设置」是**假按钮**（看得见、点了没反应）。
+    test('面里的按钮动作从 actionStream 出去（不是假按钮）', () async {
+      final A2uiAgentService service = A2uiAgentService(
+        serverUrl: 'http://127.0.0.1:60080/a2a',
+        shadowKeyProvider: () => null,
+      );
+      service.ingestA2uiOps(<Map<String, Object?>>[
+        <String, Object?>{
+          'version': '1.0',
+          'createSurface': <String, Object?>{
+            'surfaceId': 'shadow.configure-vision',
+            'catalogId':
+                'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json',
+            'components': <Map<String, Object?>>[
+              <String, Object?>{
+                'id': 'root',
+                'component': 'Column',
+                'children': <String>['cta'],
+              },
+              <String, Object?>{
+                'id': 'cta_label',
+                'component': 'Text',
+                'text': '去设置',
+              },
+              <String, Object?>{
+                'id': 'cta',
+                'component': 'Button',
+                'child': 'cta_label',
+                'action': <String, Object?>{
+                  'event': <String, Object?>{
+                    'name': 'openModelSettings',
+                    'context': <String, Object?>{'lobe': 'occipital'},
+                  },
+                },
+              },
+            ],
+          },
+        },
+      ]);
+      final surface = service.surfaceById('shadow.configure-vision');
+      expect(surface, isNotNull, reason: '面必须先被喂进 processor');
+
+      final Future<A2uiRendererAction> action = service.actionStream.first;
+      await surface!.dispatchAction(
+        <String, dynamic>{
+          'event': <String, dynamic>{
+            'name': 'openModelSettings',
+            'context': <String, dynamic>{'lobe': 'occipital'},
+          },
+        },
+        'cta',
+      );
+      final A2uiRendererAction received = await action;
+      expect(received.name, 'openModelSettings');
+      expect(received.surfaceId, 'shadow.configure-vision');
+      expect(received.context['lobe'], 'occipital');
       await service.dispose();
     });
   });

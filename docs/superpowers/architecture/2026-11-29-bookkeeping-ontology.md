@@ -78,7 +78,7 @@ subject + 带类型字面量的属性，并**自动登记属性类型**（`inges
   且与资料库里那份是同一对象。
 - 归档失败**不挡发送**（只记日志）：图照样给大脑，资料库里没有 ⇒ 如实降级。
 
-## 6. 闸（scripts/check-bookkeeping.mjs，K1–K8）
+## 6. 闸（scripts/check-bookkeeping.mjs，K1–K18）
 
 - K1 只有一处存储（写 teach / 读 triples，GET 不写）
 - K2 确认才写（两端 `requiresApproval === true`＋playbook 那句＋写路由只被工具执行路径调用）
@@ -92,8 +92,26 @@ subject + 带类型字面量的属性，并**自动登记属性类型**（`inges
 - K10 归属关系（seed 登记 `owns_bookkeeping`；入账在三格之后写）
 - K11 幂等（`clientEntryId` 按 `toolCallId` 复用，两端都递下去）
 - K12 证据图（聊天图片发送即归档；草稿带 `evidenceArtifactId`）
+- K13 枕叶读图面（`image_understanding` 技能注册；`NeuronVisionClient` 的 VLM id 能按请求换）
+- K14 三段分派（模型吃图 ⇒ 直送；不吃 ⇒ 读 `lobe_models["occipital"]`；配了走枕叶、没配画卡）
+- K15 图没读到就不猜（图从请求体拿掉；system 写「没有被读取」；卡片是基础目录可渲染的 v1.0 面）
+- K16 卡片与提示词真的送达（`TelencephalonStreamEvent::A2ui` → driver → AG-UI `ACTIVITY_SNAPSHOT`；`TurnPrompt.vision` 拼进 system）
+- K17 按钮不是假按钮（`openModelSettings` 在端脑卡片／桌面 handler／移动 handler 三处逐字一致）
+- K18 会话轮存图片引用（用户轮 `artifact_ids` 落盘；AG-UI part 带 `metadata.artifactId`；移动端旧轮按引用重画）
 
-`--self-test`：9 条内存变异，每条**恰好一红**；闸只在直接运行时判。已接 CI。
+`--self-test`：19 条内存变异（含 K13–K18 各一条），每条**恰好一红**；闸只在直接运行时判。已接 CI。
+
+### 6.1 图进模型的三种走法（2026-12-01）
+
+1. **对话模型自己吃图** ⇒ `image_url` 直送（与从前逐字一致）。
+2. **不吃、枕叶配了 VLM**（`lobe_models["occipital"]`，界面上的「枕叶 · 对话模型（能看图）」）
+   ⇒ **内嵌枕叶**（`OccipitalLobe`，与 temporal/prefrontal/parietal 同一种形态）在 ⇒ 进程内读；
+   独立进程 `occipital-lobe` 在 ⇒ 走 A2A `image_understanding`；
+   都没有（老部署/被放到远端）⇒ 用**同一枚配置的 VLM** 经大脑自己的 chat face 读（不是换模型、问法同一份）；图不再进对话模型请求体。
+3. **不吃、枕叶也没配** ⇒ 不猜图：图拿掉、system 写「图片没有被读取」、对话里画
+   `shadow.configure-vision` 卡（基础目录 `Column`/`Text`，中英双语；带一个
+   `Button`「去设置」——`action.event.name = openModelSettings`，桌面/移动各自导航到模型页）。
+   卡片经 `TelencephalonStreamEvent::A2ui` 到 AG-UI 的 `ACTIVITY_SNAPSHOT`（与入口预置的面同一套形状）。
 
 ## 7. 真撞到的坑（写代码时撞的，不是设计时预判的）
 
@@ -120,20 +138,29 @@ subject + 带类型字面量的属性，并**自动登记属性类型**（`inges
    ⇒ 谁用共享索引整单提交，账目页／面板／名字提供者就**整批从 HEAD 删掉**。
    ⇒ 处置：`git reset HEAD -- <paths>` 把 index 复原（内容零变化）；教条：**收尾必查
    `git status | grep '^D'`**，工作树＝HEAD 时那不是「在飞删除」，是索引噪音。
+7. **加了第二个技能，卡上只剩一个**（2026-12-01）：synapse `LobeApp::build` 在循环里
+   `card.skills(vec![…])` 整份替换 ⇒ 以前每个叶区只注册一个技能 ⇒ bug 没露头；
+   枕叶加 `image_understanding` 后，卡上只剩 HashMap 遍历到的最后一个（顺序不确定）
+   ⇒ 端脑按技能找叶区有一半概率找不到。改成一次装齐 ＋ synapse 判据。
+   通形：**「以前只有一个」不是「只支持一个」**。
 
 ## 8. 仍然欠着（v2 边界）
 
 - **真机级欠**：没有真 Tauri 窗口/真手机跑过「发截图 → 识别 → 确认 → 入账 → 账目页看得见」；读数是进程内＋契约级。
-- **移动端旧轮图片不能按引用重画**：端脑的会话轮只存文本 ⇒ 重开之后用户发的图在气泡里没有（图仍在资料库页）；桌面端已按 artifactId 重画。
+- **移动端旧轮图片**：已落（端脑用户轮存 `artifact_ids`；移动端 `ConversationTurn.fromJson` 读它、旧轮用 `ArtifactImageTile` 按引用重画；桌面端本来就有）。
 - 撤回是**硬删**（海马体 `retract` 删边）⇒ 删了不可恢复；界面用两步确认兜着（没有回收站）。
 - 冲正笔与原笔的**配对**只在 `bookkeeping_reverses` 那一格（账目页标「冲正」），没有做「两笔折叠成一组」的展示。
-- 纯文本聊天模型发图会明确报错（既有闸），记账不绕过这一格。
+- 纯文本聊天模型发图：**已不再是死路**（2026-12-01 三段分派）—— 枕叶配了 VLM ⇒ 读成文字后继续；没配 ⇒ 对话里画配置卡，模型不猜图。
+- 枕叶**也有内嵌实现**（`OccipitalLobe`，与 temporal/prefrontal/parietal 同一种形态）⇒ 默认部署进程内就能读图；独立进程 `occipital-lobe` 仍是可选项；两者都没有时才用同一枚配置的 VLM 直调。
+- 多图**并发**（`join_all`，顺序保持）；单图描述**截断到 4000 字**并明说（「…（描述过长，已截断）」）。
+- 「去设置」是**真按钮**（基础目录 `Button` ＋ `openModelSettings`；桌面/移动各一个 handler；K17 钉三处动作名一致）。
 
 ## 9. 读数（2026-12-01 补）
 
+- **附件三段分派（2026-12-01）**：枕叶 `cargo test --offline` **52 过／0 红**（新增 4：请求两形状、无字节拒绝、VLM id 进请求体）；端脑新判据 **8/8** ＋ 全量 lib **1351 过／1 红**（唯一红＝台账在案的 `api::images::tests::png_dimensions_are_read_from_the_header`；新增 1 条「枕叶没跑 ⇒ 同一枚 VLM 经大脑 chat face 读」＋ 会话轮图片引用 3 条 ＋ 内嵌枕叶 2 条）；闸 **18/18** ＋ 自检 **19/19**；桌面 A2UI 判据 **25/25**（新增按钮动作 2）＋ `tsc --noEmit` EXIT=0 ＋ 全量 vitest **1981 过／0 红／35 跳**；移动 `agui_a2ui_activity` **10/10**（新增 actionStream 1）＋ A2UI widget **11/11** ＋ 客户端/轮次 **74/74** ＋ `flutter analyze` 0 issue；真文件变异（覆盖读法改成 `temporal`、会话轮 `artifact_ids` 字段去掉）**各恰好红 1 条**（K14／K18）。多图并发、单图描述截断 4000 字、内嵌枕叶（与其它三个叶区同一种形态）、枕叶不可达时的直调 VLM 兜底、卡片「去设置」真按钮（K17）、会话轮图片引用（K18）已随同一刀补齐。
 - 端脑 `cargo test --offline --lib bookkeeping`：**21/21**（含撤回/冲正/归属/证据/幂等的新判据）；全量 lib **1325 过 / 1 红** —— 那 1 条是台账记录的**既有红** `api::images::tests::png_dimensions_are_read_from_the_header`（不是本刀面）。
 - 桌面新增判据：**19/19**（工具定义 10／卡片三态 4／页面 5，含删除/更正/幂等/证据）；全量 vitest 见 CI 前最后一轮读数。
 - 移动新增判据：**15/15**（工具 10＋卡片 3＋面板 5，含删除/更正/幂等/证据）；全量 **1496 过 / 15 跳 / 3 红** —— 三条红是台账记录的**基线三件**（`flow_resume`／`generate_image`／`generate_video`），零新增。
-- 闸级：check-bookkeeping **12/12**＋自检 **13/13**（K9 改/删、K10 归属、K11 幂等、K12 证据）；端点地图记账条目 0 违例；门策略 83 条规则全命中；i18n 1271/1271；l10n 同步；账本闸零违规。
+- 闸级：check-bookkeeping **16/16**＋自检 **17/17**（K9 改/删、K10 归属、K11 幂等、K12 证据、K13–K16 图片分派）；端点地图记账条目 0 违例；门策略 83 条规则全命中；i18n 1271/1271；l10n 同步；账本闸工作树面零违规。
 - 编译级：端脑 `cargo check --offline --lib` EXIT=0；海马体 `cargo check -p hippocampus-server` EXIT=0；桌面 `tsc --noEmit` EXIT=0；`flutter analyze` 本刀文件 0 error。
-- ⚠️ 真机级欠：发截图 → 识别 → 确认 → 入账 → 账目页（＋删除/更正/证据图），没在真机／真 Tauri 窗口走过。
+- ⚠️ 真机级欠：发截图 → 识别 → 确认 → 入账 → 账目页（＋删除/更正/证据图），没在真机／真 Tauri 窗口走过；三段分派的真机两条链路同样未走。

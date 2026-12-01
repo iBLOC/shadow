@@ -123,7 +123,12 @@ List<AguiInlineFile> aguiInlineFilesFromAttachments(
     if (data == null || data.isEmpty) {
       throw AguiProtocolException('attachment has no data');
     }
-    files.add(AguiInlineFile(mediaType: mediaType, base64: data));
+    files.add(AguiInlineFile(
+      mediaType: mediaType,
+      base64: data,
+      filename: payload['filename'],
+      artifactId: payload['artifactId'],
+    ));
   }
   return files;
 }

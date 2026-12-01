@@ -39,6 +39,12 @@ class A2uiAgentService {
   final _errorReasonController = StreamController<String?>.broadcast();
   final _connectionStatusController =
       StreamController<ConnectionStatus>.broadcast();
+  /// 面里的按钮按下去之后的**动作出口**（2026-12-01）。
+  ///
+  /// ⚠️ 官方 A2UI 的 Button 只把 `action` 解成 `A2uiRendererAction`
+  /// ⇒ ⇒ **没有任何人接它 ⇒ 按钮点了没反应**（假按钮）。
+  /// 这一条广播流就是它的出口；界面层按 `name` 决定去哪儿。
+  final _actionController = StreamController<A2uiRendererAction>.broadcast();
 
   /// 端脑的原话 —— 它这次没有画界面，而是回了一段话。
   String? _lastTextReply;
@@ -70,6 +76,13 @@ class A2uiAgentService {
       defaultVersion: A2uiProtocolVersion.v1_0,
       // ⚠️ 一条坏消息不许把整批带崩 ⇒ 只报不抛（错误走 onError）。
       reportErrorsOnly: true,
+      // ⚠️ **按钮动作的唯一出口** —— 官方处理器把 `action.event.name`
+      // 解成 `A2uiRendererAction`，只从这一个回调出去 ⇒ ⇒ 不接 ⇒
+      // 卡片上的按钮看得见、点了没反应（假按钮）。
+      onAction: (action) {
+        _logger.info('A2UI action: ${action.name}');
+        _emit(_actionController, action);
+      },
     );
     _subscriptions.add(
       _processor.model.onSurfaceCreated.subscribe((surface) {
@@ -112,6 +125,9 @@ class A2uiAgentService {
 
   Stream<String?> get errorReasonStream => _errorReasonController.stream;
   String? get lastError => _lastError;
+
+  /// 面里的按钮动作（调用方按 `action.name` 决定去哪儿）。
+  Stream<A2uiRendererAction> get actionStream => _actionController.stream;
 
   Stream<ConnectionStatus> get connectionStatusStream =>
       _connectionStatusController.stream;
@@ -336,5 +352,6 @@ class A2uiAgentService {
     await _connectionStatusController.close();
     await _textReplyController.close();
     await _errorReasonController.close();
+    await _actionController.close();
   }
 }

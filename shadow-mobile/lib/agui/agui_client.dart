@@ -63,10 +63,14 @@ class AguiInlineFile {
   /// 文件名（可选 —— AG-UI 的 part 里没有这一位 ⇒ ⇒ 我们放进 metadata）。
   final String? filename;
 
+  /// 资料库引用（可选 —— 端脑只把它落进会话轮，重开时客户端按引用重画）。
+  final String? artifactId;
+
   const AguiInlineFile({
     required this.mediaType,
     required this.base64,
     this.filename,
+    this.artifactId,
   });
 }
 
@@ -99,6 +103,12 @@ List<Map<String, dynamic>> buildAguiUserContent(
         'value': f.base64,
         'mimeType': f.mediaType,
       },
+      // ⚠️ 资料库引用随 part 走（端脑只把它落进会话轮，不用它读字节）。
+      if (f.artifactId != null || f.filename != null)
+        'metadata': <String, dynamic>{
+          if (f.artifactId != null) 'artifactId': f.artifactId,
+          if (f.filename != null) 'filename': f.filename,
+        },
     });
   }
   return parts;

@@ -37,6 +37,7 @@ import {
   type ComponentApi,
   type SurfaceModel,
 } from '@a2ui/web_core/v1_0';
+import type { ActionListener } from '@a2ui/web_core';
 import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
 import {
   createComponentImplementation,
@@ -472,14 +473,17 @@ function parseJson(text: string): unknown {
  * ⇒ ⇒ 它降级成占位（见 unknownComponentsOf）⇒ 而不是「界面什么都没有」。
  * 其余校验（root 在不在、有没有悬空引用、有没有孤儿）**照旧严格**。
  */
-export function createA2uiProcessor(): {
+export function createA2uiProcessor(onAction?: ActionListener): {
   processor: MessageProcessor<ReactCatalogComponent>;
   errors: string[];
 } {
   const errors: string[] = [];
   const processor = new MessageProcessor<ReactCatalogComponent>(
     A2UI_CATALOGS,
-    undefined,
+    // ⚠️ **面里的按钮要有个出口**（2026-12-01）—— 官方 SDK 把 Button 的
+    // `action` 解成 `ActionPayload`，**只**从构造时给的这一个 handler 出去；
+    // 不传 ⇒ 卡片上的按钮看得见、点了没反应（＝假按钮）。
+    onAction,
     {
       version: A2UI_PROTOCOL_VERSION,
       reportErrorsOnly: true,
@@ -592,10 +596,11 @@ export function buildA2uiSurface(events: readonly unknown[]): {
 export function surfaceFromMessages(
   messages: readonly A2uiMessage[],
   errors: string[] = [],
+  onAction?: ActionListener,
 ): A2uiSurface | null {
   if (messages.length === 0) return null;
 
-  const { processor, errors: processorErrors } = createA2uiProcessor();
+  const { processor, errors: processorErrors } = createA2uiProcessor(onAction);
   try {
     processor.processMessages(messages as never);
   } catch (error) {

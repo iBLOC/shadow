@@ -1,8 +1,13 @@
+import 'dart:async';
+
+import 'package:a2ui_core/a2ui_core.dart' show A2uiRendererAction;
 import 'package:a2ui_flutter/a2ui_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../providers/a2ui_provider.dart';
+import '../../router/app_router.dart';
 import '../../services/client_tools/client_tool_registry.dart';
 
 /// **对话里内联**的 A2UI 那一块 —— 画在**承载这次工具调用的那条消息里**。
@@ -90,20 +95,47 @@ class _ReportLine extends StatelessWidget {
 ///
 /// ⚠️ **必须是同一个 service 实例** —— 消息喂进的是**那个** processor
 /// ⇒ ⇒ 换一个 service ⇒ 换了一个空 processor ⇒ 画出来是空白。
-class A2uiSurfacesBlock extends ConsumerWidget {
+///
+/// ⚠️ **按钮的出口也归这一层**（2026-12-01）：官方 A2UI 的 Button 把
+/// `action` 解成 `A2uiRendererAction`，service 把它广播出来 ⇒ ⇒ 这里按
+/// `name` 决定去哪儿。不接 ⇒ 卡片上的按钮看得见、点了没反应（假按钮）。
+class A2uiSurfacesBlock extends ConsumerStatefulWidget {
   final List<String> surfaceIds;
 
   const A2uiSurfacesBlock({super.key, required this.surfaceIds});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // ⚠️ **必须是同一个 service 实例** —— 消息喂进的是**那个** processor
-    // ⇒ ⇒ 换一个 service ⇒ 换了一个空 processor ⇒ 画出来是空白。
+  ConsumerState<A2uiSurfacesBlock> createState() => _A2uiSurfacesBlockState();
+}
+
+class _A2uiSurfacesBlockState extends ConsumerState<A2uiSurfacesBlock> {
+  StreamSubscription<A2uiRendererAction>? _actions;
+
+  @override
+  void initState() {
+    super.initState();
+    final service = ref.read(a2uiAgentServiceProvider);
+    _actions = service.actionStream.listen((action) {
+      if (!mounted) return;
+      if (action.name == 'openModelSettings') {
+        context.push(AppRoutes.models);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _actions?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final service = ref.watch(a2uiAgentServiceProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final surfaceId in surfaceIds)
+        for (final surfaceId in widget.surfaceIds)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: _A2uiSurfaceView(
