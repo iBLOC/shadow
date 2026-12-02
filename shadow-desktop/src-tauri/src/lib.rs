@@ -1,3 +1,11 @@
+// ⚠️ **recursion_limit 抬到 256**（2026-12-01）—— `telencephalon_http::serve()`
+// 那条 async 委托链在计算 future 布局时会撞 rustc 默认递归上限（128）⇒ ⇒
+// `sqlparser` 的 AST 类型（`ReplaceSelectElement` 那一族）一路递归求 `Sync`
+// ⇒ ⇒ 报 E0275 overflow + "queries overflow the depth limit"。
+// ⇒ ⇒ **纯编译期，零运行时行为变化** —— 与两个兄弟仓（telencephalon／
+// encephalon）里同一个坑的既有修法同款。
+#![recursion_limit = "256"]
+
 mod admin_token;
 mod brain_face;
 mod computer_use;
