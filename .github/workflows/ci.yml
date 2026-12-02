@@ -195,6 +195,18 @@ jobs:
       - name: Read-face tenant gate check (self-test)
         run: node shadow/scripts/check-tenant-source.mjs --self-test
 
+      # 遗忘窗口闸 —— 「用户配置多久遗忘」能不能真的生效。
+      # ⚠️ 它判 **端脑**（`src/memory_policy.rs` ＋ 召回面 ＋ 列表面 ＋ boot 接线
+      #    ＋ 记忆行的年龄）⇒ ⇒ 必须在本 job（本 job 已 checkout 端脑）。
+      # ⚠️ 六条里 M3（召回面按窗口筛）／M4（列表面按窗口筛）／M5（超期的**真删**
+      #    ＋ boot 当场接线）是**安全阀** —— 摘掉它们编译照样过 ⇒ ⇒ 唯一的证据
+      #    是**形状**；M6 是它的行为级见证（不许只剩形状）。
+      - name: Memory retention gate check
+        run: node shadow/scripts/run-gate-once.mjs shadow/scripts/check-memory-retention.mjs
+
+      - name: Memory retention gate check (self-test)
+        run: node shadow/scripts/check-memory-retention.mjs --self-test
+
       # 本地模型下载闸 —— 「**手机上真的能把模型下下来、下下来就能用**」这一刀的门面。
       # ⚠️ 它判 **neuron ＋ 端脑 ＋ 大脑宿主 ＋ 两端客户端**（neuron / telencephalon /
       #    encephalon / shadow-mobile / shadow-desktop）⇒ ⇒ 必须在本 job（本 job 已
