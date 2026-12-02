@@ -18,6 +18,7 @@ import '../widgets/settings/background_run_settings_group.dart';
 import '../widgets/settings/capability_grants_section.dart';
 import '../widgets/settings/lan_brain_settings_group.dart';
 import '../widgets/settings/memory_storage_section.dart';
+import '../widgets/settings/memory_retention_section.dart';
 import '../widgets/settings/service_status_block.dart';
 import '../widgets/settings/settings_row.dart';
 import '../widgets/settings/tts_settings_group.dart';
@@ -273,6 +274,26 @@ class SettingsScreen extends ConsumerWidget {
                     children: const [
                       SettingsBlock(
                         children: [MemoryStorageSection()],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+
+              // ── 记忆保留 ──────────────────────────────────────
+              //
+              // ⚠️ **「多久遗忘」是另一格，不是存储的附属**（2026-12-02）——
+              // 存储说「落在哪」，保留期说「留多久」⇒ ⇒ 真相源都在端脑配置
+              // 中心，但**两个段**（`hippocampus` 与 `memory`）。
+              _Section(
+                children: [
+                  SettingsGroup(
+                    title: l10n.memoryRetentionTitle,
+                    icon: Icons.timer_outlined,
+                    description: l10n.memoryRetentionDesc,
+                    children: const [
+                      SettingsBlock(
+                        children: [MemoryRetentionSection()],
                       ),
                     ],
                   ),

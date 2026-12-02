@@ -1855,6 +1855,48 @@ abstract class AppLocalizations {
   /// **'The {brain} on this device has no memory face (hippocampus not enabled), or the request failed. Reason: {reason}'**
   String memoryUnavailableHint(String brain, String reason);
 
+  /// No description provided for @memoryUnavailableReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: {reason}'**
+  String memoryUnavailableReason(Object reason);
+
+  /// No description provided for @memoryFailureNotConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'This brain has no storage face running (no memory backend configured).'**
+  String get memoryFailureNotConfigured;
+
+  /// No description provided for @memoryFailureNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'There is nothing here (the brain says: not found).'**
+  String get memoryFailureNotFound;
+
+  /// No description provided for @memoryFailureInvalidInput.
+  ///
+  /// In en, this message translates to:
+  /// **'That request does not hold up.'**
+  String get memoryFailureInvalidInput;
+
+  /// No description provided for @memoryFailureConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'That already exists.'**
+  String get memoryFailureConflict;
+
+  /// No description provided for @memoryFailureServerError.
+  ///
+  /// In en, this message translates to:
+  /// **'The brain hit an error.'**
+  String get memoryFailureServerError;
+
+  /// No description provided for @memoryFailureUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot read the memory face.'**
+  String get memoryFailureUnknown;
+
   /// No description provided for @commonAll.
   ///
   /// In en, this message translates to:
@@ -6250,6 +6292,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Entries'**
   String get memoryTabLedger;
+
+  /// No description provided for @memoryRetentionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory retention'**
+  String get memoryRetentionTitle;
+
+  /// No description provided for @memoryRetentionDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'How long to keep what the user has told you. Past the retention window a memory stops being recalled immediately, and the row is deleted from storage on the next sweep.'**
+  String get memoryRetentionDesc;
+
+  /// No description provided for @memoryRetentionEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled'**
+  String get memoryRetentionEnabled;
+
+  /// No description provided for @memoryRetentionDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enabled'**
+  String get memoryRetentionDisabled;
+
+  /// No description provided for @memoryRetentionEmptyMeansNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to never forget automatically'**
+  String get memoryRetentionEmptyMeansNever;
+
+  /// No description provided for @memoryRetentionPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Days, e.g. 30'**
+  String get memoryRetentionPlaceholder;
+
+  /// No description provided for @memoryRetentionSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get memoryRetentionSave;
+
+  /// No description provided for @memoryRetentionSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved.'**
+  String get memoryRetentionSaved;
+
+  /// No description provided for @memoryRetentionUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read this setting'**
+  String get memoryRetentionUnreadable;
+
+  /// No description provided for @memoryRetentionInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a positive whole number of days'**
+  String get memoryRetentionInvalid;
+
+  /// No description provided for @memoryRetentionTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'At most 3650 days (ten years)'**
+  String get memoryRetentionTooLarge;
+
+  /// No description provided for @memoryRetentionTakesEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'After saving: expired memories stop being recalled immediately; the stored rows are deleted on the next sweep (one hour by default).'**
+  String get memoryRetentionTakesEffect;
 }
 
 class _AppLocalizationsDelegate

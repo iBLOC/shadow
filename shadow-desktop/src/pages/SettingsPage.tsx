@@ -21,6 +21,7 @@ import {
 //   会让生成物判据当场判红 ⇒ ⇒ 见 src/styles/hexColor.ts 的说明）。
 import { normalizeHexColor } from '../styles/hexColor';
 import { MemoryStorageCard } from '../components/settings/MemoryStorageCard';
+import { MemoryRetentionCard } from '../components/settings/MemoryRetentionCard';
 import {
   fileToBackgroundDataUrl,
   isChatBackgroundDataUrl,
@@ -1982,6 +1983,11 @@ function DataSection() {
           只支持本地目录）**不再渲染**：两个入口各说一套就是两个真相源。
           命令本身保留作底层兼容（`hippocampus_data_dir` 仍是宿主给的那一格）。 */}
       <MemoryStorageCard />
+
+      {/* ⚠️ **「多久遗忘」是另一格，不是存储的附属**（2026-12-02）——
+          存储说「落在哪」，保留期说「留多久」；真相源都在端脑配置中心
+          （`memory` / `retention_days`），但**两个段**。 */}
+      <MemoryRetentionCard />
 
       <IdentityPanel />
     </div>

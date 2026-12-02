@@ -967,6 +967,31 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String memoryUnavailableReason(Object reason) {
+    return 'Reason: $reason';
+  }
+
+  @override
+  String get memoryFailureNotConfigured =>
+      'This brain has no storage face running (no memory backend configured).';
+
+  @override
+  String get memoryFailureNotFound =>
+      'There is nothing here (the brain says: not found).';
+
+  @override
+  String get memoryFailureInvalidInput => 'That request does not hold up.';
+
+  @override
+  String get memoryFailureConflict => 'That already exists.';
+
+  @override
+  String get memoryFailureServerError => 'The brain hit an error.';
+
+  @override
+  String get memoryFailureUnknown => 'Cannot read the memory face.';
+
+  @override
   String get commonAll => 'All';
 
   @override
@@ -3447,4 +3472,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoryTabLedger => 'Entries';
+
+  @override
+  String get memoryRetentionTitle => 'Memory retention';
+
+  @override
+  String get memoryRetentionDesc =>
+      'How long to keep what the user has told you. Past the retention window a memory stops being recalled immediately, and the row is deleted from storage on the next sweep.';
+
+  @override
+  String get memoryRetentionEnabled => 'Enabled';
+
+  @override
+  String get memoryRetentionDisabled => 'Not enabled';
+
+  @override
+  String get memoryRetentionEmptyMeansNever =>
+      'Leave empty to never forget automatically';
+
+  @override
+  String get memoryRetentionPlaceholder => 'Days, e.g. 30';
+
+  @override
+  String get memoryRetentionSave => 'Save';
+
+  @override
+  String get memoryRetentionSaved => 'Saved.';
+
+  @override
+  String get memoryRetentionUnreadable => 'Could not read this setting';
+
+  @override
+  String get memoryRetentionInvalid => 'Enter a positive whole number of days';
+
+  @override
+  String get memoryRetentionTooLarge => 'At most 3650 days (ten years)';
+
+  @override
+  String get memoryRetentionTakesEffect =>
+      'After saving: expired memories stop being recalled immediately; the stored rows are deleted on the next sweep (one hour by default).';
 }

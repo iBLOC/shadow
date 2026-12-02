@@ -417,6 +417,13 @@
   "memoryEmpty": "No memories yet",
   "memoryUnavailable": "Cannot reach the memory store",
   "memoryUnavailableHint": "The {brain} on this device has no memory face (hippocampus not enabled), or the request failed. Reason: {reason}",
+  "memoryUnavailableReason": "Reason: {reason}",
+  "memoryFailureNotConfigured": "This brain has no storage face running (no memory backend configured).",
+  "memoryFailureNotFound": "There is nothing here (the brain says: not found).",
+  "memoryFailureInvalidInput": "That request does not hold up.",
+  "memoryFailureConflict": "That already exists.",
+  "memoryFailureServerError": "The brain hit an error.",
+  "memoryFailureUnknown": "Cannot read the memory face.",
   "@memoryUnavailableHint": {
     "placeholders": {
       "brain": {
@@ -1719,10 +1726,19 @@
   "memoryExperienceEmpty": "Nothing recorded here yet.",
   "memoryExperienceUnreadable": "Cannot read the execution traces",
   "memoryExperienceUnknown": "{count} more traces have no quality score — neither a success nor a failure.",
-  "@memoryExperienceUnknown": { "placeholders": { "count": {} } },
+  "@memoryExperienceUnknown": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "memoryExperienceNoInput": "(no input was recorded for this run)",
   "memoryExperienceMeta": "source {source} · quality {score}",
-  "@memoryExperienceMeta": { "placeholders": { "source": {}, "score": {} } },
+  "@memoryExperienceMeta": {
+    "placeholders": {
+      "source": {},
+      "score": {}
+    }
+  },
   "capabilityTabModels": "Models",
   "capabilityTabSystem": "System",
   "capabilitySectionDefaults": "Default models",
@@ -1745,8 +1761,12 @@
   "memoryManageCounts": "{hot} hot (not in the vector space yet) · {cold} cold",
   "@memoryManageCounts": {
     "placeholders": {
-      "hot": { "type": "int" },
-      "cold": { "type": "int" }
+      "hot": {
+        "type": "int"
+      },
+      "cold": {
+        "type": "int"
+      }
     }
   },
   "memoryManageHot": "Hot",
@@ -1862,5 +1882,17 @@
   "bookkeepingCardCategory": "Category",
   "bookkeepingCardNote": "Note",
   "bookkeepingCardEntryId": "Entry id",
-  "memoryTabLedger": "Entries"
+  "memoryTabLedger": "Entries",
+  "memoryRetentionTitle": "Memory retention",
+  "memoryRetentionDesc": "How long to keep what the user has told you. Past the retention window a memory stops being recalled immediately, and the row is deleted from storage on the next sweep.",
+  "memoryRetentionEnabled": "Enabled",
+  "memoryRetentionDisabled": "Not enabled",
+  "memoryRetentionEmptyMeansNever": "Leave empty to never forget automatically",
+  "memoryRetentionPlaceholder": "Days, e.g. 30",
+  "memoryRetentionSave": "Save",
+  "memoryRetentionSaved": "Saved.",
+  "memoryRetentionUnreadable": "Could not read this setting",
+  "memoryRetentionInvalid": "Enter a positive whole number of days",
+  "memoryRetentionTooLarge": "At most 3650 days (ten years)",
+  "memoryRetentionTakesEffect": "After saving: expired memories stop being recalled immediately; the stored rows are deleted on the next sweep (one hour by default)."
 }

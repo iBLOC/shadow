@@ -42,7 +42,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 6;
+export const RULE_COUNT = 7;
 
 function hits(src, needle) {
   if (!needle || !src) return 0;
@@ -172,6 +172,63 @@ export function evaluate(sources) {
     }
   }
 
+  // M7 —— **两端设置面在位**（用户得能在界面上配这一格，不是只能打 API）
+  {
+    const desktopCard = sources.desktopCardSrc || '';
+    const desktopPage = sources.desktopPageSrc || '';
+    const mobileSection = sources.mobileSectionSrc || '';
+    const mobilePage = sources.mobilePageSrc || '';
+    const words =
+      (sources.desktopI18nZh || '') +
+      (sources.desktopI18nEn || '') +
+      (sources.mobileArbZh || '') +
+      (sources.mobileArbEn || '');
+    // ⚠️ 两端**各自的**词表（命名约定不同 ⇒ ⇒ 分开判）。
+    const deskZh = sources.desktopI18nZh || '';
+    const deskEn = sources.desktopI18nEn || '';
+    const mobileZh = sources.mobileArbZh || '';
+    const mobileEn = sources.mobileArbEn || '';
+    void words;
+
+    const links = [
+      ['桌面端卡片读那一段（`memory` 段 + `retention_days` 键）',
+        desktopCard.includes("const SECTION = 'memory'") &&
+        desktopCard.includes("const KEY_RETENTION_DAYS = 'retention_days'")],
+      ['桌面端卡片在设置页真的挂上（不是写了没人渲染）',
+        desktopPage.includes('<MemoryRetentionCard />')],
+      ['移动端那一节读写同一对（段 + 键）',
+        mobileSection.includes("_section = 'memory'") &&
+        mobileSection.includes("_keyRetentionDays = 'retention_days'")],
+      ['移动端那一节在设置页真的挂上',
+        mobilePage.includes('[MemoryRetentionSection()]')],
+      // ⚠️ **两端的词表命名约定不同**（桌面端是 `settings.memoryRetention.<key>`、
+      //   移动端是扁平的 `memoryRetentionXxx`）⇒ ⇒ 判据要按**各自的约定**判，
+      //   不能拿一个词元去数两套（那样永远数不够 ⇒ ⇒ 假红）。
+      ['两端词表都有这一族键（中英各一套）',
+        deskZh.includes('"memoryRetention"') &&
+        deskZh.includes('"title"') &&
+        deskZh.includes('"save"') &&
+        deskZh.includes('"invalid"') &&
+        deskEn.includes('"memoryRetention"') &&
+        deskEn.includes('"title"') &&
+        deskEn.includes('"save"') &&
+        deskEn.includes('"invalid"') &&
+        mobileZh.includes('memoryRetentionTitle') &&
+        mobileZh.includes('memoryRetentionSave') &&
+        mobileZh.includes('memoryRetentionInvalid') &&
+        mobileEn.includes('memoryRetentionTitle') &&
+        mobileEn.includes('memoryRetentionSave') &&
+        mobileEn.includes('memoryRetentionInvalid')],
+    ];
+    for (const [label, ok] of links) {
+      if (!ok) {
+        add('M7', 'shadow-desktop/src/components/settings/MemoryRetentionCard.tsx ＋ shadow-mobile/lib/widgets/settings/memory_retention_section.dart',
+          `两端设置面缺一格 ${label} ⇒ ⇒ 用户只能在 API 上配「多久遗忘」，` +
+          '界面上没有那一格 ⇒ ⇒ 产品能力对用户不可见');
+      }
+    }
+  }
+
   return findings;
 }
 
@@ -182,16 +239,28 @@ const SOURCE_SPECS = [
   { key: 'facesSrc', repo: 'telencephalon', rel: 'src/api/hippocampus_public.rs' },
   { key: 'bootSrc', repo: 'telencephalon', rel: 'src/boot.rs' },
   { key: 'storeSrc', repo: 'telencephalon', rel: 'src/hippo_store.rs' },
+  // 两端设置面（M7）
+  { key: 'desktopCardSrc', repo: null, rel: 'shadow-desktop/src/components/settings/MemoryRetentionCard.tsx' },
+  { key: 'desktopPageSrc', repo: null, rel: 'shadow-desktop/src/pages/SettingsPage.tsx' },
+  { key: 'desktopI18nZh', repo: null, rel: 'shadow-desktop/src/i18n/zh-CN.json' },
+  { key: 'desktopI18nEn', repo: null, rel: 'shadow-desktop/src/i18n/en-US.json' },
+  { key: 'mobileSectionSrc', repo: null, rel: 'shadow-mobile/lib/widgets/settings/memory_retention_section.dart' },
+  { key: 'mobilePageSrc', repo: null, rel: 'shadow-mobile/lib/screens/settings_screen.dart' },
+  { key: 'mobileArbZh', repo: null, rel: 'shadow-mobile/lib/l10n/app_zh.arb' },
+  { key: 'mobileArbEn', repo: null, rel: 'shadow-mobile/lib/l10n/app_en.arb' },
 ];
 
 function readSources() {
   const sources = {};
   const missing = [];
   for (const spec of SOURCE_SPECS) {
-    const repoRoot = sibling(REPO_ROOT, spec.repo);
-    const path = repoRoot ? join(repoRoot, spec.rel) : join(REPO_ROOT, spec.rel);
+    // ⚠️ `repo: null` ＝ **本仓**（两端客户端在 shadow 里）⇒ ⇒ 不许把它递给
+    //   `sibling()`（它会拿 null 去拼路径 ⇒ ⇒ 崩在 `path.resolve`）。
+    const path = spec.repo
+      ? join(sibling(REPO_ROOT, spec.repo) || REPO_ROOT, spec.rel)
+      : join(REPO_ROOT, spec.rel);
     if (!existsSync(path)) {
-      missing.push(spec.repo + '/' + spec.rel);
+      missing.push((spec.repo ? spec.repo + '/' : '') + spec.rel);
       continue;
     }
     sources[spec.key] = readFileSync(path, 'utf8');
@@ -284,6 +353,36 @@ export function goodFixtures() {
       '    pub(crate) created_at: Option<chrono::DateTime<chrono::Utc>>,',
       '}',
     ].join(NL),
+    // 两端设置面（M7）
+    desktopCardSrc: [
+      "const SECTION = 'memory';",
+      "const KEY_RETENTION_DAYS = 'retention_days';",
+      '',
+      'export function MemoryRetentionCard() {',
+      '  return null;',
+      '}',
+    ].join(NL),
+    desktopPageSrc: ['<DataSection />', '<MemoryRetentionCard />'].join(NL),
+    desktopI18nZh: [
+      '{ "settings": { "memoryRetention": {',
+      '  "title": "记忆保留", "save": "保存", "invalid": "请填一个正整数（天）" } } }',
+    ].join(NL),
+    desktopI18nEn: [
+      '{ "settings": { "memoryRetention": {',
+      '  "title": "Memory retention", "save": "Save", "invalid": "Enter a positive whole number of days" } } }',
+    ].join(NL),
+    mobileSectionSrc: [
+      "const _section = 'memory';",
+      "const _keyRetentionDays = 'retention_days';",
+      'class MemoryRetentionSection extends ConsumerStatefulWidget {}',
+    ].join(NL),
+    mobilePageSrc: ['children: [MemoryRetentionSection()],'].join(NL),
+    mobileArbZh: [
+      '{ "memoryRetentionTitle": "记忆保留", "memoryRetentionSave": "保存", "memoryRetentionInvalid": "请填一个正整数（天）" }',
+    ].join(NL),
+    mobileArbEn: [
+      '{ "memoryRetentionTitle": "Memory retention", "memoryRetentionSave": "Save", "memoryRetentionInvalid": "Enter a positive whole number of days" }',
+    ].join(NL),
   };
 }
 
@@ -344,6 +443,15 @@ function selfTest() {
         '',
       ),
       rule: 'M6',
+    },
+    {
+      name: 'M-M7 移动端那一节没挂进设置页 ⇒ 用户界面上没有这一格',
+      key: 'mobilePageSrc',
+      text: good.mobilePageSrc.replace(
+        'children: [MemoryRetentionSection()],',
+        'children: [],',
+      ),
+      rule: 'M7',
     },
   ];
 

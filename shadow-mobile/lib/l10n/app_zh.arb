@@ -395,6 +395,13 @@
   "memoryEmpty": "暂无记忆",
   "memoryUnavailable": "读不到记忆库",
   "memoryUnavailableHint": "这台设备的 {brain} 没有记忆面（海马体未启用），或请求失败。原因：{reason}",
+  "memoryUnavailableReason": "原因：{reason}",
+  "memoryFailureNotConfigured": "这台大脑的存储面没起（没有配置记忆后端）。",
+  "memoryFailureNotFound": "这一格没有东西（端脑说：没有）。",
+  "memoryFailureInvalidInput": "这条请求不成立。",
+  "memoryFailureConflict": "已经有一样的东西了。",
+  "memoryFailureServerError": "大脑那边出错了。",
+  "memoryFailureUnknown": "读不到记忆面。",
   "@memoryUnavailableHint": {
     "placeholders": {
       "brain": {
@@ -1683,10 +1690,19 @@
   "memoryExperienceEmpty": "这一档还没有记录。",
   "memoryExperienceUnreadable": "读不到执行轨迹",
   "memoryExperienceUnknown": "另有 {count} 条没有质量分 —— 既不算成功，也不算失败。",
-  "@memoryExperienceUnknown": { "placeholders": { "count": {} } },
+  "@memoryExperienceUnknown": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "memoryExperienceNoInput": "（这一次没有留下输入）",
   "memoryExperienceMeta": "来源 {source} · 质量分 {score}",
-  "@memoryExperienceMeta": { "placeholders": { "source": {}, "score": {} } },
+  "@memoryExperienceMeta": {
+    "placeholders": {
+      "source": {},
+      "score": {}
+    }
+  },
   "capabilityTabModels": "模型",
   "capabilityTabSystem": "系统",
   "capabilitySectionDefaults": "默认模型",
@@ -1709,8 +1725,12 @@
   "memoryManageCounts": "{hot} 条热记忆（还没进向量空间）· {cold} 条冷记忆",
   "@memoryManageCounts": {
     "placeholders": {
-      "hot": { "type": "int" },
-      "cold": { "type": "int" }
+      "hot": {
+        "type": "int"
+      },
+      "cold": {
+        "type": "int"
+      }
     }
   },
   "memoryManageHot": "热记忆",
@@ -1826,5 +1846,17 @@
   "bookkeepingCardCategory": "分类",
   "bookkeepingCardNote": "备注",
   "bookkeepingCardEntryId": "账目 id",
-  "memoryTabLedger": "账目"
+  "memoryTabLedger": "账目",
+  "memoryRetentionTitle": "记忆保留",
+  "memoryRetentionDesc": "多久自动忘记你告诉过它的事。超过保留期的记忆会立刻不再被想起，并在下一次清扫时从存储里删掉。",
+  "memoryRetentionEnabled": "已启用",
+  "memoryRetentionDisabled": "未启用",
+  "memoryRetentionEmptyMeansNever": "留空＝永不自动忘记",
+  "memoryRetentionPlaceholder": "天数，例如 30",
+  "memoryRetentionSave": "保存",
+  "memoryRetentionSaved": "已保存。",
+  "memoryRetentionUnreadable": "读不到这一格配置",
+  "memoryRetentionInvalid": "请填一个正整数（天）",
+  "memoryRetentionTooLarge": "最多 3650 天（十年）",
+  "memoryRetentionTakesEffect": "保存后：过期的记忆立刻不再被想起；存储里的行在下一次清扫时删除（默认一小时一轮）。"
 }

@@ -740,6 +740,14 @@
     "searchPlaceholder": "搜索记忆...",
     "noMemories": "暂无记忆",
     "noMemoriesHint": "添加记忆或搜索以开始",
+    "failure": {
+      "notConfigured": "这台大脑的存储面没起（没有配置记忆后端）。",
+      "notFound": "这一格没有东西（端脑说：没有）。",
+      "invalidInput": "这条请求不成立。",
+      "conflict": "已经有一样的东西了。",
+      "serverError": "大脑那边出错了。",
+      "unknown": "读不到记忆面。"
+    },
     "dimension": "维度",
     "layer": "层级",
     "layerL0": "L0 - 抽象",
@@ -1029,6 +1037,22 @@
       "backend_rustfs": "RustFS（S3 兼容）",
       "invalidRustfsEndpoint": "RustFS 必须填写 endpoint（例如 http://127.0.0.1:9000）。",
       "defaultRootHint": "留空 = 用默认位置：{{path}}（桌面端在可执行二进制同目录；旧位置已有数据时继续用它）"
+    },
+    "memoryRetention": {
+      "title": "记忆保留",
+      "description": "多久自动忘记用户说过的事。超过保留期的记忆立即不再被想起，并在下一次清扫时从存储里删掉。",
+      "enabled": "已启用",
+      "disabled": "未启用",
+      "emptyMeansNever": "留空＝永不自动忘记",
+      "placeholder": "天数，例如 30",
+      "save": "保存",
+      "saved": "已保存。",
+      "loading": "正在读取…",
+      "unreadable": "读不到这一格配置",
+      "retry": "重试",
+      "invalid": "请填一个正整数（天）",
+      "tooLarge": "最多 3650 天（十年）",
+      "takesEffect": "保存后：过期的记忆立刻不再被想起；存储里的行在下一次清扫时删除（默认一小时一轮）。"
     },
     "aiCapabilities": "AI 能力",
     "aiCapabilitiesDesc": "配置 AI 智能体设置",
@@ -1606,7 +1630,6 @@
     "remoteHelpHint": "配对后，遥控器的按键会按上面的标准键码发送；点「录制」再按遥控器即可完成绑定。"
   },
   "ontology": {
-
     "factsTitle": "我的本体",
     "factsMine": "我的模型",
     "factsSchema": "本体模型",

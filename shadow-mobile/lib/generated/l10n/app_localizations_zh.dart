@@ -943,6 +943,29 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String memoryUnavailableReason(Object reason) {
+    return '原因：$reason';
+  }
+
+  @override
+  String get memoryFailureNotConfigured => '这台大脑的存储面没起（没有配置记忆后端）。';
+
+  @override
+  String get memoryFailureNotFound => '这一格没有东西（端脑说：没有）。';
+
+  @override
+  String get memoryFailureInvalidInput => '这条请求不成立。';
+
+  @override
+  String get memoryFailureConflict => '已经有一样的东西了。';
+
+  @override
+  String get memoryFailureServerError => '大脑那边出错了。';
+
+  @override
+  String get memoryFailureUnknown => '读不到记忆面。';
+
+  @override
   String get commonAll => '全部';
 
   @override
@@ -3319,4 +3342,42 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get memoryTabLedger => '账目';
+
+  @override
+  String get memoryRetentionTitle => '记忆保留';
+
+  @override
+  String get memoryRetentionDesc =>
+      '多久自动忘记你告诉过它的事。超过保留期的记忆会立刻不再被想起，并在下一次清扫时从存储里删掉。';
+
+  @override
+  String get memoryRetentionEnabled => '已启用';
+
+  @override
+  String get memoryRetentionDisabled => '未启用';
+
+  @override
+  String get memoryRetentionEmptyMeansNever => '留空＝永不自动忘记';
+
+  @override
+  String get memoryRetentionPlaceholder => '天数，例如 30';
+
+  @override
+  String get memoryRetentionSave => '保存';
+
+  @override
+  String get memoryRetentionSaved => '已保存。';
+
+  @override
+  String get memoryRetentionUnreadable => '读不到这一格配置';
+
+  @override
+  String get memoryRetentionInvalid => '请填一个正整数（天）';
+
+  @override
+  String get memoryRetentionTooLarge => '最多 3650 天（十年）';
+
+  @override
+  String get memoryRetentionTakesEffect =>
+      '保存后：过期的记忆立刻不再被想起；存储里的行在下一次清扫时删除（默认一小时一轮）。';
 }

@@ -740,6 +740,14 @@
     "searchPlaceholder": "Search memories...",
     "noMemories": "No memories stored",
     "noMemoriesHint": "Add a memory or search to get started",
+    "failure": {
+      "notConfigured": "This brain has no storage face running (no memory backend configured).",
+      "notFound": "There is nothing here (the brain says: not found).",
+      "invalidInput": "That request does not hold up.",
+      "conflict": "That already exists.",
+      "serverError": "The brain hit an error.",
+      "unknown": "Cannot read the memory face."
+    },
     "dimension": "Dimension",
     "layer": "Layer",
     "layerL0": "L0 - Abstract",
@@ -1024,6 +1032,22 @@
       "backend_rustfs": "RustFS (S3-compatible)",
       "invalidRustfsEndpoint": "RustFS needs an endpoint (e.g. http://127.0.0.1:9000).",
       "defaultRootHint": "Leave empty to use the default location: {{path}} (next to the executable; an existing legacy location is kept)"
+    },
+    "memoryRetention": {
+      "title": "Memory retention",
+      "description": "How long to keep what the user has told you. Once a memory is past the retention window it stops being recalled immediately, and the row is deleted from storage on the next sweep.",
+      "enabled": "Enabled",
+      "disabled": "Not enabled",
+      "emptyMeansNever": "Leave empty to never forget automatically",
+      "placeholder": "Days, e.g. 30",
+      "save": "Save",
+      "saved": "Saved.",
+      "loading": "Reading…",
+      "unreadable": "Could not read this setting",
+      "retry": "Retry",
+      "invalid": "Enter a positive whole number of days",
+      "tooLarge": "At most 3650 days (ten years)",
+      "takesEffect": "After saving: expired memories stop being recalled immediately; the stored rows are deleted on the next sweep (one hour by default)."
     },
     "aiCapabilities": "AI Capabilities",
     "aiCapabilitiesDesc": "Configure AI agent settings",
@@ -1606,7 +1630,6 @@
     "remoteHelpHint": "After pairing, the remote buttons arrive as the standard key codes above; press \"Record\" and then a remote button to bind it."
   },
   "ontology": {
-
     "factsTitle": "My ontology",
     "factsMine": "My models",
     "factsSchema": "Ontology models",
