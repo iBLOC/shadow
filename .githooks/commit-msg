@@ -1,0 +1,42 @@
+#!/bin/sh
+# ⚠️⚠️ **提交信息那把闸** —— 「你这一笔把哪条台账条目删掉了 ⇒ ⇒ 必须声明」
+# ============================================================================
+#
+# ## 它守什么
+# 台账（AGENTS.md 等）是本仓**唯一的存证面** ⇒ ⇒ 条目被静悄悄顶掉 ⇒ ⇒
+# 读账的人会以为那几刀没发生过 ⇒ ⇒ **失败长得像成功**。
+# ⇒ ⇒ 「有意删条目」（退役／合并／作废）是合法演进 ⇒ ⇒ 但它**必须留痕**
+# ⇒ ⇒ 留痕的形状＝**提交信息里写明「删除台账条目 <符号>」**。
+#
+# ## ⚠️ 为什么它住在 **commit-msg**（不在 pre-commit）
+# git 的钩子顺序：**pre-commit** → （写提交信息）→ **commit-msg**
+# ⇒ ⇒ pre-commit 跑的时候**提交信息还不存在** ⇒ ⇒ 它**读不到**
+# ⇒ ⇒ 所以「声明放行」这件事**只能**落在 commit-msg（提交信息刚成形的地方）。
+# ⇒ ⇒ pre-commit 那把尺子只管「非空文件被写成零字节」（它不依赖提交信息）。
+#
+# ## ⚠️ fail-safe
+# 判不了（读不到提交信息／脚本缺失／node 不在 PATH／脚本崩了）
+# ⇒ ⇒ 一律放行 ⇒ ⇒ 宁可漏，**绝不卡住别人的提交**。
+# ⇒ ⇒ 所以本钩子**只拦专用码 10**（判红）；其余（0 绿／1 崩了／2 判不了）一律放行。
+#
+# ⚠️ 装法（每个 clone 一次）：  git config core.hooksPath .githooks
+
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+if ! command -v node >/dev/null 2>&1; then
+  exit 0
+fi
+
+# ⚠️ **脚本不在位 ⇒ ⇒ 放行**（fail-safe：宁可漏，绝不卡住别人的提交）
+if [ ! -f "$ROOT/scripts/check-precommit-hook.mjs" ]; then
+  exit 0
+fi
+
+# ⚠️ **"$1" 是提交信息文件**（git 传给 commit-msg 钩子的路径）
+node "$ROOT/scripts/check-precommit-hook.mjs" --commit-msg "$1"
+code=$?
+# ⚠️ **只拦专用码 10** —— node 自己的失败码就是 1（崩了、脚本缺失都退 1）
+#   ⇒ ⇒ 把 1 当判红 ⇒ ⇒ 会拦下所有人的提交 ⇒ ⇒ 与本钩子的 fail-safe 相矛盾。
+if [ "$code" = "10" ]; then
+  exit 1
+fi
+exit 0

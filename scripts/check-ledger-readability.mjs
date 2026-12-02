@@ -61,6 +61,9 @@ import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// ⚠️ **声明的解析必须与提交前那把尺子共用一份**（暂存面那把）⇒ ⇒ 两把尺子说同一种话。
+import { declaresDeletion } from './lib/ledger-declaration.mjs';
+
 import {
   RULE_COUNT,
   BASELINE_COMMIT,
@@ -299,10 +302,18 @@ function scanDeletionEvents() {
 
 /**
  * 那一笔提交的信息里**点名了**被删的那条吗？
- * ⚠️ **形状与提交前闸建议的文案同款**：「删除台账条目 <符号>」⇒ ⇒
- *   符号可写成方块字（㥊）或码位（U+394A）⇒ ⇒ 两种都认。
- * ⚠️ **必须带「删除台账条目」这几个字** ⇒ ⇒ 否则正文里随便提一句
- *   「承 U+XXXX 条」就会被误当成声明 ⇒ ⇒ 闸会漏放行。
+ *
+ * ⚠️⚠️ **解析必须与提交前那把尺子共用一份**（scripts/lib/ledger-declaration.mjs）
+ *   ⇒ ⇒ 否则「一把放行、另一把判红」⇒ ⇒ 用户懵。
+ *
+ * ⚠️⚠️ **口径也一起收紧了**（2026-12-02 这一刀量出来的）：声明必须**贴脸**
+ *   ——「删除台账条目」**后面紧跟着**那个符号才算数
+ *   ⇒ ⇒ 「删除台账条目 <符号>」这种**占位写法不算**
+ *   ⇒ ⇒ 短语与符号**隔得老远**也不算（那是散文，不是声明）。
+ *   ⇒ ⇒ **为什么必须收**：本仓的**提交信息带着整份台账条目的信封正文**
+ *   ⇒ ⇒ 一条讲「删除声明机制」的条目正文里**同时**含「删除台账条目」与那个码位
+ *   ⇒ ⇒ 宽松口径下那笔提交**顺带**「声明」了它根本没删的那些码位
+ *   ⇒ ⇒ **事故长得像声明** ⇒ ⇒ 闸漏放行。
  */
 function commitDeclares(sha, cp) {
   let msg = '';
@@ -311,10 +322,7 @@ function commitDeclares(sha, cp) {
   } catch (e) {
     return false;
   }
-  if (!msg.includes('删除台账条目')) return false;
-  const bare = String(cp).toUpperCase().replace(/^U\+/, '');
-  const glyph = String.fromCodePoint(parseInt(bare, 16));
-  return msg.includes('U+' + bare) || msg.includes(glyph);
+  return declaresDeletion(msg, cp);
 }
 
 /**
@@ -746,8 +754,49 @@ function selfTest() {
     }
   }
 
+  // ⚠️⚠️ **声明口径的三条边界**（2026-12-02 这一刀收紧的）
+  //   ⇒ ⇒ 解析实现在 scripts/lib/ledger-declaration.mjs（**与提交前那把尺子共用一份**）
+  //   ⇒ ⇒ 「一把放行、另一把判红」是这一族最贵的病 ⇒ ⇒ 两边必须同一份实现。
+  {
+    const msg = 'test: 退役一条\n\n删除台账条目 ' + String.fromCodePoint(0x394A) + '（U+394A）\n';
+    if (declaresDeletion(msg, '394A') !== true) {
+      failed++;
+      console.log('  ❌ 声明口径：贴脸写了「删除台账条目 <符号>」⇒ ⇒ 应当算声明');
+    } else {
+      console.log('  ✅ 声明口径：贴脸写了「删除台账条目 <符号>」⇒ ⇒ 算声明');
+    }
+  }
+  {
+    const msg = 'test: 退役一条\n\n按规矩写：删除台账条目 <符号>\n';
+    if (declaresDeletion(msg, '394A') !== false) {
+      failed++;
+      console.log('  ❌ 声明口径：**占位**写法「删除台账条目 <符号>」⇒ ⇒ 不该算声明');
+    } else {
+      console.log('  ✅ 声明口径：**占位**写法「删除台账条目 <符号>」⇒ ⇒ 不算声明');
+    }
+  }
+  {
+    const msg = 'test: 讲讲「删除台账条目 <符号>」这个机制，顺带提一句 U+394A\n';
+    if (declaresDeletion(msg, '394A') !== false) {
+      failed++;
+      console.log('  ❌ 声明口径：短语与码位**隔得老远**⇒ ⇒ 不该算声明（防「事故长得像声明」）');
+    } else {
+      console.log('  ✅ 声明口径：短语与码位**隔得老远**⇒ ⇒ 不算声明（防「事故长得像声明」）');
+    }
+  }
+
+  {
+    const msg = 'test: 引述一句「删除台账条目 ' + String.fromCodePoint(0x394A) + '（U+394A）」的写法，顺带提一句 U+394A\n';
+    if (declaresDeletion(msg, '394A') !== false) {
+      failed++;
+      console.log('  ❌ 声明口径：**引述**（写在句子中间）⇒ ⇒ 不该算声明');
+    } else {
+      console.log('  ✅ 声明口径：**引述**（写在句子中间）⇒ ⇒ 不算声明');
+    }
+  }
+
   // ⚠️ 分母＝**用例实际条数** ＋ **边界用例条数**（不许手写一个会漂的数 ⇒ ⇒ 加用例后读数仍对得上）
-  const extraCases = 6; // 豁免放行 ＋ 豁免边界 ＋ R5 边界 ＋ R5 另一半 ＋ R4/R5 分工 ＋ R4 边界 ＋ R4 另一半
+  const extraCases = 10; // 豁免放行 ＋ 豁免边界 ＋ R5 边界 ＋ R5 另一半 ＋ R4/R5 分工 ＋ R4 边界 ＋ R4 另一半 ＋ **声明口径四条边界**
   const grand = total + extraCases;
   console.log('判据自检：' + (grand - failed) + '/' + grand);
   if (failed > 0) {

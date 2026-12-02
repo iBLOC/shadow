@@ -36,7 +36,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { checkStagedWipes, emptyBlobHash } from './lib/precommit-wipe.mjs';
-import { checkLedgerShrunk } from './lib/precommit-ledger-shrink.mjs';
+import { checkLedgersShrunk, LEDGER_PATHS } from './lib/precommit-ledger-shrink.mjs';
+import { declarationLine } from './lib/ledger-declaration.mjs';
 
 // ⚠️ **不许写死 Windows 绝对路径**（2026-11-11 真 CI 实测）：写死 ⇒ ⇒ Linux CI 上
 //   夹具建在字面目录名 `C:` 下，且「用绝对路径调用自己」会找不到模块
@@ -105,45 +106,60 @@ export function collectEntries(git, cwd) {
   return { entries: paths, notes: [] };
 }
 
-/** 在当前仓里查（返回 { wipes, shrink, notes }）。 */
-export function scan(cwd) {
+/** 在当前仓里查（返回 { wipes, ledger, notes }）。 */
+export function scan(cwd, message = null) {
   const git = mkGit(cwd);
   const hasHead = git(['rev-parse', '--verify', 'HEAD'], {}).ok;
   if (!hasHead) return {
     wipes: [],
-    shrink: { violation: null, note: '这个仓还没有 HEAD（第一次提交）⇒ ⇒ 没有「被抹掉」可言' },
+    ledger: { violation: null, note: '这个仓还没有 HEAD（第一次提交）⇒ ⇒ 没有「被抹掉」可言' },
     notes: ['这个仓还没有 HEAD（第一次提交）⇒ ⇒ 没有「被抹掉」可言'],
   };
   const { entries, notes } = collectEntries(git, cwd);
   const fmt = git(['rev-parse', '--show-object-format'], {}).out.trim();
-  const shrink = collectLedgerShrink(git);
-  return { wipes: checkStagedWipes(entries, emptyBlobHash(fmt)), shrink, notes: notes };
+  const ledger = judgeLedger(git, message);
+  return { wipes: checkStagedWipes(entries, emptyBlobHash(fmt)), ledger, notes: notes };
 }
 
 /**
- * 「台账条目数不许少于 HEAD」—— **取两侧正文**（判定在 lib 里，纯函数）。
+ * 「这一笔动了哪几本台账」＋「两侧正文」—— **取数**（判定在 lib 里，纯函数）。
  *
- * ⚠️ 只在这一笔**动了 `AGENTS.md`** 时才判 —— 其余提交不碰台账 ⇒ ⇒ 不判
- *   （少打两次 git；也避免在没 HEAD 的仓里瞎判）。
+ * ⚠️ 只在这一笔**动了台账**时才判 —— 其余提交不碰台账 ⇒ ⇒ 不判
+ *   （少打几次 git；也避免在没 HEAD 的仓里瞎判）。
  * ⚠️ **任何一侧读不到 ⇒ 传 null ⇒ 判不了 ⇒ 放行**（钩子绝不卡人）。
+ * ⚠️ 三本台账都看（父仓／移动端／桌面端）—— 台账不止一本。
  */
-export function collectLedgerShrink(git) {
+export function collectLedgerSides(git) {
   const staged = git(['diff', '--cached', '--name-only', '--diff-filter=AM'], {}).out
     .split('\n').map((s) => s.trim()).filter(Boolean);
-  if (!staged.includes('AGENTS.md')) {
+  const touched = LEDGER_PATHS.filter((p) => staged.includes(p));
+  if (touched.length === 0) return [];
+  const sides = [];
+  for (const path of touched) {
+    const headHasFile = git(['cat-file', '-e', 'HEAD:' + path], {}).ok;
+    let headText = null;
+    if (headHasFile) {
+      const r = git(['show', 'HEAD:' + path], {});
+      headText = r.ok ? r.out : null;
+    } else {
+      headText = '';
+    }
+    const idx = git(['show', ':' + path], {});
+    const stagedText = idx.ok ? idx.out : null;
+    sides.push({ path, headHasFile, headText, stagedText });
+  }
+  return sides;
+}
+
+/**
+ * 「台账不许被静悄悄删掉」—— **判定**（message 传 null ⇒ ⇒「没人声明过」）。
+ */
+export function judgeLedger(git, message = null) {
+  const sides = collectLedgerSides(git);
+  if (sides.length === 0) {
     return { violation: null, note: '这一笔没动台账 ⇒ ⇒ 不判条目数' };
   }
-  const headHasFile = git(['cat-file', '-e', 'HEAD:AGENTS.md'], {}).ok;
-  let headText = null;
-  if (headHasFile) {
-    const r = git(['show', 'HEAD:AGENTS.md'], {});
-    headText = r.ok ? r.out : null;
-  } else {
-    headText = '';
-  }
-  const idx = git(['show', ':AGENTS.md'], {});
-  const stagedText = idx.ok ? idx.out : null;
-  return checkLedgerShrunk({ headHasFile, headText, stagedText });
+  return checkLedgersShrunk({ ledgers: sides, message });
 }
 
 function selftest() {
@@ -184,6 +200,19 @@ function selftestIn(TMP) {
   const runCli = () => {
     try {
       const out = execFileSync('node', [join(HERE, 'check-precommit-hook.mjs')], {
+        encoding: 'utf8', cwd: TMP, stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      return { code: 0, out };
+    } catch (e) {
+      return { code: e.status === undefined ? 1 : e.status, out: (e.stdout || '') + (e.stderr || '') };
+    }
+  };
+  // ⚠️ **commit-msg 那把尺子** —— 提交信息在**一个文件**里 ⇒ ⇒ 模拟钩子传参。
+  const runCliCommitMsg = (msg) => {
+    const mf = join(TMP, 'commit-msg.txt');
+    writeFileSync(mf, msg, 'utf8');
+    try {
+      const out = execFileSync('node', [join(HERE, 'check-precommit-hook.mjs'), '--commit-msg', mf], {
         encoding: 'utf8', cwd: TMP, stdio: ['ignore', 'pipe', 'pipe'],
       });
       return { code: 0, out };
@@ -245,7 +274,8 @@ function selftestIn(TMP) {
     hookSrc.includes('"10"') && !hookBlocksOne,
     '钩子里拦的是 1 ｜=为 ' + hookBlocksOne);
 
-  // ⑦ 台账条目被顶掉（暂存面的条目数少于 HEAD）⇒ ⇒ **必须拦下**（hook 模式 10）
+  // ⑦ 台账条目被顶掉 ⇒ ⇒ **pre-commit 不再拦**（提交信息此刻还不存在 ⇒ ⇒ 它认不了声明）
+  //    ⇒ ⇒ 真正的判定落在 **commit-msg** 那把尺子（那里提交信息刚成形）
   const ent = (cp) => '**Updated**: 2026-11-13 (' + String.fromCodePoint(cp) + ' **t**.)\n\n正文。\n\n';
   git(['reset', '--hard', 'HEAD'], {});
   write('AGENTS.md', ent(0x3511) + ent(0x3512));
@@ -253,9 +283,13 @@ function selftestIn(TMP) {
   write('AGENTS.md', ent(0x3511)); // 顶掉了 3512 那一条
   git(['add', 'AGENTS.md'], {});
   const r7 = runCliHook();
-  add('⚠️ 台账条目被顶掉（2 条 ⇒ 1 条）⇒ ⇒ **必须拦下**（hook 模式 10）',
-    r7.code === 10 && r7.out.includes('少了 1 条'),
+  add('台账条目被顶掉 ⇒ ⇒ **pre-commit 不拦**（它认不了声明）⇒ ⇒ 但必须**说清该写什么**',
+    r7.code === 0 && r7.out.includes('删除台账条目'),
     'hook 模式退出码=' + r7.code);
+  const r7b = runCliCommitMsg('普通的一笔改动，没有声明');
+  add('⚠️ 台账条目被顶掉 ＋ 提交信息**没有声明** ⇒ ⇒ **必须拦下**（commit-msg 模式 10）',
+    r7b.code === 10 && r7b.out.includes('没有声明'),
+    'commit-msg 模式退出码=' + r7b.code);
 
   // ⑧ 台账**变多**（新增一条）⇒ ⇒ 必须放行
   git(['reset', '--hard', 'HEAD'], {});
@@ -278,23 +312,174 @@ function selftestIn(TMP) {
   const r10 = runCliHook();
   add('这一笔没动台账 ⇒ ⇒ 不判条目数（放行）', r10.code === 0, '退出码=' + r10.code);
 
+  // ⑪ 声明放行：方块字形状 ⇒ ⇒ 必须放行
+  git(['reset', '--hard', 'HEAD'], {});
+  write('AGENTS.md', ent(0x3511) + ent(0x3512));
+  commit('ledger with two entries');
+  write('AGENTS.md', ent(0x3511));
+  git(['add', 'AGENTS.md'], {});
+  const r11 = runCliCommitMsg('退役一条\n\n删除台账条目 ' + String.fromCodePoint(0x3512) + '（U+3512）');
+  add('台账条目被顶掉 ＋ 提交信息**独占一行**写了声明（方块字形状）⇒ ⇒ 必须放行',
+    r11.code === 0, 'commit-msg 模式退出码=' + r11.code);
+
+  // ⑫ 声明放行：码位形状（U+XXXX）也认
+  git(['reset', '--hard', 'HEAD'], {});
+  write('AGENTS.md', ent(0x3511) + ent(0x3512));
+  commit('ledger with two entries');
+  write('AGENTS.md', ent(0x3511));
+  git(['add', 'AGENTS.md'], {});
+  const r12 = runCliCommitMsg('删除台账条目 U+3512');
+  add('台账条目被顶掉 ＋ 提交信息**写了声明**（码位形状 U+3512）⇒ ⇒ 必须放行',
+    r12.code === 0, 'commit-msg 模式退出码=' + r12.code);
+
+  // ⑬ ⚠️ **丢 1 条 ＋ 加 1 条**（数量持平）⇒ ⇒ 旧口径（比数量）**看不见** ⇒ ⇒ 身份口径必须红
+  git(['reset', '--hard', 'HEAD'], {});
+  write('AGENTS.md', ent(0x3511) + ent(0x3512));
+  commit('ledger with two entries');
+  write('AGENTS.md', ent(0x3511) + ent(0x3513)); // 顶掉了 3512，同时新增 3513 ⇒ ⇒ 数量持平
+  git(['add', 'AGENTS.md'], {});
+  const r13 = runCliCommitMsg('普通的一笔改动');
+  add('⚠️ 丢 1 条 ＋ 加 1 条（**数量持平**）＋ 无声明 ⇒ ⇒ 必须拦下（旧口径比数量 ⇒ ⇒ 这一格它看不见）',
+    r13.code === 10, 'commit-msg 模式退出码=' + r13.code);
+
+  // ⑭ 同上 ＋ 声明了被删的那一条 ⇒ ⇒ 放行
+  const r14 = runCliCommitMsg('删除台账条目 ' + String.fromCodePoint(0x3512));
+  add('丢 1 条 ＋ 加 1 条 ＋ 提交信息**声明了被删的那一条** ⇒ ⇒ 必须放行',
+    r14.code === 0, 'commit-msg 模式退出码=' + r14.code);
+
+  // ⑮ 只提到那个码位、**没有**「删除台账条目」⇒ ⇒ 必须拦下
+  const r15 = runCliCommitMsg('本笔顺带把 U+3512 那个条目删掉了');
+  add('提交信息**提到**那个码位但**没有**「删除台账条目」⇒ ⇒ 必须拦下',
+    r15.code === 10, 'commit-msg 模式退出码=' + r15.code);
+
+  // ⑯ ⚠️ **占位写法**「删除台账条目 <符号>」⇒ ⇒ **不算声明** ⇒ ⇒ 必须拦下
+  const r16 = runCliCommitMsg('按规矩写\n\n删除台账条目 <符号>');
+  add('提交信息写的是**占位**「删除台账条目 <符号>」⇒ ⇒ 不算声明 ⇒ ⇒ 必须拦下（防「事故长得像声明」）',
+    r16.code === 10, 'commit-msg 模式退出码=' + r16.code);
+
+  // ⑰ ⚠️ 短语与符号**隔得老远**⇒ ⇒ 不算声明 ⇒ ⇒ 必须拦下
+  const r17 = runCliCommitMsg('删除台账条目 这件事，顺带提一句 3512 和 ' + String.fromCodePoint(0x3512));
+  add('「删除台账条目」与那个符号**隔得老远**⇒ ⇒ 不算声明 ⇒ ⇒ 必须拦下',
+    r17.code === 10, 'commit-msg 模式退出码=' + r17.code);
+
+  // ⑱ 声明了**别的**符号 ⇒ ⇒ 必须拦下
+  const r18 = runCliCommitMsg('删除台账条目 ' + String.fromCodePoint(0x3513));
+  add('提交信息**声明了别的符号**（不是被删的那一条）⇒ ⇒ 必须拦下',
+    r18.code === 10, 'commit-msg 模式退出码=' + r18.code);
+
+  // ⑲ 台账没少任何身份 ＋ 消息随便写 ⇒ ⇒ 放行
+  git(['reset', '--hard', 'HEAD'], {});
+  write('AGENTS.md', ent(0x3511) + ent(0x3512) + ent(0x3513));
+  git(['add', 'AGENTS.md'], {});
+  const r19 = runCliCommitMsg('随便写一句');
+  add('台账没少任何身份 ＋ 消息随便写 ⇒ ⇒ 必须放行',
+    r19.code === 0, 'commit-msg 模式退出码=' + r19.code);
+
+  // ㉑ ⚠️ **写在句子中间**（引述）⇒ ⇒ **不算声明** ⇒ ⇒ 必须拦下
+  //    ⇒ ⇒ 「贴脸」挡不住引述 ⇒ ⇒ 所以声明必须**独占一行**
+  git(['reset', '--hard', 'HEAD'], {});
+  write('AGENTS.md', ent(0x3511) + ent(0x3512));
+  commit('ledger with two entries');
+  write('AGENTS.md', ent(0x3511));
+  git(['add', 'AGENTS.md'], {});
+  const r21 = runCliCommitMsg('本笔删除台账条目 ' + String.fromCodePoint(0x3512) + '（U+3512）');
+  add('声明**写在句子中间**（引述）⇒ ⇒ 不算声明 ⇒ ⇒ 必须拦下（「贴脸」挡不住引述 ⇒ ⇒ 声明必须独占一行）',
+    r21.code === 10, 'commit-msg 模式退出码=' + r21.code);
+
+  // ⑳ ⚠️ **commit-msg 钩子**必须在位 ＋ 只拦专用码 10
+  //    ⇒ ⇒ 否则「声明放行」那条路**静悄悄死了**（没人拦 ⇒ ⇒ 也没人放行）
+  const msgHookSrc = readFileSync(join(HERE, '..', '.githooks', 'commit-msg'), 'utf8');
+  const msgHookBlocksOne = /=\s*"1"/.test(msgHookSrc);
+  add('**commit-msg 钩子**在位 ＋ 只拦专用码 10 ⇒ ⇒（否则「声明放行」那条路静悄悄死了）',
+    msgHookSrc.includes('"10"') && !msgHookBlocksOne,
+    '钩子里拦的是 1 ｜=为 ' + msgHookBlocksOne);
+
   const ok = results.filter((r) => r.ok).length;
   for (const r of results) console.log((r.ok ? '  ✅ ' : '  ❌ ') + r.name + ' —— ' + r.detail);
   console.log('判据自检：' + ok + '/' + results.length + ' 通过');
   return ok === results.length;
 }
 
+/**
+ * **提交信息那把尺子**（commit-msg 钩子用）—— 「删了台账条目 ⇒ ⇒ 必须声明」。
+ *
+ * ⚠️⚠️ **为什么必须住在 commit-msg（不在 pre-commit）** ——
+ *   git 的钩子顺序是：**pre-commit** → （写提交信息）→ **commit-msg**
+ *   ⇒ ⇒ pre-commit 跑的时候**提交信息还不存在** ⇒ ⇒ 它**读不到**
+ *   ⇒ ⇒ 「声明放行」在 pre-commit **永远做不到**
+ *   ⇒ ⇒ 而旧口径在 pre-commit **硬拦**任何「条目数变少」
+ *   ⇒ ⇒ 于是**合法的退役提交根本走不通**（实测两次提交都被挡住，EXIT=1）
+ *   ⇒ ⇒ 而它的文案却说「请在提交信息里写明」⇒ ⇒ **那把尺子在骗人**。
+ *   ⇒ ⇒ 所以：**pre-commit 只管「抹空」**（它不依赖提交信息）
+ *   ⇒ ⇒ **「声明放行」落在 commit-msg**（那里提交信息刚成形）。
+ *
+ * ⚠️ **fail-safe**：读不到提交信息 ⇒ ⇒ 退出码 2（判不了）⇒ ⇒ 钩子放行。
+ */
+function commitMsgMode(file) {
+  let message;
+  try {
+    message = readFileSync(file, 'utf8');
+  } catch (e) {
+    console.error('❌ 提交信息闸判不了（读不到提交信息文件 ' + file + '）');
+    process.exit(2);
+  }
+  const cwd = process.cwd();
+  const git = mkGit(cwd);
+  const hasHead = git(['rev-parse', '--verify', 'HEAD'], {}).ok;
+  if (!hasHead) {
+    console.log('::notice::这个仓还没有 HEAD（第一次提交）⇒ ⇒ 不判');
+    process.exit(0);
+  }
+  const res = judgeLedger(git, message);
+  if (res.note) console.log('::notice::' + res.note);
+  const v = res.violation;
+  if (!v) {
+    console.log('提交信息闸：台账没有少任何身份 ⇒ ⇒ 放行');
+    process.exit(0);
+  }
+  if (v.undeclared.length === 0) {
+    console.log('提交信息闸：台账少了 ' + v.lostCount + ' 条，但提交信息里**已逐条声明** ⇒ ⇒ 合法退役 ⇒ ⇒ 放行');
+    process.exit(0);
+  }
+  console.log('');
+  console.log('❌ 提交信息闸：这一笔删掉了台账条目，但**没有声明**（' + v.undeclared.length + '/' + v.lostCount + ' 条未声明）：');
+  for (const l of v.undeclared) {
+    console.log('   · ' + (l.ledger ? l.ledger + ' 的 ' : '') + l.glyph + '（U+' + l.cp + '）');
+  }
+  console.log('');
+  console.log('⚠️ 若确属**有意删条目**（退役／合并／作废）⇒ ⇒ 请在提交信息里**逐条**写明下面这些行（**每条独占一行**），再重新提交：');
+  for (const l of v.undeclared) console.log('   · ' + declarationLine(l.glyph, l.cp));
+  console.log('⚠️ 形状要求：**每条独占一行 ＋ 短语后面紧跟那个符号**（「删除台账条目 <符号>」）⇒ ⇒ 只写「删除台账条目」不算；把符号写到别处不算；写在句子中间（引述）也不算。');
+  console.log('⚠️ 确实要绕过：git commit --no-verify');
+  process.exit(HOOK_RED_EXIT);
+}
+
 function main(argv) {
   if (argv.includes('--self-test')) process.exit(selftest() ? 0 : 1);
+
+  const msgIdx = argv.indexOf('--commit-msg');
+  if (msgIdx >= 0) {
+    process.exit(commitMsgMode(argv[msgIdx + 1]));
+  }
 
   const cwd = process.cwd();
   const isHook = argv.includes('--hook');
   try {
-    const { wipes, shrink, notes } = scan(cwd);
-    for (const n of [...notes, shrink.note].filter(Boolean)) console.log('::notice::' + n);
-    const ledgerLost = shrink.violation;
-    if (wipes.length === 0 && !ledgerLost) {
-      console.log('提交前闸：没有「非空文件被写成零字节」，台账条目数也不少于 HEAD ⇒ ⇒ 放行');
+    const { wipes, ledger, notes } = scan(cwd);
+    for (const n of [...notes, ledger.note].filter(Boolean)) console.log('::notice::' + n);
+    const ledgerLost = ledger.violation;
+    if (wipes.length === 0) {
+      if (ledgerLost) {
+        // ⚠️ **不在这儿拦** —— 提交信息此刻还不存在 ⇒ ⇒ 认不了「声明」
+        //   ⇒ ⇒ 这里只**说清该写什么** ⇒ ⇒ 真正的判定在 commit-msg 那把尺子。
+        console.log('');
+        console.log('::notice::这一笔少了台账条目（' + ledgerLost.lostCount + ' 条）⇒ ⇒ **提交信息里必须逐条声明**（**独占一行**），否则 commit-msg 闸会拦下这一笔：');
+        for (const l of ledgerLost.lost) console.log('::notice::   · ' + declarationLine(l.glyph, l.cp));
+        console.log('::notice::（形状：**独占一行** ＋ **短语后面紧跟那个符号** ⇒ ⇒ 「删除台账条目 <符号>」；只写「删除台账条目」不算；写在句子中间（引述）也不算。）');
+        console.log('提交前闸：没有「非空文件被写成零字节」⇒ ⇒ 放行（台账那一条由 commit-msg 闸判）');
+        process.exit(0);
+      }
+      console.log('提交前闸：没有「非空文件被写成零字节」，台账也没有少任何身份 ⇒ ⇒ 放行');
       process.exit(0);
     }
     if (wipes.length > 0) {
@@ -308,16 +493,7 @@ function main(argv) {
       console.log('⚠️ 若这是**故意**的（例如要清空一个文件）⇒ ⇒ 请在提交信息里写明「清空 <路径>」，再重新提交。');
       console.log('⚠️ 确实要绕过：git commit --no-verify');
     }
-    if (ledgerLost) {
-      console.log('');
-      console.log('❌ 提交前闸：这一笔的台账**条目数比 HEAD 少了 ' + ledgerLost.lost + ' 条**'
-        + '（暂存面 ' + ledgerLost.staged + ' 条 ／ HEAD ' + ledgerLost.head + ' 条）。');
-      console.log('');
-      console.log('⚠️ 这一类事故**真发生过**（2026-11-13：用过期的整文件快照写 AGENTS.md ⇒ ⇒ 顶掉别人刚落链的条目，一次丢 876 行）。');
-      console.log('⚠️ 正确做法：**从 HEAD 的 blob 重建台账，再把你的条目插到顶部**（`git checkout -- AGENTS.md` 后重新 Edit）。');
-      console.log('⚠️ 若确属**有意删条目**（合并／作废）⇒ ⇒ 请在提交信息里写明「删除台账条目 <符号>」，再重新提交。');
-      console.log('⚠️ 确实要绕过：git commit --no-verify');
-    }
+    // ⚠️ 台账那一条**不在这里判红** ⇒ ⇒ 它在 commit-msg 那把尺子（见 commitMsgMode）。
     process.exit(isHook ? HOOK_RED_EXIT : 1);
   } catch (e) {
     // ⚠️ **fail-safe**：判不了 ⇒ ⇒ 放行（绝不卡住别人的提交）
