@@ -1,3 +1,137 @@
+**Updated**: 2026-12-03 (㥦 **「上限住在哪」这个判定只有一份** —— 而这一刀真正的收获:**端脑**自己抄了一份 `extract_max_tokens` ⇒ ⇒ 而那份比对面（synapse wire 层）**更严**：对面认「裸 JSON 对象直接放进 `metadata.name`」那一档，端脑那份只认两个前缀 ⇒ ⇒ 同一个上限，**对面生效、端脑不生效** ⇒ ⇒ 薛定谔行为；而父仓闸 `scripts/check-adk2-workflow-tools.mjs` 的 B10 ❷ **反过来钉死了那份复制**（它只钉 `extract_max_tokens(&message)` 这个子串 ⇒ ⇒ 自抄一份同名函数照样命中），B13 ⓫「不许自抄读法」的零引用扫面**只量 temporal／parietal／occipital 三棵树，缺端脑那棵树** ⇒ ⇒ 而端脑恰恰就是自抄过的那一棵 —— 这一刀把判定收成**一份**、把**形状覆盖**搬回主人那边、把**盲区**补上）**」** —— 用户逐字（「继续剩余的开发任务」）＋ 承 父仓 U+3964 条（上一刀：这一面到底有没有族，得先问路由归谁），本条记**落了什么**、**四处真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-03 | authority=measured | scope=project | source=用户逐字（「继续剩余的开发任务」）＋ 承 父仓 U+3964 条（上一刀：这一面到底有没有族，得先问路由归谁） | 改动=端脑（**改** src/lobes/mod.rs〔**改** 调用点 ⇒ ⇒ `synapse::a2a::protocol::extract_max_tokens(&message)`（**完全限定路径**）｜**删** 本地自抄 `pub(crate) fn extract_max_tokens` ⇒ ⇒ 留**墓碑注释**（唯一读法在对面）｜**换** 测试 `the_max_tokens_reads_both_metadata_shapes` ⇒ ⇒ **行为级**判据 `the_max_tokens_reaches_the_request_body_in_both_packed_shapes`（前缀打包 ＋ **裸 JSON** 两档各跑一次 `recording_brain()`＋`TemporalLobe::handle` ⇒ ⇒ 断言**推理请求体**里有 `max_tokens == Some(32)`）〕）｜synapse（**改** src/a2a/protocol.rs〔**新** `#[cfg(test)] mod tests`：**5 条**形状判据 —— ❶直接键 `metadata.max_tokens` ⇒ 64｜❷两个前缀打包（`__telencephalon_meta_v1__` ＋ `__cortex_meta_v1__`）⇒ 128｜❸**裸 JSON 对象**放进 `metadata.name` ⇒ 128｜❹没有 ⇒ None；没有 metadata ⇒ None 不 panic｜❺值装不进 `u32` ⇒ None **不猜**〕）｜父仓（**改** scripts/check-adk2-workflow-tools.mjs〔**改** B10 ❷ 词元 ⇒ ⇒ **收紧到** `synapse::a2a::protocol::extract_max_tokens(&message)`（钉「用的是唯一读法」）｜**改** B13 ⓫ 零引用扫面：加入 **telTree** ＋ 词元钉到**定义那一步** `fn extract_max_tokens(` ＋ `max_tokens_from_metadata`（**剥注释**再扫 ⇒ ⇒ 墓碑不算自抄）｜**新** `readSources()` 断言 `telTree` 非空（防空树恒绿）｜**改** 夹具（`telLobes` 去掉本地定义、调用点改限定路径；`telTree` 补 `lobes/mod.rs`）｜**新** 自检两条变异（M-B10d「端脑不走唯一读法」／M-B13m「端脑又自抄一份」）⇒ ⇒ 自检 **61 ⇒ 63**；判据条数 **37 ⇒ 37**（只收紧与扩面，**没加条数**）〕）｜零改动：海马体／端脑服务端／synapse 服务端／移动端／桌面端／两本账本闸 | 读数=**编译级✔**（端脑 `cargo test --offline --lib` ⇒ **1364 过／0 红**；synapse `cargo test --offline --lib` ⇒ **540 过／0 红**（含新判据 5 条））｜**判据级✔**（端脑行为级判据 1 条：两档打包都要真进推理请求体）｜**闸级✔**（父仓 `check-adk2-workflow-tools` **37/37 绿** EXIT=0 ＋ `--self-test` **63/63 绿** EXIT=0；`check-ledger-codepoints` EXIT=0；`check-neuron-accel-chain` **29/29** EXIT=0；⚠️ `check-state-surface` **EXIT=1（存量红 11 条 R10 悬空指针（指向 U+3506 那个编号）**，与本刀文件无关））｜**格式级✔**（端脑 lobes **118 ⇒ 118 块，我新增=0**；synapse protocol.rs **1 ⇒ 1 块，我新增=0**）｜**反向验证级✔**（**真文件上三处注入**：❶注入「自抄那份定义」（调用点不动）⇒ ⇒ 闸**恰好红 1 条**（B13 ⓫）②调用点改成「不走唯一读法」⇒ ⇒ 闸**恰好红 1 条**（B10 ❷）③把旧读法整体装回 ⇒ ⇒ 闸红 2 条 ＋ **端脑行为级判据红**（`assertion failed: 上限那一格在「裸 JSON」那一档必须真进推理请求体`）⇒ ⇒ 这就是「**改之前红**」那一格 ⇒ ⇒ 复原后 sha256 逐字节一致（`37B47B3D…`）＋ 闸终态复绿）｜**闸纪律级✔**（全闸扫描 **96 道**（RED **22** 道，**存量**）⇒ ⇒ 本刀那道闸 **不在红点里**）｜⚠️ **真机级欠**（没有真设备；且**裸 JSON 那一档在真实对等端是否可达，未证** ⇒ ⇒ 只证了「两份实现接受的形状不同」，**不许说**「这是活 bug」）｜⚠️ **流水线级欠**（本轮未推远端 ⇒ ⇒ CI 没跑过） | status=active | supersedes=none
+
+
+
+① **✅ 这一刀落了什么（判定收成一份 ＋ 形状覆盖搬回主人 ＋ 盲区补上）** —— ❶ **端脑那份自抄删掉了** —— 调用点改成**完全限定路径** `synapse::a2a::protocol::extract_max_tokens(&message)` ⇒ ⇒ 「用的是唯一读法」这件事**在源码里看得见** ⇒ ⇒ 闸钉得住它（原来只钉一个子串 ⇒ ⇒ 自抄一份同名函数照样命中 ⇒ ⇒ **闸反过来钉死了那份复制**）。
+
+　❷ **形状覆盖搬回定义那一步** —— synapse `src/a2a/protocol.rs` **新** `#[cfg(test)] mod tests`（**5 条**）⇒ ⇒ 端脑那份自抄的 3 条断言**跟着没了**（它们钉的是**本地那份**）⇒ ⇒ 「还认哪几档」必须钉在**主人**那边 ⇒ ⇒ 否则删副本时**没人钉形状**。
+
+　❸ **行为级判据搬进端脑** —— 端脑这边不再有「函数面」的判据（函数没了）⇒ ⇒ 判据落在**推理请求体**那一格：前缀打包 ＋ **裸 JSON** 两档各跑一次 `recording_brain()`＋`TemporalLobe::handle` ⇒ ⇒ 断言 `max_tokens == Some(32)` ⇒ ⇒ 「这一格还在不在」只能看**行为**。
+
+　❹ **闸的两处都长牙了** —— B10 ❷ 词元**收紧到**完全限定路径（钉「用的是唯一读法」）｜B13 ⓫ 零引用扫面**纳入端脑那棵树**（原来只有 temporal／parietal／occipital 三棵 ⇒ ⇒ 端脑恰恰是自抄过的那一棵 ⇒ ⇒ **盲区**）｜词元钉到**定义那一步** `fn extract_max_tokens(`（不匹配调用点）＋ **剥注释**再扫（墓碑不算自抄）｜`readSources()` 断言 `telTree` 非空（防空树恒绿）。
+
+　❺ **判据条数没涨，但自检涨了两条** —— 判据 **37 ⇒ 37**（只收紧与扩面）＋ 自检 **61 ⇒ 63**（M-B10d「端脑不走唯一读法」／M-B13m「端脑又自抄一份」）⇒ ⇒ 每条新牙都配**恰好红 1 条**的变异。
+
+
+
+② **⚠️ 四处真撞（这一刀自己踩出来的）** —— ❶ **尺子量错了层** —— B10 ❷ 只钉 `extract_max_tokens(&message)` 这个**子串** ⇒ ⇒ 端脑自抄一份同名函数**照样命中** ⇒ ⇒ 这道闸**反过来钉死了那份复制**；B13 ⓫ 的零引用扫面**只量三棵树** ⇒ ⇒ 端脑那棵树是**盲区** ⇒ ⇒ 通形:**判据的词元要钉「用的是哪一份」，不是钉「有没有这个名字」**。
+
+　❷ **判据跟着实现搬家** —— 端脑那份自抄的 3 条断言**钉的是本地那份** ⇒ ⇒ 删掉函数 ⇒ ⇒ 断言**一起没了** ⇒ ⇒ 「还认哪几档」没人钉了 ⇒ ⇒ 治法＝**形状清单搬到主人那边**，端脑这边只留**行为级**判据。
+
+　❸ **行号坐标在「前面」被改动后会整体漂** —— 反向验证时我先注入 1356 那段（13 ⇒ 21 行）**再**注入 229 那段（6 ⇒ 1 行）⇒ ⇒ 后者让**后面所有行上移 5 行** ⇒ ⇒ 复原时按**注入前**的行号切 ⇒ ⇒ **切错了区间** ⇒ ⇒ 尾部留下 5 行、另 5 行被吃掉 ⇒ ⇒ **sha256 核对抓住的**（行数对、字节不同）⇒ ⇒ 通形:**注入与复原都要倒序，坐标每次重取，且必须按 sha256 核对**。
+
+　❹ **落笔器的锚点量的是「旧区域」那一侧** —— 我第一次把锚点给成了**新内容**（`pub(crate) fn extract_max_tokens`）⇒ ⇒ 脚本直接拒改（文件没动）⇒ ⇒ 拦住了这次错切 ⇒ ⇒ 通形:**尺子要先说清它量的是哪一侧**。
+
+　❺ **在读数里逐字引用闸的输出 ⇒ ⇒ 那个「承…条」的形状被当成真指针** —— 我把状态面闸的读数逐字抄进信封（「存量红 11 条 R10 悬空指针「承 U+3506 条」」）⇒ ⇒ 落笔后一跑：R10 **11 ⇒ 12** ⇒ ⇒ **我这条自己**多造了 1 条红 ⇒ ⇒ 治法＝**引述里不要留「承 U+XXXX 条」那个形状**（改成「指向 U+3506 那个编号」）⇒ ⇒ 通形:**闸的红是分类的结果，不是文字的罪** ⇒ ⇒ **引述豁免只认引号，不认「」**。
+
+
+
+③ **⚠️ 读数与权威等级** —— 见信封 ⇒ ⇒ ⚠️ 真机级欠 ⇒ ⇒ **不许说「上限这一格在真实对等端上生效了」** —— 该说「**编译级＋判据级＋闸级＋格式级＋反向验证级通了（进程内，真文件上三处注入）；真机链路没走过，且裸 JSON 那一档的真实可达性没证**」。
+
+
+
+④ **⚠️ 仍然欠着的** —— ❶ **P0 真机级**（真设备：真对等端送来「裸 JSON 那一档」的元数据 ⇒ ⇒ 上限**真的**进请求体）。
+
+　❷ **P1 本刀未推远端** ⇒ ⇒ CI 没跑过（父仓闸那两步 ＋ 端脑／synapse 的 CI 作业）。
+
+　❸ **P2「打包元数据解码器」仍有两份** —— synapse `decode_packed_metadata`（认裸 JSON）vs 端脑 `decode_metadata_from_name`（只认两个前缀）⇒ ⇒ 本刀**只**统一了「上限那一格」的读法；其余读者（`extract_system_prompt`／`extract_client_tools`／`extract_continuation`／`dispatch_to_skill` 等 6 处）**仍**用端脑本地那一份 ⇒ ⇒ 统一它会改 `extract_continuation` 的**续轮语义** ⇒ ⇒ **另刀**。
+
+　❹ **P2 桌面端那一格没碰** —— 本刀只在端脑这一侧收口 ⇒ ⇒ 桌面端若有同款自抄，闸管不到（`telTree` 那一档只量端脑）。
+
+　❺ **P2 裸 JSON 那一档的真实可达性没证** —— 本刀证的是「两份实现**接受的形状不同**」⇒ ⇒ **不许**把它说成「线上正在漏上限」⇒ ⇒ 要证得有一个真对等端塞过那一档。
+
+　❻ **P2 存量红仍红** —— 父仓 `check-state-surface` 11 条 R10 悬空指针（存量）＋ 全闸 22 道 RED（存量）⇒ ⇒ **全是存量**，红点不在本刀文件上 ⇒ ⇒ 本刀**没清**它们。
+
+
+
+⑤ **⚠️ 圈码：本条占 U+3966（㥦）** —— 官方口径（父仓 ⟪scripts/check-ledger-codepoint-take.mjs --next⟫，**落笔前**那一遍才作数，2026-12-02T17:32:46Z @ ⟪580b3feb⟫）⇒ ⇒ **工作树面**父仓水位 **U+3964**（并发会话的「这一面到底有没有族」那条已占）⇒ ⇒ 官方首候选 **U+3965**（**奇位** ⇒ ⇒ 端脑族）⇒ ⇒ 族规**留一格缓冲取偶位** ⇒ ⇒ **U+3966**（**偶位**＝父仓族）⇒ ⇒ 落笔前全树双查（官方 ⟪--verify⟫：字形 ＋ 码位串**双零**才算真空闲，禁正则、字面 `split()` 计数；扫面＝家族全树 **173 本** AGENTS.md ＋ 本仓三面）⇒ ⇒ **U+3966：字形 0 ／ 码位串 0 ⇒ CLEAN**（无预留、无占用）⇒ ⇒ 负控 **U+3960 字形 8 ／ 码位串 28** 有命中 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜　⚠️ **附带一条：并发会话把父仓水位又推了一格** —— 取号那一遍（17:32:46Z）工作树面已经是 **U+3964**（上一刀取号时是 U+3962）⇒ ⇒ 本条按族规取**偶位** U+3966 ⇒ ⇒ 与并发那条（U+3964）**不撞**｜　⚠️ **落笔后复扫**（2026-12-02T17:34Z）：U+3966 字形 **4** ／ 码位串 **8** ⇒ ⇒ 命中的是**本条自己**（AGENTS.md 工作树面 字形 2／串 4）⇒ ⇒ 负控 U+3960 同步 **8／30**（＋2 是本条⑤栏提到它）⇒ ⇒ 扫描器**看得见**本条 ⇒ ⇒ 不是恒零的假读数 ✔
+
+**Updated**: 2026-12-03 (㥤 **「这一面到底有没有族，得先问路由归谁」—— 而这一刀真正的收获:**上一刀把**族层统一**了（`FailureKind` 一族、界面文案一套）⇒ ⇒ 看起来「剩下的面各按族分因一下」就完事 ⇒ ⇒ 可**会话面**与**人格面**根本不是同一种情况：会话列表走端脑方言 ⇒ ⇒ **有数字码** ⇒ ⇒ 真能按族分因；人格面 `/api/soul/*` **压根不在端脑**（它在**前额叶仓**）⇒ ⇒ 移动端这一跳**必然 404** ⇒ ⇒ 端脑 404 **保留 axum 默认语义**（`api/mod.rs` 明写）⇒ ⇒ **失败体里没有族码** ⇒ ⇒ 这一面**归不了族**；更要紧的是**这一刀自己踩了五个坑**：❶ **「这一跳在哪个面」要对着真实文件问**（凭印象以为人格面也是端脑方言 ⇒ ⇒ 台账会说假话）❷ **「失败」与「没有」是同款病**（失败被吞成 `null`／`[]` ⇒ ⇒ 编辑框空白 ⇒ ⇒ 用户以为人格被清空了）❸ **判据锚点要照抄真实文件逐字**（多写一个 `final` ⇒ ⇒ 闸当场红 1 条）❹ **同一族里可以并存两个码空间**（会话列表面 int? 数字码／会话模式 String? 字符串码 ⇒ ⇒ 但界面文案只有一套）❺ **arb 是 LF 不是 CRLF**（照着上一刀的记抄行尾 ⇒ ⇒ 插入脚本会把整份 arb 的行尾改掉 ⇒ ⇒ diff 炸成 14 行）**」** —— 用户逐字（「继续」）＋ 承 父仓 U+3962 条（上一刀：移动端任务面按族分因），本条记**落了什么**、**五处真撞**、**读数**，以及**仍然欠着的**.)
+
+
+
+> 信封：epoch=2026-12-03 | authority=measured | scope=project | source=用户逐字（「继续」）＋ 承 父仓 U+3962 条（上一刀：移动端任务面按族分因） | 改动=移动端（**改** lib/screens/conversation_screen.dart〔**主刀**：**改** `ConversationsState` ⇒ ⇒ 加**并列字段** `final int? errorCode;`（端脑**数字码**；不替换 `error`）＋ `copyWith` 改**哨兵**（`Object? error = _omit` ／ `Object? errorCode = _omit` ＋ `identical`）⇒ ⇒ 「一次没提 errorCode 的更新把码清成 null」那个老坑不复发；**新** `conversationErrorCodeOf(e)`（**码只从错误对象上取**：`e is TelencephalonException ? e.code : null`）＋ `loadConversations()` 开头清码（`error: null, errorCode: null`）＋ **catch 里交码**（`errorCode: conversationErrorCodeOf(e),`）＋ 错误横幅**按族**渲染（**族文案一行 ＋ 原文一行**；**无族 ⇒ ⇒ 老句子一字不改**）〕｜**改** lib/providers/conversation_mode_provider.dart〔**改** `ConversationState` ⇒ ⇒ 加**并列字段** `final String? errorCode;`（海马体面**字符串**族码 ⇒ ⇒ 与会话列表面的 `int?` 是**两个码空间**，但**归到的族是同一族**）＋ `copyWith` 改**哨兵**（`errorMessage` ／ `errorCode`）＋ `_createSession()` 的 catch 改 **`rethrow`**（原因不再**只 debugPrint** ⇒ ⇒ 原因被吞那一格治好）＋ `connect()` 的 catch 里 `state = state.copyWith(errorMessage: _sessionFailureMessage(e), errorCode: _sessionErrorCodeOf(e))` ＋ **新** `_sessionErrorCodeOf(e)`（`e is PrefrontalApiException ? e.code : null` ⇒ ⇒ 码**只从错误对象上取**）〕｜**改** lib/services/prefrontal_client.dart〔`getSoulHistory` **不再** `catch → return []`（失败**往上抛** ⇒ ⇒ 界面不再画成「暂无历史」）＋ `getSoul` ／ `getSoulVersion` **不再** `catch → return null`（但「**服务端说没有**」（`success != true` ／ `data == null`）**仍然**返回 null ⇒ ⇒ 「**没有 ⇒ null**」契约**一个字不改**，只是「失败」不再冒充「没有」）〕｜**改** lib/screens/soul_screen.dart〔**新** `String? _loadError;` ＋ `_loadSoul()` 改 try/catch ⇒ ⇒ **留住读失败的原因** ＋ 编辑区上方加一行红字 `soulLoadFailed` ⇒ ⇒ **失败说真话**〕｜**改** lib/widgets/chat/long_conversation_bar.dart〔读 `s.errorCode` ⇒ ⇒ `failureKindLabel(l10n, hippocampusFailureKind(convErrorCode))` ＋ 渲染改成「**无族 ⇒ ⇒ 老句子一字不改**；**有族** ⇒ ⇒ Column（族文案一行 ＋ 原文一行）」〕｜**改** lib/l10n/app_zh.arb ＋ app_en.arb〔**新 1 键** `soulLoadFailed`（zh「无法加载人格: {error}」／en「Failed to load the soul: {error}」）〕｜**重生成** lib/generated/l10n/app_localizations*.dart（`flutter gen-l10n`）｜**新** test/widget/conversation_failure_kind_test.dart（**3 条**：数字码⇒族／换一个码换一句话／没有码不编一族）｜**新** test/widget/soul_failure_truth_test.dart（**1 条**：人格历史读失败 ⇒ ⇒ 界面**说真话**，不许画成「暂无历史」）｜**新** test/unit/conversation_session_failure_test.dart（**1 条**：会话创建失败 ⇒ ⇒ 原因与码都进 state）｜父仓（**改** scripts/check-speaker-facts.mjs〔**新 S20**「移动端会话面按族分因 ＋ 失败不许被吞」（10 条子判据）⇒ ⇒ 判据 **19 ⇒ 20**；自检 **58 ⇒ 64**（6 条变异）＋ **新** 读面 6 个（`mobConversationScreen` ／ `mobConversationModeProvider` ／ `mobSoulScreen` ／ `mobConvFailureTest` ／ `mobSoulFailureTest` ／ `mobSessionFailureTest`）〕）｜零改动：**族表**（两端）⇒ ⇒ 跨端闸**不用改**／海马体／端脑服务端／前额叶／桌面端／两本账本闸 | 读数=**编译级✔**（移动端 `flutter analyze --no-fatal-infos`：**105 issues**（与上一刀基线**持平**）＋ **我改的文件 0 error**）｜**判据级✔**（移动端 `flutter test`（本刀 8 份测试：**47 条全绿 / EXIT=0**）—— conversation_failure_kind_test 3 ＋ soul_failure_truth_test 1 ＋ conversation_session_failure_test 1 ＋ task_failure_kind_test 3 ＋ memory_failure_kind_test 3 ＋ hippocampus_error_code_test 9 ＋ conversation_screen_test 20 ＋ soul_screen_test 7）｜**闸级✔**（父仓 `check-speaker-facts` **20/20 绿** ＋ `--self-test` **64/64 绿**；跨端闸 `check-error-code-parity` **6/6 绿** ＋ `--self-test` **13/13 绿**；l10n 闸 `check-l10n-generated-sync` **5/5 绿**；CI 同款 ⟪run-gate-once.mjs --strict⟫ 三道**全 EXIT=0**）｜**反向验证级✔**（**真文件上**七处注入：① 会话列表面不再留住机器码 ② 失败点不再把码交出去 ③ 不再按族分因 ④ 人格历史又把失败吞成空列表 ⑤ 人格面不再留住读失败的原因 ⑥ 会话创建只 debugPrint ⑦ 会话创建不再把码交出去 ⇒ ⇒ **各恰好红 1 条**（**七处全点名 S20**）⇒ ⇒ 复原后**四个文件哈希逐字节一致** ＋ 终态闸复绿）｜**全量级⚠**（移动端全量 `flutter test` **1536 过／3 红／15 跳过**〔3 条红＝`flow_resume_test`／`generate_image_tool_test`／`generate_video_tool_test` —— **与上一刀完全相同的存量红**（工具参数表过期），与本刀无关〕）｜**闸纪律级✔**（闸的治理闸实测 **96 道闸 ｜ 已接进 CI 96 ｜ 本轮量了 96 道**；违规 **14 条**（与上一刀**持平**）⇒ ⇒ 红点**不在**我这两道闸上（`check-speaker-facts`／`check-error-code-parity` **一条都没被点名**）⇒ ⇒ 新判据的 **D1–D5 五条齐全**）｜**账本级✔**（码位闸三面**零违规**（工作树面 913 条／索引面 912 条／提交树面 912 条）＋ 可读性闸三面**零违规** 6/6）｜⚠️ **真机级欠**（真设备：手机上的会话列表面读面失败 ⇒ ⇒ 界面**按族**说人话；人格面读失败 ⇒ ⇒ 界面说真话）｜⚠️ **流水线级欠**（三仓本轮未推远端 ⇒ ⇒ CI 没跑过） | status=active | supersedes=none
+
+
+
+① **✅ 这一刀落了什么（会话面按族分因 ＋ 三处「失败被吞」治好）** —— ❶ **会话列表面按族分因** —— `ConversationsState.errorCode`（**并列字段**，端脑数字码）＋ **哨兵 copyWith** ＋ **失败点交码**（`conversationErrorCodeOf(e)`）＋ 错误横幅**按族**渲染（族文案一行 ＋ 原文一行；**无族 ⇒ ⇒ 老句子一字不改**）⇒ ⇒ 「没配」「没有」「不成立」「重了」「坏了」在会话列表上分得开。
+
+　❷ **同一个族里并存两个码空间** —— 会话列表面吃**端脑数字码**（`int?`）、会话模式吃**海马体字符串族码**（`String?`）⇒ ⇒ 两套码**各有一张表** ⇒ ⇒ 但**归到的族是同一族** ⇒ ⇒ 界面文案**只有一套**（通用层 `failureKindLabel`）⇒ ⇒ 通形:**码空间按面走，族按界面走**。
+
+　❸ **三处「失败被吞」治了，契约一个字没破** —— ❶ 人格历史（吞成 `[]`）⇒ ⇒ 改**往上抛**；❷ 当前人格（吞成 `null`）⇒ ⇒ 改**往上抛**，但「**服务端说没有**」**仍然**返回 null ⇒ ⇒ 「**没有 ⇒ null**」不变，只是「失败」不再冒充「没有」；❸ 会话创建（**只 debugPrint**）⇒ ⇒ 改 **`rethrow`** ＋ 原因与码**都进 state**。
+
+　❹ **人格面只做「失败说真话」** —— 端脑没有 `/api/soul/*` ⇒ ⇒ 404 ⇒ ⇒ **无族码可归** ⇒ ⇒ 本刀**不**在人格面编族 ⇒ ⇒ 编辑区上方那一行红字 `无法加载人格: <原因>` 就是这一面的全部交付。
+
+　❺ **闸的判据跟着长牙** —— S20（10 条子判据）⇒ ⇒ 判据 **19 ⇒ 20**；自检 **58 ⇒ 64**（6 条新变异）⇒ ⇒ 每一处「不许失败被吞」都有对应变异 ⇒ ⇒ 改回去**测得出来**。
+
+　❻ **族表一个字没改** ⇒ ⇒ 跨端闸 `check-error-code-parity` **不用改**（仍 6/6、13/13）⇒ ⇒ 本刀**没碰**任何族映射 ⇒ ⇒ 跨端一致性**不受影响**。
+
+
+
+② **⚠️ 五处真撞（这一刀自己踩出来的）** —— ❶ **「这一跳在哪个面」要对着真实文件问** —— 我以为人格面也是端脑方言 ⇒ ⇒ 实测 `/api/soul/*` **只存在于 `C:\Projects\iBLOC\prefrontal` 仓**，端脑里**没有任何 soul 路由** ⇒ ⇒ 移动端 `prefrontalClientProvider` 打的是 `memoryBaseUrl`（端脑）⇒ ⇒ 这一跳**必然 404** ⇒ ⇒ 而端脑 404 **保留 axum 默认语义**（`api/mod.rs` 明写「压根没匹配到 ⇒ ⇒ 回到 axum 默认的 404 ⇒ ⇒ 404 语义保住」）⇒ ⇒ **失败体里没有族码** ⇒ ⇒ 这一面**归不了族** ⇒ ⇒ 通形:**「这一面有没有族」先问路由归谁，再问码长什么样** ⇒ ⇒ 凭印象答 ⇒ ⇒ 台账会说假话。
+
+　❷ **「失败」与「没有」是同款病** —— 人格面把失败吞成 `null` ／ `[]` ⇒ ⇒ 编辑框**空白** ⇒ ⇒ 用户以为**人格被清空了** ⇒ ⇒ **失败长得像成功**；治法**不是**把 `null` 换成 `null` ⇒ ⇒ 而是**失败往上抛** ＋ 界面**留住原因**，而「服务端说没有」**仍然**返回 null ⇒ ⇒ 通形:**契约要分清两件事**（**没有 ⇒ null** 是契约；**失败 ⇒ 抛** 是纪律）。
+
+　❸ **判据锚点要照抄真实文件逐字** —— S20 的锚点初版写成 `final String? _loadError;` ⇒ ⇒ 而真实代码是 `String? _loadError;`（**没有 `final`**）⇒ ⇒ 闸**当场红 1 条** ⇒ ⇒ 改锚点后绿 ⇒ ⇒ 通形:**锚点要照抄，别凭印象加修饰词** ⇒ ⇒ 同一个闸我这两天踩了两次锚点的坑（一次搬文件、一次多写词）。
+
+　❹ **附带一条：arb 的行尾与记忆里的不一样** —— 上一刀记的是 CRLF ⇒ ⇒ 本刀实测两份 arb **是 LF** ⇒ ⇒ 插入脚本按原样保留（`crlf=false`）⇒ ⇒ 若照抄上一刀的行尾 ⇒ ⇒ 整份 arb 的行尾被改 ⇒ ⇒ diff 炸成**十几行**（看不出到底改了什么）⇒ ⇒ 通形:**行尾要当轮实测，不抄上一轮的记**。
+
+　❺ **附带一条：官方候选表不拦「只说过话」的号** —— 本刀取号时官方首候选 **U+3963 已被占用**（**码位串命中 38 处**、字形 0）⇒ ⇒ 与上一刀那条**同款** ⇒ ⇒ `--verify` **逐枚双查**才拦得住 ⇒ ⇒ 「取号与校验一条命令」这条纪律**又被兑现了一次**。
+
+
+
+③ **⚠️ 读数与权威等级** —— 见信封 ⇒ ⇒ ⚠️ 真机级欠 ⇒ ⇒ **不许说「手机上会话面能按族说人话了」** —— 该说「**编译级＋判据级＋闸级＋反向验证级＋全量级（存量红）+闸纪律级＋账本级通了（进程内，真文件上七处注入）；真机链路没走过**」。
+
+
+
+④ **⚠️ 仍然欠着的** —— ❶ **P0 真机级**（真设备：手机上的会话列表面读面失败 ⇒ ⇒ 界面**按族**说人话；人格面读失败 ⇒ ⇒ 界面**说真话**而不是画成「暂无历史」）。
+
+　❷ **P1 本刀未推远端** ⇒ ⇒ CI 没跑过（父仓闸那两步 ＋ 移动端 CI 作业）。
+
+　❸ **P2 人格面这一跳的路由归属**（`/api/soul/*` **不在端脑** ⇒ ⇒ 移动端人格面这一跳**必然 404**）—— 这是**路由归属**那一刀（端脑挂载 ／ 客户端改指），**不是**分因那一刀 ⇒ ⇒ 本刀**不能**替它说「人格面也按族分因了」。
+
+　❹ **P2 会话创建失败路径今天走不到** —— `ConversationModeNotifier.connect()` 在移动端**没有任何调用点**（grep `.connect()` 只命中 `audio_ws_service.dart` ／ `log_service.dart`）⇒ ⇒ 这一格只能给**单元级**读数 ⇒ ⇒ **无真机级**。
+
+　❺ **P2 桌面端 `TaskBoardPage.tsx` 的任务面按族说人话仍欠着** —— 本刀**没碰桌面端**（族表一个字没改）⇒ ⇒ 另刀。
+
+　❻ **P2 移动端 `PrefrontalApiException` 只有一个字符串 `code`** ⇒ ⇒ 端脑数字码在那枚异常上**取不到** ⇒ ⇒ 若哪一面要吃端脑数字码 ⇒ ⇒ 需另加一个数字码字段 ⇒ ⇒ 另刀。
+
+　❼ **P2 存量红仍红** —— 移动端全量 3 条红（工具参数表过期）＋ 闸纪律闸的 14 条存量违规 ⇒ ⇒ **全是存量**，红点不在本刀文件上 ⇒ ⇒ 本刀**没清**它们。
+
+
+
+⑤ **⚠️ 圈码：本条占 U+3964（㥤）** —— 官方口径（父仓 ⟪scripts/check-ledger-codepoint-take.mjs --next⟫，**落笔前**那一遍才作数，2026-12-02T17:15:08Z @ ⟪580b3feb⟫）⇒ ⇒ **工作树面**父仓水位 **U+3962** ⇒ ⇒ 官方首候选 **U+3963**（**奇位** ⇒ ⇒ 端脑族）⇒ ⇒ 族规**留一格缓冲取偶位** ⇒ ⇒ **U+3964**（**偶位**＝父仓族）⇒ ⇒ 落笔前全树双查（字形由 `String.fromCodePoint()` 生成 ＋ 码位串**字面 `split()` 计数、禁正则**；扫描面＝家族根 `C:\Projects\iBLOC` Depth 7 ＋ 本仓三面，共 **173 本 AGENTS.md** ＋ 三面）⇒ ⇒ **U+3964：字形 0 ／ 码位串 0 ⇒ CLEAN**（无预留、无占用）⇒ ⇒ 负控 **U+3960 字形 8／码位串 26**、**U+3962 字形 4／串 8**、**U+3963 字形 0／串 38** 有命中 ⇒ ⇒ 扫描器**不是恒零的假读数**。｜　⚠️ **附带一条：官方候选表这一遍又拦下一个「只说过话」的号** —— **U+3963** 字形 0 ／ 码位串 **38** ⇒ ⇒ 它在 38 处被**提过**（本仓与移动端台账三面都有）⇒ ⇒ 官方 `--next` 的候选表**不拦**它 ⇒ ⇒ 是 `--verify` 的**逐枚双查**拦下来的 ⇒ ⇒ 与上一刀那条**同款** ⇒ ⇒ 「取号与校验一条命令」这条纪律**又一次兑现**。
+
+**Updated**: 2026-12-02 (㥢 **「码空间可以多，族不该多」—— 而这一刀真正的收获:**上一刀把移动端**记忆面**按族分因了，可**任务面**走的根本不是同一条路 ⇒ ⇒ 任务看板打的是**端脑方言**（`/api/telencephalon/tasks`）⇒ ⇒ 它的失败体是端脑自己的 `{"error":{"code":4040,…}}`（**数字码**）⇒ ⇒ 与海马体面那一族（**字符串族码**）是**两个码空间** ⇒ ⇒ 而「没有码 ⇒ ⇒ 没有族」那道守卫原来写在**界面层** ⇒ ⇒ 每个面各写一遍 ⇒ ⇒ **三份实现** ⇒ ⇒ 漂了没人知道；更要紧的是**这一刀自己踩了三个坑**：❶ **改名/搬动 ⇒ ⇒ 判据锚点连锁**（族标签搬到通用层 ⇒ ⇒ 锚点换了文件 ＋ 分隔符从逗号变分号 ＋ 函数变一行委托 ⇒ ⇒ 闸当场红 2 条）❷ **「数字码那一族」住在 service 层不在通用层**（S19 一开始查错了文件 ⇒ ⇒ 闸红）❸ **断言里带撇号**（`isn't` vs `is not` ⇒ ⇒ widget 判据红一条）**」** —— 用户逐字（「继续做移动端其余海马体面按族分因，优先任务、人格、会话，并完成分级验证与台账落账」）＋ 承 父仓 U+3960 条（上一刀：移动端记忆中心按族分因），本条记**落了什么**、**五处真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-02 | authority=measured | scope=project | source=用户逐字（「继续做移动端其余海马体面按族分因，优先任务、人格、会话，并完成分级验证与台账落账」）＋ 承 父仓 U+3960 条 | 改动=移动端（**新** lib/utils/failure_kind.dart〔**新** `enum FailureKind`（6 族：notConfigured｜notFound｜invalidInput｜conflict｜serverError｜unknown）＋ **新** `failureKindLabel(l10n, kind?)`（族⇒界面那一格；**没有族 ⇒ ⇒ 返回 null** ⇒ ⇒ 调用方保留老句子）〕｜**改** lib/services/hippocampus/hippocampus_error_code.dart〔`HippocampusFailureKind` **删** ⇒ ⇒ 改用**通用** `FailureKind`；**守卫下沉**：「没有码 ⇒ ⇒ 没有族」从**界面层**搬到这里 ⇒ ⇒ 守卫**只有一处**；返回类型 ⇒ `FailureKind?`〕｜**改** lib/services/telencephalon/telencephalon_client.dart〔**新** `telencephalonFailureKind(int? code)`（4040⇒notFound／4000⇒invalidInput／4090⇒conflict／5030⇒notConfigured／5000⇒serverError／其余⇒unknown）＋ **守卫下沉**（同上）〕｜**改** lib/screens/task_board_screen.dart〔**改** `TasksState`：加**并列字段** `errorCode`（int?，不替换 `error`）＋ `copyWith` 里 `clearError` 同步清码；**新** `taskErrorCodeOf(e)`（**码只从错误对象上取**）＋ **6 处 catch** 都把码交出去；错误横幅**按族**渲染（族文案一行 ＋ 原文一行）〕｜**改** lib/screens/memory_screen.dart〔面内那份归类**删掉** ⇒ ⇒ 改调通用层（`failureKindLabel(l10n, hippocampusFailureKind(code))`）⇒ ⇒ **一份实现**〕｜**改** lib/widgets/brain/memory_rows_panel.dart（键名迁移）｜**改** lib/l10n/app_zh.arb ＋ app_en.arb〔**改名 7 键**：`memoryFailure*`(6) ＋ `memoryUnavailableReason` ⇒ ⇒ **`failureKind*`(6) ＋ `failureKindReason`〕＋ **措辞泛化**（「这台大脑的存储面没起」⇒ ⇒「这台大脑没配好这一面」／"This brain isn't set up for this face"）⇒ ⇒ **跨面共用一套措辞**〕｜**重生成** lib/generated/l10n/app_localizations*.dart（**flutter gen-l10n**）｜**新** test/widget/task_failure_kind_test.dart（**3 条**：数字码⇒族／换一个码换一句话／没有码不编一族）｜**改** test/unit/hippocampus_error_code_test.dart（enum 改名 ＋ 语义改：null ⇒ ⇒ **null** 而不是 unknown）｜**改** test/widget/memory_failure_kind_test.dart（措辞泛化 ⇒ ⇒ 断言跟着改）｜桌面端（**新** src/lib/failureKind.ts〔**新** `FailureKind` type（跨面共用）〕｜**改** src/lib/hippocampusErrorCode.ts〔`HippocampusFailureKind` **删** ⇒ ⇒ 改用通用 `FailureKind` ＋ **守卫下沉**〕｜**改** src/lib/telencephalonClient.ts〔**新** `telencephalonFailureKind(code?)`（与移动端**逐字同款**）＋ **守卫下沉**〕｜**改** src/pages/MemoryPage.tsx（读**族**而不是码 ⇒ ⇒ 「没有码 ⇒ ⇒ 没有族」在界面层不再重复实现）｜父仓（**改** scripts/check-speaker-facts.mjs〔**新 S19**「移动端任务面按族分因」⇒ ⇒ 判据 **18 ⇒ 19**；自检 **53 ⇒ 58**（5 条变异）＋ **改** S17／S18 的锚点（改名／搬动带来的连锁）〕｜**改** scripts/check-error-code-parity.mjs〔**扩成管两张表**：海马体族码表 ＋ 端脑数字码表 ⇒ ⇒ 判据 **3 ⇒ 6**；自检 **8 ⇒ 13**；**抽取只认映射函数那一段**（括号计数）⇒ ⇒ 不再把业务 `switch` 抽进来〕〕）｜零改动：海马体／端脑服务端／任务面业务逻辑／两本账本闸 | 读数=**编译级✔**（移动端 `flutter analyze --no-fatal-infos`：**105 issues**（与上一刀基线**持平**）＋ **我改的文件 0 error**；桌面端 `tsc --noEmit -p tsconfig.json` **EXIT=0**）｜**判据级✔**（移动端 `flutter test`（task_failure_kind_test 3 条 ＋ memory_failure_kind_test 3 条 ＋ hippocampus_error_code_test 9 条）**15 条全绿 / EXIT=0**）｜**闸级✔**（父仓 `check-speaker-facts` **19/19 绿** ＋ `--self-test` **58/58 绿**；跨端闸 `check-error-code-parity` **6/6 绿** ＋ `--self-test` **13/13 绿**；CI 同款 ⟪run-gate-once.mjs --strict⟫ **EXIT=0**；l10n 闸 `check-l10n-generated-sync` **5/5 绿**）｜**反向验证级✔**（**真文件上**五处注入：① 任务面不再留住机器码 ② 任务面不再按族分因 ③ 摘掉「没有码 ⇒ ⇒ 没有族」那道守卫 ④ 改**移动端**数字码一族的归属 ⑤ 改**桌面端**数字码一族的归属 ⇒ ⇒ **各恰好红 1 条**（①–② 点名 S19／③ 点名 S18／④–⑤ 点名 R6）⇒ ⇒ 复原后**四道闸终态复绿**）｜**全量级⚠**（移动端全量 `flutter test` **1531 过／3 红／15 跳过**〔3 条红＝`flow_resume_test`／`generate_image_tool_test`／`generate_video_tool_test` —— **与上一刀完全相同的存量红**（工具参数表过期），与本刀无关〕）｜**闸纪律级✔**（闸的治理闸实测 **96 道闸 ｜ 已接进 CI 96 ｜ 本轮量了 96 道**；违规 **14 条**（与上一刀**持平**）⇒ ⇒ 红点**不在**我这两道闸上（`check-speaker-facts`／`check-error-code-parity` **一条都没被点名**）⇒ ⇒ 新闸的 **D1–D5 五条齐全**）｜⚠️ **真机级欠**（真设备：手机上的任务看板读面失败 ⇒ ⇒ 界面**按族**说人话）｜⚠️ **流水线级欠**（本轮未推远端 ⇒ ⇒ CI 没跑过） | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（任务面按族分因 ＋ 族层统一）** —— ❶ **族从「每面一族」变成「一族」** —— **新** `FailureKind`（移动端 `lib/utils/failure_kind.dart` ＋ 桌面端 `src/lib/failureKind.ts`）⇒ ⇒ 记忆／任务／人格／会话**共用一份族** ⇒ ⇒ 界面文案**只有一套**。
+　❷ **码空间可以多，族不该多** —— 海马体面给**字符串族码**、端脑面给**数字码** ⇒ ⇒ 两套码**各有一张「码 ⇒ 族」映射表**（跨语言没法共享一份源码 ⇒ ⇒ 两端各一份 ⇒ ⇒ 跨端闸钉住）⇒ ⇒ 但**归到的族是同一族** ⇒ ⇒ 界面不需要两套话。
+　❸ **守卫下沉（只有一处）** —— 「没有码 ⇒ ⇒ 没有族」原来在**界面层**（记忆面那份标签函数）⇒ ⇒ 任务面/人格面/会话面会**再写一遍** ⇒ ⇒ **三份实现** ⇒ ⇒ 改一边、另一边还在 ⇒ ⇒ 变异打掉其中一份**测不出来** ⇒ ⇒ 现在它在**码⇒族层**（两端各两个函数）⇒ ⇒ **一处**。
+　❹ **任务面按族分因** —— `TasksState.errorCode`（并列字段）＋ **6 处 catch** 交码 ＋ 错误横幅按族渲染（族文案 ＋ 原文）⇒ ⇒ 「没配」「没有」「不成立」「重了」「坏了」在任务看板上分得开。
+　❺ **跨端闸扩成管两张表** —— 判据 **3 ⇒ 6**、自检 **8 ⇒ 13**；**抽取只认映射函数那一段**（括号计数）⇒ ⇒ 不再把业务 `switch` 抽进来（否则表会漂 ⇒ ⇒ 尺子失灵）。
+　❻ **文案键泛化** —— `memoryFailure*` ⇒ `failureKind*`，措辞也从「存储面没起」泛化成「没配好这一面」⇒ ⇒ 跨面共用一套措辞 ⇒ ⇒ 两套词表讲同一族的那件事被消除。
+
+② **⚠️ 五处真撞（这一刀自己踩出来的）** —— ❶ **改名/搬动 ⇒ ⇒ 判据锚点连锁** —— 族标签搬到通用层（⇒ ⇒ 锚点**换了文件** ＋ 分隔符从逗号变**分号**）＋ 函数变一行委托（⇒ ⇒ 锚点多了 `=>`）＋ widget 判据的措辞泛化（⇒ ⇒ 断言字符串变了）⇒ ⇒ 闸**当场红 2 条** ⇒ ⇒ 逐条对着真实文件改锚点 ⇒ ⇒ 通形:**判据锚点跟着代码搬家** ⇒ ⇒ 搬一次要改一次 ⇒ ⇒ **不许只改一半**（只改一半 ⇒ ⇒ 闸红 ⇒ ⇒ 好在它红得响）。
+　❷ **「数字码那一族」住在 service 层不在通用层** —— 我第一版把 S19 的检查写在通用层（`failure_kind.dart`）⇒ ⇒ 实际它在 `telencephalon_client.dart` ⇒ ⇒ 闸红 ⇒ ⇒ 改读面 ✔ ⇒ ⇒ 通形:**「这一层住在哪」要对着真实文件问**，不要凭印象。
+　❸ **断言里带撇号** —— 文案是 `isn't set up for this face`（直撇号）⇒ ⇒ 我断言写成了 `is not set up for this face` ⇒ ⇒ widget 判据红一条 ⇒ ⇒ 改用**不含撇号**的子串（`set up for this face`）✔ ⇒ ⇒ 通形:**断言挑「文案会变而它不变」的那一段**。
+　❹ **语义改动的连带** —— 守卫下沉 ⇒ ⇒ `hippocampusFailureKind(null)` 从 **unknown** 变成 **null** ⇒ ⇒ 第六刀那条判据（「解不出／不认识 ⇒ ⇒ unknown」）**必须拆成两条**（没有码 ⇒ 没有族／有码但不认识 ⇒ unknown）⇒ ⇒ 通形:**改语义 ⇒ ⇒ 改判据** ⇒ ⇒ 旧判据会**沉默地**变假绿。
+　❺ **附带一条纪律** —— 族枚举**改名**（`HippocampusFailureKind` ⇒ `FailureKind`）⇒ ⇒ 跨端闸的 Dart 抽取正则也得跟着改（`HippocampusFailureKind\.(w+)` ⇒ ⇒ `(?:\w+\.)?FailureKind\.(w+)`）⚠ ⇒ ⇒ 否则闸会**抽不到**⇒ ⇒ 表为空 ⇒ ⇒ 空表恒绿 ⇒ ⇒ 「尺子失灵」。
+
+③ **⚠️ 读数与权威等级** —— 见信封 ⇒ ⇒ ⚠️ 真机级欠 ⇒ ⇒ **不许说「手机上任务面能按族说人话了」** —— 该说「**编译级＋判据级＋闸级＋反向验证级通了（进程内，真文件上五处注入）；真机链路没走过**」。
+
+④ **⚠️ 仍然欠着的** —— ❶ **P0 真机级**（真设备：手机上的任务看板读面失败 ⇒ ⇒ 界面**按族**说人话而不是同一句话）。
+　❷ **P1 本刀未推远端** ⇒ ⇒ CI 没跑过（新闸那两步 ＋ 父仓闸那两步 ＋ 移动端 CI 作业）。
+　❸ **P2 人格面 ＋ 会话面还没按族分因**（本刀只做了**任务面**）—— 人格面：`soul_screen.dart` 的 `error: (e, _) => …`（FutureBuilder 的 errorBuilder）⇒ ⇒ 码在 `PrefrontalApiException` 上 ✔ ⇒ ⇒ 界面按族即可；会话面：`conversation_mode_provider.dart` 的 `_createSession()` catch **只 debugPrint**（**原因被吞**）⇒ ⇒ `connect()` 兜一句**硬编码英文** `'Failed to create session'` ⇒ ⇒ 要留住原因 ＋ 码 ＋ 界面按族 ⇒ ⇒ **下一刀**。
+　❹ **P2 桌面端的任务面板也还没按族说人话** —— 本刀只给桌面端补了**映射函数**（为了跨端表有对照面）⇒ ⇒ 桌面端 `TaskBoardPage.tsx` 的错误仍是老样子 ⇒ ⇒ 另刀。
+　❺ **P2 桌面端的族文案仍是 `memory.failure.*`**（记忆专属措辞）⇒ ⇒ 这是**有意的**（桌面端目前只有记忆中心用这一族）⇒ ⇒ 但若桌面端别的面也开始按族分因 ⇒ ⇒ 那时再泛化桌面端措辞。
+　❻ **P2 存量红仍红** —— 移动端全量 3 条红（工具参数表过期）＋ 闸纪律闸的存量违规 ⇒ ⇒ **全是存量**，红点不在本刀文件上 ⇒ ⇒ 本刀**没清**它们。
+
+⑤ **⚠️ 圈码：本条占 U+3962（㥢）** —— 官方口径（父仓 ⟪scripts/check-ledger-codepoint-take.mjs --next⟫，**落笔前**那一遍才作数，2026-12-02T13:12:53Z @ ⟪236b160a⟫）⇒ ⇒ **工作树面**父仓水位 **U+3960** ⇒ ⇒ 官方首候选 **U+3961**（**奇位** ⇒ ⇒ 端脑族）⇒ ⇒ 族规**留一格缓冲取偶位** ⇒ ⇒ **U+3962**（**偶位**＝父仓族）⇒ ⇒ 落笔前全树双查（字形由 `String.fromCodePoint()` 生成 ＋ 码位串**字面 `split()` 计数、禁正则**；扫描面＝全树 **77 本 AGENTS.md**，Depth 7）⇒ ⇒ **U+3962：字形 0 ／ 码位串 0 ⇒ CLEAN**（无预留、无占用）⇒ ⇒ 负控 **U+3960 字形 2／码位串 4**、**U+395E 字形 2／7**、**U+395C 字形 2／11** 有命中 ⇒ ⇒ 扫描器**不是恒零的假读数**。｜　⚠️ **附带一条：并发会话在本刀落笔期间又推进了父仓水位** —— 取号那一遍（13:12:53Z）工作树面已经是 **U+3960**（上一刀落笔时是 U+395E）⇒ ⇒ 并发会话在此期间**提交了 U+395E 那一条**（⟪236b160a⟫）⇒ ⇒ 官方首候选从 U+395F 推到 U+3961 ⇒ ⇒ 本条按族规取**偶位** U+3962 ⇒ ⇒ 与并发那条**不撞**。
+
 **Updated**: 2026-12-02 (㥠 **「移动端记忆中心也要按族分因」 —— 而这一刀真正的收获:**上一刀把**桌面端**的记忆中心按族分因了，可**手机那一跳**走的根本不是同一条路 ⇒ ⇒ 移动端的记忆中心打的是 `prefrontal_client` 的 `/hippocampus/api/*`（**海马体面**）⇒ ⇒ 失败体是**顶层**的 `{"code":"not_found",…}`（**字符串族码**）⇒ ⇒ 而移动端的 `PrefrontalApiException` **只有一句 message**（无 status／body／code）⇒ ⇒ 手机上「没配后端」「没有这一条」「请求不成立」「服务坏了」**仍是同一句话**；更要紧的是**这一刀自己踩了两个坑**：❶ **「同一张表两份实现」**（跨语言没法共享一份源码 ⇒ ⇒ 桌面端与移动端各有一张族表 ⇒ ⇒ 改一边、另一边还在 ⇒ ⇒ 变异打掉其中一份**测不出来** ⇒ ⇒ 尺子钝了没人知道）❷ **闸自己没跑却报绿**（入口判断写成 `file://` 而 Windows 上是 `file:///` ⇒ ⇒ `main()` 压根没被调用 ⇒ ⇒ 退出码 0 ⇒ ⇒ **恒绿的闸**）**」** —— 用户逐字（「先做真机以外的开发工作 优先做移动端」）＋ 承 父仓 U+3958 条（上一刀：桌面端记忆中心按族分因），本条记**落了什么**、**三处真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-02 | authority=measured | scope=project | source=用户逐字（「先做真机以外的开发工作 优先做移动端」）＋ 承 父仓 U+3958 条 | 改动=移动端（**新** lib/services/hippocampus/hippocampus_error_code.dart〔**新** `parseHippocampusErrorCode(String body)`：从**海马体面顶层** `code` 字段解出**字符串族码**；解不出 ⇒ ⇒ `null`（**不编码**）；**新** `enum HippocampusFailureKind`（6 族：notConfigured｜notFound｜invalidInput｜conflict｜serverError｜unknown）＋ **新** `hippocampusFailureKind(String? code)`（族归类 ⇒ ⇒ 解不出／不认识 ⇒ ⇒ `unknown`，**不撒谎**）〕｜**改** lib/services/prefrontal_client.dart〔**改** `PrefrontalApiException`：加 `status`／`body`／**`late final code`（由 body 派生）** ⇒ ⇒ message **逐字不变** ⇒ ⇒ 既有判据仍成立；**改** `_request` 的失败分支：**3 处**抛错点都带上 `status:`／`body:` ⇒ ⇒ 调用点只管交证据，不重复解析〕｜**改** lib/screens/memory_screen.dart〔**改** `MemoryState`：加**并列字段** `errorCode`（不替换 `error` ⇒ ⇒ 零破坏面）＋ `copyWith` 用**哨兵**（`Object? errorCode = _omit`）⇒ ⇒ 「没提就清成 null」那个老坑不复发；**新** `memoryErrorCodeOf(e)`（**码只从错误对象上取** ⇒ ⇒ 不从文案里猜）＋ **3 处 catch** 都把码交出去（loadMemories／search／deleteMemory）＋ **新** `memoryFailureLabel(l10n, code)`（**6 个字面量** `l10n.memoryFailure*` ⇒ ⇒ l10n 闸扫得到）＋ **新**「**没有码 ⇒ ⇒ 没有族**」那道守卫（`code == null` ⇒ ⇒ 返回 `null` ⇒ ⇒ 界面保留**老句子** ⇒ ⇒ 零破坏面）＋ `_buildUnavailableState` 按族渲染（族文案一行 ＋ 原因行一行）〕｜**改** lib/widgets/brain/memory_rows_panel.dart〔记忆行面板**共用** `memoryFailureLabel`（⇒ ⇒ 两处界面**不会漂**）＋ 有码 ⇒ ⇒ 族文案 ＋ 原因行；无码 ⇒ ⇒ **老句子一字不改**〕｜**改** lib/l10n/app_zh.arb ＋ app_en.arb〔**7 个新键**：6 族 ＋ `memoryUnavailableReason`（「原因：{reason}」）—— ⚠️ 有族码时**不许**再说「海马体未启用」（那句只对「没配」成立）⇒ ⇒ **不说假话**〕｜**重生成** lib/generated/l10n/app_localizations*.dart（**flutter gen-l10n**，只增 90 行）｜**新** test/unit/hippocampus_error_code_test.dart（**8 条**）｜**新** test/widget/memory_failure_kind_test.dart（**3 条**：按族说人话／无码时老句子一字不改／换一族换一句话）｜父仓（**改** scripts/check-speaker-facts.mjs〔**新 S18**「移动端记忆中心这一跳：失败也要按族分因」⇒ ⇒ 判据 **17 ⇒ 18**；自检 **46 ⇒ 53**（7 条变异）〕｜**新** scripts/check-error-code-parity.mjs〔**新闸**「跨端族表一致性」（R1 桌面端那张表非空／R2 移动端那张表非空／R3 两张表**逐字一致**）＋ 自检 **8 条**（含「空表不许恒绿」「读不出来 ⇒ ⇒ 判不了 ⇒ ⇒ 退出码 2」）〕｜**改** .github/workflows/ci.yml〔新闸接进 CI 两步〕）｜零改动：海马体／端脑／桌面端客户端／两本账本闸 | 读数=**编译级✔**（移动端 `flutter analyze --no-fatal-infos`：**105 issues**（与上一刀基线**持平**）＋ **我改的文件 0 条**）｜**判据级✔**（移动端 `flutter test`（hippocampus_error_code_test 8 条 ＋ memory_failure_kind_test 3 条）**11 passed / EXIT=0**）｜**闸级✔**（父仓 `check-speaker-facts` **18/18 绿** ＋ `--self-test` **53/53 绿**；新闸 `check-error-code-parity` **3/3 绿** ＋ `--self-test` **8/8 绿**；CI 同款 ⟪run-gate-once.mjs --strict⟫ **EXIT=0**；l10n 闸 `check-l10n-generated-sync` **5/5 绿** ＋ 自检 **5/5**）｜**反向验证级✔**（**真文件上**五处注入：① 移动端不再解族码 ② state 不留住码 ③ 摘掉「没有码 ⇒ 没有族」那道守卫 ④ 改**移动端**一族的归属 ⑤ 改**桌面端**一族的归属 ⇒ ⇒ **各恰好红 1 条**（①–③ 点名 S18／④–⑤ 点名 R3）⇒ ⇒ 复原后**五个文件哈希逐字节一致** ＋ 四道闸终态复绿）｜**全量级⚠**（移动端全量 `flutter test` **1527 过／3 红／15 跳过**〔3 条红＝`flow_resume_test`／`generate_image_tool_test`／`generate_video_tool_test` —— **存量**（工具参数表过期），与本刀无关〕）｜**闸纪律级✔**（闸的治理闸实测 **96 道闸 ｜ 已接进 CI 96 ｜ 本轮量了 96 道**；违规 **14 条**（与上一刀**持平**）⇒ ⇒ 红点**不在**我这两道闸上（`check-speaker-facts`／`check-error-code-parity` **一条都没被点名**）⇒ ⇒ 新闸的 **D1–D5 五条齐全**（自检 ✔／wired ✔／可数读数「3/3 条判据」✔／退出码 2 ✔）｜⚠️ **真机级欠**（真设备：手机上的记忆中心读面失败 ⇒ ⇒ 界面**按族**说人话）｜⚠️ **流水线级欠**（本轮未推远端 ⇒ ⇒ CI 没跑过） | status=active | supersedes=none

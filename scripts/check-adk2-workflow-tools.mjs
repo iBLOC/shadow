@@ -677,11 +677,17 @@ export function evaluate(sources) {
         '上限那一格**没有**进推理请求体（call_llm_with_token 的请求体里没有 max_tokens）'
           + '⇒ ⇒ 「声明了、也读到了」但上限不生效 ⇒ ⇒ 「送到」被报成了「生效」');
     }
-    // ❷ 那一格必须**真被读**（钉到调用点，不是定义）。
-    if (hits(telLobesCode, 'extract_max_tokens(&message)') === 0) {
+    // ❷ 那一格必须**真被读**，而且读的是**唯一读法**（钉到调用点，不是定义）。
+    //
+    // ⚠️ **词元收紧到「对面那一份」的完全限定路径**（2026-12-03 第十一刀）：
+    //   原来只钉 `extract_max_tokens(&message)` ⇒ ⇒ 端脑**自抄**一份同名
+    //   函数照样命中 ⇒ ⇒ 这道闸反过来**钉死了那份复制**
+    //   ⇒ ⇒ 现在钉的是「用的是唯一读法」那一步。
+    if (hits(telLobesCode, 'synapse::a2a::protocol::extract_max_tokens(&message)') === 0) {
       add('B10', 'telencephalon/src/lobes/mod.rs',
-        '上限那一格**没人读**（extract_max_tokens 没有调用点）'
-          + '⇒ ⇒ 参数声明在节点上、叶区却拿不到 ⇒ ⇒ 那一格停在「声明」');
+        '上限那一格**没人读**，或读的不是**唯一读法**'
+          + '（端脑必须调 synapse::a2a::protocol::extract_max_tokens）'
+          + '⇒ ⇒ 自抄一份 ⇒ ⇒ 两份口径迟早漂 ⇒ ⇒ 那一格停在「声明」');
     }
     // ❸ 工具链那条路**同口径**（否则「带不带工具」决定上限生不生效）。
     const toolBody = segmentBetween(
@@ -818,13 +824,25 @@ export function evaluate(sources) {
       add('B13', 'occipital/src/main.rs',
         'FaceDetector 的接线断了（process 透传／handle 读法／调用点）⇒ ⇒ 那一格进不了 VLM 请求');
     }
-    // ⓫ **不许自抄读法**：三仓整棵 src 树里不许出现 protocol 那一份（唯一读法在 synapse）。
-    const copiedRead = [temporalTree, parietalTree, occipitalTree]
-      .some((tree) => Object.values(tree).some((src) => hits(src, 'max_tokens_from_metadata') > 0));
+    // ⓫ **不许自抄读法**：四仓整棵 src 树里不许出现 protocol 那一份（唯一读法在 synapse）。
+    //
+    // ⚠️ **端脑那棵树原来漏了**（2026-12-03 第十一刀）：扫面只有
+    //   temporal／parietal／occipital ⇒ ⇒ 端脑**自抄**一份上限读法
+    //   **没人量** ⇒ ⇒ 盲区（而端脑恰恰就是自抄过的那一棵）。
+    //
+    // ⚠️ **词元钉到「定义那一步」**（不是调用点）⇒ ⇒ 限定路径的调用
+    //   （`synapse::a2a::protocol::extract_max_tokens(&message)`）
+    //   **不该**被当成自抄 ⇒ ⇒ 判据要挑「替换后不再命中」的那个。
+    //
+    // ⚠️ **剥注释**再扫 ⇒ ⇒ 墓碑里写着「唯一读法在对面」那句话**不算**自抄。
+    const copyTokens = ['max_tokens_from_metadata', 'fn extract_max_tokens('];
+    const copiedRead = [temporalTree, parietalTree, occipitalTree, telTree]
+      .some((tree) => Object.values(tree).some((src) => copyTokens
+        .some((token) => hits(stripComments(src), token) > 0)));
     if (copiedRead) {
-      add('B13', 'temporal|parietal|occipital（整棵 src 树）',
-        '叶区自抄了 protocol 的读法（max_tokens_from_metadata）⇒ ⇒ 两份口径迟早漂'
-          + ' ⇒ ⇒ 读法只有技能层那一格（ctx.max_tokens()）');
+      add('B13', 'temporal|parietal|occipital|telencephalon（整棵 src 树）',
+        '自抄了 protocol 的读法（max_tokens_from_metadata／fn extract_max_tokens()）'
+          + '⇒ ⇒ 两份口径迟早漂 ⇒ ⇒ 读法只有那一份（在 synapse）');
     }
   }
   // ── F2：llm 节点被丢弃的参数集合 ────────────────────────────────
@@ -1193,6 +1211,9 @@ export function readSources() {
   sources.parietalTree = collectTree(join(repoBase('parietal'), 'src'));
   sources.occipitalTree = collectTree(join(repoBase('occipital'), 'src'));
   if (Object.keys(sources.synTree).length === 0) missing.push('synapse/src/（零引用判定需要整棵树）');
+  // ⚠️ **端脑那棵树也是零引用判据的扫面**（2026-12-03 第十一刀）⇒ ⇒
+  //   它读不到 ⇒ ⇒ 那条判据**恒绿** ⇒ ⇒ 必须自己说「判不了」（退出码 2）。
+  if (Object.keys(sources.telTree).length === 0) missing.push('telencephalon/src/（零引用判定需要整棵树）');
   if (Object.keys(sources.telFlowTree).length === 0) missing.push('telencephalon/src/flow/（零引用判定需要整棵树）');
   if (Object.keys(sources.temporalTree).length === 0) missing.push('temporal/src/（零引用判定需要整棵树）');
   if (Object.keys(sources.parietalTree).length === 0) missing.push('parietal/src/（零引用判定需要整棵树）');
@@ -1380,6 +1401,34 @@ export function goodFixtures() {
     '//! 墓碑 —— 这个适配器被 adapter/tool.rs 取代了。',
     '//! 它以前自称 kind="tool"，却直接 HTTP 回去 ⇒ ⇒ 绕开注册表与策略门。',
   ].join(NL);
+  // ⚠️ **端脑 lobes 那份夹具**（2026-12-03 第十一刀）——「与真文件同形状」：
+  //   端脑**不再**自抄一份上限读法 ⇒ ⇒ 调用点用**完全限定路径**
+  //   ⇒ ⇒ 闸的 B10 ❷ 钉的就是那一步。
+  const telLobesFixture = [
+    'pub(crate) async fn call_llm_with_token(',
+    '    text: &str,',
+    '    max_tokens: Option<u32>,',
+    ') -> Result<String, String> {',
+    '    let mut body = serde_json::json!({',
+    '        "model": model,',
+    '        "messages": messages,',
+    '        "stream": false,',
+    '    });',
+    '    if let Some(m) = max_tokens {',
+    '        body["max_tokens"] = serde_json::json!(m);',
+    '    }',
+    '    let v = send_chat_completion(body, openai_base_url, trace).await?;',
+    '    Ok(v)',
+    '}',
+    'pub(crate) async fn resolve_model(',
+    ') -> Result<String, String> {',
+    '    Ok(String::new())',
+    '}',
+    'fn handle(message: &Message) {',
+    '    let max_tokens = synapse::a2a::protocol::extract_max_tokens(&message);',
+    '    let _ = max_tokens;',
+    '}',
+  ].join(NL);
   return {
     telKinds: kinds,
     telRegistry: registry,
@@ -1514,6 +1563,9 @@ export function goodFixtures() {
     synTree: { 'adk/workflow/node.rs': 'pub struct ToolNode {}' },
     telTree: {
       'flow/adapter/tool.rs': 'Err(FlowValidationError::UnknownTool { tool_name: name })',
+      // ⚠️ **端脑那棵树里也有 lobes 那个文件**（2026-12-03 第十一刀）
+      //   ⇒ ⇒ 「自抄一份」这种坏法**可能落在那里** ⇒ ⇒ 夹具要同形状。
+      'lobes/mod.rs': telLobesFixture,
     },
     telFlowTree: { 'adapter/tool.rs': 'use crate::tools::ToolRegistry;' },
     telAdapters: adapters,
@@ -1589,35 +1641,7 @@ export function goodFixtures() {
       '        .route("/api/flows/schema", get(schema::get_flow_schema))',
       '}',
     ].join(NL),
-    telLobes: [
-      'pub(crate) async fn call_llm_with_token(',
-      '    text: &str,',
-      '    max_tokens: Option<u32>,',
-      ') -> Result<String, String> {',
-      '    let mut body = serde_json::json!({',
-      '        "model": model,',
-      '        "messages": messages,',
-      '        "stream": false,',
-      '    });',
-      '    if let Some(m) = max_tokens {',
-      '        body["max_tokens"] = serde_json::json!(m);',
-      '    }',
-      '    let v = send_chat_completion(body, openai_base_url, trace).await?;',
-      '    Ok(v)',
-      '}',
-      'pub(crate) async fn resolve_model(',
-      ') -> Result<String, String> {',
-      '    Ok(String::new())',
-      '}',
-      'fn extract_max_tokens(message: &Message) -> Option<u32> {',
-      '    let _ = message;',
-      '    None',
-      '}',
-      'fn handle(message: &Message) {',
-      '    let max_tokens = extract_max_tokens(&message);',
-      '    let _ = max_tokens;',
-      '}',
-    ].join(NL),
+    telLobes: telLobesFixture,
     telAgentLoop: [
       'pub async fn run_conversation_with_token(',
       '    max_tokens: Option<u32>,',
@@ -1812,6 +1836,15 @@ export function selfTest() {
       text: good.telLobes.replace(
         'extract_max_tokens(&message)',
         'extract_max_tokens_removed(&message)',
+      ),
+      rule: 'B10',
+    },
+    {
+      name: 'M-B10d 端脑不走唯一读法（自己那份 / 别的路径）',
+      key: 'telLobes',
+      text: good.telLobes.replace(
+        'synapse::a2a::protocol::extract_max_tokens(&message)',
+        'crate::a2a::client::extract_max_tokens(&message)',
       ),
       rule: 'B10',
     },
@@ -2189,6 +2222,15 @@ export function selfTest() {
       text: {
         ...(good.temporalTree || {}),
         'a2a.rs': 'let m = crate::a2a::protocol::max_tokens_from_metadata(&extra);',
+      },
+      rule: 'B13',
+    },
+    {
+      name: 'M-B13m 端脑又自抄了一份上限读法（它恰恰是自抄过的那一棵）',
+      key: 'telTree',
+      text: {
+        ...(good.telTree || {}),
+        'lobes/mod.rs': 'pub(crate) fn extract_max_tokens(message: &Message) -> Option<u32> { None }',
       },
       rule: 'B13',
     },
