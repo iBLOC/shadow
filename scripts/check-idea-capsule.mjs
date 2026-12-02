@@ -74,7 +74,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 16;
+export const RULE_COUNT = 17;
 
 /** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则 ⇒ ⇒ 不用怕反斜杠被吃）。 */
 function hits(src, needle) {
@@ -475,6 +475,34 @@ export function evaluate(sources) {
     }
   }
 
+  // C17 —— 提议必须**按可行性排序**（「排优先级」那一格）
+  {
+    // ⚠️ 排序纯函数的段尾锚用**下一个代码项**（`pub fn idea_entity_name`）——
+    //   段尾不能落在注释横幅上（scoutSrc 已剥注释 ⇒ 横幅不存在）。
+    const rankSegment = segmentBetween(scoutSrc, 'pub fn rank_by_feasibility', 'pub fn idea_entity_name');
+    const tickSegment = segmentBetween(scoutSrc, 'impl IdeaScout {', 'mod tests {');
+    const links = [
+      ['排序纯函数在（分数降序）', rankSegment.includes('cmp(&a.score)')],
+      ['同分按 uri 升序（顺序可复现，不随遍历顺序漂）',
+        rankSegment.includes('a.uri.cmp(&b.uri)')],
+      ['tick 在过闸之前真调它（每日上限按到达顺序截 ⇒ 不排序＝提的可能不是最可行的）',
+        tickSegment.includes('rank_by_feasibility(&mut evaluations)')],
+    ];
+    for (const [label, ok] of links) {
+      if (!ok) {
+        add('C17', 'telencephalon/src/lobes/idea_scout.rs',
+          `排优先级缺一格 ${label} ⇒ ⇒ 提议顺序＝模型数组的顺手顺序 ⇒ ⇒ 每天被提的` +
+          '可能是分数低的那几条（用户那句话里的「排优先级」这一格等于没实现）');
+      }
+    }
+    // ⚠️ **行为级见证**：E2E 里两个想法**给不同分**，断言**先提的是高分那条**。
+    const chain = stripComments(sources.e2eSrc || '');
+    if (!chain.includes('highest-scoring')) {
+      add('C17', 'telencephalon/tests/idea_capsule_e2e.rs',
+        'E2E 没有「高分那条先被提议」的见证 ⇒ ⇒ 排序那一格是空的也没有人知道');
+    }
+  }
+
   // C14 —— 全链有行为级判据：同一条 E2E 测试里五段锚都在场
   {
     // ⚠️ **剥注释**：真文件头部 doc 注释**逐字**写着「💡【想法提议 · <id>】」
@@ -829,6 +857,10 @@ export function goodFixtures() {
       '    (1, Vec::new(), None)',
       '}',
       '',
+      'pub fn rank_by_feasibility(evaluations: &mut [IdeaEvaluation]) {',
+      '    evaluations.sort_by(|a, b| b.score.cmp(&a.score).then_with(|| a.uri.cmp(&b.uri)));',
+      '}',
+      '',
       'pub fn idea_entity_name(text: &str) -> String { text.trim().to_string() }',
       '',
       'pub fn pair_key(a: &str, b: &str) -> (String, String) { (a.to_string(), b.to_string()) }',
@@ -882,6 +914,7 @@ export function goodFixtures() {
       '        tokio::spawn(async move { loop { tokio::time::sleep(interval).await; } });',
       '    }',
       '    pub async fn tick(&self, state: &AppState, conv_store: &ConversationStore) -> ScoutReport {',
+      '        rank_by_feasibility(&mut evaluations);',
       '        let (relations_written, written_pairs, relation_note) = write_idea_relations(&evaluations).await;',
       '        let proposal = ProposalRecord { id: id.clone(), steps: ev.steps.clone(), linked_pairs: written_pairs };',
       '        let turn_text = format_proposal_turn(&proposal);',
@@ -904,6 +937,7 @@ export function goodFixtures() {
       '    let rows = get_json(format!("{base}/hippocampus/api/memory")).await;',
       '    assert!(uris.iter().any(|u| u.starts_with(telencephalon::hippo_store::IDEA_URI_PREFIX)));',
       '    assert_eq!(report.proposals_made, 1, "the tick must actually propose");',
+      '    assert!(proposal_text == IDEA_A, "the highest-scoring idea must be proposed first");',
       '    let triples = get_json(format!("{base}/hippocampus/api/ontology/default/triples")).await;',
       '    assert!(triples.iter().any(|t| t["predicate"] == "similar_to"), "the similarity edge must land in the ontology");',
       '    assert_eq!(report2.relations_written, 0, "the second tick must not rewrite the edge");',
@@ -1106,6 +1140,15 @@ function selfTest() {
         '    let triples: Vec<serde_json::Value> = Vec::new();',
       ),
       rule: 'C16',
+    },
+    {
+      name: 'M-C17 tick 不再排序 ⇒ 提议顺序＝模型数组的顺手顺序（「排优先级」没实现）',
+      key: 'scoutSrc',
+      text: good.scoutSrc.replace(
+        '        rank_by_feasibility(&mut evaluations);',
+        '        // MUTATION: 排序摘掉',
+      ),
+      rule: 'C17',
     },
   ];
 
