@@ -974,6 +974,13 @@ export interface HippocampusMemory {
 
 export interface HippocampusStats {
   memory_count: number;
+  /**
+   * **`memory_count` 到顶了**（端脑那张预览面按上限计数，不是全库计数服务）。
+   *
+   * ⚠️ 旧端脑没有这一格 ⇒ ⇒ 缺省按「没到顶」读；界面上到顶时显示成「N+」
+   * —— 宁可说「至少这么多」，也不许把「数不到」说成「就这么少」。
+   */
+  memory_count_capped?: boolean;
   graph_node_count: number;
   pending_consolidations: number;
 }

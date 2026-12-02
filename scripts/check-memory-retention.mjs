@@ -42,7 +42,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 7;
+export const RULE_COUNT = 8;
 
 function hits(src, needle) {
   if (!needle || !src) return 0;
@@ -57,6 +57,27 @@ export function segmentBetween(src, from, to) {
   const rest = src.slice(start);
   const end = to ? rest.indexOf(to) : -1;
   return end >= 0 ? rest.slice(0, end) : rest;
+}
+
+/**
+ * 去掉注释（行注释 ＋ 块注释）⇒ ⇒ 判「代码」的规则都吃剥过的
+ * （**写在注释里的接线不算接线**）。
+ */
+export function stripComments(src) {
+  return src
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .split(NL)
+    .map((line) => {
+      let idx = -1;
+      for (let i = 0; i + 1 < line.length; i++) {
+        if (line[i] === '/' && line[i + 1] === '/' && line[i - 1] !== ':') {
+          idx = i;
+          break;
+        }
+      }
+      return idx >= 0 ? line.slice(0, idx) : line;
+    })
+    .join(NL);
 }
 
 /**
@@ -229,6 +250,36 @@ export function evaluate(sources) {
     }
   }
 
+  // M8 —— **统计面不许把「数不到」说成「没有」**（2026-12-03）
+  {
+    const stats = segmentBetween(faces, 'async fn preview_stats', 'async fn preview_recent');
+    const links = [
+      // ⚠️ `list_memories` 的 `limit` 是 `truncate(limit)` 语义 ⇒ ⇒ 传 `0` ＝
+      //   **一行都不返回** ⇒ ⇒ `memory_count` 恒为 0（存了记忆也显示 0）。
+      ['统计面给 `list_memories` 的是**显式非零上限**（不是 0）',
+        !stats.includes('list_memories(&tenant, None, 0)') &&
+        stats.includes('PREVIEW_COUNT_LIMIT')],
+      ['到顶了要说（`memory_count_capped`）',
+        stats.includes('memory_count_capped')],
+      // ⚠️ 与列表／召回面**同一把尺子**：已经忘了的行不许还在计数里。
+      ['统计面也按遗忘窗口筛（与列表同理）',
+        stats.includes('memory_policy::is_expired')],
+    ];
+    for (const [label, ok] of links) {
+      if (!ok) {
+        add('M8', 'telencephalon/src/api/hippocampus_public.rs',
+          `统计面缺一格 ${label} ⇒ ⇒ 「记忆数」可能把「数不出来」显示成「没有记忆」` +
+          '（空语料与失败同形）');
+      }
+    }
+    // ⚠️ **行为级见证**：写一条记忆 ⇒ ⇒ 统计里**数得到**它。
+    const chain = stripComments(sources.e2eSrc || '');
+    if (!chain.includes('_stats_memories >= 1')) {
+      add('M8', 'telencephalon/tests/hippocampus_read_tenant_e2e.rs',
+        'E2E 没有「写一条记忆 ⇒ 统计里数得到」的见证 ⇒ ⇒ 那一格恒 0 也没人知道');
+    }
+  }
+
   return findings;
 }
 
@@ -239,6 +290,8 @@ const SOURCE_SPECS = [
   { key: 'facesSrc', repo: 'telencephalon', rel: 'src/api/hippocampus_public.rs' },
   { key: 'bootSrc', repo: 'telencephalon', rel: 'src/boot.rs' },
   { key: 'storeSrc', repo: 'telencephalon', rel: 'src/hippo_store.rs' },
+  // 统计面那格的行为级见证（写一条记忆 ⇒ 数得到）
+  { key: 'e2eSrc', repo: 'telencephalon', rel: 'tests/hippocampus_read_tenant_e2e.rs' },
   // 两端设置面（M7）
   { key: 'desktopCardSrc', repo: null, rel: 'shadow-desktop/src/components/settings/MemoryRetentionCard.tsx' },
   { key: 'desktopPageSrc', repo: null, rel: 'shadow-desktop/src/pages/SettingsPage.tsx' },
@@ -332,7 +385,28 @@ export function goodFixtures() {
       'fn a_memory_past_the_retention_window_is_not_recalled() {}',
       'fn a_row_without_a_timestamp_is_still_recalled() {}',
     ].join(NL),
+    e2eSrc: [
+      'assert!(_stats_memories >= 1, "preview/stats must count the memory row");',
+    ].join(NL),
     facesSrc: [
+      'const PREVIEW_COUNT_LIMIT: usize = 10_000;',
+      '',
+      'async fn preview_stats(',
+      '    State(state): State<AppState>,',
+      ') -> Result<impl IntoResponse, (StatusCode, Json<serde_json::Value>)> {',
+      '    let memory_count = hippo',
+      '        .storage',
+      '        .list_memories(&tenant, None, PREVIEW_COUNT_LIMIT)',
+      '        .await',
+      '        .map(|rows| rows.iter().filter(|m| !crate::memory_policy::is_expired(Some(m.created_at), retention_days, now)).count())',
+      '        .unwrap_or(0);',
+      '    Ok(Json(serde_json::json!({',
+      '        "memory_count": memory_count,',
+      '        "memory_count_capped": memory_count >= PREVIEW_COUNT_LIMIT,',
+      '    })))',
+      '}',
+      '',
+      'async fn preview_recent(',
       'async fn preview_recent(',
       ') -> Result<impl IntoResponse, (StatusCode, Json<serde_json::Value>)> {',
       '    let entries = hippo.storage.list_memories(&tenant, dimension, limit).await?;',
@@ -443,6 +517,15 @@ function selfTest() {
         '',
       ),
       rule: 'M6',
+    },
+    {
+      name: 'M-M8 统计面退回 limit=0 ⇒ 记忆数恒 0（「数不到」显示成「没有」）',
+      key: 'facesSrc',
+      text: good.facesSrc.replace(
+        '.list_memories(&tenant, None, PREVIEW_COUNT_LIMIT)',
+        '.list_memories(&tenant, None, 0)',
+      ),
+      rule: 'M8',
     },
     {
       name: 'M-M7 移动端那一节没挂进设置页 ⇒ 用户界面上没有这一格',

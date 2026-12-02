@@ -92,7 +92,16 @@ function HippocampusPanel() {
     <SettingsCard title={t('subsystem.hippocampus.title')} icon={<RefreshCw size={20} />}>
       <div className="grid grid-cols-3 gap-4 mb-4">
         <div className="text-center">
-          <div className="text-2xl font-bold">{stats?.memory_count ?? '-'}</div>
+          {/* ⚠️ **到顶时显示 `N+`**（端脑那张预览面按上限计数）—— 宁可说
+              「至少这么多」，也不许把「数不到」说成「就这么少」。旧端脑没有
+              `memory_count_capped` 这一格 ⇒ 缺省当「没到顶」读。 */}
+          <div className="text-2xl font-bold">
+            {stats == null
+              ? '-'
+              : stats.memory_count_capped
+                ? `${stats.memory_count}+`
+                : stats.memory_count}
+          </div>
           <div className="text-xs text-muted-foreground">{t('subsystem.hippocampus.memories')}</div>
         </div>
         <div className="text-center">
