@@ -28,6 +28,9 @@
  *   R2 段落被连续 ASCII 逗号顶替
  *   R3 正文里至少要有一个独占行首的段落标记行
  *   R4 整本不许塌 —— 工作树面的条目数相对提交树面掉到 50% 以下
+ *   R5 被删的那条 —— 参照系（提交树面）占着、这个面不占 ⇒ ⇒ 逐条点名
+ *   R6 提交面已经删掉的那一条 —— **回放历史** ⇒ ⇒ 占位归零的那一次
+ *      ⇒ ⇒ 「删除台账条目 <符号>」声明过 ⇒ ⇒ 合法退役 ⇒ ⇒ 放行
  *
  * ⚠️ **R4 为什么必须判「工作树面」**：实测（2026-12-01）把工作树面的父仓
  * 台账压成 1 条（**不进暂存区**）⇒ ⇒ 提交前闸 EXIT=0（「这一笔没动台账
@@ -54,6 +57,7 @@
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -65,6 +69,7 @@ import {
   entryBodies,
   evaluate,
   exemptDigest,
+  HEADER_LINE_RE,
 } from './lib/ledger-readability.mjs';
 
 const REPO = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -208,6 +213,174 @@ function referenceOccupied() {
     }
   }
   return [...out].sort();
+}
+
+/**
+ * **删除事件扫描** —— 找出「某条被整条删掉（占位 ≥1 → 0）」的那些提交。
+ *
+ * ⚠️⚠️ **为什么 R6 必须扫历史**（而不是像 R5 那样只看三个面）：R6 管的
+ *   是「**已经进了历史**」的那一格 ⇒ ⇒ 它在 HEAD 面上**查无此条**
+ *   ⇒ ⇒ 参照系里也没有 ⇒ ⇒ 只能靠**回放历史**才看得见。
+ *
+ * ⚠️ **怎么算「整条删除」**：按**占位计数**重放历史（不是集合！）⇒ ⇒
+ *   某码位的占位数从 ≥1 掉到 **0** ⇒ ⇒ 那一条被整条删了。
+ *   ⚠️ **为什么必须用计数而不是集合**：删**重复副本**是 N → N-1（N-1 ≥ 1）
+ *   ⇒ ⇒ 集合看不见它（那个码位还在）⇒ ⇒ 用集合会把「去重」误判成
+ *   「整条删除」⇒ ⇒ 实测 ⟪243060ee⟫ 那笔掉 3 条，全是 2 → 1（去重）。
+ *
+ * ⚠️ **「合法退役」的凭据**：那一笔的**提交信息**里点名了那个码位 ⇒ ⇒
+ *   说明作者知道自己在删哪一条 ⇒ ⇒ 放行。
+ *   ⚠️ **豁免集＝基线 commit 的历史事实 ＋ 钉指纹**（与另两道闸同款家法）
+ *   ⇒ ⇒ 改豁免集＝改代码＝review 看得见。
+ *
+ * @returns {{events: object[], exempt: string[], digest: string}|null}
+ */
+function scanDeletionEvents() {
+  const out = execFileSync('git', [
+    'log', '--reverse', '-p', '--unified=0', '--format=@@@%H',
+    '--', ...LEDGERS.map((l) => l.rel),
+  ], { encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 });
+
+  const count = new Map();      // 码位 → 当前占位数
+  const ledgerOf = new Map();   // 码位 → 它住在哪本账本
+  const zeroAt = new Map();     // 码位 → 归零那笔（后来又出现 ⇒ ⇒ 划掉）
+  let sha = null;
+  let file = null;
+  for (const ln of out.split('\n')) {
+    if (ln.startsWith('@@@')) { sha = ln.slice(3).slice(0, 8); file = null; continue; }
+    if (ln.startsWith('diff --git ')) {
+      const m = ln.match(/ b\/(.+)$/);
+      file = m ? m[1] : null;
+      continue;
+    }
+    if (ln.startsWith('+++ ')) {
+      const m = ln.match(/\+\+\+ b\/(.+)$/);
+      file = m ? m[1] : file;
+      continue;
+    }
+    if (!file || !LEDGERS.some((l) => l.rel === file)) continue;
+    if (ln.startsWith('---') || ln.startsWith('+++') || ln.startsWith('@@')) continue;
+    const sign = ln[0];
+    if (sign !== '+' && sign !== '-') continue;
+    // ⚠️⚠️ **必须直接匹配标题行**（不能拿 entryBodies 切）—— entryBodies
+    //   是按「**整份台账**的结构」切条目的 ⇒ ⇒ 喂它**一行** diff 片段 ⇒ ⇒
+    //   它切不出条目 ⇒ ⇒ cp 为 null ⇒ ⇒ 整趟扫描**一条都扫不到**
+    //   ⇒ ⇒ 闸报「零违规」⇒ ⇒ **尺子失灵**（这一刀自己踩到）。
+    const m = ln.slice(1).match(HEADER_LINE_RE);
+    if (!m) continue;
+    const cp = m[1].codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
+    const cur = count.get(cp) || 0;
+    if (sign === '+') {
+      count.set(cp, cur + 1);
+      // ⚠️⚠️ **又出现了 ⇒ ⇒ 不是「永久丢失」** ⇒ ⇒ 从候选里划掉。
+      //   ⚠️ **为什么必须这么判**：真历史里有一大批「删了又以**另一个码位**
+      //   回来」的**换号重写**（实测 353 次归零事件里绝大多数是这一族）
+      //   ⇒ ⇒ 若只看「归零」就判红 ⇒ ⇒ 闸会红 353 次 ⇒ ⇒ 恒红。
+      zeroAt.delete(cp);
+      if (!ledgerOf.has(cp)) ledgerOf.set(cp, file);
+    } else if (cur >= 1) {
+      count.set(cp, cur - 1);
+      // ⚠️ 归零 ⇒ ⇒ 那一条被**整条删掉**了（不是去重：去重是 N → N-1 且 N-1 ≥ 1）
+      if (cur - 1 === 0) {
+        zeroAt.set(cp, { cp, sha, ledger: file, from: cur });
+      }
+    }
+  }
+  // ⚠️ 只有「归零之后**再也没有出现过**」的那些 ⇒ ⇒ 才是「永久丢失」
+  const lost = [...zeroAt.values()];
+  // ⚠️ **「合法退役」的凭据＝那一笔的提交信息里点名了那个码位**
+  //   ⇒ ⇒ 形状必须与提交前闸**建议的文案**同款（「删除台账条目 <符号>」）
+  //   ⇒ ⇒ 否则两把尺子各说各话 ⇒ ⇒ 一把放行、另一把判红 ⇒ ⇒ 用户懵。
+  for (const ev of lost) {
+    ev.declared = commitDeclares(ev.sha, ev.cp);
+  }
+  return lost;
+}
+
+/**
+ * 那一笔提交的信息里**点名了**被删的那条吗？
+ * ⚠️ **形状与提交前闸建议的文案同款**：「删除台账条目 <符号>」⇒ ⇒
+ *   符号可写成方块字（㥊）或码位（U+394A）⇒ ⇒ 两种都认。
+ * ⚠️ **必须带「删除台账条目」这几个字** ⇒ ⇒ 否则正文里随便提一句
+ *   「承 U+XXXX 条」就会被误当成声明 ⇒ ⇒ 闸会漏放行。
+ */
+function commitDeclares(sha, cp) {
+  let msg = '';
+  try {
+    msg = execFileSync('git', ['log', '-1', '--format=%B', sha], { encoding: 'utf8', maxBuffer: 1e8 });
+  } catch (e) {
+    return false;
+  }
+  if (!msg.includes('删除台账条目')) return false;
+  const bare = String(cp).toUpperCase().replace(/^U\+/, '');
+  const glyph = String.fromCodePoint(parseInt(bare, 16));
+  return msg.includes('U+' + bare) || msg.includes(glyph);
+}
+
+/**
+ * **R6 的豁免集** —— 「R6 落地之前就已经永久丢失」的那些（存量债）。
+ *
+ * ⚠️⚠️ **参照点为什么不是那三道闸共用的基线 commit（b26af295）** ——
+ *   这一刀自己量出来的：基线是 **2026-11-08**，而那两次「整条删除」发生在
+ *   **11-09**（U+3422 于 ⟪e96b5650⟫）与 **11-18**（U+37B1 于
+ *   ⟪4d7398e7⟫）⇒ ⇒ **两次都在基线之后** ⇒ ⇒ 基线**抓不到**它们
+ *   （实测：基线父链上「归零且不回来」＝ **0 枚**）⇒ ⇒ 若用基线当参照点
+ *   ⇒ ⇒ 这两枚会被误判成「事故」⇒ ⇒ **误指控**。
+ *   ⇒ ⇒ 参照点必须是「**R6 落地前**的那一版」⇒ ⇒ 此刻它们已经永久
+ *   消失 ⇒ ⇒ 属**存量债** ⇒ ⇒ 豁免 ⇒ ⇒ 而**此后**的任何一次「整条
+ *   删除」一律判红。
+ *
+ * ⚠️ **豁免集钉指纹** ⇒ ⇒ 想给它加一条 ⇒ ⇒ 必须改这个文件 ⇒ ⇒
+ *   **代码改动** ⇒ ⇒ review 看得见 ⇒ ⇒ 「悄悄洗白」被堵死。
+ */
+const R6_EXEMPT_DIGEST =
+  'a0289cb295740b191b5050f9e407313c7daaf798f83ad9190e65d98b1d996c94';
+
+/**
+ * **R6 豁免集的参照 commit** —— R6 落地前的那一版（存量债的边界）。
+ * ⚠️ 改它＝改豁免集＝**代码改动** ⇒ ⇒ review 看得见。
+ */
+const R6_EXEMPT_REF = '0524404d';
+
+/** R6 豁免集的规范串（身份键排序后逗号连接）⇒ ⇒ 指纹的输入。 */
+export function r6ExemptDigest(list) {
+  const canon = [...new Set((list || []).map((x) => String(x)))].sort().join(',');
+  return createHash('sha256').update(canon).digest('hex');
+}
+
+/** 基线时刻「已经被整条删掉」的码位（现场从基线**之前**的历史重放算出来）。 */
+function baselineDeletedCodepoints() {
+  // ⚠️ 存量债＝「**基线之前**就消失、且此后没回来」的码位 ⇒ ⇒ 扫基线的父链
+  //   ⇒ ⇒ 基线时刻它们**已经**不在了 ⇒ ⇒ 属存量 ⇒ ⇒ 豁免。
+  const before = execFileSync('git', [
+    'log', '--reverse', '-p', '--unified=0', '--format=@@@%H',
+    R6_EXEMPT_REF + '^',
+    '--', ...LEDGERS.map((l) => l.rel),
+  ], { encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 });
+  const count = new Map();
+  const zeroAt = new Map();
+  let file = null;
+  for (const ln of before.split('\n')) {
+    if (ln.startsWith('@@@')) { file = null; continue; }
+    if (ln.startsWith('diff --git ')) { const m = ln.match(/ b\/(.+)$/); file = m ? m[1] : null; continue; }
+    if (ln.startsWith('+++ ')) { const m = ln.match(/\+\+\+ b\/(.+)$/); file = m ? m[1] : file; continue; }
+    if (!file || !LEDGERS.some((l) => l.rel === file)) continue;
+    if (ln.startsWith('---') || ln.startsWith('+++') || ln.startsWith('@@')) continue;
+    const sign = ln[0];
+    if (sign !== '+' && sign !== '-') continue;
+    const m = ln.slice(1).match(HEADER_LINE_RE);
+    if (!m) continue;
+    // ⚠️⚠️ **形状必须带 U+ 前缀**（这一刀第三次踩「两边形状不同」那一族）：
+    //   判据那边（R6）用的码位是**裸十六进制**（'394A'）⇒ ⇒ 而这里若
+    //   算成带前缀的 ⇒ ⇒ 豁免集**对不上** ⇒ ⇒ 闸报「指纹不符」⇒ ⇒
+    //   **判不了** ⇒ ⇒ 而实情是「豁免集没问题」⇒ ⇒ 白白卡住整道闸。
+    //   ⇒ ⇒ 这里统一成**带前缀**（'U+394A'）⇒ ⇒ 判据那边做归一。
+    const cp = 'U+' + m[1].codePointAt(0).toString(16).toUpperCase().padStart(4, '0');
+    const cur = count.get(cp) || 0;
+    if (sign === '+') { count.set(cp, cur + 1); zeroAt.delete(cp); }
+    else if (cur >= 1) { count.set(cp, cur - 1); if (cur - 1 === 0) zeroAt.set(cp, true); }
+  }
+  return [...zeroAt.keys()].sort();
 }
 
 /**
@@ -368,10 +541,26 @@ function selfTest() {
     },
   });
 
+  // M-R6 —— **历史面**：某笔提交把一条**整条删掉**（占位 ≥1 → 0）
+  // ⚠️ 这是 R5 **看不见**的那一格 ⇒ ⇒ 参照系里也没有它 ⇒ ⇒ R5 不红。
+  cases.push({
+    name: 'M-R6 提交把一条整条删掉（已进历史）',
+    rule: 'R6',
+    ledgers: good,
+    r6: {
+      deletionEvents: [{ cp: '394A', sha: 'abc1234', ledger: 'AGENTS.md', from: 1 }],
+    },
+  });
+
   let failed = 0;
   const total = cases.length;
   for (const c of cases) {
-    const findings = evaluate(c.ledgers, { exempt: [], counts: c.counts, ...(c.r5 || {}) });
+    const findings = evaluate(c.ledgers, {
+      exempt: [],
+      counts: c.counts,
+      ...(c.r5 || {}),
+      ...(c.r6 || {}),
+    });
     const rules = new Set(findings.map((f) => f.rule));
     const only = rules.size === 1 && rules.has(c.rule);
     if (!only) {
@@ -474,6 +663,55 @@ function selfTest() {
     }
   }
 
+  // R6 的**边界**：豁免集里的（**存量债**）⇒ ⇒ 放行
+  {
+    const findings = evaluate(good, {
+      exempt: ['deleted:394A'],
+      deletionEvents: [{ cp: '394A', sha: 'abc1234', ledger: 'AGENTS.md', from: 1 }],
+    });
+    if (findings.length !== 0) {
+      failed++;
+      console.log('  ❌ R6 把「豁免集里的存量债」判红了：期望零红，实得 ' + findings.length + ' 条');
+    } else {
+      console.log('  ✅ R6 的边界：豁免集里的存量债不红 ⇒ ⇒ 闸不会恒红');
+    }
+  }
+
+  // R6 的**另一半**：那一笔**声明了**自己在删哪一条 ⇒ ⇒ 合法退役 ⇒ ⇒ 不红
+  {
+    const findings = evaluate(good, {
+      exempt: [],
+      deletionEvents: [{ cp: '394A', sha: 'abc1234', ledger: 'AGENTS.md', from: 1, declared: true }],
+    });
+    if (findings.length !== 0) {
+      failed++;
+      console.log('  ❌ R6 把「已声明的合法退役」判红了：期望零红，实得 ' + findings.length + ' 条');
+    } else {
+      console.log('  ✅ R6 的另一半：那一笔声明了 ⇒ ⇒ 合法退役不红');
+    }
+  }
+
+  // ⚠️⚠️ **R5 与 R6 的分工**（本刀的核心口径）：一条**已经进了历史**
+  //   ⇒ ⇒ R5（参照系＝提交树面此刻）**看不见它** ⇒ ⇒ 而 R6 **看得见**
+  //   ⇒ ⇒ 「提交面那一格」不再隐形。
+  {
+    const findings = evaluate(good, {
+      exempt: [],
+      referenceOccupied: ['394A'],
+      occupied: [],          // 这个面里查无此条
+      inherited: [],
+      deletionEvents: [{ cp: '394A', sha: 'abc1234', ledger: 'AGENTS.md', from: 1 }],
+    });
+    const rules = new Set(findings.map((f) => f.rule));
+    if (!rules.has('R6')) {
+      failed++;
+      console.log('  ❌ R5/R6 分工不对：期望 R6 也红（它看得见已进历史的那一条），实得 [' +
+        [...rules].join(', ') + ']');
+    } else {
+      console.log('  ✅ R5/R6 的分工：已进历史的那一条 ⇒ ⇒ R5 不红、R6 看得见');
+    }
+  }
+
   // R4 的**边界**：合法退役（掉 5 条 / 676 条 ⇒ 掉幅 < 2%）**不许红**
   {
     const findings = evaluate(good, {
@@ -556,6 +794,32 @@ function main() {
     process.exit(2);
   }
 
+  // ⚠️ R6 —— **历史面**判据（扫描全部历史 ⇒ ⇒ 扫一次就够 ⇒ ⇒ 不逐面重复）
+  //   ⚠️ 它管的是「**已经进了历史**」的那一格 ⇒ ⇒ R5（参照系＝HEAD 此刻）
+  //   **看不见** ⇒ ⇒ 两道闸分工不重叠。
+  let r6Findings = [];
+  {
+    const events = scanDeletionEvents();
+    const exemptList = baselineDeletedCodepoints();
+    const digest = r6ExemptDigest(exemptList);
+    if (digest !== R6_EXEMPT_DIGEST) {
+      console.error('❌ 判不了：R6 豁免集指纹不符（实测 ' + digest + '，钉死的是 ' + R6_EXEMPT_DIGEST + '）');
+      console.error('   ⇒ ⇒ 要么基线变了，要么有人改过豁免集 ⇒ ⇒ **判不了**（不是「有问题」）');
+      process.exit(2);
+    }
+    // ⚠️ 豁免集**要喂进判据库**（判据库自己认 'deleted:' + 码位）
+    //   ⇒ ⇒ 不许在闸外偷偷过滤 ⇒ ⇒ 否则判据库那条豁免路径**形同虚设**
+    //   ⇒ ⇒ 自检喂的假豁免就测不到它。
+    const r6Exempt = exemptList.map((cp) => 'deleted:' + String(cp).toUpperCase().replace(/^U\+/, ''));
+    const r6ExemptAll = [...ex.set, ...r6Exempt];
+    // ⚠️⚠️ **不许在这里把 declared 硬编码成 false**（这一刀自己踩到）：
+    //   扫描里**已经**算好了「那一笔有没有声明」（commitDeclares）⇒ ⇒
+    //   在这里覆盖掉 ⇒ ⇒ **声明路径形同虚设** ⇒ ⇒ 合法退役被误判成事故
+    //   ⇒ ⇒ 闸会恒红 ⇒ ⇒ 白白卡住。
+    r6Findings = evaluate([], { exempt: r6ExemptAll, deletionEvents: events })
+      .filter((f) => f.rule === 'R6');
+  }
+
   for (const face of faces) {
     const res = judgeFace(face, ex.set, null, {
       referenceOccupied: refOcc,
@@ -582,6 +846,16 @@ function main() {
     console.error('❌ 跨面：' + r4Findings.length + ' 条红（**这一格没有任何别的闸在看**）');
     for (const f of r4Findings) {
       console.error('  [' + f.rule + '] ' + f.ledger);
+      console.error('      ' + f.detail);
+    }
+  }
+
+  // ⚠️ R6 也是**跨面**判据（扫的是**历史**⇒ ⇒ 不属于某一个面）⇒ ⇒ 单独报。
+  if (r6Findings.length > 0) {
+    red++;
+    console.error('❌ 历史面：' + r6Findings.length + ' 条红（**提交树面已经丢的那一条**）');
+    for (const f of r6Findings) {
+      console.error('  [' + f.rule + '] ' + f.ledger + '（' + (f.cp ? 'U+' + f.cp : '—') + '）');
       console.error('      ' + f.detail);
     }
   }
