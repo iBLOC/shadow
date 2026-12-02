@@ -133,11 +133,31 @@ function loadExempt() {
   return { set, digest };
 }
 
-/** 判一个面。 */
-function judgeFace(kind, exempt, counts) {
+/**
+ * 判一个面。
+ * @param {string} kind 面名
+ * @param {string[]} exempt 豁免集（R1/R2/R3 用）
+ * @param {object|null} counts 各面条目数（R4 用）
+ * @param {object|null} extra R5 的数据（基线占位集等）
+ */
+function judgeFace(kind, exempt, counts, extra) {
   const { ledgers, missing } = readFace(kind);
   if (missing.length > 0) return { kind, cannotJudge: missing };
-  const findings = evaluate(ledgers, { exempt, counts });
+  const opts = { exempt, counts };
+  if (extra) {
+    opts.referenceOccupied = extra.referenceOccupied;
+    opts.faceName = extra.faceName;
+    // ⚠️ **承接集要跨三个面一起算** ⇒ ⇒ 否则「工作树面少的那条」
+    //   若恰好被**同一面里**的另一条承接 ⇒ ⇒ 判据会自己放行自己
+    //   ⇒ ⇒ 用**三面合计**的正文来算承接（更严 ⇒ ⇒ 不漏）。
+    opts.occupied = occupiedOf(ledgers);
+    opts.inherited = inheritedCodepoints([
+      ...ledgers,
+      ...readFace('index').ledgers,
+      ...readFace('commit').ledgers,
+    ]);
+  }
+  const findings = evaluate(ledgers, opts);
   return { kind, findings };
 }
 
@@ -152,6 +172,74 @@ function faceCounts(kind) {
     name: l.name,
     count: entryBodies(l.text).length,
   }));
+}
+
+/** 一份账本正文里**所有条目占着的码位**（升序去重）。 */
+function occupiedOf(ledgers) {
+  const out = new Set();
+  for (const l of ledgers) {
+    for (const b of entryBodies(l.text || '')) {
+      if (b.cp) out.add(String(b.cp).toUpperCase());
+    }
+  }
+  return [...out].sort();
+}
+
+/**
+ * **参照占位集** —— **提交树面（HEAD）此刻**哪些码位占着条目。
+ *
+ * ⚠️⚠️ **为什么参照系是「提交树面」而不是「固定基线」**（这一刀自己
+ *   踩出来的）：第一版拿基线 commit（b26af295）当参照系 ⇒ ⇒ 真文件反向
+ *   验证时删掉真台账里**最新那一条**（U+394A）⇒ ⇒ 闸报**零违规**
+ *   ⇒ ⇒ 尺子失灵 ⇒ ⇒ 查出来：那条是**基线之后**才有的 ⇒ ⇒ **基线
+ *   看不见它** ⇒ ⇒ 拿静止的历史切片当参照系 ⇒ ⇒ 新长出来的那一片
+ *   **天然盲** ⇒ ⇒ 参照系必须是**此刻**的那一份。
+ * ⚠️ 它同时天然覆盖「**提交树面已经丢了**」那一格：提交树面里没有的
+ *   条目，参照系里也没有 ⇒ ⇒ 那一格归**提交面回退闸／R4**管 ⇒ ⇒
+ *   两道闸**分工不重叠**。
+ */
+function referenceOccupied() {
+  const out = new Set();
+  for (const l of LEDGERS) {
+    const text = gitShow('HEAD:' + l.rel);
+    if (text == null) return null;
+    for (const b of entryBodies(text)) {
+      if (b.cp) out.add(String(b.cp).toUpperCase());
+    }
+  }
+  return [...out].sort();
+}
+
+/**
+ * **承接集** —— 「这条被别条继承了」的码位。
+ *
+ * ⚠️ **形状必须与真账本里已有的形状同款**（不新造）：真账本里写的是
+ *   「承 U+3948 条」／「承 父仓 U+3922 条」／「承 某某 条」⇒ ⇒
+ *   ⇒ 只认这两种：① 数字码位 ＋ 「条」 ② 方块字 ＋ 「条」。
+ * ⚠️ **必须带「条」**：只凭方块字会把「❶ ② ③」这类列表序号当成引用
+ *   ⇒ ⇒ 那是最大的假阳性源（同码位闸 R6 的教训）。
+ *
+ * @param {{name: string, text: string}[]} ledgers 三个面的正文
+ * @returns {string[]} 被承接的码位（升序去重）
+ */
+export function inheritedCodepoints(ledgers) {
+  const out = new Set();
+  // 数字形状：「承 … U+XXXX 条」（承 与 码位之间允许少量别的字）
+  const NUM = /承[^\n]{0,24}?U\+([0-9A-Fa-f]{4,6})[^\n]{0,8}?条/g;
+  // 字形形状：「承 … 㥊 条」（㥊 落在带圈数字段或 CJK 兼容/扩展 A 段）
+  const GLY = /承[^\n]{0,12}?([\u2460-\u24FF\u3200-\u4DBF])[ \t]*条/g;
+  for (const l of ledgers || []) {
+    const text = String(l.text || '');
+    let m;
+    NUM.lastIndex = 0;
+    while ((m = NUM.exec(text)) !== null) out.add('U+' + m[1].toUpperCase());
+    GLY.lastIndex = 0;
+    while ((m = GLY.exec(text)) !== null) {
+      const cp = m[1].codePointAt(0);
+      out.add('U+' + cp.toString(16).toUpperCase().padStart(4, '0'));
+    }
+  }
+  return [...out].sort();
 }
 
 /**
@@ -263,10 +351,27 @@ function selfTest() {
     },
   });
 
+  // M-R5 —— 一条被整条删掉（参照系占着，如今这个面不占）
+  // ⚠️ 参照系＝**提交树面（HEAD）此刻** ⇒ ⇒ 掉**一条**也照样红 ⇒ ⇒
+  //   这正是「R4 比数量、掉 1 条碰不到」那一格。
+  // ⚠️ **码位形状刻意两种都写**（带前缀 U+394A ＋ 裸 394A）⇒ ⇒
+  //   证明判据**两侧都能归一**（这一刀自己踩过：两边形状不同 ⇒ ⇒
+  //   承接永远放行不了 ⇒ ⇒ 尺子没按设计工作）。
+  cases.push({
+    name: 'M-R5 一条被整条删掉（参照系占着，如今查无此条）',
+    rule: 'R5',
+    ledgers: good,
+    r5: {
+      referenceOccupied: ['U+394A', '3948'],
+      occupied: ['394A'],
+      inherited: [],
+    },
+  });
+
   let failed = 0;
   const total = cases.length;
   for (const c of cases) {
-    const findings = evaluate(c.ledgers, { exempt: [], counts: c.counts });
+    const findings = evaluate(c.ledgers, { exempt: [], counts: c.counts, ...(c.r5 || {}) });
     const rules = new Set(findings.map((f) => f.rule));
     const only = rules.size === 1 && rules.has(c.rule);
     if (!only) {
@@ -300,6 +405,72 @@ function selfTest() {
       console.log('  ❌ 豁免的边界不对：钉错账本的豁免不该放行');
     } else {
       console.log('  ✅ 豁免的边界：钉错账本的豁免放行不了（身份键含账本名）');
+    }
+  }
+
+  // R5 的**边界**：被别条**承接**（正文里写着「承 U+XXXX 条」）⇒ ⇒ 合法续作 ⇒ ⇒ 不红
+  // ⚠️ **两种形状各测一次**（带前缀 ＋ 裸码位）⇒ ⇒ 钉住「归一」这件事
+  //   （这一刀自己踩过：两侧形状不同 ⇒ ⇒ 承接永远放行不了）。
+  {
+    const withPrefix = evaluate(good, {
+      exempt: [],
+      referenceOccupied: ['U+394A'],
+      occupied: [],
+      inherited: ['U+394A'],
+    });
+    const bare = evaluate(good, {
+      exempt: [],
+      referenceOccupied: ['394A'],
+      occupied: [],
+      inherited: ['394A'],
+    });
+    if (withPrefix.length !== 0 || bare.length !== 0) {
+      failed++;
+      console.log('  ❌ R5 把「被承接的续作」判红了：带前缀实得 ' + withPrefix.length +
+        ' 条 / 裸码位实得 ' + bare.length + ' 条（期望都零红）');
+    } else {
+      console.log('  ✅ R5 的边界：被别条承接的续作不红（带前缀／裸码位**两种形状**都放行）' +
+        '⇒ ⇒ 合法演进碰不到它');
+    }
+  }
+
+  // R5 的**另一半**：基线占着、如今还占着 ⇒ ⇒ 不红
+  {
+    const findings = evaluate(good, {
+      exempt: [],
+      referenceOccupied: ['U+394A'],
+      occupied: ['U+394A'],
+      inherited: [],
+    });
+    if (findings.length !== 0) {
+      failed++;
+      console.log('  ❌ R5 把「还在的那条」判红了：期望零红，实得 ' + findings.length + ' 条');
+    } else {
+      console.log('  ✅ R5 的另一半：基线占着、如今还占着 ⇒ ⇒ 不红');
+    }
+  }
+
+  // ⚠️⚠️ **R4 与 R5 的分工**（本刀的核心口径）：掉**一条** ⇒ ⇒
+  //   R4（比数量、掉幅 < 50%）**不红** ⇒ ⇒ 而 R5 **红** ⇒ ⇒
+  //   ⇒ 形态 ②「整条丢失」那一格**只有 R5 看得见**。
+  {
+    const counts = {
+      worktree: [{ name: '父仓', count: 9 }, { name: '移动端', count: 2 }],
+      commit: [{ name: '父仓', count: 10 }, { name: '移动端', count: 2 }],
+    };
+    const onlyR5 = evaluate(good, {
+      exempt: [],
+      counts,
+      referenceOccupied: ['U+394A'],
+      occupied: [],
+      inherited: [],
+    });
+    const rules = new Set(onlyR5.map((f) => f.rule));
+    if (rules.size !== 1 || !rules.has('R5')) {
+      failed++;
+      console.log('  ❌ R4/R5 分工不对：掉一条时期望恰好 R5 一条红，实得 [' + [...rules].join(', ') + ']');
+    } else {
+      console.log('  ✅ R4/R5 的分工：掉一条 ⇒ ⇒ R4 不红、R5 恰好红 1 条 ⇒ ⇒ 形态 ② 只有 R5 看得见');
     }
   }
 
@@ -337,7 +508,10 @@ function selfTest() {
     }
   }
 
-  console.log('判据自检：' + (total + 4 - failed) + '/' + (total + 4));
+  // ⚠️ 分母＝**用例实际条数** ＋ **边界用例条数**（不许手写一个会漂的数 ⇒ ⇒ 加用例后读数仍对得上）
+  const extraCases = 6; // 豁免放行 ＋ 豁免边界 ＋ R5 边界 ＋ R5 另一半 ＋ R4/R5 分工 ＋ R4 边界 ＋ R4 另一半
+  const grand = total + extraCases;
+  console.log('判据自检：' + (grand - failed) + '/' + grand);
   if (failed > 0) {
     console.error('❌ 自检失败：' + failed + ' 条');
     process.exit(1);
@@ -372,8 +546,21 @@ function main() {
     r4Findings = evaluate([], { exempt: ex.set, counts }).filter((f) => f.rule === 'R4');
   }
 
+  // ⚠️ R5 的参照系：**提交树面（HEAD）此刻占着的码位**。
+  //   ⚠️ **为什么不是固定基线**：第一版拿基线当参照系 ⇒ ⇒ 真文件反向
+  //   验证时删掉「基线之后才有的那一条」⇒ ⇒ 闸报零违规 ⇒ ⇒ 尺子失灵
+  //   ⇒ ⇒ 参照系必须是**此刻**的那一份 ⇒ ⇒ 才包含最新的那些条目。
+  const refOcc = referenceOccupied();
+  if (refOcc == null) {
+    console.error('❌ 判不了：提交树面（HEAD）的台账读不出来 ⇒ ⇒ R5 判不了');
+    process.exit(2);
+  }
+
   for (const face of faces) {
-    const res = judgeFace(face, ex.set, null);
+    const res = judgeFace(face, ex.set, null, {
+      referenceOccupied: refOcc,
+      faceName: face + ' 面',
+    });
     if (res.cannotJudge) {
       console.error('❌ 判不了：' + face + ' 面读不到 ⇒ ⇒ ' + res.cannotJudge.join('、'));
       process.exit(2);
