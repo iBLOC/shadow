@@ -655,6 +655,74 @@ function entry(cp, extra, date) {
   ].join('\n');
 }
 
+/**
+ * **落笔前的双查口径**（纯函数）—— 「这枚号真的没人占过吗」。
+ * ============================================================================
+ *
+ * ## 它是什么
+ * 一句话：**双零才算真空闲** —— 字形命中 **0** ＋ 码位串命中 **0**。
+ *
+ * ## ⚠️ 为什么「码位串」也算占号
+ *   一枚号只要在**任何**地方**说过一次话**（哪怕只是正文里「本条占 U+3958」
+ *   这种声明、或一句「留给下一刀」）⇒ ⇒ 它就**被占过** ⇒ ⇒ 落笔时**不许**再用。
+ *   ⇒ ⇒ **预留也是占号** ⇒ ⇒ 「说过话」的号要么撞号、要么由说话的那一方兑现。
+ *
+ * ## ⚠️ 为什么**禁正则**
+ *   落盘链路（模板字面量 → 脚本字面量 → 文件）会**吃掉一级反斜杠**
+ *   ⇒ ⇒ 正则里的转义在文件里会变形 ⇒ ⇒ 匹配永不成立 ⇒ ⇒ **静悄悄扫了个空**
+ *   ⇒ ⇒ 一律用**字面 split() 计数** ⇒ ⇒ 禁正则。
+ *
+ * ## ⚠️ 为什么要有**负控**
+ *   扫描器本身可能坏（路径写错／深度不够／读不到）⇒ ⇒ 那时它会**恒零**
+ *   ⇒ ⇒ 「真空闲」是**假读数** ⇒ ⇒ 故每次双查都带一枚**已知被占用的号**当负控
+ *   ⇒ ⇒ 负控必须**有命中** ⇒ ⇒ 否则报「判不了」（退出码 2），不许放行。
+ */
+
+/** 码位 → 身份（裸十六进制大写 ＋ 字形）—— 形状不认识 ⇒ ⇒ null。 */
+export function codepointIdentity(cp) {
+  const bare = String(cp == null ? '' : cp).toUpperCase().replace(/^U\+/, '');
+  if (!/^[0-9A-F]{4,6}$/.test(bare)) return null;
+  return { cp: bare, hex: bare, glyph: String.fromCodePoint(parseInt(bare, 16)) };
+}
+
+/** 字面计数（**禁正则**）—— split 计数。 */
+export function countOccurrences(text, needle) {
+  const s = String(text == null ? '' : text);
+  const n = String(needle == null ? '' : needle);
+  if (n === '' || s === '') return 0;
+  return s.split(n).length - 1;
+}
+
+/**
+ * 一枚候选在**一批文本**里的占位读数。
+ * @param cp    码位（'U+395A' ／ '395A' 都行）
+ * @param texts [{ path, text }] —— **面**（工作树／索引／提交树／家族全树）都在这里
+ * @returns { ok, cp, glyph, glyphHits, stringHits, where }
+ *   ok ＝ **双零** ⇒ ⇒ 真空闲。
+ */
+export function verifyCodepoint({ cp, texts }) {
+  const id = codepointIdentity(cp);
+  if (!id) return { ok: false, error: '码位形状不认识：' + String(cp) };
+  let glyphHits = 0;
+  let stringHits = 0;
+  const where = [];
+  for (const t of texts || []) {
+    const g = countOccurrences(t.text, id.glyph);
+    const s = countOccurrences(t.text, id.hex);
+    glyphHits += g;
+    stringHits += s;
+    if (g > 0 || s > 0) where.push({ path: t.path, glyph: g, str: s });
+  }
+  return {
+    ok: glyphHits === 0 && stringHits === 0,
+    cp: id.cp,
+    glyph: id.glyph,
+    glyphHits,
+    stringHits,
+    where,
+  };
+}
+
 function run() {
   const ev = (space, cp, extra, date) => ({
     space, id: 'c' + cp, date: date || '2026-01-01', text: entry(cp, extra, date),
@@ -852,11 +920,25 @@ function run() {
     console.log((ok ? '  ✓ ' : '  ✗ ') + name + ' ⇒ ⇒ 抓到 ' + gotKinds.length + ' 条（期望 ' + expectKinds.length + '）');
     for (const v of r.violations) console.log('      · ' + v.kind + ' ' + v.cp + ' @' + v.space + ' ⇒ ' + v.reason);
   }
+  // ⚠️ **落笔前双查**那几格（2026-12-02 这一刀加的）
+  const verifyCases = [
+    ['真空闲 ⇒ ⇒ 双零 ⇒ ⇒ ok', '395A', [{ path: 'a', text: '这里没有那枚号。' }], true],
+    ['**字形**占位 ⇒ ⇒ 不 ok（字形命中 1）', '395A', [{ path: 'a', text: '**Updated**: 2026-12-02 (' + String.fromCodePoint(0x395a) + ' **x**)' }], false],
+    ['**只有码位文字**（没有字形）⇒ ⇒ 也不 ok ⇒ ⇒ 「说过话」就是占号', '395A', [{ path: 'a', text: '本条占 U+395A，留给下一刀。' }], false],
+    ['码位形状不认识 ⇒ ⇒ 判不了（error）', 'ZZZZ', [{ path: 'a', text: 'x' }], false],
+  ];
+  for (const [name, cp, texts, expectOk] of verifyCases) {
+    const r = verifyCodepoint({ cp, texts });
+    const ok = expectOk ? r.ok === true : (r.ok === false && (r.error || r.glyphHits + r.stringHits > 0));
+    if (!ok) bad++;
+    console.log((ok ? '  ✓ ' : '  ✗ ') + name + ' ⇒ ⇒ ' + (r.error ? r.error : '字形 ' + r.glyphHits + ' ／ 码位串 ' + r.stringHits));
+  }
+
   if (bad) {
     console.error('自检失败：' + bad + ' 条不符');
     return 2;
   }
-  console.log('自检全过（' + (cases.length + semCases.length + reserveCases.length + 1) + '/' + (cases.length + semCases.length + reserveCases.length + 1) + '）');
+  console.log('自检全过（' + (cases.length + semCases.length + reserveCases.length + verifyCases.length + 1) + '/' + (cases.length + semCases.length + reserveCases.length + verifyCases.length + 1) + '）');
   return 0;
 }
 

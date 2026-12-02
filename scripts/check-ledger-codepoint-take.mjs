@@ -46,13 +46,15 @@
  *   node scripts/check-ledger-codepoint-take.mjs            # 判定（三个面）
  *   node scripts/check-ledger-codepoint-take.mjs --self-test # 自检（正控＋反向注入）
  *   node scripts/check-ledger-codepoint-take.mjs --next     # 「下一枚可用码位」的候选（占用源＝官方口径）
+ *   node scripts/check-ledger-codepoint-take.mjs --verify    # **落笔自带校验**：候选逐枚双查（字形＋码位串）
+ *   node scripts/check-ledger-codepoint-take.mjs --verify U+395A   # 查**指定**那一枚
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findTakeViolations, violationIdentity, canonicalViolations, entriesOfCommit, declaredCodepoints, nextCandidates, selfTest, semanticExemption } from './lib/ledger-codepoint-take.mjs';
+import { findTakeViolations, violationIdentity, canonicalViolations, entriesOfCommit, declaredCodepoints, nextCandidates, selfTest, semanticExemption, verifyCodepoint, codepointIdentity } from './lib/ledger-codepoint-take.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..');
@@ -277,7 +279,132 @@ function baselineSet() {
   };
 }
 
+/**
+ * **家族全树**的 AGENTS.md（Depth 7）—— 落笔前的双查面。
+ *
+ * ⚠️ **根＝仓根的父目录**（兄弟仓都在那儿：端脑／海马体／synapse／neuron…）
+ *   ⇒ ⇒ 可用环境变量 LEDGER_FAMILY_ROOT 覆盖。
+ * ⚠️ **扫面含兄弟仓的 worktree／隔离副本** ⇒ ⇒ 命中数会因**副本**而偏大
+ *   ⇒ ⇒ 所以读数只当「**占没占过**」用，**不当「有几条」用**。
+ */
+function collectFamilyLedgers() {
+  const root = process.env.LEDGER_FAMILY_ROOT || dirname(REPO);
+  const MAXD = 7;
+  const SKIP = new Set([
+    'node_modules', '.git', 'target', 'build', 'dist', 'out', '.dart_tool',
+    'Pods', '.idea', '.gradle', 'vendor',
+  ]);
+  const files = [];
+  (function walk(dir, d) {
+    if (d > MAXD) return;
+    let es = [];
+    try { es = readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of es) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) {
+        if (SKIP.has(e.name)) continue;
+        walk(p, d + 1);
+      } else if (e.name === 'AGENTS.md') {
+        files.push(p);
+      }
+    }
+  })(root, 0);
+  return { root, files };
+}
+
+/**
+ * **落笔自带校验**（--verify）—— 把「落笔前双查」从**每刀手搓的脚本**变成**一条命令**。
+ *
+ * ⚠️ 为什么要有它（2026-12-02 这一刀的由来）：
+ *   取号与落笔之间**有窗口** ⇒ ⇒ 那一遍「双查是 0 命中」在几分钟后就不作数了
+ *   ⇒ ⇒ 那一刀真被并发会话**抢号**（U+3958 那一枚）⇒ ⇒ 落笔后闸当场红
+ *   ⇒ ⇒ 治法：**双查这一格必须自带工具**（不许靠当场手搓的临时脚本）。
+ *
+ * ⚠️ **双零才算真空闲**（字形命中 0 ＋ 码位串命中 0）⇒ ⇒ **预留也是占号**。
+ * ⚠️ **禁正则**：一律字面 split() 计数（落盘链路会吃掉一级反斜杠 ⇒ ⇒ 正则会静悄悄扫空）。
+ * ⚠️ **负控必带**：另检一枚**已知被占用**的号 ⇒ ⇒ 它必须有命中
+ *   ⇒ ⇒ 否则扫描器是**恒零的假读数** ⇒ ⇒ 报「判不了」（退出码 2），**不许放行**。
+ */
+function verifyMode(argv) {
+  const idx = argv.indexOf('--verify');
+  const explicit = argv.slice(idx + 1).filter((a) => /^U[+][0-9A-Fa-f]{4,6}$/.test(a));
+  const faces = [
+    { name: '工作树', read: (rel) => readFileSync(join(REPO, rel), 'utf8') },
+    { name: '索引', read: (rel) => git(['show', ':' + rel]) },
+    { name: '提交树', read: (rel) => git(['show', 'HEAD:' + rel]) },
+  ];
+  const texts = [];
+  for (const f of faces) {
+    for (const l of LEDGERS) {
+      let text = '';
+      try { text = f.read(l.rel); } catch { text = ''; }
+      texts.push({ path: l.rel + '（' + f.name + '面）', text });
+    }
+  }
+  const fam = collectFamilyLedgers();
+  for (const f of fam.files) {
+    let text = '';
+    try { text = readFileSync(f, 'utf8'); } catch { continue; }
+    texts.push({ path: f, text });
+  }
+  let candidates = explicit;
+  let control = null;
+  try {
+    const commitTree = faces[2];
+    const spaces = LEDGERS.map((l) => {
+      let text = '';
+      try { text = commitTree.read(l.rel); } catch { text = ''; }
+      return { name: l.space, text };
+    });
+    const nx = nextCandidates(spaces, { limit: 8 });
+    if (!candidates.length) candidates = nx.parent.candidates.map((c) => 'U+' + c);
+    control = 'U+' + nx.parent.maxDeclared;
+  } catch (e) {
+    console.error('❌ 判不了（退出码 2）：读不出提交树面 ⇒ ' + String(e && e.message ? e.message : e));
+    return 2;
+  }
+  console.log('落笔前双查 —— 口径：**字形 ＋ 码位串**双零才算真空闲（禁正则；字面 split 计数）');
+  console.log('扫描面：家族根 ' + fam.root + '（Depth 7）｜ ' + fam.files.length + ' 本 AGENTS.md ＋ 本仓三面（' + LEDGERS.length + ' 本 × 3 面）');
+  console.log('⚠️ 扫面含兄弟仓的 worktree／隔离副本 ⇒ ⇒ 命中数会因**副本**而偏大 ⇒ ⇒ 只当「**占没占过**」用。');
+  if (control) {
+    const c = verifyCodepoint({ cp: control, texts });
+    const alive = !c.error && c.glyphHits + c.stringHits > 0;
+    console.log('负控：' + control + '（' + c.glyph + '）⇒ 字形命中 ' + c.glyphHits + ' ／ 码位串命中 ' + c.stringHits
+      + ' ⇒ ⇒ ' + (alive ? '扫描器**不是恒零的假读数** ✔' : '⚠️ **负控零命中** ⇒ ⇒ 扫描器可疑 ⇒ ⇒ 判不了'));
+    if (!alive) {
+      console.error('❌ 判不了（退出码 2）：负控零命中 ⇒ ⇒ 这一趟的读数**不可信**');
+      return 2;
+    }
+  }
+  let dirty = 0;
+  for (const cp of candidates) {
+    const r = verifyCodepoint({ cp, texts });
+    if (r.error) {
+      console.log('  ' + cp + ' ⇒ ⇒ ' + r.error);
+      dirty++;
+      continue;
+    }
+    if (r.ok) {
+      console.log('  ' + cp + '（' + r.glyph + '）⇒ 字形命中 0 ／ 码位串命中 0 ⇒ ⇒ **CLEAN（真空闲）**');
+    } else {
+      dirty++;
+      console.log('  ' + cp + '（' + r.glyph + '）⇒ 字形命中 ' + r.glyphHits + ' ／ 码位串命中 ' + r.stringHits + ' ⇒ ⇒ **已被占用**（这些地方**说过话**）');
+      for (const w of r.where.slice(0, 8)) {
+        console.log('      · ' + w.path + '（字形 ' + w.glyph + ' ／ 串 ' + w.str + '）');
+      }
+      if (r.where.length > 8) console.log('      · …… 另有 ' + (r.where.length - 8) + ' 处');
+    }
+  }
+  console.log('结论：' + candidates.length + ' 枚候选，其中 ' + dirty + ' 枚**不可取** ⇒ ⇒ '
+    + (dirty === 0 ? '**落笔安全**（双零）' : '**换号**（占用即占号，预留也算）'));
+  return dirty === 0 ? 0 : 1;
+}
+
 function main() {
+  // ⚠️ `--verify`：**落笔自带校验**（不跑基线）⇒ ⇒ 双查那一格从此有工具，不靠当场手搓。
+  if (process.argv.includes('--verify')) {
+    return verifyMode(process.argv);
+  }
   // ⚠️ `--next`：**只**给出「下一枚可用码位」的候选 ⇒ ⇒ 不跑基线（那一格要读全历史，慢）。
   //   ⚠️ 占用源＝**官方口径**（标题方块字 ＋ 正文「本条占」）⇒ ⇒ 与占用表同源。
   //   ⚠️ **三个面各算各的** ⇒ ⇒ 工作树面含未提交条目、索引面含未提交的暂存
