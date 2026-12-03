@@ -955,6 +955,252 @@ function allReturnExprs(body) {
   return out;
 }
 
+/* ------------------------------------------------------------------ *
+ * 「值住在形参」那一站 —— fetch 的 URL 是**形参** ⇒ 实参住在**调用点**。
+ * 真现场四族：ontologyClient 的 `send<T>(url)`（带泛型的具名方法）／
+ * certificateStore 的 `requestCertificate: async (resonanceUrl) =>`（对象属性上的箭头）／
+ * weatherClient 的 `((input) => fetch(input, init))` 赋给 `this.fetchImpl`（匿名箭头）／
+ * 零调用方的死链。⇒ 旧尺子对这一族只会说「URL 不是字面量/模板」——它明明可判。
+ * ------------------------------------------------------------------ */
+
+/** 跳过一段 '…'／"…" 字符串（转义照走）。返回结束后的下标。 */
+function skipQuoted(code, i) {
+  const q = code[i];
+  const n = code.length;
+  i++;
+  while (i < n) {
+    if (code[i] === '\\') { i += 2; continue; }
+    if (code[i] === q) return i + 1;
+    i++;
+  }
+  return i;
+}
+
+/** 跳过一段 `…` 模板（`${…}` 插值里的字符串/嵌套模板递归跳）。返回结束后的下标。 */
+function skipTpl(code, i) {
+  const n = code.length;
+  i++;
+  while (i < n) {
+    if (code[i] === '\\') { i += 2; continue; }
+    if (code[i] === '`') return i + 1;
+    if (code[i] === '$' && code[i + 1] === '{') {
+      i += 2;
+      let d = 1;
+      while (i < n && d > 0) {
+        const c = code[i];
+        if (c === '\\') { i += 2; continue; }
+        if (c === "'" || c === '"') { i = skipQuoted(code, i); continue; }
+        if (c === '`') { i = skipTpl(code, i); continue; }
+        if (c === '{') d++;
+        else if (c === '}') d--;
+        i++;
+      }
+      continue;
+    }
+    i++;
+  }
+  return i;
+}
+
+/** 从 open 起**字符串感知**地找配平的收括号（模板/字符串里的括号不算深度）。 */
+function argClose(code, open) {
+  const openCh = code[open];
+  const closeCh = openCh === '(' ? ')' : openCh === '{' ? '}' : openCh === '[' ? ']' : null;
+  if (!closeCh) return -1;
+  let depth = 0;
+  let i = open;
+  const n = code.length;
+  while (i < n) {
+    const ch = code[i];
+    if (ch === '\\') { i += 2; continue; }
+    if (ch === '"' || ch === "'") { i = skipQuoted(code, i); continue; }
+    if (ch === '`') { i = skipTpl(code, i); continue; }
+    if (ch === openCh) { depth++; i++; continue; }
+    if (ch === closeCh) { depth--; if (depth === 0) return i; i++; continue; }
+    i++;
+  }
+  return -1;
+}
+
+/** 实参表按顶层逗号切段（字符串感知）。 */
+function splitArgs(text) {
+  const out = [];
+  let depth = 0;
+  let start = 0;
+  let i = 0;
+  const n = text.length;
+  while (i < n) {
+    const ch = text[i];
+    if (ch === '\\') { i += 2; continue; }
+    if (ch === '"' || ch === "'") { i = skipQuoted(text, i); continue; }
+    if (ch === '`') { i = skipTpl(text, i); continue; }
+    if (ch === '(' || ch === '{' || ch === '[') { depth++; i++; continue; }
+    if (ch === ')' || ch === '}' || ch === ']') { depth--; i++; continue; }
+    if (ch === ',' && depth === 0) { out.push(text.slice(start, i)); start = i + 1; i++; continue; }
+    i++;
+  }
+  out.push(text.slice(start));
+  return out;
+}
+
+/** 从 pos 往前找最近的未配平 '('（启发式：参数表里极少有括号字面量）。 */
+function prevUnmatchedOpen(code, pos) {
+  let depth = 0;
+  for (let i = pos; i >= 0; i--) {
+    const ch = code[i];
+    if (ch === ')') depth++;
+    else if (ch === '(') {
+      if (depth === 0) return i;
+      depth--;
+    }
+  }
+  return -1;
+}
+
+/**
+ * 形参槽：⟪name⟫ 是哪个（哪些）函数的形参 ⇒ 〔可调用词元, 参数序号〕。
+ *
+ * ⚠️ **只认「这一发所在函数」的槽**（⟪at⟫ 必须落在函数体范围内）——
+ * 同名形参在别的函数里也有 ⇒ 不许跨函数冒认（跨函数冒认 ⇒ 别的调用方的
+ * 字面量算到这一发头上 ⇒ 假绿）。箭头表达式体近似到行尾（真现场都是单行）。
+ */
+function paramSlotsOf(code, name, at) {
+  const out = [];
+  const esc = name.replace(/[$]/g, '\\$');
+  const re = new RegExp('\\b' + esc + '\\b\\s*(?=[,:)])', 'g');
+  let m;
+  while ((m = re.exec(code)) !== null) {
+    const open = prevUnmatchedOpen(code, m.index - 1);
+    if (open === -1) continue;
+    const close = argClose(code, open);
+    if (close === -1) continue;
+    // 参数表收括号后（跳过返回类型）必须是 `{` 或 `=>` ⇒ 才是函数头
+    let j = close + 1;
+    while (j < code.length && /\s/.test(code[j])) j++;
+    if (code[j] === ':') {
+      j++;
+      while (j < code.length && code[j] !== '{' && !(code[j] === '=' && code[j + 1] === '>') && code[j] !== ';') j++;
+      if (code[j] === ';') continue;
+    }
+    const isBrace = code[j] === '{';
+    const isArrow = code[j] === '=' && code[j + 1] === '>';
+    if (!isBrace && !isArrow) continue;
+    let bodyOpen;
+    let bodyClose;
+    if (isBrace) {
+      bodyOpen = j;
+      bodyClose = argClose(code, j);
+      if (bodyClose === -1) bodyClose = code.length;
+    } else {
+      bodyOpen = j;
+      bodyClose = code.indexOf('\n', j);
+      if (bodyClose === -1) bodyClose = code.length;
+    }
+    if (at !== undefined && at !== null && !(bodyOpen <= at && at <= bodyClose)) continue;
+    // 函数头 ⇒ 可调用词元（跳过 `<…>` 泛型；匿名/async ⇒ 回溯找赋值目标的末段）
+    let h = open - 1;
+    while (h >= 0 && /\s/.test(code[h])) h--;
+    if (code[h] === '>') {
+      let d = 0;
+      while (h >= 0) {
+        if (code[h] === '>') d++;
+        else if (code[h] === '<') { d--; if (d === 0) break; }
+        h--;
+      }
+      h--;
+      while (h >= 0 && /\s/.test(code[h])) h--;
+    }
+    const fnameEnd = h;
+    while (h >= 0 && /[A-Za-z0-9_$]/.test(code[h])) h--;
+    const fname = code.slice(h + 1, fnameEnd + 1);
+    let token = fname;
+    if (fname === '' || fname === 'async' || fname === 'function') {
+      while (h >= 0) {
+        const c = code[h];
+        if (/\s/.test(c)) { h--; continue; }
+        if (c === '(' || c === '?' || c === '|' || c === '=' || c === ':' || c === ',') { h--; continue; }
+        break;
+      }
+      const e2 = h;
+      while (h >= 0 && /[A-Za-z0-9_$.]/.test(code[h])) h--;
+      const chain = code.slice(h + 1, e2 + 1);
+      token = chain.split('.').filter(Boolean).pop() || '';
+    }
+    if (!token) continue;
+    const index = splitArgs(code.slice(open + 1, close))
+      .findIndex((p) => new RegExp('^\\s*(?:async\\s+)?' + esc + '\\b').test(p));
+    if (index === -1) continue;
+    out.push({ token, index, open });
+  }
+  return out;
+}
+
+/**
+ * token 的**调用点**实参表（跳过定义处——收括号后跟 `{`/`=>` 的是定义——与槽自身）。
+ */
+function callSitesOf(code, token, skipOpens) {
+  const out = [];
+  const esc = token.replace(/[$]/g, '\\$');
+  const re = new RegExp('\\b' + esc + '\\s*(?:<[^<>]*>)?\\s*\\(', 'g');
+  let m;
+  while ((m = re.exec(code)) !== null) {
+    const open = m.index + m[0].length - 1;
+    if (skipOpens && skipOpens.has(open)) continue;
+    const close = argClose(code, open);
+    if (close === -1) continue;
+    let j = close + 1;
+    while (j < code.length && /\s/.test(code[j])) j++;
+    if (code[j] === ':') {
+      j++;
+      while (j < code.length && code[j] !== '{' && !(code[j] === '=' && code[j + 1] === '>') && code[j] !== ';') j++;
+    }
+    if (code[j] === '{' || (code[j] === '=' && code[j + 1] === '>')) continue;
+    out.push(code.slice(open + 1, close));
+  }
+  return out;
+}
+
+/**
+ * 「值住在形参」的归面：这一发的 URL 是所在函数的形参 ⇒ 同文件里追该函数的
+ * 调用点实参，逐个追到字面量，按分支规则合并。
+ *
+ * ⚠️ 调用点实参**一致** ⇒ 返回 ⟪lit⟫（门表照判——绿/红都判得出）；
+ * ⚠️ 多个调用点字面量不一致 ⇒ 逐个归面按分支规则合并（一致的大脑面 ⇒
+ *   返回 brain 但没有 lit ⇒ 路径那一格照实判不了）；
+ * ⚠️ 本文件里没有调用方 ⇒ ⟪why⟫ 说「没有调用方」（只 claim 量过的：
+ *   跨文件调用点在这一站之外，**不许**因此说「死链」）。
+ */
+export function paramCallFace(code, name, brain, ctx = null, at = null) {
+  const slots = paramSlotsOf(code, name, at);
+  if (!slots.length) return {};
+  const skip = new Set(slots.map((s) => s.open));
+  const lits = [];
+  let calls = 0;
+  for (const slot of slots) {
+    for (const argsText of callSitesOf(code, slot.token, skip)) {
+      calls++;
+      const arg = splitArgs(argsText)[slot.index];
+      if (arg === undefined || arg.trim() === '') continue;
+      const got = chaseUrlLiteral(code, arg, ctx, 0);
+      if (got) lits.push(got);
+    }
+  }
+  if (calls === 0) return { why: `形参 ⟪${name}⟫ 所在的函数在本文件里没有调用方 ⇒ 这一发的实参静态追不到` };
+  if (!lits.length) return {};
+  const uniq = [...new Set(lits)];
+  if (uniq.length === 1) {
+    const face = classifyFace(code, uniq[0], brain, ctx);
+    return face.face === 'unknown' ? {} : { face: face.face, why: face.why, lit: uniq[0] };
+  }
+  const faces = uniq.map((u) => classifyFace(code, u, brain, ctx));
+  const known = faces.filter((f) => f.face !== 'unknown');
+  if (!known.length) return {};
+  if (known.some((f) => f.face === 'other')) {
+    return { face: 'other', why: known.filter((f) => f.face === 'other').map((f) => f.why).join('；') };
+  }
+  return { face: 'brain', why: known[0].why + `（经形参 ⟪${name}⟫ 的 ${uniq.length} 个调用点实参）` };
+}
+
 /**
  * 「这一发打的是**哪张面**」 —— 只从 URL 字面量里能追到的 host 推出。
  *

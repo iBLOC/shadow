@@ -79,7 +79,7 @@ import { stripComments, makeLineIndex } from './lib/strip-comments.mjs';
 // `scripts/lib/credentials.mjs` 来 ⇒ ⇒ **本文件不再抄一份** ⇒ ⇒ 抄一次就会
 // 漂一次 ⇒ ⇒ 漂了就会出**假红**（明明递了钥匙却报「必 401」）⇒ ⇒ 而「红」
 // 比漏报更坑：会让人去改**已经改对**的代码 ⇒ ⇒ 引入新 bug。
-import { canPassDoor, scanRustHost, scanDartLeg, urlLiteralOf, classifyFace, literalHostOf } from './lib/credentials.mjs';
+import { canPassDoor, scanRustHost, scanDartLeg, urlLiteralOf, classifyFace, literalHostOf, paramCallFace } from './lib/credentials.mjs';
 // ⚠️⚠️ **分母搬家**：路由→门这一跳**只经** `lib/door-policy.mjs` 的镜像
 // （与端脑 `src/api/door.rs` 逐条对齐，由 check-door-policy-parity 判住）。
 // 本文件里**不许再写一把第二尺子** ⇒ ⇒ 抄一次漂一次 ⇒ 漂了出假红。
@@ -428,7 +428,24 @@ function brainFaceLiteral(desktopSrc) {
 function judgeCall(code, callText, entries, brain, ctx, isUnifiedClient) {
   const method = methodOf(callText);
   const urlText = firstArg(callText);
-  const lit = urlLiteralOf(code, urlText, ctx);
+  let lit = urlLiteralOf(code, urlText, ctx);
+  // ⑫ 值住在**形参** ⇒ 实参住在**调用点**（真现场 ontologyClient 的 send<T>(url)）。
+  // 裸标识符追不到赋值 ⇒ 它可能是所在函数的形参 ⇒ 同文件追该函数的调用点实参。
+  if (lit === null) {
+    const bare = /^([A-Za-z_$][A-Za-z0-9_$]*)$/.exec(urlText.trim());
+    if (bare) {
+      const pf = paramCallFace(code, bare[1], brain, ctx, ctx && ctx.at);
+      if (pf.lit) {
+        lit = pf.lit;
+      } else if (pf.face === 'other') {
+        return { bucket: 'other', route: '(别的面) ' + urlText.slice(0, 40), how: pf.why + ' ⇒ 不受端脑门表管' };
+      } else if (pf.face === 'brain') {
+        return { bucket: 'unknown', route: '(路径认不出)', why: `面追到大脑（形参 ⟪${bare[1]}⟫ 经调用点实参）⇒ 路径是运行时值 ⇒ 静态判不了路由` };
+      } else if (pf.why) {
+        return { bucket: 'unknown', route: '(面认不出) ' + urlText.slice(0, 40), why: pf.why };
+      }
+    }
+  }
 
   // ① 先归面 —— 顺序就是牙（`/v1/* * auto` 会把别的进程也吞进分母）。
   if (lit === null) {
@@ -514,7 +531,7 @@ function scanClient(root, entries, brain) {
     let idx = -1;
     while ((idx = code.indexOf('fetch(', idx + 1)) !== -1) {
       const callText = extractCall(code, idx);
-      const r = judgeCall(code, callText, entries, brain, { fileRel: rel, codeMap }, isUnifiedClient);
+      const r = judgeCall(code, callText, entries, brain, { fileRel: rel, codeMap, at: idx }, isUnifiedClient);
       const line = lineOf(idx);
       if (r.bucket === 'red') red.push({ rel, line, ...r });
       else if (r.bucket === 'unknown') unknown.push({ rel, line, ...r });
@@ -927,6 +944,21 @@ const SELF_TEST_CASES = [
     name: '⚠️ 盲区⑪（补三十四新钉）：**模板字符串里的 `//`** 不是注释（真现场 discoveryClient.ts:80 `http://${host}:${port}/health` 的模板——旧版不认反引号 ⇒ URL 从 `//` 起整行被当注释抹掉 ⇒ 尺子看见半个 URL 还说「不是字面量」；同一行模板后面的代码也被抹 ⇒ 那一发整个失明）⇒ 写全 host 的模板 URL 照常判（POST＋只带影子锁 ⇒ 红；退模板那一站 ⇒ 恰好这一格红）',
     code: "await fetch(`http://127.0.0.1:60080/models/providers`, { method: 'POST', headers: { 'X-Shadow-Key': key } });",
     want: 'red',
+  },
+  {
+    name: '⚠️ 盲区⑫（补三十五新钉）：URL 住在**形参**里 ⇒ 实参住在**调用点**（真现场 ontologyClient.ts:274 `send<T>(url)`／weatherClient 的 fetchImpl 包装）⇒ 调用点写全外部 host ⇒ 「别的面」（旧尺子：只说「URL 不是字面量/模板」；退形参那一站 ⇒ 恰好这一格红）',
+    code: "class W {\n  private fetchJson(url: string): Promise<unknown> {\n    return fetch(url);\n  }\n  run(): Promise<unknown> {\n    return this.fetchJson(`https://api.example-weather.com/v1/forecast?x=1`);\n  }\n}",
+    want: 'other',
+  },
+  {
+    name: '⚠️ 盲区⑫的正控：同一形状、调用点写**大脑面**模板＋带钥匙 ⇒ 绿（各调用点字面量一致 ⇒ lit 透传、门表照判；退形参那一站 ⇒ 恰好这一格红）',
+    code: "class B {\n  private send(url: string): Promise<unknown> {\n    return fetch(url, { headers: await adminHeaders() });\n  }\n  run(): Promise<unknown> {\n    const BASE = 'http://127.0.0.1:60080';\n    return this.send(`${BASE}/models/providers`);\n  }\n}",
+    want: 'green',
+  },
+  {
+    name: '⚠️ 盲区⑫的另一格：形参的函数**本文件里没有调用方** ⇒ 「判不了」并说「没有调用方」（不许猜面——跨文件调用点在这一站之外 ⇒ 只 claim 量过的；真现场 certificateStore.ts:38 requestCertificate 那一族）',
+    code: "class D {\n  private orphan(url: string): Promise<unknown> {\n    return fetch(url);\n  }\n}",
+    want: 'unknown',
   },
 ];
 
@@ -2125,7 +2157,7 @@ function runSelfTest() {
       // 大脑面 ⇒ 那一发被判成「该带钥匙」⇒ 假红。
       // ⇒ ⇒ 自检与真扫描走**同一个** judgeCall（同一把尺子，不抄第二份）。
       got = judgeCall(code, callText, SELF_TEST_ENTRIES, SELF_TEST_BRAIN,
-        { fileRel: c.fileRel || 'probe.ts', codeMap: SELF_TEST_MODULES }, false).bucket;
+        { fileRel: c.fileRel || 'probe.ts', codeMap: SELF_TEST_MODULES, at: idx }, false).bucket;
     }
     const ok = got === c.want;
     total++;
