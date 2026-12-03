@@ -923,6 +923,11 @@ const SELF_TEST_CASES = [
     code: "class MRClient {\n  private overrideBaseUrl?: string;\n  constructor(baseUrl?: string) {\n    this.overrideBaseUrl = baseUrl;\n  }\n  private getBaseUrl(): string {\n    if (this.overrideBaseUrl) return this.overrideBaseUrl;\n    return useTelencephalonStore.getState().connection.baseUrl;\n  }\n  run() {\n    const url = `${this.getBaseUrl()}/models/providers`;\n    return fetch(url, { headers: await adminHeaders() });\n  }\n}",
     want: 'green',
   },
+  {
+    name: '⚠️ 盲区⑪（补三十四新钉）：**模板字符串里的 `//`** 不是注释（真现场 discoveryClient.ts:80 `http://${host}:${port}/health` 的模板——旧版不认反引号 ⇒ URL 从 `//` 起整行被当注释抹掉 ⇒ 尺子看见半个 URL 还说「不是字面量」；同一行模板后面的代码也被抹 ⇒ 那一发整个失明）⇒ 写全 host 的模板 URL 照常判（POST＋只带影子锁 ⇒ 红；退模板那一站 ⇒ 恰好这一格红）',
+    code: "await fetch(`http://127.0.0.1:60080/models/providers`, { method: 'POST', headers: { 'X-Shadow-Key': key } });",
+    want: 'red',
+  },
 ];
 
 /**

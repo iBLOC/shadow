@@ -21,6 +21,78 @@
  */
 
 /**
+ * 拷一份字符串字面量（`'…'`／`"…"`）：内容**原样保留**（转义与换行照抄）。
+ * 返回结束后的下标（未闭合 ⇒ 跑到文件尾）。
+ */
+function copyQuoted(src, start, emit) {
+  const n = src.length;
+  const quote = src[start];
+  emit(quote);
+  let i = start + 1;
+  while (i < n) {
+    if (src[i] === '\\') { emit(src.slice(i, i + 2)); i += 2; continue; }
+    emit(src[i] === '\n' ? '\n' : src[i]);
+    if (src[i] === quote) return i + 1;
+    i++;
+  }
+  return i;
+}
+
+/**
+ * 拷一份**模板字符串**（`` `…` ``）：文本段**原样保留**——里面的 `//` 不是注释
+ * （真现场 `discoveryClient.ts:80` 的 `` `http://${host}:${port}/health` ``：
+ * 旧版不认反引号 ⇒ URL 从 `//` 起被当行注释截断 ⇒ 尺子看见半个 URL，
+ * 还说它「不是字面量/模板」——它明明是）。`${…}` 插值段里是**代码**：
+ * 注释照旧抹成空格（长度与行数不变），插值里的字符串／嵌套模板递归跳。
+ * 返回结束后的下标（未闭合 ⇒ 跑到文件尾）。
+ */
+function copyTemplate(src, start, emit) {
+  const n = src.length;
+  emit('`');
+  let i = start + 1;
+  while (i < n) {
+    const ch = src[i];
+    if (ch === '\\') { emit(src.slice(i, i + 2)); i += 2; continue; }
+    if (ch === '`') { emit('`'); return i + 1; }
+    if (ch === '$' && src[i + 1] === '{') {
+      emit('${');
+      i += 2;
+      let depth = 1;
+      while (i < n && depth > 0) {
+        const c = src[i];
+        if (c === '\\') { emit(src.slice(i, i + 2)); i += 2; continue; }
+        if (c === "'" || c === '"') { i = copyQuoted(src, i, emit); continue; }
+        if (c === '`') { i = copyTemplate(src, i, emit); continue; }
+        if (c === '/' && src[i + 1] === '/') {
+          while (i < n && src[i] !== '\n') { emit(' '); i++; }
+          continue;
+        }
+        if (c === '/' && src[i + 1] === '*') {
+          emit('  '); i += 2;
+          while (i < n && !(src[i] === '*' && src[i + 1] === '/')) {
+            emit(src[i] === '\n' ? '\n' : ' ');
+            i++;
+          }
+          if (i < n) { emit('  '); i += 2; }
+          continue;
+        }
+        if (c === '{') depth++;
+        else if (c === '}') {
+          depth--;
+          if (depth === 0) { emit('}'); i++; break; }
+        }
+        emit(c === '\n' ? '\n' : c);
+        i++;
+      }
+      continue;
+    }
+    emit(ch === '\n' ? '\n' : ch);
+    i++;
+  }
+  return i;
+}
+
+/**
  * @param {string} src 源文件内容
  * @param {{nested?: boolean, rust?: boolean}} opts
  *   `nested` = 块注释可嵌套（Rust）；`rust` = 按 Rust 的词法规则处理引号。
@@ -94,6 +166,16 @@ export function stripComments(src, { nested, rust }) {
         out += src[i] === '\n' ? '\n' : src[i];
         i++;
       }
+      continue;
+    }
+    if (ch === '`' && !rust) {
+      // ⚠️ **模板字符串那一站**（TS）—— `` `…` `` 里的 `//` 不是注释。
+      // 旧版不认反引号 ⇒ 模板里带 `//`（写全 URL 的那族：`` `http://…` ``）
+      // 从 `//` 起整行被抹掉 ⇒ 尺子看见半个 URL 还说「不是字面量/模板」；
+      // 更坏的是同一行里模板**后面**的代码也被抹掉 ⇒ 那一发**整个**失明。
+      // 内容原样保留（`copyTemplate`）；`${…}` 插值里是代码 ⇒ 注释照旧剥。
+      // ⚠️ `rust` 时反引号不是字符串记号 ⇒ 不进这一站（Rust 行为逐字不变）。
+      i = copyTemplate(src, i, (s) => { out += s; });
       continue;
     }
     if (ch === "'") {
