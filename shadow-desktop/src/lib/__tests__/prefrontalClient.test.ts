@@ -13,6 +13,18 @@ vi.mock('../platform', () => ({
 
 vi.mock('../telencephalonClient', () => ({
   telencephalonClient: { setBaseUrl: vi.fn() },
+  // ⚠️ 2026-12-03：client 现在**还要** `parseTelencephalonErrorCode`
+  //   （端脑那枚数字码）⇒ ⇒ mock 少给这个导出 ⇒ ⇒ **整个模块 import 就炸**
+  //   ⇒ ⇒ 那一整个文件的判据全红 ⇒ ⇒ 通形:**mock 要跟上 client 的依赖**。
+  parseTelencephalonErrorCode: (body: string): number | undefined => {
+    try {
+      const parsed = JSON.parse(body) as { error?: { code?: number } };
+      const code = parsed?.error?.code;
+      return typeof code === 'number' ? code : undefined;
+    } catch {
+      return undefined;
+    }
+  },
 }));
 
 vi.mock('../../stores/telencephalonStore', () => ({

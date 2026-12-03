@@ -43,8 +43,16 @@ void main() {
       );
       final params = openai['function']['parameters'] as Map<String, dynamic>;
       expect(params['type'], 'object');
-      expect((params['properties'] as Map).keys.toSet(), {'prompt', 'size', 'model'});
+      expect(
+        (params['properties'] as Map).keys.toSet(),
+        {'prompt', 'size', 'model', 'required_permissions', 'reference_image'},
+      );
       expect(params['required'], ['prompt']);
+      // ⚠️ **权限声明要钉住**（媒体生成那一档 `media_generate`）—— 模型不
+      //   声明 ⇒ ⇒ 客户端拒调（不许越权生成）。
+      final props = params['properties'] as Map<String, dynamic>;
+      expect((props['required_permissions'] as Map)['items']['enum'],
+          ['media_generate']);
     });
 
     test('执行成功：report = l10n 那一句（不带 base64），images 带字节形状', () async {

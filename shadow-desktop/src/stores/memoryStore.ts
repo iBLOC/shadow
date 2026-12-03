@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Memory, SearchResult } from '../types';
-import { hippocampusClient } from '../lib/hippocampusClient';
+import { hippocampusClient, HippocampusRequestError } from '../lib/hippocampusClient';
 import { ontologyClient } from '../lib/ontologyClient';
 
 /** 新增记忆时调用方能给的东西（其余字段由服务端生成）。 */
@@ -25,6 +25,13 @@ interface MemoryState {
   hasSearched: boolean;
   isLoading: boolean;
   error: string | null;
+  /**
+   * 那次失败的**机器码**（海马体那族的字符串码）—— 界面**按族分因**用。
+   *
+   * ⚠️ 与 `error` 是**同一个失败的两格**（不是两份真相）⇒ ⇒ `error` 给人看，
+   *    `errorCode` 给机器看 ⇒ ⇒ 解不出 ⇒ ⇒ `null`（**不编码**）。
+   */
+  errorCode: string | null;
   currentSessionId: string | null;
   /**
    * 当前人格 / 租户 id —— `null` = 还没定（海马体按默认租户 `"default"` 读）。
@@ -49,8 +56,25 @@ interface MemoryState {
   clearError: () => void;
 }
 
-const toMessage = (e: unknown, fallback: string): string =>
-  e instanceof Error ? e.message : fallback;
+/**
+ * 失败 ⇒ ⇒ **两格**：给人看的文案 ＋ 给机器看的**码**。
+ *
+ * ⚠️ 码从**错误对象**上取（`HippocampusRequestError.code`）⇒ ⇒ **不从文案里猜**
+ * ⇒ ⇒ 文案一改 ⇒ ⇒ 界面的分因**不受影响**。
+ * ⚠️ 不是那个错误对象 ⇒ ⇒ 没有码（`null`）⇒ ⇒ **不许编**。
+ */
+const toFailure = (
+  e: unknown,
+  fallback: string,
+): { error: string; errorCode: string | null } => {
+  if (e instanceof HippocampusRequestError) {
+    return { error: e.message, errorCode: e.code ?? null };
+  }
+  if (e instanceof Error) {
+    return { error: e.message, errorCode: null };
+  }
+  return { error: fallback, errorCode: null };
+};
 
 /**
  * 记忆 store。
@@ -80,11 +104,12 @@ export const useMemoryStore = create<MemoryState>()(
       hasSearched: false,
       isLoading: false,
       error: null,
+      errorCode: null,
       currentSessionId: null,
       personaId: null,
 
       addMemory: async (input) => {
-        set({ isLoading: true, error: null });
+        set({ isLoading: true, error: null, errorCode: null });
         try {
           const memory = await hippocampusClient.addMemory({
             uri: `memory://${Date.now()}`,
@@ -98,14 +123,14 @@ export const useMemoryStore = create<MemoryState>()(
           }));
         } catch (e) {
           set({
-            error: toMessage(e, 'Failed to add memory'),
+            ...toFailure(e, 'Failed to add memory'),
             isLoading: false,
           });
         }
       },
 
       removeMemory: async (id) => {
-        set({ isLoading: true, error: null });
+        set({ isLoading: true, error: null, errorCode: null });
         try {
           await hippocampusClient.deleteMemory(id);
           set((state) => ({
@@ -117,14 +142,14 @@ export const useMemoryStore = create<MemoryState>()(
           }));
         } catch (e) {
           set({
-            error: toMessage(e, 'Failed to delete memory'),
+            ...toFailure(e, 'Failed to delete memory'),
             isLoading: false,
           });
         }
       },
 
       updateMemory: async (id, patch) => {
-        set({ isLoading: true, error: null });
+        set({ isLoading: true, error: null, errorCode: null });
         try {
           const memory = await hippocampusClient.updateMemory(id, patch);
           set((state) => ({
@@ -136,7 +161,7 @@ export const useMemoryStore = create<MemoryState>()(
           }));
         } catch (e) {
           set({
-            error: toMessage(e, 'Failed to update memory'),
+            ...toFailure(e, 'Failed to update memory'),
             isLoading: false,
           });
         }
@@ -146,10 +171,10 @@ export const useMemoryStore = create<MemoryState>()(
         const trimmed = query.trim();
         if (!trimmed) {
           // 空查询 = 清掉搜索态，回落到完整列表。
-          set({ searchResults: [], hasSearched: false, error: null });
+          set({ searchResults: [], hasSearched: false, error: null, errorCode: null });
           return;
         }
-        set({ isLoading: true, error: null });
+        set({ isLoading: true, error: null, errorCode: null });
         try {
           const searchResults = await hippocampusClient.searchMemories(
             trimmed,
@@ -158,14 +183,14 @@ export const useMemoryStore = create<MemoryState>()(
           set({ searchResults, hasSearched: true, isLoading: false });
         } catch (e) {
           set({
-            error: toMessage(e, 'Search failed'),
+            ...toFailure(e, 'Search failed'),
             isLoading: false,
           });
         }
       },
 
       fetchMemories: async (dimension) => {
-        set({ isLoading: true, error: null });
+        set({ isLoading: true, error: null, errorCode: null });
         try {
           const memories = await hippocampusClient.listMemories(
             dimension ? { dimension } : {}
@@ -173,7 +198,7 @@ export const useMemoryStore = create<MemoryState>()(
           set({ memories, isLoading: false });
         } catch (e) {
           set({
-            error: toMessage(e, 'Failed to fetch memories'),
+            ...toFailure(e, 'Failed to fetch memories'),
             isLoading: false,
           });
         }
@@ -196,7 +221,7 @@ export const useMemoryStore = create<MemoryState>()(
         set({ personaId });
       },
 
-      clearError: () => set({ error: null }),
+      clearError: () => set({ error: null, errorCode: null }),
     }),
     {
       name: 'shadow-memory-storage',

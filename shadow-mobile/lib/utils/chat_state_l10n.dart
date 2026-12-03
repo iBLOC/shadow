@@ -11,6 +11,8 @@ extension ChatStateL10n on ChatState {
         return l10n.chatAttachmentFailed(errorMessageArg ?? '');
       case ChatStateL10nKey.errorBrainNotReady:
         return l10n.chatBrainNotReady;
+      case ChatStateL10nKey.errorSessionCreateFailed:
+        return l10n.chatSessionCreateFailed(errorMessageArg ?? '');
     }
   }
 }

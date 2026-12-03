@@ -270,7 +270,31 @@ enum ChatStateL10nKey {
   /// [`ChatNotifier._brainRunningProvider`] 的注入点：**大脑没在跑 ＋
   /// 失败是连接形状**才落这一档；大脑在跑时的失败照旧报原文。
   errorBrainNotReady,
+
+  /// **会话没建起来**（2026-12-03）—— 端脑那一步（`POST /shadow/v1/conversations`）
+  ///   失败 ⇒ ⇒ 界面**按族分因**（端脑那枚**数字码**）⇒ ⇒ 「没配」「不成立」
+  ///   「重了」「坏了」在聊天这一格**分得开**。
+  ///
+  /// ⚠️ **以前这一格只有单元级读数** —— `ConversationModeNotifier.connect()`
+  ///   那条路在移动端**没有任何调用点** ⇒ ⇒ 「会话创建失败」在真机上**走不到**
+  ///   ⇒ ⇒ 失败长得像成功（用户只看到一句笼统的 `Error: …`）。
+  ///   ⇒ ⇒ 现在挂在**真在跑**的那一跳上（`createConversation`）。
+  errorSessionCreateFailed,
 }
+
+/// 那次失败的**机器码**（端脑那枚**数字码**）—— **只从错误对象上取**。
+///
+/// ⚠️ **不从文案里猜** ⇒ ⇒ 换个文案就失效那一族，不会发生在这一刀。
+/// ⚠️ 非那一类异常 ⇒ ⇒ `null`（**不编**）—— 「解不出」与「机器码是 0」
+///   是**两件事**（端脑的码从 4000 起）。
+int? chatErrorCodeOf(Object e) =>
+    e is TelencephalonException ? e.code : null;
+
+/// 这一轮失败在**哪一步**。
+///
+/// ⚠️ **为什么要有它** —— 「会话创建失败」与「这一轮生成失败」是**两件事**
+///   ⇒ ⇒ 界面要说得清是**哪一步** ⇒ ⇒ 而**码**说得出「为什么」。
+enum ChatTurnFailureStage { createConversation }
 
 /// Chat state
 class ChatState {
@@ -278,6 +302,13 @@ class ChatState {
   final String? errorMessage;
   final ChatStateL10nKey? errorMessageL10nKey;
   final String? errorMessageArg;
+
+  /// 那次失败的**机器码**（端脑那枚**数字码**）—— 界面**按族分因**用。
+  ///
+  /// ⚠️ **并列字段**（不替换 `errorMessage`）⇒ ⇒ 既有读法全不受影响。
+  /// ⚠️ 解不出 ⇒ ⇒ `null`（**不编码**）⇒ ⇒ 「没有机器码」与「机器码是 0」
+  ///   是**两件事**（端脑的码从 4000 起）。
+  final int? errorCode;
   final bool isRecordingAudio;
   final List<MultimodalInput> attachments;
 
@@ -343,6 +374,7 @@ class ChatState {
     this.errorMessage,
     this.errorMessageL10nKey,
     this.errorMessageArg,
+    this.errorCode,
     this.isRecordingAudio = false,
     this.attachments = const [],
     this.streamingText = '',
@@ -385,6 +417,7 @@ class ChatState {
     Object? errorMessage = _omit,
     Object? errorMessageL10nKey = _omit,
     Object? errorMessageArg = _omit,
+    Object? errorCode = _omit,
     bool? isRecordingAudio,
     List<MultimodalInput>? attachments,
     String? streamingText,
@@ -411,6 +444,13 @@ class ChatState {
           : (identical(errorMessageArg, _omit)
                 ? this.errorMessageArg
                 : errorMessageArg as String?),
+      // ⚠️ **码跟着错误一起清** —— 一次**新**失败不许带着**旧**码
+      //   ⇒ ⇒ 否则界面会拿旧码说新错的因（说错因）。
+      errorCode: clearError
+          ? null
+          : (identical(errorCode, _omit)
+                ? this.errorCode
+                : errorCode as int?),
       isRecordingAudio: isRecordingAudio ?? this.isRecordingAudio,
       attachments: attachments ?? this.attachments,
       streamingText: streamingText ?? this.streamingText,
@@ -550,6 +590,12 @@ class ChatNotifier extends StateNotifier<ChatState> {
   /// `RUN_FINISHED { outcome: cancelled }`（服务端确认）⇒ ⇒
   /// **任一为真 ⇒ 这一轮就是「被停的」** ⇒ ⇒ 半截回复**标出来**。
   bool _stoppedThisTurn = false;
+
+  /// **这一轮失败在「哪一步」**（2026-12-03）—— 「建会话」这一步失败
+  /// ⇒ ⇒ 界面**说得出是哪一步**（而不是一句笼统的 `Error: …`）。
+  ///
+  /// ⚠️ **每轮清零**（见漏斗那一格）⇒ ⇒ 上一轮的标记不会**染到**这一轮。
+  ChatTurnFailureStage? _turnFailureStage;
 
   /// **本轮已点过头的「手机操作」** —— 「模拟用户行为一轮只授权一次」的缓存。
   ///
@@ -1176,6 +1222,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
     // ⚠️ **新一轮 ⇒ 「被按停」的标记清零** ⇒ ⇒ 否则上一轮的标记会
     // **染到这一轮** ⇒ ⇒ 这一轮的回复被标成「已停止」⇒ ⇒ 界面在说假话。
     _stoppedThisTurn = false;
+    // ⚠️ **新一轮 ⇒ 「失败在哪一步」的标记清零** ⇒ ⇒ 否则上一轮的标记
+    //   会**染到这一轮** ⇒ ⇒ 这一轮的失败被说成上一步的错（说错因）。
+    _turnFailureStage = null;
     // ⚠️ **闸门（漏斗就在这儿）**：上一次切会话失败了 ⇒ 现在**不知道自己在
     // 哪条会话里** ⇒ ⇒ 不许写 ⇒ ⇒ 否则用户以为自己在 B、消息却落进 A
     // ⇒ ⇒ **消息落错会话**（它看起来是成功的）。
@@ -1226,11 +1275,22 @@ class ChatNotifier extends StateNotifier<ChatState> {
       if (existing != null) {
         sessionId = existing;
       } else {
-        final created = await _telencephalonClient.createConversation(
-          systemPrompt: _systemPromptProvider(),
-        );
-        sessionId = created.id;
-        createdAgent = created.agent;
+        // ⚠️ **建会话失败要说清是「建会话」这一步**（2026-12-03）——
+        //   这一跳走端脑方言（`POST /shadow/v1/conversations`）⇒ ⇒ 失败体是
+        //   端脑自己的 `{"error":{"code":4040,…}}` ⇒ ⇒ **有数字码** ⇒ ⇒
+        //   界面**按族分因**（「没配」「不成立」「重了」「坏了」分得开）。
+        try {
+          final created = await _telencephalonClient.createConversation(
+            systemPrompt: _systemPromptProvider(),
+          );
+          sessionId = created.id;
+          createdAgent = created.agent;
+        } catch (e) {
+          // ⚠️ 记下「这一步」⇒ ⇒ 外层 catch 能说清**哪一步**失败
+          //   ⇒ ⇒ 而不是一句笼统的 `Error: …`。
+          _turnFailureStage = ChatTurnFailureStage.createConversation;
+          rethrow;
+        }
       }
       _currentSessionId = sessionId;
       state = state.copyWith(sessionId: sessionId);
@@ -1526,6 +1586,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
         state = state.copyWith(
           errorMessage: friendly,
           errorMessageL10nKey: ChatStateL10nKey.errorBrainNotReady,
+          // ⚠️ **这一档没有码**（连接形状的失败没有机器码）⇒ ⇒ 显式清掉
+          //   ⇒ ⇒ 不许拿**上一次**的旧码说这一次的因。
+          errorCode: null,
           messages: [
             ...state.messages,
             ChatMessageModel(friendly, ChatRole.system, createdAt: DateTime.now()),
@@ -1536,13 +1599,32 @@ class ChatNotifier extends StateNotifier<ChatState> {
         );
         return;
       }
+      // ⚠️ **失败要说清是「哪一步」**（2026-12-03）—— 「建会话」这一步
+      //   失败 ⇒ ⇒ 界面**按族分因**（端脑那枚数字码）⇒ ⇒ 「没配」「不成立」
+      //   「重了」「坏了」在聊天这一格**分得开**。
+      //
+      // ⚠️⚠️ **但只有「有码」才归因**（2026-12-03 撞出来的）—— 连接形状的
+      //   失败（大脑在跑、连不上）**没有族码** ⇒ ⇒ 那正是**真缺陷** ⇒ ⇒
+      //   必须**原文照报**（`Error: …`）⇒ ⇒ 不许被友好文案盖掉 ⇒ ⇒
+      //   通形:**有码 ⇒ ⇒ 按族说人话；没码 ⇒ ⇒ 原文照报**。
+      final int? failureCode = chatErrorCodeOf(e);
+      final bool isCreateFailure =
+          _turnFailureStage == ChatTurnFailureStage.createConversation;
+      final bool canNameFamily = isCreateFailure && failureCode != null;
+      final String failureText = canNameFamily
+          ? currentL10n().chatSessionCreateFailed(e.toString())
+          : 'Error: $e';
       state = state.copyWith(
-        errorMessage: 'Error: $e',
-        errorMessageL10nKey: ChatStateL10nKey.errorGeneric,
+        errorMessage: failureText,
+        errorMessageL10nKey: canNameFamily
+            ? ChatStateL10nKey.errorSessionCreateFailed
+            : ChatStateL10nKey.errorGeneric,
         errorMessageArg: e.toString(),
+        // ⚠️ **码留住**（端脑那枚数字码）⇒ ⇒ 界面**按族分因**不必从文案里猜。
+        errorCode: failureCode,
         messages: [
           ...state.messages,
-          ChatMessageModel('Error: $e', ChatRole.system, createdAt: DateTime.now()),
+          ChatMessageModel(failureText, ChatRole.system, createdAt: DateTime.now()),
         ],
         turn: closeTurn(state.turn),
         attachments: [],

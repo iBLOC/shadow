@@ -353,6 +353,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'The brain isn\'t ready yet (it may still be starting, or it was stopped manually) — wait a few seconds and try again.';
 
   @override
+  String chatSessionCreateFailed(String reason) {
+    return 'The conversation could not be created (the brain side failed): $reason';
+  }
+
+  @override
   String get videoTapToPlay => 'Tap to play video';
 
   @override
@@ -967,29 +972,28 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String memoryUnavailableReason(Object reason) {
+  String failureKindReason(Object reason) {
     return 'Reason: $reason';
   }
 
   @override
-  String get memoryFailureNotConfigured =>
-      'This brain has no storage face running (no memory backend configured).';
+  String get failureKindNotConfigured =>
+      'This brain isn\'t set up for this face (the backend isn\'t running, or it\'s missing configuration).';
 
   @override
-  String get memoryFailureNotFound =>
-      'There is nothing here (the brain says: not found).';
+  String get failureKindNotFound => 'There is nothing here.';
 
   @override
-  String get memoryFailureInvalidInput => 'That request does not hold up.';
+  String get failureKindInvalidInput => 'That request does not hold up.';
 
   @override
-  String get memoryFailureConflict => 'That already exists.';
+  String get failureKindConflict => 'That already exists.';
 
   @override
-  String get memoryFailureServerError => 'The brain hit an error.';
+  String get failureKindServerError => 'The brain hit an error.';
 
   @override
-  String get memoryFailureUnknown => 'Cannot read the memory face.';
+  String get failureKindUnknown => 'Cannot read this face.';
 
   @override
   String get commonAll => 'All';
@@ -1433,6 +1437,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String soulHistoryLoadFailed(String error) {
     return 'Failed to load history: $error';
+  }
+
+  @override
+  String soulLoadFailed(Object error) {
+    return 'Failed to load the soul: $error';
   }
 
   @override

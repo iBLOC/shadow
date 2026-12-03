@@ -8,6 +8,7 @@ import '../services/client_tools/client_tool_registry.dart';
 import '../widgets/conversation_running_badge.dart';
 import '../providers/telencephalon_provider.dart';
 import '../services/telencephalon/telencephalon_client.dart';
+import '../utils/failure_kind.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/glass_button.dart';
 import '../widgets/models/lobe_labels.dart';
@@ -26,6 +27,12 @@ class ConversationsState {
   final bool isLoading;
   final String? error;
 
+  /// ⚠️ **端脑那枚机器码**（数字，2026-12-03）—— 给机器看的那一枚。
+  ///
+  /// ⚠️ **并列字段**（不替换 `error`）⇒ ⇒ 既有读法全不受影响 ⇒ ⇒ 零破坏面。
+  /// ⚠️ 解不出 ⇒ ⇒ `null`（**不编码**）⇒ ⇒ 「没有机器码」与「机器码是 0」是两件事。
+  final int? errorCode;
+
   /// **归档箱**开着吗？
   ///
   /// ⚠️ 默认 **false** ⇒ ⇒ 列表只显示**未归档**的会话（归档是软标记，
@@ -36,23 +43,49 @@ class ConversationsState {
     this.conversations = const [],
     this.isLoading = false,
     this.error,
+    this.errorCode,
     this.showArchived = false,
   });
 
   ConversationsState copyWith({
     List<ConversationInfo>? conversations,
     bool? isLoading,
-    String? error,
+    Object? error = _omit,
+    Object? errorCode = _omit,
     bool? showArchived,
   }) {
     return ConversationsState(
       conversations: conversations ?? this.conversations,
       isLoading: isLoading ?? this.isLoading,
-      error: error,
+      // ⚠️⚠️ **哨兵**（2026-12-03）—— 以前写的是 `error: error`
+      // ⇒ ⇒ 任何一次**没提 error** 的更新都把错误**清成 null**
+      // ⇒ ⇒ 「加载失败」那一格**下一次更新就没了**⇒ ⇒ 用户只看到
+      // ⇒ ⇒ 「空的会话列表」⇒ ⇒ **失败长得像成功**（同 `MemoryState` 那一族）。
+      error: identical(error, _omit) ? this.error : error as String?,
+      // ⚠️ **哨兵**（同 `error` 那一格）—— 码**跟着错误一起清**
+      // ⇒ ⇒ 「旧码留在新错误旁边」也不许（说错因）。
+      errorCode: identical(errorCode, _omit)
+          ? this.errorCode
+          : errorCode as int?,
       showArchived: showArchived ?? this.showArchived,
     );
   }
 }
+
+/// 「**没传**」的哨兵 —— 让 `copyWith` 能**显式**把某格置空。
+class _CopyWithOmit {
+  const _CopyWithOmit();
+}
+
+const _omit = _CopyWithOmit();
+
+/// **端脑那枚码**（数字）—— **只从错误对象上取**（不许从文案里猜）⇒ ⇒
+/// 换个文案就失效那一族，不会发生在这一刀。
+///
+/// ⚠️ 非那一类异常 ⇒ ⇒ `null`（**不编**）—— 「解不出」与「机器码是 0」
+///    是**两件事**。
+int? conversationErrorCodeOf(Object e) =>
+    e is TelencephalonException ? e.code : null;
 
 class ConversationInfo {
   final String id;
@@ -103,7 +136,7 @@ class ConversationsNotifier extends StateNotifier<ConversationsState> {
     : super(const ConversationsState(isLoading: true));
 
   Future<void> loadConversations() async {
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true, error: null, errorCode: null);
     try {
       // ⚠️ 归档箱开着 ⇒ ⇒ 只列**归档**的那批；否则只列**未归档**的。
       // ⇒ ⇒ 两批**互斥**，用户不会在两个地方看到同一条会话。
@@ -132,7 +165,12 @@ class ConversationsNotifier extends StateNotifier<ConversationsState> {
         isLoading: false,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        error: e.toString(),
+        // ⚠️ **码从证据上取**（不许从文案里猜）⇒ ⇒ 无码就是 null（不编）。
+        errorCode: conversationErrorCodeOf(e),
+      );
     }
   }
 
@@ -432,6 +470,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
           : convState.error != null
           ? _ConversationLoadError(
               error: convState.error!,
+              // ⚠️ **按族分因**（2026-12-03）—— 有码 ⇒ ⇒ 说人话（是哪一族）；
+              // 没有码 ⇒ ⇒ **只显示原文**（老行为一字不改）⇒ ⇒ 零破坏面。
+              failureLabel: failureKindLabel(
+                AppLocalizations.of(context)!,
+                telencephalonFailureKind(convState.errorCode),
+              ),
               onRetry: () => ref
                   .read(conversationsNotifierProvider.notifier)
                   .loadConversations(),
@@ -893,9 +937,18 @@ class _ConversationCard extends StatelessWidget {
 class _ConversationLoadError extends StatelessWidget {
   /// 真实原因（端脑回的状态码 + 正文，或连接错误）。
   final String error;
+
+  /// ⚠️ **族文案**（有码时才有）—— `null` ⇒ ⇒ **没有码 ⇒ ⇒ 没有族**
+  /// ⇒ ⇒ 界面只显示**原文**（老句子一字不改）⇒ ⇒ 零破坏面。
+  final String? failureLabel;
+
   final VoidCallback onRetry;
 
-  const _ConversationLoadError({required this.error, required this.onRetry});
+  const _ConversationLoadError({
+    required this.error,
+    required this.onRetry,
+    this.failureLabel,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -917,13 +970,31 @@ class _ConversationLoadError extends StatelessWidget {
               color: textColor.withValues(alpha: 0.6),
             ),
             const SizedBox(height: 16),
-            Text(
-              l10n.errorGeneric(error),
-              textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(color: textColor),
-            ),
+            if (failureLabel != null) ...[
+              Text(
+                failureLabel!,
+                textAlign: TextAlign.center,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(color: textColor),
+              ),
+              const SizedBox(height: 8),
+              // ⚠️ **原文仍在**（说真话：原始错误不许被吃掉）
+              Text(
+                l10n.errorGeneric(error),
+                textAlign: TextAlign.center,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: textColor),
+              ),
+            ] else
+              Text(
+                l10n.errorGeneric(error),
+                textAlign: TextAlign.center,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(color: textColor),
+              ),
             const SizedBox(height: 20),
             GlassButton(
               label: l10n.commonRefresh,

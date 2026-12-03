@@ -182,6 +182,19 @@ jobs:
       - name: Speaker facts gate check (self-test)
         run: node shadow/scripts/check-speaker-facts.mjs --self-test
 
+      # 跨端族表一致性闸 —— 「同一张表两份实现」不许漂。
+      # ⚠️ 桌面端与移动端各有一份「海马体族码 ⇒ 界面那一族」的映射表
+      #    （跨语言 ⇒ ⇒ 没法共享一份源码）⇒ ⇒ 改一边、另一边还在 ⇒ ⇒
+      #    两端界面会对同一族说不同的话 ⇒ ⇒ 唯一的证据是**两份一起比**。
+      # ⚠️ 它**不在** check-speaker-facts 里（那道闸「每个文件一个主人」
+      #    ⇒ ⇒ 同一闸里再有一条依赖两端文件的规则 ⇒ ⇒ 自检的
+      #    「恰好红 1 条」就废了）⇒ ⇒ 独立成闸。
+      - name: Error code parity gate check
+        run: node shadow/scripts/run-gate-once.mjs shadow/scripts/check-error-code-parity.mjs
+
+      - name: Error code parity gate check (self-test)
+        run: node shadow/scripts/check-error-code-parity.mjs --self-test
+
       # 读面租户闸 —— 「读错了桶」不许长得像「没有记忆」。
       # ⚠️ 它判 **端脑**（`src/api/hippocampus_public.rs` ＋ `src/hippo_store.rs`
       #    ＋ 那条行为级 e2e）⇒ ⇒ 必须在本 job（本 job 已 checkout 端脑）。

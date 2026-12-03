@@ -3,6 +3,7 @@ import { DEFAULT_TELEENCEPHALON_URL } from './endpointDefaults';
 import { adminHeaders } from './adminToken';
 import { readDoorHeaders } from './readDoorHeaders';
 import { ASR_CAPABILITY } from './asrReadiness';
+import type { FailureKind } from './failureKind';
 
 // ⚠️ 默认地址**只有一处** —— lib/platform.ts 里那个常量
 // ⇒ ⇒ 与 store 的默认值（stores/telencephalonStore.ts）同源 ⇒ ⇒ 两处不许漂。
@@ -489,6 +490,65 @@ export class FlowNotFoundError extends Error {
 }
 
 /**
+ * 端脑那枚**机器码**（数字）—— 从错误体里解出来。
+ *
+ * ⚠️ **形状**（端脑的规范错误体）：`{"error":{"code":4040,"message":"…","details":{…}}}`。
+ * ⚠️ **解不出就返回 `undefined`** ⇒ ⇒ **不许编**一枚 ⇒ ⇒
+ *    「没有机器码」与「机器码是 0」是**两件事**（端脑的码从 4000 起）。
+ * ⚠️ **旧形状也认**：`{"error":"<纯文本>"}`（老端脑）⇒ ⇒ 解不出 ⇒ ⇒ `undefined`
+ * ⇒ ⇒ 那不是失败，是「这台大脑还没升级」。
+ * ⚠️ **码不是文案** —— 文案会改，码是契约 ⇒ ⇒ 调用方**按码分支**。
+ */
+export function parseTelencephalonErrorCode(body: string): number | undefined {
+  if (!body) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+  if (typeof parsed !== 'object' || parsed === null) return undefined;
+  const err = (parsed as { error?: unknown }).error;
+  if (typeof err !== 'object' || err === null) return undefined;
+  const code = (err as { code?: unknown }).code;
+  if (typeof code !== 'number' || !Number.isInteger(code)) return undefined;
+  return code;
+}
+
+/**
+ * 端脑那枚**数字码** ⇒ 界面那一**族**。
+ *
+ * ⚠️ **这张表与海马体面那张是两套码、两张表** ⇒ ⇒ 但**归到的族是同一族**
+ *    ⇒ ⇒ 界面文案**只有一套**（`FailureKind`）。
+ *
+ * ⚠️ **族码来源**（端脑自己的族映，2026-12-02 那一刀定的）：
+ *    `not_found`／`blob_not_found` ⇒ 4040、`invalid_input` ⇒ 4000、
+ *    `already_exists` ⇒ 4090、`config_error` ⇒ 5030、其余 ⇒ 5000。
+ *
+ * ⚠️ **跨端两份实现**（移动端 `telencephalon_client.dart` 有一份同款）
+ *    ⇒ ⇒ 跨端一致性由父仓 ⟪check-error-code-parity.mjs⟫ **逐字钉住**。
+ */
+export function telencephalonFailureKind(code?: number | null): FailureKind | null {
+  // ⚠️⚠️ **没有码 ⇒ ⇒ 没有族**（守卫**下沉**到这里，与海马体那一族同款）
+  // ⇒ ⇒ 守卫**只有一处**（不是每个面各写一遍）。
+  if (code === undefined || code === null) return null;
+  switch (code) {
+    case 4040:
+      return 'notFound';
+    case 4000:
+      return 'invalidInput';
+    case 4090:
+      return 'conflict';
+    case 5030:
+      return 'notConfigured';
+    case 5000:
+      return 'serverError';
+    default:
+      return 'unknown';
+  }
+}
+
+/**
  * **端脑回的错**（带状态码 ＋ 错误体）。
  *
  * ⚠️ **为什么要单独一类**：语音输入那条腿要按**错误体的形状**分因
@@ -504,11 +564,18 @@ export class TelencephalonError extends Error {
   readonly status: number;
   /** 端脑回的**错误体**原文（判因的证据）。 */
   readonly body: string;
+  /**
+   * 端脑那枚**机器码**（数字）—— 调用方**按码分支**，不读文案。
+   *
+   * ⚠️ 解不出 ⇒ ⇒ `undefined`（**不编码**）⇒ ⇒ 老端脑／非 JSON 体都走这一支。
+   */
+  readonly code: number | undefined;
   constructor(status: number, body: string, message: string) {
     super(message);
     this.name = 'TelencephalonError';
     this.status = status;
     this.body = body;
+    this.code = parseTelencephalonErrorCode(body);
     Object.setPrototypeOf(this, TelencephalonError.prototype);
   }
 }

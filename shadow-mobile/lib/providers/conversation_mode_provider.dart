@@ -35,6 +35,14 @@ class ConversationState {
   final VideoState videoState;
   final bool isMirrored;
   final String? errorMessage;
+
+  /// ⚠️ **那枚机器码**（海马体面：**字符串**族码，2026-12-03）——
+  /// 给机器看的那一枚。
+  ///
+  /// ⚠️ **并列字段**（不替换 `errorMessage`）⇒ ⇒ 既有读法全不受影响。
+  /// ⚠️ 解不出 ⇒ ⇒ `null`（**不编码**）⇒ ⇒ 「没有机器码」与「机器码是空串」是两件事。
+  final String? errorCode;
+
   final String? sessionId;
 
   const ConversationState({
@@ -43,6 +51,7 @@ class ConversationState {
     this.videoState = VideoState.off,
     this.isMirrored = true,
     this.errorMessage,
+    this.errorCode,
     this.sessionId,
   });
 
@@ -51,7 +60,8 @@ class ConversationState {
     VoiceState? voiceState,
     VideoState? videoState,
     bool? isMirrored,
-    String? errorMessage,
+    Object? errorMessage = _omit,
+    Object? errorCode = _omit,
     String? sessionId,
   }) {
     return ConversationState(
@@ -59,10 +69,46 @@ class ConversationState {
       voiceState: voiceState ?? this.voiceState,
       videoState: videoState ?? this.videoState,
       isMirrored: isMirrored ?? this.isMirrored,
-      errorMessage: errorMessage,
+      // ⚠️⚠️ **哨兵**（2026-12-03）—— 以前写的是 `errorMessage: errorMessage`
+      // ⇒ ⇒ 任何一次**没提 errorMessage** 的更新都把错误**清成 null**
+      // ⇒ ⇒ 「相机被监控占着」那一格**下一次语音状态更新就没了**
+      // ⇒ ⇒ 用户以为相机好了 ⇒ ⇒ **失败长得像成功**（同 `MemoryState` 那一族）。
+      errorMessage: identical(errorMessage, _omit)
+          ? this.errorMessage
+          : errorMessage as String?,
+      // ⚠️ **哨兵**（同 `errorMessage` 那一格）—— 码**跟着错误一起清**
+      // ⇒ ⇒ 「旧码留在新错误旁边」也不许（说错因）。
+      errorCode: identical(errorCode, _omit)
+          ? this.errorCode
+          : errorCode as String?,
       sessionId: sessionId ?? this.sessionId,
     );
   }
+}
+
+/// 「**没传**」的哨兵 —— 让 `copyWith` 能**显式**把某格置空。
+class _CopyWithOmit {
+  const _CopyWithOmit();
+}
+
+const _omit = _CopyWithOmit();
+
+/// **从异常对象上取那枚族码** —— 码**只从证据上取**（不许从文案里猜）
+/// ⇒ ⇒ 换个文案就失效那一族，不会发生在这一刀。
+///
+/// ⚠️ 非那一类异常 ⇒ ⇒ `null`（**不编**）—— 「解不出」与「机器码是空串」
+///    是**两件事**。
+String? _sessionErrorCodeOf(Object e) =>
+    e is PrefrontalApiException ? e.code : null;
+
+/// **失败那句话**（说真话）—— 原因为空时才有那句硬编码英文兜底。
+///
+/// ⚠️ **为什么不用硬编码英文当主句** —— 它只说「失败了」不说「为什么」
+/// ⇒ ⇒ 「没配」「没有」「不成立」「坏了」全长得一模一样 ⇒ ⇒ 分不开。
+String _sessionFailureMessage(Object e) {
+  final reason = e is PrefrontalApiException ? e.message : e.toString();
+  if (reason.isEmpty) return 'Failed to create session';
+  return reason;
 }
 
 class ConversationModeNotifier extends StateNotifier<ConversationState> {
@@ -104,6 +150,16 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
         _snapshotPusher = snapshotPusher,
         super(const ConversationState());
 
+  /// **建一个会话**（语音那条腿的入场券）。
+  ///
+  /// ⚠️⚠️ **原因不许只进日志**（2026-12-03）—— 以前这里
+  /// `catch (e) { debugPrint(...); return null; }` ⇒ ⇒ **原因被吞**
+  /// ⇒ ⇒ 调用方只知道「没建起来」不知道「为什么」⇒ ⇒ 界面只能说
+  /// ⇒ ⇒ 一句**硬编码英文**（`Failed to create session`）⇒ ⇒ 说不出因。
+  /// 
+  /// ⚠️ 现在**原样往上抛** ⇒ ⇒ 调用方（`connect`）拿得到异常对象
+  /// ⇒ ⇒ ⇒ ⇒ **码**（`PrefrontalApiException.code`，海马体面那枚**字符串**族码）
+  /// ⇒ ⇒ 也在异常对象上 ⇒ ⇒ **按族分因**时**不必**从文案里猜。
   Future<String?> _createSession() async {
     try {
       final session = await _prefrontalClient.createSession();
@@ -111,13 +167,22 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
       return session.id;
     } catch (e) {
       debugPrint('ConversationModeNotifier: Failed to create session: $e');
-      return null;
+      rethrow;
     }
   }
 
   Future<bool> connect() async {
     if (_sessionId == null) {
-      _sessionId = await _createSession();
+      try {
+        _sessionId = await _createSession();
+      } catch (e) {
+        // ⚠️ **原因与码都交出去**（2026-12-03）—— 不许只 debugPrint。
+        state = state.copyWith(
+          errorMessage: _sessionFailureMessage(e),
+          errorCode: _sessionErrorCodeOf(e),
+        );
+        return false;
+      }
       if (_sessionId == null) {
         state = state.copyWith(errorMessage: 'Failed to create session');
         return false;

@@ -69,6 +69,8 @@ shadow-desktop/src/lib/telencephalonClient.ts POST /shadow/v1/bookkeeping/entrie
 shadow-desktop/src/lib/telencephalonClient.ts GET /shadow/v1/bookkeeping/entries aligned telencephalon GET /shadow/v1/bookkeeping/entries
 shadow-desktop/src/lib/telencephalonClient.ts DELETE /shadow/v1/bookkeeping/entries/{param} aligned telencephalon DELETE /shadow/v1/bookkeeping/entries/{id}
 shadow-desktop/src/lib/telencephalonClient.ts POST /shadow/v1/bookkeeping/entries/{param}/reverse aligned telencephalon POST /shadow/v1/bookkeeping/entries/{id}/reverse
+shadow-desktop/src/lib/telencephalonClient.ts POST /shadow/v1/bookkeeping/entries/{param}/restore aligned telencephalon POST /shadow/v1/bookkeeping/entries/{id}/restore
+shadow-desktop/src/lib/telencephalonClient.ts DELETE /shadow/v1/bookkeeping/entries/{param}/purge aligned telencephalon DELETE /shadow/v1/bookkeeping/entries/{id}/purge
 shadow-desktop/src/lib/telencephalonClient.ts POST /api/flows/{param}/resume aligned telencephalon POST /api/flows/{id}/resume
 shadow-desktop/src/lib/telencephalonClient.ts GET /api/flows/draft aligned telencephalon GET /api/flows/draft
 shadow-desktop/src/lib/telencephalonClient.ts POST /api/flows/draft/{param}/promote aligned telencephalon POST /api/flows/draft/{id}/promote
@@ -154,10 +156,13 @@ shadow-mobile/lib/services/documents/documents_client.dart GET /hippocampus/api/
 shadow-mobile/lib/services/documents/documents_client.dart POST /hippocampus/api/documents/{param}/upload outer hippocampus POST /hippocampus/api/documents/{tenant}/upload
 shadow-mobile/lib/services/documents/documents_client.dart GET /hippocampus/api/documents/{param}/{param}/content outer hippocampus GET /hippocampus/api/documents/{tenant}/{id}/content
 shadow-mobile/lib/services/documents/documents_client.dart DELETE /hippocampus/api/documents/{param}/{param} outer hippocampus DELETE /hippocampus/api/documents/{tenant}/{id}
-shadow-mobile/lib/services/prefrontal_client.dart GET /api/soul/{param} missing none - -
-shadow-mobile/lib/services/prefrontal_client.dart PUT /api/soul/{param} missing none - -
-shadow-mobile/lib/services/prefrontal_client.dart GET /api/soul/{param}/history missing none - -
-shadow-mobile/lib/services/prefrontal_client.dart GET /api/soul/{param}/version/{param} missing none - -
+# ⚠️ 2026-12-03（路由归属那一刀）：人格（soul）那一族从**前额叶方言**
+#    （`/api/soul/*`）**搬进端脑** ⇒ ⇒ 端脑挂载 `/api/telencephalon/soul/*`
+#    ⇒ ⇒ 失败体是端脑自己的 `{"error":{"code":4040,…}}` ⇒ ⇒ 这一面**有族可归**了。
+shadow-mobile/lib/services/telencephalon/telencephalon_client.dart GET /api/telencephalon/soul/{param} aligned telencephalon GET /api/telencephalon/soul/{agentId}
+shadow-mobile/lib/services/telencephalon/telencephalon_client.dart PUT /api/telencephalon/soul/{param} aligned telencephalon PUT /api/telencephalon/soul/{agentId}
+shadow-mobile/lib/services/telencephalon/telencephalon_client.dart GET /api/telencephalon/soul/{param}/history aligned telencephalon GET /api/telencephalon/soul/{agentId}/history
+shadow-mobile/lib/services/telencephalon/telencephalon_client.dart GET /api/telencephalon/soul/{param}/version/{param} aligned telencephalon GET /api/telencephalon/soul/{agentId}/version/{versionId}
 shadow-mobile/lib/services/prefrontal_client.dart POST /api/chat/completions missing none - -
 shadow-mobile/lib/services/prefrontal_client.dart POST /hippocampus/api/sessions outer hippocampus POST /hippocampus/api/sessions
 shadow-mobile/lib/services/prefrontal_client.dart GET /hippocampus/api/sessions outer hippocampus GET /hippocampus/api/sessions
@@ -174,6 +179,8 @@ shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /shadow/
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart GET /shadow/v1/bookkeeping/entries aligned telencephalon GET /shadow/v1/bookkeeping/entries
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart DELETE /shadow/v1/bookkeeping/entries/{param} aligned telencephalon DELETE /shadow/v1/bookkeeping/entries/{id}
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /shadow/v1/bookkeeping/entries/{param}/reverse aligned telencephalon POST /shadow/v1/bookkeeping/entries/{id}/reverse
+shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /shadow/v1/bookkeeping/entries/{param}/restore aligned telencephalon POST /shadow/v1/bookkeeping/entries/{id}/restore
+shadow-mobile/lib/services/telencephalon/telencephalon_client.dart DELETE /shadow/v1/bookkeeping/entries/{param}/purge aligned telencephalon DELETE /shadow/v1/bookkeeping/entries/{id}/purge
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /shadow/v1/conversations aligned telencephalon POST /shadow/v1/conversations
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /shadow/v1/conversations/{param}/import aligned telencephalon POST /shadow/v1/conversations/{id}/import
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /shadow/v1/conversations/{param}/messages aligned telencephalon POST /shadow/v1/conversations/{id}/messages

@@ -295,9 +295,41 @@ type HttpRequestOptions = {
 import { prefrontalUrl } from './platform';
 import { useTelencephalonStore } from '../stores/telencephalonStore';
 import { useErrorDialogStore } from '../stores/errorDialogStore';
+import { parseHippocampusErrorCode } from './hippocampusErrorCode';
+import { parseTelencephalonErrorCode } from './telencephalonClient';
 import { isIntentionalAbort } from './abort';
 import { readDoorHeaders } from './readDoorHeaders';
 import { adminHeaders } from './adminToken';
+
+/**
+ * **prefrontal 方言那一跳的失败** —— 带状态码 ＋ 错误体 ＋ **两枚码**。
+ *
+ * ⚠️ **两个码空间各管一面**（2026-12-03）——
+ *   · `code`：**海马体面**那枚**字符串**族码（`{"code":"not_found"}`）；
+ *   · `numericCode`：**端脑**那枚**数字码**（`{"error":{"code":4040}}`）。
+ * ⇒ ⇒ 一个 client 同时打两张面 ⇒ ⇒ **不许互相冒充**。
+ *
+ * ⚠️ `message` 的形状与旧版**逐字相同** ⇒ ⇒ 既有那些「认 message 里那个串」
+ *    的判定**不受影响**。
+ */
+export class PrefrontalRequestError extends Error {
+  readonly status: number;
+  /** 服务端回的**错误体**原文（判因的证据）。 */
+  readonly body: string;
+  /** 海马体面那枚**机器码**（字符串族）—— 解不出 ⇒ ⇒ `undefined`。 */
+  readonly code: string | undefined;
+  /** 端脑那枚**机器码**（数字）—— 解不出 ⇒ ⇒ `undefined`。 */
+  readonly numericCode: number | undefined;
+  constructor(status: number, body: string, message: string) {
+    super(message);
+    this.name = 'PrefrontalRequestError';
+    this.status = status;
+    this.body = body;
+    this.code = parseHippocampusErrorCode(body);
+    this.numericCode = parseTelencephalonErrorCode(body);
+    Object.setPrototypeOf(this, PrefrontalRequestError.prototype);
+  }
+}
 
 export class PrefrontalClient {
   private headers: Record<string, string>;
@@ -403,9 +435,11 @@ export class PrefrontalClient {
     }
 
     if (!response.ok) {
+      let raw = '';
       let body = '';
       try {
         const text = await response.clone().text();
+        raw = text;
         body = text ? `: ${text.slice(0, 500)}` : '';
       } catch {
         // body read failures are non-fatal
@@ -421,7 +455,9 @@ export class PrefrontalClient {
           message,
         });
       }
-      throw new Error(message);
+      // ⚠️ **失败带上证据**（2026-12-03）—— 界面**按族分因**要机器码
+      //    ⇒ ⇒ 码从**错误体**派生（**一处**解析）⇒ ⇒ 调用点不必从文案里猜。
+      throw new PrefrontalRequestError(response.status, raw, message);
     }
 
     return response.json();

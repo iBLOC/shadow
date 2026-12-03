@@ -73,13 +73,41 @@ class MemoryRowsPanel extends ConsumerWidget {
       //
       // ⇒ ⇒ 有 error ⇒ ⇒ 「读不到」（带原因）；没有 error ⇒ ⇒ 「还没有」。
       final error = state.error;
+      // ⚠️ **按族分因**（2026-12-02）—— 与独立页**共用一份归类**
+      // ⇒ ⇒ 两处不会漂（同一张表两份实现是这一族最贵的坑）。
+      // ⇒ ⇒ 没有码 ⇒ ⇒ **老句子一字不改**（零破坏面）。
+      final label = error != null
+          ? memoryFailureLabel(l10n, state.errorCode)
+          : null;
+      if (error == null) {
+        return Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            l10n.memoryEmpty,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        );
+      }
       return Padding(
         padding: const EdgeInsets.all(16),
-        child: Text(
-          error != null
-              ? l10n.memoryUnavailableHint('端脑', error)
-              : l10n.memoryEmpty,
-          style: Theme.of(context).textTheme.bodySmall,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (label != null)
+              Text(
+                label,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            Text(
+              // ⚠️ **有族码时不许再说「海马体未启用」**（只对「没配」成立）。
+              label != null
+                  ? l10n.failureKindReason(error)
+                  : l10n.memoryUnavailableHint('端脑', error),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
         ),
       );
     }

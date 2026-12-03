@@ -1,7 +1,13 @@
 import { create } from 'zustand';
-import { prefrontalClient } from '../lib/prefrontalClient';
+import {
+  prefrontalClient,
+  PrefrontalRequestError,
+} from '../lib/prefrontalClient';
 import type { Task } from '../lib/prefrontalClient';
-import { telencephalonClient } from '../lib/telencephalonClient';
+import {
+  telencephalonClient,
+  TelencephalonError,
+} from '../lib/telencephalonClient';
 import { mapEndbrainTask, type EndbrainTask } from '../lib/endbrainTasks';
 import { useIdentityStore } from './identityStore';
 
@@ -16,11 +22,24 @@ interface TaskBoardDataState {
   hippocampusTasks: Task[];
   isLoadingHippocampus: boolean;
   hippocampusError: string | null;
+  /**
+   * 那次失败的**机器码**（海马体面那枚**字符串**族码）—— 界面**按族分因**用。
+   *
+   * ⚠️ 与 `hippocampusError` 是**同一个失败的两格** ⇒ ⇒ 解不出 ⇒ ⇒ `null`
+   *    （**不编码**）。
+   */
+  hippocampusErrorCode: string | null;
 
   /** 端脑任务（对话里建的）—— **与海马体那份不是一回事**。 */
   endbrainTasks: EndbrainTask[];
   isLoadingEndbrain: boolean;
   endbrainError: string | null;
+  /**
+   * 那次失败的**机器码**（端脑那枚**数字码**）—— 界面**按族分因**用。
+   *
+   * ⚠️ 与 `endbrainError` 是**同一个失败的两格** ⇒ ⇒ 解不出 ⇒ ⇒ `null`。
+   */
+  endbrainErrorCode: number | null;
   /** 形状认不得、被跳过的条数（**出声**，不许静默丢）。 */
   endbrainSkipped: number;
 
@@ -87,16 +106,22 @@ export const useTaskBoardDataStore = create<TaskBoardDataState>((set, get) => ({
   hippocampusTasks: [],
   isLoadingHippocampus: false,
   hippocampusError: null,
+  hippocampusErrorCode: null,
 
   endbrainTasks: [],
   isLoadingEndbrain: false,
   endbrainError: null,
+  endbrainErrorCode: null,
   endbrainSkipped: 0,
 
   detail: { taskId: null, activeTab: 'overview' },
 
   async fetchHippocampusTasks() {
-    set({ isLoadingHippocampus: true, hippocampusError: null });
+    set({
+      isLoadingHippocampus: true,
+      hippocampusError: null,
+      hippocampusErrorCode: null,
+    });
     try {
       // 先把「现在是哪个租户」定下来 —— 身份还没解析出来就读，拿到的是
       // 兜底桶（切桶之后就是空桶），而看板**不会**自己再刷一次。
@@ -109,7 +134,13 @@ export const useTaskBoardDataStore = create<TaskBoardDataState>((set, get) => ({
       set({ hippocampusTasks: tasks, isLoadingHippocampus: false });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      set({ hippocampusError: msg, isLoadingHippocampus: false });
+      set({
+        hippocampusError: msg,
+        // ⚠️ **码只从错误对象上取** ⇒ ⇒ 不从文案里猜。
+        hippocampusErrorCode:
+          e instanceof PrefrontalRequestError ? (e.code ?? null) : null,
+        isLoadingHippocampus: false,
+      });
     }
   },
 
@@ -119,7 +150,11 @@ export const useTaskBoardDataStore = create<TaskBoardDataState>((set, get) => ({
    * ⚠️ **形状认不得的那几条 ⇒ 出声**（`endbrainSkipped`）⇒ ⇒ 不静默丢。
    */
   async fetchEndbrainTasks() {
-    set({ isLoadingEndbrain: true, endbrainError: null });
+    set({
+      isLoadingEndbrain: true,
+      endbrainError: null,
+      endbrainErrorCode: null,
+    });
     try {
       const raw = await telencephalonClient.getTasks();
       const mapped: EndbrainTask[] = [];
@@ -135,7 +170,13 @@ export const useTaskBoardDataStore = create<TaskBoardDataState>((set, get) => ({
       set({ endbrainTasks: mapped, endbrainSkipped: skipped, isLoadingEndbrain: false });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      set({ endbrainError: msg, isLoadingEndbrain: false });
+      set({
+        endbrainError: msg,
+        // ⚠️ **码只从错误对象上取** ⇒ ⇒ 不从文案里猜。
+        endbrainErrorCode:
+          e instanceof TelencephalonError ? (e.code ?? null) : null,
+        isLoadingEndbrain: false,
+      });
     }
   },
 

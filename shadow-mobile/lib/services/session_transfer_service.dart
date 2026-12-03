@@ -26,22 +26,24 @@ class DiscoveredPeer {
 
   String get url => 'http://$host:$port';
 
-  factory DiscoveredPeer.fromModelsResponse(
+  /// 探活打的是 **open 门** 的 agent card（A2A 官方形状：`name` ＋ `skills[]`），
+  /// 不是 `/v1/models`（那是 **read 门** ⇒ 没有钥匙 ⇒ 401 ⇒ 对端永远进不了列表）。
+  factory DiscoveredPeer.fromAgentCard(
     Map<String, dynamic> json,
     String host,
     int port,
   ) {
     final caps =
-        (json['data'] as List<dynamic>?)
+        (json['skills'] as List<dynamic>?)
             ?.map((e) => (e as Map<String, dynamic>)['id'] as String?)
             .whereType<String>()
             .toList() ??
         [];
+    final name = ((json['name'] as String?) ?? '').trim();
 
     return DiscoveredPeer(
       id: '$host:$port',
-      name:
-          'Shadow ($host:${port.toString().substring(port.toString().length - 3)})',
+      name: name.isNotEmpty ? name : 'Shadow ($host:$port)',
       host: host,
       port: port,
       capabilities: caps,
@@ -62,8 +64,15 @@ class SessionTransferService {
   String get localBaseUrl => _localUrl;
   TelencephalonClient? get telencephalonClient => _telencephalon;
 
+  /// ⚠️ **探活打 open 门** —— `GET /.well-known/agent.json`。
+  ///
+  /// 以前打 `GET /v1/models`：那一格在门表里是 **read 门**（认影子锁 ∪ admin），
+  /// 而探活发生在「还没拿到那台大脑的钥匙」的时刻 ⇒ ⇒ **必 401** ⇒ ⇒
+  /// peer 进不了列表 ⇒ 用户看到的是「连不上」，而真因是「没带凭据」
+  /// ⇒ **失败长得像成功**（与 `telencephalon_client.health()`／
+  /// `lan_brain_settings_group` 的探活口径对照：那一族早就用 open 门）。
   Future<DiscoveredPeer> probePeer(String url) async {
-    final uri = Uri.parse('$url/v1/models');
+    final uri = Uri.parse('$url/.well-known/agent.json');
     final response = await _client.get(uri);
 
     if (response.statusCode != 200) {
@@ -75,7 +84,7 @@ class SessionTransferService {
     final host = uriObj.host;
     final port = uriObj.port;
 
-    return DiscoveredPeer.fromModelsResponse(json, host, port);
+    return DiscoveredPeer.fromAgentCard(json, host, port);
   }
 
   Future<List<DiscoveredPeer>> discoverPeers({
@@ -122,10 +131,31 @@ class SessionTransferService {
     return peers;
   }
 
+  /// 这一发要带的钥匙 —— **一处实现**，与 `telencephalon_client.dart::_headers`
+  /// 同一口径（门表 `telencephalon/src/api/door_policy.txt`：
+  /// `/api/sessions/*` 是 auto 门 ⇒ GET 走 **read** ⇒ 认影子锁 ∪ admin）。
+  ///
+  /// ⚠️ **拿不到就不带那个头** —— 绝不塞空串：空串与空串 `ct_eq` 相等
+  /// ⇒ 等于把门骗开（`security/api_key.rs::verify_admin_token`）。
+  Map<String, String> _doorHeaders({bool jsonBody = false}) {
+    final h = <String, String>{};
+    if (jsonBody) h['Content-Type'] = 'application/json';
+    final brain = _telencephalon;
+    if (brain != null) {
+      if (brain.apiKey != null && brain.apiKey!.isNotEmpty) {
+        h['X-Shadow-Key'] = brain.apiKey!;
+      }
+      if (brain.adminToken != null && brain.adminToken!.isNotEmpty) {
+        h['X-Admin-Token'] = brain.adminToken!;
+      }
+    }
+    return h;
+  }
+
   Future<SessionExport> exportSession(String sessionId) async {
     final response = await _client.get(
       Uri.parse('$_localUrl/api/sessions/$sessionId/export'),
-      headers: {'Content-Type': 'application/json'},
+      headers: _doorHeaders(jsonBody: true),
     );
 
     if (response.statusCode != 200) {

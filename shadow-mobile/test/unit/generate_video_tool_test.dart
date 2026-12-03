@@ -58,7 +58,22 @@ void main() {
       expect(params['type'], 'object');
       expect(
         (params['properties'] as Map).keys.toSet(),
-        {'prompt', 'model', 'duration', 'resolution', 'ratio', 'task_id'},
+        {
+          'prompt',
+          'model',
+          'duration',
+          'resolution',
+          'ratio',
+          'task_id',
+          'required_permissions',
+        },
+      );
+      // ⚠️ **权限声明要钉住**（与出图同一档 `media_generate`）—— 模型不声明
+      //   ⇒ ⇒ 客户端拒调。
+      expect(
+        ((params['properties'] as Map)['required_permissions'] as Map)['items']
+            ['enum'],
+        ['media_generate'],
       );
       // ⚠️ **prompt 不是必填**（另一个入口是 task_id）⇒ ⇒ 两者都不是必填。
       expect(params.containsKey('required'), isFalse);

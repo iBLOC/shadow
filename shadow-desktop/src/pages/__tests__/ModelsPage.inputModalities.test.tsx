@@ -85,7 +85,7 @@ describe('ModelsPage（本地模型那一面读 /v1/models 的输入模态）', 
 
     const badge = await screen.findByText('text / image');
     expect(badge).toBeInTheDocument();
-    expect(badge.getAttribute('title')).toContain('models.inputModalitiesSourceUpstream');
+    expect(badge.closest('[title]')?.getAttribute('title')).toContain('models.inputModalitiesSourceUpstream');
     // ⚠️ 替身承重：真的去要了 `/v1/models` 那一面（不是「装上就算数」）。
     expect(
       fetchMock.mock.calls.some((c) => String(c[0]).includes('/v1/models')),

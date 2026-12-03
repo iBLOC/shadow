@@ -4,6 +4,8 @@ import 'package:http/http.dart' as http;
 import '../l10n/current_l10n.dart';
 import '../providers/telencephalon_provider.dart';
 import 'telencephalon/telencephalon_client.dart';
+import '../utils/failure_kind.dart';
+import 'hippocampus/hippocampus_error_code.dart';
 
 /// hippocampus 的任务按租户分区。
 ///
@@ -176,6 +178,11 @@ class PrefrontalClient {
     } else {
       throw PrefrontalApiException(
         'API Error: ${response.statusCode} - ${response.body}',
+        // ⚠️ **把证据交出去**（2026-12-02）—— message **逐字不变**
+        // ⇒ ⇒ 既有判据仍成立 ⇒ ⇒ 但状态码与全量错误体不再被压成一句话
+        // ⇒ ⇒ 界面这才**分得清因**（海马体面那枚字符串族码）。
+        status: response.statusCode,
+        body: response.body,
       );
     }
   }
@@ -430,83 +437,12 @@ class PrefrontalClient {
 
   // ============ Conversation APIs ============
 
-  // ============ Soul APIs ============
-
-  /// 获取Soul
-  Future<SoulResponse?> getSoul(String agentId) async {
-    try {
-      final data = await _request<Map<String, dynamic>>(
-        'GET',
-        '/api/soul/$agentId',
-      );
-      if (data['success'] == true && data['data'] != null) {
-        return SoulResponse.fromJson(data['data']);
-      }
-      return null;
-    } catch (e) {
-      return null;
-    }
-  }
-
-  /// 更新Soul
-  Future<SoulResponse?> updateSoul({
-    required String agentId,
-    required String soul,
-    required String source,
-    String? reason,
-    String? conversationSummary,
-    String? triggerType,
-  }) async {
-    final body = {
-      'soul': soul,
-      'source': source,
-      'reason': ?reason,
-      'conversation_summary': ?conversationSummary,
-      'trigger_type': ?triggerType,
-    };
-
-    final data = await _request<Map<String, dynamic>>(
-      'PUT',
-      '/api/soul/$agentId',
-      body: body,
-    );
-    if (data['success'] == true && data['data'] != null) {
-      return SoulResponse.fromJson(data['data']);
-    }
-    return null;
-  }
-
-  /// 获取Soul历史版本
-  Future<List<SoulVersionResponse>> getSoulHistory(String agentId) async {
-    try {
-      final data = await _request<List<dynamic>>(
-        'GET',
-        '/api/soul/$agentId/history',
-      );
-      return data.map((v) => SoulVersionResponse.fromJson(v)).toList();
-    } catch (e) {
-      return [];
-    }
-  }
-
-  /// 获取Soul指定版本
-  Future<SoulVersionResponse?> getSoulVersion(
-    String agentId,
-    String versionId,
-  ) async {
-    try {
-      final data = await _request<Map<String, dynamic>>(
-        'GET',
-        '/api/soul/$agentId/version/$versionId',
-      );
-      if (data['success'] == true && data['data'] != null) {
-        return SoulVersionResponse.fromJson(data['data']);
-      }
-      return null;
-    } catch (e) {
-      return null;
-    }
-  }
+  // ⚠️ **人格（soul）那一族已从这里摘掉**（2026-12-03 路由归属那一刀）——
+  //    这一族原来住在**前额叶仓**（`/api/soul/*`）⇒ ⇒ 端脑**压根没有**那条
+  //    路由 ⇒ ⇒ 手机这一跳**必然 404** ⇒ ⇒ 失败长得像成功。
+  //    ⇒ ⇒ 现在端脑挂载（`/api/telencephalon/soul/*`）⇒ ⇒ 客户端走**端脑
+  //    方言**（见 `telencephalon/telencephalon_client.dart` 的那一族）。
+  //    ⇒ ⇒ 留在这里的那些方法**只会**再打一次 404 ⇒ ⇒ 摘掉（不是「留着备用」）。
 
   // ============ Session APIs ============
 
@@ -623,6 +559,11 @@ class PrefrontalClient {
     } else {
       throw PrefrontalApiException(
         'API Error: ${response.statusCode} - ${response.body}',
+        // ⚠️ **把证据交出去**（2026-12-02）—— message **逐字不变**
+        // ⇒ ⇒ 既有判据仍成立 ⇒ ⇒ 但状态码与全量错误体不再被压成一句话
+        // ⇒ ⇒ 界面这才**分得清因**（海马体面那枚字符串族码）。
+        status: response.statusCode,
+        body: response.body,
       );
     }
   }
@@ -672,6 +613,11 @@ class PrefrontalClient {
     } else {
       throw PrefrontalApiException(
         'API Error: ${response.statusCode} - ${response.body}',
+        // ⚠️ **把证据交出去**（2026-12-02）—— message **逐字不变**
+        // ⇒ ⇒ 既有判据仍成立 ⇒ ⇒ 但状态码与全量错误体不再被压成一句话
+        // ⇒ ⇒ 界面这才**分得清因**（海马体面那枚字符串族码）。
+        status: response.statusCode,
+        body: response.body,
       );
     }
   }
@@ -1087,70 +1033,59 @@ class AddMCPServerRequest {
   };
 }
 
-class SoulResponse {
-  final String agentId;
-  final String soul;
-  final DateTime updatedAt;
-
-  SoulResponse({
-    required this.agentId,
-    required this.soul,
-    required this.updatedAt,
-  });
-
-  factory SoulResponse.fromJson(Map<String, dynamic> json) {
-    return SoulResponse(
-      agentId: json['agentId'] as String,
-      soul: json['soul'] as String,
-      updatedAt: DateTime.parse(json['updatedAt'] as String),
-    );
-  }
-}
-
-class SoulVersionResponse {
-  final String id;
-  final String agentId;
-  final String content;
-  final String source;
-  final String? reason;
-  final String? conversationSummary;
-  final String triggerType;
-  final int version;
-  final DateTime createdAt;
-
-  SoulVersionResponse({
-    required this.id,
-    required this.agentId,
-    required this.content,
-    required this.source,
-    this.reason,
-    this.conversationSummary,
-    required this.triggerType,
-    required this.version,
-    required this.createdAt,
-  });
-
-  factory SoulVersionResponse.fromJson(Map<String, dynamic> json) {
-    return SoulVersionResponse(
-      id: json['id'] as String,
-      agentId: json['agentId'] as String,
-      content: json['content'] as String,
-      source: json['source'] as String,
-      reason: json['reason'] as String?,
-      conversationSummary: json['conversationSummary'] as String?,
-      triggerType: json['triggerType'] as String,
-      version: json['version'] as int,
-      createdAt: DateTime.parse(json['createdAt'] as String),
-    );
-  }
-}
+/// ⚠️ **人格（soul）那两个模型搬走了**（2026-12-03）—— 它们跟着端脑方言
+///    一起搬进 `telencephalon/telencephalon_client.dart`（那里是它们**唯一**
+///    的用法）⇒ ⇒ 这里**不留副本**（副本＝两份实现 ⇒ ⇒ 漂了没人知道）。
 
 class PrefrontalApiException implements Exception {
   final String message;
-  PrefrontalApiException(this.message);
+
+  /// ⚠️ **状态码** —— 界面分因的第一手证据（401＝没门闩、404＝没这条面、503＝没配）。
+  final int? status;
+
+  /// ⚠️ **全量错误体** —— 族码**由它派生**（不许从文案里猜）。
+  final String? body;
+
+  /// **码由 body 派生** ⇒ ⇒ 调用点只管把证据交出去，不重复解析。
+  ///
+  /// ⚠️ **解不出就是解不出**（`null`）⇒ ⇒ 「没有机器码」与「机器码是空串」
+  ///    是**两件事** ⇒ ⇒ **不许编**一枚。
+  late final String? code = parseHippocampusErrorCode(body ?? '');
+
+  /// 端脑那枚**数字码**（并列字段，2026-12-03）—— 这一跳打的是**端脑**
+  /// （`memoryBaseUrl`）⇒ ⇒ 端脑自己回的错是
+  /// `{"error":{"code":4040,…}}` ⇒ ⇒ **数字码**（端脑自己的码空间）。
+  ///
+  /// ⚠️ **与 [code] 是两个码空间** —— [code] 是**海马体面**那枚**字符串**族码
+  ///    ⇒ ⇒ 两个字段**各管一面** ⇒ ⇒ **不许互相冒充**（把端脑的数字码塞进
+  ///    [code] ⇒ ⇒ 「没配」会被说成「没有」⇒ ⇒ 界面说错因）。
+  ///
+  /// ⚠️ 解不出 ⇒ ⇒ `null`（**不编码**）⇒ ⇒ 「没有机器码」与「机器码是 0」
+  ///    是**两件事**（端脑的码从 4000 起）。
+  late final int? numericCode = parseTelencephalonErrorCode(body ?? '');
+
+  PrefrontalApiException(this.message, {this.status, this.body});
 
   @override
   String toString() => 'PrefrontalApiException: $message';
+}
+
+/// 这枚异常**能取到的族** —— 两个码空间**各管一面**。
+///
+/// ⚠️ **守卫只有一处**（在「码 ⇒ 族」那一层）—— 这里只**选**该用哪一枚码
+///    ⇒ ⇒ **不重复实现**归类（改一边、另一边还在 ⇒ ⇒ 尺子失灵）。
+///
+/// ⚠️ **面自己的码空间优先** —— 海马体面回了字符串族码 ⇒ ⇒ 就是它说了算
+///    ⇒ ⇒ 端脑那枚数字码**不冒充**它。
+FailureKind? prefrontalFailureKindOf(Object e) {
+  if (e is PrefrontalApiException) {
+    return hippocampusFailureKind(e.code) ??
+        telencephalonFailureKind(e.numericCode);
+  }
+  if (e is TelencephalonException) {
+    return telencephalonFailureKind(e.code);
+  }
+  return null;
 }
 
 class SessionResponse {

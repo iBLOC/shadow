@@ -20,7 +20,25 @@ vi.mock('../identityStore', () => ({
   },
 }));
 
+// ⚠️ **失败那枚异常带机器码**（2026-12-03）—— 替身要带 `code` 字段
+//   ⇒ ⇒ store 的 `instanceof` 判据才测得到「码留住」。
 vi.mock('../../lib/prefrontalClient', () => ({
+  PrefrontalRequestError: class PrefrontalRequestError extends Error {
+    status: number;
+    body: string;
+    code: string | undefined;
+    constructor(status: number, body: string, message: string) {
+      super(message);
+      this.status = status;
+      this.body = body;
+      try {
+        const parsed = JSON.parse(body) as { code?: unknown };
+        this.code = typeof parsed.code === 'string' ? parsed.code : undefined;
+      } catch {
+        this.code = undefined;
+      }
+    }
+  },
   prefrontalClient: {
     listTasks: vi.fn(),
     getTask: vi.fn(),
@@ -62,6 +80,9 @@ describe('taskBoardDataStore', () => {
       hippocampusTasks: [],
       isLoadingHippocampus: false,
       hippocampusError: null,
+      hippocampusErrorCode: null,
+      endbrainError: null,
+      endbrainErrorCode: null,
       detail: { taskId: null, activeTab: 'overview' },
     });
   });
@@ -89,6 +110,34 @@ describe('taskBoardDataStore', () => {
     expect(useTaskBoardDataStore.getState().hippocampusError).toBe('fetch failed');
     expect(useTaskBoardDataStore.getState().isLoadingHippocampus).toBe(false);
     expect(useTaskBoardDataStore.getState().hippocampusTasks).toEqual([]);
+  });
+
+  it('⚠️ **失败 ⇒ ⇒ 机器码也留住**（海马体面那枚**字符串**族码）', async () => {
+    const { PrefrontalRequestError } = await import('../../lib/prefrontalClient');
+    vi.mocked(prefrontalClient.listTasks).mockRejectedValue(
+      new PrefrontalRequestError(
+        503,
+        '{"code":"config_error","message":"backend not configured"}',
+        'HTTP 503: Service Unavailable',
+      )
+    );
+
+    await useTaskBoardDataStore.getState().fetchHippocampusTasks();
+
+    expect(useTaskBoardDataStore.getState().hippocampusError).toContain('503');
+    expect(useTaskBoardDataStore.getState().hippocampusErrorCode).toBe(
+      'config_error'
+    );
+  });
+
+  it('⚠️ **没有机器码 ⇒ ⇒ 不许编一枚**', async () => {
+    vi.mocked(prefrontalClient.listTasks).mockRejectedValue(
+      new Error('fetch failed')
+    );
+
+    await useTaskBoardDataStore.getState().fetchHippocampusTasks();
+
+    expect(useTaskBoardDataStore.getState().hippocampusErrorCode).toBeNull();
   });
 
   it('keeps frontend-only fields the backend drops on upsert', async () => {

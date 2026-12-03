@@ -733,6 +733,16 @@
     "endbrainConfirm": "Confirm",
     "priority": "Priority"
   },
+  "failure": {
+    "kind": {
+      "notConfigured": "This brain isn't set up for this face (the backend isn't running, or it's missing configuration).",
+      "notFound": "There is nothing here.",
+      "invalidInput": "That request does not hold up.",
+      "conflict": "That already exists.",
+      "serverError": "The brain hit an error.",
+      "unknown": "Cannot read this face."
+    }
+  },
   "memory": {
     "title": "Memory",
     "subtitle": "Hippocampus-powered memory system",
@@ -740,14 +750,6 @@
     "searchPlaceholder": "Search memories...",
     "noMemories": "No memories stored",
     "noMemoriesHint": "Add a memory or search to get started",
-    "failure": {
-      "notConfigured": "This brain has no storage face running (no memory backend configured).",
-      "notFound": "There is nothing here (the brain says: not found).",
-      "invalidInput": "That request does not hold up.",
-      "conflict": "That already exists.",
-      "serverError": "The brain hit an error.",
-      "unknown": "Cannot read the memory face."
-    },
     "dimension": "Dimension",
     "layer": "Layer",
     "layerL0": "L0 - Abstract",

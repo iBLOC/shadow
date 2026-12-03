@@ -115,6 +115,11 @@
   "errorGeneric": "错误：{detail}",
   "chatBrainStarting": "大脑启动中，稍等几秒…",
   "chatBrainNotReady": "大脑还没就绪（可能还在启动，或已被手动停止），稍等几秒再试一次。",
+  "@chatSessionCreateFailed": {
+    "description": "会话没建起来（端脑那一步失败）—— 失败原因由 {reason} 带出",
+    "placeholders": { "reason": { "type": "String" } }
+  },
+  "chatSessionCreateFailed": "会话没建起来（端脑那一步失败）：{reason}",
   "videoTapToPlay": "轻触播放视频",
   "previewFileMissing": "文件已经不在了（清缓存或换机）",
   "previewNoSource": "没有可预览的内容",
@@ -395,13 +400,13 @@
   "memoryEmpty": "暂无记忆",
   "memoryUnavailable": "读不到记忆库",
   "memoryUnavailableHint": "这台设备的 {brain} 没有记忆面（海马体未启用），或请求失败。原因：{reason}",
-  "memoryUnavailableReason": "原因：{reason}",
-  "memoryFailureNotConfigured": "这台大脑的存储面没起（没有配置记忆后端）。",
-  "memoryFailureNotFound": "这一格没有东西（端脑说：没有）。",
-  "memoryFailureInvalidInput": "这条请求不成立。",
-  "memoryFailureConflict": "已经有一样的东西了。",
-  "memoryFailureServerError": "大脑那边出错了。",
-  "memoryFailureUnknown": "读不到记忆面。",
+  "failureKindReason": "原因：{reason}",
+  "failureKindNotConfigured": "这台大脑没配好这一面（后端没起，或缺配置）。",
+  "failureKindNotFound": "这一格没有东西。",
+  "failureKindInvalidInput": "这条请求不成立。",
+  "failureKindConflict": "已经有一样的东西了。",
+  "failureKindServerError": "大脑那边出错了。",
+  "failureKindUnknown": "读不到这一面。",
   "@memoryUnavailableHint": {
     "placeholders": {
       "brain": {
@@ -644,6 +649,7 @@
   "soulDescHintExample": "例如：\n- 语气友好、简洁\n- 称呼用户为“你”\n- 主动提供有用的建议",
   "@soulDescHintExample": {},
   "soulHistoryLoadFailed": "无法加载历史: {error}",
+  "soulLoadFailed": "无法加载人格: {error}",
   "@soulHistoryLoadFailed": {
     "placeholders": {
       "error": {

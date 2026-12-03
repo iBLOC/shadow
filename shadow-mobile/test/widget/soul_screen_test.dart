@@ -4,12 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/screens/soul_screen.dart';
-import 'package:shadow_mobile/services/prefrontal_client.dart';
 import 'package:shadow_mobile/services/soul_service.dart';
+import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
 import 'test_helper.dart';
 
 class MockSoulService extends SoulService {
-  MockSoulService() : super(client: PrefrontalClient());
+  // ⚠️ **端脑 client**（2026-12-03 路由归属那一刀）—— 这一族改指端脑了。
+  MockSoulService() : super(client: TelencephalonClient());
 
   @override
   Future<String?> getCurrentSoul(String agentId) async {
@@ -37,7 +38,7 @@ class MockSoulService extends SoulService {
   Future<void> updateSoulByUser({
     required String agentId,
     required String newSoul,
-    String? triggerType = 'user_edit',
+    String triggerType = 'user_edit',
   }) async {
     // no-op for tests
   }

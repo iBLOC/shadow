@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { RefreshCw } from 'lucide-react';
 import { Badge, Button } from '../ui';
 import { useTaskBoardDataStore } from '../../stores/taskBoardDataStore';
+import { failureKindLabel } from '../../lib/failureKind';
+import { hippocampusFailureKind } from '../../lib/hippocampusErrorCode';
 import type { Task } from '../../lib/prefrontalClient';
 import { TaskDetailDialog } from './TaskDetailDialog';
 import { TaskEditDialog } from './TaskEditDialog';
@@ -35,6 +37,9 @@ export function HippocampusTaskSection() {
   const hippocampusTasks = useTaskBoardDataStore((s) => s.hippocampusTasks);
   const isLoadingHippocampus = useTaskBoardDataStore((s) => s.isLoadingHippocampus);
   const hippocampusError = useTaskBoardDataStore((s) => s.hippocampusError);
+  const hippocampusErrorCode = useTaskBoardDataStore(
+    (s) => s.hippocampusErrorCode
+  );
   const detailTaskId = useTaskBoardDataStore((s) => s.detail.taskId);
   const fetchHippocampusTasks = useTaskBoardDataStore((s) => s.fetchHippocampusTasks);
   const openTaskDetail = useTaskBoardDataStore((s) => s.openTaskDetail);
@@ -46,6 +51,15 @@ export function HippocampusTaskSection() {
   );
 
   const [editingTask, setEditingTask] = useState<Task | null>(null);
+
+  // ⚠️ **失败按族分因**（2026-12-03）—— 海马体面那枚**字符串**族码
+  //   ⇒ ⇒ 与端脑面那枚数字码**两个码空间**，但**归到的族是同一族**
+  //   ⇒ ⇒ 界面文案**只有一套**。
+  // ⚠️ **没有族 ⇒ ⇒ 老句子一字不改**（零破坏面）。
+  const failureLabel = failureKindLabel(
+    t,
+    hippocampusFailureKind(hippocampusErrorCode),
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -110,12 +124,18 @@ export function HippocampusTaskSection() {
         </Button>
       </div>
 
-      {hippocampusError && (
-        <p className="mb-2 text-xs text-destructive" role="alert">
-          {t('tasks.hippocampusTasksError', '无法读取 hippocampus 任务：')}{' '}
-          {hippocampusError}
-        </p>
-      )}
+      {hippocampusError &&
+        (failureLabel ? (
+          <div className="mb-2 text-xs text-destructive" role="alert">
+            <div className="font-medium">{failureLabel}</div>
+            <div className="mt-0.5">{hippocampusError}</div>
+          </div>
+        ) : (
+          <p className="mb-2 text-xs text-destructive" role="alert">
+            {t('tasks.hippocampusTasksError', '无法读取 hippocampus 任务：')}{' '}
+            {hippocampusError}
+          </p>
+        ))}
 
       {isLoadingHippocampus && hippocampusTasks.length === 0 && (
         <p className="text-xs text-muted-foreground">{t('common.loading')}</p>

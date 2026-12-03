@@ -407,3 +407,130 @@ export function makeLineIndex(code) {
     return lo + 1;
   };
 }
+/**
+ * **位置视图**：逐字符标出「代码 / 注释 / 字符串 / 正则」⇒ ⇒ 判据可以问
+ *   「这一格**是代码吗**」。
+ *
+ * ⚠️ **为什么要有它**（2026-12-03 实测撞到）—— 判据要在源码里找某个
+ *   **关键字**（`import`／`from`）⇒ ⇒ 而**注释里**与**字符串里**的同名
+ *   字样**不算**：
+ *   · **注释** —— 文档注释里那句「用法：import { sibling } from
+ *     './lib/sibling-repo.mjs';」被当成**真 import** ⇒ ⇒ 依赖闭包多出
+ *     一个**不存在的**路径 ⇒ ⇒ 读不到 ⇒ ⇒ fail-closed；
+ *   · **字符串** —— 自检用例把一段**源码文本**当夹具喂进来
+ *     （`"import { x } from './lib/x.mjs';"`）⇒ ⇒ 同病第二面。
+ *
+ * ⚠️ **判据落在「位置」上，不落在「字面」上** —— 真 import 与假 import 的
+ *   **唯一区别**是**关键字在不在代码位置**（说明符路径本身是字符串，那是对的）。
+ *
+ * ⚠️ **为什么它必须自己认正则**（2026-12-03 实测撞到）—— 本文件的
+ *   `stripComments` **不需要**认正则（它只抹注释 ⇒ ⇒ 正则里的 `//` 本来就
+ *   不该是注释）⇒ ⇒ 但**位置视图**必须认 ⇒ ⇒ 否则正则里的**引号**会被
+ *   当成字符串开头 ⇒ ⇒ **后面整片代码被标成「字符串」** ⇒ ⇒ 实测一道闸
+ *   51 KB 里只有 3.9 KB 被认成代码 ⇒ ⇒ 真 `process.exit(2)` 被判成「不在
+ *   代码位」⇒ ⇒ 凭空多出一条债。
+ *   ⇒ ⇒ 所以这里**自己扫正则**（复用 `copyQuoted`／`copyTemplate` 定位
+ *   字符串与模板的**真实范围** ⇒ ⇒ 不另写第二份引号扫描）。
+ *
+ * ⚠️ **四种格子**：`code`（代码）／`comment`（注释）／`string`（字符串与模板
+ *   整段，含 `${…}` 插值 ⇒ ⇒ 插值里不可能有声明关键字 ⇒ ⇒ 不丢判据）／
+ *   `regex`（正则字面量 ⇒ ⇒ 里面的字样是**模式**，不是调用）。
+ */
+export function codeMask(src) {
+  const text = String(src || '');
+  const n = text.length;
+  const mask = new Array(n).fill('code');
+  if (n === 0) return mask;
+  let i = 0;
+  while (i < n) {
+    const ch = text[i];
+    const next = text[i + 1];
+    if (ch === '/' && next === '/') {
+      while (i < n && text[i] !== '\n') { mask[i] = 'comment'; i += 1; }
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      mask[i] = 'comment'; mask[i + 1] = 'comment'; i += 2;
+      while (i < n && !(text[i] === '*' && text[i + 1] === '/')) { mask[i] = 'comment'; i += 1; }
+      if (i < n) { mask[i] = 'comment'; mask[i + 1] = 'comment'; i += 2; }
+      continue;
+    }
+    // ⚠️ **正则字面量**（在字符串之前判：正则是**代码位**的东西）。
+    if (ch === '/' && regexAllowedHere(text, i)) {
+      const end = regexEnd(text, i);
+      if (end > 0) { for (let k = i; k < end; k++) mask[k] = 'regex'; i = end; continue; }
+    }
+    if (ch === '"' || ch === "'") {
+      const end = copyQuoted(text, i, () => {});
+      for (let k = i; k < end; k++) mask[k] = 'string';
+      i = end;
+      continue;
+    }
+    if (ch === '`') {
+      const end = copyTemplate(text, i, () => {});
+      for (let k = i; k < end; k++) mask[k] = 'string';
+      i = end;
+      continue;
+    }
+    mask[i] = 'code'; i += 1;
+  }
+  return mask;
+}
+
+/**
+ * 这里**能不能**是一个正则字面量（`/` 是除号还是正则的开头 ⇒ ⇒ JS 的老歧义）。
+ *
+ * ⚠️ 判法（保守）：看**前一个有效记号** ——
+ *   · 标识符／数字／`)`／`]` ⇒ ⇒ **除号**（除非那个标识符是允许正则的
+ *     关键字：return / typeof / case / in / of / instanceof / new / delete /
+ *     void / do / else / yield / await / throw）；
+ *   · 其余（`=`、`(`、`[`、`{`、`,`、`:`、`;`、运算符…）⇒ ⇒ **正则**。
+ */
+function regexAllowedHere(text, i) {
+  let p = i - 1;
+  while (p >= 0 && /\s/.test(text[p])) p -= 1;
+  if (p < 0) return true;
+  const ch = text[p];
+  if (/[A-Za-z0-9_$]/.test(ch)) {
+    let s = p;
+    while (s >= 0 && /[A-Za-z0-9_$]/.test(text[s])) s -= 1;
+    const word = text.slice(s + 1, p + 1);
+    return [
+      'return', 'typeof', 'case', 'in', 'of', 'instanceof', 'new', 'delete',
+      'void', 'do', 'else', 'yield', 'await', 'throw',
+    ].includes(word);
+  }
+  if (ch === ')' || ch === ']') return false;
+  if (ch === '*' || ch === '/' || ch === '%') return false;
+  return true;
+}
+
+/**
+ * 正则字面量的**结束**（`/` 之后跟 flags）⇒ ⇒ 找不到就返回 -1（当除号处理）。
+ *
+ * ⚠️ **正则不能跨行**（JS 语法如此）⇒ ⇒ 遇到换行就放弃 ⇒ ⇒ 这是防误判的
+ *   安全阀：把除号误当正则时，代价不至于吞掉整片代码。
+ */
+function regexEnd(text, i) {
+  const n = text.length;
+  let k = i + 1;
+  let inClass = false;
+  while (k < n) {
+    const ch = text[k];
+    if (ch === '\n') return -1;
+    if (ch === '\\') { k += 2; continue; }
+    if (inClass) {
+      if (ch === ']') inClass = false;
+      k += 1;
+      continue;
+    }
+    if (ch === '[') { inClass = true; k += 1; continue; }
+    if (ch === '/') {
+      k += 1;
+      while (k < n && /[a-z]/i.test(text[k])) k += 1;
+      return k;
+    }
+    k += 1;
+  }
+  return -1;
+}

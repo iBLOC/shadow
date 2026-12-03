@@ -33,6 +33,14 @@ void main() {
           200,
         );
       }
+      // ⚠️ **先答存在性那一次 GET** —— `resumeFlow` 打 `/resume` 之前会先
+      //   `GET /api/flows/{id}` 确认这条 flow 还在（线上 .so 对**不存在**的
+      //   flow 回 200 + completed ⇒ ⇒ 客户端必须自己把关，否则界面毫无反馈）
+      //   ⇒ ⇒ mock 不答这一条 ⇒ ⇒ 404 ⇒ ⇒ 抛 `FlowNotFoundException`
+      //   ⇒ ⇒ 那一族量的是「resume 的键名与凭据」，不是「存在性检查」。
+      if (req.method == 'GET' && req.url.path.startsWith('/api/flows/')) {
+        return http.Response(jsonEncode({'id': 'flow-1', 'name': 'demo'}), 200);
+      }
       return http.Response('Not Found', 404);
     });
   });
@@ -63,6 +71,10 @@ void main() {
       payload: 'yes',
     );
 
+    // ⚠️ **存在性预检真的发生了**（先 GET 再 POST）—— 这一格是「客户端
+    //   自己把关」的那条腿，掉回「端脑说啥就是啥」⇒ ⇒ 界面静默无反应。
+    expect(seen.first.method, 'GET');
+    expect(seen.first.url.path, '/api/flows/$flowId');
     final req = seen.last;
     expect(req.url.path, '/api/flows/$flowId/resume');
     expect(req.method, 'POST');

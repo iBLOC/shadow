@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../generated/l10n/app_localizations.dart';
 import '../services/prefrontal_client.dart';
+import '../services/hippocampus/hippocampus_error_code.dart';
+import '../utils/failure_kind.dart';
 import '../widgets/brain/memory_rows_panel.dart';
 import '../widgets/empty_state.dart';
 
@@ -14,6 +16,13 @@ class MemoryState {
   final List<MemoryInfo> memories;
   final bool isLoading;
   final String? error;
+
+  /// ⚠️ **机器码**（2026-12-02）—— 给机器看的那一枚**海马体族码**。
+  ///
+  /// ⚠️ **并列字段**（不替换 `error`）⇒ ⇒ 既有读法全不受影响 ⇒ ⇒ 零破坏面。
+  /// ⚠️ 解不出 ⇒ ⇒ `null`（**不编码**）⇒ ⇒ 「没有机器码」与「机器码是空串」是两件事。
+  final String? errorCode;
+
   final String searchQuery;
   final String? selectedDimension;
 
@@ -21,6 +30,7 @@ class MemoryState {
     this.memories = const [],
     this.isLoading = false,
     this.error,
+    this.errorCode,
     this.searchQuery = '',
     this.selectedDimension,
   });
@@ -29,6 +39,7 @@ class MemoryState {
     List<MemoryInfo>? memories,
     bool? isLoading,
     Object? error = _omit,
+    Object? errorCode = _omit,
     String? searchQuery,
     Object? selectedDimension = _omit,
   }) {
@@ -41,6 +52,12 @@ class MemoryState {
       // ⇒ ⇒ 「空的记忆列表」⇒ ⇒ **失败长得像成功**。
       // ⇒ ⇒ 与 `ChatState.copyWith` 同一族（那边早就是哨兵了）。
       error: identical(error, _omit) ? this.error : error as String?,
+      // ⚠️ **哨兵**（同 `error` 那一格）—— 以前若写 `errorCode: errorCode`
+      // ⇒ ⇒ 任何一次**没提 errorCode** 的更新都把码**清成 null**
+      // ⇒ ⇒ 「加载失败」下一次更新就没了 ⇒ ⇒ **失败长得像成功**（同族）。
+      errorCode: identical(errorCode, _omit)
+          ? this.errorCode
+          : errorCode as String?,
       searchQuery: searchQuery ?? this.searchQuery,
       // ⚠️ **同一族**：以前写的是 `selectedDimension: selectedDimension`
       // ⇒ ⇒ 任何一次更新都把**维度筛选**悄悄重置回 null
@@ -97,6 +114,27 @@ class MemoryState {
 /// 直接问它 ⇒ ⇒ 「这条规则现在是什么形状」必须是**可问的**，不是「藏在
 /// 两个调用点里、每个都归一一次」。
 String normalizeDimension(String dimension) => dimension.trim().toLowerCase();
+
+/// **从异常对象上取那枚族码** —— 码**只从证据上取**（
+/// `PrefrontalApiException.code`）⇒ ⇒ **不从文案里猜** ⇒ ⇒
+/// 换个文案就失效那一族，不会发生在这一刀。
+///
+/// ⚠️ 非那一类异常 ⇒ ⇒ `null`（**不编**）—— 「解不出」与「机器码是空串」
+///    是**两件事**。
+String? memoryErrorCodeOf(Object e) =>
+    e is PrefrontalApiException ? e.code : null;
+
+/// **族码 ⇒ 界面那一格的话** —— 独立页与记忆行面板**共用一份**。
+///
+/// ⚠️ **同一张表两份实现**是这一族最贵的坑（改一边、另一边还在 ⇒ ⇒
+/// 变异打掉其中一份**测不出来** ⇒ ⇒ 尺子钝了没人知道）⇒ ⇒ 这里**只有一份**。
+///
+/// ⚠️⚠️ **2026-12-02：这一格被搬走了** —— 面内自己归类 ⇒ ⇒ 每个面各归
+/// 一次 ⇒ ⇒ **三份实现** ⇒ ⇒ 漂了没人知道 ⇒ ⇒ 现在归类在**通用层**
+/// （`lib/utils/failure_kind.dart`）⇒ ⇒ 记忆／任务／人格／会话**共用一份**
+/// ⇒ ⇒ 「没有码 ⇒ ⇒ 没有族」那道守卫也**下沉**到码⇒族那一层（**一处**）。
+String? memoryFailureLabel(AppLocalizations l10n, String? code) =>
+    failureKindLabel(l10n, hippocampusFailureKind(code));
 
 /// 「**没传**」的哨兵 —— 让 `copyWith` 能**显式**把某格置空。
 class _CopyWithOmit {
@@ -155,7 +193,7 @@ class MemoryNotifier extends StateNotifier<MemoryState> {
   }
 
   Future<void> loadMemories() async {
-    state = state.copyWith(isLoading: true, error: null);
+    state = state.copyWith(isLoading: true, error: null, errorCode: null);
     try {
       // ⚠️⚠️ **列表走 `GET /api/memory`**（2026-11-17 修）——
       // 以前这里打的是 `searchMemory('')`（**空查询的搜索**）⇒ ⇒
@@ -183,7 +221,12 @@ class MemoryNotifier extends StateNotifier<MemoryState> {
         isLoading: false,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        error: e.toString(),
+        // ⚠️ **码从证据上取**（不许从文案里猜）⇒ ⇒ 无码就是 null（不编）。
+        errorCode: memoryErrorCodeOf(e),
+      );
     }
   }
 
@@ -209,7 +252,10 @@ class MemoryNotifier extends StateNotifier<MemoryState> {
             .toList(),
       );
     } catch (e) {
-      state = state.copyWith(error: e.toString());
+      state = state.copyWith(
+        error: e.toString(),
+        errorCode: memoryErrorCodeOf(e),
+      );
     }
   }
 
@@ -232,7 +278,11 @@ class MemoryNotifier extends StateNotifier<MemoryState> {
       await loadMemories();
       return true;
     } catch (e) {
-      state = state.copyWith(error: e.toString());
+      state = state.copyWith(
+        error: e.toString(),
+        // ⚠️ **码从证据上取**（不许从文案里猜）⇒ ⇒ 无码就是 null（不编）。
+        errorCode: memoryErrorCodeOf(e),
+      );
       return false;
     }
   }
@@ -326,7 +376,11 @@ class MemoryScreen extends ConsumerWidget {
                 // profile（不含 hippocampus）⇒ `/hippocampus/api/search`
                 // 根本没挂 ⇒ 这条分支就是手机上**必然**走的那一条。
                 : memoryState.error != null
-                ? _buildUnavailableState(context, memoryState.error!)
+                ? _buildUnavailableState(
+                    context,
+                    memoryState.error!,
+                    memoryState.errorCode,
+                  )
                 : memoryState.filteredMemories.isEmpty
                 ? _buildEmptyState(context)
                 : _buildMemoryList(context, ref),
@@ -343,9 +397,16 @@ class MemoryScreen extends ConsumerWidget {
   /// 「读不到」的第三态 —— **说真话**：这台设备的记忆面没挂 / 请求失败。
   ///
   /// ⚠️ 与 [`_buildEmptyState`] 分开是这一格的全部意义：**空 ≠ 读不到**。
-  Widget _buildUnavailableState(BuildContext context, String reason) {
+  Widget _buildUnavailableState(
+    BuildContext context,
+    String reason,
+    String? code,
+  ) {
     final l10n = AppLocalizations.of(context)!;
     final scheme = Theme.of(context).colorScheme;
+    // ⚠️ **按族分因**（2026-12-02）—— 有码 ⇒ ⇒ 说人话（是哪一族）；
+    // 没有码 ⇒ ⇒ **老句子一字不改** ⇒ ⇒ 零破坏面。
+    final label = memoryFailureLabel(l10n, code);
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -359,9 +420,26 @@ class MemoryScreen extends ConsumerWidget {
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: scheme.onSurface),
             ),
+            // ⚠️ **族文案**（有码才有 ⇒ ⇒ 没有码这一格**不出现**）。
+            if (label != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurface,
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
             Text(
-              l10n.memoryUnavailableHint('端脑', reason),
+              // ⚠️ **有族码时不许再说「海马体未启用」** —— 那句只对「没配」
+              // 成立 ⇒ ⇒ 有码 ⇒ ⇒ 只说「原因：<原文>」⇒ ⇒ **不说假话**。
+              label != null
+                  ? l10n.failureKindReason(reason)
+                  : l10n.memoryUnavailableHint('端脑', reason),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
             ),

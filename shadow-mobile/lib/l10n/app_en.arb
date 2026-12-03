@@ -122,6 +122,11 @@
   },
   "chatBrainStarting": "The brain is starting — give it a few seconds…",
   "chatBrainNotReady": "The brain isn't ready yet (it may still be starting, or it was stopped manually) — wait a few seconds and try again.",
+  "@chatSessionCreateFailed": {
+    "description": "The conversation could not be created (the brain side failed) — the reason comes from {reason}",
+    "placeholders": { "reason": { "type": "String" } }
+  },
+  "chatSessionCreateFailed": "The conversation could not be created (the brain side failed): {reason}",
   "videoTapToPlay": "Tap to play video",
   "previewFileMissing": "The file is gone (cache cleared or device changed)",
   "previewNoSource": "Nothing to preview",
@@ -417,13 +422,13 @@
   "memoryEmpty": "No memories yet",
   "memoryUnavailable": "Cannot reach the memory store",
   "memoryUnavailableHint": "The {brain} on this device has no memory face (hippocampus not enabled), or the request failed. Reason: {reason}",
-  "memoryUnavailableReason": "Reason: {reason}",
-  "memoryFailureNotConfigured": "This brain has no storage face running (no memory backend configured).",
-  "memoryFailureNotFound": "There is nothing here (the brain says: not found).",
-  "memoryFailureInvalidInput": "That request does not hold up.",
-  "memoryFailureConflict": "That already exists.",
-  "memoryFailureServerError": "The brain hit an error.",
-  "memoryFailureUnknown": "Cannot read the memory face.",
+  "failureKindReason": "Reason: {reason}",
+  "failureKindNotConfigured": "This brain isn't set up for this face (the backend isn't running, or it's missing configuration).",
+  "failureKindNotFound": "There is nothing here.",
+  "failureKindInvalidInput": "That request does not hold up.",
+  "failureKindConflict": "That already exists.",
+  "failureKindServerError": "The brain hit an error.",
+  "failureKindUnknown": "Cannot read this face.",
   "@memoryUnavailableHint": {
     "placeholders": {
       "brain": {
@@ -666,6 +671,7 @@
   "soulDescHintExample": "For example:\n- Friendly and concise\n- Address the user as \"you\"\n- Offer useful suggestions proactively",
   "@soulDescHintExample": {},
   "soulHistoryLoadFailed": "Failed to load history: {error}",
+  "soulLoadFailed": "Failed to load the soul: {error}",
   "@soulHistoryLoadFailed": {
     "placeholders": {
       "error": {

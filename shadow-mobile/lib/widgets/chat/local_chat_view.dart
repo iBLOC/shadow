@@ -9,6 +9,8 @@ import '../../utils/conversation_title.dart';
 import '../../utils/chat_quote.dart';
 import '../../providers/conversation_mode_provider.dart';
 import '../../utils/chat_state_l10n.dart';
+import '../../utils/failure_kind.dart';
+import '../../services/telencephalon/telencephalon_client.dart';
 import '../../utils/chat_debug_json.dart';
 import '../../theme/app_colors.dart';
 import '../../multimodal/multimodal.dart';
@@ -24,6 +26,47 @@ import 'message_action_sheet.dart';
 import 'image_action_sheet.dart';
 import 'media_preview.dart';
 import '../models/lobe_labels.dart';
+
+/// 失败横幅那一格 —— **族**（如果有）＋ **原文**。
+///
+/// ⚠️ **没有族 ⇒ ⇒ 只有原文**（老句子一字不改 ⇒ ⇒ 零破坏面）⇒ ⇒
+///   「没有机器码」与「不认识那一族」是**两件事**。
+/// ⚠️ 端脑那枚**数字码** ⇒ ⇒ 「没配」「没有」「不成立」「重了」「坏了」
+///   在这一格**分得开**（2026-12-03）。
+class ChatErrorText extends StatelessWidget {
+  final ChatState chatState;
+  final AppLocalizations l10n;
+
+  const ChatErrorText({
+    super.key,
+    required this.chatState,
+    required this.l10n,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final original =
+        chatState.displayErrorMessage(l10n) ?? chatState.errorMessage ?? '';
+    final lines = failureLines(
+      l10n,
+      telencephalonFailureKind(chatState.errorCode),
+      original,
+    );
+    final style = TextStyle(color: AppColors.error, fontSize: 12);
+    if (lines.length == 1) {
+      return Text(lines.first, style: style);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(lines.first, style: style),
+        const SizedBox(height: 2),
+        Text(lines.last, style: style),
+      ],
+    );
+  }
+}
 
 /// Local chat view for on-device inference
 class LocalChatView extends ConsumerStatefulWidget {
@@ -136,10 +179,9 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                   Icon(Icons.error_outline, color: AppColors.error, size: 20),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      chatState.displayErrorMessage(l10n) ??
-                          chatState.errorMessage!,
-                      style: TextStyle(color: AppColors.error, fontSize: 12),
+                    child: ChatErrorText(
+                      chatState: chatState,
+                      l10n: l10n,
                     ),
                   ),
                   IconButton(

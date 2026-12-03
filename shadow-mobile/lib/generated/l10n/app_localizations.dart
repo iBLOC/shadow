@@ -733,6 +733,12 @@ abstract class AppLocalizations {
   /// **'The brain isn\'t ready yet (it may still be starting, or it was stopped manually) — wait a few seconds and try again.'**
   String get chatBrainNotReady;
 
+  /// The conversation could not be created (the brain side failed) — the reason comes from {reason}
+  ///
+  /// In en, this message translates to:
+  /// **'The conversation could not be created (the brain side failed): {reason}'**
+  String chatSessionCreateFailed(String reason);
+
   /// No description provided for @videoTapToPlay.
   ///
   /// In en, this message translates to:
@@ -1855,47 +1861,47 @@ abstract class AppLocalizations {
   /// **'The {brain} on this device has no memory face (hippocampus not enabled), or the request failed. Reason: {reason}'**
   String memoryUnavailableHint(String brain, String reason);
 
-  /// No description provided for @memoryUnavailableReason.
+  /// No description provided for @failureKindReason.
   ///
   /// In en, this message translates to:
   /// **'Reason: {reason}'**
-  String memoryUnavailableReason(Object reason);
+  String failureKindReason(Object reason);
 
-  /// No description provided for @memoryFailureNotConfigured.
+  /// No description provided for @failureKindNotConfigured.
   ///
   /// In en, this message translates to:
-  /// **'This brain has no storage face running (no memory backend configured).'**
-  String get memoryFailureNotConfigured;
+  /// **'This brain isn\'t set up for this face (the backend isn\'t running, or it\'s missing configuration).'**
+  String get failureKindNotConfigured;
 
-  /// No description provided for @memoryFailureNotFound.
+  /// No description provided for @failureKindNotFound.
   ///
   /// In en, this message translates to:
-  /// **'There is nothing here (the brain says: not found).'**
-  String get memoryFailureNotFound;
+  /// **'There is nothing here.'**
+  String get failureKindNotFound;
 
-  /// No description provided for @memoryFailureInvalidInput.
+  /// No description provided for @failureKindInvalidInput.
   ///
   /// In en, this message translates to:
   /// **'That request does not hold up.'**
-  String get memoryFailureInvalidInput;
+  String get failureKindInvalidInput;
 
-  /// No description provided for @memoryFailureConflict.
+  /// No description provided for @failureKindConflict.
   ///
   /// In en, this message translates to:
   /// **'That already exists.'**
-  String get memoryFailureConflict;
+  String get failureKindConflict;
 
-  /// No description provided for @memoryFailureServerError.
+  /// No description provided for @failureKindServerError.
   ///
   /// In en, this message translates to:
   /// **'The brain hit an error.'**
-  String get memoryFailureServerError;
+  String get failureKindServerError;
 
-  /// No description provided for @memoryFailureUnknown.
+  /// No description provided for @failureKindUnknown.
   ///
   /// In en, this message translates to:
-  /// **'Cannot read the memory face.'**
-  String get memoryFailureUnknown;
+  /// **'Cannot read this face.'**
+  String get failureKindUnknown;
 
   /// No description provided for @commonAll.
   ///
@@ -2706,6 +2712,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to load history: {error}'**
   String soulHistoryLoadFailed(String error);
+
+  /// No description provided for @soulLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load the soul: {error}'**
+  String soulLoadFailed(Object error);
 
   /// No description provided for @soulVersion.
   ///

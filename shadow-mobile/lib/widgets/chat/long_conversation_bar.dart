@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../generated/l10n/app_localizations.dart';
 import '../../providers/chat_provider.dart';
 import '../../providers/conversation_mode_provider.dart';
+import '../../services/hippocampus/hippocampus_error_code.dart';
 import '../../services/voice_endpoint_detector.dart';
+import '../../utils/failure_kind.dart';
 import 'chat_input_attachments.dart';
 
 /// **长对话条** —— 长对话模式下**替换输入框**的那一条。
@@ -197,6 +199,16 @@ class _LongConversationBarState extends ConsumerState<LongConversationBar> {
     final convError = ref.watch(
       conversationModeProvider.select((s) => s.errorMessage),
     );
+    // ⚠️ **按族分因**（2026-12-03）—— 这一格原来只有一句「原文」
+    // ⇒ ⇒ 「没配」「没有」「不成立」「坏了」分不开 ⇒ ⇒ 现在**有族就按族说**
+    // ⇒ ⇒ 没有码 ⇒ ⇒ **不编一族** ⇒ ⇒ 保留老句子（老行为一字不改）。
+    final convErrorCode = ref.watch(
+      conversationModeProvider.select((s) => s.errorCode),
+    );
+    final convErrorLabel = failureKindLabel(
+      l10n,
+      hippocampusFailureKind(convErrorCode),
+    );
 
     final String phase;
     if (isRecording) {
@@ -244,19 +256,49 @@ class _LongConversationBarState extends ConsumerState<LongConversationBar> {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              // ⚠️ **失败要说真话** —— 相机那一档的失败（相机被监控占着等）
-              // **只有这一格**会显示 ⇒ ⇒ 不许把它吞成「没反应」。
-              convError ?? phase,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: convError != null
-                    ? scheme.error
-                    : (isRecording ? scheme.primary : scheme.onSurfaceVariant),
-                fontWeight: FontWeight.w500,
-              ),
-            ),
+            child: convErrorLabel == null
+                ? Text(
+                    // ⚠️ **失败要说真话** —— 相机那一档的失败（相机被监控占着等）
+                    // **只有这一格**会显示 ⇒ ⇒ 不许把它吞成「没反应」。
+                    //
+                    // ⚠️ **没有码 ⇒ ⇒ 保留老句子**（一个字符都不改）⇒ ⇒ 零破坏面。
+                    convError ?? phase,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: convError != null
+                          ? scheme.error
+                          : (isRecording ? scheme.primary : scheme.onSurfaceVariant),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  )
+                : Column(
+                    // ⚠️ **按族分因**（2026-12-03）—— 族文案**一行** ＋
+                    // 原文**一行**（说真话：原始错误不许被吃掉）⇒ ⇒ 与记忆面／
+                    // 任务面**同一个形状**。
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        convErrorLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.error,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      if (convError != null)
+                        Text(
+                          convError,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.error,
+                          ),
+                        ),
+                    ],
+                  ),
           ),
           // ⚠️ **视频对话** —— 开摄像头出流 ⇒ ⇒ 端脑看得见 ⇒ ⇒ 与打字那条
           // **同一个能力**（同一份 toggleCamera）⇒ ⇒ 一份实现。

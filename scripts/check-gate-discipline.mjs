@@ -71,6 +71,7 @@ import {
   unjudgedGates,
   wiredGateNames,
 } from './lib/gate-discipline.mjs';
+import { stripComments } from './lib/strip-comments.mjs';
 import { KNOWN_DEBT } from './lib/gate-discipline-registry.mjs';
 
 const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -304,6 +305,62 @@ function selfTest() {
   });
   add('孪生：import 提取对没有本地 import 的源码 ⇒ ⇒ 返回空数组（不是 undefined）', () => {
     return JSON.stringify(localImportSpecifiers("import fs from 'node:fs';\n")) === '[]';
+  });
+  // ⚠️ **注释里的 import 不算 import**（2026-12-03）—— 原来是对**整份**
+  //   源码扫正则 ⇒ ⇒ **文档注释里**那句「用法：import … from
+  //   './lib/sibling-repo.mjs'」被当成**真 import** ⇒ ⇒ 「在飞」检测的
+  //   闭包多出一个**不存在的**路径 ⇒ ⇒ 读不到 ⇒ ⇒ fail-closed ⇒ ⇒
+  //   「这道闸的源码在不在飞」**永远判不出来**。
+  add('注释里的 import **不算** import（文档注释里那句「用法：import …」不许被当真）', () => {
+    const got = localImportSpecifiers(
+      "// 用法：import { sibling } from './lib/sibling-repo.mjs';\n" +
+        "import { real } from './lib/real.mjs';\n"
+    );
+    return JSON.stringify(got) === JSON.stringify(['./lib/real.mjs']);
+  });
+  add('字符串里的 `http://` 不被当成注释起点（URL 不许被剥掉）', () => {
+    return stripComments("const u = 'http://localhost:8085/x';\n", {}).includes('http://localhost:8085/x');
+  });
+  add('夹具字符串里的 import **不算** import（自检夹具不许被当成真依赖）', () => {
+    const got = localImportSpecifiers(
+      "const fixture = \"import { x } from './lib/x.mjs';\";\n" +
+        "import { real } from './lib/real.mjs';\n"
+    );
+    return JSON.stringify(got) === JSON.stringify(['./lib/real.mjs']);
+  });
+  add('块注释里的 import 也不算（⇒ ⇒ 闭包不会多出不存在的路径）', () => {
+    return JSON.stringify(localImportSpecifiers("/* import { x } from './lib/x.mjs'; */\n")) === '[]';
+  });
+  add('在飞检测的闭包：文档注释里那句 import 不许被当真（⇒ ⇒ 闭包能收集成功）', () => {
+    const closure = collectGateSourceClosure('scripts/check-speaker-facts.mjs');
+    return closure.ok === true && closure.files.includes('scripts/lib/sibling-repo.mjs');
+  });
+  add('闸纪律闸**自己**的闭包也能收集成功（⇒ ⇒ 它的「在飞」也判得出来）', () => {
+    const closure = collectGateSourceClosure('scripts/check-gate-discipline.mjs');
+    return closure.ok === true && closure.files.includes('scripts/lib/gate-discipline.mjs');
+  });
+
+  // ⚠️ **位置口径**（2026-12-03）—— sourceShape 原来是对**整份源码**扫字面
+  //   ⇒ ⇒ **注释里**提一句 `--self-test` / `exit(2)` 就被当成「有那一档」
+  //   ⇒ ⇒ 真缺口被藏起来（假绿）⇒ ⇒ 治法＝**按位置判**。
+  add('注释里的 self-test **不算**（⇒ ⇒ 那道闸被判成「没有自检」）', () => {
+    return sourceShape('// 用法：node scripts/check-demo.mjs --self-test\n').hasSelfTestFlag === false;
+  });
+  add('孪生：代码里的 self-test **算**（写成 has(\'self-test\') 也算有那一档）', () => {
+    return sourceShape("if (has('self-test')) { process.exit(selfTest()); }\n").hasSelfTestFlag === true;
+  });
+  add('注释里的 exit(2) **不算**（那是话，不是调用）', () => {
+    return sourceShape('// 判不了就 exit(2)\n').hasCannotJudgeExit === false;
+  });
+  add('孪生：字符串里的 exit(2) **不算**（那也是话）', () => {
+    return sourceShape("const s = 'exit(2)';\n").hasCannotJudgeExit === false;
+  });
+  add('正则里的 exit(2) **不算**（那是模式，不是调用）', () => {
+    return sourceShape('const re = /exit(2)/;\n').hasCannotJudgeExit === false;
+  });
+  add('正则里的引号不许把后面的代码吞成字符串（位置视图必须认正则）', () => {
+    const src = 'const rn = /"([^"]+)"/.exec(attr);\nprocess.exit(2);\n';
+    return sourceShape(src).hasCannotJudgeExit === true;
   });
 
   let bad = 0;

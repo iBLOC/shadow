@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/telencephalon_provider.dart';
 import '../services/telencephalon/telencephalon_client.dart';
+import '../utils/failure_kind.dart';
 import '../theme/app_colors.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/task_detail_dialog.dart';
@@ -163,12 +164,24 @@ class TasksState {
   final bool isLoading;
   final String? error;
 
-  const TasksState({this.tasks = const [], this.isLoading = false, this.error});
+  /// ⚠️ **端脑那枚机器码**（数字，2026-12-02）—— 给机器看的那一枚。
+  ///
+  /// ⚠️ **并列字段**（不替换 `error`）⇒ ⇒ 既有读法全不受影响 ⇒ ⇒ 零破坏面。
+  /// ⚠️ 解不出 ⇒ ⇒ `null`（**不编码**）⇒ ⇒ 「没有机器码」与「机器码是 0」是两件事。
+  final int? errorCode;
+
+  const TasksState({
+    this.tasks = const [],
+    this.isLoading = false,
+    this.error,
+    this.errorCode,
+  });
 
   TasksState copyWith({
     List<TaskInfo>? tasks,
     bool? isLoading,
     String? error,
+    int? errorCode,
     bool clearError = false,
   }) {
     return TasksState(
@@ -178,6 +191,8 @@ class TasksState {
       // 之前的写法 `error: error` 会让任何一次 copyWith 把错误抹掉，
       // 界面上根本来不及显示。
       error: clearError ? null : (error ?? this.error),
+      // ⚠️ **码跟着错误一起清**（同款语义）⇒ ⇒ 旧码不许留在新错误旁边。
+      errorCode: clearError ? null : (errorCode ?? this.errorCode),
     );
   }
 
@@ -255,6 +270,14 @@ class TaskInfo {
   }
 }
 
+/// **端脑那枚码**（数字）—— **只从错误对象上取**（不许从文案里猜）⇒ ⇒
+/// 换个文案就失效那一族，不会发生在这一刀。
+///
+/// ⚠️ 非那一类异常 ⇒ ⇒ `null`（**不编**）—— 「解不出」与「机器码是 0」
+///    是**两件事**。
+int? taskErrorCodeOf(Object e) =>
+    e is TelencephalonException ? e.code : null;
+
 class TasksNotifier extends StateNotifier<TasksState> {
   final TelencephalonClient _client;
 
@@ -271,7 +294,12 @@ class TasksNotifier extends StateNotifier<TasksState> {
         isLoading: false,
       );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        error: e.toString(),
+        // ⚠️ **码从证据上取**（不许从文案里猜）⇒ ⇒ 无码就是 null（不编）。
+        errorCode: taskErrorCodeOf(e),
+      );
     }
   }
 
@@ -315,7 +343,10 @@ class TasksNotifier extends StateNotifier<TasksState> {
         tasks: state.tasks.map((t) => (t.id == taskId ? updated : t)).toList(),
       );
     } catch (e) {
-      state = state.copyWith(error: e.toString());
+      state = state.copyWith(
+        error: e.toString(),
+        errorCode: taskErrorCodeOf(e),
+      );
       rethrow;
     }
   }
@@ -350,7 +381,10 @@ class TasksNotifier extends StateNotifier<TasksState> {
         tasks: state.tasks.map((t) => (t.id == taskId ? info : t)).toList(),
       );
     } catch (e) {
-      state = state.copyWith(error: e.toString());
+      state = state.copyWith(
+        error: e.toString(),
+        errorCode: taskErrorCodeOf(e),
+      );
       rethrow;
     }
   }
@@ -367,7 +401,10 @@ class TasksNotifier extends StateNotifier<TasksState> {
         tasks: state.tasks.map((t) => (t.id == taskId ? info : t)).toList(),
       );
     } catch (e) {
-      state = state.copyWith(error: e.toString());
+      state = state.copyWith(
+        error: e.toString(),
+        errorCode: taskErrorCodeOf(e),
+      );
       rethrow;
     }
   }
@@ -380,7 +417,10 @@ class TasksNotifier extends StateNotifier<TasksState> {
         tasks: state.tasks.where((t) => t.id != taskId).toList(),
       );
     } catch (e) {
-      state = state.copyWith(error: e.toString());
+      state = state.copyWith(
+        error: e.toString(),
+        errorCode: taskErrorCodeOf(e),
+      );
       rethrow;
     }
   }
@@ -416,7 +456,12 @@ class TasksNotifier extends StateNotifier<TasksState> {
       }
       await loadTasks();
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        error: e.toString(),
+        // ⚠️ **码从证据上取**（不许从文案里猜）⇒ ⇒ 无码就是 null（不编）。
+        errorCode: taskErrorCodeOf(e),
+      );
     }
   }
 }
@@ -447,6 +492,12 @@ class TaskBoardScreen extends ConsumerWidget {
           if (tasksState.error != null)
             _TaskErrorBanner(
               message: tasksState.error!,
+              // ⚠️ **按族分因**（2026-12-02）—— 有码 ⇒ ⇒ 说人话（是哪一族）；
+              // 没有码 ⇒ ⇒ **只显示原文**（老行为一字不改）⇒ ⇒ 零破坏面。
+              failureLabel: failureKindLabel(
+                AppLocalizations.of(context)!,
+                telencephalonFailureKind(tasksState.errorCode),
+              ),
               onRetry: () =>
                   ref.read(tasksNotifierProvider.notifier).loadTasks(),
             ),
@@ -591,9 +642,18 @@ class _ColumnConfig {
 /// 一块空看板，不知道是后端没连上还是真的没有任务。
 class _TaskErrorBanner extends StatelessWidget {
   final String message;
+
+  /// ⚠️ **族文案**（有码才有 ⇒ ⇒ 没有码这一格**不出现**）⇒ ⇒
+  /// **原文永远保留**（说真话：原始错误不许被吃掉）。
+  final String? failureLabel;
+
   final VoidCallback onRetry;
 
-  const _TaskErrorBanner({required this.message, required this.onRetry});
+  const _TaskErrorBanner({
+    required this.message,
+    required this.onRetry,
+    this.failureLabel,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -611,11 +671,26 @@ class _TaskErrorBanner extends StatelessWidget {
           Icon(Icons.error_outline, color: AppColors.error, size: 18),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(color: AppColors.error, fontSize: 12),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (failureLabel != null)
+                  Text(
+                    failureLabel!,
+                    style: const TextStyle(
+                      color: AppColors.error,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                Text(
+                  message,
+                  style: const TextStyle(color: AppColors.error, fontSize: 12),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
             ),
           ),
           TextButton(

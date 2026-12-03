@@ -45,6 +45,7 @@
  */
 
 import { scanYamlText } from './yaml-valid.mjs';
+import { codeMask } from './strip-comments.mjs';
 
 export const RULES = {
   'no-self-test': '闸必须支持 --self-test ⇒ ⇒ 否则它证明不了自己会红',
@@ -63,15 +64,50 @@ export function gateNameFromFile(file) {
  * 源码形状（认形状不认关键词）：
  *  · 有没有 --self-test 这个开关；
  *  · 有没有「退出码 2」的调用点（exit(2)）。
+ *
+ * ⚠️ **位置口径**（2026-12-03）—— 原来是对**整份源码**扫字面 ⇒ ⇒
+ *   **注释里**提到 `--self-test` 的闸被当成「有那一档」⇒ ⇒ **假绿**
+ *   （真缺口被藏起来）；**注释里**提到 `exit(2)` 的闸同样被当成「有那一档」。
+ *   ⇒ ⇒ 治法＝**按位置判**（判据落在位置上，不落在字面上）：
+ *   · `self-test` —— 它**天生住在字符串里**（`arg === '--self-test'`）
+ *     ⇒ ⇒ 只排**注释**（代码位与字符串位都算「真有这一档」）；
+ *     ⚠️ **判据落在「self-test 这个记号」上，不落在 `--self-test` 这个
+ *       字面上** —— 实测 check-test-env-races 写成 `has('self-test')`
+ *       （源码里**没有** `--self-test` 这个字面，只有用法注释里有）⇒ ⇒
+ *       若强求 `--self-test` ⇒ ⇒ 会给它造一条**假债**（它其实有真自检，
+ *       15/15）。
+ *   · `exit(2)` —— 它是**调用** ⇒ ⇒ 必须在**代码位**（字符串里那个
+ *     `exit(2)` 是话，不是调用）。
  */
 export function sourceShape(source) {
   const text = String(source || '');
+  const mask = codeMask(text);
   return {
-    hasSelfTestFlag: text.includes('--self-test'),
-    hasCannotJudgeExit: /exit\(2\)/.test(text) || exitCanReachTwo(text),
+    hasSelfTestFlag: matchOutsideComments(text, mask, /self-test/),
+    hasCannotJudgeExit: matchInCode(text, mask, /exit\(2\)/) || exitCanReachTwo(text, mask),
   };
 }
 
+/** 正则命中处**在代码位** ⇒ ⇒ 才算数（字符串/注释里的不算）。 */
+function matchInCode(text, mask, re) {
+  return matchWhere(text, mask, re, (k) => k === 'code');
+}
+
+/** 正则命中处**不在注释里** ⇒ ⇒ 才算数（代码位与字符串位都算）。 */
+function matchOutsideComments(text, mask, re) {
+  return matchWhere(text, mask, re, (k) => k !== 'comment');
+}
+
+/** 按位置筛正则命中处。 */
+function matchWhere(text, mask, re, accept) {
+  const r = new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g');
+  let m;
+  while ((m = r.exec(text)) !== null) {
+    if (accept(mask[m.index])) return true;
+    if (m.index === r.lastIndex) r.lastIndex += 1;
+  }
+  return false;
+}
 /**
  * 「2 能不能到达 exit」—— 比「字面 exit(2)」更准的形状。
  *
@@ -84,10 +120,12 @@ export function sourceShape(source) {
  *    「那个函数在本文件里确实 `return 2`」时才认 ⇒ ⇒ 认不准就继续报
  *    ⇒ ⇒ **宁可多报一条债，也不假绿**。
  */
-function exitCanReachTwo(text) {
+function exitCanReachTwo(text, mask) {
   const re = /exit\(\s*([A-Za-z_$][\w$]*)/g;
   let m;
   while ((m = re.exec(text)) !== null) {
+    // ⚠️ **exit 调用必须在代码位** —— 注释/字符串里那句 exit(…) 是话，不是调用。
+    if (mask && mask[m.index] !== 'code') continue;
     const body = functionBody(text, m[1]);
     if (body && /\breturn\s+2\b/.test(body)) return true;
   }
@@ -187,16 +225,24 @@ export function countReading(output) {
  * 覆盖 `import ... from './x.mjs'`／`import './x.mjs'`／`import('./x.mjs')`／
  * `export * from './x.mjs'`；包名（不以 . 开头）与 node: 内建一律不认。
  * 供「在飞」检测收集闸源码闭包用 ⇒ ⇒ 纯函数 ⇒ ⇒ 自检喂文本即可。
+ *
+ * ⚠️ **只认「关键字在代码位置」的 import**（2026-12-03）—— 原来是对**整份
+ *   源码**扫正则 ⇒ ⇒ **注释里**的 import 与**夹具字符串**里的 import 都被
+ *   当成真依赖 ⇒ ⇒ 闭包多出**不存在的**路径 ⇒ ⇒ 读不到 ⇒ ⇒ fail-closed。
  */
 export function localImportSpecifiers(source) {
   const text = String(source || '');
+  const mask = codeMask(text);
   const out = [];
   const re = /(?:\bfrom\s*|\bimport\s*|\bimport\(\s*|\bexport\s+\*\s+from\s*)['"](\.[^'"]+)['"]/g;
   let m;
-  while ((m = re.exec(text)) !== null) out.push(m[1]);
+  while ((m = re.exec(text)) !== null) {
+    // ⚠️ **关键字必须在代码位置** —— 注释里／夹具字符串里的 import 是**假的**。
+    if (mask[m.index] !== 'code') continue;
+    out.push(m[1]);
+  }
   return out;
 }
-
 /**
  * 判一道闸。
  * @param {object} facts

@@ -11,6 +11,11 @@ vi.mock('../../src/lib/telencephalonClient', () => ({
     updateTask: vi.fn(),
     deleteTask: vi.fn(),
   },
+  // ⚠️ 2026-12-03：组件现在**还要** `telencephalonFailureKind`（端脑那枚
+  //   数字码 ⇒ ⇒ 族）⇒ ⇒ mock 少给这个导出 ⇒ ⇒ **整个模块 import 就炸**
+  //   ⇒ ⇒ 这一整个文件的判据全红 ⇒ ⇒ 通形:**mock 要跟上组件的依赖**。
+  telencephalonFailureKind: (code?: number | null) =>
+    code === 4040 ? 'notFound' : null,
 }));
 
 const getTasks = telencephalonClient.getTasks as unknown as ReturnType<typeof vi.fn>;

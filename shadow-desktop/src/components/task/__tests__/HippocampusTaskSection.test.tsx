@@ -5,7 +5,25 @@ import type { Task } from '../../../lib/prefrontalClient';
 import { useTaskBoardDataStore } from '../../../stores/taskBoardDataStore';
 import { HippocampusTaskSection } from '../HippocampusTaskSection';
 
+// ⚠️ **失败那枚异常带机器码**（2026-12-03）—— 替身要带 `code` 字段
+//   ⇒ ⇒ 界面**按族分因**这一格才测得到。
 vi.mock('../../../lib/prefrontalClient', () => ({
+  PrefrontalRequestError: class PrefrontalRequestError extends Error {
+    status: number;
+    body: string;
+    code: string | undefined;
+    constructor(status: number, body: string, message: string) {
+      super(message);
+      this.status = status;
+      this.body = body;
+      try {
+        const parsed = JSON.parse(body) as { code?: unknown };
+        this.code = typeof parsed.code === 'string' ? parsed.code : undefined;
+      } catch {
+        this.code = undefined;
+      }
+    }
+  },
   prefrontalClient: {
     listTasks: vi.fn(),
     getTask: vi.fn(),
@@ -36,6 +54,7 @@ describe('HippocampusTaskSection', () => {
       hippocampusTasks: [],
       isLoadingHippocampus: false,
       hippocampusError: null,
+      hippocampusErrorCode: null,
       detail: { taskId: null, activeTab: 'overview' },
     });
     vi.mocked(prefrontalClient.listTasks).mockResolvedValue([TASK]);
@@ -73,6 +92,41 @@ describe('HippocampusTaskSection', () => {
       expect(screen.getByRole('alert')).toBeTruthy();
     });
     expect(screen.getByRole('alert').textContent).toContain('fetch failed');
+  });
+
+  it('⚠️ **按族分因**：码不同 ⇒ 界面说的话不同（不读文案）', async () => {
+    const { PrefrontalRequestError } = await import('../../../lib/prefrontalClient');
+    vi.mocked(prefrontalClient.listTasks).mockRejectedValue(
+      new PrefrontalRequestError(
+        503,
+        '{"code":"config_error","message":"backend not configured"}',
+        'HTTP 503: Service Unavailable',
+      )
+    );
+
+    render(<HippocampusTaskSection />);
+
+    await waitFor(() => {
+      expect(screen.getByText('failure.kind.notConfigured')).toBeTruthy();
+    });
+    // ⚠️ 别的族**不许**串台。
+    expect(screen.queryByText('failure.kind.notFound')).toBeNull();
+    // ⚠️ 原文**留着**（族是加上去的，不是替掉原文）。
+    expect(screen.getByRole('alert').textContent).toContain('503');
+  });
+
+  it('⚠️ **没有码** ⇒ 不许编一族出来（只显示原文）', async () => {
+    vi.mocked(prefrontalClient.listTasks).mockRejectedValue(
+      new Error('fetch failed')
+    );
+
+    render(<HippocampusTaskSection />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('fetch failed');
+    });
+    expect(screen.queryByText('failure.kind.unknown')).toBeNull();
+    expect(screen.queryByText('failure.kind.notConfigured')).toBeNull();
   });
 
   it('renders nothing when the backend has no records', async () => {

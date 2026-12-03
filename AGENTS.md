@@ -1,3 +1,188 @@
+**Updated**: 2026-12-03 (㥴 **「出包刀」—— 合并落库 ＋ 存量红清零 ＋ APK 出炉** —— 而这一刀真正的收获:**「同一份生成物只能有一个写者」** —— release 构建的 Gradle 阶段在编译 `GeneratedPluginRegistrant.java`，而我并行跑的 `flutter test`（releaseMode=**false**）把**同一个文件**重写成含 dev-only 的 `IntegrationTestPlugin` ⇒ ⇒ Gradle 编译到它 ⇒ ⇒ 类找不到 ⇒ ⇒ 出包红 ⇒ ⇒ 通形:**「跑构建」与「跑测试」不许并发**（同一份生成物）；⚠️ **工具本身是对的** —— Flutter tool 的 `injectPlugins(releaseMode:true)` 会滤掉 dev 依赖（`flutter_plugins.dart:1428`）⇒ ⇒ 我第一反应「工具坏了」是错的 ⇒ ⇒ 先证伪自己的第一解释；⚠️ **镜像从【已提交树】取源** ⇒ ⇒ 改完工作树就重编 .so ⇒ ⇒ 编出来的**不是**我改的代码 ⇒ ⇒ sha256 相同也**证明不了任何事** ⇒ ⇒ 顺序必须是：提交 ⇒ 重编 ⇒ 再比 sha256；⚠️ **同一个字面 ≠ 同一个签名** —— `model_bench` 里 7 处一模一样的 `register(...)` ⇒ ⇒ 一次 replace_all 改 7 处 ⇒ ⇒ 但**只有 LLM 那一族**的签名有 dtype ⇒ ⇒ 剩下 6 处全改坏 ⇒ ⇒ 回退串「不唯一」时改法要重新想；⚠️ **三条移动端红是「判据过期」不是「实现退化」** —— `flow_resume` 的 mock 不答新增的「存在性预检 GET /api/flows/{id}」；两条工具测的参数表少了后来加的 `required_permissions`／`reference_image` ⇒ ⇒ 判据跟上实现（并把「权限声明」钉成判据）—— 用户逐字（「提前所有关联项目代码 feature分支合并到主分支 解决所有问题后打包apk我开始真机测试」）＋ 承 父仓 U+396E 条（上一刀：它把「位置口径」那格收掉），本条记**落了什么**、**八处真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-03 | authority=measured | scope=project | source=用户逐字（「提前所有关联项目代码 feature分支合并到主分支 解决所有问题后打包apk我开始真机测试」）＋ 承 父仓 U+396E 条（上一刀：它把「位置口径」那格收掉） | 改动=**六仓落库**〔端脑 `ca3ecd0`（人格面 13 文件）／neuron `38ee0da`＋`19142f9`＋**本轮 `47087cd`**／hippocampus `565920f`／synapse `c1cfc05`／encephalon `88b0766`〕｜**改** 移动端三条过期判据〔`flow_resume_test.dart`（mock 补答存在性预检 ＋ 钉「先 GET 再 POST」）／`generate_image_tool_test.dart`／`generate_video_tool_test.dart`（参数表补 `required_permissions`／`reference_image` ＋ 钉「权限声明那一档」）〕｜**改** neuron 蜡烛自由档〔`src/vision/integration_tests.rs`＋`src/embedding/gemma2/parity.rs`＋`src/mage_vl/processor.rs`（**补 import**，且**全落在 `#[cfg(test)]` 里** ⇒ ⇒ 出厂产物零改动）／`Cargo.toml`（**新 13 个 `[[example]]` 门**）／`benches/model_bench.rs`＋`benches/backend_matrix.rs`＋`tests/llm_intent_contract_probe.rs`＋`examples/dtype_downgrade_load_probe.rs`（**register 签名漂移** ＋ 探针的 roots）〕｜**改** 父仓 `scripts/build-android-clean-mirror.ps1`（绝对 path 依赖**自动覆盖到镜像副本** ⇒ ⇒ 「从已提交状态编出」名存实亡那格收掉）｜**零改动**：neuron `src/vision/mod.rs`〔⇒ ⇒ 出厂 `libencephalon.so` 逐字节不变〕｜其余仓**零改动** | 读数=**合并级✔**（六仓工作树均清 `status 0`；**两个 feature 分支不并**〔`feat/hippo-credential` 是陈旧快照 ⇒ 并入会倒退几百文件 ⇒ `git merge --abort` 干净中止；`verify/msrv-1.94-lance14` 的目的已被 master 的 `rust-version=1.97` 超过〕）｜**判据级✔**（移动端那三条单跑 **20/20 全绿**；全量 **1548 过／0 红／15 跳过**〔基线 1545 过／3 红〕⇒ ⇒ 无新红）｜**编译级✔**（neuron **蜡烛自由档** `cargo check --no-default-features --all-targets` ⇒ **Finished 零错**〔修前 25 条错〕；**默认档** `cargo check --all-targets` ⇒ **Finished 零错**〔修前 38 条错〕；hippocampus `cargo check --workspace --all-targets` ⇒ Finished 零错；桌面端 `tsc --noEmit` ⇒ EXIT=0；移动端 `flutter analyze` ⇒ 104 issues／**0 error**）｜**闸级✔**（三道产物闸全绿：`check-apk-hippocampus` ⇒ 海马体在（判别符 `hippocampus_server` 6／`lance-core` 23）；`check-apk-voiceprint` ⇒ `campplus.onnx` 在包里且 sha256 与清单逐字一致；`check-apk-surface` ⇒ 14 个 JNI 符号全在位且 APK 内那份与 jniLibs 那份 strip 归一后**逐字节相同**〔sha256 `101e51662629…`〕）｜**产物级✔**（`app-release.apk` **170 168 350 B（162.3 MB）**；包内 `lib/arm64-v8a/libencephalon.so` **325 859 112 B**（已 strip）＋ `assets/models/campplus.onnx` 28 303 423 B）｜⚠️ **真机级欠**（本轮**没有**把 APK 装到任何真机 ⇒ ⇒ 「首次权重拷贝静默失败」那条历史机制**仍未查明**）｜⚠️ **流水线级欠**（本轮未推远端 ⇒ ⇒ CI 没跑过）｜⚠️ **hippocampus 那条红未绿**（见④） | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（出包刀）** —— ❶ **「feature 分支合并」的真身不是那两个分支** —— 侦察：家族仓里**只有端脑有 feature 分支**，且两个都是**陈旧快照** ⇒ ⇒ `feat/hippo-credential`（2026-10-30）与 master 差几百文件，而 master 已有更先进的实现（`security/actor.rs`＋`identity.rs`）⇒ ⇒ 并进去是**倒退** ⇒ ⇒ `git merge --abort` **干净中止**（HEAD 仍 `ca3ecd0`）；`verify/msrv-1.94-lance14` 的目的已被 master 的 `rust-version=1.97` **超过** ⇒ ⇒ 无需并 ⇒ ⇒ ⇒ ⇒ **真正的「feature 代码」＝各仓未提交的工作树** ⇒ ⇒ 那一批才要落库。
+
+　❷ **六仓落库** —— 端脑 `ca3ecd0`（人格面 13 文件）／neuron `38ee0da`（人脸面挂进 lib.rs ＋ llama-cpp-2 改指上游）＋`19142f9`（全树 rustfmt 归一，**实测确为机械重排**）／hippocampus `565920f`（Relation 端点 Uuid→String ＋ Message.speaker ＋ api_error ＋ 4 个新判据文件）／synapse `c1cfc05`／encephalon `88b0766`（大脑面模型默认配置 ＋ 移动端补 `brain_face_base`＝真机「写记忆失败」根因 ＋ 瘦档 mobile-lean 下线 ＋ recursion_limit 256）⇒ ⇒ 各仓工作树**均清**。
+
+　❸ **三条移动端存量红＝判据过期（不是实现退化）** —— ❶ `flow_resume` 那条：实现里新增了「**存在性预检**」（`GET /api/flows/{id}`，因为线上 .so 对不存在的 flow 回 200+completed ⇒ ⇒ 不预检就界面静默无反应）⇒ ⇒ 而夹具的 mock 只答 `/resume` ⇒ ⇒ 预检那一次拿到 404 ⇒ ⇒ 抛 `FlowNotFoundException` ⇒ ⇒ 治法＝**mock 补答预检** ＋ **钉「先 GET 再 POST」**；❷❸ 两条工具测：注册表后来加了 `required_permissions`（权限声明）与 `reference_image`（参考图）⇒ ⇒ 参数表的期望集合**过期** ⇒ ⇒ 治法＝**判据跟上实现** ＋ **把「权限声明那一档」钉成判据**（不许退化）。
+
+　❹ **neuron 蜡烛自由档：从红到绿，而且真病根不是「缺门」** —— 修前 25 条错（蜡烛自由档）／38 条错（默认档）⇒ ⇒ 真病根＝**「release 编译把 `#[test]` 剥掉 ⇒ ⇒ 这批 target 从来没在 test 模式下编过」**（`src/vision/integration_tests.rs` 一个 import 都没有 ⇒ ⇒ 出厂构建永远绿 ⇒ ⇒ 缺口被藏住）⇒ ⇒ 治法＝**补 import 且必须落在 `#[cfg(test)]` 里**（否则出厂产物的元数据会被改 ⇒ ⇒ 出厂 .so 不再逐字节不变）＋ 补 **13 个 `[[example]]` 门**（自动发现的 target 只有显式声明才有 `required-features`）＋ 修 **4 处 `register` 签名漂移**（多了一格 dtype）＋ 探针的 roots 照抄注册面语义。
+
+　❺ **APK 出炉 ＋ 三道产物闸全绿** —— `flutter build apk --release` ⇒ **EXIT=0** ⇒ ⇒ `app-release.apk` **170 168 350 B（162.3 MB）**；包内 `lib/arm64-v8a/libencephalon.so` **325 859 112 B**（已 strip ＋ 14 个 JNI 符号全在位）＋ `assets/models/campplus.onnx` **28 303 423 B**（sha256 与清单逐字一致 ⇒ ⇒ 那条「旧包实测 0 次命中」的历史教训**这次没复现**）＋ 海马体判别符在位（`hippocampus_server` 6／`lance-core` 23／`hippocampus-storage` 37）⇒ ⇒ APK 内那份 .so 与 jniLibs 那份 strip 归一后**逐字节相同**。
+
+　❻ **镜像构建脚本修好了** —— `scripts/build-android-clean-mirror.ps1` 整份重写：绝对 path 依赖（encephalon→telencephalon）**自动覆盖到镜像副本**（`-SiblingPath`）＋ 自检认这个口径 ⇒ ⇒ 「**从已提交状态编出**」原先名存实亡那格收掉。
+
+② **⚠️ 八处真撞（这一刀自己踩出来的）** —— ❶ **同一份生成物被两个 flutter 命令写**（**真病根**）—— release 构建的 Gradle 阶段在编译 `android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java`，而我并行跑的 `flutter test`（`releaseMode=false`）把**同一个文件**重写成含 dev-only 的 `IntegrationTestPlugin` ⇒ ⇒ Gradle 编译到它 ⇒ ⇒ 类找不到 ⇒ ⇒ 出包红 ⇒ ⇒ 通形:**同一份生成物只能有一个写者** ⇒ ⇒ 「跑构建」与「跑测试」不许并发（**这条要写进规矩，不靠记性**）。
+
+　❷ **工具本身是对的，我第一反应是错的** —— Flutter tool 的 `injectPlugins(releaseMode:true)` **会**滤掉 dev 依赖（`flutter_plugins.dart:1428`）⇒ ⇒ 我一度以为是「release 过滤失效」⇒ ⇒ 通形:**先证伪自己的第一解释**，再去改源码。
+
+　❸ **镜像从【已提交树】取源** ⇒ ⇒ 我改完 neuron 的**工作树**就重编 .so ⇒ ⇒ 编出来的**不是**我改的那份代码 ⇒ ⇒ sha256 与 APK 内那份**相同也证明不了任何事** ⇒ ⇒ 通形:**顺序必须是「提交 ⇒ 重编 ⇒ 再比 sha256」**，且**比之前先确认镜像里的源是新的**（mtime／内容双查）。
+
+　❹ **同一个字面 ≠ 同一个签名** —— `model_bench` 里 7 处**一模一样**的 `register(model_id.to_string(), impl_id, device, 0)` ⇒ ⇒ 我一次 `replace_all` 改了 7 处 ⇒ ⇒ 但**只有 LLM 那一族**的签名多了一格 dtype（asr/rerank/embedding/tts/vision/ocr 那一族**没有**）⇒ ⇒ 剩下 6 处全改坏 ⇒ ⇒ 通形:**批量替换前先问「它们的类型一样吗」**。
+
+　❺ **回退串不唯一时，改法要重新想** —— 上一条的反制是「把 7 处一起回退」，可回退串**也是**那 7 处 ⇒ ⇒ 不唯一 ⇒ ⇒ 只能**整体回退到原文**再**带唯一上下文**重做 ⇒ ⇒ 通形:**回退串与注入串同样要唯一**。
+
+　❻ **判据过期 ≠ 实现退化** —— 三条移动端红的头号误判是「实现写错了」⇒ ⇒ 若照着改产品就会**改坏**（那两格权限声明与参考图是前几刀**有意**加的）⇒ ⇒ 通形:**先分清「判据过期」与「实现退化」**（看 git 历史：实现是前几刀有意加的 ⇒ ⇒ 判据才是过期的那个）。
+
+　❼ **候选只是候选，落笔前那一遍才作数** —— `--next` 给的候选 `U+3970`／`U+3972` **都被「说过话」占用**（码位串非零 ⇒ ⇒ 「被说过话」也算占号）⇒ ⇒ 双查把它们筛掉 ⇒ ⇒ 本条取 **U+3974（双零）** ⇒ ⇒ 通形:**落笔前的 `--verify` 是唯一权威**，`--next` 只是线索。
+
+　❽ **父仓索引停在提交前的快照** —— 索引里那 4 个文件（`AGENTS.md`／`scripts/lib/credentials.mjs`／`scripts/lib/strip-comments.mjs`／`scripts/check-provider-admin-headers.mjs`）是**陈旧删除**（`git diff --cached` 显示 −379 行）⇒ ⇒ 裸 `git commit` 会把它们**裹进去** ⇒ ⇒ 通形:**从索引提交前先看 `git diff --cached`**，且用 `git commit --only <路径>`。
+
+③ **⚠️ 读数与权威等级** —— 见信封 ⇒ ⇒ ⚠️ **不许说「真机验过了」** —— 这一刀证到的是「**产物级**（三道闸全绿 ＋ APK 内 .so 与 jniLibs 那份逐字节相同）」⇒ ⇒ 「**真机**（装到手机上跑）」与「**流水线**（CI 跑）」**两格都没跑过**。
+
+④ **⚠️ 仍然欠着的** —— ❶ **P0 真机级**（本轮**没有**把 APK 装到任何真机）⇒ ⇒ 「**首次权重拷贝静默失败**」那条历史机制**仍未查明**（`BuiltinModels.kt` 的拷贝那一格接上了 ⇒ ⇒ 但静默失败的**机制**没定位）⇒ ⇒ 用户这轮开始真机测试 ⇒ ⇒ **这一格由真机来收**。
+
+　❷ **P0 hippocampus 那条红未绿**（本轮**如实记红**，没写成绿）—— `cargo test -p hippocampus-mcp -p hippocampus-cli` 编不过，报 **`crate X required to be available in rlib format, but was not found in this form`**（`lance`／`arrow_*`／`opendal_service_s3`／`reqsign_aliyun_oss`／`num_bigint`／`num_complex`）⇒ ⇒ **不是源码缺陷**：单跑 `cargo test -p hippocampus-mcp --test mcp_graph --no-run` **编得过**（4.75s，出可执行文件）⇒ ⇒ 病根＝**同一 target dir 里 `cargo check` 的 `.rmeta` 与 `cargo build` 的 `.rlib` 共用同一 metadata hash** ⇒ ⇒ check 那一遍把指纹写成了「新鲜」⇒ ⇒ build 那一遍**跳过重产** ⇒ ⇒ 只剩 `.rmeta` ⇒ ⇒ rustc 报「要 rlib 却只找到 rmeta」⇒ ⇒ 治法＝**定点删那几枚第三方 crate 的指纹**重产（**不要** `cargo clean` 整个 target：lance 的 rlib 达 1.8 GB 级）＋ **同一时刻只跑一个 cargo** ⇒ ⇒ **这一格本轮没跑**（CPU 让给 .so 重编与出包）⇒ ⇒ 留作下一刀的**第一站**。
+
+　❸ **P1 流水线级**（本轮未推远端 ⇒ ⇒ CI 没跑过 ⇒ ⇒ CI 布局〔兄弟仓被 checkout 到仓内〕下的读数**没验过**）。
+
+　❹ **P2 台账面**（本条占 U+3974；`--next` 的两个候选 U+3970／U+3972 **都被占** ⇒ ⇒ 候选不作数 ⇒ ⇒ 落笔前 `--verify U+3974` ⇒ **字形 0 ／ 码位串 0 ⇒ CLEAN** ⇒ ⇒ 负控 U+3966 字形 8／码位串 32 有命中 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔）。
+
+　❺ **P2 父仓那批未提交改动**（四刀那批：桌面端任务面／i18n／移动端错误码／人格面路由 ＋ 闸纪律那三件套）**本轮只提交本条自己那份** ⇒ ⇒ 其余仍是**在飞** ⇒ ⇒ 由各自的刀去落。
+
+⑤ **⚠️ 圈码：本条占 U+3974（㥴）** —— 官方口径（父仓 ⟪scripts/check-ledger-codepoint-take.mjs --next⟫，**落笔前**那一遍才作数，2026-12-03T07:46:38Z @ ⟪cf603745⟫）⇒ ⇒ 工作树面父仓水位 **U+396E** ⇒ ⇒ 族规**取偶位**（父仓族）⇒ ⇒ 候选 **U+3970／U+3972** ⇒ ⇒ **逐枚双查**（官方 ⟪--verify⟫：字形 ＋ 码位串**双零**才算真空闲，禁正则、字面 `split()` 计数；扫面＝家族全树 **173 本** AGENTS.md ＋ 本仓三面）⇒ ⇒ **U+3970 字形 0 ／ 码位串 66（已被占用）**／**U+3972 字形 0 ／ 码位串 6（已被占用）** ⇒ ⇒ 换号 ⇒ ⇒ **U+3974（㥴）：字形 0 ／ 码位串 0 ⇒ CLEAN**（无预留、无占用）⇒ ⇒ 负控 **U+3966 字形 8 ／ 码位串 32** 有命中 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜　⚠️ **附带一条**：「被说过话」也算占号 ⇒ ⇒ 只查**字形**会漏 ⇒ ⇒ 必须**双查**。
+
+**Updated**: 2026-12-03 (㥮 **「形状判定要按位置」那格收掉了** —— 而这一刀真正的收获:**「位置视图」必须自己认正则** —— 闸纪律闸的 `sourceShape` 原来对**整份源码**扫字面 ⇒ ⇒ **注释里**提一句 `--self-test`／`exit(2)` 就被当成「有那一档」⇒ ⇒ 真缺口被藏起来（假绿）⇒ ⇒ 治法＝**判据落在位置上**；⚠️ **但照搬「关键字在代码位置」会造 96 条假债**（`--self-test` **天生住在字符串里**）⇒ ⇒ 口径＝**排注释、不排字符串**；⚠️ **位置视图第一版自写了一套词法** ⇒ ⇒ 注释里一个反引号就把后续整片代码标成字符串 ⇒ ⇒ 96 道闸假阴性 ⇒ ⇒ 返工＝**复用共享那份的 `copyQuoted`／`copyTemplate`**；⚠️ **真病根是正则** —— `/rename\s*=\s*\"([^\"]+)\"/` 里的引号被当成字符串开头 ⇒ ⇒ **后面 1.4 万字符被吞成字符串** ⇒ ⇒ 12 道闸的 `process.exit(2)` 被判成「不在代码位」⇒ ⇒ 差点造 12 条假债 ⇒ ⇒ 位置视图**自己认正则**（共享那份 `stripComments` 不需要认 ⇒ ⇒ 位置视图必须自己认）—— 用户逐字（「继续完成除这。机验证以外的工作后」）＋ 承 父仓 U+396C 条（上一刀：它把这条记成 P2 欠账 ＋ P0 真机级欠），本条记**落了什么**、**八处真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-03 | authority=measured | scope=project | source=用户逐字（「继续完成除这。机验证以外的工作后」）＋ 承 父仓 U+396C 条（上一刀：它把这条记成 P2 欠账 ＋ P0 真机级欠） | 改动=父仓（**改** `scripts/lib/strip-comments.mjs`〔`codeMask(src)` **返工**：**尾部纯追加**里改成**复用** `copyQuoted`／`copyTemplate` ＋ **自己认正则**（四种格子：代码／注释／字符串／正则）｜**既有导出的行为一个字没动** ⇒ ⇒ 复用它的那十几道闸读数不变〕｜**改** `scripts/lib/gate-discipline.mjs`〔`sourceShape` **位置化**：`self-test` **排注释**（不排字符串）＋ `exit(2)` **只认代码位**｜`exitCanReachTwo` 也只认代码位｜**新** `matchInCode`／`matchOutsideComments`／`matchWhere`〕｜**改** `scripts/check-gate-discipline.mjs`〔**新 6 条自检判据**（注释里的 self-test 不算／代码里的 self-test 算／注释里的 exit(2) 不算／字符串里的 exit(2) 不算／正则里的 exit(2) 不算／正则里的引号不许把后面的代码吞成字符串）〕）｜**零改动**：债登记册〔`scripts/lib/gate-discipline-registry.mjs` 一个字没动〕｜父仓闸的**本体规则**〔五条纪律一字没动〕｜其余仓〔端脑／synapse／移动端／桌面端／海马体／前额叶〕**零改动** | 读数=**编译级✔**（三个文件 `node --check` ⇒ EXIT=0）｜**判据级✔**（自检 **34/34 ⇒ 40/40** ⇒ ⇒ EXIT=0）｜**反向验证级✔**（两处**真文件**变异 ⇒ ⇒ 变异一「口径回退」**恰好红 5 条**／变异二「位置视图不认正则」**恰好红 2 条** ⇒ ⇒ 复原后**三个文件 sha256 逐字节一致** ＋ 自检复绿）｜**闸级✔**（父仓 `check-gate-discipline` **14 条违规**〔与上一刀**完全相同的 7 道存量闸**：commit-revert／external-tools／l10n-generated-sync／memory-layer-surface／neuron-accel-chain／state-surface／tts-voice-surface〕＋ **存量债 1 条**〔client-tools〕⇒ ⇒ **位置化改造没有动债清单**〔96 道闸的形状事实**零变化**〕）｜**共享模块回归✔**（复用 `stripComments` 的 **10 道闸**自检 **39/39、12/12、13/13、8/8、6/6、30/30、16/16、125/125、36/36、16/16 全绿** ⇒ ⇒ 既有导出行为一字未动）｜**隔离副本端到端✔**（最小干净副本 ＋ **真实 git 仓库** ＋ **真实进程**：一道「自检红且源码在飞」的闸 ⇒ ⇒ 报 **⚠ in-flight（不判红）** ⇒ ⇒ **EXIT=0**；孪生：同一道红的闸**已提交**（不在飞）⇒ ⇒ 报 **❌ self-test-broken ＋ debt-missing** ⇒ ⇒ **EXIT=1** ⇒ ⇒ 豁免**只在在飞时**生效，不是「一律放行」）｜⚠️ **共享工作树并发面欠**（多会话同时改同一道闸时「在飞」读数会不会被并发写坏 ⇒ ⇒ 没跑过）｜⚠️ **流水线级欠**（本轮未推远端 ⇒ ⇒ CI 没跑过） | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（口径搬到位置上）** —— ❶ **`sourceShape` 位置化** —— 原来是对**整份源码**扫字面（`text.includes('--self-test')` 与 `/exit\(2\)/`）⇒ ⇒ **注释里**提一句就算「有那一档」⇒ ⇒ 真缺口被藏起来（假绿）⇒ ⇒ 现在：`self-test` **排注释**、**不排字符串**（它天生住在字符串里）；`exit(2)` **只认代码位**（字符串里那句是话，不是调用）。
+
+　❷ **判据落在「位置」上，但**不能**照搬「关键字在代码位置」** —— 我第一反应是把 `--self-test` 也按「代码位」判 ⇒ ⇒ 实测**96 道闸全部**从「有自检」翻成「没有自检」⇒ ⇒ **凭空 96 条假债** ⇒ ⇒ 通形：**「位置」这一刀要问「这个词性上住在哪里」** —— `--self-test` 是**字符串值**（`arg === '--self-test'`）⇒ ⇒ 排注释就够 ⇒ ⇒ `exit(2)` 是**调用** ⇒ ⇒ 才轮到代码位。
+
+　❸ **判据落在「记号」上，不是「字面」上** —— `check-test-env-races` 写成 `has('self-test')` ⇒ ⇒ 它的源码里**没有** `--self-test` 这个字面（只有用法注释里有）⇒ ⇒ 若强求那个字面 ⇒ ⇒ 给它造一条**假债**（实测它有真自检 **15/15**）⇒ ⇒ 口径改成「`self-test` 这个**记号**出现在非注释处」。
+
+　❹ **真病根是**正则**（不是注释也不是模板）** —— 位置视图第一版自己扫词法 ⇒ ⇒ 注释里一个反引号就把后续整片代码标成字符串 ⇒ ⇒ 96 道闸假阴性 ⇒ ⇒ 返工＝**复用**共享那份的 `copyQuoted`／`copyTemplate`（它们管转义、嵌套模板、`${}` 深度）⇒ ⇒ 但**复用之后又暴露一层**：实测 `check-adk2-official-names.mjs` 里那行 `/rename\s*=\s*\"([^\"]+)\"/` ⇒ ⇒ 正则里的引号被当成字符串开头 ⇒ ⇒ **后面 1.4 万字符被标成字符串**（整份 51 KB 里只有 3.9 KB 被认成代码）⇒ ⇒ 12 道闸的 `process.exit(2)` 被判成「不在代码位」⇒ ⇒ 差点造 12 条假债 ⇒ ⇒ 治法＝**位置视图自己认正则**（`regexAllowedHere` ＋ `regexEnd`，正则不能跨行 ⇒ ⇒ 误判时安全阀）⇒ ⇒ **四种格子**：代码／注释／字符串／正则。
+
+　❺ **豁免路径端到端**（承上一刀的 P0 真机级欠）—— 在**最小干净副本**（真实 git 仓库 ＋ 真实进程）里造「一道**自检红**且**源码在飞**（改了没提交）的闸」⇒ ⇒ 闸纪律闸报 **⚠ in-flight ⇒ ⇒ 分不清「真坏」与「正在改」⇒ ⇒ 不判红** ⇒ ⇒ **EXIT=0**；孪生：把同一个红的闸**提交**（⇒ ⇒ 不在飞）⇒ ⇒ 报 **❌ self-test-broken ＋ debt-missing** ⇒ ⇒ **EXIT=1** ⇒ ⇒ 豁免**只在在飞时**生效，不是「一律放行」。
+
+② **⚠️ 八处真撞（这一刀自己踩出来的）** —— ❶ **「位置」这一刀照搬不得** —— 把 `--self-test` 也按代码位判 ⇒ ⇒ 96 道闸全翻 ⇒ ⇒ 96 条假债 ⇒ ⇒ 通形:**先问「这个词性上住在哪里」**。
+
+　❷ **字面 ≠ 记号** —— `has('self-test')` 那道闸 ⇒ ⇒ 强求 `--self-test` 字面 ⇒ ⇒ 假债 ⇒ ⇒ 通形:**判据落在「记号」上**。
+
+　❸ **正则里的引号**（真病根）—— 一个 `/…\"([^\"]+)\"/` ⇒ ⇒ **1.4 万字符**被吞成字符串 ⇒ ⇒ 12 道闸的 `exit(2)` 被判成「不在代码位」⇒ ⇒ 通形:**位置视图必须认正则**（而「剥注释」那份**不需要** ⇒ ⇒ 共享件的契约**不等于**位置视图的契约）。
+
+　❹ **复用共享件 ≠ 共享件够用** —— 我第一版 `codeMask` 复用 `stripComments` 的产出**反推**注释位 ⇒ ⇒ 但它的词法**不认正则** ⇒ ⇒ 反推出的「注释位」在正则处也错 ⇒ ⇒ 通形:**复用要看它的契约够不够**。
+
+　❺ **自己手写第二份实现** —— 第一版 `codeMask` 自己扫词法 ⇒ ⇒ 模板反引号失衡 ⇒ ⇒ 96 道闸假阴性 ⇒ ⇒ 通形:**先搜「这份东西是不是已经有了」**（共享那份的 `copyQuoted`／`copyTemplate` 早就在）。
+
+　❻ **`workdir` 参数不生效** —— `tools.bash` 的 schema **没有** `workdir` ⇒ ⇒ 我以为在副本目录里跑、**实际跑的是父仓那道闸**（96 道闸）⇒ ⇒ 巧了捡到一个父仓闸级读数（14 条违规、成分不变）⇒ ⇒ 但也意味着「副本」那两次验证**其实是父仓** ⇒ ⇒ 通形:**换目录要在命令里 `Set-Location`**。
+
+　❼ **「没红」不等于「有牙」** —— 新判据「正则里的 exit(2) 不算」我先把夹具写成 `/exit\(2\)/`（**带反斜杠**）⇒ ⇒ 连老口径都匹配不到 `exit(2)` ⇒ ⇒ **两次变异它都没红** ⇒ ⇒ **恒绿** ⇒ ⇒ 改成 `/exit(2)/` ⇒ ⇒ 变异一红 5 条、变异二红 2 条 ⇒ ⇒ 通形:**判据要靠「对的变异」证明它会红**。
+
+　❽ **副本里的登记册要清** —— 副本只有 1 道闸 ⇒ ⇒ 父仓登记册里的 `client-tools` 在副本里「不存在」⇒ ⇒ 触发「要销账」红 ⇒ ⇒ 只在**副本**里清掉那一条（父仓登记册**一个字没动**）。
+
+③ **⚠️ 读数与权威等级** —— 见信封 ⇒ ⇒ ⚠️ **不许说「真机验过了」** —— 豁免路径这一格证到的是「**隔离副本内的真实 git 仓库 ＋ 真实进程**」⇒ ⇒ **共享工作树并发面**（多会话同时改一道闸时「在飞」读数会不会被并发写坏）与 **CI 面**（干净检出 ⇒ ⇒ 没有「在飞」⇒ ⇒ 豁免不生效）**两格都没跑过**。
+
+④ **⚠️ 仍然欠着的** —— ❶ **P0 共享工作树并发面**（多会话并发改同一道闸 ⇒ ⇒ `git status` 读数会不会被并发写坏 ⇒ ⇒ 没跑过）＋ **P0 CI 面**（提交树面没有「在飞」⇒ ⇒ 豁免必须**不生效** ⇒ ⇒ 照判红 ⇒ ⇒ 那一格没在 CI 上跑过）。
+
+　❷ **P1 流水线级**（本轮未推远端 ⇒ ⇒ CI 没跑过）。
+
+　❸ **P2 正则判定是启发不是解析器** —— `regexAllowedHere` 靠「前一个有效记号」判断 `/` 是除号还是正则 ⇒ ⇒ 少数写法可能误判 ⇒ ⇒ 位置视图给的是**位置**，不是**语法树**。
+
+　❹ **P2 `exitCanReachTwo` 的固有上限** —— 它只认「`exit(函数名)` ＋ 那个函数 `return 2`」⇒ ⇒ 「退出码 2 经变量／常量传递」的写法认不出 ⇒ ⇒ 静态形状判定的天花板。
+
+　❺ **P2 存量红不变** —— 父仓闸 **14 条违规**（＝7 道存量闸）＋ **存量债 1 条**〔client-tools〕⇒ ⇒ 本刀**没清**它们 ⇒ ⇒ 但**债清单一个数字没动**（96 道闸的形状事实**零变化**）。
+
+　❻ **P2 副本与探针留在 `.local/`**（gitignored）⇒ ⇒ 不是仓内资产 ⇒ ⇒ 复现办法写在④❶那段里。
+
+　❼ **P2 共享那份 `scripts/lib/strip-comments.mjs` 仍是 `MM`**（含**别的会话**在飞内容）⇒ ⇒ 这一刀**不许把它提交**（会把别人的在飞内容一起带走）⇒ ⇒ 提交那一格归另刀。
+
+　❽ **P2 本轮未提交未推送**（父仓工作树改动：AGENTS.md／`scripts/check-gate-discipline.mjs`／`scripts/lib/gate-discipline.mjs`／`scripts/lib/strip-comments.mjs`）。
+
+⑤ **⚠️ 圈码：本条占 U+396E（㥮）** —— 官方口径（父仓 ⟪scripts/check-ledger-codepoint-take.mjs --next⟫，**落笔前**那一遍才作数，2026-12-03T06:23:14Z @ ⟪cf603745⟫）⇒ ⇒ 工作树面父仓水位 **U+396C**（上一刀）⇒ ⇒ 族规**取偶位**（父仓族）⇒ ⇒ 候选 **U+396E** ⇒ ⇒ **逐枚双查**（官方 ⟪--verify⟫：字形 ＋ 码位串**双零**才算真空闲，禁正则、字面 `split()` 计数；扫面＝家族全树 **173 本** AGENTS.md ＋ 本仓三面）⇒ ⇒ **U+396E（㥮）：字形 0 ／ 码位串 0 ⇒ CLEAN**（无预留、无占用）⇒ ⇒ 负控 **U+3966 字形 8 ／ 码位串 30** 有命中 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜　⚠️ **附带一条**：「被说过话」也算占号 ⇒ ⇒ 只查**字形**会漏 ⇒ ⇒ 必须**双查**。
+
+**Updated**: 2026-12-03 (㥬 **「在飞检测的闭包」那个 bug 收掉了** —— 而这一刀真正的收获:**「注释里的 import」不算 import** —— 闸纪律闸抽本地 import 时**不剥注释** ⇒ ⇒ `scripts/lib/sibling-repo.mjs` 的**文档注释**里那句 `import { sibling } from './lib/sibling-repo.mjs';` 被当成**真 import** ⇒ ⇒ 解析成 `scripts/lib/lib/sibling-repo.mjs` ⇒ ⇒ **读不到** ⇒ ⇒ fail-closed ⇒ ⇒ 「这道闸的源码在不在飞」**永远判不出来** ⇒ ⇒ 一旦某道闸的 `--self-test` 在**半飞状态**下红，就会被误点成「self-test-broken」＋「debt-missing」（上一刀撞见过一次：当时闸正好在飞）⇒ ⇒ 而**剥注释还不够**：**夹具字符串**里的 import 也是假的 ⇒ ⇒ 闸纪律闸**自己**的闭包照样 fail-closed ⇒ ⇒ 治法升级＝**判「关键字在不在代码位置」**（位置掩码：代码／注释／字符串三态）⇒ ⇒ 而这一刀**先复现再修**：新判据先红（28/31）⇒ ⇒ 修完 34/34 全绿 ⇒ ⇒ 回退修复 ⇒ ⇒ 那五条**当场红**（不多不少）⇒ ⇒ 复原后 sha256 逐字节一致 ⇒ ⇒ 而**动手前先搜「这份东西是不是已经有了」** —— 共享那份 `scripts/lib/strip-comments.mjs`（十几道闸在用）**早就在** ⇒ ⇒ 我第一版自写的 `stripComments` 是**重复实现** ⇒ ⇒ 位置掩码**并进共享那份**、自己那份**删掉**) —— 用户逐字（「修复闸纪律闸误把注释内 import 当真并在飞检测的闭包 bug，复跑两本账本闸」）＋ 承 父仓 U+396A 条（上一刀：它把这条记成 P2 欠账），本条记**落了什么**、**八处真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-03 | authority=measured | scope=project | source=用户逐字（「修复闸纪律闸误把注释内 import 当真并在飞检测的闭包 bug，复跑两本账本闸」）＋ 承 父仓 U+396A 条（上一刀：它把这条记成 P2 欠账） | 改动=父仓（**改** `scripts/lib/gate-discipline.mjs`｜**改** `scripts/lib/strip-comments.mjs`〔**新** `codeMask(src)` 导出（逐字符标出**代码／注释／字符串**，给「关键字在不在代码位置」用）｜**既有导出的行为一个字没动** ⇒ ⇒ 复用它的那十几道闸读数不变〕｜**改** `scripts/lib/gate-discipline.mjs`〔`localImportSpecifiers` 改为**只认「关键字在代码位置」的 import**＋ import 共享的 `codeMask`｜**我第一版自写的 `stripComments` 已删掉**（重复实现 ⇒ ⇒ 不留第二份）〕｜**改** `scripts/check-gate-discipline.mjs`〔**新** 6 条自检判据〔注释里的 import 不算／块注释不算／**夹具字符串**里的 import 不算／字符串里的 `http://` 不被当注释起点／**端到端**：speaker-facts 那道闸的闭包能收集成功／**端到端**：闸纪律闸**自己**的闭包能收集成功〕＋ import 共享的 `stripComments`〕）｜**零改动**：闸纪律闸**本体逻辑**〔判定规则／债清单／fail-closed 语义一个字没动〕｜其余仓〔端脑／synapse／移动端／桌面端／海马体／前额叶〕**零改动** | 读数=**编译级✔**（`node scripts/check-gate-discipline.mjs --self-test` ⇒ **EXIT=0**）｜**判据级✔**（自检 **28/31 ⇒ 34/34** ⇒ ⇒ 修复前那些新判据**确实红** ⇒ ⇒ 红⇒绿证明这条判据有牙）｜**反向验证级✔**（回退修复 ⇒ ⇒ 那五条**当场红 5 条**〔不多不少〕⇒ ⇒ 复原后 **sha256 逐字节一致** ＋ 自检复绿）｜**端到端✔**（两道闸的闭包都 `ok`、无 `lib/lib/` 双路径 ⇒ ⇒ 「在飞」**判得出来了**：闸纪律闸此刻**正在飞**〔它自己 ＋ `scripts/lib/gate-discipline.mjs`〕⇒ ⇒ 被正确识别）｜**闸级✔**（`check-gate-discipline` 复跑读数见④；两本账本闸 **三面零违规**〔可读性 6/6×3 面／码位提交树面零违规〕）｜⚠️ **真机级欠**（本刀证到「闭包能收集成功」＋「豁免规则有单元判据」⇒ ⇒ 但「一道**自检红**的闸，在**源码在飞**时会不会被**正确豁免**」那一格**没在真机上跑过**）｜⚠️ **流水线级欠**（本轮未推远端 ⇒ ⇒ CI 没跑过） | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（先复现、再修）** —— ❶ **判据先于修复落地** —— 先在闸纪律闸自己的自检里**钉三条**（注释里的 import 不算／块注释不算／**端到端**：在飞检测的闭包能收集成功）⇒ ⇒ 跑出 **28/31**（那三条**红**）⇒ ⇒ **才**动实现 ⇒ ⇒ 修完 **32/32** 全绿 ⇒ ⇒ 通形:**先钉判据再修** ⇒ ⇒ 否则「修完就绿」证明不了判据有牙。
+
+　❷ **位置掩码 `codeMask`**（**新**，**并进共享那份** `scripts/lib/strip-comments.mjs`）—— 逐字符标出**代码／注释／字符串** ⇒ ⇒ 判据可以问「这一格**是代码吗**」⇒ ⇒ 而**剥注释**那份实现**早就共享**（十几道闸在用）⇒ ⇒ 我第一版自写的那份**已删掉**（不留第二份）⇒ ⇒ 既有导出的行为**一个字没动** ⇒ ⇒ 复用它的四道闸（认证后门／宽绑定／明文密钥／跨域白名单）自检 **12/12、13/13、36/36、8/8 全绿**。
+
+　❸ **`localImportSpecifiers` 只认「关键字在代码位置」的 import** —— 原来是对**整份源码**扫正则 ⇒ ⇒ **文档注释里**那句「用法：import … from './lib/sibling-repo.mjs'」被当成**真 import** ⇒ ⇒ 闭包多出一个**不存在的**路径 ⇒ ⇒ 读不到 ⇒ ⇒ fail-closed；⚠️ **但剥注释不够** ⇒ ⇒ **夹具字符串**里的 import 也是假的（自检用例把**源码文本**当夹具喂进来）⇒ ⇒ 闸纪律闸**自己**的闭包照样 fail-closed ⇒ ⇒ 真 import 与假 import 的**唯一区别**是**关键字在不在代码位置**（说明符路径本身是字符串，那是对的）⇒ ⇒ 判据落在**关键字**上，不落在**字面**上。
+
+　❹ **端到端那一格钉住了** —— 「在飞检测的闭包能收集成功」这条判据直接跑 `collectGateSourceClosure('scripts/check-speaker-facts.mjs')` ⇒ ⇒ 闭包里**真的**含 `scripts/lib/sibling-repo.mjs` ⇒ ⇒ 「这道闸的源码在不在飞」**判得出来了**；**同样那道判据对闸纪律闸自己**也跑了一遍（它自检的**夹具字符串**里也有 import ⇒ ⇒ 那一面**单独**被钉住）⇒ ⇒ 两道闸的闭包都 `ok`、都**没有** `lib/lib/` 双路径 ⇒ ⇒ 且闸纪律闸此刻**正在飞**（它自己 ＋ `scripts/lib/gate-discipline.mjs`）⇒ ⇒ 被**正确识别**。
+
+　❺ **零改动** —— 闸纪律闸的**本体逻辑**（判定规则／债清单／fail-closed 语义）**一个字没动** ⇒ ⇒ 债读数的口径不变。
+
+② **⚠️ 八处真撞（这一刀自己踩出来的）** —— ❶ **注释里的 import 曾经被当成真 import** —— 文档注释那句「用法：import { sibling } from './lib/sibling-repo.mjs';」⇒ ⇒ 闭包多出 `scripts/lib/lib/sibling-repo.mjs` ⇒ ⇒ **读不到** ⇒ ⇒ fail-closed ⇒ ⇒ 「在飞」**永远判不出来** ⇒ ⇒ 一旦某道闸的 `--self-test` 在**半飞状态**下红 ⇒ ⇒ 被误点成「self-test-broken」＋「debt-missing」（上一刀撞见过一次：当时闸正好在飞）⇒ ⇒ 通形:**抽 import 前先剥注释**。
+
+　❷ **剥注释不能伤字符串** —— 朴素剥法会把 `http://localhost:8085` 里的 `//` 当注释起点 ⇒ ⇒ 把 URL 截断 ⇒ ⇒ 那一格也钉了判据（字符串里的 `http://` 不被当注释起点）⇒ ⇒ 通形:**剥注释要认字符串字面量**。
+
+　❸ **判据得先红** —— 我先把三条判据钉上、跑出 **28/31**（红）⇒ ⇒ 才动实现 ⇒ ⇒ 否则「修完就绿」只说明实现碰巧对了，说明不了**尺子**有牙。
+
+　❹ **注入与复原都得能来回** —— 回退修复那一下把 `localImportSpecifiers` 改回读**整份原文** ⇒ ⇒ 那三条**当场红 3 条**（不多不少）⇒ ⇒ 复原后 **sha256 逐字节一致** ＋ 自检复绿 ⇒ ⇒ 通形:**回退串也要唯一**（这一刀回退串就是那一行 ⇒ ⇒ 唯一）。
+　❺ **剥注释不够** —— 第一版修法是「抽 import 前先剥注释」⇒ ⇒ 那一版**只修好了 speaker-facts 那道闸的闭包**（2 个文件 ✔）⇒ ⇒ 但闸纪律闸**自己**的闭包**仍然 fail-closed** ⇒ ⇒ 因为它自检的**夹具字符串**里也有 import ⇒ ⇒ 治法升级＝**位置掩码**（代码／注释／字符串三态）＋ **关键字必须在代码位置** ⇒ ⇒ 通形:**「把某类文本排除掉」常有第二面**（注释是其一，字符串是其二）⇒ ⇒ 判据要落在**位置**上。
+
+　❻ **结束锚点会越界** —— 我替换 `stripComments` 时拿「下一个 `/**`」当结束锚点 ⇒ ⇒ 那个锚点**跨过了** `localImportSpecifiers` 的文档注释 ⇒ ⇒ **把它连同函数一起吞掉**了 ⇒ ⇒ 靠「补回 ＋ 重跑自检」抓住（自检 import 不到 ⇒ ⇒ 立刻炸）⇒ ⇒ 通形:**替换区间的结束锚点必须**逐字**落在目标末尾**（宁可多带一行注释，也别用「下一个同名标记」）。
+　❼ **动手前先搜「这份东西是不是已经有了」** —— 我第一版在 `gate-discipline.mjs` 里**自写**了一份 `stripComments` ⇒ ⇒ 顾问一查 ⇒ ⇒ 共享那份 `scripts/lib/strip-comments.mjs`（**十几道闸**在用：`check-auth-backdoors`／`check-bind-exposure`／`check-cors-allowlist`／`check-secret-plaintext`／`check-provider-admin-headers`／`check-tool-interception`／`check-publish-address`／`check-failure-masking`／`check-agent-surface-credentials`…）**早就在** ⇒ ⇒ 我那份是**第二份实现** ⇒ ⇒ 治法＝**把位置掩码并进共享那份**（它的家）＋ **自己那份删掉** ⇒ ⇒ 通形:**改之前先问「这份东西是不是已经有了」** ⇒ ⇒ 共享实现的**既有导出行为一个字没动** ⇒ ⇒ 复用它的那十几道闸读数不变。
+
+　❽ **共享实现的签名坑** —— `stripComments(src, { nested, rust })` 的第二个参数**没有默认值** ⇒ ⇒ 我按直觉只传一个参数 ⇒ ⇒ 解构 `undefined` ⇒ ⇒ **TypeError** ⇒ ⇒ 那条判据当场红（自检把它当成「URL 丢了」）⇒ ⇒ 治法＝**复用共享实现 ⇒ ⇒ 先读它的签名** ⇒ ⇒ 通形:**共享件不只是「抄一份」，还得「按它的契约用」**。
+
+③ **⚠️ 读数与权威等级** —— 见信封 ⇒ ⇒ ⚠️ 真机级欠 ⇒ ⇒ **不许说「在飞检测在真机上验过了」** —— 该说「**编译级＋判据级＋反向验证级＋闸级通了（进程内，真文件上回退一次）；「真机场景（闸正在改＋自检正好红）会不会被正确豁免」那一格没跑过**」。
+
+④ **⚠️ 仍然欠着的** —— ❶ **P0 真机级**（「一道**自检红**的闸，在**源码在飞**时会不会被**正确豁免**」那一格 ⇒ ⇒ 本刀只证到「闭包能收集成功」＋「豁免规则有**单元判据**」⇒ ⇒ 那一格**没在真机上跑过** ⇒ ⇒ 另造夹具）。
+
+　❷ **P1 流水线级**（本轮未推远端 ⇒ ⇒ CI 没跑过 ⇒ ⇒ CI 布局〔兄弟仓被 checkout 到仓内〕下的读数**没验过**）。
+
+　❸ **P2 同族风险仍在**：`sourceShape` 用 `text.includes('--self-test')` 与 `/exit\(2\)/` 扫**整份源码** ⇒ ⇒ 注释里提到 `--self-test` 的闸会被判成「有那一档」⇒ ⇒ **同病不同方**（`exitCanReachTwo`／`functionBody` 那两处**已经**认得跳过字符串与注释 ⇒ ⇒ 但 `sourceShape` 自己没有）⇒ ⇒ 另刀。
+
+　❹ **P2 存量债未清**（闸纪律闸那 14 条违规〔`commit-revert`／`external-tools`／`l10n-generated-sync`／`memory-layer-surface`／`neuron-accel-chain`／`state-surface`／`tts-voice-surface`〕**全是存量** ⇒ ⇒ 本刀**没清**它们；⇒ ⇒ 但「在飞检测」这一格**修好了** ⇒ ⇒ 从此某道闸在**半飞**状态下红**不会**再被误点成「债没登记」）。
+　❺ **P2 我误回收了别的会话的文件（如实记）** —— 我往 `.local/` 写探针脚本时**被拒**（那个名字**已被别的会话占用**）⇒ ⇒ 我却按**自己的文件名**去回收 ⇒ ⇒ **回收了它** ⇒ ⇒ 已从回收站按**原路径原大小**还原（593 字节，原 mtime 2026-11-04）⇒ ⇒ 但它**离开过原位**这件事要留痕 ⇒ ⇒ 通形:**回收前先确认那份文件是谁的**（写被拒 ⇒ ⇒ 说明它**不是你的** ⇒ ⇒ 就别碰）⇒ ⇒ **回收脚本名不该只靠「我以为那是我的」**。
+　❻ **P2 共享那份文件本身带别人的在飞改动** —— `scripts/lib/strip-comments.mjs` 在我动手前**就是 `MM`**（工作树与索引都有未提交改动 ⇒ ⇒ 那是**别的会话**的重写：它把 `stripComments`／`copyQuoted`／`copyTemplate` 整份实现搬进了这个文件）⇒ ⇒ 我对它的改动是**尾部纯追加**（`codeMask`）⇒ ⇒ 但**这一刀不许把它提交**（会把别人的在飞内容一起带走）⇒ ⇒ 提交那一格归另刀。
+
+⑤ **⚠️ 圈码：本条占 U+396C（㥬）** —— 官方口径（父仓 ⟪scripts/check-ledger-codepoint-take.mjs --next⟫，**落笔前**那一遍才作数，2026-12-03T05:41:25Z @ ⟪cf603745⟫）⇒ ⇒ 工作树面父仓水位 **U+396A**（上一刀）⇒ ⇒ 官方首候选 **U+396B**（**奇位** ⇒ ⇒ 端脑族）⇒ ⇒ 族规**取偶位**（父仓族）⇒ ⇒ 落笔前**逐枚双查**（官方 ⟪--verify⟫：字形 ＋ 码位串**双零**才算真空闲，禁正则、字面 `split()` 计数；扫面＝家族全树 **173 本** AGENTS.md ＋ 本仓三面）⇒ ⇒ **U+396C（㥬）：字形 0 ／ 码位串 0 ⇒ CLEAN**（无预留、无占用）⇒ ⇒ 负控 **U+3966 字形 8 ／ 码位串 28** 有命中 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜　⚠️ **附带一条**：「被说过话」也算占号 ⇒ ⇒ 只查**字形**会漏 ⇒ ⇒ 必须**双查**。
+**Updated**: 2026-12-03 (㥪 **「四个 P2 欠账项一次收掉」—— 而这一刀真正的收获:**「路由归谁」得先于「族怎么分」**：人格面那一跳 `/api/soul/*` 原先只住在**前额叶仓** ⇒ ⇒ 端脑压根没有 ⇒ ⇒ 手机人格面**必然 404** ⇒ ⇒ 失败体里**没有族码** ⇒ ⇒ 这一面**归不了族**；治法不是「给 404 编一族」，而是**端脑挂载这一面**（`/api/telencephalon/soul/*`）＋ 移动端**改指端脑方言** ⇒ ⇒ 这一跳**到得了** ⇒ ⇒ 人格面**终于有族可归**（4040 ⇒ notFound）；另外三个 P2 各自补上一格**真在跑的路径** —— 会话创建失败改挂在**真在跑**的 `chat_provider.createConversation` 上（`ConversationModeNotifier.connect()` 移动端**零调用点** ⇒ ⇒ 那一格永远走不到）、桌面端任务面**按族说人话**（两枚码 ＋ 族⇒文案**共用层一份**）、移动端那枚异常**两枚码**（海马体字符串码 ＋ 端脑数字码）；更要紧的是**这一刀自己踩了八个坑**：❶ **锚点跟着东西搬家**（把「族⇒文案」搬进共用层、把人格那一族搬进端脑 ⇒ ⇒ 旧锚点当场红两条 S17／S20 ⇒ ⇒ 尺子得跟着东西走）❷ **变异串不许含原锚点**（`soul::router` 换成 `soul_router_placeholder` ⇒ ⇒ 带原串的替换是**空操作** ⇒ ⇒ 闸当场恒绿）❸ **回退锚点也得唯一**（`errorCode: null,` 在文件里**不止一处** ⇒ ⇒ 回退失败 ⇒ ⇒ 我把 `chat_provider.dart` **改坏了一处**（`null` 后面**多出一枚逗号**）⇒ ⇒ 靠 sha256 抓住）❹ **注入串本身得能编译**（`errorCode: chatErrorCodeOf(e)` 换成 `errorCode: null,` ⇒ ⇒ 变成 `null` **后面多出一枚逗号** ⇒ ⇒ Dart 语法错 ⇒ ⇒ 注入串要带**分隔符**）❺ **尺子自己也会漏写**（S21 我定义了锚点却**忘了写判据** ⇒ ⇒ 自检一条红抓住 ⇒ ⇒ 自检是**尺子的尺子**）❻ **有码才归因**（stage 归因**无条件**套上 ⇒ ⇒ 连接形状的失败〔没码〕也被友好文案盖掉 ⇒ ⇒ 撞上「大脑在跑时 ⇒ ⇒ 原文照报」那条孪生负控 ⇒ ⇒ 治法＝**没码 ⇒ ⇒ 原文照报**）❼ **mock 要跟上依赖**（client 多一个 import ⇒ ⇒ 两个测试文件的 mock 少给那个导出 ⇒ ⇒ **整个模块 import 就炸** ⇒ ⇒ 那一整个文件的判据全红）❽ **台账里引用代码片段也会撞闸**（描述 bug 的那枚连续逗号本身就在台账里 ⇒ ⇒ 可读性闸 R2 当场红 ⇒ ⇒ 引述代码片段要避开连续 ASCII 逗号））) —— 用户逐字（「实现这四个」）＋ 承 父仓 U+3966 条（上一刀：上限住在哪），本条记**落了什么**、**八处真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-03 | authority=measured | scope=project | source=用户逐字（「实现这四个」）＋ 承 父仓 U+3966 条（上一刀：上限住在哪） | 改动=端脑（**新** `src/soul_store.rs`〔Soul／SoulVersion／SoulStore、camelCase serde、版本流水、5 条单测〕｜**新** `src/api/soul.rs`〔`GET|PUT /api/telencephalon/soul/{agentId}` ＋ `/history` ＋ `/version/{versionId}`、失败体用端脑形状（4040／4000）、4 条判据〕｜**改** `src/lib.rs`（`pub mod soul_store;`）｜**改** `src/state.rs`（挂 `soul_store` ＋ `new()` 里初始化 ⇒ ⇒ **内存态**，重启即失）｜**改** `src/api/mod.rs`（`pub mod soul;` ＋ `.merge(soul::router(state.clone()))`）｜**改** `src/api/door_policy.txt`（开 `/api/telencephalon/soul/*  *  auto`）｜**修回** `src/a2a/client.rs` 的 `encode_metadata_for_transport`〔上一刀误删，三个调用点还要它〕）｜移动端（**改** `lib/services/telencephalon/telencephalon_client.dart`〔人格四跳搬进来，**路径字面量 inline**〕｜**改** `lib/services/prefrontal_client.dart`〔**摘掉**人格那一族方法与两个 DTO（前额叶方言 `/api/soul/*` 是死链）＋ **新** 并列字段 `late final int? numericCode = parseTelencephalonErrorCode(body ?? '');` ＋ **新** `prefrontalFailureKindOf(e)`〕｜**改** `lib/services/soul_service.dart`〔改用 `TelencephalonClient`，4040 才当「没有 ⇒ null」〕｜**改** `lib/screens/soul_screen.dart`〔改用 `telencephalonClientProvider` ＋ `_loadErrorCode` ＋ 族＋原文〕｜**改** `lib/providers/chat_provider.dart`〔**新** `enum ChatTurnFailureStage { createConversation }` ＋ `ChatState.errorCode`〔哨兵 copyWith〕＋ `chatErrorCodeOf(e)` ＋ createConversation 包 try/catch 记 stage 后 rethrow〕｜**改** `lib/utils/failure_kind.dart`〔**新** `failureLines(l10n, kind, original)`〕｜**改** `lib/utils/chat_state_l10n.dart`｜**改** `lib/widgets/chat/local_chat_view.dart`〔**新** 公开 `ChatErrorText`〕｜l10n arb 新增 `chatSessionCreateFailed` ＋ 重生成）｜桌面端（**新** `src/lib/failureKind.ts`〔`failureKindLabel(t, kind)` **一份**实现〕｜**改** `src/lib/prefrontalClient.ts`〔**新** `PrefrontalRequestError`（status／body／字符串族码／数字码），**message 形状逐字不变**〕｜**改** `src/stores/taskBoardDataStore.ts`〔**新** `hippocampusErrorCode` ＋ `endbrainErrorCode`〕｜**改** `src/components/task/EndbrainTaskSection.tsx` ＋ `HippocampusTaskSection.tsx`〔有族 ⇒ 族一行＋原文一行；无族 ⇒ 老句子一字不改〕｜**改** `src/pages/MemoryPage.tsx`〔删界面层 switch，改调共用层〕｜i18n 两份〔**新** 顶层 `failure.kind` 六键，**删** `memory.failure.*` 旧六键〕）｜父仓（**改** `scripts/client-endpoint-map.txt`〔删 4 条 prefrontal 人格行 ＋ 新增 4 条 telencephalon 人格行 ＋ 补 4 条**存量缺失**的 bookkeeping restore/purge 行〕｜**改** `scripts/check-speaker-facts.mjs`〔判据 **20 ⇒ 21**：**新** S21（四个 P2 一次收掉，21 条子判据）｜**改** S17 锚点（族⇒文案搬进共用层 ⇒ ⇒ `memory.failure.*` → `failure.kind.*`）｜**改** S20 锚点（人格那一族搬进端脑 ⇒ ⇒ 锚点从 `prefrontal_client.dart` 搬到 `telencephalon_client.dart`）｜自检 **64 ⇒ 83**〕）｜零改动：族表（两端）⇒ ⇒ 跨端闸**不用改**／海马体／前额叶仓／端脑服务端／synapse／两本账本闸 | 读数=**编译级✔**（端脑 `cargo test --offline --lib` ⇒ **1378 过／0 红**（全量；含人格面那 9 条）｜移动端 `flutter analyze --no-fatal-infos` ⇒ **104 issues**（基线 105 ⇒ ⇒ **−1**）＋ **0 error**｜桌面端 `npx tsc --noEmit` ⇒ **EXIT=0**）｜**判据级✔**（移动端 **23/23 绿**〔8 份文件，含本刀 3 份新判据〕｜桌面端 **25/25 绿**〔4 份文件〕｜端脑人格面 9 条 ✔）｜**全量级✔**（移动端 **1545 过／3 红／15 跳过**〔3 红＝`flow_resume`／`generate_image`／`generate_video` ⇒ ⇒ **与上一刀同一批存量红**〕｜桌面端 **2011 过／0 红／35 跳过**〔237 文件全绿；顺手收了「既有测试文件的 mock 少给导出」那个缺口 ＋ 一条**过期判据**〕｜端脑 lib **1378 过／0 红**）｜**闸级✔**（父仓 `check-speaker-facts` **21/21 绿** EXIT=0 ＋ `--self-test` **85/85 绿** EXIT=0；`check-client-endpoint-map` **EXIT=0**〔红点已清〕；`check-error-code-parity` **6/6**；`check-l10n-generated-sync` **5/5**；两本账本闸 **三面零违规**〔可读性 6/6×3 面／码位提交树面零违规〕）｜**反向验证级✔**（**真文件上五处注入**〔端脑人格路由摘掉／移动端那枚数字码摘掉／会话创建**无条件**套友好文案／桌面端任务面不留端脑那枚码 ⇒ ⇒ **四处各恰好红 1 条**（全点名 S21）；第五处〔既有测试文件的 mock 少给导出〕**不在闸覆盖面** ⇒ ⇒ 由 vitest 验〕⇒ ⇒ 复原后 **sha256 逐字节一致** ＋ 终态闸复绿）｜**格式级✔**（判据 21 ＋ 自检 85；改动全走**锚点插入**〔edit ＋ 唯一 old_string〕）｜⚠️ **真机级欠**（没有真设备；且端脑人格存储是**内存态** ⇒ ⇒ 重启即失）｜⚠️ **流水线级欠**（本轮未推远端 ⇒ ⇒ CI 没跑过） | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（四个 P2 一次收掉 ＋ 锚点跟着东西搬家）** —— ❶ **人格面路由归属 ⇒ ⇒ 端脑挂载** —— `/api/soul/*` 原先只住在前额叶仓 ⇒ ⇒ 端脑没有 ⇒ ⇒ 手机人格面**必然 404** ⇒ ⇒ **失败体里没有族码** ⇒ ⇒ 这一面**归不了族**；这一刀**端脑挂载**（`GET|PUT /api/telencephalon/soul/{agentId}` ＋ `/history` ＋ `/version/{versionId}`，失败体用端脑形状 4040／4000，门型 `auto`）＋ 移动端**改指端脑方言** ⇒ ⇒ 这一跳**到得了** ⇒ ⇒ 人格面**终于有族可归**（4040 ⇒ notFound）⇒ ⇒ 前额叶那一族方言与两个 DTO **一并摘掉**（死链不许留着）。
+
+　❷ **会话创建失败 ⇒ ⇒ 走可打到的路径** —— `ConversationModeNotifier.connect()` 移动端**零调用点** ⇒ ⇒ 那一格永远走不到（WS 音频腿端脑没有对应路由 ⇒ ⇒ 硬接调用点会每次进语音模式都报错）⇒ ⇒ 改挂在**真在跑**的 `chat_provider.createConversation` 上 ⇒ ⇒ **新** `ChatTurnFailureStage` ＋ `ChatState.errorCode`（哨兵 copyWith，**码跟着错误一起清**）＋ `chatErrorCodeOf(e)` ⇒ ⇒ 界面**按族说人话**（族一行＋原文一行）；⚠️ 但**有码才归因**（没码 ⇒ ⇒ 原文照报 ⇒ ⇒ 不许被友好文案盖掉）。
+
+　❸ **桌面端任务面 ⇒ ⇒ 按族说人话** —— 任务看板两个分区（端脑**数字码** ＋ 海马体**字符串码**）⇒ ⇒ store **两枚码都留住** ⇒ ⇒ 界面走**共用层一份**（`lib/failureKind.ts` 的 `failureKindLabel`）⇒ ⇒ 记忆面那段界面层 switch **删掉**、`memory.failure.*` 旧六键**一并摘掉**（否则就是**两份实现** ⇒ ⇒ 漂了没人知道）。
+
+　❹ **移动端那枚异常 ⇒ ⇒ 两枚码** —— `PrefrontalApiException` 原先只有一个字符串 `code`（海马体族码）⇒ ⇒ 端脑数字码**取不到** ⇒ ⇒ 加**并列**字段 `numericCode`（**不替换**原字段）＋ `prefrontalFailureKindOf(e)`（海马体面码空间优先，其次端脑数字码）⇒ ⇒ 族表**一个字没改** ⇒ ⇒ 跨端闸**不用改**。
+
+　❺ **闸：S21 新判据（19 条子判据）＋ S17／S20 锚点搬家** —— S21 覆盖四件事（端脑挂载 ＋ 门型开口 ＋ 移动端改指**且**前额叶死链摘掉 ＋ 人格面/会话创建按族分因 ＋ 移动端两枚码 ＋ 桌面端两枚码/共用层/两份词表 ＋ 四处判据在位 ＋ 对照表登记）⇒ ⇒ 判据 **20 ⇒ 21**、自检 **64 ⇒ 85**；**S17** 的族文案锚点从界面层搬到共用层（`memory.failure.*` → `failure.kind.*`）、**S20** 的人格历史锚点从 `prefrontal_client.dart` 搬到 `telencephalon_client.dart` ⇒ ⇒ 每条新牙都配**恰好红 1 条**的变异。
+
+② **⚠️ 八处真撞（这一刀自己踩出来的）** —— ❶ **锚点跟着东西搬家** —— 把「族⇒文案」搬进共用层、把人格那一族搬进端脑 ⇒ ⇒ 旧锚点**当场红两条**（S17 六格文案 ＋ S20 人格历史）⇒ ⇒ 通形:**尺子得跟着东西走** ⇒ ⇒ 搬家那一步就得同时改锚点，否则闸会把「搬家」误判成「退化」。
+
+　❷ **变异串不许含原锚点** —— 把 `soul::router(state.clone())` 换成 `soul_router_placeholder(state.clone())` 才算真的变异；换成 `// soul::router(state.clone())` 是**空操作**（`hits` 数的是子串）⇒ ⇒ 闸当场**恒绿** ⇒ ⇒ 通形:**替换串里不许留原锚点**。
+
+　❸ **回退锚点也得唯一** —— 注入用的替换串 `errorCode: null,` 在 `chat_provider.dart` 里**不止一处** ⇒ ⇒ 回退时**命中 2 处** ⇒ ⇒ 回退**失败** ⇒ ⇒ 我把那个文件**改坏了一处**（`errorCode: null` 后面**多出一枚逗号**）⇒ ⇒ **sha256 逐字节核对抓住的** ⇒ ⇒ 通形:**注入串与回退串都要唯一**（带分隔符 ＋ 带标记）。
+
+　❹ **注入串本身得能编译** —— 把 `errorCode: chatErrorCodeOf(e),` 换成 `errorCode: null,` ⇒ ⇒ 变成 `errorCode: null` **后面多出一枚逗号** ⇒ ⇒ **Dart 语法错** ⇒ ⇒ 注入期间整个文件不可编译 ⇒ ⇒ 通形:**注入串要连分隔符一起换**（或换成一个自带标记的整行）。
+
+　❺ **尺子自己也会漏写** —— S21 我**定义了** `MOB_SOUL_KIND_CALL` 锚点却**忘了写判据** ⇒ ⇒ 自检那条变异**红**（0 条红 ≠ 恰好 1 条红）⇒ ⇒ 通形:**自检是尺子的尺子** —— 它逮的不只是代码退化，也逮**判据自身退化**。
+　❻ **「按族说人话」不许盖住「原文照报」** —— 我把 stage 归因**无条件**套上（任何 createConversation 失败都套友好文案）⇒ ⇒ **连接形状**的失败（大脑在跑、连不上 ⇒ ⇒ **没有族码**）也被盖住 ⇒ ⇒ 撞上「大脑在跑时 ⇒ ⇒ 原文照报」那条**孪生负控**（移动端全量 **1544 过／4 红**，多出来那条红**正好在我改过的文件上**）⇒ ⇒ 治法＝**有码才归因**（有码 ⇒ ⇒ 按族说人话；没码 ⇒ ⇒ 原文照报）⇒ ⇒ 通形:**归因是给「有码」的奖励，没码不许领** ⇒ ⇒ 这一条已钉成 S21 的第三枚锚点（`canNameFamily`）＋ 一条变异。
+
+　❼ **mock 要跟上 client／组件的依赖** —— 我给 `src/lib/prefrontalClient.ts` 加了 `import { parseTelencephalonErrorCode } from './telencephalonClient';`、给 `EndbrainTaskSection.tsx` 加了 `import { telencephalonFailureKind } from '../../lib/telencephalonClient';` ⇒ ⇒ 两个**既有**测试文件的 `vi.mock('../../src/lib/telencephalonClient')` **少给那个导出** ⇒ ⇒ **整个模块 import 就炸** ⇒ ⇒ 那一整个文件的判据**全红**（桌面端全量 **2000 过／11 红**，4 个红文件里 2 个是我的）⇒ ⇒ 治法＝**mock 跟着依赖一起补**（且要照抄真解析器的形状）⇒ ⇒ 通形:**改一个模块的依赖 ⇒ ⇒ 它的每一处 mock 都要跟着补**。
+
+　❽ **台账里引用代码片段也会撞闸** —— 我在条目里**描述**那个双逗号 bug ⇒ ⇒ 片段本身含**两个连续 ASCII 逗号** ⇒ ⇒ 台账**可读性闸 R2** 当场红（「段落之间的换行被写成逗号了」）⇒ ⇒ 治法＝**引述代码片段要避开连续 ASCII 逗号**（写成「`null` 后面**多出一枚逗号**」）⇒ ⇒ 通形:**闸连「你写的字」一起量** ⇒ ⇒ 落笔前得让可读性闸跑一遍。
+
+③ **⚠️ 读数与权威等级** —— 见信封 ⇒ ⇒ ⚠️ 真机级欠 ⇒ ⇒ **不许说「手机上人格面能按族说人话了」** —— 该说「**编译级＋判据级＋闸级＋反向验证级通了（进程内，真文件上四处注入）；真机链路没走过，且端脑人格存储是内存态（重启即失）**」。
+
+④ **⚠️ 仍然欠着的** —— ❶ **P0 真机级**（真设备：手机人格面读/写端脑那一跳 ⇒ ⇒ 4040 ⇒ ⇒ 界面说「这一格没有」那一族的话）。
+
+　❷ **P1 本轮未推远端** ⇒ ⇒ CI 没跑过（父仓闸那两步 ＋ 移动端/桌面端/端脑的 CI 作业）。
+
+　❸ **P2 前额叶仓的 `/api/soul/*` 原址仍在**（本刀**没改**前额叶仓）⇒ ⇒ 端脑这一份是**新增**而非**迁移** ⇒ ⇒ 两份人格面**语义可能漂**（端脑那份是**内存态**、无落盘）⇒ ⇒ 另刀。
+
+　❹ **P2 移动端那枚异常的字符串码仍是海马体族码** ⇒ ⇒ 端脑数字码只能从 `numericCode` 取 ⇒ ⇒ 族表**一个字没改** ⇒ ⇒ `check-error-code-parity` 仍 **6/6 绿** ＋ 自检 **13/13**。
+
+　❺ **P2 桌面端共用层只覆盖任务面与记忆面** ⇒ ⇒ 别的面还没走共用层 ⇒ ⇒ 另刀。
+
+　❻ **P2 存量红**（移动端全量 **3 条红**〔工具参数表过期〕＋ `check-state-surface` **11 条 R10** 悬空指针〔指向 U+3506 那个编号〕＋ 闸纪律存量违规）⇒ ⇒ **全是存量**，红点**不在**本刀文件上 ⇒ ⇒ 本刀**没清**它们；⇒ ⇒ 但桌面端那条**过期判据**（`hippocampusErrorCode.test.ts` 仍按旧规则要 `unknown`）本刀**顺手收了**（现行规则是「没码 ⇒ ⇒ 没族」⇒ null）⇒ ⇒ 桌面端全量**从 1 红到 0 红**。
+
+　❼ **P2 闸纪律闸的「在飞检测」有个潜伏的闭包 bug** —— 它抽本地 import 时**不剥注释** ⇒ ⇒ `scripts/lib/sibling-repo.mjs` 的**文档注释**里那句 `import { sibling } from './lib/sibling-repo.mjs';` 被当成真 import ⇒ ⇒ 解析成 `scripts/lib/lib/sibling-repo.mjs` ⇒ ⇒ **读不到** ⇒ ⇒ fail-closed ⇒ ⇒ 「这道闸的源码在不在飞」永远判不出来 ⇒ ⇒ 一旦某道闸的 `--self-test` 在**半飞状态**下红，就会被误点成「self-test-broken」＋「debt-missing」（本刀撞见过一次：当时闸正好在飞）⇒ ⇒ 修法＝**抽 import 前先剥注释** ⇒ ⇒ 另刀（改的是闸纪律闸本身 ⇒ ⇒ 得配它自己的自检）。
+
+　❽ **P2 `tests/e2e/conversation-lifecycle.test.tsx` 在全量跑里偶发红**（单跑 **18/18 绿** ⇒ ⇒ 并行环境下的偶发 ⇒ ⇒ **不是**本刀引入 ⇒ ⇒ 但全量读数里它会随机冒出来）⇒ ⇒ 另刀。
+
+⑤ **⚠️ 圈码：本条占 U+396A（㥪）** —— 官方口径（父仓 ⟪scripts/check-ledger-codepoint-take.mjs --next⟫，**落笔前**那一遍才作数，2026-12-03T03:52:13Z @ ⟪cf603745⟫）⇒ ⇒ 工作树面父仓水位 **U+3966** ⇒ ⇒ 官方首候选 **U+3967**（**奇位** ⇒ ⇒ 端脑族）⇒ ⇒ 族规**取偶位**（父仓族）⇒ ⇒ 落笔前**逐枚双查**（官方 ⟪--verify⟫：字形 ＋ 码位串**双零**才算真空闲，禁正则、字面 `split()` 计数；扫面＝家族全树 **173 本** AGENTS.md ＋ 本仓三面）⇒ ⇒ ⚠️ **U+3968 已被占用**（字形 0 ／ 码位串 **44** —— 在 AGENTS.md 三面各被**说过话**）⇒ ⇒ **换号** ⇒ ⇒ **U+396A（㥪）：字形 0 ／ 码位串 0 ⇒ CLEAN**（无预留、无占用）⇒ ⇒ 负控 **U+3966 字形 8 ／ 码位串 20** 有命中 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜　⚠️ **附带一条：「被说过话」也算占号** —— U+3968 的**码位串**在 AGENTS.md 三面各命中 2 处（字形却是 0）⇒ ⇒ 只查**字形**会漏 ⇒ ⇒ 必须**双查**。
 **Updated**: 2026-12-03 (㥦 **「上限住在哪」这个判定只有一份** —— 而这一刀真正的收获:**端脑**自己抄了一份 `extract_max_tokens` ⇒ ⇒ 而那份比对面（synapse wire 层）**更严**：对面认「裸 JSON 对象直接放进 `metadata.name`」那一档，端脑那份只认两个前缀 ⇒ ⇒ 同一个上限，**对面生效、端脑不生效** ⇒ ⇒ 薛定谔行为；而父仓闸 `scripts/check-adk2-workflow-tools.mjs` 的 B10 ❷ **反过来钉死了那份复制**（它只钉 `extract_max_tokens(&message)` 这个子串 ⇒ ⇒ 自抄一份同名函数照样命中），B13 ⓫「不许自抄读法」的零引用扫面**只量 temporal／parietal／occipital 三棵树，缺端脑那棵树** ⇒ ⇒ 而端脑恰恰就是自抄过的那一棵 —— 这一刀把判定收成**一份**、把**形状覆盖**搬回主人那边、把**盲区**补上）**」** —— 用户逐字（「继续剩余的开发任务」）＋ 承 父仓 U+3964 条（上一刀：这一面到底有没有族，得先问路由归谁），本条记**落了什么**、**四处真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-03 | authority=measured | scope=project | source=用户逐字（「继续剩余的开发任务」）＋ 承 父仓 U+3964 条（上一刀：这一面到底有没有族，得先问路由归谁） | 改动=端脑（**改** src/lobes/mod.rs〔**改** 调用点 ⇒ ⇒ `synapse::a2a::protocol::extract_max_tokens(&message)`（**完全限定路径**）｜**删** 本地自抄 `pub(crate) fn extract_max_tokens` ⇒ ⇒ 留**墓碑注释**（唯一读法在对面）｜**换** 测试 `the_max_tokens_reads_both_metadata_shapes` ⇒ ⇒ **行为级**判据 `the_max_tokens_reaches_the_request_body_in_both_packed_shapes`（前缀打包 ＋ **裸 JSON** 两档各跑一次 `recording_brain()`＋`TemporalLobe::handle` ⇒ ⇒ 断言**推理请求体**里有 `max_tokens == Some(32)`）〕）｜synapse（**改** src/a2a/protocol.rs〔**新** `#[cfg(test)] mod tests`：**5 条**形状判据 —— ❶直接键 `metadata.max_tokens` ⇒ 64｜❷两个前缀打包（`__telencephalon_meta_v1__` ＋ `__cortex_meta_v1__`）⇒ 128｜❸**裸 JSON 对象**放进 `metadata.name` ⇒ 128｜❹没有 ⇒ None；没有 metadata ⇒ None 不 panic｜❺值装不进 `u32` ⇒ None **不猜**〕）｜父仓（**改** scripts/check-adk2-workflow-tools.mjs〔**改** B10 ❷ 词元 ⇒ ⇒ **收紧到** `synapse::a2a::protocol::extract_max_tokens(&message)`（钉「用的是唯一读法」）｜**改** B13 ⓫ 零引用扫面：加入 **telTree** ＋ 词元钉到**定义那一步** `fn extract_max_tokens(` ＋ `max_tokens_from_metadata`（**剥注释**再扫 ⇒ ⇒ 墓碑不算自抄）｜**新** `readSources()` 断言 `telTree` 非空（防空树恒绿）｜**改** 夹具（`telLobes` 去掉本地定义、调用点改限定路径；`telTree` 补 `lobes/mod.rs`）｜**新** 自检两条变异（M-B10d「端脑不走唯一读法」／M-B13m「端脑又自抄一份」）⇒ ⇒ 自检 **61 ⇒ 63**；判据条数 **37 ⇒ 37**（只收紧与扩面，**没加条数**）〕）｜零改动：海马体／端脑服务端／synapse 服务端／移动端／桌面端／两本账本闸 | 读数=**编译级✔**（端脑 `cargo test --offline --lib` ⇒ **1364 过／0 红**；synapse `cargo test --offline --lib` ⇒ **540 过／0 红**（含新判据 5 条））｜**判据级✔**（端脑行为级判据 1 条：两档打包都要真进推理请求体）｜**闸级✔**（父仓 `check-adk2-workflow-tools` **37/37 绿** EXIT=0 ＋ `--self-test` **63/63 绿** EXIT=0；`check-ledger-codepoints` EXIT=0；`check-neuron-accel-chain` **29/29** EXIT=0；⚠️ `check-state-surface` **EXIT=1（存量红 11 条 R10 悬空指针（指向 U+3506 那个编号）**，与本刀文件无关））｜**格式级✔**（端脑 lobes **118 ⇒ 118 块，我新增=0**；synapse protocol.rs **1 ⇒ 1 块，我新增=0**）｜**反向验证级✔**（**真文件上三处注入**：❶注入「自抄那份定义」（调用点不动）⇒ ⇒ 闸**恰好红 1 条**（B13 ⓫）②调用点改成「不走唯一读法」⇒ ⇒ 闸**恰好红 1 条**（B10 ❷）③把旧读法整体装回 ⇒ ⇒ 闸红 2 条 ＋ **端脑行为级判据红**（`assertion failed: 上限那一格在「裸 JSON」那一档必须真进推理请求体`）⇒ ⇒ 这就是「**改之前红**」那一格 ⇒ ⇒ 复原后 sha256 逐字节一致（`37B47B3D…`）＋ 闸终态复绿）｜**闸纪律级✔**（全闸扫描 **96 道**（RED **22** 道，**存量**）—— ⚠️ **那一遍取样于本刀改闸之前** ⇒ ⇒ 本刀那道闸在扫面里**是绿的** ⇒ ⇒ 改完后**单独复跑**：37/37 ＋ 自检 63/63 ⇒ ⇒ 本刀那道闸 **不在红点里**）｜⚠️ **真机级欠**（没有真设备；且**裸 JSON 那一档在真实对等端是否可达，未证** ⇒ ⇒ 只证了「两份实现接受的形状不同」，**不许说**「这是活 bug」）｜⚠️ **流水线级欠**（本轮未推远端 ⇒ ⇒ CI 没跑过） | status=active | supersedes=none

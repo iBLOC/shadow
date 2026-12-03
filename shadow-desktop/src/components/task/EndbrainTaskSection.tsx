@@ -4,6 +4,8 @@ import { RefreshCw, Clock, Pencil, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { Badge, Button, Input } from '../ui';
 import { useTaskBoardDataStore } from '../../stores/taskBoardDataStore';
+import { failureKindLabel } from '../../lib/failureKind';
+import { telencephalonFailureKind } from '../../lib/telencephalonClient';
 import {
   ENDBRAIN_PRIORITY_LABEL_KEY,
   ENDBRAIN_STATUS_LABEL_KEY,
@@ -57,10 +59,17 @@ export function EndbrainTaskSection() {
   const tasks = useTaskBoardDataStore((s) => s.endbrainTasks);
   const isLoading = useTaskBoardDataStore((s) => s.isLoadingEndbrain);
   const error = useTaskBoardDataStore((s) => s.endbrainError);
+  const errorCode = useTaskBoardDataStore((s) => s.endbrainErrorCode);
   const skipped = useTaskBoardDataStore((s) => s.endbrainSkipped);
   const fetchTasks = useTaskBoardDataStore((s) => s.fetchEndbrainTasks);
   const confirmTask = useTaskBoardDataStore((s) => s.confirmEndbrainTask);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  // ⚠️ **失败按族分因**（2026-12-03）—— 不读文案 ⇒ ⇒ 界面能分清
+  //   「没配」「没有」「不成立」「重了」「坏了」⇒ ⇒ 这五件事**今天**
+  //   在这块面板上是同一句话。
+  // ⚠️ **没有族 ⇒ ⇒ 老句子一字不改**（零破坏面）。
+  const failureLabel = failureKindLabel(t, telencephalonFailureKind(errorCode));
 
   useEffect(() => {
     void fetchTasks();
@@ -148,11 +157,17 @@ export function EndbrainTaskSection() {
         </Button>
       </div>
 
-      {error && (
-        <p className="mb-2 text-xs text-destructive" role="alert">
-          {t('tasks.endbrainTasksError', '读不到端脑任务：')} {error}
-        </p>
-      )}
+      {error &&
+        (failureLabel ? (
+          <div className="mb-2 text-xs text-destructive" role="alert">
+            <div className="font-medium">{failureLabel}</div>
+            <div className="mt-0.5">{error}</div>
+          </div>
+        ) : (
+          <p className="mb-2 text-xs text-destructive" role="alert">
+            {t('tasks.endbrainTasksError', '读不到端脑任务：')} {error}
+          </p>
+        ))}
       {skipped > 0 && (
         <p className="mb-2 text-xs text-destructive" role="alert">
           {t('tasks.endbrainTasksSkipped', '有 {n} 条任务形状认不得，已跳过。').replace(

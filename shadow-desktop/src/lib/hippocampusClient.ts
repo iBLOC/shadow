@@ -1,5 +1,6 @@
 import type { Memory, SearchResult } from '../types';
 import { prefrontalUrl } from './platform';
+import { parseHippocampusErrorCode } from './hippocampusErrorCode';
 import { readDoorHeaders } from './readDoorHeaders';
 import { useTelencephalonStore } from '../stores/telencephalonStore';
 
@@ -30,6 +31,30 @@ import { useTelencephalonStore } from '../stores/telencephalonStore';
  *    `session_id` / `created_at` / `updated_at`；`layer` 是枚举全名
  *    （`L2Detail`）而不是 UI 用的 `'L2'`。
  */
+
+/**
+ * **海马体面的失败** —— 带状态码 ＋ 错误体 ＋ **机器码**。
+ *
+ * ⚠️ **码是字符串族**（海马体自己的码空间）⇒ ⇒ 与端脑面的**数字码**是两套
+ * ⇒ ⇒ 各走各的解析 ⇒ ⇒ **不许互相冒充**。
+ * ⚠️ `message` 的形状与旧版**逐字相同**（`HTTP {status}: {statusText}{body}`）
+ * ⇒ ⇒ 既有那些「认 message 里那个串」的判定**不受影响**。
+ */
+export class HippocampusRequestError extends Error {
+  readonly status: number;
+  /** 端脑回的**错误体**原文（判因的证据）。 */
+  readonly body: string;
+  /** 海马体那枚**机器码**（字符串族）—— 解不出 ⇒ ⇒ `undefined`（**不编码**）。 */
+  readonly code: string | undefined;
+  constructor(status: number, body: string, message: string) {
+    super(message);
+    this.name = 'HippocampusRequestError';
+    this.status = status;
+    this.body = body;
+    this.code = parseHippocampusErrorCode(body);
+    Object.setPrototypeOf(this, HippocampusRequestError.prototype);
+  }
+}
 
 /** 海马体 `Memory` 的线上形状。 */
 interface HippocampusMemory {
@@ -134,13 +159,19 @@ export class HippocampusClient {
 
     if (!response.ok) {
       let body = '';
+      // ⚠️ **原文留一份**给判因（解机器码要用它）⇒ ⇒ 而 message 里那截
+      //    仍然是**截断版**（逐字不变 ⇒ ⇒ 既有判定不受影响）。
+      let raw = '';
       try {
         const text = await response.text();
+        raw = text;
         body = text ? `: ${text.slice(0, 300)}` : '';
       } catch {
         // body 读不出来不是致命错误
       }
-      throw new Error(
+      throw new HippocampusRequestError(
+        response.status,
+        raw,
         `HTTP ${response.status}: ${response.statusText}${body}`
       );
     }

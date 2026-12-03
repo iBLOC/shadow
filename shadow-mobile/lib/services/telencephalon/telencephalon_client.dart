@@ -6,6 +6,7 @@ import '../client_tools/client_tool_registry.dart';
 import '../asr/asr_readiness.dart';
 import '../capabilities/capability_declaration.dart';
 import '../../utils/conversation_title.dart';
+import '../../utils/failure_kind.dart';
 
 class SessionExport {
   final String sessionId;
@@ -944,7 +945,7 @@ class TelencephalonClient {
   Future<dynamic> _getJson(String path) async {
     final r = await _http.get(await _u(path), headers: _headers());
     if (r.statusCode != 200) {
-      throw TelencephalonException('GET $path → ${r.statusCode}: ${r.body}');
+      throw TelencephalonException('GET $path → ${r.statusCode}: ${r.body}', status: r.statusCode, body: r.body);
     }
     return jsonDecode(r.body);
   }
@@ -954,10 +955,91 @@ class TelencephalonClient {
     return decoded as Map<String, dynamic>;
   }
 
+
   // ── 记忆中心（2026-11-22）────────────────────────────────────
   //
   // ⚠️ **这两张面都经端脑** —— 移动端**不直连**海马体（那是存储实现的
   // 脸）⇒ ⇒ 界面上看到的与机器存的是同一份 ⇒ ⇒ 端脑是移动端的后端门面。
+
+  // ---- 人格面（soul）—— 端脑挂载（2026-12-03 路由归属那一刀）--------------
+  //
+  // ⚠️ **这一面原来住在前额叶仓**（`/api/soul/*`）⇒ ⇒ 端脑**压根没有**那条
+  //    路由 ⇒ ⇒ 手机这一跳**必然 404** ⇒ ⇒ 失败长得像成功（编辑框空白 ⇒
+  //    ⇒ 用户以为人格被清空了）⇒ ⇒ 现在端脑挂载 ⇒ ⇒ 端脑方言
+  //    `/api/telencephalon/soul/*`。
+  //
+  // ⚠️ **失败体是端脑自己的**（`{"error":{"code":4040,…}}`）⇒ ⇒ 这一面
+  //    **有族可归**（`telencephalonFailureKind`）⇒ ⇒ 「这一格没有」「请求
+  //    不成立」「重了」「坏了」在人格面上**分得开**。
+
+  /// 读当前人格 —— **没有 ⇒ ⇒ null**；**失败 ⇒ ⇒ 往上抛**。
+  ///
+  /// ⚠️ **两种 404 要分清**（2026-12-03）——
+  ///   · **带端脑码的 404**（`{"error":{"code":4040}}`）⇒ ⇒ 「这一格没有」
+  ///     ⇒ ⇒ 返回 `null`（「没有 ⇒ null」是**契约**）；
+  ///   · **没有码的 404**（axum 默认 ⇒ ⇒ 这一台大脑压根没挂这一面）
+  ///     ⇒ ⇒ **那是失败**（路由不在）⇒ ⇒ **往上抛** ⇒ ⇒ 不许画成
+  ///     「没有人格」—— 那正是「失败长得像成功」。
+  Future<SoulResponse?> getSoul(String agentId) async {
+    try {
+      final json = await _get(
+        '/api/telencephalon/soul/${Uri.encodeComponent(agentId)}',
+      );
+      return SoulResponse.fromJson(json);
+    } on TelencephalonException catch (e) {
+      // ⚠️ **两种 404 要分清**（2026-12-03）——
+      //   · **带端脑码的 404**（4040）⇒ ⇒「这一格没有」⇒ ⇒ `null`；
+      //   · **没有码的 404**（这一台大脑压根没挂这一面）⇒ ⇒ **失败**
+      //     ⇒ ⇒ **往上抛** ⇒ ⇒ 不许画成「没有人格」。
+      if (e.status == 404 && e.code == 4040) return null;
+      rethrow;
+    }
+  }
+
+  /// 写当前人格（**顺带多一版** ⇒ ⇒ 版本流水不会丢）。
+  Future<SoulResponse> updateSoul({
+    required String agentId,
+    required String soul,
+    String source = 'user',
+    String? reason,
+    String? conversationSummary,
+    String triggerType = 'user_edit',
+  }) async {
+    final json = await _put(
+      '/api/telencephalon/soul/${Uri.encodeComponent(agentId)}',
+      {
+        'soul': soul,
+        'source': source,
+        'reason': ?reason,
+        'conversationSummary': ?conversationSummary,
+        'triggerType': triggerType,
+      },
+    );
+    return SoulResponse.fromJson(json);
+  }
+
+  /// 版本流水 —— **没有 ⇒ ⇒ 空列表**（这一格是「没有历史」，不是「失败」）。
+  Future<List<SoulVersionResponse>> getSoulHistory(String agentId) async {
+    final json = await _get(
+      '/api/telencephalon/soul/${Uri.encodeComponent(agentId)}/history',
+    );
+    final versions = json['versions'];
+    if (versions is! List) return const <SoulVersionResponse>[];
+    return versions
+        .map((v) => SoulVersionResponse.fromJson(Map<String, dynamic>.from(v as Map)))
+        .toList();
+  }
+
+  /// 取**某一版** —— 没有 ⇒ ⇒ 往上抛（4040 ⇒ ⇒ 界面**归得到族**）。
+  Future<SoulVersionResponse> getSoulVersion(
+    String agentId,
+    String versionId,
+  ) async {
+    final json = await _get(
+      '/api/telencephalon/soul/${Uri.encodeComponent(agentId)}/version/${Uri.encodeComponent(versionId)}',
+    );
+    return SoulVersionResponse.fromJson(json);
+  }
 
   /// **本体图谱**（端脑代理的海马体图谱）—— 中心节点缺省 ＝ **影自己**。
   ///
@@ -1001,7 +1083,7 @@ class TelencephalonClient {
       body: jsonEncode(body),
     );
     if (r.statusCode != 200 && r.statusCode != 201) {
-      throw TelencephalonException('POST $path → ${r.statusCode}: ${r.body}');
+      throw TelencephalonException('POST $path → ${r.statusCode}: ${r.body}', status: r.statusCode, body: r.body);
     }
     return jsonDecode(r.body) as Map<String, dynamic>;
   }
@@ -1023,7 +1105,7 @@ class TelencephalonClient {
       body: jsonEncode(body ?? const {}),
     );
     if (r.statusCode != 200 && r.statusCode != 204) {
-      throw TelencephalonException('POST $path → ${r.statusCode}: ${r.body}');
+      throw TelencephalonException('POST $path → ${r.statusCode}: ${r.body}', status: r.statusCode, body: r.body);
     }
   }
 
@@ -1037,7 +1119,7 @@ class TelencephalonClient {
       body: jsonEncode(body),
     );
     if (r.statusCode != 200 && r.statusCode != 201) {
-      throw TelencephalonException('POST $path → ${r.statusCode}: ${r.body}');
+      throw TelencephalonException('POST $path → ${r.statusCode}: ${r.body}', status: r.statusCode, body: r.body);
     }
     return jsonDecode(r.body) as Map<String, dynamic>;
   }
@@ -1045,7 +1127,7 @@ class TelencephalonClient {
   Future<Map<String, dynamic>> _adminGet(String path) async {
     final r = await _http.get(await _u(path), headers: _headers());
     if (r.statusCode != 200) {
-      throw TelencephalonException('GET $path → ${r.statusCode}: ${r.body}');
+      throw TelencephalonException('GET $path → ${r.statusCode}: ${r.body}', status: r.statusCode, body: r.body);
     }
     return jsonDecode(r.body) as Map<String, dynamic>;
   }
@@ -1053,7 +1135,7 @@ class TelencephalonClient {
   Future<void> _adminDelete(String path) async {
     final r = await _http.delete(await _u(path), headers: _headers());
     if (r.statusCode != 200 && r.statusCode != 204) {
-      throw TelencephalonException('DELETE $path → ${r.statusCode}: ${r.body}');
+      throw TelencephalonException('DELETE $path → ${r.statusCode}: ${r.body}', status: r.statusCode, body: r.body);
     }
   }
 
@@ -1153,7 +1235,7 @@ class TelencephalonClient {
       body: jsonEncode(body),
     );
     if (r.statusCode != 200) {
-      throw TelencephalonException('PATCH $path → ${r.statusCode}: ${r.body}');
+      throw TelencephalonException('PATCH $path → ${r.statusCode}: ${r.body}', status: r.statusCode, body: r.body);
     }
     return jsonDecode(r.body) as Map<String, dynamic>;
   }
@@ -1461,7 +1543,7 @@ class TelencephalonClient {
 
     final response = await _http.send(request);
     if (response.statusCode != 200) {
-      throw TelencephalonException('streamMessage → ${response.statusCode}');
+      throw TelencephalonException('streamMessage → ${response.statusCode}', status: response.statusCode);
     }
     final lines = response.stream
         .transform(utf8.decoder)
@@ -1504,7 +1586,7 @@ class TelencephalonClient {
     );
     final r = await _http.get(uri, headers: _headers());
     if (r.statusCode != 200)
-      throw TelencephalonException('listFlows → ${r.statusCode}');
+      throw TelencephalonException('listFlows → ${r.statusCode}', status: r.statusCode);
     final list = jsonDecode(r.body) as List<dynamic>;
     var metas = list
         .map((e) => FlowMeta.fromJson(e as Map<String, dynamic>))
@@ -1633,7 +1715,7 @@ class TelencephalonClient {
       throw FlowNotFoundException(id);
     }
     if (r.statusCode != 200) {
-      throw TelencephalonException('flow check → ' + r.statusCode.toString());
+      throw TelencephalonException('flow check → ' + r.statusCode.toString(), status: r.statusCode);
     }
   }
 
@@ -1826,7 +1908,7 @@ class TelencephalonClient {
     );
     final r = await _http.get(uri, headers: _headers());
     if (r.statusCode != 200) {
-      throw TelencephalonException('searchAgents → ${r.statusCode}: ${r.body}');
+      throw TelencephalonException('searchAgents → ${r.statusCode}: ${r.body}', status: r.statusCode, body: r.body);
     }
     return jsonDecode(r.body) as Map<String, dynamic>;
   }
@@ -2271,6 +2353,8 @@ class TelencephalonClient {
     if (r.statusCode != 204 && r.statusCode != 200) {
       throw TelencephalonException(
         'DELETE /models/providers/$id → ${r.statusCode}: ${r.body}',
+        status: r.statusCode,
+        body: r.body,
       );
     }
   }
@@ -2348,6 +2432,8 @@ class TelencephalonClient {
     if (r.statusCode != 200 && r.statusCode != 202) {
       throw TelencephalonException(
         'POST /v1/models/pull → ${r.statusCode}: ${r.body}',
+        status: r.statusCode,
+        body: r.body,
       );
     }
     final body = jsonDecode(r.body) as Map<String, dynamic>;
@@ -2373,6 +2459,8 @@ class TelencephalonClient {
     if (r.statusCode != 200 && r.statusCode != 204) {
       throw TelencephalonException(
         'DELETE /v1/models/pull/$jobId → ${r.statusCode}: ${r.body}',
+        status: r.statusCode,
+        body: r.body,
       );
     }
   }
@@ -2411,6 +2499,8 @@ class TelencephalonClient {
     if (r.statusCode != 200 && r.statusCode != 201) {
       throw TelencephalonException(
         'POST /api/telencephalon/neuron/admin/model → ${r.statusCode}: ${r.body}',
+        status: r.statusCode,
+        body: r.body,
       );
     }
   }
@@ -2558,6 +2648,8 @@ class TelencephalonClient {
     if (r.statusCode != 200 && r.statusCode != 204 && r.statusCode != 404) {
       throw TelencephalonException(
         'DELETE /api/telencephalon/config/$section/$key → ${r.statusCode}: ${r.body}',
+        status: r.statusCode,
+        body: r.body,
       );
     }
   }
@@ -2630,7 +2722,7 @@ class TelencephalonClient {
       body: jsonEncode(body),
     );
     if (r.statusCode != 200) {
-      throw TelencephalonException('PUT $path → ${r.statusCode}: ${r.body}');
+      throw TelencephalonException('PUT $path → ${r.statusCode}: ${r.body}', status: r.statusCode, body: r.body);
     }
     return jsonDecode(r.body) as Map<String, dynamic>;
   }
@@ -2849,9 +2941,78 @@ class ProviderPreset {
   );
 }
 
+/// 端脑那枚**机器码**（数字）—— 从错误体里解出来。
+///
+/// ⚠️ **形状**（端脑的规范错误体）：
+/// `{"error":{"code":4040,"message":"…","details":{…}}}`。
+/// ⚠️ **解不出就返回 `null`** ⇒ ⇒ **不许编**一枚 ⇒ ⇒
+///    「没有机器码」与「机器码是 0」是**两件事**（端脑的码从 4000 起）。
+/// ⚠️ **旧形状也认**：`{"error":"<纯文本>"}`（老端脑）⇒ ⇒ `null` ⇒ ⇒
+///    那不是失败，是「这台大脑还没升级」。
+/// ⚠️ **码不是文案** —— 文案会改，码是契约 ⇒ ⇒ 调用方**按码分支**。
+int? parseTelencephalonErrorCode(String body) {
+  if (body.isEmpty) return null;
+  Object? parsed;
+  try {
+    parsed = jsonDecode(body);
+  } catch (_) {
+    return null;
+  }
+  if (parsed is! Map) return null;
+  final Object? err = parsed['error'];
+  if (err is! Map) return null;
+  final Object? code = err['code'];
+  if (code is int) return code;
+  if (code is num && code == code.roundToDouble()) return code.toInt();
+  return null;
+}
+
+/// 端脑那枚**数字码** ⇒ 界面那一**族**。
+///
+/// ⚠️ **这张表与海马体面那张是两套码、两张表** ⇒ ⇒ 但**归到的族是同一族**
+///    ⇒ ⇒ 界面文案**只有一套**（`FailureKind`）。
+///
+/// ⚠️ **族码来源**（端脑自己的族映，2026-12-02 那一刀定的）：
+///    `not_found`／`blob_not_found` ⇒ 4040、`invalid_input` ⇒ 4000、
+///    `already_exists` ⇒ 4090、`config_error` ⇒ 5030、其余 ⇒ 5000。
+///
+/// ⚠️ **跨端两份实现**（桌面端 `telencephalonClient.ts` 有一份同款）
+///    ⇒ ⇒ 跨端一致性由父仓 ⟪check-error-code-parity.mjs⟫ **逐字钉住**。
+/// ⚠️⚠️ **没有码 ⇒ ⇒ 没有族**（守卫**下沉**到这里，与海马体那一族同款）
+///    ⇒ ⇒ 守卫**只有一处**（不是每个面各写一遍）。
+FailureKind? telencephalonFailureKind(int? code) {
+  if (code == null) return null;
+  switch (code) {
+    case 4040:
+      return FailureKind.notFound;
+    case 4000:
+      return FailureKind.invalidInput;
+    case 4090:
+      return FailureKind.conflict;
+    case 5030:
+      return FailureKind.notConfigured;
+    case 5000:
+      return FailureKind.serverError;
+    default:
+      return FailureKind.unknown;
+  }
+}
+
+/// **端脑回的错**（带状态码 ＋ **机器码**）。
+///
+/// ⚠️ `message` 的形状与旧版**逐字相同** ⇒ ⇒ 既有那些「认 message 里
+/// 那个串」的判定**不受影响**。
 class TelencephalonException implements Exception {
   final String message;
-  TelencephalonException(this.message);
+  /// HTTP 状态码（**可能**没有 ⇒ ⇒ null）。
+  final int? status;
+  /// 端脑那枚**机器码**（数字）—— 调用方**按码分支**，不读文案。
+  ///
+  /// ⚠️ 解不出 ⇒ ⇒ `null`（**不编码**）⇒ ⇒ 老端脑／非 JSON 体都走这一支。
+  final int? code;
+  /// [body] 是端脑回的**错误体原文** ⇒ ⇒ 码由它派生（**一处**解析）。
+  TelencephalonException(this.message, {this.status, String? body})
+      : code = parseTelencephalonErrorCode(body ?? '');
   @override
   String toString() => 'TelencephalonException: $message';
 }
@@ -2860,6 +3021,67 @@ class TelencephalonConnection {
   final String baseUrl;
   final String? apiKey;
   const TelencephalonConnection({required this.baseUrl, this.apiKey});
+}
+
+/// **一份人格的当前值**（端脑方言）—— 字段与端脑 `src/api/soul.rs` 的
+/// `Soul` **逐字同款**（camelCase）⇒ ⇒ 客户端**一个字都不用改**。
+class SoulResponse {
+  final String agentId;
+  final String soul;
+  final DateTime updatedAt;
+
+  SoulResponse({
+    required this.agentId,
+    required this.soul,
+    required this.updatedAt,
+  });
+
+  factory SoulResponse.fromJson(Map<String, dynamic> json) {
+    return SoulResponse(
+      agentId: json['agentId'] as String,
+      soul: json['soul'] as String,
+      updatedAt: DateTime.parse(json['updatedAt'] as String),
+    );
+  }
+}
+
+/// **一份人格的一个版本**（端脑方言）。
+class SoulVersionResponse {
+  final String id;
+  final String agentId;
+  final String content;
+  final String source;
+  final String? reason;
+  final String? conversationSummary;
+  final String triggerType;
+  final int version;
+  final DateTime createdAt;
+
+  SoulVersionResponse({
+    required this.id,
+    required this.agentId,
+    required this.content,
+    required this.source,
+    this.reason,
+    this.conversationSummary,
+    required this.triggerType,
+    required this.version,
+    required this.createdAt,
+  });
+
+  factory SoulVersionResponse.fromJson(Map<String, dynamic> json) {
+    return SoulVersionResponse(
+      id: json['id'] as String,
+      agentId: json['agentId'] as String,
+      content: json['content'] as String,
+      source: json['source'] as String,
+      reason: json['reason'] as String?,
+      conversationSummary: json['conversationSummary'] as String?,
+      triggerType: json['triggerType'] as String,
+      version: json['version'] as int,
+      createdAt: DateTime.parse(json['createdAt'] as String),
+    );
+  }
 }
 
 final defaultTelencephalonClient = TelencephalonClient();

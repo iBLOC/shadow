@@ -68,8 +68,8 @@ describe('ProvidersPage（输入模态 ＋ 来源）', () => {
 
     const badge = screen.getByText('text / image / video');
     expect(badge).toBeInTheDocument();
-    expect(badge.getAttribute('title')).toContain('models.inputModalitiesSource');
-    expect(badge.getAttribute('title')).toContain('models.inputModalitiesSourceCatalog');
+    expect(badge.closest('[title]')?.getAttribute('title')).toContain('models.inputModalitiesSource');
+    expect(badge.closest('[title]')?.getAttribute('title')).toContain('models.inputModalitiesSourceCatalog');
     // ⚠️ 替身承重：页面**确实**向端脑要了能力词表（不是「装上就算数」）。
     expect(capSpy).toHaveBeenCalled();
   });
@@ -140,7 +140,7 @@ describe('ProvidersPage（输入模态 ＋ 来源）', () => {
     const badge = await screen.findByText('audio / pdf / image / text / video');
     expect(badge).toBeInTheDocument();
     // ⚠️ 来源标签：真上游 ⇒ ⇒ 说的是「上游真给的」，不是「按文档预设的」。
-    expect(badge.getAttribute('title')).toContain('models.inputModalitiesSourceUpstream');
+    expect(badge.closest('[title]')?.getAttribute('title')).toContain('models.inputModalitiesSourceUpstream');
     // ⚠️ 替身承重：页面**确实**要了能力词表 ⇒ ⇒ 这个替身不是空转。
     expect(capSpy).toHaveBeenCalled();
   });

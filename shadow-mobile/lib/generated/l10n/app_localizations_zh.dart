@@ -338,6 +338,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatBrainNotReady => '大脑还没就绪（可能还在启动，或已被手动停止），稍等几秒再试一次。';
 
   @override
+  String chatSessionCreateFailed(String reason) {
+    return '会话没建起来（端脑那一步失败）：$reason';
+  }
+
+  @override
   String get videoTapToPlay => '轻触播放视频';
 
   @override
@@ -943,27 +948,27 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String memoryUnavailableReason(Object reason) {
+  String failureKindReason(Object reason) {
     return '原因：$reason';
   }
 
   @override
-  String get memoryFailureNotConfigured => '这台大脑的存储面没起（没有配置记忆后端）。';
+  String get failureKindNotConfigured => '这台大脑没配好这一面（后端没起，或缺配置）。';
 
   @override
-  String get memoryFailureNotFound => '这一格没有东西（端脑说：没有）。';
+  String get failureKindNotFound => '这一格没有东西。';
 
   @override
-  String get memoryFailureInvalidInput => '这条请求不成立。';
+  String get failureKindInvalidInput => '这条请求不成立。';
 
   @override
-  String get memoryFailureConflict => '已经有一样的东西了。';
+  String get failureKindConflict => '已经有一样的东西了。';
 
   @override
-  String get memoryFailureServerError => '大脑那边出错了。';
+  String get failureKindServerError => '大脑那边出错了。';
 
   @override
-  String get memoryFailureUnknown => '读不到记忆面。';
+  String get failureKindUnknown => '读不到这一面。';
 
   @override
   String get commonAll => '全部';
@@ -1397,6 +1402,11 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String soulHistoryLoadFailed(String error) {
     return '无法加载历史: $error';
+  }
+
+  @override
+  String soulLoadFailed(Object error) {
+    return '无法加载人格: $error';
   }
 
   @override

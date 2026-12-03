@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../services/prefrontal_client.dart';
+import '../providers/telencephalon_provider.dart';
 import '../services/soul_service.dart';
+import '../services/telencephalon/telencephalon_client.dart';
+import '../utils/failure_kind.dart';
 import '../widgets/glass_card.dart';
 import '../theme/app_colors.dart';
 import '../generated/l10n/app_localizations.dart';
 
+/// ⚠️ **这一族改指端脑了**（2026-12-03 路由归属那一刀）—— 它原来打的是
+///    **前额叶方言**（`/api/soul/*`）⇒ ⇒ 端脑**压根没有**那条路由 ⇒ ⇒
+///    这一跳**必然 404** ⇒ ⇒ 失败长得像成功 ⇒ ⇒ 现在打**端脑方言**
+///    （`/api/telencephalon/soul/*`）⇒ ⇒ 手机只认端脑那一个地址。
 final soulServiceProvider = Provider<SoulService>((ref) {
-  final client = ref.watch(prefrontalClientProvider);
+  final client = ref.watch(telencephalonClientProvider);
   return SoulService(client: client);
 });
 
@@ -43,6 +49,21 @@ class _SoulScreenState extends ConsumerState<SoulScreen> {
   bool _isLoading = true;
   String? _currentSoul;
 
+  /// ⚠️ **当前人格读失败的原因**（2026-12-03）——
+  ///
+  /// ⚠️ **为什么要有这一格** —— `getSoul` 以前把失败吞成 `null`
+  /// ⇒ ⇒ 编辑框**空白** ⇒ ⇒ 用户以为人格被清空了 ⇒ ⇒ **失败长得像成功**。
+  /// ⇒ ⇒ 现在失败**说真话**（原因在这一格，不在空白里）。
+  ///
+  /// ⚠️ **这一跳现在有族可归了**（2026-12-03 路由归属那一刀）—— 端脑挂载
+  ///    这一面以后，失败体是端脑自己的 `{"error":{"code":4040,…}}`
+  ///    ⇒ ⇒ **有数字码** ⇒ ⇒ 「这一格没有」「没配」「不成立」「坏了」
+  ///    在人格面上**分得开**（以前这一面**归不了族**）。
+  String? _loadError;
+
+  /// 那次失败的**机器码**（端脑那枚**数字码**）—— 解不出 ⇒ ⇒ `null`。
+  int? _loadErrorCode;
+
   @override
   void initState() {
     super.initState();
@@ -52,11 +73,25 @@ class _SoulScreenState extends ConsumerState<SoulScreen> {
 
   Future<void> _loadSoul() async {
     final service = ref.read(soulServiceProvider);
-    final soul = await service.getCurrentSoul(widget.agentId);
+    // ⚠️ **失败不许变成空白**（2026-12-03）—— 以前这一跳失败时
+    // ⇒ ⇒ `getSoul` 吞成 `null` ⇒ ⇒ 编辑框空着 ⇒ ⇒ 用户以为
+    // ⇒ ⇒ 人格被清空了 ⇒ ⇒ **失败长得像成功** ⇒ ⇒ 现在**留住原因**。
+    String? failure;
+    int? failureCode;
+    String? soul;
+    try {
+      soul = await service.getCurrentSoul(widget.agentId);
+    } catch (e) {
+      failure = e.toString();
+      // ⚠️ **码只从错误对象上取** ⇒ ⇒ 不从文案里猜。
+      failureCode = e is TelencephalonException ? e.code : null;
+    }
     if (mounted) {
       setState(() {
         _controller.text = soul ?? '';
         _currentSoul = soul;
+        _loadError = failure;
+        _loadErrorCode = failureCode;
         _isLoading = false;
       });
     }
@@ -143,6 +178,14 @@ class _SoulScreenState extends ConsumerState<SoulScreen> {
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                             const SizedBox(height: 16),
+                            // ⚠️ **读失败 ⇒ ⇒ 说真话**（2026-12-03）——
+                            // 这一格**不许**画成「空白的人格」⇒ ⇒ 那正是
+                            // ⇒ ⇒ 「失败长得像成功」⇒ ⇒ 原因在这一行。
+                            if (_loadError != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: _buildLoadError(context),
+                              ),
                             Expanded(
                               child: TextField(
                                 controller: _controller,
@@ -217,6 +260,31 @@ class _SoulScreenState extends ConsumerState<SoulScreen> {
                 const SizedBox(height: 16),
               ],
             ),
+    );
+  }
+
+  /// **读失败那一格** —— **族**（如果有）＋ **原文**。
+  ///
+  /// ⚠️ **没有族 ⇒ ⇒ 只有原文**（老句子一字不改 ⇒ ⇒ 零破坏面）。
+  Widget _buildLoadError(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final family = failureKindLabel(
+      l10n,
+      telencephalonFailureKind(_loadErrorCode),
+    );
+    final original = l10n.soulLoadFailed(_loadError!);
+    final style = const TextStyle(color: Colors.red);
+    if (family == null) {
+      return Text(original, style: style);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(family, style: style),
+        const SizedBox(height: 2),
+        Text(original, style: style),
+      ],
     );
   }
 

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMemoryStore } from '../stores/memoryStore';
+import { hippocampusFailureKind } from '../lib/hippocampusErrorCode';
+import { failureKindLabel } from '../lib/failureKind';
 import {
   Database,
   Search,
@@ -24,11 +26,23 @@ export function MemoryPage() {
     hasSearched,
     isLoading,
     error,
+    errorCode,
     searchMemories,
     fetchMemories,
     addMemory,
     removeMemory,
   } = useMemoryStore();
+  // ⚠️ **失败按族分因**（2026-12-02）—— 不读文案 ⇒ ⇒ 界面能分清
+  //   「存储面没起」「这一格没有」「请求不成立」「重了」「大脑坏了」⇒ ⇒
+  //   这五件事**今天**在界面上是同一句话。
+  //   ⚠️ 每个 `t('…')` 都是**字面量** ⇒ ⇒ i18n 闸扫得到 ⇒ ⇒ 两份词表必须齐。
+  // ⚠️⚠️ **「没有码 ⇒ ⇒ 没有族」那道守卫只有一处**（在码⇒族那一层）——
+  // 这里判的是「**族**没有 ⇒ ⇒ 没有话」（族⇒文案那一层）⇒ ⇒ 两层各一处
+  // ⇒ ⇒ 不是同一道规则写两遍。
+  const failureKind = hippocampusFailureKind(errorCode);
+  // ⚠️ **族 ⇒ 文案只有一份**（共用层）—— 以前这段 switch 在**界面层**
+  //   ⇒ ⇒ 任务面再写一遍就是**两份实现** ⇒ ⇒ 漂了没人知道。
+  const failureLabel = failureKindLabel(t, failureKind);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDimension, setSelectedDimension] = useState<string>('');
   const [showAddForm, setShowAddForm] = useState(false);
@@ -111,6 +125,7 @@ export function MemoryPage() {
 
       {error && (
         <div className="rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-500">
+          {failureLabel && <p className="font-medium">{failureLabel}</p>}
           {error}
         </div>
       )}
