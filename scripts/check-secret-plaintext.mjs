@@ -73,14 +73,15 @@ const REPO = resolve(HERE, '..');
  *    **不依赖行号**（行号会被人挪）⇒ ⇒ 只在**数量变了**时才报过期。
  */
 export const KNOWN_DEBT = [
-  {
-    repo: 'telencephalon',
-    file: 'src/api/providers.rs',
-    kind: 'file',
-    count: 1,
-    why: '供应商表整份落盘（含 api_key 明文）—— 读面只给掩码，落盘不掩码',
-    when: 'P2（provider 改写成引用式：盘上只留 {"$secret":…}）',
-  },
+  // ✅ **已销账（2026-12-03）**：`src/api/providers.rs` 那条 `file`
+  //    ⇒ ⇒ 端脑把供应商表落盘那份改成「**引用式**」（盘上只留引用，
+  //    读面只给掩码 `MASKED_API_KEY`，落盘**不再有明文**）⇒ ⇒ 命中归零
+  //    ⇒ ⇒ ⇒ **这条债真的还掉了**（不是「探测器报得少了」⇒ ⇒ 实测
+  //    `api_key: p.api_key.as_ref().map(|_| MASKED_API_KEY.to_string())`
+  //    ⇒ ⇒ 落盘那份**没有明文**了）。
+  //    ⇒ ⇒ 顺带确认：`seal_api_key` 那条路**仍在**⇒ ⇒ 材料进密钥仓库、
+  //    盘上只留引用 ⇒ ⇒ 正是当初写这条债时定的治法 ⇒ ⇒ 债按原计划还掉了。
+  //    ⇒ ⇒ （下面 `src/config_center/store.rs` 那条**仍是真的** ⇒ ⇒ 不许顺手动它。）
   // ✅ **已销账（2026-11-03）**：`src/api/llm_configure.rs` 那条 `file`
   //    ⇒ ⇒ 端脑把落盘那份改成「**不含任何材料**的记录」（材料进密钥仓库，
   //    盘上只留一个引用）⇒ ⇒ 命中归零 ⇒ ⇒ ⇒ **这条债真的还掉了**

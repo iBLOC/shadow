@@ -194,6 +194,124 @@ export function stringLiterals(line) {
 }
 
 /**
+ * **Dart 的相邻字面量拼接**（2026-12-03 这一刀）——
+ *
+ * ⚠️ **为什么要有这个**：Dart 允许把一个字符串拆成**相邻**的多个字面量
+ *   （中间只有空白、没有逗号／括号）⇒ ⇒ 运行时它们**拼成一条**。
+ *   实测（移动端真实源码）：
+ *     · `ontology_client.dart:229-230`
+ *       `'/hippocampus/api/ontology/${tenant}/entity/'` ＋  `'${name}'`
+ *       ⇒ ⇒ 运行时就是 `/hippocampus/api/ontology/{tenant}/entity/{name}`
+ *     · `documents_client.dart:248-249`
+ *       `'/hippocampus/api/documents/'` ＋  `'${tenant}/${id}'`
+ *     · `telencephalon_client.dart:2620-2621`
+ *       `'/api/telencephalon/admin/visual-tasks/'` ＋  `'${taskId}/frames'`
+ *   ⇒ ⇒ **闸逐行取字面量** ⇒ ⇒ 骨架只拿到**前半截** ⇒ ⇒
+ *   「明明同一条路由却被判『查不到归因』」⇒ ⇒ **本体面那条真机 404 是假的**
+ *   （字节取证：真实路由字面量在产物 .so 里**在位**）。
+ *
+ * ⚠️ **不能一刀切拼**（这条是本刀最容易踩的坑）：
+ *   · **同一行的多个字面量不能全拼** —— `'GET'` 与路径之间隔着逗号 ⇒ ⇒
+ *     拼起来会造出**根本不存在的路径** ⇒ ⇒ 反而把真缺口**洗绿**。
+ *   · **查询串不能当路径续段** ——
+ *     `'/…/triples'` ＋ `'${suffix.isEmpty ? \'\' : \'?$suffix\'}'`
+ *     ⇒ ⇒ 后一段是**查询串**（含 `?`）⇒ ⇒ 拼进来会把骨架算成
+ *     `…/triples*` ⇒ ⇒ 把一条**现在绿的**路由打成假红。
+ *
+ * ⇒ ⇒ **只拼「源码上相邻」＋「后一段是路径续段」的那一对**。
+ */
+export function joinAdjacentDartLiterals(lines) {
+  const out = [];
+  /** 一行里每个字面量的位置（用来判「间隔里只有空白」）。 */
+  const litSpans = (line) => {
+    const spans = [];
+    const re = /'([^'\n]*)'|"([^"\n]*)"|\`([^\`\n]*)\`/g;
+    let m;
+    while ((m = re.exec(line))) {
+      spans.push({
+        value: m[1] ?? m[2] ?? m[3] ?? '',
+        start: m.index,
+        end: m.index + m[0].length,
+      });
+    }
+    return spans;
+  };
+  /** 后一段是不是「路径续段」——查询串（带 ?）不算。 */
+  const isPathContinuation = (v) => {
+    if (!v) return false;
+    if (v.includes('?')) return false; // 查询串 ⇒ 不拼
+    // ⚠️ 后一段以「斜杠或路径字符」开头才像续段；
+    //   以空白/标点开头 ⇒ ⇒ 那是**另一个参数**（'GET'、parser: …）。
+    //   ⚠️ **$ 开头也算续段** —— `'${Uri.encodeComponent(name)}'` 这种
+    //   整段都是插值、但它**拼在路径后面** ⇒ ⇒ 是路径的一段。
+    return /^[A-Za-z0-9_/${]/.test(v) && !/^\s/.test(v);
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    // ⚠️ **注释行整行不算**（// /// * /*）—— 必须在**拼接之前**判：
+    //   先拼后跳 ⇒ ⇒ 注释里反引号包着的路径会变成**假依赖**。
+    const trimmed = line.trim();
+    if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) {
+      out.push({ value: null, line: i });
+      continue;
+    }
+    const spans = litSpans(line);
+    if (!spans.length) {
+      out.push({ value: null, line: i });
+      continue;
+    }
+    // ⚠️ **本行末尾的字面量**有可能与**下一行开头**的那个相邻拼接。
+    const last = spans[spans.length - 1];
+    const tail = line.slice(last.end);
+    const next = lines[i + 1];
+    let merged = null;
+    let consumedNextFirst = false;
+    if (next !== undefined && /^\s*$/.test(tail)) {
+      const nextSpans = litSpans(next);
+      const first = nextSpans[0];
+      if (first && /^\s*$/.test(next.slice(0, first.start))) {
+        // ⚠️ **两段之间只能有空白** ⇒ ⇒ 有逗号/括号 ⇒ ⇒ 不是拼接。
+        const gap = tail + next.slice(0, first.start);
+        if (/^\s*$/.test(gap) && isPathContinuation(first.value)) {
+          merged = { value: last.value + first.value, line: i };
+          consumedNextFirst = true;
+        }
+      }
+    }
+    if (merged) {
+      // ⚠️⚠️ **只丢「被合并的那两段」**（2026-12-03 当场撞到）：
+      //   早先版本把「合并行的其它字面量」＋「被吃行的其它字面量」**全丢了**
+      //   ⇒ ⇒ 那两行上的**真实依赖**会**静默消失** ⇒ ⇒ 真缺口被洗绿。
+      //   ⇒ ⇒ 现在：合并行**除末尾那段**以外照旧入库；
+      //   被吃行**除开头那段**以外照旧入库。
+      for (const s of spans.slice(0, spans.length - 1)) out.push({ value: s.value, line: i });
+      out.push(merged);
+      if (consumedNextFirst && lines[i + 1] !== undefined) {
+        const nextSpans = litSpans(lines[i + 1]);
+        for (const s of nextSpans.slice(1)) out.push({ value: s.value, line: i + 1 });
+        i += 1; // 跳过下一行（它的第一段已被合并吃掉）
+      }
+      continue;
+    }
+    // ⚠️ **同行真相邻**（Dart 允许 `'a' 'b'` 写在同一行）⇒ ⇒ 也要拼。
+    //   ⚠️ **间隔里只能有空白** —— 有逗号／括号 ⇒ ⇒ 那是**另一个参数**
+    //   （'GET', '/api/…'）⇒ ⇒ 拼起来会造出**不存在的路径** ⇒ ⇒ 洗绿。
+    for (let k = 0; k < spans.length; k++) {
+      const cur = spans[k];
+      const nxt = spans[k + 1];
+      if (nxt && /^\s*$/.test(line.slice(cur.end, nxt.start)) && isPathContinuation(nxt.value)) {
+        out.push({ value: cur.value + nxt.value, line: i });
+        k += 1; // 下一段已被吃掉
+        continue;
+      }
+      out.push({ value: cur.value, line: i });
+    }
+  }
+  return out;
+}
+
+/**
  * 从**代码文本**里提取客户端对端脑的路由依赖。
  *
  * ⚠️ **注释行不算**（// /// * /*）—— 注释里写「这条路由是……」不是依赖。
@@ -207,10 +325,19 @@ export function extractClientRoutesFromText(text, site = '<内存>', opts = {}) 
   //   ⇒ ⇒ **从来没进过闸的视野** ⇒ ⇒ 「闸看不见」＝「闸不量」⇒ ⇒ 覆盖缺口。
   const wide = !!opts.wide;
   const out = new Map();
-  text.split(/\r?\n/).forEach((raw, i) => {
-    const trimmed = raw.trim();
-    if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) return;
-    for (const lit of stringLiterals(raw)) {
+  // ⚠️ **Dart 相邻字面量拼接**（2026-12-03 这一刀）⇒ ⇒ 先把跨行相邻的那对
+  //   拼成一条 ⇒ ⇒ 再走**同一套**路径识别与骨架归一（纪律一点没放松）。
+  const lines = text.split(/\r?\n/);
+  const pieces = joinAdjacentDartLiterals(lines);
+  for (const piece of pieces) {
+    if (piece.value === null) continue;
+    const lit = piece.value;
+    const i = piece.line;
+    // ⚠️ **注释行不算**（// /// * /*）—— 注释里写「这条路由是……」不是依赖。
+    //   ⚠️ 这条判据**在拼接层里**已经先判过（2026-12-03 当场撞到：
+    //   先拼后跳 ⇒ ⇒ 注释里那个反引号包着的 `/hippocampus/api/ontology/…`
+    //   会变成**假依赖** ⇒ ⇒ 真缺口被洗绿）。
+    {
       // ⚠️ **两类面**：端脑自己的（/api/telencephalon/）＋ **透传面**
       //    （端脑把海马体整块 nest 在 /hippocampus 下 ⇒ ⇒ 那些也是端脑的路径）。
       //    ⇒ ⇒ 只认第一类 ⇒ ⇒ **本体面整片从这道闸的视野里消失**（实测：移动端
@@ -255,7 +382,7 @@ export function extractClientRoutesFromText(text, site = '<内存>', opts = {}) 
       rec.literals.add(lit);
       rec.sites.push(site + ':' + (i + 1));
     }
-  });
+  }
   return out;
 }
 
@@ -1129,6 +1256,74 @@ function selfTest() {
       '}',
     ].join('\n'));
     if (s.size !== 0) throw new Error('测试里的路由被算成声明了：' + [...s.keys()].join(','));
+  });
+
+  // ⚠️ **Dart 相邻字面量拼接**（2026-12-03 这一刀）—— 三条牙：
+  //   ① 跨行相邻**要**接上；② 查询串**不许**接；③ 同行带逗号**不许**接。
+  check('㉕ Dart 相邻字面量：跨行相邻**接上**（本体面那条真机 404 是假的）', () => {
+    const c = extractClientRoutesFromText(
+      "      '/hippocampus/api/ontology/${Uri.encodeComponent(tenant)}/entity/'\n" +
+        "          '${Uri.encodeComponent(name)}',",
+    );
+    if (!c.has('/hippocampus/api/ontology/*/entity/*')) {
+      throw new Error('没接上：' + [...c.keys()].join(','));
+    }
+    if (c.has('/hippocampus/api/ontology/*/entity')) {
+      throw new Error('接了但还留着前半截骨架：' + [...c.keys()].join(','));
+    }
+  });
+
+  check('㉖ Dart 相邻字面量：**查询串不许接**（接了会把绿路由打成假红）', () => {
+    // ⚠️ 这一对逐字抄自移动端真实源码（ontology_client.dart:213-214）⇒ ⇒
+    //   若将来拼接规则放宽到「后一段含 $ 也接」⇒ ⇒ 这条夹具立刻红。
+    const c = extractClientRoutesFromText(
+      "      '/hippocampus/api/ontology/${Uri.encodeComponent(tenant)}/triples'\n" +
+        "          '${suffix.isEmpty ? '' : '?$suffix'}',",
+    );
+    if (!c.has('/hippocampus/api/ontology/*/triples')) {
+      throw new Error('triples 那条不见了：' + [...c.keys()].join(','));
+    }
+    for (const k of c.keys()) {
+      if (k !== '/hippocampus/api/ontology/*/triples') {
+        throw new Error('查询串被拼进来了：' + k);
+      }
+    }
+  });
+
+  check('㉗ Dart 相邻字面量：同行**带逗号**不许接（否则造出不存在的路径）', () => {
+    // ⚠️ **两条都是路径**才打得到牙齿 —— 若只拿 'GET' ＋ 路径当夹具 ⇒ ⇒
+    //   拼接后 `path.slice(at)` 会把 'GET' 前缀丢掉 ⇒ ⇒ 骨架不变 ⇒ ⇒
+    //   **变异打不中**（2026-12-03 当场撞到：夹具自己没牙）。
+    //   ⇒ ⇒ 这里用**两条路径**（逗号隔开）⇒ ⇒ 拼错会多出一条
+    //   「把第二条接到第一条后面」的**假路径**。
+    const c = extractClientRoutesFromText(
+      "    f('/api/telencephalon/lobes/list', '/api/telencephalon/agents/x');",
+    );
+    if (!c.has('/api/telencephalon/lobes/list')) {
+      throw new Error('第一条不见了：' + [...c.keys()].join(','));
+    }
+    if (!c.has('/api/telencephalon/agents/x')) {
+      throw new Error('第二条不见了：' + [...c.keys()].join(','));
+    }
+    if (c.size !== 2) {
+      throw new Error('同行带逗号被拼起来了（多出假路径）：' + [...c.keys()].join(','));
+    }
+  });
+
+  check('㉘ 拼接不许**吞掉**别行/别段的真实依赖（洗绿漏洞那一族）', () => {
+    // ⚠️ **被吃行必须有两段** —— 若只有一段 ⇒ ⇒ `slice(1)` 本来就是空
+    //   ⇒ ⇒ 吞掉它没区别 ⇒ ⇒ **变异打不中**（2026-12-03 当场撞到）。
+    //   ⇒ ⇒ 这里让被吃行带**第二条真实依赖** ⇒ ⇒ 吞掉它就会少一条。
+    const c = extractClientRoutesFromText(
+      "    final b = '/api/telencephalon/agents/'\n" +
+        "        '${Uri.encodeComponent(id)}/config', '/api/telencephalon/lobes/list',",
+    );
+    if (!c.has('/api/telencephalon/agents/*/config')) {
+      throw new Error('拼接本身没接上：' + [...c.keys()].join(','));
+    }
+    if (!c.has('/api/telencephalon/lobes/list')) {
+      throw new Error('被吃行上的其它依赖被吞了：' + [...c.keys()].join(','));
+    }
   });
 
   check('㉔ 跨仓面索引：谁拥有哪条路由（合成夹具 ⇒ 零 I/O）', () => {

@@ -14,7 +14,7 @@
  *
  *   M1 **设置契约**：保留期是一格**配置**（配置中心 `memory` / `retention_days`）
  *      ⇒ ⇒ 两端客户端**已经有的**那张面就能写 ⇒ ⇒ 用户自己就能配。
- *   M2 **窗��解析是 fail-safe**：0／负数／非法值 ⇒ ⇒ **永不过期**
+ *   M2 **窗口解析是 fail-safe**：0／负数／非法值 ⇒ ⇒ **永不过期**
  *      （一个写坏的值**不许**把用户的记忆全忘掉）。
  *   M3 **召回面过滤**：过了保留期的命中**不再被想起**（记忆层与显式查询同一条路）。
  *   M4 **列表面过滤**：记忆中心的列表**不许**露出已忘的东西。
@@ -105,7 +105,7 @@ export function evaluate(sources) {
     }
   }
 
-  // M2 —— 窗��解析是 fail-safe（0／负数 ⇒ 永不过期）
+  // M2 —— 窗口解析是 fail-safe（0／负数 ⇒ 永不过期）
   {
     const parse = segmentBetween(policy, 'pub fn parse_retention_days', 'pub async fn retention_days');
     if (!parse.includes('if days <= 0') || !parse.includes('return None')) {

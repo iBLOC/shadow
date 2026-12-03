@@ -78,12 +78,13 @@ import {
   mkdtempSync,
   rmSync,
   readFileSync,
+  writeFileSync,
   createReadStream,
 } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, relative } from 'node:path';
 import { tmpdir } from 'node:os';
 import { readElfInfo, rustExportedMethods, SYSTEM_LIBS } from './lib/jni.mjs';
 import { judgeAbiCoverage } from './lib/abi-coverage.mjs';
@@ -95,7 +96,43 @@ const SIBLING = sibling(ROOT, 'encephalon');
 const RUST_JNI_SRC = 'src/mobile/jni.rs';
 
 const APK_DIR = 'shadow-mobile/build/app/outputs/flutter-apk';
-const DEFAULT_APK = `${APK_DIR}/app-debug.apk`;
+/**
+ * **默认 APK 自己选**（2026-12-03 这一刀）——
+ *
+ * ⚠️ **为什么不能写死一个文件名**：
+ *   · 原来写死 `app-debug.apk` ⇒ ⇒ 目录里只剩 release 时它**根本不存在**
+ *     ⇒ ⇒ 闸报「不在位」⇒ ⇒ 退出码 2 ⇒ ⇒ **真机级读数被一道过期的
+ *     debug 包挡住**（实测：outputs 里躺着 11-29 的旧 debug 包，
+ *     它与 jniLibs 已经不同 ⇒ ⇒ 闸判它「不是同一份二进制」）。
+ *   · 而**别处**（release.yml 那两道产物闸）用的恰恰是 `app-release.apk`
+ *     ⇒ ⇒ **同一个目录下三道闸读三份不同的包** ⇒ ⇒ 口径不一致。
+ *
+ * ⇒ ⇒ 现在：**release 优先**；没有 release 就用目录里**唯一**那一份；
+ *   **多份且无法判定哪份是「要装的那份」⇒ ⇒ 判不了（退出码 2）**，
+ *   而不是**猜一份**（猜错＝给出一份答不出问题的读数）。
+ */
+function pickDefaultApk(dir) {
+  // ⚠️ **绝对路径原样用** —— `resolve(ROOT, 绝对路径)` 在 Windows 上会拼坏
+  //   ⇒ ⇒ 自检喂的临时目录就选不出来（2026-12-03 当场撞到：自检 20/23）。
+  const abs = /^[A-Za-z]:[\\/]/.test(dir) || dir.startsWith('/') ? dir : resolve(ROOT, dir);
+  let names = [];
+  try {
+    names = readdirSync(abs).filter((f) => f.endsWith('.apk')).sort();
+  } catch {
+    return null;
+  }
+  if (!names.length) return null;
+  // ⚠️⚠️ **统一返回形状**（2026-12-03 当场撞到接线 bug）：
+  //   早先版本成功时返回**字符串**、歧义时返回**对象** ⇒ ⇒ 主流程只认
+  //   `picked.path` ⇒ ⇒ 成功那支被当成「不在位」⇒ ⇒ 明明 outputs 里有
+  //   app-release.apk，闸却报「没有任何 APK」并退出码 2。
+  //   ⇒ ⇒ 三种结果一律用**对象**表达：`{path}` ／ `{ambiguous}` ／ `null`。
+  if (names.includes('app-release.apk')) return { path: join(abs, 'app-release.apk') };
+  if (names.length === 1) return { path: join(abs, names[0]) };
+  // ⚠️ 多份且没有 release ⇒ ⇒ **判不了** ⇒ ⇒ 调用方自己报退出码 2。
+  return { ambiguous: names, dir: abs };
+}
+const DEFAULT_APK = pickDefaultApk(APK_DIR);
 const JNI_LIBS_DIR = 'shadow-mobile/android/app/src/main/jniLibs';
 const SO_NAME = 'libencephalon.so';
 
@@ -223,6 +260,68 @@ function judgeSameBinary({ rawEqual, strippedEqual, tool }) {
 function runSelfTest() {
   const cases = [];
   const add = (name, run) => cases.push({ name, run });
+
+  // ⚠️ **默认 APK 自己选**（2026-12-03 这一刀）—— 四格：
+  //   release 优先／只有一份／多份不明确／空目录。
+  add('默认 APK：目录里有 release ⇒ ⇒ 选 release（不选别的）', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'apk-pick-'));
+    try {
+      writeFileSync(join(dir, 'app-debug.apk'), 'x');
+      writeFileSync(join(dir, 'app-release.apk'), 'x');
+      const p = pickDefaultApk(dir);
+      return !!(p && p.path && p.path.endsWith('app-release.apk'));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  add('孪生：目录里只有一份 ⇒ ⇒ 就用它', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'apk-pick-'));
+    try {
+      writeFileSync(join(dir, 'app-debug.apk'), 'x');
+      const p = pickDefaultApk(dir);
+      return !!(p && p.path && p.path.endsWith('app-debug.apk'));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  add('孪生：多份且没有 release ⇒ ⇒ **判不了**（不许猜一份）', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'apk-pick-'));
+    try {
+      writeFileSync(join(dir, 'app-a.apk'), 'x');
+      writeFileSync(join(dir, 'app-b.apk'), 'x');
+      const p = pickDefaultApk(dir);
+      return !!(p && p.ambiguous && p.ambiguous.length === 2 && !p.path);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  add('孪生：目录里一份都没有 ⇒ ⇒ null（不在位 ⇒ 退出码 2）', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'apk-pick-'));
+    try {
+      return pickDefaultApk(dir) === null;
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  add('**接线**：选中那份 ⇒ ⇒ 主流程拿得到路径（不许「选了却用不上」）', () => {
+    // ⚠️ 这条测的是**接线**，不是 pickDefaultApk 本体 ——
+    //   早先版本成功时返回**字符串**、主流程只认 `picked.path` ⇒ ⇒
+    //   明明 outputs 里有 app-release.apk，闸却报「没有任何 APK」⇒ ⇒ exit 2。
+    //   ⇒ ⇒ 判据只测本体 ⇒ ⇒ **打不中这条接线 bug**（2026-12-03 当场撞到）。
+    const dir = mkdtempSync(join(tmpdir(), 'apk-pick-'));
+    try {
+      writeFileSync(join(dir, 'app-release.apk'), 'x');
+      const picked = pickDefaultApk(dir);
+      const apk = picked && typeof picked === 'object' && picked.path ? picked.path : null;
+      return !!apk && apk.endsWith('app-release.apk');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 
   add('正牌入口 ＋ 声明用途是 app ⇒ ⇒ 绿', () => {
     const r = judgeEntry({
@@ -377,7 +476,13 @@ function argValue(flag) {
   return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : null;
 }
 
-const APK = argValue('--apk') ?? DEFAULT_APK;
+// ⚠️ **显式 `--apk` 优先**；否则用**自己选**的那一份。
+//   ⚠️ `pickDefaultApk` 可能给回 `null`（不在位）或 `{ambiguous}`（多份）
+//   ⇒ ⇒ **不许**把它们塞进 `resolve()` ⇒ ⇒ 那会抛 TypeError ⇒ ⇒ 闸**崩**
+//   ⇒ ⇒ 崩 ≠ 判不了 ⇒ ⇒ 「失败长得像成功」。⇒ ⇒ 分三路处理。
+const APK_ARG = argValue('--apk');
+const picked = APK_ARG ? { path: resolve(ROOT, APK_ARG) } : DEFAULT_APK;
+const APK = picked && typeof picked === 'object' && picked.path ? picked.path : null;
 
 /**
  * 这份 APK 是**拿来当 App 装**的（默认），还是**拿来当集成测试壳**的？
@@ -541,18 +646,47 @@ function sha256(path) {
 // ---------------------------------------------------------------------------
 // 0. APK 在不在
 // ---------------------------------------------------------------------------
-const apkPath = resolve(ROOT, APK);
+const apkPath = APK;
 console.log('');
-console.log(`▶ 0. APK 本身（${APK}）`);
+
+// ⚠️ **多份 APK、无法判定「要装哪份」⇒ ⇒ 判不了**（退出码 2）——
+//   **不猜一份**（猜错＝给出一份答不出问题的读数）。
+if (picked && picked.ambiguous) {
+  console.error(
+    `同一个目录里有 ${picked.ambiguous.length} 份 APK（${picked.ambiguous.join(', ')}）\n` +
+      `  ⇒ ⇒ 分不清「要装进手机的那份」是哪份 ⇒ ⇒ **判不了**（不是「没问题」）。\n` +
+      `  ⇒ ⇒ 用 --apk <路径> 显式指明要判哪一份。`,
+  );
+  console.log('');
+  console.log(line);
+  console.log('判不了 —— 多份 APK，本闸给不出结论。');
+  console.log(line);
+  process.exit(2);
+}
+
+if (!apkPath) {
+  warn(
+    `${APK_DIR} 里没有任何 APK —— 还没构建 ⇒ ⇒ **判不了**（不是「没问题」）。\n` +
+      `    ⇒ 在完整环境里这一项是**阻断**的：` +
+      `cd shadow-mobile && flutter build apk --release`,
+  );
+  console.log('');
+  console.log(line);
+  console.log(`判不了（${warned} 条提示）—— APK 不在位，本闸给不出结论。`);
+  console.log(line);
+  process.exit(2);
+}
+
+console.log(`▶ 0. APK 本身（${relative(ROOT, apkPath)}）`);
 
 if (!existsSync(apkPath)) {
   // ⚠️ **「还没构建」不是「没问题」** —— 它是**判不了**。
   //    以前这里 exit 0（绿）⇒ ⇒ 「没构建 APK」被读成「APK 没问题」
   //    ⇒ ⇒ 失败长得像成功 ⇒ ⇒ 现在改成退出码 2（判不了）。
   warn(
-    `${APK} 不存在 —— 还没构建（或在别的路径）⇒ ⇒ **判不了**（不是「没问题」）。\n` +
+    `${relative(ROOT, apkPath)} 不存在 —— 还没构建（或在别的路径）⇒ ⇒ **判不了**（不是「没问题」）。\n` +
       `    ⇒ 在完整环境里这一项是**阻断**的：` +
-      `cd shadow-mobile && flutter build apk --debug --target=lib/main.dart`,
+      `cd shadow-mobile && flutter build apk --release`,
   );
   console.log('');
   console.log(line);

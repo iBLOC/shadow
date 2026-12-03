@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+﻿# SPDX-License-Identifier: Apache-2.0
 #
 # 宿主端判据跑法（Windows）—— 纯 C 模块（app/src/vad.c）不依赖 Zephyr。
 #
