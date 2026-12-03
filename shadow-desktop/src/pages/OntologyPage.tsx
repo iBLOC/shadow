@@ -28,7 +28,7 @@ import {
   Sparkles,
   Upload,
 } from 'lucide-react';
-import { OntologyFactsSection } from '../components/business/OntologyFactsSection';
+import { OntologyBrowserSection } from '../components/business/OntologyBrowserSection';
 import { useIdentityStore } from '../stores/identityStore';
 import { Button } from '../components/ui/button';
 import { bytesToBase64 } from '../lib/audio';
@@ -457,9 +457,10 @@ export function OntologyPage() {
         <p className="text-sm text-muted-foreground">{t('ontology.subtitle')}</p>
       </header>
 
-      {/* ⚠️ **「我的本体」在模板编辑器上面**（2026-11-24）：事实先看、定义后看
-          ⇒ ⇒ 「用户的模型」与「内置本体模型」在一屏里 ⇒ ⇒ 不用在两个地方找。 */}
-      <OntologyFactsSection />
+      {/* ⚠️ **「本体浏览器」在模板编辑器上面**（2026-12-03 吸收：此前的
+          「我的本体」只读摘要是浏览器的子集 ⇒ ⇒ 不留第二张查看皮）：
+          事实先看、定义后看 ⇒ ⇒ 在一屏里 ⇒ ⇒ 不用在两个地方找。 */}
+      <OntologyBrowserSection />
 
       {error ? (
         <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">

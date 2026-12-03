@@ -423,22 +423,55 @@ export class OntologyClient {
     return this.request<OntologySchemaView>(`/api/ontology/${tenant}/schema`);
   }
 
-  /** 本体的三元组（**现状**：被更高优先级的事实取代的那一条**不返回**）。 */
+  /**
+   * 本体的三元组（**现状**：被更高优先级的事实取代的那一条**不返回**）。
+   *
+   * `predicatePrefix` ＋ `offset`（2026-12-03）—— 本体浏览器那一面的两格：
+   * 同一族谓词（`bookkeeping_` 这类）不用逐个精确点名；分页不用把全部
+   * 拉回客户端自己切。⚠️ 「还有下一页」由调用方判：请求 `limit+1` 条、
+   * 回来超过 `limit` 条 ⇒ 有下一页。
+   */
   async listTriples(
     opts: {
       tenantId?: string | null;
       subject?: string;
       predicate?: string;
+      predicatePrefix?: string;
+      offset?: number;
       limit?: number;
     } = {}
   ): Promise<OntologyTriple[]> {
     const tenant = encodeURIComponent(this.tenant(opts.tenantId));
     const query = new URLSearchParams();
     query.set('limit', String(opts.limit ?? 200));
+    if (opts.offset !== undefined && opts.offset > 0) {
+      query.set('offset', String(opts.offset));
+    }
     if (opts.subject) query.set('subject', opts.subject);
     if (opts.predicate) query.set('predicate', opts.predicate);
+    if (opts.predicatePrefix) query.set('predicate_prefix', opts.predicatePrefix);
     return this.request<OntologyTriple[]>(
       `/api/ontology/${tenant}/triples?${query.toString()}`
+    );
+  }
+
+  /**
+   * **SQL 查询面**（`POST /api/ontology/{tenant}/query`，经端脑透传）——
+   * 对**本租户**的三元组表跑任意 SQL（隔离是结构性的：只有这一张表）。
+   *
+   * 表的列（与海马体 `triples_to_batch` 逐字一致）：`subject` ／
+   * `predicate` ／ `object_kind` ／ `object_value` ／ `object_datatype` ／
+   * `source_kind` ／ `source_ref` ／ `confidence` ／ `tenant_id` ／
+   * `created_at`。
+   */
+  async queryOntology(
+    sql: string,
+    opts: { tenantId?: string | null } = {}
+  ): Promise<OntologyQueryResult> {
+    const tenant = encodeURIComponent(this.tenant(opts.tenantId));
+    return this.request<OntologyQueryResult>(
+      `/api/ontology/${tenant}/query`,
+      { method: 'POST', body: { sql } }
     );
   }
 
@@ -585,4 +618,17 @@ export interface OntologyEntityView {
   classes: string[];
   attributes: OntologyTriple[];
   relations: OntologyTriple[];
+}
+
+/**
+ * SQL 查询面的回包 —— 列名 ＋ 行（每行是**数组**，按列序对齐）＋ 行数。
+ *
+ * ⚠️ 与移动端孪生（`ontology_client.dart` 的 `OntologyQueryResult`）。
+ * ⚠️ 行是数组不是对象 ⇒ ⇒ 渲染时必须按 `columns` 的下标取格，
+ * 不能假设列序。
+ */
+export interface OntologyQueryResult {
+  columns: string[];
+  rows: (string | null)[][];
+  rowCount: number;
 }

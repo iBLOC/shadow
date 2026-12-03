@@ -1760,6 +1760,11 @@ export const desktopClientTools = new ClientToolRegistry()
           enum: ['expense', 'income'],
           description: 'Filter by direction. Omit for both.',
         },
+        deleted: {
+          type: 'boolean',
+          description:
+            'true lists the TRASH (soft-deleted entries waiting for restore or purge). Omit for the normal ledger.',
+        },
       },
     },
     execute: async (args) => {
@@ -1768,8 +1773,74 @@ export const desktopClientTools = new ClientToolRegistry()
       const ledger = await telencephalonClient.listBookkeepingEntries({
         ...(month ? { month } : {}),
         ...(direction ? { direction } : {}),
+        ...(args.deleted === true ? { deleted: true } : {}),
       });
       return { report: bookkeepingLedgerReport(ledger), ledger };
+    },
+  })
+  // ⚠️ **回收站三操作**（2026-12-03）—— 账目页退场之后的**写面**承接：
+  // delete＝软撤（进回收站、可捞回）／restore＝捞回／purge＝逐条 retract
+  // （**不可恢复** —— 模型必须先向用户确认过才能发起这一档）。
+  // ⚠️ 与 `bookkeeping_correct` 的分工：金额/日期记**错**了走 correct
+  // （冲正留痕）；这笔**根本不该存在**才走 delete。
+  // ⚠️ **两端同形**：与移动端 `bookkeeping_delete` 的描述／参数逐字一致。
+  .register({
+    name: 'bookkeeping_delete',
+    description:
+      "Move one bookkeeping entry to the trash (action=\"delete\", recoverable), bring a trashed entry back (action=\"restore\"), or ERASE it permanently (action=\"purge\", irreversible - confirm with the user before purging). Use this only when an entry should not exist at all (recorded twice, or the user says delete it). If the amount/date/merchant was WRONG, use bookkeeping_correct instead - correcting keeps the audit trail. You need the entry id - take it from the [bookkeeping:<uuid>] part of the earlier receipt; if you do not have it, list the entries first (pass deleted=true to see the trash). Never guess an id.",
+    requiresApproval: true,
+    parameters: {
+      type: 'object',
+      properties: {
+        entry_id: {
+          type: 'string',
+          description:
+            'The id of the entry, e.g. "bookkeeping:8f14e45f-..." (from the earlier receipt). Required: never guess it.',
+        },
+        action: {
+          type: 'string',
+          enum: ['delete', 'restore', 'purge'],
+          description:
+            '"delete" moves the entry to the trash (recoverable). "restore" brings a trashed entry back. "purge" erases it permanently - IRREVERSIBLE, only after the user confirmed.',
+        },
+      },
+      required: ['entry_id', 'action'],
+    },
+    execute: async (args) => {
+      const entryId = bookkeepingText(args.entry_id);
+      if (!entryId) {
+        throw new Error(
+          'bookkeeping_delete: entry_id is required — read the id from the earlier receipt or list the entries first',
+        );
+      }
+      const action = bookkeepingText(args.action)?.toLowerCase() ?? '';
+      switch (action) {
+        case 'delete':
+          await telencephalonClient.deleteBookkeepingEntry(entryId);
+          return {
+            report: `moved to trash: ${entryId} (restorable)`,
+            action,
+            entry_id: entryId,
+          };
+        case 'restore':
+          await telencephalonClient.restoreBookkeepingEntry(entryId);
+          return {
+            report: `restored: ${entryId}`,
+            action,
+            entry_id: entryId,
+          };
+        case 'purge':
+          await telencephalonClient.purgeBookkeepingEntry(entryId);
+          return {
+            report: `erased permanently: ${entryId} (cannot be undone)`,
+            action,
+            entry_id: entryId,
+          };
+        default:
+          throw new Error(
+            `bookkeeping_delete: action must be "delete", "restore" or "purge" (got ${JSON.stringify(args.action)})`,
+          );
+      }
     },
   })
 ;

@@ -15,6 +15,9 @@ vi.mock('../telencephalonClient', () => ({
     createBookkeepingEntry: vi.fn(),
     listBookkeepingEntries: vi.fn(),
     reverseBookkeepingEntry: vi.fn(),
+    deleteBookkeepingEntry: vi.fn(),
+    restoreBookkeepingEntry: vi.fn(),
+    purgeBookkeepingEntry: vi.fn(),
   },
 }));
 
@@ -25,6 +28,9 @@ const client = telencephalonClient as unknown as {
   createBookkeepingEntry: ReturnType<typeof vi.fn>;
   listBookkeepingEntries: ReturnType<typeof vi.fn>;
   reverseBookkeepingEntry: ReturnType<typeof vi.fn>;
+  deleteBookkeepingEntry: ReturnType<typeof vi.fn>;
+  restoreBookkeepingEntry: ReturnType<typeof vi.fn>;
+  purgeBookkeepingEntry: ReturnType<typeof vi.fn>;
 };
 
 const ENTRY = {
@@ -265,5 +271,90 @@ describe('bookkeeping_record 的幂等键与证据图', () => {
     };
     expect(draft.evidenceArtifactId).toBe('doc-7');
     setTurnAttachmentArtifactIds([]);
+  });
+});
+
+describe('bookkeeping_delete', () => {
+  // ⚠️ **回收站三操作**（2026-12-03）—— 账目页退场之后的写面承接：
+  // delete＝软撤（可捞回）／restore＝捞回／purge＝彻底抹掉（不可恢复）。
+  // ⚠️ 与 bookkeeping_correct 的分工：记**错**了走 correct（冲正留痕）；
+  // 这笔**不该存在**才走 delete。
+  it('要求用户先批准（三档都是写）', () => {
+    const tool = desktopClientTools.lookup('bookkeeping_delete');
+    expect(tool).toBeDefined();
+    expect(tool!.requiresApproval).toBe(true);
+  });
+
+  it('action=delete ⇒ 软撤（进回收站）', async () => {
+    client.deleteBookkeepingEntry.mockResolvedValue(undefined);
+    const tool = desktopClientTools.lookup('bookkeeping_delete')!;
+    const result = (await tool.execute(
+      { entry_id: ENTRY.id, action: 'delete' },
+      {},
+    )) as { report: string; action: string; entry_id: string };
+
+    expect(client.deleteBookkeepingEntry).toHaveBeenCalledTimes(1);
+    expect(client.deleteBookkeepingEntry).toHaveBeenCalledWith(ENTRY.id);
+    expect(client.purgeBookkeepingEntry).not.toHaveBeenCalled();
+    expect(result.action).toBe('delete');
+    expect(result.entry_id).toBe(ENTRY.id);
+    expect(result.report).toContain('trash');
+  });
+
+  it('action=restore ⇒ 捞回', async () => {
+    client.restoreBookkeepingEntry.mockResolvedValue(undefined);
+    const tool = desktopClientTools.lookup('bookkeeping_delete')!;
+    const result = (await tool.execute(
+      { entry_id: ENTRY.id, action: 'restore' },
+      {},
+    )) as { report: string; action: string };
+
+    expect(client.restoreBookkeepingEntry).toHaveBeenCalledWith(ENTRY.id);
+    expect(result.report).toContain('restored');
+  });
+
+  it('action=purge ⇒ 彻底抹掉（模型必须先确认过）', async () => {
+    client.purgeBookkeepingEntry.mockResolvedValue(undefined);
+    const tool = desktopClientTools.lookup('bookkeeping_delete')!;
+    const result = (await tool.execute(
+      { entry_id: ENTRY.id, action: 'purge' },
+      {},
+    )) as { report: string; action: string };
+
+    expect(client.purgeBookkeepingEntry).toHaveBeenCalledWith(ENTRY.id);
+    expect(client.deleteBookkeepingEntry).not.toHaveBeenCalled();
+    expect(result.report).toContain('permanently');
+  });
+
+  it('action 不在词表 ⇒ 一次写都不发', async () => {
+    const tool = desktopClientTools.lookup('bookkeeping_delete')!;
+    await expect(
+      tool.execute({ entry_id: ENTRY.id, action: 'remove' }, {}),
+    ).rejects.toThrow(/action/);
+    expect(client.deleteBookkeepingEntry).not.toHaveBeenCalled();
+    expect(client.restoreBookkeepingEntry).not.toHaveBeenCalled();
+    expect(client.purgeBookkeepingEntry).not.toHaveBeenCalled();
+  });
+
+  it('缺 entry_id ⇒ 明确失败（不许猜要删哪一条）', async () => {
+    const tool = desktopClientTools.lookup('bookkeeping_delete')!;
+    await expect(
+      tool.execute({ action: 'delete' }, {}),
+    ).rejects.toThrow(/entry_id/);
+    expect(client.deleteBookkeepingEntry).not.toHaveBeenCalled();
+  });
+});
+
+describe('bookkeeping_list 的回收站面', () => {
+  it('deleted=true ⇒ 列回收站（恢复/彻底删除前先看得见）', async () => {
+    client.listBookkeepingEntries.mockResolvedValue({
+      month: '2026-12',
+      months: ['2026-12'],
+      entries: [],
+      summary: [],
+    });
+    const tool = desktopClientTools.lookup('bookkeeping_list')!;
+    await tool.execute({ deleted: true }, {});
+    expect(client.listBookkeepingEntries).toHaveBeenCalledWith({ deleted: true });
   });
 });

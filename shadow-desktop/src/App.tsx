@@ -22,8 +22,9 @@ import { MCPPage } from './pages/MCPPage';
 import { SkillsPage } from './pages/SkillsPage';
 import { MemoryPage } from './pages/MemoryPage';
 import { OntologyPage } from './pages/OntologyPage';
-// 账目页 —— 本体派生的记账视图（发订单截图 → 确认入账 → 这里看）。
-import { BookkeepingPage } from './pages/BookkeepingPage';
+// 本体浏览器 —— 本体结构 ＋ 数据 ＋ SQL 的通用查看面（账目页退场后，
+// 浏览本体里的任何东西都走这一条路）。
+import { OntologyBrowserPage } from './pages/OntologyBrowserPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { AgentsPage } from './pages/AgentsPage';
 import { IdentityPage } from './pages/IdentityPage';
@@ -164,7 +165,7 @@ function App() {
           <Route path="prompt-settings" element={<PromptSettingsPage />} />
           <Route path="memory" element={<MemoryPage />} />
           <Route path="ontology" element={<OntologyPage />} />
-          <Route path="bookkeeping" element={<BookkeepingPage />} />
+          <Route path="ontology-browser" element={<OntologyBrowserPage />} />
           <Route path="logs" element={<LogsPage />} />
           <Route path="document/:taskId" element={<DocumentPage />} />
           <Route path="previews" element={<PreviewsPage />} />
