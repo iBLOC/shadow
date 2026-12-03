@@ -2478,6 +2478,31 @@ class TelencephalonClient {
     }
   }
 
+  /// 删除一枚**已下载**的本地模型（neuron `DELETE /v1/models/{engine}/{id}`
+  /// —— registry 面 `remove_dir_all` **真删盘上目录**；服务端在当前
+  /// 大脑产物里已存在，桌面端同一端点已在用）。
+  ///
+  /// ⚠️ `id` 是**去掉 engine 前缀**的那截（与 [neuronPull] 同一口径）——
+  /// 桌面端同款剥前缀；带前缀的服务端会 **400**。
+  Future<void> neuronDeleteModel({
+    required String engine,
+    required String id,
+  }) async {
+    final r = await _http.delete(
+      await _u(
+        '/v1/models/${Uri.encodeComponent(engine)}/${Uri.encodeComponent(id)}',
+      ),
+      headers: _headers(),
+    );
+    if (r.statusCode != 200 && r.statusCode != 204) {
+      throw TelencephalonException(
+        'DELETE /v1/models/$engine/$id → ${r.statusCode}: ${r.body}',
+        status: r.statusCode,
+        body: r.body,
+      );
+    }
+  }
+
   /// **注册一枚能力模型**（端脑的注册面
   /// `POST /api/telencephalon/neuron/admin/model`）—— **写门** ⇒ ⇒ 带
   /// admin 钥匙（`_headers` 已经带上了）。

@@ -14,7 +14,7 @@ import '../screens/skills_screen.dart';
 import '../screens/providers_screen.dart';
 import '../screens/conversation_screen.dart';
 import '../screens/ontology_screen.dart';
-import '../screens/bookkeeping_screen.dart';
+import '../screens/ontology_browser_screen.dart';
 import '../screens/agents_screen.dart';
 import '../screens/manage/management_hub_screen.dart';
 import '../screens/prompt_settings_screen.dart';
@@ -74,8 +74,9 @@ class AppRoutes {
 
   /// 「新建本体」—— 模板包（骨架 ＋ 表映射 ＋ 口径）⇒ ⇒ 形状与桌面端同构。
   static const String ontology = '/ontology';
-  /// 账目 —— 本体派生的记账视图（与「记忆」tab 里的那一格同一份实现）。
-  static const String bookkeeping = '/bookkeeping';
+  /// **本体浏览器**（2026-12-03）—— 本体结构 ＋ 数据 ＋ SQL 的**通用**查看面
+  /// （账目那一格退场后，浏览本体里的任何东西都走这一条路）。
+  static const String ontologyBrowser = '/ontology-browser';
   static const String settings = '/settings';
   static const String settingsPrompt = '/settings/prompt';
   static const String voice = '/voice';
@@ -335,12 +336,13 @@ final GoRouter appRouter = GoRouter(
       pageBuilder: (context, state) =>
           _fadePage(state, _wrapInShell(state, const OntologyScreen())),
     ),
-    // 账目（记账）—— 深链入口；日常从「记忆」tab 的「账目」格进。
+    // **本体浏览器** —— 与桌面端 `/ontology-browser` 同一条路；「记忆」中心
+    // 「本体」子面是同一份 panel（两处永远说同一件事）。
     GoRoute(
-      path: AppRoutes.bookkeeping,
-      name: 'bookkeeping',
+      path: AppRoutes.ontologyBrowser,
+      name: 'ontologyBrowser',
       pageBuilder: (context, state) =>
-          _fadePage(state, _wrapInShell(state, const BookkeepingScreen())),
+          _fadePage(state, _wrapInShell(state, const OntologyBrowserScreen())),
     ),
     GoRoute(
       path: AppRoutes.settings,

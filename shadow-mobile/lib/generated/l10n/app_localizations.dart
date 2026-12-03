@@ -739,6 +739,12 @@ abstract class AppLocalizations {
   /// **'The conversation could not be created (the brain side failed): {reason}'**
   String chatSessionCreateFailed(String reason);
 
+  /// No description provided for @chatNoModelGoDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download a model'**
+  String get chatNoModelGoDownload;
+
   /// No description provided for @videoTapToPlay.
   ///
   /// In en, this message translates to:
@@ -2202,6 +2208,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Please enter an API key'**
   String get providersApiKeyRequired;
+
+  /// No description provided for @providersAlreadyExists.
+  ///
+  /// In en, this message translates to:
+  /// **'This API key has already been added (no need to add the same provider twice).'**
+  String get providersAlreadyExists;
 
   /// No description provided for @providersNameRequired.
   ///
@@ -5047,6 +5059,36 @@ abstract class AppLocalizations {
   /// **'Downloading…'**
   String get providersDownloading;
 
+  /// No description provided for @providersDeleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get providersDeleteAction;
+
+  /// No description provided for @providersDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this model?'**
+  String get providersDeleteTitle;
+
+  /// No description provided for @providersDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This will delete the downloaded weights of {model}. You can download it again later.'**
+  String providersDeleteBody(String model);
+
+  /// No description provided for @providersDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get providersDeleteConfirm;
+
+  /// No description provided for @providersDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete failed'**
+  String get providersDeleteFailed;
+
   /// No description provided for @providersDownloadFailed.
   ///
   /// In en, this message translates to:
@@ -5993,185 +6035,119 @@ abstract class AppLocalizations {
   /// **'Local models'**
   String get hubModelsLocal;
 
-  /// No description provided for @surfaceBookkeeping.
+  /// No description provided for @surfaceOntologyBrowser.
   ///
   /// In en, this message translates to:
-  /// **'Bookkeeping'**
-  String get surfaceBookkeeping;
+  /// **'Ontology browser'**
+  String get surfaceOntologyBrowser;
 
-  /// No description provided for @bookkeepingTitle.
+  /// No description provided for @ontologyBrowserTitle.
   ///
   /// In en, this message translates to:
-  /// **'Bookkeeping'**
-  String get bookkeepingTitle;
+  /// **'Ontology browser'**
+  String get ontologyBrowserTitle;
 
-  /// No description provided for @bookkeepingSubtitle.
+  /// No description provided for @ontologyBrowserTabStructure.
   ///
   /// In en, this message translates to:
-  /// **'Send an order screenshot, confirm it, and it lands in the ontology; review expenses and income by month here.'**
-  String get bookkeepingSubtitle;
+  /// **'Structure'**
+  String get ontologyBrowserTabStructure;
 
-  /// No description provided for @bookkeepingMonth.
+  /// No description provided for @ontologyBrowserTabData.
   ///
   /// In en, this message translates to:
-  /// **'Month'**
-  String get bookkeepingMonth;
+  /// **'Data'**
+  String get ontologyBrowserTabData;
 
-  /// No description provided for @bookkeepingRetry.
+  /// No description provided for @ontologyBrowserTabQuery.
   ///
   /// In en, this message translates to:
-  /// **'Refresh'**
-  String get bookkeepingRetry;
+  /// **'Query'**
+  String get ontologyBrowserTabQuery;
 
-  /// No description provided for @bookkeepingLoading.
+  /// No description provided for @ontologyBrowserSubjectHint.
   ///
   /// In en, this message translates to:
-  /// **'Reading entries…'**
-  String get bookkeepingLoading;
+  /// **'Subject (blank = all)'**
+  String get ontologyBrowserSubjectHint;
 
-  /// No description provided for @bookkeepingLoadError.
+  /// No description provided for @ontologyBrowserPrefixHint.
   ///
   /// In en, this message translates to:
-  /// **'Could not read the ledger'**
-  String get bookkeepingLoadError;
+  /// **'Predicate prefix'**
+  String get ontologyBrowserPrefixHint;
 
-  /// No description provided for @bookkeepingExpense.
+  /// No description provided for @ontologyBrowserApply.
   ///
   /// In en, this message translates to:
-  /// **'Expense'**
-  String get bookkeepingExpense;
+  /// **'Apply'**
+  String get ontologyBrowserApply;
 
-  /// No description provided for @bookkeepingIncome.
+  /// No description provided for @ontologyBrowserLoadMore.
   ///
   /// In en, this message translates to:
-  /// **'Income'**
-  String get bookkeepingIncome;
+  /// **'Load more'**
+  String get ontologyBrowserLoadMore;
 
-  /// No description provided for @bookkeepingBalance.
+  /// No description provided for @ontologyBrowserTruncated.
   ///
   /// In en, this message translates to:
-  /// **'Balance'**
-  String get bookkeepingBalance;
+  /// **'More rows exist beyond this page limit'**
+  String get ontologyBrowserTruncated;
 
-  /// No description provided for @bookkeepingCount.
+  /// No description provided for @ontologyBrowserEmpty.
   ///
   /// In en, this message translates to:
-  /// **'entries'**
-  String get bookkeepingCount;
+  /// **'No matching triples'**
+  String get ontologyBrowserEmpty;
 
-  /// No description provided for @bookkeepingSummaryEmpty.
+  /// No description provided for @ontologyBrowserEntityTitle.
   ///
   /// In en, this message translates to:
-  /// **'No totals for this month yet.'**
-  String get bookkeepingSummaryEmpty;
+  /// **'Entity profile'**
+  String get ontologyBrowserEntityTitle;
 
-  /// No description provided for @bookkeepingEmpty.
+  /// No description provided for @ontologyBrowserEntityClasses.
   ///
   /// In en, this message translates to:
-  /// **'No entries this month'**
-  String get bookkeepingEmpty;
+  /// **'Classes'**
+  String get ontologyBrowserEntityClasses;
 
-  /// No description provided for @bookkeepingEmptyHint.
+  /// No description provided for @ontologyBrowserEntityAttributes.
   ///
   /// In en, this message translates to:
-  /// **'Send an order screenshot in chat, or say \"lunch was 35\".'**
-  String get bookkeepingEmptyHint;
+  /// **'Attributes'**
+  String get ontologyBrowserEntityAttributes;
 
-  /// No description provided for @bookkeepingGoChat.
+  /// No description provided for @ontologyBrowserEntityRelations.
   ///
   /// In en, this message translates to:
-  /// **'Open chat'**
-  String get bookkeepingGoChat;
+  /// **'Relations'**
+  String get ontologyBrowserEntityRelations;
 
-  /// No description provided for @bookkeepingBin.
+  /// No description provided for @ontologyBrowserSqlHint.
   ///
   /// In en, this message translates to:
-  /// **'Bin'**
-  String get bookkeepingBin;
+  /// **'Columns: subject, predicate, object_value, source_kind, created_at, ...'**
+  String get ontologyBrowserSqlHint;
 
-  /// No description provided for @bookkeepingRestore.
+  /// No description provided for @ontologyBrowserSqlRun.
   ///
   /// In en, this message translates to:
-  /// **'Restore'**
-  String get bookkeepingRestore;
+  /// **'Run'**
+  String get ontologyBrowserSqlRun;
 
-  /// No description provided for @bookkeepingPurge.
+  /// No description provided for @ontologyBrowserSqlRows.
   ///
   /// In en, this message translates to:
-  /// **'Delete forever'**
-  String get bookkeepingPurge;
-
-  /// No description provided for @bookkeepingDelete.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete'**
-  String get bookkeepingDelete;
-
-  /// No description provided for @bookkeepingCorrect.
-  ///
-  /// In en, this message translates to:
-  /// **'Correct'**
-  String get bookkeepingCorrect;
-
-  /// No description provided for @bookkeepingDeleteConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete this entry? This cannot be undone.'**
-  String get bookkeepingDeleteConfirm;
-
-  /// No description provided for @bookkeepingDeleteYes.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete it'**
-  String get bookkeepingDeleteYes;
-
-  /// No description provided for @bookkeepingCancel.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get bookkeepingCancel;
-
-  /// No description provided for @bookkeepingSave.
-  ///
-  /// In en, this message translates to:
-  /// **'Save'**
-  String get bookkeepingSave;
-
-  /// No description provided for @bookkeepingActionFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'That step did not go through'**
-  String get bookkeepingActionFailed;
+  /// **'{count} rows'**
+  String ontologyBrowserSqlRows(int count);
 
   /// No description provided for @bookkeepingReverses.
   ///
   /// In en, this message translates to:
   /// **'Reversal'**
   String get bookkeepingReverses;
-
-  /// No description provided for @bookkeepingCorrectHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Correct = reverse the original (it stays) + record a new entry; both remain in the ledger.'**
-  String get bookkeepingCorrectHint;
-
-  /// No description provided for @bookkeepingMerchant.
-  ///
-  /// In en, this message translates to:
-  /// **'Merchant'**
-  String get bookkeepingMerchant;
-
-  /// No description provided for @bookkeepingCategoryLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Category'**
-  String get bookkeepingCategoryLabel;
-
-  /// No description provided for @bookkeepingNote.
-  ///
-  /// In en, this message translates to:
-  /// **'Note'**
-  String get bookkeepingNote;
 
   /// No description provided for @bookkeepingDirectionExpense.
   ///
@@ -6298,12 +6274,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Entry id'**
   String get bookkeepingCardEntryId;
-
-  /// No description provided for @memoryTabLedger.
-  ///
-  /// In en, this message translates to:
-  /// **'Entries'**
-  String get memoryTabLedger;
 
   /// No description provided for @memoryRetentionTitle.
   ///

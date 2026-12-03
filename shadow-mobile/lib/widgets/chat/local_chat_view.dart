@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../generated/l10n/app_localizations.dart';
 import '../../chat_turn_control.dart';
 import '../../providers/chat_provider.dart';
+import '../../router/app_router.dart';
 import '../../utils/conversation_title.dart';
 import '../../utils/chat_quote.dart';
 import '../../providers/conversation_mode_provider.dart';
@@ -33,6 +35,11 @@ import '../models/lobe_labels.dart';
 ///   「没有机器码」与「不认识那一族」是**两件事**。
 /// ⚠️ 端脑那枚**数字码** ⇒ ⇒ 「没配」「没有」「不成立」「重了」「坏了」
 ///   在这一格**分得开**（2026-12-03）。
+/// ⚠️ **「没有模型可跑」那一族**（`failureMeansNoModel` ⇒ 认字面，不是码）
+///   ⇒ ⇒ 原文下面**多一行「去下载模型」**——
+///   此前那一格只有一句 404 原话 ⇒ 用户不知道「去哪儿把模型弄来」
+///   ⇒ ⇒ **失败长得像死胡同**（2026-12-03 用户逐字：没有模型时不是
+///   跳转模型设置页面）。
 class ChatErrorText extends StatelessWidget {
   final ChatState chatState;
   final AppLocalizations l10n;
@@ -53,16 +60,43 @@ class ChatErrorText extends StatelessWidget {
       original,
     );
     final style = TextStyle(color: AppColors.error, fontSize: 12);
-    if (lines.length == 1) {
+    // ⚠️ **原话里认不出「没有模型」就一个字不加**（零破坏面）。
+    final noModel = failureMeansNoModel(original) ||
+        failureMeansNoModel(chatState.errorMessageArg ?? '');
+    if (lines.length == 1 && !noModel) {
       return Text(lines.first, style: style);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        // ⚠️ 单行（没有族）＋引导行 ⇒ 只画原文一遍（first 与 last 同串）。
         Text(lines.first, style: style),
-        const SizedBox(height: 2),
-        Text(lines.last, style: style),
+        if (lines.length > 1) ...[
+          const SizedBox(height: 2),
+          Text(lines.last, style: style),
+        ],
+        if (noModel) ...[
+          const SizedBox(height: 4),
+          // ⚠️ **跳模型设置页** —— 与 A2UI 那一格的「去设置」
+          // （`a2ui_inline_block.dart` 的 `openModelSettings`）同一条路：
+          // `context.push(AppRoutes.models)` ⇒ ⇒ 「去哪儿修」只有一个答案。
+          TextButton.icon(
+            onPressed: () => context.push(AppRoutes.models),
+            icon: const Icon(Icons.download, size: 16),
+            label: Text(
+              l10n.chatNoModelGoDownload,
+              style: const TextStyle(fontSize: 12),
+            ),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+              foregroundColor: AppColors.error,
+            ),
+          ),
+        ],
       ],
     );
   }

@@ -55,12 +55,57 @@ void main() {
       expect(options, isEmpty);
     });
 
-    test('没选模型 / 缺地址 ⇒ 不给（失败长得像成功要避免）', () {
-      expect(usableBrainOptions([provider(selectedModel: null)]), isEmpty);
+    test('⚠️ 没选模型 ⇒ 回退第一条能对话的（2026-12-03 mimo 那一刀）', () {
+      final options = usableBrainOptions([provider(selectedModel: null)]);
+      expect(options, hasLength(1));
+      expect(options.first.model, 'deepseek-chat',
+          reason: '路由下发链发显式 model id，不依赖 selected_model');
+      expect(options.first.chatCategory, ModelChatCategory.text);
+    });
+
+    test('⚠️ 没选模型且目录里没有能对话的 ⇒ 不给（没有可发的 model id）', () {
+      final options = usableBrainOptions([
+        provider(
+          selectedModel: null,
+          models: const [
+            RegisteredModel(id: 'tts-1', name: 'TTS', capability: 'tts'),
+          ],
+        ),
+      ]);
+      expect(options, isEmpty,
+          reason: '目录里一条能对话的都没有 ⇒ 没有可发的 model id，失败不许长得像成功');
+    });
+
+    test('⚠️ 选中的是 tts、但还有能对话的 ⇒ 回退那条', () {
+      final mixed = provider(
+        id: 'ds-mixed',
+        selectedModel: 'tts-1',
+        models: const [
+          RegisteredModel(id: 'tts-1', name: 'TTS', capability: 'tts'),
+          RegisteredModel(id: 'deepseek-chat', name: 'Chat', capability: 'llm'),
+        ],
+      );
+      final options = usableBrainOptions([mixed]);
+      expect(options, hasLength(1));
+      expect(options.first.model, 'deepseek-chat');
+      expect(options.first.chatCategory, ModelChatCategory.text);
+    });
+
+    test('选中那条的标注未知（目录没回模型列表）⇒ 仍给，按文本处理', () {
+      final options = usableBrainOptions([
+        provider(selectedModel: 'my-model', models: const []),
+      ]);
+      expect(options, hasLength(1),
+          reason: '用户明确选过这条 ⇒ 不藏');
+      expect(options.first.model, 'my-model');
+      expect(options.first.chatCategory, ModelChatCategory.text);
+    });
+
+    test('缺地址 ⇒ 不给（失败长得像成功要避免）', () {
       expect(usableBrainOptions([provider(baseUrl: '')]), isEmpty);
     });
 
-    test('⚠️ asr/tts 不能当对话上游 ⇒ 不给（同时收紧注册面）', () {
+    test('⚠️ 选中 tts 且目录里只有 tts ⇒ 不给', () {
       final tts = provider(
         id: 'ds-tts',
         selectedModel: 'tts-1',
@@ -75,6 +120,79 @@ void main() {
       );
     });
 
+    // ── 2026-12-03 真机 5030 那一刀（slm 词义错位）──────────────────
+
+    test('⚠️ slm 形态（吃音频）不是文本对话候选 —— 真机那格的中毒形状', () {
+      // 与真机那份小米供应商同形：selected_model = mimo-v2.5-asr，
+      // 出厂判据给的形态是 slm（synapse 词表：slm ＝ 吃音频）。
+      // 以前 slm 被当成「纯文本」放行 ⇒ ASR 模型混进对话候选
+      // ⇒ 拿语音模型发 chat（上游 400：ASR request requires input_audio）。
+      final asr = provider(
+        id: 'xiaomi',
+        selectedModel: 'mimo-v2.5-asr',
+        models: const [
+          RegisteredModel(
+            id: 'mimo-v2.5-asr',
+            name: 'MiMo ASR',
+            capability: 'asr',
+            inputModalities: ['audio'],
+            modelClass: 'slm',
+          ),
+        ],
+      );
+      expect(
+        usableBrainOptions([asr]),
+        isEmpty,
+        reason: '对话链不会构造 input_audio 那一格 ⇒ 吃音频的上游不可喂 ⇒ 不给',
+      );
+    });
+
+    test('⚠️ 形态 slm 压过能力档 llm —— 形态优先那一格不许放行音频模型', () {
+      // 钉住优先级本身：即便能力档（误）标成 llm，形态说了算
+      // （形态是事实陈述「吃什么」，能力档是标签）。
+      final asr = provider(
+        id: 'mislabelled',
+        selectedModel: 'voice-in',
+        models: const [
+          RegisteredModel(
+            id: 'voice-in',
+            name: 'Voice In',
+            capability: 'llm',
+            inputModalities: ['audio'],
+            modelClass: 'slm',
+          ),
+        ],
+      );
+      expect(usableBrainOptions([asr]), isEmpty);
+    });
+
+    test('⚠️ 选中 slm（asr）但还有能对话的 ⇒ 回退那条（真机自愈那一格）', () {
+      // 真机那份供应商的完整形状：asr 排字母序第一被自动选中 ⇒
+      // 修复后生效模型回退到目录里能对话的那条（mimo-v2.6-flash）。
+      final mixed = provider(
+        id: 'xiaomi-full',
+        selectedModel: 'mimo-v2.5-asr',
+        models: const [
+          RegisteredModel(
+            id: 'mimo-v2.5-asr',
+            name: 'MiMo ASR',
+            capability: 'asr',
+            inputModalities: ['audio'],
+            modelClass: 'slm',
+          ),
+          RegisteredModel(
+            id: 'mimo-v2.6-flash',
+            name: 'MiMo Flash',
+            capability: 'llm',
+          ),
+        ],
+      );
+      final options = usableBrainOptions([mixed]);
+      expect(options, hasLength(1));
+      expect(options.first.model, 'mimo-v2.6-flash',
+          reason: '选中的那条不是对话上游 ⇒ 回退第一条能对话的');
+    });
+
     test('capability=vision 归视觉组；目录没给标注时按文本处理', () {
       final vision = provider(
         id: 'gpt4o',
@@ -86,6 +204,54 @@ void main() {
       final options = usableBrainOptions([vision, provider()]);
       expect(options[0].chatCategory, ModelChatCategory.vision);
       expect(options[1].chatCategory, ModelChatCategory.text);
+    });
+  });
+
+  group('firstChatModelOf（自动选中与候选回退共用的一把尺）', () {
+    // ⚠️ 为什么有这个函数：加供应商的「自动选中」以前自己写了
+    // 「取清单第一条」，而小米官方目录按字母序排 ⇒ 第一条恰好是
+    // mimo-v2.5-asr ⇒ 加完 selected_model 就成了语音模型 ⇒ 全局默认
+    // 指向它 ⇒ 每轮对话都拿 ASR 模型发 chat（2026-12-03 真机 5030）。
+    test('⚠️ 目录按字母序 asr 在前 ⇒ 跳过它取能对话的（真机那一单的形状）', () {
+      final picked = firstChatModelOf(const [
+        RegisteredModel(
+          id: 'mimo-v2.5-asr',
+          name: 'MiMo ASR',
+          capability: 'asr',
+          inputModalities: ['audio'],
+          modelClass: 'slm',
+        ),
+        RegisteredModel(
+          id: 'mimo-v2.5-tts',
+          name: 'MiMo TTS',
+          capability: 'tts',
+        ),
+        RegisteredModel(
+          id: 'mimo-v2.6-flash',
+          name: 'MiMo Flash',
+          capability: 'llm',
+        ),
+      ]);
+      expect(picked?.id, 'mimo-v2.6-flash');
+    });
+
+    test('全部不能对话 ⇒ null（不许拿必坏的选择当默认）', () {
+      final picked = firstChatModelOf(const [
+        RegisteredModel(id: 'asr-1', name: 'ASR', capability: 'asr'),
+        RegisteredModel(id: 'tts-1', name: 'TTS', capability: 'tts'),
+      ]);
+      expect(picked, isNull);
+    });
+
+    test('空清单 ⇒ null', () {
+      expect(firstChatModelOf(const []), isNull);
+    });
+
+    test('能对话的直接取第一条', () {
+      final picked = firstChatModelOf(const [
+        RegisteredModel(id: 'chat-1', name: 'Chat', capability: 'llm'),
+      ]);
+      expect(picked?.id, 'chat-1');
     });
   });
 

@@ -65,6 +65,10 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
   /// 受理中的条目（防双击重复发起）。
   final Set<String> _starting = {};
 
+  /// 删除中的条目（防双击重复发起；2026-12-03「本地模型只有下载没有
+  /// 删除」那一刀）。
+  final Set<String> _deleting = {};
+
   Timer? _poll;
 
   TelencephalonClient get _client => ref.read(telencephalonClientProvider);
@@ -224,6 +228,51 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
           SnackBar(content: Text('语音识别引擎注册失败：$e')),
         );
       }
+    }
+  }
+
+  /// 删除一枚已下载模型：确认 → DELETE（真删盘上目录）→ 刷目录。
+  ///
+  /// ⚠️ **失败要说真话**：服务端那行错误弹出来，不许画成「删掉了」。
+  /// ⚠️ 注册表残留是已知边界：盘删了，已注册的引擎条目还在（使用时
+  /// 报「找不到权重」——与「没下载就用」同一格）；本刀不撤注册，
+  /// 重新下载同一模型即可覆盖。
+  Future<void> _delete(NeuronCatalogEntry entry) async {
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.providersDeleteTitle),
+        content: Text(l10n.providersDeleteBody(entry.modelId)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(ctx).colorScheme.error,
+            ),
+            child: Text(l10n.providersDeleteConfirm),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    setState(() => _deleting.add(entry.id));
+    try {
+      await _client.neuronDeleteModel(engine: entry.engine, id: entry.modelId);
+      await _loadCatalog();
+    } catch (e) {
+      _log.warning('删除模型失败 (${entry.id}): $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${l10n.providersDeleteFailed}：$e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _deleting.remove(entry.id));
     }
   }
 
@@ -471,6 +520,9 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
                   job: _jobFor(e),
                   starting: _starting.contains(e.id),
                   onDownload: () => _download(e),
+                  deleting: _deleting.contains(e.id),
+                  onDelete: () => _delete(e),
+                  deleteLabel: l10n.providersDeleteAction,
                   onCancel: () {
                     final job = _jobFor(e);
                     if (job != null) _cancel(job.jobId);
@@ -514,6 +566,11 @@ class _EntryTile extends StatelessWidget {
   final bool starting;
   final VoidCallback onDownload;
   final VoidCallback onCancel;
+
+  /// 删除（已下载条目才有；2026-12-03「只有下载没有删除」那一刀）。
+  final VoidCallback onDelete;
+  final bool deleting;
+  final String deleteLabel;
   final String Function(int?) fmtBytes;
   final String Function(int received, int? total) progressLabel;
   final String doneLabel;
@@ -529,6 +586,9 @@ class _EntryTile extends StatelessWidget {
     required this.starting,
     required this.onDownload,
     required this.onCancel,
+    required this.onDelete,
+    required this.deleting,
+    required this.deleteLabel,
     required this.fmtBytes,
     required this.progressLabel,
     required this.doneLabel,
@@ -684,7 +744,35 @@ class _EntryTile extends StatelessWidget {
     // ⚠️ **「已下载」只给盘上真有的** —— 真机读数：`available=true` 而
     // 那个目录是空的（size_bytes=0／file_count=0）⇒ ⇒ 绿勾会说假话。
     if (entry.isOnDisk) {
-      return const Icon(Icons.check_circle, size: 18, color: AppColors.success);
+      // ⚠️ 绿勾 ＋ 删除（2026-12-03「本地模型只有下载没有删除」那一刀）——
+      // 删除在 state 的 `_delete` 里走确认对话框（真删盘上目录 ⇒
+      // 不可逆一格必须问一次）。
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.check_circle, size: 18, color: AppColors.success),
+          const SizedBox(width: 4),
+          deleting
+              ? const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : InkWell(
+                  onTap: onDelete,
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Text(
+                      deleteLabel,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: theme.colorScheme.error,
+                      ),
+                    ),
+                  ),
+                ),
+        ],
+      );
     }
     final canPull = entry.defaultRepo != null && entry.defaultRepo!.isNotEmpty;
     return starting

@@ -779,6 +779,15 @@ ClientToolRegistry buildMobileClientTools({
   // （那会绕过「更正留痕」这条裁定）。
   Future<Map<String, dynamic>> Function(String id, Map<String, dynamic> body)?
   reverseBookkeepingEntry,
+  // ⚠️ **回收站那一半**（2026-12-03）—— **可空**：不接 ⇒ 工具**响亮失败**
+  // （「没接线」绝不长得像「已删除」）。
+  //
+  // 注入的是**纯运输**：`TelencephalonClient` 的 delete（软撤进回收站）／
+  // restore（捞回）／purge（彻底抹掉，**不可恢复**）。UI 那条路（账目页）
+  // 退场之后，这三格由聊天工具承接（`bookkeeping_delete`）。
+  Future<void> Function(String id)? deleteBookkeepingEntry,
+  Future<void> Function(String id)? restoreBookkeepingEntry,
+  Future<void> Function(String id)? purgeBookkeepingEntry,
   // ⚠️ **影的名字**（2026-11-30）—— **可空**：不接 ⇒ 工具**响亮失败**。
   //
   // 用户说「你叫小影」时模型调这个工具 ⇒ ⇒ 名字落 AppConfigService
@@ -2013,6 +2022,11 @@ ClientToolRegistry buildMobileClientTools({
             'enum': ['expense', 'income'],
             'description': 'Filter by direction. Omit for both.',
           },
+          'deleted': <String, dynamic>{
+            'type': 'boolean',
+            'description':
+                'true lists the TRASH (soft-deleted entries waiting for restore or purge). Omit for the normal ledger.',
+          },
         },
       },
       execute: (args) async {
@@ -2024,11 +2038,86 @@ ClientToolRegistry buildMobileClientTools({
         if (month != null) query['month'] = month;
         final direction = _bookkeepingText(args['direction'])?.toLowerCase();
         if (direction != null) query['direction'] = direction;
+        // ⚠️ `deleted=true` 那一面是**回收站**（只列软撤的账目）——
+        // 恢复/彻底删除之前先看这一面，不然模型对不上 id。
+        if (args['deleted'] == true) query['deleted'] = true;
         final ledger = await listBookkeepingEntries(query);
         return <String, dynamic>{
           'report': _bookkeepingLedgerReport(ledger),
           'ledger': ledger,
         };
+      },
+    ),
+    // ⚠️ **回收站三操作**（2026-12-03）—— 账目页退场之后的**写面**承接：
+    // delete＝软撤（进回收站、可捞回）／restore＝捞回／purge＝逐条 retract
+    // （**不可恢复** —— 模型必须先向用户确认过才能发起这一档）。
+    // ⚠️ 与 `bookkeeping_correct` 的分工：金额/日期记**错**了走 correct
+    // （冲正留痕）；这笔**根本不该存在**才走 delete。
+    ClientTool(
+      name: 'bookkeeping_delete',
+      description:
+          "Move one bookkeeping entry to the trash (action=\"delete\", recoverable), bring a trashed entry back (action=\"restore\"), or ERASE it permanently (action=\"purge\", irreversible - confirm with the user before purging). Use this only when an entry should not exist at all (recorded twice, or the user says delete it). If the amount/date/merchant was WRONG, use bookkeeping_correct instead - correcting keeps the audit trail. You need the entry id - take it from the [bookkeeping:<uuid>] part of the earlier receipt; if you do not have it, list the entries first (pass deleted=true to see the trash). Never guess an id.",
+      requiresApproval: true,
+      parameters: <String, dynamic>{
+        'type': 'object',
+        'properties': <String, dynamic>{
+          'entry_id': <String, dynamic>{
+            'type': 'string',
+            'description':
+                'The id of the entry, e.g. "bookkeeping:8f14e45f-..." (from the earlier receipt). Required: never guess it.',
+          },
+          'action': <String, dynamic>{
+            'type': 'string',
+            'enum': ['delete', 'restore', 'purge'],
+            'description':
+                '"delete" moves the entry to the trash (recoverable). "restore" brings a trashed entry back. "purge" erases it permanently - IRREVERSIBLE, only after the user confirmed.',
+          },
+        },
+        'required': ['entry_id', 'action'],
+      },
+      execute: (args) async {
+        if (deleteBookkeepingEntry == null ||
+            restoreBookkeepingEntry == null ||
+            purgeBookkeepingEntry == null) {
+          // ⚠️ **没接线 ⇒ 响亮失败** —— 不许让「没接线」长得像「已删除」。
+          throw StateError('bookkeeping_delete is not wired on this client');
+        }
+        final entryId = _bookkeepingText(args['entry_id']);
+        if (entryId == null || entryId.isEmpty) {
+          throw const FormatException(
+            'bookkeeping_delete: entry_id is required — read the id from the '
+            'earlier receipt or list the entries first',
+          );
+        }
+        final action = (_bookkeepingText(args['action']) ?? '').toLowerCase();
+        switch (action) {
+          case 'delete':
+            await deleteBookkeepingEntry(entryId);
+            return <String, dynamic>{
+              'report': 'moved to trash: $entryId (restorable)',
+              'action': action,
+              'entry_id': entryId,
+            };
+          case 'restore':
+            await restoreBookkeepingEntry(entryId);
+            return <String, dynamic>{
+              'report': 'restored: $entryId',
+              'action': action,
+              'entry_id': entryId,
+            };
+          case 'purge':
+            await purgeBookkeepingEntry(entryId);
+            return <String, dynamic>{
+              'report': 'erased permanently: $entryId (cannot be undone)',
+              'action': action,
+              'entry_id': entryId,
+            };
+          default:
+            throw ArgumentError(
+              'bookkeeping_delete: action must be "delete", "restore" or '
+              '"purge" (got ${jsonEncode(args['action'])})',
+            );
+        }
       },
     ),
     // ── 影的名字 ────────────────────────────────────────────────

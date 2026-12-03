@@ -195,17 +195,27 @@ class OntologyClient {
   }
 
   /// 本体的三元组（**现状**：被更高优先级的事实取代的那一条**不返回**）。
+  ///
+  /// `predicatePrefix` ＋ `offset`（2026-12-03）—— 本体浏览器那一面的两格：
+  /// 同一族谓词（`bookkeeping_` 这类）不用逐个精确点名；分页不用把全部
+  /// 拉回客户端自己切。⚠️ **「还有没有下一页」由调用方判**：请求
+  /// `limit + 1` 条、回来超过 `limit` 条 ⇒ 有下一页（展示时截掉多的那条）。
   Future<List<OntologyTriple>> listTriples({
     String? tenantId,
     String? subject,
     String? predicate,
+    String? predicatePrefix,
+    int offset = 0,
     int limit = 200,
   }) async {
     final tenant = _tenant(tenantId);
     final query = <String, String>{
       'limit': '$limit',
+      if (offset > 0) 'offset': '$offset',
       if (subject != null && subject.isNotEmpty) 'subject': subject,
       if (predicate != null && predicate.isNotEmpty) 'predicate': predicate,
+      if (predicatePrefix != null && predicatePrefix.isNotEmpty)
+        'predicate_prefix': predicatePrefix,
     };
     final suffix = Uri(queryParameters: query).query;
     return _request<List<OntologyTriple>>(
@@ -215,6 +225,24 @@ class OntologyClient {
       parser: (raw) => (raw as List)
           .map((e) => OntologyTriple.fromJson(e as Map<String, dynamic>))
           .toList(),
+    );
+  }
+
+  /// **SQL 查询面**（`POST /hippocampus/api/ontology/{tenant}/query`）——
+  /// 对**本租户**的三元组表跑任意 SQL（隔离是结构性的：只有这一张表）。
+  ///
+  /// 表的列（与海马体 `triples_to_batch` 逐字一致）：`subject` ／
+  /// `predicate` ／ `object_kind` ／ `object_value` ／ `object_datatype` ／
+  /// `source_kind` ／ `source_ref` ／ `confidence` ／ `tenant_id` ／
+  /// `created_at`。
+  Future<OntologyQueryResult> query(String sql, {String? tenantId}) async {
+    final tenant = _tenant(tenantId);
+    return _request<OntologyQueryResult>(
+      'POST',
+      '/hippocampus/api/ontology/${Uri.encodeComponent(tenant)}/query',
+      body: <String, dynamic>{'sql': sql},
+      parser: (raw) =>
+          OntologyQueryResult.fromJson(raw as Map<String, dynamic>),
     );
   }
 
@@ -978,6 +1006,45 @@ class OntologyEntityView {
           .toList(),
       attributes: parse('attributes'),
       relations: parse('relations'),
+    );
+  }
+}
+
+/// SQL 查询面的回包 —— 列名 ＋ 行（每行是**数组**，按列序对齐）＋ 行数。
+///
+/// ⚠️ 行是数组不是对象 ⇒ ⇒ 渲染时必须按 `columns` 的下标取格，
+/// 不能假设列序。
+class OntologyQueryResult {
+  final List<String> columns;
+  final List<List<String>> rows;
+  final int rowCount;
+
+  const OntologyQueryResult({
+    this.columns = const [],
+    this.rows = const [],
+    this.rowCount = 0,
+  });
+
+  factory OntologyQueryResult.fromJson(Map<String, dynamic> json) {
+    String? cell(Object? raw) {
+      if (raw == null) return null;
+      return raw.toString();
+    }
+
+    return OntologyQueryResult(
+      columns: ((json['columns'] as List?) ?? const [])
+          .map((e) => e.toString())
+          .toList(),
+      rows: ((json['rows'] as List?) ?? const [])
+          .whereType<List>()
+          .map(
+            (row) => row
+                .map<String?>(cell)
+                .map((c) => c ?? '')
+                .toList(),
+          )
+          .toList(),
+      rowCount: (json['rowCount'] as num?)?.toInt() ?? 0,
     );
   }
 }

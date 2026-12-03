@@ -6,10 +6,9 @@ import '../providers/telencephalon_provider.dart';
 import '../providers/shadow_name_provider.dart';
 import '../services/telencephalon/telencephalon_client.dart';
 import '../theme/app_colors.dart';
-import '../widgets/brain/bookkeeping_panel.dart';
 import '../widgets/brain/memory_manage_panel.dart';
 import '../widgets/brain/memory_rows_panel.dart';
-import '../widgets/brain/ontology_facts_panel.dart';
+import '../widgets/brain/ontology_browser_panel.dart';
 import '../widgets/brain/ontology_graph_view.dart';
 import '../widgets/glass_card.dart';
 import 'library_screen.dart';
@@ -19,7 +18,12 @@ import 'library_screen.dart';
 ///
 /// ⚠️ **三块不是三张路由，是一页三格** —— 切 tab 不换页（页面栈不涨）
 /// ⇒ ⇒ 旧 deep link（/library）仍然进得来（落到第一块）。
-enum MemoryCenterTab { manage, library, graph, experience, ledger }
+///
+/// ⚠️ **账目那一格已摘**（2026-12-03）：账目以本体为唯一真相源 ⇒ ⇒
+/// 看归**本体浏览器**（「本体」子面），操作归**聊天工具**
+/// （`bookkeeping_delete`／`bookkeeping_correct`）⇒ ⇒ 不再为单一场景
+/// 养一块专用的浏览格（通形：新场景只加谓词，不加页面）。
+enum MemoryCenterTab { manage, library, graph, experience }
 
 /// **记忆中心**（2026-11-22）—— 「记忆」tab 的落地页。
 ///
@@ -149,13 +153,14 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                // ⚠️ **五格也排一行、不横向滚**（2026-11-30 修回归）——
-                // 2026-11-29 先试过「横向 SingleChildScrollView」⇒ ⇒ 两个
-                // 真坑：① chips 里的 Expanded 在**无界宽度**下渲染期报
+                // ⚠️ **四格也排一行、不横向滚**（2026-11-30 修回归；账目格
+                // 2026-12-03 摘除后为四格）—— 2026-11-29 先试过「横向
+                // SingleChildScrollView」⇒ ⇒ 两个真坑：① chips 里的
+                // Expanded 在**无界宽度**下渲染期报
                 // 「RenderFlex children have non-zero flex…」；② 这一行
                 // 成了树里**第一个 Scrollable** ⇒ ⇒ 判据的
                 // scrollUntilVisible 默认就滚它（横轴）⇒ ⇒ 纵列永远滚不到。
-                // ⇒ ⇒ 回到**固定宽度行 ＋ Expanded 均分**：五格任何屏宽都
+                // ⇒ ⇒ 回到**固定宽度行 ＋ Expanded 均分**：任何屏宽都
                 // 看得见（窄屏文字省略，点得到），判据也不用知道布局细节。
                 child: Row(
                   children: [
@@ -191,16 +196,6 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
                         MemoryCenterTab.graph,
                         l10n.memoryTabOntology,
                         Icons.hub_outlined,
-                      ),
-                      const SizedBox(width: 8),
-                      // ⚠️ **账目**（2026-11-29）—— 记账数据以**本体**为唯一
-                      // 真相源 ⇒ ⇒ 与「本体」同一族 ⇒ ⇒ 住在「记忆」这一面；
-                      // 深链 `/bookkeeping` 是同一份 `BookkeepingPanel`。
-                      _tabChip(
-                        l10n,
-                        MemoryCenterTab.ledger,
-                        l10n.memoryTabLedger,
-                        Icons.receipt_long,
                       ),
                     ],
                   ),
@@ -274,9 +269,6 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
         return _graphTab(l10n);
       case MemoryCenterTab.experience:
         return _experienceTab(l10n);
-      case MemoryCenterTab.ledger:
-        // 账目以本体为唯一真相源 ⇒ ⇒ 这一格是**派生读面**（不建第二份存储）。
-        return const BookkeepingPanel();
     }
   }
 
@@ -324,12 +316,13 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
     );
   }
 
-  /// **本体**那一面（我的模型 ＋ 本体模型）。
+  /// **本体**那一面 ＝ **本体浏览器**（2026-12-03 吸收）—— 结构 ／ 数据 ／
+  /// SQL 三面收进一个通用查看器 ⇒ ⇒ 此前那个只读摘要（我的模型 ＋ schema）
+  /// 被它的超集替代（「我的模型」＝ 数据面里那枚 subject 预设 chip）。
+  /// ⚠️ 浏览器自己管滚动（每面各自的 ListView）⇒ ⇒ 外面**不许**再套
+  /// SingleChildScrollView（无界高度会把 Expanded 撞断）。
   Widget _factsBody() {
-    return const SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 16),
-      child: OntologyFactsPanel(),
-    );
+    return const OntologyBrowserPanel();
   }
 
   Widget _graphBody(AppLocalizations l10n) {

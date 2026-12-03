@@ -244,24 +244,20 @@ void main() {
       expect(find.byIcon(Icons.voice_chat), findsOneWidget);
     });
 
-    // ⚠️ 内置供应商（neuron）**只读** ⇒ ⇒ 启停/编辑/删除**都写不进去**
-    // ⇒ ⇒ 界面不能给这些按钮（给一个必然 400 的按钮 = 把「大脑拒了」
-    // 包装成「界面坏了」）。
+    // ⚠️⚠️ **云供应商页不摆 neuron 卡**（2026-12-03 用户逐字：「在云供应商
+    // 管理中移除neuron卡片」）—— 内置条目（neuron）是**本地引擎**的读视图，
+    // 不是云供应商 ⇒ **整张卡不许出现**（徽章／芯片／「下载本地模型」入口
+    // 都在模型管理页那一侧）。
     //
-    // ⚠️ 断言用「**恰好一个**」而不是「至少一个」⇒ ⇒ 这样才能同时钉住
-    // 「普通条目还在」（正控）与「内置条目的不在」。
-    testWidgets('⚠️ 内置条目没有启停/编辑/删除；模型**只列已下载**（已下载的可选）', (
+    // ⚠️ **正控承重**：同包里的云条目（OpenAI）必须**照常出现** ⇒ ⇒
+    // 否则「过滤」与「整页坏了」长得一样。
+    testWidgets('⚠️ 内置条目（neuron）不出现；云条目照常', (
       WidgetTester tester,
     ) async {
-      final puts = <String>[];
       final notifier = ProvidersNotifier(
         clientReturning((req) {
           if (req.url.path.endsWith('/presets')) {
             return http.Response(jsonEncode(<Object>[]), 200);
-          }
-          if (req.method == 'PUT') {
-            puts.add('${req.method} ${req.url.path} ${req.body}');
-            return http.Response(jsonEncode({'id': 'builtin-neuron'}), 200);
           }
           return http.Response(
             jsonEncode([
@@ -278,12 +274,6 @@ void main() {
                     'name': 'qwen3-0.6b',
                     'capabilities': ['llm'],
                     'available': true,
-                  },
-                  {
-                    'id': 'not-downloaded-yet',
-                    'name': 'not-downloaded-yet',
-                    'capabilities': ['llm'],
-                    'available': false,
                   },
                 ],
               },
@@ -309,38 +299,96 @@ void main() {
       await pumpWidgetForTest(tester, app(notifier));
       await tester.pumpAndSettle();
 
-      expect(find.text('Built-in'), findsOneWidget, reason: '内置条目要有徽章');
-      // ⚠️ 只有**普通条目**有启停开关 ⇒ ⇒ 恰好一个。
+      // ⚠️ neuron 卡**整张不在**（2026-12-03 裁定）：名字／徽章／本地模型
+      // 芯片／「下载本地模型」入口都不许出现。
+      expect(find.text('本地 neuron（内置）'), findsNothing);
+      expect(find.text('Built-in'), findsNothing);
+      expect(find.text('llm · qwen3-0.6b'), findsNothing);
+      expect(find.text('Download local models'), findsNothing);
+      // ⚠️ **正控**：云条目照常（卡、地址、开关都在）。
+      expect(find.text('OpenAI'), findsOneWidget);
+      expect(find.text('https://api.openai.com/v1'), findsOneWidget);
       expect(find.byType(Switch), findsOneWidget);
-      expect(find.text('Edit'), findsOneWidget, reason: '编辑按钮只剩普通条目那份');
-      expect(find.text('Delete'), findsOneWidget, reason: '删除按钮只剩普通条目那份');
-      // ⚠️ 内置条目的模型要**带能力**列出来（目录横跨七种能力）。
-      expect(find.text('llm · qwen3-0.6b'), findsOneWidget);
-      // ⚠️ **只列已下载**（2026-11-11）：没下载的不再出现 —— 选了也跑不起
-      // ⇒ ⇒ 下载入口改到「下载本地模型」弹窗（neuron 目录 /v1/models）。
-      expect(
-        find.byType(ChoiceChip),
-        findsNWidgets(2),
-        reason: '只列已下载：内置 1 条（qwen3-0.6b）＋ 云端 1 条（gpt-4o）',
+    });
+
+    // ⚠️ **老脑也不许漏**：不带 `builtin` 字段、只带 `provider_type:
+    // "neuron"` 的那一份（`telencephalon_client.dart` 的 `isBuiltin`
+    // 同一条口径）⇒ 同样不在。
+    testWidgets('⚠️ provider_type=neuron（老脑形状）也不出现', (
+      WidgetTester tester,
+    ) async {
+      final notifier = ProvidersNotifier(
+        clientReturning((req) {
+          if (req.url.path.endsWith('/presets')) {
+            return http.Response(jsonEncode(<Object>[]), 200);
+          }
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'neuron-legacy',
+                'name': 'neuron',
+                'base_url': 'http://127.0.0.1:60080/v1',
+                'api_standard': 'openai',
+                'enabled': true,
+                'provider_type': 'neuron',
+                'models': <Object>[],
+              },
+              {
+                'id': 'prov-1',
+                'name': 'OpenAI',
+                'base_url': 'https://api.openai.com/v1',
+                'api_standard': 'openai',
+                'enabled': true,
+                'preset_id': 'openai',
+                'models': [
+                  {'id': 'gpt-4o', 'name': 'GPT-4o'},
+                ],
+              },
+            ]),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
       );
-      expect(
-        find.text('llm · not-downloaded-yet · Not downloaded'),
-        findsNothing,
-        reason: '没下载的模型不再列出（下载走弹窗）',
-      );
-      // ⚠️ **已下载的可以选**（用户拍板：内置条目也能记 selected_model）。
-      final okChip = tester.widget<ChoiceChip>(
-        find.widgetWithText(ChoiceChip, 'llm · qwen3-0.6b'),
-      );
-      expect(okChip.onSelected, isNotNull, reason: '已下载的本地模型必须可选');
-      // ⚠️ 内置条目现在带「下载本地模型」入口（弹窗数据源是 neuron 目录）。
-      expect(find.text('Download local models'), findsOneWidget);
-      // ⚠️ 选一个 ⇒ ⇒ 真的让大脑记住（PUT /models/providers/{id}）。
-      await tester.tap(find.widgetWithText(ChoiceChip, 'llm · qwen3-0.6b'));
+      await pumpWidgetForTest(tester, app(notifier));
       await tester.pumpAndSettle();
-      expect(puts.length, 1, reason: '选中本地模型必须写回大脑');
-      expect(puts.first, contains('/models/providers/builtin-neuron'));
-      expect(puts.first, contains('qwen3-0.6b'));
+
+      expect(find.text('neuron'), findsNothing);
+      expect(find.text('OpenAI'), findsOneWidget);
+    });
+
+    // ⚠️ **只剩 neuron ⇒ 空态**（过滤在落 state 之前 ⇒ 「空了就画空态」
+    // 对过滤后的清单成立）。
+    testWidgets('⚠️ 清单里只剩内置条目 ⇒ 画空态（不是白屏、不是卡）', (
+      WidgetTester tester,
+    ) async {
+      final notifier = ProvidersNotifier(
+        clientReturning((req) {
+          if (req.url.path.endsWith('/presets')) {
+            return http.Response(jsonEncode(<Object>[]), 200);
+          }
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'builtin-neuron',
+                'name': '本地 neuron（内置）',
+                'base_url': 'http://127.0.0.1:60080/v1',
+                'api_standard': 'openai',
+                'enabled': true,
+                'builtin': true,
+                'models': <Object>[],
+              },
+            ]),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      await pumpWidgetForTest(tester, app(notifier));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No providers configured'), findsOneWidget);
+      expect(find.text('本地 neuron（内置）'), findsNothing);
     });
   });
 
@@ -625,5 +673,64 @@ void main() {
         findsOneWidget,
         reason: '兜底也是来源的一种 ⇒ 也要说',
       );
+    });
+
+    // ── 2026-12-03 真机 5030 那一刀（语音模型混进对话路由）──────────
+
+    testWidgets('⚠️ 云供应商目录里的语音档模型不许选（灰掉）', (
+      WidgetTester tester,
+    ) async {
+      // 与真机那份小米供应商同形：目录按字母序排，asr 在前。
+      // 这一格写出的 selected_model 只喂对话路由 ⇒ ⇒ 选语音模型就是
+      // 写一个必坏的选择 ⇒ ⇒ 灰掉不许选（能力词就在标签里）。
+      final notifier = ProvidersNotifier(
+        clientReturning((req) {
+          if (req.url.path.endsWith('/presets')) {
+            return http.Response(jsonEncode(<Object>[]), 200);
+          }
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'prov-xiaomi',
+                'name': 'Xiaomi MiMo',
+                'base_url': 'https://api.xiaomi.com/v1',
+                'api_standard': 'openai',
+                'enabled': true,
+                'selected_model': 'mimo-v2.6-flash',
+                'models': [
+                  {
+                    'id': 'mimo-v2.5-asr',
+                    'name': 'MiMo ASR',
+                    'capability': 'asr',
+                    'input_modalities': ['audio'],
+                    'model_class': 'slm',
+                  },
+                  {
+                    'id': 'mimo-v2.6-flash',
+                    'name': 'MiMo Flash',
+                    'capability': 'llm',
+                  },
+                ],
+              },
+            ]),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      await pumpWidgetForTest(tester, app(notifier));
+      await tester.pumpAndSettle();
+
+      ChoiceChip chipOf(String fragment) => tester.widget<ChoiceChip>(
+            find.ancestor(
+              of: find.textContaining(fragment),
+              matching: find.byType(ChoiceChip),
+            ),
+          );
+
+      expect(chipOf('mimo-v2.5-asr').onSelected, isNull,
+          reason: '语音档不许选 —— 给一个必然失败的选择就是骗');
+      expect(chipOf('mimo-v2.6-flash').onSelected, isNotNull,
+          reason: '正控：对话档照常可选（不许把整张卡搞成不能选）');
     });
   });}

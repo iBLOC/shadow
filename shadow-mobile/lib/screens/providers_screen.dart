@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/telencephalon_provider.dart';
+// ⚠️ **候选目录那两个 provider** —— 「全局默认模型」的下拉读的就是它们
+// ⇒ ⇒ 供应商写操作之后**必须把它们作废**（否则下拉一直给「加之前」那份
+// ⇒ ⇒ 目录 ⇒ ⇒ 新加的供应商在下拉里永远不出现 ⇒ ⇒ 「重启 app 才可以选」）。
+import '../providers/brain_model_source_provider.dart';
 import '../services/telencephalon/telencephalon_client.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/models/neuron_download_sheet.dart';
@@ -70,17 +74,40 @@ class ProvidersState {
 class ProvidersNotifier extends StateNotifier<ProvidersState> {
   final TelencephalonClient _client;
 
-  ProvidersNotifier(this._client) : super(const ProvidersState()) {
+  /// ⚠️ **供应商目录变了 ⇒ ⇒ 那些读目录的缓存必须作废**（2026-12-03
+  /// 「加完选不到」那一刀）。
+  ///
+  /// ⚠️ **为什么回调而不是直接拿 `Ref`** —— `Ref` 的类型随 Riverpod 版本
+  /// ⇒ ⇒ 变 ⇒ ⇒ 把它藏在一个回调后面 ⇒ ⇒ 两端判据只认「**有没有作废**」
+  /// ⇒ ⇒ 不认「是哪种写法」。
+  final void Function()? _onCatalogChanged;
+
+  ProvidersNotifier(this._client, [this._onCatalogChanged])
+      : super(const ProvidersState()) {
     loadProviders();
     loadPresets();
   }
 
+  /// **目录变了** ⇒ ⇒ 把读目录的那几份缓存作废。
+  void _catalogChanged() => _onCatalogChanged?.call();
+
   /// 读供应商清单（**大脑的那份**）。
+  ///
+  /// ⚠️⚠️ **云供应商页不摆 neuron 卡**（2026-12-03 用户逐字：「在云供应商
+  /// 管理中移除neuron卡片」）—— 内置条目（neuron）是**本地引擎**的读视图，
+  /// 不是云供应商 ⇒ 它的模型与「下载本地模型」入口住在**模型管理页**
+  /// （`model_management_screen.dart` 的「添加自持模型」）⇒ 这里过滤掉。
+  /// ⚠️ 过滤**在落 state 之前** ⇒ 「空了就画空态」对**过滤后**的清单成立
+  /// （先判空再过滤 ⇒ 只剩 neuron 时既不画卡也不画空态 ⇒ 那一格死了）。
+  /// ⚠️ 与 `telencephalon_client.dart` 的 `isBuiltin` 同一条口径：
+  /// 老脑不带 `builtin` 字段 ⇒ `providerType == 'neuron'` 同判。
   Future<void> loadProviders() async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       final providers = await _client.listProviders();
-      state = state.copyWith(providers: providers, isLoading: false);
+      final cloudProviders =
+          providers.where((p) => !p.builtin && p.providerType != 'neuron').toList();
+      state = state.copyWith(providers: cloudProviders, isLoading: false);
     } catch (e) {
       // ⚠️ **读不到 ≠ 没有** —— 原因必须留着给界面说真话。
       state = state.copyWith(isLoading: false, error: e.toString());
@@ -146,10 +173,20 @@ class ProvidersNotifier extends StateNotifier<ProvidersState> {
         debugPrint('⚠️ 供应商 ${created.id} 已建好，但拉模型列表失败：$e');
       }
       await loadProviders();
+      // ⚠️⚠️ **目录变了 ⇒ ⇒ 读目录的那两个 provider 必须作废**（2026-12-03）
+      // ⇒ ⇒ 「全局默认模型」的下拉（`brainProviderOptionsProvider` ＋
+      // ⇒ ⇒ `capabilityOptionsProvider`）读的就是**供应商目录**⇒ ⇒ 不作废
+      // ⇒ ⇒ 它们一直给**加之前**那份目录 ⇒ ⇒ 新加的供应商在下拉里**永远
+      // ⇒ ⇒ 不出现** ⇒ ⇒ 「重启整个 app 才可以再选」。
+      _catalogChanged();
       return created;
     } catch (e) {
       state = state.copyWith(error: e.toString());
-      return null;
+      // ⚠️⚠️ **失败要往上传**（2026-12-03「连点添加」那一刀）—— 以前这里
+      // ⇒ ⇒ **吞掉**异常、只返回 `null` ⇒ ⇒ 调用方只看到「null」⇒ ⇒
+      // ⇒ ⇒ 分不出「没建成」与「建重了」⇒ ⇒ **失败长得像成功**。
+      // ⇒ ⇒ 现在**照原样抛**（状态里也记着 ⇒ ⇒ 页面照样说得出来）。
+      rethrow;
     }
   }
 
@@ -158,6 +195,8 @@ class ProvidersNotifier extends StateNotifier<ProvidersState> {
     try {
       await _client.deleteProvider(id);
       await loadProviders();
+      // ⚠️ **目录变了 ⇒ ⇒ 缓存作废**（下拉里那条候选已经不该在了）。
+      _catalogChanged();
     } catch (e) {
       state = state.copyWith(error: e.toString());
     }
@@ -194,6 +233,8 @@ class ProvidersNotifier extends StateNotifier<ProvidersState> {
         providerType: providerType,
       );
       await loadProviders();
+      // ⚠️ **目录变了 ⇒ ⇒ 缓存作废**（换了 key / 改了定义 ⇒ ⇒ 候选也跟着变）。
+      _catalogChanged();
     } catch (e) {
       state = state.copyWith(error: e.toString());
     }
@@ -241,6 +282,8 @@ class ProvidersNotifier extends StateNotifier<ProvidersState> {
     try {
       await _client.fetchProviderModels(id);
       await loadProviders();
+      // ⚠️ **模型清单变了 ⇒ ⇒ 候选目录也变了 ⇒ ⇒ 缓存作废**。
+      _catalogChanged();
     } catch (e) {
       state = state.copyWith(error: e.toString());
     }
@@ -250,7 +293,14 @@ class ProvidersNotifier extends StateNotifier<ProvidersState> {
 final providersNotifierProvider =
     StateNotifierProvider<ProvidersNotifier, ProvidersState>((ref) {
       final client = ref.watch(telencephalonClientProvider);
-      return ProvidersNotifier(client);
+      return ProvidersNotifier(client, () {
+        // ⚠️⚠️ **「全局默认模型」那两个下拉读的就是供应商目录** ⇒ ⇒ 目录变了
+        // ⇒ ⇒ 它们的缓存**必须作废** ⇒ ⇒ 否则用户加完供应商、回到设置页
+        // ⇒ ⇒ 看到的还是**加之前**那份目录 ⇒ ⇒ 「要重启整个 app 才选得到」
+        // ⇒ ⇒ **失败长得像成功**（配置明明加上了，界面却像没加）。
+        ref.invalidate(brainProviderOptionsProvider);
+        ref.invalidate(capabilityOptionsProvider);
+      });
     });
 
 class ProvidersScreen extends ConsumerWidget {
@@ -537,7 +587,23 @@ class _ProviderCard extends ConsumerWidget {
                       // ⚠️ 内置条目（neuron）的模型**可以选** —— 「选中哪个本地
                       // ⇒ ⇒ 模型」这件事由大脑那边**记住** ⇒ ⇒ 但**没下载的
                       // ⇒ ⇒ 不能选**（选了也跑不起来 ⇒ ⇒ 大脑那边会拒 400）。
-                      onSelected: m.available == false
+                      //
+                      // ⚠️⚠️ **云供应商的：不能当对话上游的 ⇒ 不许选**
+                      // （asr / tts / …）—— 这一格写出的 `selected_model`
+                      // 只喂**对话路由** ⇒ ⇒ 选语音模型就是写一个必坏的选择
+                      // （2026-12-03 真机 5030：全局默认指向的供应商
+                      // selected_model 是 `mimo-v2.5-asr` ⇒ ⇒ 每轮对话都拿
+                      // ASR 模型发 chat）。能力词就在标签里，为什么灰掉
+                      // 一眼能对上号。内置条目那一支**不动**（本刀不碰）。
+                      onSelected:
+                          m.available == false ||
+                              (!provider.builtin &&
+                                  chatCategoryOf(
+                                    m.capability,
+                                    m.inputModalities,
+                                    m.modelClass,
+                                  ) ==
+                                  null)
                           ? null
                           : (_) async {
                               // 换选模型 ⇒ 大脑自己记住（ProviderStore 是唯一
@@ -725,6 +791,20 @@ class _AddProviderSheetState extends ConsumerState<_AddProviderSheet> {
 
   /// 预览里选中的模型 —— 加完就写进 selected_model（与桌面端同一条链路）。
   String? _selectedModelId;
+
+  /// ⚠️⚠️ **「添加」按钮的 in-flight 闩**（2026-12-03「连点添加」那一刀）——
+  ///
+  /// ⚠️ **现象**：这个按钮**既没有防抖、也没有在提交时禁用** ⇒ ⇒ 连点两下
+  /// ⇒ ⇒ **发了两个 POST** ⇒ ⇒ 大脑那边落了两条**同一把钥匙**的供应商
+  /// ⇒ ⇒ 列表里两条一模一样 ⇒ ⇒ 删哪条都像丢了一条。
+  ///
+  /// ⚠️ **为什么闩必须是「普通字段」而不是 `setState` 里的布尔**：Flutter 的
+  /// ⇒ ⇒ `setState` **下一帧**才生效 ⇒ ⇒ 连点两下落在**同一帧**里 ⇒ ⇒
+  /// ⇒ 读到的是**旧值** ⇒ ⇒ 两个请求都会发出去 ⇒ ⇒ 所以闩要**同步**生效。
+  bool _submitInFlight = false;
+
+  /// 提交中（**给界面看**的那一份）—— 只用来禁用按钮 ＋ 转圈。
+  bool _submitting = false;
 
   bool get isEditing => widget.editProvider != null;
   bool get isCustom => _selectedPresetId == _kCustom;
@@ -938,6 +1018,18 @@ class _AddProviderSheetState extends ConsumerState<_AddProviderSheet> {
                       .map(
                         (m) => DropdownMenuItem(
                           value: m.id,
+                          // ⚠️ **不能当对话上游的 ⇒ 灰掉不许选**（asr / tts /
+                          // …）—— 这一格选出的 `selected_model` 只喂对话路由
+                          // ⇒ ⇒ 选语音模型就是给一个必然失败的选择
+                          // （2026-12-03 真机 5030）。能力词就在标签里，
+                          // 为什么灰掉一眼能对上号。
+                          enabled:
+                              chatCategoryOf(
+                                m.capability,
+                                m.inputModalities,
+                                m.modelClass,
+                              ) !=
+                              null,
                           child: Text(
                             [
                               if (m.capability != null) m.capability!,
@@ -957,9 +1049,18 @@ class _AddProviderSheetState extends ConsumerState<_AddProviderSheet> {
             ],
             const SizedBox(height: 24),
 
+            // ⚠️⚠️ **提交中不许再点**（2026-12-03「连点添加」那一刀）——
+            // ⇒ ⇒ `onPressed: null` ⇒ ⇒ 按钮**禁用**（灰掉、点不动）⇒ ⇒
+            // ⇒ ⇒ 「连点两下加两条」在**界面**这一层就被挡住。
             FilledButton(
-              onPressed: _submit,
-              child: Text(isEditing ? l10n.commonSave : l10n.commonAdd),
+              onPressed: _submitting ? null : _submit,
+              child: _submitting
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(isEditing ? l10n.commonSave : l10n.commonAdd),
             ),
             const SizedBox(height: 8),
             TextButton(
@@ -972,7 +1073,24 @@ class _AddProviderSheetState extends ConsumerState<_AddProviderSheet> {
     );
   }
 
+  /// 「添加 / 保存」的**唯一入口** —— ⚠️ **同一时刻只许有一个请求在飞**。
+  ///
+  /// ⚠️ **为什么要单独一层**：`_submitInner` 里有**好几处提前 return**（缺名字、
+  /// ⇒ ⇒ 缺 key）⇒ ⇒ 那些分支也得**把闩放开** ⇒ ⇒ 所以闩放在**外面**这一层
+  /// ⇒ ⇒ 无论从哪条路出去，闩都会被放开（`finally`）。
   Future<void> _submit() async {
+    if (_submitInFlight) return;
+    _submitInFlight = true;
+    setState(() => _submitting = true);
+    try {
+      await _submitInner();
+    } finally {
+      _submitInFlight = false;
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _submitInner() async {
     final l10n = AppLocalizations.of(context)!;
     final notifier = ref.read(providersNotifierProvider.notifier);
     final key = _apiKeyController.text.trim();
@@ -1011,14 +1129,14 @@ class _AddProviderSheetState extends ConsumerState<_AddProviderSheet> {
         _toast(l10n.providersNameRequired);
         return;
       }
-      final created = await notifier.addProvider(
+      final created = await _addProvider(() => notifier.addProvider(
         name: name,
         baseUrl: _baseUrlController.text.trim(),
         providerType: _apiStandard,
         apiKey: key.isEmpty ? null : key,
-      );
-      if (!mounted) return;
-      if (created != null && selectedModel != null && selectedModel.isNotEmpty) {
+      ));
+      if (!mounted || created == null) return;
+      if (selectedModel != null && selectedModel.isNotEmpty) {
         await notifier.selectModel(created.id, selectedModel);
         if (!mounted) return;
       }
@@ -1032,16 +1150,44 @@ class _AddProviderSheetState extends ConsumerState<_AddProviderSheet> {
       _toast(l10n.providersApiKeyRequired);
       return;
     }
-    final created = await notifier.addProvider(
+    final created = await _addProvider(() => notifier.addProvider(
       presetId: _selectedPresetId,
       apiKey: key.isEmpty ? null : key,
-    );
-    if (!mounted) return;
-    if (created != null && selectedModel != null && selectedModel.isNotEmpty) {
+    ));
+    if (!mounted || created == null) return;
+    if (selectedModel != null && selectedModel.isNotEmpty) {
       await notifier.selectModel(created.id, selectedModel);
       if (!mounted) return;
     }
     Navigator.pop(context);
+  }
+
+  /// 「加一个供应商」—— ⚠️ **失败不许关窗**（失败长得像成功）。
+  ///
+  /// ⚠️ **为什么要这么包一层**：大脑那边「建重了」会回 **409** ⇒ ⇒ 界面
+  /// ⇒ ⇒ 应当说清「这把钥匙已经加过了」⇒ ⇒ 而不是把窗口一关（用户以为加上了）
+  /// ⇒ ⇒ 也不是把一段 JSON 糊在脸上。
+  Future<RegisteredProvider?> _addProvider(
+    Future<RegisteredProvider?> Function() action,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      return await action();
+    } on TelencephalonException catch (e) {
+      if (!mounted) return null;
+      // ⚠️ **4090 = 「重了」那一族**（端脑的族映：already_exists ⇒ 4090）
+      // ⇒ ⇒ 走**词表**（界面的语言说了算）⇒ ⇒ 不把服务端那句中文原文糊上来。
+      if (e.status == 409 || e.code == 4090) {
+        _toast(l10n.providersAlreadyExists);
+      } else {
+        _toast(l10n.commonErrorDetail(e.message));
+      }
+      return null;
+    } catch (e) {
+      if (!mounted) return null;
+      _toast(l10n.commonErrorDetail(e.toString()));
+      return null;
+    }
   }
 
   /// 目录里按 id 找一条预设（找不到 ⇒ null）。
@@ -1072,8 +1218,16 @@ class _AddProviderSheetState extends ConsumerState<_AddProviderSheet> {
       if (!mounted) return;
       setState(() {
         _previewModels = models;
-        _selectedModelId = models.isNotEmpty && models.first.id.isNotEmpty
-            ? models.first.id
+        // ⚠️⚠️ **自动选中 ＝ 第一条能对话的**（[firstChatModelOf]，与大脑
+        // 候选面同一把尺子）。以前取「清单第一条」，而小米官方目录按字母序
+        // 排 ⇒ 第一条恰好是 `mimo-v2.5-asr` ⇒ ⇒ 加完供应商 `selected_model`
+        // 就成了语音模型 ⇒ ⇒ 全局默认指向它 ⇒ ⇒ 每一轮对话都拿 ASR 模型发
+        // chat（2026-12-03 真机读数：`ASR request requires a user message
+        // with input_audio content`）。目录里一条能对话的都没有 ⇒
+        // **谁都不选**（不许拿一个必坏的选择当默认）。
+        final firstChat = firstChatModelOf(models);
+        _selectedModelId = (firstChat?.id.isNotEmpty ?? false)
+            ? firstChat!.id
             : null;
       });
     } catch (e) {

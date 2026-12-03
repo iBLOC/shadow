@@ -70,3 +70,24 @@ String? failureKindLabel(AppLocalizations l10n, FailureKind? kind) {
       return l10n.failureKindUnknown;
   }
 }
+
+/// ⚠️⚠️ **「没有模型可跑」那一族不是码、是话** ——
+///
+/// neuron 的那一格回的是 **404 ＋
+/// `{"error":{"type":"no_engine_for_model","message":"no engine
+/// registered for model '…'"}}`**，而 `"code": null` ⇒ 端脑的**数字码**
+/// 取不到 ⇒ 走不了「码 ⇒ 族」那张表 ⇒ 这一条**只能认字面**。
+///
+/// 它经两条路落进聊天的错误文本（形状都认）：
+/// ① **RUN_ERROR 事件**裹着的服务端原话（`no engine registered for
+///    model`）—— AG-UI 200、回合中途失败的那条路（真机读数：只发图
+///    不打字那一轮就是这个形状）；
+/// ② **非 2xx 的状态行**裹着原始 JSON 体（`no_engine_for_model`）——
+///    `ag-ui 404: {…}` 那条路。
+///
+/// ⚠️ **为什么只认这两个字面**：它们是 neuron 的 `api_error.rs`
+/// 自报的（`NoEngineForModel` 的 Display ＋ `error_type()`）——
+/// 服务端改词会先红这一格的判据，不许客户端猜第三种形状。
+bool failureMeansNoModel(String rawError) =>
+    rawError.contains('no_engine_for_model') ||
+    rawError.contains('no engine registered for model');

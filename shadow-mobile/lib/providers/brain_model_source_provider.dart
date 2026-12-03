@@ -17,7 +17,25 @@ class BrainModelOption {
   /// 端脑按它解析 api key）。
   final String id;
 
+  /// **供应商名**（历史字段——叶区覆盖等旧面在用）。
+  ///
+  /// ⚠️ 2026-12-03 候选升到**模型级**之后，下拉里给人看的名字用
+  /// [displayName]（供应商名 · 模型名）；裸的 [name] 只剩旧面在用。
   final String name;
+
+  /// 这枚模型的显示名（大脑目录 `models[].name`）。
+  final String? modelName;
+
+  /// 下拉里给人看的那一行：`供应商名 · 模型名`。
+  ///
+  /// ⚠️ 同一枚模型 id 可以出现在两家供应商下（同 id 不同上游）⇒ ⇒
+  /// 只显示模型名分不清是哪一家的 ⇒ ⇒ 供应商名必须带上。
+  String get displayName {
+    final model = (modelName ?? '').trim();
+    final provider = name.trim();
+    if (model.isEmpty) return provider;
+    return provider.isEmpty ? model : '$provider · $model';
+  }
 
   /// 上游模型 id（供应商**选中**的那条 —— neuron 侧的注册名，也是叶区
   /// 请求时用的名字）。
@@ -46,6 +64,7 @@ class BrainModelOption {
   const BrainModelOption({
     required this.id,
     required this.name,
+    this.modelName,
     required this.model,
     required this.baseUrl,
     this.capability,
@@ -72,8 +91,17 @@ class BrainModelSource {
   /// 「本地 neuron 权重」。
   static const String local = 'local';
 
-  /// 云端供应商前缀，后面跟**供应商 id**：`cloud:deepseek`。
+  /// 云端供应商前缀，后面跟**供应商 id**：`cloud:deepseek`；
+  /// 带模型段时再接 [cloudModelSep] ＋ 上游模型 id：
+  /// `cloud:deepseek|deepseek-chat`（2026-12-03 模型级默认刀）。
   static const String cloudPrefix = 'cloud:';
+
+  /// **供应商段与模型段的分隔符**。
+  ///
+  /// ⚠️ 为什么是 `|` 不是 `/` —— 上游模型 id 经常自带 `/`
+  /// （HF / OpenRouter 形状 `Qwen/Qwen2.5-7B`）⇒ ⇒ 拿 `/` 分割会把
+  /// 模型 id 劈成两半。`|` 在供应商 id 与模型 id 里都不出现。
+  static const String cloudModelSep = '|';
 
   /// 持久化用的设置键 —— **老键**（只有一个全局来源）。
   ///
@@ -95,8 +123,18 @@ class BrainModelSource {
   static const BrainModelSource localSource = BrainModelSource(local);
 
   /// 某个云端供应商（[providerId] = 大脑目录里的供应商 id）。
+  ///
+  /// ⚠️ **不带模型段** ⇒ 解析时回退该供应商第一条能对话的模型
+  /// （旧格式语义；2026-12-03 之后新写入的选择都带模型段）。
   factory BrainModelSource.cloud(String providerId) =>
       BrainModelSource('$cloudPrefix$providerId');
+
+  /// 某个云端供应商下的**某一枚**模型（模型级默认，2026-12-03）。
+  ///
+  /// ⚠️ 用户挑的就是这一枚 ⇒ 解析与下发链都**精确匹配**它；
+  /// 目录里这枚没了 ⇒ 回落本地（不悄悄换一枚 —— 用户选的就是它）。
+  factory BrainModelSource.cloudModel(String providerId, String modelId) =>
+      BrainModelSource('$cloudPrefix$providerId$cloudModelSep$modelId');
 
   /// 从持久化的字符串还原。
   factory BrainModelSource.parse(String? raw) => BrainModelSource(raw);
@@ -109,11 +147,33 @@ class BrainModelSource {
 
   /// 显式选了某个云端供应商 —— 返回**大脑目录里的**供应商 id；
   /// 不是云端来源时返回 null。
+  ///
+  /// ⚠️ **模型段不算在内** —— `cloud:ds|m` 返回 `ds`（`|` 前段）。
   String? get cloudModelId {
     final value = raw;
     if (value == null || !value.startsWith(cloudPrefix)) return null;
-    final id = value.substring(cloudPrefix.length);
+    final id = _cloudPart(value);
     return id.isEmpty ? null : id;
+  }
+
+  /// 显式选中的**上游模型 id**（模型段；2026-12-03 模型级默认刀）。
+  ///
+  /// null = 旧格式（`cloud:<pid>`，只有供应商段）⇒ 解析时回退该供应商
+  /// 第一条能对话的模型 —— 老版本写下的选择不因为升级而变义。
+  String? get cloudModel {
+    final value = raw;
+    if (value == null || !value.startsWith(cloudPrefix)) return null;
+    final sep = value.indexOf(cloudModelSep);
+    if (sep < 0) return null;
+    final model = value.substring(sep + cloudModelSep.length);
+    return model.isEmpty ? null : model;
+  }
+
+  /// `cloud:` 前缀之后、[cloudModelSep] 之前的**供应商段**。
+  static String _cloudPart(String value) {
+    final rest = value.substring(cloudPrefix.length);
+    final sep = rest.indexOf(cloudModelSep);
+    return sep < 0 ? rest : rest.substring(0, sep);
   }
 
   /// 解析出「这次启动该用哪个云端供应商」。
@@ -134,10 +194,15 @@ class BrainModelSource {
   ) {
     final explicitId = source.cloudModelId;
     if (explicitId != null) {
+      final explicitModel = source.cloudModel;
       for (final o in options) {
-        if (o.id == explicitId) return o;
+        if (o.id != explicitId) continue;
+        // 带模型段（2026-12-03 后的新选择）⇒ **精确匹配那一枚**；
+        // 旧格式（只有供应商段）⇒ 该供应商第一条能对话的模型
+        // （= 旧「回退」语义，老版本写下的选择不因升级变义）。
+        if (explicitModel == null || o.model == explicitModel) return o;
       }
-      // 选的那个供应商被删了 / 没选模型 ⇒ 退回本地权重，
+      // 选的那个供应商被删了 / 选的那枚模型没了 ⇒ 退回本地权重，
       // 而不是悄悄换一个供应商（用户选的就是它）。
       return null;
     }
@@ -391,10 +456,19 @@ ModelChatCategory? chatCategoryOf(
   // 「能看图」的真源是**输入模态** ⇒ ⇒ 能力档（`llm`）**说不了**这件事
   // ⇒ ⇒ MiMo v2.6（官方逐字：Full-modal Understanding）此前**被当成纯文本
   // 模型**（用户原话）⇒ ⇒ 根因就在「只看能力档」这一格。
+  //
+  // ⚠️⚠️ **`slm` 不是「小语言模型」**（2026-12-03 真机 5030 那一刀）：
+  // synapse 的形态词表里 `slm` ＝ **吃音频**（`class_of_modalities`：
+  // 有 audio ⇒ slm；出厂判据逐字钉着 `catalog_class("mimo-v2.5-asr") ==
+  // "slm"`）。以前把它当成「纯文本」放行 ⇒ ⇒ ASR 模型混进对话候选
+  // ⇒ ⇒ 拿语音模型发 chat（小米真机读数：`ASR request requires a user
+  // message with input_audio content`）⇒ ⇒ 对话链**不会**构造
+  // `input_audio` 那一格 ⇒ ⇒ 吃音频的上游对我们**不可喂** ⇒ ⇒ **不给**。
   final shape = (modelClass ?? '').trim().toLowerCase();
   if (shape.isNotEmpty) {
     if (shape == 'vlm' || shape == 'vslm') return ModelChatCategory.vision;
-    if (shape == 'llm' || shape == 'slm') return ModelChatCategory.text;
+    if (shape == 'slm') return null;
+    if (shape == 'llm') return ModelChatCategory.text;
     // ⚠️ **不认识的形态词** ⇒ ⇒ 往下走（不许当成「能看」）。
   }
   // ⚠️ **模态**（旧端脑没给形态时用这一层）—— 吃图片**或**视频 ⇒ ⇒ 能看。
@@ -415,51 +489,100 @@ ModelChatCategory? chatCategoryOf(
   }
 }
 
-/// 大脑供应商目录里**能当对话上游**的那部分选项。
+/// 目录模型清单里**第一条能当对话上游**的那条（一条都没有 ⇒ null）。
+///
+/// ⚠️ **只有一份实现** —— 大脑候选面的「没选 ⇒ 回退」与**加供应商的
+/// 「自动选中」**共用这份判据。2026-12-03 真机 5030 的病根之一：加供应商
+/// 那一格自己写了「取清单第一条」，而小米官方目录按字母序排
+/// ⇒ 第一条恰好是 `mimo-v2.5-asr` ⇒ ⇒ 加完供应商 `selected_model` 就成了
+/// 语音模型 ⇒ ⇒ 全局默认指向它 ⇒ ⇒ 每一轮对话都拿 ASR 模型发 chat。
+/// 自动选中**必须**跟对话候选同一把尺子：跳过不能对话的，**一条能对话的
+/// 都没有 ⇒ 谁都不选**（失败不许长得像成功）。
+RegisteredModel? firstChatModelOf(List<RegisteredModel> models) {
+  for (final m in models) {
+    if (chatCategoryOf(m.capability, m.inputModalities, m.modelClass) == null) {
+      continue;
+    }
+    return m;
+  }
+  return null;
+}
+
+/// 大脑供应商目录里**能当对话上游**的那部分选项 —— **模型级候选**。
 ///
 /// 页面与路由下发链共用**同一个过滤点**（2026-11-06「大脑是唯一数据源」
 /// 刀）：直读大脑的 `/models/providers`，不经过 App 本地的任何镜像表。
 ///
+/// ⚠️⚠️ **候选的最小单位是「供应商下的某一枚模型」，不是供应商**
+/// （2026-12-03「默认对话模型要选具体模型」刀）：每家供应商 × 每一枚
+/// 能对话的模型各出一条候选（来源串 = `cloud:<pid>|<model>`）。旧实现
+/// 一家只出一条、生效模型靠 selected_model 隐式回退决定 ⇒ 用户永远挑
+/// 不了那家下面其他具体的模型（真机读数：xiaomi 下 mimo v2.6 选不到）。
+///
 /// 过滤规则：
 /// - 内置条目（neuron）**不进** —— 「本地权重」在大脑页是独立选项；
-/// - **没选模型 / 缺地址** ⇒ 跑不起来 ⇒ 不给（失败长得像成功要避免）；
-/// - 能力不是对话类（asr / tts / …）⇒ 不给。⚠️ 这同时收紧了**注册面**：
-///   这类条目不再注册进 neuron 的 **llm** 派发表（把 tts 端点当 chat
-///   端点打的坏引擎，本就不该注册）。
+/// - **缺地址 / 空供应商 id** ⇒ 跑不起来 / 没法指认 ⇒ 不给（失败长得像
+///   成功要避免）；
+/// - **不能当对话上游的模型**（asr / tts / embedding / …）不进候选
+///   （把 tts 端点当 chat 端点打的坏候选，本就不该出现）；
+/// - 目录里**一枚能对话的都没有**：`selected_model` 的标注未知（目录
+///   没回模型列表）⇒ 仍给一条 capability=null 按文本处理的候选（用户
+///   明确选过的这条不许消失）；标注**已知**且不是对话类 ⇒ 不给。
 ///
 /// ⚠️ **enabled 语义与旧链路一致**：启停状态不进过滤（已知边界，与镜像
 /// 时代相同 —— 禁用后的供应商在大脑页仍可见可选）。
+///
+/// ⚠️⚠️ **「第一条能对话的」只有一份实现**（[firstChatModelOf]）——
+/// 加供应商的自动选中与旧格式 `cloud:<pid>` 的解析回退共用同一份判据；
+/// 两处各写一遍 ⇒ ⇒ 必漂（2026-12-03 真机 5030：加供应商自动选中了目录
+/// 里字母序第一的 `mimo-v2.5-asr` ⇒ ⇒ 对话默认成了语音模型）。
 List<BrainModelOption> usableBrainOptions(List<RegisteredProvider> providers) {
   final options = <BrainModelOption>[];
   for (final p in providers) {
     if (p.builtin) continue;
-    final model = (p.selectedModel ?? '').trim();
     final endpoint = p.baseUrl.trim();
-    if (model.isEmpty || endpoint.isEmpty) continue;
-    // capability 取**选中那条**的标注（目录没回模型列表时 = null）。
-    // ⚠️ **模态与形态也取选中那条**（2026-11-23）—— 「能不能看图」判的是
-    // **那一枚模型**，不是那家供应商 ⇒ ⇒ 少取一份 ⇒ ⇒ 「能看图」判错人。
-    String? capability;
-    List<String> modalities = const [];
-    String? modelClass;
+    if (endpoint.isEmpty) continue;
+    final pid = p.id.trim();
+    if (pid.isEmpty) continue;
+    // 2026-12-03「默认对话模型要选具体模型」那一刀 ——
+    // 候选从**供应商级**升到**模型级**：目录里每一枚能对话的模型各出
+    // 一条候选。加供应商的自动选中与旧格式 `cloud:<pid>` 的解析回退
+    // 仍然走 [firstChatModelOf]（只有一份实现，见下）。
+    var hasChatModel = false;
     for (final m in p.models) {
-      if (m.id == model) {
-        capability = m.capability;
-        modalities = m.inputModalities;
-        modelClass = m.modelClass;
-        break;
+      if (m.id.trim().isEmpty) continue;
+      // ⚠️ **能不能当对话上游判的是那一枚模型**（模态 → 形态 → 能力档
+      // 三层，见 [chatCategoryOf]）—— asr / tts / … 不进候选。
+      if (chatCategoryOf(m.capability, m.inputModalities, m.modelClass) ==
+          null) {
+        continue;
       }
+      hasChatModel = true;
+      options.add(BrainModelOption(
+        id: pid,
+        name: p.name,
+        modelName: m.name,
+        model: m.id,
+        baseUrl: endpoint,
+        capability: m.capability,
+        inputModalities: m.inputModalities,
+        modelClass: m.modelClass,
+      ));
     }
-    if (chatCategoryOf(capability, modalities, modelClass) == null) continue;
-    options.add(BrainModelOption(
-      id: p.id,
-      name: p.name,
-      model: model,
-      baseUrl: endpoint,
-      capability: capability,
-      inputModalities: modalities,
-      modelClass: modelClass,
-    ));
+    if (hasChatModel) continue;
+    // 目录里一枚能对话的都没有：selected_model 的**标注未知**（目录没回
+    // 模型列表）⇒ 仍给一条 capability=null 按文本处理的候选；标注已知
+    // （目录里找得到这枚）⇒ 它明确不是对话类 ⇒ 不给（旧语义保留）。
+    final selected = (p.selectedModel ?? '').trim();
+    final selectedKnown = p.models.any((m) => m.id.trim() == selected);
+    if (selected.isNotEmpty && !selectedKnown) {
+      options.add(BrainModelOption(
+        id: pid,
+        name: p.name,
+        model: selected,
+        baseUrl: endpoint,
+      ));
+    }
   }
   return options;
 }
@@ -477,19 +600,30 @@ final brainProviderOptionsProvider =
   return usableBrainOptions(providers);
 });
 
-/// 某个来源对应的**上游模型 id**（`null` = 本地 / 供应商被删了）。
+/// 某个来源对应的**上游模型 id**（`null` = 本地 / 选的那枚没了）。
 ///
 /// **⚠️ 两套 id 别混**：来源的 `cloudModelId` 是**大脑目录里的供应商 id**
-/// （`cloud:deepseek`），[BrainModelOption.model] 才是**上游**的模型 id ——
-/// 后者才是 neuron 侧的注册名、也是叶区请求时用的名字。
+/// （`cloud:ds|m` 里的 `ds`），[BrainModelOption.model] 才是**上游**的
+/// 模型 id —— 后者才是 neuron 侧的注册名、也是叶区请求时用的名字。
+///
+/// ⚠️ 带模型段的新选择（2026-12-03 后）⇒ **精确匹配那一枚**；旧格式
+/// `cloud:<pid>`（没有模型段）⇒ 该供应商第一条能对话的模型 —— 与
+/// [BrainModelSource.resolve] 同一格（老选择不因升级变义）。
 String? upstreamModelIdOf(BrainModelSource source, List<BrainModelOption> options) {
-  final id = source.cloudModelId;
-  if (id == null) return null;
-  for (final o in options) {
-    if (o.id == id) return o.model;
+  final pid = source.cloudModelId;
+  if (pid == null) return null;
+  final explicit = source.cloudModel;
+  if (explicit != null) {
+    for (final o in options) {
+      if (o.id == pid && o.model == explicit) return o.model;
+    }
+    // 选的那枚模型没了 ⇒ 回落本地，而不是悄悄换一枚（用户选的就是它）。
+    return null;
   }
-  // 指向的供应商被删了 / 没选模型 ⇒ 回落本地，
-  // 而不是悄悄换一个供应商（用户选的就是它）。
+  for (final o in options) {
+    if (o.id == pid) return o.model;
+  }
+  // 指向的供应商没了 ⇒ 回落本地。
   return null;
 }
 
@@ -579,10 +713,18 @@ Map<String, dynamic> buildModelRoutingPayload({
   required BrainModelRouting routing,
   required List<BrainModelOption> options,
 }) {
-  final providers = [
-    for (final o in options)
-      {'id': o.id, 'base_url': o.baseUrl, 'model': o.model},
-  ];
+  // ⚠️ **按上游模型 id 去重**（2026-12-03 模型级默认刀）：候选面是
+  // 「供应商 × 模型」，同一枚模型 id 可以挂在两家供应商下；注册面
+  // （端脑 apply_model_routing 逐条 register_remote_llm）同 model id
+  // 注册两次 ⇒ 后一条顶掉前一条还白占槽位 ⇒ 注册面一枚一份就够。
+  // ⚠️ 候选面**不去重** —— 用户要能在两家之间挑（displayName 带供应商
+  // 前缀区分）；这里去的是**下发注册面**，取第一条出现的那家。
+  final providers = <Map<String, dynamic>>[];
+  final seenModels = <String>{};
+  for (final o in options) {
+    if (!seenModels.add(o.model)) continue;
+    providers.add({'id': o.id, 'base_url': o.baseUrl, 'model': o.model});
+  }
 
   // 全局默认：auto ⇒ 第一条可对话选项（老行为，不破坏兼容）。
   final defaultModel = effectiveModelIdOf(routing.defaultSource, options);

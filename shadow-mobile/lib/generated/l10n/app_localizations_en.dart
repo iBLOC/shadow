@@ -358,6 +358,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get chatNoModelGoDownload => 'Download a model';
+
+  @override
   String get videoTapToPlay => 'Tap to play video';
 
   @override
@@ -1153,6 +1156,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get providersApiKeyRequired => 'Please enter an API key';
+
+  @override
+  String get providersAlreadyExists =>
+      'This API key has already been added (no need to add the same provider twice).';
 
   @override
   String get providersNameRequired => 'Please enter a provider name';
@@ -2776,6 +2783,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providersDownloading => 'Downloading…';
 
   @override
+  String get providersDeleteAction => 'Delete';
+
+  @override
+  String get providersDeleteTitle => 'Delete this model?';
+
+  @override
+  String providersDeleteBody(String model) {
+    return 'This will delete the downloaded weights of $model. You can download it again later.';
+  }
+
+  @override
+  String get providersDeleteConfirm => 'Delete';
+
+  @override
+  String get providersDeleteFailed => 'Delete failed';
+
+  @override
   String get providersDownloadFailed => 'Download failed';
 
   @override
@@ -3323,98 +3347,65 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hubModelsLocal => 'Local models';
 
   @override
-  String get surfaceBookkeeping => 'Bookkeeping';
+  String get surfaceOntologyBrowser => 'Ontology browser';
 
   @override
-  String get bookkeepingTitle => 'Bookkeeping';
+  String get ontologyBrowserTitle => 'Ontology browser';
 
   @override
-  String get bookkeepingSubtitle =>
-      'Send an order screenshot, confirm it, and it lands in the ontology; review expenses and income by month here.';
+  String get ontologyBrowserTabStructure => 'Structure';
 
   @override
-  String get bookkeepingMonth => 'Month';
+  String get ontologyBrowserTabData => 'Data';
 
   @override
-  String get bookkeepingRetry => 'Refresh';
+  String get ontologyBrowserTabQuery => 'Query';
 
   @override
-  String get bookkeepingLoading => 'Reading entries…';
+  String get ontologyBrowserSubjectHint => 'Subject (blank = all)';
 
   @override
-  String get bookkeepingLoadError => 'Could not read the ledger';
+  String get ontologyBrowserPrefixHint => 'Predicate prefix';
 
   @override
-  String get bookkeepingExpense => 'Expense';
+  String get ontologyBrowserApply => 'Apply';
 
   @override
-  String get bookkeepingIncome => 'Income';
+  String get ontologyBrowserLoadMore => 'Load more';
 
   @override
-  String get bookkeepingBalance => 'Balance';
+  String get ontologyBrowserTruncated =>
+      'More rows exist beyond this page limit';
 
   @override
-  String get bookkeepingCount => 'entries';
+  String get ontologyBrowserEmpty => 'No matching triples';
 
   @override
-  String get bookkeepingSummaryEmpty => 'No totals for this month yet.';
+  String get ontologyBrowserEntityTitle => 'Entity profile';
 
   @override
-  String get bookkeepingEmpty => 'No entries this month';
+  String get ontologyBrowserEntityClasses => 'Classes';
 
   @override
-  String get bookkeepingEmptyHint =>
-      'Send an order screenshot in chat, or say \"lunch was 35\".';
+  String get ontologyBrowserEntityAttributes => 'Attributes';
 
   @override
-  String get bookkeepingGoChat => 'Open chat';
+  String get ontologyBrowserEntityRelations => 'Relations';
 
   @override
-  String get bookkeepingBin => 'Bin';
+  String get ontologyBrowserSqlHint =>
+      'Columns: subject, predicate, object_value, source_kind, created_at, ...';
 
   @override
-  String get bookkeepingRestore => 'Restore';
+  String get ontologyBrowserSqlRun => 'Run';
 
   @override
-  String get bookkeepingPurge => 'Delete forever';
-
-  @override
-  String get bookkeepingDelete => 'Delete';
-
-  @override
-  String get bookkeepingCorrect => 'Correct';
-
-  @override
-  String get bookkeepingDeleteConfirm =>
-      'Delete this entry? This cannot be undone.';
-
-  @override
-  String get bookkeepingDeleteYes => 'Delete it';
-
-  @override
-  String get bookkeepingCancel => 'Cancel';
-
-  @override
-  String get bookkeepingSave => 'Save';
-
-  @override
-  String get bookkeepingActionFailed => 'That step did not go through';
+  String ontologyBrowserSqlRows(int count) {
+    return '$count rows';
+  }
 
   @override
   String get bookkeepingReverses => 'Reversal';
-
-  @override
-  String get bookkeepingCorrectHint =>
-      'Correct = reverse the original (it stays) + record a new entry; both remain in the ledger.';
-
-  @override
-  String get bookkeepingMerchant => 'Merchant';
-
-  @override
-  String get bookkeepingCategoryLabel => 'Category';
-
-  @override
-  String get bookkeepingNote => 'Note';
 
   @override
   String get bookkeepingDirectionExpense => 'Expense';
@@ -3478,9 +3469,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bookkeepingCardEntryId => 'Entry id';
-
-  @override
-  String get memoryTabLedger => 'Entries';
 
   @override
   String get memoryRetentionTitle => 'Memory retention';

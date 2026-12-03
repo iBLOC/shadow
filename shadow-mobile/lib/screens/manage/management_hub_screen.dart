@@ -80,6 +80,11 @@ class ManagementHubScreen extends ConsumerWidget {
     await ref.read(hubNotifierProvider.notifier).loadAllCounts();
     ref.invalidate(brainProviderOptionsProvider);
     ref.invalidate(lobeModelSlotsProvider);
+    // ⚠️ **分档候选也一起刷**（2026-12-03）—— 分档默认下拉与叶区能力行
+    // 的候选取 `capabilityOptionsProvider`（目录面 ＋ 端脑已注册面合成）
+    // ⇒ ⇒ 刚加完供应商／新注册了引擎，点刷新却不作废它 ⇒ ⇒ 那两面
+    // 还是旧候选（失败长得像成功：列表里找不到刚加的东西）。
+    ref.invalidate(capabilityOptionsProvider);
   }
 
   // ── 「模型」那一档 ────────────────────────────────────────

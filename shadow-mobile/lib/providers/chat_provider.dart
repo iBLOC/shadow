@@ -2578,6 +2578,7 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
           .listBookkeepingEntries(
             month: query['month'] as String?,
             direction: query['direction'] as String?,
+            deleted: query['deleted'] == true,
           ),
       // **冲正那一半**（更正＝冲正＋新笔，与 UI 那条路同形）。
       reverseBookkeepingEntry: (id, body) => ref
@@ -2588,6 +2589,17 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
             occurredAt: body['occurredAt'] as String?,
             note: body['note'] as String?,
           ),
+      // **回收站那一半**（2026-12-03）—— 账目页退场后由工具承接；
+      // 同样 `read` 不 `watch`。
+      deleteBookkeepingEntry: (id) => ref
+          .read(telencephalonClientProvider)
+          .deleteBookkeepingEntry(id),
+      restoreBookkeepingEntry: (id) => ref
+          .read(telencephalonClientProvider)
+          .restoreBookkeepingEntry(id),
+      purgeBookkeepingEntry: (id) => ref
+          .read(telencephalonClientProvider)
+          .purgeBookkeepingEntry(id),
       // **影的名字** —— 用户说了名字 ⇒ 落盘（AppConfigService）⇒ 提示词与
       // 本体图中心立刻跟着变；`read` 不 `watch`（换名字不该冲掉对话）。
       setShadowName: (name) => ref.read(shadowNameProvider.notifier).setName(name),

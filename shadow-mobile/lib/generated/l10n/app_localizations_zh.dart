@@ -343,6 +343,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get chatNoModelGoDownload => '去下载模型';
+
+  @override
   String get videoTapToPlay => '轻触播放视频';
 
   @override
@@ -1123,6 +1126,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get providersApiKeyRequired => '请输入 API Key';
+
+  @override
+  String get providersAlreadyExists => '这个 API Key 已经添加过了（同一个提供商不用重复添加）。';
 
   @override
   String get providersNameRequired => '请输入提供商名称';
@@ -2675,6 +2681,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providersDownloading => '下载中…';
 
   @override
+  String get providersDeleteAction => '删除';
+
+  @override
+  String get providersDeleteTitle => '删除这个模型？';
+
+  @override
+  String providersDeleteBody(String model) {
+    return '将删除 $model 已下载的权重文件，需要时可重新下载。';
+  }
+
+  @override
+  String get providersDeleteConfirm => '删除';
+
+  @override
+  String get providersDeleteFailed => '删除失败';
+
+  @override
   String get providersDownloadFailed => '下载失败';
 
   @override
@@ -3198,94 +3221,64 @@ class AppLocalizationsZh extends AppLocalizations {
   String get hubModelsLocal => '本地模型';
 
   @override
-  String get surfaceBookkeeping => '账目';
+  String get surfaceOntologyBrowser => '本体浏览器';
 
   @override
-  String get bookkeepingTitle => '账目';
+  String get ontologyBrowserTitle => '本体浏览器';
 
   @override
-  String get bookkeepingSubtitle => '发一张订单截图，确认后记进本体；这里按月份看支出与收入。';
+  String get ontologyBrowserTabStructure => '结构';
 
   @override
-  String get bookkeepingMonth => '月份';
+  String get ontologyBrowserTabData => '数据';
 
   @override
-  String get bookkeepingRetry => '刷新';
+  String get ontologyBrowserTabQuery => '查询';
 
   @override
-  String get bookkeepingLoading => '正在读账目…';
+  String get ontologyBrowserSubjectHint => '主体（留空＝全部）';
 
   @override
-  String get bookkeepingLoadError => '账目读不出来';
+  String get ontologyBrowserPrefixHint => '谓词前缀';
 
   @override
-  String get bookkeepingExpense => '支出';
+  String get ontologyBrowserApply => '查询';
 
   @override
-  String get bookkeepingIncome => '收入';
+  String get ontologyBrowserLoadMore => '加载更多';
 
   @override
-  String get bookkeepingBalance => '结余';
+  String get ontologyBrowserTruncated => '还有更多没显示（已到本页上限）';
 
   @override
-  String get bookkeepingCount => '笔';
+  String get ontologyBrowserEmpty => '没有命中的三元组';
 
   @override
-  String get bookkeepingSummaryEmpty => '这个月还没有汇总。';
+  String get ontologyBrowserEntityTitle => '实体剖面';
 
   @override
-  String get bookkeepingEmpty => '这个月还没有账目';
+  String get ontologyBrowserEntityClasses => '类';
 
   @override
-  String get bookkeepingEmptyHint => '在对话里发一张订单截图，或说一句「午饭 35 块」。';
+  String get ontologyBrowserEntityAttributes => '属性';
 
   @override
-  String get bookkeepingGoChat => '去对话';
+  String get ontologyBrowserEntityRelations => '关系';
 
   @override
-  String get bookkeepingBin => '回收站';
+  String get ontologyBrowserSqlHint =>
+      '列：subject、predicate、object_value、source_kind、created_at 等';
 
   @override
-  String get bookkeepingRestore => '恢复';
+  String get ontologyBrowserSqlRun => '运行';
 
   @override
-  String get bookkeepingPurge => '彻底删除';
-
-  @override
-  String get bookkeepingDelete => '删除';
-
-  @override
-  String get bookkeepingCorrect => '更正';
-
-  @override
-  String get bookkeepingDeleteConfirm => '删除这一笔？删了就找不回来了。';
-
-  @override
-  String get bookkeepingDeleteYes => '确认删除';
-
-  @override
-  String get bookkeepingCancel => '取消';
-
-  @override
-  String get bookkeepingSave => '保存';
-
-  @override
-  String get bookkeepingActionFailed => '这一步没成功';
+  String ontologyBrowserSqlRows(int count) {
+    return '$count 行';
+  }
 
   @override
   String get bookkeepingReverses => '冲正';
-
-  @override
-  String get bookkeepingCorrectHint => '更正＝冲正原笔（原笔保留）＋ 记一笔新的；两笔都会留在账目里。';
-
-  @override
-  String get bookkeepingMerchant => '商家';
-
-  @override
-  String get bookkeepingCategoryLabel => '分类';
-
-  @override
-  String get bookkeepingNote => '备注';
 
   @override
   String get bookkeepingDirectionExpense => '支出';
@@ -3349,9 +3342,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bookkeepingCardEntryId => '账目 id';
-
-  @override
-  String get memoryTabLedger => '账目';
 
   @override
   String get memoryRetentionTitle => '记忆保留';
