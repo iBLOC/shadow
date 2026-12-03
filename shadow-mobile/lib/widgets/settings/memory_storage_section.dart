@@ -373,6 +373,16 @@ class _MemoryStorageSectionState extends ConsumerState<MemoryStorageSection> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+          Text(
+            l10n.memoryStorageTitle,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+              color: scheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const SizedBox(height: 4),
             Row(
               children: [
                 Icon(Icons.cloud_off_outlined, size: 18, color: scheme.error),
@@ -407,6 +417,20 @@ class _MemoryStorageSectionState extends ConsumerState<MemoryStorageSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(
+            l10n.memoryStorageTitle,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+              color: scheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            l10n.memoryStorageDesc,
+            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 12),
           Text(
             _configured ? l10n.memoryStorageConfigured : l10n.memoryStorageNotConfigured,
             style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),

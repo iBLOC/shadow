@@ -571,6 +571,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get voiceNoticeOpenSettings => 'Voice settings';
+
+  @override
+  String get voiceNoticePickTtsModel => 'Pick a speech model';
+
+  @override
   String get ttsSpeakAnyway => 'Read aloud anyway';
 
   @override
@@ -870,6 +876,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get discoverySetActive => 'Set as active';
+
+  @override
+  String get discoveryRequiresZiti => 'Device discovery needs zero trust first';
+
+  @override
+  String get discoveryRequiresZitiDesc =>
+      'Without zero trust only this device is available. A plain-text LAN scan exposes your devices to everyone on the same network, so this page works only after zero trust is on.';
+
+  @override
+  String get discoveryGoToSettings => 'Open settings';
 
   @override
   String get commonRemove => 'Remove';
@@ -1626,6 +1642,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get brainChatModelLabel => 'Chat model';
 
   @override
+  String get brainVisionModelLabel => 'Default vision model';
+
+  @override
+  String brainLocalModelRegisterFailed(String model) {
+    return 'Local model $model cannot be used right now: registration failed (not enough memory, or the engine is unsupported). Pick another one or free memory and retry.';
+  }
+
+  @override
+  String get brainVisionModelHint =>
+      'When the current default chat model cannot take images or video, prompts with images are sent with this model instead.';
+
+  @override
+  String get brainVisionModelEmpty =>
+      'No vision-capable models in the catalog yet - add a cloud provider with a vision model in model management first.';
+
+  @override
+  String get brainVisionModelCapableNotice =>
+      'The current default chat model already accepts images, so this tier is not needed right now.';
+
+  @override
   String get brainModelBadgeLocal => 'Local';
 
   @override
@@ -1898,16 +1934,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsGroupVoice => 'Voice & Accessibility';
 
   @override
-  String get settingsGroupRuntime => 'Runtime';
+  String get settingsGroupRemote => 'Connections & remote brain';
 
   @override
-  String get settingsGroupConnections => 'Connections';
+  String get settingsGroupRemoteDesc =>
+      'Zero-trust role, device discovery, flows, identity and the brain runtime';
 
   @override
-  String get settingsGroupAdvanced => 'Advanced';
+  String get settingsGroupMemory => 'Memory';
 
   @override
-  String get settingsGroupAdvancedDesc => 'Less-used and developer options';
+  String get settingsGroupMemoryDesc =>
+      'Where long-term memory lives, how long it is kept, and a full reset';
+
+  @override
+  String get settingsGroupDiagnostics => 'System & diagnostics';
+
+  @override
+  String get settingsGroupDiagnosticsDesc =>
+      'Runtime status, logs and less-used options';
 
   @override
   String get identityTitle => 'Identity';
@@ -1990,11 +2035,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAdvancedLogs => 'Logs';
 
   @override
-  String get settingsAdvancedBackend => 'Telencephalon backend';
+  String get settingsAdvancedRuntime => 'Runtime status';
 
   @override
-  String get settingsAdvancedBackendDesc =>
-      'Override the telencephalon base URL and admin token used by the mobile client.';
+  String get settingsAdvancedRuntimeDesc =>
+      'Memory usage, service status and background keep-alive';
 
   @override
   String get settingsBackendAdminTokenHint =>
@@ -2684,27 +2729,28 @@ class AppLocalizationsEn extends AppLocalizations {
       'Voice transcription is not wired to the brain\'s speech-recognition face yet — type your question, or wait until it is connected.';
 
   @override
-  String get zitiGroup => 'Zero Trust';
-
-  @override
-  String get zitiGroupDesc =>
-      'Put this phone on the zero-trust network: reach a remote brain, or publish this one';
-
-  @override
   String get zitiMode => 'Role';
 
   @override
   String get zitiModeOff => 'No zero trust';
 
   @override
+  String get zitiModeOffDesc =>
+      'This device runs its own brain and stays off the zero-trust network';
+
+  @override
   String get zitiModeClient => 'Reach a remote brain';
+
+  @override
+  String get zitiModeClientDesc =>
+      'No local brain — the zero-trust proxy sits on that port';
 
   @override
   String get zitiModeServer => 'Publish this brain';
 
   @override
-  String get zitiModeHint =>
-      'Save to apply. The role is decided at startup, so restart the app.';
+  String get zitiModeServerDesc =>
+      'Publish this device\'s brain to the zero-trust network so others can use it';
 
   @override
   String get zitiService => 'Service';
@@ -2744,6 +2790,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get zitiClearIdentity => 'Delete identity';
+
+  @override
+  String get zitiIdentityImportTitle => 'Paste the identity JSON';
+
+  @override
+  String get zitiLoadFailed => 'Could not read the zero-trust config';
 
   @override
   String get zitiSavedHint => 'Saved (restart the app to apply)';
@@ -2880,84 +2932,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get imageActionNoImage =>
       'That image can no longer be read (it may have been cleaned up)';
-
-  @override
-  String get lanBrainGroupTitle => 'LAN brain';
-
-  @override
-  String get lanBrainGroupDesc =>
-      'Discover and connect to a brain on another device (desktop) instead of the embedded one';
-
-  @override
-  String get lanBrainScan => 'Scan LAN for brains';
-
-  @override
-  String get lanBrainScanning => 'Scanning…';
-
-  @override
-  String get lanBrainNone =>
-      'Nothing found — make sure LAN discovery is enabled on the desktop app and both devices are on the same network';
-
-  @override
-  String get lanBrainEmbeddedActive =>
-      'Currently using the embedded brain (this device)';
-
-  @override
-  String lanBrainCurrent(String url) {
-    return 'Currently connected to LAN brain: $url';
-  }
-
-  @override
-  String lanBrainSelected(String name) {
-    return 'Selected: $name (verify, then paste credentials)';
-  }
-
-  @override
-  String get lanBrainProbing => 'Checking whether this is a telencephalon…';
-
-  @override
-  String lanBrainProbeOk(String name) {
-    return 'Confirmed telencephalon: $name';
-  }
-
-  @override
-  String get lanBrainProbeFail =>
-      'Probe failed — unreachable, or not our telencephalon';
-
-  @override
-  String get lanBrainAdminToken => 'Admin token';
-
-  @override
-  String get lanBrainAdminTokenPlaceholder =>
-      'Copy from the desktop app: Settings → Admin token';
-
-  @override
-  String get lanBrainTokenHint =>
-      'Write doors accept only the admin token; without it the connection opens no doors';
-
-  @override
-  String get lanBrainShadowKeyOptional => 'Shadow key (optional)';
-
-  @override
-  String get lanBrainShadowKeyPlaceholder =>
-      'Admin token alone is enough (read doors accept it too)';
-
-  @override
-  String get lanBrainTokenRequired =>
-      'Paste the admin token first — empty credentials open no doors';
-
-  @override
-  String get lanBrainConnect => 'Connect to this brain';
-
-  @override
-  String get lanBrainConnected => 'Connected and effective immediately';
-
-  @override
-  String get lanBrainBackToEmbedded => 'Back to the embedded brain';
-
-  @override
-  String get lanBrainCleartextWarning =>
-      'Note: LAN direct connection is plain HTTP; credentials are visible on the network (encrypted access ships separately)';
 
   @override
   String get libraryTitle => 'Library';
@@ -3181,9 +3155,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get capabilityCardGlobalDefaults => 'Global default models';
-
-  @override
-  String get capabilityCardAgentDefaults => 'Per-agent default models';
 
   @override
   String get capabilityCardDefaultsDesc => 'Configured on the Agents page';
@@ -3558,4 +3529,46 @@ class AppLocalizationsEn extends AppLocalizations {
   String memoryResetFailed(String reason) {
     return 'Could not reset: $reason';
   }
+
+  @override
+  String get debugLanTitle => 'Debug surface (LAN · no auth)';
+
+  @override
+  String get debugLanWarning =>
+      'When on, anyone on the same LAN can read and write this brain\'s memory and configuration. Turn it off when done.';
+
+  @override
+  String get debugLanSwitch => 'Expose the brain API to the LAN';
+
+  @override
+  String get debugLanStatusUnknown => 'Debug surface: reading…';
+
+  @override
+  String get debugLanStatusOff => 'Debug surface: off';
+
+  @override
+  String debugLanStatusListening(int port) {
+    return 'Debug surface: listening on $port (no auth)';
+  }
+
+  @override
+  String get debugLanStatusFailed =>
+      'Debug surface: failed to start (see the device log)';
+
+  @override
+  String get debugLanStatusUnsupported =>
+      'Debug surface: not supported by the installed build';
+
+  @override
+  String get debugLanShowAddresses => 'Show this device\'s addresses';
+
+  @override
+  String get debugLanRestart => 'Restart brain';
+
+  @override
+  String get debugLanRestartHint =>
+      'Changes take effect after restarting the brain.';
+
+  @override
+  String get debugLanThisDevice => 'this device\'s IP';
 }

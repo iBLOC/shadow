@@ -202,6 +202,8 @@
   "ttsSpeakFailed": "Speech did not play: {reason}",
   "ttsSkipped": "Read-aloud skipped: {reason}",
   "ttsSkippedNotice": "Read-aloud skipped ({reason})",
+  "voiceNoticeOpenSettings": "Voice settings",
+  "voiceNoticePickTtsModel": "Pick a speech model",
   "ttsSpeakAnyway": "Read aloud anyway",
   "asrFailed": "Voice input failed: {reason}",
   "asrAddCloudProvider": "Add a cloud provider",
@@ -391,6 +393,12 @@
   "commonAdd": "Add",
   "discoveryActive": "Active",
   "discoverySetActive": "Set as active",
+  "discoveryRequiresZiti": "Device discovery needs zero trust first",
+  "@discoveryRequiresZiti": {},
+  "discoveryRequiresZitiDesc": "Without zero trust only this device is available. A plain-text LAN scan exposes your devices to everyone on the same network, so this page works only after zero trust is on.",
+  "@discoveryRequiresZitiDesc": {},
+  "discoveryGoToSettings": "Open settings",
+  "@discoveryGoToSettings": {},
   "commonRemove": "Remove",
   "commonClearFilters": "Clear filters",
   "logsTelencephalonStarted": "Telencephalon service started",
@@ -820,6 +828,18 @@
   "capabilityDefaultUnset": "Not set",
   "capabilityDefaultsEmpty": "This brain exposes no capability tiers.",
   "brainChatModelLabel": "Chat model",
+  "brainVisionModelLabel": "Default vision model",
+  "brainLocalModelRegisterFailed": "Local model {model} cannot be used right now: registration failed (not enough memory, or the engine is unsupported). Pick another one or free memory and retry.",
+  "@brainLocalModelRegisterFailed": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "brainVisionModelHint": "When the current default chat model cannot take images or video, prompts with images are sent with this model instead.",
+  "brainVisionModelEmpty": "No vision-capable models in the catalog yet - add a cloud provider with a vision model in model management first.",
+  "brainVisionModelCapableNotice": "The current default chat model already accepts images, so this tier is not needed right now.",
   "brainModelBadgeLocal": "Local",
   "brainModelBadgeCloud": "Cloud",
   "brainTiersNotReadNote": "{tiers}: the brain does not read a default model for these categories yet, so there is nothing to choose here.",
@@ -1029,10 +1049,12 @@
   "@navTabMe": {},
   "settingsGroupAppearance": "Appearance",
   "settingsGroupVoice": "Voice & Accessibility",
-  "settingsGroupRuntime": "Runtime",
-  "settingsGroupConnections": "Connections",
-  "settingsGroupAdvanced": "Advanced",
-  "settingsGroupAdvancedDesc": "Less-used and developer options",
+  "settingsGroupRemote": "Connections & remote brain",
+  "settingsGroupRemoteDesc": "Zero-trust role, device discovery, flows, identity and the brain runtime",
+  "settingsGroupMemory": "Memory",
+  "settingsGroupMemoryDesc": "Where long-term memory lives, how long it is kept, and a full reset",
+  "settingsGroupDiagnostics": "System & diagnostics",
+  "settingsGroupDiagnosticsDesc": "Runtime status, logs and less-used options",
   "identityTitle": "Identity",
   "identityTitleDesc": "Who this device is, and which memory it reads and writes",
   "identityCurrentTitle": "Who you are",
@@ -1057,8 +1079,8 @@
   "identityCopy": "Copy",
   "identityCopied": "Copied to clipboard",
   "settingsAdvancedLogs": "Logs",
-  "settingsAdvancedBackend": "Telencephalon backend",
-  "settingsAdvancedBackendDesc": "Override the telencephalon base URL and admin token used by the mobile client.",
+  "settingsAdvancedRuntime": "Runtime status",
+  "settingsAdvancedRuntimeDesc": "Memory usage, service status and background keep-alive",
   "settingsBackendAdminTokenHint": "leave blank for the embedded brain (fill in for an external one)",
   "settingsBackendShadowKeyHint": "shadow key of an external telencephalon (leave blank if there is none)",
   "settingsDangerZone": "Danger Zone",
@@ -1438,20 +1460,20 @@
   "cloudGuideDesc": "Add a cloud provider and its supported models are fetched automatically.",
   "voiceNoteBrainAsrPending": "Voice transcription is not wired to the brain's speech-recognition face yet — type your question, or wait until it is connected.",
   "@voiceNoteBrainAsrPending": {},
-  "zitiGroup": "Zero Trust",
-  "@zitiGroup": {},
-  "zitiGroupDesc": "Put this phone on the zero-trust network: reach a remote brain, or publish this one",
-  "@zitiGroupDesc": {},
   "zitiMode": "Role",
   "@zitiMode": {},
   "zitiModeOff": "No zero trust",
   "@zitiModeOff": {},
+  "zitiModeOffDesc": "This device runs its own brain and stays off the zero-trust network",
+  "@zitiModeOffDesc": {},
   "zitiModeClient": "Reach a remote brain",
   "@zitiModeClient": {},
+  "zitiModeClientDesc": "No local brain — the zero-trust proxy sits on that port",
+  "@zitiModeClientDesc": {},
   "zitiModeServer": "Publish this brain",
   "@zitiModeServer": {},
-  "zitiModeHint": "Save to apply. The role is decided at startup, so restart the app.",
-  "@zitiModeHint": {},
+  "zitiModeServerDesc": "Publish this device's brain to the zero-trust network so others can use it",
+  "@zitiModeServerDesc": {},
   "zitiService": "Service",
   "@zitiService": {},
   "zitiServicePlaceholder": "shadow-brain",
@@ -1489,6 +1511,10 @@
   "@zitiImport": {},
   "zitiClearIdentity": "Delete identity",
   "@zitiClearIdentity": {},
+  "zitiIdentityImportTitle": "Paste the identity JSON",
+  "@zitiIdentityImportTitle": {},
+  "zitiLoadFailed": "Could not read the zero-trust config",
+  "@zitiLoadFailed": {},
   "zitiSavedHint": "Saved (restart the app to apply)",
   "@zitiSavedHint": {},
   "zitiRestartHint": "The zero-trust role is fixed at startup ⇒ saving only writes the file; restart the app to apply.",
@@ -1603,48 +1629,6 @@
     }
   },
   "imageActionNoImage": "That image can no longer be read (it may have been cleaned up)",
-  "lanBrainGroupTitle": "LAN brain",
-  "lanBrainGroupDesc": "Discover and connect to a brain on another device (desktop) instead of the embedded one",
-  "lanBrainScan": "Scan LAN for brains",
-  "lanBrainScanning": "Scanning…",
-  "lanBrainNone": "Nothing found — make sure LAN discovery is enabled on the desktop app and both devices are on the same network",
-  "lanBrainEmbeddedActive": "Currently using the embedded brain (this device)",
-  "lanBrainCurrent": "Currently connected to LAN brain: {url}",
-  "@lanBrainCurrent": {
-    "placeholders": {
-      "url": {
-        "type": "String"
-      }
-    }
-  },
-  "lanBrainSelected": "Selected: {name} (verify, then paste credentials)",
-  "@lanBrainSelected": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lanBrainProbing": "Checking whether this is a telencephalon…",
-  "lanBrainProbeOk": "Confirmed telencephalon: {name}",
-  "@lanBrainProbeOk": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lanBrainProbeFail": "Probe failed — unreachable, or not our telencephalon",
-  "lanBrainAdminToken": "Admin token",
-  "lanBrainAdminTokenPlaceholder": "Copy from the desktop app: Settings → Admin token",
-  "lanBrainTokenHint": "Write doors accept only the admin token; without it the connection opens no doors",
-  "lanBrainShadowKeyOptional": "Shadow key (optional)",
-  "lanBrainShadowKeyPlaceholder": "Admin token alone is enough (read doors accept it too)",
-  "lanBrainTokenRequired": "Paste the admin token first — empty credentials open no doors",
-  "lanBrainConnect": "Connect to this brain",
-  "lanBrainConnected": "Connected and effective immediately",
-  "lanBrainBackToEmbedded": "Back to the embedded brain",
-  "lanBrainCleartextWarning": "Note: LAN direct connection is plain HTTP; credentials are visible on the network (encrypted access ships separately)",
   "libraryTitle": "Library",
   "libraryFilterAll": "All",
   "libraryFilterDocuments": "Documents",
@@ -1765,7 +1749,6 @@
   "capabilitySectionResources": "Models & resources",
   "capabilitySectionLobes": "Lobes",
   "capabilityCardGlobalDefaults": "Global default models",
-  "capabilityCardAgentDefaults": "Per-agent default models",
   "capabilityCardDefaultsDesc": "Configured on the Agents page",
   "brainStartupStarting": "Starting the brain...",
   "brainStartupStopping": "Stopping the brain...",
@@ -1959,5 +1942,35 @@
         "type": "String"
       }
     }
-  }
+  },
+  "debugLanTitle": "Debug surface (LAN · no auth)",
+  "@debugLanTitle": {},
+  "debugLanWarning": "When on, anyone on the same LAN can read and write this brain's memory and configuration. Turn it off when done.",
+  "@debugLanWarning": {},
+  "debugLanSwitch": "Expose the brain API to the LAN",
+  "@debugLanSwitch": {},
+  "debugLanStatusUnknown": "Debug surface: reading…",
+  "@debugLanStatusUnknown": {},
+  "debugLanStatusOff": "Debug surface: off",
+  "@debugLanStatusOff": {},
+  "debugLanStatusListening": "Debug surface: listening on {port} (no auth)",
+  "@debugLanStatusListening": {
+    "placeholders": {
+      "port": {
+        "type": "int"
+      }
+    }
+  },
+  "debugLanStatusFailed": "Debug surface: failed to start (see the device log)",
+  "@debugLanStatusFailed": {},
+  "debugLanStatusUnsupported": "Debug surface: not supported by the installed build",
+  "@debugLanStatusUnsupported": {},
+  "debugLanShowAddresses": "Show this device's addresses",
+  "@debugLanShowAddresses": {},
+  "debugLanRestart": "Restart brain",
+  "@debugLanRestart": {},
+  "debugLanRestartHint": "Changes take effect after restarting the brain.",
+  "@debugLanRestartHint": {},
+  "debugLanThisDevice": "this device's IP",
+  "@debugLanThisDevice": {}
 }

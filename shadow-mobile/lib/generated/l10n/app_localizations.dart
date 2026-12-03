@@ -1147,6 +1147,18 @@ abstract class AppLocalizations {
   /// **'Read-aloud skipped ({reason})'**
   String ttsSkippedNotice(Object reason);
 
+  /// No description provided for @voiceNoticeOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice settings'**
+  String get voiceNoticeOpenSettings;
+
+  /// No description provided for @voiceNoticePickTtsModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a speech model'**
+  String get voiceNoticePickTtsModel;
+
   /// No description provided for @ttsSpeakAnyway.
   ///
   /// In en, this message translates to:
@@ -1674,6 +1686,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Set as active'**
   String get discoverySetActive;
+
+  /// No description provided for @discoveryRequiresZiti.
+  ///
+  /// In en, this message translates to:
+  /// **'Device discovery needs zero trust first'**
+  String get discoveryRequiresZiti;
+
+  /// No description provided for @discoveryRequiresZitiDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Without zero trust only this device is available. A plain-text LAN scan exposes your devices to everyone on the same network, so this page works only after zero trust is on.'**
+  String get discoveryRequiresZitiDesc;
+
+  /// No description provided for @discoveryGoToSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get discoveryGoToSettings;
 
   /// No description provided for @commonRemove.
   ///
@@ -3031,6 +3061,36 @@ abstract class AppLocalizations {
   /// **'Chat model'**
   String get brainChatModelLabel;
 
+  /// No description provided for @brainVisionModelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Default vision model'**
+  String get brainVisionModelLabel;
+
+  /// No description provided for @brainLocalModelRegisterFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Local model {model} cannot be used right now: registration failed (not enough memory, or the engine is unsupported). Pick another one or free memory and retry.'**
+  String brainLocalModelRegisterFailed(String model);
+
+  /// No description provided for @brainVisionModelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'When the current default chat model cannot take images or video, prompts with images are sent with this model instead.'**
+  String get brainVisionModelHint;
+
+  /// No description provided for @brainVisionModelEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No vision-capable models in the catalog yet - add a cloud provider with a vision model in model management first.'**
+  String get brainVisionModelEmpty;
+
+  /// No description provided for @brainVisionModelCapableNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'The current default chat model already accepts images, so this tier is not needed right now.'**
+  String get brainVisionModelCapableNotice;
+
   /// No description provided for @brainModelBadgeLocal.
   ///
   /// In en, this message translates to:
@@ -3529,29 +3589,41 @@ abstract class AppLocalizations {
   /// **'Voice & Accessibility'**
   String get settingsGroupVoice;
 
-  /// No description provided for @settingsGroupRuntime.
+  /// No description provided for @settingsGroupRemote.
   ///
   /// In en, this message translates to:
-  /// **'Runtime'**
-  String get settingsGroupRuntime;
+  /// **'Connections & remote brain'**
+  String get settingsGroupRemote;
 
-  /// No description provided for @settingsGroupConnections.
+  /// No description provided for @settingsGroupRemoteDesc.
   ///
   /// In en, this message translates to:
-  /// **'Connections'**
-  String get settingsGroupConnections;
+  /// **'Zero-trust role, device discovery, flows, identity and the brain runtime'**
+  String get settingsGroupRemoteDesc;
 
-  /// No description provided for @settingsGroupAdvanced.
+  /// No description provided for @settingsGroupMemory.
   ///
   /// In en, this message translates to:
-  /// **'Advanced'**
-  String get settingsGroupAdvanced;
+  /// **'Memory'**
+  String get settingsGroupMemory;
 
-  /// No description provided for @settingsGroupAdvancedDesc.
+  /// No description provided for @settingsGroupMemoryDesc.
   ///
   /// In en, this message translates to:
-  /// **'Less-used and developer options'**
-  String get settingsGroupAdvancedDesc;
+  /// **'Where long-term memory lives, how long it is kept, and a full reset'**
+  String get settingsGroupMemoryDesc;
+
+  /// No description provided for @settingsGroupDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'System & diagnostics'**
+  String get settingsGroupDiagnostics;
+
+  /// No description provided for @settingsGroupDiagnosticsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Runtime status, logs and less-used options'**
+  String get settingsGroupDiagnosticsDesc;
 
   /// No description provided for @identityTitle.
   ///
@@ -3697,17 +3769,17 @@ abstract class AppLocalizations {
   /// **'Logs'**
   String get settingsAdvancedLogs;
 
-  /// No description provided for @settingsAdvancedBackend.
+  /// No description provided for @settingsAdvancedRuntime.
   ///
   /// In en, this message translates to:
-  /// **'Telencephalon backend'**
-  String get settingsAdvancedBackend;
+  /// **'Runtime status'**
+  String get settingsAdvancedRuntime;
 
-  /// No description provided for @settingsAdvancedBackendDesc.
+  /// No description provided for @settingsAdvancedRuntimeDesc.
   ///
   /// In en, this message translates to:
-  /// **'Override the telencephalon base URL and admin token used by the mobile client.'**
-  String get settingsAdvancedBackendDesc;
+  /// **'Memory usage, service status and background keep-alive'**
+  String get settingsAdvancedRuntimeDesc;
 
   /// No description provided for @settingsBackendAdminTokenHint.
   ///
@@ -4885,18 +4957,6 @@ abstract class AppLocalizations {
   /// **'Voice transcription is not wired to the brain\'s speech-recognition face yet — type your question, or wait until it is connected.'**
   String get voiceNoteBrainAsrPending;
 
-  /// No description provided for @zitiGroup.
-  ///
-  /// In en, this message translates to:
-  /// **'Zero Trust'**
-  String get zitiGroup;
-
-  /// No description provided for @zitiGroupDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Put this phone on the zero-trust network: reach a remote brain, or publish this one'**
-  String get zitiGroupDesc;
-
   /// No description provided for @zitiMode.
   ///
   /// In en, this message translates to:
@@ -4909,11 +4969,23 @@ abstract class AppLocalizations {
   /// **'No zero trust'**
   String get zitiModeOff;
 
+  /// No description provided for @zitiModeOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'This device runs its own brain and stays off the zero-trust network'**
+  String get zitiModeOffDesc;
+
   /// No description provided for @zitiModeClient.
   ///
   /// In en, this message translates to:
   /// **'Reach a remote brain'**
   String get zitiModeClient;
+
+  /// No description provided for @zitiModeClientDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'No local brain — the zero-trust proxy sits on that port'**
+  String get zitiModeClientDesc;
 
   /// No description provided for @zitiModeServer.
   ///
@@ -4921,11 +4993,11 @@ abstract class AppLocalizations {
   /// **'Publish this brain'**
   String get zitiModeServer;
 
-  /// No description provided for @zitiModeHint.
+  /// No description provided for @zitiModeServerDesc.
   ///
   /// In en, this message translates to:
-  /// **'Save to apply. The role is decided at startup, so restart the app.'**
-  String get zitiModeHint;
+  /// **'Publish this device\'s brain to the zero-trust network so others can use it'**
+  String get zitiModeServerDesc;
 
   /// No description provided for @zitiService.
   ///
@@ -4992,6 +5064,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete identity'**
   String get zitiClearIdentity;
+
+  /// No description provided for @zitiIdentityImportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the identity JSON'**
+  String get zitiIdentityImportTitle;
+
+  /// No description provided for @zitiLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the zero-trust config'**
+  String get zitiLoadFailed;
 
   /// No description provided for @zitiSavedHint.
   ///
@@ -5214,132 +5298,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That image can no longer be read (it may have been cleaned up)'**
   String get imageActionNoImage;
-
-  /// No description provided for @lanBrainGroupTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'LAN brain'**
-  String get lanBrainGroupTitle;
-
-  /// No description provided for @lanBrainGroupDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Discover and connect to a brain on another device (desktop) instead of the embedded one'**
-  String get lanBrainGroupDesc;
-
-  /// No description provided for @lanBrainScan.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan LAN for brains'**
-  String get lanBrainScan;
-
-  /// No description provided for @lanBrainScanning.
-  ///
-  /// In en, this message translates to:
-  /// **'Scanning…'**
-  String get lanBrainScanning;
-
-  /// No description provided for @lanBrainNone.
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing found — make sure LAN discovery is enabled on the desktop app and both devices are on the same network'**
-  String get lanBrainNone;
-
-  /// No description provided for @lanBrainEmbeddedActive.
-  ///
-  /// In en, this message translates to:
-  /// **'Currently using the embedded brain (this device)'**
-  String get lanBrainEmbeddedActive;
-
-  /// No description provided for @lanBrainCurrent.
-  ///
-  /// In en, this message translates to:
-  /// **'Currently connected to LAN brain: {url}'**
-  String lanBrainCurrent(String url);
-
-  /// No description provided for @lanBrainSelected.
-  ///
-  /// In en, this message translates to:
-  /// **'Selected: {name} (verify, then paste credentials)'**
-  String lanBrainSelected(String name);
-
-  /// No description provided for @lanBrainProbing.
-  ///
-  /// In en, this message translates to:
-  /// **'Checking whether this is a telencephalon…'**
-  String get lanBrainProbing;
-
-  /// No description provided for @lanBrainProbeOk.
-  ///
-  /// In en, this message translates to:
-  /// **'Confirmed telencephalon: {name}'**
-  String lanBrainProbeOk(String name);
-
-  /// No description provided for @lanBrainProbeFail.
-  ///
-  /// In en, this message translates to:
-  /// **'Probe failed — unreachable, or not our telencephalon'**
-  String get lanBrainProbeFail;
-
-  /// No description provided for @lanBrainAdminToken.
-  ///
-  /// In en, this message translates to:
-  /// **'Admin token'**
-  String get lanBrainAdminToken;
-
-  /// No description provided for @lanBrainAdminTokenPlaceholder.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy from the desktop app: Settings → Admin token'**
-  String get lanBrainAdminTokenPlaceholder;
-
-  /// No description provided for @lanBrainTokenHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Write doors accept only the admin token; without it the connection opens no doors'**
-  String get lanBrainTokenHint;
-
-  /// No description provided for @lanBrainShadowKeyOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'Shadow key (optional)'**
-  String get lanBrainShadowKeyOptional;
-
-  /// No description provided for @lanBrainShadowKeyPlaceholder.
-  ///
-  /// In en, this message translates to:
-  /// **'Admin token alone is enough (read doors accept it too)'**
-  String get lanBrainShadowKeyPlaceholder;
-
-  /// No description provided for @lanBrainTokenRequired.
-  ///
-  /// In en, this message translates to:
-  /// **'Paste the admin token first — empty credentials open no doors'**
-  String get lanBrainTokenRequired;
-
-  /// No description provided for @lanBrainConnect.
-  ///
-  /// In en, this message translates to:
-  /// **'Connect to this brain'**
-  String get lanBrainConnect;
-
-  /// No description provided for @lanBrainConnected.
-  ///
-  /// In en, this message translates to:
-  /// **'Connected and effective immediately'**
-  String get lanBrainConnected;
-
-  /// No description provided for @lanBrainBackToEmbedded.
-  ///
-  /// In en, this message translates to:
-  /// **'Back to the embedded brain'**
-  String get lanBrainBackToEmbedded;
-
-  /// No description provided for @lanBrainCleartextWarning.
-  ///
-  /// In en, this message translates to:
-  /// **'Note: LAN direct connection is plain HTTP; credentials are visible on the network (encrypted access ships separately)'**
-  String get lanBrainCleartextWarning;
 
   /// No description provided for @libraryTitle.
   ///
@@ -5746,12 +5704,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Global default models'**
   String get capabilityCardGlobalDefaults;
-
-  /// No description provided for @capabilityCardAgentDefaults.
-  ///
-  /// In en, this message translates to:
-  /// **'Per-agent default models'**
-  String get capabilityCardAgentDefaults;
 
   /// No description provided for @capabilityCardDefaultsDesc.
   ///
@@ -6424,6 +6376,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not reset: {reason}'**
   String memoryResetFailed(String reason);
+
+  /// No description provided for @debugLanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug surface (LAN · no auth)'**
+  String get debugLanTitle;
+
+  /// No description provided for @debugLanWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'When on, anyone on the same LAN can read and write this brain\'s memory and configuration. Turn it off when done.'**
+  String get debugLanWarning;
+
+  /// No description provided for @debugLanSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Expose the brain API to the LAN'**
+  String get debugLanSwitch;
+
+  /// No description provided for @debugLanStatusUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug surface: reading…'**
+  String get debugLanStatusUnknown;
+
+  /// No description provided for @debugLanStatusOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug surface: off'**
+  String get debugLanStatusOff;
+
+  /// No description provided for @debugLanStatusListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug surface: listening on {port} (no auth)'**
+  String debugLanStatusListening(int port);
+
+  /// No description provided for @debugLanStatusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug surface: failed to start (see the device log)'**
+  String get debugLanStatusFailed;
+
+  /// No description provided for @debugLanStatusUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug surface: not supported by the installed build'**
+  String get debugLanStatusUnsupported;
+
+  /// No description provided for @debugLanShowAddresses.
+  ///
+  /// In en, this message translates to:
+  /// **'Show this device\'s addresses'**
+  String get debugLanShowAddresses;
+
+  /// No description provided for @debugLanRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart brain'**
+  String get debugLanRestart;
+
+  /// No description provided for @debugLanRestartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes take effect after restarting the brain.'**
+  String get debugLanRestartHint;
+
+  /// No description provided for @debugLanThisDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'this device\'s IP'**
+  String get debugLanThisDevice;
 }
 
 class _AppLocalizationsDelegate

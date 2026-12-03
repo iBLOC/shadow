@@ -1,6 +1,11 @@
-import 'dart:async';
 import 'package:flutter/services.dart';
 
+/// mDNS 扫到的一台服务。
+///
+/// ⚠️ **局域网大脑那一族已退场**（2026-12-04 用户裁定：局域网发现很不安全，
+/// 整条删除）⇒ ⇒ 这里不再有「扫到一台大脑 ⇒ 变出端脑地址」那一格
+/// （`brainServiceType` / `brainBaseUrl` / `role` 连同选择器一起摘掉）；
+/// 剩下的只有**设备发现**（`_shadow._tcp`）那一条，且只在零信任开启时可用。
 class DiscoveredService {
   final String name;
   final String host;
@@ -11,12 +16,8 @@ class DiscoveredService {
     required this.name,
     required this.host,
     required this.port,
-    required this.role,
     required this.txtRecords,
   });
-
-  /// TXT `role` 自报值 —— 局域网大脑自报 `telencephalon`（共鸣设备没有它）。
-  final String role;
 
   factory DiscoveredService.fromMap(Map<dynamic, dynamic> map) {
     final txt = Map<String, String>.from(map['txtRecords'] as Map? ?? {});
@@ -24,24 +25,13 @@ class DiscoveredService {
       name: map['name'] as String? ?? '',
       host: map['host'] as String? ?? '',
       port: map['port'] as int? ?? 0,
-      role: txt['role'] ?? '',
       txtRecords: txt,
     );
-  }
-
-  /// `http://host:port` —— 发现结果 → 端脑地址（写配置槽的那一格）。
-  String get brainBaseUrl {
-    final h = host.isEmpty ? '' : host;
-    return 'http://$h:$port';
   }
 }
 
 class MdnsDiscoveryService {
   static const MethodChannel _channel = MethodChannel('com.ibloc.shadow/mdns');
-
-  /// 局域网大脑发现的服务类型 —— 与桌面端 `shadow-desktop/src-tauri/src/mdns.rs`
-  /// 的 [`BRAIN_SERVICE_TYPE`] 逐字一致（`check-lan-discovery.mjs` 钉着这一格）。
-  static const brainServiceType = '_ibloc-brain._tcp';
 
   /// 泛化入口：任意服务类型都能扫（Android 侧本来就从 Dart 接 serviceType
   /// —— `MainActivity.kt` 的 `discoverMdns` 分支 —— 所以这里零 Android 改动）。

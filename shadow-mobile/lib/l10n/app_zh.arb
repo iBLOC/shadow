@@ -188,6 +188,8 @@
   "ttsSpeakFailed": "语音没播出来：{reason}",
   "ttsSkipped": "已跳过朗读：{reason}",
   "ttsSkippedNotice": "已跳过朗读（{reason}）",
+  "voiceNoticeOpenSettings": "语音设置",
+  "voiceNoticePickTtsModel": "去选语音合成模型",
   "ttsSpeakAnyway": "仍要朗读",
   "asrFailed": "语音输入失败：{reason}",
   "asrAddCloudProvider": "添加云供应商",
@@ -369,6 +371,12 @@
   "commonAdd": "添加",
   "discoveryActive": "活跃",
   "discoverySetActive": "设为活跃",
+  "discoveryRequiresZiti": "设备发现需要先开启零信任",
+  "@discoveryRequiresZiti": {},
+  "discoveryRequiresZitiDesc": "零信任没开时只有本机可用。局域网里的明文扫描会把设备暴露给同一网络上的任何人，所以这一面只在零信任开启后可用。",
+  "@discoveryRequiresZitiDesc": {},
+  "discoveryGoToSettings": "去设置里开启",
+  "@discoveryGoToSettings": {},
   "commonRemove": "移除",
   "commonClearFilters": "清除筛选",
   "logsTelencephalonStarted": "端脑服务启动成功",
@@ -798,6 +806,18 @@
   "capabilityDefaultUnset": "不指定",
   "capabilityDefaultsEmpty": "这台大脑没有暴露任何能力档位。",
   "brainChatModelLabel": "对话模型",
+  "brainVisionModelLabel": "默认视觉模型",
+  "brainLocalModelRegisterFailed": "本地模型 {model} 现在用不了：注册失败（内存装不下或引擎不支持）。请换一枚或释放内存后重试。",
+  "@brainLocalModelRegisterFailed": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "brainVisionModelHint": "当前对话默认模型看不了图片或视频时，带图的那一问会自动改用这一档发送。",
+  "brainVisionModelEmpty": "目录里还没有能看图的模型 —— 先在模型管理里加一家带视觉模型的云供应商。",
+  "brainVisionModelCapableNotice": "当前对话默认模型本身就能看图，这一档暂时用不上。",
   "brainModelBadgeLocal": "本地",
   "brainModelBadgeCloud": "云端",
   "brainTiersNotReadNote": "{tiers}：大脑目前不读取这几类的默认模型，暂不提供选择。",
@@ -1007,10 +1027,12 @@
   "@navTabMe": {},
   "settingsGroupAppearance": "外观",
   "settingsGroupVoice": "语音与辅助",
-  "settingsGroupRuntime": "运行时",
-  "settingsGroupConnections": "连接",
-  "settingsGroupAdvanced": "高级",
-  "settingsGroupAdvancedDesc": "不常用与开发者选项",
+  "settingsGroupRemote": "连接与远端大脑",
+  "settingsGroupRemoteDesc": "零信任角色、设备发现、端脑流程、身份与大脑运行时",
+  "settingsGroupMemory": "记忆",
+  "settingsGroupMemoryDesc": "长期记忆落在哪、留多久，以及完全重置",
+  "settingsGroupDiagnostics": "系统与诊断",
+  "settingsGroupDiagnosticsDesc": "运行时状态、日志与不常用选项",
   "identityTitle": "身份",
   "identityTitleDesc": "这台设备是谁，读写哪一份记忆",
   "identityCurrentTitle": "当前是谁",
@@ -1035,8 +1057,8 @@
   "identityCopy": "复制",
   "identityCopied": "已复制到剪贴板",
   "settingsAdvancedLogs": "日志",
-  "settingsAdvancedBackend": "端脑后端地址",
-  "settingsAdvancedBackendDesc": "覆盖移动端使用的端脑基础地址与管理员令牌。",
+  "settingsAdvancedRuntime": "运行时状态",
+  "settingsAdvancedRuntimeDesc": "内存占用、服务状态与后台常驻",
   "settingsBackendAdminTokenHint": "留空则用内嵌端脑那把（外部端脑需自行填写）",
   "settingsBackendShadowKeyHint": "外部端脑的影子锁（没有就留空）",
   "settingsDangerZone": "危险操作",
@@ -1402,20 +1424,20 @@
   "cloudGuideDesc": "添加云供应商后，其支持的模型自动获取，无需手填。",
   "voiceNoteBrainAsrPending": "语音转写还没接上大脑的语音识别面 —— 打字问，或者等大脑那边接通。",
   "@voiceNoteBrainAsrPending": {},
-  "zitiGroup": "零信任",
-  "@zitiGroup": {},
-  "zitiGroupDesc": "把这台手机接进零信任网：连远端大脑，或把本机大脑发布出去",
-  "@zitiGroupDesc": {},
   "zitiMode": "角色",
   "@zitiMode": {},
   "zitiModeOff": "不走零信任",
   "@zitiModeOff": {},
+  "zitiModeOffDesc": "本机跑自己的大脑，不进零信任网",
+  "@zitiModeOffDesc": {},
   "zitiModeClient": "连远端大脑",
   "@zitiModeClient": {},
+  "zitiModeClientDesc": "本地不起大脑，那个端口上坐的是零信任代理",
+  "@zitiModeClientDesc": {},
   "zitiModeServer": "发布本机大脑",
   "@zitiModeServer": {},
-  "zitiModeHint": "选完要保存；角色在启动时定死，重启 App 后生效",
-  "@zitiModeHint": {},
+  "zitiModeServerDesc": "把本机大脑发到零信任网，别的设备反过来用它的脑子",
+  "@zitiModeServerDesc": {},
   "zitiService": "服务名",
   "@zitiService": {},
   "zitiServicePlaceholder": "shadow-brain",
@@ -1453,6 +1475,10 @@
   "@zitiImport": {},
   "zitiClearIdentity": "删除身份",
   "@zitiClearIdentity": {},
+  "zitiIdentityImportTitle": "粘贴身份 JSON",
+  "@zitiIdentityImportTitle": {},
+  "zitiLoadFailed": "读不到零信任配置",
+  "@zitiLoadFailed": {},
   "zitiSavedHint": "已保存（重启 App 生效）",
   "@zitiSavedHint": {},
   "zitiRestartHint": "零信任角色在启动时定死 ⇒ 保存只落盘，重启 App 后生效。",
@@ -1567,48 +1593,6 @@
     }
   },
   "imageActionNoImage": "这张图已经读不到了（可能已被系统清理）",
-  "lanBrainGroupTitle": "局域网大脑",
-  "lanBrainGroupDesc": "不用内嵌大脑时，发现并连接局域网里另一台（桌面端）的大脑",
-  "lanBrainScan": "扫描局域网大脑",
-  "lanBrainScanning": "扫描中…",
-  "lanBrainNone": "没扫到 —— 确认桌面端已在设置里打开「局域网发现」，且两台设备在同一网络",
-  "lanBrainEmbeddedActive": "当前使用内嵌大脑（本机）",
-  "lanBrainCurrent": "当前连接局域网大脑：{url}",
-  "@lanBrainCurrent": {
-    "placeholders": {
-      "url": {
-        "type": "String"
-      }
-    }
-  },
-  "lanBrainSelected": "已选中：{name}（探活后贴凭据）",
-  "@lanBrainSelected": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lanBrainProbing": "正在确认这一台是不是端脑…",
-  "lanBrainProbeOk": "确认是端脑：{name}",
-  "@lanBrainProbeOk": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "lanBrainProbeFail": "探活失败 —— 那台不可达，或不是我们的端脑",
-  "lanBrainAdminToken": "管理员令牌（admin token）",
-  "lanBrainAdminTokenPlaceholder": "从桌面端「设置 → 管理员令牌」复制粘贴",
-  "lanBrainTokenHint": "写门只认 admin token；不填就连上了也打不开任何门",
-  "lanBrainShadowKeyOptional": "影子锁（可选）",
-  "lanBrainShadowKeyPlaceholder": "只填 admin token 也能用（读门也认它）",
-  "lanBrainTokenRequired": "先贴 admin token —— 空凭据连上了也打不开门",
-  "lanBrainConnect": "连接这台大脑",
-  "lanBrainConnected": "已连接并立即生效",
-  "lanBrainBackToEmbedded": "回到内嵌大脑",
-  "lanBrainCleartextWarning": "注意：局域网直连是明文 HTTP，凭据在网内可见（加密接入另档提供）",
   "libraryTitle": "资料库",
   "libraryFilterAll": "全部",
   "libraryFilterDocuments": "文档",
@@ -1729,7 +1713,6 @@
   "capabilitySectionResources": "模型与资源",
   "capabilitySectionLobes": "叶区",
   "capabilityCardGlobalDefaults": "全局默认模型",
-  "capabilityCardAgentDefaults": "各 agent 默认模型",
   "capabilityCardDefaultsDesc": "在 Agent 页面设置",
   "brainStartupStarting": "大脑启动中...",
   "brainStartupStopping": "大脑正在停止...",
@@ -1880,5 +1863,17 @@
   "memoryResetPartial": "已删除 {memories} 条记忆、{triples} 条图谱事实、{nodes} 个实体节点；仍有 {failed} 条没删掉（可以再试一次）。",
   "memoryResetCapped": "列举到了上限，可能还有没列出来的记忆。",
   "memoryResetEmpty": "这台大脑里本来就没有记忆。",
-  "memoryResetFailed": "清不掉：{reason}"
+  "memoryResetFailed": "清不掉：{reason}",
+  "debugLanTitle": "调试口（局域网 · 免鉴权）",
+  "debugLanWarning": "开启后，同一局域网内的任何人都能读写这台大脑的记忆与配置。用完请关。",
+  "debugLanSwitch": "把大脑接口敞给局域网",
+  "debugLanStatusUnknown": "调试口状态：读取中…",
+  "debugLanStatusOff": "调试口状态：未开启",
+  "debugLanStatusListening": "调试口状态：正在监听 {port}（免鉴权）",
+  "debugLanStatusFailed": "调试口状态：启动失败（原因见设备日志）",
+  "debugLanStatusUnsupported": "调试口状态：当前安装的包不支持（要装新包才生效）",
+  "debugLanShowAddresses": "查看本机地址",
+  "debugLanRestart": "重启大脑",
+  "debugLanRestartHint": "开关改动在重启大脑后生效。",
+  "debugLanThisDevice": "本机 IP"
 }

@@ -555,6 +555,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get voiceNoticeOpenSettings => '语音设置';
+
+  @override
+  String get voiceNoticePickTtsModel => '去选语音合成模型';
+
+  @override
   String get ttsSpeakAnyway => '仍要朗读';
 
   @override
@@ -848,6 +854,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get discoverySetActive => '设为活跃';
+
+  @override
+  String get discoveryRequiresZiti => '设备发现需要先开启零信任';
+
+  @override
+  String get discoveryRequiresZitiDesc =>
+      '零信任没开时只有本机可用。局域网里的明文扫描会把设备暴露给同一网络上的任何人，所以这一面只在零信任开启后可用。';
+
+  @override
+  String get discoveryGoToSettings => '去设置里开启';
 
   @override
   String get commonRemove => '移除';
@@ -1587,6 +1603,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get brainChatModelLabel => '对话模型';
 
   @override
+  String get brainVisionModelLabel => '默认视觉模型';
+
+  @override
+  String brainLocalModelRegisterFailed(String model) {
+    return '本地模型 $model 现在用不了：注册失败（内存装不下或引擎不支持）。请换一枚或释放内存后重试。';
+  }
+
+  @override
+  String get brainVisionModelHint => '当前对话默认模型看不了图片或视频时，带图的那一问会自动改用这一档发送。';
+
+  @override
+  String get brainVisionModelEmpty => '目录里还没有能看图的模型 —— 先在模型管理里加一家带视觉模型的云供应商。';
+
+  @override
+  String get brainVisionModelCapableNotice => '当前对话默认模型本身就能看图，这一档暂时用不上。';
+
+  @override
   String get brainModelBadgeLocal => '本地';
 
   @override
@@ -1855,16 +1888,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsGroupVoice => '语音与辅助';
 
   @override
-  String get settingsGroupRuntime => '运行时';
+  String get settingsGroupRemote => '连接与远端大脑';
 
   @override
-  String get settingsGroupConnections => '连接';
+  String get settingsGroupRemoteDesc => '零信任角色、设备发现、端脑流程、身份与大脑运行时';
 
   @override
-  String get settingsGroupAdvanced => '高级';
+  String get settingsGroupMemory => '记忆';
 
   @override
-  String get settingsGroupAdvancedDesc => '不常用与开发者选项';
+  String get settingsGroupMemoryDesc => '长期记忆落在哪、留多久，以及完全重置';
+
+  @override
+  String get settingsGroupDiagnostics => '系统与诊断';
+
+  @override
+  String get settingsGroupDiagnosticsDesc => '运行时状态、日志与不常用选项';
 
   @override
   String get identityTitle => '身份';
@@ -1939,10 +1978,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsAdvancedLogs => '日志';
 
   @override
-  String get settingsAdvancedBackend => '端脑后端地址';
+  String get settingsAdvancedRuntime => '运行时状态';
 
   @override
-  String get settingsAdvancedBackendDesc => '覆盖移动端使用的端脑基础地址与管理员令牌。';
+  String get settingsAdvancedRuntimeDesc => '内存占用、服务状态与后台常驻';
 
   @override
   String get settingsBackendAdminTokenHint => '留空则用内嵌端脑那把（外部端脑需自行填写）';
@@ -2585,25 +2624,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get voiceNoteBrainAsrPending => '语音转写还没接上大脑的语音识别面 —— 打字问，或者等大脑那边接通。';
 
   @override
-  String get zitiGroup => '零信任';
-
-  @override
-  String get zitiGroupDesc => '把这台手机接进零信任网：连远端大脑，或把本机大脑发布出去';
-
-  @override
   String get zitiMode => '角色';
 
   @override
   String get zitiModeOff => '不走零信任';
 
   @override
+  String get zitiModeOffDesc => '本机跑自己的大脑，不进零信任网';
+
+  @override
   String get zitiModeClient => '连远端大脑';
+
+  @override
+  String get zitiModeClientDesc => '本地不起大脑，那个端口上坐的是零信任代理';
 
   @override
   String get zitiModeServer => '发布本机大脑';
 
   @override
-  String get zitiModeHint => '选完要保存；角色在启动时定死，重启 App 后生效';
+  String get zitiModeServerDesc => '把本机大脑发到零信任网，别的设备反过来用它的脑子';
 
   @override
   String get zitiService => '服务名';
@@ -2643,6 +2682,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get zitiClearIdentity => '删除身份';
+
+  @override
+  String get zitiIdentityImportTitle => '粘贴身份 JSON';
+
+  @override
+  String get zitiLoadFailed => '读不到零信任配置';
 
   @override
   String get zitiSavedHint => '已保存（重启 App 生效）';
@@ -2775,75 +2820,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get imageActionNoImage => '这张图已经读不到了（可能已被系统清理）';
-
-  @override
-  String get lanBrainGroupTitle => '局域网大脑';
-
-  @override
-  String get lanBrainGroupDesc => '不用内嵌大脑时，发现并连接局域网里另一台（桌面端）的大脑';
-
-  @override
-  String get lanBrainScan => '扫描局域网大脑';
-
-  @override
-  String get lanBrainScanning => '扫描中…';
-
-  @override
-  String get lanBrainNone => '没扫到 —— 确认桌面端已在设置里打开「局域网发现」，且两台设备在同一网络';
-
-  @override
-  String get lanBrainEmbeddedActive => '当前使用内嵌大脑（本机）';
-
-  @override
-  String lanBrainCurrent(String url) {
-    return '当前连接局域网大脑：$url';
-  }
-
-  @override
-  String lanBrainSelected(String name) {
-    return '已选中：$name（探活后贴凭据）';
-  }
-
-  @override
-  String get lanBrainProbing => '正在确认这一台是不是端脑…';
-
-  @override
-  String lanBrainProbeOk(String name) {
-    return '确认是端脑：$name';
-  }
-
-  @override
-  String get lanBrainProbeFail => '探活失败 —— 那台不可达，或不是我们的端脑';
-
-  @override
-  String get lanBrainAdminToken => '管理员令牌（admin token）';
-
-  @override
-  String get lanBrainAdminTokenPlaceholder => '从桌面端「设置 → 管理员令牌」复制粘贴';
-
-  @override
-  String get lanBrainTokenHint => '写门只认 admin token；不填就连上了也打不开任何门';
-
-  @override
-  String get lanBrainShadowKeyOptional => '影子锁（可选）';
-
-  @override
-  String get lanBrainShadowKeyPlaceholder => '只填 admin token 也能用（读门也认它）';
-
-  @override
-  String get lanBrainTokenRequired => '先贴 admin token —— 空凭据连上了也打不开门';
-
-  @override
-  String get lanBrainConnect => '连接这台大脑';
-
-  @override
-  String get lanBrainConnected => '已连接并立即生效';
-
-  @override
-  String get lanBrainBackToEmbedded => '回到内嵌大脑';
-
-  @override
-  String get lanBrainCleartextWarning => '注意：局域网直连是明文 HTTP，凭据在网内可见（加密接入另档提供）';
 
   @override
   String get libraryTitle => '资料库';
@@ -3065,9 +3041,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get capabilityCardGlobalDefaults => '全局默认模型';
-
-  @override
-  String get capabilityCardAgentDefaults => '各 agent 默认模型';
 
   @override
   String get capabilityCardDefaultsDesc => '在 Agent 页面设置';
@@ -3427,4 +3400,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String memoryResetFailed(String reason) {
     return '清不掉：$reason';
   }
+
+  @override
+  String get debugLanTitle => '调试口（局域网 · 免鉴权）';
+
+  @override
+  String get debugLanWarning => '开启后，同一局域网内的任何人都能读写这台大脑的记忆与配置。用完请关。';
+
+  @override
+  String get debugLanSwitch => '把大脑接口敞给局域网';
+
+  @override
+  String get debugLanStatusUnknown => '调试口状态：读取中…';
+
+  @override
+  String get debugLanStatusOff => '调试口状态：未开启';
+
+  @override
+  String debugLanStatusListening(int port) {
+    return '调试口状态：正在监听 $port（免鉴权）';
+  }
+
+  @override
+  String get debugLanStatusFailed => '调试口状态：启动失败（原因见设备日志）';
+
+  @override
+  String get debugLanStatusUnsupported => '调试口状态：当前安装的包不支持（要装新包才生效）';
+
+  @override
+  String get debugLanShowAddresses => '查看本机地址';
+
+  @override
+  String get debugLanRestart => '重启大脑';
+
+  @override
+  String get debugLanRestartHint => '开关改动在重启大脑后生效。';
+
+  @override
+  String get debugLanThisDevice => '本机 IP';
 }

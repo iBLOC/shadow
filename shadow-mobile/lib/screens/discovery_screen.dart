@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../providers/ziti_config_provider.dart';
+import '../router/app_router.dart';
 import '../services/mdns_discovery.dart';
+import '../services/ziti_config_service.dart';
 import '../generated/l10n/app_localizations.dart';
 
 /// 发现的设备信息
@@ -129,6 +133,20 @@ final discoveryProvider = StateNotifierProvider<DiscoveryNotifier, DiscoveryStat
 });
 
 /// 发现页面
+///
+/// ## ⚠️ 门控（2026-12-04 用户裁定）
+///
+/// 「只有有了零信任才有设备发现，否则就只有本机」⇒ ⇒ 这一面**只在零信任
+/// 开启时可用**：不自动扫描、不给「手动添加」、不给刷新按钮。
+///
+/// ⚠️ **深链也拦** —— 这一面不只从设置页那一行进来（`/discovery` 是可
+/// 深链的路由）⇒ ⇒ 门控必须在这一面自己再判一次，不能只靠入口那一行不画。
+///
+/// ⚠️ **加载中 / 读不到 ⇒ ⇒ 不可用**（fail-closed）⇒ ⇒ 不给一个「看起来
+/// 能扫其实没门」的面。
+///
+/// ⚠️ **传输仍是局域网 mDNS** —— 门控是**准入门**，不是加密传输；把发现
+/// 搬到零信任传输上是另一笔账（见台账「仍然欠着的」）。
 class DiscoveryPage extends ConsumerStatefulWidget {
   const DiscoveryPage({super.key});
 
@@ -137,22 +155,32 @@ class DiscoveryPage extends ConsumerStatefulWidget {
 }
 
 class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
-  @override
-  void initState() {
-    super.initState();
-    // 自动扫描
-    Future.microtask(() {
-      ref.read(discoveryProvider.notifier).startScan();
-    });
-  }
+  /// 已经自动扫过一次了吗（原来在 `initState` 里无条件扫 —— 那正是要摘的）。
+  bool _started = false;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final discoveryState = ref.watch(discoveryProvider);
+
+    final zitiAsync = ref.watch(zitiConfigProvider);
+    final allowed = zitiAsync.maybeWhen(
+      data: (config) => config.mode != ZitiMode.off,
+      orElse: () => false,
+    );
+
+    // 第一次允许时自动扫一次（副作用排在帧后，不在 build 里直接打通道）。
+    if (allowed && !_started) {
+      _started = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(discoveryProvider.notifier).startScan();
+      });
+    }
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(AppLocalizations.of(context)!.discoveryTitle),
+        title: Text(l10n.discoveryTitle),
         actions: [
           IconButton(
             icon: discoveryState.isScanning
@@ -162,138 +190,143 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.refresh),
-            onPressed: discoveryState.isScanning
+            onPressed: (!allowed || discoveryState.isScanning)
                 ? null
                 : () => ref.read(discoveryProvider.notifier).startScan(),
           ),
         ],
       ),
-      body: Column(
-        children: [
-          // 错误提示
-          if (discoveryState.error != null)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              margin: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.red.shade50,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.red.shade200),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.error_outline, color: Colors.red.shade700, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      discoveryState.error!,
-                      style: TextStyle(color: Colors.red.shade700),
+      body: !allowed
+          ? const _ZitiGateNotice()
+          : Column(
+              children: [
+                // 错误提示
+                if (discoveryState.error != null)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.red.shade200),
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 18),
-                    onPressed: () => ref.read(discoveryProvider.notifier).clearError(),
-                  ),
-                ],
-              ),
-            ),
-
-          // 扫描状态
-          if (discoveryState.isScanning)
-            Padding(
-              padding: EdgeInsets.all(16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(width: 16),
-                  Text(AppLocalizations.of(context)!.discoveryScanning),
-                ],
-              ),
-            ),
-
-          // 设备列表
-          Expanded(
-            child: discoveryState.devices.isEmpty && !discoveryState.isScanning
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    child: Row(
                       children: [
-                        Icon(
-                          Icons.wifi_find,
-                          size: 64,
-                          color: Colors.grey.shade400,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          AppLocalizations.of(context)!.discoveryNoDevices,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: Colors.grey.shade600,
+                        Icon(Icons.error_outline, color: Colors.red.shade700, size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            discoveryState.error!,
+                            style: TextStyle(color: Colors.red.shade700),
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          AppLocalizations.of(context)!.discoveryNoDevicesHint,
-                          style: TextStyle(color: Colors.grey.shade500),
+                        IconButton(
+                          icon: const Icon(Icons.close, size: 18),
+                          onPressed: () => ref.read(discoveryProvider.notifier).clearError(),
                         ),
                       ],
                     ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: discoveryState.devices.length,
-                    itemBuilder: (context, index) {
-                      final device = discoveryState.devices[index];
-                      final isActive = discoveryState.activeDevice?.id == device.id;
-                      return _DeviceCard(
-                        device: device,
-                        isActive: isActive,
-                        onSetActive: () {
-                          ref.read(discoveryProvider.notifier).setActiveDevice(device);
-                        },
-                        onRemove: () {
-                          ref.read(discoveryProvider.notifier).removeDevice(device.id);
-                        },
-                      );
-                    },
                   ),
-          ),
 
-          // 底部信息
-          if (discoveryState.lastScan != null)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    AppLocalizations.of(context)!.discoveryLastScan('${discoveryState.lastScan!.hour}:${discoveryState.lastScan!.minute.toString().padLeft(2, '0')}'),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey.shade500,
+                // 扫描状态
+                if (discoveryState.isScanning)
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const CircularProgressIndicator(),
+                        const SizedBox(width: 16),
+                        Text(l10n.discoveryScanning),
+                      ],
                     ),
                   ),
-                  Text(
-                    AppLocalizations.of(context)!.discoveryDeviceCount(discoveryState.devices.length),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey.shade500,
+
+                // 设备列表
+                Expanded(
+                  child: discoveryState.devices.isEmpty && !discoveryState.isScanning
+                      ? Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.wifi_find,
+                                size: 64,
+                                color: Colors.grey.shade400,
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                l10n.discoveryNoDevices,
+                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  color: Colors.grey.shade600,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                l10n.discoveryNoDevicesHint,
+                                style: TextStyle(color: Colors.grey.shade500),
+                              ),
+                            ],
+                          ),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          itemCount: discoveryState.devices.length,
+                          itemBuilder: (context, index) {
+                            final device = discoveryState.devices[index];
+                            final isActive = discoveryState.activeDevice?.id == device.id;
+                            return _DeviceCard(
+                              device: device,
+                              isActive: isActive,
+                              onSetActive: () {
+                                ref.read(discoveryProvider.notifier).setActiveDevice(device);
+                              },
+                              onRemove: () {
+                                ref.read(discoveryProvider.notifier).removeDevice(device.id);
+                              },
+                            );
+                          },
+                        ),
+                ),
+
+                // 底部信息
+                if (discoveryState.lastScan != null)
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          l10n.discoveryLastScan('${discoveryState.lastScan!.hour}:${discoveryState.lastScan!.minute.toString().padLeft(2, '0')}'),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade500,
+                          ),
+                        ),
+                        Text(
+                          l10n.discoveryDeviceCount(discoveryState.devices.length),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade500,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
+              ],
             ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showAddManualDialog(context),
-        child: const Icon(Icons.add),
-      ),
+      floatingActionButton: allowed
+          ? FloatingActionButton(
+              onPressed: () => _showAddManualDialog(context),
+              child: const Icon(Icons.add),
+            )
+          : null,
     );
   }
 
   void _showAddManualDialog(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final hostController = TextEditingController();
     final portController = TextEditingController(text: '60080');
     final nameController = TextEditingController();
@@ -301,14 +334,14 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(AppLocalizations.of(context)!.discoveryAddManually),
+        title: Text(l10n.discoveryAddManually),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: hostController,
               decoration: InputDecoration(
-                labelText: AppLocalizations.of(context)!.commonHostAddress,
+                labelText: l10n.commonHostAddress,
                 hintText: '192.168.1.100',
               ),
             ),
@@ -316,7 +349,7 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
             TextField(
               controller: portController,
               decoration: InputDecoration(
-                labelText: AppLocalizations.of(context)!.commonPort,
+                labelText: l10n.commonPort,
                 hintText: '60080',
               ),
               keyboardType: TextInputType.number,
@@ -325,7 +358,7 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
             TextField(
               controller: nameController,
               decoration: InputDecoration(
-                labelText: AppLocalizations.of(context)!.discoveryDeviceNameOptional,
+                labelText: l10n.discoveryDeviceNameOptional,
                 hintText: 'My Shadow Node',
               ),
             ),
@@ -334,7 +367,7 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: Text(AppLocalizations.of(context)!.cancel),
+            child: Text(l10n.cancel),
           ),
           ElevatedButton(
             onPressed: () {
@@ -354,9 +387,52 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
                 Navigator.of(context).pop();
               }
             },
-            child: Text(AppLocalizations.of(context)!.commonAdd),
+            child: Text(l10n.commonAdd),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 零信任没开时的门控面 —— **把「为什么不能用」说清楚**，并给一条去设置的路。
+///
+/// ⚠️ 这不是「预期内交互的提示」（那一族不许加噪音）—— 这是**功能不可用**
+/// 的状态说明：用户点进来看到空屏却不知道为什么 ⇒ ⇒ 才是噪音。
+class _ZitiGateNotice extends StatelessWidget {
+  const _ZitiGateNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.shield_outlined, size: 56, color: Colors.grey.shade400),
+            const SizedBox(height: 16),
+            Text(
+              l10n.discoveryRequiresZiti,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: Colors.grey.shade700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              l10n.discoveryRequiresZitiDesc,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey.shade600),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () => context.push(AppRoutes.settings),
+              child: Text(l10n.discoveryGoToSettings),
+            ),
+          ],
+        ),
       ),
     );
   }

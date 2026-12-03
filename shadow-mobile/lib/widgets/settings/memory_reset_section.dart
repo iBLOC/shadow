@@ -116,6 +116,16 @@ class _MemoryResetSectionState extends ConsumerState<MemoryResetSection> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
+            l10n.memoryResetTitle,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+              color: scheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const SizedBox(height: 4),
+          Text(
             l10n.memoryResetDesc,
             style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
           ),

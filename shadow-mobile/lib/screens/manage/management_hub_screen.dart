@@ -32,8 +32,9 @@ import '../settings_screen.dart';
 /// `/ontology`、`/library`、`/memory?tab=ontology` 都还在）。
 ///
 /// ⚠️ **默认模型只有一份实现** —— 全局默认模型与各 agent 默认模型**都在
-/// Agent 页**（/manage/agents）⇒ ⇒ 这里只给**入口**（两张卡）⇒ ⇒ 同一个
-/// 设置**不摆两处**（两份实现 ⇒ ⇒ 漂）。
+/// Agent 页**（/manage/agents）⇒ ⇒ 这里只给**入口**（**一张**卡：2026-12-04
+/// 去掉第二张 —— 两张卡跳同一个页面、副标题逐字相同）⇒ ⇒ 同一个设置
+/// **不摆两处**（两份实现 ⇒ ⇒ 漂）。
 class ManagementHubScreen extends ConsumerWidget {
   const ManagementHubScreen({super.key});
 
@@ -112,26 +113,15 @@ class ManagementHubScreen extends ConsumerWidget {
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           sliver: SliverToBoxAdapter(
-            child: Row(
-              children: [
-                Expanded(
-                  child: _ManagementCard(
-                    icon: Icons.tune,
-                    title: l10n.capabilityCardGlobalDefaults,
-                    subtitle: l10n.capabilityCardDefaultsDesc,
-                    onTap: () => context.push('/manage/agents'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _ManagementCard(
-                    icon: Icons.smart_toy_outlined,
-                    title: l10n.capabilityCardAgentDefaults,
-                    subtitle: l10n.capabilityCardDefaultsDesc,
-                    onTap: () => context.push('/manage/agents'),
-                  ),
-                ),
-              ],
+            // ⚠️ **一张卡就够**（2026-12-04）—— 原来这里并排两张入口卡：
+            // 「全局默认模型」与「各 agent 默认模型」，**跳的是同一个页面**
+            // （/manage/agents）、副标题也逐字相同 ⇒ ⇒ 同一件事两个入口。
+            // Agent 页那张表本来就同时管全局与各 agent 的默认 ⇒ ⇒ 只留一张。
+            child: _ManagementCard(
+              icon: Icons.tune,
+              title: l10n.capabilityCardGlobalDefaults,
+              subtitle: l10n.capabilityCardDefaultsDesc,
+              onTap: () => context.push('/manage/agents'),
             ),
           ),
         ),

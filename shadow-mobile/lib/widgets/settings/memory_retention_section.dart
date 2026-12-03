@@ -155,6 +155,16 @@ class _MemoryRetentionSectionState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+          Text(
+            l10n.memoryRetentionTitle,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+              color: scheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const SizedBox(height: 4),
             Row(
               children: [
                 Icon(Icons.cloud_off_outlined, size: 18, color: scheme.error),
@@ -187,6 +197,20 @@ class _MemoryRetentionSectionState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(
+            l10n.memoryRetentionTitle,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+              color: scheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            l10n.memoryRetentionDesc,
+            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
               Container(

@@ -2,24 +2,33 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/providers/log_provider.dart';
+import 'package:shadow_mobile/providers/ziti_config_provider.dart';
 import 'package:shadow_mobile/screens/settings_screen.dart';
 import 'package:shadow_mobile/services/log_service.dart';
+import 'package:shadow_mobile/services/ziti_config_service.dart';
 import 'package:shadow_mobile/widgets/log_panel_section.dart';
+import 'package:shadow_mobile/widgets/settings/astryx_controls.dart';
+import 'package:shadow_mobile/widgets/settings/memory_reset_section.dart';
+import 'package:shadow_mobile/widgets/settings/memory_retention_section.dart';
+import 'package:shadow_mobile/widgets/settings/memory_storage_section.dart';
 import 'package:shadow_mobile/widgets/settings/settings_row.dart';
 
 import 'test_helper.dart';
 
 /// 设置页 —— 重构后的契约。
 ///
-/// 2026-10-29 之前这里是 18 个平铺 `ListTile`（审计 F6）。现在改成
-/// **4 组 + 高级折叠 + 危险操作隔离**，并整体换成 shadcn 组件。
+/// 2026-10-29 之前这里是 18 个平铺 `ListTile`（审计 F6）；2026-12-04 之前是
+/// 12 组平铺（用户逐字：「设置页面种类繁多」）。现在是
+/// **5 组常驻 ＋ 折叠的「系统与诊断」＋ 危险操作隔离**。
 ///
 /// 这些测试锁的是**结构契约**，不是像素：
-///  - 分组存在且标题正确
+///  - 五个常驻组在，且旧的三个组标题与「局域网大脑」**不在**
 ///  - 折叠区**折叠时不构建**子树（不是「不显示」）
-///  - TTS 从 4 个平铺 tile 收成 1 组 2 项
+///  - 零信任卡用**行语言**（下拉在行尾、导入面板默认收起）
+///  - 设备发现**只在零信任开启时**出现（用户裁定）
 ///  - 破坏性操作单独隔离，且**必须二次确认**
 /// 日志服务替身 —— 真身会去连 MNN / Prefrontal 的流，测试里没这个通道。
 class _MockLogService extends LogService {
@@ -33,6 +42,7 @@ void main() {
   Future<void> pumpSettings(
     WidgetTester tester, {
     VoidCallback? onReset,
+    ZitiMode zitiMode = ZitiMode.off,
   }) async {
     await pumpWidgetForTest(
       tester,
@@ -50,6 +60,12 @@ void main() {
               usagePercent: 50,
             ),
           ),
+          // ⚠️ **门控与零信任卡读的是同一格**（卡片不自己读盘）⇒ ⇒
+          // 设备发现那一行的可见性与卡片的四行都由它决定。
+          zitiConfigProvider.overrideWith(
+            (ref) async => ZitiConfig(mode: zitiMode),
+          ),
+          zitiIdentitySummaryProvider.overrideWith((ref) async => null),
         ],
         child: withShadTheme(
           MaterialApp(
@@ -69,6 +85,9 @@ void main() {
         ),
       ),
     );
+    // 零信任卡从 provider 播种本地状态要一拍（await + setState）。
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
   }
 
   /// 设置页很长，危险操作区在 800×600 测试窗之外 —— 先滚到可见再点。
@@ -87,31 +106,46 @@ void main() {
       expect(find.text('Settings'), findsOneWidget);
     });
 
-    testWidgets('四个主分组都在', (WidgetTester tester) async {
+    testWidgets('五个常驻组都在（12 组并成 5 组）', (WidgetTester tester) async {
       await pumpSettings(tester);
 
       final l10n = l10nOf(tester);
       expect(find.text(l10n.settingsGroupAppearance), findsOneWidget);
       expect(find.text(l10n.settingsGroupVoice), findsOneWidget);
-      expect(find.text(l10n.settingsGroupRuntime), findsOneWidget);
-      expect(find.text(l10n.settingsGroupConnections), findsOneWidget);
+      expect(find.text(l10n.settingsGroupRemote), findsOneWidget);
+      expect(find.text(l10n.settingsGroupMemory), findsOneWidget);
+      expect(find.text(l10n.settingsGroupCapabilities), findsOneWidget);
+      // 折叠的那一组也在（只是内容不构建）。
+      expect(find.text(l10n.settingsGroupDiagnostics), findsOneWidget);
     });
 
-    testWidgets('高级分组默认折叠 —— 内容根本不构建', (WidgetTester tester) async {
+    testWidgets('旧的「运行时」「连接」「高级」三组与局域网大脑都不在', (
+      WidgetTester tester,
+    ) async {
+      await pumpSettings(tester);
+
+      // ⚠️ 用**字面量** —— 那几个键随组一起删了（留着就是死键）。
+      // 新组名里含同样的词（"Connections & remote brain"）⇒ ⇒ find.text
+      // 比的是**整串**，不会被子串误伤。
+      expect(find.text('Runtime'), findsNothing);
+      expect(find.text('Connections'), findsNothing);
+      expect(find.text('Advanced'), findsNothing);
+      // 局域网大脑整条删除（用户逐字：「局域网发现是十分不安全的删除这个功能」）。
+      expect(find.text('LAN brain'), findsNothing);
+      expect(find.text('局域网大脑'), findsNothing);
+    });
+
+    testWidgets('系统与诊断默认折叠 —— 内容根本不构建', (WidgetTester tester) async {
       await pumpSettings(tester);
 
       final l10n = l10nOf(tester);
-      // 「日志」折叠标题在；「端脑后端地址」整条**已删**（2026-11-13 产品
-      // 裁定：客户端不允许手工填地址，后端只能**选**零信任/局域网的程序）
-      // ⇒ 标题该**找不着** —— 这一格是删除本身的回归钉。
+      // 两个折叠标题在。
+      expect(find.text(l10n.settingsAdvancedRuntime), findsOneWidget);
       expect(find.text(l10n.settingsAdvancedLogs), findsOneWidget);
-      expect(find.text(l10n.settingsAdvancedBackend), findsNothing);
-      // 但折叠区里的内容不在（日志面板只有展开后才渲染）
-      expect(find.text(l10n.commonSave), findsNothing);
+      // 但折叠区里的内容不在（日志面板 / 内存那一格只有展开后才渲染）。
+      expect(find.byType(LogPanelSection), findsNothing);
+      expect(find.byType(MemoryUsageBlock), findsNothing);
       // 旧入口整条删除 ⇒ 那两个标题不该再出现。
-      // ⚠️ 这里用**字面量**而不是 l10nOf —— 那些键随旧入口一起删了，
-      //    用 l10nOf 反而要留着死键。测试跑的 locale 是 supportedLocales 的
-      //    第一个 ⇒ zh。
       expect(find.text('遗留运行时'), findsNothing);
       expect(find.text('嵌入式 Prefrontal'), findsNothing);
     });
@@ -132,13 +166,27 @@ void main() {
       expect(find.text(l10n.logsEmpty), findsOneWidget);
     });
 
-    testWidgets('手工「端脑后端地址」表单整条不在（只许选，不许填）', (WidgetTester tester) async {
+    testWidgets('展开「运行时状态」后内存那一格才建起来', (WidgetTester tester) async {
       await pumpSettings(tester);
 
-      // 地址输入框的占位符与保存按钮都不该出现在树上 —— 配置字段仍在
-      // （AppConfigService 内部槽位，读面不动），但**界面入口已收口**。
+      final l10n = l10nOf(tester);
+      await tapVisible(tester, find.text(l10n.settingsAdvancedRuntime));
+
+      expect(find.byType(MemoryUsageBlock), findsOneWidget);
+      expect(find.text(l10n.settingsMemoryUsage), findsOneWidget);
+    });
+
+    testWidgets('手工「端脑后端地址」表单整条不在（只许选，不许填）', (
+      WidgetTester tester,
+    ) async {
+      await pumpSettings(tester);
+
+      // 地址输入框的占位符不该出现在树上 —— 配置字段仍在（AppConfigService
+      // 内部槽位，读面不动），但**界面入口已收口**。
+      //
+      // ⚠️ 这里**不能**再断「Save 不在」—— 零信任卡现在有一行保存（行语言
+      // 的第四格），Save 这个词在页面上是合法存在的。
       expect(find.text('http://127.0.0.1:60080'), findsNothing);
-      expect(find.text(l10nOf(tester).commonSave), findsNothing);
     });
 
     testWidgets('弹层里没有 Material 祖先也不崩（ShadSheet 不提供 Material）', (
@@ -154,6 +202,68 @@ void main() {
       expect(find.text(l10n.settingsSurfaceInk), findsOneWidget);
       expect(find.text(l10n.settingsChatBackgroundPick), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('零信任卡用行语言（2026-12-04 换皮）', () {
+    testWidgets('四格都是行；角色是行尾下拉；导入面板默认收起', (
+      WidgetTester tester,
+    ) async {
+      await pumpSettings(tester);
+
+      final l10n = l10nOf(tester);
+      // 行标题在（不再是裸 Text + Wrap 按钮）。
+      expect(find.text(l10n.zitiMode), findsOneWidget);
+      expect(find.text(l10n.zitiService), findsOneWidget);
+      // ⚠️ 英文里 `zitiIdentity` 与身份导航行的 `identityTitle` **同词**
+      // ⇒ ⇒ 标题钉 findsWidgets，卡片那一行**唯一**的副标题钉 1。
+      expect(find.text(l10n.zitiIdentity), findsWidgets);
+      expect(find.text(l10n.zitiIdentityNone), findsOneWidget);
+      // 角色用下拉（与 TTS 引擎、能力授权同一套装配形状）。
+      expect(find.byType(ShadSelect<ZitiMode>), findsOneWidget);
+      // ⚠️ **导入面板默认收起** —— 原来那张卡常驻一个 120px 的 textarea。
+      expect(find.byType(SettingTextarea), findsNothing);
+    });
+
+    testWidgets('点「导入身份」才把粘贴面板展开', (WidgetTester tester) async {
+      await pumpSettings(tester);
+
+      final l10n = l10nOf(tester);
+      await tapVisible(tester, find.text(l10n.zitiImport));
+
+      expect(find.byType(SettingTextarea), findsOneWidget);
+      expect(find.text(l10n.zitiIdentityImportTitle), findsOneWidget);
+    });
+  });
+
+  group('设备发现只在零信任开启时可用（用户裁定）', () {
+    testWidgets('零信任没开 ⇒ ⇒ 那一行不画', (WidgetTester tester) async {
+      await pumpSettings(tester);
+
+      final l10n = l10nOf(tester);
+      expect(find.text(l10n.settingsDeviceDiscovery), findsNothing);
+      // 负控：同一组的其它行照常在（否则「门控」与「整组坏了」长得一样）。
+      expect(find.text(l10n.telencephalonFlows), findsOneWidget);
+    });
+
+    testWidgets('零信任开着 ⇒ ⇒ 那一行在', (WidgetTester tester) async {
+      await pumpSettings(tester, zitiMode: ZitiMode.client);
+
+      final l10n = l10nOf(tester);
+      expect(find.text(l10n.settingsDeviceDiscovery), findsOneWidget);
+      expect(find.text(l10n.settingsDeviceDiscoveryDesc), findsOneWidget);
+    });
+  });
+
+  group('记忆三节并成一组', () {
+    testWidgets('三节都在「记忆」这一组里', (WidgetTester tester) async {
+      await pumpSettings(tester);
+
+      final l10n = l10nOf(tester);
+      expect(find.text(l10n.settingsGroupMemory), findsOneWidget);
+      expect(find.byType(MemoryStorageSection), findsOneWidget);
+      expect(find.byType(MemoryRetentionSection), findsOneWidget);
+      expect(find.byType(MemoryResetSection), findsOneWidget);
     });
   });
 
@@ -225,11 +335,7 @@ void main() {
   });
 
   group('能力入口可达', () {
-    // 2026-10-29：`/settings/encephalon` 的路由与页面早就有了，但设置页里
-    // **没有入口** —— 那个页面在 App 里点不到。这条测试锁住入口。
-    // 2026-11-07 刀三：入口从「连接」组挪到「高级」组（页面瘦身为纯
-    // 运行时：状态/启停/探针；模型选择在能力 tab）。
-    testWidgets('大脑运行时入口在高级组里', (WidgetTester tester) async {
+    testWidgets('大脑运行时入口在「连接与远端大脑」组里', (WidgetTester tester) async {
       await pumpSettings(tester);
 
       final l10n = l10nOf(tester);
@@ -241,20 +347,22 @@ void main() {
       await pumpSettings(tester);
 
       // 「遗留运行时」折叠区整体没了 ⇒ 「嵌入式 Prefrontal」那行再也点不到。
-      // ⚠️ 用**字面量**而不是 l10n 键钉 —— 那些键随旧入口一起删了；
-      // 这里要钉的是「那两行字不许再出现在设置页里」。
       expect(find.text('遗留运行时'), findsNothing);
       expect(find.text('嵌入式 Prefrontal'), findsNothing);
     });
 
-    testWidgets('设备发现 / 端脑流程入口都在；共鸣入口已摘（共鸣只有网页版）', (WidgetTester tester) async {
+    testWidgets('端脑流程与身份入口都在；共鸣入口已摘（共鸣只有网页版）', (
+      WidgetTester tester,
+    ) async {
       await pumpSettings(tester);
 
       final l10n = l10nOf(tester);
-      expect(find.text(l10n.settingsDeviceDiscovery), findsOneWidget);
       expect(find.text(l10n.telencephalonFlows), findsOneWidget);
-      // ⚠️ **2026-11-20 裁定：共鸣只有网页版** ⇒ 设置页不再有共鸣入口
-      //（那个入口的落点曾是一个打「不存在端点」的页面 ⇒ 失败长得像成功）。
+      // ⚠️ 英文里 `identityTitle`（身份导航行）与 `zitiIdentity`（零信任卡的
+      // 身份行）**同词** ⇒ ⇒ 标题钉 findsWidgets，**唯一**的那句副标题钉 1。
+      expect(find.text(l10n.identityTitle), findsWidgets);
+      expect(find.text(l10n.identityTitleDesc), findsOneWidget);
+      // ⚠️ **2026-11-20 裁定：共鸣只有网页版** ⇒ 设置页不再有共鸣入口。
       expect(find.text('Resonance管理'), findsNothing);
     });
   });

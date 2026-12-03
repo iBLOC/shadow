@@ -6,8 +6,10 @@ import 'package:go_router/go_router.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../generated/l10n/app_localizations.dart';
+import '../providers/ziti_config_provider.dart';
 import '../router/app_router.dart';
 import '../services/accessibility_controller.dart';
+import '../services/ziti_config_service.dart';
 import '../theme/app_tokens.g.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/glass_card.dart';
@@ -16,7 +18,6 @@ import '../widgets/settings/astryx_controls.dart';
 import '../widgets/settings/appearance_section.dart';
 import '../widgets/settings/background_run_settings_group.dart';
 import '../widgets/settings/capability_grants_section.dart';
-import '../widgets/settings/lan_brain_settings_group.dart';
 import '../widgets/settings/memory_storage_section.dart';
 import '../widgets/settings/memory_retention_section.dart';
 import '../widgets/settings/memory_reset_section.dart';
@@ -97,29 +98,40 @@ class SystemMemoryInfo {
   }
 }
 
-/// 设置页 —— **4 组 + 高级折叠**，而不是 18 个平铺 tile。
+/// 设置页 —— **5 组常驻 ＋ 折叠的「系统与诊断」＋ 危险区**。
 ///
-/// ## 为什么分组（审计 F6）
+/// ## 为什么是 5 组（2026-12-04 用户裁定）
 ///
-/// 原来 18 个平铺 `ListTile` 混了四类不该在一起的东西：
-/// 外观 / 子系统内部（TTS 独占 4 个 tile）/ 运维（logs / resonance / flows）
-/// / 破坏性（重置引擎）。
-///
-/// 现在的结构：
+/// 原来这一页平铺 12 组（外观／语音与辅助／运行时／连接／能力授权／记忆存储／
+// 记忆保留／记忆重置／零信任／局域网大脑／高级／危险操作）⇒ ⇒ 用户点名
+/// 「设置页面种类繁多」。现在按**用户会怎么想**并成 5 组：
 ///
 /// ```
-/// ① 外观        主题 · 主题色 · 玻璃强度 · 对话框背景
-/// ② 语音与辅助  TTS（1 组 2 项）· 无障碍
-/// ③ 运行时      内存 · 服务状态 · 模型仓库
-/// ④ 连接        设备发现 · 局域网大脑 · 端脑流程 · 嵌入式大脑
-///               （⚠️ 2026-11-20：共鸣那一格已摘 —— 共鸣只有网页版）
-/// ⑤ 能力授权    日历读/写 · 联系人 · 短信 · 相册（每项独立一档）
-/// ⚙ 高级（折叠） 日志 · 后端地址
-/// ⚠ 危险操作     重置引擎（独立成块，二次确认）
+/// ① 外观            主题 · 主题色 · 玻璃强度 · 对话框背景
+/// ② 语音与辅助      TTS（1 组 2 项）· 无障碍
+/// ③ 连接与远端大脑  零信任角色 · 设备发现（仅零信任开启时）· 端脑流程 ·
+///                   身份 · 大脑运行时
+/// ④ 记忆            存储 · 保留期 · 完全重置（同一组三节）
+/// ⑤ 能力授权        日历读/写 · 联系人 · 短信 · 相册（每项独立一档）
+/// ⚙ 系统与诊断（折叠） 运行时状态（内存 · 服务 · 后台常驻）· 日志
+/// ⚠ 危险操作        重置引擎（独立成块，二次确认）
 /// ```
 ///
-/// 破坏性操作**单独隔离**在最底部并要求确认 —— 它跟外观同列时，
-/// 点错了不可逆。
+/// ## ⚠️ 局域网大脑**整条删除**（2026-12-04 用户逐字）
+///
+/// 「局域网发现是十分不安全的删除这个功能」⇒ ⇒ 那一组、那张卡、那条 mDNS
+/// 扫描与凭据落槽全摘；存量配置在 `AppConfigService` 里**作废**（明文 HTTP
+/// 发 admin token ⇒ ⇒ 留着就是继续漏）。
+///
+/// ## ⚠️ 设备发现**只在零信任开启时可用**（同一句裁定）
+///
+/// 「只有有了零信任才有设备发现，否则就只有本机」⇒ ⇒ 这一行的可见性由
+/// [zitiConfigProvider] 决定：读不到 / 加载中 / `off` ⇒ ⇒ **不画**
+/// （fail-closed）⇒ ⇒ 发现页那一面自己再门一次（深链进来也不给扫）。
+///
+/// ## 破坏性操作单独隔离
+///
+/// 重置引擎仍然单独成块并要求确认 —— 它跟外观同列时，点错了不可逆。
 class SettingsScreen extends ConsumerWidget {
   /// **破坏性动作**（清当前会话／重置运行时）—— ⚠️ **为空 ⇒ ⇒ 危险区整块
   /// 不画** ⇒ ⇒ **不给一个点了没反应的按钮**（失败长得像成功）。
@@ -150,6 +162,14 @@ class SettingsScreen extends ConsumerWidget {
     // 在 null 检查后**不会**被提升 ⇒ ⇒ 得自己拿一份）。
     final reset = onReset;
 
+    // ⚠️ **设备发现的门控** —— 零信任没开 / 还在读 / 读不到 ⇒ ⇒ 不画那一行
+    // （fail-closed：不给一个「看起来能用其实没门」的入口）。
+    final zitiAsync = ref.watch(zitiConfigProvider);
+    final discoveryAllowed = zitiAsync.maybeWhen(
+      data: (config) => config.mode != ZitiMode.off,
+      orElse: () => false,
+    );
+
     final content = Container(
       padding: const EdgeInsets.all(AppTokens.spaceLg),
       child: SingleChildScrollView(
@@ -157,267 +177,188 @@ class SettingsScreen extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-              // ── ① 外观 ───────────────────────────────────────────
-              _Section(
-                children: [
-                  SettingsGroup(
-                    title: l10n.settingsGroupAppearance,
-                    icon: Icons.palette_outlined,
-                    children: [
-                      SettingsBlock(children: const [AppearanceSectionBody()]),
-                    ],
-                  ),
-                ],
-              ),
+            // ── ① 外观 ───────────────────────────────────────────
+            _Section(
+              children: [
+                SettingsGroup(
+                  title: l10n.settingsGroupAppearance,
+                  icon: Icons.palette_outlined,
+                  children: const [
+                    SettingsBlock(children: [AppearanceSectionBody()]),
+                  ],
+                ),
+              ],
+            ),
 
-              // ── ② 语音与辅助 ─────────────────────────────────────
-              _Section(
-                children: [
-                  SettingsGroup(
-                    title: l10n.settingsGroupVoice,
-                    icon: Icons.mic_none,
-                    children: [
-                      SettingsBlock(children: const [TtsSettingsGroup()]),
-                      const SettingSeparator(),
-                      const AccessibilityRow(),
-                    ],
-                  ),
-                ],
-              ),
+            // ── ② 语音与辅助 ─────────────────────────────────────
+            //
+            // ⚠️ 块之间**不再手插** `SettingSeparator` —— `SettingsGroup` 自己
+            // 就会在子块之间插一条 ⇒ ⇒ 原来这里多写一条 ⇒ ⇒ 两条线叠在一起
+            // （「卡片样式混乱」的其中一格）。
+            _Section(
+              children: [
+                SettingsGroup(
+                  title: l10n.settingsGroupVoice,
+                  icon: Icons.mic_none,
+                  children: const [
+                    SettingsBlock(children: [TtsSettingsGroup()]),
+                    AccessibilityRow(),
+                  ],
+                ),
+              ],
+            ),
 
-              // ── ③ 运行时 ─────────────────────────────────────────
-              _Section(
-                children: [
-                  SettingsGroup(
-                    title: l10n.settingsGroupRuntime,
-                    icon: Icons.memory,
-                    children: [
-                      const MemoryUsageBlock(),
-                      const SettingSeparator(),
-                      const ServiceStatusBlock(),
-                      const SettingSeparator(),
-                      // v2.9 — 后台常驻（前台服务保活）。
-                      const BackgroundRunSettingsGroup(),
-                    ],
-                  ),
-                ],
-              ),
-
-              // ── ④ 连接 ───────────────────────────────────────────
-              _Section(
-                children: [
-                  SettingsGroup(
-                    title: l10n.settingsGroupConnections,
-                    icon: Icons.hub_outlined,
-                    children: [
-                      SettingsBlock(
-                        children: [
+            // ── ③ 连接与远端大脑 ─────────────────────────────────
+            //
+            // ⚠️ 零信任这一层是**这台手机在零信任网里的角色**（连远端大脑／
+            // 发布本机大脑／不走）⇒ ⇒ 与「能力授权」那种逐项开关**不是**一回事
+            // ⇒ ⇒ 单独一块，别混进去。
+            _Section(
+              children: [
+                SettingsGroup(
+                  title: l10n.settingsGroupRemote,
+                  icon: Icons.hub_outlined,
+                  description: l10n.settingsGroupRemoteDesc,
+                  children: [
+                    SettingsBlock(children: const [ZitiSettingsGroup()]),
+                    SettingsBlock(
+                      children: [
+                        // ⚠️ **只有零信任开着才有设备发现**（用户裁定）。
+                        if (discoveryAllowed)
                           _NavRow(
                             icon: Icons.wifi_find,
                             title: l10n.settingsDeviceDiscovery,
                             subtitle: l10n.settingsDeviceDiscoveryDesc,
-                            onTap: () => context.push('/discovery'),
+                            onTap: () => context.push(AppRoutes.discovery),
                           ),
+                        _NavRow(
+                          icon: Icons.account_tree,
+                          title: l10n.telencephalonFlows,
+                          subtitle: l10n.telencephalonFlowsDesc,
+                          onTap: () => context.push('/flows'),
+                        ),
+                        _NavRow(
+                          icon: Icons.badge_outlined,
+                          title: l10n.identityTitle,
+                          subtitle: l10n.identityTitleDesc,
+                          onTap: () => context.push(AppRoutes.identity),
+                        ),
+                        // 大脑运行时（嵌入式大脑）—— **子系统内部**的面：
+                        // 状态 / 启停 / 推理探针。模型选择已收到能力 tab
+                        // （默认模型首卡＋叶区 Agents 页），这里不再管模型。
+                        _NavRow(
+                          icon: Icons.psychology_alt,
+                          title: l10n.settingsEncephalonEmbedded,
+                          subtitle: l10n.settingsEncephalonEmbeddedDesc,
+                          onTap: () => context.push(AppRoutes.telencephalon),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+
+            // ── ④ 记忆 ───────────────────────────────────────────
+            //
+            // ⚠️ 真相源是端脑配置中心（`hippocampus` 段 / `memory` 段），不是
+            // App 本地配置 —— 桌面端同一张卡片写的是同一份东西 ⇒ 两端不会各说一套。
+            //
+            // ⚠️ 三节各自**自带小标题**（存储／保留／完全重置）—— 并成一组之后
+            // 不能再靠组标题区分 ⇒ ⇒ 那一格的信息不许丢。
+            _Section(
+              children: [
+                SettingsGroup(
+                  title: l10n.settingsGroupMemory,
+                  icon: Icons.storage_outlined,
+                  description: l10n.settingsGroupMemoryDesc,
+                  children: const [
+                    SettingsBlock(children: [MemoryStorageSection()]),
+                    SettingsBlock(children: [MemoryRetentionSection()]),
+                    SettingsBlock(children: [MemoryResetSection()]),
+                  ],
+                ),
+              ],
+            ),
+
+            // ── ⑤ 能力授权 ───────────────────────────────────────
+            //
+            // ⚠️ **每一项独立** —— 日历的读与写是两个不同的风险面
+            //（读 = 外泄，写 = 副作用）⇒ ⇒ 分开配。
+            //
+            // ⚠️ 这一层是**应用层**（每次询问 / 完全访问）；
+            // 系统层（Android 的 READ_CALENDAR 等）由用户在系统弹窗里批
+            // ⇒ ⇒ 两层串联 ⇒ ⇒ 界面上把系统权限状态一起显示出来。
+            _Section(
+              children: [
+                SettingsGroup(
+                  title: l10n.settingsGroupCapabilities,
+                  icon: Icons.shield_outlined,
+                  description: l10n.settingsGroupCapabilitiesDesc,
+                  children: const [
+                    SettingsBlock(children: [CapabilityGrantsSection()]),
+                  ],
+                ),
+              ],
+            ),
+
+            // ── ⚙ 系统与诊断（默认折叠）───────────────────────────
+            //
+            // ⚠️ 运行时那一族（内存 / 服务状态 / 后台常驻）从常驻组**挪进这里**
+            // —— 它们是「出问题时才看」的面，不是每天要动的设置。
+            // 折叠区**折叠时不构建子树** ⇒ ⇒ 日志面板不会在用户没展开时去连流。
+            _Section(
+              children: [
+                SettingsGroup(
+                  title: l10n.settingsGroupDiagnostics,
+                  icon: Icons.tune,
+                  description: l10n.settingsGroupDiagnosticsDesc,
+                  children: [
+                    SettingsDisclosure(
+                      title: l10n.settingsAdvancedRuntime,
+                      subtitle: l10n.settingsAdvancedRuntimeDesc,
+                      icon: Icons.memory,
+                      child: const Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          MemoryUsageBlock(),
+                          ServiceStatusBlock(),
+                          BackgroundRunSettingsGroup(),
+                        ],
+                      ),
+                    ),
+                    SettingsDisclosure(
+                      title: l10n.settingsAdvancedLogs,
+                      subtitle: l10n.settingsLogsDesc,
+                      icon: Icons.article_outlined,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                           const SettingSeparator(),
-                          _NavRow(
-                            icon: Icons.account_tree,
-                            title: l10n.telencephalonFlows,
-                            subtitle: l10n.telencephalonFlowsDesc,
-                            onTap: () => context.push('/flows'),
-                          ),
-                          const SettingSeparator(),
-                          _NavRow(
-                            icon: Icons.badge_outlined,
-                            title: l10n.identityTitle,
-                            subtitle: l10n.identityTitleDesc,
-                            onTap: () => context.push(AppRoutes.identity),
+                          Padding(
+                            padding: const EdgeInsets.all(AppTokens.spaceLg),
+                            child: SizedBox(
+                              height: 320,
+                              child: const LogPanelSection(),
+                            ),
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ],
-              ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
 
-              // ── ⑤ 能力授权 ───────────────────────────────────────
-              //
-              // ⚠️ **每一项独立** —— 日历的读与写是两个不同的风险面
-              //（读 = 外泄，写 = 副作用）⇒ ⇒ 分开配。
-              //
-              // ⚠️ 这一层是**应用层**（每次询问 / 完全访问）；
-              // 系统层（Android 的 READ_CALENDAR 等）由用户在系统弹窗里批
-              // ⇒ ⇒ 两层串联 ⇒ ⇒ 界面上把系统权限状态一起显示出来。
+            // ── ⚠ 危险操作（隔离）─────────────────────────────────
+            //
+            // ⚠️ **跟着「有没有真动作」走**（不看 embedded）—— 有真动作
+            // ⇒ ⇒ 这一格在；没有 ⇒ ⇒ **整块不画** ⇒ ⇒ **不给一个点了没
+            // 反应的按钮** ⇒ ⇒ 失败长得像成功。
+            if (reset != null)
               _Section(
-                children: [
-                  SettingsGroup(
-                    title: l10n.settingsGroupCapabilities,
-                    icon: Icons.shield_outlined,
-                    description: l10n.settingsGroupCapabilitiesDesc,
-                    children: [
-                      SettingsBlock(
-                        children: const [CapabilityGrantsSection()],
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-
-              // ── 记忆存储 ──────────────────────────────────────
-              //
-              // ⚠️ 真相源是端脑配置中心（`hippocampus` 段），不是 App 本地
-              // 配置 —— 桌面端同一张卡片写的是同一份东西 ⇒ 两端不会各说一套。
-              _Section(
-                children: [
-                  SettingsGroup(
-                    title: l10n.memoryStorageTitle,
-                    icon: Icons.storage_outlined,
-                    description: l10n.memoryStorageDesc,
-                    children: const [
-                      SettingsBlock(
-                        children: [MemoryStorageSection()],
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-
-              // ── 记忆保留 ──────────────────────────────────────
-              //
-              // ⚠️ **「多久遗忘」是另一格，不是存储的附属**（2026-12-02）——
-              // 存储说「落在哪」，保留期说「留多久」⇒ ⇒ 真相源都在端脑配置
-              // 中心，但**两个段**（`hippocampus` 与 `memory`）。
-              _Section(
-                children: [
-                  SettingsGroup(
-                    title: l10n.memoryRetentionTitle,
-                    icon: Icons.timer_outlined,
-                    description: l10n.memoryRetentionDesc,
-                    children: const [
-                      SettingsBlock(
-                        children: [MemoryRetentionSection()],
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-
-              // ── 完全重置所有记忆 ─────────────────────────────
-              //
-              // ⚠️ **核按钮**（2026-12-03）—— 用户逐字要的那一格：**打字确认
-              // 才触发**。它排在保留期之后 ⇒ ⇒ 「留多久」与「全清掉」是两格，
-              // 不许混成一句。
-              _Section(
-                children: [
-                  SettingsGroup(
-                    title: l10n.memoryResetTitle,
-                    icon: Icons.delete_forever_outlined,
-                    description: l10n.memoryResetDesc,
-                    children: const [
-                      SettingsBlock(
-                        children: [MemoryResetSection()],
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-
-              // ── 零信任 ────────────────────────────────────────
-              //
-              // ⚠️ 这一层是**这台手机在零信任网里的角色**（连远端大脑／
-              // 发布本机大脑／不走）⇒ ⇒ 与「能力授权」那种逐项开关**不是**
-              // 一回事 ⇒ ⇒ 单独一节，别混进去。
-              _Section(
-                children: [
-                  SettingsGroup(
-                    title: l10n.zitiGroup,
-                    icon: Icons.hub_outlined,
-                    description: l10n.zitiGroupDesc,
-                    children: [
-                      SettingsBlock(
-                        children: const [ZitiSettingsGroup()],
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-
-              // ── 局域网大脑发现 ────────────────────────────────
-              //
-              // ⚠️ 2026-11-13 删「端脑地址手工表单」时说好的「发现式选择器」
-              // （那一刀台账 U+3532）—— 后端只能**选**不能填：扫桌面端
-              // 自报的 `_ibloc-brain._tcp`，选完探活、贴凭据、落配置槽。
-              // 与零信任那一节是**并列的两种远端形态**（明文直连 vs 零信任网）
-              // ⇒ 单独一节，别混进去。
-              _Section(
-                children: [
-                  SettingsGroup(
-                    title: l10n.lanBrainGroupTitle,
-                    icon: Icons.lan_outlined,
-                    description: l10n.lanBrainGroupDesc,
-                    children: [
-                      SettingsBlock(
-                        children: const [LanBrainSettingsGroup()],
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-
-              // ── 高级（折叠）──────────────────────────────────────
-              _Section(
-                children: [
-                  SettingsGroup(
-                    title: l10n.settingsGroupAdvanced,
-                    icon: Icons.tune,
-                    description: l10n.settingsGroupAdvancedDesc,
-                    children: [
-                      SettingsDisclosure(
-                        title: l10n.settingsAdvancedLogs,
-                        subtitle: l10n.settingsLogsDesc,
-                        icon: Icons.article_outlined,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const SettingSeparator(),
-                            Padding(
-                              padding: const EdgeInsets.all(AppTokens.spaceLg),
-                              child: SizedBox(
-                                height: 320,
-                                child: const LogPanelSection(),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SettingSeparator(),
-                      // 「端脑后端地址」手工表单**已删**（2026-11-13 产品裁定）：
-                      // 客户端不再允许直接填地址 —— 后端只能**选**零信任/局域网里
-                      // 的程序（发现式选择器另刀做）；「大脑」在端脑的**上一层**，
-                      // 这张面本来就不该叫「设置端脑地址」。
-                      // 配置字段（BaseUrl/AdminToken/ShadowKey）保留为**内部槽位**：
-                      // 读面不动（存量与将来的选择器共用它），写面从界面上收口。
-                      // 大脑运行时（嵌入式大脑）—— **子系统内部**的面：
-                      // 状态 / 启停 / 推理探针。模型选择已收到能力 tab
-                      // （默认模型首卡＋叶区 Agents 页），这里不再管模型。
-                      _NavRow(
-                        icon: Icons.psychology_alt,
-                        title: l10n.settingsEncephalonEmbedded,
-                        subtitle: l10n.settingsEncephalonEmbeddedDesc,
-                        onTap: () => context.push(AppRoutes.telencephalon),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-
-              // ── 危险操作（隔离）─────────────────────────────────
-              //
-              // ⚠️ **跟着「有没有真动作」走**（不看 embedded）—— 有真动作
-              // ⇒ ⇒ 这一格在；没有 ⇒ ⇒ **整块不画** ⇒ ⇒ **不给一个点了没
-              // 反应的按钮** ⇒ ⇒ 失败长得像成功。
-              if (reset != null)
-                _Section(
                 children: [
                   SettingsGroup(
                     title: l10n.settingsDangerZone,
