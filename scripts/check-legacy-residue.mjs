@@ -103,6 +103,12 @@ const ROOT_OPTS = {
   ],
   excludeFiles: [
     'debug.log',                // 本地日志（**未跟踪** ⇒ ⇒ 不是交付物）
+    // ⚠️ 2026-12-04：`_thiscut_flutter_test.log` **从「顶层登记」搬到这里** ——
+    //    登记（allowedTopDirs）会被「登记已过期（登记了但已经不存在）」判红 ⇒ ⇒
+    //    而它是**未跟踪**的本地日志（.gitignore 已盖）⇒ ⇒ 干净 checkout（CI）里**根本不存在**
+    //    ⇒ ⇒ 登记成「刻意不扫」＝ 在 CI 上把这道闸判红（存量：ci.yml 的 legacy-residue job 一直红）。
+    //    ⇒ ⇒ 改按**文件名排除**（排除名单不查存在性 ⇒ 存在与否都不红）—— 与上面 debug.log 同族。
+    '_thiscut_flutter_test.log',
     // ⚠️ 2026-11-05：原先排除的 `.cortex-self-test-probe.tmp` **已销账** ——
     //    自检的探针现在写进**系统临时目录**（共享引擎的改动 ⇒ ⇒ 两份副本一起改）
     //    ⇒ ⇒ 仓根再也不会出现那个文件 ⇒ ⇒ 留着那条排除就是「登记了却已修好」。
@@ -146,11 +152,9 @@ const ROOT_OPTS = {
       kind: 'skip',
       reason: '**媒体截图**（astryx-spike 的 2 张 PNG）⇒ 无代码字面量 ⇒ 没有可判的东西。',
     },
-    {
-      dir: '_thiscut_flutter_test.log',
-      kind: 'skip',
-      reason: '**本地测试日志**（.gitignore 已盖 ⇒ 未跟踪 ⇒ 不是交付物）。',
-    },
+    // ⚠️ 2026-12-04：`_thiscut_flutter_test.log` 的「刻意不扫」登记**已销账** ——
+    //    它是**未跟踪**的本地日志（.gitignore 已盖）⇒ ⇒ 干净 checkout（CI）里不存在
+    //    ⇒ ⇒ 留在登记册里会被「登记已过期」判红 ⇒ ⇒ 改走 excludeFiles（按文件名排除，不查存在性）。
   ],
   allowed: [
     {
