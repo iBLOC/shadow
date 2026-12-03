@@ -1051,6 +1051,22 @@
       "tooLarge": "At most 3650 days (ten years)",
       "takesEffect": "After saving: expired memories stop being recalled immediately; the stored rows are deleted on the next sweep (one hour by default)."
     },
+    "memoryReset": {
+      "title": "Reset all memories",
+      "description": "Delete every memory this brain's current identity holds: hot memories, cold memories, flashes, and the facts in its graph.",
+      "keeps": "Untouched: conversations, bookkeeping, identity and persona, and the documents in your library.",
+      "phrase": "RESET ALL",
+      "confirmLabel": "Type \"{{phrase}}\" to confirm",
+      "confirmPlaceholder": "{{phrase}}",
+      "action": "Reset all memories",
+      "working": "Clearing…",
+      "mismatch": "The phrase does not match word for word.",
+      "result": "Deleted {{memories}} memories, {{triples}} graph facts, {{nodes}} entity nodes.",
+      "partial": "Deleted {{memories}} memories, {{triples}} graph facts, {{nodes}} entity nodes; {{failed}} could not be deleted (you can try again).",
+      "capped": "The listing hit its limit — there may be memories that were not listed.",
+      "empty": "This brain had no memories to begin with.",
+      "failed": "Could not reset: {{reason}}"
+    },
     "aiCapabilities": "AI Capabilities",
     "aiCapabilitiesDesc": "Configure AI agent settings",
     "defaultModel": "Default Model",

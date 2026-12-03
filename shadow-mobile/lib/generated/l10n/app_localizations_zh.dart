@@ -3390,4 +3390,51 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get memoryRetentionTakesEffect =>
       '保存后：过期的记忆立刻不再被想起；存储里的行在下一次清扫时删除（默认一小时一轮）。';
+
+  @override
+  String get memoryResetTitle => '完全重置所有记忆';
+
+  @override
+  String get memoryResetDesc => '把这台大脑当前身份里的记忆全部删掉：热记忆、冷记忆、闪念与图谱里的事实。';
+
+  @override
+  String get memoryResetKeeps => '不会动：会话记录、账本、身份与人格、资料库里的文档。';
+
+  @override
+  String get memoryResetPhrase => '完全重置';
+
+  @override
+  String memoryResetConfirmLabel(String phrase) {
+    return '请输入「$phrase」以确认';
+  }
+
+  @override
+  String get memoryResetAction => '完全重置所有记忆';
+
+  @override
+  String get memoryResetWorking => '正在清空…';
+
+  @override
+  String get memoryResetMismatch => '口令逐字不符，照着填。';
+
+  @override
+  String memoryResetResult(int memories, int triples, int nodes) {
+    return '已删除 $memories 条记忆、$triples 条图谱事实、$nodes 个实体节点。';
+  }
+
+  @override
+  String memoryResetPartial(int memories, int triples, int nodes, int failed) {
+    return '已删除 $memories 条记忆、$triples 条图谱事实、$nodes 个实体节点；仍有 $failed 条没删掉（可以再试一次）。';
+  }
+
+  @override
+  String get memoryResetCapped => '列举到了上限，可能还有没列出来的记忆。';
+
+  @override
+  String get memoryResetEmpty => '这台大脑里本来就没有记忆。';
+
+  @override
+  String memoryResetFailed(String reason) {
+    return '清不掉：$reason';
+  }
 }

@@ -6376,6 +6376,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'After saving: expired memories stop being recalled immediately; the stored rows are deleted on the next sweep (one hour by default).'**
   String get memoryRetentionTakesEffect;
+
+  /// No description provided for @memoryResetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all memories'**
+  String get memoryResetTitle;
+
+  /// No description provided for @memoryResetDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete every memory this brain\'s current identity holds: hot memories, cold memories, flashes, and the facts in its graph.'**
+  String get memoryResetDesc;
+
+  /// No description provided for @memoryResetKeeps.
+  ///
+  /// In en, this message translates to:
+  /// **'Untouched: conversations, bookkeeping, identity and persona, and the documents in your library.'**
+  String get memoryResetKeeps;
+
+  /// No description provided for @memoryResetPhrase.
+  ///
+  /// In en, this message translates to:
+  /// **'RESET ALL'**
+  String get memoryResetPhrase;
+
+  /// No description provided for @memoryResetConfirmLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Type \"{phrase}\" to confirm'**
+  String memoryResetConfirmLabel(String phrase);
+
+  /// No description provided for @memoryResetAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all memories'**
+  String get memoryResetAction;
+
+  /// No description provided for @memoryResetWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Clearing…'**
+  String get memoryResetWorking;
+
+  /// No description provided for @memoryResetMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The phrase does not match word for word.'**
+  String get memoryResetMismatch;
+
+  /// No description provided for @memoryResetResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {memories} memories, {triples} graph facts, {nodes} entity nodes.'**
+  String memoryResetResult(int memories, int triples, int nodes);
+
+  /// No description provided for @memoryResetPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {memories} memories, {triples} graph facts, {nodes} entity nodes; {failed} could not be deleted (you can try again).'**
+  String memoryResetPartial(int memories, int triples, int nodes, int failed);
+
+  /// No description provided for @memoryResetCapped.
+  ///
+  /// In en, this message translates to:
+  /// **'The listing hit its limit — there may be memories that were not listed.'**
+  String get memoryResetCapped;
+
+  /// No description provided for @memoryResetEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This brain had no memories to begin with.'**
+  String get memoryResetEmpty;
+
+  /// No description provided for @memoryResetFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reset: {reason}'**
+  String memoryResetFailed(String reason);
 }
 
 class _AppLocalizationsDelegate

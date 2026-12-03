@@ -511,6 +511,8 @@ WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这�
 | `/api/telencephalon/thalamus/push` | POST | thalamus | — | 往大脑灌数据 |
 | `/api/telencephalon/thalamus/video/push` | POST | thalamus_video | — | 往大脑灌视频帧 |
 | `/api/telencephalon/neuron/admin/model` | POST | neuron_public | — | 换模型 |
+| `/api/telencephalon/hippocampus/admin/memory/reset` | POST | hippocampus_public | ✅ | **完全重置所有记忆**（核按钮：用户**打字**「完全重置」才触发 ⇒ ⇒ 删的是这台大脑**当前身份（租户）**里的全部记忆行 ＋ 本体事实）⇒ ⇒ 门型 admin（`door_policy.txt` 的 `/api/telencephalon/hippocampus/admin/*`）⇒ ⇒ 2026-12-03 补录：`src/api/hippocampus_public.rs` |
+| `/api/telencephalon/soul/{agentId}` | PUT | soul | ✅ | **改这台大脑的人格面**（这个助理是谁、怎么说话）⇒ ⇒ 2026-12-03 补录（上一刀那条路由漏了登记）：`src/api/soul.rs` |
 | `/api/telencephalon/neuron/admin/model/{capability}/{name}` | DELETE | neuron_public | — | 删模型 |
 | `/api/telencephalon/visual-qa/sources-broadcast` | POST | visual_qa_sources_broadcast | — | 广播视觉源 |
 | `/api/telencephalon/visual-qa/snapshot` | POST,GET | visual_snapshot | — | **推/读视觉快照帧**（latest-wins；推帧 = 往大脑内存里塞图片 ⇒ 门型 admin；2026-11-18 补录：`src/api/visual_snapshot.rs`） |
@@ -569,6 +571,9 @@ WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这�
 | `/api/telencephalon/thalamus/sensors` | GET | thalamus | — | 传感器清单（⚠️ 已要求 admin token，但路径不在 `/admin/` 下 ⇒ 见第二节 ④） |
 | `/api/telencephalon/thalamus/video/cameras` \| `/clips` \| `/clips/{camera}/{ts_ms}` | GET | thalamus_video | — | **摄像头清单与录像**（隐私） |
 | `/api/telencephalon/hippocampus/admin/config` | GET | hippocampus_public | — | 海马体配置（⚠️ 仅 host 版有） |
+| `/api/telencephalon/soul/{agentId}` | GET | soul | ✅ | 读这个助理的人格面（⚠️ 2026-12-03 补录：上一刀那条路由漏了登记） |
+| `/api/telencephalon/soul/{agentId}/history` | GET | soul | ✅ | 人格的历史版本（⚠️ 2026-12-03 补录） |
+| `/api/telencephalon/soul/{agentId}/version/{versionId}` | GET | soul | ✅ | 人格的某一版（⚠️ 2026-12-03 补录） |
 | `/api/telencephalon/neuron/preview/*` | GET | neuron_public | — | 模型/引擎清单 |
 | `/api/telencephalon/agents` \| `/list` \| `/registry` \| `/exposed` \| `/search` \| `/discover` \| `/mirror` | GET | agents_registry / agent_management / agent_search | ✅ | 叶区与 agent 清单 |
 | `/api/telencephalon/lobes/capabilities` \| `/manifest` \| `/manifest/{name}` \| `/runtime/{name}` | GET | lobe_manifest / lobe_runtime | — | 叶区能力面 |

@@ -22,6 +22,7 @@ import {
 import { normalizeHexColor } from '../styles/hexColor';
 import { MemoryStorageCard } from '../components/settings/MemoryStorageCard';
 import { MemoryRetentionCard } from '../components/settings/MemoryRetentionCard';
+import { MemoryResetCard } from '../components/settings/MemoryResetCard';
 import {
   fileToBackgroundDataUrl,
   isChatBackgroundDataUrl,
@@ -1988,6 +1989,11 @@ function DataSection() {
           存储说「落在哪」，保留期说「留多久」；真相源都在端脑配置中心
           （`memory` / `retention_days`），但**两个段**。 */}
       <MemoryRetentionCard />
+
+      {/* ⚠️ **「完全重置所有记忆」是核按钮**（2026-12-03）—— 用户逐字要的
+          「打字确认才触发」那一格。⚠️ 它排在保留期之后：一个是「留多久」，
+          一个是「全清掉」⇒ ⇒ 两格不许混成一句。 */}
+      <MemoryResetCard />
 
       <IdentityPanel />
     </div>

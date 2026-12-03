@@ -1371,6 +1371,29 @@ export interface ConfigEntry {
 }
 
 /** 一个配置段（读回来带「何时生效」）。 */
+/**
+ * **完全重置所有记忆**的回包（端脑 `memory_reset::ResetOutcome`）。
+ *
+ * ⚠️ **字段是蛇形**（端脑那边是 `serde::Serialize` 默认的 snake_case）⇒ ⇒
+ *   客户端不许自己改成驼峰 ⇒ ⇒ 两端读的是同一份形状。
+ * ⚠️ **两个数都要有**（删掉的／没删掉的）⇒ ⇒ 「清掉了」与「清不掉」在
+ *   界面上**长得不一样**（失败要说真话）。
+ */
+export interface MemoryResetOutcome {
+  /** 这一轮清的是哪个租户（＝当前身份派生的那个桶）。
+   */
+  tenant: string;
+  deleted_memories: number;
+  failed_memories: number;
+  deleted_triples: number;
+  failed_triples: number;
+  deleted_graph_nodes: number;
+  failed_graph_nodes: number;
+  /** 列举到上限了 ⇒ ⇒ 可能还有没列出来的 ⇒ ⇒ 不许说「全清空了」。
+   */
+  capped: boolean;
+}
+
 export interface ConfigSectionView {
   section: string;
   entries: ConfigEntry[];
@@ -2832,6 +2855,26 @@ export class TelencephalonClient {
           body: JSON.stringify({ value, secret: opts?.secret ?? false }),
         },
       ),
+
+    /**
+     * **完全重置所有记忆**（`POST /api/telencephalon/hippocampus/admin/memory/reset`）。
+     *
+     * ⚠️ **写门（admin token）** —— 这一格会删数据 ⇒ ⇒ 不在读门后面
+     * （判据源 `telencephalon/src/api/door_policy.txt`）。
+     * ⚠️ **口令逐字** —— 端脑那边只认「完全重置」／「RESET ALL」⇒ ⇒
+     *   客户端**不许**自己兜底塞一个 ⇒ ⇒ 界面上没打对 ⇒ ⇒ 就是打不出去。
+     */
+    resetAllMemories: async (confirm: string): Promise<MemoryResetOutcome> => {
+      const headers = await adminHeaders();
+      return this.request<MemoryResetOutcome>(
+        '/api/telencephalon/hippocampus/admin/memory/reset',
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ confirm }),
+        },
+      );
+    },
 
     /** 删一条（切后端后清掉不再适用的键）。 */
     deleteConfig: (section: string, key: string): Promise<{ removed: boolean }> =>

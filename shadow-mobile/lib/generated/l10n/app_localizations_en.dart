@@ -3520,4 +3520,54 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get memoryRetentionTakesEffect =>
       'After saving: expired memories stop being recalled immediately; the stored rows are deleted on the next sweep (one hour by default).';
+
+  @override
+  String get memoryResetTitle => 'Reset all memories';
+
+  @override
+  String get memoryResetDesc =>
+      'Delete every memory this brain\'s current identity holds: hot memories, cold memories, flashes, and the facts in its graph.';
+
+  @override
+  String get memoryResetKeeps =>
+      'Untouched: conversations, bookkeeping, identity and persona, and the documents in your library.';
+
+  @override
+  String get memoryResetPhrase => 'RESET ALL';
+
+  @override
+  String memoryResetConfirmLabel(String phrase) {
+    return 'Type \"$phrase\" to confirm';
+  }
+
+  @override
+  String get memoryResetAction => 'Reset all memories';
+
+  @override
+  String get memoryResetWorking => 'Clearing…';
+
+  @override
+  String get memoryResetMismatch => 'The phrase does not match word for word.';
+
+  @override
+  String memoryResetResult(int memories, int triples, int nodes) {
+    return 'Deleted $memories memories, $triples graph facts, $nodes entity nodes.';
+  }
+
+  @override
+  String memoryResetPartial(int memories, int triples, int nodes, int failed) {
+    return 'Deleted $memories memories, $triples graph facts, $nodes entity nodes; $failed could not be deleted (you can try again).';
+  }
+
+  @override
+  String get memoryResetCapped =>
+      'The listing hit its limit — there may be memories that were not listed.';
+
+  @override
+  String get memoryResetEmpty => 'This brain had no memories to begin with.';
+
+  @override
+  String memoryResetFailed(String reason) {
+    return 'Could not reset: $reason';
+  }
 }

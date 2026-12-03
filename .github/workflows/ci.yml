@@ -220,6 +220,19 @@ jobs:
       - name: Memory retention gate check (self-test)
         run: node shadow/scripts/check-memory-retention.mjs --self-test
 
+      # 完全重置闸 —— 「设置里打字确认才触发」那个**核按钮**。
+      # ⚠️ 它判 **端脑**（`src/memory_reset.rs` ＋ 路由 ＋ 门型表 ＋ 行为级
+      #    e2e）＋ **两端客户端**（设置面／打字确认／失败说真话／词表）
+      #    ⇒ ⇒ 必须在本 job（本 job 已 checkout 端脑）。
+      # ⚠️ R1（**真删**）／R4（admin 写门）／R7（**打字确认**）／R10（路径逐字
+      #    一致）是安全阀 ⇒ ⇒ 摘掉它们编译照样过 ⇒ ⇒ 唯一的证据是**形状**；
+      #    R5 是它的行为级见证（端脑那条 e2e：写一条 ⇒ 重置 ⇒ 数得到 0）。
+      - name: Memory reset surface gate check
+        run: node shadow/scripts/run-gate-once.mjs shadow/scripts/check-memory-reset-surface.mjs
+
+      - name: Memory reset surface gate check (self-test)
+        run: node shadow/scripts/check-memory-reset-surface.mjs --self-test
+
       # 本地模型下载闸 —— 「**手机上真的能把模型下下来、下下来就能用**」这一刀的门面。
       # ⚠️ 它判 **neuron ＋ 端脑 ＋ 大脑宿主 ＋ 两端客户端**（neuron / telencephalon /
       #    encephalon / shadow-mobile / shadow-desktop）⇒ ⇒ 必须在本 job（本 job 已

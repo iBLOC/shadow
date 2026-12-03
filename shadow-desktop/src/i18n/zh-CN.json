@@ -1056,6 +1056,22 @@
       "tooLarge": "最多 3650 天（十年）",
       "takesEffect": "保存后：过期的记忆立刻不再被想起；存储里的行在下一次清扫时删除（默认一小时一轮）。"
     },
+    "memoryReset": {
+      "title": "完全重置所有记忆",
+      "description": "把这台大脑当前身份里的记忆全部删掉：热记忆、冷记忆、闪念与图谱里的事实。",
+      "keeps": "不会动：会话记录、账本、身份与人格、资料库里的文档。",
+      "phrase": "完全重置",
+      "confirmLabel": "请输入「{{phrase}}」以确认",
+      "confirmPlaceholder": "{{phrase}}",
+      "action": "完全重置所有记忆",
+      "working": "正在清空…",
+      "mismatch": "口令逐字不符，照着填。",
+      "result": "已删除 {{memories}} 条记忆、{{triples}} 条图谱事实、{{nodes}} 个实体节点。",
+      "partial": "已删除 {{memories}} 条记忆、{{triples}} 条图谱事实、{{nodes}} 个实体节点；仍有 {{failed}} 条没删掉（可以再试一次）。",
+      "capped": "列举到了上限，可能还有没列出来的记忆。",
+      "empty": "这台大脑里本来就没有记忆。",
+      "failed": "清不掉：{{reason}}"
+    },
     "aiCapabilities": "AI 能力",
     "aiCapabilitiesDesc": "配置 AI 智能体设置",
     "defaultModel": "默认模型",

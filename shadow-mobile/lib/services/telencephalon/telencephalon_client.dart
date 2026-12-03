@@ -1139,6 +1139,19 @@ class TelencephalonClient {
     }
   }
 
+  /// **完全重置所有记忆**（`POST /api/telencephalon/hippocampus/admin/memory/reset`）。
+  ///
+  /// ⚠️ **写门（admin token）** —— 这一格会删数据 ⇒ ⇒ 不在读门后面。
+  /// ⚠️ **口令逐字** —— 端脑只认「完全重置」／「RESET ALL」⇒ ⇒ 客户端
+  ///   **不许**自己兜底塞一个 ⇒ ⇒ 界面上没打对 ⇒ ⇒ 就是打不出去。
+  /// ⚠️ **租户不由客户端给** —— 端脑从**身份**派生 ⇒ ⇒ 这一格清不掉别人的桶。
+  Future<Map<String, dynamic>> resetAllMemories(String confirm) {
+    return _adminPost(
+      '/api/telencephalon/hippocampus/admin/memory/reset',
+      <String, dynamic>{'confirm': confirm},
+    );
+  }
+
   /// **入账**（`POST /shadow/v1/bookkeeping/entries`，写门 admin）。
   ///
   /// ⚠️ 只有用户在本机点了「允许」才会走到这里（客户端工具

@@ -19,6 +19,7 @@ import '../widgets/settings/capability_grants_section.dart';
 import '../widgets/settings/lan_brain_settings_group.dart';
 import '../widgets/settings/memory_storage_section.dart';
 import '../widgets/settings/memory_retention_section.dart';
+import '../widgets/settings/memory_reset_section.dart';
 import '../widgets/settings/service_status_block.dart';
 import '../widgets/settings/settings_row.dart';
 import '../widgets/settings/tts_settings_group.dart';
@@ -294,6 +295,26 @@ class SettingsScreen extends ConsumerWidget {
                     children: const [
                       SettingsBlock(
                         children: [MemoryRetentionSection()],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+
+              // ── 完全重置所有记忆 ─────────────────────────────
+              //
+              // ⚠️ **核按钮**（2026-12-03）—— 用户逐字要的那一格：**打字确认
+              // 才触发**。它排在保留期之后 ⇒ ⇒ 「留多久」与「全清掉」是两格，
+              // 不许混成一句。
+              _Section(
+                children: [
+                  SettingsGroup(
+                    title: l10n.memoryResetTitle,
+                    icon: Icons.delete_forever_outlined,
+                    description: l10n.memoryResetDesc,
+                    children: const [
+                      SettingsBlock(
+                        children: [MemoryResetSection()],
                       ),
                     ],
                   ),
