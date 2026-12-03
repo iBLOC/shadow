@@ -230,9 +230,17 @@ export function judge(sources) {
     brain.includes('the_reveal_route_hands_out_the_key_to_the_admin_only'),
     '端脑：没有「材料出口只给 admin / 读面仍然掩码」那条测试 ⇒ ⇒ 这条纪律没人守'
   );
-  const viewImpl = extractBlock(brain, 'impl From<&ModelProvider> for ProviderView');
+  // ⚠️ **判据跟着实现走**（2026-12-03）—— 端脑实际用的形状是
+  //   `ProviderView::from_provider(p, &overrides)`（**带 overrides** ⇒ ⇒
+  //   `From<&ModelProvider>` 那条路**塞不下 overrides** ⇒ ⇒ 死认一种形状
+  //   ⇒ ⇒ 把「读面永远掩码」这条**真的纪律**判成红 ⇒ ⇒ **假红**。
+  //   ⇒ ⇒ 两种形状都认，但**都要求它把 api_key 掩码**（纪律一点不放松）。
+  //   ⇒ ⇒ 判据落在「掩码有没有被钉住」，不落在「哪种写法」。
+  const viewImpl =
+    extractBlock(brain, 'impl From<&ModelProvider> for ProviderView') ??
+    extractBlock(brain, 'fn from_provider(');
   if (viewImpl === null) {
-    need(false, '端脑：没有 ProviderView 的 From 实现 ⇒ ⇒ 读面的掩码没法定死');
+    need(false, '端脑：没有 ProviderView 的读视图构造（From 实现或 from_provider）⇒ ⇒ 读面的掩码没法定死');
   } else {
     need(
       viewImpl.includes('MASKED_API_KEY'),
