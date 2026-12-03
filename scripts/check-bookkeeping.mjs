@@ -22,9 +22,12 @@
  *      ⇒ 半截写不可见。
  *   K7 **派生读面**：月过滤 / 按币种分组 / 月份列表都从本体派生；
  *      **不跨币种求和**。
- *   K8 **入口/词表**：agent-surface、两端路由、两端词表、endpoint map。
+ *   K8 **入口/词表**（2026-12-03 翻锚）：本体浏览器进 agent-surface／两端
+ *      路由／两端词表；记忆中心**吸收**（本体子面＝浏览器 panel）；账目的
+ *      endpoint map 行照旧（客户端方法被聊天工具用着）。
  *   K9 **改/删两件事**：删除＝撤回（硬删，两步确认）；更正＝冲正（反向新笔
- *      指回原笔）＋新笔 —— 路由/门型/领域函数/两端界面都要在。
+ *      指回原笔）＋新笔 —— 路由/门型/领域函数都要在；**操作面在两端聊天
+ *      工具里**（`bookkeeping_delete`／`bookkeeping_correct`，描述逐字同形）。
  *   K10 **归属关系**：`user:{tenant}` →账目 的关系在 seed 里登记、入账时
  *      在三格之后写（不写 ⇒ 本体图里没有这笔账）。
  *   K11 **幂等**：`clientEntryId` 按 `toolCallId` 复用（同一次调用的重试/
@@ -153,9 +156,6 @@ export function readSources() {
     desktopAguiClient: readText(
       join(REPO_ROOT, 'shadow-desktop', 'src', 'lib', 'agui', 'client.ts'),
     ),
-    desktopPage: readText(
-      join(REPO_ROOT, 'shadow-desktop', 'src', 'pages', 'BookkeepingPage.tsx'),
-    ),
     desktopConversation: readText(
       join(REPO_ROOT, 'shadow-desktop', 'src', 'pages', 'ConversationPage.tsx'),
     ),
@@ -179,9 +179,6 @@ export function readSources() {
     ),
     mobileCard: readText(
       join(REPO_ROOT, 'shadow-mobile', 'lib', 'widgets', 'chat', 'tool_call_card.dart'),
-    ),
-    mobilePanel: readText(
-      join(REPO_ROOT, 'shadow-mobile', 'lib', 'widgets', 'brain', 'bookkeeping_panel.dart'),
     ),
     // A2UI 面里的按钮出口（K17）—— 动作名三处逐字一致（端脑卡片 /
     // 桌面 handler / 移动 handler）。
@@ -410,23 +407,34 @@ export function evaluate(s) {
     }
   }
 
-  // ── K8 入口/词表 ────────────────────────────────────────────
+  // ── K8 入口/词表（2026-12-03 翻锚）───────────────────────────
+  // ⚠️ **账目页退场了**（用户裁定：本体就是原数据，浏览归通用本体浏览器、
+  // 操作归聊天工具）⇒ ⇒ 「入口」那一格钉的是**浏览器**（agent-surface、
+  // 两端路由、两端词表）＋ 记忆中心**吸收**（本体子面就是浏览器 panel、
+  // 账目格不复存在）；账目自己的 endpoint map 行**照旧**（客户端方法被
+  // 聊天工具用着）。
   {
     const surfaceOk =
-      s.agentSurface.includes('"id": "bookkeeping"') &&
-      s.agentSurface.includes('"canonical": "/bookkeeping"');
-    const desktopRoute = s.desktopApp.includes('<Route path="bookkeeping"');
-    const mobileRoute = s.mobileRouter.includes("'/bookkeeping'");
-    const desktopZh = s.desktopI18nZh.includes('"bookkeeping": "账目"');
-    const desktopEn = s.desktopI18nEn.includes('"bookkeeping": "Bookkeeping"');
-    const mobileZh = s.mobileArbZh.includes('"surfaceBookkeeping"');
-    const mobileEn = s.mobileArbEn.includes('"surfaceBookkeeping"');
+      s.agentSurface.includes('"id": "ontology-browser"') &&
+      s.agentSurface.includes('"canonical": "/ontology-browser"') &&
+      !s.agentSurface.includes('"id": "bookkeeping"');
+    const desktopRoute = s.desktopApp.includes('<Route path="ontology-browser"');
+    const mobileRoute = s.mobileRouter.includes("'/ontology-browser'");
+    const desktopZh =
+      s.desktopI18nZh.includes('"ontologyBrowser": "本体浏览器"') &&
+      s.desktopI18nZh.includes('"browser"');
+    const desktopEn =
+      s.desktopI18nEn.includes('"ontologyBrowser": "Ontology browser"') &&
+      s.desktopI18nEn.includes('"browser"');
+    const mobileZh = s.mobileArbZh.includes('"surfaceOntologyBrowser"');
+    const mobileEn = s.mobileArbEn.includes('"surfaceOntologyBrowser"');
     const endpoint = s.endpointMap.includes(
       'POST /shadow/v1/bookkeeping/entries aligned telencephalon POST /shadow/v1/bookkeeping/entries',
     );
-    const ledgerTab =
-      s.mobileMemoryCenter.includes('MemoryCenterTab.ledger') &&
-      s.mobileMemoryCenter.includes('BookkeepingPanel');
+    const absorbed =
+      s.mobileMemoryCenter.includes('OntologyBrowserPanel') &&
+      !s.mobileMemoryCenter.includes('BookkeepingPanel') &&
+      !s.mobileMemoryCenter.includes('MemoryCenterTab.ledger');
     if (
       !surfaceOk ||
       !desktopRoute ||
@@ -436,29 +444,33 @@ export function evaluate(s) {
       !mobileZh ||
       !mobileEn ||
       !endpoint ||
-      !ledgerTab
+      !absorbed
     ) {
       fail(
         'K8',
         'entrypoints/vocabulary',
         !surfaceOk
-          ? 'agent-surface 没有 bookkeeping'
+          ? 'agent-surface 没有 ontology-browser（或账目页没退干净）'
           : !desktopRoute
-            ? '桌面端没有 /bookkeeping 路由'
+            ? '桌面端没有 /ontology-browser 路由'
             : !mobileRoute
-              ? '移动端没有 /bookkeeping 路由'
+              ? '移动端没有 /ontology-browser 路由'
               : !desktopZh || !desktopEn
-                ? '桌面端词表缺 surface.bookkeeping'
+                ? '桌面端词表缺 surface.ontologyBrowser / ontology.browser'
                 : !mobileZh || !mobileEn
-                  ? '移动端词表缺 surfaceBookkeeping'
+                  ? '移动端词表缺 surfaceOntologyBrowser'
                   : !endpoint
-                    ? 'endpoint map 没有登记两条路径'
-                    : '记忆中心没有「账目」格',
+                    ? 'endpoint map 没有登记账目两条路径'
+                    : '记忆中心没有吸收本体浏览器（或账目格还在）',
       );
     }
   }
 
   // ── K9 改/删两件事（删除＝撤回硬删；更正＝冲正＋新笔）──────────
+  // ⚠️ **操作面在聊天工具里**（2026-12-03 翻锚）：账目页退场后，删除
+  // （软撤/恢复/彻底抹）由两端 `bookkeeping_delete` 承接、更正由
+  // `bookkeeping_correct` 承接 ⇒ ⇒ 「两端界面都要在」翻成「两端工具
+  // 都要在、且描述逐字同形」。
   {
     const doorHas = (method, suffix) =>
       s.brainDoor
@@ -498,12 +510,18 @@ export function evaluate(s) {
       s.desktopClient.includes('reverseBookkeepingEntry(') &&
       s.mobileClient.includes('deleteBookkeepingEntry(') &&
       s.mobileClient.includes('reverseBookkeepingEntry(');
-    const uiOk =
-      s.desktopPage.includes('bookkeeping-delete-confirm') &&
-      s.desktopPage.includes('bookkeeping-correct-form') &&
-      s.mobilePanel.includes('bookkeeping-delete-confirm') &&
-      s.mobilePanel.includes('bookkeeping-correct-form');
-    if (!apiRoutes || !brainOps || !hardDelete || !doorOk || !clientsOk || !uiOk) {
+    const desktopDelete = toolBlock(s.desktopTools, "name: 'bookkeeping_delete'");
+    const mobileDelete = toolBlock(s.mobileTools, "name: 'bookkeeping_delete'");
+    const toolsOk =
+      desktopDelete !== '' &&
+      mobileDelete !== '' &&
+      describedAs(desktopDelete) === describedAs(mobileDelete) &&
+      // **分工要说出来**：记错了走 correct（冲正留痕），不该存在才 delete。
+      desktopDelete.includes('use bookkeeping_correct instead') &&
+      mobileDelete.includes('use bookkeeping_correct instead') &&
+      s.desktopTools.includes("name: 'bookkeeping_correct'") &&
+      s.mobileTools.includes("name: 'bookkeeping_correct'");
+    if (!apiRoutes || !brainOps || !hardDelete || !doorOk || !clientsOk || !toolsOk) {
       fail(
         'K9',
         'retract/reverse',
@@ -517,7 +535,7 @@ export function evaluate(s) {
                 ? '门型表没有给撤回/冲正开写门（admin）'
                 : !clientsOk
                   ? '两端客户端缺删除/冲正方法'
-                  : '两端账目页缺删除确认或更正表单',
+                  : '两端缺 bookkeeping_delete 工具（或描述漂了／没说与 correct 的分工）',
       );
     }
   }
@@ -881,11 +899,11 @@ function selfTest() {
     },
     {
       rule: 'K8',
-      label: 'K8（能力没登记）',
+      label: 'K8（浏览器没登记）',
       mutate: (s) => {
         s.agentSurface = s.agentSurface.replace(
-          '"id": "bookkeeping"',
-          '"id": "ledgerGone"',
+          '"id": "ontology-browser"',
+          '"id": "browserGone"',
         );
       },
     },
@@ -897,6 +915,18 @@ function selfTest() {
           .split('\n')
           .filter((line) => !line.includes('/*/reverse'))
           .join('\n');
+      },
+    },
+    {
+      rule: 'K9',
+      label: 'K9（删除工具只有一端）',
+      mutate: (s) => {
+        // ⚠️ 换成别的名字（不是删掉）—— 删整块会牵连 K2/K3 的 requiresApproval
+        // 全局变异那条路；改名只让 K9 的「两端工具都在」那一格红。
+        s.mobileTools = s.mobileTools.replace(
+          "name: 'bookkeeping_delete'",
+          "name: 'ledgerGone'",
+        );
       },
     },
     {

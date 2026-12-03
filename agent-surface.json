@@ -144,14 +144,14 @@
       "mobile": { "route": "/ontology", "nav": false, "secondary": true }
     },
     {
-      "id": "bookkeeping",
+      "id": "ontology-browser",
       "group": "capability",
-      "labelKey": "surface.bookkeeping",
-      "canonical": "/bookkeeping",
+      "labelKey": "surface.ontologyBrowser",
+      "canonical": "/ontology-browser",
       "form": { "desktop": "page", "mobile": "page" },
-      "icon": "scroll",
-      "desktop": { "route": "/bookkeeping", "nav": true },
-      "mobile": { "route": "/bookkeeping", "nav": false, "secondary": true }
+      "icon": "database",
+      "desktop": { "route": "/ontology-browser", "nav": true },
+      "mobile": { "route": "/ontology-browser", "nav": false, "secondary": true }
     },
     {
       "id": "group",
@@ -482,7 +482,7 @@
             "prompt-settings",
             "workflow-studio",
             "ontology",
-            "bookkeeping"
+            "ontology-browser"
           ]
         },
         {
