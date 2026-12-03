@@ -127,6 +127,9 @@ export const COMMON_EXCLUDE_DIRS = [
   //   那个仓的 .gitignore 第 2 行就写着 /target-android ⇒ ⇒ **未追踪的生成物**）⇒ ⇒
   //   与 target / target-bench / target-acp 同族 ⇒ ⇒ 不该被「顶层对账」当成缺口。
   '.git', 'node_modules', 'target', 'target-bench', 'target-acp', 'target-android',
+  // ⚠️ 2026-12-03 实测补上 `target-nopdb`（hippocampus 的无调试符号构建产物目录，
+  //   cargo target 的 strip 变体）⇒ ⇒ 同族生成物 ⇒ ⇒ 同样不该被「顶层对账」当成缺口。
+  'target-nopdb',
   'dist', 'build', 'out', '.next', '.turbo',
   'docs', '.idea', '.vscode', '.mimosa', '.zcode', '.ai', '.opencode', '.specify',
 ];
@@ -439,6 +442,13 @@ export const REGISTRY = {
         token: 'CORTEX_URL',
         reason: '**旧环境变量名**（新名 TELENCEPHALON_URL 优先）—— 老部署还在用它。',
       },
+      {
+        // ⚠️ 2026-12-03 补登记：model_slot.rs 的 LEGACY_ADMIN_KEY_ENV 与 CORTEX_URL
+        //    同族（叶区只认旧环境变量 ⇒ 新名优先）⇒ 此前漏登记 ⇒ 跨仓闸把
+        //    model_slot.rs 判红（存量真红，本条销账）。
+        token: 'CORTEX_ADMIN_KEY',
+        reason: '**旧环境变量名**（新名 TELENCEPHALON_ADMIN_KEY 优先）—— 与 CORTEX_URL 同族的别名契约。',
+      },
     ],
   },
 
@@ -452,14 +462,24 @@ export const REGISTRY = {
         token: 'CORTEX_URL',
         reason: '**旧环境变量名**（新名 TELENCEPHALON_URL 优先）—— 老部署还在用它。',
       },
+      {
+        // ⚠️ 2026-12-03 补登记：model_slot.rs 的 LEGACY_ADMIN_KEY_ENV 与 CORTEX_URL
+        //    同族（叶区只认旧环境变量 ⇒ 新名优先）⇒ 此前漏登记 ⇒ 跨仓闸把
+        //    model_slot.rs 判红（存量真红，本条销账）。
+        token: 'CORTEX_ADMIN_KEY',
+        reason: '**旧环境变量名**（新名 TELENCEPHALON_ADMIN_KEY 优先）—— 与 CORTEX_URL 同族的别名契约。',
+      },
     ],
   },
 
   temporal: {
-    // ⚠️ 2026-11-04 实测：这个仓**没有 tests/ 目录** ⇒ 那个 'tests' 是空目标 ⇒ 拿掉。
-    //    ⚠️ 'examples' 同样拿掉：那个目录是**本地空目录**（git 不追踪空目录
-    //    ⇒ 干净 checkout 里根本没有它）⇒ 写在 scanDirs 里 = 在 CI 上必然扫到 0 个文件。
-    scanDirs: ['src'],
+    // ⚠️ 2026-11-04 实测：当时 tests/ 与 examples/ 都不存在 ⇒ 写在 scanDirs 里
+    //    = 在 CI 上必然扫到 0 个文件 ⇒ 拿掉。
+    // ⚠️ 2026-12-03 实测补回：tests/（boot_smoke.rs ／ model_slot_e2e.rs ／ translation_e2e.rs）
+    //    与 examples/（voiceprint_probe.rs）现在都是 **tracked 真文件** ⇒ 「空目录」口径已过期
+    //    ⇒ 补回扫描面。boot_smoke.rs 的 .env_remove("CORTEX_URL") 是测试里防旧变量的卫生格
+    //    ⇒ 由本仓 allowed 的 CORTEX_URL（契约）豁免。
+    scanDirs: ['src', 'tests', 'examples'],
     scanFiles: ['README.md', 'Cargo.toml'],
     excludeDirs: [...COMMON_EXCLUDE_DIRS],
     excludeFiles: [...COMMON_EXCLUDE_FILES],
@@ -467,6 +487,13 @@ export const REGISTRY = {
       {
         token: 'CORTEX_URL',
         reason: '**旧环境变量名**（新名 TELENCEPHALON_URL 优先）—— 老部署还在用它。',
+      },
+      {
+        // ⚠️ 2026-12-03 补登记：model_slot.rs 的 LEGACY_ADMIN_KEY_ENV 与 CORTEX_URL
+        //    同族（叶区只认旧环境变量 ⇒ 新名优先）⇒ 此前漏登记 ⇒ 跨仓闸把
+        //    model_slot.rs 判红（存量真红，本条销账）。
+        token: 'CORTEX_ADMIN_KEY',
+        reason: '**旧环境变量名**（新名 TELENCEPHALON_ADMIN_KEY 优先）—— 与 CORTEX_URL 同族的别名契约。',
       },
     ],
   },
@@ -491,6 +518,22 @@ export const REGISTRY = {
     scanDirs: ['engine', 'server', 'web', 'resonance-desktop', 'specs'],
     scanFiles: ['README.md'],
     excludeDirs: [...COMMON_EXCLUDE_DIRS, 'coze-studio'],
+    excludeFiles: [...COMMON_EXCLUDE_FILES],
+    allowed: [],
+  },
+
+  mirage: {
+    // ⚠️ 2026-12-03 实测登记：此前整仓未登记 ⇒ 跨仓闸报「未登记 ⇒ 残留本闸看不见」⇒ 阻断。
+    //    全仓 git grep（除 target/）cortex 命中 0 ⇒ 登记扫描面不会引入误报。
+    scanDirs: ['apps', 'crates', 'scripts'],
+    scanFiles: ['README.md', 'Cargo.toml'],
+    ignoredTopDirs: [
+      {
+        dir: 'docs',
+        reason: '**设计判决记录**（2026-11 的评估／架构记，2 个跟踪 md）⇒ 史证散文，与账本同一性质 ⇒ 不进代码扫描面。',
+      },
+    ],
+    excludeDirs: [...COMMON_EXCLUDE_DIRS],
     excludeFiles: [...COMMON_EXCLUDE_FILES],
     allowed: [],
   },
@@ -622,6 +665,17 @@ export const REGISTRY = {
       {
         token: 'CORTEX_PUBLIC_URL',
         reason: '**旧环境变量名**（新名 TELENCEPHALON_PUBLIC_URL 优先）—— 老部署还在用它。',
+      },
+      {
+        // ⚠️ 2026-12-03 补登记：a2a/protocol.rs 的 CORTEX_META_PREFIX 常量值就是它
+        //    （A2A wire 契约的旧元数据键）—— 端脑主仓 TELEPHALON_ALLOWED 登记的是同一件事。
+        token: '__cortex_meta_v1__',
+        reason: '**A2A 信封的旧元数据键** —— 线上 wire 契约，旧消息里存的就是它，删了旧消息解析不了。',
+      },
+      {
+        // ⚠️ 2026-12-03 补登记：同一契约的 Rust 常量名（protocol.rs 的 strip_prefix 调用点）。
+        token: 'CORTEX_META_PREFIX',
+        reason: '**A2A 旧元数据键的 Rust 常量名**（a2a/protocol.rs）—— 与上一条同一件事的代码面。',
       },
     ],
   },

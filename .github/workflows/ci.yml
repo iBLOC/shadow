@@ -945,6 +945,15 @@ jobs:
           path: lance-graph
           token: ${{ secrets.IBLOC_TOKEN }}
 
+      # ⚠️ 2026-12-03：mirage 登记进跨仓注册表 ⇒ ⇒ CI 必须检出它，否则
+      #    「登记在册但 CI 检不出」那一格当场报红（清单必须与注册表逐字一致）。
+      - name: Checkout mirage
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/mirage
+          path: mirage
+          token: ${{ secrets.IBLOC_TOKEN }}
+
       - name: Checkout neuron
         uses: actions/checkout@v7
         with:

@@ -57,13 +57,20 @@ const ROOT_OPTS = {
              // ⚠️ 2026-11-17：`a2ui/`（A2UI 自建目录的**发布契约** catalog.json）——
              //    与 `fixtures/` 同族（跨端契约文件）⇒ ⇒ 纳入扫描（不是登记成不扫），
              //    否则闸会报「顶层目录没有交代 ⇒ ⇒ 这一格没人判」。
-             'a2ui'],
+             'a2ui',
+             // ⚠️ 2026-12-03：`tools/`（astryx-spike 前端小工具，9 个跟踪文件）与
+             //    `bench-helper-apk/`（基准探针 APK 工程，Kotlin）此前没人交代 ⇒ ⇒
+             //    实测两者旧词 0 命中 ⇒ ⇒ 与 `.github` 同族 ⇒ ⇒ 纳入扫描（不是登记成不扫）。
+             'tools', 'bench-helper-apk'],
   // ⚠️ 2026-11-05：仓根的两个**面向用户**的文档纳入扫描（实测旧词 0 命中 ⇒ ⇒ 纳入是安全的）
   //    ⇒ ⇒ 以后谁往里面写旧名，闸会当场报出来（而不是「没人看」）。
   scanFiles: ['agent-surface.json', 'benchmark/README.md', 'shadow-esp32/README.md',
              'README.md', 'ARCHITECTURE.md', 'design-tokens.json'],
   excludeDirs: [
     'node_modules', '.git', 'target', 'dist', 'build', 'docs',
+    // ⚠️ 2026-12-03：bench-helper-apk 纳入扫描 ⇒ 它的 Gradle 本地缓存（.gradle／.kotlin）
+    //    是构建机的缓存目录 ⇒ 排除（build/ target/ 已在上方管住）。
+    '.gradle', '.kotlin',
     // ⚠️ benchmark/ 下有 **100+ 个 reports*/runs*/target*** 目录（评测产物）
     //    ⇒ 不排除的话闸会扫几万份产物报告 ⇒ 慢且噪声大。
     'reports', 'reports-agentic-probe', 'reports-behavior-subject', 'reports-brain-main',
@@ -134,6 +141,16 @@ const ROOT_OPTS = {
       kind: 'skip',
       reason: '版本控制配置（不含业务字面量）。',
     },
+    {
+      dir: 'captures',
+      kind: 'skip',
+      reason: '**媒体截图**（astryx-spike 的 2 张 PNG）⇒ 无代码字面量 ⇒ 没有可判的东西。',
+    },
+    {
+      dir: '_thiscut_flutter_test.log',
+      kind: 'skip',
+      reason: '**本地测试日志**（.gitignore 已盖 ⇒ 未跟踪 ⇒ 不是交付物）。',
+    },
   ],
   allowed: [
     {
@@ -196,6 +213,14 @@ const ROOT_OPTS = {
         '**旧闸名的字面引用**（2026-11-06 改名刀把 check-cortex-residue.mjs / check-cortex-residue-all.mjs' +
         '改姓为 legacy-residue，闸名 / CI job / step / 横幅同步改）⇒ ⇒ 改名谱系注与 CI 说明注释里' +
         '逐字保留旧名原文（史证 + 引用兼容）⇒ ⇒ 本 token 因此在扫描面仍有出现 ⇒ ⇒ **真契约**。',
+    },
+    {
+      token: 'CORTEX_URL',
+      reason: '**旧环境变量名的字面量**（叶区 LEGACY_*_ENV 别名契约）—— scripts/check-lobe-model-slots.mjs 的 fixture 钉着它（期望值字面量 ＋ 夹具 Rust 源码 pub const LEGACY_TELENCEPHALON_URL_ENV 那一行）⇒ 改了就是拆掉别名兼容契约的判据 ⇒ **真契约**。',
+    },
+    {
+      token: 'CORTEX_ADMIN_KEY',
+      reason: '同上（LEGACY_ADMIN_KEY_ENV 那一行，同一张 fixture 的另一半）⇒ **真契约**。',
     },
     {
       token: '2026-08-16-cortex-data-channel-device-router.md',

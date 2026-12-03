@@ -172,7 +172,7 @@ function App() {
           <Route path="computer-use" element={<ComputerUsePage />} />
           <Route path="workflow-studio" element={<WorkflowStudioPage />} />
           <Route path="cortex-status" element={<TelencephalonStatusPage />} />
-          {/* ⚠️ 2026-11-27：规范路径是 `/telencephalon`（`cortex` 这个名字
+          {/* ⚠️ 2026-11-27：规范路径是 `/telencephalon`（旧名
               2026-09 就改名了，路径一直没跟上）—— `/cortex-status` 保留
               为**别名**（旧深链、书签、端脑状态页的深链接都还进得来）。 */}
           <Route path="telencephalon" element={<TelencephalonStatusPage />} />
