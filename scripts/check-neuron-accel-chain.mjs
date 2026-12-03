@@ -2353,9 +2353,24 @@ if (cannot.length) {
       '）⇒ ⇒ 退出码 2 —— 判不了不是绿，也不是红（源没读全与真有问题要分开）',
   );
 }
-console.log(failed === 0
-  ? 'OK —— ' + results.length + ' 条全绿（声明层：cargo 自己看到的 feature 表）'
-  : 'FAIL —— ' + failed + '/' + results.length + ' 条红（含「判不了」—— 判不了不是绿）');
 // ⚠ **退出码语义固定**：0 = 全绿；1 = 有红条；2 = 有「判不了」⇒ ⇒
 // 「源没读全」与「真有问题」必须分得开。
-process.exit(cannot.length ? 2 : failed === 0 ? 0 : 1);
+// ⚠️ 这里**必须写成分支 + 字面 exit(2)**：纪律闸的 D5 认的是「字面 exit(2)」
+//   或「exit(函数) 且该函数 return 2」⇒ ⇒ 写成三元式
+//   （`process.exit(cannot.length ? 2 : ...)`）⇒ ⇒ 纪律闸把本闸记成
+//   「没有那一档」⇒ ⇒ **纪律是可执行的**（不合纪律当场被抓住）。
+if (cannot.length > 0) {
+  // ⚠️ **不许在这里打「OK —— 全绿」**：有「判不了」就不许说全绿
+  //   （本闸自己的规矩：判不了不是绿，也不是红 ⇒ ⇒ 只说「判不了」＋退出码 2）。
+  console.log(
+    '⚠ 判不了 —— ' + results.length + ' 条里 ' + cannot.length + ' 条**判不了**、' + failed +
+    ' 条红 ⇒ ⇒ 退出码 2（判不了不是绿，也不是红）',
+  );
+  process.exit(2);
+}
+if (failed === 0) {
+  console.log('OK —— ' + results.length + ' 条全绿（声明层：cargo 自己看到的 feature 表）');
+  process.exit(0);
+}
+console.log('FAIL —— ' + failed + '/' + results.length + ' 条红（含「判不了」—— 判不了不是绿）');
+process.exit(1);

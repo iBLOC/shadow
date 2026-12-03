@@ -45,13 +45,15 @@ const DESKTOP_ROOT = join(REPO_ROOT, 'shadow-desktop');
 export const RULE_COUNT = 6;
 
 function readIn(root, rel) {
-  if (!root) return '';
+  // ⚠️ 读不到 ⇒ 返回 **null**（不是空串）⇒ ⇒ 上层才能把「判不了」与
+  //   「文件真的是空的」分开（纪律 D5：闸必须能用退出码 2 表达「判不了」）。
+  if (!root) return null;
   const p = join(root, rel);
-  if (!existsSync(p)) return '';
+  if (!existsSync(p)) return null;
   try {
     return readFileSync(p, 'utf8');
   } catch {
-    return '';
+    return null;
   }
 }
 
@@ -306,7 +308,18 @@ function main() {
   if (process.argv.includes('--self-test')) {
     process.exit(selfTest());
   }
-  const findings = evaluate(collect());
+  const sources = collect();
+  // ⚠️ 纪律 D5（no-cannot-judge-exit）：源读不到 ⇒ ⇒ 那一格**从没被查过**
+  //   ⇒ ⇒ 必须说「判不了」（退出码 2），不许打成绿。
+  const missing = Object.keys(sources).filter((k) => sources[k] === null);
+  if (missing.length > 0) {
+    console.log(
+      '⚠ **判不了**（退出码 2）：读不到 ' + missing.join(' / ') +
+      ' ⇒ ⇒ 那几格从没被查过 ⇒ ⇒ 不许当成绿。',
+    );
+    process.exit(2);
+  }
+  const findings = evaluate(sources);
   if (findings.length > 0) {
     for (const f of findings) {
       console.log('❌ [' + f.rule + '] ' + f.file + ' —— ' + f.detail);

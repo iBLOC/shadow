@@ -196,7 +196,18 @@ function collect() {
 }
 
 function judge() {
-  const findings = evaluate(collect());
+  const sources = collect();
+  // ⚠️ 纪律 D5（no-cannot-judge-exit）：闸必须能用**退出码 2**表达「判不了」
+  //   ⇒ ⇒ 「源没读全」与「真有问题」必须分得开（分不开就是一个假绿）。
+  const missing = Object.keys(sources).filter((k) => sources[k] === null);
+  if (missing.length > 0) {
+    console.error(
+      '⚠ **判不了**（退出码 2）：读不到 ' + missing.join(' / ') +
+      ' ⇒ ⇒ 那几格从没被查过 ⇒ ⇒ 不许当成绿。',
+    );
+    process.exit(2);
+  }
+  const findings = evaluate(sources);
   if (findings.length > 0) {
     console.error(`✘ ${findings.length} 处违规：`);
     for (const f of findings) {
