@@ -40,7 +40,11 @@
 
 　❹ **P2 台账面**（本条占 U+3974；`--next` 的两个候选 U+3970／U+3972 **都被占** ⇒ ⇒ 候选不作数 ⇒ ⇒ 落笔前 `--verify U+3974` ⇒ **字形 0 ／ 码位串 0 ⇒ CLEAN** ⇒ ⇒ 负控 U+3966 字形 8／码位串 32 有命中 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔）。
 
-　❺ **P2 父仓那批未提交改动**（四刀那批：桌面端任务面／i18n／移动端错误码／人格面路由 ＋ 闸纪律那三件套）**本轮只提交本条自己那份** ⇒ ⇒ 其余仍是**在飞** ⇒ ⇒ 由各自的刀去落。
+　❺ **P2 父仓仍剩的未落改动**（**如实点名**）—— 本轮那一笔 `79344ed7`（`git commit --only <路径>`）**把四刀那批（桌面端任务面／i18n／移动端错误码／人格面路由 ＋ 闸纪律那三件套）与本轮那批一起落了** ⇒ ⇒ 父仓**仍剩**：
+
+　　① `scripts/check-artifact-library.mjs`（「判据跟着实现走」，2026-11-27 那一族，**不是本轮**）；② `shadow-desktop/scripts/verify-artifact-image-reopen.mjs`（eslint 零赋值修正，**不是本轮**）；③ `shadow-desktop/src-tauri/Cargo.lock`（`esaxx-rs` 依赖图刷新，**不是本轮**）⇒ ⇒ 这三项**含别的会话在飞内容 ⇒ ⇒ 本轮不碰**（**只读不动**）；④ **9 个未跟踪产物**（`state/*.txt`／`state/tmp-take-occupancy.mjs`／`system`／`uni_check.txt`／`zagui_shot.png`／`samsung-mimo-voices.png`／`shadow-desktop/target-entry-38cd-draft.md`）⇒ ⇒ **产物，不是代码**。
+
+　　⇒ ⇒ 另有一格**顺手收掉的雷**：索引里那两枚**陈旧快照**（`scripts/lib/credentials.mjs`／`scripts/check-provider-admin-headers.mjs`）**已按路径 `git reset` 复位到 HEAD**（**只动索引、不动工作树**）⇒ ⇒ 否则下一次 plain commit 会把那 **336 行**抹掉 ⇒ ⇒ 复位后 `staged=0 deletions=0` ✔｜　⚠️ 附带：prefrontal 仓工作树剩两个**未跟踪的散件**（`.local-commit-msg.txt`／`NONE`）⇒ ⇒ **不是代码** ⇒ ⇒ 无需落库。
 
 ⑤ **⚠️ 圈码：本条占 U+3974（㥴）** —— 官方口径（父仓 ⟪scripts/check-ledger-codepoint-take.mjs --next⟫，**落笔前**那一遍才作数，2026-12-03T07:46:38Z @ ⟪cf603745⟫）⇒ ⇒ 工作树面父仓水位 **U+396E** ⇒ ⇒ 族规**取偶位**（父仓族）⇒ ⇒ 候选 **U+3970／U+3972** ⇒ ⇒ **逐枚双查**（官方 ⟪--verify⟫：字形 ＋ 码位串**双零**才算真空闲，禁正则、字面 `split()` 计数；扫面＝家族全树 **173 本** AGENTS.md ＋ 本仓三面）⇒ ⇒ **U+3970 字形 0 ／ 码位串 66（已被占用）**／**U+3972 字形 0 ／ 码位串 6（已被占用）** ⇒ ⇒ 换号 ⇒ ⇒ **U+3974（㥴）：字形 0 ／ 码位串 0 ⇒ CLEAN**（无预留、无占用）⇒ ⇒ 负控 **U+3966 字形 8 ／ 码位串 32** 有命中 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜　⚠️ **附带一条**：「被说过话」也算占号 ⇒ ⇒ 只查**字形**会漏 ⇒ ⇒ 必须**双查**。
 
