@@ -22,6 +22,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Globe } from 'lucide-react';
 import { Badge, Button, Input, Label } from '../ui';
+import { SettingsCard } from './SettingsCard';
 import {
   getZitiClientConfig,
   getZitiClientRuntimeMode,
@@ -83,11 +84,12 @@ export function ZitiClientCard() {
   }, [config]);
 
   return (
-    <div className="rounded-lg border border-border bg-card p-4" data-testid="ziti-client-card">
-      <div className="mb-2 flex items-center gap-2">
-        <Globe size={16} className="text-muted-foreground" />
-        <h3 className="text-sm font-semibold text-foreground">{t('settings.zitiClient.title')}</h3>
-        {runtimeClientMode !== null && (
+    <SettingsCard
+      testId="ziti-client-card"
+      icon={<Globe size={16} />}
+      title={t('settings.zitiClient.title')}
+      badge={
+        runtimeClientMode !== null ? (
           <Badge
             variant={runtimeClientMode ? 'success' : 'secondary'}
             size="sm"
@@ -97,17 +99,17 @@ export function ZitiClientCard() {
               ? t('settings.zitiClient.badgeOn')
               : t('settings.zitiClient.badgeOff')}
           </Badge>
-        )}
-      </div>
-      <p className="text-xs text-muted-foreground">{t('settings.zitiClient.desc')}</p>
-
+        ) : null
+      }
+      description={t('settings.zitiClient.desc')}
+    >
       {loadError ? (
-        <p className="mt-2 text-xs text-destructive" data-testid="ziti-client-load-error">
+        <p className="text-xs text-destructive" data-testid="ziti-client-load-error">
           {loadError}
         </p>
       ) : (
         loaded && (
-          <div className="mt-3 space-y-3">
+          <div className="space-y-3">
             <label className="flex items-center gap-2 text-sm text-foreground">
               <input
                 type="checkbox"
@@ -164,6 +166,6 @@ export function ZitiClientCard() {
           </div>
         )
       )}
-    </div>
+    </SettingsCard>
   );
 }

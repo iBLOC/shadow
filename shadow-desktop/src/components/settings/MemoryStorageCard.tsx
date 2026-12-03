@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HardDrive, Cloud, CloudCog, AlertTriangle, Loader2, Save } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle, CardDescription } from '../ui';
+import { Button } from '../ui';
+import { SettingsCard } from './SettingsCard';
 import { Input } from '../ui/input';
 import { Badge } from '../ui/badge';
 import { telencephalonClient } from '../../lib/telencephalonClient';
@@ -352,35 +353,31 @@ export function MemoryStorageCard() {
 
   if (loading) {
     return (
-      <Card>
-        <CardContent className="flex items-center gap-2 text-sm text-muted-foreground">
+      <SettingsCard>
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
           {t('settings.memoryStorage.loading')}
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsCard>
     );
   }
 
   if (unreadable) {
     return (
-      <Card data-testid="memory-storage-unreadable">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 text-destructive" />
-            {t('settings.memoryStorage.unreadableTitle')}
-          </CardTitle>
-          <CardDescription>
-            {t('settings.memoryStorage.unreadableHint', { reason: unreadable })}
-          </CardDescription>
-          {/* 原始错误照实显示（支持人员据此区分「没配」与「控制面没连上」）。 */}
-          <div
-            className="text-xs text-muted-foreground break-all"
-            data-testid="memory-storage-unreadable-reason"
-          >
-            {unreadable}
-          </div>
-        </CardHeader>
-      </Card>
+      <SettingsCard
+        testId="memory-storage-unreadable"
+        icon={<AlertTriangle className="h-4 w-4 text-destructive" />}
+        title={t('settings.memoryStorage.unreadableTitle')}
+        description={t('settings.memoryStorage.unreadableHint', { reason: unreadable })}
+      >
+        {/* 原始错误照实显示（支持人员据此区分「没配」与「控制面没连上」）。 */}
+        <div
+          className="text-xs text-muted-foreground break-all"
+          data-testid="memory-storage-unreadable-reason"
+        >
+          {unreadable}
+        </div>
+      </SettingsCard>
     );
   }
 
@@ -388,20 +385,20 @@ export function MemoryStorageCard() {
 
   return (
     <>
-      <Card data-testid="memory-storage-card">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Icon className="h-4 w-4" />
-          {t('settings.memoryStorage.title')}
-          {configured ? (
+      <SettingsCard
+        testId="memory-storage-card"
+        icon={<Icon className="h-4 w-4" />}
+        title={t('settings.memoryStorage.title')}
+        badge={
+          configured ? (
             <Badge variant="success">{t('settings.memoryStorage.configured')}</Badge>
           ) : (
             <Badge variant="secondary">{t('settings.memoryStorage.notConfigured')}</Badge>
-          )}
-        </CardTitle>
-        <CardDescription>{t('settings.memoryStorage.description')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+          )
+        }
+        description={t('settings.memoryStorage.description')}
+      >
+      <div className="space-y-4">
         {/* 后端三选一 —— 受 Lance feature 限制（见文件头） */}
         <div className="flex flex-wrap gap-2" role="group" aria-label={t('settings.memoryStorage.backend')}>
           {(['local', 'rustfs', 's3', 'oss'] as Backend[]).map((b) => (
@@ -537,8 +534,8 @@ export function MemoryStorageCard() {
           <p>{t('settings.memoryStorage.migrationHint')}</p>
           <p>{t('settings.memoryStorage.priorityHint')}</p>
         </div>
-      </CardContent>
-      </Card>
+      </div>
+      </SettingsCard>
 
       {migration && (
         <StorageMigrationDialog

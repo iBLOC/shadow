@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Loader2, Trash2 } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle, CardDescription } from '../ui';
+import { Button } from '../ui';
+import { SettingsCard } from './SettingsCard';
 import { Input } from '../ui/input';
 import { telencephalonClient } from '../../lib/telencephalonClient';
 import type { MemoryResetOutcome } from '../../lib/telencephalonClient';
@@ -111,15 +112,13 @@ export function MemoryResetCard() {
   };
 
   return (
-    <Card className="mb-4 border-destructive/40">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Trash2 className="h-4 w-4" />
-          {t('settings.memoryReset.title')}
-        </CardTitle>
-        <CardDescription>{t('settings.memoryReset.description')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <SettingsCard
+      className="mb-4 border-destructive/40"
+      icon={<Trash2 className="h-4 w-4" />}
+      title={t('settings.memoryReset.title')}
+      description={t('settings.memoryReset.description')}
+    >
+      <div className="space-y-3">
         <p className="text-xs text-muted-foreground">
           {t('settings.memoryReset.keeps')}
         </p>
@@ -192,7 +191,7 @@ export function MemoryResetCard() {
             {t('settings.memoryReset.capped')}
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsCard>
   );
 }

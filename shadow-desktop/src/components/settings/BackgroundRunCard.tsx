@@ -22,6 +22,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Power } from 'lucide-react';
 import { Badge } from '../ui';
+import { SettingsCard } from './SettingsCard';
 import { isAutostartEnabled, setAutostartEnabled } from '../../lib/backgroundRun';
 
 export function BackgroundRunCard() {
@@ -62,13 +63,12 @@ export function BackgroundRunCard() {
   const undeterminable = enabled === null;
 
   return (
-    <div className="rounded-lg border border-border bg-card p-4" data-testid="background-run-card">
-      <div className="mb-2 flex items-center gap-2">
-        <Power size={16} className="text-muted-foreground" />
-        <h3 className="text-sm font-semibold text-foreground">
-          {t('settings.backgroundRun.title')}
-        </h3>
-        {enabled !== null && (
+    <SettingsCard
+      testId="background-run-card"
+      icon={<Power size={16} />}
+      title={t('settings.backgroundRun.title')}
+      badge={
+        enabled !== null ? (
           <Badge
             variant={enabled ? 'success' : 'secondary'}
             size="sm"
@@ -78,13 +78,11 @@ export function BackgroundRunCard() {
               ? t('settings.backgroundRun.badgeOn')
               : t('settings.backgroundRun.badgeOff')}
           </Badge>
-        )}
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {t('settings.backgroundRun.desc')}
-      </p>
-
-      <div className="mt-3 flex items-center gap-3">
+        ) : null
+      }
+      description={t('settings.backgroundRun.desc')}
+    >
+      <div className="flex items-center gap-3">
         <label className="flex items-center gap-2 text-sm text-foreground">
           <input
             type="checkbox"
@@ -110,6 +108,6 @@ export function BackgroundRunCard() {
       <p className="mt-2 text-xs text-muted-foreground">
         {t('settings.backgroundRun.notifyHint')}
       </p>
-    </div>
+    </SettingsCard>
   );
 }

@@ -2,9 +2,8 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Database, Globe, Monitor, Sun, Moon, RefreshCw, Server,
-  Save, RotateCcw,
   HardDrive, Shield, Bell, Keyboard, ChevronRight,
-  Cpu, Trash2, Plus, Brain, ChevronDown,
+  Trash2, Plus, Brain, ChevronDown,
   AlertCircle, Boxes, Search, ScanLine, Link2, Unlink, Wand2,
   Sparkles, Settings, Play, Camera, PlugZap, Bluetooth, Pipette,
 } from 'lucide-react';
@@ -39,7 +38,7 @@ import {
   onGlobalKeyCapture,
 } from '../lib/globalKeysClient';
 import { telencephalonClient, type ScanResult, type InstalledWasmList, type AgentSearchResponse, type McpAgentBinding, type McpServerRecord, type ModelProvider } from '../lib/telencephalonClient';
-import { providerListState, type ProviderListState } from '../lib/modelConfigProbe';
+import { type ProviderListState } from '../lib/modelConfigProbe';
 // ⚠️ **叶区 / agent 的显示名**（2026-11-22）—— 端脑那边只有英文原名 ⇒ ⇒
 // 界面顶着英文名 ⇒ ⇒ 用户原话：「各个agent都是英语名称 这个需要i18n支持」。
 import { lobeDisplayName, lobeRawName } from '../lib/lobeLabels';
@@ -49,20 +48,20 @@ import { IdentityPanel } from '../components/business/IdentityPanel';
 import { UpdateChecker } from '../components/business/UpdateChecker';
 import { VideoSourcesCard } from '../components/business/VideoSourcesCard';
 import { ZitiClientCard } from '../components/settings/ZitiClientCard';
-import { LanDiscoveryCard } from '../components/settings/LanDiscoveryCard';
 import { BackgroundRunCard } from '../components/settings/BackgroundRunCard';
+// ⚠️ **设置页只有一张卡皮** —— 共享组件（2026-12-04 从页内私有抽出来的）。
+import { SettingsCard, SettingRow } from '../components/settings/SettingsCard';
 import { SubsystemPanel } from '../components/business/SubsystemPanel/SubsystemPanel';
 import { Button, Badge, EmptyState, Modal } from '../components/ui';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Input } from '../components/ui/input';
 import { cn } from '../lib/utils';
 
-type SettingsSection = 'service' | 'models' | 'video' | 'ui' | 'shortcuts' | 'data' | 'system' | 'subsystem' | 'integrations';
+type SettingsSection = 'service' | 'video' | 'ui' | 'shortcuts' | 'data' | 'system' | 'subsystem' | 'integrations';
 type AgentSection = 'internal' | 'custom' | 'wasm' | 'external';
 
 const SECTIONS: { id: SettingsSection; icon: typeof Server; labelKey: string }[] = [
   { id: 'service', icon: Server, labelKey: 'settings.section.service' },
-  { id: 'models', icon: Cpu, labelKey: 'settings.section.models' },
   { id: 'video', icon: Camera, labelKey: 'settings.section.video' },
   { id: 'shortcuts', icon: Keyboard, labelKey: 'settings.section.shortcuts' },
   { id: 'subsystem', icon: Server, labelKey: 'settings.section.subsystem' },
@@ -97,7 +96,6 @@ export function SettingsPage({
       <main className="flex-1 overflow-y-auto pr-2">
         <SettingsHeader />
         {activeSection === 'service' && <ServiceAndAgentsSection />}
-        {activeSection === 'models' && <ModelsSection />}
         {activeSection === 'video' && <VideoSourcesCard />}
         {activeSection === 'shortcuts' && <ShortcutsSection />}
         {activeSection === 'subsystem' && <SubsystemPanel />}
@@ -110,22 +108,19 @@ export function SettingsPage({
   );
 }
 
+/**
+ * ⚠️ **这里原来有两颗死按钮**（「重置全部」「保存更改」）—— 它们没有 `onClick`，
+ * 点了**什么都没发生** ⇒ ⇒ 「失败长得像成功」那一族。
+ * ⇒ ⇒ 2026-12-04 **整颗摘掉**（不许「接上假动作」糊过去）：设置页里**每一张卡
+ * 各自保存**（零信任卡、后台常驻卡…），页头那个「保存更改」从来没有任何东西
+ * 可保存。
+ */
 function SettingsHeader() {
   const { t } = useTranslation();
   return (
-    <div className="mb-6 flex items-center justify-between">
-      <div>
-        <h1 className="text-2xl font-semibold text-foreground">{t('settings.title')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t('settings.subtitle')}</p>
-      </div>
-      <div className="flex items-center gap-2">
-        <Button variant="ghost" size="sm" icon={<RotateCcw size={16} />}>
-          {t('settings.resetAll')}
-        </Button>
-        <Button variant="primary" size="sm" icon={<Save size={16} />}>
-          {t('settings.saveChanges')}
-        </Button>
-      </div>
+    <div className="mb-6">
+      <h1 className="text-2xl font-semibold text-foreground">{t('settings.title')}</h1>
+      <p className="mt-1 text-sm text-muted-foreground">{t('settings.subtitle')}</p>
     </div>
   );
 }
@@ -169,64 +164,6 @@ function SettingsSidebar({
   );
 }
 
-function SettingsCard({
-  title,
-  description,
-  icon,
-  children,
-  footer,
-}: {
-  title: string;
-  description?: string;
-  icon?: React.ReactNode;
-  children: React.ReactNode;
-  footer?: React.ReactNode;
-}) {
-  return (
-    <div className="mb-4 overflow-hidden rounded-lg border border-border bg-card">
-      {title && (
-        <div className="flex items-center gap-3 border-b border-border px-5 py-4">
-          {icon && <div className="text-muted-foreground">{icon}</div>}
-          <div className="flex-1">
-            <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-            {description && (
-              <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
-            )}
-          </div>
-        </div>
-      )}
-      <div className="p-5">{children}</div>
-      {footer && (
-        <div className="border-t border-border bg-muted/30 px-5 py-3">
-          {footer}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function SettingRow({
-  label,
-  description,
-  children,
-}: {
-  label: string;
-  description?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-center justify-between py-3 first:pt-0 last:pb-0">
-      <div>
-        <div className="text-sm font-medium text-foreground">{label}</div>
-        {description && (
-          <div className="mt-0.5 text-xs text-muted-foreground">{description}</div>
-        )}
-      </div>
-      <div className="flex items-center gap-2">{children}</div>
-    </div>
-  );
-}
-
 function SectionCard({
   title, icon, count, isOpen, onToggle, action, children,
 }: {
@@ -238,19 +175,32 @@ function SectionCard({
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  // ⚠️ **可折叠的分组也用共享皮** —— 它原来**自带一套**（`rounded-lg border…`
+  //   ＋ `text-base` 的标题）⇒ 与设置页其余卡**不是同一张皮**。
+  //   折叠态不画 body；头栏那条分隔线收掉，改由 body 的 `border-t` 画
+  //   （与原来「折叠时没有分隔线」一致）。
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-card">
-      <div className="flex items-center gap-3 px-5 py-4">
-        <button onClick={onToggle} className="flex flex-1 items-center gap-3 text-left">
-          {isOpen ? <ChevronDown size={20} /> : <ChevronRight size={20} />}
+    <SettingsCard
+      title={
+        <button
+          onClick={onToggle}
+          aria-expanded={isOpen}
+          className="flex w-full items-center gap-3 text-left"
+        >
+          {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
           {icon}
-          <h2 className="text-base font-semibold">{title}</h2>
+          {/* ⚠️ 原来这里是 `<h2>` —— 但 `<h2>` 不能嵌在 `<button>` 里（内容模型只收
+              phrasing content）⇒ 用 role/aria-level 保住「这是二级标题」的语义。 */}
+          <span role="heading" aria-level={2}>{title}</span>
           <Badge variant="default">{count}</Badge>
         </button>
-        {action}
-      </div>
-      {isOpen && <div className="border-t border-border p-5">{children}</div>}
-    </div>
+      }
+      badge={action}
+      headerClassName="border-b-0"
+      bodyClassName="border-t border-border"
+    >
+      {isOpen ? children : null}
+    </SettingsCard>
   );
 }
 
@@ -508,39 +458,33 @@ function ServiceAndAgentsSection() {
       {/* 「切到远端大脑」的开关（零信任客户端模式，重启后生效） */}
       <ZitiClientCard />
 
-      {/* 「局域网大脑发现」开关（宽绑 ＋ mDNS 自报 _ibloc-brain._tcp，重启后生效）——
-          手机端「局域网大脑」发现式选择器的另一头 */}
-      <LanDiscoveryCard />
-
       {/* v2.9 — 后台常驻：开机自启开关（托盘常驻是既有行为，这里补齐自启） */}
       <BackgroundRunCard />
 
       {/* 端脑 supervisor（崩溃自动重启） */}
-      <div className="rounded-lg border border-border bg-card p-4">
-        <div className="mb-2 flex items-center gap-2">
-          <Shield size={16} className="text-muted-foreground" />
-          <h3 className="text-sm font-semibold text-foreground">{t('services.supervisor')}</h3>
-          <Badge variant={supervisor.enabled ? 'success' : 'secondary'} size="sm">
-            {supervisor.enabled ? t('services.supervisorEnabled') : t('services.supervisorDisabled')}
-          </Badge>
-          {supervisor.restartCount > 0 && (
-            <Badge variant="warning" size="sm">
-              {t('services.restartCount', {
-                count: supervisor.restartCount,
-                plural: supervisor.restartCount === 1 ? '' : 's',
-              })}
+      <SettingsCard
+        icon={<Shield size={16} />}
+        title={t('services.supervisor')}
+        badge={
+          <>
+            <Badge variant={supervisor.enabled ? 'success' : 'secondary'} size="sm">
+              {supervisor.enabled ? t('services.supervisorEnabled') : t('services.supervisorDisabled')}
             </Badge>
-          )}
-        </div>
-        <p className="text-xs text-muted-foreground">{t('services.supervisorHelp')}</p>
-      </div>
+            {supervisor.restartCount > 0 && (
+              <Badge variant="warning" size="sm">
+                {t('services.restartCount', {
+                  count: supervisor.restartCount,
+                  plural: supervisor.restartCount === 1 ? '' : 's',
+                })}
+              </Badge>
+            )}
+          </>
+        }
+        description={t('services.supervisorHelp')}
+      />
 
       {/* Agent Search */}
-      <div className="rounded-lg border border-border bg-card p-4">
-        <div className="mb-3 flex items-center gap-2">
-          <Search size={16} className="text-muted-foreground" />
-          <h3 className="text-sm font-semibold text-foreground">{t('agents.searchTitle')}</h3>
-        </div>
+      <SettingsCard icon={<Search size={16} />} title={t('agents.searchTitle')}>
         <div className="flex flex-wrap items-end gap-2">
           <div className="flex-1 min-w-[160px]">
             <label className="mb-1 block text-xs text-muted-foreground">{t('agents.searchQueryLabel')}</label>
@@ -622,12 +566,12 @@ function ServiceAndAgentsSection() {
             )}
           </div>
         )}
-      </div>
+      </SettingsCard>
 
       {/* Internal Agents */}
       <SectionCard
         title={t('agents.internalAgents')}
-        icon={<Brain size={20} />}
+        icon={<Brain size={16} />}
         count={internalLobes.length}
         isOpen={expanded.internal}
         onToggle={() => toggle('internal')}
@@ -659,7 +603,7 @@ function ServiceAndAgentsSection() {
       {/* Custom Agents */}
       <SectionCard
         title={t('agents.customAgents')}
-        icon={<Wand2 size={20} />}
+        icon={<Wand2 size={16} />}
         count={agents.length}
         isOpen={expanded.custom}
         onToggle={() => toggle('custom')}
@@ -693,7 +637,7 @@ function ServiceAndAgentsSection() {
       {/* WASM Agents */}
       <SectionCard
         title={t('agents.wasmAgents')}
-        icon={<Boxes size={20} />}
+        icon={<Boxes size={16} />}
         count={installedWasm?.count ?? 0}
         isOpen={expanded.wasm}
         onToggle={() => toggle('wasm')}
@@ -764,7 +708,7 @@ function ServiceAndAgentsSection() {
       {/* External Agents */}
       <SectionCard
         title={t('agents.externalAgents')}
-        icon={<Boxes size={20} />}
+        icon={<Boxes size={16} />}
         count={externalLobes.length}
         isOpen={expanded.external}
         onToggle={() => toggle('external')}
@@ -1006,28 +950,54 @@ function InternalAgentCard({
   const matchedModels = (config?.matched_models as Record<string, { model_id: string }>) || {};
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
-      <div className="flex items-start gap-3">
-        <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground">
+    <SettingsCard
+      headerClassName="items-start"
+      bodyClassName="flex flex-col gap-3"
+      icon={
+        <span className="flex h-12 w-12 items-center justify-center rounded-md bg-primary text-primary-foreground">
           <Brain size={24} />
-        </div>
-        <div className="min-w-0 flex-1">
+        </span>
+      }
+      title={
+        <>
           {/* ⚠️ **显示名走 i18n**（2026-11-22）—— 端脑给的是英文原名 ⇒ ⇒
               界面顶着英文名 ⇒ ⇒ 「各个agent都是英语名称」。认不出的名字
               **原样显示**（那是它自己的名字，不许吞）。 */}
-          <h3 className="text-sm font-semibold">{lobeDisplayName(t, lobe.agent_card.name)}</h3>
+          <span className="block">{lobeDisplayName(t, lobe.agent_card.name)}</span>
           {/* ⚠️ **机器原名也留着**（2026-11-22）—— 译名做标题、端脑登记表的
               真名做副行 ⇒ ⇒ 用户能抄那个键进 API ⇒ ⇒ 排查时对得上机器。
               显示名 ＝ 原名时（认不出的名字）**不重复**摆。 */}
           {lobeRawName(t, lobe.agent_card.name) && (
-            <p className="font-mono text-xs text-muted-foreground">
+            <span className="block font-mono text-xs font-normal text-muted-foreground">
               {lobeRawName(t, lobe.agent_card.name)}
-            </p>
+            </span>
           )}
-          <p className="text-xs text-muted-foreground">{lobe.kind} · {lobe.agent_card.metadata.input_modalities.join(', ') || 'text'}</p>
+          <span className="block text-xs font-normal text-muted-foreground">
+            {lobe.kind} · {lobe.agent_card.metadata.input_modalities.join(', ') || 'text'}
+          </span>
+        </>
+      }
+      badge={<Badge variant={healthy ? 'success' : 'outline'}>{lobe.health_status}</Badge>}
+      footer={
+        <div className="flex items-center justify-between">
+          {onOpenMcpBind ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onOpenMcpBind(lobe.name)}
+              icon={<Link2 size={12} />}
+            >
+              {t('mcp.bind')}
+            </Button>
+          ) : <span />}
+          {showUnlink ? (
+            <Button size="sm" variant="ghost" icon={<Unlink size={14} />}>
+              {t('agents.unlink')}
+            </Button>
+          ) : null}
         </div>
-        <Badge variant={healthy ? 'success' : 'outline'}>{lobe.health_status}</Badge>
-      </div>
+      }
+    >
       {lobe.agent_card.description && (
         <p className="text-xs text-muted-foreground line-clamp-3">{lobe.agent_card.description}</p>
       )}
@@ -1095,24 +1065,7 @@ function InternalAgentCard({
           onUnbind={onUnbindMcp}
         />
       ) : null}
-      <div className="flex items-center justify-between border-t border-border pt-2">
-        {onOpenMcpBind ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => onOpenMcpBind(lobe.name)}
-            icon={<Link2 size={12} />}
-          >
-            {t('mcp.bind')}
-          </Button>
-        ) : <span />}
-        {showUnlink ? (
-          <Button size="sm" variant="ghost" icon={<Unlink size={14} />}>
-            {t('agents.unlink')}
-          </Button>
-        ) : null}
-      </div>
-    </div>
+    </SettingsCard>
   );
 }
 
@@ -1125,17 +1078,33 @@ function CustomAgentCard({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
-      <div className="flex items-start gap-3">
-        <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-md bg-violet-500 text-white">
+    <SettingsCard
+      headerClassName="items-start"
+      bodyClassName="flex flex-col gap-3"
+      icon={
+        <span className="flex h-12 w-12 items-center justify-center rounded-md bg-violet-500 text-white">
           <Wand2 size={24} />
+        </span>
+      }
+      title={
+        <>
+          <span className="block">{agent.name}</span>
+          <span className="block text-xs font-normal text-muted-foreground">
+            {t('agents.customAgentKind')}
+          </span>
+        </>
+      }
+      badge={<Badge variant={agent.status === 'online' ? 'success' : 'outline'}>{agent.status}</Badge>}
+      footer={
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" icon={<Play size={12} />} onClick={onToggleStatus}>
+            {t('agents.start')}
+          </Button>
+          <Button size="sm" variant="ghost" icon={<Settings size={12} />} />
+          <Button size="sm" variant="ghost" icon={<Trash2 size={12} />} onClick={onDelete} />
         </div>
-        <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-semibold">{agent.name}</h3>
-          <span className="text-xs text-muted-foreground">{t('agents.customAgentKind')}</span>
-        </div>
-        <Badge variant={agent.status === 'online' ? 'success' : 'outline'}>{agent.status}</Badge>
-      </div>
+      }
+    >
       {agent.description && <p className="text-xs text-muted-foreground line-clamp-3">{agent.description}</p>}
       {agent.capabilities.length > 0 && (
         <div className="flex flex-wrap gap-1">
@@ -1144,14 +1113,7 @@ function CustomAgentCard({
           ))}
         </div>
       )}
-      <div className="flex gap-2 border-t border-border pt-2">
-        <Button size="sm" variant="outline" icon={<Play size={12} />} onClick={onToggleStatus}>
-          {t('agents.start')}
-        </Button>
-        <Button size="sm" variant="ghost" icon={<Settings size={12} />} />
-        <Button size="sm" variant="ghost" icon={<Trash2 size={12} />} onClick={onDelete} />
-      </div>
-    </div>
+    </SettingsCard>
   );
 }
 
@@ -2167,137 +2129,6 @@ export function HippocampusStorageCard() {
   );
 }
 
-// ─── Models Section ───────────────────────────────────────────────────────────
-
-function ModelsSection() {
-  const { t } = useTranslation();
-  const [providers, setProviders] = useState<ModelProvider[]>([]);
-  const [loading, setLoading] = useState(false);
-  // ⚠️ **「读不到」不是「没有」** ⇒ ⇒ 这一处的 `catch { setProviders([]) }`
-  // ⇒ ⇒ 以前把「门关着 / 端脑没起」显示成「暂无模型供应商」⇒ ⇒
-  // ⇒ ⇒ 用户看见「没有」⇒ ⇒ 去**重新配一遍** ⇒ ⇒ 而真正的原因没人说。
-  const [providersState, setProvidersState] = useState<ProviderListState>('ready');
-
-  const fetchProviders = useCallback(async () => {
-    setLoading(true);
-    try {
-      const result = await telencephalonClient.listProviders();
-      setProviders(result);
-      setProvidersState('ready');
-    } catch {
-      setProviders([]);
-      setProvidersState('unreadable');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void fetchProviders();
-  }, [fetchProviders]);
-
-  // ⚠️ **三态**：读到了（可能为空）/ 读到了但是空的 / 读不到
-  // ⇒ ⇒ 「读不到」**不许**落到「暂无模型供应商」那张皮上。
-  const listState = providerListState(providers, providersState === 'unreadable');
-
-  return (
-    <div>
-      <SettingsCard
-        title={t('settings.modelProviders')}
-        description={t('settings.modelProvidersDesc')}
-        icon={<Cpu size={20} />}
-        footer={
-          <div className="flex items-center justify-between">
-            <div
-              data-testid="provider-count"
-              data-state={providersState === 'unreadable' ? 'unknown' : 'known'}
-              className="text-xs text-muted-foreground"
-            >
-              {providersState === 'unreadable'
-                ? t('settings.providersCountUnknown')
-                : t('settings.providersCount', { count: providers.length })}
-            </div>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => void fetchProviders()}
-              disabled={loading}
-              icon={<RefreshCw size={14} className={cn(loading && 'animate-spin')} />}
-            >
-              {t('settings.refresh')}
-            </Button>
-          </div>
-        }
-      >
-        {listState === 'unreadable' ? (
-          // ⚠️⚠️ **「读不到」不是「没有」** ⇒ ⇒ 这一格**不许**显示
-          // ⚠️⚠️ 「暂无模型供应商」⇒ ⇒ 那会让用户去**重复配置已经配好的东西**
-          // ⚠️⚠️ ⇒ ⇒ 而真正的原因（门关着 / 端脑没起）**一个字都没人告诉他**。
-          // ⚠️ **状态可判**（机器不看文案）⇒ ⇒ data-state 写死**这一档**
-          // ⇒ ⇒ 它**不可能**与走出来的分支走偏 ⇒ ⇒ 而文案会随语言变。
-          <div
-            data-testid="provider-list-state"
-            data-state="unreadable"
-            className="flex flex-col items-center gap-2 py-8 text-center"
-          >
-            <AlertCircle size={32} className="text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">{t('settings.providersUnreadable')}</p>
-            <p className="text-xs text-muted-foreground">{t('settings.providersUnreadableHint')}</p>
-          </div>
-        ) : listState === 'empty' ? (
-          <div
-            data-testid="provider-list-state"
-            data-state="empty"
-            className="flex flex-col items-center gap-2 py-8 text-center"
-          >
-            <Cpu size={32} className="text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">{t('settings.noProviders')}</p>
-            <p className="text-xs text-muted-foreground">{t('settings.addProviderHint')}</p>
-          </div>
-        ) : (
-          <div
-            data-testid="provider-list-state"
-            data-state="ready"
-            className="grid grid-cols-1 gap-2 md:grid-cols-2"
-          >
-            {providers.map((provider) => (
-              <div
-                key={provider.id}
-                className="flex items-center justify-between rounded-md border border-border bg-muted/20 px-3 py-2"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <Cpu size={14} className="flex-shrink-0 text-muted-foreground" />
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-medium text-foreground">{provider.name}</div>
-                    <div className="truncate text-xs text-muted-foreground">{provider.provider_type}</div>
-                  </div>
-                </div>
-                <Badge variant="secondary">
-                  {provider.models.length > 0 ? `${provider.models.length} models` : t('settings.disabled')}
-                </Badge>
-              </div>
-            ))}
-          </div>
-        )}
-      </SettingsCard>
-
-      <SettingsCard
-        title={t('settings.addProvider')}
-        description={t('settings.addProviderDesc')}
-        icon={<Plus size={20} />}
-      >
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-          {['openai', 'anthropic', 'deepseek', 'ollama'].map((type) => (
-            <Button key={type} variant="outline" size="sm">
-              {type.charAt(0).toUpperCase() + type.slice(1)}
-            </Button>
-          ))}
-        </div>
-      </SettingsCard>
-    </div>
-  );
-}
-
 // ─── System Section ───────────────────────────────────────────────────────────
 
 function SystemSection() {
@@ -2325,22 +2156,6 @@ function SystemSection() {
           <p className="mt-3 text-xs text-muted-foreground">{t('settings.trayHint')}</p>
         </SettingsCard>
       )}
-
-      <SettingsCard
-        title={t('settings.dangerZone')}
-        description={t('settings.dangerZoneDesc')}
-        icon={<Trash2 size={20} />}
-      >
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-sm font-medium text-foreground">{t('settings.resetAllSettings')}</div>
-            <div className="mt-0.5 text-xs text-muted-foreground">{t('settings.resetAllSettingsDesc')}</div>
-          </div>
-          <Button variant="danger" size="sm" icon={<Trash2 size={14} />}>
-            {t('settings.reset')}
-          </Button>
-        </div>
-      </SettingsCard>
     </div>
   );
 }

@@ -3,44 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { useSubsystemStore } from '../../../stores/subsystemStore';
 import { Badge } from '../../ui/badge';
 import { RefreshCw } from 'lucide-react';
-
-interface SettingsCardProps {
-  title?: string;
-  icon?: React.ReactNode;
-  children: React.ReactNode;
-}
-
-function SettingsCard({ title, icon, children }: SettingsCardProps) {
-  return (
-    <div className="mb-4 overflow-hidden rounded-lg border border-border bg-card">
-      {title && (
-        <div className="flex items-center gap-3 border-b border-border px-5 py-4">
-          {icon && <div className="text-muted-foreground">{icon}</div>}
-          <div className="flex-1">
-            <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-          </div>
-        </div>
-      )}
-      <div className="p-5">{children}</div>
-    </div>
-  );
-}
-
-interface SettingRowProps {
-  label: string;
-  children: React.ReactNode;
-}
-
-function SettingRow({ label, children }: SettingRowProps) {
-  return (
-    <div className="flex items-center justify-between py-3 first:pt-0 last:pb-0">
-      <div>
-        <div className="text-sm font-medium text-foreground">{label}</div>
-      </div>
-      <div className="flex items-center gap-2">{children}</div>
-    </div>
-  );
-}
+// ⚠️ **卡皮与行语言只有一处定义** —— 子系统面板原来**自带一套手写皮**
+//   （`rounded-lg border…` 的卡 ＋ 自己那一套行）⇒ 与设置页其余卡**不是同一张皮**。
+//   现在与它们同用共享皮（`data-settings-card` 是它的机器可判锚点）。
+import { SettingsCard, SettingRow } from '../../settings/SettingsCard';
 
 function ThalamusPanel() {
   const { t } = useTranslation();
@@ -52,7 +18,7 @@ function ThalamusPanel() {
   const refreshAll = store.refreshAll;
 
   return (
-    <SettingsCard title={t('subsystem.thalamus.title')} icon={<RefreshCw size={20} />}>
+    <SettingsCard title={t('subsystem.thalamus.title')} icon={<RefreshCw size={16} />}>
       <div className="mb-4">
         <div className="flex items-center justify-between mb-2">
           <span className="text-sm font-medium">{t('subsystem.thalamus.sensors')}</span>
@@ -89,7 +55,7 @@ function HippocampusPanel() {
   const consolidator = store.consolidatorState;
 
   return (
-    <SettingsCard title={t('subsystem.hippocampus.title')} icon={<RefreshCw size={20} />}>
+    <SettingsCard title={t('subsystem.hippocampus.title')} icon={<RefreshCw size={16} />}>
       <div className="grid grid-cols-3 gap-4 mb-4">
         <div className="text-center">
           {/* ⚠️ **到顶时显示 `N+`**（端脑那张预览面按上限计数）—— 宁可说
@@ -165,7 +131,7 @@ function NeuronPanel() {
   const models = Array.isArray(store.neuronModels) ? store.neuronModels : [];
 
   return (
-    <SettingsCard title={t('subsystem.neuron.title')} icon={<RefreshCw size={20} />}>
+    <SettingsCard title={t('subsystem.neuron.title')} icon={<RefreshCw size={16} />}>
       <div className="mb-4">
         <div className="flex items-center justify-between mb-2">
           <span className="text-sm font-medium">{t('subsystem.neuron.models')}</span>

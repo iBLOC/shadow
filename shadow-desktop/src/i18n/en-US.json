@@ -847,7 +847,6 @@
     "subtitle": "Configure Shadow Desktop (Telencephalon client)",
     "section": {
       "service": "Service & Agents",
-      "models": "Model Management",
       "video": "Video Sources",
       "shortcuts": "Shortcuts",
       "subsystem": "Subsystems",
@@ -857,7 +856,6 @@
       "system": "System"
     },
     "saveChanges": "Save Changes",
-    "resetAll": "Reset All",
     "appearance": "Appearance",
     "appearanceDesc": "Customize interface look and theme",
     "languageLabel": "Interface Language",
@@ -880,16 +878,6 @@
       "savedHint": "Saved — takes effect after app restart",
       "secretsHint": "No credentials here: shadow key / admin token stay in environment variables ZITI_CLIENT_SHADOW_KEY / ZITI_CLIENT_ADMIN_TOKEN; this config contains no secrets."
     },
-    "lanDiscovery": {
-      "title": "LAN brain discovery",
-      "badgeOn": "On (effective after restart)",
-      "badgeOff": "Off (local only)",
-      "desc": "Only when this is on can devices on the LAN discover this machine (mDNS advertisement, service type _ibloc-brain._tcp) and connect to it. Off means loopback only — it can neither be found nor reached from the LAN.",
-      "enable": "Allow devices on the LAN to discover and connect to this brain",
-      "securityHint": "Warning: LAN direct connection is plain HTTP; credentials are visible on the network. Doors still require credentials (read = shadow key ∪ admin token, write = admin token).",
-      "savedHint": "Saved — takes effect after app restart",
-      "credentialHint": "The admin token a phone needs to connect is available under Runtime status → Admin token."
-    },
     "backgroundRun": {
       "title": "Background running",
       "badgeOn": "Autostart on",
@@ -900,10 +888,6 @@
       "notifyHint": "While hidden in the tray, you still get system notifications for finished recordings and dropped connections."
     },
     "status": "Runtime Status",
-    "dangerZone": "Danger Zone",
-    "dangerZoneDesc": "These actions are irreversible, use with care",
-    "resetAllSettings": "Reset All Settings",
-    "resetAllSettingsDesc": "Restore all settings to default values",
     "reset": "Reset",
     "serviceStatus": "Telencephalon Status",
     "telencephalonStatus": "Telencephalon Status",
@@ -966,16 +950,8 @@
       "restarted": "Telencephalon restarted",
       "getTokenLink": "Get token on HuggingFace"
     },
-    "modelProviders": "Model Providers",
-    "modelProvidersDesc": "Configure cloud or local model providers",
-    "providersCount": "{{count}} providers",
-    "noProviders": "No model providers",
-    "addProviderHint": "Add a cloud provider (like OpenAI) or configure local models",
-    "addProvider": "Add Provider",
-    "addProviderDesc": "Select the type of model provider to add",
     "enabled": "Enabled",
     "disabled": "Disabled",
-    "refresh": "Refresh",
     "connected": "Connected",
     "statusLabel": "Status",
     "disconnected": "Disconnected",
@@ -1094,9 +1070,6 @@
       "label": "Show token speed",
       "help": "When enabled, every assistant reply shows total tokens and tokens/sec."
     },
-    "providersUnreadable": "Cannot read the provider list",
-    "providersUnreadableHint": "The brain may be unreachable, or its door may be locked (an admin key is required). This does not mean you have no providers.",
-    "providersCountUnknown": "Provider count unknown",
     "common": {
       "save": "Save",
       "cancel": "Cancel",
@@ -1155,6 +1128,8 @@
   "discovery": {
     "title": "Shadow Nodes",
     "subtitle": "Discover and connect to Telencephalon nodes on your network",
+    "zeroTrustRequired": "Zero-trust must be enabled first",
+    "zeroTrustRequiredHint": "Device discovery is only available while zero-trust is enabled — without it this device can only see itself. Turn on the zero-trust client under Settings → Service & Agents first.",
     "startScan": "Start Scan",
     "stopScan": "Stop Scan",
     "scanning": "Scanning...",

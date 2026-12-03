@@ -1,10 +1,21 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { useDiscoveryStore } from '../../src/stores/discoveryStore';
 
 vi.mock('../../src/stores/discoveryStore', () => ({
   useDiscoveryStore: vi.fn(),
+}));
+
+// ⚠️ **零信任门控**（2026-12-04）—— 设备发现**只在零信任开启时可用**
+// ⇒ ⇒ 这一份判据默认给「开」那一档（下面另有一组判「关」那一档）。
+const zeroTrust = vi.hoisted(() => ({ enabled: true }));
+vi.mock('../../src/lib/zitiClientConfig', () => ({
+  getZitiClientConfig: async () => ({
+    enabled: zeroTrust.enabled,
+    identityPath: '',
+    service: '',
+  }),
 }));
 
 // Mock child components that rely on discoveryClient
@@ -71,7 +82,7 @@ function createMockDiscoveryStore(overrides: Record<string, unknown> = {}) {
 }
 
 // Dynamically import after mocks are set up
-async function renderPage() {
+async function renderPageRaw() {
   const { DiscoveryPage } = await import('../../src/pages/DiscoveryPage');
   return render(
     <MemoryRouter>
@@ -80,9 +91,23 @@ async function renderPage() {
   );
 }
 
+/**
+ * ⚠️ **等零信任那一格落定** —— 门是**异步**读的（「还在读 ⇒ 按不可用处理」）
+ * ⇒ ⇒ 断言前必须等它开 ⇒ ⇒ 否则断言跑在「不可用」那一态上（失败长得像
+ * 「这一格坏了」）。
+ */
+async function renderPage() {
+  const result = await renderPageRaw();
+  await waitFor(() =>
+    expect(screen.queryByTestId('discovery-zero-trust-required')).not.toBeInTheDocument(),
+  );
+  return result;
+}
+
 describe('Discovery Lifecycle E2E', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    zeroTrust.enabled = true;
     (useDiscoveryStore as unknown as Mock).mockReturnValue(
       createMockDiscoveryStore()
     );
@@ -166,8 +191,11 @@ describe('Discovery Lifecycle E2E', () => {
       (useDiscoveryStore as unknown as Mock).mockReturnValue(
         createMockDiscoveryStore({ devices })
       );
-      await renderPage();
-      expect(screen.queryByText(/discovery\.noNodes/i)).not.toBeInTheDocument();
+      const view = await renderPage();
+      // ⚠️ **别用 `queryByText` 判「空态不在」** —— astryx 的 live region 是
+      //    **全局单例**（挂在 document.body 上、跨用例不摘）⇒ ⇒ 它会把**别的
+      //    用例**的空态文案留在屏上 ⇒ ⇒ 判据必须**只看这一页自己的树**。
+      expect(view.container.textContent).not.toMatch(/discovery\.noNodes/);
     });
 
     it('shows device count in footer', async () => {
@@ -276,6 +304,31 @@ describe('Discovery Lifecycle E2E', () => {
         fireEvent.click(dismissBtn);
         expect(mockClearError).toHaveBeenCalled();
       }
+    });
+  });
+
+  // ⚠️ **零信任门控**（2026-12-04）—— 这一页只在零信任开启时可用。
+  describe('Zero-trust gate', () => {
+    it('零信任没开 ⇒ 只说清为什么：不扫、没有扫描按钮、没有「手动添加」', async () => {
+      zeroTrust.enabled = false;
+      await renderPageRaw();
+
+      // ⚠️ 等「判了 ⇒ 关」那一档落定（不是「还在读」那一档）。
+      await waitFor(() =>
+        expect(
+          screen.getByTestId('discovery-zero-trust-required').getAttribute('data-state'),
+        ).toBe('disabled'),
+      );
+      expect(screen.queryByText(/discovery\.startScan/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/discovery\.manualAdd/i)).not.toBeInTheDocument();
+      // ⚠️ **不许后台照扫**（藏了按钮、后台照扫 ⇒「看不见」但仍在做）。
+      expect(mockRefreshDevices).not.toHaveBeenCalled();
+    });
+
+    it('零信任开了 ⇒ 进面即扫一次', async () => {
+      zeroTrust.enabled = true;
+      await renderPage();
+      await waitFor(() => expect(mockRefreshDevices).toHaveBeenCalled());
     });
   });
 });

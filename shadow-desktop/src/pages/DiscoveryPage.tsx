@@ -9,13 +9,34 @@ import {
   AlertCircle,
   CheckCircle2,
   Loader2,
+  ShieldAlert,
 } from 'lucide-react';
 import { Button, EmptyState, Modal, Input } from '../components/ui';
 import { DeviceCard } from '../components/business/DeviceCard';
 import { useDiscoveryStore } from '../stores/discoveryStore';
 import type { DiscoveredDevice, DeviceCapability } from '../lib/discoveryClient';
+import { getZitiClientConfig } from '../lib/zitiClientConfig';
 import { cn } from '../lib/utils';
 
+/**
+ * **设备发现页** —— 只在**零信任开启**时可用。
+ *
+ * ## ⚠️ 零信任门控（2026-12-04，用户裁定）
+ *
+ * 用户逐字：「只有有了零信任才有设备发现，否则就只有本机」⇒ ⇒
+ * **零信任客户端模式没开 ⇒ 这一格整个不可用**：
+ *
+ *   · **不自动扫描**（进面不碰 mDNS）；
+ *   · **没有「手动添加」**（手填一个地址 ≠ 发现 ⇒ ⇒ 那是另一件事）；
+ *   · **没有扫描按钮**；
+ *   · 只说清**为什么不可用**（不是空白页）。
+ *
+ * ⚠️ **加载中按不可用处理（fail-closed）** —— 读配置那一格是「还没判」，
+ *   不是「判了 ⇒ 可用」⇒ ⇒ 读回来之前，界面就是不可用那一态。
+ *
+ * ⚠️ **深链进来同样受门控** —— 门在组件里 ⇒ ⇒ `/discovery` 直达也是
+ *   同一套判定（不是「只有从导航点进去才受管」）。
+ */
 export function DiscoveryPage() {
   const { t } = useTranslation();
   const {
@@ -32,6 +53,32 @@ export function DiscoveryPage() {
     clearError,
   } = useDiscoveryStore();
 
+  /**
+   * 零信任客户端模式**开没开**。
+   * · `null` ＝ 还在读（⇒ **按不可用处理**）
+   * · `false` ＝ 没开
+   * · `true` ＝ 开了 ⇒ ⇒ 设备发现可用
+   */
+  const [zeroTrustEnabled, setZeroTrustEnabled] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getZitiClientConfig()
+      .then((cfg) => {
+        if (!cancelled) setZeroTrustEnabled(cfg.enabled);
+      })
+      .catch(() => {
+        // ⚠️ **读不到 ⇒ 按不可用处理**（fail-closed）—— 不许因为「判不了」
+        // 就把发现面放开（那等于「判不了」被画成「可以」）。
+        if (!cancelled) setZeroTrustEnabled(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const available = zeroTrustEnabled === true;
+
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [selectedDevice, setSelectedDevice] = useState<DiscoveredDevice | null>(null);
@@ -44,8 +91,11 @@ export function DiscoveryPage() {
   const [manualVersion, setManualVersion] = useState('');
 
   useEffect(() => {
+    // ⚠️ **不可用 ⇒ 不扫描**（连进面都不碰 mDNS）⇒ ⇒ 门在 effect 里，
+    // 不是只把按钮藏起来（藏了按钮、后台照扫 ⇒ ⇒ 「看不见」但仍在做）。
+    if (!available) return;
     void refreshDevices();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [available, refreshDevices]);
 
   const handleStartScan = async () => {
     await startScan();
@@ -90,20 +140,42 @@ export function DiscoveryPage() {
             <p className="mt-1 text-sm text-muted-foreground">{t('discovery.subtitle')}</p>
           </div>
         </div>
-        <div className="flex gap-3">
-          <Button variant="ghost" icon={<Plus size={16} />} onClick={() => setShowAddDialog(true)}>
-            {t('discovery.manualAdd')}
-          </Button>
-          <Button
-            variant="primary"
-            icon={isScanning ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
-            onClick={handleStartScan}
-            disabled={isScanning}
-          >
-            {isScanning ? t('discovery.scanning') : t('discovery.startScan')}
-          </Button>
-        </div>
+        {/* ⚠️ 不可用 ⇒ **没有「手动添加」、没有扫描按钮** */}
+        {available && (
+          <div className="flex gap-3">
+            <Button variant="ghost" icon={<Plus size={16} />} onClick={() => setShowAddDialog(true)}>
+              {t('discovery.manualAdd')}
+            </Button>
+            <Button
+              variant="primary"
+              icon={isScanning ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
+              onClick={handleStartScan}
+              disabled={isScanning}
+            >
+              {isScanning ? t('discovery.scanning') : t('discovery.startScan')}
+            </Button>
+          </div>
+        )}
       </header>
+
+      {/* ⚠️ **不可用时说清为什么** —— 不许留一个空白页（空白长得像「没设备」）。 */}
+      {!available && (
+        <div
+          className="flex items-start gap-3 rounded-lg border border-border bg-card p-4"
+          data-testid="discovery-zero-trust-required"
+          data-state={zeroTrustEnabled === null ? 'loading' : 'disabled'}
+        >
+          <ShieldAlert size={18} className="mt-0.5 shrink-0 text-muted-foreground" />
+          <div>
+            <p className="text-sm font-medium text-foreground">
+              {t('discovery.zeroTrustRequired')}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {t('discovery.zeroTrustRequiredHint')}
+            </p>
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="flex items-center gap-2 rounded-md border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-500">
@@ -116,31 +188,34 @@ export function DiscoveryPage() {
       )}
 
 
-      <div className="flex-1 overflow-y-auto">
-        {devices.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-4">
-            <EmptyState icon={<Wifi size={48} />} title={t('discovery.noNodes')} description={t('discovery.noNodesHint')} />
-            <Button variant="primary" icon={<Radar size={18} />} onClick={handleStartScan}>
-              {t('discovery.startScan')}
-            </Button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {devices.map((device) => (
-              <DeviceCard
-                key={device.id}
-                device={device}
-                isActive={activeNode?.id === device.id}
-                onSetActive={() => setActiveNode(device)}
-                onRemove={() => removeDevice(device.id)}
-                onDetails={() => handleDetails(device)}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+      {/* ⚠️ 不可用 ⇒ 连设备列表都不摆（零信任没开 ⇒ 那些设备根本连不上） */}
+      {available && (
+        <div className="flex-1 overflow-y-auto">
+          {devices.length === 0 ? (
+            <div className="flex h-full flex-col items-center justify-center gap-4">
+              <EmptyState icon={<Wifi size={48} />} title={t('discovery.noNodes')} description={t('discovery.noNodesHint')} />
+              <Button variant="primary" icon={<Radar size={18} />} onClick={handleStartScan}>
+                {t('discovery.startScan')}
+              </Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {devices.map((device) => (
+                <DeviceCard
+                  key={device.id}
+                  device={device}
+                  isActive={activeNode?.id === device.id}
+                  onSetActive={() => setActiveNode(device)}
+                  onRemove={() => removeDevice(device.id)}
+                  onDetails={() => handleDetails(device)}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
-      {lastScan && (
+      {available && lastScan && (
         <div className="flex justify-between border-t border-border pt-4 text-xs text-muted-foreground">
           <span>{t('discovery.lastScan')}: {lastScan.toLocaleTimeString()}</span>
           <span>{t('discovery.deviceCount', { count: devices.length })}</span>

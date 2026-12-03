@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Clock, Loader2, Save, AlertTriangle } from 'lucide-react';
-import { Button, Card, CardContent, CardHeader, CardTitle, CardDescription } from '../ui';
+import { Button } from '../ui';
+import { SettingsCard } from './SettingsCard';
 import { Input } from '../ui/input';
 import { Badge } from '../ui/badge';
 import { telencephalonClient } from '../../lib/telencephalonClient';
@@ -109,15 +110,13 @@ export function MemoryRetentionCard() {
   };
 
   return (
-    <Card className="mb-4">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Clock className="h-4 w-4" />
-          {t('settings.memoryRetention.title')}
-        </CardTitle>
-        <CardDescription>{t('settings.memoryRetention.description')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <SettingsCard
+      className="mb-4"
+      icon={<Clock className="h-4 w-4" />}
+      title={t('settings.memoryRetention.title')}
+      description={t('settings.memoryRetention.description')}
+    >
+      <div className="space-y-3">
         {loading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -179,7 +178,7 @@ export function MemoryRetentionCard() {
             )}
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsCard>
   );
 }

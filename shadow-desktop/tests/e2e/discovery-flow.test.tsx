@@ -26,6 +26,17 @@ vi.mock('../../src/stores/discoveryStore', () => ({
  })),
 }));
 
+// ⚠️ **零信任门控**（2026-12-04）—— 设备发现**只在零信任开启时可用**
+// ⇒ ⇒ 这一份判据默认给「开」那一档（下面另有一组判「关」那一档）。
+const zeroTrust = vi.hoisted(() => ({ enabled: true }));
+vi.mock('../../src/lib/zitiClientConfig', () => ({
+ getZitiClientConfig: async () => ({
+ enabled: zeroTrust.enabled,
+ identityPath: '',
+ service: '',
+ }),
+}));
+
 vi.mock('../../src/components/DelegateToPeerDialog', () => ({
  DelegateToPeerDialog: ({ open }: { open: boolean }) =>
  open ? <div data-testid="delegate-dialog">delegate-dialog</div> : null,
@@ -46,6 +57,7 @@ vi.mock('react-i18next', () => ({
 describe('Discovery Flow E2E', () => {
  beforeEach(() => {
  vi.clearAllMocks();
+ zeroTrust.enabled = true;
  mockStartScan.mockClear();
  mockStartScan.mockResolvedValue(undefined);
  mockRefreshDevices.mockClear();
@@ -167,5 +179,25 @@ describe('Discovery Flow E2E', () => {
  fireEvent.click(saveButton);
 
  expect(mockAddManualDevice).not.toHaveBeenCalled();
+ });
+
+ // ⚠️ **零信任门控**（2026-12-04）—— 这一页只在零信任开启时可用。
+ it('零信任没开 ⇒ 只说清为什么：不扫、没有扫描按钮、没有「手动添加」', async () => {
+ zeroTrust.enabled = false;
+ renderWithRouter(<DiscoveryPage />);
+
+ // ⚠️ 等「判了 ⇒ 关」那一档落定（不是「还在读」那一档）。
+ await waitFor(() =>
+ expect(screen.getByTestId('discovery-zero-trust-required').getAttribute('data-state')).toBe('disabled'),
+ );
+ expect(screen.queryByText(/discovery\.startScan/i)).not.toBeInTheDocument();
+ expect(screen.queryByText(/discovery\.manualAdd/i)).not.toBeInTheDocument();
+ expect(mockRefreshDevices).not.toHaveBeenCalled();
+ });
+
+ it('零信任开了 ⇒ 进面即扫一次', async () => {
+ zeroTrust.enabled = true;
+ renderWithRouter(<DiscoveryPage />);
+ await waitFor(() => expect(mockRefreshDevices).toHaveBeenCalled());
  });
 });
