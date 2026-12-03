@@ -783,22 +783,9 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
   /// `/shadow/v1/*` + `/api/telencephalon/*`）。把它指过来只会把
   /// 「连接被拒」换成「404」，反而更难排查。
   void _pointClientsAtAgentSurface(int? agentPort) {
-    // ⚠️ **局域网大脑让位**（2026-11-19）—— 用户在发现式选择器里选了
-    // 「局域网大脑」且配了地址 ⇒ 内嵌大脑**不接管**（client 保持指
-    // 配置里那个地址 ＋ 用户为外部端脑配的那套凭据）⇒ 否则内嵌每次
-    // 启动都会把指针拽回本机随机端口 ⇒ 「选了、存了、一重启就又指回
-    // 内嵌」＝ 同一族「配了等于没配」。缺一样（没选 lan / 没配地址）
-    // ⇒ 行为与今天一模一样。
-    // ⚠️ 取舍：内嵌大脑**照旧起**（本机推理/服务状态页还要用它；
-    // 资源成本记账，停不停另刀拍板）—— 这里只让出「client 指谁」这一格。
-    final cfg = AppConfigService();
-    if (cfg.telencephalonBackendSource == 'lan' &&
-        (cfg.telencephalonBaseUrl?.isNotEmpty ?? false)) {
-      _log.info(
-        '局域网后端生效（${cfg.telencephalonBaseUrl}）—— 内嵌大脑接管让位',
-      );
-      return;
-    }
+    // ⚠️ **局域网大脑让位那一格已退场**（2026-12-04 用户裁定：局域网发现
+    // 很不安全，整条删除）⇒ ⇒ 内嵌大脑**照旧接管**；要连远端大脑走零信任
+    // 客户端模式（本机代理端口），不再有「明文直连局域网那台」这条路。
     if (agentPort == null || agentPort <= 0) {
       // ⚠️⚠️ 端脑面这会儿还没起来 —— **不能**再「保持指向外部端脑」了事。
       // native `start()` 回来时端脑面经常还在 boot 途中（agentPort==0），

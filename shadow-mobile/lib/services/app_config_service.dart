@@ -17,10 +17,13 @@ class AppConfigService {
   String? _telencephalonAdminToken;
   String? _telencephalonShadowKey;
 
-  // 「端脑地址这个槽由谁定」—— null = 内嵌（默认，随内嵌大脑的随机端口
-  // 接管）；'lan' = 用户从发现式选择器选了**局域网大脑** ⇒ 接管让位
-  // （`encephalon_mobile_provider` 读它决定跳不跳过 `takeOverByAgentSurface`）。
-  String? _telencephalonBackendSource;
+  // ⚠️ **局域网大脑那一格已退场**（2026-12-04 用户裁定：局域网发现很不安全，
+  // 整条删除）⇒ ⇒ 原来的 `_telencephalonBackendSource` 槽（'lan' ⇒ 内嵌大脑
+  // 接管让位）**连同让位逻辑一起摘掉**；存量配置里那一格由 [_applyConfig]
+  // 认出来并**作废**（见那里的说明）。
+  //
+  /// 刚从盘上读到**存量局域网配置** ⇒ [_reloadFromDisk] 读完要落一次盘。
+  bool _legacyLanPurged = false;
 
   // TTS 引擎（'android' / 'rust' / 'external'）—— null = 默认（Android 内置）。
   //
@@ -144,9 +147,7 @@ class AppConfigService {
   /// Telencephalon shadow key — null means do not send `X-Shadow-Key`.
   String? get telencephalonShadowKey => _telencephalonShadowKey;
 
-  /// 「端脑地址这个槽由谁定」— null（默认）= 内嵌；'lan' = 局域网大脑
-  /// （发现式选择器写的；内嵌大脑接管要让位）。
-  String? get telencephalonBackendSource => _telencephalonBackendSource;
+  // ⚠️ `telencephalonBackendSource` getter 已随局域网大脑退场（2026-12-04）。
 
   /// TTS 引擎（'android' / 'rust' / 'external'）—— null = 默认（Android 内置）。
   String? get ttsEngineType => _ttsEngineType;
@@ -212,8 +213,6 @@ class AppConfigService {
           'telencephalonAdminToken': _telencephalonAdminToken,
         if (_telencephalonShadowKey != null)
           'telencephalonShadowKey': _telencephalonShadowKey,
-        if (_telencephalonBackendSource != null)
-          'telencephalonBackendSource': _telencephalonBackendSource,
         if (_brainStoppedByUser) 'brainStoppedByUser': true,
         // 默认 true 的键只在**关**时落盘（与上面 brainStoppedByUser 同一
         // 套「只写非默认」的规矩，配置文件里不留默认壳）。
@@ -362,6 +361,12 @@ class AppConfigService {
       final config = json.decode(contents) as Map<String, dynamic>;
       _applyConfig(config);
       _persisted = config;
+      // ⚠️ 存量局域网配置已被 [_applyConfig] 作废 ⇒ 把清干净的这份落回盘
+      // （写失败走 _saveConfig 自己的回滚 + 报错，不假装成功）。
+      if (_legacyLanPurged) {
+        _legacyLanPurged = false;
+        await _saveConfig();
+      }
     } catch (_) {
       _resetToDefaults();
     }
@@ -374,8 +379,17 @@ class AppConfigService {
     _telencephalonBaseUrl = config['telencephalonBaseUrl'] as String?;
     _telencephalonAdminToken = config['telencephalonAdminToken'] as String?;
     _telencephalonShadowKey = config['telencephalonShadowKey'] as String?;
-    _telencephalonBackendSource =
-        config['telencephalonBackendSource'] as String?;
+    // ⚠️ **存量局域网配置一律作废**（2026-12-04）—— 那三格（地址 + admin
+    // token + 影子锁）是已退场的局域网选择器写的 ⇒ ⇒ 留着它，App 会继续把
+    // admin token **明文**发到那个局域网地址（正是用户判定「很不安全」的那
+    // 一段）⇒ ⇒ 读到 `telencephalonBackendSource == 'lan'` ⇒ 三格全清，并让
+    // [_reloadFromDisk] 把清干净的这份**落回盘**（否则每次启动都读回旧值）。
+    if (config['telencephalonBackendSource'] == 'lan') {
+      _telencephalonBaseUrl = null;
+      _telencephalonAdminToken = null;
+      _telencephalonShadowKey = null;
+      _legacyLanPurged = true;
+    }
     _brainStoppedByUser = config['brainStoppedByUser'] == true;
     // ⚠️ 只有**显式 false** 才算关 —— 键缺失 / 值异常（旧文件没这键）
     // 一律回到默认 true（与字段初始值同源，别让损坏文件悄悄关掉常驻）。
@@ -398,7 +412,7 @@ class AppConfigService {
     _telencephalonBaseUrl = null;
     _telencephalonAdminToken = null;
     _telencephalonShadowKey = null;
-    _telencephalonBackendSource = null;
+    _legacyLanPurged = false;
     _brainStoppedByUser = false;
     _backgroundKeepAlive = true;
     _accentColorValue = null;
@@ -450,17 +464,8 @@ class AppConfigService {
     await _saveConfig();
   }
 
-  /// 设置「端脑地址这个槽由谁定」（持久）。
-  ///
-  /// ⚠️ **只写非默认**（本文件既有规矩）：null / 空 / 'embedded' ⇒ 落 null
-  /// （配置文件里不留默认壳）；'lan' 才落盘。
-  Future<void> setTelencephalonBackendSource(String? source) async {
-    _telencephalonBackendSource =
-        (source == null || source.isEmpty || source == 'embedded')
-            ? null
-            : source;
-    await _saveConfig();
-  }
+  // ⚠️ `setTelencephalonBackendSource` 已随局域网大脑退场（2026-12-04）——
+  //    没有任何写方了；存量值由 [_applyConfig] 作废。
 
   /// 设置 TTS 引擎（持久）。null / 空 ⇒ 回到默认（Android 内置）。
   ///
