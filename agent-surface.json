@@ -387,6 +387,7 @@
       "canonical": "/discovery",
       "form": { "desktop": "page", "mobile": "page" },
       "icon": "radar",
+      "_gatedBy": "零信任客户端模式开启（2026-12-04 用户裁定：只有开了零信任才有设备发现，否则只有本机）—— 两端都判，路由深链同样受门控",
       "desktop": { "route": "/discovery", "nav": false },
       "mobile": { "route": "/discovery", "nav": false, "_endSideExclusive": "设备发现在移动与设备端专属" }
     },

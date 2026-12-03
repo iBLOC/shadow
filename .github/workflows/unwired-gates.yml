@@ -290,18 +290,18 @@ jobs:
 
       - name: idea-capsule (self-test)
         run: node scripts/check-idea-capsule.mjs --self-test
-      # ⚠️ **局域网大脑发现**（两端 ＋ 桌面 Rust 侧，全部在**本仓目录树**内
-      #    ⇒ ⇒ 不需要检出兄弟仓 ⇒ ⇒ CI 上必真判，不是「判不了」）。
-      # ⚠️ 2026-11-19 接线（落地即接，不留「有闸没人跑」那个洞）：钉默认绑定
-      #    仍回环＋逃生阀同行、自报排在绑后、TXT 无密、两端服务类型逐字一致、
-      #    手机落槽走配置槽、接管让位认 backendSource。
+      # ⚠️ **局域网大脑发现（负向锚）**（两端 ＋ 桌面 Rust 侧，全部在**本仓目录树**
+      #    内 ⇒ ⇒ 不需要检出兄弟仓 ⇒ ⇒ CI 上必真判，不是「判不了」）。
+      # ⚠️ 2026-12-04 **翻锚**（用户裁定：局域网发现十分不安全 ⇒ 整条删除；设备发现
+      #    只在零信任开启时可用）⇒ ⇒ 现在钉的是「这条链每一格都**不在**」＋
+      #    「两端发现页都受零信任门控」＋「共鸣那条 browse 还在（防顺手删）」。
       - name: lan-discovery
         run: node scripts/run-gate-once.mjs scripts/check-lan-discovery.mjs
       # ⚠️ **「共鸣只有网页版」**（用户裁定 2026-11-20）—— 两端 App 里**不许**
       #    再有共鸣这个面：真源／路由／文件／任务板侧栏／文案词表五处。
       # ⚠️ 全部在**本仓目录树**内 ⇒ ⇒ 不需要检出兄弟仓 ⇒ ⇒ CI 上必真判。
       # ⚠️ **不许把 `_shadow._tcp` 那条共享发现路径一起删掉**（那是自己的设备
-      #    组网在用 ⇒ ⇒ 共鸣只是**复用**它）—— 那一条由 lan-discovery 的 D9 钉。
+      #    组网在用 ⇒ ⇒ 共鸣只是**复用**它）—— 那一条由 lan-discovery 的 **N3** 钉。
       - name: resonance-web-only
         run: node scripts/run-gate-once.mjs scripts/check-resonance-web-only.mjs
       # ⚠️ **flow learner（思维定式蒸馏）**—— P2 的前置那一格：学习管线

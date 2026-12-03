@@ -65,7 +65,7 @@
 | 27 | `computer-use` | 电脑操作 | `/computer-use` | 无 | ①— | 桌面专属 |
 | 28 | `jdm-editor` | 规则编辑器 | `/jdm-editor` | 无 | ①— | 桌面专属 |
 | 29 | `provisioning` | 配网 | 无 | 无（只有 `services/ble_provisioning_service.dart`，无界面） | — | 已搁置（契约里写「页面存在」是**假话**） |
-| 30 | `discovery` | 设备发现 | `/discovery` | `/discovery` | ①① | ✅（契约标移动专属但两端都有） |
+| 30 | `discovery` | 设备发现 | `/discovery` | `/discovery` | ①① | ✅（契约标移动专属但两端都有）｜⚠️ **2026-12-04 起受零信任门控**：零信任客户端模式没开 / 还在读 / 读不到 ⇒ 两端都不可用（不扫、不给手动添加，只说清为什么）；「局域网大脑发现」整条已删（用户裁定） |
 | 31 | `logs` | 日志 | `/logs` | `/logs` | ①① | ✅ |
 | 32 | `trace` | 追踪 | `/trace` | 无 | ①— | 桌面专属 |
 | 33 | `telencephalon` | 端脑状态 | `/cortex-status` | `/settings/encephalon` | ①① | ⚠️ 路径不同 ＋ 名字陈旧（cortex 已改名 telencephalon） |
