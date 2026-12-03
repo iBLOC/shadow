@@ -96,7 +96,12 @@ function readWorkflowTexts() {
 }
 
 function parseArgs(argv) {
-  const opts = { selfTest: false, audit: false, json: false, scope: 'all', timeout: 120000 };
+  // ⚠️ **自检时限＝300 s（不是 120 s）** —— 2026-12-03 实测：`check-commit-revert`
+  //   的 `--self-test` 要 **126.6 s**（它在里面造**真 git 仓库**）⇒ ⇒ 120 s 的
+  //   预算会把它**掐掉** ⇒ ⇒ 扫描器报「TIMEOUT」⇒ ⇒ 被误判成「闸自己坏了」
+  //   ⇒ ⇒ **闸没坏，是尺子短了 5%** ⇒ ⇒ 纪律一点没放松（自检还是必须绿），
+  //   只是别再把「跑不完」当成「跑挂了」（可用 `--timeout=` 覆盖）。
+  const opts = { selfTest: false, audit: false, json: false, scope: 'all', timeout: 300000 };
   for (const arg of argv) {
     if (arg === '--self-test') opts.selfTest = true;
     else if (arg === '--audit') opts.audit = true;
