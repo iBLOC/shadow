@@ -39,6 +39,23 @@ void main() {
     );
   }
 
+  /// 本地（neuron 权重）候选面 —— **已注册**的那一枚（注册表里的裸名）。
+  ///
+  /// ⚠️ 这一份放在 main() 里 ⇒ 别的组也能用（「本地按枚选」那一组
+  /// 自己有一个同名的小helper，组内那个优先）。
+  List<BrainModelOption> localOptions(String id) {
+    return usableLocalChatOptions(
+      [
+        NeuronRegisteredModel(
+          capability: 'llm',
+          modelId: id,
+          engine: 'candle',
+        ),
+      ],
+      const [],
+    );
+  }
+
   group('usableBrainOptions（大脑目录 → 可对话选项）', () {
     test('正常供应商在列，视图带 id/模型/地址', () {
       final options = usableBrainOptions([provider()]);
@@ -633,19 +650,26 @@ void main() {
       expect((payload['providers'] as List).length, 1);
     });
 
-    test('per-lobe 覆盖：写的是**上游模型 id**，不是供应商 id；null = 强制本地', () {
+    test('per-lobe 覆盖：写的是**上游模型 id**，不是供应商 id；本地那枚是它的裸名', () {
       final payload = buildModelRoutingPayload(
         routing: BrainModelRouting(
           defaultSource: BrainModelSource.localSource,
           lobeOverrides: {
-            'prefrontal': BrainModelSource.localSource,
+            'prefrontal': BrainModelSource.localModel('qwen3-0.6b'),
             'temporal': BrainModelSource.cloud('deepseek'),
           },
         ),
-        options: usableBrainOptions([provider()]),
+        options: [
+          ...usableBrainOptions([provider()]),
+          ...localOptions('qwen3-0.6b'),
+        ],
       );
       final lobes = payload['lobe_models'] as Map;
-      expect(lobes['prefrontal'], isNull, reason: 'null = 该叶区强制本地');
+      expect(
+        lobes['prefrontal'],
+        'qwen3-0.6b',
+        reason: '本地也按枚选 ⇒ 发那一枚的裸名（不是 null）',
+      );
       expect(lobes['temporal'], 'deepseek-chat');
     });
 
@@ -653,9 +677,15 @@ void main() {
       final payload = buildModelRoutingPayload(
         routing: BrainModelRouting(
           defaultSource: BrainModelSource.cloud('deepseek'),
-          lobeOverrides: {'prefrontal': BrainModelSource.localSource},
+          // ⚠️ 本地也按枚选（2026-12-03）—— 覆盖值是**点名的那一枚**。
+          lobeOverrides: {
+            'prefrontal': BrainModelSource.localModel('qwen3-0.6b'),
+          },
         ),
-        options: usableBrainOptions([provider()]),
+        options: [
+          ...usableBrainOptions([provider()]),
+          ...localOptions('qwen3-0.6b'),
+        ],
       );
       final lobes = payload['lobe_models'] as Map;
       expect(lobes.keys.toSet(), {'prefrontal'});
@@ -690,9 +720,14 @@ void main() {
     test('覆盖赢过全局默认', () {
       final routing = BrainModelRouting(
         defaultSource: BrainModelSource.cloud('deepseek'),
-        lobeOverrides: {'prefrontal': BrainModelSource.localSource},
+        lobeOverrides: {
+          'prefrontal': BrainModelSource.localModel('qwen3-0.6b'),
+        },
       );
-      final options = usableBrainOptions([provider()]);
+      final options = [
+        ...usableBrainOptions([provider()]),
+        ...localOptions('qwen3-0.6b'),
+      ];
       expect(
         effectiveLobeSource(
           routing: routing,
@@ -734,14 +769,537 @@ void main() {
       final effective = effectiveLobeModels(
         routing: BrainModelRouting(
           defaultSource: BrainModelSource.cloud('deepseek'),
-          lobeOverrides: {'prefrontal': BrainModelSource.localSource},
+          lobeOverrides: {
+            'prefrontal': BrainModelSource.localModel('qwen3-0.6b'),
+          },
         ),
         lobes: ['temporal', 'prefrontal', 'parietal'],
-        options: usableBrainOptions([provider()]),
+        options: [
+          ...usableBrainOptions([provider()]),
+          ...localOptions('qwen3-0.6b'),
+        ],
       );
-      expect(effective['prefrontal'], isNull);
+      // ⚠️ 本地也按枚选 ⇒ 那一格是**点名的那一枚**（不是笼统的 null）。
+      expect(effective['prefrontal'], 'qwen3-0.6b');
       expect(effective['temporal'], 'deepseek-chat');
       expect(effective['parietal'], 'deepseek-chat');
+    });
+  });
+  /// ⚠️ 2026-12-03「默认对话模型要选具体模型」刀 —— 候选从供应商级升到
+  /// 模型级：来源串带模型段（cloud:<pid>|<model>），解析与下发**精确匹配**
+  /// 那一枚；旧格式（只有供应商段）读兼容 = 回退第一条能对话的。
+  group('模型级候选与精确解析（2026-12-03 模型级默认刀）', () {
+    RegisteredModel m(String id, String name, String capability,
+        {List<String> modalities = const [], String? modelClass}) {
+      return RegisteredModel(
+        id: id,
+        name: name,
+        capability: capability,
+        inputModalities: modalities,
+        modelClass: modelClass,
+      );
+    }
+
+    test('⚠️ 一家供应商多枚模型 ⇒ 每枚对话模型各出一条候选（用户能挑具体那枚）', () {
+      final p = provider(
+        id: 'xiaomi',
+        name: '小米',
+        selectedModel: 'mimo-v2.5-asr',
+        models: [
+          m('mimo-v2.5-asr', 'MiMo ASR', 'asr',
+              modalities: ['audio'], modelClass: 'slm'),
+          m('mimo-v2.6-flash', 'MiMo Flash', 'llm'),
+          m('mimo-v2.6', 'MiMo', 'llm', modalities: ['image', 'video'],
+              modelClass: 'vlm'),
+        ],
+      );
+      final options = usableBrainOptions([p]);
+      // asr 不进；两枚对话模型各一条 —— 旧实现只有一条（供应商级）⇒
+      // 用户永远挑不了 mimo v2.6（真机读数）。
+      expect(options, hasLength(2));
+      expect(options[0].model, 'mimo-v2.6-flash');
+      expect(options[1].model, 'mimo-v2.6');
+      expect(options[1].chatCategory, ModelChatCategory.vision);
+      // 显示名带供应商前缀（同枚模型可挂两家，裸模型名分不清是谁家的）。
+      expect(options[0].displayName, '小米 · MiMo Flash');
+    });
+
+    test('⚠️ 候选的来源串带模型段：cloud:<pid>|<model>（分隔符不是 /）', () {
+      final options = usableBrainOptions([provider()]);
+      expect(
+        BrainModelSource.cloudModel('deepseek', 'deepseek-chat').raw,
+        'cloud:deepseek|deepseek-chat',
+      );
+      expect(options.first.modelName, 'DeepSeek Chat');
+    });
+
+    test('⚠️ 模型段里的 / 原样保留（OpenRouter / HF 形状的模型 id 不被劈开）', () {
+      final src = BrainModelSource.cloudModel('or', 'Qwen/Qwen2.5-7B');
+      expect(src.cloudModelId, 'or');
+      expect(src.cloudModel, 'Qwen/Qwen2.5-7B');
+      expect(src.raw, 'cloud:or|Qwen/Qwen2.5-7B');
+    });
+
+    test('⚠️ resolve 带模型段 ⇒ 精确匹配那一枚（不是该供应商第一条）', () {
+      final p = provider(
+        id: 'x',
+        selectedModel: 'a-text',
+        models: [
+          m('a-text', 'A Text', 'llm'),
+          m('b-vision', 'B Vision', 'llm', modalities: ['image'],
+              modelClass: 'vlm'),
+        ],
+      );
+      final resolved = BrainModelSource.resolve(
+        BrainModelSource.cloudModel('x', 'b-vision'),
+        usableBrainOptions([p]),
+      );
+      expect(resolved?.model, 'b-vision');
+      expect(resolved?.chatCategory, ModelChatCategory.vision);
+    });
+
+    test('⚠️ resolve 选的那枚被删 ⇒ 退回本地，不悄悄换一枚', () {
+      final resolved = BrainModelSource.resolve(
+        BrainModelSource.cloudModel('deepseek', 'deleted-model'),
+        usableBrainOptions([provider()]),
+      );
+      expect(
+        resolved,
+        isNull,
+        reason: '用户选的就是它 —— 悄悄换成另一枚是擅自做主',
+      );
+    });
+
+    test('⚠️ 旧格式 cloud:<pid>（没有模型段）⇒ 回退该供应商第一条能对话的（老选择不变义）', () {
+      final p = provider(
+        id: 'x',
+        selectedModel: 'old-chat',
+        models: [m('old-chat', 'Old', 'llm'), m('newer-chat', 'New', 'llm')],
+      );
+      final resolved = BrainModelSource.resolve(
+        BrainModelSource.cloud('x'),
+        usableBrainOptions([p]),
+      );
+      expect(resolved?.model, 'old-chat',
+          reason: '目录顺序 = 目录给的顺序 ⇒ 第一条能对话的就是旧语义的生效模型');
+    });
+
+    test('⚠️ upstreamModelIdOf：模型段精确匹配；旧格式回退；删了 ⇒ null', () {
+      final p = provider(
+        id: 'x',
+        models: [m('m1', 'M1', 'llm'), m('m2', 'M2', 'llm')],
+      );
+      final options = usableBrainOptions([p]);
+      expect(
+        upstreamModelIdOf(BrainModelSource.cloudModel('x', 'm2'), options),
+        'm2',
+      );
+      expect(
+        upstreamModelIdOf(BrainModelSource.cloud('x'), options),
+        'm1',
+        reason: '旧格式回退第一条能对话的（与 resolve 同一格）',
+      );
+      expect(
+        upstreamModelIdOf(BrainModelSource.cloudModel('x', 'gone'), options),
+        isNull,
+        reason: '那枚没了 ⇒ 回落本地（不悄悄换）',
+      );
+      expect(upstreamModelIdOf(BrainModelSource.localSource, options), isNull);
+    });
+
+    test('⚠️ 下发链按上游模型 id 去重：同一枚模型挂两家 ⇒ providers 只注册一份', () {
+      final shared = provider(
+        id: 'a',
+        name: 'A',
+        baseUrl: 'https://a.invalid/v1',
+        models: [m('same-model', 'Same', 'llm')],
+      );
+      final mirror = provider(
+        id: 'b',
+        name: 'B',
+        baseUrl: 'https://b.invalid/v1',
+        models: [m('same-model', 'Same', 'llm')],
+      );
+      final options = usableBrainOptions([shared, mirror]);
+      // ⚠️ 候选面**不去重** —— 用户要能在两家之间挑（displayName 带前缀）。
+      expect(options, hasLength(2));
+      final payload = buildModelRoutingPayload(
+        routing: BrainModelRouting(
+          defaultSource: BrainModelSource.cloudModel('b', 'same-model'),
+        ),
+        options: options,
+      );
+      final providers = payload['providers'] as List;
+      expect(
+        providers,
+        hasLength(1),
+        reason: '注册面同 model id 注册两次 ⇒ 后一条顶掉前一条 ⇒ 一枚一份',
+      );
+      expect((providers.first as Map)['id'], 'a');
+      expect(payload['default_model'], 'same-model');
+    });
+
+    test('⚠️ effectiveLobeSource：覆盖指着一枚被删的模型 ⇒ 回到全局默认', () {
+      final routing = BrainModelRouting(
+        defaultSource: BrainModelSource.cloudModel('deepseek', 'deepseek-chat'),
+        lobeOverrides: {
+          'temporal': BrainModelSource.cloudModel('deepseek', 'gone'),
+        },
+      );
+      final effective = effectiveLobeSource(
+        routing: routing,
+        lobe: 'temporal',
+        options: usableBrainOptions([provider()]),
+      );
+      expect(
+        effective.raw,
+        'cloud:deepseek|deepseek-chat',
+        reason: '那枚没了 ⇒ 覆盖作废 ⇒ 跟随全局默认',
+      );
+    });
+  });
+  /// ⚠️ 2026-12-03「本地也要按枚选」刀 —— 本地（neuron 权重）不再是「整个
+  /// neuron」一个桶，而是**盘上那一枚枚**；来源串 `local:<id>`；本地 id
+  /// **绝不进路由负载的 `providers`**（那会被打成大脑自调用）。
+  group('本地按枚选（2026-12-03 本地也要按枚选刀）', () {
+    NeuronRegisteredModel registered(
+        String id, {
+        String capability = 'llm',
+        String engine = 'candle'}) {
+      return NeuronRegisteredModel(
+        capability: capability,
+        modelId: id,
+        engine: engine,
+      );
+    }
+
+    NeuronCatalogEntry catalog(
+        String id, {
+        String engine = 'llm',
+        bool available = true}) {
+      return NeuronCatalogEntry(
+        id: id,
+        engine: engine,
+        available: available,
+        sizeBytes: available ? 1024 : 0,
+        fileCount: available ? 1 : 0,
+        capabilities: const ['llm'],
+      );
+    }
+
+    test('⚠️ 本地候选：已注册的那批按枚列出（id 就是裸名）', () {
+      final options = usableLocalChatOptions(
+        [registered('qwen3-0.6b'), registered('minicpm5-1b')],
+        const [],
+      );
+      expect(options, hasLength(2));
+      expect(options[0].model, 'qwen3-0.6b');
+      expect(options[0].isLocal, isTrue);
+      // ⚠️ **显示名只出现一次**（本地没有供应商 ⇒ 不拼前缀）。
+      expect(options[0].displayName, 'qwen3-0.6b');
+    });
+
+    test('⚠️ 本地候选：盘上有但还没注册的那批**也给**（下载完就能选）', () {
+      final options = usableLocalChatOptions(
+        const [],
+        [catalog('llm/newly-downloaded', engine: 'llm')],
+      );
+      expect(options, hasLength(1));
+      expect(options.first.model, 'newly-downloaded',
+          reason: '目录面的 id 是 `llm/<name>` ⇒ 取裸名那一段');
+      expect(options.first.isLocal, isTrue);
+    });
+
+    test('⚠️ 本地候选：盘上**没有**的（目录里有、还没下载）⇒ 不给', () {
+      final options = usableLocalChatOptions(
+        const [],
+        [catalog('llm/not-downloaded', available: false)],
+      );
+      expect(options, isEmpty,
+          reason: '选了跑不起来的 ⇒ 失败长得像成功');
+    });
+
+    test('⚠️ 本地候选：不是对话上游的（语音识别那一族）⇒ 不给', () {
+      final options = usableLocalChatOptions(
+        [registered('asr-1', capability: 'asr')],
+        const [],
+      );
+      expect(options, isEmpty,
+          reason: '语音识别模型当对话上游必坏');
+    });
+
+    test('⚠️ 来源串：local:<id>（本地那一枚）', () {
+      final src = BrainModelSource.localModel('qwen3-0.6b');
+      expect(src.raw, 'local:qwen3-0.6b');
+      expect(src.localModel, 'qwen3-0.6b');
+      expect(src.isLocal, isTrue);
+      // ⚠️ **笼统的 local 与 local:<id> 是两档**（前者不点名哪一枚）。
+      expect(BrainModelSource.localSource.localModel, isNull);
+      expect(BrainModelSource.localSource.isLocal, isTrue);
+    });
+
+    test('⚠️ resolve：local:<id> ⇒ 精确匹配那一枚；找不到 ⇒ null', () {
+      final options = usableLocalChatOptions(
+        [registered('qwen3-0.6b')],
+        const [],
+      );
+      final resolved = BrainModelSource.resolve(
+        BrainModelSource.localModel('qwen3-0.6b'),
+        options,
+      );
+      expect(resolved?.model, 'qwen3-0.6b');
+      expect(resolved?.isLocal, isTrue);
+      expect(
+        BrainModelSource.resolve(
+          BrainModelSource.localModel('gone'),
+          options,
+        ),
+        isNull,
+        reason: '选的那枚没了 ⇒ 回落（不悄悄换一枚）',
+      );
+    });
+
+    test('⚠️ 下发链：本地 id **不进 providers**（会被 register_remote_llm 打成自调用）', () {
+      final local = usableLocalChatOptions(
+        [registered('qwen3-0.6b')],
+        const [],
+      );
+      final cloud = usableBrainOptions([provider()]);
+      final payload = buildModelRoutingPayload(
+        routing: BrainModelRouting(
+          defaultSource: BrainModelSource.localModel('qwen3-0.6b'),
+        ),
+        options: [...cloud, ...local],
+      );
+      final providers = payload['providers'] as List;
+      final models = [
+        for (final e in providers) (e as Map)['model'],
+      ];
+      expect(
+        models,
+        isNot(contains('qwen3-0.6b')),
+        reason: '本地那一枚进 providers 会被端脑注册成远端引擎 ⇒ 大脑自调用',
+      );
+      // ⚠️ **但 `default_model` 就是它**（叶区请求时点名那一枚）。
+      expect(payload['default_model'], 'qwen3-0.6b');
+    });
+
+    test('⚠️ per-lobe 覆盖：local:<id> ⇒ lobe_models 里是那枚裸名（不是 null）', () {
+      final local = usableLocalChatOptions(
+        [registered('qwen3-0.6b')],
+        const [],
+      );
+      final payload = buildModelRoutingPayload(
+        routing: BrainModelRouting(
+          defaultSource: BrainModelSource.localSource,
+          lobeOverrides: {
+            'temporal': BrainModelSource.localModel('qwen3-0.6b'),
+          },
+        ),
+        options: local,
+      );
+      final lobes = payload['lobe_models'] as Map;
+      expect(
+        lobes['temporal'],
+        'qwen3-0.6b',
+        reason: '点名本地那一枚 ≠ 强制本地 ⇒ 发了 null 就是「选了没生效」',
+      );
+    });
+
+    test('⚠️ per-lobe 覆盖：旧存值（笼统 local）⇒ 归一化成那一枚（不是 null）', () {
+      final local = usableLocalChatOptions(
+        [registered('qwen3-0.6b')],
+        const [],
+      );
+      final payload = buildModelRoutingPayload(
+        routing: BrainModelRouting(
+          defaultSource: BrainModelSource.localSource,
+          lobeOverrides: {'temporal': BrainModelSource.localSource},
+        ),
+        options: local,
+      );
+      final lobes = payload['lobe_models'] as Map;
+      expect(
+        lobes['temporal'],
+        'qwen3-0.6b',
+        reason: '旧存值归一化成那一枚 ⇒ 界面显示的那一枚就是下发链算的',
+      );
+    });
+
+    test('⚠️ per-lobe 覆盖：旧存值（笼统 local）且本地一个候选都没有 ⇒ 仍在表里且为 null（不静默改掉用户设的）',
+        () {
+      final payload = buildModelRoutingPayload(
+        routing: BrainModelRouting(
+          defaultSource: BrainModelSource.localSource,
+          lobeOverrides: {'temporal': BrainModelSource.localSource},
+        ),
+        options: const [],
+      );
+      final lobes = payload['lobe_models'] as Map;
+      expect(
+        lobes.containsKey('temporal'),
+        isTrue,
+        reason: '本地候选为空**分不清**是「真没有本地模型」还是「本地那一面读失败/超时」⇒ ⇒ 不许把用户显式设的覆盖作废（那会静默改成跟全局默认、可能云端）',
+      );
+      expect(lobes['temporal'], isNull, reason: 'null = 强制本地（旧契约）');
+    });
+
+    test('⚠️ 归一化只取**已注册**的那一枚（注册面为空 ⇒ 不点名没注册的那枚）', () {
+      final options = usableLocalChatOptions(
+        const [], // 已注册面是空的（这一枚是本次会话刚下载的）
+        [catalog('llm/just-downloaded', engine: 'llm')],
+      );
+      expect(options, hasLength(1));
+      expect(options.first.isRegistered, isFalse);
+      // ⚠️ 点名一枚**没注册**的权重 ⇒ 请求必败（旧值本来发 null ⇒ 由
+      // neuron 自己挑一个已注册的）⇒ ⇒ 不许点名它。
+      expect(firstLocalChatOption(options), isNull);
+      expect(
+        BrainModelSource.resolve(BrainModelSource.localSource, options),
+        isNull,
+      );
+      expect(
+        upstreamModelIdOf(BrainModelSource.localSource, options),
+        isNull,
+      );
+      final payload = buildModelRoutingPayload(
+        routing: const BrainModelRouting(
+          defaultSource: BrainModelSource.localSource,
+        ),
+        options: options,
+      );
+      expect(payload['default_model'], isNull);
+    });
+
+    test('⚠️ 旧存值（笼统 local）⇒ 界面显示的那一枚 == 下发链算的那一枚', () {
+      final local = usableLocalChatOptions(
+        [registered('qwen3-0.6b')],
+        const [],
+      );
+      // 界面显示的那一枚（resolve）。
+      expect(
+        BrainModelSource.resolve(BrainModelSource.localSource, local)?.model,
+        'qwen3-0.6b',
+      );
+      // 下发链点名的那一枚（upstreamModelIdOf）。
+      expect(
+        upstreamModelIdOf(BrainModelSource.localSource, local),
+        'qwen3-0.6b',
+      );
+      // 全局默认那一份（default_model）。
+      final payload = buildModelRoutingPayload(
+        routing: BrainModelRouting(
+          defaultSource: BrainModelSource.localSource,
+        ),
+        options: local,
+      );
+      expect(payload['default_model'], 'qwen3-0.6b');
+    });
+  });
+
+  group('⚠️ 2026-12-04 真机截图那一刀（TTS 混进对话候选 ＋ 本地 VLM 误标）', () {
+    // 真机读数：对话模型全局默认的下拉里，`mimo-v2.5-tts` /
+    // `-voiceclone` / `-voicedesign` 三枚合成模型挂着「文本模型」的
+    // 标签混在候选里；本地那一段冒出裸名 `tencent`（组织容器目录被
+    // 当成模型 —— neuron 那一侧修）＋ `tencent/WeVisOne-VL-4B`
+    // （真 VLM）被标成「文本模型」。
+
+    test('⚠️ 吃文本的 TTS 不许混进对话候选 —— 即便形态（旧线上）谎报 llm', () {
+      // 病根链：TTS 的输入模态是 `text`（合成吃文本，出厂清单逐字）
+      // ⇒ 端脑读面「模态优先」把它推成 `llm` 形态 ⇒ 客户端「形态优先」
+      // 放行。能力档先否决 ⇒ ⇒ 「做什么」已经排除了的，「吃什么」
+      // 不许翻案（这一格同时挡住旧 `.so` 还在线上的窗口）。
+      final tts = provider(
+        id: 'xiaomi',
+        selectedModel: 'mimo-v2.5-tts',
+        models: const [
+          RegisteredModel(
+            id: 'mimo-v2.5-tts',
+            name: 'MiMo TTS',
+            capability: 'tts',
+            inputModalities: ['text'],
+            modelClass: 'llm',
+          ),
+        ],
+      );
+      expect(
+        usableBrainOptions([tts]),
+        isEmpty,
+        reason: '合成模型当对话上游必坏 —— 界面不给必然失败的选项',
+      );
+    });
+
+    test('⚠️ 修好后的线上形状（能力档 tts ＋ 形态空串）同样不给；真对话档照旧', () {
+      final mixed = provider(
+        id: 'xiaomi-fixed',
+        models: const [
+          // 端脑同一刀修过形态层 ⇒ 线上是「tts ＋ 空形态」这一形状。
+          RegisteredModel(
+            id: 'mimo-v2.5-tts',
+            name: 'MiMo TTS',
+            capability: 'tts',
+            inputModalities: ['text'],
+            modelClass: '',
+          ),
+          // ✅ 正控：全模态对话档（MiMo v2.6 族）照旧进、标视觉。
+          RegisteredModel(
+            id: 'mimo-v2.6-flash',
+            name: 'MiMo Flash',
+            capability: 'llm',
+            inputModalities: ['text', 'image', 'audio', 'video'],
+            modelClass: 'vslm',
+          ),
+        ],
+      );
+      final options = usableBrainOptions([mixed]);
+      expect(options, hasLength(1));
+      expect(options.first.model, 'mimo-v2.6-flash');
+      expect(options.first.chatCategory, ModelChatCategory.vision);
+    });
+
+    test('⚠️ 本地 VLM（目录自报能看图）标视觉模型 —— 不再一律按文本说', () {
+      // `tencent/WeVisOne-VL-4B` 是 qwen3-vl 背骨的感知 VLM；目录面
+      // 引擎自报输入模态（text + image）⇒ 同一把分类器该说「能看」。
+      final options = usableLocalChatOptions(
+        const [
+          NeuronRegisteredModel(
+            capability: 'llm',
+            modelId: 'tencent/WeVisOne-VL-4B',
+            engine: 'mistralrs',
+          ),
+        ],
+        const [
+          NeuronCatalogEntry(
+            id: 'llm/tencent/WeVisOne-VL-4B',
+            engine: 'llm',
+            available: true,
+            sizeBytes: 8,
+            fileCount: 2,
+            capabilities: ['llm'],
+            inputModalities: ['text', 'image'],
+          ),
+        ],
+      );
+      expect(options, hasLength(1));
+      expect(options.first.model, 'tencent/WeVisOne-VL-4B',
+          reason: '裸名保住组织段（按第一个斜杠拆）');
+      expect(options.first.chatCategory, ModelChatCategory.vision,
+          reason: '模态自报能看图 ⇒ 标「视觉模型」，标文本就是界面撒谎');
+    });
+
+    test('✅ 没有模态自报的本地模型照旧标文本（兜底层不许动）', () {
+      final options = usableLocalChatOptions(
+        const [
+          NeuronRegisteredModel(
+            capability: 'llm',
+            modelId: 'qwen3-0.6b',
+            engine: 'candle',
+          ),
+        ],
+        const [],
+      );
+      expect(options, hasLength(1));
+      expect(options.first.chatCategory, ModelChatCategory.text);
     });
   });
 }

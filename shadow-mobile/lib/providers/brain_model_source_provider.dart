@@ -521,6 +521,29 @@ ModelChatCategory? chatCategoryOf(
   List<String> modalities = const [],
   String? modelClass,
 ]) {
+  // ⚠️⚠️ **能力档先否决**（2026-12-04 真机截图那一刀）：**非对话档**
+  // ⇒ ⇒ 不是对话上游 —— **形态说了也不算**。`mimo-v2.5-tts` 的输入模态
+  // 是 `text`（合成吃文本）⇒ ⇒ 端脑读面曾把它推出 `llm` 形态 ⇒ ⇒
+  // 「形态优先」把它放进对话候选（真机读数：三枚 TTS 挂在对话下拉里、
+  // 标着「文本模型」）。能力档说「做什么」，形态说「吃什么」⇒ ⇒
+  // 「做什么」已经排除了的，「吃什么」不许翻案。（端脑同一刀把形态层
+  // 也堵上了 ⇒ ⇒ 这一层是**同一件事的客户端护栏** —— 旧 `.so` 还在
+  // 线上时也能挡住。）
+  switch ((capability ?? '').trim().toLowerCase()) {
+    case '':
+    case 'llm':
+    case 'text':
+    case 'chat':
+    case 'completion':
+    case 'chat_completion':
+    case 'vision':
+    case 'vlm':
+      break; // 对话族（或没说 ⇒ 兜底按文本那一档照旧）⇒ 往下走。
+    default:
+      // asr / tts / embedding / rerank / vad / image_gen / video_gen /
+      // forecast … —— 不是对话上游（选它必坏，界面不给必然失败的选项）。
+      return null;
+  }
   // ⚠️ **形态优先**（2026-11-23）—— 端脑算的那一列（单一真源在 synapse）：
   // 「能看图」的真源是**输入模态** ⇒ ⇒ 能力档（`llm`）**说不了**这件事
   // ⇒ ⇒ MiMo v2.6（官方逐字：Full-modal Understanding）此前**被当成纯文本
@@ -698,6 +721,14 @@ List<BrainModelOption> usableLocalChatOptions(
 ) {
   final options = <BrainModelOption>[];
   final seen = <String>{};
+  // ⚠️ **目录面的模态自报按 id 备一份**（2026-12-04 真机截图那一刀）——
+  // 已注册面只有能力档与引擎名（没有模态那一列），但**目录面有**
+  // （引擎自报 ＝ 部署真相）⇒ ⇒ 已注册的 VLM 也能如实标「视觉模型」，
+  // 不再一律按「文本模型」说（本地 VLM 标文本 ＝ 界面撒谎的另一半）。
+  final modalitiesById = <String, List<String>>{
+    for (final e in catalog)
+      if (e.inputModalities.isNotEmpty) e.modelId: e.inputModalities,
+  };
   // ❶ **已注册的那批**（此刻真的在 neuron 注册表里 ⇒ 一定能用）。
   for (final m in registered) {
     if (m.capability.trim().toLowerCase() != 'llm') continue;
@@ -713,6 +744,8 @@ List<BrainModelOption> usableLocalChatOptions(
       model: id,
       baseUrl: '',
       capability: 'llm',
+      // ⚠️ **模态**（目录自报查得到就带上 ⇒ 分类器同一把尺说「能看」）。
+      inputModalities: modalitiesById[id] ?? const [],
       isLocal: true,
       // ⚠️ **已注册**（真能用 ⇒ 点名它一定点得动）。
       isRegistered: true,
@@ -740,6 +773,8 @@ List<BrainModelOption> usableLocalChatOptions(
       model: id,
       baseUrl: '',
       capability: 'llm',
+      // ⚠️ **模态**（引擎自报 ⇒ 本地 VLM 不再一律标「文本模型」）。
+      inputModalities: entry.inputModalities,
       isLocal: true,
     ));
   }
