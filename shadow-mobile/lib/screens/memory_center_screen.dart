@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../generated/l10n/app_localizations.dart';
@@ -6,6 +7,7 @@ import '../providers/telencephalon_provider.dart';
 import '../providers/shadow_name_provider.dart';
 import '../services/telencephalon/telencephalon_client.dart';
 import '../theme/app_colors.dart';
+import '../utils/memory_graph_debug_json.dart';
 import '../widgets/brain/memory_manage_panel.dart';
 import '../widgets/brain/memory_rows_panel.dart';
 import '../widgets/brain/ontology_browser_panel.dart';
@@ -368,6 +370,25 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
                     ),
+                    // ⚠️ **复制为 JSON**（2026-12-04 用户逐字：「图增加一个
+                    // 复制为json的按钮方便调试」）—— 原样丢进剪贴板，
+                    // 「图很乱」那一类的现场可以原样带走取证。
+                    IconButton(
+                      tooltip: l10n.memoryGraphCopyJson,
+                      icon: const Icon(Icons.copy_all_outlined, size: 20),
+                      onPressed: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: buildMemoryGraphDebugJson(view)),
+                        );
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(l10n.messageCopiedToast),
+                            duration: const Duration(seconds: 1),
+                          ),
+                        );
+                      },
+                    ),
                     if (_centerOverride != null)
                       TextButton(
                         onPressed: () {
@@ -379,16 +400,16 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
                   ],
                 ),
                 const SizedBox(height: 4),
-                // ⚠️ **中心显示名字，不显示节点 id**（2026-11-30）——
-                // 中心是「影自己」时显示用户起的名字（没起名显示「影」）；
-                // 用户点开别的节点看邻域时，显示那一枚**给人看的名字**。
-                // 节点 id（`ontology:entity:user:xxx`）是命名空间，用户不需要
-                // 知道它，更不该把设备名当成影的名字展示。
+                // ⚠️ **中心显示名字，不显示节点 id**（2026-11-30；2026-12-04
+                // 改口径）—— 中心是**自己**（缺省解析）⇒ 显示**用户教过的
+                // 姓名**（端脑注入；没教过显示「我」），不再贴助手的名字
+                // 「影」——中心是 user:{租户}＝用户实体，不是影。用户点开
+                // 别的节点看邻域时，显示那一枚**给人看的名字**。节点 id
+                // （`ontology:entity:user:xxx`）是命名空间，用户不需要知道。
                 Text(
                   graphCenterDisplayName(
                     center,
-                    shadowName: ref.watch(shadowNameProvider),
-                    isSelfSource: view.centerSource == 'shadow_self',
+                    isSelfSource: view.centerSource != 'requested',
                     fallback: l10n.memoryGraphNoCenter,
                   ),
                   style: Theme.of(context).textTheme.bodySmall,
@@ -401,7 +422,6 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
                 if (view.nodes.isNotEmpty)
                   OntologyGraphView(
                     graph: view,
-                    shadowName: ref.watch(shadowNameProvider),
                     onNodeTap: (node) {
                       setState(() => _centerOverride = node.nodeId);
                       _loadGraph();
@@ -431,15 +451,13 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
                           : Icons.circle_outlined,
                       size: 18,
                     ),
-                    // ⚠️ 自我节点与图中心**不显示节点 id**（设备名/命名空间
-                    // 是实现细节）⇒ ⇒ 显示名字（没起名显示「影」）。
+                    // ⚠️ 自我节点（＝图中心）不显示节点 id ⇒ 显示**教过的
+                    // 姓名**（没教显示「我」）；其余节点显示给人看的名字
+                    // （值节点读 `properties.value` 的原始大小写）。
                     title: Text(
                       graphNodeDisplayName(
                         node,
-                        shadowName: ref.watch(shadowNameProvider),
-                        isSelf:
-                            node.nodeId == center?.nodeId ||
-                            node.nodeId.startsWith('ontology:entity:user:'),
+                        isSelf: node.nodeId == center?.nodeId,
                       ),
                     ),
                     subtitle: Text(node.nodeId),

@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -148,6 +151,68 @@ void main() {
         find.text('my name is Test Zero'),
         findsOneWidget,
         reason: '「记忆管理」并进这一格（以前只有独立页有）',
+      );
+    });
+    testWidgets('「Copy as JSON」按钮把这一刻的图原样丢进剪贴板', (tester) async {
+      // ⚠️ 2026-12-04 用户逐字：「图增加一个复制为json的按钮方便调试」
+      // ⇒ ⇒ 剪贴板里必须是**原样**（中心/节点/边/计数，不改名不裁剪）。
+      Object? clipboardArgs;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            clipboardArgs = call.arguments;
+            return null;
+          }
+          return null;
+        },
+      );
+      addTearDown(() {
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        );
+      });
+
+      await pumpWidgetForTest(
+        tester,
+        ProviderScope(
+          overrides: [
+            telencephalonClientProvider.overrideWithValue(_GraphClient()),
+            prefrontalClientProvider.overrideWithValue(_OneRowClient()),
+          ],
+          child: app(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('Ontology Memory'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      await tester.tap(find.byTooltip('Copy as JSON'));
+      await tester.pump();
+
+      expect(clipboardArgs, isNotNull, reason: '按下去 ⇒ 剪贴板得真的收到东西');
+      final text = ((clipboardArgs as Map)['text'] as String?) ?? '';
+      final decoded = jsonDecode(text) as Map<String, dynamic>;
+      expect(decoded['center_source'], 'shadow_self');
+      expect(decoded['nodes_total'], 2);
+      final nodes = decoded['nodes'] as List;
+      expect(
+        ((nodes.first as Map)['node_id']) as String,
+        'hippocampus:person:Test Zero',
+        reason: '图上这一刻的节点就在剪贴板里（原样）',
+      );
+      expect(
+        (((nodes.first as Map)['labels']) as List).single,
+        'Person',
+        reason: 'labels 真解析（此前全丢成空串，对不了账）',
+      );
+      expect(
+        find.textContaining('Copied'),
+        findsOneWidget,
+        reason: '复制完要说一声',
       );
     });
   });

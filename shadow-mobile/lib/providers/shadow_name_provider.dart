@@ -46,45 +46,57 @@ class ShadowNameNotifier extends StateNotifier<String?> {
   }
 }
 
-/// 显示名 —— 没起名时用「影」。
+/// **自我节点显示什么名字** —— 图中心那个人形是 `user:{租户}`＝**用户**
+/// 实体 ⇒ ⇒ 该显示**用户教过的姓名**（端脑把它注入了节点的
+/// `properties.name`，见端脑 `self_display_name`）；还没教过姓名 ⇒ ⇒
+/// 显示「我」。
 ///
-/// ⚠️ **一处派生**：图、列表、提示词都从这里取，别各自写 `?? '影'`
-/// （两处写法漂了就出现「图上是影、提示词里是别的」）。
-String shadowDisplayName(String? name) {
-  final trimmed = name?.trim();
-  return (trimmed == null || trimmed.isEmpty) ? '影' : trimmed;
+/// ⚠️ **不再贴「影」**（2026-12-04）：影是**助手**的名字——把助手名字
+/// 贴在用户实体上就是真机图谱混乱的另一半；那一格走本函数。
+/// ⚠️ 旧端脑没注入教名时 `properties.name` 是机器口径那串（`user:{租户}`，
+/// 带「:」）⇒ ⇒ **带冒号的一律不当人名**（如实显示「我」，不显示 id 串）。
+String selfNodeDisplayName(MemoryGraphNode node) {
+  final taught = (node.properties['name'] as String?)?.trim();
+  if (taught != null && taught.isNotEmpty && !taught.contains(':')) {
+    return taught;
+  }
+  return '我';
 }
 
 /// 图中心那一行显示什么。
 ///
-/// ⚠️ 中心是「影自己」（`center_source == shadow_self` 或本体自我实体）⇒ ⇒
-/// 显示**影的名字**（没起名显示「影」），**不显示节点 id**（那是命名空间，
-/// 可能就是设备名 —— 用户不需要在图上看到「MIX4」这种实现细节）。
+/// ⚠️ 中心是**自己**（缺省解析：`shadow_self`／`user_entity`，非 requested）
+/// ⇒ ⇒ 显示自我节点那一套（教名，没教显示「我」），**不显示节点 id**
+/// （那是命名空间，可能就是设备名 —— 用户不需要在图上看到「MIX4」这种
+/// 实现细节）。用户点开别的节点看邻域（`requested`）⇒ ⇒ 显示那一枚
+/// **给人看的名字**。
 String graphCenterDisplayName(
   MemoryGraphNode? center, {
-  required String? shadowName,
   required bool isSelfSource,
   required String fallback,
 }) {
   if (center == null) return fallback;
-  final isSelf =
-      isSelfSource || center.nodeId.startsWith('ontology:entity:user:');
-  if (isSelf) return shadowDisplayName(shadowName);
+  if (isSelfSource) return selfNodeDisplayName(center);
   return _nodeName(center);
 }
 
-/// 节点列表里那一枚显示什么（自我节点同上，其余取 `properties.name`，
-/// 没有就取末段）。
+/// 节点列表里那一枚显示什么（自我节点同上；其余取 `properties.name`，
+/// **值节点取 `properties.value`**，没有再取末段）。
 String graphNodeDisplayName(
   MemoryGraphNode node, {
-  required String? shadowName,
   required bool isSelf,
 }) {
-  if (isSelf) return shadowDisplayName(shadowName);
+  if (isSelf) return selfNodeDisplayName(node);
   return _nodeName(node);
 }
 
 String _nodeName(MemoryGraphNode node) {
   final name = (node.properties['name'] as String?)?.trim();
-  return (name == null || name.isEmpty) ? node.shortName : name;
+  if (name != null && name.isNotEmpty) return name;
+  // ⚠️ **值节点读 `value`**（2026-12-04）：值节点的 id 是小写归一过的，
+  // `properties.value` 才是原始大小写 ⇒ ⇒ 退化用 id 段会把
+  // 「鲁JD05863」显示成「鲁jd05863」。
+  final value = (node.properties['value'] as String?)?.trim();
+  if (value != null && value.isNotEmpty) return value;
+  return node.shortName;
 }

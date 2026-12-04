@@ -26,28 +26,21 @@ import '../../providers/shadow_name_provider.dart';
 ///
 /// ⇒ ⇒ 这里：节点只落在**可视窗口**里、换图即重建、**收敛即停表**。
 ///
-/// ## 三类节点（**颜色即语义**）
+/// ## 四类节点（**颜色即语义**）
 ///
-/// ❶ **本体模型**（`ontology:entity:*` / `ontology:value:*`）—— 内置的与
-/// 用户新增的**都在这里**。
-/// ❷ **记忆派生**（节点属性里有 `source_memory_uri`）—— 还没进本体面。
-/// ❸ 其余（工具建的节点等）⇒ ⇒ 灰色。
+/// ❶ **本体模型**（`ontology:entity:*`）—— 内置的与用户新增的实体。
+/// ❷ **本体事实**（`ontology:value:*`）—— 属性的**值**（一个名字、一块
+///    车牌都是字面量），2026-12-04 起不再冒充「本体模型」。
+/// ❸ **记忆派生**（节点属性里有 `source_memory_uri`）—— 还没进本体面。
+/// ❹ 其余（工具建的节点等）⇒ ⇒ 灰色。
 class OntologyGraphView extends StatefulWidget {
   final MemoryGraphView graph;
   final void Function(MemoryGraphNode node)? onNodeTap;
-
-  /// **用户给影起的名字**（null ＝ 没起名）。
-  ///
-  /// ⚠️ **中心节点不显示节点 id / 设备名**（2026-11-30 用户逐字：「中心节点
-  /// 应该是自己用一个图标代替」「你用 MIX4 不需要标识当然是哪个设备」）——
-  /// 中心那个点就是**影自己**：一个图标 ＋ 名字（没起名就显示「影」）。
-  final String? shadowName;
 
   const OntologyGraphView({
     super.key,
     required this.graph,
     this.onNodeTap,
-    this.shadowName,
   });
 
   /// 画布的高 —— 节点只落在这一块里。
@@ -103,6 +96,9 @@ class _OntologyGraphViewState extends State<OntologyGraphView> {
     _stillChecks = 0;
     _checkpoint = const <Offset>[];
     for (final node in widget.graph.nodes) {
+      // ⚠️ **同一 node_id 只画一个**（2026-12-04）—— graphview 按行追加，
+      // 重复 id 会画两个一样的圈（边还可能只挂到其中一个上）⇒ ⇒ 去重。
+      if (_byId.containsKey(node.nodeId)) continue;
       _byId[node.nodeId] = node;
       _graph.addNode(Node.Id(node.nodeId));
     }
@@ -177,31 +173,48 @@ class _OntologyGraphViewState extends State<OntologyGraphView> {
 
   /// 这个节点是哪一类（**颜色即语义**）。
   _NodeKind _kindOf(MemoryGraphNode node) {
+    // ⚠️ **值节点单独一类**（2026-12-04）：`ontology:value:*` 是属性的
+    // **值**（一个名字、一块车牌）——让它顶着「本体模型」的帽子就是真机
+    // 截图里「满屏都是本体模型」混乱的一半。
+    if (node.nodeId.startsWith('ontology:value:')) {
+      return _NodeKind.ontologyValue;
+    }
     if (node.nodeId.startsWith('ontology:')) return _NodeKind.ontologyModel;
     final props = node.properties;
     if (props.containsKey('source_memory_uri')) return _NodeKind.memoryDerived;
     return _NodeKind.other;
   }
 
-  /// 这个节点是**影自己**吗？
+  /// 这个节点是**自己**吗？—— **精确等于图中心**（2026-12-04 起）。
   ///
-  /// 两种形状都算（读者只关心一件事：**别把设备名/节点 id 当成名字显示**）：
-  ///  - 图中心（`resolve_center` 选的「影自己」那一枚）；
-  ///  - 本体里的自我实体（`ontology:entity:user:*`）。
+  /// ⚠️ 不再认 `ontology:entity:user:*` **前缀**：前缀会把历史遗留的别的
+  /// user:* 节点（换租户前的旧自我等）也渲染成「影自己」⇒ ⇒ 图上出现
+  /// **两个影**（真机 2026-12-04 现场）。自己＝中心这一枚，中心是服务端
+  /// 按租户**精确**解析的（`resolve_center`）。
   bool _isSelf(MemoryGraphNode node) {
     final centerId = widget.graph.center?.nodeId;
-    if (centerId != null && node.nodeId == centerId) return true;
-    return node.nodeId.startsWith('ontology:entity:user:');
+    return centerId != null && node.nodeId == centerId;
+  }
+
+  /// 节点显示名 —— 实体读 `name`；**值节点读 `value`**（2026-12-04：值
+  /// 节点的 id 是小写归一过的，`properties.value` 才是原始大小写 ⇒ ⇒
+  /// 退化用 id 段会把「鲁JD05863」显示成「鲁jd05863」）。
+  String _nodeLabel(MemoryGraphNode node) {
+    final name = node.properties['name'];
+    if (name is String && name.isNotEmpty) return name;
+    final value = node.properties['value'];
+    if (value is String && value.isNotEmpty) return value;
+    return node.shortName;
   }
 
   Widget _nodeWidget(Node node) {
     final id = node.key?.value as String?;
     final data = id == null ? null : _byId[id];
     if (data == null) return const SizedBox.shrink();
-    if (_isSelf(data)) return _selfWidget();
+    if (_isSelf(data)) return _selfWidget(data);
     final kind = _kindOf(data);
     final theme = Theme.of(context);
-    final label = (data.properties['name'] as String?) ?? data.shortName;
+    final label = _nodeLabel(data);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
@@ -232,13 +245,14 @@ class _OntologyGraphViewState extends State<OntologyGraphView> {
     );
   }
 
-  /// **影自己**那个节点 —— 一个图标 ＋ 名字（没起名显示「影」）。
+  /// **自己**那个节点 —— 一个图标 ＋ 名字。
   ///
-  /// ⚠️ 不显示节点 id、不显示设备名：那是**实现细节**（用户不需要知道
-  /// 「这台设备叫 MIX4」），而「影是谁」是用户起的名字。
-  Widget _selfWidget() {
+  /// ⚠️ 不显示节点 id、不显示设备名：那是**实现细节**。名字显示**用户
+  /// 教过的姓名**（端脑注入；2026-12-04 起），没教过显示「我」——中心是
+  /// user:{租户}＝**用户**实体，不再贴助手的名字「影」。
+  Widget _selfWidget(MemoryGraphNode data) {
     final theme = Theme.of(context);
-    final name = shadowDisplayName(widget.shadowName);
+    final name = selfNodeDisplayName(data);
     final color = theme.colorScheme.primary;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -389,10 +403,12 @@ class _GraphLayout extends MultiChildLayoutDelegate {
       true;
 }
 
-/// 节点的三类（**颜色即语义**）。
+/// 节点的四类（**颜色即语义**）。
 enum _NodeKind {
-  /// 本体模型（内置 ＋ 用户新增都在这里）。
+  /// 本体模型（内置 ＋ 用户新增的**实体**）。
   ontologyModel('本体模型', Color(0xff7c4dff)),
+  /// 本体事实（属性的**值**——字面量）。
+  ontologyValue('本体事实', Color(0xff2196f3)),
   /// 由记忆派生（还没进本体面）。
   memoryDerived('记忆派生', Color(0xff00897b)),
   /// 其余。

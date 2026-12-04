@@ -123,52 +123,45 @@ void main() {
   });
 
   group('图上的名字', () {
-    test('起过名 ⇒ 中心显示那个名字；没起名显示「影」', () {
-      final center = _node('ontology:entity:user:mix4');
-      expect(
-        graphCenterDisplayName(
-          center,
-          shadowName: '小影',
-          isSelfSource: true,
-          fallback: '没有中心',
-        ),
-        '小影',
+    test('教过姓名 ⇒ 中心显示教名；没教过显示「我」（不再贴「影」）', () {
+      final taught = _node(
+        'ontology:entity:user:persona-3ca3219d10fa6497',
+        properties: <String, dynamic>{'name': '孙作振'},
       );
       expect(
-        graphCenterDisplayName(
-          center,
-          shadowName: null,
-          isSelfSource: true,
-          fallback: '没有中心',
-        ),
-        '影',
-        reason: '没起名也**不许**把节点 id / 设备名当名字显示',
+        graphCenterDisplayName(taught, isSelfSource: true, fallback: '没有中心'),
+        '孙作振',
+        reason: '中心是用户实体，显示用户教过的姓名',
+      );
+      // 旧端脑没注入教名 ⇒ properties.name 是机器口径那串（带冒号）
+      // ⇒ ⇒ 不当人名，如实显示「我」——不贴助手的名字「影」。
+      final untaught = _node(
+        'ontology:entity:user:persona-3ca3219d10fa6497',
+        properties: <String, dynamic>{'name': 'user:persona-3ca3219d10fa6497'},
       );
       expect(
-        graphCenterDisplayName(
-          null,
-          shadowName: '小影',
-          isSelfSource: true,
-          fallback: '没有中心',
-        ),
+        graphCenterDisplayName(untaught, isSelfSource: true, fallback: '没有中心'),
+        '我',
+      );
+      expect(
+        graphCenterDisplayName(null, isSelfSource: true, fallback: '没有中心'),
         '没有中心',
       );
     });
 
-    test('非自我节点显示它自己的名字（properties.name 优先）', () {
+    test('非自我节点：实体读 name，值节点读 value 的原始大小写', () {
       final merchant = _node(
         'ontology:entity:好陶家陶瓷馆',
         properties: <String, dynamic>{'name': '好陶家陶瓷馆'},
       );
-      expect(
-        graphNodeDisplayName(merchant, shadowName: '小影', isSelf: false),
-        '好陶家陶瓷馆',
+      expect(graphNodeDisplayName(merchant, isSelf: false), '好陶家陶瓷馆');
+      // ⚠️ 值节点的 id 是小写归一过的 ⇒ 退化用 id 段会把车牌显示成小写
+      // （真机现场：鲁JD05863 → 鲁jd05863）。
+      final plate = _node(
+        'ontology:value:鲁jd05863',
+        properties: <String, dynamic>{'value': '鲁JD05863', 'datatype': 'string'},
       );
-      final bare = _node('ontology:entity:user:other');
-      expect(
-        graphNodeDisplayName(bare, shadowName: '小影', isSelf: true),
-        '小影',
-      );
+      expect(graphNodeDisplayName(plate, isSelf: false), '鲁JD05863');
     });
   });
 }
