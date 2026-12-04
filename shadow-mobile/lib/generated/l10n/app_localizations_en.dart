@@ -2845,6 +2845,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providersDeleteFailed => 'Delete failed';
 
   @override
+  String get providersTestInference => 'Test inference';
+
+  @override
+  String get providersTestingInference => 'Running inference test…';
+
+  @override
+  String get providersTestOk => 'Test passed';
+
+  @override
+  String get providersTestFailed => 'Test failed';
+
+  @override
+  String get providersTestRegistered => 'Registered automatically';
+
+  @override
+  String providersTestLatency(Object ms) {
+    return 'Took $ms';
+  }
+
+  @override
   String get providersDownloadFailed => 'Download failed';
 
   @override

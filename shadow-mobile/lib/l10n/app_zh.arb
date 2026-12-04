@@ -1505,6 +1505,17 @@
   },
   "providersDeleteConfirm": "删除",
   "providersDeleteFailed": "删除失败",
+  "providersTestInference": "推理测试",
+  "providersTestingInference": "推理测试中…",
+  "providersTestOk": "测试通过",
+  "providersTestFailed": "测试未通过",
+  "providersTestRegistered": "已顺带注册这个模型",
+  "providersTestLatency": "耗时 {ms}",
+  "@providersTestLatency": {
+    "placeholders": {
+      "ms": {}
+    }
+  },
   "providersDownloadFailed": "下载失败",
   "providersDownloadNoLocal": "还没有已下载的本地模型",
   "providersDownloadRetry": "重试",

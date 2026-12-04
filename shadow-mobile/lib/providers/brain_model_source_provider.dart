@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/database/app_settings.dart';
 import '../services/telencephalon/telencephalon_client.dart';
+import '../tts_engine.dart';
 import 'telencephalon_provider.dart';
 
 /// 大脑供应商目录里的一条**可对话**选项。
@@ -54,6 +55,24 @@ class BrainModelOption {
   /// 被能力档说成「纯文本」⇒ ⇒ 用户传图直接 400（失败长得像成功）。
   final List<String> inputModalities;
 
+  /// **这一枚是本地（neuron 盘上的权重）**吗？
+  ///
+  /// ⚠️ 本地那一档与云端**不是一回事**：云端模型由端脑注册成**远端引擎**
+  ///（`providers` 那一列 ⇒ `register_remote_llm`）⇒ ⇒ 本地模型**绝不能**
+  /// 进那一列（会打成大脑自调用）⇒ ⇒ 本地只走 `default_model` /
+  /// `lobe_models`（叶区请求时用的模型 id ＝ neuron 注册表里的名字）。
+  final bool isLocal;
+
+  /// **这一枚此刻在 neuron 注册表里**吗？（只对本地那一族有意义）
+  ///
+  /// ⚠️ **为什么单独标**：本地候选 = 「已注册 ❶」∪「盘上有、还没注册
+  /// ❷」⇒ ⇒ ❷ 那一批**点名不了**（注册只在用户**显式选中**时由注册面
+  /// 补，注册面没补 ⇒ 请求必败）⇒ ⇒ 旧存值归一化成哪一枚时**只能取
+  /// ❶**（真正点得动的那一枚）。
+  ///
+  /// ⚠️ 云端那一族这一格**没有意义**（云端引擎由端脑注册，不由这个）。
+  final bool isRegistered;
+
   /// **模型形态**（llm / vlm / slm / vslm）—— **端脑算的**（单一真源在
   /// synapse 的 `providers::model_class`）。
   ///
@@ -70,6 +89,8 @@ class BrainModelOption {
     this.capability,
     this.inputModalities = const [],
     this.modelClass,
+    this.isLocal = false,
+    this.isRegistered = false,
   });
 
   /// 分组（用户语言：文本模型 / 视觉模型）。null = 不能当对话上游。
@@ -102,6 +123,19 @@ class BrainModelSource {
   /// （HF / OpenRouter 形状 `Qwen/Qwen2.5-7B`）⇒ ⇒ 拿 `/` 分割会把
   /// 模型 id 劈成两半。`|` 在供应商 id 与模型 id 里都不出现。
   static const String cloudModelSep = '|';
+
+  /// 本地（neuron 权重）来源前缀：`local:<模型 id>`。
+  ///
+  /// ⚠️ **与 [local] 的区别** —— [local]（`local` 裸串）＝「本地权重，
+  /// **不点名哪一枚**」⇒ ⇒ 由大脑自己挑（叶区去 `/v1/models` 里翻一个
+  /// `llm/` 前缀的可用模型）⇒ ⇒ 那是**笼统**的一格 ⇒ ⇒ 用户挑不了具体
+  /// 那一枚（2026-12-03「本地也要按枚选」刀）。
+  ///
+  /// ⚠️ **本地 id 不许进路由负载的 `providers`** —— 那一列会被端脑
+  /// `register_remote_llm` 注册成**远端引擎**（打成大脑自调用）⇒ ⇒
+  /// 本地 id 只走 `default_model` / `lobe_models`（那两列是**叶区请求
+  /// 时用的模型 id**，本地权重那一枚正是 neuron 注册表里的名字）。
+  static const String localPrefix = 'local:';
 
   /// 持久化用的设置键 —— **老键**（只有一个全局来源）。
   ///
@@ -136,6 +170,16 @@ class BrainModelSource {
   factory BrainModelSource.cloudModel(String providerId, String modelId) =>
       BrainModelSource('$cloudPrefix$providerId$cloudModelSep$modelId');
 
+  /// 本地（neuron 权重）里的**某一枚**模型（2026-12-03「本地也要按枚
+  /// 选」刀）。
+  ///
+  /// ⚠️ [modelId] ＝**neuron 注册表里的那个 id**（盘上那份权重的名字，
+  /// 形如 `qwen3-0.6b`）⇒ ⇒ 不是目录面的 `llm/<name>` 形状 ——
+  /// neuron's `llm_bare_id` 认的是**裸名**（目录面那个 `llm/` 前缀
+  /// 只在目录读面出现）。
+  factory BrainModelSource.localModel(String modelId) =>
+      BrainModelSource('$localPrefix$modelId');
+
   /// 从持久化的字符串还原。
   factory BrainModelSource.parse(String? raw) => BrainModelSource(raw);
 
@@ -143,7 +187,10 @@ class BrainModelSource {
   bool get isAuto => raw == null;
 
   /// 显式选了本地权重。
-  bool get isLocal => raw == local;
+  ///
+  /// ⚠️ **含 `local:<id>` 那一档**（本地按枚选）—— 那一档也是本地权重，
+  /// 只是**点名了哪一枚** ⇒ ⇒ 判「是不是本地」时两档都要算进来。
+  bool get isLocal => raw == local || localModel != null;
 
   /// 显式选了某个云端供应商 —— 返回**大脑目录里的**供应商 id；
   /// 不是云端来源时返回 null。
@@ -169,6 +216,16 @@ class BrainModelSource {
     return model.isEmpty ? null : model;
   }
 
+  /// 显式选中的**本地模型 id**（`local:<id>` 的 id 段）。
+  ///
+  /// null = 不是「本地某一枚」这一档（要么是笼统的 `local`，要么是云端）。
+  String? get localModel {
+    final value = raw;
+    if (value == null || !value.startsWith(localPrefix)) return null;
+    final id = value.substring(localPrefix.length).trim();
+    return id.isEmpty ? null : id;
+  }
+
   /// `cloud:` 前缀之后、[cloudModelSep] 之前的**供应商段**。
   static String _cloudPart(String value) {
     final rest = value.substring(cloudPrefix.length);
@@ -192,6 +249,15 @@ class BrainModelSource {
     BrainModelSource source,
     List<BrainModelOption> options,
   ) {
+    // ⚠️ **本地按枚选**（2026-12-03）：`local:<id>` ⇒ 精确匹配那一枚
+    // 本地权重 ⇒ 匹配不到 ⇒ 回落本地（不悄悄换一枚 —— 用户选的就是它）。
+    final localId = source.localModel;
+    if (localId != null) {
+      for (final o in options) {
+        if (o.isLocal && o.model == localId) return o;
+      }
+      return null;
+    }
     final explicitId = source.cloudModelId;
     if (explicitId != null) {
       final explicitModel = source.cloudModel;
@@ -206,7 +272,10 @@ class BrainModelSource {
       // 而不是悄悄换一个供应商（用户选的就是它）。
       return null;
     }
-    if (source.isLocal) return null;
+    // ⚠️ **旧存值（笼统 `local`）⇒ 归一化成「本地候选里的第一枚」** —
+    // 那一档在界面上**不再是可选项** ⇒ ⇒ 旧值不许还停在「不点名哪一
+    // 枚」⇒ ⇒ 界面显示的那一枚就是下发链算的那一枚（不撒谎）。
+    if (source.isLocal) return firstLocalChatOption(options);
     return options.isEmpty ? null : options.first;
   }
 
@@ -508,6 +577,14 @@ RegisteredModel? firstChatModelOf(List<RegisteredModel> models) {
   return null;
 }
 
+/// 本地模型在**来源串**里的供应商段 —— 固定一个字面量。
+///
+/// ⚠️ **本地模型没有供应商**（它是 neuron 盘上的权重）⇒ ⇒ 但来源串
+/// 需要一个「供应商段」的位置（云端那一档的形状是 `cloud:<pid>|<mid>`）
+/// ⇒ ⇒ 本地那一档用**另一个前缀**（`local:<mid>`，见
+/// [BrainModelSource.localPrefix]）⇒ ⇒ 不与云端混淆。
+const String localProviderId = 'local';
+
 /// 大脑供应商目录里**能当对话上游**的那部分选项 —— **模型级候选**。
 ///
 /// 页面与路由下发链共用**同一个过滤点**（2026-11-06「大脑是唯一数据源」
@@ -587,6 +664,185 @@ List<BrainModelOption> usableBrainOptions(List<RegisteredProvider> providers) {
   return options;
 }
 
+/// **本地（neuron 权重）里能当对话上游**的那些模型 —— 按枚列出。
+///
+/// ## 为什么单独一份（不去端脑那个内置条目里拿）
+///
+/// ⚠️⚠️ **端脑 `/models/providers` 里那个内置 neuron 条目是「目录面」**
+/// —— 它装的是 neuron 的 `/v1/models` 清单（**含还没下载的**）⇒ ⇒
+/// 拿它当候选 ⇒ ⇒ 用户会挑到一枚盘上没有的权重 ⇒ ⇒ 存得进去、用不了。
+/// ⇒ ⇒ 本地候选取**端脑的「已注册」面**
+/// （`GET /api/telencephalon/neuron/preview/models`）—— 那张表装的是
+/// **此刻真的在注册表里的引擎**。
+///
+/// ⚠️⚠️ **为什么是「已注册面」而不是「盘上有」（`/v1/models` 的
+/// `isOnDisk`）** —— 「盘上有」≠「注册成功」（内存装不下会被策略层
+/// **拒**，那句拒绝还会被记成「没注册」）⇒ ⇒ 拿 `isOnDisk` 当候选 ⇒ ⇒
+/// 用户挑到一枚**注册会被拒**的权重 ⇒ ⇒ 选中后每轮对话都报「没注册」
+/// ⇒ ⇒ 失败长得像成功。
+///
+/// ## 能力怎么判
+///
+/// ⚠️ 注册表这一面**只有能力档与引擎名**（没有模态标注）⇒ ⇒ 能当
+/// 对话上游的判据 = **能力档是 llm**（语音识别 / 语音合成 / 向量那一族
+/// 不在注册表的 llm 档里）⇒ ⇒ **不看模态** ⇒ ⇒ 本地候选一律按**文本**
+/// 处理（本地那一族没有形态标注可依据；编一个「能看图」是骗人）。
+///
+/// ## id 的形状
+///
+/// ⚠️ 注册表里的 id 是**裸名**（`qwen3-0.6b`，没有 `llm/` 前缀）⇒ ⇒
+/// 下发时点名它，neuron 的 `llm_bare_id` / `is_registered` 才认得。
+List<BrainModelOption> usableLocalChatOptions(
+  List<NeuronRegisteredModel> registered,
+  List<NeuronCatalogEntry> catalog,
+) {
+  final options = <BrainModelOption>[];
+  final seen = <String>{};
+  // ❶ **已注册的那批**（此刻真的在 neuron 注册表里 ⇒ 一定能用）。
+  for (final m in registered) {
+    if (m.capability.trim().toLowerCase() != 'llm') continue;
+    final id = m.modelId.trim();
+    if (id.isEmpty) continue;
+    if (!seen.add(id)) continue;
+    // ⚠️ **显示名只出现一次** —— 本地那一档**没有供应商**（它是 neuron
+    // 盘上的权重）⇒ ⇒ `name` 填 id、`modelName` 留空 ⇒ ⇒ displayName
+    // 不会拼成「qwen3-0.6b · qwen3-0.6b」（那种重复看着像两样东西）。
+    options.add(BrainModelOption(
+      id: localProviderId,
+      name: id,
+      model: id,
+      baseUrl: '',
+      capability: 'llm',
+      isLocal: true,
+      // ⚠️ **已注册**（真能用 ⇒ 点名它一定点得动）。
+      isRegistered: true,
+    ));
+  }
+  // ❷ **盘上有、但还没注册的那批**（这一次会话里下载的）——
+  // ⚠️⚠️ **这一批必须也给**（2026-12-03「本地也要按枚选」刀）：neuron
+  // 的 `llm_registry` 只在**启动扫描**时注册盘上那批 ⇒ ⇒ 会话里下载的
+  // 那一枚**不在已注册面里** ⇒ ⇒ 只取已注册面 ⇒ ⇒ 下拉里**选不到**它
+  // ⇒ ⇒ 「下载完就能选」这一格落空 ⇒ ⇒ 选中时由注册面补注册（见
+  // 默认卡的 `_registerLocalModel`）⇒ ⇒ 注册失败照实说。
+  for (final entry in catalog) {
+    if (!entry.isOnDisk) continue;
+    // ⚠️ **只取对话上游**（引擎那一档是 llm）—— 语音识别 / 语音合成 /
+    // 向量那一族不是对话模型（选它当 LLM 上游必坏）。
+    if (!entry.capabilities.any((c) => c.trim().toLowerCase() == 'llm')) {
+      continue;
+    }
+    final id = entry.modelId.trim();
+    if (id.isEmpty) continue;
+    if (!seen.add(id)) continue;
+    options.add(BrainModelOption(
+      id: localProviderId,
+      name: id,
+      model: id,
+      baseUrl: '',
+      capability: 'llm',
+      isLocal: true,
+    ));
+  }
+  return options;
+}
+
+/// 本地候选里的**第一枚**（笼统 `local` 归一化成的那一枚）。
+///
+/// ⚠️ **为什么需要它**（2026-12-03「本地也要按枚选」刀）：旧存值里有
+/// 笼统的 `local`（「本地权重，不点名哪一枚」）⇒ ⇒ 那一档在界面上
+/// **不再是可选项**（用户原话：「本地引擎也是选本地模型啊 现在直接选
+/// neuron 也是不对的」）⇒ ⇒ 旧值要**归一化**成具体那一枚 ⇒ ⇒
+/// 界面显示的那一枚 == 下发链算的那一枚（界面不撒谎）。
+///
+/// ⚠️ **只取「已注册」的那一枚** —— 本地候选里还有「盘上有、还没注册」
+/// 那一批（本次会话刚下载的）⇒ ⇒ 点名它**必败**（注册只在用户**显式
+/// 选中**时补）⇒ ⇒ 一个已注册的都没有 ⇒ **回 null**（＝旧契约：由
+/// neuron 自己挑一个已注册的）。
+BrainModelOption? firstLocalChatOption(List<BrainModelOption> options) {
+  for (final o in options) {
+    if (o.isLocal && o.isRegistered) return o;
+  }
+  return null;
+}
+
+/// **本地（neuron 权重）里能当对话上游**的那些模型 —— 直读端脑的
+/// 「已注册」面。
+///
+/// ⚠️ **与 [brainProviderOptionsProvider] 是两件事** —— 那边是**云
+/// 供应商目录**，这边是**本地权重注册表** ⇒ ⇒ 界面上的「本地」那一段
+/// 与云端那段是**两个来源**（本地权重没有供应商、也没有 base_url）。
+final brainLocalChatOptionsProvider =
+    FutureProvider<List<BrainModelOption>>((ref) async {
+      final client = ref.watch(telencephalonClientProvider);
+      // ⚠️⚠️ **读不通就回空列表，不许挂着**（2026-12-03）—— 本地这一面
+      // 读的是端脑的「已注册」面（大脑没起 / 钥匙不对 / 那一面不通）⇒ ⇒
+      // 不带兜底会**一直挂着** ⇒ ⇒ 启动链卡在等目录 ⇒ ⇒ 大脑起不来
+      // （真机症状：转圈到超时）⇒ ⇒ 云端那一半明明是好的却被拖死。
+      // ⇒ ⇒ **兜底在这一层**（所有读者立刻拿到空本地候选）⇒ ⇒ 上层的
+      // 启动链不必各自写超时。
+      try {
+        // ⚠️ **两个面都要读** —— 「已注册」（真能用）与「盘上有」（这次
+        // 会话下载的、还没注册的那批）⇒ ⇒ 只读一个都会让另一批选不到。
+        final registered = await client
+            .neuronRegisteredLlmModels()
+            .timeout(const Duration(seconds: 3));
+        var catalog = const <NeuronCatalogEntry>[];
+        try {
+          catalog = await client
+              .neuronCatalog()
+              .timeout(const Duration(seconds: 3));
+        } catch (e) {
+          // 目录面读不到 ⇒ 只给已注册的那批（仍可用，只是少了新下载的）。
+          catalog = const [];
+        }
+        return usableLocalChatOptions(registered, catalog);
+      } catch (e) {
+        return const [];
+      }
+    });
+
+/// **盘上有的本地模型，按能力档分组**（裸名 id）—— 2026-12-04 用户逐字：
+/// 「全局默认模型设置中不能选择 neuron 中已经完整下载到本地的模型」⇒ ⇒
+/// asr/tts/image_gen/embedding/rerank 各档的候选合成此前只认**已注册面**
+/// ＋云上条目 ⇒ ⇒ 「下载完还没注册」的那批永远进不了下拉。
+///
+/// ⚠️ **为什么现在能并了**：neuron 的懒注册（llm/asr 本来就有；
+/// tts/embedding/rerank 同刀补齐）让「盘上有」⇒「消费时解析得到」成立
+/// ⇒ ⇒ 旧注释里「目录面那套 id 是存得进去、用不了」的前提**变了**。
+/// id 用**裸名**（`entry.modelId`）⇒ 与已注册面同一形状。
+Map<String, List<String>> localOnDiskIdsByCapability(
+  List<NeuronCatalogEntry> catalog,
+) {
+  final out = <String, List<String>>{};
+  for (final entry in catalog) {
+    if (!entry.isOnDisk) continue;
+    final id = entry.modelId.trim();
+    if (id.isEmpty) continue;
+    for (final cap in entry.capabilities) {
+      final c = cap.trim().toLowerCase();
+      if (c.isEmpty) continue;
+      final list = out.putIfAbsent(c, () => <String>[]);
+      if (!list.contains(id)) list.add(id);
+    }
+  }
+  return out;
+}
+
+/// **盘上有的本地模型（按能力档）**——读不通回空表（与本地聊天候选同一
+/// 条兜底纪律：这一面读不到 ⇒ 只少候选，不许把上层拖死）。
+final brainLocalOnDiskByCapabilityProvider =
+    FutureProvider<Map<String, List<String>>>((ref) async {
+      final client = ref.watch(telencephalonClientProvider);
+      try {
+        final catalog = await client
+            .neuronCatalog()
+            .timeout(const Duration(seconds: 3));
+        return localOnDiskIdsByCapability(catalog);
+      } catch (_) {
+        return const <String, List<String>>{};
+      }
+    });
+
 /// 大脑供应商目录的**可对话**选项（直读大脑）。
 ///
 /// ⚠️ **FutureProvider 直读，不 watch `providersNotifierProvider`** ——
@@ -610,6 +866,18 @@ final brainProviderOptionsProvider =
 /// `cloud:<pid>`（没有模型段）⇒ 该供应商第一条能对话的模型 —— 与
 /// [BrainModelSource.resolve] 同一格（老选择不因升级变义）。
 String? upstreamModelIdOf(BrainModelSource source, List<BrainModelOption> options) {
+  // ⚠️ **本地按枚选**：点名的那一枚本地权重 ⇒ 它的上游 id 就是它自己
+  // （neuron 注册表里的裸名）⇒ ⇒ 找得到就原样给出。
+  final localId = source.localModel;
+  if (localId != null) {
+    for (final o in options) {
+      if (o.isLocal && o.model == localId) return o.model;
+    }
+    return null;
+  }
+  // ⚠️ **旧存值（笼统 `local`）⇒ 本地候选里的第一枚**（与 [resolve]
+  // 同一格）—— 界面显示哪一枚，下发链就点名哪一枚。
+  if (source.isLocal) return firstLocalChatOption(options)?.model;
   final pid = source.cloudModelId;
   if (pid == null) return null;
   final explicit = source.cloudModel;
@@ -652,6 +920,11 @@ BrainModelSource effectiveLobeSource({
 }) {
   final override = routing.lobeOverrides[lobe];
   if (override == null || override.isAuto) return routing.defaultSource;
+  // ⚠️ **旧存值（笼统 `local`）也是「本地」这一档** —— 它表示「这一叶区
+  // 走本地」⇒ ⇒ **不许**因为「本地候选为空」就把它作废（跟全局默认
+  // 走）⇒ ⇒ 那会把用户显式设的东西静默改掉（而「候选为空」**分不清**
+  // 是「真没有本地模型」还是「本地那一面读失败/超时」⇒ ⇒ 失败长得像
+  // 成功）。
   if (override.isLocal) return override;
   if (upstreamModelIdOf(override, options) == null) return routing.defaultSource;
   return override;
@@ -719,14 +992,26 @@ Map<String, dynamic> buildModelRoutingPayload({
   // 注册两次 ⇒ 后一条顶掉前一条还白占槽位 ⇒ 注册面一枚一份就够。
   // ⚠️ 候选面**不去重** —— 用户要能在两家之间挑（displayName 带供应商
   // 前缀区分）；这里去的是**下发注册面**，取第一条出现的那家。
-  final providers = <Map<String, dynamic>>[];
+  // ⚠️ 元素类型必须是 Map<String, String> —— 下游 _pushLobeModels 对它做
+  // `.cast<Map<String, String>>()`，泛型是运行时检查：dynamic 会在消费点
+  // 炸 TypeError ⇒ 端脑面整条没发出去（「编译过 ≠ 运行过」的真身）。
+  //
+  // ⚠️⚠️ **本地模型绝不进 `providers`**（2026-12-03「本地也要按枚选」
+  // 刀）：那一列会被端脑 `register_remote_llm` 注册成**远端引擎**
+  // ⇒ ⇒ 本地那一枚会被打成「大脑自调用」（base_url 指向大脑自己）⇒ ⇒
+  // 本地只走 `default_model` / `lobe_models`（叶区请求时用的模型 id ＝
+  // neuron 注册表里的裸名）。
+  final providers = <Map<String, String>>[];
   final seenModels = <String>{};
   for (final o in options) {
+    if (o.isLocal) continue;
     if (!seenModels.add(o.model)) continue;
     providers.add({'id': o.id, 'base_url': o.baseUrl, 'model': o.model});
   }
 
   // 全局默认：auto ⇒ 第一条可对话选项（老行为，不破坏兼容）。
+  // ⚠️ **本地按枚选**：`local:<id>` ⇒ `default_model` 就是那一枚的裸名
+  // （neuron 注册表认它）⇒ ⇒ 叶区请求时点名它。
   final defaultModel = effectiveModelIdOf(routing.defaultSource, options);
 
   // per-lobe 覆盖：值是上游模型 id；`null` = 该叶区强制本地。
@@ -734,8 +1019,20 @@ Map<String, dynamic> buildModelRoutingPayload({
   for (final entry in routing.lobeOverrides.entries) {
     final source = entry.value;
     if (source.isAuto) continue; // 「跟随全局默认」= 不进表
-    if (source.isLocal) {
-      lobeModels[entry.key] = null; // 强制本地
+    // ⚠️⚠️ **本地「点名那一枚」≠ 强制本地**（2026-12-03「本地也要按枚
+    // 选」刀）：`local:<id>` 要发的是**那枚的裸名**（叶区请求时点名它）
+    // ⇒ ⇒ 只有**裸 `local`**（笼统的「本地权重，不点名哪一枚」）才发
+    // `null`（强制本地 ⇒ 叶区自己去目录里挑）⇒ ⇒ 判据顺序不能反：
+    // 先问「点名了吗」，再问「是不是本地」。
+    if (source.isLocal && source.localModel == null) {
+      // ⚠️ **旧存值（笼统 `local`）⇒ 能点名就点名那一枚**（与 [resolve]
+      // 同一格）—— 界面显示的那一枚就是下发链算的那一枚。
+      //
+      // ⚠️⚠️ **本地候选为空 ⇒ 保持旧契约（null = 强制本地）** ——
+      // 「候选为空」**分不清**是「真没有本地模型」还是「本地那一面
+      // 读失败/超时」⇒ ⇒ 拿它当「覆盖作废」会把用户显式设的「这一叶
+      // 区走本地」静默改成跟全局默认（可能云端）⇒ ⇒ **不许**。
+      lobeModels[entry.key] = firstLocalChatOption(options)?.model;
       continue;
     }
     final id = upstreamModelIdOf(source, options);
@@ -1500,8 +1797,9 @@ bool isServedCapability(String cap, List<String>? served) {
 Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
   Map<String, List<CapabilityModelCandidate>> catalog,
   List<String> engineResolved,
-  Map<String, List<String>> registered,
-) {
+  Map<String, List<String>> registered, {
+  Map<String, List<String>> localOnDisk = const <String, List<String>>{},
+}) {
   final resolved = engineResolved.toSet();
   // ⚠️ **候选取「已注册面」的那几档** —— 端脑 `engine_resolved` 说的那几档
   // ＋ **`registered` 里出现的每一个键**（端脑只为 `REGISTRY_BACKED` 那几档
@@ -1536,16 +1834,35 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
         options.add(CapabilityCandidateOption(id: c.id, label: c.label));
       }
     }
+    // ⚠️⚠️ **盘上有的本地模型也并进来**（2026-12-04 用户逐字：「全局默认
+    // 模型设置中不能选择 neuron 中已经完整下载到本地的模型」）—— neuron
+    // 的懒注册让「盘上有」⇒「消费时解析得到」成立 ⇒ ⇒ 只取已注册面 ⇒
+    // 「下载完就能选」落空。id 用**裸名**（与已注册面同一形状）⇒ 下拉里
+    // 显示的就是下发链点名的那个。
+    {
+      final seen = {for (final o in options) o.id};
+      for (final id in localOnDisk[cap] ?? const <String>[]) {
+        if (seen.contains(id)) continue;
+        options.add(CapabilityCandidateOption(id: id, label: id));
+      }
+    }
     out[cap] = options;
   }
   // ⚠️ **按引擎 id 解析、但目录面里没有这一档** ⇒ ⇒ 也要列出来（已注册的
-  // id 才是唯一真相 ⇒ ⇒ 它可能压根不在供应商目录里）。
+  // id 才是唯一真相 ⇒ ⇒ 它可能压根不在供应商目录里）。⚠️ **盘上本地 id
+  // 同样并**（2026-12-04）：目录面没有这一档时**不能**因为「已注册为空」
+  // 就整档跳过 —— 本地候选是从目录面（neuron catalog）来的，不在
+  // `registered` 里（负控判据当场逮到的正是这一格：embedding/rerank
+  // 整档消失）。
   for (final cap in registeredFace) {
     if (out.containsKey(cap)) continue;
     final ids = registered[cap] ?? const <String>[];
-    if (ids.isEmpty) continue;
+    final locals = localOnDisk[cap] ?? const <String>[];
+    if (ids.isEmpty && locals.isEmpty) continue;
     out[cap] = [
       for (final id in ids) CapabilityCandidateOption(id: id, label: id),
+      for (final id in locals)
+        if (!ids.contains(id)) CapabilityCandidateOption(id: id, label: id),
     ];
   }
   // ⚠️ **翻译那一档：候选＝对话模型那批**（显式映射，见上面的说明）。
@@ -1940,6 +2257,21 @@ final brainModelDefaultsProvider =
   return BrainModelDefaultsView.fromJson(raw);
 });
 
+/// **把「这台大脑有没有配语音合成模型」推给出声引擎** —— 宿主侧接线
+/// （2026-12-04 裁定：「如果不配置模型默认渲初始化 Android 内置 tts」）。
+///
+/// ⚠️ **为什么是「宿主推」而不是「引擎自己去读」** —— 引擎那一格要读大脑
+/// ⇒ ⇒ 端脑 client 自带就绪门 ⇒ ⇒ 大脑没起来时那次读会**等它起来**
+/// ⇒ ⇒ 放进出声路径就是「每一声都卡一下」⇒ ⇒ 值由宿主推过来。
+/// ⚠️ **null（还没读到 / 读失败）⇒ ⇒ 不推** ⇒ ⇒ 引擎那边是「判不了」
+/// ⇒ ⇒ 按「不猜」处理 ⇒ ⇒ 绝不会把「没读到」当成「没配」。
+void applyTtsModelConfigured(AsyncValue<BrainModelDefaultsView> next) {
+  final view = next.valueOrNull;
+  if (view == null) return;
+  final id = (view.defaults['tts'] ?? '').trim();
+  TtsEngine.hasConfiguredTtsModel = id.isNotEmpty;
+}
+
 /// 候选模型（按能力分组）—— 直读大脑供应商目录。
 final capabilityCandidatesProvider =
     FutureProvider<Map<String, List<CapabilityModelCandidate>>>((ref) async {
@@ -1957,9 +2289,18 @@ final capabilityOptionsProvider =
   final client = ref.watch(telencephalonClientProvider);
   final view = await ref.watch(capabilityDefaultsProvider.future);
   final providers = await client.listProviders();
+  // ⚠️ **盘上有的本地模型也要**（2026-12-04「选得到已下载的本地模型」）
+  // —— 读不到 ⇒ 只少候选，不许把整张下拉拖死。
+  Map<String, List<String>> localOnDisk = const <String, List<String>>{};
+  try {
+    localOnDisk = await ref.watch(brainLocalOnDiskByCapabilityProvider.future);
+  } catch (_) {
+    localOnDisk = const <String, List<String>>{};
+  }
   return capabilityOptionsByCapability(
     capabilityCandidatesByCapability(providers),
     view.engineResolved,
     view.registered,
+    localOnDisk: localOnDisk,
   );
 });

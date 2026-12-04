@@ -1,40 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../generated/l10n/app_localizations.dart';
-import '../providers/model_metadata_provider.dart';
-import '../services/database/model_metadata.dart';
-import '../providers/telencephalon_provider.dart';
-import '../router/app_router.dart';
+import '../providers/neuron_pull_provider.dart';
 import '../services/encephalon/encephalon_mobile_provider.dart';
-import '../services/telencephalon/telencephalon_client.dart'
-    show RegisteredModel, RegisteredProvider;
+import '../services/telencephalon/telencephalon_client.dart';
 import '../theme/app_colors.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/brain/model_benchmark_sheet.dart';
 import '../widgets/models/capability_labels.dart';
+import '../widgets/models/neuron_delete_confirm.dart';
 import '../widgets/models/neuron_download_sheet.dart';
+import '../widgets/models/neuron_inference_test.dart';
 
-/// 模型管理页。
+/// **本地模型页**（2026-12-04 重做；用户逐字：「重构本地模型页面作为
+/// 卡片列表只展示本地已经成功下载的模型和下载中的模型 支持的模型通过
+/// 下载按钮展开卡片列表抽屉用户点击下载按钮下载」）。
 ///
-/// ## 这一页现在是什么（v2.10「新增流重做」刀）
+/// ## 这一页现在是什么
 ///
-/// **列表 = 大脑供应商目录**（`GET /models/providers`，云端＋自持同源）
-/// —— 大脑是唯一数据源；本页只是它的读视图 ＋ 元数据徽章。
+/// **卡片列表 ＝ 盘上真有的本地模型 ＋ 正在下载的任务**，两面都从
+/// [neuronPullProvider]（neuron 目录 `/v1/models` ＋ 任务面
+/// `/v1/models/pull`）来 —— 那是**盘上事实**的那张脸（`isOnDisk` 连
+/// 「零字节＋零文件」的空目录都不认）。
 ///
-/// ## 旧病根（为什么那套「添加云端模型」没了）
+/// **支持的模型（含还没下载的）不在这页** —— 它们住在右下角**下载
+/// 按钮**展开的抽屉（[NeuronDownloadSheet]）里：挑一个 → 下载 → 完成后
+/// 回到这页（盘上真有了，卡片自然出现）。
 ///
-/// 以前这里的 FAB 开一个 4 字段的「添加云端模型」对话框，写进本地
-/// sqflite `models` 表 —— 而运行时链路（大脑路由）**根本不读那张表**
-/// ⇒ 用户加的「云端模型」在对话里永远用不上 ⇒ **失败长得像成功**。
-/// 现在的分工：
-///   · **云端模型** → 供应商页（`/manage/providers`）加供应商，模型
-///     **自动获取**（preview ＋ fetch-models，两端同源）；
-///   · **自持模型** → FAB 开 [NeuronDownloadSheet]：在 neuron 支持的
-///     模型目录里**挑一个下载**（2026-11-12 刀）—— 参数不需要用户
-///     配置：注册表命中 ⇒ 出厂默认全套；未命中 ⇒ 目录自带的能力词
-///     兜底，下载成功自动落 `model_metadata`（原手填参数表单退场）。
+/// ## 摘掉了什么
+///
+/// · **云端引导卡**（「云端模型在供应商页」那一张跳转卡）—— 用户逐字
+///   要它退场；云模型是**供应商页**那一格的事，本地模型页不再指路。
+/// · **全供应商目录卡**（`_ProvidersCatalogCard`）—— 它把云端供应商的
+///   模型也列在这页 ⇒ 与「本地」两个口径混在一张卡里 ⇒ 摘；云端模型
+///   的读面在供应商页。
 class ModelManagementScreen extends ConsumerStatefulWidget {
   const ModelManagementScreen({super.key});
 
@@ -44,41 +44,97 @@ class ModelManagementScreen extends ConsumerStatefulWidget {
 }
 
 class _ModelManagementScreenState extends ConsumerState<ModelManagementScreen> {
-  /// 目录卡的自刷新信号（表单成功关闭后 +1，卡片据此重读大脑目录）。
-  int _catalogVersion = 0;
+  /// 正在推理测试的那几枚（`engine/model`）—— 按钮转圈用。
+  final Set<String> _testing = {};
 
   @override
   void initState() {
     super.initState();
     // ⚠️ 不许在 initState 的同步栈里碰 provider/网络 —— 排微任务
-    // （与 _ProvidersCatalogCard 同一条规矩）。
+    // （下载抽屉同一条规矩）。
     Future.microtask(() {
       if (!mounted) return;
-      ref.read(modelMetadataProvider.notifier).load();
+      ref.read(neuronPullProvider.notifier).load();
     });
   }
 
-  /// 「添加自持模型」＝ **neuron 目录下载**：挑一个 → 下载 → 默认参数
-  /// 自动落（弹窗里做）—— 没有手填参数这一步。关掉弹窗就刷新
-  /// （下载完成的条目这时已出现在大脑目录里，元数据也落了）。
-  Future<void> _addSelfHosted() async {
+  /// 下载按钮 ＝ **支持的模型抽屉**：挑一个 → 下载 → 参数不需要用户配
+  /// （notifier 自动落默认值）。关掉抽屉再对一遍账（刚跑完的任务这时
+  /// 已翻绿，卡片自然出现）。
+  Future<void> _openDownloadSheet() async {
     await NeuronDownloadSheet.show(context);
     if (mounted) {
-      setState(() => _catalogVersion += 1);
-      await ref.read(modelMetadataProvider.notifier).load();
+      await ref.read(neuronPullProvider.notifier).load();
+    }
+  }
+
+  /// 删除一枚已下载模型：确认 → DELETE（真删盘上目录）→ 刷目录。
+  /// 失败 SnackBar 说真话（不许画成「删掉了」）。
+  Future<void> _delete(NeuronCatalogEntry entry) async {
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await confirmNeuronModelDelete(
+      context,
+      l10n,
+      entry.modelId,
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref.read(neuronPullProvider.notifier).delete(entry);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${l10n.providersDeleteFailed}：$e')),
+      );
+    }
+  }
+
+  /// 取消一个下载任务。失败 SnackBar 说真话。
+  Future<void> _cancel(String jobId) async {
+    try {
+      await ref.read(neuronPullProvider.notifier).cancel(jobId);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  /// **推理测试**一枚已下载模型（2026-12-04 用户逐字：「增加一个推理测试
+  /// 的功能」）—— 四态照实在 [runNeuronInferenceTest] 里；这里只管转圈
+  /// 标记（同一枚不许连点）。
+  Future<void> _testInference(NeuronCatalogEntry entry) async {
+    if (_testing.contains(entry.id)) return;
+    setState(() => _testing.add(entry.id));
+    try {
+      await runNeuronInferenceTest(context, ref, entry);
+    } finally {
+      if (mounted) setState(() => _testing.remove(entry.id));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final pull = ref.watch(neuronPullProvider);
+
+    // notifier 没有 context ⇒ 它攒的话（ASR 注册失败等）由界面弹。
+    ref.listen<NeuronPullState>(neuronPullProvider, (prev, next) {
+      final notice = next.notice;
+      if (notice != null && prev?.notice != notice) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(notice)));
+        ref.read(neuronPullProvider.notifier).clearNotice();
+      }
+    });
 
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Text(l10n.models),
+        title: Text(l10n.modelsLocal),
         actions: <Widget>[
           // On-device model benchmark: measures the models this device already
           // has, per backend, and writes the profile the recommender consumes.
@@ -101,24 +157,20 @@ class _ModelManagementScreenState extends ConsumerState<ModelManagementScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: _addSelfHosted,
-        tooltip: l10n.selfHostedAdd,
-        child: const Icon(Icons.add),
+        onPressed: _openDownloadSheet,
+        tooltip: l10n.providersDownloadModels,
+        child: const Icon(Icons.download),
       ),
       body: Column(
         children: [
           const _BrainStatusBar(),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                // 云端路径的引导卡 —— 「云端模型在添加云供应商的时候
-                // 自动获取」这句话就是这张卡（用户在模型管理页里再也
-                // 不该看到一个手填 endpoint 的云端表单）。
-                const _CloudGuideCard(),
-                const SizedBox(height: 12),
-                _ProvidersCatalogCard(version: _catalogVersion),
-              ],
+            child: _LocalModelsList(
+              pull: pull,
+              onDelete: _delete,
+              onCancel: _cancel,
+              onTestInference: _testInference,
+              testing: _testing,
             ),
           ),
         ],
@@ -127,43 +179,211 @@ class _ModelManagementScreenState extends ConsumerState<ModelManagementScreen> {
   }
 }
 
-/// 云端引导卡 —— 跳供应商页（模型在那里自动获取）。
-class _CloudGuideCard extends StatelessWidget {
-  const _CloudGuideCard();
+/// 本地模型的卡片列表 —— **只**两段：下载中的任务 ＋ 盘上真有的模型。
+class _LocalModelsList extends ConsumerWidget {
+  final NeuronPullState pull;
+
+  /// 删除（确认框 ＋ 失败 SnackBar 在页面那份实现里 —— 与抽屉共用
+  /// 确认框，但 SnackBar 的 context 是各自的）。
+  final void Function(NeuronCatalogEntry entry) onDelete;
+
+  /// 取消一个下载任务（失败 SnackBar 在页面那份实现里）。
+  final void Function(String jobId) onCancel;
+
+  /// **推理测试**（2026-12-04「增加一个推理测试的功能」）＋ 正在测的那批
+  /// （按钮转圈用）。
+  final void Function(NeuronCatalogEntry entry) onTestInference;
+  final Set<String> testing;
+
+  const _LocalModelsList({
+    required this.pull,
+    required this.onDelete,
+    required this.onCancel,
+    required this.onTestInference,
+    required this.testing,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final catalog = pull.catalog;
+
+    // ⚠️ **读不到 ≠ 没有** —— 目录取不到（大脑没起来／钥匙不对）必须
+    // 说真话 ＋ 给重试，不许画成「没有本地模型」。
+    if (pull.error != null) {
+      return _ErrorView(error: pull.error!);
+    }
+    if (catalog == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final downloading = pull.activeJobs;
+    // 已下载 ＝ 盘上真有，且**没有**在重新下载（重下中的那条归「下载中」，
+    // 不许两段同时出现同一枚模型）。
+    final downloaded = catalog
+        .where((e) => e.isOnDisk && pull.jobFor(e) == null)
+        .toList(growable: false);
+
+    if (downloading.isEmpty && downloaded.isEmpty) {
+      // 空态要说**真话** ＋ 指路（下载按钮里有支持的模型目录）。
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.inventory_2_outlined,
+                size: 48,
+                color: AppColors.darkTextSecondary.withValues(alpha: 0.6),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                l10n.providersDownloadNoLocal,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                l10n.modelsLocalEmptyHint,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (downloading.isNotEmpty) ...[
+          _SectionHeader(l10n.modelsDownloading),
+          for (final job in downloading)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _DownloadingCard(
+                job: job,
+                entry: pull.entryForJob(job),
+                onCancel: () => onCancel(job.jobId),
+              ),
+            ),
+        ],
+        if (downloaded.isNotEmpty) ...[
+          _SectionHeader(l10n.modelsDownloaded),
+          for (final e in downloaded)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _DownloadedCard(
+                entry: e,
+                deleting: pull.deleting.contains(e.id),
+                onDelete: () => onDelete(e),
+                testing: testing.contains(e.id),
+                onTestInference: () => onTestInference(e),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+/// 分区标题（下载中／已下载）。
+class _SectionHeader extends StatelessWidget {
+  final String text;
+
+  const _SectionHeader(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: AppColors.darkTextSecondary,
+            ),
+      ),
+    );
+  }
+}
+
+/// 下载中的一枚任务卡 —— 进度 ＋ 已收字节 ＋ 取消。
+class _DownloadingCard extends StatelessWidget {
+  final NeuronPullJob job;
+  final NeuronCatalogEntry? entry;
+  final VoidCallback onCancel;
+
+  const _DownloadingCard({
+    required this.job,
+    required this.entry,
+    required this.onCancel,
+  });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final total = job.totalBytes;
+    double? progress;
+    if (total != null && total > 0) {
+      progress = (job.bytesDownloaded / total).clamp(0.0, 1.0).toDouble();
+    }
     return GlassCard(
-      child: InkWell(
-        onTap: () => context.push(AppRoutes.providers),
-        child: Row(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            CircleAvatar(
-              backgroundColor: AppColors.primary.withValues(alpha: 0.2),
-              child: Icon(Icons.cloud_outlined, color: AppColors.primary),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.cloudGuideTitle,
+            Row(
+              children: [
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    // 条目对不上（目录里还没有它）⇒ 用任务的 reference，
+                    // 不许画成空行。
+                    entry?.modelId ?? job.reference,
                     style: const TextStyle(
-                      fontSize: 14,
+                      fontFamily: 'monospace',
+                      fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    l10n.cloudGuideDesc,
-                    style: Theme.of(context).textTheme.bodySmall,
+                ),
+                InkWell(
+                  onTap: onCancel,
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Text(
+                      l10n.commonCancel,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: theme.colorScheme.error,
+                      ),
+                    ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const Icon(Icons.chevron_right),
+            const SizedBox(height: 8),
+            LinearProgressIndicator(value: progress),
+            const SizedBox(height: 6),
+            Text(
+              total == null
+                  ? l10n.providersDownloadReceived(job.bytesDownloaded)
+                  : l10n.providersDownloadProgress(
+                      job.bytesDownloaded,
+                      total,
+                    ),
+              style: theme.textTheme.labelSmall,
+            ),
           ],
         ),
       ),
@@ -171,242 +391,154 @@ class _CloudGuideCard extends StatelessWidget {
   }
 }
 
-/// 大脑供应商目录卡 —— **全部**供应商（内置 neuron ＋ 云端 ＋ 自持）
-/// 的模型列表，一页看完。
-///
-/// ⚠️ **不 watch providersNotifierProvider** —— 那份 provider 构造即
-/// 自动联网加载，而它的加载链会动 encephalonMobileProvider 的状态 ⇒
-/// 在一个没先挂起大脑面的全新 ProviderScope 里首次进本页，就是
-/// 「provider 初始化期间修改了别的 provider」的 Riverpod 违规
-/// （models_screen_test 四连红就是这么来的）。这张卡**自己读、自己
-/// 刷新、失败自己说原因**，不把供应商管理页的初始化时序带进这一页。
-///
-/// ⚠️ **不在这里逐供应商 fetch-models** —— 刷新按钮只重读目录；「拉取
-/// 模型列表并落盘」是供应商页的职责（那里有 key 的语境）。两页一个
-/// 端点（fetch-models），不重复造轮子。
-class _ProvidersCatalogCard extends ConsumerStatefulWidget {
-  /// 外部刷新信号：值变化 ⇒ 重读大脑目录。
-  final int version;
+/// 一枚已下载模型卡 —— 绿勾 ＋ 模型名 ＋ 引擎/主源/大小/吃什么 ＋ 删除。
+class _DownloadedCard extends StatelessWidget {
+  final NeuronCatalogEntry entry;
+  final bool deleting;
+  final VoidCallback onDelete;
 
-  const _ProvidersCatalogCard({required this.version});
+  /// **推理测试**（2026-12-04「增加一个推理测试的功能」）—— 正在测的
+  /// 这一枚转圈；结果四态照实（弹窗在 [runNeuronInferenceTest]）。
+  final bool testing;
+  final VoidCallback onTestInference;
 
-  @override
-  ConsumerState<_ProvidersCatalogCard> createState() =>
-      _ProvidersCatalogCardState();
-}
-
-class _ProvidersCatalogCardState extends ConsumerState<_ProvidersCatalogCard> {
-  List<RegisteredProvider>? _providers;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    // ⚠️ 不许在 initState 的**同步栈**里碰 client —— 就绪门的第一跳是
-    // 同步链：waitUntilReady → ensureStarted → _startWithRetry 的
-    // 「state = starting」在任何 await 之前就执行 ⇒ 在 widget 树构建中
-    // 改 provider 的 Riverpod 违规。排进微任务，构建完成后这条链才走。
-    Future.microtask(_reload);
-  }
-
-  @override
-  void didUpdateWidget(covariant _ProvidersCatalogCard oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.version != widget.version) {
-      Future.microtask(_reload);
-    }
-  }
-
-  Future<void> _reload() async {
-    try {
-      final providers =
-          await ref.read(telencephalonClientProvider).listProviders();
-      if (!mounted) return;
-      setState(() {
-        _error = null;
-        _providers = providers;
-      });
-    } catch (e) {
-      // ⚠️ **读不到 ≠ 没有** —— 原因必须留给界面说真话。
-      if (!mounted) return;
-      setState(() => _error = e.toString());
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final metadata = ref.watch(modelMetadataProvider).byModelId;
-    final providers = _providers ?? const <RegisteredProvider>[];
-
-    return GlassCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.inventory_2_outlined,
-                  size: 20, color: AppColors.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  l10n.modelCatalogTitle,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.refresh, size: 20),
-                tooltip: l10n.providersRefreshModels,
-                onPressed: _reload,
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            l10n.modelCatalogHint,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 8),
-          if (_error != null)
-            Text(
-              _error!,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: Theme.of(context).colorScheme.error),
-            )
-          else if (providers.isEmpty)
-            Text(
-              l10n.modelCatalogEmpty,
-              style: Theme.of(context).textTheme.bodySmall,
-            )
-          else
-            ...[
-              for (final p in providers) ...[
-                Padding(
-                  padding: const EdgeInsets.only(top: 6, bottom: 2),
-                  child: Row(
-                    children: [
-                      Icon(
-                        p.builtin
-                            ? Icons.memory
-                            : p.presetId == null
-                            ? Icons.dns
-                            : Icons.cloud,
-                        size: 14,
-                        color: AppColors.darkTextSecondary,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          p.name,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      if (p.selectedModel != null)
-                        Text(
-                          p.selectedModel!,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                fontFamily: 'monospace',
-                                color: AppColors.primary,
-                              ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                    ],
-                  ),
-                ),
-                for (final m in p.models)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 3),
-                    child: _ModelRow(model: m, metadata: metadata[m.id]),
-                  ),
-                if (p.models.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 3),
-                    child: Text(
-                      l10n.modelCatalogEmpty,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-              ],
-            ],
-        ],
-      ),
-    );
-  }
-}
-
-/// 目录里的一条模型 ＋ 元数据徽章（上下文窗口 / 输入类型）。
-///
-/// ⚠️ 元数据**查不到就什么都不加** —— 它是「智能配置」落在本地的补充
-/// 信息，不是目录的必需字段；缺了不渲染假值。
-class _ModelRow extends StatelessWidget {
-  final RegisteredModel model;
-  final ModelMetadata? metadata;
-
-  const _ModelRow({required this.model, this.metadata});
+  const _DownloadedCard({
+    required this.entry,
+    required this.deleting,
+    required this.onDelete,
+    required this.testing,
+    required this.onTestInference,
+  });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            [
-              model.name,
-              if (model.capability != null)
-                catalogCapabilityLabel(l10n, model.capability),
-            ].join(' · '),
-            overflow: TextOverflow.ellipsis,
-          ),
+    final meta = <String>[
+      // ⚠️ **引擎档亮出来**（同一个模型不同引擎要下载的文件不一样）；
+      // 空 ＝ 目录没说 ⇒ 不画。
+      if (entry.engineImpl.isNotEmpty) entry.engineImpl,
+      // 主源（modelscope / hf-mirror / huggingface）——「国内模型从魔搭
+      // 社区下载」在 UI 上要看得见。
+      if (entry.source.isNotEmpty) entry.source,
+      if (entry.sizeBytes != null) neuronFmtBytes(entry.sizeBytes),
+      // 能力档（llm / asr / …）—— 用户语言；认不出的原样显示。
+      for (final c in entry.capabilities) catalogCapabilityLabel(l10n, c),
+    ];
+    return GlassCard(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            const Icon(Icons.check_circle, size: 20, color: AppColors.success),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    entry.modelId,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (meta.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        meta.join(' · '),
+                        style: theme.textTheme.bodySmall,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            // **推理测试**（2026-12-04 用户逐字：「增加一个推理测试的功能」）
+            // —— 下载完成 ≠ 模型能用 ⇒ 「选中之前先验一把」。结果四态
+            // 照实（弹窗在 [runNeuronInferenceTest]：✅ 耗时＋细节／❌
+            // neuron 原话／已顺带注册）。
+            InkWell(
+              onTap: testing ? null : onTestInference,
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: testing
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(
+                        l10n.providersTestInference,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            // 删除（真删盘上目录 ⇒ 不可逆一格必须问一次 —— 确认框在
+            // 页面的 `_delete` 里）。
+            deleting
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : InkWell(
+                    onTap: onDelete,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Text(
+                        l10n.providersDeleteAction,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  ),
+          ],
         ),
-        if (metadata?.contextWindow != null)
-          _badge(
-            context,
-            '${(metadata!.contextWindow! / 1000).toStringAsFixed(0)}K',
-          ),
-        if (metadata != null && metadata!.inputTypes.length > 1)
-          _badge(context, metadata!.inputTypes.join('/')),
-        if (model.available == false)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: Colors.orange.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              l10n.providerModelNotDownloaded,
-              style: theme.textTheme.labelSmall?.copyWith(color: Colors.orange),
-            ),
-          ),
-      ],
+      ),
     );
   }
+}
 
-  Widget _badge(BuildContext context, String text) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 6),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest
-              .withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(
-          text,
-          style: Theme.of(
-            context,
-          ).textTheme.labelSmall?.copyWith(fontFamily: 'monospace'),
+/// 目录读不到的那一格 —— 原因 ＋ 重试（说真话，不画成「没有模型」）。
+class _ErrorView extends ConsumerWidget {
+  final String error;
+
+  const _ErrorView({required this.error});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off, size: 40, color: AppColors.error),
+            const SizedBox(height: 12),
+            Text(
+              l10n.commonErrorDetail(error),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => ref.read(neuronPullProvider.notifier).load(),
+              icon: const Icon(Icons.refresh, size: 18),
+              label: Text(l10n.commonRefresh),
+            ),
+          ],
         ),
       ),
     );

@@ -511,6 +511,7 @@ WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这�
 | `/api/telencephalon/thalamus/push` | POST | thalamus | — | 往大脑灌数据 |
 | `/api/telencephalon/thalamus/video/push` | POST | thalamus_video | — | 往大脑灌视频帧 |
 | `/api/telencephalon/neuron/admin/model` | POST | neuron_public | — | 换模型 |
+| `/api/telencephalon/neuron/preview/test` | POST | neuron_public | — | **推理测试**（对一枚已下载的本地模型发一次最小真推理：权重加载＋一次前向）⇒ ⇒ 门型 admin（`door_policy.txt` 那条**字面段**比 `preview/*` 通配更具体）⇒ ⇒ 2026-12-04 补录：`src/api/neuron_public.rs` |
 | `/api/telencephalon/hippocampus/admin/memory/reset` | POST | hippocampus_public | ✅ | **完全重置所有记忆**（核按钮：用户**打字**「完全重置」才触发 ⇒ ⇒ 删的是这台大脑**当前身份（租户）**里的全部记忆行 ＋ 本体事实）⇒ ⇒ 门型 admin（`door_policy.txt` 的 `/api/telencephalon/hippocampus/admin/*`）⇒ ⇒ 2026-12-03 补录：`src/api/hippocampus_public.rs` |
 | `/api/telencephalon/soul/{agentId}` | PUT | soul | ✅ | **改这台大脑的人格面**（这个助理是谁、怎么说话）⇒ ⇒ 2026-12-03 补录（上一刀那条路由漏了登记）：`src/api/soul.rs` |
 | `/api/telencephalon/neuron/admin/model/{capability}/{name}` | DELETE | neuron_public | — | 删模型 |

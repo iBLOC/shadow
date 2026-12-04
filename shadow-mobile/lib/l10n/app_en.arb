@@ -1541,6 +1541,17 @@
   },
   "providersDeleteConfirm": "Delete",
   "providersDeleteFailed": "Delete failed",
+  "providersTestInference": "Test inference",
+  "providersTestingInference": "Running inference test…",
+  "providersTestOk": "Test passed",
+  "providersTestFailed": "Test failed",
+  "providersTestRegistered": "Registered automatically",
+  "providersTestLatency": "Took {ms}",
+  "@providersTestLatency": {
+    "placeholders": {
+      "ms": {}
+    }
+  },
   "providersDownloadFailed": "Download failed",
   "providersDownloadNoLocal": "No downloaded local models yet",
   "providersDownloadRetry": "Retry",

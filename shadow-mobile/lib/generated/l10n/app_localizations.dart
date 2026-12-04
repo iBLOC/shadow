@@ -5161,6 +5161,42 @@ abstract class AppLocalizations {
   /// **'Delete failed'**
   String get providersDeleteFailed;
 
+  /// No description provided for @providersTestInference.
+  ///
+  /// In en, this message translates to:
+  /// **'Test inference'**
+  String get providersTestInference;
+
+  /// No description provided for @providersTestingInference.
+  ///
+  /// In en, this message translates to:
+  /// **'Running inference test…'**
+  String get providersTestingInference;
+
+  /// No description provided for @providersTestOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Test passed'**
+  String get providersTestOk;
+
+  /// No description provided for @providersTestFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Test failed'**
+  String get providersTestFailed;
+
+  /// No description provided for @providersTestRegistered.
+  ///
+  /// In en, this message translates to:
+  /// **'Registered automatically'**
+  String get providersTestRegistered;
+
+  /// No description provided for @providersTestLatency.
+  ///
+  /// In en, this message translates to:
+  /// **'Took {ms}'**
+  String providersTestLatency(Object ms);
+
   /// No description provided for @providersDownloadFailed.
   ///
   /// In en, this message translates to:

@@ -2737,6 +2737,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providersDeleteFailed => '删除失败';
 
   @override
+  String get providersTestInference => '推理测试';
+
+  @override
+  String get providersTestingInference => '推理测试中…';
+
+  @override
+  String get providersTestOk => '测试通过';
+
+  @override
+  String get providersTestFailed => '测试未通过';
+
+  @override
+  String get providersTestRegistered => '已顺带注册这个模型';
+
+  @override
+  String providersTestLatency(Object ms) {
+    return '耗时 $ms';
+  }
+
+  @override
   String get providersDownloadFailed => '下载失败';
 
   @override

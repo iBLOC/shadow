@@ -322,6 +322,7 @@ shadow-mobile/lib/services/telencephalon/telencephalon_client.dart GET /api/flow
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart GET /api/telencephalon/agents/search aligned telencephalon GET /api/telencephalon/agents/search
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /v1/models/pull outer neuron POST /v1/models/pull
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /api/telencephalon/neuron/admin/model aligned telencephalon POST /api/telencephalon/neuron/admin/model
+shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /api/telencephalon/neuron/preview/test aligned telencephalon POST /api/telencephalon/neuron/preview/test
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart DELETE /models/providers/{param} aligned telencephalon DELETE /models/providers/{id}
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart DELETE /v1/models/pull/{param} outer neuron DELETE /v1/models/pull/{job_id}
 shadow-mobile/lib/services/telencephalon/telencephalon_client.dart DELETE /api/telencephalon/config/{param}/{param} aligned telencephalon DELETE /api/telencephalon/config/{section}/{key}
