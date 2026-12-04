@@ -545,6 +545,8 @@ WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这�
 | `/api/telencephalon/config/{section}/{key}` | PUT,DELETE | config_api | — | **改/删这台大脑的配置**（端脑 / 丘脑 / neuron / 云端供应商 / MCP 的运行数据与配置都在 Turso 里 ⇒ 不在海马体里）⇒ ⚠️ 回包里的秘密项是**掩码**；⚠️ 仅带 Turso 的构建有这张面 |
 | `/api/telencephalon/voice/synthesize` | POST | voice | — | 烧 TTS |
 | `/api/telencephalon/voice/transcribe` | POST | voice | — | 烧 STT |
+| `/api/telencephalon/voice/speaker/enroll` | POST | voice | — | **登记一条声纹**（字节→内嵌 neuron 出向量→内嵌海马体登记在 `personId`＝principal 名下；租户由身份派生）⇒ 门型 admin（`door_policy.txt`）⇒ 向量**不回客户端**（生物特征不外传） |
+| `/api/telencephalon/voice/speaker/identify` | POST | voice | — | **识别一段声音**（同一腿；0.82 确认／0.70–0.82 灰区候选，灰区不猜）⇒ 门型 admin ⇒ 「没接仓储」走错误码，**不装**没匹配 |
 | `/api/telencephalon/videos/generations` | POST | videos | — | **创建**一个视频生成任务（官方那套是**两步**：创建 ⇒ 查询 ⇒ ⇒ 烧云额度）⇒ ⇒ 门型 admin（`door_policy.txt`）⇒ ⇒ 端脑**只有云腿**（neuron 整条链没有视频端点 ⇒ ⇒ 没有供应商拥有这个模型 ⇒ ⇒ 响亮报错） |
 | `/api/telencephalon/videos/generations/{task_id}` | GET | videos | — | **查回**一个视频生成任务（产物链接在 `content.url` ⇒ ⇒ **有时效** ⇒ ⇒ 要及时下载或转存）⇒ ⇒ 门型 admin |
 | `/api/telencephalon/lobes/capability-defaults` | PUT | lobe_manifest | ✅ | **改这台大脑「哪一类能力用哪个模型」**（写门：admin token）⇒ ⇒ 没有钥匙的人改不了你的模型选择 |
