@@ -1,3 +1,17 @@
+**Updated**: 2026-12-04 (㦗 **「声纹闭环上手机 ＋ 人脸关联修真」—— 而这一刀真正的收获:** 「与人关联」不是存储里有一个 id 字段，是**那个 id 能跟凭据对上** —— 声纹那格早就对了（person_id＝principal，字符串比较即「同人」），缺的只是**入口**；人脸那格 id 一直是**假的**（uri 第三段＝抓拍时间戳被当成 person_id）⇒ 修真是把「判定」收回海马体、把「关联」交给真字段，而不是给假 id 换个写法** —— 用户逐字（「继续未完成的开发工作 完成后我们直接打包apk我来测试」）＋ 承 本仓声纹/人脸审查条（⟪VoiceprintLeg::enroll⟫ 零调用方／occipital 两处假身份），本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-04 | authority=measured | scope=project | source=用户逐字 ＋ 承声纹/人脸审查 | 改动=**端脑**（声纹腿两条路由＋⟪SpeakerVoiceLeg⟫＋判据 6 条＋门型 4 行——见端脑仓 AGENTS.md 顶条）｜**移动端**（声纹卡＋客户端＋判据 4 条——见移动端 AGENTS.md 顶条）｜**occipital**（src/hippocampus_client.rs〔⟪store_face_embedding⟫ **换视觉图那张面**（⟪POST /api/graph/visual/faces⟫，bbox u32→f32 width/height 映射、⟪imageBlobKey⟫ 真链接到同帧 blob）；⟪search_face_match⟫ **判定收回海马体**（⟪POST /api/graph/visual/faces/search⟫，只认 person 关联在场的候选，本地按相似度再排）；**摘掉**「uri ⟪split(':').nth(2)⟫＝时间戳当 person_id」那格假身份；**新** ⟪tenant_id()⟫（env ⟪HIPPOCAMPUS_TENANT_ID⟫ → default——存与查同一份口径，读侧写死 default 那格收掉）；**摘掉** ⟪recent_face_embeddings_global⟫（其唯一消费方就是本地余弦那条假腿）〕｜src/main.rs〔detect()：blob key 捕获→脸行指向它；落库改传显式占位 confidence（**检测分数没过 wire**——1.0 是「未知」不是量出来的数，wire 带分另刀）；persons 只从海马体 person 关联来；**判据翻锚**（⟪detector_populates⟫ 改视觉图 mock＋钉「person id 来自海马体」）＋**新负控** ⟪an_unlinked_face_never_becomes_a_person⟫（person 缺席 ⇒ persons 照空，不许编身份）〕） | 读数=**端脑✔**（leg 判据 6/6＋变异恰好红 1＋全量 lib 1396/0＋门型/tenant-source/speaker-facts 三闸 EXIT=0）｜**移动端✔**（声纹判据 4/4＋analyze 0 issue）｜**occipital✔**（全量 **50 过/0 红**；反向验证：变异「person 缺席也硬给 id」⇒ **恰好红负控**〔第一版变异 ⟪.map⟫ 在 None 上仍是 None **没红** ⇒ 变异本身也要对准病根的形状——⟪unwrap_or_else⟫ 硬造才真红〕；复原全绿）｜**闸级✔**（client-endpoint-map ＋2 行 EXIT=0；door-policy ＋4 行 EXIT=0；l10n-generated-sync EXIT=0） | status=active | supersedes=none
+
+① **✅ 这一刀落了什么（三仓一格链）** —— ❶ **声纹**：登记/识别从「链路通但空转」变成**手机上有入口**（设置→语音→声纹识别卡）；端脑 voice 门面是挂点（手机语音输入本来就走它转写）。❷ **人脸**：活的那条链从「匿名嵌入＋时间戳当人」变成**存进视觉图、判定在海马体、person 关联缺席就照实空着**——「认出无名者」从此不是一个可表达的状态。❸ **置信度的债**：occipital 落库的 confidence 是显式占位 1.0（检测分数留在 neuron 那边没过 wire）——**台账在案**，wire 带分另刀。
+
+② **⚠️ 真撞** —— ❶ **变异自己也要对准病根形状**：第一版变异（⟪person.map(|_| fake)⟫）在 None 上仍是 None ⇒ 负控照绿 ⇒ **恒绿的变异是废变异**；改 ⟪unwrap_or_else⟫ 硬造才恰好红。❷ **端脑门型闸的假阳性按惯例销**（测试 router 路径显式登记＋写明真挂载者），不骗闸不改闸。❸ **共享文件三格**：⟪api/mod.rs⟫（兄弟在飞 ⟪build_full_app_pair⟫）零碰——路由全在 voice.rs 自己的 router 合并；l10n arbs／⟪shadow-mobile/AGENTS.md⟫ 带兄弟在飞段 ⇒ 尾部纯追加＋提交按路径＋携带如实记。❹ 闸红要先读它的扫描器再选修法（「没有进门型表」的红点其实是**测试 mock 路由被计入面**——先例在 voice.rs 的 MiniMax 块）。
+
+③ **⚠️ 读数与权威等级** —— 见信封 ⇒ 三仓各自证到「判据级＋反向验证级＋闸级」⇒「**真机**」（装到手机：录一段、认一次；MIX4 上线即装）与「**流水线**」（未推远端）两格没跑过。
+
+④ **⚠️ 仍然欠着的** —— ❶ **P0 真机级**：APK 重打后装机验声纹卡（登记→识别→灰区文案）；MIX4 三身份歧义仍待用户点定。❷ **P1 对话轮声纹落桶**（每轮「谁在说话」→ ⟪resolve_turn_identity⟫）未接——现仍是颞叶一条路（手机形态不跑），见端脑仓 AGENTS.md 顶条 ④❶。❸ **P1 人脸登记入口**：⟪register_person⟫/⟪link_face_to_person⟫ 仍零调用方 ⇒ 人脸侧 person 关联**永远缺席** ⇒ 负控那条「照空」是当前**诚实的常态**；登记 UX 另刀。❹ **P1 confidence 占位**（1.0＝未知）＋ neuron 脸端点 wire 带分另刀。❺ **P2 设备指纹**：功能仍不存在（只有证书/机器指纹近亲）——需求待拍板。❻ **P2 流水线级**：全笔未推远端。❼ **P2 occipital 无自己的台账**（本刀读数记在本条＋提交信息；若日后建账再归档）。
+
+⑤ **⚠️ 圈码：本条占 㦗（U+3997）** —— 官方口径（父仓 ⟪scripts/check-ledger-codepoint-take.mjs --verify⟫，**落笔前**那一遍才作数，2026-12-04 @ HEAD ⟪b884b55d⟫）⇒ 父仓水位 U+3996 ⇒ **U+3997：字形 0／码位串 0 ⇒ CLEAN**；负控 U+3996（㦖）字形 24／串 12 ⇒ 扫描器不是恒零的假读数 ✔｜ ⚠️ 本条刻意不写其它裸号（写出来＝占号）；端脑仓台账顶条、移动端台账顶条各自 --verify 双零在案（其圈码写在他们自己的账本里——三账本闸的扫面只含父/移/桌 ⇒ 端脑那枚不在这份文件里点名）。
+
 **Updated**: 2026-12-04 (㦖 **「尺子的字面条款」—— 而这一刀真正的收获:** 「R5 命中」**不等于**「那条用例恒绿」—— R5 判的是**字面**（拿得到那个 mock ＋ 有没有被调用断言），而「恒绿」是**实质**结论 ⇒ ⇒ 中间隔着一道**注入式反向验证**：改掉 mock 的结果 ⇒ 用例必须红 ⇒ ⇒ 红 ⇒ 不是恒绿（真实缺口＝没人证明替身走过这条路）⇒ ⇒ 治法＝**补断言**而不是**改尺子** —— 本条记**落了什么**、**三处真撞**、**读数**，以及**仍然欠着的**.)
 
 
