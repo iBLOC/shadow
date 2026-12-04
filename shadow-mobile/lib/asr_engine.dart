@@ -192,7 +192,10 @@ class AsrEngine {
   /// ⚠️ **优先用嵌入式大脑自己那把 admin token**（钩子现读）⇒ ⇒ 没挂钩子
   /// 才回落配置里那把（外部端脑的）。两把都不是就**不带这个头** —— 绝不塞
   /// 空串（空串会把门骗开）。
-  static Map<String, String> _doorHeaders() {
+  ///
+  /// **公有**（2026-12-04）：声纹卡（`voiceprint_client.dart`）与转写走
+  /// **同一张门、同一把钥匙** —— 「同一规则两份实现」会漂。
+  static Map<String, String> doorHeaders() {
     final cfg = AppConfigService();
     final h = <String, String>{};
     final shadow = cfg.telencephalonShadowKey?.trim();
@@ -320,7 +323,7 @@ class AsrEngine {
       Uri.parse('$_brainBaseUrl$path'),
       headers: {
         'Content-Type': 'application/json',
-        ..._doorHeaders(),
+        ...doorHeaders(),
       },
       body: json.encode(body),
     );

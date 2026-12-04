@@ -21,6 +21,7 @@ import '../widgets/settings/capability_grants_section.dart';
 import '../widgets/settings/memory_storage_section.dart';
 import '../widgets/settings/memory_retention_section.dart';
 import '../widgets/settings/memory_reset_section.dart';
+import '../widgets/settings/voiceprint_section.dart';
 import '../widgets/settings/service_status_block.dart';
 import '../widgets/settings/settings_row.dart';
 import '../widgets/settings/tts_settings_group.dart';
@@ -202,6 +203,7 @@ class SettingsScreen extends ConsumerWidget {
                   icon: Icons.mic_none,
                   children: const [
                     SettingsBlock(children: [TtsSettingsGroup()]),
+                    SettingsBlock(children: [VoiceprintSection()]),
                     AccessibilityRow(),
                   ],
                 ),

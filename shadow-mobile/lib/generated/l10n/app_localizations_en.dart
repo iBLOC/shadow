@@ -164,7 +164,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ontologyTriples => 'triples';
 
   @override
-  String get models => 'Models';
+  String get modelsLocal => 'Local models';
+
+  @override
+  String get modelsDownloading => 'Downloading';
+
+  @override
+  String get modelsDownloaded => 'Downloaded';
+
+  @override
+  String get modelsLocalEmptyHint =>
+      'Use the download button to pick a model from the supported catalog.';
 
   @override
   String get modelBenchmark => 'On-device model benchmark';
@@ -1073,16 +1083,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get modelCategoryVision => 'Vision models';
-
-  @override
-  String get modelCatalogTitle => 'Supported models';
-
-  @override
-  String get modelCatalogHint =>
-      'Models the embedded brain supports; local models marked \"not downloaded\" cannot run yet.';
-
-  @override
-  String get modelCatalogEmpty => 'Catalog not fetched yet';
 
   @override
   String get capLlm => 'Text';
@@ -2718,13 +2718,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inputTypeVideo => 'Video';
 
   @override
-  String get cloudGuideTitle => 'Cloud models live with providers';
-
-  @override
-  String get cloudGuideDesc =>
-      'Add a cloud provider and its supported models are fetched automatically.';
-
-  @override
   String get voiceNoteBrainAsrPending =>
       'Voice transcription is not wired to the brain\'s speech-recognition face yet — type your question, or wait until it is connected.';
 
@@ -3087,10 +3080,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoryGraphNoCenter =>
-      'There is no \"shadow self\" node yet — the hippocampus graph has no node for the shadow itself.';
+      'There is no self node yet — the graph has no node for yourself.';
 
   @override
-  String get memoryGraphBackToSelf => 'Back to shadow self';
+  String get memoryGraphBackToSelf => 'Back to myself';
 
   @override
   String get memoryGraphNodeList => 'Nodes (tap one to make it the center)';
@@ -3112,6 +3105,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoryGraphReload => 'Reload';
+
+  @override
+  String get memoryGraphCopyJson => 'Copy as JSON';
 
   @override
   String get memoryExperienceSuccess => 'Successful workflow experience';
@@ -3315,7 +3311,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get hubModelsLocal => 'Local models';
+  String hubCountModels(int count) {
+    return '$count downloaded';
+  }
 
   @override
   String get surfaceOntologyBrowser => 'Ontology browser';
@@ -3571,4 +3569,62 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get debugLanThisDevice => 'this device\'s IP';
+
+  @override
+  String get voiceprintTitle => 'Voiceprint';
+
+  @override
+  String get voiceprintDesc =>
+      'Enroll your own voice so this brain can tell who is speaking. Voiceprint vectors live only in hippocampus and are matched only on this device.';
+
+  @override
+  String get voiceprintEnroll => 'Enroll voice';
+
+  @override
+  String get voiceprintEnrollStop => 'Stop and enroll';
+
+  @override
+  String get voiceprintIdentify => 'Who is this?';
+
+  @override
+  String get voiceprintIdentifyStop => 'Stop and identify';
+
+  @override
+  String get voiceprintRecording => 'Recording… (tap again to finish)';
+
+  @override
+  String get voiceprintWorking => 'Working…';
+
+  @override
+  String get voiceprintNeedIdentity =>
+      'Create your account identity first, then enroll your voice';
+
+  @override
+  String voiceprintEnrollOk(String count, String dim) {
+    return 'Enrolled · $count samples for this person ($dim dims)';
+  }
+
+  @override
+  String voiceprintIsYou(String sim) {
+    return 'It\'s you (similarity $sim, confirmed)';
+  }
+
+  @override
+  String voiceprintOther(String person, String sim) {
+    return 'Someone else: $person (similarity $sim, confirmed)';
+  }
+
+  @override
+  String voiceprintCandidate(String person, String sim) {
+    return 'Gray-zone candidate: $person (similarity $sim, needs confirmation)';
+  }
+
+  @override
+  String get voiceprintNoMatch =>
+      'No match — this voice may not be enrolled yet';
+
+  @override
+  String voiceprintFailed(String reason) {
+    return 'Failed: $reason';
+  }
 }

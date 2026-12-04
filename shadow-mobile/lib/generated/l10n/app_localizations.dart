@@ -379,11 +379,29 @@ abstract class AppLocalizations {
   /// **'triples'**
   String get ontologyTriples;
 
-  /// No description provided for @models.
+  /// No description provided for @modelsLocal.
   ///
   /// In en, this message translates to:
-  /// **'Models'**
-  String get models;
+  /// **'Local models'**
+  String get modelsLocal;
+
+  /// No description provided for @modelsDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading'**
+  String get modelsDownloading;
+
+  /// No description provided for @modelsDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded'**
+  String get modelsDownloaded;
+
+  /// No description provided for @modelsLocalEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the download button to pick a model from the supported catalog.'**
+  String get modelsLocalEmptyHint;
 
   /// No description provided for @modelBenchmark.
   ///
@@ -2052,24 +2070,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Vision models'**
   String get modelCategoryVision;
-
-  /// No description provided for @modelCatalogTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Supported models'**
-  String get modelCatalogTitle;
-
-  /// No description provided for @modelCatalogHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Models the embedded brain supports; local models marked \"not downloaded\" cannot run yet.'**
-  String get modelCatalogHint;
-
-  /// No description provided for @modelCatalogEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'Catalog not fetched yet'**
-  String get modelCatalogEmpty;
 
   /// No description provided for @capLlm.
   ///
@@ -4939,18 +4939,6 @@ abstract class AppLocalizations {
   /// **'Video'**
   String get inputTypeVideo;
 
-  /// No description provided for @cloudGuideTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Cloud models live with providers'**
-  String get cloudGuideTitle;
-
-  /// No description provided for @cloudGuideDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Add a cloud provider and its supported models are fetched automatically.'**
-  String get cloudGuideDesc;
-
   /// No description provided for @voiceNoteBrainAsrPending.
   ///
   /// In en, this message translates to:
@@ -5584,13 +5572,13 @@ abstract class AppLocalizations {
   /// No description provided for @memoryGraphNoCenter.
   ///
   /// In en, this message translates to:
-  /// **'There is no \"shadow self\" node yet — the hippocampus graph has no node for the shadow itself.'**
+  /// **'There is no self node yet — the graph has no node for yourself.'**
   String get memoryGraphNoCenter;
 
   /// No description provided for @memoryGraphBackToSelf.
   ///
   /// In en, this message translates to:
-  /// **'Back to shadow self'**
+  /// **'Back to myself'**
   String get memoryGraphBackToSelf;
 
   /// No description provided for @memoryGraphNodeList.
@@ -5626,6 +5614,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reload'**
   String get memoryGraphReload;
+
+  /// No description provided for @memoryGraphCopyJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy as JSON'**
+  String get memoryGraphCopyJson;
 
   /// No description provided for @memoryExperienceSuccess.
   ///
@@ -5981,11 +5975,11 @@ abstract class AppLocalizations {
   /// **'{count} online'**
   String hubCountOnline(int count);
 
-  /// No description provided for @hubModelsLocal.
+  /// No description provided for @hubCountModels.
   ///
   /// In en, this message translates to:
-  /// **'Local models'**
-  String get hubModelsLocal;
+  /// **'{count} downloaded'**
+  String hubCountModels(int count);
 
   /// No description provided for @surfaceOntologyBrowser.
   ///
@@ -6448,6 +6442,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'this device\'s IP'**
   String get debugLanThisDevice;
+
+  /// No description provided for @voiceprintTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voiceprint'**
+  String get voiceprintTitle;
+
+  /// No description provided for @voiceprintDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Enroll your own voice so this brain can tell who is speaking. Voiceprint vectors live only in hippocampus and are matched only on this device.'**
+  String get voiceprintDesc;
+
+  /// No description provided for @voiceprintEnroll.
+  ///
+  /// In en, this message translates to:
+  /// **'Enroll voice'**
+  String get voiceprintEnroll;
+
+  /// No description provided for @voiceprintEnrollStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop and enroll'**
+  String get voiceprintEnrollStop;
+
+  /// No description provided for @voiceprintIdentify.
+  ///
+  /// In en, this message translates to:
+  /// **'Who is this?'**
+  String get voiceprintIdentify;
+
+  /// No description provided for @voiceprintIdentifyStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop and identify'**
+  String get voiceprintIdentifyStop;
+
+  /// No description provided for @voiceprintRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording… (tap again to finish)'**
+  String get voiceprintRecording;
+
+  /// No description provided for @voiceprintWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Working…'**
+  String get voiceprintWorking;
+
+  /// No description provided for @voiceprintNeedIdentity.
+  ///
+  /// In en, this message translates to:
+  /// **'Create your account identity first, then enroll your voice'**
+  String get voiceprintNeedIdentity;
+
+  /// No description provided for @voiceprintEnrollOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Enrolled · {count} samples for this person ({dim} dims)'**
+  String voiceprintEnrollOk(String count, String dim);
+
+  /// No description provided for @voiceprintIsYou.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s you (similarity {sim}, confirmed)'**
+  String voiceprintIsYou(String sim);
+
+  /// No description provided for @voiceprintOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone else: {person} (similarity {sim}, confirmed)'**
+  String voiceprintOther(String person, String sim);
+
+  /// No description provided for @voiceprintCandidate.
+  ///
+  /// In en, this message translates to:
+  /// **'Gray-zone candidate: {person} (similarity {sim}, needs confirmation)'**
+  String voiceprintCandidate(String person, String sim);
+
+  /// No description provided for @voiceprintNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No match — this voice may not be enrolled yet'**
+  String get voiceprintNoMatch;
+
+  /// No description provided for @voiceprintFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed: {reason}'**
+  String voiceprintFailed(String reason);
 }
 
 class _AppLocalizationsDelegate

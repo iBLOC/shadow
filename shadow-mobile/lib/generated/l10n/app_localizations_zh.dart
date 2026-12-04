@@ -155,7 +155,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ontologyTriples => '条三元组';
 
   @override
-  String get models => '模型';
+  String get modelsLocal => '本地模型';
+
+  @override
+  String get modelsDownloading => '下载中';
+
+  @override
+  String get modelsDownloaded => '已下载';
+
+  @override
+  String get modelsLocalEmptyHint => '右下角的下载按钮里有支持的模型目录，挑一个开始下载。';
 
   @override
   String get modelBenchmark => '本机模型评估';
@@ -1045,15 +1054,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get modelCategoryVision => '视觉模型';
-
-  @override
-  String get modelCatalogTitle => '支持的模型';
-
-  @override
-  String get modelCatalogHint => '内嵌大脑支持的模型目录；标着「未下载」的本地模型选了也跑不起来。';
-
-  @override
-  String get modelCatalogEmpty => '目录尚未获取';
 
   @override
   String get capLlm => '文本';
@@ -2615,12 +2615,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inputTypeVideo => '视频';
 
   @override
-  String get cloudGuideTitle => '云端模型在供应商页';
-
-  @override
-  String get cloudGuideDesc => '添加云供应商后，其支持的模型自动获取，无需手填。';
-
-  @override
   String get voiceNoteBrainAsrPending => '语音转写还没接上大脑的语音识别面 —— 打字问，或者等大脑那边接通。';
 
   @override
@@ -2973,10 +2967,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get memoryGraphCenterLabel => '中心节点';
 
   @override
-  String get memoryGraphNoCenter => '还没有「影自己」的节点 —— 海马体图谱里一个影自己的节点都还没有。';
+  String get memoryGraphNoCenter => '还没有「我自己」的节点 —— 图谱里一个自我节点都还没有。';
 
   @override
-  String get memoryGraphBackToSelf => '回到影自己';
+  String get memoryGraphBackToSelf => '回到我自己';
 
   @override
   String get memoryGraphNodeList => '节点（点一下可以改中心）';
@@ -2998,6 +2992,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get memoryGraphReload => '重新读取';
+
+  @override
+  String get memoryGraphCopyJson => '复制为 JSON';
 
   @override
   String get memoryExperienceSuccess => '成功工作流经验';
@@ -3191,7 +3188,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get hubModelsLocal => '本地模型';
+  String hubCountModels(int count) {
+    return '已下载 $count 个';
+  }
 
   @override
   String get surfaceOntologyBrowser => '本体浏览器';
@@ -3438,4 +3437,60 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get debugLanThisDevice => '本机 IP';
+
+  @override
+  String get voiceprintTitle => '声纹识别';
+
+  @override
+  String get voiceprintDesc =>
+      '登记你自己的声纹，这一台大脑就能认出「这段声音是谁」。声纹向量只存海马体、只在本机判定，不会回传。';
+
+  @override
+  String get voiceprintEnroll => '登记声纹';
+
+  @override
+  String get voiceprintEnrollStop => '停止并登记';
+
+  @override
+  String get voiceprintIdentify => '识别一下';
+
+  @override
+  String get voiceprintIdentifyStop => '停止并识别';
+
+  @override
+  String get voiceprintRecording => '录音中…（再点一次结束）';
+
+  @override
+  String get voiceprintWorking => '处理中…';
+
+  @override
+  String get voiceprintNeedIdentity => '先在「身份」里建立账号身份，再来登记声纹';
+
+  @override
+  String voiceprintEnrollOk(String count, String dim) {
+    return '登记成功 · 这个人共 $count 条声纹（$dim 维）';
+  }
+
+  @override
+  String voiceprintIsYou(String sim) {
+    return '是你（相似度 $sim，确认命中）';
+  }
+
+  @override
+  String voiceprintOther(String person, String sim) {
+    return '认出的是别人：$person（相似度 $sim，确认命中）';
+  }
+
+  @override
+  String voiceprintCandidate(String person, String sim) {
+    return '灰区候选：$person（相似度 $sim，不够格，要人确认）';
+  }
+
+  @override
+  String get voiceprintNoMatch => '没匹配上 —— 这个声音可能还没登记过';
+
+  @override
+  String voiceprintFailed(String reason) {
+    return '失败：$reason';
+  }
 }

@@ -46,7 +46,10 @@
   "ontologyOutranked": "outranked",
   "ontologyEntities": "entities",
   "ontologyTriples": "triples",
-  "models": "Models",
+  "modelsLocal": "Local models",
+  "modelsDownloading": "Downloading",
+  "modelsDownloaded": "Downloaded",
+  "modelsLocalEmptyHint": "Use the download button to pick a model from the supported catalog.",
   "modelBenchmark": "On-device model benchmark",
   "modelBenchmarkRun": "Run benchmark",
   "modelBenchmarkRunning": "Benchmarking…",
@@ -467,9 +470,6 @@
   "providerInputModalitiesSourceDefault": "Default (text only)",
   "modelCategoryText": "Text models",
   "modelCategoryVision": "Vision models",
-  "modelCatalogTitle": "Supported models",
-  "modelCatalogHint": "Models the embedded brain supports; local models marked \"not downloaded\" cannot run yet.",
-  "modelCatalogEmpty": "Catalog not fetched yet",
   "capLlm": "Text",
   "capVision": "Vision",
   "modelClassLlm": "Text model",
@@ -1456,8 +1456,6 @@
   "inputTypeImage": "Image",
   "inputTypeAudio": "Audio",
   "inputTypeVideo": "Video",
-  "cloudGuideTitle": "Cloud models live with providers",
-  "cloudGuideDesc": "Add a cloud provider and its supported models are fetched automatically.",
   "voiceNoteBrainAsrPending": "Voice transcription is not wired to the brain's speech-recognition face yet — type your question, or wait until it is connected.",
   "@voiceNoteBrainAsrPending": {},
   "zitiMode": "Role",
@@ -1711,8 +1709,8 @@
   "memoryTabExperience": "Task Experience",
   "memoryRowsTitle": "Memory rows",
   "memoryGraphCenterLabel": "Center node",
-  "memoryGraphNoCenter": "There is no \"shadow self\" node yet — the hippocampus graph has no node for the shadow itself.",
-  "memoryGraphBackToSelf": "Back to shadow self",
+  "memoryGraphNoCenter": "There is no self node yet — the graph has no node for yourself.",
+  "memoryGraphBackToSelf": "Back to myself",
   "memoryGraphNodeList": "Nodes (tap one to make it the center)",
   "memoryGraphCounts": "{shownNodes} nodes on the canvas · {shownEdges} relations ({totalNodes} nodes in the graph)",
   "@memoryGraphCounts": {
@@ -1725,6 +1723,7 @@
   "memoryGraphEmpty": "The graph has no nodes yet.",
   "memoryGraphUnreadable": "Cannot read the ontology graph",
   "memoryGraphReload": "Reload",
+  "memoryGraphCopyJson": "Copy as JSON",
   "memoryExperienceSuccess": "Successful workflow experience",
   "memoryExperienceFailure": "Failed workflow experience",
   "memoryExperienceEmpty": "Nothing recorded here yet.",
@@ -1833,7 +1832,14 @@
       }
     }
   },
-  "hubModelsLocal": "Local models",
+  "hubCountModels": "{count} downloaded",
+  "@hubCountModels": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "surfaceOntologyBrowser": "Ontology browser",
   "ontologyBrowserTitle": "Ontology browser",
   "ontologyBrowserTabStructure": "Structure",
@@ -1972,5 +1978,48 @@
   "debugLanRestartHint": "Changes take effect after restarting the brain.",
   "@debugLanRestartHint": {},
   "debugLanThisDevice": "this device's IP",
-  "@debugLanThisDevice": {}
+  "@debugLanThisDevice": {},
+  "voiceprintTitle": "Voiceprint",
+  "voiceprintDesc": "Enroll your own voice so this brain can tell who is speaking. Voiceprint vectors live only in hippocampus and are matched only on this device.",
+  "voiceprintEnroll": "Enroll voice",
+  "voiceprintEnrollStop": "Stop and enroll",
+  "voiceprintIdentify": "Who is this?",
+  "voiceprintIdentifyStop": "Stop and identify",
+  "voiceprintRecording": "Recording… (tap again to finish)",
+  "voiceprintWorking": "Working…",
+  "voiceprintNeedIdentity": "Create your account identity first, then enroll your voice",
+  "voiceprintEnrollOk": "Enrolled · {count} samples for this person ({dim} dims)",
+  "voiceprintIsYou": "It's you (similarity {sim}, confirmed)",
+  "voiceprintOther": "Someone else: {person} (similarity {sim}, confirmed)",
+  "voiceprintCandidate": "Gray-zone candidate: {person} (similarity {sim}, needs confirmation)",
+  "voiceprintNoMatch": "No match — this voice may not be enrolled yet",
+  "voiceprintFailed": "Failed: {reason}",
+  "@voiceprintEnrollOk": {
+    "placeholders": {
+      "count": { "type": "String" },
+      "dim": { "type": "String" }
+    }
+  },
+  "@voiceprintIsYou": {
+    "placeholders": {
+      "sim": { "type": "String" }
+    }
+  },
+  "@voiceprintOther": {
+    "placeholders": {
+      "person": { "type": "String" },
+      "sim": { "type": "String" }
+    }
+  },
+  "@voiceprintCandidate": {
+    "placeholders": {
+      "person": { "type": "String" },
+      "sim": { "type": "String" }
+    }
+  },
+  "@voiceprintFailed": {
+    "placeholders": {
+      "reason": { "type": "String" }
+    }
+  }
 }

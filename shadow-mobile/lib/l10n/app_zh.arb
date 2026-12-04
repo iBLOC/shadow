@@ -46,7 +46,10 @@
   "ontologyOutranked": "被压住",
   "ontologyEntities": "个实体",
   "ontologyTriples": "条三元组",
-  "models": "模型",
+  "modelsLocal": "本地模型",
+  "modelsDownloading": "下载中",
+  "modelsDownloaded": "已下载",
+  "modelsLocalEmptyHint": "右下角的下载按钮里有支持的模型目录，挑一个开始下载。",
   "modelBenchmark": "本机模型评估",
   "modelBenchmarkRun": "开始评估",
   "modelBenchmarkRunning": "评估中…",
@@ -445,9 +448,6 @@
   "providerInputModalitiesSourceDefault": "默认（只支持文本）",
   "modelCategoryText": "文本模型",
   "modelCategoryVision": "视觉模型",
-  "modelCatalogTitle": "支持的模型",
-  "modelCatalogHint": "内嵌大脑支持的模型目录；标着「未下载」的本地模型选了也跑不起来。",
-  "modelCatalogEmpty": "目录尚未获取",
   "capLlm": "文本",
   "capVision": "视觉",
   "modelClassLlm": "文本模型",
@@ -1420,8 +1420,6 @@
   "inputTypeImage": "图片",
   "inputTypeAudio": "音频",
   "inputTypeVideo": "视频",
-  "cloudGuideTitle": "云端模型在供应商页",
-  "cloudGuideDesc": "添加云供应商后，其支持的模型自动获取，无需手填。",
   "voiceNoteBrainAsrPending": "语音转写还没接上大脑的语音识别面 —— 打字问，或者等大脑那边接通。",
   "@voiceNoteBrainAsrPending": {},
   "zitiMode": "角色",
@@ -1675,8 +1673,8 @@
   "memoryTabExperience": "任务经验",
   "memoryRowsTitle": "记忆条目",
   "memoryGraphCenterLabel": "中心节点",
-  "memoryGraphNoCenter": "还没有「影自己」的节点 —— 海马体图谱里一个影自己的节点都还没有。",
-  "memoryGraphBackToSelf": "回到影自己",
+  "memoryGraphNoCenter": "还没有「我自己」的节点 —— 图谱里一个自我节点都还没有。",
+  "memoryGraphBackToSelf": "回到我自己",
   "memoryGraphNodeList": "节点（点一下可以改中心）",
   "memoryGraphCounts": "图上 {shownNodes} 个节点 · {shownEdges} 条关系（图谱里一共 {totalNodes} 个节点）",
   "@memoryGraphCounts": {
@@ -1689,6 +1687,7 @@
   "memoryGraphEmpty": "图谱里还没有节点。",
   "memoryGraphUnreadable": "读不到本体图谱",
   "memoryGraphReload": "重新读取",
+  "memoryGraphCopyJson": "复制为 JSON",
   "memoryExperienceSuccess": "成功工作流经验",
   "memoryExperienceFailure": "失败工作流经验",
   "memoryExperienceEmpty": "这一档还没有记录。",
@@ -1797,7 +1796,14 @@
       }
     }
   },
-  "hubModelsLocal": "本地模型",
+  "hubCountModels": "已下载 {count} 个",
+  "@hubCountModels": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "surfaceOntologyBrowser": "本体浏览器",
   "ontologyBrowserTitle": "本体浏览器",
   "ontologyBrowserTabStructure": "结构",
@@ -1875,5 +1881,48 @@
   "debugLanShowAddresses": "查看本机地址",
   "debugLanRestart": "重启大脑",
   "debugLanRestartHint": "开关改动在重启大脑后生效。",
-  "debugLanThisDevice": "本机 IP"
+  "debugLanThisDevice": "本机 IP",
+  "voiceprintTitle": "声纹识别",
+  "voiceprintDesc": "登记你自己的声纹，这一台大脑就能认出「这段声音是谁」。声纹向量只存海马体、只在本机判定，不会回传。",
+  "voiceprintEnroll": "登记声纹",
+  "voiceprintEnrollStop": "停止并登记",
+  "voiceprintIdentify": "识别一下",
+  "voiceprintIdentifyStop": "停止并识别",
+  "voiceprintRecording": "录音中…（再点一次结束）",
+  "voiceprintWorking": "处理中…",
+  "voiceprintNeedIdentity": "先在「身份」里建立账号身份，再来登记声纹",
+  "voiceprintEnrollOk": "登记成功 · 这个人共 {count} 条声纹（{dim} 维）",
+  "voiceprintIsYou": "是你（相似度 {sim}，确认命中）",
+  "voiceprintOther": "认出的是别人：{person}（相似度 {sim}，确认命中）",
+  "voiceprintCandidate": "灰区候选：{person}（相似度 {sim}，不够格，要人确认）",
+  "voiceprintNoMatch": "没匹配上 —— 这个声音可能还没登记过",
+  "voiceprintFailed": "失败：{reason}",
+  "@voiceprintEnrollOk": {
+    "placeholders": {
+      "count": { "type": "String" },
+      "dim": { "type": "String" }
+    }
+  },
+  "@voiceprintIsYou": {
+    "placeholders": {
+      "sim": { "type": "String" }
+    }
+  },
+  "@voiceprintOther": {
+    "placeholders": {
+      "person": { "type": "String" },
+      "sim": { "type": "String" }
+    }
+  },
+  "@voiceprintCandidate": {
+    "placeholders": {
+      "person": { "type": "String" },
+      "sim": { "type": "String" }
+    }
+  },
+  "@voiceprintFailed": {
+    "placeholders": {
+      "reason": { "type": "String" }
+    }
+  }
 }
