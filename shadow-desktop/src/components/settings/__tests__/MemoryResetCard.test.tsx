@@ -95,14 +95,18 @@ describe('MemoryResetCard（完全重置所有记忆）', () => {
   });
 
   it('有没删掉的 ⇒ 必须说「还有没删掉」，不许显示成「已清空」', async () => {
-    vi.spyOn(telencephalonClient.neuron, 'resetAllMemories').mockResolvedValue(
-      outcome({ deleted_memories: 12, failed_memories: 3 }),
-    );
+    const reset = vi
+      .spyOn(telencephalonClient.neuron, 'resetAllMemories')
+      .mockResolvedValue(outcome({ deleted_memories: 12, failed_memories: 3 }));
 
     render(<MemoryResetCard />);
     await userEvent.type(screen.getByRole('textbox'), RESET_CONFIRM_PHRASE_ZH);
     await userEvent.click(resetButton());
 
+    // ⚠️ 替身真被调用过（2026-12-04：这条原来把 spy 装上就丢 ⇒ 外面拿不到那个 mock
+    //    ⇒ 闸判「替身空转」；注入式实测它**不是恒绿**〔改掉 mock 的结果 ⇒ 用例红〕
+    //    ⇒ ⇒ 真正的缺口是「没人证明替身走过这条路」⇒ ⇒ 这里把 spy 留下来并断言它被调用。
+    await waitFor(() => expect(reset).toHaveBeenCalledTimes(1));
     expect(
       await screen.findByText('settings.memoryReset.partial'),
     ).toBeInTheDocument();
@@ -111,14 +115,18 @@ describe('MemoryResetCard（完全重置所有记忆）', () => {
   });
 
   it('端脑报错 ⇒ 如实说「清不掉」，不许说成清空了', async () => {
-    vi.spyOn(telencephalonClient.neuron, 'resetAllMemories').mockRejectedValue(
-      new Error('telencephalon 401: missing or invalid admin token'),
-    );
+    const reset = vi
+      .spyOn(telencephalonClient.neuron, 'resetAllMemories')
+      .mockRejectedValue(
+        new Error('telencephalon 401: missing or invalid admin token'),
+      );
 
     render(<MemoryResetCard />);
     await userEvent.type(screen.getByRole('textbox'), RESET_CONFIRM_PHRASE_ZH);
     await userEvent.click(resetButton());
 
+    // ⚠️ 同上：失败那一格也要证明「真的叫过端脑」⇒ ⇒ spy 留下来 ＋ 断言它被调用。
+    await waitFor(() => expect(reset).toHaveBeenCalledTimes(1));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'settings.memoryReset.failed',
     );

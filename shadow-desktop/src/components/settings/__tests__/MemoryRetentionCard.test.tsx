@@ -104,12 +104,16 @@ describe('MemoryRetentionCard（记忆保留）', () => {
   });
 
   it('读不到控制面 ⇒ 说「读不到」并给重试，不许画成「未启用」', async () => {
-    vi.spyOn(telencephalonClient.neuron, 'configSection').mockRejectedValue(
-      new Error('telencephalon 503: config centre unavailable'),
-    );
+    const read = vi
+      .spyOn(telencephalonClient.neuron, 'configSection')
+      .mockRejectedValue(
+        new Error('telencephalon 503: config centre unavailable'),
+      );
 
     render(<MemoryRetentionCard />);
 
+    // ⚠️ 同上：503 那条路走没走过，得有人证明 ⇒ ⇒ spy 留下来 ＋ 断言它被调用。
+    await waitFor(() => expect(read).toHaveBeenCalledWith('memory'));
     expect(
       await screen.findByText('settings.memoryRetention.unreadable'),
     ).toBeInTheDocument();
