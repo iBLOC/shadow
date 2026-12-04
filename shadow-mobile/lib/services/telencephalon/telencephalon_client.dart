@@ -3377,7 +3377,14 @@ class MemoryGraphNode {
     final rawProps = json['properties'];
     return MemoryGraphNode(
       nodeId: json['node_id'] as String? ?? '',
-      labels: rawLabels is List ? [for (final l in rawLabels) ''] : const <String>[],
+      // ⚠️ **labels 真解析**（2026-12-04）—— 此前一律丢成空串 ⇒ ⇒
+      // 「复制为 JSON」带出去的 labels 全是空的、调试对不了账。
+      labels: rawLabels is List
+          ? [
+              for (final l in rawLabels)
+                if (l is String && l.isNotEmpty) l,
+            ]
+          : const <String>[],
       properties: rawProps is Map<String, dynamic>
           ? rawProps
           : const <String, dynamic>{},
