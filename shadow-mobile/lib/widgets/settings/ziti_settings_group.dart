@@ -92,8 +92,11 @@ class _ZitiSettingsGroupState extends ConsumerState<ZitiSettingsGroup> {
         _config = config;
         _serviceCtl.text = config.service;
       });
-    } catch (_) {
-      // 读不到 ⇒ build 里那格会说真话（不是静默消失）。
+    } catch (error) {
+      // 读不到 ⇒ build 里那格会说真话（configAsync.hasError ⇒ zitiLoadFailed）
+      // ⇒ ⇒ 但**这里不能一声不响** —— 空 catch ＝失败被吞
+      // （failure-masking 闸 D1：catch-block-empty）⇒ ⇒ 把错说给日志听。
+      debugPrint('零信任配置读不到：$error');
     }
   }
 
