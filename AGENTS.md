@@ -6,7 +6,7 @@
 
 ② **⚠️ 三处真撞** —— ❶ **MSYS tar 又把 `C:\` 当远程主机**（解包失败）⇒ System32 提到 PATH 前重跑（老坑第三次应验：**退出码必须落文件，不经管道**）。❷ **`TtsImpl::Burn` 变体本身是 feature 门控的** ⇒ 推断函数要整体按 cfg 分档（无 feature 构建里返回 None ⇒ 照旧 404，不注册一个不存在引擎的条目）。❸ **Record 类型语法在测试里不认** ⇒ 换字符串列表；`pumpAndSettle` 撞 SnackBar 自动关闭计时器 ⇒ 有界 pump（两处老坑同刀再应）。
 
-③ **⚠️ 读数与权威等级** —— 证到「判据＋反向验证＋全量＋闸」⇒「真机」与「流水线」两格没跑过；**APK 出包在途**（.so 干净镜像重编中 ⇒ 读数后续补记）。
+③ **⚠️ 读数与权威等级** —— 证到「判据＋反向验证＋全量＋闸」⇒「**产物级✔（补记）**」：`.so` 干净镜像重编 **12m45s**（311 MB strip 后；出厂核验 **14 个 JNI 符号在位**）；`flutter build apk --release` **EXIT=0** ⇒ **170,291,710 B（162.4 MB）**、sha256 ⟪b0414b8fd9ebeb04…cd64197⟫；三道产物闸：hippocampus ✔／voiceprint ✔／surface **1 阻断＝兄弟半飞面**（APK 缺 `nativeGetDebugLanPort`／`nativeSetDebugLan` 两个 JNI 符号——Rust 实现在 **encephalon 工作树未提交**〔`git grep HEAD` 零命中〕⇒ 照 㦗 先例**记阻断不代修**：从脏工作树编产物违反「已提交树取源」纪律；Kotlin 侧 catch 了 UnsatisfiedLinkError ⇒ 只是 debug-LAN 那一格静默失效，本刀的格全在）；**字节取证**：包内 `.so` 探针路由命中 2／三族懒注册原话各 1／拒测原话 1；包内 `libapp.so` 新文案 UTF-16LE 五条全中（推理测试 2／测试中 1／通过 1／未通过 1／已顺带注册 1）；APK 内 `.so` ↔ jniLibs **strip 归一逐字节相同**（sha256 `fed381aaeb32…`）；过期 debug 包已删（旧 .so，留会认错交付物）。「真机」格＝装到 MIX4 由用户收；「流水线」格未跑。
 
 ④ **⚠️ 仍然欠着的** —— ❶ **P1 已批准排队**：海马体本体建模面（llm/向量/重排三档建模——用户裁定「建模这个行为要沉淀到海马体中进行」）。❷ **P1 vision/image_gen 探针**：那两族形状不同 ⇒ 如实 400「暂不支持」。❸ **P2 asr 静音测试语义**：证「加载＋前向」，不证听写质量（界面照实说）。❹ **P2 工作树携带**：telencephalon_client.dart 兄弟在飞 neuron 面 156 行未落 ⇒ APK 的 Dart 侧含兄弟那批（如实记）。
 
