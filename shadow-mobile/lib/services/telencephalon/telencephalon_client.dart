@@ -2543,6 +2543,44 @@ class TelencephalonClient {
     }
   }
 
+  /// **推理测试**（大脑面 POST /api/telencephalon/neuron/preview/test）。
+  ///
+  /// 对一枚**已下载的本地模型**发一次最小真推理（权重加载 ＋ 一次前向）
+  /// ⇒ 「下载完了能不能真的跑起来」在**选中之前**就有答案（2026-12-04
+  /// 用户逐字：「增加一个推理测试的功能」）。
+  ///
+  /// ⚠️ **结果体永远是 200**（`ok:false` ＋ `error`＝neuron 原话）——测试
+  /// 完成了与模型失败了是两件事；失败原话**照贴**（404
+  /// `no_engine_for_model` ／ 500 `load failed: …` 不许包成笼统失败）。
+  ///
+  /// ⚠️ **门是 admin**（真的加载权重是重操作）⇒ `_headers()` 本来就两把
+  /// 都带。llm/asr 经懒注册顺手注册 ⇒ `registered=true` 时前端提示
+  /// 「已顺带注册」。
+  Future<NeuronModelTestOutcome> neuronTestModel({
+    required String capability,
+    required String modelId,
+  }) async {
+    final r = await _http.post(
+      await _u('/api/telencephalon/neuron/preview/test'),
+      headers: _headers(jsonBody: true),
+      body: jsonEncode(<String, dynamic>{
+        'capability': capability,
+        'modelId': modelId,
+      }),
+    );
+    final body = r.body;
+    if (r.statusCode != 200) {
+      throw TelencephalonException(
+        'POST /api/telencephalon/neuron/preview/test → ${r.statusCode}: $body',
+        status: r.statusCode,
+        body: body,
+      );
+    }
+    return NeuronModelTestOutcome.fromJson(
+      jsonDecode(body) as Map<String, dynamic>,
+    );
+  }
+
   // =========================================================================
   // 图片生成面（`image_gen` 档的门面 —— admin 门）
   // =========================================================================
@@ -3252,6 +3290,50 @@ class NeuronCatalogEntry {
 /// **500「Invalid ASR engine」** ⇒ ⇒ **失败要带出去**。
 bool shouldRegisterAsrEngine(NeuronCatalogEntry entry) =>
     entry.capabilities.contains('asr') && entry.engineImpl.isNotEmpty;
+
+/// **推理测试的结果**（端脑 `POST /neuron/preview/test` 的回包）。
+///
+/// ⚠️ **失败原话照贴**（[error]＝neuron 那边的原话）——404
+/// `no_engine_for_model`／500 `load failed: …` 原样到界面，不许包成
+/// 笼统的「测试失败」。
+class NeuronModelTestOutcome {
+  final bool ok;
+  final String capability;
+  final String modelId;
+
+  /// 这一次测试花了多久（毫秒）。
+  final int? latencyMs;
+
+  /// 测试**顺带完成了懒注册**（盘上有 ⇒ 首次请求就地注册）。
+  final bool registered;
+
+  /// 成功时的细节（llm 回复字数／embedding 维度／tts 字节数…）。
+  final String? detail;
+
+  /// 失败时的**原话**。
+  final String? error;
+
+  const NeuronModelTestOutcome({
+    required this.ok,
+    required this.capability,
+    required this.modelId,
+    this.latencyMs,
+    this.registered = false,
+    this.detail,
+    this.error,
+  });
+
+  factory NeuronModelTestOutcome.fromJson(Map<String, dynamic> json) =>
+      NeuronModelTestOutcome(
+        ok: json['ok'] as bool? ?? false,
+        capability: (json['capability'] as String? ?? '').trim(),
+        modelId: (json['modelId'] as String? ?? '').trim(),
+        latencyMs: (json['latencyMs'] as num?)?.toInt(),
+        registered: json['registered'] as bool? ?? false,
+        detail: json['detail'] as String?,
+        error: json['error'] as String?,
+      );
+}
 
 /// 一个下载任务（`GET /v1/models/pull` 的 `data[]` 元素）。
 class NeuronPullJob {
