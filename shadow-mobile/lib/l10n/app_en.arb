@@ -1904,9 +1904,29 @@
   "memoryRetentionInvalid": "Enter a positive whole number of days",
   "memoryRetentionTooLarge": "At most 3650 days (ten years)",
   "memoryRetentionTakesEffect": "After saving: expired memories stop being recalled immediately; the stored rows are deleted on the next sweep (one hour by default).",
-  "memoryResetTitle": "Reset all memories",
-  "memoryResetDesc": "Delete every memory this brain's current identity holds: hot memories, cold memories, flashes, the facts in its graph, and the structure the ontology grew along with them (the built-in skeleton comes back on its own).",
-  "memoryResetKeeps": "Untouched: conversations, bookkeeping, identity and persona, the documents in your library, and ontology template packages (re-ingest one to restore a model you built).",
+  "memoryResetTitle": "Wipe this brain's memory, category by category",
+  "memoryResetDesc": "Wipe by category: memory & graph, the face library, the voiceprint library, files (the document index). Every button asks you to type a confirmation; there is also a wipe-all button.",
+  "memoryResetKeeps": "No button touches: conversations, bookkeeping, identity and persona, or ontology template packages. The files button only clears the index — your original files on this device are not touched.",
+  "memoryRowMemoriesTitle": "Memory & graph",
+  "memoryRowMemoriesDesc": "Hot memories, cold memories, flashes, graph facts and graph nodes — back to a freshly installed brain (the built-in skeleton comes back on its own).",
+  "memoryWipeFacesTitle": "Wipe the face library",
+  "memoryWipeFacesDesc": "Deletes every enrolled face and its person links — afterwards these faces can no longer be recognized.",
+  "memoryWipeVoiceprintsTitle": "Wipe the voiceprint library",
+  "memoryWipeVoiceprintsDesc": "Deletes every enrolled voiceprint — afterwards these voices can no longer be recognized.",
+  "memoryWipeDocumentsTitle": "Wipe files (document index)",
+  "memoryWipeDocumentsDesc": "Deletes the library's whole index (text and vectors). The original files on your device are not touched.",
+  "memoryWipeAllTitle": "Wipe everything",
+  "memoryWipeAllDesc": "Runs all four in order: faces → voiceprints → files → memory & graph.",
+  "memoryWipeAction": "Wipe",
+  "memoryWipeConfirmAction": "Confirm delete",
+  "memoryWipeResult": "Deleted {count} item(s).",
+  "@memoryWipeResult": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "memoryResetPhrase": "RESET ALL",
   "memoryResetConfirmLabel": "Type \"{phrase}\" to confirm",
   "memoryResetAction": "Reset all memories",

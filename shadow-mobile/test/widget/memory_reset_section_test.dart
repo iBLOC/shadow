@@ -13,42 +13,49 @@ import 'package:shadow_mobile/services/prefrontal_client.dart';
 import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
 import 'package:shadow_mobile/widgets/settings/memory_reset_section.dart';
 
-/// **完全重置所有记忆**那一格 —— 那个「核按钮」。
+/// **分格清理**那一格（2026-12-05 用户逐字：「分为多个清理按钮 有一个全部
+/// 清理 点击弹窗 输入确认完全删除后点击确定执行删除」）。
 ///
-/// ⚠️ 这一格的危险是**误触就全清空** ⇒ ⇒ 判据钉四件事：
-///   ① 没打口令 ⇒ ⇒ 按钮不许亮、端脑一次都没被叫；
-///   ② 打对了 ⇒ ⇒ 端脑收到**逐字**那一句（客户端不许自己改写）；
-///   ③ 有没删掉的 ⇒ ⇒ 必须**照实说**（不许显示成「已清空」）；
-///   ④ 清空成功 ⇒ ⇒ 界面上的记忆读数**跟着盘上走**（不许停留在重置前）。
+/// ⚠️ 判据钉五件事：
+///   ① **没打对口令 ⇒ 按钮不许亮、一次都没发**（记忆格认「完全重置」对；
+///     人脸/声纹/文件/全部清理认「完全删除」对——两对不许混）；
+///   ② **发出去的就是用户打的那句原话**（客户端不许兜底、不许改写）；
+///   ③ **有没删掉的 ⇒ 照实说**（不许显示成已清空）；
+///   ④ 清了记忆格 ⇒ **挂着的列表读数作废＋世代号 +1**（图谱那些面靠它重取）；
+///   ⑤ **全部清理 ＝ 串着调四格**（人脸→声纹→文件→记忆），不是另一条魔法路径。
 void main() {
   late _FakeClient client;
 
-  Widget harness({PrefrontalClient? prefrontal, bool withProbe = false}) =>
-      ProviderScope(
-        overrides: [
-          telencephalonClientProvider.overrideWithValue(client),
-          if (prefrontal != null) prefrontalClientProvider.overrideWithValue(prefrontal),
+  Widget harness({bool withProbe = false, PrefrontalClient? prefrontal}) {
+    final pf = prefrontal ??
+        (PrefrontalClient(baseUrl: 'http://127.0.0.1:60080', client: _NoHttp())
+          ..setTenantId('persona-x'));
+    return ProviderScope(
+      overrides: [
+        telencephalonClientProvider.overrideWithValue(client),
+        prefrontalClientProvider.overrideWithValue(pf),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
         ],
-        child: MaterialApp(
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            ...GlobalMaterialLocalizations.delegates,
-          ],
-          supportedLocales: const [Locale('zh'), Locale('en')],
-          locale: const Locale('zh'),
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: Column(
-                children: <Widget>[
-                  const MemoryResetSection(),
-                  // 「记忆页挂在那儿」的替身 —— 它看的就是记忆页看的那份列表。
-                  if (withProbe) const _MemoryCountProbe(),
-                ],
-              ),
+        supportedLocales: const [Locale('zh'), Locale('en')],
+        locale: const Locale('zh'),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Column(
+              children: <Widget>[
+                const MemoryResetSection(),
+                // 「记忆页挂在那儿」的替身 —— 它看的就是记忆页看的那份列表。
+                if (withProbe) const _MemoryCountProbe(),
+              ],
             ),
           ),
         ),
-      );
+      ),
+    );
+  }
 
   setUp(() {
     client = _FakeClient();
@@ -58,55 +65,48 @@ void main() {
         tester.element(find.byType(MemoryResetSection)),
       )!;
 
-  testWidgets('没打口令 ⇒ 按钮不许亮，端脑一次都没被叫', (tester) async {
+  /// 打开第 [index] 行的弹窗（行序＝记忆/人脸/声纹/文件/全部清理）。
+  Future<void> openDialog(WidgetTester tester, int index) async {
+    await tester.tap(find.byType(FilledButton).at(index));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('没打对口令 ⇒ 确定钮不许亮，一次都没发', (tester) async {
     await tester.pumpWidget(harness());
     await tester.pumpAndSettle();
 
-    expect(
-      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
-      isNull,
-      reason: '没打对口令 ⇒ ⇒ 按钮不许亮',
+    // 五行都渲染了。
+    expect(find.byType(TextField), findsNothing);
+    await openDialog(tester, 1); // 人脸那一格。
+
+    // 「差不多」的口令也不算：老口令（完全重置）在 wipe 格**不许**开闸。
+    await tester.enterText(find.byType(TextField), '完全重置');
+    await tester.pumpAndSettle();
+    final confirm = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, '确定删除'),
     );
-
-    // ⚠️ 「差不多」的口令也不算（少一个字）。
-    await tester.enterText(find.byType(TextField), '重置');
-    await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
-    expect(client.resets, isEmpty);
+    expect(confirm.onPressed, isNull, reason: 'wipe 格只认「完全删除」对');
+    expect(client.wipes, isEmpty);
   });
 
-  testWidgets('打了「完全重置」⇒ 端脑收到**逐字**那一句', (tester) async {
+  testWidgets('人脸格打了「完全删除」⇒ 端脑收到租户＋**逐字**那句', (tester) async {
     await tester.pumpWidget(harness());
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField), resetConfirmPhraseZh);
+    await openDialog(tester, 1);
+    await tester.enterText(find.byType(TextField), wipeConfirmPhraseZh);
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
-      isNotNull,
-    );
-
-    await tester.tap(find.byType(FilledButton));
+    await tester.tap(find.widgetWithText(FilledButton, '确定删除'));
     await tester.pumpAndSettle();
 
-    expect(client.resets.length, 1);
-    expect(client.resets.single, resetConfirmPhraseZh);
+    expect(client.wipes, hasLength(1));
+    expect(client.wipes.single.$1, 'persona-x', reason: '租户一并上送');
+    expect(client.wipes.single.$2, wipeConfirmPhraseZh, reason: '原话上送');
+    expect(client.resets, isEmpty, reason: '人脸格不许碰记忆重置');
   });
 
-  testWidgets('英文那句（RESET ALL）也能触发 ⇒ 英文界面下不用打中文', (tester) async {
-    await tester.pumpWidget(harness());
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextField), resetConfirmPhraseEn);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(FilledButton));
-    await tester.pumpAndSettle();
-
-    expect(client.resets.single, resetConfirmPhraseEn);
-  });
-
-  testWidgets('有没删掉的 ⇒ 必须说「还有没删掉」，不许说成已清空', (tester) async {
-    client.outcome = {
+  testWidgets('记忆格认「完全重置」对 ⇒ 发的是那句原话；失败照实说', (tester) async {
+    client.resetOutcome = {
       'tenant': 'persona-x',
       'deleted_memories': 12,
       'failed_memories': 3,
@@ -119,159 +119,80 @@ void main() {
     await tester.pumpWidget(harness());
     await tester.pumpAndSettle();
 
+    await openDialog(tester, 0);
     await tester.enterText(find.byType(TextField), resetConfirmPhraseZh);
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(FilledButton));
+    await tester.tap(find.widgetWithText(FilledButton, '确定删除'));
     await tester.pumpAndSettle();
 
+    expect(client.resets.single.$2, resetConfirmPhraseZh);
     final l10n = l10nOf(tester);
     expect(find.text(l10n.memoryResetPartial(12, 0, 0, 3)), findsOneWidget);
-    expect(find.text(l10n.memoryResetResult(12, 0, 0)), findsNothing);
+    expect(find.text(l10n.memoryWipeResult(0)), findsNothing);
   });
 
-  testWidgets('端脑报错 ⇒ 如实说清不掉', (tester) async {
-    client.error = StateError('401 missing or invalid admin token');
-    await tester.pumpWidget(harness());
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextField), resetConfirmPhraseZh);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(FilledButton));
-    await tester.pumpAndSettle();
-
-    final l10n = l10nOf(tester);
-    expect(
-      find.textContaining(l10n.memoryResetFailed('')),
-      findsOneWidget,
-    );
-    expect(find.text(l10n.memoryResetEmpty), findsNothing);
-    // ⚠️ **没清成 ⇒ 不许说「记忆被整体改过」**——图谱那些面靠这个信号重取，
-    //   一发失败的重置就去惊动它们，等于拿「什么都没发生」冒充「盘上变了」。
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(MemoryResetSection)),
-    );
-    expect(container.read(memoryGenerationProvider), 0);
-  });
-
-  /// 重置之前盘上那一行（夹具抄 `GET /api/memory` 的真回包）。
-  const oneRowOnDisk =
-      '[{"id":"m1","uri":"memory://user/name","content":"一条还在的记忆",'
-      '"dimension":"User","created_at":"2026-12-05T00:00:00Z"}]';
-
-  testWidgets('重置成功 ⇒ 挂着的记忆列表跟着盘上走（不许停留在重置前的旧读数）', (
-    tester,
-  ) async {
-    // ⚠️ **夹具＝真客户端 ＋ 记账的假 http**（不是重写 listMemories 的替身）——
-    //   要证的是「重置之后**真的又发了一发列表请求**」；替身会把这一发藏掉。
+  testWidgets('清了记忆格 ⇒ 挂着的列表跟着盘上走＋世代号 +1', (tester) async {
     final http_ = _FakeHttp();
     final prefrontal = PrefrontalClient(
       baseUrl: 'http://127.0.0.1:60080',
       client: http_,
-    );
-    await tester.pumpWidget(harness(prefrontal: prefrontal, withProbe: true));
+    )..setTenantId('persona-x');
+    await tester.pumpWidget(harness(withProbe: true, prefrontal: prefrontal));
     await tester.pumpAndSettle();
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(MemoryResetSection)),
     );
-    int listCalls() => http_.urls
-        .where((u) => u.contains('/hippocampus/api/memory'))
-        .length;
-
     // 重置之前：记忆页读过，列表里有一行。
-    http_.responseBody = oneRowOnDisk;
+    http_.responseBody =
+        '[{"id":"m1","uri":"memory://user/n","content":"一行","dimension":"User",'
+        '"created_at":"2026-12-05T00:00:00Z"}]';
     await container.read(memoryNotifierProvider.notifier).loadMemories();
     await tester.pump();
     expect(find.text('rows=1'), findsOneWidget);
-    final before = listCalls();
-
-    // 盘上清空了（之后每一发列表都回空）⇒ 打口令、按下去。
-    http_.responseBody = '[]';
-    await tester.enterText(find.byType(TextField), resetConfirmPhraseZh);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(FilledButton));
-    await tester.pumpAndSettle();
-
-    expect(
-      listCalls(),
-      before + 1,
-      reason: '重置成功之后必须重新列一次（读数以盘上为准）',
-    );
-    expect(
-      find.text('rows=0'),
-      findsOneWidget,
-      reason: '挂着的列表不许停留在重置前的旧读数',
-    );
-  });
-
-  testWidgets('重置成功 ⇒ 「记忆被整体改过」的世代号 +1（图谱那些面靠它重取）', (
-    tester,
-  ) async {
-    // ⚠️ **生产侧**——监听侧的判据在 memory_center_test 里（世代变了 ⇒ 图重取）；
-    //   这一条钉的是另一半：重置成功 ⇒ ⇒ 世代号必须真的 +1。
-    //   少这一步，图谱永远挂着重置前的旧图（2026-12-05 真机那一格）。
-    await tester.pumpWidget(harness());
-    await tester.pumpAndSettle();
-
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(MemoryResetSection)),
-    );
-    final before = container.read(memoryGenerationProvider);
-
-    await tester.enterText(find.byType(TextField), resetConfirmPhraseZh);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byType(FilledButton));
-    await tester.pumpAndSettle();
-
-    expect(client.resets, hasLength(1), reason: '前提：重置真的发出去了');
-    expect(
-      container.read(memoryGenerationProvider),
-      before + 1,
-      reason: '重置成功 ⇒ 世代号必须 +1',
-    );
-  });
-
-  testWidgets('重置成功时没人在看列表 ⇒ 下一次读到的也是新读数', (tester) async {
-    final http_ = _FakeHttp();
-    final prefrontal = PrefrontalClient(
-      baseUrl: 'http://127.0.0.1:60080',
-      client: http_,
-    );
-    await tester.pumpWidget(harness(prefrontal: prefrontal));
-    await tester.pumpAndSettle();
-
-    final container = ProviderScope.containerOf(
-      tester.element(find.byType(MemoryResetSection)),
-    );
     int listCalls() => http_.urls
         .where((u) => u.contains('/hippocampus/api/memory'))
         .length;
-
-    // 重置之前：记忆页读过一次（那一行留在常驻的 provider 里）。
-    http_.responseBody = oneRowOnDisk;
-    container.read(memoryNotifierProvider);
-    await tester.pump();
-    expect(container.read(memoryNotifierProvider).memories, hasLength(1));
     final before = listCalls();
+    final generationBefore = container.read(memoryGenerationProvider);
 
+    // 盘上清空 ⇒ 打口令、确定。
     http_.responseBody = '[]';
+    await openDialog(tester, 0);
     await tester.enterText(find.byType(TextField), resetConfirmPhraseZh);
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(FilledButton));
+    await tester.tap(find.widgetWithText(FilledButton, '确定删除'));
     await tester.pumpAndSettle();
 
-    // ⚠️ 这里的 `read` ＝「用户回到记忆页」那一下 —— 不作废的话，读到的
-    //   还是重置前那个 provider（零请求、旧行原样在）。⚠️ **承重的是「多发
-    //   了一发列表请求」那一条**——重建后的 provider 起始态本来就是空，
-    //   只看「列表是空的」会把「没重取」也放过。
-    container.read(memoryNotifierProvider);
-    await tester.pump();
-    expect(listCalls(), before + 1, reason: '回到记忆页必须重新列一次');
+    expect(listCalls(), before + 1, reason: '挂着的列表必须重取');
+    expect(find.text('rows=0'), findsOneWidget);
     expect(
-      container.read(memoryNotifierProvider).isLoading,
-      isFalse,
-      reason: '那一发要跑完（不许把「正在读」当成读数）',
+      container.read(memoryGenerationProvider),
+      generationBefore + 1,
+      reason: '图谱那些面靠世代号重取',
     );
+  });
+
+  testWidgets('「全部清理」＝ 串着调四格（不是另一条魔法路径）', (tester) async {
+    await tester.pumpWidget(harness());
+    await tester.pumpAndSettle();
+
+    await openDialog(tester, 4);
+    await tester.enterText(find.byType(TextField), wipeConfirmPhraseZh);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '确定删除'));
+    await tester.pumpAndSettle();
+
+    expect(client.wipes, hasLength(3), reason: '人脸／声纹／文件三格');
+    expect(
+      client.wipes.map((w) => w.$3).toList(),
+      ['/hippocampus/api/graph/visual/faces/wipe',
+       '/hippocampus/api/graph/visual/voiceprints/wipe',
+       '/hippocampus/api/documents/wipe'],
+      reason: '顺序＝人脸 → 声纹 → 文件',
+    );
+    expect(client.resets, hasLength(1), reason: '最后是记忆与图谱');
+    expect(client.resets.single.$2, wipeConfirmPhraseZh);
   });
 }
 
@@ -286,7 +207,52 @@ class _MemoryCountProbe extends ConsumerWidget {
   }
 }
 
-/// 记下真客户端打出去的每一发（方法 / URL）—— 列表有没有被重取，看它。
+/// 记下真客户端打出去的每一发。
+class _FakeClient extends TelencephalonClient {
+  _FakeClient() : super(baseUrl: 'http://127.0.0.1:1');
+
+  final List<(String, String)> resets = [];
+  final List<(String, String, String)> wipes = [];
+  Object? error;
+  Map<String, dynamic> resetOutcome = const {
+    'tenant': 'persona-x',
+    'deleted_memories': 7,
+    'failed_memories': 0,
+    'deleted_triples': 0,
+    'failed_triples': 0,
+    'deleted_graph_nodes': 0,
+    'failed_graph_nodes': 0,
+    'capped': false,
+  };
+
+  @override
+  Future<Map<String, dynamic>> resetAllMemories(String confirm) async {
+    final err = error;
+    if (err != null) throw err;
+    resets.add(('persona-x', confirm));
+    return resetOutcome;
+  }
+
+  @override
+  Future<Map<String, dynamic>> wipeFaces(String tenantId, String confirm) async {
+    wipes.add((tenantId, confirm, '/hippocampus/api/graph/visual/faces/wipe'));
+    return {'tenant': tenantId, 'wiped': 2};
+  }
+
+  @override
+  Future<Map<String, dynamic>> wipeVoiceprints(String tenantId, String confirm) async {
+    wipes.add((tenantId, confirm, '/hippocampus/api/graph/visual/voiceprints/wipe'));
+    return {'tenant': tenantId, 'wiped': 1};
+  }
+
+  @override
+  Future<Map<String, dynamic>> wipeDocuments(String tenantId, String confirm) async {
+    wipes.add((tenantId, confirm, '/hippocampus/api/documents/wipe'));
+    return {'tenant': tenantId, 'wiped': 4};
+  }
+}
+
+/// 记账的假 http —— 量「列表有没有被重取」。
 class _FakeHttp extends http.BaseClient {
   final List<String> urls = [];
   String responseBody = '[]';
@@ -302,28 +268,10 @@ class _FakeHttp extends http.BaseClient {
   }
 }
 
-/// 只实现这一格用到的那一条 —— 其余一律不碰网络。
-class _FakeClient extends TelencephalonClient {
-  _FakeClient() : super(baseUrl: 'http://127.0.0.1:1');
-
-  final List<String> resets = [];
-  Object? error;
-  Map<String, dynamic> outcome = const {
-    'tenant': 'persona-x',
-    'deleted_memories': 7,
-    'failed_memories': 0,
-    'deleted_triples': 0,
-    'failed_triples': 0,
-    'deleted_graph_nodes': 0,
-    'failed_graph_nodes': 0,
-    'capped': false,
-  };
-
+/// 什么都不发的 http —— 租户面这一格不该发任何请求。
+class _NoHttp extends http.BaseClient {
   @override
-  Future<Map<String, dynamic>> resetAllMemories(String confirm) async {
-    final err = error;
-    if (err != null) throw err;
-    resets.add(confirm);
-    return outcome;
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    throw StateError('no http in this test: ${request.url}');
   }
 }

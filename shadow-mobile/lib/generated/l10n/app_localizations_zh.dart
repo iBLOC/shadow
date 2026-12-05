@@ -3374,15 +3374,57 @@ class AppLocalizationsZh extends AppLocalizations {
       '保存后：过期的记忆立刻不再被想起；存储里的行在下一次清扫时删除（默认一小时一轮）。';
 
   @override
-  String get memoryResetTitle => '完全重置所有记忆';
+  String get memoryResetTitle => '分格清理这台大脑的记忆';
 
   @override
   String get memoryResetDesc =>
-      '把这台大脑当前身份里的记忆全部删掉：热记忆、冷记忆、闪念、图谱里的事实，以及本体里跟着长出来的结构（内置骨架会自己回来）。';
+      '按格清理：记忆与图谱、人脸库、声纹库、文件（资料库）。每一格都要打字确认；也有一个「全部清理」。';
 
   @override
   String get memoryResetKeeps =>
-      '不会动：会话记录、账本、身份与人格、资料库里的文档、本体模板包（自己建的模型想恢复，重新导入即可）。';
+      '任何一格都不会动：会话记录、账本、身份与人格、本体模板包。文件那一格只清索引，你设备上的原文件不动。';
+
+  @override
+  String get memoryRowMemoriesTitle => '记忆与图谱';
+
+  @override
+  String get memoryRowMemoriesDesc =>
+      '热记忆、冷记忆、闪念、图谱事实与图谱节点——清完回到刚装好（内置骨架会自己回来）。';
+
+  @override
+  String get memoryWipeFacesTitle => '清理人脸库';
+
+  @override
+  String get memoryWipeFacesDesc => '把登记过的人脸与人的关联全部删掉——清掉之后这些脸再也认不出来。';
+
+  @override
+  String get memoryWipeVoiceprintsTitle => '清理声纹库';
+
+  @override
+  String get memoryWipeVoiceprintsDesc => '把登记过的声纹全部删掉——清掉之后这些声音再也认不出来。';
+
+  @override
+  String get memoryWipeDocumentsTitle => '清理文件（资料库）';
+
+  @override
+  String get memoryWipeDocumentsDesc => '把资料库的索引全部删掉（正文与向量）。你设备上的原文件不动。';
+
+  @override
+  String get memoryWipeAllTitle => '全部清理';
+
+  @override
+  String get memoryWipeAllDesc => '按顺序清四格：人脸 → 声纹 → 文件 → 记忆与图谱。';
+
+  @override
+  String get memoryWipeAction => '清理';
+
+  @override
+  String get memoryWipeConfirmAction => '确定删除';
+
+  @override
+  String memoryWipeResult(int count) {
+    return '已删除 $count 项。';
+  }
 
   @override
   String get memoryResetPhrase => '完全重置';

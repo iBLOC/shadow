@@ -6332,20 +6332,98 @@ abstract class AppLocalizations {
   /// No description provided for @memoryResetTitle.
   ///
   /// In en, this message translates to:
-  /// **'Reset all memories'**
+  /// **'Wipe this brain\'s memory, category by category'**
   String get memoryResetTitle;
 
   /// No description provided for @memoryResetDesc.
   ///
   /// In en, this message translates to:
-  /// **'Delete every memory this brain\'s current identity holds: hot memories, cold memories, flashes, the facts in its graph, and the structure the ontology grew along with them (the built-in skeleton comes back on its own).'**
+  /// **'Wipe by category: memory & graph, the face library, the voiceprint library, files (the document index). Every button asks you to type a confirmation; there is also a wipe-all button.'**
   String get memoryResetDesc;
 
   /// No description provided for @memoryResetKeeps.
   ///
   /// In en, this message translates to:
-  /// **'Untouched: conversations, bookkeeping, identity and persona, the documents in your library, and ontology template packages (re-ingest one to restore a model you built).'**
+  /// **'No button touches: conversations, bookkeeping, identity and persona, or ontology template packages. The files button only clears the index — your original files on this device are not touched.'**
   String get memoryResetKeeps;
+
+  /// No description provided for @memoryRowMemoriesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory & graph'**
+  String get memoryRowMemoriesTitle;
+
+  /// No description provided for @memoryRowMemoriesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Hot memories, cold memories, flashes, graph facts and graph nodes — back to a freshly installed brain (the built-in skeleton comes back on its own).'**
+  String get memoryRowMemoriesDesc;
+
+  /// No description provided for @memoryWipeFacesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wipe the face library'**
+  String get memoryWipeFacesTitle;
+
+  /// No description provided for @memoryWipeFacesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Deletes every enrolled face and its person links — afterwards these faces can no longer be recognized.'**
+  String get memoryWipeFacesDesc;
+
+  /// No description provided for @memoryWipeVoiceprintsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wipe the voiceprint library'**
+  String get memoryWipeVoiceprintsTitle;
+
+  /// No description provided for @memoryWipeVoiceprintsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Deletes every enrolled voiceprint — afterwards these voices can no longer be recognized.'**
+  String get memoryWipeVoiceprintsDesc;
+
+  /// No description provided for @memoryWipeDocumentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wipe files (document index)'**
+  String get memoryWipeDocumentsTitle;
+
+  /// No description provided for @memoryWipeDocumentsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Deletes the library\'s whole index (text and vectors). The original files on your device are not touched.'**
+  String get memoryWipeDocumentsDesc;
+
+  /// No description provided for @memoryWipeAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wipe everything'**
+  String get memoryWipeAllTitle;
+
+  /// No description provided for @memoryWipeAllDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs all four in order: faces → voiceprints → files → memory & graph.'**
+  String get memoryWipeAllDesc;
+
+  /// No description provided for @memoryWipeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Wipe'**
+  String get memoryWipeAction;
+
+  /// No description provided for @memoryWipeConfirmAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm delete'**
+  String get memoryWipeConfirmAction;
+
+  /// No description provided for @memoryWipeResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {count} item(s).'**
+  String memoryWipeResult(int count);
 
   /// No description provided for @memoryResetPhrase.
   ///

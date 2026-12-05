@@ -1152,6 +1152,30 @@ class TelencephalonClient {
     );
   }
 
+  /// **清空声纹库**（`POST /hippocampus/api/graph/visual/voiceprints/wipe`，
+  /// 写门 admin）—— 2026-12-05 用户逐字：声纹库也要支持清理。
+  ///
+  /// ⚠️ **口令逐字** —— 海马体只认「完全删除」／「DELETE ALL」⇒ 界面没打对
+  ///   就不该发到这一步（弹窗那层已经挡了；服务端还会再挡一道）。
+  Future<Map<String, dynamic>> wipeVoiceprints(String tenantId, String confirm) {
+    return _adminPost('/hippocampus/api/graph/visual/voiceprints/wipe',
+        <String, dynamic>{'tenantId': tenantId, 'confirm': confirm});
+  }
+
+  /// **清空人脸库**（`POST /hippocampus/api/graph/visual/faces/wipe`，写门
+  /// admin）—— 脸 ＋ person 关联两半一起清。
+  Future<Map<String, dynamic>> wipeFaces(String tenantId, String confirm) {
+    return _adminPost('/hippocampus/api/graph/visual/faces/wipe',
+        <String, dynamic>{'tenantId': tenantId, 'confirm': confirm});
+  }
+
+  /// **清空文件索引**（`POST /hippocampus/api/documents/wipe`，写门 admin）
+  /// —— 只清资料库的索引；用户设备上的原文件不归这张面管。
+  Future<Map<String, dynamic>> wipeDocuments(String tenantId, String confirm) {
+    return _adminPost('/hippocampus/api/documents/wipe',
+        <String, dynamic>{'tenantId': tenantId, 'confirm': confirm});
+  }
+
   /// **入账**（`POST /shadow/v1/bookkeeping/entries`，写门 admin）。
   ///
   /// ⚠️ 只有用户在本机点了「允许」才会走到这里（客户端工具
@@ -2415,7 +2439,7 @@ class TelencephalonClient {
   /// `engine`／`default_repo`（发起下载要用的两样）⇒ ⇒ 那边没有 ⇒ ⇒
   /// 「下载弹窗」的数据源是**这一份**，不是内置条目那份。
   Future<List<NeuronCatalogEntry>> neuronCatalog() async {
-    final decoded = await _getJson('/v1/models');
+    final decoded = await neuronCatalogJson();
     final map = decoded as Map<String, dynamic>;
     final raw = (map['data'] as List?) ?? const [];
     return raw
@@ -2423,6 +2447,47 @@ class TelencephalonClient {
         .map(NeuronCatalogEntry.fromJson)
         .toList();
   }
+
+  /// neuron 目录面（**可覆写** —— 测试的假 client 靠它）。
+  ///
+  /// ⚠️ 同 [neuronPreviewModelsJson] —— `_getJson` 私有 ⇒ ⇒ 假 client
+  /// 覆写不了 ⇒ ⇒ 本地候选那一读法在 widget 测试里会真发 HTTP ⇒ ⇒
+  /// 钩子**必须是公开名**（Dart 私有性是库级的）。
+  Future<dynamic> neuronCatalogJson() => _getJson('/v1/models');
+
+  /// neuron **已注册**的引擎清单（端脑面
+  /// `GET /api/telencephalon/neuron/preview/models`）。
+  ///
+  /// ⚠️ **这一面与 `/v1/models` 是两件事** —— 那边是**目录**（含还没下载
+  /// 的），这边是**注册表里此刻真的在的引擎**（llm / tts / asr / …）⇒ ⇒
+  /// 「盘上有」≠「注册成功」（内存装不下会被拒）⇒ ⇒ 选本地模型时以
+  /// **这一面**为准（注册成功 ＝ 真能跑起来）。
+  ///
+  /// ⚠️ **只取 `llm` 那一档** —— 对话上游就它（asr / tts / 那些不是
+  /// 对话模型）。
+  Future<List<NeuronRegisteredModel>> neuronRegisteredLlmModels() async {
+    final decoded = await neuronPreviewModelsJson();
+    final map = decoded as Map<String, dynamic>;
+    final raw = (map['models'] as List?) ?? const [];
+    return raw
+        .cast<Map<String, dynamic>>()
+        .map(NeuronRegisteredModel.fromJson)
+        .where((m) => m.capability == 'llm')
+        .toList();
+  }
+
+  /// 端脑的「已注册模型」面（**可覆写** —— 测试的假 client 靠它）。
+  ///
+  /// ⚠️ **为什么单独留一个可覆写的口子** —— `_getJson` 是**私有**的 ⇒ ⇒
+  /// 测试里的假 client 覆写不了 ⇒ ⇒ 本地候选那一读法在 widget 测试里
+  /// 会**真发 HTTP**（打到 127.0.0.1:1 ⇒ 失败）⇒ ⇒ 界面读不到本地
+  /// 候选 ⇒ ⇒ 判据测不到本地那一格。
+  ///
+  /// ⚠️ **必须是公开名** —— Dart 的私有性是**库级**的 ⇒ ⇒ 命名成
+  /// `_xxx` 时，测试文件里那个同名方法**不是覆写**（是另一个方法）⇒ ⇒
+  /// `@override` 直接编译错（override_on_non_overriding_member）。
+  Future<dynamic> neuronPreviewModelsJson() =>
+      _getJson('/api/telencephalon/neuron/preview/models');
 
   /// 发起下载（neuron `POST /v1/models/pull`）—— 成功码是 **202**。
   ///
@@ -3290,6 +3355,38 @@ class NeuronCatalogEntry {
 /// **500「Invalid ASR engine」** ⇒ ⇒ **失败要带出去**。
 bool shouldRegisterAsrEngine(NeuronCatalogEntry entry) =>
     entry.capabilities.contains('asr') && entry.engineImpl.isNotEmpty;
+
+/// neuron **注册表**里的一枚引擎（端脑面
+/// `GET /api/telencephalon/neuron/preview/models` 的 `models[]` 元素）。
+///
+/// ⚠️ **与 [NeuronCatalogEntry] 是两件事** —— 那边是**目录**（能下载的
+/// 清单，含还没下的）⇒ ⇒ 这边是**此刻真的注册着的引擎**（下载完 ＋ 注册
+/// 成功）⇒ ⇒ 「盘上有」不等于「注册成功」（内存装不下会被拒）⇒ ⇒
+/// 本地模型候选取**这一面**。
+class NeuronRegisteredModel {
+  /// 能力档（llm / tts / asr / …）。
+  final String capability;
+
+  /// **模型 id** —— neuron 注册表里的那个名字（**裸名**，没有 `llm/`
+  /// 前缀）⇒ ⇒ 请求体里 `model` 字段点名它，neuron 才解析得到。
+  final String modelId;
+
+  /// 运行时实现（candle / mistralrs / …）—— 自报，不猜。
+  final String engine;
+
+  const NeuronRegisteredModel({
+    required this.capability,
+    required this.modelId,
+    required this.engine,
+  });
+
+  factory NeuronRegisteredModel.fromJson(Map<String, dynamic> json) =>
+      NeuronRegisteredModel(
+        capability: (json['capability'] as String? ?? '').trim(),
+        modelId: (json['model_id'] as String? ?? '').trim(),
+        engine: (json['engine'] as String? ?? '').trim(),
+      );
+}
 
 /// **推理测试的结果**（端脑 `POST /neuron/preview/test` 的回包）。
 ///

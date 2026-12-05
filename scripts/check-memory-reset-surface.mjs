@@ -171,11 +171,26 @@ export function evaluate(sources) {
   }
 
   // R7 —— **两端都要打字确认**（启用条件 ＝ 打对了）
+  //
+  // ⚠️ 2026-12-05 锚翻新：移动端那格从「一格按钮」改成了「**分格清理**」
+  //   （用户逐字：多个清理按钮 ＋ 一个全部清理；点击弹窗、打字、确定）。
+  //   移动端的确认按钮搬进了确认弹窗（`_WipeConfirmDialog`），启用条件
+  //   仍是「打对了」（`matches ? …pop`）；口令两对——记忆格认
+  //   「完全重置／RESET ALL」（[`isResetConfirmed`]），wipe 四格认
+  //   「完全删除／DELETE ALL」（[`isWipeConfirmed`]）。桌面端还是旧形状
+  //   （单按钮，锚不动）⇒ 桌面端同形改造时那一半锚再翻（另刀）。
   {
     const dPhrases = RESET_PHRASES.every((p) => dCard.includes(p));
     const mPhrases = RESET_PHRASES.every((p) => mSection.includes(p));
     const dGate = dCard.includes('isResetConfirmed') && dCard.includes('disabled={!matches');
-    const mGate = mSection.includes('isResetConfirmed') && mSection.includes('_matches && !_working');
+    const mGate =
+      mSection.includes('isResetConfirmed') &&
+      mSection.includes('isWipeConfirmed') &&
+      // 确认弹窗（控制器归弹窗的 State——关闭动画期间 TextField 还活着）。
+      mSection.includes('_WipeConfirmDialog') &&
+      // 「确定」只在打对了才亮（`matches ? …pop`）。
+      mSection.includes('_matches ? ') &&
+      mSection.includes('pop(_typed.text)');
     if (!dPhrases || !mPhrases || !dGate || !mGate) {
       add('R7', 'shadow-desktop/src/components/settings/MemoryResetCard.tsx ＋ shadow-mobile/lib/widgets/settings/memory_reset_section.dart',
         '两端有一边**不是打字确认**（缺那两句口令／缺 `isResetConfirmed`／' +

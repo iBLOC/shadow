@@ -3499,15 +3499,62 @@ class AppLocalizationsEn extends AppLocalizations {
       'After saving: expired memories stop being recalled immediately; the stored rows are deleted on the next sweep (one hour by default).';
 
   @override
-  String get memoryResetTitle => 'Reset all memories';
+  String get memoryResetTitle =>
+      'Wipe this brain\'s memory, category by category';
 
   @override
   String get memoryResetDesc =>
-      'Delete every memory this brain\'s current identity holds: hot memories, cold memories, flashes, the facts in its graph, and the structure the ontology grew along with them (the built-in skeleton comes back on its own).';
+      'Wipe by category: memory & graph, the face library, the voiceprint library, files (the document index). Every button asks you to type a confirmation; there is also a wipe-all button.';
 
   @override
   String get memoryResetKeeps =>
-      'Untouched: conversations, bookkeeping, identity and persona, the documents in your library, and ontology template packages (re-ingest one to restore a model you built).';
+      'No button touches: conversations, bookkeeping, identity and persona, or ontology template packages. The files button only clears the index — your original files on this device are not touched.';
+
+  @override
+  String get memoryRowMemoriesTitle => 'Memory & graph';
+
+  @override
+  String get memoryRowMemoriesDesc =>
+      'Hot memories, cold memories, flashes, graph facts and graph nodes — back to a freshly installed brain (the built-in skeleton comes back on its own).';
+
+  @override
+  String get memoryWipeFacesTitle => 'Wipe the face library';
+
+  @override
+  String get memoryWipeFacesDesc =>
+      'Deletes every enrolled face and its person links — afterwards these faces can no longer be recognized.';
+
+  @override
+  String get memoryWipeVoiceprintsTitle => 'Wipe the voiceprint library';
+
+  @override
+  String get memoryWipeVoiceprintsDesc =>
+      'Deletes every enrolled voiceprint — afterwards these voices can no longer be recognized.';
+
+  @override
+  String get memoryWipeDocumentsTitle => 'Wipe files (document index)';
+
+  @override
+  String get memoryWipeDocumentsDesc =>
+      'Deletes the library\'s whole index (text and vectors). The original files on your device are not touched.';
+
+  @override
+  String get memoryWipeAllTitle => 'Wipe everything';
+
+  @override
+  String get memoryWipeAllDesc =>
+      'Runs all four in order: faces → voiceprints → files → memory & graph.';
+
+  @override
+  String get memoryWipeAction => 'Wipe';
+
+  @override
+  String get memoryWipeConfirmAction => 'Confirm delete';
+
+  @override
+  String memoryWipeResult(int count) {
+    return 'Deleted $count item(s).';
+  }
 
   @override
   String get memoryResetPhrase => 'RESET ALL';
