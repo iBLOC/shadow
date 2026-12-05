@@ -189,6 +189,7 @@
   "ttsEngine": "语音引擎",
   "ttsEngineBrain": "大脑（跟随默认模型）",
   "ttsSpeakFailed": "语音没播出来：{reason}",
+  "ttsDowngraded": "配置的语音模型本机跑不动，已改用系统语音：{reason}",
   "ttsSkipped": "已跳过朗读：{reason}",
   "ttsSkippedNotice": "已跳过朗读（{reason}）",
   "voiceNoticeOpenSettings": "语音设置",
@@ -394,6 +395,24 @@
   "logsNoMatch": "无匹配日志",
   "logsAutoScroll": "自动滚动",
   "logsCopied": "已复制到剪贴板",
+  "logsCopyErrorReport": "复制错误报告",
+  "@logsCopyErrorReport": {},
+  "logsErrorReportCopied": "错误报告已复制，可直接发给 agent",
+  "@logsErrorReportCopied": {},
+  "logsErrorReportEmpty": "当前没有错误可复制",
+  "@logsErrorReportEmpty": {},
+  "logsCopyFailed": "复制失败：{reason}",
+  "@logsCopyFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "logsEntryCopied": "这条日志已复制",
+  "@logsEntryCopied": {},
+  "logsCopyEntry": "复制这条",
+  "@logsCopyEntry": {},
   "mcpTitle": "MCP 服务管理",
   "mcpAddServer": "添加服务器",
   "mcpEmpty": "暂无 MCP 服务器",

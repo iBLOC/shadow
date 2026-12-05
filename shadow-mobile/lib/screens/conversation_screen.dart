@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../router/app_router.dart';
 import '../providers/chat_provider.dart';
 import '../services/capabilities/capability_i18n.dart';
+import '../services/error_reporter.dart';
 import '../services/client_tools/client_tool_registry.dart';
 import '../widgets/conversation_running_badge.dart';
 import '../providers/telencephalon_provider.dart';
@@ -603,13 +604,13 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
       await action();
     } catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
+      ErrorReporter.notify(
+        context,
+        tag: 'conversation_screen',
+        message:
             AppLocalizations.of(context)!
                 .conversationActionFailed(e.toString()),
-          ),
-        ),
+        error: e,
       );
     }
   }
@@ -648,10 +649,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
             .delete(conv.id);
       } catch (e) {
         if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.commonDeleteFailed(e.toString())),
-          ),
+        ErrorReporter.notify(
+          context,
+          tag: 'conversation_screen',
+          message: l10n.commonDeleteFailed(e.toString()),
+          error: e,
         );
       }
     });
@@ -708,15 +710,14 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
           ),
         );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              l10n.conversationBatchDeletePartial(
-                result.failedIds.length,
-                result.firstError ?? '',
-              ),
-            ),
+        ErrorReporter.notify(
+          context,
+          tag: 'conversation_screen',
+          message: l10n.conversationBatchDeletePartial(
+            result.failedIds.length,
+            result.firstError ?? '',
           ),
+          error: result.firstError,
         );
       }
     });

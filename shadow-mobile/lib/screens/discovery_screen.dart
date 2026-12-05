@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../providers/ziti_config_provider.dart';
 import '../router/app_router.dart';
+import '../services/error_reporter.dart';
 import '../services/mdns_discovery.dart';
 import '../services/ziti_config_service.dart';
 import '../generated/l10n/app_localizations.dart';
@@ -92,6 +93,7 @@ class DiscoveryNotifier extends StateNotifier<DiscoveryState> {
         lastScan: DateTime.now(),
       );
     } catch (e) {
+      ErrorReporter.report(tag: 'discovery_screen', error: e);
       state = state.copyWith(
         isScanning: false,
         error: e.toString(),

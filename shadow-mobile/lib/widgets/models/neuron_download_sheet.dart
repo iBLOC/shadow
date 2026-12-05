@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../generated/l10n/app_localizations.dart';
 import '../../providers/neuron_pull_provider.dart';
+import '../../services/error_reporter.dart';
 import '../../services/telencephalon/telencephalon_client.dart';
 import '../../theme/app_colors.dart';
 import 'capability_labels.dart';
@@ -86,9 +87,12 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
       await ref.read(neuronPullProvider.notifier).download(entry);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      ErrorReporter.notify(
         context,
-      ).showSnackBar(SnackBar(content: Text(e.toString())));
+        tag: 'neuron_download_sheet',
+        message: e.toString(),
+        error: e,
+      );
     }
   }
 
@@ -98,9 +102,12 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
       await ref.read(neuronPullProvider.notifier).cancel(jobId);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      ErrorReporter.notify(
         context,
-      ).showSnackBar(SnackBar(content: Text(e.toString())));
+        tag: 'neuron_download_sheet',
+        message: e.toString(),
+        error: e,
+      );
     }
   }
 
@@ -122,8 +129,11 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
       await ref.read(neuronPullProvider.notifier).delete(entry);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${l10n.providersDeleteFailed}：$e')),
+      ErrorReporter.notify(
+        context,
+        tag: 'neuron_download_sheet',
+        message: '${l10n.providersDeleteFailed}：$e',
+        error: e,
       );
     }
   }
@@ -137,9 +147,11 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
     ref.listen<NeuronPullState>(neuronPullProvider, (prev, next) {
       final notice = next.notice;
       if (notice != null && prev?.notice != notice) {
-        ScaffoldMessenger.of(
+        ErrorReporter.notify(
           context,
-        ).showSnackBar(SnackBar(content: Text(notice)));
+          tag: 'neuron_download_sheet',
+          message: notice,
+        );
         ref.read(neuronPullProvider.notifier).clearNotice();
       }
     });

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../generated/l10n/app_localizations.dart';
 import '../providers/flow_provider.dart';
+import '../services/error_reporter.dart';
 import '../services/telencephalon/telencephalon_client.dart';
 
 class FlowsScreen extends ConsumerStatefulWidget {
@@ -211,7 +212,12 @@ class _FlowsList extends ConsumerWidget {
                 }
               } catch (e) {
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Run failed: $e')));
+                  ErrorReporter.notify(
+                    context,
+                    tag: 'flows_screen',
+                    message: 'Run failed: $e',
+                    error: e,
+                  );
                 }
               }
             },
@@ -278,8 +284,11 @@ class _FlowsList extends ConsumerWidget {
       );
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Resume failed: $e')),
+        ErrorReporter.notify(
+          context,
+          tag: 'flows_screen',
+          message: 'Resume failed: $e',
+          error: e,
         );
       }
     }

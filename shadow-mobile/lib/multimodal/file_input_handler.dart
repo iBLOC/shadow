@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 
+import '../../services/error_reporter.dart';
+
 class FileInputHandler {
   Future<File?> pickFile({List<String>? allowedExtensions}) async {
     try {
@@ -16,6 +18,11 @@ class FileInputHandler {
       }
       return null;
     } catch (e) {
+      ErrorReporter.report(
+        tag: 'file_input_handler',
+        error: e,
+        summary: '选文件失败',
+      );
       return null;
     }
   }
@@ -38,6 +45,11 @@ class FileInputHandler {
       }
       return [];
     } catch (e) {
+      ErrorReporter.report(
+        tag: 'file_input_handler',
+        error: e,
+        summary: '选多个文件失败',
+      );
       return [];
     }
   }

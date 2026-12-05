@@ -1,169 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../generated/l10n/app_localizations.dart';
-import '../l10n/current_l10n.dart';
+import '../providers/log_provider.dart';
+import '../services/error_reporter.dart';
+import '../services/log_service.dart';
 
-/// 日志级别
-enum LogLevel {
-  debug,
-  info,
-  warning,
-  error,
-  fatal,
-}
-
-/// 日志条目
-class LogEntry {
-  final String id;
-  final DateTime timestamp;
-  final LogLevel level;
-  final String source;
-  final String message;
-  final String? stack;
-  final Map<String, dynamic>? metadata;
-
-  const LogEntry({
-    required this.id,
-    required this.timestamp,
-    required this.level,
-    required this.source,
-    required this.message,
-    this.stack,
-    this.metadata,
-  });
-
-  String get levelLabel {
-    switch (level) {
-      case LogLevel.debug:
-        return 'DEBUG';
-      case LogLevel.info:
-        return 'INFO';
-      case LogLevel.warning:
-        return 'WARN';
-      case LogLevel.error:
-        return 'ERROR';
-      case LogLevel.fatal:
-        return 'FATAL';
-    }
-  }
-
-  Color get levelColor {
-    switch (level) {
-      case LogLevel.debug:
-        return Colors.grey;
-      case LogLevel.info:
-        return Colors.blue;
-      case LogLevel.warning:
-        return Colors.orange;
-      case LogLevel.error:
-        return Colors.red;
-      case LogLevel.fatal:
-        return Colors.purple;
-    }
-  }
-}
-
-/// 日志状态
-class LogsState {
-  final List<LogEntry> entries;
-  final LogLevel? filterLevel;
-  final String? filterSource;
-
-  const LogsState({
-    this.entries = const [],
-    this.filterLevel,
-    this.filterSource,
-  });
-
-  LogsState copyWith({
-    List<LogEntry>? entries,
-    LogLevel? filterLevel,
-    String? filterSource,
-    bool clearFilter = false,
-  }) {
-    return LogsState(
-      entries: entries ?? this.entries,
-      filterLevel: clearFilter ? null : (filterLevel ?? this.filterLevel),
-      filterSource: clearFilter ? null : (filterSource ?? this.filterSource),
-    );
-  }
-
-  List<LogEntry> get filteredEntries {
-    return entries.where((entry) {
-      if (filterLevel != null && entry.level != filterLevel) return false;
-      if (filterSource != null && entry.source != filterSource) return false;
-      return true;
-    }).toList();
-  }
-
-  List<String> get sources {
-    return entries.map((e) => e.source).toSet().toList()..sort();
-  }
-}
-
-/// 日志状态管理
-class LogsNotifier extends StateNotifier<LogsState> {
-  LogsNotifier() : super(const LogsState()) {
-    _init();
-  }
-
-  void _init() {
-    // 添加示例日志
-    final l10n = currentL10n();
-    addLog(LogEntry(
-      id: '1',
-      timestamp: DateTime.now().subtract(const Duration(minutes: 5)),
-      level: LogLevel.info,
-      source: 'telencephalon',
-      message: l10n.logsTelencephalonStarted,
-    ));
-    addLog(LogEntry(
-      id: '2',
-      timestamp: DateTime.now().subtract(const Duration(minutes: 3)),
-      level: LogLevel.warning,
-      source: 'prefrontal',
-      message: l10n.logsDbTimeoutRetry,
-    ));
-    addLog(LogEntry(
-      id: '3',
-      timestamp: DateTime.now().subtract(const Duration(minutes: 1)),
-      level: LogLevel.error,
-      source: 'telencephalon',
-      message: l10n.logsHippocampusUnreachable,
-      stack: 'ConnectionError: http://localhost:8081\n  at HttpClient._send\n  at TelencephalonClient.health',
-    ));
-  }
-
-  void addLog(LogEntry entry) {
-    state = state.copyWith(
-      entries: [entry, ...state.entries],
-    );
-  }
-
-  void clear() {
-    state = state.copyWith(entries: []);
-  }
-
-  void setFilterLevel(LogLevel? level) {
-    state = state.copyWith(filterLevel: level, clearFilter: level == null);
-  }
-
-  void setFilterSource(String? source) {
-    state = state.copyWith(filterSource: source, clearFilter: source == null);
-  }
-
-  void clearFilters() {
-    state = state.copyWith(clearFilter: true);
-  }
-}
-
-/// 日志状态Provider
-final logsProvider = StateNotifierProvider<LogsNotifier, LogsState>((ref) {
-  return LogsNotifier();
-});
-
-/// 日志页面
+/// **系统日志页**（路由 /logs）。
+///
+/// ## ⚠️ 这一页以前装的是**编造的示例日志**
+///
+/// `_init()` 里硬塞了三条（「端脑启动成功」／「数据库超时」／「连不上
+/// 海马体」）⇒ ⇒ 用户点进来看见的是**假数据**⇒ ⇒ 「日志页有内容」
+/// 这件事**与真相无关**⇒ ⇒ 真机上一头雾水 ⇒ ⇒ 「界面说谎」的老毛病。
+///
+/// ⇒ 这一刀改成**只读日志面**（LogService，与设置 → 高级 → 日志**同
+/// 一份**）⇒ ⇒ 页面显示的就是面板那一份 ⇒ ⇒ 一个真相源。
+///
+/// ## 这一刀同时补上的那一格
+///
+/// ❶ **复制错误报告** —— 一次复制 ⇒ ⇒ 直接粘给 agent 修。
+/// ❷ **复制这一条** —— 单条也能单独发给 agent。
+/// ❸ **展开看栈** —— 点开一条 ⇒ ⇒ 栈与正文分两格（栈不再混进正文）。
 class LogsPage extends ConsumerStatefulWidget {
   const LogsPage({super.key});
 
@@ -172,189 +31,115 @@ class LogsPage extends ConsumerStatefulWidget {
 }
 
 class _LogsPageState extends ConsumerState<LogsPage> {
-  String? _expandedId;
+  /// **复制错误报告** —— 装的是整个日志缓冲里的**全部 error**。
+  ///
+  /// ⚠️ **不分来源、不分筛选** ⇒ ⇒ 一份报告＝「这一轮出过的所有错」
+  ///    ⇒ ⇒ 一次复制就够 ⇒ ⇒ 筛选是**看**的旋钮，不是**抄**的旋钮。
+  Future<void> _copyErrorReport(List<LogEntry> logs) async {
+    final l10n = AppLocalizations.of(context)!;
+    final hasError = logs.any((l) => l.level == LogLevel.error);
+    if (!hasError) {
+      _toast(l10n.logsErrorReportEmpty);
+      return;
+    }
+    try {
+      await Clipboard.setData(
+        ClipboardData(text: formatErrorReport(logs: logs)),
+      );
+      _toast(l10n.logsErrorReportCopied);
+    } catch (e) {
+      // ⚠️ **失败不许长得像成功** —— 复制失败必须把原因说出来。
+      _toast(l10n.logsCopyFailed(e.toString()));
+    }
+  }
 
-  @override
-  Widget build(BuildContext context) {
-    final logsState = ref.watch(logsProvider);
+  Future<void> _copyEntry(LogEntry entry) async {
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      await Clipboard.setData(
+        ClipboardData(text: formatLogEntryForClipboard(entry)),
+      );
+      _toast(l10n.logsEntryCopied);
+    } catch (e) {
+      _toast(l10n.logsCopyFailed(e.toString()));
+    }
+  }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(AppLocalizations.of(context)!.logsTitle),
-        actions: [
-          // 过滤按钮
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.filter_list),
-            onSelected: (value) {
-              if (value == 'clear') {
-                ref.read(logsProvider.notifier).clearFilters();
-              } else if (value.startsWith('level_')) {
-                final level = LogLevel.values[int.parse(value.split('_')[1])];
-                ref.read(logsProvider.notifier).setFilterLevel(level);
-              } else if (value.startsWith('source_')) {
-                final source = value.substring(7);
-                ref.read(logsProvider.notifier).setFilterSource(source);
-              }
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: 'clear',
-                child: Text(AppLocalizations.of(context)!.logsClearFilter),
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// **展开一条** —— 正文与栈分两格，栈可单独复制。
+  Future<void> _showDetail(LogEntry entry) async {
+    final l10n = AppLocalizations.of(context)!;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(entry.tag.isEmpty ? entry.source.name : entry.tag),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${entry.timestamp.toIso8601String()} · '
+                '${entry.level.name.toUpperCase()} · '
+                '${entry.source.name}',
+                style: Theme.of(dialogContext).textTheme.bodySmall,
               ),
-              const PopupMenuDivider(),
-              ...LogLevel.values.map((level) => PopupMenuItem(
-                value: 'level_${level.index}',
-                child: Row(
-                  children: [
-                    Container(
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        color: _getLevelColor(level),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(level.name.toUpperCase()),
-                  ],
+              const SizedBox(height: 12),
+              Text(entry.message),
+              if (entry.stack != null && entry.stack!.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Stack',
+                  style: Theme.of(dialogContext).textTheme.labelLarge,
                 ),
-              )),
-              if (logsState.sources.isNotEmpty) ...[
-                const PopupMenuDivider(),
-                ...logsState.sources.map((source) => PopupMenuItem(
-                  value: 'source_$source',
-                  child: Text(source),
-                )),
+                const SizedBox(height: 4),
+                SelectableText(
+                  entry.stack!,
+                  style: const TextStyle(
+                    fontFamily: 'monospace',
+                    fontSize: 11,
+                  ),
+                ),
               ],
             ],
           ),
-          // 清除按钮
-          IconButton(
-            icon: const Icon(Icons.delete_outline),
+        ),
+        actions: [
+          TextButton(
             onPressed: () {
-              showDialog(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: Text(AppLocalizations.of(context)!.logsClearAll),
-                  content: Text(AppLocalizations.of(context)!.logsClearConfirm),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: Text(AppLocalizations.of(context)!.cancel),
-                    ),
-                    ElevatedButton(
-                      onPressed: () {
-                        ref.read(logsProvider.notifier).clear();
-                        Navigator.of(context).pop();
-                      },
-                      child: Text(AppLocalizations.of(context)!.logsClear),
-                    ),
-                  ],
-                ),
-              );
+              _copyEntry(entry);
+              Navigator.of(dialogContext).pop();
             },
+            child: Text(l10n.logsCopyEntry),
           ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // 过滤状态显示
-          if (logsState.filterLevel != null || logsState.filterSource != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              color: Colors.grey.shade100,
-              child: Row(
-                children: [
-                  const Icon(Icons.filter_list, size: 16),
-                  const SizedBox(width: 8),
-                  Text(
-                    AppLocalizations.of(context)!.logsFilterLabel(logsState.filterLevel?.name ?? '', logsState.filterSource ?? ''),
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 16),
-                    tooltip:
-                        AppLocalizations.of(context)!.commonClearFilters,
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () =>
-                        ref.read(logsProvider.notifier).clearFilters(),
-                  ),
-                ],
-              ),
-            ),
-
-          // 日志列表
-          Expanded(
-            child: logsState.filteredEntries.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.article_outlined,
-                          size: 64,
-                          color: Colors.grey.shade400,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          logsState.entries.isEmpty ? AppLocalizations.of(context)!.logsEmpty : AppLocalizations.of(context)!.logsNoMatch,
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: Colors.grey.shade600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                : ListView.builder(
-                    itemCount: logsState.filteredEntries.length,
-                    itemBuilder: (context, index) {
-                      final entry = logsState.filteredEntries[index];
-                      final isExpanded = _expandedId == entry.id;
-                      return _LogEntryCard(
-                        entry: entry,
-                        isExpanded: isExpanded,
-                        onTap: () {
-                          setState(() {
-                            _expandedId = isExpanded ? null : entry.id;
-                          });
-                        },
-                        onCopy: () => _copyToClipboard(entry),
-                      );
-                    },
-                  ),
-          ),
-
-          // 底部统计
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  AppLocalizations.of(context)!.logsTotalCount(logsState.entries.length),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey.shade500,
-                  ),
-                ),
-                Text(
-                  AppLocalizations.of(context)!.logsShownCount(logsState.filteredEntries.length),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey.shade500,
-                  ),
-                ),
-              ],
-            ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.cancel),
           ),
         ],
       ),
     );
   }
 
-  Color _getLevelColor(LogLevel level) {
+  IconData _levelIcon(LogLevel level) {
+    switch (level) {
+      case LogLevel.debug:
+        return Icons.bug_report;
+      case LogLevel.info:
+        return Icons.info;
+      case LogLevel.warning:
+        return Icons.warning;
+      case LogLevel.error:
+        return Icons.error;
+    }
+  }
+
+  Color _levelColor(LogLevel level) {
     switch (level) {
       case LogLevel.debug:
         return Colors.grey;
@@ -364,137 +149,145 @@ class _LogsPageState extends ConsumerState<LogsPage> {
         return Colors.orange;
       case LogLevel.error:
         return Colors.red;
-      case LogLevel.fatal:
-        return Colors.purple;
     }
   }
-
-  void _copyToClipboard(LogEntry entry) {
-    final buffer = StringBuffer()
-      ..writeln('[${entry.timestamp.toIso8601String()}] ${entry.levelLabel} ${entry.source}')
-      ..writeln(entry.message);
-    if (entry.stack != null) {
-      buffer.writeln('\nStack Trace:');
-      buffer.writeln(entry.stack);
-    }
-    Clipboard.setData(ClipboardData(text: buffer.toString()));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(AppLocalizations.of(context)!.logsCopied)),
-    );
-  }
-}
-
-/// 日志条目卡片
-class _LogEntryCard extends StatelessWidget {
-  final LogEntry entry;
-  final bool isExpanded;
-  final VoidCallback onTap;
-  final VoidCallback onCopy;
-
-  const _LogEntryCard({
-    required this.entry,
-    required this.isExpanded,
-    required this.onTap,
-    required this.onCopy,
-  });
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 头部：级别、来源、时间
-              Row(
+    final l10n = AppLocalizations.of(context)!;
+    final logState = ref.watch(logServiceProvider);
+    final logs = logState.filteredLogs;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.logsTitle),
+        actions: [
+          // 级别筛选
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.filter_list),
+            tooltip: l10n.logsClearFilter,
+            onSelected: (value) {
+              if (value == 'all') {
+                ref.read(logServiceProvider.notifier).setLevelFilter(null);
+                return;
+              }
+              ref
+                  .read(logServiceProvider.notifier)
+                  .setLevelFilter(LogLevel.values.byName(value));
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: 'all',
+                child: Text(l10n.logsAllLevels),
+              ),
+              ...LogLevel.values.map(
+                (level) => PopupMenuItem(
+                  value: level.name,
+                  child: Text(level.name.toUpperCase()),
+                ),
+              ),
+            ],
+          ),
+          // **复制错误报告**
+          IconButton(
+            icon: const Icon(Icons.copy_all),
+            tooltip: l10n.logsCopyErrorReport,
+            onPressed: () => _copyErrorReport(logState.logs),
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete_outline),
+            tooltip: l10n.logsClearAll,
+            onPressed: () {
+              ref.read(logServiceProvider.notifier).clearLogs();
+            },
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (logState.levelFilter != null || logState.sourceFilter != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
                 children: [
-                  // 级别标签
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: entry.levelColor.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: entry.levelColor.withOpacity(0.3)),
-                    ),
-                    child: Text(
-                      entry.levelLabel,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: entry.levelColor,
-                      ),
-                    ),
-                  ),
+                  const Icon(Icons.filter_list, size: 16),
                   const SizedBox(width: 8),
-                  // 来源
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade200,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
+                  Expanded(
                     child: Text(
-                      entry.source,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: Colors.grey.shade700,
+                      l10n.logsFilterLabel(
+                        logState.levelFilter?.name ?? '',
+                        logState.sourceFilter?.name ?? '',
                       ),
+                      style: const TextStyle(fontSize: 12),
                     ),
                   ),
-                  const Spacer(),
-                  // 时间
-                  Text(
-                    '${entry.timestamp.hour}:${entry.timestamp.minute.toString().padLeft(2, '0')}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey.shade500,
-                    ),
-                  ),
-                  // 复制按钮
                   IconButton(
-                    icon: const Icon(Icons.copy, size: 16),
-                    onPressed: onCopy,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
+                    icon: const Icon(Icons.close, size: 16),
+                    tooltip: l10n.commonClearFilters,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () {
+                      final notifier =
+                          ref.read(logServiceProvider.notifier);
+                      notifier.setLevelFilter(null);
+                      notifier.setSourceFilter(null);
+                    },
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              // 消息内容
-              Text(
-                entry.message,
-                style: const TextStyle(fontSize: 14),
-                maxLines: isExpanded ? null : 2,
-                overflow: isExpanded ? null : TextOverflow.ellipsis,
-              ),
-              // 展开的堆栈信息
-              if (isExpanded && entry.stack != null) ...[
-                const SizedBox(height: 12),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade100,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    entry.stack!,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontFamily: 'monospace',
-                      color: Colors.grey.shade700,
+            ),
+          Expanded(
+            child: logs.isEmpty
+                ? Center(
+                    child: Text(
+                      logState.logs.isEmpty ? l10n.logsEmpty : l10n.logsNoMatch,
+                      style: const TextStyle(color: Colors.grey),
                     ),
+                  )
+                : ListView.builder(
+                    itemCount: logs.length,
+                    itemBuilder: (context, index) {
+                      final entry = logs[index];
+                      final color = _levelColor(entry.level);
+                      return ListTile(
+                        dense: true,
+                        leading: Icon(_levelIcon(entry.level), color: color),
+                        title: Text(
+                          entry.message,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          '${entry.timestamp.toIso8601String()} · '
+                          '[${entry.source.name}] ${entry.tag}',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        onTap: () => _showDetail(entry),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.copy, size: 18),
+                          tooltip: l10n.logsCopyEntry,
+                          onPressed: () => _copyEntry(entry),
+                        ),
+                      );
+                    },
                   ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  l10n.logsTotalCount(logState.logs.length),
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+                Text(
+                  l10n.logsShownCount(logs.length),
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
                 ),
               ],
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

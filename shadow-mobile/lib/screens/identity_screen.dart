@@ -5,6 +5,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../generated/l10n/app_localizations.dart';
 import '../providers/identity_provider.dart';
+import '../services/error_reporter.dart';
 import '../theme/app_tokens.g.dart';
 import '../widgets/glass_app_bar.dart';
 import '../widgets/settings/settings_row.dart';
@@ -85,6 +86,10 @@ class _IdentityScreenState extends ConsumerState<IdentityScreen> {
           ? currentL10nOf(context).identityExportFailed
           : null;
     });
+    // ⚠️ **失败也进日志面**（用户看得见的错 ⇒ agent 拿得走）。
+    if (code == null) {
+      ErrorReporter.report(tag: 'identity_screen', error: _message!);
+    }
   }
 
   Future<void> _copyCode() async {
@@ -117,6 +122,10 @@ class _IdentityScreenState extends ConsumerState<IdentityScreen> {
         _message = currentL10nOf(context).identityImportDone;
       }
     });
+    // ⚠️ **失败也进日志面**（用户看得见的错 ⇒ agent 拿得走）。
+    if (tenant == null) {
+      ErrorReporter.report(tag: 'identity_screen', error: _message!);
+    }
   }
 
   @override

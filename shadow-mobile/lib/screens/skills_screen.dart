@@ -4,6 +4,7 @@ import '../services/database/database_helper.dart';
 import '../services/database/repository_factory.dart';
 import '../services/database/repositories.dart';
 import '../services/database/skill.dart';
+import '../services/error_reporter.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/empty_state.dart';
 import '../theme/app_colors.dart';
@@ -60,6 +61,7 @@ class SkillsNotifier extends StateNotifier<SkillsState> {
       final skills = await _repository.getAll();
       state = state.copyWith(skills: skills, isLoading: false);
     } catch (e) {
+      ErrorReporter.report(tag: 'skills_screen', error: e);
       state = state.copyWith(isLoading: false, error: e.toString());
     }
   }
@@ -69,6 +71,7 @@ class SkillsNotifier extends StateNotifier<SkillsState> {
       await _repository.toggleSkill(id);
       await loadSkills();
     } catch (e) {
+      ErrorReporter.report(tag: 'skills_screen', error: e);
       state = state.copyWith(error: e.toString());
     }
   }
@@ -85,6 +88,7 @@ class SkillsNotifier extends StateNotifier<SkillsState> {
       await _repository.insert(skill);
       await loadSkills();
     } catch (e) {
+      ErrorReporter.report(tag: 'skills_screen', error: e);
       state = state.copyWith(error: e.toString());
     }
   }
@@ -94,6 +98,7 @@ class SkillsNotifier extends StateNotifier<SkillsState> {
       await _repository.delete(id);
       await loadSkills();
     } catch (e) {
+      ErrorReporter.report(tag: 'skills_screen', error: e);
       state = state.copyWith(error: e.toString());
     }
   }

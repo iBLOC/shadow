@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import '../../services/error_reporter.dart';
 import '../services/pcm_audio_recorder.dart';
 
 enum AudioInputState { idle, recording, processing }
@@ -42,6 +43,11 @@ class AudioInputHandler {
       hasPermission = await Permission.microphone.request().isGranted;
       if (!hasPermission) {
         debugPrint('AudioInputHandler: Microphone permission denied');
+        ErrorReporter.report(
+          tag: 'audio_input_handler',
+          error: 'Microphone permission denied',
+          summary: '录音失败',
+        );
         return null;
       }
     }
@@ -50,6 +56,11 @@ class AudioInputHandler {
     final success = await _recorder.startRecording();
     if (!success) {
       debugPrint('AudioInputHandler: Failed to start recording');
+      ErrorReporter.report(
+        tag: 'audio_input_handler',
+        error: 'Failed to start recording',
+        summary: '录音失败',
+      );
       return null;
     }
 
@@ -126,6 +137,11 @@ class AudioInputHandler {
       return path;
     } catch (e) {
       debugPrint('AudioInputHandler: Failed to save audio: $e');
+      ErrorReporter.report(
+        tag: 'audio_input_handler',
+        error: e,
+        summary: '保存录音失败',
+      );
       return null;
     }
   }

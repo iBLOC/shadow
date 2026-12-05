@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../services/capabilities/capability.dart';
 import '../services/capabilities/capability_declaration.dart';
 import '../services/client_tools/client_tool_registry.dart';
+import '../services/error_reporter.dart';
 import 'agui_client.dart';
 import 'agui_events.dart';
 
@@ -57,12 +58,22 @@ AguiToolDecision decideAguiToolCall({
   required AuthorizationMode Function(Capability capability) modeFor,
 }) {
   if (name.isEmpty) {
+    ErrorReporter.report(
+      tag: 'agui_device_tool',
+      error: 'tool call without a name',
+      summary: 'AG-UI 工具调用失败',
+    );
     return const AguiToolDecision.failed('tool call without a name');
   }
   final ClientTool? tool = registry.lookup(name);
   if (tool == null) {
     // ⚠️ 端脑点了一个这台设备不会的活 ⇒ ⇒ **明确失败** ⇒ ⇒ 模型不会
     // 永远等一个不来的结果。
+    ErrorReporter.report(
+      tag: 'agui_device_tool',
+      error: 'unsupported tool: $name',
+      summary: 'AG-UI 工具调用失败',
+    );
     return AguiToolDecision.failed('unsupported tool: $name');
   }
   final Capability? capability = tool.capability;
@@ -79,10 +90,20 @@ AguiToolDecision decideAguiToolCall({
     if (decoded is Map) {
       args = decoded.cast<String, dynamic>();
     } else {
+      ErrorReporter.report(
+        tag: 'agui_device_tool',
+        error: 'tool arguments are not an object',
+        summary: 'AG-UI 工具调用失败',
+      );
       return const AguiToolDecision.failed('tool arguments are not an object');
     }
   } catch (e) {
     // ⚠️ **参数坏掉不许当成空参数跑** ⇒ ⇒ 那是「跑一个错的活」。
+    ErrorReporter.report(
+      tag: 'agui_device_tool',
+      error: e,
+      summary: 'AG-UI 工具参数不是合法 JSON',
+    );
     return AguiToolDecision.failed('tool arguments are not valid JSON: $e');
   }
   final declaration = evaluatePermissionDeclaration(
@@ -90,6 +111,13 @@ AguiToolDecision decideAguiToolCall({
     declared: declaredPermissionsOf(args),
   );
   if (!declaration.ok) {
+    ErrorReporter.report(
+      tag: 'agui_device_tool',
+      error: 'permission declaration mismatch: '
+          'declared=[${declaration.declared.join(',')}] '
+          'required=[${declaration.required.join(',')}]',
+      summary: 'AG-UI 权限声明对不上',
+    );
     return AguiToolDecision.failed(
       'permission declaration mismatch: '
       'declared=[${declaration.declared.join(',')}] '
@@ -118,9 +146,19 @@ List<AguiInlineFile> aguiInlineFilesFromAttachments(
     final String? mediaType = payload['media_type'];
     final String? data = payload['data'];
     if (mediaType == null || mediaType.isEmpty) {
+      ErrorReporter.report(
+        tag: 'agui_device_tool',
+        error: 'attachment has no media_type',
+        summary: 'AG-UI 附件形状不对',
+      );
       throw AguiProtocolException('attachment has no media_type');
     }
     if (data == null || data.isEmpty) {
+      ErrorReporter.report(
+        tag: 'agui_device_tool',
+        error: 'attachment has no data',
+        summary: 'AG-UI 附件形状不对',
+      );
       throw AguiProtocolException('attachment has no data');
     }
     files.add(AguiInlineFile(

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../screens/task_board_screen.dart';
 import 'task_edit_dialog.dart';
 import '../generated/l10n/app_localizations.dart';
+import '../services/error_reporter.dart';
 
 /// 任务详情弹窗 - 显示完整任务信息 + 子任务列表 + 子任务进度。
 /// 点击任务卡片时打开。
@@ -66,8 +67,12 @@ class _TaskDetailDialogState extends ConsumerState<TaskDetailDialog>
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context)!.commonDeleteFailed(e.toString()))),
+        ErrorReporter.notify(
+          context,
+          tag: 'task_detail_dialog',
+          message:
+              AppLocalizations.of(context)!.commonDeleteFailed(e.toString()),
+          error: e,
         );
       }
     }
@@ -79,8 +84,11 @@ class _TaskDetailDialogState extends ConsumerState<TaskDetailDialog>
       await ref.read(tasksNotifierProvider.notifier).confirmTask(widget.task.id);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$e')),
+        ErrorReporter.notify(
+          context,
+          tag: 'task_detail_dialog',
+          message: '$e',
+          error: e,
         );
       }
     }

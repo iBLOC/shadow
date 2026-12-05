@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../generated/l10n/app_localizations.dart';
 import '../../providers/telencephalon_provider.dart';
+import '../../services/error_reporter.dart';
 import '../../services/telencephalon/telencephalon_client.dart';
 import '../../theme/app_colors.dart';
 
@@ -38,6 +39,17 @@ Future<void> runNeuronInferenceTest(
       capability: capability,
       modelId: entry.modelId,
     );
+    // ⚠️ **失败也进日志面** —— 失败只活在对话框里（关掉就没了）⇒ ⇒ 用户
+    // 拿不走 ⇒ ⇒ 也得能发给 agent 修（弹窗那一格一个字不改）。
+    if (!outcome.ok) {
+      ErrorReporter.report(
+        tag: 'neuron_inference_test',
+        error: (outcome.error ?? '').isNotEmpty
+            ? outcome.error!
+            : l10n.providersTestFailed,
+        summary: l10n.providersTestFailed,
+      );
+    }
     if (!context.mounted) return;
     await showDialog<void>(
       context: context,
@@ -88,6 +100,12 @@ Future<void> runNeuronInferenceTest(
     );
   } catch (e) {
     // 客户端层抛的（网络不通／非 200）⇒ 原话照贴，照样开弹窗。
+    // ⚠️ **失败也进日志面**（弹窗关掉就没了 ⇒ ⇒ 用户拿不走）。
+    ErrorReporter.report(
+      tag: 'neuron_inference_test',
+      error: e,
+      summary: l10n.providersTestFailed,
+    );
     if (!context.mounted) return;
     await showDialog<void>(
       context: context,

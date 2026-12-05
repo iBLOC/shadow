@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
+import 'error_reporter.dart';
+
 /// 零信任模式 —— 这台手机在零信任网里扮演什么角色。
 enum ZitiMode {
   /// 不走零信任（默认）：本地跑自己的大脑。
@@ -188,6 +190,10 @@ class ZitiConfigService {
         identityPath: rawPath.isEmpty ? null : rawPath,
       );
     } catch (_) {
+      ErrorReporter.report(
+        tag: 'ziti_config_service',
+        error: '读取 ziti 配置失败（这一格被当成「没配」）',
+      );
       return const ZitiConfig();
     }
   }
@@ -312,6 +318,10 @@ class ZitiConfigService {
         hasKey: _pemPresent(decoded['key'], path),
       );
     } catch (_) {
+      ErrorReporter.report(
+        tag: 'ziti_config_service',
+        error: '读取 ziti 身份文件失败（这一格被当成「没有身份」）',
+      );
       return null;
     }
   }

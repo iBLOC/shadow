@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../screens/task_board_screen.dart';
 import '../generated/l10n/app_localizations.dart';
+import '../services/error_reporter.dart';
 
 /// 任务编辑弹窗。
 ///
@@ -77,6 +78,9 @@ class _TaskEditDialogState extends ConsumerState<TaskEditDialog> {
           );
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
+      // ⚠️ **失败也进日志面** —— 这一格是**就地显示**（不弹 SnackBar）
+      // ⇒ ⇒ 走 report（只记，不弹）⇒ ⇒ 界面那一格一个字不改。
+      ErrorReporter.report(tag: 'task_edit_dialog', error: e);
       if (mounted) {
         setState(() {
           _errorMessage = e.toString();

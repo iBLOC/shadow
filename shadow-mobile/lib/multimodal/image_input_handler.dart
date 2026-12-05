@@ -4,6 +4,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 
+import '../../services/error_reporter.dart';
+
 class ImageInputHandler {
   final ImagePicker _picker = ImagePicker();
 
@@ -43,12 +45,22 @@ class ImageInputHandler {
         debugPrint(
           'ImageInputHandler: 相册选到的文件不存在: ${image.path}',
         );
+        ErrorReporter.report(
+          tag: 'image_input_handler',
+          error: '相册选到的文件不存在: ${image.path}',
+          summary: '选图失败',
+        );
         return null;
       }
       debugPrint('ImageInputHandler: 没有选图');
       return null;
     } catch (e) {
       debugPrint('ImageInputHandler: 选图出错: $e');
+      ErrorReporter.report(
+        tag: 'image_input_handler',
+        error: e,
+        summary: '选图失败',
+      );
       return null;
     }
   }
@@ -60,6 +72,11 @@ class ImageInputHandler {
   Future<File?> importCapture(File source, {required String dirName}) async {
     if (!await source.exists()) {
       debugPrint('ImageInputHandler: 拍到的文件不存在: ${source.path}');
+      ErrorReporter.report(
+        tag: 'image_input_handler',
+        error: '拍到的文件不存在: ${source.path}',
+        summary: '导入相机图片失败',
+      );
       return null;
     }
     final name = source.path.split('/').last;
@@ -93,6 +110,11 @@ class ImageInputHandler {
       return newPath;
     } catch (e) {
       debugPrint('ImageInputHandler: Error saving camera image: $e');
+      ErrorReporter.report(
+        tag: 'image_input_handler',
+        error: e,
+        summary: '保存相机图片失败',
+      );
       if (e is FileSystemException) {
         debugPrint(
           'ImageInputHandler: File system error - code: ${e.osError?.errorCode}',
@@ -112,6 +134,11 @@ class ImageInputHandler {
       return images.map((x) => File(x.path)).toList();
     } catch (e) {
       debugPrint('ImageInputHandler: Error picking multiple images: $e');
+      ErrorReporter.report(
+        tag: 'image_input_handler',
+        error: e,
+        summary: '选多张图片失败',
+      );
       return [];
     }
   }

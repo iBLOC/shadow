@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../generated/l10n/app_localizations.dart';
 import '../../screens/memory_screen.dart';
+import '../../services/error_reporter.dart';
 
 /// 记忆条目列表 —— **独立页与「本体记忆」那一格共用一份**（2026-11-23）。
 ///
@@ -162,8 +163,10 @@ class MemoryRowsPanel extends ConsumerWidget {
         .deleteMemory(memory.id);
     if (!ok && context.mounted) {
       final error = ref.read(memoryNotifierProvider).error ?? '';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.commonDeleteFailed(error))),
+      ErrorReporter.notify(
+        context,
+        tag: 'memory_rows_panel',
+        message: l10n.commonDeleteFailed(error),
       );
     }
   }

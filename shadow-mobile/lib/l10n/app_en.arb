@@ -203,6 +203,7 @@
   "ttsEngine": "Voice Engine",
   "ttsEngineBrain": "Brain (follows the default model)",
   "ttsSpeakFailed": "Speech did not play: {reason}",
+  "ttsDowngraded": "The configured speech model cannot run on this device; fell back to the system voice: {reason}",
   "ttsSkipped": "Read-aloud skipped: {reason}",
   "ttsSkippedNotice": "Read-aloud skipped ({reason})",
   "voiceNoticeOpenSettings": "Voice settings",
@@ -416,6 +417,24 @@
   "logsNoMatch": "No matching logs",
   "logsAutoScroll": "Auto-scroll",
   "logsCopied": "Copied to clipboard",
+  "logsCopyErrorReport": "Copy error report",
+  "@logsCopyErrorReport": {},
+  "logsErrorReportCopied": "Error report copied - paste it to your agent",
+  "@logsErrorReportCopied": {},
+  "logsErrorReportEmpty": "No errors to copy",
+  "@logsErrorReportEmpty": {},
+  "logsCopyFailed": "Copy failed: {reason}",
+  "@logsCopyFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "logsEntryCopied": "Log entry copied",
+  "@logsEntryCopied": {},
+  "logsCopyEntry": "Copy entry",
+  "@logsCopyEntry": {},
   "mcpTitle": "MCP Servers",
   "mcpAddServer": "Add server",
   "mcpEmpty": "No MCP servers",

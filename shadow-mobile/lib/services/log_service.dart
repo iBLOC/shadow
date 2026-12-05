@@ -22,12 +22,19 @@ class LogEntry {
   final String tag;
   final String message;
 
+  /// **栈**（错误才有）—— 2026-12-05 那一刀拆出来的。
+  ///
+  /// ⚠️ **以前栈被拼进 [message]** ⇒ ⇒ 正文与栈混成一坨 ⇒ ⇒ 「复制这条」
+  ///    给 agent 时，栈与正文分不开 ⇒ ⇒ 报告没法机器读 ⇒ ⇒ 拆成两格。
+  final String? stack;
+
   LogEntry({
     required this.timestamp,
     required this.source,
     required this.level,
     required this.tag,
     required this.message,
+    this.stack,
   });
 
 
@@ -37,6 +44,7 @@ class LogEntry {
     'level': level.name,
     'tag': tag,
     'message': message,
+    'stack': stack,
   };
 }
 
@@ -99,13 +107,18 @@ class LogService extends StateNotifier<LogState> {
     state = state.copyWith(logs: newLogs);
   }
 
+  /// 记一条**客户端错误**（弹给用户看的那一条，日志面里同一条）。
+  ///
+  /// ⚠️ **栈不再拼进正文** —— 2026-12-05：正文与栈分两格 ⇒ ⇒ 「复制给 agent」
+  ///    的文本里，机器读的部分与给人看的部分分得开。
   void addClientError({required String tag, required String message, String? stack}) {
     addLog(LogEntry(
       timestamp: DateTime.now(),
       source: LogSource.client,
       level: LogLevel.error,
       tag: tag,
-      message: stack != null ? '$message\n$stack' : message,
+      message: message,
+      stack: stack,
     ));
   }
 

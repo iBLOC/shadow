@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../services/error_reporter.dart';
+
 /// AG-UI 1.0 的 wire 形状 —— **只认端脑真发的那几种**。
 ///
 /// ⚠️ 形状逐字对着端脑 `src/api/shadow/agui.rs` 的翻译表 ⇒ ⇒ 改那边就要改这边
@@ -67,13 +69,28 @@ class AguiEvent {
     } catch (_) {
       final String head =
           payload.length > 200 ? payload.substring(0, 200) : payload;
+      ErrorReporter.report(
+        tag: 'agui_events',
+        error: 'ag-ui event is not valid JSON: $head',
+        summary: 'AG-UI 事件解析失败',
+      );
       throw AguiProtocolException('ag-ui event is not valid JSON: $head');
     }
     if (decoded is! Map) {
+      ErrorReporter.report(
+        tag: 'agui_events',
+        error: 'ag-ui event must be a JSON object',
+        summary: 'AG-UI 事件解析失败',
+      );
       throw const AguiProtocolException('ag-ui event must be a JSON object');
     }
     final Object? rawType = decoded['type'];
     if (rawType is! String) {
+      ErrorReporter.report(
+        tag: 'agui_events',
+        error: 'ag-ui event carries no type',
+        summary: 'AG-UI 事件解析失败',
+      );
       throw const AguiProtocolException('ag-ui event carries no type');
     }
     return AguiEvent(rawType, decoded.cast<String, dynamic>());
@@ -293,6 +310,10 @@ AguiTurnState initialAguiTurnState() {
 }
 
 /// 归约一个事件 ⇒ ⇒ 新状态（**纯函数**：不碰 UI、不发请求）。
+///
+/// ⚠️ **唯一的副作用**：失败那一路（RUN_ERROR）会往**日志面**写一条 ——
+///    2026-12-05「每个 error 都要能在日志里看到」那一刀加的诊断 ⇒ ⇒
+///    **不改状态、不改控制流** ⇒ ⇒ 归约结果与从前逐字相同。
 AguiTurnState reduceAguiEvent(AguiTurnState state, AguiEvent event) {
   // ⚠️ **不认识的事件类型 ⇒ 记下来、不炸**（规范：消费者忽略未知类型）
   // ⇒ ⇒ 这一段**必须在 switch 之前**。
@@ -392,6 +413,11 @@ AguiTurnState reduceAguiEvent(AguiTurnState state, AguiEvent event) {
       // ⇒ ⇒ **失败也要能对上这一轮**（不然报错落不到具体哪一轮）。
       final Map<String, dynamic>? metadata = event.metadata;
       final Object? rawRunId = metadata == null ? null : metadata['runId'];
+      ErrorReporter.report(
+        tag: 'agui_events',
+        error: event.message ?? 'ag-ui run error',
+        summary: 'AG-UI 这一轮失败了',
+      );
       return state.copyWith(
         status: 'failed',
         error: event.message ?? '',

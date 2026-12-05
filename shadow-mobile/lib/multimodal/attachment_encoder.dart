@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as path;
 
+import '../../services/error_reporter.dart';
+
 /// **一份附件能不能发给大脑** —— 以及**为什么不能**。
 ///
 /// ⚠️ 为什么要带「原因」而不是一个 bool：一份附件发不出去有好几种原因
@@ -172,6 +174,13 @@ class AttachmentEncoder {
     final name = path.basename(file.path);
 
     if (kind == AttachmentKind.unsupported) {
+      ErrorReporter.report(
+        tag: 'attachment_encoder',
+        error: ext.isEmpty
+            ? 'unsupported file type (no file extension)'
+            : 'unsupported file type: .$ext',
+        summary: '附件编码失败',
+      );
       return AttachmentEncodeResult.failed(
         ext.isEmpty
             ? 'unsupported file type (no file extension)'
@@ -184,16 +193,33 @@ class AttachmentEncoder {
       bytes = await file.readAsBytes();
     } catch (e) {
       debugPrint('AttachmentEncoder: 读不出文件: ${file.path} ($e)');
+      ErrorReporter.report(
+        tag: 'attachment_encoder',
+        error: e,
+        summary: '读不出附件文件',
+      );
       return AttachmentEncodeResult.failed('could not read the file');
     }
 
     if (kind == AttachmentKind.text && bytes.length > maxTextBytes) {
+      ErrorReporter.report(
+        tag: 'attachment_encoder',
+        error: 'text file is too large '
+            '(${bytes.length} bytes, max $maxTextBytes)',
+        summary: '附件编码失败',
+      );
       return AttachmentEncodeResult.failed(
         'text file is too large (${bytes.length} bytes, max $maxTextBytes) — '
         'a text file is inlined into the prompt, so it must stay small',
       );
     }
     if (bytes.length > maxAttachmentBytes) {
+      ErrorReporter.report(
+        tag: 'attachment_encoder',
+        error: 'file is too large '
+            '(${bytes.length} bytes, max $maxAttachmentBytes)',
+        summary: '附件编码失败',
+      );
       return AttachmentEncodeResult.failed(
         'file is too large (${bytes.length} bytes, max $maxAttachmentBytes)',
       );

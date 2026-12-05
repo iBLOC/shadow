@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'error_reporter.dart';
+
 class PcmAudioRecorder {
   static const _channel = MethodChannel('com.ibloc.shadow/pcm_audio');
   static const _streamChannel = EventChannel(
@@ -21,6 +23,11 @@ class PcmAudioRecorder {
       },
       onError: (dynamic error) {
         debugPrint('PcmAudioRecorder stream error: $error');
+        ErrorReporter.report(
+          tag: 'pcm_audio_recorder',
+          error: error,
+          summary: 'PCM 音频流出错',
+        );
       },
     );
   }
@@ -34,6 +41,11 @@ class PcmAudioRecorder {
     try {
       return await _channel.invokeMethod<bool>('hasPermission') ?? false;
     } catch (e) {
+      ErrorReporter.report(
+        tag: 'pcm_audio_recorder',
+        error: e,
+        summary: '查询麦克风权限失败',
+      );
       return false;
     }
   }
@@ -43,6 +55,11 @@ class PcmAudioRecorder {
       _startListening();
       return await _channel.invokeMethod<bool>('startRecording') ?? false;
     } catch (e) {
+      ErrorReporter.report(
+        tag: 'pcm_audio_recorder',
+        error: e,
+        summary: '开始录音失败',
+      );
       return false;
     }
   }
@@ -55,11 +72,20 @@ class PcmAudioRecorder {
         // ⚠️ 原生说「没在录」⇒ ⇒ **说清楚**（不许静默返回 null ⇒ ⇒
         // 上游会以为「录到了但是空的」⇒ ⇒ 失败长得像成功）。
         debugPrint('PcmAudioRecorder.stopRecording: 原生没有交出音频（可能没在录）');
+        ErrorReporter.report(
+          tag: 'pcm_audio_recorder',
+          error: '原生没有交出音频（可能没在录）',
+        );
       }
       return result;
     } catch (e) {
       // ⚠️ 异常**不许吞成 null** ⇒ ⇒ 真因进日志。
       debugPrint('PcmAudioRecorder.stopRecording error: $e');
+      ErrorReporter.report(
+        tag: 'pcm_audio_recorder',
+        error: e,
+        summary: '停止录音失败',
+      );
       return null;
     }
   }
@@ -69,6 +95,11 @@ class PcmAudioRecorder {
       _stopListening();
       return await _channel.invokeMethod<bool>('cancelRecording') ?? false;
     } catch (e) {
+      ErrorReporter.report(
+        tag: 'pcm_audio_recorder',
+        error: e,
+        summary: '取消录音失败',
+      );
       return false;
     }
   }
@@ -77,6 +108,11 @@ class PcmAudioRecorder {
     try {
       return await _channel.invokeMethod<bool>('isRecording') ?? false;
     } catch (e) {
+      ErrorReporter.report(
+        tag: 'pcm_audio_recorder',
+        error: e,
+        summary: '查询录音状态失败',
+      );
       return false;
     }
   }
@@ -85,6 +121,11 @@ class PcmAudioRecorder {
     try {
       return await _channel.invokeMethod<int>('getElapsedTimeMs') ?? 0;
     } catch (e) {
+      ErrorReporter.report(
+        tag: 'pcm_audio_recorder',
+        error: e,
+        summary: '读取录音时长失败',
+      );
       return 0;
     }
   }

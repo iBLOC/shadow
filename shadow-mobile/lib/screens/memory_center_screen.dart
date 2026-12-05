@@ -6,6 +6,7 @@ import '../generated/l10n/app_localizations.dart';
 import '../providers/memory_generation_provider.dart';
 import '../providers/telencephalon_provider.dart';
 import '../providers/shadow_name_provider.dart';
+import '../services/error_reporter.dart';
 import '../services/telencephalon/telencephalon_client.dart';
 import '../theme/app_colors.dart';
 import '../utils/memory_graph_debug_json.dart';
@@ -109,6 +110,7 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
       });
     } catch (e) {
       if (!mounted) return;
+      ErrorReporter.report(tag: 'memory_center_screen', error: e);
       setState(() {
         _graphError = '$e';
         _graphLoading = false;
@@ -133,6 +135,7 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
       });
     } catch (e) {
       if (!mounted) return;
+      ErrorReporter.report(tag: 'memory_center_screen', error: e);
       setState(() {
         _traceError = '$e';
         _traceLoading = false;

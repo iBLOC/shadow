@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'skill.dart';
 import 'skill_loader.dart';
 
+import '../services/error_reporter.dart';
+
 /// Skill管理器状态
 class SkillManagerState {
   final List<Skill> availableSkills;
@@ -56,6 +58,11 @@ class SkillManager extends StateNotifier<SkillManagerState> {
       final skills = await _loader.loadBuiltInSkills();
       state = state.copyWith(availableSkills: skills, isLoading: false);
     } catch (e) {
+      ErrorReporter.report(
+        tag: 'skill_manager',
+        error: e,
+        summary: '加载技能清单失败',
+      );
       state = state.copyWith(isLoading: false, error: e.toString());
     }
   }

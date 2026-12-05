@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../services/client_tools/client_tool_registry.dart';
+import '../services/error_reporter.dart';
 import 'agui_client.dart';
 import 'agui_events.dart';
 import 'agui_tool_outcome_gate.dart';
@@ -57,6 +58,11 @@ final RegExp _dataUrlPattern = RegExp(
 AguiInlineFile parseDataUrl(String dataUrl) {
   final RegExpMatch? m = _dataUrlPattern.firstMatch(dataUrl.trim());
   if (m == null) {
+    ErrorReporter.report(
+      tag: 'agui_bridge',
+      error: 'staged image is not a base64 data URL',
+      summary: 'AG-UI 协议错误',
+    );
     throw AguiProtocolException('staged image is not a base64 data URL');
   }
   return AguiInlineFile(
@@ -94,6 +100,11 @@ AguiToolOutcome toToolOutcome(bool ok, Object? result, [String? errorText]) {
     return AguiToolOutcome(ok: true, content: jsonEncode(enriched));
   } catch (_) {
     // 序列化不了 ⇒ ⇒ 说清是什么，不要让模型收到「null」。
+    ErrorReporter.report(
+      tag: 'agui_bridge',
+      error: 'tool result is not serializable',
+      summary: 'AG-UI 工具结果序列化失败',
+    );
     return const AguiToolOutcome(
       ok: true,
       content: '[tool result is not serializable]',

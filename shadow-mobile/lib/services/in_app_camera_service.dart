@@ -2,6 +2,8 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import 'error_reporter.dart';
+
 /// 打开相机的结果 —— 每一档都对应**一句能说给人听的实话**。
 ///
 /// ⚠️ 不许把「失败」压成一种：
@@ -113,6 +115,10 @@ class PluginInAppCameraDriver implements InAppCameraDriver {
       status = await Permission.camera.request();
       if (!status.isGranted) {
         debugPrint('InAppCamera: 相机权限被拒 ⇒ ⇒ 相机页要说实话，不能静默');
+        ErrorReporter.report(
+          tag: 'in_app_camera_service',
+          error: '相机权限被拒',
+        );
         return InAppCameraOpenStatus.permissionDenied;
       }
     }
@@ -122,10 +128,19 @@ class PluginInAppCameraDriver implements InAppCameraDriver {
       _cameras = await availableCameras();
     } catch (e) {
       debugPrint('InAppCamera: availableCameras 失败: $e');
+      ErrorReporter.report(
+        tag: 'in_app_camera_service',
+        error: e,
+        summary: '读取摄像头清单失败',
+      );
       return InAppCameraOpenStatus.failed;
     }
     if (_cameras == null || _cameras!.isEmpty) {
       debugPrint('InAppCamera: 这台设备没有可用摄像头');
+      ErrorReporter.report(
+        tag: 'in_app_camera_service',
+        error: '这台设备没有可用摄像头',
+      );
       return InAppCameraOpenStatus.noCamera;
     }
 
@@ -168,11 +183,21 @@ class PluginInAppCameraDriver implements InAppCameraDriver {
       return controller;
     } catch (e) {
       debugPrint('InAppCamera: 初始化失败（needAudio=$needAudio）: $e');
+      ErrorReporter.report(
+        tag: 'in_app_camera_service',
+        error: e,
+        summary: '初始化相机失败（needAudio=$needAudio）',
+      );
       try {
         await controller.dispose();
       } catch (disposeError) {
         // ⚠️ 释放失败**也要说出来**（不许空 catch ⇒ ⇒ 那是「把失败咽下去」）
         debugPrint('InAppCamera: 释放失败的控制器也释放不掉: $disposeError');
+        ErrorReporter.report(
+          tag: 'in_app_camera_service',
+          error: disposeError,
+          summary: '释放失败的控制器也释放不掉',
+        );
       }
       return null;
     }
@@ -197,6 +222,11 @@ class PluginInAppCameraDriver implements InAppCameraDriver {
       return x.path;
     } catch (e) {
       debugPrint('InAppCamera: 拍照失败: $e');
+      ErrorReporter.report(
+        tag: 'in_app_camera_service',
+        error: e,
+        summary: '拍照失败',
+      );
       return null;
     }
   }
@@ -212,6 +242,11 @@ class PluginInAppCameraDriver implements InAppCameraDriver {
       return true;
     } catch (e) {
       debugPrint('InAppCamera: 开始录像失败: $e');
+      ErrorReporter.report(
+        tag: 'in_app_camera_service',
+        error: e,
+        summary: '开始录像失败',
+      );
       return false;
     }
   }
@@ -226,6 +261,11 @@ class PluginInAppCameraDriver implements InAppCameraDriver {
       return x.path;
     } catch (e) {
       debugPrint('InAppCamera: 停止录像失败: $e');
+      ErrorReporter.report(
+        tag: 'in_app_camera_service',
+        error: e,
+        summary: '停止录像失败',
+      );
       return null;
     }
   }
@@ -250,6 +290,11 @@ class PluginInAppCameraDriver implements InAppCameraDriver {
         await old.dispose();
       } catch (e) {
         debugPrint('InAppCamera: 释放旧控制器失败: $e');
+        ErrorReporter.report(
+          tag: 'in_app_camera_service',
+          error: e,
+          summary: '释放旧相机控制器失败',
+        );
       }
     }
     final ok = await _initController(needAudio: wasRecording);
@@ -271,6 +316,11 @@ class PluginInAppCameraDriver implements InAppCameraDriver {
         await c.dispose();
       } catch (e) {
         debugPrint('InAppCamera: 释放控制器失败: $e');
+        ErrorReporter.report(
+          tag: 'in_app_camera_service',
+          error: e,
+          summary: '释放相机控制器失败',
+        );
       }
     }
   }

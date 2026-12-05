@@ -19,6 +19,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'error_reporter.dart';
+
 class UsbAudioRoute {
   final String deviceName;
   final int deviceId;
@@ -71,6 +73,10 @@ final usbAudioRoutesProvider = StreamProvider<List<UsbAudioRoute>>((ref) async* 
       final routes = await svc.currentRoutes();
       yield routes;
     } catch (_) {
+      ErrorReporter.report(
+        tag: 'usb_audio_routing_service',
+        error: '读 USB 音频输出设备列表失败（这一格被当成「没有设备」）',
+      );
       yield [];
     }
     await Future.delayed(const Duration(seconds: 1));

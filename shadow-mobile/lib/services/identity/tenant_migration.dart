@@ -1,4 +1,5 @@
 import '../app_config_service.dart';
+import '../error_reporter.dart';
 import '../prefrontal_client.dart';
 
 /// 兜底租户 —— 「背后没有人」时读写的就是这一桶。
@@ -109,10 +110,20 @@ Future<TenantMigrationResult> migrateLegacyTenant({
         memoriesCopied++;
       } catch (e) {
         errors.add('memory ${memory.uri}: $e');
+        ErrorReporter.report(
+          tag: 'tenant_migration',
+          error: e,
+          summary: '复制记忆失败：${memory.uri}',
+        );
       }
     }
   } catch (e) {
     errors.add('memories: $e');
+    ErrorReporter.report(
+      tag: 'tenant_migration',
+      error: e,
+      summary: '读取待迁移的记忆失败',
+    );
   }
 
   // ---- 任务 ----
@@ -128,10 +139,20 @@ Future<TenantMigrationResult> migrateLegacyTenant({
         tasksCopied++;
       } catch (e) {
         errors.add('task ${task.id}: $e');
+        ErrorReporter.report(
+          tag: 'tenant_migration',
+          error: e,
+          summary: '复制任务失败：${task.id}',
+        );
       }
     }
   } catch (e) {
     errors.add('tasks: $e');
+    ErrorReporter.report(
+      tag: 'tenant_migration',
+      error: e,
+      summary: '读取待迁移的任务失败',
+    );
   }
 
   // 一条都没出错才写标记 —— 出错了下次还能重试（靠 uri 去重兜底）。

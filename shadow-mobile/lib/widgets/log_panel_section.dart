@@ -2,12 +2,14 @@ import 'dart:io';
 
 import 'package:astryx_ui/astryx_ui.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../generated/l10n/app_localizations.dart';
 import '../providers/log_provider.dart';
+import '../services/error_reporter.dart';
 import '../services/log_service.dart';
 import '../theme/app_tokens.g.dart';
 import 'glass_card.dart';
@@ -65,6 +67,54 @@ class _LogPanelSectionState extends ConsumerState<LogPanelSection> {
     _sonnerKey.currentState?.show(
       ShadToast(title: Text(l10n.logsExported(file.path))),
     );
+  }
+
+  /// **复制错误报告** —— 「便于复制发给 agent 修复」的那一格。
+  ///
+  /// ⚠️ **报告装的是**整个日志缓冲里的**全部 error**（不分来源／不分筛选）
+  ///    ⇒ ⇒ 一份报告就是「这一次会话里出过的所有错」⇒ ⇒ 一次复制给 agent
+  ///    就够 ⇒ ⇒ 筛选只是**看**的旋钮，不是**抄**的旋钮。
+  Future<void> _copyErrorReport() async {
+    final l10n = AppLocalizations.of(context)!;
+    final logs = ref.read(logServiceProvider).logs;
+    final hasError = logs.any((l) => l.level == LogLevel.error);
+    if (!hasError) {
+      _sonnerKey.currentState?.show(
+        ShadToast(title: Text(l10n.logsErrorReportEmpty)),
+      );
+      return;
+    }
+
+    try {
+      await Clipboard.setData(
+        ClipboardData(text: formatErrorReport(logs: logs)),
+      );
+      _sonnerKey.currentState?.show(
+        ShadToast(title: Text(l10n.logsErrorReportCopied)),
+      );
+    } catch (e) {
+      // ⚠️ **失败不许长得像成功** —— 复制失败必须把原因说出来。
+      _sonnerKey.currentState?.show(
+        ShadToast(title: Text(l10n.logsCopyFailed(e.toString()))),
+      );
+    }
+  }
+
+  /// **复制这一条** —— 单条日志也能直接发给 agent。
+  Future<void> _copyEntry(LogEntry entry) async {
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      await Clipboard.setData(
+        ClipboardData(text: formatLogEntryForClipboard(entry)),
+      );
+      _sonnerKey.currentState?.show(
+        ShadToast(title: Text(l10n.logsEntryCopied)),
+      );
+    } catch (e) {
+      _sonnerKey.currentState?.show(
+        ShadToast(title: Text(l10n.logsCopyFailed(e.toString()))),
+      );
+    }
   }
 
   String _sourceLabel(AppLocalizations l10n, String value) {
@@ -180,6 +230,15 @@ class _LogPanelSectionState extends ConsumerState<LogPanelSection> {
                     ref.read(logServiceProvider.notifier).clearLogs();
                   },
                 ),
+                // ⚠️ **「复制错误报告」排在清除之后** —— 工具栏的次序是
+                // 「导出／清除／复制」⇒ ⇒ 新按钮**追加**在末尾 ⇒ ⇒ 旧用例
+                // 里按序号取的那两枚（导出／清除）位置不动。
+                SettingIconButton(
+                  icon: const Icon(Icons.copy_all, size: 18),
+                  label: l10n.logsCopyErrorReport,
+                  variant: AstryxButtonVariant.ghost,
+                  onPressed: _copyErrorReport,
+                ),
               ],
             ),
             const SizedBox(height: AppTokens.spaceSm),
@@ -204,7 +263,10 @@ class _LogPanelSectionState extends ConsumerState<LogPanelSection> {
                         itemCount: filteredLogs.length,
                         itemBuilder: (context, index) {
                           final log = filteredLogs[index];
-                          return _LogEntryTile(log: log);
+                          return _LogEntryTile(
+                            log: log,
+                            onCopy: () => _copyEntry(log),
+                          );
                         },
                       ),
               ),
@@ -220,7 +282,10 @@ class _LogPanelSectionState extends ConsumerState<LogPanelSection> {
 class _LogEntryTile extends StatelessWidget {
   final LogEntry log;
 
-  const _LogEntryTile({required this.log});
+  /// **复制这一条** —— 单独一条也能直接发给 agent。
+  final VoidCallback onCopy;
+
+  const _LogEntryTile({required this.log, required this.onCopy});
 
   Color _getLevelColor(ShadColorScheme colors) {
     switch (log.level) {
@@ -281,6 +346,16 @@ class _LogEntryTile extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
+          ),
+          // ⚠️ **复制这一条** —— 用户看到一条错误 ⇒ ⇒ 立刻能把它单独发给
+          // agent（不必先导出一份 CSV 再从文件里掏）。
+          IconButton(
+            icon: const Icon(Icons.copy, size: 12),
+            onPressed: onCopy,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            visualDensity: VisualDensity.compact,
+            tooltip: AppLocalizations.of(context)?.logsCopyEntry,
           ),
         ],
       ),

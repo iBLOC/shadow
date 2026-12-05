@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../generated/l10n/app_localizations.dart';
+import '../services/error_reporter.dart';
 import '../services/ontology_client.dart';
 import '../services/prefrontal_client.dart';
 
@@ -325,6 +326,7 @@ class OntologyNotifier extends StateNotifier<OntologyState> {
       final list = await _client.listTemplates(tenantId: state.tenant);
       state = state.copyWith(isBusy: false, summaries: list);
     } catch (e) {
+      ErrorReporter.report(tag: 'ontology_screen', error: e);
       state = state.copyWith(isBusy: false, error: message(e));
     }
   }
@@ -346,6 +348,7 @@ class OntologyNotifier extends StateNotifier<OntologyState> {
       );
       await refresh();
     } catch (e) {
+      ErrorReporter.report(tag: 'ontology_screen', error: e);
       state = state.copyWith(isBusy: false, error: message(e));
     }
   }
@@ -374,6 +377,7 @@ class OntologyNotifier extends StateNotifier<OntologyState> {
       );
       state = state.copyWith(isBusy: false, report: report);
     } catch (e) {
+      ErrorReporter.report(tag: 'ontology_screen', error: e);
       state = state.copyWith(isBusy: false, error: message(e));
     }
   }
@@ -409,6 +413,7 @@ class OntologyNotifier extends StateNotifier<OntologyState> {
       );
       state = state.copyWith(isBusy: false, ingestResult: outcome);
     } catch (e) {
+      ErrorReporter.report(tag: 'ontology_screen', error: e);
       state = state.copyWith(isBusy: false, error: message(e));
     }
   }
@@ -491,6 +496,7 @@ class OntologyNotifier extends StateNotifier<OntologyState> {
         notice: '已从表格推断出本体（还没保存 —— 看完再保存）。',
       );
     } catch (e) {
+      ErrorReporter.report(tag: 'ontology_screen', error: e);
       state = state.copyWith(isBusy: false, error: message(e));
     }
   }
@@ -528,6 +534,7 @@ class OntologyNotifier extends StateNotifier<OntologyState> {
       );
       state = state.copyWith(isBusy: false, directResult: outcome);
     } catch (e) {
+      ErrorReporter.report(tag: 'ontology_screen', error: e);
       state = state.copyWith(isBusy: false, error: message(e));
     }
   }
@@ -569,6 +576,7 @@ class OntologyNotifier extends StateNotifier<OntologyState> {
         revision: state.revision + 1,
       );
     } catch (e) {
+      ErrorReporter.report(tag: 'ontology_screen', error: e);
       state = state.copyWith(isBusy: false, error: message(e));
     }
   }

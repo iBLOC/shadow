@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/telencephalon_provider.dart';
+import '../services/error_reporter.dart';
 import '../services/telencephalon/telencephalon_client.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/empty_state.dart';
@@ -297,9 +298,11 @@ class _ServerCard extends ConsumerWidget {
                   // 失败必须出声 —— 端脑原话直接进 SnackBar。
                   if (error != null && context.mounted) {
                     ScaffoldMessenger.of(context).removeCurrentSnackBar();
-                    ScaffoldMessenger.of(
+                    ErrorReporter.notify(
                       context,
-                    ).showSnackBar(SnackBar(content: Text(error)));
+                      tag: 'mcp_screen',
+                      message: error,
+                    );
                   }
                 },
                 activeThumbColor: AppColors.primary,
@@ -357,9 +360,11 @@ class _ServerCard extends ConsumerWidget {
               if (context.mounted) Navigator.pop(dialogContext);
               if (error != null && context.mounted) {
                 ScaffoldMessenger.of(context).removeCurrentSnackBar();
-                ScaffoldMessenger.of(
+                ErrorReporter.notify(
                   context,
-                ).showSnackBar(SnackBar(content: Text(error)));
+                  tag: 'mcp_screen',
+                  message: error,
+                );
               }
             },
             child: Text(
@@ -529,9 +534,11 @@ class _AddServerDialogState extends State<_AddServerDialog> {
                   } else {
                     setState(() => _submitting = false);
                     ScaffoldMessenger.of(context).removeCurrentSnackBar();
-                    ScaffoldMessenger.of(
+                    ErrorReporter.notify(
                       context,
-                    ).showSnackBar(SnackBar(content: Text(error)));
+                      tag: 'mcp_screen',
+                      message: error,
+                    );
                   }
                 }
               : null,

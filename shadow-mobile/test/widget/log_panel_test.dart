@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/providers/log_provider.dart';
+import 'package:shadow_mobile/services/log_service.dart';
 import 'package:shadow_mobile/widgets/log_panel_section.dart';
 
 import 'test_helper.dart';
@@ -72,13 +73,17 @@ void main() {
   /// `setUp` 里事件会静默丢失（listen 被拦截、回送不达；2026-11-01 实测，
   /// 同一 mock 装在 body 里就正常）。疑为 binding 在 setUp 与 testWidgets
   /// 之间的重置时序问题。
-  Future<void> pumpPanel(WidgetTester tester) {
+  Future<void> pumpPanel(
+    WidgetTester tester, {
+    List<Override> overrides = const [],
+  }) {
     installStreamMock();
     return pumpWidgetForTest(
       tester,
       ProviderScope(
         overrides: [
           ...getTestOverrides(),
+          ...overrides,
         ],
         child: withShadTheme(
           MaterialApp(
@@ -250,8 +255,8 @@ void main() {
     await pumpPanel(tester);
     // 委托层「保 API，换底层」——树里真出现 astryx 组件，而不是 import 成功就算数。
     expect(find.byType(ShadIconButton), findsNothing);
-    expect(find.byType(AstryxIconButton), findsNWidgets(2),
-        reason: '导出／清除两枚图标按钮走 SettingIconButton → AstryxIconButton');
+    expect(find.byType(AstryxIconButton), findsNWidgets(3),
+        reason: '导出／清除／复制错误报告三枚图标按钮走 SettingIconButton → AstryxIconButton');
 
     final l10n = l10nOf(tester);
     // 原来 ShadIconButton 没有无障碍名（读屏只听到「按钮」）——委托层
@@ -283,5 +288,64 @@ void main() {
       ),
       reason: '清除按钮同理（名字配错＝读屏说错动作，比没有名字更糟）',
     );
+    // ⚠️ **第三枚是「复制错误报告」** —— 2026-12-05 那一刀加的：
+    //    「便于复制发给 agent 修」的那一格 ⇒ ⇒ 读屏也得念得出它是什么。
+    expect(
+      tester.getSemantics(buttons.at(2)),
+      matchesSemantics(
+        label: l10n.logsCopyErrorReport,
+        hasTapAction: true,
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        isFocusable: true,
+      ),
+    );
+  });
+  testWidgets('错误条目能复制到剪贴板（便于发给 agent 修）', (tester) async {
+    final clipboardCalls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        clipboardCalls.add(call);
+      }
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+
+    final service = LogService();
+    service.addClientError(
+      tag: 'TtsEngine',
+      message: '出声音失败',
+      stack: '#0 frame one',
+    );
+
+    await pumpPanel(
+      tester,
+      overrides: [logServiceProvider.overrideWith((ref) => service)],
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // ⚠️ **按「那一条」定位，不按 tooltip 定位** —— 面板里同时有回放的那
+    //    几条（同一个 tooltip）⇒ ⇒ 按 tooltip 找会「命中多个」⇒ ⇒ 找到
+    //    **含错误正文那一行**，点它自己的复制按钮。
+    final row = find
+        .ancestor(
+          of: find.textContaining('出声音失败'),
+          matching: find.byType(Row),
+        )
+        .first;
+    await tester.tap(find.descendant(of: row, matching: find.byIcon(Icons.copy)));
+    await tester.pump();
+
+    expect(clipboardCalls, hasLength(1));
+    final args = clipboardCalls.first.arguments as Map;
+    final text = args['text'] as String;
+    expect(text, contains('出声音失败'));
+    expect(text, contains('#0 frame one'),
+        reason: '栈也要在复制文本里 —— agent 靠它定位');
   });
 }

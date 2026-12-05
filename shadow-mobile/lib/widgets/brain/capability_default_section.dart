@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../generated/l10n/app_localizations.dart';
 import '../../providers/brain_model_source_provider.dart';
 import '../../providers/telencephalon_provider.dart';
+import '../../services/error_reporter.dart';
 import '../models/capability_labels.dart';
 
 /// 「默认模型」卡里**对话以外**的那几行 —— 语音识别 / 语音合成 / 图片生成 …
@@ -214,10 +215,11 @@ class _CapabilityRow extends ConsumerWidget {
       for (final c in candidates)
         DropdownMenuItem(
           value: c.id,
-          // ⚠️ 单行截断 —— 显示区是**所有候选的 IndexedStack**（宽度＝
-          // 最长那条），不截断时长引擎 id 会换行把按钮撑高、把行撑爆
-          // （真机 2026-11-15 黄黑条纹）。
-          child: Text(c.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          enabled: !c.memoryBlocked,
+          // ⚠️ **账本判「本机装不下」⇒ 置灰＋说明**（2026-12-05）——
+          // 能选、一用就 400（voxcpm2 / minicpm5-2b 真机那两格）不许再发生；
+          // 判不了（false/null）不置灰。
+          child: _MemoryAwareOptionText(option: c),
         ),
       if (value.isNotEmpty && !candidates.any((c) => c.id == value))
         DropdownMenuItem(
@@ -292,10 +294,11 @@ class _CapabilityRow extends ConsumerWidget {
       // ⚠️ **说真话**：把端脑的原话带出来（它会说清是「键不认识」还是
       // 「模型没注册」）⇒ ⇒ 不许只弹一句「失败」。
       if (!context.mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('${l10n.encephalonModelSourceFailed}: $e'),
-        ),
+      ErrorReporter.notifyMessenger(
+        messenger,
+        tag: 'capability_default_section',
+        message: '${l10n.encephalonModelSourceFailed}: $e',
+        error: e,
       );
     }
   }
@@ -408,11 +411,55 @@ class _TtsVoiceRow extends ConsumerWidget {
       );
     } catch (e) {
       if (!context.mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text('${l10n.encephalonModelSourceFailed}: $e'),
-        ),
+      ErrorReporter.notifyMessenger(
+        messenger,
+        tag: 'capability_default_section',
+        message: '${l10n.encephalonModelSourceFailed}: $e',
+        error: e,
       );
     }
+  }
+}
+
+/// **下拉里的一行候选文字** —— 账本判「本机装不下」的那一行**置灰 ＋ 说明**
+/// （2026-12-05「选得进 ≠ 跑得动」刀）。
+///
+/// ⚠️ **为什么不是整行只换个颜色**：下拉项 `enabled: false` 只把文字变淡，
+/// 用户看不清「为什么选不了」⇒ ⇒ 说明（「需要 ~10.0 GB，本机预算 9.7 GB」）
+/// 要跟在同一行（小字）⇒ ⇒ 不许让用户点了才知道（那是旧世界）。
+class _MemoryAwareOptionText extends StatelessWidget {
+  final CapabilityCandidateOption option;
+
+  const _MemoryAwareOptionText({required this.option});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final label = Text(
+      option.label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: option.memoryBlocked
+          ? theme.textTheme.bodyMedium?.copyWith(
+              color: theme.disabledColor,
+            )
+          : null,
+    );
+    if (!option.memoryBlocked || option.memoryNote == null) return label;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        label,
+        Text(
+          '${option.memoryNote}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.disabledColor,
+          ),
+        ),
+      ],
+    );
   }
 }

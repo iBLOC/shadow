@@ -1153,6 +1153,12 @@ abstract class AppLocalizations {
   /// **'Speech did not play: {reason}'**
   String ttsSpeakFailed(Object reason);
 
+  /// No description provided for @ttsDowngraded.
+  ///
+  /// In en, this message translates to:
+  /// **'The configured speech model cannot run on this device; fell back to the system voice: {reason}'**
+  String ttsDowngraded(Object reason);
+
   /// No description provided for @ttsSkipped.
   ///
   /// In en, this message translates to:
@@ -1806,6 +1812,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copied to clipboard'**
   String get logsCopied;
+
+  /// No description provided for @logsCopyErrorReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy error report'**
+  String get logsCopyErrorReport;
+
+  /// No description provided for @logsErrorReportCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Error report copied - paste it to your agent'**
+  String get logsErrorReportCopied;
+
+  /// No description provided for @logsErrorReportEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No errors to copy'**
+  String get logsErrorReportEmpty;
+
+  /// No description provided for @logsCopyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy failed: {reason}'**
+  String logsCopyFailed(String reason);
+
+  /// No description provided for @logsEntryCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Log entry copied'**
+  String get logsEntryCopied;
+
+  /// No description provided for @logsCopyEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy entry'**
+  String get logsCopyEntry;
 
   /// No description provided for @mcpTitle.
   ///

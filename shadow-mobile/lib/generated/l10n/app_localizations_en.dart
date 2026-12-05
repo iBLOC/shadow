@@ -571,6 +571,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String ttsDowngraded(Object reason) {
+    return 'The configured speech model cannot run on this device; fell back to the system voice: $reason';
+  }
+
+  @override
   String ttsSkipped(Object reason) {
     return 'Read-aloud skipped: $reason';
   }
@@ -939,6 +944,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get logsCopied => 'Copied to clipboard';
+
+  @override
+  String get logsCopyErrorReport => 'Copy error report';
+
+  @override
+  String get logsErrorReportCopied =>
+      'Error report copied - paste it to your agent';
+
+  @override
+  String get logsErrorReportEmpty => 'No errors to copy';
+
+  @override
+  String logsCopyFailed(String reason) {
+    return 'Copy failed: $reason';
+  }
+
+  @override
+  String get logsEntryCopied => 'Log entry copied';
+
+  @override
+  String get logsCopyEntry => 'Copy entry';
 
   @override
   String get mcpTitle => 'MCP Servers';

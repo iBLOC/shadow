@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 import 'telencephalon/telencephalon_client.dart';
 import '../l10n/current_l10n.dart';
 
+import 'error_reporter.dart';
+
 class DiscoveredPeer {
   final String id;
   final String name;
@@ -125,6 +127,10 @@ class SessionTransferService {
         }
       } catch (_) {
         // telencephalon unreachable — fall back to local-only discovery
+        ErrorReporter.report(
+          tag: 'session_transfer_service',
+          error: '端脑连不上 ⇒ ⇒ 只能发现本机这一台（会话迁移的对面没被找到）',
+        );
       }
     }
 

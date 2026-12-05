@@ -554,6 +554,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String ttsDowngraded(Object reason) {
+    return '配置的语音模型本机跑不动，已改用系统语音：$reason';
+  }
+
+  @override
   String ttsSkipped(Object reason) {
     return '已跳过朗读：$reason';
   }
@@ -915,6 +920,26 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get logsCopied => '已复制到剪贴板';
+
+  @override
+  String get logsCopyErrorReport => '复制错误报告';
+
+  @override
+  String get logsErrorReportCopied => '错误报告已复制，可直接发给 agent';
+
+  @override
+  String get logsErrorReportEmpty => '当前没有错误可复制';
+
+  @override
+  String logsCopyFailed(String reason) {
+    return '复制失败：$reason';
+  }
+
+  @override
+  String get logsEntryCopied => '这条日志已复制';
+
+  @override
+  String get logsCopyEntry => '复制这条';
 
   @override
   String get mcpTitle => 'MCP 服务管理';

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/telencephalon_provider.dart';
+import '../services/error_reporter.dart';
 import '../services/telencephalon/telencephalon_client.dart';
 import '../utils/failure_kind.dart';
 import '../theme/app_colors.dart';
@@ -625,7 +626,16 @@ class TaskBoardScreen extends ConsumerWidget {
           .read(tasksNotifierProvider.notifier)
           .updateTask(task.id, status: targetColumnId);
     } catch (e) {
-      messenger?.showSnackBar(SnackBar(content: Text('$e')));
+      if (messenger == null) {
+        ErrorReporter.report(tag: 'task_board_screen', error: e);
+      } else {
+        ErrorReporter.notifyMessenger(
+          messenger,
+          tag: 'task_board_screen',
+          message: '$e',
+          error: e,
+        );
+      }
     }
   }
 }

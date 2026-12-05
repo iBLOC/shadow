@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+import 'error_reporter.dart';
+
 enum AudioWsState {
   disconnected,
   connecting,
@@ -54,6 +56,11 @@ class AudioWsService {
 
       return true;
     } catch (e) {
+      ErrorReporter.report(
+        tag: 'audio_ws_service',
+        error: e,
+        summary: '连接音频 WebSocket 失败',
+      );
       _updateState(AudioWsState.error);
       return false;
     }
@@ -94,6 +101,11 @@ class AudioWsService {
   }
 
   void _handleError(dynamic error) {
+    ErrorReporter.report(
+      tag: 'audio_ws_service',
+      error: error,
+      summary: '音频 WebSocket 出错',
+    );
     _updateState(AudioWsState.error);
   }
 

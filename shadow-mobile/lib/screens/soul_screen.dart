@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/telencephalon_provider.dart';
+import '../services/error_reporter.dart';
 import '../services/soul_service.dart';
 import '../services/telencephalon/telencephalon_client.dart';
 import '../utils/failure_kind.dart';
@@ -83,6 +84,7 @@ class _SoulScreenState extends ConsumerState<SoulScreen> {
       soul = await service.getCurrentSoul(widget.agentId);
     } catch (e) {
       failure = e.toString();
+      ErrorReporter.report(tag: 'soul_screen', error: e);
       // ⚠️ **码只从错误对象上取** ⇒ ⇒ 不从文案里猜。
       failureCode = e is TelencephalonException ? e.code : null;
     }

@@ -7,6 +7,7 @@ import '../providers/telencephalon_provider.dart';
 // ⇒ ⇒ 供应商写操作之后**必须把它们作废**（否则下拉一直给「加之前」那份
 // ⇒ ⇒ 目录 ⇒ ⇒ 新加的供应商在下拉里永远不出现 ⇒ ⇒ 「重启 app 才可以选」）。
 import '../providers/brain_model_source_provider.dart';
+import '../services/error_reporter.dart';
 import '../services/telencephalon/telencephalon_client.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/models/neuron_download_sheet.dart';
@@ -1180,12 +1181,22 @@ class _AddProviderSheetState extends ConsumerState<_AddProviderSheet> {
       if (e.status == 409 || e.code == 4090) {
         _toast(l10n.providersAlreadyExists);
       } else {
-        _toast(l10n.commonErrorDetail(e.message));
+        ErrorReporter.notify(
+          context,
+          tag: 'providers_screen',
+          message: l10n.commonErrorDetail(e.message),
+          error: e,
+        );
       }
       return null;
     } catch (e) {
       if (!mounted) return null;
-      _toast(l10n.commonErrorDetail(e.toString()));
+      ErrorReporter.notify(
+        context,
+        tag: 'providers_screen',
+        message: l10n.commonErrorDetail(e.toString()),
+        error: e,
+      );
       return null;
     }
   }
@@ -1232,6 +1243,7 @@ class _AddProviderSheetState extends ConsumerState<_AddProviderSheet> {
       });
     } catch (e) {
       if (!mounted) return;
+      ErrorReporter.report(tag: 'providers_screen', error: e);
       setState(() => _previewError = e.toString());
     } finally {
       if (mounted) setState(() => _previewing = false);

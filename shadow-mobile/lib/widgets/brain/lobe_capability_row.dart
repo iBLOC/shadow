@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../generated/l10n/app_localizations.dart';
 import '../../providers/brain_model_source_provider.dart';
 import '../../services/encephalon/encephalon_mobile_provider.dart';
+import '../../services/error_reporter.dart';
 import '../models/capability_labels.dart';
 
 /// 一个叶区**某一档引擎类模型**（语音识别 / 语音合成）的覆盖行：
@@ -159,15 +160,19 @@ class LobeCapabilityRow extends ConsumerWidget {
                       v.isEmpty ? null : v,
                     );
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      ok
-                          ? l10n.encephalonLobeRoutingApplied
-                          : l10n.encephalonLobeRoutingFailed,
-                    ),
-                  ),
-                );
+                // ⚠️ **成功那一条照旧**（成功不进日志面）⇒ ⇒ 只有失败那一条
+                // 走 ErrorReporter ⇒ ⇒ 弹给用户的话与原来逐字一样。
+                if (ok) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(l10n.encephalonLobeRoutingApplied)),
+                  );
+                } else {
+                  ErrorReporter.notify(
+                    context,
+                    tag: 'lobe_capability_row',
+                    message: l10n.encephalonLobeRoutingFailed,
+                  );
+                }
               },
             ),
           ),

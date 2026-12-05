@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import 'services/app_config_service.dart';
+import 'services/error_reporter.dart';
 
 /// **转写结果** —— 失败要带出去（不许只留一行 debugPrint）。
 class AsrResult {
@@ -174,6 +175,12 @@ class AsrEngine {
     // （证明「装上去的 ＝ 这棵树的构建」）。
     debugPrint('AsrEngine.fail: $reason'
         '${detail == null || detail.isEmpty ? '' : ' · $detail'}');
+    // ⚠️ **失败也要进日志面** ⇒ ⇒ 用户能复制、发给 agent 修
+    //（不只活在控制台 ⇒ ⇒ 面板上什么都看不到）。
+    ErrorReporter.report(
+      tag: 'asr_engine',
+      error: (detail == null || detail.isEmpty) ? reason : '$reason · $detail',
+    );
     _lastFailure = reason;
     _lastFailureKind = kind;
     _lastFailureDetail = (detail == null || detail.isEmpty) ? null : detail;

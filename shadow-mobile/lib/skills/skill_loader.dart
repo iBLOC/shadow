@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'skill.dart';
 
+import '../services/error_reporter.dart';
+
 /// Skill加载器
 /// 负责从assets加载Skill定义和SKILL.md解析
 class SkillLoader {
@@ -28,11 +30,21 @@ class SkillLoader {
             }
           } catch (e) {
             debugPrint('Failed to load skill from $path: $e');
+            ErrorReporter.report(
+              tag: 'skill_loader',
+              error: e,
+              summary: '加载技能失败：$path',
+            );
           }
         }
       }
     } catch (e) {
       debugPrint('Failed to load built-in skills: $e');
+      ErrorReporter.report(
+        tag: 'skill_loader',
+        error: e,
+        summary: '加载内置技能清单失败',
+      );
     }
 
     return skills;
@@ -60,6 +72,10 @@ class SkillLoader {
 
       if (frontmatterMatch == null) {
         debugPrint('Invalid SKILL.md format: $path');
+        ErrorReporter.report(
+          tag: 'skill_loader',
+          error: 'SKILL.md 格式不合法：$path',
+        );
         return null;
       }
 
@@ -79,6 +95,10 @@ class SkillLoader {
 
       if (name == null || name.isEmpty) {
         debugPrint('Skill name is required: $path');
+        ErrorReporter.report(
+          tag: 'skill_loader',
+          error: 'SKILL.md 缺少 name：$path',
+        );
         return null;
       }
 
@@ -100,6 +120,11 @@ class SkillLoader {
       );
     } catch (e) {
       debugPrint('Failed to parse SKILL.md: $path, error: $e');
+      ErrorReporter.report(
+        tag: 'skill_loader',
+        error: e,
+        summary: '解析 SKILL.md 失败：$path',
+      );
       return null;
     }
   }

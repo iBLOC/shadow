@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../services/error_reporter.dart';
+
 /// 叶区**自己**跑的工具结果 —— 载荷的**唯一**解释器。
 ///
 /// ⚠️ **为什么要有这一份**：端脑的 AG-UI 面把「lobe 本地工具的结果」发成
@@ -38,6 +40,11 @@ const String kUnrecognizedResultShape = 'unrecognized tool result shape';
 LobeToolResult parseLobeToolResult(Object? raw) {
   final Map<String, dynamic>? payload = _toPayload(raw);
   if (payload == null) {
+    ErrorReporter.report(
+      tag: 'lobe_tool_result',
+      error: kUnrecognizedResultShape,
+      summary: '叶区工具结果形状认不出',
+    );
     return const LobeToolResult(ok: false, error: kUnrecognizedResultShape);
   }
   final Object? ok = payload['ok'];
@@ -49,9 +56,19 @@ LobeToolResult parseLobeToolResult(Object? raw) {
     final String text = (err is String && err.trim().isNotEmpty)
         ? err.trim()
         : 'the tool reported a failure';
+    ErrorReporter.report(
+      tag: 'lobe_tool_result',
+      error: text,
+      summary: '叶区工具失败',
+    );
     return LobeToolResult(ok: false, error: text);
   }
   // ⚠️ `ok` 不在 ⇒ ⇒ 形状不认识 ⇒ ⇒ **不许**当成功。
+  ErrorReporter.report(
+    tag: 'lobe_tool_result',
+    error: kUnrecognizedResultShape,
+    summary: '叶区工具结果形状认不出',
+  );
   return const LobeToolResult(ok: false, error: kUnrecognizedResultShape);
 }
 

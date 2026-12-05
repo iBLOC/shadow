@@ -3,6 +3,8 @@ import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:permission_handler/permission_handler.dart';
 
+import 'error_reporter.dart';
+
 /// **采集器开不起来的原因**（2026-11-18 这一刀）。
 ///
 /// ⚠️ **为什么要分档**（这一族的老教训：失败长得像成功）：以前这个采集器
@@ -179,6 +181,10 @@ class VideoFrameCollector {
       if (!status.isGranted) {
         debugPrint('VideoFrameCollector: 相机权限被拒 ⇒ ⇒ 要引导去设置'
             '（重试没有用）');
+        ErrorReporter.report(
+          tag: 'video_frame_collector',
+          error: '相机权限被拒',
+        );
         return VideoCollectorOpenStatus.permissionDenied;
       }
     }
@@ -188,10 +194,19 @@ class VideoFrameCollector {
       _cameras = await availableCameras();
     } catch (e) {
       debugPrint('VideoFrameCollector: availableCameras 失败: $e');
+      ErrorReporter.report(
+        tag: 'video_frame_collector',
+        error: e,
+        summary: '读取摄像头清单失败',
+      );
       return VideoCollectorOpenStatus.failed;
     }
     if (_cameras == null || _cameras!.isEmpty) {
       debugPrint('VideoFrameCollector: 这台设备没有可用摄像头');
+      ErrorReporter.report(
+        tag: 'video_frame_collector',
+        error: '这台设备没有可用摄像头',
+      );
       return VideoCollectorOpenStatus.noCamera;
     }
 
@@ -209,6 +224,10 @@ class VideoFrameCollector {
         // ⇒ ⇒ 那是「失败长得像成功」那一族）。
         debugPrint('VideoFrameCollector: 这台设备没有 '
             '${preferredDirection.name} 镜头 ⇒ ⇒ 监控那一格不能用别的顶替');
+        ErrorReporter.report(
+          tag: 'video_frame_collector',
+          error: '这台设备没有 ${preferredDirection.name} 镜头',
+        );
         return VideoCollectorOpenStatus.noRequestedLens;
       }
       // 没有前置 ⇒ ⇒ 退而求其次用**第一个**（但**说清**它是什么方向）。
@@ -226,6 +245,11 @@ class VideoFrameCollector {
       await _controller!.initialize();
     } catch (e) {
       debugPrint('VideoFrameCollector: 相机初始化失败: $e');
+      ErrorReporter.report(
+        tag: 'video_frame_collector',
+        error: e,
+        summary: '初始化相机失败',
+      );
       _controller = null;
       return VideoCollectorOpenStatus.failed;
     }
@@ -291,6 +315,11 @@ class VideoFrameCollector {
       // ⇒ ⇒ 「抓帧失败」与「抓帧成功但画面是黑的」**长得一模一样**
       // ⇒ ⇒ 失败长得像成功 ⇒ ⇒ 现在至少**说一声**。
       debugPrint('VideoFrameCollector: 抓帧失败（跳过这一帧）: $e');
+      ErrorReporter.report(
+        tag: 'video_frame_collector',
+        error: e,
+        summary: '抓帧失败（跳过这一帧）',
+      );
     }
   }
 
@@ -335,6 +364,11 @@ class VideoFrameCollector {
       await _controller!.initialize();
     } catch (e) {
       debugPrint('VideoFrameCollector: 切换后初始化失败: $e');
+      ErrorReporter.report(
+        tag: 'video_frame_collector',
+        error: e,
+        summary: '切换镜头后初始化失败',
+      );
     }
   }
 
@@ -348,6 +382,10 @@ class VideoFrameCollector {
     final int next = _pickIndex(direction);
     if (next < 0) {
       debugPrint('VideoFrameCollector: 这台设备没有 ${direction.name} 镜头');
+      ErrorReporter.report(
+        tag: 'video_frame_collector',
+        error: '这台设备没有 ${direction.name} 镜头',
+      );
       return VideoCollectorOpenStatus.noRequestedLens;
     }
     if (next == _currentCameraIndex &&
@@ -368,6 +406,11 @@ class VideoFrameCollector {
       return VideoCollectorOpenStatus.ok;
     } catch (e) {
       debugPrint('VideoFrameCollector: 切到 ${direction.name} 后初始化失败: $e');
+      ErrorReporter.report(
+        tag: 'video_frame_collector',
+        error: e,
+        summary: '切到 ${direction.name} 后初始化失败',
+      );
       _controller = null;
       _isInitialized = false;
       _currentCameraIndex = previous;

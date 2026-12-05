@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
+import '../../services/error_reporter.dart';
 import 'a2a_message.dart';
 
 /// 委托回调类型
@@ -49,6 +50,11 @@ class A2AClient {
     } catch (e) {
       _isConnected = false;
       debugPrint('[A2AClient] Connection failed: $e');
+      ErrorReporter.report(
+        tag: 'a2a_client',
+        error: e,
+        summary: 'A2A 连接失败',
+      );
       rethrow;
     }
   }
@@ -65,6 +71,11 @@ class A2AClient {
   /// 发送委托请求并等待响应
   Future<DelegateResponse> delegate(DelegateRequest request) async {
     if (!_isConnected || _channel == null) {
+      ErrorReporter.report(
+        tag: 'a2a_client',
+        error: 'A2A client not connected',
+        summary: 'A2A 委托请求没发出去',
+      );
       throw StateError('A2A client not connected');
     }
 
@@ -82,7 +93,14 @@ class A2AClient {
     try {
       final response = await completer.future.timeout(
         const Duration(seconds: 30),
-        onTimeout: () => throw TimeoutException('A2A request timeout'),
+        onTimeout: () {
+          ErrorReporter.report(
+            tag: 'a2a_client',
+            error: 'A2A request timeout',
+            summary: 'A2A 委托请求超时',
+          );
+          throw TimeoutException('A2A request timeout');
+        },
       );
 
       final payload = response.payload;
@@ -101,6 +119,11 @@ class A2AClient {
   /// 发送消息
   Future<void> send(A2AMessage message) async {
     if (!_isConnected || _channel == null) {
+      ErrorReporter.report(
+        tag: 'a2a_client',
+        error: 'A2A client not connected',
+        summary: 'A2A 消息没发出去',
+      );
       throw StateError('A2A client not connected');
     }
     _channel!.sink.add(message.toJsonString());
@@ -127,6 +150,11 @@ class A2AClient {
       _messageController.add(message);
     } catch (e) {
       debugPrint('[A2AClient] Failed to handle message: $e');
+      ErrorReporter.report(
+        tag: 'a2a_client',
+        error: e,
+        summary: 'A2A 消息处理失败',
+      );
     }
   }
 
@@ -146,11 +174,21 @@ class A2AClient {
       await send(responseMessage);
     } catch (e) {
       debugPrint('[A2AClient] Failed to handle delegate request: $e');
+      ErrorReporter.report(
+        tag: 'a2a_client',
+        error: e,
+        summary: 'A2A 委托请求处理失败',
+      );
     }
   }
 
   void _handleError(dynamic error) {
     debugPrint('[A2AClient] WebSocket error: $error');
+    ErrorReporter.report(
+      tag: 'a2a_client',
+      error: error,
+      summary: 'A2A WebSocket 出错',
+    );
     _isConnected = false;
   }
 
