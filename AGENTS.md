@@ -55,6 +55,16 @@
 ❹ **地板真编读数（截至本补记）**：`synapse` ✔ **地板可建**（1.97.0 真编 EXIT=0）｜`telencephalon`／`shadow-desktop` 两格 **判不了**（工作树面＝别人在飞代码；提交面＝内存耗尽事故）⇒ ⇒ **重跑待补**（要独占机器 ＋ 独立 target 目录）⇒ ⇒ **本刀只拿到「图级」地板证据（依赖越线 0 ＋ 漂移 0），「编译级」地板证据仍欠两格** ⇒ ⇒ 如实记，不许拿图级冒充编译级。
 
 ❺ **真机级在途**：`.so` 正在**提交镜像**上以 **1.100.1** 重编（8 仓 git archive 提交态、path 依赖全覆盖到镜像副本、绝对 path 依赖已重定向到镜像）⇒ ⇒ 产物/装机读数**尚未落地** ⇒ ⇒ 本补记不预支结论。
+**⚠️ 补记（2026-12-06：真机级落地 ＋ 地板编译级补证）** —— ❶ **真机级✔（收口）**：`.so` 在**提交镜像**（8 仓 git archive 提交态）上以 **1.100.1** 重编完成（release 37m15s，构建脚本的 manifest 改写已还原）：unstripped **512,874,600 B** sha256 `BC2C30E0…285D30` ⇒ strip 后 **331,759,832 B（316.4 MB）** sha256 `DD006EFE…02A84EE`（比台账在售的 1.99 版 331,412,200 B **+347,632 B / +0.105%**）｜ELF64 / AArch64（e_machine=183）｜**装机那份 stripped 产物里 `Java_com_ibloc_*` ＝ 14 个**（与在售 1.99 版同数；unstripped 的字节表里见 30 个名字串 ⇒ ⇒ 口径不同，不作数）。
+
+❷ **产物级✔**：APK **171,893,958 B（163.9 MB）** sha256 `7731802F…CC4E55F`｜**APK 内嵌 `lib/arm64-v8a/libencephalon.so` 与 jniLibs 那份 sha256 逐字相同**（都是 `DD006EFE…`）⇒ ⇒ 出货的确实是这一份，不是上一刀的旧包。
+
+❸ **真机级✔（三星 Fold5，`adb-RFCW70FK31W-0kuJYy (2)._adb-tls-connect._tcp`）**：`adb install -r` **Success**｜`nativeloader`：`Load /data/app/…/base.apk` 内的 `lib/arm64/libencephalon.so … : ok` ⇒ ⇒ **1.100.1 编的 .so 在真机上加载成功**｜logcat 无 UnsatisfiedLinkError / FATAL EXCEPTION / SIGSEGV / panic（`AndroidRuntime` 的命中项全是 `monkey` 工具自身的 RuntimeInit，不是 App 崩溃）｜**设备上 `base.apk` 的 md5 `754e1b2c…28f34` ＝ 本地产物 md5** ⇒ ⇒ 装机的就是我们这一包。⚠️ MIX4 本轮中途掉线 ⇒ ⇒ **只在一台真机验证过**（如实记，不写成「三台全绿」）。
+
+❹ **地板编译级（补证）**：`telencephalon` 在**提交面**（干净镜像）用 **1.97.0** 真编 **EXIT=0（13m07s）** ⇒ ⇒ **地板 1.97 对端脑主链是诚实的**（此前两次「不可建」＝工作树面别人在飞代码 ＋ 并发重压下的 rustc 崩溃，**两次都不是地板事实**）｜`shadow-desktop` 那一格**在途**（镜像里 `encephalon/Cargo.toml` 的绝对 path 依赖原指向真工作树 ⇒ ⇒ 真身与镜像身同时进图 ⇒ ⇒ 锁文件 package collision；已在**镜像内**改指镜像后重跑）。
+
+❺ **这一轮新增的真撞**：❶ **镜像里的绝对 path 依赖会让「真身与镜像身」同时进图** ⇒ ⇒ cargo 直接撞车（`package collision in the lockfile: diencephalon v0.1.0 (…\_cc\m1\diencephalon) vs (…\iBLOC\diencephalon)`）⇒ ⇒ 治法＝把镜像内这类绝对 path 依赖改指镜像副本（与 `build-android-clean-mirror.ps1` 的 `-SiblingPath` 同一手法）⇒ ⇒ **只动镜像、不动仓**；❷ **真机序列号里带空格与括号** ⇒ ⇒ 必须**按 TAB 切**（`adb devices` 的「序列号 + TAB + 状态」格式）⇒ ⇒ 按空格切会拿到半个序列号（我第一版就栽在这里）；❸ **MIX4 掉线**（只留一台在连）。
+
 
 **Updated**: 2026-12-05 (㦳 **「切换 voxcpm2 播不了语音，提示没有绑定模型」——本地 TTS 的 burn 引擎从未被编进任何产品产物** —— 而这一刀真正的收获:**「目录宣传它／下载链允许下它／默认下拉能选它」三处都通 ≠ 二进制里有引擎** —— feature 转发链（encephalon→telencephalon→neuron）只转发 candle/cuda/flash-attn/face/speaker ⇒ `neuron/voxcpm` 无人认领 ⇒ `infer_tts_registration` 在无 feature 构建里恒回 None ⇒ `ModelNotRegistered: voxcpm2` ⇒ 端脑 5003 ⇒ toast（用户说的「没有绑定模型」）；而且即使编了也还差两层：三个 TTS 运行时只认 `NEURON_TTS_MODEL_PATH` 环境变量（下载布局 `<root>/tts/<id>/` 在加载面永远不被看——懒注册面扫的就是它）；voxcpm2 是 2B f32 ≈ 9.2 GB——物理上装不进手机，真加载只会被 LMK 杀进程 —— 用户逐字（「切换voxcpm2 无法播放语音提示没有绑定模型」），本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
