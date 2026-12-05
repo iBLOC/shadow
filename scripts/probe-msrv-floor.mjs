@@ -31,7 +31,12 @@
  *   它是**探针** ⇒ ⇒ 由主人按需触发（CI 侧有 workflow_dispatch 的独立 workflow）
  *   ⇒ ⇒ 但**它的判读逻辑是纯函数** ⇒ ⇒ 自检能喂合成夹具 ⇒ ⇒ **判读本身天天在 CI 里验**。
  *
- * 退出码：**0 地板可建（绿） / 1 地板不可建（红） / 2 判不了**（工具链缺失／找不到 manifest／网络断）。
+ * 退出码：**0 地板可建（绿） / 1 地板不可建（红） / 2 判不了**。
+ *   ⚠️ **「判不了」这一格越来越宽，是故意的**（2026-12-06 补）：
+ *   工具链缺失／找不到 manifest／网络断／**工作树面不干净**（有未提交改动）
+ *   ／**形状分流**（锁文件拒绝跑／rustc 自己崩／元数据 mmap 失败／缺 crate）
+ *   ／**报错落在别的仓**（跨仓在飞代码）⇒ ⇒ 这些**都不是**「地板被证伪」
+ *   ⇒ ⇒ 一律回 **2**，不许回 1（假红的成本＝把「没验成」说成「验成了假的」）。
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -62,7 +67,130 @@ function findManifest(start) {
  * @param {{code:number, output:string}} res
  * @returns {{verdict:string, offenders:{name:string,version:string,required:string}[], reason:string}}
  */
-export function interpretProbe(res) {
+/**
+ * **形状分流**：把「不是地板事实」的失败从「地板不可建」里摘出去。
+ * ---------------------------------------------------------------------------
+ * ⚠️ **为什么要有这一层**（2026-12-06 实测踩出来的）：
+ *   探针原来只有三档：MSRV 措辞 ⇒ 「地板不可建」；envHints 里的环境措辞 ⇒ 「判不了」；
+ *   **其余一切非零退出 ⇒ 「地板不可建」** ⇒ ⇒ 下面四族**完全不同**的东西
+ *   会被读成同一句话「地板被证伪」：
+ *   ❶ `--locked` 拒绝跑（锁文件过期）　　　⇒ ⇒ 工程事故
+ *   ❷ rustc 自己崩（0xc000012d／栈溢出）　 ⇒ ⇒ 工具链／环境事故
+ *   ❸ 元数据 mmap 失败（E0463／E0786）　　　⇒ ⇒ **内存耗尽**（15.9 GB 的机器上实测过）
+ *   ❹ 缺 crate／模块（E0432／E0433）　　　　⇒ ⇒ **图与代码不匹配**（跨仓半落地／在飞代码）
+ *   ⇒ ⇒ 四族**没有一族**是「1.97 这个地板是假的」⇒ ⇒ 都必须归「判不了」（退出码 2）。
+ *
+ * ⚠️ **顺序**：MSRV 措辞仍然**优先**（那一族才是真正的地板事实）⇒ ⇒ 本函数排在
+ *   offenders 判定**之后**。
+ *
+ * @param {string} output cargo 的完整输出
+ * @returns {{kind:string, reason:string}|null}
+ */
+export function classifyInfra(output) {
+  const out = String(output || '');
+  const shapes = [
+    {
+      kind: 'lock-refused',
+      re: /the lock file[^\n]*needs to be updated|needs to be updated but --locked/i,
+      reason: '锁文件过期 ＋ `--locked` 拒绝跑 ⇒ ⇒ **工程事故**，不是地板事实',
+    },
+    {
+      kind: 'lock-parse',
+      re: /failed to parse lock file|invalid lock file/i,
+      reason: '锁文件读不动 ⇒ ⇒ **工程事故**，不是地板事实',
+    },
+    {
+      kind: 'rustc-crash',
+      re: /0xc000012d|0xc0000005|has overflowed its stack|stack overflow|fatal runtime error|unexpectedly panicked/i,
+      reason: 'rustc 自己崩了 ⇒ ⇒ **工具链／环境事故**，不是地板事实',
+    },
+    {
+      kind: 'mmap-oom',
+      re: /failed to read metadata|failed to mmap|E0463|E0786|memory allocation of \d+ bytes failed|out of memory|Cannot allocate memory/i,
+      reason: '元数据 mmap 失败／内存耗尽 ⇒ ⇒ **环境事故**，不是地板事实',
+    },
+    {
+      kind: 'disk-full',
+      re: /No space left on device/i,
+      reason: '磁盘满 ⇒ ⇒ **环境事故**，不是地板事实',
+    },
+    {
+      kind: 'graph-mismatch',
+      re: /E0432|E0433|use of undeclared crate or module|could not find crate|can't find crate|unresolved import/i,
+      reason: '图与代码不匹配（缺 crate／模块）⇒ ⇒ **不是版本问题**（依赖图／在飞代码问题）',
+    },
+  ];
+  for (const s of shapes) {
+    if (s.re.test(out)) return { kind: s.kind, reason: s.reason };
+  }
+  return null;
+}
+
+/**
+ * 从 cargo 输出里抽出「报错所在文件路径」（`--> path:line:col`）。
+ * ⚠️ Windows 路径自带盘符冒号（`C:\\...`）⇒ ⇒ 正则必须**非贪婪地**咬到
+ *   「最后一对 :数字:数字」⇒ ⇒ 否则会只咬到 `C`。
+ *
+ * @param {string} output cargo 的完整输出
+ * @returns {string[]}
+ */
+export function errorPaths(output) {
+  const out = String(output || '');
+  const re = /-->\s+(.+?):(\d+):(\d+)/g;
+  const set = new Set();
+  let m;
+  while ((m = re.exec(out)) !== null) set.add(m[1]);
+  return Array.from(set);
+}
+
+/**
+ * **污染判定**：报错落在**别的仓**里 ⇒ ⇒ 那不是被探针这个仓的地板事实。
+ * ⚠️ 只把「工作区根之下、但不在被探针那个仓里」的路径算污染 ⇒ ⇒
+ *   registry 缓存／工具链目录在别处 ⇒ ⇒ 依赖自己的编译错误**不算**污染
+ *   （那一族是真的地板问题：依赖在地板版本上编不过）。
+ *
+ * @param {string[]} paths errorPaths 的结果
+ * @param {{repoRoot?:string, workspaceRoot?:string}} ctx
+ * @returns {{kind:string, reason:string}|null}
+ */
+export function classifyContamination(paths, ctx) {
+  const c = ctx || {};
+  if (!c.repoRoot || !c.workspaceRoot) return null;
+  const norm = (p) => String(p).replace(/\\/g, '/').replace(/\/$/, '').toLowerCase();
+  const repo = norm(c.repoRoot);
+  const ws = norm(c.workspaceRoot);
+  for (const p of paths || []) {
+    const n = norm(p);
+    if (!n.startsWith(ws + '/')) continue;
+    if (n.startsWith(repo + '/')) continue;
+    return {
+      kind: 'foreign-repo',
+      reason: '报错落在**别的仓**（' + p + '）⇒ ⇒ 那是别人的在飞代码，不是这个仓的地板事实',
+    };
+  }
+  return null;
+}
+
+/**
+ * **面不干净** ⇒ ⇒ 读数可能被在飞代码污染 ⇒ ⇒ 「判不了」。
+ * ⚠️ 纯函数（吃 `git status --porcelain` 的原文）⇒ ⇒ 自检能喂合成夹具。
+ *
+ * @param {string} statusText `git status --porcelain` 的输出
+ * @returns {{kind:string, reason:string}|null}
+ */
+export function interpretDirty(statusText) {
+  const lines = String(statusText || '').split(/\r?\n/).filter((l) => l.trim().length > 0);
+  if (lines.length === 0) return null;
+  return {
+    kind: 'dirty-worktree',
+    reason:
+      '工作树面有 ' +
+      lines.length +
+      ' 处未提交改动 ⇒ ⇒ 读数可能被**在飞代码**污染 ⇒ ⇒ **提交面另测**（本面不成立）',
+  };
+}
+
+export function interpretProbe(res, ctx) {
   const code = Number((res && res.code) || 0);
   const out = String((res && res.output) || '');
   const offenders = [];
@@ -113,6 +241,16 @@ export function interpretProbe(res) {
   }
   if (isEnv) {
     return { verdict: 'cannot-judge', offenders: [], reason: '环境类问题（工具链缺失／网络／找不到 manifest）⇒ ⇒ 判不了 ≠ 地板不成立' };
+  }
+  // ⚠️ **形状分流**（2026-12-06 补）：envHints 太窄 ⇒ ⇒ 下面这些**不是地板事实**的形状
+  //   以前一律被读成「地板不可建」⇒ ⇒ **假红**（把「不是地板的问题」说成「地板被证伪」）。
+  const infra = classifyInfra(out);
+  if (infra) {
+    return { verdict: 'cannot-judge', offenders: [], reason: infra.reason + ' ⇒ ⇒ 判不了 ≠ 地板不成立' };
+  }
+  const contam = classifyContamination(errorPaths(out), ctx);
+  if (contam) {
+    return { verdict: 'cannot-judge', offenders: [], reason: contam.reason + ' ⇒ ⇒ 判不了 ≠ 地板不成立' };
   }
   return {
     verdict: 'floor-unbuildable',
@@ -173,6 +311,9 @@ function parseArgs(argv) {
     timeout: 3600,
     json: false,
     online: false,
+    // ⚠️ **面不干净时要不要照跑**：默认**不许**（读数会被在飞代码污染）⇒ ⇒
+    //   显式 `--allow-dirty` 才放行（且放行后读数**仍**只是工作树面）。
+    allowDirty: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -183,6 +324,7 @@ function parseArgs(argv) {
     else if (a === '--timeout' && argv[i + 1]) out.timeout = Number(argv[++i]);
     else if (a === '--json') out.json = true;
     else if (a === '--online') out.online = true;
+    else if (a === '--allow-dirty') out.allowDirty = true;
   }
   if (!out.toolchain && out.floor !== 'auto') {
     // 地板 1.94 ⇒ ⇒ 工具链**精确值** 1.94.0（不是 `+1.94`）
@@ -294,6 +436,80 @@ function selfTest() {
     return a.floor === 'auto' && a.toolchain === null;
   });
 
+  add('锁文件过期 ＋ `--locked` 拒绝跑 ⇒ ⇒ 判不了（**不是**「地板不可建」）', () => {
+    const r = interpretProbe({
+      code: 101,
+      output: 'error: the lock file Cargo.lock needs to be updated but --locked was passed to prevent this',
+    });
+    return r.verdict === 'cannot-judge';
+  });
+
+  add('rustc 自己崩（0xc000012d）⇒ ⇒ 判不了（环境事故不是地板事实）', () => {
+    const r = interpretProbe({
+      code: 101,
+      output: 'error: the compiler unexpectedly panicked.\nprocess did not exit successfully (exit code: 0xc000012d)',
+    });
+    return r.verdict === 'cannot-judge';
+  });
+
+  add('元数据 mmap 失败（E0463）⇒ ⇒ 判不了（内存耗尽不是地板事实）', () => {
+    const r = interpretProbe({ code: 101, output: 'error[E0463]: failed to read metadata' });
+    return r.verdict === 'cannot-judge';
+  });
+
+  add('缺 crate／模块（E0433）⇒ ⇒ 判不了（图与代码不匹配，不是版本问题）', () => {
+    const r = interpretProbe({
+      code: 101,
+      output: 'error[E0433]: failed to resolve: use of undeclared crate or module `neuron`\n --> src/api/providers.rs:605:9',
+    });
+    return r.verdict === 'cannot-judge';
+  });
+
+  add('MSRV 措辞仍然**优先**（哪怕同一份输出里也有崩溃痕迹）⇒ ⇒ 地板不可建', () => {
+    const r = interpretProbe({
+      code: 101,
+      output:
+        'error: package `sysinfo v0.39.6` cannot be built because it requires rustc 1.98 or newer\n' +
+        'error: process did not exit successfully (exit code: 0xc000012d)',
+    });
+    return r.verdict === 'floor-unbuildable' && r.offenders.length === 1;
+  });
+
+  add('报错落在**别的仓** ⇒ ⇒ 判不了（那是别人的在飞代码）', () => {
+    const r = interpretProbe(
+      {
+        code: 101,
+        output: 'error[E0308]: mismatched types\n --> C:/Projects/iBLOC/telencephalon/src/api/providers.rs:605:9',
+      },
+      { repoRoot: 'C:/Projects/iBLOC/shadow', workspaceRoot: 'C:/Projects/iBLOC' },
+    );
+    return r.verdict === 'cannot-judge';
+  });
+
+  add('报错落在 registry 缓存里 ⇒ ⇒ **不算**污染 ⇒ ⇒ 仍是「地板不可建」（依赖在地板版本上编不过是真的）', () => {
+    const r = interpretProbe(
+      {
+        code: 101,
+        output: 'error[E0308]: mismatched types\n --> C:/Users/x/.cargo/registry/src/index.crates.io-1/foo-1.0.0/src/lib.rs:10:5',
+      },
+      { repoRoot: 'C:/Projects/iBLOC/shadow', workspaceRoot: 'C:/Projects/iBLOC' },
+    );
+    return r.verdict === 'floor-unbuildable';
+  });
+
+  add('工作树面不干净 ⇒ ⇒ 判不了（读数可能被在飞代码污染）', () => {
+    const d = interpretDirty(' M src/surface.rs\n?? notes.md');
+    return d !== null && d.kind === 'dirty-worktree';
+  });
+
+  add('工作树面干净 ⇒ ⇒ 不判不了', () => {
+    return interpretDirty('') === null && interpretDirty('\n') === null;
+  });
+
+  if (cases.length === 0) {
+    console.error('❌ 自检一条都没有 ⇒ ⇒ 空绿（不算通过）');
+    process.exit(1);
+  }
   let bad = 0;
   for (const c of cases) {
     let ok = false;
@@ -314,6 +530,22 @@ function selfTest() {
   process.exit(0);
 }
 
+/**
+ * **面**（face）检测 —— 读数必须落在**同一面**。
+ *
+ * ⚠️ 工作树面有未提交改动 ⇒ ⇒ 读数可能被**在飞代码**污染 ⇒ ⇒ 判不了
+ *   （本仓既有纪律：提交面与工作树面**不许混**）。
+ * ⚠️ 判读本身是纯函数（`interpretDirty`）⇒ ⇒ 自检能喂合成夹具。
+ */
+function detectFace(manifest) {
+  const dir = dirname(manifest);
+  const top = spawnSync('git', ['-C', dir, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' });
+  const repoRoot = top.status === 0 ? String(top.stdout || '').trim() : '';
+  if (!repoRoot) return { repoRoot: '', workspaceRoot: '', dirty: null };
+  const st = spawnSync('git', ['-C', repoRoot, 'status', '--porcelain'], { encoding: 'utf8' });
+  const statusText = st.status === 0 ? String(st.stdout || '') : '';
+  return { repoRoot, workspaceRoot: dirname(repoRoot), dirty: interpretDirty(statusText) };
+}
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (process.argv.includes('--self-test')) selfTest();
@@ -321,6 +553,15 @@ function main() {
   const manifest = opts.manifest || findManifest(process.cwd());
   if (!manifest || !existsSync(manifest)) {
     console.error('❌ 找不到 Cargo.toml ⇒ ⇒ 判不了 ≠ 地板不成立');
+    process.exit(2);
+  }
+
+  // ── **面**检测：读数必须落在**同一面** ⇒ ⇒ 工作树面脏 ⇒ ⇒ 判不了（不预支结论）──
+  const face = detectFace(manifest);
+  if (face.dirty && !opts.allowDirty) {
+    console.error('❌ ' + face.dirty.reason);
+    console.error('   ⇒ ⇒ 要「提交面」的读数 ⇒ ⇒ 在干净镜像里跑（或对方落地／撤回后重测）；');
+    console.error('   ⇒ ⇒ 明确要**工作树面**读数 ⇒ ⇒ 显式加 `--allow-dirty`（那一档读数**只是**工作树面）。');
     process.exit(2);
   }
 
@@ -356,7 +597,7 @@ function main() {
   });
   const output = String(res.stdout || '') + String(res.stderr || '');
   const code = res.status === null || res.status === undefined ? 2 : res.status;
-  const verdict = interpretProbe({ code, output });
+  const verdict = interpretProbe({ code, output }, { repoRoot: face.repoRoot, workspaceRoot: face.workspaceRoot });
 
   if (opts.json) {
     console.log(
