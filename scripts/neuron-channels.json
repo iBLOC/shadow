@@ -16,13 +16,15 @@
       "host_artifact": "shadow-desktop.exe（内嵌大脑）",
       "features": [
         "face-embedding",
-        "speaker-embedding"
+        "speaker-embedding",
+        "voxcpm"
       ],
       "no_default_features": false,
       "neuron_features": [
         "candle",
         "face-embedding",
-        "speaker-embedding"
+        "speaker-embedding",
+        "voxcpm"
       ],
       "bundled_models": [
         "face-yunet",
@@ -30,14 +32,14 @@
         "face-mobilfacenet-data",
         "campplus"
       ],
-      "note": "出厂默认（CPU）—— 没有 CUDA toolkit 的机器与 CI runner 都编得过。人脸模型随安装包走（用户零配置）。声纹（CAM++）也随包走（models/campplus.onnx，**纯 Rust tract 执行 ⇒ ⇒ 不带 onnxruntime.dll**）。",
+      "note": "出厂默认（CPU）—— 没有 CUDA toolkit 的机器与 CI runner 都编得过。人脸模型随安装包走（用户零配置）。声纹（CAM++）也随包走（models/campplus.onnx，**纯 Rust tract 执行 ⇒ ⇒ 不带 onnxruntime.dll**）。✅ **本地 TTS 的 burn 引擎（VoxCPM 家族）进了出厂档**（2026-12-05）：桌面 16 GB+ 内存**真能跑** voxcpm2（2B f32 ≈ 9.2 GB）；**TTS 权重不打包**（用户到模型管理页下载 ⇒ bundled_models 不动，G17 不受影响）。",
       "platforms": [
         "windows",
         "linux",
         "macos"
       ],
       "release": {
-        "command": "pnpm tauri build --features face-embedding,speaker-embedding",
+        "command": "pnpm tauri build --features face-embedding,speaker-embedding,voxcpm",
         "requires": [],
         "missing_requirement_behavior": "no-fallback-needed",
         "note": "三个平台的**出厂默认**发行档 —— 没有 CUDA toolkit 的机器与 CI runner 都编得过。"
@@ -50,7 +52,8 @@
       "features": [
         "flash-attn",
         "face-embedding",
-        "speaker-embedding"
+        "speaker-embedding",
+        "voxcpm"
       ],
       "no_default_features": false,
       "neuron_features": [
@@ -58,7 +61,8 @@
         "cuda",
         "flash-attn",
         "face-embedding",
-        "speaker-embedding"
+        "speaker-embedding",
+        "voxcpm"
       ],
       "bundled_models": [
         "face-yunet",
@@ -73,7 +77,7 @@
       ],
       "gpu_backend": "cuda",
       "release": {
-        "command": "pnpm tauri build --features flash-attn,face-embedding,speaker-embedding",
+        "command": "pnpm tauri build --features flash-attn,face-embedding,speaker-embedding,voxcpm",
         "requires": [
           "nvcc"
         ],
@@ -91,17 +95,19 @@
       "host_artifact": "libencephalon.so（aarch64-linux-android，装进 App）",
       "features": [
         "mobile-memory",
-        "speaker-embedding"
+        "speaker-embedding",
+        "voxcpm"
       ],
       "no_default_features": true,
       "neuron_features": [
         "candle",
-        "speaker-embedding"
+        "speaker-embedding",
+        "voxcpm"
       ],
       "bundled_models": [
         "campplus"
       ],
-      "note": "Android 没有 CUDA ⇒ ⇒ 移动端档一律不带 GPU／FA（闸 G11／G12 钉住）。✅ **声纹这一档进了移动端**（用户 2026-11-25 拍板：「移动端声纹是必要的」）：权重从 APK 的 assets 拷到 <filesDir>/models（Kotlin 的 BuiltinModels）⇒ ⇒ 大脑把那个目录指给 neuron（NEURON_MODELS_DIR）⇒ ⇒ 用户零配置；**纯 Rust（tract）执行 ⇒ ⇒ 不带 onnxruntime.dll**（移动端本来要带 arm64 的 .so）。⚠ **人脸能力这一档仍然没进移动端**：那三份权重要从 APK 的 assets 拷到 App 的 filesDir ⇒ ⇒ 那一格**没接上**，不许假装有。",
+      "note": "Android 没有 CUDA ⇒ ⇒ 移动端档一律不带 GPU／FA（闸 G11／G12 钉住）。✅ **声纹这一档进了移动端**（用户 2026-11-25 拍板：「移动端声纹是必要的」）：权重从 APK 的 assets 拷到 <filesDir>/models（Kotlin 的 BuiltinModels）⇒ ⇒ 大脑把那个目录指给 neuron（NEURON_MODELS_DIR）⇒ ⇒ 用户零配置；**纯 Rust（tract）执行 ⇒ ⇒ 不带 onnxruntime.dll**（移动端本来要带 arm64 的 .so）。✅ **本地 TTS 的 burn 引擎（VoxCPM 家族）进了移动端**（2026-12-05，被 `mobile-base` 蕴含——与声纹同一条「档位必须被 profile 蕴含」纪律）：手机上**真能跑**的是 voxcpm-0.5b（预算 2 GB）；voxcpm2（预算 10 GB）由 neuron 账本的 Android 余量（MemTotal × 0.6）**如实拒**——过账 ＝ 加载时 LMK 杀进程，账本先说真话。⚠ **人脸能力这一档仍然没进移动端**：那三份权重要从 APK 的 assets 拷到 App 的 filesDir ⇒ ⇒ 那一格**没接上**，不许假装有。",
       "platforms": [
         "android"
       ],

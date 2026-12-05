@@ -49,7 +49,7 @@ tauri-build = { version = "~2.6", features = [] }
 # ⚠ **不进 default**：`flash-attn`／`cuda` 在**构建期**要 nvcc ⇒ ⇒
 # 进了 default ⇒ ⇒ 没有 CUDA toolkit 的机器（与 CI runner）全都编不过 ⇒ ⇒
 # 出厂默认必须仍是 CPU。发行 GPU 档时显式加 `--features flash-attn`。
-default = ["face-embedding", "speaker-embedding"]
+default = ["face-embedding", "speaker-embedding", "voxcpm"]
 cuda = ["encephalon/cuda"]
 # 人脸能力（2026-11-25 刀 11）—— 桌面端这一跳的转发。
 #
@@ -63,6 +63,13 @@ face-embedding = ["encephalon/face-embedding"]
 # ⚠️ 纯 Rust 后端（tract）⇒ ⇒ 桌面端**不必带 onnxruntime.dll**；
 # 权重随安装包走（models/campplus.onnx，exe 同级）⇒ ⇒ 用户零配置。
 speaker-embedding = ["encephalon/speaker-embedding"]
+# 本地 TTS 的 burn 引擎（VoxCPM 家族）—— 桌面端这一跳的转发（2026-12-05）。
+# ⚠️ **进 default**：目录宣传／下载链／默认下拉三处都通 ⇒ 引擎必须真在
+#   二进制里（此前三处都在骗人 ⇒ 真机逐字「切换voxcpm2 播不了语音提示
+#   没有绑定模型」）。桌面 16 GB+ 内存**真能跑** voxcpm2（手机档由 neuron
+#   账本如实拒）。**TTS 权重不打包**（用户到模型管理页下载）⇒ bundled_models
+#   不动（G17 不受影响）。
+voxcpm = ["encephalon/voxcpm"]
 # FA 蕴含 CUDA：**每跳都显式写**（不许靠下游传递，更不许靠「反正 FA 自己会带」）。
 flash-attn = ["encephalon/flash-attn", "cuda"]
 #
