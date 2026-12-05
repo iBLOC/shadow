@@ -11,6 +11,7 @@ import 'package:shadow_mobile/providers/telencephalon_provider.dart';
 import 'package:shadow_mobile/services/app_config_service.dart';
 import 'package:shadow_mobile/services/database/app_settings.dart';
 import 'package:shadow_mobile/services/encephalon/encephalon_mobile_provider.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_mobile_service.dart';
 import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
 
 /// Encephalon（大脑）嵌入式运行时的 **notifier** 单测。
@@ -29,6 +30,10 @@ void main() {
 
   late List<MethodCall> calls;
 
+  /// native `start` 那一次调用的时刻（2026-12-05 启动 30 秒空白那一刀
+  /// 要用它钉「启动前不许读目录」的**次序**）。
+  DateTime? startCallAt;
+
   /// 装一个假的 MethodChannel。
   ///
   /// [running] = native 那边「已经在跑」；[startOk] = start 的返回；
@@ -38,6 +43,8 @@ void main() {
     bool startOk = true,
     int failFirstStarts = 0,
     Completer<void>? startGate,
+    // 调试口「真的在监听的端口」—— null = 这个包没有调试口入口（未知方法回 null）。
+    int? debugLanPort,
   }) {
     var starts = 0;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -53,6 +60,7 @@ void main() {
           };
         case 'start':
           starts += 1;
+          startCallAt = DateTime.now();
           // ⚠️ startGate 用来模拟「native boot 要十几秒」⇒ ⇒ 这段时间里
           //    用户完全可以喊停 ⇒ ⇒ 那时「停」必须赢（见下面的用例）。
           if (startGate != null) await startGate.future;
@@ -66,6 +74,10 @@ void main() {
           return true;
         case 'setModelRouting':
           return true;
+        case 'setDebugLan':
+          return true;
+        case 'getDebugLanPort':
+          return debugLanPort;
       }
       return null;
     });
@@ -90,6 +102,7 @@ void main() {
 
   setUp(() async {
     calls = <MethodCall>[];
+    startCallAt = null;
 
     // ⚠️⚠️ **「用户喊停」住在 AppConfigService 这个**单例**上** ⇒ `stop()`
     //    会把它置上 ⇒ ⇒ **不复位就会污染后面的用例**：它们默认期望「没喊停过」
@@ -98,6 +111,8 @@ void main() {
     //    ⇒ 每个用例开始前都抹回 false。
     AppConfigService.configFileOverride = () async => globalCfgFile;
     await AppConfigService().setBrainStoppedByUser(false);
+    // ⚠️ 调试口同理 —— 它是「把大脑敞给局域网」的开关 ⇒ 每个用例开始前抹回关。
+    await AppConfigService().setDebugLan(enabled: false);
     // ⚠️ **复位必须真的生效**：落盘失败 ⇒ ⇒ `_saveConfig` 的 catch 会把内存**回滚**
     //   成上一次确认落盘的快照（那里面有「用户喊停过」）⇒ ⇒ 大脑永远起不来
     //   ⇒ ⇒ 症状长成「条件在 10s 内没成立」⇒ ⇒ **长得像实现坏了**。
@@ -128,12 +143,66 @@ void main() {
     List<BrainModelOption> catalog = const [],
     AppSettingsRepository? settings,
     TelencephalonClient? telencephalonClient,
+    /// ⚠️ **目录读挂住**（2026-12-05 真机 30 秒空白那一刀的复现开关）——
+    /// true ⇒ 这一读**永不完成** ⇒ ⇒ 复现「大脑没起来 ⇒ 目录读不通」
+    /// 的形状（真机上那次是连接被拒 ⇒ 抛错；这里用挂住放大后果）。
+    bool hangingCatalog = false,
+    /// 目录被读的那一刻 —— 带上**那一刻 client 指向哪儿**（形状判据：
+    /// 目录读必须发生在端脑面起来、client 被指过去之后）。
+    void Function(String baseUrl)? onCatalogRead,
+    /// 目录读**延迟**这么久才回来（复现「目录那一面慢但不是死」）。
+    Duration? catalogDelay,
+    /// ⚠️ **过了就绪门之后还挂着**（2026-12-05 判据 ❷ 的分辨力所在）——
+    /// 这一段形状 = 「端脑面已经可应答，但启动流程还没跑完」（路由下发
+    /// 那一发还没结束）⇒ ⇒ 门若等「流程跑完」就卡在这里 ⇒ ⇒ 门若等
+    /// 「面可应答」就立刻放行。
+    bool hangAfterGate = false,
   }) {
+    // 目录被读了几次（只把**第一次**透给 [onCatalogRead]）。
+    var catalogReadCount = 0;
     final container = ProviderContainer(
       overrides: [
         // 大脑供应商目录注入固定值 —— 不发 HTTP、时序确定。
         brainProviderOptionsProvider.overrideWith(
-          (ref) => Future.value(List<BrainModelOption>.of(catalog)),
+          (ref) {
+            // ⚠️⚠️ **只记第一次**（2026-12-05）—— 目录可能被读两次
+            //    （启动前那次 / 起完后那次）⇒ ⇒ 记最后一次会把「启动前那次」
+            //    盖掉 ⇒ ⇒ 判据变成恒绿 ⇒ ⇒ 变异 2 就抓不到（真踩到过）。
+            catalogReadCount += 1;
+            final client = ref.read(telencephalonClientProvider);
+            if (catalogReadCount == 1) onCatalogRead?.call(client.baseUrl);
+            if (hangingCatalog) {
+              // ⚠️ **永不完成** —— 这就是真机上「大脑没起来 ⇒ 目录读不通」
+              // 的形状（挂住比抛错更狠：它会一路挂到超时）。
+              return Completer<List<BrainModelOption>>().future;
+            }
+            final values = List<BrainModelOption>.of(catalog);
+            final delay = catalogDelay;
+            if (delay != null) {
+              return Future<List<BrainModelOption>>.delayed(
+                delay,
+                () => values,
+              );
+            }
+            // ⚠️⚠️ **这一读要过端脑 client 的就绪门**（2026-12-05）——
+            //    真机上供应商目录是**经 client** 读的（`listProviders()` ⇒
+            //    `_u()` ⇒ `_awaitReady()` ⇒ 就绪门）⇒ ⇒ **启动前**那次读
+            //    就是在门里等自己 ⇒ ⇒ 那就是 30 秒空白那一刀的**形状**。
+            //    ⇒ 这里照抄那一步（不走真网络，只等门）—— 不照抄的话，
+            //    死锁在测试里根本不会发生 ⇒ ⇒ 判据会变成假绿。
+            final gate = client.readinessGate;
+            if (gate != null) {
+              return gate().then((_) {
+                if (hangAfterGate) {
+                  // ⚠️ **面已经可应答了，流程却还没跑完** —— 就绪门若等的是
+                  //    「流程跑完」，请求就会卡在这一段（真机 30.02 秒那一段）。
+                  return Completer<List<BrainModelOption>>().future;
+                }
+                return values;
+              });
+            }
+            return Future.value(values);
+          },
         ),
         // 设置仓储一律换成内存版。
         //
@@ -915,6 +984,231 @@ void main() {
         client.appliedCapabilityDefaults,
         isNotEmpty,
         reason: '读到基线才发 ⇒ 这一格读到了 ⇒ 就要发出去',
+      );
+    });
+  });
+
+  // ── 调试口（局域网 ＋ 免鉴权）───────────────────────────────────────
+  //
+  // ⚠️ 这一格是「把整张大脑面敞给局域网」⇒ 判据钉三件事：
+  // ❶ 启动**之前**必须下发（大脑只在 start 时读它）；
+  // ❷ 默认关 —— 没配过就下发「不要」；
+  // ❸ 界面拿到的是**大脑读回的真值**，不是配置里的开关。
+  group('调试口（局域网 ＋ 免鉴权）', () {
+    test('⚠️ 默认关：启动前下发「不要」；读回「判不了」不许变成「没开」',
+        () async {
+      mockChannel(running: false);
+
+      final container = makeContainer();
+      container.read(encephalonMobileProvider.notifier);
+
+      await _waitUntil(
+        () => container.read(encephalonMobileProvider).status ==
+            EncephalonMobileStatus.running,
+      );
+
+      final setCalls = calls.where((c) => c.method == 'setDebugLan').toList();
+      expect(setCalls, isNotEmpty, reason: '调试口必须在 start 之前下发');
+      expect(setCalls.first.arguments, {'enabled': false, 'port': 0});
+
+      // ⚠️ 下发必须发生在 start **之前** —— 晚于 start 就白发了。
+      final firstStart = calls.indexWhere((c) => c.method == 'start');
+      final firstSet = calls.indexWhere((c) => c.method == 'setDebugLan');
+      expect(
+        firstSet,
+        lessThan(firstStart),
+        reason: '大脑只在启动时读它 ⇒ 晚于 start 的下发等于没发',
+      );
+
+      // mock 对未知方法回 null ⇒ 读回 debugLanUnsupported（「判不了」），
+      // 不许是 0（「没开」）—— 两者不许同形。
+      expect(
+        container.read(encephalonMobileProvider).debugLanPort,
+        debugLanUnsupported,
+      );
+    });
+
+    test('配了开 ⇒ 下发 enabled=true + 端口；state 里是**大脑读回**的端口',
+        () async {
+      await AppConfigService().setDebugLan(enabled: true, port: 39999);
+      mockChannel(running: false, debugLanPort: 39999);
+
+      final container = makeContainer();
+      container.read(encephalonMobileProvider.notifier);
+
+      await _waitUntil(
+        () => container.read(encephalonMobileProvider).status ==
+            EncephalonMobileStatus.running,
+      );
+
+      final setCall = calls.firstWhere((c) => c.method == 'setDebugLan');
+      expect(setCall.arguments, {'enabled': true, 'port': 39999});
+      expect(container.read(encephalonMobileProvider).debugLanPort, 39999);
+
+      await AppConfigService().setDebugLan(enabled: false);
+    });
+
+    test('⚠️ 改开关真的落盘；大脑在跑时不许假装已生效（要重启）', () async {
+      mockChannel(running: false);
+
+      final container = makeContainer();
+      final notifier = container.read(encephalonMobileProvider.notifier);
+
+      await _waitUntil(
+        () => container.read(encephalonMobileProvider).status ==
+            EncephalonMobileStatus.running,
+      );
+
+      final pushesBefore =
+          calls.where((c) => c.method == 'setDebugLan').length;
+
+      await notifier.setDebugLanEnabled(true, port: 39999);
+
+      // ⚠️ 断言到**文件里**，不是只断言内存 —— 「写不进 ≠ 写进了」。
+      expect(AppConfigService().debugLanEnabled, isTrue);
+      expect(AppConfigService().debugLanPort, 39999);
+      final raw =
+          jsonDecode(globalCfgFile.readAsStringSync()) as Map<String, dynamic>;
+      expect(raw['debugLanEnabled'], isTrue);
+      expect(raw['debugLanPort'], 39999);
+
+      // ⚠️ 大脑在跑 ⇒ **不许**再下发（它只在 start 时读）—— 否则界面会骗人。
+      expect(
+        calls.where((c) => c.method == 'setDebugLan').length,
+        pushesBefore,
+        reason: '在跑的时候下发等于骗人 —— 大脑不会读它，得重启',
+      );
+
+      await AppConfigService().setDebugLan(enabled: false);
+    });
+
+    test('大脑没在跑时改开关 ⇒ 顺手把槽位递下去（下次 start 就按新的来）',
+        () async {
+      mockChannel(running: false);
+
+      final container = makeContainer();
+      final notifier = container.read(encephalonMobileProvider.notifier);
+
+      await _waitUntil(
+        () => container.read(encephalonMobileProvider).status ==
+            EncephalonMobileStatus.running,
+      );
+      await notifier.stop();
+
+      final pushesBefore =
+          calls.where((c) => c.method == 'setDebugLan').length;
+
+      await notifier.setDebugLanEnabled(true, port: 39999);
+
+      final pushes = calls.where((c) => c.method == 'setDebugLan').toList();
+      expect(pushes.length, pushesBefore + 1);
+      expect(pushes.last.arguments, {'enabled': true, 'port': 39999});
+
+      await AppConfigService().setDebugLan(enabled: false);
+    });
+
+    test('⚠️ 起失败（负数）不许被当成「没开」', () async {
+      mockChannel(running: false, debugLanPort: -1);
+
+      final container = makeContainer();
+      container.read(encephalonMobileProvider.notifier);
+
+      await _waitUntil(
+        () => container.read(encephalonMobileProvider).status ==
+            EncephalonMobileStatus.running,
+      );
+
+      expect(container.read(encephalonMobileProvider).debugLanPort, -1);
+    });
+  });
+
+  /// **启动 30 秒空白**（2026-12-05 真机取证那一刀）。
+  ///
+  /// 病根（真机双次冷启逐字对上）：就绪门等的是「启动流程跑完」，而启动
+  /// 流程里有**一次要过就绪门的读**（大脑的供应商目录）⇒ ⇒ 那次读等**自己**
+  /// ⇒ ⇒ 死锁 ⇒ ⇒ 进程起到路由下发整整 **30.02 秒**的空白（真启动只要
+  /// 0.25 秒）⇒ ⇒ 死等 30 秒后那次读才超时失败 ⇒ ⇒ 目录读回来是空的 ⇒ ⇒
+  /// 首帧那份路由载荷只有 **54 字节**（＝空候选逐字对上）⇒ ⇒ 注册了个寂寞。
+  ///
+  /// ⇒ 这一组钉三件事：
+  /// ❶ **启动前不许读目录**（次序：那次读必须发生在 native start 之后）；
+  /// ❷ **就绪门等的是「端脑面可应答」**，不是「启动流程跑完」（时序）；
+  /// ❸ **目录读挂住不许把启动链永久拖死**（兜底超时）。
+  group('启动 30 秒空白（就绪门自等待死锁）', () {
+    test('❶ 启动**前**不许读供应商目录（大脑没起来之前读它必然读不通）',
+        () async {
+      mockChannel(running: false);
+      String? catalogReadBaseUrl;
+      final container = makeContainer(
+        onCatalogRead: (url) => catalogReadBaseUrl = url,
+        hangAfterGate: true,
+      );
+      container.read(encephalonMobileProvider.notifier);
+
+      await _waitUntil(() => catalogReadBaseUrl != null);
+
+      // ⚠️ **判据用「读的那一刻 client 指向哪儿」，不用毫秒时间戳** ——
+      //    时间戳版是**微秒级竞态**（目录读与 native start 的回执可能落在
+      //    同一个微秒里 ⇒ ⇒ 时而绿时而红 ⇒ ⇒ 假红；真踩到过）。
+      //    ⇒ ⇒ 形状判据：端脑面起来 ⇒ client 被指过去 ⇒ **那时**的读
+      //    才读得到真候选。
+      expect(
+        catalogReadBaseUrl,
+        'http://127.0.0.1:41235',
+        reason: '目录读必须发生在**端脑面起来之后**（那时 client 已经指过去）'
+            ' ⇒ ⇒ 读到的才是真候选；启动**前**那次读时 client 还指着没人监听'
+            ' 的默认端口 ⇒ ⇒ 必然读不通（真机 30.02 秒空白那一刀）'
+            ' ⇒ ⇒ 路由必须**起完再下发**',
+      );
+    });
+
+    test('❷ 就绪门等的是「端脑面可应答」，不是「启动流程跑完」', () async {
+      final gate = Completer<void>();
+      mockChannel(running: false, startGate: gate);
+      // ⚠️ 目录这一读**要过就绪门**（真机形状：`listProviders()` ⇒
+      // `_awaitReady()`）⇒ ⇒ 启动前那次读就是「在门里等自己」。
+      //    ⇒ 并且**过了门还挂着** ⇒ ⇒ 造出「面已可应答、流程还没跑完」
+      //    那一段 ⇒ ⇒ 门等「面」⇒ 立刻放行；门等「流程」⇒ 卡死在那一段。
+      final container = makeContainer(hangAfterGate: true);
+      final notifier = container.read(encephalonMobileProvider.notifier);
+
+      // 等启动流程真的进了 native start（卡在那道门后面）。
+      await _waitUntil(() => startCallAt != null);
+
+      // 启动途中发一条请求 ⇒ 它要过就绪门。
+      final ready = notifier.waitUntilReady();
+
+      // native boot 完成 ⇒ 端脑面可应答 ⇒ 门必须**立刻**放行。
+      final sw = Stopwatch()..start();
+      gate.complete();
+      await ready.timeout(const Duration(seconds: 10));
+      sw.stop();
+
+      expect(
+        sw.elapsedMilliseconds,
+        lessThan(2000),
+        reason: '门等的是「面可应答」⇒ ⇒ 面一起来就该放行；'
+            '若等的是「启动流程跑完」⇒ ⇒ 这里会等上那一整段挂住的目录读'
+            '（真机就是这一格白等 30 秒）',
+      );
+    });
+
+    test('❸ 目录读挂住不许把启动链永久拖死（兜底超时）', () async {
+      mockChannel(running: false);
+      final container = makeContainer(hangingCatalog: true);
+      final notifier = container.read(encephalonMobileProvider.notifier);
+
+      final started = DateTime.now();
+      final ok = await notifier
+          .ensureStarted()
+          .timeout(const Duration(seconds: 20));
+
+      expect(ok, isTrue,
+          reason: '目录读挂住只该丢远端模型 ⇒ 不该挡住开机（本地那条路照常可用）');
+      expect(
+        DateTime.now().difference(started).inSeconds,
+        lessThan(15),
+        reason: '目录读必须带短超时 ⇒ ⇒ 挂住时启动链自己收尾，不许永久挂着',
       );
     });
   });

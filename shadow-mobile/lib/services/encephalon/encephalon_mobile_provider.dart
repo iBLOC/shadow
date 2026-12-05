@@ -39,12 +39,21 @@ class EncephalonMobileState {
   /// 整个 App 卡在「启动中」⇒ ⇒ **界面在骗人**。
   final bool stoppedByUser;
 
+  /// 调试口（局域网 ＋ **免鉴权**）**真的**在监听的端口。
+  ///
+  /// `> 0` 真在监听；`0` 没开；`< 0` 起失败（原因在设备日志里）；
+  /// [debugLanUnsupported] = 这个包没有调试口入口。**null = 还没问过。**
+  ///
+  /// ⚠️ 界面只能照实显示它 —— 不许拿配置里的开关冒充「已经开了」。
+  final int? debugLanPort;
+
   const EncephalonMobileState({
     this.status = EncephalonMobileStatus.stopped,
     this.port,
     this.agentPort,
     this.errorMessage,
     this.stoppedByUser = false,
+    this.debugLanPort,
   });
 
   EncephalonMobileState copyWith({
@@ -53,6 +62,7 @@ class EncephalonMobileState {
     int? agentPort,
     String? errorMessage,
     bool? stoppedByUser,
+    int? debugLanPort,
   }) {
     return EncephalonMobileState(
       status: status ?? this.status,
@@ -60,6 +70,7 @@ class EncephalonMobileState {
       agentPort: agentPort ?? this.agentPort,
       errorMessage: errorMessage,
       stoppedByUser: stoppedByUser ?? this.stoppedByUser,
+      debugLanPort: debugLanPort ?? this.debugLanPort,
     );
   }
 }
@@ -80,14 +91,15 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
   /// 重试间隔（第一次重试等这么久，第二次翻倍）。
   static const Duration _retryDelay = Duration(seconds: 2);
 
-  /// 等大脑就绪的上限。
+  /// 等**端脑面可应答**的上限（就绪门的兜底，不是启动链的节流阀）。
   ///
-  /// 启动流程自己最多试 3 次（中间还有 2s / 4s 退避），所以这里留够
-  /// 一次完整启动的预算 —— 但**必须有上限**：起不来也不能把用户永远
-  /// 吊在「发送中」。
+  /// ⚠️ **它现在只兜「用户发的请求」**（2026-12-05）—— 启动链本身**不再**
+  /// 经过这道门（启动前那次目录读已挪走，理由见 [_startWithRetry]）⇒ ⇒
+  /// 冷启的 30 秒空白没了（真机：30.02s → 亚秒级）⇒ ⇒ 这个上限退回它
+  /// 本来的身份：**大脑实在起不来时，不许把用户永远吊在「发送中」**。
   ///
-  /// ⚠️ **为什么是 30s 而不是 15s**（2026-11-20）：真机冷启动实测
-  /// **15.4 秒**（本文件 2026-11-01 的取证）＞ 旧上限 15 秒 ⇒ ⇒
+  /// ⚠️ **为什么留 30s 而不是 15s**（2026-11-20 的取证仍在案）：真机冷启动
+  /// 实测 **15.4 秒**（本文件 2026-11-01 的取证）＞ 旧上限 15 秒 ⇒ ⇒
   /// 启动窗口里发的**第一条消息必然超时** ⇒ 请求落到没人监听的端口
   /// ⇒ 连接被拒 ⇒ 用户看到报警。30s = 一次完整冷启动 ＋ 退避 ＋ 余量；
   /// 配合对话页的「大脑启动中」横幅，这一段等待**看得见**。
@@ -119,6 +131,35 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
 
   /// 端脑面就绪轮询在跑的标记 —— 防止 refreshStatus 连发把轮询叠罗汉。
   bool _agentSurfaceWaitInFlight = false;
+
+  /// **「端脑面可应答」这一个信号**（2026-12-05 真机 30 秒空白那一刀）。
+  ///
+  /// ⚠️ **为什么它必须与「启动流程跑完」分开**：启动链里**有一次要过
+  /// 就绪门的读**（大脑的供应商目录）⇒ ⇒ 若就绪门等的是「启动流程跑完」
+  /// ⇒ ⇒ 那次读就在等**自己**⇒ ⇒ 死锁 ⇒ ⇒ 真机实测：进程起到路由下发
+  /// 整整 **30.02 秒**的空白（其中真启动只占 **0.25 秒**）⇒ ⇒ 死等
+  /// 30 秒后那次读才超时失败 ⇒ ⇒ 目录读回来是空的 ⇒ ⇒ 首帧那份路由载荷
+  /// 只有 54 字节（＝`{"providers":[],"default_model":null,"lobe_models":{}}`
+  /// 逐字对上）⇒ ⇒ 拿空候选去注册 = 注册了个寂寞。
+  ///
+  /// ⇒ ⇒ 门等的是**这一格**：端脑面起来了、client 已经指过去了
+  /// （[_pointClientsAtAgentSurface] 是它唯一的落点）⇒ ⇒ 启动流程本身
+  /// 永远不被门等 ⇒ ⇒ 自等待不可能再发生。
+  Completer<void> _agentSurfaceReady = Completer<void>();
+
+  /// 端脑面可应答了 —— 唤醒所有等着这道门的请求。
+  void _markAgentSurfaceReady() {
+    if (!_agentSurfaceReady.isCompleted) {
+      _agentSurfaceReady.complete();
+    }
+  }
+
+  /// 端脑面没了（停了 / 复原到外部端脑）—— 下一轮启动要重新发信号。
+  void _resetAgentSurfaceReady() {
+    if (_agentSurfaceReady.isCompleted) {
+      _agentSurfaceReady = Completer<void>();
+    }
+  }
 
   /// 设置 admin token —— 设置页给**外部**端脑配的那把。
   ///
@@ -174,13 +215,34 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
   /// - 用户主动停过 ⇒ 立即返回（不偷偷把用户刚停掉的大脑拉回来）。
   ///
   /// 带上限：起不来就让请求照常失败，别把用户永远吊在这儿。
+  ///
+  /// ⚠️⚠️ **不许 await 启动流程本身**（2026-12-05 真机 30 秒空白那一刀）
+  /// —— 启动链里**有**一次要过这道门的读（大脑的供应商目录）⇒ ⇒
+  /// `await ensureStarted()` 在那种情形下就是**等自己**⇒ ⇒ 死锁 ⇒ ⇒
+  /// 真机实测空白 **30.02 秒**（其中真启动只要 **0.25 秒**）。
+  /// ⇒ ⇒ 这里只保证「有人在启动」，然后等**端脑面可应答**（那一格信号）。
   Future<void> waitUntilReady() async {
     if (_stoppedByUser) return;
     if (state.status == EncephalonMobileStatus.running) return;
+    if (_agentSurfaceReady.isCompleted) return;
+    // ⚠️ **不 await**（理由见上）—— 但「默认启动，不需要开关」这条约定
+    // 得保住 ⇒ ⇒ 触发一下让它去跑；等的是**面**，不是**流程**。
+    unawaited(_ensureStartedInBackground());
     try {
-      await ensureStarted().timeout(_readyTimeout);
+      await _agentSurfaceReady.future.timeout(_readyTimeout);
     } catch (_) {
-      // 起不来 —— 请求照常发出去，按它本来的语义失败。
+      // 端脑面没起来 —— 请求照常发出去，按它本来的语义失败。
+    }
+  }
+
+  /// 在后台把大脑拉起来（**不 await**）—— 就绪门专用。
+  ///
+  /// ⚠️ **为什么不许 await**：见 [waitUntilReady] 的注释（自等待死锁）。
+  Future<void> _ensureStartedInBackground() async {
+    try {
+      await ensureStarted();
+    } catch (e) {
+      _log.warning('后台拉起大脑失败: $e');
     }
   }
 
@@ -206,6 +268,8 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
         );
         _log.info('检测到嵌入式大脑已在运行, 端口: ${state.port}, 端脑面: ${state.agentPort}');
         _pointClientsAtAgentSurface(state.agentPort);
+        // ⚠️ 接管的那颗大脑是**上一次**启动的 ⇒ 调试口开没开只有它知道。
+        await _refreshDebugLanPort();
         // ⚠️⚠️ **接管 ≠ 配置继承** —— 那颗大脑是在**上一次**的路由下起来的
         // ⇒ ⇒ 它的 neuron 派发表里**没有**现在选的远端引擎
         // ⇒ ⇒ 只把路由写进「下次启动才读」的槽位**不够**
@@ -264,13 +328,30 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
       );
 
       try {
-        // 启动前把「宿主选的模型路由」交给大脑。
+        // ⚠️⚠️ **这里不再下发模型路由**（2026-12-05 真机 30 秒空白那一刀）
+        //    —— 启动**前**那次下发**注定失败**，而且失败得很贵：
         //
-        // neuron 的 remote 引擎只认环境变量（NEURON_REMOTE_BASE_URL 等），
-        // 而 Android App 进程的环境变量由 zygote 决定、宿主注入不了 ——
-        // 所以只能走这条程序化通道：MethodChannel → JNI → Rust → 注册进
-        // neuron 的派发表。叶区随后会按这个模型 id 去请求 neuron。
-        await _applyModelRouting();
+        //    ❶ **它读不到东西**：目录在大脑的供应商门面上（大脑是唯一数据
+        //       源，2026-11-06 刀）⇒ ⇒ 大脑还没起来 ⇒ client 指着没人监听的
+        //       默认端口 ⇒ ⇒ 读回来是空的 ⇒ ⇒ 真机取证：首帧那份载荷
+        //       **54 字节**（＝`{"providers":[],"default_model":null,"lobe_models":{}}`
+        //       逐字对上）⇒ ⇒ 拿空候选去注册 = 注册了个寂寞。
+        //    ❷ **它把启动堵死了**：那次读要过就绪门 ⇒ ⇒ 门等的是「启动流程
+        //       跑完」⇒ ⇒ 等自己 ⇒ ⇒ 死锁 ⇒ ⇒ 真机空白 **30.02 秒**
+        //       （真启动只要 0.25 秒）。
+        //
+        //    ⇒ ⇒ 路由改成**起完再下发**（下面成功分支里那次）—— 那时端脑面
+        //    已经可应答 ⇒ ⇒ 目录读得到真候选 ⇒ ⇒ 运行时注册进 neuron 的
+        //    派发表（`POST /api/telencephalon/lobes/models` ⇒
+        //    `register_remote_llm`）⇒ ⇒ 与开机回放**同一套规则**
+        //    （`resolve_provider_api_key` 按 id 从大脑目录解析 key）。
+        //    ⇒ ⇒ 顺带把「槽位」也写对了：那个槽位是**进程内**的
+        //    （`OnceLock`，跨进程不持久）⇒ ⇒ 写在起完之后，下次
+        //    `restartBrain()` 开机时照样读得到这份真路由。
+
+        // ⚠️ 调试口（局域网 ＋ 免鉴权）必须在 start **之前**下发 —— 大脑在
+        //    启动时读它；配置里没开 ⇒ 下发的就是「不要」。
+        await _pushDebugLan();
 
         final success = await _service.start();
         if (!mounted) return false;
@@ -299,6 +380,8 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
           );
           _log.info('嵌入式大脑启动成功, 端口: ${state.port}, 端脑面: ${state.agentPort}');
           _pointClientsAtAgentSurface(agentPort);
+          // ⚠️ 调试口**真的**起来了吗 —— 读回真值，界面不许拿配置冒充。
+          await _refreshDebugLanPort();
           // 后台常驻 —— 大脑起来了，前台服务跟着拉起（开关开着才拉）。
           // ⚠️ unawaited：保活是增强，失败不许把「启动成功」拖成红。
           unawaited(
@@ -383,10 +466,17 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
     // 起来，只是这一次没有远端模型可注册；失败要在日志里说真话。
     List<BrainModelOption> options;
     try {
-      options = await _ref.read(brainProviderOptionsProvider.future);
+      options = await _readAllChatOptions();
     } catch (e) {
-      _log.warning('大脑供应商目录读取失败，本次启动不注册远端模型: $e');
-      options = const [];
+      // ⚠️⚠️ **读不到目录 ⇒ 这一发整个不发**（不许拿空目录去下发）——
+      //    「读不到」与「目录里真的没有」是两件事 ⇒ ⇒ 空目录那份负载会把
+      //    用户配的路由**静默盖掉**（`default_model` 变 null、`lobe_models`
+      //    变空 ⇒ 端脑那边 `set_global_default_model(None)` ⇒ 用户选的模型
+      //    当场消失）⇒ ⇒ 失败长得像成功。
+      //    ⇒ ⇒ 槽位与端脑面都**保持原样**；大脑照常起来（本地那条路可用），
+      //    等下一次读到真目录再补发（改模型 / 重启大脑都会补）。
+      _log.warning('大脑供应商目录读取失败，本次不注册远端模型（路由保持原样）: $e');
+      return null;
     }
 
     final routing = _ref.read(brainModelSourceProvider).routing;
@@ -533,6 +623,55 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
     return true;
   }
 
+  /// **云端候选 ＋ 本地候选**（一份合成面）。
+  ///
+  /// ⚠️⚠️ **两个来源必须合成一份**（2026-12-03「本地也要按枚选」刀）——
+  /// 下发链算 `default_model` / `lobe_models` 时用的是 `upstreamModelIdOf`
+  /// ⇒ ⇒ 它只在一份 options 里找 ⇒ ⇒ **本地那一枚不在里面 ⇒ 找不
+  /// 到 ⇒ `default_model` 静默变 null**（回落笼统本地）⇒ ⇒ 「选了那一
+  /// 枚」＝「选了没生效」（失败长得像成功）。
+  ///
+  /// ⚠️ **本地读不到不许挡住云端** —— 本地那一面（端脑「已注册」面）
+  /// 读不通时只丢本地候选，云端照样下发（目录面是主路）。
+  Future<List<BrainModelOption>> _readAllChatOptions() async {
+    // ⚠️⚠️ **云端那一读必须带超时**（2026-12-05 真机 30 秒空白那一刀）：
+    //    它读的是大脑的供应商目录 ⇒ 大脑没起 / 钥匙不对 / 那张面不通时
+    //    ⇒ ⇒ 不带超时会**一直挂着**⇒ ⇒ 启动链卡在等目录 ⇒ ⇒ 大脑起不来。
+    //    ⇒ ⇒ 与本地那一读**同一纪律**（各自带各自的超时 ⇒ 谁挂住不许拖死谁）。
+    //
+    // ⚠️ **超时/失败要当失败抛出去**（不许悄悄回空表）—— 「读不到」与
+    //    「目录里真的没有云端模型」是两件事 ⇒ ⇒ 空表会让上层拿一份**没有
+    //    云端引擎**的负载去下发 ⇒ ⇒ 把用户配的路由静默盖掉（失败长得像成功）。
+    final cloud = await _ref
+        .read(brainProviderOptionsProvider.future)
+        .timeout(_cloudOptionsReadTimeout);
+    var local = const <BrainModelOption>[];
+    try {
+      // ⚠️⚠️ **本地那一读必须带超时**（2026-12-03）：它读的是端脑的
+      // 「已注册」面 —— 大脑没起 / 钥匙不对 / 那一面不通时 ⇒ ⇒ 不带
+      // 超时会**一直挂着** ⇒ ⇒ 启动链卡在等目录 ⇒ ⇒ 大脑起不来（真机
+      // 症状：转圈到超时）⇒ ⇒ 云端那一半明明是好的，却被本地拖死。
+      local = await _ref
+          .read(brainLocalChatOptionsProvider.future)
+          .timeout(_localOptionsReadTimeout);
+    } catch (e) {
+      _log.warning('本地已注册模型读取失败/超时（云端候选照常下发）: $e');
+    }
+    return [...cloud, ...local];
+  }
+
+  /// 本地候选那一读的超时（短）—— 宁可丢本地候选，也不许拖死启动链。
+  static const Duration _localOptionsReadTimeout = Duration(seconds: 3);
+
+  /// 云端候选那一读的超时（短）—— 宁可报失败，也不许拖死启动链。
+  ///
+  /// ⚠️ **为什么云端这一份反而比本地长**（2026-12-05）：它是**主路**
+  /// （供应商目录），要穿过端脑面那道门、还要读大脑自己的供应商存储 ⇒ ⇒
+  /// 比本地那一面（端脑的「已注册」清单）重一点 ⇒ ⇒ 给它 5s。
+  /// ⚠️ 但**不许更长**：大脑还没起来时，这一读是**注定读不通**的 ⇒ ⇒
+  /// 长超时＝把「读不通」拖成一整段空白（真机 30.02 秒那一刀的形状）。
+  static const Duration _cloudOptionsReadTimeout = Duration(seconds: 5);
+
   /// 把当前路由**落地**（用户改了全局默认或某个叶区）。
   ///
   /// 两步：
@@ -550,7 +689,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
     // 拿空目录把用户已配的路由盖掉。
     List<BrainModelOption> options;
     try {
-      options = await _ref.read(brainProviderOptionsProvider.future);
+      options = await _readAllChatOptions();
     } catch (e) {
       _log.warning('大脑供应商目录读取失败，路由未下发: $e');
       return false;
@@ -678,6 +817,50 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
     }
   }
 
+  /// 把「调试口（局域网 ＋ **免鉴权**）」的开关交给大脑（**启动前**）。
+  ///
+  /// ⚠️ 默认关 ⇒ 配置里没开就下发「不要」。下发失败只记日志 —— 大脑照旧
+  /// 按「没开」启动（界面随后从 [_refreshDebugLanPort] 读回真值）。
+  Future<void> _pushDebugLan() async {
+    final cfg = AppConfigService();
+    final ok = await _service.setDebugLan(
+      enabled: cfg.debugLanEnabled,
+      port: cfg.debugLanPort,
+    );
+    if (!ok && cfg.debugLanEnabled) {
+      _log.warning('调试口下发失败 —— 大脑仍按「没开」启动');
+    }
+  }
+
+  /// 问大脑「调试口真的起来了吗」—— 界面只照实显示，不拿配置冒充。
+  Future<void> _refreshDebugLanPort() async {
+    final port = await _service.getDebugLanPort();
+    if (!mounted) return;
+    state = state.copyWith(debugLanPort: port);
+    if (port > 0) {
+      _log.warning('⚠️ 调试口正在监听 0.0.0.0:$port（免鉴权，局域网可达）');
+    } else if (port < 0 && port != debugLanUnsupported) {
+      _log.warning('调试口起失败（port=$port，原因见设备日志）');
+    }
+  }
+
+  /// 改调试口开关（持久）。**重启大脑后生效** —— 大脑在 `start` 之前读它。
+  ///
+  /// 大脑没在跑时顺手把槽位递下去（下次 start 就按新的来）；在跑时**只能等
+  /// 重启** —— 界面必须说清这一点，不许假装已经生效。
+  Future<void> setDebugLanEnabled(bool enabled, {int port = 0}) async {
+    await AppConfigService().setDebugLan(enabled: enabled, port: port);
+    if (state.status != EncephalonMobileStatus.running) {
+      await _pushDebugLan();
+    }
+  }
+
+  /// 重启大脑 —— 让调试口的改动生效（大脑在 `start` 之前读那个开关）。
+  Future<bool> restartBrain() async {
+    await stop();
+    return start();
+  }
+
   /// 停止嵌入式大脑
   Future<bool> stop() async {
     if (state.status == EncephalonMobileStatus.stopped) {
@@ -758,6 +941,8 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
           errorMessage: null,
         );
         _pointClientsAtAgentSurface(state.agentPort);
+        // ⚠️ 调试口也要重新问一次 —— 下拉刷新就是为了「界面说真话」。
+        await _refreshDebugLanPort();
       } else {
         state = state.copyWith(
           status: EncephalonMobileStatus.stopped,
@@ -834,7 +1019,19 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
     // payload 永远空 providers ⇒ 第一条消息必报 no_engine_for_model。
     // 作废后下一次读 = 从大脑拿真目录（钥匙与指针此刻都已就位）。
     _ref.invalidate(brainProviderOptionsProvider);
+    // ⚠️⚠️ **默认档那份也得作废** —— 冷启动时大脑还没起来 ⇒ ⇒ 那次读
+    // 失败 ⇒ ⇒ FutureProvider 不会自己重读 ⇒ ⇒ 「这台大脑有没有配语音合成
+    // 模型」永远停在「判不了」⇒ ⇒ 默认腿永远是端脑 ⇒ ⇒ 用户那句
+    // 「不配置模型默认初始化 Android 内置 tts」**根本没落到默认腿上**
+    // ⇒ ⇒ 上游换了 ⇒ ⇒ 缓存一样不许跨上游幸存。
+    _ref.invalidate(brainModelDefaultsProvider);
     _log.info('端脑 client 已指向嵌入式大脑: $url（供应商目录缓存已作废）');
+    // ⚠️ **「端脑面可应答」就是这一格**（2026-12-05）—— client 指过去了、
+    //   端口有了 ⇒ ⇒ 端脑面能应答了 ⇒ ⇒ 就绪门在这里放行。
+    //   ⇒ ⇒ 这是**唯一**的放行点（接管 / 冷启成功 / 迟到接管都走它）
+    //   ⇒ ⇒ 门等的是「面能应答」，**不是**「启动流程跑完」⇒ ⇒
+    //   启动链里那次要过门的读**不可能**再等自己。
+    _markAgentSurfaceReady();
   }
 
   /// 轮询等端脑面（agent surface）就绪，拿到端口后把 client 接管过去。
@@ -898,6 +1095,13 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
     // 同接管一族：client 的上游换回「配置那个」⇒ 目录缓存作废，
     // 下一次读按当前指针拿数据（大脑是唯一数据源，缓存不许跨上游幸存）。
     _ref.invalidate(brainProviderOptionsProvider);
+    // ⚠️ 同上：上游换回「配置那个」⇒ ⇒ 默认档那份也得作废（读的是同
+    // 一把地址 ⇒ ⇒ 缓存不许跨上游幸存）。
+    _ref.invalidate(brainModelDefaultsProvider);
+    // ⚠️ **端脑面没了 ⇒ 那格信号要重置**（2026-12-05）—— 否则下一次启动
+    //   起来时，门看到「已就绪」就放行 ⇒ ⇒ 请求打到一个还没起来的面上
+    //   ⇒ ⇒ connection refused（失败长得像成功）。
+    _resetAgentSurfaceReady();
     _log.info('端脑 client 已复原到配置里的端脑');
   }
 
