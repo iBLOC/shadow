@@ -576,6 +576,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get modelMemoryBlockedLabel => 'Exceeds device memory';
+
+  @override
   String ttsSkipped(Object reason) {
     return 'Read-aloud skipped: $reason';
   }
@@ -946,14 +949,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get logsCopied => 'Copied to clipboard';
 
   @override
-  String get logsCopyErrorReport => 'Copy error report';
+  String get logsCopyIssueReport => 'Copy issue report (errors + warnings)';
 
   @override
-  String get logsErrorReportCopied =>
-      'Error report copied - paste it to your agent';
+  String get logsIssueReportCopied =>
+      'Issue report copied - paste it to your agent';
 
   @override
-  String get logsErrorReportEmpty => 'No errors to copy';
+  String get logsIssueReportEmpty => 'No errors or warnings to copy';
 
   @override
   String logsCopyFailed(String reason) {
@@ -2503,6 +2506,71 @@ class AppLocalizationsEn extends AppLocalizations {
   String get capabilityGrantService => 'Enable';
 
   @override
+  String get capabilityIntentAction => 'Quick actions';
+
+  @override
+  String get capabilityRequestIntentAction =>
+      'Run a quick action on this phone';
+
+  @override
+  String get capabilityRequestIntentSendEmail =>
+      'Open the mail app on this phone with a new message draft';
+
+  @override
+  String get capabilityRequestIntentCreateContact =>
+      'Open the contacts app on this phone to add a new contact';
+
+  @override
+  String get capabilityRequestIntentCreateCalendarEvent =>
+      'Open the calendar app on this phone to add a new event';
+
+  @override
+  String get capabilityRequestIntentShowOnMap =>
+      'Open a map app on this phone to find a place';
+
+  @override
+  String get capabilityRequestIntentOpenWifiSettings =>
+      'Open the Wi-Fi settings page on this phone';
+
+  @override
+  String get conversationToolIntentEmail => 'Email';
+
+  @override
+  String get conversationToolIntentContact => 'New contact';
+
+  @override
+  String get conversationToolIntentCalendar => 'New event';
+
+  @override
+  String get conversationToolIntentMap => 'Map';
+
+  @override
+  String get conversationToolIntentWifi => 'Wi-Fi';
+
+  @override
+  String capabilityArgIntentEmail(String to) {
+    return 'To: $to';
+  }
+
+  @override
+  String capabilityArgIntentContact(String name) {
+    return 'Contact: $name';
+  }
+
+  @override
+  String capabilityArgIntentCalendar(String title) {
+    return 'Event: $title';
+  }
+
+  @override
+  String capabilityArgIntentMap(String query) {
+    return 'Looking for: $query';
+  }
+
+  @override
+  String get capabilityArgIntentWifi => 'Open the Wi-Fi settings page';
+
+  @override
   String get toolCallAllow => 'Allow';
 
   @override
@@ -2639,6 +2707,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get backgroundServiceText =>
       'Brain and local engines stay alive in the background';
+
+  @override
+  String get modelDownloadRunningTitle => 'Downloading model';
 
   @override
   String get backgroundStop => 'Stop';

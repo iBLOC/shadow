@@ -559,6 +559,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get modelMemoryBlockedLabel => '本机内存装不下';
+
+  @override
   String ttsSkipped(Object reason) {
     return '已跳过朗读：$reason';
   }
@@ -922,13 +925,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get logsCopied => '已复制到剪贴板';
 
   @override
-  String get logsCopyErrorReport => '复制错误报告';
+  String get logsCopyIssueReport => '复制问题报告（错误＋告警）';
 
   @override
-  String get logsErrorReportCopied => '错误报告已复制，可直接发给 agent';
+  String get logsIssueReportCopied => '问题报告已复制，可直接发给 agent';
 
   @override
-  String get logsErrorReportEmpty => '当前没有错误可复制';
+  String get logsIssueReportEmpty => '当前没有错误或告警可复制';
 
   @override
   String logsCopyFailed(String reason) {
@@ -2413,6 +2416,66 @@ class AppLocalizationsZh extends AppLocalizations {
   String get capabilityGrantService => '去开启';
 
   @override
+  String get capabilityIntentAction => '快捷动作';
+
+  @override
+  String get capabilityRequestIntentAction => '要在这台手机上执行一个快捷动作';
+
+  @override
+  String get capabilityRequestIntentSendEmail => '要在这台手机上打开邮件 app 写一封邮件草稿';
+
+  @override
+  String get capabilityRequestIntentCreateContact => '要在这台手机上打开通讯录 app 新建一个联系人';
+
+  @override
+  String get capabilityRequestIntentCreateCalendarEvent =>
+      '要在这台手机上打开日历 app 新建一条日程';
+
+  @override
+  String get capabilityRequestIntentShowOnMap => '要在这台手机上打开地图 app 找地方';
+
+  @override
+  String get capabilityRequestIntentOpenWifiSettings => '要在这台手机上打开 Wi-Fi 设置页';
+
+  @override
+  String get conversationToolIntentEmail => '写邮件';
+
+  @override
+  String get conversationToolIntentContact => '建联系人';
+
+  @override
+  String get conversationToolIntentCalendar => '建日程';
+
+  @override
+  String get conversationToolIntentMap => '看地图';
+
+  @override
+  String get conversationToolIntentWifi => 'Wi-Fi 设置';
+
+  @override
+  String capabilityArgIntentEmail(String to) {
+    return '发给：$to';
+  }
+
+  @override
+  String capabilityArgIntentContact(String name) {
+    return '联系人：$name';
+  }
+
+  @override
+  String capabilityArgIntentCalendar(String title) {
+    return '日程：$title';
+  }
+
+  @override
+  String capabilityArgIntentMap(String query) {
+    return '找：$query';
+  }
+
+  @override
+  String get capabilityArgIntentWifi => '打开 Wi-Fi 设置页';
+
+  @override
   String get toolCallAllow => '允许';
 
   @override
@@ -2539,6 +2602,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get backgroundServiceText => '大脑与本地引擎保持可用';
+
+  @override
+  String get modelDownloadRunningTitle => '正在下载模型';
 
   @override
   String get backgroundStop => '停止';

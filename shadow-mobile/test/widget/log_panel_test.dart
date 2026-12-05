@@ -293,7 +293,7 @@ void main() {
     expect(
       tester.getSemantics(buttons.at(2)),
       matchesSemantics(
-        label: l10n.logsCopyErrorReport,
+        label: l10n.logsCopyIssueReport,
         hasTapAction: true,
         isButton: true,
         hasEnabledState: true,

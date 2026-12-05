@@ -1,5 +1,3 @@
-import 'dart:ui' show PlatformDispatcher;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -151,8 +149,8 @@ void main() {
 
       final report = formatErrorReport(logs: service.state.logs);
 
-      expect(report, contains('=== Shadow Mobile Error Report ==='));
-      expect(report, contains('Errors: 1'));
+      expect(report, contains('=== Shadow Mobile Issue Report ==='));
+      expect(report, contains('Issues: 1 (errors 1 / warnings 0)'));
       expect(report, contains('出声音失败'));
       expect(report, contains('TtsEngine'));
       expect(report, contains('Context (1 lines before):'),
@@ -180,8 +178,60 @@ void main() {
 
       final report = formatErrorReport(logs: service.state.logs);
 
-      expect(report, contains('Errors: 0'));
-      expect(report, contains('(no error entries)'));
+      expect(report, contains('Issues: 0 (errors 0 / warnings 0)'));
+      expect(report, contains('(no error or warning entries)'));
+    });
+
+    test('warning 级也在报告里（告警也是失败）', () {
+      final service = LogService();
+      service.addDartLog('ReminderInbox', 'WARNING', '提醒没送出去');
+
+      final report = formatErrorReport(logs: service.state.logs);
+
+      expect(report, contains('Issues: 1 (errors 0 / warnings 1)'));
+      expect(report, contains('提醒没送出去'));
+      expect(report, contains('WARNING'));
+    });
+
+    test('错误在前、告警在后（两族都收，但硬的那族先说）', () {
+      final service = LogService();
+      service.addDartLog('ReminderInbox', 'WARNING', '告警那条');
+      service.addClientError(tag: 'TtsEngine', message: '错误那条');
+
+      final report = formatErrorReport(logs: service.state.logs);
+
+      // ⚠️ **盯块头，不盯正文** —— 正文还会出现在**上下文行**里 ⇒ ⇒ 盯正文
+      //    会「碰巧」为真 ⇒ ⇒ 承重的那一格必须是**告警那一块的块头**。
+      // ⚠️ **认块头的尾巴**（' ---'）—— 上下文行里那一行是「… ReminderInbox: 正文」
+      //    ⇒ ⇒ 带 ' ---' 的那个字符串**只**可能是块头 ⇒ ⇒ 承重得住。
+      final warningBlock = report.indexOf('WARNING [app] ReminderInbox ---');
+      expect(warningBlock, greaterThan(0), reason: '告警那一块必须在报告里');
+      expect(report.indexOf('错误那条'), lessThan(warningBlock),
+          reason: '错误在前、告警在后');
+    });
+
+    test('同一类失败：次数与最后一次时间都写在报告里', () {
+      final service = LogService();
+      service.addClientError(tag: 'UsbRouting', message: 'USB 路由探测失败');
+      service.addClientError(tag: 'UsbRouting', message: 'USB 路由探测失败');
+
+      final report = formatErrorReport(logs: service.state.logs);
+
+      expect(report, contains('×2'),
+          reason: 'agent 要知道它不是一次，是一直错');
+      expect(report, contains('last '));
+    });
+
+    test('报告封顶：剩下的如实说还差多少条（不许让 agent 以为那就是全部）', () {
+      final service = LogService();
+      for (var i = 0; i < 60; i++) {
+        service.addClientError(tag: 'x$i', message: '失败 $i');
+      }
+
+      final report = formatErrorReport(logs: service.state.logs, maxEntries: 50);
+
+      expect(report, contains('showing the first 50'));
+      expect(report, contains('10 more omitted'));
     });
   });
 

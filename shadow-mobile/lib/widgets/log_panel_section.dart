@@ -69,18 +69,22 @@ class _LogPanelSectionState extends ConsumerState<LogPanelSection> {
     );
   }
 
-  /// **复制错误报告** —— 「便于复制发给 agent 修复」的那一格。
+  /// **复制问题报告** —— 「便于复制发给 agent 修复」的那一格。
   ///
-  /// ⚠️ **报告装的是**整个日志缓冲里的**全部 error**（不分来源／不分筛选）
-  ///    ⇒ ⇒ 一份报告就是「这一次会话里出过的所有错」⇒ ⇒ 一次复制给 agent
-  ///    就够 ⇒ ⇒ 筛选只是**看**的旋钮，不是**抄**的旋钮。
+  /// ⚠️ **报告装的是**整个日志缓冲里的**全部 error ＋ warning**（不分来源／
+  ///    不分筛选）⇒ ⇒ 一份报告就是「这一次会话里出过的所有问题」⇒ ⇒ 一次
+  ///    复制给 agent 就够 ⇒ ⇒ 筛选只是**看**的旋钮，不是**抄**的旋钮。
+  ///
+  /// ⚠️ **同一类失败在日志面里已经合成一行**（计数 ×N）⇒ ⇒ 报告里那一条
+  ///    带「×N／最后一次什么时候」⇒ ⇒ agent 看得见它**一直在错**。
   Future<void> _copyErrorReport() async {
     final l10n = AppLocalizations.of(context)!;
     final logs = ref.read(logServiceProvider).logs;
-    final hasError = logs.any((l) => l.level == LogLevel.error);
+    final hasError =
+        logs.any((l) => l.level == LogLevel.error || l.level == LogLevel.warning);
     if (!hasError) {
       _sonnerKey.currentState?.show(
-        ShadToast(title: Text(l10n.logsErrorReportEmpty)),
+        ShadToast(title: Text(l10n.logsIssueReportEmpty)),
       );
       return;
     }
@@ -90,7 +94,7 @@ class _LogPanelSectionState extends ConsumerState<LogPanelSection> {
         ClipboardData(text: formatErrorReport(logs: logs)),
       );
       _sonnerKey.currentState?.show(
-        ShadToast(title: Text(l10n.logsErrorReportCopied)),
+        ShadToast(title: Text(l10n.logsIssueReportCopied)),
       );
     } catch (e) {
       // ⚠️ **失败不许长得像成功** —— 复制失败必须把原因说出来。
@@ -235,7 +239,7 @@ class _LogPanelSectionState extends ConsumerState<LogPanelSection> {
                 // 里按序号取的那两枚（导出／清除）位置不动。
                 SettingIconButton(
                   icon: const Icon(Icons.copy_all, size: 18),
-                  label: l10n.logsCopyErrorReport,
+                  label: l10n.logsCopyIssueReport,
                   variant: AstryxButtonVariant.ghost,
                   onPressed: _copyErrorReport,
                 ),
@@ -336,6 +340,19 @@ class _LogEntryTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 4),
+          // ⚠️ **×N** —— 同一类失败被**合成一行**（去重那一刀）⇒ ⇒ 次数
+          //    显式写在行上 ⇒ ⇒ 用户看得见「它不是一次，是一直错」。
+          if (log.occurrences > 1) ...[
+            Text(
+              '×${log.occurrences}',
+              style: theme.textTheme.small.copyWith(
+                fontSize: AppTokens.fontSizeXs,
+                fontWeight: FontWeight.bold,
+                color: theme.colorScheme.mutedForeground,
+              ),
+            ),
+            const SizedBox(width: 4),
+          ],
           Expanded(
             child: Text(
               log.message,

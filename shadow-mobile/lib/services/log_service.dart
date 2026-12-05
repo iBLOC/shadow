@@ -28,6 +28,20 @@ class LogEntry {
   ///    给 agent 时，栈与正文分不开 ⇒ ⇒ 报告没法机器读 ⇒ ⇒ 拆成两格。
   final String? stack;
 
+  /// 这一条**累计出现**了几次（去重之后）。
+  ///
+  /// ⚠️ **为什么要有这一格**（2026-12-05 那一刀）：两个 1 Hz 的节拍
+  ///    （抓帧／USB 路由轮询）持续失败 ⇒ ⇒ 每秒一条 ⇒ ⇒ 面板一会儿就被
+  ///    同一句话刷满 ⇒ ⇒ 用户什么别的都看不见 ⇒ ⇒ **同一类失败合成一行**
+  ///    ⇒ ⇒ 次数记在这一格 ⇒ ⇒ 「它错了 3,214 次」比「3,214 行」有用。
+  final int occurrences;
+
+  /// **最后一次**出现的时间（去重之后会更新）。
+  ///
+  /// ⚠️ **第一次的时间仍留在 [timestamp]** ⇒ ⇒ 因为报告里那几行**上下文**
+  ///    是**第一次**前面的（那才是「为什么会错」的因）⇒ ⇒ 两次都留着。
+  final DateTime? lastSeen;
+
   LogEntry({
     required this.timestamp,
     required this.source,
@@ -35,7 +49,36 @@ class LogEntry {
     required this.tag,
     required this.message,
     this.stack,
+    this.occurrences = 1,
+    this.lastSeen,
   });
+
+  /// **去重键** —— 「同一类失败」的身份。
+  ///
+  /// ## 键里放了什么
+  ///
+  /// 来源｜级别｜tag｜正文（去首尾空白、截断 160 字）。
+  ///
+  /// ## ⚠️ 键里**不放**什么
+  ///
+  /// ⚠️ **栈不放** —— 同一个失败每次的栈行号会变 ⇒ ⇒ 放进键就永远合不上
+  ///    ⇒ ⇒ 去重等于没做。⚠️ **时间不放** —— 时间是**要单独记**的那一格
+  ///    （[timestamp] 第一次／[lastSeen] 最后一次）。
+  String get dedupKey =>
+      '${source.name}|${level.name}|$tag|'
+      '${message.trim().length > 160 ? message.trim().substring(0, 160) : message.trim()}';
+
+  /// 同一类失败**又来了一次** ⇒ ⇒ 计数 +1、最后时间更新、**位置不动**。
+  LogEntry copyWith({int? occurrences, DateTime? lastSeen}) => LogEntry(
+    timestamp: timestamp,
+    source: source,
+    level: level,
+    tag: tag,
+    message: message,
+    stack: stack,
+    occurrences: occurrences ?? this.occurrences,
+    lastSeen: lastSeen ?? this.lastSeen,
+  );
 
 
   Map<String, dynamic> toJson() => {
@@ -45,6 +88,8 @@ class LogEntry {
     'tag': tag,
     'message': message,
     'stack': stack,
+    'occurrences': occurrences,
+    'lastSeen': lastSeen?.toIso8601String(),
   };
 }
 
@@ -99,7 +144,31 @@ class LogService extends StateNotifier<LogState> {
     super.dispose();
   }
 
+  /// 记一条日志。
+  ///
+  /// ## ⚠️ **error／warning 走去重**（2026-12-05 那一刀）
+  ///
+  /// **同一类失败**（[LogEntry.dedupKey] 相同）**不新开一行** ⇒ ⇒ 计数 +1、
+  /// 最后时间更新、**位置不动**（第一次那次的上下文才是因）⇒ ⇒ 两个 1 Hz
+  /// 的节拍持续失败也只占**一行** ⇒ ⇒ 面板不会被刷爆 ⇒ ⇒ 这就是**节流**。
+  ///
+  /// ⚠️ **info／debug 一律不去重** —— 那是**流水**，不是失败 ⇒ ⇒ 合行会
+  ///    把「正常的心跳」压成一行 ⇒ ⇒ 那是另一种骗人。
   void addLog(LogEntry entry) {
+    if (entry.level == LogLevel.error || entry.level == LogLevel.warning) {
+      final key = entry.dedupKey;
+      final index = state.logs.indexWhere((l) => l.dedupKey == key);
+      if (index >= 0) {
+        final existing = state.logs[index];
+        final merged = existing.copyWith(
+          occurrences: existing.occurrences + 1,
+          lastSeen: entry.timestamp,
+        );
+        final newLogs = [...state.logs]..[index] = merged;
+        state = state.copyWith(logs: newLogs);
+        return;
+      }
+    }
     final newLogs = [entry, ...state.logs];
     if (newLogs.length > LogState.maxLogs) {
       newLogs.removeLast();
@@ -168,12 +237,17 @@ class LogService extends StateNotifier<LogState> {
     state = state.copyWith(autoScroll: value);
   }
 
+  /// 导出 CSV（给人看的那一份）—— **带次数**。
+  ///
+  /// ⚠️ **次数这一列不许省** —— 去重之后一行可能是**错了几百次** ⇒ ⇒
+  ///    导出时把它写出来 ⇒ ⇒ 拿到 CSV 的人才知道那是「一直在错」。
   String exportLogs() {
     final buffer = StringBuffer();
-    buffer.writeln('timestamp,source,level,tag,message');
+    buffer.writeln('timestamp,source,level,tag,occurrences,message');
     for (final log in state.filteredLogs) {
       buffer.writeln(
-        '${log.timestamp.toIso8601String()},${log.source.name},${log.level.name},${log.tag},${log.message}',
+        '${log.timestamp.toIso8601String()},${log.source.name},${log.level.name},'
+        '${log.tag},${log.occurrences},${log.message}',
       );
     }
     return buffer.toString();

@@ -1159,6 +1159,12 @@ abstract class AppLocalizations {
   /// **'The configured speech model cannot run on this device; fell back to the system voice: {reason}'**
   String ttsDowngraded(Object reason);
 
+  /// No description provided for @modelMemoryBlockedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Exceeds device memory'**
+  String get modelMemoryBlockedLabel;
+
   /// No description provided for @ttsSkipped.
   ///
   /// In en, this message translates to:
@@ -1813,23 +1819,23 @@ abstract class AppLocalizations {
   /// **'Copied to clipboard'**
   String get logsCopied;
 
-  /// No description provided for @logsCopyErrorReport.
+  /// No description provided for @logsCopyIssueReport.
   ///
   /// In en, this message translates to:
-  /// **'Copy error report'**
-  String get logsCopyErrorReport;
+  /// **'Copy issue report (errors + warnings)'**
+  String get logsCopyIssueReport;
 
-  /// No description provided for @logsErrorReportCopied.
+  /// No description provided for @logsIssueReportCopied.
   ///
   /// In en, this message translates to:
-  /// **'Error report copied - paste it to your agent'**
-  String get logsErrorReportCopied;
+  /// **'Issue report copied - paste it to your agent'**
+  String get logsIssueReportCopied;
 
-  /// No description provided for @logsErrorReportEmpty.
+  /// No description provided for @logsIssueReportEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No errors to copy'**
-  String get logsErrorReportEmpty;
+  /// **'No errors or warnings to copy'**
+  String get logsIssueReportEmpty;
 
   /// No description provided for @logsCopyFailed.
   ///
@@ -4567,6 +4573,108 @@ abstract class AppLocalizations {
   /// **'Enable'**
   String get capabilityGrantService;
 
+  /// No description provided for @capabilityIntentAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick actions'**
+  String get capabilityIntentAction;
+
+  /// No description provided for @capabilityRequestIntentAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Run a quick action on this phone'**
+  String get capabilityRequestIntentAction;
+
+  /// No description provided for @capabilityRequestIntentSendEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the mail app on this phone with a new message draft'**
+  String get capabilityRequestIntentSendEmail;
+
+  /// No description provided for @capabilityRequestIntentCreateContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the contacts app on this phone to add a new contact'**
+  String get capabilityRequestIntentCreateContact;
+
+  /// No description provided for @capabilityRequestIntentCreateCalendarEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the calendar app on this phone to add a new event'**
+  String get capabilityRequestIntentCreateCalendarEvent;
+
+  /// No description provided for @capabilityRequestIntentShowOnMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a map app on this phone to find a place'**
+  String get capabilityRequestIntentShowOnMap;
+
+  /// No description provided for @capabilityRequestIntentOpenWifiSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the Wi-Fi settings page on this phone'**
+  String get capabilityRequestIntentOpenWifiSettings;
+
+  /// No description provided for @conversationToolIntentEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get conversationToolIntentEmail;
+
+  /// No description provided for @conversationToolIntentContact.
+  ///
+  /// In en, this message translates to:
+  /// **'New contact'**
+  String get conversationToolIntentContact;
+
+  /// No description provided for @conversationToolIntentCalendar.
+  ///
+  /// In en, this message translates to:
+  /// **'New event'**
+  String get conversationToolIntentCalendar;
+
+  /// No description provided for @conversationToolIntentMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get conversationToolIntentMap;
+
+  /// No description provided for @conversationToolIntentWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi'**
+  String get conversationToolIntentWifi;
+
+  /// No description provided for @capabilityArgIntentEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'To: {to}'**
+  String capabilityArgIntentEmail(String to);
+
+  /// No description provided for @capabilityArgIntentContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Contact: {name}'**
+  String capabilityArgIntentContact(String name);
+
+  /// No description provided for @capabilityArgIntentCalendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Event: {title}'**
+  String capabilityArgIntentCalendar(String title);
+
+  /// No description provided for @capabilityArgIntentMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for: {query}'**
+  String capabilityArgIntentMap(String query);
+
+  /// No description provided for @capabilityArgIntentWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the Wi-Fi settings page'**
+  String get capabilityArgIntentWifi;
+
   /// No description provided for @toolCallAllow.
   ///
   /// In en, this message translates to:
@@ -4782,6 +4890,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Brain and local engines stay alive in the background'**
   String get backgroundServiceText;
+
+  /// No description provided for @modelDownloadRunningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading model'**
+  String get modelDownloadRunningTitle;
 
   /// No description provided for @backgroundStop.
   ///

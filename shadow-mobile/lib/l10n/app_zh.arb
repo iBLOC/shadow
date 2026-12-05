@@ -190,6 +190,7 @@
   "ttsEngineBrain": "大脑（跟随默认模型）",
   "ttsSpeakFailed": "语音没播出来：{reason}",
   "ttsDowngraded": "配置的语音模型本机跑不动，已改用系统语音：{reason}",
+  "modelMemoryBlockedLabel": "本机内存装不下",
   "ttsSkipped": "已跳过朗读：{reason}",
   "ttsSkippedNotice": "已跳过朗读（{reason}）",
   "voiceNoticeOpenSettings": "语音设置",
@@ -395,12 +396,12 @@
   "logsNoMatch": "无匹配日志",
   "logsAutoScroll": "自动滚动",
   "logsCopied": "已复制到剪贴板",
-  "logsCopyErrorReport": "复制错误报告",
-  "@logsCopyErrorReport": {},
-  "logsErrorReportCopied": "错误报告已复制，可直接发给 agent",
-  "@logsErrorReportCopied": {},
-  "logsErrorReportEmpty": "当前没有错误可复制",
-  "@logsErrorReportEmpty": {},
+  "logsCopyIssueReport": "复制问题报告（错误＋告警）",
+  "@logsCopyIssueReport": {},
+  "logsIssueReportCopied": "问题报告已复制，可直接发给 agent",
+  "@logsIssueReportCopied": {},
+  "logsIssueReportEmpty": "当前没有错误或告警可复制",
+  "@logsIssueReportEmpty": {},
   "logsCopyFailed": "复制失败：{reason}",
   "@logsCopyFailed": {
     "placeholders": {
@@ -1294,6 +1295,51 @@
   "capabilityServiceGranted": "无障碍服务已开启",
   "capabilityServiceMissing": "无障碍服务未开启",
   "capabilityGrantService": "去开启",
+  "capabilityIntentAction": "快捷动作",
+  "capabilityRequestIntentAction": "要在这台手机上执行一个快捷动作",
+  "capabilityRequestIntentSendEmail": "要在这台手机上打开邮件 app 写一封邮件草稿",
+  "capabilityRequestIntentCreateContact": "要在这台手机上打开通讯录 app 新建一个联系人",
+  "capabilityRequestIntentCreateCalendarEvent": "要在这台手机上打开日历 app 新建一条日程",
+  "capabilityRequestIntentShowOnMap": "要在这台手机上打开地图 app 找地方",
+  "capabilityRequestIntentOpenWifiSettings": "要在这台手机上打开 Wi-Fi 设置页",
+  "conversationToolIntentEmail": "写邮件",
+  "conversationToolIntentContact": "建联系人",
+  "conversationToolIntentCalendar": "建日程",
+  "conversationToolIntentMap": "看地图",
+  "conversationToolIntentWifi": "Wi-Fi 设置",
+  "capabilityArgIntentEmail": "发给：{to}",
+  "@capabilityArgIntentEmail": {
+    "placeholders": {
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "capabilityArgIntentContact": "联系人：{name}",
+  "@capabilityArgIntentContact": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "capabilityArgIntentCalendar": "日程：{title}",
+  "@capabilityArgIntentCalendar": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "capabilityArgIntentMap": "找：{query}",
+  "@capabilityArgIntentMap": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "capabilityArgIntentWifi": "打开 Wi-Fi 设置页",
   "toolCallAllow": "允许",
   "toolCallDeny": "拒绝",
   "capabilityRequestCalendarRead": "要读取你手机上的日历事件",
@@ -1406,6 +1452,7 @@
   "backgroundServiceOff": "未运行",
   "backgroundServiceTitle": "Shadow 正在后台运行",
   "backgroundServiceText": "大脑与本地引擎保持可用",
+  "modelDownloadRunningTitle": "正在下载模型",
   "backgroundStop": "停止",
   "batteryOptimization": "电池优化白名单",
   "batteryOptimizationExempt": "已在白名单 —— 后台运行有保障",

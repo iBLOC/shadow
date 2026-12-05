@@ -31,22 +31,27 @@ class LogsPage extends ConsumerStatefulWidget {
 }
 
 class _LogsPageState extends ConsumerState<LogsPage> {
-  /// **复制错误报告** —— 装的是整个日志缓冲里的**全部 error**。
+  /// **复制问题报告** —— 装的是整个日志缓冲里的**全部 error ＋ warning**。
   ///
-  /// ⚠️ **不分来源、不分筛选** ⇒ ⇒ 一份报告＝「这一轮出过的所有错」
+  /// ⚠️ **不分来源、不分筛选** ⇒ ⇒ 一份报告＝「这一轮出过的所有问题」
   ///    ⇒ ⇒ 一次复制就够 ⇒ ⇒ 筛选是**看**的旋钮，不是**抄**的旋钮。
+  ///
+  /// ⚠️ **同一类失败在日志面里已经合成一行**（去重＋计数）⇒ ⇒ 报告里那
+  ///    一条带「×N／最后一次什么时候」⇒ ⇒ agent 看得见它**一直在错**。
   Future<void> _copyErrorReport(List<LogEntry> logs) async {
     final l10n = AppLocalizations.of(context)!;
-    final hasError = logs.any((l) => l.level == LogLevel.error);
-    if (!hasError) {
-      _toast(l10n.logsErrorReportEmpty);
+    final hasIssue = logs.any(
+      (l) => l.level == LogLevel.error || l.level == LogLevel.warning,
+    );
+    if (!hasIssue) {
+      _toast(l10n.logsIssueReportEmpty);
       return;
     }
     try {
       await Clipboard.setData(
         ClipboardData(text: formatErrorReport(logs: logs)),
       );
-      _toast(l10n.logsErrorReportCopied);
+      _toast(l10n.logsIssueReportCopied);
     } catch (e) {
       // ⚠️ **失败不许长得像成功** —— 复制失败必须把原因说出来。
       _toast(l10n.logsCopyFailed(e.toString()));
@@ -188,10 +193,10 @@ class _LogsPageState extends ConsumerState<LogsPage> {
               ),
             ],
           ),
-          // **复制错误报告**
+          // **复制问题报告（错误＋告警）**
           IconButton(
             icon: const Icon(Icons.copy_all),
-            tooltip: l10n.logsCopyErrorReport,
+            tooltip: l10n.logsCopyIssueReport,
             onPressed: () => _copyErrorReport(logState.logs),
           ),
           IconButton(
@@ -258,7 +263,10 @@ class _LogsPageState extends ConsumerState<LogsPage> {
                         ),
                         subtitle: Text(
                           '${entry.timestamp.toIso8601String()} · '
-                          '[${entry.source.name}] ${entry.tag}',
+                          '[${entry.source.name}] ${entry.tag}'
+                          // ⚠️ **×N** —— 同一类失败已合成一行（去重那一刀）
+                          //    ⇒ ⇒ 次数写在这一行上 ⇒ ⇒ 看得见「它一直在错」。
+                          '${entry.occurrences > 1 ? ' · ×${entry.occurrences}' : ''}',
                           style: const TextStyle(fontSize: 11),
                         ),
                         onTap: () => _showDetail(entry),

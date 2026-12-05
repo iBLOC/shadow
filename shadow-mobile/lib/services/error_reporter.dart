@@ -1,5 +1,3 @@
-import 'dart:ui' show PlatformDispatcher;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -220,17 +218,28 @@ String appVersionInfo() {
 ///
 /// ## 形状
 ///
-///     === Shadow Mobile Error Report ===
+///     === Shadow Mobile Issue Report ===
 ///     App: 1.0.0 (1) · android
-///     Generated: 2026-12-05T21:40:00.000
-///     Errors: 2
+///     Generated: 2026-12-05T22:40:00.000
+///     Issues: 7 (errors 3 / warnings 4)
 ///
-///     --- #1 2026-12-05T21:39:12.345 ERROR [client] TtsEngine ---
+///     --- #1 2026-12-05T21:39:12.345 ERROR [client] TtsEngine  (×12, last 2026-12-05T21:39:20.001) ---
 ///     出声音失败：TtsEngine: no model bound
 ///     Stack:
 ///     #0 ...
 ///     Context (5 lines before):
 ///       2026-12-05T21:39:10.001 INFO [app] Xxx
+///
+/// ## ⚠️ **warning 级也在里面**（2026-12-05 用户逐字那一刀）
+///
+/// ⚠️ **只收 error ⇒ ⇒ 有一半的失败根本进不了报告** —— 告警也是失败，只是
+///    没那么硬（`Logger.warning` 那一族、`reminder_inbox`／`background_*`
+///    那一族都在那儿）⇒ ⇒ 这一族现在**两族都收**（**错误在前、告警在后**）。
+///
+/// ## ⚠️ **封顶**（节流那一半）
+///
+/// 报告是**给人粘给 agent 的** ⇒ ⇒ 不许无限长 ⇒ ⇒ 最多 [maxEntries] 条 ⇒ ⇒
+/// 剩下的**如实说**还有多少条没列 ⇒ ⇒ 不许让 agent 以为那就是全部。
 ///
 /// ## 为什么带**上下文几行**
 ///
@@ -239,35 +248,68 @@ String appVersionInfo() {
 String formatErrorReport({
   required List<LogEntry> logs,
   int contextBefore = 5,
+  int maxEntries = 50,
 }) {
+  // 两族都收：**错误在前、告警在后**（每一族内部保持「新→旧」）。
+  // ⚠️ **不用 sort** —— Dart 的 List.sort **不保证稳定** ⇒ ⇒ 顺序会飘
+  // ⇒ ⇒ 直接分两堆再拼（顺序天然保持）。
   final errors = <int>[];
+  final warnings = <int>[];
   for (var i = 0; i < logs.length; i++) {
-    if (logs[i].level == LogLevel.error) errors.add(i);
+    if (logs[i].level == LogLevel.error) {
+      errors.add(i);
+    } else if (logs[i].level == LogLevel.warning) {
+      warnings.add(i);
+    }
   }
+  final indexes = [...errors, ...warnings];
 
   final buffer = StringBuffer()
-    ..writeln('=== Shadow Mobile Error Report ===')
+    ..writeln('=== Shadow Mobile Issue Report ===')
     ..writeln('App: ${appVersionInfo()} · ${defaultTargetPlatform.name}')
     ..writeln('Generated: ${DateTime.now().toIso8601String()}')
-    ..writeln('Errors: ${errors.length}');
+    ..writeln(
+      'Issues: ${indexes.length} '
+      '(errors ${errors.length} / warnings ${warnings.length})',
+    );
 
-  if (errors.isEmpty) {
+  if (indexes.isEmpty) {
     buffer
       ..writeln()
-      ..writeln('(no error entries)');
+      ..writeln('(no error or warning entries)');
     return buffer.toString();
   }
 
+  final shown = indexes.length > maxEntries
+      ? indexes.sublist(0, maxEntries)
+      : indexes;
+  if (shown.length < indexes.length) {
+    // ⚠️ **不许让 agent 以为那就是全部** ⇒ ⇒ 如实说还差多少。
+    buffer.writeln(
+      '(showing the first $maxEntries; '
+      '${indexes.length - maxEntries} more omitted)',
+    );
+  }
+
   var seq = 0;
-  for (final index in errors) {
+  for (final index in shown) {
     final entry = logs[index];
     seq++;
+    // ⚠️ **重复的那一类**要带上「错了几次／最后一次什么时候」⇒ ⇒ 否则
+    //    agent 只看到一行，看不出它一直在错。
+    // ⚠️ **取局部变量再拼** —— `lastSeen` 是**公开字段** ⇒ ⇒ 空检查不
+    //    能提升类型（编译器当场红）⇒ ⇒ 先落到局部变量。
+    final lastSeen = entry.lastSeen;
+    final repeat = entry.occurrences > 1
+        ? '  (×${entry.occurrences}'
+            '${lastSeen == null ? '' : ', last ${lastSeen.toIso8601String()}'})'
+        : '';
     buffer
       ..writeln()
       ..writeln(
         '--- #$seq ${entry.timestamp.toIso8601String()} '
         '${entry.level.name.toUpperCase()} '
-        '[${entry.source.name}] ${entry.tag} ---',
+        '[${entry.source.name}] ${entry.tag}$repeat ---',
       )
       ..writeln(entry.message);
 
@@ -299,11 +341,12 @@ String formatErrorReport({
 
 /// 单条日志的复制文本 —— 「复制这条」按钮复制的就是它。
 String formatLogEntryForClipboard(LogEntry entry) {
+  final repeat = entry.occurrences > 1 ? '  (×${entry.occurrences})' : '';
   final buffer = StringBuffer()
     ..writeln(
       '[${entry.timestamp.toIso8601String()}] '
       '${entry.level.name.toUpperCase()} '
-      '[${entry.source.name}] ${entry.tag}',
+      '[${entry.source.name}] ${entry.tag}$repeat',
     )
     ..writeln(entry.message);
   final stack = entry.stack;

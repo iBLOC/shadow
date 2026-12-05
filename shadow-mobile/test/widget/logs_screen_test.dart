@@ -43,6 +43,8 @@ void main() {
     service = LogService();
     service.addDartLog('EncephalonRuntime', 'INFO', '端脑启动成功');
     service.addClientError(tag: 'TtsEngine', message: '出声音失败');
+    // ⚠️ **warning 级也在报告里** —— 用户逐字那一刀（告警也是失败）。
+    service.addDartLog('ReminderInbox', 'WARNING', '提醒没送出去');
   });
 
   tearDown(() {
@@ -84,25 +86,36 @@ void main() {
         reason: '以前那三条示例日志是编造的 ⇒ ⇒ 一条都不许再出现');
   });
 
-  testWidgets('「复制错误报告」：剪贴板里那份能直接粘给 agent', (tester) async {
+  testWidgets('「复制问题报告」：剪贴板里那份能直接粘给 agent', (tester) async {
     await tester.pumpWidget(wrap());
     await tester.pump();
 
-    await tester.tap(find.byTooltip(l10n.logsCopyErrorReport));
+    await tester.tap(find.byTooltip(l10n.logsCopyIssueReport));
     await tester.pump();
 
     expect(clipboardCalls, hasLength(1));
     final text = clipboardText();
-    expect(text, contains('=== Shadow Mobile Error Report ==='));
+    expect(text, contains('=== Shadow Mobile Issue Report ==='));
     expect(text, contains('出声音失败'));
     expect(text, contains('TtsEngine'));
+    expect(text, contains('提醒没送出去'),
+        reason: 'warning 级也是失败 ⇒ ⇒ 必须在那份报告里');
   });
 
   testWidgets('单条也能复制（不必先导出一份）', (tester) async {
     await tester.pumpWidget(wrap());
     await tester.pump();
 
-    await tester.tap(find.byTooltip(l10n.logsCopyEntry).first);
+    // ⚠️ **按「那一条」定位，不按 tooltip 定位** —— 现在列表里同时有错误、
+    //    告警与信息三条 ⇒ ⇒ 按 tooltip 找「第一个」会点到**别的行**上
+    //    ⇒ ⇒ 找到含错误正文那一格，点它自己的复制按钮。
+    final tile = find
+        .ancestor(
+          of: find.textContaining('出声音失败'),
+          matching: find.byType(ListTile),
+        )
+        .first;
+    await tester.tap(find.descendant(of: tile, matching: find.byIcon(Icons.copy)));
     await tester.pump();
 
     expect(clipboardCalls, hasLength(1));
@@ -114,7 +127,7 @@ void main() {
     await tester.pumpWidget(wrap());
     await tester.pump();
 
-    await tester.tap(find.byTooltip(l10n.logsCopyErrorReport));
+    await tester.tap(find.byTooltip(l10n.logsCopyIssueReport));
     await tester.pump();
 
     expect(find.textContaining(l10n.logsCopyFailed('')), findsOneWidget,

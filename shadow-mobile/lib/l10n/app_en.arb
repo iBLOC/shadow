@@ -204,6 +204,7 @@
   "ttsEngineBrain": "Brain (follows the default model)",
   "ttsSpeakFailed": "Speech did not play: {reason}",
   "ttsDowngraded": "The configured speech model cannot run on this device; fell back to the system voice: {reason}",
+  "modelMemoryBlockedLabel": "Exceeds device memory",
   "ttsSkipped": "Read-aloud skipped: {reason}",
   "ttsSkippedNotice": "Read-aloud skipped ({reason})",
   "voiceNoticeOpenSettings": "Voice settings",
@@ -417,12 +418,12 @@
   "logsNoMatch": "No matching logs",
   "logsAutoScroll": "Auto-scroll",
   "logsCopied": "Copied to clipboard",
-  "logsCopyErrorReport": "Copy error report",
-  "@logsCopyErrorReport": {},
-  "logsErrorReportCopied": "Error report copied - paste it to your agent",
-  "@logsErrorReportCopied": {},
-  "logsErrorReportEmpty": "No errors to copy",
-  "@logsErrorReportEmpty": {},
+  "logsCopyIssueReport": "Copy issue report (errors + warnings)",
+  "@logsCopyIssueReport": {},
+  "logsIssueReportCopied": "Issue report copied - paste it to your agent",
+  "@logsIssueReportCopied": {},
+  "logsIssueReportEmpty": "No errors or warnings to copy",
+  "@logsIssueReportEmpty": {},
   "logsCopyFailed": "Copy failed: {reason}",
   "@logsCopyFailed": {
     "placeholders": {
@@ -1330,6 +1331,51 @@
   "capabilityServiceGranted": "Accessibility service enabled",
   "capabilityServiceMissing": "Accessibility service not enabled",
   "capabilityGrantService": "Enable",
+  "capabilityIntentAction": "Quick actions",
+  "capabilityRequestIntentAction": "Run a quick action on this phone",
+  "capabilityRequestIntentSendEmail": "Open the mail app on this phone with a new message draft",
+  "capabilityRequestIntentCreateContact": "Open the contacts app on this phone to add a new contact",
+  "capabilityRequestIntentCreateCalendarEvent": "Open the calendar app on this phone to add a new event",
+  "capabilityRequestIntentShowOnMap": "Open a map app on this phone to find a place",
+  "capabilityRequestIntentOpenWifiSettings": "Open the Wi-Fi settings page on this phone",
+  "conversationToolIntentEmail": "Email",
+  "conversationToolIntentContact": "New contact",
+  "conversationToolIntentCalendar": "New event",
+  "conversationToolIntentMap": "Map",
+  "conversationToolIntentWifi": "Wi-Fi",
+  "capabilityArgIntentEmail": "To: {to}",
+  "@capabilityArgIntentEmail": {
+    "placeholders": {
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "capabilityArgIntentContact": "Contact: {name}",
+  "@capabilityArgIntentContact": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "capabilityArgIntentCalendar": "Event: {title}",
+  "@capabilityArgIntentCalendar": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "capabilityArgIntentMap": "Looking for: {query}",
+  "@capabilityArgIntentMap": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "capabilityArgIntentWifi": "Open the Wi-Fi settings page",
   "toolCallAllow": "Allow",
   "toolCallDeny": "Deny",
   "capabilityRequestCalendarRead": "Read calendar events on this phone",
@@ -1442,6 +1488,7 @@
   "backgroundServiceOff": "Not running",
   "backgroundServiceTitle": "Shadow is running",
   "backgroundServiceText": "Brain and local engines stay alive in the background",
+  "modelDownloadRunningTitle": "Downloading model",
   "backgroundStop": "Stop",
   "batteryOptimization": "Battery optimization exemption",
   "batteryOptimizationExempt": "Exempted — background running is reliable",

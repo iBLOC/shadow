@@ -242,13 +242,6 @@ export const KNOWN_DEBT = [
   },
   {
     repo: 'shadow-mobile',
-    file: 'lib/multimodal/audio_input_handler.dart',
-    kind: 'D1',
-    why: '幅度条是**装饰性**读数（录制本身不依赖它）⇒ ⇒ 这一��读不到不影响录制 ⇒ ⇒ 合法回落。',
-    when: '幅度条开始承担语义（例如据此判静音）时复核。',
-  },
-  {
-    repo: 'shadow-mobile',
     file: 'lib/screens/customer_service_screen.dart',
     kind: 'D1',
     why: 'USB 路由失败 ⇒ ⇒ 音频走当前 AudioManager 默认输出（手机外放/蓝牙）⇒ ⇒ 界面显示的是**真实**路由（`ref.watch(shadowOutputRouteProvider)`）⇒ ⇒ 没有谎称已路由。',
@@ -291,24 +284,10 @@ export const KNOWN_DEBT = [
   },
   {
     repo: 'shadow-mobile',
-    file: 'lib/services/session_transfer_service.dart',
-    kind: 'D1',
-    why: '端脑不可达 ⇒ ⇒ 退回**只本地**发现（列表少但不是假的）⇒ ⇒ 合法回落。',
-    when: '发现列表需要标注「端脑不可达」时复核。',
-  },
-  {
-    repo: 'shadow-mobile',
     file: 'lib/services/telencephalon/telencephalon_client.dart',
     kind: 'D1',
     why: '❶ 就绪门自己抛错不该把请求一起带崩（照常发出去、按原语义失败）；❷ SSE 里**单条**坏 JSON 跳过（其余照常）⇒ ⇒ 合法回落。',
     when: '端脑协议稳定后。',
-  },
-  {
-    repo: 'shadow-mobile',
-    file: 'lib/services/video_frame_collector.dart',
-    kind: 'D1',
-    why: '单帧采集失败 ⇒ ⇒ 跳过这一帧（其余帧照常）⇒ ⇒ 合法回落。',
-    when: '帧率统计需要体现丢帧时复核。',
   },
 ];
 
