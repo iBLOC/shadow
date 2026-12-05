@@ -105,15 +105,18 @@ if ($Stop) {
 }
 
 if (-not $Exe) {
+  # ⚠️ 2026-12-05（Cargo 1.100 布局改版）：**`target\debug\deps\` 整格消失了** ⇒ ⇒
+  #   旧版把「deps\encephalon_server.exe」列为兜底位置，1.100 起那条路径**永远不存在**
+  #   （中间产物改落 `target\debug\build\<pkg>\<hash>\`，而**最终**二进制仍在
+  #   `target\debug\<name>.exe`）⇒ ⇒ 这条兜底已删，只留两个**真位置**。
   $candidates = @(
     (Join-Path $repo 'target\xplat-scratch\encephalon-server-xplat.exe'),
-    (Join-Path $repo 'target\debug\deps\encephalon_server.exe'),
     (Join-Path $repo 'target\debug\encephalon-server.exe')
   )
   $Exe = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 if (-not $Exe -or -not (Test-Path $Exe)) {
-  throw "找不到端脑二进制。编法：cargo build --bin encephalon-server --no-default-features --features `"telencephalon hippocampus`" -j 1（产物在 target\debug\deps\）"
+  throw "找不到端脑二进制。编法：cargo build --bin encephalon-server --no-default-features --features `"telencephalon hippocampus`" -j 1（产物在 target\debug\）"
 }
 
 # ⚠️ **端口上已经有东西 ⇒ 报出是谁，然后拒绝起** —— 不抢、不杀。

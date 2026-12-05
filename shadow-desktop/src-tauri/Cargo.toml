@@ -4,14 +4,14 @@ version = "0.1.0"
 description = "Shadow Desktop - AI Agent Executor"
 authors = ["Shadow Team"]
 edition = "2021"
-# ⚠️ 2026-11-11（**分仓地板**：每个仓自报自己的地板 ⇒ ⇒ 不再「跟兄弟们保持一致」）
-#   ⇒ ⇒ 本仓的真实地板由**本仓的构建图**决定 ⇒ ⇒ 实测（scripts/check-msrv-floor.mjs
-#   ⇒ ⇒ 的 auto 口径，逐字）：**loom 0.7.2 → generator 0.8.12（要 1.95）→ windows-* 0.100.0（要 1.95）**
-#   ⇒ ⇒ 以及 **xet-runtime 1.8.0 → sysinfo 0.39.6（要 1.95）**⇒ ⇒ 整图最高 MSRV ＝ **1.95**
-#   ⇒ ⇒ 所以「1.94」这个声明**是假的**（在 1.94 上真编不过）⇒ ⇒ 声明必须写真的。
-#   ⇒ ⇒ ⚠️ 兄弟仓（hippocampus / telencephalon / encephalon）仍各自声明 1.94
-#   ⇒ ⇒ ⇒ ⇒ 那是**它们**的承诺（分仓地板：谁的仓谁自己报 ⇒ ⇒ **不代改**）。
-rust-version = "1.95"
+# MSRV 地板 ＝ **1.97**（2026-12-05 全局归一）⇒ ⇒
+#   ① **依赖侧**：整图最高 MSRV ＝ **1.97.0**（wasmtime 50 / cranelift 系 ⇒ ⇒ 2026-12-05 实测）
+#      ⇒ ⇒ 声明更低 ＝ 假承诺（在那个版本上真编不过）；
+#   ② **兄弟侧**：本仓 path-depend telencephalon / synapse ⇒ ⇒ 它们自报 1.97
+#      ⇒ ⇒ 消费者承诺必须 ≥ 提供者承诺。
+#      （分仓地板：谁的仓谁自己报 ⇒ ⇒ 这一刀是把**全家桶**归到同一条地板，
+#        不是把兄弟仓的承诺搬过来代改。）
+rust-version = "1.97"
 
 [workspace]
 members = ["."]

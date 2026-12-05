@@ -78,8 +78,9 @@ function Resolve-BrainExe {
         Copy-Item -LiteralPath $src -Destination $pinned -Force
     }
     else {
+        # ⚠️ 2026-12-05（Cargo 1.100 布局改版）：`target\debug\deps\` 整格消失 ⇒ ⇒
+        #   那条兜底路径已删；**最终**二进制仍在 `target\debug\<name>.exe`（CI 读的就是它）。
         $candidates = @(
-            (Join-Path $IblocRoot 'encephalon\target\debug\deps\encephalon_server.exe'),
             (Join-Path $IblocRoot 'encephalon\target\debug\encephalon-server.exe')
         )
         $src = $null

@@ -64,7 +64,7 @@ jobs:
       CARGO_PROFILE_TEST_DEBUG: '0'
       CARGO_INCREMENTAL: '0'
       # ⚠️⚠️ **尺子要钉住** —— 与 `release.yml` 的 `rust` job
-      #    **同一把**（1.99.0）。
+      #    **同一把**（1.100.1）。
       #    ⚠️（2026-11-15：那一格原来在 `ci.yml` 的 `prefrontal-rust` job 里 ⇒ ⇒
       #    连同整栈 Rust 编译一起搬去了 `release.yml` 的「打 tag 时防线」。）
       #    ⇒ ⇒ 为什么两处必须一致：这个 workflow 也编 **Rust**（端脑
@@ -76,7 +76,8 @@ jobs:
       # ⚠️⚠️ **变量名必须是 `RUSTUP_TOOLCHAIN`**（带 `UP`）—— 不是 `RUST_TOOLCHAIN`！
       #    ⚡️ **真机实测（2026-11-05）**：写错名字 ⇒ ⇒ rustup 完全无视 ⇒ ⇒ 装了 1.99.0、
       #    全绿、而实际用的是 stable（那天是 1.99.1）⇒ ⇒ **装了不等于用了**。
-      RUSTUP_TOOLCHAIN: '1.99.0'
+# ⚠️ 2026-12-05：全局工具链升级 —— 1.99.0 → **1.100.1**（1.100.0 带「Iterator 推断」回归 ⇒ ⇒ 不钉它）
+      RUSTUP_TOOLCHAIN: '1.100.1'
     steps:
       # ⚠️ 判读落盘路径（**仓外**）—— 分母要覆盖**这一盏灯里所有**真跑的闸 ⇒ ⇒ 每道闸的结论都得落到同一份记录里 ⇒ ⇒ 收尾一步汇总成带分母的读数。
       # ⚠️ 落在仓根会污染被测面（顶层对账闸会当场判红）⇒ ⇒ 用 RUNNER_TEMP。
@@ -137,7 +138,7 @@ jobs:
 
       # ⚠️⚠️ 同 `ci.yml`：被钉住的版本**必须显式装**（`RUST_TOOLCHAIN`
       #    只是指定，runner 预装的 stable 里未必有那个精确版本）
-      #    ⇒ ⇒ 不装就会在编译那一步报 "toolchain '1.99.0' is not
+      #    ⇒ ⇒ 不装就会在编译那一步报 "toolchain '1.100.1' is not
       #    installed"。⇒ ⇒ 同样把版本**打出来**（尺子漂了必须看得见）。
       - name: Install pinned Rust toolchain
         run: |

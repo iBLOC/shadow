@@ -50,14 +50,15 @@ jobs:
       CARGO_PROFILE_DEV_DEBUG: '0'
       CARGO_PROFILE_TEST_DEBUG: '0'
       CARGO_INCREMENTAL: '0'
-      # ⚠️⚠️ **尺子必须与另两个 workflow 同一把**（1.99.0）—— desktop-e2e.yml 与
+      # ⚠️⚠️ **尺子必须与另两个 workflow 同一把**（1.100.1）—— desktop-e2e.yml 与
       #   release.yml 的 rust job 都钉死它 ⇒ ⇒ 三个 job 编同一套 path 依赖 ⇒ ⇒
       #   用不同版本编会出现「这里编过、那里编不过」的尺子漂移。
       #   ⚠️（2026-11-15：`ci.yml` 的 `prefrontal-rust` job 搬到了 `release.yml`
       #   ⇒ ⇒ 那把尺子现在住在 release.yml 的 `rust` job 里。）
       # ⚠️⚠️ **变量名必须是 `RUSTUP_TOOLCHAIN`**（带 `UP`）—— 写成 `RUST_TOOLCHAIN` ⇒ ⇒
       #   rustup **完全无视它** ⇒ ⇒ 装了 1.99.0、却用 stable 跑 ⇒ ⇒ 假钉（真机实测过）。
-      RUSTUP_TOOLCHAIN: '1.99.0'
+# ⚠️ 2026-12-05：全局工具链升级 —— 1.99.0 → **1.100.1**（1.100.0 带「Iterator 推断」回归 ⇒ ⇒ 不钉它）
+      RUSTUP_TOOLCHAIN: '1.100.1'
     steps:
       # ⚠️⚠️ **checkout 的落点决定了 path 依赖能不能解析** —— 桌面 crate 的依赖是
       #   `path = "../../../encephalon"` ⇒ ⇒ 三级 ⇒ ⇒ **必须**是
@@ -162,7 +163,7 @@ jobs:
           shared-key: desktop-rust-stack
 
       # ⚠️⚠️ **被钉住的版本必须显式装** —— `RUSTUP_TOOLCHAIN` 只是**指定**版本 ⇒ ⇒ runner
-      #   预装的 stable 里未必有那个精确版本 ⇒ ⇒ 不装就报 "toolchain '1.99.0' is not
+      #   预装的 stable 里未必有那个精确版本 ⇒ ⇒ 不装就报 "toolchain '1.100.1' is not
       #   installed"。⇒ ⇒ 同样把版本**打出来**（尺子漂了必须看得见）＋ **断言它真的生效**
       #   （装了不等于用了）。
       - name: Install pinned Rust toolchain

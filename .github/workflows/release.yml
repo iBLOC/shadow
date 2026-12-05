@@ -51,7 +51,7 @@ env:
   CARGO_PROFILE_DEV_DEBUG: '0'
   CARGO_PROFILE_RELEASE_DEBUG: '0'
   CARGO_INCREMENTAL: '0'
-  # ⚠️⚠️ **尺子要钉住** —— 与 `ci.yml` / `desktop-e2e.yml` **同一把**（1.99.0）。
+  # ⚠️⚠️ **尺子要钉住** —— 与 `ci.yml` / `desktop-e2e.yml` **同一把**（1.100.1）。
   #    ⇒ ⇒ 为什么这个 workflow 也要钉：它真的**编**桌面端（`pnpm tauri build`，
   #    三个平台）⇒ ⇒ 它与 CI 判的那套 lint 用的是**同一套 path
   #    依赖**⇒ ⇒ 不钉就是「这里编过、那里编不过」的尺子漂移。
@@ -59,7 +59,8 @@ env:
   # ⚠️⚠️ **变量名必须是 `RUSTUP_TOOLCHAIN`**（带 `UP`）—— 不是 `RUST_TOOLCHAIN`！
   #    ⚡️ **真机实测（2026-11-05）**：写错名字 ⇒ ⇒ rustup 完全无视 ⇒ ⇒ 装了、全绿、
   #    而实际用的是 stable。
-  RUSTUP_TOOLCHAIN: '1.99.0'
+# ⚠️ 2026-12-05：全局工具链升级 —— 1.99.0 → **1.100.1**（1.100.0 带「Iterator 推断」回归 ⇒ ⇒ 不钉它）
+  RUSTUP_TOOLCHAIN: '1.100.1'
 
 jobs:
   # ---------------------------------------------------------------------
@@ -201,7 +202,7 @@ jobs:
 
       # ⚠️⚠️ 同 `desktop` job：**被钉住的版本必须显式装** —— `RUSTUP_TOOLCHAIN`
       #    只是**指定**版本 ⇒ ⇒ runner 预装的 stable 里未必有那个精确版本
-      #    ⇒ ⇒ 必须显式装（否则 cargo 直接报 "toolchain '1.99.0' is not installed"）。
+      #    ⇒ ⇒ 必须显式装（否则 cargo 直接报 "toolchain '1.100.1' is not installed"）。
       #    ⚠️ 这里的 `--component clippy` 是**本 job 独有**的（desktop 那格
       #    只编不 lint ⇒ ⇒ 不需要 clippy）⇒ ⇒ 两处的差别只在这一项。
       - name: Install pinned Rust toolchain
@@ -471,7 +472,7 @@ jobs:
       # ⚠️⚠️ 同 `ci.yml`：被钉住的版本**必须显式装**。
       #    ⚡️ **三个平台都要装**（Linux / macOS / Windows）⇒ ⇒ 只装一个平台
       #    ⇒ ⇒ 另两个平台会在「编了半小时之后」才报
-      #    "toolchain '1.99.0' is not installed"⇒ ⇒ 它们不参与「同一把尺子」。
+      #    "toolchain '1.100.1' is not installed"⇒ ⇒ 它们不参与「同一把尺子」。
       #    ⚡️ `shell: bash` ⇒ ⇒ 三个平台都有 bash（Windows 的 runner 也有）⇒ ⇒ 一段
       #    脚本跨平台通用。
       - name: Install pinned Rust toolchain
