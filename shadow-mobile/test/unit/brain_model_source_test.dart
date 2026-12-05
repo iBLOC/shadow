@@ -1302,4 +1302,135 @@ void main() {
       expect(options.first.chatCategory, ModelChatCategory.text);
     });
   });
+
+  // ── 内存账本置灰（2026-12-05「选得进 ≠ 跑得动」刀）──────────────────
+
+  group('内存账本置灰（目录面 memory 列 → 下拉置灰）', () {
+    NeuronRegisteredModel registered(String id) => NeuronRegisteredModel(
+          capability: 'llm',
+          modelId: id,
+          engine: 'candle',
+        );
+
+    NeuronCatalogEntry fitCatalog(
+      String id, {
+      required bool fits,
+      int requiredBytes = 13100000000,
+      int budgetBytes = 12885573600,
+      bool available = true,
+      bool withFit = true,
+    }) {
+      return NeuronCatalogEntry(
+        id: 'llm/$id',
+        engine: 'llm',
+        available: available,
+        sizeBytes: available ? 1024 : 0,
+        fileCount: available ? 1 : 0,
+        capabilities: const ['llm'],
+        memory: withFit
+            ? NeuronMemoryFit(
+                requiredBytes: requiredBytes,
+                budgetBytes: budgetBytes,
+                fits: fits,
+              )
+            : null,
+      );
+    }
+
+    test('⚠️ 已注册但账本判「装不下」⇒ 置灰（registered ≠ 装得下）', () {
+      final options = usableLocalChatOptions(
+        [registered('minicpm5-2b')],
+        [fitCatalog('minicpm5-2b', fits: false)],
+      );
+      expect(options, hasLength(1));
+      expect(options.single.memoryBlocked, isTrue,
+          reason: '注册的是引擎，账本在真加载时才拦 ⇒ 已注册 ≠ 装得下');
+      expect(options.single.memoryNote, contains('13.1 GB'));
+    });
+
+    test('⚠️ 盘上有、判「装不下」⇒ 也置灰（minicpm5-2b 真机那一格）', () {
+      final options = usableLocalChatOptions(
+        const [],
+        [fitCatalog('minicpm5-2b', fits: false)],
+      );
+      expect(options, hasLength(1));
+      expect(options.single.memoryBlocked, isTrue);
+    });
+
+    test('⚠️ 判「装得下」⇒ 不置灰（voxcpm-0.5b 那一族）', () {
+      final options = usableLocalChatOptions(
+        const [],
+        [fitCatalog('qwen3-0.6b', fits: true, requiredBytes: 2000000000)],
+      );
+      expect(options.single.memoryBlocked, isFalse);
+      expect(options.single.memoryNote, isNull);
+    });
+
+    test('⚠️ 判不了（memory 缺席＝旧大脑）⇒ **不置灰**（不判 ≠ 判成装不下）',
+        () {
+      final options = usableLocalChatOptions(
+        const [],
+        [fitCatalog('no-fit-column', fits: false, withFit: false)],
+      );
+      expect(options.single.memoryBlocked, isFalse);
+      expect(options.single.memoryNote, isNull);
+    });
+
+    test('⚠️ 能力页各档：fitById 只对本地 id 生效（云供应商永不置灰）', () {
+      // ⚠️ 用 **tts 档**当夹具 —— 那一档同时有「本地并（注册/盘上）」与
+      // 「云只并」（cloudOnlyUnionTiers）两条路，正是置灰规则所在的那条。
+      final options = capabilityOptionsByCapability(
+        const {
+          'tts': [
+            CapabilityModelCandidate(
+              id: 'mimo-v2.5-tts',
+              label: '小米 · mimo-v2.5-tts',
+              cloud: true,
+            ),
+          ],
+        },
+        const ['tts'],
+        const {
+          'tts': ['voxcpm2'],
+        },
+        localOnDisk: const {
+          'tts': ['voxcpm2'],
+        },
+        fitById: {
+          'voxcpm2': const NeuronMemoryFit(
+            requiredBytes: 10000000000,
+            budgetBytes: 9664178040,
+            fits: false,
+          ),
+          // ⚠️ 云 id 也塞进表里 ⇒ 也不许置灰（账本管不到云模型）。
+          'mimo-v2.5-tts': const NeuronMemoryFit(
+            requiredBytes: 99900000000,
+            budgetBytes: 9664178040,
+            fits: false,
+          ),
+        },
+      );
+      final local = options['tts']!.singleWhere((o) => o.id == 'voxcpm2');
+      expect(local.memoryBlocked, isTrue,
+          reason: 'voxcpm2 的 10 GB 预算超过 9.66 GB 账本 ⇒ 置灰');
+      expect(local.memoryNote, contains('10.0 GB'));
+      final cloud =
+          options['tts']!.singleWhere((o) => o.id == 'mimo-v2.5-tts');
+      expect(cloud.memoryBlocked, isFalse,
+          reason: '云供应商的模型不在本机跑 ⇒ 账本管不到它');
+      expect(cloud.memoryNote, isNull);
+    });
+
+    test('⚠️ fitById 缺席（读不到目录）⇒ 全部不置灰', () {
+      final options = capabilityOptionsByCapability(
+        const {},
+        const ['llm'],
+        const {
+          'llm': ['local-2b'],
+        },
+        fitById: const {},
+      );
+      expect(options['llm']!.single.memoryBlocked, isFalse);
+    });
+  });
 }

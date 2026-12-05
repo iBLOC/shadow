@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../client_tools/client_tool_registry.dart';
 import '../asr/asr_readiness.dart';
 import '../capabilities/capability_declaration.dart';
+import '../error_reporter.dart';
 import '../../utils/conversation_title.dart';
 import '../../utils/failure_kind.dart';
 
@@ -2077,6 +2078,10 @@ class TelencephalonClient {
     } catch (_) {
       // ⚠️ **判不了 ≠ 没有** —— 读不到就说读不到（返回 null）⇒ ⇒ 调用方
       // 回落本地出口 ⇒ ⇒ 绝不许在这里编一个「云腿不可用」。
+      ErrorReporter.report(
+        tag: 'telencephalon_client',
+        error: '读大脑面的分档模型信息失败（调用方回落本地出口）',
+      );
       return null;
     }
   }
@@ -3230,6 +3235,44 @@ final defaultTelencephalonConnection = TelencephalonConnection(
   baseUrl: 'http://127.0.0.1:60080',
 );
 
+/// ⚠️⚠️ **内存账本判读**（2026-12-05「选得进 ≠ 跑得动」刀）—— 大脑目录面
+/// （`/v1/models` 的 `memory` 列）出仓的那一格：这台机器装不装得下这条
+/// 模型。**required/budget 与运行时真拒的同一个数同源**（neuron 的调度器
+/// /账本）⇒ ⇒ 客户端据此把「装不下」的置灰，而不是「能选、一用就 400」。
+class NeuronMemoryFit {
+  /// 这条模型需要的字节（估算；llm＝调度器同一把尺、tts＝家族规格表）。
+  final int requiredBytes;
+
+  /// 这台机器的账本预算（llm＝MemTotal×0.8；tts＝MemTotal×0.6）。
+  final int budgetBytes;
+
+  /// 装得下吗。
+  final bool fits;
+
+  const NeuronMemoryFit({
+    required this.requiredBytes,
+    required this.budgetBytes,
+    required this.fits,
+  });
+
+  factory NeuronMemoryFit.fromJson(Map<String, dynamic> json) =>
+      NeuronMemoryFit(
+        requiredBytes: (json['required_bytes'] as num?)?.toInt() ?? 0,
+        budgetBytes: (json['budget_bytes'] as num?)?.toInt() ?? 0,
+        fits: json['fits'] as bool? ?? false,
+      );
+
+  /// **置灰那一行的说明**（「需要 ~13.1 GB，本机预算 12.9 GB」）——
+  /// 字节换 GB 用 1e9（与报错原话 `~13100000000 bytes` 的数量级一致）。
+  String get note =>
+      '需要 ~${(requiredBytes / 1e9).toStringAsFixed(1)} GB，'
+      '本机预算 ${(budgetBytes / 1e9).toStringAsFixed(1)} GB';
+
+  /// **这条判了「装不下」吗** —— fits=false 才置灰；fits=true / 缺席
+  /// （判不了）都不置灰（「不判」≠「判成装不下」）。
+  bool get isBlocked => !fits;
+}
+
 /// neuron 目录面的一条（脑面挂载 `/v1/models` 的 `data[]` 元素）。
 ///
 /// ⚠️ `id` 是 `engine/model` 组合形状（如 `asr/sensevoice-small`）⇒ ⇒
@@ -3285,6 +3328,10 @@ class NeuronCatalogEntry {
   /// 界面上**不必**再画一个来源标签（画了也只是把同一件事说两遍）。
   final String? inputModalitiesSource;
 
+  /// ⚠️⚠️ **内存账本判读**（2026-12-05）—— null ＝ 这台判不了（没有规格
+  /// 表的档／家族 feature 没编）⇒ ⇒ 消费方对 null **不许置灰**。
+  final NeuronMemoryFit? memory;
+
   const NeuronCatalogEntry({
     required this.id,
     required this.engine,
@@ -3299,6 +3346,7 @@ class NeuronCatalogEntry {
     this.capabilities = const [],
     this.inputModalities = const [],
     this.inputModalitiesSource,
+    this.memory,
   });
 
   factory NeuronCatalogEntry.fromJson(Map<String, dynamic> json) =>
@@ -3324,6 +3372,11 @@ class NeuronCatalogEntry {
             (json['input_modalities'] as List?)?.whereType<String>().toList() ??
             const [],
         inputModalitiesSource: json['input_modalities_source'] as String?,
+        // ⚠️⚠️ **内存账本判读**（2026-12-05）—— `null` ＝ 这台判不了
+        // （旧大脑没这一列 / 没有规格表的档）⇒ ⇒ 消费方对 null 不许置灰。
+        memory: json['memory'] is Map<String, dynamic>
+            ? NeuronMemoryFit.fromJson(json['memory'] as Map<String, dynamic>)
+            : null,
       );
 
   /// **盘上真有吗** —— 界面据此说「已下载」。

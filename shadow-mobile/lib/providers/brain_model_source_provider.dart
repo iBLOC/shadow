@@ -80,6 +80,16 @@ class BrainModelOption {
   /// ⚠️ 没有它 ＝ **端脑还没给**（旧端脑）⇒ ⇒ 退回「模态 → 能力档」那一层。
   final String? modelClass;
 
+  /// ⚠️⚠️ **内存账本判读**（2026-12-05「选得进 ≠ 跑得动」刀）—— **真**＝
+  /// 大脑的账本判了「这台机器装不下」（required/budget 与运行时真拒的
+  /// 同一个数同源）⇒ ⇒ 下拉里**置灰**，选中也会被端脑拒（400
+  /// model_too_large）。**null/false ＝ 判不了或装得下** ⇒ ⇒ 不许置灰
+  /// （「不判」≠「判成装不下」）。
+  final bool? memoryBlocked;
+
+  /// 置灰那一行的说明原话（「需要 ~13.1 GB，本机预算 12.9 GB」）。
+  final String? memoryNote;
+
   const BrainModelOption({
     required this.id,
     required this.name,
@@ -91,6 +101,8 @@ class BrainModelOption {
     this.modelClass,
     this.isLocal = false,
     this.isRegistered = false,
+    this.memoryBlocked = false,
+    this.memoryNote,
   });
 
   /// 分组（用户语言：文本模型 / 视觉模型）。null = 不能当对话上游。
@@ -729,6 +741,13 @@ List<BrainModelOption> usableLocalChatOptions(
     for (final e in catalog)
       if (e.inputModalities.isNotEmpty) e.modelId: e.inputModalities,
   };
+  // ⚠️⚠️ **内存账本判读按 id 备一份**（2026-12-05「选得进 ≠ 跑得动」刀）
+  // —— 已注册面没有这一列，目录面有 ⇒ ⇒ 已注册的「装不下」那一枚也
+  // 置灰（registered ≠ 装得下：注册的是引擎，账本在真加载时才拦）。
+  final fitById = <String, NeuronMemoryFit>{
+    for (final e in catalog)
+      if (e.memory != null) e.modelId: e.memory!,
+  };
   // ❶ **已注册的那批**（此刻真的在 neuron 注册表里 ⇒ 一定能用）。
   for (final m in registered) {
     if (m.capability.trim().toLowerCase() != 'llm') continue;
@@ -747,8 +766,12 @@ List<BrainModelOption> usableLocalChatOptions(
       // ⚠️ **模态**（目录自报查得到就带上 ⇒ 分类器同一把尺说「能看」）。
       inputModalities: modalitiesById[id] ?? const [],
       isLocal: true,
-      // ⚠️ **已注册**（真能用 ⇒ 点名它一定点得动）。
+      // ⚠️ **已注册**（点名点得动）—— ⚠️ **但装不下照样拒**（2026-12-05）：
+      // 注册的是引擎，账本在真加载时才拦 ⇒ 已注册 ≠ 装得下 ⇒ 目录面那格
+      // 判读照搬（置灰）。
       isRegistered: true,
+      memoryBlocked: fitById[id]?.isBlocked ?? false,
+      memoryNote: fitById[id]?.isBlocked == true ? fitById[id]!.note : null,
     ));
   }
   // ❷ **盘上有、但还没注册的那批**（这一次会话里下载的）——
@@ -776,6 +799,10 @@ List<BrainModelOption> usableLocalChatOptions(
       // ⚠️ **模态**（引擎自报 ⇒ 本地 VLM 不再一律标「文本模型」）。
       inputModalities: entry.inputModalities,
       isLocal: true,
+      // ⚠️⚠️ **账本判「装不下」⇒ 置灰**（2026-12-05）—— 能选、一用就
+      // 400（minicpm5-2b 真机那一格）不许再发生；判不了（null）不置灰。
+      memoryBlocked: entry.memory?.isBlocked ?? false,
+      memoryNote: entry.memory?.isBlocked == true ? entry.memory!.note : null,
     ));
   }
   return options;
@@ -1718,10 +1745,20 @@ class CapabilityCandidateOption {
   /// **此刻这台大脑能不能真的用它**。
   final bool usableNow;
 
+  /// ⚠️⚠️ **内存账本判「这台机器装不下」**（2026-12-05）—— **真**＝置灰
+  /// （选了也会被拒）；**false/null ＝ 装得下或判不了** ⇒ 不许置灰。
+  /// ⚠️ **只对本地那一半有意义**（云模型不在本机跑，账本管不到）。
+  final bool memoryBlocked;
+
+  /// 置灰那一行的说明原话（「需要 ~13.1 GB，本机预算 12.9 GB」）。
+  final String? memoryNote;
+
   const CapabilityCandidateOption({
     required this.id,
     required this.label,
     this.usableNow = true,
+    this.memoryBlocked = false,
+    this.memoryNote,
   });
 }
 
@@ -1834,6 +1871,7 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
   List<String> engineResolved,
   Map<String, List<String>> registered, {
   Map<String, List<String>> localOnDisk = const <String, List<String>>{},
+  Map<String, NeuronMemoryFit> fitById = const <String, NeuronMemoryFit>{},
 }) {
   final resolved = engineResolved.toSet();
   // ⚠️ **候选取「已注册面」的那几档** —— 端脑 `engine_resolved` 说的那几档
@@ -1843,21 +1881,42 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
   // 候选永远合成不出来，「契约通了、候选没通」）
   // ＋ [registeredFaceTiers]（vision / forecast 的老端脑兜底，兼容保留）。
   final registeredFace = {...resolved, ...registered.keys, ...registeredFaceTiers};
+  // ⚠️⚠️ **置灰判定只对本地那一半**（2026-12-05）—— 云供应商的模型不在
+  // 本机跑（账本管不到它）⇒ 目录候选里标了 `cloud` 的那批**永不置灰**。
+  NeuronMemoryFit? fitFor(String cap, String id, {bool cloud = false}) {
+    if (cloud) return null;
+    return fitById[id];
+  }
+
+  CapabilityCandidateOption optionOf(
+    String cap,
+    String id, {
+    String? label,
+    bool cloud = false,
+  }) {
+    final fit = fitFor(cap, id, cloud: cloud);
+    return CapabilityCandidateOption(
+      id: id,
+      label: label ?? id,
+      memoryBlocked: fit?.isBlocked ?? false,
+      memoryNote: fit?.isBlocked == true ? fit!.note : null,
+    );
+  }
+
   final out = <String, List<CapabilityCandidateOption>>{};
   for (final entry in catalog.entries) {
     final cap = entry.key;
     final list = entry.value;
     if (!registeredFace.contains(cap)) {
       out[cap] = [
-        for (final c in list) CapabilityCandidateOption(id: c.id, label: c.label),
+        for (final c in list) optionOf(cap, c.id, label: c.label, cloud: c.cloud),
       ];
       continue;
     }
     final ids = registered[cap] ?? const <String>[];
     final labels = <String, String>{for (final c in list) c.id: c.label};
     final options = <CapabilityCandidateOption>[
-      for (final id in ids)
-        CapabilityCandidateOption(id: id, label: labels[id] ?? id),
+      for (final id in ids) optionOf(cap, id, label: labels[id] ?? id),
     ];
     if (catalogResolvedTiers.contains(cap)) {
       final seen = {for (final o in options) o.id};
@@ -1866,7 +1925,7 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
         // ⚠️ asr/tts 只并**云供应商**条目 —— 内置目录的本地 id 端脑解析
         // 不到（[cloudOnlyUnionTiers]）。image_gen 整档并（原状）。
         if (cloudOnlyUnionTiers.contains(cap) && !c.cloud) continue;
-        options.add(CapabilityCandidateOption(id: c.id, label: c.label));
+        options.add(optionOf(cap, c.id, label: c.label, cloud: c.cloud));
       }
     }
     // ⚠️⚠️ **盘上有的本地模型也并进来**（2026-12-04 用户逐字：「全局默认
@@ -1878,7 +1937,7 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
       final seen = {for (final o in options) o.id};
       for (final id in localOnDisk[cap] ?? const <String>[]) {
         if (seen.contains(id)) continue;
-        options.add(CapabilityCandidateOption(id: id, label: id));
+        options.add(optionOf(cap, id));
       }
     }
     out[cap] = options;
@@ -1895,9 +1954,9 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
     final locals = localOnDisk[cap] ?? const <String>[];
     if (ids.isEmpty && locals.isEmpty) continue;
     out[cap] = [
-      for (final id in ids) CapabilityCandidateOption(id: id, label: id),
+      for (final id in ids) optionOf(cap, id),
       for (final id in locals)
-        if (!ids.contains(id)) CapabilityCandidateOption(id: id, label: id),
+        if (!ids.contains(id)) optionOf(cap, id),
     ];
   }
   // ⚠️ **翻译那一档：候选＝对话模型那批**（显式映射，见上面的说明）。
@@ -1909,7 +1968,7 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
       catalog[chatCapability] ?? const <CapabilityModelCandidate>[];
   out[translationCapability] = [
     for (final c in chatCandidates)
-      CapabilityCandidateOption(id: c.id, label: c.label),
+      optionOf(translationCapability, c.id, label: c.label, cloud: c.cloud),
   ];
   return out;
 }
@@ -2307,6 +2366,29 @@ void applyTtsModelConfigured(AsyncValue<BrainModelDefaultsView> next) {
   TtsEngine.hasConfiguredTtsModel = id.isNotEmpty;
 }
 
+/// **内存账本判读，按裸名 id 索引**（2026-12-05「选得进 ≠ 跑得动」刀）
+/// —— 能力页各档下拉 / 对话下拉置灰「本机装不下」的依据。
+///
+/// ⚠️ **单一真源是目录面**（`/v1/models` 的 `memory` 列，neuron 算的）⇒ ⇒
+/// 客户端只**搬运**，不做第二把尺。读不到 ⇒ 空表（候选照常，只是不置灰
+/// —— 「判不了」不许被当成「装不下」）。
+final brainMemoryFitByIdProvider =
+    FutureProvider<Map<String, NeuronMemoryFit>>((ref) async {
+  final client = ref.watch(telencephalonClientProvider);
+  try {
+    final catalog = await client
+        .neuronCatalog()
+        .timeout(const Duration(seconds: 3));
+    return <String, NeuronMemoryFit>{
+      for (final e in catalog)
+        if (e.memory != null) e.modelId: e.memory!,
+    };
+  } catch (_) {
+    // 读不到 ⇒ 空表（不置灰），不许把整张下拉拖死。
+    return const <String, NeuronMemoryFit>{};
+  }
+});
+
 /// 候选模型（按能力分组）—— 直读大脑供应商目录。
 final capabilityCandidatesProvider =
     FutureProvider<Map<String, List<CapabilityModelCandidate>>>((ref) async {
@@ -2332,10 +2414,19 @@ final capabilityOptionsProvider =
   } catch (_) {
     localOnDisk = const <String, List<String>>{};
   }
+  // ⚠️⚠️ **内存账本判读也要**（2026-12-05）—— 读不到 ⇒ 空表（不置灰），
+  // 不许把整张下拉拖死。
+  Map<String, NeuronMemoryFit> fitById = const <String, NeuronMemoryFit>{};
+  try {
+    fitById = await ref.watch(brainMemoryFitByIdProvider.future);
+  } catch (_) {
+    fitById = const <String, NeuronMemoryFit>{};
+  }
   return capabilityOptionsByCapability(
     capabilityCandidatesByCapability(providers),
     view.engineResolved,
     view.registered,
     localOnDisk: localOnDisk,
+    fitById: fitById,
   );
 });

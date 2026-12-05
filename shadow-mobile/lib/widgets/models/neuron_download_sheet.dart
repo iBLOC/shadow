@@ -356,6 +356,7 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
                   cancelLabel: l10n.commonCancel,
                   downloadLabel: l10n.providersDownloadAction,
                   downloadingLabel: l10n.providersDownloading,
+                  blockedLabel: l10n.modelMemoryBlockedLabel,
                 ),
               ),
           ],
@@ -390,6 +391,12 @@ class _EntryTile extends StatelessWidget {
   final String downloadLabel;
   final String downloadingLabel;
 
+  /// ⚠️⚠️ **「本机内存装不下」标签**（2026-12-05「选得进 ≠ 跑得动」刀）——
+  /// 目录判读说这条模型这台机器装不下 ⇒ 下载钮**禁用** ＋ 副标题写明
+  /// 「需要 ~X GB，本机预算 Y GB」（不让用户白烧 9.2 GB 流量下一枚永远
+  /// 跑不动的模型）。
+  final String blockedLabel;
+
   const _EntryTile({
     required this.entry,
     required this.job,
@@ -410,6 +417,7 @@ class _EntryTile extends StatelessWidget {
     required this.cancelLabel,
     required this.downloadLabel,
     required this.downloadingLabel,
+    required this.blockedLabel,
   });
 
   @override
@@ -425,6 +433,10 @@ class _EntryTile extends StatelessWidget {
       // 画一个空徽章 ⇒ 那是在骗人）。
       if (entry.inputModalities.isNotEmpty)
         entry.inputModalities.join(' / '),
+      // ⚠️⚠️ **账本判「装不下」⇒ 写明那两个数**（2026-12-05）—— 下载钮
+      // 同时禁用（判读与运行时同源 ⇒ 下了也永远跑不动）。
+      if (entry.memory?.isBlocked == true)
+        '$blockedLabel：${entry.memory!.note}',
     ];
     return ListTile(
       dense: true,
@@ -611,6 +623,10 @@ class _EntryTile extends StatelessWidget {
       );
     }
     final canPull = entry.defaultRepo != null && entry.defaultRepo!.isNotEmpty;
+    // ⚠️⚠️ **账本判「装不下」⇒ 下载钮禁用**（2026-12-05）—— 判读与运行时
+    // 同源 ⇒ 下了也永远跑不动（voxcpm2 在 16 GB 机上要 ~10 GB、预算
+    // 9.7 GB）。判不了（null）照旧放行。
+    final blocked = entry.memory?.isBlocked ?? false;
     return starting
         ? const SizedBox(
             width: 18,
@@ -618,7 +634,7 @@ class _EntryTile extends StatelessWidget {
             child: CircularProgressIndicator(strokeWidth: 2),
           )
         : OutlinedButton(
-            onPressed: canPull ? onDownload : null,
+            onPressed: canPull && !blocked ? onDownload : null,
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               minimumSize: Size.zero,

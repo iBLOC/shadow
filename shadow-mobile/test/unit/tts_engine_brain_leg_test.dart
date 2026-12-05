@@ -72,6 +72,9 @@ void main() {
     AppConfigService.configFileOverride = null;
     TtsEngine.runtimeAgentPort = null;
     TtsEngine.runtimeAdminToken = null;
+    TtsEngine.clearFailure();
+    TtsEngine.clearSkip();
+    TtsEngine.clearDowngrade();
     if (await tempDir.exists()) {
       await tempDir.delete(recursive: true);
     }
@@ -265,5 +268,88 @@ void main() {
 
     await engine.setEngineType(TtsEngineType.external);
     expect(await engine.loadEngineSelection(), TtsEngineType.external);
+  });
+
+  // ── 诚实降级（2026-12-05「选了 A、跑了 B」那一刀）──────────────────
+
+  test('⓫ 脑腿 400（模型装不下）⇒ 回退系统语音出声 ⇒ **降级要有名字**', () async {
+    final seen = <http.Request>[];
+    final engine = TtsEngine(
+      httpClient: scripted(
+        seen,
+        status: 400,
+        body:
+            '{"error":{"code":4004,"message":"neuron TTS: InsufficientResources '
+            '—— 本机内存装不下这个模型：换个小的本地模型（如 voxcpm-0.5b）"}}',
+      ),
+    );
+
+    final result = await engine.speak('你好');
+
+    // 出声了（系统语音），**不是失败**（不弹红条）。
+    expect(result.spoke, isTrue);
+    expect(TtsEngine.lastFailure, isNull);
+    // ⚠️ **降级通知带的是「人话原话」**（端脑已把 InsufficientResources
+    // 人话化 ⇒ 横幅要的是那一句，不是整坨 JSON）。
+    expect(TtsEngine.lastDowngrade, isNotNull);
+    expect(TtsEngine.lastDowngrade, contains('本机内存装不下'));
+    expect(TtsEngine.lastDowngrade, isNot(contains('"error"')));
+    TtsEngine.clearDowngrade();
+  });
+
+  test('⓬ 脑腿失败 ＋ 系统语音也起不来 ⇒ 失败原话**两条都带**（真因在前）', () async {
+    // Android 内置这一格起不来（真机 MIX 4：status=-1 那一格）。
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      nativeCalls.add(call);
+      if (call.method == 'isInitialized') return false;
+      return null;
+    });
+    final seen = <http.Request>[];
+    final engine = TtsEngine(
+      httpClient: scripted(
+        seen,
+        status: 400,
+        body:
+            '{"error":{"code":4004,"message":"neuron TTS: InsufficientResources '
+            '—— 本机内存装不下这个模型"}}',
+      ),
+    );
+
+    final result = await engine.speak('你好');
+
+    expect(result.spoke, isFalse);
+    expect(TtsEngine.lastFailure, isNotNull);
+    // ⚠️ **真因在前**——只有「Android 内置没初始化」那条的横幅会把
+    // 「模型装不下」说成「内置起不来」（真因被回退吞了＝说谎的另一半）。
+    expect(
+      TtsEngine.lastFailure!.indexOf('本机内存装不下'),
+      lessThan(TtsEngine.lastFailure!.indexOf('Android 内置 TTS 没初始化')),
+    );
+    TtsEngine.clearFailure();
+  });
+
+  test('⓭ 负控：脑腿 200 真出声 ⇒ 不降级', () async {
+    final engine = TtsEngine(
+      httpClient: scripted([], bytes: List<int>.filled(8, 1)),
+    );
+
+    await engine.speak('你好');
+
+    expect(TtsEngine.lastDowngrade, isNull);
+  });
+
+  test('⓮ `_errorMessageOf` 解不开 ⇒ null（调用方回落原样摘录）', () async {
+    final seen = <http.Request>[];
+    final engine = TtsEngine(
+      httpClient: scripted(seen, status: 401, body: 'not-json-at-all'),
+    );
+
+    await engine.speak('你好', allowFallback: false);
+
+    expect(TtsEngine.lastFailure, isNotNull);
+    // 人话解析失败 ⇒ 原样摘录那一格还在（原话不丢）。
+    expect(TtsEngine.lastFailure, contains('not-json-at-all'));
+    TtsEngine.clearFailure();
   });
 }

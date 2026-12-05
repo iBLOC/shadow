@@ -10,13 +10,17 @@ import 'package:http/http.dart' as http;
 
 /// **出声引擎** —— 四条腿。
 ///
-/// ⚠️ **默认档是「大脑」**（2026-11-15）—— 理由是**能力页那张表才是
-/// 「用哪个模型」的真相源**：用户在能力页选了 `mimo-v2.5-tts`，那这条
-/// 腿就让**端脑**去合成（端脑自己按分档默认解析模型：显式 → 叶区覆盖 →
-/// 全局默认，见 `telencephalon/src/api/voice.rs` 的 `effective_voice_model`）。
-/// ⇒ ⇒ 之前默认是 `androidBuiltIn` ⇒ ⇒ **能力页设的默认模型对「Agent 回复
+/// ⚠️ **默认档不再是「写死大脑」**（2026-12-04 用户裁定：「如果不配置模型
+/// 默认渲初始化 Android 内置 tts」）⇒ ⇒ **没配语音合成模型 ⇒ ⇒ 默认走
+/// Android 内置那条腿并把它初始化起来**；**配了 ⇒ ⇒ 仍走端脑那条腿**
+/// （能力页那张表才是「用哪个模型」的真相源：用户在能力页选了
+/// mimo-v2.5-tts，那这条腿就让**端脑**去合成 —— 端脑自己按分档默认解析
+/// 模型：显式 → 叶区覆盖 → 全局默认，见 telencephalon/src/api/voice.rs 的
+/// effective_voice_model）。
+/// ⇒ ⇒ 之前默认是 androidBuiltIn ⇒ ⇒ **能力页设的默认模型对「Agent 回复
 /// 出声」完全无效**（界面显示得很像生效了，实际一点关系都没有 ⇒ ⇒
-/// 「失败长得像成功」）。
+/// 「失败长得像成功」）—— 那一条**仍然成立**，只是它现在由「有没有配
+/// 模型」决定，而不是由「默认档写死哪条腿」决定。
 enum TtsEngineType {
   /// **端脑 voice 面** —— 跟随能力页的「语音合成」默认模型。
   brain('brain'),
@@ -26,6 +30,23 @@ enum TtsEngineType {
 
   final String value;
   const TtsEngineType(this.value);
+}
+
+/// **出声失败属于哪一族** —— 归因**跟着失败一起到**（不许事后猜）。
+///
+/// ⚠️ **「设备上没有可用的内置引擎」是配置缺口**（真解＝配一个语音合成
+/// 模型）⇒ ⇒ 界面据此决定给不给「去选模型」那一枚出口；⇒ ⇒ 其余那些
+/// （HTTP 401/500、连不上）跳去「选模型」**帮不上忙** ⇒ ⇒ 给了就是
+/// **假出口**。
+enum TtsFailureKind {
+  /// **设备上没有可用的内置 TTS 引擎**（Android 内置没初始化）。
+  deviceEngineUnavailable,
+
+  /// **上游那条腿失败**（HTTP / 连不上 / 解不开 / 播不出来）。
+  engineFailed,
+
+  /// **说不清是哪一族** ⇒ ⇒ 判不了 ≠ 没有。
+  unknown,
 }
 
 /// **出声结果** —— **失败要带出去**（不许只留一行 debugPrint）。
@@ -257,12 +278,78 @@ class TtsEngine {
   static String? _lastFailure;
   static String? get lastFailure => _lastFailure;
 
-  /// 清掉**最近一次失败**（横幅被关掉后调用；也是单测的复位点）。
-  static void clearFailure() => _lastFailure = null;
+  /// **最近一次失败属于哪一族**（null ⇒ 这一条还没失败过）。
+  static TtsFailureKind? _lastFailureKind;
+  static TtsFailureKind? get lastFailureKind => _lastFailureKind;
 
-  static void _reportFailure(String reason) {
+  /// 清掉**最近一次失败**（告警被关掉后调用；也是单测的复位点）。
+  ///
+  /// ⚠️ **归因一起清掉** —— 归因不许留在上一条上 ⇒ ⇒ 否则下一次失败若
+  /// 没带归因，界面会拿上一条的归因当这一条的 ⇒ ⇒ 出口给错。
+  static void clearFailure() {
+    _lastFailure = null;
+    _lastFailureKind = null;
+  }
+
+  /// **报一次失败** —— 公开（与 [AsrEngine.reportFailure] 同形）⇒ ⇒ 判据
+  /// 能触发它 ⇒ ⇒ 那一格不许只对内可见。
+  static void reportFailure(
+    String reason, {
+    TtsFailureKind kind = TtsFailureKind.unknown,
+  }) {
     _lastFailure = reason;
+    _lastFailureKind = kind;
     if (!_failures.isClosed) _failures.add(reason);
+  }
+
+  // ── 「降级出声」单独一条流（**不是**失败流）──────────────────────
+  //
+  // ⚠️ **为什么单独一条**（2026-12-05 真机收口）：配置的语音合成模型本机
+  // 跑不动 ⇒ ⇒ 回退系统语音**出声了** —— 这是「**选了 A、跑了 B**」，
+  // 以前一声不吭 ⇒ ⇒ 用户把系统语音听成「配置生效了」（失败长得像成功
+  // 的另一副面孔：**成功长得像配置生效**）。⇒ ⇒ 降级要**有自己的名字**：
+  // 既不是失败（有声音，不弹红条），也不是静音跳过（声音真出来了）
+  // ⇒ ⇒ 第三种：**换了人说话，但要说清是谁、为什么**。
+  static final StreamController<String> _downgrades =
+      StreamController.broadcast();
+
+  /// 降级出声的**原因流**（横幅订阅它）。
+  static Stream<String> get downgrades => _downgrades.stream;
+
+  /// 最近一次降级的原因（横幅是后挂的 ⇒ 要能补上**已经发生**的那一次）。
+  static String? _lastDowngrade;
+  static String? get lastDowngrade => _lastDowngrade;
+
+  /// 清掉最近一次降级（横幅被关掉后调用；也是单测的复位点）。
+  static void clearDowngrade() => _lastDowngrade = null;
+
+  static void _reportDowngrade(String reason) {
+    _lastDowngrade = reason;
+    if (!_downgrades.isClosed) _downgrades.add(reason);
+  }
+
+  /// **端脑回包里的「人话」错误消息**（`{"error":{"message":…}}`）——
+  /// 解不开 ⇒ **null**（不是空串：null＝「没解析出来」⇒ 调用方回落原样
+  /// 摘录；空串会把原话顶没了）。端脑那一面把 neuron 的
+  /// `InsufficientResources` 已经人话化过（「本机内存装不下这个模型…」）
+  /// ⇒ ⇒ 横幅/降级通知要的是**这一句**，不是整坨 JSON。
+  static String? _errorMessageOf(String body) {
+    if (body.isEmpty) return null;
+    try {
+      final decoded = json.decode(body);
+      if (decoded is Map<String, dynamic>) {
+        final error = decoded['error'];
+        if (error is Map<String, dynamic>) {
+          final message = error['message'];
+          if (message is String && message.trim().isNotEmpty) {
+            return message.trim();
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('TtsEngine._errorMessageOf: 不是 JSON 形状 ($e)');
+    }
+    return null;
   }
 
   // ── 「因为静音而跳过」单独一条流（**不是**失败流）────────────────
@@ -365,6 +452,31 @@ class TtsEngine {
     await AppConfigService().setTtsExternalUrl(url);
   }
 
+  /// **这台大脑有没有配语音合成模型** —— **宿主维护的当前值**（同步读）。
+  ///
+  /// ⚠️ **不许在出声路径上等大脑** —— 那一格要读大脑（端脑的 client 自带
+  /// 就绪门 ⇒ ⇒ 大脑没起来时那次读会**等它起来**）⇒ ⇒ 若把它放进
+  /// [speak] 的路径 ⇒ ⇒ **每一声都要等大脑** ⇒ ⇒ 那就是「出声卡住」。
+  /// ⇒ ⇒ 值由**宿主**推过来（provider 监听器）⇒ ⇒ 引擎这一格是同步的。
+  /// ⚠️ **null ⇒ ⇒ 判不了**（不是「没配」）⇒ ⇒ 引擎按「不猜」处理。
+  static bool? hasConfiguredTtsModel;
+
+  /// **没配引擎时用哪条腿** —— 2026-12-04 用户裁定：
+  /// 「如果不配置模型默认渲初始化 Android 内置 tts」。
+  ///
+  /// ⚠️ **判据是「有没有配模型」，不是「默认档写死哪条」** ⇒ ⇒
+  /// ❶ **配了语音合成模型 ⇒ ⇒ 走端脑腿**（能力页那张表才是「用哪个模型」
+  ///    的真相源 ⇒ ⇒ 那一格不能被这次裁定吃掉）。
+  /// ❷ **没配 ⇒ ⇒ 走 Android 内置腿**（并把它初始化起来）。
+  /// ❸ **判不了（null）⇒ ⇒ 不猜** ⇒ ⇒ 保持端脑腿 ⇒ ⇒ 那条腿失败时
+  ///    **回退到内置腿**（既有机制）⇒ ⇒ 结局与 ❷ 一样，只是多走一次
+  ///    失败的往返。
+  TtsEngineType _resolveDefaultLeg() {
+    final configured = hasConfiguredTtsModel;
+    if (configured == null) return TtsEngineType.brain;
+    return configured ? TtsEngineType.brain : TtsEngineType.androidBuiltIn;
+  }
+
   /// 从配置里读回**持久化的**引擎选择与外部地址。
   ///
   /// ⚠️ 这一步是「配了等于没配」的反面：读回来的才是**用户真的选的那个**。
@@ -378,10 +490,27 @@ class TtsEngine {
         orElse: () => TtsEngineType.brain,
       );
     } else {
-      // ⚠️ **没配 ⇒ 默认「大脑」** —— 能力页的默认模型说了算。
-      _engineType = TtsEngineType.brain;
+      // ⚠️ **没配引擎 ⇒ ⇒ 按「有没有配模型」决定默认腿**（2026-12-04
+      // 裁定）⇒ ⇒ 配了 ⇒ 端脑腿；没配 ⇒ Android 内置腿。
+      _engineType = _resolveDefaultLeg();
     }
     _externalUrl = cfg.ttsExternalUrl ?? '';
+  }
+
+  /// **把「默认那条腿」准备好** —— 2026-12-04 裁定：「不配置模型 ⇒ ⇒
+  /// 默认**初始化** Android 内置 TTS」。
+  ///
+  /// ⚠️ **不许等第一次出声才初始化** ⇒ ⇒ 那一次会迟到（设备上没有内置
+  /// 引擎时探针要 2.5 秒）⇒ ⇒ 用户只看到「没出声」。
+  /// ⚠️ **读不到「配没配模型」时（大脑没起来）⇒ ⇒ 内置那条腿也先准备好**
+  /// —— 端脑腿失败时的回退路径**就是它** ⇒ ⇒ 提前初始化省掉那 2.5 秒。
+  Future<bool> warmUp() async {
+    await _loadPersistedConfig();
+    // ⚠️ **判不了 ⇒ ⇒ 内置那条腿也先准备好** —— 端脑腿失败时的回退路径
+    // **就是它** ⇒ ⇒ 提前初始化省掉那 2.5 秒。
+    if (_engineType == TtsEngineType.androidBuiltIn) return initialize();
+    if (hasConfiguredTtsModel == null) return initialize();
+    return false;
   }
 
   /// **只读回持久化的引擎选择**（快）—— 不带 Android TTS 探针。
@@ -537,7 +666,7 @@ class TtsEngine {
         if (allowFallback) {
           return _speakAndroid(text, lang, epoch: epoch);
         }
-        _reportFailure(reason);
+        reportFailure(reason, kind: TtsFailureKind.engineFailed);
         return TtsSpeakResult.failed(reason);
       case TtsEngineType.androidBuiltIn:
         return _speakAndroid(text, lang, epoch: epoch);
@@ -571,8 +700,10 @@ class TtsEngine {
     if (port <= 0) {
       final reason = '端脑没起来（端口未知）';
       debugPrint('TtsEngine._speakBrain: $reason');
-      if (allowFallback) return _speakAndroid(text, lang, epoch: epoch);
-      _reportFailure(reason);
+      if (allowFallback) {
+        return _speakAndroid(text, lang, epoch: epoch, upstreamFailure: reason);
+      }
+      reportFailure(reason, kind: TtsFailureKind.engineFailed);
       return TtsSpeakResult.failed(reason);
     }
 
@@ -594,18 +725,32 @@ class TtsEngine {
       );
     } catch (e) {
       debugPrint('TtsEngine._speakBrain: 端脑不可达 ($e)');
-      if (allowFallback) return _speakAndroid(text, lang, epoch: epoch);
+      if (allowFallback) {
+        return _speakAndroid(
+          text,
+          lang,
+          epoch: epoch,
+          upstreamFailure: '端脑不可达：$e',
+        );
+      }
       final reason = '端脑不可达：$e';
-      _reportFailure(reason);
+      reportFailure(reason, kind: TtsFailureKind.engineFailed);
       return TtsSpeakResult.failed(reason);
     }
 
     if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
+      // ⚠️ **人话优先**（2026-12-05）—— 端脑把 neuron 的
+      // `InsufficientResources` 已经人话化过（「本机内存装不下这个模型…」）
+      // ⇒ ⇒ 横幅/降级通知带**这一句**；解不开才回落原样摘录。
+      final detail =
+          _errorMessageOf(response.body) ?? _excerpt(response.body);
       final reason =
-          '端脑合成失败（HTTP ${response.statusCode}）：${_excerpt(response.body)}';
+          '端脑合成失败（HTTP ${response.statusCode}）：$detail';
       debugPrint('TtsEngine._speakBrain: $reason');
-      if (allowFallback) return _speakAndroid(text, lang, epoch: epoch);
-      _reportFailure(reason);
+      if (allowFallback) {
+        return _speakAndroid(text, lang, epoch: epoch, upstreamFailure: reason);
+      }
+      reportFailure(reason, kind: TtsFailureKind.engineFailed);
       return TtsSpeakResult.failed(reason);
     }
 
@@ -617,7 +762,7 @@ class TtsEngine {
     final played = await _playAudioBytes(response.bodyBytes);
     if (!played) {
       final reason = '端脑合成成功，但音频没播出来';
-      _reportFailure(reason);
+      reportFailure(reason, kind: TtsFailureKind.engineFailed);
       return TtsSpeakResult.failed(reason);
     }
     return const TtsSpeakResult.spoke();
@@ -626,23 +771,41 @@ class TtsEngine {
   /// Android 内置 TTS（原生通道）—— **唯一实现**：正常腿与其它腿的
   /// 回退都走这一条。同一条规则写两份 ⇒ 变异只打掉一份时另一份会把
   /// 断言喂饱（假绿教训，别再犯）。
+  ///
+  /// ⚠️ **[upstreamFailure] ＝ 把这一发送进回退的那次上游失败**（原话）——
+  /// · 回退**出了声** ⇒ 降级通知带上它（「选了 A、跑了 B」要说清，不许
+  ///   静默冒充配置生效）；
+  /// · 回退**也失败** ⇒ 失败原话**两条都带**（真因在前——只有「Android
+  ///   内置没起来」那条的横幅是在说谎的另一半）。
   Future<TtsSpeakResult> _speakAndroid(
     String text,
     String lang, {
     required int epoch,
+    String? upstreamFailure,
   }) async {
     if (_interrupted(epoch)) {
       return const TtsSpeakResult.interruptedByUser(_bargeInReason);
     }
+    const androidInitFailure =
+        'Android 内置 TTS 没初始化（这台设备上它不可用）';
     final initialized = await initialize();
     if (!initialized) {
       // ⚠️ **这台设备上 Android 内置 TTS 可能压根起不来**（真机实测
       // MIX 4：`TtsManager: onInit: isInitialized=false, status=-1`
       // ⇒ 设备上只有 `com.xiaomi.mibrain.speech`）⇒ ⇒ 这一格「说不出来」
       // ⇒ ⇒ **必须留痕**（以前只 debugPrint ⇒ 用户只看到「没声音」）。
-      final reason = 'Android 内置 TTS 没初始化（这台设备上它不可用）';
+      // ⚠️ **上游真因在前**（2026-12-05）：只有 Android 那条的横幅会把
+      // 「voxcpm2 装不下」说成「内置 TTS 起不来」——真因被回退吞了。
+      final reason = upstreamFailure == null
+          ? androidInitFailure
+          : '$upstreamFailure；回退系统语音也失败：$androidInitFailure';
       debugPrint('TtsEngine._speakAndroid: TTS not initialized');
-      _reportFailure(reason);
+      // ⚠️ **这一族是「配置缺口」** ⇒ ⇒ 界面据此给一枚「去选语音合成模型」
+      // 的出口（真解就在那儿）⇒ ⇒ 其余那些失败族**不给**那一枚。
+      reportFailure(
+        reason,
+        kind: TtsFailureKind.deviceEngineUnavailable,
+      );
       return TtsSpeakResult.failed(reason);
     }
     try {
@@ -650,11 +813,17 @@ class TtsEngine {
         'text': text,
         'lang': lang,
       });
+      // ⚠️ **出声了，但不是配置的那个引擎说的** ⇒ ⇒ 降级要有名字
+      // （2026-12-05）—— 不进失败流（有声音，不是故障），进降级流。
+      if (upstreamFailure != null) _reportDowngrade(upstreamFailure);
       return const TtsSpeakResult.spoke();
     } catch (e) {
       debugPrint('TtsEngine._speakAndroid error: $e');
-      final reason = 'Android 内置 TTS 出声失败：$e';
-      _reportFailure(reason);
+      final androidReason = 'Android 内置 TTS 出声失败：$e';
+      final reason = upstreamFailure == null
+          ? androidReason
+          : '$upstreamFailure；回退系统语音也失败：$androidReason';
+      reportFailure(reason, kind: TtsFailureKind.engineFailed);
       return TtsSpeakResult.failed(reason);
     }
   }
@@ -684,9 +853,16 @@ class TtsEngine {
     } catch (e) {
       // 大脑没起来（端口 0 / 连接拒绝）：对「模型没设置」来说是同一个事实。
       debugPrint('TtsEngine._speakRust: brain unreachable ($e)');
-      if (allowFallback) return _speakAndroid(text, lang, epoch: epoch);
+      if (allowFallback) {
+        return _speakAndroid(
+          text,
+          lang,
+          epoch: epoch,
+          upstreamFailure: '本地大脑不可达：$e',
+        );
+      }
       final reason = '本地大脑不可达：$e';
-      _reportFailure(reason);
+      reportFailure(reason, kind: TtsFailureKind.engineFailed);
       return TtsSpeakResult.failed(reason);
     }
 
@@ -697,9 +873,12 @@ class TtsEngine {
         'TtsEngine._speakRust: HTTP ${response.statusCode} '
         '${_excerpt(response.body)}',
       );
-      if (allowFallback) return _speakAndroid(text, lang, epoch: epoch);
-      final reason = '本地大脑回 ${response.statusCode}：${_excerpt(response.body)}';
-      _reportFailure(reason);
+      final reason =
+          '本地大脑回 ${response.statusCode}：${_excerpt(response.body)}';
+      if (allowFallback) {
+        return _speakAndroid(text, lang, epoch: epoch, upstreamFailure: reason);
+      }
+      reportFailure(reason, kind: TtsFailureKind.engineFailed);
       return TtsSpeakResult.failed(reason);
     }
 
@@ -710,9 +889,16 @@ class TtsEngine {
         debugPrint('TtsEngine._speakRust: No audio in response');
         // ⚠️ `await` —— 不加的话这条 `return` 把一个 Future 从 try 里抛出去
         // ⇒ ⇒ 异常会**绕过**这个 try 的 catch ⇒ ⇒ 错误没人接。
-        if (allowFallback) return await _speakAndroid(text, lang, epoch: epoch);
+        if (allowFallback) {
+          return await _speakAndroid(
+            text,
+            lang,
+            epoch: epoch,
+            upstreamFailure: '本地大脑回 200 但没有音频',
+          );
+        }
         final reason = '本地大脑回 200 但没有音频';
-        _reportFailure(reason);
+        reportFailure(reason, kind: TtsFailureKind.engineFailed);
         return TtsSpeakResult.failed(reason);
       }
 
@@ -724,15 +910,22 @@ class TtsEngine {
       final played = await _playAudioBytes(audioBytes);
       if (!played) {
         final reason = '本地大脑合成成功，但音频没播出来';
-        _reportFailure(reason);
+        reportFailure(reason, kind: TtsFailureKind.engineFailed);
         return TtsSpeakResult.failed(reason);
       }
       return const TtsSpeakResult.spoke();
     } catch (e) {
       debugPrint('TtsEngine._speakRust error: $e');
-      if (allowFallback) return _speakAndroid(text, lang, epoch: epoch);
+      if (allowFallback) {
+        return _speakAndroid(
+          text,
+          lang,
+          epoch: epoch,
+          upstreamFailure: '本地大脑的音频解不开：$e',
+        );
+      }
       final reason = '本地大脑的音频解不开：$e';
-      _reportFailure(reason);
+      reportFailure(reason, kind: TtsFailureKind.engineFailed);
       return TtsSpeakResult.failed(reason);
     }
   }
@@ -804,7 +997,7 @@ class TtsEngine {
       if (response.statusCode != 200) {
         final reason = '外部 TTS 回 ${response.statusCode}';
         debugPrint('TtsEngine._speakExternal: $reason');
-        _reportFailure(reason);
+        reportFailure(reason, kind: TtsFailureKind.engineFailed);
         return TtsSpeakResult.failed(reason);
       }
 
@@ -818,7 +1011,7 @@ class TtsEngine {
         final played = await _playAudioBytes(bytes);
         if (!played) {
           const reason = '外部 TTS 回了音频，但没播出来';
-          _reportFailure(reason);
+          reportFailure(reason, kind: TtsFailureKind.engineFailed);
           return TtsSpeakResult.failed(reason);
         }
         return const TtsSpeakResult.spoke();
@@ -832,19 +1025,19 @@ class TtsEngine {
         final played = await _playAudioBytes(base64Decode(audioBase64));
         if (!played) {
           const reason = '外部 TTS 回了音频，但没播出来';
-          _reportFailure(reason);
+          reportFailure(reason, kind: TtsFailureKind.engineFailed);
           return TtsSpeakResult.failed(reason);
         }
         return const TtsSpeakResult.spoke();
       }
       const reason = '外部 TTS 回的不是音频（content-type 不是 audio/*，也没有 audio 字段）';
       debugPrint('TtsEngine._speakExternal: $reason');
-      _reportFailure(reason);
+      reportFailure(reason, kind: TtsFailureKind.engineFailed);
       return TtsSpeakResult.failed(reason);
     } catch (e) {
       debugPrint('TtsEngine._speakExternal error: $e');
       final reason = '外部 TTS 服务不可达：$e';
-      _reportFailure(reason);
+      reportFailure(reason, kind: TtsFailureKind.engineFailed);
       return TtsSpeakResult.failed(reason);
     }
   }
