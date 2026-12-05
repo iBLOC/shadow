@@ -389,4 +389,77 @@ describe('ttsService — playback control', () => {
     mockSpeechSynthesis.speaking = false;
     expect(ttsService.isPlaying()).toBe(false);
   });
+
+  // ── 诚实降级（2026-12-05「选了 A、跑了 B」那一刀）──────────────────
+
+  it('⚠️ 配了但本机装不下（InsufficientResources）⇒ 照样兜底 ＋ downgradedReason 带人话', async () => {
+    mockSpeech.mockRejectedValue(
+      new Error(
+        'HTTP 400: {"error":{"code":4004,"message":"neuron TTS: InsufficientResources —— 本机内存装不下这个模型：换个小的本地模型（如 voxcpm-0.5b）"}}',
+      ),
+    );
+
+    vi.resetModules();
+    const { ttsService } = await import('../tts');
+    const result = await ttsService.speak('你好');
+
+    // 兜底照走（Web Speech 出声）。
+    await new Promise((r) => setTimeout(r, 20));
+    expect(mockSpeechSynthesis.speak).toHaveBeenCalledOnce();
+    // ⚠️ **降级要有名字**——带的是端脑人话原话（不是整坨 JSON）。
+    expect(result.downgradedReason).toBeDefined();
+    expect(result.downgradedReason).toContain('本机内存装不下');
+    expect(result.downgradedReason).not.toContain('"error"');
+  });
+
+  it('⚠️ model_too_large（llm 调度器那族）⇒ 同样降级 ＋ 带原话', async () => {
+    mockSpeech.mockRejectedValue(
+      new Error(
+        "HTTP 400: {\"error\":{\"type\":\"model_too_large\",\"message\":\"model 'minicpm5-2b' needs ~13100000000 bytes which exceeds the scheduler memory budget of 12885573600 bytes\"}}",
+      ),
+    );
+
+    vi.resetModules();
+    const { ttsService } = await import('../tts');
+    const result = await ttsService.speak('你好');
+
+    await new Promise((r) => setTimeout(r, 20));
+    expect(mockSpeechSynthesis.speak).toHaveBeenCalledOnce();
+    expect(result.downgradedReason).toContain('exceeds the scheduler memory budget');
+  });
+
+  it('⚠️ 负控：没配模型（5030）⇒ 兜底但**不带** downgradedReason（系统语音是合法默认）', async () => {
+    mockSpeech.mockRejectedValue(new Error('HTTP 400: STRUCT_ERROR|5030|LLM_NOT_REGISTERED|'));
+
+    vi.resetModules();
+    const { ttsService } = await import('../tts');
+    const result = await ttsService.speak('你好');
+
+    await new Promise((r) => setTimeout(r, 20));
+    expect(mockSpeechSynthesis.speak).toHaveBeenCalledOnce();
+    expect(result.downgradedReason).toBeUndefined();
+  });
+
+  it('⚠️ 负控：401 门禁 ⇒ 不兜底（原样上抛）', async () => {
+    mockSpeech.mockRejectedValue(new Error('HTTP 401: door_closed'));
+
+    vi.resetModules();
+    const { ttsService } = await import('../tts');
+    await expect(ttsService.speak('你好')).rejects.toThrow('HTTP 401');
+    expect(mockSpeechSynthesis.speak).not.toHaveBeenCalled();
+  });
+
+  it('⚠️ humanizedErrorMessage：解不开的 JSON ⇒ 原话摘录（160 截断）', async () => {
+    vi.resetModules();
+    const { __test_internals } = await import('../tts');
+    expect(__test_internals.humanizedErrorMessage(new Error('not-json-at-all'))).toBe(
+      'not-json-at-all',
+    );
+    const long = 'x'.repeat(200);
+    expect(
+      (__test_internals.humanizedErrorMessage(new Error(long)) as string).length,
+    ).toBeLessThanOrEqual(161);
+    expect(__test_internals.isModelTooLargeError(new Error('model_too_large: x'))).toBe(true);
+    expect(__test_internals.isModelTooLargeError(new Error('HTTP 401: door'))).toBe(false);
+  });
 });

@@ -351,7 +351,8 @@
     "speak": "Read aloud",
     "stopSpeaking": "Stop speaking",
     "speakSkippedMuted": "Device is muted — read-aloud skipped",
-    "speakAnyway": "Read aloud anyway"
+    "speakAnyway": "Read aloud anyway",
+    "speakDowngraded": "The configured speech model cannot run on this device; using the system voice: {{reason}}"
   },
   "lobes": {
     "prefrontal": "Prefrontal Lobe",
@@ -1755,7 +1756,7 @@
   },
   "bookkeeping": {
     "reverses": "Reversal",
-        "direction": {
+    "direction": {
       "expense": "Expense",
       "income": "Income"
     },

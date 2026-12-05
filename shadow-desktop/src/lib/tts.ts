@@ -72,6 +72,14 @@ export interface TtsSpeakResult {
   spoke: boolean;
   /** 因为**设备静音**而跳过 —— **一次合成请求都没发**（省 TTS 算力）。 */
   skippedMuted: boolean;
+  /**
+   * ⚠️⚠️ **降级出声的原话**（2026-12-05「选了 A、跑了 B」那一刀）——
+   * 配置的语音模型本机跑不动（`model_too_large`／`InsufficientResources`
+   * 两族）⇒ 回退 Web Speech **出声了** ⇒ 必须把真因带出去（界面据此
+   * 挂「已改用系统语音」那一行）。**没配模型**那一族的降级**不带**这一格
+   * （系统语音本来就是合法默认，不算「跑了别的」）。
+   */
+  downgradedReason?: string;
 }
 
 const DEFAULT_OPTIONS: Required<TtsOptions> = {
@@ -159,6 +167,52 @@ function isModelNotRegisteredError(err: unknown): boolean {
   return false;
 }
 
+/**
+ * ⚠️⚠️ **配置了模型、但这条模型本机跑不动**（2026-12-05「选得进 ≠ 跑得
+ * 动」刀）—— neuron 的内存账本真拒的两族：
+ * - llm 调度器排队拒：`model_too_large`（`needs ~13.1 GB … exceeds the
+ *   scheduler memory budget …`）；
+ * - TTS/ASR 注册/加载拒：`InsufficientResources`（端脑已人话化成
+ *   「本机内存装不下这个模型…」）。
+ *
+ * ⚠️ **这一族与「没配模型」不同**（降级的**名字**也不同）：没配 ⇒ 系统
+ * 语音就是合法的默认（老裁定）；配了但装不下 ⇒ **选了 A 跑了 B**，
+ * 必须说清（`downgradedReason`）—— 不许静默冒充配置生效。
+ */
+function isModelTooLargeError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const msg = err.message;
+  if (msg.includes('model_too_large')) return true;
+  if (msg.includes('InsufficientResources')) return true;
+  if (msg.includes('本机内存装不下')) return true;
+  if (msg.includes('exceeds the device memory budget')) return true;
+  return false;
+}
+
+/**
+ * **端脑回包里的「人话」错误消息**（`{"error":{"message":…}}`）—— 解不开
+ * ⇒ null（调用方回落原样摘录）。端脑那一面把 neuron 的
+ * `InsufficientResources` 已人话化 ⇒ 通知要的是那一句，不是整坨 JSON。
+ */
+function humanizedErrorMessage(err: unknown): string | null {
+  if (!(err instanceof Error)) return null;
+  const raw = err.message;
+  const jsonStart = raw.indexOf('{');
+  if (jsonStart >= 0) {
+    try {
+      const parsed = JSON.parse(raw.slice(jsonStart)) as {
+        error?: { message?: unknown };
+      };
+      const message = parsed?.error?.message;
+      if (typeof message === 'string' && message.trim()) return message.trim();
+    } catch {
+      // 不是 JSON 形状 ⇒ 落到原话摘录。
+    }
+  }
+  const trimmed = raw.trim();
+  return trimmed.length > 160 ? `${trimmed.slice(0, 160)}…` : trimmed || null;
+}
+
 export const ttsService = {
   isEnabled(): boolean {
     try {
@@ -224,6 +278,10 @@ export const ttsService = {
     // 计数**对账 ⇒ ⇒ 用户在合成途中开口 ⇒ ⇒ 这一轮**不许再出声**。
     const epoch = playbackEpoch;
 
+    // ⚠️ **降级原话**（2026-12-05）—— 配了但装不下那一族才带（见
+    // `TtsSpeakResult.downgradedReason`）；没配模型那一族不带。
+    let downgradedReason: string | undefined;
+
     const opts: Required<TtsOptions> = { ...DEFAULT_OPTIONS, ...options };
 
     // ⚠️ **设备静音 ⇒ 一次合成都不发**（省 TTS 算力）——
@@ -273,19 +331,35 @@ export const ttsService = {
       const played = await this.playOpenAiAudio(url);
       return { spoke: played, skippedMuted: false };
     } catch (openaiErr) {
-      // 仅当 temporal lobe 未配置 TTS 模型时降级；其他错误 (网络、401/500)
-      // 不应静默吞掉，让上层错误对话框处理
+      // 降级两族（2026-12-05 收口）：❶ 没配模型（老族——系统语音本来就是
+      // 合法默认）；❷ **配了但本机跑不动**（`model_too_large`／
+      // `InsufficientResources`——账本真拒；这一族降级必须**带名字**，
+      // 不许静默冒充配置生效）。其他错误 (网络、401/500) 不应静默吞掉，
+      // 让上层错误对话框处理。
       const isModelMissing = isModelNotRegisteredError(openaiErr);
-      if (!opts.allowFallback || !isModelMissing) {
+      const isTooLarge = isModelTooLargeError(openaiErr);
+      if (!opts.allowFallback || (!isModelMissing && !isTooLarge)) {
         console.warn(
           '[tts] OpenAI-compatible TTS failed (no fallback):',
           openaiErr instanceof Error ? openaiErr.message : openaiErr,
         );
         throw openaiErr;
       }
-      console.warn(
-        '[tts] TTS model not registered on telencephalon; falling back to Web Speech API.',
-      );
+      if (isTooLarge) {
+        // ⚠️ **降级要有名字** —— 原话（端脑已人话化）带出去，界面挂
+        // 「已改用系统语音」那一行；console 留真因（取证）。
+        downgradedReason =
+          humanizedErrorMessage(openaiErr) ??
+          (openaiErr instanceof Error ? openaiErr.message : String(openaiErr));
+        console.warn(
+          '[tts] configured TTS model cannot run on this device; falling back to Web Speech API:',
+          downgradedReason,
+        );
+      } else {
+        console.warn(
+          '[tts] TTS model not registered on telencephalon; falling back to Web Speech API.',
+        );
+      }
     }
 
     // ⚠️ **已经被打断的那一轮 ⇒ 连兜底腿都不许出声**（用户正在说话 ⇒ ⇒
@@ -306,7 +380,9 @@ export const ttsService = {
     // ⚠️ **说真话**：兜底腿**没播完**（被掐掉／出错了）⇒ ⇒ 不许回
     // 「spoke: true」—— 那一说会让界面以为声音已经放完了。
     const spoke = await this.playWebSpeech(text, opts.lang);
-    return { spoke, skippedMuted: false };
+    return downgradedReason
+      ? { spoke, skippedMuted: false, downgradedReason }
+      : { spoke, skippedMuted: false };
   },
 
   playOpenAiAudio(url: string): Promise<boolean> {
@@ -392,4 +468,6 @@ export const __test_internals = {
   pickWebSpeechVoice,
   cacheKey,
   isModelNotRegisteredError,
+  isModelTooLargeError,
+  humanizedErrorMessage,
 };

@@ -25,6 +25,13 @@ export function MessageSpeakButton({ text }: { text: string }) {
   const { t, i18n } = useTranslation();
   const [speaking, setSpeaking] = useState(false);
   const [skippedMuted, setSkippedMuted] = useState(false);
+  /**
+   * ⚠️⚠️ **降级出声的原话**（2026-12-05「选了 A、跑了 B」那一刀）——
+   * 配置的语音模型本机跑不动（`model_too_large`／`InsufficientResources`）
+   * ⇒ Web Speech 兜底**出声了** ⇒ 必须说清是谁在说、为什么（不许静默
+   * 冒充配置生效）。null ＝ 没有降级。
+   */
+  const [downgradedReason, setDowngradedReason] = useState<string | null>(null);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -41,6 +48,7 @@ export function MessageSpeakButton({ text }: { text: string }) {
     }
     setSpeaking(true);
     setSkippedMuted(false);
+    setDowngradedReason(null);
     try {
       // lang 只影响 Web Speech 兜底腿的音色选择：zh* → zh-CN，其余 en-US。
       const lang = (i18n.language ?? 'zh-CN').toLowerCase().startsWith('zh')
@@ -51,6 +59,11 @@ export function MessageSpeakButton({ text }: { text: string }) {
       // 不许静默。
       if (result?.skippedMuted && mounted.current) {
         setSkippedMuted(true);
+      }
+      // ⚠️⚠️ **降级要有名字**（与移动端同一教义）—— 出声了但不是配置的
+      // 那个引擎说的 ⇒ 挂那一行小字（不打断阅读，跟静音提示同一形状）。
+      if (result?.downgradedReason && mounted.current) {
+        setDowngradedReason(result.downgradedReason);
       }
     } catch (e) {
       console.warn('[tts] read aloud failed:', e);
@@ -68,6 +81,7 @@ export function MessageSpeakButton({ text }: { text: string }) {
    */
   const speakAnyway = async () => {
     setSpeaking(true);
+    setDowngradedReason(null);
     try {
       const lang = (i18n.language ?? 'zh-CN').toLowerCase().startsWith('zh')
         ? 'zh-CN'
@@ -119,6 +133,16 @@ export function MessageSpeakButton({ text }: { text: string }) {
           >
             {t('conversation.speakAnyway')}
           </button>
+        </span>
+      )}
+      {downgradedReason && (
+        <span
+          role="status"
+          data-testid="message-speak-downgraded"
+          title={downgradedReason}
+          className="max-w-[280px] truncate text-[10px] text-muted-foreground"
+        >
+          {t('conversation.speakDowngraded', { reason: downgradedReason })}
         </span>
       )}
     </span>

@@ -351,7 +351,8 @@
     "speak": "朗读",
     "stopSpeaking": "停止朗读",
     "speakSkippedMuted": "设备已静音，已跳过朗读",
-    "speakAnyway": "仍要朗读"
+    "speakAnyway": "仍要朗读",
+    "speakDowngraded": "配置的语音模型本机跑不动，已改用系统语音：{{reason}}"
   },
   "lobes": {
     "prefrontal": "前额叶",
@@ -1755,7 +1756,7 @@
   },
   "bookkeeping": {
     "reverses": "冲正",
-        "direction": {
+    "direction": {
       "expense": "支出",
       "income": "收入"
     },

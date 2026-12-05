@@ -173,4 +173,62 @@ describe('MessageSpeakButton — 朗读按钮与服务接缝', () => {
     expect(String(warn.mock.calls[0][1])).toContain('HTTP 500');
     warn.mockRestore();
   });
+
+  // ── 诚实降级（2026-12-05「选了 A、跑了 B」那一刀）──────────────────
+
+  it('⚠️ 降级出声 ⇒ 界面**看得见**「已改用系统语音」＋ 真因（不许静默冒充配置生效）', async () => {
+    (ttsService.speak as ReturnType<typeof vi.fn>).mockResolvedValue({
+      spoke: true,
+      skippedMuted: false,
+      downgradedReason: '本机内存装不下这个模型：换个小的本地模型',
+    });
+
+    render(<MessageSpeakButton text="任何文本" />);
+    fireEvent.click(screen.getByTestId('message-speak'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('message-speak-downgraded')).toBeInTheDocument();
+    });
+    // ⚠️ **真因上屏**（i18n 键拼 reason——测试里 `t` 直接回键名＋参数）。
+    expect(screen.getByTestId('message-speak-downgraded').textContent).toContain(
+      'conversation.speakDowngraded',
+    );
+  });
+
+  it('⚠️ 负控：没降级 ⇒ 那一行不许出现', async () => {
+    (ttsService.speak as ReturnType<typeof vi.fn>).mockResolvedValue({
+      spoke: true,
+      skippedMuted: false,
+    });
+
+    render(<MessageSpeakButton text="任何文本" />);
+    fireEvent.click(screen.getByTestId('message-speak'));
+
+    await waitFor(() => {
+      expect(ttsService.speak).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.queryByTestId('message-speak-downgraded')).toBeNull();
+  });
+
+  it('⚠️ 再按一次（下一轮朗读）⇒ 上一轮的降级提示**清掉**（不许一直挂着）', async () => {
+    const impl = (ttsService.speak as ReturnType<typeof vi.fn>);
+    impl.mockResolvedValueOnce({
+      spoke: true,
+      skippedMuted: false,
+      downgradedReason: '装不下',
+    });
+
+    render(<MessageSpeakButton text="任何文本" />);
+    fireEvent.click(screen.getByTestId('message-speak'));
+    await waitFor(() => {
+      expect(screen.getByTestId('message-speak-downgraded')).toBeInTheDocument();
+    });
+
+    // 第二轮：正常出声（没有降级）⇒ 提示要消失。
+    impl.mockResolvedValueOnce({ spoke: true, skippedMuted: false });
+    fireEvent.click(screen.getByTestId('message-speak'));
+    await waitFor(() => {
+      expect(screen.queryByTestId('message-speak-downgraded')).toBeNull();
+    });
+  });
 });
