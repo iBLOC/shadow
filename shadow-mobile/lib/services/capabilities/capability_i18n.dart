@@ -30,6 +30,8 @@ String capabilityLabel(AppLocalizations l10n, Capability capability) {
       return l10n.capabilityMobileUse;
     case Capability.mediaGenerate:
       return l10n.capabilityMediaGenerate;
+    case Capability.intentAction:
+      return l10n.capabilityIntentAction;
   }
 }
 
@@ -63,6 +65,23 @@ String capabilityRequestText(
       return l10n.capabilityRequestNotificationsRead;
     case Capability.mediaGenerate:
       return l10n.capabilityRequestMediaGenerate;
+    case Capability.intentAction:
+      // ⚠️ **逐个工具各说各的话** ⇒ ⇒ 用户点头前要看得见「到底要干嘛」
+      // ⇒ ⇒ 五个动作的落点完全不同（邮件 / 通讯录 / 日历 / 地图 / 设置）。
+      switch (toolName) {
+        case 'intent_send_email':
+          return l10n.capabilityRequestIntentSendEmail;
+        case 'intent_create_contact':
+          return l10n.capabilityRequestIntentCreateContact;
+        case 'intent_create_calendar_event':
+          return l10n.capabilityRequestIntentCreateCalendarEvent;
+        case 'intent_show_on_map':
+          return l10n.capabilityRequestIntentShowOnMap;
+        case 'intent_open_wifi_settings':
+          return l10n.capabilityRequestIntentOpenWifiSettings;
+        default:
+          return l10n.capabilityRequestIntentAction;
+      }
     case Capability.mobileUse:
       switch (toolName) {
         case 'mobile_read_screen':
@@ -93,6 +112,20 @@ String capabilityToolShortLabel(
   Capability capability, {
   String? toolName,
 }) {
+  if (capability == Capability.intentAction) {
+    switch (toolName) {
+      case 'intent_send_email':
+        return l10n.conversationToolIntentEmail;
+      case 'intent_create_contact':
+        return l10n.conversationToolIntentContact;
+      case 'intent_create_calendar_event':
+        return l10n.conversationToolIntentCalendar;
+      case 'intent_show_on_map':
+        return l10n.conversationToolIntentMap;
+      case 'intent_open_wifi_settings':
+        return l10n.conversationToolIntentWifi;
+    }
+  }
   if (capability == Capability.mobileUse) {
     switch (toolName) {
       case 'mobile_read_screen':
@@ -158,6 +191,22 @@ String capabilityArgsSummary(
       final prompt = _argOf(args, 'prompt');
       if (prompt.isEmpty) return l10n.capabilityArgMediaGenerateEmpty;
       return l10n.capabilityArgMediaGenerate(prompt);
+    case Capability.intentAction:
+      // ⚠️ **逐个工具说清「是哪一件」** ⇒ ⇒ 「发给谁 / 建谁 / 建什么 / 找哪 / 干什么」。
+      switch (toolName) {
+        case 'intent_send_email':
+          return l10n.capabilityArgIntentEmail(_argOf(args, 'to'));
+        case 'intent_create_contact':
+          return l10n.capabilityArgIntentContact(_argOf(args, 'name'));
+        case 'intent_create_calendar_event':
+          return l10n.capabilityArgIntentCalendar(_argOf(args, 'title'));
+        case 'intent_show_on_map':
+          return l10n.capabilityArgIntentMap(_argOf(args, 'query'));
+        case 'intent_open_wifi_settings':
+          return l10n.capabilityArgIntentWifi;
+        default:
+          return '';
+      }
     case Capability.mobileUse:
       switch (toolName) {
         case 'mobile_tap':

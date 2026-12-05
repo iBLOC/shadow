@@ -353,6 +353,8 @@ IconData _capabilityIcon(Capability capability) {
       return Icons.touch_app_outlined;
     case Capability.mediaGenerate:
       return Icons.palette_outlined;
+    case Capability.intentAction:
+      return Icons.bolt_outlined;
   }
 }
 

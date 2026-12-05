@@ -25,6 +25,7 @@ import com.ibloc.shadow.provision.BleProvisioningService
 import com.ibloc.shadow.audio.UsbAudioRouter
 import com.ibloc.shadow.device.DeviceDataBridge
 import com.ibloc.shadow.media.MediaActionsBridge
+import com.ibloc.shadow.intent.IntentActionBridge
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +61,13 @@ class MainActivity : FlutterActivity() {
     /// 碰不到 ⇒ ⇒ 只能落在宿主这一侧（**不是**「两端各写一份」—— 只有
     /// Android 有「系统相册」与「微信 Intent」这两样东西）。
     private val MEDIA_ACTIONS_CHANNEL = "com.ibloc.shadow/media_actions"
+
+    /// **Intent 快捷路径**通道（2026-12-05）—— 发邮件 / 建联系人 / 建日程 /
+    /// 地图找地方 / 开 Wi-Fi 设置。
+    ///
+    /// ⚠️ **它与无障碍那条腿是「两件事」**：这一族走的是 **Android 公开
+    /// Intent** ⇒ ⇒ **不需要无障碍服务** ⇒ ⇒ 落点有限，但开箱即用。
+    private val INTENT_ACTIONS_CHANNEL = "com.ibloc.shadow/intent_actions"
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     
     private var nsdManager: NsdManager? = null
@@ -98,6 +106,7 @@ class MainActivity : FlutterActivity() {
         setupEncephalonRuntimeChannel(flutterEngine)
         setupDeviceDataChannel(flutterEngine)
         setupMediaActionsChannel(flutterEngine)
+        setupIntentActionChannel(flutterEngine)
         setupBleProvisionChannel(flutterEngine)
         setupUsbAudioChannel(flutterEngine)
         setupMnnChannel(flutterEngine)
@@ -135,6 +144,18 @@ class MainActivity : FlutterActivity() {
             }
     }
     
+    /// **Intent 快捷路径**通道（2026-12-05）。
+    ///
+    /// ⚠️ 桥自己那一侧查参数、查目标 app 在不在 ⇒ ⇒ Dart 说「有」不算数
+    /// ⇒ ⇒ 原生这里才是真的那道门（与 [MediaActionsBridge] 同一纪律）。
+    private fun setupIntentActionChannel(flutterEngine: FlutterEngine) {
+        val bridge = IntentActionBridge(applicationContext)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, INTENT_ACTIONS_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                bridge.handle(call, result)
+            }
+    }
+
     private fun setupAccessibilityChannel(flutterEngine: FlutterEngine) {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, A11Y_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {

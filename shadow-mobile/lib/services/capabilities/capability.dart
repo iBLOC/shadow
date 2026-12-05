@@ -63,6 +63,24 @@ enum Capability {
   /// **应用层那一档**（见 [requiresOsPermission]）。
   mediaGenerate('media_generate', '生成图片/视频'),
 
+  /// **快捷动作** —— 把一件**确定的事**交给系统 / 第三方 app 去做
+  /// （发邮件草稿 / 新建联系人 / 新建日程 / 地图找地方 / 开 Wi-Fi 设置）。
+  ///
+  /// ⚠️ **它与 [mobileUse] 是两件事，风险面不同**：
+  /// - [mobileUse] ⇒ **无障碍服务** ⇒ 能点屏幕上的**具体控件**
+  ///   ⇒ ⇒ 能按「确认支付」⇒ ⇒ 风险面高一个量级；
+  /// - 这一族 ⇒ **公开 Intent** ⇒ ⇒ **不需要无障碍**⇒ ⇒ 只能「把一件
+  ///   确定的事**转交**出去」⇒ ⇒ 落点有限，但**开箱即用**。
+  ///
+  /// ⚠️ **为什么它要独立成档**（而不是塞进 [mobileUse]）：
+  /// 塞进去 ⇒ ⇒ 「用户开了无障碍才生效」⇒ ⇒ 那就**废掉了**这一族最大的
+  /// 好处（**免无障碍**）⇒ ⇒ 也就白做了。
+  ///
+  /// ⚠️ **它没有系统权限**：首批动作用的都是「**插入型 / 打开型**」Intent
+  /// ⇒ ⇒ **写入由目标 app 自己完成**⇒ ⇒ 我们这一侧不需要
+  /// WRITE_CONTACTS / WRITE_CALENDAR / SEND_SMS ⇒ ⇒ 真的「装完就能用」。
+  intentAction('intent_action', '快捷动作'),
+
   ;
 
   const Capability(this.wire, this.label);
@@ -82,7 +100,11 @@ enum Capability {
   /// ⚠️ 「生成媒体」**没有**系统权限可批（它不是系统资源）⇒ ⇒ 设置页
   /// 那一行**不许**显示「系统权限未授予」＋「去授权」⇒ ⇒ 否则就是给用户
   /// 一个**点开打不开**的入口（界面在说谎）。
-  bool get requiresOsPermission => this != Capability.mediaGenerate;
+  ///
+  /// ⚠️ 「快捷动作」同样**没有**系统权限可批（首批动作全是插入型/打开型
+  /// Intent ⇒ ⇒ 写入由目标 app 自己完成）⇒ ⇒ 同一口径。
+  bool get requiresOsPermission =>
+      this != Capability.mediaGenerate && this != Capability.intentAction;
 
   /// 这个能力在 **iOS** 上有没有对应的系统 API。
   ///
@@ -94,12 +116,18 @@ enum Capability {
   /// （读可访问性树 + 派发手势）的那套 API 在 iOS 上**没有公开对应物**
   /// （XCUITest 只在测试期可用）⇒ ⇒ 这一档在 iOS 上没有意义。
   ///
+  /// ⚠️ **快捷动作**在 iOS 上同样**不存在** —— iOS 没有「把这件事交给
+  /// 任意第三方 app 去完成」的**公开对等面**（Intent 是 Android 的机制，
+  /// iOS 对应的是各 app 各自的 URL Scheme / App Extension，且不通用）
+  /// ⇒ ⇒ 这一档在 iOS 上没有意义。
+  ///
   /// ⚠️ 这**不是**「iOS 上暂时没实现」⇒ ⇒ 是**平台就没有这个能力**
   /// ⇒ ⇒ 与「实现了但用户关掉了」在语义上完全不同（后者是 [AuthorizationMode.disabled]）。
   bool get availableOnIOS =>
       this != Capability.sms &&
       this != Capability.mobileUse &&
-      this != Capability.notificationsRead;
+      this != Capability.notificationsRead &&
+      this != Capability.intentAction;
 
   /// 从落盘的字符串还原。**认不出来的返回 null**。
   ///

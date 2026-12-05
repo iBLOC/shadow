@@ -13,6 +13,7 @@ import '../capabilities/accessibility_ops.dart';
 import '../capabilities/capability.dart';
 import '../capabilities/capability_tools.dart';
 import '../capabilities/device_data_channel.dart';
+import '../capabilities/intent_ops.dart';
 import '../weather/weather_client.dart';
 /// **客户端工具** —— 在**用户这台设备上**执行的那一半。
 ///
@@ -705,6 +706,12 @@ ClientToolRegistry buildMobileClientTools({
   // ⚠️ **同样可注入**：否则单测只能测到「服务没开 ⇒ 失败」，
   // ⇒ ⇒ 测不到「服务已开 ⇒ 真的会去点」那条正路径。
   AccessibilityOps? accessibilityOps,
+  // ⚠️ **Intent 快捷路径那一层**（发邮件 / 建联系人 / 建日程 / 地图 / Wi-Fi 设置）
+  // —— **可注入**（与 [accessibilityOps] 同一个理由：单测塞假的进去 ⇒ ⇒
+  // 不必真的把目标 app 拉起来 ⇒ ⇒ 「真的转交了」那条正路径才钉得住）。
+  //
+  // ⚠️ **可空**：没接 ⇒ ⇒ 工具**响亮失败**（「没接线」绝不长得像「已转交」）。
+  IntentOps? intentOps,
   // ⚠️ **必填** —— 没有它就没有 `generate_image` 这个工具
   // ⇒ ⇒ 两端发给模型的 `tools` 数组会**不一样**（桌面端总有它）
   // ⇒ ⇒ 同一个模型在手机上叫不出它 ⇒ ⇒ 「两端一致」就破了。
@@ -874,6 +881,7 @@ ClientToolRegistry buildMobileClientTools({
   final capabilityTools = CapabilityTools(
     channel: deviceDataChannel,
     accessibility: accessibilityOps,
+    intent: intentOps,
     setChatBackgroundPath: setChatBackgroundPath,
   );
   return ClientToolRegistry([
@@ -1457,6 +1465,179 @@ ClientToolRegistry buildMobileClientTools({
       },
       execute: (args) => capabilityTools.globalAction(args),
     ),
+    // ── 快捷动作（Intent 交接，手机独有）────────────────────────
+    //
+    // ⚠️ **这一族不需要无障碍** ⇒ ⇒ 与「手机操作」那一族是**两件事**：
+    // 那一族靠无障碍服务点屏幕上的具体控件；这一族把一件**确定的事转交**
+    // 给系统 / 第三方 app ⇒ ⇒ 落点有限，但**一个系统权限都不用**。
+    //
+    // ⚠️ **结果只能说「已转交」** ⇒ ⇒ 用户还得在目标 app 里自己按确认
+    // ⇒ ⇒ 工具描述里也要写清这一点 ⇒ ⇒ 模型才不会接着编「邮件已发送」。
+    ClientTool(
+      name: 'intent_send_email',
+      description:
+          'Open the mail app on this phone with a new message addressed to the given address, optionally pre-filled with a subject and a body. Use it when the user asks to write an email or to send one. The user still has to press send in the mail app: this tool only hands the draft over.',
+      capability: Capability.intentAction,
+      parameters: <String, dynamic>{
+        'type': 'object',
+        'properties': <String, dynamic>{
+          'required_permissions': <String, dynamic>{
+            'type': 'array',
+            'items': <String, dynamic>{
+              'type': 'string',
+              'enum': ['intent_action'],
+            },
+            'description':
+                'Declare which device permission this call needs on this phone. For the quick-action tools it must be exactly ["intent_action"] — the permission that lets the assistant hand a prepared action to a system or third-party app on this phone. The app checks the declaration against the real requirement and refuses the call if they do not match.',
+          },
+          'to': <String, dynamic>{
+            'type': 'string',
+            'description': 'The recipient email address.',
+          },
+          'subject': <String, dynamic>{
+            'type': 'string',
+            'description': 'Optional subject line.',
+          },
+          'body': <String, dynamic>{
+            'type': 'string',
+            'description': 'Optional message body.',
+          },
+        },
+        'required': ['to'],
+      },
+      execute: (args) => capabilityTools.intentSendEmail(args),
+    ),
+    ClientTool(
+      name: 'intent_create_contact',
+      description:
+          'Open the contacts app on this phone with a new contact pre-filled with the given name and optional phone number and email address. Use it when the user asks to save a new contact. The user still has to press save in the contacts app: this tool only hands the form over.',
+      capability: Capability.intentAction,
+      parameters: <String, dynamic>{
+        'type': 'object',
+        'properties': <String, dynamic>{
+          'required_permissions': <String, dynamic>{
+            'type': 'array',
+            'items': <String, dynamic>{
+              'type': 'string',
+              'enum': ['intent_action'],
+            },
+            'description':
+                'Declare which device permission this call needs on this phone. For the quick-action tools it must be exactly ["intent_action"] — the permission that lets the assistant hand a prepared action to a system or third-party app on this phone. The app checks the declaration against the real requirement and refuses the call if they do not match.',
+          },
+          'name': <String, dynamic>{
+            'type': 'string',
+            'description': 'The contact name.',
+          },
+          'phone': <String, dynamic>{
+            'type': 'string',
+            'description': 'Optional phone number.',
+          },
+          'email': <String, dynamic>{
+            'type': 'string',
+            'description': 'Optional email address.',
+          },
+        },
+        'required': ['name'],
+      },
+      execute: (args) => capabilityTools.intentCreateContact(args),
+    ),
+    ClientTool(
+      name: 'intent_create_calendar_event',
+      description:
+          'Open the calendar app on this phone with a new event pre-filled with the given title, start time and optional end time, location and description. Use it when the user asks to put something on the calendar. The user still has to press save in the calendar app: this tool only hands the form over.',
+      capability: Capability.intentAction,
+      parameters: <String, dynamic>{
+        'type': 'object',
+        'properties': <String, dynamic>{
+          'required_permissions': <String, dynamic>{
+            'type': 'array',
+            'items': <String, dynamic>{
+              'type': 'string',
+              'enum': ['intent_action'],
+            },
+            'description':
+                'Declare which device permission this call needs on this phone. For the quick-action tools it must be exactly ["intent_action"] — the permission that lets the assistant hand a prepared action to a system or third-party app on this phone. The app checks the declaration against the real requirement and refuses the call if they do not match.',
+          },
+          'title': <String, dynamic>{
+            'type': 'string',
+            'description': 'Event title.',
+          },
+          'start': <String, dynamic>{
+            'type': 'string',
+            'description':
+                'Start time as an ISO-8601 local date-time, e.g. 2026-12-06T14:00:00.',
+          },
+          'end': <String, dynamic>{
+            'type': 'string',
+            'description':
+                'End time as an ISO-8601 local date-time. Defaults to one hour after the start.',
+          },
+          'location': <String, dynamic>{
+            'type': 'string',
+            'description': 'Optional location.',
+          },
+          'description': <String, dynamic>{
+            'type': 'string',
+            'description': 'Optional event body.',
+          },
+        },
+        'required': ['title', 'start'],
+      },
+      execute: (args) => capabilityTools.intentCreateCalendarEvent(args),
+    ),
+    ClientTool(
+      name: 'intent_show_on_map',
+      description:
+          'Open a map app on this phone showing the given place. Use it when the user asks to find a location, show an address or navigate to somewhere. It only opens the map on that place; it does not start turn-by-turn navigation.',
+      capability: Capability.intentAction,
+      parameters: <String, dynamic>{
+        'type': 'object',
+        'properties': <String, dynamic>{
+          'required_permissions': <String, dynamic>{
+            'type': 'array',
+            'items': <String, dynamic>{
+              'type': 'string',
+              'enum': ['intent_action'],
+            },
+            'description':
+                'Declare which device permission this call needs on this phone. For the quick-action tools it must be exactly ["intent_action"] — the permission that lets the assistant hand a prepared action to a system or third-party app on this phone. The app checks the declaration against the real requirement and refuses the call if they do not match.',
+          },
+          'query': <String, dynamic>{
+            'type': 'string',
+            'description':
+                'What to look for on the map: an address, a place name or coordinates.',
+          },
+          'label': <String, dynamic>{
+            'type': 'string',
+            'description': 'Optional label shown for the pin.',
+          },
+        },
+        'required': ['query'],
+      },
+      execute: (args) => capabilityTools.intentShowOnMap(args),
+    ),
+    ClientTool(
+      name: 'intent_open_wifi_settings',
+      description:
+          'Open the system Wi-Fi settings page on this phone. Use it when the user asks to turn Wi-Fi on or off, to check the Wi-Fi state, or to find the Wi-Fi switch. It only opens the settings page; it does not flip the switch itself.',
+      capability: Capability.intentAction,
+      parameters: <String, dynamic>{
+        'type': 'object',
+        'properties': <String, dynamic>{
+          'required_permissions': <String, dynamic>{
+            'type': 'array',
+            'items': <String, dynamic>{
+              'type': 'string',
+              'enum': ['intent_action'],
+            },
+            'description':
+                'Declare which device permission this call needs on this phone. For the quick-action tools it must be exactly ["intent_action"] — the permission that lets the assistant hand a prepared action to a system or third-party app on this phone. The app checks the declaration against the real requirement and refuses the call if they do not match.',
+          },
+        },
+      },
+      execute: (args) => capabilityTools.intentOpenWifiSettings(args),
+    ),
+
     ClientTool(
       // ⚠️ **工具名、参数表（JSON Schema）与桌面端逐字一致**
       // （shadow/scripts/check-client-tools.mjs 逐字段比对）。形状是：

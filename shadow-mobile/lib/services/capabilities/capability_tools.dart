@@ -3,6 +3,7 @@ import 'accessibility_ops.dart';
 import 'capability.dart';
 import 'device_data_channel.dart';
 import 'flutter_semantics_tree.dart';
+import 'intent_ops.dart';
 
 /// ⚠️ **自家 app 的包名**（`kOwnAppPackage`）住在 [accessibility_ops.dart] 里
 /// ⇒ ⇒ 因为两棵树的**头**都要写自己的属主 ⇒ ⇒ ⇒ 而两棵树的源码**互相不认识**
@@ -81,16 +82,29 @@ class CapabilityTools {
   /// ⚠️ null ⇒ ⇒ 用真实生命周期（`AppLifecycleState.resumed`）。
   final bool Function()? ownAppInForeground;
 
+  /// **Intent 快捷路径**那一层（发邮件 / 建联系人 / 建日程 / 地图 / Wi-Fi 设置）。
+  ///
+  /// ⚠️ **可注入**是为了单测能塞一个假的进来 ⇒ ⇒ 单测不必真的把目标 app
+  /// 拉起来 ⇒ ⇒ 「真的转交了」那条正路径才钉得住。
+  ///
+  /// ⚠️ **可空**是为了保住 `const` 构造（生产路径不需要注入 ⇒ ⇒ 用默认的
+  /// [PlatformIntentOps]）⇒ ⇒ 见 [_intent]。
+  final IntentOps? intent;
+
   const CapabilityTools({
     this.channel = const DeviceDataChannel(),
     this.accessibility,
     this.ownAppInForeground,
     this.setChatBackgroundPath,
+    this.intent,
   });
 
   /// 无障碍那一层（没注入就用真机实现）。
   AccessibilityOps get _a11y =>
       accessibility ?? const PlatformAccessibilityOps();
+
+  /// Intent 快捷路径那一层（没注入就用真机实现）。
+  IntentOps get _intent => intent ?? const PlatformIntentOps();
 
   /// 「把聊天背景设成某张图」—— **干活的那一半**。
   ///
@@ -599,6 +613,144 @@ class CapabilityTools {
     );
   }
 
+  // ── 快捷动作（Intent 交接）──────────────────────────────────
+  //
+  // ⚠️ **这一族与「手机操作」不是一类东西**：
+  // 那一族靠**无障碍服务**点屏幕上的具体控件；这一族把一件**确定的事**
+  // 交给系统 / 第三方 app 去做 ⇒ ⇒ **不需要无障碍** ⇒ ⇒ 落点有限，
+  // 但**开箱即用**（一个系统权限都不用）。
+  //
+  // ⚠️ **结果只能说「已转交」** ⇒ ⇒ 用户还得在目标 app 里自己按确认
+  // ⇒ ⇒ 绝不能说「已发送 / 已保存」⇒ ⇒ 那是「失败长得像成功」的近亲。
+
+  /// 发一封邮件草稿（交给邮件 app；**用户自己按发送**）。
+  Future<Object?> intentSendEmail(Map<String, dynamic> args) async {
+    final to = (args['to'] as String?)?.trim() ?? '';
+    if (to.isEmpty) {
+      throw const FormatException(
+        'intent_send_email expects a non-empty "to"',
+      );
+    }
+    final subject = _optText(args, 'subject');
+    final body = _optText(args, 'body');
+    return _runIntentAction(IntentActions.sendEmail, <String, dynamic>{
+      'to': to,
+      'subject': ?subject,
+      'body': ?body,
+    });
+  }
+
+  /// 新建一个联系人（交给通讯录 app；**用户自己按保存**）。
+  Future<Object?> intentCreateContact(Map<String, dynamic> args) async {
+    final name = (args['name'] as String?)?.trim() ?? '';
+    if (name.isEmpty) {
+      throw const FormatException(
+        'intent_create_contact expects a non-empty "name"',
+      );
+    }
+    final phone = _optText(args, 'phone');
+    final email = _optText(args, 'email');
+    return _runIntentAction(IntentActions.createContact, <String, dynamic>{
+      'name': name,
+      'phone': ?phone,
+      'email': ?email,
+    });
+  }
+
+  /// 新建一条日历事件（交给日历 app；**用户自己按保存**）。
+  Future<Object?> intentCreateCalendarEvent(Map<String, dynamic> args) async {
+    final title = (args['title'] as String?)?.trim() ?? '';
+    if (title.isEmpty) {
+      throw const FormatException(
+        'intent_create_calendar_event expects a non-empty "title"',
+      );
+    }
+    // ⚠️ **时间要 ISO-8601** ⇒ ⇒ 认不出来 ⇒ ⇒ 明确失败（不猜一个时间）。
+    final start = _parseTime(args['start']);
+    if (start == null) {
+      throw const FormatException(
+        'intent_create_calendar_event expects "start" as an ISO-8601 date-time',
+      );
+    }
+    final end = _parseTime(args['end']);
+    // ⚠️ **结束时间缺省 ⇒ 原生那一侧补「开始 + 1 小时」** ⇒ ⇒ 这里**不送**。
+    final endMs = end?.millisecondsSinceEpoch;
+    final location = _optText(args, 'location');
+    final description = _optText(args, 'description');
+    // ⚠️ **送毫秒时间戳（不是字符串）** ⇒ ⇒ 原生那一侧拿到的是 Long
+    // ⇒ ⇒ 日历 app 收到的才是**真时间**（字符串会被当成文字）。
+    return _runIntentAction(
+      IntentActions.createCalendarEvent,
+      <String, dynamic>{
+        'title': title,
+        'start_ms': start.millisecondsSinceEpoch,
+        'end_ms': ?endMs,
+        'location': ?location,
+        'description': ?description,
+      },
+    );
+  }
+
+  /// 在地图 app 里找地方。
+  Future<Object?> intentShowOnMap(Map<String, dynamic> args) async {
+    final query = (args['query'] as String?)?.trim() ?? '';
+    if (query.isEmpty) {
+      throw const FormatException(
+        'intent_show_on_map expects a non-empty "query"',
+      );
+    }
+    final label = _optText(args, 'label');
+    return _runIntentAction(IntentActions.showOnMap, <String, dynamic>{
+      'query': query,
+      'label': ?label,
+    });
+  }
+
+  /// 打开系统的 Wi-Fi 设置页。
+  Future<Object?> intentOpenWifiSettings(Map<String, dynamic> args) async {
+    return _runIntentAction(
+      IntentActions.openWifiSettings,
+      <String, dynamic>{},
+    );
+  }
+
+  /// 执行一个 Intent 动作 —— 失败 ⇒ ⇒ **响亮失败**（绝不静悄悄成功）。
+  ///
+  /// ⚠️ **成功也不等于「做完了」** ⇒ ⇒ 只说「已转交」⇒ ⇒ 用户还得在目标
+  /// app 里自己按确认 ⇒ ⇒ 说到位，模型才不会接着编「邮件已发送」。
+  Future<Object?> _runIntentAction(
+    String action,
+    Map<String, dynamic> params,
+  ) async {
+    final outcome = await _intent.perform(action, params);
+    if (!outcome.ok) {
+      throw StateError(_intentFailureMessage(action, outcome));
+    }
+    return <String, dynamic>{
+      'dispatched': true,
+      'action': action,
+      'note': 'the target app was opened — the user confirms there',
+    };
+  }
+
+  /// 失败时给模型看的**人话**（说清真因 ⇒ ⇒ 模型的下一步才对得上）。
+  String _intentFailureMessage(String action, IntentActionOutcome outcome) {
+    switch (outcome.code) {
+      case IntentOutcomeCodes.noActivity:
+        return 'no app on this phone can handle the "$action" action '
+            '(the target app is not installed) — say so, or use another route';
+      case IntentOutcomeCodes.badArgs:
+        return 'the "$action" action got bad arguments: ${outcome.message}';
+      case IntentOutcomeCodes.unknownAction:
+        return 'the "$action" action is not supported: ${outcome.message}';
+      case IntentOutcomeCodes.bridgeUnavailable:
+        return 'the intent bridge is not available in this build — the '
+            '"$action" action did not run';
+      default:
+        return 'the "$action" action failed: ${outcome.message}';
+    }
+  }
+
   /// 执行前确认**无障碍服务**已开启。
   ///
   /// ⚠️ 这里判的是**「开关」**（用户在系统设置里开了没）⇒ ⇒ 那是
@@ -679,6 +831,17 @@ DateTime? _parseTime(Object? raw) {
   final text = raw.trim();
   if (text.isEmpty) return null;
   return DateTime.tryParse(text);
+}
+
+/// 取一个**可选**的文本参数（空 / 缺 ⇒ null ⇒ ⇒ **不进**参数表）。
+///
+/// ⚠️ 为什么「可选参数」要区别对待：**空串也会被送进 Intent 的 extras**
+/// ⇒ ⇒ 目标 app 会收到一个空字段（例如空的 subject）⇒ ⇒ 看着像「用户特意
+/// 留空了」⇒ ⇒ 所以空串**一律当作没给**。
+String? _optText(Map<String, dynamic> args, String key) {
+  final raw = (args[key] as String?)?.trim();
+  if (raw == null || raw.isEmpty) return null;
+  return raw;
 }
 
 /// 解析一个**坐标**参数（模型偶尔会传字符串）。

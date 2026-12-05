@@ -123,7 +123,11 @@ void main() {
       // ⚠️ **16**（2026-11-30）：`calendar_delete_event` 加进来（calendar_write
       // 那一档，删除也走日历写权限）⇒ ⇒ 再 +1 ⇒ ⇒ 若是「只把数改大」而工具
       // 真错了，上面那条 enum 判据逐条会先红 ⇒ ⇒ 这一格只兜「有没有漏掉一个」。
-      expect(checked, 16, reason: '**每一个**能力工具都要被这一格点到');
+      // ⚠️ **21**（2026-12-05）：「快捷动作」那一族五个工具加进来
+      // （intent_send_email / intent_create_contact /
+      // intent_create_calendar_event / intent_show_on_map /
+      // intent_open_wifi_settings）⇒ ⇒ 再 +5 ⇒ ⇒ 数目跟着工具走。
+      expect(checked, 21, reason: '**每一个**能力工具都要被这一格点到');
       expect(
         covered,
         {
@@ -135,9 +139,37 @@ void main() {
           'notifications_read',
           'media_generate',
           'mobile_use',
+          'intent_action',
         },
-        reason: '七档能力都要在 tools 数组里向模型说清「要哪一档」',
+        reason: '八档能力都要在 tools 数组里向模型说清「要哪一档」',
       );
+    });
+
+    test('快捷动作那 **5 个**工具**逐个**都带声明（不许只改一个）', () {
+      final registry = _registry();
+      final tools = toOpenAiTools(registry);
+      final intentActions = <String>{};
+      for (final t in tools) {
+        final fn = (t['function'] as Map)['name'] as String;
+        final capability = registry.lookup(fn)?.capability;
+        if (capability == null || capability.wire != 'intent_action') continue;
+        intentActions.add(fn);
+        final props =
+            ((t['function'] as Map)['parameters'] as Map)['properties'] as Map;
+        final decl = props[declaredPermissionsKey] as Map;
+        expect(
+          (decl['items'] as Map)['enum'],
+          ['intent_action'],
+          reason: '\$fn 的声明 enum 与「快捷动作」那一档对不上',
+        );
+      }
+      expect(intentActions, {
+        'intent_send_email',
+        'intent_create_contact',
+        'intent_create_calendar_event',
+        'intent_show_on_map',
+        'intent_open_wifi_settings',
+      });
     });
 
     test('手机操作那 **6 个**工具**逐个**都带声明（不许只改一个）', () {

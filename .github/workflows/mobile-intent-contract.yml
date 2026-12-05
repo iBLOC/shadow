@@ -1,0 +1,60 @@
+name: Mobile Intent Contract (移动端 Intent 快捷路径契约闸)
+
+# ⚠️ **它守的是什么** —— 移动端「快捷动作」那一族（发邮件 / 建联系人 / 建日程 /
+#   地图 / Wi-Fi 设置）的 **Dart ⇄ Kotlin 两端契约**：动作词表、通道名、工具名、
+#   参数键必须**逐字对齐**。
+#
+# ⚠️ **为什么要单独一盏灯** —— 这一族走的是一条**独立的方法通道**
+#   （com.ibloc.shadow/intent_actions）⇒ ⇒ 两端各写一份词表 ⇒ ⇒ 没有编译器
+#   会告诉你它们对不上 ⇒ ⇒ 而对不上的后果是**静悄悄**的：
+#   通道名对不上 ⇒ ⇒ 整条能力全废；参数名对不上 ⇒ ⇒「发给谁」变成空。
+#   ⇒ ⇒ 这道闸（scripts/check-mobile-intent-contract.mjs）是这一族唯一的防线。
+#
+# ⚠️ **为什么要过 node 转译闸** —— run-gate-once 只 spawn node ⇒ ⇒ 闸自己的
+#   退出码（0 绿 / 1 红 / 2 判不了）要经它落进判读记录 ⇒ ⇒ 这一盏灯才有分母。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mobile-intent-contract:
+    name: Mobile Intent Contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # ⚠️ 判读落盘路径（仓外）—— 分母要覆盖这盏灯里所有真跑的闸 ⇒ 用 RUNNER_TEMP，不污染被测面
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ 闸自己的自检先跑（7 条合成样本）—— 判据自检不绿 ⇒ ⇒ 主判定的绿就没有意义
+      #   （尺子本身坏了）⇒ ⇒ 自检必须先绿。
+      - name: "Self-test: mobile intent contract (判据自检)"
+        if: always()
+        run: node scripts/check-mobile-intent-contract.mjs --self-test
+
+      # ⚠️ 必须走判读通道（run-gate-once）—— 否则 gate-tally 判红（gate-step-not-tallied）。
+      - name: "Check: mobile intent contract (两端契约逐字对齐)"
+        if: always()
+        run: node scripts/run-gate-once.mjs --strict scripts/check-mobile-intent-contract.mjs
+
+      # ⚠️ 收尾：job 必须有分母，否则 unregistered-gap 的另一半（job-without-denominator）红。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report

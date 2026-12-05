@@ -185,6 +185,48 @@ const ALLOWED_DIVERGENCES = [
     status: 'accepted',
     reason: '同上 —— 手机独有的能力（返回 / 桌面 / 最近任务等系统动作）。',
   },
+  // ── 快捷动作（Intent 交接，手机独有）────────────────────────
+  // ⚠️ 这一族走的是 **Android 公开 Intent** ⇒ ⇒ **不需要无障碍服务**
+  // ⇒ ⇒ 落点有限（只能「把一件确定的事转交给系统/第三方 app」），
+  // 但**一个系统权限都不用** ⇒ ⇒ 桌面端做不出这五个（不是忘了做）。
+  {
+    tool: 'intent_send_email',
+    end: 'desktop',
+    status: 'accepted',
+    reason:
+      '✅ 产品决定（2026-12-05 快捷动作能力）：把「写一封邮件」这件事**转交**给系统邮件 app（Android 的 ACTION_SENDTO + mailto:）。' +
+      '⚠️ 桌面端没有「这台机器的邮件 app」可转交 ⇒ ⇒ 做不出这个工具（不是忘了做）。' +
+      '⚠️ 手机这一族自带一档「快捷动作」的授权（每次询问 / 完全访问 / 彻底关闭），默认是**每次询问** ⇒ ⇒ 装完 App 不会「默认就能发邮件」。',
+  },
+  {
+    tool: 'intent_create_contact',
+    end: 'desktop',
+    status: 'accepted',
+    reason:
+      '同上 —— 手机独有的能力（把「新建联系人」转交给通讯录 app，ContactsContract.Intents.Insert）。' +
+      '⚠️ 这一族**不需要 WRITE_CONTACTS** ⇒ ⇒ 写入由目标 app 自己完成。',
+  },
+  {
+    tool: 'intent_create_calendar_event',
+    end: 'desktop',
+    status: 'accepted',
+    reason:
+      '同上 —— 手机独有的能力（把「新建日程」转交给日历 app，Intent.ACTION_INSERT + CalendarContract）。' +
+      '⚠️ 与「写日历」（calendar_write_event）是**两条不同的路**：那一条直接写（要 WRITE_CALENDAR），' +
+      '这一条转交（不要权限，但**用户得在日历 app 里自己按保存**）。',
+  },
+  {
+    tool: 'intent_show_on_map',
+    end: 'desktop',
+    status: 'accepted',
+    reason: '同上 —— 手机独有的能力（把「找地方」转交给地图 app，ACTION_VIEW + geo:）。',
+  },
+  {
+    tool: 'intent_open_wifi_settings',
+    end: 'desktop',
+    status: 'accepted',
+    reason: '同上 —— 手机独有的能力（打开系统的 Wi-Fi 设置页，Settings.ACTION_WIFI_SETTINGS）。',
+  },
   // ── 电脑操作（computer-use，桌面独有）────────────────────────
   // ⚠️ 桌面端**有** computer-use —— 但它操作的是「**这台电脑**的屏幕与鼠标」，
   // 不是「**这台手机**」⇒ ⇒ 语义不同，不是同一个工具 ⇒ ⇒ 端侧专属差异。

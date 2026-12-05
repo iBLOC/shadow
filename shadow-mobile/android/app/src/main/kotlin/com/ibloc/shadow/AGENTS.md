@@ -24,6 +24,7 @@ BLE provisioning, device data) and the **embedded brain runtime host**
 | USB audio routing | `audio/UsbAudioRouter.kt` | shadow-esp32 路由 |
 | BLE provisioning | `provision/BleProvisioningService.kt` | 设备配网 |
 | Device data bridge | `device/DeviceDataBridge.kt` | 日历 / 联系人 / 短信 / 相册 |
+| Intent 快捷路径 | `intent/IntentActionBridge.kt` | 发邮件 / 建联系人 / 建日程 / 地图 / Wi-Fi 设置（**免无障碍**） |
 | Network security config | `res/xml/network_security_config.xml` | Permits cleartext to localhost/LAN for dev |
 
 ## ARCHITECTURAL ROLE
@@ -51,6 +52,7 @@ Mobile App
 | `com.ibloc.shadow/ble_provision` | ⇅ | BLE 配网 |
 | `com.ibloc.shadow/usb_audio` | ⇅ | USB 音频路由 |
 | `com.ibloc.shadow/device_data` | ⇅ | 日历 / 联系人 / 短信 / 相册 |
+| `com.ibloc.shadow/intent_actions` | ⇅ | **Intent 快捷路径**：发邮件 / 建联系人 / 建日程 / 地图 / Wi-Fi 设置（**不需要无障碍服务**） |
 
 ⚠️ **已删除的通道**（2026-11-07/08 退役）：`litert`（本地推理）、
 `engine`（OpenAI 兼容 HTTP 面）`http_server`（MobileActionServer）
@@ -63,6 +65,11 @@ Mobile App
   源 ⇒ 「用哪个模型」说不清。
 - ❌ **Don't access PrefrontalAccessibilityService.instance off the main thread** —— wrap in `Handler(Looper.getMainLooper())`.
 - ❌ **Don't hard-code model paths** —— 模型目录与路由由大脑管（`/models/providers`）。
+- ❌ **Don't start an Activity without `FLAG_ACTIVITY_NEW_TASK`** —— Intent 桥拿的是
+  `applicationContext` ⇒ ⇒ 从非 Activity 的 context 启 Activity 必须带这个 flag。
+- ❌ **Don't write an Android constant directly into the intent spec** —— 那一层
+  刻意只出**字面量**（unit test 里 `Intent.ACTION_*` 读到的是 null）
+  ⇒ ⇒ 对齐由 `scripts/check-mobile-intent-contract.mjs` 钉住。
 
 ## CONVENTIONS
 

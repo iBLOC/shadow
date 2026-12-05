@@ -8,6 +8,7 @@ import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/providers/capability_policy_provider.dart';
 import 'package:shadow_mobile/services/capabilities/capability.dart';
 import 'package:shadow_mobile/widgets/settings/capability_grants_section.dart';
+import 'package:shadow_mobile/widgets/settings/settings_row.dart';
 
 import 'test_helper.dart';
 
@@ -84,7 +85,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('五个能力各一行，默认全是「每次询问」', (
+  testWidgets('每个能力各一行，默认全是「每次询问」', (
     WidgetTester tester,
   ) async {
     mockChannel(granted: true);
@@ -102,11 +103,14 @@ void main() {
       // ⚠️ 「读取通知」也是这张表的一档（2026-11-12 通知那一刀）——
       // 它的「授权」是**服务开关**（通知使用权），措辞与入口都另算。
       '读取通知',
+      // ⚠️ 「快捷动作」也在这张表里（2026-12-05）—— 它走 **Android 公开
+      // Intent** ⇒ ⇒ **不需要无障碍** ⇒ ⇒ 与「手机操作」是**两件事**。
+      '快捷动作',
     ]) {
       expect(find.text(label), findsOneWidget, reason: '$label 那一行不见了');
     }
-    // ⚠️ 默认档位 = 每次询问（fail-closed）—— 七项各一个下拉。
-    expect(find.text('每次询问'), findsNWidgets(8));
+    // ⚠️ 默认档位 = 每次询问（fail-closed）—— 八项各一个下拉。
+    expect(find.text('每次询问'), findsNWidgets(9));
     expect(find.text('完全访问'), findsNothing);
   });
 
@@ -277,8 +281,32 @@ void main() {
 
     expect(find.text('彻底关闭'), findsOneWidget);
     expect(find.textContaining('模型看不到这个能力'), findsOneWidget);
-    // ⚠️ 别的六行**不受影响** ⇒ ⇒ 分档是独立的。
-    expect(find.text('每次询问'), findsNWidgets(7));
+    // ⚠️ 别的八行**不受影响** ⇒ ⇒ 分档是独立的。
+    expect(find.text('每次询问'), findsNWidgets(8));
+  });
+
+  testWidgets('「快捷动作」那一行**没有**系统权限 ⇒ 如实说，且不给「去授权」', (
+    WidgetTester tester,
+  ) async {
+    mockChannel(granted: false);
+    await pump(tester);
+
+    // ⚠️ 这一档走 **Android 公开 Intent** ⇒ ⇒ **一个系统权限都不要**
+    // ⇒ ⇒ 界面**不许**在它那一行说「系统权限未授予」（那一层压根不存在）
+    // ⇒ ⇒ 也不许给一个点不开的「去授权」入口（界面在说谎）。
+    expect(find.text('快捷动作'), findsOneWidget);
+    final row = tester.widget<SettingsRow>(
+      find.ancestor(
+        of: find.text('快捷动作'),
+        matching: find.byType(SettingsRow),
+      ),
+    );
+    expect(row.subtitle, isNot(contains('系统权限未授予')));
+    expect(row.subtitle, isNot(contains('去授权')));
+    // ⚠️ 全页的「系统权限未授予」仍然是那**五条**运行时权限 ⇒ ⇒
+    // ⇒ 这一档**没有**把自己算进去。
+    expect(find.textContaining('系统权限未授予'), findsNWidgets(5));
+    expect(find.text('去授权'), findsNWidgets(6));
   });
 
   testWidgets('iOS 上短信那一行标成「当前平台不支持」且不给「去授权」入口', (
@@ -291,11 +319,12 @@ void main() {
       mockChannel(granted: false);
       await pump(tester);
 
-      // ⚠️ iOS 上**三行**不支持：短信（没有公开的读取 API）、手机操作
+      // ⚠️ iOS 上**四行**不支持：短信（没有公开的读取 API）、手机操作
       // （没有等价于无障碍服务的那套 API）、读取通知（没有
-      // NotificationListenerService 那套）。
-      expect(find.textContaining('当前平台不支持这个能力'), findsNWidgets(3));
-      // ⚠️ 只有那三行没有「去授权」⇒ ⇒ 别的四行还有。
+      // NotificationListenerService 那套）、快捷动作（没有对等的
+      // Intent 交接面）。
+      expect(find.textContaining('当前平台不支持这个能力'), findsNWidgets(4));
+      // ⚠️ 只有那四行没有「去授权」⇒ ⇒ 别的四行还有。
       expect(find.text('去授权'), findsNWidgets(4));
     } finally {
       // ⚠️ **必须在这个用例里还原**（不能靠 addTearDown）——
