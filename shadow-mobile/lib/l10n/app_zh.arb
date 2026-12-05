@@ -1607,7 +1607,9 @@
   },
   "providersDownloadEmpty": "大脑没有返回模型目录",
   "providersDownloadRecommended": "推荐",
-  "providersDownloadLegacy": "历史支持模型库（{count}）",
+    "providersDownloadTooLarge": "本机装不下的模型（{count}）",
+  "providersDownloadTooLargeHint": "账本判「需要的内存超过本机预算」——下载了也跑不动，折叠在此不占推荐位",
+"providersDownloadLegacy": "历史支持模型库（{count}）",
   "@providersDownloadLegacy": {
     "placeholders": {
       "count": {

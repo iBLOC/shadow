@@ -5401,6 +5401,18 @@ abstract class AppLocalizations {
   /// **'Recommended'**
   String get providersDownloadRecommended;
 
+  /// No description provided for @providersDownloadTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Models that exceed device memory ({count})'**
+  String providersDownloadTooLarge(Object count);
+
+  /// No description provided for @providersDownloadTooLargeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Judged to need more memory than this device allows — they would not run even if downloaded'**
+  String get providersDownloadTooLargeHint;
+
   /// No description provided for @providersDownloadLegacy.
   ///
   /// In en, this message translates to:

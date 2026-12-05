@@ -84,12 +84,22 @@ void main() {
     );
   }
 
-  testWidgets('账本判「装不下」⇒ 下载钮禁用 ＋ 副标题写明那两个数', (
+  testWidgets('账本判「装不下」⇒ 折叠段收起不占推荐位 ＋ 展开后下载钮禁用 ＋ 副标题写明那两个数', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(app(_FakeBrain()));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
+
+    // ⚠️⚠️ **折叠段在场且默认收起**（2026-12-06 用户逐字：「不推荐的折叠
+    // 起来」）—— 头部带计数；行本体在展开前**不出现**（不占推荐位）。
+    expect(find.textContaining('exceed device memory'), findsOneWidget);
+    expect(find.text('voxcpm2'), findsNothing,
+        reason: '折叠段收起 ⇒ 行本体不画（不占推荐位）');
+
+    // 展开「装不下」那段。
+    await tester.tap(find.textContaining('exceed device memory'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 300));
 
     // ⚠️ **下载钮禁用**（default_repo 在场 ⇒ 禁用的唯一理由是装不下）。
     expect(

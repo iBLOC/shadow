@@ -245,14 +245,24 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
       );
     }
     final downloadedCount = catalog.where((e) => e.isOnDisk).length;
-    // ⚠️ 两段式（2026-11-18 用户逐字：「像 qwen2.5 这类的老模型不再
-    // 推荐下载 用户可以在历史支持模型库中选择下载」）：推荐档在上
-    // （当前世代），老模型收进「历史支持模型库」—— **仍可下载**，
-    // 只是折叠起来不占推荐位。判据来自服务端目录的 `recommended`
-    // 字段（neuron LEGACY_MODEL_IDS 说了算），客户端不维护第二份清单。
-    final recommended =
-        catalog.where((e) => e.recommended).toList(growable: false);
-    final legacy = catalog.where((e) => !e.recommended).toList(growable: false);
+    // ⚠️⚠️ **三段式**（2026-12-06 用户逐字：「在下载模型时就给出建议…
+    // 只推荐本设备能运行的模型 不推荐的折叠起来」）—— 账本判「本机装
+    // 不下」的**未下载**条目从推荐/历史库里抽出来，收进第三段折叠区
+    // （下载钮在该段内**禁用**＋副标题写明两个数——那一段是「看看就好」，
+    // 不占推荐位）。已下载但装不下的条目**留在原位**（绿勾/删除/推理
+    // 测试照常——那份已经在盘上，折叠它反而藏了「占着 9.2 GB 的东西」）。
+    // 判据来自服务端目录的 `memory` 列（neuron 的账本说了算），客户端
+    // 不维护第二份清单。
+    bool tooBigForDevice(NeuronCatalogEntry e) =>
+        !e.isOnDisk && (e.memory?.isBlocked ?? false);
+    final recommended = catalog
+        .where((e) => e.recommended && !tooBigForDevice(e))
+        .toList(growable: false);
+    final legacy = catalog
+        .where((e) => !e.recommended && !tooBigForDevice(e))
+        .toList(growable: false);
+    final tooLarge =
+        catalog.where(tooBigForDevice).toList(growable: false);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       children: [
@@ -294,6 +304,31 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               children: _tierSections(context, l10n, pull, legacy, inset: false),
+            ),
+          ),
+        // ⚠️⚠️ **「装不下」折叠区** —— 默认收起（那一族本来就不是推荐）；
+        // 展开看到的每行照样亮出「需要 ~X GB，本机预算 Y GB」＋ 下载钮
+        // 禁用（同一把尺的另一个面：不藏，但也不摆在推荐位）。
+        if (tooLarge.isNotEmpty)
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(left: 12, bottom: 8),
+              initiallyExpanded: false,
+              maintainState: true,
+              title: Text(
+                l10n.providersDownloadTooLarge(tooLarge.length),
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: AppColors.darkTextSecondary,
+                    ),
+              ),
+              subtitle: Text(
+                l10n.providersDownloadTooLargeHint,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              children:
+                  _tierSections(context, l10n, pull, tooLarge, inset: false),
             ),
           ),
       ],

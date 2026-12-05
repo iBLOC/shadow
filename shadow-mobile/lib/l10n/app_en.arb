@@ -1643,7 +1643,9 @@
   },
   "providersDownloadEmpty": "The brain returned no model catalog",
   "providersDownloadRecommended": "Recommended",
-  "providersDownloadLegacy": "Legacy model library ({count})",
+    "providersDownloadTooLarge": "Models that exceed device memory ({count})",
+  "providersDownloadTooLargeHint": "Judged to need more memory than this device allows — they would not run even if downloaded",
+"providersDownloadLegacy": "Legacy model library ({count})",
   "@providersDownloadLegacy": {
     "placeholders": {
       "count": {

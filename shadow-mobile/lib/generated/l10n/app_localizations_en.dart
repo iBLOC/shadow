@@ -2990,6 +2990,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providersDownloadRecommended => 'Recommended';
 
   @override
+  String providersDownloadTooLarge(Object count) {
+    return 'Models that exceed device memory ($count)';
+  }
+
+  @override
+  String get providersDownloadTooLargeHint =>
+      'Judged to need more memory than this device allows — they would not run even if downloaded';
+
+  @override
   String providersDownloadLegacy(int count) {
     return 'Legacy model library ($count)';
   }

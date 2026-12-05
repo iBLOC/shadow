@@ -2876,6 +2876,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providersDownloadRecommended => '推荐';
 
   @override
+  String providersDownloadTooLarge(Object count) {
+    return '本机装不下的模型（$count）';
+  }
+
+  @override
+  String get providersDownloadTooLargeHint =>
+      '账本判「需要的内存超过本机预算」——下载了也跑不动，折叠在此不占推荐位';
+
+  @override
   String providersDownloadLegacy(int count) {
     return '历史支持模型库（$count）';
   }
