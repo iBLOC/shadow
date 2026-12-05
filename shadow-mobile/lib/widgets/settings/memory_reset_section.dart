@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../generated/l10n/app_localizations.dart';
+import '../../providers/memory_generation_provider.dart';
 import '../../providers/telencephalon_provider.dart';
+import '../../screens/memory_screen.dart' show memoryNotifierProvider;
 
 /// 中文确认口令 —— 与端脑 `memory_reset::CONFIRM_PHRASE_ZH` **逐字**相同。
 const String resetConfirmPhraseZh = '完全重置';
@@ -86,10 +88,22 @@ class _MemoryResetSectionState extends ConsumerState<MemoryResetSection> {
       _error = null;
       _outcome = null;
     });
+    // ⚠️ **容器先取好** —— 重置要跑一会儿（逐行删），用户可能在这期间离开
+    //   这一页 ⇒ ⇒ 离开之后 `ref` 不能再用，而「读数作废」这一步**不许跳过**。
+    final container = ProviderScope.containerOf(context);
     try {
       final result = await ref
           .read(telencephalonClientProvider)
           .resetAllMemories(_typed.text.trim());
+      // ⚠️ **盘上清空了 ⇒ 界面上的读数必须跟着走**（2026-12-05 真机）——
+      //   记忆列表住在常驻的 provider 里、图谱住在记忆中心那一屏的状态里
+      //   ⇒ ⇒ 不作废 ⇒ ⇒ 回到那两页看到的仍是**重置前**的旧读数
+      //   ⇒ ⇒ 「清空了」与「没清空」同形。
+      //   · 列表：直接作废那个 provider（没人挂着也作废 ⇒ 下次读是新读数）；
+      //   · 图谱等自己缓存的面：听世代号自己重取（见 `memoryGenerationProvider`）。
+      //   ⚠️ **不问删掉了几条**——哪怕一条都没删（本来就没有），读数也以盘上为准。
+      container.invalidate(memoryNotifierProvider);
+      container.read(memoryGenerationProvider.notifier).state++;
       if (!mounted) return;
       setState(() {
         _outcome = result;

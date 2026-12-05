@@ -3503,11 +3503,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoryResetDesc =>
-      'Delete every memory this brain\'s current identity holds: hot memories, cold memories, flashes, and the facts in its graph.';
+      'Delete every memory this brain\'s current identity holds: hot memories, cold memories, flashes, the facts in its graph, and the structure the ontology grew along with them (the built-in skeleton comes back on its own).';
 
   @override
   String get memoryResetKeeps =>
-      'Untouched: conversations, bookkeeping, identity and persona, and the documents in your library.';
+      'Untouched: conversations, bookkeeping, identity and persona, the documents in your library, and ontology template packages (re-ingest one to restore a model you built).';
 
   @override
   String get memoryResetPhrase => 'RESET ALL';
@@ -3528,12 +3528,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String memoryResetResult(int memories, int triples, int nodes) {
-    return 'Deleted $memories memories, $triples graph facts, $nodes entity nodes.';
+    return 'Deleted $memories memories, $triples graph facts, $nodes graph nodes.';
   }
 
   @override
   String memoryResetPartial(int memories, int triples, int nodes, int failed) {
-    return 'Deleted $memories memories, $triples graph facts, $nodes entity nodes; $failed could not be deleted (you can try again).';
+    return 'Deleted $memories memories, $triples graph facts, $nodes graph nodes; $failed could not be deleted (you can try again).';
   }
 
   @override

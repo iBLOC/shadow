@@ -6338,13 +6338,13 @@ abstract class AppLocalizations {
   /// No description provided for @memoryResetDesc.
   ///
   /// In en, this message translates to:
-  /// **'Delete every memory this brain\'s current identity holds: hot memories, cold memories, flashes, and the facts in its graph.'**
+  /// **'Delete every memory this brain\'s current identity holds: hot memories, cold memories, flashes, the facts in its graph, and the structure the ontology grew along with them (the built-in skeleton comes back on its own).'**
   String get memoryResetDesc;
 
   /// No description provided for @memoryResetKeeps.
   ///
   /// In en, this message translates to:
-  /// **'Untouched: conversations, bookkeeping, identity and persona, and the documents in your library.'**
+  /// **'Untouched: conversations, bookkeeping, identity and persona, the documents in your library, and ontology template packages (re-ingest one to restore a model you built).'**
   String get memoryResetKeeps;
 
   /// No description provided for @memoryResetPhrase.
@@ -6380,13 +6380,13 @@ abstract class AppLocalizations {
   /// No description provided for @memoryResetResult.
   ///
   /// In en, this message translates to:
-  /// **'Deleted {memories} memories, {triples} graph facts, {nodes} entity nodes.'**
+  /// **'Deleted {memories} memories, {triples} graph facts, {nodes} graph nodes.'**
   String memoryResetResult(int memories, int triples, int nodes);
 
   /// No description provided for @memoryResetPartial.
   ///
   /// In en, this message translates to:
-  /// **'Deleted {memories} memories, {triples} graph facts, {nodes} entity nodes; {failed} could not be deleted (you can try again).'**
+  /// **'Deleted {memories} memories, {triples} graph facts, {nodes} graph nodes; {failed} could not be deleted (you can try again).'**
   String memoryResetPartial(int memories, int triples, int nodes, int failed);
 
   /// No description provided for @memoryResetCapped.

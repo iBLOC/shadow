@@ -124,5 +124,61 @@ void main() {
       // ⇒ ⇒ 筛选完**还在**（以前是空的 —— 一条都对不上）。
       expect(state.filteredMemories, hasLength(1));
     });
+
+    /// **资源行不是记忆**（2026-12-05）—— 端脑的书签（MCP／技能／wasm
+    /// 元数据）也住在海马体里（dimension=resources）⇒ 读面不筛 ⇒ 「完全
+    /// 重置」后列表里还有 ⇒ 用户看着「记忆没清空」（那是书签不是记忆）。
+    /// 重置刻意不删 resources ⇒ 读面对齐：页面能显示的，重置都清得掉。
+    test('资源行（resources）不进记忆列表（书签不是记忆）', () async {
+      http.responseBody = jsonEncode([
+        {
+          'id': 'm1',
+          'uri': 'user://note',
+          'content': '一条用户记忆',
+          'dimension': 'User',
+          'created_at': '2026-12-05T00:00:00Z',
+        },
+        {
+          'id': 'r1',
+          'uri': 'telencephalon:mcp:weather',
+          'content': 'weather MCP 服务器',
+          'dimension': 'Resources',
+          'created_at': '2026-12-05T00:00:00Z',
+        },
+      ]);
+      await notifier.loadMemories();
+
+      final ids = notifier.state.memories.map((m) => m.id).toList();
+      expect(ids, ['m1'], reason: 'resources 行不许显示成记忆');
+    });
+
+    test('搜索结果同样滤掉资源行', () async {
+      // ⚠️ **夹具抄真回包**：搜索面（POST /api/search）每行是
+      // `{memory: {…}, score: …}` 裹一层 —— 不是裸记忆行。
+      http.responseBody = jsonEncode([
+        {
+          'memory': {
+            'id': 'hit1',
+            'content': '一条真记忆',
+            'dimension': 'User',
+            'created_at': '2026-12-05T00:00:00Z',
+          },
+          'score': 0.9,
+        },
+        {
+          'memory': {
+            'id': 'hit2',
+            'content': 'weather MCP 服务器',
+            'dimension': 'Resources',
+            'created_at': '2026-12-05T00:00:00Z',
+          },
+          'score': 0.8,
+        },
+      ]);
+      await notifier.search('weather');
+
+      final ids = notifier.state.memories.map((m) => m.id).toList();
+      expect(ids, ['hit1'], reason: '搜索面同样不许把书签显示成记忆');
+    });
   });
 }

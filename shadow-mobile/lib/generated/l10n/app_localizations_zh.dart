@@ -3377,10 +3377,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get memoryResetTitle => '完全重置所有记忆';
 
   @override
-  String get memoryResetDesc => '把这台大脑当前身份里的记忆全部删掉：热记忆、冷记忆、闪念与图谱里的事实。';
+  String get memoryResetDesc =>
+      '把这台大脑当前身份里的记忆全部删掉：热记忆、冷记忆、闪念、图谱里的事实，以及本体里跟着长出来的结构（内置骨架会自己回来）。';
 
   @override
-  String get memoryResetKeeps => '不会动：会话记录、账本、身份与人格、资料库里的文档。';
+  String get memoryResetKeeps =>
+      '不会动：会话记录、账本、身份与人格、资料库里的文档、本体模板包（自己建的模型想恢复，重新导入即可）。';
 
   @override
   String get memoryResetPhrase => '完全重置';
@@ -3401,12 +3403,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String memoryResetResult(int memories, int triples, int nodes) {
-    return '已删除 $memories 条记忆、$triples 条图谱事实、$nodes 个实体节点。';
+    return '已删除 $memories 条记忆、$triples 条图谱事实、$nodes 个图谱节点。';
   }
 
   @override
   String memoryResetPartial(int memories, int triples, int nodes, int failed) {
-    return '已删除 $memories 条记忆、$triples 条图谱事实、$nodes 个实体节点；仍有 $failed 条没删掉（可以再试一次）。';
+    return '已删除 $memories 条记忆、$triples 条图谱事实、$nodes 个图谱节点；仍有 $failed 条没删掉（可以再试一次）。';
   }
 
   @override

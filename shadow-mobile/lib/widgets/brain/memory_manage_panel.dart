@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../generated/l10n/app_localizations.dart';
+import '../../providers/memory_generation_provider.dart';
 import '../../providers/telencephalon_provider.dart';
 import '../../screens/memory_screen.dart';
 import '../../services/documents/documents_client.dart';
@@ -176,6 +177,11 @@ class _MemoryManagePanelState extends ConsumerState<MemoryManagePanel> {
     final memory = ref.watch(memoryNotifierProvider);
     final hot = memory.hotMemories.length;
     final cold = memory.coldMemories.length;
+    // ⚠️ **记忆被整体改过（完全重置）⇒ 这一格缓存的图作废重取**（2026-12-05）。
+    //   列表那一面不归这里管（重置那一格直接作废 `memoryNotifierProvider`）。
+    ref.listen<int>(memoryGenerationProvider, (previous, next) {
+      if (previous != next) _loadGraph();
+    });
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

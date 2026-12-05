@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
+import 'package:shadow_mobile/providers/memory_generation_provider.dart';
 import 'package:shadow_mobile/providers/telencephalon_provider.dart';
 import 'package:shadow_mobile/screens/memory_center_screen.dart';
 import 'package:shadow_mobile/services/prefrontal_client.dart';
@@ -215,7 +216,110 @@ void main() {
         reason: '复制完要说一声',
       );
     });
+
+    /// ⚠️ **记忆被整体改过 ⇒ 缓存的图必须重取**（2026-12-05 真机：「清空所有
+    ///   记忆，本体记忆页面还能看到」）—— 图谱住在这一屏的状态里，还带一道
+    ///   「读过了」的闩 ⇒ ⇒ 闩上了就不再读 ⇒ ⇒ 重置完回来的仍是重置前的旧图。
+    testWidgets('记忆被整体改过（完全重置）⇒ 本体记忆那一格的图重取，不拿旧图', (
+      tester,
+    ) async {
+      final graph = _CountingGraphClient();
+      await pumpWidgetForTest(
+        tester,
+        ProviderScope(
+          overrides: [
+            telencephalonClientProvider.overrideWithValue(graph),
+            prefrontalClientProvider.overrideWithValue(_EmptyRowsClient()),
+          ],
+          child: app(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      await tester.tap(find.text('Ontology Memory'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(graph.calls, 1, reason: '第一次进这一格读一次（懒加载）');
+
+      // 负控：切走再切回**不多读**（闩的行为照旧 —— 重取只认「整体改过」）。
+      await tester.tap(find.text('Task Experience'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('Ontology Memory'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(graph.calls, 1, reason: '没被整体改过 ⇒ 不许多余读');
+
+      // 完全重置成功 ⇒ 世代号 +1。
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MemoryCenterScreen)),
+      );
+      container.read(memoryGenerationProvider.notifier).state++;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        graph.calls,
+        2,
+        reason: '「读过了」那道闩不许把重置前的旧图一直挂着',
+      );
+    });
+
+    testWidgets('记忆被整体改过（完全重置）⇒ 记忆管理那一格的图也重取', (
+      tester,
+    ) async {
+      final graph = _CountingGraphClient();
+      await pumpWidgetForTest(
+        tester,
+        ProviderScope(
+          overrides: [
+            telencephalonClientProvider.overrideWithValue(graph),
+            prefrontalClientProvider.overrideWithValue(_EmptyRowsClient()),
+          ],
+          child: app(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      await tester.tap(find.text('Memory management'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(graph.calls, 1, reason: '进这一格读一次');
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MemoryCenterScreen)),
+      );
+      container.read(memoryGenerationProvider.notifier).state++;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        graph.calls,
+        2,
+        reason: '记忆管理那一格缓存的图也要跟着盘上走',
+      );
+    });
   });
+}
+
+/// 会数「读了几次」的图客户端 —— 图的内容照旧（证据面是**次数**）。
+class _CountingGraphClient extends _GraphClient {
+  int calls = 0;
+
+  @override
+  Future<MemoryGraphView> fetchMemoryGraph({
+    String? center,
+    int limit = 60,
+  }) async {
+    calls++;
+    return super.fetchMemoryGraph(center: center, limit: limit);
+  }
+
+  @override
+  Future<List<FlowTraceSummary>> fetchRecentFlowTraces({int limit = 50}) async =>
+      const <FlowTraceSummary>[];
 }
 
 /// 假端脑客户端：图里有两枚节点。

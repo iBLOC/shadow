@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../generated/l10n/app_localizations.dart';
+import '../providers/memory_generation_provider.dart';
 import '../providers/telencephalon_provider.dart';
 import '../providers/shadow_name_provider.dart';
 import '../services/telencephalon/telencephalon_client.dart';
@@ -144,6 +145,15 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    // ⚠️ **记忆被整体改过（完全重置）⇒ 这一屏缓存的图作废重取**（2026-12-05）——
+    //   `_graphLoaded` 那道闩会让「读过了」的旧图一直挂着 ⇒ ⇒ 用户重置完回到
+    //   这一格看到的仍是重置前的图 ⇒ ⇒ 与「没清空」同形。中心也回到缺省
+    //   （原先点开的那枚节点已经被删了）；还没读过就照旧懒加载。
+    ref.listen<int>(memoryGenerationProvider, (previous, next) {
+      if (previous == next) return;
+      _centerOverride = null;
+      if (_graphLoaded) _loadGraph();
+    });
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Container(
