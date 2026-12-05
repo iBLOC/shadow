@@ -1,0 +1,388 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
+
+import '../l10n/current_l10n.dart';
+import '../services/background/background_run_provider.dart';
+import '../services/models/known_models.dart';
+import '../services/telencephalon/telencephalon_client.dart';
+import 'model_metadata_provider.dart';
+import 'telencephalon_provider.dart';
+
+/// neuron 本地模型**拉取状态**的唯一主人 —— 本地模型页与下载抽屉
+/// **同看这一份**。
+///
+/// ## 为什么要有这一层（2026-12-04「本地模型页重做」刀）
+///
+/// 以前「目录＋任务＋轮询＋完成侧效」整个住在下载抽屉
+/// （`NeuronDownloadSheet`）的 widget state 里 ⇒ 本地模型页要显示
+/// 「已下载／下载中」就得自己再来一套 ⇒ ⇒ 同一件事两处实现 ⇒ 漂
+/// （两份轮询、两份完成侧效 —— 元数据落两遍、ASR 注册两遍）。
+/// 现在状态与动作搬进这一个 notifier，两个面只是**渲染**它。
+///
+/// ## 完成侧效（谁来做）
+///
+/// 任务从「在跑」翻到「成功」的那一拍（只有**盯着轮询的那一位**看得见
+/// 翻转）：默认参数落 `model_metadata` ＋ ASR 条目自动注册引擎。
+/// ⚠️ 用户把页面和抽屉都关掉之后没人轮询 ⇒ 那一拍没人看见 ⇒ 与旧
+/// 行为同格（抽屉关了也一样）⇒ 重新进面时任务已是终态，元数据补不上
+/// —— 已知边界，如实记。
+class NeuronPullState {
+  /// neuron 目录（null ＝ 还在拉）。
+  final List<NeuronCatalogEntry>? catalog;
+
+  /// **读不到目录**的原因（界面说真话，不画成「没有模型」）。
+  final String? error;
+
+  /// 最近一次任务快照（jobId → job）。
+  final Map<String, NeuronPullJob> jobs;
+
+  /// 受理中的条目（防双击重复发起）。
+  final Set<String> starting;
+
+  /// 删除中的条目（防双击重复发起）。
+  final Set<String> deleting;
+
+  /// 要带给界面的一句话（ASR 注册失败等 —— notifier 没有 context，
+  /// SnackBar 由界面 `ref.listen` 弹）。
+  final String? notice;
+
+  const NeuronPullState({
+    this.catalog,
+    this.error,
+    this.jobs = const {},
+    this.starting = const {},
+    this.deleting = const {},
+    this.notice,
+  });
+
+  /// ⚠️ **可空字段是「保留」语义**（`?? this.X`）—— 部分更新不许把
+  /// 还没弹出去的 [notice]／还没显示的 [error] 顺手抹掉；真要清空走
+  /// [clearNotice]／[NeuronPullNotifier.load] 开头那份**整字段重建**。
+  NeuronPullState copyWith({
+    List<NeuronCatalogEntry>? catalog,
+    String? error,
+    Map<String, NeuronPullJob>? jobs,
+    Set<String>? starting,
+    Set<String>? deleting,
+    String? notice,
+  }) {
+    return NeuronPullState(
+      catalog: catalog ?? this.catalog,
+      error: error ?? this.error,
+      jobs: jobs ?? this.jobs,
+      starting: starting ?? this.starting,
+      deleting: deleting ?? this.deleting,
+      notice: notice ?? this.notice,
+    );
+  }
+
+  /// 任务 → 目录条目（engine ＋ reference 各自对上就算同一条）。
+  NeuronCatalogEntry? entryForJob(NeuronPullJob job) {
+    for (final e in catalog ?? const <NeuronCatalogEntry>[]) {
+      if (e.engine == job.engine && (e.defaultRepo ?? '') == job.reference) {
+        return e;
+      }
+    }
+    return null;
+  }
+
+  /// 一条目录条目对应的任务（我们发起的按 jobId；接上的按 engine＋reference）。
+  NeuronPullJob? jobFor(NeuronCatalogEntry entry) {
+    for (final j in jobs.values) {
+      if (j.isActive &&
+          j.engine == entry.engine &&
+          j.reference == (entry.defaultRepo ?? '')) {
+        return j;
+      }
+    }
+    return null;
+  }
+
+  /// **还在跑的任务**（本地模型页「下载中」那一段）。
+  List<NeuronPullJob> get activeJobs =>
+      jobs.values.where((j) => j.isActive).toList(growable: false);
+}
+
+class NeuronPullNotifier extends StateNotifier<NeuronPullState> {
+  static final _log = Logger('NeuronPullNotifier');
+
+  final Ref _ref;
+  Timer? _poll;
+
+  /// ⚠️ **这一轮是不是「因为下载而拉起了前台服务」** —— 用来决定下载跑完
+  /// 之后该不该把常驻服务停掉（用户自己开着「后台常驻」时**不许**停）。
+  bool _downloadEngaged = false;
+
+  NeuronPullNotifier(this._ref) : super(const NeuronPullState());
+
+  TelencephalonClient get _client => _ref.read(telencephalonClientProvider);
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  /// 拉目录 ＋ 顺带接上**已经在跑**的任务（重开面不丢进度）。
+  Future<void> load() async {
+    // 显式清掉上一轮的 error（copyWith 是「保留」语义 ⇒ 清空走整字段
+    // 重建；notice 不动 —— 它可能还没被界面弹出去）。
+    state = NeuronPullState(
+      catalog: state.catalog,
+      jobs: state.jobs,
+      starting: state.starting,
+      deleting: state.deleting,
+      notice: state.notice,
+    );
+    try {
+      final catalogFuture = _client.neuronCatalog();
+      final jobsFuture = _client.neuronPullJobs();
+      final catalog = await catalogFuture;
+      final jobs = await jobsFuture;
+      if (!mounted) return;
+      state = state.copyWith(
+        catalog: catalog,
+        jobs: {for (final j in jobs) j.jobId: j},
+      );
+      _syncPolling();
+      // ⚠️ **下载在跑 ⇒ ⇒ 前台服务保活**（见 [_syncBackgroundService]）。
+      _syncBackgroundService();
+    } catch (e) {
+      // ⚠️ **读不到 ≠ 没有** —— 原因必须留给界面说真话。
+      if (!mounted) return;
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  /// ⚠️⚠️ **下载在跑 ⇒ ⇒ 前台服务必须在**（2026-12-05「后台下载」那一刀）
+  ///
+  /// App 退到后台 / 息屏 ⇒ ⇒ 系统可能掐掉进程 ⇒ ⇒ 大脑（连同正在下的
+  /// 模型）一起没 ⇒ ⇒ 下载停在半路 ⇒ ⇒ 「切出去一会儿回来，下载不动了」。
+  /// ⇒ ⇒ 下载期间拉起前台服务保活，**通知里带百分比** ⇒ ⇒ 用户在通知
+  /// 栏看得见「下到哪儿了」。
+  ///
+  /// ⚠️ **下载跑完 ⇒ ⇒ 恢复常态** —— 用户自己开着「后台常驻」就保留
+  /// 常驻通知（内容换回去）；没开 ⇒ ⇒ 停掉（别留用户没要求的常驻）。
+  void _syncBackgroundService() {
+    final active = state.activeJobs;
+    if (active.isEmpty) {
+      if (_downloadEngaged) {
+        _downloadEngaged = false;
+        _ref.read(backgroundRunProvider.notifier).releaseAfterDownload();
+      }
+      return;
+    }
+    _downloadEngaged = true;
+    // ⚠️ **多条在跑 ⇒ 显示最靠前的那条**（百分比最高 ⇒ 最接近完成）。
+    final job = active.reduce(
+      (a, b) => (a.progressPercent ?? 0) >= (b.progressPercent ?? 0) ? a : b,
+    );
+    final l10n = currentL10n();
+    final percent = job.percentLabel;
+    final name = _shortModelName(job.reference);
+    final text = percent == null ? name : '$percent · $name';
+    _ref.read(backgroundRunProvider.notifier).ensureAliveForDownload(
+      title: l10n.modelDownloadRunningTitle,
+      text: text,
+    );
+  }
+
+  /// 引用 → 短名（`modelscope:Qwen/Qwen3-0.6B` ⇒ ⇒ `Qwen3-0.6B`）。
+  static String _shortModelName(String reference) {
+    var s = reference;
+    final colon = s.indexOf(':');
+    if (colon >= 0) s = s.substring(colon + 1);
+    final slash = s.lastIndexOf('/');
+    if (slash >= 0) s = s.substring(slash + 1);
+    return s.isEmpty ? reference : s;
+  }
+
+  /// 有活动任务 ⇒ 保证轮询在跑；没有 ⇒ 停表。
+  void _syncPolling() {
+    final anyActive = state.jobs.values.any((j) => j.isActive);
+    if (anyActive) {
+      _poll ??= Timer.periodic(
+        const Duration(milliseconds: 2000),
+        (_) => _tick(),
+      );
+    } else {
+      _poll?.cancel();
+      _poll = null;
+    }
+  }
+
+  /// 轮询一拍：刷新任务快照；有任务刚跑到终态 ⇒ 刷目录（available 翻绿）。
+  Future<void> _tick() async {
+    try {
+      final jobs = await _client.neuronPullJobs();
+      if (!mounted) return;
+      final finishedNow = jobs
+          .where(
+            (j) =>
+                (j.isDone || j.isFailed) &&
+                state.jobs[j.jobId]?.isActive == true,
+          )
+          .map((j) => j.jobId)
+          .toList();
+      state = state.copyWith(
+        jobs: {for (final j in jobs) j.jobId: j},
+      );
+      // ⚠️ **下载在跑 ⇒ ⇒ 前台服务保活**（通知里带百分比）。
+      _syncBackgroundService();
+      if (finishedNow.isNotEmpty) {
+        // ⚠️ **下载成功 ⇒ 默认参数自动落**（catalog_download 那一刀）——
+        // 只挑「这一拍刚跑完且成功」的任务，失败/取消不落（盘上没有的
+        // 模型不该有元数据徽章）。
+        final succeeded = jobs
+            .where((j) => finishedNow.contains(j.jobId) && j.isDone)
+            .toList();
+        for (final j in succeeded) {
+          final entry = state.entryForJob(j);
+          if (entry == null) continue;
+          await _saveDefaultsFor(entry);
+          // ⚠️ **ASR 模型下载完 ⇒ 自动注册那枚引擎**（「添加自持模型」
+          // 这条出口自己把注册接上 —— 用户不用知道「注册」这一手）。
+          await _registerAsrIfNeeded(entry);
+        }
+        await load();
+      } else {
+        _syncPolling();
+      }
+    } catch (_) {
+      // 轮询失败不弹全局错误 —— 下一拍再试（界面已有任务快照可看）。
+    }
+  }
+
+  /// 默认参数落盘 —— **best-effort**：失败只记日志（徽章缺一块 ≠ 下载
+  /// 失败，轮询不该被它打断）。
+  Future<void> _saveDefaultsFor(NeuronCatalogEntry entry) async {
+    try {
+      await _ref
+          .read(modelMetadataProvider.notifier)
+          .save(
+            catalogDownloadMetadata(
+              modelId: entry.modelId,
+              catalogCapabilities: entry.capabilities,
+            ),
+          );
+    } catch (e) {
+      _log.warning('目录模型默认参数落盘失败 (${entry.id}): $e');
+    }
+  }
+
+  /// **下载完的 ASR 模型 ⇒ 自动注册**（端脑注册面 `engine=candle|whisper`
+  /// ⇒ 200；`sherpa`／`tract` 那一族 ⇒ 500「Invalid ASR engine」）。
+  ///
+  /// ⚠️ **引擎名不猜**：用目录条目自带的 `engine_impl`（大脑自报的真
+  /// AsrImpl 名），客户端不许自己拼。
+  /// ⚠️ **失败要带出去**（[NeuronPullState.notice] ⇒ 界面弹 SnackBar，
+  /// 不许静悄悄、也不许换个引擎名糊过去）。
+  Future<void> _registerAsrIfNeeded(NeuronCatalogEntry entry) async {
+    if (!shouldRegisterAsrEngine(entry)) {
+      // ⚠️ 不注册的理由**要说清楚**（条目没带 asr 能力词／engine_impl）。
+      _log.warning(
+        '不注册 ASR 引擎（条目没带可用的 asr 能力词／engine_impl）(${entry.id})',
+      );
+      return;
+    }
+    final engine = entry.engineImpl;
+    try {
+      await _client.neuronRegisterModel(
+        capability: 'asr',
+        modelId: entry.modelId,
+        engine: engine,
+        pathOrRepo: entry.path,
+      );
+      _log.info('ASR 引擎已注册 (${entry.id}, engine=$engine)');
+    } catch (e) {
+      // ⚠️ **说真话**：注册失败 ≠ 下载失败，但**不许当没事发生**。
+      _log.warning('ASR 引擎注册失败 (${entry.id}, engine=$engine): $e');
+      if (mounted) state = state.copyWith(notice: '语音识别引擎注册失败：$e');
+    }
+  }
+
+  /// 界面弹完 SnackBar 后把话收走（下一次变化才再触发监听）。
+  void clearNotice() {
+    if (state.notice != null) {
+      state = NeuronPullState(
+        catalog: state.catalog,
+        error: state.error,
+        jobs: state.jobs,
+        starting: state.starting,
+        deleting: state.deleting,
+      );
+    }
+  }
+
+  /// 删除一枚已下载模型：DELETE（真删盘上目录）→ 刷目录。
+  ///
+  /// ⚠️ **失败抛给调用方** —— 确认对话框与 SnackBar 是界面那一格的事
+  /// （页面与抽屉各自说真话）；这里的 `deleting` 闩只防双击。
+  Future<void> delete(NeuronCatalogEntry entry) async {
+    state = state.copyWith(deleting: {...state.deleting, entry.id});
+    try {
+      await _client.neuronDeleteModel(engine: entry.engine, id: entry.modelId);
+      await load();
+    } finally {
+      if (mounted) {
+        state = state.copyWith(
+          deleting: state.deleting.where((id) => id != entry.id).toSet(),
+        );
+      }
+    }
+  }
+
+  /// 发起下载：reference 用条目的 default_repo，id 用去前缀的 modelId。
+  /// 失败**抛给调用方**（SnackBar 由界面弹）。
+  Future<void> download(NeuronCatalogEntry entry) async {
+    final reference = entry.defaultRepo;
+    if (reference == null || reference.isEmpty) return;
+    final key = entry.id;
+    state = state.copyWith(starting: {...state.starting, key});
+    try {
+      final jobId = await _client.neuronPull(
+        reference: reference,
+        engine: entry.engine,
+        id: entry.modelId,
+      );
+      if (!mounted) return;
+      state = state.copyWith(
+        jobs: {
+          ...state.jobs,
+          jobId: NeuronPullJob(
+            jobId: jobId,
+            status: 'pending',
+            reference: reference,
+            engine: entry.engine,
+            bytesDownloaded: 0,
+          ),
+        },
+      );
+      _syncPolling();
+    } finally {
+      if (mounted) {
+        state = state.copyWith(
+          starting: state.starting.where((id) => id != key).toSet(),
+        );
+      }
+    }
+  }
+
+  /// 取消一个任务。失败抛给调用方（界面弹 SnackBar）。
+  Future<void> cancel(String jobId) async {
+    await _client.neuronPullCancel(jobId);
+    await _tick();
+  }
+}
+
+/// **keepAlive**（非 autoDispose）—— 页面与抽屉共用一份；轮询只在有
+/// 活动任务时跑（`_syncPolling` 自己停表），没有任务时不占任何循环。
+///
+/// ⚠️ 构造**不发请求** —— 首次 `load()` 由进面的那一格（页面/抽屉的
+/// initState 微任务）触发，不许在 provider 初始化的同步栈里碰网络。
+final neuronPullProvider =
+    StateNotifierProvider<NeuronPullNotifier, NeuronPullState>((ref) {
+      return NeuronPullNotifier(ref);
+    });

@@ -384,14 +384,26 @@ class _DownloadingCard extends StatelessWidget {
             const SizedBox(height: 8),
             LinearProgressIndicator(value: progress),
             const SizedBox(height: 6),
-            Text(
-              total == null
-                  ? l10n.providersDownloadReceived(job.bytesDownloaded)
-                  : l10n.providersDownloadProgress(
-                      job.bytesDownloaded,
-                      total,
-                    ),
-              style: theme.textTheme.labelSmall,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    total == null
+                        ? l10n.providersDownloadReceived(job.bytesDownloaded)
+                        : l10n.providersDownloadProgress(
+                            job.bytesDownloaded,
+                            total,
+                          ),
+                    style: theme.textTheme.labelSmall,
+                  ),
+                ),
+                // ⚠️ **百分比**（服务端算的）⇒ ⇒ 算不出就不显示（不编）。
+                if (job.percentLabel != null)
+                  Text(
+                    job.percentLabel!,
+                    style: theme.textTheme.labelSmall,
+                  ),
+              ],
             ),
           ],
         ),

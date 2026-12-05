@@ -503,7 +503,9 @@ class _EntryTile extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                progress == null ? downloadingLabel : '',
+                // ⚠️ **百分比**（服务端算的：分母＝这份计划要下多少字节）
+                // ⇒ ⇒ 算不出时退回「下载中」**不显示假百分比**。
+                j.percentLabel ?? downloadingLabel,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelSmall,

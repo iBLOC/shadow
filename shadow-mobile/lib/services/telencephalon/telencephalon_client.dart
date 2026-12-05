@@ -3442,6 +3442,15 @@ class NeuronPullJob {
   final String engine;
   final int bytesDownloaded;
   final int? totalBytes;
+
+  /// ⚠️ **服务端算好的百分比**（0..100）—— 分母是「这份计划要下多少字节」
+  /// ⇒ ⇒ 客户端不必自己猜分母 ⇒ ⇒ 「有时有百分比、有时只有字节数」
+  /// （源不一致导致的）这件事在服务端就没了。
+  ///
+  /// ⚠️ **null ＝ 算不出**（远端没报大小）⇒ ⇒ 界面显示「已收 X 字节」
+  /// **不显示假百分比**（假百分比比没有更坏：它说「快好了」，其实才下
+  /// 了一个头）。
+  final double? percent;
   final String? currentFile;
   final String? error;
 
@@ -3452,6 +3461,7 @@ class NeuronPullJob {
     required this.engine,
     required this.bytesDownloaded,
     this.totalBytes,
+    this.percent,
     this.currentFile,
     this.error,
   });
@@ -3463,9 +3473,30 @@ class NeuronPullJob {
         engine: json['engine'] as String? ?? '',
         bytesDownloaded: json['bytes_downloaded'] as int? ?? 0,
         totalBytes: json['total_bytes'] as int?,
+        // ⚠️ **百分比**（服务端算的）—— 可能是 null（算不出）⇒ ⇒ 不许
+        // 自己编一个 ⇒ ⇒ 老服务端没有这一格时也不炸。
+        percent: (json['percent'] as num?)?.toDouble(),
         currentFile: json['current_file'] as String?,
         error: json['error'] as String?,
       );
+
+  /// ⚠️ **百分比（0..100）** —— 服务端给的优先；服务端没给（老服务端）
+  /// ⇒ ⇒ 自己按字节算（分母是 `totalBytes`）⇒ ⇒ 两边口径一致。
+  ///
+  /// ⚠️ **算不出就是 null** —— 不许拿「已收字节」冒充百分比。
+  double? get progressPercent {
+    if (percent != null) return percent!.clamp(0.0, 100.0);
+    final total = totalBytes;
+    if (total == null || total <= 0) return null;
+    return (bytesDownloaded / total * 100).clamp(0.0, 100.0);
+  }
+
+  /// 百分比文本（「42%」）—— 算不出时是 null（界面别显示假百分比）。
+  String? get percentLabel {
+    final p = progressPercent;
+    if (p == null) return null;
+    return '${p.round()}%';
+  }
 
   /// 还在跑（要不要继续轮询）。
   bool get isActive => status == 'pending' || status == 'in_progress';

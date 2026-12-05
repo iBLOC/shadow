@@ -139,6 +139,76 @@ class BackgroundRunService {
     }
   }
 
+  /// ⚠️⚠️ **下载在跑时的常驻通知**（2026-12-05「后台下载」那一刀）——
+  ///
+  /// App 退到后台 / 息屏 ⇒ ⇒ 系统可能掐掉进程 ⇒ ⇒ **大脑（连同正在下
+  /// 的模型）一起没** ⇒ ⇒ 下载停在半路（用户看到的现象：「切出去一会儿
+  /// 回来，下载不动了」）。⇒ ⇒ 下载期间**前台服务必须在**（哪怕用户没开
+  /// 「后台常驻」开关）⇒ ⇒ 保活 ＋ 通知里显示**百分比**。
+  ///
+  /// ⚠️ **服务没起就先起**；已经起着就只更新通知内容 ⇒ ⇒ 幂等。
+  ///
+  /// ⚠️ **不挂「停止」按钮** —— 那个按钮停的是**常驻服务**（不是下载）
+  /// ⇒ ⇒ 在下载通知上挂它＝「按了以为停掉了下载，其实下载还在跑」⇒ ⇒
+  /// 取消下载走**界面上的取消按钮**（它真能停：竖取消旗 ⇒ 下载循环真停）。
+  Future<bool> showDownloadNotice({
+    required String title,
+    required String text,
+  }) async {
+    try {
+      // ⚠️ **初始化也在 try 里** —— 非 Android 平台 / 单测环境没有这个
+      // 通道 ⇒ ⇒ MissingPluginException ⇒ ⇒ 不许因此把调用方的流程炸了
+      //（保活是增强）。
+      await ensureInitialized();
+      if (await isRunning) {
+        await FlutterForegroundTask.updateService(
+          notificationTitle: title,
+          notificationText: text,
+        );
+        return true;
+      }
+      // Android 13+ 不批 POST_NOTIFICATIONS ⇒ 通知不显示，但服务照样跑
+      // （保活不依赖「看得见」）。
+      final permission = await FlutterForegroundTask.checkNotificationPermission();
+      if (permission != NotificationPermission.granted) {
+        await FlutterForegroundTask.requestNotificationPermission();
+      }
+      final result = await FlutterForegroundTask.startService(
+        serviceId: _serviceId,
+        serviceTypes: [ForegroundServiceTypes.dataSync],
+        notificationTitle: title,
+        notificationText: text,
+        callback: backgroundTaskCallback,
+      );
+      final ok = result is ServiceRequestSuccess;
+      if (ok) {
+        _log.info('前台服务已启动（下载保活，id=$_serviceId, type=dataSync）');
+      } else {
+        _log.warning('前台服务启动失败: $result');
+      }
+      return ok;
+    } catch (e) {
+      _log.warning('下载保活通知失败: $e');
+      return false;
+    }
+  }
+
+  /// 恢复「常驻通知」自己的身份（下载跑完之后调用）。
+  Future<bool> restoreKeepAliveNotice() async {
+    if (!await isRunning) return true;
+    final l10n = currentL10n();
+    try {
+      await FlutterForegroundTask.updateService(
+        notificationTitle: l10n.backgroundServiceTitle,
+        notificationText: l10n.backgroundServiceText,
+      );
+      return true;
+    } catch (e) {
+      _log.warning('恢复常驻通知失败: $e');
+      return false;
+    }
+  }
+
   /// 已经在电池优化白名单里？（ true = 系统不会对本进程做激进省电。）
   Future<bool> get isIgnoringBatteryOptimizations =>
       FlutterForegroundTask.isIgnoringBatteryOptimizations;

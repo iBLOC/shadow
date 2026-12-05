@@ -1195,6 +1195,9 @@ export interface NeuronPullJob {
   engine: string;
   bytes_downloaded: number;
   total_bytes?: number;
+  /** ⚠️ **服务端算好的百分比**（0..100）—— 分母＝这份计划要下多少字节；
+   *  算不出时为 undefined（**不编**一个假的）。 */
+  percent?: number;
   current_file?: string;
   error?: string;
 }

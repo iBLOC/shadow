@@ -72,7 +72,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 8;
+export const RULE_COUNT = 11;
 
 /** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则 ⇒ ⇒ 不用怕反斜杠被吃）。 */
 function hits(src, needle) {
@@ -130,6 +130,16 @@ export function evaluate(sources) {
   const desktopLib = sources.desktopLib || '';
   const mobileClient = sources.mobileClient || '';
   const mobileSheet = sources.mobileSheet || '';
+  const plan = sources.plan || '';
+  const jobsStore = sources.jobsStore || '';
+  const jobFile = sources.job || '';
+  const pullerPlan = sources.pullerPlan || '';
+  const mobilePullProvider = sources.mobilePullProvider || '';
+  const mobileBackgroundService = sources.mobileBackgroundService || '';
+  const mobileBackgroundProvider = sources.mobileBackgroundProvider || '';
+  const mobileArbZh = sources.mobileArbZh || '';
+  const desktopCard = sources.desktopCard || '';
+  const desktopClient = sources.desktopClient || '';
 
   // N1 —— 国内默认源（合并段排序 ＋ default_repo 跟第一源 ＋ 露出 recommended）
   {
@@ -180,21 +190,32 @@ export function evaluate(sources) {
       add('N3', 'neuron/src/models/resumable.rs',
         '共享续传不在了（缺：' + missing.join('、') + '）⇒ ⇒ 断流一次就从头再来');
     }
-    if (hits(modelscope, 'fetch_file_resumable') === 0) {
-      add('N3', 'neuron/src/models/modelscope.rs',
-        'ModelScope 源不再走共享续传 ⇒ ⇒ 大文件一次性读进内存，断链必死');
+    // 负控（只判实现段）：one-shot 的 `resp.bytes()` 不许回来（**两个源都判**）。
+    for (const [src, label, where] of [
+      [modelscope, 'ModelScope 源', 'neuron/src/models/modelscope.rs'],
+      [huggingface, 'HuggingFace 源', 'neuron/src/models/huggingface.rs'],
+    ]) {
+      if (hits(src, '.bytes()') > 0) {
+        add('N3', where, label + '又把整个文件 `resp.bytes()` 读进内存了 ⇒ ⇒ one-shot 回潮');
+      }
     }
-    // 负控（只判实现段）：one-shot 的 `resp.bytes()` 不许回来。
-    if (hits(modelscope, '.bytes()') > 0) {
-      add('N3', 'neuron/src/models/modelscope.rs',
-        'ModelScope 源又把整个文件 `resp.bytes()` 读进内存了 ⇒ ⇒ one-shot 回潮');
-    }
-    const missingDelegate = requireAll(huggingface, [
+    // ⚠️ **委托链**：两个源 ⇒ 计划层 ⇒ 共享续传实现（三段）。
+    // 续传规则**只有一份** ⇒ ⇒ 变异只打掉一份时，另一份不会把断言喂饱。
+    const missingPlanBridge = requireAll(plan, [
       'super::resumable::fetch_file_resumable(',
     ]);
-    if (missingDelegate.length > 0) {
-      add('N3', 'neuron/src/models/huggingface.rs',
-        'HuggingFace 源不再委托共享实现 ⇒ ⇒ 同一条续传规则两份实现，变异只打掉一份另一份会把断言喂饱');
+    if (missingPlanBridge.length > 0) {
+      add('N3', 'neuron/src/models/plan.rs',
+        '计划层不再委托共享续传实现 ⇒ ⇒ 续传规则又有第二份实现');
+    }
+    // 负控：任何源**不许自己写续传**（自己发 Range 头）。
+    for (const [src, label, where] of [
+      [modelscope, 'ModelScope 源', 'neuron/src/models/modelscope.rs'],
+      [huggingface, 'HuggingFace 源', 'neuron/src/models/huggingface.rs'],
+    ]) {
+      if (hits(src, 'reqwest::header::RANGE') > 0) {
+        add('N3', where, label + '自己发 Range 头 ⇒ ⇒ 续传规则又长出第二份实现');
+      }
     }
   }
 
@@ -306,6 +327,140 @@ export function evaluate(sources) {
     }
   }
 
+  // N9 —— **「下载计划」层**：总量 ＋ 整文件跳过 ＋ 半截续传 ＋ 递归树
+  //       —— 百分比算得出来的**前提**（分母必须是「真要下的那些字节」）。
+  {
+    const missingPlan = requireAll(plan, [
+      'pub struct DownloadPlan',
+      'pub fn total_bytes',
+      'pub fn filter_preferred',
+      'pub async fn execute_plan',
+      'pub async fn is_complete',
+      'part_path_for',
+    ]);
+    if (missingPlan.length > 0) {
+      add('N9', 'neuron/src/models/plan.rs',
+        '「下载计划」层不在了（缺：' + missingPlan.join('、') + '）⇒ ⇒ 总量/跳过/续传又散回各源 ⇒ ⇒ 两条源腿行为不一致（一条有百分比、一条没有）');
+    }
+    const missingHfPlan = requireAll(huggingface, [
+      'super::plan::execute_plan(',
+      // ⚠️ **LFS 文件的字节数在 `lfs.size`**（`size` 是指针文件的大小，
+      // 约 134 字节）⇒ ⇒ 只读 `size` ⇒ 一个 4 GB 权重被记成 134 字节
+      // ⇒ ⇒ 百分比瞬间「100%」。
+      'entry["lfs"]["size"]',
+      // ⚠️ **递归树** —— `recursive=false` ⇒ 嵌套权重压根不在清单里。
+      'recursive=true',
+    ]);
+    if (missingHfPlan.length > 0) {
+      add('N9', 'neuron/src/models/huggingface.rs',
+        'HuggingFace 腿没走计划层 / 没取 LFS 尺寸 / 没递归（缺：' + missingHfPlan.join('、') + '）⇒ ⇒ 这条腿算不出百分比，且嵌套权重不下');
+    }
+    const missingMsPlan = requireAll(modelscope, [
+      'super::plan::execute_plan(',
+    ]);
+    if (missingMsPlan.length > 0) {
+      add('N9', 'neuron/src/models/modelscope.rs',
+        'ModelScope 腿不再走计划层 ⇒ ⇒ 两条源腿的跳过/续传/进度口径开始分叉');
+    }
+  }
+
+  // N10 —— **百分比**：服务端算 ＋ 两端都显示（且**算不出就不显示**）。
+  {
+    const missingServer = requireAll(handlers, [
+      '"percent": job.percent()',
+    ]);
+    if (missingServer.length > 0) {
+      add('N10', 'neuron/src/models/handlers.rs',
+        '任务面不再露 percent ⇒ ⇒ 客户端得自己猜分母 ⇒ ⇒ 百分比时有时无');
+    }
+    const missingJobPercent = requireAll(jobFile, [
+      'pub fn percent(',
+    ]);
+    if (missingJobPercent.length > 0) {
+      add('N10', 'neuron/src/models/job.rs',
+        '任务上不再有 percent() ⇒ ⇒ 服务端算不出百分比');
+    }
+    const missingMobileParse = requireAll(mobileClient, [
+      "json['percent'] as num?",
+    ]);
+    if (missingMobileParse.length > 0) {
+      add('N10', 'shadow-mobile/lib/services/telencephalon/telencephalon_client.dart',
+        '客户端不再解析 percent ⇒ ⇒ 移动端看不到百分比');
+    }
+    const missingMobileShow = requireAll(mobileSheet, [
+      'j.percentLabel',
+    ]);
+    if (missingMobileShow.length > 0) {
+      add('N10', 'shadow-mobile/lib/widgets/models/neuron_download_sheet.dart',
+        '下载抽屉不显示百分比 ⇒ ⇒ 用户只看见一根不知道走到哪的条');
+    }
+    const missingDesktopShow = requireAll(desktopCard, [
+      'job.percent != null',
+    ]);
+    if (missingDesktopShow.length > 0) {
+      add('N10', 'shadow-desktop/src/components/models/NeuronCatalogCard.tsx',
+        '桌面端任务卡不显示百分比 ⇒ ⇒ 桌面与移动两端口径不一致');
+    }
+    const missingDesktopType = requireAll(desktopClient, [
+      'percent?: number;',
+    ]);
+    if (missingDesktopType.length > 0) {
+      add('N10', 'shadow-desktop/src/lib/telencephalonClient.ts',
+        '桌面端任务类型里没有 percent ⇒ ⇒ 服务端给了也接不住');
+    }
+  }
+
+  // N11 —— **后台下载**：进程被杀也能续 ＋ 下载期间前台服务保活（通知带
+  //       百分比）⇒ ⇒ 「切出去一会儿回来，下载不动了」这一格被治。
+  {
+    const missingStore = requireAll(jobsStore, [
+      'pub struct PendingJob',
+      'pub fn load(',
+      'pub fn save(',
+    ]);
+    if (missingStore.length > 0) {
+      add('N11', 'neuron/src/models/jobs_store.rs',
+        '「未完成任务表」不在了（缺：' + missingStore.join('、') + '）⇒ ⇒ 进程被杀 ⇒ ⇒ 任务连同进度一起消失 ⇒ ⇒ 没人去发起那一次续传');
+    }
+    const missingResume = requireAll(pullerPlan, [
+      'pub fn resume_pending(',
+    ]);
+    if (missingResume.length > 0) {
+      add('N11', 'neuron/src/models/puller.rs',
+        '启动续跑不在了 ⇒ ⇒ 表里的未完成任务没人接手');
+    }
+    const missingKeepAlive = requireAll(mobilePullProvider, [
+      'ensureAliveForDownload(',
+      'releaseAfterDownload(',
+    ]);
+    if (missingKeepAlive.length > 0) {
+      add('N11', 'shadow-mobile/lib/providers/neuron_pull_provider.dart',
+        '下载期间不拉起前台服务（缺：' + missingKeepAlive.join('、') + '）⇒ ⇒ App 退到后台被系统杀掉 ⇒ ⇒ 下载停在半路');
+    }
+    const missingNotice = requireAll(mobileBackgroundService, [
+      'showDownloadNotice(',
+    ]);
+    if (missingNotice.length > 0) {
+      add('N11', 'shadow-mobile/lib/services/background/background_run_service.dart',
+        '前台服务没有「下载通知」这一格 ⇒ ⇒ 保活时通知不显示下载进度');
+    }
+    const missingRelease = requireAll(mobileBackgroundProvider, [
+      'ensureAliveForDownload(',
+      'releaseAfterDownload(',
+    ]);
+    if (missingRelease.length > 0) {
+      add('N11', 'shadow-mobile/lib/services/background/background_run_provider.dart',
+        '常驻 notifier 没有下载保活入口 ⇒ ⇒ 前台服务不是唯一写入口 ⇒ ⇒ 状态会漂');
+    }
+    const missingL10n = requireAll(mobileArbZh, [
+      '"modelDownloadRunningTitle"',
+    ]);
+    if (missingL10n.length > 0) {
+      add('N11', 'shadow-mobile/lib/l10n/app_zh.arb',
+        '没有「正在下载模型」这句文案 ⇒ ⇒ 通知只能显示裸百分比');
+    }
+  }
+
   return findings;
 }
 
@@ -359,6 +514,10 @@ function collectSources() {
     catalog: readSource(n('src', 'models', 'catalog.rs')),
     handlers: readSource(n('src', 'models', 'handlers.rs')),
     resumable: readSource(n('src', 'models', 'resumable.rs')),
+    plan: readSource(n('src', 'models', 'plan.rs')),
+    jobsStore: readSource(n('src', 'models', 'jobs_store.rs')),
+    job: readSource(n('src', 'models', 'job.rs')),
+    pullerPlan: readSource(n('src', 'models', 'puller.rs')),
     modelscope: readSource(n('src', 'models', 'modelscope.rs')),
     huggingface: readSource(n('src', 'models', 'huggingface.rs')),
     puller: readSource(n('src', 'models', 'puller.rs')),
@@ -370,6 +529,12 @@ function collectSources() {
     desktopLib: readSource(s('shadow-desktop', 'src-tauri', 'src', 'lib.rs')),
     mobileClient: readSource(s('shadow-mobile', 'lib', 'services', 'telencephalon', 'telencephalon_client.dart')),
     mobileSheet: readSource(s('shadow-mobile', 'lib', 'widgets', 'models', 'neuron_download_sheet.dart')),
+    mobilePullProvider: readSource(s('shadow-mobile', 'lib', 'providers', 'neuron_pull_provider.dart')),
+    mobileBackgroundService: readSource(s('shadow-mobile', 'lib', 'services', 'background', 'background_run_service.dart')),
+    mobileBackgroundProvider: readSource(s('shadow-mobile', 'lib', 'services', 'background', 'background_run_provider.dart')),
+    mobileArbZh: readSource(s('shadow-mobile', 'lib', 'l10n', 'app_zh.arb')),
+    desktopCard: readSource(s('shadow-desktop', 'src', 'components', 'models', 'NeuronCatalogCard.tsx')),
+    desktopClient: readSource(s('shadow-desktop', 'src', 'lib', 'telencephalonClient.ts')),
     whisper: readSource(n('src', 'asr', 'whisper.rs')),
     melFilters: readBinarySource(n('src', 'asr', 'mel_filters.safetensors')),
   };
@@ -390,7 +555,10 @@ function compliantFixture() {
       'entry.sources.sort_by_key(|s| position);',
       'entry.default_repo = Some(first.reference.clone());',
     ].join(NL),
-    handlers: '"recommended": e.recommended,',
+    handlers: [
+      '"recommended": e.recommended,',
+      '"percent": job.percent(),',
+    ].join(NL),
     resumable: [
       'req.header(reqwest::header::RANGE, format!("bytes={offset}-"));',
       'headers().get(reqwest::header::CONTENT_RANGE)',
@@ -399,9 +567,29 @@ function compliantFixture() {
       'let mut stream = file_resp.bytes_stream();',
     ].join(NL),
     modelscope: [
-      'let written = crate::models::resumable::fetch_file_resumable(&client, &download_url, &dest_path, filename, bytes_downloaded, &progress_tx, "neuron/ms").await?;',
+      'super::plan::execute_plan(&client, &plan, dest_dir, |f| url, &tx, "neuron/ms", &cancel).await?;',
     ].join(NL),
-    huggingface: 'super::resumable::fetch_file_resumable(client, url, dest_path, display_name, bytes_before_file, progress_tx, "neuron/hf").await',
+    huggingface: [
+      'super::plan::execute_plan(&client, &plan, dest_dir, |f| url, &tx, "neuron/hf", &cancel).await?;',
+      'let size = entry["lfs"]["size"].as_u64().or_else(|| entry["size"].as_u64()).unwrap_or(0);',
+      'let tree_url = format!("{}/models/{}/tree/{}?recursive=true", api_base, model_id, revision);',
+    ].join(NL),
+    plan: [
+      'pub struct DownloadPlan {',
+      'pub fn total_bytes(&self) -> u64',
+      'pub fn filter_preferred(&self, preferred: &[&str]) -> DownloadPlan',
+      'pub async fn execute_plan<F>(',
+      'pub async fn is_complete(dest: &Path, size: u64) -> bool',
+      'use super::super::resumable::part_path_for;',
+      'super::resumable::fetch_file_resumable(',
+    ].join(NL),
+    jobsStore: [
+      'pub struct PendingJob {',
+      'pub fn load(&self) -> Vec<PendingJob>',
+      'pub fn save(&self, jobs: &[PendingJob]) -> std::io::Result<()>',
+    ].join(NL),
+    job: 'pub fn percent(&self) -> Option<f64>',
+    pullerPlan: 'pub fn resume_pending(&self) -> usize',
     puller: [
       'let (new_status, new_error) = match result {',
       'Ok(()) => (JobStatus::Completed, None),',
@@ -437,13 +625,27 @@ function compliantFixture() {
       "recommended: json['recommended'] as bool? ?? true,",
       "engineImpl: json['engine_impl'] as String? ?? '',",
       "source: json['source'] as String? ?? '',",
+      "percent: (json['percent'] as num?)?.toDouble(),",
     ].join(NL),
     mobileSheet: [
       "title: Text(l10n.providersDownloadLegacy(legacy.length)),",
       'ExpansionTile(',
       'if (entry.engineImpl.isNotEmpty)',
       'if ((j.error ?? \'\').isNotEmpty)',
+      'j.percentLabel ?? downloadingLabel,',
     ].join(NL),
+    mobilePullProvider: [
+      'ensureAliveForDownload(',
+      'releaseAfterDownload(',
+    ].join(NL),
+    mobileBackgroundService: 'showDownloadNotice({ required String title, required String text })',
+    mobileBackgroundProvider: [
+      'ensureAliveForDownload(',
+      'releaseAfterDownload(',
+    ].join(NL),
+    mobileArbZh: '\"modelDownloadRunningTitle\": \"正在下载模型\",',
+    desktopCard: 'job.percent != null',
+    desktopClient: 'percent?: number;',
     whisper: [
       'const EMBEDDED_MEL_FILTERS: &[u8] = include_bytes!("mel_filters.safetensors");',
       'Self::load_mel_safetensors_bytes(EMBEDDED_MEL_FILTERS, num_mel_bins)',
@@ -478,13 +680,17 @@ export function selfTest() {
     ['N1', (s) => ({ ...s, catalog: s.catalog.replace('entry.default_repo = Some(first.reference.clone());', '') })],
     ['N1', (s) => ({ ...s, handlers: s.handlers.replace('"recommended": e.recommended,', '') })],
     ['N2', (s) => ({ ...s, catalog: s.catalog.replace('pub const LEGACY_MODEL_IDS', 'pub const LEGACY_IDS') })],
-    ['N3', (s) => ({ ...s, modelscope: s.modelscope.replace('crate::models::resumable::fetch_file_resumable(&client', 'other::fetch(&client') })],
     ['N3', (s) => ({ ...s, modelscope: s.modelscope + NL + 'let bytes = resp.bytes().await;' })],
+    ['N3', (s) => ({ ...s, huggingface: s.huggingface + NL + 'req.header(reqwest::header::RANGE, "bytes=0-");' })],
+    ['N3', (s) => ({ ...s, plan: s.plan.replace('super::resumable::fetch_file_resumable(', 'own::fetch(') })],
     ['N4', (s) => ({ ...s, puller: s.puller.replace('Err(e) => (JobStatus::Failed, Some(e)),', 'Err(e) => (JobStatus::Failed, Some(e)), let _ = tokio::fs::remove_dir_all(&dest_dir).await;') })],
     ['N5', (s) => ({ ...s, encMobile: s.encMobile.replace('model_dir: data_dir.map(', 'model_dir: None, // data_dir.map') })],
     ['N6', (s) => ({ ...s, llmRegistry: s.llmRegistry.replace('self.try_register_downloaded(model_id)', 'self.try_register_downloaded("x")') })],
     ['N7', (s) => ({ ...s, mobileSheet: s.mobileSheet.replace('j.error', 'jobFailure') })],
     ['N8', (s) => ({ ...s, melFilters: 'deadbeef' })],
+    ['N9', (s) => ({ ...s, plan: s.plan.replace('pub fn total_bytes', 'pub fn total') })],
+    ['N10', (s) => ({ ...s, handlers: s.handlers.replace('\"percent\": job.percent(),', '') })],
+    ['N11', (s) => ({ ...s, pullerPlan: s.pullerPlan.replace('pub fn resume_pending(', 'pub fn nope(') })],
   ];
   for (const [rule, mutate] of mutations) {
     check(`变异 → 恰好 ${rule} 一条红`, () => {
@@ -495,9 +701,17 @@ export function selfTest() {
   }
 
   check('判据条数与 RULE_COUNT 一致（尺子自己也要被量）', () => {
-    assertEq(RULE_COUNT, 8, 'RULE_COUNT');
+    assertEq(RULE_COUNT, 11, 'RULE_COUNT');
     // N1 有两处落点（catalog ＋ handlers）—— 变异覆盖了两者。
     assertEq(mutations.filter(([r]) => r === 'N1').length, 2, 'N1 的变异道数');
+    // N9/N10/N11 各有**至少一道**变异（否则那三条判据可能压根没被量过）。
+    for (const rule of ['N9', 'N10', 'N11']) {
+      assertEq(
+        mutations.filter(([r]) => r === rule).length >= 1 ? 1 : 0,
+        1,
+        `${rule} 至少要有一道变异（不然那条判据没被量过）`,
+      );
+    }
   });
 
   return results;

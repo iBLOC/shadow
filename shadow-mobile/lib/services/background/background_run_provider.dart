@@ -109,6 +109,42 @@ class BackgroundRunNotifier extends StateNotifier<BackgroundRunState> {
     }
   }
 
+  /// ⚠️⚠️ **下载在跑 ⇒ ⇒ 常驻服务必须在**（2026-12-05「后台下载」那一刀）
+  ///
+  /// App 退到后台 / 息屏 ⇒ ⇒ 系统可能掐掉进程 ⇒ ⇒ 大脑（连同正在下的
+  /// 模型）一起没 ⇒ ⇒ 下载停在半路。⇒ ⇒ 下载期间**前台服务必须在**
+  /// ——**哪怕用户没开「后台常驻」开关**（那一档是「一直保活」，这一档是
+  /// 「下载别被掐」，两件事）。
+  ///
+  /// ⚠️ 失败不抛 —— 保活是增强，不能因为它把下载流程拖红。
+  Future<void> ensureAliveForDownload({
+    required String title,
+    required String text,
+  }) async {
+    try {
+      await _service.showDownloadNotice(title: title, text: text);
+      await refresh();
+    } catch (e) {
+      _log.warning('下载保活失败: $e');
+    }
+  }
+
+  /// 下载跑完 ⇒ ⇒ 恢复常态：**开关开着 ⇒ 保留常驻通知**（内容换回
+  /// 「Shadow 正在后台运行」）；**没开 ⇒ 停服务**（别留一个用户没要求的
+  /// 常驻通知）。
+  Future<void> releaseAfterDownload() async {
+    try {
+      if (state.enabled) {
+        await _service.restoreKeepAliveNotice();
+      } else {
+        await _service.stop();
+      }
+      await refresh();
+    } catch (e) {
+      _log.warning('下载收尾的常驻服务复位失败: $e');
+    }
+  }
+
   /// 电池优化白名单入口（设置页那一行）。
   Future<void> requestBatteryExemption() async {
     try {
