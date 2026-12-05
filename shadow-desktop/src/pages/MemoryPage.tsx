@@ -78,9 +78,16 @@ export function MemoryPage() {
     setNewMemory({ content: '', dimension: 'Agent' });
   };
 
-  const displayMemories = hasSearched
-    ? searchResults.map((r) => r.memory)
-    : memories;
+  // ⚠️ **资源行不是记忆**（2026-12-05）—— 端脑自己的书签（MCP 服务器／
+  //   技能／wasm 元数据）也住在海马体里（dimension=Resources）⇒ ⇒ 读面
+  //   不筛 ⇒「完全重置」后列表里还有 ⇒ 用户看着「记忆没清空」—— 那是
+  //   书签，不是记忆。重置那一格**刻意不删** resources（删了＝大脑装不起来）
+  //   ⇒ ⇒ 读面与重置口径对齐：**页面能显示的，重置都清得掉**。
+  const isUserVisibleMemory = (m: Memory) =>
+    m.dimension.toLowerCase() !== 'resources';
+  const displayMemories = (
+    hasSearched ? searchResults.map((r) => r.memory) : memories
+  ).filter(isUserVisibleMemory);
 
   return (
     <div className="page">
