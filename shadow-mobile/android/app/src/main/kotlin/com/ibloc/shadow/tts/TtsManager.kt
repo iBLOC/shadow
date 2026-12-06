@@ -2,6 +2,7 @@ package com.ibloc.shadow.tts
 
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.speech.tts.TextToSpeech
@@ -13,10 +14,36 @@ import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 import java.util.Locale
 
+/**
+ * **「默认引擎起不来 ⇒ 逐个显式试已装的引擎」**的判定格 —— **纯函数**
+ * （mockable android.jar 下可 JVM 单测；`TextToSpeech.SUCCESS` 是编译期
+ * 常量 ⇒ 进测试字节码不炸）。
+ *
+ * ⚠️ 为什么要这一格（2026-12-06 真机 503 截图）：`TextToSpeech(context, this)`
+ * 绑的是**系统默认**引擎 —— MIX 4 实测 `onInit: status=-1`（机器上只有
+ * `com.xiaomi.mibrain.speech`）⇒ 以前初始化失败就**永远**失败，回退腿
+ * 整条瘫 ⇒ 端脑腿一挂就彻底没声音。**默认引擎失败 ≠ 没有引擎**：显式
+ * 按包名逐个再试是标准救法（默认设置指向的引擎坏了/被禁用时尤其有效）。
+ */
+internal object TtsEngineRetry {
+    /** 保序去重＋丢弃空包名 —— 同一引擎包会注册多条 TTS_SERVICE，不去重会把同一引擎试一遍又一遍。 */
+    fun distinctPackages(packages: List<String?>): List<String> =
+        packages.filterNotNull().filter { it.isNotBlank() }.distinct()
+
+    /** 「这个实例能不能上岗」的闸 —— **第一个成功赢**，迟到的成功不许抢。 */
+    fun shouldAdmit(status: Int, alreadyInitialized: Boolean): Boolean =
+        status == TextToSpeech.SUCCESS && !alreadyInitialized
+}
+
 class TtsManager(private val context: Context) : TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var isInitialized = false
     private var pendingText: String? = null
+
+    /// 显式重试链的闸（只起一次）＋ 在途候选的强引用（**候选拿不到引用
+    /// 会被 GC 掐断初始化**；回调里也要能拿到实例本身）。
+    private var retryStarted = false
+    private val pendingCandidates = mutableListOf<TextToSpeech>()
 
     /// **端脑合成回来的音频**的播放器（MediaPlayer）。
     ///
@@ -33,31 +60,108 @@ class TtsManager(private val context: Context) : TextToSpeech.OnInitListener {
     }
 
     override fun onInit(status: Int) {
-        isInitialized = status == TextToSpeech.SUCCESS
-        AppLog.d("TtsManager", "onInit: isInitialized=$isInitialized, status=$status")
-        if (isInitialized) {
-            tts?.language = Locale.CHINA
-            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {
-                    _isSpeaking.value = true
-                }
-
-                override fun onDone(utteranceId: String?) {
-                    _isSpeaking.value = false
-                }
-
-                override fun onError(utteranceId: String?) {
-                    _isSpeaking.value = false
-                    AppLog.e("TtsManager", "onError: utteranceId=$utteranceId")
-                }
-
-                override fun onError(utteranceId: String?, errorCode: Int) {
-                    _isSpeaking.value = false
-                    AppLog.e("TtsManager", "onError: utteranceId=$utteranceId, errorCode=$errorCode")
-                }
-            })
-            pendingText?.let { speak(it); pendingText = null }
+        if (status == TextToSpeech.SUCCESS) {
+            AppLog.d("TtsManager", "onInit: default engine SUCCESS")
+            admitInstance(tts, "default")
+            return
         }
+        // ⚠️ **默认引擎失败 ≠ 没有引擎**（2026-12-06）—— 以前这里只把
+        // isInitialized 落 false ⇒ 一条回退腿整条瘫（真机 503 截图的
+        // 「Android 内置 TTS 没初始化」）。现在：起**显式重试链**，逐个
+        // 按包名试已装的引擎；清单与每一步都留痕（logcat 取证点）。
+        AppLog.w(
+            "TtsManager",
+            "onInit: default engine FAILED (status=$status) — starting explicit engine retry",
+        )
+        startExplicitEngineRetry()
+    }
+
+    /// **「这一格上岗」的唯一闸** —— 第一个成功赢；迟到的成功（别的
+    /// 候选也回了 SUCCESS）不许抢，就地关掉不漏资源。上岗三件事：
+    /// 语言、进度监听、把排队的那句放出来。
+    private fun admitInstance(instance: TextToSpeech?, source: String) {
+        if (instance == null) return
+        if (isInitialized) {
+            if (instance !== tts) runCatching { instance.shutdown() }
+            return
+        }
+        tts = instance
+        isInitialized = true
+        AppLog.d("TtsManager", "TTS ready via $source")
+        instance.language = Locale.CHINA
+        instance.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                _isSpeaking.value = true
+            }
+
+            override fun onDone(utteranceId: String?) {
+                _isSpeaking.value = false
+            }
+
+            override fun onError(utteranceId: String?) {
+                _isSpeaking.value = false
+                AppLog.e("TtsManager", "onError: utteranceId=$utteranceId")
+            }
+
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                _isSpeaking.value = false
+                AppLog.e("TtsManager", "onError: utteranceId=$utteranceId, errorCode=$errorCode")
+            }
+        })
+        pendingText?.let { speak(it); pendingText = null }
+    }
+
+    /// **显式引擎重试链** —— 用 PackageManager 枚举真装的 TTS 引擎
+    /// （`queryIntentServices` 不依赖任何 TextToSpeech 实例，默认引擎
+    /// 失败也能查），逐个按包名显式实例化；谁先成功谁上岗。
+    ///
+    /// ⚠️ **Android 11+ 包可见性**：manifest 必须带 `TTS_SERVICE` 的
+    /// `<queries>` 声明 ⇒ ⇒ 否则枚举恒空、重试链静默空转（那格「查不到」
+    /// 也要留痕）。⚠️ 全部失败 ⇒ isInitialized 照旧 false ⇒ Dart 侧的
+    /// 失败横幅原样走（那条人话没错，只是现在**先试尽了**才轮到它）。
+    private fun startExplicitEngineRetry() {
+        if (retryStarted) return
+        retryStarted = true
+        val pkgs = installedTtsEnginePackages(context)
+        if (pkgs.isEmpty()) {
+            AppLog.w(
+                "TtsManager",
+                "explicit retry: no installed TTS engines visible (package visibility?) — init stays failed",
+            )
+            return
+        }
+        AppLog.d("TtsManager", "explicit retry: installed engines=$pkgs — trying each")
+        for (pkg in pkgs) {
+            // ⚠️ 回调捕获构造完的那个实例本身（lateinit 在构造返回后才
+            // 赋值；onInit 经 looper 派发，构造线程是主线程 ⇒ 回调最早
+            // 也要等本方法返回 ⇒ 赋值必然先发生）。
+            lateinit var candidate: TextToSpeech
+            try {
+                candidate = TextToSpeech(context, { st ->
+                    pendingCandidates.remove(candidate)
+                    if (TtsEngineRetry.shouldAdmit(st, isInitialized)) {
+                        admitInstance(candidate, pkg)
+                    } else {
+                        AppLog.w(
+                            "TtsManager",
+                            "explicit retry: engine $pkg failed (status=$st, alreadyInitialized=$isInitialized)",
+                        )
+                        runCatching { candidate.shutdown() }
+                    }
+                }, pkg)
+            } catch (e: Exception) {
+                AppLog.w("TtsManager", "explicit retry: engine $pkg construction failed: $e")
+                continue
+            }
+            pendingCandidates.add(candidate)
+        }
+    }
+
+    private fun installedTtsEnginePackages(context: Context): List<String> {
+        val pm = context.packageManager
+        val intent = Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE)
+        val resolved = runCatching { pm.queryIntentServices(intent, 0) }.getOrDefault(emptyList())
+        return TtsEngineRetry.distinctPackages(resolved.map { it.serviceInfo?.packageName })
     }
 
     fun speak(text: String, lang: String = "zh-CN") {
@@ -169,6 +273,13 @@ class TtsManager(private val context: Context) : TextToSpeech.OnInitListener {
         tts?.shutdown()
         tts = null
         isInitialized = false
+        // ⚠️ **在途的显式重试候选一并收掉** —— 不收 ⇒ 回调迟到时对一个
+        // 已释放的 manager admit ⇒ 资源与状态都不干净。
+        for (candidate in pendingCandidates) {
+            runCatching { candidate.shutdown() }
+        }
+        pendingCandidates.clear()
+        retryStarted = false
         synchronized(this@TtsManager) {
             runCatching { mediaPlayer?.release() }
             mediaPlayer = null

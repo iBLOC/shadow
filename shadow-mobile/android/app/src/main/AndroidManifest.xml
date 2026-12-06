@@ -172,5 +172,13 @@
              ⇒ 必须在这里**点名**它 ⇒ ⇒ 否则永远查不到 ⇒ ⇒ 永远回落
              到系统分享面板（而界面会说「已分享到微信」⇒ ⇒ 界面在说谎）。 -->
         <package android:name="com.tencent.mm"/>
+        <!-- 系统 TTS 引擎（2026-12-06）—— 「默认引擎起不来 ⇒ 逐个显式
+             试已装的引擎」（TtsManager.startExplicitEngineRetry）要先用
+             PackageManager 枚举 TTS_SERVICE ⇒ ⇒ 没有这条声明，Android 11+
+             的包可见性会让枚举**恒空** ⇒ ⇒ 重试链静默空转 ⇒ ⇒ 回退腿
+             照旧瘫痪。 -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
+        </intent>
     </queries>
 </manifest>

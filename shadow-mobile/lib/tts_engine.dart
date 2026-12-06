@@ -529,7 +529,11 @@ class TtsEngine {
     // ⚠️ **先读回持久化的选择** —— 否则界面显示的永远是默认值，
     // 而用户明明选过别的引擎 ⇒ ⇒ 「界面在骗人」＋「说话用默认引擎」。
     await _loadPersistedConfig();
-    const maxRetries = 5;
+    // ⚠️ **8×500ms ≈ 4 秒**（2026-12-06）—— 原生那侧「默认引擎起不来
+    // ⇒ 逐个显式试已装引擎」（TtsManager.startExplicitEngineRetry）的
+    // 显式引擎初始化通常 1~2 秒 ⇒ ⇒ 5 次（2.5 秒）会在「默认引擎失败
+    // 慢 + 引擎初始化」叠加时把还在路上的成功误报成失败。
+    const maxRetries = 8;
     const retryDelay = Duration(milliseconds: 500);
 
     for (int i = 0; i < maxRetries; i++) {
