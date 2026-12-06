@@ -10,6 +10,8 @@
 
 ④ **⚠️ 仍然欠着的** —— ❶ **P0 真机级**：重出桌面 exe ⇒ ⇒ 本机引擎面板与模型页对**同一条任务**显示**同一个**百分比；分母缺失的任务**不显示**百分比（不是 `0%`）。❷ **P0 流水线级**：代理起来后推远端。❸ **P2 桌面下载抽屉/折叠段**：桌面端还没有移动端那套「装不下折叠段」（桌面账本极少触发，另刀）—— 沿用 㥱 条的记法。
 
+⑤ **⚠️ 圈码：本条占 U+3973（㥳）** —— 官方口径（父仓 `scripts/check-ledger-codepoint-take.mjs --verify`，**落笔前**那一遍才作数，2026-12-06）⇒ **U+3973：字形 0 ／ 码位串 0 ⇒ CLEAN（真空闲）**；负控 U+39CD（㧍）字形命中 ⇒ 扫描器**不是恒零的假读数** ✔｜桌面水位 㥱（U+3971）⇒ 下一枚 U+3972 已被占（串命中）⇒ ⇒ 取 U+3973。
+
 **Updated**: 2026-12-06 (㥱 **「这个降级桌面端也需要做出修改 桌面端应该可以使用web中兜底的语音api吧」—— 诚实降级上桌面** —— 而这一刀真正的收获:**兜底早就写好了，缺的是「哪几族失败有资格走它」** —— `tts.ts` 的 Web Speech 兜底（WebView2 系统语音）2026-11 就在，但触发族只有「没配模型」（5030/404/NoRegisteredModel）⇒ 本刀补的第二族「**配了但本机装不下**」（`model_too_large`／`InsufficientResources`／本机内存装不下）才是与移动端同族的病 —— 用户逐字（真机 voxcpm2 没声之后追问桌面），本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-06 | authority=measured | scope=project | source=用户逐字 | 改动=本仓〔`src/lib/tts.ts`：降级触发族两族分立（`isModelNotRegisteredError` 保留＋**新** `isModelTooLargeError`）＋`TtsSpeakResult.downgradedReason`（**没配模型族不带**——系统语音本来就是合法默认；**装不下族必带**——选了 A 跑了 B 不许静默冒充配置生效）＋`humanizedErrorMessage`（端脑人话 `error.message` 解析，解不开原话摘录 160）｜`src/components/chat/MessageSpeakButton.tsx`：降级原话上屏（`conversation.speakDowngraded` 那一行小字，与 skippedMuted 同形状；下一轮朗读清掉）｜`src/i18n/zh-CN.json`＋`en-US.json`：两份词表补键（load/dump 后**立刻 diff 核对**——顺带归一 HEAD 里 `bookkeeping.direction` 一处历史缩进不齐，语义不变）〕 | 读数=**判据级✔**（tts **32/32**〔装不下兜底＋人话／model_too_large 同族／5030 负控**不带** reason／401 负控不兜底／humanized 摘录截断〕；按钮 **10/10**〔降级上屏／负控不出现／下一轮清掉〕）｜**编译级✔**（tsc EXIT=0；eslint 0 error）｜**全量级⚠**（vitest **2047 过／3 红**——3 红全在 `clientTools.videoGen` 10s 轮询超时〔台账 㦂/㥭 记过的存量抖动族〕，**单跑 11/11 绿** ⇒ 机器并发负载抖动，非本刀带入）｜**闸级✔**（i18n-key-completeness 1272/1272 EXIT=0） | status=active | supersedes=none
