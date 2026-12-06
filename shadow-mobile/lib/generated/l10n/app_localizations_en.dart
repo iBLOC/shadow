@@ -363,6 +363,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'The brain isn\'t ready yet (it may still be starting, or it was stopped manually) — wait a few seconds and try again.';
 
   @override
+  String get chatBrainRoutingFailed =>
+      'The brain is up, but the cloud model you picked isn\'t registered — sending a message will fail.';
+
+  @override
+  String chatBrainRoutingFailedWithReason(Object reason) {
+    return 'The brain is up, but the cloud model you picked isn\'t registered — sending a message will fail ($reason).';
+  }
+
+  @override
   String chatSessionCreateFailed(String reason) {
     return 'The conversation could not be created (the brain side failed): $reason';
   }

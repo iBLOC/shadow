@@ -115,6 +115,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final chatState = ref.watch(chatProvider);
     final l10n = AppLocalizations.of(context)!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    // ⚠️ **大脑那一格只 watch 一次**（2026-12-06）—— 「启动中」横幅与
+    // 「引擎没注册上」横幅读的是**同一份**状态 ⇒ ⇒ 两处各 watch 一次会
+    // 让人以为它们看的是两件事。
+    final brainState = ref.watch(encephalonMobileProvider);
     // 聊天背景图 —— 设置里选的图；null = 用默认渐变底。
     final bgPath = ref.watch(themeAppearanceProvider).chatBackgroundPath;
     // ⚠️ **视频背景** —— 对话里刚生成的那段视频可以直接当背景
@@ -276,9 +280,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   // 是允许的（就绪门会**等**它起来），但用户**看不见**「在等什么」
                   // ⇒ ⇒ 一条细横幅把等待说出来 ⇒ ⇒ 用户知道慢有慢的道理。
                   // 大脑就绪（或启动失败／被手动停）⇒ 横幅消失。
-                  if (ref.watch(encephalonMobileProvider).status ==
-                      EncephalonMobileStatus.starting)
+                  if (brainState.status == EncephalonMobileStatus.starting)
                     _BrainStartingBanner(l10n: l10n, isDark: isDark),
+                  // ⚠️ **「引擎没注册上」横幅**（2026-12-06「大脑就绪」分级
+                  // 那一刀）—— 大脑起来了（界面说就绪）⇒ ⇒ 但远端引擎没进
+                  // neuron 的派发表 ⇒ ⇒ 第一条消息会得到「no engine
+                  // registered for model 'xxx'」⇒ ⇒ 界面提前把真话说出来。
+                  // ⇒ ⇒ 而「还没注册」（unknown）与「注册上了」（applied）
+                  // **一律不出声** —— 预期内的等待不许变成噪音。
+                  if (shouldReportRoutingFailure(brainState))
+                    _BrainRoutingFailedBanner(
+                      l10n: l10n,
+                      isDark: isDark,
+                      error: brainState.routing.error,
+                    ),
                   // ⚠️ **这里**曾经**长着 A2UI 的独立面板**（封顶屏高 42%）
                   // ⇒ ⇒ 2026-11-18 摘掉了 ⇒ ⇒ **A2UI 的面不再有「面板」这一形态**
                   // ⇒ ⇒ 它只以「**内联在对话消息里**」的样子出现
@@ -413,6 +428,53 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
+}
+
+/// 「引擎没注册上」横幅 —— **失败才出声**（2026-12-06）。
+///
+/// ⚠️ **为什么这一条不算「多余提示」**：大脑起来了（界面说就绪）⇒ ⇒ 但
+/// 远端引擎没进 neuron 的派发表 ⇒ ⇒ 用户发第一条消息会得到
+/// 「no engine registered for model 'xxx'」⇒ ⇒ 界面提前把真话说出来。
+/// ⇒ ⇒ 而「还没注册」与「注册上了」**一律不出声**（用户偏好：预期内的
+/// 交互不许加提示 —— 失败才出声）。
+class _BrainRoutingFailedBanner extends StatelessWidget {
+  const _BrainRoutingFailedBanner({
+    required this.l10n,
+    required this.isDark,
+    required this.error,
+  });
+
+  final AppLocalizations l10n;
+  final bool isDark;
+
+  /// 失败的原话（可空 —— 拿不到原话时也要说「没注册上」这件事本身）。
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = isDark ? const Color(0xFFEF9A9A) : const Color(0xFFB71C1C);
+    final bg = isDark ? const Color(0xFF3A2222) : const Color(0xFFFFEBEE);
+    final reason = error;
+    return Container(
+      width: double.infinity,
+      color: bg,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          Icon(Icons.error_outline, size: 16, color: fg),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              reason == null || reason.isEmpty
+                  ? l10n.chatBrainRoutingFailed
+                  : l10n.chatBrainRoutingFailedWithReason(reason),
+              style: TextStyle(color: fg, fontSize: 13),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// 「大脑启动中」细横幅 —— 只在 `status == starting` 时挂在对话流上方。

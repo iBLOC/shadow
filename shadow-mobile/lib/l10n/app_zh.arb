@@ -118,6 +118,8 @@
   "errorGeneric": "错误：{detail}",
   "chatBrainStarting": "大脑启动中，稍等几秒…",
   "chatBrainNotReady": "大脑还没就绪（可能还在启动，或已被手动停止），稍等几秒再试一次。",
+  "chatBrainRoutingFailed": "大脑起来了，但你选的云端模型没注册上 —— 现在发消息会失败。",
+  "chatBrainRoutingFailedWithReason": "大脑起来了，但你选的云端模型没注册上 —— 现在发消息会失败（{reason}）。",
   "@chatSessionCreateFailed": {
     "description": "会话没建起来（端脑那一步失败）—— 失败原因由 {reason} 带出",
     "placeholders": { "reason": { "type": "String" } }

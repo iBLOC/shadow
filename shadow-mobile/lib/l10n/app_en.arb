@@ -125,6 +125,8 @@
   },
   "chatBrainStarting": "The brain is starting — give it a few seconds…",
   "chatBrainNotReady": "The brain isn't ready yet (it may still be starting, or it was stopped manually) — wait a few seconds and try again.",
+  "chatBrainRoutingFailed": "The brain is up, but the cloud model you picked isn't registered — sending a message will fail.",
+  "chatBrainRoutingFailedWithReason": "The brain is up, but the cloud model you picked isn't registered — sending a message will fail ({reason}).",
   "@chatSessionCreateFailed": {
     "description": "The conversation could not be created (the brain side failed) — the reason comes from {reason}",
     "placeholders": { "reason": { "type": "String" } }

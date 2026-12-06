@@ -347,6 +347,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatBrainNotReady => '大脑还没就绪（可能还在启动，或已被手动停止），稍等几秒再试一次。';
 
   @override
+  String get chatBrainRoutingFailed => '大脑起来了，但你选的云端模型没注册上 —— 现在发消息会失败。';
+
+  @override
+  String chatBrainRoutingFailedWithReason(Object reason) {
+    return '大脑起来了，但你选的云端模型没注册上 —— 现在发消息会失败（$reason）。';
+  }
+
+  @override
   String chatSessionCreateFailed(String reason) {
     return '会话没建起来（端脑那一步失败）：$reason';
   }

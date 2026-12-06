@@ -751,6 +751,18 @@ abstract class AppLocalizations {
   /// **'The brain isn\'t ready yet (it may still be starting, or it was stopped manually) — wait a few seconds and try again.'**
   String get chatBrainNotReady;
 
+  /// No description provided for @chatBrainRoutingFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The brain is up, but the cloud model you picked isn\'t registered — sending a message will fail.'**
+  String get chatBrainRoutingFailed;
+
+  /// No description provided for @chatBrainRoutingFailedWithReason.
+  ///
+  /// In en, this message translates to:
+  /// **'The brain is up, but the cloud model you picked isn\'t registered — sending a message will fail ({reason}).'**
+  String chatBrainRoutingFailedWithReason(Object reason);
+
   /// The conversation could not be created (the brain side failed) — the reason comes from {reason}
   ///
   /// In en, this message translates to:

@@ -1212,6 +1212,103 @@ void main() {
       );
     });
   });
+
+  /// **「大脑就绪」分级**（2026-12-06）—— 前端要看得见三层事实：
+  /// ❶ 进程起来了（native boot 返回）；❷ 端脑面可应答（client 指过去了）；
+  /// ❸ 远端引擎注册上了（第一条消息才打得出去）。
+  ///
+  /// ⇒ ⇒ 以前这三件挤在一格里（「大脑就绪」）⇒ ⇒ 界面说就绪时其实
+  /// 引擎还没注册 ⇒ ⇒ 用户撞一次「no engine registered for model 'xxx'」
+  /// 才知道 ⇒ ⇒ 失败长得像成功。
+  group('「大脑就绪」分级（进程起来／面可应答／引擎已注册）', () {
+    test('❶ 「端脑面可应答」那一格如实进 state（接管前 false ⇒ 接管后 true）',
+        () async {
+      final gate = Completer<void>();
+      mockChannel(running: false, startGate: gate);
+      final container = makeContainer();
+      container.read(encephalonMobileProvider.notifier);
+
+      // 等启动流程真的进了 native start（卡在那道门后面 ⇒ 还没接管）。
+      await _waitUntil(() => calls.any((c) => c.method == 'start'));
+
+      expect(
+        container.read(encephalonMobileProvider).agentSurfaceReady,
+        isFalse,
+        reason: 'native boot 还没回来 ⇒ ⇒ 端脑面还接不上 ⇒ ⇒ 那一格不许先说 true'
+            '（那就是「乐观的谎」）',
+      );
+
+      gate.complete();
+      await _waitUntil(
+        () => container.read(encephalonMobileProvider).agentSurfaceReady,
+        timeout: const Duration(seconds: 20),
+      );
+      expect(container.read(encephalonMobileProvider).agentSurfaceReady, isTrue,
+          reason: '接管完 ⇒ ⇒ 端脑面确实可应答了 ⇒ ⇒ 那一格必须如实变 true');
+    });
+
+    test('❷ 目录读得到 ⇒ 引擎注册上了（applied），且没有失败原因', () async {
+      mockChannel(running: false);
+      // ⚠️ **端脑面要注入假的** —— 真 client 会把下发真的发到
+      // `127.0.0.1:60080`（没人监听 ⇒ connection refused ⇒ 下发失败）
+      // ⇒ ⇒ 那样测的就不是「注册成功」而是「下发失败」。
+      final container = makeContainer(
+        catalog: [_miniMax],
+        telencephalonClient: _FakeTelencephalonClient(),
+      );
+      container.read(encephalonMobileProvider.notifier);
+
+      await _waitUntil(
+        () => container.read(encephalonMobileProvider).routing.phase ==
+            BrainRoutingPhase.applied,
+        timeout: const Duration(seconds: 20),
+      );
+      expect(container.read(encephalonMobileProvider).routing.error, isNull,
+          reason: '注册上了 ⇒ ⇒ 不许留一条失败原因在状态里');
+    });
+
+    test('❷-b 目录读不通 ⇒ failed ＋ 原话（不许说成 applied）', () async {
+      mockChannel(running: false);
+      final container = makeContainer(hangingCatalog: true);
+      container.read(encephalonMobileProvider.notifier);
+
+      await _waitUntil(
+        () => container.read(encephalonMobileProvider).routing.phase ==
+            BrainRoutingPhase.failed,
+        timeout: const Duration(seconds: 20),
+      );
+      final routing = container.read(encephalonMobileProvider).routing;
+      expect(routing.error, isNotNull,
+          reason: '失败要说真话 —— 原因不许在服务层就被吃掉');
+      expect(routing.error, contains('目录'),
+          reason: '原因要带得住：得让人看得出是「供应商目录读不通」');
+    });
+
+    test('❸ 失败才出声（failed ⇒ 说；unknown／applied ⇒ 不说）', () async {
+      expect(
+        shouldReportRoutingFailure(const EncephalonMobileState()),
+        isFalse,
+        reason: '还没发过 ⇒ ⇒ 预期内 ⇒ ⇒ 不许出声（交互别加多余提示）',
+      );
+      expect(
+        shouldReportRoutingFailure(const EncephalonMobileState(
+          routing: BrainRoutingStatus(phase: BrainRoutingPhase.applied),
+        )),
+        isFalse,
+        reason: '注册上了 ⇒ ⇒ 没话说',
+      );
+      expect(
+        shouldReportRoutingFailure(const EncephalonMobileState(
+          routing: BrainRoutingStatus(
+            phase: BrainRoutingPhase.failed,
+            error: '模型路由下发失败: boom',
+          ),
+        )),
+        isTrue,
+        reason: '没注册上 ⇒ ⇒ 必须说真话（用户第一条消息会失败）',
+      );
+    });
+  });
 }
 
 /// 配置里「用户喊停」标记在不在 —— **半截写入也不炸**。

@@ -15,6 +15,58 @@ import '../../asr_engine.dart';
 import '../../tts_engine.dart';
 import 'encephalon_mobile_service.dart';
 
+/// **模型路由（远端引擎）**那一格的事实。
+///
+/// ⚠️ **为什么要独立成一族**（2026-12-06「大脑就绪」分级那一刀）——
+/// 「大脑起来了」与「你要用的云端模型注册上了」是**两件事**：
+/// · 端脑面起来 ⇒ ⇒ 只是**能应答**了；
+/// · 远端引擎注册进 neuron 的派发表 ⇒ ⇒ **第一条消息才打得出去**
+///   （真机 2026-11-04 实证：不注册 ⇒ 报 `no engine registered for model 'xxx'`）。
+/// ⇒ ⇒ 把它们混在一格里 ⇒ ⇒ 界面只能说「大脑就绪」⇒ ⇒ 而用户发第一条
+/// 消息时才发现「其实没好」⇒ ⇒ 失败长得像成功。
+enum BrainRoutingPhase {
+  /// **还没发过**（还没起／还没走到那一步）⇒ ⇒ 预期内，**不许出声**。
+  unknown,
+
+  /// **已注册**（远端引擎进了 neuron 的派发表）。
+  applied,
+
+  /// **没注册上** ⇒ ⇒ **必须说真话**（[BrainRoutingStatus.error] 是原话）。
+  failed,
+}
+
+/// 模型路由那一格的事实（[BrainRoutingPhase] ＋ 失败时的原话）。
+///
+/// ⚠️ **原话不许换成人话**（台账纪律「失败要说真话」）—— 界面照实显示它。
+class BrainRoutingStatus {
+  final BrainRoutingPhase phase;
+
+  /// 失败的原因（**原话**）—— 只有 [BrainRoutingPhase.failed] 时非空。
+  final String? error;
+
+  const BrainRoutingStatus({this.phase = BrainRoutingPhase.unknown, this.error});
+
+  /// 便捷构造：还没发过。
+  static const BrainRoutingStatus unknown = BrainRoutingStatus();
+
+  @override
+  String toString() =>
+      'BrainRoutingStatus(${phase.name}${error == null ? '' : ': $error'})';
+}
+
+/// **大脑的远端引擎有没有注册上** —— 前端要不要说真话。
+/// **大脑的远端引擎有没有注册上** —— 前端要不要说真话。
+///
+/// ⚠️ **三态不许塌成两态**（2026-12-06「大脑就绪」分级那一刀）：
+/// · [BrainRoutingPhase.unknown]（还没发过）⇒ ⇒ **不出声**（预期内）；
+/// · [BrainRoutingPhase.applied]（已注册）⇒ ⇒ **不出声**；
+/// · [BrainRoutingPhase.failed]（没注册上）⇒ ⇒ **必须出声**（原因带原话）。
+///
+/// ⇒ ⇒ 塌成两态的后果：要么失败时也闭嘴（用户撞一次「no engine
+/// registered」才知道），要么还没注册就满屏警告（噪音）。
+bool shouldReportRoutingFailure(EncephalonMobileState s) =>
+    s.routing.phase == BrainRoutingPhase.failed;
+
 /// Encephalon 移动端状态
 class EncephalonMobileState {
   final EncephalonMobileStatus status;
@@ -47,6 +99,20 @@ class EncephalonMobileState {
   /// ⚠️ 界面只能照实显示它 —— 不许拿配置里的开关冒充「已经开了」。
   final int? debugLanPort;
 
+  /// **端脑面已可应答**（client 已经指过去 ⇒ 那一面能答话了）。
+  ///
+  /// ⚠️ **为什么它要与 [status] 分开**（2026-12-06）——
+  /// [status == running] 只说明「native 那次 boot 返回了」⇒ ⇒ 那一刻
+  /// client 还没指过去、远端引擎也还没注册 ⇒ ⇒ 「大脑就绪」这个词在
+  /// 界面上是**乐观**的 ⇒ ⇒ 这一格才是「面真的能应答了」那件事的事实。
+  final bool agentSurfaceReady;
+
+  /// **模型路由（远端引擎）注册结果** —— 见 [BrainRoutingStatus]。
+  ///
+  /// ⚠️ **整族替换**（不是逐字段 copyWith）⇒ ⇒ 失败原因不会被别的
+  /// copyWith 调用悄悄抹掉 ⇒ ⇒ 界面看到的原因永远是真的那一条。
+  final BrainRoutingStatus routing;
+
   const EncephalonMobileState({
     this.status = EncephalonMobileStatus.stopped,
     this.port,
@@ -54,6 +120,8 @@ class EncephalonMobileState {
     this.errorMessage,
     this.stoppedByUser = false,
     this.debugLanPort,
+    this.agentSurfaceReady = false,
+    this.routing = BrainRoutingStatus.unknown,
   });
 
   EncephalonMobileState copyWith({
@@ -63,6 +131,8 @@ class EncephalonMobileState {
     String? errorMessage,
     bool? stoppedByUser,
     int? debugLanPort,
+    bool? agentSurfaceReady,
+    BrainRoutingStatus? routing,
   }) {
     return EncephalonMobileState(
       status: status ?? this.status,
@@ -71,6 +141,8 @@ class EncephalonMobileState {
       errorMessage: errorMessage,
       stoppedByUser: stoppedByUser ?? this.stoppedByUser,
       debugLanPort: debugLanPort ?? this.debugLanPort,
+      agentSurfaceReady: agentSurfaceReady ?? this.agentSurfaceReady,
+      routing: routing ?? this.routing,
     );
   }
 }
@@ -147,10 +219,18 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
   /// 永远不被门等 ⇒ ⇒ 自等待不可能再发生。
   Completer<void> _agentSurfaceReady = Completer<void>();
 
-  /// 端脑面可应答了 —— 唤醒所有等着这道门的请求。
+  /// 端脑面可应答了 —— 唤醒所有等着这道门的请求，**并把那一格记进 state**。
+  ///
+  /// ⚠️ **为什么两处要同源**（2026-12-06）：请求路径等的是这一格、
+  /// 前端看的也是这一格 ⇒ ⇒ 若只 complete 不落 state ⇒ ⇒ 界面与
+  /// 请求路径会各说各话 ⇒ ⇒ 「面能应答了」这件事有两个事实源。
   void _markAgentSurfaceReady() {
     if (!_agentSurfaceReady.isCompleted) {
       _agentSurfaceReady.complete();
+    }
+    if (!mounted) return;
+    if (!state.agentSurfaceReady) {
+      state = state.copyWith(agentSurfaceReady: true);
     }
   }
 
@@ -158,6 +238,32 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
   void _resetAgentSurfaceReady() {
     if (_agentSurfaceReady.isCompleted) {
       _agentSurfaceReady = Completer<void>();
+    }
+    if (!mounted) return;
+    if (state.agentSurfaceReady) {
+      state = state.copyWith(agentSurfaceReady: false);
+    }
+  }
+
+  /// 把「路由注册结果」记进 state —— **前端要看得见**（失败要说真话）。
+  ///
+  /// ⚠️ **只有「运行时那发」才配得上 [BrainRoutingPhase.applied]** ——
+  /// 槽位只是「下次启动用」⇒ ⇒ 大脑没在跑时写成功槽位，**现在仍然没有
+  /// 引擎**⇒ ⇒ 拿它冒充「已注册」就是撒谎（失败长得像成功）。
+  void _setRouting({required BrainRoutingPhase phase, String? error}) {
+    if (!mounted) return;
+    state = state.copyWith(
+      routing: BrainRoutingStatus(phase: phase, error: error),
+    );
+    // ⚠️ **真机读数要看得见**（2026-12-06）—— 那一格只有界面看得见是不够的：
+    //    装机后要能在 logcat 里直接读到「引擎注册上了／没注册上」。
+    //    ⇒ ⇒ Dart 侧的 package:logging 走的是**面板**（不进 logcat）
+    //    ⇒ ⇒ 这里额外 print 一行到 stdout（Android 上 stdout 进 logcat）。
+    // ignore: avoid_print
+    print('[encephalon] 模型路由: ${phase.name}'
+        '${error == null ? '' : ' — $error'}');
+    if (phase == BrainRoutingPhase.failed) {
+      _log.warning('大脑模型路由没注册上: ${error ?? '(没有原因)'}');
     }
   }
 
@@ -476,6 +582,13 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
       //    ⇒ ⇒ 槽位与端脑面都**保持原样**；大脑照常起来（本地那条路可用），
       //    等下一次读到真目录再补发（改模型 / 重启大脑都会补）。
       _log.warning('大脑供应商目录读取失败，本次不注册远端模型（路由保持原样）: $e');
+      // ⚠️ **前端要看得见这次失败**（2026-12-06「大脑就绪」分级那一刀）——
+      //    不许只在日志里说：用户发第一条消息会得到「no engine registered」
+      //    ⇒ ⇒ 界面提前说真话，比让他撞一次强。
+      _setRouting(
+        phase: BrainRoutingPhase.failed,
+        error: '大脑供应商目录读取失败，本次不注册远端模型: $e',
+      );
       return null;
     }
 
@@ -504,9 +617,17 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
     // ⇒ ⇒ 那时 Dart 侧的状态位还停在「没起来」⇒ ⇒ 用状态位判会把
     //    「该下发」的那一次判成「不用下发」（真机 2026-11-04 实测踩到）。
     if (state.agentPort != null) {
-      await _pushLobeModels(payload);
+      final pushError = await _pushLobeModels(payload);
       // ⚠️ **分档默认模型**也要下发（它决定「语音用哪个模型」）。
       await _pushCapabilityDefaults();
+      // ⚠️ **这一格只认「运行时那发」** ⇒ ⇒ 槽位写成功**不代表**现在有
+      //    引擎（它只是「下次启动用」）⇒ ⇒ 不许拿槽位冒充已注册。
+      _setRouting(
+        phase: pushError == null
+            ? BrainRoutingPhase.applied
+            : BrainRoutingPhase.failed,
+        error: pushError,
+      );
     }
     return payload;
   }
@@ -704,12 +825,20 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
 
     // 2) 大脑在跑 ⇒ 立刻生效。
     if (state.status == EncephalonMobileStatus.running) {
-      final pushed = await _pushLobeModels(payload);
+      final pushError = await _pushLobeModels(payload);
       // ⚠️ 分档默认模型**单独一条面** ⇒ ⇒ 不许塞进模型路由那个负载
       // （serde 会**静默丢掉**没定义的字段 ⇒ ⇒ 「看起来下发了、其实没生效」
       // ⇒ ⇒ 失败长得像成功）。
       await _pushCapabilityDefaults();
-      return pushed;
+      // ⚠️ **改模型也要更新那一格**（2026-12-06）—— 用户换了模型 ⇒ ⇒
+      //    引擎注册的结果变了 ⇒ ⇒ 界面那一格不许停在旧值上。
+      _setRouting(
+        phase: pushError == null
+            ? BrainRoutingPhase.applied
+            : BrainRoutingPhase.failed,
+        error: pushError,
+      );
+      return pushError == null;
     }
     return slotOk;
   }
@@ -783,13 +912,16 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
 
   /// 把路由**整份**打到端脑面。
   ///
+  /// ⚠️ **返回值＝失败原话**（`null` ＝ 成功）—— 2026-12-06：失败原因
+  /// 要**原样**冒到界面上（不许在服务层就吃掉只剩一行日志）。
+  ///
   /// 下发的形状与写进大脑槽位的**完全一样**（`providers` + `default_model`
   /// + `lobe_models`）—— 两个面说的是同一件事，就该用同一份 JSON。
   ///
   /// ⚠️ **`lobe_models` 只装**显式覆盖**的叶区**。
   /// 「不在表里」= 跟随全局默认 —— 要是把每个叶区的**有效值**都塞进去，
   /// 「跟随全局」就被钉死了，改全局默认时那些叶区不会跟着变。
-  Future<bool> _pushLobeModels(Map<String, dynamic> payload) async {
+  Future<String?> _pushLobeModels(Map<String, dynamic> payload) async {
     final client = _ref.read(telencephalonClientProvider);
     final lobeModels = <String, String?>{};
     final rawLobes = payload['lobe_models'];
@@ -810,10 +942,12 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
       _log.info(
         '模型路由已下发: 默认=${payload['default_model']}, 覆盖=$lobeModels',
       );
-      return true;
+      return null;
     } catch (e) {
       _log.warning('模型路由下发失败: $e');
-      return false;
+      // ⚠️ **失败原话要冒到界面上**（2026-12-06）—— 在服务层就把它
+      //    吃掉只剩一行日志 ⇒ ⇒ 前端永远不知道「引擎没注册上」。
+      return '模型路由下发失败: $e';
     }
   }
 
