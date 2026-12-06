@@ -29,8 +29,25 @@
  * ⚠️ 为什么要有闸：这一刀的每一格都是「**换了名／挪了文件／删了行 ⇒ 编译
  *    照样过**」的形状 ⇒ ⇒ 唯一的证据是**形状**。
  *
- * ## 八条
+ * ## 十四条
  *
+ * （N1–N8 见下；N9–N14 是「下载要百分比／后台下载／断点续传」那一刀
+ *   与「通知点回 App」这一刀补的）
+ *
+ *   N9  **「下载计划」层**：总量 ＋ 整文件跳过 ＋ 半截续传 ＋ 递归树
+ *      ＋ **LFS 尺寸**（`size` 是指针文件的大小 ⇒ ⇒ 4 GB 权重被记成 134 B）
+ *   N10 **百分比**：服务端算 ＋ 两端都显示 ＋ **算不出就不显示**
+ *   N11 **后台下载**：任务表落盘 ＋ 启动续跑 ＋ 下载期间前台服务保活
+ *      （通知带百分比）
+ *   N12 **CLI 那条腿也走计划层**（2026-12-06）—— 分母＝计划总量、
+ *      分子＝**盘上事实**；**负控**：CLI 自报的那行进度（是**文件数**）
+ *      不许再当分母；CLI 只拉计划里的文件（不再拖 4.5 倍带宽）
+ *   N13 **桌面端百分比一把尺**（2026-12-06）—— 三处任务行（模型页表格／
+ *      模型卡／本机引擎面板）共用 `src/lib/pullPercent.ts`；**负控**：
+ *      消费方不许自带公式
+ *   N14 **通知点回 App**（2026-12-06）—— 下载通知带**初始路由** ⇒ ⇒
+ *      落回本地模型页；落点有**白名单**（不许带进不存在的页面）
+ * *
  *   N1 国内默认源：合并段 `SOURCE_PRIORITY`（modelscope ＜ hf-mirror ＜
  *      huggingface）＋ `default_repo` 跟第一源 ＋ `/v1/models` 露出 `recommended`
  *   N2 历史库：`LEGACY_MODEL_IDS` ＋ `is_legacy_model` ＋ `CatalogEntry.recommended`
@@ -72,7 +89,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 11;
+export const RULE_COUNT = 14;
 
 /** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则 ⇒ ⇒ 不用怕反斜杠被吃）。 */
 function hits(src, needle) {
@@ -140,6 +157,11 @@ export function evaluate(sources) {
   const mobileArbZh = sources.mobileArbZh || '';
   const desktopCard = sources.desktopCard || '';
   const desktopClient = sources.desktopClient || '';
+  // ⚠️ 2026-12-06：桌面的百分比口径**搬进 lib**（一把尺）⇒ ⇒ 闸跟着搬。
+  const desktopPullLib = sources.desktopPullLib || '';
+  const desktopModelsPage = sources.desktopModelsPage || '';
+  const desktopLocalEngine = sources.desktopLocalEngine || '';
+  const mobileRouter = sources.mobileRouter || '';
 
   // N1 —— 国内默认源（合并段排序 ＋ default_repo 跟第一源 ＋ 露出 recommended）
   {
@@ -394,13 +416,9 @@ export function evaluate(sources) {
       add('N10', 'shadow-mobile/lib/widgets/models/neuron_download_sheet.dart',
         '下载抽屉不显示百分比 ⇒ ⇒ 用户只看见一根不知道走到哪的条');
     }
-    const missingDesktopShow = requireAll(desktopCard, [
-      'job.percent != null',
-    ]);
-    if (missingDesktopShow.length > 0) {
-      add('N10', 'shadow-desktop/src/components/models/NeuronCatalogCard.tsx',
-        '桌面端任务卡不显示百分比 ⇒ ⇒ 桌面与移动两端口径不一致');
-    }
+    // ⚠️ 桌面任务卡那一格的「显示」判据**搬去 N13**（2026-12-06）——
+    // 显示口径不再住在卡片里（住在 `lib/pullPercent.ts`）⇒ ⇒ 在这一条里
+    // 判它＝判「卡片自带一份公式」⇒ ⇒ 与真相无关。
     const missingDesktopType = requireAll(desktopClient, [
       'percent?: number;',
     ]);
@@ -458,6 +476,134 @@ export function evaluate(sources) {
     if (missingL10n.length > 0) {
       add('N11', 'shadow-mobile/lib/l10n/app_zh.arb',
         '没有「正在下载模型」这句文案 ⇒ ⇒ 通知只能显示裸百分比');
+    }
+  }
+
+  // N12 —— **CLI 那条腿也走计划层**（2026-12-06「CLI 腿接计划层」那一刀）
+  //
+  // ⚠️ **为什么这一条值钱**（这一刀实测出来的）：新版 `hf` CLI 的进度行是
+  // `Fetching 10 files: 100%|██| 10/10` ⇒ ⇒ 那个 `10` 是**文件数**不是字节数
+  // ⇒ ⇒ 旧解析把它当分母 ⇒ ⇒ **桌面端的百分比是假数据**（要么 0% 要么
+  // 100%）⇒ ⇒ 而且 CLI 腿**不过滤权重** ⇒ ⇒ 同仓的替代格式全被拖下来
+  // ⇒ ⇒ **4.5 倍带宽**。
+  //
+  // ⇒ ⇒ 所以 CLI 腿的**分母＝计划总量**、**分子＝盘上事实**（`cli_on_disk_bytes`）
+  // ⇒ ⇒ 且 CLI 自报的那行进度**只当噪音**（负控）。
+  {
+    const missingPlanDisk = requireAll(plan, [
+      'pub fn paths(',
+      'pub async fn cli_on_disk_bytes(',
+      'pub async fn incomplete_bytes_now(',
+    ]);
+    if (missingPlanDisk.length > 0) {
+      add('N12', 'neuron/src/models/plan.rs',
+        '计划层不再提供 CLI 腿的盘上口径（缺：' + missingPlanDisk.join('、') + '）⇒ ⇒ CLI 腿的百分比没有分子（要么恒 0，要么假 100%）');
+    }
+    for (const [src, label, where] of [
+      [huggingface, 'HuggingFace 腿', 'neuron/src/models/huggingface.rs'],
+      [modelscope, 'ModelScope 腿', 'neuron/src/models/modelscope.rs'],
+    ]) {
+      const missingCli = requireAll(src, [
+        'fn cli_supports_file_args(',
+        'fn fetch_plan(',
+      ]);
+      if (missingCli.length > 0) {
+        add('N12', where,
+          label + '不走计划层（缺：' + missingCli.join('、') + '）⇒ ⇒ CLI 腿与 HTTP 腿不是同一把尺 ⇒ ⇒ 两端百分比对不上');
+      }
+      // ⚠️ **负控**：CLI 自报的那行进度**不许**再当进度用（那是文件数）。
+      const cliLeg = stripComments(
+        between(src, 'async fn download_via_cli(', 'async fn download_via_http('),
+      );
+      if (hits(cliLeg, 'parse_hf_progress_line') > 0 || hits(cliLeg, 'parse_progress_line') > 0) {
+        add('N12', where,
+          label + '又用 CLI 自报的进度行算进度（那是**文件数**不是字节数）⇒ ⇒ 百分比是假数据');
+      }
+      const missingLeg = requireAll(cliLeg, [
+        'cli_on_disk_bytes(',
+        'incomplete_bytes_now(',
+        'plan.paths()',
+      ]);
+      if (missingLeg.length > 0) {
+        add('N12', where,
+          label + '的 CLI 腿不按盘上事实算进度（缺：' + missingLeg.join('、') + '）⇒ ⇒ 百分比与实际下载量脱节');
+      }
+    }
+  }
+
+  // N13 —— **桌面端百分比一把尺**（2026-12-06「桌面三处各算各的」那一刀）
+  //
+  // ⚠️ **为什么这是形状而不是渲染** —— 三处任务行（模型页表格／模型卡／
+  // 本机引擎面板）此前**各写各的公式** ⇒ ⇒ 同一份任务在两个面板上显示的
+  // 数字不一样 ⇒ ⇒ 用户看见的是「两个面板在吵」⇒ ⇒ 编译期抓不到。
+  {
+    const missingLib = requireAll(desktopPullLib, [
+      'export function pullPercent(',
+      'job.percent != null',
+      'return undefined;',
+    ]);
+    if (missingLib.length > 0) {
+      add('N13', 'shadow-desktop/src/lib/pullPercent.ts',
+        '桌面端的百分比口径不在 lib 里（缺：' + missingLib.join('、') + '）⇒ ⇒ 三处任务行只能各写各的 ⇒ ⇒ 迟早漂');
+    }
+    // ⚠️ **三个消费方都要从 lib 取** —— 少一个就多一份口径。
+    for (const [src, label, where] of [
+      [desktopModelsPage, '模型页表格', 'shadow-desktop/src/pages/ModelsPage.tsx'],
+      [desktopCard, '模型卡', 'shadow-desktop/src/components/models/NeuronCatalogCard.tsx'],
+      [desktopLocalEngine, '本机引擎面板', 'shadow-desktop/src/components/business/LocalEnginePanel/LocalEnginePanel.tsx'],
+    ]) {
+      const missingUse = requireAll(src, [
+        'lib/pullPercent',
+        'pullPercent(',
+      ]);
+      if (missingUse.length > 0) {
+        add('N13', where,
+          label + '不从 lib/pullPercent 取口径（缺：' + missingUse.join('、') + '）⇒ ⇒ 这一处的百分比与别处不是一个数');
+      }
+      // ⚠️ **负控**：消费方**不许**再自带公式（自带 ⇒ 两份口径 ⇒ 迟早漂）。
+      if (hits(stripComments(src), 'Math.round((job.bytes_downloaded / job.total_bytes) * 100)') > 0) {
+        add('N13', where,
+          label + '又自己算了一遍百分比 ⇒ ⇒ 两份口径 ⇒ 迟早漂');
+      }
+    }
+  }
+
+  // N14 —— **通知点回 App**（2026-12-06「通知点不进下载面」那一刀）
+  //
+  // ⚠️ **两档都要在** —— 冷启动（App 进程不在了 ⇒ ⇒ 系统用启动 Intent
+  // 里的 "route" extra 起 App）靠 `initialLocation` 认；App 还活着
+  // ⇒ ⇒ 系统走 onNewIntent ⇒ ⇒ 引擎推 pushRouteInformation ⇒ ⇒ 那条
+  // 是引擎／go_router 的活（这里只钉「通知里带了落点」）。
+  {
+    const missingRoute = requireAll(mobileBackgroundService, [
+      'notificationInitialRoute: initialRoute',
+    ]);
+    if (missingRoute.length > 0) {
+      add('N14', 'shadow-mobile/lib/services/background/background_run_service.dart',
+        '下载通知不带初始路由（缺：' + missingRoute.join('、') + '）⇒ ⇒ 点通知只会把 App 拉起来停在首页');
+    }
+    // ⚠️ **起服务与更新通知两处都要带** —— 只带一处 ⇒ ⇒ 另一条通知点了不动。
+    if (hits(mobileBackgroundService, 'notificationInitialRoute: initialRoute') < 2) {
+      add('N14', 'shadow-mobile/lib/services/background/background_run_service.dart',
+        '只有一处通知带落点（起服务／更新通知）⇒ ⇒ 另一条通知点了还是停在首页');
+    }
+    const missingRouter = requireAll(mobileRouter, [
+      'kNotificationEntryRoutes',
+      'resolveInitialLocation(',
+      'readPlatformInitialRoute()',
+      'defaultRouteName',
+      'initialLocation: resolveInitialLocation(',
+    ]);
+    if (missingRouter.length > 0) {
+      add('N14', 'shadow-mobile/lib/router/app_router.dart',
+        '冷启动不认平台的初始路由（缺：' + missingRouter.join('、') + '）⇒ ⇒ 通知点回来 App 起来还是停在对话页');
+    }
+    const missingEntry = requireAll(mobilePullProvider, [
+      'initialRoute: AppRoutes.models',
+    ]);
+    if (missingEntry.length > 0) {
+      add('N14', 'shadow-mobile/lib/providers/neuron_pull_provider.dart',
+        '下载通知没有把落点交上去 ⇒ ⇒ 点通知进不了本地模型页（下载面所在的那一页）');
     }
   }
 
@@ -535,6 +681,10 @@ function collectSources() {
     mobileArbZh: readSource(s('shadow-mobile', 'lib', 'l10n', 'app_zh.arb')),
     desktopCard: readSource(s('shadow-desktop', 'src', 'components', 'models', 'NeuronCatalogCard.tsx')),
     desktopClient: readSource(s('shadow-desktop', 'src', 'lib', 'telencephalonClient.ts')),
+    desktopPullLib: readSource(s('shadow-desktop', 'src', 'lib', 'pullPercent.ts')),
+    desktopModelsPage: readSource(s('shadow-desktop', 'src', 'pages', 'ModelsPage.tsx')),
+    desktopLocalEngine: readSource(s('shadow-desktop', 'src', 'components', 'business', 'LocalEnginePanel', 'LocalEnginePanel.tsx')),
+    mobileRouter: readSource(s('shadow-mobile', 'lib', 'router', 'app_router.dart')),
     whisper: readSource(n('src', 'asr', 'whisper.rs')),
     melFilters: readBinarySource(n('src', 'asr', 'mel_filters.safetensors')),
   };
@@ -568,11 +718,27 @@ function compliantFixture() {
     ].join(NL),
     modelscope: [
       'super::plan::execute_plan(&client, &plan, dest_dir, |f| url, &tx, "neuron/ms", &cancel).await?;',
+      'fn cli_supports_file_args(cli: &Path) -> bool {',
+      'fn fetch_plan(&self, reference: &ParsedReference, preferred_weights: &[&str]) -> Result<(DownloadPlan, reqwest::Client), String> {',
+      'async fn download_via_cli(&self, reference: &ParsedReference, dest_dir: &Path) -> Result<(), String> {',
+      'let baseline = crate::models::plan::disk::incomplete_bytes_now(dest_dir).await;',
+      'let (done, partial) = crate::models::plan::disk::cli_on_disk_bytes(&plan, dest_dir, baseline).await;',
+      'for path in plan.paths() { cmd.arg(path); }',
+      '}',
+      'async fn download_via_http(&self, reference: &ParsedReference) -> Result<(), String> {',
     ].join(NL),
     huggingface: [
       'super::plan::execute_plan(&client, &plan, dest_dir, |f| url, &tx, "neuron/hf", &cancel).await?;',
       'let size = entry["lfs"]["size"].as_u64().or_else(|| entry["size"].as_u64()).unwrap_or(0);',
       'let tree_url = format!("{}/models/{}/tree/{}?recursive=true", api_base, model_id, revision);',
+      'fn cli_supports_file_args(cli: &Path) -> bool {',
+      'fn fetch_plan(&self, reference: &ParsedReference, preferred_weights: &[&str]) -> Result<DownloadPlan, String> {',
+      'async fn download_via_cli(&self, reference: &ParsedReference, dest_dir: &Path) -> Result<(), String> {',
+      'let baseline = crate::models::plan::disk::incomplete_bytes_now(dest_dir).await;',
+      'let (done, partial) = crate::models::plan::disk::cli_on_disk_bytes(&plan, dest_dir, baseline).await;',
+      'for path in plan.paths() { cmd.arg(path); }',
+      '}',
+      'async fn download_via_http(&self, reference: &ParsedReference) -> Result<(), String> {',
     ].join(NL),
     plan: [
       'pub struct DownloadPlan {',
@@ -582,6 +748,9 @@ function compliantFixture() {
       'pub async fn is_complete(dest: &Path, size: u64) -> bool',
       'use super::super::resumable::part_path_for;',
       'super::resumable::fetch_file_resumable(',
+      'pub fn paths(&self) -> Vec<&str>',
+      'pub async fn cli_on_disk_bytes(',
+      'pub async fn incomplete_bytes_now(',
     ].join(NL),
     jobsStore: [
       'pub struct PendingJob {',
@@ -637,15 +806,43 @@ function compliantFixture() {
     mobilePullProvider: [
       'ensureAliveForDownload(',
       'releaseAfterDownload(',
+      'initialRoute: AppRoutes.models',
     ].join(NL),
-    mobileBackgroundService: 'showDownloadNotice({ required String title, required String text })',
+    mobileBackgroundService: [
+      'showDownloadNotice({ required String title, required String text, String? initialRoute })',
+      'notificationInitialRoute: initialRoute,',
+      'notificationInitialRoute: initialRoute,',
+    ].join(NL),
     mobileBackgroundProvider: [
       'ensureAliveForDownload(',
       'releaseAfterDownload(',
     ].join(NL),
     mobileArbZh: '\"modelDownloadRunningTitle\": \"正在下载模型\",',
-    desktopCard: 'job.percent != null',
     desktopClient: 'percent?: number;',
+    desktopPullLib: [
+      'export function pullPercent(job: PullPercentInput): number | undefined {',
+      'if (job.percent != null) return clamp(job.percent);',
+      'return undefined;',
+    ].join(NL),
+    desktopModelsPage: [
+      "import { pullPercent } from '../lib/pullPercent';",
+      'const pct = pullPercent(job);',
+    ].join(NL),
+    desktopCard: [
+      "import { pullPercent } from '../../lib/pullPercent';",
+      'const pct = pullPercent(job);',
+    ].join(NL),
+    desktopLocalEngine: [
+      "import { pullPercent } from '../../../lib/pullPercent';",
+      'const pct = pullPercent(job);',
+    ].join(NL),
+    mobileRouter: [
+      'const Set<String> kNotificationEntryRoutes = <String>{',
+      'String resolveInitialLocation(',
+      'String readPlatformInitialRoute() {',
+      'WidgetsBinding.instance.platformDispatcher.defaultRouteName;',
+      'initialLocation: resolveInitialLocation(',
+    ].join(NL),
     whisper: [
       'const EMBEDDED_MEL_FILTERS: &[u8] = include_bytes!("mel_filters.safetensors");',
       'Self::load_mel_safetensors_bytes(EMBEDDED_MEL_FILTERS, num_mel_bins)',
@@ -691,6 +888,15 @@ export function selfTest() {
     ['N9', (s) => ({ ...s, plan: s.plan.replace('pub fn total_bytes', 'pub fn total') })],
     ['N10', (s) => ({ ...s, handlers: s.handlers.replace('\"percent\": job.percent(),', '') })],
     ['N11', (s) => ({ ...s, pullerPlan: s.pullerPlan.replace('pub fn resume_pending(', 'pub fn nope(') })],
+    // ⚠️ N12 —— CLI 腿的三族变异：盘上口径掉了／负控（又用 CLI 自报的行）。
+    ['N12', (s) => ({ ...s, huggingface: s.huggingface.replace('cli_on_disk_bytes(', 'x(') })],
+    ['N12', (s) => ({ ...s, modelscope: s.modelscope.replace('for path in plan.paths() { cmd.arg(path); }', 'if let Some(p) = parse_progress_line(&line) { let _ = p; } for path in plan.paths() { cmd.arg(path); }') })],
+    // ⚠️ N13 —— 一把尺：实现掉了／负控（消费方自带公式）。
+    ['N13', (s) => ({ ...s, desktopPullLib: s.desktopPullLib.replace('export function pullPercent(', 'export function pct(') })],
+    ['N13', (s) => ({ ...s, desktopCard: s.desktopCard + NL + 'const pct = Math.round((job.bytes_downloaded / job.total_bytes) * 100);' })],
+    // ⚠️ N14 —— 通知落点：冷启动不认／带得不全。
+    ['N14', (s) => ({ ...s, mobileRouter: s.mobileRouter.replace('initialLocation: resolveInitialLocation(', 'initialLocation: AppRoutes.chat, // ') })],
+    ['N14', (s) => ({ ...s, mobileBackgroundService: s.mobileBackgroundService.replace('notificationInitialRoute: initialRoute,', '', 1) })],
   ];
   for (const [rule, mutate] of mutations) {
     check(`变异 → 恰好 ${rule} 一条红`, () => {
@@ -701,11 +907,11 @@ export function selfTest() {
   }
 
   check('判据条数与 RULE_COUNT 一致（尺子自己也要被量）', () => {
-    assertEq(RULE_COUNT, 11, 'RULE_COUNT');
+    assertEq(RULE_COUNT, 14, 'RULE_COUNT');
     // N1 有两处落点（catalog ＋ handlers）—— 变异覆盖了两者。
     assertEq(mutations.filter(([r]) => r === 'N1').length, 2, 'N1 的变异道数');
-    // N9/N10/N11 各有**至少一道**变异（否则那三条判据可能压根没被量过）。
-    for (const rule of ['N9', 'N10', 'N11']) {
+    // N9–N14 各有**至少一道**变异（否则那些判据可能压根没被量过）。
+    for (const rule of ['N9', 'N10', 'N11', 'N12', 'N13', 'N14']) {
       assertEq(
         mutations.filter(([r]) => r === rule).length >= 1 ? 1 : 0,
         1,

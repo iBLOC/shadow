@@ -11,6 +11,9 @@ import {
 } from '../../lib/telencephalonClient';
 import type { NeuronCatalogEntry, NeuronPullJob } from '../../lib/telencephalonClient';
 import { AGENT_CAPABILITY_FALLBACK_LABELS } from '../../lib/agentCapabilities';
+// ⚠️ **百分比只有一把尺** —— 三处任务行（模型页表格／模型卡／本机引擎
+// 面板）共用同一份口径 ⇒ ⇒ 不许各写各的（写两份 ⇒ 迟早漂）。
+import { pullPercent } from '../../lib/pullPercent';
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(0)} KB`;
@@ -177,21 +180,6 @@ function PullJobRow({
  * ⚠️ **目录此刻还在手里** —— 任务完结那一刻目录还没刷新 ⇒ ⇒ 得趁刷新前查
  * ⇒ ⇒ 查不到就**不注册**（不许拿一个猜出来的条目去注册）。
  */
-/**
- * ⚠️ **下载百分比** —— 服务端算好的优先（分母＝「这份计划要下多少字节」⇒
- * ⇒ 与移动端同一口径）；服务端没给（老服务端）⇒ ⇒ 按字节自己算；
- * **算不出就是 `undefined`** —— 不许拿「已收字节」冒充百分比（假百分比
- * 比没有更坏：它说「快好了」，其实才下了一个头）。
- */
-export function pullPercent(job: NeuronPullJob): number | undefined {
-  // ⚠️ **夹在 0..100** —— 脏数据（分子比分母大）不许把进度条画爆。
-  const clamp = (v: number) => Math.min(100, Math.max(0, Math.round(v)));
-  if (job.percent != null) return clamp(job.percent);
-  if (job.total_bytes && job.total_bytes > 0)
-    return clamp((job.bytes_downloaded / job.total_bytes) * 100);
-  return undefined;
-}
-
 export function entryForPullJob(
   job: NeuronPullJob,
   entries: readonly NeuronCatalogEntry[],

@@ -132,9 +132,55 @@ CustomTransitionPage<void> _fadePage(GoRouterState state, Widget child) {
 final RouteObserver<ModalRoute<void>> appRouteObserver =
     RouteObserver<ModalRoute<void>>();
 
+/// ⚠️⚠️ **通知点回来的落点**（2026-12-06「通知点回 App」那一刀）——
+///
+/// 前台服务那条**下载通知**点下去 ⇒ ⇒ 应当**回到下载面**（本地模型页）
+/// ⇒ ⇒ 而不是「只把 App 拉起来停在对话页」⇒ ⇒ 用户看到的现象是
+/// 「我点了下载通知，App 起来了，但我还得自己再找一遍模型在哪」。
+///
+/// ⚠️ **白名单** —— 只有这几个路径能被通知带进来 ⇒ ⇒ 别的路径
+/// （哪怕拼得像）一律忽略 ⇒ ⇒ 落回默认落点 ⇒ ⇒ 通知**不许**把人带进
+/// 一个 App 里根本不存在的页面（404 长得像「App 坏了」）。
+const Set<String> kNotificationEntryRoutes = <String>{
+  AppRoutes.models,
+};
+
+/// **启动落点** —— 平台给的初始路由（通知点回来的那一条就在里面）
+/// 在白名单里 ⇒ ⇒ 用它；不在 ⇒ ⇒ 回 [fallback]。
+///
+/// ⚠️ **纯函数** —— 不碰 Flutter ⇒ ⇒ 单测直接喂字符串就能判。
+String resolveInitialLocation(
+  String platformRoute, {
+  required String fallback,
+}) {
+  if (kNotificationEntryRoutes.contains(platformRoute)) return platformRoute;
+  return fallback;
+}
+
+/// 平台给的初始路由 —— **读不出来就是空串**（不许当成一条真路由）。
+///
+/// ⚠️ **为什么 try 包住** —— 单测／早期启动时 binding 可能还没初始化
+/// ⇒ ⇒ 抛出来会把整个 App 的启动带崩 ⇒ ⇒ 读不到就当「没有」。
+String readPlatformInitialRoute() {
+  try {
+    return WidgetsBinding.instance.platformDispatcher.defaultRouteName;
+  } catch (_) {
+    return '';
+  }
+}
+
 /// GoRouter configuration for Shadow Mobile
 final GoRouter appRouter = GoRouter(
-  initialLocation: AppRoutes.chat,
+  // ⚠️ **通知点回来的落点** —— 冷启动时（App 进程不在了 ⇒ ⇒ 系统用
+  // 启动 Intent 里的 "route" extra 起 App）⇒ ⇒ 平台的初始路由就是
+  // 那条通知要的落点 ⇒ ⇒ 这里认它 ⇒ ⇒ App 起来就在本地模型页。
+  //
+  // ⚠️ App **还活着**的那一档不用这里管 —— 系统走 onNewIntent ⇒ ⇒
+  // 引擎发 pushRouteInformation ⇒ ⇒ go_router 的 provider 自己接。
+  initialLocation: resolveInitialLocation(
+    readPlatformInitialRoute(),
+    fallback: AppRoutes.chat,
+  ),
   debugLogDiagnostics: true,
   observers: [appRouteObserver],
   routes: [

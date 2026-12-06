@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../l10n/current_l10n.dart';
+// ⚠️ **通知点回来的落点** —— `AppRoutes.models`（那一页就是下载面所在）。
+import '../router/app_router.dart';
 import '../services/background/background_run_provider.dart';
 import '../services/models/known_models.dart';
 import '../services/telencephalon/telencephalon_client.dart';
@@ -186,6 +188,10 @@ class NeuronPullNotifier extends StateNotifier<NeuronPullState> {
     _ref.read(backgroundRunProvider.notifier).ensureAliveForDownload(
       title: l10n.modelDownloadRunningTitle,
       text: text,
+      // ⚠️ **通知点回去落在本地模型页**（2026-12-06「通知点回 App」
+      // 那一刀）—— 用户点那条下载通知 ⇒ ⇒ 期望直接看到「下到哪儿了」
+      // ⇒ ⇒ 落在 `/models`（下载抽屉所在的那一页）。
+      initialRoute: AppRoutes.models,
     );
   }
 

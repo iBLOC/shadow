@@ -151,9 +151,19 @@ class BackgroundRunService {
   /// ⚠️ **不挂「停止」按钮** —— 那个按钮停的是**常驻服务**（不是下载）
   /// ⇒ ⇒ 在下载通知上挂它＝「按了以为停掉了下载，其实下载还在跑」⇒ ⇒
   /// 取消下载走**界面上的取消按钮**（它真能停：竖取消旗 ⇒ 下载循环真停）。
+  ///
+  /// ⚠️⚠️ **通知点下去要能回到下载面**（2026-12-06「通知点回 App」那一刀）
+  /// —— [initialRoute] ＝ 点通知后要落在哪一页（`/models`）⇒ ⇒ 插件把它
+  /// 写进通知的点击 Intent（extra "route"）⇒ ⇒ **App 冷启动**时引擎拿它
+  /// 当初始路由、**App 还活着**时系统走 onNewIntent ⇒ ⇒ 引擎推
+  /// pushRouteInformation ⇒ ⇒ 两种情形都落回那一页。
+  ///
+  /// ⚠️ **不给就不给**（null ⇒ ⇒ 不带 route）⇒ ⇒ 不许塞一个猜出来的
+  /// 路径（猜错 ⇒ ⇒ 点通知进一个不存在的页面 ⇒ 404 长得像「App 坏了」）。
   Future<bool> showDownloadNotice({
     required String title,
     required String text,
+    String? initialRoute,
   }) async {
     try {
       // ⚠️ **初始化也在 try 里** —— 非 Android 平台 / 单测环境没有这个
@@ -164,6 +174,10 @@ class BackgroundRunService {
         await FlutterForegroundTask.updateService(
           notificationTitle: title,
           notificationText: text,
+          // ⚠️ **连更新都要带上落点** —— 服务早就起着的那些场景（用户
+          // 一直开着「后台常驻」）走的是 update 分支 ⇒ ⇒ 不带 route ⇒ ⇒
+          // 那一条通知点了还是停在对话页。
+          notificationInitialRoute: initialRoute,
         );
         return true;
       }
@@ -178,6 +192,7 @@ class BackgroundRunService {
         serviceTypes: [ForegroundServiceTypes.dataSync],
         notificationTitle: title,
         notificationText: text,
+        notificationInitialRoute: initialRoute,
         callback: backgroundTaskCallback,
       );
       final ok = result is ServiceRequestSuccess;

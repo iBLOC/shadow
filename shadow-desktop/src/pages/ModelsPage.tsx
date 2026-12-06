@@ -20,6 +20,8 @@ import {
   telencephalonClient,
 } from '../lib/telencephalonClient';
 import { adminHeaders } from '../lib/adminToken';
+// ⚠️ **百分比只有一把尺** —— 与模型卡／本机引擎面板共用同一份口径。
+import { pullPercent } from '../lib/pullPercent';
 
 // ⚠️⚠️ **一张面，一个地址**（2026-11-02 起）。
 //
@@ -168,6 +170,10 @@ interface ModelDownloadTask {
   finished_at: string | null;
   bytes_downloaded: number;
   total_bytes: number | null;
+  /** ⚠️ **服务端算好的百分比**（分母＝「这份计划要下多少字节」）⇒ ⇒
+   *  服务端给了就以它为准；没给（老服务端）⇒ ⇒ 按字节自己算；两边都没有
+   *  ⇒ ⇒ **没有百分比**（不许拿字节数冒充）。 */
+  percent?: number | null;
   current_file: string;
   error: string | null;
   /** Display label for the task (model id). Pulled from the model
@@ -873,9 +879,10 @@ function DownloadJobRow({ job, label, onCancel }: {
   const isDone = job.status === 'completed';
   const isFailed = job.status === 'failed' || job.status === 'cancelled';
 
-  const pct = job.total_bytes && job.total_bytes > 0
-    ? Math.min(100, Math.round((job.bytes_downloaded / job.total_bytes) * 100))
-    : 0;
+  // ⚠️ **百分比只有一把尺** —— 服务端算好的优先（分母＝「这份计划要下多少
+  // 字节」）；服务端没给（老服务端）⇒ ⇒ 按字节自己算；算不出 ⇒ ⇒ undefined
+  // （**不拿字节数冒充百分比** —— 假百分比比没有更坏）。
+  const pct = pullPercent(job);
   const downloadedMB = (job.bytes_downloaded / 1024 / 1024).toFixed(1);
   const totalMB = job.total_bytes ? (job.total_bytes / 1024 / 1024).toFixed(1) : '?';
 
@@ -905,7 +912,7 @@ function DownloadJobRow({ job, label, onCancel }: {
                isDone ? t('models.installed') :
                job.status === 'cancelled' ? t('models.cancelled') :
                t('models.failed')}
-              {isActive && job.total_bytes ? ` · ${pct}%` : ''}
+              {isActive && pct != null ? ` · ${pct}%` : ''}
             </span>
           </div>
 
@@ -918,7 +925,7 @@ function DownloadJobRow({ job, label, onCancel }: {
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
                 <div
                   className={`h-full transition-all ${isDone ? 'bg-green-500' : 'bg-blue-500'}`}
-                  style={{ width: `${pct}%` }}
+                  style={{ width: `${pct ?? 0}%` }}
                 />
               </div>
               <span className="font-mono text-xs text-muted-foreground tabular-nums">

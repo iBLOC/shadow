@@ -120,9 +120,16 @@ class BackgroundRunNotifier extends StateNotifier<BackgroundRunState> {
   Future<void> ensureAliveForDownload({
     required String title,
     required String text,
+    /// ⚠️ **通知点回来的落点**（2026-12-06）—— 不给就不带（null ⇒ ⇒
+    /// 通知不带 route）⇒ ⇒ 不许在这里猜一个路径。
+    String? initialRoute,
   }) async {
     try {
-      await _service.showDownloadNotice(title: title, text: text);
+      await _service.showDownloadNotice(
+        title: title,
+        text: text,
+        initialRoute: initialRoute,
+      );
       await refresh();
     } catch (e) {
       _log.warning('下载保活失败: $e');
