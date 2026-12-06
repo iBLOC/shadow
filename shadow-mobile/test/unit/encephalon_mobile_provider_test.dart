@@ -1308,6 +1308,48 @@ void main() {
         reason: '没注册上 ⇒ ⇒ 必须说真话（用户第一条消息会失败）',
       );
     });
+
+    /// ❹ **大脑没了 ⇒ 那两格必须跟着归零**（2026-12-06 补）。
+    ///
+    /// 病根：就绪信号与引擎注册结果是**跟大脑绑着的**事实 —— 大脑一没，
+    /// 它们就不再成立。只复位其中一格（或两格都不复位）的后果是：
+    /// · 门看到「已就绪」⇒ ⇒ 立刻放行到**死端口**（请求 connection refused）；
+    /// · 界面看到「已注册」⇒ ⇒ 继续说「云端模型好着呢」⇒ ⇒ **失败长得像成功**。
+    ///
+    /// ⚠️ 归零要归到 `unknown`（预期内），**不是** `failed`（那是另一件事：
+    /// 注册失败）⇒ ⇒ 否则用户一停大脑，对话页就冒一条红条责备他。
+    test('❹ 大脑没了（非用户喊停）⇒ 那两格归零、端口清空', () async {
+      mockChannel(running: true);
+      final container = makeContainer(
+        catalog: [_miniMax],
+        telencephalonClient: _FakeTelencephalonClient(),
+      );
+      final notifier = container.read(encephalonMobileProvider.notifier);
+
+      // 前置：先让大脑真的就绪且注册上（否则这条判据什么都没测到）。
+      await _waitUntil(
+        () =>
+            container.read(encephalonMobileProvider).agentSurfaceReady &&
+            container.read(encephalonMobileProvider).routing.phase ==
+                BrainRoutingPhase.applied,
+        timeout: const Duration(seconds: 20),
+      );
+
+      // 大脑被系统杀掉（不是用户喊停）—— 下一次刷新读到「没在跑」。
+      mockChannel(running: false);
+      await notifier.refreshStatus();
+
+      final s = container.read(encephalonMobileProvider);
+      expect(s.status, EncephalonMobileStatus.stopped);
+      expect(s.agentSurfaceReady, isFalse,
+          reason: '面没了 ⇒ ⇒ 这一格不许停在 true（门会放行到死端口）');
+      expect(s.routing.phase, BrainRoutingPhase.unknown,
+          reason: '脑都没了 ⇒ ⇒ 「引擎已注册」就是假话；'
+              '且要归到 unknown（预期内）⇒ ⇒ 不许变成 failed 去责备用户');
+      expect(s.port, isNull,
+          reason: 'copyWith 对 port 走 ?? this.x ⇒ ⇒ 传 null 清不掉 ⇒ ⇒ 必须整份重建');
+      expect(s.agentPort, isNull, reason: '同理——端脑面端口也不许留着旧值');
+    });
   });
 }
 

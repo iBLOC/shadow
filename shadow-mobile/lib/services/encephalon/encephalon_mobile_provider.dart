@@ -234,14 +234,26 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
     }
   }
 
-  /// 端脑面没了（停了 / 复原到外部端脑）—— 下一轮启动要重新发信号。
+  /// 端脑面没了（停了 / 复原到外部端脑 / 被系统杀掉）—— 下一轮启动要重新发信号。
+  ///
+  /// ⚠️⚠️ **「面没了」与「引擎没了」是同一件事的两个格**（2026-12-06 补）——
+  /// 只复位 [EncephalonMobileState.agentSurfaceReady] 而把
+  /// [EncephalonMobileState.routing] 留在 `applied`，界面就会在**没有大脑**
+  /// 的时候继续说「引擎已注册」⇒ ⇒ 用户发第一条消息才撞墙
+  /// ⇒ ⇒ **失败长得像成功**（这正是本条台账要消灭的那一格）。
+  /// 面都不在了，引擎当然也不在 ⇒ ⇒ 两格一起归零，且归到 `unknown`
+  /// （**不是** `failed`：「脑停了」不是「注册失败」，预期内的事不出声）。
   void _resetAgentSurfaceReady() {
     if (_agentSurfaceReady.isCompleted) {
       _agentSurfaceReady = Completer<void>();
     }
     if (!mounted) return;
-    if (state.agentSurfaceReady) {
-      state = state.copyWith(agentSurfaceReady: false);
+    if (state.agentSurfaceReady ||
+        state.routing.phase != BrainRoutingPhase.unknown) {
+      state = state.copyWith(
+        agentSurfaceReady: false,
+        routing: BrainRoutingStatus.unknown,
+      );
     }
   }
 
@@ -1078,12 +1090,17 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
         // ⚠️ 调试口也要重新问一次 —— 下拉刷新就是为了「界面说真话」。
         await _refreshDebugLanPort();
       } else {
-        state = state.copyWith(
-          status: EncephalonMobileStatus.stopped,
-          port: null,
-          agentPort: null,
-          errorMessage: null,
-        );
+        // ⚠️⚠️ **整份重建，不是 copyWith**（2026-12-06）—— 两个理由：
+        //   ❶ `copyWith` 对 [port] / [agentPort] 走的是 `?? this.x`
+        //      ⇒ ⇒ 传 null **清不掉** ⇒ ⇒ 大脑都没了，界面仍显示着一个
+        //      已经不存在的端口（失败长得像成功）；
+        //   ❷ 大脑没了 ⇒ ⇒「面可应答」与「引擎已注册」也必须跟着归零
+        //      ⇒ ⇒ 否则就绪门看到旧的「已就绪」直接放行 ⇒ ⇒ 请求打到死端口。
+        //   ⇒ ⇒ 保留 `stoppedByUser`（那是用户的意愿，不是这次观测的结论）。
+        state = EncephalonMobileState(stoppedByUser: state.stoppedByUser);
+        // 门闩（那个 Completer）不归 state 管 ⇒ ⇒ 单独复位；顺带作废
+        // 「指着一个已经没人监听的端脑」的 client 指针与目录缓存。
+        _restoreExternalEndpoint();
       }
     } catch (e) {
       _log.fine('刷新运行态失败: $e');
