@@ -168,6 +168,33 @@ class LogEntry {
   );
 
 
+  /// **把这一条压到「单条上限」之内** —— 一条巨型失败不许吃掉整个缓冲。
+  ///
+  /// ⚠️ **截断要留痕** ⇒ ⇒ 末尾写明「已截断＋原长」⇒ ⇒ 不许让人以为
+  /// 那就是完整原文。
+  LogEntry capped() {
+    final msg = message.length <= LogState.maxMessageChars
+        ? message
+        : '${message.substring(0, LogState.maxMessageChars)}'
+            '…（正文已截断：原长 ${message.length} 字）';
+    final st = stack;
+    final cappedStack = (st == null || st.length <= LogState.maxStackChars)
+        ? st
+        : '${st.substring(0, LogState.maxStackChars)}'
+            '…（栈已截断：原长 ${st.length} 字）';
+    return LogEntry(
+      timestamp: timestamp,
+      source: source,
+      level: level,
+      tag: tag,
+      message: msg,
+      stack: cappedStack,
+      occurrences: occurrences,
+      lastSeen: lastSeen,
+      dedupGroup: dedupGroup,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
     'timestamp': timestamp.toIso8601String(),
     'source': source.name,
@@ -187,7 +214,27 @@ class LogState {
   final LogLevel? levelFilter;
   final bool autoScroll;
 
-  static const int maxLogs = 1000;
+  /// **条数上限** —— 2026-12-07 那一刀：从 1 000 抬到 **10 000**。
+  ///
+  /// ⚠️ **为什么抬**：日志的用途是「出问题时复制给 agent 修」⇒ ⇒ 出问题时
+  ///    往往已经过去很久 ⇒ ⇒ 存得越久 ⇒ ⇒ 「那件事前面的上下文」还在 ⇒ ⇒
+  ///    agent 少问一轮。1 000 条按 1 Hz 的流水只够**十几分钟**。
+  static const int maxLogs = 10000;
+
+  /// **总量上限（字符）** —— 「条数大」与「内存有界」必须**同时**成立。
+  ///
+  /// ⚠️ **为什么要有这一格**：10 000 条 × 每条 4 KB 正文 ＋ 2 KB 栈 ⇒ ⇒
+  ///    最坏 **60 MB** ⇒ ⇒ 手机上那一下就是 OOM ⇒ ⇒ **日志全丢**
+  ///    （那比存少一点更坏）⇒ ⇒ 于是**条数**与**总量**两个闸一起管：
+  ///    正常条目（每条一两百字）能存满 10 000 条；巨型条目由**总量**兜住。
+  static const int maxTotalChars = 2000000;
+
+  /// **单条正文上限** —— 一条巨型失败不许吃掉整个缓冲。
+  static const int maxMessageChars = 4000;
+
+  /// **单条栈上限** —— 栈是**锦上添花**（「不带栈也能定位问题」）⇒ ⇒ 栈
+  /// 截得比正文更狠。
+  static const int maxStackChars = 2000;
 
   LogState({
     this.logs = const [],
@@ -249,39 +296,60 @@ class LogService extends StateNotifier<LogState> {
   /// **先淘汰最旧的流水**，最后才动 error／warning ⇒ ⇒ 「info 刷爆」的最坏
   /// 后果（**把真正的失败挤掉**）被堵住 ⇒ ⇒ 失败那一族永远留在面板里。
   void addLog(LogEntry entry) {
-    if (entry.level == LogLevel.error || entry.level == LogLevel.warning) {
-      final key = entry.dedupKey;
+    // ⚠️ **先压到「单条上限」之内** ⇒ ⇒ 一条巨型失败不许吃掉整个缓冲。
+    final capped = entry.capped();
+    if (capped.level == LogLevel.error || capped.level == LogLevel.warning) {
+      final key = capped.dedupKey;
       final index = state.logs.indexWhere((l) => l.dedupKey == key);
       if (index >= 0) {
         final existing = state.logs[index];
         final merged = existing.copyWith(
           occurrences: existing.occurrences + 1,
-          lastSeen: entry.timestamp,
+          lastSeen: capped.timestamp,
         );
         final newLogs = [...state.logs]..[index] = merged;
         state = state.copyWith(logs: newLogs);
         return;
       }
     }
-    final newLogs = [entry, ...state.logs];
-    if (newLogs.length > LogState.maxLogs) {
-      // ⚠️ **淘汰顺序：先流水（info／debug），最后才动失败（error／warning）**
-      // ⇒ ⇒ 流水刷屏**挤不掉**真正的失败 ⇒ ⇒ 「刷屏」那一格的最坏后果
-      // 被堵住。
-      //
-      // ⚠️ 日志是**新的在前**（index 0 ＝ 最新）⇒ ⇒ 从后往前找
-      // ⇒ ⇒ 淘汰的是**最旧的那条流水** ⇒ ⇒ 上下文还在。
-      var victim = newLogs.length - 1;
-      for (var i = newLogs.length - 1; i >= 0; i--) {
-        final level = newLogs[i].level;
+    final newLogs = [capped, ...state.logs];
+    _evictToFit(newLogs);
+    state = state.copyWith(logs: newLogs);
+  }
+
+  /// **把缓冲压回「条数上限 ＋ 总量上限」之内**。
+  ///
+  /// ⚠️ **淘汰顺序**：先流水（info／debug，最旧的那条先走）⇒ ⇒ 失败那一族
+  /// 最后才动 ⇒ ⇒ 「info 刷爆」挤不掉真正的失败。
+  ///
+  /// ⚠️ 日志是**新的在前**（index 0 ＝ 最新）⇒ ⇒ 从后往前找 ⇒ ⇒ 淘汰的
+  /// 是**最旧的那条** ⇒ ⇒ 上下文还在。
+  void _evictToFit(List<LogEntry> logs) {
+    var total = _totalChars(logs);
+    while (logs.length > LogState.maxLogs || total > LogState.maxTotalChars) {
+      var victim = -1;
+      for (var i = logs.length - 1; i >= 0; i--) {
+        final level = logs[i].level;
         if (level == LogLevel.info || level == LogLevel.debug) {
           victim = i;
           break;
         }
       }
-      newLogs.removeAt(victim);
+      // ⚠️ **一条流水都不剩了** ⇒ ⇒ 才动失败那一族（最旧的那条）。
+      if (victim < 0) victim = logs.length - 1;
+      total -= _charsOf(logs[victim]);
+      logs.removeAt(victim);
     }
-    state = state.copyWith(logs: newLogs);
+  }
+
+  static int _charsOf(LogEntry e) => e.message.length + (e.stack?.length ?? 0);
+
+  static int _totalChars(List<LogEntry> logs) {
+    var total = 0;
+    for (final e in logs) {
+      total += _charsOf(e);
+    }
+    return total;
   }
 
   /// 记一条**客户端错误**（弹给用户看的那一条，日志面里同一条）。

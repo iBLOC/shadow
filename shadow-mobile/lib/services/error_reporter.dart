@@ -304,8 +304,12 @@ String appVersionInfo() {
 ///    因（哪一步开始不对的）⇒ ⇒ 报告里带上 ⇒ ⇒ agent 少问一轮。
 String formatErrorReport({
   required List<LogEntry> logs,
-  int contextBefore = 5,
-  int maxEntries = 50,
+  // ⚠️ **上下文从 5 行抬到 20 行**（2026-12-07 那一刀）—— 「不带栈也能定位
+  //    问题」靠的就是**出错前那几行** ⇒ ⇒ 5 行太少 ⇒ ⇒ 20 行。
+  int contextBefore = 20,
+  // ⚠️ **封顶从 50 抬到 200 条** —— 报告是给 agent 修 bug 用的 ⇒ ⇒ 存储加大的
+  //    那一半要在这里**兑现** ⇒ ⇒ 超出的仍然如实写明省略了多少。
+  int maxEntries = 200,
 }) {
   // 两族都收：**错误在前、告警在后**（每一族内部保持「新→旧」）。
   // ⚠️ **不用 sort** —— Dart 的 List.sort **不保证稳定** ⇒ ⇒ 顺序会飘
@@ -328,7 +332,10 @@ String formatErrorReport({
     ..writeln(
       'Issues: ${indexes.length} '
       '(errors ${errors.length} / warnings ${warnings.length})',
-    );
+    )
+    // ⚠️ **告诉 agent 「缓冲里一共存了多少」** —— 存储加大之后，这一格才看得出
+    // 「面板里那点只是九牛一毛」⇒ ⇒ 也让 agent 知道上下文可能已经被淘汰。
+    ..writeln('Stored logs: ${logs.length} / ${LogState.maxLogs}');
 
   if (indexes.isEmpty) {
     buffer
