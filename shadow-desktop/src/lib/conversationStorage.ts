@@ -189,8 +189,12 @@ function tauriStateStorage(): StateStorage {
     removeItem: async (name) => {
       try {
         await invoke('conversation_history_remove');
-      } catch {
-        /* best-effort */
+      } catch (e) {
+        // ⚠️ **删不掉就说删不掉** —— 盘上那份还在 ⇒ ⇒ 界面不能当作已经删掉
+        // ⇒ ⇒ 原话进控制台 ＋ 落到 storage error 那一格（与写盘失败同一族）。
+        const message = e instanceof Error ? e.message : String(e);
+        console.error('[conversation-history] 历史文件删失败：', message);
+        setStorageError(message);
       }
       try {
         window.localStorage.removeItem(name);

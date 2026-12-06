@@ -546,7 +546,11 @@ export function MemoryStorageCard() {
             // 再用卡片上**当前**的输入重发。
             void telencephalonClient.neuron
               .cancelStorageMigration()
-              .catch(() => undefined)
+              .catch((e) => {
+                // ⚠️ **取消失败不许静悄悄** —— 取消失败后紧接着的那次重发多半
+                // 也会失败 ⇒ ⇒ 原话进控制台（不许「取消不了」被当成「已取消」）。
+                console.warn('[MemoryStorageCard] 取消存储迁移失败（继续走重试）：', e);
+              })
               .then(() => {
                 setMigration(null);
                 setRestarting(false);
@@ -556,7 +560,11 @@ export function MemoryStorageCard() {
           onAbort={() => {
             void telencephalonClient.neuron
               .cancelStorageMigration()
-              .catch(() => undefined)
+              .catch((e) => {
+                // ⚠️ **取消失败不许静悄悄** —— 取消失败后紧接着的那次重发多半
+                // 也会失败 ⇒ ⇒ 原话进控制台（不许「取消不了」被当成「已取消」）。
+                console.warn('[MemoryStorageCard] 取消存储迁移失败（继续走重试）：', e);
+              })
               .then(() => {
                 setMigration(null);
                 setRestarting(false);
