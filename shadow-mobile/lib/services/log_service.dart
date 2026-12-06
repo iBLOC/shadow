@@ -57,7 +57,7 @@ class LogEntry {
   ///
   /// ## 键里放了什么
   ///
-  /// 来源｜级别｜tag｜正文（去首尾空白、截断 160 字）。
+  /// 来源｜级别｜tag｜**归一化后的正文**（[normalizeForKey]）。
   ///
   /// ## ⚠️ 键里**不放**什么
   ///
@@ -65,8 +65,61 @@ class LogEntry {
   ///    ⇒ ⇒ 去重等于没做。⚠️ **时间不放** —— 时间是**要单独记**的那一格
   ///    （[timestamp] 第一次／[lastSeen] 最后一次）。
   String get dedupKey =>
-      '${source.name}|${level.name}|$tag|'
-      '${message.trim().length > 160 ? message.trim().substring(0, 160) : message.trim()}';
+      '${source.name}|${level.name}|$tag|${normalizeForKey(message)}';
+
+  /// **把正文里「每次都会变」的那几样抹掉** —— 让**带变量的同一类失败**
+  /// 也能合上一行（2026-12-06 那一刀：正文带数字／uuid／hash 时合不上）。
+  ///
+  /// ## 抹哪几样（**按这个顺序** —— 先长的后短的，否则 uuid 会被数字拆散）
+  ///
+  /// ❶ **ISO 时间**（`2026-12-05T21:39:12.345Z`）⇒ ⇒ `<ts>`
+  /// ❷ **UUID** ⇒ ⇒ `<id>`
+  /// ❸ **长 hex**（≥12 位：模型 hash／commit id）⇒ ⇒ `<hex>`
+  /// ❹ **数字**（端口／耗时／分片序号／行号）⇒ ⇒ `<n>`
+  ///
+  /// ## ⚠️ 抹的是**键**，不是**正文**
+  ///
+  /// 面板与报告里显示的**仍然是第一次那条的原话**（含那个数字）⇒ ⇒
+  /// 合行只发生在「身份判定」这一层 ⇒ ⇒ 不改用户看见的任何一句话。
+  static String normalizeForKey(String message) {
+    var s = message.trim();
+    s = s.replaceAll(_isoTime, '<ts>');
+    s = s.replaceAll(_uuid, '<id>');
+    s = s.replaceAll(_longHex, '<hex>');
+    s = s.replaceAll(_timeOfDay, '<t>');
+    s = s.replaceAllMapped(_number, (m) {
+      final run = m.group(0)!;
+      // ⚠️ **只抹「值位置」的数字** —— 无差别抹掉每一个数字，会把
+      // 「HTTP 404」与「HTTP 500」合成**一条** ⇒ ⇒ 那是把两件事说成一件
+      // ⇒ ⇒ 那比刷屏更坏 ⇒ ⇒ 不许。
+      //
+      //   ❶ 位数 ≥ 4（端口／耗时／分片序号／毫秒）⇒ ⇒ 抹
+      //   ❷ 后面紧跟字母（`1200ms`）⇒ ⇒ 抹
+      //   ❸ 前面是 `=`／`#`（`port=1201`）⇒ ⇒ 抹
+      //   ❹ 前面是字母（`sha256`）⇒ ⇒ **不抹**（固定词，不是变量）
+      if (run.length >= 4) return '<n>';
+      final before = m.start > 0 ? s[m.start - 1] : '';
+      final after = m.end < s.length ? s[m.end] : '';
+      if (_isLetter(after)) return '<n>';
+      if (before == '=' || before == '#') return '<n>';
+      return run;
+    });
+    return s.length > 160 ? s.substring(0, 160) : s;
+  }
+
+  static bool _isLetter(String c) =>
+      c.isNotEmpty && (c.codeUnitAt(0) >= 0x41 && c.codeUnitAt(0) <= 0x5A ||
+          c.codeUnitAt(0) >= 0x61 && c.codeUnitAt(0) <= 0x7A);
+
+  static final RegExp _isoTime = RegExp(
+    r'\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?',
+  );
+  static final RegExp _uuid = RegExp(
+    r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
+  );
+  static final RegExp _longHex = RegExp(r'\b[0-9a-fA-F]{12,}\b');
+  static final RegExp _timeOfDay = RegExp(r'\d{1,2}:\d{2}:\d{2}(?:\.\d+)?');
+  static final RegExp _number = RegExp(r'\d+(?:\.\d+)?');
 
   /// 同一类失败**又来了一次** ⇒ ⇒ 计数 +1、最后时间更新、**位置不动**。
   LogEntry copyWith({int? occurrences, DateTime? lastSeen}) => LogEntry(
@@ -154,6 +207,12 @@ class LogService extends StateNotifier<LogState> {
   ///
   /// ⚠️ **info／debug 一律不去重** —— 那是**流水**，不是失败 ⇒ ⇒ 合行会
   ///    把「正常的心跳」压成一行 ⇒ ⇒ 那是另一种骗人。
+  ///
+  /// ## ⚠️ **流水不合行，但流水先被淘汰**（2026-12-06 那一刀定的口径）
+  ///
+  /// info／debug 仍是**一条一条**（流水要看得见每一次）⇒ ⇒ 但缓冲满了
+  /// **先淘汰最旧的流水**，最后才动 error／warning ⇒ ⇒ 「info 刷爆」的最坏
+  /// 后果（**把真正的失败挤掉**）被堵住 ⇒ ⇒ 失败那一族永远留在面板里。
   void addLog(LogEntry entry) {
     if (entry.level == LogLevel.error || entry.level == LogLevel.warning) {
       final key = entry.dedupKey;
@@ -171,7 +230,21 @@ class LogService extends StateNotifier<LogState> {
     }
     final newLogs = [entry, ...state.logs];
     if (newLogs.length > LogState.maxLogs) {
-      newLogs.removeLast();
+      // ⚠️ **淘汰顺序：先流水（info／debug），最后才动失败（error／warning）**
+      // ⇒ ⇒ 流水刷屏**挤不掉**真正的失败 ⇒ ⇒ 「刷屏」那一格的最坏后果
+      // 被堵住。
+      //
+      // ⚠️ 日志是**新的在前**（index 0 ＝ 最新）⇒ ⇒ 从后往前找
+      // ⇒ ⇒ 淘汰的是**最旧的那条流水** ⇒ ⇒ 上下文还在。
+      var victim = newLogs.length - 1;
+      for (var i = newLogs.length - 1; i >= 0; i--) {
+        final level = newLogs[i].level;
+        if (level == LogLevel.info || level == LogLevel.debug) {
+          victim = i;
+          break;
+        }
+      }
+      newLogs.removeAt(victim);
     }
     state = state.copyWith(logs: newLogs);
   }
