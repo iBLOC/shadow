@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../services/error_reporter.dart';
+import '../services/log_persistence.dart';
 import '../services/log_service.dart';
 import '../utils/build_phase_guard.dart';
 
@@ -82,6 +84,30 @@ StreamSubscription<LogRecord> wireDartLoggingIntoLogPanel(
   // ⚠️ **错误那一路也在这里装** —— 见上面 installErrorReporting 的理由
   // （main.dart 有兄弟在飞面 ⇒ ⇒ 挂在启动已经调用的这个函数里）。
   installErrorReporting(container);
+
+  // ⚠️ **落盘**（崩溃那一族）—— 上一场的日志在面板里还在 ⇒ ⇒ 用户能复制给
+  // agent ⇒ ⇒ 「App 崩了，日志也没了」那一族才算补上。
+  //
+  // ⚠️ **顺序要紧**：**先读回**（读回的那批**不再落盘**）⇒ ⇒ **再挂上**
+  // ⇒ ⇒ 否则每开一次 App 就把上一场的内容再写一遍 ⇒ ⇒ 盘上全是重复。
+  //
+  // ⚠️ **落盘失败不许把 App 带崩** ⇒ ⇒ 整块包在 try 里 ⇒ ⇒ 没有落盘
+  // 也照常用（面板只是回到「只在内存里」那一档）。
+  unawaited(() async {
+    try {
+      final service = container.read(logServiceProvider.notifier);
+      final persistence = await LogPersistence.open();
+      for (final entry in persistence.restored) {
+        service.addLog(entry);
+      }
+      service.attachPersistence(
+        onLog: persistence.append,
+        onClear: persistence.clear,
+      );
+    } catch (e) {
+      debugPrint('[log panel] persistence setup failed: $e');
+    }
+  }());
 
   return Logger.root.onRecord.listen((record) {
     // ⚠️ `Logger.root.onRecord` 是**同步**广播流（package:logging 用

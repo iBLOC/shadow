@@ -15,6 +15,9 @@ enum LogSource { mnn, app, client }
 
 enum LogLevel { debug, info, warning, error }
 
+/// **落盘钩子** —— 一条日志要落盘时叫它（可选；没装就只在内存里）。
+typedef LogPersistHook = void Function(LogEntry entry);
+
 class LogEntry {
   final DateTime timestamp;
   final LogSource source;
@@ -195,6 +198,40 @@ class LogEntry {
     );
   }
 
+  /// **从落盘的一行读回来** —— 坏行返回 null（不许炸）。
+  ///
+  /// ⚠️ **容错** —— 盘上那一份可能是旧版本写的（字段缺了／多了）⇒ ⇒ 缺的
+  /// 用缺省值、多余的忽略 ⇒ ⇒ 不许因为一条坏行把整份日志扔掉。
+  static LogEntry? tryFromJson(Map<String, dynamic> json) {
+    try {
+      final timestamp = DateTime.tryParse((json['timestamp'] as String?) ?? '');
+      if (timestamp == null) return null;
+      final source = LogSource.values.firstWhere(
+        (s) => s.name == json['source'],
+        orElse: () => LogSource.client,
+      );
+      final level = LogLevel.values.firstWhere(
+        (l) => l.name == json['level'],
+        orElse: () => LogLevel.info,
+      );
+      return LogEntry(
+        timestamp: timestamp,
+        source: source,
+        level: level,
+        tag: (json['tag'] as String?) ?? 'unknown',
+        message: (json['message'] as String?) ?? '',
+        stack: json['stack'] as String?,
+        occurrences: (json['occurrences'] as num?)?.toInt() ?? 1,
+        lastSeen: json['lastSeen'] == null
+            ? null
+            : DateTime.tryParse(json['lastSeen'] as String),
+        dedupGroup: json['dedupGroup'] as String?,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Map<String, dynamic> toJson() => {
     'timestamp': timestamp.toIso8601String(),
     'source': source.name,
@@ -273,6 +310,21 @@ class LogState {
 class LogService extends StateNotifier<LogState> {
   LogService() : super(LogState());
 
+  /// **落盘钩子**（可选）—— 装上才有；没有就只在内存里。
+  LogPersistHook? _persistHook;
+
+  /// **清盘钩子**（可选）—— 「清日志」那一格要**连盘上那一份一起清**。
+  Future<void> Function()? _clearHook;
+
+  /// **挂上落盘** —— 由启动那一刀装（见 log_provider.dart）。
+  void attachPersistence({
+    required LogPersistHook onLog,
+    required Future<void> Function() onClear,
+  }) {
+    _persistHook = onLog;
+    _clearHook = onClear;
+  }
+
   @override
   void dispose() {
     disconnectMnn();
@@ -298,6 +350,15 @@ class LogService extends StateNotifier<LogState> {
   void addLog(LogEntry entry) {
     // ⚠️ **先压到「单条上限」之内** ⇒ ⇒ 一条巨型失败不许吃掉整个缓冲。
     final capped = entry.capped();
+    // ⚠️ **先落盘** ⇒ ⇒ 崩了这一条也在（落盘失败**不许连累**日志面）。
+    final persist = _persistHook;
+    if (persist != null) {
+      try {
+        persist(capped);
+      } catch (e) {
+        debugPrint('[LogService] persist hook failed: $e');
+      }
+    }
     if (capped.level == LogLevel.error || capped.level == LogLevel.warning) {
       final key = capped.dedupKey;
       final index = state.logs.indexWhere((l) => l.dedupKey == key);
@@ -391,6 +452,11 @@ class LogService extends StateNotifier<LogState> {
 
   void clearLogs() {
     state = state.copyWith(logs: []);
+    // ⚠️ **盘上那一份也要清** —— 不许只清内存（那一格是「清日志」）。
+    final clear = _clearHook;
+    if (clear != null) {
+      unawaited(clear());
+    }
   }
 
   void setSourceFilter(LogSource? source) {

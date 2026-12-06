@@ -101,6 +101,18 @@ export function scanLoggingChokePoint(files) {
         });
       }
 
+      // N5 · 落盘只许写 **app 私有目录**
+      // ⚠️ **日志正文可能含用户内容**（聊天片段／模型名／路径）⇒ ⇒ 写到
+      //    公共目录（/sdcard 之类）⇒ ⇒ **别的 App 也能读** ⇒ ⇒ 不许。
+      if (/sdcard|externalStorage|getExternalStorageDirectory/i.test(text)) {
+        violations.push({
+          id: 'N5',
+          path: file.path,
+          line: i + 1,
+          text: '日志落盘只许写 app 私有目录（不许 /sdcard 之类公共目录）',
+        });
+      }
+
       // N3 · 裸 print（Dart lint 自己的约定：故意打 stdout 的要写 ignore 注解）
       if (/\bprint\s*\(/.test(text) && !/debugPrint/.test(text)) {
         const around = rawLines.slice(Math.max(0, i - 2), i + 1).join('\n');
@@ -215,6 +227,18 @@ function selfTest() {
       { path: 'main.dart', content: "ErrorReporter.report(tag: 'main:x', error: e);" },
     ]);
     expect(v.length === 0, '走了 ErrorReporter 却被判红');
+  });
+  check('N5 · 写公共目录抓得到', () => {
+    const v = scanLoggingChokePoint([
+      { path: 'lib/foo.dart', content: "final p = '/sdcard/shadow/log.jsonl';" },
+    ]);
+    expect(v.some((x) => x.id === 'N5'), '没抓到公共目录');
+  });
+  check('N5 · app 私有目录不红', () => {
+    const v = scanLoggingChokePoint([
+      { path: 'lib/foo.dart', content: 'final p = getApplicationDocumentsDirectory();' },
+    ]);
+    expect(v.length === 0, 'app 私有目录被判红了');
   });
   check('N3 · 带 ignore: avoid_print 的仪表打印不红', () => {
     const v = scanLoggingChokePoint([
