@@ -45,6 +45,9 @@
  *   N13 **桌面端百分比一把尺**（2026-12-06）—— 三处任务行（模型页表格／
  *      模型卡／本机引擎面板）共用 `src/lib/pullPercent.ts`；**负控**：
  *      消费方不许自带公式
+ *   N15 **默认顺序**（2026-12-06）—— 自己的 HTTP 腿先、CLI 只兜底
+ *      （CLI 换来的三样代价：取消装样子／进度是文件数／依赖用户装了什么）
+ *      ⇒ ⇒ 两条腿都失败时**两句话都带出去**
  *   N14 **通知点回 App**（2026-12-06）—— 下载通知带**初始路由** ⇒ ⇒
  *      落回本地模型页；落点有**白名单**（不许带进不存在的页面）
  * *
@@ -89,7 +92,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 14;
+export const RULE_COUNT = 15;
 
 /** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则 ⇒ ⇒ 不用怕反斜杠被吃）。 */
 function hits(src, needle) {
@@ -130,7 +133,10 @@ export function evaluate(sources) {
   const findings = [];
   const add = (rule, file, detail) => findings.push({ rule, file, detail });
 
-  const catalog = sources.catalog || '';
+  // ⚠️ 2026-12-06：远端把 `SOURCE_PRIORITY`／`SupportedModel` 拆进 `models/supported.rs`
+  // ⇒ ⇒ N1／N2 这两条（「国内默认源」「历史库」）必须**跨模块**判，否则闸会把
+  // **重构**当成**回归**（判据跟着实现搬家，是闸自己的事）。
+  const catalog = (sources.catalog || '') + String.fromCharCode(10) + (sources.supported || '');
   const handlers = sources.handlers || '';
   const resumable = sources.resumable || '';
   const modelscope = stripComments(sources.modelscope || '');
@@ -168,7 +174,9 @@ export function evaluate(sources) {
     const missing = requireAll(catalog, [
       'const SOURCE_PRIORITY',
       '"modelscope", "hf-mirror", "huggingface"',
-      'entry.sources.sort_by_key',
+      // ⚠️ 排序口径搬家了（2026-12-06 远端重构）：按 `SOURCE_PRIORITY` 排的那一格
+      // 变成 `source_rank()`（两处实现任留其一都算「排序还在」，但**必须**在）。
+      'source_rank(' ,
       'entry.default_repo = Some(first.reference.clone())',
     ]);
     if (missing.length > 0) {
@@ -191,8 +199,15 @@ export function evaluate(sources) {
       'pub fn is_legacy_model',
       'pub recommended: bool',
       '"qwen2.5-0.5b"',
-      'recommended: !is_legacy_model(s.id)',
     ]);
+    // ⚠️ 「老模型不推荐」这一格的写法重构过（`!is_legacy_model(s.id)` → `!model.is_legacy()`）
+    // ⇒ ⇒ 判据只认**语义**（`recommended` 由 is_legacy 家族定）⇒ ⇒ 两种形状任留其一即可。
+    const recommendsByLegacy =
+      catalog.includes('recommended: !is_legacy_model(') ||
+      catalog.includes('recommended: !model.is_legacy()');
+    if (missing.length === 0 && !recommendsByLegacy) {
+      missing.push('recommended: !is_legacy_model(…)|!model.is_legacy()');
+    }
     if (missing.length > 0) {
       add('N2', 'neuron/src/models/catalog.rs',
         '历史库那一层不在了（缺：' + missing.join('、') + '）⇒ ⇒ 老模型要么消失要么重新混进推荐档');
@@ -607,6 +622,48 @@ export function evaluate(sources) {
     }
   }
 
+  // N15 —— **默认顺序：自己的 HTTP 腿先**（2026-12-06「不使用 CLI 不行吗」）
+  //
+  // ⚠️ **为什么这一条值钱**：CLI 那条腿换来的三样东西都有代价 ——
+  // ❶ 取消**装样子**（子进程杀不掉 ⇒ 用户点了取消还在拉）；❷ 进度是**文件数**
+  // （不是字节数 ⇒ 百分比是假的）；❸ 依赖**用户装了什么**（同一份代码在两种
+  // 机器上走两条腿 ⇒ 行为不一致）。⇒ ⇒ 默认必须是我们自己的腿；CLI 只兜底
+  // （它仍有 ETag 校验与多线程，门控／Xet 仓库也更稳）。
+  //
+  // ⚠️ 判据是**顺序**（形状），不是「有没有 CLI」 —— 兜底那一段要留着。
+  {
+    for (const [src, label, where] of [
+      [huggingface, 'HuggingFace 腿', 'neuron/src/models/huggingface.rs'],
+      [modelscope, 'ModelScope 腿', 'neuron/src/models/modelscope.rs'],
+    ]) {
+      // 只看 `download` / `download_filtered` 这两个入口（它们决定顺序）。
+      const entries = ['async fn download(', 'async fn download_filtered('].map((marker) =>
+        stripComments(between(src, marker, 'async fn download_via_cli(')),
+      );
+      const decided = entries.filter((body) => body.trim().length > 0);
+      if (decided.length === 0) {
+        add('N15', where, label + '找不到下载入口（download／download_filtered）⇒ ⇒ 顺序判不了');
+        continue;
+      }
+      for (const body of decided) {
+        const httpAt = body.indexOf('download_via_http(');
+        const cliAt = body.indexOf('download_via_cli(');
+        if (httpAt < 0) {
+          add('N15', where, label + '的入口不再走自己的 HTTP 腿 ⇒ ⇒ 取消与进度又回不到真话');
+          continue;
+        }
+        if (cliAt >= 0 && cliAt < httpAt) {
+          add('N15', where, label + '又先走 CLI（HTTP 被挪到后面）⇒ ⇒ 取消装样子／进度是文件数／依赖用户装了什么');
+        }
+      }
+      // ⚠️ 负控：两条腿都失败时**不许只报一句话**（只报后一句＝掩盖真原因）。
+      const entryAll = stripComments(between(src, 'async fn download(', 'async fn download_via_http('));
+      if (entryAll.includes('download_via_cli(') && !entryAll.includes('http_err')) {
+        add('N15', where, label + '的兜底把 HTTP 的错误吞了（只报 CLI 那句）⇒ ⇒ 真原因没人看得见');
+      }
+    }
+  }
+
   return findings;
 }
 
@@ -658,6 +715,8 @@ function collectSources() {
 
   return {
     catalog: readSource(n('src', 'models', 'catalog.rs')),
+    // ⚠️ `SupportedModel`／`ModelSource`／`SOURCE_PRIORITY` 自 2026-12-06 起住这里
+    supported: readSource(n('src', 'models', 'supported.rs')),
     handlers: readSource(n('src', 'models', 'handlers.rs')),
     resumable: readSource(n('src', 'models', 'resumable.rs')),
     plan: readSource(n('src', 'models', 'plan.rs')),
@@ -696,6 +755,7 @@ function collectSources() {
 
 function compliantFixture() {
   return {
+    supported: '',
     catalog: [
       'pub const LEGACY_MODEL_IDS: &[&str] = &["qwen2.5-0.5b", "qwen2.5-1.5b"];',
       'pub fn is_legacy_model(id: &str) -> bool { LEGACY_MODEL_IDS.contains(&id) }',
@@ -703,6 +763,7 @@ function compliantFixture() {
       'recommended: !is_legacy_model(s.id),',
       'const SOURCE_PRIORITY: &[&str] = &["modelscope", "hf-mirror", "huggingface"];',
       'entry.sources.sort_by_key(|s| position);',
+      'fn source_rank(source_id: &str) -> usize {',
       'entry.default_repo = Some(first.reference.clone());',
     ].join(NL),
     handlers: [
@@ -718,6 +779,12 @@ function compliantFixture() {
     ].join(NL),
     modelscope: [
       'super::plan::execute_plan(&client, &plan, dest_dir, |f| url, &tx, "neuron/ms", &cancel).await?;',
+      'async fn download(&self, reference: &ParsedReference) -> Result<(), String> {',
+      '    match self.download_via_http(reference, dest_dir, tx, &[], cancel).await {',
+      '        Ok(()) => Ok(()),',
+      '        Err(http_err) => { drop(http_err); self.download_via_cli(reference, dest_dir, tx, cancel, &[]).await }',
+      '    }',
+      '}',
       'fn cli_supports_file_args(cli: &Path) -> bool {',
       'fn fetch_plan(&self, reference: &ParsedReference, preferred_weights: &[&str]) -> Result<(DownloadPlan, reqwest::Client), String> {',
       'async fn download_via_cli(&self, reference: &ParsedReference, dest_dir: &Path) -> Result<(), String> {',
@@ -731,6 +798,12 @@ function compliantFixture() {
       'super::plan::execute_plan(&client, &plan, dest_dir, |f| url, &tx, "neuron/hf", &cancel).await?;',
       'let size = entry["lfs"]["size"].as_u64().or_else(|| entry["size"].as_u64()).unwrap_or(0);',
       'let tree_url = format!("{}/models/{}/tree/{}?recursive=true", api_base, model_id, revision);',
+      'async fn download(&self, reference: &ParsedReference) -> Result<(), String> {',
+      '    match self.download_via_http(reference, dest_dir, tx, &[], cancel).await {',
+      '        Ok(()) => Ok(()),',
+      '        Err(http_err) => { drop(http_err); self.download_via_cli(reference, dest_dir, tx, cancel, &[]).await }',
+      '    }',
+      '}',
       'fn cli_supports_file_args(cli: &Path) -> bool {',
       'fn fetch_plan(&self, reference: &ParsedReference, preferred_weights: &[&str]) -> Result<DownloadPlan, String> {',
       'async fn download_via_cli(&self, reference: &ParsedReference, dest_dir: &Path) -> Result<(), String> {',
@@ -897,6 +970,19 @@ export function selfTest() {
     // ⚠️ N14 —— 通知落点：冷启动不认／带得不全。
     ['N14', (s) => ({ ...s, mobileRouter: s.mobileRouter.replace('initialLocation: resolveInitialLocation(', 'initialLocation: AppRoutes.chat, // ') })],
     ['N14', (s) => ({ ...s, mobileBackgroundService: s.mobileBackgroundService.replace('notificationInitialRoute: initialRoute,', '', 1) })],
+    // ⚠️ N15 —— 默认顺序：又先走 CLI（HTTP 挪到后面）。
+    ['N15', (s) => ({
+      ...s,
+      huggingface: s.huggingface.replace(
+        '    match self.download_via_http(reference, dest_dir, tx, &[], cancel).await {',
+        '    match self.download_via_cli(reference, dest_dir, tx, cancel, &[]).await {',
+      ),
+    })],
+    // ⚠️ N15 —— 兜底把 HTTP 那句吞了（只报 CLI 的错误）。
+    ['N15', (s) => ({
+      ...s,
+      modelscope: s.modelscope.replaceAll('http_err', 'ignored_err'),
+    })],
   ];
   for (const [rule, mutate] of mutations) {
     check(`变异 → 恰好 ${rule} 一条红`, () => {
@@ -907,11 +993,11 @@ export function selfTest() {
   }
 
   check('判据条数与 RULE_COUNT 一致（尺子自己也要被量）', () => {
-    assertEq(RULE_COUNT, 14, 'RULE_COUNT');
+    assertEq(RULE_COUNT, 15, 'RULE_COUNT');
     // N1 有两处落点（catalog ＋ handlers）—— 变异覆盖了两者。
     assertEq(mutations.filter(([r]) => r === 'N1').length, 2, 'N1 的变异道数');
-    // N9–N14 各有**至少一道**变异（否则那些判据可能压根没被量过）。
-    for (const rule of ['N9', 'N10', 'N11', 'N12', 'N13', 'N14']) {
+    // N9–N15 各有**至少一道**变异（否则那些判据可能压根没被量过）。
+    for (const rule of ['N9', 'N10', 'N11', 'N12', 'N13', 'N14', 'N15']) {
       assertEq(
         mutations.filter(([r]) => r === rule).length >= 1 ? 1 : 0,
         1,
