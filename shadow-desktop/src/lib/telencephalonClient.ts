@@ -1397,6 +1397,12 @@ export interface MemoryResetOutcome {
   capped: boolean;
 }
 
+/** 三个库 wipe 的回包（海马体 `handlers_wipe.rs`）—— 删掉的行数说真话。 */
+export interface WipeOutcome {
+  tenant: string;
+  wiped: number;
+}
+
 export interface ConfigSectionView {
   section: string;
   entries: ConfigEntry[];
@@ -2877,6 +2883,52 @@ export class TelencephalonClient {
           body: JSON.stringify({ confirm }),
         },
       );
+    },
+
+    /**
+     * **清空声纹库**（`POST /hippocampus/api/graph/visual/voiceprints/wipe`，
+     * 写门 admin）—— 2026-12-05 用户逐字：声纹库也要支持清理。
+     * ⚠️ **口令逐字** —— 海马体只认「完全删除」／「DELETE ALL」。
+     */
+    wipeVoiceprints: async (
+      tenantId: string,
+      confirm: string
+    ): Promise<WipeOutcome> => {
+      const headers = await adminHeaders();
+      return this.request<WipeOutcome>(
+        '/hippocampus/api/graph/visual/voiceprints/wipe',
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ tenantId, confirm }),
+        },
+      );
+    },
+
+    /** **清空人脸库**（脸 ＋ person 关联两半一起清）。 */
+    wipeFaces: async (
+      tenantId: string,
+      confirm: string
+    ): Promise<WipeOutcome> => {
+      const headers = await adminHeaders();
+      return this.request<WipeOutcome>('/hippocampus/api/graph/visual/faces/wipe', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ tenantId, confirm }),
+      });
+    },
+
+    /** **清空文件索引**（只清资料库的索引；用户的原文件不归这张面管）。 */
+    wipeDocuments: async (
+      tenantId: string,
+      confirm: string
+    ): Promise<WipeOutcome> => {
+      const headers = await adminHeaders();
+      return this.request<WipeOutcome>('/hippocampus/api/documents/wipe', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ tenantId, confirm }),
+      });
     },
 
     /** 删一条（切后端后清掉不再适用的键）。 */

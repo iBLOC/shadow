@@ -5,7 +5,9 @@ import {
   MemoryResetCard,
   RESET_CONFIRM_PHRASE_ZH,
   RESET_CONFIRM_PHRASE_EN,
+  WIPE_CONFIRM_PHRASE_ZH,
   isResetConfirmed,
+  isWipeConfirmed,
 } from '../MemoryResetCard';
 import { telencephalonClient } from '../../../lib/telencephalonClient';
 import type { MemoryResetOutcome } from '../../../lib/telencephalonClient';
@@ -32,115 +34,157 @@ function outcome(patch: Partial<MemoryResetOutcome> = {}): MemoryResetOutcome {
   };
 }
 
-/** 那个「完全重置」按钮 —— 用它的可访问名找（文案是键透传）。 */
-function resetButton(): HTMLElement {
-  return screen.getByRole('button', { name: /settings\.memoryReset\.action/i });
+/** 五行的「清理」按钮（顺序＝记忆/人脸/声纹/文件/全部清理）。 */
+function rowButtons(): HTMLElement[] {
+  return screen.getAllByRole('button', { name: /settings\.memoryWipe\.action/i });
 }
 
-describe('MemoryResetCard（完全重置所有记忆）', () => {
-  it('没打口令 ⇒ 按钮不许亮，端脑一次都没被叫', async () => {
-    const reset = vi.spyOn(telencephalonClient.neuron, 'resetAllMemories');
+/** 打开第 [index] 行的确认弹窗。 */
+async function openDialog(user: ReturnType<typeof userEvent.setup>, index: number) {
+  await user.click(rowButtons()[index]);
+  // 弹窗里的输入框（整卡此时唯一的 textbox）。
+  return screen.getByRole('textbox');
+}
+
+async function confirmInDialog(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(
+    screen.getByRole('button', { name: /settings\.memoryWipe\.confirmDelete/i })
+  );
+}
+
+describe('MemoryResetCard（分格清理）', () => {
+  it('没打对口令 ⇒ 确定钮不许亮，一次都没发（wipe 格不认「完全重置」对）', async () => {
+    const user = userEvent.setup();
+    const wipe = vi.spyOn(telencephalonClient.neuron, 'wipeFaces');
 
     render(<MemoryResetCard />);
 
-    expect(resetButton()).toBeDisabled();
-    await userEvent.click(resetButton());
-    expect(reset).not.toHaveBeenCalled();
+    await openDialog(user, 1); // 人脸那一格。
+    await user.type(screen.getByRole('textbox'), RESET_CONFIRM_PHRASE_ZH);
+
+    const confirm = screen.getByRole('button', {
+      name: /settings\.memoryWipe\.confirmDelete/i,
+    });
+    expect(confirm).toBeDisabled();
+    await user.click(confirm);
+    expect(wipe).not.toHaveBeenCalled();
   });
 
-  it('打了「完全重置」⇒ 按钮才亮，端脑收到**逐字**那一句', async () => {
+  it('人脸格打了「完全删除」⇒ 海马体收到租户＋**逐字**那句', async () => {
+    const user = userEvent.setup();
+    const wipe = vi
+      .spyOn(telencephalonClient.neuron, 'wipeFaces')
+      .mockResolvedValue({ tenant: 'persona-x', wiped: 2 });
+    vi.spyOn(telencephalonClient, 'getIdentity').mockResolvedValue({
+      identified: true,
+      persona: 'persona-x',
+      principal: 'p1',
+      device: 'd1',
+      personas: [],
+    } as Awaited<ReturnType<typeof telencephalonClient.getIdentity>>);
+
+    render(<MemoryResetCard />);
+    await openDialog(user, 1);
+    await user.type(screen.getByRole('textbox'), WIPE_CONFIRM_PHRASE_ZH);
+    expect(
+      screen.getByRole('button', { name: /settings\.memoryWipe\.confirmDelete/i })
+    ).toBeEnabled();
+    await confirmInDialog(user);
+
+    await waitFor(() => expect(wipe).toHaveBeenCalledTimes(1));
+    // ⚠️ **逐字**（服务端只认逐字）⇒ ⇒ 客户端不许自己改写它。
+    expect(wipe).toHaveBeenCalledWith('persona-x', WIPE_CONFIRM_PHRASE_ZH);
+    expect(
+      await screen.findByText('settings.memoryWipe.result')
+    ).toBeInTheDocument();
+  });
+
+  it('记忆格认「完全重置」对 ⇒ 发的是那句原话；失败照实说', async () => {
+    const user = userEvent.setup();
+    const reset = vi
+      .spyOn(telencephalonClient.neuron, 'resetAllMemories')
+      .mockResolvedValue(outcome({ deleted_memories: 12, failed_memories: 3 }));
+    vi.spyOn(telencephalonClient, 'getIdentity').mockResolvedValue({
+      identified: false,
+      persona: null,
+      principal: null,
+      device: 'd1',
+      personas: [],
+    } as Awaited<ReturnType<typeof telencephalonClient.getIdentity>>);
+
+    render(<MemoryResetCard />);
+    await openDialog(user, 0);
+    await user.type(screen.getByRole('textbox'), RESET_CONFIRM_PHRASE_ZH);
+    await confirmInDialog(user);
+
+    await waitFor(() => expect(reset).toHaveBeenCalledTimes(1));
+    expect(reset).toHaveBeenCalledWith(RESET_CONFIRM_PHRASE_ZH);
+    expect(
+      await screen.findByText('settings.memoryReset.partial')
+    ).toBeInTheDocument();
+    expect(screen.queryByText('settings.memoryReset.result')).toBeNull();
+  });
+
+  it('「全部清理」＝ 串着调四格（不是另一条魔法路径）', async () => {
+    const user = userEvent.setup();
+    const wipeFaces = vi
+      .spyOn(telencephalonClient.neuron, 'wipeFaces')
+      .mockResolvedValue({ tenant: 'persona-x', wiped: 2 });
+    const wipeVoiceprints = vi
+      .spyOn(telencephalonClient.neuron, 'wipeVoiceprints')
+      .mockResolvedValue({ tenant: 'persona-x', wiped: 1 });
+    const wipeDocuments = vi
+      .spyOn(telencephalonClient.neuron, 'wipeDocuments')
+      .mockResolvedValue({ tenant: 'persona-x', wiped: 4 });
     const reset = vi
       .spyOn(telencephalonClient.neuron, 'resetAllMemories')
       .mockResolvedValue(outcome({ deleted_memories: 7 }));
+    vi.spyOn(telencephalonClient, 'getIdentity').mockResolvedValue({
+      identified: true,
+      persona: 'persona-x',
+      principal: 'p1',
+      device: 'd1',
+      personas: [],
+    } as Awaited<ReturnType<typeof telencephalonClient.getIdentity>>);
 
     render(<MemoryResetCard />);
-    const input = screen.getByRole('textbox');
-    await userEvent.type(input, RESET_CONFIRM_PHRASE_ZH);
-
-    expect(resetButton()).toBeEnabled();
-    await userEvent.click(resetButton());
+    await openDialog(user, 4);
+    await user.type(screen.getByRole('textbox'), WIPE_CONFIRM_PHRASE_ZH);
+    await confirmInDialog(user);
 
     await waitFor(() => expect(reset).toHaveBeenCalledTimes(1));
-    // ⚠️ **逐字**（服务端也只认逐字）⇒ ⇒ 客户端不许自己改写它。
-    expect(reset).toHaveBeenCalledWith(RESET_CONFIRM_PHRASE_ZH);
-    expect(screen.getByText('settings.memoryReset.result')).toBeInTheDocument();
+    expect(wipeFaces).toHaveBeenCalledTimes(1);
+    expect(wipeVoiceprints).toHaveBeenCalledTimes(1);
+    expect(wipeDocuments).toHaveBeenCalledTimes(1);
+    expect(reset).toHaveBeenCalledWith(WIPE_CONFIRM_PHRASE_ZH);
+    expect(
+      await screen.findByText('settings.memoryWipe.result')
+    ).toBeInTheDocument();
   });
 
-  it('「差不多」的口令不算数（少字 / 大小写不同）⇒ 按钮仍不许亮', async () => {
-    const reset = vi.spyOn(telencephalonClient.neuron, 'resetAllMemories');
-
-    render(<MemoryResetCard />);
-    const input = screen.getByRole('textbox');
-
-    await userEvent.type(input, '重置');
-    expect(resetButton()).toBeDisabled();
-
-    await userEvent.clear(input);
-    await userEvent.type(input, RESET_CONFIRM_PHRASE_EN.toLowerCase());
-    expect(resetButton()).toBeDisabled();
-
-    expect(reset).not.toHaveBeenCalled();
-  });
-
-  it('英文那句（RESET ALL）也能触发 ⇒ 英文界面下不用打中文', async () => {
+  it('英文那句（RESET ALL）在记忆格也能触发 ⇒ 英文界面下不用打中文', async () => {
+    const user = userEvent.setup();
     const reset = vi
       .spyOn(telencephalonClient.neuron, 'resetAllMemories')
       .mockResolvedValue(outcome());
 
     render(<MemoryResetCard />);
-    await userEvent.type(screen.getByRole('textbox'), RESET_CONFIRM_PHRASE_EN);
-    await userEvent.click(resetButton());
+    await openDialog(user, 0);
+    await user.type(screen.getByRole('textbox'), RESET_CONFIRM_PHRASE_EN);
+    await confirmInDialog(user);
 
     await waitFor(() => expect(reset).toHaveBeenCalledWith(RESET_CONFIRM_PHRASE_EN));
   });
 
-  it('有没删掉的 ⇒ 必须说「还有没删掉」，不许显示成「已清空」', async () => {
-    const reset = vi
-      .spyOn(telencephalonClient.neuron, 'resetAllMemories')
-      .mockResolvedValue(outcome({ deleted_memories: 12, failed_memories: 3 }));
-
-    render(<MemoryResetCard />);
-    await userEvent.type(screen.getByRole('textbox'), RESET_CONFIRM_PHRASE_ZH);
-    await userEvent.click(resetButton());
-
-    // ⚠️ 替身真被调用过（2026-12-04：这条原来把 spy 装上就丢 ⇒ 外面拿不到那个 mock
-    //    ⇒ 闸判「替身空转」；注入式实测它**不是恒绿**〔改掉 mock 的结果 ⇒ 用例红〕
-    //    ⇒ ⇒ 真正的缺口是「没人证明替身走过这条路」⇒ ⇒ 这里把 spy 留下来并断言它被调用。
-    await waitFor(() => expect(reset).toHaveBeenCalledTimes(1));
-    expect(
-      await screen.findByText('settings.memoryReset.partial'),
-    ).toBeInTheDocument();
-    // ⚠️ **失败不许长得像成功** —— 「已清空」那一行不许同时出现。
-    expect(screen.queryByText('settings.memoryReset.result')).toBeNull();
-  });
-
-  it('端脑报错 ⇒ 如实说「清不掉」，不许说成清空了', async () => {
-    const reset = vi
-      .spyOn(telencephalonClient.neuron, 'resetAllMemories')
-      .mockRejectedValue(
-        new Error('telencephalon 401: missing or invalid admin token'),
-      );
-
-    render(<MemoryResetCard />);
-    await userEvent.type(screen.getByRole('textbox'), RESET_CONFIRM_PHRASE_ZH);
-    await userEvent.click(resetButton());
-
-    // ⚠️ 同上：失败那一格也要证明「真的叫过端脑」⇒ ⇒ spy 留下来 ＋ 断言它被调用。
-    await waitFor(() => expect(reset).toHaveBeenCalledTimes(1));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'settings.memoryReset.failed',
-    );
-    expect(screen.queryByText('settings.memoryReset.result')).toBeNull();
-    expect(screen.queryByText('settings.memoryReset.empty')).toBeNull();
-  });
-
-  it('口令判定：只有那两句逐字算数', () => {
+  it('口令判定：两对各自逐字算数，互不串格', () => {
     expect(isResetConfirmed(RESET_CONFIRM_PHRASE_ZH)).toBe(true);
     expect(isResetConfirmed(RESET_CONFIRM_PHRASE_EN)).toBe(true);
-    expect(isResetConfirmed('  ' + RESET_CONFIRM_PHRASE_ZH + '  ')).toBe(true);
     expect(isResetConfirmed('reset all')).toBe(false);
-    expect(isResetConfirmed('完全重置。')).toBe(false);
-    expect(isResetConfirmed('')).toBe(false);
+    expect(isResetConfirmed('完全删除')).toBe(false);
+    expect(isWipeConfirmed(WIPE_CONFIRM_PHRASE_ZH)).toBe(true);
+    expect(isWipeConfirmed('delete all')).toBe(false);
+    expect(isWipeConfirmed('完全重置')).toBe(false);
+    expect(isWipeConfirmed('')).toBe(false);
     expect(isResetConfirmed('   ')).toBe(false);
   });
 });

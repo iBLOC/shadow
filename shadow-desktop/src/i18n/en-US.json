@@ -1030,9 +1030,9 @@
       "takesEffect": "After saving: expired memories stop being recalled immediately; the stored rows are deleted on the next sweep (one hour by default)."
     },
     "memoryReset": {
-      "title": "Reset all memories",
-      "description": "Delete every memory this brain's current identity holds: hot memories, cold memories, flashes, the facts in its graph, and the structure the ontology grew along with them (the built-in skeleton comes back on its own).",
-      "keeps": "Untouched: conversations, bookkeeping, identity and persona, the documents in your library, and ontology template packages (re-ingest one to restore a model you built).",
+      "title": "Wipe this brain's memory, category by category",
+      "description": "Wipe by category: memory & graph, the face library, the voiceprint library, files (the document index). Every button asks you to type a confirmation; there is also a wipe-all button.",
+      "keeps": "No button touches: conversations, bookkeeping, identity and persona, or ontology template packages. The files button only clears the index — your original files on this device are not touched.",
       "phrase": "RESET ALL",
       "confirmLabel": "Type \"{{phrase}}\" to confirm",
       "confirmPlaceholder": "{{phrase}}",
@@ -1043,7 +1043,9 @@
       "partial": "Deleted {{memories}} memories, {{triples}} graph facts, {{nodes}} graph nodes; {{failed}} could not be deleted (you can try again).",
       "capped": "The listing hit its limit — there may be memories that were not listed.",
       "empty": "This brain had no memories to begin with.",
-      "failed": "Could not reset: {{reason}}"
+      "failed": "Could not reset: {{reason}}",
+      "rowMemoriesTitle": "Memory & graph",
+      "rowMemoriesDesc": "Hot memories, cold memories, flashes, graph facts and graph nodes — back to a freshly installed brain (the built-in skeleton comes back on its own)."
     },
     "aiCapabilities": "AI Capabilities",
     "aiCapabilitiesDesc": "Configure AI agent settings",
@@ -1089,7 +1091,21 @@
     "chatBackgroundClear": "Clear",
     "versionBadge": "v{{version}}",
     "skillMeta": "{{size}} KiB · sha256:{{digest}}…",
-    "mcpAgentBindingsEmpty": "MCP bindings: 0"
+    "mcpAgentBindingsEmpty": "MCP bindings: 0",
+    "memoryWipe": {
+      "phrase": "DELETE ALL",
+      "action": "Wipe",
+      "confirmDelete": "Confirm delete",
+      "result": "Deleted {count} item(s).",
+      "facesTitle": "Wipe the face library",
+      "facesDesc": "Deletes every enrolled face and its person links — afterwards these faces can no longer be recognized.",
+      "voiceprintsTitle": "Wipe the voiceprint library",
+      "voiceprintsDesc": "Deletes every enrolled voiceprint — afterwards these voices can no longer be recognized.",
+      "documentsTitle": "Wipe files (document index)",
+      "documentsDesc": "Deletes the library's whole index (text and vectors). The original files on your device are not touched.",
+      "allTitle": "Wipe everything",
+      "allDesc": "Runs all four in order: faces → voiceprints → files → memory & graph."
+    }
   },
   "setup": {
     "welcome": "Welcome to Shadow Setup",

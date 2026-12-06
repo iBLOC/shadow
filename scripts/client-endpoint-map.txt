@@ -363,3 +363,7 @@ shadow-desktop/src-tauri/src/provider_manager.rs POST /models/providers/preview 
 shadow-desktop/src-tauri/src/external_tools.rs POST /models/providers aligned telencephalon POST /models/providers
 shadow-desktop/src-tauri/src/external_tools.rs POST /models/providers/{param}/reveal aligned telencephalon POST /models/providers/{id}/reveal
 shadow-desktop/src-tauri/src/lib.rs POST /shadow/v1/identity aligned telencephalon POST /shadow/v1/identity
+shadow-desktop/src/lib/telencephalonClient.ts POST /hippocampus/api/graph/visual/voiceprints/wipe outer hippocampus POST /hippocampus/api/graph/visual/voiceprints/wipe
+shadow-desktop/src/lib/telencephalonClient.ts POST /hippocampus/api/graph/visual/faces/wipe outer hippocampus POST /hippocampus/api/graph/visual/faces/wipe
+shadow-desktop/src/lib/telencephalonClient.ts POST /hippocampus/api/documents/wipe outer hippocampus POST /hippocampus/api/documents/wipe
+shadow-mobile/lib/services/benchmark/device_benchmark.dart POST /v1/audio/speech outer neuron POST /v1/audio/speech

@@ -1035,9 +1035,9 @@
       "takesEffect": "保存后：过期的记忆立刻不再被想起；存储里的行在下一次清扫时删除（默认一小时一轮）。"
     },
     "memoryReset": {
-      "title": "完全重置所有记忆",
-      "description": "把这台大脑当前身份里的记忆全部删掉：热记忆、冷记忆、闪念、图谱里的事实，以及本体里跟着长出来的结构（内置骨架会自己回来）。",
-      "keeps": "不会动：会话记录、账本、身份与人格、资料库里的文档、本体模板包（自己建的模型想恢复，重新导入即可）。",
+      "title": "分格清理这台大脑的记忆",
+      "description": "按格清理：记忆与图谱、人脸库、声纹库、文件（资料库）。每一格都要打字确认；也有一个「全部清理」。",
+      "keeps": "任何一格都不会动：会话记录、账本、身份与人格、本体模板包。文件那一格只清索引，你设备上的原文件不动。",
       "phrase": "完全重置",
       "confirmLabel": "请输入「{{phrase}}」以确认",
       "confirmPlaceholder": "{{phrase}}",
@@ -1048,7 +1048,9 @@
       "partial": "已删除 {{memories}} 条记忆、{{triples}} 条图谱事实、{{nodes}} 个图谱节点；仍有 {{failed}} 条没删掉（可以再试一次）。",
       "capped": "列举到了上限，可能还有没列出来的记忆。",
       "empty": "这台大脑里本来就没有记忆。",
-      "failed": "清不掉：{{reason}}"
+      "failed": "清不掉：{{reason}}",
+      "rowMemoriesTitle": "记忆与图谱",
+      "rowMemoriesDesc": "热记忆、冷记忆、闪念、图谱事实与图谱节点——清完回到刚装好（内置骨架会自己回来）。"
     },
     "aiCapabilities": "AI 能力",
     "aiCapabilitiesDesc": "配置 AI 智能体设置",
@@ -1089,7 +1091,21 @@
     "chatBackgroundClear": "清除",
     "versionBadge": "v{{version}}",
     "skillMeta": "{{size}} KiB · sha256:{{digest}}……",
-    "mcpAgentBindingsEmpty": "MCP 绑定：0"
+    "mcpAgentBindingsEmpty": "MCP 绑定：0",
+    "memoryWipe": {
+      "phrase": "完全删除",
+      "action": "清理",
+      "confirmDelete": "确定删除",
+      "result": "已删除 {count} 项。",
+      "facesTitle": "清理人脸库",
+      "facesDesc": "把登记过的人脸与人的关联全部删掉——清掉之后这些脸再也认不出来。",
+      "voiceprintsTitle": "清理声纹库",
+      "voiceprintsDesc": "把登记过的声纹全部删掉——清掉之后这些声音再也认不出来。",
+      "documentsTitle": "清理文件（资料库）",
+      "documentsDesc": "把资料库的索引全部删掉（正文与向量）。你设备上的原文件不动。",
+      "allTitle": "全部清理",
+      "allDesc": "按顺序清四格：人脸 → 声纹 → 文件 → 记忆与图谱。"
+    }
   },
   "setup": {
     "welcome": "欢迎使用 Shadow 设置向导",
