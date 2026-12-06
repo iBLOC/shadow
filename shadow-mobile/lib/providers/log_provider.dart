@@ -59,6 +59,7 @@ void installErrorReporting(ProviderContainer container) {
                 tag: report.tag,
                 message: report.message,
                 stack: report.stackText.isEmpty ? null : report.stackText,
+                dedupGroup: report.dedupGroup,
               ),
             );
       });

@@ -16,12 +16,16 @@ class ErrorReport {
   final StackTrace? stack;
   final String? summary;
 
+  /// **显式分组**（可选）—— 「这一族是同一件事」（见 [LogEntry.dedupGroup]）。
+  final String? dedupGroup;
+
   const ErrorReport({
     required this.timestamp,
     required this.tag,
     required this.error,
     this.stack,
     this.summary,
+    this.dedupGroup,
   });
 
   /// 面向人的正文 —— 日志面那一行用它（提示条只显示 summary 那一半，
@@ -67,6 +71,14 @@ class ErrorReporter {
   static ErrorReportSink? _sink;
   static bool _handlersInstalled = false;
 
+  /// **装上面板之前报出来的失败** —— 启动那一段（`ensureInitialized`／配置
+  /// 初始化／插件接端口）失败时，面板**还没装上** ⇒ ⇒ 那些失败**只进控制台**
+  /// ⇒ ⇒ 用户拿不到 ⇒ ⇒ 这里先**兜住** ⇒ ⇒ 装上之后**排空**。
+  ///
+  /// ⚠️ **有上限** —— 兜住不等于无限攒 ⇒ ⇒ 满了丢最旧的（新的更相关）。
+  static final List<ErrorReport> _pending = [];
+  static const int _pendingLimit = 50;
+
   /// 装钩子前**旧的两个处理器** —— 卸的时候要原样还回去。
   static void Function(FlutterErrorDetails)? _previousFlutterHandler;
   static bool Function(Object, StackTrace)? _previousAsyncHandler;
@@ -75,6 +87,22 @@ class ErrorReporter {
   static void install({required ErrorReportSink sink}) {
     _sink = sink;
     installGlobalHandlers();
+    _flushPending();
+  }
+
+  /// **把「装之前攒下的那些」排空** —— 装上面板这一刻，它们**才**看得见。
+  static void _flushPending() {
+    if (_pending.isEmpty) return;
+    final pending = List<ErrorReport>.from(_pending);
+    _pending.clear();
+    for (final report in pending) {
+      try {
+        _sink?.call(report);
+      } catch (e) {
+        // ⚠️ 排空时面板自己抛了 ⇒ ⇒ 不许连坐 App ⇒ ⇒ 落回控制台。
+        debugPrint('[ErrorReporter] pending sink failed: $e');
+      }
+    }
   }
 
   /// 卸掉（测试用 —— 全局钩子会改写 FlutterError.onError 与
@@ -91,6 +119,8 @@ class ErrorReporter {
     }
     _previousFlutterHandler = null;
     _previousAsyncHandler = null;
+    // ⚠️ 卸的时候**连攒下的那些一起清掉** ⇒ ⇒ 不漏到别的用例里。
+    _pending.clear();
   }
 
   /// **记** —— 服务层／Provider 层用这一条（那里没有界面上下文）。
@@ -101,6 +131,7 @@ class ErrorReporter {
     required Object error,
     StackTrace? stack,
     String? summary,
+    String? dedupGroup,
   }) {
     final report = ErrorReport(
       timestamp: DateTime.now(),
@@ -108,10 +139,15 @@ class ErrorReporter {
       error: error,
       stack: stack,
       summary: summary,
+      dedupGroup: dedupGroup,
     );
     final sink = _sink;
     if (sink == null) {
-      // ⚠️ 还没装上面（极早期／单测里）⇒ ⇒ 至少别把它弄丢 ⇒ ⇒ 打进控制台。
+      // ⚠️ **还没装上面板**（极早期／单测里）⇒ ⇒ **先兜住** ⇒ ⇒ 装上之后
+      // 排空 ⇒ ⇒ 启动那一段的失败**不会丢**（以前只进控制台 ⇒ ⇒ 用户拿不到）。
+      // ⚠️ **有上限** —— 满了丢最旧的（新的更相关）。
+      if (_pending.length >= _pendingLimit) _pending.removeAt(0);
+      _pending.add(report);
       debugPrint('[ErrorReporter] ${report.tag}: ${report.message}');
       return;
     }
@@ -133,8 +169,15 @@ class ErrorReporter {
     required String message,
     Object? error,
     StackTrace? stack,
+    String? dedupGroup,
   }) {
-    _report(tag: tag, message: message, error: error, stack: stack);
+    _report(
+      tag: tag,
+      message: message,
+      error: error,
+      stack: stack,
+      dedupGroup: dedupGroup,
+    );
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
     messenger.showSnackBar(SnackBar(content: Text(message)));
@@ -154,8 +197,15 @@ class ErrorReporter {
     required String message,
     Object? error,
     StackTrace? stack,
+    String? dedupGroup,
   }) {
-    _report(tag: tag, message: message, error: error, stack: stack);
+    _report(
+      tag: tag,
+      message: message,
+      error: error,
+      stack: stack,
+      dedupGroup: dedupGroup,
+    );
     messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
@@ -165,11 +215,18 @@ class ErrorReporter {
     required String message,
     Object? error,
     StackTrace? stack,
+    String? dedupGroup,
   }) {
     if (error == null) {
-      report(tag: tag, error: message, stack: stack);
+      report(tag: tag, error: message, stack: stack, dedupGroup: dedupGroup);
     } else {
-      report(tag: tag, error: error, stack: stack, summary: message);
+      report(
+        tag: tag,
+        error: error,
+        stack: stack,
+        summary: message,
+        dedupGroup: dedupGroup,
+      );
     }
   }
 

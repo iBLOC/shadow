@@ -88,6 +88,9 @@ class _ModelManagementScreenState extends ConsumerState<ModelManagementScreen> {
         tag: 'model_management_screen',
         message: '${l10n.providersDeleteFailed}：$e',
         error: e,
+        // ⚠️ **显式分组** —— 原文每次都不一样（异常文本）⇒ ⇒ 归一化管不了
+        // ⇒ ⇒ 「同一个模型删不掉」合一行，**别的模型仍是另一行**。
+        dedupGroup: 'model-delete:${entry.modelId}',
       );
     }
   }

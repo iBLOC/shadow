@@ -42,6 +42,20 @@ class LogEntry {
   ///    是**第一次**前面的（那才是「为什么会错」的因）⇒ ⇒ 两次都留着。
   final DateTime? lastSeen;
 
+  /// **显式分组**（可选）—— 「这一族是同一件事」⇒ ⇒ 调用点自己说。
+  ///
+  /// ## 为什么要有这一格（2026-12-06 那一刀）
+  ///
+  /// ⚠️ **归一化只能抹「形状上就会变」的那几样**（数字／uuid／hash／时间）
+  /// ⇒ ⇒ 上游原文**每次都不一样**的那种失败（「删除模型失败：xxx」）⇒ ⇒
+  ///    键每次都不同 ⇒ ⇒ 合不上 ⇒ ⇒ 这时要**调用点自己声明**：「这一族是
+  ///    同一件事」⇒ ⇒ 于是有了这一格。
+  ///
+  /// ⚠️ **分组里要带上「哪一个」** —— 同一个模型删不掉与另一个模型删不掉
+  ///    是**两件事** ⇒ ⇒ 分组写成 `model-delete:<id>` 那种 ⇒ ⇒ 合的只是
+  ///    **同一个对象**的同一种失败。
+  final String? dedupGroup;
+
   LogEntry({
     required this.timestamp,
     required this.source,
@@ -51,6 +65,7 @@ class LogEntry {
     this.stack,
     this.occurrences = 1,
     this.lastSeen,
+    this.dedupGroup,
   });
 
   /// **去重键** —— 「同一类失败」的身份。
@@ -64,8 +79,12 @@ class LogEntry {
   /// ⚠️ **栈不放** —— 同一个失败每次的栈行号会变 ⇒ ⇒ 放进键就永远合不上
   ///    ⇒ ⇒ 去重等于没做。⚠️ **时间不放** —— 时间是**要单独记**的那一格
   ///    （[timestamp] 第一次／[lastSeen] 最后一次）。
-  String get dedupKey =>
-      '${source.name}|${level.name}|$tag|${normalizeForKey(message)}';
+  String get dedupKey {
+    // ⚠️ **显式分组优先** —— 调用点说「这一族是同一件事」⇒ ⇒ 就按它合
+    // ⇒ ⇒ 归一化管不了的「每次原文都不一样」的失败也能合上一行。
+    final family = dedupGroup ?? normalizeForKey(message);
+    return '${source.name}|${level.name}|$tag|$family';
+  }
 
   /// **把正文里「每次都会变」的那几样抹掉** —— 让**带变量的同一类失败**
   /// 也能合上一行（2026-12-06 那一刀：正文带数字／uuid／hash 时合不上）。
@@ -87,6 +106,15 @@ class LogEntry {
     s = s.replaceAll(_uuid, '<id>');
     s = s.replaceAll(_longHex, '<hex>');
     s = s.replaceAll(_timeOfDay, '<t>');
+    // ⚠️ **数字后面跟着「量词／单位」⇒ ⇒ 这个数字是变量** ⇒ ⇒ 抹掉。
+    //
+    //   「第 3 次」「等了 5 秒」「overflowed by 42 pixels」⇒ ⇒ 同一件事
+    //   ⇒ ⇒ 合成一行。⚠️ **白名单刻意窄** —— 「HTTP 404 Not Found」里的
+    //   404 后面没有量词 ⇒ ⇒ 不会被抹（404 与 500 仍是两件事）。
+    s = s.replaceAllMapped(
+      _counterNumber,
+      (m) => '<n>${m.group(2)}${m.group(3)}',
+    );
     s = s.replaceAllMapped(_number, (m) {
       final run = m.group(0)!;
       // ⚠️ **只抹「值位置」的数字** —— 无差别抹掉每一个数字，会把
@@ -119,6 +147,11 @@ class LogEntry {
   );
   static final RegExp _longHex = RegExp(r'\b[0-9a-fA-F]{12,}\b');
   static final RegExp _timeOfDay = RegExp(r'\d{1,2}:\d{2}:\d{2}(?:\.\d+)?');
+  static final RegExp _counterNumber = RegExp(
+    r'(?<!\d)(\d{1,3})(\s*)(毫秒|分钟|小时|次|项|条|遍|个|轮|回|步|秒|天|字|页|张|块|'
+    r'pixels?|px|ms|msec|secs?|seconds?|minutes?|hours?|days?|bytes?|kb|mb|gb|'
+    r'times|items?|attempts?|retries)(?![A-Za-z0-9_])',
+  );
   static final RegExp _number = RegExp(r'\d+(?:\.\d+)?');
 
   /// 同一类失败**又来了一次** ⇒ ⇒ 计数 +1、最后时间更新、**位置不动**。
@@ -131,6 +164,7 @@ class LogEntry {
     stack: stack,
     occurrences: occurrences ?? this.occurrences,
     lastSeen: lastSeen ?? this.lastSeen,
+    dedupGroup: dedupGroup,
   );
 
 
@@ -143,6 +177,7 @@ class LogEntry {
     'stack': stack,
     'occurrences': occurrences,
     'lastSeen': lastSeen?.toIso8601String(),
+    'dedupGroup': dedupGroup,
   };
 }
 

@@ -13,10 +13,12 @@ import 'providers/log_provider.dart';
 import 'theme/glass_theme.dart';
 import 'theme/shad_scheme.g.dart';
 import 'services/app_config_service.dart';
+import 'services/error_reporter.dart';
 import 'services/background/background_run_provider.dart';
 import 'widgets/brain/brain_startup_gate.dart';
-import 'widgets/config_save_error_banner.dart';
-import 'widgets/tts_error_banner.dart';
+import 'widgets/notice_dock.dart';
+import 'providers/chat_provider.dart';
+import 'providers/brain_model_source_provider.dart';
 import 'theme/astryx_bridge.dart';
 import 'services/encephalon/encephalon_mobile_provider.dart';
 import 'providers/telencephalon_provider.dart';
@@ -30,8 +32,15 @@ void main() async {
   try {
     // 初始化应用配置
     await AppConfigService().init();
-  } catch (e) {
-    debugPrint('[ShadowApp] AppConfigService.init() failed: $e');
+  } catch (e, st) {
+    // ⚠️ **失败要进日志面**（不是只进控制台）⇒ ⇒ 这一条报在**面板装上之前**
+    // ⇒ ⇒ ErrorReporter 的**前置缓冲**会兜住它 ⇒ ⇒ 装上之后它就在面板里
+    // ⇒ ⇒ 用户拿得到、能复制给 agent。
+    ErrorReporter.report(
+      tag: 'main:AppConfigService.init',
+      error: e,
+      stack: st,
+    );
   }
 
   // 后台常驻的通信端口必须在 runApp 之前接好（插件要求早于服务启动）——
@@ -41,8 +50,13 @@ void main() async {
     if (Platform.isAndroid) {
       FlutterForegroundTaskBridge.initCommunicationPort();
     }
-  } catch (e) {
-    debugPrint('[ShadowApp] background communication port init failed: $e');
+  } catch (e, st) {
+    // ⚠️ 同上 —— 这条失败以前**只进控制台**⇒ ⇒ 用户看不见 ⇒ ⇒ 现在进日志面。
+    ErrorReporter.report(
+      tag: 'main:foreground-communication-port',
+      error: e,
+      stack: st,
+    );
   }
 
   // ⚠️ v2.10：`ModelManager().initializeDefaultModels()` 那笔启动播种
@@ -76,6 +90,23 @@ void main() async {
   //
   // 放在 runApp 之后：启动要读本地模型配置（SQLite），别挡住首屏。
   container.read(encephalonMobileProvider.notifier).ensureStarted();
+
+  // ⚠️ **「这台大脑有没有配语音合成模型」** —— 默认腿要靠它（2026-12-04
+  // 裁定：「如果不配置模型默认渲初始化 Android 内置 tts」）⇒ ⇒ **宿主把
+  // 这个值推给引擎**（引擎那一格是**同步**读 ⇒ ⇒ 出声路径上**不许**等
+  // 大脑 —— 端脑 client 自带就绪门 ⇒ ⇒ 那一读会等大脑起来 ⇒ ⇒ 放进
+  // 出声路径就是「每一声都卡一下」）。
+  // ⚠️ **还没读到 / 读失败 ⇒ ⇒ 不推** ⇒ ⇒ 引擎那边是「判不了」⇒ ⇒ 按
+  // 「不猜」处理 ⇒ ⇒ 绝不会把「没读到」当成「没配」。
+  container.listen<AsyncValue<BrainModelDefaultsView>>(
+    brainModelDefaultsProvider,
+    (_, next) => applyTtsModelConfigured(next),
+    fireImmediately: true,
+  );
+
+  // ⚠️ **默认腿先准备好** —— 没配模型时默认腿是 Android 内置 ⇒ ⇒ 那条腿
+  // 要**提前初始化**（不许等第一次出声才初始化 ⇒ ⇒ 那一次会迟到 2.5 秒）。
+  unawaited(container.read(ttsEngineProvider).warmUp());
 
   // 提醒（通知）轮询 —— 端脑响了 ⇒ ⇒ 送到用户眼前 ⇒ ⇒ **送出去了才确认**。
   //
@@ -206,24 +237,20 @@ class ShadowApp extends ConsumerWidget {
           // ⚠️ **「没存上」横幅挂在 App 根部** —— 配置写盘失败时，
           // **任何页面**都看得见（SnackBar 依赖当前页有 Scaffold ⇒ ⇒
           // 不在设置页的写入就弹不出来 ⇒ ⇒ 那还是「失败长得像成功」）。
-          child: Column(
-            children: [
-              const ConfigSaveErrorBanner(),
-              // ⚠️ **「没出声」横幅也挂在根部** —— 出声失败发生在哪个页面
-              // 都不该被吞掉（对话页 / 本地会话页 / 能力页都能触发）。
-              const TtsErrorBanner(),
-              // ⚠️ **大脑就绪门**（2026-11-23）—— 挂在 **App 根部**
-              // ⇒ ⇒ **每一个页面**都被它罩住（不是只罩对话页）。
-              // ⚠️ **它不是「盖住」，是「换掉」** —— 大脑就绪之前
-              // 页面**根本没被构建** ⇒ ⇒ 那些页面的接口请求
-              // **压根没发出去**（盖住的话请求照样发 ⇒ ⇒ 失败照样发生，
-              // 只是不许你看 ⇒ ⇒ 那是骗人的）。
-              Expanded(
-                child: BrainStartupGate(
-                  child: child ?? const SizedBox.shrink(),
-                ),
-              ),
-            ],
+          // ⚠️ **告警停泊区** —— 出声/转写失败与「没存上」都停在这儿
+          // ⇒ ⇒ **不再压在设备最上方**（2026-12-04 用户逐字：「这个app告警
+          // 在设备最上方 兼容性太差了」⇒ ⇒ 真机读数：旧那两条横幅挂在
+          // 根部 Column 的**顶上** ⇒ ⇒ 压在系统状态栏那一行上）。
+          child: NoticeDock(
+            // ⚠️ **大脑就绪门**（2026-11-23）—— 挂在 **App 根部**
+            // ⇒ ⇒ **每一个页面**都被它罩住（不是只罩对话页）。
+            // ⚠️ **它不是「盖住」，是「换掉」** —— 大脑就绪之前
+            // 页面**根本没被构建** ⇒ ⇒ 那些页面的接口请求
+            // **压根没发出去**（盖住的话请求照样发 ⇒ ⇒ 失败照样发生，
+            // 只是不许你看 ⇒ ⇒ 那是骗人的）。
+            child: BrainStartupGate(
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         ),
           ),
