@@ -1,0 +1,17 @@
+{
+ "note": "上游 transformers 口径的 ASR 基准（transformers 5.17.0 / torch 2.11 / fp32 / CPU）—— 同一段 16 kHz 单声道 PCM16 音频，WhisperProcessor + WhisperForConditionalLM.generate(language='en', task='transcribe')。SenseVoiceSmall 不在这份基准里（上游栈是 FunASR，本机没装 ⇒ 那格欠）。",
+ "samples": {
+  "en": "C:\\Users\\87462\\.neuron\\models\\asr\\sensevoice-small\\en.wav",
+  "zh": "C:\\Users\\87462\\.neuron\\models\\asr\\sensevoice-small\\zh.wav"
+ },
+ "models": {
+  "whisper-tiny": {
+   "en": "The tribal chiefs didn't call for the boy and presented him with 50 pieces of gold.",
+   "zh": "Time to go to the hotel."
+  },
+  "whisper-base": {
+   "en": "The tribal thief then called for the boy and presented him with fifty pieces of gold.",
+   "zh": "Time for the opening."
+  }
+ }
+}
