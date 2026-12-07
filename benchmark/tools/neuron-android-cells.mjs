@@ -60,6 +60,10 @@ function parseArgs(argv) {
     else if (a === '--warmup') out.warmup = Number(argv[++i]);
     else if (a === '--max-tokens') out.maxTokens = Number(argv[++i]);
     else if (a === '--device-root') out.deviceRoot = argv[++i];
+    // ⚠️ `serverBin` 早就在 `args` 里（默认值 'neuron_server'），但**没有 CLI 开关**
+    //   ⇒ ⇒ 想跑「另一份产物」（例如带 llamacpp / 带 mnn 的那份 neuron）只能改代码
+    //   ⇒ ⇒ 这一格补上开关：设备侧 `./<serverBin>` 用哪份产物，由命令行说了算。
+    else if (a === '--server-bin') out.serverBin = argv[++i];
     else if (a === '--dry-run') out.dryRun = true;
     else if (a === '--resume') out.resume = resolve(argv[++i]);
     else { console.error('unknown arg: ' + a); process.exit(2); }
@@ -146,7 +150,10 @@ function procMemory(pid) {
   };
 }
 function devicePid() {
-  const p = shSafe('pidof neuron_server').trim().split(/\s+/)[0];
+  // ⚠️ **要问的是「这一轮用的那份产物」** —— 写死 `neuron_server` ⇒ ⇒ 换了
+  //   `--server-bin`（带 llamacpp / 带 mnn 的那份）就 pidof 不到 ⇒ ⇒ **内存读数全空**
+  //   （VmRSS / VmHWM 取不到，而显存那栏会显示「不在 GPU 列表里」⇒ ⇒ 两者都像「没测到」）。
+  const p = shSafe('pidof ' + String(args.serverBin).replace(/^\.\//, '')).trim().split(/\s+/)[0];
   return p && /^\d+$/.test(p) ? p : null;
 }
 
@@ -243,6 +250,11 @@ function startNeuron(env) {
   const cmd = [
     'cd ' + args.deviceRoot,
     '&& env',
+    // ⚠️ **LD_LIBRARY_PATH 必须给**：MNN / llama.cpp 这两条腿的 C++ 运行时是
+    //   **动态链接 NDK 的 `libc++_shared.so`**（bench payload 里带着，9,486,376 B）
+    //   ⇒ ⇒ 不给这条路径，设备侧的 linker 直接报「libc++_shared.so not found」
+    //   ⇒ ⇒ 那一格会记成「neuron 起不来」，而病根只是**环境变量没给**。
+    'LD_LIBRARY_PATH=' + args.deviceRoot,
     'NEURON_MODEL_DIRS=' + args.deviceRoot + '/models',
     'NEURON_HOST=127.0.0.1',
     'NEURON_PORT=' + args.port,
@@ -259,7 +271,11 @@ function startNeuron(env) {
 
 async function stopNeuron(handle) {
   if (!handle) return;
-  try { shSafe('killall neuron_server', 10000); } catch { /* 忽略 */ }
+  // ⚠️ **要 kill 的是「这一轮用的那份产物」** —— 之前写死 `killall neuron_server`，
+  //   而 `--server-bin` 可以换产物名（带 llamacpp / 带 mnn 的那份）⇒ ⇒ killall 打错名字
+  //   ⇒ ⇒ 上一格的进程**留在设备上**（还占着端口）⇒ ⇒ 下一格的实例起不来
+  //   ⇒ ⇒ 那一格会被记成「neuron 起不来」，而病根只是**上一格没被杀掉**。
+  try { shSafe('killall ' + String(args.serverBin).replace(/^\.\//, ''), 10000); } catch { /* 忽略 */ }
   try { handle.child.kill(); } catch { /* 忽略 */ }
   await new Promise((r) => setTimeout(r, 800));
 }
@@ -424,6 +440,9 @@ function pinEnvFor(cell) {
     env.NEURON_LLM_DEFAULT_MODEL = cell.model;
     env.NEURON_LLM_MODEL_PATH = deviceModelPath(cell);
   }
+  // ⚠️ **每格可以带自己的环境变量**（矩阵的 `env` 段）⇒ ⇒ 例如「把调度器预算抬到
+  //   某一格单独试」这类**实验档**可以写在格子里，而不是改全局口径。
+  for (const [k, v] of Object.entries(cell.env || {})) env[k] = String(v);
   return { env, knob, value };
 }
 
@@ -452,6 +471,12 @@ function pinAgrees(pin, cell, knob, value) {
 const ACCEL_FALLBACK = {
   'candle@device=vulkan':
     'neuron/src/llm/candle_runtime.rs:548 —— `DeviceSelection::Vulkan => Ok(Device::Cpu)`（**静默回落**，连日志都没有）',
+  // ⚠️ llama.cpp 腿的 Vulkan 档：**产物里根本没有 Vulkan 后端**（不是「回落」，是「压根没编进来」）。
+  //   证据（实测）：aarch64-linux-android 产物（--features candle,llamacpp）里 strings 查不到
+  //   `vkCreateInstance` / `ggml_vk` / `ggml_backend_vk`；同一台机上带 MNN 的那份产物**能**查到
+  //   `vkCreateInstance`（MNN 的 Vulkan 后端在）⇒ ⇒ 两份产物可直接对照。
+  'llamacpp@device=vulkan':
+    'neuron 的 Cargo.toml 里**没有** llamacpp 的 vulkan feature（Cargo.toml:614 `llamacpp`、:556 `llamacpp-cuda` ⇒ **没有** vulkan 那一档）⇒ ⇒ llama.cpp 的产物里**没有 Vulkan 后端**（实测：strings 查不到 `vkCreateInstance` / `ggml_vk`）⇒ ⇒ 这一档**全层回落 CPU**（llama.cpp 自己读回 `supports_gpu_offload=false`）',
 };
 
 /**
@@ -584,6 +609,30 @@ async function runCell(cell) {
             : null,
       });
     }
+    // ⚠️ **请求跑不通 ⇒ 这一格不是「可用」** —— 前面那次判定只看「进程起来了 ＋ pin 钉住了」
+    //   ⇒ ⇒ 引擎加载失败（HTTP 400 `model_too_large` 之类）会被记成「可用」⇒ ⇒ **假绿**。
+    //   ⇒ ⇒ 「可用」必须意味着**真的出结果了**。
+    const anyOk = reps.some(
+      (r) => (r.stream && r.stream.ok) || (r.nostream && r.nostream.ok)
+    );
+    // ⚠️ **失败要「最后才落」** —— 下面 `rec.speed = {...}` 与 `rec.memory = {...}`
+    //   是**在这之后**赋值的 ⇒ ⇒ 在这里置 null 会被它们**盖掉**（真踩过：闸报
+    //   「记「不可用」却带着速度读数」）⇒ ⇒ 这里只**记下**失败与理由，最后再落。
+    let failedReason = null;
+    if (!anyOk) {
+      const first = reps[0] || {};
+      const err =
+        (first.stream && first.stream.error) ||
+        (first.nostream && first.nostream.error) ||
+        '请求失败（引擎没能出结果，细节为空）';
+      // ⚠️ **加速档本来就不成立的话，那个理由不许被覆盖掉** —— 回落原因与请求失败
+      //   是**两件**事（一个是「档位没编进来」，一个是「引擎没出结果」）⇒ ⇒ 并列写。
+      const fb = rec.accel_fallback_reason
+        ? '；并且这一档本来就不成立：' + rec.accel_fallback_reason
+        : '';
+      failedReason =
+        '请求失败（引擎没能出结果）：' + String(err).slice(0, 300) + fb;
+    }
     const ttfts = reps.map((r) => (r.stream.ok ? r.stream.ttft_ms : null));
     const tps = reps.map((r) => r.tokens_per_s);
     const decode = reps.map((r) => (r.stream.ok ? r.stream.decode_ms : null));
@@ -631,6 +680,13 @@ async function runCell(cell) {
           : base && base.memory ? base.memory.peak_rss_bytes : null,
       source: '/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）',
     };
+    // ⚠️ **「不可用」的格子不许带着速度/内存读数**（口径：不可用 ＝ **没有读数**，
+    //   而不是「有读数但为零」）⇒ ⇒ 速度与内存都置 null，理由写在这条里。
+    if (failedReason) {
+      rec.speed = null;
+      rec.memory = null;
+      rec.availability = { status: 'unavailable', reason: failedReason };
+    }
     rec.vram = {
       measured: true,
       proc_bytes: load && load.gpu ? load.gpu.proc_bytes : null,

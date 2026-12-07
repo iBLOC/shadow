@@ -21,7 +21,7 @@
     },
     {
       "file": "src/accel.rs",
-      "knife": "pin 压过生产开关 ＋ MNN 加速旋钮（NEURON_MNN_DEVICE）",
+      "knife": "pin 压过生产开关 ＋ MNN 加速旋钮（NEURON_MNN_DEVICE）｜**2026-12-07 第五轮**：把「MNN 还没有接进 neuron…预留旋钮」那段过期注释改成真话（这个旋钮已被 MNN 腿消费；只写字符串档位；不暴露 AUTO；pin 优先）。",
       "why": "① requested_dtype / requested_mistralrs_isq_bits / requested_flash_attn 三处让 pin 优先于生产开关；② 登记 MNN 那一族加速档的取值（cpu/opencl/vulkan/npu），MNN 运行时接线后直接复用这一个旋钮。",
       "anchors": [
         "requested_dtype",
@@ -42,7 +42,7 @@
     },
     {
       "file": "src/server/handlers.rs",
-      "knife": "GET /v1/test/pin 读回面（含 mnn-device 旋钮）",
+      "knife": "GET /v1/test/pin 读回面（含 mnn-device 旋钮）｜**2026-12-07 第五轮**：把「MNN 运行时还没接进 neuron」那段过期注释改成真话（腿已接上；读回的是**钉住的**档位，不是引擎实际用的那一档）。",
       "why": "benchmark 要证明这一格**真的**跑在钉住的后端与加速档上 ⇒ ⇒ 读回面吐的是生效值，不是注册表里的标签。",
       "anchors": [
         "/v1/test/pin",
@@ -60,7 +60,7 @@
     },
     {
       "file": "src/bench/model_matrix.rs",
-      "knife": "MNN 后端位登记（登记面 ＋ 矩阵那一列；生产分派已在本轮接上）",
+      "knife": "MNN 后端位登记（登记面 ＋ 矩阵那一列；生产分派已在本轮接上）｜**2026-12-07 第五轮**：把「MNN 预留位…它不会进生产行」「有货、没接线…这一格今天跑不起来」两段过期注释改成真话（货在、接线在；四件套必须齐且同目录；并说清进不进生产行取决于 default_rows() 的 available 集合）。",
       "why": "让矩阵能看见 mnn 这一列 ⇒ ⇒ 这一档在登记面有位置、在分派面也有位置（`Some(\"mnn\")`，见 src/server/state.rs 那一条）⇒ ⇒ 矩阵里 mnn 那一列的状态从 `not-wired` 变成真跑的四格（`needs-device-weights` ＋ `product_channel_ready=false` —— 产品渠道今天还没带这一档，见 scripts/neuron-channels.json 的 known_gaps.mobile-mnn-hop）。",
       "anchors": [
         "id: \"mnn\"",
@@ -105,6 +105,148 @@
       "anchors": [
         "LlmImpl::Mnn",
         "MnnLlmRuntime load failed"
+      ]
+    },
+    {
+      "file": "docs/concepts/engines.md",
+      "knife": "MNN 引擎一节（部件→位置表、四个问题、两个警示块）",
+      "why": "MNN 的 LLM 腿是 neuron 自己的后端 ⇒ ⇒ 文档必须写清它是什么、怎么选档、产品链里的状态、权重在哪 ⇒ ⇒ 并且把两个坑（枚举两套数字、token 口径只认 MNNLlmContext）写成警示块。",
+      "anchors": [
+        "MNN engine",
+        "usage_from_mnn_context"
+      ]
+    },
+    {
+      "file": "docs/reference/env-vars.md",
+      "knife": "NEURON_MNN_DEVICE 行 ＋ Test pins 一节 ＋ 订正 runtime 旋钮的校验口径",
+      "why": "① 加速档的取值与「只写字符串、不暴露 AUTO」；② 两个测试 pin 各自覆盖哪个生产旋钮；③ 旧文案说「拼错 runtime 会启动报错」——代码里那个 match 的兜底是空的 ⇒ ⇒ 未知取值被**静默忽略** ⇒ ⇒ 改成真话。",
+      "anchors": [
+        "NEURON_MNN_DEVICE",
+        "NEURON_TEST_BACKEND",
+        "NEURON_TEST_ACCEL"
+      ]
+    },
+    {
+      "file": "docs/reference/models.md",
+      "knife": "mnn 行 ＋ 「MNN 权重（四件套）」一节",
+      "why": "MNN 既不读 safetensors 也不读 GGUF ⇒ ⇒ 权重形态必须单独写清（四件套、同目录、config 里的相对路径寻址、权重从哪来）。",
+      "anchors": [
+        "MNN weights",
+        "resolve_model_config_in"
+      ]
+    },
+    {
+      "file": "docs/reference/api.md",
+      "knife": "GET /v1/test/pin 读回面",
+      "why": "benchmark 要能确认「钉住的那一格真的在跑」⇒ ⇒ 需要一个读回面 ⇒ ⇒ 同时写清它只证「pin 生效」，不证「后端生效」。",
+      "anchors": [
+        "Test pin readback",
+        "mnn_device"
+      ]
+    },
+    {
+      "file": "docs/concepts/feature-flags.md",
+      "knife": "mnn / mnn-vulkan 两行 ＋ MNN C++ 静态链接",
+      "why": "MNN 的 C++ 是**静态**编进 neuron 产物 ⇒ ⇒ 宿主侧没有 MNN 的 .so ⇒ ⇒ 体积增量与设备侧的 libc++_shared.so 都要写明。",
+      "anchors": [
+        "The `mnn` feature",
+        "libc++_shared.so"
+      ]
+    },
+    {
+      "file": "docs/concepts/scheduler.md",
+      "knife": "pin 与调度器的边界",
+      "why": "pin 覆盖的是「用哪个后端/哪一档」，不覆盖调度策略（预算/租约/LRU/空闲）⇒ ⇒ 边界必须写明，免得把 pin 当成生产语义。",
+      "anchors": [
+        "Test pins vs. the scheduler"
+      ]
+    },
+    {
+      "file": "docs/benchmarks/index.md",
+      "knife": "Z Fold 5 上的 MNN 四档读数",
+      "why": "真机读数要带着「怎么跑、怎么钉、怎么判回落」一起给 ⇒ ⇒ 否则数字没法复现也没法解释。",
+      "anchors": [
+        "MNN on Android",
+        "mnn-device=cpu"
+      ]
+    },
+    {
+      "file": "docs/reference/benchmarks.md",
+      "knife": "跳转桩补一行",
+      "why": "内容页搬到 benchmarks/ 之后，这一页是桩 ⇒ ⇒ 桩要指路。",
+      "anchors": [
+        "/benchmarks/"
+      ]
+    },
+    {
+      "file": "docs/zh/concepts/engines.md",
+      "knife": "MNN 引擎一节（部件→位置表、四个问题、两个警示块）",
+      "why": "MNN 的 LLM 腿是 neuron 自己的后端 ⇒ ⇒ 文档必须写清它是什么、怎么选档、产品链里的状态、权重在哪 ⇒ ⇒ 并且把两个坑（枚举两套数字、token 口径只认 MNNLlmContext）写成警示块。",
+      "anchors": [
+        "MNN 引擎",
+        "MNNLlmContext"
+      ]
+    },
+    {
+      "file": "docs/zh/reference/env-vars.md",
+      "knife": "NEURON_MNN_DEVICE 行 ＋ Test pins 一节 ＋ 订正 runtime 旋钮的校验口径",
+      "why": "① 加速档的取值与「只写字符串、不暴露 AUTO」；② 两个测试 pin 各自覆盖哪个生产旋钮；③ 旧文案说「拼错 runtime 会启动报错」——代码里那个 match 的兜底是空的 ⇒ ⇒ 未知取值被**静默忽略** ⇒ ⇒ 改成真话。",
+      "anchors": [
+        "NEURON_MNN_DEVICE",
+        "NEURON_TEST_BACKEND",
+        "NEURON_TEST_ACCEL"
+      ]
+    },
+    {
+      "file": "docs/zh/reference/models.md",
+      "knife": "mnn 行 ＋ 「MNN 权重（四件套）」一节",
+      "why": "MNN 既不读 safetensors 也不读 GGUF ⇒ ⇒ 权重形态必须单独写清（四件套、同目录、config 里的相对路径寻址、权重从哪来）。",
+      "anchors": [
+        "MNN 权重",
+        "resolve_model_config_in"
+      ]
+    },
+    {
+      "file": "docs/zh/reference/api.md",
+      "knife": "GET /v1/test/pin 读回面",
+      "why": "benchmark 要能确认「钉住的那一格真的在跑」⇒ ⇒ 需要一个读回面 ⇒ ⇒ 同时写清它只证「pin 生效」，不证「后端生效」。",
+      "anchors": [
+        "Test pin 读回",
+        "mnn_device"
+      ]
+    },
+    {
+      "file": "docs/zh/concepts/feature-flags.md",
+      "knife": "mnn / mnn-vulkan 两行 ＋ MNN C++ 静态链接",
+      "why": "MNN 的 C++ 是**静态**编进 neuron 产物 ⇒ ⇒ 宿主侧没有 MNN 的 .so ⇒ ⇒ 体积增量与设备侧的 libc++_shared.so 都要写明。",
+      "anchors": [
+        "`mnn` 特性",
+        "libc++_shared.so"
+      ]
+    },
+    {
+      "file": "docs/zh/concepts/scheduler.md",
+      "knife": "pin 与调度器的边界",
+      "why": "pin 覆盖的是「用哪个后端/哪一档」，不覆盖调度策略（预算/租约/LRU/空闲）⇒ ⇒ 边界必须写明，免得把 pin 当成生产语义。",
+      "anchors": [
+        "测试 pin 与调度器的关系"
+      ]
+    },
+    {
+      "file": "docs/zh/benchmarks/index.md",
+      "knife": "Z Fold 5 上的 MNN 四档读数",
+      "why": "真机读数要带着「怎么跑、怎么钉、怎么判回落」一起给 ⇒ ⇒ 否则数字没法复现也没法解释。",
+      "anchors": [
+        "MNN 在 Android 上的读数",
+        "mnn-device=cpu"
+      ]
+    },
+    {
+      "file": "docs/zh/reference/benchmarks.md",
+      "knife": "跳转桩补一行",
+      "why": "内容页搬到 benchmarks/ 之后，这一页是桩 ⇒ ⇒ 桩要指路。",
+      "anchors": [
+        "/benchmarks/"
       ]
     }
   ]

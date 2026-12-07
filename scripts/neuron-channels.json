@@ -233,6 +233,20 @@
         "mnn",
         "mnn-vulkan"
       ]
+    },
+    {
+      "id": "mobile-llamacpp-hop",
+      "missing_hops": [
+        {
+          "repo": "encephalon",
+          "manifest": "Cargo.toml",
+          "feature": "llamacpp"
+        }
+      ],
+      "pending_neuron_features": [
+        "llamacpp"
+      ],
+      "why": "llama.cpp 腿**在 neuron 侧是全的**：cargo feature `llamacpp`（Cargo.toml:614）＋ 生产分派（src/server/state.rs:199）＋ 运行时（src/llm/llamacpp_runtime.rs，GGUF 直读）＋ **本轮真的编出了 aarch64-linux-android 产物**（`--features candle,llamacpp`，32,910,016 B）＋ **真机上跑出了读数**（13 格，见 benchmark/reports-neuron-android/）⇒ ⇒ 但 **App 侧那一跳没转发**：encephalon 的 Cargo.toml 里没有任何 feature 把 `neuron/llamacpp` 带过去 ⇒ ⇒ **产品渠道 mobile-android 的 `neuron_features` 里不许写 llamacpp**（闸 G15 逐跳对账）⇒ ⇒ 所以今天真机上跑 llama.cpp 那一列用的是 **bench 侧的独立 neuron 实例`。⚠️ **这一条与 `mobile-mnn-hop` 不是同一种缺口**：MNN 是「实现已接线、App 那一跳未转发」；llama.cpp 是「**有实现、有产物、有读数，但产品渠道从来没带过这一档**」⇒ ⇒ 归类是「**有实现、无渠道档位**」⇒ ⇒ 谁把这一档接进出厂链 ⇒ ⇒ 就得把这条 gap 删掉（并把 llamacpp 写回 mobile-android.neuron_features）。"
     }
   ]
 }

@@ -73,7 +73,7 @@
     {
       "id": "llamacpp",
       "family": "neuron-rust",
-      "label": "neuron llama.cpp 腿（Rust / GGUF）",
+      "label": "neuron llama.cpp 腿（Rust / GGUF）—— **已接线**（cargo feature `llamacpp`）｜**bench 侧独立实例才带**（产品渠道还没带 ⇒ 见 known_gaps.mobile-llamacpp-hop）",
       "accel_switches": [
         "device=cpu",
         "device=cuda",
@@ -84,8 +84,20 @@
       ],
       "source": [
         "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
-        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)"
-      ]
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ],
+      "bench_features": [
+        "llamacpp"
+      ],
+      "wiring": "wired",
+      "wiring_reason": "neuron 侧**已接线**：① cargo feature `llamacpp`（Cargo.toml:614；llama-cpp-2 从源码编 llama.cpp）；② LLM 运行时 src/llm/llamacpp_runtime.rs（GGUF 直读，分片 GGUF 也认）；③ 生产分派里有 `Some(\"llamacpp\")` 分支（src/server/state.rs:199）⇒ ⇒ 这一格今天跑得起来（真机产物已编出，见 android_note）。",
+      "android_note": "⚠️ **这一版 llama.cpp 的产物里没有 GPU 后端**：neuron 的 Cargo.toml 只有 `llamacpp`（:614）与 `llamacpp-cuda`（:556），**没有** vulkan 那一档 ⇒ ⇒ llama.cpp 的产物里 strings 查不到 `vkCreateInstance` / `ggml_vk`（同一台机上带 MNN 的那份产物**能**查到）⇒ ⇒ `device=vulkan` 那一格**全层回落 CPU**（llama.cpp 自己读回 `supports_gpu_offload=false`）⇒ ⇒ **那一格只能记「回落 CPU」，不是 Vulkan 读数**。⚠️ **交叉编译的卡点是 CMake 生成器**：llama-cpp-sys-2 的 build.rs 在 Windows 上默认选 Visual Studio 生成器（MSBuild）⇒ 交叉编译到 Android 直接炸（`MSBUILD : error MSB1009: 项目文件不存在。开关:install.vcxproj`）⇒ ⇒ 必须显式 `CMAKE_GENERATOR=Ninja`；**libclang 不是前置**（绑定是预生成的，已入库）。⚠️ 设备侧还要 NDK 的 `libc++_shared.so`。",
+      "model_notes": {
+        "unsloth/Qwen3.8-Flash-Next-GGUF": "这一枚在**手机上装不下**：实测全仓 77 个文件 / 1,863,300,417,477 B，最小量化档 UD-IQ1_S 三片合计 66,375,142,785 B ≈ 66.4 GB ⇒ ⇒ 矩阵里这一格的结构性结论是「**权重装不下**」，不是「缺权重」。真机上 llama.cpp 腿实际跑的是主机现成的小 GGUF（minicpm5-2b 的 F16/Q8_0、qwen2.5-0.5b/1.5b 的 Q4_K_M/Q4_0/Q8_0、qwen3-0.6b 的 Q8_0/BF16、qwen3.5-4b 的 Q8_0）⇒ ⇒ 见 benchmark/reports-neuron-android/ 的本轮报告。"
+      }
     },
     {
       "id": "litert",

@@ -503,3 +503,141 @@ CUDA 档需要带 cuda/flash-attn 的 neuron 构建，构建期要 nvcc/CUDA 13.
   flash-attn 是 CUDA-only）。
 - 端到端正确性只有**一道数字题**（0.5B 能过）⇒ ⇒ 「可运行但结果不符」这一档只验过一次
   （早期用「回 PONG」那道题时，0.5B 答的是 `FUD`）。
+
+### 8.6 第五轮（2026-12-07 17:57–18:45）：llama.cpp 腿**真正被测** ＋ 模型覆盖 ＋ 量化阶梯
+
+这一轮补上一轮欠着的三件事：① llama.cpp 腿能不能编出**真机产物**；② 它能不能在真机上**真的出结果**；③ 除了 qwen2.5-0.5b 一枚，**模型覆盖**到底什么样。
+
+**❶ 产物：能编；卡点是 CMake 生成器，不是 libclang**
+
+| 项 | 值 |
+|---|---|
+| 产物 | aarch64-linux-android 的 `neuron_server`（`--no-default-features --features candle,llamacpp`）**32,910,016 B** |
+| 对照 | candle-only 25,590,424 B ｜ 带 MNN 30,720,376 B |
+| **卡点** | `llama-cpp-sys-2 v0.1.162` 的 build.rs 在 Windows 上默认选 **Visual Studio 18 2026 生成器**（MSBuild）⇒ 交叉编译到 Android 直接炸：`MSBUILD : error MSB1009: 项目文件不存在。开关:install.vcxproj` |
+| **解法** | 显式 `CMAKE_GENERATOR=Ninja`（Ninja 在 VS 的 `Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe`）⇒ 之后 **2 分 14 秒**编完 |
+| **不是前置的** | **libclang 不是前置** —— `llama-cpp-sys-2` 的 `src/{common,ggml,gguf,llama,mtmd}.rs` 都是**预生成绑定**（rust-bindgen 0.72.1，已入库）⇒ ⇒ 「缺 libclang 编不出」这句话是**过期的** |
+| 设备侧依赖 | 仍需 NDK 的 `libc++_shared.so`（9,486,376 B）⇒ ⇒ 执行器现在自己给 `LD_LIBRARY_PATH`（不给 ⇒ 那一格会记「neuron 起不来」，而病根只是环境变量没给） |
+
+**❷ 这一版 llama.cpp 的产物里**没有** GPU 后端** ⇒ `device=vulkan` 那一格是**回落证据**，不是 Vulkan 读数**
+
+- 产物里 `strings` 查不到 `vkCreateInstance` / `ggml_vk` / `ggml_backend_vk`，也查不到 `ggml_cuda_init`；
+- 同一台机上**带 MNN** 的那份产物**能**查到 `vkCreateInstance`（MNN 的 Vulkan 后端在）⇒ ⇒ 两份产物可直接对照；
+- 根因在 neuron 的 `Cargo.toml`：只有 `llamacpp`（:614）与 `llamacpp-cuda`（:556），**没有 vulkan 那一档** ⇒ ⇒ 那一格在执行器里被标成「**部分可用（回落 CPU）**」，并写明回落原因 ⇒ ⇒ 「pin 读回 vulkan」与「引擎真的用 vulkan」是**两件事**（读回面只回**钉住的**档位）。
+
+**❸ 真机读数（13 格；Z Fold 5 / SM-F946U / Android 15；同提示词、同生成参数、同预热与重复次数；1 预热 ＋ 3 测量）**
+
+| 模型 | 后端 | 档 | 可用性 | TTFT (ms) | tok/s | 常驻 RSS (B) | 峰值 (B) | 正确性 |
+|---|---|---|---|---|---|---|---|---|
+| qwen2.5-0.5b-instruct（Q4_K_M） | llama.cpp | cpu | 可用 | 1252 | **28.281** | 534,482,944 | 598,294,528 | pass |
+| qwen2.5-0.5b-instruct（Q4_0） | llama.cpp | cpu | 可用 | 1364 | **26.435** | 471,142,400 | 534,958,080 | **mismatch（答 32）** |
+| qwen2.5-0.5b-instruct（Q8_0） | llama.cpp | cpu | 可用 | 1390 | **26.048** | 718,471,168 | 782,262,272 | pass |
+| qwen2.5-1.5b-instruct（Q4_K_M） | llama.cpp | cpu | 可用 | 4407 | **11.524** | 1,161,121,792 | 1,260,482,560 | pass |
+| qwen3-0.6b（Q8_0） | llama.cpp | cpu | 可用 | 1766 | **25.713** | 683,761,664 | 957,603,840 | mismatch（思考截断） |
+| qwen3-0.6b（BF16） | llama.cpp | cpu | 可用 | 10,082 | **5.246** | 1,243,136,000 | 1,517,113,344 | mismatch（思考截断） |
+| qwen3.5-4b（Q8_0） | llama.cpp | cpu | **不可用** | — | — | — | — | 引擎没能出结果 |
+| minicpm5-2b（F16） | llama.cpp | cpu | **不可用** | — | — | — | — | 引擎没能出结果 |
+| minicpm5-2b（Q8_0） | llama.cpp | cpu | **不可用** | — | — | — | — | 引擎没能出结果 |
+| minicpm5-2b（Q8_0） | llama.cpp | cpu（**实验档**：预算抬到 13,000 MB） | 可用 | 4888 | **9.129** | 2,719,133,696 | 2,839,949,312 | pass |
+| qwen2.5-0.5b-instruct（Q8_0） | llama.cpp | **vulkan** | **部分可用（回落 CPU）** | 1710 | 24.502 | 718,409,728 | 782,204,928 | pass |
+| qwen3-0.6b | candle | cpu | 可用 | 1523 | **4.86** | 2,471,645,184 | 3,616,993,280 | mismatch（思考截断） |
+| qwen2.5-0.5b | candle | cpu | 可用 | 1196 | **6.265** | 2,029,867,008 | 2,994,876,416 | pass |
+
+（报告原件：`benchmark/reports-neuron-android/20261207T184500/neuron-android-report.json` ＋ 同目录 `.md`；本轮用的子矩阵：`benchmark/suites/neuron-android-bench-local.json` ⇒ 闸 `check-neuron-android-report --matrix <子矩阵> --report <报告> --allow-subset` EXIT=0。）
+
+**❹ 三个「不可用」格的真因：挡住它们的**不是机器，是调度器的估算**
+
+- 三个格子的原话是同一条：`HTTP 400 model_too_large` —— 「model 'minicpm5-2b-q8_0' needs ~10,400,000,000 bytes which exceeds the scheduler memory budget of 9,350,338,960 bytes」；
+- 设备实测 `Total RAM: 11,413,988K` ⇒ 默认预算＝总内存的 80% ＝ **9.35 GB**；
+- 而 **minicpm5-2b 的 Q8_0 文件只有 2,679,712,704 B（2.68 GB）**、qwen3.5-4b 的 Q8_0 只有 4,482,403,488 B（4.48 GB）⇒ ⇒ **估算比真实占用大了 3–5 倍**；
+- 根因：调度器按**参数量**估（**不认 GGUF 的量化档**）⇒ ⇒ 权重形态不参与估算；
+- **实验档**（`NEURON_SCHEDULER_BUDGET_MB=13000`）把预算抬到 13 GB 后，**同一枚 minicpm5-2b-q8_0 真的跑起来了**（TTFT 4888 ms · 9.129 tok/s · 正确性 pass）⇒ ⇒ **病根确认是估算，不是这台机器装不下**。
+
+**❺ 量化档不只是快慢，还是**对错*** —— 这一轮最该记住的一条
+
+| 模型 | 量化档 | tok/s | 数字题（17+25） |
+|---|---|---|---|
+| qwen2.5-0.5b-instruct | **Q4_K_M** | 28.281 | **42（对）** |
+| qwen2.5-0.5b-instruct | **Q4_0** | 26.435 | **32（错！）** |
+| qwen2.5-0.5b-instruct | **Q8_0** | 26.048 | **42（对）** |
+
+- ⇒ ⇒ **Q4_0 这一档在同一枚模型上把答案算错了**（答 32，正确答案 42）⇒ ⇒ 端侧选量化档**不能只看 tok/s**：最粗的 4-bit（Q4_0，无分组 scale）会把小模型的算术能力打坏 ⇒ ⇒ **选 Q4_K_M**（28.281 tok/s 且答对，既比 Q8_0 快又比 Q4_0 准）；
+- ⇒ ⇒ Qwen3-0.6b 的两个 mismatch **不是**算错：它的输出开头是 `<think>` 思考段，**64 token 的上限先被思考吃掉** ⇒ ⇒ 数字题的答案被截断 ⇒ ⇒ 报告记 `mismatch` ＋ 原文 ⇒ ⇒ ⚠️ **思考型模型在这一套口径下（max_tokens=64）答不出题** ⇒ ⇒ 跨腿比较**速度可以比、正确性要另算**。
+
+**❻ 量化与 dtype 分栏（两套口径，不许混）**
+
+| 腿 | 口径 | 本轮读到的档 | 读数 |
+|---|---|---|---|
+| llama.cpp（GGUF） | **量化档** | Q4_K_M / Q4_0 / Q8_0 / BF16 / F16 | 同模型 qwen2.5-0.5b：Q4_K_M **28.281** ＞ Q4_0 **26.435** ＞ Q8_0 **26.048** tok/s（差 ~8%）；qwen3-0.6b：Q8_0 **25.713** vs BF16 **5.246** ⇒ ⇒ **BF16 在 CPU 上慢 4.9×**（端侧别用 bf16 权重） |
+| candle（safetensors） | **dtype**（**不是**量化） | f32（本轮两枚都是 f32 默认档） | qwen2.5-0.5b **6.265** / qwen3-0.6b **4.86** tok/s ⇒ ⇒ candle 这一腿**不读 GGUF 的量化档** ⇒ ⇒ 两栏不可混看 |
+| MNN（.mnn） | 既不是量化也不是 dtype（**图 ＋ 分离权重**） | — | 上一轮：qwen2.5-1.5b 的 .mnn 四件套，cpu **31.915** tok/s（vulkan/opencl/npu 三档**都回落 CPU**） |
+
+## 9. 模型覆盖表（这一轮的重点：不再只对着一枚 qwen2.5 下判断）
+
+**口径**：权重形态**分栏**（candle ＝ safetensors；llama.cpp ＝ GGUF；MNN ＝ 图 ＋ 分离权重）⇒ ⇒ 同一行里三栏的**量化口径不同**，不可横比字节数。
+
+| 模型 | 权重形态 | candle（safetensors） | llama.cpp（GGUF） | MNN（.mnn） |
+|---|---|---|---|---|
+| qwen2.5-0.5b | safetensors / GGUF | 实现有 ＋ 权重有 → **实测**（f32，6.265 tok/s） | 实现有 ＋ 权重有 → **实测**（Q4_K_M 28.281 / Q4_0 26.435 / Q8_0 26.048） | 无实现 |
+| qwen2.5-1.5b | safetensors / GGUF / .mnn | 实现有；权重未落本机（**未测**） | 权重有 → **实测**（Q4_K_M 11.524 tok/s） | 权重有（四件套）→ **实测**（四档） |
+| qwen3-0.6b | safetensors / GGUF | 权重有 → **实测**（f32，4.86 tok/s） | 权重有 → **实测**（Q8_0 25.713 / BF16 5.246） | 无实现 |
+| qwen3.5-4b | GGUF | **candle 腿明确不接**（`src/llm/candle_arch.rs:74`：Qwen3.5 的 text 塔嵌在 `text_config` 下，candle-transformers 没有那个模块） | 权重有（Q8_0 4.48 GB）→ **实测：不可用**（调度器估算 20.8 GB ＞ 预算 9.35 GB） | 无实现 |
+| minicpm5-2b | GGUF | 实现有（candle-transformers 支持 minicpm5-1b/2b）⇒ **缺权重**（主机上只有 GGUF） | 权重有（F16 / Q8_0）→ **实测**：默认预算下**不可用**（估算 10.4–13.1 GB）；**实验档**（预算抬到 13 GB）**可用**（9.129 tok/s） | 无实现 |
+| minicpm5-1b | — | 实现有、**权重无** | — | — |
+| unsloth/Qwen3.8-Flash-Next-GGUF | GGUF | — | 实现有、**权重装不下**（最小档 UD-IQ1_S 三片 66,375,142,785 B ≈ 66.4 GB；全仓 77 个文件 1,863,300,417,477 B） | — |
+| Qwen/Qwen3.8-27B、Qwen3.8-Flash-Next | — | — | — | mistralrs 腿有实现，但**没有 Android 构建**（mistralrs 未编）⇒ 属「有实现、缺产物」 |
+| 8 枚 CNN（squeezenet／squeezenetv1.1／mobilenet-v1／MobileNetV2／mobilenetV3／inception-v3／resnet-v2-50／nasnet） | .mnn（5,832–126,044 B） | — | — | **权重已在主机现成**，但 **MNN runtime 未实现图模型腿** ⇒ 记「**有权重缺实现**」，**不是缺权重** |
+
+**四类分层（本轮口径）**
+
+| 分层 | 这一轮归进来的 |
+|---|---|
+| ① 有权重 ＋ 有实现 | qwen2.5-0.5b（candle ＋ llama.cpp）、qwen2.5-1.5b（llama.cpp ＋ MNN）、qwen3-0.6b（candle ＋ llama.cpp）、qwen3.5-4b（llama.cpp）、minicpm5-2b（llama.cpp 实验档） |
+| ② 有权重 ＋ **缺实现** | 8 枚 CNN 的 .mnn（MNN 只有 LLM 腿，没有图模型腿） |
+| ③ 有实现 ＋ **缺权重** | minicpm5-1b（哪条腿都没权重）、minicpm5-2b 的 candle 腿（要 safetensors，主机只有 GGUF）、mistralrs 腿的 Qwen3.8 家族（无 Android 产物）、unsloth Qwen3.8 GGUF（66.4 GB 装不下） |
+| ④ 两头都缺 | `supported: false` 的条目（Qwen3.8-2.4T-A95B 等）—— neuron 自己就不支持 |
+| ⑤ **单列：llama.cpp 腿 ＝「有实现、无渠道档位」** | neuron 侧 feature ＋ 运行时 ＋ **真机产物** ＋ **真机读数**全都有，但**产品渠道 mobile-android 从来没带过这一档** ⇒ ⇒ 与 MNN 的「实现已接线、App 那一跳未转发」**不是同一种缺口** ⇒ ⇒ 渠道表的 `neuron_features` 里**不许**写它（闸 G15 会红） |
+
+## 10. 结论（按 candle / llama.cpp / MNN 三腿重写，**不许**再只对着一枚 qwen2.5 下判断）
+
+**❶ candle 腿 —— 今天唯一**出货**带的一档**
+
+- 产品渠道 `mobile-android.neuron_features` 真带 candle ⇒ ⇒ 这是**出货能力**，另两腿都还不是；
+- Z Fold 5 / CPU / f32：qwen2.5-0.5b **6.265 tok/s**（常驻 2.03 GB）、qwen3-0.6b **4.86 tok/s**（常驻 2.47 GB）；
+- ⚠️ **Android 上没有 candle 的加速档**：`device=vulkan` 在 `candle_runtime.rs:548` **静默**回落 CPU（连日志都没有）⇒ ⇒ 那一格只能记「不可用」，不是「没测」；
+- ⚠️ f32 权重 ⇒ 内存吃紧；⚠️ 思考型模型（Qwen3）在 `max_tokens=64` 下答不出题（答案被 `<think>` 吃掉）。
+
+**❷ llama.cpp 腿 —— 唯一能吃 GGUF 量化权重的一档，**但今天不是出货能力**
+
+- **同一枚模型、同一台机**（这一轮最有说服力的两组对照）：
+  - qwen2.5-0.5b：llama.cpp ＋ Q4_K_M **28.281 tok/s ＋ 常驻 0.53 GB** vs candle ＋ f32 **6.265 tok/s ＋ 常驻 2.03 GB** ⇒ **4.5× 快、常驻内存 1/3.8、峰值 1/5.0**；
+  - qwen3-0.6b：llama.cpp ＋ Q8_0 **25.713 tok/s ＋ 常驻 0.68 GB** vs candle ＋ f32 **4.86 tok/s ＋ 常驻 2.47 GB** ⇒ **5.3× 快、常驻内存 1/3.6、峰值 1/3.8**；
+- ⚠️⚠️ **这个倍数是「量化 GGUF ＋ llama.cpp」合出来的，不是「后端 A 比后端 B 快」的干净对照**（candle 那两枚是 f32 safetensors）⇒ ⇒ 要下「哪个后端更快」的结论，得**同形态同参数**再比一轮；
+- ⚠️ **量化档会改答案**：Q4_0 把 17+25 算成 **32**（同一枚模型的 Q4_K_M / Q8_0 都答 42）⇒ ⇒ 端侧选档要同时看**速度与正确性**；
+- ⚠️ **BF16 在 CPU 上慢 4.9×** ⇒ ⇒ 端侧别用 bf16 权重；
+- ⚠️ **这一版产物里没有 Vulkan/CUDA 后端**（`strings` 查不到 `vkCreateInstance`）⇒ ⇒ `device=vulkan` 回落 CPU ⇒ 要在手机上吃到 Vulkan，得给 llama.cpp 补 `GGML_VULKAN`（neuron 侧要加 `llamacpp-vulkan` 那一档 feature）；
+- ⚠️ **产品渠道没带这一档** ⇒ ⇒ 今天这些数字是 **bench 侧能力**，不是出货能力。
+
+**❸ MNN 腿 —— 唯一带 C++ 加速档的一档，但上一轮实测三档都回落 CPU**
+
+- 同一台机：qwen2.5-1.5b 的 .mnn，cpu **31.915 tok/s**（三腿里最快的 CPU 读数）；
+- ⚠️ **vulkan / opencl / npu 三档都回落 CPU**（`dumpsys gpu` 的 per-proc 列表里没有这个进程）⇒ ⇒ 「档位存在」≠「后端生效」；
+- ⚠️ 权重必须**四件套同目录**（`llm.mnn` ＋ `llm.mnn.weight` ＋ `tokenizer.mtok` ＋ `config.json`）；
+- ⚠️ **App 那一跳还没转发** ⇒ 渠道表里不许写 mnn（见 `known_gaps.mobile-mnn-hop`）。
+
+**❹ 这一轮最该修的一条：调度器的估算**不看权重形态**
+
+- 真机上它把 **2.68 GB 的 Q8_0 GGUF** 判成「要 ~10.4 GB，装不下」（估算比真实占用大 3–5 倍）⇒ ⇒ 端侧凡是走 GGUF 的模型，**都会先被这道门挡一次**；
+- 实验档（`NEURON_SCHEDULER_BUDGET_MB=13000`）把预算抬到 13 GB 后，**同一枚模型真跑起来了**（9.129 tok/s）⇒ ⇒ **病根是估算，不是这台机器**；
+- 建议：估算按**权重形态**取值（safetensors / GGUF 量化档 / .mnn），或至少给 GGUF 一条按**文件字节**估的路径。
+
+**❺ 选型结论（今天能落地的）**
+
+| 想要 | 选哪一腿 | 前提 |
+|---|---|---|
+| 出货能用 | **candle** | 产品渠道今天就带它 |
+| 端侧跑量化权重（省内存 ＋ 省流量） | **llama.cpp** | ⚠️ 要先把这一档**接进产品渠道**；⚠️ Vulkan 后端还得自己编；⚠️ 量化档要选 **Q4_K_M**（Q4_0 会算错） |
+| 要 C++ 加速档 | **MNN** | ⚠️ 要把 App 那一跳**转发**了；⚠️ 且**先确认真有档位生效**（今天三档都回落 CPU） |
+| 跑 Qwen3.5-4B 这类新架构 | **llama.cpp** | candle 腿明确不接；且要绕开调度器估算 |
+
+⚠️ **三档都不许**把 bench 侧数字当出货能力：candle 是出货能力，另两腿今天都还只是 **bench 侧独立 neuron 实例**的能力。

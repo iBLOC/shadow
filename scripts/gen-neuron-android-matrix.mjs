@@ -366,6 +366,10 @@ function staticStatus({ backend, accel, channel, platform, model }) {
   //    「这一格今天跑不起来」这个事实 ⇒ ⇒ 原因必须说清是**哪一层**卡住的，
   //    不许把「没接线」写成「渠道没这个 feature」（那是次要的、可以补的）。
   const wiring = backend.wiring_derived || 'wired';
+  // ⚠️ **后端目录里的 `model_notes` 要在所有分支都能用** —— 那一段写的是「这枚模型在
+  //   这一族里的实情」（例如 llama.cpp 那一枚 GGUF **手机装不下**：最小档 66.4 GB）
+  //   ⇒ ⇒ 它是**格子级**的事实 ⇒ ⇒ 不许只挂在「没接线」那一支上。
+  const note = (backend.model_notes || {})[model.id];
   if (wiring === 'absent') {
     return {
       status: 'not-in-neuron',
@@ -373,7 +377,6 @@ function staticStatus({ backend, accel, channel, platform, model }) {
     };
   }
   if (wiring === 'reserved') {
-    const note = (backend.model_notes || {})[model.id];
     return {
       status: 'not-wired',
       reason:
@@ -420,6 +423,7 @@ function staticStatus({ backend, accel, channel, platform, model }) {
     status: 'needs-device-weights',
     reason:
       '设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）' +
+      (note ? '｜' + note : '') +
       (benchOnly.length
         ? '｜这一档靠 **bench 侧独立 neuron 实例**额外开的 ' + benchOnly.join('、') +
           '（产品渠道 ' + channel.id + ' 今天还没带 ⇒ ⇒ 那一跳登记在 known_gaps）'

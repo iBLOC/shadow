@@ -1,0 +1,1605 @@
+{
+  "schema": "shadow.neuron-android-matrix/1",
+  "generated_at": "2026-12-07T10:18:44.024Z",
+  "generator": "benchmark/tools/neuron-android-cells.mjs（本轮子矩阵：llamacpp 腿 ＋ 量化阶梯 ＋ 新增模型 ＋ 回落/预算实验档）",
+  "neuron_dir": "C:\\Projects\\iBLOC\\neuron",
+  "device": {
+    "serial": "adb-RFCW70FK31W-0kuJYy._adb-tls-connect._tcp",
+    "model": "SM-F946U",
+    "codename": "q5q",
+    "soc": "Qualcomm SM8550 (kalama)",
+    "android": "15",
+    "abi": "arm64-v8a",
+    "accel_libraries": [
+      "libSNPE.so",
+      "libSnpeCpu.so",
+      "libSnpeGpu.so",
+      "libSnpeHtpV73Stub.so",
+      "libqnnengine.so",
+      "libsnap_qnn.so",
+      "libsnpe_dsp_domains_v3.so",
+      "libsnpe_wrapper.so",
+      "libsnpemw.so"
+    ],
+    "notes": [
+      "QNN/SNPE 运行时库在 /vendor/lib64/ 在位；/vendor/lib64/qnn/ 目录不存在（三星自有封装 libsnap_qnn.so 不导出标准 QNN API）。",
+      "libSnpeHtpV73Stub.so 对应 Hexagon V73 HTP（骁龙 8 Gen 2 的 HTP 代际）。",
+      "⚠️ 库在位 ≠ 加速可用：已实测 /dev/adsprpc-smd 权限位为 crw-rw-r--（owner 才可写）⇒ 普通 app 与 shell 域都开不了 DSP 节点 ⇒ QNN transport 失败（error 4000 → deviceCreate 14001）⇒ 随后 segfault。证据：host:bench-tools/android-bench-results/REPORT.md",
+      "⚠️ **neuron 侧今天没有任何后端暴露 QNN/HTP 开关** —— 加速开关只有 NEURON_DEVICE / NEURON_LLM_DTYPE / NEURON_MISTRALRS_ISQ / NEURON_USE_FLASH_ATTN 四个（见本文件 accel_knobs）⇒ ⇒ 「QNN 这一格」在 neuron 口径下是**未测到 + 缺什么**，不是宿主侧能补的旁路。"
+    ]
+  },
+  "platforms": [
+    {
+      "id": "android",
+      "label": "Android 基准机（三星 Z Fold 5 / SM8550 / Android 15）",
+      "channels": [
+        "mobile-android"
+      ],
+      "host_kind": "adb"
+    },
+    {
+      "id": "windows",
+      "label": "Windows 开发机（RTX 3090 24 GiB / CUDA 13.4）",
+      "channels": [
+        "desktop-cpu",
+        "desktop-gpu"
+      ],
+      "host_kind": "local"
+    }
+  ],
+  "channels": [
+    {
+      "id": "desktop-cpu",
+      "host": "desktop",
+      "platforms": [
+        "windows",
+        "linux",
+        "macos"
+      ],
+      "neuron_features": [
+        "candle",
+        "face-embedding",
+        "speaker-embedding",
+        "voxcpm",
+        "sherpa"
+      ],
+      "gpu_backend": null
+    },
+    {
+      "id": "desktop-gpu",
+      "host": "desktop",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "neuron_features": [
+        "candle",
+        "cuda",
+        "flash-attn",
+        "face-embedding",
+        "speaker-embedding",
+        "voxcpm",
+        "sherpa"
+      ],
+      "gpu_backend": "cuda"
+    },
+    {
+      "id": "mobile-android",
+      "host": "encephalon",
+      "platforms": [
+        "android"
+      ],
+      "neuron_features": [
+        "candle",
+        "speaker-embedding",
+        "voxcpm",
+        "sherpa"
+      ],
+      "gpu_backend": null
+    },
+    {
+      "id": "standalone-server",
+      "host": "encephalon",
+      "platforms": [
+        "windows",
+        "linux",
+        "macos"
+      ],
+      "neuron_features": [
+        "candle"
+      ],
+      "gpu_backend": null
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "path": "neuron:src/models/supported.rs",
+      "what": "neuron 编译期支持的**每一枚模型**（`SupportedModel::info()`：id / 能力槽 / 引擎实现 / 架构族）"
+    },
+    {
+      "id": "S2",
+      "path": "neuron:src/bench/model_matrix.rs",
+      "what": "neuron 自己那份「**同一个模型 × 每个能服务它的后端**」矩阵（`Capability::engines()` ＋ `model_ids_for()`）"
+    },
+    {
+      "id": "S3",
+      "path": "neuron:src/accel.rs",
+      "what": "neuron 的加速开关字面量（`NEURON_LLM_DTYPE` / `NEURON_MISTRALRS_ISQ` / `NEURON_USE_FLASH_ATTN`）"
+    },
+    {
+      "id": "S4",
+      "path": "neuron:src/config.rs",
+      "what": "设备选择枚举（`DeviceSelection`：Auto / Cpu / Nvidia / Apple / Vulkan）与 `NEURON_DEVICE`"
+    },
+    {
+      "id": "S5",
+      "path": "neuron:src/server/state.rs",
+      "what": "按能力槽选运行时的那一段（`NEURON_LLM_RUNTIME` / `NEURON_ASR_RUNTIME` / … ⇒ 后端固定入口的落点）"
+    },
+    {
+      "id": "S6",
+      "path": "shadow:scripts/neuron-channels.json",
+      "what": "渠道表 —— 移动端渠道（mobile-android）带哪些 neuron feature ⇒ 哪些格子今天就编得出来"
+    },
+    {
+      "id": "S7",
+      "path": "shadow:benchmark/suites/neuron-android-backends.json",
+      "what": "Android 后端/加速目录（每条出处都回源核对过）"
+    }
+  ],
+  "accel_knobs": {
+    "NEURON_LLM_DTYPE": "neuron:src/accel.rs@(NEURON_LLM_DTYPE)",
+    "NEURON_MISTRALRS_ISQ": "neuron:src/accel.rs@(NEURON_MISTRALRS_ISQ)",
+    "NEURON_USE_FLASH_ATTN": "neuron:src/accel.rs@(NEURON_USE_FLASH_ATTN)"
+  },
+  "neuron_changes": {
+    "schema": "shadow.neuron-change-manifest/1",
+    "note": "⚠️ **本次 Android benchmark 有一部分改动不在 shadow 工作树里** —— 它们在 neuron 仓（绝对路径见 neuron_repo.abs_path）⇒ ⇒ **不会随 shadow 的合并/PR 走** ⇒ ⇒ 接手的人必须知道：还要单独把 neuron 的这几处改动带过去。",
+    "neuron_repo": {
+      "abs_path": "C:\\Projects\\iBLOC\\neuron",
+      "note": "这台机器上的实际位置（换机器要重新定位）⇒ ⇒ 报告里的读数绑定的是**这个** checkout 的内容，不是某个可下载的 commit。",
+      "in_shadow_worktree": false,
+      "follows_shadow_merge": false
+    },
+    "verification": "每条改动的 anchors 都会被矩阵生成器**回源核对**（那个文件里还有没有这段标识）⇒ ⇒ 清单与 neuron 源码脱节 ⇒ ⇒ 生成器判不了（退出码 2）。",
+    "changes": [
+      {
+        "file": "src/config.rs",
+        "knife": "测试 pin 入口（后端固定 ＋ 加速固定）",
+        "why": "benchmark 要把「模型 × 后端 × 加速档」这一格钉死；生产路径的自动调度跑不出多后端对照。",
+        "anchors": [
+          "test_backend_pin",
+          "test_accel_pin",
+          "parse_pin"
+        ]
+      },
+      {
+        "file": "src/accel.rs",
+        "knife": "pin 压过生产开关 ＋ MNN 加速旋钮（NEURON_MNN_DEVICE）",
+        "why": "① requested_dtype / requested_mistralrs_isq_bits / requested_flash_attn 三处让 pin 优先于生产开关；② 登记 MNN 那一族加速档的取值（cpu/opencl/vulkan/npu），MNN 运行时接线后直接复用这一个旋钮。",
+        "anchors": [
+          "requested_dtype",
+          "requested_mistralrs_isq_bits",
+          "requested_flash_attn",
+          "requested_mnn_device",
+          "NEURON_MNN_DEVICE"
+        ]
+      },
+      {
+        "file": "src/server/state.rs",
+        "knife": "能力槽分派让 pin 优先于生产环境变量 ＋ **MNN 的生产分派分支**（Some(\"mnn\")）",
+        "why": "不压过生产开关的话，benchmark 钉的后端会被 NEURON_LLM_RUNTIME 之类的生产变量盖掉 ⇒ ⇒ 读到的是别的后端的数字。",
+        "anchors": [
+          "TEST PIN active",
+          "Some(\"mnn\")"
+        ]
+      },
+      {
+        "file": "src/server/handlers.rs",
+        "knife": "GET /v1/test/pin 读回面（含 mnn-device 旋钮）",
+        "why": "benchmark 要证明这一格**真的**跑在钉住的后端与加速档上 ⇒ ⇒ 读回面吐的是生效值，不是注册表里的标签。",
+        "anchors": [
+          "/v1/test/pin",
+          "mnn-device",
+          "test_pin"
+        ]
+      },
+      {
+        "file": "src/server/mod.rs",
+        "knife": "把读回面挂上路由",
+        "why": "面在但路由没挂 ⇒ ⇒ 真机读到的是 404（这一族病在 2026-12-07 的另一刀里出现过）。",
+        "anchors": [
+          "test_pin"
+        ]
+      },
+      {
+        "file": "src/bench/model_matrix.rs",
+        "knife": "MNN 后端位登记（登记面 ＋ 矩阵那一列；生产分派已在本轮接上）",
+        "why": "让矩阵能看见 mnn 这一列 ⇒ ⇒ 这一档在登记面有位置、在分派面也有位置（`Some(\"mnn\")`，见 src/server/state.rs 那一条）⇒ ⇒ 矩阵里 mnn 那一列的状态从 `not-wired` 变成真跑的四格（`needs-device-weights` ＋ `product_channel_ready=false` —— 产品渠道今天还没带这一档，见 scripts/neuron-channels.json 的 known_gaps.mobile-mnn-hop）。",
+        "anchors": [
+          "id: \"mnn\"",
+          "(Capability::Llm, \"mnn\")"
+        ]
+      },
+      {
+        "file": "src/llm/mnn_runtime.rs",
+        "knife": "MNN 的 LLM 腿本体：FFI 绑定 ＋ 字符串档位的枚举映射表 ＋ token 口径映射",
+        "why": "① 绑 `MNN::Transformer::Llm`（crate 自带的 C++ shim，MNN 的 C++ 静态编进 neuron 产物）；② **枚举陷阱**：crate 的 MNNForwardType 常量与上游四处硬冲突、AUTO 与 CPU 撞值 ⇒ ⇒ 只把字符串档位写进 config，表由单测锁死；③ **token 口径**：MNN 的 LLM 面没有 usage.completion_tokens ⇒ ⇒ 走 MNNLlmContext（prompt_len/gen_seq_len/all_seq_len）⇒ ⇒ 绝不回退 chars/4。",
+        "anchors": [
+          "MNN_BACKEND_ROWS",
+          "usage_from_mnn_context",
+          "backend_config_json",
+          "MnnLlmRuntime"
+        ]
+      },
+      {
+        "file": "Cargo.toml",
+        "knife": "cargo feature `mnn`（默认关）＋ `mnn-rs` 依赖 ＋ `mnn-vulkan`（Vulkan 加速档）",
+        "why": "MNN 的 C++ 是**编译期**依赖（cmake ＋ NDK/宿主工具链 ＋ MNN 源码）⇒ ⇒ 必须**默认关**（同 llamacpp 的纪律）⇒ ⇒ 只有显式带这一档的构建才编得出来；`mnn-vulkan` 那一档把 MNN_VULKAN=ON 打开（libvulkan.so 的桩库只在 NDK API 24+）。",
+        "anchors": [
+          "mnn = [\"dep:mnn-rs\"",
+          "mnn-vulkan = [\"mnn\"",
+          "mnn-rs = { version = \"0.1.7\""
+        ]
+      },
+      {
+        "file": "src/llm/mod.rs",
+        "knife": "LlmImpl::Mnn 变体 ＋ 解析/序列化",
+        "why": "后端 id 要能被 parse/as_str 认出来（`mnn`）⇒ ⇒ 否则注册面登记了、加载面认不得 ⇒ ⇒ 「引擎注册上了、权重找不到」。",
+        "anchors": [
+          "Mnn,",
+          "Self::Mnn => \"mnn\"",
+          "\"mnn\" => Ok(Self::Mnn)"
+        ]
+      },
+      {
+        "file": "src/llm/registry.rs",
+        "knife": "加载面的 MNN 分支（把注册面用的那份根原样递下去）",
+        "why": "注册面用 config.model_dirs 找到权重 ⇒ ⇒ 加载面必须读**同一份** ⇒ ⇒ 否则同一个模型被判成两个相反的结论（真机逐字：「引擎注册上了、权重找不到」）。",
+        "anchors": [
+          "LlmImpl::Mnn",
+          "MnnLlmRuntime load failed"
+        ]
+      }
+    ]
+  },
+  "neuron_capability_engines": {
+    "Llm": {
+      "engines": [
+        {
+          "id": "candle",
+          "feature": "candle"
+        },
+        {
+          "id": "mistralrs",
+          "feature": "mistralrs"
+        },
+        {
+          "id": "litert",
+          "feature": "litert"
+        },
+        {
+          "id": "mnn",
+          "feature": "mnn"
+        }
+      ],
+      "source": "neuron:src/bench/model_matrix.rs@(id: \"candle\")"
+    },
+    "Tts": {
+      "engines": [
+        {
+          "id": "voxcpm",
+          "feature": "voxcpm"
+        },
+        {
+          "id": "sherpa",
+          "feature": "sherpa"
+        },
+        {
+          "id": "tract",
+          "feature": "tract"
+        },
+        {
+          "id": "candle",
+          "feature": "candle"
+        }
+      ],
+      "source": "neuron:src/bench/model_matrix.rs@(id: \"voxcpm\")"
+    },
+    "Rerank": {
+      "engines": [
+        {
+          "id": "candle-bge",
+          "feature": "candle"
+        },
+        {
+          "id": "candle-mxbai",
+          "feature": "candle"
+        },
+        {
+          "id": "candle-jina",
+          "feature": "candle"
+        },
+        {
+          "id": "cohere",
+          "feature": "candle"
+        }
+      ],
+      "source": "neuron:src/bench/model_matrix.rs@(id: \"candle-bge\")"
+    },
+    "Embedding": {
+      "engines": [
+        {
+          "id": "candle",
+          "feature": "candle"
+        },
+        {
+          "id": "candle-yolo",
+          "feature": "candle"
+        },
+        {
+          "id": "tract",
+          "feature": "tract"
+        }
+      ],
+      "source": "neuron:src/bench/model_matrix.rs@(id: \"candle\")"
+    },
+    "Chronos2": {
+      "engines": [
+        {
+          "id": "candle",
+          "feature": "chronos2"
+        },
+        {
+          "id": "tract",
+          "feature": "tract"
+        }
+      ],
+      "source": "neuron:src/bench/model_matrix.rs@(id: \"candle\")"
+    }
+  },
+  "models": [
+    {
+      "variant": "Qwen2_5_0_5B",
+      "id": "qwen2.5-0.5b",
+      "capability": "llm",
+      "engine_impl": "candle",
+      "families": [
+        "qwen2"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"qwen2.5-0.5b\")"
+    },
+    {
+      "variant": "Qwen3_0_6B",
+      "id": "qwen3-0.6b",
+      "capability": "llm",
+      "engine_impl": "candle",
+      "families": [
+        "qwen3"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"qwen3-0.6b\")"
+    },
+    {
+      "variant": "MiniCpm5_1B",
+      "id": "minicpm5-1b",
+      "capability": "llm",
+      "engine_impl": "candle",
+      "families": [
+        "llama",
+        "minicpm5"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"minicpm5-1b\")"
+    },
+    {
+      "variant": "MiniCpm5_2B",
+      "id": "minicpm5-2b",
+      "capability": "llm",
+      "engine_impl": "candle",
+      "families": [
+        "llama",
+        "minicpm5"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"minicpm5-2b\")"
+    },
+    {
+      "variant": "Llama3_8B",
+      "id": "llama-3-8b",
+      "capability": "llm",
+      "engine_impl": "candle",
+      "families": [
+        "llama"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"llama-3-8b\")"
+    },
+    {
+      "variant": "Phi3Mini",
+      "id": "phi-3-mini",
+      "capability": "llm",
+      "engine_impl": "candle",
+      "families": [
+        "phi3"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"phi-3-mini\")"
+    },
+    {
+      "variant": "Mistral7B",
+      "id": "mistral-7b",
+      "capability": "llm",
+      "engine_impl": "candle",
+      "families": [
+        "mistral"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"mistral-7b\")"
+    },
+    {
+      "variant": "ChatGlm3_6B",
+      "id": "chatglm-3-6b",
+      "capability": "llm",
+      "engine_impl": "candle",
+      "families": [
+        "chatglm"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"chatglm-3-6b\")"
+    },
+    {
+      "variant": "WhisperBase",
+      "id": "whisper-base",
+      "capability": "asr",
+      "engine_impl": "candle",
+      "families": [
+        "whisper"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"whisper-base\")"
+    },
+    {
+      "variant": "WhisperTiny",
+      "id": "whisper-tiny",
+      "capability": "asr",
+      "engine_impl": "candle",
+      "families": [
+        "whisper"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"whisper-tiny\")"
+    },
+    {
+      "variant": "WhisperSmall",
+      "id": "whisper-small",
+      "capability": "asr",
+      "engine_impl": "candle",
+      "families": [
+        "whisper"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"whisper-small\")"
+    },
+    {
+      "variant": "WhisperMedium",
+      "id": "whisper-medium",
+      "capability": "asr",
+      "engine_impl": "candle",
+      "families": [
+        "whisper"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"whisper-medium\")"
+    },
+    {
+      "variant": "WhisperLargeV3",
+      "id": "whisper-large-v3",
+      "capability": "asr",
+      "engine_impl": "candle",
+      "families": [
+        "whisper"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"whisper-large-v3\")"
+    },
+    {
+      "variant": "SenseVoiceSmall",
+      "id": "sensevoice-small",
+      "capability": "asr",
+      "engine_impl": "sherpa",
+      "families": [
+        "sensevoice"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"sensevoice-small\")"
+    },
+    {
+      "variant": "BgeRerankerBase",
+      "id": "bge-reranker-base",
+      "capability": "rerank",
+      "engine_impl": "candle",
+      "families": [
+        "xlm-roberta"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"bge-reranker-base\")"
+    },
+    {
+      "variant": "MxbaiRerankBaseV2",
+      "id": "mxbai-rerank-base-v2",
+      "capability": "rerank",
+      "engine_impl": "mxbai",
+      "families": [
+        "bert",
+        "mxbai"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"mxbai-rerank-base-v2\")"
+    },
+    {
+      "variant": "JinaRerankerBaseV2",
+      "id": "jina-reranker-base-v2",
+      "capability": "rerank",
+      "engine_impl": "jina",
+      "families": [
+        "xlm-roberta",
+        "jina"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"jina-reranker-base-v2\")"
+    },
+    {
+      "variant": "AllMinilmL6V2",
+      "id": "all-minilm-l6-v2",
+      "capability": "embedding",
+      "engine_impl": "candle",
+      "families": [
+        "bert",
+        "minilm"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"all-minilm-l6-v2\")"
+    },
+    {
+      "variant": "BgeBaseEnV1_5",
+      "id": "bge-base-en-v1.5",
+      "capability": "embedding",
+      "engine_impl": "candle",
+      "families": [
+        "bert",
+        "bge"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"bge-base-en-v1.5\")"
+    },
+    {
+      "variant": "E5BaseV2",
+      "id": "e5-base-v2",
+      "capability": "embedding",
+      "engine_impl": "candle",
+      "families": [
+        "bert",
+        "e5"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"e5-base-v2\")"
+    },
+    {
+      "variant": "GteBase",
+      "id": "gte-base",
+      "capability": "embedding",
+      "engine_impl": "candle",
+      "families": [
+        "bert",
+        "gte"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"gte-base\")"
+    },
+    {
+      "variant": "EmbeddingGemma2",
+      "id": "embeddinggemma-2",
+      "capability": "embedding",
+      "engine_impl": "gemma2",
+      "families": [
+        "embeddinggemma2"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"embeddinggemma-2\")"
+    },
+    {
+      "variant": "VoxCpm0_5B",
+      "id": "voxcpm-0.5b",
+      "capability": "tts",
+      "engine_impl": "burn",
+      "families": [
+        "voxcpm"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"voxcpm-0.5b\")"
+    },
+    {
+      "variant": "VoxCpm1_5",
+      "id": "voxcpm-1.5",
+      "capability": "tts",
+      "engine_impl": "burn",
+      "families": [
+        "voxcpm"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"voxcpm-1.5\")"
+    },
+    {
+      "variant": "VoxCpm2",
+      "id": "voxcpm2",
+      "capability": "tts",
+      "engine_impl": "burn",
+      "families": [
+        "voxcpm2"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"voxcpm2\")"
+    },
+    {
+      "variant": "VitsZhAishell3",
+      "id": "vits-zh-aishell3",
+      "capability": "tts",
+      "engine_impl": "sherpa",
+      "families": [
+        "vits",
+        "aishell3"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"vits-zh-aishell3\")"
+    },
+    {
+      "variant": "VitsMeloTtsZhEn",
+      "id": "vits-melo-tts-zh_en",
+      "capability": "tts",
+      "engine_impl": "sherpa",
+      "families": [
+        "vits",
+        "melo"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"vits-melo-tts-zh_en\")"
+    },
+    {
+      "variant": "VitsZhHfFanchenC",
+      "id": "vits-zh-hf-fanchen-C",
+      "capability": "tts",
+      "engine_impl": "sherpa",
+      "families": [
+        "vits",
+        "fanchen"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"vits-zh-hf-fanchen-C\")"
+    },
+    {
+      "variant": "SileroVad",
+      "id": "silero-vad",
+      "capability": "vad",
+      "engine_impl": "sherpa",
+      "families": [
+        "vad",
+        "silero"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"silero-vad\")"
+    },
+    {
+      "variant": "MossImage",
+      "id": "moss-image",
+      "capability": "imagegen",
+      "engine_impl": "moss-image",
+      "families": [
+        "moss-image"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"moss-image\")"
+    },
+    {
+      "variant": "YoloV8n",
+      "id": "yolov8n",
+      "capability": "vision",
+      "engine_impl": "ort",
+      "families": [
+        "yolo"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"yolov8n\")"
+    },
+    {
+      "variant": "YoloV8s",
+      "id": "yolov8s",
+      "capability": "vision",
+      "engine_impl": "ort",
+      "families": [
+        "yolo"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"yolov8s\")"
+    },
+    {
+      "variant": "YoloV11n",
+      "id": "yolov11n",
+      "capability": "vision",
+      "engine_impl": "ort",
+      "families": [
+        "yolo"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"yolov11n\")"
+    },
+    {
+      "variant": "RtDetrR50",
+      "id": "rtdetr-r50",
+      "capability": "vision",
+      "engine_impl": "ort",
+      "families": [
+        "rtdetr"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"rtdetr-r50\")"
+    },
+    {
+      "variant": "DetrResnet50",
+      "id": "detr-resnet50",
+      "capability": "vision",
+      "engine_impl": "ort",
+      "families": [
+        "detr"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"detr-resnet50\")"
+    },
+    {
+      "variant": "RfDetrBase",
+      "id": "rf-detr-base",
+      "capability": "vision",
+      "engine_impl": "ort",
+      "families": [
+        "rf-detr"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"rf-detr-base\")"
+    },
+    {
+      "variant": "RfDetrLarge",
+      "id": "rf-detr-large",
+      "capability": "vision",
+      "engine_impl": "ort",
+      "families": [
+        "rf-detr"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"rf-detr-large\")"
+    },
+    {
+      "variant": "PpocrV5Mobile",
+      "id": "ppocrv5-mobile",
+      "capability": "ocr",
+      "engine_impl": "paddle-ocr",
+      "families": [
+        "ppocr"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"ppocrv5-mobile\")"
+    },
+    {
+      "variant": "PpocrV5Server",
+      "id": "ppocrv5-server",
+      "capability": "ocr",
+      "engine_impl": "paddle-ocr",
+      "families": [
+        "ppocr"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"ppocrv5-server\")"
+    },
+    {
+      "variant": "PpocrV6Medium",
+      "id": "ppocrv6-medium",
+      "capability": "ocr",
+      "engine_impl": "paddle-ocr",
+      "families": [
+        "ppocr"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"ppocrv6-medium\")"
+    },
+    {
+      "variant": "Microsoft_Mage_VL",
+      "id": "microsoft/Mage-VL",
+      "capability": "llm",
+      "engine_impl": "mage_vl",
+      "families": [
+        "mage-vl"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"microsoft/Mage-VL\")"
+    },
+    {
+      "variant": "Gemma3_1B",
+      "id": "gemma3-1b",
+      "capability": "llm",
+      "engine_impl": "litert",
+      "families": [
+        "gemma3"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"gemma3-1b\")"
+    },
+    {
+      "variant": "Phi4Mini",
+      "id": "phi-4-mini",
+      "capability": "llm",
+      "engine_impl": "litert",
+      "families": [
+        "phi4"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"phi-4-mini\")"
+    },
+    {
+      "variant": "Qwen2_5_1_5B",
+      "id": "qwen2.5-1.5b",
+      "capability": "llm",
+      "engine_impl": "litert",
+      "families": [
+        "qwen2"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"qwen2.5-1.5b\")"
+    },
+    {
+      "variant": "Qwen_Qwen3_0_6B",
+      "id": "Qwen/Qwen3-0.6B",
+      "capability": "llm",
+      "engine_impl": "mistralrs",
+      "families": [
+        "qwen3"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"Qwen/Qwen3-0.6B\")"
+    },
+    {
+      "variant": "Qwen_Qwen3_5_4B",
+      "id": "Qwen/Qwen3.5-4B",
+      "capability": "llm",
+      "engine_impl": "mistralrs",
+      "families": [
+        "qwen3_5"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"Qwen/Qwen3.5-4B\")"
+    },
+    {
+      "variant": "Qwen_Qwen3_8_27B",
+      "id": "Qwen/Qwen3.8-27B",
+      "capability": "llm",
+      "engine_impl": "mistralrs",
+      "families": [
+        "qwen3_5"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"Qwen/Qwen3.8-27B\")"
+    },
+    {
+      "variant": "Tencent_WeVisOne_VL_2B",
+      "id": "tencent/WeVisOne-VL-2B",
+      "capability": "llm",
+      "engine_impl": "mistralrs",
+      "families": [
+        "qwen3-vl"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"tencent/WeVisOne-VL-2B\")"
+    },
+    {
+      "variant": "Tencent_WeVisOne_VL_4B",
+      "id": "tencent/WeVisOne-VL-4B",
+      "capability": "llm",
+      "engine_impl": "mistralrs",
+      "families": [
+        "qwen3-vl"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"tencent/WeVisOne-VL-4B\")"
+    },
+    {
+      "variant": "Qwen_Qwen3_8_Flash_Next",
+      "id": "Qwen/Qwen3.8-Flash-Next",
+      "capability": "llm",
+      "engine_impl": "mistralrs",
+      "families": [
+        "qwen4_exp"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"Qwen/Qwen3.8-Flash-Next\")"
+    },
+    {
+      "variant": "Unsloth_Qwen3_8_Flash_Next_Gguf",
+      "id": "unsloth/Qwen3.8-Flash-Next-GGUF",
+      "capability": "llm",
+      "engine_impl": "llamacpp",
+      "families": [
+        "qwen4_exp"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"unsloth/Qwen3.8-Flash-Next-GGUF\")"
+    }
+  ],
+  "backends": [
+    {
+      "id": "candle",
+      "family": "neuron-rust",
+      "label": "neuron candle 腿（Rust / safetensors）",
+      "accel_switches": [
+        "device=cpu",
+        "device=cuda",
+        "device=vulkan",
+        "dtype=f32",
+        "dtype=bf16",
+        "dtype=f16",
+        "flash-attn=on"
+      ],
+      "neuron_features": [
+        "candle"
+      ],
+      "android_note": "candle 在 Android 上只有 CPU 后端（NEURON_DEVICE=vulkan 无对应 candle 设备）⇒ 「加速」那一格在 candle 上是「不可用」，不是「没测」。",
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"candle\")",
+        "neuron:src/bench/model_matrix.rs@(id: \"candle\")"
+      ],
+      "wiring_derived": "wired"
+    },
+    {
+      "id": "mistralrs",
+      "family": "neuron-rust",
+      "label": "neuron mistralrs 腿（Rust / ISQ 量化）",
+      "accel_switches": [
+        "device=cpu",
+        "device=cuda",
+        "dtype=f32",
+        "dtype=bf16",
+        "isq=none",
+        "isq=q4_0",
+        "isq=q8_0"
+      ],
+      "neuron_features": [
+        "mistralrs"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"mistralrs\")",
+        "neuron:src/bench/model_matrix.rs@(id: \"mistralrs\")"
+      ],
+      "wiring_derived": "wired"
+    },
+    {
+      "id": "llamacpp",
+      "family": "neuron-rust",
+      "label": "neuron llama.cpp 腿（Rust / GGUF）",
+      "accel_switches": [
+        "device=cpu",
+        "device=cuda",
+        "device=vulkan"
+      ],
+      "neuron_features": [
+        "llamacpp"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)"
+      ],
+      "wiring_derived": "wired"
+    },
+    {
+      "id": "litert",
+      "family": "neuron-rust",
+      "label": "neuron litert 腿（LiteRT-LM）",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "litert"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"litert\")",
+        "neuron:src/bench/model_matrix.rs@(id: \"litert\")"
+      ],
+      "wiring_derived": "wired"
+    },
+    {
+      "id": "tract",
+      "family": "neuron-rust",
+      "label": "neuron tract 腿（纯 Rust ONNX）",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "tract"
+      ],
+      "source": [
+        "neuron:src/bench/model_matrix.rs@(id: \"tract\")",
+        "neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)"
+      ],
+      "wiring_derived": "wired"
+    },
+    {
+      "id": "sherpa",
+      "family": "neuron-rust",
+      "label": "neuron sherpa-onnx 腿",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "sherpa"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"sherpa\")",
+        "neuron:src/bench/model_matrix.rs@(id: \"sherpa\")",
+        "neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)"
+      ],
+      "wiring_derived": "wired"
+    },
+    {
+      "id": "ort",
+      "family": "neuron-rust",
+      "label": "neuron ONNX Runtime 腿（视觉/OCR）",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "ort"
+      ],
+      "android_note": "neuron 的 ort 腿今天只建 CPU 会话，**没有**把 EP（NNAPI / Vulkan / QNN）暴露出来 ⇒ 「QNN 这一格」在 neuron 口径下缺的不是设备权限而是 **neuron 侧没有这个开关**；要补的是 src/vision/ort_runtime.rs 的 SessionOptions EP 选择。",
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"ort\")",
+        "neuron:src/vision/ort_runtime.rs@(ONNX Runtime)"
+      ],
+      "wiring_derived": "wired"
+    },
+    {
+      "id": "burn",
+      "family": "neuron-rust",
+      "label": "neuron VoxCPM 腿（burn / ndarray）",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "voxcpm"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"burn\")",
+        "neuron:src/bench/model_matrix.rs@(id: \"voxcpm\")"
+      ],
+      "wiring_derived": "wired"
+    },
+    {
+      "id": "mxbai",
+      "family": "neuron-rust",
+      "label": "neuron mxbai 重排腿",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "candle"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"mxbai\")"
+      ],
+      "wiring_derived": "wired"
+    },
+    {
+      "id": "jina",
+      "family": "neuron-rust",
+      "label": "neuron jina 重排腿",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "candle"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"jina\")"
+      ],
+      "wiring_derived": "wired"
+    },
+    {
+      "id": "gemma2",
+      "family": "neuron-rust",
+      "label": "neuron gemma2 嵌入腿",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "candle"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"gemma2\")"
+      ],
+      "wiring_derived": "wired"
+    },
+    {
+      "id": "mage_vl",
+      "family": "neuron-rust",
+      "label": "neuron mage_vl 多模态腿",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "mage_vl"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"mage_vl\")"
+      ],
+      "wiring_derived": "wired"
+    },
+    {
+      "id": "paddle-ocr",
+      "family": "neuron-rust",
+      "label": "neuron OCR 腿（paddle runtime）",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "ocr"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"paddle-ocr\")"
+      ],
+      "wiring_derived": "wired"
+    },
+    {
+      "id": "moss-image",
+      "family": "neuron-rust",
+      "label": "neuron 文生图腿（moss_image）",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "moss-image"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"moss-image\")"
+      ],
+      "wiring_derived": "wired"
+    },
+    {
+      "id": "mnn",
+      "family": "neuron-rust+cpp",
+      "label": "neuron MNN 腿（Rust FFI → MNN C++ 运行时）—— **已接线**（cargo feature `mnn`）｜**bench 侧独立实例才带**（产品渠道还没带 ⇒ 见 known_gaps.mobile-mnn-hop）",
+      "accel_switches": [
+        "mnn-device=cpu",
+        "mnn-device=opencl",
+        "mnn-device=vulkan",
+        "mnn-device=npu"
+      ],
+      "neuron_features": [
+        "mnn"
+      ],
+      "wiring": "wired",
+      "wiring_reason": "neuron 侧**已接线**：① cargo feature `mnn`（MNN 的 C++ **静态**编进 neuron 产物 ⇒ ⇒ 宿主 APK 里没有 MNN 的 .so）；② 生产分派里有 `Some(\"mnn\")` 分支（src/server/state.rs）；③ LLM 运行时 src/llm/mnn_runtime.rs（MNN::Transformer::Llm 的 FFI 绑定 ＋ 字符串档位的枚举映射 ＋ MNNLlmContext → usage 的 token 口径）⇒ ⇒ 这一格今天跑得起来。",
+      "model_notes": {
+        "qwen2.5-1.5b": "权重这一侧是齐的（bench payload 里已有这枚模型的 .mnn 四件套：图 llm.mnn ＋ 分离权重 llm.mnn.weight ＋ tokenizer.mtok ＋ config.json，四件必须同目录）⇒ ⇒ 这一格只差设备上的权重。"
+      },
+      "android_note": "⚠️ MNN 的加速档不是 NEURON_DEVICE 的取值（neuron 的 DeviceSelection 只有 Auto/Cpu/Nvidia/Apple/Vulkan，没有 OpenCL/NPU）⇒ ⇒ 这一族加速档走的是 neuron 已登记的 mnn-device 旋钮（NEURON_MNN_DEVICE，测试用 NEURON_TEST_ACCEL=mnn-device=…），值与 MNN 的 backend_type 串对齐（cpu/opencl/vulkan/npu）。⚠️ **枚举陷阱**：crate 的 MNNForwardType 常量与上游**四处硬冲突**（OPENCL 1↔3、VULKAN 3↔7、CUDA 5↔2、NPU 6↔上游 NN 5），且 crate 的 `AUTO=0` 与 `CPU=0` **撞值** ⇒ ⇒ neuron 侧**只把字符串档位**写进 MNN 的 config（上游 llm.cpp 的 backend_type_convert 自己映射）⇒ ⇒ 数字不进 config（src/llm/mnn_runtime.rs 的 MNN_BACKEND_ROWS 有单测锁表）。",
+      "source": [
+        "neuron:src/server/state.rs@(Some(\"mnn\"))",
+        "neuron:src/llm/mnn_runtime.rs@(MNN_BACKEND_ROWS)",
+        "neuron:src/llm/mnn_runtime.rs@(usage_from_mnn_context)",
+        "neuron:Cargo.toml@(mnn = [\"dep:mnn-rs\")",
+        "neuron:src/bench/model_matrix.rs@(id: \"mnn\")",
+        "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+        "shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(llm.mnn.weight)"
+      ],
+      "bench_features": [
+        "mnn",
+        "mnn-vulkan"
+      ],
+      "wiring_derived": "wired"
+    }
+  ],
+  "accel_switches": {
+    "device=cpu": {
+      "knob": "device",
+      "env": "NEURON_DEVICE=cpu",
+      "kind": "off",
+      "label": "不加速（CPU）",
+      "source": [
+        "neuron:src/config.rs@(Cpu)",
+        "neuron:src/config.rs@(NEURON_DEVICE)"
+      ]
+    },
+    "device=vulkan": {
+      "knob": "device",
+      "env": "NEURON_DEVICE=vulkan",
+      "kind": "on",
+      "label": "Vulkan 加速（Adreno GPU）",
+      "source": [
+        "neuron:src/config.rs@(Vulkan)"
+      ]
+    },
+    "dtype=f32": {
+      "knob": "dtype",
+      "env": "NEURON_LLM_DTYPE=f32",
+      "kind": "precision",
+      "label": "f32 权重（精度优先，占内存）",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_LLM_DTYPE)"
+      ]
+    },
+    "dtype=bf16": {
+      "knob": "dtype",
+      "env": "NEURON_LLM_DTYPE=bf16",
+      "kind": "precision",
+      "label": "bf16 权重（省内存）",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_LLM_DTYPE)"
+      ]
+    },
+    "dtype=f16": {
+      "knob": "dtype",
+      "env": "NEURON_LLM_DTYPE=f16",
+      "kind": "precision",
+      "label": "f16 权重（FA 内核要求）",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_LLM_DTYPE)",
+        "neuron:src/accel.rs@(flash-attn is only supported for f16/bf16)",
+        "neuron:src/accel.rs@(FA 内核只认 f16/bf16)"
+      ]
+    },
+    "isq=none": {
+      "knob": "isq",
+      "env": "NEURON_MISTRALRS_ISQ=none",
+      "kind": "precision",
+      "label": "不量化（mistralrs 原精度）",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_MISTRALRS_ISQ)"
+      ]
+    },
+    "isq=q4_0": {
+      "knob": "isq",
+      "env": "NEURON_MISTRALRS_ISQ=q4_0",
+      "kind": "precision",
+      "label": "ISQ q4_0 量化（mistralrs）",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_MISTRALRS_ISQ)"
+      ]
+    },
+    "isq=q8_0": {
+      "knob": "isq",
+      "env": "NEURON_MISTRALRS_ISQ=q8_0",
+      "kind": "precision",
+      "label": "ISQ q8_0 量化（mistralrs）",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_MISTRALRS_ISQ)"
+      ]
+    },
+    "flash-attn=on": {
+      "knob": "flash-attn",
+      "env": "NEURON_USE_FLASH_ATTN=1",
+      "kind": "on",
+      "label": "FlashAttention-2",
+      "android_available": false,
+      "android_reason": "FA 内核是 CUDA-only（neuron 的 flash-attn feature 蕴含 cuda）⇒ Android 上这一档不可用。",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_USE_FLASH_ATTN)"
+      ]
+    },
+    "device=cuda": {
+      "knob": "device",
+      "env": "NEURON_DEVICE=cuda",
+      "kind": "on",
+      "label": "CUDA 加速（NVIDIA GPU）",
+      "note": "Windows 侧的「加速」档：渠道表里 desktop-gpu 的 gpu_backend=cuda（GPU 不是跨平台的一个档 —— macOS 是 Metal）⇒ ⇒ Windows 的 CUDA 结果与 Android 的 QNN 结果不得并成同一个「GPU 档」呈现。",
+      "source": [
+        "neuron:src/config.rs@(alias = \"cuda\")"
+      ]
+    },
+    "mnn-device=cpu": {
+      "knob": "mnn-device",
+      "env": "NEURON_MNN_DEVICE=cpu",
+      "kind": "off",
+      "label": "MNN CPU 后端（不加速）",
+      "platforms": [
+        "android"
+      ],
+      "values_source": "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+        "shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(MNN_FORWARD_CPU / MNN_FORWARD_OPENCL / MNN_FORWARD_VULKAN / MNN_FORWARD_NPU)"
+      ]
+    },
+    "mnn-device=opencl": {
+      "knob": "mnn-device",
+      "env": "NEURON_MNN_DEVICE=opencl",
+      "kind": "on",
+      "label": "MNN OpenCL 加速（Adreno GPU）",
+      "platforms": [
+        "android"
+      ],
+      "values_source": "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+        "shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(MNN_FORWARD_CPU / MNN_FORWARD_OPENCL / MNN_FORWARD_VULKAN / MNN_FORWARD_NPU)"
+      ]
+    },
+    "mnn-device=vulkan": {
+      "knob": "mnn-device",
+      "env": "NEURON_MNN_DEVICE=vulkan",
+      "kind": "on",
+      "label": "MNN Vulkan 加速（Adreno GPU）",
+      "platforms": [
+        "android"
+      ],
+      "values_source": "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+        "shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(MNN_FORWARD_CPU / MNN_FORWARD_OPENCL / MNN_FORWARD_VULKAN / MNN_FORWARD_NPU)"
+      ]
+    },
+    "mnn-device=npu": {
+      "knob": "mnn-device",
+      "env": "NEURON_MNN_DEVICE=npu",
+      "kind": "on",
+      "label": "MNN NPU/QNN 后端（Hexagon HTP）",
+      "platforms": [
+        "android"
+      ],
+      "note": "⚠️ 这一档在**这台基准机上今天测不出来** —— 不是 MNN 的问题：/dev/adsprpc-smd 权限位是 crw-rw-r--（owner 才可写）⇒ app 域与 shell 域都开不了 DSP 节点 ⇒ QNN transport 4000 → deviceCreate 14001 → segfault（证据：host:bench-tools/android-bench-results/REPORT.md）。",
+      "values_source": "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+        "shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(MNN_FORWARD_CPU / MNN_FORWARD_OPENCL / MNN_FORWARD_VULKAN / MNN_FORWARD_NPU)"
+      ]
+    }
+  },
+  "cells": [
+    {
+      "id": "android:mobile-android:qwen2.5-0.5b-q4_k_m@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen2.5-0.5b-q4_k_m",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "wired",
+      "status_reason": "Q4_K_M（general.file_type=15）｜同一枚 qwen2.5-0.5b-instruct 的量化阶梯",
+      "product_channel_ready": false,
+      "bench_only_features": [
+        "llamacpp"
+      ],
+      "source": []
+    },
+    {
+      "id": "android:mobile-android:qwen2.5-0.5b-q4_0@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen2.5-0.5b-q4_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "wired",
+      "status_reason": "Q4_0（general.file_type=2）｜同一枚 qwen2.5-0.5b-instruct 的量化阶梯",
+      "product_channel_ready": false,
+      "bench_only_features": [
+        "llamacpp"
+      ],
+      "source": []
+    },
+    {
+      "id": "android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen2.5-0.5b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "wired",
+      "status_reason": "Q8_0（general.file_type=7）｜同一枚 qwen2.5-0.5b-instruct 的量化阶梯",
+      "product_channel_ready": false,
+      "bench_only_features": [
+        "llamacpp"
+      ],
+      "source": []
+    },
+    {
+      "id": "android:mobile-android:qwen2.5-1.5b-q4_k_m@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen2.5-1.5b-q4_k_m",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "wired",
+      "status_reason": "Q4_K_M（general.file_type=15）",
+      "product_channel_ready": false,
+      "bench_only_features": [
+        "llamacpp"
+      ],
+      "source": []
+    },
+    {
+      "id": "android:mobile-android:qwen3-0.6b-q8_0@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen3-0.6b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "wired",
+      "status_reason": "Q8_0（general.file_type=7，general.architecture=qwen3）｜与 candle 腿的 qwen3-0.6b 同一枚模型",
+      "product_channel_ready": false,
+      "bench_only_features": [
+        "llamacpp"
+      ],
+      "source": []
+    },
+    {
+      "id": "android:mobile-android:qwen3-0.6b-bf16@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen3-0.6b-bf16",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "wired",
+      "status_reason": "BF16（general.architecture=qwen3）｜与 candle 腿的 qwen3-0.6b 同一枚模型",
+      "product_channel_ready": false,
+      "bench_only_features": [
+        "llamacpp"
+      ],
+      "source": []
+    },
+    {
+      "id": "android:mobile-android:qwen3.5-4b-q8_0@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen3.5-4b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "wired",
+      "status_reason": "Q8_0（general.architecture=qwen35）｜新增模型：neuron 的 candle 腿不接 Qwen3.5 ⇒ 只有 llama.cpp 腿能跑",
+      "product_channel_ready": false,
+      "bench_only_features": [
+        "llamacpp"
+      ],
+      "source": []
+    },
+    {
+      "id": "android:mobile-android:minicpm5-2b@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "minicpm5-2b",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "wired",
+      "status_reason": "F16（general.file_type=1）｜**默认调度器预算下这一格会被 400 model_too_large 挡住**（估算 13.1 GB > 预算 9.35 GB）",
+      "product_channel_ready": false,
+      "bench_only_features": [
+        "llamacpp"
+      ],
+      "source": []
+    },
+    {
+      "id": "android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "minicpm5-2b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "wired",
+      "status_reason": "Q8_0（general.file_type=7）｜同上：默认预算被挡",
+      "product_channel_ready": false,
+      "bench_only_features": [
+        "llamacpp"
+      ],
+      "source": []
+    },
+    {
+      "id": "android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu/budget=13000MB",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "minicpm5-2b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "wired",
+      "status_reason": "实验档: 把调度器预算抬到 13000 MB (NEURON_SCHEDULER_BUDGET_MB) => 用来分辨真正挡住这一格的是估算(调度器按参数量估, 不看 GGUF 量化档) 还是机器(真装不下)",
+      "product_channel_ready": false,
+      "bench_only_features": [
+        "llamacpp"
+      ],
+      "source": [],
+      "env": {
+        "NEURON_SCHEDULER_BUDGET_MB": "13000"
+      }
+    },
+    {
+      "id": "android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=vulkan",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen2.5-0.5b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=vulkan",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=vulkan",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "wired",
+      "status_reason": "**产物里没有 Vulkan 后端**（neuron 的 Cargo.toml 没有 llamacpp 的 vulkan feature）⇒ ⇒ 这一格是**回落证据**：pin 读回 vulkan，但数字其实是 CPU 的 ⇒ ⇒ 与同一枚模型的 device=cpu 那一格逐字对照",
+      "product_channel_ready": false,
+      "bench_only_features": [
+        "llamacpp"
+      ],
+      "source": []
+    },
+    {
+      "id": "android:mobile-android:qwen3-0.6b@candle/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen3-0.6b",
+      "capability": "llm",
+      "backend": "candle",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "candle",
+      "status": "wired",
+      "status_reason": "candle 腿（safetensors）的新增模型｜⚠️ Qwen3 是**思考型**模型：64 token 的上限会先被 <think> 吃掉 ⇒ 正确性那一格要看输出里有没有落到答案",
+      "product_channel_ready": false,
+      "bench_only_features": [],
+      "source": []
+    },
+    {
+      "id": "android:mobile-android:qwen2.5-0.5b@candle/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen2.5-0.5b",
+      "capability": "llm",
+      "backend": "candle",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "candle",
+      "status": "wired",
+      "status_reason": "既有 candle 腿模型，本轮**同批次**重跑（与新增的 qwen3-0.6b 同批次对照）",
+      "product_channel_ready": false,
+      "bench_only_features": [],
+      "source": []
+    }
+  ],
+  "stats": {
+    "models": 11,
+    "model_backend_pairs": 11,
+    "cells": 13,
+    "ready": 13
+  }
+}
