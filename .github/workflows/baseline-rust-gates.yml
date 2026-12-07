@@ -1,0 +1,90 @@
+name: Baseline Rust-ification Gates
+
+# ⚠️ **它守的是什么** —— 「**基准从 py 全面转向 rust**」这件事的完成度。
+#
+#   ① `scripts/check-baseline-families.mjs` —— **基准族状态面**：一张机读的族清单
+#      ＋ 「A 类（可转）族的三件齐」判定（上游锚点 ＋ Rust 产出的基准 ＋ 把两份逐值
+#      比的对账闸）＋ 「B 类（真边界）族必须写清 boundary」的判定。
+#      ⇒ ⇒ 「还剩几族」从此**不靠叙述**，而是**这道闸的退出码**。
+#   ② 各族的对账闸 —— 把 Rust 基准与上游锚点逐值比。
+#
+# ⚠️ **为什么单独成文件**（与 `ledger-take-discipline.yml` 同理）：
+#   `ci.yml` 是**共享文件**（并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ 接线面**零共享**。
+#
+# ⚠️ **为什么 §① 与 §② 要在一起跑**：状态面说「这一族的三件齐了」，对账闸说
+#   「这三件真的对得上」⇒ ⇒ 两句话合起来才是「转完了」⇒ ⇒ 只跑其中一半 ⇒ ⇒
+#   要么是「清单在但对不上」（假转完），要么是「对得上但没登记」（漏管）。
+#
+# ⚠️ **对账闸需要 neuron 仓** —— Rust 基准与上游锚点都住在**兄弟仓**
+#   （iBLOC/neuron）⇒ ⇒ 本 job **checkout 两个仓** ⇒ ⇒ 缺 neuron 时那些闸会
+#   判「判不了」（EXIT=2）⇒ ⇒ 那不是「有问题」，是「环境没就位」⇒ ⇒ 按
+#   `run-gate-once.mjs` 的口径，**判不了不当红**。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  baseline-families:
+    name: Baseline Rust-ification Gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # ⚠️ **兄弟仓也要检出** —— Rust 基准与上游锚点住在 neuron 仓 ⇒ ⇒ 状态面
+      #   闸要**真的去查那些文件在不在** ⇒ ⇒ 缺仓 ⇒ ⇒ 它会判「不齐」⇒ ⇒
+      #   那不是「有问题」，是「没检出」⇒ ⇒ 所以这里检出。
+      - name: Checkout neuron (sibling repo)
+        uses: actions/checkout@v7
+        with:
+          repository: ibloc/neuron
+          path: neuron
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ **自检先行** —— 自检证明「这张表会红」（新增一支 .py 而忘了进表 ⇒ ⇒ 红；
+      #   表里写着一个族但那个族在仓里不存在 ⇒ ⇒ 红）⇒ ⇒ 否则这张表可能恒绿。
+      - name: Baseline families self-test
+        run: node scripts/check-baseline-families.mjs --self-test
+
+      - name: Baseline families check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-baseline-families.mjs
+
+      # ⚠️ **各族的对账闸** —— 每族一道，逐值比两份。
+      # ⚠️ **刻意用**非** `--strict`** —— `--strict` 会让退出码 2（判不了）**阻断**
+      #   ⇒ ⇒ 而 CI 上缺真权重／缺上游环境时，那些闸会判「判不了」⇒ ⇒ 那样 CI 会
+      #   **假红** ⇒ ⇒ 非 strict 的口径正是仓里既有的那一条：**「判不了」不当红**
+      #   （它不是「有问题」），但它也**不当绿** ⇒ ⇒ 缺口落在收尾那份
+      #   **带分母的读数**里（真判 N ｜ 判不了 K ｜ 红 M）⇒ ⇒ 谁都看得见。
+      - name: Embedding baseline parity
+        run: node scripts/run-gate-once.mjs scripts/check-embedding-baseline-parity.mjs
+
+      - name: Gemma2 baseline parity
+        run: node scripts/run-gate-once.mjs scripts/check-gemma2-baseline-parity.mjs
+
+      - name: Laya decision baseline parity
+        run: node scripts/run-gate-once.mjs scripts/check-laya-decision-baseline-parity.mjs
+
+      - name: Laya prompt baseline parity
+        run: node scripts/run-gate-once.mjs scripts/check-laya-prompt-baseline-parity.mjs
+
+      - name: MOSS baseline parity
+        run: node scripts/run-gate-once.mjs scripts/check-moss-baseline-parity.mjs
+
+      - name: 判读汇总（带分母的绿灯）
+        run: node scripts/lib/gate-tally.mjs --report

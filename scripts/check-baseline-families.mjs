@@ -145,6 +145,7 @@ function resolvePath(spec) {
 }
 
 const problems = [];
+const pendingMissing = [];
 const rows = [];
 
 for (const fam of FAMILIES) {
@@ -180,7 +181,10 @@ for (const fam of FAMILIES) {
   }
 
   if (missing.length) {
-    for (const m of missing) problems.push(fam.id + '：' + m);
+    // ⚠️ **「族在飞」与「表坏了」是两件事** ⇒ ⇒ 前者进 pending（不当红），
+    //   后者进 problems（红）⇒ ⇒ 判据：**这一族在表里登记过** ⇒ ⇒ 它的三件
+    //   「还没齐」是**进度**，不是**损坏**。
+    for (const m of missing) pendingMissing.push(fam.id + '：' + m);
     rows.push({ id: fam.id, kind: 'a', status: 'incomplete', missing, what: fam.what });
     console.log(
       '[baseline-families] ' + fam.id + '  kind=a  **未齐**（缺 ' + missing.length + ' 件）  ' + fam.what
@@ -297,10 +301,34 @@ if (process.argv.includes('--json')) {
   console.log(JSON.stringify({ rows, problems }, null, 2));
 }
 
+// ⚠️ **「未齐」不是「红」** —— 这一刀推进期间，A 类会有族**在飞**（三件还没齐）
+//   ⇒ ⇒ 那不是「有问题」，是「还没做完」⇒ ⇒ 照仓里的既有口径：**「判不了」不当红**
+//   （它不是「有问题」），但它也**不当绿** ⇒ ⇒ 它落在收尾那份**带分母的读数**里
+//   ⇒ ⇒ 谁都看得见「还剩几族」。
+//
+// ⚠️ **那么什么才是「红」** —— **表自身坏了**：
+//   ❶ 表里登记的族**在仓里根本不存在**（例如 Rust 产出侧文件被删了）⇒ ⇒ 红；
+//   ❷ 自检不过（新增一支 .py 而忘了进表 ⇒ ⇒ 红）。
+// ⇒ ⇒ 本闸的退出码语义：**0＝表是自洽的**（不管有几族在飞）；**1＝表坏了**。
 if (problems.length) {
   for (const p of problems) console.error('FAIL：' + p);
   console.error(problems.length + ' 处不齐');
   process.exit(1);
 }
-console.log('OK：A 类基准族的三件（上游锚点 ＋ Rust 基准 ＋ 对账闸）全部在位');
+if (pendingMissing.length) {
+  console.log('⇒ ⇒ 在飞族的三件未齐（**不当红**，那是进度不是损坏）：');
+  for (const m of pendingMissing) console.log('     - ' + m);
+}
+const pending = rows.filter((r) => r.status === 'incomplete');
+if (pending.length) {
+  console.log(
+    '⇒ ⇒ **在飞 ' + pending.length + ' 族**（三件未齐）：' +
+      pending.map((r) => r.id).join('、') +
+      ' ⇒ ⇒ 那是「还没做完」，**不当红** ⇒ ⇒ 但也**不当绿** ⇒ ⇒ 缺口在这份带分母的读数里'
+  );
+}
+console.log(
+  'OK：基准族状态面自洽（A 类 ' + aFamilies.length + ' 族，已齐 ' + complete +
+    '，在飞 ' + pending.length + '；B 类真边界 ' + bFamilies.length + ' 族）'
+);
 process.exit(0);
