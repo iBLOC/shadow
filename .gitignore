@@ -157,6 +157,12 @@ benchmark/target-*/
 benchmark/reports-*/
 benchmark/runs-*traj/
 
+# Python 的字节码缓存 —— 「基准从 py 转向 rust」这一族里，少数**上游锚点的重新
+# 产出**仍要走 Python（那是一次性的）⇒ ⇒ 跑一次就留下 __pycache__ ⇒ ⇒
+# 它是**产物**，不是源码 ⇒ ⇒ 忽略掉（否则会被顺手 git add -A 扫进提交）。
+__pycache__/
+*.pyc
+
 # agent scratch dir（共享工作树里的临时产物：解 APK 的 kernel_blob.bin、拼提交面的中间文件等）
 # => ⇒ 一句 git add -A 就会把上百 MB 的构建产物扫进提交 ⇒ ⇒ 整棵树忽略掉。
 /.ci-probe/
