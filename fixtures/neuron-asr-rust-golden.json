@@ -1,0 +1,17 @@
+{
+  "note": "Rust 独立实现（neuron/examples/whisper_ref_forward.rs）产出的 ASR 基准 —— 上游 transformers 口径的复刻：log-mel(80 bins/30 s padding) + Whisper encoder/decoder (纯 Rust 张量代数，**不碰产品代码、不碰 candle_transformers**) + 贪心解码 (language=en, task=transcribe, suppress_tokens/begin_suppress_tokens) + GPT-2 BPE。上游锚点是另一份文件（neuron-asr-upstream-golden.json），对账见 shadow/scripts/check-asr-baseline-parity.mjs。",
+  "samples": {
+    "en": "C:\\Users\\87462\\.neuron\\models\\asr\\sensevoice-small\\en.wav",
+    "zh": "C:\\Users\\87462\\.neuron\\models\\asr\\sensevoice-small\\zh.wav"
+  },
+  "models": {
+    "whisper-tiny": {
+      "en": "The tribal chiefs didn't call for the boy and presented him with 50 pieces of gold.",
+      "zh": "Time to go to the hotel."
+    },
+    "whisper-base": {
+      "en": "The tribal thief then called for the boy and presented him with fifty pieces of gold.",
+      "zh": "Time for the opening."
+    }
+  }
+}

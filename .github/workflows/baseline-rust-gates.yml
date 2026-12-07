@@ -86,5 +86,8 @@ jobs:
       - name: MOSS baseline parity
         run: node scripts/run-gate-once.mjs scripts/check-moss-baseline-parity.mjs
 
+      - name: ASR (Whisper) baseline parity
+        run: node scripts/run-gate-once.mjs scripts/check-asr-baseline-parity.mjs
+
       - name: 判读汇总（带分母的绿灯）
         run: node scripts/lib/gate-tally.mjs --report
