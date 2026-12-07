@@ -251,7 +251,7 @@
     {
       "id": "mnn",
       "family": "neuron-rust+cpp",
-      "label": "neuron MNN 腿（Rust FFI → MNN C++ 运行时）—— **预留位，今天没接线**",
+      "label": "neuron MNN 腿（Rust FFI → MNN C++ 运行时）—— **已接线**（cargo feature `mnn`）｜**bench 侧独立实例才带**（产品渠道还没带 ⇒ 见 known_gaps.mobile-mnn-hop）",
       "accel_switches": [
         "mnn-device=cpu",
         "mnn-device=opencl",
@@ -261,16 +261,24 @@
       "neuron_features": [
         "mnn"
       ],
-      "wiring": "reserved",
-      "wiring_reason": "neuron 侧只登记了**后端位**（src/bench/model_matrix.rs 的 Capability::engines() 里 id: \"mnn\"）与**加速旋钮**（src/accel.rs 的 NEURON_MNN_DEVICE）⇒ ⇒ 但**运行时没接线**：没有 cargo feature mnn、生产分派里没有 mnn 分支 ⇒ ⇒ 这一格今天跑不起来（登记 ≠ 能跑）。",
+      "wiring": "wired",
+      "wiring_reason": "neuron 侧**已接线**：① cargo feature `mnn`（MNN 的 C++ **静态**编进 neuron 产物 ⇒ ⇒ 宿主 APK 里没有 MNN 的 .so）；② 生产分派里有 `Some(\"mnn\")` 分支（src/server/state.rs）；③ LLM 运行时 src/llm/mnn_runtime.rs（MNN::Transformer::Llm 的 FFI 绑定 ＋ 字符串档位的枚举映射 ＋ MNNLlmContext → usage 的 token 口径）⇒ ⇒ 这一格今天跑得起来。",
       "model_notes": {
-        "qwen2.5-1.5b": "权重这一侧是齐的（bench payload 里已有这枚模型的 .mnn 两件套：图 + 分离权重）⇒ ⇒ 这一格差的是**接线**，不是货。"
+        "qwen2.5-1.5b": "权重这一侧是齐的（bench payload 里已有这枚模型的 .mnn 四件套：图 llm.mnn ＋ 分离权重 llm.mnn.weight ＋ tokenizer.mtok ＋ config.json，四件必须同目录）⇒ ⇒ 这一格只差设备上的权重。"
       },
-      "android_note": "⚠️ MNN 的加速档不是 NEURON_DEVICE 的取值（neuron 的 DeviceSelection 只有 Auto/Cpu/Nvidia/Apple/Vulkan，没有 OpenCL/NPU）⇒ ⇒ 这一族加速档走的是 neuron 新登记的 mnn-device 旋钮（NEURON_MNN_DEVICE），值与 MNN 的 MNNForwardType 对齐。",
+      "android_note": "⚠️ MNN 的加速档不是 NEURON_DEVICE 的取值（neuron 的 DeviceSelection 只有 Auto/Cpu/Nvidia/Apple/Vulkan，没有 OpenCL/NPU）⇒ ⇒ 这一族加速档走的是 neuron 已登记的 mnn-device 旋钮（NEURON_MNN_DEVICE，测试用 NEURON_TEST_ACCEL=mnn-device=…），值与 MNN 的 backend_type 串对齐（cpu/opencl/vulkan/npu）。⚠️ **枚举陷阱**：crate 的 MNNForwardType 常量与上游**四处硬冲突**（OPENCL 1↔3、VULKAN 3↔7、CUDA 5↔2、NPU 6↔上游 NN 5），且 crate 的 `AUTO=0` 与 `CPU=0` **撞值** ⇒ ⇒ neuron 侧**只把字符串档位**写进 MNN 的 config（上游 llm.cpp 的 backend_type_convert 自己映射）⇒ ⇒ 数字不进 config（src/llm/mnn_runtime.rs 的 MNN_BACKEND_ROWS 有单测锁表）。",
       "source": [
+        "neuron:src/server/state.rs@(Some(\"mnn\"))",
+        "neuron:src/llm/mnn_runtime.rs@(MNN_BACKEND_ROWS)",
+        "neuron:src/llm/mnn_runtime.rs@(usage_from_mnn_context)",
+        "neuron:Cargo.toml@(mnn = [\"dep:mnn-rs\")",
         "neuron:src/bench/model_matrix.rs@(id: \"mnn\")",
         "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
         "shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(llm.mnn.weight)"
+      ],
+      "bench_features": [
+        "mnn",
+        "mnn-vulkan"
       ]
     }
   ],

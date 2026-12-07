@@ -139,25 +139,22 @@ fn not_in_channel_cells_are_prechecked_as_unusable() {
     }
 }
 
+/// ⚠️ **这条判据不能钉「当前矩阵里恰好有一个 not-wired 的格」** —— 那是**当前事实**，
+/// 不是**行为**：MNN 那一档在 2026-12-07 接线之后，真实矩阵里就**没有** not-wired 的格了
+/// ⇒ ⇒ 判据若钉在「矩阵里必须有」，真相一变它就假红（这一刀实测：36 条判据里红了这一条）。
+/// ⇒ ⇒ 改成**两份都判**：
+/// ① **合成矩阵**上钉住**行为**（not-wired ⇒ 预判成不可用 ＋ 理由类别单独成类 ＋ 不许写成渠道问题）；
+/// ② **真实矩阵**上若还有 not-wired 的格，逐条按同一组规矩再判一遍。
 #[test]
 fn not_wired_cells_are_prechecked_as_unusable_with_its_own_reason_kind() {
-    let path = matrix_path();
-    if !path.exists() {
-        eprintln!("matrix missing, skipping: {}", path.display());
-        return;
-    }
-    let matrix = AndroidMatrix::load(&path).expect("matrix load");
-    let plans = plan_cells(&matrix, &PlanOptions::default());
-    let not_wired: Vec<&CellPlan> = plans
-        .iter()
-        .filter(|p| p.precheck.as_ref().map(|r| r.kind) == Some(ReasonKind::NotWired))
-        .collect();
-    assert!(
-        !not_wired.is_empty(),
-        "矩阵里有 not-wired 的格（MNN 后端位：neuron 登记了，但运行时没接线）⇒ 必须预判成不可用，且理由类别必须单独成类"
-    );
-    for p in &not_wired {
+    fn assert_not_wired_rule(p: &CellPlan) {
         let reason = p.precheck.as_ref().expect("precheck reason");
+        assert_eq!(
+            reason.kind,
+            ReasonKind::NotWired,
+            "cell {} 的 not-wired 格必须单独成类（不许混进「不在渠道里」）",
+            p.cell_id
+        );
         assert!(
             !reason.detail.trim().is_empty(),
             "cell {} 的预判原因不许留白",
@@ -169,6 +166,67 @@ fn not_wired_cells_are_prechecked_as_unusable_with_its_own_reason_kind() {
             "cell {} 的 not-wired 原因被写成了渠道问题 ⇒ 真病在 runtime",
             p.cell_id
         );
+    }
+
+    // ---- ① 合成矩阵：行为级（不依赖当前矩阵长什么样） ----
+    let synth = AndroidMatrix {
+        schema: Some("shadow.neuron-android-matrix/1".to_string()),
+        generated_at: None,
+        generator: None,
+        neuron_dir: None,
+        device: MatrixDevice::default(),
+        models: vec![],
+        backends: vec![],
+        accel_switches: BTreeMap::new(),
+        cells: vec![MatrixCell {
+            id: "android:mobile-android:qwen2.5-0.5b@mnn/device=cpu".to_string(),
+            platform: "android".to_string(),
+            channel: Some("mobile-android".to_string()),
+            channel_gpu_backend: None,
+            model: "qwen2.5-0.5b".to_string(),
+            capability: "llm".to_string(),
+            backend: "mnn".to_string(),
+            backend_family: None,
+            accel: "device=cpu".to_string(),
+            accel_kind: None,
+            accel_env: None,
+            runtime_env: None,
+            neuron_engine_impl: None,
+            status: Some("not-wired".to_string()),
+            status_reason: Some("neuron 只登记了这个后端位，运行时未接线".to_string()),
+            source: SourceList::One(
+                "neuron:src/bench/model_matrix.rs@(id: \"mnn\")".to_string(),
+            ),
+        }],
+        stats: Default::default(),
+    };
+    let synth_plans = plan_cells(&synth, &PlanOptions::default());
+    let synth_not_wired: Vec<&CellPlan> = synth_plans
+        .iter()
+        .filter(|p| p.precheck.as_ref().map(|r| r.kind) == Some(ReasonKind::NotWired))
+        .collect();
+    assert_eq!(
+        synth_not_wired.len(),
+        1,
+        "合成矩阵里那个 not-wired 的格必须被预判成 not-wired 类别（不许当成能跑）"
+    );
+    for p in &synth_not_wired {
+        assert_not_wired_rule(p);
+    }
+
+    // ---- ② 真实矩阵：若还有 not-wired 的格，按同一组规矩逐条判 ----
+    let path = matrix_path();
+    if !path.exists() {
+        eprintln!("matrix missing, skipping: {}", path.display());
+        return;
+    }
+    let matrix = AndroidMatrix::load(&path).expect("matrix load");
+    let plans = plan_cells(&matrix, &PlanOptions::default());
+    for p in plans
+        .iter()
+        .filter(|p| p.precheck.as_ref().map(|r| r.kind) == Some(ReasonKind::NotWired))
+    {
+        assert_not_wired_rule(p);
     }
 }
 

@@ -3120,6 +3120,30 @@ function selfTest() {
     // ⚠️ **为什么这一层要有自检**：N19 的两层判定都是「结构事实」⇒ ⇒
     //    ⇒ 判据自己必须能被**造出来**（不然就是恒绿的自检）。
     {
+      name: 'N19 负控：宿主产物里的 **.mnn 权重**（llm.mnn / llm.mnn.weight）是**权重**，不是推理运行时 ⇒ 不红',
+      id: 'N19',
+      want: 0,
+      run: () =>
+        evaluate({
+          code: new Map(baseCode),
+          manifests: new Map(baseManifests),
+          artifacts: [
+            {
+              group: 'mobile-android',
+              path: 'C:/w/shadow-mobile/android/app/src/main/jniLibs/arm64-v8a/llm.mnn',
+              role: 'other',
+              counts: {},
+            },
+            {
+              group: 'mobile-android',
+              path: 'C:/w/shadow-mobile/android/app/src/main/jniLibs/arm64-v8a/llm.mnn.weight',
+              role: 'other',
+              counts: {},
+            },
+          ],
+        }),
+    },
+    {
       name: 'N19 正向：宿主 jniLibs 产物里带 libMNN.so ⇒ 红',
       id: 'N19',
       want: 1,

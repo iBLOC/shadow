@@ -112,7 +112,11 @@ neuron 侧这一刀改了什么：
 | `src/server/state.rs` | 能力槽分派让 pin 优先于 `NEURON_LLM_RUNTIME` 等生产开关，并打 `[neuron] TEST PIN active` | 不压过 ⇒ 读到的是别的后端的数字 |
 | `src/server/handlers.rs` | `GET /v1/test/pin` 读回面（**新增** `mnn-device` 旋钮与 `effective.mnn_device`） | 读回的是**生效值**，不是注册表标签 |
 | `src/server/mod.rs` | 把读回面挂上路由 | 面在但路由没挂 ⇒ 真机读到 404（这一族病在 2026-12-07 出现过） |
-| `src/bench/model_matrix.rs` | **新增** MNN 后端位（`Capability::engines()` 的 `id: "mnn"` ＋ `model_ids_for` 的 `(Capability::Llm, "mnn")`）——**预留位，不动生产分派** | 让矩阵能看见 mnn 这一列，并给出「登记了但没接线」的精确原因 |
+| `src/bench/model_matrix.rs` | **新增** MNN 后端位（`Capability::engines()` 的 `id: "mnn"` ＋ `model_ids_for` 的 `(Capability::Llm, "mnn")`）—— 这一刀之后**已接线**（见 §8.5） | 让矩阵能看见 mnn 这一列，并给出「登记了但没接线」的精确原因 |
+| `src/llm/mnn_runtime.rs`（**新增**，第四轮） | MNN 的 LLM 腿：FFI 绑定 ＋ **字符串档位**的后端表 ＋ token 口径映射 | 把 MNN 变成 neuron 自己暴露的后端（宿主不许直连） |
+| `Cargo.toml`（第四轮） | cargo feature `mnn`（默认关）＋ `mnn-rs` 依赖 ＋ `mnn-vulkan` | MNN 的 C++ 是编译期依赖 ⇒ ⇒ 必须默认关（同 llamacpp 的纪律） |
+| `src/llm/mod.rs` ＋ `src/llm/registry.rs`（第四轮） | `LlmImpl::Mnn` ＋ 加载面的 MNN 分支 | 后端 id 要能被认出来、加载面要读**注册面那份根** |
+| `src/server/state.rs`（第四轮追加） | 生产分派里的 `Some("mnn")` 分支 | 这一行是矩阵把 mnn 从「预留位」翻成「已接线」的**判定依据** |
 
 ⚠️ **清单不许与源码脱节**：清单里每个改动都带**锚点**，矩阵生成器逐条**回源核对**
 （那个文件里还有没有这段标识）⇒ ⇒ 对不上 ⇒ ⇒ 生成器判不了（退出码 2）。
@@ -381,6 +385,97 @@ device=cpu 8.22→7.59→10.38）⇒ ⇒ **单次差异小于 ~20% 的不算差�
 ⇒ ⇒ **MNN 那一族加速档确实经由 neuron 既有的 accel pin 机制暴露，并且读回面能确认**
 ⇒ ⇒ 「这一档怎么拧」这件事**今天就有答案**；缺的只是旋钮背后的运行时。
 
+### 8.5 第四轮（2026-12-07 12:45–13:10，MNN B 档接线之后）：mnn 那一列从「预留位」变成真跑的四格
+
+这一轮把 **MNN 的 LLM 腿（B 档）接进 neuron**（Rust FFI 绑 MNN 的 C++ 引擎）⇒ ⇒ 矩阵里 mnn 那一列
+从 `not-wired` 变成**真实格子**（4 格：`mnn-device=cpu/opencl/vulkan/npu`）⇒ ⇒ 并且在 Z Fold 5 上真跑出了读数。
+
+**接线落在 neuron 仓**（逐条清单见 `benchmark/suites/neuron-change-manifest.json`，生成器逐条回源核对）：
+
+| 文件 | 改了什么 |
+|---|---|
+| `src/llm/mnn_runtime.rs`（新） | ① FFI 绑 `MNN::Transformer::Llm`（crate 自带 C++ shim，MNN 的 C++ **静态**编进 neuron 产物）；② **字符串档位**的后端表 `MNN_BACKEND_ROWS`（上游与 crate 两套数字都记在表里 ⇒ 冲突是**被记录的**）；③ token 口径 `usage_from_mnn_context`（MNNLlmContext → neuron `usage`） |
+| `Cargo.toml` | cargo feature `mnn`（**默认关**）＋ `mnn-rs` 依赖 ＋ `mnn-vulkan`（MNN_VULKAN=ON） |
+| `src/llm/mod.rs` | `LlmImpl::Mnn` 变体 ＋ parse/as_str |
+| `src/llm/registry.rs` | 加载面的 MNN 分支（把注册面那份根递下去） |
+| `src/server/state.rs` | 生产分派里的 `Some("mnn")` 分支（**这一行就是矩阵「已接线」判定的依据**） |
+
+⚠️ **枚举陷阱（这一档最实的坑）**：crate 的 `MNNForwardType` 常量与上游**四处硬冲突**
+（OPENCL 1↔3、VULKAN 3↔7、CUDA 5↔2、NPU 6↔上游 NN 5），且 crate 的 `AUTO=0` 与 `CPU=0` **撞值**
+⇒ ⇒ 所以 neuron 侧**只把字符串档位**（`cpu`/`opencl`/`vulkan`/`npu`）写进 MNN 的 config
+（上游 `llm.cpp` 的 `backend_type_convert` 自己映射）⇒ ⇒ **数字一律不进 config**
+⇒ ⇒ 那张表由单测锁死（两侧数字各钉一遍 ＋ 冲突处钉「不等」＋ AUTO 钉「撞值」）。
+
+⚠️ **token 口径**：MNN 的 LLM 面**没有** `usage.completion_tokens` 形状 ⇒ ⇒ 走 `MNNLlmContext`
+（`prompt_len`/`gen_seq_len`/`all_seq_len`）⇒ ⇒ **绝不回退 `chars/4`**（宿主那套 MNN 直连的前车之鉴）
+⇒ ⇒ 真机读回的 `usage.completion_tokens` 是 MNN 自己数出来的。
+
+**编译集与体积**（CMakeCache 逐字）：`MNN_BUILD_LLM=ON` / `MNN_VULKAN=ON` / **`MNN_OPENCL=OFF`** /
+`MNN_NNAPI=OFF` / `MNN_QNN=OFF` / `MNN_CUDA=OFF`。
+
+| 产物 | 字节 | 增量 |
+|---|---|---|
+| 不带 MNN 的 `neuron_server`（基线） | 25,590,424 | —— |
+| **带 MNN 的 `neuron_server`** | **30,720,376** | **+5,129,952（+4.9 MiB，+20%）** |
+
+⇒ ⇒ MNN 的 C++ 是**静态**进 neuron 产物的 ⇒ ⇒ 宿主 APK 里**没有** MNN 的 .so（闸 N19 的产物层绿）。
+⚠️ 设备侧另需带一份 NDK 的 `libc++_shared.so`（9,486,376 B）—— cc-rs 在 Android 上链**共享** libc++，
+而 MNN 的 C++ 用 `c++_static` 编 ⇒ ⇒ 不带这一份，设备上直接 `CANNOT LINK EXECUTABLE`（实测逐字）。
+
+**真机读数**（Z Fold 5 / SM-F946U / Android 15；模型 = qwen2.5-1.5b 的 .mnn 四件套；
+1 次预热 ＋ 3 次测量；子集报告 `benchmark/reports-neuron-android/20261207T125500/neuron-android-report.json`，
+报告闸 `check-neuron-android-report.mjs --allow-subset` **EXIT=0**）：
+
+| 档 | 旋钮读回 | tok/s（中位） | TTFT＝整块到达 | 常驻 RSS | 峰值 RSS | 显存 | 加速档真生效 | 正确性 |
+|---|---|---|---|---|---|---|---|---|
+| `mnn-device=cpu` | `mnn-device=cpu` ✔ | **31.915** | 944 ms | 844 MiB | 1.06 GiB | 0 B（实测） | ✔（这一档就是 CPU） | ✔ |
+| `mnn-device=vulkan` | `mnn-device=vulkan` ✔ | 30.534 | 882 ms | 845 MiB | 1.06 GiB | 0 B（实测） | **✖ 回落 CPU** | ✔ |
+| `mnn-device=opencl` | `mnn-device=opencl` ✔ | **9.888** | 4199 ms | 844 MiB | 1.06 GiB | 0 B（实测） | **✖ 回落 CPU ＋ 更慢** | ✔ |
+| `mnn-device=npu` | `mnn-device=npu` ✔ | 28.080 | 981 ms | 845 MiB | 1.06 GiB | 0 B（实测） | **✖ 回落 CPU** | ✔ |
+
+**「加速档没生效」的判定依据**（不看标签，看事实）：
+① `dumpsys gpu` 的 per-proc 列表里**四档都没有这个进程** ⇒ ⇒ 显存 0 是**实测的 0**；
+② CPU 时间占比（`/proc/<pid>/stat` 的 utime+stime ÷ 墙钟）：cpu 档 3.86 核、vulkan 3.81 核、
+npu 3.84 核 ⇒ ⇒ **与 CPU 档同量级** ⇒ ⇒ 回落 CPU；opencl 档 **7.65 核** ⇒ ⇒ 不只回落，
+还多付了 OpenCL 档的 mask-cache 开销（比 CPU 档**慢 3.2×**）。
+
+⚠️ **这一列的模型是 1.5B**，前几轮 candle 那几轮是 0.5B ⇒ ⇒ 两边 tok/s **不许直接比大小**。
+⚠️ **旋钮生效 ≠ 后端生效** —— `/v1/test/pin` 读回的是**请求的**档位（「它要跑哪一档」），
+「它真的跑在哪一档」只能靠 GPU 占用与 CPU 占比来判 ⇒ ⇒ 这两件事必须分开记。
+
+⚠️ **仍然欠着的**：
+① **App 侧那一跳**（encephalon 的 manifest 里还没有 `neuron/mnn`）⇒ ⇒ **App 里那份 libencephalon.so
+今天仍不含 MNN**（记在渠道表的 `known_gaps` 里，闸 G20 逐跳核对）；
+② **NPU 轴**：`/dev/adsprpc-smd` 权限位 `crw-rw-r--` ⇒ ⇒ 设备侧开不了 DSP 节点（**未测到 ＋ 原因**）；
+③ **OpenCL 那一档**要真跑 GPU，Android 侧需要厂商的 OpenCL 库做**链接期**依赖（NDK 不带）⇒ ⇒ 本次编译集里没有它；
+④ **流式是「整块到达」**（crate 的流式面只接受一段 prompt，而多轮模板由 MNN 自己应用）⇒ ⇒ TTFT 与 total 同值，
+**不是真·首 token 延迟**；
+⑤ **主机侧单测**要先把 MNN 为 Windows 编一遍（VS 18 没有 VS17 的 cmake 生成器 ⇒ ⇒ crate 自带的 build.rs 在本机编不出来）。
+
+
+⚠️ **这一刀撞出来的真话：产品渠道带了什么 ≠ bench 侧那份独立实例带了什么** ——
+第一版把 `mnn`／`mnn-vulkan` 直接写进了渠道表 `mobile-android.neuron_features`
+（「这一档要跑 ⇒ ⇒ 渠道就带它」）⇒ ⇒ 闸 **`check-neuron-accel-chain` 的 G15 当场红**：
+沿转发边算出来的是 `[candle,sherpa,speaker-embedding,voxcpm]`，表里写的是
+`[candle,mnn,mnn-vulkan,sherpa,speaker-embedding,voxcpm]` ⇒ ⇒ **那盏灯说的是真话**：
+产品链（App → 端脑 → neuron）**确实没转发** `neuron/mnn`（encephalon 的 manifest 里
+没有任何 feature 把它带过去）⇒ ⇒ **App 里那份 libencephalon.so 今天不含 MNN**。
+
+⇒ ⇒ 于是把**两个集合分开登记**（不是改闸）：
+❶ **渠道表 `neuron_features`** ＝ **产品链今天真的带了什么**（闸 G15 逐跳对账 ⇒ 这一栏不许写假话）；
+❷ **后端目录 `bench_features`** ＝ **bench 侧那份独立 neuron 实例额外开的档**（那一跳还没接的档，就靠它才能在设备上真跑）；
+❸ **格子上新增 `product_channel_ready`** ＝ 那一格在**产品渠道**上今天带不带（mnn 那 4 格 ＝ **false**）
+＋ `bench_only_features`（＝ `['mnn','mnn-vulkan']`）⇒ ⇒ **能跑**与**出货能力**这两件事在数据上分开了。
+缺口登记在渠道表 `known_gaps.mobile-mnn-hop`（含 `pending_neuron_features`）⇒ ⇒ 闸 G20 逐跳核对
+「真的没接才绿」⇒ ⇒ 谁把那一跳接上了，G20 立刻红（表过期）⇒ ⇒ 接上的人必须同时把 mnn 写回
+`mobile-android.neuron_features` ⇒ ⇒ **这一格不会「偷偷变成出货能力」**。
+
+⚠️ **主机侧单测已绿**（2026-12-07 14:xx）：`cargo test --lib --no-default-features --features candle,mnn mnn_runtime`
+⇒ ⇒ **8 passed / 0 failed**（枚举锁表 3 条 ＋ config 只含字符串 ＋ token 口径 2 条 ＋ 档位解析 ＋ 目录查找）；
+读法：`MNN_LIB_DIR`／`MNN_INCLUDE_DIR` 指向自己编的那份 Windows MNN（`MNN_WIN_RUNTIME_MT=OFF` ⇒ ⇒ 运行时是 **/MD** ⇒ ⇒
+wrapper 也要 `/MD`，否则 `LNK4098`），`MNN_SOURCE_PATH` 指向 MNN 源码（llm 的头文件在那棵树的 `transformers/llm/engine/include`）。
+⚠️ 第一次跑 `--features mnn`（不带 candle）会**编不过**：`EmbeddingImpl::Gemma2` 与 `EmbeddingRuntimeRegistry::with_dirs`
+都在 `candle` 的 feature 门内 ⇒ ⇒ **那是仓库自带的组合问题，与本刀无关**（带 candle 即绿）。
 ### 8.2 按 platform + gpu_backend 分列的推荐（给 neuron 的决策依据）
 
 **Android / mobile-android / 无 GPU 档**：

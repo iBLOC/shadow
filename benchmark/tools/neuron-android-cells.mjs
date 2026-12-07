@@ -963,7 +963,7 @@ async function main() {
       '⚠️ **功耗未测到**：设备 fuelgauge 没有 current_now ⇒ 横向功耗比较无从谈起。',
       '⚠️ **设备有后台负载**（iqiyi / system_server / bilibili 等）⇒ 速度数字带设备噪声；报告里给了每次的其它进程负载行以便对照。',
       '⚠️ 本轮只跑了**移动端渠道编得出来的后端**（candle）；mistralrs/llamacpp/tract/sherpa/ort/litert 在手机上**没有构建产物** ⇒ 那些组合记「渠道带不了」，不是「没测」。',
-      '⚠️ **MNN 那一列（4 格）记的是「未接线」而不是「没测」**：neuron 侧已登记 mnn 后端位与 mnn-device 加速旋钮（NEURON_MNN_DEVICE），但运行时没接线（没有 cargo feature mnn、生产分派里没有 mnn 分支）⇒ ⇒ 差的是接线，不是渠道 feature、也不是权重（.mnn 两件套在 bench payload 里是齐的）。',
+      '⚠️ **MNN 那一列（4 格）跑的是 bench 侧那份带 mnn 的独立 neuron 实例**（`--features candle,mnn,mnn-vulkan`）⇒ ⇒ **产品渠道 mobile-android 今天还没带这一档**（App 侧那一跳没转发 ⇒ ⇒ 见渠道表 `known_gaps` 的 `mobile-mnn-hop`）⇒ ⇒ 格子的 `product_channel_ready` ＝ false ⇒ ⇒ 别把这一列的数字当成出货能力。',
     ],
   };
 

@@ -382,9 +382,14 @@ function staticStatus({ backend, accel, channel, platform, model }) {
         '｜渠道 ' + channel.id + ' 就算带上 feature 也跑不起来（缺的是接线，不是 feature）',
     };
   }
-  const missing = (backend.neuron_features || []).filter(
+  // ⚠️ **产品渠道带了什么** ≠ **bench 侧那份独立 neuron 实例带了什么** ⇒ ⇒
+  //   后端目录里的 `bench_features` ＝ bench 侧实例**额外**开的档（产品链没转发
+  //   的那几档，就靠它才能在设备上真跑）⇒ ⇒ 两个集合取并集才是「这一格跑不跑得起来」。
+  const benchOnly = (backend.bench_features || []).filter(
     (f) => !(channel.neuron_features || []).includes(f)
   );
+  const available = new Set([...(channel.neuron_features || []), ...benchOnly]);
+  const missing = (backend.neuron_features || []).filter((f) => !available.has(f));
   if (missing.length) {
     return {
       status: 'not-in-channel',
@@ -413,7 +418,14 @@ function staticStatus({ backend, accel, channel, platform, model }) {
   }
   return {
     status: 'needs-device-weights',
-    reason: '设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）',
+    reason:
+      '设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）' +
+      (benchOnly.length
+        ? '｜这一档靠 **bench 侧独立 neuron 实例**额外开的 ' + benchOnly.join('、') +
+          '（产品渠道 ' + channel.id + ' 今天还没带 ⇒ ⇒ 那一跳登记在 known_gaps）'
+        : ''),
+    product_channel_ready: benchOnly.length === 0,
+    bench_only_features: benchOnly,
   };
 }
 
@@ -457,6 +469,8 @@ function buildCells(models, capEngines, modelIdsFor, backends, channels) {
             neuron_engine_impl: model.engine_impl,
             status: st.status,
             status_reason: st.reason,
+            product_channel_ready: st.product_channel_ready !== false,
+            bench_only_features: st.bench_only_features || [],
             source: pair.sources.concat(backend.source),
           });
         }
@@ -533,17 +547,20 @@ function renderDoc(matrix) {
   L.push('');
   L.push('## 后端与加速开关目录');
   L.push('');
-  L.push('| 后端 | 加速开关 | 需要 feature | 接线 | 出处 |');
-  L.push('|---|---|---|---|---|');
+  L.push('| 后端 | 加速开关 | 需要 feature | bench 侧额外开的档 | 接线 | 出处 |');
+  L.push('|---|---|---|---|---|---|');
   for (const b of matrix.backends) {
     L.push(
       '| ' + T + b.id + T + ' | ' + b.accel_switches.map((a) => T + a + T).join('、') +
         ' | ' + (b.neuron_features || []).join('、') +
-        ' | ' + (b.wiring_derived || b.wiring || 'wired') +
+        ' | ' + ((b.bench_features || []).length ? (b.bench_features || []).join('、') : '—') +
         ' | ' + b.source.map((s) => T + s + T).join('<br>') + ' |'
     );
   }
   L.push('');
+  L.push('> ⚠️ **「需要 feature」与「bench 侧额外开的档」是两个集合** —— 前者＝**产品渠道**今天带了什么（渠道表 `neuron_features`）；',
+  '> 后者＝**bench 侧那份独立 neuron 实例**额外开的档（产品链还没转发 ⇒ ⇒ 那一跳登记在 `scripts/neuron-channels.json` 的 `known_gaps`）⇒ ⇒',
+  '> 所以「bench 侧额外开的档」非空的后端：**格子是能跑的**（bench 侧跑），但格子的 `product_channel_ready` ＝ false（产品渠道今天还没带 ⇒ ⇒ 不许当成出货能力）。');
   L.push('## 格子总览');
   L.push('');
   const byStatus = {};

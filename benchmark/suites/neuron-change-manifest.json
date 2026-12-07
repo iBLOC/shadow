@@ -33,10 +33,11 @@
     },
     {
       "file": "src/server/state.rs",
-      "knife": "能力槽分派让 pin 优先于生产环境变量",
+      "knife": "能力槽分派让 pin 优先于生产环境变量 ＋ **MNN 的生产分派分支**（Some(\"mnn\")）",
       "why": "不压过生产开关的话，benchmark 钉的后端会被 NEURON_LLM_RUNTIME 之类的生产变量盖掉 ⇒ ⇒ 读到的是别的后端的数字。",
       "anchors": [
-        "TEST PIN active"
+        "TEST PIN active",
+        "Some(\"mnn\")"
       ]
     },
     {
@@ -59,11 +60,51 @@
     },
     {
       "file": "src/bench/model_matrix.rs",
-      "knife": "MNN 后端位登记（**预留位**，不动生产分派）",
-      "why": "让矩阵能看见 mnn 这一列并给出精确原因（登记了但运行时没接线）⇒ ⇒ 没有 cargo feature `mnn`，`default_rows()` 永远不会产出 mnn 行 ⇒ ⇒ 生产路径不受影响。",
+      "knife": "MNN 后端位登记（登记面 ＋ 矩阵那一列；生产分派已在本轮接上）",
+      "why": "让矩阵能看见 mnn 这一列 ⇒ ⇒ 这一档在登记面有位置、在分派面也有位置（`Some(\"mnn\")`，见 src/server/state.rs 那一条）⇒ ⇒ 矩阵里 mnn 那一列的状态从 `not-wired` 变成真跑的四格（`needs-device-weights` ＋ `product_channel_ready=false` —— 产品渠道今天还没带这一档，见 scripts/neuron-channels.json 的 known_gaps.mobile-mnn-hop）。",
       "anchors": [
         "id: \"mnn\"",
         "(Capability::Llm, \"mnn\")"
+      ]
+    },
+    {
+      "file": "src/llm/mnn_runtime.rs",
+      "knife": "MNN 的 LLM 腿本体：FFI 绑定 ＋ 字符串档位的枚举映射表 ＋ token 口径映射",
+      "why": "① 绑 `MNN::Transformer::Llm`（crate 自带的 C++ shim，MNN 的 C++ 静态编进 neuron 产物）；② **枚举陷阱**：crate 的 MNNForwardType 常量与上游四处硬冲突、AUTO 与 CPU 撞值 ⇒ ⇒ 只把字符串档位写进 config，表由单测锁死；③ **token 口径**：MNN 的 LLM 面没有 usage.completion_tokens ⇒ ⇒ 走 MNNLlmContext（prompt_len/gen_seq_len/all_seq_len）⇒ ⇒ 绝不回退 chars/4。",
+      "anchors": [
+        "MNN_BACKEND_ROWS",
+        "usage_from_mnn_context",
+        "backend_config_json",
+        "MnnLlmRuntime"
+      ]
+    },
+    {
+      "file": "Cargo.toml",
+      "knife": "cargo feature `mnn`（默认关）＋ `mnn-rs` 依赖 ＋ `mnn-vulkan`（Vulkan 加速档）",
+      "why": "MNN 的 C++ 是**编译期**依赖（cmake ＋ NDK/宿主工具链 ＋ MNN 源码）⇒ ⇒ 必须**默认关**（同 llamacpp 的纪律）⇒ ⇒ 只有显式带这一档的构建才编得出来；`mnn-vulkan` 那一档把 MNN_VULKAN=ON 打开（libvulkan.so 的桩库只在 NDK API 24+）。",
+      "anchors": [
+        "mnn = [\"dep:mnn-rs\"",
+        "mnn-vulkan = [\"mnn\"",
+        "mnn-rs = { version = \"0.1.7\""
+      ]
+    },
+    {
+      "file": "src/llm/mod.rs",
+      "knife": "LlmImpl::Mnn 变体 ＋ 解析/序列化",
+      "why": "后端 id 要能被 parse/as_str 认出来（`mnn`）⇒ ⇒ 否则注册面登记了、加载面认不得 ⇒ ⇒ 「引擎注册上了、权重找不到」。",
+      "anchors": [
+        "Mnn,",
+        "Self::Mnn => \"mnn\"",
+        "\"mnn\" => Ok(Self::Mnn)"
+      ]
+    },
+    {
+      "file": "src/llm/registry.rs",
+      "knife": "加载面的 MNN 分支（把注册面用的那份根原样递下去）",
+      "why": "注册面用 config.model_dirs 找到权重 ⇒ ⇒ 加载面必须读**同一份** ⇒ ⇒ 否则同一个模型被判成两个相反的结论（真机逐字：「引擎注册上了、权重找不到」）。",
+      "anchors": [
+        "LlmImpl::Mnn",
+        "MnnLlmRuntime load failed"
       ]
     }
   ]

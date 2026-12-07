@@ -7,7 +7,7 @@
 > 口径：**后端＝neuron 自己暴露的后端**（源码里的 `engine_impl`）；
 > **加速开关＝neuron 自己的环境开关**。宿主侧不拼 MNN / LiteRT 后端。
 
-生成时间：2026-12-07T04:32:28.623Z
+生成时间：2026-12-07T05:10:17.059Z
 
 ## 基准机
 
@@ -48,41 +48,42 @@
 
 | 平台 | 状态 | 格数 |
 |---|---|---|
-| android | needs-device-weights | 101 |
+| android | needs-device-weights | 105 |
 | android | not-in-channel | 61 |
-| android | not-wired | 4 |
 | windows | needs-assets | 68 |
 | windows | not-in-channel | 128 |
 | windows | ready | 134 |
 
 ## 后端与加速开关目录
 
-| 后端 | 加速开关 | 需要 feature | 接线 | 出处 |
-|---|---|---|---|---|
-| `candle` | `device=cpu`、`device=cuda`、`device=vulkan`、`dtype=f32`、`dtype=bf16`、`dtype=f16`、`flash-attn=on` | candle | wired | `neuron:src/models/supported.rs@(engine_impl: "candle")`<br>`neuron:src/bench/model_matrix.rs@(id: "candle")` |
-| `mistralrs` | `device=cpu`、`device=cuda`、`dtype=f32`、`dtype=bf16`、`isq=none`、`isq=q4_0`、`isq=q8_0` | mistralrs | wired | `neuron:src/models/supported.rs@(engine_impl: "mistralrs")`<br>`neuron:src/bench/model_matrix.rs@(id: "mistralrs")` |
-| `llamacpp` | `device=cpu`、`device=cuda`、`device=vulkan` | llamacpp | wired | `neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)` |
-| `litert` | `device=cpu` | litert | wired | `neuron:src/models/supported.rs@(engine_impl: "litert")`<br>`neuron:src/bench/model_matrix.rs@(id: "litert")` |
-| `tract` | `device=cpu` | tract | wired | `neuron:src/bench/model_matrix.rs@(id: "tract")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
-| `sherpa` | `device=cpu` | sherpa | wired | `neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
-| `ort` | `device=cpu` | ort | wired | `neuron:src/models/supported.rs@(engine_impl: "ort")`<br>`neuron:src/vision/ort_runtime.rs@(ONNX Runtime)` |
-| `burn` | `device=cpu` | voxcpm | wired | `neuron:src/models/supported.rs@(engine_impl: "burn")`<br>`neuron:src/bench/model_matrix.rs@(id: "voxcpm")` |
-| `mxbai` | `device=cpu` | candle | wired | `neuron:src/models/supported.rs@(engine_impl: "mxbai")` |
-| `jina` | `device=cpu` | candle | wired | `neuron:src/models/supported.rs@(engine_impl: "jina")` |
-| `gemma2` | `device=cpu` | candle | wired | `neuron:src/models/supported.rs@(engine_impl: "gemma2")` |
-| `mage_vl` | `device=cpu` | mage_vl | wired | `neuron:src/models/supported.rs@(engine_impl: "mage_vl")` |
-| `paddle-ocr` | `device=cpu` | ocr | wired | `neuron:src/models/supported.rs@(engine_impl: "paddle-ocr")` |
-| `moss-image` | `device=cpu` | moss-image | wired | `neuron:src/models/supported.rs@(engine_impl: "moss-image")` |
-| `mnn` | `mnn-device=cpu`、`mnn-device=opencl`、`mnn-device=vulkan`、`mnn-device=npu` | mnn | reserved | `neuron:src/bench/model_matrix.rs@(id: "mnn")`<br>`neuron:src/accel.rs@(NEURON_MNN_DEVICE)`<br>`shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(llm.mnn.weight)` |
+| 后端 | 加速开关 | 需要 feature | bench 侧额外开的档 | 接线 | 出处 |
+|---|---|---|---|---|---|
+| `candle` | `device=cpu`、`device=cuda`、`device=vulkan`、`dtype=f32`、`dtype=bf16`、`dtype=f16`、`flash-attn=on` | candle | — | `neuron:src/models/supported.rs@(engine_impl: "candle")`<br>`neuron:src/bench/model_matrix.rs@(id: "candle")` |
+| `mistralrs` | `device=cpu`、`device=cuda`、`dtype=f32`、`dtype=bf16`、`isq=none`、`isq=q4_0`、`isq=q8_0` | mistralrs | — | `neuron:src/models/supported.rs@(engine_impl: "mistralrs")`<br>`neuron:src/bench/model_matrix.rs@(id: "mistralrs")` |
+| `llamacpp` | `device=cpu`、`device=cuda`、`device=vulkan` | llamacpp | — | `neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)` |
+| `litert` | `device=cpu` | litert | — | `neuron:src/models/supported.rs@(engine_impl: "litert")`<br>`neuron:src/bench/model_matrix.rs@(id: "litert")` |
+| `tract` | `device=cpu` | tract | — | `neuron:src/bench/model_matrix.rs@(id: "tract")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| `sherpa` | `device=cpu` | sherpa | — | `neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| `ort` | `device=cpu` | ort | — | `neuron:src/models/supported.rs@(engine_impl: "ort")`<br>`neuron:src/vision/ort_runtime.rs@(ONNX Runtime)` |
+| `burn` | `device=cpu` | voxcpm | — | `neuron:src/models/supported.rs@(engine_impl: "burn")`<br>`neuron:src/bench/model_matrix.rs@(id: "voxcpm")` |
+| `mxbai` | `device=cpu` | candle | — | `neuron:src/models/supported.rs@(engine_impl: "mxbai")` |
+| `jina` | `device=cpu` | candle | — | `neuron:src/models/supported.rs@(engine_impl: "jina")` |
+| `gemma2` | `device=cpu` | candle | — | `neuron:src/models/supported.rs@(engine_impl: "gemma2")` |
+| `mage_vl` | `device=cpu` | mage_vl | — | `neuron:src/models/supported.rs@(engine_impl: "mage_vl")` |
+| `paddle-ocr` | `device=cpu` | ocr | — | `neuron:src/models/supported.rs@(engine_impl: "paddle-ocr")` |
+| `moss-image` | `device=cpu` | moss-image | — | `neuron:src/models/supported.rs@(engine_impl: "moss-image")` |
+| `mnn` | `mnn-device=cpu`、`mnn-device=opencl`、`mnn-device=vulkan`、`mnn-device=npu` | mnn | mnn、mnn-vulkan | `neuron:src/server/state.rs@(Some("mnn"))`<br>`neuron:src/llm/mnn_runtime.rs@(MNN_BACKEND_ROWS)`<br>`neuron:src/llm/mnn_runtime.rs@(usage_from_mnn_context)`<br>`neuron:Cargo.toml@(mnn = ["dep:mnn-rs")`<br>`neuron:src/bench/model_matrix.rs@(id: "mnn")`<br>`neuron:src/accel.rs@(NEURON_MNN_DEVICE)`<br>`shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(llm.mnn.weight)` |
 
+> ⚠️ **「需要 feature」与「bench 侧额外开的档」是两个集合** —— 前者＝**产品渠道**今天带了什么（渠道表 `neuron_features`）；
+> 后者＝**bench 侧那份独立 neuron 实例**额外开的档（产品链还没转发 ⇒ ⇒ 那一跳登记在 `scripts/neuron-channels.json` 的 `known_gaps`）⇒ ⇒
+> 所以「bench 侧额外开的档」非空的后端：**格子是能跑的**（bench 侧跑），但格子的 `product_channel_ready` ＝ false（产品渠道今天还没带 ⇒ ⇒ 不许当成出货能力）。
 ## 格子总览
 
 | 状态 | 格数 |
 |---|---|
 | needs-assets | 68 |
-| needs-device-weights | 101 |
+| needs-device-weights | 105 |
 | not-in-channel | 189 |
-| not-wired | 4 |
 | ready | 134 |
 | **合计** | **496** |
 
@@ -401,10 +402,10 @@
 | android | mobile-android | `qwen2.5-1.5b` | llm | `litert` | `device=cpu` | not-in-channel | 渠道 mobile-android 不含 neuron feature：litert（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "qwen2.5-1.5b")`<br>`neuron:src/models/supported.rs@(engine_impl: "litert")`<br>`neuron:src/bench/model_matrix.rs@(id: "litert")` |
 | windows | desktop-cpu | `qwen2.5-1.5b` | llm | `litert` | `device=cpu` | not-in-channel | 渠道 desktop-cpu 不含 neuron feature：litert（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "qwen2.5-1.5b")`<br>`neuron:src/models/supported.rs@(engine_impl: "litert")`<br>`neuron:src/bench/model_matrix.rs@(id: "litert")` |
 | windows | desktop-gpu | `qwen2.5-1.5b` | llm | `litert` | `device=cpu` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：litert（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "qwen2.5-1.5b")`<br>`neuron:src/models/supported.rs@(engine_impl: "litert")`<br>`neuron:src/bench/model_matrix.rs@(id: "litert")` |
-| android | mobile-android | `qwen2.5-1.5b` | llm | `mnn` | `mnn-device=cpu` | not-wired | neuron 侧只登记了**后端位**（src/bench/model_matrix.rs 的 Capability::engines() 里 id: "mnn"）与**加速旋钮**（src/accel.rs 的 NEURON_MNN_DEVICE）⇒ ⇒ 但**运行时没接线**：没有 cargo feature mnn、生产分派里没有 mnn 分支 ⇒ ⇒ 这一格今天跑不起来（登记 ≠ 能跑）。｜权重这一侧是齐的（bench payload 里已有这枚模型的 .mnn 两件套：图 + 分离权重）⇒ ⇒ 这一格差的是**接线**，不是货。｜渠道 mobile-android 就算带上 feature 也跑不起来（缺的是接线，不是 feature） | `neuron:src/bench/model_matrix.rs@("qwen2.5-1.5b")`<br>`neuron:src/bench/model_matrix.rs@(id: "mnn")`<br>`neuron:src/accel.rs@(NEURON_MNN_DEVICE)`<br>`shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(llm.mnn.weight)` |
-| android | mobile-android | `qwen2.5-1.5b` | llm | `mnn` | `mnn-device=npu` | not-wired | neuron 侧只登记了**后端位**（src/bench/model_matrix.rs 的 Capability::engines() 里 id: "mnn"）与**加速旋钮**（src/accel.rs 的 NEURON_MNN_DEVICE）⇒ ⇒ 但**运行时没接线**：没有 cargo feature mnn、生产分派里没有 mnn 分支 ⇒ ⇒ 这一格今天跑不起来（登记 ≠ 能跑）。｜权重这一侧是齐的（bench payload 里已有这枚模型的 .mnn 两件套：图 + 分离权重）⇒ ⇒ 这一格差的是**接线**，不是货。｜渠道 mobile-android 就算带上 feature 也跑不起来（缺的是接线，不是 feature） | `neuron:src/bench/model_matrix.rs@("qwen2.5-1.5b")`<br>`neuron:src/bench/model_matrix.rs@(id: "mnn")`<br>`neuron:src/accel.rs@(NEURON_MNN_DEVICE)`<br>`shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(llm.mnn.weight)` |
-| android | mobile-android | `qwen2.5-1.5b` | llm | `mnn` | `mnn-device=opencl` | not-wired | neuron 侧只登记了**后端位**（src/bench/model_matrix.rs 的 Capability::engines() 里 id: "mnn"）与**加速旋钮**（src/accel.rs 的 NEURON_MNN_DEVICE）⇒ ⇒ 但**运行时没接线**：没有 cargo feature mnn、生产分派里没有 mnn 分支 ⇒ ⇒ 这一格今天跑不起来（登记 ≠ 能跑）。｜权重这一侧是齐的（bench payload 里已有这枚模型的 .mnn 两件套：图 + 分离权重）⇒ ⇒ 这一格差的是**接线**，不是货。｜渠道 mobile-android 就算带上 feature 也跑不起来（缺的是接线，不是 feature） | `neuron:src/bench/model_matrix.rs@("qwen2.5-1.5b")`<br>`neuron:src/bench/model_matrix.rs@(id: "mnn")`<br>`neuron:src/accel.rs@(NEURON_MNN_DEVICE)`<br>`shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(llm.mnn.weight)` |
-| android | mobile-android | `qwen2.5-1.5b` | llm | `mnn` | `mnn-device=vulkan` | not-wired | neuron 侧只登记了**后端位**（src/bench/model_matrix.rs 的 Capability::engines() 里 id: "mnn"）与**加速旋钮**（src/accel.rs 的 NEURON_MNN_DEVICE）⇒ ⇒ 但**运行时没接线**：没有 cargo feature mnn、生产分派里没有 mnn 分支 ⇒ ⇒ 这一格今天跑不起来（登记 ≠ 能跑）。｜权重这一侧是齐的（bench payload 里已有这枚模型的 .mnn 两件套：图 + 分离权重）⇒ ⇒ 这一格差的是**接线**，不是货。｜渠道 mobile-android 就算带上 feature 也跑不起来（缺的是接线，不是 feature） | `neuron:src/bench/model_matrix.rs@("qwen2.5-1.5b")`<br>`neuron:src/bench/model_matrix.rs@(id: "mnn")`<br>`neuron:src/accel.rs@(NEURON_MNN_DEVICE)`<br>`shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(llm.mnn.weight)` |
+| android | mobile-android | `qwen2.5-1.5b` | llm | `mnn` | `mnn-device=cpu` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜这一档靠 **bench 侧独立 neuron 实例**额外开的 mnn、mnn-vulkan（产品渠道 mobile-android 今天还没带 ⇒ ⇒ 那一跳登记在 known_gaps） | `neuron:src/bench/model_matrix.rs@("qwen2.5-1.5b")`<br>`neuron:src/server/state.rs@(Some("mnn"))`<br>`neuron:src/llm/mnn_runtime.rs@(MNN_BACKEND_ROWS)`<br>`neuron:src/llm/mnn_runtime.rs@(usage_from_mnn_context)`<br>`neuron:Cargo.toml@(mnn = ["dep:mnn-rs")`<br>`neuron:src/bench/model_matrix.rs@(id: "mnn")`<br>`neuron:src/accel.rs@(NEURON_MNN_DEVICE)`<br>`shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(llm.mnn.weight)` |
+| android | mobile-android | `qwen2.5-1.5b` | llm | `mnn` | `mnn-device=npu` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜这一档靠 **bench 侧独立 neuron 实例**额外开的 mnn、mnn-vulkan（产品渠道 mobile-android 今天还没带 ⇒ ⇒ 那一跳登记在 known_gaps） | `neuron:src/bench/model_matrix.rs@("qwen2.5-1.5b")`<br>`neuron:src/server/state.rs@(Some("mnn"))`<br>`neuron:src/llm/mnn_runtime.rs@(MNN_BACKEND_ROWS)`<br>`neuron:src/llm/mnn_runtime.rs@(usage_from_mnn_context)`<br>`neuron:Cargo.toml@(mnn = ["dep:mnn-rs")`<br>`neuron:src/bench/model_matrix.rs@(id: "mnn")`<br>`neuron:src/accel.rs@(NEURON_MNN_DEVICE)`<br>`shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(llm.mnn.weight)` |
+| android | mobile-android | `qwen2.5-1.5b` | llm | `mnn` | `mnn-device=opencl` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜这一档靠 **bench 侧独立 neuron 实例**额外开的 mnn、mnn-vulkan（产品渠道 mobile-android 今天还没带 ⇒ ⇒ 那一跳登记在 known_gaps） | `neuron:src/bench/model_matrix.rs@("qwen2.5-1.5b")`<br>`neuron:src/server/state.rs@(Some("mnn"))`<br>`neuron:src/llm/mnn_runtime.rs@(MNN_BACKEND_ROWS)`<br>`neuron:src/llm/mnn_runtime.rs@(usage_from_mnn_context)`<br>`neuron:Cargo.toml@(mnn = ["dep:mnn-rs")`<br>`neuron:src/bench/model_matrix.rs@(id: "mnn")`<br>`neuron:src/accel.rs@(NEURON_MNN_DEVICE)`<br>`shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(llm.mnn.weight)` |
+| android | mobile-android | `qwen2.5-1.5b` | llm | `mnn` | `mnn-device=vulkan` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜这一档靠 **bench 侧独立 neuron 实例**额外开的 mnn、mnn-vulkan（产品渠道 mobile-android 今天还没带 ⇒ ⇒ 那一跳登记在 known_gaps） | `neuron:src/bench/model_matrix.rs@("qwen2.5-1.5b")`<br>`neuron:src/server/state.rs@(Some("mnn"))`<br>`neuron:src/llm/mnn_runtime.rs@(MNN_BACKEND_ROWS)`<br>`neuron:src/llm/mnn_runtime.rs@(usage_from_mnn_context)`<br>`neuron:Cargo.toml@(mnn = ["dep:mnn-rs")`<br>`neuron:src/bench/model_matrix.rs@(id: "mnn")`<br>`neuron:src/accel.rs@(NEURON_MNN_DEVICE)`<br>`shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(llm.mnn.weight)` |
 | android | mobile-android | `qwen3-0.6b` | llm | `candle` | `device=cpu` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例） | `neuron:src/models/supported.rs@(id: "qwen3-0.6b")`<br>`neuron:src/models/supported.rs@(engine_impl: "candle")`<br>`neuron:src/bench/model_matrix.rs@(id: "candle")` |
 | windows | desktop-cpu | `qwen3-0.6b` | llm | `candle` | `device=cpu` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "qwen3-0.6b")`<br>`neuron:src/models/supported.rs@(engine_impl: "candle")`<br>`neuron:src/bench/model_matrix.rs@(id: "candle")` |
 | windows | desktop-gpu | `qwen3-0.6b` | llm | `candle` | `device=cpu` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "qwen3-0.6b")`<br>`neuron:src/models/supported.rs@(engine_impl: "candle")`<br>`neuron:src/bench/model_matrix.rs@(id: "candle")` |
