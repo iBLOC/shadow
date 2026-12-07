@@ -672,14 +672,16 @@ pub const ACCEL_FALLBACK: &[(&str, &str)] = &[
         "llamacpp@device=vulkan",
         "neuron/Cargo.toml —— **没有** llamacpp 的 vulkan feature（只有 `llamacpp` 与 `llamacpp-cuda`）⇒ ⇒ llama.cpp 的产物里**没有 Vulkan 后端**（实测：strings 查不到 `vkCreateInstance` / `ggml_vk`）⇒ ⇒ 这一档**全层回落 CPU**（llama.cpp 自己读回 `supports_gpu_offload=false`）",
     ),
-    // ⚠️ **MNN 三档（2026-12-08 真机撞出）**：这一族**不是**「标签没生效」，
+    // ⚠️ **MNN 的 opencl / npu 两档（2026-12-08 真机撞出）**：这一族**不是**「标签没生效」，
     //    而是**引擎里根本没有那个后端** ⇒ ⇒ MNN 自己把请求判成「找不到那种后端」
     //    ⇒ ⇒ 回落 CPU ⇒ ⇒ 而 `/v1/test/pin` 读回的是**请求的**档位 ⇒ ⇒ 读回面
     //    **看不出**这种回落 ⇒ ⇒ 只能靠这张「源码 ＋ 构建 ＋ 产物」表认。
-    (
-        "mnn@mnn-device=vulkan",
-        "MNN 的 Vulkan 后端**在产物里不存在** ⇒ ⇒ 回落 CPU（MNN 运行时自述：`Can't Find type=7 backend, use 0 instead`，logcat tag `MNNJNI`）。根因＝**静态库按需拉取**：Vulkan 后端靠**文件作用域静态初始化器**自注册（mnn-src/source/backend/vulkan/runtime/VulkanRuntime.cpp:291 的 `MNNInsertExtraRuntimeCreator(MNN_FORWARD_VULKAN, …)`）⇒ ⇒ 没人引用那个目标文件 ⇒ ⇒ 链接器不把它拉进产物 ⇒ ⇒ 产物里 `vkCreateInstance` / `VulkanBackend` 计数为 **0**（同一份 MNN 归档 `libmnn.a` 里是 **6** / **714**）⇒ ⇒ 产物的 `NEEDED` 里也没有 `libvulkan.so`。⚠️ 构建缓存实测 `MNN_VULKAN:BOOL=ON` ⇒ ⇒ **不是没编，是链接期丢的**。",
-    ),
+    //
+    // ✅ **Vulkan 那一档已从这张表里删掉（2026-12-08）**：MNN 的 Vulkan 后端现在**真的在
+    //    产物里**（链接期用逐 TU `--undefined` 强拉自注册 TU ＋ MNN 走 buffer 变体 ⇒ ⇒
+    //    产物里 `vkCreateInstance` / `VulkanBackend` 计数非 0，logcat 有 `MNN_Vulkan`）
+    //    ⇒ ⇒ 这一档**不再回落 CPU** ⇒ ⇒ 它不进这张表；它的结论改由**正确性判定**那一格
+    //    给（跑得动 ≠ 算得对）。
     (
         "mnn@mnn-device=opencl",
         "OpenCL 后端**压根没编进来** ⇒ ⇒ 回落 CPU：构建缓存实测 `MNN_OPENCL:BOOL=OFF`（neuron 的 `mnn-rs` feature 里也没有 `opencl`）⇒ ⇒ 连 MNN 归档 `libmnn.a` 里 `registerOpenCLRuntimeCreator` / `OpenCLBackend` / `clCreateContext` 的计数都是 **0**（⇒ ⇒ 不是「链接丢了」，是「没编」）。⚠️ **额外一层**：MNN 的 LLM 引擎对 `type==3` 会把线程数改写成 `numThread |= 64 | 512`（mnn-src/transformers/llm/engine/src/llm.cpp:242-246）⇒ ⇒ 回落 CPU 之后跑的是**≈576 线程**的 CPU 后端 ⇒ ⇒ 这一档比 CPU 档**慢一个量级**（读数不是「GPU 慢」，是「CPU 档被改了线程数」）。",

@@ -693,7 +693,6 @@ fn accel_fallback_table_marks_mnn_tiers_that_have_no_backend_in_the_product() {
     // ⚠️ 这一族是 2026-12-08 真机撞出来的：MNN 的 Vulkan/OpenCL/NPU 三档
     //    **在产物里都没有那个后端** ⇒ ⇒ 「请求跑通了」不等于「那一档生效」。
     for (accel, must_contain) in [
-        ("mnn-device=vulkan", "Can't Find type=7"),
         ("mnn-device=opencl", "MNN_OPENCL:BOOL=OFF"),
         ("mnn-device=npu", "MNN_NNAPI:BOOL=OFF"),
     ] {
@@ -703,6 +702,14 @@ fn accel_fallback_table_marks_mnn_tiers_that_have_no_backend_in_the_product() {
     }
     // ⚠️ **CPU 档是真档** ⇒ ⇒ 不许进回落表（进了就是「编造回落」）。
     assert!(accel_fallback("mnn", "mnn-device=cpu").is_none());
+}
+
+#[test]
+fn mnn_vulkan_tier_is_no_longer_in_the_fallback_table() {
+    // ✅ 2026-12-08：MNN 的 Vulkan 后端真的进了产物（链接期逐 TU 强拉自注册 TU ＋
+    //    buffer 变体）⇒ ⇒ 这一档**不再回落 CPU** ⇒ ⇒ 它**不许**再被这张回落表标成
+    //    「回落 CPU」（留着就是一句假话 ⇒ ⇒ 那格的结论由正确性判定给）。
+    assert!(accel_fallback("mnn", "mnn-device=vulkan").is_none());
 }
 
 #[test]
