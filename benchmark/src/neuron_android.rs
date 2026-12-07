@@ -196,6 +196,13 @@ pub struct MatrixCell {
     /// 该格的来源（neuron 源码坐标）。
     #[serde(default)]
     pub source: SourceList,
+    /// **该格私有的环境变量**（例如实验档 `NEURON_SCHEDULER_BUDGET_MB=13000`）。
+    ///
+    /// ⚠️ 这是矩阵的**实验档**面：同一个「模型 × 后端 × 加速档」可以有多份，
+    ///    靠这一段环境变量区分 ⇒ ⇒ **必须**带进执行层，否则那些实验档跑不起来
+    ///    （或者更糟：跑起来了但跑的是**另一档**，读数张冠李戴）。
+    #[serde(default)]
+    pub env: BTreeMap<String, String>,
 }
 
 /// 整份矩阵。
@@ -657,6 +664,14 @@ pub const ACCEL_FALLBACK: &[(&str, &str)] = &[
         "candle@device=vulkan",
         "neuron/src/llm/candle_runtime.rs:548 —— DeviceSelection::Vulkan => Ok(Device::Cpu)（**静默回落**，连日志都没有）",
     ),
+    (
+        // ⚠️ **假绿来源（2026-12-07 真机撞出）**：Node 执行器的回落表里有这一条，
+        //    Rust 侧原本**漏了** ⇒ ⇒ 那一格会被报成「加速档真生效」⇒ ⇒ 拿 CPU 的
+        //    数字冒充 Vulkan 的数字。判据
+        //    `llamacpp_vulkan_falls_back_and_is_not_reported_as_effective` 钉住这一条。
+        "llamacpp@device=vulkan",
+        "neuron/Cargo.toml —— **没有** llamacpp 的 vulkan feature（只有 `llamacpp` 与 `llamacpp-cuda`）⇒ ⇒ llama.cpp 的产物里**没有 Vulkan 后端**（实测：strings 查不到 `vkCreateInstance` / `ggml_vk`）⇒ ⇒ 这一档**全层回落 CPU**（llama.cpp 自己读回 `supports_gpu_offload=false`）",
+    ),
 ];
 
 /// 查回落表：这一格是不是「跑的不是它要跑的那一档」。
@@ -819,6 +834,13 @@ pub fn plan_cells(matrix: &AndroidMatrix, opts: &PlanOptions) -> Vec<CellPlan> {
             && let Some((k, v)) = accel_env.split_once('=')
         {
             env.push((k.to_string(), v.to_string()));
+        }
+        // ⚠️ **该格私有的环境变量**（实验档，例如 NEURON_SCHEDULER_BUDGET_MB=13000）
+        //    ⇒ ⇒ 必须带进去：漏了 ⇒ 那一格跑的是**另一档** ⇒ 读数张冠李戴。
+        for (k, v) in &cell.env {
+            if !env.iter().any(|(ek, _)| ek == k) {
+                env.push((k.clone(), v.clone()));
+            }
         }
         out.push(CellPlan {
             cell_id: cell.id.clone(),
@@ -999,6 +1021,19 @@ pub enum CorrectnessVerdict {
 }
 
 impl CorrectnessVerdict {
+    /// **机器词表** —— schema 与闸用这个（`pass` / `mismatch` / `fail` / `error`）。
+    ///
+    /// ⚠️ 人话标签（[`CorrectnessVerdict::label`]）是给 md 看的 ⇒ ⇒ **不许**把它
+    ///    写进结构化数据 ⇒ ⇒ 否则闸按词表判就会红（「通过」不是合法词表）。
+    pub fn name(&self) -> &'static str {
+        match self {
+            CorrectnessVerdict::Pass => "pass",
+            CorrectnessVerdict::Mismatch => "mismatch",
+            CorrectnessVerdict::Fail => "fail",
+            CorrectnessVerdict::Error => "error",
+        }
+    }
+
     /// 人话标签。
     pub fn label(&self) -> &'static str {
         match self {
@@ -1052,10 +1087,27 @@ pub struct CellResult {
     pub samples: Vec<Sample>,
     /// 正确性判定。
     pub correctness: Option<Correctness>,
-    /// 设备遥测（跑前 / 跑后）。
+    /// 设备遥测（跑前 / 跑后）—— **合并**后的那份（跑后优先，跑前兜底）。
     pub telemetry: Option<DeviceTelemetry>,
+    /// **跑之前的空闲基线**遥测（单独一份 ⇒ ⇒ 「基线 → 负载」那一段要看的是它）。
+    ///
+    /// ⚠️ 为什么单列：只留合并后的那一份 ⇒ ⇒ 「基线」和「负载」两栏长得一模一样
+    ///    ⇒ ⇒ 基线→负载对比就成了**假的**（其实两栏都是跑完之后那一刻的读数）。
+    #[serde(default)]
+    pub baseline_telemetry: Option<DeviceTelemetry>,
+    /// **跑之后的负载**遥测（单独一份）。
+    #[serde(default)]
+    pub load_telemetry: Option<DeviceTelemetry>,
     /// 其它备注。
     pub notes: Vec<String>,
+    /// **权重件身份**（设备上那份的 sha256 ＋ 字节数）—— 稳定 cell id 的核心。
+    ///
+    /// ⚠️ 为什么取**设备侧**：宿主模型库里常常只有原始档，量化档（`-q8_0` /
+    ///    `-q4_k_m` …）**只在设备上** ⇒ ⇒ 宿主扫不到 ⇒ ⇒ 身份会落 `unknown`
+    ///    ⇒ ⇒ 同一模型的多量化档就**分不出**（虽然模型 id 不同，但一旦某两档
+    ///    模型 id 相同而权重不同，就会塌）。
+    #[serde(default)]
+    pub weight: Option<crate::neuron_android_data::WeightArtifact>,
 }
 
 impl CellResult {
@@ -2008,9 +2060,34 @@ pub struct BenchOptions {
     pub only: Vec<String>,
     /// 只展开计划，不碰设备。
     pub dry_run: bool,
+    /// **按后端选产物**：后端 id ⇒ 设备侧二进制名（相对设备工作目录）。
+    ///
+    /// ⚠️ 为什么需要：这台机上 candle 腿与 llama.cpp 腿是**两个不同的产物**
+    ///    ⇒ ⇒ 一格用错二进制 ⇒ 要么起不来，要么跑的是**别的后端**（假绿）。
+    ///    键是矩阵里的 `backend`（`candle` / `llamacpp` / `mnn` …）。
+    pub server_bin_map: BTreeMap<String, String>,
+    /// shadow 仓根（结构化产物要带着它的 commit 走 —— 快照在 neuron 仓里读）。
+    pub shadow_repo: PathBuf,
+    /// neuron 仓根（同上）。
+    pub neuron_repo: PathBuf,
 }
 
-impl Default for BenchOptions {
+impl BenchOptions {
+    /// 这一格该用哪个设备侧二进制。
+    ///
+    /// ⚠️ **优先级**：
+    /// ① `server_bin_map[backend]`（按后端映射）；
+    /// ② `device_bin`（全局默认）。
+    ///
+    /// ⚠️ 用错产物的后果不是「跑不起来」这么简单 ⇒ ⇒ 有可能**跑起来了**但跑的是
+    ///    **别的后端** ⇒ ⇒ 那一格的读数是**别后端的** ⇒ ⇒ 假绿。
+    pub fn device_bin_for(&self, backend: &str) -> String {
+        self.server_bin_map
+            .get(backend)
+            .cloned()
+            .unwrap_or_else(|| self.device_bin.clone())
+    }
+}impl Default for BenchOptions {
     fn default() -> Self {
         Self {
             matrix_path: PathBuf::from("benchmark/suites/neuron-android-matrix.json"),
@@ -2029,8 +2106,27 @@ impl Default for BenchOptions {
             temperature: 0.0,
             only: Vec::new(),
             dry_run: false,
+            server_bin_map: BTreeMap::new(),
+            shadow_repo: default_shadow_repo(),
+            neuron_repo: default_neuron_repo(),
         }
     }
+}
+
+/// shadow 仓根（默认＝benchmark crate 的上级目录）。
+pub fn default_shadow_repo() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .map(|p| p.to_path_buf())
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+/// neuron 仓根（默认＝shadow 仓的同级目录）。
+pub fn default_neuron_repo() -> PathBuf {
+    default_shadow_repo()
+        .parent()
+        .map(|p| p.join("neuron"))
+        .unwrap_or_else(|| PathBuf::from("C:/Projects/iBLOC/neuron"))
 }
 
 /// 设备句柄（序列号 + adb 路径）。
@@ -2360,11 +2456,23 @@ impl BenchRunner {
             envs.push(format!("NEURON_LLM_DEFAULT_MODEL={}", plan.model));
             envs.push(format!("NEURON_LLM_MODEL_PATH={}", plan.device_model_dir));
         }
+        // ⚠️ **LD_LIBRARY_PATH 必须指向设备上的目录** —— llama.cpp / candle 的
+        //    动态库（libc++_shared.so 等）在设备工作目录里 ⇒ ⇒ 不指 ⇒ 起不来 ⇒
+        //    表现为「neuron 在超时内没健康」（**看起来像别的病**）。
+        //    这是执行器踩过的坑之一 ⇒ 现在**以判据形式**固化在下面。
+        envs.push(format!(
+            "LD_LIBRARY_PATH={}:$LD_LIBRARY_PATH",
+            self.opts.device_work_dir
+        ));
+        // ⚠️ **按后端选产物**：这台机上 candle 腿与 llama.cpp 腿是**两个不同的
+        //    二进制**（`neuron_server` 与 `neuron_server_llamacpp`）⇒ ⇒ 一格
+        //    用错二进制 ⇒ 要么起不来，要么跑的是**别的后端**（假绿）。
+        let bin = self.opts.device_bin_for(&plan.backend);
         let cmd = format!(
             "cd {} && env {} ./{}",
             self.opts.device_work_dir,
             envs.join(" "),
-            self.opts.device_bin
+            bin
         );
         let mut child = tokio::process::Command::new(&self.adb.exe)
             .arg("-s")
@@ -2613,6 +2721,116 @@ impl BenchRunner {
         }
     }
 
+    /// 扫设备上的权重目录 ⇒ 权重件身份（**逐文件** sha256 ＋ 字节数）。
+    ///
+    /// ⚠️ **为什么在设备侧采**：宿主模型库里常常只有原始档；量化档
+    ///    （`-q8_0` / `-q4_k_m` …）**只在设备上** ⇒ ⇒ 宿主扫不到 ⇒ ⇒
+    ///    身份会落 `unknown` ⇒ ⇒ 「同一模型的多量化档分不出」这件事就复发。
+    ///
+    /// ⚠️ **读不到就返回 `None`**（**不编** sha256、**不编** 字节数）⇒ ⇒
+    ///    cell id 的权重段落 `unknown`。
+    pub async fn scan_device_weights(
+        &self,
+        device_model_dir: &str,
+    ) -> Option<crate::neuron_android_data::WeightArtifact> {
+        // ① 文件清单 ＋ 大小。
+        //    ⚠️ **`-L`（跟随软链）是必须的** —— 这台机上**模型目录大多是软链**
+        //    （`models/llm/qwen2.5-0.5b-q4_k_m -> ../candle/qwen2.5-0.5b-q4_k_m`）
+        //    ⇒ ⇒ 不带 `-L` 的 `ls -l` 列的是**软链本身**（一行 `lrwxrwxrwx … -> …`）
+        //    ⇒ ⇒ 逐文件清单为空 ⇒ ⇒ sha256 与字节数都拿不到 ⇒ ⇒ **权重件身份落 unknown**
+        //    ⇒ ⇒ 而「身份 unknown」在 cell id 里长得跟「有身份」一样 ⇒ ⇒ 假绿。
+        let listing = self
+            .adb
+            .shell_ok(&format!("ls -lL {} 2>/dev/null", device_model_dir))
+            .await;
+        if listing.trim().is_empty() {
+            return None;
+        }
+        // ② 逐文件 sha256（`sha256sum`；设备上没有这个命令 ⇒ 落到 ③）。
+        let hashes = self
+            .adb
+            .shell_ok(&format!(
+                "cd {} && sha256sum * 2>/dev/null",
+                device_model_dir
+            ))
+            .await;
+        let combined = format!("{}\n---\n{}", listing, hashes);
+        let triples =
+            crate::neuron_android_weight::parse_device_weight_listing(&combined);
+        if triples.is_empty() {
+            return None;
+        }
+        // ---- ③ 量化 / dtype：**从权重件本身读**（目录名只是「自称」）----
+        // ⚠️ 为什么不能只认目录名：GGUF 档的目录名**可能**与文件里真实的
+        //    `general.file_type` 不一致（推过去时改名、手工重命名都会发生）⇒ ⇒
+        //    目录名只是「自称」⇒ ⇒ **权重件自己说的**才算数 ⇒ ⇒ 认不出就落 unknown
+        //    （**不编**）。
+        let mut quant: Option<String> = None;
+        let mut dtype: Option<String> = None;
+        // ③a GGUF：读文件头 ⇒ `general.file_type`（llama.cpp 的权威编号）。
+        if let Some(head) = self.device_file_head(device_model_dir, "model.gguf", 65536).await {
+            if let Some(ft) = crate::neuron_android_weight::parse_gguf_file_type(&head) {
+                quant = crate::neuron_android_weight::gguf_file_type_name(ft)
+                    .map(|s| s.to_string());
+            }
+        }
+        // ③b safetensors 腿：`config.json` 的 `torch_dtype`。
+        let cfg = self
+            .adb
+            .shell_ok(&format!("cat {}/config.json 2>/dev/null", device_model_dir))
+            .await;
+        if !cfg.trim().is_empty() {
+            dtype = crate::neuron_android_weight::parse_torch_dtype(&cfg);
+        }
+        // ③c 兜底：目录名（**自称**）—— 只在权重件本身没给出时用。
+        let dir_quant = crate::neuron_android_weight::quantization_of_dir_name(
+            std::path::Path::new(device_model_dir),
+        );
+        // ⚠️ **自称 vs 真值要对质**：目录名与文件里的 `general.file_type` 不一致
+        //    ⇒ ⇒ **留痕**（写进 weight.note）⇒ ⇒ 「谁在撒谎」在数据里看得见。
+        //    ⚠️ 这条对质真的抓到过：权重目录自称 `-q8_0`，而文件里的 file_type 是 7
+        //    （上游 `Q8_0 = 7`）⇒ ⇒ 当时那张映射表抄错了 ⇒ ⇒ 抄错当场暴露。
+        let mut note: Option<String> = None;
+        if let (Some(f), Some(d)) = (quant.as_ref(), dir_quant.as_ref()) {
+            if f != d {
+                note = Some(format!(
+                    "⚠️ 目录名自称量化档是 {d}，权重文件里的 general.file_type 说是 {f} ⇒ ⇒ 两者不一致 ⇒ ⇒ **以文件为准**（目录名只是自称）"
+                ));
+            }
+        }
+        if quant.is_none() {
+            quant = dir_quant;
+        }
+        let mut art = crate::neuron_android_weight::weight_artifact_from_triples(
+            &triples,
+            quant,
+            dtype,
+            Some(device_model_dir.to_string()),
+        )?;
+        art.note = note;
+        Some(art)
+    }
+
+    /// 读设备上某个文件的**头若干字节**（真读 ⇒ 用来解析 GGUF 的 `general.file_type`）。
+    ///
+    /// ⚠️ 设备上没有 `xxd`（toybox 不带）⇒ 用 `od -An -tx1`（hex）⇒ ⇒ 宿主再解回字节。
+    ///    读不到（文件不在 / 没有 od）⇒ 落 `None` ⇒ ⇒ 调用方据实落 unknown（**不编**）。
+    async fn device_file_head(&self, dir: &str, file: &str, bytes: usize) -> Option<Vec<u8>> {
+        let raw = self
+            .adb
+            .shell_ok(&format!(
+                "od -An -tx1 -N {} {}/{} 2>/dev/null",
+                bytes, dir, file
+            ))
+            .await;
+        let out = crate::neuron_android_weight::parse_hex_bytes(&raw);
+        if out.is_empty() {
+            None
+        } else {
+            Some(out)
+        }
+    }
+
     /// 读一次设备 `/proc/stat` 的 CPU 累计时间（**真读**，读不到 ⇒ `None`）。
     ///
     /// ⚠️ 这一格是「**设备自己**的 CPU 忙碌率」——宿主机的忙碌率跟这一格无关，
@@ -2623,11 +2841,16 @@ impl BenchRunner {
     }
 
     /// 采一次设备遥测。
-    async fn collect_telemetry(&self) -> DeviceTelemetry {
+    ///
+    /// ⚠️ **`server_bin` 必须传这一格**真正跑的那个产物名**（不是写死 `neuron_server`）
+    ///    —— 这台机上 candle 腿是 `neuron_server`、llama.cpp 腿是 `neuron_server_llamacpp`
+    ///    ⇒ ⇒ 写死一个名字 ⇒ ⇒ `pidof` 找不到 pid ⇒ ⇒ **内存读数整栏空**（VmRSS/VmHWM）
+    ///    ⇒ ⇒ 而「显存那栏写着没占 GPU、内存那栏空着」两件事看起来一样 ⇒ ⇒ 假绿。
+    async fn collect_telemetry(&self, server_bin: &str) -> DeviceTelemetry {
         let mut t = DeviceTelemetry::default();
         let pid_raw = self
             .adb
-            .shell_ok("pidof neuron_server")
+            .shell_ok(&format!("pidof {server_bin}"))
             .await
             .trim()
             .to_string();
@@ -2703,8 +2926,9 @@ impl BenchRunner {
             t.proc_rss_kb = rss;
             t.proc_hwm_kb = hwm;
         } else {
-            t.unmeasured
-                .push("进程内存：未测到 —— pidof neuron_server 没有拿到 pid".to_string());
+            t.unmeasured.push(format!(
+                "进程内存：未测到 —— pidof {server_bin} 没有拿到 pid（这一格跑的是哪份产物，就问哪份产物）"
+            ));
         }
 
         let cpuinfo = self.adb.shell_ok("dumpsys cpuinfo | head -12").await;
@@ -2773,7 +2997,10 @@ pub async fn run_cell(
         samples: Vec::new(),
         correctness: None,
         telemetry: None,
+        baseline_telemetry: None,
+        load_telemetry: None,
         notes: Vec::new(),
+        weight: None,
     };
 
     // ① 矩阵已经判死的组合（渠道带不了这个后端）—— 原样带过来，占一行。
@@ -2965,6 +3192,19 @@ async fn run_cell_with_neuron(
     // ⑥ pin 读回（**不许**只信自己写的标签）。
     let pin = runner.read_pin().await;
     result.pin_readback = pin.clone();
+
+    // ⑥a **权重件身份**（设备上那份）⇒ 稳定 cell id 的核心。
+    // ⚠️ 采不到就落 None（**不编** sha256）⇒ ⇒ cell id 那一段落 `unknown`。
+    result.weight = runner.scan_device_weights(&plan.device_model_dir).await;
+    if result.weight.is_none() {
+        // ⚠️ **留痕**：权重身份没采到这件事**必须**在格子里看得见 ⇒ ⇒
+        //    否则「身份 unknown」和「有身份」在表里长得一样 ⇒ ⇒ 读的人会以为
+        //    「这一格是认得出权重的」⇒ ⇒ 假绿。
+        result.notes.push(format!(
+            "权重件身份没采到：设备上 {} 列不出逐文件 sha256 ⇒ ⇒ 这一格的 cell id 末尾落 unknown（**不编** sha256／字节数）",
+            plan.device_model_dir
+        ));
+    }
     let parsed_pin: Option<PinReadback> = pin
         .as_ref()
         .and_then(|v| serde_json::from_value::<PinReadback>(v.clone()).ok());
@@ -3002,7 +3242,7 @@ async fn run_cell_with_neuron(
     }
 
     // ⑦ 基线遥测（跑之前）。
-    let baseline = runner.collect_telemetry().await;
+    let baseline = runner.collect_telemetry(&runner.opts.device_bin_for(&plan.backend)).await;
     // ⚠️ **设备自己的** CPU 忙碌率：跑之前取一次 `/proc/stat`，跑完再取一次 ⇒ ⇒
     // 两点之差才是「这一次测量期间设备有多忙」⇒ ⇒ 这正是「噪声与基线」那一段要的东西。
     let cpu_before = runner.read_cpu_times().await;
@@ -3067,14 +3307,17 @@ async fn run_cell_with_neuron(
     ));
 
     // ⑪ 负载遥测（跑之后）。
-    let load = runner.collect_telemetry().await;
+    let load = runner.collect_telemetry(&runner.opts.device_bin_for(&plan.backend)).await;
     let cpu_after = runner.read_cpu_times().await;
-    let mut merged = merge_telemetry(baseline, load);
+    let mut merged = merge_telemetry(baseline.clone(), load.clone());
     // 两点 `/proc/stat` 之差 ⇒ 设备 CPU 忙碌率（读不到就保持 None，不编）。
     merged.cpu_busy_percent = match (cpu_before, cpu_after) {
         (Some(b), Some(a)) => cpu_busy_percent(&b, &a),
         _ => None,
     };
+    // ⚠️ **基线与负载分开落**（合并的那份另存）⇒ ⇒ 「基线 → 负载」那段是真对比。
+    result.baseline_telemetry = Some(baseline);
+    result.load_telemetry = Some(load);
     result.telemetry = Some(merged);
 
     // ⑫ 结论：**答案不对 ≠ 不可用**。
@@ -3289,10 +3532,13 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
                 samples: Vec::new(),
                 correctness: None,
                 telemetry: None,
+                baseline_telemetry: None,
+                load_telemetry: None,
                 notes: vec![format!(
                     "计划：env={:?}；模型目录={}",
                     plan.env, plan.device_model_dir
                 )],
+                weight: None,
             };
             if let Some(pc) = &plan.precheck {
                 result.reason = Some(pc.clone());
@@ -3350,7 +3596,10 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
                 samples: Vec::new(),
                 correctness: None,
                 telemetry: None,
+                baseline_telemetry: None,
+                load_telemetry: None,
                 notes: Vec::new(),
+                weight: None,
             });
         }
         report.finalize();
@@ -3384,7 +3633,10 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
                 samples: Vec::new(),
                 correctness: None,
                 telemetry: None,
+                baseline_telemetry: None,
+                load_telemetry: None,
                 notes: Vec::new(),
+                weight: None,
             });
         }
         report.finalize();
@@ -3428,7 +3680,10 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
                 samples: Vec::new(),
                 correctness: None,
                 telemetry: None,
+                baseline_telemetry: None,
+                load_telemetry: None,
                 notes: vec!["单格异常已隔离，不影响其它格".to_string()],
+                weight: None,
             },
         };
         report.cells.push(result);

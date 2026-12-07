@@ -197,6 +197,7 @@ fn not_wired_cells_are_prechecked_as_unusable_with_its_own_reason_kind() {
             source: SourceList::One(
                 "neuron:src/bench/model_matrix.rs@(id: \"mnn\")".to_string(),
             ),
+            env: BTreeMap::new(),
         }],
         stats: Default::default(),
     };
@@ -460,6 +461,9 @@ fn sample_report() -> AndroidBenchReport {
                 text: Some("42".to_string()),
             }),
             telemetry: None,
+            baseline_telemetry: None,
+            load_telemetry: None,
+            weight: None,
             notes: vec![],
         },
         CellResult {
@@ -485,6 +489,9 @@ fn sample_report() -> AndroidBenchReport {
             samples: vec![],
             correctness: None,
             telemetry: None,
+            baseline_telemetry: None,
+            load_telemetry: None,
+            weight: None,
             notes: vec![],
         },
         CellResult {
@@ -507,6 +514,9 @@ fn sample_report() -> AndroidBenchReport {
             samples: vec![],
             correctness: None,
             telemetry: None,
+            baseline_telemetry: None,
+            load_telemetry: None,
+            weight: None,
             notes: vec![],
         },
     ];

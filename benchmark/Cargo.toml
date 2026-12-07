@@ -27,6 +27,9 @@ zen-engine = "2.1.4"
 # Content hashes for the SWE-bench instance/patch records (the import
 # path pins the upstream task set by digest).
 sha2 = "0.10"
+# JSON Schema 2020-12 validator —— 结构化数据闸**逐条按 schema 校验**用。
+# ⚠️ 版本钉死 0.49：crate 的 API 在 0.5x 会再动 ⇒ ⇒ 钉死避免闸自己漂。
+jsonschema = "0.49"
 
 [[bin]]
 name = "bench"
