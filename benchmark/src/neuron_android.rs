@@ -3538,6 +3538,8 @@ async fn run_cell_with_neuron(
 
 /// 把基线与负载两次遥测并成一份（跑后的值优先；缺失项保留基线）。
 pub fn merge_telemetry(baseline: DeviceTelemetry, load: DeviceTelemetry) -> DeviceTelemetry {
+    // ⚠️ 先算「未测到」清单（要在移动 load 的字段**之前**）。
+    let merged_unmeasured = merge_unmeasured(&baseline.unmeasured, &load);
     DeviceTelemetry {
         pid: load.pid.or(baseline.pid),
         gpu_busy_percent: load.gpu_busy_percent.or(baseline.gpu_busy_percent),
@@ -3562,16 +3564,54 @@ pub fn merge_telemetry(baseline: DeviceTelemetry, load: DeviceTelemetry) -> Devi
         } else {
             load.other_process_load
         },
-        unmeasured: {
-            let mut v = baseline.unmeasured;
-            for u in load.unmeasured {
-                if !v.contains(&u) {
-                    v.push(u);
-                }
-            }
-            v
-        },
+        unmeasured: merged_unmeasured,
     }
+}
+
+/// 合并两份遥测的「未测到」清单（**负载面优先**）。
+///
+/// ⚠️ **为什么不能直接并集**：基线（跑前）与负载（跑后）两份
+///    并集 ⇒ ⇒ 「已测到」与「未测到」会同时出现在同一格
+///    （v9 实测：Vulkan 格显存 1.46 GB 与「本进程显存：未测到」
+///    并排）⇒ ⇒ 数据自相矛盾⇒ ⇒ 负载面把某一项测到了，
+///    基线那条「未测到」就作废。
+fn merge_unmeasured(baseline: &[String], load: &DeviceTelemetry) -> Vec<String> {
+    let mut v = load.unmeasured.clone();
+    for u in baseline {
+        if telemetry_item_measured(load, unmeasured_item(u)) {
+            continue;
+        }
+        if !v.contains(u) {
+            v.push(u.clone());
+        }
+    }
+    v
+}
+
+/// 一条「未测到」说明里的**项名**（第一个全角冒号之前）。
+///
+/// ⚠️ 分隔符是**全角冒号**（`：`）—— 说明里的正文本身也可能有全角冒号
+/// ⇒ ⇒ 只取第一个。
+fn unmeasured_item(entry: &str) -> &str {
+    entry.split('：').next().unwrap_or(entry).trim()
+}
+
+/// 这一项在遥测里**测到了没有**（用来判「基线那条『未测到」
+/// 是不是已被负载面解决」）。
+fn telemetry_item_measured(t: &DeviceTelemetry, item: &str) -> bool {
+    if item.starts_with("本进程显存") {
+        return t.gpu_mem_proc_bytes.is_some();
+    }
+    if item.starts_with("进程内存") {
+        return t.proc_rss_kb.is_some();
+    }
+    if item.starts_with("功耗") {
+        return t.current_ua.is_some();
+    }
+    if item.starts_with("热区温度") {
+        return t.thermal_zone_mc.is_some();
+    }
+    false
 }
 
 

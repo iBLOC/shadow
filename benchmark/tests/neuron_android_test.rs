@@ -1062,3 +1062,47 @@ fn cross_tier_normalization_only_ignores_trailing_punctuation() {
     assert_ne!(normalize_answer("42"), normalize_answer("43"));
     assert_ne!(normalize_answer("4-2"), normalize_answer("42"), "中间的符号有意义");
 }
+
+#[test]
+fn merge_telemetry_drops_the_baseline_vram_note_when_the_load_measured_vram() {
+    // ⚠️ 同一格里不能同时出现「显存已测到」与「显存未测到」
+    // ⇒ ⇒ 基线（跑前，进程还没占 GPU）那条「未测到」在负载面测到之后就作废。
+    let baseline = DeviceTelemetry {
+        unmeasured: vec![
+            "本进程显存：未测到 —— 进程不在 dumpsys gpu 的 Proc 列表里（这一格没有 GPU 分配）"
+                .to_string(),
+        ],
+        ..Default::default()
+    };
+    let load = DeviceTelemetry {
+        gpu_mem_proc_bytes: Some(1_566_371_840),
+        gpu_mem_proc_listed: true,
+        ..Default::default()
+    };
+    let merged = merge_telemetry(baseline, load);
+    assert_eq!(merged.gpu_mem_proc_bytes, Some(1_566_371_840));
+    assert!(
+        !merged.unmeasured.iter().any(|u| u.contains("本进程显存")),
+        "负载面测到了显存 ⇒ ⇒ 基线那条「未测到」必须作废（同一格自相矛盾）：{:?}",
+        merged.unmeasured
+    );
+}
+
+#[test]
+fn merge_telemetry_keeps_the_vram_note_when_no_side_measured_it() {
+    let note = "本进程显存：未测到 —— 进程不在 dumpsys gpu 的 Proc 列表里";
+    let baseline = DeviceTelemetry {
+        unmeasured: vec![note.to_string()],
+        ..Default::default()
+    };
+    let load = DeviceTelemetry {
+        unmeasured: vec![note.to_string()],
+        ..Default::default()
+    };
+    let merged = merge_telemetry(baseline, load);
+    assert_eq!(
+        merged.unmeasured.iter().filter(|u| u.contains("本进程显存")).count(),
+        1,
+        "同一条说明不应记两遍"
+    );
+}
