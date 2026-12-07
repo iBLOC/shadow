@@ -236,10 +236,6 @@ function selfTest() {
   //   ⇒ ⇒ 但它们仍须**在表里显式登记**，否则「仓里零 Python」那一格会被误读。
   const NOT_BASELINE = [
     { path: 'neuron:scripts/export-yolo-onnx.py', why: 'ONNX 导出工具（上游是 PyTorch／ultralytics）' },
-    { path: 'neuron:scripts/prep-laya-onnx.py', why: 'ONNX 图改写工具（protobuf 手术）' },
-    { path: 'neuron:scripts/prep-ppocr-onnx.py', why: 'ONNX 图改写工具（protobuf 手术）' },
-    { path: 'neuron:scripts/prep-sensevoice-onnx.py', why: 'ONNX 图改写工具（protobuf 手术）' },
-    { path: 'neuron:scripts/verify-laya-dql.py', why: '验证工具（证明 DQL 改写与 onnxruntime 逐位一致）' },
     { path: 'neuron:scripts/vlm-bench/eval_vlm.py', why: 'bench 工具（VLM 评测）' },
     { path: 'neuron:scripts/vlm-bench/prep_datasets.py', why: 'bench 工具（数据集准备）' },
   ];
