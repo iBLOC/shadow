@@ -30,6 +30,24 @@
  *    由大脑中的 neuron 提供」⇒ ⇒ **独立托管那形态整个删掉** ⇒ ⇒ 海马体
  *    要本地推理就指大脑那张面 ⇒ ⇒ 本闸用 N1 + N5 + N13 三条钉住它。
  *
+ * # 纪律：推理后端只在 neuron 内实现
+ *
+ * 推理后端（candle / burn / MNN / LiteRT …）**只在 neuron 内部实现** ⇒ ⇒
+ * 宿主（桌面端 / 手机端）只许通过 **neuron 的对外接口**发起推理 ⇒ ⇒ ⇒ 而这条
+ * 不许靠自觉 ⇒ ⇒ ⇒ 所以由 **N19** 用**两层结构事实**钉住它：
+ *
+ * · **产物层** —— 宿主的 jniLibs / APK 产物里不许带**别的**推理运行时的原生库
+ *   （MNN / LiteRT / TFLite / ONNX Runtime）⇒ ⇒ 而 `libc++_shared.so` 是 C++ 运行时，
+ *   不是推理运行时 ⇒ ⇒ ⇒ 不许误伤。
+ * ⚠️ **ORT（ONNX Runtime）同属「别的推理运行时」**（2026-12-07 补）—— neuron 侧有
+ *   ORT 腿（`neuron/src/vision/ort_runtime.rs`；`ort = 2.0.0-rc.13` ＋ `load-dynamic`）
+ *   ⇒ ⇒ 按**同一条**纪律，宿主 APK **不许自带 onnxruntime 运行时** ⇒ ⇒ ⇒ 它的
+ *   `.so` 归 neuron 的产物 ⇒ ⇒ ⇒ 而 `libc++_shared.so` 仍是 C++ 运行时 ⇒ ⇒ 不许误伤。
+ * · **代码层** —— 宿主源码里不许**直接调用 / 绑定**它们（`System.loadLibrary(` ／
+ *   `dlopen(` ／ `dlsym(` ／ `external fun` ／ 平台通道 ／ gradle 依赖行）⇒ ⇒
+ *   ⇒ 而**纯注释**与**纯文件名**命中不算 ⇒ ⇒ ⇒ 持有方（neuron / 端脑 / 大脑）
+ *   自己怎么实现后端都行 —— 那正是这句话所指的「在 neuron 内」。
+ *
  * # 规则
  *
  *   N1 消费者不得实例化 neuron 的 运行时（run_embedded / CandleLlmRuntime /
@@ -112,6 +130,18 @@
  *      ⇒ ⇒ ⇒ 基准**（实测打脸：造一个上游 iBLOC/prefrontal 的冒充端脑
  *      ⇒ ⇒ ⇒ ⇒ 它成了「唯一候选」⇒ ⇒ ⇒ 降级成功 ⇒ ⇒ ⇒ 闸绿 ⇒ ⇒ ⇒ 假绿）
  *      ⇒ ⇒ ⇒ ⇒ 候选互相冲突 ⇒ ⇒ ⇒ 那一格**判不了** ⇒ ⇒ ⇒ 红。
+ *   N19 **Android 宿主产物与代码里不许带别的推理运行时**（MNN / LiteRT / TFLite /
+ *      ONNX Runtime）——
+ *      推理后端只在 neuron 内部实现 ⇒ ⇒ 宿主只许走 neuron 的对外接口 ⇒ ⇒ 而
+ *      N12 只点 burn / voxcpm-rs（Rust 依赖行）、N8 只认 neuron 运行时的字节痕迹
+ *      ⇒ ⇒ ⇒ MNN 那条路（jniLibs 里的 .so ＋ Kotlin / JNI / C++ 的直接绑定 ＋
+ *      gradle 的 AAR 依赖）**两层都看不见** ⇒ ⇒ ⇒ 闸照样绿 ⇒ ⇒ ⇒ 那是**假绿**
+ *      ⇒ ⇒ N19 用两层结构事实钉住它（产物层 ＋ 代码层，各带负控）⇒ ⇒ 而判定
+ *      落在**代码行**上 ⇒ ⇒ ⇒ 注释里的提及不算 ⇒ ⇒ ⇒ 持有方自己带不算。
+ *      ⚠️ **ORT（ONNX Runtime）也在这一族里**（2026-12-07 补）—— neuron 侧有 ORT 腿
+ *      （`neuron/src/vision/ort_runtime.rs`；`ort = 2.0.0-rc.13` ＋ `load-dynamic`）
+ *      ⇒ ⇒ 「推理后端只在 neuron 内部实现」这句话对 ORT **一样成立** ⇒ ⇒ ⇒ 宿主
+ *      APK **不许自带 onnxruntime 运行时** ⇒ ⇒ ⇒ 它的 `.so` 归 neuron 的产物。
  *
  * 用法：node scripts/check-neuron-ownership.mjs
  *       node scripts/check-neuron-ownership.mjs --no-cargo   （跳过 feature 图）
@@ -674,6 +704,34 @@ function getLeafFace(exclude = []) {
 const LOCAL_DIRS = [
   { dir: join(ROOT, 'shadow-desktop', 'src-tauri', 'src'), exts: ['.rs'], label: 'shadow-desktop/src-tauri/src' },
   { dir: join(ROOT, 'shadow-mobile', 'lib'), exts: ['.dart'], label: 'shadow-mobile/lib' },
+  // ⚠️ **N19 的代码层要看得见这一侧**（2026-12-07）：宿主直接用 MNN / LiteRT
+  //    最容易藏的地方就是这三处 —— Kotlin（平台通道 ＋ JNI 声明）／ C++（JNI 桥）
+  //    ／ gradle（依赖行）⇒ ⇒ 不收 ⇒ ⇒ N19 的代码层**空跑** ⇒ ⇒ ⇒ 假绿。
+  //    ⚠️ **只收宿主（消费者）那一侧** ⇒ ⇒ 持有方（neuron / 端脑 / 大脑）自己
+  //    怎么实现后端都行 ⇒ ⇒ 那由 N19 的持有方豁免挡掉。
+  {
+    dir: join(ROOT, 'shadow-mobile', 'android', 'app', 'src', 'main', 'kotlin'),
+    exts: ['.kt'],
+    label: 'shadow-mobile/android/app/src/main/kotlin',
+  },
+  {
+    dir: join(ROOT, 'shadow-mobile', 'android', 'app', 'src', 'main', 'cpp'),
+    exts: ['.cpp', '.cc', '.h'],
+    label: 'shadow-mobile/android/app/src/main/cpp',
+  },
+];
+
+/**
+ * 宿主侧的**构建脚本**（逐个钉住，不按目录扫）。
+ *
+ * ⚠️ **为什么逐个列**：gradle 的目录树里到处是生成物（`build/`、`.gradle/`）
+ *    ⇒ ⇒ 按目录扫会扫到一堆**机器生成**的文本 ⇒ ⇒ ⇒ 判据的输入不干净 ⇒ ⇒
+ *    ⇒ 「判红」与「噪声」分不开 ⇒ ⇒ ⇒ 闸就没人看了。
+ */
+const LOCAL_FILES = [
+  join(ROOT, 'shadow-mobile', 'android', 'build.gradle.kts'),
+  join(ROOT, 'shadow-mobile', 'android', 'settings.gradle.kts'),
+  join(ROOT, 'shadow-mobile', 'android', 'app', 'build.gradle.kts'),
 ];
 
 /** 实现方自己（扫它是为了 N2：独立可执行文件只许在 examples/tests/benches）。 */
@@ -726,6 +784,74 @@ function balancedArg(text, openIdx) {
  * 状态机会把后面的代码整段当成注释吃掉 —— 而且这种坑只在某个文件
  * 里出现一次，极难定位。
  */
+export function stripCodeComments(text) {
+  const s = String(text || '');
+  let out = '';
+  let i = 0;
+  let mode = 'code'; // code | line | block | dq
+  while (i < s.length) {
+    const c = s[i];
+    const d = s[i + 1];
+    if (mode === 'line') {
+      if (c === '\n') {
+        mode = 'code';
+        out += c;
+      }
+      i += 1;
+      continue;
+    }
+    if (mode === 'block') {
+      if (c === '*' && d === '/') {
+        mode = 'code';
+        i += 2;
+      } else {
+        if (c === '\n') out += c;
+        i += 1;
+      }
+      continue;
+    }
+    if (mode === 'dq') {
+      out += c;
+      if (c === '\\') {
+        if (d !== undefined) {
+          out += d;
+          i += 2;
+          continue;
+        }
+      }
+      if (c === '"') mode = 'code';
+      i += 1;
+      continue;
+    }
+    // code
+    if (c === '/' && d === '/') {
+      mode = 'line';
+      i += 2;
+      continue;
+    }
+    if (c === '/' && d === '*') {
+      mode = 'block';
+      i += 2;
+      continue;
+    }
+    if (c === '"') {
+      mode = 'dq';
+      out += c;
+      i += 1;
+      continue;
+    }
+    // ⚠️ **单引号不当字符串开始** —— Rust 的生命周期（`'a`）会把它吃成一整段
+    //    ⇒ ⇒ 只认**单字符字面量**（`'x'`）⇒ ⇒ 别的一律当普通字符 ⇒ ⇒ 宁可少剥。
+    if (c === "'" && d !== undefined && s[i + 2] === "'") {
+      out += c + d + "'";
+      i += 3;
+      continue;
+    }
+    out += c;
+    i += 1;
+  }
+  return out;
+}
 function codeLines(text) {
   return text
     .split('\n')
@@ -805,6 +931,12 @@ function collectCode() {
     for (const f of walk(dir, exts)) {
       code.set(join(label, relative(dir, f)).replace(/\\/g, '/'), codeLines(readFileSync(f, 'utf8')));
     }
+  }
+  // ⚠️ **构建脚本逐个收**（见 LOCAL_FILES 的注释）⇒ ⇒ 键仍是**仓内相对路径**
+  //    ⇒ ⇒ `repoOf(file)` 拿到的还是 `shadow-mobile` ⇒ ⇒ 持有方豁免照常生效。
+  for (const f of LOCAL_FILES) {
+    if (!existsSync(f)) continue;
+    code.set(relative(ROOT, f).replace(/\\/g, '/'), codeLines(readFileSync(f, 'utf8')));
   }
   return code;
 }
@@ -1079,6 +1211,202 @@ function collectFeatureGraph(manifests) {
 //
 // 每条规则都是「纯函数」：吃一份 ctx，吐一份 findings ⇒ ⇒ 自检可以用
 // 合成夹具喂它 ⇒ ⇒ 「这条失败长什么样」必须能被造出来。
+
+// ── N19：别的推理运行时（MNN / LiteRT / TFLite / ONNX Runtime）不许出现在宿主侧 ──
+//
+// ⚠️ **为什么单独一条**（2026-12-07 用户裁决）：「所有推理后端都必须在 neuron
+//    内部实现。Android 包不直接使用 MNN 和 LiteRT。」⇒ ⇒ 宿主侧只许通过
+//    neuron 的对外接口发起推理 ⇒ ⇒ 而 benchmark 要覆盖的「后端」指的是
+//    **neuron 自己暴露出来的后端**，不是宿主工程在 Android 侧各自拼的集成。
+//
+// ⚠️ **既有闸为什么没红**（实测 2026-12-07）：N12 点名的是 burn / voxcpm-rs
+//    （Rust 依赖行）⇒ ⇒ MNN / LiteRT 走的是**另一条路**（jniLibs 里的 .so
+//    ＋ Kotlin / JNI / C++ 的直接绑定 ＋ gradle 的 AAR 依赖）⇒ ⇒ N12 看不见；
+//    产物层的 N8 只认「neuron 运行时字节痕迹」⇒ ⇒ MNN 的 .so 被归成 [other]
+//    ⇒ ⇒ ⇒ 闸照样绿 ⇒ ⇒ ⇒ 那是**假绿** ⇒ ⇒ N19 用**两层结构事实**钉住它。
+//
+// ⚠️ **ORT（ONNX Runtime）同属这一族**（2026-12-07 补）—— neuron 侧有 ORT 腿
+//    （`neuron/src/vision/ort_runtime.rs`；`ort = 2.0.0-rc.13` ＋ `load-dynamic`）
+//    ⇒ ⇒ 「推理后端只在 neuron 内部实现」对 ORT **一样成立** ⇒ ⇒ ⇒ 宿主 APK
+//    **不许自带 onnxruntime 运行时** ⇒ ⇒ ⇒ 它的 `.so` 归 neuron 的产物 ⇒ ⇒ ⇒
+//    而 `libc++_shared.so` 仍是 NDK 的 C++ 运行时 ⇒ ⇒ **不许**误伤。
+
+/**
+ * 别的推理运行时在**代码里**的身份 —— 只认代码行 ⇒ ⇒ 注释里的提及不算。
+ *
+ * ⚠️ **为什么逐条列而不是一个大正则**：每条都是**某个运行时的专名**
+ *    ⇒ ⇒ 宁可漏一个别名，也别把无关的东西算成违规 ⇒ ⇒ ⇒ 假红会让闸天天红
+ *    ⇒ ⇒ ⇒ 没人看它 ⇒ ⇒ ⇒ 而「没人看」＝ 这条规则等于没有。
+ */
+const FOREIGN_RUNTIME_TOKENS = [
+  { re: /\bMNN::/, what: 'MNN 的 C++ 符号（MNN::…）' },
+  { re: /\bMNN_LLM_[A-Za-z0-9_]+/, what: 'MNN-LLM 的 C API（MNN_LLM_*）' },
+  { re: /_?ZN3MNN/, what: 'MNN 的 C++ 符号（mangled 名 ZN3MNN…）' },
+  { re: /\bmnnbridge\b/i, what: 'MNN 的 JNI 桥（mnnbridge）' },
+  { re: /\blibMNN[A-Za-z0-9_]*\.so\b/i, what: 'MNN 的原生库（libMNN*.so）' },
+  { re: /\blibllm\.so\b/i, what: 'MNN-LLM 的运行时（libllm.so）' },
+  { re: /\blibdiffusion\.so\b/i, what: 'MNN 的 diffusion 运行时（libdiffusion.so）' },
+  { re: /com\.ibloc\.shadow[./]mnn(?![\w])/i, what: 'MNN 的平台通道 / 包名（com.ibloc.shadow/mnn）' },
+  { re: /\bcom\.google\.ai\.edge\.litertlm\b/i, what: 'LiteRT-LM 的 Maven 坐标' },
+  { re: /\bcom\.google\.ai\.edge\.litert\b/i, what: 'LiteRT 的 Maven 坐标' },
+  { re: /\blitertlm\b/i, what: 'LiteRT-LM' },
+  { re: /\blibtensorflowlite[A-Za-z0-9_]*\.so\b/i, what: 'LiteRT / TFLite 的原生库' },
+  { re: /\bliblitert[A-Za-z0-9_]*\.so\b/i, what: 'LiteRT 的原生库' },
+  { re: /\btensorflow-lite\b/i, what: 'TFLite' },
+  // ⚠️ **ORT（ONNX Runtime）同属「别的推理运行时」**（2026-12-07 补）—— neuron 侧有
+  //    ORT 腿（`neuron/src/vision/ort_runtime.rs`；`ort = 2.0.0-rc.13` ＋ `load-dynamic`）
+  //    ⇒ ⇒ 按**同一条**纪律，宿主 APK 不许自带 onnxruntime 运行时 ⇒ ⇒ ⇒ 它的 `.so`
+  //    归 neuron 的产物。
+  // ⚠️ **每一条都必须是 ORT 的专名** ⇒ ⇒ 不许加 `onnx` / `runtime` 这种泛化词
+  //    ⇒ ⇒ 那会把无关代码（模型文件名 `campplus.onnx` 之类）算成违规 ⇒ ⇒ ⇒ 假红。
+  { re: /\bcom\.microsoft\.onnxruntime\b/i, what: 'ONNX Runtime 的 Maven 坐标（com.microsoft.onnxruntime）' },
+  { re: /\bOrtEnvironment\b/, what: 'ONNX Runtime 的 Java API（OrtEnvironment）' },
+  { re: /\bOrtSession\b/, what: 'ONNX Runtime 的 Java API（OrtSession）' },
+  { re: /\bOrtSessionOptions\b/, what: 'ONNX Runtime 的 Java API（OrtSessionOptions）' },
+  { re: /\bOnnxTensor\b/, what: 'ONNX Runtime 的 Java API（OnnxTensor）' },
+  { re: /\blibonnxruntime/i, what: 'ONNX Runtime 的原生库（libonnxruntime…）' },
+];
+
+/**
+ * 「调用 / 绑定」的**形状** —— 身份必须**落在这些形状上**才算真在用。
+ *
+ * ⚠️ 照 N12 的做法（「依赖行 vs 注释」）：判定落在**代码行**上 ⇒ ⇒ 一条
+ *    只在注释里提到 MNN 的代码 ⇒ ⇒ **不算违规** ⇒ ⇒ 而一个叫
+ *    `mnn_runtime.dart` 的文件但里面没有 MNN 调用 ⇒ ⇒ 同样不算。
+ */
+const FOREIGN_RUNTIME_SHAPES = [
+  { re: /\b(?:System\.)?loadLibrary\s*\(/, what: 'loadLibrary(…) —— 加载原生库' },
+  { re: /\bdlopen\s*\(/, what: 'dlopen(…) —— 直接加载动态库' },
+  { re: /\bdlsym\s*\(/, what: 'dlsym(…) —— 直接取符号' },
+  { re: /\bexternal\s+fun\b/, what: 'external fun —— JNI 原生方法绑定' },
+  { re: /\bnative\s+(?:fun|void|int|long|boolean|String)\b/, what: 'native 方法 —— 原生绑定' },
+  { re: /@JvmStatic\b/, what: '@JvmStatic —— 原生绑定' },
+  { re: /\b(?:Method|Event|BasicMessage)Channel\s*\(/, what: '平台通道绑定（MethodChannel / EventChannel）' },
+  { re: /\b(?:implementation|api|compileOnly|runtimeOnly|testImplementation|androidTestImplementation|classpath)\s*\(/, what: 'Gradle / Maven 依赖行' },
+  { re: /<artifactId>[^<]*(?:mnn|litert|tensorflow|onnxruntime)/i, what: 'Maven <artifact> 依赖行' },
+  // ⚠️ **ORT 特有的 Java API 调用形状**（2026-12-07 补）—— 宿主 Kotlin 直接调
+  //    `OrtEnvironment.getEnvironment()` / `OrtSession.createSession(…)` 就是在**自己**
+  //    拉起一个 ONNX Runtime ⇒ ⇒ 而老几样形状（loadLibrary / dlopen / 平台通道 /
+  //    gradle 依赖行）都看不见这一格 ⇒ ⇒ ⇒ 不认它 ⇒ ⇒ ⇒ 这一格就漏了 ⇒ ⇒ ⇒ 所以
+  //    单独加一条 ⇒ ⇒ 但**必须窄**（只认 ORT 的专名 + ORT 的方法名）⇒ ⇒ 不许泛化。
+  { re: /\bOrt(?:Environment|Session)\s*\.\s*(?:getEnvironment|createSession|SessionOptions|createSessionOptions)\b/, what: 'ORT 的 Java API 调用（OrtEnvironment.getEnvironment / OrtSession.createSession …）' },
+];
+
+/**
+ * 别的推理运行时的**原生库名**（产物层）。
+ *
+ * ⚠️ **`libc++_shared.so` 不在里面** ⇒ ⇒ 那是 C++ 运行时（不是推理运行时）
+ *    ⇒ ⇒ ⇒ 不许误伤 ⇒ ⇒ ⇒ 而误伤与漏判一样坏。
+ */
+const FOREIGN_RUNTIME_NATIVE_LIBS = [
+  { re: /^libmnn[A-Za-z0-9_]*\.so$/i, what: 'MNN 运行时' },
+  { re: /^libmnnbridge\.so$/i, what: 'MNN 的 JNI 桥' },
+  { re: /^libllm\.so$/i, what: 'MNN-LLM 运行时' },
+  { re: /^libdiffusion\.so$/i, what: 'MNN 的 diffusion 运行时' },
+  { re: /^libtensorflowlite[A-Za-z0-9_]*\.so$/i, what: 'LiteRT / TFLite 运行时' },
+  { re: /^liblitert[A-Za-z0-9_]*\.so$/i, what: 'LiteRT 运行时' },
+  { re: /^litertlm/i, what: 'LiteRT-LM 运行时' },
+  // ⚠️ **ORT 的原生库形态有几种**（2026-12-07 补）—— `libonnxruntime.so`（主库）/
+  //    `libonnxruntime_providers_shared.so`（provider 共享库）/ `libonnxruntime_<ver>.so`
+  //    （带版本号）/ `libonnxruntime.so.1`（**带版本后缀**）⇒ ⇒ ⇒ 一个都别漏 ⇒ ⇒ ⇒
+  //    而 `libc++_shared.so` 仍是 NDK 的 C++ 运行时 ⇒ ⇒ **不在**这份名单里 ⇒ ⇒ 不许误伤。
+  { re: /^libonnxruntime[A-Za-z0-9_.\-]*\.so(?:\.\d+)*$/i, what: 'ONNX Runtime 运行时' },
+];
+
+/**
+ * 这个产物是不是「Android 宿主产物里的原生库载荷」。
+ *
+ * ⚠️ **按路径形状判，不按名单** ⇒ ⇒ 新增一个宿主产物组（哪怕它换了目录名）
+ *    也自动进面 ⇒ ⇒ ⇒ 而名单那种写法迟早过期 ⇒ ⇒ ⇒ 过期 = 假绿。
+ * ⚠️ `jniLibs` ＝ gradle 打进 APK 的 .so 的**唯一来源** ⇒ ⇒ 扫它 = 扫 APK
+ *    里那部分原生库清单（APK 本身是 zip ⇒ ⇒ 逐条读得解压 ⇒ ⇒ 那不是产物层
+ *    该干的事 ⇒ ⇒ ⇒ **源头那一层**才是结构事实）。
+ *
+ * @param {string} p 产物路径
+ * @param {Set<string>} owners 持有方仓名（它们内部可以有它自己的后端）
+ */
+export function isAndroidHostPayload(p, owners = OWNERS) {
+  const s = String(p || '').replace(/\\/g, '/');
+  if (!/\/jniLibs\//i.test(s) && !/\.apk$/i.test(s)) return false;
+  // ⚠️ **持有方豁免**（与代码层同一口径）⇒ ⇒ neuron / 端脑 / 大脑自己带
+  //    MNN / LiteRT ⇒ ⇒ **不红** ⇒ ⇒ 那是「后端在 neuron 内」的**正确**形态。
+  const segs = s.split('/');
+  for (const seg of segs) {
+    if (owners.has(seg)) return false;
+  }
+  return true;
+}
+
+/**
+ * **产物层**判定（纯函数）—— 宿主产物里不许带别的推理运行时。
+ *
+ * @param {{group:string,path:string,role:string}[]} artifacts
+ * @param {Set<string>} owners 持有方仓名（它们内部可以带自己的后端）
+ * @returns {{id:string,file:string,why:string}[]}
+ */
+export function judgeForeignRuntimeArtifacts(artifacts, owners = OWNERS) {
+  const findings = [];
+  for (const a of artifacts || []) {
+    if (!isAndroidHostPayload(a.path, owners)) continue;
+    const name = String(a.path || '').replace(/\\/g, '/').split('/').pop();
+    const hit = FOREIGN_RUNTIME_NATIVE_LIBS.find((l) => l.re.test(name));
+    if (!hit) continue;
+    findings.push({
+      id: 'N19',
+      file: a.path,
+      why:
+        '宿主产物里带着**别的推理运行时**（' + hit.what + '：' + name +
+        '）⇒ ⇒ 推理后端只在 neuron 内部实现 ⇒ ⇒ 宿主不许自己再带一套' +
+        '（MNN / LiteRT / TFLite / ONNX Runtime）⇒ ⇒ benchmark 要测的「后端」只能是 neuron' +
+        '自己暴露出来的那些',
+    });
+  }
+  return findings;
+}
+
+/**
+ * **代码层**判定（纯函数）—— 宿主源码里不许直接调用 / 绑定别的推理运行时。
+ *
+ * ⚠️ **一个文件最多一条 finding** ⇒ ⇒ 读数才是「有几个文件越界」而不是
+ *    「有几行命中」⇒ ⇒ ⇒ 后者会随代码排版漂移 ⇒ ⇒ ⇒ 没法比。
+ *
+ * @param {Map<string,string>} codeMap 仓内相对路径 ⇒ 源码
+ * @param {(repo:string)=>boolean} isOwner 持有方判定（neuron / 端脑 / 大脑）
+ * @returns {{id:string,file:string,why:string}[]}
+ */
+export function judgeForeignRuntimeCode(codeMap, isOwner = () => false) {
+  const findings = [];
+  for (const [file, raw] of codeMap || []) {
+    if (isNonProductFile(file)) continue;
+    // ⚠️ **持有方豁免**（与产物层同一口径）⇒ ⇒ neuron / 端脑 / 大脑自己
+    //    怎么实现推理后端都行 ⇒ ⇒ 「推理后端只在 neuron 内实现」这句话
+    //    正是**对它们**说的 ⇒ ⇒ ⇒ 豁免不是放水 ⇒ ⇒ ⇒ 是这条规则的定义。
+    if (isOwner(repoOf(file))) continue;
+    const lines = stripCodeComments(raw).split(/\r?\n/);
+    const ids = [];
+    const shapes = [];
+    const sameLine = [];
+    lines.forEach((line, idx) => {
+      const i2 = FOREIGN_RUNTIME_TOKENS.filter((t) => t.re.test(line));
+      const s2 = FOREIGN_RUNTIME_SHAPES.filter((s) => s.re.test(line));
+      for (const t of i2) ids.push({ what: t.what, line: idx + 1 });
+      for (const s of s2) shapes.push({ what: s.what, line: idx + 1 });
+      if (i2.length && s2.length) sameLine.push({ id: i2[0].what, sh: s2[0].what, line: idx + 1 });
+    });
+    if (!ids.length || !shapes.length) continue;
+    const same = sameLine.length
+      ? '同一行上既有「调用 / 绑定」形状（' + sameLine[0].sh + '）又有别的推理运行时的身份（' +
+        sameLine[0].id + '）⇒ ⇒ 宿主直接用了 neuron 之外的推理运行时'
+      : '这个文件里有别的推理运行时的身份（' + ids[0].what + '）＋ 也有「调用 / 绑定」形状（' +
+        shapes[0].what + '）⇒ ⇒ 宿主直接用了 neuron 之外的推理运行时';
+    findings.push({
+      id: 'N19',
+      file,
+      why: same + ' ⇒ ⇒ 推理后端只在 neuron 内部实现 ⇒ ⇒ 宿主只许通过 neuron 的对外接口发起推理',
+    });
+  }
+  return findings;
+}
 
 const RULES = [
   {
@@ -1586,6 +1914,27 @@ const RULES = [
           }
         }
       }
+      return findings;
+    },
+  },
+  {
+    id: 'N19',
+    why:
+      'Android 宿主产物与代码里不许带**别的推理运行时**（MNN / LiteRT / TFLite / ONNX Runtime）—— ' +
+      '「所有推理后端都必须在 neuron 内部实现」⇒ ⇒ 宿主只许通过 neuron 的对外接口发起推理 ' +
+      '⇒ ⇒ 而 N12 只点 burn / voxcpm-rs（Rust 依赖行）、N8 只认 neuron 运行时的字节痕迹 ' +
+      '⇒ ⇒ ⇒ MNN 那条路（jniLibs 里的 .so ＋ Kotlin / JNI / C++ 的直接绑定 ＋ gradle 的 AAR 依赖）' +
+      '两层都看不见 ⇒ ⇒ ⇒ 闸照样绿 ⇒ ⇒ ⇒ 那是**假绿** ⇒ ⇒ N19 用两层结构事实钉住它',
+    check(ctx) {
+      const findings = [];
+      // ⚠️ **产物层**（原生库清单）⇒ ⇒ 宿主产物里不许带别的推理运行时。
+      findings.push(...judgeForeignRuntimeArtifacts(ctx.artifacts || [], ctx.owners || OWNERS));
+      // ⚠️ **代码层**（调用 / 绑定形状）⇒ ⇒ 宿主源码里不许直接用它们。
+      // ⚠️ **持有方豁免**按 **crate 身份 ＋ 同源**判（复用 N1/N16 那一个实现）⇒ ⇒
+      //    ⇒ 端脑的副本（目录名随机）也自动豁免 ⇒ ⇒ ⇒ 而按目录名豁免就会追不上。
+      const isOwner = (repo) =>
+        ownerInCtx(ctx, repo, ctx.manifests && ctx.manifests.get(repo));
+      findings.push(...judgeForeignRuntimeCode(ctx.code, isOwner));
       return findings;
     },
   },
@@ -2765,6 +3114,307 @@ function selfTest() {
           ],
           artifacts: [],
         }),
+    },
+    // ── N19：别的推理运行时（MNN / LiteRT / TFLite）不许出现在宿主侧 ──────
+    // ⚠️ **为什么这一层要有自检**：N19 的两层判定都是「结构事实」⇒ ⇒
+    //    ⇒ 判据自己必须能被**造出来**（不然就是恒绿的自检）。
+    {
+      name: 'N19 正向：宿主 jniLibs 产物里带 libMNN.so ⇒ 红',
+      id: 'N19',
+      want: 1,
+      run: () =>
+        evaluate({
+          code: new Map(baseCode),
+          manifests: new Map(baseManifests),
+          artifacts: [
+            {
+              group: 'mobile-android',
+              path: 'C:/w/shadow-mobile/android/app/src/main/jniLibs/arm64-v8a/libMNN.so',
+              role: 'other',
+              counts: {},
+            },
+          ],
+        }),
+    },
+    {
+      name: 'N19 正向：宿主 Kotlin 里 System.loadLibrary("mnnbridge") ⇒ 红',
+      id: 'N19',
+      want: 1,
+      run: () => {
+        const code = new Map(baseCode);
+        code.set(
+          'shadow-mobile/android/app/src/main/kotlin/com/ibloc/shadow/mnn/MnnBridge.kt',
+          'object MnnBridge {\n  init { System.loadLibrary("mnnbridge") }\n}',
+        );
+        return evaluate({ code, manifests: new Map(baseManifests), artifacts: [] });
+      },
+    },
+    {
+      name: 'N19 正向：宿主 C++ 里 dlopen("libllm.so") ＋ MNN:: ⇒ 红',
+      id: 'N19',
+      want: 1,
+      run: () => {
+        const code = new Map(baseCode);
+        code.set(
+          'shadow-mobile/android/app/src/main/cpp/mnn_bridge.cpp',
+          'void* h = dlopen("libllm.so", RTLD_NOW);\nauto t = MNN::Transformer::create();',
+        );
+        return evaluate({ code, manifests: new Map(baseManifests), artifacts: [] });
+      },
+    },
+    {
+      name: 'N19 正向：宿主 gradle 里 LiteRT-LM 的依赖行 ⇒ 红',
+      id: 'N19',
+      want: 1,
+      run: () => {
+        const code = new Map(baseCode);
+        code.set(
+          'shadow-mobile/android/app/build.gradle.kts',
+          'dependencies {\n  implementation("com.google.ai.edge.litertlm:litertlm:0.1.0")\n}',
+        );
+        return evaluate({ code, manifests: new Map(baseManifests), artifacts: [] });
+      },
+    },
+    {
+      name: 'N19 负控：宿主产物里的 libc++_shared.so（C++ 运行时，不是推理运行时）⇒ 不红',
+      id: 'N19',
+      want: 0,
+      run: () =>
+        evaluate({
+          code: new Map(baseCode),
+          manifests: new Map(baseManifests),
+          artifacts: [
+            {
+              group: 'mobile-android',
+              path: 'C:/w/shadow-mobile/android/app/src/main/jniLibs/arm64-v8a/libc++_shared.so',
+              role: 'other',
+              counts: {},
+            },
+          ],
+        }),
+    },
+    {
+      name: 'N19 负控：MNN 调用只在注释里（注释掉的 dlopen ＋ MNN::）⇒ 不红',
+      id: 'N19',
+      want: 0,
+      run: () => {
+        const code = new Map(baseCode);
+        code.set(
+          'shadow-mobile/android/app/src/main/cpp/mnn_bridge.cpp',
+          '// 以前这里 dlopen("libllm.so")\n/*\n  旧实现：MNN::Transformer::create()\n*/\n',
+        );
+        return evaluate({ code, manifests: new Map(baseManifests), artifacts: [] });
+      },
+    },
+    {
+      name: 'N19 负控：只是文件名与日志通道里带 mnn（mnn_runtime.dart ＋ mnn_logs）⇒ 不红',
+      id: 'N19',
+      want: 0,
+      run: () => {
+        const code = new Map(baseCode);
+        code.set(
+          'shadow-mobile/lib/services/mnn/mnn_runtime.dart',
+          "enum LogSource { neuron, mnn }\nclass LogSink {\n  static const channel = MethodChannel('com.ibloc.shadow/mnn_logs');\n}\n",
+        );
+        return evaluate({ code, manifests: new Map(baseManifests), artifacts: [] });
+      },
+    },
+    {
+      name: 'N19 负控：持有方（neuron）自己带 MNN（代码 ＋ 产物）⇒ 不红',
+      id: 'N19',
+      want: 0,
+      run: () => {
+        const code = new Map(baseCode);
+        code.set(
+          'neuron/src/tts/mnn_backend.rs',
+          'let h = dlopen("libllm.so", RTLD_NOW);\nlet t = MNN::Transformer::create();',
+        );
+        return evaluate({
+          code,
+          manifests: new Map(baseManifests),
+          artifacts: [
+            {
+              group: 'owner-android',
+              path: 'C:/w/neuron/android/jniLibs/arm64-v8a/libMNN.so',
+              role: 'other',
+              counts: {},
+            },
+          ],
+        });
+      },
+    },
+    {
+      name: 'N19 负控：别的推理运行时（burn / voxcpm-rs）归 N12 管 ⇒ N19 不重复报',
+      id: 'N19',
+      want: 0,
+      run: () => {
+        const manifests = new Map(baseManifests);
+        manifests.set('hippocampus-core', '[dependencies]\nburn = "0.14"\nvoxcpm-rs = "0.1"');
+        const code = new Map(baseCode);
+        code.set('hippocampus-core/src/lib.rs', 'use burn::tensor::Tensor;');
+        return evaluate({ code, manifests, featureGraph: [], artifacts: [] });
+      },
+    },
+    // ── N19 补：ORT（ONNX Runtime）同属「别的推理运行时」 ──────────────────────
+    // ⚠️ **ORT 的 ORT 腿在 neuron 内部**（`neuron/src/vision/ort_runtime.rs`；
+    //    `ort = 2.0.0-rc.13` ＋ `load-dynamic`）⇒ ⇒ 按**同一条**纪律，宿主 APK
+    //    **不许自带 onnxruntime 运行时** ⇒ ⇒ ⇒ 它的 `.so` 归 neuron 的产物。
+    {
+      name: 'N19 正向：宿主 jniLibs 产物里带 libonnxruntime.so ⇒ 红',
+      id: 'N19',
+      want: 1,
+      run: () =>
+        evaluate({
+          code: new Map(baseCode),
+          manifests: new Map(baseManifests),
+          artifacts: [
+            {
+              group: 'mobile-android',
+              path: 'C:/w/shadow-mobile/android/app/src/main/jniLibs/arm64-v8a/libonnxruntime.so',
+              role: 'other',
+              counts: {},
+            },
+          ],
+        }),
+    },
+    {
+      name: 'N19 正向：宿主 jniLibs 产物里带 libonnxruntime_providers_shared.so ⇒ 红',
+      id: 'N19',
+      want: 1,
+      run: () =>
+        evaluate({
+          code: new Map(baseCode),
+          manifests: new Map(baseManifests),
+          artifacts: [
+            {
+              group: 'mobile-android',
+              path:
+                'C:/w/shadow-mobile/android/app/src/main/jniLibs/arm64-v8a/libonnxruntime_providers_shared.so',
+              role: 'other',
+              counts: {},
+            },
+          ],
+        }),
+    },
+    {
+      name: 'N19 正向：宿主 jniLibs 产物里带 libonnxruntime.so.1（带版本后缀）⇒ 红',
+      id: 'N19',
+      want: 1,
+      run: () =>
+        evaluate({
+          code: new Map(baseCode),
+          manifests: new Map(baseManifests),
+          artifacts: [
+            {
+              group: 'mobile-android',
+              path: 'C:/w/shadow-mobile/android/app/src/main/jniLibs/arm64-v8a/libonnxruntime.so.1',
+              role: 'other',
+              counts: {},
+            },
+          ],
+        }),
+    },
+    {
+      name: 'N19 正向：宿主 gradle 里 onnxruntime 的 Maven 依赖行 ⇒ 红',
+      id: 'N19',
+      want: 1,
+      run: () => {
+        const code = new Map(baseCode);
+        code.set(
+          'shadow-mobile/android/app/build.gradle.kts',
+          'dependencies {\n  implementation("com.microsoft.onnxruntime:onnxruntime:1.20.0")\n}',
+        );
+        return evaluate({ code, manifests: new Map(baseManifests), artifacts: [] });
+      },
+    },
+    {
+      name: 'N19 正向：宿主 Kotlin 里 ORT 的 API 符号 ＋ 绑定形状 ⇒ 红',
+      id: 'N19',
+      want: 1,
+      run: () => {
+        const code = new Map(baseCode);
+        code.set(
+          'shadow-mobile/android/app/src/main/kotlin/com/ibloc/shadow/ort/OrtBridge.kt',
+          'package com.ibloc.shadow.ort\n\nimport ai.onnxruntime.OrtEnvironment\n\nobject OrtBridge {\n  init { System.loadLibrary("onnxruntime") }\n}\n',
+        );
+        return evaluate({ code, manifests: new Map(baseManifests), artifacts: [] });
+      },
+    },
+    {
+      name: 'N19 正向：宿主 Kotlin 里只调 ORT 的 Java API（OrtEnvironment.getEnvironment）⇒ 红',
+      id: 'N19',
+      want: 1,
+      run: () => {
+        const code = new Map(baseCode);
+        code.set(
+          'shadow-mobile/android/app/src/main/kotlin/com/ibloc/shadow/ort/OrtBridge.kt',
+          'package com.ibloc.shadow.ort\n\nimport ai.onnxruntime.OrtEnvironment\n\nobject OrtBridge {\n  fun env() = OrtEnvironment.getEnvironment()\n}\n',
+        );
+        return evaluate({ code, manifests: new Map(baseManifests), artifacts: [] });
+      },
+    },
+    {
+      name: 'N19 负控：ORT 只出现在注释里（注释掉的 dlopen ＋ OrtEnvironment）⇒ 不红',
+      id: 'N19',
+      want: 0,
+      run: () => {
+        const code = new Map(baseCode);
+        code.set(
+          'shadow-mobile/android/app/src/main/kotlin/com/ibloc/shadow/ort/OrtBridge.kt',
+          '// 以前这里 dlopen("libonnxruntime.so")\n/*\n  val env = OrtEnvironment.getEnvironment()\n*/\n',
+        );
+        return evaluate({ code, manifests: new Map(baseManifests), artifacts: [] });
+      },
+    },
+    {
+      name: 'N19 负控：只是文件名与日志通道名里带 onnx（onnx_runtime.dart ＋ onnx_logs）⇒ 不红',
+      id: 'N19',
+      want: 0,
+      run: () => {
+        const code = new Map(baseCode);
+        code.set(
+          'shadow-mobile/lib/services/onnx/onnx_runtime.dart',
+          "enum LogSource { neuron, onnx }\nclass LogSink {\n  static const channelName = 'com.ibloc.shadow/onnx_logs';\n}\n",
+        );
+        return evaluate({ code, manifests: new Map(baseManifests), artifacts: [] });
+      },
+    },
+    {
+      name: 'N19 负控：只是日志通道的形状（MethodChannel ＋ onnx_logs），没有 ORT 身份 ⇒ 不红',
+      id: 'N19',
+      want: 0,
+      run: () => {
+        const code = new Map(baseCode);
+        code.set(
+          'shadow-mobile/lib/services/onnx/onnx_runtime.dart',
+          "class LogSink {\n  static const channel = MethodChannel('com.ibloc.shadow/onnx_logs');\n}\n",
+        );
+        return evaluate({ code, manifests: new Map(baseManifests), artifacts: [] });
+      },
+    },
+    {
+      name: 'N19 负控：持有方（neuron）自己带 ORT（代码 ＋ 产物）⇒ 不红',
+      id: 'N19',
+      want: 0,
+      run: () => {
+        const code = new Map(baseCode);
+        code.set(
+          'neuron/src/vision/ort_runtime.rs',
+          'let h = dlopen("libonnxruntime.so", RTLD_NOW);\nlet env = OrtEnvironment::get_environment();',
+        );
+        return evaluate({
+          code,
+          manifests: new Map(baseManifests),
+          artifacts: [
+            {
+              group: 'owner-android',
+              path: 'C:/w/neuron/android/jniLibs/arm64-v8a/libonnxruntime.so',
+              role: 'other',
+              counts: {},
+            },
+          ],
+        });
+      },
     },
   ];
 

@@ -340,15 +340,6 @@ export const KNOWN_DEBT = [
       '而「一份设备字段 unknown 的画像」远好过「一份缺 device 的画像」（后者连推荐脚本都读不了）⇒ ⇒ 不是把失败说成成功。',
     when: '端脑侧改成「读不到设备信息就不出画像」时复核。',
   },
-  {
-    repo: 'shadow-mobile',
-    file: 'lib/services/mnn/mnn_runtime.dart',
-    kind: 'D1',
-    why:
-      '两处**都是合法回落**：① 模型 config 读不出来 ⇒ ⇒ 按 MNN 自己那份默认权重名（`llm.mnn`）去找（找不到就这一枚不列，另有判据管它）；' +
-      '② 目录走不动 ⇒ ⇒ 体积记 0（那一枚不会被推荐，而不是拿一个编出来的体积去推荐）。',
-    when: 'MNN 档改成「config 读不出就判失败」时复核。',
-  },
     {
     repo: 'shadow-mobile',
     file: 'lib/services/benchmark/device_benchmark.dart',
@@ -360,6 +351,14 @@ export const KNOWN_DEBT = [
     when: '格式判定改成「读不到就报错」或 TTS 回包也要求 JSON 时复核。',
   },
   {
+    repo: 'shadow-mobile',
+    file: 'lib/widgets/chat/media_preview.dart',
+    kind: 'D1',
+    why:
+      '放不了视频就**不放** ⇒ ⇒ 聊天页退回默认渐变底（不黑屏）⇒ ⇒ 视频那一格是空的，' +
+      '**没有谎称已播放**（界面只是没有那段视频）。',
+    when: '聊天页改成「放不了要出声」时复核。',
+  },  {
     repo: 'shadow-mobile',
     file: 'lib/widgets/chat/markdown_text.dart',
     kind: 'D1',
@@ -379,6 +378,40 @@ export const KNOWN_DEBT = [
     kind: 'R5',
     why: '**错误原文不是 JSON 形状** ⇒ ⇒ 落到原话摘录（截 160 字）⇒ ⇒ 不是把失败说成成功。',
     when: '错误原文必须结构化呈现时复核。',
+  },
+  {
+    repo: 'shadow-mobile',
+    file: 'lib/providers/chat_provider.dart',
+    kind: 'D1',
+    why:
+      '三处**都是合法回落**：① 停止那一轮时端脑没响应 ⇒ ⇒ 不弹红框（那会把「我按了停止」说成「它坏了」）' +
+      '⇒ ⇒ 走**本地兜底**（这一发本地断掉）；② 归档时抽文本失败 ⇒ ⇒ 抽文本不是归档（归档继续）；' +
+      '③ 换向量失败 ⇒ ⇒ 那一行**仍然是**上传时算的那个向量（不是没有）⇒ ⇒ 不许在这里报错。',
+    when: '这三处改成「失败要出声／要报错」时复核。',
+  },
+  {
+    repo: 'shadow-mobile',
+    file: 'lib/providers/neuron_pull_provider.dart',
+    kind: 'D1',
+    why:
+      '下载轮询失败 ⇒ ⇒ 不弹全局错误 ⇒ ⇒ 下一拍再试（界面已有任务快照可看）⇒ ⇒ 不是把失败说成成功。',
+    when: '轮询失败改成「必须出声」时复核。',
+  },
+  {
+    repo: 'shadow-mobile',
+    file: 'lib/widgets/brain/local_model_registration.dart',
+    kind: 'D1',
+    why:
+      '读不到「已注册模型」那一面 ⇒ ⇒ 往下走（目录面 ＋ 注册面那一支）⇒ ⇒ 读不到不是「没有已注册模型」。',
+    when: '注册面读不到改成「判失败」时复核。',
+  },
+  {
+    repo: 'shadow-desktop',
+    file: 'src/components/settings/MemoryResetCard.tsx',
+    kind: 'R5',
+    why:
+      '清完盘上要刷新列表 ⇒ ⇒ 刷新失败（读不到就说读不到，下一格自己会说）⇒ ⇒ 不许把失败说成「清空了」。',
+    when: '刷新失败改成「必须出声」时复核。',
   },
 ];
 

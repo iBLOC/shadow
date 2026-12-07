@@ -40,7 +40,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
-import '../mnn/mnn_output.dart';
+import '../output_judge.dart';
 import '../telencephalon/telencephalon_client.dart';
 import 'device_info.dart';
 
@@ -140,7 +140,7 @@ class DeviceBenchmarkRunner {
 
   /// 计时用的提示词。
   ///
-  /// ⚠️ **要够长**：输出太短（< 8 字）时 MnnOutput.judge 会判「短得没法
+  /// ⚠️ **要够长**：输出太短（< 8 字）时 OutputJudge.judge 会判「短得没法
   /// 测」⇒ ⇒ 那会把「模型跑通了」误报成「跑失败」。
   final String prompt;
 
@@ -309,7 +309,7 @@ class DeviceBenchmarkRunner {
     final text = reply.text ?? '';
     // ⚠️ **「出了字」不等于「出了人话」** —— 乱码照样能折出 token 数 ⇒ ⇒
     // 照样能报出一个像模像样的速度 ⇒ ⇒ 按文本判，不按秒表判。
-    final verdict = MnnOutput.judge(text);
+    final verdict = OutputJudge.judge(text);
     if (!verdict.ok) {
       return BenchRun(
         backend: backend,

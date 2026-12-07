@@ -189,10 +189,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelBenchmarkNoModels => 'No model on this device to evaluate';
 
   @override
-  String get modelBenchmarkUnavailable =>
-      'No usable MNN runtime on this device';
-
-  @override
   String modelBenchmarkSaved(Object path) {
     return 'Profile saved to $path';
   }

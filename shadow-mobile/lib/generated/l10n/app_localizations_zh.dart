@@ -179,9 +179,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelBenchmarkNoModels => '本机还没有可评估的模型';
 
   @override
-  String get modelBenchmarkUnavailable => '本机没有可用的 MNN 运行时';
-
-  @override
   String modelBenchmarkSaved(Object path) {
     return '画像已保存到 $path';
   }

@@ -10,7 +10,17 @@ BLE provisioning, device data) and the **embedded brain runtime host**
 ⚠️ **推理不在这层**（2026-11-08 用户拍板）：本地权重与云端供应商的推理
 **归 neuron 管** —— 请求体进进程内 adapter 管线（`EncephalonRuntime`
 的 `infer` ⇒ `/v1/chat/completions`，OpenAI 兼容）。这一层**不再有**
-本地推理实现（LiteRT 面已删除）。
+本地推理实现。
+
+⚠️ **2026-12-07：MNN 那一族也从宿主彻底移除了**（用户逐字：「所有推理
+后端都必须在 neuron 内部实现。Android 包不直接使用 MNN 和 LiteRT」）
+⇒ ⇒ 随 MNN 一起退役的是：**JNI 桥**（`cpp/mnn_bridge.cpp`）、
+**Kotlin 桥**（`mnn/MnnBridge.kt` ＋ `mnn/PrefrontalMNN.kt`）、
+**平台通道**（`com.ibloc.shadow/mnn`）、
+**随包运行时**（jniLibs 里的 `libMNN*.so` / `libllm.so` /
+`libdiffusion.so`）。
+⇒ ⇒ 宿主**零**推理后端 ⇒ ⇒ 落到哪个后端、是否走 QNN 等加速，
+**由 neuron 自己决定和暴露**。
 
 ## WHERE TO LOOK
 
@@ -57,6 +67,13 @@ Mobile App
 ⚠️ **已删除的通道**（2026-11-07/08 退役）：`litert`（本地推理）、
 `engine`（OpenAI 兼容 HTTP 面）`http_server`（MobileActionServer）
 —— 三个的后端都随 LiteRT/MNN 退役出仓。
+
+⚠️ **`com.ibloc.shadow/mnn` 也退役了**（2026-12-07）—— 那一族是宿主
+**自己**拼的 MNN 推理链（JNI 桥 ＋ 随包 `libllm.so` ＋ 通道）
+⇒ ⇒ 与「推理只归 neuron」这条不变量冲突 ⇒ ⇒ 整族移除。
+⚠️ **`com.ibloc.shadow/mnn_logs` 留着** —— 那只是 AppLog 抄送的
+**通道名沿用旧名**（里面装的是 AppLog，不是推理面）⇒ ⇒ 别把它读成
+「MNN 还在」⇒ ⇒ 两侧约定一致即可。
 
 ## ANTI-PATTERNS
 

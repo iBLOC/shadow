@@ -1,16 +1,11 @@
-/// On-device model benchmark sheet.
+/// ⚠️ **只剩端脑档**（2026-12-07）：宿主侧 MNN 直连链整条退役
+///（Kotlin/JNI 桥、随包 libMNN*.so、Dart 的 MnnRuntime、以及这一屏里
+/// 原来那条「MNN 档」）⇒ ⇒ 本机评估**只走 neuron**：盘上有什么问端脑，
+/// 再走端脑真发一次，测「这台设备上它多快」。
 ///
-/// ⚠️ **这一刀（2026-12-06）换掉了评估的引擎腿**：以前它只跑 **MNN 档**
-///（services/mnn/mnn_runtime.dart 的 MnnModelEvaluator）⇒ ⇒ 而那一档在
-/// 真机上**永远返回「本机还没有可评估的模型」**（盘上布局、格式判据、
-/// 引擎三处都对不上）⇒ ⇒ 用户点按钮什么都不会发生。
-///
-/// ⇒ 现在**两档都跑**：
-/// · **端脑档**（services/benchmark/device_benchmark.dart）—— 主力：问端脑
-///   盘上有什么，再走端脑真发一次，测「这台设备上它多快」。
-/// · **MNN 档** —— 保留：盘上真有 MNN 格式模型时它才有内容（仓内闸
-///   scripts/check-mnn-bridge-symbols.mjs 盯着那条链不许退化）。
-///
+/// ⇒ ⇒ 逐后端 × 加速开关的测量**不在这里** —— 那条归 benchmark
+///（走 neuron 的「强制指定后端」入口，见 benchmark/tools/neuron-android-cells.mjs），
+/// 宿主不许自己拼后端矩阵。///
 /// ⚠️ **The numbers are speed, not quality.** The sheet says so too: a
 /// faster model is not automatically a better model, and nothing here
 /// ranks answer quality.
@@ -28,23 +23,17 @@ import '../../generated/l10n/app_localizations.dart';
 import '../../providers/telencephalon_provider.dart';
 import '../../asr_engine.dart';
 import '../../services/benchmark/device_benchmark.dart';
-import '../../services/mnn/mnn_runtime.dart';
 import '../../tts_engine.dart';
 
 class ModelBenchmarkSheet extends ConsumerStatefulWidget {
   const ModelBenchmarkSheet({
     super.key,
     this.runner,
-    this.runMnnProfile = true,
     this.saveProfile = true,
   });
 
   /// **评估器注入点**（测试用）—— 不给就在 build 里按真脑的形状组装。
   final DeviceBenchmarkRunner? runner;
-
-  /// **要不要跑 MNN 档**（默认跑）—— MNN 档扫的是本地目录，慢甚至可能挂
-  /// ⇒ ⇒ 它**不许**拖住主路（端脑档的结果先出，MNN 档随后合并）。
-  final bool runMnnProfile;
 
   /// **要不要把画像落盘**（默认落）—— 落盘路径要问宿主（path_provider）⇒ ⇒
   /// 在没有宿主的单测环境里那一步会挂 ⇒ ⇒ 测试里关掉它。
@@ -222,47 +211,8 @@ class _ModelBenchmarkSheetState extends ConsumerState<ModelBenchmarkSheet> {
         _profile = brainProfile;
         _running = false;
       });
-      if (!widget.runMnnProfile) {
-        if (widget.saveProfile) {
-          final saved = await _saveProfile(brainProfile);
-          if (!mounted) return;
-          setState(() => _savedPath = saved);
-        }
-        return;
-      }
-      // ❷ **MNN 档**（保留）：盘上真有 MNN 格式模型时才有内容。
-      //    ⚠️ **MNN 档失败不许带走端脑档的结果** ⇒ ⇒ 隔离它 ⇒ ⇒ 照实记成
-      //    「这一档不通」（它的失败原话进 backends，不是把整轮评估变成失败）。
-      Map<String, dynamic> mnnProfile;
-      try {
-        // ⚠️ **运行时不在就不跑这一档** —— 没有 libmnnbridge 时逐个模型
-        // 试一遍纯属白等（而且每个都会报同一条 UnsatisfiedLink）。
-        final mnnUp = await MnnRuntime.isAvailable();
-        if (!mnnUp) {
-          mnnProfile = _emptyMnnProfile('本机没有可用的 MNN 运行时');
-        } else {
-          // ⚠️ **MNN 档不许拖住主路** —— 它扫的是本地目录（慢、甚至可能挂）
-          // ⇒ ⇒ 给它一个上限 ⇒ ⇒ 超时照实记成「这一档没跑完」。
-          mnnProfile = await MnnModelEvaluator()
-              .buildProfile()
-              .timeout(const Duration(seconds: 5));
-        }
-      } catch (e) {
-        mnnProfile = _emptyMnnProfile('$e');
-      }
-      final merged = mergeDeviceProfiles(<Map<String, dynamic>>[
-        brainProfile,
-        mnnProfile,
-      ]);
-      if (!mounted) return;
-      // ⚠️ **先出结果，再落盘** —— 落盘（写文件、读路径）慢或挂住都**不许**
-      // 把结果按住 ⇒ ⇒ 用户先看到「评估完了」，路径后补。
-      setState(() {
-        _profile = merged;
-        _running = false;
-      });
       if (widget.saveProfile) {
-        final saved = await _saveProfile(merged);
+        final saved = await _saveProfile(brainProfile);
         if (!mounted) return;
         setState(() => _savedPath = saved);
       }
@@ -274,17 +224,6 @@ class _ModelBenchmarkSheetState extends ConsumerState<ModelBenchmarkSheet> {
       });
     }
   }
-
-  /// 一份「这一档没跑」的空画像（失败原话进 backends，不吞）。
-  static Map<String, dynamic> _emptyMnnProfile(String reason) =>
-      <String, dynamic>{
-        'schema': 'shadow.device-model-profile/1',
-        'device': <String, dynamic>{},
-        'backends': <String, dynamic>{
-          'mnn': <String, dynamic>{'available': false, 'detail': reason},
-        },
-        'models': <Map<String, dynamic>>[],
-      };
 
   /// Write the profile where the host can pick it up (and where a human
   /// can pull it with `adb`).

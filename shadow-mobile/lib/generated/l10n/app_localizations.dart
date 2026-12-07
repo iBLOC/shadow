@@ -427,12 +427,6 @@ abstract class AppLocalizations {
   /// **'No model on this device to evaluate'**
   String get modelBenchmarkNoModels;
 
-  /// No description provided for @modelBenchmarkUnavailable.
-  ///
-  /// In en, this message translates to:
-  /// **'No usable MNN runtime on this device'**
-  String get modelBenchmarkUnavailable;
-
   /// No description provided for @modelBenchmarkSaved.
   ///
   /// In en, this message translates to:

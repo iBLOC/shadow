@@ -89,7 +89,7 @@ libencephalon.so（Rust）
 
 ## 后台运行
 
-「客户端需要支持后台运行」（v2.9）：Android **前台服务**（`flutter_foreground_task ^11`）保活 App 进程 —— 端脑（`libencephalon.so`）、MNN 引擎（NSD 广播）、BLE、USB 音频都活在进程里，进程活着它们就都活着。
+「客户端需要支持后台运行」（v2.9）：Android **前台服务**（`flutter_foreground_task ^11`）保活 App 进程 —— 端脑（`libencephalon.so`，内含 neuron 与它的推理面）、BLE、USB 音频都活在进程里，进程活着它们就都活着。
 
 - 常驻通知「Shadow 正在后台运行」＋ 通知上的「停止」按钮；**划掉任务服务仍在**（`stopWithTask: false`，常驻语义）。
 - 开关在 设置 → 运行时 → **后台常驻**（`AppConfigService.backgroundKeepAlive`，默认开）；端脑启动成功后自动拉起（`backgroundRunProvider.ensureRunningIfEnabled`）。
@@ -101,7 +101,7 @@ libencephalon.so（Rust）
 ## 已知边界
 
 - **`PrefrontalClient` 说的是旧方言** —— 路径是 `/api/sessions`、`/api/agents`、`/api/skills`、`/api/soul/*`、`/api/mcp/servers`、`/api/providers`、`/hippocampus/api/*`，与端脑方言**没有交集**。**仍走它**的只有四页：**灵魂 / 记忆 / 群组 / 身份**（`soul_screen` / `memory_screen` / `group_screen` / `identity_provider`）⇒ ⇒ 任务、提供商、MCP、agent 列表**已经迁到端脑方言**，技能页走**本地 sqflite**（不走它）。把 client 指向嵌入式大脑只会把「连接被拒」换成「404」，更难排查。
-- **本地推理引擎（MNN）还在，但**没接上**任何调用通道** —— `com.ibloc.shadow/mnn` 这个 MethodChannel **没有注册 handler** ⇒ ⇒ 随包的 `libMNN*.so` 是死重量；**LiteRT 已经出仓**（`litert/LitertEngine.kt` 与 `litertlm-android` 依赖都已删）。对话路径只有端脑一条。
+- **宿主零推理后端** —— MNN 那一族（JNI 桥 `cpp/mnn_bridge.cpp` ＋ Kotlin 桥 `kotlin/.../mnn/` ＋ 随包 `libMNN*.so`）与 LiteRT（`litert/LitertEngine.kt` 与 `litertlm-android` 依赖）都已整体退役（2026-12-07）⇒ ⇒ App 里**不再有**任何推理运行时、也没有推理调用通道 ⇒ ⇒ 推理后端一律由 neuron 自己实现并暴露，对话/推理路径只有端脑一条。
 - **`libencephalon.so` 不入库** —— 它是兄弟仓 `encephalon` 的交叉编译产物（Android 侧是 cdylib，Kotlin 侧 `System.loadLibrary("encephalon")`）。构建后拷进 `android/app/src/main/jniLibs/<abi>/libencephalon.so`。缺失时 App **不会崩**：加载失败被 catch，运行时优雅降级。
 - **ABI**：只出 `arm64-v8a`。
   ⚠️ **2026-11-11 订正**：此前这里写的是「`arm64-v8a` 与 `x86_64`」—— **那是错的**

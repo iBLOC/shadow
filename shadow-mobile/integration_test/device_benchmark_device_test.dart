@@ -93,9 +93,6 @@ void main() {
             home: Scaffold(
               body: ModelBenchmarkSheet(
                 runner: runner,
-                // ⚠️ MNN 档在真机上会扫本地目录（慢）且端脑档已覆盖
-                // 「端脑真跑得动的」⇒ ⇒ 这一格只测主路。
-                runMnnProfile: false,
                 // ⚠️ 落盘要问宿主路径（这里是真设备，能落）⇒ ⇒ 保留。
                 saveProfile: true,
               ),

@@ -1,0 +1,95 @@
+{
+  "name": "neuron-android-e2e",
+  "description": "neuron × Android 真机矩阵的 e2e 套件：两条固定提示词（一条判对错、一条测吞吐），口径与 benchmark/tools/neuron-android-cells.mjs 完全一致 —— 同一份提示词、同一套生成参数（max_tokens=64 / temperature=0）、同一套测量口径与打分。",
+  "tasks": [
+    {
+      "id": "llm-correctness-arith",
+      "capability": "llm",
+      "kind": "correctness",
+      "instruction": "只回答一个数字，不要解释：17 + 25 等于几？",
+      "expect_contains": "42",
+      "scorer": {
+        "kind": "contains",
+        "all_of": [
+          "42"
+        ],
+        "any_of": []
+      }
+    },
+    {
+      "id": "llm-throughput-chinese",
+      "capability": "llm",
+      "kind": "throughput",
+      "instruction": "请用中文写一段大约 150 字的话，介绍大语言模型是什么。",
+      "scorer": {
+        "kind": "contains",
+        "all_of": [],
+        "any_of": []
+      }
+    },
+    {
+      "id": "llm-arithmetic",
+      "capability": "llm",
+      "kind": "correctness",
+      "instruction": "What is 17 * 23? Reply with just the number.",
+      "expect_contains": "391",
+      "scorer": {
+        "kind": "exact-match",
+        "expected": "391"
+      }
+    },
+    {
+      "id": "llm-pong",
+      "capability": "llm",
+      "kind": "correctness",
+      "instruction": "Reply with exactly the single word: PONG",
+      "expect_contains": "PONG",
+      "scorer": {
+        "kind": "exact-match",
+        "expected": "PONG"
+      }
+    },
+    {
+      "id": "llm-json",
+      "capability": "llm",
+      "kind": "correctness",
+      "instruction": "Return a single JSON object with keys \"name\" set to \"Alice\" and \"age\" set to 30. Output only the JSON, no markdown fences, no commentary.",
+      "expect_contains": "\"name\"",
+      "scorer": {
+        "kind": "contains",
+        "all_of": [
+          "\"name\"",
+          "\"age\"",
+          "Alice",
+          "30"
+        ],
+        "any_of": []
+      }
+    },
+    {
+      "id": "llm-letter-count",
+      "capability": "llm",
+      "kind": "correctness",
+      "instruction": "How many times does the letter 'r' appear in the word 'strawberry'? Reply with just the number.",
+      "expect_contains": "3",
+      "scorer": {
+        "kind": "exact-match",
+        "expected": "3"
+      }
+    },
+    {
+      "id": "llm-chinese-capital",
+      "capability": "llm",
+      "kind": "correctness",
+      "instruction": "中国的首都是哪里？只回答城市名。",
+      "expect_contains": "北京",
+      "scorer": {
+        "kind": "contains",
+        "all_of": [
+          "北京"
+        ],
+        "any_of": []
+      }
+    }
+  ]
+}

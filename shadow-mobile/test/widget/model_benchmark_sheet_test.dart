@@ -71,7 +71,6 @@ void main() {
   Future<void> pumpSheet(
     WidgetTester tester, {
     required DeviceBenchmarkRunner runner,
-    bool runMnnProfile = false,
     bool saveProfile = false,
   }) async {
     await tester.pumpWidget(
@@ -87,7 +86,6 @@ void main() {
           home: Scaffold(
             body: ModelBenchmarkSheet(
               runner: runner,
-              runMnnProfile: runMnnProfile,
               saveProfile: saveProfile,
             ),
           ),
@@ -158,38 +156,6 @@ void main() {
     expect(find.textContaining('端脑没起来'), findsOneWidget);
   });
 
-  testWidgets('MNN 档慢/挂也不许按住主路：端脑档的结果照样先出来', (
-    WidgetTester tester,
-  ) async {
-    await pumpSheet(
-      tester,
-      runMnnProfile: true,
-      runner: buildRunner(
-        catalog: <NeuronCatalogEntry>[
-          NeuronCatalogEntry(
-            id: 'llm/demo-llm',
-            engine: 'llm',
-            available: true,
-            sizeBytes: 1024,
-            fileCount: 1,
-            engineImpl: 'candle',
-          ),
-        ],
-      ),
-    );
-
-    await tester.tap(find.byType(FilledButton));
-    await tester.pump();
-    await tester.pump();
-
-    // ⚠️ MNN 档在单测环境里拿不到路径（会挂）⇒ ⇒ 但端脑档的结果**已经**
-    // 画出来了 ⇒ ⇒ 「慢的那一档不许按住主路」这一格承重。
-    expect(find.textContaining('demo-llm'), findsOneWidget);
-
-    // 把假时钟推过 MNN 档的兜底上限（5 秒）⇒ ⇒ 它的 timer 触发 ⇒ ⇒
-    // 测试末尾不会留下「未触发的 timer」。
-    await tester.pump(const Duration(seconds: 6));
-  });
 
   testWidgets('跑失败照实：端脑的原话画在界面上', (
     WidgetTester tester,

@@ -2,9 +2,9 @@
 ///
 /// ⚠️ **「出了字」不等于「出了人话」。**
 ///
-/// MNN's OpenCL / Vulkan **LLM** legs do not answer on a real phone: the
-/// bench measured OpenCL returning "all F" garbage and Vulkan hanging
-/// silently (`bench-tools/android-bench-results/REPORT.md`, section 二).
+/// GPU legs (OpenCL / Vulkan) do not answer on a real phone: the bench
+/// measured OpenCL returning "all F" garbage and Vulkan hanging silently
+/// (`bench-tools/android-bench-results/REPORT.md`, section 二).
 /// Garbage still has characters ⇒ ⇒ it still converts into a token count
 /// ⇒ ⇒ it still produces a **plausible speed** ⇒ ⇒ a **fake number** in the
 /// profile — the same "failure that looks like success" family as the
@@ -17,10 +17,10 @@
 library;
 
 /// The verdict for one generated text.
-class MnnOutput {
-  const MnnOutput.ok(this.text) : reason = null;
+class OutputJudge {
+  const OutputJudge.ok(this.text) : reason = null;
 
-  const MnnOutput.fail(this.reason) : text = null;
+  const OutputJudge.fail(this.reason) : text = null;
 
   /// The usable text (null when the run failed).
   final String? text;
@@ -46,15 +46,15 @@ class MnnOutput {
 
   /// Judge one raw generation.
   ///
-  /// Returns [MnnOutput.fail] with the reason when the text cannot be
+  /// Returns [OutputJudge.fail] with the reason when the text cannot be
   /// trusted, so the caller records a **failed run** instead of a speed.
-  static MnnOutput judge(String? raw) {
+  static OutputJudge judge(String? raw) {
     final trimmed = (raw ?? '').trim();
     if (trimmed.isEmpty) {
-      return const MnnOutput.fail('generation produced no text');
+      return const OutputJudge.fail('generation produced no text');
     }
     if (trimmed.length < minChars) {
-      return MnnOutput.fail(
+      return OutputJudge.fail(
           'generation produced only ${trimmed.length} chars (too short to measure)');
     }
 
@@ -67,7 +67,7 @@ class MnnOutput {
       counts[ch] = (counts[ch] ?? 0) + 1;
     }
     if (nonSpace == 0) {
-      return const MnnOutput.fail('generation produced only whitespace');
+      return const OutputJudge.fail('generation produced only whitespace');
     }
 
     var top = 0;
@@ -76,10 +76,10 @@ class MnnOutput {
     }
     final share = top / nonSpace;
     if (share > maxCharShare) {
-      return MnnOutput.fail('generation looks degenerate '
+      return OutputJudge.fail('generation looks degenerate '
           '(one character is ${(share * 100).round()}% of the output)');
     }
 
-    return MnnOutput.ok(trimmed);
+    return OutputJudge.ok(trimmed);
   }
 }

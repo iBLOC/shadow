@@ -27,6 +27,7 @@ pub mod config;
 pub mod desktop_agent;
 pub mod gaia_import;
 pub mod hippocampus_shim;
+pub mod neuron_android;
 pub mod rule_engine_agent;
 pub mod runner;
 pub mod scorer;
@@ -44,6 +45,10 @@ pub use config::{AgentSpec, AgentsConfig, JudgeConfig};
 pub use hippocampus_shim::{
     BranchReason, CompressionEvent, CompressionStrategy, DriftEvent, HippocampusLike,
     LocalHippocampusShim, SessionCheckpoint, TextSummarizer,
+};
+pub use neuron_android::{
+    AndroidBenchReport, AndroidMatrix, BenchOptions, CellOutcome, CellResult, Correctness,
+    CorrectnessVerdict, DeviceTelemetry, MatrixCell, PlanOptions, Reason, ReasonKind,
 };
 pub use runner::{AgentSummary, Report, Runner, RunnerConfig, TaskResult};
 pub use suite::Suite;

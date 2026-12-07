@@ -1,0 +1,70 @@
+{
+  "schema": "shadow.neuron-change-manifest/1",
+  "note": "⚠️ **本次 Android benchmark 有一部分改动不在 shadow 工作树里** —— 它们在 neuron 仓（绝对路径见 neuron_repo.abs_path）⇒ ⇒ **不会随 shadow 的合并/PR 走** ⇒ ⇒ 接手的人必须知道：还要单独把 neuron 的这几处改动带过去。",
+  "neuron_repo": {
+    "abs_path": "C:\\Projects\\iBLOC\\neuron",
+    "note": "这台机器上的实际位置（换机器要重新定位）⇒ ⇒ 报告里的读数绑定的是**这个** checkout 的内容，不是某个可下载的 commit。",
+    "in_shadow_worktree": false,
+    "follows_shadow_merge": false
+  },
+  "verification": "每条改动的 anchors 都会被矩阵生成器**回源核对**（那个文件里还有没有这段标识）⇒ ⇒ 清单与 neuron 源码脱节 ⇒ ⇒ 生成器判不了（退出码 2）。",
+  "changes": [
+    {
+      "file": "src/config.rs",
+      "knife": "测试 pin 入口（后端固定 ＋ 加速固定）",
+      "why": "benchmark 要把「模型 × 后端 × 加速档」这一格钉死；生产路径的自动调度跑不出多后端对照。",
+      "anchors": [
+        "test_backend_pin",
+        "test_accel_pin",
+        "parse_pin"
+      ]
+    },
+    {
+      "file": "src/accel.rs",
+      "knife": "pin 压过生产开关 ＋ MNN 加速旋钮（NEURON_MNN_DEVICE）",
+      "why": "① requested_dtype / requested_mistralrs_isq_bits / requested_flash_attn 三处让 pin 优先于生产开关；② 登记 MNN 那一族加速档的取值（cpu/opencl/vulkan/npu），MNN 运行时接线后直接复用这一个旋钮。",
+      "anchors": [
+        "requested_dtype",
+        "requested_mistralrs_isq_bits",
+        "requested_flash_attn",
+        "requested_mnn_device",
+        "NEURON_MNN_DEVICE"
+      ]
+    },
+    {
+      "file": "src/server/state.rs",
+      "knife": "能力槽分派让 pin 优先于生产环境变量",
+      "why": "不压过生产开关的话，benchmark 钉的后端会被 NEURON_LLM_RUNTIME 之类的生产变量盖掉 ⇒ ⇒ 读到的是别的后端的数字。",
+      "anchors": [
+        "TEST PIN active"
+      ]
+    },
+    {
+      "file": "src/server/handlers.rs",
+      "knife": "GET /v1/test/pin 读回面（含 mnn-device 旋钮）",
+      "why": "benchmark 要证明这一格**真的**跑在钉住的后端与加速档上 ⇒ ⇒ 读回面吐的是生效值，不是注册表里的标签。",
+      "anchors": [
+        "/v1/test/pin",
+        "mnn-device",
+        "test_pin"
+      ]
+    },
+    {
+      "file": "src/server/mod.rs",
+      "knife": "把读回面挂上路由",
+      "why": "面在但路由没挂 ⇒ ⇒ 真机读到的是 404（这一族病在 2026-12-07 的另一刀里出现过）。",
+      "anchors": [
+        "test_pin"
+      ]
+    },
+    {
+      "file": "src/bench/model_matrix.rs",
+      "knife": "MNN 后端位登记（**预留位**，不动生产分派）",
+      "why": "让矩阵能看见 mnn 这一列并给出精确原因（登记了但运行时没接线）⇒ ⇒ 没有 cargo feature `mnn`，`default_rows()` 永远不会产出 mnn 行 ⇒ ⇒ 生产路径不受影响。",
+      "anchors": [
+        "id: \"mnn\"",
+        "(Capability::Llm, \"mnn\")"
+      ]
+    }
+  ]
+}

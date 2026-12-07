@@ -5,7 +5,7 @@ import '../../l10n/current_l10n.dart';
 
 /// 后台常驻服务 —— Android 前台服务保活的 Dart 侧薄封装。
 ///
-/// 客户端要求「支持后台运行」：端脑（libencephalon.so）与 MNN 引擎都活在
+/// 客户端要求「支持后台运行」：端脑（libencephalon.so，含 neuron）都活在
 /// App 进程里，一切后台/息屏进程就可能被系统掐掉。前台服务 + 常驻通知是
 /// Android 的标准保活契约（Android 14+ 必须带 dataSync 类型，manifest 已配对）。
 ///
