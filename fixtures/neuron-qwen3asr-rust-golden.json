@@ -1,0 +1,32 @@
+{
+  "note": "Rust 独立实现产出的 Qwen3-ASR 基准（AuT 音频塔 + 多模态投影器 + Qwen3 0.6B 贪心解码，fp32/CPU；上游语义逐条对齐 transformers 5.17）。形状与 fixtures/neuron-qwen3asr-upstream-golden.json 同构。",
+  "model": "Qwen/Qwen3-ASR-0.6B",
+  "samples": {
+    "en": "C:\\Users\\87462\\.neuron\\models\\asr\\sensevoice-small\\en.wav",
+    "zh": "C:\\Users\\87462\\.neuron\\models\\asr\\sensevoice-small\\zh.wav"
+  },
+  "results": {
+    "en": "language English<asr_text>The tribal chief then called for the boy and presented him with fifty pieces of gold.<|im_end|>",
+    "zh": "language Chinese<asr_text>開放時間：早上九點至下午五點。<|im_end|>"
+  },
+  "diagnostics": {
+    "en": {
+      "samples": 114432,
+      "mel_frames": 715,
+      "padded_frames": 800,
+      "audio_tokens": 104,
+      "audio_embeds": 104,
+      "prompt_tokens": 117,
+      "generated_tokens": 21
+    },
+    "zh": {
+      "samples": 89472,
+      "mel_frames": 559,
+      "padded_frames": 600,
+      "audio_tokens": 78,
+      "audio_embeds": 78,
+      "prompt_tokens": 91,
+      "generated_tokens": 15
+    }
+  }
+}

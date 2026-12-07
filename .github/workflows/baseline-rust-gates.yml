@@ -89,6 +89,9 @@ jobs:
       - name: ASR (Whisper) baseline parity
         run: node scripts/run-gate-once.mjs scripts/check-asr-baseline-parity.mjs
 
+      - name: Qwen3-ASR baseline parity
+        run: node scripts/run-gate-once.mjs scripts/check-qwen3asr-baseline-parity.mjs
+
       # ⚠️ **Python 残留面** —— 「仓里还剩几个 .py、各自为什么留在这」
       #   **不许靠叙述** ⇒ ⇒ 两仓每一支被跟踪的 .py 都必须有一份登记（分类 ＋ 理由
       #   ＋ 能不能 Rust 化）⇒ ⇒ 新增一支 .py 而忘了登记 ⇒ ⇒ 闸红。
