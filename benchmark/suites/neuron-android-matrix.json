@@ -1,6 +1,6 @@
 {
   "schema": "shadow.neuron-android-matrix/1",
-  "generated_at": "2026-12-07T10:31:50.256Z",
+  "generated_at": "2026-12-07T11:38:34.719Z",
   "generator": "scripts/gen-neuron-android-matrix.mjs",
   "neuron_dir": "C:\\Projects\\iBLOC\\neuron",
   "device": {
@@ -93,7 +93,9 @@
         "candle",
         "speaker-embedding",
         "voxcpm",
-        "sherpa"
+        "sherpa",
+        "mnn",
+        "llamacpp"
       ],
       "gpu_backend": null
     },
@@ -188,11 +190,12 @@
       },
       {
         "file": "src/server/state.rs",
-        "knife": "能力槽分派让 pin 优先于生产环境变量 ＋ **MNN 的生产分派分支**（Some(\"mnn\")）",
-        "why": "不压过生产开关的话，benchmark 钉的后端会被 NEURON_LLM_RUNTIME 之类的生产变量盖掉 ⇒ ⇒ 读到的是别的后端的数字。",
+        "knife": "能力槽分派让 pin 优先于生产环境变量 ＋ MNN 的生产分派分支 ＋ 第六轮：客户端的装得下吗视图改用与准入门同一把尺（memory_fit_for → estimate_for_with_artifact）",
+        "why": "不压过生产开关的话，benchmark 钉的后端会被 NEURON_LLM_RUNTIME 之类的生产变量盖掉 ⇒ ⇒ 读到的是别的后端的数字；客户端置灰与准入若用两把尺，用户看到的装不下就与真机结果不一致。",
         "anchors": [
           "TEST PIN active",
-          "Some(\"mnn\")"
+          "Some(\"mnn\")",
+          "estimate_for_with_artifact"
         ]
       },
       {
@@ -255,11 +258,12 @@
       },
       {
         "file": "src/llm/registry.rs",
-        "knife": "加载面的 MNN 分支（把注册面用的那份根原样递下去）",
-        "why": "注册面用 config.model_dirs 找到权重 ⇒ ⇒ 加载面必须读**同一份** ⇒ ⇒ 否则同一个模型被判成两个相反的结论（真机逐字：「引擎注册上了、权重找不到」）。",
+        "knife": "注册表分派到具体后端 ＋ 第六轮：按后端报盘上真实权重字节（weight_bytes_on_disk）",
+        "why": "调度器的估算要按这一条腿真实占多少字节来判 ⇒ ⇒ 同一枚 id 在不同后端上的形态不同 ⇒ ⇒ 必须由注册项分派到具体运行时去报，不能按 id 在表里查。",
         "anchors": [
           "LlmImpl::Mnn",
-          "MnnLlmRuntime load failed"
+          "MnnLlmRuntime load failed",
+          "weight_bytes_on_disk"
         ]
       },
       {
@@ -310,10 +314,11 @@
       },
       {
         "file": "docs/concepts/scheduler.md",
-        "knife": "pin 与调度器的边界",
-        "why": "pin 覆盖的是「用哪个后端/哪一档」，不覆盖调度策略（预算/租约/LRU/空闲）⇒ ⇒ 边界必须写明，免得把 pin 当成生产语义。",
+        "knife": "pin 与调度器的边界 ＋ 第六轮：How a model size is estimated（四级取值顺序 / 量化档不再按 f32 计价 / 客户端视图与准入门同一把尺）",
+        "why": "pin 覆盖的是用哪个后端哪一档，不覆盖调度策略（预算/租约/LRU/空闲）⇒ ⇒ 边界必须写明，免得把 pin 当成生产语义；估算口径必须写明，否则同一个模型被估大 3–5 倍这类偏差没法自证。",
         "anchors": [
-          "Test pins vs. the scheduler"
+          "Test pins vs. the scheduler",
+          "How a model size is estimated"
         ]
       },
       {
@@ -381,10 +386,11 @@
       },
       {
         "file": "docs/zh/concepts/scheduler.md",
-        "knife": "pin 与调度器的边界",
-        "why": "pin 覆盖的是「用哪个后端/哪一档」，不覆盖调度策略（预算/租约/LRU/空闲）⇒ ⇒ 边界必须写明，免得把 pin 当成生产语义。",
+        "knife": "调度器估算一节（中英镜像）：权重占多少字节，是怎么估的",
+        "why": "英文页改了口径，中文页必须同改 ⇒ ⇒ 否则中文读者拿到的仍是按参数量 × f32 那套过期口径。",
         "anchors": [
-          "测试 pin 与调度器的关系"
+          "测试 pin 与调度器的关系",
+          "权重占多少字节"
         ]
       },
       {
@@ -402,6 +408,43 @@
         "why": "内容页搬到 benchmarks/ 之后，这一页是桩 ⇒ ⇒ 桩要指路。",
         "anchors": [
           "/benchmarks/"
+        ]
+      },
+      {
+        "file": "src/scheduler/profile.rs",
+        "knife": "第六轮：权重形态感知 ＋ artifact 优先的估算（WeightForm / parse_weight_form / estimate_with_artifact）",
+        "why": "原先按参数量 × f32 计价 ⇒ ⇒ 量化 GGUF 被当成 f32 估（2.68 GB 的 Q8_0 被判成 ~10.4 GB）⇒ ⇒ 端侧凡是走 GGUF 的模型都先被这道门挡一次；有 artifact 时按盘上真实字节 × 开销系数，没有才回落到形态感知的参数量启发式。",
+        "anchors": [
+          "WeightForm",
+          "parse_weight_form",
+          "estimate_with_artifact",
+          "bytes_per_param"
+        ]
+      },
+      {
+        "file": "src/scheduler/mod.rs",
+        "knife": "第六轮：调度器认 artifact 字节（Waiter.artifact_bytes / acquire_with_artifact / estimate_for_with_artifact）",
+        "why": "排队与准入两处都必须用同一把尺，否则排队时按表估、准入时按真实字节判 ⇒ ⇒ 用户看到的等待时长与真正放行对不上。",
+        "anchors": [
+          "artifact_bytes",
+          "acquire_with_artifact",
+          "estimate_for_with_artifact"
+        ]
+      },
+      {
+        "file": "src/llm/llamacpp_runtime.rs",
+        "knife": "第六轮：GGUF 在盘上的真实字节（gguf_bytes_on_disk：单文件取长度，分片集按同前缀求和，mmproj 不计）",
+        "why": "GGUF 是分片的（一个模型多个 -0000N-of-000M 文件）⇒ ⇒ 只看单个文件会低估一半以上 ⇒ ⇒ 估算路径必须自己数盘上的那一组。",
+        "anchors": [
+          "gguf_bytes_on_disk"
+        ]
+      },
+      {
+        "file": "src/server/dispatch.rs",
+        "knife": "第六轮：准入前把盘上真实字节交给调度器（weight_bytes_on_disk → acquire_with_artifact）",
+        "why": "准入门是最后一道真实判定 ⇒ ⇒ 它必须拿到这一条腿真实的权重字节 ⇒ ⇒ 否则客户端看到的可用与真机放行会出现分叉。",
+        "anchors": [
+          "weight_bytes_on_disk"
         ]
       }
     ]
@@ -1074,7 +1117,7 @@
     {
       "id": "llamacpp",
       "family": "neuron-rust",
-      "label": "neuron llama.cpp 腿（Rust / GGUF）—— **已接线**（cargo feature `llamacpp`）｜**bench 侧独立实例才带**（产品渠道还没带 ⇒ 见 known_gaps.mobile-llamacpp-hop）",
+      "label": "neuron llama.cpp 腿（Rust / GGUF）—— **已接线**（cargo feature `llamacpp`）｜**2026-12-07 起进了产品渠道**（端脑 ＋ 大脑两跳转发 ＋ `mobile-base` 蕴含 ⇒ ⇒ App 的 libencephalon.so 带上了它）",
       "accel_switches": [
         "device=cpu",
         "device=cuda",
@@ -1090,9 +1133,7 @@
         "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
         "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
       ],
-      "bench_features": [
-        "llamacpp"
-      ],
+      "bench_features": [],
       "wiring": "wired",
       "wiring_reason": "neuron 侧**已接线**：① cargo feature `llamacpp`（Cargo.toml:614；llama-cpp-2 从源码编 llama.cpp）；② LLM 运行时 src/llm/llamacpp_runtime.rs（GGUF 直读，分片 GGUF 也认）；③ 生产分派里有 `Some(\"llamacpp\")` 分支（src/server/state.rs:199）⇒ ⇒ 这一格今天跑得起来（真机产物已编出，见 android_note）。",
       "android_note": "⚠️ **这一版 llama.cpp 的产物里没有 GPU 后端**：neuron 的 Cargo.toml 只有 `llamacpp`（:614）与 `llamacpp-cuda`（:556），**没有** vulkan 那一档 ⇒ ⇒ llama.cpp 的产物里 strings 查不到 `vkCreateInstance` / `ggml_vk`（同一台机上带 MNN 的那份产物**能**查到）⇒ ⇒ `device=vulkan` 那一格**全层回落 CPU**（llama.cpp 自己读回 `supports_gpu_offload=false`）⇒ ⇒ **那一格只能记「回落 CPU」，不是 Vulkan 读数**。⚠️ **交叉编译的卡点是 CMake 生成器**：llama-cpp-sys-2 的 build.rs 在 Windows 上默认选 Visual Studio 生成器（MSBuild）⇒ 交叉编译到 Android 直接炸（`MSBUILD : error MSB1009: 项目文件不存在。开关:install.vcxproj`）⇒ ⇒ 必须显式 `CMAKE_GENERATOR=Ninja`；**libclang 不是前置**（绑定是预生成的，已入库）。⚠️ 设备侧还要 NDK 的 `libc++_shared.so`。",
@@ -1276,7 +1317,7 @@
     {
       "id": "mnn",
       "family": "neuron-rust+cpp",
-      "label": "neuron MNN 腿（Rust FFI → MNN C++ 运行时）—— **已接线**（cargo feature `mnn`）｜**bench 侧独立实例才带**（产品渠道还没带 ⇒ 见 known_gaps.mobile-mnn-hop）",
+      "label": "neuron MNN 腿（Rust FFI → MNN C++ 运行时）—— **已接线**（cargo feature `mnn`）｜**2026-12-07 起进了产品渠道**（端脑 ＋ 大脑两跳转发 ＋ `mobile-base` 蕴含；MNN 的 C++ **静态**编进 .so ⇒ ⇒ APK 里没有 libMNN*.so）｜`mnn-vulkan` 仍是 bench 侧那一档",
       "accel_switches": [
         "mnn-device=cpu",
         "mnn-device=opencl",
@@ -1301,10 +1342,7 @@
         "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
         "shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(llm.mnn.weight)"
       ],
-      "bench_features": [
-        "mnn",
-        "mnn-vulkan"
-      ],
+      "bench_features": [],
       "wiring_derived": "wired"
     }
   ],
@@ -1428,6 +1466,9 @@
         "android"
       ],
       "values_source": "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+      "bench_features": [
+        "mnn-vulkan"
+      ],
       "source": [
         "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
         "shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(MNN_FORWARD_CPU / MNN_FORWARD_OPENCL / MNN_FORWARD_VULKAN / MNN_FORWARD_NPU)"
@@ -1442,6 +1483,9 @@
         "android"
       ],
       "values_source": "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+      "bench_features": [
+        "mnn-vulkan"
+      ],
       "source": [
         "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
         "shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(MNN_FORWARD_CPU / MNN_FORWARD_OPENCL / MNN_FORWARD_VULKAN / MNN_FORWARD_NPU)"
@@ -1457,6 +1501,9 @@
       ],
       "note": "⚠️ 这一档在**这台基准机上今天测不出来** —— 不是 MNN 的问题：/dev/adsprpc-smd 权限位是 crw-rw-r--（owner 才可写）⇒ app 域与 shell 域都开不了 DSP 节点 ⇒ QNN transport 4000 → deviceCreate 14001 → segfault（证据：host:bench-tools/android-bench-results/REPORT.md）。",
       "values_source": "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+      "bench_features": [
+        "mnn-vulkan"
+      ],
       "source": [
         "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
         "shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(MNN_FORWARD_CPU / MNN_FORWARD_OPENCL / MNN_FORWARD_VULKAN / MNN_FORWARD_NPU)"
@@ -8934,12 +8981,9 @@
       "runtime_env": "NEURON_LLM_RUNTIME",
       "neuron_engine_impl": "litert",
       "status": "needs-device-weights",
-      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜权重这一侧是齐的（bench payload 里已有这枚模型的 .mnn 四件套：图 llm.mnn ＋ 分离权重 llm.mnn.weight ＋ tokenizer.mtok ＋ config.json，四件必须同目录）⇒ ⇒ 这一格只差设备上的权重。｜这一档靠 **bench 侧独立 neuron 实例**额外开的 mnn、mnn-vulkan（产品渠道 mobile-android 今天还没带 ⇒ ⇒ 那一跳登记在 known_gaps）",
-      "product_channel_ready": false,
-      "bench_only_features": [
-        "mnn",
-        "mnn-vulkan"
-      ],
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜权重这一侧是齐的（bench payload 里已有这枚模型的 .mnn 四件套：图 llm.mnn ＋ 分离权重 llm.mnn.weight ＋ tokenizer.mtok ＋ config.json，四件必须同目录）⇒ ⇒ 这一格只差设备上的权重。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
       "source": [
         "neuron:src/bench/model_matrix.rs@(\"qwen2.5-1.5b\")",
         "neuron:src/server/state.rs@(Some(\"mnn\"))",
@@ -8966,10 +9010,9 @@
       "runtime_env": "NEURON_LLM_RUNTIME",
       "neuron_engine_impl": "litert",
       "status": "needs-device-weights",
-      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜权重这一侧是齐的（bench payload 里已有这枚模型的 .mnn 四件套：图 llm.mnn ＋ 分离权重 llm.mnn.weight ＋ tokenizer.mtok ＋ config.json，四件必须同目录）⇒ ⇒ 这一格只差设备上的权重。｜这一档靠 **bench 侧独立 neuron 实例**额外开的 mnn、mnn-vulkan（产品渠道 mobile-android 今天还没带 ⇒ ⇒ 那一跳登记在 known_gaps）",
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜权重这一侧是齐的（bench payload 里已有这枚模型的 .mnn 四件套：图 llm.mnn ＋ 分离权重 llm.mnn.weight ＋ tokenizer.mtok ＋ config.json，四件必须同目录）⇒ ⇒ 这一格只差设备上的权重。｜这一档靠 **bench 侧独立 neuron 实例**额外开的 mnn-vulkan（产品渠道 mobile-android 今天还没带 ⇒ ⇒ 那一跳登记在 known_gaps）",
       "product_channel_ready": false,
       "bench_only_features": [
-        "mnn",
         "mnn-vulkan"
       ],
       "source": [
@@ -8998,10 +9041,9 @@
       "runtime_env": "NEURON_LLM_RUNTIME",
       "neuron_engine_impl": "litert",
       "status": "needs-device-weights",
-      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜权重这一侧是齐的（bench payload 里已有这枚模型的 .mnn 四件套：图 llm.mnn ＋ 分离权重 llm.mnn.weight ＋ tokenizer.mtok ＋ config.json，四件必须同目录）⇒ ⇒ 这一格只差设备上的权重。｜这一档靠 **bench 侧独立 neuron 实例**额外开的 mnn、mnn-vulkan（产品渠道 mobile-android 今天还没带 ⇒ ⇒ 那一跳登记在 known_gaps）",
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜权重这一侧是齐的（bench payload 里已有这枚模型的 .mnn 四件套：图 llm.mnn ＋ 分离权重 llm.mnn.weight ＋ tokenizer.mtok ＋ config.json，四件必须同目录）⇒ ⇒ 这一格只差设备上的权重。｜这一档靠 **bench 侧独立 neuron 实例**额外开的 mnn-vulkan（产品渠道 mobile-android 今天还没带 ⇒ ⇒ 那一跳登记在 known_gaps）",
       "product_channel_ready": false,
       "bench_only_features": [
-        "mnn",
         "mnn-vulkan"
       ],
       "source": [
@@ -9030,10 +9072,9 @@
       "runtime_env": "NEURON_LLM_RUNTIME",
       "neuron_engine_impl": "litert",
       "status": "needs-device-weights",
-      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜权重这一侧是齐的（bench payload 里已有这枚模型的 .mnn 四件套：图 llm.mnn ＋ 分离权重 llm.mnn.weight ＋ tokenizer.mtok ＋ config.json，四件必须同目录）⇒ ⇒ 这一格只差设备上的权重。｜这一档靠 **bench 侧独立 neuron 实例**额外开的 mnn、mnn-vulkan（产品渠道 mobile-android 今天还没带 ⇒ ⇒ 那一跳登记在 known_gaps）",
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜权重这一侧是齐的（bench payload 里已有这枚模型的 .mnn 四件套：图 llm.mnn ＋ 分离权重 llm.mnn.weight ＋ tokenizer.mtok ＋ config.json，四件必须同目录）⇒ ⇒ 这一格只差设备上的权重。｜这一档靠 **bench 侧独立 neuron 实例**额外开的 mnn-vulkan（产品渠道 mobile-android 今天还没带 ⇒ ⇒ 那一跳登记在 known_gaps）",
       "product_channel_ready": false,
       "bench_only_features": [
-        "mnn",
         "mnn-vulkan"
       ],
       "source": [
@@ -10775,11 +10816,9 @@
       "runtime_env": "NEURON_LLM_RUNTIME",
       "neuron_engine_impl": "llamacpp",
       "status": "needs-device-weights",
-      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜这一枚在**手机上装不下**：实测全仓 77 个文件 / 1,863,300,417,477 B，最小量化档 UD-IQ1_S 三片合计 66,375,142,785 B ≈ 66.4 GB ⇒ ⇒ 矩阵里这一格的结构性结论是「**权重装不下**」，不是「缺权重」。真机上 llama.cpp 腿实际跑的是主机现成的小 GGUF（minicpm5-2b 的 F16/Q8_0、qwen2.5-0.5b/1.5b 的 Q4_K_M/Q4_0/Q8_0、qwen3-0.6b 的 Q8_0/BF16、qwen3.5-4b 的 Q8_0）⇒ ⇒ 见 benchmark/reports-neuron-android/ 的本轮报告。｜这一档靠 **bench 侧独立 neuron 实例**额外开的 llamacpp（产品渠道 mobile-android 今天还没带 ⇒ ⇒ 那一跳登记在 known_gaps）",
-      "product_channel_ready": false,
-      "bench_only_features": [
-        "llamacpp"
-      ],
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜这一枚在**手机上装不下**：实测全仓 77 个文件 / 1,863,300,417,477 B，最小量化档 UD-IQ1_S 三片合计 66,375,142,785 B ≈ 66.4 GB ⇒ ⇒ 矩阵里这一格的结构性结论是「**权重装不下**」，不是「缺权重」。真机上 llama.cpp 腿实际跑的是主机现成的小 GGUF（minicpm5-2b 的 F16/Q8_0、qwen2.5-0.5b/1.5b 的 Q4_K_M/Q4_0/Q8_0、qwen3-0.6b 的 Q8_0/BF16、qwen3.5-4b 的 Q8_0）⇒ ⇒ 见 benchmark/reports-neuron-android/ 的本轮报告。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
       "source": [
         "neuron:src/models/supported.rs@(id: \"unsloth/Qwen3.8-Flash-Next-GGUF\")",
         "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
@@ -10803,8 +10842,8 @@
       "accel_env": "NEURON_DEVICE=cpu",
       "runtime_env": "NEURON_LLM_RUNTIME",
       "neuron_engine_impl": "llamacpp",
-      "status": "needs-assets",
-      "status_reason": "本机模型库里没有这枚权重（~/.neuron/models/llm/unsloth/Qwen3.8-Flash-Next-GGUF）",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-cpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
       "product_channel_ready": true,
       "bench_only_features": [],
       "source": [
@@ -10830,8 +10869,8 @@
       "accel_env": "NEURON_DEVICE=cpu",
       "runtime_env": "NEURON_LLM_RUNTIME",
       "neuron_engine_impl": "llamacpp",
-      "status": "needs-assets",
-      "status_reason": "本机模型库里没有这枚权重（~/.neuron/models/llm/unsloth/Qwen3.8-Flash-Next-GGUF）",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
       "product_channel_ready": true,
       "bench_only_features": [],
       "source": [
@@ -10857,8 +10896,8 @@
       "accel_env": "NEURON_DEVICE=cuda",
       "runtime_env": "NEURON_LLM_RUNTIME",
       "neuron_engine_impl": "llamacpp",
-      "status": "needs-assets",
-      "status_reason": "本机模型库里没有这枚权重（~/.neuron/models/llm/unsloth/Qwen3.8-Flash-Next-GGUF）",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
       "product_channel_ready": true,
       "bench_only_features": [],
       "source": [
@@ -10885,11 +10924,9 @@
       "runtime_env": "NEURON_LLM_RUNTIME",
       "neuron_engine_impl": "llamacpp",
       "status": "needs-device-weights",
-      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜这一枚在**手机上装不下**：实测全仓 77 个文件 / 1,863,300,417,477 B，最小量化档 UD-IQ1_S 三片合计 66,375,142,785 B ≈ 66.4 GB ⇒ ⇒ 矩阵里这一格的结构性结论是「**权重装不下**」，不是「缺权重」。真机上 llama.cpp 腿实际跑的是主机现成的小 GGUF（minicpm5-2b 的 F16/Q8_0、qwen2.5-0.5b/1.5b 的 Q4_K_M/Q4_0/Q8_0、qwen3-0.6b 的 Q8_0/BF16、qwen3.5-4b 的 Q8_0）⇒ ⇒ 见 benchmark/reports-neuron-android/ 的本轮报告。｜这一档靠 **bench 侧独立 neuron 实例**额外开的 llamacpp（产品渠道 mobile-android 今天还没带 ⇒ ⇒ 那一跳登记在 known_gaps）",
-      "product_channel_ready": false,
-      "bench_only_features": [
-        "llamacpp"
-      ],
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜这一枚在**手机上装不下**：实测全仓 77 个文件 / 1,863,300,417,477 B，最小量化档 UD-IQ1_S 三片合计 66,375,142,785 B ≈ 66.4 GB ⇒ ⇒ 矩阵里这一格的结构性结论是「**权重装不下**」，不是「缺权重」。真机上 llama.cpp 腿实际跑的是主机现成的小 GGUF（minicpm5-2b 的 F16/Q8_0、qwen2.5-0.5b/1.5b 的 Q4_K_M/Q4_0/Q8_0、qwen3-0.6b 的 Q8_0/BF16、qwen3.5-4b 的 Q8_0）⇒ ⇒ 见 benchmark/reports-neuron-android/ 的本轮报告。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
       "source": [
         "neuron:src/models/supported.rs@(id: \"unsloth/Qwen3.8-Flash-Next-GGUF\")",
         "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",

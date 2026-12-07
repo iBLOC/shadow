@@ -44,6 +44,7 @@ function parseArgs(argv) {
     maxTokens: 64,
     dryRun: false,
     resume: null,
+    rerunIds: null,
     deviceRoot: '/data/local/tmp/neuron-bench',
     serverBin: 'neuron_server',
   };
@@ -66,6 +67,9 @@ function parseArgs(argv) {
     else if (a === '--server-bin') out.serverBin = argv[++i];
     else if (a === '--dry-run') out.dryRun = true;
     else if (a === '--resume') out.resume = resolve(argv[++i]);
+    // ⚠ `--rerun id1,id2` ⇒ ⇒ **点名重跑**这几格并合并进 `--resume` 那份报告
+    //   （修完一格之后只有受影响的格子该重跑 ⇒ ⇒ 而手改报告里的数字是纪律不许的）
+    else if (a === '--rerun') out.rerunIds = new Set(String(argv[++i] || '').split(',').map((s) => s.trim()).filter(Boolean));
     else { console.error('unknown arg: ' + a); process.exit(2); }
   }
   return out;
@@ -885,10 +889,13 @@ async function main() {
   if (args.resume) {
     const prev = JSON.parse(readFileSync(args.resume, 'utf8'));
     const broken = prev.rows.filter((r) => r.availability && (r.availability.reason || '').includes('跑崩了'));
-    console.log('[neuron-android-cells] 补跑：' + broken.length + ' 格（崩掉的）');
-    for (const r of broken) {
-      const cell = matrix.cells.find((c) => c.id === r.id);
-      if (!cell) { console.log('  · 矩阵里没有这格了，跳过：' + r.id); continue; }
+    // ⚠ **点名重跑**：`--rerun id1,id2` ⇒ ⇒ 只跑这几格 ⇒ ⇒ 每一行的读数都来自
+    //   **它自己那一轮**（不许手改报告里的数字）。
+    const rerunIds = args.rerunIds && args.rerunIds.size ? [...args.rerunIds] : broken.map((r) => r.id);
+    console.log('[neuron-android-cells] 补跑：' + rerunIds.length + ' 格' + (args.rerunIds && args.rerunIds.size ? '（点名的）' : '（崩掉的）'));
+    for (const id of rerunIds) {
+      const cell = matrix.cells.find((c) => c.id === id);
+      if (!cell) { console.log('  · 矩阵里没有这格了，跳过：' + id); continue; }
       SERIAL = resolveSerial();
       try { adb(['forward', 'tcp:' + args.port, 'tcp:' + args.port]); } catch { /* 下一格再试 */ }
       let fresh;
@@ -902,7 +909,7 @@ async function main() {
         (fresh.speed ? ' · TTFT ' + fresh.speed.ttft_ms_median + ' ms · ' + fresh.speed.tokens_per_s_median + ' tok/s' : ''));
     }
     prev.generated_at = new Date().toISOString();
-    prev.resumed = { at: new Date().toISOString(), reran: broken.map((r) => r.id) };
+    prev.resumed = { at: new Date().toISOString(), reran: rerunIds };
     const outDir = dirname(args.resume);
     writeFileSync(join(outDir, 'neuron-android-report.json'), JSON.stringify(prev, null, 2) + '\n', 'utf8');
     writeFileSync(join(outDir, 'neuron-android-report.md'), renderMd(prev), 'utf8');

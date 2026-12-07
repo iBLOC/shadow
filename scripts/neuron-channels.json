@@ -101,19 +101,23 @@
         "mobile-memory",
         "speaker-embedding",
         "voxcpm",
-        "sherpa"
+        "sherpa",
+        "mnn",
+        "llamacpp"
       ],
       "no_default_features": true,
       "neuron_features": [
         "candle",
         "speaker-embedding",
         "voxcpm",
-        "sherpa"
+        "sherpa",
+        "mnn",
+        "llamacpp"
       ],
       "bundled_models": [
         "campplus"
       ],
-      "note": "Android 没有 CUDA ⇒ ⇒ 移动端档一律不带 GPU／FA（闸 G11／G12 钉住）。✅ **声纹这一档进了移动端**（用户 2026-11-25 拍板：「移动端声纹是必要的」）：权重从 APK 的 assets 拷到 <filesDir>/models（Kotlin 的 BuiltinModels）⇒ ⇒ 大脑把那个目录指给 neuron（NEURON_MODELS_DIR）⇒ ⇒ 用户零配置；**纯 Rust（tract）执行 ⇒ ⇒ 不带 onnxruntime.dll**（移动端本来要带 arm64 的 .so）。✅ **本地 TTS 的 burn 引擎（VoxCPM 家族）进了移动端**（2026-12-05，被 `mobile-base` 蕴含——与声纹同一条「档位必须被 profile 蕴含」纪律）：手机上**真能跑**的是 voxcpm-0.5b（预算 2 GB）；voxcpm2（预算 10 GB）由 neuron 账本的 Android 余量（MemTotal × 0.6）**如实拒**——过账 ＝ 加载时 LMK 杀进程，账本先说真话。⚠ **人脸能力这一档仍然没进移动端**：那三份权重要从 APK 的 assets 拷到 App 的 filesDir ⇒ ⇒ 那一格**没接上**，不许假装有。⚠️ **MNN 的 LLM 腿今天没进这一档的**产品**链**（2026-12-07）：neuron 侧那一档**已接线**（cargo feature `mnn` ＋ 生产分派 `Some(\"mnn\")` ＋ src/llm/mnn_runtime.rs）⇒ ⇒ MNN 的 C++ **静态**编进 neuron 产物 ⇒ ⇒ 宿主 APK 里**没有** MNN 的 .so（闸 N19 的产物层）⇒ ⇒ 宿主只许走 neuron 的对外接口；⚠️ **但 App 侧那一跳还没转发**（encephalon 的 manifest 里没有任何 feature 把 `neuron/mnn` 带过去）⇒ ⇒ **App 里那份 libencephalon.so 今天不含 MNN** ⇒ ⇒ **所以这一档的 `neuron_features` 里不许写 mnn**（渠道表那一栏是**产品链的真话**，闸 G15 逐跳对账）⇒ ⇒ 今天真机上跑 MNN 那一列用的是 **bench 侧的独立 neuron 实例**（单独带 `--features candle,mnn,mnn-vulkan` 编出来推到 /data/local/tmp）⇒ ⇒ 那一档在矩阵里记在**后端目录的 `bench_features`**（bench 侧额外开的档）⇒ ⇒ 格子的 `product_channel_ready` ＝ false。缺口登记在 known_gaps 的 `mobile-mnn-hop`。⚠️ 构建期前置条件：MNN 的 C++ 源码（MNN_SOURCE_PATH）＋ cmake ＋ ninja ＋ **NDK API 24**（libvulkan.so 的桩库只在 API 24+ ⇒ ⇒ 链接器要抬到 aarch64-linux-android24）。",
+      "note": "✅ **MNN 的 LLM 腿与 llama.cpp 腿都进了这一档的产品链**（2026-12-07）：端脑（telencephalon）的 manifest 加了 `mnn` / `llamacpp` 两档转发（→ `neuron/mnn` / `neuron/llamacpp`）⇒ ⇒ 大脑（encephalon）同一跳转发 ⇒ ⇒ **并进 `mobile-base`**（发行脚本只传 `mobile-memory` ⇒ ⇒档位不在 profile 里 ＝ 那条腿**根本没编** ⇒ ⇒ 「出厂档」在**产物**上才成立）⇒ ⇒ App 里那份 libencephalon.so 从今天起**带**这两条腿（此前只有 **bench 侧的独立 neuron 实例**带 ⇒ ⇒产品链那一跳从未转发过 ⇒ ⇒ 渠道表那一栏**不许**写它们 ⇒ ⇒ 闸 G15 逐跳对账）。⚠️ **MNN 的 C++ 静态编进 .so** ⇒ ⇒ APK 里**没有** libMNN*.so（闸 N19 的产物层）⇒ ⇒ 宿主只许走neuron 的对外接口（架构硬约束）。⚠️ **mnn-vulkan 不进产品链**（仍是 bench 侧那一档）：① MNN 的 Vulkan 后端在 Z Fold 5 上**三档都回落 CPU**（vulkan/opencl/npu 三档都没有 GPU 占用）⇒ ⇒那条加速路径**没有一格真跑在 GPU 上的读数** ⇒ ⇒ 未证实的路不进出厂链；② 它要 NDK API 24（libvulkan.so 的桩库只在 API 24+）⇒ ⇒ 会抬高整个 App 的 minSdk（产品级的决定，不是加一个 feature的事）；③ 体积。⚠️ **构建期前置条件变了**（见 release.requires）：llama.cpp 要 cmake ＋ C++ 工具链（Windows 上要 `CMAKE_GENERATOR=Ninja`：默认的 MSBuild 生成器会炸）＋ Android 上要`libc++_shared.so`（APK 的 jniLibs 已带）；MNN 要它的 C++ 源码（`MNN_SOURCE_PATH`）＋ cmake ＋ ninja⇒ ⇒ **缺前置条件就编不过这一档**（`missing_requirement_behavior` ＝ fail-the-build ⇒ ⇒ 不许静默编出一个没有这两条腿的 .so）。",
       "platforms": [
         "android"
       ],
@@ -127,7 +131,9 @@
         "requires": [
           "Android SDK ＋ NDK 30",
           "rustup target aarch64-linux-android",
-          "protoc（lance-encoding 的 build script 要）"
+          "protoc（lance-encoding 的 build script 要）",
+          "cmake ＋ C++ 工具链（llama.cpp 静态编入；Windows 上要 CMAKE_GENERATOR=Ninja，默认的 MSBuild 生成器会炸）",
+          "MNN 的 C++ 源码（MNN_SOURCE_PATH）＋ cmake ＋ ninja（MNN 静态编入 ⇒ ⇒ 宿主 APK 里不带 libMNN*.so）"
         ],
         "missing_requirement_behavior": "fail-the-build",
         "note": "⚠️ **这一档的「怎么发出去」有两份脚本**：CI（`shadow/scripts/build-android-ci.sh`）与本地（`encephalon/scripts/build-android.ps1`）⇒ ⇒ **两份都只传 `mobile-memory` 这一个 profile** ⇒ ⇒ ⇒ 所以「声纹那一档」必须**被 profile 蕴含**（`mobile-base` 里）⇒ ⇒ 而**不是**靠发行命令多传一个 flag ⇒ ⇒ ⇒ **「忘了多传一个 flag」这个口子就不存在**（与海马体那条纪律同形）。⇒ ⇒ 闸 **G29** 逐条对账：渠道声明的档 ⇒ ⇒ **构建路径真的启用**它 ⇒ ⇒ **经 manifest 的 feature 图解析**，不许只比字符串（G19 那条比的是 `--features` 的**字面** ⇒ ⇒ 而这一档**从来不是**那个形状 ⇒ ⇒ 2026-11-26 之前**根本没被判过** ⇒ ⇒ 「表说带、实际没编」）。"
@@ -205,48 +211,9 @@
           "repo": "desktop",
           "manifest": "src-tauri/Cargo.toml",
           "feature": "llamacpp"
-        },
-        {
-          "repo": "encephalon",
-          "manifest": "Cargo.toml",
-          "feature": "llamacpp"
-        },
-        {
-          "repo": "telencephalon",
-          "manifest": "Cargo.toml",
-          "feature": "llamacpp"
         }
       ],
-      "why": "「LLM 能吃音频」这一格今天**没接** ⇒ ⇒ **形状全有，执行者没有**：❶ **形状层已经齐了** —— 端脑 src/lobes/mod.rs 把音频附件按 MIME 分档变成 input_audio（data URI ＋ format）〔判据 an_audio_file_becomes_an_input_audio_part〕；neuron 的 canonical::ContentBlock::Audio → Modality::AudioInput；颞叶的 audio_pipeline.rs 有 AudioSegment 载荷（text 可选 ＋ audio 可选）⇒ ⇒ ❷ **执行者只有一条**：neuron 的 **llama.cpp ＋ mtmd** 腿（llamacpp feature；llamacpp_runtime.rs 的 mtmd 上下文带 support_audio）⇒ ⇒ 而 **文本类后端会把 ContentBlock::Audio 直接剥掉**（canonical/content.rs 注释逐字写着：只有 mtmd 后端拿到 MediaAttachment，其余后端拿到空向量 ＋ 折叠成纯文本）⇒ ⇒ ❸ **llamacpp 这一档今天一跳都没转**（桌面端 → 大脑 → 端脑 → neuron；三个 manifest 里都没有这一档）⇒ ⇒ **出厂二进制里那条「LLM 吃音频」的路不存在**（不是慢，是没有）⇒ ⇒ ❹ **颞叶那条音频管线也没接进运行中的 lobe**（TemporalAudioPipeline 只在 temporal/src/audio_pipeline.rs 里被引用〔定义 ＋ 自测〕，temporal/src/main.rs 零引用）⇒ ⇒ ❺ **客户端那一米**：移动端能把 wav／mp3 当附件真发端脑，桌面端**没有**音频入口；两端的语音输入都还是「ASR → 文本进输入框」⇒ ⇒ **说话人在客户端到端脑之间就丢了**⇒ ⇒ ⚠ **这一格不许写成已接** —— 明写在这儿（闸 G20 逐跳核对：真的没接才绿）⇒ ⇒ 接的顺序：**颞叶的运行时装配**（先把「只有形状」变成「跑起来」）⇒ ⇒ **再把 llamacpp 那一档接进出厂链**（它要 cmake ＋ C++ 工具链 ⇒ ⇒ 出厂包会重 ⇒ ⇒ 不能顺手塞进默认档）⇒ ⇒ **最后才是客户端那一米**。⇒ ⇒ ⚠️ **2026-11-25 第二刀之后**：neuron 侧的两道门（请求侧认 `input_audio` ＋ 线侧音频走附件 ＋ 纯文本腿明确报错）**已经打开**（判据级✔ ＋ 反向验证✔）⇒ ⇒ **剩下的缺口收窄成三件**：❶ `llamacpp` 那一档没进出厂链（`llamacpp_runtime.rs` 在 `#[cfg(feature = 「llamacpp」)]` 之后 ⇒ ⇒ 默认档里**那条腿根本不存在**）❷ 颞叶的运行时装配 ❸ 客户端那一米（桌面端音频入口 ＋ 说话人回传）❹ **远端腿已能带音频**（2026-11-25 第三刀：`canonical_request_to_openai_wire` 的媒体走 OpenAI parts 数组〔音频 ⇒ `input_audio` 裸 base64 ＋ format〕＋ 远端腿**覆写** `execute_with_media`〔不覆写就是一段永远不执行的死代码〕＋ 开了离场脱敏时音频**明确报错**不外发）⇒ ⇒ **但真机级仍欠三件**：❶ 本机编不出 neuron 的 mtmd 档（**缺 libclang** ⇒ ⇒ 仓库自己的脚本逐字写着「the Windows host this repo is usually developed on has no cmake/libclang, so the llama.cpp leg cannot be built there」）❷ synapse 的云端面结构上只带文本（`providers/openai.rs` 的 `content: String`）❸ 还没有一个真能吃音频的上游（预编译 llama-server ＋ 音频 GGUF ＋ mmproj）⇒ ⇒ ⚠️ **2026-11-25 第四刀之后（用户裁决：「长对话暂时不再使用webrtc方案而是UI层用vad截取好发给颞叶 颞叶评估llm能否输入音频不能输入音频使用asr转换文本 如果能输入则直接输入 语音消息用户送手直接截断发给颞叶」）**：**判据源那一格补上了** —— neuron 现在把「这枚 chat 模型能不能吃音频」变成一条**可读的事实**：❶ 能力面**分报图/音**〔`Modality::AudioInput` 枚举早就存在，但生产代码**从不报它**；旧判据一个 `supports_media()` 把图与音混成了一件事〕❷ **音频专用投影器不再被误杀**〔旧判据是「没有 vision ⇒ 当纯文本」⇒ ⇒ Qwen2-Audio 那种〔vision=false／audio=true〕会被**整个丢掉** ⇒ ⇒ 那不是「不支持」，是「能用的东西被杀了」；现在按「图或音有一项能用就留」判〕❸ **读面** `GET /v1/capabilities/llm`〔逐引擎的输入模态 ＋ 音频**三态**〔supported／unsupported／**unknown**〕＋ 原因 ＋ 出处〕⇒ ⇒ **「判不了 ≠ 没有」**：远端引擎的上游能不能吃音频**不是本进程的事实** ⇒ ⇒ 如实报 unknown ⇒ ⇒ 消费方据此回落（ASR）⇒ ⇒ ⇒ **剩下的缺口收窄成五件**：❶ **颞叶那一格**：它的 A2A 上下文只有 `asr_text` ＋ `video_frames`〔**没有音频载荷**〕⇒ ⇒ 「UI 截好的音频发给颞叶」今天**没有落点**；且颞叶**还没有**「按能力分叉」的裁决（能 ⇒ 直送／不能 ⇒ ASR）❷ **长对话那条 WebRTC 腿暂缓**（用户裁决：不再使用）❸ `llamacpp` 那一档没进出厂链 ❹ 本机编不出 mtmd 档（缺 libclang）⑤ 客户端那一米（桌面端音频入口 ＋ **松手即发**）⇒ ⇒ ⚠️ **2026-11-25 第五刀之后（用户裁决：「保证支持音频载荷视频载荷图片载荷文本载荷」）**：**协议层四种载荷统一支持** —— 新增 `src/capabilities/payloads.rs` 作为**四种载荷的单一真相源**（文本／图片／音频／视频 ⇒ ⇒ 各自映射到一个模态 ⇒ ⇒ 协议层一律 accepted）⇒ ⇒ **视频那一格今天四门都关着，本刀全开**：❶ **请求侧不认 `video_url`**（旧版整段跳过 ⇒ ⇒ 静默丢）⇒ ⇒ 现在认（data URI ＋ http(s) URL；mime 不是 `video/*` ⇒ ⇒ 明确报错，不猜）❷ **多模态腿把视频折成 JSON 混进 prompt**（失败长得像成功）⇒ ⇒ 现在视频 ⇒ ⇒ `MediaAttachment` ＋ mtmd marker（与图片／音频同构）❸ **dispatch 不把视频算媒体** ⇒ ⇒ 请求走纯文本腿 ⇒ ⇒ 现在算媒体❹ **纯文本腿把视频折成 JSON** ⇒ ⇒ 现在**明确拒绝**（与音频对称）❺ **线侧（远端腿）把视频静默丢掉**（`_ => {}`）⇒ ⇒ 现在发 `video_url` part ⇒ ⇒ ⚠️ **但「协议层支持」≠「模型能吃」** —— **引擎层今天仍然没有视频执行者**（llama.cpp 的 mtmd 只解图／音 ⇒ ⇒ 没有任何引擎能解视频）＋ **今天也没有生产者**（端脑发的是**摄像头源**〔视觉那条路〕不是 chat 载荷；颞叶那边是 `video_frames` **帧**不是载荷）⇒ ⇒ ⇒ **读面已扩成四载荷逐格**（`GET /v1/capabilities/llm` 的 `payload_support` 段：文本／图片／音频／视频逐格 ＋ 状态 ＋ 原因 ＋ 模态）⇒ ⇒ 消费方据此逐载荷问「接得住吗」"
-    },
-    {
-      "id": "mobile-mnn-hop",
-      "missing_hops": [
-        {
-          "repo": "encephalon",
-          "manifest": "Cargo.toml",
-          "feature": "mnn"
-        }
-      ],
-      "why": "MNN 的 LLM 腿**在 neuron 里已经接上**（cargo feature `mnn` ＋ 生产分派的 `Some(\"mnn\")` 分支 ＋ src/llm/mnn_runtime.rs）⇒ ⇒ 但 **App 侧那一跳还没转发**：encephalon 的 Cargo.toml 里没有任何 feature 把 `neuron/mnn` 带过去 ⇒ ⇒ **App 里那份 libencephalon.so 今天不含 MNN**（⇒ ⇒ 产品渠道 mobile-android 的 `neuron_features` 里也就**不许**写 mnn）⇒ ⇒ 所以今天真机上跑 MNN 那一列用的是 **bench 侧的独立 neuron 实例**（单独带 `--features candle,mnn,mnn-vulkan` 编出来推到 /data/local/tmp）⇒ ⇒ 这一档的 `pending_neuron_features` 就是那两档。⚠️ 这一条**必须是真的没接**（闸 G20 逐跳核对：真的没接才绿）⇒ ⇒ 谁把这一跳接上了 ⇒ ⇒ 就得把这条 gap 删掉（并把 mnn 写回 mobile-android.neuron_features）。",
-      "pending_neuron_features": [
-        "mnn",
-        "mnn-vulkan"
-      ]
-    },
-    {
-      "id": "mobile-llamacpp-hop",
-      "missing_hops": [
-        {
-          "repo": "encephalon",
-          "manifest": "Cargo.toml",
-          "feature": "llamacpp"
-        }
-      ],
-      "pending_neuron_features": [
-        "llamacpp"
-      ],
-      "why": "llama.cpp 腿**在 neuron 侧是全的**：cargo feature `llamacpp`（Cargo.toml:614）＋ 生产分派（src/server/state.rs:199）＋ 运行时（src/llm/llamacpp_runtime.rs，GGUF 直读）＋ **本轮真的编出了 aarch64-linux-android 产物**（`--features candle,llamacpp`，32,910,016 B）＋ **真机上跑出了读数**（13 格，见 benchmark/reports-neuron-android/）⇒ ⇒ 但 **App 侧那一跳没转发**：encephalon 的 Cargo.toml 里没有任何 feature 把 `neuron/llamacpp` 带过去 ⇒ ⇒ **产品渠道 mobile-android 的 `neuron_features` 里不许写 llamacpp**（闸 G15 逐跳对账）⇒ ⇒ 所以今天真机上跑 llama.cpp 那一列用的是 **bench 侧的独立 neuron 实例`。⚠️ **这一条与 `mobile-mnn-hop` 不是同一种缺口**：MNN 是「实现已接线、App 那一跳未转发」；llama.cpp 是「**有实现、有产物、有读数，但产品渠道从来没带过这一档**」⇒ ⇒ 归类是「**有实现、无渠道档位**」⇒ ⇒ 谁把这一档接进出厂链 ⇒ ⇒ 就得把这条 gap 删掉（并把 llamacpp 写回 mobile-android.neuron_features）。"
+      "why": "「LLM 能吃音频」这一格今天**没接** ⇒ ⇒ **形状全有，执行者没有**：❶ **形状层已经齐了** —— 端脑 src/lobes/mod.rs 把音频附件按 MIME 分档变成 input_audio（data URI ＋ format）〔判据 an_audio_file_becomes_an_input_audio_part〕；neuron 的 canonical::ContentBlock::Audio → Modality::AudioInput；颞叶的 audio_pipeline.rs 有 AudioSegment 载荷（text 可选 ＋ audio 可选）⇒ ⇒ ❷ **执行者只有一条**：neuron 的 **llama.cpp ＋ mtmd** 腿（llamacpp feature；llamacpp_runtime.rs 的 mtmd 上下文带 support_audio）⇒ ⇒ 而 **文本类后端会把 ContentBlock::Audio 直接剥掉**（canonical/content.rs 注释逐字写着：只有 mtmd 后端拿到 MediaAttachment，其余后端拿到空向量 ＋ 折叠成纯文本）⇒ ⇒ ❸ **llamacpp 这一档 2026-12-07 接上了移动端那两跳**（端脑 `mnn`/`llamacpp` 转发 ＋ 大脑同一跳 ＋ `mobile-base` 蕴含 ⇒ ⇒ 移动端档位带上了它）**⇒ ⇒ 桌面端那一跳仍缺** ⇒ ⇒ 出厂桌面二进制里那条路仍不存在⇒ ⇒ **出厂二进制里那条「LLM 吃音频」的路不存在**（不是慢，是没有）⇒ ⇒ ❹ **颞叶那条音频管线也没接进运行中的 lobe**（TemporalAudioPipeline 只在 temporal/src/audio_pipeline.rs 里被引用〔定义 ＋ 自测〕，temporal/src/main.rs 零引用）⇒ ⇒ ❺ **客户端那一米**：移动端能把 wav／mp3 当附件真发端脑，桌面端**没有**音频入口；两端的语音输入都还是「ASR → 文本进输入框」⇒ ⇒ **说话人在客户端到端脑之间就丢了**⇒ ⇒ ⚠ **这一格不许写成已接** —— 明写在这儿（闸 G20 逐跳核对：真的没接才绿）⇒ ⇒ 接的顺序：**颞叶的运行时装配**（先把「只有形状」变成「跑起来」）⇒ ⇒ **再把 llamacpp 那一档接进出厂链**（它要 cmake ＋ C++ 工具链 ⇒ ⇒ 出厂包会重 ⇒ ⇒ 不能顺手塞进默认档）⇒ ⇒ **最后才是客户端那一米**。⇒ ⇒ ⚠️ **2026-11-25 第二刀之后**：neuron 侧的两道门（请求侧认 `input_audio` ＋ 线侧音频走附件 ＋ 纯文本腿明确报错）**已经打开**（判据级✔ ＋ 反向验证✔）⇒ ⇒ **剩下的缺口收窄成三件**：❶ `llamacpp` 那一档没进出厂链（`llamacpp_runtime.rs` 在 `#[cfg(feature = 「llamacpp」)]` 之后 ⇒ ⇒ 默认档里**那条腿根本不存在**）❷ 颞叶的运行时装配 ❸ 客户端那一米（桌面端音频入口 ＋ 说话人回传）❹ **远端腿已能带音频**（2026-11-25 第三刀：`canonical_request_to_openai_wire` 的媒体走 OpenAI parts 数组〔音频 ⇒ `input_audio` 裸 base64 ＋ format〕＋ 远端腿**覆写** `execute_with_media`〔不覆写就是一段永远不执行的死代码〕＋ 开了离场脱敏时音频**明确报错**不外发）⇒ ⇒ **但真机级仍欠三件**：❶ 本机编不出 neuron 的 mtmd 档（**缺 libclang** ⇒ ⇒ 仓库自己的脚本逐字写着「the Windows host this repo is usually developed on has no cmake/libclang, so the llama.cpp leg cannot be built there」）❷ synapse 的云端面结构上只带文本（`providers/openai.rs` 的 `content: String`）❸ 还没有一个真能吃音频的上游（预编译 llama-server ＋ 音频 GGUF ＋ mmproj）⇒ ⇒ ⚠️ **2026-11-25 第四刀之后（用户裁决：「长对话暂时不再使用webrtc方案而是UI层用vad截取好发给颞叶 颞叶评估llm能否输入音频不能输入音频使用asr转换文本 如果能输入则直接输入 语音消息用户送手直接截断发给颞叶」）**：**判据源那一格补上了** —— neuron 现在把「这枚 chat 模型能不能吃音频」变成一条**可读的事实**：❶ 能力面**分报图/音**〔`Modality::AudioInput` 枚举早就存在，但生产代码**从不报它**；旧判据一个 `supports_media()` 把图与音混成了一件事〕❷ **音频专用投影器不再被误杀**〔旧判据是「没有 vision ⇒ 当纯文本」⇒ ⇒ Qwen2-Audio 那种〔vision=false／audio=true〕会被**整个丢掉** ⇒ ⇒ 那不是「不支持」，是「能用的东西被杀了」；现在按「图或音有一项能用就留」判〕❸ **读面** `GET /v1/capabilities/llm`〔逐引擎的输入模态 ＋ 音频**三态**〔supported／unsupported／**unknown**〕＋ 原因 ＋ 出处〕⇒ ⇒ **「判不了 ≠ 没有」**：远端引擎的上游能不能吃音频**不是本进程的事实** ⇒ ⇒ 如实报 unknown ⇒ ⇒ 消费方据此回落（ASR）⇒ ⇒ ⇒ **剩下的缺口收窄成五件**：❶ **颞叶那一格**：它的 A2A 上下文只有 `asr_text` ＋ `video_frames`〔**没有音频载荷**〕⇒ ⇒ 「UI 截好的音频发给颞叶」今天**没有落点**；且颞叶**还没有**「按能力分叉」的裁决（能 ⇒ 直送／不能 ⇒ ASR）❷ **长对话那条 WebRTC 腿暂缓**（用户裁决：不再使用）❸ `llamacpp` 那一档**移动端接上了**（2026-12-07：端脑 ＋ 大脑两跳 ＋ `mobile-base` 蕴含 ⇒ ⇒ 移动端出厂档带上了它）**⇒ ⇒ 桌面端那一跳仍缺** ⇒ ⇒ 桌面出厂二进制里**那条腿仍不存在** ❹ 本机编不出 mtmd 档（缺 libclang）⑤ 客户端那一米（桌面端音频入口 ＋ **松手即发**）⇒ ⇒ ⚠️ **2026-11-25 第五刀之后（用户裁决：「保证支持音频载荷视频载荷图片载荷文本载荷」）**：**协议层四种载荷统一支持** —— 新增 `src/capabilities/payloads.rs` 作为**四种载荷的单一真相源**（文本／图片／音频／视频 ⇒ ⇒ 各自映射到一个模态 ⇒ ⇒ 协议层一律 accepted）⇒ ⇒ **视频那一格今天四门都关着，本刀全开**：❶ **请求侧不认 `video_url`**（旧版整段跳过 ⇒ ⇒ 静默丢）⇒ ⇒ 现在认（data URI ＋ http(s) URL；mime 不是 `video/*` ⇒ ⇒ 明确报错，不猜）❷ **多模态腿把视频折成 JSON 混进 prompt**（失败长得像成功）⇒ ⇒ 现在视频 ⇒ ⇒ `MediaAttachment` ＋ mtmd marker（与图片／音频同构）❸ **dispatch 不把视频算媒体** ⇒ ⇒ 请求走纯文本腿 ⇒ ⇒ 现在算媒体❹ **纯文本腿把视频折成 JSON** ⇒ ⇒ 现在**明确拒绝**（与音频对称）❺ **线侧（远端腿）把视频静默丢掉**（`_ => {}`）⇒ ⇒ 现在发 `video_url` part ⇒ ⇒ ⚠️ **但「协议层支持」≠「模型能吃」** —— **引擎层今天仍然没有视频执行者**（llama.cpp 的 mtmd 只解图／音 ⇒ ⇒ 没有任何引擎能解视频）＋ **今天也没有生产者**（端脑发的是**摄像头源**〔视觉那条路〕不是 chat 载荷；颞叶那边是 `video_frames` **帧**不是载荷）⇒ ⇒ ⇒ **读面已扩成四载荷逐格**（`GET /v1/capabilities/llm` 的 `payload_support` 段：文本／图片／音频／视频逐格 ＋ 状态 ＋ 原因 ＋ 模态）⇒ ⇒ 消费方据此逐载荷问「接得住吗」"
     }
   ]
 }

@@ -1122,7 +1122,7 @@
     {
       "id": "mnn",
       "family": "neuron-rust+cpp",
-      "label": "neuron MNN 腿（Rust FFI → MNN C++ 运行时）—— **已接线**（cargo feature `mnn`）｜**bench 侧独立实例才带**（产品渠道还没带 ⇒ 见 known_gaps.mobile-mnn-hop）",
+      "label": "neuron MNN 腿（Rust FFI → MNN C++ 运行时）—— **已接线**（cargo feature `mnn`）｜**2026-12-07 起进了产品渠道**（端脑 ＋ 大脑两跳转发 ＋ `mobile-base` 蕴含；MNN 的 C++ **静态**编进 .so ⇒ ⇒ APK 里没有 libMNN*.so）｜`mnn-vulkan` 仍是 bench 侧那一档",
       "accel_switches": [
         "mnn-device=cpu",
         "mnn-device=opencl",
@@ -1147,10 +1147,7 @@
         "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
         "shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(llm.mnn.weight)"
       ],
-      "bench_features": [
-        "mnn",
-        "mnn-vulkan"
-      ],
+      "bench_features": [],
       "wiring_derived": "wired"
     }
   ],
@@ -1274,7 +1271,10 @@
         "android"
       ],
       "values_source": "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
-      "source": [
+
+      "bench_features": [
+        "mnn-vulkan"
+      ],      "source": [
         "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
         "shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(MNN_FORWARD_CPU / MNN_FORWARD_OPENCL / MNN_FORWARD_VULKAN / MNN_FORWARD_NPU)"
       ]
@@ -1288,7 +1288,10 @@
         "android"
       ],
       "values_source": "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
-      "source": [
+
+      "bench_features": [
+        "mnn-vulkan"
+      ],      "source": [
         "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
         "shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(MNN_FORWARD_CPU / MNN_FORWARD_OPENCL / MNN_FORWARD_VULKAN / MNN_FORWARD_NPU)"
       ]
@@ -1303,7 +1306,10 @@
       ],
       "note": "⚠️ 这一档在**这台基准机上今天测不出来** —— 不是 MNN 的问题：/dev/adsprpc-smd 权限位是 crw-rw-r--（owner 才可写）⇒ app 域与 shell 域都开不了 DSP 节点 ⇒ QNN transport 4000 → deviceCreate 14001 → segfault（证据：host:bench-tools/android-bench-results/REPORT.md）。",
       "values_source": "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
-      "source": [
+
+      "bench_features": [
+        "mnn-vulkan"
+      ],      "source": [
         "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
         "shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(MNN_FORWARD_CPU / MNN_FORWARD_OPENCL / MNN_FORWARD_VULKAN / MNN_FORWARD_NPU)"
       ]

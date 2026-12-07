@@ -21,9 +21,19 @@
 
 | 平台 | 渠道（档） | 宿主 | neuron feature | gpu_backend | 矩阵格数 |
 |---|---|---|---|---|---|
-| android | `mobile-android` | APK（`libencephalon.so` 内嵌 neuron） | candle / speaker-embedding / voxcpm | —（无 GPU 档） | 166 |
+| android | `mobile-android` | APK（`libencephalon.so` 内嵌 neuron） | candle / speaker-embedding / voxcpm / **mnn** / **llamacpp** | —（无 GPU 档） | 166 |
 | windows | `desktop-cpu` | shadow-desktop.exe（内嵌大脑） | candle / face-embedding / speaker-embedding / voxcpm | — | 143 |
 | windows | `desktop-gpu` | shadow-desktop.exe（内嵌大脑，带 CUDA FA2） | ＋ cuda / flash-attn | cuda | 187 |
+
+**2026-12-07 起，`mobile-android` 多带了两档**（`mnn` ＋ `llamacpp`）：App 侧那一跳 =
+`telencephalon` 的 `mnn`／`llamacpp` 转发 feature ＋ `encephalon` 的同名转发 feature，
+并被 `mobile-base` profile **蕴含**（发行脚本只传 `mobile-memory` ⇒ ⇒ 档位不在 profile 里
+＝ 那条腿**根本没编** ⇒ ⇒ 「出厂档」在产物上不成立）。
+
+⚠️ `mnn-vulkan` **不进产品渠道**（仍是 bench 侧那一档），三条理由：① MNN 的 Vulkan／OpenCL／NPU
+三档在 Z Fold 5 上**都回落 CPU** ⇒ ⇒ 那条加速路径**没有一格真跑在 GPU 上的读数**；② Vulkan 那一档
+要求 NDK API 24（libvulkan 桩库）⇒ ⇒ 会抬高整个 App 的 minSdk（产品级决定）；③ 体积。
+⇒ ⇒ manifest 里**不加** `mnn-vulkan` 转发 feature（防止误开）。
 
 来源：`scripts/neuron-channels.json`（渠道表，唯一真相）＋
 `scripts/neuron-bundled-models.json`（内置权重清单，闸 G17 对账）。
@@ -572,6 +582,42 @@ CUDA 档需要带 cuda/flash-attn 的 neuron 构建，构建期要 nvcc/CUDA 13.
 | candle（safetensors） | **dtype**（**不是**量化） | f32（本轮两枚都是 f32 默认档） | qwen2.5-0.5b **6.265** / qwen3-0.6b **4.86** tok/s ⇒ ⇒ candle 这一腿**不读 GGUF 的量化档** ⇒ ⇒ 两栏不可混看 |
 | MNN（.mnn） | 既不是量化也不是 dtype（**图 ＋ 分离权重**） | — | 上一轮：qwen2.5-1.5b 的 .mnn 四件套，cpu **31.915** tok/s（vulkan/opencl/npu 三档**都回落 CPU**） |
 
+### 8.7 第六轮（2026-12-07 19:00–19:30）：渠道那一跳补上 ＋ 调度器估算修完 ＋ 三格重跑
+
+这一轮做三件事：① 把 MNN 与 llama.cpp 两条腿**接进产品渠道**（App 侧那一跳 ＋ 矩阵口径）；② 修**调度器的权重估算**（GGUF 走盘上真实字节）；③ 在 Z Fold 5 上**重跑**受影响的格子。
+
+**❶ 渠道那一跳（端脑 → 大脑 → 产品 profile）**
+
+| 跳 | 改了什么 | 证据 |
+|---|---|---|
+| 端脑（telencephalon） | 新增 `mnn` / `llamacpp` 两个转发 feature（`Cargo.toml`） | 这两行在 HEAD 的 `Cargo.toml` 里**没有** ⇒ ⇒ 这一跳是**新补的** |
+| 大脑（encephalon） | 同名两个转发 feature ＋ **并进 `mobile-base`**（发行脚本只传 `mobile-memory` ⇒ ⇒ 档位不在 profile 里＝那条腿根本没编） | 闸 G29「渠道声明的档 ⇒ 构建路径真的启用它（经 manifest 的 feature 图解析）」绿 |
+| 渠道表 | `mobile-android` 的 `features` ＋ `neuron_features` 各补 `mnn`／`llamacpp`；删 `known_gaps.mobile-mnn-hop` ＋ `mobile-llamacpp-hop` | 闸 G20「known_gaps 里记的没接必须**真的**没接」绿 ⇒ ⇒ 两个 gap 现在真的接上了 |
+| 矩阵 | 后端级 `bench_features` 改成**逐档**声明：MNN 的 `mnn-device=opencl/vulkan/npu` 三档带 `mnn-vulkan`，`cpu` 档不带 | 矩阵 496 格，`product_channel_ready` **493/496**（剩下 3 格就是 MNN 那三个加速档） |
+
+⚠️ **`mnn-vulkan` 不进产品渠道**（仍是 bench 侧那一档），三条理由：① 那条加速路径**没有一格真跑在 GPU 上的读数**（三档都回落 CPU）；② 它要求 NDK API 24（libvulkan 桩库）⇒ ⇒ 会抬高整个 App 的 minSdk（产品级决定）；③ 体积。⇒ ⇒ manifest 里**不加** `mnn-vulkan` 转发 feature（防止误开）。
+
+**❷ 产物层取证（aarch64-linux-android）**
+
+| 产物 | 字节 | 静态符号 | 动态依赖 |
+|---|---|---|---|
+| candle ＋ llamacpp | 32,836,552 | llama／ggml 符号 **6,905** 个 ⇒ ⇒ llama.cpp **静态**编进去了 | `libc++_shared.so`／`libdl.so`／`libm.so`／`libc.so` —— **没有** libMNN*.so |
+| 只有 llamacpp | 21,222,840 | llama／ggml **6,852** | 同上 ⇒ ⇒ candle 这一腿占 11.6 MB |
+| candle ＋ MNN（MNN_VULKAN=ON） | 30,720,376 | MNN 符号 **6,372** 个 ⇒ ⇒ MNN 的 C++ **静态**编进去了 | 同上 ⇒ ⇒ **没有** libMNN*.so |
+| candle ＋ MNN（MNN_VULKAN=OFF） | 30,670,432 | MNN 符号 **6,372** | 同上 |
+
+⇒ ⇒ 「宿主 APK 不带 libMNN*.so」这条硬约束在**产物层**成立（MNN 的 C++ 静态编进 neuron 的 .so）⇒ ⇒ 宿主只走 neuron 的对外接口这条纪律不用改。⚠️ **宿主整包（APK／桌面 exe）这一轮没重出** ⇒ ⇒ 「渠道带上了」目前证到**声明层 ＋ 闸层 ＋ neuron 产物层**，没证到**整包装机**。
+
+**❸ 估算修完的真机读数（Z Fold 5，默认预算）**
+
+| 格子 | 修完前 | 修完后 | 常驻 / 峰值 | 正确性 |
+|---|---|---|---|---|
+| `minicpm5-2b-q8_0@llamacpp/device=cpu` | 估算 ~10.4 GB ＞ 预算 ⇒ **不可用** | **可用** · TTFT 3,151 ms · 13.477 tok/s | 2,596 MB / 2,711 MB | pass（答 42） |
+| `qwen3.5-4b-q8_0@llamacpp/device=cpu` | 估算 20.8 GB ＞ 预算 ⇒ **不可用** | **可用** · TTFT 9,411 ms · 5.552 tok/s | 4,332 MB / 4,508 MB | mismatch（思考型模型，答案被 `<think>` 吃掉） |
+| `minicpm5-2b@llamacpp/device=cpu`（F16） | 估算 ~13.1 GB ＞ 预算 ⇒ **不可用** | **可用** · TTFT 11,189 ms · 4.628 tok/s | 4,820 MB / 4,942 MB | pass（答 42） |
+
+⚠️ **读数纪律**：三格都是**点名重跑**（`--rerun`）合并进上一份报告（`benchmark/reports-neuron-android/20261207T184500/`）⇒ ⇒ 每一行的读数都来自**它自己那一轮**，没有手改数字。
+
 ## 9. 模型覆盖表（这一轮的重点：不再只对着一枚 qwen2.5 下判断）
 
 **口径**：权重形态**分栏**（candle ＝ safetensors；llama.cpp ＝ GGUF；MNN ＝ 图 ＋ 分离权重）⇒ ⇒ 同一行里三栏的**量化口径不同**，不可横比字节数。
@@ -581,8 +627,8 @@ CUDA 档需要带 cuda/flash-attn 的 neuron 构建，构建期要 nvcc/CUDA 13.
 | qwen2.5-0.5b | safetensors / GGUF | 实现有 ＋ 权重有 → **实测**（f32，6.265 tok/s） | 实现有 ＋ 权重有 → **实测**（Q4_K_M 28.281 / Q4_0 26.435 / Q8_0 26.048） | 无实现 |
 | qwen2.5-1.5b | safetensors / GGUF / .mnn | 实现有；权重未落本机（**未测**） | 权重有 → **实测**（Q4_K_M 11.524 tok/s） | 权重有（四件套）→ **实测**（四档） |
 | qwen3-0.6b | safetensors / GGUF | 权重有 → **实测**（f32，4.86 tok/s） | 权重有 → **实测**（Q8_0 25.713 / BF16 5.246） | 无实现 |
-| qwen3.5-4b | GGUF | **candle 腿明确不接**（`src/llm/candle_arch.rs:74`：Qwen3.5 的 text 塔嵌在 `text_config` 下，candle-transformers 没有那个模块） | 权重有（Q8_0 4.48 GB）→ **实测：不可用**（调度器估算 20.8 GB ＞ 预算 9.35 GB） | 无实现 |
-| minicpm5-2b | GGUF | 实现有（candle-transformers 支持 minicpm5-1b/2b）⇒ **缺权重**（主机上只有 GGUF） | 权重有（F16 / Q8_0）→ **实测**：默认预算下**不可用**（估算 10.4–13.1 GB）；**实验档**（预算抬到 13 GB）**可用**（9.129 tok/s） | 无实现 |
+| qwen3.5-4b | GGUF | **candle 腿明确不接**（`src/llm/candle_arch.rs:74`：Qwen3.5 的 text 塔嵌在 `text_config` 下，candle-transformers 没有那个模块） | 权重有（Q8_0 4.48 GB）→ **实测：可用**（2026-12-07 估算修完后重跑：TTFT 9,411 ms · 5.552 tok/s · 常驻 4,332 MB；修完前是「估算 20.8 GB ＞ 预算 9.35 GB」⇒ ⇒ 不可用） | 无实现 |
+| minicpm5-2b | GGUF | 实现有（candle-transformers 支持 minicpm5-1b/2b）⇒ **缺权重**（主机上只有 GGUF） | 权重有（F16 / Q8_0）→ **实测：可用**（2026-12-07 估算修完后重跑：Q8_0 TTFT 3,151 ms · 13.477 tok/s · 常驻 2,596 MB；F16 TTFT 11,189 ms · 4.628 tok/s · 常驻 4,820 MB；修完前 Q8_0 被估成 10.4 GB、F16 被估成 13.1 GB ⇒ ⇒ 不可用） | 无实现 |
 | minicpm5-1b | — | 实现有、**权重无** | — | — |
 | unsloth/Qwen3.8-Flash-Next-GGUF | GGUF | — | 实现有、**权重装不下**（最小档 UD-IQ1_S 三片 66,375,142,785 B ≈ 66.4 GB；全仓 77 个文件 1,863,300,417,477 B） | — |
 | Qwen/Qwen3.8-27B、Qwen3.8-Flash-Next | — | — | — | mistralrs 腿有实现，但**没有 Android 构建**（mistralrs 未编）⇒ 属「有实现、缺产物」 |
@@ -592,22 +638,22 @@ CUDA 档需要带 cuda/flash-attn 的 neuron 构建，构建期要 nvcc/CUDA 13.
 
 | 分层 | 这一轮归进来的 |
 |---|---|
-| ① 有权重 ＋ 有实现 | qwen2.5-0.5b（candle ＋ llama.cpp）、qwen2.5-1.5b（llama.cpp ＋ MNN）、qwen3-0.6b（candle ＋ llama.cpp）、qwen3.5-4b（llama.cpp）、minicpm5-2b（llama.cpp 实验档） |
+| ① 有权重 ＋ 有实现 | qwen2.5-0.5b（candle ＋ llama.cpp）、qwen2.5-1.5b（llama.cpp ＋ MNN）、qwen3-0.6b（candle ＋ llama.cpp）、qwen3.5-4b（llama.cpp，**估算修完后可用**）、minicpm5-2b（llama.cpp，**估算修完后 Q8_0／F16 都可用**） |
 | ② 有权重 ＋ **缺实现** | 8 枚 CNN 的 .mnn（MNN 只有 LLM 腿，没有图模型腿） |
 | ③ 有实现 ＋ **缺权重** | minicpm5-1b（哪条腿都没权重）、minicpm5-2b 的 candle 腿（要 safetensors，主机只有 GGUF）、mistralrs 腿的 Qwen3.8 家族（无 Android 产物）、unsloth Qwen3.8 GGUF（66.4 GB 装不下） |
 | ④ 两头都缺 | `supported: false` 的条目（Qwen3.8-2.4T-A95B 等）—— neuron 自己就不支持 |
-| ⑤ **单列：llama.cpp 腿 ＝「有实现、无渠道档位」** | neuron 侧 feature ＋ 运行时 ＋ **真机产物** ＋ **真机读数**全都有，但**产品渠道 mobile-android 从来没带过这一档** ⇒ ⇒ 与 MNN 的「实现已接线、App 那一跳未转发」**不是同一种缺口** ⇒ ⇒ 渠道表的 `neuron_features` 里**不许**写它（闸 G15 会红） |
+| ⑤ **单列：llama.cpp 腿 ＝「2026-12-07 起有渠道档位」** | neuron 侧 feature ＋ 运行时 ＋ **真机产物** ＋ **真机读数**全都有，**2026-12-07 把 App 那一跳补上了**（端脑／大脑两跳转发 ＋ `mobile-base` 蕴含）⇒ ⇒ 渠道表的 `neuron_features` 里**现在可以**写它（闸 G15 绿）⇒ ⇒ 但**加速档仍是 bench 侧**：产物里没有 Vulkan／CUDA 后端（见 §10 ❷） |
 
 ## 10. 结论（按 candle / llama.cpp / MNN 三腿重写，**不许**再只对着一枚 qwen2.5 下判断）
 
-**❶ candle 腿 —— 今天唯一**出货**带的一档**
+**❶ candle 腿 —— 出货带的一档（但**不再唯一**：2026-12-07 起 llama.cpp／MNN 也进了渠道）**
 
-- 产品渠道 `mobile-android.neuron_features` 真带 candle ⇒ ⇒ 这是**出货能力**，另两腿都还不是；
+- 产品渠道 `mobile-android.neuron_features` 真带 candle ⇒ ⇒ 这是**出货能力**；⚠️ 但 2026-12-07 起另两腿也进了渠道（见 ❷ ❸）⇒ ⇒ 「只有 candle 是出货能力」这句**已过期**；
 - Z Fold 5 / CPU / f32：qwen2.5-0.5b **6.265 tok/s**（常驻 2.03 GB）、qwen3-0.6b **4.86 tok/s**（常驻 2.47 GB）；
 - ⚠️ **Android 上没有 candle 的加速档**：`device=vulkan` 在 `candle_runtime.rs:548` **静默**回落 CPU（连日志都没有）⇒ ⇒ 那一格只能记「不可用」，不是「没测」；
 - ⚠️ f32 权重 ⇒ 内存吃紧；⚠️ 思考型模型（Qwen3）在 `max_tokens=64` 下答不出题（答案被 `<think>` 吃掉）。
 
-**❷ llama.cpp 腿 —— 唯一能吃 GGUF 量化权重的一档，**但今天不是出货能力**
+**❷ llama.cpp 腿 —— 唯一能吃 GGUF 量化权重的一档，**2026-12-07 起进了产品渠道**
 
 - **同一枚模型、同一台机**（这一轮最有说服力的两组对照）：
   - qwen2.5-0.5b：llama.cpp ＋ Q4_K_M **28.281 tok/s ＋ 常驻 0.53 GB** vs candle ＋ f32 **6.265 tok/s ＋ 常驻 2.03 GB** ⇒ **4.5× 快、常驻内存 1/3.8、峰值 1/5.0**；
@@ -616,28 +662,29 @@ CUDA 档需要带 cuda/flash-attn 的 neuron 构建，构建期要 nvcc/CUDA 13.
 - ⚠️ **量化档会改答案**：Q4_0 把 17+25 算成 **32**（同一枚模型的 Q4_K_M / Q8_0 都答 42）⇒ ⇒ 端侧选档要同时看**速度与正确性**；
 - ⚠️ **BF16 在 CPU 上慢 4.9×** ⇒ ⇒ 端侧别用 bf16 权重；
 - ⚠️ **这一版产物里没有 Vulkan/CUDA 后端**（`strings` 查不到 `vkCreateInstance`）⇒ ⇒ `device=vulkan` 回落 CPU ⇒ 要在手机上吃到 Vulkan，得给 llama.cpp 补 `GGML_VULKAN`（neuron 侧要加 `llamacpp-vulkan` 那一档 feature）；
-- ⚠️ **产品渠道没带这一档** ⇒ ⇒ 今天这些数字是 **bench 侧能力**，不是出货能力。
+- ✅ **2026-12-07 起进了产品渠道**（端脑 ＋ 大脑两跳转发 feature ＋ `mobile-base` 蕴含）⇒ ⇒ 这些数字**不再只是** bench 侧能力；⚠️ 但**加速档仍是 bench 侧**：产物里没有 Vulkan／CUDA 后端 ⇒ ⇒ `device=vulkan` 那一格回落 CPU；
 
 **❸ MNN 腿 —— 唯一带 C++ 加速档的一档，但上一轮实测三档都回落 CPU**
 
 - 同一台机：qwen2.5-1.5b 的 .mnn，cpu **31.915 tok/s**（三腿里最快的 CPU 读数）；
 - ⚠️ **vulkan / opencl / npu 三档都回落 CPU**（`dumpsys gpu` 的 per-proc 列表里没有这个进程）⇒ ⇒ 「档位存在」≠「后端生效」；
 - ⚠️ 权重必须**四件套同目录**（`llm.mnn` ＋ `llm.mnn.weight` ＋ `tokenizer.mtok` ＋ `config.json`）；
-- ⚠️ **App 那一跳还没转发** ⇒ 渠道表里不许写 mnn（见 `known_gaps.mobile-mnn-hop`）。
+- ✅ **2026-12-07 起 App 那一跳补上了**（端脑 ＋ 大脑两跳转发 ＋ `mobile-base` 蕴含）⇒ ⇒ 渠道表里现在写 mnn（`known_gaps.mobile-mnn-hop`／`mobile-llamacpp-hop` 两个 gap 都已删除）；
+- ⚠️ **「三档回落 CPU」有两层根因（2026-12-07 产物层取证）**：① `MNN_OPENCL=OFF` ⇒ ⇒ opencl 那一档**连后端都没编**；② `MNN_VULKAN=ON` 确实编进了 `libMNN.a`（**1,125** 个 Vulkan 符号）⇒ ⇒ 但**最终产物里一个 Vulkan 符号都没有**（链接器把没被引用的那一段整段丢掉）⇒ ⇒ neuron 的 MNN 运行时**没有引用** MNN 的 Vulkan 后端 ⇒ ⇒ 这一档拿不到加速；
 
-**❹ 这一轮最该修的一条：调度器的估算**不看权重形态**
+**❹ 调度器的估算：这一轮**已修**（原先不看权重形态）**
 
-- 真机上它把 **2.68 GB 的 Q8_0 GGUF** 判成「要 ~10.4 GB，装不下」（估算比真实占用大 3–5 倍）⇒ ⇒ 端侧凡是走 GGUF 的模型，**都会先被这道门挡一次**；
-- 实验档（`NEURON_SCHEDULER_BUDGET_MB=13000`）把预算抬到 13 GB 后，**同一枚模型真跑起来了**（9.129 tok/s）⇒ ⇒ **病根是估算，不是这台机器**；
-- 建议：估算按**权重形态**取值（safetensors / GGUF 量化档 / .mnn），或至少给 GGUF 一条按**文件字节**估的路径。
+- 病灶：它把 **2.68 GB 的 Q8_0 GGUF** 判成「要 ~10.4 GB，装不下」（估算比真实占用大 3–5 倍）⇒ ⇒ 端侧凡是走 GGUF 的模型，**都会先被这道门挡一次**；实验档（`NEURON_SCHEDULER_BUDGET_MB=13000`）把预算抬到 13 GB 后同一枚模型才跑起来 ⇒ ⇒ **病根是估算，不是这台机器**；
+- 修法（neuron 仓）：① **GGUF 走盘上真实文件字节**（`llamacpp_runtime.rs` 的 `gguf_bytes_on_disk`：单文件取长度，分片集按同前缀求和）× 开销系数 1.3；② safetensors／图模型**保持既有表口径**；③ 参数量启发式**按权重形态取 bytes/param**（F32 4.0／F16 2.3／BF16 2.0／Q8 1.4／Q5 1.1／Q4 1.0／Q3 0.7／Q2 0.5）⇒ ⇒ 量化 id 不再按 f32 计价；④ **artifact 优先于表**（同一个 id 在两条腿上的形态不同 ⇒ 表按 id 键会串味）；⑤ 客户端的置灰视图与准入门**同一把尺**（`state.rs` 的 `memory_fit_for` 用 `estimate_for_with_artifact`）；
+- 修完在 Z Fold 5 重跑三格（**默认预算**，产物＝llamacpp 版 `neuron_server` 32,836,552 B）：**minicpm5-2b-q8_0 ⇒ 可用**（TTFT 3,151 ms · 13.477 tok/s · 常驻 2,596 MB）、**qwen3.5-4b-q8_0 ⇒ 可用**（TTFT 9,411 ms · 5.552 tok/s · 常驻 4,332 MB）、**minicpm5-2b（F16）⇒ 可用**（TTFT 11,189 ms · 4.628 tok/s · 常驻 4,820 MB）⇒ ⇒ 「修完仍不可用」这一格**不存在**，三条全部转绿；
 
 **❺ 选型结论（今天能落地的）**
 
 | 想要 | 选哪一腿 | 前提 |
 |---|---|---|
 | 出货能用 | **candle** | 产品渠道今天就带它 |
-| 端侧跑量化权重（省内存 ＋ 省流量） | **llama.cpp** | ⚠️ 要先把这一档**接进产品渠道**；⚠️ Vulkan 后端还得自己编；⚠️ 量化档要选 **Q4_K_M**（Q4_0 会算错） |
-| 要 C++ 加速档 | **MNN** | ⚠️ 要把 App 那一跳**转发**了；⚠️ 且**先确认真有档位生效**（今天三档都回落 CPU） |
-| 跑 Qwen3.5-4B 这类新架构 | **llama.cpp** | candle 腿明确不接；且要绕开调度器估算 |
+| 端侧跑量化权重（省内存 ＋ 省流量） | **llama.cpp** | ✅ 已接进产品渠道（2026-12-07）；⚠️ Vulkan 后端还得自己编（neuron 没有 `llamacpp-vulkan` 那一档）；⚠️ 量化档要选 **Q4_K_M**（Q4_0 会算错） |
+| 要 C++ 加速档 | **MNN** | ✅ App 那一跳已转发（2026-12-07）；⚠️ 但**今天没有任何一档真跑在加速后端上**（opencl 连后端都没编；vulkan 那一段被链接器丢掉）⇒ ⇒ 先修后端接线，再谈加速读数 |
+| 跑 Qwen3.5-4B 这类新架构 | **llama.cpp** | candle 腿明确不接；✅ 调度器估算**这一轮已修**（GGUF 按盘上字节估）⇒ ⇒ 不再需要抬预算 |
 
-⚠️ **三档都不许**把 bench 侧数字当出货能力：candle 是出货能力，另两腿今天都还只是 **bench 侧独立 neuron 实例**的能力。
+⚠️ **三档的数字都带出处**：2026-12-07 起三档**都在产品渠道里**（candle ＋ llama.cpp ＋ MNN）⇒ ⇒ 这些读数可以说成「出货能力」；但 ⚠️ **加速档仍不许当出货能力**：llama.cpp 的 `device=vulkan` 回落 CPU，MNN 的 opencl／vulkan／npu 三档都回落 CPU ⇒ ⇒ 「档位存在」≠「后端生效」。

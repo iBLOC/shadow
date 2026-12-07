@@ -33,11 +33,12 @@
     },
     {
       "file": "src/server/state.rs",
-      "knife": "能力槽分派让 pin 优先于生产环境变量 ＋ **MNN 的生产分派分支**（Some(\"mnn\")）",
-      "why": "不压过生产开关的话，benchmark 钉的后端会被 NEURON_LLM_RUNTIME 之类的生产变量盖掉 ⇒ ⇒ 读到的是别的后端的数字。",
+      "knife": "能力槽分派让 pin 优先于生产环境变量 ＋ MNN 的生产分派分支 ＋ 第六轮：客户端的装得下吗视图改用与准入门同一把尺（memory_fit_for → estimate_for_with_artifact）",
+      "why": "不压过生产开关的话，benchmark 钉的后端会被 NEURON_LLM_RUNTIME 之类的生产变量盖掉 ⇒ ⇒ 读到的是别的后端的数字；客户端置灰与准入若用两把尺，用户看到的装不下就与真机结果不一致。",
       "anchors": [
         "TEST PIN active",
-        "Some(\"mnn\")"
+        "Some(\"mnn\")",
+        "estimate_for_with_artifact"
       ]
     },
     {
@@ -100,11 +101,12 @@
     },
     {
       "file": "src/llm/registry.rs",
-      "knife": "加载面的 MNN 分支（把注册面用的那份根原样递下去）",
-      "why": "注册面用 config.model_dirs 找到权重 ⇒ ⇒ 加载面必须读**同一份** ⇒ ⇒ 否则同一个模型被判成两个相反的结论（真机逐字：「引擎注册上了、权重找不到」）。",
+      "knife": "注册表分派到具体后端 ＋ 第六轮：按后端报盘上真实权重字节（weight_bytes_on_disk）",
+      "why": "调度器的估算要按这一条腿真实占多少字节来判 ⇒ ⇒ 同一枚 id 在不同后端上的形态不同 ⇒ ⇒ 必须由注册项分派到具体运行时去报，不能按 id 在表里查。",
       "anchors": [
         "LlmImpl::Mnn",
-        "MnnLlmRuntime load failed"
+        "MnnLlmRuntime load failed",
+        "weight_bytes_on_disk"
       ]
     },
     {
@@ -155,10 +157,11 @@
     },
     {
       "file": "docs/concepts/scheduler.md",
-      "knife": "pin 与调度器的边界",
-      "why": "pin 覆盖的是「用哪个后端/哪一档」，不覆盖调度策略（预算/租约/LRU/空闲）⇒ ⇒ 边界必须写明，免得把 pin 当成生产语义。",
+      "knife": "pin 与调度器的边界 ＋ 第六轮：How a model size is estimated（四级取值顺序 / 量化档不再按 f32 计价 / 客户端视图与准入门同一把尺）",
+      "why": "pin 覆盖的是用哪个后端哪一档，不覆盖调度策略（预算/租约/LRU/空闲）⇒ ⇒ 边界必须写明，免得把 pin 当成生产语义；估算口径必须写明，否则同一个模型被估大 3–5 倍这类偏差没法自证。",
       "anchors": [
-        "Test pins vs. the scheduler"
+        "Test pins vs. the scheduler",
+        "How a model size is estimated"
       ]
     },
     {
@@ -226,10 +229,11 @@
     },
     {
       "file": "docs/zh/concepts/scheduler.md",
-      "knife": "pin 与调度器的边界",
-      "why": "pin 覆盖的是「用哪个后端/哪一档」，不覆盖调度策略（预算/租约/LRU/空闲）⇒ ⇒ 边界必须写明，免得把 pin 当成生产语义。",
+      "knife": "调度器估算一节（中英镜像）：权重占多少字节，是怎么估的",
+      "why": "英文页改了口径，中文页必须同改 ⇒ ⇒ 否则中文读者拿到的仍是按参数量 × f32 那套过期口径。",
       "anchors": [
-        "测试 pin 与调度器的关系"
+        "测试 pin 与调度器的关系",
+        "权重占多少字节"
       ]
     },
     {
@@ -247,6 +251,43 @@
       "why": "内容页搬到 benchmarks/ 之后，这一页是桩 ⇒ ⇒ 桩要指路。",
       "anchors": [
         "/benchmarks/"
+      ]
+    },
+    {
+      "file": "src/scheduler/profile.rs",
+      "knife": "第六轮：权重形态感知 ＋ artifact 优先的估算（WeightForm / parse_weight_form / estimate_with_artifact）",
+      "why": "原先按参数量 × f32 计价 ⇒ ⇒ 量化 GGUF 被当成 f32 估（2.68 GB 的 Q8_0 被判成 ~10.4 GB）⇒ ⇒ 端侧凡是走 GGUF 的模型都先被这道门挡一次；有 artifact 时按盘上真实字节 × 开销系数，没有才回落到形态感知的参数量启发式。",
+      "anchors": [
+        "WeightForm",
+        "parse_weight_form",
+        "estimate_with_artifact",
+        "bytes_per_param"
+      ]
+    },
+    {
+      "file": "src/scheduler/mod.rs",
+      "knife": "第六轮：调度器认 artifact 字节（Waiter.artifact_bytes / acquire_with_artifact / estimate_for_with_artifact）",
+      "why": "排队与准入两处都必须用同一把尺，否则排队时按表估、准入时按真实字节判 ⇒ ⇒ 用户看到的等待时长与真正放行对不上。",
+      "anchors": [
+        "artifact_bytes",
+        "acquire_with_artifact",
+        "estimate_for_with_artifact"
+      ]
+    },
+    {
+      "file": "src/llm/llamacpp_runtime.rs",
+      "knife": "第六轮：GGUF 在盘上的真实字节（gguf_bytes_on_disk：单文件取长度，分片集按同前缀求和，mmproj 不计）",
+      "why": "GGUF 是分片的（一个模型多个 -0000N-of-000M 文件）⇒ ⇒ 只看单个文件会低估一半以上 ⇒ ⇒ 估算路径必须自己数盘上的那一组。",
+      "anchors": [
+        "gguf_bytes_on_disk"
+      ]
+    },
+    {
+      "file": "src/server/dispatch.rs",
+      "knife": "第六轮：准入前把盘上真实字节交给调度器（weight_bytes_on_disk → acquire_with_artifact）",
+      "why": "准入门是最后一道真实判定 ⇒ ⇒ 它必须拿到这一条腿真实的权重字节 ⇒ ⇒ 否则客户端看到的可用与真机放行会出现分叉。",
+      "anchors": [
+        "weight_bytes_on_disk"
       ]
     }
   ]

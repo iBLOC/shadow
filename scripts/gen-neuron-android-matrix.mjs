@@ -388,7 +388,10 @@ function staticStatus({ backend, accel, channel, platform, model }) {
   // ⚠️ **产品渠道带了什么** ≠ **bench 侧那份独立 neuron 实例带了什么** ⇒ ⇒
   //   后端目录里的 `bench_features` ＝ bench 侧实例**额外**开的档（产品链没转发
   //   的那几档，就靠它才能在设备上真跑）⇒ ⇒ 两个集合取并集才是「这一格跑不跑得起来」。
-  const benchOnly = (backend.bench_features || []).filter(
+  // tier bench features: accel switch catalog bench_features = cargo features THIS tier needs
+  //   (e.g. MNN opencl/vulkan/npu tiers need mnn-vulkan) => union with backend level.
+  const tierBench = (KNOB_CACHE.get(accel) || {}).bench_features || [];
+  const benchOnly = [...new Set([...(backend.bench_features || []), ...tierBench])].filter(
     (f) => !(channel.neuron_features || []).includes(f)
   );
   const available = new Set([...(channel.neuron_features || []), ...benchOnly]);
