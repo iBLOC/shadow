@@ -117,7 +117,12 @@ fn row_line(cell: &CellRecord) -> String {
         accel_text(cell),
         fmt_ms(ttft),
         match tps {
-            Some(x) => format!("{x:.3}"),
+            Some(x) => match m.and_then(|x| x.tokens_per_s_window.as_deref()) {
+                // ⚠️ **整段窗口**的数字必须带标记 ⇒ ⇒ 否则读者会把它与「解码窗口」
+                //    的数字并排比 ⇒ ⇒ 那是**假可比**。
+                Some("end-to-end") => format!("{x:.3}（整段窗口）"),
+                _ => format!("{x:.3}"),
+            },
             None => "—".to_string(),
         },
         match ctk {
@@ -233,7 +238,12 @@ pub fn render_markdown(manifest: &RunManifest, cells: &[CellRecord]) -> String {
             accel_text(c),
             fmt_ms(ttft),
             match tps {
-                Some(x) => format!("{x:.3}"),
+                Some(x) => match m.and_then(|x| x.tokens_per_s_window.as_deref()) {
+                    // ⚠️ **整段窗口**的数字必须带标记 ⇒ ⇒ 否则读者会把它与「解码窗口」
+                    //    的数字并排比 ⇒ ⇒ 那是**假可比**。
+                    Some("end-to-end") => format!("{x:.3}（整段窗口）"),
+                    _ => format!("{x:.3}"),
+                },
                 None => "—".to_string(),
             },
             match ctk {

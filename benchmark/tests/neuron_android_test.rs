@@ -450,6 +450,7 @@ fn sample_report() -> AndroidBenchReport {
                 total_ms: 920,
                 completion_tokens: Some(48),
                 tokens_per_s: Some(60.0),
+                tokens_per_s_window: Some("decode".to_string()),
                 ok: true,
                 error: None,
                 answer: Some("大语言模型……".to_string()),
@@ -685,6 +686,40 @@ fn accel_fallback_table_marks_candle_vulkan_as_falling_back_to_cpu() {
     // 其它组合不在回落表里（不编造回落）。
     assert!(accel_fallback("candle", "device=cpu").is_none());
     assert!(accel_fallback("mistralrs", "device=vulkan").is_none());
+}
+
+#[test]
+fn accel_fallback_table_marks_mnn_tiers_that_have_no_backend_in_the_product() {
+    // ⚠️ 这一族是 2026-12-08 真机撞出来的：MNN 的 Vulkan/OpenCL/NPU 三档
+    //    **在产物里都没有那个后端** ⇒ ⇒ 「请求跑通了」不等于「那一档生效」。
+    for (accel, must_contain) in [
+        ("mnn-device=vulkan", "Can't Find type=7"),
+        ("mnn-device=opencl", "MNN_OPENCL:BOOL=OFF"),
+        ("mnn-device=npu", "MNN_NNAPI:BOOL=OFF"),
+    ] {
+        let why = accel_fallback("mnn", accel)
+            .unwrap_or_else(|| panic!("mnn@{accel} 必须在回落表里（漏了就是假绿）"));
+        assert!(why.contains(must_contain), "回落说明要钉住证据：{accel} ⇒ {why}");
+    }
+    // ⚠️ **CPU 档是真档** ⇒ ⇒ 不许进回落表（进了就是「编造回落」）。
+    assert!(accel_fallback("mnn", "mnn-device=cpu").is_none());
+}
+
+#[test]
+fn speed_window_follows_whether_the_backend_streams() {
+    // ⚠️ **流式** ⇒ ⇒ tok/s 走解码窗口（首个 token → 末个 token）。
+    let (tps, window) = speed_reading(true, Some(64), Some(2000), 2500);
+    assert_eq!(window, "decode");
+    assert!((tps.expect("tok/s") - 32.0).abs() < 1e-6, "{tps:?}");
+    // ⚠️ **不流式**（整块到达）⇒ ⇒ 解码窗口不存在 ⇒ ⇒ 走**整段**窗口 ⇒ ⇒
+    //    两个窗口的数字**不可直接并排比** ⇒ ⇒ 口径必须落在数据里。
+    let (tps2, window2) = speed_reading(false, Some(64), None, 2500);
+    assert_eq!(window2, "end-to-end");
+    assert!((tps2.expect("tok/s") - 25.6).abs() < 1e-6, "{tps2:?}");
+    // 整段耗时为 0 ⇒ ⇒ 不许编出无穷大 ⇒ ⇒ 落 None。
+    let (tps3, window3) = speed_reading(false, Some(64), None, 0);
+    assert_eq!(window3, "end-to-end");
+    assert!(tps3.is_none());
 }
 
 #[test]

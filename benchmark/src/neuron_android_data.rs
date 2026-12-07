@@ -174,6 +174,13 @@ pub struct Measurement {
     /// completion token 数中位数。
     #[serde(default)]
     pub completion_tokens_median: Option<f64>,
+    /// tok/s 的**窗口口径**（`decode` ＝ 首个 token → 末个 token；`end-to-end` ＝
+    /// 请求发出 → 末个 token）。
+    ///
+    /// ⚠️ **不流式**的后端（整块到达）只能落 `end-to-end` ⇒ ⇒ 两个窗口的数字
+    ///    **不可直接并排比** ⇒ ⇒ 口径必须落在数据里，不许只写在人话里。
+    #[serde(default)]
+    pub tokens_per_s_window: Option<String>,
     /// 逐次测量明细。
     #[serde(default)]
     pub reps: Vec<serde_json::Value>,
@@ -220,6 +227,7 @@ impl Measurement {
             ttft_ms_samples: Vec::new(),
             tokens_per_s_median: None,
             tokens_per_s_samples: Vec::new(),
+            tokens_per_s_window: None,
             decode_ms_median: None,
             total_ms_median: None,
             prompt_tokens_median: None,

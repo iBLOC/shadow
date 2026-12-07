@@ -455,3 +455,142 @@ pub fn parse_torch_dtype(config_json: &str) -> Option<String> {
         Some(v.to_string())
     }
 }
+
+// ---------------------------------------------------------------------------
+// MNN 腿的量化口径（**从权重件自己读**）
+// ---------------------------------------------------------------------------
+
+/// MNN 权重件的量化口径 ＋ **出处留痕**。
+///
+/// ⚠️ 为什么 MNN 要单独一条路：MNN 的权重件**既不是** GGUF、**也不是** safetensors
+///    ⇒ ⇒ `general.file_type` 与 `torch_dtype` 都读不到 ⇒ ⇒ 那一栏会落 `None`
+///    ⇒ ⇒ 「int4 量化」这个事实会**消失**（而不是被记成假值）⇒ ⇒ 读者按量化档
+///    筛的时候，MNN 那一族会跟「没有量化信息」混在一起。
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct MnnQuant {
+    /// 量化档（`int4` / `int8` …）—— 与 dtype 分栏。
+    pub quantization: Option<String>,
+    /// 权重 dtype（scale 的存储 dtype / alpha 的 dtype）。
+    pub dtype: Option<String>,
+    /// 出处与口径的留痕（**不许留空**：读者得知道这个值是从哪读出来的）。
+    pub note: Option<String>,
+}
+
+/// 递归收集 MNN 图里**所有** `quanParameter` 的位宽与 scale 存储。
+fn collect_mnn_quan(
+    v: &serde_json::Value,
+    bits: &mut std::collections::BTreeSet<u64>,
+    storages: &mut std::collections::BTreeSet<String>,
+    ops: &mut usize,
+) {
+    match v {
+        serde_json::Value::Object(map) => {
+            if let Some(b) = map.get("aMaxOrBits").and_then(|x| x.as_u64()) {
+                bits.insert(b);
+                *ops += 1;
+            }
+            if let Some(s) = map.get("scaleStorage").and_then(|x| x.as_str()) {
+                storages.insert(s.to_string());
+            }
+            for val in map.values() {
+                collect_mnn_quan(val, bits, storages, ops);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for it in items {
+                collect_mnn_quan(it, bits, storages, ops);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// MNN 腿的**整件**量化口径 —— 读图的 JSON 导出（`llm.mnn.json`）。
+///
+/// ⚠️ **为什么这一档能代表「整件」**：图里**每一个**带量化的 op 都报自己的位宽
+///    （`aMaxOrBits`）与 scale 的存储 dtype（`scaleStorage`）⇒ ⇒ 全部 op 的位宽
+///    一致 ⇒ ⇒ 那就是整件的量化档；全部 op 的 scale 存储一致 ⇒ ⇒ 那就是整件的
+///    scale dtype。
+///
+/// ⚠️ **认不出就落 `None`**（位宽不一致 ⇒ ⇒ 那不是「一个」量化档 ⇒ ⇒ 不编；
+///    解析失败 ⇒ ⇒ 落 `None` ＋ 留痕，**不拿别的值顶上**）。
+pub fn parse_mnn_graph_quant(json: &str) -> MnnQuant {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(json) else {
+        return MnnQuant {
+            quantization: None,
+            dtype: None,
+            note: Some("图 JSON 解析失败 ⇒ ⇒ 量化口径落 unknown（**不编**）".to_string()),
+        };
+    };
+    let mut bits = std::collections::BTreeSet::new();
+    let mut storages = std::collections::BTreeSet::new();
+    let mut ops = 0usize;
+    collect_mnn_quan(&v, &mut bits, &mut storages, &mut ops);
+    let quantization = if bits.len() == 1 {
+        Some(format!("int{}", bits.iter().next().copied().unwrap_or_default()))
+    } else {
+        None
+    };
+    let dtype = if storages.len() == 1 {
+        Some(
+            storages
+                .iter()
+                .next()
+                .cloned()
+                .unwrap_or_default()
+                .to_lowercase(),
+        )
+    } else {
+        None
+    };
+    let note = Some(format!(
+        "整件量化口径来自 llm.mnn.json 的 quanParameter：{ops} 个带量化的 op；位宽集合 {{{}}}；scale 存储集合 {{{}}}",
+        bits.iter().map(|b| b.to_string()).collect::<Vec<_>>().join(","),
+        storages.iter().cloned().collect::<Vec<_>>().join(","),
+    ));
+    MnnQuant {
+        quantization,
+        dtype,
+        note,
+    }
+}
+
+/// MNN 腿的**局部**量化口径 —— 读 `llm_config.json` 的 `tie_embeddings`。
+///
+/// ⚠️ **口径比整件窄**：`tie_embeddings` 只描述**一组**张量（embedding 那一块）
+///    ⇒ ⇒ 拿它当整件口径是**外推** ⇒ ⇒ 只当兜底，且**必须**留痕说明它只覆盖这一组。
+pub fn parse_mnn_llm_config_quant(json: &str) -> MnnQuant {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(json) else {
+        return MnnQuant {
+            quantization: None,
+            dtype: None,
+            note: Some("llm_config.json 解析失败 ⇒ ⇒ 量化口径落 unknown（**不编**）".to_string()),
+        };
+    };
+    let Some(te) = v.get("tie_embeddings") else {
+        return MnnQuant {
+            quantization: None,
+            dtype: None,
+            note: Some(
+                "llm_config.json 里没有 tie_embeddings ⇒ ⇒ 量化口径落 unknown（**不编**）"
+                    .to_string(),
+            ),
+        };
+    };
+    let bit = te.get("quant_bit").and_then(|x| x.as_u64());
+    let block = te.get("quant_block").and_then(|x| x.as_u64());
+    let alpha = te.get("alpha_dtype").and_then(|x| x.as_str());
+    let quantization = bit.map(|b| format!("int{b}"));
+    let dtype = alpha.map(|a| a.to_lowercase());
+    let note = Some(format!(
+        "量化口径来自 llm_config.json 的 tie_embeddings（**只覆盖这一组张量**，不是整件口径）：quant_bit={}；quant_block={}；alpha_dtype={}",
+        bit.map(|v| v.to_string()).unwrap_or_else(|| "?".to_string()),
+        block.map(|v| v.to_string()).unwrap_or_else(|| "?".to_string()),
+        alpha.unwrap_or("?"),
+    ));
+    MnnQuant {
+        quantization,
+        dtype,
+        note,
+    }
+}

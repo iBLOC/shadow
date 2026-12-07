@@ -240,6 +240,8 @@ fn to_measurement(result: &CellResult) -> Measurement {
     m.ttft_ms_median = result.median_ttft_ms().map(|x| x as f64);
     m.tokens_per_s_median = result.median_tokens_per_s();
     m.decode_ms_median = result.median_total_ms().map(|x| x as f64);
+    // ⚠️ **窗口口径必须带过来** ⇒ ⇒ 读者才知道这个 tok/s 是怎么除出来的。
+    m.tokens_per_s_window = result.tokens_per_s_window();
     for s in &result.samples {
         if let Some(t) = s.ttft_ms {
             m.ttft_ms_samples.push(t as f64);
@@ -257,6 +259,7 @@ fn to_measurement(result: &CellResult) -> Measurement {
             "total_ms": s.total_ms,
             "completion_tokens": s.completion_tokens,
             "tokens_per_s": s.tokens_per_s,
+            "tokens_per_s_window": s.tokens_per_s_window,
             "ok": s.ok,
             "error": s.error,
             "answer_excerpt": s.answer.as_ref().map(|a| a.chars().take(400).collect::<String>()),

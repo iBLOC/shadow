@@ -15,7 +15,8 @@ use shadow_benchmark::neuron_android::{
 use shadow_benchmark::neuron_android_bridge::{canonical_repo_path, to_manifest, RepoOrigins};
 use shadow_benchmark::neuron_android_data::WeightArtifact;
 use shadow_benchmark::neuron_android_weight::{
-    gguf_file_type_name, parse_gguf_file_type, parse_hex_bytes, parse_torch_dtype,
+    gguf_file_type_name, parse_gguf_file_type, parse_hex_bytes, parse_mnn_graph_quant,
+    parse_mnn_llm_config_quant, parse_torch_dtype,
 };
 use std::path::{Path, PathBuf};
 
@@ -285,4 +286,61 @@ fn the_manifest_carries_the_power_state_and_a_canonical_repo_path() {
     let s = canonical_repo_path(&PathBuf::from(env!("CARGO_MANIFEST_DIR")));
     assert!(!s.starts_with("\\\\?\\"), "Windows verbatim prefix should go: {s}");
     assert!(Path::new(&s).is_absolute());
+}
+
+// ---------------------------------------------------------------------------
+// MNN 腿的量化口径（**从权重件自己读**，不许从目录名猜）
+// ---------------------------------------------------------------------------
+
+/// 一小段 MNN 图 JSON：两个带量化的 op，位宽一致、scale 存储一致。
+const MNN_GRAPH_SNIPPET: &str = r#"{
+  "oplists": [
+    {"type": "FusedLinear", "main": {"convs": [
+      {"name": "fc1", "quanParameter": {"type": 1, "aMaxOrBits": 4, "readType": 18432, "scaleStorage": "FP16"}}
+    ]}},
+    {"type": "Convolution", "main": {"conv": {
+      "name": "c1", "quanParameter": {"type": 1, "aMaxOrBits": 4, "readType": 3072, "scaleStorage": "FP16"}}
+    }}
+  ]
+}"#;
+
+#[test]
+fn mnn_quantization_comes_out_of_the_graph_not_out_of_the_directory_name() {
+    let q = parse_mnn_graph_quant(MNN_GRAPH_SNIPPET);
+    assert_eq!(q.quantization.as_deref(), Some("int4"));
+    assert_eq!(q.dtype.as_deref(), Some("fp16"));
+    let note = q.note.expect("出处必须留痕");
+    assert!(note.contains("quanParameter"), "{note}");
+    assert!(note.contains("2"), "带量化的 op 数要写进留痕：{note}");
+}
+
+#[test]
+fn mnn_mixed_bit_widths_yield_none_instead_of_a_guess() {
+    let mixed = r#"{"a": {"quanParameter": {"aMaxOrBits": 4, "scaleStorage": "FP16"}},
+                    "b": {"quanParameter": {"aMaxOrBits": 8, "scaleStorage": "FP16"}}}"#;
+    let q = parse_mnn_graph_quant(mixed);
+    assert!(
+        q.quantization.is_none(),
+        "位宽不一致 ⇒ ⇒ 那不是「一个」量化档 ⇒ ⇒ 不编"
+    );
+    assert_eq!(q.dtype.as_deref(), Some("fp16"));
+}
+
+#[test]
+fn mnn_llm_config_quant_is_only_the_tie_embeddings_group_and_says_so() {
+    let cfg = r#"{"model_type": "qwen2", "tie_embeddings": {"quant_bit": 4, "quant_block": 128, "alpha_dtype": "fp16"}}"#;
+    let q = parse_mnn_llm_config_quant(cfg);
+    assert_eq!(q.quantization.as_deref(), Some("int4"));
+    assert_eq!(q.dtype.as_deref(), Some("fp16"));
+    let note = q.note.expect("出处必须留痕");
+    assert!(note.contains("tie_embeddings"), "{note}");
+    assert!(note.contains("只覆盖"), "局部口径必须说清它只覆盖哪一组：{note}");
+}
+
+#[test]
+fn mnn_broken_json_yields_unknown_not_a_guess() {
+    let q = parse_mnn_graph_quant("{not json");
+    assert!(q.quantization.is_none());
+    assert!(q.dtype.is_none());
+    assert!(q.note.unwrap().contains("不编"));
 }

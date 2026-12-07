@@ -112,6 +112,13 @@
           ],
           "minimum": 0
         },
+        "tokens_per_s_window": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "tok/s 的**窗口口径**（`decode` ＝ 首个 token → 末个 token；`end-to-end` ＝ 请求发出 → 末个 token）。⚠️ **不流式**的后端（整块到达）只能落 `end-to-end` ⇒ ⇒ 两个窗口的数字**不可直接并排比** ⇒ ⇒ 缺这一栏的老数据按 `decode` 读。"
+        },
         "tokens_per_s_samples": {
           "type": "array",
           "items": {

@@ -672,6 +672,22 @@ pub const ACCEL_FALLBACK: &[(&str, &str)] = &[
         "llamacpp@device=vulkan",
         "neuron/Cargo.toml —— **没有** llamacpp 的 vulkan feature（只有 `llamacpp` 与 `llamacpp-cuda`）⇒ ⇒ llama.cpp 的产物里**没有 Vulkan 后端**（实测：strings 查不到 `vkCreateInstance` / `ggml_vk`）⇒ ⇒ 这一档**全层回落 CPU**（llama.cpp 自己读回 `supports_gpu_offload=false`）",
     ),
+    // ⚠️ **MNN 三档（2026-12-08 真机撞出）**：这一族**不是**「标签没生效」，
+    //    而是**引擎里根本没有那个后端** ⇒ ⇒ MNN 自己把请求判成「找不到那种后端」
+    //    ⇒ ⇒ 回落 CPU ⇒ ⇒ 而 `/v1/test/pin` 读回的是**请求的**档位 ⇒ ⇒ 读回面
+    //    **看不出**这种回落 ⇒ ⇒ 只能靠这张「源码 ＋ 构建 ＋ 产物」表认。
+    (
+        "mnn@mnn-device=vulkan",
+        "MNN 的 Vulkan 后端**在产物里不存在** ⇒ ⇒ 回落 CPU（MNN 运行时自述：`Can't Find type=7 backend, use 0 instead`，logcat tag `MNNJNI`）。根因＝**静态库按需拉取**：Vulkan 后端靠**文件作用域静态初始化器**自注册（mnn-src/source/backend/vulkan/runtime/VulkanRuntime.cpp:291 的 `MNNInsertExtraRuntimeCreator(MNN_FORWARD_VULKAN, …)`）⇒ ⇒ 没人引用那个目标文件 ⇒ ⇒ 链接器不把它拉进产物 ⇒ ⇒ 产物里 `vkCreateInstance` / `VulkanBackend` 计数为 **0**（同一份 MNN 归档 `libmnn.a` 里是 **6** / **714**）⇒ ⇒ 产物的 `NEEDED` 里也没有 `libvulkan.so`。⚠️ 构建缓存实测 `MNN_VULKAN:BOOL=ON` ⇒ ⇒ **不是没编，是链接期丢的**。",
+    ),
+    (
+        "mnn@mnn-device=opencl",
+        "OpenCL 后端**压根没编进来** ⇒ ⇒ 回落 CPU：构建缓存实测 `MNN_OPENCL:BOOL=OFF`（neuron 的 `mnn-rs` feature 里也没有 `opencl`）⇒ ⇒ 连 MNN 归档 `libmnn.a` 里 `registerOpenCLRuntimeCreator` / `OpenCLBackend` / `clCreateContext` 的计数都是 **0**（⇒ ⇒ 不是「链接丢了」，是「没编」）。⚠️ **额外一层**：MNN 的 LLM 引擎对 `type==3` 会把线程数改写成 `numThread |= 64 | 512`（mnn-src/transformers/llm/engine/src/llm.cpp:242-246）⇒ ⇒ 回落 CPU 之后跑的是**≈576 线程**的 CPU 后端 ⇒ ⇒ 这一档比 CPU 档**慢一个量级**（读数不是「GPU 慢」，是「CPU 档被改了线程数」）。",
+    ),
+    (
+        "mnn@mnn-device=npu",
+        "这一档请求的是 `MNN_FORWARD_NN`（=5，NNAPI；neuron/src/llm/mnn_runtime.rs 的 `MNN_BACKEND_ROWS` 把它记成 npu）⇒ ⇒ 但**产物里没有 NNAPI/NPU 后端**（构建缓存实测 `MNN_NNAPI:BOOL=OFF` ＋ `MNN_QNN:BOOL=OFF` ⇒ ⇒ 产物里 `QnnInterface` / `NPUBackend` / `libnnapi.so` 计数全为 **0**）⇒ ⇒ 这一档**不可能**跑在 NPU 上。⚠️ **设备侧另有一道门**：这台机的 DSP 节点 `/dev/adsprpc-smd` 权限是 `crw-rw-r--`（只有属主可写）⇒ ⇒ shell / app 域都开不了 DSP 节点 ⇒ ⇒ 就算把 NNAPI 编进来，QNN transport 也会在 `deviceCreate` 那一层失败（矩阵记的 transport 4000 → deviceCreate 14001）。",
+    ),
 ];
 
 /// 查回落表：这一格是不是「跑的不是它要跑的那一档」。
@@ -998,6 +1014,9 @@ pub struct Sample {
     pub completion_tokens: Option<u64>,
     /// tok/s ＝ 权威 token 数 ÷ 解码时长。
     pub tokens_per_s: Option<f64>,
+    /// tok/s 用的**窗口口径**（`decode` / `end-to-end`）—— 逐样本记 ⇒ ⇒ 同一格必须一致。
+    #[serde(default)]
+    pub tokens_per_s_window: Option<String>,
     /// 请求是否成功。
     pub ok: bool,
     /// 失败原因 / 错误文本。
@@ -1134,6 +1153,13 @@ impl CellResult {
         }
         v.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
         Some(v[v.len() / 2])
+    }
+
+    /// 这一格 tok/s 用的**窗口口径**（逐样本取第一个有值的 ⇒ ⇒ 同一格必须一致）。
+    pub fn tokens_per_s_window(&self) -> Option<String> {
+        self.samples
+            .iter()
+            .find_map(|s| s.tokens_per_s_window.clone())
     }
 
     /// 这一格所有成功样本里总耗时的中位数（毫秒）。
@@ -2415,6 +2441,39 @@ pub fn tokens_per_second(completion_tokens: Option<u64>, decode_ms: Option<u64>)
     Some(tokens as f64 / (decode as f64 / 1000.0))
 }
 
+/// tok/s 的**窗口口径** —— 机器可枚举（读者要能一眼看出这个数是怎么除出来的）。
+///
+/// ⚠️ **为什么要有这一栏**：有些后端**不流式**（整块到达）⇒ ⇒ 「首个 token →
+///    末个 token」的解码窗口**测不到** ⇒ ⇒ tok/s 只能用**整段**窗口（请求发出 →
+///    末个 token）⇒ ⇒ 两个窗口的数字**不可直接并排比** ⇒ ⇒ 口径必须落在数据里。
+pub const SPEED_WINDOW_DECODE: &str = "decode";
+/// 整段窗口（请求发出 → 末个 token）—— **不流式**的后端只能落这一档。
+pub const SPEED_WINDOW_END_TO_END: &str = "end-to-end";
+
+/// 一次测量的速度读数 ＋ **它用的窗口**。
+///
+/// ⚠️ `incremental == false`（这条腿**整块到达**）⇒ ⇒ 解码窗口不存在 ⇒ ⇒
+///    tok/s 落**整段**窗口（`total_ms`）⇒ ⇒ 且 TTFT 要另量（见
+///    `BenchRunner::measure_first_token`）。
+pub fn speed_reading(
+    incremental: bool,
+    completion_tokens: Option<u64>,
+    decode_ms: Option<u64>,
+    total_ms: u64,
+) -> (Option<f64>, &'static str) {
+    if incremental {
+        (
+            tokens_per_second(completion_tokens, decode_ms),
+            SPEED_WINDOW_DECODE,
+        )
+    } else {
+        (
+            tokens_per_second(completion_tokens, Some(total_ms)),
+            SPEED_WINDOW_END_TO_END,
+        )
+    }
+}
+
 /// 真机执行器（每格起一个 neuron 实例 —— pin 是**启动时**读的）。
 pub struct BenchRunner {
     pub adb: Adb,
@@ -2658,6 +2717,35 @@ impl BenchRunner {
         }
     }
 
+    /// 量「首个 token 到达时间」—— 给**不流式**的后端用。
+    ///
+    /// ⚠️ **为什么要有这一条**：有些后端**整块到达**（首个 token 与末个 token 同时到）
+    ///    ⇒ ⇒ 流式面量不到「首个 token」⇒ ⇒ 若把「整段耗时」当 TTFT ⇒ ⇒ 那一栏
+    ///    是**假的** ⇒ ⇒ 改发一个**只允许出 1 个 token** 的请求：它的耗时＝prefill ＋
+    ///    首个 token ⇒ ⇒ 与流式那一档的 TTFT 是**同一个物理量** ⇒ ⇒ 两档可比。
+    async fn measure_first_token(&self, model: &str, prompt: &str) -> Option<u64> {
+        let body = serde_json::json!({
+            "model": model,
+            "messages": [{"role": "user", "content": prompt}],
+            "max_tokens": 1,
+            "temperature": self.opts.temperature,
+            "stream": false,
+        });
+        let t0 = std::time::Instant::now();
+        let resp = self
+            .client
+            .post(format!("{}/v1/chat/completions", self.base))
+            .json(&body)
+            .send()
+            .await
+            .ok()?;
+        if !resp.status().is_success() {
+            return None;
+        }
+        let _ = resp.json::<serde_json::Value>().await.ok()?;
+        Some(t0.elapsed().as_millis() as u64)
+    }
+
     /// 非流式测一次（拿**权威**的 `usage.completion_tokens`）。
     async fn measure_no_stream(&self, model: &str, prompt: &str) -> NoStreamMeasurement {
         let body = serde_json::json!({
@@ -2782,6 +2870,36 @@ impl BenchRunner {
         if !cfg.trim().is_empty() {
             dtype = crate::neuron_android_weight::parse_torch_dtype(&cfg);
         }
+        // ③b' MNN 腿：权重件**既不是** GGUF、**也不是** safetensors ⇒ ⇒
+        //      `general.file_type` 与 `torch_dtype` 都读不到 ⇒ ⇒ 量化口径必须走
+        //      MNN 自己的文件：图的 JSON 导出（`llm.mnn.json`）⇒ ⇒ **整件**口径；
+        //      没有图 JSON 时退到 `llm_config.json` 的 `tie_embeddings` ⇒ ⇒
+        //      **局部**口径（只覆盖那一组张量 ⇒ ⇒ 留痕里写明）。
+        let mut mnn_note: Option<String> = None;
+        let is_mnn = triples.iter().any(|(n, _, _)| n == "llm.mnn");
+        if is_mnn {
+            let graph = self
+                .adb
+                .shell_ok(&format!("cat {}/llm.mnn.json 2>/dev/null", device_model_dir))
+                .await;
+            if !graph.trim().is_empty() {
+                let q = crate::neuron_android_weight::parse_mnn_graph_quant(&graph);
+                quant = q.quantization.or(quant);
+                dtype = q.dtype.or(dtype);
+                mnn_note = q.note;
+            } else {
+                let mnn_cfg = self
+                    .adb
+                    .shell_ok(&format!("cat {}/llm_config.json 2>/dev/null", device_model_dir))
+                    .await;
+                if !mnn_cfg.trim().is_empty() {
+                    let q = crate::neuron_android_weight::parse_mnn_llm_config_quant(&mnn_cfg);
+                    quant = q.quantization.or(quant);
+                    dtype = q.dtype.or(dtype);
+                    mnn_note = q.note;
+                }
+            }
+        }
         // ③c 兜底：目录名（**自称**）—— 只在权重件本身没给出时用。
         let dir_quant = crate::neuron_android_weight::quantization_of_dir_name(
             std::path::Path::new(device_model_dir),
@@ -2790,13 +2908,17 @@ impl BenchRunner {
         //    ⇒ ⇒ **留痕**（写进 weight.note）⇒ ⇒ 「谁在撒谎」在数据里看得见。
         //    ⚠️ 这条对质真的抓到过：权重目录自称 `-q8_0`，而文件里的 file_type 是 7
         //    （上游 `Q8_0 = 7`）⇒ ⇒ 当时那张映射表抄错了 ⇒ ⇒ 抄错当场暴露。
-        let mut note: Option<String> = None;
-        if let (Some(f), Some(d)) = (quant.as_ref(), dir_quant.as_ref()) {
-            if f != d {
-                note = Some(format!(
-                    "⚠️ 目录名自称量化档是 {d}，权重文件里的 general.file_type 说是 {f} ⇒ ⇒ 两者不一致 ⇒ ⇒ **以文件为准**（目录名只是自称）"
-                ));
-            }
+        // ⚠️ 留痕可以有多条（自称 vs 真值 ＋ 口径出处）⇒ ⇒ 逐条并起来。
+        let mut notes: Vec<String> = Vec::new();
+        if let (Some(f), Some(d)) = (quant.as_ref(), dir_quant.as_ref())
+            && f != d
+        {
+            notes.push(format!(
+                "⚠️ 目录名自称量化档是 {d}，权重文件里的 general.file_type 说是 {f} ⇒ ⇒ 两者不一致 ⇒ ⇒ **以文件为准**（目录名只是自称）"
+            ));
+        }
+        if let Some(n) = mnn_note {
+            notes.push(n);
         }
         if quant.is_none() {
             quant = dir_quant;
@@ -2807,7 +2929,11 @@ impl BenchRunner {
             dtype,
             Some(device_model_dir.to_string()),
         )?;
-        art.note = note;
+        art.note = if notes.is_empty() {
+            None
+        } else {
+            Some(notes.join(" ｜ "))
+        };
         Some(art)
     }
 
@@ -3270,14 +3396,28 @@ async fn run_cell_with_neuron(
             .measure_no_stream(&plan.model, &throughput_task.instruction)
             .await;
         let tokens = if n.ok { n.completion_tokens } else { None };
-        let decode = if s.ok { s.decode_ms } else { None };
+        // ⚠️ **这条腿真的逐 token 到达吗**（`chunk_count > 1` 才是增量）。
+        let incremental = s.chunk_count > 1;
+        // ⚠️ **不流式** ⇒ ⇒ 流式面量不到 TTFT ⇒ ⇒ 另发一个「只出 1 个 token」的请求量它
+        //    （prefill ＋ 首个 token ⇒ ⇒ 与流式那一档同物 ⇒ ⇒ 两档可比）。
+        let ttft_ms = if incremental {
+            s.ttft_ms
+        } else {
+            runner
+                .measure_first_token(&plan.model, &throughput_task.instruction)
+                .await
+        };
+        // ⚠️ 不流式时**解码窗口不存在**（整块到达）⇒ ⇒ 不落 0（0 会被读成「快得很」）。
+        let decode = if s.ok && incremental { s.decode_ms } else { None };
+        let (tps, window) = speed_reading(incremental, tokens, decode, s.total_ms);
         result.samples.push(Sample {
             task_id: throughput_task.id.clone(),
-            ttft_ms: s.ttft_ms,
+            ttft_ms,
             decode_ms: decode,
             total_ms: s.total_ms,
             completion_tokens: tokens,
-            tokens_per_s: tokens_per_second(tokens, decode),
+            tokens_per_s: tps,
+            tokens_per_s_window: Some(window.to_string()),
             ok: s.ok && n.ok,
             error: s.error.clone().or_else(|| n.error.clone()),
             answer: if s.text.is_empty() {
@@ -3286,6 +3426,18 @@ async fn run_cell_with_neuron(
                 Some(s.text.chars().take(2000).collect())
             },
         });
+    }
+    // ⚠️ **「这条腿不流式」这件事必须留在格子里** ⇒ ⇒ 否则读者会把这一格的 TTFT /
+    //    tok/s 与**流式**后端并排比 ⇒ ⇒ 那是**假可比**。
+    if result
+        .samples
+        .iter()
+        .any(|s| s.tokens_per_s_window.as_deref() == Some(SPEED_WINDOW_END_TO_END))
+    {
+        result.notes.push(
+            "这条后端**不流式**（整块到达：首个 token 与末个 token 同时到）⇒ ⇒ 解码窗口测不到 ⇒ ⇒ tok/s 用**整段**窗口（请求发出 → 末个 token）计（字段 `tokens_per_s_window`＝`end-to-end`）⇒ ⇒ TTFT 由**只允许出 1 个 token** 的请求量得（prefill ＋ 首个 token，与流式那一档同物）⇒ ⇒ **与流式后端的 tok/s 不可直接并排比**。"
+                .to_string(),
+        );
     }
 
     // ⑩ 正确性判定（「出了字」≠「出了人话」）。
