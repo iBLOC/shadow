@@ -120,7 +120,7 @@ const FAMILIES = [
     rust: 'fixtures/neuron-qwen3asr-rust-golden.json',
     gate: 'scripts/check-qwen3asr-baseline-parity.mjs',
     producer: 'neuron: examples/qwen3asr_ref_forward.rs',
-    note: '上游＝transformers 的 qwen3_asr（Python）⇒ 锚点是 language+转写的文本 ⇒ 逐值判定是**词级**。',
+    note: '上游＝transformers 的 qwen3_asr（Python）⇒ 锚点是 language+转写的文本 ⇒ 判定＝**language 严格相等 ＋ asr_text 逐词全等**（宽松口径收到 `--tolerant` 后面 ⇒ ⇒ 与 ASR（Whisper）族**同一把尺子**）。',
   },
   {
     id: 'moss-real-ref',
