@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +25,7 @@ import 'services/encephalon/encephalon_mobile_provider.dart';
 import 'providers/telencephalon_provider.dart';
 import 'providers/visual_task_monitor_provider.dart';
 import 'services/reminder_inbox.dart';
+import 'services/asr_self_test_binding.dart';
 import 'services/background/background_run_service.dart';
 
 void main() async {
@@ -90,6 +92,24 @@ void main() async {
   //
   // 放在 runApp 之后：启动要读本地模型配置（SQLite），别挡住首屏。
   container.read(encephalonMobileProvider.notifier).ensureStarted();
+
+  // ⚠️⚠️ **真机自测入口**（2026-12-08）—— 「手机录音 → 端脑 → neuron」那一跳。
+  //
+  // ⚠️ **只进 debug 产物** ⇒ ⇒ release 里这段代码**整段不存在**
+  // ⇒ ⇒ 用户拿到的正式包**没有**这个入口（也不该有）。
+  //
+  // ⚠️ **为什么要有它**：设备不许 `input` 注入 ⇒ ⇒ App 的「按住说话」
+  // 在真机上按不出来 ⇒ ⇒ App 自己那条路（Kotlin `AudioRecord` ⇒ Dart
+  // `pcmToWav` ⇒ 端脑路由）**量不到** ⇒ ⇒ 上一刀的读数是**独立探针**。
+  //
+  // ⚠️ **触发方式是意图，不是手势**：
+  //   adb shell am start -n com.ibloc.shadow/.MainActivity \\
+  //     -a com.ibloc.shadow.action.SELF_TEST_ASR
+  if (kDebugMode) {
+    AsrSelfTestBinding.attach();
+    // ignore: avoid_print
+    print('ASR-SELFTEST: debug 产物 ⇒ ⇒ 自测入口已开（意图触发）');
+  }
 
   // ⚠️ **「这台大脑有没有配语音合成模型」** —— 默认腿要靠它（2026-12-04
   // 裁定：「如果不配置模型默认渲初始化 Android 内置 tts」）⇒ ⇒ **宿主把

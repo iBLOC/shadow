@@ -7,6 +7,7 @@ import android.net.nsd.NsdServiceInfo
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import android.provider.Settings
 import android.util.Base64
 import android.view.View
@@ -66,6 +67,9 @@ class MainActivity : FlutterActivity() {
     /// ⚠️ **它与无障碍那条腿是「两件事」**：这一族走的是 **Android 公开
     /// Intent** ⇒ ⇒ **不需要无障碍服务** ⇒ ⇒ 落点有限，但开箱即用。
     private val INTENT_ACTIONS_CHANNEL = "com.ibloc.shadow/intent_actions"
+
+    /// **自测通道**（2026-12-08）—— 外部意图递进 Dart 用。
+    private var asrSelfTestChannel: MethodChannel? = null
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     
     private var nsdManager: NsdManager? = null
@@ -105,6 +109,7 @@ class MainActivity : FlutterActivity() {
         setupDeviceDataChannel(flutterEngine)
         setupMediaActionsChannel(flutterEngine)
         setupIntentActionChannel(flutterEngine)
+        setupAsrSelfTestChannel(flutterEngine)
         setupBleProvisionChannel(flutterEngine)
         setupUsbAudioChannel(flutterEngine)
     }
@@ -131,6 +136,56 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 bridge.handle(call, result)
             }
+    }
+
+    /// **真机自测入口的通道**（2026-12-08）—— 外部意图 ⇒ ⇒ 递进 Dart。
+    ///
+    /// ⚠️ **只有自测那条 action 会走这里** ⇒ ⇒ 别的意图一律不碰。
+    private fun setupAsrSelfTestChannel(flutterEngine: FlutterEngine) {
+        asrSelfTestChannel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, AsrSelfTestHost.CHANNEL)
+        asrSelfTestChannel?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                // ⚠️ Dart 侧问「能不能跑」⇒ ⇒ 宿主只答**前提**（端脑起没起、
+                // 麦克风权限在不在），**不**替它跑（跑要占用麦克风 ⇒ ⇒
+                // ⇒ 那是 Dart 侧那一段的职责）。
+                "isAvailable" -> result.success(isAsrSelfTestAvailable())
+                // ⚠️ **声源**（自测用）：把一段 WAV 放到扬声器上播 ⇒ ⇒ 让麦克风
+                // ⇒ ⇒ 录到**已知内容**的语音（房间里没人说话时是录不到内容的）。
+                "playWav" -> {
+                    val path = call.argument<String>("path") ?: ""
+                    result.success(
+                        if (path.isEmpty()) false
+                        else AsrSelfTestHost.playWavFile(this, path)
+                    )
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    /// 自测能不能跑 —— **端脑面**起来没（端口 > 0）＋ 麦克风权限在不在。
+    private fun isAsrSelfTestAvailable(): Boolean {
+        val port = EncephalonRuntime.getInstance().getAgentPort()
+        val perm = pcmAudioRecorder?.hasPermission() == true
+        Log.i("ShadowSelfTest", "自测可用性：agentPort=$port micPerm=$perm")
+        return port > 0 && perm
+    }
+
+    /// **外部意图入口**（singleTop ⇒ ⇒ 走这里而不是 onCreate）。
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (!AsrSelfTestHost.isSelfTest(intent)) return
+        Log.i("ShadowSelfTest", "收到自测意图 ⇒ ⇒ 递进 Dart")
+        // ⚠️ **只带两个可选参数** —— 选哪条腿（model）＋ 这一轮叫什么（label）
+        // ⇒ ⇒ 不带 model 就是「走默认那条腿」。
+        AsrSelfTestHost.dispatch(
+            asrSelfTestChannel,
+            intent.getStringExtra("model"),
+            intent.getStringExtra("label"),
+            intent.getStringExtra("play")
+        )
     }
 
     private fun setupAccessibilityChannel(flutterEngine: FlutterEngine) {
