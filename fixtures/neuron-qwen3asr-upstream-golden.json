@@ -1,0 +1,12 @@
+{
+ "note": "上游 transformers 口径的 Qwen3-ASR 基准（transformers 5.17.0 / torch 2.11 / fp32 / CPU）—— Qwen/Qwen3-ASR-0.6B，同一段 16 kHz 单声道 PCM16 音频。模型先出语言再出转写：'language <NAME><asr_text>transcript'。生成器：scripts/gen-qwen3asr-upstream-golden.py。",
+ "model": "Qwen/Qwen3-ASR-0.6B",
+ "samples": {
+  "en": "C:\\Users\\87462\\.neuron\\models\\asr\\sensevoice-small\\en.wav",
+  "zh": "C:\\Users\\87462\\.neuron\\models\\asr\\sensevoice-small\\zh.wav"
+ },
+ "results": {
+  "en": "language English<asr_text>The tribal chief then called for the boy and presented him with fifty pieces of gold.<|im_end|>",
+  "zh": "language Chinese<asr_text>開放時間：早上九點至下午五點。<|im_end|>"
+ }
+}
