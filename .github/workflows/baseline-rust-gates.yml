@@ -89,5 +89,13 @@ jobs:
       - name: ASR (Whisper) baseline parity
         run: node scripts/run-gate-once.mjs scripts/check-asr-baseline-parity.mjs
 
+      # ⚠️ **Python 残留面** —— 「仓里还剩几个 .py、各自为什么留在这」
+      #   **不许靠叙述** ⇒ ⇒ 两仓每一支被跟踪的 .py 都必须有一份登记（分类 ＋ 理由
+      #   ＋ 能不能 Rust 化）⇒ ⇒ 新增一支 .py 而忘了登记 ⇒ ⇒ 闸红。
+      # ⚠️ 同样用**非** `--strict`：兄弟仓没检出时它判「判不了」（EXIT=2）⇒ ⇒
+      #   那不是「有问题」，是「环境没就位」⇒ ⇒ 照仓里既有的口径不当红。
+      - name: Python residue surface
+        run: node scripts/run-gate-once.mjs scripts/check-python-residue.mjs
+
       - name: 判读汇总（带分母的绿灯）
         run: node scripts/lib/gate-tally.mjs --report
