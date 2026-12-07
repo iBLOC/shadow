@@ -8,11 +8,11 @@ import '../services/error_reporter.dart';
 import '../services/telencephalon/telencephalon_client.dart';
 import '../theme/app_colors.dart';
 import '../widgets/glass_card.dart';
-import '../widgets/brain/model_benchmark_sheet.dart';
 import '../widgets/models/capability_labels.dart';
 import '../widgets/models/neuron_delete_confirm.dart';
 import '../widgets/models/neuron_download_sheet.dart';
 import '../widgets/models/neuron_inference_test.dart';
+import '../widgets/models/neuron_inference_test_sheet.dart';
 
 /// **本地模型页**（2026-12-04 重做；用户逐字：「重构本地模型页面作为
 /// 卡片列表只展示本地已经成功下载的模型和下载中的模型 支持的模型通过
@@ -120,6 +120,32 @@ class _ModelManagementScreenState extends ConsumerState<ModelManagementScreen> {
     }
   }
 
+  /// **推理测试**入口（AppBar 那一枚）—— 挑一枚**已下载**的模型，发一次
+  /// 最小真推理。
+  ///
+  /// ⚠️ 2026-12-07：这一格**曾经**是「本机模型评估」—— 宿主自己拼
+  /// 「模型 × 后端」矩阵并逐后端测速 ⇒ ⇒ 宿主自建后端矩阵已退役
+  /// ⇒ ⇒ 现在只发 neuron's 推理测试（四态照实在 [runNeuronInferenceTest]）
+  /// ⇒ ⇒ 落到哪个后端由 neuron 自己决定，宿主不参与。
+  ///
+  /// ⚠️ **抽屉先关、测试再跑** —— 弹窗要用**页面**那份 context
+  /// （ScaffoldMessenger 挂在 Scaffold 上，抽屉那份 context 在根 navigator
+  /// 下 ⇒ ⇒ 拿不到 messenger ⇒ ⇒ 弹窗直接抛）。
+  Future<void> _openInferenceTest() async {
+    final picked = await showModalBottomSheet<NeuronCatalogEntry>(
+      context: context,
+      isScrollControlled: true,
+      builder: (BuildContext sheetContext) {
+        return const FractionallySizedBox(
+          heightFactor: 0.6,
+          child: NeuronInferenceTestSheet(),
+        );
+      },
+    );
+    if (picked == null || !mounted) return;
+    await runNeuronInferenceTest(context, ref, picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -145,23 +171,14 @@ class _ModelManagementScreenState extends ConsumerState<ModelManagementScreen> {
         elevation: 0,
         title: Text(l10n.modelsLocal),
         actions: <Widget>[
-          // On-device model benchmark: measures the models this device already
-          // has, per backend, and writes the profile the recommender consumes.
+          // ⚠️ 2026-12-07：这一枚**曾经**是「本机模型评估」—— 宿主自己拼
+          // 「模型 × 后端」矩阵并逐后端测速 ⇒ ⇒ 那条链随 MNN 一起退役 ⇒ ⇒
+          // 现在**推理只归 neuron**：宿主只发一次最小真推理，落到哪个后端
+          // 由 neuron 自己决定（弹窗在 [runNeuronInferenceTest]）。
           IconButton(
-            icon: const Icon(Icons.speed),
-            tooltip: l10n.modelBenchmark,
-            onPressed: () {
-              showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                builder: (BuildContext sheetContext) {
-                  return const FractionallySizedBox(
-                    heightFactor: 0.75,
-                    child: ModelBenchmarkSheet(),
-                  );
-                },
-              );
-            },
+            icon: const Icon(Icons.psychology_outlined),
+            tooltip: l10n.providersTestInference,
+            onPressed: _openInferenceTest,
           ),
         ],
       ),
@@ -572,7 +589,7 @@ class _ErrorView extends ConsumerWidget {
 /// `isLitertReady` / `currentAgent.model.displayName` /
 /// `mode == ChatMode.litert ? 'LiteRT' : 'MNN'`。
 ///
-/// 本地 LiteRT 下线之后：
+/// 本地 LiteRT 与宿主侧 MNN 都已退役之后：
 ///   - `isLitertReady` **恒为假** ⇒ 那根条**永远**显示「引擎未运行」；
 ///   - `currentAgent` / `ChatMode` 这两个字段本身都不存在了。
 ///

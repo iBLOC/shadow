@@ -1,0 +1,432 @@
+{
+  "schema": "shadow.neuron-android-backends/1",
+  "note": "Android 端「后端 × 加速开关」目录 —— 口径：**后端＝neuron 自己暴露的后端（engine_impl）**；加速开关＝neuron 自己的环境开关。宿主（Android 包）不许自己拼 MNN/LiteRT 那类后端，所以这张表里没有它们。每条出处写成「域:路径@(标识)」—— **稳定引用**：判定看的是「那个文件里还有没有这段标识」⇒ ⇒ neuron 挪几行代码不会让出处失效（行号会漂，标识不会）。",
+  "device": {
+    "serial": "adb-RFCW70FK31W-0kuJYy._adb-tls-connect._tcp",
+    "model": "SM-F946U",
+    "codename": "q5q",
+    "soc": "Qualcomm SM8550 (kalama)",
+    "android": "15",
+    "abi": "arm64-v8a",
+    "accel_libraries": [
+      "libSNPE.so",
+      "libSnpeCpu.so",
+      "libSnpeGpu.so",
+      "libSnpeHtpV73Stub.so",
+      "libqnnengine.so",
+      "libsnap_qnn.so",
+      "libsnpe_dsp_domains_v3.so",
+      "libsnpe_wrapper.so",
+      "libsnpemw.so"
+    ],
+    "notes": [
+      "QNN/SNPE 运行时库在 /vendor/lib64/ 在位；/vendor/lib64/qnn/ 目录不存在（三星自有封装 libsnap_qnn.so 不导出标准 QNN API）。",
+      "libSnpeHtpV73Stub.so 对应 Hexagon V73 HTP（骁龙 8 Gen 2 的 HTP 代际）。",
+      "⚠️ 库在位 ≠ 加速可用：已实测 /dev/adsprpc-smd 权限位为 crw-rw-r--（owner 才可写）⇒ 普通 app 与 shell 域都开不了 DSP 节点 ⇒ QNN transport 失败（error 4000 → deviceCreate 14001）⇒ 随后 segfault。证据：host:bench-tools/android-bench-results/REPORT.md",
+      "⚠️ **neuron 侧今天没有任何后端暴露 QNN/HTP 开关** —— 加速开关只有 NEURON_DEVICE / NEURON_LLM_DTYPE / NEURON_MISTRALRS_ISQ / NEURON_USE_FLASH_ATTN 四个（见本文件 accel_knobs）⇒ ⇒ 「QNN 这一格」在 neuron 口径下是**未测到 + 缺什么**，不是宿主侧能补的旁路。"
+    ]
+  },
+  "backends": [
+    {
+      "id": "candle",
+      "family": "neuron-rust",
+      "label": "neuron candle 腿（Rust / safetensors）",
+      "accel_switches": [
+        "device=cpu",
+        "device=cuda",
+        "device=vulkan",
+        "dtype=f32",
+        "dtype=bf16",
+        "dtype=f16",
+        "flash-attn=on"
+      ],
+      "neuron_features": [
+        "candle"
+      ],
+      "android_note": "candle 在 Android 上只有 CPU 后端（NEURON_DEVICE=vulkan 无对应 candle 设备）⇒ 「加速」那一格在 candle 上是「不可用」，不是「没测」。",
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"candle\")",
+        "neuron:src/bench/model_matrix.rs@(id: \"candle\")"
+      ]
+    },
+    {
+      "id": "mistralrs",
+      "family": "neuron-rust",
+      "label": "neuron mistralrs 腿（Rust / ISQ 量化）",
+      "accel_switches": [
+        "device=cpu",
+        "device=cuda",
+        "dtype=f32",
+        "dtype=bf16",
+        "isq=none",
+        "isq=q4_0",
+        "isq=q8_0"
+      ],
+      "neuron_features": [
+        "mistralrs"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"mistralrs\")",
+        "neuron:src/bench/model_matrix.rs@(id: \"mistralrs\")"
+      ]
+    },
+    {
+      "id": "llamacpp",
+      "family": "neuron-rust",
+      "label": "neuron llama.cpp 腿（Rust / GGUF）",
+      "accel_switches": [
+        "device=cpu",
+        "device=cuda",
+        "device=vulkan"
+      ],
+      "neuron_features": [
+        "llamacpp"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)"
+      ]
+    },
+    {
+      "id": "litert",
+      "family": "neuron-rust",
+      "label": "neuron litert 腿（LiteRT-LM）",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "litert"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"litert\")",
+        "neuron:src/bench/model_matrix.rs@(id: \"litert\")"
+      ]
+    },
+    {
+      "id": "tract",
+      "family": "neuron-rust",
+      "label": "neuron tract 腿（纯 Rust ONNX）",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "tract"
+      ],
+      "source": [
+        "neuron:src/bench/model_matrix.rs@(id: \"tract\")",
+        "neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)"
+      ]
+    },
+    {
+      "id": "sherpa",
+      "family": "neuron-rust",
+      "label": "neuron sherpa-onnx 腿",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "sherpa"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"sherpa\")",
+        "neuron:src/bench/model_matrix.rs@(id: \"sherpa\")",
+        "neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)"
+      ]
+    },
+    {
+      "id": "ort",
+      "family": "neuron-rust",
+      "label": "neuron ONNX Runtime 腿（视觉/OCR）",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "ort"
+      ],
+      "android_note": "neuron 的 ort 腿今天只建 CPU 会话，**没有**把 EP（NNAPI / Vulkan / QNN）暴露出来 ⇒ 「QNN 这一格」在 neuron 口径下缺的不是设备权限而是 **neuron 侧没有这个开关**；要补的是 src/vision/ort_runtime.rs 的 SessionOptions EP 选择。",
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"ort\")",
+        "neuron:src/vision/ort_runtime.rs@(ONNX Runtime)"
+      ]
+    },
+    {
+      "id": "burn",
+      "family": "neuron-rust",
+      "label": "neuron VoxCPM 腿（burn / ndarray）",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "voxcpm"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"burn\")",
+        "neuron:src/bench/model_matrix.rs@(id: \"voxcpm\")"
+      ]
+    },
+    {
+      "id": "mxbai",
+      "family": "neuron-rust",
+      "label": "neuron mxbai 重排腿",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "candle"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"mxbai\")"
+      ]
+    },
+    {
+      "id": "jina",
+      "family": "neuron-rust",
+      "label": "neuron jina 重排腿",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "candle"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"jina\")"
+      ]
+    },
+    {
+      "id": "gemma2",
+      "family": "neuron-rust",
+      "label": "neuron gemma2 嵌入腿",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "candle"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"gemma2\")"
+      ]
+    },
+    {
+      "id": "mage_vl",
+      "family": "neuron-rust",
+      "label": "neuron mage_vl 多模态腿",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "mage_vl"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"mage_vl\")"
+      ]
+    },
+    {
+      "id": "paddle-ocr",
+      "family": "neuron-rust",
+      "label": "neuron OCR 腿（paddle runtime）",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "ocr"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"paddle-ocr\")"
+      ]
+    },
+    {
+      "id": "moss-image",
+      "family": "neuron-rust",
+      "label": "neuron 文生图腿（moss_image）",
+      "accel_switches": [
+        "device=cpu"
+      ],
+      "neuron_features": [
+        "moss-image"
+      ],
+      "source": [
+        "neuron:src/models/supported.rs@(engine_impl: \"moss-image\")"
+      ]
+    },
+    {
+      "id": "mnn",
+      "family": "neuron-rust+cpp",
+      "label": "neuron MNN 腿（Rust FFI → MNN C++ 运行时）—— **预留位，今天没接线**",
+      "accel_switches": [
+        "mnn-device=cpu",
+        "mnn-device=opencl",
+        "mnn-device=vulkan",
+        "mnn-device=npu"
+      ],
+      "neuron_features": [
+        "mnn"
+      ],
+      "wiring": "reserved",
+      "wiring_reason": "neuron 侧只登记了**后端位**（src/bench/model_matrix.rs 的 Capability::engines() 里 id: \"mnn\"）与**加速旋钮**（src/accel.rs 的 NEURON_MNN_DEVICE）⇒ ⇒ 但**运行时没接线**：没有 cargo feature mnn、生产分派里没有 mnn 分支 ⇒ ⇒ 这一格今天跑不起来（登记 ≠ 能跑）。",
+      "model_notes": {
+        "qwen2.5-1.5b": "权重这一侧是齐的（bench payload 里已有这枚模型的 .mnn 两件套：图 + 分离权重）⇒ ⇒ 这一格差的是**接线**，不是货。"
+      },
+      "android_note": "⚠️ MNN 的加速档不是 NEURON_DEVICE 的取值（neuron 的 DeviceSelection 只有 Auto/Cpu/Nvidia/Apple/Vulkan，没有 OpenCL/NPU）⇒ ⇒ 这一族加速档走的是 neuron 新登记的 mnn-device 旋钮（NEURON_MNN_DEVICE），值与 MNN 的 MNNForwardType 对齐。",
+      "source": [
+        "neuron:src/bench/model_matrix.rs@(id: \"mnn\")",
+        "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+        "shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(llm.mnn.weight)"
+      ]
+    }
+  ],
+  "accel_switches": {
+    "device=cpu": {
+      "knob": "device",
+      "env": "NEURON_DEVICE=cpu",
+      "kind": "off",
+      "label": "不加速（CPU）",
+      "source": [
+        "neuron:src/config.rs@(Cpu)",
+        "neuron:src/config.rs@(NEURON_DEVICE)"
+      ]
+    },
+    "device=vulkan": {
+      "knob": "device",
+      "env": "NEURON_DEVICE=vulkan",
+      "kind": "on",
+      "label": "Vulkan 加速（Adreno GPU）",
+      "source": [
+        "neuron:src/config.rs@(Vulkan)"
+      ]
+    },
+    "dtype=f32": {
+      "knob": "dtype",
+      "env": "NEURON_LLM_DTYPE=f32",
+      "kind": "precision",
+      "label": "f32 权重（精度优先，占内存）",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_LLM_DTYPE)"
+      ]
+    },
+    "dtype=bf16": {
+      "knob": "dtype",
+      "env": "NEURON_LLM_DTYPE=bf16",
+      "kind": "precision",
+      "label": "bf16 权重（省内存）",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_LLM_DTYPE)"
+      ]
+    },
+    "dtype=f16": {
+      "knob": "dtype",
+      "env": "NEURON_LLM_DTYPE=f16",
+      "kind": "precision",
+      "label": "f16 权重（FA 内核要求）",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_LLM_DTYPE)",
+        "neuron:src/accel.rs@(flash-attn is only supported for f16/bf16)",
+        "neuron:src/accel.rs@(FA 内核只认 f16/bf16)"
+      ]
+    },
+    "isq=none": {
+      "knob": "isq",
+      "env": "NEURON_MISTRALRS_ISQ=none",
+      "kind": "precision",
+      "label": "不量化（mistralrs 原精度）",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_MISTRALRS_ISQ)"
+      ]
+    },
+    "isq=q4_0": {
+      "knob": "isq",
+      "env": "NEURON_MISTRALRS_ISQ=q4_0",
+      "kind": "precision",
+      "label": "ISQ q4_0 量化（mistralrs）",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_MISTRALRS_ISQ)"
+      ]
+    },
+    "isq=q8_0": {
+      "knob": "isq",
+      "env": "NEURON_MISTRALRS_ISQ=q8_0",
+      "kind": "precision",
+      "label": "ISQ q8_0 量化（mistralrs）",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_MISTRALRS_ISQ)"
+      ]
+    },
+    "flash-attn=on": {
+      "knob": "flash-attn",
+      "env": "NEURON_USE_FLASH_ATTN=1",
+      "kind": "on",
+      "label": "FlashAttention-2",
+      "android_available": false,
+      "android_reason": "FA 内核是 CUDA-only（neuron 的 flash-attn feature 蕴含 cuda）⇒ Android 上这一档不可用。",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_USE_FLASH_ATTN)"
+      ]
+    },
+    "device=cuda": {
+      "knob": "device",
+      "env": "NEURON_DEVICE=cuda",
+      "kind": "on",
+      "label": "CUDA 加速（NVIDIA GPU）",
+      "note": "Windows 侧的「加速」档：渠道表里 desktop-gpu 的 gpu_backend=cuda（GPU 不是跨平台的一个档 —— macOS 是 Metal）⇒ ⇒ Windows 的 CUDA 结果与 Android 的 QNN 结果不得并成同一个「GPU 档」呈现。",
+      "source": [
+        "neuron:src/config.rs@(alias = \"cuda\")"
+      ]
+    },
+    "mnn-device=cpu": {
+      "knob": "mnn-device",
+      "env": "NEURON_MNN_DEVICE=cpu",
+      "kind": "off",
+      "label": "MNN CPU 后端（不加速）",
+      "platforms": [
+        "android"
+      ],
+      "values_source": "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+        "shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(MNN_FORWARD_CPU / MNN_FORWARD_OPENCL / MNN_FORWARD_VULKAN / MNN_FORWARD_NPU)"
+      ]
+    },
+    "mnn-device=opencl": {
+      "knob": "mnn-device",
+      "env": "NEURON_MNN_DEVICE=opencl",
+      "kind": "on",
+      "label": "MNN OpenCL 加速（Adreno GPU）",
+      "platforms": [
+        "android"
+      ],
+      "values_source": "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+        "shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(MNN_FORWARD_CPU / MNN_FORWARD_OPENCL / MNN_FORWARD_VULKAN / MNN_FORWARD_NPU)"
+      ]
+    },
+    "mnn-device=vulkan": {
+      "knob": "mnn-device",
+      "env": "NEURON_MNN_DEVICE=vulkan",
+      "kind": "on",
+      "label": "MNN Vulkan 加速（Adreno GPU）",
+      "platforms": [
+        "android"
+      ],
+      "values_source": "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+        "shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(MNN_FORWARD_CPU / MNN_FORWARD_OPENCL / MNN_FORWARD_VULKAN / MNN_FORWARD_NPU)"
+      ]
+    },
+    "mnn-device=npu": {
+      "knob": "mnn-device",
+      "env": "NEURON_MNN_DEVICE=npu",
+      "kind": "on",
+      "label": "MNN NPU/QNN 后端（Hexagon HTP）",
+      "platforms": [
+        "android"
+      ],
+      "note": "⚠️ 这一档在**这台基准机上今天测不出来** —— 不是 MNN 的问题：/dev/adsprpc-smd 权限位是 crw-rw-r--（owner 才可写）⇒ app 域与 shell 域都开不了 DSP 节点 ⇒ QNN transport 4000 → deviceCreate 14001 → segfault（证据：host:bench-tools/android-bench-results/REPORT.md）。",
+      "values_source": "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+      "source": [
+        "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
+        "shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(MNN_FORWARD_CPU / MNN_FORWARD_OPENCL / MNN_FORWARD_VULKAN / MNN_FORWARD_NPU)"
+      ]
+    }
+  }
+}

@@ -20,7 +20,6 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import com.ibloc.shadow.pcm.PcmAudioRecorder
 import com.ibloc.shadow.tts.TtsManager
-import com.ibloc.shadow.mnn.MnnBridge
 import com.ibloc.shadow.provision.BleProvisioningService
 import com.ibloc.shadow.audio.UsbAudioRouter
 import com.ibloc.shadow.device.DeviceDataBridge
@@ -43,7 +42,6 @@ private const val SERVICE_WAIT_POLL_MS = 100L
 private const val A11Y_LOG_TAG = "ShadowA11y"
 
 class MainActivity : FlutterActivity() {
-    private val CHANNEL = "com.ibloc.shadow/mnn"
     private val A11Y_CHANNEL = "com.ibloc.shadow/accessibility"
     private val MDNS_CHANNEL = "com.ibloc.shadow/mdns"
     private val LOG_CHANNEL = "com.ibloc.shadow/mnn_logs"
@@ -109,27 +107,6 @@ class MainActivity : FlutterActivity() {
         setupIntentActionChannel(flutterEngine)
         setupBleProvisionChannel(flutterEngine)
         setupUsbAudioChannel(flutterEngine)
-        setupMnnChannel(flutterEngine)
-    }
-
-    /// MNN-LLM 通道（`com.ibloc.shadow/mnn`）。
-    ///
-    /// ⚠️ **这个通道名早就在常量表里，但 handler 从来没装过** ——
-    /// 也就是 `mnn_bridge.cpp`（连同 `libllm.so` 一起）编进了 so，
-    /// 而**没有任何一侧能调到它**（JNI 名指向的 Kotlin 类也不存在）。
-    /// 这一刀把三处断点接上：Kotlin `PrefrontalMNN`（JNI 声明）、
-    /// `MnnBridge`（方法分发）、这里（handler 安装）。
-    ///
-    /// 通道只暴露**原语**（initialize / loadModel / generate / modelInfo /
-    /// release）；「枚举本机模型 × 逐后端测速」那份评估在 Dart 侧
-    /// （`lib/services/mnn/mnn_runtime.dart`），它不需要新的 native 代码，
-    /// 而且没有设备也能测。
-    private fun setupMnnChannel(flutterEngine: FlutterEngine) {
-        val bridge = MnnBridge()
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
-            .setMethodCallHandler { call, result ->
-                bridge.handle(call, result)
-            }
     }
 
     /// 「保存到相册」＋「分享到微信」的通道（2026-11-17）。

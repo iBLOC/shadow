@@ -56,7 +56,7 @@ ChatNotifier.send()
 
 ### 2. 设备与本地能力 —— 不走端脑
 
-BLE 配网、USB 音频路由、相机 / 麦克风 / 文件选择、VAD、唤醒词、TTS、MNN / LiteRT 引擎、SQLite 仓储 —— 这些是**设备能力**，本来就该在端侧，不经过端脑。
+BLE 配网、USB 音频路由、相机 / 麦克风 / 文件选择、VAD、唤醒词、TTS、SQLite 仓储 —— 这些是**设备能力**，本来就该在端侧，不经过端脑。⚠️ **推理不在这一档** —— 宿主侧的 MNN / LiteRT 引擎已整体退役（2026-12-07）⇒ ⇒ 推理一律走端脑 → neuron（后端由 neuron 自己实现并暴露）。
 
 ### 3. 遗留的前额叶方言 —— 与端脑**没有交集**
 
@@ -87,7 +87,7 @@ BLE 配网、USB 音频路由、相机 / 麦克风 / 文件选择、VAD、唤醒
 | `providers/chat_provider.dart` | 对话状态机；持有 `_systemPromptProvider`（函数式，改人设不重建 notifier） |
 | `agents/providers/agent_provider.dart` | 人设（`customPromptProvider`）、模型引擎、工具注册表 |
 | `services/prefrontal/prefrontal_mobile_*` | 旧嵌入式前额叶（`libprefrontal_core_lib.so`）—— 遗留通路 |
-| `providers/ai/` | 本地 LLM provider 封装（LiteRT / MNN / 前额叶）—— 保留，但不在对话链路上 |
+| `providers/ai/` | LLM provider 封装（只剩 `brain_llm_provider.dart` —— 走大脑的目录与推理面；LiteRT / MNN 那两面已随宿主侧引擎退役删除）|
 
 ## 关键约束
 
@@ -106,7 +106,7 @@ BLE 配网、USB 音频路由、相机 / 麦克风 / 文件选择、VAD、唤醒
 | 海马体**只能有一份** | Lance 数据集是**单写者**；两个海马体实例指向同一份存储 ⇒ 谁后写谁覆盖 ⇒ ⇒ 「多台设备共享记忆」＝**那些设备不跑本地海马体**，记忆走那一个（按 `tenant_id` 分桶） |
 | 手机发布大脑 | 机制层已通（`setZitiServer` ＋ 走大脑仓**唯一**那处 serve）⇒ ⇒ 但**身份文件分发 UI 没做** ⇒ ⇒ 场景三要真跑就差这一步 |
 | 两端「大脑来源」开关 | Rust 侧机制齐了（客户端模式／发布模式／叶区放置／海马体目标）⇒ ⇒ 但 App 里**没有可点的入口** |
-| x86_64 | ⚠️ **2026-11-11 撤出支持面**：端脑运行时**只入库存了 `arm64-v8a` 一份** ⇒ ⇒ x86_64 那个 ABI 在 APK 里**只有引擎/插件/CMake 的库、没有 `libencephalon.so`** ⇒ ⇒ **装得上、端脑面却整个消失** ⇒ ⇒ **失败长得像成功** ⇒ ⇒ 现在**不再声明**它（设备改走 `INSTALL_FAILED_NO_MATCHING_ABIS` ＝ **失败长得像失败**）。⇒ ⇒ 要恢复：把 x86_64 的端脑运行时**编出来** ＋ 补齐同目录随包库（`libc++_shared.so` 与 MNN 全家）。 |
+| x86_64 | ⚠️ **2026-11-11 撤出支持面**：端脑运行时**只入库存了 `arm64-v8a` 一份** ⇒ ⇒ x86_64 那个 ABI 在 APK 里**只有引擎/插件/CMake 的库、没有 `libencephalon.so`** ⇒ ⇒ **装得上、端脑面却整个消失** ⇒ ⇒ **失败长得像成功** ⇒ ⇒ 现在**不再声明**它（设备改走 `INSTALL_FAILED_NO_MATCHING_ABIS` ＝ **失败长得像失败**）。⇒ ⇒ 要恢复：把 x86_64 的端脑运行时**编出来** ＋ 补齐同目录随包库（`libc++_shared.so`）。 |
 | CI 产出的 APK | `libencephalon.so` 不入库，CI 目前**不会**带嵌入式大脑（主功能缺失，会优雅降级） |
 | 去 Material | 未完成，`uses-material-design: true` 仍在 |
 | 真机验证 | **未做**（设备失联） |

@@ -74,21 +74,102 @@ async fn fetch_prior_hint(
     shadow_benchmark::format_prior_hint(&matched)
 }
 
-#[cfg(test)]
-mod format_prior_hint_inline_tests {
-    // The formatter lives in the library; the binary only fetches and
-    // delegates. A stale `super::` import here broke `cargo test
-    // --bins` outright.
-    use shadow_benchmark::format_prior_hint;
-    use serde_json::json;
-    // Smoke test to keep the bench-binary inline path honest even
-    // if the lib test is skipped by `--lib` vs `--bins`. The lib-side
-    // tests in `lib.rs` are the canonical regression net.
-    #[test]
-    fn inline_empty_is_empty() {
-        let empty: Vec<&serde_json::Value> = vec![];
-        assert_eq!(format_prior_hint(&empty), "");
+/// neuron × Android 真机矩阵 benchmark。
+///
+/// 口径与 `benchmark/tools/neuron-android-cells.mjs` 完全一致（同一份提示词、同一套
+/// 生成参数、同一套测量口径与打分）⇒ ⇒ 两边数字可以并排比。
+///
+/// `--dry-run` 只把矩阵展开成计划（每格用什么 env、推哪个目录、打哪个端点），不连设备。
+fn run_neuron_android(args: &[String]) {
+    use shadow_benchmark::neuron_android::{run_bench, BenchOptions};
+
+    let mut opts = BenchOptions::default();
+    let mut out_dir: Option<PathBuf> = None;
+
+    let mut i = 2; // 跳过 "neuron-android" 子命令
+    while i < args.len() {
+        let next = |i: &mut usize| -> String {
+            *i += 1;
+            args.get(*i).cloned().unwrap_or_else(|| {
+                eprintln!("missing value for {}", args[*i - 1]);
+                std::process::exit(2);
+            })
+        };
+        match args[i].as_str() {
+            "neuron-android" => {}
+            "--matrix" => opts.matrix_path = PathBuf::from(next(&mut i)),
+            "--suite" => opts.suite_path = PathBuf::from(next(&mut i)),
+            "--out" => out_dir = Some(PathBuf::from(next(&mut i))),
+            "--device" => opts.serial = Some(next(&mut i)),
+            "--adb" => opts.adb = PathBuf::from(next(&mut i)),
+            "--model-root" => opts.model_root = PathBuf::from(next(&mut i)),
+            "--neuron-bin" => opts.device_bin = next(&mut i),
+            "--device-root" => {
+                let root = next(&mut i);
+                opts.device_work_dir = root.clone();
+                opts.device_models_root = format!("{root}/models");
+            }
+            "--repeat" => opts.reps = next(&mut i).parse().expect("--repeat <k>"),
+            "--warmup" => opts.warmup = next(&mut i).parse().expect("--warmup <k>"),
+            "--max-tokens" => opts.max_tokens = next(&mut i).parse().expect("--max-tokens <n>"),
+            "--only" => {
+                let v = next(&mut i);
+                opts.only = v.split(',').map(str::trim).map(String::from).collect();
+            }
+            "--dry-run" => opts.dry_run = true,
+            other => {
+                eprintln!("unknown arg: {other}");
+                std::process::exit(2);
+            }
+        }
+        i += 1;
     }
+
+    // 输出目录默认带 UTC 时间戳（每次跑一份，不覆盖旧读数）。
+    let out_dir = out_dir.unwrap_or_else(|| {
+        let stamp = shadow_benchmark::neuron_android::utc_now()
+            .replace([':', '-'], "")
+            .replace('T', "-");
+        PathBuf::from("benchmark").join("reports-neuron-android").join(stamp)
+    });
+    opts.out_dir = out_dir.clone();
+
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(4)
+        .enable_all()
+        .build()
+        .expect("tokio runtime");
+
+    runtime.block_on(async move {
+        let report = run_bench(&opts).await.unwrap_or_else(|e| {
+            eprintln!("neuron-android failed: {e}");
+            std::process::exit(1);
+        });
+
+        let json_path = out_dir.join("neuron-android-report.json");
+        let md_path = out_dir.join("neuron-android-report.md");
+        report.write_json(&json_path).expect("write json");
+        report.write_markdown(&md_path).expect("write markdown");
+
+        println!("\n=== summary ===");
+        for c in &report.cells {
+            println!(
+                "{:<70} {:<14} {}",
+                c.cell_id,
+                c.outcome.label(),
+                c.reason
+                    .as_ref()
+                    .map(|r| format!("{}: {}", r.kind.name(), r.detail))
+                    .unwrap_or_default()
+            );
+        }
+        let s = &report.summary;
+        println!(
+            "\n共 {} 格：可用 {} · 可用但结果不对 {} · 部分可用 {} · 不可用 {} · 未测到 {}",
+            s.total_cells, s.usable, s.usable_but_wrong, s.partial, s.unusable, s.not_measured
+        );
+        println!("report: {} + {}", json_path.display(), md_path.display());
+    });
 }
 
 fn main() {
@@ -102,6 +183,7 @@ fn main() {
         "swe-import" => run_swe_import(&args),
         "gaia-import" => run_gaia_import(&args),
         "tb-import" => run_tb_import(&args),
+        "neuron-android" => run_neuron_android(&args),
         other => {
             eprintln!(
                 "unknown command: {other}\n\
@@ -117,7 +199,10 @@ fn main() {
                  [--out dir] [--native] [--gold]\n  \
                  bench swe-import --from <rows.json> --out <suite.json> [--ids a,b] [--name <suite>]\n  \
                  bench gaia-import --from <rows.json> --out <suite.json> [--levels 1,2] [--text-only]\n  \
-                 bench tb-import --from <task-dir> --out <suite.json> [--name <suite>]"
+                 bench tb-import --from <task-dir> --out <suite.json> [--name <suite>]\n  \
+                 bench neuron-android --matrix <json> --suite <json> --out <dir> [--device <serial>] \
+                 [--adb <path>] [--model-root <path>] [--neuron-bin <name>] [--device-root <path>] \
+                 [--repeat k] [--warmup k] [--max-tokens n] [--only a,b] [--dry-run]"
             );
             std::process::exit(2);
         }
@@ -804,6 +889,7 @@ fn run_tau2(args: &[String]) {
     });
 }
 
+
 fn run_suite(args: &[String]) {
     let args: Vec<String> = args.to_vec();
     let mut suite_path: Option<PathBuf> = None;
@@ -948,4 +1034,22 @@ fn run_suite(args: &[String]) {
         }
         println!("\nreport: {} + {}", json_path.display(), md_path.display());
     });
+}
+
+
+#[cfg(test)]
+mod format_prior_hint_inline_tests {
+    // The formatter lives in the library; the binary only fetches and
+    // delegates. A stale `super::` import here broke `cargo test
+    // --bins` outright.
+    use shadow_benchmark::format_prior_hint;
+    use serde_json::json;
+    // Smoke test to keep the bench-binary inline path honest even
+    // if the lib test is skipped by `--lib` vs `--bins`. The lib-side
+    // tests in `lib.rs` are the canonical regression net.
+    #[test]
+    fn inline_empty_is_empty() {
+        let empty: Vec<&serde_json::Value> = vec![];
+        assert_eq!(format_prior_hint(&empty), "");
+    }
 }

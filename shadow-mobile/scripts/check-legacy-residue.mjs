@@ -19,7 +19,8 @@
  *      ⚠️ 只扫代码，不扫 docs/ 与 AGENTS.md —— **台账要记得历史**，
  *         历史里出现旧名字是对的；代码里出现才是回归。
  *      ⚠️ 名单**故意不含** PrefrontalClient（客户端面，还在用）、
- *         PrefrontalMNN（MNN 本地推理桥，还在用）、
+ *         PrefrontalMNN（MNN 本地推理桥 —— ⚠️ 2026-12-07 已随宿主侧 MNN 面退役而删除；
+ *         仍留在名单外当「不被误报」的负控）、
  *         PrefrontalAccessibilityService（无障碍服务，还在用）。
  *
  * ── 为什么从 .sh 换成 Node ────────────────────────────────────────
@@ -158,7 +159,7 @@ function selfTestPrefrontal() {
     fails++;
   }
   if (!PREFRONTAL_PATTERNS.some((p) => p.re.test(good))) {
-    lines.push('✓ ②b 仍在用的三个名字没有被误报');
+    lines.push('✓ ②b 名单外的三个名字没有被误报');
   } else {
     lines.push('✗ ②b 仍在用的三个名字被误报了');
     fails++;

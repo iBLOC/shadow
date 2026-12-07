@@ -233,15 +233,31 @@ function selfTest() {
     return false;
   }
 
+  // ⚠️ **样本键从数据里取，不写死任何一个键名**（2026-12-07 记一笔）：
+  // 原来这里写死 'modelBenchmark' ⇒ ⇒ 那个键一旦被删（它是宿主侧那屏
+  // 的键，删掉是**正常的**），三条变异就变成「什么都没改」⇒ ⇒ 闸自己
+  // 报「没被逮到」⇒ ⇒ ⇒ **闸红了，而红的原因是它自己写死了一个
+  // 会被正常删掉的键** ⇒ ⇒ ⇒ 假红。
+  // ⇒ ⇒ 治法＝**取一个五面都在的键**（en 词表／抽象类／en 实现／
+  // zh 实现／zh 词表都有它）⇒ ⇒ 删掉哪一把键都不影响它。
+  const common = [...base.enKeys]
+    .filter((k) => base.abstract.has(k) && base.implEn.has(k) &&
+      base.implZh.has(k) && base.zhKeys.has(k))
+    .sort()[0];
+  if (!common) {
+    console.error('self-test: 找不到一个五面都在的样本键 ⇒ 判不了');
+    return false;
+  }
+
   const mutations = [
     // ⚠️ R1 的坏法选「抽象类少一个取值器」而不是「词表多一把键」——
     // 后者会**连带**触发 R3（那个语种也没实现）与 R5（另一份词表也没有）
     // ⇒ ⇒ 那不是判据不独立，是**那件事本来就坏三处** ⇒ ⇒ 判据是对的。
-    ['R1', (s) => ({ ...s, abstract: new Set([...s.abstract].filter((k) => k !== 'modelBenchmark')) })],
+    ['R1', (s) => ({ ...s, abstract: new Set([...s.abstract].filter((k) => k !== common)) })],
     ['R2', (s) => ({ ...s, abstract: new Set([...s.abstract, 'ghostGetterInGenerated']) })],
-    ['R3', (s) => ({ ...s, implEn: new Set([...s.implEn].filter((k) => k !== 'modelBenchmark')) })],
+    ['R3', (s) => ({ ...s, implEn: new Set([...s.implEn].filter((k) => k !== common)) })],
     ['R4', (s) => ({ ...s, implZh: new Set([...s.implZh, 'ghostImplInLocale']) })],
-    ['R5', (s) => ({ ...s, zhKeys: new Set([...s.zhKeys].filter((k) => k !== 'modelBenchmark')) })],
+    ['R5', (s) => ({ ...s, zhKeys: new Set([...s.zhKeys].filter((k) => k !== common)) })],
   ];
 
   let pass = 0;

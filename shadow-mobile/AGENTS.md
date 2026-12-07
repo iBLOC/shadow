@@ -2562,12 +2562,10 @@ The `main_agent` is intentionally thin — for any non-trivial task (file ops, c
 
 | Channel | Purpose |
 |---|---|---|
-| `com.ibloc.shadow/litert` | LiteRT model load + inference |
-| `com.ibloc.shadow/mnn` | MNN model load + inference |
 | `com.ibloc.shadow/tts` | Android TTS engine |
 | `com.ibloc.shadow/accessibility` | Android Accessibility automation |
 | `com.ibloc.shadow/mdns` | Network discovery |
-| `com.ibloc.shadow/mnn_logs` | Logcat streaming |
+| `com.ibloc.shadow/mnn_logs` | Logcat streaming（**通道名沿用旧名**，装的是 AppLog 抄送，不是推理面） |
 | `com.ibloc.shadow/pcm_audio` | Audio recording control |
 | `com.ibloc.shadow/pcm_audio_stream` | Audio data stream (EventChannel) |
 | `com.ibloc.shadow/http_server` | Mobile action server |
@@ -2736,7 +2734,7 @@ adb logcat | grep shadow
 
 | Target | Output | Notes |
 |---|---|---|
-| Android (APK / App Bundle) | `build/app/outputs/{apk,flutter-apk,bundle}/*` | Primary target; on-device MNN / LiteRT for offline inference |
+| Android (APK / App Bundle) | `build/app/outputs/{apk,flutter-apk,bundle}/*` | Primary target; on-device inference via **neuron**（宿主零推理后端 —— MNN/LiteRT 已于 2026-12-07 整族退役） |
 | iOS | `build/ios/iphoneos/Runner.app` | Secondary target; requires Apple Developer account |
 | Web (experimental) | `build/web/` | No native inference; routes everything through telencephalon or prefrontal HTTP |
 
@@ -2800,7 +2798,7 @@ No errors, no warnings — only style-level info issues (deprecated `value` / `a
 | Prefrontal | `https://github.com/iBLOC/prefrontal` | Layer 3 (Agent) — used as fallback when telencephalon unavailable |
 | **Telencephalon** | `https://github.com/iBLOC/telencephalon` | **Layer 3.5 (Orchestrator) — primary HTTP target** |
 | Hippocampus | `https://github.com/iBLOC/hippocampus` | Layer 0 (Memory) — reached via telencephalon on `:60080/hippocampus` |
-| neuron | [github.com/ibloc/neuron](https://github.com/ibloc/neuron) | Layer 2 (Engine) — on-device MNN / LiteRT, plus remote `:8085` HTTP |
+| neuron | [github.com/ibloc/neuron](https://github.com/ibloc/neuron) | Layer 2 (Engine) — on-device inference（**后端由 neuron 自己实现与暴露**，宿主不碰推理实现）, plus remote `:8085` HTTP |
 | Resonance | `https://github.com/iBLOC/resonance` | Layer 5 (Cross-user orchestration) — discovered via mDNS but mobile does not currently push tasks |
 
 ## ENVIRONMENT VARIABLES (mobile build-time)

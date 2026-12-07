@@ -44,7 +44,7 @@
     <!-- to AudioRecord automatically when USB Audio device is preferred -->
 
     <!-- v2.9 — 后台常驻（前台服务保活）。
-         客户端要求「支持后台运行」：端脑（libencephalon.so）与 MNN 引擎
+         客户端要求「支持后台运行」：端脑（libencephalon.so，含 neuron）
          都活在 App 进程里，一切后台/息屏进程就可能被系统掐掉。
          前台服务 + 常驻通知是 Android 的标准保活契约。
          ⚠️ targetSdk 34+ 前台服务必须带类型 ⇒ dataSync（与 manifest 里

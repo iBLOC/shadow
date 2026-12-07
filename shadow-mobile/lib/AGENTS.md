@@ -9,7 +9,6 @@ Flutter应用层代码。Dart实现。
 | Task | Location |
 |------|----------|
 | 应用入口 | main.dart |
-| MNN引擎封装 | mnn_engine.dart |
 | 模型管理 | model_manager.dart |
 | 无障碍控制 | services/accessibility_controller.dart |
 | 云模型UI | features/cloud_models/widgets/cloud_model_widgets.dart |
@@ -25,4 +24,4 @@ Flutter应用层代码。Dart实现。
 
 - Material 3设计
 - 暗色主题支持
-- Platform Channel: `com.ibloc.shadow/mnn`
+- Platform Channel: `com.ibloc.shadow/encephalon_runtime`（推理的唯一入口 —— 归 neuron）

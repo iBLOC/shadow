@@ -134,7 +134,6 @@ lib/services/encephalon/encephalon_mobile_page.dart      ← 设置 → 嵌入�
 | 名字 | 是什么 |
 |---|---|
 | `lib/services/prefrontal_client.dart` | **客户端面**（记忆 / 任务 / 人格，走**带海马体**的那台端脑）—— 十几个页面在用 |
-| `PrefrontalMNN.kt` / `mnn_bridge.cpp` | MNN 本地推理桥 |
 | `PrefrontalAccessibilityService.kt` | 无障碍服务（UI 自动化） |
 | 叶区名 `prefrontal` | 四个 native 叶区之一（parietal / prefrontal / temporal / occipital） |
 

@@ -35,7 +35,7 @@ android {
     // `INSTALL_FAILED_NO_MATCHING_ABIS`（**失败长得像失败**）。
     // ⇒ ⇒ 要恢复 x86_64 声明的前提是：把 x86_64 的端脑运行时**编出来**
     // （encephalon/scripts/build-android.ps1 有 x86_64 目标，✅ 59.1 MB）
-    // **并**把同目录的随包库补齐（libc++_shared.so / MNN 全家）。
+    // **并**把同目录的随包库补齐（libc++_shared.so）。
     //
     // **armeabi-v7a 暂不做**（2026-10-29 决定）—— 背景：阻断
     // 是 cranelift-codegen（wasmtime 的代码生成器）：
@@ -91,30 +91,6 @@ android {
             abiFilters.addAll(supportedAbis)
         }
 
-        externalNativeBuild {
-            cmake {
-                // defaultConfig 层的 externalNativeBuild 在 AGP 公共 DSL 里
-                // 是 ExternalNativeBuildFlags（只有 cppFlags/arguments/abiFilters
-                // 等 flags，没有 path/version），所以编译开关留在这里。
-                cppFlags += "-std=c++17"
-                arguments += listOf("-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
-            }
-        }
-    }
-
-    // 必须显式指定 CMake 源目录。Flutter 的 Gradle 插件
-    // (FlutterPluginUtils.forceNdkDownload) 会在本模块没有 path 时，
-    // 把 CMake 源目录改写成 flutter_tools 里那份**空的** CMakeLists.txt ——
-    // 于是 src/main/cpp/mnn_bridge.cpp 永远不会被编译，libmnnbridge.so 不会
-    // 进包，PrefrontalMNN.kt 的 System.loadLibrary("mnnbridge")
-    // 必然抛 UnsatisfiedLinkError。
-    // path/version 只在**模块级** externalNativeBuild（ExternalNativeBuild →
-    // Cmake）上可用，defaultConfig 层拿不到。
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
-        }
     }
 
     buildTypes {
@@ -140,21 +116,6 @@ android {
             }
         }
     }
-    
-    // MNN native build - commented out, keeping for future reference
-    // externalNativeBuild {
-    //     cmake {
-    //         path = file("src/main/cpp/CMakeLists.txt")
-    //         version = "3.22.1"
-    //     }
-    // }
-    
-    // MNN jniLibs - commented out, keeping for future reference
-    // sourceSets {
-    //     getByName("main") {
-    //         jniLibs.srcDirs("src/main/jniLibs")
-    //     }
-    // }
 
     packaging {
         jniLibs {
@@ -175,6 +136,11 @@ dependencies {
     // - `nanohttpd` + `okhttp` —— 随 `mnn/OpenAIServer*`（本地 HTTP 面）
     //   与 `http/MobileActionServer` 出仓。
     // 三者在 Kotlin 源码里已**零引用** ⇒ ⇒ 留着只是白拉依赖。
+    //
+    // ⚠️ 2026-12-07：**MNN 那一族也整个退役了** —— 宿主不再带 MNN 运行时
+    // （jniLibs 里的 libMNN*/libllm/libdiffusion 已删）、不再有 JNI 桥
+    // （`cpp/mnn_bridge.cpp` 与 `kotlin/.../mnn/` 已删）、Dart 侧不再有
+    // `com.ibloc.shadow/mnn` 通道 ⇒ ⇒ 宿主**零**推理后端，推理只归 neuron。
 
     // ⚠️ **Android 模块的第一个 JVM 单测位**（2026-11-03 建）。
     //
