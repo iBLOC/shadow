@@ -20,6 +20,13 @@ String catalogCapabilityLabel(AppLocalizations l10n, String? capability) {
       return l10n.capAsr;
     case 'tts':
       return l10n.capTts;
+    case 'vad':
+      // ⚠️ **语音活动检测那一档**（2026-12-07）—— 端脑的能力词表里**已经有
+      // `vad`**（那一刀把它并进了 `served` ＋ `registered`）⇒ ⇒ 目录面会**列出**
+      // 这一档 ⇒ ⇒ 而这一格没有文案 ⇒ ⇒ 模型页那一行显示的是**生词 `vad`**
+      // （default 分支原样显示——「不吞」是对的，但**没有词就是没有词**）
+      // ⇒ ⇒ 与桌面端**同一句**（zh「语音活动检测」／en「Voice activity detection」）。
+      return l10n.capVad;
     case 'embedding':
       return l10n.capEmbedding;
     case 'rerank':

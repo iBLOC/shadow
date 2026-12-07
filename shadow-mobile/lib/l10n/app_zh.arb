@@ -49,7 +49,8 @@
   "modelsLocal": "本地模型",
   "modelsDownloading": "下载中",
   "modelsDownloaded": "已下载",
-  "modelsLocalEmptyHint": "右下角的下载按钮里有支持的模型目录，挑一个开始下载。",
+  "modelsLocalEmptyHint": "右下角的下载按钮里有支持的模型目录，挑一个开始下载。",
+
   "modelBenchmark": "本机模型评估",
   "modelBenchmarkRun": "开始评估",
   "modelBenchmarkRunning": "评估中…",
@@ -484,6 +485,7 @@
   "capOcr": "文字识别",
   "capImageGen": "图片生成",
   "capVideoGen": "视频生成",
+  "capVad": "语音活动检测",
   "ttsVoiceLabel": "音色",
   "ttsVoiceUnset": "跟随模型默认音色",
   "ttsVoiceNoList": "「{model}」没有内置音色清单，将使用模型默认音色。",

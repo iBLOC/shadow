@@ -1128,6 +1128,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get capVideoGen => '视频生成';
 
   @override
+  String get capVad => '语音活动检测';
+
+  @override
   String get ttsVoiceLabel => '音色';
 
   @override

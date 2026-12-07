@@ -2203,6 +2203,12 @@ abstract class AppLocalizations {
   /// **'Video generation'**
   String get capVideoGen;
 
+  /// No description provided for @capVad.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice activity detection'**
+  String get capVad;
+
   /// No description provided for @ttsVoiceLabel.
   ///
   /// In en, this message translates to:

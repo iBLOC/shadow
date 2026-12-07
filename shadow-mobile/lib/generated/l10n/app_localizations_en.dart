@@ -1158,6 +1158,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get capVideoGen => 'Video generation';
 
   @override
+  String get capVad => 'Voice activity detection';
+
+  @override
   String get ttsVoiceLabel => 'Voice';
 
   @override

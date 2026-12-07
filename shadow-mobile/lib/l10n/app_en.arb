@@ -49,7 +49,8 @@
   "modelsLocal": "Local models",
   "modelsDownloading": "Downloading",
   "modelsDownloaded": "Downloaded",
-  "modelsLocalEmptyHint": "Use the download button to pick a model from the supported catalog.",
+  "modelsLocalEmptyHint": "Use the download button to pick a model from the supported catalog.",
+
   "modelBenchmark": "On-device model benchmark",
   "modelBenchmarkRun": "Run benchmark",
   "modelBenchmarkRunning": "Benchmarking…",
@@ -504,6 +505,7 @@
   "capOcr": "OCR",
   "capImageGen": "Image generation",
   "capVideoGen": "Video generation",
+  "capVad": "Voice activity detection",
   "ttsVoiceLabel": "Voice",
   "ttsVoiceUnset": "Follow the model's default voice",
   "ttsVoiceNoList": "\"{model}\" has no built-in voice list; the model's default voice will be used.",
