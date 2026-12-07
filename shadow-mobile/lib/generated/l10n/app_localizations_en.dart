@@ -1119,7 +1119,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelCategoryVision => 'Vision models';
 
   @override
-  String get capLlm => 'Text';
+  String get capLlm => 'Text model';
 
   @override
   String get capVision => 'Vision';

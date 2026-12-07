@@ -492,7 +492,7 @@
   "providerInputModalitiesSourceDefault": "Default (text only)",
   "modelCategoryText": "Text models",
   "modelCategoryVision": "Vision models",
-  "capLlm": "Text",
+  "capLlm": "Text model",
   "capVision": "Vision",
   "modelClassLlm": "Text model",
   "modelClassVlm": "Vision model",

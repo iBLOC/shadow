@@ -2128,7 +2128,7 @@ abstract class AppLocalizations {
   /// No description provided for @capLlm.
   ///
   /// In en, this message translates to:
-  /// **'Text'**
+  /// **'Text model'**
   String get capLlm;
 
   /// No description provided for @capVision.

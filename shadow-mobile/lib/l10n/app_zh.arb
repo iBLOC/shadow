@@ -470,7 +470,7 @@
   "providerInputModalitiesSourceDefault": "默认（只支持文本）",
   "modelCategoryText": "文本模型",
   "modelCategoryVision": "视觉模型",
-  "capLlm": "文本",
+  "capLlm": "文本模型",
   "capVision": "视觉",
   "modelClassLlm": "文本模型",
   "modelClassVlm": "视觉模型",

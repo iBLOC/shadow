@@ -1,0 +1,51 @@
+name: Capability Wording Cross Repo
+
+# ⚠️ **它守的是什么** —— 两个客户端对**同一个能力档**必须说**同一句话**：
+#   桌面端 `capabilityDefaults.{llm,asr,tts,vad}`（标签槽）↔
+#   移动端 `cap_l10n/app_{zh,en}.arb` 的 `capLlm／capAsr／capTts／capVad`。
+#   ⇒ ⇒ 改一边忘了另一边 ⇒ ⇒ 同一档能力在手机上叫「文本」、在桌面上叫「文本模型」
+#   ⇒ ⇒ **用户以为是两个东西**（2026-12-07 真撞出来：移动端连**自己**的
+#   `modelClassLlm` 都已经是「文本模型」了）。
+#
+# ⚠️ **为什么单独成文件**（与 l10n-generated-sync.yml 同理）：
+#   ci.yml ＋ unwired-gates.yml 都是**共享文件**（并行会话在飞）⇒ ⇒
+#   独立成文件 ⇒ ⇒ 接线面**零共享**。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  capability-wording-cross-repo:
+    name: Capability Wording Cross Repo
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # ⚠️ 判读落盘路径（**仓外**）—— 落在仓根会污染被测面（顶层对账闸会当场判红）。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ **两步都要跑** —— 判据自检（证明这道闸**真的会红**）＋ 真判。
+      - name: 两仓能力档文案不许漂（真判）
+        run: node scripts/run-gate-once.mjs --strict scripts/check-capability-wording-cross-repo.mjs
+
+      - name: 两仓能力档文案不许漂（自检）
+        run: node scripts/check-capability-wording-cross-repo.mjs --self-test
+
+      # ⚠️ 收尾：把这一盏灯「绿得有多真」写出来（真判 N ｜ 判不了 K ｜ 红 M）。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report

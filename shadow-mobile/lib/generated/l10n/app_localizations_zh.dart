@@ -1089,7 +1089,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelCategoryVision => '视觉模型';
 
   @override
-  String get capLlm => '文本';
+  String get capLlm => '文本模型';
 
   @override
   String get capVision => '视觉';
