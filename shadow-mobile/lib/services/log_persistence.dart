@@ -117,6 +117,41 @@ class LogPersistence {
     }
   }
 
+  /// **同步落盘** —— 当场写下去（不等那一批，也不等定时器）。
+  ///
+  /// ## 为什么要有这一格（2026-12-07 那一刀）
+  ///
+  /// ⚠️ **异步写盘在猝死时可能什么都没写下去** —— 进程被 SIGKILL／native
+  /// 崩掉 ⇒ ⇒ 还没落地的异步 IO **永远不会完成** ⇒ ⇒ 「崩溃前的最后几行」
+  /// （**那恰恰是取证对象**）会丢 ⇒ ⇒ 「崩溃之后日志还在」只剩一半。
+  /// ⇒ ⇒ 失败那族（error／warning）改走**同步**写 ⇒ ⇒ 它当场就在盘上。
+  ///
+  /// ## ⚠️ 代价
+  ///
+  /// 同步 IO **占住调用线程**（几 ms）⇒ ⇒ 只给**失败那族**用
+  /// ⇒ ⇒ 流水（info／debug）仍旧按批异步写（它们不是取证对象）。
+  void flushSync() {
+    if (_pending.isEmpty) return;
+    final batch = List<String>.from(_pending);
+    _pending.clear();
+    try {
+      final file = File('${dir.path}/$currentName');
+      final payload = '${batch.join('\n')}\n';
+      // ⚠️ **异步写还在飞 ⇒ ⇒ 不轮转**（否则它会往被挪走的那个文件上写）。
+      if (!_writing &&
+          file.existsSync() &&
+          file.lengthSync() + payload.length > maxFileBytes) {
+        final previous = File('${dir.path}/$previousName');
+        if (previous.existsSync()) previous.deleteSync();
+        file.renameSync(previous.path);
+      }
+      file.writeAsStringSync(payload, mode: FileMode.append, flush: true);
+    } catch (e) {
+      // ⚠️ **落盘失败不许连累 App** ⇒ ⇒ 这一批丢掉（内存里还有）。
+      debugPrint('[LogPersistence] sync flush failed: $e');
+    }
+  }
+
   /// **读回上一场**（崩溃前那些）⇒ ⇒ 面板里看得见 ⇒ ⇒ 用户能复制给 agent。
   Future<void> _readBack() async {
     for (final name in [previousName, currentName]) {

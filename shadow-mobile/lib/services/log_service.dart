@@ -18,6 +18,15 @@ enum LogLevel { debug, info, warning, error }
 /// **落盘钩子** —— 一条日志要落盘时叫它（可选；没装就只在内存里）。
 typedef LogPersistHook = void Function(LogEntry entry);
 
+/// **立刻落盘**（失败那族用）—— 入队 ＋ **当场**写下去。
+///
+/// ⚠️ **为什么失败那族要单独一条通道**（2026-12-07 那一刀）：
+/// 异步写盘在**猝死**时可能什么都没写下去 ⇒ ⇒ 「崩溃前的最后几行」
+/// —— 那恰恰是取证对象 —— 会丢 ⇒ ⇒ 失败那族改走**同步**写
+/// ⇒ ⇒ 它当场就在盘上；流水（info／debug）仍旧按批异步写
+/// ⇒ ⇒ **它们不是取证对象**。
+typedef LogPersistUrgentHook = void Function(LogEntry entry);
+
 class LogEntry {
   final DateTime timestamp;
   final LogSource source;
@@ -313,16 +322,24 @@ class LogService extends StateNotifier<LogState> {
   /// **落盘钩子**（可选）—— 装上才有；没有就只在内存里。
   LogPersistHook? _persistHook;
 
+  /// **立刻落盘**（可选）—— **失败那族**走这条（当场写下去）。
+  LogPersistUrgentHook? _urgentHook;
+
   /// **清盘钩子**（可选）—— 「清日志」那一格要**连盘上那一份一起清**。
   Future<void> Function()? _clearHook;
 
   /// **挂上落盘** —— 由启动那一刀装（见 log_provider.dart）。
+  ///
+  /// ⚠️ **onUrgent 是可选的** —— 没装它 ⇒ ⇒ 失败那族退回**批量异步**写
+  /// ⇒ ⇒ 那一族在**猝死**时会丢 ⇒ ⇒ 如实记（不许假装不丢）。
   void attachPersistence({
     required LogPersistHook onLog,
     required Future<void> Function() onClear,
+    LogPersistUrgentHook? onUrgent,
   }) {
     _persistHook = onLog;
     _clearHook = onClear;
+    _urgentHook = onUrgent;
   }
 
   @override
@@ -351,12 +368,27 @@ class LogService extends StateNotifier<LogState> {
     // ⚠️ **先压到「单条上限」之内** ⇒ ⇒ 一条巨型失败不许吃掉整个缓冲。
     final capped = entry.capped();
     // ⚠️ **先落盘** ⇒ ⇒ 崩了这一条也在（落盘失败**不许连累**日志面）。
-    final persist = _persistHook;
-    if (persist != null) {
+    //
+    // ⚠️ **失败那族走「立刻落盘」那条** —— 异步写盘在**猝死**时可能什么都
+    // 没写下去 ⇒ ⇒ 「崩溃前的最后几行」（取证对象）会丢 ⇒ ⇒ 失败那族
+    // **当场**写下去；流水（info／debug）仍旧按批异步写。
+    final isFailure =
+        capped.level == LogLevel.error || capped.level == LogLevel.warning;
+    final urgent = _urgentHook;
+    if (isFailure && urgent != null) {
       try {
-        persist(capped);
+        urgent(capped);
       } catch (e) {
-        debugPrint('[LogService] persist hook failed: $e');
+        debugPrint('[LogService] urgent persist hook failed: $e');
+      }
+    } else {
+      final persist = _persistHook;
+      if (persist != null) {
+        try {
+          persist(capped);
+        } catch (e) {
+          debugPrint('[LogService] persist hook failed: $e');
+        }
       }
     }
     if (capped.level == LogLevel.error || capped.level == LogLevel.warning) {

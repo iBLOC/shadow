@@ -103,6 +103,13 @@ StreamSubscription<LogRecord> wireDartLoggingIntoLogPanel(
       service.attachPersistence(
         onLog: persistence.append,
         onClear: persistence.clear,
+        // ⚠️ **失败那族当场写下去** —— 异步写盘在**猝死**时可能什么都没写
+        // ⇒ ⇒ 「崩溃前的最后几行」（取证对象）会丢 ⇒ ⇒ 失败那族同步写
+        // ⇒ ⇒ 流水仍旧按批异步写（它们不是取证对象）。
+        onUrgent: (entry) {
+          persistence.append(entry);
+          persistence.flushSync();
+        },
       );
     } catch (e) {
       debugPrint('[log panel] persistence setup failed: $e');
