@@ -1306,11 +1306,12 @@ const FOREIGN_RUNTIME_NATIVE_LIBS = [
   { re: /^libtensorflowlite[A-Za-z0-9_]*\.so$/i, what: 'LiteRT / TFLite 运行时' },
   { re: /^liblitert[A-Za-z0-9_]*\.so$/i, what: 'LiteRT 运行时' },
   { re: /^litertlm/i, what: 'LiteRT-LM 运行时' },
-  // ⚠️ **ORT 的原生库形态有几种**（2026-12-07 补）—— `libonnxruntime.so`（主库）/
-  //    `libonnxruntime_providers_shared.so`（provider 共享库）/ `libonnxruntime_<ver>.so`
-  //    （带版本号）/ `libonnxruntime.so.1`（**带版本后缀**）⇒ ⇒ ⇒ 一个都别漏 ⇒ ⇒ ⇒
-  //    而 `libc++_shared.so` 仍是 NDK 的 C++ 运行时 ⇒ ⇒ **不在**这份名单里 ⇒ ⇒ 不许误伤。
-  { re: /^libonnxruntime[A-Za-z0-9_.\-]*\.so(?:\.\d+)*$/i, what: 'ONNX Runtime 运行时' },
+  // ⚠️ **ORT 的原生库不在产物禁令里**（2026-12-07 合并时改）——
+  //    master 的宿主 APK 里那份 `libonnxruntime.so` 是**给 neuron 加载**的：
+  //    neuron 的 ort 腿是 `load-dynamic` 动态链接它（neuron/src/vision/ort_runtime.rs）
+  //    ⇒ ⇒ 产物层禁它＝把 neuron 自己要用的运行时禁掉 ⇒ ⇒ **禁令留在代码层**：
+  //    宿主**不许自己写 ORT 调用/绑定**（OrtEnvironment / dlopen 那几条形状照旧判红）。
+  //    ⚠️ 而 `libc++_shared.so` 仍是 NDK 的 C++ 运行时 ⇒ ⇒ **不在**这份名单里 ⇒ ⇒ 不许误伤。
 ];
 
 /**
@@ -3260,9 +3261,9 @@ function selfTest() {
     //    `ort = 2.0.0-rc.13` ＋ `load-dynamic`）⇒ ⇒ 按**同一条**纪律，宿主 APK
     //    **不许自带 onnxruntime 运行时** ⇒ ⇒ ⇒ 它的 `.so` 归 neuron 的产物。
     {
-      name: 'N19 正向：宿主 jniLibs 产物里带 libonnxruntime.so ⇒ 红',
+      name: 'N19 负控：宿主 jniLibs 里那份 libonnxruntime.so 是**给 neuron 加载**的 ⇒ 不红',
       id: 'N19',
-      want: 1,
+      want: 0,
       run: () =>
         evaluate({
           code: new Map(baseCode),
@@ -3278,9 +3279,9 @@ function selfTest() {
         }),
     },
     {
-      name: 'N19 正向：宿主 jniLibs 产物里带 libonnxruntime_providers_shared.so ⇒ 红',
+      name: 'N19 负控：宿主 jniLibs 里那份 libonnxruntime_providers_shared.so 是**给 neuron 加载**的 ⇒ 不红',
       id: 'N19',
-      want: 1,
+      want: 0,
       run: () =>
         evaluate({
           code: new Map(baseCode),
@@ -3297,9 +3298,9 @@ function selfTest() {
         }),
     },
     {
-      name: 'N19 正向：宿主 jniLibs 产物里带 libonnxruntime.so.1（带版本后缀）⇒ 红',
+      name: 'N19 负控：宿主 jniLibs 里那份 libonnxruntime.so.1（带版本后缀）是**给 neuron 加载**的 ⇒ 不红',
       id: 'N19',
-      want: 1,
+      want: 0,
       run: () =>
         evaluate({
           code: new Map(baseCode),

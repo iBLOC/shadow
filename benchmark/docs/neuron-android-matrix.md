@@ -7,7 +7,7 @@
 > 口径：**后端＝neuron 自己暴露的后端**（源码里的 `engine_impl`）；
 > **加速开关＝neuron 自己的环境开关**。宿主侧不拼 MNN / LiteRT 后端。
 
-生成时间：2026-12-07T03:42:20.763Z
+生成时间：2026-12-07T04:32:28.623Z
 
 ## 基准机
 
@@ -40,20 +40,20 @@
 
 | 平台 | 渠道（档） | 宿主 | neuron feature | gpu_backend | 格数 |
 |---|---|---|---|---|---|
-| android | mobile-android | encephalon | candle、speaker-embedding、voxcpm | — | 166 |
-| windows | desktop-cpu | desktop | candle、face-embedding、speaker-embedding、voxcpm | — | 143 |
-| windows | desktop-gpu | desktop | candle、cuda、flash-attn、face-embedding、speaker-embedding、voxcpm | cuda | 187 |
+| android | mobile-android | encephalon | candle、speaker-embedding、voxcpm、sherpa | — | 166 |
+| windows | desktop-cpu | desktop | candle、face-embedding、speaker-embedding、voxcpm、sherpa | — | 143 |
+| windows | desktop-gpu | desktop | candle、cuda、flash-attn、face-embedding、speaker-embedding、voxcpm、sherpa | cuda | 187 |
 
 ## 格子总览（分平台）
 
 | 平台 | 状态 | 格数 |
 |---|---|---|
-| android | needs-device-weights | 96 |
-| android | not-in-channel | 66 |
+| android | needs-device-weights | 101 |
+| android | not-in-channel | 61 |
 | android | not-wired | 4 |
-| windows | needs-assets | 62 |
-| windows | not-in-channel | 138 |
-| windows | ready | 130 |
+| windows | needs-assets | 68 |
+| windows | not-in-channel | 128 |
+| windows | ready | 134 |
 
 ## 后端与加速开关目录
 
@@ -79,11 +79,11 @@
 
 | 状态 | 格数 |
 |---|---|
-| needs-assets | 62 |
-| needs-device-weights | 96 |
-| not-in-channel | 204 |
+| needs-assets | 68 |
+| needs-device-weights | 101 |
+| not-in-channel | 189 |
 | not-wired | 4 |
-| ready | 130 |
+| ready | 134 |
 | **合计** | **496** |
 
 ## 全量清单（模型 × 后端 × 加速）
@@ -429,15 +429,15 @@
 | android | mobile-android | `rtdetr-r50` | vision | `ort` | `device=cpu` | not-in-channel | 渠道 mobile-android 不含 neuron feature：ort（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "rtdetr-r50")`<br>`neuron:src/models/supported.rs@(engine_impl: "ort")`<br>`neuron:src/vision/ort_runtime.rs@(ONNX Runtime)` |
 | windows | desktop-cpu | `rtdetr-r50` | vision | `ort` | `device=cpu` | not-in-channel | 渠道 desktop-cpu 不含 neuron feature：ort（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "rtdetr-r50")`<br>`neuron:src/models/supported.rs@(engine_impl: "ort")`<br>`neuron:src/vision/ort_runtime.rs@(ONNX Runtime)` |
 | windows | desktop-gpu | `rtdetr-r50` | vision | `ort` | `device=cpu` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：ort（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "rtdetr-r50")`<br>`neuron:src/models/supported.rs@(engine_impl: "ort")`<br>`neuron:src/vision/ort_runtime.rs@(ONNX Runtime)` |
-| android | mobile-android | `sensevoice-small` | asr | `sherpa` | `device=cpu` | not-in-channel | 渠道 mobile-android 不含 neuron feature：sherpa（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "sensevoice-small")`<br>`neuron:src/bench/model_matrix.rs@("sensevoice-small")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
-| windows | desktop-cpu | `sensevoice-small` | asr | `sherpa` | `device=cpu` | not-in-channel | 渠道 desktop-cpu 不含 neuron feature：sherpa（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "sensevoice-small")`<br>`neuron:src/bench/model_matrix.rs@("sensevoice-small")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
-| windows | desktop-gpu | `sensevoice-small` | asr | `sherpa` | `device=cpu` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：sherpa（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "sensevoice-small")`<br>`neuron:src/bench/model_matrix.rs@("sensevoice-small")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| android | mobile-android | `sensevoice-small` | asr | `sherpa` | `device=cpu` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例） | `neuron:src/models/supported.rs@(id: "sensevoice-small")`<br>`neuron:src/bench/model_matrix.rs@("sensevoice-small")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| windows | desktop-cpu | `sensevoice-small` | asr | `sherpa` | `device=cpu` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "sensevoice-small")`<br>`neuron:src/bench/model_matrix.rs@("sensevoice-small")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| windows | desktop-gpu | `sensevoice-small` | asr | `sherpa` | `device=cpu` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "sensevoice-small")`<br>`neuron:src/bench/model_matrix.rs@("sensevoice-small")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
 | android | mobile-android | `sensevoice-small` | asr | `tract` | `device=cpu` | not-in-channel | 渠道 mobile-android 不含 neuron feature：tract（要跑这一格得先出带这些 feature 的构建） | `neuron:src/bench/model_matrix.rs@("sensevoice-small")`<br>`neuron:src/bench/model_matrix.rs@(id: "tract")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
 | windows | desktop-cpu | `sensevoice-small` | asr | `tract` | `device=cpu` | not-in-channel | 渠道 desktop-cpu 不含 neuron feature：tract（要跑这一格得先出带这些 feature 的构建） | `neuron:src/bench/model_matrix.rs@("sensevoice-small")`<br>`neuron:src/bench/model_matrix.rs@(id: "tract")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
 | windows | desktop-gpu | `sensevoice-small` | asr | `tract` | `device=cpu` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：tract（要跑这一格得先出带这些 feature 的构建） | `neuron:src/bench/model_matrix.rs@("sensevoice-small")`<br>`neuron:src/bench/model_matrix.rs@(id: "tract")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
-| android | mobile-android | `silero-vad` | vad | `sherpa` | `device=cpu` | not-in-channel | 渠道 mobile-android 不含 neuron feature：sherpa（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "silero-vad")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
-| windows | desktop-cpu | `silero-vad` | vad | `sherpa` | `device=cpu` | not-in-channel | 渠道 desktop-cpu 不含 neuron feature：sherpa（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "silero-vad")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
-| windows | desktop-gpu | `silero-vad` | vad | `sherpa` | `device=cpu` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：sherpa（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "silero-vad")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| android | mobile-android | `silero-vad` | vad | `sherpa` | `device=cpu` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例） | `neuron:src/models/supported.rs@(id: "silero-vad")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| windows | desktop-cpu | `silero-vad` | vad | `sherpa` | `device=cpu` | needs-assets | 本机模型库里没有这枚权重（~/.neuron/models/vad/silero-vad） | `neuron:src/models/supported.rs@(id: "silero-vad")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| windows | desktop-gpu | `silero-vad` | vad | `sherpa` | `device=cpu` | needs-assets | 本机模型库里没有这枚权重（~/.neuron/models/vad/silero-vad） | `neuron:src/models/supported.rs@(id: "silero-vad")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
 | android | mobile-android | `tencent/WeVisOne-VL-2B` | llm | `mistralrs` | `device=cpu` | not-in-channel | 渠道 mobile-android 不含 neuron feature：mistralrs（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "tencent/WeVisOne-VL-2B")`<br>`neuron:src/models/supported.rs@(engine_impl: "mistralrs")`<br>`neuron:src/bench/model_matrix.rs@(id: "mistralrs")` |
 | windows | desktop-cpu | `tencent/WeVisOne-VL-2B` | llm | `mistralrs` | `device=cpu` | not-in-channel | 渠道 desktop-cpu 不含 neuron feature：mistralrs（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "tencent/WeVisOne-VL-2B")`<br>`neuron:src/models/supported.rs@(engine_impl: "mistralrs")`<br>`neuron:src/bench/model_matrix.rs@(id: "mistralrs")` |
 | windows | desktop-gpu | `tencent/WeVisOne-VL-2B` | llm | `mistralrs` | `device=cpu` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：mistralrs（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "tencent/WeVisOne-VL-2B")`<br>`neuron:src/models/supported.rs@(engine_impl: "mistralrs")`<br>`neuron:src/bench/model_matrix.rs@(id: "mistralrs")` |
@@ -481,15 +481,15 @@
 | windows | desktop-gpu | `unsloth/Qwen3.8-Flash-Next-GGUF` | llm | `llamacpp` | `device=cpu` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "unsloth/Qwen3.8-Flash-Next-GGUF")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)` |
 | windows | desktop-gpu | `unsloth/Qwen3.8-Flash-Next-GGUF` | llm | `llamacpp` | `device=cuda` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "unsloth/Qwen3.8-Flash-Next-GGUF")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)` |
 | android | mobile-android | `unsloth/Qwen3.8-Flash-Next-GGUF` | llm | `llamacpp` | `device=vulkan` | not-in-channel | 渠道 mobile-android 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "unsloth/Qwen3.8-Flash-Next-GGUF")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)` |
-| android | mobile-android | `vits-melo-tts-zh_en` | tts | `sherpa` | `device=cpu` | not-in-channel | 渠道 mobile-android 不含 neuron feature：sherpa（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "vits-melo-tts-zh_en")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
-| windows | desktop-cpu | `vits-melo-tts-zh_en` | tts | `sherpa` | `device=cpu` | not-in-channel | 渠道 desktop-cpu 不含 neuron feature：sherpa（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "vits-melo-tts-zh_en")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
-| windows | desktop-gpu | `vits-melo-tts-zh_en` | tts | `sherpa` | `device=cpu` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：sherpa（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "vits-melo-tts-zh_en")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
-| android | mobile-android | `vits-zh-aishell3` | tts | `sherpa` | `device=cpu` | not-in-channel | 渠道 mobile-android 不含 neuron feature：sherpa（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "vits-zh-aishell3")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
-| windows | desktop-cpu | `vits-zh-aishell3` | tts | `sherpa` | `device=cpu` | not-in-channel | 渠道 desktop-cpu 不含 neuron feature：sherpa（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "vits-zh-aishell3")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
-| windows | desktop-gpu | `vits-zh-aishell3` | tts | `sherpa` | `device=cpu` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：sherpa（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "vits-zh-aishell3")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
-| android | mobile-android | `vits-zh-hf-fanchen-C` | tts | `sherpa` | `device=cpu` | not-in-channel | 渠道 mobile-android 不含 neuron feature：sherpa（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "vits-zh-hf-fanchen-C")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
-| windows | desktop-cpu | `vits-zh-hf-fanchen-C` | tts | `sherpa` | `device=cpu` | not-in-channel | 渠道 desktop-cpu 不含 neuron feature：sherpa（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "vits-zh-hf-fanchen-C")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
-| windows | desktop-gpu | `vits-zh-hf-fanchen-C` | tts | `sherpa` | `device=cpu` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：sherpa（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "vits-zh-hf-fanchen-C")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| android | mobile-android | `vits-melo-tts-zh_en` | tts | `sherpa` | `device=cpu` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例） | `neuron:src/models/supported.rs@(id: "vits-melo-tts-zh_en")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| windows | desktop-cpu | `vits-melo-tts-zh_en` | tts | `sherpa` | `device=cpu` | needs-assets | 本机模型库里没有这枚权重（~/.neuron/models/tts/vits-melo-tts-zh_en） | `neuron:src/models/supported.rs@(id: "vits-melo-tts-zh_en")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| windows | desktop-gpu | `vits-melo-tts-zh_en` | tts | `sherpa` | `device=cpu` | needs-assets | 本机模型库里没有这枚权重（~/.neuron/models/tts/vits-melo-tts-zh_en） | `neuron:src/models/supported.rs@(id: "vits-melo-tts-zh_en")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| android | mobile-android | `vits-zh-aishell3` | tts | `sherpa` | `device=cpu` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例） | `neuron:src/models/supported.rs@(id: "vits-zh-aishell3")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| windows | desktop-cpu | `vits-zh-aishell3` | tts | `sherpa` | `device=cpu` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "vits-zh-aishell3")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| windows | desktop-gpu | `vits-zh-aishell3` | tts | `sherpa` | `device=cpu` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "vits-zh-aishell3")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| android | mobile-android | `vits-zh-hf-fanchen-C` | tts | `sherpa` | `device=cpu` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例） | `neuron:src/models/supported.rs@(id: "vits-zh-hf-fanchen-C")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| windows | desktop-cpu | `vits-zh-hf-fanchen-C` | tts | `sherpa` | `device=cpu` | needs-assets | 本机模型库里没有这枚权重（~/.neuron/models/tts/vits-zh-hf-fanchen-C） | `neuron:src/models/supported.rs@(id: "vits-zh-hf-fanchen-C")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| windows | desktop-gpu | `vits-zh-hf-fanchen-C` | tts | `sherpa` | `device=cpu` | needs-assets | 本机模型库里没有这枚权重（~/.neuron/models/tts/vits-zh-hf-fanchen-C） | `neuron:src/models/supported.rs@(id: "vits-zh-hf-fanchen-C")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
 | android | mobile-android | `voxcpm-0.5b` | tts | `burn` | `device=cpu` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例） | `neuron:src/models/supported.rs@(id: "voxcpm-0.5b")`<br>`neuron:src/models/supported.rs@(engine_impl: "burn")`<br>`neuron:src/bench/model_matrix.rs@(id: "voxcpm")` |
 | windows | desktop-cpu | `voxcpm-0.5b` | tts | `burn` | `device=cpu` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "voxcpm-0.5b")`<br>`neuron:src/models/supported.rs@(engine_impl: "burn")`<br>`neuron:src/bench/model_matrix.rs@(id: "voxcpm")` |
 | windows | desktop-gpu | `voxcpm-0.5b` | tts | `burn` | `device=cpu` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "voxcpm-0.5b")`<br>`neuron:src/models/supported.rs@(engine_impl: "burn")`<br>`neuron:src/bench/model_matrix.rs@(id: "voxcpm")` |
