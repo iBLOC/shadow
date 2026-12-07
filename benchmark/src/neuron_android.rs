@@ -471,6 +471,22 @@ pub fn parse_proc_status_mem(raw: &str) -> (Option<u64>, Option<u64>) {
     (rss, hwm)
 }
 
+/// 解析 kgsl 的 `gpubusy`（两列：忙时间 / 总时间）⇒ 该区间内的忙碌占比（%）。
+///
+/// ⚠️ **为什么不能只读一次**：这文件给的是**最近一个采样区间**的计数
+/// ⇒ ⇒ 跑完之后再读，GPU 已经空闲 ⇒ ⇒ 读成 0 ⇒ ⇒ 一个真在 GPU 上跑的格会显示
+/// 「GPU 忙碌率 0」⇒ ⇒ 那就是**假读数**（v10 实测：Vulkan 档 gpu_busy_percent＝0，
+/// 而设备侧 1 秒轮询在负载窗口里读到 907965/1030697 ⇒ ≈ 88%）。
+pub fn parse_gpu_busy_ratio(raw: &str) -> Option<f64> {
+    let mut it = raw.split_whitespace();
+    let busy: u64 = it.next()?.parse().ok()?;
+    let total: u64 = it.next()?.parse().ok()?;
+    if total == 0 {
+        return None;
+    }
+    Some((busy as f64 / total as f64) * 100.0)
+}
+
 /// 一次遥测采样的可读字段（每个都可能缺 —— 缺就是「未测到」）。
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct DeviceTelemetry {
@@ -2981,6 +2997,30 @@ impl BenchRunner {
     ///    —— 这台机上 candle 腿是 `neuron_server`、llama.cpp 腿是 `neuron_server_llamacpp`
     ///    ⇒ ⇒ 写死一个名字 ⇒ ⇒ `pidof` 找不到 pid ⇒ ⇒ **内存读数整栏空**（VmRSS/VmHWM）
     ///    ⇒ ⇒ 而「显存那栏写着没占 GPU、内存那栏空着」两件事看起来一样 ⇒ ⇒ 假绿。
+    /// 起一个后台采样器：在**负载窗口里**轮询 kgsl 的 `gpubusy`。
+    ///
+    /// ⚠️ 为什么不能只在跑完之后读一次：`gpubusy` 给的是**最近一个采样区间**
+    ///    的计数 ⇒ ⇒ 跑完之后 GPU 已经空闲 ⇒ ⇒ 读成 0 ⇒ ⇒ 假读数。
+    async fn start_gpu_busy_sampler(&self) -> GpuBusySampler {
+        let adb = self.adb.clone();
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let stop2 = stop.clone();
+        let handle = tokio::spawn(async move {
+            let mut max: Option<f64> = None;
+            while !stop2.load(std::sync::atomic::Ordering::Relaxed) {
+                let raw = adb
+                    .shell_ok("cat /sys/class/kgsl/kgsl-3d0/gpubusy 2>/dev/null")
+                    .await;
+                if let Some(p) = parse_gpu_busy_ratio(&raw) {
+                    max = Some(max.map_or(p, |m: f64| m.max(p)));
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+            }
+            max
+        });
+        GpuBusySampler { stop, handle }
+    }
+
     async fn collect_telemetry(&self, server_bin: &str) -> DeviceTelemetry {
         let mut t = DeviceTelemetry::default();
         let pid_raw = self
@@ -3076,6 +3116,21 @@ impl BenchRunner {
             );
         }
         t
+    }
+}
+
+/// 负载窗口内的 GPU 忙碌率采样器（后台轮询 kgsl `gpubusy`，取窗口内**最大**忙碌占比）。
+pub struct GpuBusySampler {
+    stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    handle: tokio::task::JoinHandle<Option<f64>>,
+}
+
+impl GpuBusySampler {
+    /// 停采样并交出窗口内的最大忙碌占比。
+    pub async fn stop(self) -> Option<f64> {
+        self.stop
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        self.handle.await.ok().flatten()
     }
 }
 
@@ -3381,6 +3436,8 @@ async fn run_cell_with_neuron(
     // ⚠️ **设备自己的** CPU 忙碌率：跑之前取一次 `/proc/stat`，跑完再取一次 ⇒ ⇒
     // 两点之差才是「这一次测量期间设备有多忙」⇒ ⇒ 这正是「噪声与基线」那一段要的东西。
     let cpu_before = runner.read_cpu_times().await;
+    // ①a 负载窗口里的 GPU 忙碌率采样（**跑测期间**轮询 kgsl ⇒ ⇒ 跑完再读是假读数）。
+    let gpu_busy_sampler = runner.start_gpu_busy_sampler().await;
 
     // ⑧ 预热（把权重加载也算进第一次；正式读数从预热之后取）。
     for _ in 0..runner.opts.warmup {
@@ -3467,10 +3524,23 @@ async fn run_cell_with_neuron(
         !cs.ok && !cn.ok,
     ));
 
+    // ⑪a 收采样器：窗口内的最大忙碌占比（**跑测期间**的读数）。
+    let gpu_busy_window = gpu_busy_sampler.stop().await;
+
     // ⑪ 负载遥测（跑之后）。
     let load = runner.collect_telemetry(&runner.opts.device_bin_for(&plan.backend)).await;
     let cpu_after = runner.read_cpu_times().await;
     let mut merged = merge_telemetry(baseline.clone(), load.clone());
+    // ⚠️ **负载窗口内的最大忙碌占比优先**：单次读数是跑完之后取的
+    //    （GPU 已经空闲）⇒ ⇒ 那个 0 是假读数 ⇒ ⇒ 一个真在 GPU 上跑的格会被读成
+    //    「GPU 忙碌率 0」。
+    if let Some(p) = gpu_busy_window {
+        merged.gpu_busy_percent = Some(p);
+        result.notes.push(format!(
+            "GPU 忙碌率：负载窗口内 kgsl `gpubusy` 的**最大**忙碌占比 {:.1}%（单次读数是跑完之后取的 ⇒ ⇒ GPU 已空闲 ⇒ ⇒ 那个 0 是假读数）",
+            p
+        ));
+    }
     // 两点 `/proc/stat` 之差 ⇒ 设备 CPU 忙碌率（读不到就保持 None，不编）。
     merged.cpu_busy_percent = match (cpu_before, cpu_after) {
         (Some(b), Some(a)) => cpu_busy_percent(&b, &a),

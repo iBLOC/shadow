@@ -1106,3 +1106,14 @@ fn merge_telemetry_keeps_the_vram_note_when_no_side_measured_it() {
         "同一条说明不应记两遍"
     );
 }
+
+#[test]
+fn gpubusy_two_columns_give_the_busy_ratio_of_that_interval() {
+    // ⚠️ kgsl 的 `gpubusy` 给的是**最近一个采样区间**的两列计数
+    // ⇒ ⇒ 跑完之后再读一次必然是 0 ⇒ ⇒ 那个值不能当「GPU 忙碌率」。
+    let busy = parse_gpu_busy_ratio("   907965 1030697").expect("ratio");
+    assert!((busy - 88.1).abs() < 0.2, "busy ratio 应约 88%，实际 {busy}");
+    assert_eq!(parse_gpu_busy_ratio("0 0"), None, "总时间为 0 ⇒ ⇒ 不算成 0%（那是「别被误读成空闲」）");
+    assert_eq!(parse_gpu_busy_ratio(""), None);
+    assert_eq!(parse_gpu_busy_ratio("   "), None);
+}
