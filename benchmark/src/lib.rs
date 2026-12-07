@@ -29,6 +29,7 @@ pub mod gaia_import;
 pub mod hippocampus_shim;
 pub mod neuron_android;
 pub mod neuron_android_matrix;
+pub mod neuron_android_parity;
 pub mod neuron_android_bridge;
 pub mod neuron_android_data;
 pub mod neuron_android_data_check;

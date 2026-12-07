@@ -902,3 +902,163 @@ fn noise_section_reports_device_cpu_busy_from_proc_stat() {
         "读不到就要写没测到：{md2}"
     );
 }
+
+// ---------------------------------------------------------------------------
+
+// 判据 5：跨档一致性（加速档的输出必须与 CPU 基准档逐字一致）
+
+// ---------------------------------------------------------------------------
+
+
+use shadow_benchmark::neuron_android_data::{WeightArtifact, WeightFile};
+use shadow_benchmark::neuron_android_parity::{
+    apply_cross_tier_parity, judge_cross_tier_parity, normalize_answer, CrossTierParity,
+};
+
+/// 造一格（只填跨档判据要看的那些字段）。
+fn parity_cell(accel_value: &str, text: &str, sha: &str) -> CellResult {
+    CellResult {
+        cell_id: format!("android:mobile-android:qwen2.5-1.5b@mnn/mnn-device={accel_value}"),
+        model: "qwen2.5-1.5b".to_string(),
+        capability: "llm".to_string(),
+        backend: "mnn".to_string(),
+        accel: format!("mnn-device={accel_value}"),
+        accel_env: None,
+        outcome: CellOutcome::Usable,
+        reason: None,
+        matrix_status: None,
+        matrix_status_reason: None,
+        accel_effective: Some(true),
+        accel_fallback_reason: None,
+        pin_readback: None,
+        samples: Vec::new(),
+        correctness: Some(Correctness {
+            verdict: CorrectnessVerdict::Pass,
+            detail: "命中期望：42".to_string(),
+            expect_contains: Some("42".to_string()),
+            text: Some(text.to_string()),
+        }),
+        telemetry: None,
+        baseline_telemetry: None,
+        load_telemetry: None,
+        notes: Vec::new(),
+        weight: Some(WeightArtifact {
+            files: vec![WeightFile {
+                name: "llm.mnn.weight".to_string(),
+                bytes: 820_955_378,
+                sha256: sha.to_string(),
+            }],
+            total_bytes: 820_955_378,
+            total_sha256: sha.to_string(),
+            quantization: Some("int4".to_string()),
+            dtype: None,
+            source: None,
+            note: None,
+        }),
+    }
+}
+
+#[test]
+fn cross_tier_parity_flags_a_divergent_accel_tier_as_wrong_result() {
+    let mut cells = vec![
+        parity_cell("cpu", "42", "aaaaaaaaaaaa"),
+        parity_cell("vulkan", "43", "aaaaaaaaaaaa"),
+    ];
+    let verdicts = judge_cross_tier_parity(&cells);
+    assert_eq!(verdicts[0].parity, CrossTierParity::Reference, "CPU 档是基准档");
+    assert_eq!(
+        verdicts[1].parity,
+        CrossTierParity::Divergent,
+        "加速档输出与 CPU 基准档不同 ⇒ 必须判成分歧：{:?}",
+        verdicts[1].detail
+    );
+    apply_cross_tier_parity(&mut cells, &verdicts);
+    assert_eq!(
+        cells[1].outcome,
+        CellOutcome::UsableButWrongResult,
+        "加速档算错却报「可用」＝假绿 ⇒ 必须落成「可用但结果不对」"
+    );
+    assert_eq!(
+        cells[1].reason.as_ref().map(|r| r.kind),
+        Some(ReasonKind::CrossTierMismatch),
+        "原因类别要是跨档分歧"
+    );
+    assert_eq!(
+        cells[1].correctness.as_ref().map(|c| c.verdict),
+        Some(CorrectnessVerdict::Mismatch),
+        "正确性那一栏也要跟着改成「不符」"
+    );
+    assert_eq!(cells[0].outcome, CellOutcome::Usable, "基准档不动");
+}
+
+#[test]
+fn cross_tier_parity_keeps_a_matching_accel_tier_usable() {
+    let mut cells = vec![
+        parity_cell("cpu", "42", "aaaaaaaaaaaa"),
+        parity_cell("vulkan", "42", "aaaaaaaaaaaa"),
+    ];
+    let verdicts = judge_cross_tier_parity(&cells);
+    assert_eq!(verdicts[1].parity, CrossTierParity::Consistent);
+    apply_cross_tier_parity(&mut cells, &verdicts);
+    assert_eq!(cells[1].outcome, CellOutcome::Usable, "逐字一致 ⇒ 还是可用");
+    assert!(
+        cells[1].notes.iter().any(|n| n.contains("逐字一致")),
+        "一致的格子也要留下「跨档一致性：已判定」的痕迹：{:?}",
+        cells[1].notes
+    );
+}
+
+#[test]
+fn cross_tier_parity_does_not_compare_different_weight_artifacts() {
+    let mut cells = vec![
+        parity_cell("cpu", "42", "aaaaaaaaaaaa"),
+        parity_cell("vulkan", "43", "bbbbbbbbbbbb"),
+    ];
+    let verdicts = judge_cross_tier_parity(&cells);
+    assert_eq!(
+        verdicts[1].parity,
+        CrossTierParity::NotComparable,
+        "权重件不是同一份 ⇒ 不许跨档比（那是假判据）"
+    );
+    apply_cross_tier_parity(&mut cells, &verdicts);
+    assert_eq!(cells[1].outcome, CellOutcome::Usable, "没得比就不许降级");
+}
+
+#[test]
+fn cross_tier_parity_skips_a_tier_that_fell_back_to_cpu() {
+    let mut cells = vec![parity_cell("cpu", "42", "aaaaaaaaaaaa"), parity_cell("vulkan", "43", "aaaaaaaaaaaa")];
+    cells[1].accel_effective = Some(false);
+    cells[1].accel_fallback_reason = Some("OpenCL 后端没编进产物".to_string());
+    cells[1].outcome = CellOutcome::Partial;
+    let verdicts = judge_cross_tier_parity(&cells);
+    assert_eq!(
+        verdicts[1].parity,
+        CrossTierParity::NotComparable,
+        "回落 CPU 的格读数不是那一档的 ⇒ 不参与跨档比较"
+    );
+    apply_cross_tier_parity(&mut cells, &verdicts);
+    assert_eq!(cells[1].outcome, CellOutcome::Partial, "回落那一档保持「部分可用」");
+}
+
+#[test]
+fn cross_tier_parity_needs_the_cpu_baseline_to_have_answered() {
+    let mut cells = vec![parity_cell("cpu", "42", "aaaaaaaaaaaa"), parity_cell("vulkan", "43", "aaaaaaaaaaaa")];
+    cells[0].correctness = None;
+    let verdicts = judge_cross_tier_parity(&cells);
+    assert_eq!(
+        verdicts[1].parity,
+        CrossTierParity::NotComparable,
+        "基准档自己没跑出结果 ⇒ 未判定（不许拿别的档当基准）"
+    );
+    apply_cross_tier_parity(&mut cells, &verdicts);
+    assert_eq!(cells[1].outcome, CellOutcome::Usable);
+}
+
+#[test]
+fn cross_tier_normalization_only_ignores_trailing_punctuation() {
+    assert_eq!(normalize_answer("  42。  "), "42");
+    assert_eq!(normalize_answer("**42**"), "42");
+    assert_eq!(normalize_answer("42"), "42");
+    assert_ne!(normalize_answer("42"), normalize_answer("43"));
+    assert_ne!(normalize_answer("4-2"), normalize_answer("42"), "中间的符号有意义");
+}

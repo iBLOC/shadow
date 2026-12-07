@@ -965,6 +965,12 @@ pub enum ReasonKind {
     Timeout,
     /// 跑通了但答案不对。
     WrongResult,
+    /// **跨档分歧**：加速档的输出与 CPU 基准档**不是同一件事**（跨档一致性判据）。
+    ///
+    /// ⚠️ 与 [`ReasonKind::WrongResult`] 的区别：那一族是「答案不含期望串」；
+    ///    这一族是「答案**含**期望串，但与同源基准档的输出不同」⇒ ⇒ 加速档算错了，
+    ///    却**碰巧**答对了那一题 ⇒ ⇒ 不许报「可用」。
+    CrossTierMismatch,
     /// 只跑了 dry-run（没碰设备）。
     DryRun,
 }
@@ -988,6 +994,7 @@ impl ReasonKind {
             ReasonKind::RequestFailed => "request-failed",
             ReasonKind::Timeout => "timeout",
             ReasonKind::WrongResult => "wrong-result",
+            ReasonKind::CrossTierMismatch => "cross-tier-mismatch",
             ReasonKind::DryRun => "dry-run",
         }
     }
@@ -3846,6 +3853,10 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
     let _ = adb
         .run(&["forward", "--remove", &format!("tcp:{}", opts.device_port)])
         .await;
+    // ②2 跨档一致性：加速档的输出必须与 CPU 基准档**逐字一致**
+    // ⇒ ⇒ 不一致 ⇒ ⇒「可用但结果不对」（而不是「可用」）⇒ ⇒ 防「加速档算错却报可用」。
+    let parity = crate::neuron_android_parity::judge_cross_tier_parity(&report.cells);
+    crate::neuron_android_parity::apply_cross_tier_parity(&mut report.cells, &parity);
     report.finalize();
     Ok(report)
 }
