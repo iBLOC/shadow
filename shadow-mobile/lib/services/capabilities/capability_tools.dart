@@ -96,6 +96,7 @@ class CapabilityTools {
     this.accessibility,
     this.ownAppInForeground,
     this.setChatBackgroundPath,
+    this.resolveAttachedBackground,
     this.intent,
   });
 
@@ -105,6 +106,13 @@ class CapabilityTools {
 
   /// Intent 快捷路径那一层（没注入就用真机实现）。
   IntentOps get _intent => intent ?? const PlatformIntentOps();
+
+  /// 「对话里刚发的那张图」⇒ 稳定背景副本 —— **可注入**（2026-12-04）。
+  ///
+  /// ⚠️ 选取与落盘都在宿主那一半（**资料库优先、缓存兜底**，见
+  /// `ChatBackgroundService.resolveFromConversation`）⇒ ⇒ 这里只管
+  /// 「有就套用、没有就响亮失败」。单测塞一个假的进来 ⇒ 不必真跑一轮对话。
+  final Future<String> Function()? resolveAttachedBackground;
 
   /// 「把聊天背景设成某张图」—— **干活的那一半**。
   ///
@@ -238,11 +246,29 @@ class CapabilityTools {
     //
     // ⚠️ **清空不需要相册权限** —— 清背景**不读相册** ⇒ ⇒ 不该问用户要
     // 相册授权（问了就是白问）。
+    //
+    // ⚠️ **三种意图恰好一个**（2026-12-04，`attached` 那一刀）—— clear /
+    // attached / content_uri 同时给 ⇒ ⇒ 模型自己都不知道要哪张 ⇒ ⇒ 响亮
+    // 地拒（不许悄悄挑一个跑）。
     final clear = args['clear'] == true;
+    final useAttached = args['attached'] == true;
     final uri = clear ? '' : (args['content_uri'] as String?)?.trim() ?? '';
-    if (!clear && uri.isEmpty) {
+    final intents = <String>[
+      if (clear) 'clear',
+      if (useAttached) 'attached',
+      if (uri.isNotEmpty) 'content_uri',
+    ];
+    if (intents.length > 1) {
+      throw FormatException(
+        'set_chat_background takes exactly one of clear=true, attached=true '
+        'or content_uri (got: ${intents.join(', ')})',
+      );
+    }
+    if (!clear && uri.isEmpty && !useAttached) {
       throw const FormatException(
-        'set_chat_background expects "content_uri" (from photos_list_recent) or clear=true',
+        'set_chat_background expects "content_uri" (from photos_list_recent), '
+        '"attached": true (the image the user just sent in this conversation) '
+        'or clear=true',
       );
     }
 
@@ -256,6 +282,28 @@ class CapabilityTools {
     if (clear) {
       await apply(null);
       return <String, dynamic>{'applied': 'cleared'};
+    }
+
+    // ⚠️ **对话里刚发的那张图**（2026-12-04）—— 用户把图**发进对话**再说
+    // 「用这张当背景」⇒ ⇒ 那张图在**发出那一刻就归档进了资料库**
+    // （artifactId，跨重启有效）⇒ ⇒ **模型只说 `attached=true`，从不递
+    // 路径或 id** ⇒ ⇒ 不存在「模型指哪读哪」的面 ⇒ ⇒ **不需要相册权限**
+    // （不读相册就不该问）。选取（资料库优先、缓存兜底）在宿主那一半。
+    if (useAttached) {
+      final resolve = resolveAttachedBackground;
+      if (resolve == null) {
+        throw StateError(
+          'this host cannot set the chat background from an attached image — '
+          'the attachment resolver is not wired',
+        );
+      }
+      final path = await resolve();
+      await apply(path);
+      return <String, dynamic>{
+        'applied': 'background',
+        'source': 'attachment',
+        'path': path,
+      };
     }
 
     await _ensureOsPermission(Capability.photos, channel);

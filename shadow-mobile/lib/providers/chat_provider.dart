@@ -13,6 +13,7 @@ import '../multimodal/multimodal.dart';
 import '../services/brain/brain_face_client.dart';
 import '../services/telencephalon/telencephalon_client.dart';
 import '../services/client_tools/client_tool_registry.dart';
+import '../services/chat_background_service.dart';
 import '../agui/agui_bridge.dart';
 import '../agui/agui_client.dart';
 import '../agui/agui_device_tool.dart';
@@ -1105,6 +1106,12 @@ class ChatNotifier extends StateNotifier<ChatState> {
       }
     }
     _turnAttachmentArtifactIds = archivedByPath.values.toList(growable: false);
+    // ⚠️ **最近一次发出去的图**（2026-12-04）—— 资料库那份引用与缓存路径
+    // 同一批记下；归档全失败 ⇒ 这里保持**上一批**的值（不是清空）⇒ ⇒
+    // 「把刚发那张设成背景」在归档失败的轮次还能从缓存那份兜底。
+    if (archivedByPath.isNotEmpty) {
+      _lastSentImageArtifactIds = archivedByPath.values.toList(growable: false);
+    }
     // ⚠️ **引用随附件载荷走**（2026-12-01）—— AG-UI 的 part metadata 带上
     // 「这张图在资料库里的 id」⇒ ⇒ 端脑落进会话轮 ⇒ ⇒ 重开时按引用重画。
     for (var i = 0; i < attachments.length; i++) {
@@ -2434,6 +2441,14 @@ class ChatNotifier extends StateNotifier<ChatState> {
 /// **notifier** 记的 ⇒ ⇒ 两边要碰同一个格子 ⇒ ⇒ 进程内一份。
 String? _lastSentImagePath;
 
+/// **最近一次发出去的图，在资料库里的引用**（模块级，2026-12-04）。
+///
+/// ⚠️ 与 [_lastSentImagePath] 同一批、同一时刻记（归档成功才有 id）；
+/// **没有图的轮次不动它** —— 它记的是「最近一次」，不是「这一轮」。
+/// ⚠️ 资料库那份**跨缓存清理有效** ⇒ ⇒ 「刚发的那张图」的取图顺序是
+/// 资料库优先、缓存路径兜底（`ChatBackgroundService.resolveFromConversation`）。
+List<String> _lastSentImageArtifactIds = const <String>[];
+
 /// 这一轮用户发的图，在资料库里的 artifactId（发送那一刻归档）。
 ///
 /// ⚠️ 工具执行时要把它们带上（记账的证据图就是这一轮的那张）⇒ ⇒
@@ -2549,6 +2564,36 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
       setChatBackgroundPath: (path) => ref
           .read(themeAppearanceProvider.notifier)
           .setChatBackgroundPath(path),
+      // ⚠️ **对话里刚发的那张图**（2026-12-04）—— `set_chat_background` 的
+      // `attached=true` 那一半。模型只说 `attached=true`，从不递路径或 id
+      // ⇒ 不存在「模型指哪读哪」的面；选取在
+      // `ChatBackgroundService.resolveFromConversation`（**资料库优先**——
+      // 发出那一刻就归档的 artifactId，跨缓存清理有效；缓存路径兜底），
+      // 落盘是 `saveImageBytes` —— 与设置页「对话里生成的图当背景」
+      // **同一份实现**。
+      resolveAttachedBackground: () =>
+          ChatBackgroundService.resolveFromConversation(
+            artifactIds: _lastSentImageArtifactIds,
+            cachePath: _lastSentImagePath,
+            fetchArtifact: (id) async {
+              try {
+                final content = await ref
+                    .read(documentsClientProvider)
+                    .download(id);
+                return AttachedImageBytes(content.bytes, content.mime);
+              } catch (e) {
+                Logger('ChatProvider').warning(
+                  'chat background artifact fetch failed: $e',
+                );
+                return null;
+              }
+            },
+            persist: (bytes, extension) =>
+                ChatBackgroundService.saveImageBytes(
+                  bytes,
+                  extension: extension,
+                ),
+          ),
       // ⚠️ **取 surface 走既有那条 A2UI 通道** —— 端脑面的地址 / 影子锁 /
       // admin token / 语言**已经**在那个 transport 里配好了
       // ⇒ ⇒ 这里不另写一套 HTTP。

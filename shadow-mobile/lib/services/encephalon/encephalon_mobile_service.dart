@@ -24,6 +24,12 @@ import 'package:logging/logging.dart';
 ///   ↓ 进程内调用，不绕 socket
 /// Embedded → thalamus + ACP 总线 + telencephalon + 单一 neuron
 /// ```
+/// 「这个包里没有调试口入口」—— 旧包的读数。
+///
+/// ⚠️ Rust 侧只回 `>0 / 0 / <0`，所以取一个它**永远不会回**的数 ⇒
+/// 界面才能分清「没开」「起失败」与「这个包根本不支持」。
+const int debugLanUnsupported = -1000;
+
 class EncephalonMobileService {
   static final _log = Logger('EncephalonMobileService');
 
@@ -123,6 +129,44 @@ class EncephalonMobileService {
     } catch (e, stack) {
       _log.severe('设置模型路由异常', e, stack);
       return false;
+    }
+  }
+
+  /// 开/关**调试口**（局域网可达 ＋ **免鉴权**）。**必须在 [start] 之前调用。**
+  ///
+  /// ⚠️⚠️ 开了之后同一局域网里任何人都能读写这台大脑（记忆、配置、推理面）
+  /// —— 调试用完记得关。默认关。
+  ///
+  /// [port] 传 0 = 随机端口（真实端口用 [getDebugLanPort] 读回）。
+  Future<bool> setDebugLan({required bool enabled, int port = 0}) async {
+    try {
+      final result = await _channel.invokeMethod<bool>('setDebugLan', {
+        'enabled': enabled,
+        'port': port,
+      });
+      return result ?? false;
+    } catch (e, stack) {
+      _log.severe('设置调试口异常', e, stack);
+      return false;
+    }
+  }
+
+  /// 调试口**真的**在监听的端口。
+  ///
+  /// - `> 0` —— 真的在监听（局域网可达，免鉴权）；
+  /// - `0` —— 没开（或大脑没在跑）；
+  /// - `< 0` —— 起失败（原因在设备日志里）；
+  /// - [debugLanUnsupported] —— 这个包没有调试口入口（旧包）。
+  ///
+  /// ⚠️ **调用失败回 [debugLanUnsupported]，不回 0** —— 「没开」与「判不了」
+  /// 不许同形。
+  Future<int> getDebugLanPort() async {
+    try {
+      return await _channel.invokeMethod<int>('getDebugLanPort') ??
+          debugLanUnsupported;
+    } catch (e) {
+      _log.warning('读调试口端口失败: $e');
+      return debugLanUnsupported;
     }
   }
 

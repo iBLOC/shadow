@@ -24,24 +24,46 @@ import '../../services/documents/documents_client.dart';
 
 /// 打开一张图的全屏预览。`bytes`（工具产出 / 资料库取回）与 `path`
 /// （用户自己发进来的文件）**两处来源汇成这一个入口**。
+///
+/// ⚠️ **长按动作是「注入」进来的**（[onLongPress]）⇒ ⇒ 这一页**不依赖**
+/// 动作表那一张皮（动作表反过来依赖本文件 ⇒ ⇒ 直接 import 会成环）
+/// ⇒ ⇒ 由调用方（聊天里的图 / 资料库的格子）自己接上那一条路。
+/// ⇒ ⇒ **「预览只有这一份」与「动作只有一条路」两条纪律同时成立**。
 Future<void> openImagePreview(
   BuildContext context, {
   Uint8List? bytes,
   String? path,
+  Future<void> Function(BuildContext context)? onLongPress,
 }) {
   return Navigator.of(context).push(
     MaterialPageRoute(
-      builder: (_) => ImagePreviewPage(bytes: bytes, path: path),
+      builder: (_) => ImagePreviewPage(
+        bytes: bytes,
+        path: path,
+        onLongPress: onLongPress,
+      ),
     ),
   );
 }
 
 /// 全屏图片页：黑底、可缩放（[InteractiveViewer]）、单击或 ✕ 关闭。
+///
+/// ⚠️ **单击只关闭、绝不「再开一层」** ⇒ ⇒ 这一页是**唯一**的预览皮
+/// （资料库那一格曾经自己写了一个全屏框、框里再套一张能点的图 ⇒ ⇒
+/// 点一下看两层 ⇒ ⇒ 「预览两次」那一族；治法＝**只走这一页**）。
 class ImagePreviewPage extends StatelessWidget {
   final Uint8List? bytes;
   final String? path;
 
-  const ImagePreviewPage({super.key, this.bytes, this.path});
+  /// 长按这一页 ⇒ ⇒ 调它（存相册 / 分享……）。**不注入就没有长按**。
+  final Future<void> Function(BuildContext context)? onLongPress;
+
+  const ImagePreviewPage({
+    super.key,
+    this.bytes,
+    this.path,
+    this.onLongPress,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -75,14 +97,33 @@ class ImagePreviewPage extends StatelessWidget {
         child: Stack(
           children: [
             Positioned.fill(
-              // 单击空白 ⇒ 关闭（缩放/平移由 InteractiveViewer 自己接，
-              // 不与单击抢手势）。
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => Navigator.of(context).maybePop(),
-                child: InteractiveViewer(
-                  maxScale: 6,
-                  child: Center(child: image),
+              // ⚠️ **手势层在 InteractiveViewer 里面** —— 放在**外面**的话，
+              // InteractiveViewer 自己的缩放识别器会在手势场里**先赢**
+              // （它抬手时也会 resolve 成 accepted）⇒ ⇒ 外层的单击
+              // 永远收不到 ⇒ ⇒ 「点一下关不掉」。
+              // 放**里面** ⇒ ⇒ 我们的单击／长按**更深** ⇒ ⇒ 抬手时先赢；
+              // 而**移动／双指**那一支（缩放）仍在祖先处 ⇒ ⇒ 拖动照样
+              // 缩放（那时单击／长按会被手势场判负 ⇒ ⇒ 拖完不会误关）。
+              child: InteractiveViewer(
+                maxScale: 6,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  // 单击 ⇒ 关闭（点哪儿都行 —— 这一层铺满视口）。
+                  onTap: () => Navigator.of(context).maybePop(),
+                  // ⚠️ **长按 ⇒ 动作**（存相册 / 分享）—— **由调用方注入**
+                  // ⇒ ⇒ 这一页自己不认识动作表（免得两边互相 import 成环）。
+                  // ⚠️ **长按与缩放不抢手势**：长按 ＝ 原地按住不动 ⇒ ⇒
+                  // 移动那一支（InteractiveViewer 自己）在位移超阈值时先赢。
+                  onLongPress: onLongPress == null
+                      ? null
+                      : () => onLongPress!(context),
+                  // ⚠️ **这一层必须铺满视口** —— `Center` 在松约束下
+                  // **缩到孩子那么大**（图片多大就多大）⇒ ⇒ 手势层也
+                  // 只剩那么大 ⇒ ⇒ 点图片旁边的黑底**没反应**。
+                  // ⇒ `SizedBox.expand` 把手势层铺满 ⇒ ⇒ 点哪儿都算。
+                  child: SizedBox.expand(
+                    child: Center(child: image),
+                  ),
                 ),
               ),
             ),

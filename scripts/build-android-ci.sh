@@ -132,6 +132,53 @@ else
   echo "::warning::找不到 llvm-strip ⇒ ⇒ 发的是未 strip 的那份"
 fi
 
+# ---- sherpa-onnx 的 Android 原生库（sherpa TTS 兜底档）------------------
+# ⚠️ **sherpa-onnx-sys 在 Android／iOS 强制共享链接**（build.rs 的
+# `resolve_link_mode`：android/ios ⇒ shared）⇒ ⇒ 端脑的 .so 会
+# DT_NEEDED **libsherpa-onnx-c-api.so** ⇒ ⇒ 而那份 .so 自己又
+# NEEDED **libonnxruntime.so**（实测：llvm-readelf -d）⇒ ⇒
+# ⇒ ⇒ **两件都必须进 APK 的 jniLibs** ⇒ ⇒ 缺一件 ⇒ ⇒ dlopen 端脑直接
+# 失败 ⇒ ⇒ Kotlin 把 UnsatisfiedLinkError catch 掉 ⇒ ⇒ **App 起得来、
+# 但没有脑** ⇒ ⇒ 失败长得像成功。
+#
+# ⚠️ **crate 自带的拷贝逻辑只认 Tauri 目录**（`gen/android/app/src/main/jniLibs`）
+# ⇒ ⇒ 本工程是 Flutter（`shadow-mobile/android/app/src/main/jniLibs`）⇒ ⇒
+# 那一步只会打一行「Tauri jniLibs directory not found; skipping」⇒ ⇒
+# ⇒ ⇒ **必须在这里补**（这是「谁要谁负责」：档位进了 profile，打包就得跟上）。
+#
+# ⚠️ **判据取自 .so 自己的 DT_NEEDED**（不是「渠道表说要有」）⇒ ⇒
+# 表与产物对不上时**这里不会骗人**：没链接 sherpa 就不拷（多余的 .so 进
+# APK 只会变大）；链接了 sherpa 却找不到那两件 ⇒ ⇒ **当场停**。
+# ⚠️ **判据取自 .so 自己的 DT_NEEDED**（不是「渠道表说要有」）⇒ ⇒
+# 没链接 sherpa 就不拷（多余的 .so 进 APK 只会变大）；链接了 sherpa 却找不到
+# 那两件 ⇒ ⇒ **当场停**。
+#
+# ⚠️ **readelf 不可用时按「有」处理** ⇒ ⇒ 宁可多拷两件（27 MB）也不许
+# 少拷（缺了 ⇒ ⇒ App 起不来）⇒ ⇒ 判不了时取**保守的那一边**。
+READELF="$NDKBIN/llvm-readelf"
+# crate 把预编译库解到 `$CARGO_TARGET_DIR/sherpa-onnx-prebuilt/jniLibs/<abi>/`
+# （build.rs 的 `target_dir_from_out_dir` ⇒ 优先认 CARGO_TARGET_DIR）。
+SHERPA_SRC="$CARGO_TARGET_DIR/sherpa-onnx-prebuilt/jniLibs/$ABI"
+SHERPA_LINKED=1
+if [ -x "$READELF" ]; then
+  if ! "$READELF" -d "$DEST" 2>/dev/null | grep -q 'libsherpa-onnx-c-api'; then
+    SHERPA_LINKED=0
+  fi
+else
+  echo "::warning::找不到 llvm-readelf ⇒ ⇒ 按「链接了 sherpa」处理（保守的一边）"
+fi
+
+if [ "$SHERPA_LINKED" = 1 ] || [ -d "$SHERPA_SRC" ]; then
+  [ -d "$SHERPA_SRC" ] || die "端脑的 .so 链接了 libsherpa-onnx-c-api.so ⇒ ⇒ 但 $SHERPA_SRC 不在 ⇒ ⇒ sherpa-onnx-sys 没把预编译库解到这儿 ⇒ ⇒ **这两个 .so 不进 APK ⇒ ⇒ dlopen 端脑直接失败 ⇒ ⇒ App 起不来（失败长得像成功）**"
+  for so in libsherpa-onnx-c-api.so libonnxruntime.so; do
+    [ -f "$SHERPA_SRC/$so" ] || die "$SHERPA_SRC/$so 不在 ⇒ ⇒ 这两件必须**一起**进 APK（c-api 自己也 NEEDED onnxruntime）⇒ ⇒ 缺一个就 dlopen 失败"
+    cp "$SHERPA_SRC/$so" "$DEST_DIR/$so"
+  done
+  echo "sherpa .so: copied from $SHERPA_SRC"
+else
+  echo "::warning::端脑的 .so 没有链接 libsherpa-onnx-c-api.so ⇒ ⇒ 这一档没编 sherpa ⇒ ⇒ 不拷 sherpa 的 .so（若渠道表声明了 sherpa ⇒ ⇒ 那是表与产物不一致 ⇒ ⇒ 闸会红）"
+fi
+
 # ---- 出厂核验：这份 .so 真的有海马体、真的有 JNI 符号吗？------------------
 # ⚠️ 两族「静默失败」：
 #   ① **海马体没编进去** ⇒ ⇒ 记忆面 404 ⇒ ⇒ 而 APK 看着正常；

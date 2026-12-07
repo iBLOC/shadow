@@ -333,6 +333,34 @@ export const KNOWN_DEBT = [
   },
   {
     repo: 'shadow-mobile',
+    file: 'lib/services/benchmark/device_info.dart',
+    kind: 'D1',
+    why:
+      '读 `getprop` 失败 ⇒ ⇒ 设备字段留 `unknown` 占位 ⇒ ⇒ **画像仍然可用**（schema 只要求这些键存在），' +
+      '而「一份设备字段 unknown 的画像」远好过「一份缺 device 的画像」（后者连推荐脚本都读不了）⇒ ⇒ 不是把失败说成成功。',
+    when: '端脑侧改成「读不到设备信息就不出画像」时复核。',
+  },
+  {
+    repo: 'shadow-mobile',
+    file: 'lib/services/mnn/mnn_runtime.dart',
+    kind: 'D1',
+    why:
+      '两处**都是合法回落**：① 模型 config 读不出来 ⇒ ⇒ 按 MNN 自己那份默认权重名（`llm.mnn`）去找（找不到就这一枚不列，另有判据管它）；' +
+      '② 目录走不动 ⇒ ⇒ 体积记 0（那一枚不会被推荐，而不是拿一个编出来的体积去推荐）。',
+    when: 'MNN 档改成「config 读不出就判失败」时复核。',
+  },
+    {
+    repo: 'shadow-mobile',
+    file: 'lib/services/benchmark/device_benchmark.dart',
+    kind: 'D1',
+    why:
+      '三处**都是合法回落**：① 格式判定读不到盘 ⇒ ⇒ 写 unknown（**判不了就说不猜**，不是「当成 safetensors」）；' +
+      '② 同上（外层）；③ 回包 jsonDecode 失败 ⇒ ⇒ 那一族**本来就回二进制**（TTS 是 audio/*）⇒ ⇒ 「不是 JSON」不是错误，' +
+      '真正失败另有 error 那一路（HTTP 状态码 ＋ 原话照贴）。',
+    when: '格式判定改成「读不到就报错」或 TTS 回包也要求 JSON 时复核。',
+  },
+  {
+    repo: 'shadow-mobile',
     file: 'lib/widgets/chat/markdown_text.dart',
     kind: 'D1',
     why: '**打不开外链**（没装浏览器／平台通道不在）⇒ ⇒ 不弹错 ⇒ ⇒ 链接点不动不该把整段对话搅了。',

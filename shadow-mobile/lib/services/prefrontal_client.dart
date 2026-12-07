@@ -1132,6 +1132,13 @@ class HubState {
   final int mcpServerCount;
   final int flowCount;
 
+  /// **已下载的本地模型数**（neuron 目录里盘上真有的那些 —— `isOnDisk`）。
+  ///
+  /// ⚠️ 2026-12-04「本地模型页重做」刀：模型卡改叫「本地模型」之后，
+  /// 副标题从静态标签换成一个**真数** —— 与兄弟卡（供应商 N 个可用）
+  /// 同一口径。
+  final int localModelCount;
+
   // ⚠️ **memoryCount／memoryError 已摘**（2026-11-28）—— 能力页的「记忆」卡
   // 退场（底 tab「记忆」那一面本来就有全部三块 ⇒ 同一件事不需要两个入口）
   // ⇒ ⇒ 这一格的计数**没人消费** ⇒ 连带把 loadAllCounts 里那次
@@ -1156,6 +1163,7 @@ class HubState {
   final String? skillError;
   final String? agentError;
   final String? mcpError;
+  final String? localModelError;
 
   const HubState({
     this.providerCount = 0,
@@ -1163,6 +1171,7 @@ class HubState {
     this.agentCount = 0,
     this.mcpServerCount = 0,
     this.flowCount = 0,
+    this.localModelCount = 0,
     this.isLoading = false,
     this.error,
     this.flowError,
@@ -1170,6 +1179,7 @@ class HubState {
     this.skillError,
     this.agentError,
     this.mcpError,
+    this.localModelError,
   });
 
   HubState copyWith({
@@ -1178,6 +1188,7 @@ class HubState {
     int? agentCount,
     int? mcpServerCount,
     int? flowCount,
+    int? localModelCount,
     bool? isLoading,
     String? error,
     String? flowError,
@@ -1185,6 +1196,7 @@ class HubState {
     String? skillError,
     String? agentError,
     String? mcpError,
+    String? localModelError,
   }) {
     return HubState(
       providerCount: providerCount ?? this.providerCount,
@@ -1192,6 +1204,7 @@ class HubState {
       agentCount: agentCount ?? this.agentCount,
       mcpServerCount: mcpServerCount ?? this.mcpServerCount,
       flowCount: flowCount ?? this.flowCount,
+      localModelCount: localModelCount ?? this.localModelCount,
       isLoading: isLoading ?? this.isLoading,
       error: error,
       flowError: flowError,
@@ -1199,6 +1212,7 @@ class HubState {
       skillError: skillError,
       agentError: agentError,
       mcpError: mcpError,
+      localModelError: localModelError,
     );
   }
 }
@@ -1260,11 +1274,18 @@ class HubNotifier extends StateNotifier<HubState> {
       _count(() async => (await _telencephalonClient.listAgents()).agents.length),
       _count(() async => (await _telencephalonClient.listMcpServers()).length),
       _count(() async => (await _telencephalonClient.listFlows()).length),
+      // ⚠️ **已下载的本地模型数**（2026-12-04）—— neuron 目录里盘上真有
+      // 的那些（`isOnDisk` 连「零字节＋零文件」的空目录都不认）。
+      _count(() async =>
+          (await _telencephalonClient.neuronCatalog())
+              .where((e) => e.isOnDisk)
+              .length),
     ]);
     final providers = results[0];
     final agents = results[1];
     final mcpServers = results[2];
     final flows = results[3];
+    final localModels = results[4];
 
     // ⚠️ 技能数**未定义**（不是 0）：端脑**没有**「技能登记表」这张面 ——
     // `skills` 只是叶区上的**标签**（`GET /shadow/v1/agents` 里每个叶区带一串）
@@ -1277,12 +1298,14 @@ class HubNotifier extends StateNotifier<HubState> {
       agentCount: agents.value,
       mcpServerCount: mcpServers.value,
       flowCount: flows.value,
+      localModelCount: localModels.value,
       isLoading: false,
       providerError: providers.error,
       skillError: skills.error,
       agentError: agents.error,
       mcpError: mcpServers.error,
       flowError: flows.error,
+      localModelError: localModels.error,
     );
   }
 }

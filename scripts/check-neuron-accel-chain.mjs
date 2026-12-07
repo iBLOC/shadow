@@ -1083,7 +1083,16 @@ function runG24SelfTest() {
       ],
       [
         '拆掉策略层的筛选',
-        accelSrc.replace('dtype_runnable_for_arch(\n            &model.arch,', '<<G24-MUT-STRATEGY>>(\n            &model.arch,'),
+        // ⚠⚠️ **2026-12-06 修（存量红）**：原来的替换串**写死 LF**
+        // (`'dtype_runnable_for_arch(\n            &model.arch,'`) ⇒ ⇒ 而 Windows
+        // 上 checkout 出来的 `accel.rs` 是 **CRLF**（git 的 autocrlf）⇒ ⇒
+        // ⇒ 那次替换**根本没打中** ⇒ ⇒ 退化副本与基线逐字相同 ⇒ ⇒ 判据
+        // 照样绿 ⇒ ⇒ **这盏灯证明不了自己会红**（自检恰好在抓这一条）。
+        // ⇒ ⇒ 改成**行尾无关**的正则 ⇒ ⇒ LF／CRLF 两种 checkout 都打中。
+        accelSrc.replace(
+          /dtype_runnable_for_arch\(\r?\n(\s*)&model\.arch,/,
+          (_m, indent) => `<<G24-MUT-STRATEGY>>(\r\n${indent}&model.arch,`,
+        ),
         legSrc,
       ],
     ];
@@ -1523,6 +1532,65 @@ check(
   },
 );
 
+// ---- G30：Android 打包必须把 sherpa 的原生库拷进 APK（否则端脑 dlopen 失败）----
+//
+// ⚠ **为什么单独一条**（2026-12-06 实测）：`sherpa-onnx-sys` 在 Android／iOS
+//   **强制共享链接**（build.rs 的 `resolve_link_mode`：android/ios ⇒ shared）
+//   ⇒ ⇒ 端脑的 `.so` 会 DT_NEEDED **libsherpa-onnx-c-api.so** ⇒ ⇒ 而那份
+//   `.so` 自己又 NEEDED **libonnxruntime.so**（实测：llvm-readelf -d）⇒ ⇒
+//   ⇒ ⇒ **两件都必须进 APK 的 jniLibs** ⇒ ⇒ 缺一件 ⇒ ⇒ dlopen 端脑直接失败
+//   ⇒ ⇒ Kotlin 把 UnsatisfiedLinkError catch 掉 ⇒ ⇒ **App 起得来、但没有脑**
+//   ⇒ ⇒ 失败长得像成功。
+//
+// ⚠ **crate 自带的拷贝逻辑只认 Tauri 目录**（`gen/android/app/src/main/jniLibs`）
+//   ⇒ ⇒ 本工程是 Flutter ⇒ ⇒ 那一步只会打一行「skipping」⇒ ⇒ **必须由打包
+//   脚本自己拷** ⇒ ⇒ 这一格钉的是「打包脚本里真有那一步」。
+//
+// ⚠ **两份打包脚本都要钉**（`build-android-ci.sh` 与 `build-android.ps1`）⇒ ⇒
+//   只改一份 ⇒ ⇒ 本地编的包与 CI 编的包不一样 ⇒ ⇒ 「两条路径同形」才成立。
+check(
+  'G30',
+  '渠道声明 sherpa ⇒ ⇒ **两个 Android 打包脚本都必须把 sherpa 的原生库拷进 APK**（sherpa-onnx-sys 在 Android 强制共享链接 ⇒ ⇒ 缺 libsherpa-onnx-c-api.so ／ libonnxruntime.so ⇒ ⇒ dlopen 端脑失败 ⇒ ⇒ App 起得来但没有脑）',
+  () => {
+    if (!channelTable || !Array.isArray(channelTable.channels)) {
+      return { ok: false, detail: '读不到渠道表 ⇒ ⇒ 判不了' };
+    }
+    const sherpaChannels = channelTable.channels.filter(
+      (ch) => (ch.neuron_features || []).includes('sherpa'),
+    );
+    if (!sherpaChannels.length) {
+      return { ok: true, detail: '没有渠道声明 sherpa ⇒ ⇒ 这一格不适用' };
+    }
+    const scripts = [
+      'scripts/build-android-ci.sh',
+      'encephalon:scripts/build-android.ps1',
+    ];
+    const bad = [];
+    for (const ch of sherpaChannels) {
+      // ⚠ 只有**走 Android 打包**的渠道才需要拷 .so（桌面端是静态链接，
+      // 不需要；独立服务器同理）。
+      if (!(ch.platforms || []).includes('android')) continue;
+      for (const src of scripts) {
+        const text = g29ReadSource(src);
+        if (text == null) {
+          bad.push(ch.id + '：读不到 ' + src + ' ⇒ ⇒ 判不了');
+          continue;
+        }
+        for (const needle of ['libsherpa-onnx-c-api.so', 'libonnxruntime.so']) {
+          if (!text.includes(needle)) {
+            bad.push(
+              ch.id + '：' + src + ' 里没有「' + needle + '」⇒ ⇒ 那一件不会进 APK' +
+                ' ⇒ ⇒ dlopen 端脑会失败 ⇒ ⇒ App 起得来但没有脑（失败长得像成功）',
+            );
+          }
+        }
+      }
+    }
+    return bad.length
+      ? { ok: false, detail: bad.join('；') }
+      : { ok: true, detail: sherpaChannels.length + ' 个声明 sherpa 的渠道 ⇒ ⇒ 两个 Android 打包脚本都拷了那两件 .so' };
+  },
+);
 // ---- G26 自检：退化副本必须让 G26 变红（否则这盏灯证明不了自己会红）----
 //
 // ⚠ **为什么用「整棵子树 + 真跑闸」而不是「进程内换一份源」**：
@@ -2325,6 +2393,76 @@ function runG29SelfTest() {
   console.log('g29 self-test: 基线 绿 ／ 退化副本 ' + passed + '/' + cases.length + ' 变红');
   return passed === cases.length ? 0 : 1;
 }
+// ---- G30 自检：退化副本必须让 G30 变红（否则这盏灯证明不了自己会红）----
+//
+// ⚠ **退化的是「打包脚本的正文」**（不是改 manifest）⇒ ⇒ 因为 G30 判的
+//   就是那份正文里有没有那一步 ⇒ ⇒ 退化它最直接 ⇒ ⇒ **真源文件一个字节
+//   都不动**（共享工作树铁律）。
+function runG30SelfTest() {
+  if (!channelTable || !Array.isArray(channelTable.channels)) {
+    console.error('g30 self-test: 读不到渠道表 ⇒ ⇒ 判不了');
+    return 2;
+  }
+  const scripts = ['scripts/build-android-ci.sh', 'encephalon:scripts/build-android.ps1'];
+  const base = {};
+  for (const s of scripts) base[s] = g29ReadSource(s);
+  const cases = [
+    {
+      label: 'CI 打包脚本不拷 sherpa 的 C API 库（真事故：APK 缺那一件 ⇒ ⇒ dlopen 端脑失败）',
+      expect: 'libsherpa-onnx-c-api.so',
+      mutate: (srcs) => {
+        srcs['scripts/build-android-ci.sh'] = srcs['scripts/build-android-ci.sh'].replaceAll(
+          'libsherpa-onnx-c-api.so',
+          '<<G30-MUT-API>>',
+        );
+      },
+    },
+    {
+      label: '本地打包脚本不拷 onnxruntime（c-api 自己也 NEEDED 它 ⇒ ⇒ 缺一件就失败）',
+      expect: 'libonnxruntime.so',
+      mutate: (srcs) => {
+        srcs['encephalon:scripts/build-android.ps1'] = srcs['encephalon:scripts/build-android.ps1'].replaceAll(
+          'libonnxruntime.so',
+          '<<G30-MUT-ORT>>',
+        );
+      },
+    },
+  ];
+  let passed = 0;
+  for (const c of cases) {
+    const srcs = { ...base };
+    c.mutate(srcs);
+    const chans = channelTable.channels;
+    const bad = [];
+    for (const ch of chans) {
+      if (!(ch.neuron_features || []).includes('sherpa')) continue;
+      if (!(ch.platforms || []).includes('android')) continue;
+      for (const src of scripts) {
+        const text = srcs[src];
+        if (text == null) { bad.push(ch.id + '：读不到 ' + src); continue; }
+        for (const needle of ['libsherpa-onnx-c-api.so', 'libonnxruntime.so']) {
+          if (!text.includes(needle)) {
+            bad.push(ch.id + '：' + src + ' 里没有「' + needle + '」');
+          }
+        }
+      }
+    }
+    if (!bad.length) {
+      console.error('g30 self-test: 退化副本「' + c.label + '」**没有让闸变红** ⇒ ⇒ 闸不灵');
+      continue;
+    }
+    if (!bad.join('；').includes(c.expect)) {
+      console.error(
+        'g30 self-test: 退化副本「' + c.label + '」红了，但红的**原因不对**（要「' +
+          c.expect + '」，实得「' + bad.join('；') + '」）⇒ ⇒ 那是假红',
+      );
+      continue;
+    }
+    passed++;
+  }
+  console.log('g30 self-test: 退化副本 ' + passed + '/' + cases.length + ' 变红');
+  return passed === cases.length ? 0 : 1;
+}
 if (process.argv.includes('--self-test')) {
   const g23Code = runSelfTest();
   const g24Code = runG24SelfTest();
@@ -2333,8 +2471,9 @@ if (process.argv.includes('--self-test')) {
   const g27Code = runG27SelfTest();
   const g28Code = runG28SelfTest();
   const g29Code = runG29SelfTest();
+  const g30Code = runG30SelfTest();
   process.exit(
-    g23Code === 0 && g24Code === 0 && g25Code === 0 && g26Code === 0 && g27Code === 0 && g28Code === 0 && g29Code === 0 ? 0 : 1,
+    g23Code === 0 && g24Code === 0 && g25Code === 0 && g26Code === 0 && g27Code === 0 && g28Code === 0 && g29Code === 0 && g30Code === 0 ? 0 : 1,
   );
 }
 

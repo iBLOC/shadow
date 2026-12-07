@@ -46,7 +46,11 @@
         "required": ["id", "format", "size_mb", "runs"],
         "properties": {
           "id": { "type": "string" },
-          "format": { "type": "string", "enum": ["mnn", "gguf", "onnx", "safetensors"] },
+          "format": {
+            "type": "string",
+            "enum": ["mnn", "gguf", "onnx", "safetensors", "mpk", "unknown"],
+            "description": "Weight format on disk. 'mpk' = the burn TTS weights. 'unknown' = the producer could not tell - it must NOT guess: a wrong format reads as a fact to the recommender."
+          },
           "size_mb": { "type": "number" },
           "params_b": { "type": "number", "description": "Parameter count in billions, when known." },
           "quant": { "type": "string", "description": "e.g. hqq-4bit, q4_k_m, int8" },

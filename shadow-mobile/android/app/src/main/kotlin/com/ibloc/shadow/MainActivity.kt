@@ -913,6 +913,35 @@ class MainActivity : FlutterActivity() {
                         }
                     }
 
+                    // ⚠️⚠️ **调试口**（局域网可达 ＋ **免鉴权**）—— 必须在 "start" 之前调用。
+                    //
+                    // 开了之后同一局域网里任何人都能读写这台大脑（记忆、配置、
+                    // 推理面）。默认关；只在设置页显式打开才下发。
+                    "setDebugLan" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        val port = call.argument<Int>("port") ?: 0
+                        try {
+                            result.success(
+                                EncephalonRuntime.getInstance().setDebugLan(enabled, port)
+                            )
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
+                    }
+
+                    // 调试口现在的端口：>0 真在监听；0 没开；<0 起失败；
+                    // DEBUG_LAN_UNSUPPORTED = 这个 .so 没有调试口入口（旧包）。
+                    //
+                    // ⚠️ catch 里**不许回 0** —— 0 的意思是「没开」，而调用失败
+                    //    是「判不了」，两者不许同形。
+                    "getDebugLanPort" -> {
+                        try {
+                            result.success(EncephalonRuntime.getInstance().getDebugLanPort())
+                        } catch (e: Exception) {
+                            result.success(EncephalonRuntime.DEBUG_LAN_UNSUPPORTED)
+                        }
+                    }
+
                     else -> result.notImplemented()
                 }
             }

@@ -45,6 +45,15 @@ class EncephalonRuntime {
         /** 缓冲区重试上限。 */
         private const val MAX_INFER_ATTEMPTS = 3
 
+        /**
+         * 「这个 `.so` 里没有调试口入口」—— 旧包的读数。
+         *
+         * ⚠️ Rust 侧只回 `>0`（真在监听）/ `0`（没开）/ `<0`（起失败），
+         * 所以这个值取一个 Rust **永远不会回**的数 ⇒ 界面才能分清
+         * 「没开」「起失败」与「这个包根本不支持」—— 三者不许同形。
+         */
+        const val DEBUG_LAN_UNSUPPORTED: Int = -1000
+
         init {
             try {
                 System.loadLibrary(LIBRARY_NAME)
@@ -94,6 +103,12 @@ class EncephalonRuntime {
     private external fun nativeSetModelRouting(json: String): Int
     private external fun nativeSetShadowApiKey(key: String): Int
     private external fun nativeSetAdminToken(token: String): Int
+
+    // ⚠️ **调试口**（局域网可达 ＋ **免鉴权**）—— 纯增量入口：老 `.so` 里没有
+    //    这两个方法 ⇒ 调不到就调不到（下面的包装把 UnsatisfiedLinkError 接住
+    //    ⇒ 回「这个包不支持」），行为与今天一模一样。
+    private external fun nativeSetDebugLan(enabled: Boolean, port: Int): Int
+    private external fun nativeGetDebugLanPort(): Int
     private external fun nativeSetZitiClient(
         identityPath: String,
         service: String,
@@ -398,6 +413,56 @@ class EncephalonRuntime {
         } catch (e: Exception) {
             AppLog.e(TAG, "setAdminToken failed: ${e.message}", e)
             false
+        }
+    }
+
+    /**
+     * 开/关**调试口**（局域网可达 ＋ **免鉴权**）。**必须在 [start] 之前调用。**
+     *
+     * ⚠️⚠️ 开了之后**同一局域网里任何人都能读写这台大脑**（记忆、配置、推理面）
+     * —— 调试用完记得关。默认关；只有显式调它才开。
+     *
+     * @param port 0 = 随机端口（真实端口用 [getDebugLanPort] 读回）。
+     */
+    fun setDebugLan(enabled: Boolean, port: Int = 0): Boolean {
+        return try {
+            val rc = nativeSetDebugLan(enabled, port)
+            if (rc >= 0) {
+                // ⚠️ 只说「要了什么」，不说别的 —— 端口不是秘密，但少记一句少一处泄漏面。
+                AppLog.i(TAG, "✅ debug LAN surface requested: enabled=$enabled（重启大脑后生效）")
+                true
+            } else {
+                AppLog.e(TAG, "❌ nativeSetDebugLan returned: $rc")
+                false
+            }
+        } catch (e: UnsatisfiedLinkError) {
+            AppLog.w(TAG, "Encephalon native method missing — .so not loaded, or an old .so without this method: ${e.message}")
+            false
+        } catch (e: Exception) {
+            AppLog.e(TAG, "setDebugLan failed: ${e.message}", e)
+            false
+        }
+    }
+
+    /**
+     * 调试口**真的**在监听的端口。
+     *
+     * - `> 0` —— 真的在监听（局域网可达，免鉴权）；
+     * - `0` —— 没开（或大脑没在跑）；
+     * - `< 0` —— 起失败（原因在设备日志里）；
+     * - [DEBUG_LAN_UNSUPPORTED] —— 这个 `.so` 没有调试口入口（旧包）。
+     *
+     * ⚠️ **不许把 `< 0` 当成「没开」** —— 「没开」与「起失败」不是一回事。
+     */
+    fun getDebugLanPort(): Int {
+        return try {
+            nativeGetDebugLanPort()
+        } catch (e: UnsatisfiedLinkError) {
+            AppLog.w(TAG, "Encephalon native method missing — .so not loaded, or an old .so without this method: ${e.message}")
+            DEBUG_LAN_UNSUPPORTED
+        } catch (e: Exception) {
+            AppLog.w(TAG, "getDebugLanPort failed: ${e.message}")
+            DEBUG_LAN_UNSUPPORTED
         }
     }
 

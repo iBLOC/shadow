@@ -160,6 +160,39 @@ void main() {
     );
   });
 
+  testWidgets('预览页：长按 ⇒ **注入的动作真的被叫到**（资料库那一格靠它）',
+      (tester) async {
+    var pressed = 0;
+    await tester.pumpWidget(
+      wrap(
+        Scaffold(
+          body: ImagePreviewPage(
+            bytes: pngBytes,
+            onLongPress: (ctx) async => pressed++,
+          ),
+        ),
+      ),
+    );
+
+    await tester.longPressAt(tester.getCenter(find.byType(ImagePreviewPage)));
+    await tester.pump();
+
+    expect(pressed, 1);
+  });
+
+  testWidgets('预览页：**没注入** ⇒ 长按什么也不发生（不崩、不瞎叫）',
+      (tester) async {
+    await tester.pumpWidget(
+      wrap(Scaffold(body: ImagePreviewPage(bytes: pngBytes))),
+    );
+
+    await tester.longPressAt(tester.getCenter(find.byType(ImagePreviewPage)));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ImagePreviewPage), findsOneWidget);
+  });
+
   testWidgets('工具卡：成功形状给视频块；processing 不给', (tester) async {
     ToolCallModel callWith(Map<String, dynamic> result) => ToolCallModel(
       id: 'c1',

@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../generated/l10n/app_localizations.dart';
 import '../../providers/brain_model_source_provider.dart';
 import '../../services/encephalon/encephalon_mobile_provider.dart';
+// ⚠️ **本地权重的注册那套** —— 与全局默认那一行共用同一份。
+import 'local_model_registration.dart';
 
 /// 「跟随全局默认」在下拉框里的哨兵值。
 ///
@@ -51,9 +53,15 @@ class LobeModelOverrideRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final sourceState = ref.watch(brainModelSourceProvider);
-    final options =
-        ref.watch(brainProviderOptionsProvider).value ??
-        const <BrainModelOption>[];
+    // ⚠️ **候选面 = 云端 ∪ 本地**（2026-12-03「本地也要按枚选」刀）—
+    // 本地那一枚枚也是候选 ⇒ ⇒ 不然全局那一行挑得到本地、这里挑不到
+    // ⇒ ⇒ 两处各算各的。
+    final options = [
+      ...(ref.watch(brainProviderOptionsProvider).value ??
+          const <BrainModelOption>[]),
+      ...(ref.watch(brainLocalChatOptionsProvider).value ??
+          const <BrainModelOption>[]),
+    ];
 
     final override = sourceState.lobeOverrides[lobe];
     final rawValue = override?.raw ?? _kFollowGlobal;
@@ -67,16 +75,64 @@ class LobeModelOverrideRow extends ConsumerWidget {
               .toList()
         : options;
 
-    // 覆盖指向的供应商**被删了** ⇒ 下拉框里没有这一项 ⇒ 退回「跟随
+    // ⚠️ **旧格式覆盖（cloud:<pid>，只有供应商段）在这里归一化**：解析
+    // 回退该供应商第一条能对话的模型 ⇒ 显示按实际生效的那一枚；供应商
+    // 没了 ⇒ 生效回落全局默认 ⇒ 显示跟随全局（与 effectiveLobeSource
+    // 一致 —— 界面显示的跟实际跑的是一回事）。
+    final overridePid = override?.cloudModelId;
+    var normalized = rawValue;
+    if (override != null &&
+        overridePid != null &&
+        override.cloudModel == null) {
+      BrainModelOption? match;
+      for (final o in options) {
+        if (o.id == overridePid) {
+          match = o;
+          break;
+        }
+      }
+      normalized = match == null
+          ? _kFollowGlobal
+          : (BrainModelSource.cloudModel(match.id, match.model).raw ??
+              _kFollowGlobal);
+    } else if (override != null &&
+        override.isLocal &&
+        override.localModel == null) {
+      // ⚠️ **旧存值（笼统的 local）⇒ 归一化成「本地候选里的第一枚」**
+      // （与 resolve 同一格）—— 那一档不再是可选项 ⇒ ⇒ 显示的那一
+      // 枚就是下发链算的那一枚。
+      final local = firstLocalChatOption(options);
+      // ⚠️⚠️ **本地一个候选都没有 ⇒ 不许落成「跟随全局默认」** ——
+      // 那一格仍是「这一叶区走本地」（旧契约：null = 强制本地）⇒ ⇒
+      // 显示旧值（灰的、不可选）⇒ ⇒ 说真话：本地模型一个都看不到。
+      normalized = local == null
+          ? BrainModelSource.local
+          : (BrainModelSource.localModel(local.model).raw ?? _kFollowGlobal);
+    }
+
+    // 覆盖指向的那枚模型**被删了** ⇒ 下拉框里没有这一项 ⇒ 退回「跟随
     // 全局」。（不退回的话 `DropdownButton` 会因为找不到匹配项而断言失败 ——
     // 整个页面直接崩。）
+    // ⚠️ **旧存值（笼统 local）且本地一个候选都没有** ⇒ 那一格摆**旧值**
+    // （不可选）⇒ ⇒ 不许落成「跟随全局默认」（那会静默改掉用户显式设
+    // 的「这一叶区走本地」）。
+    final legacyLocal = override != null &&
+        override.isLocal &&
+        override.localModel == null &&
+        firstLocalChatOption(options) == null;
+
     final selectable = <String>{
       _kFollowGlobal,
-      BrainModelSource.local,
-      for (final o in candidates) BrainModelSource.cloud(o.id).raw ?? '',
+      if (legacyLocal) BrainModelSource.local,
+      // ⚠️ **没有笼统的「整个 neuron」那一项**（2026-12-03「本地也要
+      // 按枚选」刀）—— 本地是一枚枚可选的。
+      for (final o in candidates)
+        o.isLocal
+            ? (BrainModelSource.localModel(o.model).raw ?? '')
+            : (BrainModelSource.cloudModel(o.id, o.model).raw ?? ''),
     };
     final currentValue =
-        selectable.contains(rawValue) ? rawValue : _kFollowGlobal;
+        selectable.contains(normalized) ? normalized : _kFollowGlobal;
 
     // 「当前实际生效」—— 跟路由负载用**同一套**算法
     // （`effectiveLobeSource`），否则界面显示的跟实际跑的不是一回事。
@@ -90,11 +146,14 @@ class LobeModelOverrideRow extends ConsumerWidget {
 
     // ⚠️ **生效中的那个看不了图** ⇒ ⇒ 说出来（不静默）：这一叶区要的是
     // 能看图的对话模型，而现在生效的是纯文本那一类。
-    final effectiveId = effective.cloudModelId;
+    // ⚠️ 模型级候选之后（2026-12-03），判的是**生效的那枚模型**（不是
+    // 供应商）：生效模型不在「能看图」的候选里 ⇒ 生效中的是纯文本 ⇒
+    // 说出来。`null` = 本地权重 ⇒ 不判（保持旧行为）。
+    final effectiveModelId = upstreamModelIdOf(effective, options);
     final visionMismatch =
         visionOnly &&
-        effectiveId != null &&
-        !candidates.any((o) => o.id == effectiveId);
+        effectiveModelId != null &&
+        !candidates.any((o) => o.model == effectiveModelId);
 
     final textTheme = Theme.of(context).textTheme;
     final description = subtitle?.trim() ?? '';
@@ -142,15 +201,26 @@ class LobeModelOverrideRow extends ConsumerWidget {
                 value: _kFollowGlobal,
                 child: Text(l10n.encephalonLobeFollowGlobal),
               ),
-              DropdownMenuItem(
-                value: BrainModelSource.local,
-                child: Text(l10n.encephalonModelLocalNeuron),
-              ),
+              // ⚠️ **没有笼统的「整个 neuron」那一项**（本地按枚选）。
+              // ⚠️ 唯一例外：**旧存值**那一格（本地一个候选都没有时）——
+              // 摆出来说真话，但**不可选**（不是又加回去一个桶）。
+              if (legacyLocal)
+                DropdownMenuItem(
+                  value: BrainModelSource.local,
+                  enabled: false,
+                  child: Text(
+                    l10n.encephalonModelLocalNeuron,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               for (final o in candidates)
                 DropdownMenuItem(
-                  value: BrainModelSource.cloud(o.id).raw,
+                  value: o.isLocal
+                      ? BrainModelSource.localModel(o.model).raw
+                      : BrainModelSource.cloudModel(o.id, o.model).raw,
                   child: Text(
-                    o.name,
+                    o.displayName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -161,6 +231,19 @@ class LobeModelOverrideRow extends ConsumerWidget {
               final source = value == _kFollowGlobal
                   ? const BrainModelSource.auto()
                   : BrainModelSource.parse(value);
+              // ⚠️⚠️ **本地那一枚：先确保它在 neuron 注册表里真的在**
+              // （注册面 = 端脑 neuron/admin/model）⇒ ⇒ 不然存得进去、
+              // 请求必败、界面却说「已应用」（失败长得像成功）⇒ ⇒ 与
+              // 全局默认那一行**同一套**注册。
+              final localId = source.localModel;
+              if (localId != null) {
+                final registered = await ensureLocalModelRegistered(
+                  context,
+                  ref,
+                  localId,
+                );
+                if (!registered) return; // 失败已出声 ⇒ 不往下走。
+              }
               final ok = await ref
                   .read(encephalonMobileProvider.notifier)
                   .applyLobeOverride(lobe, source);
@@ -188,15 +271,14 @@ class LobeModelOverrideRow extends ConsumerWidget {
     List<BrainModelOption> options,
   ) {
     if (effective.isLocal) return l10n.encephalonLobeEffectiveLocal;
-    final id = effective.cloudModelId;
-    if (id == null) {
-      // 「自动」= 第一条可对话选项（options 已过滤 ⇒ 直接取第一条）。
-      return options.isEmpty
-          ? l10n.encephalonLobeEffectiveLocal
-          : l10n.encephalonLobeEffectiveCloud(options.first.name);
-    }
+    // ⚠️ 按实际生效的那枚模型显示（auto = 第一条；旧格式覆盖 = 该供应
+    // 商第一条能对话的 —— 与下发链同一把尺，见 effectiveModelIdOf）。
+    final modelId = effectiveModelIdOf(effective, options);
+    if (modelId == null) return l10n.encephalonLobeEffectiveLocal;
     for (final o in options) {
-      if (o.id == id) return l10n.encephalonLobeEffectiveCloud(o.name);
+      if (o.model == modelId) {
+        return l10n.encephalonLobeEffectiveCloud(o.displayName);
+      }
     }
     return l10n.encephalonLobeEffectiveLocal;
   }

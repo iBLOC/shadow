@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/telencephalon_provider.dart';
 import '../services/encephalon/encephalon_mobile_provider.dart';
 import '../services/a2ui/a2ui_agent_service.dart';
+import '../services/a2ui/local_notice_service.dart';
 
 /// Export A2uiAgentService for use in other files
 export '../services/a2ui/a2ui_agent_service.dart';
@@ -102,6 +103,19 @@ final a2uiAgentServiceProvider = Provider<A2uiAgentService>((ref) {
     service.dispose();
   });
 
+  return service;
+});
+
+/// **本地通知面**（客户端自己产的那块 A2UI 面）—— 与对话那些面**分开**。
+///
+/// ⚠️ **为什么分开** —— 对话那些面走 [A2uiAgentService] 的 processor
+/// ⇒ ⇒ 每轮对话会把上一轮的面全删掉 ⇒ ⇒ 通知面放在那儿会被清掉
+/// ⇒ ⇒ 自己一份 processor（见 [LocalNoticeService]）⇒ ⇒ 两边互不干扰。
+final localNoticeServiceProvider = Provider<LocalNoticeService>((ref) {
+  final service = LocalNoticeService();
+  ref.onDispose(() {
+    service.dispose();
+  });
   return service;
 });
 

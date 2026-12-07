@@ -41,6 +41,20 @@ export interface CapabilityModelCandidate {
   cloud: boolean;
 
   /**
+   * **盘上真的有吗**（端脑那一条 `available`）—— **只对本地那一半**
+   * 有意义（云模型不在本机跑 ⇒ 端脑那边恒 true）。
+   *
+   * ⚠️ **false ＝ 目录里有、还没下载** ⇒ ⇒ 选了也跑不起来（端脑按 id 去
+   * 引擎注册表找 ⇒ 没下载就没注册 ⇒ `ModelNotRegistered`）⇒ ⇒ **不许进
+   * 下拉**（2026-12-06 用户逐字：「生成图片的模型我没有下载 mossimage
+   * 但是还是能选是为什么」）。
+   *
+   * ⚠️ **undefined ＝ 端脑没给这字段**（老端脑）⇒ ⇒ 照旧可选 —— 「判不了」
+   * 不许被当成「没有」。
+   */
+  available?: boolean;
+
+  /**
    * **模型形态**（llm / vlm / slm / vslm）—— 端脑算的那一列。
    *
    * ⚠️ 没有它 ＝ **端脑还没给**（旧端脑）⇒ ⇒ 退回「模态 → 能力档」那一层。
@@ -62,6 +76,13 @@ export interface CatalogModelEntry {
   id?: string;
   model_id?: string;
   name?: string;
+  /**
+   * **盘上真的有吗**（端脑那一列）—— 内置 neuron 目录的条目才有意义。
+   *
+   * ⚠️ 没这个字段 ＝ **不知道** ⇒ ⇒ 按「可用」处理（「判不了」不许当成
+   * 「没有」）。
+   */
+  available?: boolean;
   display_name?: string;
   capability?: string;
   capabilities?: string[];
@@ -141,6 +162,10 @@ export function capabilityCandidatesByCapability(
         id,
         label: providerName ? `${providerName} · ${modelName}` : modelName,
         cloud,
+        // ⚠️ **盘上真的有吗** —— 内置目录那一条带的是 neuron's
+        // `available`（端脑从 `catalog_models_from_state` 原样搬的）
+        // ⇒ ⇒ 不带上它 ⇒ ⇒ 没下载的权重照样进下拉（2026-12-06 那一刀）。
+        available: typeof m.available === 'boolean' ? m.available : undefined,
         // ⚠️ **形态与模态都带上**（2026-11-23）—— 「能不能看图」判的是
         // **这一枚模型** ⇒ ⇒ 少了这份 ⇒ ⇒ 枕叶那一档**看不见**全模态那一族。
         modelClass:
@@ -496,9 +521,29 @@ export const CLOUD_ONLY_UNION_TIERS: ReadonlySet<string> = new Set([
 export function capabilityOptionsByCapability(
   catalog: Record<string, CapabilityModelCandidate[]>,
   info: EngineResolvedInfo,
+  opts?: {
+    /**
+     * **盘上有的本地模型**（按能力档分组，裸名 id）—— 与移动端
+     * `localOnDiskIdsByCapability` **逐字同源**。
+     *
+     * ⚠️ **为什么要有这一层**（2026-12-06 那一刀查出来的）：asr/tts 档的
+     * 目录面本地条目被 [CLOUD_ONLY_UNION_TIERS] 挡掉（端脑按 id 解析 ⇒
+     * 内置目录那套 id 要**注册**了才解析得到）⇒ ⇒ 「已注册面」在产品里
+     * 是**空的**（没人设 `NEURON_TTS_RUNTIME`）⇒ ⇒ **下载完的本地模型
+     * 一格都进不去** ⇒ ⇒ 用户装了 42 MB 的 `vits-zh-aishell3` 却在下拉
+     * 里看不见它（移动端 2026-12-04 补过这一段，桌面端**一直没补**
+     * ⇒ ⇒ 两端不同形）。
+     *
+     * ⚠️ **判据是「盘上有」**（neuron 目录面 `/v1/models` 的
+     * `available` ＋ 体量）⇒ ⇒ 端脑的懒注册让「盘上有 ⇒ 消费时解析
+     * 得到」成立 ⇒ ⇒ 这一层与移动端同一把尺。
+     */
+    localOnDisk?: Record<string, string[]>;
+  },
 ): Record<string, CapabilityCandidateOption[]> {
   const engineResolved = new Set(info?.engineResolved ?? []);
   const registered = info?.registered ?? {};
+  const localOnDisk = opts?.localOnDisk ?? {};
   // ⚠️ **注册面 = engine_resolved ∪ `registered` 的键**（2026-11-21）——
   // 端脑只为 `REGISTRY_BACKED` 那几档下发键 ⇒ ⇒ 键本身就是「这一档有
   // 注册表」的声明。旧口径只认 engine_resolved（asr / tts / image_gen）
@@ -508,19 +553,37 @@ export function capabilityOptionsByCapability(
   const registeredFace = new Set([...engineResolved, ...Object.keys(registered)]);
   const out: Record<string, CapabilityCandidateOption[]> = {};
 
+  /**
+   * **这条候选此刻可不可选** —— 判据是端脑那一列 `available`（盘上真有吗）。
+   *
+   * ⚠️ **只管本地那一半**（内置 neuron 目录）—— 云模型不在本机跑 ⇒ 端脑
+   * 那边恒 true ⇒ ⇒ 这一格对云条目**永远放行**。
+   * ⚠️ **undefined ＝ 端脑没给这字段** ⇒ ⇒ **放行**（「判不了」不许被当成
+   * 「没有」）。
+   *
+   * ⚠️⚠️ **2026-12-06 用户逐字**：「生成图片的模型我没有下载 mossimage
+   * 但是还是能选」⇒ ⇒ 根因就是**这一格没有** ⇒ ⇒ 目录面里「还没下载」的
+   * 本地权重被整档并进下拉 ⇒ ⇒ 选它 ⇒ ⇒ 出图时端脑按 id 去引擎注册表找
+   * ⇒ ⇒ 没下载就没注册 ⇒ ⇒ `ModelNotRegistered`（**存得进去、用不了**）。
+   */
+  const selectable = (c: CapabilityModelCandidate): boolean =>
+    c.cloud || c.available !== false;
+
   for (const [cap, list] of Object.entries(catalog ?? {})) {
     // ⚠️ **端脑不服务这一档 ⇒ 一律标「此刻用不了」**（2026-11-16）——
     // 「词表里有」≠「端脑能调」⇒ ⇒ 否则给用户一个必然失败的选项
     // （**存得进去、用不了**）。
     const served = isServedCapability(cap, info);
     if (!registeredFace.has(cap)) {
-      out[cap] = (list ?? []).map((c) => ({
-        id: c.id,
-        label: c.label,
-        usableNow: served,
-        modelClass: c.modelClass,
-        inputModalities: c.inputModalities ?? [],
-      }));
+      out[cap] = (list ?? [])
+        .filter((c) => selectable(c))
+        .map((c) => ({
+          id: c.id,
+          label: c.label,
+          usableNow: served,
+          modelClass: c.modelClass,
+          inputModalities: c.inputModalities ?? [],
+        }));
       continue;
     }
     const ids = registered[cap] ?? [];
@@ -541,12 +604,37 @@ export function capabilityOptionsByCapability(
         // ⚠️ asr/tts 只并**云供应商**条目 —— 内置目录的本地 id 端脑解析
         // 不到（[CLOUD_ONLY_UNION_TIERS]）。image_gen 整档并（原状）。
         if (CLOUD_ONLY_UNION_TIERS.has(cap) && !c.cloud) continue;
+        // ⚠️ **没下载的本地权重不许进下拉**（2026-12-06 那一刀）—— 云条目
+        // 恒放行；本地条目 `available === false` ⇒ 挡掉。
+        if (!selectable(c)) continue;
         options.push({
           id: c.id,
           label: c.label,
           usableNow: served,
           modelClass: c.modelClass,
           inputModalities: c.inputModalities ?? [],
+        });
+      }
+    }
+    // ⚠️⚠️ **盘上有的本地模型也并进来**（2026-12-04「选得到已下载的本地
+    // 模型」，桌面端 2026-12-06 补齐 ⇒ ⇒ 与移动端
+    // `brain_model_source_provider.dart` **逐字同源**）—— neuron 的懒
+    // 注册让「盘上有」⇒「消费时解析得到」成立 ⇒ ⇒ 只取已注册面 ⇒ ⇒
+    // 「下载完就能选」落空。id 用**裸名**（与已注册面同一形状）⇒ ⇒ 下拉里
+    // 显示的就是下发链点名的那个。
+    {
+      const seen = new Set(options.map((o) => o.id));
+      for (const id of localOnDisk[cap] ?? []) {
+        if (seen.has(id)) continue;
+        options.push({
+          id,
+          label: id,
+          usableNow: served,
+          // ⚠️ **同一个 id 在目录面里有一份形态/模态** ⇒ ⇒ 取不到 ⇒ ⇒ 空
+          // （界面退回旧口径）⇒ ⇒ 不许这里自己再推一遍（推两遍 ⇒ ⇒ 必漂）。
+          modelClass: (catalog?.[cap] ?? []).find((c) => c.id === id)?.modelClass,
+          inputModalities:
+            (catalog?.[cap] ?? []).find((c) => c.id === id)?.inputModalities ?? [],
         });
       }
     }
@@ -562,21 +650,27 @@ export function capabilityOptionsByCapability(
   // `served` 里有它（2026-11-22）⇒ ⇒ 候选**可用**（不许标成「此刻用不了」
   // ⇒ ⇒ 那会让用户以为翻译模型选不了＝失败长得像成功）。
   const chatCandidates = catalog?.llm ?? [];
-  out.translation = (chatCandidates ?? []).map((c) => ({
-    id: c.id,
-    label: c.label,
-    usableNow: isServedCapability('translation', info),
-    modelClass: c.modelClass,
-    inputModalities: c.inputModalities ?? [],
-  }));
+  out.translation = (chatCandidates ?? [])
+    .filter((c) => selectable(c))
+    .map((c) => ({
+      id: c.id,
+      label: c.label,
+      usableNow: isServedCapability('translation', info),
+      modelClass: c.modelClass,
+      inputModalities: c.inputModalities ?? [],
+    }));
 
   // ⚠️ **注册面档、但目录面里没有这一档** ⇒ ⇒ 也要列出来（已注册的
   // id 是唯一真相 ⇒ ⇒ 它可能压根不在供应商目录里，比如部署注册的自建 id）。
   for (const cap of registeredFace) {
     if (out[cap]) continue;
     const ids = registered[cap] ?? [];
-    if (ids.length === 0) continue;
-    out[cap] = ids.map((id) => ({
+    // ⚠️ **盘上本地 id 同样并**（与移动端逐字同源）—— 目录面没有这一档时
+    // **不能**因为「已注册为空」就整档跳过（本地候选是从 neuron 目录面
+    // 来的，不在 `registered` 里）。
+    const locals = localOnDisk[cap] ?? [];
+    if (ids.length === 0 && locals.length === 0) continue;
+    const shape = (id: string) => ({
       id,
       label: id,
       usableNow: isServedCapability(cap, info),
@@ -584,7 +678,11 @@ export function capabilityOptionsByCapability(
       // （界面退回旧口径）⇒ ⇒ 不许这里自己再推一遍（推两遍 ⇒ ⇒ 必漂）。
       modelClass: (catalog?.[cap] ?? []).find((c) => c.id === id)?.modelClass,
       inputModalities: (catalog?.[cap] ?? []).find((c) => c.id === id)?.inputModalities ?? [],
-    }));
+    });
+    out[cap] = [
+      ...ids.map(shape),
+      ...locals.filter((id) => !ids.includes(id)).map(shape),
+    ];
   }
 
   return out;

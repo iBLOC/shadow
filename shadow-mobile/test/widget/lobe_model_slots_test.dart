@@ -95,12 +95,33 @@ void main() {
     bool failSlotsRead = false,
     List<RegisteredProvider>? providers,
     CapabilityDefaultsView? view,
+    /// 本地（neuron 权重）候选 —— 本地也按枚选（2026-12-03）。
+    List<BrainModelOption>? localOptions,
+    /// 本机已存的**模型路由**（叶区覆盖的来源，开机从这里重放）。
+    BrainModelRouting? initialRouting,
   }) {
     mockChannel();
     fakeClient = _FakeTelencephalonClient()
       ..slots = slots ?? defaultSlots()
-      ..failSlotsRead = failSlotsRead;
-    fakeSettings = _FakeAppSettings();
+      ..failSlotsRead = failSlotsRead
+      // ⚠️ 注入的本地候选**同时**落到「已注册面」—— 候选面与注册那
+      // 一步读的是**同一份面**（否则计划会判「要注册」⇒ 挑一枚已经
+      // 在注册表里的反而被拒）。
+      ..registeredModels = [
+        for (final o in localOptions ?? const <BrainModelOption>[])
+          if (o.isLocal)
+            NeuronRegisteredModel(
+              capability: 'llm',
+              modelId: o.model,
+              engine: 'candle',
+            ),
+      ];
+    final settings = _FakeAppSettings();
+    fakeSettings = settings;
+    if (initialRouting != null) {
+      settings.values[BrainModelSource.routingSettingKey] =
+          initialRouting.encode();
+    }
     final capView = view ?? defaultView;
     return ProviderScope(
       overrides: [
@@ -109,6 +130,11 @@ void main() {
           (ref) => Future.value(
             usableBrainOptions(providers ?? defaultProviders()),
           ),
+        ),
+        // 本地（neuron 权重）候选 —— 同样覆盖注入（不真发 HTTP ⇒ 不留
+        // 挂着的超时计时器）。
+        brainLocalChatOptionsProvider.overrideWith(
+          (ref) => Future.value(localOptions ?? const <BrainModelOption>[]),
         ),
         // 分档默认（词表 ＋ 哪几档有读者）与候选 —— 同样覆盖注入。
         capabilityDefaultsProvider.overrideWith((ref) => Future.value(capView)),
@@ -470,9 +496,10 @@ void main() {
       await tester.tap(chatDropdown('occipital'));
       await tester.pumpAndSettle();
 
-      expect(find.text('OpenAI Vision'), findsWidgets);
+      // ⚠️ 模型级候选 ⇒ 显示名带供应商前缀（2026-12-03）。
+      expect(find.text('OpenAI Vision · gpt-4o'), findsWidgets);
       expect(
-        find.text('DeepSeek'),
+        find.text('DeepSeek · deepseek-chat'),
         findsNothing,
         reason: '纯文本模型当视觉上游必坏 ⇒ 界面不给必然失败的选项',
       );
@@ -484,20 +511,147 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(420, 3000));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      await tester.pumpWidget(buildScreen());
+      await tester.pumpWidget(buildScreen(localOptions: const [
+        BrainModelOption(
+          id: 'local',
+          name: 'qwen3-0.6b',
+          model: 'qwen3-0.6b',
+          baseUrl: '',
+          capability: 'llm',
+          isLocal: true,
+          isRegistered: true,
+        ),
+      ]));
       await pumpUntil(tester, () => find.text('temporal').evaluate().isNotEmpty);
 
-      final l10n = l10nOf(tester);
-      await pick(tester, chatDropdown('temporal'), l10n.encephalonModelLocalNeuron);
+      // ⚠️ **本地也按枚选**（2026-12-03）—— 这一格不再有笼统的「整个
+      // neuron」那一项 ⇒ ⇒ 挑的是**本地那一枚**（裸名）。
+      await pick(tester, chatDropdown('temporal'), 'qwen3-0.6b');
 
       final payload = lastRoutingPayload();
       final lobeModels = payload['lobe_models'] as Map;
       expect(lobeModels.containsKey('temporal'), isTrue);
-      expect(lobeModels['temporal'], isNull);
+      expect(
+        lobeModels['temporal'],
+        'qwen3-0.6b',
+        reason: '点名本地那一枚 ⇒ 发那枚的裸名（不是 null）',
+      );
       expect(
         lobeModels.containsKey('prefrontal'),
         isFalse,
         reason: '跟随全局的叶区不许被钉死',
+      );
+    });
+
+    testWidgets('⚠️ 叶区行挑一枚**还没注册**的本地模型 ⇒ 先真注册（否则存得进去、请求必败）',
+        (tester) async {
+      await tester.pumpWidget(buildScreen(localOptions: const [
+        BrainModelOption(
+          id: 'local',
+          name: 'qwen3-0.6b',
+          model: 'qwen3-0.6b',
+          baseUrl: '',
+          capability: 'llm',
+          isLocal: true,
+          isRegistered: false, // 盘上有、还没注册
+        ),
+      ]));
+      await pumpUntil(tester, () => find.text('temporal').evaluate().isNotEmpty);
+
+      // 假 client：已注册面是空的；目录面有这一枚（带引擎名 candle）。
+      fakeClient!.registeredModels = const [];
+      fakeClient!.catalogEntries = const [
+        NeuronCatalogEntry(
+          id: 'llm/qwen3-0.6b',
+          engine: 'candle',
+          available: true,
+          engineImpl: 'candle',
+          capabilities: ['llm'],
+        ),
+      ];
+
+      await pick(tester, chatDropdown('temporal'), 'qwen3-0.6b');
+      await tester.pumpAndSettle();
+
+      // ⚠️ **先注册**（注册面真的被调了一次）⇒ ⇒ 选中它之后那枚真能用
+      // （不注册 ⇒ 存得进去、每轮对话报「没注册」＝失败长得像成功）。
+      expect(fakeClient!.registeredModelIds, contains('qwen3-0.6b'));
+      final lobeModels = lastRoutingPayload()['lobe_models'] as Map;
+      expect(
+        lobeModels['temporal'],
+        'qwen3-0.6b',
+        reason: '点名本地那一枚 ⇒ 下发那一枚的裸名',
+      );
+    });
+
+    testWidgets('⚠️ 注册不上 ⇒ **不许**把这一叶区存成那枚（失败照实出声、不往下走）',
+        (tester) async {
+      await tester.pumpWidget(buildScreen(localOptions: const [
+        BrainModelOption(
+          id: 'local',
+          name: 'qwen3-0.6b',
+          model: 'qwen3-0.6b',
+          baseUrl: '',
+          capability: 'llm',
+          isLocal: true,
+          isRegistered: false,
+        ),
+      ]));
+      await pumpUntil(tester, () => find.text('temporal').evaluate().isNotEmpty);
+
+      fakeClient!.registeredModels = const [];
+      fakeClient!.catalogEntries = const [
+        NeuronCatalogEntry(
+          id: 'llm/qwen3-0.6b',
+          engine: 'candle',
+          available: true,
+          engineImpl: 'candle',
+          capabilities: ['llm'],
+        ),
+      ];
+      fakeClient!.failRegisterModel = true;
+
+      await pick(tester, chatDropdown('temporal'), 'qwen3-0.6b');
+      await tester.pumpAndSettle();
+
+      // ⚠️ **注册失败 ⇒ 不许往下走**（不许把一枚点不动的模型存下去）。
+      final saved = fakeSettings!.values[BrainModelSource.routingSettingKey];
+      expect(saved, isNotNull);
+      final routing = BrainModelRouting.decode(saved);
+      expect(
+        routing.lobeOverrides['temporal'],
+        isNull,
+        reason: '注册失败 ⇒ 这一叶区不许被存成那一枚（失败长得像成功）',
+      );
+    });
+
+    testWidgets('⚠️ 旧存值＝笼统的 local 且本地一个候选都没有 ⇒ 那一格**不许**落成「跟随全局默认」',
+        (tester) async {
+      await tester.pumpWidget(buildScreen(
+        initialRouting: const BrainModelRouting(
+          lobeOverrides: {'temporal': BrainModelSource.localSource},
+        ),
+      ));
+      await pumpUntil(tester, () => find.text('temporal').evaluate().isNotEmpty);
+
+      // ⚠️ **本地候选为空**分不清是「真没有本地模型」还是「本地那一面
+      // 读失败/超时」⇒ ⇒ 用户显式设的「这一叶区走本地」不许被静默改成
+      // 「跟随全局默认」（那可能变成云端）⇒ ⇒ 那一格摆**旧值**（不可选）。
+      final menu =
+          tester.widget<DropdownButton<String>>(chatDropdown('temporal'));
+      expect(
+        menu.value,
+        BrainModelSource.local,
+        reason: '这一叶区走本地（null = 强制本地）⇒ 显示旧值',
+      );
+      final legacy = (menu.items ?? const [])
+          .where((i) => i.value == BrainModelSource.local)
+          .toList();
+      expect(legacy, hasLength(1));
+      expect(
+        legacy.first.enabled,
+        isFalse,
+        reason: '旧值那一项**不可选**（不是又加回去一个桶）',
       );
     });
 
@@ -695,6 +849,60 @@ class _FakeTelencephalonClient extends TelencephalonClient {
 
   /// 读槽位表失败（大脑没起 / 钥匙不对 / 端脑还没这一条路由）。
   bool failSlotsRead = false;
+
+  /// **已注册**的本地引擎（端脑「已注册」面）—— 本地候选读它。
+  List<NeuronRegisteredModel> registeredModels = const [];
+
+  /// **目录面**（neuron /v1/models）—— 盘上但还没注册的那批。
+  List<NeuronCatalogEntry> catalogEntries = const [];
+
+  /// 注册调用记录（**哪些 id 被送去注册了**）—— 判据看这个。
+  final List<String> registeredModelIds = [];
+
+  /// 注册失败（端脑拒了 / 引擎名不对）—— 用来钉「注册不上就不许存」。
+  bool failRegisterModel = false;
+
+  @override
+  Future<dynamic> neuronPreviewModelsJson() async => {
+        'models': [
+          for (final m in registeredModels)
+            {
+              'capability': m.capability,
+              'model_id': m.modelId,
+              'engine': m.engine,
+            },
+        ],
+      };
+
+  @override
+  Future<dynamic> neuronCatalogJson() async => {
+        'data': [
+          for (final e in catalogEntries)
+            {
+              'id': e.id,
+              'engine': e.engine,
+              'available': e.available,
+              'size_bytes': e.sizeBytes,
+              'file_count': e.fileCount,
+              'capabilities': e.capabilities,
+              'input_modalities': e.inputModalities,
+              'engine_impl': e.engineImpl,
+            },
+        ],
+      };
+
+  @override
+  Future<void> neuronRegisterModel({
+    required String capability,
+    required String modelId,
+    required String engine,
+    String? pathOrRepo,
+  }) async {
+    if (failRegisterModel) {
+      throw Exception('Invalid LLM engine');
+    }
+    registeredModelIds.add(modelId);
+  }
 
   @override
   Future<Map<String, dynamic>> getLobeModelSlots() async {

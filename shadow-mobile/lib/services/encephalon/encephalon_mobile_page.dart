@@ -1,11 +1,14 @@
 import 'dart:convert';
+import 'dart:io' show InternetAddressType, NetworkInterface;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../generated/l10n/app_localizations.dart';
+import '../app_config_service.dart';
 import 'encephalon_mobile_provider.dart';
+import 'encephalon_mobile_service.dart';
 
 /// Encephalon（大脑）运行时页面 —— **只管运行时**：状态、启停、进程内
 /// 推理探针。
@@ -34,6 +37,14 @@ class _EncephalonMobilePageState extends ConsumerState<EncephalonMobilePage> {
   String _output = '';
   bool _isInferring = false;
 
+  /// 本机局域网地址（**点「查看本机地址」才去查** —— 开机不跑真实 I/O）。
+  List<String>? _lanAddresses;
+
+  /// 查地址失败的真因（null = 没失败过）。
+  String? _lanAddressError;
+
+  bool _readingLanAddresses = false;
+
   @override
   void dispose() {
     _inputController.dispose();
@@ -61,6 +72,11 @@ class _EncephalonMobilePageState extends ConsumerState<EncephalonMobilePage> {
           children: [
             // 运行时状态卡片
             _buildStatusCard(context, l10n, state, notifier),
+
+            const SizedBox(height: 16),
+
+            // 调试口（局域网 ＋ 免鉴权）
+            _buildDebugLanCard(context, l10n, state, notifier),
 
             const SizedBox(height: 16),
 
@@ -162,6 +178,128 @@ class _EncephalonMobilePageState extends ConsumerState<EncephalonMobilePage> {
         ),
       ),
     );
+  }
+
+  /// 调试口（局域网 ＋ **免鉴权**）—— 默认关；改了要重启大脑才生效。
+  Widget _buildDebugLanCard(
+    BuildContext context,
+    AppLocalizations l10n,
+    EncephalonMobileState state,
+    EncephalonMobileNotifier notifier,
+  ) {
+    final cfg = AppConfigService();
+    final port = state.debugLanPort;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.debugLanTitle,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.debugLanWarning,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: cfg.debugLanEnabled,
+              onChanged: (value) async {
+                await notifier.setDebugLanEnabled(value);
+                // ⚠️ 开关值住在配置单例里 ⇒ 不 setState 界面不会自己重画。
+                if (mounted) setState(() {});
+              },
+              title: Text(l10n.debugLanSwitch),
+            ),
+            const SizedBox(height: 4),
+            // ⚠️ 状态只照实说 —— 「没开」「起失败」「这个包不支持」不许同形。
+            Text(_debugLanStatusText(l10n, port)),
+            if (port != null && port > 0) ...[
+              const SizedBox(height: 4),
+              SelectableText('http://<${l10n.debugLanThisDevice}>:$port'),
+            ],
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _readingLanAddresses ? null : _readLanAddresses,
+                  icon: const Icon(Icons.wifi),
+                  label: Text(l10n.debugLanShowAddresses),
+                ),
+                const SizedBox(width: 12),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await notifier.restartBrain();
+                    if (mounted) setState(() {});
+                  },
+                  icon: const Icon(Icons.restart_alt),
+                  label: Text(l10n.debugLanRestart),
+                ),
+              ],
+            ),
+            if (_lanAddressError != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _lanAddressError!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+            if (_lanAddresses != null && _lanAddresses!.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              SelectableText(_lanAddresses!.join('\n')),
+            ],
+            const SizedBox(height: 4),
+            Text(
+              l10n.debugLanRestartHint,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _debugLanStatusText(AppLocalizations l10n, int? port) {
+    if (port == null) return l10n.debugLanStatusUnknown;
+    if (port == debugLanUnsupported) return l10n.debugLanStatusUnsupported;
+    if (port > 0) return l10n.debugLanStatusListening(port);
+    if (port < 0) return l10n.debugLanStatusFailed;
+    return l10n.debugLanStatusOff;
+  }
+
+  /// 查本机局域网地址（**点一下才查** —— 开机不跑真实 I/O）。
+  Future<void> _readLanAddresses() async {
+    setState(() {
+      _readingLanAddresses = true;
+      _lanAddressError = null;
+    });
+    try {
+      final interfaces = await NetworkInterface.list();
+      final addresses = <String>[
+        for (final iface in interfaces)
+          for (final addr in iface.addresses)
+            if (!addr.isLoopback && addr.type == InternetAddressType.IPv4)
+              '${iface.name}: ${addr.address}',
+      ];
+      if (!mounted) return;
+      setState(() {
+        _lanAddresses = addresses;
+        _readingLanAddresses = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _lanAddressError = e.toString();
+        _readingLanAddresses = false;
+      });
+    }
   }
 
   Widget _buildInferCard(

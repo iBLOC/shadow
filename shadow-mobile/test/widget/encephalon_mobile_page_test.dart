@@ -35,7 +35,12 @@ void main() {
   ///
   /// [running] = native 那边「已经在跑」；[startFails] = start 一直失败
   /// （用来造出「没在跑」的页面状态）。
-  void mockChannel({required bool running, bool startFails = false}) {
+  void mockChannel({
+    required bool running,
+    bool startFails = false,
+    // 调试口「真的在监听的端口」—— null = 这个包没有调试口入口（未知方法回 null）。
+    int? debugLanPort,
+  }) {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
@@ -56,6 +61,10 @@ void main() {
           return true;
         case 'setModelRouting':
           return true;
+        case 'setDebugLan':
+          return true;
+        case 'getDebugLanPort':
+          return debugLanPort;
       }
       return null;
     });
@@ -235,6 +244,41 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(calls.any((c) => c.method == 'stop'), isTrue);
+    });
+
+    // ⚠️ 这一格**不**验「点开关落盘」—— widget 测试跑在 fake-async 区，
+    //    真实文件 I/O 永远不会完成（本文件 setUpAll 的注释写着同一条）。
+    //    落盘那条判据在 provider 单测里（真异步区）。
+    testWidgets('调试口卡片在，且默认关（它把整张大脑面敞给局域网）',
+        (tester) async {
+      mockChannel(running: false);
+      await tester.pumpWidget(buildPage());
+
+      await pumpUntil(
+        tester,
+        () => brainState(tester).status == EncephalonMobileStatus.running,
+      );
+
+      final l10n = l10nOf(tester);
+      expect(find.text(l10n.debugLanTitle), findsOneWidget);
+
+      final sw = find.byType(SwitchListTile);
+      expect(sw, findsOneWidget);
+      expect(tester.widget<SwitchListTile>(sw).value, isFalse,
+          reason: '调试口必须默认关 —— 它把整张大脑面敞给局域网');
+    });
+
+    testWidgets('调试口真的在监听 ⇒ 卡片照实显示端口', (tester) async {
+      mockChannel(running: false, debugLanPort: 39999);
+      await tester.pumpWidget(buildPage());
+
+      await pumpUntil(
+        tester,
+        () => brainState(tester).status == EncephalonMobileStatus.running,
+      );
+
+      final l10n = l10nOf(tester);
+      expect(find.text(l10n.debugLanStatusListening(39999)), findsOneWidget);
     });
   });
 }

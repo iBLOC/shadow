@@ -417,7 +417,10 @@ async function main() {
   console.log('假端脑：127.0.0.1:' + brain.port + ' ｜ web 产物：http://127.0.0.1:' + web.port);
 
   let browser = null;
-  let shot = null;
+  // ⚠️ **不预置** —— 截图路径在 ❺ 才产生（下面 552 行才赋值）⇒ ⇒ 预置一个
+  // null 只会是「赋值了但从没被读过」⇒ ⇒ eslint 的 no-useless-assignment
+  // 会红（420:7）⇒ ⇒ 这里留空，等真截图时再落。
+  let shot;
   try {
     browser = await launchBrowser(appUrl);
     const { cdp } = browser;

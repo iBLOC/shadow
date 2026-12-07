@@ -9,7 +9,10 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { neuronCatalogOnDisk } from '../telencephalonClient';
+import {
+  localOnDiskIdsByCapability,
+  neuronCatalogOnDisk,
+} from '../telencephalonClient';
 
 describe('neuron 目录条目 —— 盘上真有吗', () => {
   it('❶ available=true 但零字节 ＋ 零文件 ⇒ ⇒ **不在盘上**（不许发绿勾）', () => {
@@ -43,5 +46,67 @@ describe('neuron 目录条目 —— 盘上真有吗', () => {
         size_bytes: 1234,
       }),
     ).toBe(false);
+  });
+});
+
+describe('localOnDiskIdsByCapability —— 盘上有的本地模型（按能力档分组）', () => {
+  // ⚠️ **裸名 id**（去掉 engine 前缀）⇒ ⇒ 与「已注册面」同一形状 ⇒ ⇒
+  // 下拉里显示的就是下发链点名的那个。
+  it('下载完的那枚 ⇒ 归到它那一档（裸名 id）', () => {
+    const out = localOnDiskIdsByCapability([
+      {
+        id: 'tts/vits-zh-aishell3',
+        engine: 'tts',
+        available: true,
+        // ⚠️ **真值**：42,148,978 B ／ 7 件（int8 onnx 39,870,124 ＋
+        // lexicon 2,042,943 ＋ tokens 1,671 ＋ 四个 .fst 234,240）。
+        size_bytes: 42148978,
+        file_count: 7,
+        capabilities: ['tts'],
+      },
+    ]);
+    expect(out).toEqual({ tts: ['vits-zh-aishell3'] });
+  });
+
+  it('负控：目录里有、目录是空的（零字节＋零文件）⇒ 不算盘上', () => {
+    const out = localOnDiskIdsByCapability([
+      {
+        id: 'tts/vits-zh-aishell3',
+        engine: 'tts',
+        available: true,
+        size_bytes: 0,
+        file_count: 0,
+        capabilities: ['tts'],
+      },
+    ]);
+    expect(out).toEqual({});
+  });
+
+  it('负控：没下载的（available=false）⇒ 不算盘上', () => {
+    const out = localOnDiskIdsByCapability([
+      {
+        id: 'tts/vits-zh-aishell3',
+        engine: 'tts',
+        available: false,
+        size_bytes: 42148978,
+        file_count: 7,
+        capabilities: ['tts'],
+      },
+    ]);
+    expect(out).toEqual({});
+  });
+
+  it('负控：没有能力词 ⇒ 不进任何一档（不猜）', () => {
+    const out = localOnDiskIdsByCapability([
+      {
+        id: 'tts/vits-zh-aishell3',
+        engine: 'tts',
+        available: true,
+        size_bytes: 42148978,
+        file_count: 7,
+        capabilities: [],
+      },
+    ]);
+    expect(out).toEqual({});
   });
 });

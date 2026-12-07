@@ -152,13 +152,18 @@ void main() {
   group('AgentsScreen model override (native lobe only)', () {
     // 叶区登记表：一个原生叶区（temporal）＋一个 prompt agent（writer）。
     // 供应商目录：一条 DeepSeek（capability=llm ⇒ 能当对话上游）。
-    Widget buildScreen() {
+    Widget buildScreen({List<BrainModelOption>? localOptions}) {
       mockChannel();
       return ProviderScope(
         overrides: [
           // 大脑目录直读 —— FutureProvider 覆盖注入，不真发 HTTP。
           brainProviderOptionsProvider.overrideWith(
             (ref) => Future.value(usableBrainOptions(_brainProviders())),
+          ),
+          // 本地（neuron 权重）候选 —— 同样覆盖注入（不真发 HTTP ⇒ 不留
+          // 挂着的超时计时器）。
+          brainLocalChatOptionsProvider.overrideWith(
+            (ref) => Future.value(localOptions ?? const <BrainModelOption>[]),
           ),
           // 分档默认（哪几档按引擎 id 解析 ⇒ ⇒ 它们有 per-lobe 读者）
           // 与候选 —— 同样覆盖注入，不真发 HTTP。
@@ -307,18 +312,41 @@ void main() {
       expect(find.textContaining('Rerank'), findsWidgets);
     });
 
-    testWidgets('dropdown offers follow-global, local, and cloud options', (
+    testWidgets('dropdown offers follow-global, a local model, and cloud options', (
       WidgetTester tester,
     ) async {
-      await pumpWidgetForTest(tester, buildScreen());
+      await pumpWidgetForTest(tester, buildScreen(localOptions: const [
+        BrainModelOption(
+          id: 'local',
+          name: 'qwen3-0.6b',
+          model: 'qwen3-0.6b',
+          baseUrl: '',
+          capability: 'llm',
+          isLocal: true,
+          isRegistered: true,
+        ),
+      ]));
       await pumpUntil(tester, () => find.text('temporal').evaluate().isNotEmpty);
 
       await tester.tap(chatDropdown('temporal'));
       await tester.pumpAndSettle();
 
       expect(find.text('Follow global').last, findsOneWidget);
-      expect(find.text('Local neuron weights').last, findsOneWidget);
-      expect(find.text('DeepSeek').last, findsOneWidget);
+      // ⚠️ **本地也按枚选**（2026-12-03）—— 本地是**那一枚枚**，不是
+      // 笼统的「整个 neuron」那一项。
+      expect(find.text('qwen3-0.6b').last, findsOneWidget);
+      final menu =
+          tester.widget<DropdownButton<String>>(chatDropdown('temporal'));
+      final values = [
+        for (final item in menu.items ?? const []) item?.value,
+      ];
+      expect(
+        values,
+        isNot(contains('local')),
+        reason: '笼统的「整个 neuron」那一格不许再摆着',
+      );
+      // ⚠️ 模型级候选 ⇒ 显示名带供应商前缀（2026-12-03）。
+      expect(find.text('DeepSeek · deepseek-chat').last, findsOneWidget);
     });
 
     testWidgets('changing override routes through applyLobeOverride', (
@@ -329,7 +357,8 @@ void main() {
 
       await tester.tap(chatDropdown('temporal'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('DeepSeek').last);
+      // ⚠️ 模型级候选 ⇒ 按显示名挑（供应商 · 模型）。
+      await tester.tap(find.text('DeepSeek · deepseek-chat').last);
       await tester.pumpAndSettle();
 
       // 下发链真的走了一遍（大脑下次启动读的路由槽位被写入）。

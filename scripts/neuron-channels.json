@@ -17,14 +17,16 @@
       "features": [
         "face-embedding",
         "speaker-embedding",
-        "voxcpm"
+        "voxcpm",
+        "sherpa"
       ],
       "no_default_features": false,
       "neuron_features": [
         "candle",
         "face-embedding",
         "speaker-embedding",
-        "voxcpm"
+        "voxcpm",
+        "sherpa"
       ],
       "bundled_models": [
         "face-yunet",
@@ -39,7 +41,7 @@
         "macos"
       ],
       "release": {
-        "command": "pnpm tauri build --features face-embedding,speaker-embedding,voxcpm",
+        "command": "pnpm tauri build --features face-embedding,speaker-embedding,voxcpm,sherpa",
         "requires": [],
         "missing_requirement_behavior": "no-fallback-needed",
         "note": "三个平台的**出厂默认**发行档 —— 没有 CUDA toolkit 的机器与 CI runner 都编得过。"
@@ -53,7 +55,8 @@
         "flash-attn",
         "face-embedding",
         "speaker-embedding",
-        "voxcpm"
+        "voxcpm",
+        "sherpa"
       ],
       "no_default_features": false,
       "neuron_features": [
@@ -62,7 +65,8 @@
         "flash-attn",
         "face-embedding",
         "speaker-embedding",
-        "voxcpm"
+        "voxcpm",
+        "sherpa"
       ],
       "bundled_models": [
         "face-yunet",
@@ -77,7 +81,7 @@
       ],
       "gpu_backend": "cuda",
       "release": {
-        "command": "pnpm tauri build --features flash-attn,face-embedding,speaker-embedding,voxcpm",
+        "command": "pnpm tauri build --features flash-attn,face-embedding,speaker-embedding,voxcpm,sherpa",
         "requires": [
           "nvcc"
         ],
@@ -96,13 +100,15 @@
       "features": [
         "mobile-memory",
         "speaker-embedding",
-        "voxcpm"
+        "voxcpm",
+        "sherpa"
       ],
       "no_default_features": true,
       "neuron_features": [
         "candle",
         "speaker-embedding",
-        "voxcpm"
+        "voxcpm",
+        "sherpa"
       ],
       "bundled_models": [
         "campplus"

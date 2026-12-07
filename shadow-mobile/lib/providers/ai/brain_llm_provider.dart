@@ -33,10 +33,33 @@ class BrainLlmProvider extends LlmProvider with ChangeNotifier {
   /// 收到音频附件时回的那句话（说明语音转写还没接大脑 ASR 面）。
   final String Function() audioHint;
 
+  /// 带图/视频的那一问该不该换「默认视觉模型」发（返回**上游模型 id**，
+  /// null = 不回落）。宿主在构造时给闭包；每次发送**现算** —— 用户此刻
+  /// 的视觉默认与当前对话默认的能力都可能刚改过，读到的必须是当下那份。
+  ///
+  /// 传 null（不配）⇒ 永不回落：上游真不支持图片就响亮报错 —— 那是
+  /// 真话；静默换模型 ＝ 藏掉「这枚看不了图」这件事。
+  final String? Function(bool hasMedia)? visionModelOverride;
+
+  /// **当前对话默认的那个模型 id**（云端或本地都算 —— 返回的是**上游
+  /// 模型 id**：云端那枚是上游的名字，本地那枚是 neuron 注册表里的裸名）。
+  /// null = 没点名任何一枚 ⇒ ⇒ 请求体不带 `model` ⇒ ⇒ 由大脑自己挑
+  /// （老语义）。
+  ///
+  /// ⚠️⚠️ **为什么必须带上**（2026-12-03「本地也要按枚选」刀）：手机这条
+  /// 路**直进 neuron 的 adapter 管线**（`EncephalonMobileService.infer` ⇒
+  /// `/v1/chat/completions` ⇒ `neuron::server::adapter_dispatch`）⇒ ⇒
+  /// **`model` 字段是那一格唯一的指向** ⇒ ⇒ 不带 ⇒ ⇒ 大脑按「第一个已
+  /// 注册的」回 ⇒ ⇒ **用户选哪一枚在聊天面板都不生效**（失败长得像
+  /// 成功：设置页显示选好了，聊天里跑的是另一枚）。
+  final String? Function()? chatModelOverride;
+
   BrainLlmProvider({
     EncephalonMobileService? service,
     required this.failureText,
     required this.audioHint,
+    this.visionModelOverride,
+    this.chatModelOverride,
     Iterable<ChatMessage>? history,
   })  : _service = service ?? EncephalonMobileService() {
     if (history != null) {
@@ -52,7 +75,10 @@ class BrainLlmProvider extends LlmProvider with ChangeNotifier {
     // 一次性提问：带上既有上下文，但**不**把这一问一答记进历史
     // （工具箱的「重新生成」走这里 —— 重答不该把旧答案钉死）。
     final content = _buildContent(prompt, attachments);
-    yield* _complete(_messagesFor(content, record: false));
+    yield* _complete(
+      _messagesFor(content, record: false),
+      modelOverride: _modelFor(content),
+    );
   }
 
   @override
@@ -65,7 +91,10 @@ class BrainLlmProvider extends LlmProvider with ChangeNotifier {
     _history.addAll([userMessage, llmMessage]);
 
     final content = _buildContent(prompt, attachments);
-    final answer = await _completeText(_messagesFor(content, record: true));
+    final answer = await _completeText(
+      _messagesFor(content, record: true),
+      modelOverride: _modelFor(content),
+    );
 
     llmMessage.append(answer);
     yield answer;
@@ -81,6 +110,27 @@ class BrainLlmProvider extends LlmProvider with ChangeNotifier {
     _messages.clear();
     _history.addAll(history);
     notifyListeners();
+  }
+
+  /// 这一次请求用哪个模型 id（null = 不带 `model`，由大脑自己挑）。
+  ///
+  /// ⚠️ **两条规则按这个顺序**（2026-12-03「本地也要按枚选」刀）：
+  /// ❶ **当前对话默认的那一枚**（云端或本地）⇒ ⇒ 这是用户选的东西，
+  /// 聊天必须真的用它；
+  /// ❷ **视觉回落覆写它** —— 带图那一问且当前那枚看不了图 ⇒ ⇒ 换成
+  /// 「默认视觉模型」（回落方向永远安全：视觉模型能吃图）。
+  String? _modelFor(Map<String, dynamic> content) {
+    final base = chatModelOverride?.call();
+    final vision = _visionModelFor(content);
+    return vision ?? base;
+  }
+
+  /// 带媒体的那一问用不用视觉回落 —— 宿主的闭包说了算，这里只管把
+  /// 结果放进请求体的 `model` 字段（没有回落 ⇒ 不带 `model`，路由照旧）。
+  String? _visionModelFor(Map<String, dynamic> content) {
+    final override = visionModelOverride;
+    if (override == null) return null;
+    return override(content['hasMedia'] == true);
   }
 
   /// 组请求消息。附件里只要有音频 ⇒ 这一问原样退回提示（对话上下文
@@ -105,10 +155,12 @@ class BrainLlmProvider extends LlmProvider with ChangeNotifier {
 
   /// 组 OpenAI 请求体里的用户内容。
   ///
-  /// 返回 `{content: <string|array>, audioOnly: bool}`：
+  /// 返回 `{content: <string|array>, audioOnly: bool, hasMedia: bool}`：
   /// - 纯文本 ⇒ string（最大兼容面）；
   /// - 带图片 ⇒ 数组（`image_url` data URL —— 视觉模型的标准形状）；
-  /// - 只有音频（语音笔记常见：无文字）⇒ `audioOnly: true`。
+  /// - 只有音频（语音笔记常见：无文字）⇒ `audioOnly: true`；
+  /// - `hasMedia` = 这一问带不带图片（视觉回落分流的那一格 ——
+  ///   上层据此决定要不要把「默认视觉模型」放进请求体）。
   Map<String, dynamic> _buildContent(
     String prompt,
     Iterable<Attachment> attachments,
@@ -134,11 +186,11 @@ class BrainLlmProvider extends LlmProvider with ChangeNotifier {
     }
 
     if (hasAudio && prompt.trim().isEmpty && images.isEmpty) {
-      return {'content': audioHint(), 'audioOnly': true};
+      return {'content': audioHint(), 'audioOnly': true, 'hasMedia': false};
     }
 
     if (images.isEmpty) {
-      return {'content': prompt, 'audioOnly': false};
+      return {'content': prompt, 'audioOnly': false, 'hasMedia': false};
     }
     return {
       'content': [
@@ -146,17 +198,29 @@ class BrainLlmProvider extends LlmProvider with ChangeNotifier {
         ...images,
       ],
       'audioOnly': false,
+      'hasMedia': true,
     };
   }
 
-  Stream<String> _complete(List<Map<String, dynamic>> messages) async* {
-    yield await _completeText(messages);
+  Stream<String> _complete(
+    List<Map<String, dynamic>> messages, {
+    String? modelOverride,
+  }) async* {
+    yield await _completeText(messages, modelOverride: modelOverride);
   }
 
   /// 发一次进程内推理，返回助手回复（或失败说明）。
-  Future<String> _completeText(List<Map<String, dynamic>> messages) async {
+  Future<String> _completeText(
+    List<Map<String, dynamic>> messages, {
+    String? modelOverride,
+  }) async {
+    // ⚠️ `model` 只在**要回落**时带 —— 请求体本来没有这一格（对话路由
+    // 由大脑启动时注册的引擎表解析）；带视觉回落 ⇒ 明确指定那一枚。
+    final payload = <String, dynamic>{'messages': messages};
+    final override = (modelOverride ?? '').trim();
+    if (override.isNotEmpty) payload['model'] = override;
     final body = utf8.encode(
-      jsonEncode({'messages': messages}),
+      jsonEncode(payload),
     );
     final result = await _service.infer(
       path: '/v1/chat/completions',

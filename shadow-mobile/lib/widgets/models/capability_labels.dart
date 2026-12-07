@@ -73,3 +73,22 @@ String modelClassLabel(AppLocalizations l10n, String? modelClass) {
       return modelClass ?? '';
   }
 }
+
+/// 字节数的用户语言（B / KB / MB / GB / TB）—— 本地模型页与下载抽屉
+/// **共用这一把尺**（两个面各写一份 ⇒ 数字对不上＝同一个东西两个名字）。
+///
+/// 从 `NeuronDownloadSheet` 里提出来（2026-12-04「本地模型页重做」刀）
+/// —— 逻辑逐字没动，只是换了住处。
+String neuronFmtBytes(int? bytes) {
+  if (bytes == null) return '';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  var value = bytes.toDouble();
+  var unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return value >= 100 || unit == 0
+      ? '${value.toStringAsFixed(0)} ${units[unit]}'
+      : '${value.toStringAsFixed(1)} ${units[unit]}';
+}

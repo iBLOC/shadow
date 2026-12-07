@@ -10,6 +10,7 @@ import {
 // ⚠️ **叶区显示名**（2026-11-22）—— 端脑给的是英文原名 ⇒ ⇒ 这里显示本地化名字。
 import { lobeDisplayName, lobeRawName } from '@/lib/lobeLabels';
 import {
+  localOnDiskIdsByCapability,
   telencephalonClient,
   type BrainModelDefaults,
   type CapabilityDefaultsView,
@@ -104,7 +105,13 @@ function writeLobeSnapshot(table: Record<string, Record<string, string>>): boole
  * - llm ⇒ 供应商目录里标 `llm` 的模型（与 `CapabilityDefaultsCard` 的
  *   组合层别名同一口径）。
  */
-export function LobeModelMatrixCard() {
+export function LobeModelMatrixCard({
+  /** 父级 bump 这个数 ⇒ 整卡重拉（同页其它面改了数据源后要看得见）。
+   *  0（缺省）＝只按挂载拉一次，行为不变。 */
+  refreshSignal = 0,
+}: {
+  refreshSignal?: number;
+}) {
   const { t } = useTranslation();
   const [lobes, setLobes] = useState<LobeModelSlotSpec[]>([]);
   const [routing, setRouting] = useState<LobeRoutingView | null>(null);
@@ -116,6 +123,9 @@ export function LobeModelMatrixCard() {
   // 空表（失败长得像成功）。
   const [defaultsView, setDefaultsView] = useState<BrainModelDefaults | null>(null);
   const [providers, setProviders] = useState<ModelProvider[]>([]);
+  // ⚠️ **盘上有的本地模型**（按能力档分组）—— 与移动端同一把尺（2026-12-06
+  // 桌面端补齐）⇒ ⇒ 叶区那一档的下拉与全局默认那张卡**看到同一批**。
+  const [localOnDisk, setLocalOnDisk] = useState<Record<string, string[]>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -142,6 +152,12 @@ export function LobeModelMatrixCard() {
       setCapabilityView(caps);
       setDefaultsView(defaultsView);
       setProviders(providerList);
+      // ⚠️ **盘上那批本地模型** —— 读不到 ⇒ 只少候选（不许把整张卡拖死）。
+      try {
+        setLocalOnDisk(localOnDiskIdsByCapability(await telencephalonClient.neuron.catalog()));
+      } catch {
+        setLocalOnDisk({});
+      }
       setLoaded(true);
 
       // ⚠️ **逐叶区那张表来自大脑面**（默认模型的唯一真源）⇒ ⇒ 不是端脑面
@@ -178,9 +194,11 @@ export function LobeModelMatrixCard() {
     }
   }, []);
 
+  // ⚠️ refreshSignal 由父级 bump ⇒ 同页其它面（加供应商／拉模型清单）
+  // 改了数据源后，这一卡的重拉不靠重新挂载（2026-12-03 同页陈旧那一刀）。
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, refreshSignal]);
 
   /**
    * 支持逐叶区覆盖的档（端脑 `per_lobe_capable` 说了算）。
@@ -221,12 +239,16 @@ export function LobeModelMatrixCard() {
    */
   const tierOptions = useMemo(
     () =>
-      capabilityOptionsByCapability(capabilityCandidatesByCapability(providers), {
-        engineResolved: capabilityView?.engine_resolved ?? [],
-        registered: capabilityView?.registered ?? {},
-        served: capabilityView?.served,
-      }),
-    [providers, capabilityView],
+      capabilityOptionsByCapability(
+        capabilityCandidatesByCapability(providers),
+        {
+          engineResolved: capabilityView?.engine_resolved ?? [],
+          registered: capabilityView?.registered ?? {},
+          served: capabilityView?.served,
+        },
+        { localOnDisk },
+      ),
+    [providers, capabilityView, localOnDisk],
   );
 
   /** 某叶区某引擎档的**覆盖**（空串 = 跟随全局）。

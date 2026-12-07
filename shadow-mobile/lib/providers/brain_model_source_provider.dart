@@ -1580,10 +1580,23 @@ class CapabilityModelCandidate {
   /// （2026-11-09 实测根因——别让它回来）。缺省 false ＝ 内置/本地。
   final bool cloud;
 
+  /// ⚠️ **盘上真的有吗**（端脑那一条 `available`）—— **只对本地那一半**
+  /// 有意义（云模型不在本机跑 ⇒ 端脑那边恒 true）。
+  ///
+  /// ⚠️ **false ＝ 目录里有、还没下载** ⇒ ⇒ 选了也跑不起来（端脑按 id 去
+  /// 引擎注册表找 ⇒ 没下载就没注册 ⇒ `ModelNotRegistered`）⇒ ⇒ **不许进
+  /// 下拉**（2026-12-06 用户逐字：「生成图片的模型我没有下载 mossimage
+  /// 但是还是能选是为什么」）。
+  ///
+  /// ⚠️ **null ＝ 端脑没给这字段**（老端脑）⇒ ⇒ 照旧可选 —— 「判不了」
+  /// 不许被当成「没有」。
+  final bool? available;
+
   const CapabilityModelCandidate({
     required this.id,
     required this.label,
     this.cloud = false,
+    this.available,
   });
 }
 
@@ -1614,6 +1627,10 @@ Map<String, List<CapabilityModelCandidate>> capabilityCandidatesByCapability(
         // ⚠️ 内置 neuron 目录（`builtin: true`）的 id 是**本地权重**（要
         // 注册了才能用），云供应商的 id 端脑能按 id 代理 ⇒ 分开记。
         cloud: !p.builtin,
+        // ⚠️ **盘上真的有吗** —— 内置目录那一条带的是 neuron's
+        // `available`（端脑从 `catalog_models_from_state` 原样搬的）
+        // ⇒ ⇒ 不带上它 ⇒ ⇒ 没下载的权重照样进下拉（2026-12-06 那一刀）。
+        available: m.available,
       ));
     }
   }
@@ -1888,6 +1905,20 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
     return fitById[id];
   }
 
+  /// **这条候选此刻可不可选** —— 判据是端脑那一列 `available`（盘上
+  /// 真的有吗）。
+  ///
+  /// ⚠️ **只管本地那一半**（内置 neuron 目录）—— 云模型不在本机跑 ⇒ 端脑
+  /// 那边恒 true ⇒ ⇒ 这一格对云条目**永远放行**。
+  /// ⚠️ **null ＝ 端脑没给这字段**（老端脑）⇒ ⇒ **放行**（「判不了」不许
+  /// 被当成「没有」）。
+  ///
+  /// ⚠️⚠️ **2026-12-06 用户逐字**：「生成图片的模型我没有下载 mossimage
+  /// 但是还是能选」⇒ ⇒ 根因就是**这一格没有** ⇒ ⇒ 目录面里「还没下载」的
+  /// 本地权重被整档并进下拉 ⇒ ⇒ 选它 ⇒ ⇒ 出图时端脑按 id 去引擎注册表
+  /// 找 ⇒ ⇒ 没下载就没注册 ⇒ ⇒ `ModelNotRegistered`（**存得进去、用不了**）。
+  bool selectable(CapabilityModelCandidate c) => c.cloud || c.available != false;
+
   CapabilityCandidateOption optionOf(
     String cap,
     String id, {
@@ -1909,7 +1940,8 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
     final list = entry.value;
     if (!registeredFace.contains(cap)) {
       out[cap] = [
-        for (final c in list) optionOf(cap, c.id, label: c.label, cloud: c.cloud),
+        for (final c in list)
+          if (selectable(c)) optionOf(cap, c.id, label: c.label, cloud: c.cloud),
       ];
       continue;
     }
@@ -1925,6 +1957,9 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
         // ⚠️ asr/tts 只并**云供应商**条目 —— 内置目录的本地 id 端脑解析
         // 不到（[cloudOnlyUnionTiers]）。image_gen 整档并（原状）。
         if (cloudOnlyUnionTiers.contains(cap) && !c.cloud) continue;
+        // ⚠️ **没下载的本地权重不许进下拉**（2026-12-06 那一刀）—— 云条目
+        // 恒放行；本地条目 `available === false` ⇒ 挡掉。
+        if (!selectable(c)) continue;
         options.add(optionOf(cap, c.id, label: c.label, cloud: c.cloud));
       }
     }
@@ -1968,7 +2003,8 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
       catalog[chatCapability] ?? const <CapabilityModelCandidate>[];
   out[translationCapability] = [
     for (final c in chatCandidates)
-      optionOf(translationCapability, c.id, label: c.label, cloud: c.cloud),
+      if (selectable(c))
+        optionOf(translationCapability, c.id, label: c.label, cloud: c.cloud),
   ];
   return out;
 }

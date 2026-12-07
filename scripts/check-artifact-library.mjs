@@ -328,13 +328,33 @@ export function evaluate(sources) {
     ) {
       problems.push('桌面 crate 没有历史落盘命令（conversation_history.rs）');
     } else {
-      const readSeg = section(deskHistoryRust, 'conversation_history_read', 'conversation_history_write');
-      if (hits(readSeg, 'ErrorKind::NotFound') === 0) {
+      // ⚠️ **判据跟着实现走**（2026-11-27 补记）—— 实现被抽成
+      // 「read_history_at / write_history_at / remove_history_at」
+      // （落点是 config_dir 下的**固定**路径 ⇒ ⇒ 直接测那条命令没法保证
+      // 「文件不存在」⇒ ⇒ 判据要用可注入路径的内部实现才测得到语义）
+      // ⇒ ⇒ 尺子必须钉**新位置**，否则重构一次尺子就钝一次。
+      // ⚠️ **词元必须够紧**（2026-11-27 真撞）—— 查 `ErrorKind::NotFound`
+      // ⇒ ⇒ 把它后面的 `Ok(None)` 改成 `Err(...)` **照样绿** ⇒ ⇒ 尺子钝
+      // ⇒ ⇒ 同理查 `rename` ⇒ ⇒ 错误消息里那个 "rename {} -> {}" 字样
+      // ⇒ ⇒ 就把它喂饱了 ⇒ ⇒ 查的是「出现过这个词」不是「那一格这么写」。
+      // ⇒ ⇒ 改钉**紧词元**：`... => Ok(None)` 与 `tokio::fs::rename(&tmp`。
+      const readSeg = section(deskHistoryRust, 'async fn read_history_at', 'async fn write_history_at');
+      if (hits(readSeg, 'ErrorKind::NotFound => Ok(None)') === 0) {
         problems.push('读历史不认「还没有」那一格（NotFound 必须是 Ok(None)）');
       }
-      const writeRustSeg = section(deskHistoryRust, 'conversation_history_write', 'conversation_history_remove');
-      if (hits(writeRustSeg, 'rename') === 0) {
+      const writeRustSeg = section(deskHistoryRust, 'async fn write_history_at', 'async fn remove_history_at');
+      if (hits(writeRustSeg, 'tokio::fs::rename(&tmp') === 0) {
         problems.push('写历史不是原子写（先 .tmp 再 rename）');
+      }
+      // ⚠️ **命令必须是薄壳** —— 它只算落点再转发 ⇒ ⇒ 实现那一格只有一个
+      // ⇒ ⇒ 反过来（实现塞回命令体、或命令另起一套逻辑）⇒ ⇒ 两处实现会漂。
+      const cmdReadSeg = section(deskHistoryRust, 'pub async fn conversation_history_read', 'pub async fn conversation_history_write');
+      if (hits(cmdReadSeg, 'read_history_at') === 0) {
+        problems.push('读命令不是薄壳（没有转发到 read_history_at ⇒ 实现会分叉）');
+      }
+      const cmdWriteSeg = section(deskHistoryRust, 'pub async fn conversation_history_write', 'pub async fn conversation_history_remove');
+      if (hits(cmdWriteSeg, 'write_history_at') === 0) {
+        problems.push('写命令不是薄壳（没有转发到 write_history_at ⇒ 实现会分叉）');
       }
     }
     // ⚠️ **注册必须钉到调用点**（invoke_handler）—— 定义了没人调与没有一样。
@@ -581,11 +601,16 @@ function selfTest() {
       "export function onStorageError(listener: (message: string | null) => void): () => void {",
     ].join(NL),
     deskHistoryRust: [
+      "async fn read_history_at(path: &Path) -> Result<Option<String>, String> {",
+      "        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),",
+      "async fn write_history_at(path: &Path, contents: &str) -> Result<(), String> {",
+      "    tokio::fs::rename(&tmp, path)",
+      "async fn remove_history_at(path: &Path) -> Result<(), String> {",
       "#[tauri::command]",
       "pub async fn conversation_history_read() -> Result<Option<String>, String> {",
-      "        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),",
+      "    read_history_at(&path).await",
       "pub async fn conversation_history_write(contents: String) -> Result<(), String> {",
-      "    tokio::fs::rename(&tmp, &path)",
+      "    write_history_at(&path, &contents).await",
       "pub async fn conversation_history_remove() -> Result<(), String> {",
     ].join(NL),
     desktopLibRs: [
@@ -673,6 +698,21 @@ function selfTest() {
     } },
     { rule: 'F11', label: 'F11c（命令定义了但没注册进 invoke_handler）', mutate: (s) => {
       s.desktopLibRs = s.desktopLibRs.replace('conversation_history::conversation_history_read', 'history_read_gone');
+    } },
+    { rule: 'F11', label: 'F11d（读命令不是薄壳 ⇒ 实现分叉）', mutate: (s) => {
+      s.deskHistoryRust = s.deskHistoryRust.replace('read_history_at(&path).await', 'read_history_inline(&path).await');
+    } },
+    { rule: 'F11', label: 'F11e（写命令不是薄壳 ⇒ 实现分叉）', mutate: (s) => {
+      s.deskHistoryRust = s.deskHistoryRust.replace('write_history_at(&path, &contents).await', 'write_history_inline(&path, &contents).await');
+    } },
+    // ⚠️ **这两条变异是 2026-11-27 真撞补的** —— 原来查的是**松词元**
+    // （`ErrorKind::NotFound`／`rename`）⇒ ⇒ 把 `Ok(None)` 改成 `Err(...)`
+    // ⇒ ⇒ 词元还在 ⇒ ⇒ 尺子没咬到 ⇒ ⇒ 变异零红被当成「判据对」。
+    { rule: 'F11', label: 'F11f（NotFound 不再回 Ok(None) ⇒ 「还没有」被报成「读坏了」）', mutate: (s) => {
+      s.deskHistoryRust = s.deskHistoryRust.replace('ErrorKind::NotFound => Ok(None),', 'ErrorKind::NotFound => Err(format!("read broke: {e}")),');
+    } },
+    { rule: 'F11', label: 'F11g（写历史不原子（rename 换成 copy））', mutate: (s) => {
+      s.deskHistoryRust = s.deskHistoryRust.replace('tokio::fs::rename(&tmp, path)', 'tokio::fs::copy(&tmp, path).await.map(|_| ()).map_err(|e| e.to_string())');
     } },
   ];
 

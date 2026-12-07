@@ -1,0 +1,59 @@
+name: Device Benchmark Contract (本机模型评估 · 端脑档契约闸)
+
+# ⚠️ **它守的是什么** —— 移动端「本机模型评估」那一族的**接缝**：
+#   评估必须走**端脑真实推理路径**（问端脑盘上有什么 → 走端脑真发一次），
+#   而不是「自己扫本地目录 + 只认 MNN 格式」那一套旧路。
+#
+# ⚠️ **为什么要单独一盏灯** —— 旧评估器在真机上**永远**返回「本机还没有可
+#   评估的模型」⇒ ⇒ 用户点按钮什么都不会发生 ⇒ ⇒ 而这种失败**长得像成功**
+#   （界面正常、按钮在、跑完给一句「没有模型」）⇒ ⇒ 没有编译器会告诉你
+#   ⇒ ⇒ 这道闸（scripts/check-device-benchmark.mjs）是这一族唯一的防线。
+#
+# ⚠️ **为什么要过 node 转译闸** —— run-gate-once 只 spawn node ⇒ ⇒ 闸自己的
+#   退出码（0 绿 / 1 红 / 2 判不了）要经它落进判读记录 ⇒ ⇒ 这一盏灯才有分母。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  device-benchmark-contract:
+    name: Device Benchmark Contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # ⚠️ 判读落盘路径（仓外）—— 分母要覆盖这盏灯里所有真跑的闸 ⇒ 用 RUNNER_TEMP，不污染被测面
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ 闸自己的自检先跑（7 条合成样本）—— 判据自检不绿 ⇒ ⇒ 主判定的绿就没有意义
+      #   （尺子本身坏了）⇒ ⇒ 自检必须先绿。
+      - name: "Self-test: device benchmark contract (判据自检)"
+        if: always()
+        run: node scripts/check-device-benchmark.mjs --self-test
+
+      # ⚠️ 必须走判读通道（run-gate-once）—— 否则 gate-tally 判红（gate-step-not-tallied）。
+      - name: "Check: device benchmark contract (评估必须走端脑真路径)"
+        if: always()
+        run: node scripts/run-gate-once.mjs --strict scripts/check-device-benchmark.mjs
+
+      # ⚠️ 收尾：job 必须有分母，否则 unregistered-gap 的另一半（job-without-denominator）红。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report

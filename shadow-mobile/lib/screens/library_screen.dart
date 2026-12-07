@@ -70,6 +70,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   LibraryCategory _category = LibraryCategory.all;
   /// 缩略图字节缓存（一次会话内不重复下载同一张图）。
   final Map<String, Uint8List> _thumbCache = <String, Uint8List>{};
+  /// **预览重入闸** —— 全屏预览开着的时候不许再开第二层。
+  bool _previewOpen = false;
 
   @override
   void initState() {
@@ -467,36 +469,61 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     return content.bytes;
   }
 
-  /// 全屏看图 —— 长按 ⇒ 存相册 / 分享（与聊天里那张同一套动作）。
-  void _viewImage(BuildContext context, LibraryDocument doc) {
-    final bytes = _thumbCache[doc.id];
-    if (bytes == null) return;
-    showDialog<void>(
-      context: context,
-      useSafeArea: false,
-      barrierColor: Colors.black87,
-      builder: (dialogContext) => Dialog.fullscreen(
-        backgroundColor: Colors.black,
-        child: Stack(
-          children: [
-            Center(
-              child: InteractiveViewer(
-                maxScale: 5,
-                child: LongPressImage(bytes: bytes, fit: BoxFit.contain),
-              ),
-            ),
-            Positioned(
-              top: 40,
-              right: 16,
-              child: IconButton(
-                icon: const Icon(Icons.close, color: Colors.white),
-                onPressed: () => Navigator.of(dialogContext).pop(),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  /// **全屏看图** —— **只有一层预览**（2026-12-04 用户逐字：「资料库中
+  /// 的图片点击可以预览两次」）。
+  ///
+  /// ⚠️ **病根是「两张皮」**：这一页原先自己写了一个 `showDialog` 的
+  /// 全屏框，框里又塞了 `LongPressImage` ⇒ ⇒ 而 `LongPressImage` 的
+  /// **单击 ⇒ 再开一层**预览 ⇒ ⇒ 点一下看两层、关掉一层又露出下一层
+  /// ⇒ ⇒ 「预览两次」那一族。
+  /// ⇒ ⇒ 治法＝**只走共享那一层**（`openImagePreview` ⇒ 对话里也是
+  /// 它）⇒ ⇒ **预览只有一份**（抄第二份迟早漂）。
+  ///
+  /// ⚠️ **长按动作不丢**：共享那层支持注入长按 ⇒ ⇒ 存相册／分享仍在。
+  Future<void> _viewImage(BuildContext context, LibraryDocument doc) async {
+    // ⚠️ **重入闸** —— 这一格是 `async`（先 `await _bytesOf`）⇒ ⇒
+    // 连点两下**各自**会推一条路由 ⇒ ⇒ 那还是「预览两次」那一族
+    // ⇒ ⇒ 预览开着的时候**不许再开第二层**。
+    if (_previewOpen) return;
+    _previewOpen = true;
+    try {
+      final bytes = await _bytesOf(context, doc);
+      if (bytes == null || !context.mounted) return;
+      await openImagePreview(
+        context,
+        bytes: bytes,
+        onLongPress: (ctx) => showImageActionsForBytes(ctx, bytes),
+      );
+    } finally {
+      // ⚠️ **预览关掉了才放行**（`openImagePreview` 的 Future 在路由
+      // 被摘掉时才落定）⇒ ⇒ 闸不早放、也不晚放。
+      _previewOpen = false;
+    }
+  }
+
+  /// **取字节** —— 缩略图缓存里有就用；没有就**当场取回**。
+  ///
+  /// ⚠️ 以前这一格是 `if (bytes == null) return;` ⇒ ⇒ 点一个还没加载完
+  /// 的格子**什么都不发生** ⇒ ⇒ 「点了没反应」那一族 ⇒ ⇒ 现在**当场
+  /// 取回**；取不回 ⇒ ⇒ **原话说出来**（不许静默吞掉）。
+  Future<Uint8List?> _bytesOf(
+    BuildContext context,
+    LibraryDocument doc,
+  ) async {
+    final cached = _thumbCache[doc.id];
+    if (cached != null) return cached;
+    try {
+      final content = await ref.read(documentsClientProvider).download(doc.id);
+      if (!mounted) return null;
+      setState(() => _thumbCache[doc.id] = content.bytes);
+      return content.bytes;
+    } catch (e) {
+      if (!context.mounted) return null;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$e')),
+      );
+      return null;
+    }
   }
 
   // ---- 视频条目 -----------------------------------------------------------

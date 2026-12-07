@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shadow_mobile/services/a2ui/a2ui_agent_service.dart';
 import 'package:shadow_mobile/services/a2ui/a2ui_surface_events.dart';
 
 import '../support/a2ui_fixture.dart';
@@ -45,7 +46,13 @@ void main() {
     addTearDown(sub.cancel);
 
     service.sendMessage('hello');
-    await pumpEventQueue();
+    // ⚠️ **等这一轮真的走完** —— 那一格走的是**真的本地 HTTP 服务**
+    // ⇒ ⇒ 「泵事件队列」**不保证**那一发往返回来了 ⇒ ⇒ 全量并发时它会
+    // **偶发红**（单跑必绿）⇒ ⇒ 改成等「状态翻成 error」那一格 ⇒ ⇒
+    // 判据的意图（一格）不变，等法变确定。
+    await service.connectionStatusStream
+        .firstWhere((s) => s == ConnectionStatus.error)
+        .timeout(const Duration(seconds: 10));
 
     expect(
       service.lastError,
@@ -62,7 +69,11 @@ void main() {
     addTearDown(service.dispose);
 
     service.sendMessage('hello');
-    await pumpEventQueue();
+    // ⚠️ **同样要等这一轮走完** —— 否则「没报错」是**假绿**（请求还在路上
+    // ⇒ ⇒ 此刻当然没有错）⇒ ⇒ 等「连上了」那一格再断言。
+    await service.connectionStatusStream
+        .firstWhere((s) => s == ConnectionStatus.connected)
+        .timeout(const Duration(seconds: 10));
 
     expect(service.lastError, isNull);
   });

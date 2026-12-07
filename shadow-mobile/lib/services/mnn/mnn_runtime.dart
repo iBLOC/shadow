@@ -40,6 +40,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../benchmark/device_info.dart';
 import 'mnn_output.dart';
 
 /// The backends MNN-LLM can be asked for.
@@ -433,43 +434,10 @@ class MnnModelEvaluator {
     return <String, dynamic>{
       'schema': 'shadow.device-model-profile/1',
       'captured_at': DateTime.now().toUtc().toIso8601String(),
-      'device': await _deviceInfo(),
+      'device': await deviceInfo(),
       'backends': backendStatus,
       'models': modelJson,
     };
-  }
-
-  Future<Map<String, dynamic>> _deviceInfo() async {
-    Map<String, dynamic> info = <String, dynamic>{
-      'id': 'unknown',
-      'model': 'unknown',
-      'soc': 'unknown',
-      'abi': 'unknown',
-    };
-    try {
-      final release = await _readSystemProperty('ro.build.version.release');
-      final model = await _readSystemProperty('ro.product.model');
-      final brand = await _readSystemProperty('ro.product.brand');
-      final soc = await _readSystemProperty('ro.board.platform');
-      final abi = await _readSystemProperty('ro.product.cpu.abi');
-      info = <String, dynamic>{
-        'id': model,
-        'model': model,
-        if (brand.isNotEmpty) 'brand': brand,
-        'soc': soc,
-        'abi': abi,
-        'note': 'Android $release',
-      };
-    } catch (_) {
-      // Keep the placeholder: a profile with unknown device fields is still
-      // usable, a missing one is not.
-    }
-    return info;
-  }
-
-  Future<String> _readSystemProperty(String key) async {
-    final result = await Process.run('getprop', <String>[key]);
-    return (result.stdout as String).trim();
   }
 
   double _dirSizeMb(String dir) {

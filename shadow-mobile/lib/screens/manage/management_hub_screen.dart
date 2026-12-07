@@ -193,8 +193,15 @@ class ManagementHubScreen extends ConsumerWidget {
       ),
       _ManagementCard(
         icon: Icons.inventory_2,
-        title: l10n.models,
-        subtitle: hubState.isLoading ? '...' : l10n.hubModelsLocal,
+        // ⚠️ 2026-12-04 用户逐字：「能力模型改为本地模型」—— 卡名跟页面
+        // 一起改（同一个设置不许两个名字）；副标题换成**真数**（盘上
+        // 真有的本地模型数），与兄弟卡同一口径。
+        title: l10n.modelsLocal,
+        subtitle: hubState.isLoading
+            ? '...'
+            : (hubState.localModelError != null
+                  ? l10n.unknown
+                  : l10n.hubCountModels(hubState.localModelCount)),
         onTap: () => context.push('/manage/models'),
       ),
       _ManagementCard(

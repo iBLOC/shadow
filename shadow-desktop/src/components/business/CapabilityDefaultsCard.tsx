@@ -15,7 +15,11 @@ import {
   type CapabilityCandidateOption,
   type EngineResolvedInfo,
 } from '@/lib/capabilityDefaults';
-import { telencephalonClient, type ModelProvider } from '@/lib/telencephalonClient';
+import {
+  localOnDiskIdsByCapability,
+  telencephalonClient,
+  type ModelProvider,
+} from '@/lib/telencephalonClient';
 
 /**
  * 「**按能力分档**的默认模型」卡 —— 每一类能力各有一个默认模型。
@@ -38,7 +42,13 @@ import { telencephalonClient, type ModelProvider } from '@/lib/telencephalonClie
  * ⚠️ 下发的是**整份**（端脑那一面是整份替换）⇒ ⇒ 基线必须是「本地副本 ∪
  * 端脑当前值」⇒ ⇒ 否则会把另一边已有的档位抹掉。
  */
-export function CapabilityDefaultsCard() {
+export function CapabilityDefaultsCard({
+  /** 父级 bump 这个数 ⇒ 整卡重拉（同页其它面改了数据源后要看得见）。
+   *  0（缺省）＝只按挂载拉一次，行为不变。 */
+  refreshSignal = 0,
+}: {
+  refreshSignal?: number;
+}) {
   const { t } = useTranslation();
   const [capabilities, setCapabilities] = useState<string[]>([]);
   const [defaults, setDefaults] = useState<Record<string, string>>({});
@@ -104,10 +114,22 @@ export function CapabilityDefaultsCard() {
       // 已经是 `llm` ⇒ ⇒ 这里按词直分组就够了。
       // 撤掉客户端补丁的意义：**两端不再各写一份归一**（移动端的 Dart
       // 孪生也就不会与桌面漂开）。
+      // ⚠️ **盘上有的本地模型也要并进来**（2026-12-06 桌面端补齐 ⇒ ⇒ 与
+      // 移动端 **逐字同源**）—— asr/tts 那两档的目录面本地条目被
+      // 「端脑按 id 解析」挡在外面 ⇒ ⇒ 产品里「已注册面」是空的 ⇒ ⇒
+      // 下载完的本地模型一格都进不去（`vits-zh-aishell3` 那一档）。
+      // ⚠️ **读不到 ⇒ 只少候选，不许把整张卡拖死**（读不到 ≠ 没有）。
+      let localOnDisk: Record<string, string[]> = {};
+      try {
+        localOnDisk = localOnDiskIdsByCapability(await telencephalonClient.neuron.catalog());
+      } catch {
+        localOnDisk = {};
+      }
       setCandidates(
         capabilityOptionsByCapability(
           capabilityCandidatesByCapability(providers),
           info,
+          { localOnDisk },
         ),
       );
 
@@ -131,9 +153,11 @@ export function CapabilityDefaultsCard() {
     }
   }, []);
 
+  // ⚠️ refreshSignal 由父级 bump ⇒ 同页其它面（加供应商／拉模型清单）
+  // 改了数据源后，这一卡的重拉不靠重新挂载（2026-12-03 同页陈旧那一刀）。
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, refreshSignal]);
 
   // ⚠️ **哪些档的当前默认值此刻用不了** —— 端脑说「按引擎 id 解析」的
   // 那些档，其 id 必须已注册 ⇒ ⇒ 没注册就是「配了也跑不起来」。

@@ -156,7 +156,7 @@ describe('ProvidersPage（模型类型）', () => {
     );
   });
 
-  it('内置条目**不显示**模型类型区（能力来自 neuron 目录，不归用户改）', async () => {
+  it('⚠️ 内置条目（neuron）整卡不在（2026-12-03 裁定：云供应商页摘 neuron 卡）⇒ 模型与类型区都不许有', async () => {
     mockBackend([
       providerEntry({
         id: 'builtin-neuron',
@@ -174,8 +174,11 @@ describe('ProvidersPage（模型类型）', () => {
     ]);
     render(<ProvidersPage />);
 
-    // 内置条目的模型下拉（neuron 目录）会渲染出来，但**类型区**不许有。
-    await screen.findByText('moss-image', { exact: false });
+    // ⚠️ 此前钉的是「内置卡的模型下拉会渲染、类型区不许有」——
+    // 2026-12-03 用户裁定把 neuron 卡整张摘掉 ⇒ 它的模型下拉与类型区
+    // **都不许出现**（本地模型归模型页的 NeuronCatalogCard）。
+    await screen.findByText('providers.empty');
+    expect(screen.queryByText('moss-image')).toBeNull();
     expect(screen.queryByTestId('model-types-builtin-neuron')).toBeNull();
   });
 });

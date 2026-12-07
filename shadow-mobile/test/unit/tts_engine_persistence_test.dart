@@ -20,10 +20,14 @@ void main() {
     tempDir = await Directory.systemTemp.createTemp('tts_persist_');
     tempFile = File('${tempDir.path}/app_config.json');
     AppConfigService.configFileOverride = () async => tempFile;
+    TtsEngine.hasConfiguredTtsModel = null;
   });
 
   tearDown(() async {
     AppConfigService.configFileOverride = null;
+    // ⚠️ **那个静态值不许漏到别的用例**（它是进程级的 ⇒ ⇒ 漏出去 ⇒ ⇒
+    // 下一个用例看到的默认腿是上一个用例留下的）。
+    TtsEngine.hasConfiguredTtsModel = null;
     if (await tempDir.exists()) {
       await tempDir.delete(recursive: true);
     }
@@ -56,19 +60,46 @@ void main() {
       expect(fresh.externalUrl, 'http://tts.example.com/speak');
     });
 
-    test('孪生：没配过 ⇒ 默认**大脑**（跟随能力页的默认模型），且配置文件里**不留默认壳**', () async {
+    test('孪生：没配过 ⇒ 默认腿按「有没有配语音合成模型」定；明选的那条**要落盘**',
+        () async {
+      // ⚠️ **判据翻了**（2026-12-04 用户裁定：「如果不配置模型默认渲初始化
+      // Android 内置 tts」）⇒ ⇒ 默认腿不再写死 brain ⇒ ⇒ 这一格**对着新
+      // 契约重写**（不是把断言删掉）。
+      //
+      // ❶ **判不了**（还没读到大脑）⇒ ⇒ 不猜 ⇒ ⇒ 保持端脑腿。
+      TtsEngine.hasConfiguredTtsModel = null;
       final fresh = TtsEngine();
       await fresh.initialize();
-      // ⚠️ **默认档是 brain** —— 能力页那张表（defaults.tts）才是
-      // 「用哪个模型」的真相源 ⇒ ⇒ 客户端不该自己猜。
       expect(fresh.engineType, TtsEngineType.brain);
       expect(fresh.externalUrl, '');
 
-      // 默认值不该被写进配置文件（只写非默认）。
+      // ❷ **没配模型** ⇒ ⇒ 默认腿是 Android 内置（那一格才是裁定的落点）。
+      TtsEngine.hasConfiguredTtsModel = false;
+      final noModel = TtsEngine();
+      await noModel.initialize();
+      expect(noModel.engineType, TtsEngineType.androidBuiltIn);
+
+      // ❸ **配了模型** ⇒ ⇒ 默认腿仍是端脑（能力页那张表才是真相源 ⇒ ⇒
+      // 那一格不能被这次裁定吃掉）。
+      TtsEngine.hasConfiguredTtsModel = true;
+      final withModel = TtsEngine();
+      await withModel.initialize();
+      expect(withModel.engineType, TtsEngineType.brain);
+
+      // ❹ **明选「大脑」也要落盘** —— 默认档不再是「写死 brain」⇒ ⇒ 它是
+      // **显式选择** ⇒ ⇒ 不落盘 ⇒ ⇒ 重启后被默认腿接管 ⇒ ⇒ 「配了等于
+      // 没配」（2026-11-09 那一族的老坑，换了个方向再回来一次）。
       final cfg = AppConfigService();
       await cfg.setTtsEngineType('brain');
-      final raw = jsonDecode(await tempFile.readAsString()) as Map<String, dynamic>;
-      expect(raw.containsKey('ttsEngineType'), isFalse);
+      final raw =
+          jsonDecode(await tempFile.readAsString()) as Map<String, dynamic>;
+      expect(raw['ttsEngineType'], 'brain');
+
+      // 读回来也得是 brain（不是「没配」⇒ ⇒ 也不是默认腿）。
+      TtsEngine.hasConfiguredTtsModel = false;
+      final picked = TtsEngine();
+      await picked.initialize();
+      expect(picked.engineType, TtsEngineType.brain);
     });
 
     test('显式选「Android 内置」⇒ **要写进配置**（它是选择，不是默认壳）', () async {

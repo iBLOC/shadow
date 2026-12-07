@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_ai_toolkit/flutter_ai_toolkit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/providers/ai/brain_llm_provider.dart';
 import 'package:shadow_mobile/services/encephalon/encephalon_mobile_service.dart';
@@ -124,5 +125,131 @@ void main() {
 
     expect(chunks.join(), contains('推理失败'));
     expect(chunks.join(), contains('not json'));
+  });
+
+  // ── 2026-12-03「默认视觉模型」刀：带图分流 ──────────────────────
+  group('视觉回落（带图的那一问按宿主闭包换模型发）', () {
+    final image = FileAttachment(
+      name: 'pic.png',
+      mimeType: 'image/png',
+      bytes: Uint8List.fromList([1, 2, 3]),
+    );
+
+    BrainLlmProvider withVision(String? Function(bool hasMedia) override) {
+      return BrainLlmProvider(
+        service: EncephalonMobileService(),
+        failureText: () => '推理失败',
+        audioHint: () => '语音转写还没接大脑',
+        visionModelOverride: override,
+      );
+    }
+
+    test('⚠️ 带图 + 宿主给回落模型 ⇒ 请求体带 model=<上游模型 id>', () async {
+      mockChannel();
+      final provider =
+          withVision((hasMedia) => hasMedia ? 'vision-default-id' : null);
+
+      await provider.sendMessageStream('这是什么', attachments: [image]).toList();
+
+      final payload = lastPayload();
+      expect(
+        payload['model'],
+        'vision-default-id',
+        reason: '对话默认看不了图 ⇒ 回落到默认视觉模型（方向永远安全）',
+      );
+      // messages 照旧 —— 回落只换 model 字段，不带别的形状变化。
+      final messages = payload['messages'] as List;
+      expect(messages, isNotEmpty);
+    });
+
+    test('⚠️ 纯文本 ⇒ 请求体不带 model（路由照旧，不多发字段）', () async {
+      mockChannel();
+      final provider =
+          withVision((hasMedia) => hasMedia ? 'vision-default-id' : null);
+
+      await provider.sendMessageStream('你好').toList();
+
+      expect(
+        lastPayload().containsKey('model'),
+        isFalse,
+        reason: '不回落就不带 model —— 请求体本来没有这一格',
+      );
+    });
+
+    test('⚠️ 带图但视觉默认没配（闭包回 null）⇒ 不带 model（上游报错就报错，说真话）', () async {
+      mockChannel();
+      final provider = withVision((hasMedia) => null);
+
+      await provider.sendMessageStream('这是什么', attachments: [image]).toList();
+
+      expect(lastPayload().containsKey('model'), isFalse);
+    });
+
+    test('⚠️ 没传闭包（这一格不配）⇒ 带图也不带 model（行为不变）', () async {
+      mockChannel();
+      final provider = buildProvider();
+
+      await provider.sendMessageStream('这是什么', attachments: [image]).toList();
+
+      expect(lastPayload().containsKey('model'), isFalse);
+    });
+  });
+
+  // ── 2026-12-03「本地也要按枚选」刀：请求体必须点名所选模型 ──────
+  group('当前对话默认（请求体的 model 字段）', () {
+    BrainLlmProvider withChatModel(String? model) {
+      return BrainLlmProvider(
+        service: EncephalonMobileService(),
+        failureText: () => '推理失败',
+        audioHint: () => '语音转写还没接大脑',
+        chatModelOverride: () => model,
+      );
+    }
+
+    test('⚠️ 选了那一枚 ⇒ 请求体带 model=那一枚（聊天面板真的用它）', () async {
+      mockChannel();
+      final provider = withChatModel('qwen3-0.6b');
+
+      await provider.sendMessageStream('你好').toList();
+
+      expect(
+        lastPayload()['model'],
+        'qwen3-0.6b',
+        reason: '手机这条路直进 adapter_dispatch ⇒ model 是唯一的指向',
+      );
+    });
+
+    test('⚠️ 没点名 ⇒ 不带 model（由大脑自己挑，老语义）', () async {
+      mockChannel();
+      final provider = withChatModel(null);
+
+      await provider.sendMessageStream('你好').toList();
+
+      expect(lastPayload().containsKey('model'), isFalse);
+    });
+
+    test('⚠️ 视觉回落**覆写**当前默认（带图那一问用视觉那一枚）', () async {
+      mockChannel();
+      final provider = BrainLlmProvider(
+        service: EncephalonMobileService(),
+        failureText: () => '推理失败',
+        audioHint: () => '语音转写还没接大脑',
+        chatModelOverride: () => 'text-model',
+        visionModelOverride: (hasMedia) => hasMedia ? 'vlm-model' : null,
+      );
+      // ⚠️ bytes 要 Uint8List（const 不行）⇒ 这一格用非常量构造。
+      final withImage = FileAttachment(
+        name: 'pic.png',
+        mimeType: 'image/png',
+        bytes: Uint8List.fromList([1, 2, 3]),
+      );
+
+      await provider.sendMessageStream('这是什么', attachments: [withImage]).toList();
+      expect(lastPayload()['model'], 'vlm-model');
+
+      await provider.sendMessageStream('你好').toList();
+      expect(lastPayload()['model'], 'text-model',
+          reason: '纯文本那一问用当前默认（视觉回落只管带媒体的那一问）');
+    });
   });
 }

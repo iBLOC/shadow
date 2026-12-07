@@ -1,10 +1,37 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Button } from '../../ui';
 import { ProviderForm } from '../ProviderForm';
 import { useTelencephalonStore } from '../../../stores/telencephalonStore';
 import { adminHeaders } from '../../../lib/adminToken';
+import {
+  parseTelencephalonErrorCode,
+  telencephalonFailureKind,
+} from '../../../lib/telencephalonClient';
 import type { AddProviderModalProps, ProviderFormData } from './types';
+
+/**
+ * 端脑回的错 ⇒ **界面这一句人话**。
+ *
+ * ⚠️ **为什么要自己判**：大脑给的是**机器码**（4090 = 「重了」）⇒ ⇒ 界面
+ * 应当按码归族 ⇒ ⇒ 文案走**词表**（两端同一套）⇒ ⇒ 不把服务端那句原文
+ * 直接糊到界面上（服务端那句是中文 ⇒ ⇒ 英文界面里混一句中文）。
+ *
+ * ⚠️ **4090 单独说**（2026-12-03「连点添加」那一刀）⇒ ⇒ 「这把钥匙已经
+ * 加过了」与「已经有一样的东西了」**不是一回事** ⇒ ⇒ 前者要说清**是哪个
+ * 动作重复了**。
+ */
+function providerErrorMessage(
+  status: number,
+  body: string,
+  t: (key: string) => string,
+): string {
+  const code = parseTelencephalonErrorCode(body);
+  if (code === 4090) return t('models.providerAlreadyExists');
+  const kind = telencephalonFailureKind(code);
+  if (kind) return t(`failure.kind.${kind}`);
+  return `Failed to add provider: ${status}`;
+}
 
 export function AddProviderModal({
   isOpen,
@@ -27,6 +54,13 @@ export function AddProviderModal({
     enabled: true,
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // ⚠️⚠️ **in-flight 闩**（2026-12-03「连点添加」那一刀）——
+  //
+  // ⚠️ **为什么 `loading` 不够**：`loading` 只是把**按钮**画成转圈 ⇒ ⇒
+  // handler 本身**仍能被再触发**（双击 / 回车 / 自动化）⇒ ⇒ 必须有一道
+  // **同步**的闩 ⇒ ⇒ 用 ref —— `state` 更新是异步的 ⇒ ⇒ 同一个 tick 里
+  // 读到的 `isSubmitting` 还是旧值 ⇒ ⇒ 拿 state 当闩会漏。
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [showAutoMatchDialog, setShowAutoMatchDialog] = useState(false);
   const [fetchedProviderId, setFetchedProviderId] = useState<string | null>(null);
@@ -42,6 +76,11 @@ export function AddProviderModal({
 
   const handleAddProvider = async () => {
     if (!formData.name) return;
+    // ⚠️ **同一时刻只许有一个请求在飞** ⇒ ⇒ 连点两下 ⇒ ⇒ 第二个直接
+    // ⇒ ⇒ **被挡在门外**（不去发第二个请求）⇒ ⇒ 大脑那边也就只看到一次。
+
+    if (submittingRef.current) return;
+    submittingRef.current = true;
 
     setIsSubmitting(true);
     setError(null);
@@ -70,7 +109,7 @@ export function AddProviderModal({
 
         if (!response.ok) {
           const errorBody = await response.text();
-          throw new Error(`Failed to add provider: ${response.status} ${errorBody}`);
+          throw new Error(providerErrorMessage(response.status, errorBody, t));
         }
 
         try {
@@ -102,6 +141,7 @@ export function AddProviderModal({
       console.error('Failed to add provider:', error);
       setError(errorMessage);
     } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
@@ -191,8 +231,8 @@ export function AddProviderModal({
             <Button
               variant="primary"
               onClick={handleAddProvider}
+              disabled={!formData.name || !formData.api_base || isSubmitting}
               loading={isSubmitting}
-              disabled={!formData.name || !formData.api_base}
             >
               {t('common.add')}
             </Button>

@@ -1164,6 +1164,52 @@ export function neuronCatalogOnDisk(entry: {
 }
 
 /**
+ * **目录条目的裸名 id** —— 去掉 engine 前缀（`asr/x` → `x`；`llm/a/b` →
+ * `a/b`，按**第一个**斜杠拆）。
+ *
+ * ⚠️ 与移动端 `NeuronCatalogEntry.modelId` **逐字同源** ⇒ ⇒ 两端下发链
+ * 点名的 id 是同一个 ⇒ ⇒ 「界面显示的」与「端脑解析的」不会分叉。
+ */
+export function neuronModelId(id: string): string {
+  const s = (id ?? '').trim();
+  const i = s.indexOf('/');
+  return i >= 0 ? s.slice(i + 1) : s;
+}
+
+/**
+ * **盘上有的本地模型，按能力档分组**（裸名 id）—— 与移动端
+ * `localOnDiskIdsByCapability` **逐字同源**。
+ *
+ * ⚠️ **为什么要有这一层**（2026-12-04 用户逐字，移动端先补，桌面端
+ * 2026-12-06 补齐）：asr/tts 那两档的目录面本地条目**被挡在候选外**
+ * （端脑按 id 解析 ⇒ 内置目录那套 id 要**注册**了才解析得到）⇒ ⇒
+ * 「已注册面」在产品里是**空的**（没人设 `NEURON_TTS_RUNTIME`）⇒ ⇒
+ * 「下载完就能选」落空 ⇒ ⇒ 用户装了 42 MB 的 `vits-zh-aishell3` 却在下拉
+ * 里看不见它。
+ *
+ * ⚠️ **判据只有一把尺**（`neuronCatalogOnDisk`）⇒ ⇒ 「目录里有、目录是
+ * 空的」那种空目录**不算**（真机读数：available=true 而 size_bytes=0／
+ * file_count=0 ⇒ 那个目录**是空的**）。
+ */
+export function localOnDiskIdsByCapability(
+  entries: readonly NeuronCatalogEntry[],
+): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const entry of entries ?? []) {
+    if (!neuronCatalogOnDisk(entry)) continue;
+    const id = neuronModelId(entry.id);
+    if (!id) continue;
+    for (const cap of entry.capabilities ?? []) {
+      const c = (cap ?? '').trim().toLowerCase();
+      if (!c) continue;
+      const list = out[c] ?? (out[c] = []);
+      if (!list.includes(id)) list.push(id);
+    }
+  }
+  return out;
+}
+
+/**
  * **这条目录条目要不要注册成 ASR 引擎** —— 纯函数。
  *
  * ⚠️ **引擎名不猜**：目录条目自带 `engine_impl`（大脑自报的真 AsrImpl

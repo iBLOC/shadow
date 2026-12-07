@@ -753,6 +753,15 @@ ClientToolRegistry buildMobileClientTools({
   // 不去动它们 ⇒ ⇒ 改成**可空** ＋ 缺了就**明确失败** ⇒ ⇒ 「没接线」
   // 绝不会长得像「成功了」。
   Future<void> Function(String? path)? setChatBackgroundPath,
+  // ⚠️ **对话里刚发的那张图**（2026-12-04）—— `set_chat_background` 的
+  // `attached=true` 那一半：**可空**（理由同上面那几条：既有测试构造注册表
+  // 的地方不必全改）⇒ 不接 ⇒ 工具对 `attached=true` **响亮失败**
+  // （「没接线」绝不长得像「设好了」）。
+  //
+  // ⚠️ 选取与落盘都在宿主那一半（**资料库优先、缓存兜底**，见
+  // `ChatBackgroundService.resolveFromConversation`）⇒ ⇒ **模型只说
+  // `attached=true`，从不递路径或 id** ⇒ ⇒ 不存在「模型指哪读哪」的面。
+  Future<String> Function()? resolveAttachedBackground,
   // ⚠️ **资料库的归档那一半**（2026-11-20）—— **可空**（理由同上那几条：
   // 既有测试构造注册表的地方不必全改）⇒ 不传 ⇒ **不归档**：图在会话里
   // 照旧能看，只是资料库里没有、重开会话取不回 —— **如实降级**（结果里
@@ -883,6 +892,7 @@ ClientToolRegistry buildMobileClientTools({
     accessibility: accessibilityOps,
     intent: intentOps,
     setChatBackgroundPath: setChatBackgroundPath,
+    resolveAttachedBackground: resolveAttachedBackground,
   );
   return ClientToolRegistry([
     ClientTool(
@@ -1202,15 +1212,20 @@ ClientToolRegistry buildMobileClientTools({
     ClientTool(
       name: 'set_chat_background',
       description:
-          'Set the chat background of this app to a picture from the phone album, or clear it back to the default. Call photos_list_recent first to get a contentUri, then pass that contentUri here.',
+          'Set the chat background of this app to a picture, or clear it back to the default. If the picture is the one the user attached in this conversation, pass attached=true (do not call photos_list_recent in that case). Otherwise call photos_list_recent first to get a contentUri, then pass that contentUri here.',
       capability: Capability.photos,
       parameters: <String, dynamic>{
         'type': 'object',
         'properties': <String, dynamic>{
+          'attached': <String, dynamic>{
+            'type': 'boolean',
+            'description':
+                'true = use the image the user most recently sent in this conversation as the background. The file is already inside the app (the app kept a copy when the user sent it), so no album access is involved. Prefer this when the user sent the picture they want. Leave it out when using content_uri or clear.',
+          },
           'content_uri': <String, dynamic>{
             'type': 'string',
             'description':
-                'The contentUri of the photo to use as the chat background, exactly as photos_list_recent returned it (for example content://media/external/images/media/123). Leave it out when clear is true.',
+                'The contentUri of the photo to use as the chat background, exactly as photos_list_recent returned it (for example content://media/external/images/media/123). Leave it out when clear or attached is true.',
           },
           'clear': <String, dynamic>{
             'type': 'boolean',

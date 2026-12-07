@@ -492,17 +492,79 @@ pub async fn provider_add_preset(
     preset_id: String,
     api_key: Option<String>,
 ) -> Result<ProviderEntry, String> {
-    let body = json!({
-        "preset_id": preset_id,
-        "api_key": api_key,
-    });
-    let raw = brain_post(&brain_base(), "/models/providers", body).await?;
-    entry_from_brain(&raw)
+    provider_add_preset_at(&brain_base(), preset_id, api_key).await
 }
 
 /// 自定义供应商 —— 用户自己给名字、地址、API 标准、key。
 #[tauri::command]
 pub async fn provider_add_custom(
+    name: String,
+    base_url: String,
+    api_standard: String,
+    api_key: Option<String>,
+) -> Result<ProviderEntry, String> {
+    provider_add_custom_at(&brain_base(), name, base_url, api_standard, api_key).await
+}
+
+/// ⚠️⚠️ **建完供应商 ⇒ ⇒ 立刻拉一次模型清单**（2026-12-03「加完选不到」那一刀）——
+///
+/// ⚠️ **为什么这一格是承重的**：端脑那边**新建**的条目 `models` 是**空的**
+/// （`models: req.models.unwrap_or_default()`）⇒ ⇒ 而「**全局默认模型**」那个
+/// 下拉的候选**只**从 `models[]` 合成（桌面端 `capabilityDefaults.ts` 的
+/// `capabilityCandidatesByCapability`）⇒ ⇒ **不拉 ⇒ ⇒ 新供应商一条候选都
+/// 没有** ⇒ ⇒ 「加完在设置里选不到它」⇒ ⇒ 而且**重启也修不好**（数据压根
+/// 没在盘上 ⇒ ⇒ 那是「存得进去、用不了」的同族病）。
+/// ⇒ ⇒ 与移动端（`providers_screen.dart`）／桌面 web（`AddProviderModal.tsx`）
+/// ⇒ ⇒ **同一个顺序、同一个端点**（`POST /models/providers/{id}/fetch-models`）。
+///
+/// ⚠️ **拉取失败不许把「接入」判成失败** —— 供应商已经建好（写面已生效）
+/// ⇒ ⇒ 失败的原因由**大脑记在供应商自己身上**（`last_error`）⇒ ⇒ 这里只记
+/// ⇒ ⇒ 一条日志 ⇒ ⇒ 不许把「拉不到模型」说成「没加上」（失败长得像成功）。
+async fn fetch_models_best_effort(base: &str, id: &str) -> Option<ProviderEntry> {
+    match brain_post(
+        base,
+        &format!("/models/providers/{}/fetch-models", id),
+        json!({}),
+    )
+    .await
+    {
+        Ok(_) => match brain_get(base, "/models/providers").await {
+            Ok(raw) => entries_from_brain(&raw)
+                .ok()
+                .and_then(|es| es.into_iter().find(|e| e.id == id)),
+            Err(e) => {
+                tracing::warn!("provider model list read-back failed for {id}: {e}");
+                None
+            }
+        },
+        Err(e) => {
+            tracing::warn!("provider model fetch failed for {id}: {e}");
+            None
+        }
+    }
+}
+
+/// 按预设添加（**地址单独一个参数** ⇒ ⇒ 单测能把它指向**假大脑**）。
+async fn provider_add_preset_at(
+    base: &str,
+    preset_id: String,
+    api_key: Option<String>,
+) -> Result<ProviderEntry, String> {
+    let body = json!({
+        "preset_id": preset_id,
+        "api_key": api_key,
+    });
+    let raw = brain_post(base, "/models/providers", body).await?;
+    let entry = entry_from_brain(&raw)?;
+    // ⚠️ **建完立刻拉模型清单**（见 `fetch_models_best_effort` 那段说明）。
+    Ok(fetch_models_best_effort(base, &entry.id)
+        .await
+        .unwrap_or(entry))
+}
+
+/// 自定义供应商（**地址单独一个参数** ⇒ ⇒ 单测能把它指向**假大脑**）。
+async fn provider_add_custom_at(
+    base: &str,
     name: String,
     base_url: String,
     api_standard: String,
@@ -516,8 +578,12 @@ pub async fn provider_add_custom(
         "provider_type": standard.as_str(),
         "api_key": api_key,
     });
-    let raw = brain_post(&brain_base(), "/models/providers", body).await?;
-    entry_from_brain(&raw)
+    let raw = brain_post(base, "/models/providers", body).await?;
+    let entry = entry_from_brain(&raw)?;
+    // ⚠️ **建完立刻拉模型清单**（见 `fetch_models_best_effort` 那段说明）。
+    Ok(fetch_models_best_effort(base, &entry.id)
+        .await
+        .unwrap_or(entry))
 }
 
 #[tauri::command]
@@ -677,6 +743,10 @@ pub fn new_manager() -> ProviderManager {
 #[cfg(test)]
 mod tests {
     use super::*;
+    // ⚠️ **假大脑**（wiremock）—— 「加完要拉模型清单」那一格必须**真的**发过
+    // ⇒ ⇒ 那个请求 ⇒ ⇒ 判据落在**行为**上，不是落在「源码里出现过那一句」上。
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
 
     /// 大脑回的一条供应商（最小形状）。
     fn brain_entry(extra: Value) -> Value {
@@ -928,6 +998,83 @@ mod tests {
         );
     }
 
+    // ═══════════════════════════════════════════════════════════════════
+    // 「**建完要立刻拉模型清单**」这一格（2026-12-03「加完选不到」那一刀）
+    // ═══════════════════════════════════════════════════════════════════
+
+    /// ⚠️⚠️ **加完供应商 ⇒ ⇒ 大脑那边那条的 `models` 是空的** ⇒ ⇒ 而「全局
+    /// 默认模型」那个下拉的候选**只**从 `models[]` 合成 ⇒ ⇒ 不拉 ⇒ ⇒
+    /// **新供应商一条候选都没有** ⇒ ⇒ 「加完在设置里选不到它」⇒ ⇒ 而且
+    /// ⇒ ⇒ **重启也修不好**（数据压根没在盘上）。
+    ///
+    /// ⇒ ⇒ 治法＝**建完立刻拉一次**（与移动端／桌面 web 同一顺序、同一端点）
+    /// ⇒ ⇒ 这一条钉的就是「**那一次 fetch-models 真的被调了**」。
+    #[tokio::test]
+    async fn adding_a_provider_also_fetches_its_model_list() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/models/providers"))
+            .respond_with(ResponseTemplate::new(201).set_body_json(brain_entry(json!({}))))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/models/providers/p1/fetch-models"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/models/providers"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!([brain_entry(json!({}))])),
+            )
+            .mount(&server)
+            .await;
+
+        let entry = provider_add_preset_at(
+            &server.uri(),
+            "openai".to_string(),
+            Some("sk-x".to_string()),
+        )
+        .await
+        .expect("加供应商必须成功");
+        assert_eq!(entry.id, "p1");
+
+        // ⚠️ **判据**：那一次 `fetch-models` **真的被调了**（wiremock 的期望
+        // ⇒ ⇒ 没满足就会红）⇒ ⇒ 「加完在设置里选不到」那一格被堵住。
+        // ⚠️ wiremock 的 `verify` 返回 `()`（期望未满足时它自己 panic，
+        // 并打印没被满足的那条 mock）⇒ 不能再 `.expect` ⇒
+        // 「建完没拉清单」的失败语义由 verify 自己说出。
+        server.verify().await;
+    }
+
+    /// ⚠️ **拉模型失败不许把「接入」判成失败** —— 供应商已经建好（写面已生效）
+    /// ⇒ ⇒ 失败的原因由**大脑记在供应商自己身上**⇒ ⇒ 这里只记日志。
+    #[tokio::test]
+    async fn a_failed_model_fetch_does_not_fail_the_add() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/models/providers"))
+            .respond_with(ResponseTemplate::new(201).set_body_json(brain_entry(json!({}))))
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/models/providers/p1/fetch-models"))
+            .respond_with(ResponseTemplate::new(500).set_body_string("upstream is down"))
+            .mount(&server)
+            .await;
+
+        let entry = provider_add_preset_at(
+            &server.uri(),
+            "openai".to_string(),
+            Some("sk-x".to_string()),
+        )
+        .await
+        .expect("⚠️ 拉模型失败**不许**把「接入」判成失败（供应商已经建好了）");
+        assert_eq!(entry.id, "p1");
+    }
     #[tokio::test]
     async fn a_brain_that_is_not_there_says_so() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")

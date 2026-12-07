@@ -716,4 +716,257 @@ void main() {
       expect(old.served, isEmpty);
     });
   });
+
+  /// ⚠️⚠️ **2026-12-06 用户逐字**：「生成图片的模型我没有下载 mossimage
+  /// 但是还是能选是为什么」⇒ ⇒ 根因：**目录面里「还没下载」的本地权重被
+  /// 整档并进下拉**（`image_gen` 在 `catalogResolvedTiers` 里、而**不在**
+  /// `cloudOnlyUnionTiers` 里 ⇒ ⇒ 内置目录那半**整档并**）⇒ ⇒ 选它 ⇒ ⇒
+  /// 出图时端脑按 id 去引擎注册表找 ⇒ ⇒ 没下载就没注册 ⇒ ⇒
+  /// `ModelNotRegistered`（**存得进去、用不了**）。
+  ///
+  /// ⚠️ **判据是端脑那一列 `available`（盘上真的有吗）** ⇒ ⇒ 客户端只搬运。
+  group('本地候选：没下载的权重不许进下拉（2026-12-06 那一刀）', () {
+    test('⚠️ 本地（内置目录）候选 available=false ⇒ 不进下拉', () {
+      final out = capabilityOptionsByCapability(
+        const {
+          'image_gen': [
+            CapabilityModelCandidate(
+              id: 'moss-image',
+              label: '本地 neuron（内置） · moss-image',
+              available: false,
+            ),
+            CapabilityModelCandidate(
+              id: 'cogview-4',
+              label: 'Zhipu · CogView-4',
+              cloud: true,
+            ),
+          ],
+        },
+        const ['image_gen'],
+        const {'image_gen': <String>[]},
+      );
+      expect(
+        out['image_gen']!.map((o) => o.id).toList(),
+        ['cogview-4'],
+        reason: 'moss-image 没下载 ⇒ 选了必然 ModelNotRegistered ⇒ 不许进下拉',
+      );
+    });
+
+    test('⚠️ 本地候选 available=true ⇒ 进下拉（下载过就选得动）', () {
+      final out = capabilityOptionsByCapability(
+        const {
+          'image_gen': [
+            CapabilityModelCandidate(
+              id: 'moss-image',
+              label: '本地 neuron（内置） · moss-image',
+              available: true,
+            ),
+          ],
+        },
+        const ['image_gen'],
+        const {'image_gen': <String>[]},
+      );
+      expect(out['image_gen']!.map((o) => o.id).toList(), ['moss-image']);
+    });
+
+    test('⚠️ available 缺席（老端脑没这字段）⇒ 照旧进下拉', () {
+      final out = capabilityOptionsByCapability(
+        const {
+          'image_gen': [
+            CapabilityModelCandidate(
+              id: 'moss-image',
+              label: '本地 neuron（内置） · moss-image',
+            ),
+          ],
+        },
+        const ['image_gen'],
+        const {'image_gen': <String>[]},
+      );
+      expect(
+        out['image_gen']!.map((o) => o.id).toList(),
+        ['moss-image'],
+        reason: '「判不了」不许被当成「没有」⇒ ⇒ 老端脑不许把候选清空',
+      );
+    });
+
+    test('⚠️ 云候选不受这一格约束（云模型不在本机跑）', () {
+      final out = capabilityOptionsByCapability(
+        const {
+          'image_gen': [
+            CapabilityModelCandidate(
+              id: 'cogview-4',
+              label: 'Zhipu · CogView-4',
+              cloud: true,
+              available: false,
+            ),
+          ],
+        },
+        const ['image_gen'],
+        const {'image_gen': <String>[]},
+      );
+      expect(out['image_gen']!.map((o) => o.id).toList(), ['cogview-4']);
+    });
+
+    test('⚠️ 负控：已注册面里的 id 不受这一格约束（注册过就解析得到）', () {
+      final out = capabilityOptionsByCapability(
+        const {
+          'image_gen': [
+            CapabilityModelCandidate(
+              id: 'moss-image',
+              label: '本地 neuron（内置） · moss-image',
+              available: false,
+            ),
+          ],
+        },
+        const ['image_gen'],
+        const {
+          'image_gen': ['moss-image'],
+        },
+      );
+      expect(
+        out['image_gen']!.map((o) => o.id).toList(),
+        ['moss-image'],
+        reason: '已注册面是「端脑此刻真的解析得到」的那一份 ⇒ 不许被目录面的标志挡掉',
+      );
+    });
+
+    test('⚠️ 搬运判据：端脑那一列 available 真的被带进候选', () {
+      final out = capabilityCandidatesByCapability([
+        const RegisteredProvider(
+          id: 'builtin-neuron',
+          name: '本地 neuron（内置）',
+          baseUrl: 'http://127.0.0.1:60080',
+          apiStandard: 'openai',
+          enabled: true,
+          builtin: true,
+          providerType: 'neuron',
+          models: [
+            RegisteredModel(
+              id: 'moss-image',
+              name: 'moss-image',
+              capability: 'image_gen',
+              available: false,
+            ),
+            RegisteredModel(
+              id: 'moss-image-2',
+              name: 'moss-image-2',
+              capability: 'image_gen',
+              available: true,
+            ),
+          ],
+        ),
+      ]);
+      expect(
+        out['image_gen']!.map((c) => (c.id, c.available)).toList(),
+        [
+          ('moss-image', false),
+          ('moss-image-2', true),
+        ],
+        reason: '不搬运这一列 ⇒ ⇒ 下拉里分不出「有没有下载」',
+      );
+      expect(out['image_gen']!.every((c) => c.cloud == false), isTrue);
+    });
+  });
+
+  group('盘上有的本地模型也并进来（2026-12-06 查出来的两端不同形）', () {
+    // ⚠️ **为什么要有这一格**：asr/tts 那两档的目录面本地条目被
+    // 「端脑按 id 解析」挡在外面 ⇒ ⇒ 产品里「已注册面」是**空的**（没人设
+    // NEURON_TTS_RUNTIME）⇒ ⇒ 「下载完就能选」落空 ⇒ ⇒ 用户装了 42 MB 的
+    // vits-zh-aishell3 却在下拉里看不见它。
+    //
+    // ⚠️ 移动端 2026-12-04 补过这一段、桌面端一直没补 ⇒ ⇒ **两端不同形**
+    // ⇒ ⇒ 桌面端 2026-12-06 补齐，两端各钉一条同款判据。
+    final ttsCatalog = <String, List<CapabilityModelCandidate>>{
+      'tts': [
+        const CapabilityModelCandidate(
+          id: 'vits-zh-aishell3',
+          label: '本地 neuron（内置） · vits-zh-aishell3',
+          available: true,
+        ),
+        const CapabilityModelCandidate(
+          id: 'mimo-v2.5-tts',
+          label: 'Xiaomi MiMo · mimo-v2.5-tts',
+          cloud: true,
+        ),
+      ],
+    };
+
+    test('下载完的本地模型 ⇒ 进 tts 下拉（裸名 id）', () {
+      final out = capabilityOptionsByCapability(
+        ttsCatalog,
+        const ['tts'],
+        const {'tts': <String>[]},
+        localOnDisk: const {'tts': <String>['vits-zh-aishell3']},
+      );
+      expect(out['tts']!.map((o) => o.id).toList(), [
+        'mimo-v2.5-tts',
+        'vits-zh-aishell3',
+      ]);
+    });
+
+    test('负控：不在「盘上」那张表里 ⇒ 不许进下拉（没下载＝选了必然失败）', () {
+      final out = capabilityOptionsByCapability(
+        ttsCatalog,
+        const ['tts'],
+        const {'tts': <String>[]},
+      );
+      expect(out['tts']!.map((o) => o.id).toList(), ['mimo-v2.5-tts']);
+    });
+
+    test('目录面里没有这一档 ⇒ 「盘上」那批也要列出来（不许整档跳过）', () {
+      final out = capabilityOptionsByCapability(
+        const {},
+        const ['tts'],
+        const {'tts': <String>[]},
+        localOnDisk: const {'tts': <String>['vits-zh-aishell3']},
+      );
+      expect(out['tts']!.map((o) => o.id).toList(), ['vits-zh-aishell3']);
+    });
+  });
+
+  group('localOnDiskIdsByCapability —— 盘上事实按能力档分组', () {
+    test('下载完的那枚 ⇒ 归到它那一档（裸名 id）', () {
+      final out = localOnDiskIdsByCapability([
+        const NeuronCatalogEntry(
+          id: 'tts/vits-zh-aishell3',
+          engine: 'tts',
+          available: true,
+          // ⚠️ **真值**：42,148,978 B ／ 7 件（int8 onnx 39,870,124 ＋
+          // lexicon 2,042,943 ＋ tokens 1,671 ＋ 四个 .fst 234,240）。
+          sizeBytes: 42148978,
+          fileCount: 7,
+          capabilities: ['tts'],
+        ),
+      ]);
+      expect(out['tts'], ['vits-zh-aishell3']);
+    });
+
+    test('负控：目录里有、目录是空的（零字节＋零文件）⇒ 不算盘上', () {
+      final out = localOnDiskIdsByCapability([
+        const NeuronCatalogEntry(
+          id: 'tts/vits-zh-aishell3',
+          engine: 'tts',
+          available: true,
+          sizeBytes: 0,
+          fileCount: 0,
+          capabilities: ['tts'],
+        ),
+      ]);
+      expect(out['tts'], isNull);
+    });
+
+    test('负控：没下载的（available=false）⇒ 不算盘上', () {
+      final out = localOnDiskIdsByCapability([
+        const NeuronCatalogEntry(
+          id: 'tts/vits-zh-aishell3',
+          engine: 'tts',
+          available: false,
+          sizeBytes: 42148978,
+          fileCount: 7,
+          capabilities: ['tts'],
+        ),
+      ]);
+      expect(out['tts'], isNull);
+    });
+  });
 }

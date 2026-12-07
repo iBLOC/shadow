@@ -1,17 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { ProvidersPage } from '../../src/pages/ProvidersPage';
 
-// ⚠️⚠️ 内置供应商（neuron）—— 大脑自带的那个**本地模型**供应商。
+// ⚠️⚠️ **云供应商页不摆 neuron 卡**（2026-12-03 用户逐字：「在云供应商
+// 管理中移除neuron卡片」）—— 内置条目（neuron）是**本地引擎**的读视图，
+// 不是云供应商 ⇒ 整张卡不许出现在这一页；它的模型与下载入口住在
+// **模型页**（NeuronCatalogCard）。
 //
-// ⚠️ 它在注册表里**只读**（读视图里合成，不在存储里）⇒ ⇒ 界面**不能**给
-// 「启停 / 编辑 / 删除」—— 那些动作写不进去 ⇒ ⇒ 按下去只会拿到 400 ⇒ ⇒
-// 界面给一个必然失败的按钮 = 把「大脑拒了」包装成「界面坏了」。
-//
-// ⚠️⚠️ **但「选中哪个本地模型」是允许写的**（用户拍板 2026-11-03）⇒ ⇒
-// ⇒ ⇒ 那一条**要能选** ⇒ ⇒ 而**没下载的不能选**（选了也跑不起来 ⇒ ⇒
-// ⇒ ⇒ 大脑那边会拒 400 ⇒ ⇒ 界面不该给一个必然失败的选择）。
+// ⚠️ **正控承重**：同包里的云条目（OpenAI）必须**照常出现** ⇒ ⇒ 否则
+// 「过滤」与「整页坏了」长得一样。此前这一页钉的是「内置卡要有徽章、
+// 没下载的不能选」—— 那是 2026-12-03 裁定之前的判据，**判据过期**，
+// 不是实现退化（卡摘了 ⇒ 那些格自然不存在）。
 
 const invokeMock = vi.fn();
 
@@ -36,8 +35,7 @@ const PRESETS = [
   },
 ];
 
-// ⚠️ 内置条目的模型 ＝ neuron's **目录**（与 /v1/models 同一真相源）
-// ⇒ ⇒ 横跨**七种能力** ⇒ ⇒ 且含「目录里有、但还没下载」的。
+// ⚠️ 内置条目（新脑形状：`builtin: true`）。
 const builtinEntry = {
   id: 'builtin-neuron',
   name: '本地 neuron（内置）',
@@ -48,13 +46,6 @@ const builtinEntry = {
   selected_model: 'qwen3-0.6b',
   models: [
     { id: 'qwen3-0.6b', display_name: 'qwen3-0.6b', capability: 'llm', available: true },
-    { id: 'whisper-base', display_name: 'whisper-base', capability: 'asr', available: true },
-    {
-      id: 'not-downloaded-yet',
-      display_name: 'not-downloaded-yet',
-      capability: 'llm',
-      available: false,
-    },
   ],
 };
 
@@ -91,61 +82,41 @@ describe('ProvidersPage built-in provider card', () => {
     });
   });
 
-  it('marks the built-in provider with a badge', async () => {
+  it('⚠️ built-in (neuron) card must NOT appear; the cloud card stays (positive control)', async () => {
     render(<ProvidersPage />);
-    await screen.findByRole('heading', { name: '本地 neuron（内置）' });
-    expect(screen.getByText('providers.builtinBadge')).toBeInTheDocument();
+    // ⚠️ neuron 卡整张不在：名字、徽章、本地模型芯片都不许出现。
+    expect(
+      screen.queryByRole('heading', { name: '本地 neuron（内置）' }),
+    ).toBeNull();
+    expect(screen.queryByText('providers.builtinBadge')).toBeNull();
+    expect(screen.queryByText('qwen3-0.6b')).toBeNull();
+    // ⚠️ **正控**：云条目照常（卡、编辑、删除都在）。
+    await screen.findByRole('heading', { name: 'OpenAI' });
+    const card = cardOf('OpenAI');
+    expect(within(card).getByText('common.edit')).toBeInTheDocument();
+    expect(within(card).getByText('common.delete')).toBeInTheDocument();
   });
 
-  it('offers no edit / delete / toggle on the built-in card', async () => {
-    render(<ProvidersPage />);
-    await screen.findByRole('heading', { name: '本地 neuron（内置）' });
-    const card = cardOf('本地 neuron（内置）');
-    expect(within(card).queryByText('common.edit')).toBeNull();
-    expect(within(card).queryByText('common.delete')).toBeNull();
-    // ⚠️ 只剩一个按钮（「刷新模型」）⇒ ⇒ 启停开关也没有了。
-    expect(within(card).getAllByRole('button')).toHaveLength(1);
-  });
-
-  // ⚠️⚠️ **统一清单**：内置条目的模型 ＝ neuron's **目录** ⇒ ⇒ 每一条都带
-  // ⇒ ⇒ **能力** ⇒ ⇒ 而「还没下载」的**不许选**（选了也跑不起来）。
-  it('lists the whole catalog with capabilities and disables what is not downloaded', async () => {
-    render(<ProvidersPage />);
-    await screen.findByRole('heading', { name: '本地 neuron（内置）' });
-    const card = cardOf('本地 neuron（内置）');
-    const select = within(card).getByRole('combobox') as HTMLSelectElement;
-    const options = Array.from(select.querySelectorAll('option'));
-    const labels = options.map((o) => o.textContent);
-
-    expect(labels).toContain('llm · qwen3-0.6b');
-    expect(labels).toContain('asr · whisper-base');
-    // ⚠️ 没下载的那条**要点出来**（否则用户以为它能跑）。
-    // ⚠️ vitest 的 `expect` **没有** `(value, message)` 这种签名 ⇒ ⇒ TS2769
-    //   ⇒ ⇒ 改成先算布尔再断言（**语义不变**）。
-    const hasNotDownloadedLabel = labels.some(
-      (l) => l?.includes('not-downloaded-yet') && l.includes('providers.modelNotDownloaded'),
-    );
-    expect(hasNotDownloadedLabel).toBe(true);
-    // ⚠️ 没下载的**不许选**。
-    const notDownloaded = options.find((o) => o.textContent?.includes('not-downloaded-yet'));
-    expect(notDownloaded?.disabled).toBe(true);
-    // ⚠️ 已下载的**可以选**（正控：证明上一条不是「全都禁用了」）。
-    const downloaded = options.find((o) => o.textContent?.includes('qwen3-0.6b'));
-    expect(downloaded?.disabled).toBe(false);
-  });
-
-  it('asks the brain to remember the chosen local model', async () => {
-    render(<ProvidersPage />);
-    await screen.findByRole('heading', { name: '本地 neuron（内置）' });
-    const card = cardOf('本地 neuron（内置）');
-    const select = within(card).getByRole('combobox') as HTMLSelectElement;
-
-    await userEvent.selectOptions(select, 'whisper-base');
-
-    expect(invokeMock).toHaveBeenCalledWith('provider_select_model', {
-      id: 'builtin-neuron',
-      modelId: 'whisper-base',
+  // ⚠️ **「老脑形状（provider_type=neuron、无 builtin）」那一格归移动端**
+  // —— 桌面这份读视图经 Rust 映射层 ⇒ `provider_type` 到不了前端
+  // ⇒ 只认 `builtin`（见 ProvidersPage.loadAll 的注释）。
+  it('⚠️ a list that is ONLY builtin ⇒ empty state (filter lands before the empty check)', async () => {
+    invokeMock.mockImplementation((cmd: string) => {
+      switch (cmd) {
+        case 'provider_presets':
+          return Promise.resolve(PRESETS);
+        case 'provider_list':
+          return Promise.resolve([builtinEntry]);
+        default:
+          return Promise.resolve([]);
+      }
     });
+    render(<ProvidersPage />);
+    // 空态文案（t 透传 ⇒ 键即文案）＋ neuron 卡不在。
+    await screen.findByText('providers.empty');
+    expect(
+      screen.queryByRole('heading', { name: '本地 neuron（内置）' }),
+    ).toBeNull();
   });
 
   it('keeps every action on a normal provider card (positive control)', async () => {

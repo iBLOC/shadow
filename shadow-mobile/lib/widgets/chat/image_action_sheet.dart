@@ -246,6 +246,29 @@ Future<Uint8List?> _readOrNull(String path) async {
   }
 }
 
+/// **对着**一段**字节**弹那两个动作（长按）—— 预览页那一条路。
+///
+/// ⚠️ **动作只有一条路** ⇒ ⇒ 长按的落点一律走这里（聊天里的图、
+/// 资料库预览页都接这一份）⇒ ⇒ **不另写第二套**（抄第二份迟早漂）。
+///
+/// ⚠️ **可注入 [MediaActions]** ⇒ ⇒ 判据能造一个假通道。
+Future<void> showImageActionsForBytes(
+  BuildContext context,
+  Uint8List bytes, {
+  MediaActions? media,
+}) async {
+  final l10n = AppLocalizations.of(context);
+  if (l10n == null) return;
+  final action = await showImageActionSheet(
+    context,
+    labels: ImageActionLabels.of(l10n),
+  );
+  if (action == null) return;
+  // ⚠️ **等过原生那一侧** ⇒ ⇒ 页面可能已经被关掉 ⇒ ⇒ 不许再用 context。
+  if (!context.mounted) return;
+  await runImageAction(context, action, bytes, media: media);
+}
+
 /// **聊天里的一张图** —— 单击 ⇒ ⇒ 全屏预览；长按 ⇒ ⇒ 「保存到相册 /
 /// 分享到微信」。
 ///
@@ -277,17 +300,9 @@ class LongPressImage extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () => openImagePreview(context, bytes: bytes),
-      onLongPress: () async {
-        final l10n = AppLocalizations.of(context);
-        if (l10n == null) return;
-        final action = await showImageActionSheet(
-          context,
-          labels: ImageActionLabels.of(l10n),
-        );
-        if (action == null) return;
-        if (!context.mounted) return;
-        await runImageAction(context, action, bytes, media: media);
-      },
+      // ⚠️ **长按 ⇒ 走共享那一条动作路**（与预览页同一个入口）
+      // ⇒ ⇒ 这一处与别处不会各写一套。
+      onLongPress: () => showImageActionsForBytes(context, bytes, media: media),
       child: Image.memory(bytes, fit: fit),
     );
   }

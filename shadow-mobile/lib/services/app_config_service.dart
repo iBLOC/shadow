@@ -49,6 +49,16 @@ class AppConfigService {
   // ⇒ 存 false，其余（键缺失 / 值异常）一律回到默认 true。
   bool _backgroundKeepAlive = true;
 
+  // 「调试口：把整张大脑面敞给局域网（**免鉴权**）」—— **持久偏好，默认关**。
+  //
+  // ⚠️⚠️ 开了之后同一局域网里任何人都能读写这台大脑 ⇒ ⇒ 所以默认必须是关，
+  // 且**读不到配置 ⇒ 一律回默认关**（fail-closed：文件坏了不许把大脑敞开）。
+  bool _debugLanEnabled = false;
+
+  // 调试口要的端口（0 = 随机；真实端口由大脑读回）。只存「想要什么」——
+  // 「实际监听到哪」是运行态，由大脑说了算，不许拿配置冒充。
+  int _debugLanPort = 0;
+
   // 外观偏好（个人助理的外观是用户自己的）
   int? _accentColorValue;
   double? _glassIntensity;
@@ -163,6 +173,12 @@ class AppConfigService {
   /// 后台常驻（前台服务保活）开着吗？默认开。
   bool get backgroundKeepAlive => _backgroundKeepAlive;
 
+  /// 调试口（局域网 ＋ **免鉴权**）开着吗？**默认关。**
+  bool get debugLanEnabled => _debugLanEnabled;
+
+  /// 调试口要的端口（0 = 随机）。
+  int get debugLanPort => _debugLanPort;
+
   /// 用户选的主题色（ARGB int）— null 表示用默认中性色。
   int? get accentColorValue => _accentColorValue;
 
@@ -217,6 +233,9 @@ class AppConfigService {
         // 默认 true 的键只在**关**时落盘（与上面 brainStoppedByUser 同一
         // 套「只写非默认」的规矩，配置文件里不留默认壳）。
         if (!_backgroundKeepAlive) 'backgroundKeepAlive': false,
+        // ⚠️ 调试口：**默认关 ⇒ 只在开时落盘**（同一套「只写非默认」）。
+        if (_debugLanEnabled) 'debugLanEnabled': true,
+        if (_debugLanPort > 0) 'debugLanPort': _debugLanPort,
         if (_accentColorValue != null) 'accentColor': _accentColorValue,
         if (_glassIntensity != null) 'glassIntensity': _glassIntensity,
         if (_surfaceOverrideValue != null)
@@ -230,12 +249,11 @@ class AppConfigService {
           'shadowName': _shadowName,
         if (_tenantMigrationTarget != null)
           'tenantMigrationTarget': _tenantMigrationTarget,
-        // ⚠️ **只写非默认** —— 默认引擎是 **brain**（跟随能力页的默认模型）
-        // ⇒ ⇒ 配置文件里不留默认壳。
-        // ⚠️ 「android」现在**要写**（它是显式选择，不是默认）⇒ ⇒ 别把
-        // 用户明选的内置引擎当成默认壳抹掉。
-        if (_ttsEngineType != null && _ttsEngineType != 'brain')
-          'ttsEngineType': _ttsEngineType,
+        // ⚠️ **默认档不再是「写死 brain」**（2026-12-04 裁定：没配模型 ⇒ ⇒
+        // 默认 Android 内置）⇒ ⇒ **brain 也必须落盘** ⇒ ⇒ 否则用户明选
+        // 「大脑」那条腿 ⇒ ⇒ 重启后又被默认腿接管 ⇒ ⇒ 「配了等于没配」。
+        // ⚠️ **没选过 ⇒ ⇒ 不写**（那是「没配引擎」⇒ ⇒ 由默认腿兜底）。
+        if (_ttsEngineType != null) 'ttsEngineType': _ttsEngineType,
         if (_ttsExternalUrl != null && _ttsExternalUrl!.isNotEmpty)
           'ttsExternalUrl': _ttsExternalUrl,
       };
@@ -395,6 +413,12 @@ class AppConfigService {
     // 一律回到默认 true（与字段初始值同源，别让损坏文件悄悄关掉常驻）。
     final keepAlive = config['backgroundKeepAlive'];
     _backgroundKeepAlive = keepAlive is bool ? keepAlive : true;
+    // ⚠️ 只有**显式 true** 才算开 —— 键缺失 / 值异常一律回默认关
+    // （文件坏了不许把大脑敞给局域网）。
+    _debugLanEnabled = config['debugLanEnabled'] == true;
+    final dbgPort = config['debugLanPort'];
+    _debugLanPort =
+        (dbgPort is int && dbgPort > 0 && dbgPort <= 65535) ? dbgPort : 0;
     _accentColorValue = config['accentColor'] as int?;
     _glassIntensity = (config['glassIntensity'] as num?)?.toDouble();
     _surfaceOverrideValue = config['surfaceOverride'] as int?;
@@ -415,6 +439,8 @@ class AppConfigService {
     _legacyLanPurged = false;
     _brainStoppedByUser = false;
     _backgroundKeepAlive = true;
+    _debugLanEnabled = false;
+    _debugLanPort = 0;
     _accentColorValue = null;
     _glassIntensity = null;
     _surfaceOverrideValue = null;
@@ -494,6 +520,16 @@ class AppConfigService {
   /// 记下「后台常驻」开关（持久）。关 ⇒ 前台服务停掉、也不再自动拉起。
   Future<void> setBackgroundKeepAlive(bool value) async {
     _backgroundKeepAlive = value;
+    await _saveConfig();
+  }
+
+  /// 记下「调试口（局域网 ＋ **免鉴权**）」的开关与端口（持久）。
+  ///
+  /// ⚠️ **落盘 ≠ 生效** —— 大脑在 `start` **之前**读它 ⇒ 改了要重启大脑。
+  /// 端口传 0 / 越界 ⇒ 落 0（随机端口）。
+  Future<void> setDebugLan({required bool enabled, int port = 0}) async {
+    _debugLanEnabled = enabled;
+    _debugLanPort = (port > 0 && port <= 65535) ? port : 0;
     await _saveConfig();
   }
 

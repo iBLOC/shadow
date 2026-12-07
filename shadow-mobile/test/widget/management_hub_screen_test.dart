@@ -209,10 +209,10 @@ void main() {
       expect(find.text(l10n.memory), findsNothing);
       expect(find.text(l10n.libraryTitle), findsNothing);
       // 留下的卡（供应商／本地模型／MCP／技能／流程／代理）。
-      // ⚠️ 「在场」是这一面的承重，不是张数 —— 「Models」这个词在页面上
-      // 有两个合法落点（资源卡＋分区标题）⇒ 钉 findsWidgets 不钉 exactly(1)。
+      // ⚠️ 2026-12-04 用户逐字：「能力模型改为本地模型」⇒ 模型卡改叫
+      // 「Local models」（页面与卡同一个名字）⇒ 判据跟着翻。
       expect(find.text(l10n.providers), findsOneWidget);
-      expect(find.text(l10n.models), findsWidgets);
+      expect(find.text(l10n.modelsLocal), findsOneWidget);
       expect(find.text(l10n.mcp), findsOneWidget);
       expect(find.text(l10n.skills), findsOneWidget);
       expect(find.text(navLabel(l10n, 'surface.flows')), findsOneWidget);

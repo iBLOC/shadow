@@ -25,7 +25,7 @@
  *   ❹ **新增路由不在门型表里** ⇒ ⇒ 默认 403；但若它被 merge 在**门罩之外**
  *     ⇒ ⇒ 反而**裸奔**（任何能打到这个端口的人都能改默认模型）。
  *
- * ## 十条
+ * ## 十五条（下面列的是主体面；判据总数以代码里的 RULE_COUNT 为准）
  *
  *   F1 真源面：大脑面必须真的有那份配置模块（`model_defaults`）＋ 那条路由。
  *   F2 下线面：端脑面那条 `capability-defaults` **不许回来**（配置面已迁走）。
@@ -46,6 +46,10 @@
  *   F11 线形面：那份载荷必须是**平铺两张表**（`defaults` / `lobe_defaults`）
  *      ⇒ ⇒ 嵌套两层 ⇒ ⇒ serde **静默丢字段** ⇒ ⇒ 「写进去了、界面说改好了、
  *      其实存的是空的」（失败长得像成功）⇒ ⇒ 两端客户端与大脑面**同形**。
+ *   F15 VAD 面：端脑那一档必须**真服务**它（`neuron_available_capabilities`
+ *      里有 `vad` ＋ `REGISTRY_BACKED` 里有 `vad` ＋ 候选 id 走
+ *      `vad_registry.list_registered()`）⇒ ⇒ 否则「词表有、端脑不服务」
+ *      那一族又回来了（客户端把它标成用不了，而它其实能用）。
  *
  * ## 用法
  *
@@ -67,7 +71,7 @@ const MOBILE_ROOT = join(REPO_ROOT, 'shadow-mobile');
 const DESKTOP_ROOT = join(REPO_ROOT, 'shadow-desktop');
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 14;
+export const RULE_COUNT = 15;
 
 /** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则 ⇒ ⇒ 不用怕反斜杠被吃）。 */
 export function hits(src, needle) {
@@ -460,6 +464,35 @@ export function evaluate(sources) {
     }
   }
 
+  // ── F15 VAD 面（端脑真服务那一档 ＋ 候选 id 走它自己的注册表）────────────
+  //
+  // ⚠️ **为什么这一条必须存在**（2026-12-07）：neuron 那一侧**真的**有
+  // `/v1/audio/vad` ＋ `vad_registry`（Silero VAD ⇒ ⇒ 1.8 MB 权重）⇒ ⇒
+  // 端脑的能力词表里那一档从「**词表有、端脑不服务**」变成「**端脑真服务**」
+  // ⇒ ⇒ 三件事必须**同时**钉住（少一件 ⇒ ⇒ 客户端那一档就是废的）：
+  //   ❶ `neuron_available_capabilities()` 里有 `Capability::Vad`
+  //      ⇒ ⇒ 否则端脑对外说「这一档用不了」⇒ ⇒ 客户端把它标成不可用
+  //      （失败长得像成功）。
+  //   ❷ `REGISTRY_BACKED` 里有 `Capability::Vad`
+  //      ⇒ ⇒ 否则客户端那一档**连下拉都没有**（端脑明明能服务它）。
+  //   ❸ `registered_engine_ids` 走 `vad_registry.list_registered()`
+  //      ⇒ ⇒ 候选 id 必须取自**端脑解析得到的那套命名空间**（目录面那套
+  //      端脑解析不到 ⇒ ⇒ 存得进去、用不了）。
+  {
+    const neuronAvail = structBlock(telManifest, 'pub fn neuron_available_capabilities');
+    if (hits(neuronAvail, 'Capability::Vad') === 0) {
+      add('F15', 'telencephalon/src/lobes/manifest.rs', 'neuron_available_capabilities 里没有 vad（端脑对外会说这一档用不了）');
+    }
+    const regBacked = section(telManifest, 'REGISTRY_BACKED', 'fn as_str(');
+    if (hits(regBacked, 'Capability::Vad') === 0) {
+      add('F15', 'telencephalon/src/lobes/manifest.rs', 'vad 不在 REGISTRY_BACKED 里（客户端那一档连下拉都没有）');
+    }
+    const missing = requireAll(telLobeApi, ['vad_registry.list_registered()']);
+    if (missing.length) {
+      add('F15', 'telencephalon/src/api/lobe_manifest.rs', '缺 ' + missing.join(' / '));
+    }
+  }
+
   return findings;
 }
 
@@ -512,7 +545,7 @@ export function fixtureTelLobeApi() {
     "fn get_capability_catalog(State(s): State<AppState>) -> impl IntoResponse { Json(capability_catalog_view(&s)) }",
     "struct CapabilityCatalogView { capabilities: Vec<&'static str>, voices: BTreeMap<String, Vec<String>> }",
     "fn capability_catalog_view(state: &AppState) -> CapabilityCatalogView { let voices = state.provider_store.as_ref().map(|s| s.voice_catalog()).unwrap_or_default(); CapabilityCatalogView { capabilities: vec![], voices } }",
-    "fn registered_engine_ids(state: &AppState, capability: Capability) -> Vec<String> { match capability { Capability::Rerank => neuron_state.rerank_registry.list_registered(), Capability::Embedding => neuron_state.embedding_registry.list_registered(), _ => Vec::new() } }",
+    "fn registered_engine_ids(state: &AppState, capability: Capability) -> Vec<String> { match capability { Capability::Rerank => neuron_state.rerank_registry.list_registered(), Capability::Embedding => neuron_state.embedding_registry.list_registered(), Capability::Vad => neuron_state.vad_registry.list_registered(), _ => Vec::new() } }",
     '#[tokio::test] async fn the_capability_defaults_route_does_not_come_back() { }',
   ].join(NL);
 }
@@ -554,9 +587,13 @@ export function fixture(over = {}) {
       '    Capability::Embedding,',
       '];',
       'pub fn per_lobe_capable(&self) -> bool { true }',
+      // ⚠️ **VAD 那一档**（F15 的夹具）—— neuron 那条路真的服务它 ⇒ ⇒ 端脑
+      // 对外也得说「服务」⇒ ⇒ 少这一行 ⇒ ⇒ F15 立刻红。
+      'pub fn neuron_available_capabilities() -> HashSet<Capability> { let mut set = HashSet::new(); set.insert(Capability::Vad); set }',
       'pub const REGISTRY_BACKED: [Capability; 7] = [',
       '    Capability::Rerank,',
       '    Capability::Embedding,',
+      '    Capability::Vad,',
       '];',
       "pub fn as_str(self) -> &'static str { \"\" }",
     ].join(NL),
@@ -637,8 +674,14 @@ function selfTest() {
     // ⚠️ **只打掉「校验」那一半** —— 整个函数换掉 ⇒ ⇒ 连 F1 要的
     // `pub fn validate` 也一起没了 ⇒ ⇒ 变异「牵连别的判据」。
     ['F5', { encDefaults: fixtureEncDefaults().replace('Capability::parse', 'not_a_parse').replace('unknown capability', 'nothing').replace('unknown lobe', 'nothing').replace('llm per-lobe selection lives on the routing face', 'nothing') }],
-    ['F6', { telManifest: "pub const PER_LOBE_CAPABLE: [Capability; 6] = []; pub fn per_lobe_capable(&self) -> bool { true } pub const REGISTRY_BACKED: [Capability; 5] = []; pub fn as_str(self) -> &'static str { \"\" }" }],
+    // ⚠️ **保留 `vad`**（2026-12-07）—— 这一条只打 rerank / embedding 那两档
+    // ⇒ ⇒ 整份换掉 ⇒ ⇒ 连 **F15 要的 `vad`** 也一起没了 ⇒ ⇒ 变异「牵连
+    // 别的判据」⇒ ⇒ 自检量不准「恰好命中自己那条」。
+    ['F6', { telManifest: "pub fn neuron_available_capabilities() -> HashSet<Capability> { let mut set = HashSet::new(); set.insert(Capability::Vad); set } pub const PER_LOBE_CAPABLE: [Capability; 6] = []; pub fn per_lobe_capable(&self) -> bool { true } pub const REGISTRY_BACKED: [Capability; 5] = [Capability::Vad]; pub fn as_str(self) -> &'static str { \"\" }" }],
     ['F7', { telSlots: 'LobeModelSlots { name: "temporal", slots: vec![] }' }],
+    // ⚠️ **只打掉 `vad` 那一格**（F15）—— rerank / embedding 两档留着 ⇒ ⇒
+    // F6 仍然绿 ⇒ ⇒ 「恰好命中自己那条」量得准。
+    ['F15', { telManifest: "pub fn neuron_available_capabilities() -> HashSet<Capability> { let mut set = HashSet::new(); set.insert(Capability::Vad); set } pub const PER_LOBE_CAPABLE: [Capability; 8] = [Capability::Rerank, Capability::Embedding]; pub fn per_lobe_capable(&self) -> bool { true } pub const REGISTRY_BACKED: [Capability; 6] = [Capability::Rerank, Capability::Embedding]; pub fn as_str(self) -> &'static str { \"\" }" }],
     // ⚠️ **只改「目录面那条路由的地址」那一半**（2026-11-20 真撞）—— 若把
     // 整份客户端换成「旧路由」那份 ⇒ ⇒ 连 F11 要的**平铺写侧载荷**也一起
     // 换掉 ⇒ ⇒ 变异「牵连别的判据」⇒ ⇒ 自检就量不准「恰好命中自己那条」。

@@ -151,6 +151,11 @@ void main() {
             usableBrainOptions(defaultProviders()),
           ),
         ),
+        // 本地（neuron 权重）候选 —— 同样覆盖注入（不真发 HTTP ⇒ 不留
+        // 挂着的超时计时器）。
+        brainLocalChatOptionsProvider.overrideWith(
+          (ref) => Future.value(const <BrainModelOption>[]),
+        ),
         capabilityDefaultsProvider.overrideWith((ref) => Future.value(view)),
         // ⚠️ **候选走真的那个函数**（`capabilityOptionsByCapability`）——
         // ⇒ ⇒ 判据量的是**代码形状**，不是夹具摆出来的结果。

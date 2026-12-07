@@ -368,7 +368,16 @@ export function ProvidersPage() {
         invoke<ProviderEntry[]>('provider_list'),
       ]);
       setPresets(p);
-      setProviders(list);
+      // ⚠️⚠️ **云供应商页不摆 neuron 卡**（2026-12-03 用户逐字：「在云供应商
+      // 管理中移除neuron卡片」）—— 内置条目（neuron）是**本地引擎**的读视图，
+      // 不是云供应商 ⇒ 它的模型与下载入口住在**模型页**（NeuronCatalogCard）
+      // ⇒ 这里过滤掉（与移动端 providers_screen 的 loadProviders 同一件裁定）。
+      // ⚠️ **为什么只认 `builtin`**：内置条目出厂就带 `builtin: true`（与
+      // 「内置供应商」裁定 2026-11-02 同批）；桌面这份读视图经 Rust 映射层
+      // ⇒ 未列字段被剥 ⇒ `provider_type` 到不了前端 ⇒ 「老脑防御」那一档
+      // 由移动端（直读大脑 JSON、认 `provider_type == 'neuron'`）承担。
+      // ⚠️ 过滤**在落 state 之前** ⇒ 「空了就画空态」对**过滤后**的清单成立。
+      setProviders(list.filter((x) => !x.builtin));
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

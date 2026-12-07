@@ -13,8 +13,9 @@ import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
 /// 它**记得自己被叫过几次** —— 这样「hub 到底有没有把共享那个 client 递进来」
 /// 是能被直接断言的，而不是靠「本机 60080 上碰巧没人监听」来撞出一个 0。
 ///
-/// ⚠️ 2026-11-03：hub 现在**一次取五项**（供应商 / 叶区 / MCP / 记忆 / 流程）
-/// ⇒ ⇒ 假 client 必须**把五项都桩上** —— 少桩一项 ⇒ 那一项**打真网络**
+/// ⚠️ 2026-11-03：hub 一次取多项（供应商 / 叶区 / MCP / 流程 ＋
+/// 2026-12-04 起还有「已下载的本地模型」）
+/// ⇒ ⇒ 假 client 必须**把每一项都桩上** —— 少桩一项 ⇒ 那一项**打真网络**
 /// ⇒ ⇒ 测试结果取决于本机 60080 上有谁在监听 ⇒ ⇒ 假红假绿都有
 /// （实测：单跑绿、全量跑红，就是这么来的 —— 断的是同一条断言，
 /// 根因却是「那一项打到了真网络」）。
@@ -67,6 +68,15 @@ class _FakeTelencephalonClient extends TelencephalonClient {
   Future<List<Map<String, dynamic>>> listMcpServers() async {
     calls++;
     if (failWith != null) throw failWith!;
+    return const [];
+  }
+
+  @override
+  Future<List<NeuronCatalogEntry>> neuronCatalog() async {
+    calls++;
+    if (failWith != null) throw failWith!;
+    // ⚠️ 2026-12-04：hub 现在还数「已下载的本地模型」（第六项）——
+    // 少桩这一项 ⇒ 它打真网络 ⇒ 假红假绿（本文件头那条老教训）。
     return const [];
   }
 }
@@ -146,6 +156,14 @@ void main() {
                 'telencephalon': <String, dynamic>{},
                 'agents': <dynamic>[],
               }),
+              200,
+            );
+          }
+          // neuron 目录那张脸要的是对象（{"data":[...]}）——裸数组会让
+          // 解析那一格报错（数不着 ≠ 端脑没起来，别把两种读数搅在一起）。
+          if (request.url.path == '/v1/models') {
+            return http.Response(
+              jsonEncode(<String, dynamic>{'data': <dynamic>[]}),
               200,
             );
           }
@@ -238,6 +256,13 @@ void main() {
                 'telencephalon': <String, dynamic>{},
                 'agents': <dynamic>[],
               }),
+              200,
+            );
+          }
+          // neuron 目录要的是对象（同上 —— 不把「解析失败」和「读不到」搅在一起）。
+          if (request.url.path == '/v1/models') {
+            return http.Response(
+              jsonEncode(<String, dynamic>{'data': <dynamic>[]}),
               200,
             );
           }

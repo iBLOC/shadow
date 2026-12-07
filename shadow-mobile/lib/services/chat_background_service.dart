@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -72,4 +73,71 @@ class ChatBackgroundService {
       // 旧文件删不掉不阻塞新状态。
     }
   }
+
+  /// 「用户刚发的那张图」⇒ 稳定背景副本（2026-12-04）。
+  ///
+  /// ## 资料库优先、缓存兜底
+  ///
+  /// ⚠️ 图在**发出那一刻**就归档进了资料库（artifactId，字节在应用文档面）
+  /// ⇒ ⇒ 那份**跨缓存清理有效**；进程内记的缓存路径（`scaled_…jpg`）是
+  /// 弱的那份 —— 缓存目录随时可能被系统清掉 ⇒ ⇒ **顺序不能反**。
+  ///
+  /// ⚠️ 归档失败 / 旧轮没有引用 ⇒ 缓存那份照旧能兜住；两份都取不到 ⇒
+  /// **响亮失败**（带原因）——「背景没设」绝不许长得像「设好了」，模型
+  /// 拿到这句还能改走相册那条路（`content_uri`）。
+  ///
+  /// ⚠️ `fetchArtifact` / `persist` 都**可注入** ⇒ ⇒ 单测不碰资料库、
+  /// 不碰文档目录（持久那一半在生产接线里就是 [saveImageBytes]）。
+  static Future<String> resolveFromConversation({
+    required List<String> artifactIds,
+    required String? cachePath,
+    required Future<AttachedImageBytes?> Function(String id) fetchArtifact,
+    required Future<String> Function(Uint8List bytes, String extension) persist,
+  }) async {
+    for (final id in artifactIds) {
+      final AttachedImageBytes? doc;
+      try {
+        doc = await fetchArtifact(id);
+      } catch (_) {
+        continue; // 这份取不出 ⇒ 试下一份，最后还有缓存兜底。
+      }
+      if (doc == null) continue;
+      return await persist(doc.bytes, _extensionForMime(doc.mime));
+    }
+    if (cachePath != null && cachePath.isNotEmpty) {
+      try {
+        final file = File(cachePath);
+        if (await file.exists()) {
+          final bytes = await file.readAsBytes();
+          return await persist(bytes, _extensionFromPath(cachePath));
+        }
+      } catch (_) {
+        // 缓存那份读不出 ⇒ 落到下面的响亮失败，不吞。
+      }
+    }
+    throw StateError(
+      'no image was attached in this conversation — ask the user to send '
+      'the picture, or use content_uri from photos_list_recent',
+    );
+  }
+
+  /// mime ⇒ 扩展名（认得常见的两种，认不出按 jpg 落）。
+  static String _extensionForMime(String mime) {
+    final normalized = mime.split(';').first.trim().toLowerCase();
+    return normalized == 'image/png' ? '.png' : '.jpg';
+  }
+
+  /// 路径 ⇒ 扩展名（没有扩展名按 jpg 落）。
+  static String _extensionFromPath(String path) {
+    final dot = path.lastIndexOf('.');
+    return (dot >= 0 && dot < path.length - 1) ? path.substring(dot) : '.jpg';
+  }
+}
+
+/// 资料库里取回的那份图（字节 ＋ 类型）。
+class AttachedImageBytes {
+  final Uint8List bytes;
+  final String mime;
+
+  const AttachedImageBytes(this.bytes, this.mime);
 }

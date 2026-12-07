@@ -193,6 +193,11 @@ const MODEL_TYPE_TABS: { key: ModelType; label: string; icon: React.ReactNode }[
 export function ModelsPage() {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'cloud' | 'local'>('local');
+  // ⚠️ **同页数据面刷新键**（2026-12-03）—— 云供应商 tab 里加完供应商／
+  // 拉完模型清单后，同页上面的分档默认卡与叶区矩阵卡的候选**必须**跟着
+  // 重拉，否则那一格里找不到刚加的东西（失败长得像成功）。
+  const [dataRefreshKey, setDataRefreshKey] = useState(0);
+  const bumpDataRefresh = useCallback(() => setDataRefreshKey((k) => k + 1), []);
 
   return (
     <div className="flex flex-col gap-6">
@@ -203,12 +208,12 @@ export function ModelsPage() {
       {/* ⚠️ 「按能力分档的默认模型」—— 能力段落地即可设（原来只有一个
       「默认模型」槽 ⇒ ⇒ 文本 / 语音识别 / 语音合成 **只能用同一个模型**
       ⇒ ⇒ 语音那一档根本没人管）。 */}
-      <CapabilityDefaultsCard />
+      <CapabilityDefaultsCard refreshSignal={dataRefreshKey} />
 
       {/* ⚠️ **叶区 × 类型的矩阵** —— 全局那一张说的是「没单独指定的叶区
       用哪个」，这一张说的是「哪些叶区单独指定了」（模型使用的最小单位
       是叶区 ⇒ ⇒ 两件事挨着放）。 */}
-      <LobeModelMatrixCard />
+      <LobeModelMatrixCard refreshSignal={dataRefreshKey} />
 
       {/* Main tabs: Cloud / Local */}
       <div className="flex gap-1 rounded-lg bg-muted p-1">
@@ -235,7 +240,11 @@ export function ModelsPage() {
       </div>
 
       {activeTab === 'cloud' ? (
-        isTauri() ? <ProvidersMovedNotice /> : <CloudProvidersTab />
+        isTauri() ? (
+          <ProvidersMovedNotice />
+        ) : (
+          <CloudProvidersTab onDataChanged={bumpDataRefresh} />
+        )
       ) : (
         <LocalEngineTab />
       )}
@@ -276,7 +285,13 @@ function ProvidersMovedNotice() {
 // ============================================
 // Cloud Providers Tab (original functionality)
 // ============================================
-function CloudProvidersTab() {
+function CloudProvidersTab({
+  /** 本 tab 改了共享数据源（加供应商／拉模型清单）⇒ 告诉父级 bump
+   *  刷新键 ⇒ 同页的分档默认卡与叶区矩阵卡跟着重拉。 */
+  onDataChanged,
+}: {
+  onDataChanged?: () => void;
+}) {
   const { t } = useTranslation();
   const [providers, setProviders] = useState<ModelProvider[]>([]);
   const [showAddProvider, setShowAddProvider] = useState(false);
@@ -387,7 +402,11 @@ function CloudProvidersTab() {
       <AddProviderModal 
         isOpen={showAddProvider} 
         onClose={() => setShowAddProvider(false)} 
-        onSuccess={loadProviders}
+        onSuccess={() => {
+          loadProviders();
+          // ⚠️ 同页陈旧那一刀（2026-12-03）：别的卡也要看得见新供应商。
+          onDataChanged?.();
+        }}
         providerTypes={CLOUD_PROVIDER_TYPES}
         defaultApiBase={DEFAULT_API_BASE}
       />
