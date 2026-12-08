@@ -42,6 +42,31 @@ private const val AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT
 private const val MAX_DURATION_MS = 30000L
 
 class PcmAudioRecorder(private val context: Context) {
+
+    /**
+     * **音源三档** —— 回声消不消得掉**取决于音源** ⇒ ⇒ 哪一档能消 ⇒ ⇒ **只能实测**。
+     *
+     * ⚠️ **为什么必须测**：平台的 AEC（`AcousticEchoCanceler`）多数机型
+     * ⇒ ⇒ 只在**通信类音源**上生效（厂商 HAL 路径）⇒ ⇒ 用 `MIC` 录 ⇒ ⇒
+     * ⇒ ⇒ **回声原样进来**（真机读数 2026-12-08：录麦与声源的语音段边界
+     * ⇒ ⇒ **逐位对齐** ⇒ ⇒ 没有任何抑制）⇒ ⇒ 「全双工」那一格必须自己兜。
+     */
+    enum class Source { MIC, VOICE_COMMUNICATION, VOICE_RECOGNITION }
+
+    private var source: Source = Source.MIC
+
+    /** **换音源** —— 下一次 [startRecording] 生效。 */
+    fun setSource(s: Source) {
+        source = s
+    }
+
+    /** **平台音频效果器的可用性**（真机读数用）—— AEC／NS／AGC 各一档。 */
+    fun audioEffectsAvailability(): String {
+        fun flag(x: Boolean) = if (x) "yes" else "no"
+        return "aec=" + flag(android.media.audiofx.AcousticEchoCanceler.isAvailable()) +
+            " ns=" + flag(android.media.audiofx.NoiseSuppressor.isAvailable()) +
+            " agc=" + flag(android.media.audiofx.AutomaticGainControl.isAvailable())
+    }
     private var audioRecord: AudioRecord? = null
     private val isRecording = AtomicBoolean(false)
     private val audioStream = ByteArrayOutputStream()
@@ -88,8 +113,14 @@ class PcmAudioRecorder(private val context: Context) {
         }
 
         try {
+            // ⚠️ **音源是选出来的**（见 [Source]）—— 回声消不消得掉全看这一行。
+            val audioSource = when (source) {
+                Source.MIC -> MediaRecorder.AudioSource.MIC
+                Source.VOICE_COMMUNICATION -> MediaRecorder.AudioSource.VOICE_COMMUNICATION
+                Source.VOICE_RECOGNITION -> MediaRecorder.AudioSource.VOICE_RECOGNITION
+            }
             audioRecord = AudioRecord(
-                MediaRecorder.AudioSource.MIC,
+                audioSource,
                 SAMPLE_RATE,
                 CHANNEL_CONFIG,
                 AUDIO_FORMAT,
@@ -191,8 +222,14 @@ class PcmAudioRecorder(private val context: Context) {
     private fun restartCapture(minBufferSize: Int): Boolean {
         try {
             releaseRecorder()
+            // ⚠️ **音源是选出来的**（见 [Source]）—— 回声消不消得掉全看这一行。
+            val audioSource = when (source) {
+                Source.MIC -> MediaRecorder.AudioSource.MIC
+                Source.VOICE_COMMUNICATION -> MediaRecorder.AudioSource.VOICE_COMMUNICATION
+                Source.VOICE_RECOGNITION -> MediaRecorder.AudioSource.VOICE_RECOGNITION
+            }
             audioRecord = AudioRecord(
-                MediaRecorder.AudioSource.MIC,
+                audioSource,
                 SAMPLE_RATE,
                 CHANNEL_CONFIG,
                 AUDIO_FORMAT,

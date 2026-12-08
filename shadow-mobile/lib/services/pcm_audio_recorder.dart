@@ -50,10 +50,19 @@ class PcmAudioRecorder {
     }
   }
 
-  Future<bool> startRecording() async {
+  /// **开麦**。
+  ///
+  /// ⚠️ **[source]** 是**音源档**（`mic`／`voiceCommunication`／`voiceRecognition`）
+  /// ⇒ ⇒ **回声消不消得掉全看它** ⇒ ⇒ 平台 AEC 多数机型**只在通信类音源上
+  /// ⇒ ⇒ 生效** ⇒ ⇒ 用 `mic` 录 ⇒ ⇒ 回声原样进来 ⇒ ⇒ 「全双工」得自己兜。
+  Future<bool> startRecording({String? source}) async {
     try {
       _startListening();
-      return await _channel.invokeMethod<bool>('startRecording') ?? false;
+      return await _channel.invokeMethod<bool>(
+            'startRecording',
+            {'source': source},
+          ) ??
+          false;
     } catch (e) {
       ErrorReporter.report(
         tag: 'pcm_audio_recorder',
@@ -101,6 +110,19 @@ class PcmAudioRecorder {
         summary: '取消录音失败',
       );
       return false;
+    }
+  }
+
+  /// **平台音频效果器的可用性**（真机读数）—— 「aec=yes ns=yes agc=no」那种。
+  ///
+  /// ⚠️ **为什么读它** —— 「回声消得掉吗」这一格**只能实测** ⇒ ⇒ 这一行
+  /// ⇒ ⇒ 是那一格的第一手读数（`no` ⇒ ⇒ 平台没给 ⇒ ⇒ 自己兜）。
+  Future<String> getAudioEffects() async {
+    try {
+      return await _channel.invokeMethod<String>('getAudioEffects') ?? 'unknown';
+    } catch (e) {
+      debugPrint('PcmAudioRecorder.getAudioEffects error: $e');
+      return 'unknown';
     }
   }
 

@@ -203,7 +203,9 @@ class MainActivity : FlutterActivity() {
                 intent.getStringExtra("label"),
                 intent.getStringExtra("play"),
                 // ⚠️ **mode=companion** ⇒ ⇒ 跑陪伴回路那一族（同一张面、同一条通道）。
-                intent.getStringExtra("mode")
+                intent.getStringExtra("mode"),
+                // ⚠️ **source=...** ⇒ ⇒ 回声取证那一族要**逐档音源**（见 VadSelfTestHost）。
+                intent.getStringExtra("source")
             )
             return
         }
@@ -595,9 +597,22 @@ class MainActivity : FlutterActivity() {
                 }
                 "startRecording" -> {
                     scope.launch {
+                        // ⚠️ **音源是选出来的** —— 回声消不消得掉全看这一档
+                        // ⇒ ⇒ 平台 AEC 多数机型**只在通信类音源上生效**
+                        // ⇒ ⇒ 不给参数就是老行为（MIC）⇒ ⇒ 零回归。
+                        val source = when (call.argument<String>("source")) {
+                            "voiceCommunication" -> PcmAudioRecorder.Source.VOICE_COMMUNICATION
+                            "voiceRecognition" -> PcmAudioRecorder.Source.VOICE_RECOGNITION
+                            else -> PcmAudioRecorder.Source.MIC
+                        }
+                        pcmAudioRecorder?.setSource(source)
                         val success = pcmAudioRecorder?.startRecording() ?: false
                         result.success(success)
                     }
+                }
+                // ⚠️ **平台效果器可用性**（真机读数）—— 「aec=yes ns=yes agc=no」。
+                "getAudioEffects" -> {
+                    result.success(pcmAudioRecorder?.audioEffectsAvailability() ?: "unknown")
                 }
                 "stopRecording" -> {
                     val pcmData = pcmAudioRecorder?.stopRecording()

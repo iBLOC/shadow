@@ -23,7 +23,10 @@ class _StubIdentity extends IdentityNotifier {
 /// **假录音器** —— 不碰方法通道（测试里原生层不响应）。
 class _FakeRecorder extends PcmAudioRecorder {
   @override
-  Future<bool> startRecording() async => true;
+  // ⚠️ **签名必须跟产品面那个逐字一致** —— `PcmAudioRecorder.startRecording`
+  // ⚠️ 多了 `source` 这一档（回声取证要逐档音源）⇒ ⇒ 假类少写一个具名参数
+  // ⚠️ ⇒ ⇒ **覆盖不成立 ⇒ ⇒ 编译期就红**（2026-12-08 真撞：全量才抓到）。
+  Future<bool> startRecording({String? source}) async => true;
 
   @override
   Future<Uint8List?> stopRecording() async => Uint8List.fromList([1, 2, 3]);

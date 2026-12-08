@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import 'aec_probe_self_test.dart';
 import 'asr_self_test.dart';
 import 'companion_self_test.dart';
 import 'vad_self_test.dart';
@@ -92,6 +93,26 @@ class AsrSelfTestBinding {
             cPlay = p is String ? p : null;
           }
           return await _runCompanionOnce(label: cLabel, play: cPlay);
+        case 'runAecProbeSelfTest':
+          // ⚠️ **回声取证那一族** —— 「麦克风里有没有 agent 自己的声音」
+          // ⇒ ⇒ 这一格决定「全双工」能不能自己做 ⇒ ⇒ **只能实测**。
+          final aArgs = call.arguments;
+          String? aLabel;
+          String? aSource;
+          String? aPlay;
+          if (aArgs is Map) {
+            final l = aArgs['label'];
+            final s = aArgs['source'];
+            final p = aArgs['play'];
+            aLabel = l is String ? l : null;
+            aSource = s is String ? s : null;
+            aPlay = p is String ? p : null;
+          }
+          return await _runAecProbeOnce(
+            label: aLabel,
+            source: aSource,
+            play: aPlay,
+          );
         case 'ping':
           // ⚠️ **活性探针** —— 宿主敲一下 ⇒ ⇒ 「Dart 侧到底接没接上这条通道」
           // ⇒ ⇒ 当场有回执 ⇒ ⇒ 通道名拼错**不会**表现为「什么都没有」。
@@ -121,6 +142,38 @@ class AsrSelfTestBinding {
       // ignore: avoid_print
       print('ASR-SELFTEST: ✖ 宿主没接上这条通道 ⇒ ⇒ 通道名拼错了：$e');
     });
+  }
+
+  /// **回声取证那一支的防重入闩** —— 与前几支**分开**（它也占麦克风）。
+  static bool _aecProbeRunning = false;
+
+  static Future<String> _runAecProbeOnce({
+    String? label,
+    String? source,
+    String? play,
+  }) async {
+    if (_aecProbeRunning) {
+      // ignore: avoid_print
+      print('AEC-PROBE: 上一轮还在跑 ⇒ ⇒ 这一轮跳过');
+      return 'skipped:busy';
+    }
+    _aecProbeRunning = true;
+    try {
+      await AecProbeSelfTest.run(
+        label: label,
+        source: source,
+        play: play,
+      );
+      return 'ok';
+    } catch (e, st) {
+      // ignore: avoid_print
+      print('AEC-PROBE: ✖ 自测抛异常：$e');
+      // ignore: avoid_print
+      print('AEC-PROBE: 堆栈 $st');
+      return 'error:$e';
+    } finally {
+      _aecProbeRunning = false;
+    }
   }
 
   /// **陪伴回路那一支的防重入闩** —— 与前两支**分开**。

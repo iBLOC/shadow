@@ -62,10 +62,11 @@ object VadSelfTestHost {
         channel: MethodChannel?,
         label: String?,
         play: String?,
-        mode: String? = null
+        mode: String? = null,
+        source: String? = null
     ) {
         Log.i(TAG, "VAD 自测入口被触发 ⇒ ⇒ 递进 Dart label=" + (label ?: "-") +
-            " play=" + (play ?: "-"))
+            " play=" + (play ?: "-") + " mode=" + (mode ?: "-"))
         if (channel == null) {
             Log.e(TAG, "✖ 没有通道 ⇒ ⇒ 这一格判不了")
             return
@@ -74,10 +75,24 @@ object VadSelfTestHost {
         // ⇒ ⇒ 表现为**什么都没有**（静默失聪）⇒ ⇒ 这次真机实测踩到过。
         try {
             // ⚠️ **按 mode 选方法** —— 一条通道、若干 method ⇒ ⇒ 通道名只有一个真相源。
-            val method = if (mode == "companion") "runCompanionSelfTest" else "runVadSelfTest"
+            // ⚠️ **三条自测支线 ⇒ ⇒ 三个 method**（一条通道、若干 method ⇒ ⇒
+            // ⇒ ⇒ 通道名只有一个真相源 ⇒ ⇒ 不会「静默失聪」）。
+            val method = when (mode) {
+                "companion" -> "runCompanionSelfTest"
+                "aecprobe" -> "runAecProbeSelfTest"
+                else -> "runVadSelfTest"
+            }
             channel.invokeMethod(
                 method,
-                mapOf("label" to label, "play" to play, "mode" to mode),
+                // ⚠️ **source 也要递** —— 回声取证那一族要**逐档音源**各录一遍
+                // ⇒ ⇒ 以前这个参数**没递** ⇒ ⇒ Dart 侧永远拿到 null ⇒ ⇒ 三档
+                // ⇒ ⇒ 测成同一档 ⇒ ⇒ **假读数**（判红时先问「是判据错还是被测物错」）。
+                mapOf(
+                    "label" to label,
+                    "play" to play,
+                    "mode" to mode,
+                    "source" to source
+                ),
                 object : MethodChannel.Result {
                     override fun success(result: Any?) {
                         Log.i(TAG, "VAD 自测已受理（回执：$result）")
