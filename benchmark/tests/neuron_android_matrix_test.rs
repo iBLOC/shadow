@@ -825,6 +825,135 @@ fn mage_vl_is_a_candle_hosted_model_family_not_a_backend_axis_entry() {
             .all(|c| c.get("backend").and_then(|v| v.as_str()) != Some("mage_vl")),
         "矩阵里不许还有后端轴＝mage_vl 的格子"
     );
+    // ⑤ 那些格**不是**「不在渠道里」⇒ ⇒ 渠道真的带着那条分支要的 feature
+    //    （neuron: `#[cfg(feature = "candle")] Some("mage_vl") =>` ⇒ ⇒ 没带 candle
+    //    的构建里那条分支**压根不存在**⇒ ⇒ 钉它等于钉了个没人认的值）。
+    for c in &mage_cells {
+        assert_ne!(
+            c.get("status").and_then(|v| v.as_str()),
+            Some("not-in-channel"),
+            "Mage-VL 的格子不许判「不在渠道里」（渠道必须带 candle —— 那条分支要它）：{}",
+            c.get("id").and_then(|v| v.as_str()).unwrap_or("")
+        );
+    }
+}
+
+/// **分派目标必须是 neuron 分派面里真有的那条分支** —— 钉它才有意义。
+///
+/// ⚠️ 这条判据读的是 **neuron 源码**（不是仓里的目录）⇒ ⇒ 它证明的是
+/// 「`llm=mage_vl` 这个 pin 值，neuron 的分派面**真的会分派**」⇒ ⇒ 顺带把
+/// 「那条分支要哪个 feature」也钉住（目录里那一栏不许手写猜）。
+#[test]
+fn the_variant_dispatch_target_is_a_real_neuron_dispatch_branch_with_the_declared_gates() {
+    let Some(neuron) = neuron_dir() else {
+        panic!("判不了 ≠ 绿：本机没有 neuron 源码");
+    };
+    let mut dispatch_text = String::new();
+    for f in ["src/server/state.rs", "src/capabilities/catalog.rs"] {
+        dispatch_text.push_str(&std::fs::read_to_string(neuron.join(f)).unwrap());
+    }
+    assert!(
+        has_selector_literal(&dispatch_text, "mage_vl"),
+        "neuron 的分派面里必须有 mage_vl 那条选择器分支（钉它才有意义）"
+    );
+    let gates = dispatch_branch_cfg_features(&dispatch_text, "mage_vl")
+        .expect("mage_vl 的分派分支必须找得到");
+    assert_eq!(
+        gates,
+        vec!["candle".to_string()],
+        "mage_vl 那条分支上面的 feature 门必须与目录里声明的一致"
+    );
+}
+
+/// 改目录里的变体（只改变体那一段）⇒ ⇒ 落一个临时目录的目录文件。
+fn catalog_with_variant_patched(tag: &str, patch: impl Fn(&mut Json)) -> PathBuf {
+    let dir = temp_dir(tag);
+    let path = dir.join("neuron-android-backends.json");
+    let mut doc = ordered::parse(&std::fs::read_to_string(backends_path()).unwrap()).unwrap();
+    let backends = doc
+        .get("backends")
+        .and_then(|v| v.as_array())
+        .expect("目录里有 backends 数组")
+        .to_vec();
+    let mut new_backends = Vec::new();
+    for b in backends {
+        let mut b = b.clone();
+        if b.get("id").and_then(|v| v.as_str()) == Some("candle") {
+            let mut variants = b
+                .get("engine_impl_variants")
+                .cloned()
+                .unwrap_or(Json::Obj(Vec::new()));
+            let mut mage = variants
+                .get("mage_vl")
+                .cloned()
+                .unwrap_or(Json::Obj(Vec::new()));
+            patch(&mut mage);
+            variants.set("mage_vl", mage);
+            b.set("engine_impl_variants", variants);
+        }
+        new_backends.push(b);
+    }
+    doc.set("backends", Json::Arr(new_backends));
+    std::fs::write(&path, doc.to_pretty(2)).unwrap();
+    path
+}
+
+/// **负控 ①**：分派目标写成 neuron 分派面里**没有**分支的值
+/// ⇒ ⇒ 推导必须**判不了**（不许产出一个「钉了个没人认的值」的格子 —— 那种格子
+/// 会让 pin 读回照样对得上 ⇒ ⇒ **假绿**）。
+#[test]
+fn a_variant_dispatching_to_a_value_with_no_dispatch_branch_makes_the_derivation_indeterminate() {
+    let Some(neuron) = neuron_dir() else {
+        panic!("判不了 ≠ 绿：本机没有 neuron 源码");
+    };
+    let bad = catalog_with_variant_patched("no-dispatch-branch", |v| {
+        v.set("dispatch", Json::Str("never-a-dispatch-branch".to_string()));
+    });
+    let mut opts = opts_for(&neuron);
+    opts.backends_path = bad;
+    match derive_matrix(&opts) {
+        DeriveOutcome::Indeterminate { problems } => {
+            assert!(
+                problems
+                    .iter()
+                    .any(|p| p.contains("没有选择器分支")),
+                "判不了的原因必须指出分派目标在分派面里没有分支：\n  - {}",
+                problems.join("\n  - ")
+            );
+        }
+        DeriveOutcome::Ok { .. } => {
+            panic!("分派目标是没人认的值却推出矩阵了 ⇒ ⇒ 闸漏了（那一格会假绿）")
+        }
+    }
+}
+
+/// **负控 ②**：目录里声明的 feature 与源码里那道门**不一致**
+/// ⇒ ⇒ 推导必须**判不了**（那一栏不许手写猜 ⇒ ⇒ 必须与源码逐条对账）。
+#[test]
+fn a_variant_whose_declared_features_disagree_with_the_source_gates_makes_the_derivation_indeterminate() {
+    let Some(neuron) = neuron_dir() else {
+        panic!("判不了 ≠ 绿：本机没有 neuron 源码");
+    };
+    let bad = catalog_with_variant_patched("wrong-gates", |v| {
+        v.set(
+            "neuron_features",
+            Json::Arr(vec![Json::Str("litert".to_string())]),
+        );
+    });
+    let mut opts = opts_for(&neuron);
+    opts.backends_path = bad;
+    match derive_matrix(&opts) {
+        DeriveOutcome::Indeterminate { problems } => {
+            assert!(
+                problems.iter().any(|p| p.contains("必须是同一个集合")),
+                "判不了的原因必须指出声明的 feature 与源码里的门不一致：\n  - {}",
+                problems.join("\n  - ")
+            );
+        }
+        DeriveOutcome::Ok { .. } => {
+            panic!("声明的 feature 与源码的门不一致却推出矩阵了 ⇒ ⇒ 闸漏了")
+        }
+    }
 }
 
 /// **负控**：变体表被删掉 ⇒ ⇒ `mage_vl` 既不是后端轴上的一条、也不是任何后端的变体

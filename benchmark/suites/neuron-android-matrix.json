@@ -1,6 +1,6 @@
 {
   "schema": "shadow.neuron-android-matrix/1",
-  "generated_at": "2026-12-08T10:35:04.343Z",
+  "generated_at": "2026-12-08T14:19:28.641Z",
   "generator": "scripts/gen-neuron-android-matrix.mjs",
   "neuron_dir": "C:\\Projects\\iBLOC\\neuron",
   "device": {
@@ -1101,6 +1101,9 @@
           "label": "candle 引擎上的 **Mage-VL 实现**（**模型族实现**，**不是**另一个执行后端）",
           "dispatch": "mage_vl",
           "runtime_env": "NEURON_LLM_RUNTIME=mage_vl",
+          "neuron_features": [
+            "candle"
+          ],
           "accel_rule": "channel-device",
           "status_note": "⚠️ 这一格跑的是 **candle 引擎上的 Mage-VL 实现**（**模型族实现**，**不是**另一个执行后端 ⇒ neuron 侧**没有** `mage_vl` 这个 Cargo feature ⇒ 那一族随 `candle` 编译）⇒ ⇒ 真正缺的不是「带某 feature 的构建」，而是三样：① **运行时实现选择** `NEURON_LLM_RUNTIME=mage_vl`（bench 侧钉 `llm=mage_vl`；钉成 `llm=candle` 会跑到**通用 candle 腿** ⇒ ⇒ 那是**假读数**）；② `MAGE_VL_SHARD_DIR` 指向含**两片** `model-0000X-of-00002.safetensors` 的目录（neuron 默认写死 `/home/ibloc/…` ⇒ 别的机器必须显式指；这一族的分片**不在** `~/.neuron/models/<能力槽>/<模型 id>` 那个布局里 ⇒ ⇒ 「本机模型库里没有」那句对它**不适用**）；③ 设备档是**运行时自选**（`resolve_device()`：`Device::new_cuda(0)` 成功 ⇒ CUDA/BF16；否则 CPU/F32）⇒ ⇒ `NEURON_DEVICE` / `NEURON_TEST_ACCEL` 对这一族**不生效** ⇒ 那一档只是**记账口径**（渠道的设备档），不是开关",
           "source": [

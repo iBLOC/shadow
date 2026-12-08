@@ -706,6 +706,11 @@ pub struct EngineImplVariant {
     pub dispatch: String,
     /// 生产路径上的运行时实现选择（`NEURON_LLM_RUNTIME=mage_vl`）。
     pub runtime_env: String,
+    /// **这一支实现要哪个 neuron feature 才编得出来**（＝它那条分派分支上面的
+    /// `#[cfg(feature = "…")]` 门）⇒ ⇒ 渠道必须带这些 feature，否则那一格不存在。
+    ///
+    /// ⚠️ 这一栏**不许手写** ⇒ ⇒ 推导会拿源码里那道门**逐条对照**（对不上 ⇒ ⇒ 判不了）。
+    pub neuron_features: Vec<String>,
     /// 加速档口径：`channel-device` ＝ 这一族**不读** `NEURON_DEVICE`（设备是运行时自选）
     /// ⇒ ⇒ 那一档按**渠道的设备档**记（CUDA 渠道 ⇒ `device=cuda`；其余 ⇒ `device=cpu`）。
     /// 空 ＝ 继承宿主后端的加速档清单。
@@ -728,6 +733,7 @@ pub fn parse_engine_impl_variants(backend: &Json) -> Vec<(String, EngineImplVari
                 label: spec.get("label").and_then(Json::as_str).unwrap_or("").to_string(),
                 dispatch: spec.get("dispatch").and_then(Json::as_str).unwrap_or("").to_string(),
                 runtime_env: spec.get("runtime_env").and_then(Json::as_str).unwrap_or("").to_string(),
+                neuron_features: spec.str_list("neuron_features"),
                 accel_rule: spec.get("accel_rule").and_then(Json::as_str).unwrap_or("").to_string(),
                 status_note: spec.get("status_note").and_then(Json::as_str).unwrap_or("").to_string(),
                 source: spec.str_list("source"),
@@ -1244,6 +1250,68 @@ pub fn has_selector_literal(text: &str, id: &str) -> bool {
         from = at + quoted.len();
     }
     false
+}
+
+/// 分派面里某个选择器分支的**位置**（`Some("x") =>` 或 `"x" =>`）。
+fn dispatch_arm_position(text: &str, selector: &str) -> Option<usize> {
+    // ① `Some("x") =>`
+    let needle = format!("Some(\"{selector}\")");
+    let mut from = 0usize;
+    while let Some(p) = text[from..].find(&needle) {
+        let at = from + p;
+        let after = &text[at + needle.len()..];
+        let k = skip_ws(after, 0);
+        if after[k..].starts_with("=>") {
+            return Some(at);
+        }
+        from = at + needle.len();
+    }
+    // ② `"x" =>`
+    let quoted = format!("\"{selector}\"");
+    let mut from = 0usize;
+    while let Some(p) = text[from..].find(&quoted) {
+        let at = from + p;
+        let after = &text[at + quoted.len()..];
+        let k = skip_ws(after, 0);
+        if after[k..].starts_with("=>") {
+            return Some(at);
+        }
+        from = at + quoted.len();
+    }
+    None
+}
+
+/// 分派面里某个选择器分支**上面**的 `#[cfg(feature = "X")]` 门（**自下而上**收集）。
+///
+/// ⚠️ **为什么承重**：neuron 的分派分支**可能被 feature 门挡着**
+///    （例如 `#[cfg(feature = "candle")] Some("mage_vl") => {`）⇒ ⇒ 那条分支
+///    **在没带那个 feature 的构建里压根不存在** ⇒ ⇒ 钉它等于钉了个**没人认的值**
+///    ⇒ ⇒ 而 `/v1/test/pin` 的读回是**请求的**那一档（不是引擎实际用的那一档）
+///    ⇒ ⇒ 读回**照样对得上** ⇒ ⇒ **假绿** ⇒ ⇒ 这一格必须知道它要哪个 feature。
+///
+/// ⇒ ⇒ 目录里声明的 `neuron_features` 必须与源码里的门**是同一个集合**
+///    （多了少了都判不了 ⇒ ⇒ 不许手写猜）。
+pub fn dispatch_branch_cfg_features(dispatch_text: &str, selector: &str) -> Option<Vec<String>> {
+    let at = dispatch_arm_position(dispatch_text, selector)?;
+    let mut feats: Vec<String> = Vec::new();
+    for line in dispatch_text[..at].lines().rev() {
+        let t = line.trim();
+        if t.is_empty() {
+            continue;
+        }
+        if t.starts_with("#[cfg(") {
+            if let Some(p) = t.find("feature = \"") {
+                let rest = &t[p + "feature = \"".len()..];
+                if let Some(end) = rest.find('"') {
+                    feats.push(rest[..end].to_string());
+                }
+            }
+            continue;
+        }
+        break;
+    }
+    feats.reverse();
+    Some(feats)
 }
 
 /// 登记面里有没有这个引擎（`id: "x"` / `engine_impl: "x"`）。
@@ -1766,6 +1834,17 @@ fn build_cells(
                         if !v.status_note.is_empty() {
                             merge_model_note(&mut backend_for_cell, &model.id, &v.status_note);
                         }
+                        // ⚠️ **变体那一族要哪个 feature**，由**它自己那条分支上面的门**说了算
+                        //    （neuron: `#[cfg(feature = "candle")] Some("mage_vl") => {`）
+                        //    ⇒ ⇒ 渠道必须带那些 feature ⇒ ⇒ 缺了就判「不在渠道里」。
+                        if !v.neuron_features.is_empty() {
+                            backend_for_cell.set(
+                                "neuron_features",
+                                Json::Arr(
+                                    v.neuron_features.iter().cloned().map(Json::Str).collect(),
+                                ),
+                            );
+                        }
                     }
                     // 这一格要钉的 neuron **分派目标**（⚠️ 与后端轴**不是**一回事）。
                     let dispatch = match variant {
@@ -2134,6 +2213,32 @@ pub fn derive_matrix_ordered(opts: &MatrixDeriveOptions) -> Result<(Json, Derive
                 "变体 {} 的宿主后端 {} 不在后端目录里",
                 impl_id, host
             ));
+        }
+        // ⚠️ **分派目标必须是 neuron 分派面里真的有的选择器分支** ⇒ ⇒ 否则钉它
+        //    等于钉了个**没人认的值** ⇒ ⇒ 而 `/v1/test/pin` 的读回是**请求的**
+        //    那一档（不是引擎实际用的那一档）⇒ ⇒ 读回**照样对得上** ⇒ ⇒ **假绿**。
+        if !v.dispatch.is_empty() && !has_selector_literal(&dispatch_text, &v.dispatch) {
+            problems.push(format!(
+                "变体 {} 的分派目标 {} 在 neuron 的分派面里没有选择器分支 ⇒ ⇒ 钉它等于钉了个没人认的值",
+                impl_id, v.dispatch
+            ));
+        }
+        // ⚠️ **分支上面那几道 feature 门**必须与目录里声明的 `neuron_features`
+        //    **是同一个集合** ⇒ ⇒ 渠道缺了那个 feature ⇒ ⇒ 那一格**根本不存在**
+        //    ⇒ ⇒ 这一栏不许手写猜 ⇒ ⇒ 拿源码里那道门**逐条对照**。
+        if !v.dispatch.is_empty() {
+            if let Some(gates) = dispatch_branch_cfg_features(&dispatch_text, &v.dispatch) {
+                let mut a = gates.clone();
+                let mut b = v.neuron_features.clone();
+                a.sort();
+                b.sort();
+                if a != b {
+                    problems.push(format!(
+                        "变体 {} 的分派目标 {} 在源码里的 feature 门是 {:?}，目录里声明的是 {:?} ⇒ ⇒ 两者必须是同一个集合",
+                        impl_id, v.dispatch, gates, v.neuron_features
+                    ));
+                }
+            }
         }
         problems.extend(verify_all_citations(
             &v.source,

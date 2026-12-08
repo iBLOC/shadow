@@ -245,6 +245,59 @@ function hasRegistryLiteral(text, id) {
 }
 
 /**
+ * 分派面里某个选择器分支的**位置**（`Some("x") =>` 或 `"x" =>`）。
+ */
+function dispatchArmPosition(text, selector) {
+  const needle = 'Some("' + selector + '")';
+  let from = 0;
+  for (;;) {
+    const p = text.indexOf(needle, from);
+    if (p < 0) break;
+    const after = text.slice(p + needle.length);
+    if (after.replace(/^[ \t\r\n\v\f]*/, '').startsWith('=>')) return p;
+    from = p + needle.length;
+  }
+  const quoted = '"' + selector + '"';
+  from = 0;
+  for (;;) {
+    const p = text.indexOf(quoted, from);
+    if (p < 0) break;
+    const after = text.slice(p + quoted.length);
+    if (after.replace(/^[ \t\r\n\v\f]*/, '').startsWith('=>')) return p;
+    from = p + quoted.length;
+  }
+  return null;
+}
+
+/**
+ * 分派面里某个选择器分支**上面**的 `#[cfg(feature = "X")]` 门（**自下而上**收集）。
+ *
+ * ⚠️ **为什么承重**：neuron 的分派分支**可能被 feature 门挡着**
+ *    （例如 `#[cfg(feature = "candle")] Some("mage_vl") => {`）⇒ ⇒ 那条分支
+ *    **在没带那个 feature 的构建里压根不存在**⇒ ⇒ 钉它等于钉了个**没人认的值**
+ *    ⇒ ⇒ 而 `/v1/test/pin` 的读回是**请求的**那一档⇒ ⇒ 读回**照样对得上**
+ *    ⇒ ⇒ **假绿**⇒ ⇒ 这一格必须知道它要哪个 feature。
+ */
+function dispatchBranchCfgFeatures(text, selector) {
+  const at = dispatchArmPosition(text, selector);
+  if (at === null) return null;
+  const lines = text.slice(0, at).split('\n');
+  const feats = [];
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const t = lines[i].trim();
+    if (!t) continue;
+    if (t.startsWith('#[cfg(')) {
+      const m = /feature = "([^"]+)"/.exec(t);
+      if (m) feats.push(m[1]);
+      continue;
+    }
+    break;
+  }
+  feats.reverse();
+  return feats;
+}
+
+/**
  * 三档：
  *  · wired    —— 分派面里有选择器分支 ⇒ 运行时跑得起来；
  *  · reserved —— 登记面里有、但分派面里没有 ⇒ ⇒ **登记了，运行时没接线**；
@@ -487,6 +540,7 @@ function parseEngineImplVariants(backend) {
         label: s.label || '',
         dispatch: s.dispatch || '',
         runtime_env: s.runtime_env || '',
+        neuron_features: s.neuron_features || [],
         accel_rule: s.accel_rule || '',
         status_note: s.status_note || '',
         source: s.source || [],
@@ -559,12 +613,19 @@ function buildCells(models, capEngines, modelIdsFor, backends, channels, variant
           // ⚠️ **变体那一族的实情**（status_note）挂进这一格后端条目的
           //    `model_notes[模型 id]` ⇒ ⇒ `staticStatus` 的**每一支**都会带上。
           let backendForCell = backend;
-          if (variant && variant.status_note && !((backend.model_notes || {})[model.id])) {
-            backendForCell = Object.assign({}, backend, {
-              model_notes: Object.assign({}, backend.model_notes || {}, {
+          if (variant) {
+            backendForCell = Object.assign({}, backend);
+            if (variant.status_note && !((backend.model_notes || {})[model.id])) {
+              backendForCell.model_notes = Object.assign({}, backend.model_notes || {}, {
                 [model.id]: variant.status_note,
-              }),
-            });
+              });
+            }
+            // ⚠️ **变体那一族要哪个 feature**，由**它自己那条分支上面的门**说了算
+            //    （neuron: `#[cfg(feature = "candle")] Some("mage_vl") => {`）
+            //    ⇒ ⇒ 渠道必须带那些 feature ⇒ ⇒ 缺了就判「不在渠道里」。
+            if ((variant.neuron_features || []).length) {
+              backendForCell.neuron_features = variant.neuron_features.slice();
+            }
           }
           // 这一格要钉的 neuron **分派目标**（⚠️ 与后端轴**不是**一回事）。
           const dispatch = variant && variant.dispatch ? variant.dispatch : pair.backend;
@@ -833,6 +894,31 @@ function main() {
     }
     if (!backends.backends.some((b) => b.id === host)) {
       problems.push('变体 ' + implId + ' 的宿主后端 ' + host + ' 不在后端目录里');
+    }
+    // ⚠️ **分派目标必须是 neuron 分派面里真的有的选择器分支** ⇒ ⇒ 否则钉它
+    //    等于钉了个**没人认的值** ⇒ ⇒ 而 `/v1/test/pin` 的读回是**请求的**
+    //    那一档（不是引擎实际用的那一档）⇒ ⇒ 读回**照样对得上** ⇒ ⇒ **假绿**。
+    if (v.dispatch && !hasSelectorLiteral(dispatchText, v.dispatch)) {
+      problems.push(
+        '变体 ' + implId + ' 的分派目标 ' + v.dispatch +
+          ' 在 neuron 的分派面里没有选择器分支 ⇒ ⇒ 钉它等于钉了个没人认的值'
+      );
+    }
+    // ⚠️ **分支上面那几道 feature 门**必须与目录里声明的 `neuron_features`
+    //    **是同一个集合** ⇒ ⇒ 渠道缺了那个 feature ⇒ ⇒ 那一格**根本不存在**。
+    if (v.dispatch) {
+      const gates = dispatchBranchCfgFeatures(dispatchText, v.dispatch);
+      if (gates) {
+        const a = gates.slice().sort();
+        const b = (v.neuron_features || []).slice().sort();
+        if (a.join(',') !== b.join(',')) {
+          problems.push(
+            '变体 ' + implId + ' 的分派目标 ' + v.dispatch + ' 在源码里的 feature 门是 [' +
+              gates.join(', ') + ']，目录里声明的是 [' + (v.neuron_features || []).join(', ') +
+              '] ⇒ ⇒ 两者必须是同一个集合'
+          );
+        }
+      }
     }
     problems.push(...verifyAllCitations(v.source, neuronDir, '变体 ' + implId));
   }
