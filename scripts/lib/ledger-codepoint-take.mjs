@@ -117,6 +117,27 @@
  * ⇒ ⇒ ⇒ ⇒ **自检红 ⇒ ⇒ 先问「夹具齐了吗」**（不是先怀疑判据）。
  */
 
+/**
+ * ## ⚠️ A 族的「**退役**」：换号重发过的那一笔历史声明，不再计入新增违例
+ *
+ * ⚠️ **为什么要有这一档**（2026-12-08 实测推出来的）：
+ *   · 「**并行两支各自取号**」⇒ ⇒ 合并后按**提交时间**排序 ⇒ ⇒ 晚落在
+ *     **另一支**已经抬高的水位之下 ⇒ ⇒ **假红**（实测：矩阵那条取 U+39FD、
+ *     父仓另一支同时取 U+3A00 ⇒ ⇒ 合并后 39FD 落到 3A00 之下 ⇒ ⇒ 判红）。
+ *   · 而那一条**后来换了号**（U+39FD 被 telencephalon 先占 ⇒ ⇒ 顺延到 U+3A0C）
+ *     ⇒ ⇒ **当前账本里已不再声明那一枚** ⇒ ⇒ 那笔历史声明**已经退役**
+ *     ⇒ ⇒ 继续计入「新增违例」＝**惩罚一个已经改对了的条目**。
+ *
+ * ⚠️ **判据＝「当前账本里已不再声明那一枚」** ⇒ ⇒ **通用规则**（不针对任何
+ *   具体的码位）⇒ ⇒ 任何一本账本把某一枚换号重发过，那一笔历史声明即退役。
+ *
+ * ⚠️ **边界（这一档只多豁免「退役」，其余一律不动）**：
+ *   · **活声明照样红** —— 那一枚**当前仍被声明**（没换号）⇒ ⇒ 仍是真冲突
+ *     ⇒ ⇒ 必须照样判红（实测：master 那条 U+3A07 就是活声明 ⇒ ⇒ 不豁免）。
+ *   · **判不出 ⇒ ⇒ 不放行** —— 当前状态读不到 ⇒ ⇒ `isRetired` 返回 **false**。
+ *   · **既有豁免层不动** —— 「明写的空洞」（否决项）与「自陈理由」（豁免）
+ *     两档的边界**原样保留** ⇒ ⇒ 新的一档只接管原本判「不豁免」的那些。
+ */
 import { OWN_CLAIM, HEADER_LINE, hex4, extractEntries } from './ledger-codepoints.mjs';
 
 /** 「让开／缓冲」的关键词 —— 只在**保留句**里才算「明写留过」。 */
@@ -618,6 +639,30 @@ export function isJustifiedEntry(entryText, hex) {
  *        `prevText` ＝ 那一笔**之前**的账本全文（方向判定的依据）
  *        `entryText` ＝ 那一笔里**新条目自己的文本**（自陈理由的依据）
  */
+/**
+ * 某本账本**当前**声明的码位集合 —— **官方口径**（标题字形 ＋ 正文「本条占」）。
+ *
+ * ⚠️ 与 `declaredCodepoints()` **同一份实现** ⇒ ⇒ 不另抄一份口径。
+ */
+export function declaredCodepointsSet(text) {
+  return new Set(declaredCodepoints(text).map((d) => String(d.cp).toUpperCase()));
+}
+
+/**
+ * A 族的「**退役**」判定 —— 那一枚在**当前账本**里**已不再被声明**。
+ *
+ * ⚠️ **fail-closed**：当前状态**判不出来**（缺那一本账本／读不到）⇒ ⇒
+ *   ⇒ 返回 **false**（**不放行**）⇒ ⇒ 尺子宁可咬紧也不放行。
+ *
+ * @param {{space?:string, cp?:string}} v 违例
+ * @param {{[space:string]: Set<string>|null|undefined}} currentDeclared
+ *        逐 space 的**当前**声明集合（null ＝ 判不出来）
+ */
+export function isRetired(v, currentDeclared) {
+  const set = currentDeclared && currentDeclared[v.space];
+  if (!set || typeof set.has !== 'function') return false;
+  return !set.has(String(v.cp).toUpperCase());
+}
 export function semanticExemption(o) {
   const hex = String(o.hex || '').toUpperCase();
   if (isDeclaredHole(o.prevText || '', hex)) {
@@ -632,6 +677,13 @@ export function semanticExemption(o) {
       exempt: true,
       kind: 'self-declared',
       reason: '这一条**自己写了理由**（纪律词 ＋ 证据令牌同在一条）⇒ ⇒ 属**有据的例外**（台账原文：「避开 U+3300\u2013U+33FF」「有据的保留位，兑现预留」）',
+    };
+  }
+  if (o.retired) {
+    return {
+      exempt: true,
+      kind: 'retired',
+      reason: '那一枚在**当前账本**里**已不再被声明**（那本账本把它换号重发过了）⇒ ⇒ 那笔历史声明**已退役** ⇒ ⇒ 不计入新增违例（**活声明不在此列** ⇒ ⇒ 真冲突照样红）',
     };
   }
   return {
@@ -872,6 +924,29 @@ function run() {
     if (!ok) semBad++;
     console.log((ok ? '  \u2713 ' : '  \u2717 ') + name + ' \u21d2 \u21d2 \u8c41\u514d=' + ex.exempt + '\uff08\u671f\u671b ' + expectExempt + '\uff09\u3002kind=' + ex.kind);
   }
+  // ── 「退役」这一档的用例（纯函数，不依赖 git）────────────────────────
+  // ⚠️ 这一档只多豁免「**当前账本里已不再声明**」的那些 ⇒ ⇒ 必须**逐条**钉住：
+  //   ❶ 退役 ⇒ ⇒ **豁免**（换号重发过 ⇒ ⇒ 那笔历史声明不再计入新增违例）；
+  //   ❷ 仍是活声明 ⇒ ⇒ **不豁免**（真冲突照样红）；
+  //   ❸ 「明写的空洞」＋ 退役 ⇒ ⇒ **仍不豁免**（否决项不受这一档影响）。
+  const retiredCases = [
+    ['退役（当前账本已不再声明）⇒ ⇒ **豁免**', true, false, true],
+    ['仍是活声明（没换号）⇒ ⇒ **不豁免**', false, false, false],
+    ['「明写的空洞」＋ 退役 ⇒ ⇒ **仍不豁免**（否决项优先）', true, true, false],
+  ];
+  let retiredBad = 0;
+  for (const [name, retired, hole, expectExempt] of retiredCases) {
+    const ex = semanticExemption({
+      prevText: hole ? 'U+33C1 空着不填。' : PREV,
+      entryText: OWN,
+      hex: '33C1',
+      retired: retired,
+    });
+    const ok = ex.exempt === expectExempt;
+    if (!ok) retiredBad++;
+    console.log((ok ? '  ✓ ' : '  ✗ ') + name + ' ⇒ ⇒ 豁免=' + ex.exempt + '（期望 ' + expectExempt + '）。kind=' + ex.kind);
+  }
+  if (retiredBad) { console.error('「退役」这一档自检失败：' + retiredBad + ' 条不符'); return 2; }
   if (semBad) { console.error('\u8bed\u4e49\u8c41\u514d\u5c42\u81ea\u68c0\u5931\u8d25\uff1a' + semBad + ' \u6761\u4e0d\u7b26'); return 2; }
 
   // ── 候选枚举的用例（纯函数，不依赖 git）────────────────────────────
@@ -938,7 +1013,7 @@ function run() {
     console.error('自检失败：' + bad + ' 条不符');
     return 2;
   }
-  console.log('自检全过（' + (cases.length + semCases.length + reserveCases.length + verifyCases.length + 1) + '/' + (cases.length + semCases.length + reserveCases.length + verifyCases.length + 1) + '）');
+  console.log('自检全过（' + (cases.length + semCases.length + reserveCases.length + verifyCases.length + retiredCases.length + 1) + '/' + (cases.length + semCases.length + reserveCases.length + verifyCases.length + retiredCases.length + 1) + '）');
   return 0;
 }
 

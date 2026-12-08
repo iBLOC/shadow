@@ -54,7 +54,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findTakeViolations, violationIdentity, canonicalViolations, entriesOfCommit, declaredCodepoints, nextCandidates, selfTest, semanticExemption, verifyCodepoint, codepointIdentity } from './lib/ledger-codepoint-take.mjs';
+import { findTakeViolations, violationIdentity, canonicalViolations, entriesOfCommit, declaredCodepoints, declaredCodepointsSet, isRetired, nextCandidates, selfTest, semanticExemption, verifyCodepoint, codepointIdentity } from './lib/ledger-codepoint-take.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..');
@@ -202,6 +202,22 @@ function readPrevLedger(v) {
 }
 
 /**
+ * 某个面的**当前**声明集合（逐 space）—— 「退役」这一档的输入。
+ *
+ * ⚠️ **fail-closed**：那一本账本**读不到**（或读出来是空的）⇒ ⇒ 记成 `null`
+ *   ⇒ ⇒ `isRetired` 返回 false ⇒ ⇒ **不放行**（尺子宁可咬紧也不放行）。
+ */
+function currentDeclaredOf(read) {
+  const out = {};
+  for (const l of LEDGERS) {
+    let text = '';
+    try { text = read(l.rel); } catch { out[l.space] = null; continue; }
+    if (!text) { out[l.space] = null; continue; }
+    out[l.space] = declaredCodepointsSet(text);
+  }
+  return out;
+}
+/**
  * 逐条过**语义豁免层** —— 豁免的 ⇒ ⇒ **不算红**（合法例外不再假红）。
  *
  * ⚠️ 「明写的空洞」是**否决项** ⇒ ⇒ 照样红（更重的一类）⇒ ⇒ 豁免层不是「什么都能洗白」。
@@ -209,7 +225,7 @@ function readPrevLedger(v) {
  * @param {any[]} raw 原始新增违例
  * @param {(v:any)=>{text?:string,error?:string}} prevTextOf 读「之前那一版」的函数
  */
-function judgeFresh(raw, prevTextOf) {
+function judgeFresh(raw, prevTextOf, currentDeclared) {
   const out = [];
   for (const v of raw) {
     const prev = prevTextOf(v);
@@ -217,7 +233,7 @@ function judgeFresh(raw, prevTextOf) {
     // ⚠️ **语义豁免层只管 A 族** ⇒ ⇒ B 族（撞上别人明写留过的让开位／缓冲）**不豁免**
     //    ⇒ ⇒ 台账原文：「按惯例**再留一枚缓冲（U+3499）**」＝ 那一枚是**让给别人**的。
     const ex = v.kind === 'A-backfill-hole'
-      ? semanticExemption({ prevText: prev.text || '', entryText: v.entryBody || '', hex: v.cp })
+      ? semanticExemption({ prevText: prev.text || '', entryText: v.entryBody || '', hex: v.cp, retired: isRetired(v, currentDeclared) })
       : { exempt: false, kind: 'not-applicable', reason: 'B 族（撞上别人明写留过的让开位／缓冲）**不豁免** ⇒ ⇒ 台账原文：「按惯例**再留一枚缓冲**」＝ 那一枚是**让给别人**的' };
     out.push({ v, ex });
   }
@@ -239,10 +255,10 @@ function judgeFresh(raw, prevTextOf) {
  * @param {Set<string>} baseSet 基线违例集（豁免权的出处）
  * @param {(v:any)=>{text?:string,error?:string}} prevTextOf 读「之前那一版」的函数
  */
-function judgeFace(events, baseSet, prevTextOf) {
+function judgeFace(events, baseSet, prevTextOf, currentDeclared) {
   const all = findTakeViolations(events).violations;
   const raw = all.filter((v) => !baseSet.has(violationIdentity(v)));
-  const judged = judgeFresh(raw, prevTextOf);
+  const judged = judgeFresh(raw, prevTextOf, currentDeclared);
   if (judged.error) return { error: judged.error };
   return {
     all,
@@ -465,9 +481,9 @@ function main() {
   //   （同一笔里可能夹着别的会话的在飞件 ⇒ ⇒ 顺序只有作者知道）⇒ ⇒
   //   ⇒ 那一格**判不了** ⇒ ⇒ 只**报**、不判红（不是「判过且没问题」）。
   const faces = [
-    { name: '提交树', judge: true, events: buildEvents(commits) },
-    { name: '索引', judge: false, events: buildEvents(commits).concat(deltaEvents(['--cached', 'HEAD'])) },
-    { name: '工作树', judge: false, events: buildEvents(commits).concat(deltaEvents(['HEAD'])) },
+    { name: '提交树', judge: true, events: buildEvents(commits), read: (rel) => git(['show', 'HEAD:' + rel]) },
+    { name: '索引', judge: false, events: buildEvents(commits).concat(deltaEvents(['--cached', 'HEAD'])), read: (rel) => git(['show', ':' + rel]) },
+    { name: '工作树', judge: false, events: buildEvents(commits).concat(deltaEvents(['HEAD'])), read: (rel) => readFileSync(join(REPO, rel), 'utf8') },
   ];
 
   let red = 0;
@@ -476,21 +492,22 @@ function main() {
   for (const f of faces) {
     // ⚠️ **一个面的读数**只有**一处实现**（judgeFace）⇒ ⇒ 主判定与演练**共用**
     //    ⇒ ⇒ 口径分叉从结构上不可能再发生（刀⑪ 的由来：两处各算一版 ⇒ ⇒ 演练恒红）。
-    const face = judgeFace(f.events, baseSet, readPrevLedger);
+    const face = judgeFace(f.events, baseSet, readPrevLedger, currentDeclaredOf(f.read));
     if (face.error) {
       console.error('❌ 判不了（退出码 2）：' + face.error);
       return 2;
     }
     const fresh = face.fresh;
     const exempt = face.exempt;
+    const retiredCount = exempt.filter((j) => j.ex.kind === 'retired').length;
     if (f.judge) red += fresh.length;
     console.log(
       '  ' + f.name + '面 ⇒ ⇒ 违例 ' + face.all.length + ' 条（存量 ' + (face.all.length - face.raw.length) + ' ／ 新增 ' + face.raw.length + '）' +
-        (exempt.length ? '　✅ 其中**语义豁免** ' + exempt.length + ' 条' : '') +
+        (exempt.length ? '　✅ 其中**豁免** ' + exempt.length + ' 条（语义 ' + (exempt.length - retiredCount) + ' ＋ 退役 ' + retiredCount + '）' : '') +
         (f.judge ? '' : '　⚠ **本面只报不判红** —— 未提交条目的取号时刻不可考 ⇒ ⇒ 那一格**判不了**'),
     );
     for (const j of exempt) {
-      console.log('      ✅ ' + j.v.kind + ' U+' + j.v.cp + ' @' + (SPACE_NAME[j.v.space] || j.v.space) + ' ' + j.v.id + ' ' + j.v.date + ' ⇒ ⇒ **语义豁免**（' + j.ex.kind + '）');
+      console.log('      ✅ ' + j.v.kind + ' U+' + j.v.cp + ' @' + (SPACE_NAME[j.v.space] || j.v.space) + ' ' + j.v.id + ' ' + j.v.date + ' ⇒ ⇒ **豁免**（' + j.ex.kind + '）');
       console.log('        ' + j.ex.reason);
     }
     for (const j of fresh) {
@@ -547,7 +564,9 @@ function drill() {
   const events = buildEvents(base.commits);
   // ⚠️ **与主判定共用同一处实现**（judgeFace）⇒ ⇒ 口径不会再分叉。
   //   ⚠️ 这一格是**报告腿** —— 真实账本上的缺陷**由主判定判红** ⇒ ⇒ 演练不遮蔽主判定的读数。
-  const real = judgeFace(events, base.baseSet, readPrevLedger);
+  const curDeclared = currentDeclaredOf((rel) => git(['show', 'HEAD:' + rel]));
+  if (!curDeclared.parent) { console.error('❌ 读不到父仓账本 ⇒ ⇒ 演练判不了'); return false; }
+  const real = judgeFace(events, base.baseSet, readPrevLedger, curDeclared);
   if (real.error) { console.error('❌ ' + real.error + ' ⇒ ⇒ 演练判不了'); return false; }
   const target = pickHoleTarget();
   if (!target) { console.error('❌ 找不到未被声明的空位 ⇒ ⇒ 演练判不了（尺子没有靶子）'); return false; }
@@ -559,9 +578,12 @@ function drill() {
   const probe = (ev, prevText) => {
     // ⚠️ **同一个 judgeFace** ⇒ ⇒ 演练与主判定**共用**一处读数实现。
     //   注入的那一条用**夹具的先前状态**；其余的用**真实历史**。
+    // ⚠️ 注入的那一枚在**注入之后**是**活声明** ⇒ ⇒ 「退役」这一档**不豁免它**
+    //   ⇒ ⇒ 尺子照样咬得住（否则演练会因新判据而空转）。
+    const injected = Object.assign({}, curDeclared, { parent: new Set([...curDeclared.parent, holeHex]) });
     const face = judgeFace(events.concat([ev]), base.baseSet, (v) => {
       return (v.cp === holeHex && v.kind === 'A-backfill-hole') ? { text: prevText } : readPrevLedger(v);
-    });
+    }, injected);
     if (face.error) return { cand: 0, red: 0, error: face.error };
     const cand = face.all.filter((v) => v.cp === holeHex && v.kind === 'A-backfill-hole').length;
     const red = face.fresh.filter((j) => j.v.cp === holeHex && j.v.kind === 'A-backfill-hole').length;
@@ -575,7 +597,7 @@ function drill() {
   //   ⇒ ⇒ 被测物带伤时演练**不红** ⇒ ⇒ 演练红**不再遮蔽**主判定的读数（刀⑩ 的机制）。
   const ok = rBlind.cand === 1 && rBlind.red === 1
     && rJust.cand === 1 && rJust.red === 0 && rHole.red === 1;
-  console.log('  真实账本（提交树面，基线之外）⇒ ⇒ 基线之外 ' + real.raw.length + ' 条 ⇒ ⇒ 其中**语义豁免** ' + real.exempt.length + ' 条 ／ **判红** ' + real.fresh.length + ' 条 ⇒ ⇒ **本格只报不判**（真实缺陷由主判定判红）');
+  console.log('  真实账本（提交树面，基线之外）⇒ ⇒ 基线之外 ' + real.raw.length + ' 条 ⇒ ⇒ 其中**豁免** ' + real.exempt.length + ' 条（语义 ' + real.exempt.filter((j) => j.ex.kind !== 'retired').length + ' ＋ 退役 ' + real.exempt.filter((j) => j.ex.kind === 'retired').length + '）／ **判红** ' + real.fresh.length + ' 条 ⇒ ⇒ **本格只报不判**（真实缺陷由主判定判红）');
   console.log('  注入**盲回填**（无据）⇒ ⇒ 候选 ' + rBlind.cand + ' 条 ／ 判红 ' + rBlind.red + ' 条 ⇒ ⇒ 尺子咬住了：' + (rBlind.red === 1 ? '是' : '否'));
   console.log('  注入**自陈理由**（纪律词 ＋ 证据令牌）⇒ ⇒ 候选 ' + rJust.cand + ' 条 ／ 判红 ' + rJust.red + ' 条 ⇒ ⇒ 豁免路走得通：' + (rJust.red === 0 ? '是' : '否'));
   console.log('  同一笔 ＋ **先前状态明写为空洞** ⇒ ⇒ 判红 ' + rHole.red + ' 条 ⇒ ⇒ 更重的一类照样红：' + (rHole.red === 1 ? '是' : '否'));
@@ -645,6 +667,22 @@ function runSelfTest() {
   console.log((ok5 ? '  ✓ ' : '  ✗ ') + '反向验证 ⑤：同一条**无理由**的回填 ⇒ ⇒ **豁免层之前** ' + faceBlind.raw.length + ' 条 ／ **豁免** ' + faceBlind.exempt.length + ' 条 ／ **判红** ' + faceBlind.fresh.length + ' 条 ⇒ ⇒ 尺子咬得住');
   if (!ok5) return 2;
 
+  // 反向验证 ⑥：「**退役**」这一档的两侧 —— **活声明照样红** ／ **已退役才豁免**。
+  // ⚠️ 这一档是**通用规则**（不针对任何具体码位）⇒ ⇒ 用**夹具靶子**测两侧。
+  const curDeclared = currentDeclaredOf((rel) => git(['show', 'HEAD:' + rel]));
+  const blindR = { space: 'parent', id: 'inject-r', date: '2099-01-03', sha: 'delta', text: head + '\n⑨ 本条占 U+' + target.hex + '（' + target.glyph + '）。\n' };
+  const rIn6 = findTakeViolations(events.concat([blindR])).violations
+    .filter((v) => v.cp === target.hex && v.kind === 'A-backfill-hole');
+  const parentSet = curDeclared.parent || new Set();
+  const activeSet = Object.assign({}, curDeclared, { parent: new Set([...parentSet, target.hex]) });
+  const retiredSet = Object.assign({}, curDeclared, { parent: new Set([...parentSet].filter((x) => x !== target.hex)) });
+  const jfActive = judgeFresh(rIn6, () => ({ text: '' }), activeSet);
+  const jfRetired = judgeFresh(rIn6, () => ({ text: '' }), retiredSet);
+  const redActive = jfActive.error ? -1 : jfActive.out.filter((j) => !j.ex.exempt).length;
+  const redRetired = jfRetired.error ? -1 : jfRetired.out.filter((j) => !j.ex.exempt).length;
+  const ok6 = rIn6.length === 1 && redActive === 1 && redRetired === 0;
+  console.log((ok6 ? '  ✓ ' : '  ✗ ') + '反向验证 ⑥：「退役」这一档 ⇒ ⇒ **活声明**判红 ' + redActive + ' 条（期望 1）／ **已退役**判红 ' + redRetired + ' 条（期望 0）⇒ ⇒ 真冲突不放过、退役才豁免');
+  if (!ok6) return 2;
   console.log('自检全过');
   return 0;
 }
