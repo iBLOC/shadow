@@ -1,0 +1,226 @@
+name: Neuron Android Benchmark Gates
+
+# ⚠️ **它守的是什么** —— Android 基准的**两道闸**接进 CI：
+#
+#   ① `scripts/check-neuron-android-data.mjs` —— **结构化数据闸**：把落盘的结构化
+#      数据（run.json ＋ cells.jsonl）逐条按 schema 校验 ＋ 口径复查（格数／counts／
+#      cell id 里的权重件身份／量化·dtype 是从权重件真读的／availability 与回落判定
+#      是否自洽）。
+#      ⚠️ 判据在 **Rust 侧**（`benchmark/src/neuron_android_data.rs` ＋
+#      `…_data_validate.rs`）⇒ ⇒ 本脚本是**薄包装** ⇒ ⇒ 闸与生产端共用同一份类型
+#      定义 ⇒ ⇒ 两边不可能漂。
+#   ② `scripts/gen-neuron-android-matrix.mjs --check` —— **矩阵闸**：把仓里的矩阵
+#      golden 与**从 neuron 源码推导出来的**矩阵逐字比 ⇒ ⇒ neuron 加了模型／改了渠道，
+#      而 shadow 的 golden 没跟上 ⇒ ⇒ 判红。
+#
+# ⚠️ **为什么单独成文件**（与 `baseline-rust-gates.yml` 同理）：`ci.yml` 是**共享
+#   文件**（并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ 接线面**零共享**。
+#
+# ⚠️ **输入从哪来（不许猜）** —— 两道闸的判据源都在**兄弟仓**（iBLOC/neuron）：
+#   · **数据闸的输入 ＝ neuron 仓已提交的快照副本**
+#     `docs/benchmarks/data/android/<run_id>/{run.json,cells.jsonl}`
+#     ⇒ ⇒ 那就是**文档页真正消费的那份数据** ⇒ ⇒ 闸在 CI 上守的是「发布出去的那份
+#     快照合不合口径」⇒ ⇒ 而 shadow 侧的 `benchmark/reports-neuron-android/` 是
+#     **本地产物**（根 `.gitignore` 掉了 `benchmark/reports-*/`）⇒ ⇒ CI 上不存在
+#     ⇒ ⇒ **不许拿它当输入**。
+#   · **矩阵闸的输入 ＝ neuron 的源码**（supported.rs／model_matrix.rs／accel.rs／
+#     config.rs ＋ 后端目录）＋ shadow 仓里的 channels／backends／golden。
+#   ⇒ ⇒ **neuron 是公开仓** ⇒ ⇒ 不用 token ⇒ ⇒ 这一盏灯没有「token 缺失 ⇒ ⇒ 判不了」
+#     那一档。
+#
+# ⚠️ **判全部已提交快照，不是钉死某一份 run_id** —— 数据闸那一步把 neuron 仓里
+#   `docs/benchmarks/data/android/` 下**每一个**带 run.json 的目录各判一次
+#   ⇒ ⇒ neuron 每提交一份快照，CI 自动多判一份 ⇒ ⇒ **不用改这个 workflow**
+#   ⇒ ⇒ 而且文档页消费的是 index.json 里**全部** run ⇒ ⇒ 全部都得合口径。
+#   ⇒ ⇒ 每一份各交一条判读记录 ⇒ ⇒ 收尾那份读数里「实跑」的条数 ＝ 快照份数。
+#
+# ⚠️⚠️ **数据闸必须带 v2 感知（这一格不是可有可无）** —— schema 已升到
+#   `shadow.neuron-android-data/2`（neuron 侧 0911b7b 那份快照就是 /2，带
+#   `evidence/` 证据面）：
+#   · **v1-only 的闸跑 v2 快照 ⇒ ⇒ 当场判红**（实测：用 master 那份 const /1 的
+#     schema 跑 neuron 的 v2 快照 ⇒ ⇒ EXIT=1 「"shadow.neuron-android-data/1" was
+#     expected」）⇒ ⇒ CI 会**恒红** ⇒ ⇒ 所以本分支**带上了** v2 感知的那两样：
+#     ❶ **`KNOWN_DATA_SCHEMA_VERSIONS` 白名单 {1, 2}**（v1／v2 都合法 ⇒ ⇒ 升版
+#        不许把已提交的旧快照判死）＋ ❷ **证据面检查**（被引用的文件必须真的在、
+#        字节数与 sha256 必须对得上、报了 CPU 忙碌率／显存／GPU 忙碌率的格子必须
+#        引用对应的原文出处）。
+#     ⚠️ 这两样来自 `e1970997`（分支 `feat/auto-20261208-d4f4ab58`）⇒ ⇒ 本分支
+#     已把它合进来（不是「另写一份」）⇒ ⇒ **判据是按版本加严，不是放宽**。
+#   · 闸的**权威口径**在 shadow 侧 `scripts/check-neuron-android-data.mjs`（本文件
+#     调的就是它）⇒ ⇒ **不许**拿 neuron 侧的同步脚本
+#     （`neuron/scripts/sync-android-benchmark-snapshot.mjs`）当判据 —— 那是**搬运
+#     脚本**（它按白名单判定、且刻意不比「cell 版本 == manifest 版本」）⇒ ⇒ 拿它当
+#     判据就是拿另一把尺子量同一件事。
+#
+# ⚠️ **两道的退出码口径**（与仓里其它闸逐字一致）—— 0 绿／1 判红／2 判不了：
+#   · **判红（1）⇒ ⇒ 步骤失败 ⇒ ⇒ CI 红** —— 两道闸都**阻断**，本文件里**没有**
+#     continue-on-error，也没有放宽任何判据。
+#   · **判不了（2）⇒ ⇒ 不当红**（它不是「有问题」，是「环境没就位」）**⇒ ⇒ 但也不
+#     当绿** ⇒ ⇒ 它落在收尾那份**带分母的读数**里（真判 N ｜ 判不了 K ｜ 红 M）
+#     ⇒ ⇒ 谁都看得见。
+#     ⚠️ 这一档**不是掩盖**：判红照样阻断；判不了被逐个点名（见收尾那一步的读数）。
+#
+# ⚠️ **矩阵闸那一格当前会红 —— 理由写在这里**（不许悄悄把判据改松）：
+#   · **对着 neuron 的 origin/main（CI 今天检出的那一份）**：shadow 的 golden
+#     （496 格）与推导出来的矩阵（496 格）**逐字一致** ⇒ ⇒ 这一格**绿**（本机实测
+#     EXIT=0，用 origin/main 的临时检出复刻过 CI 的检出面）。
+#   · **兄弟会话在 neuron 上加了 qwen3-asr-0.6b 之后**（neuron 本地 main 领先
+#     origin/main **23 笔**，**还没推**）：推导出来是 501 格 ⇒ ⇒ golden 变**过期**
+#     ⇒ ⇒ 这一格会**红** ⇒ ⇒ **正解是重生成 golden**
+#     （`node scripts/gen-neuron-android-matrix.mjs`），**不是**把闸改成非阻断。
+#   · ⚠️ **顺序纪律**（父仓 U+37F9 条⑧③那条教训）：neuron 那侧先推 ⇒ ⇒ shadow 这侧
+#     再重生成 golden 并推 ⇒ ⇒ 否则 CI 红的真因是「次序」不是「形状」。
+#   · ⚠️ **不许现在重生成 golden**：对着**没推**的 neuron 生成 ⇒ ⇒ 仓里 golden 会
+#     变成 501 格 ⇒ ⇒ CI（对着 origin/main 推导 496 格）当场红 ⇒ ⇒ 那是把「次序」
+#     误当成「形状」的真红 ⇒ ⇒ 不许。
+#
+# ⚠️ **收尾那一步的读数里「实跑 ＞ 该验」怎么读**（不是故障，写清楚免得误读）：
+#   判读汇总按 workflow 定义算「该验几道」⇒ ⇒ 它的闸步识别形状只认
+#   `check-*.mjs`／`gen_*.mjs`／`gen-icons.mjs`，且**每个闸步只数一道**
+#   ⇒ ⇒ 本仓的 `gen-neuron-android-matrix.mjs`（**连字符**那一族）不在那个形状里
+#   ⇒ ⇒ 「该验」少算一道；数据闸那一步又是**一份快照一条记录**（N 份 ⇒ N 条）
+#   ⇒ ⇒ 读数里会印「实跑 N＋1 道 ＞ 该验 1 道」。
+#   ⇒ ⇒ **那 N＋1 条都属于这一盏灯**（N 份快照各一条 ＋ 矩阵闸一条）
+#   ⇒ ⇒ 那一行是**识别器的形状差**，不是「有人多跑了别的灯」。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  neuron-android-benchmark-gates:
+    name: Neuron Android Benchmark Gates
+    runs-on: ubuntu-latest
+    # ⚠️ 冷编要编 benchmark crate（tokio／reqwest／zen-engine／jsonschema…）
+    #   ⇒ ⇒ 几分钟量级 ⇒ ⇒ 给足时间，但不许无限跑（runner 被掐掉时日志都传不回来）。
+    timeout-minutes: 30
+    env:
+      # ⚠️⚠️ **变量名必须是 `RUSTUP_TOOLCHAIN`**（带 UP）—— 少了 UP 的那个名字
+      #   ⇒ ⇒ rustup **完全无视**它 ⇒ ⇒ 装了等于没用（真 CI 实测过：装的是 1.100.1，
+      #   跑的是 runner 的 stable）。
+      # ⚠️ **版本必须是精确号**（`stable`／`nightly` 会被判成「没钉住」）⇒ ⇒ 且
+      #   **必须与其它 workflow 同一把尺子**（desktop-e2e／desktop-rust／release 都是
+      #   1.100.1）⇒ ⇒ 两处用不同刻度 ⇒ ⇒ 「这里编过、那里编不过」。
+      RUSTUP_TOOLCHAIN: '1.100.1'
+      CARGO_TERM_COLOR: always
+    steps:
+      # ⚠️ **判读落盘路径必须在仓外** —— 落在仓根 ⇒ ⇒ 顶层对账闸会把「多出来的文件」
+      #   判红；写成 `${{ runner.temp }}` ⇒ ⇒ 表达式上下文在 job 级 env 里不可用 ⇒ ⇒
+      #   整个 workflow 文件被拒绝加载 ⇒ ⇒ 用 runner 的**默认环境变量** RUNNER_TEMP。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      # ⚠️ **检出布局**：shadow 检在 `shadow/` 子目录 ⇒ ⇒ 兄弟仓（neuron）检在
+      #   `neuron/` ⇒ ⇒ 两边**同级** ⇒ ⇒ 既不把兄弟仓塞进 shadow 的工作树里，
+      #   又让矩阵闸的默认找法（shadow 的同级 ../neuron）天然成立。
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+        with:
+          path: shadow
+
+      - name: Checkout neuron (sibling repo)
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/neuron
+          path: neuron
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ **钉住的那把必须真的被用上** —— 只设环境变量不够（runner 上未必有那个
+      #   版本 ⇒ ⇒ cargo 直接报 "toolchain '1.100.1' is not installed"）⇒ ⇒ 显式装
+      #   ＋ **断言 active toolchain** ⇒ ⇒ 否则「装了」不等于「用了」。
+      - name: Setup Rust toolchain
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          rustup default "$RUSTUP_TOOLCHAIN"
+          rustup show active-toolchain
+          case "$(rustup show active-toolchain)" in
+            "$RUSTUP_TOOLCHAIN"*) echo "✅ pinned toolchain is active" ;;
+            *) echo "::error::pinned toolchain is NOT active (active=$(rustup show active-toolchain), pinned=$RUSTUP_TOOLCHAIN)"; exit 1 ;;
+          esac
+
+      # ⚠️ **两道闸的 cargo 都走 `--offline`** ⇒ ⇒ runner 上没有 Cargo.lock
+      #   （benchmark 的锁按仓内纪律不入库）⇒ ⇒ 先**联网解析并把依赖取回来** ⇒ ⇒
+      #   闸那一步才能离线跑起来。
+      #   ⚠️ 这只动 runner 的缓存，**不改仓里的任何文件**。
+      - name: 拉齐 benchmark crate 的依赖（后面两道闸的 cargo 走 --offline）
+        working-directory: shadow
+        run: cargo fetch --manifest-path benchmark/Cargo.toml
+
+      # ⚠️ **结构化数据闸** —— 输入是 **neuron 仓已提交的快照副本**（文档页消费的那份）
+      #   ⇒ ⇒ schema 的真源在 **shadow**（`benchmark/suites/neuron-android-schema.json`
+      #   ⇒ ⇒ 那份 schema 的 `schema_version` 是 **enum {/1, /2}** ⇒ ⇒ v1 与 v2 的
+      #   快照都能判；**v2 额外带证据面检查**（存在性＋字节数＋sha256）⇒ ⇒ 闸是
+      #   **按版本加严**。
+      #   ⇒ ⇒ **判 neuron 仓里全部已提交的快照**（一个 run_id 一条判读记录）。
+      # ⚠️ **判红 ⇒ ⇒ 这一步失败 ⇒ ⇒ CI 红**（本文件里没有 continue-on-error）。
+      # ⚠️ **判不了（2）⇒ ⇒ 不当红但不当绿** ⇒ ⇒ 落在收尾那份带分母的读数里。
+      - name: 结构化数据闸（neuron 已提交快照 × shadow 的 schema）
+        working-directory: shadow
+        shell: bash
+        run: |
+          set -uo pipefail
+          SNAP_ROOT="$GITHUB_WORKSPACE/neuron/docs/benchmarks/data/android"
+          SCHEMA="benchmark/suites/neuron-android-schema.json"
+          rc=0
+          if [ ! -d "$SNAP_ROOT" ]; then
+            echo "::warning::neuron 仓里还没有 docs/benchmarks/data/android/ ⇒ ⇒ 数据闸这一格**判不了**（没验成，不是「没问题」）⇒ ⇒ neuron's 快照提交推上来之后这一格才真判。"
+            node scripts/run-gate-once.mjs scripts/check-neuron-android-data.mjs -- \
+              --run "$SNAP_ROOT/run.json" \
+              --cells "$SNAP_ROOT/cells.jsonl" \
+              --schema "$SCHEMA" || rc=$?
+            exit "$rc"
+          fi
+          judged=0
+          for dir in "$SNAP_ROOT"/*/; do
+            [ -f "$dir/run.json" ] || continue
+            judged=$((judged + 1))
+            echo "::group::数据闸 · $(basename "$dir")"
+            # ⚠️ 每份各走一次判读通道 ⇒ ⇒ 每份各交一条记录 ⇒ ⇒ 分母看得见「判了几份」。
+            #   判红（退出码 1）⇒ ⇒ 记下来并让本步最后失败 ⇒ ⇒ CI 红。
+            if ! node scripts/run-gate-once.mjs scripts/check-neuron-android-data.mjs -- \
+              --run "$dir/run.json" \
+              --cells "$dir/cells.jsonl" \
+              --schema "$SCHEMA"; then
+              rc=1
+            fi
+            echo "::endgroup::"
+          done
+          if [ "$judged" -eq 0 ]; then
+            echo "::warning::neuron 仓里一个带 run.json 的快照都没有 ⇒ ⇒ 数据闸这一格**判不了**（没验成，不是「没问题」）"
+          fi
+          echo "⇒ ⇒ 数据闸实判 $judged 份快照（每份一份判读记录；判不了的那几份会单独点名）"
+          exit "$rc"
+
+      # ⚠️ **矩阵闸** —— 输入是 **neuron 的源码** ⇒ ⇒ 显式给路径（不靠「同级目录」
+      #   的隐式约定）⇒ ⇒ 矩阵闸据此推导 ＋ 与仓里的 golden 比。
+      # ⚠️ **判红 ⇒ ⇒ 这一步失败 ⇒ ⇒ CI 红** ⇒ ⇒ 「neuron 加了模型、shadow 的 golden
+      #   没跟上」这件事**必须挡住** ⇒ ⇒ 正解是重生成 golden，不是把闸改成非阻断。
+      - name: 矩阵闸（仓里的 golden × 从 neuron 源码推导出来的矩阵）
+        working-directory: shadow
+        run: |
+          node scripts/run-gate-once.mjs scripts/gen-neuron-android-matrix.mjs -- \
+            --check \
+            --neuron "$GITHUB_WORKSPACE/neuron"
+
+      # ⚠️ **收尾：把这一轮「绿得有多真」写出来** —— 带分母（真判 N ｜ 判不了 K ｜ 红 M）
+      #   ⇒ ⇒ 「判不了」不当红（它不是「有问题」），但也**不当绿** ⇒ ⇒ 缺口留在视野里。
+      # ⚠️ `if: always()` ⇒ ⇒ 闸红的时候分母照样在（不然「红」的那一格恰好是唯一没有
+      #   分母的那一格）。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        working-directory: shadow
+        run: node scripts/lib/gate-tally.mjs --report
