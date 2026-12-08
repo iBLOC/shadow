@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import 'asr_self_test.dart';
+import 'vad_self_test.dart';
 
 /// **真机自测入口的 Dart 侧接线**（2026-12-08）。
 ///
@@ -58,6 +59,29 @@ class AsrSelfTestBinding {
           }
           await _runOnce(model: model, label: label, play: play);
           return null;
+        case 'runVadSelfTest':
+          // ⚠️ **VAD 那一支**（同一族自测的另一条腿）—— 录麦 → WAV →
+          // ⇒ ⇒ **App 自己那张面**上的 `POST /v1/audio/vad` ⇒ ⇒ 区间。
+          // ⇒ ⇒ 参数同款：这一轮叫什么（label）＋ 放不放声源（play）。
+          final vArgs = call.arguments;
+          String? vLabel;
+          String? vPlay;
+          if (vArgs is Map) {
+            final l = vArgs['label'];
+            final p = vArgs['play'];
+            vLabel = l is String ? l : null;
+            vPlay = p is String ? p : null;
+          } else {
+            vLabel = null;
+            vPlay = null;
+          }
+          // ⚠️ **回执**：把「跑了没有／跑成没有」回给宿主 ⇒ ⇒ 宿主能出声
+          // ⇒ ⇒ 静默失聪那一族（方法名/通道名拼错）会被 Kotlin 记下来。
+          return await _runVadOnce(label: vLabel, play: vPlay);
+        case 'ping':
+          // ⚠️ **活性探针** —— 宿主敲一下 ⇒ ⇒ 「Dart 侧到底接没接上这条通道」
+          // ⇒ ⇒ 当场有回执 ⇒ ⇒ 通道名拼错**不会**表现为「什么都没有」。
+          return 'asr+vad';
         case 'isAvailable':
           // ⚠️ 只答**前提**，不跑（跑要占用麦克风）。
           final port = AsrSelfTest.port;
@@ -70,6 +94,41 @@ class AsrSelfTestBinding {
     });
     // ignore: avoid_print
     print('ASR-SELFTEST: 通道已接上');
+    // ⚠️ **向宿主报个到** ⇒ ⇒ 「Dart 侧接没接上这条通道」当场有回执
+    // ⇒ ⇒ 通道名拼错**在 App 起来时**就出声 ⇒ ⇒ 而不是触发自测时静默失聪。
+    _channel.invokeMethod<dynamic>('selfTestReady', <String, dynamic>{
+      'methods': <String>['runSelfTest', 'runVadSelfTest', 'ping'],
+    }).catchError((Object e) {
+      // ignore: avoid_print
+      print('ASR-SELFTEST: ✖ 宿主没接上这条通道 ⇒ ⇒ 通道名拼错了：$e');
+    });
+  }
+
+  /// **VAD 那一支的防重入闩** —— 与 ASR 那一支**分开**。
+  ///
+  /// ⚠️ **为什么分开**：两支都会**占麦克风** ⇒ ⇒ 同时跑 ⇒ ⇒ 麦克风抢不到
+  /// ⇒ ⇒ **各自一个闩**（不是共用一个）⇒ ⇒ 各自的那一支照跑。
+  static bool _vadRunning = false;
+
+  static Future<String> _runVadOnce({String? label, String? play}) async {
+    if (_vadRunning) {
+      // ignore: avoid_print
+      print('VAD-SELFTEST: 上一轮还在跑 ⇒ ⇒ 这一轮跳过');
+      return 'skipped:busy';
+    }
+    _vadRunning = true;
+    try {
+      await VadSelfTest.run(label: label, play: play);
+      return 'ok';
+    } catch (e, st) {
+      // ignore: avoid_print
+      print('VAD-SELFTEST: ✖ 自测抛异常：$e');
+      // ignore: avoid_print
+      print('VAD-SELFTEST: 堆栈 $st');
+      return 'error:$e';
+    } finally {
+      _vadRunning = false;
+    }
   }
 
   static Future<void> _runOnce({String? model, String? label, String? play}) async {
