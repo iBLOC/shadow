@@ -145,6 +145,27 @@ Write-Host '=== ❶ 权重走产品链（双语族 ＋ 纯中文族）===' -Fore
 Ensure-Weight $Bilingual 'hf-mirror:csukuangfj/vits-melo-tts-zh_en' 53517430 'model.int8.onnx' | Out-Null
 Ensure-Weight $ChineseOnly 'hf-mirror:csukuangfj/vits-zh-aishell3' 39870124 'vits-aishell3.int8.onnx' | Out-Null
 
+# ⚠️⚠️ **必须重启一次大脑** —— 权重是**大脑起来之后**才下的 ⇒ ⇒ 而注册表是
+# **开机扫盘**登记的（`auto_register_downloaded`）⇒ ⇒ 不重启 ⇒ ⇒ 「不点名按
+# 语种路由」那一格看到的是**开机那一刻**的空注册表 ⇒ ⇒ 会误报「没有模型会说
+# 英文」⇒ ⇒ **失败长得像成功**（那一格红了其实不是那一族的病）。
+Write-Host ''
+Write-Host '=== ❶-b 重启大脑（让开机扫盘看见刚下的权重）===' -ForegroundColor Cyan
+& adb -s $Device shell am force-stop $Pkg | Out-Null
+Start-Sleep -Seconds 3
+& adb -s $Device logcat -c | Out-Null
+& adb -s $Device shell am start -n "$Pkg/.MainActivity" | Out-Null
+$port = 0
+for ($i = 0; $i -lt 40; $i++) {
+  $m = (& adb -s $Device logcat -d | Select-String -Pattern 'Encephalon started on port') | Select-Object -Last 1
+  if ($m -and $m.ToString() -match 'port (\d+)') { $port = [int]$Matches[1]; break }
+  Start-Sleep -Seconds 2
+}
+if ($port -le 0) { Die '重启后大脑面端口没起来 ⇒ ⇒ 这一格判不了' }
+& adb -s $Device forward "tcp:$HostPort" "tcp:$port" | Out-Null
+Write-Host "大脑面 : $port（重启后）" -ForegroundColor Cyan
+Start-Sleep -Seconds 12
+
 $tmp = Join-Path $env:TEMP 'tts_lang_probe'
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 
