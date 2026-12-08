@@ -1,0 +1,36 @@
+# ⚠️ 窄口径行尾钉子 —— 只钉住**会被逐字比对的**那几份文件。
+#
+# ## 为什么要有这个文件
+#
+# 仓里**所有** blob 都是 LF（`git ls-files --eol` → `i/lf`）⇒ ⇒ 但**工作树**的行尾
+# 取决于 checkout：Windows 开发机 `core.autocrlf=true` ⇒ ⇒ 检出成 CRLF；
+# Linux CI（`core.autocrlf=false`）⇒ ⇒ 检出就是 LF。
+#
+# ⇒ ⇒ 于是「按原始文本逐字比」的判据会**平台相关**：
+#   · Windows 工作树（CRLF）比自己的推导（LF）⇒ ⇒ **恒红**（假红）；
+#   · Linux CI（LF）⇒ ⇒ 恒绿。
+# ⇒ ⇒ 同一个 commit 在两台机器上结论相反 ⇒ ⇒ 那是**假绿／假红**，不是判据。
+#
+# ## 为什么只钉这几份
+#
+# ⚠️ **不许**写 `* text=auto` 之类全局规则 ⇒ ⇒ 那会把全仓文件重新归一化 ⇒ ⇒
+# 引发**大面积 diff**（把别人的在飞面全裹进来）⇒ ⇒ 那一刀已经踩过一次。
+#
+# 这里只钉**被逐字比对的那几份**（其余文件行尾随 checkout，不影响任何闸）：
+#   · `benchmark/suites/neuron-android-matrix.json` —— golden（Node 对照物逐字比它）；
+#   · `benchmark/docs/neuron-android-matrix.md`     —— 人看的清单（视图）；
+#   · `benchmark/suites/neuron-android-schema.json`  —— 版本化 schema；
+#   · `benchmark/tests/fixtures/neuron-android-matrix-reference.mjs` —— 独立对照物。
+#
+# ## 口径
+#
+# 照仓里**已有**的 `scripts/lib/eol.mjs`：生成物一律 LF 落盘、比对时归一行尾。
+# 本文件把「落盘」那一半从「靠各人本机 config」改成「**由仓说了算**」。
+#
+# ⚠️ `text eol=lf` ＝ 检出即 LF（**不**依赖 `core.autocrlf`）⇒ ⇒ Windows 与
+# Linux 检出后**逐字节相同** ⇒ ⇒ 逐字比对的判据变成平台无关。
+
+benchmark/suites/neuron-android-matrix.json text eol=lf
+benchmark/docs/neuron-android-matrix.md text eol=lf
+benchmark/suites/neuron-android-schema.json text eol=lf
+benchmark/tests/fixtures/neuron-android-matrix-reference.mjs text eol=lf

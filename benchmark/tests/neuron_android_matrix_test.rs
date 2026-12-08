@@ -128,8 +128,11 @@ fn run_reference(tag: &str) -> String {
     std::fs::read_to_string(&out).expect("对照物没写出矩阵")
 }
 
-/// 跑对照物的 `--check` ⇒ ⇒ 返回它的退出码（0 一致 / 1 过期 / 2 判不了）。
-fn run_reference_check() -> i32 {
+/// 跑对照物的 `--check` ⇒ ⇒ 返回它的退出码（0 一致 / 1 过期 / 2 判不了）＋ **它自己的输出**。
+///
+/// ⚠️ **输出也要带回来** —— 失败信息里只印两个数字 ⇒ ⇒ 读者还得自己再跑一遍
+/// ⇒ ⇒ 才知道 Node 那边到底说了什么 ⇒ ⇒ 「失败要说真话」在这一格也成立。
+fn run_reference_check() -> (i32, String) {
     let status = Command::new("node")
         .arg(reference_script())
         .arg("--check")
@@ -139,7 +142,9 @@ fn run_reference_check() -> i32 {
         Ok(s) => s,
         Err(e) => panic!("判不了 ≠ 绿：node 跑不起来 ⇒ ⇒ {e}"),
     };
-    status.status.code().unwrap_or(-1)
+    let code = status.status.code().unwrap_or(-1);
+    let stderr = String::from_utf8_lossy(&status.stderr).to_string();
+    (code, stderr)
 }
 
 /// 定位 neuron 源码目录（显式 > 环境变量 > 同级 > 默认路径）。
@@ -202,16 +207,106 @@ fn the_check_verdict_matches_the_node_reference() {
     };
     let golden = golden_value();
     let verdict = check_matrix_against(&opts_for(&neuron), &golden);
-    let node_code = run_reference_check();
-    let rust_code = match verdict {
+    let (node_code, node_stderr) = run_reference_check();
+    let rust_code = rust_exit_code(&verdict);
+    assert_eq!(
+        rust_code, node_code,
+        "{}",
+        check_verdict_mismatch_message(&verdict, node_code, &node_stderr)
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 判据 1b：失败信息**本身**也得说真话（**标签不许算反**）
+// ---------------------------------------------------------------------------
+
+/// Rust 侧判定 → 退出码（0 一致 / 1 过期 / 2 判不了）。
+fn rust_exit_code(verdict: &CheckVerdict) -> i32 {
+    match verdict {
         CheckVerdict::Match => 0,
         CheckVerdict::Stale { .. } => 1,
         CheckVerdict::Indeterminate { .. } => 2,
-    };
-    assert_eq!(
-        rust_code, node_code,
-        "\"--check\" 闸的结论与对照物不一致 ⇒ ⇒ 既有闸语义退化了：Rust={} Node={}（{:?}）",
-        rust_code, node_code, verdict
+    }
+}
+
+/// Rust 侧判定 → **人话**（⇒ ⇒ 失败信息里不许出现只属于一边的词）。
+fn rust_verdict_label(verdict: &CheckVerdict) -> String {
+    match verdict {
+        CheckVerdict::Match => "一致".to_string(),
+        CheckVerdict::Stale { detail } => format!("过期：{detail}"),
+        CheckVerdict::Indeterminate { detail } => format!("判不了：{detail}"),
+    }
+}
+
+/// Node 侧只有退出码 ⇒ ⇒ 按仓里既有的退出码语义翻。
+fn node_verdict_label(code: i32) -> String {
+    match code {
+        0 => "一致".to_string(),
+        1 => "过期".to_string(),
+        2 => "判不了".to_string(),
+        other => format!("未知退出码 {other}"),
+    }
+}
+
+/// **失败信息本体** —— 单独抽成函数 ⇒ ⇒ 「文案本身」可被下面的判据覆盖。
+///
+/// ⚠️ 旧文案把 **Rust 侧**的判定用 `{:?}` 印在末尾 ⇒ ⇒ 「Rust=0 Node=1（Match）」
+/// ⇒ ⇒ 那个「（Match）」读起来像**整体结论** ⇒ ⇒ **标签算反了** ⇒ ⇒ 会误导下一个
+/// 看到红的人（两边明明不一致，却印着 Match）⇒ ⇒ 现在两边**各自点名** ＋ 显式写
+/// 「两边结论不同」。
+fn check_verdict_mismatch_message(
+    verdict: &CheckVerdict,
+    node_code: i32,
+    node_stderr: &str,
+) -> String {
+    let mut lines: Vec<String> = Vec::new();
+    lines.push(
+        "\"--check\" 闸的结论与对照物不一致 ⇒ ⇒ 既有闸语义退化了：".to_string(),
+    );
+    lines.push(format!(
+        "  Rust 侧＝{}（退出码 {}）",
+        rust_verdict_label(verdict),
+        rust_exit_code(verdict)
+    ));
+    lines.push(format!(
+        "  Node 侧＝{}（退出码 {}）",
+        node_verdict_label(node_code),
+        node_code
+    ));
+    lines.push(
+        "  ⇒ ⇒ **两边结论不同** ⇒ ⇒ 别把其中一边当成「整体结论」。".to_string(),
+    );
+    lines.push("  Node 侧自己的输出：".to_string());
+    lines.push(node_stderr.trim().to_string());
+    lines.join("\n")
+}
+
+#[test]
+fn the_check_verdict_mismatch_message_names_both_sides() {
+    let msg = check_verdict_mismatch_message(
+        &CheckVerdict::Match,
+        1,
+        "[neuron-android-matrix] 判红（退出码 1）",
+    );
+    assert!(
+        msg.contains("Rust 侧＝一致"),
+        "失败信息必须点名 Rust 侧：{msg}"
+    );
+    assert!(
+        msg.contains("Node 侧＝过期"),
+        "失败信息必须点名 Node 侧：{msg}"
+    );
+    assert!(
+        msg.contains("两边结论不同"),
+        "失败信息必须说清两边结论不同：{msg}"
+    );
+    assert!(
+        !msg.contains("（Match）"),
+        "失败信息不许把一边的判定印成整体结论（旧文案就是这个坑）：{msg}"
+    );
+    assert!(
+        msg.contains("[neuron-android-matrix] 判红（退出码 1）"),
+        "Node 侧自己的输出必须带进失败信息：{msg}"
     );
 }
 
