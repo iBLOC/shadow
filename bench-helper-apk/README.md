@@ -48,6 +48,24 @@ bench-helper（探针）                  宿主 app（产品）
                                      → 每设备最优模型 ＋ 跨设备推荐
 ```
 
+## 探针模型从哪来（合成，Rust 产出）
+
+ORT EP 探针用的那张 `probe_conv_gemm_*.onnx` 是**合成**的（不是下载来的），由仓里的
+零依赖 Rust 工具生成：
+
+```powershell
+cargo run --release --manifest-path bench-helper-apk/tools/onnx-probe/Cargo.toml -- `
+  make --out bench-helper-apk/app/src/main/assets/probe_conv_gemm_256.onnx
+```
+
+图结构：`input[1,3,256,256]` → 4 组 `Conv(3×3)+Relu`（64/64/128/128）→ `MaxPool(2×2)` →
+`GlobalAveragePool` → `Flatten(axis=1)` → `Gemm` → `output[1,128]`（opset 13，ir_version 8）。
+
+⚠️ **它必须能逐字节复现** —— 「同一张图跑三个 EP」这句话的前提就是「图是同一张」。
+它的权重与 `numpy.random.RandomState(seed).randn(...)` **逐位相同**（种子：conv 用
+`fnv1a64("cN") % 2^31`、gemm 用 99）⇒ ⇒ 同输入 ⇒ 产物逐字节相同。
+对账闸：`node scripts/check-probe-model-parity.mjs`。
+
 ## 怎么用
 
 ```powershell

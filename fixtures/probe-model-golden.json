@@ -1,0 +1,61 @@
+{
+  "tool": "bench-helper-apk/tools/onnx-probe",
+  "retired": "bench-helper-apk/tools/make_probe_model.py",
+  "model": "probe_conv_gemm (opset 13, ir_version 8) -- ORT EP probe: input[1,3,256,256] -> 4x(Conv+Relu) -> MaxPool -> GlobalAveragePool -> Flatten -> Gemm -> output[1,128]",
+  "size_bytes": 1107604,
+  "full_digest": "cf2340daea19a07e7de563b611f6bbbdd7bb8d97a182ce94108bd2ea858cd7cf",
+  "structure_digest": "c9b7e2f72d3cff6d10fd25f9adc8478a20b32a0a9f7269d4bf36ceff356cff16",
+  "file_sha256": "cf2d84ca6edc899fd55a04e1a1525cf846529271fbca3a4a72a7619457b2e796",
+  "lines": [
+    "ir_version=8",
+    "opset=|13",
+    "graph_name=probe_conv_gemm",
+    "node|0|Conv|name=|domain=|in=input,c0_w,c0_b|out=c0_o|attrs=kernel_shape:7:ints:3,3;pads:7:ints:1,1,1,1;strides:7:ints:1,1",
+    "node|1|Relu|name=|domain=|in=c0_o|out=r0_o|attrs=",
+    "node|2|Conv|name=|domain=|in=r0_o,c1_w,c1_b|out=c1_o|attrs=kernel_shape:7:ints:3,3;pads:7:ints:1,1,1,1;strides:7:ints:1,1",
+    "node|3|Relu|name=|domain=|in=c1_o|out=r1_o|attrs=",
+    "node|4|Conv|name=|domain=|in=r1_o,c2_w,c2_b|out=c2_o|attrs=kernel_shape:7:ints:3,3;pads:7:ints:1,1,1,1;strides:7:ints:1,1",
+    "node|5|Relu|name=|domain=|in=c2_o|out=r2_o|attrs=",
+    "node|6|Conv|name=|domain=|in=r2_o,c3_w,c3_b|out=c3_o|attrs=kernel_shape:7:ints:3,3;pads:7:ints:1,1,1,1;strides:7:ints:1,1",
+    "node|7|Relu|name=|domain=|in=c3_o|out=r3_o|attrs=",
+    "node|8|MaxPool|name=|domain=|in=r3_o|out=pool_o|attrs=kernel_shape:7:ints:2,2;strides:7:ints:2,2",
+    "node|9|GlobalAveragePool|name=|domain=|in=pool_o|out=gap_o|attrs=",
+    "node|10|Flatten|name=|domain=|in=gap_o|out=flat_o|attrs=axis:2:int:1",
+    "node|11|Gemm|name=|domain=|in=flat_o,gemm_w,gemm_b|out=output|attrs=",
+    "init|c0_w|dims=64,3,3,3|dtype=1|sha256=b04164aadbf33a2b51b8a7bb57510c115059d027776ff57215df0d53e520e05e",
+    "init|c0_b|dims=64|dtype=1|sha256=5341e6b2646979a70e57653007a1f310169421ec9bdd9f1a5648f75ade005af1",
+    "init|c1_w|dims=64,64,3,3|dtype=1|sha256=2354d91b5dcb7978731c340214f82ff4c23c11d75b83f4c4c0b0324e0cdd18b5",
+    "init|c1_b|dims=64|dtype=1|sha256=5341e6b2646979a70e57653007a1f310169421ec9bdd9f1a5648f75ade005af1",
+    "init|c2_w|dims=128,64,3,3|dtype=1|sha256=ca51a5cb3c0f6a67e4c097cd746740fc4cb0b85e111c24844e0a7434518acf08",
+    "init|c2_b|dims=128|dtype=1|sha256=076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+    "init|c3_w|dims=128,128,3,3|dtype=1|sha256=5b4b875f327e1405ed27716b166c21741412f5408f2b1e8d1fd58988ddc8922b",
+    "init|c3_b|dims=128|dtype=1|sha256=076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+    "init|gemm_w|dims=128,128|dtype=1|sha256=d8cf5abf9961c8257f1bc6e8c104f849bbea11b637f2cab10ad9abe5dd54eb57",
+    "init|gemm_b|dims=128|dtype=1|sha256=076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560",
+    "gin|input|elem=1|dims=1,3,256,256",
+    "gout|output|elem=1|dims=1,128"
+  ],
+  "legacy_python": {
+    "note": "retired Python script output (probe_a.onnx). Its conv weights were seeded by abs(hash(name)) % 2**31 -- Python 3 salts str hashes per process => two runs of the SAME script differ (sha256 98e09012... vs cef2cc7c...). Its gemm_w (seed 99) and the whole graph structure ARE deterministic => structure_digest and gemm_w_sha256 below are the cross-check anchors.",
+    "structure_digest": "c9b7e2f72d3cff6d10fd25f9adc8478a20b32a0a9f7269d4bf36ceff356cff16",
+    "bytes": 1107615,
+    "gemm_w_sha256": "d8cf5abf9961c8257f1bc6e8c104f849bbea11b637f2cab10ad9abe5dd54eb57",
+    "two_run_file_sha256_differ": true
+  },
+  "numpy_fixed_seed_reference": {
+    "note": "numpy reference built with the SAME deterministic seeds as the Rust tool (conv: fnv1a64(name) % 2**31, gemm: 99) => its full_digest is what the Rust tool must reproduce bit-for-bit.",
+    "full_digest": "cf2340daea19a07e7de563b611f6bbbdd7bb8d97a182ce94108bd2ea858cd7cf",
+    "structure_digest": "c9b7e2f72d3cff6d10fd25f9adc8478a20b32a0a9f7269d4bf36ceff356cff16",
+    "conv_seeds": {
+      "c0": 894068390,
+      "c1": 894068825,
+      "c2": 894067520,
+      "c3": 894067955
+    }
+  },
+  "rust_tool": {
+    "note": "Rust 产物的字节数比 Python 版少 11 B —— 差的是 protobuf 序列化细节（框架写法），语义（规范化摘要）逐字相同。判据是摘要，不是字节数。",
+    "bytes": 1107604,
+    "file_sha256": "cf2d84ca6edc899fd55a04e1a1525cf846529271fbca3a4a72a7619457b2e796"
+  }
+}

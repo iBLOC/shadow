@@ -1,0 +1,11 @@
+[package]
+name = "onnx-probe"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+license = "Apache-2.0"
+description = "ORT EP 探针 ONNX 的生成器（零依赖手写 ONNX protobuf ＋ numpy legacy 随机数逐位复现）"
+
+# ⚠️ **零依赖是纪律，不是省事** —— 这张探针图必须**任何一台机器都能逐字节复现**
+#   ⇒ ⇒ 依赖越少，"环境漂移导致产物不同" 的面越小 ⇒ ⇒ 只用 std。
+[dependencies]

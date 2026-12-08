@@ -1,0 +1,76 @@
+name: Probe Model Parity Gate
+
+# ⚠️ **它守的是什么** —— ORT EP 探针那张**合成** ONNX 能不能被**逐字节复现**。
+#
+#   `scripts/check-probe-model-parity.mjs` —— 连跑两次产物 sha256 必须相同（旧的
+#   Python 脚本用带盐的 `hash()` 派生种子 ⇒ 同一份脚本连跑两次产物**不同** ⇒ 它
+#   docstring 里那句「clone the repo and run this to reproduce the benchmark」是假的）
+#   ＋ 规范化摘要必须与入仓基准一致（full 含权重字节／structure 只含图结构）
+#   ＋ structure 摘要必须**仍等于旧 Python 产物**的结构摘要（退役不许偷改结构）
+#   ＋ 旧 `.py` 已退役且全仓无悬空引用。
+#
+# ⚠️ **为什么自己成文件**（与 `baseline-rust-gates.yml` 同理）：`ci.yml` 是**共享文件**
+#   （并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ 接线面**零共享**。
+#
+# ⚠️ **Rust 工具链必须钉住** —— 仓里那道「Rust 工具链钉住」闸
+#   （`scripts/check-rust-toolchain-pin.mjs`）判的是：跑 cargo 的 job 是不是**真的**
+#   把尺子钉住了（精确版本 ＋ 显式装 ＋ 核对 active toolchain）⇒ ⇒ 且**跨 workflow
+#   版本不许漂** ⇒ ⇒ 这里必须与其它 workflow 用**同一个**版本（`1.100.1`）。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  probe-model-parity:
+    name: Probe Model Parity
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RUSTUP_TOOLCHAIN: '1.100.1'
+    steps:
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Install pinned Rust toolchain
+        run: |
+          set -eu
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          rustup default "$RUSTUP_TOOLCHAIN"
+          rustc --version
+          cargo --version
+          active="$(rustup show active-toolchain)"
+          echo "active toolchain: $active"
+          case "$active" in
+            "$RUSTUP_TOOLCHAIN"*) echo "✅ pinned toolchain is active" ;;
+            *) echo "::error::pinned toolchain is NOT active (active=$active, pinned=$RUSTUP_TOOLCHAIN)"; exit 1 ;;
+          esac
+
+      # ⚠️ **自检先行** —— 自检证明「这张表会红」（摘要/规范行/结构摘要被改坏 ⇒ ⇒ 红）
+      #   ⇒ ⇒ 否则这张表可能恒绿。
+      - name: Probe model parity self-test
+        run: node scripts/check-probe-model-parity.mjs --self-test
+
+      # ⚠️ 用**非** `--strict`：退出码 2（判不了，例如 runner 上没有 cargo）⇒ ⇒
+      #   **不当红**（它不是「有问题」）⇒ ⇒ 但它也**不当绿** ⇒ ⇒ 缺口落在收尾那份
+      #   **带分母的读数**里。
+      - name: Probe model parity
+        run: node scripts/run-gate-once.mjs scripts/check-probe-model-parity.mjs
+
+      - name: 判读汇总（带分母的绿灯）
+        run: node scripts/lib/gate-tally.mjs --report
