@@ -228,6 +228,23 @@ class AsrSelfTest {
     }
   }
 
+  /// **放一段 WAV 到扬声器上**（**公开**）—— 供 [VadSelfTest] 复用。
+  ///
+  /// ⚠️ **为什么是公开的**：VAD 那一支（[VadSelfTest]）也要「放声源」⇒ ⇒
+  /// ⇒ 它**复用同一条宿主通道**（同一个 `playWav` 方法）⇒ ⇒ 声源那一段
+  /// **只有一份实现**（不复制粘贴第二份 ⇒ ⇒ 免得两边漂）。
+  ///
+  /// ⚠️ **相对名按宿主自己的 files 目录解**（宿主才知道 filesDir 在哪）⇒ ⇒
+  /// ⇒ Dart 侧不必知道绝对路径（换台设备也不会「找不着」）。
+  static Future<bool> playWav(String path) async {
+    try {
+      return await _host.invokeMethod<bool>('playWav', {'path': path}) ?? false;
+    } catch (e) {
+      print('$tag: ✖ 声源播不了：$e');
+      return false;
+    }
+  }
+
   /// 文件名安全化 —— 只留字母数字与 `_-`。
   static String _safe(String s) {
     final out = s.replaceAll(RegExp('[^A-Za-z0-9_-]'), '_');

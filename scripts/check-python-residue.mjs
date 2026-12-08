@@ -49,9 +49,9 @@ function findNeuronRepo() {
 const REGISTRY = new Map([
   ["shadow:scripts/gen-asr-upstream-golden.py", { category: "upstream-runner", rustifiable: false, why: "产出 ASR 族上游锚点的运行器（上游 transformers 的 Whisper）=> 按范式保留：锚点入仓后不再重跑，只在换上游版本时用一次。" }],
   ["shadow:scripts/gen-qwen3asr-upstream-golden.py", { category: "upstream-runner", rustifiable: false, why: "产出 Qwen3-ASR 族上游锚点的运行器（上游 transformers 的 qwen3_asr）=> 同款。" }],
+  ["shadow:scripts/qwen3asr-upstream-oracle.py", { category: "boundary", rustifiable: false, why: "上游 oracle 通用入口（给任意 wav ⇒ 回上游 transformers 的 Qwen3-ASR 文本）=> 它要**现场跑上游 transformers**（且进程内修 torchvision 的 nms op）=> 语义 = 只有跑上游代码才有的东西 => 真边界（与 gen-moss-real-ref.py 同款：现生成的上游参照）。" }],
   ["shadow:benchmark/tools/swe_driver.py", { category: "boundary", rustifiable: false, why: "SWE-bench 的逐实例评测驱动 => 它要跑上游的 pytest 评测栈（官方 swebench 3.0.9 的 test_spec/log_parsers/grading 语义）=> 上游评测栈就是 Python => 真边界。" }],
   ["shadow:benchmark/tools/tau2_driver.py", { category: "boundary", rustifiable: false, why: "τ²-bench 的逐任务驱动 => 它要跑上游 tau2 harness 的 uv venv（注册好的 llm_agent/user_simulator）=> 上游 harness 就是 Python => 真边界。" }],
-  ["shadow:bench-helper-apk/tools/make_probe_model.py", { category: "rustifiable", rustifiable: true, why: "合成一张 ORT EP 探针 ONNX（conv + GAP + Gemm）=> 语义是纯图构造（numpy 只用来造权重）=> Rust 侧手写 ONNX protobuf 即可 => 可转（要自己写一份 ONNX proto，成本不小）=> 但**落点**要开一个 Rust crate（本仓没有；neuron 仓那边已有可复用的 onnx_min_proto.rs）。" }],
   ["neuron:scripts/gen-egemma2-parity.py", { category: "upstream-runner", rustifiable: false, why: "产出 gemma2 族上游锚点的运行器（上游 transformers 的 EmbeddingGemma2Model）=> 按范式保留。" }],
   ["neuron:scripts/gen-laya-golden.py", { category: "upstream-runner", rustifiable: false, why: "产出 laya 决策族上游锚点的运行器（onnxruntime + numpy 后处理）=> 按范式保留。" }],
   ["neuron:scripts/gen-laya-prompt-golden.py", { category: "upstream-runner", rustifiable: false, why: "产出 laya prompt 族上游锚点的运行器（已装的 Python 包 laya）=> 按范式保留。" }],

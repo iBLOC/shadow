@@ -69,6 +69,10 @@ class MainActivity : FlutterActivity() {
     private val INTENT_ACTIONS_CHANNEL = "com.ibloc.shadow/intent_actions"
 
     /// **自测通道**（2026-12-08）—— 外部意图递进 Dart 用。
+    ///
+    /// ⚠️ **ASR 那一支与 VAD 那一支共用这一条**（两个 method）—— 原来 VAD
+    /// 单开了一条通道，而 Dart 侧把 `runVadSelfTest` 挂在 ASR 那条上
+    /// ⇒ ⇒ **没有人接** ⇒ ⇒ 意图进得来、**静默失聪**（真机实测踩到）。
     private var asrSelfTestChannel: MethodChannel? = null
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     
@@ -150,6 +154,21 @@ class MainActivity : FlutterActivity() {
                 // 麦克风权限在不在），**不**替它跑（跑要占用麦克风 ⇒ ⇒
                 // ⇒ 那是 Dart 侧那一段的职责）。
                 "isAvailable" -> result.success(isAsrSelfTestAvailable())
+                // ⚠️ **大脑的权重根** —— `filesDir/models`（`EncephalonMobileService`
+                // ⇒ ⇒ `data_dir/models`）⇒ ⇒ 宿主最清楚它在哪儿 ⇒ ⇒ 由它给。
+                // ⇒ ⇒ Dart 侧靠它判「盘上已有那一枚」⇒ ⇒ **幂等**那一格才成立。
+                "modelsDir" -> result.success(filesDir.absolutePath)
+                // ⚠️ **Dart 侧接上通道时报个到** ⇒ ⇒ 「Dart 到底接没接上这条通道」
+                // ⇒ ⇒ 当场有回执 ⇒ ⇒ 通道名拼错**在 App 起来时**就出声
+                // ⇒ ⇒ 而不是等到触发自测才「静默失聪」（真机实测踩过那一族）。
+                "selfTestReady" -> {
+                    Log.i(
+                        "ShadowSelfTest",
+                        "Dart 侧已接上自测通道 ⇒ ⇒ 支持：" +
+                            call.argument<List<String>>("methods")
+                    )
+                    result.success(true)
+                }
                 // ⚠️ **声源**（自测用）：把一段 WAV 放到扬声器上播 ⇒ ⇒ 让麦克风
                 // ⇒ ⇒ 录到**已知内容**的语音（房间里没人说话时是录不到内容的）。
                 "playWav" -> {
@@ -176,6 +195,16 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // ⚠️ **两支自测各走各的 action** ⇒ ⇒ 先问「是不是这一支」再递。
+        if (VadSelfTestHost.isSelfTest(intent)) {
+            Log.i("ShadowSelfTest", "收到 VAD 自测意图 ⇒ ⇒ 递进 Dart")
+            VadSelfTestHost.dispatch(
+                asrSelfTestChannel,
+                intent.getStringExtra("label"),
+                intent.getStringExtra("play")
+            )
+            return
+        }
         if (!AsrSelfTestHost.isSelfTest(intent)) return
         Log.i("ShadowSelfTest", "收到自测意图 ⇒ ⇒ 递进 Dart")
         // ⚠️ **只带两个可选参数** —— 选哪条腿（model）＋ 这一轮叫什么（label）
