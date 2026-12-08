@@ -1,0 +1,185 @@
+/// **通用文本语种** —— 移动端这一侧。
+///
+/// ## 真相源在家族级 crate（不在这里）
+///
+/// ⚠️⚠️ **2026-12-08 的两刀**：第一刀发现 **TTS 链路上根本没有语种字段**
+/// ⇒ ⇒ 英文文本被喂进**纯中文 VITS** ⇒ ⇒ 合成出**胡话** ⇒ ⇒ 而端点回
+/// **200 ＋ 非空音频** ⇒ ⇒ **失败长得像成功**。第二刀把语种从 **TTS 私有的
+/// 二元枚举**升级成**全链路词汇**（synapse-languages，家族级 crate）⇒ ⇒
+/// ASR／TTS／LLM 三个模态**共用同一套词汇与语义**。
+///
+/// ⚠️ **服务器那边才是真相源**（neuron → synapse-languages）—— 检测优先、
+/// 提示兜底 ⇒ ⇒ **客户端这一侧判错也不会造成胡话**（服务器会自己重判）
+/// ⇒ ⇒ 这一份只管两件服务器管不了的事：
+///
+/// ❶ **Android 内置腿的 locale** —— 那一腿**不经过服务器** ⇒ ⇒ 没人替它判
+///    ⇒ ⇒ 客户端不判 ⇒ ⇒ 英文回复会用中文的嗓子念（另一种胡话）。
+/// ❷ **给服务器的提示** —— 判不出语种时（纯数字／纯标点）兜底。
+///
+/// ## 判据与家族级 crate **逐条对齐**
+///
+/// ⚠️ **相对多数**（不是「有没有汉字」）—— 一句英文里夹一个中文词，字母仍然
+/// 压倒性地多 ⇒ ⇒ 判英文（正确）⇒ ⇒ 「含汉字 ⇒ 中文」那一刀会把
+/// 「请翻译成中文：hello world」判成中文 ⇒ ⇒ 于是英文那半句被中文族硬合成。
+///
+/// ⚠️ **相等 ⇒ ⇒ 判英文** —— 混排时英文侧的容错更高（中文族合成英文会出
+/// 胡话；英文族念中文至少是「带口音的中文」）。
+library;
+
+/// 一段文本的语种。
+enum TextLanguage {
+  /// 中文（汉字为主）。
+  chinese,
+
+  /// 英文（以 ASCII 字母为主）。
+  english,
+
+  /// 日文（**假名**出现 ⇒ ⇒ 汉字日文靠假名认出来）。
+  japanese,
+
+  /// 韩文（谚文）。
+  korean,
+
+  /// 粤语。
+  cantonese,
+
+  /// **判不出来** —— 没有可数的字符。
+  ///
+  /// ⚠️ 「判不出」**不许当成中文** ⇒ ⇒ 那会让纯数字内容被中文族硬合成。
+  unknown;
+}
+
+/// **语言词表的一行**（规范 id ＋ 显示名）。
+class TextLanguageInfo {
+  /// **规范 id**（BCP-47 主子标签）。
+  final String id;
+
+  /// **显示名**（错误文案用）。
+  final String label;
+
+  const TextLanguageInfo(this.id, this.label);
+}
+
+/// **语言词表** —— 与 synapse-languages 的 LANGUAGES **逐字一致**。
+///
+/// ⚠️ **跨仓闸钉住这一格**（scripts/check-language-vocabulary-cross-repo.mjs）
+/// ⇒ ⇒ 客户端写的 id 与服务器认的是同一套 ⇒ ⇒ 两端不许各说各话。
+///
+/// ⚠️ **不含 unknown** —— unknown 不是一种语言，是「判不出来」。
+const List<TextLanguageInfo> kTextLanguages = [
+  TextLanguageInfo('zh', '中文'),
+  TextLanguageInfo('en', '英文'),
+  TextLanguageInfo('ja', '日文'),
+  TextLanguageInfo('ko', '韩文'),
+  TextLanguageInfo('yue', '粤语'),
+];
+
+extension TextLanguageX on TextLanguage {
+  /// **规范 id**（判不出 ⇒ ⇒ null ⇒ ⇒ 交给服务器自己判）。
+  String? get id => switch (this) {
+        TextLanguage.chinese => 'zh',
+        TextLanguage.english => 'en',
+        TextLanguage.japanese => 'ja',
+        TextLanguage.korean => 'ko',
+        TextLanguage.cantonese => 'yue',
+        TextLanguage.unknown => null,
+      };
+
+  /// **显示名**（与 Rust 侧 Language::label() **逐字同形**）。
+  String get label => switch (this) {
+        TextLanguage.chinese => '中文',
+        TextLanguage.english => '英文',
+        TextLanguage.japanese => '日文',
+        TextLanguage.korean => '韩文',
+        TextLanguage.cantonese => '粤语',
+        TextLanguage.unknown => '未知语种',
+      };
+
+  /// **给服务器的提示标签**（判不出 ⇒ ⇒ null ⇒ ⇒ 交给服务器自己判）。
+  String? get hintTag => id;
+
+  /// **Android 内置腿要的 locale** —— 原生 TtsManager.speak 认
+  /// zh-CN／en-US（别的一律回落设备默认）⇒ ⇒ 这里给全这几种。
+  String get androidLocale => switch (this) {
+        TextLanguage.chinese => 'zh-CN',
+        TextLanguage.english => 'en-US',
+        TextLanguage.japanese => 'ja-JP',
+        TextLanguage.korean => 'ko-KR',
+        TextLanguage.cantonese => 'zh-HK',
+        TextLanguage.unknown => 'zh-CN',
+      };
+}
+
+/// **是不是 CJK 表意文字**（与家族级 crate **同一组码位**）。
+bool isCjkIdeograph(int cp) =>
+    (cp >= 0x4E00 && cp <= 0x9FFF) || // 统一表意文字基本区
+    (cp >= 0x3400 && cp <= 0x4DBF) || // 扩展 A
+    (cp >= 0xF900 && cp <= 0xFAFF) || // 兼容表意文字
+    (cp >= 0x20000 && cp <= 0x2FA1F); // 扩展 B～F ＋ 兼容补充
+
+/// **是不是日文假名**（平假名／片假名）。
+bool isJapaneseKana(int cp) =>
+    (cp >= 0x3040 && cp <= 0x309F) || (cp >= 0x30A0 && cp <= 0x30FF);
+
+/// **是不是韩文谚文**（含兼容谚文）。
+bool isKoreanHangul(int cp) =>
+    (cp >= 0xAC00 && cp <= 0xD7AF) || (cp >= 0x1100 && cp <= 0x11FF);
+
+/// **是不是 ASCII 字母**。
+bool isAsciiLetter(int cp) =>
+    (cp >= 0x41 && cp <= 0x5A) || (cp >= 0x61 && cp <= 0x7A);
+
+/// **从文本判语种** —— 字符构成**可数** ⇒ ⇒ 这是事实，不是猜测。
+///
+/// ⚠️ 与家族级 crate 的 detect_language **同一口径**
+/// ⇒ ⇒ 两边的判据用**同一组用例**钉住（见 test/unit/text_language_test.dart）。
+TextLanguage detectTextLanguage(String text) {
+  var han = 0;
+  var kana = 0;
+  var hangul = 0;
+  var latin = 0;
+  for (final cp in text.runes) {
+    if (isCjkIdeograph(cp)) {
+      han++;
+    } else if (isJapaneseKana(cp)) {
+      kana++;
+    } else if (isKoreanHangul(cp)) {
+      hangul++;
+    } else if (isAsciiLetter(cp)) {
+      latin++;
+    }
+  }
+  if (han == 0 && kana == 0 && hangul == 0 && latin == 0) {
+    return TextLanguage.unknown;
+  }
+  // ⚠️ **假名 ⇒ 日文**（先判它，否则「漢字だけ」那种真歧义会被拉丁字母带偏）。
+  if (kana > 0 && (kana + han) > latin) return TextLanguage.japanese;
+  if (hangul > 0 && hangul > latin) return TextLanguage.korean;
+  // ⚠️ **相对多数**；相等判英文（见上面「判据」那一节）。
+  return han > latin ? TextLanguage.chinese : TextLanguage.english;
+}
+
+/// **解析调用方给的语种提示** —— zh／zh-CN／en／en-US／ja／ko／yue 都认。
+///
+/// ⚠️ **判不出来就返回 null** ⇒ ⇒ 「没有提示」与「提示不认识」**不许混成
+/// 中文**（那会把纯数字内容喂给中文族）。
+TextLanguage? parseTextLanguageHint(String? hint) {
+  final h = hint?.trim().toLowerCase() ?? '';
+  if (h.isEmpty) return null;
+  if (h.startsWith('zh') || h.startsWith('cmn')) return TextLanguage.chinese;
+  if (h.startsWith('en')) return TextLanguage.english;
+  if (h.startsWith('ja')) return TextLanguage.japanese;
+  if (h.startsWith('ko')) return TextLanguage.korean;
+  if (h.startsWith('yue')) return TextLanguage.cantonese;
+  return null;
+}
+
+/// **这一段文本到底是什么语种** —— **检测优先，提示兜底**。
+///
+/// ⚠️ **与服务器同一口径** ⇒ ⇒ 客户端写的提示**只**在判不出来时兜底
+/// ⇒ ⇒ 客户端写死 zh-CN 也不会把英文翻成中文。
+TextLanguage resolveTextLanguage(String text, {String? hint}) {
+  final detected = detectTextLanguage(text);
+  if (detected != TextLanguage.unknown) return detected;
+  return parseTextLanguageHint(hint) ?? TextLanguage.unknown;
+}
