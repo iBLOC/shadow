@@ -11,7 +11,6 @@ import 'package:shadow_mobile/providers/conversation_mode_provider.dart';
 import 'package:shadow_mobile/providers/service_provider.dart';
 import 'package:shadow_mobile/providers/theme_provider.dart';
 import 'package:shadow_mobile/screens/chat_screen.dart';
-import 'package:shadow_mobile/services/voice_endpoint_detector.dart';
 import 'package:shadow_mobile/widgets/chat/chat_input_attachments.dart';
 import 'package:shadow_mobile/widgets/chat/long_conversation_bar.dart';
 import 'package:shadow_mobile/widgets/chat/unified_input_bar.dart';
@@ -32,8 +31,9 @@ import 'test_helper.dart';
 /// ❸ **保留对话内容** —— 消息流**还在** ⇒ ⇒ agent 点名的面（图片／图表／a2ui）
 ///    继续长在它们被点名的那句话下面 ⇒ ⇒ **另开一页就会把它们留在上一页**。
 /// ❹ **功能一点不少** —— 长对话**不是**另一个功能，只是**换了输入面** ⇒ ⇒
-///    **附件照常能传**（＋ 入口）＋ **视频对话照常能开**（视频钮）⇒ ⇒ 客户端
-///    VAD 判「说完」⇒ ⇒ **自动结束这一段**（不用手动点停）。
+///    **附件照常能传**（＋ 入口）＋ **视频对话照常能开**（视频钮）⇒ ⇒ 端点
+///    判定归**端脑那档真 VAD**（客户端那套振幅启发式已退役）⇒ ⇒ **麦克风常开**
+///    ⇒ ⇒ 说完自动交出去 ⇒ ⇒ **自动续听**（这才是「陪伴」，不是「发一条」）。
 class _ProbeChatNotifier extends MockChatNotifier {
   _ProbeChatNotifier() {
     state = state.copyWith(
@@ -99,16 +99,11 @@ void main() {
   Future<void> pumpChat(
     WidgetTester tester, {
     required _ProbeChatNotifier probe,
-    VoiceEndpointDetector? vad,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           ...overrides(probe),
-          // ⚠️ **端点判定器可覆写** ⇒ ⇒ 判据能喂一串振幅把它走完
-          // （不用真麦克风、不用真等时间）。
-          if (vad != null)
-            voiceEndpointDetectorProvider.overrideWithValue(vad),
         ],
         child: MaterialApp(
           localizationsDelegates: const [
@@ -178,7 +173,7 @@ void main() {
       expect(find.text('之前那一轮还在'), findsOneWidget);
     });
 
-    testWidgets('长对话条上的大钮 ⇒ ⇒ 真的开录 ＋ 真的收掉这一段', (
+    testWidgets('长对话条 ⇒ ⇒ **麦克风常开**（陪伴：不用点一下才录）', (
       WidgetTester tester,
     ) async {
       final probe = _ProbeChatNotifier();
@@ -188,17 +183,26 @@ void main() {
       await tester.tap(find.byIcon(Icons.phone));
       await tester.pumpAndSettle();
 
-      // ⚠️ **点一下 = 开始录** ⇒ ⇒ 真的调到了录音那一格。
-      await tester.tap(find.byIcon(Icons.mic));
-      await tester.pumpAndSettle();
+      // ⚠️ **进长对话 ⇒ ⇒ 麦克风自己开了** ⇒ ⇒ 这才是「陪伴」
+      // ⇒ ⇒ （旧行为是「点一下才录」⇒ ⇒ 那是语音输入，不是陪伴）。
       expect(probe.startCalls, 1);
       expect(find.text(l10n.longConversationRecording), findsOneWidget);
 
-      // ⚠️ **再点一下 = 这一段结束** ⇒ ⇒ 真的收掉了 ⇒ ⇒ 走的是**同一份**
-      // 「录完 → 一次性转写 → 发送」的实现（`ChatScreen._finishRecording`）。
+      // ⚠️ **大钮此刻显示的是「停」方块**（旧行为同形：录着的时候大钮就是方块）
+      // ⇒ ⇒ 判据得按**屏上真源**点 ⇒ ⇒ 不许按想当然去点麦克风图标
+      // ⇒ ⇒ （判红过一次：找 `Icons.mic` ⇒ ⇒ 屏上根本没有 ⇒ ⇒ 判据自己的错）。
+      expect(find.byIcon(Icons.mic), findsNothing);
+      expect(find.byIcon(Icons.stop), findsOneWidget);
+
+      // ⚠️ **大钮 = 暂停**（用户想让机器闭嘴时能闭嘴）⇒ ⇒ 真的关麦。
       await tester.tap(find.byIcon(Icons.stop));
       await tester.pumpAndSettle();
       expect(probe.stopCalls, 1);
+
+      // ⚠️ **再点 = 继续** ⇒ ⇒ 真的又开麦 ⇒ ⇒ 还能接着陪。
+      await tester.tap(find.byIcon(Icons.mic));
+      await tester.pumpAndSettle();
+      expect(probe.startCalls, 2);
     });
 
     testWidgets('长对话条上的「退出」⇒ ⇒ 回打字输入框（内容不清）', (
@@ -268,43 +272,29 @@ void main() {
       expect(find.byIcon(Icons.videocam_outlined), findsOneWidget);
     });
 
-    testWidgets('❹ 客户端 VAD 判「说完」⇒ ⇒ **自动结束这一段**（不用手动点停）', (
+    testWidgets('❹ 端点判定归**端脑那档真 VAD** ⇒ ⇒ 振幅那一族**退役**（不许再收这一段）', (
       WidgetTester tester,
     ) async {
-      var now = 0;
-      final vad = VoiceEndpointDetector(
-        clock: () => now,
-        absoluteFloor: 0.02,
-        noiseFactor: 3.0,
-        speechOnFrames: 2,
-        silenceHangoverMs: 800,
-        minSpeechMs: 400,
-      );
       final probe = _ProbeChatNotifier();
-      await pumpChat(tester, probe: probe, vad: vad);
+      await pumpChat(tester, probe: probe);
 
       await tester.tap(find.byIcon(Icons.phone));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.mic));
-      await tester.pumpAndSettle();
       expect(probe.startCalls, 1);
 
-      // ⚠️ **喂一串真振幅**（说话）⇒ ⇒ 还没到端点 ⇒ ⇒ 不许收。
-      for (var i = 0; i < 6; i++) {
-        now += 100;
+      // ⚠️ **喂一串真振幅**（说话 ＋ 静音）⇒ ⇒ **不许**收掉这一段
+      // ⇒ ⇒ 客户端那套振幅启发式**退役**了 ⇒ ⇒ 端点只归端脑那档真 VAD
+      // ⇒ ⇒ （真 VAD 那一格的判据在 `test/unit/companion_loop_test.dart`）。
+      for (var i = 0; i < 15; i++) {
         probe.emitAmplitude(0.4);
         await tester.pump();
       }
-      expect(probe.stopCalls, 0);
-
-      // ⚠️ **然后静音 900ms**（> 800ms hangover）⇒ ⇒ **端点** ⇒ ⇒ 自动收尾。
       for (var i = 0; i < 9; i++) {
-        now += 100;
         probe.emitAmplitude(0.004);
         await tester.pump();
       }
       await tester.pumpAndSettle();
-      expect(probe.stopCalls, 1);
+      expect(probe.stopCalls, 0);
     });
   });
 }

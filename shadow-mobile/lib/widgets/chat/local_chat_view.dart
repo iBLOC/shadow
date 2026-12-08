@@ -762,8 +762,6 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                 // 消失」）⇒ ⇒ 这一格是**取舍**，不是遗漏。
                 if (isConversationMode)
                   LongConversationBar(
-                    onStartRecording: widget.onStartAudioRecording,
-                    onFinishRecording: widget.onFinishRecording,
                     // ⚠️ **附件与视频照常** —— 长对话**不是**另一个功能，
                     // 只是**换了输入面** ⇒ ⇒ 同一份回调 ⇒ ⇒ 一份实现。
                     onPickImage: widget.onPickImage,

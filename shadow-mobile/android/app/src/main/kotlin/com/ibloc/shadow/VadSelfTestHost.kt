@@ -58,7 +58,12 @@ object VadSelfTestHost {
      * ⚠️ **只带这两个参数** —— 那一档（`vad/silero-vad`）是**产品面既定**的
      * ⇒ ⇒ 不给客户端挑 ⇒ ⇒ 免得「测的是哪一枚」变成一个变量。
      */
-    fun dispatch(channel: MethodChannel?, label: String?, play: String?) {
+    fun dispatch(
+        channel: MethodChannel?,
+        label: String?,
+        play: String?,
+        mode: String? = null
+    ) {
         Log.i(TAG, "VAD 自测入口被触发 ⇒ ⇒ 递进 Dart label=" + (label ?: "-") +
             " play=" + (play ?: "-"))
         if (channel == null) {
@@ -68,9 +73,11 @@ object VadSelfTestHost {
         // ⚠️ **要回执** —— 没有回执 ⇒ ⇒ 「方法名/通道名拼错」那一族
         // ⇒ ⇒ 表现为**什么都没有**（静默失聪）⇒ ⇒ 这次真机实测踩到过。
         try {
+            // ⚠️ **按 mode 选方法** —— 一条通道、若干 method ⇒ ⇒ 通道名只有一个真相源。
+            val method = if (mode == "companion") "runCompanionSelfTest" else "runVadSelfTest"
             channel.invokeMethod(
-                "runVadSelfTest",
-                mapOf("label" to label, "play" to play),
+                method,
+                mapOf("label" to label, "play" to play, "mode" to mode),
                 object : MethodChannel.Result {
                     override fun success(result: Any?) {
                         Log.i(TAG, "VAD 自测已受理（回执：$result）")

@@ -7,7 +7,7 @@ import '../../generated/l10n/app_localizations.dart';
 import '../../providers/chat_provider.dart';
 import '../../providers/conversation_mode_provider.dart';
 import '../../services/hippocampus/hippocampus_error_code.dart';
-import '../../services/voice_endpoint_detector.dart';
+import '../../providers/companion_loop_provider.dart';
 import '../../utils/failure_kind.dart';
 import 'chat_input_attachments.dart';
 
@@ -49,14 +49,6 @@ import 'chat_input_attachments.dart';
 /// ⚠️ **不许拿伪造的振幅判** ⇒ ⇒ 以前那条流是 `elapsed % 1000` 造的假波形
 /// ⇒ ⇒ 现在是真的（见 `PcmAudioRecorder.computeRms` ＋ `audioAmplitudeStream`）。
 class LongConversationBar extends ConsumerStatefulWidget {
-  /// 开始录音（→ `ChatNotifier.startAudioRecording`）。
-  final VoidCallback onStartRecording;
-
-  /// 结束这一段（[cancel] 恒为假 —— 长对话里**没有**「滑到两侧放弃」那一族
-  /// 手势）⇒ ⇒ 走的是**同一份**「录完 → 一次性转写 → 发送」的实现
-  /// （`ChatScreen._finishRecording`）⇒ ⇒ 一份实现，不许两份。
-  final Future<void> Function(bool cancel) onFinishRecording;
-
   /// 附件：相册（与打字那条**同一份**回调）。
   final VoidCallback? onPickImage;
 
@@ -68,8 +60,6 @@ class LongConversationBar extends ConsumerStatefulWidget {
 
   const LongConversationBar({
     super.key,
-    required this.onStartRecording,
-    required this.onFinishRecording,
     this.onPickImage,
     this.onPickFile,
     this.onCaptureImage,
@@ -81,87 +71,50 @@ class LongConversationBar extends ConsumerStatefulWidget {
 }
 
 class _LongConversationBarState extends ConsumerState<LongConversationBar> {
-  /// **客户端端点判定器**（VAD）—— 真振幅进来 ⇒ ⇒ 判「这一段说完了没」。
+  /// **陪伴回路**（麦克风常开 ⇒ ⇒ VAD 切句 ⇒ ⇒ 交出去 ⇒ ⇒ 自动续听）。
   ///
-  /// ⚠️ **从 provider 取**（不是自己 new）⇒ ⇒ 参数与时钟**可注入** ⇒ ⇒ 判据
-  /// 能喂一串振幅把它走完（不用真麦克风、不用真等时间）。
-  VoiceEndpointDetector get _vad => ref.read(voiceEndpointDetectorProvider);
-
-  /// 振幅流的订阅 —— ⚠️ **只订一次**（每次重建都订 ⇒ ⇒ 订阅越堆越多）。
-  StreamSubscription<double>? _ampSub;
-
-  /// 正在收尾（转写 ＋ 发送）⇒ ⇒ **不许重入**。
-  bool _finishing = false;
-
-  /// VAD 说「正在说话」。
-  bool _heard = false;
+  /// ⚠️ **端点判定归它** —— 客户端那套振幅启发式**退役**（真 VAD 在端脑那档）
+  /// ⇒ ⇒ 「这句话说完没有」不再是我们猜的 ⇒ ⇒ 一份实现。
+  late final CompanionLoopNotifier _loop;
 
   @override
   void initState() {
     super.initState();
-    // ⚠️ **订一次** —— 真振幅是 VAD 的**唯一**输入。
-    _ampSub = ref
-        .read(chatProvider.notifier)
-        .audioAmplitudeStream
-        .listen(_onAmplitude);
+    // ⚠️ **进陪伴** —— 麦克风**常开** ⇒ ⇒ 这一条从这儿起就是「一直在听」
+    // ⇒ ⇒ 这才是「陪伴」（旧行为是「点一下录一句」⇒ ⇒ 那是语音输入）。
+    _loop = ref.read(companionLoopProvider.notifier);
+    // ⚠️ **不许在建树期间改 provider**（Riverpod 明令）⇒ ⇒ 推到**下一帧**。
+    // ⇒ ⇒ 判据红过一次：这一句放在 initState 里直接改态 ⇒ ⇒ 整族判据连坐红。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_loop.start());
+    });
   }
 
   @override
   void dispose() {
-    _ampSub?.cancel();
+    // ⚠️ **退陪伴** —— 关麦、停回路 ⇒ ⇒ 不许把麦留在后台开着。
+    // ⇒ ⇒ **只关麦、不落态**（`shutdown`）⇒ ⇒ 卸载途中落态会通知一个
+    // ⇒ ⇒ **已经拆掉**的界面 ⇒ ⇒ Flutter 断言崩（判红过一次）。
+    //
+    // ⚠️ **还要推到微任务** —— Riverpod 明令「不许在 widget 生命周期里改
+    // ⇒ ⇒ provider」（dispose 也算）⇒ ⇒ 关麦要改 chat provider 的态
+    // ⇒ ⇒ ⇒ ⇒ 推到生命周期之外（判红过一次）。
+    unawaited(Future<void>.microtask(_loop.shutdown));
     super.dispose();
   }
 
-  /// **一拍振幅** ⇒ ⇒ 喂 VAD ⇒ ⇒ 端点到了就**自动收尾**。
-  void _onAmplitude(double amplitude) {
-    if (!mounted) return;
-    final endpoint = _vad.onAmplitude(amplitude);
-    final speaking = _vad.isSpeaking;
-    if (speaking != _heard) {
-      setState(() => _heard = speaking);
-    }
-    if (endpoint) {
-      // ⚠️ **VAD 判定「这一段说完了」** ⇒ ⇒ 自动收尾 ⇒ ⇒ 与手动点停
-      // **同一条路**（同一份转写 ＋ 发送实现）⇒ ⇒ 一份实现，不许两份。
-      _finishTurn();
-    }
-  }
-
-  /// **收掉这一段**（转写 → 发送 → 等这一轮走完）。
-  Future<void> _finishTurn() async {
-    if (_finishing) return;
-    _finishing = true;
-    try {
-      final conv = ref.read(conversationModeProvider.notifier);
-      // ⚠️ **轮号是闸** ⇒ ⇒ 回来的那一轮号对不上 ⇒ ⇒ 不许盖掉新一轮的态。
-      final token = conv.beginVoiceTurn();
-      await widget.onFinishRecording(false);
-      conv.endVoiceTurn(token);
-    } finally {
-      _finishing = false;
-      _vad.reset();
-      if (mounted) setState(() => _heard = false);
-    }
-  }
-
-  /// 点那枚大钮（开始录／收掉这一段）。
+  /// 点那枚大钮 —— **暂停／继续**陪伴。
+  ///
+  /// ⚠️ **为什么不是「开始录／再点一次发」** —— 那是**语音输入**那一族
+  /// ⇒ ⇒ 陪伴态里麦克风**常开** ⇒ ⇒ 这枚钮只剩「先别听」这一个动作
+  /// ⇒ ⇒ 用户想让机器闭嘴时能闭嘴。
   Future<void> _onTapMic() async {
-    if (_finishing) return;
-    if (ref.read(chatProvider).isRecordingAudio) {
-      await _finishTurn();
+    if (_loop.phase == CompanionPhase.idle) {
+      await _loop.resume();
       return;
     }
-    // ⚠️ **上一轮还在飞** ⇒ ⇒ 不许再开一轮（两轮抢同一条会话 ⇒ ⇒ 后一句会
-    // 被**静默丢掉** ⇒ ⇒ 失败长得像成功）。
-    if (ref.read(conversationModeProvider).voiceState == VoiceState.processing) {
-      return;
-    }
-    if (ref.read(chatProvider).isLoading) return;
-
-    // ⚠️ **每次开录都把检测器归零** ⇒ ⇒ 上一段的噪声底不许漏进这一段。
-    _vad.reset();
-    if (mounted) setState(() => _heard = false);
-    widget.onStartRecording();
+    await _loop.pause();
   }
 
   /// **退出长对话** ⇒ ⇒ 换回打字输入框 ⇒ ⇒ 对话内容**留在原处**。
@@ -180,18 +133,17 @@ class _LongConversationBarState extends ConsumerState<LongConversationBar> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    // ⚠️ **各看各的真源** —— 不许用本地状态去演它们。
-    final isRecording = ref.watch(
-      chatProvider.select((s) => s.isRecordingAudio),
-    );
-    final isLoading = ref.watch(chatProvider.select((s) => s.isLoading));
+    // ⚠️ **陪伴回路的阶段面** —— 端点判定归**端脑那档真 VAD** ⇒ ⇒ 界面不许
+    // 自己演「说到哪儿了」⇒ ⇒ 这一格是**唯一**的真源。
+    final loop = ref.watch(companionLoopProvider);
+    // ⚠️ **麦克风那一格用回路的阶段**（唯一真源）—— 不再 watch
+    // ⇒ ⇒ `chatProvider.isRecordingAudio` ⇒ ⇒ 那一格在**界面卸载时**
+    // ⇒ ⇒ 会被通知 ⇒ ⇒ 通知一个已拆掉的界面 ⇒ ⇒ 断言崩（判红过一次）。
+    final isRecording =
+        loop.phase == CompanionPhase.listening ||
+        loop.phase == CompanionPhase.hearing;
     final canAttach = ref.watch(
       chatProvider.select((s) => s.canChat && !s.isLoading),
-    );
-    final transcribing = ref.watch(
-      conversationModeProvider.select(
-        (s) => s.voiceState == VoiceState.processing,
-      ),
     );
     final videoOn = ref.watch(
       conversationModeProvider.select((s) => s.videoState != VideoState.off),
@@ -199,6 +151,9 @@ class _LongConversationBarState extends ConsumerState<LongConversationBar> {
     final convError = ref.watch(
       conversationModeProvider.select((s) => s.errorMessage),
     );
+    // ⚠️ **回路自己的失败**（麦克风没开起来／VAD 打不通）⇒ ⇒ **要说真话**
+    // ⇒ ⇒ 不许吞成「在听」（那会静默失灵）。
+    final anyError = convError ?? loop.error;
     // ⚠️ **按族分因**（2026-12-03）—— 这一格原来只有一句「原文」
     // ⇒ ⇒ 「没配」「没有」「不成立」「坏了」分不开 ⇒ ⇒ 现在**有族就按族说**
     // ⇒ ⇒ 没有码 ⇒ ⇒ **不编一族** ⇒ ⇒ 保留老句子（老行为一字不改）。
@@ -211,20 +166,25 @@ class _LongConversationBarState extends ConsumerState<LongConversationBar> {
     );
 
     final String phase;
-    if (isRecording) {
-      // ⚠️ **「听到你说话」**是 VAD 说的 ⇒ ⇒ 不是「在录」的同义反复。
-      phase = _heard ? l10n.longConversationHeard : l10n.longConversationRecording;
-    } else if (transcribing) {
+    if (loop.phase == CompanionPhase.hearing) {
+      // ⚠️ **「听到你说话」**是**真 VAD**说的 ⇒ ⇒ 不是「在录」的同义反复。
+      phase = l10n.longConversationHeard;
+    } else if (loop.phase == CompanionPhase.sending) {
       phase = l10n.longConversationTranscribing;
-    } else if (isLoading) {
+    } else if (loop.phase == CompanionPhase.waiting) {
       phase = l10n.longConversationThinking;
+    } else if (loop.phase == CompanionPhase.listening) {
+      phase = l10n.longConversationRecording;
     } else {
+      // ⚠️ **暂停／退出** ⇒ ⇒ 麦克风关着 ⇒ ⇒ 与旧行为**同形**（零文案回归）。
       phase = l10n.longConversationTapToTalk;
     }
 
-    // ⚠️ **忙**＝这一轮**还在飞**（转写中／等回答）⇒ ⇒ 大钮**禁用** ⇒ ⇒
-    // 不会开出两轮。⚠️ **朗读不算忙** ⇒ ⇒ 朗读途中照样能点（打断）。
-    final busy = transcribing || isLoading;
+    // ⚠️ **忙**＝这一轮**还在飞**（交出去中／等回答）⇒ ⇒ 大钮**禁用** ⇒ ⇒
+    // 不会开出两轮。
+    final busy =
+        loop.phase == CompanionPhase.sending ||
+        loop.phase == CompanionPhase.waiting;
 
     return Container(
       decoration: BoxDecoration(
@@ -262,11 +222,11 @@ class _LongConversationBarState extends ConsumerState<LongConversationBar> {
                     // **只有这一格**会显示 ⇒ ⇒ 不许把它吞成「没反应」。
                     //
                     // ⚠️ **没有码 ⇒ ⇒ 保留老句子**（一个字符都不改）⇒ ⇒ 零破坏面。
-                    convError ?? phase,
+                    anyError ?? phase,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: convError != null
+                      color: anyError != null
                           ? scheme.error
                           : (isRecording ? scheme.primary : scheme.onSurfaceVariant),
                       fontWeight: FontWeight.w500,

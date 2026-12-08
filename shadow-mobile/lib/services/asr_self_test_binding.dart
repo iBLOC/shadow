@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import 'asr_self_test.dart';
+import 'companion_self_test.dart';
 import 'vad_self_test.dart';
 
 /// **真机自测入口的 Dart 侧接线**（2026-12-08）。
@@ -78,6 +79,19 @@ class AsrSelfTestBinding {
           // ⚠️ **回执**：把「跑了没有／跑成没有」回给宿主 ⇒ ⇒ 宿主能出声
           // ⇒ ⇒ 静默失聪那一族（方法名/通道名拼错）会被 Kotlin 记下来。
           return await _runVadOnce(label: vLabel, play: vPlay);
+        case 'runCompanionSelfTest':
+          // ⚠️ **陪伴回路那一族** —— 驱动的是**产品面那一份**回路
+          // ⇒ ⇒ 真机读数承重（不是另写一条像陪伴的路）。
+          final cArgs = call.arguments;
+          String? cLabel;
+          String? cPlay;
+          if (cArgs is Map) {
+            final l = cArgs['label'];
+            final p = cArgs['play'];
+            cLabel = l is String ? l : null;
+            cPlay = p is String ? p : null;
+          }
+          return await _runCompanionOnce(label: cLabel, play: cPlay);
         case 'ping':
           // ⚠️ **活性探针** —— 宿主敲一下 ⇒ ⇒ 「Dart 侧到底接没接上这条通道」
           // ⇒ ⇒ 当场有回执 ⇒ ⇒ 通道名拼错**不会**表现为「什么都没有」。
@@ -97,11 +111,40 @@ class AsrSelfTestBinding {
     // ⚠️ **向宿主报个到** ⇒ ⇒ 「Dart 侧接没接上这条通道」当场有回执
     // ⇒ ⇒ 通道名拼错**在 App 起来时**就出声 ⇒ ⇒ 而不是触发自测时静默失聪。
     _channel.invokeMethod<dynamic>('selfTestReady', <String, dynamic>{
-      'methods': <String>['runSelfTest', 'runVadSelfTest', 'ping'],
+      'methods': <String>[
+        'runSelfTest',
+        'runVadSelfTest',
+        'runCompanionSelfTest',
+        'ping',
+      ],
     }).catchError((Object e) {
       // ignore: avoid_print
       print('ASR-SELFTEST: ✖ 宿主没接上这条通道 ⇒ ⇒ 通道名拼错了：$e');
     });
+  }
+
+  /// **陪伴回路那一支的防重入闩** —— 与前两支**分开**。
+  static bool _companionRunning = false;
+
+  static Future<String> _runCompanionOnce({String? label, String? play}) async {
+    if (_companionRunning) {
+      // ignore: avoid_print
+      print('COMPANION-SELFTEST: 上一轮还在跑 ⇒ ⇒ 这一轮跳过');
+      return 'skipped:busy';
+    }
+    _companionRunning = true;
+    try {
+      await CompanionSelfTest.run(label: label, play: play);
+      return 'ok';
+    } catch (e, st) {
+      // ignore: avoid_print
+      print('COMPANION-SELFTEST: ✖ 自测抛异常：$e');
+      // ignore: avoid_print
+      print('COMPANION-SELFTEST: 堆栈 $st');
+      return 'error:$e';
+    } finally {
+      _companionRunning = false;
+    }
   }
 
   /// **VAD 那一支的防重入闩** —— 与 ASR 那一支**分开**。

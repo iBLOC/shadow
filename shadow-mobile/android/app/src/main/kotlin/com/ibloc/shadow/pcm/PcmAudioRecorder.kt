@@ -104,6 +104,8 @@ class PcmAudioRecorder(private val context: Context) {
             }
 
             audioStream.reset()
+            // ⚠️ **上一轮攒的零头也不许带进这一轮** ⇒ ⇒ 块不许跨会话拼接。
+            pendingChunk.reset()
             audioRecord?.startRecording()
             isRecording.set(true)
             recordingStartTime = System.currentTimeMillis()
@@ -141,12 +143,20 @@ class PcmAudioRecorder(private val context: Context) {
             while (isRecording.get()) {
                 val elapsed = System.currentTimeMillis() - recordingStartTime
                 if (elapsed >= MAX_DURATION_MS) {
-                    AppLog.d(TAG, "Max duration reached ($MAX_DURATION_MS ms)")
-                    // ⚠️ 到上限就把麦克风**关上**（不许一直占着）⇒ ⇒ 但
-                    // `isRecording` 仍为真 ⇒ ⇒ 用户松手时 `stopRecording()` 照样
-                    // 能把这 30 秒的字节取走（不丢音频）。
-                    releaseRecorder()
-                    break
+                    // ⚠️⚠️ **这里不许把麦克风关上** —— 以前到上限就
+                    // ⇒ ⇒ `releaseRecorder()` + `break` ⇒ ⇒ **麦克风死了**
+                    // ⇒ ⇒ 而 Dart 侧**还显示「在听」**⇒ ⇒ **失败长得像成功**
+                    // ⇒ ⇒（真机读数 2026-12-08：陪伴回路的麦只活 30 秒 ⇒ ⇒
+                    // ⇒ ⇒ 之后那一路是**聋的**，而界面一点没说）
+                    //
+                    // ⇒ ⇒ 现在：**滚动重启**（换一个新的 AudioRecord，缓冲区清零）
+                    // ⇒ ⇒ ⇒ 麦克风**一直开着**（「陪伴」就靠这个）
+                    // ⇒ ⇒ ⇒ 缓冲**有界**（每轮清零 ⇒ ⇒ 不涨内存）。
+                    AppLog.d(TAG, "Max duration reached ($MAX_DURATION_MS ms) ⇒ ⇒ 滚动重启（麦克风不许死）")
+                    audioStream.reset()
+                    recordingStartTime = System.currentTimeMillis()
+                    if (!restartCapture(minBufferSize)) break
+                    continue
                 }
 
                 // ⚠️ `stopRecording()` 会先 `stop()` 录音器 ⇒ ⇒ 阻塞中的 `read`
@@ -162,18 +172,44 @@ class PcmAudioRecorder(private val context: Context) {
                     // ⚠️ **真振幅**：这一拍读到的样本就地算 RMS ⇒ ⇒ 客户端
                     // 拿得到**真**能量 ⇒ ⇒ VAD 才有地基。
                     lastRms = computeRms(buffer, bytesRead)
-                    if (audioEventSink != null && bytesRead >= streamChunkSize) {
-                        val chunk = buffer.copyOf(bytesRead)
-                        Handler(Looper.getMainLooper()).post {
-                            audioEventSink?.success(chunk)
-                        }
-                    }
+                    emitChunks(buffer, bytesRead)
                 }
             }
         } catch (e: Exception) {
             // ⚠️ 这个循环现在**自己跑**（不再被 `startRecording` await）⇒ ⇒
             // 这里的异常**没有调用方接着** ⇒ ⇒ 必须自己兜住（否则整个 App 崩）。
             AppLog.e(TAG, "Recording loop crashed", e)
+        }
+    }
+
+    /**
+     * **滚动重启**（换一个新的 AudioRecord）—— 麦克风不许在中途死掉。
+     *
+     * ⚠️ 旧的先 `releaseRecorder()`（它会把 `audioRecord` 置空）⇒ ⇒ 然后
+     *   再造一个新的 ⇒ ⇒ ⇒ 一次 read 的空档只有几毫秒（可接受）。
+     */
+    private fun restartCapture(minBufferSize: Int): Boolean {
+        try {
+            releaseRecorder()
+            audioRecord = AudioRecord(
+                MediaRecorder.AudioSource.MIC,
+                SAMPLE_RATE,
+                CHANNEL_CONFIG,
+                AUDIO_FORMAT,
+                minBufferSize * 2
+            )
+            if (audioRecord?.state != AudioRecord.STATE_INITIALIZED) {
+                AppLog.e(TAG, "AudioRecord failed to initialize (滚动重启)")
+                releaseRecorder()
+                return false
+            }
+            audioRecord?.startRecording()
+            AppLog.d(TAG, "Capture restarted (滚动重启完成)")
+            return true
+        } catch (e: Exception) {
+            AppLog.e(TAG, "滚动重启失败", e)
+            releaseRecorder()
+            return false
         }
     }
 
@@ -188,6 +224,43 @@ class PcmAudioRecorder(private val context: Context) {
         audioRecord = null
     }
 
+    /// **凑够一块再发**（2026-12-08）—— 事件流这一段以前是**死的**。
+    ///
+    /// ⚠️ 以前那一行是 `if (bytesRead >= streamChunkSize)` ⇒ ⇒ **一次 `read`
+    ///   回来的字节数必须 ≥ 4096 才发** ⇒ ⇒ 而 16 kHz／单声道／16 bit 的
+    ///   `getMinBufferSize` 在真机上只有 **3200 B** ⇒ ⇒ ⇒ **一块都发不出去**
+    ///   ⇒ ⇒ ⇒ **Dart 侧一个字节都收不到** ⇒ ⇒ 客户端那套振幅判定也是死的
+    ///   ⇒ ⇒ ⇒（没人发现 ⇒ ⇒ 因为「说完自动停」从来没成立过）
+    ///
+    /// ⚠️ **真机读数（2026-12-08）**：陪伴回路**开了麦、放了声源、一刀都没切出来**
+    ///   ⇒ ⇒ 而界面还显示「在听」⇒ ⇒ **失败长得像成功**。
+    ///
+    /// ⇒ ⇒ 现在：**先攒，攒够 `streamChunkSize` 再发**（块大小恒定 ⇒ ⇒
+    ///   下游那套窗口算得准）⇒ ⇒ 停录时把**剩下的零头**也发出去（不许丢尾巴）。
+    private val pendingChunk = ByteArrayOutputStream()
+
+    /** 往事件流里送字节 —— **攒够一块才发**。 */
+    private fun emitChunks(buffer: ByteArray, length: Int) {
+        val sink = audioEventSink ?: return
+        pendingChunk.write(buffer, 0, length)
+        while (pendingChunk.size() >= streamChunkSize) {
+            val all = pendingChunk.toByteArray()
+            val chunk = all.copyOfRange(0, streamChunkSize)
+            pendingChunk.reset()
+            pendingChunk.write(all, streamChunkSize, all.size - streamChunkSize)
+            Handler(Looper.getMainLooper()).post { sink.success(chunk) }
+        }
+    }
+
+    /** 停录时把**剩下的零头**也发出去（不许丢尾巴 ⇒ ⇒ 那一句话不许被砍掉）。 */
+    private fun flushPending() {
+        val sink = audioEventSink ?: return
+        if (pendingChunk.size() == 0) return
+        val chunk = pendingChunk.toByteArray()
+        pendingChunk.reset()
+        Handler(Looper.getMainLooper()).post { sink.success(chunk) }
+    }
+
     /**
      * Stop recording and return the PCM audio data
      * @return ByteArray of 16-bit PCM audio data, or null if not recording
@@ -199,6 +272,9 @@ class PcmAudioRecorder(private val context: Context) {
         }
 
         releaseRecorder()
+
+        // ⚠️ **零头也要发出去** ⇒ ⇒ 那一句话的尾巴不许被砍掉。
+        flushPending()
 
         val recordedBytes = audioStream.toByteArray()
         AppLog.d(TAG, "Recording stopped. Recorded ${recordedBytes.size} bytes (${recordedBytes.size / 2} samples)")
@@ -221,6 +297,7 @@ class PcmAudioRecorder(private val context: Context) {
         audioRecord?.release()
         audioRecord = null
         audioStream.reset()
+        pendingChunk.reset()
 
         AppLog.d(TAG, "Recording cancelled")
     }

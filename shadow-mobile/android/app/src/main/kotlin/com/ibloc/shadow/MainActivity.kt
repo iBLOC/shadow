@@ -201,7 +201,9 @@ class MainActivity : FlutterActivity() {
             VadSelfTestHost.dispatch(
                 asrSelfTestChannel,
                 intent.getStringExtra("label"),
-                intent.getStringExtra("play")
+                intent.getStringExtra("play"),
+                // ⚠️ **mode=companion** ⇒ ⇒ 跑陪伴回路那一族（同一张面、同一条通道）。
+                intent.getStringExtra("mode")
             )
             return
         }
