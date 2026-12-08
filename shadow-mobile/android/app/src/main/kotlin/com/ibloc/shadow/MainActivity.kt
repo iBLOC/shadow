@@ -23,6 +23,7 @@ import com.ibloc.shadow.pcm.PcmAudioRecorder
 import com.ibloc.shadow.tts.TtsManager
 import com.ibloc.shadow.provision.BleProvisioningService
 import com.ibloc.shadow.audio.UsbAudioRouter
+import java.io.File
 import com.ibloc.shadow.device.DeviceDataBridge
 import com.ibloc.shadow.media.MediaActionsBridge
 import com.ibloc.shadow.intent.IntentActionBridge
@@ -81,6 +82,13 @@ class MainActivity : FlutterActivity() {
     
     private var ttsManager: TtsManager? = null
     private var pcmAudioRecorder: PcmAudioRecorder? = null
+    /**
+     * **我们自己的出声路径**（回声消除那一格的声源播放器）——
+     *
+     * ⚠️ **不许**用 `MediaPlayer` 那一路（它自己解码 ⇒ ⇒ 拿不到播出去的波形
+     *   ⇒ ⇒ AEC 没有远端参考 ⇒ ⇒ 回声消不掉）。
+     */
+    private var trackPlayer: com.ibloc.shadow.audio.PcmTrackPlayer? = null
     private var usbAudioRouter: UsbAudioRouter? = null
     private var bleProvisioner: BleProvisioningService? = null
 
@@ -178,9 +186,39 @@ class MainActivity : FlutterActivity() {
                         else AsrSelfTestHost.playWavFile(this, path)
                     )
                 }
+                // ⚠️ **声源（走我们自己的出声路径）** —— 回声消除那一格要的是
+                // 「**我们自己播出去的那份波形**」⇒ ⇒ `MediaPlayer` 拿不到波形
+                // ⇒ ⇒ 这一格必须用 **AudioTrack** 播（自己解码）⇒ ⇒ 顺便把
+                // **同一份 PCM** 喂进参考缓冲 ⇒ ⇒ AEC 才有远端参考。
+                "playWavTracked" -> {
+                    val path = call.argument<String>("path") ?: ""
+                    val usage = call.argument<String>("usage") ?: "media"
+                    result.success(playWavTracked(path, usage))
+                }
                 else -> result.notImplemented()
             }
         }
+    }
+
+    /**
+     * **用我们自己的出声路径播一段 WAV**（回声消除的参考从这儿来）。
+     *
+     * ⚠️ **为什么不用 `MediaPlayer`**（台账 U+3A0B）：`MediaPlayer` 自己解码 ⇒ ⇒
+     *   我们**拿不到**播出去的波形 ⇒ ⇒ AEC 没有远端参考 ⇒ ⇒ 回声消不掉。
+     */
+    private fun playWavTracked(path: String, usage: String): Boolean {
+        if (path.isEmpty()) return false
+        val file = if (path.startsWith("/")) File(path) else File(filesDir, path)
+        if (!file.exists()) {
+            Log.w("ShadowSelfTest", "playWavTracked: 声源不在 ⇒ ⇒ $file")
+            return false
+        }
+        trackPlayer?.stop()
+        val player = com.ibloc.shadow.audio.PcmTrackPlayer(this)
+        // ⚠️ **同一份 PCM 一路出声、一路当参考** ⇒ ⇒ 逐样本一致。
+        player.tap = { samples -> com.ibloc.shadow.audio.EchoReference.push(samples) }
+        trackPlayer = player
+        return player.playWav(file, usage)
     }
 
     /// 自测能不能跑 —— **端脑面**起来没（端口 > 0）＋ 麦克风权限在不在。
@@ -205,7 +243,12 @@ class MainActivity : FlutterActivity() {
                 // ⚠️ **mode=companion** ⇒ ⇒ 跑陪伴回路那一族（同一张面、同一条通道）。
                 intent.getStringExtra("mode"),
                 // ⚠️ **source=...** ⇒ ⇒ 回声取证那一族要**逐档音源**（见 VadSelfTestHost）。
-                intent.getStringExtra("source")
+                intent.getStringExtra("source"),
+                // ⚠️ **aec=on/off** ⇒ ⇒ 回声消除那一格要 **A/B 对照**（同一段
+                // 声源、同一档音源 ⇒ ⇒ 只差「APM 开没开」）。
+                intent.getStringExtra("aec"),
+                // ⚠️ **delay=帧数** ⇒ ⇒ 参考延后多少帧（对齐那一格）。
+                intent.getStringExtra("delay")
             )
             return
         }
@@ -606,6 +649,11 @@ class MainActivity : FlutterActivity() {
                             else -> PcmAudioRecorder.Source.MIC
                         }
                         pcmAudioRecorder?.setSource(source)
+                        // ⚠️ **回声消除那一格**（探针要做 A/B 对照 ⇒ ⇒ 可选）。
+                        pcmAudioRecorder?.setAecEnabled(call.argument<Boolean>("aec") == true)
+                        // ⚠️ **参考延后多少帧**（对齐那一格 —— 真机实测这台机器的
+                        // ⚠️ 麦克风通路带 ~1060 ms 延迟 ⇒ ⇒ 参考要对齐）。
+                        pcmAudioRecorder?.setAecDelayFrames(call.argument<Int>("delay") ?: 0)
                         val success = pcmAudioRecorder?.startRecording() ?: false
                         result.success(success)
                     }
@@ -613,6 +661,10 @@ class MainActivity : FlutterActivity() {
                 // ⚠️ **平台效果器可用性**（真机读数）—— 「aec=yes ns=yes agc=no」。
                 "getAudioEffects" -> {
                     result.success(pcmAudioRecorder?.audioEffectsAvailability() ?: "unknown")
+                }
+                // ⚠️ **回声消除的统计量**（ERL／ERLE／延迟 —— 「消掉了多少」的第一手读数）。
+                "getAecStats" -> {
+                    result.success(pcmAudioRecorder?.aecStats() ?: "")
                 }
                 "stopRecording" -> {
                     val pcmData = pcmAudioRecorder?.stopRecording()

@@ -41,6 +41,14 @@ private const val CHANNEL_CONFIG = AudioFormat.CHANNEL_IN_MONO
 private const val AUDIO_FORMAT = AudioFormat.ENCODING_PCM_16BIT
 private const val MAX_DURATION_MS = 30000L
 
+/**
+ * **APM 的帧长** —— 10 ms（16 kHz ⇒ 160 样本）。
+ *
+ * ⚠️ WebRTC 的 APM **只吃整 10 ms** ⇒ ⇒ 采集块凑不齐整帧时，**零头留到
+ *   下一块**（见 [applyAec]）⇒ ⇒ 不许让每块尾巴绕过 AEC。
+ */
+private const val FRAME_SAMPLES = 160
+
 class PcmAudioRecorder(private val context: Context) {
 
     /**
@@ -68,6 +76,32 @@ class PcmAudioRecorder(private val context: Context) {
             " agc=" + flag(android.media.audiofx.AutomaticGainControl.isAvailable())
     }
     private var audioRecord: AudioRecord? = null
+
+    /**
+     * **回声消除**（WebRTC APM）—— 全双工的地基（2026-12-08 台账 U+3A0B）。
+     *
+     * ⚠️ **平台 AEC 那一格已被实测判死**（`aec=yes` 但对 app 自己的播放
+     *   **完全不生效**：三档音源包络相关 0.92-0.94）⇒ ⇒ 根因是**平台拿不到
+     *   远端参考** ⇒ ⇒ 那一格**只能自己兜**：参考＝我们自己播出去的那份 PCM
+     *   （`PcmTrackPlayer` ⇒ ⇒ `EchoReference` ⇒ ⇒ 喂给 APM）。
+     *
+     * ⚠️ **算法不是自己写的** —— 是 **WebRTC 的 APM（AEC3，BSD-3）**，本仓只
+     *   做胶水（`ShadowAec`）⇒ ⇒ 自研 NLMS 是这一族里最差的一档（已放弃）。
+     */
+    private var aec: com.ibloc.shadow.audio.ShadowAec? = null
+
+    /** **要不要开回声消除**（这一格由上层选：探针要做 A/B 对照）。 */
+    private var aecEnabled = false
+
+    /**
+     * **APM 帧零头**（上一块没凑满 10 ms 的那些）——
+     *
+     * ⚠️ **为什么要有它**：APM 只吃**整 10 ms**（16 kHz ⇒ 160 样本）⇒ ⇒
+     *   采集块的大小由设备决定（Fold 5 上是 1600 样本＝整 10 帧，但别的机器
+     *   不一定）⇒ ⇒ **零头必须留到下一块** ⇒ ⇒ 否则每块尾巴那一小段**绕过
+     *   了 AEC**（⇒ ⇒ 回声从缝里漏回来 ⇒ ⇒ 「消掉了」是假的）。
+     */
+    private var aecCarry = ByteArray(0)
     private val isRecording = AtomicBoolean(false)
     private val audioStream = ByteArrayOutputStream()
     private var recordingStartTime: Long = 0
@@ -138,6 +172,18 @@ class PcmAudioRecorder(private val context: Context) {
             // ⚠️ **上一轮攒的零头也不许带进这一轮** ⇒ ⇒ 块不许跨会话拼接。
             pendingChunk.reset()
             audioRecord?.startRecording()
+            // ⚠️ **回声消除那一格**（没开 ⇒ ⇒ 原样，不许「悄悄开了」）。
+            if (aecEnabled) {
+                com.ibloc.shadow.audio.EchoReference.reset()
+                aec = com.ibloc.shadow.audio.ShadowAec.create(
+                    SAMPLE_RATE, FRAME_SAMPLES, true, true, true,
+                )
+                if (aec == null) {
+                    AppLog.w(TAG, "APM 起不来 ⇒ ⇒ 这一格判不了（回声消不掉）")
+                } else {
+                    AppLog.d(TAG, "APM 就绪 ⇒ ⇒ 回声消除开着")
+                }
+            }
             isRecording.set(true)
             recordingStartTime = System.currentTimeMillis()
 
@@ -199,11 +245,17 @@ class PcmAudioRecorder(private val context: Context) {
                     break
                 }
                 if (bytesRead > 0) {
-                    audioStream.write(buffer, 0, bytesRead)
-                    // ⚠️ **真振幅**：这一拍读到的样本就地算 RMS ⇒ ⇒ 客户端
-                    // 拿得到**真**能量 ⇒ ⇒ VAD 才有地基。
-                    lastRms = computeRms(buffer, bytesRead)
-                    emitChunks(buffer, bytesRead)
+                    // ⚠️ **先过回声消除**（开了才过）⇒ ⇒ 录下来的、发给
+                    // 客户端的、算振幅的，**都是消过回声的那一份** ⇒ ⇒
+                    // VAD／ASR 看到的才是「用户的话」而不是「agent 的话」。
+                    val processed = applyAec(buffer, bytesRead)
+                    if (processed.isNotEmpty()) {
+                        audioStream.write(processed, 0, processed.size)
+                        // ⚠️ **真振幅**：这一拍读到的样本就地算 RMS ⇒ ⇒ 客户端
+                        // 拿得到**真**能量 ⇒ ⇒ VAD 才有地基。
+                        lastRms = computeRms(processed, processed.size)
+                        emitChunks(processed, processed.size)
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -249,6 +301,70 @@ class PcmAudioRecorder(private val context: Context) {
             return false
         }
     }
+
+    /**
+     * **过一遍回声消除** —— 没开 / APM 起不来 ⇒ ⇒ 原样返回。
+     *
+     * ⚠️ **为什么参考从 [com.ibloc.shadow.audio.EchoReference] 取**：AEC 要的
+     *   是「**我们自己播出去的那份波形**」⇒ ⇒ 平台 AEC 之所以对 app 自己的
+     *   播放无效（真机实测 0.92-0.94），就是因为**它没有这份参考**。
+     *
+     * ⚠️ **零头不许丢**：凑不满整帧的部分**留到下一块**（[aecCarry]）⇒ ⇒
+     *   否则每块尾巴那一小段**绕过 AEC** ⇒ ⇒ 「消掉了」是假的。
+     */
+    private fun applyAec(buffer: ByteArray, length: Int): ByteArray {
+        val apm = aec ?: return buffer.copyOfRange(0, length)
+        val frameBytes = FRAME_SAMPLES * 2
+        val input = if (aecCarry.isEmpty()) {
+            buffer.copyOfRange(0, length)
+        } else {
+            aecCarry + buffer.copyOfRange(0, length)
+        }
+        val usable = (input.size / frameBytes) * frameBytes
+        if (usable == 0) {
+            // ⚠️ **还没凑满一帧** ⇒ ⇒ 这一段先欠着（下一块再一起过）⇒ ⇒
+            // ⇒ **不许**把它当成「处理过了」发出去。
+            aecCarry = input
+            return ByteArray(0)
+        }
+        aecCarry = input.copyOfRange(usable, input.size)
+        val samples = usable / 2
+        val shorts = ShortArray(samples)
+        for (i in 0 until samples) {
+            val lo = input[i * 2].toInt() and 0xFF
+            val hi = input[i * 2 + 1].toInt()
+            shorts[i] = ((hi shl 8) or lo).toShort()
+        }
+        // ⚠️ **参考帧从播放侧取**（同一份 PCM ⇒ ⇒ 逐样本一致）。
+        val render = com.ibloc.shadow.audio.EchoReference.pull(samples)
+        val out = apm.process(shorts, render, -1)
+        val bytes = ByteArray(out.size * 2)
+        for (i in out.indices) {
+            val v = out[i].toInt()
+            bytes[i * 2] = (v and 0xFF).toByte()
+            bytes[i * 2 + 1] = ((v shr 8) and 0xFF).toByte()
+        }
+        return bytes
+    }
+
+    /** **要不要开回声消除**（探针要做 A/B 对照 ⇒ ⇒ 做成可选）。 */
+    fun setAecEnabled(enabled: Boolean) {
+        aecEnabled = enabled
+    }
+
+    /**
+     * **参考信号延后多少帧**（10 ms 一帧）——
+     *
+     * ⚠️ **为什么要有这一档**（2026-12-08 真机读数）：这台机器的**麦克风通路**
+     *   本身带 **~1060 ms** 延迟 ⇒ ⇒ 播放侧喂的参考与麦克风收到的回声**差 106 帧**
+     *   ⇒ ⇒ 不对齐 ⇒ ⇒ AEC3 对不上 ⇒ ⇒ 残消不掉 ⇒ ⇒ 这一档就是**对齐那一格**。
+     */
+    fun setAecDelayFrames(frames: Int) {
+        com.ibloc.shadow.audio.EchoReference.delayFrames = frames.coerceAtLeast(0)
+    }
+
+    /** **回声消除的统计量**（ERL／ERLE／延迟 —— 真机读数用）。 */
+    fun aecStats(): String = aec?.stats() ?: ""
 
     /** 关掉并释放录音器（**麦克风不许一直被占着**）。 */
     private fun releaseRecorder() {
@@ -309,6 +425,12 @@ class PcmAudioRecorder(private val context: Context) {
         }
 
         releaseRecorder()
+        // ⚠️ **APM 那一格也要收**（不收 ⇒ ⇒ native 句柄漏着）。
+        val stats = aecStats()
+        aec?.release()
+        aec = null
+        aecCarry = ByteArray(0)
+        if (stats.isNotEmpty()) AppLog.d(TAG, "APM stats: $stats")
 
         // ⚠️ **零头也要发出去** ⇒ ⇒ 那一句话的尾巴不许被砍掉。
         flushPending()

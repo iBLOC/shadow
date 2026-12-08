@@ -236,6 +236,24 @@ class AsrSelfTest {
   ///
   /// ⚠️ **相对名按宿主自己的 files 目录解**（宿主才知道 filesDir 在哪）⇒ ⇒
   /// ⇒ Dart 侧不必知道绝对路径（换台设备也不会「找不着」）。
+  /// **用我们自己的出声路径播一段 WAV**（**公开**）—— 回声消除那一格用。
+  ///
+  /// ⚠️ **为什么不用 [playWav]**：`MediaPlayer` 自己解码 ⇒ ⇒ 我们**拿不到**
+  /// ⚠️ 播出去的波形 ⇒ ⇒ AEC 没有远端参考 ⇒ ⇒ 回声消不掉（台账 U+3A0B）。
+  /// ⚠️ 这一格走 `AudioTrack`（自己解码）⇒ ⇒ 同一份 PCM 一路出声、一路当参考。
+  static Future<bool> playWavTracked(String path, {String usage = 'media'}) async {
+    try {
+      return await _host.invokeMethod<bool>(
+            'playWavTracked',
+            {'path': path, 'usage': usage},
+          ) ??
+          false;
+    } catch (e) {
+      print('$tag: ✖ 声源（跟踪播放）播不了: $e');
+      return false;
+    }
+  }
+
   static Future<bool> playWav(String path) async {
     try {
       return await _host.invokeMethod<bool>('playWav', {'path': path}) ?? false;

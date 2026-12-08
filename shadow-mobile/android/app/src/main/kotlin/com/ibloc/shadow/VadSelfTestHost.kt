@@ -63,7 +63,9 @@ object VadSelfTestHost {
         label: String?,
         play: String?,
         mode: String? = null,
-        source: String? = null
+        source: String? = null,
+        aec: String? = null,
+        delay: String? = null
     ) {
         Log.i(TAG, "VAD 自测入口被触发 ⇒ ⇒ 递进 Dart label=" + (label ?: "-") +
             " play=" + (play ?: "-") + " mode=" + (mode ?: "-"))
@@ -91,7 +93,12 @@ object VadSelfTestHost {
                     "label" to label,
                     "play" to play,
                     "mode" to mode,
-                    "source" to source
+                    "source" to source,
+                    // ⚠️ **aec=on/off** ⇒ ⇒ 回声消除那一格要 **A/B 对照**
+                    // ⇒ ⇒ 同一段声源、同一档音源 ⇒ ⇒ 只差「APM 开没开」。
+                    "aec" to aec,
+                    // ⚠️ **delay=帧数**（参考延后多少帧 —— 对齐那一格）。
+                    "delay" to delay
                 ),
                 object : MethodChannel.Result {
                     override fun success(result: Any?) {

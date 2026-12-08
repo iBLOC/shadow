@@ -38,17 +38,29 @@ class AecProbeSelfTest {
     String? label,
     String? source,
     String? play,
+    bool? aec,
+    int? delay,
   }) async {
     final leg = _safe(label ?? 'default');
     final src = _safe(source ?? 'mic');
-    print('$tag[$leg]: ==== 回声取证开始（音源=$src）====');
+    // ⚠️ **A/B 对照** —— 回声消除那一格必须**只差「APM 开没开」**：
+    // ⚠️ 同一段声源、同一档音源、**同一条出声路径** ⇒ ⇒ 残差相关必须掉下来。
+    final aecOn = aec == true;
+    // ⚠️ **延迟帧数进文件名** ⇒ ⇒ 扫延迟时几份**不会互相盖**。
+    final delayFrames = delay ?? 0;
+    final tag2 = aecOn ? 'on' : 'off';
+    print('$tag[$leg]: ==== 回声取证开始（音源=$src  AEC=$tag2  延迟=$delayFrames 帧）====');
 
     final recorder = PcmAudioRecorder();
     print('$tag[$leg]: 平台效果器 ⇒ ⇒ ${await recorder.getAudioEffects()}');
 
     final chunks = <int>[];
     recorder.onAudioChunk = (c) => chunks.addAll(c);
-    final started = await recorder.startRecording(source: src);
+    final started = await recorder.startRecording(
+      source: src,
+      aec: aecOn,
+      aecDelayFrames: delayFrames,
+    );
     print('$tag[$leg]: 开麦（音源=$src）⇒ ⇒ $started');
     if (!started) {
       print('$tag[$leg]: ✖ 麦克风没开起来 ⇒ ⇒ 这一格判不了');
@@ -64,6 +76,10 @@ class AecProbeSelfTest {
     // ⇒ ⇒ 判不了「弱了多少」⇒ ⇒ 宁可多等：声源 7.15 s ＋ 尾巴 1.5 s）。
     await Future<void>.delayed(const Duration(milliseconds: 9000));
 
+    // ⚠️ **APM 的统计量**（ERL／ERLE／延迟）—— 「消掉了多少」的第一手读数。
+    // ⚠️ **必须读在停录之前** —— 停录会**释放 APM** ⇒ ⇒ 之后就空了（真撞）。
+    final stats = await recorder.getAecStats();
+    print('$tag[$leg]: APM stats: ${stats.isEmpty ? '（没有这一格）' : stats}');
     final pcm = await recorder.stopRecording();
     final bytes = pcm ?? Uint8List(0);
     print('$tag[$leg]: 录到 ${bytes.length} B PCM');
@@ -72,17 +88,20 @@ class AecProbeSelfTest {
       return;
     }
 
-    final path = await _dump(leg, src, bytes);
+    // ⚠️ **插值里要写全 `${...}`** —— `'$tag2$d{delayFrames}'` 会把 `$d` 当变量
+    // ⚠️ ⇒ ⇒ 编译期红（真撞：2026-12-08）。
+    final path = await _dump(leg, src, '${tag2}d${delayFrames}', bytes);
     print('$tag[$leg]: WAV 已落盘 $path');
     print('$tag[$leg]: ==== 结束 ====');
   }
 
   /// **把这一段落盘**（文件名带**音源档** ⇒ ⇒ 三档不会互相盖）。
-  static Future<String> _dump(String leg, String src, List<int> pcm) async {
+  static Future<String> _dump(String leg, String src, String aecTag, List<int> pcm) async {
     try {
       final dir = await getApplicationDocumentsDirectory();
       final wav = _pcmToWav(pcm);
-      final file = File('${dir.path}/aec_${leg}_$src.wav');
+      // ⚠️ **文件名带 AEC 开关** ⇒ ⇒ A/B 两份**不会互相盖**。
+      final file = File('${dir.path}/aec_${leg}_${src}_$aecTag.wav');
       await file.writeAsBytes(wav);
       return file.path;
     } catch (e) {
@@ -131,8 +150,11 @@ class AecProbeSelfTest {
     }
     final path = spec == 'auto' ? 'en_play.wav' : spec;
     try {
-      final ok = await AsrSelfTest.playWav(path);
-      print('$tag[$leg]: 声源 $path ⇒ ⇒ 开始播=$ok');
+      // ⚠️ **走我们自己的出声路径**（`AudioTrack` 自己解码）⇒ ⇒
+      // ⚠️ ① 播出去的波形**拿得到** ⇒ ⇒ 回声消除才有远端参考；
+      // ⚠️ ② A/B 两轮**同一条出声路径** ⇒ ⇒ 只差「APM 开没开」。
+      final ok = await AsrSelfTest.playWavTracked(path);
+      print('$tag[$leg]: 声源 $path（跟踪播放）⇒ ⇒ 开始播=$ok');
     } catch (e) {
       print('$tag[$leg]: ✖ 声源播不了：$e');
     }

@@ -55,12 +55,25 @@ class PcmAudioRecorder {
   /// ⚠️ **[source]** 是**音源档**（`mic`／`voiceCommunication`／`voiceRecognition`）
   /// ⇒ ⇒ **回声消不消得掉全看它** ⇒ ⇒ 平台 AEC 多数机型**只在通信类音源上
   /// ⇒ ⇒ 生效** ⇒ ⇒ 用 `mic` 录 ⇒ ⇒ 回声原样进来 ⇒ ⇒ 「全双工」得自己兜。
-  Future<bool> startRecording({String? source}) async {
+  Future<bool> startRecording({
+    String? source,
+    bool? aec,
+    int? aecDelayFrames,
+  }) async {
     try {
       _startListening();
       return await _channel.invokeMethod<bool>(
             'startRecording',
-            {'source': source},
+            // ⚠️ **[aec]** —— 回声消除（WebRTC APM）那一格 ⇒ ⇒ 真机实测
+            // ⚠️ 平台 AEC 对 app 自己的播放**无效**（0.92-0.94）⇒ ⇒ 那一格
+            // ⚠️ 只能自己兜 ⇒ ⇒ 参考＝我们自己播出去的那份 PCM。
+            // ⚠️ **[aecDelayFrames]** —— 参考延后多少帧（对齐那一格：真机实测
+            // ⚠️ 这台机器的麦克风通路带 ~1060 ms 延迟）。
+            {
+              'source': source,
+              'aec': aec == true,
+              'delay': aecDelayFrames ?? 0,
+            },
           ) ??
           false;
     } catch (e) {
@@ -117,6 +130,18 @@ class PcmAudioRecorder {
   ///
   /// ⚠️ **为什么读它** —— 「回声消得掉吗」这一格**只能实测** ⇒ ⇒ 这一行
   /// ⇒ ⇒ 是那一格的第一手读数（`no` ⇒ ⇒ 平台没给 ⇒ ⇒ 自己兜）。
+  /// **回声消除的统计量**（ERL／ERLE／延迟 —— 真机读数用）。
+  ///
+  /// ⚠️ **读不到就说读不到**（返回空串）⇒ ⇒ 上层不许把它当成「消掉了」。
+  Future<String> getAecStats() async {
+    try {
+      return await _channel.invokeMethod<String>('getAecStats') ?? '';
+    } catch (e) {
+      debugPrint('PcmAudioRecorder.getAecStats error: $e');
+      return '';
+    }
+  }
+
   Future<String> getAudioEffects() async {
     try {
       return await _channel.invokeMethod<String>('getAudioEffects') ?? 'unknown';

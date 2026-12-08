@@ -100,18 +100,37 @@ class AsrSelfTestBinding {
           String? aLabel;
           String? aSource;
           String? aPlay;
+          bool? aAec;
+          int? aDelay;
           if (aArgs is Map) {
             final l = aArgs['label'];
             final s = aArgs['source'];
             final p = aArgs['play'];
+            final a = aArgs['aec'];
+            final d = aArgs['delay'];
             aLabel = l is String ? l : null;
             aSource = s is String ? s : null;
             aPlay = p is String ? p : null;
+            // ⚠️ **aec=on/off**（意图那边是字符串）⇒ ⇒ **A/B 对照**要的是
+            // 「同一段声源、同一档音源，只差 APM 开没开」⇒ ⇒ 这一格不许糊。
+            aAec = (a is String)
+                ? (a.toLowerCase() == 'on' || a.toLowerCase() == 'true')
+                : (a is bool ? a : null);
+            // ⚠️ **delay=帧数**（对齐那一格）⇒ ⇒ 意图那边是字符串 ⇒ ⇒ 解析。
+            // ⚠️ **Dart 的 `if` 不是表达式** ⇒ ⇒ 只能写成语句（真撞：编译期红）。
+            if (d is int) {
+              aDelay = d;
+            } else if (d is String) {
+              // ⚠️ Dart 里是 `int.tryParse`（`toIntOrNull` 是 Kotlin 的）。
+              aDelay = int.tryParse(d.trim());
+            }
           }
           return await _runAecProbeOnce(
             label: aLabel,
             source: aSource,
             play: aPlay,
+            aec: aAec,
+            delay: aDelay,
           );
         case 'ping':
           // ⚠️ **活性探针** —— 宿主敲一下 ⇒ ⇒ 「Dart 侧到底接没接上这条通道」
@@ -136,6 +155,9 @@ class AsrSelfTestBinding {
         'runSelfTest',
         'runVadSelfTest',
         'runCompanionSelfTest',
+        // ⚠️ **回声取证那一支也得报到** —— 报到表漏了它 ⇒ ⇒ 宿主那边
+        // ⚠️ 「支持哪些方法」与真能收到的方法**对不上** ⇒ ⇒ 查起来像失聪。
+        'runAecProbeSelfTest',
         'ping',
       ],
     }).catchError((Object e) {
@@ -151,6 +173,8 @@ class AsrSelfTestBinding {
     String? label,
     String? source,
     String? play,
+    bool? aec,
+    int? delay,
   }) async {
     if (_aecProbeRunning) {
       // ignore: avoid_print
@@ -163,6 +187,8 @@ class AsrSelfTestBinding {
         label: label,
         source: source,
         play: play,
+        aec: aec,
+        delay: delay,
       );
       return 'ok';
     } catch (e, st) {
