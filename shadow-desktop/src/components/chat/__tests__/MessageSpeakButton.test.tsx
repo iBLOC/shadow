@@ -58,6 +58,66 @@ describe('MessageSpeakButton — 朗读按钮与服务接缝', () => {
     expect(ttsService.speak).toHaveBeenCalledWith('hello', { lang: 'en-US' });
   });
 
+  // ── 音色按**内容**判（2026-12-08 第六刀）──────────────────────────
+
+  it('⚠️ 中文界面 ＋ 英文内容 ⇒ 音色按**内容**给 en-US（界面语言只兜底）', async () => {
+    // ⚠️ **承重**：旧逻辑（界面语言决定音色）在这里给 zh-CN ⇒ ⇒ 英文被中文
+    // 嗓子念 ⇒ ⇒ **胡话**（失败长得像成功）。
+    i18nState.language = 'zh-CN';
+    render(<MessageSpeakButton text="hello world, this is English" />);
+
+    fireEvent.click(screen.getByTestId('message-speak'));
+
+    await waitFor(() => {
+      expect(ttsService.speak).toHaveBeenCalledTimes(1);
+    });
+    expect(ttsService.speak).toHaveBeenCalledWith('hello world, this is English', {
+      lang: 'en-US',
+    });
+  });
+
+  it('⚠️ 英文界面 ＋ 中文内容 ⇒ 音色按**内容**给 zh-CN', async () => {
+    // ⚠️ **承重**：旧逻辑在这里给 en-US ⇒ ⇒ 中文被英文嗓子念 ⇒ ⇒ 胡话。
+    i18nState.language = 'en-US';
+    render(<MessageSpeakButton text="你好，这是中文回复" />);
+
+    fireEvent.click(screen.getByTestId('message-speak'));
+
+    await waitFor(() => {
+      expect(ttsService.speak).toHaveBeenCalledTimes(1);
+    });
+    expect(ttsService.speak).toHaveBeenCalledWith('你好，这是中文回复', {
+      lang: 'zh-CN',
+    });
+  });
+
+  it('⚠️ 日文内容 ⇒ ja-JP（五档，不许只有中英两档）', async () => {
+    i18nState.language = 'zh-CN';
+    render(<MessageSpeakButton text="こんにちは、元気ですか" />);
+
+    fireEvent.click(screen.getByTestId('message-speak'));
+
+    await waitFor(() => {
+      expect(ttsService.speak).toHaveBeenCalledTimes(1);
+    });
+    expect(ttsService.speak).toHaveBeenCalledWith('こんにちは、元気ですか', {
+      lang: 'ja-JP',
+    });
+  });
+
+  it('⚠️ 判不出语种 ⇒ 界面语言兜底（不是默认中文）', async () => {
+    // 「2026」既无汉字也无字母 ⇒ ⇒ 判不出 ⇒ ⇒ 界面语言兜底。
+    i18nState.language = 'en-US';
+    render(<MessageSpeakButton text="2026" />);
+
+    fireEvent.click(screen.getByTestId('message-speak'));
+
+    await waitFor(() => {
+      expect(ttsService.speak).toHaveBeenCalledTimes(1);
+    });
+    expect(ttsService.speak).toHaveBeenCalledWith('2026', { lang: 'en-US' });
+  });
+
   it('朗读中再按 ⇒ stop 恰好一次，结束后按钮复位', async () => {
     let release: () => void = () => {};
     (ttsService.speak as ReturnType<typeof vi.fn>).mockImplementation(

@@ -74,6 +74,21 @@ const List<TextLanguageInfo> kTextLanguages = [
   TextLanguageInfo('yue', '粤语'),
 ];
 
+/// **音色 locale 映射** —— 这一族要交给 TTS 引擎的 locale。
+///
+/// ⚠️ **与桌面端那份逐字一致**（`TEXT_LANGUAGE_LOCALES`）⇒ ⇒ 跨仓闸钉住
+/// 这一格 ⇒ ⇒ 两端不许各写各的一档。
+///
+/// ⚠️ **未知语种 ⇒ zh-CN** —— 与桌面端同一兜底（不许猜成别的）。
+const Map<String, String> kTextLanguageLocales = {
+  'zh': 'zh-CN',
+  'en': 'en-US',
+  'ja': 'ja-JP',
+  'ko': 'ko-KR',
+  'yue': 'zh-HK',
+  'unknown': 'zh-CN',
+};
+
 extension TextLanguageX on TextLanguage {
   /// **规范 id**（判不出 ⇒ ⇒ null ⇒ ⇒ 交给服务器自己判）。
   String? get id => switch (this) {
@@ -100,14 +115,10 @@ extension TextLanguageX on TextLanguage {
 
   /// **Android 内置腿要的 locale** —— 原生 TtsManager.speak 认
   /// zh-CN／en-US（别的一律回落设备默认）⇒ ⇒ 这里给全这几种。
-  String get androidLocale => switch (this) {
-        TextLanguage.chinese => 'zh-CN',
-        TextLanguage.english => 'en-US',
-        TextLanguage.japanese => 'ja-JP',
-        TextLanguage.korean => 'ko-KR',
-        TextLanguage.cantonese => 'zh-HK',
-        TextLanguage.unknown => 'zh-CN',
-      };
+  ///
+  /// ⚠️ **值来自共享映射表**（2026-12-08 第六刀）⇒ ⇒ 桌面端那份与这一份
+  /// **逐字一致** ⇒ ⇒ 跨仓闸钉住这一格 ⇒ ⇒ 两端不许各写各的一档。
+  String get androidLocale => kTextLanguageLocales[id ?? 'unknown'] ?? 'zh-CN';
 }
 
 /// **是不是 CJK 表意文字**（与家族级 crate **同一组码位**）。

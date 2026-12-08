@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Volume2, VolumeX } from 'lucide-react';
 
 import { ttsService } from '../../lib/tts';
+import { detectTextLanguage, localeForLanguage, parseLanguageHint } from '../../lib/language';
 
 /**
  * 助手消息的「朗读」按钮 —— TTS 兜底策略在**最前端 UI** 的落点。
@@ -21,6 +22,23 @@ import { ttsService } from '../../lib/tts';
  * 这里收到 `skippedMuted` ⇒ ⇒ **必须让用户看见**：点了朗读却毫无动静
  * ⇒ ⇒ 不说一声 ⇒ ⇒ 就是「失败长得像成功」。
  */
+/**
+ * **音色 locale** —— 按**内容**判语种，界面语言**只兜底**。
+ *
+ * ⚠️ **「界面语言决定音色」是缺陷**（2026-12-08 第六刀）—— 中文界面里
+ * 收到一句英文答复 ⇒ ⇒ 旧逻辑给 zh-CN ⇒ ⇒ **英文被中文嗓子念** ⇒ ⇒
+ * **胡话**（听着是中文调、其实不成句）⇒ ⇒ **失败长得像成功**。
+ * ⇒ ⇒ 语种是**从字节读出的事实** ⇒ ⇒ 检测优先；界面语言只在判不出时兜底。
+ *
+ * ⚠️ **五档 locale**（zh-CN／en-US／ja-JP／ko-KR／zh-HK）—— 与移动端那份
+ * 逐字一致（`kTextLanguageLocales`）⇒ ⇒ 跨仓闸钉住。
+ */
+export function pickVoiceLocale(text: string, uiLanguage?: string | null): string {
+  const detected = detectTextLanguage(text);
+  const lang = detected !== 'unknown' ? detected : (parseLanguageHint(uiLanguage) ?? 'unknown');
+  return localeForLanguage(lang);
+}
+
 export function MessageSpeakButton({ text }: { text: string }) {
   const { t, i18n } = useTranslation();
   const [speaking, setSpeaking] = useState(false);
@@ -50,10 +68,9 @@ export function MessageSpeakButton({ text }: { text: string }) {
     setSkippedMuted(false);
     setDowngradedReason(null);
     try {
-      // lang 只影响 Web Speech 兜底腿的音色选择：zh* → zh-CN，其余 en-US。
-      const lang = (i18n.language ?? 'zh-CN').toLowerCase().startsWith('zh')
-        ? 'zh-CN'
-        : 'en-US';
+      // ⚠️ lang 只影响 Web Speech 兜底腿的音色选择 ⇒ ⇒ 按**内容**判语种
+      // （界面语言只兜底）⇒ ⇒ 中文界面里的英文答复不会被中文嗓子念。
+      const lang = pickVoiceLocale(text, i18n.language);
       const result = await ttsService.speak(text, { lang });
       // ⚠️ **静音跳过要看得见**（见文件头注释）—— 跳过不是失败，但也
       // 不许静默。
@@ -83,9 +100,7 @@ export function MessageSpeakButton({ text }: { text: string }) {
     setSpeaking(true);
     setDowngradedReason(null);
     try {
-      const lang = (i18n.language ?? 'zh-CN').toLowerCase().startsWith('zh')
-        ? 'zh-CN'
-        : 'en-US';
+      const lang = pickVoiceLocale(text, i18n.language);
       // ⚠️ **force** ⇒ ⇒ 用户既然点了，就别替他省这一次算力。
       await ttsService.speak(text, { lang, force: true });
       if (mounted.current) setSkippedMuted(false);
