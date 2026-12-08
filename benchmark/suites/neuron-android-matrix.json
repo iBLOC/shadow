@@ -1,6 +1,6 @@
 {
-  "schema": "shadow.neuron-android-matrix/1",
-  "generated_at": "2026-12-08T14:19:28.641Z",
+  "schema": "shadow.neuron-android-matrix/2",
+  "generated_at": "2026-12-08T16:26:43.361Z",
   "generator": "scripts/gen-neuron-android-matrix.mjs",
   "neuron_dir": "C:\\Projects\\iBLOC\\neuron",
   "device": {
@@ -148,6 +148,11 @@
       "id": "S7",
       "path": "shadow:benchmark/suites/neuron-android-backends.json",
       "what": "Android 后端/加速目录（每条出处都回源核对过）"
+    },
+    {
+      "id": "S8",
+      "path": "shadow:benchmark/suites/neuron-android-runtime-models.json",
+      "what": "「**实测权重件**」登记面（C 段）—— 真机上跑出读数、但**不在 neuron 登记面**的那些 GGUF 权重件（出处指向真机实测快照）"
     }
   ],
   "accel_knobs": {
@@ -553,7 +558,8 @@
       "families": [
         "qwen2"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"qwen2.5-0.5b\")"
+      "source": "neuron:src/models/supported.rs@(id: \"qwen2.5-0.5b\")",
+      "registration": "registry"
     },
     {
       "variant": "Qwen3_0_6B",
@@ -563,7 +569,8 @@
       "families": [
         "qwen3"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"qwen3-0.6b\")"
+      "source": "neuron:src/models/supported.rs@(id: \"qwen3-0.6b\")",
+      "registration": "registry"
     },
     {
       "variant": "MiniCpm5_1B",
@@ -574,7 +581,8 @@
         "llama",
         "minicpm5"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"minicpm5-1b\")"
+      "source": "neuron:src/models/supported.rs@(id: \"minicpm5-1b\")",
+      "registration": "registry"
     },
     {
       "variant": "MiniCpm5_2B",
@@ -585,7 +593,8 @@
         "llama",
         "minicpm5"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"minicpm5-2b\")"
+      "source": "neuron:src/models/supported.rs@(id: \"minicpm5-2b\")",
+      "registration": "registry"
     },
     {
       "variant": "Llama3_8B",
@@ -595,7 +604,8 @@
       "families": [
         "llama"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"llama-3-8b\")"
+      "source": "neuron:src/models/supported.rs@(id: \"llama-3-8b\")",
+      "registration": "registry"
     },
     {
       "variant": "Phi3Mini",
@@ -605,7 +615,8 @@
       "families": [
         "phi3"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"phi-3-mini\")"
+      "source": "neuron:src/models/supported.rs@(id: \"phi-3-mini\")",
+      "registration": "registry"
     },
     {
       "variant": "Mistral7B",
@@ -615,7 +626,8 @@
       "families": [
         "mistral"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"mistral-7b\")"
+      "source": "neuron:src/models/supported.rs@(id: \"mistral-7b\")",
+      "registration": "registry"
     },
     {
       "variant": "ChatGlm3_6B",
@@ -625,7 +637,8 @@
       "families": [
         "chatglm"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"chatglm-3-6b\")"
+      "source": "neuron:src/models/supported.rs@(id: \"chatglm-3-6b\")",
+      "registration": "registry"
     },
     {
       "variant": "WhisperBase",
@@ -635,7 +648,8 @@
       "families": [
         "whisper"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"whisper-base\")"
+      "source": "neuron:src/models/supported.rs@(id: \"whisper-base\")",
+      "registration": "registry"
     },
     {
       "variant": "WhisperTiny",
@@ -645,7 +659,8 @@
       "families": [
         "whisper"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"whisper-tiny\")"
+      "source": "neuron:src/models/supported.rs@(id: \"whisper-tiny\")",
+      "registration": "registry"
     },
     {
       "variant": "WhisperSmall",
@@ -655,7 +670,8 @@
       "families": [
         "whisper"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"whisper-small\")"
+      "source": "neuron:src/models/supported.rs@(id: \"whisper-small\")",
+      "registration": "registry"
     },
     {
       "variant": "WhisperMedium",
@@ -665,7 +681,8 @@
       "families": [
         "whisper"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"whisper-medium\")"
+      "source": "neuron:src/models/supported.rs@(id: \"whisper-medium\")",
+      "registration": "registry"
     },
     {
       "variant": "WhisperLargeV3",
@@ -675,7 +692,8 @@
       "families": [
         "whisper"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"whisper-large-v3\")"
+      "source": "neuron:src/models/supported.rs@(id: \"whisper-large-v3\")",
+      "registration": "registry"
     },
     {
       "variant": "SenseVoiceSmall",
@@ -685,7 +703,8 @@
       "families": [
         "sensevoice"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"sensevoice-small\")"
+      "source": "neuron:src/models/supported.rs@(id: \"sensevoice-small\")",
+      "registration": "registry"
     },
     {
       "variant": "Qwen3Asr0_6B",
@@ -696,7 +715,8 @@
         "qwen3-asr",
         "gguf"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"qwen3-asr-0.6b\")"
+      "source": "neuron:src/models/supported.rs@(id: \"qwen3-asr-0.6b\")",
+      "registration": "registry"
     },
     {
       "variant": "BgeRerankerBase",
@@ -706,7 +726,8 @@
       "families": [
         "xlm-roberta"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"bge-reranker-base\")"
+      "source": "neuron:src/models/supported.rs@(id: \"bge-reranker-base\")",
+      "registration": "registry"
     },
     {
       "variant": "MxbaiRerankBaseV2",
@@ -717,7 +738,8 @@
         "bert",
         "mxbai"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"mxbai-rerank-base-v2\")"
+      "source": "neuron:src/models/supported.rs@(id: \"mxbai-rerank-base-v2\")",
+      "registration": "registry"
     },
     {
       "variant": "JinaRerankerBaseV2",
@@ -728,7 +750,8 @@
         "xlm-roberta",
         "jina"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"jina-reranker-base-v2\")"
+      "source": "neuron:src/models/supported.rs@(id: \"jina-reranker-base-v2\")",
+      "registration": "registry"
     },
     {
       "variant": "AllMinilmL6V2",
@@ -739,7 +762,8 @@
         "bert",
         "minilm"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"all-minilm-l6-v2\")"
+      "source": "neuron:src/models/supported.rs@(id: \"all-minilm-l6-v2\")",
+      "registration": "registry"
     },
     {
       "variant": "BgeBaseEnV1_5",
@@ -750,7 +774,8 @@
         "bert",
         "bge"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"bge-base-en-v1.5\")"
+      "source": "neuron:src/models/supported.rs@(id: \"bge-base-en-v1.5\")",
+      "registration": "registry"
     },
     {
       "variant": "E5BaseV2",
@@ -761,7 +786,8 @@
         "bert",
         "e5"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"e5-base-v2\")"
+      "source": "neuron:src/models/supported.rs@(id: \"e5-base-v2\")",
+      "registration": "registry"
     },
     {
       "variant": "GteBase",
@@ -772,7 +798,8 @@
         "bert",
         "gte"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"gte-base\")"
+      "source": "neuron:src/models/supported.rs@(id: \"gte-base\")",
+      "registration": "registry"
     },
     {
       "variant": "EmbeddingGemma2",
@@ -782,7 +809,8 @@
       "families": [
         "embeddinggemma2"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"embeddinggemma-2\")"
+      "source": "neuron:src/models/supported.rs@(id: \"embeddinggemma-2\")",
+      "registration": "registry"
     },
     {
       "variant": "VoxCpm0_5B",
@@ -792,7 +820,8 @@
       "families": [
         "voxcpm"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"voxcpm-0.5b\")"
+      "source": "neuron:src/models/supported.rs@(id: \"voxcpm-0.5b\")",
+      "registration": "registry"
     },
     {
       "variant": "VoxCpm1_5",
@@ -802,7 +831,8 @@
       "families": [
         "voxcpm"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"voxcpm-1.5\")"
+      "source": "neuron:src/models/supported.rs@(id: \"voxcpm-1.5\")",
+      "registration": "registry"
     },
     {
       "variant": "VoxCpm2",
@@ -812,7 +842,8 @@
       "families": [
         "voxcpm2"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"voxcpm2\")"
+      "source": "neuron:src/models/supported.rs@(id: \"voxcpm2\")",
+      "registration": "registry"
     },
     {
       "variant": "VitsZhAishell3",
@@ -823,7 +854,8 @@
         "vits",
         "aishell3"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"vits-zh-aishell3\")"
+      "source": "neuron:src/models/supported.rs@(id: \"vits-zh-aishell3\")",
+      "registration": "registry"
     },
     {
       "variant": "VitsMeloTtsZhEn",
@@ -834,7 +866,8 @@
         "vits",
         "melo"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"vits-melo-tts-zh_en\")"
+      "source": "neuron:src/models/supported.rs@(id: \"vits-melo-tts-zh_en\")",
+      "registration": "registry"
     },
     {
       "variant": "VitsZhHfFanchenC",
@@ -845,7 +878,8 @@
         "vits",
         "fanchen"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"vits-zh-hf-fanchen-C\")"
+      "source": "neuron:src/models/supported.rs@(id: \"vits-zh-hf-fanchen-C\")",
+      "registration": "registry"
     },
     {
       "variant": "SileroVad",
@@ -856,7 +890,8 @@
         "vad",
         "silero"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"silero-vad\")"
+      "source": "neuron:src/models/supported.rs@(id: \"silero-vad\")",
+      "registration": "registry"
     },
     {
       "variant": "MossImage",
@@ -866,7 +901,8 @@
       "families": [
         "moss-image"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"moss-image\")"
+      "source": "neuron:src/models/supported.rs@(id: \"moss-image\")",
+      "registration": "registry"
     },
     {
       "variant": "YoloV8n",
@@ -876,7 +912,8 @@
       "families": [
         "yolo"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"yolov8n\")"
+      "source": "neuron:src/models/supported.rs@(id: \"yolov8n\")",
+      "registration": "registry"
     },
     {
       "variant": "YoloV8s",
@@ -886,7 +923,8 @@
       "families": [
         "yolo"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"yolov8s\")"
+      "source": "neuron:src/models/supported.rs@(id: \"yolov8s\")",
+      "registration": "registry"
     },
     {
       "variant": "YoloV11n",
@@ -896,7 +934,8 @@
       "families": [
         "yolo"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"yolov11n\")"
+      "source": "neuron:src/models/supported.rs@(id: \"yolov11n\")",
+      "registration": "registry"
     },
     {
       "variant": "RtDetrR50",
@@ -906,7 +945,8 @@
       "families": [
         "rtdetr"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"rtdetr-r50\")"
+      "source": "neuron:src/models/supported.rs@(id: \"rtdetr-r50\")",
+      "registration": "registry"
     },
     {
       "variant": "DetrResnet50",
@@ -916,7 +956,8 @@
       "families": [
         "detr"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"detr-resnet50\")"
+      "source": "neuron:src/models/supported.rs@(id: \"detr-resnet50\")",
+      "registration": "registry"
     },
     {
       "variant": "RfDetrBase",
@@ -926,7 +967,8 @@
       "families": [
         "rf-detr"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"rf-detr-base\")"
+      "source": "neuron:src/models/supported.rs@(id: \"rf-detr-base\")",
+      "registration": "registry"
     },
     {
       "variant": "RfDetrLarge",
@@ -936,7 +978,8 @@
       "families": [
         "rf-detr"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"rf-detr-large\")"
+      "source": "neuron:src/models/supported.rs@(id: \"rf-detr-large\")",
+      "registration": "registry"
     },
     {
       "variant": "PpocrV5Mobile",
@@ -946,7 +989,8 @@
       "families": [
         "ppocr"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"ppocrv5-mobile\")"
+      "source": "neuron:src/models/supported.rs@(id: \"ppocrv5-mobile\")",
+      "registration": "registry"
     },
     {
       "variant": "PpocrV5Server",
@@ -956,7 +1000,8 @@
       "families": [
         "ppocr"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"ppocrv5-server\")"
+      "source": "neuron:src/models/supported.rs@(id: \"ppocrv5-server\")",
+      "registration": "registry"
     },
     {
       "variant": "PpocrV6Medium",
@@ -966,7 +1011,8 @@
       "families": [
         "ppocr"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"ppocrv6-medium\")"
+      "source": "neuron:src/models/supported.rs@(id: \"ppocrv6-medium\")",
+      "registration": "registry"
     },
     {
       "variant": "Microsoft_Mage_VL",
@@ -976,7 +1022,8 @@
       "families": [
         "mage-vl"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"microsoft/Mage-VL\")"
+      "source": "neuron:src/models/supported.rs@(id: \"microsoft/Mage-VL\")",
+      "registration": "registry"
     },
     {
       "variant": "Gemma3_1B",
@@ -986,7 +1033,8 @@
       "families": [
         "gemma3"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"gemma3-1b\")"
+      "source": "neuron:src/models/supported.rs@(id: \"gemma3-1b\")",
+      "registration": "registry"
     },
     {
       "variant": "Phi4Mini",
@@ -996,7 +1044,8 @@
       "families": [
         "phi4"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"phi-4-mini\")"
+      "source": "neuron:src/models/supported.rs@(id: \"phi-4-mini\")",
+      "registration": "registry"
     },
     {
       "variant": "Qwen2_5_1_5B",
@@ -1006,7 +1055,8 @@
       "families": [
         "qwen2"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"qwen2.5-1.5b\")"
+      "source": "neuron:src/models/supported.rs@(id: \"qwen2.5-1.5b\")",
+      "registration": "registry"
     },
     {
       "variant": "Qwen_Qwen3_0_6B",
@@ -1016,7 +1066,8 @@
       "families": [
         "qwen3"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"Qwen/Qwen3-0.6B\")"
+      "source": "neuron:src/models/supported.rs@(id: \"Qwen/Qwen3-0.6B\")",
+      "registration": "registry"
     },
     {
       "variant": "Qwen_Qwen3_5_4B",
@@ -1026,7 +1077,8 @@
       "families": [
         "qwen3_5"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"Qwen/Qwen3.5-4B\")"
+      "source": "neuron:src/models/supported.rs@(id: \"Qwen/Qwen3.5-4B\")",
+      "registration": "registry"
     },
     {
       "variant": "Qwen_Qwen3_8_27B",
@@ -1036,7 +1088,8 @@
       "families": [
         "qwen3_5"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"Qwen/Qwen3.8-27B\")"
+      "source": "neuron:src/models/supported.rs@(id: \"Qwen/Qwen3.8-27B\")",
+      "registration": "registry"
     },
     {
       "variant": "Tencent_WeVisOne_VL_2B",
@@ -1046,7 +1099,8 @@
       "families": [
         "qwen3-vl"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"tencent/WeVisOne-VL-2B\")"
+      "source": "neuron:src/models/supported.rs@(id: \"tencent/WeVisOne-VL-2B\")",
+      "registration": "registry"
     },
     {
       "variant": "Tencent_WeVisOne_VL_4B",
@@ -1056,7 +1110,8 @@
       "families": [
         "qwen3-vl"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"tencent/WeVisOne-VL-4B\")"
+      "source": "neuron:src/models/supported.rs@(id: \"tencent/WeVisOne-VL-4B\")",
+      "registration": "registry"
     },
     {
       "variant": "Qwen_Qwen3_8_Flash_Next",
@@ -1066,7 +1121,8 @@
       "families": [
         "qwen4_exp"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"Qwen/Qwen3.8-Flash-Next\")"
+      "source": "neuron:src/models/supported.rs@(id: \"Qwen/Qwen3.8-Flash-Next\")",
+      "registration": "registry"
     },
     {
       "variant": "Unsloth_Qwen3_8_Flash_Next_Gguf",
@@ -1076,7 +1132,109 @@
       "families": [
         "qwen4_exp"
       ],
-      "source": "neuron:src/models/supported.rs@(id: \"unsloth/Qwen3.8-Flash-Next-GGUF\")"
+      "source": "neuron:src/models/supported.rs@(id: \"unsloth/Qwen3.8-Flash-Next-GGUF\")",
+      "registration": "registry"
+    },
+    {
+      "variant": "qwen2.5-0.5b-q4_k_m",
+      "id": "qwen2.5-0.5b-q4_k_m",
+      "capability": "llm",
+      "engine_impl": "llamacpp",
+      "families": [
+        "qwen2"
+      ],
+      "source": "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q4_k_m)",
+      "registration": "runtime-only"
+    },
+    {
+      "variant": "qwen2.5-0.5b-q4_0",
+      "id": "qwen2.5-0.5b-q4_0",
+      "capability": "llm",
+      "engine_impl": "llamacpp",
+      "families": [
+        "qwen2"
+      ],
+      "source": "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q4_0)",
+      "registration": "runtime-only"
+    },
+    {
+      "variant": "qwen2.5-0.5b-q8_0",
+      "id": "qwen2.5-0.5b-q8_0",
+      "capability": "llm",
+      "engine_impl": "llamacpp",
+      "families": [
+        "qwen2"
+      ],
+      "source": "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q8_0)",
+      "registration": "runtime-only"
+    },
+    {
+      "variant": "qwen2.5-1.5b-q4_k_m",
+      "id": "qwen2.5-1.5b-q4_k_m",
+      "capability": "llm",
+      "engine_impl": "llamacpp",
+      "families": [
+        "qwen2"
+      ],
+      "source": "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-1.5b-q4_k_m)",
+      "registration": "runtime-only"
+    },
+    {
+      "variant": "qwen3-0.6b-q8_0",
+      "id": "qwen3-0.6b-q8_0",
+      "capability": "llm",
+      "engine_impl": "llamacpp",
+      "families": [
+        "qwen3"
+      ],
+      "source": "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3-0.6b-q8_0)",
+      "registration": "runtime-only"
+    },
+    {
+      "variant": "qwen3-0.6b-bf16",
+      "id": "qwen3-0.6b-bf16",
+      "capability": "llm",
+      "engine_impl": "llamacpp",
+      "families": [
+        "qwen3"
+      ],
+      "source": "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3-0.6b-bf16)",
+      "registration": "runtime-only"
+    },
+    {
+      "variant": "qwen3.5-4b-q8_0",
+      "id": "qwen3.5-4b-q8_0",
+      "capability": "llm",
+      "engine_impl": "llamacpp",
+      "families": [
+        "qwen3_5"
+      ],
+      "source": "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3.5-4b-q8_0)",
+      "registration": "runtime-only"
+    },
+    {
+      "variant": "minicpm5-2b-q8_0",
+      "id": "minicpm5-2b-q8_0",
+      "capability": "llm",
+      "engine_impl": "llamacpp",
+      "families": [
+        "llama",
+        "minicpm5"
+      ],
+      "source": "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(minicpm5-2b-q8_0)",
+      "registration": "runtime-only"
+    },
+    {
+      "variant": "minicpm5-2b",
+      "id": "minicpm5-2b",
+      "capability": "llm",
+      "engine_impl": "llamacpp",
+      "families": [
+        "llama",
+        "minicpm5"
+      ],
+      "source": "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(minicpm5-2b)",
+      "registration": "runtime-only"
     }
   ],
   "backends": [
@@ -1156,6 +1314,13 @@
       "neuron_features": [
         "llamacpp"
       ],
+      "not_on_platform_accels": [
+        {
+          "accel": "device=vulkan",
+          "platform": "android",
+          "reason": "⚠️ **这一档在 Android 上不成立**（不是「回落 CPU」那一格）：neuron 的 Cargo.toml 只有 `llamacpp`（:614）与 `llamacpp-cuda`（:556），**没有 vulkan 那一档** ⇒ ⇒ 产物里 strings 查不到 `vkCreateInstance` / `ggml_vk`（同一台机上带 MNN 的那份产物**能**查到）⇒ ⇒ llama.cpp 自己读回 `supports_gpu_offload=false` ⇒ ⇒ 这一档在 Android 上**根本没有 Vulkan 后端可落** ⇒ ⇒ 矩阵里这一格判「在 Android 不成立」（not-on-android）⇒ ⇒ **不许**把它记成「回落 CPU 的读数」。"
+        }
+      ],
       "source": [
         "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
         "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
@@ -1166,7 +1331,7 @@
       "bench_features": [],
       "wiring": "wired",
       "wiring_reason": "neuron 侧**已接线**：① cargo feature `llamacpp`（Cargo.toml:614；llama-cpp-2 从源码编 llama.cpp）；② LLM 运行时 src/llm/llamacpp_runtime.rs（GGUF 直读，分片 GGUF 也认）；③ 生产分派里有 `Some(\"llamacpp\")` 分支（src/server/state.rs:199）⇒ ⇒ 这一格今天跑得起来（真机产物已编出，见 android_note）。",
-      "android_note": "⚠️ **这一版 llama.cpp 的产物里没有 GPU 后端**：neuron 的 Cargo.toml 只有 `llamacpp`（:614）与 `llamacpp-cuda`（:556），**没有** vulkan 那一档 ⇒ ⇒ llama.cpp 的产物里 strings 查不到 `vkCreateInstance` / `ggml_vk`（同一台机上带 MNN 的那份产物**能**查到）⇒ ⇒ `device=vulkan` 那一格**全层回落 CPU**（llama.cpp 自己读回 `supports_gpu_offload=false`）⇒ ⇒ **那一格只能记「回落 CPU」，不是 Vulkan 读数**。⚠️ **交叉编译的卡点是 CMake 生成器**：llama-cpp-sys-2 的 build.rs 在 Windows 上默认选 Visual Studio 生成器（MSBuild）⇒ 交叉编译到 Android 直接炸（`MSBUILD : error MSB1009: 项目文件不存在。开关:install.vcxproj`）⇒ ⇒ 必须显式 `CMAKE_GENERATOR=Ninja`；**libclang 不是前置**（绑定是预生成的，已入库）。⚠️ 设备侧还要 NDK 的 `libc++_shared.so`。",
+      "android_note": "⚠️ **这一版 llama.cpp 的产物里没有 GPU 后端**：neuron 的 Cargo.toml 只有 `llamacpp`（:614）与 `llamacpp-cuda`（:556），**没有** vulkan 那一档 ⇒ ⇒ llama.cpp 的产物里 strings 查不到 `vkCreateInstance` / `ggml_vk`（同一台机上带 MNN 的那份产物**能**查到）⇒ ⇒ `device=vulkan` 那一档在 Android 上**根本不成立**（llama.cpp 自己读回 `supports_gpu_offload=false`）⇒ ⇒ 矩阵里这一格判「在 Android 不成立」（not-on-android，见 `not_on_platform_accels`）⇒ ⇒ **不许**把它记成「回落 CPU 的读数」，也**不许**记成 Vulkan 读数。⚠️ **交叉编译的卡点是 CMake 生成器**：llama-cpp-sys-2 的 build.rs 在 Windows 上默认选 Visual Studio 生成器（MSBuild）⇒ 交叉编译到 Android 直接炸（`MSBUILD : error MSB1009: 项目文件不存在。开关:install.vcxproj`）⇒ ⇒ 必须显式 `CMAKE_GENERATOR=Ninja`；**libclang 不是前置**（绑定是预生成的，已入库）。⚠️ 设备侧还要 NDK 的 `libc++_shared.so`。",
       "model_notes": {
         "unsloth/Qwen3.8-Flash-Next-GGUF": "这一枚在**手机上装不下**：实测全仓 77 个文件 / 1,863,300,417,477 B，最小量化档 UD-IQ1_S 三片合计 66,375,142,785 B ≈ 66.4 GB ⇒ ⇒ 矩阵里这一格的结构性结论是「**权重装不下**」，不是「缺权重」。真机上 llama.cpp 腿实际跑的是主机现成的小 GGUF（minicpm5-2b 的 F16/Q8_0、qwen2.5-0.5b/1.5b 的 Q4_K_M/Q4_0/Q8_0、qwen3-0.6b 的 Q8_0/BF16、qwen3.5-4b 的 Q8_0）⇒ ⇒ 见 benchmark/reports-neuron-android/ 的本轮报告。"
       },
@@ -5776,6 +5941,286 @@
       ]
     },
     {
+      "id": "android:mobile-android:minicpm5-2b@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "minicpm5-2b",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "needs-device-weights",
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜⚠️ **实测权重件**：主机现成的 GGUF（minicpm5-2b 的 F16 档）⇒ ⇒ **与登记面里那枚同 id、但不是同一族权重**（登记面那枚是 candle 的 safetensors）⇒ ⇒ 两枚分属**不同后端轴** ⇒ ⇒ 格子 id 不撞（后端在 id 里）。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(minicpm5-2b)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-cpu:minicpm5-2b@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-cpu",
+      "channel_gpu_backend": null,
+      "model": "minicpm5-2b",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-cpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(minicpm5-2b)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:minicpm5-2b@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "minicpm5-2b",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(minicpm5-2b)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:minicpm5-2b@llamacpp/device=cuda",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "minicpm5-2b",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cuda",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=cuda",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(minicpm5-2b)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "android:mobile-android:minicpm5-2b@llamacpp/device=vulkan",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "minicpm5-2b",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=vulkan",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=vulkan",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-on-android",
+      "status_reason": "⚠️ **这一档在 Android 上不成立**（不是「回落 CPU」那一格）：neuron 的 Cargo.toml 只有 `llamacpp`（:614）与 `llamacpp-cuda`（:556），**没有 vulkan 那一档** ⇒ ⇒ 产物里 strings 查不到 `vkCreateInstance` / `ggml_vk`（同一台机上带 MNN 的那份产物**能**查到）⇒ ⇒ llama.cpp 自己读回 `supports_gpu_offload=false` ⇒ ⇒ 这一档在 Android 上**根本没有 Vulkan 后端可落** ⇒ ⇒ 矩阵里这一格判「在 Android 不成立」（not-on-android）⇒ ⇒ **不许**把它记成「回落 CPU 的读数」。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(minicpm5-2b)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "minicpm5-2b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "needs-device-weights",
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜⚠️ **实测权重件**：主机现成的 GGUF（minicpm5-2b 的 Q8_0 档）⇒ ⇒ 不在 neuron 登记面 ⇒ ⇒ 真机上 llama.cpp 腿实际跑的是这一档。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(minicpm5-2b-q8_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-cpu:minicpm5-2b-q8_0@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-cpu",
+      "channel_gpu_backend": null,
+      "model": "minicpm5-2b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-cpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(minicpm5-2b-q8_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:minicpm5-2b-q8_0@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "minicpm5-2b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(minicpm5-2b-q8_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:minicpm5-2b-q8_0@llamacpp/device=cuda",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "minicpm5-2b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cuda",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=cuda",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(minicpm5-2b-q8_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=vulkan",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "minicpm5-2b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=vulkan",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=vulkan",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-on-android",
+      "status_reason": "⚠️ **这一档在 Android 上不成立**（不是「回落 CPU」那一格）：neuron 的 Cargo.toml 只有 `llamacpp`（:614）与 `llamacpp-cuda`（:556），**没有 vulkan 那一档** ⇒ ⇒ 产物里 strings 查不到 `vkCreateInstance` / `ggml_vk`（同一台机上带 MNN 的那份产物**能**查到）⇒ ⇒ llama.cpp 自己读回 `supports_gpu_offload=false` ⇒ ⇒ 这一档在 Android 上**根本没有 Vulkan 后端可落** ⇒ ⇒ 矩阵里这一格判「在 Android 不成立」（not-on-android）⇒ ⇒ **不许**把它记成「回落 CPU 的读数」。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(minicpm5-2b-q8_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
       "id": "android:mobile-android:mistral-7b@candle/device=cpu",
       "platform": "android",
       "channel": "mobile-android",
@@ -9236,6 +9681,426 @@
       ]
     },
     {
+      "id": "android:mobile-android:qwen2.5-0.5b-q4_0@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen2.5-0.5b-q4_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "needs-device-weights",
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜⚠️ **实测权重件**：主机现成的 GGUF（qwen2.5-0.5b 的 Q4_0 档）⇒ ⇒ 不在 neuron 登记面 ⇒ ⇒ 真机上 llama.cpp 腿实际跑的是这一档。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q4_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-cpu:qwen2.5-0.5b-q4_0@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-cpu",
+      "channel_gpu_backend": null,
+      "model": "qwen2.5-0.5b-q4_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-cpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q4_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:qwen2.5-0.5b-q4_0@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "qwen2.5-0.5b-q4_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q4_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:qwen2.5-0.5b-q4_0@llamacpp/device=cuda",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "qwen2.5-0.5b-q4_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cuda",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=cuda",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q4_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "android:mobile-android:qwen2.5-0.5b-q4_0@llamacpp/device=vulkan",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen2.5-0.5b-q4_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=vulkan",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=vulkan",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-on-android",
+      "status_reason": "⚠️ **这一档在 Android 上不成立**（不是「回落 CPU」那一格）：neuron 的 Cargo.toml 只有 `llamacpp`（:614）与 `llamacpp-cuda`（:556），**没有 vulkan 那一档** ⇒ ⇒ 产物里 strings 查不到 `vkCreateInstance` / `ggml_vk`（同一台机上带 MNN 的那份产物**能**查到）⇒ ⇒ llama.cpp 自己读回 `supports_gpu_offload=false` ⇒ ⇒ 这一档在 Android 上**根本没有 Vulkan 后端可落** ⇒ ⇒ 矩阵里这一格判「在 Android 不成立」（not-on-android）⇒ ⇒ **不许**把它记成「回落 CPU 的读数」。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q4_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "android:mobile-android:qwen2.5-0.5b-q4_k_m@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen2.5-0.5b-q4_k_m",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "needs-device-weights",
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜⚠️ **实测权重件**：主机现成的 GGUF（qwen2.5-0.5b 的 Q4_K_M 档）⇒ ⇒ 不在 neuron 登记面 ⇒ ⇒ 真机上 llama.cpp 腿实际跑的是这一档。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q4_k_m)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-cpu:qwen2.5-0.5b-q4_k_m@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-cpu",
+      "channel_gpu_backend": null,
+      "model": "qwen2.5-0.5b-q4_k_m",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-cpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q4_k_m)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:qwen2.5-0.5b-q4_k_m@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "qwen2.5-0.5b-q4_k_m",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q4_k_m)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:qwen2.5-0.5b-q4_k_m@llamacpp/device=cuda",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "qwen2.5-0.5b-q4_k_m",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cuda",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=cuda",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q4_k_m)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "android:mobile-android:qwen2.5-0.5b-q4_k_m@llamacpp/device=vulkan",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen2.5-0.5b-q4_k_m",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=vulkan",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=vulkan",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-on-android",
+      "status_reason": "⚠️ **这一档在 Android 上不成立**（不是「回落 CPU」那一格）：neuron 的 Cargo.toml 只有 `llamacpp`（:614）与 `llamacpp-cuda`（:556），**没有 vulkan 那一档** ⇒ ⇒ 产物里 strings 查不到 `vkCreateInstance` / `ggml_vk`（同一台机上带 MNN 的那份产物**能**查到）⇒ ⇒ llama.cpp 自己读回 `supports_gpu_offload=false` ⇒ ⇒ 这一档在 Android 上**根本没有 Vulkan 后端可落** ⇒ ⇒ 矩阵里这一格判「在 Android 不成立」（not-on-android）⇒ ⇒ **不许**把它记成「回落 CPU 的读数」。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q4_k_m)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen2.5-0.5b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "needs-device-weights",
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜⚠️ **实测权重件**：主机现成的 GGUF（qwen2.5-0.5b 的 Q8_0 档）⇒ ⇒ 不在 neuron 登记面 ⇒ ⇒ 真机上 llama.cpp 腿实际跑的是这一档。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q8_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-cpu:qwen2.5-0.5b-q8_0@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-cpu",
+      "channel_gpu_backend": null,
+      "model": "qwen2.5-0.5b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-cpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q8_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:qwen2.5-0.5b-q8_0@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "qwen2.5-0.5b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q8_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:qwen2.5-0.5b-q8_0@llamacpp/device=cuda",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "qwen2.5-0.5b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cuda",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=cuda",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q8_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=vulkan",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen2.5-0.5b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=vulkan",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=vulkan",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-on-android",
+      "status_reason": "⚠️ **这一档在 Android 上不成立**（不是「回落 CPU」那一格）：neuron 的 Cargo.toml 只有 `llamacpp`（:614）与 `llamacpp-cuda`（:556），**没有 vulkan 那一档** ⇒ ⇒ 产物里 strings 查不到 `vkCreateInstance` / `ggml_vk`（同一台机上带 MNN 的那份产物**能**查到）⇒ ⇒ llama.cpp 自己读回 `supports_gpu_offload=false` ⇒ ⇒ 这一档在 Android 上**根本没有 Vulkan 后端可落** ⇒ ⇒ 矩阵里这一格判「在 Android 不成立」（not-on-android）⇒ ⇒ **不许**把它记成「回落 CPU 的读数」。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q8_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
       "id": "android:mobile-android:qwen2.5-1.5b@litert/device=cpu",
       "platform": "android",
       "channel": "mobile-android",
@@ -9434,6 +10299,146 @@
         "neuron:src/bench/model_matrix.rs@(id: \"mnn\")",
         "neuron:src/accel.rs@(NEURON_MNN_DEVICE)",
         "shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(llm.mnn.weight)"
+      ]
+    },
+    {
+      "id": "android:mobile-android:qwen2.5-1.5b-q4_k_m@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen2.5-1.5b-q4_k_m",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "needs-device-weights",
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜⚠️ **实测权重件**：主机现成的 GGUF（qwen2.5-1.5b 的 Q4_K_M 档）⇒ ⇒ 不在 neuron 登记面 ⇒ ⇒ 真机上 llama.cpp 腿实际跑的是这一档。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-1.5b-q4_k_m)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-cpu:qwen2.5-1.5b-q4_k_m@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-cpu",
+      "channel_gpu_backend": null,
+      "model": "qwen2.5-1.5b-q4_k_m",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-cpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-1.5b-q4_k_m)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:qwen2.5-1.5b-q4_k_m@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "qwen2.5-1.5b-q4_k_m",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-1.5b-q4_k_m)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:qwen2.5-1.5b-q4_k_m@llamacpp/device=cuda",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "qwen2.5-1.5b-q4_k_m",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cuda",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=cuda",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-1.5b-q4_k_m)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "android:mobile-android:qwen2.5-1.5b-q4_k_m@llamacpp/device=vulkan",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen2.5-1.5b-q4_k_m",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=vulkan",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=vulkan",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-on-android",
+      "status_reason": "⚠️ **这一档在 Android 上不成立**（不是「回落 CPU」那一格）：neuron 的 Cargo.toml 只有 `llamacpp`（:614）与 `llamacpp-cuda`（:556），**没有 vulkan 那一档** ⇒ ⇒ 产物里 strings 查不到 `vkCreateInstance` / `ggml_vk`（同一台机上带 MNN 的那份产物**能**查到）⇒ ⇒ llama.cpp 自己读回 `supports_gpu_offload=false` ⇒ ⇒ 这一档在 Android 上**根本没有 Vulkan 后端可落** ⇒ ⇒ 矩阵里这一格判「在 Android 不成立」（not-on-android）⇒ ⇒ **不许**把它记成「回落 CPU 的读数」。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-1.5b-q4_k_m)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
       ]
     },
     {
@@ -9812,6 +10817,286 @@
       ]
     },
     {
+      "id": "android:mobile-android:qwen3-0.6b-bf16@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen3-0.6b-bf16",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "needs-device-weights",
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜⚠️ **实测权重件**：主机现成的 GGUF（qwen3-0.6b 的 BF16 档）⇒ ⇒ 不在 neuron 登记面 ⇒ ⇒ 真机上 llama.cpp 腿实际跑的是这一档。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3-0.6b-bf16)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-cpu:qwen3-0.6b-bf16@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-cpu",
+      "channel_gpu_backend": null,
+      "model": "qwen3-0.6b-bf16",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-cpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3-0.6b-bf16)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:qwen3-0.6b-bf16@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "qwen3-0.6b-bf16",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3-0.6b-bf16)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:qwen3-0.6b-bf16@llamacpp/device=cuda",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "qwen3-0.6b-bf16",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cuda",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=cuda",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3-0.6b-bf16)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "android:mobile-android:qwen3-0.6b-bf16@llamacpp/device=vulkan",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen3-0.6b-bf16",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=vulkan",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=vulkan",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-on-android",
+      "status_reason": "⚠️ **这一档在 Android 上不成立**（不是「回落 CPU」那一格）：neuron 的 Cargo.toml 只有 `llamacpp`（:614）与 `llamacpp-cuda`（:556），**没有 vulkan 那一档** ⇒ ⇒ 产物里 strings 查不到 `vkCreateInstance` / `ggml_vk`（同一台机上带 MNN 的那份产物**能**查到）⇒ ⇒ llama.cpp 自己读回 `supports_gpu_offload=false` ⇒ ⇒ 这一档在 Android 上**根本没有 Vulkan 后端可落** ⇒ ⇒ 矩阵里这一格判「在 Android 不成立」（not-on-android）⇒ ⇒ **不许**把它记成「回落 CPU 的读数」。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3-0.6b-bf16)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "android:mobile-android:qwen3-0.6b-q8_0@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen3-0.6b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "needs-device-weights",
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜⚠️ **实测权重件**：主机现成的 GGUF（qwen3-0.6b 的 Q8_0 档）⇒ ⇒ 不在 neuron 登记面 ⇒ ⇒ 真机上 llama.cpp 腿实际跑的是这一档。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3-0.6b-q8_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-cpu:qwen3-0.6b-q8_0@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-cpu",
+      "channel_gpu_backend": null,
+      "model": "qwen3-0.6b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-cpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3-0.6b-q8_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:qwen3-0.6b-q8_0@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "qwen3-0.6b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3-0.6b-q8_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:qwen3-0.6b-q8_0@llamacpp/device=cuda",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "qwen3-0.6b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cuda",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=cuda",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3-0.6b-q8_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "android:mobile-android:qwen3-0.6b-q8_0@llamacpp/device=vulkan",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen3-0.6b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=vulkan",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=vulkan",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-on-android",
+      "status_reason": "⚠️ **这一档在 Android 上不成立**（不是「回落 CPU」那一格）：neuron 的 Cargo.toml 只有 `llamacpp`（:614）与 `llamacpp-cuda`（:556），**没有 vulkan 那一档** ⇒ ⇒ 产物里 strings 查不到 `vkCreateInstance` / `ggml_vk`（同一台机上带 MNN 的那份产物**能**查到）⇒ ⇒ llama.cpp 自己读回 `supports_gpu_offload=false` ⇒ ⇒ 这一档在 Android 上**根本没有 Vulkan 后端可落** ⇒ ⇒ 矩阵里这一格判「在 Android 不成立」（not-on-android）⇒ ⇒ **不许**把它记成「回落 CPU 的读数」。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3-0.6b-q8_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
       "id": "android:mobile-android:qwen3-asr-0.6b@llamacpp/device=cpu",
       "platform": "android",
       "channel": "mobile-android",
@@ -9938,12 +11223,152 @@
       "runtime_env": "NEURON_ASR_RUNTIME",
       "neuron_engine_impl": "llamacpp",
       "neuron_dispatch": "llamacpp",
-      "status": "needs-device-weights",
-      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）",
+      "status": "not-on-android",
+      "status_reason": "⚠️ **这一档在 Android 上不成立**（不是「回落 CPU」那一格）：neuron 的 Cargo.toml 只有 `llamacpp`（:614）与 `llamacpp-cuda`（:556），**没有 vulkan 那一档** ⇒ ⇒ 产物里 strings 查不到 `vkCreateInstance` / `ggml_vk`（同一台机上带 MNN 的那份产物**能**查到）⇒ ⇒ llama.cpp 自己读回 `supports_gpu_offload=false` ⇒ ⇒ 这一档在 Android 上**根本没有 Vulkan 后端可落** ⇒ ⇒ 矩阵里这一格判「在 Android 不成立」（not-on-android）⇒ ⇒ **不许**把它记成「回落 CPU 的读数」。",
       "product_channel_ready": true,
       "bench_only_features": [],
       "source": [
         "neuron:src/models/supported.rs@(id: \"qwen3-asr-0.6b\")",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "android:mobile-android:qwen3.5-4b-q8_0@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen3.5-4b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "needs-device-weights",
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜⚠️ **实测权重件**：主机现成的 GGUF（qwen3.5-4b 的 Q8_0 档）⇒ ⇒ 不在 neuron 登记面（登记面里那枚是 `Qwen/Qwen3.5-4B`，走 mistralrs）⇒ ⇒ 真机上 llama.cpp 腿实际跑的是这一档。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3.5-4b-q8_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-cpu:qwen3.5-4b-q8_0@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-cpu",
+      "channel_gpu_backend": null,
+      "model": "qwen3.5-4b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-cpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3.5-4b-q8_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:qwen3.5-4b-q8_0@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "qwen3.5-4b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3.5-4b-q8_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:qwen3.5-4b-q8_0@llamacpp/device=cuda",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "qwen3.5-4b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cuda",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=cuda",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3.5-4b-q8_0)",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "android:mobile-android:qwen3.5-4b-q8_0@llamacpp/device=vulkan",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen3.5-4b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=vulkan",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=vulkan",
+      "runtime_env": "NEURON_LLM_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "neuron_dispatch": "llamacpp",
+      "status": "not-on-android",
+      "status_reason": "⚠️ **这一档在 Android 上不成立**（不是「回落 CPU」那一格）：neuron 的 Cargo.toml 只有 `llamacpp`（:614）与 `llamacpp-cuda`（:556），**没有 vulkan 那一档** ⇒ ⇒ 产物里 strings 查不到 `vkCreateInstance` / `ggml_vk`（同一台机上带 MNN 的那份产物**能**查到）⇒ ⇒ llama.cpp 自己读回 `supports_gpu_offload=false` ⇒ ⇒ 这一档在 Android 上**根本没有 Vulkan 后端可落** ⇒ ⇒ 矩阵里这一格判「在 Android 不成立」（not-on-android）⇒ ⇒ **不许**把它记成「回落 CPU 的读数」。",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3.5-4b-q8_0)",
         "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
         "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
         "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
@@ -11487,8 +12912,8 @@
       "runtime_env": "NEURON_LLM_RUNTIME",
       "neuron_engine_impl": "llamacpp",
       "neuron_dispatch": "llamacpp",
-      "status": "needs-device-weights",
-      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜这一枚在**手机上装不下**：实测全仓 77 个文件 / 1,863,300,417,477 B，最小量化档 UD-IQ1_S 三片合计 66,375,142,785 B ≈ 66.4 GB ⇒ ⇒ 矩阵里这一格的结构性结论是「**权重装不下**」，不是「缺权重」。真机上 llama.cpp 腿实际跑的是主机现成的小 GGUF（minicpm5-2b 的 F16/Q8_0、qwen2.5-0.5b/1.5b 的 Q4_K_M/Q4_0/Q8_0、qwen3-0.6b 的 Q8_0/BF16、qwen3.5-4b 的 Q8_0）⇒ ⇒ 见 benchmark/reports-neuron-android/ 的本轮报告。",
+      "status": "not-on-android",
+      "status_reason": "⚠️ **这一档在 Android 上不成立**（不是「回落 CPU」那一格）：neuron 的 Cargo.toml 只有 `llamacpp`（:614）与 `llamacpp-cuda`（:556），**没有 vulkan 那一档** ⇒ ⇒ 产物里 strings 查不到 `vkCreateInstance` / `ggml_vk`（同一台机上带 MNN 的那份产物**能**查到）⇒ ⇒ llama.cpp 自己读回 `supports_gpu_offload=false` ⇒ ⇒ 这一档在 Android 上**根本没有 Vulkan 后端可落** ⇒ ⇒ 矩阵里这一格判「在 Android 不成立」（not-on-android）⇒ ⇒ **不许**把它记成「回落 CPU 的读数」。",
       "product_channel_ready": true,
       "bench_only_features": [],
       "source": [
@@ -14154,9 +15579,11 @@
     }
   ],
   "stats": {
-    "models": 52,
-    "model_backend_pairs": 56,
-    "cells": 501,
+    "models": 61,
+    "registry_models": 52,
+    "runtime_only_models": 9,
+    "model_backend_pairs": 65,
+    "cells": 546,
     "ready": 138
   }
 }

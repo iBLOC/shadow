@@ -55,7 +55,12 @@ pub const STRUCTURAL_DEAD: &[&str] = &[
 ];
 
 /// 矩阵状态 ＋ 平台 ⇒ 数据层的 `reason_kind`。
-pub fn reason_kind_for(status: &str, platform: &str) -> &'static str {
+///
+/// ⚠️ `platform_ran` ＝ **那个平台本轮有没有跑过**（有没有带读数或带失败记录的 run）
+///    ⇒ ⇒ 「Windows 整轮没跑」与「Windows 跑了、但这一格没跑」是**两件事**
+///    ⇒ ⇒ 写错这一栏就是**假账**（上一版统一表把 Windows 的每一格都写成
+///    「长跑未排期」⇒ ⇒ 而那一轮 Windows 真跑出了一格 ⇒ ⇒ 那句话与事实矛盾）。
+pub fn reason_kind_for(status: &str, platform: &str, platform_ran: bool) -> &'static str {
     match status {
         "not-in-channel" => "not-in-channel",
         "not-wired" => "not-wired",
@@ -64,8 +69,8 @@ pub fn reason_kind_for(status: &str, platform: &str) -> &'static str {
         "not-on-android" => "accel-unavailable",
         _ => {
             if platform == "windows" {
-                // ⚠️ Windows 长跑本轮**未排期** ⇒ ⇒ 「只展开计划、未连主机」。
-                "dry-run"
+                // 跑了、但这一格没跑 ⇒ ⇒ `not-run`；整轮没跑 ⇒ ⇒ `dry-run`。
+                if platform_ran { "not-run" } else { "dry-run" }
             } else {
                 "weights-missing"
             }
@@ -125,7 +130,9 @@ pub fn build_unified_table(opts: &UnifiedOptions) -> Result<UnifiedTable, String
         .clone();
 
     // ---- 实测读数（按 matrix_cell_id 索引）----
-    let mut measured: BTreeMap<String, CellRecord> = BTreeMap::new();
+    // ⚠️ 出处（run id ＋ 目录）**随读数一起带走** ⇒ ⇒ 表里每一行都指得到
+    //    它是从哪个 run 来的（否则「这一格有读数」就成了一句没处可查的话）。
+    let mut measured: BTreeMap<String, (CellRecord, String, String)> = BTreeMap::new();
     let mut sources: Vec<Value> = Vec::new();
     for dir in &opts.run_dirs {
         // ⚠️ **给了跑测目录，它就必须真的在、真的里有 run** ⇒ ⇒ 否则产出来的那份
@@ -155,7 +162,10 @@ pub fn build_unified_table(opts: &UnifiedOptions) -> Result<UnifiedTable, String
             let total = records.len();
             for rec in records {
                 if let Some(mcid) = rec.matrix_cell_id.clone() {
-                    measured.insert(mcid, rec);
+                    measured.insert(
+                        mcid,
+                        (rec, run_id.clone(), run_dir.display().to_string()),
+                    );
                     matched += 1;
                 }
             }
@@ -168,8 +178,24 @@ pub fn build_unified_table(opts: &UnifiedOptions) -> Result<UnifiedTable, String
         }
     }
 
+    // ---- 哪些平台本轮**真的跑过**（有带读数或带失败记录的 run）----
+    // ⚠️ 这一栏决定 reason 怎么写：「Windows 整轮没跑」与「Windows 跑了、
+    //    但这一格没跑」是**两件事** ⇒ ⇒ 写错就是与事实矛盾的假账。
+    let mut ran_cells: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (mcid, (rec, _, _)) in &measured {
+        ran_cells
+            .entry(rec.platform.clone())
+            .or_default()
+            .push(mcid.clone());
+    }
+    for ids in ran_cells.values_mut() {
+        ids.sort();
+    }
+
     let mut rows: Vec<CellRecord> = Vec::new();
     let mut dropped_readings: Vec<String> = Vec::new();
+    // 有跑测记录的行数（**含诚实失败**）⇒ ⇒ 与「带读数的行数」分列。
+    let mut run_rows = 0usize;
     for cell in &cells {
         let id = cell.get("id").and_then(Value::as_str).unwrap_or("").to_string();
         let platform = cell
@@ -221,7 +247,8 @@ pub fn build_unified_table(opts: &UnifiedOptions) -> Result<UnifiedTable, String
                 .and_then(Value::as_str)
                 .map(str::to_string);
             row.availability = Availability::Unavailable;
-            row.reason_kind = Some(reason_kind_for(status, &platform).to_string());
+            let ran = ran_cells.get(&platform).map(|v| !v.is_empty()).unwrap_or(false);
+            row.reason_kind = Some(reason_kind_for(status, &platform, ran).to_string());
             row.reason = Some(if status_reason.is_empty() {
                 format!("矩阵判这一格「{status}」⇒ ⇒ 今天没有可跑的东西")
             } else {
@@ -248,7 +275,7 @@ pub fn build_unified_table(opts: &UnifiedOptions) -> Result<UnifiedTable, String
 
         match measured.get(&id) {
             // ---- 有真读数 ⇒ ⇒ 照抄实测记录（**只补上矩阵那一面的最新判定**）----
-            Some(rec) => {
+            Some((rec, run_id, run_path)) => {
                 let mut row = rec.clone();
                 row.run_id = opts.run_id.clone();
                 row.matrix_cell_id = Some(id.clone());
@@ -260,6 +287,20 @@ pub fn build_unified_table(opts: &UnifiedOptions) -> Result<UnifiedTable, String
                         .and_then(Value::as_str)
                         .map(str::to_string);
                 }
+                // ---- 出处（**不许丢**）⇒ ⇒ 这一行的读数指得到它是从哪个 run 来的 ----
+                let mut notes: Vec<String> =
+                    vec![format!("读数出处：run {run_id}（{run_path}）")];
+                // ⚠️ 矩阵的静态判定与实测**不一致**时 ⇒ ⇒ 不许让读者只看到矩阵那一句。
+                if row.measurement.is_some()
+                    && matches!(status, "needs-assets" | "needs-device-weights")
+                {
+                    notes.push(format!(
+                        "⚠️ 矩阵的静态判定是「{status}」（那是按**标准权重布局**判的「今天有没有可跑的东西」）⇒ ⇒ 而这一格**真跑出了读数** ⇒ ⇒ 那一栏对这一族**不适用**（这一族的权重**不在** ~/.neuron/models/<能力槽>/<模型 id> 那个布局里）⇒ ⇒ 以**实测**为准（矩阵推导那一栏的对齐是另一条欠账，本轮未动）"
+                    ));
+                }
+                notes.extend(row.notes.clone());
+                row.notes = notes;
+                run_rows += 1;
                 rows.push(row);
             }
             // ---- 没有真读数 ⇒ ⇒ 「未测到 ＋ 原因」----
@@ -291,11 +332,27 @@ pub fn build_unified_table(opts: &UnifiedOptions) -> Result<UnifiedTable, String
                     .and_then(Value::as_str)
                     .map(str::to_string);
                 row.availability = Availability::Unavailable;
-                row.reason_kind = Some(reason_kind_for(status, &platform).to_string());
+                let ran = ran_cells.get(&platform).map(|v| !v.is_empty()).unwrap_or(false);
+                row.reason_kind = Some(reason_kind_for(status, &platform, ran).to_string());
                 row.reason = Some(if platform == "windows" {
-                    format!(
-                        "Windows 真机长跑本轮**未排期**（排期待定）⇒ ⇒ 这一格未测到｜矩阵给这一格的判定：{status_reason}"
-                    )
+                    // ⚠️ **不许**再写「Windows 长跑未排期」⇒ ⇒ 那一轮 Windows 真跑过
+                    //    ⇒ ⇒ 那句话与事实矛盾（失败长得像成功）⇒ ⇒ 按「跑过／没跑过」分写。
+                    if ran {
+                        let ids = ran_cells.get("windows").cloned().unwrap_or_default();
+                        let shown = ids.iter().take(3).cloned().collect::<Vec<_>>().join("、");
+                        let more = if ids.len() > 3 {
+                            format!("（本轮 Windows 共 {} 格有跑测记录）", ids.len())
+                        } else {
+                            String::new()
+                        };
+                        format!(
+                            "Windows 真机本轮**跑过**（{shown}{more}）⇒ ⇒ **这一格没跑** ⇒ ⇒ 这一格未测到（TTFT / tok/s / 内存 / 显存 / 功耗 全都没有）｜矩阵给这一格的判定：{status_reason}"
+                        )
+                    } else {
+                        format!(
+                            "Windows 真机本轮**没跑过**（没有任何 Windows run 产物）⇒ ⇒ 这一格未测到｜矩阵给这一格的判定：{status_reason}"
+                        )
+                    }
                 } else if status_reason.is_empty() {
                     format!("矩阵给这一格的判定：{status} ⇒ ⇒ 这一格还没跑（{status}）")
                 } else {
@@ -355,6 +412,7 @@ pub fn build_unified_table(opts: &UnifiedOptions) -> Result<UnifiedTable, String
         "stats": {
             "rows": rows.len(),
             "measured_rows": measured_rows,
+            "run_rows": run_rows,
             "by_platform": by_platform,
             "by_availability": by_availability,
             "dropped_readings": dropped_readings.len(),
@@ -458,19 +516,34 @@ pub fn check_unified_table(table: &Value, matrix: &Value) -> Vec<String> {
                 .and_then(|m| m.get("ttft_ms_median"))
                 .and_then(Value::as_f64)
                 .is_some();
-        // ⑥ Windows 的行：没有真读数 ⇒ 不许有速度读数、不许有正确性判定。
-        if platform == "windows" {
+        // ⑥ **没有真读数的行**（两个平台一视同仁）⇒ ⇒ 不可用 ＋ 不许带速度读数
+        //    ＋ 正确性判定不许是 pass / mismatch / fail（那三个都意味着「跑出了结果」）
+        //    ⇒ ⇒ verdict=error（真跑过、真的失败）是**允许**的 —— 那是实测到的诚实失败。
+        //    ⚠️ 这一条**不再**只针对 Windows ⇒ ⇒ 因为 Windows 那一轮真跑出了一格。
+        let has_measurement = row.get("measurement").map(|m| !m.is_null()).unwrap_or(false);
+        if !has_measurement {
             if availability != "unavailable" {
                 problems.push(format!(
-                    "{id}: Windows 那一格没有真读数 ⇒ ⇒ 可用性必须是 unavailable（现在是 {availability}）"
+                    "{id}: 这一格没有真读数 ⇒ ⇒ 可用性必须是 unavailable（现在是 {availability}）"
                 ));
             }
             if has_speed {
-                problems.push(format!("{id}: Windows 那一格不许带速度读数（不许估算）"));
+                problems.push(format!("{id}: 这一格没有真读数 ⇒ ⇒ 不许带速度读数（不许估算）"));
             }
-            if row.get("correctness").map(|c| !c.is_null()).unwrap_or(false) {
-                problems.push(format!("{id}: Windows 那一格没有真跑 ⇒ ⇒ 不许带正确性判定"));
+            let verdict = row
+                .get("correctness")
+                .and_then(|c| c.get("verdict"))
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            if matches!(verdict, "pass" | "mismatch" | "fail") {
+                problems.push(format!(
+                    "{id}: 这一格没有真读数却带正确性判定 {verdict} ⇒ ⇒ 不许拿正确性冒充跑过"
+                ));
             }
+        } else if availability != "available" && availability != "partial" {
+            problems.push(format!(
+                "{id}: 这一格带真读数 ⇒ ⇒ 可用性必须是 available 或 partial（现在是 {availability}）⇒ ⇒ 不许把读数藏在「不可用」里"
+            ));
         }
         // ⑦ Android 上「这一档不成立」的后端 ⇒ 不可用 ＋ 带原因 ＋ 不许有读数。
         if platform == "android" {
@@ -517,6 +590,25 @@ pub fn check_unified_table(table: &Value, matrix: &Value) -> Vec<String> {
                 problems.push(format!("{id}: 标成 {availability} 却缺正确性判定"));
             }
         }
+        // ⑪ **有真读数的行 ⇒ ⇒ 必须说得出出处**（这一格的读数是从哪个 run 来的）
+        //     ⇒ ⇒ 「读数从哪来的说不清」是另一种形式的假账。
+        if has_measurement {
+            let notes = row
+                .get("notes")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|v| v.as_str())
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                })
+                .unwrap_or_default();
+            if !notes.contains("读数出处：run ") {
+                problems.push(format!(
+                    "{id}: 这一格带真读数却没写出处（读数是从哪个 run 来的）⇒ ⇒ 不许说不清来路的读数"
+                ));
+            }
+        }
         // ⑩ **GPU 不是跨平台的一个档** ⇒ ⇒ CUDA 只许出现在 Windows 行，
         //     Vulkan / QNN(NPU) 只许出现在 Android 行。
         let accel = row.get("accel").and_then(Value::as_str).unwrap_or("");
@@ -533,13 +625,18 @@ pub fn check_unified_table(table: &Value, matrix: &Value) -> Vec<String> {
 /// 自检（**尺子不许是恒零的假读数**）。
 ///
 /// 每个用例都**变异**一份好表 ⇒ ⇒ 判据必须**当场报红** ⇒ ⇒ 证明它真的在判。
+///
+/// ⚠️ 合成的那份好表里**有一格 Windows 真读数**（available ＋ TTFT ＋ tok/s ＋
+///    正确性 pass）⇒ ⇒ 因为 Windows 那一轮真的跑出了一格 ⇒ ⇒ 「Windows 的行
+///    一律不可用」那条老口径已经**作废**。
 pub fn self_test() -> Vec<(String, bool)> {
     let matrix = json!({
         "schema": "shadow.neuron-android-matrix/2",
         "cells": [
             { "id": "android:mobile-android:m1@candle/device=cpu", "status": "needs-device-weights", "platform": "android" },
             { "id": "android:mobile-android:m1@candle/device=vulkan", "status": "not-on-android", "platform": "android" },
-            { "id": "windows:desktop-cpu:m1@candle/device=cuda", "status": "ready", "platform": "windows" }
+            { "id": "windows:desktop-cpu:m1@candle/device=cuda", "status": "needs-assets", "platform": "windows" },
+            { "id": "windows:desktop-gpu:m1@candle/device=cuda", "status": "ready", "platform": "windows" }
         ]
     });
     let good = json!({
@@ -547,25 +644,26 @@ pub fn self_test() -> Vec<(String, bool)> {
         "rows": [
             { "cell_id": "android:mobile-android:m1@candle/device=cpu#unknown", "matrix_cell_id": "android:mobile-android:m1@candle/device=cpu", "platform": "android", "model": "m1", "backend": "candle", "accel": "device=cpu", "availability": "unavailable", "reason": "这一格还没跑", "measurement": null, "correctness": null },
             { "cell_id": "android:mobile-android:m1@candle/device=vulkan#unknown", "matrix_cell_id": "android:mobile-android:m1@candle/device=vulkan", "platform": "android", "model": "m1", "backend": "candle", "accel": "device=vulkan", "availability": "unavailable", "reason": "这一档在 Android 上不成立", "measurement": null, "correctness": null },
-            { "cell_id": "windows:desktop-cpu:m1@candle/device=cuda#unknown", "matrix_cell_id": "windows:desktop-cpu:m1@candle/device=cuda", "platform": "windows", "model": "m1", "backend": "candle", "accel": "device=cuda", "availability": "unavailable", "reason": "Windows 长跑未排期", "measurement": null, "correctness": null }
+            { "cell_id": "windows:desktop-cpu:m1@candle/device=cuda#unknown", "matrix_cell_id": "windows:desktop-cpu:m1@candle/device=cuda", "platform": "windows", "model": "m1", "backend": "candle", "accel": "device=cuda", "availability": "unavailable", "reason": "这一格没跑", "measurement": null, "correctness": null },
+            { "cell_id": "windows:desktop-gpu:m1@candle/device=cuda#unknown", "matrix_cell_id": "windows:desktop-gpu:m1@candle/device=cuda", "platform": "windows", "model": "m1", "backend": "candle", "accel": "device=cuda", "availability": "available", "reason": null, "measurement": { "ttft_ms_median": 2563.0, "tokens_per_s_median": 23.83 }, "correctness": { "verdict": "pass", "detail": "命中期望" }, "notes": ["读数出处：run synthetic（C:/synthetic/cells.jsonl）"] }
         ]
     });
     let mut cases: Vec<(String, bool)> = Vec::new();
     cases.push(("好表判绿".to_string(), check_unified_table(&good, &matrix).is_empty()));
 
-    // 变异 1：Windows 行带速度读数 ⇒ ⇒ 必须报红。
+    // 变异 1：Windows 那一格**真跑出了读数**却标成 unavailable ⇒ ⇒ 判红。
     let mut bad = good.clone();
-    bad["rows"][2]["measurement"] = json!({ "ttft_ms_median": 100.0, "tokens_per_s_median": 12.0 });
+    bad["rows"][3]["availability"] = json!("unavailable");
     cases.push((
-        "Windows 行带速度读数 ⇒ 判红".to_string(),
+        "Windows 真读数行标成 unavailable ⇒ 判红".to_string(),
         !check_unified_table(&bad, &matrix).is_empty()
     ));
 
-    // 变异 2：Windows 行标成 available。
+    // 变异 2：Windows 那一格**没有读数**却标成 available ⇒ ⇒ 判红。
     let mut bad = good.clone();
     bad["rows"][2]["availability"] = json!("available");
     cases.push((
-        "Windows 行标成 available ⇒ 判红".to_string(),
+        "Windows 无读数行标成 available ⇒ 判红".to_string(),
         !check_unified_table(&bad, &matrix).is_empty()
     ));
 
@@ -578,10 +676,9 @@ pub fn self_test() -> Vec<(String, bool)> {
         !check_unified_table(&bad, &matrix).is_empty()
     ));
 
-    // 变异 4：回落行标成 available ⇒ ⇒ 回落必须单独一档（partial）。
+    // 变异 4：带读数的那一行标了回落却还是 available ⇒ ⇒ 回落必须单独一档（partial）。
     let mut bad = good.clone();
-    bad["rows"][0]["accel_fallback_reason"] = json!("回落 CPU");
-    bad["rows"][0]["availability"] = json!("available");
+    bad["rows"][3]["accel_fallback_reason"] = json!("回落 CPU");
     cases.push((
         "回落行标成 available ⇒ 判红".to_string(),
         !check_unified_table(&bad, &matrix).is_empty()
@@ -597,7 +694,7 @@ pub fn self_test() -> Vec<(String, bool)> {
 
     // 变异 6：非 available 行没写原因 ⇒ ⇒ 不许留空。
     let mut bad = good.clone();
-    bad["rows"][1]["reason"] = json!("");
+    bad["rows"][2]["reason"] = json!("");
     cases.push((
         "非 available 行没写原因 ⇒ 判红".to_string(),
         !check_unified_table(&bad, &matrix).is_empty()
@@ -608,6 +705,38 @@ pub fn self_test() -> Vec<(String, bool)> {
     bad["rows"][1]["measurement"] = json!({ "ttft_ms_median": 100.0, "tokens_per_s_median": 12.0 });
     cases.push((
         "Android 上不成立的那一档带读数 ⇒ 判红".to_string(),
+        !check_unified_table(&bad, &matrix).is_empty()
+    ));
+
+    // 变异 8：没有读数却带正确性 pass ⇒ ⇒ 不许拿正确性冒充跑过。
+    let mut bad = good.clone();
+    bad["rows"][2]["correctness"] = json!({ "verdict": "pass", "detail": "命中期望" });
+    cases.push((
+        "无读数却带正确性 pass ⇒ 判红".to_string(),
+        !check_unified_table(&bad, &matrix).is_empty()
+    ));
+
+    // 变异 9：标成不可用却带着速度读数 ⇒ ⇒ 不许估算、不许把读数藏在「不可用」里。
+    let mut bad = good.clone();
+    bad["rows"][2]["measurement"] = json!({ "ttft_ms_median": 100.0, "tokens_per_s_median": 12.0 });
+    cases.push((
+        "标不可用却带速度读数 ⇒ 判红".to_string(),
+        !check_unified_table(&bad, &matrix).is_empty()
+    ));
+
+    // 变异 10：Windows 那一格带读数却把档位写成 Vulkan ⇒ ⇒ GPU 不是跨平台的一个档。
+    let mut bad = good.clone();
+    bad["rows"][3]["accel"] = json!("device=vulkan");
+    cases.push((
+        "Windows 真读数行写成 vulkan 档 ⇒ 判红".to_string(),
+        !check_unified_table(&bad, &matrix).is_empty()
+    ));
+
+    // 变异 11：有读数却不写出处 ⇒ ⇒ 不许说不清来路的读数。
+    let mut bad = good.clone();
+    bad["rows"][3]["notes"] = json!(["这一格跑过了"]);
+    cases.push((
+        "有读数却不写出处 ⇒ 判红".to_string(),
         !check_unified_table(&bad, &matrix).is_empty()
     ));
 

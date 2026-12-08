@@ -21,6 +21,20 @@
  * （`<neuron>/docs/benchmarks/data/android`），默认 `--out` ＝
  * `benchmark/suites/neuron-unified-table.json`。
  *
+ * ## ⚠️ 重生成仓里那一份时，`--runs` 要带全
+ *
+ * 仓里那份统一表**同时含 Windows 的真机读数**（Mage-VL 的 windows:desktop-gpu 一格）
+ * ⇒ ⇒ 那份读数在 shadow 仓里是 **benchmark/reports- 那些目录（被 .gitignore 忽略）**
+ * ⇒ ⇒ 它只存在于**跑测那台机器的本地工作树** ⇒ ⇒ 重生成时必须**显式**把那两个目录带上：
+ *
+ *   node scripts/gen-neuron-unified-table.mjs \\
+ *     --runs <neuron>/docs/benchmarks/data/android \\
+ *     --runs <shadow-worktree>/benchmark/reports-neuron-windows \\
+ *     --runs <shadow-worktree>/benchmark/reports-neuron-android
+ *
+ * 只带默认那一个（只有 android 快照）⇒ ⇒ 重生成出来的那份**会丢掉 Windows 的真读数**
+ * ⇒ ⇒ 而「丢了」与「没跑过」在表里长得**一样** ⇒ ⇒ 不许那样干。
+ *
  * ## 退出码
  *
  * · 0 = 生成成功；

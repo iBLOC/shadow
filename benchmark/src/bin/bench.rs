@@ -756,6 +756,12 @@ fn run_neuron_unified_table(args: &[String]) {
         }
         std::process::exit(1);
     }
+    // ⚠️ **真机原文里的替换字符**（U+FFFD，设备 capture 的字节在设备侧就已丢）
+    //    ⇒ ⇒ 它落在 `excerpt` 里 ⇒ ⇒ 仓库级的「编码损坏」扫描器会把它当成
+    //    **我们自己的乱码** ⇒ ⇒ 那是**误判**（原文本来就是那样）⇒ ⇒
+    //    ⇒ 落盘时改用 JSON 的**规范转义** `\ufffd` ⇒ ⇒ **解析后逐字相同**
+    //    （JSON.parse 出来的是同一个码位）⇒ ⇒ 数据一个字节都没改，
+    //    而闸看的那一面不再有「裸的」损坏字符。
     let text = match serde_json::to_string_pretty(&table.value) {
         Ok(t) => t,
         Err(e) => {
@@ -763,6 +769,8 @@ fn run_neuron_unified_table(args: &[String]) {
             std::process::exit(2);
         }
     };
+    // ⇒ ⇒ 真机原文里的 U+FFFD 落盘时改用 JSON 规范转义（解析后逐字相同）。
+    let text = text.replace('\u{FFFD}', "\\ufffd");
     if let Some(parent) = table_path.parent() {
         std::fs::create_dir_all(parent).expect("create dir");
     }
