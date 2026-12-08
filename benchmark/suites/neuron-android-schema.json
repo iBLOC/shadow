@@ -1,12 +1,81 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://shadow.local/schemas/neuron-android-data/1",
+  "$id": "https://shadow.local/schemas/neuron-android-data/2",
   "title": "neuron × Android 真机 benchmark 的结构化数据（run manifest ＋ cell 记录）",
-  "description": "本 schema 描述两份产物：**run.json**（一次跑测的 manifest）与 **cells.jsonl**（逐格记录，每行一条 JSON）。\n\n⚠️ **口径（不许漂）**：\n· 后端 ＝ neuron 自己暴露的 engine_impl；宿主不许直连 MNN / LiteRT / llama.cpp ⇒ 所有读数都经由 neuron 的 HTTP 面。\n· 可用性是**三值**（available / partial / unavailable），不是两值 ⇒ 「加速旋钮生效 ≠ 后端生效」那一格（回落）必须落 partial 并单独标。\n· 读不到就写「未测到 ＋ 原因」；**禁止估算**、**禁止用内存冒充显存**。\n· 稳定 cell id **必须含权重件身份**（同一模型有 f16 / q8_0 / q4_k_m 多档，缺了会塌成一格）。\n· 被过滤的维度（platform / channel / model / backend / accel / 量化 / 可用性）一律是**扁平可枚举**字段；出处与自由说明另放独立字段。",
+  "description": "本 schema 描述两份产物：**run.json**（一次跑测的 manifest）与 **cells.jsonl**（逐格记录，每行一条 JSON）。\n\n⚠️ **版本与兼容**：v1 ＝ 没有原始证据面（仓里已提交的旧快照都是它）；**v2** ＝ run.json 多一份 `evidence`（**原始设备侧证据清单**：相对路径 ＋ 采集时刻 ＋ 字节数 ＋ sha256）、每格多一份 `evidence_refs`（它引用了哪几件证据）⇒ ⇒ 数据与原始设备侧行能**互相指认**。\n· 两个版本**都合法** —— 升版**不许**把已提交的旧快照判死（故 schema_version 用 enum 而不是 const）；\n· 但**证据面的义务按版本加严**（闸按版本判定，不是按版本放宽）：device 模式的 v2 run 必须带证据清单、每个被引用的文件必须真的在、字节数与 sha256 必须对得上、报了 CPU 忙碌率/显存/GPU 忙碌率的格子必须引用对应的原文出处。\n\n⚠️ **口径（不许漂）**：\n· 后端 ＝ neuron 自己暴露的 engine_impl；宿主不许直连 MNN / LiteRT / llama.cpp ⇒ 所有读数都经由 neuron 的 HTTP 面。\n· 可用性是**三值**（available / partial / unavailable），不是两值 ⇒ 「加速旋钮生效 ≠ 后端生效」那一格（回落）必须落 partial 并单独标。\n· 读不到就写「未测到 ＋ 原因」；**禁止估算**、**禁止用内存冒充显存**。\n· 稳定 cell id **必须含权重件身份**（同一模型有 f16 / q8_0 / q4_k_m 多档，缺了会塌成一格）。\n· 被过滤的维度（platform / channel / model / backend / accel / 量化 / 可用性）一律是**扁平可枚举**字段；出处与自由说明另放独立字段。",
   "$defs": {
     "sha256": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
+    },
+    "evidence_artifact": {
+      "type": "object",
+      "description": "**一件原始设备侧证据**（v2 起）—— 指着一个文件，那个文件里装的是**设备侧原文**（逐字节）。\n\n⚠️ 数字字段（bytes / sha256）是**对原文的描述**，不是加工后的读数 ⇒ ⇒ 它们与解析口径无关。",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "稳定 id（kind:path）—— run 内唯一。"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "dumpsys_gpu",
+            "proc_stat",
+            "kgsl_gpubusy",
+            "kgsl_gpubusy_timeline",
+            "kgsl_gpu_busy_percentage",
+            "proc_status"
+          ],
+          "description": "证据种类（扁平可枚举）。"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "相位标签（baseline / load / load-window …）。"
+        },
+        "cell_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "哪一格采的（null ＝ 整轮级别）。\n\n⚠️ 采集那一刻拿得到的是**矩阵格 id**（权重件身份要等跑完扫权重才有）⇒ ⇒ 它对得上 cells 记录里的 matrix_cell_id（也兼容带权重件后缀的稳定 cell id）。"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "**相对 run.json 所在目录**的路径（正斜杠）—— 整个 run 目录被拷走后照样指得到。"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "原文的字节数。"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256",
+          "description": "原文的 sha256 —— 钉住「没被改写过」。"
+        },
+        "captured_at": {
+          "type": "string",
+          "minLength": 1,
+          "description": "采集时刻（UTC ISO 8601）。"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "label",
+        "path",
+        "bytes",
+        "sha256",
+        "captured_at"
+      ]
     },
     "availability": {
       "type": "string",
@@ -312,7 +381,11 @@
       "properties": {
         "schema_version": {
           "type": "string",
-          "const": "shadow.neuron-android-data/1"
+          "enum": [
+            "shadow.neuron-android-data/1",
+            "shadow.neuron-android-data/2"
+          ],
+          "description": "数据 schema 版本。**v1** ＝ 没有原始证据面（仓里已提交的旧快照都是它）；**v2** ＝ run.json 多一份 evidence（原始设备侧证据清单）、每格多一份 evidence_refs。两个版本都合法 —— 升版**不许**把已提交的旧快照判死；但**证据面的义务只对 v2 生效**（闸按版本加严，不是按版本放宽）。"
         },
         "run_id": {
           "type": "string",
@@ -527,6 +600,13 @@
         "measured_at": {
           "type": "string",
           "minLength": 1
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "这一格引用的**原始证据 id**（v2 起）—— 与 manifest 的 evidence 对得上。\n\n⚠️ 为什么是 id 而不是整份证据：**事实只有一份** ⇒ ⇒ 路径与采集时刻记在 manifest 里 ⇒ ⇒ 两处不会各写一份而互相打架。"
         }
       },
       "required": [
@@ -552,7 +632,11 @@
       "properties": {
         "schema_version": {
           "type": "string",
-          "const": "shadow.neuron-android-data/1"
+          "enum": [
+            "shadow.neuron-android-data/1",
+            "shadow.neuron-android-data/2"
+          ],
+          "description": "数据 schema 版本。**v1** ＝ 没有原始证据面（仓里已提交的旧快照都是它）；**v2** ＝ run.json 多一份 evidence（原始设备侧证据清单）、每格多一份 evidence_refs。两个版本都合法 —— 升版**不许**把已提交的旧快照判死；但**证据面的义务只对 v2 生效**（闸按版本加严，不是按版本放宽）。"
         },
         "run_id": {
           "type": "string",
@@ -806,6 +890,13 @@
             "type": "string"
           },
           "description": "本次跑测覆盖的 cell id 清单（与 cells.jsonl 逐条对账）。"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence_artifact"
+          },
+          "description": "**原始设备侧证据清单**（v2 起）—— 每件证据的相对路径 ＋ 采集时刻 ＋ 字节数 ＋ sha256。\n\n⚠️ device 模式的 run **必须**非空（否则下游数值没有出处 ⇒ ⇒ 闸判红）。"
         },
         "counts": {
           "type": "object",

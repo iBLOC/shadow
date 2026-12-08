@@ -188,6 +188,8 @@ pub fn to_cell_record(
     rec.accel_effective = result.accel_effective;
     rec.accel_fallback_reason = result.accel_fallback_reason.clone();
     rec.notes = result.notes.clone();
+    // ⚠️ **这一格引用了哪几件原始证据** ⇒ ⇒ 数据 ⇄ 证据互相指认（格子 → 原文）。
+    rec.evidence_refs = result.evidence_refs.clone();
 
     // ---- 基线 → 负载（**两份分开** ⇒ ⇒ 不是同一份读数抄两遍）----
     // ⚠️ 基线是**跑之前**那份空闲遥测，负载是**跑完之后**那份 ⇒ ⇒ 两栏可以比。
@@ -413,6 +415,10 @@ pub fn to_manifest(
             expect_contains: None,
         },
     );
+    // ⚠️ **原始证据清单进 manifest** ⇒ ⇒ 每件证据的**相对路径 ＋ 采集时刻 ＋
+    //    字节数 ＋ sha256** 都在 manifest 里 ⇒ ⇒ 读者能从任一格跳到原文，
+    //    也能从原文跳回是哪一格、哪一刻。
+    m.evidence = report.evidence.clone();
     let _ = host_model_root;
     m
 }

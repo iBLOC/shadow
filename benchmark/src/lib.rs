@@ -32,6 +32,7 @@ pub mod neuron_android_matrix;
 pub mod neuron_android_parity;
 pub mod neuron_android_bridge;
 pub mod neuron_android_data;
+pub mod neuron_android_evidence;
 pub mod neuron_android_data_check;
 pub mod neuron_android_data_validate;
 pub mod neuron_android_weight;

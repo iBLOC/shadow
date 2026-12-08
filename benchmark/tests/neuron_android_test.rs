@@ -465,6 +465,7 @@ fn sample_report() -> AndroidBenchReport {
             baseline_telemetry: None,
             load_telemetry: None,
             weight: None,
+            evidence_refs: Vec::new(),
             notes: vec![],
         },
         CellResult {
@@ -493,6 +494,7 @@ fn sample_report() -> AndroidBenchReport {
             baseline_telemetry: None,
             load_telemetry: None,
             weight: None,
+            evidence_refs: Vec::new(),
             notes: vec![],
         },
         CellResult {
@@ -518,6 +520,7 @@ fn sample_report() -> AndroidBenchReport {
             baseline_telemetry: None,
             load_telemetry: None,
             weight: None,
+            evidence_refs: Vec::new(),
             notes: vec![],
         },
     ];
@@ -955,6 +958,7 @@ fn parity_cell(accel_value: &str, text: &str, sha: &str) -> CellResult {
             source: None,
             note: None,
         }),
+        evidence_refs: Vec::new(),
     }
 }
 

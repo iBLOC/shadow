@@ -378,22 +378,52 @@ fn schema_file_exists_and_version_matches_the_code() {
     let v: serde_json::Value = serde_json::from_str(&raw).expect("schema 是合法 JSON");
     assert_eq!(
         v.get("$id").and_then(|x| x.as_str()),
-        Some("https://shadow.local/schemas/neuron-android-data/1"),
+        Some("https://shadow.local/schemas/neuron-android-data/2"),
         "schema 的 $id 与版本对不上"
     );
     let defs = v.get("$defs").expect("$defs");
-    for key in ["run_manifest", "cell_record", "measurement", "weight_artifact", "availability"] {
+    for key in [
+        "run_manifest",
+        "cell_record",
+        "measurement",
+        "weight_artifact",
+        "availability",
+        "evidence_artifact",
+    ] {
         assert!(defs.get(key).is_some(), "schema 少了 $defs/{}", key);
     }
-    // ⚠️ schema 里的 schema_version 常量必须与代码一致（**不然**闸按 schema 判、
+    // ⚠️ schema 里的 schema_version 允许的版本必须与代码一致（**不然**闸按 schema 判、
     //    数据按代码写 ⇒ 两边永远对不上）。
-    let cell = defs.get("cell_record").unwrap();
-    let sv = cell
-        .get("properties")
-        .and_then(|p| p.get("schema_version"))
-        .and_then(|p| p.get("const"))
-        .and_then(|c| c.as_str());
-    assert_eq!(sv, Some(DATA_SCHEMA_VERSION), "schema 里的 schema_version 与代码不一致");
+    //    ⚠️ 这里从 `const` 改成了 `enum`：**升版不许把已提交的旧快照判死**
+    //    ⇒ ⇒ v1 与 v2 都合法 ⇒ ⇒ 但**证据面的义务按版本加严**（Rust 侧那道闸）。
+    for key in ["run_manifest", "cell_record"] {
+        let sv = defs
+            .get(key)
+            .unwrap()
+            .get("properties")
+            .and_then(|p| p.get("schema_version"))
+            .and_then(|p| p.get("enum"))
+            .and_then(|e| e.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str())
+                    .map(|s| s.to_string())
+                    .collect::<Vec<_>>()
+            })
+            .expect("schema_version 必须是 enum（两个已知版本）");
+        assert!(
+            sv.contains(&DATA_SCHEMA_VERSION.to_string()),
+            "{} 的 schema_version 不许漏掉当前版本 {}",
+            key,
+            DATA_SCHEMA_VERSION
+        );
+        assert!(
+            sv.contains(&DATA_SCHEMA_VERSION_V1.to_string()),
+            "{} 的 schema_version 不许漏掉旧版本 {}（升版不许把旧快照判死）",
+            key,
+            DATA_SCHEMA_VERSION_V1
+        );
+    }
 }
 
 // ===== 判据 10：权重件与格子不许两处说法不一致 =====

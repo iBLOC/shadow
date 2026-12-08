@@ -219,6 +219,7 @@ fn minimal_report() -> AndroidBenchReport {
         baseline_telemetry: Some(tel.clone()),
         load_telemetry: Some(tel),
         weight: None,
+            evidence_refs: Vec::new(),
         notes: vec![],
     }];
     report
