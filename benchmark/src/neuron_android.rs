@@ -196,6 +196,13 @@ pub struct MatrixCell {
     /// 该格的来源（neuron 源码坐标）。
     #[serde(default)]
     pub source: SourceList,
+    /// **该格私有的环境变量**（例如实验档 `NEURON_SCHEDULER_BUDGET_MB=13000`）。
+    ///
+    /// ⚠️ 这是矩阵的**实验档**面：同一个「模型 × 后端 × 加速档」可以有多份，
+    ///    靠这一段环境变量区分 ⇒ ⇒ **必须**带进执行层，否则那些实验档跑不起来
+    ///    （或者更糟：跑起来了但跑的是**另一档**，读数张冠李戴）。
+    #[serde(default)]
+    pub env: BTreeMap<String, String>,
 }
 
 /// 整份矩阵。
@@ -464,6 +471,22 @@ pub fn parse_proc_status_mem(raw: &str) -> (Option<u64>, Option<u64>) {
     (rss, hwm)
 }
 
+/// 解析 kgsl 的 `gpubusy`（两列：忙时间 / 总时间）⇒ 该区间内的忙碌占比（%）。
+///
+/// ⚠️ **为什么不能只读一次**：这文件给的是**最近一个采样区间**的计数
+/// ⇒ ⇒ 跑完之后再读，GPU 已经空闲 ⇒ ⇒ 读成 0 ⇒ ⇒ 一个真在 GPU 上跑的格会显示
+/// 「GPU 忙碌率 0」⇒ ⇒ 那就是**假读数**（v10 实测：Vulkan 档 gpu_busy_percent＝0，
+/// 而设备侧 1 秒轮询在负载窗口里读到 907965/1030697 ⇒ ≈ 88%）。
+pub fn parse_gpu_busy_ratio(raw: &str) -> Option<f64> {
+    let mut it = raw.split_whitespace();
+    let busy: u64 = it.next()?.parse().ok()?;
+    let total: u64 = it.next()?.parse().ok()?;
+    if total == 0 {
+        return None;
+    }
+    Some((busy as f64 / total as f64) * 100.0)
+}
+
 /// 一次遥测采样的可读字段（每个都可能缺 —— 缺就是「未测到」）。
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct DeviceTelemetry {
@@ -657,6 +680,32 @@ pub const ACCEL_FALLBACK: &[(&str, &str)] = &[
         "candle@device=vulkan",
         "neuron/src/llm/candle_runtime.rs:548 —— DeviceSelection::Vulkan => Ok(Device::Cpu)（**静默回落**，连日志都没有）",
     ),
+    (
+        // ⚠️ **假绿来源（2026-12-07 真机撞出）**：Node 执行器的回落表里有这一条，
+        //    Rust 侧原本**漏了** ⇒ ⇒ 那一格会被报成「加速档真生效」⇒ ⇒ 拿 CPU 的
+        //    数字冒充 Vulkan 的数字。判据
+        //    `llamacpp_vulkan_falls_back_and_is_not_reported_as_effective` 钉住这一条。
+        "llamacpp@device=vulkan",
+        "neuron/Cargo.toml —— **没有** llamacpp 的 vulkan feature（只有 `llamacpp` 与 `llamacpp-cuda`）⇒ ⇒ llama.cpp 的产物里**没有 Vulkan 后端**（实测：strings 查不到 `vkCreateInstance` / `ggml_vk`）⇒ ⇒ 这一档**全层回落 CPU**（llama.cpp 自己读回 `supports_gpu_offload=false`）",
+    ),
+    // ⚠️ **MNN 的 opencl / npu 两档（2026-12-08 真机撞出）**：这一族**不是**「标签没生效」，
+    //    而是**引擎里根本没有那个后端** ⇒ ⇒ MNN 自己把请求判成「找不到那种后端」
+    //    ⇒ ⇒ 回落 CPU ⇒ ⇒ 而 `/v1/test/pin` 读回的是**请求的**档位 ⇒ ⇒ 读回面
+    //    **看不出**这种回落 ⇒ ⇒ 只能靠这张「源码 ＋ 构建 ＋ 产物」表认。
+    //
+    // ✅ **Vulkan 那一档已从这张表里删掉（2026-12-08）**：MNN 的 Vulkan 后端现在**真的在
+    //    产物里**（链接期用逐 TU `--undefined` 强拉自注册 TU ＋ MNN 走 buffer 变体 ⇒ ⇒
+    //    产物里 `vkCreateInstance` / `VulkanBackend` 计数非 0，logcat 有 `MNN_Vulkan`）
+    //    ⇒ ⇒ 这一档**不再回落 CPU** ⇒ ⇒ 它不进这张表；它的结论改由**正确性判定**那一格
+    //    给（跑得动 ≠ 算得对）。
+    (
+        "mnn@mnn-device=opencl",
+        "OpenCL 后端**压根没编进来** ⇒ ⇒ 回落 CPU：构建缓存实测 `MNN_OPENCL:BOOL=OFF`（neuron 的 `mnn-rs` feature 里也没有 `opencl`）⇒ ⇒ 连 MNN 归档 `libmnn.a` 里 `registerOpenCLRuntimeCreator` / `OpenCLBackend` / `clCreateContext` 的计数都是 **0**（⇒ ⇒ 不是「链接丢了」，是「没编」）。⚠️ **额外一层**：MNN 的 LLM 引擎对 `type==3` 会把线程数改写成 `numThread |= 64 | 512`（mnn-src/transformers/llm/engine/src/llm.cpp:242-246）⇒ ⇒ 回落 CPU 之后跑的是**≈576 线程**的 CPU 后端 ⇒ ⇒ 这一档比 CPU 档**慢一个量级**（读数不是「GPU 慢」，是「CPU 档被改了线程数」）。",
+    ),
+    (
+        "mnn@mnn-device=npu",
+        "这一档请求的是 `MNN_FORWARD_NN`（=5，NNAPI；neuron/src/llm/mnn_runtime.rs 的 `MNN_BACKEND_ROWS` 把它记成 npu）⇒ ⇒ 但**产物里没有 NNAPI/NPU 后端**（构建缓存实测 `MNN_NNAPI:BOOL=OFF` ＋ `MNN_QNN:BOOL=OFF` ⇒ ⇒ 产物里 `QnnInterface` / `NPUBackend` / `libnnapi.so` 计数全为 **0**）⇒ ⇒ 这一档**不可能**跑在 NPU 上。⚠️ **设备侧另有一道门**：这台机的 DSP 节点 `/dev/adsprpc-smd` 权限是 `crw-rw-r--`（只有属主可写）⇒ ⇒ shell / app 域都开不了 DSP 节点 ⇒ ⇒ 就算把 NNAPI 编进来，QNN transport 也会在 `deviceCreate` 那一层失败（矩阵记的 transport 4000 → deviceCreate 14001）。",
+    ),
 ];
 
 /// 查回落表：这一格是不是「跑的不是它要跑的那一档」。
@@ -820,6 +869,13 @@ pub fn plan_cells(matrix: &AndroidMatrix, opts: &PlanOptions) -> Vec<CellPlan> {
         {
             env.push((k.to_string(), v.to_string()));
         }
+        // ⚠️ **该格私有的环境变量**（实验档，例如 NEURON_SCHEDULER_BUDGET_MB=13000）
+        //    ⇒ ⇒ 必须带进去：漏了 ⇒ 那一格跑的是**另一档** ⇒ 读数张冠李戴。
+        for (k, v) in &cell.env {
+            if !env.iter().any(|(ek, _)| ek == k) {
+                env.push((k.clone(), v.clone()));
+            }
+        }
         out.push(CellPlan {
             cell_id: cell.id.clone(),
             model: cell.model.clone(),
@@ -925,6 +981,12 @@ pub enum ReasonKind {
     Timeout,
     /// 跑通了但答案不对。
     WrongResult,
+    /// **跨档分歧**：加速档的输出与 CPU 基准档**不是同一件事**（跨档一致性判据）。
+    ///
+    /// ⚠️ 与 [`ReasonKind::WrongResult`] 的区别：那一族是「答案不含期望串」；
+    ///    这一族是「答案**含**期望串，但与同源基准档的输出不同」⇒ ⇒ 加速档算错了，
+    ///    却**碰巧**答对了那一题 ⇒ ⇒ 不许报「可用」。
+    CrossTierMismatch,
     /// 只跑了 dry-run（没碰设备）。
     DryRun,
 }
@@ -948,6 +1010,7 @@ impl ReasonKind {
             ReasonKind::RequestFailed => "request-failed",
             ReasonKind::Timeout => "timeout",
             ReasonKind::WrongResult => "wrong-result",
+            ReasonKind::CrossTierMismatch => "cross-tier-mismatch",
             ReasonKind::DryRun => "dry-run",
         }
     }
@@ -976,6 +1039,9 @@ pub struct Sample {
     pub completion_tokens: Option<u64>,
     /// tok/s ＝ 权威 token 数 ÷ 解码时长。
     pub tokens_per_s: Option<f64>,
+    /// tok/s 用的**窗口口径**（`decode` / `end-to-end`）—— 逐样本记 ⇒ ⇒ 同一格必须一致。
+    #[serde(default)]
+    pub tokens_per_s_window: Option<String>,
     /// 请求是否成功。
     pub ok: bool,
     /// 失败原因 / 错误文本。
@@ -999,6 +1065,19 @@ pub enum CorrectnessVerdict {
 }
 
 impl CorrectnessVerdict {
+    /// **机器词表** —— schema 与闸用这个（`pass` / `mismatch` / `fail` / `error`）。
+    ///
+    /// ⚠️ 人话标签（[`CorrectnessVerdict::label`]）是给 md 看的 ⇒ ⇒ **不许**把它
+    ///    写进结构化数据 ⇒ ⇒ 否则闸按词表判就会红（「通过」不是合法词表）。
+    pub fn name(&self) -> &'static str {
+        match self {
+            CorrectnessVerdict::Pass => "pass",
+            CorrectnessVerdict::Mismatch => "mismatch",
+            CorrectnessVerdict::Fail => "fail",
+            CorrectnessVerdict::Error => "error",
+        }
+    }
+
     /// 人话标签。
     pub fn label(&self) -> &'static str {
         match self {
@@ -1052,10 +1131,27 @@ pub struct CellResult {
     pub samples: Vec<Sample>,
     /// 正确性判定。
     pub correctness: Option<Correctness>,
-    /// 设备遥测（跑前 / 跑后）。
+    /// 设备遥测（跑前 / 跑后）—— **合并**后的那份（跑后优先，跑前兜底）。
     pub telemetry: Option<DeviceTelemetry>,
+    /// **跑之前的空闲基线**遥测（单独一份 ⇒ ⇒ 「基线 → 负载」那一段要看的是它）。
+    ///
+    /// ⚠️ 为什么单列：只留合并后的那一份 ⇒ ⇒ 「基线」和「负载」两栏长得一模一样
+    ///    ⇒ ⇒ 基线→负载对比就成了**假的**（其实两栏都是跑完之后那一刻的读数）。
+    #[serde(default)]
+    pub baseline_telemetry: Option<DeviceTelemetry>,
+    /// **跑之后的负载**遥测（单独一份）。
+    #[serde(default)]
+    pub load_telemetry: Option<DeviceTelemetry>,
     /// 其它备注。
     pub notes: Vec<String>,
+    /// **权重件身份**（设备上那份的 sha256 ＋ 字节数）—— 稳定 cell id 的核心。
+    ///
+    /// ⚠️ 为什么取**设备侧**：宿主模型库里常常只有原始档，量化档（`-q8_0` /
+    ///    `-q4_k_m` …）**只在设备上** ⇒ ⇒ 宿主扫不到 ⇒ ⇒ 身份会落 `unknown`
+    ///    ⇒ ⇒ 同一模型的多量化档就**分不出**（虽然模型 id 不同，但一旦某两档
+    ///    模型 id 相同而权重不同，就会塌）。
+    #[serde(default)]
+    pub weight: Option<crate::neuron_android_data::WeightArtifact>,
 }
 
 impl CellResult {
@@ -1082,6 +1178,13 @@ impl CellResult {
         }
         v.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
         Some(v[v.len() / 2])
+    }
+
+    /// 这一格 tok/s 用的**窗口口径**（逐样本取第一个有值的 ⇒ ⇒ 同一格必须一致）。
+    pub fn tokens_per_s_window(&self) -> Option<String> {
+        self.samples
+            .iter()
+            .find_map(|s| s.tokens_per_s_window.clone())
     }
 
     /// 这一格所有成功样本里总耗时的中位数（毫秒）。
@@ -2008,9 +2111,34 @@ pub struct BenchOptions {
     pub only: Vec<String>,
     /// 只展开计划，不碰设备。
     pub dry_run: bool,
+    /// **按后端选产物**：后端 id ⇒ 设备侧二进制名（相对设备工作目录）。
+    ///
+    /// ⚠️ 为什么需要：这台机上 candle 腿与 llama.cpp 腿是**两个不同的产物**
+    ///    ⇒ ⇒ 一格用错二进制 ⇒ 要么起不来，要么跑的是**别的后端**（假绿）。
+    ///    键是矩阵里的 `backend`（`candle` / `llamacpp` / `mnn` …）。
+    pub server_bin_map: BTreeMap<String, String>,
+    /// shadow 仓根（结构化产物要带着它的 commit 走 —— 快照在 neuron 仓里读）。
+    pub shadow_repo: PathBuf,
+    /// neuron 仓根（同上）。
+    pub neuron_repo: PathBuf,
 }
 
-impl Default for BenchOptions {
+impl BenchOptions {
+    /// 这一格该用哪个设备侧二进制。
+    ///
+    /// ⚠️ **优先级**：
+    /// ① `server_bin_map[backend]`（按后端映射）；
+    /// ② `device_bin`（全局默认）。
+    ///
+    /// ⚠️ 用错产物的后果不是「跑不起来」这么简单 ⇒ ⇒ 有可能**跑起来了**但跑的是
+    ///    **别的后端** ⇒ ⇒ 那一格的读数是**别后端的** ⇒ ⇒ 假绿。
+    pub fn device_bin_for(&self, backend: &str) -> String {
+        self.server_bin_map
+            .get(backend)
+            .cloned()
+            .unwrap_or_else(|| self.device_bin.clone())
+    }
+}impl Default for BenchOptions {
     fn default() -> Self {
         Self {
             matrix_path: PathBuf::from("benchmark/suites/neuron-android-matrix.json"),
@@ -2029,8 +2157,27 @@ impl Default for BenchOptions {
             temperature: 0.0,
             only: Vec::new(),
             dry_run: false,
+            server_bin_map: BTreeMap::new(),
+            shadow_repo: default_shadow_repo(),
+            neuron_repo: default_neuron_repo(),
         }
     }
+}
+
+/// shadow 仓根（默认＝benchmark crate 的上级目录）。
+pub fn default_shadow_repo() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .map(|p| p.to_path_buf())
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+/// neuron 仓根（默认＝shadow 仓的同级目录）。
+pub fn default_neuron_repo() -> PathBuf {
+    default_shadow_repo()
+        .parent()
+        .map(|p| p.join("neuron"))
+        .unwrap_or_else(|| PathBuf::from("C:/Projects/iBLOC/neuron"))
 }
 
 /// 设备句柄（序列号 + adb 路径）。
@@ -2319,6 +2466,39 @@ pub fn tokens_per_second(completion_tokens: Option<u64>, decode_ms: Option<u64>)
     Some(tokens as f64 / (decode as f64 / 1000.0))
 }
 
+/// tok/s 的**窗口口径** —— 机器可枚举（读者要能一眼看出这个数是怎么除出来的）。
+///
+/// ⚠️ **为什么要有这一栏**：有些后端**不流式**（整块到达）⇒ ⇒ 「首个 token →
+///    末个 token」的解码窗口**测不到** ⇒ ⇒ tok/s 只能用**整段**窗口（请求发出 →
+///    末个 token）⇒ ⇒ 两个窗口的数字**不可直接并排比** ⇒ ⇒ 口径必须落在数据里。
+pub const SPEED_WINDOW_DECODE: &str = "decode";
+/// 整段窗口（请求发出 → 末个 token）—— **不流式**的后端只能落这一档。
+pub const SPEED_WINDOW_END_TO_END: &str = "end-to-end";
+
+/// 一次测量的速度读数 ＋ **它用的窗口**。
+///
+/// ⚠️ `incremental == false`（这条腿**整块到达**）⇒ ⇒ 解码窗口不存在 ⇒ ⇒
+///    tok/s 落**整段**窗口（`total_ms`）⇒ ⇒ 且 TTFT 要另量（见
+///    `BenchRunner::measure_first_token`）。
+pub fn speed_reading(
+    incremental: bool,
+    completion_tokens: Option<u64>,
+    decode_ms: Option<u64>,
+    total_ms: u64,
+) -> (Option<f64>, &'static str) {
+    if incremental {
+        (
+            tokens_per_second(completion_tokens, decode_ms),
+            SPEED_WINDOW_DECODE,
+        )
+    } else {
+        (
+            tokens_per_second(completion_tokens, Some(total_ms)),
+            SPEED_WINDOW_END_TO_END,
+        )
+    }
+}
+
 /// 真机执行器（每格起一个 neuron 实例 —— pin 是**启动时**读的）。
 pub struct BenchRunner {
     pub adb: Adb,
@@ -2360,11 +2540,23 @@ impl BenchRunner {
             envs.push(format!("NEURON_LLM_DEFAULT_MODEL={}", plan.model));
             envs.push(format!("NEURON_LLM_MODEL_PATH={}", plan.device_model_dir));
         }
+        // ⚠️ **LD_LIBRARY_PATH 必须指向设备上的目录** —— llama.cpp / candle 的
+        //    动态库（libc++_shared.so 等）在设备工作目录里 ⇒ ⇒ 不指 ⇒ 起不来 ⇒
+        //    表现为「neuron 在超时内没健康」（**看起来像别的病**）。
+        //    这是执行器踩过的坑之一 ⇒ 现在**以判据形式**固化在下面。
+        envs.push(format!(
+            "LD_LIBRARY_PATH={}:$LD_LIBRARY_PATH",
+            self.opts.device_work_dir
+        ));
+        // ⚠️ **按后端选产物**：这台机上 candle 腿与 llama.cpp 腿是**两个不同的
+        //    二进制**（`neuron_server` 与 `neuron_server_llamacpp`）⇒ ⇒ 一格
+        //    用错二进制 ⇒ 要么起不来，要么跑的是**别的后端**（假绿）。
+        let bin = self.opts.device_bin_for(&plan.backend);
         let cmd = format!(
             "cd {} && env {} ./{}",
             self.opts.device_work_dir,
             envs.join(" "),
-            self.opts.device_bin
+            bin
         );
         let mut child = tokio::process::Command::new(&self.adb.exe)
             .arg("-s")
@@ -2550,6 +2742,35 @@ impl BenchRunner {
         }
     }
 
+    /// 量「首个 token 到达时间」—— 给**不流式**的后端用。
+    ///
+    /// ⚠️ **为什么要有这一条**：有些后端**整块到达**（首个 token 与末个 token 同时到）
+    ///    ⇒ ⇒ 流式面量不到「首个 token」⇒ ⇒ 若把「整段耗时」当 TTFT ⇒ ⇒ 那一栏
+    ///    是**假的** ⇒ ⇒ 改发一个**只允许出 1 个 token** 的请求：它的耗时＝prefill ＋
+    ///    首个 token ⇒ ⇒ 与流式那一档的 TTFT 是**同一个物理量** ⇒ ⇒ 两档可比。
+    async fn measure_first_token(&self, model: &str, prompt: &str) -> Option<u64> {
+        let body = serde_json::json!({
+            "model": model,
+            "messages": [{"role": "user", "content": prompt}],
+            "max_tokens": 1,
+            "temperature": self.opts.temperature,
+            "stream": false,
+        });
+        let t0 = std::time::Instant::now();
+        let resp = self
+            .client
+            .post(format!("{}/v1/chat/completions", self.base))
+            .json(&body)
+            .send()
+            .await
+            .ok()?;
+        if !resp.status().is_success() {
+            return None;
+        }
+        let _ = resp.json::<serde_json::Value>().await.ok()?;
+        Some(t0.elapsed().as_millis() as u64)
+    }
+
     /// 非流式测一次（拿**权威**的 `usage.completion_tokens`）。
     async fn measure_no_stream(&self, model: &str, prompt: &str) -> NoStreamMeasurement {
         let body = serde_json::json!({
@@ -2613,6 +2834,154 @@ impl BenchRunner {
         }
     }
 
+    /// 扫设备上的权重目录 ⇒ 权重件身份（**逐文件** sha256 ＋ 字节数）。
+    ///
+    /// ⚠️ **为什么在设备侧采**：宿主模型库里常常只有原始档；量化档
+    ///    （`-q8_0` / `-q4_k_m` …）**只在设备上** ⇒ ⇒ 宿主扫不到 ⇒ ⇒
+    ///    身份会落 `unknown` ⇒ ⇒ 「同一模型的多量化档分不出」这件事就复发。
+    ///
+    /// ⚠️ **读不到就返回 `None`**（**不编** sha256、**不编** 字节数）⇒ ⇒
+    ///    cell id 的权重段落 `unknown`。
+    pub async fn scan_device_weights(
+        &self,
+        device_model_dir: &str,
+    ) -> Option<crate::neuron_android_data::WeightArtifact> {
+        // ① 文件清单 ＋ 大小。
+        //    ⚠️ **`-L`（跟随软链）是必须的** —— 这台机上**模型目录大多是软链**
+        //    （`models/llm/qwen2.5-0.5b-q4_k_m -> ../candle/qwen2.5-0.5b-q4_k_m`）
+        //    ⇒ ⇒ 不带 `-L` 的 `ls -l` 列的是**软链本身**（一行 `lrwxrwxrwx … -> …`）
+        //    ⇒ ⇒ 逐文件清单为空 ⇒ ⇒ sha256 与字节数都拿不到 ⇒ ⇒ **权重件身份落 unknown**
+        //    ⇒ ⇒ 而「身份 unknown」在 cell id 里长得跟「有身份」一样 ⇒ ⇒ 假绿。
+        let listing = self
+            .adb
+            .shell_ok(&format!("ls -lL {} 2>/dev/null", device_model_dir))
+            .await;
+        if listing.trim().is_empty() {
+            return None;
+        }
+        // ② 逐文件 sha256（`sha256sum`；设备上没有这个命令 ⇒ 落到 ③）。
+        let hashes = self
+            .adb
+            .shell_ok(&format!(
+                "cd {} && sha256sum * 2>/dev/null",
+                device_model_dir
+            ))
+            .await;
+        let combined = format!("{}\n---\n{}", listing, hashes);
+        let triples =
+            crate::neuron_android_weight::parse_device_weight_listing(&combined);
+        if triples.is_empty() {
+            return None;
+        }
+        // ---- ③ 量化 / dtype：**从权重件本身读**（目录名只是「自称」）----
+        // ⚠️ 为什么不能只认目录名：GGUF 档的目录名**可能**与文件里真实的
+        //    `general.file_type` 不一致（推过去时改名、手工重命名都会发生）⇒ ⇒
+        //    目录名只是「自称」⇒ ⇒ **权重件自己说的**才算数 ⇒ ⇒ 认不出就落 unknown
+        //    （**不编**）。
+        let mut quant: Option<String> = None;
+        let mut dtype: Option<String> = None;
+        // ③a GGUF：读文件头 ⇒ `general.file_type`（llama.cpp 的权威编号）。
+        if let Some(head) = self.device_file_head(device_model_dir, "model.gguf", 65536).await {
+            if let Some(ft) = crate::neuron_android_weight::parse_gguf_file_type(&head) {
+                quant = crate::neuron_android_weight::gguf_file_type_name(ft)
+                    .map(|s| s.to_string());
+            }
+        }
+        // ③b safetensors 腿：`config.json` 的 `torch_dtype`。
+        let cfg = self
+            .adb
+            .shell_ok(&format!("cat {}/config.json 2>/dev/null", device_model_dir))
+            .await;
+        if !cfg.trim().is_empty() {
+            dtype = crate::neuron_android_weight::parse_torch_dtype(&cfg);
+        }
+        // ③b' MNN 腿：权重件**既不是** GGUF、**也不是** safetensors ⇒ ⇒
+        //      `general.file_type` 与 `torch_dtype` 都读不到 ⇒ ⇒ 量化口径必须走
+        //      MNN 自己的文件：图的 JSON 导出（`llm.mnn.json`）⇒ ⇒ **整件**口径；
+        //      没有图 JSON 时退到 `llm_config.json` 的 `tie_embeddings` ⇒ ⇒
+        //      **局部**口径（只覆盖那一组张量 ⇒ ⇒ 留痕里写明）。
+        let mut mnn_note: Option<String> = None;
+        let is_mnn = triples.iter().any(|(n, _, _)| n == "llm.mnn");
+        if is_mnn {
+            let graph = self
+                .adb
+                .shell_ok(&format!("cat {}/llm.mnn.json 2>/dev/null", device_model_dir))
+                .await;
+            if !graph.trim().is_empty() {
+                let q = crate::neuron_android_weight::parse_mnn_graph_quant(&graph);
+                quant = q.quantization.or(quant);
+                dtype = q.dtype.or(dtype);
+                mnn_note = q.note;
+            } else {
+                let mnn_cfg = self
+                    .adb
+                    .shell_ok(&format!("cat {}/llm_config.json 2>/dev/null", device_model_dir))
+                    .await;
+                if !mnn_cfg.trim().is_empty() {
+                    let q = crate::neuron_android_weight::parse_mnn_llm_config_quant(&mnn_cfg);
+                    quant = q.quantization.or(quant);
+                    dtype = q.dtype.or(dtype);
+                    mnn_note = q.note;
+                }
+            }
+        }
+        // ③c 兜底：目录名（**自称**）—— 只在权重件本身没给出时用。
+        let dir_quant = crate::neuron_android_weight::quantization_of_dir_name(
+            std::path::Path::new(device_model_dir),
+        );
+        // ⚠️ **自称 vs 真值要对质**：目录名与文件里的 `general.file_type` 不一致
+        //    ⇒ ⇒ **留痕**（写进 weight.note）⇒ ⇒ 「谁在撒谎」在数据里看得见。
+        //    ⚠️ 这条对质真的抓到过：权重目录自称 `-q8_0`，而文件里的 file_type 是 7
+        //    （上游 `Q8_0 = 7`）⇒ ⇒ 当时那张映射表抄错了 ⇒ ⇒ 抄错当场暴露。
+        // ⚠️ 留痕可以有多条（自称 vs 真值 ＋ 口径出处）⇒ ⇒ 逐条并起来。
+        let mut notes: Vec<String> = Vec::new();
+        if let (Some(f), Some(d)) = (quant.as_ref(), dir_quant.as_ref())
+            && f != d
+        {
+            notes.push(format!(
+                "⚠️ 目录名自称量化档是 {d}，权重文件里的 general.file_type 说是 {f} ⇒ ⇒ 两者不一致 ⇒ ⇒ **以文件为准**（目录名只是自称）"
+            ));
+        }
+        if let Some(n) = mnn_note {
+            notes.push(n);
+        }
+        if quant.is_none() {
+            quant = dir_quant;
+        }
+        let mut art = crate::neuron_android_weight::weight_artifact_from_triples(
+            &triples,
+            quant,
+            dtype,
+            Some(device_model_dir.to_string()),
+        )?;
+        art.note = if notes.is_empty() {
+            None
+        } else {
+            Some(notes.join(" ｜ "))
+        };
+        Some(art)
+    }
+
+    /// 读设备上某个文件的**头若干字节**（真读 ⇒ 用来解析 GGUF 的 `general.file_type`）。
+    ///
+    /// ⚠️ 设备上没有 `xxd`（toybox 不带）⇒ 用 `od -An -tx1`（hex）⇒ ⇒ 宿主再解回字节。
+    ///    读不到（文件不在 / 没有 od）⇒ 落 `None` ⇒ ⇒ 调用方据实落 unknown（**不编**）。
+    async fn device_file_head(&self, dir: &str, file: &str, bytes: usize) -> Option<Vec<u8>> {
+        let raw = self
+            .adb
+            .shell_ok(&format!(
+                "od -An -tx1 -N {} {}/{} 2>/dev/null",
+                bytes, dir, file
+            ))
+            .await;
+        let out = crate::neuron_android_weight::parse_hex_bytes(&raw);
+        if out.is_empty() {
+            None
+        } else {
+            Some(out)
+        }
+    }
+
     /// 读一次设备 `/proc/stat` 的 CPU 累计时间（**真读**，读不到 ⇒ `None`）。
     ///
     /// ⚠️ 这一格是「**设备自己**的 CPU 忙碌率」——宿主机的忙碌率跟这一格无关，
@@ -2623,11 +2992,40 @@ impl BenchRunner {
     }
 
     /// 采一次设备遥测。
-    async fn collect_telemetry(&self) -> DeviceTelemetry {
+    ///
+    /// ⚠️ **`server_bin` 必须传这一格**真正跑的那个产物名**（不是写死 `neuron_server`）
+    ///    —— 这台机上 candle 腿是 `neuron_server`、llama.cpp 腿是 `neuron_server_llamacpp`
+    ///    ⇒ ⇒ 写死一个名字 ⇒ ⇒ `pidof` 找不到 pid ⇒ ⇒ **内存读数整栏空**（VmRSS/VmHWM）
+    ///    ⇒ ⇒ 而「显存那栏写着没占 GPU、内存那栏空着」两件事看起来一样 ⇒ ⇒ 假绿。
+    /// 起一个后台采样器：在**负载窗口里**轮询 kgsl 的 `gpubusy`。
+    ///
+    /// ⚠️ 为什么不能只在跑完之后读一次：`gpubusy` 给的是**最近一个采样区间**
+    ///    的计数 ⇒ ⇒ 跑完之后 GPU 已经空闲 ⇒ ⇒ 读成 0 ⇒ ⇒ 假读数。
+    async fn start_gpu_busy_sampler(&self) -> GpuBusySampler {
+        let adb = self.adb.clone();
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let stop2 = stop.clone();
+        let handle = tokio::spawn(async move {
+            let mut max: Option<f64> = None;
+            while !stop2.load(std::sync::atomic::Ordering::Relaxed) {
+                let raw = adb
+                    .shell_ok("cat /sys/class/kgsl/kgsl-3d0/gpubusy 2>/dev/null")
+                    .await;
+                if let Some(p) = parse_gpu_busy_ratio(&raw) {
+                    max = Some(max.map_or(p, |m: f64| m.max(p)));
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+            }
+            max
+        });
+        GpuBusySampler { stop, handle }
+    }
+
+    async fn collect_telemetry(&self, server_bin: &str) -> DeviceTelemetry {
         let mut t = DeviceTelemetry::default();
         let pid_raw = self
             .adb
-            .shell_ok("pidof neuron_server")
+            .shell_ok(&format!("pidof {server_bin}"))
             .await
             .trim()
             .to_string();
@@ -2703,8 +3101,9 @@ impl BenchRunner {
             t.proc_rss_kb = rss;
             t.proc_hwm_kb = hwm;
         } else {
-            t.unmeasured
-                .push("进程内存：未测到 —— pidof neuron_server 没有拿到 pid".to_string());
+            t.unmeasured.push(format!(
+                "进程内存：未测到 —— pidof {server_bin} 没有拿到 pid（这一格跑的是哪份产物，就问哪份产物）"
+            ));
         }
 
         let cpuinfo = self.adb.shell_ok("dumpsys cpuinfo | head -12").await;
@@ -2717,6 +3116,21 @@ impl BenchRunner {
             );
         }
         t
+    }
+}
+
+/// 负载窗口内的 GPU 忙碌率采样器（后台轮询 kgsl `gpubusy`，取窗口内**最大**忙碌占比）。
+pub struct GpuBusySampler {
+    stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    handle: tokio::task::JoinHandle<Option<f64>>,
+}
+
+impl GpuBusySampler {
+    /// 停采样并交出窗口内的最大忙碌占比。
+    pub async fn stop(self) -> Option<f64> {
+        self.stop
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        self.handle.await.ok().flatten()
     }
 }
 
@@ -2773,7 +3187,10 @@ pub async fn run_cell(
         samples: Vec::new(),
         correctness: None,
         telemetry: None,
+        baseline_telemetry: None,
+        load_telemetry: None,
         notes: Vec::new(),
+        weight: None,
     };
 
     // ① 矩阵已经判死的组合（渠道带不了这个后端）—— 原样带过来，占一行。
@@ -2965,6 +3382,19 @@ async fn run_cell_with_neuron(
     // ⑥ pin 读回（**不许**只信自己写的标签）。
     let pin = runner.read_pin().await;
     result.pin_readback = pin.clone();
+
+    // ⑥a **权重件身份**（设备上那份）⇒ 稳定 cell id 的核心。
+    // ⚠️ 采不到就落 None（**不编** sha256）⇒ ⇒ cell id 那一段落 `unknown`。
+    result.weight = runner.scan_device_weights(&plan.device_model_dir).await;
+    if result.weight.is_none() {
+        // ⚠️ **留痕**：权重身份没采到这件事**必须**在格子里看得见 ⇒ ⇒
+        //    否则「身份 unknown」和「有身份」在表里长得一样 ⇒ ⇒ 读的人会以为
+        //    「这一格是认得出权重的」⇒ ⇒ 假绿。
+        result.notes.push(format!(
+            "权重件身份没采到：设备上 {} 列不出逐文件 sha256 ⇒ ⇒ 这一格的 cell id 末尾落 unknown（**不编** sha256／字节数）",
+            plan.device_model_dir
+        ));
+    }
     let parsed_pin: Option<PinReadback> = pin
         .as_ref()
         .and_then(|v| serde_json::from_value::<PinReadback>(v.clone()).ok());
@@ -3002,10 +3432,12 @@ async fn run_cell_with_neuron(
     }
 
     // ⑦ 基线遥测（跑之前）。
-    let baseline = runner.collect_telemetry().await;
+    let baseline = runner.collect_telemetry(&runner.opts.device_bin_for(&plan.backend)).await;
     // ⚠️ **设备自己的** CPU 忙碌率：跑之前取一次 `/proc/stat`，跑完再取一次 ⇒ ⇒
     // 两点之差才是「这一次测量期间设备有多忙」⇒ ⇒ 这正是「噪声与基线」那一段要的东西。
     let cpu_before = runner.read_cpu_times().await;
+    // ①a 负载窗口里的 GPU 忙碌率采样（**跑测期间**轮询 kgsl ⇒ ⇒ 跑完再读是假读数）。
+    let gpu_busy_sampler = runner.start_gpu_busy_sampler().await;
 
     // ⑧ 预热（把权重加载也算进第一次；正式读数从预热之后取）。
     for _ in 0..runner.opts.warmup {
@@ -3030,14 +3462,28 @@ async fn run_cell_with_neuron(
             .measure_no_stream(&plan.model, &throughput_task.instruction)
             .await;
         let tokens = if n.ok { n.completion_tokens } else { None };
-        let decode = if s.ok { s.decode_ms } else { None };
+        // ⚠️ **这条腿真的逐 token 到达吗**（`chunk_count > 1` 才是增量）。
+        let incremental = s.chunk_count > 1;
+        // ⚠️ **不流式** ⇒ ⇒ 流式面量不到 TTFT ⇒ ⇒ 另发一个「只出 1 个 token」的请求量它
+        //    （prefill ＋ 首个 token ⇒ ⇒ 与流式那一档同物 ⇒ ⇒ 两档可比）。
+        let ttft_ms = if incremental {
+            s.ttft_ms
+        } else {
+            runner
+                .measure_first_token(&plan.model, &throughput_task.instruction)
+                .await
+        };
+        // ⚠️ 不流式时**解码窗口不存在**（整块到达）⇒ ⇒ 不落 0（0 会被读成「快得很」）。
+        let decode = if s.ok && incremental { s.decode_ms } else { None };
+        let (tps, window) = speed_reading(incremental, tokens, decode, s.total_ms);
         result.samples.push(Sample {
             task_id: throughput_task.id.clone(),
-            ttft_ms: s.ttft_ms,
+            ttft_ms,
             decode_ms: decode,
             total_ms: s.total_ms,
             completion_tokens: tokens,
-            tokens_per_s: tokens_per_second(tokens, decode),
+            tokens_per_s: tps,
+            tokens_per_s_window: Some(window.to_string()),
             ok: s.ok && n.ok,
             error: s.error.clone().or_else(|| n.error.clone()),
             answer: if s.text.is_empty() {
@@ -3046,6 +3492,18 @@ async fn run_cell_with_neuron(
                 Some(s.text.chars().take(2000).collect())
             },
         });
+    }
+    // ⚠️ **「这条腿不流式」这件事必须留在格子里** ⇒ ⇒ 否则读者会把这一格的 TTFT /
+    //    tok/s 与**流式**后端并排比 ⇒ ⇒ 那是**假可比**。
+    if result
+        .samples
+        .iter()
+        .any(|s| s.tokens_per_s_window.as_deref() == Some(SPEED_WINDOW_END_TO_END))
+    {
+        result.notes.push(
+            "这条后端**不流式**（整块到达：首个 token 与末个 token 同时到）⇒ ⇒ 解码窗口测不到 ⇒ ⇒ tok/s 用**整段**窗口（请求发出 → 末个 token）计（字段 `tokens_per_s_window`＝`end-to-end`）⇒ ⇒ TTFT 由**只允许出 1 个 token** 的请求量得（prefill ＋ 首个 token，与流式那一档同物）⇒ ⇒ **与流式后端的 tok/s 不可直接并排比**。"
+                .to_string(),
+        );
     }
 
     // ⑩ 正确性判定（「出了字」≠「出了人话」）。
@@ -3066,15 +3524,31 @@ async fn run_cell_with_neuron(
         !cs.ok && !cn.ok,
     ));
 
+    // ⑪a 收采样器：窗口内的最大忙碌占比（**跑测期间**的读数）。
+    let gpu_busy_window = gpu_busy_sampler.stop().await;
+
     // ⑪ 负载遥测（跑之后）。
-    let load = runner.collect_telemetry().await;
+    let load = runner.collect_telemetry(&runner.opts.device_bin_for(&plan.backend)).await;
     let cpu_after = runner.read_cpu_times().await;
-    let mut merged = merge_telemetry(baseline, load);
+    let mut merged = merge_telemetry(baseline.clone(), load.clone());
+    // ⚠️ **负载窗口内的最大忙碌占比优先**：单次读数是跑完之后取的
+    //    （GPU 已经空闲）⇒ ⇒ 那个 0 是假读数 ⇒ ⇒ 一个真在 GPU 上跑的格会被读成
+    //    「GPU 忙碌率 0」。
+    if let Some(p) = gpu_busy_window {
+        merged.gpu_busy_percent = Some(p);
+        result.notes.push(format!(
+            "GPU 忙碌率：负载窗口内 kgsl `gpubusy` 的**最大**忙碌占比 {:.1}%（单次读数是跑完之后取的 ⇒ ⇒ GPU 已空闲 ⇒ ⇒ 那个 0 是假读数）",
+            p
+        ));
+    }
     // 两点 `/proc/stat` 之差 ⇒ 设备 CPU 忙碌率（读不到就保持 None，不编）。
     merged.cpu_busy_percent = match (cpu_before, cpu_after) {
         (Some(b), Some(a)) => cpu_busy_percent(&b, &a),
         _ => None,
     };
+    // ⚠️ **基线与负载分开落**（合并的那份另存）⇒ ⇒ 「基线 → 负载」那段是真对比。
+    result.baseline_telemetry = Some(baseline);
+    result.load_telemetry = Some(load);
     result.telemetry = Some(merged);
 
     // ⑫ 结论：**答案不对 ≠ 不可用**。
@@ -3134,6 +3608,8 @@ async fn run_cell_with_neuron(
 
 /// 把基线与负载两次遥测并成一份（跑后的值优先；缺失项保留基线）。
 pub fn merge_telemetry(baseline: DeviceTelemetry, load: DeviceTelemetry) -> DeviceTelemetry {
+    // ⚠️ 先算「未测到」清单（要在移动 load 的字段**之前**）。
+    let merged_unmeasured = merge_unmeasured(&baseline.unmeasured, &load);
     DeviceTelemetry {
         pid: load.pid.or(baseline.pid),
         gpu_busy_percent: load.gpu_busy_percent.or(baseline.gpu_busy_percent),
@@ -3158,16 +3634,54 @@ pub fn merge_telemetry(baseline: DeviceTelemetry, load: DeviceTelemetry) -> Devi
         } else {
             load.other_process_load
         },
-        unmeasured: {
-            let mut v = baseline.unmeasured;
-            for u in load.unmeasured {
-                if !v.contains(&u) {
-                    v.push(u);
-                }
-            }
-            v
-        },
+        unmeasured: merged_unmeasured,
     }
+}
+
+/// 合并两份遥测的「未测到」清单（**负载面优先**）。
+///
+/// ⚠️ **为什么不能直接并集**：基线（跑前）与负载（跑后）两份
+///    并集 ⇒ ⇒ 「已测到」与「未测到」会同时出现在同一格
+///    （v9 实测：Vulkan 格显存 1.46 GB 与「本进程显存：未测到」
+///    并排）⇒ ⇒ 数据自相矛盾⇒ ⇒ 负载面把某一项测到了，
+///    基线那条「未测到」就作废。
+fn merge_unmeasured(baseline: &[String], load: &DeviceTelemetry) -> Vec<String> {
+    let mut v = load.unmeasured.clone();
+    for u in baseline {
+        if telemetry_item_measured(load, unmeasured_item(u)) {
+            continue;
+        }
+        if !v.contains(u) {
+            v.push(u.clone());
+        }
+    }
+    v
+}
+
+/// 一条「未测到」说明里的**项名**（第一个全角冒号之前）。
+///
+/// ⚠️ 分隔符是**全角冒号**（`：`）—— 说明里的正文本身也可能有全角冒号
+/// ⇒ ⇒ 只取第一个。
+fn unmeasured_item(entry: &str) -> &str {
+    entry.split('：').next().unwrap_or(entry).trim()
+}
+
+/// 这一项在遥测里**测到了没有**（用来判「基线那条『未测到」
+/// 是不是已被负载面解决」）。
+fn telemetry_item_measured(t: &DeviceTelemetry, item: &str) -> bool {
+    if item.starts_with("本进程显存") {
+        return t.gpu_mem_proc_bytes.is_some();
+    }
+    if item.starts_with("进程内存") {
+        return t.proc_rss_kb.is_some();
+    }
+    if item.starts_with("功耗") {
+        return t.current_ua.is_some();
+    }
+    if item.starts_with("热区温度") {
+        return t.thermal_zone_mc.is_some();
+    }
+    false
 }
 
 
@@ -3289,10 +3803,13 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
                 samples: Vec::new(),
                 correctness: None,
                 telemetry: None,
+                baseline_telemetry: None,
+                load_telemetry: None,
                 notes: vec![format!(
                     "计划：env={:?}；模型目录={}",
                     plan.env, plan.device_model_dir
                 )],
+                weight: None,
             };
             if let Some(pc) = &plan.precheck {
                 result.reason = Some(pc.clone());
@@ -3350,7 +3867,10 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
                 samples: Vec::new(),
                 correctness: None,
                 telemetry: None,
+                baseline_telemetry: None,
+                load_telemetry: None,
                 notes: Vec::new(),
+                weight: None,
             });
         }
         report.finalize();
@@ -3384,7 +3904,10 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
                 samples: Vec::new(),
                 correctness: None,
                 telemetry: None,
+                baseline_telemetry: None,
+                load_telemetry: None,
                 notes: Vec::new(),
+                weight: None,
             });
         }
         report.finalize();
@@ -3428,7 +3951,10 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
                 samples: Vec::new(),
                 correctness: None,
                 telemetry: None,
+                baseline_telemetry: None,
+                load_telemetry: None,
                 notes: vec!["单格异常已隔离，不影响其它格".to_string()],
+                weight: None,
             },
         };
         report.cells.push(result);
@@ -3437,6 +3963,10 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
     let _ = adb
         .run(&["forward", "--remove", &format!("tcp:{}", opts.device_port)])
         .await;
+    // ②2 跨档一致性：加速档的输出必须与 CPU 基准档**逐字一致**
+    // ⇒ ⇒ 不一致 ⇒ ⇒「可用但结果不对」（而不是「可用」）⇒ ⇒ 防「加速档算错却报可用」。
+    let parity = crate::neuron_android_parity::judge_cross_tier_parity(&report.cells);
+    crate::neuron_android_parity::apply_cross_tier_parity(&mut report.cells, &parity);
     report.finalize();
     Ok(report)
 }

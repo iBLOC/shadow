@@ -1,8 +1,8 @@
 # Android 测试矩阵 —— neuron 支持的模型 × 后端 × 加速开关
 
-> ⚠️ **这份清单是生成的**，别手改 —— 改 `scripts/gen-neuron-android-matrix.mjs`
+> ⚠️ **这份清单是生成的**，别手改 —— 改 `benchmark/src/neuron_android_matrix.rs`
 > 或 `benchmark/suites/neuron-android-backends.json`，然后重跑生成器。
-> 校验：`node scripts/gen-neuron-android-matrix.mjs --check`。
+> 校验：`node scripts/gen-neuron-android-matrix.mjs --check`（闸走的是 Rust 侧同一份推导）。
 
 > 口径：**后端＝neuron 自己暴露的后端**（源码里的 `engine_impl`）；
 > **加速开关＝neuron 自己的环境开关**。宿主侧不拼 MNN / LiteRT 后端。

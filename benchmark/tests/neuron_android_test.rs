@@ -197,6 +197,7 @@ fn not_wired_cells_are_prechecked_as_unusable_with_its_own_reason_kind() {
             source: SourceList::One(
                 "neuron:src/bench/model_matrix.rs@(id: \"mnn\")".to_string(),
             ),
+            env: BTreeMap::new(),
         }],
         stats: Default::default(),
     };
@@ -449,6 +450,7 @@ fn sample_report() -> AndroidBenchReport {
                 total_ms: 920,
                 completion_tokens: Some(48),
                 tokens_per_s: Some(60.0),
+                tokens_per_s_window: Some("decode".to_string()),
                 ok: true,
                 error: None,
                 answer: Some("大语言模型……".to_string()),
@@ -460,6 +462,9 @@ fn sample_report() -> AndroidBenchReport {
                 text: Some("42".to_string()),
             }),
             telemetry: None,
+            baseline_telemetry: None,
+            load_telemetry: None,
+            weight: None,
             notes: vec![],
         },
         CellResult {
@@ -485,6 +490,9 @@ fn sample_report() -> AndroidBenchReport {
             samples: vec![],
             correctness: None,
             telemetry: None,
+            baseline_telemetry: None,
+            load_telemetry: None,
+            weight: None,
             notes: vec![],
         },
         CellResult {
@@ -507,6 +515,9 @@ fn sample_report() -> AndroidBenchReport {
             samples: vec![],
             correctness: None,
             telemetry: None,
+            baseline_telemetry: None,
+            load_telemetry: None,
+            weight: None,
             notes: vec![],
         },
     ];
@@ -675,6 +686,47 @@ fn accel_fallback_table_marks_candle_vulkan_as_falling_back_to_cpu() {
     // 其它组合不在回落表里（不编造回落）。
     assert!(accel_fallback("candle", "device=cpu").is_none());
     assert!(accel_fallback("mistralrs", "device=vulkan").is_none());
+}
+
+#[test]
+fn accel_fallback_table_marks_mnn_tiers_that_have_no_backend_in_the_product() {
+    // ⚠️ 这一族是 2026-12-08 真机撞出来的：MNN 的 Vulkan/OpenCL/NPU 三档
+    //    **在产物里都没有那个后端** ⇒ ⇒ 「请求跑通了」不等于「那一档生效」。
+    for (accel, must_contain) in [
+        ("mnn-device=opencl", "MNN_OPENCL:BOOL=OFF"),
+        ("mnn-device=npu", "MNN_NNAPI:BOOL=OFF"),
+    ] {
+        let why = accel_fallback("mnn", accel)
+            .unwrap_or_else(|| panic!("mnn@{accel} 必须在回落表里（漏了就是假绿）"));
+        assert!(why.contains(must_contain), "回落说明要钉住证据：{accel} ⇒ {why}");
+    }
+    // ⚠️ **CPU 档是真档** ⇒ ⇒ 不许进回落表（进了就是「编造回落」）。
+    assert!(accel_fallback("mnn", "mnn-device=cpu").is_none());
+}
+
+#[test]
+fn mnn_vulkan_tier_is_no_longer_in_the_fallback_table() {
+    // ✅ 2026-12-08：MNN 的 Vulkan 后端真的进了产物（链接期逐 TU 强拉自注册 TU ＋
+    //    buffer 变体）⇒ ⇒ 这一档**不再回落 CPU** ⇒ ⇒ 它**不许**再被这张回落表标成
+    //    「回落 CPU」（留着就是一句假话 ⇒ ⇒ 那格的结论由正确性判定给）。
+    assert!(accel_fallback("mnn", "mnn-device=vulkan").is_none());
+}
+
+#[test]
+fn speed_window_follows_whether_the_backend_streams() {
+    // ⚠️ **流式** ⇒ ⇒ tok/s 走解码窗口（首个 token → 末个 token）。
+    let (tps, window) = speed_reading(true, Some(64), Some(2000), 2500);
+    assert_eq!(window, "decode");
+    assert!((tps.expect("tok/s") - 32.0).abs() < 1e-6, "{tps:?}");
+    // ⚠️ **不流式**（整块到达）⇒ ⇒ 解码窗口不存在 ⇒ ⇒ 走**整段**窗口 ⇒ ⇒
+    //    两个窗口的数字**不可直接并排比** ⇒ ⇒ 口径必须落在数据里。
+    let (tps2, window2) = speed_reading(false, Some(64), None, 2500);
+    assert_eq!(window2, "end-to-end");
+    assert!((tps2.expect("tok/s") - 25.6).abs() < 1e-6, "{tps2:?}");
+    // 整段耗时为 0 ⇒ ⇒ 不许编出无穷大 ⇒ ⇒ 落 None。
+    let (tps3, window3) = speed_reading(false, Some(64), None, 0);
+    assert_eq!(window3, "end-to-end");
+    assert!(tps3.is_none());
 }
 
 #[test]
@@ -849,4 +901,219 @@ fn noise_section_reports_device_cpu_busy_from_proc_stat() {
         md2.contains("没测到设备整体 CPU 忙碌率"),
         "读不到就要写没测到：{md2}"
     );
+}
+
+// ---------------------------------------------------------------------------
+
+// 判据 5：跨档一致性（加速档的输出必须与 CPU 基准档逐字一致）
+
+// ---------------------------------------------------------------------------
+
+
+use shadow_benchmark::neuron_android_data::{WeightArtifact, WeightFile};
+use shadow_benchmark::neuron_android_parity::{
+    apply_cross_tier_parity, judge_cross_tier_parity, normalize_answer, CrossTierParity,
+};
+
+/// 造一格（只填跨档判据要看的那些字段）。
+fn parity_cell(accel_value: &str, text: &str, sha: &str) -> CellResult {
+    CellResult {
+        cell_id: format!("android:mobile-android:qwen2.5-1.5b@mnn/mnn-device={accel_value}"),
+        model: "qwen2.5-1.5b".to_string(),
+        capability: "llm".to_string(),
+        backend: "mnn".to_string(),
+        accel: format!("mnn-device={accel_value}"),
+        accel_env: None,
+        outcome: CellOutcome::Usable,
+        reason: None,
+        matrix_status: None,
+        matrix_status_reason: None,
+        accel_effective: Some(true),
+        accel_fallback_reason: None,
+        pin_readback: None,
+        samples: Vec::new(),
+        correctness: Some(Correctness {
+            verdict: CorrectnessVerdict::Pass,
+            detail: "命中期望：42".to_string(),
+            expect_contains: Some("42".to_string()),
+            text: Some(text.to_string()),
+        }),
+        telemetry: None,
+        baseline_telemetry: None,
+        load_telemetry: None,
+        notes: Vec::new(),
+        weight: Some(WeightArtifact {
+            files: vec![WeightFile {
+                name: "llm.mnn.weight".to_string(),
+                bytes: 820_955_378,
+                sha256: sha.to_string(),
+            }],
+            total_bytes: 820_955_378,
+            total_sha256: sha.to_string(),
+            quantization: Some("int4".to_string()),
+            dtype: None,
+            source: None,
+            note: None,
+        }),
+    }
+}
+
+#[test]
+fn cross_tier_parity_flags_a_divergent_accel_tier_as_wrong_result() {
+    let mut cells = vec![
+        parity_cell("cpu", "42", "aaaaaaaaaaaa"),
+        parity_cell("vulkan", "43", "aaaaaaaaaaaa"),
+    ];
+    let verdicts = judge_cross_tier_parity(&cells);
+    assert_eq!(verdicts[0].parity, CrossTierParity::Reference, "CPU 档是基准档");
+    assert_eq!(
+        verdicts[1].parity,
+        CrossTierParity::Divergent,
+        "加速档输出与 CPU 基准档不同 ⇒ 必须判成分歧：{:?}",
+        verdicts[1].detail
+    );
+    apply_cross_tier_parity(&mut cells, &verdicts);
+    assert_eq!(
+        cells[1].outcome,
+        CellOutcome::UsableButWrongResult,
+        "加速档算错却报「可用」＝假绿 ⇒ 必须落成「可用但结果不对」"
+    );
+    assert_eq!(
+        cells[1].reason.as_ref().map(|r| r.kind),
+        Some(ReasonKind::CrossTierMismatch),
+        "原因类别要是跨档分歧"
+    );
+    assert_eq!(
+        cells[1].correctness.as_ref().map(|c| c.verdict),
+        Some(CorrectnessVerdict::Mismatch),
+        "正确性那一栏也要跟着改成「不符」"
+    );
+    assert_eq!(cells[0].outcome, CellOutcome::Usable, "基准档不动");
+}
+
+#[test]
+fn cross_tier_parity_keeps_a_matching_accel_tier_usable() {
+    let mut cells = vec![
+        parity_cell("cpu", "42", "aaaaaaaaaaaa"),
+        parity_cell("vulkan", "42", "aaaaaaaaaaaa"),
+    ];
+    let verdicts = judge_cross_tier_parity(&cells);
+    assert_eq!(verdicts[1].parity, CrossTierParity::Consistent);
+    apply_cross_tier_parity(&mut cells, &verdicts);
+    assert_eq!(cells[1].outcome, CellOutcome::Usable, "逐字一致 ⇒ 还是可用");
+    assert!(
+        cells[1].notes.iter().any(|n| n.contains("逐字一致")),
+        "一致的格子也要留下「跨档一致性：已判定」的痕迹：{:?}",
+        cells[1].notes
+    );
+}
+
+#[test]
+fn cross_tier_parity_does_not_compare_different_weight_artifacts() {
+    let mut cells = vec![
+        parity_cell("cpu", "42", "aaaaaaaaaaaa"),
+        parity_cell("vulkan", "43", "bbbbbbbbbbbb"),
+    ];
+    let verdicts = judge_cross_tier_parity(&cells);
+    assert_eq!(
+        verdicts[1].parity,
+        CrossTierParity::NotComparable,
+        "权重件不是同一份 ⇒ 不许跨档比（那是假判据）"
+    );
+    apply_cross_tier_parity(&mut cells, &verdicts);
+    assert_eq!(cells[1].outcome, CellOutcome::Usable, "没得比就不许降级");
+}
+
+#[test]
+fn cross_tier_parity_skips_a_tier_that_fell_back_to_cpu() {
+    let mut cells = vec![parity_cell("cpu", "42", "aaaaaaaaaaaa"), parity_cell("vulkan", "43", "aaaaaaaaaaaa")];
+    cells[1].accel_effective = Some(false);
+    cells[1].accel_fallback_reason = Some("OpenCL 后端没编进产物".to_string());
+    cells[1].outcome = CellOutcome::Partial;
+    let verdicts = judge_cross_tier_parity(&cells);
+    assert_eq!(
+        verdicts[1].parity,
+        CrossTierParity::NotComparable,
+        "回落 CPU 的格读数不是那一档的 ⇒ 不参与跨档比较"
+    );
+    apply_cross_tier_parity(&mut cells, &verdicts);
+    assert_eq!(cells[1].outcome, CellOutcome::Partial, "回落那一档保持「部分可用」");
+}
+
+#[test]
+fn cross_tier_parity_needs_the_cpu_baseline_to_have_answered() {
+    let mut cells = vec![parity_cell("cpu", "42", "aaaaaaaaaaaa"), parity_cell("vulkan", "43", "aaaaaaaaaaaa")];
+    cells[0].correctness = None;
+    let verdicts = judge_cross_tier_parity(&cells);
+    assert_eq!(
+        verdicts[1].parity,
+        CrossTierParity::NotComparable,
+        "基准档自己没跑出结果 ⇒ 未判定（不许拿别的档当基准）"
+    );
+    apply_cross_tier_parity(&mut cells, &verdicts);
+    assert_eq!(cells[1].outcome, CellOutcome::Usable);
+}
+
+#[test]
+fn cross_tier_normalization_only_ignores_trailing_punctuation() {
+    assert_eq!(normalize_answer("  42。  "), "42");
+    assert_eq!(normalize_answer("**42**"), "42");
+    assert_eq!(normalize_answer("42"), "42");
+    assert_ne!(normalize_answer("42"), normalize_answer("43"));
+    assert_ne!(normalize_answer("4-2"), normalize_answer("42"), "中间的符号有意义");
+}
+
+#[test]
+fn merge_telemetry_drops_the_baseline_vram_note_when_the_load_measured_vram() {
+    // ⚠️ 同一格里不能同时出现「显存已测到」与「显存未测到」
+    // ⇒ ⇒ 基线（跑前，进程还没占 GPU）那条「未测到」在负载面测到之后就作废。
+    let baseline = DeviceTelemetry {
+        unmeasured: vec![
+            "本进程显存：未测到 —— 进程不在 dumpsys gpu 的 Proc 列表里（这一格没有 GPU 分配）"
+                .to_string(),
+        ],
+        ..Default::default()
+    };
+    let load = DeviceTelemetry {
+        gpu_mem_proc_bytes: Some(1_566_371_840),
+        gpu_mem_proc_listed: true,
+        ..Default::default()
+    };
+    let merged = merge_telemetry(baseline, load);
+    assert_eq!(merged.gpu_mem_proc_bytes, Some(1_566_371_840));
+    assert!(
+        !merged.unmeasured.iter().any(|u| u.contains("本进程显存")),
+        "负载面测到了显存 ⇒ ⇒ 基线那条「未测到」必须作废（同一格自相矛盾）：{:?}",
+        merged.unmeasured
+    );
+}
+
+#[test]
+fn merge_telemetry_keeps_the_vram_note_when_no_side_measured_it() {
+    let note = "本进程显存：未测到 —— 进程不在 dumpsys gpu 的 Proc 列表里";
+    let baseline = DeviceTelemetry {
+        unmeasured: vec![note.to_string()],
+        ..Default::default()
+    };
+    let load = DeviceTelemetry {
+        unmeasured: vec![note.to_string()],
+        ..Default::default()
+    };
+    let merged = merge_telemetry(baseline, load);
+    assert_eq!(
+        merged.unmeasured.iter().filter(|u| u.contains("本进程显存")).count(),
+        1,
+        "同一条说明不应记两遍"
+    );
+}
+
+#[test]
+fn gpubusy_two_columns_give_the_busy_ratio_of_that_interval() {
+    // ⚠️ kgsl 的 `gpubusy` 给的是**最近一个采样区间**的两列计数
+    // ⇒ ⇒ 跑完之后再读一次必然是 0 ⇒ ⇒ 那个值不能当「GPU 忙碌率」。
+    let busy = parse_gpu_busy_ratio("   907965 1030697").expect("ratio");
+    assert!((busy - 88.1).abs() < 0.2, "busy ratio 应约 88%，实际 {busy}");
+    assert_eq!(parse_gpu_busy_ratio("0 0"), None, "总时间为 0 ⇒ ⇒ 不算成 0%（那是「别被误读成空闲」）");
+    assert_eq!(parse_gpu_busy_ratio(""), None);
+    assert_eq!(parse_gpu_busy_ratio("   "), None);
 }

@@ -117,6 +117,19 @@ fn run_neuron_android(args: &[String]) {
                 opts.only = v.split(',').map(str::trim).map(String::from).collect();
             }
             "--dry-run" => opts.dry_run = true,
+            // ⚠️ **按后端选产物**：格式 `backend=bin,backend2=bin2`
+            //    （这台机上 candle 腿与 llama.cpp 腿是两个不同产物 ⇒ 用错就跑成别的后端）。
+            "--server-bin-map" => {
+                let v = next(&mut i);
+                for pair in v.split(',') {
+                    if let Some((backend, bin)) = pair.split_once('=') {
+                        opts.server_bin_map
+                            .insert(backend.trim().to_string(), bin.trim().to_string());
+                    }
+                }
+            }
+            "--shadow-repo" => opts.shadow_repo = PathBuf::from(next(&mut i)),
+            "--neuron-repo" => opts.neuron_repo = PathBuf::from(next(&mut i)),
             other => {
                 eprintln!("unknown arg: {other}");
                 std::process::exit(2);
@@ -140,6 +153,10 @@ fn run_neuron_android(args: &[String]) {
         .build()
         .expect("tokio runtime");
 
+    // 矩阵（只为把每格对回矩阵元信息：渠道／量化／出处）。
+    let matrix = shadow_benchmark::neuron_android::AndroidMatrix::load(&opts.matrix_path)
+        .expect("matrix load");
+
     runtime.block_on(async move {
         let report = run_bench(&opts).await.unwrap_or_else(|e| {
             eprintln!("neuron-android failed: {e}");
@@ -148,8 +165,76 @@ fn run_neuron_android(args: &[String]) {
 
         let json_path = out_dir.join("neuron-android-report.json");
         let md_path = out_dir.join("neuron-android-report.md");
-        report.write_json(&json_path).expect("write json");
-        report.write_markdown(&md_path).expect("write markdown");
+
+        // ---- 结构化产物（**唯一事实源**）----
+        // ⚠️ md 报告从今天起**不再**是事实源：它由结构化数据生成（面向人的摘要）⇒ ⇒
+        //    文档页（第二个任务）读的是 run.json ＋ cells.jsonl，不是这份 md。
+        let run_id = out_dir
+            .file_name()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| report.generated_at.clone());
+        let origins = shadow_benchmark::neuron_android_bridge::RepoOrigins {
+            shadow_repo: opts.shadow_repo.clone(),
+            neuron_repo: opts.neuron_repo.clone(),
+        };
+        let mut manifest = shadow_benchmark::neuron_android_bridge::to_manifest(
+            &run_id,
+            &report,
+            &origins,
+            &opts.model_root,
+            "neuron-android-e2e@1",
+            Some(opts.suite_path.as_path()),
+        );
+        let mut cells = Vec::new();
+        for c in &report.cells {
+            let matrix_cell = matrix
+                .cells
+                .iter()
+                .find(|m| m.id == c.cell_id);
+            cells.push(shadow_benchmark::neuron_android_bridge::to_cell_record(
+                &run_id,
+                c,
+                matrix_cell,
+                &opts.model_root,
+                &report.generated_at,
+            ));
+        }
+        manifest.recount(&cells);
+        manifest.cell_ids = cells.iter().map(|c| c.cell_id.clone()).collect();
+        manifest.limitations = report.notes.clone();
+        let run_path = out_dir.join("run.json");
+        let cells_path = out_dir.join("cells.jsonl");
+        // ⚠️ cells.jsonl **先清空再逐行追加** ⇒ ⇒ 重跑同一目录不会把两轮叠在一起。
+        let _ = std::fs::remove_file(&cells_path);
+        for c in &cells {
+            shadow_benchmark::neuron_android_data::append_cell(&cells_path, c)
+                .expect("append cell");
+        }
+        shadow_benchmark::neuron_android_data::write_manifest(&manifest, &run_path)
+            .expect("write manifest");
+        println!(
+            "structured: {} + {}",
+            run_path.display(),
+            cells_path.display()
+        );
+
+        // ---- 面向人的产物：**从落盘的结构化数据再读回来**生成 ----
+        // ⚠️ md 与兼容 json 都不是事实源 ⇒ ⇒ 它们必须由 run.json ＋ cells.jsonl
+        //    派生 ⇒ ⇒ 手改 md 会被下一次生成覆盖（这正是要的效果）。
+        let manifest_rb = shadow_benchmark::neuron_android_data::read_manifest(&run_path)
+            .expect("read back run.json");
+        let cells_rb = shadow_benchmark::neuron_android_data::read_cells(&cells_path)
+            .expect("read back cells.jsonl");
+        let md =
+            shadow_benchmark::neuron_android_render::render_markdown(&manifest_rb, &cells_rb);
+        std::fs::write(&md_path, md).expect("write markdown");
+        let legacy =
+            shadow_benchmark::neuron_android_render::legacy_report(&manifest_rb, &cells_rb);
+        std::fs::write(
+            &json_path,
+            serde_json::to_string_pretty(&legacy).expect("serialize legacy") + "\n",
+        )
+        .expect("write json");
 
         println!("\n=== summary ===");
         for c in &report.cells {
@@ -172,6 +257,193 @@ fn run_neuron_android(args: &[String]) {
     });
 }
 
+/// 从**已落盘的结构化数据**重新生成面向人的 md ＋ 既有形状的兼容 json。
+///
+/// ⚠️ 为什么要有它：结构化数据是事实源，md 与兼容 json 都是它的投影 ⇒ ⇒
+///    投影层改了就该能**只重投影、不重跑**（重跑一次真机十几分钟，而改投影只要一秒）。
+fn run_neuron_android_render(args: &[String]) {
+    let mut run_path: Option<PathBuf> = None;
+    let mut cells_path: Option<PathBuf> = None;
+    let mut out_dir: Option<PathBuf> = None;
+    let mut i = 2;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--run" => {
+                i += 1;
+                run_path = Some(PathBuf::from(&args[i]));
+            }
+            "--cells" => {
+                i += 1;
+                cells_path = Some(PathBuf::from(&args[i]));
+            }
+            "--out" => {
+                i += 1;
+                out_dir = Some(PathBuf::from(&args[i]));
+            }
+            other => {
+                eprintln!("neuron-android-render: 未知参数 {other}");
+                std::process::exit(2);
+            }
+        }
+        i += 1;
+    }
+    let run_path = match run_path {
+        Some(p) => p,
+        None => {
+            eprintln!("用法：bench neuron-android-render --run <run.json> [--cells <cells.jsonl>] [--out <dir>]");
+            std::process::exit(2);
+        }
+    };
+    let cells_path = cells_path.unwrap_or_else(|| run_path.with_file_name("cells.jsonl"));
+    let out_dir = out_dir.unwrap_or_else(|| {
+        run_path
+            .parent()
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| PathBuf::from("."))
+    });
+    let manifest = shadow_benchmark::neuron_android_data::read_manifest(&run_path)
+        .unwrap_or_else(|e| {
+            eprintln!("读不到 manifest：{e}");
+            std::process::exit(2);
+        });
+    let cells = shadow_benchmark::neuron_android_data::read_cells(&cells_path)
+        .unwrap_or_else(|e| {
+            eprintln!("读不到 cells：{e}");
+            std::process::exit(2);
+        });
+    let md = shadow_benchmark::neuron_android_render::render_markdown(&manifest, &cells);
+    let md_path = out_dir.join("neuron-android-report.md");
+    std::fs::write(&md_path, md).unwrap_or_else(|e| {
+        eprintln!("写 md 失败：{e}");
+        std::process::exit(1);
+    });
+    let legacy = shadow_benchmark::neuron_android_render::legacy_report(&manifest, &cells);
+    let json_path = out_dir.join("neuron-android-report.json");
+    std::fs::write(
+        &json_path,
+        serde_json::to_string_pretty(&legacy).unwrap_or_else(|e| {
+            eprintln!("序列化兼容 json 失败：{e}");
+            std::process::exit(1);
+        }) + "\n",
+    )
+    .unwrap_or_else(|e| {
+        eprintln!("写兼容 json 失败：{e}");
+        std::process::exit(1);
+    });
+    println!("重投影完成：{} ＋ {}", md_path.display(), json_path.display());
+}
+
+/// neuron × Android 矩阵推导（**Rust 是唯一推导源**；Node 脚本退化成薄包装）。
+///
+/// ## 退出码（与既有闸逐字一致）
+///
+/// · 0 = 生成成功 / 校验一致；
+/// · 1 = 矩阵过期（校验不一致）；
+/// · 2 = 判不了（找不到 neuron 源码 / 出处回源失败 / 集合对账失败）。
+fn run_neuron_android_matrix(args: &[String]) {
+    use shadow_benchmark::neuron_android_matrix::{
+        check_matrix_against, derive_matrix_json_text, locate_neuron_dir, CheckVerdict,
+        MatrixDeriveOptions,
+    };
+    let mut check = false;
+    let mut neuron: Option<String> = None;
+    let mut out: Option<PathBuf> = None;
+    let mut shadow_repo = shadow_benchmark::neuron_android::default_shadow_repo();
+    let mut i = 2;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--check" => check = true,
+            "--neuron" => {
+                i += 1;
+                neuron = Some(args[i].clone());
+            }
+            "--out" => {
+                i += 1;
+                out = Some(PathBuf::from(&args[i]));
+            }
+            "--shadow" => {
+                i += 1;
+                shadow_repo = PathBuf::from(&args[i]);
+            }
+            other => {
+                eprintln!("neuron-android-matrix: 未知参数 {other}");
+                std::process::exit(2);
+            }
+        }
+        i += 1;
+    }
+    let neuron_dir = match locate_neuron_dir(neuron.as_deref(), &shadow_repo) {
+        Some(d) => d,
+        None => {
+            eprintln!(
+                "[neuron-android-matrix] 找不到 neuron 源码目录 ⇒ 判不了（退出码 2）。\n  试法：--neuron <dir> 或环境变量 NEURON_DIR，或把 neuron 放在仓库同级目录。"
+            );
+            std::process::exit(2);
+        }
+    };
+    let changes_path = shadow_repo.join("benchmark/suites/neuron-change-manifest.json");
+    let opts = MatrixDeriveOptions {
+        neuron_dir,
+        shadow_repo: shadow_repo.clone(),
+        backends_path: shadow_repo.join("benchmark/suites/neuron-android-backends.json"),
+        channels_path: shadow_repo.join("scripts/neuron-channels.json"),
+        changes_path: if changes_path.exists() { Some(changes_path) } else { None },
+    };
+    let matrix_path = shadow_repo.join("benchmark/suites/neuron-android-matrix.json");
+    if check {
+        if !matrix_path.exists() {
+            eprintln!("[neuron-android-matrix] 仓里没有矩阵文件 ⇒ 判红（退出码 1）");
+            std::process::exit(1);
+        }
+        let raw = match std::fs::read_to_string(&matrix_path) {
+            Ok(r) => r,
+            Err(e) => {
+                eprintln!("[neuron-android-matrix] 读不到矩阵文件 ⇒ 判不了（退出码 2）：{e}");
+                std::process::exit(2);
+            }
+        };
+        let committed: serde_json::Value = match serde_json::from_str(&raw) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("[neuron-android-matrix] 矩阵文件不是合法 JSON ⇒ 判不了（退出码 2）：{e}");
+                std::process::exit(2);
+            }
+        };
+        match check_matrix_against(&opts, &committed) {
+            CheckVerdict::Match => {
+                println!("[neuron-android-matrix] 矩阵与当前 neuron 源码一致 ✔");
+            }
+            CheckVerdict::Stale { detail } => {
+                eprintln!(
+                    "[neuron-android-matrix] 仓里的矩阵与当前 neuron 源码推导出的不一致 ⇒ 判红（退出码 1）\n  差异：{detail}\n  修法：node scripts/gen-neuron-android-matrix.mjs"
+                );
+                std::process::exit(1);
+            }
+            CheckVerdict::Indeterminate { detail } => {
+                eprintln!("[neuron-android-matrix] 判不了（退出码 2）：\n{detail}");
+                std::process::exit(2);
+            }
+        }
+        return;
+    }
+    let text = match derive_matrix_json_text(&opts) {
+        Ok(t) => t,
+        Err(problems) => {
+            eprintln!("[neuron-android-matrix] 推导判不了（退出码 2）：");
+            for p in &problems {
+                eprintln!("  - {p}");
+            }
+            std::process::exit(2);
+        }
+    };
+    let out_path = out.unwrap_or(matrix_path);
+    if let Some(parent) = out_path.parent() {
+        std::fs::create_dir_all(parent).expect("create dir");
+    }
+    std::fs::write(&out_path, text).expect("write matrix");
+    println!("[neuron-android-matrix] 写入 {}", out_path.display());
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let command = args.get(1).cloned().unwrap_or_else(|| "run".to_string());
@@ -184,6 +456,9 @@ fn main() {
         "gaia-import" => run_gaia_import(&args),
         "tb-import" => run_tb_import(&args),
         "neuron-android" => run_neuron_android(&args),
+        "neuron-android-data-check" => shadow_benchmark::neuron_android_data_check::run_neuron_android_data_check(&args),
+        "neuron-android-render" => run_neuron_android_render(&args),
+        "neuron-android-matrix" => run_neuron_android_matrix(&args),
         other => {
             eprintln!(
                 "unknown command: {other}\n\

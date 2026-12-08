@@ -1,0 +1,2458 @@
+//! # neuron × Android 矩阵推导（Rust 版）
+//!
+//! 本模块把 `scripts/gen-neuron-android-matrix.mjs` 的推导逻辑**逐字复刻**到 Rust，
+//! 让 Rust 成为矩阵的**唯一推导源**（Node 脚本退化成对照物）。
+//!
+//! ## 口径（与 Node 版逐条对齐）
+//!
+//! * **后端＝neuron 自己暴露出来的后端**（源码里的 `engine_impl`），**不是**宿主工程
+//!   （shadow-mobile 的 Android 侧、bench-helper-apk）在外面自己拼的 MNN / LiteRT 集成。
+//! * **加速开关＝neuron 自己的环境开关**（`NEURON_DEVICE` / `NEURON_LLM_DTYPE` /
+//!   `NEURON_MISTRALRS_ISQ` / `NEURON_USE_FLASH_ATTN` / `NEURON_MNN_DEVICE`）。
+//! * **「支持模型」有两个来源，必须合起来看**：`src/models/supported.rs` 的
+//!   `SupportedModel::info()` ＋ `src/bench/model_matrix.rs` 的
+//!   `Capability::engines()` 与 `model_ids_for()` ⇒ ⇒ 取并集。
+//!
+//! ## ⚠️ 复刻时踩过的坑（每一条都对应一个真实的等价性陷阱）
+//!
+//! 1. **「吞臂」正则怪癖 —— 不许"修正"**：Node 的 `parseCapabilityEngines` 正则要求闭合是
+//!    「换行 ＋ **恰好** 12 个空白 ＋ `],`」⇒ ⇒ 单行臂（`&[Engine { … }],`）**闭合不上**
+//!    ⇒ ⇒ 正则会**吞掉下一个臂**（`Tts` 吞掉 `Asr`、`Embedding` 吞掉
+//!    `Vision`、`Chronos2` 吞掉 `Decision`）⇒ ⇒ 这是**现状**
+//!    （golden 里 `Tts` 有 4 个 engine 就是证据）⇒ ⇒ 一旦"修好"，输出与 golden 立刻不等价。
+//! 2. **`localeCompare` ≠ 字节序**：JS 的 `localeCompare` 是 ICU 区域序
+//!    （标点权重低于数字、数字低于字母）⇒ ⇒ 本模块用「**先按小写形式的字节序**比，小写相同再按原串
+//!    tie-break」复刻，并用 golden 的 51 个 model id ＋ 每个 model 下的 backend 分组 ＋ accel 分组
+//!    逐条验证过。
+//! 3. **透传对象的键序**：`device` / `backends` / `accel_switches` /
+//!    `neuron_changes` 是**原样透传** ⇒ ⇒ 键序必须与输入文件一致 ⇒ ⇒ `serde_json`
+//!    默认的 `BTreeMap` 会**重排键** ⇒ ⇒ 本模块自带一套**保序 JSON**（`ordered` 子模块），
+//!    并额外暴露保序入口（`derive_matrix_ordered` / `derive_matrix_json_text`）。
+//!    ⚠️ 要让 `serde_json::Value` 本身也保序，得给 `benchmark/Cargo.toml` 里的
+//!    `serde_json` 加 `features = ["preserve_order"]`（本模块**没有**改它 ——
+//!    Cargo.toml 不在本刀的可改范围里）。
+//! 4. **`ready` 这一格是环境相关的**：Windows 侧的 `status` 看
+//!    `~/.neuron/models/<capability>/<model>` 在不在 ⇒ ⇒ 换台机器这一格就变。
+//! 5. **出处回源只看「标识在不在那个文件里」**：行号只作导航 ⇒ ⇒ neuron 挪一行代码
+//!    **不许**让矩阵判成过期。
+//! 6. **「闸崩了」与「闸判红」必须分得开**：出处回源失败 / 集合对账失败 ⇒ ⇒
+//!    `DeriveOutcome::Indeterminate`（判不了）；推导成功但与仓里的矩阵不一致 ⇒ ⇒
+//!    `CheckVerdict::Stale`（判红）。
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+use serde_json::Value;
+
+pub mod ordered {
+//! **保序 JSON** —— 本 crate 的 `serde_json` 没有 `preserve_order` 特性
+//! （默认 `Map = BTreeMap` ⇒ **会重排键**）⇒ ⇒ 而矩阵里
+//! `device` / `backends` / `accel_switches` / `neuron_changes`
+//! 是**原样透传**的 ⇒ ⇒ 键序必须与输入文件一致。
+//!
+//! ⇒ ⇒ 这里自带一套**最小 JSON**（解析保序 ＋ 打印成 Node 的
+//! `JSON.stringify(x, null, 2)` 形状）⇒ ⇒ 不引新依赖、不改 `Cargo.toml`。
+//!
+//! ⚠️ 数字用**原始字面量文本**存（`Num(String)`）⇒ ⇒ 透传过来的数字
+//! 逐字不变（`1` 不会变成 `1.0`）。
+
+use serde_json::Value;
+
+/// 一个 JSON 值（对象保持**插入序**）。
+#[derive(Debug, Clone, PartialEq)]
+pub enum Json {
+    Null,
+    Bool(bool),
+    /// 原始字面量文本（透传时逐字不变）。
+    Num(String),
+    Str(String),
+    Arr(Vec<Json>),
+    Obj(Vec<(String, Json)>),
+}
+
+impl Json {
+    /// 一个整数。
+    pub fn num_i64(v: i64) -> Json {
+        Json::Num(v.to_string())
+    }
+
+    /// 对象里按键取值（**首个**同名键，与 JS 的取值语义一致）。
+    pub fn get(&self, key: &str) -> Option<&Json> {
+        match self {
+            Json::Obj(entries) => entries.iter().find(|(k, _)| k == key).map(|(_, v)| v),
+            _ => None,
+        }
+    }
+
+    /// 往对象里塞一个键（**末尾追加**，与 JS 的赋值语义一致）。
+    pub fn set(&mut self, key: &str, value: Json) {
+        if let Json::Obj(entries) = self {
+            match entries.iter_mut().find(|(k, _)| k == key) {
+                Some(slot) => slot.1 = value,
+                None => entries.push((key.to_string(), value)),
+            }
+        }
+    }
+
+    pub fn as_str(&self) -> Option<&str> {
+        match self {
+            Json::Str(s) => Some(s.as_str()),
+            _ => None,
+        }
+    }
+
+    pub fn as_bool(&self) -> Option<bool> {
+        match self {
+            Json::Bool(b) => Some(*b),
+            _ => None,
+        }
+    }
+
+    pub fn as_array(&self) -> Option<&[Json]> {
+        match self {
+            Json::Arr(a) => Some(a.as_slice()),
+            _ => None,
+        }
+    }
+
+    pub fn as_obj(&self) -> Option<&[(String, Json)]> {
+        match self {
+            Json::Obj(o) => Some(o.as_slice()),
+            _ => None,
+        }
+    }
+
+    pub fn is_null(&self) -> bool {
+        matches!(self, Json::Null)
+    }
+
+    /// 取一个**字符串数组**字段（缺省 ⇒ 空 vec）。
+    pub fn str_list(&self, key: &str) -> Vec<String> {
+        self.get(key)
+            .and_then(Json::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// 转成 `serde_json::Value`（⚠️ **键序会丢** —— `serde_json` 默认排序）。
+    pub fn to_value(&self) -> Value {
+        match self {
+            Json::Null => Value::Null,
+            Json::Bool(b) => Value::Bool(*b),
+            Json::Num(text) => serde_json::from_str::<Value>(text).unwrap_or(Value::Null),
+            Json::Str(s) => Value::String(s.clone()),
+            Json::Arr(a) => Value::Array(a.iter().map(Json::to_value).collect()),
+            Json::Obj(entries) => {
+                let mut map = serde_json::Map::new();
+                for (k, v) in entries {
+                    map.insert(k.clone(), v.to_value());
+                }
+                Value::Object(map)
+            }
+        }
+    }
+
+    /// 打印成 Node `JSON.stringify(x, null, indent)` 的形状。
+    pub fn to_pretty(&self, indent: usize) -> String {
+        let mut out = String::new();
+        write_pretty(self, indent, 0, &mut out);
+        out
+    }
+}
+
+fn write_pretty(v: &Json, indent: usize, depth: usize, out: &mut String) {
+    match v {
+        Json::Null => out.push_str("null"),
+        Json::Bool(true) => out.push_str("true"),
+        Json::Bool(false) => out.push_str("false"),
+        Json::Num(text) => out.push_str(text),
+        Json::Str(s) => out.push_str(&escape_json_string(s)),
+        Json::Arr(items) => {
+            if items.is_empty() {
+                out.push_str("[]");
+                return;
+            }
+            out.push_str("[\n");
+            for (i, item) in items.iter().enumerate() {
+                if i > 0 {
+                    out.push_str(",\n");
+                }
+                push_indent(out, indent, depth + 1);
+                write_pretty(item, indent, depth + 1, out);
+            }
+            out.push('\n');
+            push_indent(out, indent, depth);
+            out.push(']');
+        }
+        Json::Obj(entries) => {
+            if entries.is_empty() {
+                out.push_str("{}");
+                return;
+            }
+            out.push_str("{\n");
+            for (i, (k, val)) in entries.iter().enumerate() {
+                if i > 0 {
+                    out.push_str(",\n");
+                }
+                push_indent(out, indent, depth + 1);
+                out.push_str(&escape_json_string(k));
+                out.push_str(": ");
+                write_pretty(val, indent, depth + 1, out);
+            }
+            out.push('\n');
+            push_indent(out, indent, depth);
+            out.push('}');
+        }
+    }
+}
+
+fn push_indent(out: &mut String, indent: usize, depth: usize) {
+    for _ in 0..(indent * depth) {
+        out.push(' ');
+    }
+}
+
+/// JSON 字符串转义（与 JS `JSON.stringify` 一致：非 ASCII **原样输出**）。
+pub fn escape_json_string(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            '\u{08}' => out.push_str("\\b"),
+            '\u{0C}' => out.push_str("\\f"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+// ---------------------------------------------------------------------------
+// 解析
+// ---------------------------------------------------------------------------
+
+/// 解析 JSON（对象保持插入序）。
+pub fn parse(text: &str) -> Result<Json, String> {
+    let bytes = text.as_bytes();
+    let mut p = Parser { b: bytes, i: 0 };
+    p.skip_ws();
+    let v = p.value()?;
+    p.skip_ws();
+    if p.i != bytes.len() {
+        return Err(format!("JSON 尾部有多余内容（字节 {}）", p.i));
+    }
+    Ok(v)
+}
+
+struct Parser<'a> {
+    b: &'a [u8],
+    i: usize,
+}
+
+impl<'a> Parser<'a> {
+    fn skip_ws(&mut self) {
+        while self.i < self.b.len() && matches!(self.b[self.i], b' ' | b'\t' | b'\r' | b'\n') {
+            self.i += 1;
+        }
+    }
+
+    fn peek(&self) -> Option<u8> {
+        self.b.get(self.i).copied()
+    }
+
+    fn value(&mut self) -> Result<Json, String> {
+        match self.peek() {
+            None => Err("JSON 意外结束".to_string()),
+            Some(b'{') => self.object(),
+            Some(b'[') => self.array(),
+            Some(b'"') => Ok(Json::Str(self.string()?)),
+            Some(b't') => self.literal("true", Json::Bool(true)),
+            Some(b'f') => self.literal("false", Json::Bool(false)),
+            Some(b'n') => self.literal("null", Json::Null),
+            Some(_) => self.number(),
+        }
+    }
+
+    fn literal(&mut self, word: &str, v: Json) -> Result<Json, String> {
+        if self.b[self.i..].starts_with(word.as_bytes()) {
+            self.i += word.len();
+            Ok(v)
+        } else {
+            Err(format!("JSON 字面量不对（字节 {}）", self.i))
+        }
+    }
+
+    fn number(&mut self) -> Result<Json, String> {
+        let start = self.i;
+        if self.peek() == Some(b'-') {
+            self.i += 1;
+        }
+        while let Some(c) = self.peek() {
+            if c.is_ascii_digit() || matches!(c, b'.' | b'e' | b'E' | b'+' | b'-') {
+                self.i += 1;
+            } else {
+                break;
+            }
+        }
+        if start == self.i {
+            return Err(format!("JSON 数字不对（字节 {}）", self.i));
+        }
+        Ok(Json::Num(
+            String::from_utf8_lossy(&self.b[start..self.i]).to_string(),
+        ))
+    }
+
+    fn string(&mut self) -> Result<String, String> {
+        // 调用方保证当前是双引号。
+        self.i += 1;
+        let mut out = String::new();
+        loop {
+            let Some(c) = self.peek() else {
+                return Err("JSON 字符串未闭合".to_string());
+            };
+            match c {
+                b'"' => {
+                    self.i += 1;
+                    return Ok(out);
+                }
+                b'\\' => {
+                    self.i += 1;
+                    let Some(e) = self.peek() else {
+                        return Err("JSON 转义未闭合".to_string());
+                    };
+                    self.i += 1;
+                    match e {
+                        b'"' => out.push('"'),
+                        b'\\' => out.push('\\'),
+                        b'/' => out.push('/'),
+                        b'b' => out.push('\u{08}'),
+                        b'f' => out.push('\u{0C}'),
+                        b'n' => out.push('\n'),
+                        b'r' => out.push('\r'),
+                        b't' => out.push('\t'),
+                        b'u' => {
+                            let cp = self.hex4()?;
+                            if (0xD800..0xDC00).contains(&cp) {
+                                // 高代理 ⇒ 期待低代理。
+                                if self.b[self.i..].starts_with(b"\\u") {
+                                    self.i += 2;
+                                    let lo = self.hex4()?;
+                                    if (0xDC00..0xE000).contains(&lo) {
+                                        let c = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+                                        out.push(char::from_u32(c).unwrap_or('\u{FFFD}'));
+                                        continue;
+                                    }
+                                }
+                                out.push('\u{FFFD}');
+                            } else {
+                                out.push(char::from_u32(cp).unwrap_or('\u{FFFD}'));
+                            }
+                        }
+                        other => return Err(format!("JSON 转义不对：\\{}", other as char)),
+                    }
+                }
+                _ => {
+                    // 取一个完整 UTF-8 字符。
+                    let rest = std::str::from_utf8(&self.b[self.i..])
+                        .map_err(|_| "JSON 字符串不是合法 UTF-8".to_string())?;
+                    let ch = rest.chars().next().unwrap();
+                    out.push(ch);
+                    self.i += ch.len_utf8();
+                }
+            }
+        }
+    }
+
+    fn hex4(&mut self) -> Result<u32, String> {
+        if self.i + 4 > self.b.len() {
+            return Err("JSON \\u 转义不完整".to_string());
+        }
+        let s = std::str::from_utf8(&self.b[self.i..self.i + 4])
+            .map_err(|_| "JSON \\u 转义不是合法 UTF-8".to_string())?;
+        let v = u32::from_str_radix(s, 16)
+            .map_err(|_| "JSON \\u 转义不是合法十六进制".to_string())?;
+        self.i += 4;
+        Ok(v)
+    }
+
+    fn array(&mut self) -> Result<Json, String> {
+        self.i += 1; // 左方括号
+        let mut items = Vec::new();
+        self.skip_ws();
+        if self.peek() == Some(b']') {
+            self.i += 1;
+            return Ok(Json::Arr(items));
+        }
+        loop {
+            self.skip_ws();
+            items.push(self.value()?);
+            self.skip_ws();
+            match self.peek() {
+                Some(b',') => {
+                    self.i += 1;
+                }
+                Some(b']') => {
+                    self.i += 1;
+                    return Ok(Json::Arr(items));
+                }
+                _ => return Err(format!("JSON 数组不对（字节 {}）", self.i)),
+            }
+        }
+    }
+
+    fn object(&mut self) -> Result<Json, String> {
+        self.i += 1; // 左花括号
+        let mut entries: Vec<(String, Json)> = Vec::new();
+        self.skip_ws();
+        if self.peek() == Some(b'}') {
+            self.i += 1;
+            return Ok(Json::Obj(entries));
+        }
+        loop {
+            self.skip_ws();
+            if self.peek() != Some(b'"') {
+                return Err(format!("JSON 对象的键不是字符串（字节 {}）", self.i));
+            }
+            let key = self.string()?;
+            self.skip_ws();
+            if self.peek() != Some(b':') {
+                return Err(format!("JSON 对象缺冒号（字节 {}）", self.i));
+            }
+            self.i += 1;
+            self.skip_ws();
+            let val = self.value()?;
+            // 后来的同名键**覆盖**值，但**保留首次位置**（JS 的对象语义）。
+            match entries.iter_mut().find(|(k, _)| *k == key) {
+                Some(slot) => slot.1 = val,
+                None => entries.push((key, val)),
+            }
+            self.skip_ws();
+            match self.peek() {
+                Some(b',') => {
+                    self.i += 1;
+                }
+                Some(b'}') => {
+                    self.i += 1;
+                    return Ok(Json::Obj(entries));
+                }
+                _ => return Err(format!("JSON 对象不对（字节 {}）", self.i)),
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 时间戳（Node 的 toISOString：`2026-12-07T11:22:33.456Z`）
+// ---------------------------------------------------------------------------
+
+/// 当前的 ISO8601 UTC 时间戳（**带毫秒**，与 Node 的 toISOString 同形）。
+pub fn now_iso8601_millis() -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    let secs = now.as_secs() as i64;
+    let millis = now.subsec_millis();
+    let days = secs.div_euclid(86_400);
+    let rem = secs.rem_euclid(86_400);
+    let (y, m, d) = civil_from_days(days);
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z",
+        y,
+        m,
+        d,
+        rem / 3600,
+        (rem % 3600) / 60,
+        rem % 60,
+        millis
+    )
+}
+
+/// 天数 → 民用日期（Howard Hinnant 的 civil_from_days 算法）。
+fn civil_from_days(z: i64) -> (i64, u32, u32) {
+    let z = z + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as i64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    (if m <= 2 { y + 1 } else { y }, m, d)
+}
+
+}
+
+
+use ordered::Json;
+
+// ---------------------------------------------------------------------------
+// 0. 对外契约
+// ---------------------------------------------------------------------------
+
+/// 推导入口的输入（全部只读）。
+#[derive(Debug, Clone)]
+pub struct MatrixDeriveOptions {
+    /// neuron 源码目录（必须是 `src/models/supported.rs` 的父目录）。
+    pub neuron_dir: PathBuf,
+    /// shadow 仓根（`shadow:` 域出处的根；`host:` 域是它的父目录）。
+    pub shadow_repo: PathBuf,
+    /// `benchmark/suites/neuron-android-backends.json`。
+    pub backends_path: PathBuf,
+    /// `scripts/neuron-channels.json`。
+    pub channels_path: PathBuf,
+    /// `benchmark/suites/neuron-change-manifest.json`（不存在 ⇒ ⇒ `neuron_changes` 写 `null`）。
+    pub changes_path: Option<PathBuf>,
+}
+
+/// 推导结果。
+#[derive(Debug)]
+pub enum DeriveOutcome {
+    /// 推导成功：含完整矩阵与人类可读的统计摘要。
+    ///
+    /// ⚠️ `serde_json::Value` 的对象键序由 `serde_json` 决定（默认
+    /// `BTreeMap` ⇒ **字母序**）⇒ ⇒ 要**与 golden 逐键同序**，用
+    /// [`derive_matrix_ordered`] 或 [`derive_matrix_json_text`]。
+    Ok { matrix: Value, stats: DeriveStats },
+    /// 判不了（闸崩了）：出处回源失败 / 集合对账失败 / 解析出 0 模型 等。
+    Indeterminate { problems: Vec<String> },
+}
+
+/// 统计摘要（供 CLI 打印）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DeriveStats {
+    pub models: usize,
+    pub model_backend_pairs: usize,
+    pub cells: usize,
+    pub ready: usize,
+}
+
+/// 与仓里已提交矩阵的比对结论。
+#[derive(Debug)]
+pub enum CheckVerdict {
+    /// 一致。
+    Match,
+    /// 不一致（矩阵过期）：`detail` 给出**第一个差异的路径与两侧值**。
+    Stale { detail: String },
+    /// 判不了（闸崩了）。
+    Indeterminate { detail: String },
+}
+
+// ---------------------------------------------------------------------------
+// 1. 平台表与常量
+// ---------------------------------------------------------------------------
+
+/// 平台表 —— 每个平台指到渠道表里的哪些渠道 ＋ 该平台的机器事实。
+const PLATFORMS: &[(&str, &str, &[&str], &str)] = &[
+    (
+        "android",
+        "Android 基准机（三星 Z Fold 5 / SM8550 / Android 15）",
+        &["mobile-android"],
+        "adb",
+    ),
+    (
+        "windows",
+        "Windows 开发机（RTX 3090 24 GiB / CUDA 13.4）",
+        &["desktop-cpu", "desktop-gpu"],
+        "local",
+    ),
+];
+
+/// 能力槽 → neuron 的运行时选择开关（生产路径就是它；benchmark 用它固定后端）。
+fn runtime_env_for(capability: &str) -> Option<&'static str> {
+    match capability {
+        "llm" => Some("NEURON_LLM_RUNTIME"),
+        "tts" => Some("NEURON_TTS_RUNTIME"),
+        "asr" => Some("NEURON_ASR_RUNTIME"),
+        "rerank" => Some("NEURON_RERANK_RUNTIME"),
+        "embedding" => Some("NEURON_EMBEDDING_RUNTIME"),
+        "vision" => Some("NEURON_VISION_RUNTIME"),
+        "chronos2" => Some("NEURON_CHRONOS2_RUNTIME"),
+        "decision" => Some("NEURON_DECISION_RUNTIME"),
+        _ => None,
+    }
+}
+
+/// 加速开关目录里要查的三个字面量（`src/accel.rs` 里做**子串包含**检查）。
+const ACCEL_KNOB_LITERALS: &[&str] = &[
+    "NEURON_LLM_DTYPE",
+    "NEURON_MISTRALRS_ISQ",
+    "NEURON_USE_FLASH_ATTN",
+];
+
+// ---------------------------------------------------------------------------
+// 2. 源码扫描器（手写，**不许**用 regex —— 本 crate 没有那个依赖）
+// ---------------------------------------------------------------------------
+
+fn is_js_space(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\r' | '\n' | '\u{0B}' | '\u{0C}')
+}
+
+fn is_ident_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_'
+}
+
+fn skip_ws(s: &str, mut i: usize) -> usize {
+    let bytes = s.as_bytes();
+    while i < bytes.len() && is_js_space(bytes[i] as char) {
+        i += 1;
+    }
+    i
+}
+
+/// 找「换行 ＋ **恰好** `n` 个空白 ＋ `close`」的终止符 ⇒ ⇒ 返回那个换行的下标。
+///
+/// ⚠️ Node 的正则写的是 `\n\s{12}\},` ⇒ ⇒ **恰好** 12 个空白（不是"至少"）
+/// ⇒ ⇒ 缩进不是 12 空格的臂**闭合不上** ⇒ ⇒ 这就是「吞臂」怪癖的来源。
+fn find_terminator(s: &str, from: usize, n: usize, close: &str) -> Option<usize> {
+    let bytes = s.as_bytes();
+    let mut i = from;
+    while i < bytes.len() {
+        let nl = match s[i..].find('\n') {
+            Some(p) => i + p,
+            None => return None,
+        };
+        let ws_start = nl + 1;
+        let ws_end = ws_start + n;
+        if ws_end <= bytes.len()
+            && bytes[ws_start..ws_end]
+                .iter()
+                .all(|b| is_js_space(*b as char))
+            && s[ws_end..].starts_with(close)
+        {
+            return Some(nl);
+        }
+        i = nl + 1;
+    }
+    None
+}
+
+/// 在 `body` 里找**第一个**形如 `key:` ＋ 空白 ＋ `"…"` 的值
+/// （Node 正则 `/key:\s*"([^"]+)"/` 的语义）。
+fn find_quoted_after_key(body: &str, key: &str) -> Option<String> {
+    let mut from = 0usize;
+    while let Some(p) = body[from..].find(key) {
+        let at = from + p;
+        let after = skip_ws(body, at + key.len());
+        if let Some(rest) = body[after..].strip_prefix('"') {
+            if let Some(end) = rest.find('"') {
+                if end > 0 {
+                    return Some(rest[..end].to_string());
+                }
+            }
+        }
+        from = at + key.len();
+    }
+    None
+}
+
+/// **整个文本里**有没有形如 `key: "value"` 的字面量
+/// （Node 的 `new RegExp('id:\\s*"' + e + '"').test(text)` —— **任意位置**命中即可）。
+fn contains_keyed_literal(text: &str, key: &str, value: &str) -> bool {
+    let needle = format!("\"{}\"", value);
+    let mut from = 0usize;
+    while let Some(p) = text[from..].find(key) {
+        let at = from + p;
+        let after = skip_ws(text, at + key.len());
+        if text[after..].starts_with(&needle) {
+            return true;
+        }
+        from = at + key.len();
+    }
+    false
+}
+
+/// 一枚模型的登记信息（`SupportedModel::info()` 的一条）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModelInfo {
+    pub variant: String,
+    pub id: String,
+    pub capability: String,
+    pub engine_impl: String,
+    pub families: Vec<String>,
+    pub source: String,
+}
+
+/// 能力槽 → 后端（`Capability::engines()` 的一条）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EngineEntry {
+    pub id: String,
+    pub feature: String,
+}
+
+/// 能力槽的后端目录（含**稳定引用**出处）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CapabilityEngines {
+    pub engines: Vec<EngineEntry>,
+    pub source: String,
+}
+
+/// `model_ids_for()` 的一行（展开成「能力槽 × 后端 × 模型」）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModelIdsForRow {
+    pub capability: String,
+    pub engine: String,
+    pub model: String,
+    pub source: String,
+}
+
+/// 解析 `src/models/supported.rs`。
+///
+/// Node 正则：`/Self::([A-Za-z0-9_]+)\s*=>\s*SupportedModelInfo\s*\{([\s\S]*?)\n\s{12}\},/g`
+/// ⇒ ⇒ `id` / `engine` / `engine_impl` **三者任一抠不到就丢弃整条**。
+pub fn parse_supported_models(src: &str) -> Vec<ModelInfo> {
+    let mut out = Vec::new();
+    let mut from = 0usize;
+    while let Some(p) = src[from..].find("Self::") {
+        let at = from + p;
+        from = at + "Self::".len();
+
+        let mut j = at + "Self::".len();
+        let ident_start = j;
+        while j < src.len() {
+            let c = src[j..].chars().next().unwrap();
+            if !is_ident_char(c) {
+                break;
+            }
+            j += c.len_utf8();
+        }
+        if j == ident_start {
+            continue; // 正则要求 1 个以上的标识符字符
+        }
+        let variant = src[ident_start..j].to_string();
+
+        let k = skip_ws(src, j);
+        if !src[k..].starts_with("=>") {
+            continue;
+        }
+        let k = skip_ws(src, k + 2);
+        if !src[k..].starts_with("SupportedModelInfo") {
+            continue;
+        }
+        let k = skip_ws(src, k + "SupportedModelInfo".len());
+        if !src[k..].starts_with('{') {
+            continue;
+        }
+        let body_start = k + 1;
+        let Some(nl) = find_terminator(src, body_start, 12, "},") else {
+            continue;
+        };
+        let body = &src[body_start..nl];
+        from = nl + 1;
+
+        let Some(id) = find_quoted_after_key(body, "id:") else {
+            continue;
+        };
+        let Some(engine) = find_engine_type(body) else {
+            continue;
+        };
+        let Some(engine_impl) = find_quoted_after_key(body, "engine_impl:") else {
+            continue;
+        };
+        let families = parse_families(body);
+
+        let source = format!("neuron:src/models/supported.rs@(id: \"{}\")", id);
+        out.push(ModelInfo {
+            variant,
+            capability: engine.to_lowercase(),
+            id,
+            engine_impl,
+            families,
+            source,
+        });
+    }
+    out
+}
+
+/// Node 正则 `/engine:\s*EngineType::(\w+)/`。
+fn find_engine_type(body: &str) -> Option<String> {
+    let mut from = 0usize;
+    while let Some(p) = body[from..].find("engine:") {
+        let at = from + p;
+        let after = skip_ws(body, at + "engine:".len());
+        if let Some(rest) = body[after..].strip_prefix("EngineType::") {
+            let end = rest.find(|c: char| !is_ident_char(c)).unwrap_or(rest.len());
+            if end > 0 {
+                return Some(rest[..end].to_string());
+            }
+        }
+        from = at + "engine:".len();
+    }
+    None
+}
+
+/// Node 正则 `/families:\s*&\[([^\]]*)\]/` ＋ `split(',')` ＋ 去引号 ＋ 去空。
+fn parse_families(body: &str) -> Vec<String> {
+    let Some(p) = body.find("families:") else {
+        return Vec::new();
+    };
+    let after = skip_ws(body, p + "families:".len());
+    let Some(rest) = body[after..].strip_prefix("&[") else {
+        return Vec::new();
+    };
+    let Some(end) = rest.find(']') else {
+        return Vec::new();
+    };
+    rest[..end]
+        .split(',')
+        .map(|s| {
+            let t = s.trim();
+            let t = t.strip_prefix('"').unwrap_or(t);
+            let t = t.strip_suffix('"').unwrap_or(t);
+            t.to_string()
+        })
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+/// 解析 `src/bench/model_matrix.rs` 的 `Capability::engines()`。
+///
+/// ⚠️ **吞臂怪癖**：Node 正则
+/// `/Capability::(\w+)\s*=>\s*&\[([\s\S]*?)\n\s{12}\],/g`
+/// 的闭合要求「换行 ＋ 恰好 12 个空白 ＋ `],`」⇒ ⇒ 单行臂闭合不上 ⇒ ⇒
+/// **会吞掉下一个臂**。这里**原样复刻**，不许"修正"。
+pub fn parse_capability_engines(src: &str) -> Vec<(String, CapabilityEngines)> {
+    let mut out: Vec<(String, CapabilityEngines)> = Vec::new();
+    let mut from = 0usize;
+    while let Some(p) = src[from..].find("Capability::") {
+        let at = from + p;
+        from = at + "Capability::".len();
+
+        let mut j = at + "Capability::".len();
+        let ident_start = j;
+        while j < src.len() {
+            let c = src[j..].chars().next().unwrap();
+            if !is_ident_char(c) {
+                break;
+            }
+            j += c.len_utf8();
+        }
+        if j == ident_start {
+            continue;
+        }
+        let cap = src[ident_start..j].to_string();
+
+        let k = skip_ws(src, j);
+        if !src[k..].starts_with("=>") {
+            continue;
+        }
+        let k = skip_ws(src, k + 2);
+        if !src[k..].starts_with("&[") {
+            continue;
+        }
+        let body_start = k + 2;
+        let Some(nl) = find_terminator(src, body_start, 12, "],") else {
+            continue;
+        };
+        let body = &src[body_start..nl];
+        from = nl + 1;
+
+        let engines = parse_engine_entries(body);
+        let source = if let Some(first) = engines.first() {
+            format!("neuron:src/bench/model_matrix.rs@(id: \"{}\")", first.id)
+        } else {
+            format!("neuron:src/bench/model_matrix.rs@(Capability::{})", cap)
+        };
+        let value = CapabilityEngines { engines, source };
+
+        // JS 对象：同名键**保留首次插入位置**、值后来者覆盖。
+        match out.iter_mut().find(|(k, _)| *k == cap) {
+            Some(slot) => slot.1 = value,
+            None => out.push((cap, value)),
+        }
+    }
+    out
+}
+
+/// Node 内层正则 `/id:\s*"([^"]+)",\s*\n\s*feature:\s*"([^"]+)"/g`
+/// ⇒ ⇒ **逗号与 `feature:` 之间必须至少有一个换行**。
+fn parse_engine_entries(body: &str) -> Vec<EngineEntry> {
+    let mut out = Vec::new();
+    let mut from = 0usize;
+    while let Some(p) = body[from..].find("id:") {
+        let at = from + p;
+        let after = skip_ws(body, at + "id:".len());
+        let Some(rest) = body[after..].strip_prefix('"') else {
+            from = at + "id:".len();
+            continue;
+        };
+        let Some(end) = rest.find('"') else {
+            break;
+        };
+        let id = rest[..end].to_string();
+        let mut k = after + 1 + end + 1; // 越过闭引号
+        if !body[k..].starts_with(',') {
+            from = at + "id:".len();
+            continue;
+        }
+        k += 1;
+        // `\s*\n\s*` ⇒ ⇒ 空白里**必须**含一个换行。
+        let ws_end = skip_ws(body, k);
+        if !body[k..ws_end].contains('\n') {
+            from = at + "id:".len();
+            continue;
+        }
+        let k2 = skip_ws(body, ws_end);
+        if !body[k2..].starts_with("feature:") {
+            from = at + "id:".len();
+            continue;
+        };
+        let after = skip_ws(body, k2 + "feature:".len());
+        let Some(rest) = body[after..].strip_prefix('"') else {
+            from = at + "id:".len();
+            continue;
+        };
+        let Some(end) = rest.find('"') else {
+            break;
+        };
+        let feature = rest[..end].to_string();
+        from = after + 1 + end + 1;
+        out.push(EngineEntry { id, feature });
+    }
+    out
+}
+
+/// 解析 `src/bench/model_matrix.rs` 的 `model_ids_for()`。
+///
+/// Node 正则：
+/// `/\(Capability::(\w+),\s*"([^"]+)"\)(?:\s*\|\s*\(Capability::\w+,\s*"[^"]+"\))*\s*=>\s*&\[([^\]]*)\]/g`
+///
+/// ⚠️ engine id **必须带引号** ⇒ ⇒ 源码里的 `(Capability::Tts, _)` **匹配不到**
+/// （**不要"修正"** —— 改了输出就不等价了）。
+pub fn parse_model_ids_for(src: &str) -> Vec<ModelIdsForRow> {
+    let mut out = Vec::new();
+    let mut from = 0usize;
+    while let Some(p) = src[from..].find("(Capability::") {
+        let at = from + p;
+        from = at + "(Capability::".len();
+
+        let mut j = at + "(Capability::".len();
+        let ident_start = j;
+        while j < src.len() {
+            let c = src[j..].chars().next().unwrap();
+            if !is_ident_char(c) {
+                break;
+            }
+            j += c.len_utf8();
+        }
+        if j == ident_start {
+            continue;
+        }
+        let cap = src[ident_start..j].to_string();
+
+        let k = skip_ws(src, j);
+        if !src[k..].starts_with(',') {
+            continue;
+        }
+        let k = skip_ws(src, k + 1);
+        let Some(rest) = src[k..].strip_prefix('"') else {
+            continue;
+        };
+        let Some(end) = rest.find('"') else {
+            break;
+        };
+        let first_engine = rest[..end].to_string();
+        let mut k = k + 1 + end + 1;
+        if !src[k..].starts_with(')') {
+            continue;
+        }
+        k += 1;
+
+        // 可选的 `| (Capability::X, "y")` 交替臂。
+        let mut engines = vec![first_engine];
+        loop {
+            let w = skip_ws(src, k);
+            if !src[w..].starts_with('|') {
+                k = w;
+                break;
+            }
+            let w = skip_ws(src, w + 1);
+            if !src[w..].starts_with("(Capability::") {
+                k = w;
+                break;
+            };
+            let mut x = w + "(Capability::".len();
+            let is = x;
+            while x < src.len() {
+                let c = src[x..].chars().next().unwrap();
+                if !is_ident_char(c) {
+                    break;
+                }
+                x += c.len_utf8();
+            }
+            if x == is {
+                k = w;
+                break;
+            }
+            let y = skip_ws(src, x);
+            if !src[y..].starts_with(',') {
+                k = w;
+                break;
+            }
+            let y = skip_ws(src, y + 1);
+            let Some(rest) = src[y..].strip_prefix('"') else {
+                k = w;
+                break;
+            };
+            let Some(end) = rest.find('"') else {
+                k = w;
+                break;
+            };
+            let alt = rest[..end].to_string();
+            let mut z = y + 1 + end + 1;
+            if !src[z..].starts_with(')') {
+                k = w;
+                break;
+            }
+            z += 1;
+            engines.push(alt);
+            k = z;
+        }
+
+        let w = skip_ws(src, k);
+        if !src[w..].starts_with("=>") {
+            continue;
+        }
+        let w = skip_ws(src, w + 2);
+        if !src[w..].starts_with("&[") {
+            continue;
+        }
+        let arr_start = w + 2;
+        let Some(end) = src[arr_start..].find(']') else {
+            continue;
+        };
+        let arr = &src[arr_start..arr_start + end];
+        from = arr_start + end + 1;
+
+        let ids = quoted_strings(arr);
+        for engine in &engines {
+            for id in &ids {
+                out.push(ModelIdsForRow {
+                    capability: cap.clone(),
+                    engine: engine.clone(),
+                    model: id.clone(),
+                    source: format!("neuron:src/bench/model_matrix.rs@(\"{}\")", id),
+                });
+            }
+        }
+    }
+    out
+}
+
+/// 取出全部 `"…"` 片段（Node 的 `m[4].match(/"([^"]+)"/g)`）。
+fn quoted_strings(s: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = s;
+    while let Some(start) = rest.find('"') {
+        rest = &rest[start + 1..];
+        let Some(end) = rest.find('"') else {
+            break;
+        };
+        out.push(rest[..end].to_string());
+        rest = &rest[end + 1..];
+    }
+    out
+}
+
+/// 解析 `src/accel.rs` 里的加速开关字面量（**子串包含**检查）。
+pub fn parse_accel_knobs(src: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for name in ACCEL_KNOB_LITERALS {
+        if src.contains(name) {
+            out.push((
+                (*name).to_string(),
+                format!("neuron:src/accel.rs@({})", name),
+            ));
+        }
+    }
+    out
+}
+// ---------------------------------------------------------------------------
+// 3. 接线状态（从源码判，不靠手写）
+// ---------------------------------------------------------------------------
+
+/// 分派面（运行时选腿的地方）：这里有分支 ⇒ 这个后端**跑得起来**。
+const DISPATCH_FACE: &[&str] = &["src/server/state.rs", "src/capabilities/catalog.rs"];
+/// 登记面（登记「打算有哪个后端」的地方）：这里有 ⇒ 登记了，但未必接线。
+const REGISTRY_FACE: &[&str] = &["src/bench/model_matrix.rs", "src/models/supported.rs"];
+
+/// 分派面里有没有这个引擎的**选择器分支**（`Some("x")` / `"x" =>`）。
+pub fn has_selector_literal(text: &str, id: &str) -> bool {
+    // `Some(\s*"x"\s*)`
+    let needle = "Some(";
+    let mut from = 0usize;
+    while let Some(p) = text[from..].find(needle) {
+        let at = from + p;
+        let k = skip_ws(text, at + needle.len());
+        if let Some(rest) = text[k..].strip_prefix('"') {
+            if let Some(end) = rest.find('"') {
+                if &rest[..end] == id {
+                    let close = skip_ws(text, k + 1 + end + 1);
+                    if text[close..].starts_with(')') {
+                        return true;
+                    }
+                }
+            }
+        }
+        from = at + needle.len();
+    }
+    // `"x"\s*=>`
+    let quoted = format!("\"{}\"", id);
+    let mut from = 0usize;
+    while let Some(p) = text[from..].find(&quoted) {
+        let at = from + p;
+        let k = skip_ws(text, at + quoted.len());
+        if text[k..].starts_with("=>") {
+            return true;
+        }
+        from = at + quoted.len();
+    }
+    false
+}
+
+/// 登记面里有没有这个引擎（`id: "x"` / `engine_impl: "x"`）。
+pub fn has_registry_literal(text: &str, id: &str) -> bool {
+    contains_keyed_literal(text, "id:", id) || contains_keyed_literal(text, "engine_impl:", id)
+}
+
+/// 三档：`wired` / `reserved` / `absent`。
+pub fn classify_wiring(backend_id: &str, dispatch_text: &str, registry_text: &str) -> &'static str {
+    if has_selector_literal(dispatch_text, backend_id) {
+        "wired"
+    } else if has_registry_literal(registry_text, backend_id) {
+        "reserved"
+    } else {
+        "absent"
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 4. 出处回源核对
+// ---------------------------------------------------------------------------
+
+/// 一条出处（`域:路径@(标识)` 或旧式 `域:路径:行号(标识)`）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Citation {
+    pub domain: String,
+    pub path: String,
+    pub ident: Option<String>,
+}
+
+/// 解析出处字符串。⚠️ 两种形式都要认：
+/// * 新式 `域:路径@(标识)` —— **稳定引用**；
+/// * 旧式 `域:路径:行号(标识)` —— 行号**只作导航**，判定仍看标识在不在。
+pub fn parse_citation(citation: &str) -> Option<Citation> {
+    // 新式：`^([a-z]+):([^@]+)@\((.+)\)$`
+    if let Some(at) = citation.find('@') {
+        let head = &citation[..at];
+        let tail = &citation[at + 1..];
+        let (domain, path) = head.split_once(':')?;
+        let ident = tail.strip_prefix('(')?.strip_suffix(')')?;
+        if domain.is_empty() || !domain.chars().all(|c| c.is_ascii_lowercase()) {
+            return None;
+        }
+        if path.is_empty() {
+            return None;
+        }
+        return Some(Citation {
+            domain: domain.to_string(),
+            path: path.to_string(),
+            ident: Some(ident.to_string()),
+        });
+    }
+    // 旧式：`^([a-z]+):([^:]+?)(?::(\d+))?(?:\(([^)]*)\))?$`
+    let (domain, rest) = citation.split_once(':')?;
+    if domain.is_empty() || !domain.chars().all(|c| c.is_ascii_lowercase()) {
+        return None;
+    }
+    let (path, ident) = match rest.rfind('(') {
+        Some(p) if rest.ends_with(')') => (
+            &rest[..p],
+            Some(rest[p + 1..rest.len() - 1].to_string()),
+        ),
+        _ => (rest, None),
+    };
+    // 剥掉旧式的 `:行号`（行号只作导航）。
+    let path = match path.rfind(':') {
+        Some(p) if path[p + 1..].chars().all(|c| c.is_ascii_digit()) && p + 1 < path.len() => {
+            &path[..p]
+        }
+        _ => path,
+    };
+    if path.is_empty() {
+        return None;
+    }
+    Some(Citation {
+        domain: domain.to_string(),
+        path: path.to_string(),
+        ident,
+    })
+}
+
+/// 域 → 根目录。
+fn domain_root(domain: &str, neuron_dir: &Path, shadow_repo: &Path) -> PathBuf {
+    match domain {
+        "neuron" => neuron_dir.to_path_buf(),
+        "host" => shadow_repo
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| shadow_repo.to_path_buf()),
+        _ => shadow_repo.to_path_buf(),
+    }
+}
+
+/// 出处 → 磁盘上的文件（解析不出／文件不在 ⇒ `None`）。
+pub fn citation_file(citation: &str, neuron_dir: &Path, shadow_repo: &Path) -> Option<PathBuf> {
+    let c = parse_citation(citation)?;
+    let file = domain_root(&c.domain, neuron_dir, shadow_repo).join(&c.path);
+    if file.exists() {
+        Some(file)
+    } else {
+        None
+    }
+}
+
+/// 核对一条出处。⚠️ **只看标识在不在那个文件里**（行号不参与判定）。
+pub fn verify_citation(citation: &str, neuron_dir: &Path, shadow_repo: &Path) -> Result<(), String> {
+    let Some(c) = parse_citation(citation) else {
+        return Err(format!("出处格式不认识：{}", citation));
+    };
+    let file = domain_root(&c.domain, neuron_dir, shadow_repo).join(&c.path);
+    let Ok(text) = std::fs::read_to_string(&file) else {
+        return Err(format!("出处文件不存在：{}", citation));
+    };
+    if let Some(ident) = c.ident.as_deref() {
+        if !ident.is_empty() && !text.contains(ident) {
+            return Err(format!(
+                "出处标识在 {} 指向的文件里找不到：{}",
+                citation, ident
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn verify_all_citations(
+    citations: &[String],
+    neuron_dir: &Path,
+    shadow_repo: &Path,
+    where_: &str,
+) -> Vec<String> {
+    let mut bad = Vec::new();
+    for c in citations {
+        if let Err(why) = verify_citation(c, neuron_dir, shadow_repo) {
+            bad.push(format!("{}: {}", where_, why));
+        }
+    }
+    bad
+}
+
+// ---------------------------------------------------------------------------
+// 5. 静态判定（status / reason）
+// ---------------------------------------------------------------------------
+
+/// `staticStatus` 的结果。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StaticStatus {
+    pub status: String,
+    pub reason: String,
+    /// 只有**兜底那一支**（android）会给出 `Some`；其余支恒 `None`
+    /// ⇒ ⇒ 落进 cell 时按 `!== false` 处理（恒 true）。
+    pub product_channel_ready: Option<bool>,
+    /// 同上：只有兜底那一支会给出 `Some`。
+    pub bench_only_features: Option<Vec<String>>,
+}
+
+/// `staticStatus` —— **判定顺序**就是 Node 源码里的顺序（先命中先返回）。
+///
+/// `backend` / `knobs` / `channel` 用保序 JSON（`Json`），
+/// 这样透传字段的键序与输入文件一致。
+pub fn static_status(
+    backend: &Json,
+    accel_id: &str,
+    knobs: &Json,
+    channel: &Json,
+    platform_id: &str,
+    model_id: &str,
+    model_capability: &str,
+    host_has_model: &dyn Fn(&str, &str) -> bool,
+) -> StaticStatus {
+    let wiring = backend
+        .get("wiring_derived")
+        .and_then(Json::as_str)
+        .unwrap_or("wired");
+    let note = backend
+        .get("model_notes")
+        .and_then(|m| m.get(model_id))
+        .and_then(Json::as_str)
+        .map(str::to_string);
+
+    // ⓪ **后端在 neuron 里的接线状态** —— 最根本的一层。
+    if wiring == "absent" {
+        return StaticStatus {
+            status: "not-in-neuron".to_string(),
+            reason: "neuron 源码里没有这个后端（登记面与分派面都找不到它）⇒ ⇒ 这一格不存在"
+                .to_string(),
+            product_channel_ready: None,
+            bench_only_features: None,
+        };
+    }
+    if wiring == "reserved" {
+        let base = backend
+            .get("wiring_reason")
+            .and_then(Json::as_str)
+            .unwrap_or("neuron 只登记了这个后端位，运行时未接线");
+        let channel_id = channel.get("id").and_then(Json::as_str).unwrap_or("");
+        let mut reason = base.to_string();
+        if let Some(n) = &note {
+            reason.push('｜');
+            reason.push_str(n);
+        }
+        reason.push_str(&format!(
+            "｜渠道 {} 就算带上 feature 也跑不起来（缺的是接线，不是 feature）",
+            channel_id
+        ));
+        return StaticStatus {
+            status: "not-wired".to_string(),
+            reason,
+            product_channel_ready: None,
+            bench_only_features: None,
+        };
+    }
+
+    // ⚠️ **产品渠道带了什么** ≠ **bench 侧那份独立 neuron 实例带了什么**。
+    let channel_features = channel.str_list("neuron_features");
+    let knob = knobs.get(accel_id);
+    let tier_bench = knob.map(|k| k.str_list("bench_features")).unwrap_or_default();
+    let backend_bench = backend.str_list("bench_features");
+    // 去重（保持首次出现顺序）后减去产品渠道已带的。
+    let mut bench_only: Vec<String> = Vec::new();
+    for f in backend_bench.iter().chain(tier_bench.iter()) {
+        if !bench_only.contains(f) {
+            bench_only.push(f.clone());
+        }
+    }
+    bench_only.retain(|f| !channel_features.contains(f));
+
+    let mut available = channel_features.clone();
+    for f in &bench_only {
+        if !available.contains(f) {
+            available.push(f.clone());
+        }
+    }
+    let backend_features = backend.str_list("neuron_features");
+    let missing: Vec<String> = backend_features
+        .iter()
+        .filter(|f| !available.contains(f))
+        .cloned()
+        .collect();
+    if !missing.is_empty() {
+        let channel_id = channel.get("id").and_then(Json::as_str).unwrap_or("");
+        return StaticStatus {
+            status: "not-in-channel".to_string(),
+            reason: format!(
+                "渠道 {} 不含 neuron feature：{}（要跑这一格得先出带这些 feature 的构建）",
+                channel_id,
+                missing.join(", ")
+            ),
+            product_channel_ready: None,
+            bench_only_features: None,
+        };
+    }
+
+    let backend_id = backend.get("id").and_then(Json::as_str).unwrap_or("");
+    if backend_id == "litert" {
+        return StaticStatus {
+            status: "not-on-android".to_string(),
+            reason: "LiteRT-LM 的运行时产物今天只有 Windows 版，Android 侧没有可跑产物".to_string(),
+            product_channel_ready: None,
+            bench_only_features: None,
+        };
+    }
+
+    if let Some(k) = knob {
+        if k.get("android_available").and_then(Json::as_bool) == Some(false)
+            && platform_id == "android"
+        {
+            let reason = k
+                .get("android_reason")
+                .and_then(Json::as_str)
+                .unwrap_or("该加速开关在本平台不可用");
+            return StaticStatus {
+                status: "not-on-android".to_string(),
+                reason: reason.to_string(),
+                product_channel_ready: None,
+                bench_only_features: None,
+            };
+        }
+    }
+
+    if platform_id == "windows" {
+        return if host_has_model(model_capability, model_id) {
+            StaticStatus {
+                status: "ready".to_string(),
+                reason: "本机模型库里就有这枚权重".to_string(),
+                product_channel_ready: None,
+                bench_only_features: None,
+            }
+        } else {
+            StaticStatus {
+                status: "needs-assets".to_string(),
+                reason: format!(
+                    "本机模型库里没有这枚权重（~/.neuron/models/{}/{}）",
+                    model_capability, model_id
+                ),
+                product_channel_ready: None,
+                bench_only_features: None,
+            }
+        };
+    }
+
+    // 兜底（android）。
+    let channel_id = channel.get("id").and_then(Json::as_str).unwrap_or("");
+    let mut reason =
+        "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）"
+            .to_string();
+    if let Some(n) = &note {
+        reason.push('｜');
+        reason.push_str(n);
+    }
+    if !bench_only.is_empty() {
+        reason.push_str(&format!(
+            "｜这一档靠 **bench 侧独立 neuron 实例**额外开的 {}（产品渠道 {} 今天还没带 ⇒ ⇒ 那一跳登记在 known_gaps）",
+            bench_only.join("、"),
+            channel_id
+        ));
+    }
+    StaticStatus {
+        status: "needs-device-weights".to_string(),
+        reason,
+        product_channel_ready: Some(bench_only.is_empty()),
+        bench_only_features: Some(bench_only),
+    }
+}
+
+/// 某个加速开关在某个渠道上成不成立。
+pub fn accel_applies(accel_id: &str, knobs: &Json, channel: &Json, platform_id: &str) -> bool {
+    let Some(sw) = knobs.get(accel_id) else {
+        return false;
+    };
+    // ⚠️ 目录里可以写死这一族加速档只属于哪个平台 ⇒ ⇒ 由**目录**说了算。
+    if let Some(platforms) = sw.get("platforms").and_then(Json::as_array) {
+        if !platforms
+            .iter()
+            .any(|p| p.as_str() == Some(platform_id))
+        {
+            return false;
+        }
+    }
+    let knob = sw.get("knob").and_then(Json::as_str).unwrap_or("");
+    if knob == "device" {
+        let value = accel_id.split('=').nth(1).unwrap_or("");
+        return match value {
+            "cpu" => true,
+            "vulkan" => platform_id == "android",
+            "cuda" => channel.get("gpu_backend").and_then(Json::as_str) == Some("cuda"),
+            _ => false,
+        };
+    }
+    if knob == "flash-attn" {
+        return channel.str_list("neuron_features").iter().any(|f| f == "flash-attn");
+    }
+    true
+}
+
+/// 宿主上有没有这枚模型的权重（Windows 侧就在本机的模型库里）。
+pub fn host_has_model(capability: &str, model_id: &str) -> bool {
+    let home = std::env::var("USERPROFILE")
+        .ok()
+        .or_else(|| std::env::var("HOME").ok())
+        .unwrap_or_default();
+    if home.is_empty() {
+        return false;
+    }
+    Path::new(&home)
+        .join(".neuron")
+        .join("models")
+        .join(capability)
+        .join(model_id)
+        .exists()
+}
+
+// ---------------------------------------------------------------------------
+// 6. localeCompare 复刻
+// ---------------------------------------------------------------------------
+
+/// JS `String.prototype.localeCompare` 的复刻。
+///
+/// ⚠️ ICU 区域序的三条口径（对本仓数据全部成立）：
+/// * **标点 < 数字 < 字母**（ASCII 字节序恰好也是这个顺序）；
+/// * **大小写在主键上等价**（`Qwen/…` 与 `qwen…` 的主键相同）；
+/// * 主键相同再按原串 tie-break（golden 的数据里没有"只差大小写"的冲突）。
+///
+/// ⇒ ⇒ 实现：**先按小写形式的字节序比，小写相同再按原串 tie-break**。
+/// （golden 的 51 个 model id ＋ 每个 model 下的 backend 分组 ＋ accel 分组都验证过。）
+pub fn locale_compare(a: &str, b: &str) -> std::cmp::Ordering {
+    let la = a.to_lowercase();
+    let lb = b.to_lowercase();
+    la.cmp(&lb).then_with(|| a.cmp(b))
+}
+
+// ---------------------------------------------------------------------------
+// 7. 组矩阵
+// ---------------------------------------------------------------------------
+
+struct Pair {
+    model: String,
+    backend: String,
+    sources: Vec<String>,
+}
+
+/// 造出 `models` × `backends` 的对照表（**插入序**；models 先、modelIdsFor 后）。
+fn build_pairs(models: &[ModelInfo], model_ids_for: &[ModelIdsForRow]) -> Vec<Pair> {
+    let mut pairs: Vec<Pair> = Vec::new();
+    let mut index: HashMap<String, usize> = HashMap::new();
+    let mut add = |model: &str, backend: &str, source: &str| {
+        let key = format!("{}|{}", model, backend);
+        let idx = match index.get(&key) {
+            Some(i) => *i,
+            None => {
+                pairs.push(Pair {
+                    model: model.to_string(),
+                    backend: backend.to_string(),
+                    sources: Vec::new(),
+                });
+                let i = pairs.len() - 1;
+                index.insert(key, i);
+                i
+            }
+        };
+        if !source.is_empty() && !pairs[idx].sources.iter().any(|s| s == source) {
+            pairs[idx].sources.push(source.to_string());
+        }
+    };
+    for m in models {
+        add(&m.id, &m.engine_impl, &m.source);
+    }
+    for row in model_ids_for {
+        add(&row.model, &row.engine, &row.source);
+    }
+    pairs
+}
+
+/// 组格子（**四层循环**：platform → channel → pair → backend 的加速开关）。
+/// 取一个格子上的字符串字段（没有 ⇒ 空串）。
+fn cell_str<'a>(c: &'a Json, k: &str) -> &'a str {
+    c.get(k).and_then(Json::as_str).unwrap_or("")
+}
+
+fn build_cells(
+    models: &[ModelInfo],
+    pairs: &[Pair],
+    backends: &Json,
+    channels: &Json,
+    knobs: &Json,
+) -> Vec<Json> {
+    let mut neurons_by_id: HashMap<&str, &ModelInfo> = HashMap::new();
+    for m in models {
+        neurons_by_id.insert(m.id.as_str(), m);
+    }
+    let backend_list = backends.get("backends").and_then(Json::as_array);
+    let channel_list = channels.get("channels").and_then(Json::as_array);
+
+    let mut cells: Vec<Json> = Vec::new();
+    for (platform_id, _label, platform_channels, _host_kind) in PLATFORMS {
+        let Some(channel_list) = channel_list else {
+            continue;
+        };
+        for channel in channel_list {
+            let channel_id = channel.get("id").and_then(Json::as_str).unwrap_or("");
+            if !platform_channels.contains(&channel_id) {
+                continue;
+            }
+            for pair in pairs {
+                let Some(model) = neurons_by_id.get(pair.model.as_str()) else {
+                    continue;
+                };
+                let Some(backend) = backend_list.and_then(|bl| {
+                    bl.iter().find(|b| {
+                        b.get("id").and_then(Json::as_str) == Some(pair.backend.as_str())
+                    })
+                }) else {
+                    continue;
+                };
+                let accel_list: Vec<Json> = backend
+                    .get("accel_switches")
+                    .and_then(Json::as_array)
+                    .map(|a| a.to_vec())
+                    .unwrap_or_default();
+                for accel_v in accel_list {
+                    let Some(accel) = accel_v.as_str() else {
+                        continue;
+                    };
+                    if !accel_applies(accel, knobs, channel, platform_id) {
+                        continue;
+                    }
+                    let st = static_status(
+                        backend,
+                        accel,
+                        knobs,
+                        channel,
+                        platform_id,
+                        &model.id,
+                        &model.capability,
+                        &host_has_model,
+                    );
+                    let knob_spec = knobs.get(accel).cloned().unwrap_or(Json::Null);
+                    let mut source: Vec<Json> = pair
+                        .sources
+                        .iter()
+                        .map(|s| Json::Str(s.clone()))
+                        .collect();
+                    if let Some(arr) = backend.get("source").and_then(Json::as_array) {
+                        source.extend(arr.iter().cloned());
+                    }
+                    let cell = Json::Obj(vec![
+                        (
+                            "id".to_string(),
+                            Json::Str(format!(
+                                "{}:{}:{}@{}/{}",
+                                platform_id, channel_id, pair.model, pair.backend, accel
+                            )),
+                        ),
+                        ("platform".to_string(), Json::Str(platform_id.to_string())),
+                        ("channel".to_string(), Json::Str(channel_id.to_string())),
+                        (
+                            "channel_gpu_backend".to_string(),
+                            channel
+                                .get("gpu_backend")
+                                .filter(|v| !v.is_null())
+                                .cloned()
+                                .unwrap_or(Json::Null),
+                        ),
+                        ("model".to_string(), Json::Str(pair.model.clone())),
+                        ("capability".to_string(), Json::Str(model.capability.clone())),
+                        ("backend".to_string(), Json::Str(pair.backend.clone())),
+                        (
+                            "backend_family".to_string(),
+                            backend.get("family").cloned().unwrap_or(Json::Null),
+                        ),
+                        ("accel".to_string(), Json::Str(accel.to_string())),
+                        (
+                            "accel_kind".to_string(),
+                            knob_spec
+                                .get("kind")
+                                .filter(|v| !v.is_null())
+                                .cloned()
+                                .unwrap_or_else(|| Json::Str("off".to_string())),
+                        ),
+                        (
+                            "accel_env".to_string(),
+                            knob_spec
+                                .get("env")
+                                .filter(|v| !v.is_null())
+                                .cloned()
+                                .unwrap_or(Json::Null),
+                        ),
+                        (
+                            "runtime_env".to_string(),
+                            match runtime_env_for(&model.capability) {
+                                Some(e) => Json::Str(e.to_string()),
+                                None => Json::Null,
+                            },
+                        ),
+                        (
+                            "neuron_engine_impl".to_string(),
+                            Json::Str(model.engine_impl.clone()),
+                        ),
+                        ("status".to_string(), Json::Str(st.status.clone())),
+                        ("status_reason".to_string(), Json::Str(st.reason.clone())),
+                        (
+                            "product_channel_ready".to_string(),
+                            Json::Bool(st.product_channel_ready != Some(false)),
+                        ),
+                        (
+                            "bench_only_features".to_string(),
+                            Json::Arr(
+                                st.bench_only_features
+                                    .unwrap_or_default()
+                                    .into_iter()
+                                    .map(Json::Str)
+                                    .collect(),
+                            ),
+                        ),
+                        ("source".to_string(), Json::Arr(source)),
+                    ]);
+                    cells.push(cell);
+                }
+            }
+        }
+    }
+
+    // buildCells 内的第一次排序：platform → channel → model → backend → accel。
+    cells.sort_by(|a, b| {
+
+        locale_compare(cell_str(a, "platform"), cell_str(b, "platform"))
+            .then_with(|| locale_compare(cell_str(a, "channel"), cell_str(b, "channel")))
+            .then_with(|| locale_compare(cell_str(a, "model"), cell_str(b, "model")))
+            .then_with(|| locale_compare(cell_str(a, "backend"), cell_str(b, "backend")))
+            .then_with(|| locale_compare(cell_str(a, "accel"), cell_str(b, "accel")))
+    });
+
+    // main 里的第二次排序：**只按 model → backend → accel**（JS sort 稳定 ⇒
+    // 同键保持前一次顺序 ⇒ 平台/渠道顺序由第一次排序留下）。
+    cells.sort_by(|a, b| {
+
+        locale_compare(cell_str(a, "model"), cell_str(b, "model"))
+            .then_with(|| locale_compare(cell_str(a, "backend"), cell_str(b, "backend")))
+            .then_with(|| locale_compare(cell_str(a, "accel"), cell_str(b, "accel")))
+    });
+
+    cells
+}
+// ---------------------------------------------------------------------------
+// 8. 主推导
+// ---------------------------------------------------------------------------
+
+/// 定位 neuron 源码目录。
+///
+/// 顺序：显式 > 环境变量 `NEURON_DIR` > shadow 仓同级 `../neuron` >
+/// `C:\Projects\iBLOC\neuron`。命中判据：`<dir>/src/models/supported.rs` 存在。
+pub fn locate_neuron_dir(explicit: Option<&str>, shadow_repo: &Path) -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Some(e) = explicit {
+        candidates.push(PathBuf::from(e));
+    }
+    if let Ok(env) = std::env::var("NEURON_DIR") {
+        if !env.is_empty() {
+            candidates.push(PathBuf::from(env));
+        }
+    }
+    if let Some(parent) = shadow_repo.parent() {
+        candidates.push(parent.join("neuron"));
+    }
+    candidates.push(PathBuf::from(r"C:\Projects\iBLOC\neuron"));
+
+    for c in candidates {
+        let dir = if c.is_absolute() {
+            c
+        } else {
+            std::env::current_dir().unwrap_or_default().join(c)
+        };
+        if dir.join("src").join("models").join("supported.rs").exists() {
+            return Some(dir);
+        }
+    }
+    None
+}
+
+fn read_text(path: &Path) -> Result<String, String> {
+    std::fs::read_to_string(path).map_err(|e| format!("读不到文件 {}：{}", path.display(), e))
+}
+
+/// 推导的内部实现（**保序** JSON ⇒ 顶层键序与 golden 一致）。
+pub fn derive_matrix_ordered(opts: &MatrixDeriveOptions) -> Result<(Json, DeriveStats), Vec<String>> {
+    let neuron_dir = &opts.neuron_dir;
+    let shadow_repo = &opts.shadow_repo;
+
+    let mut problems: Vec<String> = Vec::new();
+
+    let supported_src = match read_text(&neuron_dir.join("src/models/supported.rs")) {
+        Ok(t) => t,
+        Err(e) => return Err(vec![e]),
+    };
+    let matrix_src = match read_text(&neuron_dir.join("src/bench/model_matrix.rs")) {
+        Ok(t) => t,
+        Err(e) => return Err(vec![e]),
+    };
+    let accel_src = match read_text(&neuron_dir.join("src/accel.rs")) {
+        Ok(t) => t,
+        Err(e) => return Err(vec![e]),
+    };
+    let config_src = match read_text(&neuron_dir.join("src/config.rs")) {
+        Ok(t) => t,
+        Err(e) => return Err(vec![e]),
+    };
+
+    let models = parse_supported_models(&supported_src);
+    let cap_engines = parse_capability_engines(&matrix_src);
+    let model_ids_for = parse_model_ids_for(&matrix_src);
+    let accel_knobs = parse_accel_knobs(&accel_src);
+
+    if models.is_empty() {
+        return Err(vec!["supported.rs 解析出 0 枚模型 ⇒ 判不了".to_string()]);
+    }
+    if model_ids_for.is_empty() {
+        return Err(vec!["model_matrix.rs 解析出 0 行 ⇒ 判不了".to_string()]);
+    }
+
+    // ---- 输入目录（**保序解析**：透传对象的键序必须原样留着） ----
+    let backends_text = match read_text(&opts.backends_path) {
+        Ok(t) => t,
+        Err(e) => return Err(vec![e]),
+    };
+    let channels_text = match read_text(&opts.channels_path) {
+        Ok(t) => t,
+        Err(e) => return Err(vec![e]),
+    };
+    let changes: Option<Json> = match &opts.changes_path {
+        Some(p) => match std::fs::read_to_string(p) {
+            Ok(t) => match ordered::parse(&t) {
+                Ok(v) => Some(v),
+                Err(e) => return Err(vec![format!("改动清单解析失败 {}：{}", p.display(), e)]),
+            },
+            Err(_) => None,
+        },
+        None => None,
+    };
+
+    let backends_json: Json = match ordered::parse(&backends_text) {
+        Ok(v) => v,
+        Err(e) => return Err(vec![format!("后端目录解析失败：{}", e)]),
+    };
+    let channels_json: Json = match ordered::parse(&channels_text) {
+        Ok(v) => v,
+        Err(e) => return Err(vec![format!("渠道表解析失败：{}", e)]),
+    };
+
+    let knobs = backends_json
+        .get("accel_switches")
+        .cloned()
+        .unwrap_or(Json::Obj(Vec::new()));
+
+    // ---- 后端接线状态：从 neuron 源码判，再与目录里的声明对账 ----
+    let dispatch_text = join_face(neuron_dir, DISPATCH_FACE);
+    let registry_text = join_face(neuron_dir, REGISTRY_FACE);
+
+    let mut backends_list: Vec<Json> = backends_json
+        .get("backends")
+        .and_then(Json::as_array)
+        .map(|a| a.to_vec())
+        .unwrap_or_default();
+    for b in backends_list.iter_mut() {
+        let id = b.get("id").and_then(Json::as_str).unwrap_or("").to_string();
+        let derived = classify_wiring(&id, &dispatch_text, &registry_text);
+        if let Json::Obj(map) = b {
+            map.push(("wiring_derived".to_string(), Json::Str(derived.to_string())));
+        }
+        let declared = b
+            .get("wiring")
+            .and_then(Json::as_str)
+            .unwrap_or("wired")
+            .to_string();
+        if declared != derived {
+            problems.push(format!(
+                "backend {} 的接线声明（{}）与源码判定（{}）不一致 ⇒ ⇒ 目录里的 wiring 字段过期了（neuron 侧接线状态变了）",
+                id, declared, derived
+            ));
+        }
+    }
+
+    // ---- 出处回源核对 ----
+    for b in &backends_list {
+        let id = b.get("id").and_then(Json::as_str).unwrap_or("");
+        problems.extend(verify_all_citations(
+            &b.str_list("source"),
+            neuron_dir,
+            shadow_repo,
+            &format!("backend {}", id),
+        ));
+    }
+    if let Some(changes_json) = &changes {
+        if let Some(ch) = changes_json.get("changes").and_then(Json::as_array) {
+            for c in ch {
+                let file = c.get("file").and_then(Json::as_str).unwrap_or("");
+                let citations: Vec<String> = c
+                    .str_list("anchors")
+                    .iter()
+                    .map(|a| format!("neuron:{}@({})", file, a))
+                    .collect();
+                problems.extend(verify_all_citations(
+                    &citations,
+                    neuron_dir,
+                    shadow_repo,
+                    &format!("改动清单 {}", file),
+                ));
+            }
+        }
+    }
+    if let Some(knobs_map) = knobs.as_obj() {
+        for (id, sw) in knobs_map {
+            problems.extend(verify_all_citations(
+                &sw.str_list("source"),
+                neuron_dir,
+                shadow_repo,
+                &format!("accel {}", id),
+            ));
+        }
+    }
+
+    // ---- 集合对账 ----
+    let mut neuron_engine_ids: Vec<String> = Vec::new();
+    for (_, c) in &cap_engines {
+        for e in &c.engines {
+            if !neuron_engine_ids.contains(&e.id) {
+                neuron_engine_ids.push(e.id.clone());
+            }
+        }
+    }
+    for r in &model_ids_for {
+        if !neuron_engine_ids.contains(&r.engine) {
+            neuron_engine_ids.push(r.engine.clone());
+        }
+    }
+    for m in &models {
+        if !neuron_engine_ids.contains(&m.engine_impl) {
+            neuron_engine_ids.push(m.engine_impl.clone());
+        }
+    }
+    for b in &backends_list {
+        let id = b.get("id").and_then(Json::as_str).unwrap_or("");
+        if !neuron_engine_ids.iter().any(|e| e == id) {
+            problems.push(format!(
+                "backend {} 不是 neuron 源码里的任何一个后端（engine_impl）",
+                id
+            ));
+        }
+    }
+    for m in &models {
+        let has = backends_list.iter().any(|b| {
+            b.get("id").and_then(Json::as_str) == Some(m.engine_impl.as_str())
+        });
+        if !has {
+            problems.push(format!(
+                "neuron 的后端 {}（模型 {}）不在 Android 后端目录里",
+                m.engine_impl, m.id
+            ));
+        }
+    }
+    for b in &backends_list {
+        let id = b.get("id").and_then(Json::as_str).unwrap_or("");
+        for a in b.str_list("accel_switches") {
+            if knobs.get(a.as_str()).is_none() {
+                problems.push(format!("backend {} 引用了未定义的加速开关 {}", id, a));
+            }
+        }
+    }
+    if let Some(knobs_map) = knobs.as_obj() {
+        for (id, _) in knobs_map {
+            let used = backends_list.iter().any(|b| {
+                b.str_list("accel_switches").iter().any(|a| a == id)
+            });
+            if !used {
+                problems.push(format!("加速开关 {} 没有任何后端用它", id));
+            }
+        }
+    }
+    if let Some(knobs_map) = knobs.as_obj() {
+        for (id, sw) in knobs_map {
+            let var_name = sw
+                .get("env")
+                .and_then(Json::as_str)
+                .unwrap_or("")
+                .split('=')
+                .next()
+                .unwrap_or("")
+                .to_string();
+            if !var_name.is_empty()
+                && !accel_src.contains(&var_name)
+                && !config_src.contains(&var_name)
+            {
+                problems.push(format!(
+                    "加速开关 {} 的环境变量 {} 在 neuron 源码里找不到",
+                    id, var_name
+                ));
+            }
+        }
+    }
+    if let Some(knobs_map) = knobs.as_obj() {
+        for (id, sw) in knobs_map {
+            let Some(values_source) = sw.get("values_source").and_then(Json::as_str) else {
+                continue;
+            };
+            let Some(file) = citation_file(values_source, neuron_dir, shadow_repo) else {
+                problems.push(format!(
+                    "加速开关 {} 的 values_source 指向的文件不存在：{}",
+                    id, values_source
+                ));
+                continue;
+            };
+            let value = id.split('=').nth(1);
+            if let Some(value) = value {
+                let Ok(text) = std::fs::read_to_string(&file) else {
+                    continue;
+                };
+                if !text.contains(&format!("\"{}\"", value)) {
+                    problems.push(format!(
+                        "加速开关 {} 的取值 {} 在 {} 指向的文件里找不到 ⇒ ⇒ neuron 不认这一档",
+                        id, value, values_source
+                    ));
+                }
+            }
+        }
+    }
+
+    if !problems.is_empty() {
+        return Err(problems);
+    }
+
+    // ---- 组矩阵 ----
+    let pairs = build_pairs(&models, &model_ids_for);
+    let cells = build_cells(&models, &pairs, &backends_json, &channels_json, &knobs);
+
+    let stats = DeriveStats {
+        models: models.len(),
+        model_backend_pairs: {
+            let mut set: Vec<String> = Vec::new();
+            for c in &cells {
+                let key = format!("{}|{}", cell_str(c, "model"), cell_str(c, "backend"));
+                if !set.contains(&key) {
+                    set.push(key);
+                }
+            }
+            set.len()
+        },
+        cells: cells.len(),
+        ready: cells
+            .iter()
+            .filter(|c| c.get("status").and_then(Json::as_str) == Some("ready"))
+            .count(),
+    };
+
+    // ---- 装配顶层（**键序必须与 golden 一致**） ----
+    let mut out: Vec<(String, Json)> = Vec::new();
+    out.push((
+        "schema".to_string(),
+        Json::Str("shadow.neuron-android-matrix/1".to_string()),
+    ));
+    out.push((
+        "generated_at".to_string(),
+        Json::Str(ordered::now_iso8601_millis()),
+    ));
+    out.push((
+        "generator".to_string(),
+        Json::Str("scripts/gen-neuron-android-matrix.mjs".to_string()),
+    ));
+    out.push((
+        "neuron_dir".to_string(),
+        Json::Str(neuron_dir.display().to_string()),
+    ));
+    // device：后端目录里的原样透传（键序原样）。
+    out.push((
+        "device".to_string(),
+        backends_json.get("device").cloned().unwrap_or(Json::Null),
+    ));
+    // platforms
+    out.push((
+        "platforms".to_string(),
+        Json::Arr(
+            PLATFORMS
+                .iter()
+                .map(|(id, label, channels, host_kind)| {
+                    Json::Obj(vec![
+                        ("id".to_string(), Json::Str((*id).to_string())),
+                        ("label".to_string(), Json::Str((*label).to_string())),
+                        (
+                            "channels".to_string(),
+                            Json::Arr(
+                                channels
+                                    .iter()
+                                    .map(|c| Json::Str((*c).to_string()))
+                                    .collect(),
+                            ),
+                        ),
+                        ("host_kind".to_string(), Json::Str((*host_kind).to_string())),
+                    ])
+                })
+                .collect(),
+        ),
+    ));
+    // channels
+    out.push((
+        "channels".to_string(),
+        Json::Arr(
+            channels_json
+                .get("channels")
+                .and_then(Json::as_array)
+                .map(|arr| {
+                    arr.iter()
+                        .map(|c| {
+                            Json::Obj(vec![
+                                (
+                                    "id".to_string(),
+                                    Json::Str(
+                                        c.get("id").and_then(Json::as_str).unwrap_or("").to_string(),
+                                    ),
+                                ),
+                                (
+                                    "host".to_string(),
+                                    Json::Str(
+                                        c.get("host").and_then(Json::as_str).unwrap_or("").to_string(),
+                                    ),
+                                ),
+                                (
+                                    "platforms".to_string(),
+                                    c.get("platforms").cloned().unwrap_or(Json::Null),
+                                ),
+                                (
+                                    "neuron_features".to_string(),
+                                    c.get("neuron_features").cloned().unwrap_or(Json::Null),
+                                ),
+                                (
+                                    "gpu_backend".to_string(),
+                                    match c.get("gpu_backend") {
+                                        Some(v) if !v.is_null() => v.clone(),
+                                        _ => Json::Null,
+                                    },
+                                ),
+                            ])
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+        ),
+    ));
+    // sources（硬编码 7 条）
+    out.push(("sources".to_string(), sources_block()));
+    // accel_knobs
+    out.push((
+        "accel_knobs".to_string(),
+        Json::Obj(
+            accel_knobs
+                .into_iter()
+                .map(|(k, v)| (k, Json::Str(v)))
+                .collect(),
+        ),
+    ));
+    // neuron_changes（原样透传；不存在 ⇒ null）
+    out.push(("neuron_changes".to_string(), changes.unwrap_or(Json::Null)));
+    // neuron_capability_engines
+    out.push((
+        "neuron_capability_engines".to_string(),
+        Json::Obj(
+            cap_engines
+                .iter()
+                .map(|(cap, c)| {
+                    (
+                        cap.clone(),
+                        Json::Obj(vec![
+                            (
+                                "engines".to_string(),
+                                Json::Arr(
+                                    c.engines
+                                        .iter()
+                                        .map(|e| {
+                                            Json::Obj(vec![
+                                                ("id".to_string(), Json::Str(e.id.clone())),
+                                                (
+                                                    "feature".to_string(),
+                                                    Json::Str(e.feature.clone()),
+                                                ),
+                                            ])
+                                        })
+                                        .collect(),
+                                ),
+                            ),
+                            ("source".to_string(), Json::Str(c.source.clone())),
+                        ]),
+                    )
+                })
+                .collect(),
+        ),
+    ));
+    // models
+    out.push((
+        "models".to_string(),
+        Json::Arr(
+            models
+                .iter()
+                .map(|m| {
+                    Json::Obj(vec![
+                        ("variant".to_string(), Json::Str(m.variant.clone())),
+                        ("id".to_string(), Json::Str(m.id.clone())),
+                        ("capability".to_string(), Json::Str(m.capability.clone())),
+                        ("engine_impl".to_string(), Json::Str(m.engine_impl.clone())),
+                        (
+                            "families".to_string(),
+                            Json::Arr(m.families.iter().cloned().map(Json::Str).collect()),
+                        ),
+                        ("source".to_string(), Json::Str(m.source.clone())),
+                    ])
+                })
+                .collect(),
+        ),
+    ));
+    // backends（原样 ＋ 末尾追加 `wiring_derived`）
+    out.push(("backends".to_string(), Json::Arr(backends_list)));
+    // accel_switches（原样透传）
+    out.push(("accel_switches".to_string(), knobs));
+    // cells
+    out.push(("cells".to_string(), Json::Arr(cells)));
+    // stats
+    out.push((
+        "stats".to_string(),
+        Json::Obj(vec![
+            ("models".to_string(), Json::num_i64(stats.models as i64)),
+            (
+                "model_backend_pairs".to_string(),
+                Json::num_i64(stats.model_backend_pairs as i64),
+            ),
+            ("cells".to_string(), Json::num_i64(stats.cells as i64)),
+            ("ready".to_string(), Json::num_i64(stats.ready as i64)),
+        ]),
+    ));
+
+    Ok((Json::Obj(out), stats))
+}
+
+/// 硬编码的 7 条来源（**逐字照抄** Node 源码）。
+fn sources_block() -> Json {
+    let rows: Vec<(&str, &str, &str)> = vec![
+        (
+            "S1",
+            "neuron:src/models/supported.rs",
+            "neuron 编译期支持的**每一枚模型**（`SupportedModel::info()`：id / 能力槽 / 引擎实现 / 架构族）",
+        ),
+        (
+            "S2",
+            "neuron:src/bench/model_matrix.rs",
+            "neuron 自己那份「**同一个模型 × 每个能服务它的后端**」矩阵（`Capability::engines()` ＋ `model_ids_for()`）",
+        ),
+        (
+            "S3",
+            "neuron:src/accel.rs",
+            "neuron 的加速开关字面量（`NEURON_LLM_DTYPE` / `NEURON_MISTRALRS_ISQ` / `NEURON_USE_FLASH_ATTN`）",
+        ),
+        (
+            "S4",
+            "neuron:src/config.rs",
+            "设备选择枚举（`DeviceSelection`：Auto / Cpu / Nvidia / Apple / Vulkan）与 `NEURON_DEVICE`",
+        ),
+        (
+            "S5",
+            "neuron:src/server/state.rs",
+            "按能力槽选运行时的那一段（`NEURON_LLM_RUNTIME` / `NEURON_ASR_RUNTIME` / … ⇒ 后端固定入口的落点）",
+        ),
+        (
+            "S6",
+            "shadow:scripts/neuron-channels.json",
+            "渠道表 —— 移动端渠道（mobile-android）带哪些 neuron feature ⇒ 哪些格子今天就编得出来",
+        ),
+        (
+            "S7",
+            "shadow:benchmark/suites/neuron-android-backends.json",
+            "Android 后端/加速目录（每条出处都回源核对过）",
+        ),
+    ];
+    Json::Arr(
+        rows.into_iter()
+            .map(|(id, path, what)| {
+                Json::Obj(vec![
+                    ("id".to_string(), Json::Str(id.to_string())),
+                    ("path".to_string(), Json::Str(path.to_string())),
+                    ("what".to_string(), Json::Str(what.to_string())),
+                ])
+            })
+            .collect(),
+    )
+}
+
+fn join_face(neuron_dir: &Path, files: &[&str]) -> String {
+    let mut parts = Vec::new();
+    for f in files {
+        let Ok(t) = std::fs::read_to_string(neuron_dir.join(f)) else {
+            continue;
+        };
+        parts.push(t);
+    }
+    parts.join("\n")
+}
+
+/// 主入口：推导矩阵。
+pub fn derive_matrix(opts: &MatrixDeriveOptions) -> DeriveOutcome {
+    match derive_matrix_ordered(opts) {
+        Ok((j, stats)) => DeriveOutcome::Ok {
+            matrix: j.to_value(),
+            stats,
+        },
+        Err(problems) => DeriveOutcome::Indeterminate { problems },
+    }
+}
+
+/// 主入口（**保序** JSON 文本）—— `JSON.stringify(matrix, null, 2) + '\n'` 的等价物。
+pub fn derive_matrix_json_text(opts: &MatrixDeriveOptions) -> Result<String, Vec<String>> {
+    match derive_matrix_ordered(opts) {
+        Ok((j, _)) => Ok(j.to_pretty(2)),
+        Err(problems) => Err(problems),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 9. 与仓里已提交的矩阵比对
+// ---------------------------------------------------------------------------
+
+/// 归一化：忽略 `generated_at`、忽略本机绝对路径 `neuron_dir`。
+fn normalize(value: &Value) -> Value {
+    let mut v = value.clone();
+    if let Some(map) = v.as_object_mut() {
+        map.remove("generated_at");
+        map.remove("neuron_dir");
+    }
+    normalize_citations(&mut v);
+    v
+}
+
+/// 把 `域:路径:行号(标识)` 里的行号去掉（行号只作导航 ⇒ ⇒ 挪一行代码不该判红）。
+///
+/// Node 的口径是 `/((?:neuron|shadow|host):[^"]*?):\d+\(/g` ⇒ ⇒ 只在**域前缀之后**
+/// 的那一段里找 `:数字(`。
+fn normalize_citations(value: &mut Value) {
+    match value {
+        Value::String(s) => {
+            *s = strip_citation_line_numbers(s);
+        }
+        Value::Array(a) => {
+            for v in a.iter_mut() {
+                normalize_citations(v);
+            }
+        }
+        Value::Object(m) => {
+            for (_, v) in m.iter_mut() {
+                normalize_citations(v);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn strip_citation_line_numbers(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    loop {
+        let mut best: Option<(usize, &str)> = None;
+        for d in ["neuron:", "shadow:", "host:"] {
+            if let Some(p) = rest.find(d) {
+                if best.is_none_or(|(bp, _)| p < bp) {
+                    best = Some((p, d));
+                }
+            }
+        }
+        let Some((p, d)) = best else {
+            out.push_str(rest);
+            break;
+        };
+        out.push_str(&rest[..p]);
+        let after = &rest[p + d.len()..];
+        let bytes = after.as_bytes();
+        let mut cut = None;
+        for j in 0..after.len() {
+            if bytes[j] == b'"' {
+                break;
+            }
+            if bytes[j] == b':' {
+                let mut k = j + 1;
+                while k < after.len() && bytes[k].is_ascii_digit() {
+                    k += 1;
+                }
+                if k > j + 1 && k < after.len() && bytes[k] == b'(' {
+                    cut = Some((j, k));
+                    break;
+                }
+            }
+        }
+        match cut {
+            Some((j, k)) => {
+                out.push_str(&after[..j]);
+                out.push_str(":(");
+                rest = &after[k + 1..];
+            }
+            None => {
+                out.push_str(d);
+                rest = after;
+            }
+        }
+    }
+    out
+}
+
+/// 深度相等（键序无关、数组**顺序敏感**）⇒ ⇒ 返回第一个差异的路径与两侧值。
+pub fn first_difference(a: &Value, b: &Value) -> Option<(String, Value, Value)> {
+    fn walk(a: &Value, b: &Value, path: &str) -> Option<(String, Value, Value)> {
+        match (a, b) {
+            (Value::Object(x), Value::Object(y)) => {
+                for (k, av) in x {
+                    let bv = match y.get(k) {
+                        Some(v) => v,
+                        None => return Some((format!("{}.{}", path, k), av.clone(), Value::Null)),
+                    };
+                    if let Some(d) = walk(av, bv, &format!("{}.{}", path, k)) {
+                        return Some(d);
+                    }
+                }
+                for k in y.keys() {
+                    if !x.contains_key(k) {
+                        return Some((
+                            format!("{}.{}", path, k),
+                            Value::Null,
+                            y.get(k).cloned().unwrap_or(Value::Null),
+                        ));
+                    }
+                }
+                None
+            }
+            (Value::Array(x), Value::Array(y)) => {
+                if x.len() != y.len() {
+                    return Some((
+                        format!("{}（长度）", path),
+                        Value::from(x.len()),
+                        Value::from(y.len()),
+                    ));
+                }
+                for (i, (av, bv)) in x.iter().zip(y.iter()).enumerate() {
+                    if let Some(d) = walk(av, bv, &format!("{}[{}]", path, i)) {
+                        return Some(d);
+                    }
+                }
+                None
+            }
+            _ => {
+                if a == b {
+                    None
+                } else {
+                    Some((path.to_string(), a.clone(), b.clone()))
+                }
+            }
+        }
+    }
+    walk(a, b, "$")
+}
+
+/// 把「当前推导结果」与「仓里已提交的矩阵」做等价判定。
+pub fn check_matrix_against(opts: &MatrixDeriveOptions, committed: &Value) -> CheckVerdict {
+    let (current, _stats) = match derive_matrix_ordered(opts) {
+        Ok(v) => v,
+        Err(problems) => {
+            return CheckVerdict::Indeterminate {
+                detail: problems.join("\n"),
+            }
+        }
+    };
+    let a = normalize(&current.to_value());
+    let b = normalize(committed);
+    match first_difference(&a, &b) {
+        None => CheckVerdict::Match,
+        Some((path, left, right)) => CheckVerdict::Stale {
+            detail: format!("{}：推导＝{} ／ 仓里＝{}", path, left, right),
+        },
+    }
+}

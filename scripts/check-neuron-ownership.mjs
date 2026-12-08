@@ -1409,7 +1409,137 @@ export function judgeForeignRuntimeCode(codeMap, isOwner = () => false) {
   return findings;
 }
 
+/**
+ * **N20：benchmark harness（执行层）不许直连推理后端。**
+ *
+ * ## 它钉的是什么
+ *
+ * 架构硬约束是「**推理后端一律在 neuron 内实现**」⇒ ⇒ benchmark 只许走 neuron's
+ * 对外接口（HTTP 面：`/v1/chat/completions`、`/v1/test/pin` …）。
+ *
+ * ⚠️ **为什么这条要单独一条规则**：N19 盯的是「**宿主 APK**（消费者那一侧）
+ *    直接用 MNN / LiteRT / ORT」⇒ ⇒ 它**不覆盖** benchmark 的执行层 ⇒ ⇒
+ *    harness 里长出「直接 dlopen libMNN / 直接调 llama.cpp 的 C API」这一格时
+ *    ⇒ ⇒ N19 看不见 ⇒ ⇒ ⇒ **假绿** ⇒ ⇒ 而这一格一旦长出来 ⇒ ⇒
+ *    benchmark 测出来的就不是 neuron 的能力，而是 harness 自己的旁路 ⇒ ⇒
+ *    读数**失去意义**。
+ *
+ * ## 判据形状
+ *
+ * 扫 benchmark 的**执行层源码**（benchmark/src 目录 ＋ benchmark/tools 目录），
+ * 命中「别的推理运行时的身份」**或**「直接加载 / 绑定」的形状 ⇒ ⇒ 判红。
+ *
+ * ⚠️ **持有方豁免不适用**：neuron 仓的 `src/llm/mnn_runtime.rs` 就是要用 MNN 的
+ *    ⇒ ⇒ 那是**实现方**，它不在 harness 扫描范围里 ⇒ ⇒ 本规则**只**扫 harness。
+ *
+ * ⚠️ **豁免**：benchmark 下的 tests 目录 ＋ 名字以 _test.rs 结尾的文件（断言它不存在
+ *    的地方允许提到这些名字）＋ **注释里**的提及不算（与 N19 同一口径）。
+ */
+const HARNESS_DIRECT_TOKENS = [
+  // MNN
+  { re: /\bMNN::/, what: 'MNN 的 C++ 符号（MNN::…）' },
+  { re: /\bMNN_LLM_[A-Za-z0-9_]+/, what: 'MNN-LLM 的 C API（MNN_LLM_*）' },
+  { re: /\bMNNExpress\b/, what: 'MNNExpress' },
+  { re: /\bmmcv::|\bmnn_rs::|\bmnn_rs\b/, what: 'MNN 的 Rust 绑定（mnn_rs）' },
+  { re: /\blibMNN[A-Za-z0-9_]*\.so\b/i, what: 'MNN 的原生库（libMNN*.so）' },
+  { re: /\bMNN_VULKAN\b|\bMNN_OPENCL\b|\bMNN_NNAPI\b/, what: 'MNN 的后端编译宏' },
+  // LiteRT / TFLite
+  { re: /\blitertlm\b/i, what: 'LiteRT-LM' },
+  { re: /\blibtensorflowlite[A-Za-z0-9_]*\.so\b/i, what: 'LiteRT / TFLite 的原生库' },
+  { re: /\bliblitert[A-Za-z0-9_]*\.so\b/i, what: 'LiteRT 的原生库' },
+  { re: /\btensorflow-lite\b/i, what: 'TFLite' },
+  { re: /\bcom\.google\.ai\.edge\.(?:litertlm|litert)\b/i, what: 'LiteRT 的 Maven 坐标' },
+  // llama.cpp
+  { re: /\bllama_model_load\b/, what: 'llama.cpp 的 C API（llama_model_load）' },
+  { re: /\bllama_decode\b/, what: 'llama.cpp 的 C API（llama_decode）' },
+  { re: /\bllama_backend_init\b/, what: 'llama.cpp 的 C API（llama_backend_init）' },
+  { re: /\bggml_[A-Za-z0-9_]+\s*\(/, what: 'ggml 的 C API 调用' },
+  { re: /\bllama_cpp\b|\bllama_cpp_ffi\b/, what: 'llama.cpp 的 Rust 绑定（llama-cpp）' },
+  { re: /\blibllama\.so\b|\blibggml\.so\b/i, what: 'llama.cpp 的原生库' },
+  // ORT（neuron 里有 ORT 腿 ⇒ ⇒ harness 也不许自己拉起一套）
+  { re: /\bOrtEnvironment\b|\bOrtSession\b/, what: 'ONNX Runtime 的 API' },
+  { re: /\blibonnxruntime/i, what: 'ONNX Runtime 的原生库' },
+];
+
+const HARNESS_DIRECT_SHAPES = [
+  { re: /\b(?:System\.)?loadLibrary\s*\(/, what: 'loadLibrary(…) —— 加载原生库' },
+  { re: /\bdlopen\s*\(/, what: 'dlopen(…) —— 直接加载动态库' },
+  { re: /\bdlsym\s*\(/, what: 'dlsym(…) —— 直接取符号' },
+  { re: /\bextern\s+"C"\s*\{/, what: 'extern "C" —— 绑定原生符号' },
+  { re: /\buse\s+libc\s*=/, what: 'Cargo 的 libc 直连' },
+  { re: /\bllama_cpp_ffi::/, what: 'llama.cpp 的 Rust FFI 直连' },
+];
+
+/**
+ * harness 的源码扫描范围（**逐个钉住**，不按目录乱扫）。
+ *
+ * ⚠️ **只扫执行层**：benchmark/src 目录（Rust harness ＋ 工具）＋
+ *    benchmark/tools 目录（Node harness）⇒ ⇒ **不扫** benchmark/suites 目录
+ *    （那是数据）与 benchmark/reports- 开头的那些目录（那是读数）。
+ */
+function collectHarnessCode() {
+  const code = new Map();
+  const bench = join(ROOT, 'benchmark');
+  for (const [sub, exts] of [
+    ['src', ['.rs']],
+    ['tools', ['.mjs', '.js']],
+  ]) {
+    const dir = join(bench, sub);
+    if (!existsSync(dir)) continue;
+    for (const f of walk(dir, exts)) {
+      const rel = join('benchmark', sub, relative(dir, f)).replace(/\\/g, '/');
+      code.set(rel, codeLines(readFileSync(f, 'utf8')));
+    }
+  }
+  return code;
+}
+
+/**
+ * 判 harness 有没有直连推理后端。
+ *
+ * @param {Map<string,string>} codeMap harness 源码（路径 ⇒ 源码）
+ * @returns {{id:string,file:string,why:string}[]}
+ */
+export function judgeHarnessDirectBackend(codeMap) {
+  const findings = [];
+  for (const [file, raw] of codeMap || []) {
+    // ⚠️ 测试里提到这些名字往往是在**断言它不存在** ⇒ ⇒ 不算违规。
+    if (file.includes('/tests/') || /_tests?\.rs$/.test(file)) continue;
+    const lines = stripCodeComments(raw).split(/\r?\n/);
+    // ⚠️ **按文件报一条**（不是按行）⇒ ⇒ 一个文件里两处命中只算一条 ⇒ ⇒
+    //    闸的读数是「几个文件违规」而不是「几行违规」⇒ ⇒ 数字才有意义。
+    const hits = [];
+    lines.forEach((line, idx) => {
+      const hit = HARNESS_DIRECT_TOKENS.find((t) => t.re.test(line));
+      if (!hit) return;
+      const shape = HARNESS_DIRECT_SHAPES.find((s) => s.re.test(line));
+      hits.push({ what: hit.what, shape: shape ? shape.what : null, line: idx + 1 });
+    });
+    if (!hits.length) continue;
+    const first = hits[0];
+    const why =
+      'benchmark harness 里出现了**别的推理运行时**的身份（' + first.what +
+      (hits.length > 1 ? ' 等 ' + hits.length + ' 处' : '') + '，第 ' + first.line + ' 行起）' +
+      (first.shape ? ' ＋ 同一行上还有「直接加载 / 绑定」形状（' + first.shape + '）' : '') +
+      ' ⇒ ⇒ 推理后端一律在 neuron 内实现 ⇒ ⇒ harness 只许走 neuron 的对外接口' +
+      '（HTTP 面），**不许**自己直连 / 链接 MNN / LiteRT / llama.cpp' +
+      ' ⇒ ⇒ 否则 benchmark 测的不是 neuron 的能力，而是 harness 自己的旁路';
+    findings.push({ id: 'N20', file, why });
+  }
+  return findings;
+}
 const RULES = [
+  {
+    id: 'N20',
+    why: 'benchmark harness 直连了推理后端（MNN / LiteRT / llama.cpp / ORT）—— 那样测出来的不是 neuron 的能力',
+    check(ctx) {
+      const findings = [];
+      // ⚠️ **只扫 harness 自己**（benchmark/src ＋ benchmark/tools）⇒ ⇒
+      //    neuron 仓的实现方不在这条规则的范围里（它当然要用那些后端）。
+      findings.push(...judgeHarnessDirectBackend(ctx.harnessCode || new Map()));
+      return findings;
+    },
+  },
   {
     id: 'N1',
     why: '消费者自己实例化了 neuron 的运行时 —— 那就是第二个 neuron（重复占用模型）',
@@ -3116,6 +3246,99 @@ function selfTest() {
           artifacts: [],
         }),
     },
+    // ── N20：benchmark harness 不许直连推理后端 ──────────────────────────────
+    {
+      name: 'N20 正向：harness 里 dlopen libMNN.so ＋ MNN:: ⇒ 红',
+      id: 'N20',
+      want: 1,
+      run: () =>
+        evaluate({
+          code: new Map(baseCode),
+          manifests: new Map(baseManifests),
+          harnessCode: new Map([
+            ['benchmark/src/neuron_android.rs', 'let h = dlopen("libMNN.so", RTLD_NOW);\nlet t = MNN::Transformer::create();'],
+          ]),
+        }),
+    },
+    {
+      name: 'N20 正向：harness 里直接调 llama.cpp 的 C API ⇒ 红',
+      id: 'N20',
+      want: 1,
+      run: () =>
+        evaluate({
+          code: new Map(baseCode),
+          manifests: new Map(baseManifests),
+          harnessCode: new Map([
+            ['benchmark/src/neuron_android.rs', 'let model = llama_model_load(path, params);'],
+          ]),
+        }),
+    },
+    {
+      name: 'N20 正向：harness 里用 llama_cpp 的 Rust 绑定 ⇒ 红',
+      id: 'N20',
+      want: 1,
+      run: () =>
+        evaluate({
+          code: new Map(baseCode),
+          manifests: new Map(baseManifests),
+          harnessCode: new Map([
+            ['benchmark/src/neuron_android.rs', 'use llama_cpp::Llama;'],
+          ]),
+        }),
+    },
+    {
+      name: 'N20 负控：harness 只走 neuron 的 HTTP 接口 ⇒ 不红',
+      id: 'N20',
+      want: 0,
+      run: () =>
+        evaluate({
+          code: new Map(baseCode),
+          manifests: new Map(baseManifests),
+          harnessCode: new Map([
+            [
+              'benchmark/src/neuron_android.rs',
+              'let resp = client.post("/v1/chat/completions").json(&body).send().await?;',
+            ],
+          ]),
+        }),
+    },
+    {
+      name: 'N20 负控：后端名字出现在注释里 ⇒ 不红（与 N19 同一口径）',
+      id: 'N20',
+      want: 0,
+      run: () =>
+        evaluate({
+          code: new Map(baseCode),
+          manifests: new Map(baseManifests),
+          harnessCode: new Map([
+            ['benchmark/src/neuron_android.rs', '// 以前这里 llama_model_load(path)\n/* MNN::Transformer::create() */\n'],
+          ]),
+        }),
+    },
+    {
+      name: 'N20 负控：测试文件里提到那些名字 ⇒ 不红（断言它不存在的地方允许提）',
+      id: 'N20',
+      want: 0,
+      run: () =>
+        evaluate({
+          code: new Map(baseCode),
+          manifests: new Map(baseManifests),
+          harnessCode: new Map([
+            ['benchmark/tests/neuron_android_test.rs', 'let h = dlopen("libMNN.so", RTLD_NOW);'],
+          ]),
+        }),
+    },
+    {
+      name: 'N20 负控：持有方（neuron）自己用 MNN ⇒ 不红（N20 只扫 harness）',
+      id: 'N20',
+      want: 0,
+      run: () =>
+        evaluate({
+          code: new Map(baseCode),
+          manifests: new Map(baseManifests),
+          harnessCode: new Map(),
+        }),
+    },
     // ── N19：别的推理运行时（MNN / LiteRT / TFLite）不许出现在宿主侧 ──────
     // ⚠️ **为什么这一层要有自检**：N19 的两层判定都是「结构事实」⇒ ⇒
     //    ⇒ 判据自己必须能被**造出来**（不然就是恒绿的自检）。
@@ -3481,7 +3704,10 @@ if (process.argv.includes('--self-test')) {
   // ⇒ ⇒ 被 N16 判据二点出来。
   const upstreams = getUpstreams();
   const ownerCrateInfo = getOwnerCrateInfo(upstreams);
-  const findings = evaluate({ code, manifests, featureGraph, artifacts, upstreams, ownerCrateInfo, leafRepos: LEAF_REPOS, leafFace: getLeafFace() });
+  // ⚠️ **N20 的输入**：harness 源码（benchmark/src ＋ benchmark/tools）⇒ ⇒
+  //    **不在** `code` 里（那一份是「消费者 ＋ 持有方」的数据面）⇒ ⇒ 单独收。
+  const harnessCode = collectHarnessCode();
+  const findings = evaluate({ code, manifests, featureGraph, artifacts, upstreams, ownerCrateInfo, leafRepos: LEAF_REPOS, leafFace: getLeafFace(), harnessCode });
 
   console.log('─'.repeat(72));
   console.log('neuron 归属校验 —— 全局唯一 neuron，由大脑直接管理');
