@@ -310,7 +310,31 @@ pub fn render_markdown(manifest: &RunManifest, cells: &[CellRecord]) -> String {
     }
     l.push(String::new());
 
-    l.push("## 5. 这份数据**没有**证明什么".to_string());
+    // ---- 原始设备侧证据（**下游数值的出处**）----
+    l.push("## 5. 原始设备侧证据（**下游数值的出处**）".to_string());
+    l.push(String::new());
+    if manifest.evidence.is_empty() {
+        l.push("- （本次没有原始证据 —— dry-run 或那一轮没连设备。）".to_string());
+    } else {
+        l.push("| 种类 | 相位 | 相对路径 | 字节 | 采集时刻 |".to_string());
+        l.push("|---|---|---|---|---|".to_string());
+        for a in &manifest.evidence {
+            l.push(format!(
+                "| {} | {} | `{}` | {} | {} |",
+                a.kind,
+                a.label,
+                a.path,
+                a.bytes,
+                a.captured_at
+            ));
+        }
+        l.push(String::new());
+        l.push("- 每一格引用了哪几件证据 ⇒ ⇒ 见 cells.jsonl 的 `evidence_refs`。".to_string());
+        l.push("- ⚠️ 这些文件是**设备侧原文**（逐字节）⇒ ⇒ 例如显存那几行可以在 `evidence/dumpsys_gpu/` 里逐字核对（`Proc <pid> total: <bytes>`）。".to_string());
+    }
+    l.push(String::new());
+
+    l.push("## 6. 这份数据**没有**证明什么".to_string());
     l.push(String::new());
     for n in &manifest.limitations {
         l.push(format!("- {n}"));
@@ -320,7 +344,7 @@ pub fn render_markdown(manifest: &RunManifest, cells: &[CellRecord]) -> String {
     }
     l.push(String::new());
 
-    l.push("## 6. 结构化产物清单（**事实源**）".to_string());
+    l.push("## 7. 结构化产物清单（**事实源**）".to_string());
     l.push(String::new());
     l.push("- run.json —— 本次跑的 manifest（run_id / schema_version / 时间戳 / 两仓 commit / 设备 / 提示词集与生成参数 / 预算与遥测配置 / cell id 清单 / 汇总计数）。".to_string());
     l.push("- cells.jsonl —— 逐格记录，**逐行追加**；每行一条，带稳定 cell id（含权重件身份）＋ 扁平可枚举维度 ＋ 读数 ＋ 正确性 ＋ 回落判定 ＋ 出处。".to_string());

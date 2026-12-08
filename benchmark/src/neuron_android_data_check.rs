@@ -99,6 +99,13 @@ pub fn run_neuron_android_data_check(args: &[String]) {
     let problems = {
         let mut p = problems;
         p.extend(check_data_coherence(&manifest, &cells));
+        // ⚠️ **证据面**：清单里的每个原始文件都必须**真的在**（run.json 旁边），
+        //    且字节数 / sha256 对得上 ⇒ ⇒ 「已落盘」与「落的是原文」分开钉。
+        p.extend(crate::neuron_android_data::check_evidence_coherence(
+            &manifest,
+            &cells,
+            run_json.parent(),
+        ));
         p
     };
 

@@ -37,6 +37,9 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use crate::neuron_android_data::EvidenceArtifact;
+use crate::neuron_android_evidence::{EvidenceKind, EvidenceRecorder};
+
 // ---------------------------------------------------------------------------
 // 矩阵（benchmark/suites/neuron-android-matrix.json）—— 只读输入
 // ---------------------------------------------------------------------------
@@ -1152,6 +1155,12 @@ pub struct CellResult {
     ///    模型 id 相同而权重不同，就会塌）。
     #[serde(default)]
     pub weight: Option<crate::neuron_android_data::WeightArtifact>,
+    /// 这一格引用的**原始证据 id**（v2 起）—— 与 manifest 的 `evidence` 对得上。
+    ///
+    /// ⚠️ 为什么是 id 而不是整份证据：**事实只有一份** ⇒ ⇒ 证据的路径与采集时刻
+    ///    记在 manifest 里 ⇒ ⇒ 这里只指认 ⇒ ⇒ 两处不会各写一份而互相打架。
+    #[serde(default)]
+    pub evidence_refs: Vec<String>,
 }
 
 impl CellResult {
@@ -1314,6 +1323,9 @@ pub struct AndroidBenchReport {
     pub cells: Vec<CellResult>,
     /// 报告级备注（口径声明、已知缺口）。
     pub notes: Vec<String>,
+    /// **原始设备侧证据清单**（v2 起）—— 相对路径 ＋ 采集时刻 ＋ 字节数 ＋ sha256。
+    #[serde(default)]
+    pub evidence: Vec<EvidenceArtifact>,
 }
 
 impl AndroidBenchReport {
@@ -1345,6 +1357,7 @@ impl AndroidBenchReport {
             summary: Summary::default(),
             cells: Vec::new(),
             notes: Vec::new(),
+            evidence: Vec::new(),
         }
     }
 
@@ -2506,6 +2519,11 @@ pub struct BenchRunner {
     /// 设备侧 HTTP 客户端（走 `adb forward` 后的本地端口）。
     client: reqwest::Client,
     base: String,
+    /// **原始证据登记器**（每轮一个）—— 设备侧原文原样落进 run 目录。
+    ///
+    /// ⚠️ `None` ⇒ 这一轮没有证据面（dry-run 或目录建不起来）⇒ ⇒ 数据里
+    ///    的证据清单会是空的 ⇒ ⇒ 闸会判红（device 模式不许空清单）。
+    evidence: Option<Arc<EvidenceRecorder>>,
 }
 
 impl BenchRunner {
@@ -2520,7 +2538,53 @@ impl BenchRunner {
             opts,
             client,
             base,
+            evidence: None,
         })
+    }
+
+    /// 挂上原始证据登记器（`run_bench` 用）。
+    pub fn with_evidence(mut self, evidence: Option<Arc<EvidenceRecorder>>) -> Self {
+        self.evidence = evidence;
+        self
+    }
+
+    /// 记一件**原始设备侧证据**（原文逐字节落盘）⇒ 返回它的登记项。
+    ///
+    /// ⚠️ **落盘失败不许静默**：这一层失败 ⇒ ⇒ 那一格的数据就没有出处 ⇒ ⇒
+    ///    闸会判红（device 模式必须带证据清单）⇒ ⇒ 这里只报一句，不假装成功。
+    fn record_evidence(
+        &self,
+        kind: EvidenceKind,
+        label: &str,
+        cell_id: &str,
+        raw: &str,
+    ) -> Option<EvidenceArtifact> {
+        let rec = self.evidence.as_ref()?;
+        match rec.record(kind, label, Some(cell_id), raw, &utc_now()) {
+            Ok(a) => Some(a),
+            Err(e) => {
+                eprintln!("[evidence] 落盘失败：{e}");
+                None
+            }
+        }
+    }
+
+    /// 记一件**多行**证据（每行一段原文；行分隔是宿主侧加的）。
+    fn record_evidence_lines(
+        &self,
+        kind: EvidenceKind,
+        label: &str,
+        cell_id: &str,
+        lines: &[String],
+    ) -> Option<EvidenceArtifact> {
+        let rec = self.evidence.as_ref()?;
+        match rec.record_lines(kind, label, Some(cell_id), lines, &utc_now()) {
+            Ok(a) => Some(a),
+            Err(e) => {
+                eprintln!("[evidence] 落盘失败：{e}");
+                None
+            }
+        }
     }
 
     /// 起一个设备侧 neuron 实例（**必须持住这个 adb shell 子进程**：detach 之后
@@ -2982,12 +3046,20 @@ impl BenchRunner {
         }
     }
 
+    /// 读一次设备 `/proc/stat` 的**原文**（真读；读不到 ⇒ 空串）。
+    ///
+    /// ⚠️ 这一层是「证据」：设备 CPU 忙碌率是**两次快照之差** ⇒ ⇒ 光有差值
+    ///    没有两点原文 ⇒ ⇒ 复核的人**算不出**那个差值 ⇒ ⇒ 原文必须留。
+    pub async fn read_proc_stat_raw(&self) -> String {
+        self.adb.shell_ok("cat /proc/stat").await
+    }
+
     /// 读一次设备 `/proc/stat` 的 CPU 累计时间（**真读**，读不到 ⇒ `None`）。
     ///
     /// ⚠️ 这一格是「**设备自己**的 CPU 忙碌率」——宿主机的忙碌率跟这一格无关，
     /// 拿宿主机的数字冒充设备的 ⇒ 就是修饰数字。
     pub async fn read_cpu_times(&self) -> Option<CpuTimes> {
-        let raw = self.adb.shell_ok("cat /proc/stat").await;
+        let raw = self.read_proc_stat_raw().await;
         parse_proc_stat(&raw)
     }
 
@@ -3007,22 +3079,43 @@ impl BenchRunner {
         let stop2 = stop.clone();
         let handle = tokio::spawn(async move {
             let mut max: Option<f64> = None;
+            // ⚠️ **采样序列要留原文**（不只留一个最大值）⇒ ⇒ 「GPU 忙碌率 88%」
+            //    这个数才能被复核（只看百分比 ⇒ ⇒ 无从知道它是哪一次采到的）。
+            let mut samples: Vec<(u64, String)> = Vec::new();
             while !stop2.load(std::sync::atomic::Ordering::Relaxed) {
                 let raw = adb
                     .shell_ok("cat /sys/class/kgsl/kgsl-3d0/gpubusy 2>/dev/null")
                     .await;
+                let trimmed = raw.trim().to_string();
                 if let Some(p) = parse_gpu_busy_ratio(&raw) {
                     max = Some(max.map_or(p, |m: f64| m.max(p)));
                 }
+                if !trimmed.is_empty() {
+                    let unix_ms = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_millis() as u64)
+                        .unwrap_or(0);
+                    samples.push((unix_ms, trimmed));
+                }
                 tokio::time::sleep(std::time::Duration::from_millis(400)).await;
             }
-            max
+            GpuBusySamples { max, samples }
         });
         GpuBusySampler { stop, handle }
     }
 
-    async fn collect_telemetry(&self, server_bin: &str) -> DeviceTelemetry {
+    /// 采一次设备遥测（**原文同时落盘** ⇒ ⇒ 下游数值有出处）。
+    ///
+    /// ⚠️ `phase`（`baseline` / `load`）与 `cell_id` 只进**证据登记项**
+    ///    ⇒ ⇒ 遥测字段本身的解析口径一个字没改。
+    async fn collect_telemetry(
+        &self,
+        server_bin: &str,
+        phase: &str,
+        cell_id: &str,
+    ) -> (DeviceTelemetry, Vec<EvidenceArtifact>) {
         let mut t = DeviceTelemetry::default();
+        let mut evidence: Vec<EvidenceArtifact> = Vec::new();
         let pid_raw = self
             .adb
             .shell_ok(&format!("pidof {server_bin}"))
@@ -3040,6 +3133,14 @@ impl BenchRunner {
             .shell_ok("cat /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage 2>/dev/null")
             .await;
         t.gpu_busy_percent = parse_gpu_busy_percent(&gpu_busy);
+        // ⚠️ **原文落盘**（单次读数也是证据：它能解释「为什么这一格是 0」）。
+        if let Some(a) =
+            self.record_evidence(EvidenceKind::KgslGpuBusyPercentage, phase, cell_id, &gpu_busy)
+        {
+            evidence.push(a);
+        }
+        // ⚠️ 这一条**不落盘**：负载窗口内的**采样序列**才是权威的那一件（已落盘）
+        //    ⇒ ⇒ 这里只留一个单次读数供报告参考 ⇒ ⇒ 不与采样序列抢「出处」这个位置。
         let gpubusy = self
             .adb
             .shell_ok("cat /sys/class/kgsl/kgsl-3d0/gpubusy 2>/dev/null")
@@ -3051,6 +3152,11 @@ impl BenchRunner {
         }
 
         let gpu = self.adb.shell_ok("dumpsys gpu").await;
+        // ⚠️ **dumpsys gpu 的完整输出原样落盘** ⇒ ⇒ per-proc 行（`Proc <pid> total: <bytes>`）
+        //    的原文**留得住** ⇒ ⇒ 「这一格的显存是多少」可以被复核。
+        if let Some(a) = self.record_evidence(EvidenceKind::DumpsysGpu, phase, cell_id, &gpu) {
+            evidence.push(a);
+        }
         let (global, proc_bytes) = parse_gpu_mem(&gpu, pid);
         t.gpu_mem_global_bytes = global;
         t.gpu_mem_proc_bytes = proc_bytes;
@@ -3097,6 +3203,11 @@ impl BenchRunner {
 
         if let Some(pid) = pid {
             let status = self.adb.shell_ok(&format!("cat /proc/{pid}/status")).await;
+            // ⚠️ **内存读数的出处**（VmRSS / VmHWM 那一段的原文）。
+            if let Some(a) = self.record_evidence(EvidenceKind::ProcStatus, phase, cell_id, &status)
+            {
+                evidence.push(a);
+            }
             let (rss, hwm) = parse_proc_status_mem(&status);
             t.proc_rss_kb = rss;
             t.proc_hwm_kb = hwm;
@@ -3115,23 +3226,34 @@ impl BenchRunner {
                     .to_string(),
             );
         }
-        t
+        (t, evidence)
     }
 }
 
 /// 负载窗口内的 GPU 忙碌率采样器（后台轮询 kgsl `gpubusy`，取窗口内**最大**忙碌占比）。
 pub struct GpuBusySampler {
     stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    handle: tokio::task::JoinHandle<Option<f64>>,
+    handle: tokio::task::JoinHandle<GpuBusySamples>,
 }
 
 impl GpuBusySampler {
-    /// 停采样并交出窗口内的最大忙碌占比。
-    pub async fn stop(self) -> Option<f64> {
+    /// 停采样并交出窗口内的最大忙碌占比 ＋ **采样序列原文**。
+    pub async fn stop(self) -> GpuBusySamples {
         self.stop
             .store(true, std::sync::atomic::Ordering::Relaxed);
-        self.handle.await.ok().flatten()
+        self.handle
+            .await
+            .unwrap_or_else(|_| GpuBusySamples::default())
     }
+}
+
+/// 负载窗口内的 kgsl 采样结果。
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct GpuBusySamples {
+    /// 窗口内的**最大**忙碌占比（%）—— 那是这一格报出去的那个数。
+    pub max: Option<f64>,
+    /// 采样序列（unix 毫秒 ＋ 原始读数）—— **原文**留在这里，不只留一个最大值。
+    pub samples: Vec<(u64, String)>,
 }
 
 /// 流式一次测量的读数。
@@ -3191,6 +3313,7 @@ pub async fn run_cell(
         load_telemetry: None,
         notes: Vec::new(),
         weight: None,
+        evidence_refs: Vec::new(),
     };
 
     // ① 矩阵已经判死的组合（渠道带不了这个后端）—— 原样带过来，占一行。
@@ -3431,11 +3554,27 @@ async fn run_cell_with_neuron(
         None => result.accel_effective = Some(true),
     }
 
-    // ⑦ 基线遥测（跑之前）。
-    let baseline = runner.collect_telemetry(&runner.opts.device_bin_for(&plan.backend)).await;
+    // ⑦ 基线遥测（跑之前）—— **原文同时落盘**（证据）。
+    let (baseline, mut evidence) = runner
+        .collect_telemetry(
+            &runner.opts.device_bin_for(&plan.backend),
+            "baseline",
+            &plan.cell_id,
+        )
+        .await;
     // ⚠️ **设备自己的** CPU 忙碌率：跑之前取一次 `/proc/stat`，跑完再取一次 ⇒ ⇒
     // 两点之差才是「这一次测量期间设备有多忙」⇒ ⇒ 这正是「噪声与基线」那一段要的东西。
-    let cpu_before = runner.read_cpu_times().await;
+    // ⚠️ **两次快照的原文都落盘** ⇒ ⇒ 那个差值可以被**重新算一遍**。
+    let cpu_before_raw = runner.read_proc_stat_raw().await;
+    let cpu_before = parse_proc_stat(&cpu_before_raw);
+    if let Some(a) = runner.record_evidence(
+        EvidenceKind::ProcStat,
+        "baseline",
+        &plan.cell_id,
+        &cpu_before_raw,
+    ) {
+        evidence.push(a);
+    }
     // ①a 负载窗口里的 GPU 忙碌率采样（**跑测期间**轮询 kgsl ⇒ ⇒ 跑完再读是假读数）。
     let gpu_busy_sampler = runner.start_gpu_busy_sampler().await;
 
@@ -3524,22 +3663,63 @@ async fn run_cell_with_neuron(
         !cs.ok && !cn.ok,
     ));
 
-    // ⑪a 收采样器：窗口内的最大忙碌占比（**跑测期间**的读数）。
+    // ⑪a 收采样器：窗口内的最大忙碌占比（**跑测期间**的读数）＋ **采样序列原文**。
     let gpu_busy_window = gpu_busy_sampler.stop().await;
 
-    // ⑪ 负载遥测（跑之后）。
-    let load = runner.collect_telemetry(&runner.opts.device_bin_for(&plan.backend)).await;
-    let cpu_after = runner.read_cpu_times().await;
+    // ⑪ 负载遥测（跑之后）—— 原文同时落盘。
+    let (load, load_evidence) = runner
+        .collect_telemetry(
+            &runner.opts.device_bin_for(&plan.backend),
+            "load",
+            &plan.cell_id,
+        )
+        .await;
+    evidence.extend(load_evidence);
+    let cpu_after_raw = runner.read_proc_stat_raw().await;
+    let cpu_after = parse_proc_stat(&cpu_after_raw);
+    if let Some(a) =
+        runner.record_evidence(EvidenceKind::ProcStat, "load", &plan.cell_id, &cpu_after_raw)
+    {
+        evidence.push(a);
+    }
     let mut merged = merge_telemetry(baseline.clone(), load.clone());
     // ⚠️ **负载窗口内的最大忙碌占比优先**：单次读数是跑完之后取的
     //    （GPU 已经空闲）⇒ ⇒ 那个 0 是假读数 ⇒ ⇒ 一个真在 GPU 上跑的格会被读成
     //    「GPU 忙碌率 0」。
-    if let Some(p) = gpu_busy_window {
+    if let Some(p) = gpu_busy_window.max {
         merged.gpu_busy_percent = Some(p);
         result.notes.push(format!(
             "GPU 忙碌率：负载窗口内 kgsl `gpubusy` 的**最大**忙碌占比 {:.1}%（单次读数是跑完之后取的 ⇒ ⇒ GPU 已空闲 ⇒ ⇒ 那个 0 是假读数）",
             p
         ));
+    }
+    // ⚠️ **采样序列原样落盘**（每行一个采样）⇒ ⇒ 「GPU 忙碌率 {:.1}%」这个数
+    //    可以被**复核**（而不只是剩一个百分比）。
+    if !gpu_busy_window.samples.is_empty() {
+        let raw_lines: Vec<String> = gpu_busy_window
+            .samples
+            .iter()
+            .map(|(_, raw)| raw.clone())
+            .collect();
+        if let Some(a) = runner.record_evidence_lines(
+            EvidenceKind::KgslGpubusy,
+            "load-window",
+            &plan.cell_id,
+            &raw_lines,
+        ) {
+            evidence.push(a);
+        }
+        // ⚠️ 时刻对照**单独成件** ⇒ ⇒ 「原文」与「宿主侧加的时间戳」不混在一个文件里。
+        let timeline =
+            crate::neuron_android_evidence::render_timeline(&gpu_busy_window.samples);
+        if let Some(a) = runner.record_evidence(
+            EvidenceKind::KgslGpubusyTimeline,
+            "load-window",
+            &plan.cell_id,
+            &timeline,
+        ) {
+            evidence.push(a);
+        }
     }
     // 两点 `/proc/stat` 之差 ⇒ 设备 CPU 忙碌率（读不到就保持 None，不编）。
     merged.cpu_busy_percent = match (cpu_before, cpu_after) {
@@ -3550,6 +3730,8 @@ async fn run_cell_with_neuron(
     result.baseline_telemetry = Some(baseline);
     result.load_telemetry = Some(load);
     result.telemetry = Some(merged);
+    // ⚠️ **这一格引用了哪几件证据** ⇒ ⇒ 数据 ⇄ 证据互相指认（格子 → 原文）。
+    result.evidence_refs = evidence.iter().map(|a| a.id.clone()).collect();
 
     // ⑫ 结论：**答案不对 ≠ 不可用**。
     let verdict = result
@@ -3810,6 +3992,7 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
                     plan.env, plan.device_model_dir
                 )],
                 weight: None,
+        evidence_refs: Vec::new(),
             };
             if let Some(pc) = &plan.precheck {
                 result.reason = Some(pc.clone());
@@ -3871,6 +4054,7 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
                 load_telemetry: None,
                 notes: Vec::new(),
                 weight: None,
+        evidence_refs: Vec::new(),
             });
         }
         report.finalize();
@@ -3908,6 +4092,7 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
                 load_telemetry: None,
                 notes: Vec::new(),
                 weight: None,
+        evidence_refs: Vec::new(),
             });
         }
         report.finalize();
@@ -3916,7 +4101,17 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
 
     // 端口转发（adb 守护进程重启 ⇒ 转发全丢 ⇒ 每格都补一次）。
     let base = format!("http://127.0.0.1:{}", opts.device_port);
-    let runner = BenchRunner::new(adb.clone(), opts.clone(), base.clone())?;
+    // ⚠️ **原始证据登记器**（每轮一个）—— 设备侧原文原样落到 run 目录里。
+    //    ⚠️ 目录建不起来 ⇒ ⇒ 这一轮没有证据面 ⇒ ⇒ 闸会判红（不许假绿）。
+    let evidence = match EvidenceRecorder::new(&opts.out_dir) {
+        Ok(r) => Some(Arc::new(r)),
+        Err(e) => {
+            eprintln!("[evidence] 证据目录建不起来：{e}");
+            None
+        }
+    };
+    let runner = BenchRunner::new(adb.clone(), opts.clone(), base.clone())?
+        .with_evidence(evidence.clone());
     for (i, plan) in plans.iter().enumerate() {
         let _ = adb.run(&[
             "forward",
@@ -3955,6 +4150,7 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
                 load_telemetry: None,
                 notes: vec!["单格异常已隔离，不影响其它格".to_string()],
                 weight: None,
+        evidence_refs: Vec::new(),
             },
         };
         report.cells.push(result);
@@ -3967,6 +4163,8 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
     // ⇒ ⇒ 不一致 ⇒ ⇒「可用但结果不对」（而不是「可用」）⇒ ⇒ 防「加速档算错却报可用」。
     let parity = crate::neuron_android_parity::judge_cross_tier_parity(&report.cells);
     crate::neuron_android_parity::apply_cross_tier_parity(&mut report.cells, &parity);
+    // ⚠️ **证据清单进报告** ⇒ ⇒ bridge 把它写进 manifest 的 `evidence`。
+    report.evidence = evidence.map(|r| r.items()).unwrap_or_default();
     report.finalize();
     Ok(report)
 }
