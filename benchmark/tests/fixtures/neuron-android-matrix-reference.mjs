@@ -440,11 +440,16 @@ function staticStatus({ backend, accel, channel, platform, model }) {
     return { status: 'not-on-android', reason: knob.android_reason || '该加速开关在本平台不可用' };
   }
   if (platform.id === 'windows') {
+    // ⚠️ **格子级的实情（model_notes）在这里也要带** —— 否则「模型族实现变体」那一族
+    //    （例如 Mage-VL：它的分片**不在** `~/.neuron/models/<能力槽>/<模型 id>`
+    //    那个布局里）在 windows 侧只剩一句**指错方向**的「本机模型库里没有这枚权重」。
+    const suffix = note ? '｜' + note : '';
     return hostHasModel(model.capability, model.id)
-      ? { status: 'ready', reason: '本机模型库里就有这枚权重' }
+      ? { status: 'ready', reason: '本机模型库里就有这枚权重' + suffix }
       : {
           status: 'needs-assets',
-          reason: '本机模型库里没有这枚权重（~/.neuron/models/' + model.capability + '/' + model.id + '）',
+          reason:
+            '本机模型库里没有这枚权重（~/.neuron/models/' + model.capability + '/' + model.id + '）' + suffix,
         };
   }
   return {
@@ -461,7 +466,63 @@ function staticStatus({ backend, accel, channel, platform, model }) {
   };
 }
 
-function buildCells(models, capEngines, modelIdsFor, backends, channels) {
+/**
+ * 后端目录里的「**模型族实现变体**」（`engine_impl_variants`）。
+ *
+ * ⚠️ **「变体」不是「后端」**：它是某个后端引擎**内部**的一支实现 ⇒ ⇒ 落在那个后端的
+ * 轴上，但**保留自己的加速档口径与分派目标**（钉错了 ⇒ ⇒ 跑到通用腿 ⇒ ⇒ 假读数）。
+ * 例：`mage_vl` 是 **candle 引擎**里的 Mage-VL 实现（neuron 侧
+ * `NEURON_LLM_RUNTIME=mage_vl` 选的是 candle 引擎内部的那一支，**不是**换一个后端；
+ * 那一族随 `candle` 这个 Cargo feature 编译 ⇒ ⇒ **没有** `mage_vl` 这个 feature）。
+ */
+function parseEngineImplVariants(backend) {
+  const out = [];
+  const specs = backend.engine_impl_variants;
+  if (!specs || typeof specs !== 'object') return out;
+  for (const implId of Object.keys(specs)) {
+    const s = specs[implId] || {};
+    out.push([
+      implId,
+      {
+        label: s.label || '',
+        dispatch: s.dispatch || '',
+        runtime_env: s.runtime_env || '',
+        accel_rule: s.accel_rule || '',
+        status_note: s.status_note || '',
+        source: s.source || [],
+      },
+    ]);
+  }
+  return out;
+}
+
+/** `engine_impl` ⇒ **后端轴上的条目 id**（**归位规则**）。 */
+function axisBackendOf(backendsList, variants, engineImpl) {
+  if (backendsList.some((b) => b.id === engineImpl)) return engineImpl;
+  const hit = variants.find(([implId]) => implId === engineImpl);
+  return hit ? hit[1] : null;
+}
+
+/** `engine_impl` ⇒ 后端轴 id 的**归位表**。 */
+function buildAxisMap(models, modelIdsFor, backendsList, variants) {
+  const map = new Map();
+  const ids = [...models.map((m) => m.engine_impl), ...modelIdsFor.map((r) => r.engine)];
+  for (const id of ids) {
+    if (!map.has(id)) {
+      const axis = axisBackendOf(backendsList, variants, id);
+      if (axis) map.set(id, axis);
+    }
+  }
+  return map;
+}
+
+/** 变体索引里找「这个 engine_impl 在这个后端上的变体」。 */
+function findVariant(variants, engineImpl, hostBackend) {
+  const hit = variants.find(([implId, host]) => implId === engineImpl && host === hostBackend);
+  return hit ? hit[2] : null;
+}
+
+function buildCells(models, capEngines, modelIdsFor, backends, channels, variants) {
   const neuronsById = new Map(models.map((m) => [m.id, m]));
   const pairs = new Map();
   const addPair = (modelId, backendId, source) => {
@@ -470,8 +531,12 @@ function buildCells(models, capEngines, modelIdsFor, backends, channels) {
     const p = pairs.get(key);
     if (source && !p.sources.includes(source)) p.sources.push(source);
   };
-  for (const m of models) addPair(m.id, m.engine_impl, m.source);
-  for (const row of modelIdsFor) addPair(row.model, row.engine, row.source);
+  // ⚠️ **归位**：模型自己的 `engine_impl` 可能是某个后端的**模型族实现变体**
+  //    （例如 `mage_vl` ⇒ 落在 `candle` 那条轴上）⇒ ⇒ 格子形态是
+  //    「模型 × 后端 × 加速档」，不是「模型 × 实现 × 档」。
+  const axisMap = buildAxisMap(models, modelIdsFor, backends.backends, variants);
+  for (const m of models) addPair(m.id, axisMap.get(m.engine_impl) || m.engine_impl, m.source);
+  for (const row of modelIdsFor) addPair(row.model, axisMap.get(row.engine) || row.engine, row.source);
 
   const cells = [];
   for (const platform of PLATFORMS) {
@@ -481,9 +546,29 @@ function buildCells(models, capEngines, modelIdsFor, backends, channels) {
         const model = neuronsById.get(pair.model);
         const backend = backends.backends.find((b) => b.id === pair.backend);
         if (!backend || !model) continue;
-        for (const accel of backend.accel_switches) {
+        // ⚠️ **变体那一族的加速档另有口径** —— 它**不读** NEURON_DEVICE
+        //    （设备是运行时自选）⇒ ⇒ 那一档按**渠道的设备档**记
+        //    （CUDA 渠道 ⇒ device=cuda；其余 ⇒ device=cpu）⇒ ⇒ 每格恰好一档。
+        const variant = findVariant(variants, model.engine_impl, pair.backend);
+        const accelList =
+          variant && variant.accel_rule === 'channel-device'
+            ? ['device=' + (channel.gpu_backend || 'cpu')]
+            : backend.accel_switches || [];
+        for (const accel of accelList) {
           if (!accelApplies(accel, channel, platform)) continue;
-          const st = staticStatus({ backend, accel, channel, platform, model });
+          // ⚠️ **变体那一族的实情**（status_note）挂进这一格后端条目的
+          //    `model_notes[模型 id]` ⇒ ⇒ `staticStatus` 的**每一支**都会带上。
+          let backendForCell = backend;
+          if (variant && variant.status_note && !((backend.model_notes || {})[model.id])) {
+            backendForCell = Object.assign({}, backend, {
+              model_notes: Object.assign({}, backend.model_notes || {}, {
+                [model.id]: variant.status_note,
+              }),
+            });
+          }
+          // 这一格要钉的 neuron **分派目标**（⚠️ 与后端轴**不是**一回事）。
+          const dispatch = variant && variant.dispatch ? variant.dispatch : pair.backend;
+          const st = staticStatus({ backend: backendForCell, accel, channel, platform, model });
           const knobSpec = KNOB_CACHE.get(accel) || {};
           cells.push({
             id: platform.id + ':' + channel.id + ':' + pair.model + '@' + pair.backend + '/' + accel,
@@ -499,11 +584,20 @@ function buildCells(models, capEngines, modelIdsFor, backends, channels) {
             accel_env: knobSpec.env || null,
             runtime_env: runtimeEnvFor(model.capability),
             neuron_engine_impl: model.engine_impl,
+            // ⚠️ **这一格钉在哪个 neuron 分派目标上** —— 通常 == backend；但
+            //    「模型族实现变体」那一格**不是**（后端轴是 candle，实现是 mage_vl）
+            //    ⇒ ⇒ 钉成 candle 会跑到**通用腿**上。
+            neuron_dispatch: dispatch,
             status: st.status,
             status_reason: st.reason,
             product_channel_ready: st.product_channel_ready !== false,
             bench_only_features: st.bench_only_features || [],
-            source: pair.sources.concat(backend.source),
+            // ⚠️ **变体那一族还要带上变体自己的出处** —— 否则这一格的出处里
+            //    只剩宿主后端那几条 ⇒ ⇒ 「为什么这枚模型落在 candle 那条轴上」
+            //    （即「它是 candle 引擎里的 Mage-VL 实现」）在格子里**查不到**。
+            source: pair.sources
+              .concat(backend.source)
+              .concat(variant ? variant.source : []),
           });
         }
       }
@@ -689,6 +783,17 @@ function main() {
     }
   }
 
+  // ---- 模型族实现变体（engine_impl ⇒ 宿主后端） ----
+  //
+  // ⚠️ **「变体」不是「后端」**：它是某个后端引擎**内部**的一支实现 ⇒ ⇒ 落在那个
+  // 后端的轴上，但**保留自己的加速档口径与分派目标**（钉错了 ⇒ ⇒ 跑到通用腿 ⇒ ⇒ 假读数）。
+  const variants = [];
+  for (const b of backends.backends) {
+    for (const [implId, v] of parseEngineImplVariants(b)) {
+      variants.push([implId, b.id, v]);
+    }
+  }
+
   for (const b of backends.backends) {
     problems.push(...verifyAllCitations(b.source, neuronDir, 'backend ' + b.id));
   }
@@ -716,9 +821,42 @@ function main() {
       problems.push('backend ' + b.id + ' 不是 neuron 源码里的任何一个后端（engine_impl）');
     }
   }
+  // ---- 模型族实现变体对账 ----
+  for (const [implId, host, v] of variants) {
+    if (!neuronEngineIds.has(implId)) {
+      problems.push('变体 ' + implId + ' 不是 neuron 源码里的任何一个 engine_impl');
+    }
+    if (v.dispatch && !neuronEngineIds.has(v.dispatch)) {
+      problems.push(
+        '变体 ' + implId + ' 的分派目标 ' + v.dispatch + ' 不是 neuron 源码里的任何一个 engine_impl'
+      );
+    }
+    if (!backends.backends.some((b) => b.id === host)) {
+      problems.push('变体 ' + implId + ' 的宿主后端 ' + host + ' 不在后端目录里');
+    }
+    problems.push(...verifyAllCitations(v.source, neuronDir, '变体 ' + implId));
+  }
+  // `channel-device` 口径：矩阵覆盖到的每一个渠道都要能落出一个**已定义**的加速档。
+  for (const platform of PLATFORMS) {
+    for (const channel of channels.channels) {
+      if (!platform.channels.includes(channel.id)) continue;
+      const accelId = 'device=' + (channel.gpu_backend || 'cpu');
+      for (const [implId, , v] of variants) {
+        if (v.accel_rule === 'channel-device' && !knobs.has(accelId)) {
+          problems.push(
+            '变体 ' + implId + ' 在渠道 ' + channel.id + ' 上要落的加速档 ' + accelId + ' 没有定义'
+          );
+        }
+      }
+    }
+  }
   // neuron 的每一个 engine_impl，都必须在这张目录里有对应条目（不许漏）。
+  //
+  // ⚠️ 「在目录里」有两种形态：① 自己就是后端轴上的一条；② 是某个后端的
+  //    **模型族实现变体**（例如 `mage_vl` ⇒ candle 那一族里的 Mage-VL 实现）
+  //    ⇒ ⇒ 两种都算「在目录里」⇒ ⇒ 两者都不是才是真缺口。
   for (const m of models) {
-    if (!backends.backends.some((b) => b.id === m.engine_impl)) {
+    if (!axisBackendOf(backends.backends, variants, m.engine_impl)) {
       problems.push('neuron 的后端 ' + m.engine_impl + '（模型 ' + m.id + '）不在 Android 后端目录里');
     }
   }
@@ -775,10 +913,11 @@ function main() {
     const p = pairs.get(key);
     if (source && !p.sources.includes(source)) p.sources.push(source);
   };
-  for (const m of models) addPair(m.id, m.engine_impl, m.source);
-  for (const row of modelIdsFor) addPair(row.model, row.engine, row.source);
+  const axisMap = buildAxisMap(models, modelIdsFor, backends.backends, variants);
+  for (const m of models) addPair(m.id, axisMap.get(m.engine_impl) || m.engine_impl, m.source);
+  for (const row of modelIdsFor) addPair(row.model, axisMap.get(row.engine) || row.engine, row.source);
 
-  const cells = buildCells(models, capEngines, modelIdsFor, backends, channels);
+  const cells = buildCells(models, capEngines, modelIdsFor, backends, channels, variants);
   cells.sort((a, b) =>
     a.model === b.model
       ? a.backend === b.backend

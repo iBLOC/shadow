@@ -190,6 +190,13 @@ pub struct MatrixCell {
     /// neuron 侧引擎实现名（`candle` / `mistralrs` / `burn` …）。
     #[serde(default)]
     pub neuron_engine_impl: Option<String>,
+    /// 这一格要钉的 neuron **分派目标**（`NEURON_TEST_BACKEND=<能力槽>=<值>`）。
+    ///
+    /// ⚠️ 通常 == `backend`；但「**模型族实现变体**」那一格**不是**（例如 Mage-VL：
+    /// 后端轴是 `candle`，实现是 `mage_vl`）⇒ ⇒ 钉成 `candle` 会跑到**通用 candle 腿**
+    /// ⇒ ⇒ 那一格的读数是**别条腿的** ⇒ ⇒ **假读数**。
+    #[serde(default)]
+    pub neuron_dispatch: Option<String>,
     /// 生成器给的预判状态（`needs-device-weights` / `not-in-channel` / …）。
     #[serde(default)]
     pub status: Option<String>,
@@ -613,7 +620,7 @@ pub struct PinAgreement {
 pub fn pin_agrees(
     pin: Option<&PinReadback>,
     capability: &str,
-    backend: &str,
+    dispatch: &str,
     knob: &str,
     value: &str,
 ) -> PinAgreement {
@@ -638,13 +645,13 @@ pub fn pin_agrees(
         }
     }
     let b = pin.backend_pins.get(capability);
-    if b.map(|s| s.as_str()) != Some(backend) {
+    if b.map(|s| s.as_str()) != Some(dispatch) {
         return PinAgreement {
             agrees: false,
             why: Some(format!(
                 "后端 pin 读回＝{}，请求＝{}",
                 b.as_ref().map_or("（没钉）", |v| v.as_str()),
-                backend
+                dispatch
             )),
         };
     }
@@ -669,7 +676,10 @@ pub fn pin_agrees(
 // 加速档回落表（逐条钉在 neuron 源码上）
 // ---------------------------------------------------------------------------
 
-/// **后端 × 加速档 ⇒ 回落说明**。
+/// **分派目标 × 加速档 ⇒ 回落说明**（⚠️ 键的第一段是**分派目标**，不是后端轴上的 id ——
+///
+/// 回落是**执行腿**的事 ⇒ ⇒ 通用 candle 腿与 candle 引擎里的 Mage-VL 实现**不是同一条腿**
+/// ⇒ ⇒ 用后端轴查会张冠李戴）。
 ///
 /// ⚠️ **请求跑通了 ≠ 那一档真生效了**：neuron 的 candle 腿把 `Vulkan` **静默**回落成
 /// CPU（`neuron/src/llm/candle_runtime.rs:548` ⇒ `DeviceSelection::Vulkan => Ok(Device::Cpu)`，
@@ -705,6 +715,19 @@ pub const ACCEL_FALLBACK: &[(&str, &str)] = &[
         "mnn@mnn-device=opencl",
         "OpenCL 后端**压根没编进来** ⇒ ⇒ 回落 CPU：构建缓存实测 `MNN_OPENCL:BOOL=OFF`（neuron 的 `mnn-rs` feature 里也没有 `opencl`）⇒ ⇒ 连 MNN 归档 `libmnn.a` 里 `registerOpenCLRuntimeCreator` / `OpenCLBackend` / `clCreateContext` 的计数都是 **0**（⇒ ⇒ 不是「链接丢了」，是「没编」）。⚠️ **额外一层**：MNN 的 LLM 引擎对 `type==3` 会把线程数改写成 `numThread |= 64 | 512`（mnn-src/transformers/llm/engine/src/llm.cpp:242-246）⇒ ⇒ 回落 CPU 之后跑的是**≈576 线程**的 CPU 后端 ⇒ ⇒ 这一档比 CPU 档**慢一个量级**（读数不是「GPU 慢」，是「CPU 档被改了线程数」）。",
     ),
+    // ⚠️ **Mage-VL 那一族（candle 引擎里的 Mage-VL 实现）**：它的设备档**根本不是开关**
+    //    —— neuron's mage_vl/runtime.rs 的 `resolve_device()` **不读** `NEURON_DEVICE`：
+    //    `Device::new_cuda(0)` 成功 ⇒ CUDA/BF16；否则 CPU/F32 ⇒ ⇒ 矩阵里那一档是
+    //    **记账口径**（渠道的设备档），不是「拧了这个旋钮才切过去的」⇒ ⇒ 读回面看不出
+    //    ⇒ ⇒ 只能靠这张源码表认。
+    (
+        "mage_vl@device=cpu",
+        "这一族的设备是**运行时自选**（neuron/src/mage_vl/runtime.rs 的 `resolve_device()`：`Device::new_cuda(0)` 成功 ⇒ CUDA/BF16；否则 CPU/F32）⇒ ⇒ `NEURON_DEVICE` / `NEURON_TEST_ACCEL` 对这一族**不生效** ⇒ 这一档只是**记账口径**（渠道的设备档）⇒ ⇒ 真跑的是哪一档要看引擎实际用的设备，不是 pin 读回。",
+    ),
+    (
+        "mage_vl@device=cuda",
+        "同款：这一族**不读** `NEURON_DEVICE`（设备是运行时自选 —— neuron/src/mage_vl/runtime.rs 的 `resolve_device()`）⇒ ⇒ 这一档只是**记账口径**（渠道的设备档）⇒ ⇒ 真跑的是哪一档要看引擎实际用的设备，不是 pin 读回。",
+    ),
     (
         "mnn@mnn-device=npu",
         "这一档请求的是 `MNN_FORWARD_NN`（=5，NNAPI；neuron/src/llm/mnn_runtime.rs 的 `MNN_BACKEND_ROWS` 把它记成 npu）⇒ ⇒ 但**产物里没有 NNAPI/NPU 后端**（构建缓存实测 `MNN_NNAPI:BOOL=OFF` ＋ `MNN_QNN:BOOL=OFF` ⇒ ⇒ 产物里 `QnnInterface` / `NPUBackend` / `libnnapi.so` 计数全为 **0**）⇒ ⇒ 这一档**不可能**跑在 NPU 上。⚠️ **设备侧另有一道门**：这台机的 DSP 节点 `/dev/adsprpc-smd` 权限是 `crw-rw-r--`（只有属主可写）⇒ ⇒ shell / app 域都开不了 DSP 节点 ⇒ ⇒ 就算把 NNAPI 编进来，QNN transport 也会在 `deviceCreate` 那一层失败（矩阵记的 transport 4000 → deviceCreate 14001）。",
@@ -712,8 +735,8 @@ pub const ACCEL_FALLBACK: &[(&str, &str)] = &[
 ];
 
 /// 查回落表：这一格是不是「跑的不是它要跑的那一档」。
-pub fn accel_fallback(backend: &str, accel: &str) -> Option<&'static str> {
-    let key = format!("{backend}@{accel}");
+pub fn accel_fallback(dispatch: &str, accel: &str) -> Option<&'static str> {
+    let key = format!("{dispatch}@{accel}");
     ACCEL_FALLBACK
         .iter()
         .find(|(k, _)| *k == key)
@@ -752,8 +775,10 @@ pub struct CellPlan {
     pub cell_id: String,
     pub model: String,
     pub capability: String,
-    /// neuron 暴露的后端。
+    /// neuron 暴露的后端（**后端轴**上的那一条）。
     pub backend: String,
+    /// 这一格钉在哪个 neuron **分派目标**上（⚠️ 通常 == backend，但模型族实现变体不是）。
+    pub dispatch: String,
     /// 加速档（`device=cpu` / `dtype=bf16` …）。
     pub accel: String,
     /// 加速档的旋钮名（`device` / `dtype` / `isq` …）。
@@ -865,7 +890,14 @@ pub fn plan_cells(matrix: &AndroidMatrix, opts: &PlanOptions) -> Vec<CellPlan> {
             ),
             ("NEURON_HOST".to_string(), "127.0.0.1".to_string()),
         ];
-        env.extend(pin_env(&cell.capability, &cell.backend, &cell.accel));
+        // ⚠️ **钉的是「分派目标」，不是后端轴上那个 id** —— 「模型族实现变体」那一格
+        //    （例如 Mage-VL：后端轴是 candle、实现是 mage_vl）钉成 candle ⇒ ⇒ 跑到
+        //    **通用 candle 腿** ⇒ ⇒ 那一格的读数**不是这一格的东西** ⇒ ⇒ 假读数。
+        let dispatch = cell
+            .neuron_dispatch
+            .clone()
+            .unwrap_or_else(|| cell.backend.clone());
+        env.extend(pin_env(&cell.capability, &dispatch, &cell.accel));
         // 矩阵给的加速 env 也带上（pin 压过它，但生产路径读的就是它 ⇒ 两边一致）。
         if let Some(accel_env) = &cell.accel_env
             && let Some((k, v)) = accel_env.split_once('=')
@@ -884,6 +916,7 @@ pub fn plan_cells(matrix: &AndroidMatrix, opts: &PlanOptions) -> Vec<CellPlan> {
             model: cell.model.clone(),
             capability: cell.capability.clone(),
             backend: cell.backend.clone(),
+            dispatch,
             accel: cell.accel.clone(),
             accel_knob: knob,
             accel_value: value,
@@ -3524,7 +3557,7 @@ async fn run_cell_with_neuron(
     let agree = pin_agrees(
         parsed_pin.as_ref(),
         &plan.capability,
-        &plan.backend,
+        &plan.dispatch,
         &plan.accel_knob,
         &plan.accel_value,
     );
@@ -3541,7 +3574,9 @@ async fn run_cell_with_neuron(
 
     // ⑥b 这一档**真的生效了吗**（pin 读回只说明「请求被钉住了」，
     // 不说明「引擎真用了那一档」——回落只能靠源码表认）。
-    let fallback = accel_fallback(&plan.backend, &plan.accel);
+    // ⚠️ **回落表按「分派目标」查** —— 回落是**执行腿**的事（通用 candle 腿与
+    //    candle 引擎里的 Mage-VL 实现**不是同一条腿**）⇒ ⇒ 用后端轴查会张冠李戴。
+    let fallback = accel_fallback(&plan.dispatch, &plan.accel);
     match fallback {
         Some(why) => {
             result.accel_effective = Some(false);

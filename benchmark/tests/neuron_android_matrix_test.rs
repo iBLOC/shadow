@@ -731,3 +731,143 @@ fn neuron_dir_is_located_by_the_documented_order() {
         "顺延的结果不许是不命中的那个目录"
     );
 }
+
+// ---------------------------------------------------------------------------
+// 判据 8：模型族实现变体（Mage-VL 那一族）
+// ---------------------------------------------------------------------------
+
+/// 后端轴上**不许**再有 `mage_vl` 这一条 —— 它是 **candle 引擎里的 Mage-VL 实现**
+/// （neuron 侧 `NEURON_LLM_RUNTIME=mage_vl` 选的是 candle 引擎内部的那一支，**不是**
+/// 换一个后端；那一族随 `candle` 这个 Cargo feature 编译 ⇒ ⇒ **没有** `mage_vl`
+/// 这个 feature）⇒ ⇒ 留在轴上 ⇒ ⇒ 「渠道不含 neuron feature：mage_vl」那句**是假的**
+/// （那个 feature 永远编不出来）⇒ ⇒ 失败长得像成功。
+#[test]
+fn mage_vl_is_a_candle_hosted_model_family_not_a_backend_axis_entry() {
+    // ① 后端目录里没有 mage_vl 这一条。
+    let catalog =
+        ordered::parse(&std::fs::read_to_string(backends_path()).unwrap()).expect("目录解析");
+    let backends = catalog
+        .get("backends")
+        .and_then(|v| v.as_array())
+        .expect("目录里有 backends 数组");
+    assert!(
+        !backends
+            .iter()
+            .any(|b| b.get("id").and_then(|v| v.as_str()) == Some("mage_vl")),
+        "后端轴上不许再有 mage_vl 这一条（它是 candle 引擎里的**模型族实现**，不是独立执行后端）"
+    );
+
+    // ② 它是 candle 那一族的**变体**，且写明了自己真正的门槛。
+    let candle = backends
+        .iter()
+        .find(|b| b.get("id").and_then(|v| v.as_str()) == Some("candle"))
+        .expect("candle 后端条目");
+    let variant = candle
+        .get("engine_impl_variants")
+        .and_then(|v| v.get("mage_vl"))
+        .expect("candle 条目里必须有 engine_impl_variants.mage_vl");
+    assert_eq!(
+        variant.get("dispatch").and_then(|v| v.as_str()),
+        Some("mage_vl"),
+        "变体必须写明自己的分派目标（钉成 candle ⇒ ⇒ 跑到通用腿 ⇒ ⇒ 假读数）"
+    );
+    let note = variant
+        .get("status_note")
+        .and_then(|v| v.as_str())
+        .expect("变体必须写清这一族的实情");
+    assert!(
+        note.contains("NEURON_LLM_RUNTIME=mage_vl"),
+        "变体的说明必须点出真正的门槛（运行时实现选择）：{note}"
+    );
+
+    // ③ 矩阵产物里：格子是「模型=mage-vl × 后端=candle × 加速档」，分派目标是 mage_vl。
+    let golden = golden_value();
+    let cells = golden
+        .get("cells")
+        .and_then(|v| v.as_array())
+        .expect("矩阵里有 cells 数组");
+    let mage_cells: Vec<&serde_json::Value> = cells
+        .iter()
+        .filter(|c| c.get("model").and_then(|v| v.as_str()) == Some("microsoft/Mage-VL"))
+        .collect();
+    assert!(!mage_cells.is_empty(), "矩阵里必须有 Mage-VL 的格子");
+    for c in &mage_cells {
+        assert_eq!(
+            c.get("backend").and_then(|v| v.as_str()),
+            Some("candle"),
+            "Mage-VL 的格子必须落在 candle 那条后端轴上：{}",
+            c.get("id").and_then(|v| v.as_str()).unwrap_or("")
+        );
+        assert_eq!(
+            c.get("neuron_dispatch").and_then(|v| v.as_str()),
+            Some("mage_vl"),
+            "Mage-VL 的格子必须钉 mage_vl 那一支实现"
+        );
+        let reason = c.get("status_reason").and_then(|v| v.as_str()).unwrap_or("");
+        assert!(
+            !reason.contains("不含 neuron feature：mage_vl"),
+            "status_reason 不许再写那个**假的** feature 理由（neuron 侧没有 mage_vl 这个 feature）：{reason}"
+        );
+        assert!(
+            reason.contains("NEURON_LLM_RUNTIME=mage_vl"),
+            "status_reason 必须写真实的门槛（运行时实现选择）：{reason}"
+        );
+        assert!(
+            reason.contains("MAGE_VL_SHARD_DIR"),
+            "status_reason 必须写真实的门槛（分片目录）：{reason}"
+        );
+    }
+
+    // ④ 矩阵里**没有任何**一格的后端轴是 mage_vl。
+    assert!(
+        cells
+            .iter()
+            .all(|c| c.get("backend").and_then(|v| v.as_str()) != Some("mage_vl")),
+        "矩阵里不许还有后端轴＝mage_vl 的格子"
+    );
+}
+
+/// **负控**：变体表被删掉 ⇒ ⇒ `mage_vl` 既不是后端轴上的一条、也不是任何后端的变体
+/// ⇒ ⇒ 推导必须**判不了**（退出码 2）⇒ ⇒ 不许悄悄把那枚模型丢掉（那会让矩阵少一格，
+/// 而格子数对不上这件事没人会去看）。
+#[test]
+fn an_engine_impl_that_is_neither_a_backend_nor_a_variant_makes_the_derivation_indeterminate() {
+    let Some(neuron) = neuron_dir() else {
+        panic!("判不了 ≠ 绿：本机没有 neuron 源码");
+    };
+    let dir = temp_dir("no-variant");
+    let bad = dir.join("neuron-android-backends.json");
+    let mut doc = ordered::parse(&std::fs::read_to_string(backends_path()).unwrap()).unwrap();
+    let backends = doc
+        .get("backends")
+        .and_then(|v| v.as_array())
+        .expect("目录里有 backends 数组")
+        .to_vec();
+    let mut new_backends = Vec::new();
+    for b in backends {
+        let mut b = b.clone();
+        if b.get("id").and_then(|v| v.as_str()) == Some("candle") {
+            b.set("engine_impl_variants", Json::Obj(Vec::new()));
+        }
+        new_backends.push(b);
+    }
+    doc.set("backends", Json::Arr(new_backends));
+    std::fs::write(&bad, doc.to_pretty(2)).unwrap();
+
+    let mut opts = opts_for(&neuron);
+    opts.backends_path = bad;
+    match derive_matrix(&opts) {
+        DeriveOutcome::Indeterminate { problems } => {
+            assert!(
+                problems
+                    .iter()
+                    .any(|p| p.contains("不在 Android 后端目录里")),
+                "判不了的原因必须指出那枚模型的后端既不是后端轴上的一条、也不是变体：\n  - {}",
+                problems.join("\n  - ")
+            );
+        }
+        DeriveOutcome::Ok { .. } => {
+            panic!("变体表被删了却推出矩阵了 ⇒ ⇒ 闸漏了（那枚模型被悄悄丢掉了）")
+        }
+    }
+}

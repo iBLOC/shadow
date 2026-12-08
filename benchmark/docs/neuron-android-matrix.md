@@ -7,7 +7,7 @@
 > 口径：**后端＝neuron 自己暴露的后端**（源码里的 `engine_impl`）；
 > **加速开关＝neuron 自己的环境开关**。宿主侧不拼 MNN / LiteRT 后端。
 
-生成时间：2026-12-08T03:55:00.972Z
+生成时间：2026-12-08T10:35:04.343Z
 
 ## 基准机
 
@@ -48,11 +48,11 @@
 
 | 平台 | 状态 | 格数 |
 |---|---|---|
-| android | needs-device-weights | 109 |
-| android | not-in-channel | 59 |
+| android | needs-device-weights | 110 |
+| android | not-in-channel | 58 |
 | windows | needs-assets | 66 |
-| windows | not-in-channel | 131 |
-| windows | ready | 136 |
+| windows | not-in-channel | 129 |
+| windows | ready | 138 |
 
 ## 后端与加速开关目录
 
@@ -69,7 +69,6 @@
 | `mxbai` | `device=cpu` | candle | — | `neuron:src/models/supported.rs@(engine_impl: "mxbai")` |
 | `jina` | `device=cpu` | candle | — | `neuron:src/models/supported.rs@(engine_impl: "jina")` |
 | `gemma2` | `device=cpu` | candle | — | `neuron:src/models/supported.rs@(engine_impl: "gemma2")` |
-| `mage_vl` | `device=cpu` | mage_vl | — | `neuron:src/models/supported.rs@(engine_impl: "mage_vl")` |
 | `paddle-ocr` | `device=cpu` | ocr | — | `neuron:src/models/supported.rs@(engine_impl: "paddle-ocr")` |
 | `moss-image` | `device=cpu` | moss-image | — | `neuron:src/models/supported.rs@(engine_impl: "moss-image")` |
 | `mnn` | `mnn-device=cpu`、`mnn-device=opencl`、`mnn-device=vulkan`、`mnn-device=npu` | mnn | — | `neuron:src/server/state.rs@(Some("mnn"))`<br>`neuron:src/llm/mnn_runtime.rs@(MNN_BACKEND_ROWS)`<br>`neuron:src/llm/mnn_runtime.rs@(usage_from_mnn_context)`<br>`neuron:Cargo.toml@(mnn = ["dep:mnn-rs")`<br>`neuron:src/bench/model_matrix.rs@(id: "mnn")`<br>`neuron:src/accel.rs@(NEURON_MNN_DEVICE)`<br>`shadow:benchmark/docs/neuron-mnn-backend-feasibility.md@(llm.mnn.weight)` |
@@ -82,9 +81,9 @@
 | 状态 | 格数 |
 |---|---|
 | needs-assets | 66 |
-| needs-device-weights | 109 |
-| not-in-channel | 190 |
-| ready | 136 |
+| needs-device-weights | 110 |
+| not-in-channel | 187 |
+| ready | 138 |
 | **合计** | **501** |
 
 ## 全量清单（模型 × 后端 × 加速）
@@ -208,9 +207,9 @@
 | windows | desktop-cpu | `llama-3-8b` | llm | `candle` | `dtype=f32` | needs-assets | 本机模型库里没有这枚权重（~/.neuron/models/llm/llama-3-8b） | `neuron:src/models/supported.rs@(id: "llama-3-8b")`<br>`neuron:src/models/supported.rs@(engine_impl: "candle")`<br>`neuron:src/bench/model_matrix.rs@(id: "candle")` |
 | windows | desktop-gpu | `llama-3-8b` | llm | `candle` | `dtype=f32` | needs-assets | 本机模型库里没有这枚权重（~/.neuron/models/llm/llama-3-8b） | `neuron:src/models/supported.rs@(id: "llama-3-8b")`<br>`neuron:src/models/supported.rs@(engine_impl: "candle")`<br>`neuron:src/bench/model_matrix.rs@(id: "candle")` |
 | windows | desktop-gpu | `llama-3-8b` | llm | `candle` | `flash-attn=on` | needs-assets | 本机模型库里没有这枚权重（~/.neuron/models/llm/llama-3-8b） | `neuron:src/models/supported.rs@(id: "llama-3-8b")`<br>`neuron:src/models/supported.rs@(engine_impl: "candle")`<br>`neuron:src/bench/model_matrix.rs@(id: "candle")` |
-| android | mobile-android | `microsoft/Mage-VL` | llm | `mage_vl` | `device=cpu` | not-in-channel | 渠道 mobile-android 不含 neuron feature：mage_vl（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "microsoft/Mage-VL")`<br>`neuron:src/models/supported.rs@(engine_impl: "mage_vl")` |
-| windows | desktop-cpu | `microsoft/Mage-VL` | llm | `mage_vl` | `device=cpu` | not-in-channel | 渠道 desktop-cpu 不含 neuron feature：mage_vl（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "microsoft/Mage-VL")`<br>`neuron:src/models/supported.rs@(engine_impl: "mage_vl")` |
-| windows | desktop-gpu | `microsoft/Mage-VL` | llm | `mage_vl` | `device=cpu` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：mage_vl（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "microsoft/Mage-VL")`<br>`neuron:src/models/supported.rs@(engine_impl: "mage_vl")` |
+| android | mobile-android | `microsoft/Mage-VL` | llm | `candle` | `device=cpu` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜⚠️ 这一格跑的是 **candle 引擎上的 Mage-VL 实现**（**模型族实现**，**不是**另一个执行后端 ⇒ neuron 侧**没有** `mage_vl` 这个 Cargo feature ⇒ 那一族随 `candle` 编译）⇒ ⇒ 真正缺的不是「带某 feature 的构建」，而是三样：① **运行时实现选择** `NEURON_LLM_RUNTIME=mage_vl`（bench 侧钉 `llm=mage_vl`；钉成 `llm=candle` 会跑到**通用 candle 腿** ⇒ ⇒ 那是**假读数**）；② `MAGE_VL_SHARD_DIR` 指向含**两片** `model-0000X-of-00002.safetensors` 的目录（neuron 默认写死 `/home/ibloc/…` ⇒ 别的机器必须显式指；这一族的分片**不在** `~/.neuron/models/<能力槽>/<模型 id>` 那个布局里 ⇒ ⇒ 「本机模型库里没有」那句对它**不适用**）；③ 设备档是**运行时自选**（`resolve_device()`：`Device::new_cuda(0)` 成功 ⇒ CUDA/BF16；否则 CPU/F32）⇒ ⇒ `NEURON_DEVICE` / `NEURON_TEST_ACCEL` 对这一族**不生效** ⇒ 那一档只是**记账口径**（渠道的设备档），不是开关 | `neuron:src/models/supported.rs@(id: "microsoft/Mage-VL")`<br>`neuron:src/models/supported.rs@(engine_impl: "candle")`<br>`neuron:src/bench/model_matrix.rs@(id: "candle")`<br>`neuron:src/models/supported.rs@(engine_impl: "mage_vl")`<br>`neuron:src/server/state.rs@(Some("mage_vl"))`<br>`neuron:src/lib.rs@(pub mod mage_vl;)`<br>`neuron:src/mage_vl/runtime.rs@(resolve_device)`<br>`neuron:Cargo.toml@(candle = ["dep:candle", "dep:candle-nn")` |
+| windows | desktop-cpu | `microsoft/Mage-VL` | llm | `candle` | `device=cpu` | needs-assets | 本机模型库里没有这枚权重（~/.neuron/models/llm/microsoft/Mage-VL）｜⚠️ 这一格跑的是 **candle 引擎上的 Mage-VL 实现**（**模型族实现**，**不是**另一个执行后端 ⇒ neuron 侧**没有** `mage_vl` 这个 Cargo feature ⇒ 那一族随 `candle` 编译）⇒ ⇒ 真正缺的不是「带某 feature 的构建」，而是三样：① **运行时实现选择** `NEURON_LLM_RUNTIME=mage_vl`（bench 侧钉 `llm=mage_vl`；钉成 `llm=candle` 会跑到**通用 candle 腿** ⇒ ⇒ 那是**假读数**）；② `MAGE_VL_SHARD_DIR` 指向含**两片** `model-0000X-of-00002.safetensors` 的目录（neuron 默认写死 `/home/ibloc/…` ⇒ 别的机器必须显式指；这一族的分片**不在** `~/.neuron/models/<能力槽>/<模型 id>` 那个布局里 ⇒ ⇒ 「本机模型库里没有」那句对它**不适用**）；③ 设备档是**运行时自选**（`resolve_device()`：`Device::new_cuda(0)` 成功 ⇒ CUDA/BF16；否则 CPU/F32）⇒ ⇒ `NEURON_DEVICE` / `NEURON_TEST_ACCEL` 对这一族**不生效** ⇒ 那一档只是**记账口径**（渠道的设备档），不是开关 | `neuron:src/models/supported.rs@(id: "microsoft/Mage-VL")`<br>`neuron:src/models/supported.rs@(engine_impl: "candle")`<br>`neuron:src/bench/model_matrix.rs@(id: "candle")`<br>`neuron:src/models/supported.rs@(engine_impl: "mage_vl")`<br>`neuron:src/server/state.rs@(Some("mage_vl"))`<br>`neuron:src/lib.rs@(pub mod mage_vl;)`<br>`neuron:src/mage_vl/runtime.rs@(resolve_device)`<br>`neuron:Cargo.toml@(candle = ["dep:candle", "dep:candle-nn")` |
+| windows | desktop-gpu | `microsoft/Mage-VL` | llm | `candle` | `device=cuda` | needs-assets | 本机模型库里没有这枚权重（~/.neuron/models/llm/microsoft/Mage-VL）｜⚠️ 这一格跑的是 **candle 引擎上的 Mage-VL 实现**（**模型族实现**，**不是**另一个执行后端 ⇒ neuron 侧**没有** `mage_vl` 这个 Cargo feature ⇒ 那一族随 `candle` 编译）⇒ ⇒ 真正缺的不是「带某 feature 的构建」，而是三样：① **运行时实现选择** `NEURON_LLM_RUNTIME=mage_vl`（bench 侧钉 `llm=mage_vl`；钉成 `llm=candle` 会跑到**通用 candle 腿** ⇒ ⇒ 那是**假读数**）；② `MAGE_VL_SHARD_DIR` 指向含**两片** `model-0000X-of-00002.safetensors` 的目录（neuron 默认写死 `/home/ibloc/…` ⇒ 别的机器必须显式指；这一族的分片**不在** `~/.neuron/models/<能力槽>/<模型 id>` 那个布局里 ⇒ ⇒ 「本机模型库里没有」那句对它**不适用**）；③ 设备档是**运行时自选**（`resolve_device()`：`Device::new_cuda(0)` 成功 ⇒ CUDA/BF16；否则 CPU/F32）⇒ ⇒ `NEURON_DEVICE` / `NEURON_TEST_ACCEL` 对这一族**不生效** ⇒ 那一档只是**记账口径**（渠道的设备档），不是开关 | `neuron:src/models/supported.rs@(id: "microsoft/Mage-VL")`<br>`neuron:src/models/supported.rs@(engine_impl: "candle")`<br>`neuron:src/bench/model_matrix.rs@(id: "candle")`<br>`neuron:src/models/supported.rs@(engine_impl: "mage_vl")`<br>`neuron:src/server/state.rs@(Some("mage_vl"))`<br>`neuron:src/lib.rs@(pub mod mage_vl;)`<br>`neuron:src/mage_vl/runtime.rs@(resolve_device)`<br>`neuron:Cargo.toml@(candle = ["dep:candle", "dep:candle-nn")` |
 | android | mobile-android | `minicpm5-1b` | llm | `candle` | `device=cpu` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例） | `neuron:src/models/supported.rs@(id: "minicpm5-1b")`<br>`neuron:src/bench/model_matrix.rs@("minicpm5-1b")`<br>`neuron:src/models/supported.rs@(engine_impl: "candle")`<br>`neuron:src/bench/model_matrix.rs@(id: "candle")` |
 | windows | desktop-cpu | `minicpm5-1b` | llm | `candle` | `device=cpu` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "minicpm5-1b")`<br>`neuron:src/bench/model_matrix.rs@("minicpm5-1b")`<br>`neuron:src/models/supported.rs@(engine_impl: "candle")`<br>`neuron:src/bench/model_matrix.rs@(id: "candle")` |
 | windows | desktop-gpu | `minicpm5-1b` | llm | `candle` | `device=cpu` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "minicpm5-1b")`<br>`neuron:src/bench/model_matrix.rs@("minicpm5-1b")`<br>`neuron:src/models/supported.rs@(engine_impl: "candle")`<br>`neuron:src/bench/model_matrix.rs@(id: "candle")` |
@@ -488,8 +487,8 @@
 | windows | desktop-gpu | `unsloth/Qwen3.8-Flash-Next-GGUF` | llm | `llamacpp` | `device=cuda` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "unsloth/Qwen3.8-Flash-Next-GGUF")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)`<br>`neuron:Cargo.toml@(llamacpp = ["dep:llama-cpp-2"])`<br>`neuron:src/server/state.rs@(Some("llamacpp"))`<br>`neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)` |
 | android | mobile-android | `unsloth/Qwen3.8-Flash-Next-GGUF` | llm | `llamacpp` | `device=vulkan` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜这一枚在**手机上装不下**：实测全仓 77 个文件 / 1,863,300,417,477 B，最小量化档 UD-IQ1_S 三片合计 66,375,142,785 B ≈ 66.4 GB ⇒ ⇒ 矩阵里这一格的结构性结论是「**权重装不下**」，不是「缺权重」。真机上 llama.cpp 腿实际跑的是主机现成的小 GGUF（minicpm5-2b 的 F16/Q8_0、qwen2.5-0.5b/1.5b 的 Q4_K_M/Q4_0/Q8_0、qwen3-0.6b 的 Q8_0/BF16、qwen3.5-4b 的 Q8_0）⇒ ⇒ 见 benchmark/reports-neuron-android/ 的本轮报告。 | `neuron:src/models/supported.rs@(id: "unsloth/Qwen3.8-Flash-Next-GGUF")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)`<br>`neuron:Cargo.toml@(llamacpp = ["dep:llama-cpp-2"])`<br>`neuron:src/server/state.rs@(Some("llamacpp"))`<br>`neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)` |
 | android | mobile-android | `vits-melo-tts-zh_en` | tts | `sherpa` | `device=cpu` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例） | `neuron:src/models/supported.rs@(id: "vits-melo-tts-zh_en")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
-| windows | desktop-cpu | `vits-melo-tts-zh_en` | tts | `sherpa` | `device=cpu` | needs-assets | 本机模型库里没有这枚权重（~/.neuron/models/tts/vits-melo-tts-zh_en） | `neuron:src/models/supported.rs@(id: "vits-melo-tts-zh_en")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
-| windows | desktop-gpu | `vits-melo-tts-zh_en` | tts | `sherpa` | `device=cpu` | needs-assets | 本机模型库里没有这枚权重（~/.neuron/models/tts/vits-melo-tts-zh_en） | `neuron:src/models/supported.rs@(id: "vits-melo-tts-zh_en")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| windows | desktop-cpu | `vits-melo-tts-zh_en` | tts | `sherpa` | `device=cpu` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "vits-melo-tts-zh_en")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| windows | desktop-gpu | `vits-melo-tts-zh_en` | tts | `sherpa` | `device=cpu` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "vits-melo-tts-zh_en")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
 | android | mobile-android | `vits-zh-aishell3` | tts | `sherpa` | `device=cpu` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例） | `neuron:src/models/supported.rs@(id: "vits-zh-aishell3")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
 | windows | desktop-cpu | `vits-zh-aishell3` | tts | `sherpa` | `device=cpu` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "vits-zh-aishell3")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
 | windows | desktop-gpu | `vits-zh-aishell3` | tts | `sherpa` | `device=cpu` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "vits-zh-aishell3")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |

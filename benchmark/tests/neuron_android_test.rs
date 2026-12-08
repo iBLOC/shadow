@@ -89,10 +89,13 @@ fn matrix_parses_and_every_android_cell_expands_into_a_plan() {
             "cell {} 缺 NEURON_TEST_ACCEL pin",
             p.cell_id
         );
+        // ⚠️ **钉的是「分派目标」** —— 普通格它 == 后端轴上那个 id；但「模型族实现
+        //    变体」那一格（Mage-VL：后端轴是 candle、实现是 mage_vl）**不是** ⇒ ⇒ 钉成
+        //    candle 会跑到**通用 candle 腿** ⇒ ⇒ 那一格的读数**不是这一格的东西**。
         assert_eq!(
             env["NEURON_TEST_BACKEND"],
-            format!("{}={}", p.capability, p.backend),
-            "cell {} 的后端 pin 必须是 <能力槽>=<后端>",
+            format!("{}={}", p.capability, p.dispatch),
+            "cell {} 的后端 pin 必须是 <能力槽>=<分派目标>",
             p.cell_id
         );
         assert_eq!(
@@ -192,6 +195,7 @@ fn not_wired_cells_are_prechecked_as_unusable_with_its_own_reason_kind() {
             accel_env: None,
             runtime_env: None,
             neuron_engine_impl: None,
+            neuron_dispatch: None,
             status: Some("not-wired".to_string()),
             status_reason: Some("neuron 只登记了这个后端位，运行时未接线".to_string()),
             source: SourceList::One(
@@ -229,6 +233,87 @@ fn not_wired_cells_are_prechecked_as_unusable_with_its_own_reason_kind() {
     {
         assert_not_wired_rule(p);
     }
+}
+
+#[test]
+fn the_pin_targets_the_dispatch_not_the_backend_axis() {
+    // ⚠️ **「模型族实现变体」那一格**：后端轴是 `candle`、实现是 `mage_vl`
+    //    ⇒ ⇒ 钉的必须是 `llm=mage_vl`（钉成 `llm=candle` ⇒ ⇒ 跑到**通用 candle 腿**
+    //    ⇒ ⇒ 那一格的读数**不是这一格的东西** ⇒ ⇒ **假读数**）。
+    let cell = |id: &str, model: &str, backend: &str, dispatch: Option<&str>| MatrixCell {
+        id: id.to_string(),
+        platform: "android".to_string(),
+        channel: Some("mobile-android".to_string()),
+        channel_gpu_backend: None,
+        model: model.to_string(),
+        capability: "llm".to_string(),
+        backend: backend.to_string(),
+        backend_family: None,
+        accel: "device=cpu".to_string(),
+        accel_kind: None,
+        accel_env: None,
+        runtime_env: None,
+        neuron_engine_impl: None,
+        neuron_dispatch: dispatch.map(|s| s.to_string()),
+        status: None,
+        status_reason: None,
+        source: SourceList::One("neuron:src/models/supported.rs@(id: \"x\")".to_string()),
+        env: BTreeMap::new(),
+    };
+    let synth = AndroidMatrix {
+        schema: Some("shadow.neuron-android-matrix/1".to_string()),
+        generated_at: None,
+        generator: None,
+        neuron_dir: None,
+        device: MatrixDevice::default(),
+        models: vec![],
+        backends: vec![],
+        accel_switches: BTreeMap::new(),
+        cells: vec![
+            cell(
+                "android:mobile-android:microsoft/Mage-VL@candle/device=cpu",
+                "microsoft/Mage-VL",
+                "candle",
+                Some("mage_vl"),
+            ),
+            cell(
+                "android:mobile-android:qwen3-0.6b@candle/device=cpu",
+                "qwen3-0.6b",
+                "candle",
+                None,
+            ),
+        ],
+        stats: Default::default(),
+    };
+    let plans = plan_cells(&synth, &PlanOptions::default());
+    let variant = plans
+        .iter()
+        .find(|p| p.model == "microsoft/Mage-VL")
+        .expect("变体那一格必须在计划里");
+    assert_eq!(variant.backend, "candle", "后端轴上仍然是 candle");
+    assert_eq!(variant.dispatch, "mage_vl", "分派目标是那一支实现");
+    assert!(
+        variant
+            .env
+            .iter()
+            .any(|(k, v)| k == "NEURON_TEST_BACKEND" && v == "llm=mage_vl"),
+        "变体那一格必须钉 llm=mage_vl（钉成 llm=candle ⇒ ⇒ 跑到通用腿 ⇒ ⇒ 假读数）：{:?}",
+        variant.env
+    );
+    // 普通格：没有分派目标 ⇒ ⇒ 钉的就是后端轴上那个 id。
+    let plain = plans
+        .iter()
+        .find(|p| p.model == "qwen3-0.6b")
+        .expect("普通那一格必须在计划里");
+    assert_eq!(plain.dispatch, plain.backend);
+    assert!(
+        plain
+            .env
+            .iter()
+            .any(|(k, v)| k == "NEURON_TEST_BACKEND" && v == "llm=candle"),
+        "普通格照旧钉后端轴上那个 id：{:?}",
+        plain.env
+    );
 }
 
 #[test]
