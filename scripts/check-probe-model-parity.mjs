@@ -161,6 +161,10 @@ function checkRetirement(golden) {
     const norm = rel.replace(/\\/g, '/');
     // ⚠️ **判据自身跳过** —— 它的自检夹具里就有一行「调用形式」的样本 ⇒ ⇒ 自己判自己＝永远红。
     if (norm === 'scripts/check-probe-model-parity.mjs') continue;
+    // ⚠️ **台账豁免** —— `AGENTS.md` 是**历史记录**：它会**原样引用**旧命令（那正是证据）
+    //   ⇒ ⇒ 不豁免的话，台账每写一次「旧脚本长这样」就红一次 ⇒ ⇒ 豁免。
+    //   真正的「还在教人怎么跑」落在**代码／脚本／README**里 ⇒ ⇒ 那里**不豁免**。
+    if (norm === 'AGENTS.md') continue;
     let text;
     try { text = readFileSync(resolve(REPO, rel), 'utf8'); } catch (e) { continue; }
     files.push({ path: norm, text });
