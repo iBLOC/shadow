@@ -420,13 +420,27 @@ function staticStatus({ backend, accel, channel, platform, model }) {
     (f) => !(channel.neuron_features || []).includes(f)
   );
   const available = new Set([...(channel.neuron_features || []), ...benchOnly]);
-  const missing = (backend.neuron_features || []).filter((f) => !available.has(f));
+  // ⚠️ **加速档（后端 × 档位）可以额外声明** —— 同 Rust 侧同款口径：
+  //    requires_feature（这一档额外要哪个特性）＋ unavailable_on（这一档在哪些
+  //    平台结构性不成立）。
+  const tier = (backend.accel_tiers || {})[accel] || null;
+  const required = [...(backend.neuron_features || [])];
+  if (tier && tier.requires_feature && !required.includes(tier.requires_feature)) {
+    required.push(tier.requires_feature);
+  }
+  const missing = required.filter((f) => !available.has(f));
   if (missing.length) {
     return {
       status: 'not-in-channel',
       reason:
         '渠道 ' + channel.id + ' 不含 neuron feature：' + missing.join(', ') +
         '（要跑这一格得先出带这些 feature 的构建）',
+    };
+  }
+  if (tier && Array.isArray(tier.unavailable_on) && tier.unavailable_on.includes(platform.id)) {
+    return {
+      status: tier.status || 'not-on-android',
+      reason: tier.reason || '该加速档在本平台结构性不成立（后端 × 档位 × 平台）',
     };
   }
   if (backend.id === 'litert') {
@@ -837,7 +851,14 @@ function main() {
     const strip = (s) =>
       s
         .replace(/"generated_at": "[^"]*"/, '"generated_at": "<stamp>"')
-        .replace(/((?:neuron|shadow|host):[^"]*?):\d+\(/g, '$1:(');
+        // ⚠️ `neuron_dir` 是**本机路径**（同一棵 neuron 树的哪个 checkout）
+        //    ⇒ ⇒ 它不是口径的一部分 ⇒ ⇒ 与 Rust 侧 normalize 同款：比的时候忽略。
+        //    （漏掉这一条 ⇒ ⇒ 从另一个 checkout 推矩阵时，两边判据会分叉。）
+        .replace(/"neuron_dir": "[^"]*"/, '"neuron_dir": "<dir>"')
+        .replace(/((?:neuron|shadow|host):[^"]*?):\d+\(/g, '$1:(')
+        // ⚠️ 末尾换行**不是**口径的一部分（Rust 侧写文件不带尾换行，本对照物
+        //    带）⇒ ⇒ 与 Rust 侧 normalize 同款：比的时候忽略。
+        .trimEnd();
     if (strip(readText(MATRIX_PATH)) !== strip(json)) {
       console.error(
         '[neuron-android-matrix] 仓里的矩阵与当前 neuron 源码推导出的不一致 ⇒ 判红（退出码 1）\n' +

@@ -155,6 +155,12 @@ benchmark/.swe-work/
 benchmark/.tau2/
 benchmark/target-*/
 benchmark/reports-*/
+# ⚠️ **例外：neuron × Android 的真机原始报告入版本管理**（2026-12-09）。
+#    理由：那批报告是**真机证据的原件**（run.json ＋ cells.jsonl ＋ 逐格 md）
+#    ⇒ ⇒ 已提交快照（neuron 仓 docs/benchmarks/data/android/**）只是它的**副本**
+#    ⇒ ⇒ 原件不 tracked ⇒ ⇒ 「副本对不上原件」这件事没法对账。
+#    其余 reports-*（别的跑测的中间产物）仍然忽略。
+!benchmark/reports-neuron-android/
 benchmark/runs-*traj/
 
 # agent scratch dir（共享工作树里的临时产物：解 APK 的 kernel_blob.bin、拼提交面的中间文件等）
