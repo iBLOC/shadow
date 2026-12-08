@@ -38,6 +38,7 @@ pub mod neuron_android_data_validate;
 pub mod neuron_android_weight;
 pub mod neuron_android_render;
 pub mod neuron_windows;
+pub mod neuron_unified_table;
 pub mod rule_engine_agent;
 pub mod runner;
 pub mod scorer;

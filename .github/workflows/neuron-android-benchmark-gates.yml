@@ -216,6 +216,17 @@ jobs:
             --check \
             --neuron "$GITHUB_WORKSPACE/neuron"
 
+      # ⚠️ **统一表闸** —— 统一表（Android ＋ Windows 合成**一张表**，platform 是
+      #   **表内一列**）的口径：两个平台都在表里 ／ 每个矩阵格子都有行 ／
+      #   **Windows 那一半不许带速度读数**（未测到 ＋ 原因，不估算不留空）／
+      #   Android 上「这一档在本平台不成立」的后端**不可用 ＋ 带原因** ／
+      #   回落档**单独一档**（partial）／ **GPU 不是跨平台的一个档**
+      #   （`device=cuda` 只在 Windows，`device=vulkan`／`mnn-device=*` 只在 Android）。
+      #   ⇒ ⇒ 输入**全在仓里**（表 ＋ 矩阵）⇒ ⇒ 不依赖兄弟仓 ⇒ ⇒ 不会跟着次序漂。
+      - name: 统一表闸（Android ＋ Windows 合成一张表的口径）
+        working-directory: shadow
+        run: node scripts/run-gate-once.mjs scripts/check-neuron-unified-table.mjs
+
       # ⚠️ **收尾：把这一轮「绿得有多真」写出来** —— 带分母（真判 N ｜ 判不了 K ｜ 红 M）
       #   ⇒ ⇒ 「判不了」不当红（它不是「有问题」），但也**不当绿** ⇒ ⇒ 缺口留在视野里。
       # ⚠️ `if: always()` ⇒ ⇒ 闸红的时候分母照样在（不然「红」的那一格恰好是唯一没有

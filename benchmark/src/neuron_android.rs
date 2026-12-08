@@ -693,14 +693,11 @@ pub const ACCEL_FALLBACK: &[(&str, &str)] = &[
         "candle@device=vulkan",
         "neuron/src/llm/candle_runtime.rs:548 —— DeviceSelection::Vulkan => Ok(Device::Cpu)（**静默回落**，连日志都没有）",
     ),
-    (
-        // ⚠️ **假绿来源（2026-12-07 真机撞出）**：Node 执行器的回落表里有这一条，
-        //    Rust 侧原本**漏了** ⇒ ⇒ 那一格会被报成「加速档真生效」⇒ ⇒ 拿 CPU 的
-        //    数字冒充 Vulkan 的数字。判据
-        //    `llamacpp_vulkan_falls_back_and_is_not_reported_as_effective` 钉住这一条。
-        "llamacpp@device=vulkan",
-        "neuron/Cargo.toml —— **没有** llamacpp 的 vulkan feature（只有 `llamacpp` 与 `llamacpp-cuda`）⇒ ⇒ llama.cpp 的产物里**没有 Vulkan 后端**（实测：strings 查不到 `vkCreateInstance` / `ggml_vk`）⇒ ⇒ 这一档**全层回落 CPU**（llama.cpp 自己读回 `supports_gpu_offload=false`）",
-    ),
+    // ⚠️ **llamacpp@device=vulkan 已从这张表里删掉（2026-12-08）**：那一档在 Android 上
+    //    **压根不成立**（产物里没有 Vulkan 后端 ⇒ 那不是「回落 CPU」，是「没有那一档」）
+    //    ⇒ ⇒ 矩阵里那一格判 `not-on-android` ⇒ ⇒ **不进回落表**
+    //    （回落表＝「跑出了但不是那一档」⇒ ⇒ 把「压根没有」塞进来 ⇒ ⇒ 会把一个
+    //    不存在的读数记成回落 ⇒ ⇒ 失败长得像成功）。
     // ⚠️ **MNN 的 opencl / npu 两档（2026-12-08 真机撞出）**：这一族**不是**「标签没生效」，
     //    而是**引擎里根本没有那个后端** ⇒ ⇒ MNN 自己把请求判成「找不到那种后端」
     //    ⇒ ⇒ 回落 CPU ⇒ ⇒ 而 `/v1/test/pin` 读回的是**请求的**档位 ⇒ ⇒ 读回面
@@ -870,6 +867,17 @@ pub fn plan_cells(matrix: &AndroidMatrix, opts: &PlanOptions) -> Vec<CellPlan> {
                     .status_reason
                     .clone()
                     .unwrap_or_else(|| "矩阵标注：neuron 源码里没有这个后端".to_string()),
+            });
+        } else if cell.status.as_deref() == Some("not-on-android") {
+            // ⚠️ **「这一档在本平台不成立」** —— 例如 llama.cpp 的 Vulkan 档：产物里
+            //    **压根没有那个后端**（不是「跑出了但回落 CPU」）⇒ ⇒ 那一格今天
+            //    **没有可跑的东西** ⇒ ⇒ 预判成不可用（AccelUnavailable），
+            //    **不许**当成「回落 CPU 的读数」。
+            precheck = Some(Reason {
+                kind: ReasonKind::AccelUnavailable,
+                detail: cell.status_reason.clone().unwrap_or_else(|| {
+                    "矩阵标注：这一档在本平台不成立（产物里没有那个后端）".to_string()
+                }),
             });
         } else if let Some(sw) = matrix.accel_switches.get(&cell.accel)
             && sw.android_available == Some(false)

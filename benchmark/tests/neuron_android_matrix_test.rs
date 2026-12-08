@@ -570,6 +570,42 @@ fn static_status_decision_table_is_pinned_in_order() {
         "LiteRT-LM 的运行时产物今天只有 Windows 版，Android 侧没有可跑产物"
     );
 
+    // ⓷' 后端级「这一档在本平台**不成立**」（目录的 `not_on_platform_accels`）。
+    //
+    // ⚠️ **它与 ⓸ 的区别**：⓸ 是「这个加速开关在本平台没开」，⓷' 是
+    //    「**产物里根本没有那个后端**」⇒ ⇒ 那一格**不是**「跑出了但回落 CPU」
+    //    ⇒ ⇒ 判「在 Android 不成立」（not-on-android）⇒ ⇒ 不许记回落读数。
+    let channel_llamacpp = synth(
+        r#"{"id":"mobile-android","neuron_features":["candle","litert","llamacpp"],"gpu_backend":null}"#,
+    );
+    let llamacpp = synth(
+        r#"{"id":"llamacpp","wiring_derived":"wired","neuron_features":["llamacpp"],"not_on_platform_accels":[{"accel":"device=vulkan","platform":"android","reason":"产物里没有 Vulkan 后端 ⇒ 这一档在 Android 上不成立"}]}"#,
+    );
+    let st = static_status(
+        &llamacpp,
+        "device=vulkan",
+        &knobs,
+        &channel_llamacpp,
+        "android",
+        "m",
+        "llm",
+        &no_weights,
+    );
+    assert_eq!(st.status, "not-on-android");
+    assert_eq!(st.reason, "产物里没有 Vulkan 后端 ⇒ 这一档在 Android 上不成立");
+    // 同一个后端的**别的档位不受影响**（只有登记的那一档不成立）。
+    let st = static_status(
+        &llamacpp,
+        "device=cpu",
+        &knobs,
+        &channel_llamacpp,
+        "android",
+        "m",
+        "llm",
+        &no_weights,
+    );
+    assert_eq!(st.status, "needs-device-weights");
+
     // ⓸ 开关在本平台不可用。
     let candle = synth(
         r#"{"id":"candle","wiring_derived":"wired","neuron_features":["candle"]}"#,

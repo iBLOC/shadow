@@ -487,12 +487,10 @@ const ACCEL_FALLBACK = {
     '同款：这一族**不读** `NEURON_DEVICE`（设备是运行时自选 —— neuron/src/mage_vl/runtime.rs 的 `resolve_device()`）⇒ ⇒ 这一档只是**记账口径**（渠道的设备档）⇒ ⇒ 真跑的是哪一档要看引擎实际用的设备，不是 pin 读回。',
   'candle@device=vulkan':
     'neuron/src/llm/candle_runtime.rs:548 —— `DeviceSelection::Vulkan => Ok(Device::Cpu)`（**静默回落**，连日志都没有）',
-  // ⚠️ llama.cpp 腿的 Vulkan 档：**产物里根本没有 Vulkan 后端**（不是「回落」，是「压根没编进来」）。
-  //   证据（实测）：aarch64-linux-android 产物（--features candle,llamacpp）里 strings 查不到
-  //   `vkCreateInstance` / `ggml_vk` / `ggml_backend_vk`；同一台机上带 MNN 的那份产物**能**查到
-  //   `vkCreateInstance`（MNN 的 Vulkan 后端在）⇒ ⇒ 两份产物可直接对照。
-  'llamacpp@device=vulkan':
-    'neuron 的 Cargo.toml 里**没有** llamacpp 的 vulkan feature（Cargo.toml:614 `llamacpp`、:556 `llamacpp-cuda` ⇒ **没有** vulkan 那一档）⇒ ⇒ llama.cpp 的产物里**没有 Vulkan 后端**（实测：strings 查不到 `vkCreateInstance` / `ggml_vk`）⇒ ⇒ 这一档**全层回落 CPU**（llama.cpp 自己读回 `supports_gpu_offload=false`）',
+  // ⚠️ **llamacpp@device=vulkan 已从这张表里删掉（2026-12-08）**：那一档在 Android 上
+  //    **压根不成立**（产物里没有 Vulkan 后端 ⇒ 那不是「回落 CPU」，是「没有那一档」）
+  //    ⇒ ⇒ 矩阵里那一格判 `not-on-android` ⇒ ⇒ **不进回落表**（回落表＝「跑出了但
+  //    不是那一档」⇒ ⇒ 把「压根没有」塞进来 ⇒ ⇒ 会把一个不存在的读数记成回落）。
 };
 
 /**
@@ -505,7 +503,7 @@ const ACCEL_FALLBACK = {
  * ⇒ ⇒ 混成一句「渠道带不了这个后端」＝ 把「接线没做」说成「渠道没带」⇒ ⇒ 读的人
  * 会去改渠道表，而真病在 runtime。
  */
-const MATRIX_DEAD = new Set(['not-in-channel', 'not-wired', 'not-in-neuron']);
+const MATRIX_DEAD = new Set(['not-in-channel', 'not-wired', 'not-in-neuron', 'not-on-android']);
 
 function matrixDeadReason(cell) {
   if (cell.status_reason) return cell.status_reason;

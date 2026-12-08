@@ -321,16 +321,51 @@ fn power_unmeasured_without_reason_is_caught() {
     assert!(problems.iter().any(|p| p.detail.contains("功耗")), "{:?}", problems);
 }
 
-// ===== 判据 5：llamacpp 的 vulkan 回落必须被钉住（假绿来源） =====
+// ===== 判据 5：llamacpp 的 vulkan 档在 Android 上「压根不成立」⇒ ⇒ 不许记成回落 =====
 
 #[test]
-fn llamacpp_vulkan_falls_back_and_is_not_reported_as_effective() {
-    // ⚠️ **真机撞出来的假绿**：Rust 侧的回落表只有 candle@device=vulkan 一条 ⇒
-    // llamacpp@device=vulkan 会被报成「真生效」⇒ ⇒ 拿 CPU 的数字冒充 Vulkan。
+fn llamacpp_vulkan_is_not_a_fallback_but_a_not_on_android_cell() {
+    // ⚠️ **口径在 2026-12-08 改判**：llama.cpp 的 Vulkan 后端**压根没编进产物**
+    //    （实测：strings 查不到 `vkCreateInstance` / `ggml_vk` ⇒ llama.cpp 自己
+    //    读回 `supports_gpu_offload=false`）⇒ ⇒ 那一档**不是**「跑出了但回落 CPU」
+    //    ⇒ ⇒ 它是「这一档在 Android 上不成立」⇒ ⇒ **不进回落表**
+    //    ⇒ ⇒ 也不许拿 CPU 的数字冒充 Vulkan（那叫**失败长得像成功**）。
     let why = accel_fallback("llamacpp", "device=vulkan");
-    assert!(why.is_some(), "llamacpp@device=vulkan 必须落在回落表里");
-    let why = why.unwrap();
-    assert!(why.contains("llamacpp") || why.contains("llama.cpp"), "原因要指到源码坐标：{why}");
+    assert!(
+        why.is_none(),
+        "llamacpp@device=vulkan 那一档在 Android 上压根不成立 ⇒ ⇒ 不许留在回落表里：{why:?}"
+    );
+    // 而矩阵里 android × llamacpp × device=vulkan 那一格必须判「在 Android 不成立」。
+    let path = repo_root()
+        .join("benchmark")
+        .join("suites")
+        .join("neuron-android-matrix.json");
+    if !path.exists() {
+        eprintln!("matrix missing, skipping: {}", path.display());
+        return;
+    }
+    let text = std::fs::read_to_string(&path).expect("matrix read");
+    let value: serde_json::Value = serde_json::from_str(&text).expect("matrix json");
+    let cells = value["cells"].as_array().expect("cells array");
+    let targets: Vec<&serde_json::Value> = cells
+        .iter()
+        .filter(|c| {
+            c["platform"].as_str() == Some("android")
+                && c["backend"].as_str() == Some("llamacpp")
+                && c["accel"].as_str() == Some("device=vulkan")
+        })
+        .collect();
+    assert!(
+        !targets.is_empty(),
+        "矩阵里应当有 android × llamacpp × device=vulkan 那一格（否则这条判据是空跑）"
+    );
+    for c in targets {
+        assert_eq!(
+            c["status"].as_str(),
+            Some("not-on-android"),
+            "llamacpp 的 vulkan 档在 Android 上不成立 ⇒ ⇒ 这一格必须判 not-on-android：{c}"
+        );
+    }
 }
 
 // ===== 判据 6：写盘与读回（run.json ＋ cells.jsonl） =====

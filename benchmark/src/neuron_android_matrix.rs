@@ -532,6 +532,10 @@ pub enum DeriveOutcome {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DeriveStats {
     pub models: usize,
+    /// **登记面**里那一枚（neuron 的 `supported.rs`）。
+    pub registry_models: usize,
+    /// **实测权重件**那一枚（C 段：真机上跑出读数、但不在登记面）。
+    pub runtime_only_models: usize,
     pub model_backend_pairs: usize,
     pub cells: usize,
     pub ready: usize,
@@ -681,6 +685,19 @@ pub struct ModelInfo {
     pub engine_impl: String,
     pub families: Vec<String>,
     pub source: String,
+    /// **登记类别** —— `registry`（neuron 登记面 `supported.rs` 里那一枚）/
+    /// `runtime-only`（**实测权重件**：真机上跑出读数、但**不在登记面**）。
+    ///
+    /// ⚠️ **两类必须显式分开**：登记面那一枚是「打算支持的模型」，实测权重件是
+    /// 「跑出来才发现的那一档权重」⇒ ⇒ 混在一列里 ⇒ ⇒ 读者会把「实测」读成
+    /// 「登记支持」⇒ ⇒ **失败长得像成功**。
+    pub registration: String,
+    /// 量化档（**只对 runtime-only 有值**：登记面那一枚不钉量化 —— 它有多个档）。
+    pub quantization: Option<String>,
+    /// 权重 dtype（同上）。
+    pub dtype: Option<String>,
+    /// runtime-only 那一枚的实情（写进格子的 `status_reason` ⇒ ⇒ 不许留假话）。
+    pub runtime_note: Option<String>,
 }
 
 /// 后端目录里的「**模型族实现变体**」（`engine_impl_variants`）。
@@ -901,9 +918,83 @@ pub fn parse_supported_models(src: &str) -> Vec<ModelInfo> {
             engine_impl,
             families,
             source,
+            registration: "registry".to_string(),
+            quantization: None,
+            dtype: None,
+            runtime_note: None,
         });
     }
     out
+}
+
+/// 一条「**实测权重件**」登记（来自 `neuron-android-runtime-models.json`）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RuntimeModel {
+    pub model: ModelInfo,
+    /// 出处（逐条回源核对 —— 与后端目录那一套同一口径）。
+    pub citations: Vec<String>,
+}
+
+/// 「**实测权重件**」登记面的文件名（与后端目录**同目录**）。
+pub const RUNTIME_MODELS_FILE: &str = "neuron-android-runtime-models.json";
+
+/// 解析「**实测权重件**」登记面（`neuron-android-runtime-models.json`）。
+///
+/// ⚠️ **为什么单独一份登记面**（而不是登记进 neuron 的 `supported.rs`）：
+///    neuron 侧的登记面是**模型级**的（一枚 id 一枚模型）；而这一层是**同一枚模型的
+///    另一个量化档**（qwen2.5-0.5b 的 q4_k_m / q4_0 / q8_0）⇒ ⇒ 登记成「模型」
+///    ⇒ ⇒ `/v1/models` 里会多出几枚**假模型** ⇒ ⇒ 正确的登记层是
+///    **权重件**那一层（数据层的 `weight` 字段就是它）⇒ ⇒ 但矩阵的格子形状是
+///    「模型 × 后端 × 加速档」（**没有**权重维度）⇒ ⇒ 于是这一层在矩阵里长成
+///    **另一类模型行**（`registration` ＝ `runtime-only`）⇒ ⇒ 那一档才有格子、
+///    才跑得出读数 ⇒ ⇒ 否则真机跑出来的那几行在矩阵里**没有对应的格子**
+///    （`matrix_cell_id` 悬空 ⇒ ⇒ 表里对不上账）。
+pub fn parse_runtime_models(src: &str) -> (Vec<RuntimeModel>, Vec<String>) {
+    let mut out: Vec<RuntimeModel> = Vec::new();
+    let mut problems: Vec<String> = Vec::new();
+    let value = match ordered::parse(src) {
+        Ok(v) => v,
+        Err(e) => {
+            problems.push(format!("「实测权重件」登记面解析失败：{}", e));
+            return (out, problems);
+        }
+    };
+    let Some(entries) = value.get("models").and_then(Json::as_array) else {
+        problems.push("「实测权重件」登记面里没有 models 段".to_string());
+        return (out, problems);
+    };
+    for entry in entries {
+        let id = entry.get("id").and_then(Json::as_str).unwrap_or("");
+        let capability = entry.get("capability").and_then(Json::as_str).unwrap_or("");
+        let engine_impl = entry.get("engine_impl").and_then(Json::as_str).unwrap_or("");
+        if id.is_empty() || capability.is_empty() || engine_impl.is_empty() {
+            problems.push(format!(
+                "「实测权重件」登记面里有一条缺字段（id / capability / engine_impl）：{}",
+                id
+            ));
+            continue;
+        }
+        let citations = entry.str_list("source");
+        out.push(RuntimeModel {
+            model: ModelInfo {
+                variant: id.to_string(),
+                id: id.to_string(),
+                capability: capability.to_string(),
+                engine_impl: engine_impl.to_string(),
+                families: entry.str_list("families"),
+                source: citations.first().cloned().unwrap_or_default(),
+                registration: "runtime-only".to_string(),
+                quantization: entry
+                    .get("quantization")
+                    .and_then(Json::as_str)
+                    .map(str::to_string),
+                dtype: entry.get("dtype").and_then(Json::as_str).map(str::to_string),
+                runtime_note: entry.get("reason").and_then(Json::as_str).map(str::to_string),
+            },
+            citations,
+        });
+    }
+    (out, problems)
 }
 
 /// Node 正则 `/engine:\s*EngineType::(\w+)/`。
@@ -1574,6 +1665,32 @@ pub fn static_status(
         };
     }
 
+    // ⓷' **后端级「这一档在本平台**不成立**」** —— 逐条登记在后端目录的
+    //    `not_on_platform_accels` 里（**目录说了算**，生成器不猜）。
+    //
+    // ⚠️ **为什么与「回落」要分开**：产物里**根本没有那个后端**（例如 llama.cpp 的
+    //    Vulkan 后端压根没编进去 ⇒ 产物里查不到 `vkCreateInstance` /`ggml_vk`）
+    //    ⇒ ⇒ 那一格**不是**「跑出了但回落 CPU」⇒ ⇒ 它是「这一档在 Android 上不成立」
+    //    ⇒ ⇒ 记成回落 ⇒ ⇒ **失败长得像成功**（表里会多出一行 CPU 数字冒充 GPU 档）。
+    if let Some(entries) = backend.get("not_on_platform_accels").and_then(Json::as_array) {
+        for entry in entries {
+            let entry_accel = entry.get("accel").and_then(Json::as_str).unwrap_or("");
+            let entry_platform = entry.get("platform").and_then(Json::as_str).unwrap_or("");
+            if entry_accel == accel_id && entry_platform == platform_id {
+                let reason = entry
+                    .get("reason")
+                    .and_then(Json::as_str)
+                    .unwrap_or("该加速档在本平台不成立");
+                return StaticStatus {
+                    status: "not-on-android".to_string(),
+                    reason: reason.to_string(),
+                    product_channel_ready: None,
+                    bench_only_features: None,
+                };
+            }
+        }
+    }
+
     if let Some(k) = knob {
         if k.get("android_available").and_then(Json::as_bool) == Some(false)
             && platform_id == "android"
@@ -1779,10 +1896,26 @@ fn build_cells(
     channels: &Json,
     knobs: &Json,
     variants: &[(String, String, EngineImplVariant)],
+    axis_map: &HashMap<String, String>,
 ) -> Vec<Json> {
+    // ⚠️ **键是「(模型 id, 后端轴 id)」** —— 不是光模型 id：同一个 id 可能落在
+    //    **两条不同的后端轴**上（登记面那枚 `minicpm5-2b` 走 candle；实测权重件
+    //    那一枚 `minicpm5-2b` 是 GGUF，走 llama.cpp）⇒ ⇒ 只按 id 索引 ⇒ ⇒ 后者
+    //    会把前者的引擎实现/能力槽顶掉 ⇒ ⇒ 那一格的 `neuron_engine_impl` 就是错的
+    //    ⇒ ⇒ **假读数**。
+    let mut neurons_by_key: HashMap<(String, String), &ModelInfo> = HashMap::new();
+    // ⚠️ **id 兜底那张表保留着**：neuron 自己那份 `model_ids_for()` 会把**同一枚模型**
+    //    配到**另一个后端**上（例如 `minicpm5-1b` 在 supported.rs 里是 candle，
+    //    但 neuron 的矩阵说 mistralrs 也能服务它）⇒ ⇒ 那一格的模型信息按 id 拿
+    //    ⇒ ⇒ 与既有行为一致（不许顺手改口径）。
     let mut neurons_by_id: HashMap<&str, &ModelInfo> = HashMap::new();
     for m in models {
-        neurons_by_id.insert(m.id.as_str(), m);
+        let backend = axis_map
+            .get(&m.engine_impl)
+            .map(|s| s.as_str())
+            .unwrap_or(m.engine_impl.as_str());
+        neurons_by_key.insert((m.id.clone(), backend.to_string()), m);
+        neurons_by_id.entry(m.id.as_str()).or_insert(m);
     }
     let backend_list = backends.get("backends").and_then(Json::as_array);
     let channel_list = channels.get("channels").and_then(Json::as_array);
@@ -1798,7 +1931,10 @@ fn build_cells(
                 continue;
             }
             for pair in pairs {
-                let Some(model) = neurons_by_id.get(pair.model.as_str()) else {
+                let Some(model) = neurons_by_key
+                    .get(&(pair.model.clone(), pair.backend.clone()))
+                    .or_else(|| neurons_by_id.get(pair.model.as_str()))
+                else {
                     continue;
                 };
                 let Some(backend) = backend_list.and_then(|bl| {
@@ -1830,6 +1966,13 @@ fn build_cells(
                     //    `model_notes[模型 id]` ⇒ ⇒ `static_status` 的**每一支**都会带上
                     //    （**不许**只在 android 那一支带 ⇒ ⇒ windows 那一支也带）。
                     let mut backend_for_cell = backend.clone();
+                    // ⚠️ **「实测权重件」那一枚的实情**（不在 neuron 登记面）⇒ ⇒
+                    //    挂进这一格后端条目的 `model_notes[模型 id]` ⇒ ⇒ 每一支
+                    //    status 都会带上它 ⇒ ⇒ 格子里查得到「这一枚是实测才发现的」
+                    //    ⇒ ⇒ 不会把「实测」读成「登记支持」。
+                    if let Some(note) = &model.runtime_note {
+                        merge_model_note(&mut backend_for_cell, &model.id, note);
+                    }
                     if let Some(v) = variant {
                         if !v.status_note.is_empty() {
                             merge_model_note(&mut backend_for_cell, &model.id, &v.status_note);
@@ -2047,7 +2190,7 @@ pub fn derive_matrix_ordered(opts: &MatrixDeriveOptions) -> Result<(Json, Derive
         Err(e) => return Err(vec![e]),
     };
 
-    let models = parse_supported_models(&supported_src);
+    let mut models = parse_supported_models(&supported_src);
     let cap_engines = parse_capability_engines(&matrix_src);
     let model_ids_for = parse_model_ids_for(&matrix_src);
     let accel_knobs = parse_accel_knobs(&accel_src);
@@ -2117,6 +2260,52 @@ pub fn derive_matrix_ordered(opts: &MatrixDeriveOptions) -> Result<(Json, Derive
             problems.push(format!(
                 "backend {} 的接线声明（{}）与源码判定（{}）不一致 ⇒ ⇒ 目录里的 wiring 字段过期了（neuron 侧接线状态变了）",
                 id, declared, derived
+            ));
+        }
+    }
+
+    // ---- 「**实测权重件**」那一层（C 段）----
+    //
+    // ⚠️ **它在另一个文件里**（`neuron-android-runtime-models.json`，与后端目录同目录）
+    //    ⇒ ⇒ **不是**从 neuron 源码解析的（neuron 源码里**没有**它们 —— 那正是这一层
+    //    存在的理由）⇒ ⇒ 出处指向**真机实测快照**（neuron 仓里提交的那份 run）。
+    let runtime_models_path = opts
+        .backends_path
+        .parent()
+        .map(|dir| dir.join(RUNTIME_MODELS_FILE));
+    let mut runtime_models: Vec<RuntimeModel> = Vec::new();
+    if let Some(path) = runtime_models_path.as_ref()
+        && path.exists()
+    {
+        let text = match read_text(path) {
+            Ok(t) => t,
+            Err(e) => return Err(vec![e]),
+        };
+        let (parsed, probs) = parse_runtime_models(&text);
+        problems.extend(probs);
+        runtime_models = parsed;
+    }
+    for rm in &runtime_models {
+        problems.extend(verify_all_citations(
+            &rm.citations,
+            neuron_dir,
+            shadow_repo,
+            &format!("实测权重件 {}", rm.model.id),
+        ));
+        if !backends_list.iter().any(|b| {
+            b.get("id").and_then(Json::as_str) == Some(rm.model.engine_impl.as_str())
+        }) {
+            problems.push(format!(
+                "实测权重件 {} 的 engine_impl {} 不在后端目录里",
+                rm.model.id, rm.model.engine_impl
+            ));
+        }
+        if models.iter().any(|m| {
+            m.id == rm.model.id && m.engine_impl == rm.model.engine_impl
+        }) {
+            problems.push(format!(
+                "实测权重件 {} 与登记面里那一枚撞了（同一个 id ＋ 同一个后端）⇒ ⇒ 两枚格子会撞",
+                rm.model.id
             ));
         }
     }
@@ -2362,6 +2551,12 @@ pub fn derive_matrix_ordered(opts: &MatrixDeriveOptions) -> Result<(Json, Derive
     }
 
     // ---- 组矩阵 ----
+    // ⚠️ **「实测权重件」那一层并进模型轴**（C 段）⇒ ⇒ 顺序是「先登记、后实测」
+    //    ⇒ ⇒ 模型轴的顺序也把两类分开 ⇒ ⇒ 读者一眼能看出哪几枚是实测才发现的。
+    let registry_model_count = models.len();
+    for rm in &runtime_models {
+        models.push(rm.model.clone());
+    }
     let axis_map = build_axis_map(&models, &model_ids_for, &backends_list, &variants);
     let pairs = build_pairs(&models, &model_ids_for, &axis_map);
     let cells = build_cells(
@@ -2371,10 +2566,13 @@ pub fn derive_matrix_ordered(opts: &MatrixDeriveOptions) -> Result<(Json, Derive
         &channels_json,
         &knobs,
         &variants,
+        &axis_map,
     );
 
     let stats = DeriveStats {
         models: models.len(),
+        registry_models: registry_model_count,
+        runtime_only_models: runtime_models.len(),
         model_backend_pairs: {
             let mut set: Vec<String> = Vec::new();
             for c in &cells {
@@ -2396,7 +2594,7 @@ pub fn derive_matrix_ordered(opts: &MatrixDeriveOptions) -> Result<(Json, Derive
     let mut out: Vec<(String, Json)> = Vec::new();
     out.push((
         "schema".to_string(),
-        Json::Str("shadow.neuron-android-matrix/1".to_string()),
+        Json::Str("shadow.neuron-android-matrix/2".to_string()),
     ));
     out.push((
         "generated_at".to_string(),
@@ -2550,6 +2748,13 @@ pub fn derive_matrix_ordered(opts: &MatrixDeriveOptions) -> Result<(Json, Derive
                             Json::Arr(m.families.iter().cloned().map(Json::Str).collect()),
                         ),
                         ("source".to_string(), Json::Str(m.source.clone())),
+                        (
+                            // ⚠️ **两类登记要显式分开**（C 段）：`registry` ＝ neuron
+                            //    登记面里那一枚；`runtime-only` ＝ **实测权重件**
+                            //    （真机上跑出读数、但不在登记面）。
+                            "registration".to_string(),
+                            Json::Str(m.registration.clone()),
+                        ),
                     ])
                 })
                 .collect(),
@@ -2566,6 +2771,14 @@ pub fn derive_matrix_ordered(opts: &MatrixDeriveOptions) -> Result<(Json, Derive
         "stats".to_string(),
         Json::Obj(vec![
             ("models".to_string(), Json::num_i64(stats.models as i64)),
+            (
+                "registry_models".to_string(),
+                Json::num_i64(stats.registry_models as i64),
+            ),
+            (
+                "runtime_only_models".to_string(),
+                Json::num_i64(stats.runtime_only_models as i64),
+            ),
             (
                 "model_backend_pairs".to_string(),
                 Json::num_i64(stats.model_backend_pairs as i64),
@@ -2615,6 +2828,11 @@ fn sources_block() -> Json {
             "S7",
             "shadow:benchmark/suites/neuron-android-backends.json",
             "Android 后端/加速目录（每条出处都回源核对过）",
+        ),
+        (
+            "S8",
+            "shadow:benchmark/suites/neuron-android-runtime-models.json",
+            "「**实测权重件**」登记面（C 段）—— 真机上跑出读数、但**不在 neuron 登记面**的那些 GGUF 权重件（出处指向真机实测快照）",
         ),
     ];
     Json::Arr(
