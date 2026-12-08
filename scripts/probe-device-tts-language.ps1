@@ -98,6 +98,12 @@ function Measure-Wav([string]$path) {
   if (-not (Test-Path -LiteralPath $path)) { return $null }
   $bytes = [System.IO.File]::ReadAllBytes($path)
   if ($bytes.Length -lt 44) { return $null }
+  # ⚠️ **先认 RIFF/WAVE 魔数** —— 否则拿一段 JSON 错误体当 WAV 量 ⇒ ⇒
+  # 数据块长度是乱的 ⇒ ⇒ 读越界抛异常 ⇒ ⇒ **报错那一格变成脚本崩**（判据
+  # 自己错，掩盖了被测物的真错）。
+  $magic = [System.Text.Encoding]::ASCII.GetString($bytes, 0, 4)
+  $wave = [System.Text.Encoding]::ASCII.GetString($bytes, 8, 4)
+  if ($magic -ne 'RIFF' -or $wave -ne 'WAVE') { return $null }
   $sr = [BitConverter]::ToInt32($bytes, 24)
   $dataLen = [BitConverter]::ToInt32($bytes, 40)
   $n = [Math]::Min([int]($dataLen / 2), [int](($bytes.Length - 44) / 2))
