@@ -53,34 +53,6 @@
 
 ⑤ **⚠️ 圈码：本条占 U+3A11（㨑）** —— 官方口径（父仓 `scripts/check-ledger-codepoint-take.mjs --verify`，**落笔前**那一遍才作数，2026-12-08）⇒ ⇒ **U+3A11：字形命中 0 ／ 码位串命中 0 ⇒ CLEAN（真空闲）**；官方口径自带的那枚负控 ⇒ ⇒ 字形命中 10 ／ 码位串命中 10 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）｜⚠️ 官方闸的扫描面**已含 Depth 7 的 164 本 AGENTS.md**（兄弟仓也在内 ⇒ ⇒ 这一格不必另扫）｜⚠️ **取号要重新取** —— 本条取号时**前两枚当场已被占**（第一枚被兄弟的 worktree 说过话、第二枚被端脑仓说过话）⇒ ⇒ 一路顺延才落笔
 
-**Updated**: 2026-12-08 (㑑 **「LLM 的输出语言：云腿那一半接上了 —— 用户用英文问就用英文答」** —— 而这一刀真正的收获：**LLM 那一族的语种**不是「选哪一族」，是「**用什么语言回答**」⇒ ⇒ 几乎所有族都会所有语种 ⇒ ⇒ 「选族」根本不是那一族的语种问题 ⇒ ⇒ 而云供应商**不认** `language` 字段 ⇒ ⇒ 那条指令只能由**我们**加进去 ⇒ ⇒ 于是这一刀真正的承重处不在「加一句」，在「**谁决定用哪种语言**」⇒ ⇒ 客户端写死的界面语言是**弱信号**，而用户这一句**是事实** ⇒ ⇒ 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
-
-> 信封：epoch=2026-12-08 | authority=measured | scope=project | source=用户逐字（「继续」）＋ 上一刀的欠账（「LLM 的『输出语言』只做到了 neuron 那一层 ⇒ ⇒ 端脑的产品面**还没决定**『用哪种语言回答』」） | 改动=**telencephalon**〔**改** `src/api/providers.rs`：**新** `apply_reply_language`（从**最后一条 user 消息**检测语种 ⇒ 注入一条系统指令 ⇒ **language 字段删掉**，云腿生效）＋ 六条判据〕｜**shadow-mobile**〔**改** `lib/text_language.dart`（`kReplyInstructions` 五句 ＋ `replyInstructionFor`）｜**改** `test/unit/text_language_test.dart`〕｜**shadow**〔**改** `scripts/check-language-vocabulary-cross-repo.mjs`（跨仓闸扩到「输出语言指令」那五句 ＋ 自检 6/6）〕 | 读数=见 ③ | status=active | supersedes=none
-
-① **✅ 这一刀落了什么** —— ❶ **LLM 的语种不是「选族」，是「输出语言」** —— 几乎所有 LLM 族都会所有语种 ⇒ ⇒ 「按语种挑一族」根本不是那一族的语种问题 ⇒ ⇒ 真正的问题是「**用户用英文问，它会不会用中文答**」⇒ ⇒ 机制是**一条系统指令**（第二刀已把机制做在 neuron 那一层）。
-　❷ **云腿在代理面翻译** —— 云供应商**不认** `language` 这个字段 ⇒ ⇒ 那条指令只能由**我们**加进去 ⇒ ⇒ 落点在端脑的云代理面（`api/providers.rs` 的 `proxy_chat_completions`）⇒ ⇒ 端脑从**最后一条 user 消息**检测语种 ⇒ ⇒ 注入一条指令（**加法**：用户的消息一个字不动）⇒ ⇒ **顺带把 `language` 字段删掉**（不许发给上游 ⇒ 否则上游要么忽略它、要么**报一个看不懂的错**）。
-　❸ **检测优先、显式兜底**（与 TTS 那一族 `resolve_language` **同一口径**）—— 客户端写死的 `language` 是**弱信号**（界面语言 ≠ 说的语言）⇒ ⇒ 而用户这一句**是事实** ⇒ ⇒ 「客户端写死 `zh` ＋ 用户用英文问」⇒ ⇒ **仍然用英文答**（这一格专门有判据钉住）。
-　❹ **两端同一句文案** —— Rust 侧取家族级 crate（`synapse-languages` 的 `reply_instruction`）⇒ ⇒ 端脑**不抄**；Dart 侧备好同一份（`kReplyInstructions`）⇒ ⇒ 跨仓闸**逐字比对**那五句 ⇒ ⇒ **改一句即红**（现场变异验过）。
-　❺ **客户端那一份先备好、但不接线** —— 客户端**没有可靠语种来源**（界面语言 ≠ 说的语言）⇒ ⇒ **不**该由客户端判 ⇒ ⇒ 服务端判（云腿已接）⇒ ⇒ 客户端那份留给「将来要显式指定」的那个入口。
-
-② **⚠️ 真撞** —— ❶ **「汇合点注入」会污染内部推理** —— 端脑**所有** LLM 请求都走 `send_chat_completion`（意图分析／想法评估／用户对话）⇒ ⇒ 在那儿无条件注入 ⇒ ⇒ 那些**要 JSON** 的内部请求会被塞一条「Reply in English.」⇒ ⇒ ⇒ 所以落点**退到云代理面**（只有走云腿的请求经过它）⇒ ⇒ 已知副作用：端脑内部的英文 prompt（要 JSON）会被要求用英文回答 ⇒ ⇒ JSON 仍可 parse ⇒ ⇒ **记为已知副作用，不改**。
-　❷ **客户端的 hint 是弱信号** —— 客户端若写死界面语言（`zh`）⇒ ⇒ 用户用英文问 ⇒ ⇒ 被带偏 ⇒ ⇒ 「用英文问、用中文答」原样 ⇒ ⇒ ⇒ 纪律：**hint 永远不能盖过用户的话语**（与 TTS 那次真撞同款）。
-　❸ **本地腿那一格堵在兄弟在飞面上** —— 组装 LLM 请求的那处在 `lobes/mod.rs` ⇒ ⇒ **兄弟会话在那个文件上有在飞内容** ⇒ ⇒ 本刀**不碰**（不许卷在飞面 ⇒ ⇒ 提交用 `--only` 单路径）⇒ ⇒ ⇒ **本地腿（neuron 那条）这一格仍欠**（neuron 侧能力已具备：`/v1/chat/completions` 的 `language` 字段）。
-　❹ **真机负控那一格判不了（网络不通）** —— 要判「点名的族不会听 ⇒ ⇒ 400」得先在设备上装一枚**纯中文 ASR 族**（`paraformer-zh` 那一族）⇒ ⇒ 仓里**没有它的下载清单** ⇒ ⇒ 上游（GitHub releases）**这一轮拉不到** ⇒ ⇒ ⇒ 如实记「判不了」，**不硬凑**（那一格只有主机级读数）。
-　❻ **上一刀的编译期漏网（本刀补上）** —— 上一刀给端脑的 `SynthesizeRequest` 加了 `language` ⇒ ⇒ 但**测试里的字面量没跟上** ⇒ ⇒ `missing field 'language' in initializer` ⇒ ⇒ **端脑的测试二进制从上一刀起就编不过**（那一刀只跑了 `cargo check --lib`，**没跑端脑测试** ⇒ ⇒ 没抓到）⇒ ⇒ 本刀补上 ⇒ ⇒ 纪律：**给结构体加字段 ⇒ ⇒ 字面量是编译期断的** ⇒ ⇒ 「编译级✔（`cargo check --lib`）」**不等于**「测试跑得了」⇒ ⇒ **端脑这一族必须跑 `cargo test --lib` 才算过**。
-　❺ **闸要现场验一次** —— 新加的「输出语言指令」那一段如果只跑通一次 ⇒ ⇒ 不能证明它**不是恒零的假读数** ⇒ ⇒ 改 Dart 一句文案 ⇒ ⇒ 闸报红并**指名到那一条** ⇒ ⇒ 改回即绿。
-
-③ **⚠️ 读数与权威等级** —— 见信封 ⇒ ⇒ 「**云腿的输出语言**」＝**编译级✔**（端脑 `cargo check --lib` EXIT=0）＋ **判据已落**（端脑 `api::providers` 六条：英文问 ⇒ ⇒ 英文指令／中文问 ⇒ ⇒ 中文指令／**客户端写死 `zh` 而用户用英文问 ⇒ ⇒ 仍英文**／纯数字 ⇒ ⇒ 显式兜底／`language` 字段被删／判不出 ⇒ ⇒ 不注入／同一句不重复注入）⚠️ **那一格本轮仍在链接端脑的测试二进制 ⇒ ⇒ 数字未取到 ⇒ ⇒ 欠一次读数**（不许把「判据已落」说成「判据已绿」）｜「**两端同一句文案**」＝**闸级✔**（跨仓闸 EXIT=0 ＋ `--self-test` **6/6** ＋ **现场变异**：改一句即红、指名到那一条）｜「**移动端判据**」＝**判据级✔**（**11/11**）｜「**本地腿**」＝**未量**（那一格欠着，见④❸）｜「**真机**」＝**未量**（这一刀不需要真机才有读数：承重格是**纯逻辑**）
-
-④ **⚠️ 仍然欠着的** —— ❶ **P0 本地腿那一格仍欠** —— 组装 LLM 请求的那处在兄弟在飞面的 `lobes/mod.rs` ⇒ ⇒ 本地 LLM 的「用英文问用英文答」要等兄弟那一笔落地后才能接（neuron 侧的能力**已经就位**，差的是端脑把语种递下去）。
-　❷ **P0 真机负控那一格判不了** —— 设备上没有纯中文 ASR 族，仓里的下载清单里也没有，上游**这一轮拉不到** ⇒ ⇒ 「点名的族不会听 ⇒ ⇒ 400」只有**主机级**读数。
-　❸ **P0 桌面端那一半没动** —— `telencephalonClient.ts` 在兄弟在飞面 ⇒ ⇒ 桌面的输出语言仍与移动端分叉。
-　❹ **P1 移动端那一份只备好了词表、没接线** —— 客户端**没有可靠语种来源** ⇒ ⇒ **不**该由客户端判 ⇒ ⇒ 但「界面语言 ≠ 说的语言」那一格在**桌面端**与将来「显式指定」的入口上仍要解。
-　❺ **P1 端脑仓的 `Cargo.lock` 仍未提交**（兄弟在飞面 ⇒ ⇒ 卷不得）⇒ ⇒ 端脑 CI 若 `--locked` ⇒ ⇒ 会缺 `synapse-languages` 条目。
-　❻ **P2 三仓＋synapse 均未推远端**（synapse `f22dcde`／neuron `bf1e154`／端脑 `41899c5`／父仓 `44a591ef` 全在本地）⇒ ⇒ **CI 没跑过这三刀**。
-
-⑤ **⚠️ 圈码：本条占 U+3A11（㑑）** —— 官方口径（父仓 `scripts/check-ledger-codepoint-take.mjs --verify`，**落笔前**那一遍才作数，2026-12-08）⇒ ⇒ **U+3A11：字形命中 0 ／ 码位串命中 0 ⇒ CLEAN（真空闲）**；官方口径自带的那枚负控 ⇒ ⇒ 字形命中 10 ／ 码位串命中 10 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）｜⚠️ 官方闸的扫描面**已含 Depth 7 的 164 本 AGENTS.md**（兄弟仓也在内 ⇒ ⇒ 这一格不必另扫）｜⚠️ **取号要重新取** —— 本条取号时**前两枚当场已被占**（第一枚被兄弟的 worktree 说过话、第二枚被端脑仓说过话）⇒ ⇒ 一路顺延才落笔
-
 **Updated**: 2026-12-08 (㨎 **「语种上提为家族级词汇：ASR 补上按语种路由 ＋ LLM 补上输出语言」** —— 而这一刀真正的收获：**上一刀把语种的真相源放在了 TTS 目录里** ⇒ ⇒ 于是 **ASR 那一族原样地没有语种真源**（端脑的 `select_asr` 完全不看 language）⇒ ⇒ **LLM 那一族连语种字段都没有** ⇒ ⇒ 而「统一」这件事**跨语言跨仓**的真实形态不是「一个枚举」，而是「**一份规范 ＋ 各语言实现 ＋ 跨仓逐字闸**」⇒ ⇒ 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-08 | authority=measured | scope=project | source=用户逐字（「tts和asr应该都有支持的语言吧llm可能也有是不是都要完善一下」＋「synapse中维护一个统一的语言枚举类是否可行大家都用这个来保证统一性」）＋ 本刀真机读数（Fold 5 `192.168.31.193:38049`／SM-F946U／Android 15／arm64） | 改动=**synapse**〔**新** `crates/languages`（crate 名 `synapse-languages`／lib `synapse_languages`／**零依赖**）：**词表**（`LANGUAGES`＝zh/en/ja/ko/yue）＋**判定**（`detect_language` 从字符构成读出）＋**归一**（`parse_language_hint` BCP-47）＋**能力语义**（`supports_language`／`missing_language_labels`）＋**输出语言指令**（`reply_instruction`）｜**改** `Cargo.toml`（workspace members ＋1）〕｜**neuron**〔**新** `src/language/mod.rs`（**只剩转发** ⇒ 不许放第二份实现）｜**新** `src/asr/language.rs`（ASR 语言族能力表：sensevoice 五语／whisper 多语／**paraformer-zh 纯中文**／paraformer 中英／zipformer 中英；**qwen3-asr 故意空表**——仓里没有可查的规格 ⇒ ⇒ 不许凭印象写）｜**改** `src/asr/registry.rs`（**新** `select_model_for_language` 纯逻辑 ＋ `runtime_for_language`，与 TTS **同款语义**）｜**新** `src/llm/language.rs`（`apply_reply_language`＝**加法**的一条系统指令）｜**改** `src/server/handlers.rs`（`/v1/audio/transcriptions` 按语种选型；`ChatCompletionsRequest` 加 `language` ＋ 注入输出语言）｜**改** `src/tts/language.rs`（退成薄壳；**提示兜底只认中英**）｜**改** `Cargo.toml`（path 依赖 `synapse-languages`）〕｜**telencephalon**〔**改** `src/api/voice.rs`：`select_asr` 接 language（三分支，与 `select_tts` 同款）〕｜**shadow-mobile**〔**新** `lib/text_language.dart`（通用语种：词表 ＋ 判定 ＋ 解析）｜**改** `lib/tts_language.dart`（退成兼容层，旧名保留）｜**新** `test/unit/text_language_test.dart`〕｜**shadow**〔**新** `scripts/check-language-vocabulary-cross-repo.mjs`（Rust 词表 ⇄ Dart 词表**逐字比对**；EXIT=0/1/2；`--self-test`）｜**新** `scripts/probe-device-asr-language.ps1`（真机探针）〕 | 读数=见 ③ | status=active | supersedes=none
