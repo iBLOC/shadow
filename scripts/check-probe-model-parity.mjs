@@ -129,21 +129,47 @@ function trackedFiles(repo) {
   return r.out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
 }
 
+/**
+ * 「悬空引用」的判定（纯函数 ⇒ ⇒ 自检能喂合成夹具）。
+ *
+ * ⚠️ **口径按语义分** —— 一句「它替代的是已退休的 xxx.py」是**历史说明**，不是悬空引用；
+ *   只有**还在教人怎么跑它**才是 ⇒ ⇒ 那一档红。
+ *   判据＝**调用形式**：解释器（python／py）出现在脚本名**之前**且中间是空白 ⇒ ⇒ 那是
+ *   「敲这一行就能跑它」。
+ *   ⚠️ 「同一行里恰好两处提及」不算（台账里就有一行既写「上游 Python 产出」又写脚本名）。
+ */
+export function findDanglingRefs(files) {
+  const hits = [];
+  for (const f of files) {
+    const text = String(f.text || '');
+    if (!text.includes('make_probe_model')) continue;
+    const dangling = text
+      .split(/\r?\n/)
+      .filter((line) => /(^|[^\w.\-])(python[0-9.]*|py)\s+\S*make_probe_model/.test(line));
+    if (dangling.length) hits.push({ path: f.path, lines: dangling.length });
+  }
+  return hits;
+}
+
 function checkRetirement(golden) {
   const problems = [];
   if (existsSync(RETIRED_PY)) {
     problems.push('旧 Python 工具还在磁盘上（应已退休）：' + RETIRED_PY);
   }
-  const allowed = new Set(['AGENTS.md', 'scripts/check-probe-model-parity.mjs']);
-  const hits = [];
+  const files = [];
   for (const rel of trackedFiles(REPO)) {
-    if (allowed.has(rel.replace(/\\/g, '/'))) continue;
+    const norm = rel.replace(/\\/g, '/');
+    // ⚠️ **判据自身跳过** —— 它的自检夹具里就有一行「调用形式」的样本 ⇒ ⇒ 自己判自己＝永远红。
+    if (norm === 'scripts/check-probe-model-parity.mjs') continue;
     let text;
     try { text = readFileSync(resolve(REPO, rel), 'utf8'); } catch (e) { continue; }
-    if (text.includes('make_probe_model')) hits.push(rel);
+    files.push({ path: norm, text });
   }
+  const hits = findDanglingRefs(files);
   if (hits.length) {
-    problems.push('全仓还有 ' + hits.length + ' 处指向已退休脚本的引用：' + hits.join(', '));
+    problems.push(
+      '全仓还有 ' + hits.length + ' 处**教人怎么跑**已退休脚本的引用：' +
+        hits.map((h) => h.path + '（' + h.lines + ' 行）').join(', '));
   }
   if (golden && golden.retired && existsSync(resolve(REPO, golden.retired))) {
     problems.push('基准里登记的退役脚本仍在磁盘上：' + golden.retired);
@@ -169,6 +195,22 @@ function selfTest(golden) {
   if (compareGolden(golden, bad3).length === 0) failures.push('自检：structure 摘要被改坏却没被报出来');
   const masked = structureLines(['init|a|dims=1|dtype=1|sha256=deadbeef']);
   if (masked[0].indexOf(MASK) < 0) failures.push('自检：structure 掩码没生效');
+  // 「悬空引用」判据的三个方向都要有证据。
+  if (findDanglingRefs([{ path: 'a.md', text: '    python bench-helper-apk/tools/make_probe_model.py \\--out x.onnx' }]).length !== 1) {
+    failures.push('自检：调用形式（python ＋ 脚本名）没有被判成悬空引用');
+  }
+  if (findDanglingRefs([{ path: 'a.md', text: '它替代的是已退休的 `bench-helper-apk/tools/make_probe_model.py`。' }]).length !== 0) {
+    failures.push('自检：历史说明被误判成悬空引用');
+  }
+  if (findDanglingRefs([{ path: 'a.md', text: '那些锚点由上游 Python 产出 ⇒ ⇒ 可转的 5 支（… ＋ make_probe_model）' }]).length !== 0) {
+    failures.push('自检：同一行两处提及被误判成悬空引用');
+  }
+  if (findDanglingRefs([{ path: 'a.md', text: '仓里剩余的 .py 还有别的形状：export-yolo-onnx.py ＋ make_probe_model' }]).length !== 0) {
+    failures.push('自检：「.py 还有别的形状」这种 .py 被当成了解释器');
+  }
+  if (findDanglingRefs([{ path: 'a.md', text: '「基准从 py 转向 rust」不覆盖它们 ⇒ ⇒ 可转的 5 支（… ＋ make_probe_model）' }]).length !== 0) {
+    failures.push('自检：长行里「py 转向 rust」被当成了调用形式');
+  }
   if (digestOf(['a']) !== digestOf(['a'])) failures.push('自检：摘要函数不确定');
   if (digestOf(['a']) === digestOf(['b'])) failures.push('自检：摘要函数分不开不同内容');
   if (failures.length) {
