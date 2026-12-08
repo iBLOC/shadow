@@ -25,9 +25,12 @@
             "kgsl_gpubusy",
             "kgsl_gpubusy_timeline",
             "kgsl_gpu_busy_percentage",
-            "proc_status"
+            "proc_status",
+            "nvidia_smi",
+            "windows_system_times",
+            "proc_meminfo"
           ],
-          "description": "证据种类（扁平可枚举）。"
+          "description": "证据种类（扁平可枚举）。\n⚠️ **种类是平台特有的**：Android 侧是 /proc/stat、dumpsys gpu、kgsl gpubusy（设备自己吐的原文）；Windows 侧是 nvidia-smi、GetSystemTimes（本机的原文）⇒ ⇒ 同一个平台上「报了某个数值 ⇒ 必须引用哪一类原文」是各写各的。"
         },
         "label": {
           "type": "string",

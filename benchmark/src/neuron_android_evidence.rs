@@ -57,6 +57,24 @@ pub enum EvidenceKind {
     KgslGpuBusyPercentage,
     /// `/proc/<pid>/status` 的原文（内存读数的出处）。
     ProcStatus,
+    /// `nvidia-smi` 的**原始输出**（Windows 本机那一档的 GPU 读数出处）。
+    ///
+    /// ⚠️ 为什么要有这一档：Windows 侧的遥测不是 `/proc` 也不是 `dumpsys`
+    ///    ⇒ ⇒ 证据的种类必须跟着口径走 ⇒ ⇒ 否则「数值没有出处」那条判据
+    ///    会把本机的读数当成没有出处。
+    NvidiaSmi,
+    /// `GetSystemTimes` 的**两次快照**（Windows 本机 CPU 忙碌率的出处 ——
+    /// 它是 `/proc/stat` 在 Windows 上的对应物）。
+    ///
+    /// ⚠️ 为什么要有这一档：Windows 侧报「CPU 忙碌率」就得指得到系统级 CPU
+    ///    时间的原文 ⇒ ⇒ 否则那个百分比没有出处（**不许**拿进程 CPU 时间冒充
+    ///    系统忙碌率 —— 两者的分母不是一个东西）。
+    WindowsSystemTimes,
+    /// 设备 __BT__/proc/meminfo__BT__ 的**原文**（设备内存总量那一行的出处）。
+    ///
+    /// ⚠️ 为什么要有这一档：「设备装不装得下这枚权重」那个结论要指得到**设备自己的**
+    ///    内存数 ⇒ ⇒ 那个数必须有原文出处 ⇒ ⇒ 否则「装不下」是修饰数字。
+    ProcMeminfo,
 }
 
 impl EvidenceKind {
@@ -69,6 +87,9 @@ impl EvidenceKind {
             EvidenceKind::KgslGpubusyTimeline => "kgsl_gpubusy_timeline",
             EvidenceKind::KgslGpuBusyPercentage => "kgsl_gpu_busy_percentage",
             EvidenceKind::ProcStatus => "proc_status",
+            EvidenceKind::NvidiaSmi => "nvidia_smi",
+            EvidenceKind::WindowsSystemTimes => "windows_system_times",
+            EvidenceKind::ProcMeminfo => "proc_meminfo",
         }
     }
 
@@ -81,6 +102,9 @@ impl EvidenceKind {
             "kgsl_gpubusy_timeline" => Some(EvidenceKind::KgslGpubusyTimeline),
             "kgsl_gpu_busy_percentage" => Some(EvidenceKind::KgslGpuBusyPercentage),
             "proc_status" => Some(EvidenceKind::ProcStatus),
+            "nvidia_smi" => Some(EvidenceKind::NvidiaSmi),
+            "windows_system_times" => Some(EvidenceKind::WindowsSystemTimes),
+            "proc_meminfo" => Some(EvidenceKind::ProcMeminfo),
             _ => None,
         }
     }

@@ -444,6 +444,142 @@ fn run_neuron_android_matrix(args: &[String]) {
     println!("[neuron-android-matrix] 写入 {}", out_path.display());
 }
 
+
+/// `bench neuron-windows` —— **本机**跑 windows 平台的矩阵格，产出结构化数据。
+///
+/// ⚠️ **为什么要有这个子命令**：Android 侧的执行层是 adb-only ⇒ ⇒ 矩阵里
+///    windows 的那些格**从来没有真跑过** ⇒ ⇒ 报告里那几行只是「未跑（排期
+///    由用户定）」的一句声明 ⇒ ⇒ **不是读数**。
+///
+/// ⚠️ **产出与 Android 侧同形**（同一份 schema、同一对闸）⇒ ⇒ 两个平台的
+///    读数**可直接并排比**。
+fn run_neuron_windows(args: &[String]) {
+    use shadow_benchmark::neuron_windows::{
+        build_manifest, run_windows_bench, to_cell_record, WindowsBenchOptions,
+    };
+
+    let mut opts = WindowsBenchOptions::default();
+    let mut out_dir: Option<PathBuf> = None;
+
+    let mut i = 2; // 跳过 "neuron-windows" 子命令
+    while i < args.len() {
+        let next = |i: &mut usize| -> String {
+            *i += 1;
+            args.get(*i).cloned().unwrap_or_else(|| {
+                eprintln!("missing value for {}", args[*i - 1]);
+                std::process::exit(2);
+            })
+        };
+        match args[i].as_str() {
+            "neuron-windows" => {}
+            "--matrix" => opts.matrix_path = PathBuf::from(next(&mut i)),
+            "--suite" => opts.suite_path = PathBuf::from(next(&mut i)),
+            "--out" => out_dir = Some(PathBuf::from(next(&mut i))),
+            "--neuron-bin" => opts.neuron_bin = PathBuf::from(next(&mut i)),
+            "--shard-dir" => opts.shard_dir = Some(PathBuf::from(next(&mut i))),
+            "--tokenizer" => opts.tokenizer_path = Some(PathBuf::from(next(&mut i))),
+            "--model-root" => opts.model_root = PathBuf::from(next(&mut i)),
+            "--cuda-bin" => opts.cuda_bin_dir = Some(PathBuf::from(next(&mut i))),
+            "--force-cpu" => opts.force_cpu = true,
+            "--request-timeout-secs" => {
+                opts.request_timeout_secs = next(&mut i).parse().expect("--request-timeout-secs <n>")
+            }
+            "--port-base" => opts.port_base = next(&mut i).parse().expect("--port-base <n>"),
+            "--repeat" => opts.reps = next(&mut i).parse().expect("--repeat <k>"),
+            "--warmup" => opts.warmup = next(&mut i).parse().expect("--warmup <k>"),
+            "--max-tokens" => opts.max_tokens = next(&mut i).parse().expect("--max-tokens <n>"),
+            "--only" => {
+                let v = next(&mut i);
+                opts.only = v.split(',').map(str::trim).map(String::from).collect();
+            }
+            "--shadow-repo" => opts.shadow_repo = PathBuf::from(next(&mut i)),
+            "--neuron-repo" => opts.neuron_repo = PathBuf::from(next(&mut i)),
+            other => {
+                eprintln!("unknown arg: {other}");
+                std::process::exit(2);
+            }
+        }
+        i += 1;
+    }
+
+    // 输出目录默认带 UTC 时间戳（每次跑一份，不覆盖旧读数）。
+    let out_dir = out_dir.unwrap_or_else(|| {
+        let stamp = shadow_benchmark::neuron_android::utc_now()
+            .replace([':', '-'], "")
+            .replace('T', "-");
+        PathBuf::from("benchmark").join("reports-neuron-windows").join(stamp)
+    });
+    opts.out_dir = out_dir.clone();
+
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(4)
+        .enable_all()
+        .build()
+        .expect("tokio runtime");
+
+    runtime.block_on(async move {
+        let result = run_windows_bench(&opts).await.unwrap_or_else(|e| {
+            eprintln!("neuron-windows failed: {e}");
+            std::process::exit(1);
+        });
+
+        let run_id = out_dir
+            .file_name()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| "neuron-windows".to_string());
+        let measured_at = shadow_benchmark::neuron_android::utc_now();
+
+        // 逐格 ⇒ cells.jsonl 的一行。
+        let matrix = shadow_benchmark::neuron_android::AndroidMatrix::load(&opts.matrix_path)
+            .expect("matrix load");
+        let mut cells = Vec::new();
+        for (i, cell_result) in result.cells.iter().enumerate() {
+            let matrix_cell = matrix.cells.iter().find(|c| c.id == cell_result.cell_id);
+            let tele = result.telemetry.get(i);
+            cells.push(to_cell_record(
+                &run_id,
+                cell_result,
+                matrix_cell,
+                tele,
+                &measured_at,
+            ));
+        }
+
+        let manifest = build_manifest(&run_id, &opts, &result, &cells);
+
+        // 落盘：run.json ＋ cells.jsonl（先删旧的 ⇒ 重跑不叠两轮）。
+        std::fs::create_dir_all(&out_dir).expect("create out dir");
+        let run_path = out_dir.join("run.json");
+        let cells_path = out_dir.join("cells.jsonl");
+        let _ = std::fs::remove_file(&cells_path);
+        for c in &cells {
+            shadow_benchmark::neuron_android_data::append_cell(&cells_path, c)
+                .expect("append cell");
+        }
+        shadow_benchmark::neuron_android_data::write_manifest(&manifest, &run_path)
+            .expect("write manifest");
+
+        // 读回 ⇒ 生成 md ＋ 兼容投影 json（**读回**才能证明落盘的东西读得回来）。
+        let manifest_rb =
+            shadow_benchmark::neuron_android_data::read_manifest(&run_path).expect("read manifest");
+        let cells_rb =
+            shadow_benchmark::neuron_android_data::read_cells(&cells_path).expect("read cells");
+        let md = shadow_benchmark::neuron_android_render::render_markdown(&manifest_rb, &cells_rb);
+        std::fs::write(out_dir.join("neuron-windows-report.md"), md).expect("write md");
+        let legacy =
+            shadow_benchmark::neuron_android_render::legacy_report(&manifest_rb, &cells_rb);
+        std::fs::write(
+            out_dir.join("neuron-windows-report.json"),
+            serde_json::to_string_pretty(&legacy).expect("json"),
+        )
+        .expect("write json");
+
+        println!("[neuron-windows] 跑完 {} 格 ⇒ {}", cells.len(), out_dir.display());
+        println!("  run.json      {}", run_path.display());
+        println!("  cells.jsonl   {}", cells_path.display());
+        println!("  report        {}", out_dir.join("neuron-windows-report.json").display());
+    });
+}
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let command = args.get(1).cloned().unwrap_or_else(|| "run".to_string());
@@ -456,6 +592,7 @@ fn main() {
         "gaia-import" => run_gaia_import(&args),
         "tb-import" => run_tb_import(&args),
         "neuron-android" => run_neuron_android(&args),
+        "neuron-windows" => run_neuron_windows(&args),
         "neuron-android-data-check" => shadow_benchmark::neuron_android_data_check::run_neuron_android_data_check(&args),
         "neuron-android-render" => run_neuron_android_render(&args),
         "neuron-android-matrix" => run_neuron_android_matrix(&args),

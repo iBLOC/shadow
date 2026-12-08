@@ -1263,26 +1263,56 @@ pub fn check_evidence_coherence(
             .filter_map(|r| manifest.evidence.iter().find(|a| &a.id == r))
             .map(|a| a.kind.as_str())
             .collect();
-        if m.cpu_busy_percent.is_some() && !kinds.contains(&"proc_stat") {
+        // ⚠️ **出处按平台各自的口径**（同一条规矩，两个平台各自的证据种类）：
+        //    Android 侧 ＝ /proc/stat、dumpsys gpu、kgsl gpubusy；
+        //    Windows 侧 ＝ GetSystemTimes、nvidia-smi。
+        //    ⇒ ⇒ **不是放宽**（Windows 的数字照样必须指得到原文）⇒ ⇒ 是把
+        //    同一道规矩按平台写清楚 —— 否则用 Android 的那一套去卡 Windows
+        //    的数据 ⇒ ⇒ 判据自己不成立。
+        let platform = cell.platform.as_str();
+        let required_kinds = |metric: &str| -> &'static [&'static str] {
+            match platform {
+                "windows" => match metric {
+                    "cpu_busy" => &["windows_system_times"],
+                    "vram" | "gpu_busy" => &["nvidia_smi"],
+                    _ => &[],
+                },
+                _ => match metric {
+                    "cpu_busy" => &["proc_stat"],
+                    "vram" => &["dumpsys_gpu"],
+                    "gpu_busy" => &["kgsl_gpubusy"],
+                    _ => &[],
+                },
+            }
+        };
+        let has_source = |metric: &str| -> bool {
+            required_kinds(metric).iter().any(|k| kinds.contains(k))
+        };
+        if m.cpu_busy_percent.is_some() && !has_source("cpu_busy") {
             problems.push(DataProblem {
                 cell_id: cell.cell_id.clone(),
-                detail: "报了设备 CPU 忙碌率却没有引用 /proc/stat 的原始快照（数值没有出处）"
-                    .to_string(),
+                detail: format!(
+                    "报了设备 CPU 忙碌率却没有引用 {} 的原始快照（数值没有出处）",
+                    required_kinds("cpu_busy").join("／")
+                ),
             });
         }
-        if m.vram_measured && !kinds.contains(&"dumpsys_gpu") {
+        if m.vram_measured && !has_source("vram") {
             problems.push(DataProblem {
                 cell_id: cell.cell_id.clone(),
-                detail: "报了显存却没有引用 dumpsys gpu 的原始输出（数值没有出处）".to_string(),
+                detail: format!(
+                    "报了显存却没有引用 {} 的原始输出（数值没有出处）",
+                    required_kinds("vram").join("／")
+                ),
             });
         }
-        if m.gpu_busy_percent.map(|p| p > 0.0).unwrap_or(false)
-            && !kinds.contains(&"kgsl_gpubusy")
-        {
+        if m.gpu_busy_percent.map(|p| p > 0.0).unwrap_or(false) && !has_source("gpu_busy") {
             problems.push(DataProblem {
                 cell_id: cell.cell_id.clone(),
-                detail: "报了 GPU 忙碌率却没有引用 kgsl gpubusy 的采样序列（数值没有出处）"
-                    .to_string(),
+                detail: format!(
+                    "报了 GPU 忙碌率却没有引用 {} 的采样序列（数值没有出处）",
+                    required_kinds("gpu_busy").join("／")
+                ),
             });
         }
     }

@@ -3087,6 +3087,15 @@ impl BenchRunner {
         self.adb.shell_ok("cat /proc/stat").await
     }
 
+    /// 设备 MemTotal（字节）—— **实测**（读 /proc/meminfo；读不到 ⇒ None）。
+    ///
+    /// ⚠️ 为什么要有：模型族实现那一族在设备上只能走 CPU 腿 ⇒ ⇒ 那一腿要多少
+    ///    常驻内存是「装不装得下」的唯一判据 ⇒ ⇒ 必须是**设备自己的**数
+    ///    （拿宿主机的内存冒充设备的 ⇒ 就是修饰数字）。
+    pub async fn device_meminfo_raw(&self) -> String {
+        self.adb.shell_ok("cat /proc/meminfo 2>/dev/null").await
+    }
+
     /// 读一次设备 `/proc/stat` 的 CPU 累计时间（**真读**，读不到 ⇒ `None`）。
     ///
     /// ⚠️ 这一格是「**设备自己**的 CPU 忙碌率」——宿主机的忙碌率跟这一格无关，
@@ -3380,8 +3389,9 @@ pub async fn run_cell(
     }
 
     // ③ 设备上有没有这枚模型的权重。
-    if let Err(reason) = ensure_weights(runner, plan).await {
+    if let Err((reason, evidence_refs)) = ensure_weights(runner, plan).await {
         result.reason = Some(reason);
+        result.evidence_refs = evidence_refs;
         result.outcome = CellOutcome::Unusable;
         return Ok(result);
     }
@@ -3460,8 +3470,99 @@ pub fn host_model_candidates(
     out
 }
 
+/// 从 /proc/meminfo 的**原文**里解析 MemTotal（字节）。
+///
+/// ⚠️ **只认 MemTotal 那一行**（kB ⇒ × 1024）⇒ ⇒ 别的行不猜。
+pub fn parse_mem_total_bytes(raw: &str) -> Option<u64> {
+    for line in raw.lines() {
+        let Some(rest) = line.strip_prefix("MemTotal:") else {
+            continue;
+        };
+        let kb: u64 = rest.trim().trim_end_matches(" kB").trim().parse().ok()?;
+        return Some(kb * 1024);
+    }
+    None
+}
+
+/// **模型族实现**那一格在设备上的实情（权重在哪 ＋ 设备装不装得下）。
+///
+/// ⚠️ **为什么要有这一段**：「宿主模型根下没有这枚模型的权重」那句**只对标准
+///    布局成立**（能力槽/模型 id）⇒ ⇒ 而模型族实现的权重在**自己那族目录**里
+///    （neuron 用 NEURON_分派目标_SHARD_DIR 指）⇒ ⇒ 不补这一段 ⇒ ⇒ 读者会以为
+///    宿主连权重都没有 ⇒ ⇒ 而实际上宿主那枚就在那儿。
+///
+/// ⚠️ **为什么还要说「装不装得下」**：这一族在设备上**没有 CUDA** ⇒ ⇒ 只剩
+///    CPU/F32 那条腿 ⇒ ⇒ 而那条腿的常驻需求是「推过去也跑不起来」的唯一判据。
+async fn family_variant_note(runner: &BenchRunner, plan: &CellPlan) -> Option<(String, Option<String>)> {
+    if plan.dispatch == plan.backend {
+        return None;
+    }
+    let family_dir = runner.opts.model_root.join(&plan.dispatch);
+    let mut s = format!(
+        "这一格跑的是**模型族实现**（分派目标 = {dispatch}，不是后端轴上的 {backend}）⇒ ⇒ 这一族的权重**不在** 能力槽/模型 id 那个布局里（neuron 用 NEURON_{env}_SHARD_DIR 指）⇒ ⇒ 宿主那枚在 {dir}",
+        dispatch = plan.dispatch,
+        backend = plan.backend,
+        env = plan.dispatch.to_uppercase(),
+        dir = family_dir.display(),
+    );
+    // 宿主那枚权重在不在？在 ⇒ 把分片的实际大小写出来（**实测**，不是目录名自称）。
+    let mut shards: Vec<(String, u64)> = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(&family_dir) {
+        for e in rd.flatten() {
+            if let Ok(md) = e.metadata() {
+                if md.is_file() && e.file_name().to_string_lossy().ends_with(".safetensors") {
+                    shards.push((e.file_name().to_string_lossy().to_string(), md.len()));
+                }
+            }
+        }
+    }
+    if !shards.is_empty() {
+        shards.sort();
+        let total: u64 = shards.iter().map(|(_, b)| *b).sum();
+        s.push_str(&format!(
+            "（分片 {}，合计 {:.2} GB）",
+            shards
+                .iter()
+                .map(|(n, b)| format!("{n}={:.2} GB", *b as f64 / 1024.0 / 1024.0 / 1024.0))
+                .collect::<Vec<_>>()
+                .join("、"),
+            total as f64 / 1024.0 / 1024.0 / 1024.0
+        ));
+    }
+    // 这一族在设备上的腿（**按族登记**；需求数字来自 neuron 源码注释）。
+    let leg = match plan.dispatch.as_str() {
+        "mage_vl" => Some(
+            "这一族在设备上**没有 CUDA**（设备没有 NVIDIA 运行时）⇒ ⇒ 只剩 CPU/F32 那条腿 ⇒ ⇒ 而那条腿要 ~18 GB 常驻（neuron:src/mage_vl/runtime.rs 的 resolve_device() 注释：~18 GB resident for the 4B text tower — needs a 32 GB host）",
+        ),
+        _ => None,
+    };
+    let mut evidence_id = None;
+    if let Some(leg) = leg {
+        // ⚠️ **那个内存数要有出处** ⇒ ⇒ 设备 /proc/meminfo 的**原文**落盘。
+        let raw = runner.device_meminfo_raw().await;
+        if let Some(mem) = parse_mem_total_bytes(&raw) {
+            s.push_str(&format!(
+                "｜{leg} ⇒ ⇒ 而设备 MemTotal 只有 {gb:.2} GB（**实测**：/proc/meminfo，原文见证据）⇒ ⇒ 装不下 ⇒ ⇒ 这一格在设备上**不可用**（⇒ ⇒ 本轮不把那几 GB 分片推过去 —— 推过去也跑不起来）",
+                gb = mem as f64 / 1024.0 / 1024.0 / 1024.0
+            ));
+            if let Some(a) = runner.record_evidence(
+                EvidenceKind::ProcMeminfo,
+                "device",
+                &plan.cell_id,
+                &raw,
+            ) {
+                evidence_id = Some(a.id);
+            }
+        }
+    }
+    Some((s, evidence_id))
+}
+
 /// 确保设备上有这枚模型的权重（宿主有就推过去；**同一枚模型只推一次**）。
-async fn ensure_weights(runner: &BenchRunner, plan: &CellPlan) -> Result<(), Reason> {
+async fn ensure_weights(
+    runner: &BenchRunner,
+    plan: &CellPlan,
+) -> Result<Vec<String>, (Reason, Vec<String>)> {
     // 设备上已经有了 ⇒ 不用推。
     if !runner
         .adb
@@ -3470,7 +3571,7 @@ async fn ensure_weights(runner: &BenchRunner, plan: &CellPlan) -> Result<(), Rea
         .trim()
         .is_empty()
     {
-        return Ok(());
+        return Ok(Vec::new());
     }
     // 宿主有 ⇒ 推过去。
     let candidates = host_model_candidates(
@@ -3480,18 +3581,30 @@ async fn ensure_weights(runner: &BenchRunner, plan: &CellPlan) -> Result<(), Rea
         &plan.backend,
     );
     let Some(src) = candidates.iter().find(|p| p.is_dir()).cloned() else {
-        return Err(Reason {
-            kind: ReasonKind::WeightsMissing,
-            detail: format!(
-                "宿主模型根 {} 下没有这枚模型的权重（试过 {}）",
-                runner.opts.model_root.display(),
-                candidates
-                    .iter()
-                    .map(|p| p.display().to_string())
-                    .collect::<Vec<_>>()
-                    .join("、")
-            ),
-        });
+        let mut detail = format!(
+            "宿主模型根 {} 下没有这枚模型的权重（试过 {}）",
+            runner.opts.model_root.display(),
+            candidates
+                .iter()
+                .map(|p| p.display().to_string())
+                .collect::<Vec<_>>()
+                .join("、")
+        );
+        let mut evidence_refs = Vec::new();
+        if let Some((note, evid)) = family_variant_note(runner, plan).await {
+            detail.push('｜');
+            detail.push_str(&note);
+            if let Some(id) = evid {
+                evidence_refs.push(id);
+            }
+        }
+        return Err((
+            Reason {
+                kind: ReasonKind::WeightsMissing,
+                detail,
+            },
+            evidence_refs,
+        ));
     };
     // 设备侧父目录先建好（模型 id 带斜杠 ⇒ 父目录是多级的）。
     let dest_parent = plan
@@ -3508,12 +3621,15 @@ async fn ensure_weights(runner: &BenchRunner, plan: &CellPlan) -> Result<(), Rea
         .await
         .is_ok();
     if !pushed {
-        return Err(Reason {
-            kind: ReasonKind::WeightsMissing,
-            detail: format!("权重推不到设备（{src_str} → {}）", plan.device_model_dir),
-        });
+        return Err((
+            Reason {
+                kind: ReasonKind::WeightsMissing,
+                detail: format!("权重推不到设备（{src_str} → {}）", plan.device_model_dir),
+            },
+            Vec::new(),
+        ));
     }
-    Ok(())
+    Ok(Vec::new())
 }
 
 /// neuron 已经起来 ⇒ 跑测量。
