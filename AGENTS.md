@@ -1,3 +1,41 @@
+**Updated**: 2026-12-09 (㨠 **「Windows 的行进 neuron's 统一基准页 —— 一张表里两个平台，平台从数据现算」** —— 上一刀把 Windows 的读数在 shadow 统一表里做实了（1 行真读数 ＋ 359 行「未测到＋原因」）⇒ ⇒ 而 neuron 仓的文档树里**只有 android 一个平台目录**⇒ ⇒ 用户原话「合并到一个表里，Windows 的行也要能看到」⇒ ⇒ 这一刀把 Windows 的两个真跑 run 搬进 neuron 的文档快照树 ⇒ ⇒ 搬运脚本**平台化**（目标目录从数据的 `platform` 现算，不靠参数）⇒ ⇒ 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-09 | authority=measured | scope=project | source=用户逐字（「合并到一个表里，Windows 的行也要能看到」）＋ 上一刀的欠账（「neuron 文档页的装载点仍硬编码 benchmarks/data/android/」）＋ 本机真机读数（RTX 3090 开发机） | 改动=**neuron**〔**新** `docs/benchmarks/data/windows/`（**2 个真跑 run**：mage-vl-gpu 1 格 available ＋ mage-vl-cpu 1 格 unavailable 诚实失败；每个 run 一目录：run.json ＋ cells.jsonl ＋ README.md ＋ evidence/；平台层 index.json）｜**改** `scripts/sync-android-benchmark-snapshot.mjs`（**平台从数据现算** ＋ 跨平台写错判红 ＋ 证据种类按清单现算 ＋ 设备只印数据里真有的字段）｜**改** `docs/.vitepress/theme/components/AndroidBenchTable.vue`（显存格现算 `measurement.vram_reason` ＋ 起始时间为空写「未记录」）｜**改** `docs/.vitepress/theme/components/LandingData.vue`（出处标注平台化）｜**改** `docs/benchmarks/index.md` ＋ `docs/zh/benchmarks/index.md`（搬运命令平台化 ＋ 两平台设备按 platform 如实标注）｜**新** `.gitattributes`（证据件 `-text`，行尾不许转换）〕｜**shadow**〔台账本条 ＋ 权威数据闸复判 neuron 仓里全新检出的副本〕 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **Windows 的行进 neuron 仓的文档树** —— 新 `docs/benchmarks/data/windows/`（11 个文件：index.json ＋ 两个 run 目录各 4 件 ＋ 4 件证据原件）⇒ ⇒ 页面 `platform` 筛选能选到 **windows**、表格里出现 **Windows 行**（实测「showing 2 / 25 cells」）⇒ ⇒ **一张表里两个平台**。
+　❷ **搬运脚本平台化：目标目录从数据的 `platform` 现算** —— 不靠参数 ⇒ ⇒ 「Windows 的读数被搬进 android 目录」这一类**归属造假**当场堵死（显式 `--target` 末段与数据对不上 ⇒ ⇒ 判红，退出码 1；格里没有 platform ⇒ ⇒ 判不了，退出码 2）。
+　❸ **字段照搬 android 那份，不自造字段** ⇒ ⇒ shadow 的权威数据闸用**同一份 schema** 判 Windows 的两份 run ⇒ ⇒ EXIT=0 ⇒ ⇒ 两平台**可比性由 schema 保证**，不是靠约定。
+　❹ **页面口径最小改**（数据里已有事实、页面没如实呈现的那几格）—— 显存格**现算** `measurement.vram_reason`（「整卡已用显存之差 … 这不是进程独占值」可见，不再只印字节数）；起始时间为空写「**未记录**」而不是空白。
+　❺ **设备按 platform 如实标注、且不另造设备筛选列** —— 写在文档页正文（带出处）：Android＝**Samsung Z Fold 5**（SM-F946U／Qualcomm SM8550 kalama／Android 15）；Windows＝**RTX 3090 24 GiB 开发机**（Windows 11 x64／主机 `DESKTOP-AS53Q9L`／驱动 621.47／CUDA 13.4）⇒ ⇒ 出处＝run.json 的 `device` 头 ＋ shadow 矩阵的平台标注 ＋ 本机 `nvidia-smi` 实测。
+　❻ **证据件按二进制入库**（`.gitattributes` 的 `-text`）⇒ ⇒ 干净 checkout 的字节与 run.json 记的 sha256 逐字一致。
+
+② **⚠️ 真撞** ——
+　❶ **「给搬运脚本加一个 `--platform` 参数」看着最省事** ⇒ ⇒ 那就留了「参数与数据不一致 ⇒ ⇒ 把 Windows 的读数搬进 android 目录 ⇒ ⇒ 归属造假」的口子 ⇒ ⇒ 改为**从数据现算**。
+　❷ **「run.json 原样拷贝」＋ Windows 跑测器没记 SoC** ⇒ ⇒ 设备格显示的是主机名 `DESKTOP-AS53Q9L` ⇒ ⇒ 只印主机名的表格看着像「Windows 那格没有设备信息」⇒ ⇒ 显卡写进文档页正文并带出处，**不编进拷进来的 run.json**。
+　❸ **git 的行尾转换会把证据件的 sha256 改掉** —— `core.autocrlf=true` ＋ 仓内无 `.gitattributes` ⇒ ⇒ 一次干净 checkout 的证据字节与 run.json 记的对不上 ⇒ ⇒ 数据闸当场判红 ⇒ ⇒ 而**在我自己的工作树里是绿的** ⇒ ⇒ **失败长得像成功** ⇒ ⇒ 补 `-text`（并用一次全新检出验过）。
+　❹ **「两个平台两张表」合并后，维度数量成了可核对的数** ⇒ ⇒ 页面 **10 个**筛选下拉（platform／channel／run_id／model／backend／accel／quantization／dtype／availability／correctness.verdict）＝ schema 的扁平字段 1:1 ⇒ ⇒ **未自造维度**。
+　❺ **预览服务器缓存了旧的 dist 文件清单** ⇒ ⇒ 重建后页面在浏览器里落到 **404 页**（HTML 是新的、但哈希名变了的新资源不在清单里）⇒ ⇒ 重启 preview 即好 ⇒ ⇒ 纪律：**重建后要重启 preview**。
+　❻ **`tools.bash` 的工作目录参数没被采纳** ⇒ ⇒ 权威数据闸必须在命令里显式 `cd` 进 shadow 工作树跑，否则读的是仓根的脚本。
+
+③ **⚠️ 读数与权威等级** ——
+　「**Windows 的行出现在统一基准页**」＝**页面实测级✔**（真浏览器：platform=windows ⇒ 「showing **2 / 25 cells**」；两条 Windows 行读数与 shadow 统一表那一行**21 个 measurement 字段逐字相等**：TTFT **2563 ms**／tok-s **23.827**（end-to-end）／显存 **9,933,160,448 B** ＋ 整卡差值说明／功耗 **149.32 W**／RSS 462,180,352 B／peak RSS 4,645,548,032 B／CPU 70.1%／GPU 2.0%／correctness pass（命中期望 42））
+　｜「**CPU 那格是诚实失败**」＝**页面实测级✔**（availability=unavailable、correctness=error、速度与内存写「not measured ＋ 原因」⇒ ⇒ **没有把回落 CPU 的读数当成 Windows 档的读数**）
+　｜「**快照在干净 checkout 上仍然自证**」＝**闸级✔**（shadow 权威数据闸判 **neuron 仓全新检出**的副本：GPU EXIT=0〔1 格可用〕／CPU EXIT=0〔1 格不可用〕；证据件 47 B／137 B、**无 CR 字节**、sha256 与源产物逐字一致）
+　｜「**文档构建**」＝**构建级✔**（`npm run build` **EXIT=0**，vitepress 1.6.4，11.27 s）
+　｜「**脚本语法与干跑**」＝**编译级✔**（`node --check` EXIT=0；两份 run 的 `--dry-run` EXIT=0，输出「平台（由数据现算）：windows」）
+　｜「**尺寸**」＝**产物级✔**（Windows 快照 **11 个文件**；index.json 2 个 run、counts ＝ {total:1,available:1} ＋ {total:1,available:0,unavailable:1}）
+　｜⚠️ **「线上已生效」这一格未量** —— 本刀**未推远端**（shadow 与 neuron 都不推，按约定）⇒ ⇒ CI 没跑过这一刀 ⇒ ⇒ 全部读数是**主机级**。
+
+④ **⚠️ 仍然欠着的** ——
+　❶ **P0 线上未生效** —— neuron 仓的这一笔只在本地分支 `feat/bench-windows-snapshot`（`ce30175`）⇒ ⇒ 站点上的统一基准页仍是旧行为（要等按约定推远端／部署）。
+　❷ **P0 Windows 整轮长跑仍未跑** ⇒ ⇒ 文档树里只有 **2 格**真读数（1 可用 ＋ 1 诚实失败）⇒ ⇒ 其余 Windows 组合在 shadow 统一表里是「未测到 ＋ 原因」，**没有搬进文档树**（搬进来就是 360 行「未测到」，那是账不是读数）。
+　❸ **P1 Windows 的 run.json 里 `started_at`／`finished_at` 是 null**（Windows 跑测器没记起止时间）⇒ ⇒ 页面写「未记录」⇒ ⇒ 要补得改 shadow 侧的 Windows runner。
+　❹ **P1 设备格仍只有主机名** —— 要让表格那格直接显示「RTX 3090」得让 Windows runner 记 `device.soc`（改的是 shadow 侧 runner，本刀不碰）。
+　❽ **P2 shadow 侧本刀只落台账**（数据面零改动）⇒ ⇒ 统一表 golden 不变 ⇒ ⇒ 本刀**不需要**重生成统一表。
+
+⑤ **⚠️ 圈码：本条占 U+3A20（㨠）** —— 官方口径（父仓 `scripts/check-ledger-codepoint-take.mjs --verify`，**落笔前**那一遍才作数，2026-12-09）⇒ ⇒ **U+3A20：字形命中 0 ／ 码位串命中 0 ⇒ CLEAN（真空闲）**；官方口径自带的负控（**上一枚已占的号** U+3A1F／㨟）⇒ ⇒ 字形命中 **8** ／ 码位串命中 **8** ⇒ ⇒ ⇒ **扫描器不是恒零的假读数** ✔｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）
+
 **Updated**: 2026-12-09 (㨟 **「统一表在新的基点上重生成 —— Windows 的读数按「跑过／没跑过」分写 ⇒ ⇒ 旧口径「长跑未排期」当场作废」** —— 上一刀（U+3A1E）把 Windows 的执行层补上并在 **windows:desktop-gpu** 真跑出了一格读数 ⇒ ⇒ 而统一表那一版还把 Windows 的每一格都写成「真机长跑本轮**未排期**」⇒ ⇒ 那句话**与事实矛盾**（失败长得像成功）⇒ ⇒ 本刀把工作基线移到 **1f535c50**（含那笔 Windows 执行层 ＋ Mage-VL 三格真跑测）⇒ ⇒ 在那个基点上**只重生成一次**矩阵与统一表 ⇒ ⇒ 并把 reason 改成按「跑过／没跑过」分写、判据改成按「**有没有真读数**」分 ⇒ ⇒ 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-09 | authority=measured | scope=project | source=用户逐字（「Android 与 Windows 的 benchmark 不再分页，合并成一张表，platform 成为表内字段与筛选维度」＋「基点移到 1f535c50，只重生成一次，不许两份 golden 并存」＋「Windows 的读数必须以真实行出现，只有真正没跑的才写未测到＋原因；旧口径若还写「长跑未排期」而实际有读数，就是新的假账」）＋ 决策更新（2026-12-09 00:3x：「neuron 先推 → shadow 侧复跑矩阵闸 → 再推 shadow master；本笔的 golden 须按已推的 neuron HEAD 再核一次，别把旧基点的 golden 当定稿」）＋ 本机真机读数（RTX 3090） | 改动=**shadow**〔`benchmark/src/neuron_unified_table.rs`（**新** reason_kind 的 not-run 维度 ＋ Windows reason 按「跑过／没跑过」分写 ＋ 有读数的行带出处 ＋ 矩阵静态判定与实测冲突的留痕 ＋ 判据⑥从「Windows 的行」改成「**没有真读数的行**」 ＋ **新**判据⑪「有读数必须写得出出处」＋ 自检 8 ⇒ **12 例**）｜`benchmark/suites/neuron-unified-table.json`（**重生成**：**546 行** · android 186／windows 360 · available **13**／partial 3／unavailable 530 · measured_rows **16**〔15 android ＋ **1 windows 真读数**〕· run_rows **18**〔含 2 条诚实失败〕· dropped_readings **1**）｜`benchmark/suites/neuron-android-matrix.json` ＋ `benchmark/docs/neuron-android-matrix.md`（**重生成**：**61** 枚模型〔登记 52 ＋ 实测权重件 9〕· **546 格** · schema **/2**）｜`scripts/gen-neuron-unified-table.mjs`（补「重生成必须带全 --runs，否则会丢掉 Windows 的真读数」的口径）＋ `scripts/check-neuron-unified-table.mjs`（文档口径同步）｜`benchmark/src/bin/bench.rs`（落盘时把**真机原文**里的 U+FFFD 写成 JSON 的**规范转义** ⇒ ⇒ **解析后逐字相同** ⇒ ⇒ 数据零改动）〕 | 读数=**闸级✔**（统一表闸 ⇒ ⇒ **EXIT=0**，546 行）｜**闸级✔**（矩阵闸 ⇒ ⇒ **EXIT=0**）｜**判据级✔**（`--self-test` ⇒ ⇒ **12/12**）｜**判据级✔**（`cargo test --offline --manifest-path benchmark/Cargo.toml` ⇒ ⇒ **259 全绿／0 红**〔141／1／22／7／15／5／49／13／6〕）｜**治理级✔**（纪律库直判本闸 **findings=[]**，且已接进 `.github/workflows/neuron-android-benchmark-gates.yml`）｜**真机级✔**（windows:desktop-gpu **available**：TTFT 中位 **2563 ms**／tok-s **23.83**〔end-to-end〕／正确性 **pass**／显存整卡差值 **9.93 GB**／功耗 **149.32 W**／引擎自报 CUDA）｜**真机级✔（诚实失败）**（windows:desktop-cpu **unavailable**：引擎自报 CUDA 不可用 ⇒ CPU/F32 腿 ⇒ 加载阶段分配失败 ⇒ ⇒ **零读数** ＋ 真原因）｜**真机级✔（装不下）**（android:mobile-android Mage-VL **unavailable**：设备 MemTotal 实测 10.89 GB < 这一族 CPU 腿要的 ~18 GB）｜**产物级✔**（Windows 360 行里 **1 行真读数 ＋ 359 行「未测到 ＋ 原因」**（reason_kind=not-run）⇒ ⇒ **零格**再写「未排期」）｜⚠️ **数据闸／报告闸仍是既存红**（bench-rust-data 那条线改 schema 留下的漂移 ⇒ ⇒ 与本刀零交集 ⇒ ⇒ 不许说成「数据闸也绿了」） | status=active | supersedes=none
