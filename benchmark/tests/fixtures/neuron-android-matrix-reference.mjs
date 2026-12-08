@@ -832,11 +832,33 @@ function main() {
       console.error('[neuron-android-matrix] 仓里没有矩阵文件 ⇒ 判红（退出码 1）');
       process.exit(1);
     }
-    // ⚠️ 归一化两处**不该判红**的噪声：① 生成时间戳；② 出处里的**行号**
-    // （neuron 挪一行代码不该让矩阵判成过期 ⇒ ⇒ 行号在引用形式里只作导航）。
+    // ⚠️ 归一化四处**不该判红**的噪声：① 生成时间戳；② 出处里的**行号**
+    // （neuron 挪一行代码不该让矩阵判成过期 ⇒ ⇒ 行号在引用形式里只作导航）；
+    // ③ **行尾**（CRLF ↔ LF）；④ **本机绝对路径**（`neuron_dir`）。
+    //
+    // ⚠️ **③ 是承重面，不是装饰** —— 本仓 `core.autocrlf=true`
+    // ⇒ ⇒ 仓里所有 blob 都是 LF，但**工作树**在 Windows 上检出成 **CRLF**
+    // ⇒ ⇒ 而本对照物比的是**原始文本**（不是解析后的 JSON）⇒ ⇒ 不归一行尾：
+    //   · Windows 工作树（CRLF）比自己的推导（LF）⇒ ⇒ **恒红**（假红）；
+    //   · Rust 侧比的是**解析后的 JSON** ⇒ ⇒ 行尾无关 ⇒ ⇒ 恒绿。
+    // ⇒ ⇒ 两道闸的结论就此分叉 ⇒ ⇒ 判据
+    //   `the_check_verdict_matches_the_node_reference` 当场红（「Rust=0 Node=1」）⇒ ⇒
+    //   **「闸的结论一致」这一格要求两边对**同一份内容**给出同一结论** ⇒ ⇒ 行尾必须先归一。
+    //    （与 `scripts/lib/eol.mjs` 同一套口径：**生成物一律 LF 落盘，比对时归一行尾**。）
+    //
+    // ⚠️ **④ 同样承重，而且比 ③ 更深一层** —— `neuron_dir` 是**本机绝对路径**
+    // （哪棵 neuron 树被推导了）⇒ ⇒ 两侧定位到**不同的树**时（显式参数／`NEURON_DIR`／
+    // 同级目录／兜底路径，四条候选里命中哪条取决于**本机长什么样**）
+    // ⇒ ⇒ 两边写出来的 `neuron_dir` 字段**逐字不同** ⇒ ⇒ 逐字比当场红。
+    // 而 Rust 侧的 `normalize()` **把 `neuron_dir` 这个键整个删掉**再比
+    // ⇒ ⇒ 同一份内容 ⇒ ⇒ Rust 恒绿 ／ Node 恒红 ⇒ ⇒ **两道闸结论分叉**
+    // ⇒ ⇒ 判据当场红（「Rust=0 Node=1」）。
+    // ⇒ ⇒ 归一口径必须**与 Rust 侧同款**（删键／替值 ⇒ ⇒ 比的是「同一份内容」）。
     const strip = (s) =>
       s
+        .replace(/\r\n/g, '\n')
         .replace(/"generated_at": "[^"]*"/, '"generated_at": "<stamp>"')
+        .replace(/"neuron_dir": "[^"]*"/, '"neuron_dir": "<abs-dir>"')
         .replace(/((?:neuron|shadow|host):[^"]*?):\d+\(/g, '$1:(');
     if (strip(readText(MATRIX_PATH)) !== strip(json)) {
       console.error(
