@@ -2290,9 +2290,18 @@ pub fn derive_matrix(opts: &MatrixDeriveOptions) -> DeriveOutcome {
 }
 
 /// 主入口（**保序** JSON 文本）—— `JSON.stringify(matrix, null, 2) + '\n'` 的等价物。
+///
+/// ⚠️ **末尾那个 `\n` 是承重面，不是装饰** —— Node 对照物写盘时带它（`JSON.stringify(...) + '\n'`）
+/// ⇒ ⇒ 仓里已提交的矩阵历来以 `\n` 结尾 ⇒ ⇒ 若这里少写它：
+///   · Rust 侧 `--check` 仍判**一致**（它比的是**解析后的 JSON** ⇒ ⇒ 末尾空白无关）⇒ ⇒ 绿；
+///   · Node 对照物的 `--check` 比的是**原始文本** ⇒ ⇒ 少一个 `\n` 就判**过期**（退出码 1）⇒ ⇒ 红。
+/// ⇒ ⇒ 两道闸的结论就此分叉 ⇒ ⇒ 判据
+///   `the_check_verdict_matches_the_node_reference` 当场红（「Rust=0 Node=1」）⇒ ⇒
+///   **「闸的结论一致」这一格靠的是**写盘字节**逐字相同**，不是「JSON 语义相同」。
 pub fn derive_matrix_json_text(opts: &MatrixDeriveOptions) -> Result<String, Vec<String>> {
     match derive_matrix_ordered(opts) {
-        Ok((j, _)) => Ok(j.to_pretty(2)),
+        // ⚠️ 补末尾 `\n`（与 Node 的 `JSON.stringify(matrix, null, 2) + '\n'` 逐字同形）。
+        Ok((j, _)) => Ok(j.to_pretty(2) + "\n"),
         Err(problems) => Err(problems),
     }
 }
