@@ -95,4 +95,17 @@ void main() {
       expect(TextLanguage.cantonese.id, 'yue');
     });
   });
+
+  group('输出语言指令', () {
+    test('五种语种各有一句，且与家族级 crate 逐字一致（跨仓闸钉住）', () {
+      expect(kReplyInstructions.length, 5);
+      expect(kReplyInstructions['zh'], '请用中文回答。');
+      expect(kReplyInstructions['en'], 'Reply in English.');
+      expect(
+          replyInstructionFor(TextLanguage.chinese), '请用中文回答。');
+      expect(replyInstructionFor(TextLanguage.english), 'Reply in English.');
+      // ⚠️ **判不出 ⇒ ⇒ 没有指令**（不许猜）⇒ ⇒ 老行为不变。
+      expect(replyInstructionFor(TextLanguage.unknown), isNull);
+    });
+  });
 }

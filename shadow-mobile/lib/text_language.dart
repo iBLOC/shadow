@@ -178,6 +178,23 @@ TextLanguage? parseTextLanguageHint(String? hint) {
 ///
 /// ⚠️ **与服务器同一口径** ⇒ ⇒ 客户端写的提示**只**在判不出来时兜底
 /// ⇒ ⇒ 客户端写死 zh-CN 也不会把英文翻成中文。
+
+/// **输出语言指令** —— 与家族级 crate 的 `reply_instruction` **逐字一致**。
+///
+/// ⚠️ **跨仓闸钉住这一格**（scripts/check-language-vocabulary-cross-repo.mjs）
+/// ⇒ ⇒ 端脑云腿那条（Rust）与客户端这一份（Dart）**不许各写各的一句**
+/// ⇒ ⇒ 两句不一样 ⇒ ⇒ 两端行为不一样 ⇒ ⇒ **失败长得像成功**。
+const Map<String, String> kReplyInstructions = {
+  'zh': '请用中文回答。',
+  'en': 'Reply in English.',
+  'ja': '日本語で回答してください。',
+  'ko': '한국어로 답변해 주세요.',
+  'yue': '請用粵語回答。',
+};
+
+/// **这一种语种的输出语言指令**（判不出 ⇒ ⇒ null ⇒ ⇒ 不注入 ⇒ ⇒ 老行为不变）。
+String? replyInstructionFor(TextLanguage lang) => kReplyInstructions[lang.id];
+
 TextLanguage resolveTextLanguage(String text, {String? hint}) {
   final detected = detectTextLanguage(text);
   if (detected != TextLanguage.unknown) return detected;

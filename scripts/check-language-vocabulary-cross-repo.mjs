@@ -58,6 +58,49 @@ function extractRust(text) {
   return names.map((n) => ({ id: idMap.get(n) ?? null, label: labelMap.get(n) ?? null }));
 }
 
+/** Rust 侧输出语言指令：`reply_instruction` 的 match 分支。 */
+function extractRustInstructions(text) {
+  const code = stripComments(text, { nested: true, rust: true });
+  const idMap = new Map();
+  for (const m of code.matchAll(/Self::([A-Za-z]+)\s*=>\s*Some\("([a-z-]+)"\)/g)) {
+    idMap.set(m[1], m[2]);
+  }
+  const out = [];
+  for (const m of code.matchAll(/Language::([A-Za-z]+)\s*=>\s*Some\("([^"]+)"\)/g)) {
+    const id = idMap.get(m[1]);
+    if (id) out.push({ id, text: m[2] });
+  }
+  return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/** Dart 侧输出语言指令：`kReplyInstructions` 映射。 */
+function extractDartInstructions(text) {
+  const code = stripComments(text, { nested: false, rust: false });
+  const arr = code.match(/kReplyInstructions\s*=\s*\{([\s\S]*?)\};/);
+  if (!arr) return null;
+  return [...arr[1].matchAll(/'([a-z-]+)'\s*:\s*'([^']+)'/g)]
+    .map((m) => ({ id: m[1], text: m[2] }))
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/** 输出语言指令逐字比对 ⇒ 差异清单（空数组＝一致）。 */
+function compareInstructions(rust, dart) {
+  const diffs = [];
+  if (!rust || !dart) return ['读不出输出语言指令'];
+  if (rust.length !== dart.length) {
+    diffs.push('输出语言指令条数不同：Rust ' + rust.length + ' ／ Dart ' + dart.length);
+  }
+  const n = Math.min(rust.length, dart.length);
+  for (let i = 0; i < n; i++) {
+    if (rust[i].id !== dart[i].id) {
+      diffs.push('输出语言指令第 ' + (i + 1) + ' 条 id 不同：Rust ' + rust[i].id + ' ／ Dart ' + dart[i].id);
+    } else if (rust[i].text !== dart[i].text) {
+      diffs.push('输出语言指令 ' + rust[i].id + ' 的文案不同：Rust「' + rust[i].text + '」／ Dart「' + dart[i].text + '」');
+    }
+  }
+  return diffs;
+}
+
 /** Dart 侧词表：`kTextLanguages` 数组。 */
 function extractDart(text) {
   const code = stripComments(text, { nested: false, rust: false });
@@ -123,14 +166,33 @@ function selfTest() {
     ['label 不同', badLabel],
     ['id 不同', badId],
     ['条数不同', short],
-  ];
+  ];  // ③ **输出语言指令**：真样本一致 ＋ 坏样本（改一句文案／少一条）必须被抓。
+  const rustInstr = extractRustInstructions(rustText);
+  const dartInstr = extractDartInstructions(dartText);
+  if (!rustInstr || !dartInstr) {
+    console.error('✖ 自检判不了：抽不出输出语言指令');
+    return 2;
+  }
+  const instrReal = compareInstructions(rustInstr, dartInstr);
+  if (instrReal.length !== 0) {
+    console.error('✖ 自检红：输出语言指令的真样本就不一致 ⇒ ' + instrReal.join(' ／ '));
+    return 1;
+  }
+  const badText = dartInstr.map((d, i) => (i === 0 ? { id: d.id, text: '错一句' } : d));
+  const shortInstr = dartInstr.slice(0, Math.max(1, dartInstr.length - 1));
+  for (const [name, sample] of [['指令文案不同', badText], ['指令条数不同', shortInstr]]) {
+    if (compareInstructions(rustInstr, sample).length === 0) {
+      console.error('✖ 自检红：尺子抓不住「' + name + '」这一格（恒零的假读数）');
+      return 1;
+    }
+  }
   for (const [name, sample] of cases) {
     if (compare(rust, sample).length === 0) {
       console.error('✖ 自检红：尺子抓不住「' + name + '」这一格（恒零的假读数）');
       return 1;
     }
   }
-  console.log('✔ 自检 4/4（真样本一致 ＋ label／id／条数三种坏样本都被抓住）');
+  console.log('✔ 自检 6/6（真样本一致 ＋ label／id／条数／指令文案／指令条数五种坏样本都被抓住）');
   return 0;
 }
 
@@ -151,11 +213,18 @@ function main() {
     process.exit(2);
   }
   const diffs = compare(rust, dart);
-  if (diffs.length > 0) {
-    console.error('✖ 语种词表跨仓不一致：');
-    for (const d of diffs) console.error('   · ' + d);
-    process.exit(1);
-  }
+  // ⚠️ **输出语言指令也要逐字一致** —— 端脑云腿那句（Rust）与客户端那份
+  // （Dart）**不许各写各的** ⇒ ⇒ 两句不一样 ⇒ ⇒ 两端行为不一样。
+  const instructionDiffs = compareInstructions(
+    extractRustInstructions(rustText),
+    extractDartInstructions(dartText)
+  );
+  if (diffs.length > 0 || instructionDiffs.length > 0) {
+  console.error('✖ 语种词表跨仓不一致：');
+  for (const d of diffs) console.error('   · ' + d);
+  for (const d of instructionDiffs) console.error('   · ' + d);
+  process.exit(1);
+}
   console.log('✔ 语种词表跨仓一致（' + rust.length + ' 条：' + rust.map((r) => r.id).join(' ／ ') + '）');
   process.exit(0);
 }
