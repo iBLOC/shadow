@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import 'services/app_config_service.dart';
+import 'tts_language.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
@@ -599,6 +600,14 @@ class TtsEngine {
   ///
   /// [force] **用户执意要听**（点了「仍要朗读」）⇒ ⇒ **绕过整个安静判定**
   /// ⇒ ⇒ 替他省算力就是替他做主 ⇒ ⇒ 他点了就该出声。
+  ///
+  /// [lang] **兜底语种提示**（不是命令）—— ⚠️ 以前这一格**只**喂给
+  /// Android 腿与外部腿 ⇒ ⇒ 端脑／neuron 那两条本地腿**把 lang 直接丢掉**
+  /// ⇒ ⇒ 英文文本被喂进纯中文族 ⇒ ⇒ **胡话**（而且回 200 ＋ 非空音频
+  /// ⇒ ⇒ **失败长得像成功**）。
+  /// ⇒ ⇒ 现在**三条腿都带语种**：① **检测优先、提示兜底**（与服务器同一
+  /// 口径 ⇒ ⇒ 客户端传错**不会**造成胡话，服务器会自己重判）；② 检测结果
+  /// 给服务器当提示；③ 给 Android 内置腿当 locale（那一腿不经过服务器）。
   Future<TtsSpeakResult> speak(
     String text, {
     String lang = 'zh-CN',
@@ -608,6 +617,9 @@ class TtsEngine {
     bool force = false,
   }) async {
     if (text.isEmpty) return const TtsSpeakResult.spoke();
+
+    // ⚠️ **语种是「从字节读出来的事实」**（判据见 lib/tts_language.dart）。
+    final language = resolveTtsLanguage(text, hint: lang);
 
     // ⚠️ **本轮的身份** —— 「这一轮朗读」与「用户开始说话」用**同一枚
     // 计数**对账 ⇒ ⇒ 用户在合成途中开口 ⇒ ⇒ 这一轮**不许再出声**。
@@ -653,27 +665,32 @@ class TtsEngine {
       case TtsEngineType.brain:
         return _speakBrain(
           text,
-          lang,
+          language,
           epoch: epoch,
           lobe: lobe,
           allowFallback: allowFallback,
         );
       case TtsEngineType.rust:
-        return _speakRust(text, lang, epoch: epoch, allowFallback: allowFallback);
+        return _speakRust(
+          text,
+          language,
+          epoch: epoch,
+          allowFallback: allowFallback,
+        );
       case TtsEngineType.external:
         if (_externalUrl.isNotEmpty) {
-          return _speakExternal(text, lang, epoch: epoch);
+          return _speakExternal(text, language, epoch: epoch);
         }
         // ⚠️ **外部地址没配 ⇒ 这一格「说不出来」** ⇒ ⇒ 留痕，不静默。
         final reason = '外部 TTS 地址没配';
         debugPrint('TtsEngine.speak: $reason');
         if (allowFallback) {
-          return _speakAndroid(text, lang, epoch: epoch);
+          return _speakAndroid(text, language, epoch: epoch);
         }
         reportFailure(reason, kind: TtsFailureKind.engineFailed);
         return TtsSpeakResult.failed(reason);
       case TtsEngineType.androidBuiltIn:
-        return _speakAndroid(text, lang, epoch: epoch);
+        return _speakAndroid(text, language, epoch: epoch);
     }
   }
 
@@ -692,7 +709,7 @@ class TtsEngine {
   /// （读 `body` 会按 UTF-8 解码成乱码）。
   Future<TtsSpeakResult> _speakBrain(
     String text,
-    String lang, {
+    TtsTextLanguage lang, {
     required int epoch,
     String? lobe,
     required bool allowFallback,
@@ -721,6 +738,12 @@ class TtsEngine {
         '/api/telencephalon/voice/synthesize',
         {
           'text': text,
+          // ⚠️⚠️ **语种**（2026-12-08 真撞出来的真缺陷）—— 这一条以前
+          // **只递 text** ⇒ ⇒ 端脑那层**没有语种** ⇒ ⇒ 英文文本被喂进
+          // 纯中文族 ⇒ ⇒ **胡话**（回 200 ＋ 非空音频 ⇒ ⇒ 失败长得像成功）
+          // ⇒ ⇒ 现在**带上语种**（服务器检测优先、提示兜底 ⇒ ⇒ 传错也不会
+          // 造成胡话）。
+          'language': lang.hintTag,
           // ⚠️ **叶区**（可选）—— 端脑的解析顺序是「显式 → **叶区覆盖** →
           // 全局默认」⇒ ⇒ 带了它，叶区级的那档 TTS 覆盖才生效
           // （不带 ⇒ ⇒ 只走全局默认那一档）。
@@ -783,7 +806,7 @@ class TtsEngine {
   ///   内置没起来」那条的横幅是在说谎的另一半）。
   Future<TtsSpeakResult> _speakAndroid(
     String text,
-    String lang, {
+    TtsTextLanguage lang, {
     required int epoch,
     String? upstreamFailure,
   }) async {
@@ -813,9 +836,11 @@ class TtsEngine {
       return TtsSpeakResult.failed(reason);
     }
     try {
+      // ⚠️ **locale**（原生只认 zh-CN／en-US）⇒ ⇒ 英文文本要用**英语的嗓子**
+      // ⇒ ⇒ 否则这一条腿会用中文嗓子念英文（另一种胡话）。
       await _channel.invokeMethod<bool>('speak', {
         'text': text,
-        'lang': lang,
+        'lang': lang.androidLocale,
       });
       // ⚠️ **出声了，但不是配置的那个引擎说的** ⇒ ⇒ 降级要有名字
       // （2026-12-05）—— 不进失败流（有声音，不是故障），进降级流。
@@ -834,7 +859,7 @@ class TtsEngine {
 
   Future<TtsSpeakResult> _speakRust(
     String text,
-    String lang, {
+    TtsTextLanguage lang, {
     required int epoch,
     required bool allowFallback,
   }) async {
@@ -852,7 +877,18 @@ class TtsEngine {
           'Content-Type': 'application/json',
           ..._doorHeaders(),
         },
-        body: json.encode({'text': text, 'voice_path': null, 'speed': null}),
+        // ⚠️⚠️ **请求体形状**（2026-12-08 真撞）—— 这一条以前递的是
+        // {'text','voice_path','speed'} ⇒ ⇒ 而 neuron's SpeechRequest 是
+        // {'input','voice',…} ⇒ ⇒ **字段名对不上** ⇒ ⇒ 'input' 缺失 ⇒ ⇒
+        // 反序列化就 400 ⇒ ⇒ 而 'speed': null 又会打爆 f32 ⇒ ⇒
+        // **这条腿从来没通过**（一直在悄悄回退到 Android 内置）。
+        //
+        // ⚠️ **不递 model** ⇒ ⇒ 服务器**按语种自己挑**（英文文本不会落到
+        // 纯中文族）⇒ ⇒ 语种也一并递上。
+        body: json.encode({
+          'input': text,
+          'language': lang.hintTag,
+        }),
       );
     } catch (e) {
       // 大脑没起来（端口 0 / 连接拒绝）：对「模型没设置」来说是同一个事实。
@@ -887,9 +923,8 @@ class TtsEngine {
     }
 
     try {
-      final data = json.decode(response.body) as Map<String, dynamic>;
-      final audioBase64 = data['audio'] as String?;
-      if (audioBase64 == null || audioBase64.isEmpty) {
+      final rawBytes = response.bodyBytes;
+      if (rawBytes.isEmpty) {
         debugPrint('TtsEngine._speakRust: No audio in response');
         // ⚠️ `await` —— 不加的话这条 `return` 把一个 Future 从 try 里抛出去
         // ⇒ ⇒ 异常会**绕过**这个 try 的 catch ⇒ ⇒ 错误没人接。
@@ -906,7 +941,18 @@ class TtsEngine {
         return TtsSpeakResult.failed(reason);
       }
 
-      final audioBytes = base64Decode(audioBase64);
+      // ⚠️⚠️ **回包有两种形状**（2026-12-08 真撞）—— neuron's
+      // /v1/audio/speech 回的是**原始音频字节**（audio/mpeg）⇒ ⇒ 而这一条
+      // 以前只认「JSON 里带 base64 的 audio」⇒ ⇒ 形状对不上 ⇒ ⇒ 解不开
+      // ⇒ ⇒ 一直在悄悄回退到 Android 内置（用户听到的是**系统嗓音**，不是
+      // 大脑合成的那一份）⇒ ⇒ **失败长得像成功**。
+      //
+      // ⚠️ 两种都认：先试 JSON 形状 ⇒ ⇒ 不是就当**原始字节**。
+      final jsonMap = _tryJsonMap(rawBytes);
+      final audioField = jsonMap?['audio'];
+      final audioBytes = (audioField is String && audioField.isNotEmpty)
+          ? base64Decode(audioField)
+          : rawBytes;
       // ⚠️ **合成这一段路上用户开口了** ⇒ ⇒ 这一轮**不许再出声**。
       if (_interrupted(epoch)) {
         return const TtsSpeakResult.interruptedByUser(_bargeInReason);
@@ -982,7 +1028,7 @@ class TtsEngine {
 
   Future<TtsSpeakResult> _speakExternal(
     String text,
-    String lang, {
+    TtsTextLanguage lang, {
     required int epoch,
   }) async {
     if (_interrupted(epoch)) {
@@ -992,7 +1038,7 @@ class TtsEngine {
       final client = HttpClient();
       final request = await client.postUrl(Uri.parse(_externalUrl));
       request.headers.set('Content-Type', 'application/json');
-      request.write(json.encode({'text': text, 'lang': lang}));
+      request.write(json.encode({'text': text, 'lang': lang.androidLocale}));
       final response = await request.close();
       final bytes = await response
           .fold<List<int>>(<int>[], (acc, chunk) => acc..addAll(chunk));
