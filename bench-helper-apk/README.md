@@ -11,7 +11,7 @@
 | 探针 | 后端 | 目的 |
 |---|---|---|
 | MNN `benchmark.out` | CPU / OpenCL / Vulkan / QNN | MNN 四条腿在 app 域的可用性与速度 |
-| ONNX Runtime `OrtEpProbeActivity` | CPU / Vulkan / NNAPI | ORT 三条 EP 在 app 域的可用性与速度 |
+| ONNX Runtime `OrtEpProbeActivity` | CPU / NNAPI（＋ XNNPACK） | ORT 各 EP 在 app 域的可用性与速度；**落点**（算子真跑在哪个 EP 上） |
 
 ## 为什么需要它（2026-11-22 的实测结论）
 
@@ -66,19 +66,63 @@ cargo run --release --manifest-path bench-helper-apk/tools/onnx-probe/Cargo.toml
 `fnv1a64("cN") % 2^31`、gemm 用 99）⇒ ⇒ 同输入 ⇒ 产物逐字节相同。
 对账闸：`node scripts/check-probe-model-parity.mjs`。
 
+## EP 注册：必须走**方法**，不许走**配置项**（2026-12-08 真机实测）
+
+ORT 1.22 的 Java API 里 **没有 `ep_vulkan` / `ep_nnapi` 这两个配置项**（实测
+`libonnxruntime.so` 里连这两个字符串都搜不到）⇒ ⇒ 写进去**不报错** ⇒ ⇒ session 照样建起来
+⇒ ⇒ 读数照样出得来 ⇒ ⇒ 而 ORT 自己的 `Node placements` 明写
+`All nodes placed on [CPUExecutionProvider]` ⇒ ⇒ **GPU/NPU 一格没拿到**。
+
+⇒ ⇒ **「VULKAN 跑过、只是慢」与「VULKAN 压根没注册」长得一模一样** ⇒ ⇒ 失败长得像成功。
+
+| 真注册（方法） | 这一支 AAR 有没有 |
+|---|---|
+| `opts.addNnapi()` | ✅ 有 |
+| `opts.addVulkan()` | ❌ **没有**（`OrtProvider` 枚举里也没有 `VULKAN`） |
+| `opts.addXnnpack(map)` | ✅ 有 |
+
+⇒ ⇒ 这一支 AAR 的 `OrtEnvironment.getAvailableProviders()` ＝ **CPU, NNAPI, XNNPACK**
+⇒ ⇒ **GPU 那条路在 ORT 这边根本不存在**（⇒ ⇒ neuron 的 GPU 腿只能走 llama.cpp Vulkan，
+与「burn 的 Vulkan 算错」那条老账合看）。
+
+⇒ ⇒ 所以探针现在**自己把落点读回来**（ORT 的 profile JSON 逐节点 `provider`）：
+
+```
+ORT: PROVIDERS available=CPU,NNAPI,XNNPACK
+ORT: SUMMARY CPU=249 NNAPI=578 VULKANKEY=252 VULKAN=NA
+ORT: PLACEMENT CPU=CPUExecutionProvider:kernels=8,max_inputs=3 \
+                NNAPI=NnapiExecutionProvider:kernels=1,max_inputs=11 \
+                VULKANKEY=CPUExecutionProvider:kernels=8,max_inputs=3 VULKAN=NA
+```
+
+读法：`kernels`＝该 EP 跑了几个核；`max_inputs`＝一个核最多吃进几个张量 ⇒ ⇒ NNAPI 那档
+把**整张图融成 1 个核**（11 个张量）⇒ ⇒ 而 CPU 那档是 8 个核（每个 3 个张量）。
+`VULKANKEY` 是**负控**：只塞配置项 `ep_vulkan=1` ⇒ ⇒ 落点与 CPU 一模一样 ⇒ ⇒ 证明
+那个键**什么也没做**。`VULKAN=NA` 是**老实**：这一支 AAR 没有 Vulkan EP ⇒ ⇒ **不许**
+把它记成一个数（那会把「没跑」说成「跑了但没赢」）。
+
 ## 怎么用
 
 ```powershell
-# 编（在仓库根）
+# ⚠️ **先编 Rust 工具 ＋ 生成那张图 ＋ 与入仓基准对账，再编 APK**（仓库根，一键）
+pwsh -NoProfile -File scripts/build-bench-helper-apk.ps1          # 全量
+pwsh -NoProfile -File scripts/build-bench-helper-apk.ps1 -SkipApk # 只生成图并对账
+
+# 手动编（仓库根）
 cd bench-helper-apk
 ./gradlew assembleDebug      # Windows: gradlew.bat
 
 # 推上去跑（手机屏幕要亮；WiFi 设备息屏会让 adbd 挂起）
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n com.shadow.benchhelper/.MainActivity        # 四后端，自动跑
-adb shell am start -n com.shadow.benchhelper/.OrtEpProbeActivity  # ORT 三 EP
+adb shell am start -n com.shadow.benchhelper/.OrtEpProbeActivity  # ORT 各 EP
 adb logcat -d -s SHADOWBENCH
 ```
+
+⚠️ **为什么必须先生成那张图** —— `*.onnx` 被 gitignore ⇒ ⇒ 全新 clone 的仓**没有**它
+⇒ ⇒ 但**缺资产不报错**（APK 照样编得出来）⇒ ⇒ 装机后 `assets.open(...)` 抛异常 ⇒ ⇒
+**探针什么都没跑**，而界面与日志都看不出 ⇒ ⇒ **失败长得像成功**。⇒ ⇒ 所以生成这一步在
+脚本里**排在编 APK 之前**，且摘要对不上就**当场失败**。
 
 一键全量基准（llama.cpp ＋ MNN ＋ 模型）在仓库根的
 `scripts/prove-android-inference-bench.ps1`。

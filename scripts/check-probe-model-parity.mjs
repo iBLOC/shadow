@@ -30,6 +30,9 @@ const TOOL_DIR = resolve(REPO, 'bench-helper-apk', 'tools', 'onnx-probe');
 const TOOL_MANIFEST = resolve(TOOL_DIR, 'Cargo.toml');
 const GOLDEN_PATH = resolve(REPO, 'fixtures', 'probe-model-golden.json');
 const RETIRED_PY = resolve(REPO, 'bench-helper-apk', 'tools', 'make_probe_model.py');
+const KOTLIN = resolve(REPO, 'bench-helper-apk', 'app', 'src', 'main', 'java', 'com', 'shadow', 'benchhelper', 'OrtEpProbeActivity.kt');
+const FIXTURE_HEX = resolve(REPO, 'fixtures', 'probe-model-python-shape.hex');
+const ASSET_DIR = resolve(REPO, 'bench-helper-apk', 'app', 'src', 'main', 'assets');
 const MASK = '*';
 
 function die2(msg) {
@@ -151,6 +154,111 @@ export function findDanglingRefs(files) {
   return hits;
 }
 
+/**
+ * 那张图在 APK 侧叫什么 —— **名字的唯一真相源在 Kotlin 那边**（`inputSide` ＋ 模板）。
+ * 返回 `{side, template}`；读不出来 ⇒ ⇒ null。
+ */
+export function readProbeAssetName(kotlinSrc) {
+  const side = /private val inputSide = (\d+)/.exec(String(kotlinSrc || ''));
+  const tmpl = /private val modelName = "([^"]+)"/.exec(String(kotlinSrc || ''));
+  if (!side || !tmpl) return null;
+  return { side: Number(side[1]), template: tmpl[1] };
+}
+
+/** 名字这一格的判据：模板必须**由 inputSide 插值**（写死 ⇒ 改边长时名字不会跟着变）。 */
+export function checkAssetNameRule(info) {
+  const problems = [];
+  if (!info) {
+    problems.push('Kotlin 里读不到 inputSide ／ modelName（那张图的名字没有真相源）');
+    return problems;
+  }
+  if (info.template !== 'probe_conv_gemm_$inputSide.onnx') {
+    problems.push(
+      'Kotlin 里 modelName 的模板不是「由 inputSide 插值」：' + info.template +
+        '（写死 ⇒ 改输入边长时名字不会跟着变 ⇒ ⇒ 会撞上「改了码却忘了改名」）'
+    );
+  }
+  return problems;
+}
+
+/**
+ * **EP 注册这一格** —— 真注册必须走**方法**（`addNnapi()`），不许走**配置项**。
+ *
+ * WHY 这条要钉死（2026-12-08 真机实测）：
+ *   `addConfigEntry("ep_vulkan", "1")` / `("ep_nnapi", "1")` 在 ORT 1.22 的 Java API 里
+ *   **根本不存在这两个键**（实测 libonnxruntime.so 里连字符串都搜不到）⇒ ⇒ 写进去**不报错**
+ *   ⇒ ⇒ session 照样建起来、读数照样出得来 ⇒ ⇒ 而 ORT 自己的 `Node placements` 明写
+ *   `All nodes placed on [CPUExecutionProvider]` ⇒ ⇒ **GPU/NPU 一格没拿到**
+ *   ⇒ ⇒ 「VULKAN 跑过、只是慢」与「VULKAN 压根没注册」**长得一模一样**。
+ *
+ * ⇒ ⇒ 这条判据钉住：① NNAPI 必须走 `addNnapi()`；② 配置项只许出现在**负控**那一档
+ *   （且必须标着 VULKANKEY）；③ 探针必须**把落点读回来**（enableProfiling ＋ PLACEMENT 行）；
+ *   ④ VULKAN 这一格只许记 NA（不许记成一个数）。
+ */
+export function checkEpRegistrationRule(kotlinSrc) {
+  const problems = [];
+  const src = String(kotlinSrc || '');
+  if (!src) {
+    problems.push('读不到 OrtEpProbeActivity.kt（EP 注册这一格判不了）');
+    return problems;
+  }
+  // ① NNAPI 必须**真注册**
+  if (!/\.addNnapi\s*\(/.test(src)) {
+    problems.push('Kotlin 里没有 `addNnapi()` ⇒ ⇒ NNAPI 那档**没注册**（配置项不算注册）');
+  }
+  // ② 配置项式的 NNAPI 是**错的**（2026-12-08 实测：静默落回 CPU）
+  if (/addConfigEntry\(\s*"ep_nnapi"/i.test(src)) {
+    problems.push('Kotlin 里用了 `addConfigEntry("ep_nnapi", ...)` ⇒ ⇒ 那一档**没注册**（静默落回 CPU）');
+  }
+  // ③ 配置项只许出现在**负控**那一档，且必须标着 VULKANKEY
+  const cfgKeys = src.match(/addConfigEntry\(\s*"(ep_[a-z0-9_]+)"/gi) || [];
+  if (cfgKeys.length && !/VULKANKEY/.test(src)) {
+    problems.push('Kotlin 里用配置项开 EP（' + cfgKeys.join(',') + '）却没标明那是**负控**档');
+  }
+  // ④ 探针必须**把落点读回来** —— 否则「session created」会被当成「EP 跑过了」
+  if (!/enableProfiling/.test(src) || !/PLACEMENT/.test(src)) {
+    problems.push('Kotlin 里没有 enableProfiling ／ PLACEMENT 行 ⇒ ⇒ 探针不报「算子落在哪个 EP 上」');
+  }
+  // ⑤ 这一支 AAR 没有 Vulkan EP ⇒ ⇒ VULKAN 只许记 NA
+  if (!/VULKAN=NA/.test(src)) {
+    problems.push('Kotlin 里的 SUMMARY 行没有 `VULKAN=NA` ⇒ ⇒ 不许把「没跑」记成一个数');
+  }
+  return problems;
+}
+
+function checkAssetFreshness(golden, side) {
+  const problems = [];
+  const asset = resolve(ASSET_DIR, 'probe_conv_gemm_' + side + '.onnx');
+  if (!existsSync(asset)) {
+    // ⚠️ **不在 ≠ 红** —— `*.onnx` 被 gitignore ⇒ ⇒ CI 上本来就没有 ⇒ ⇒ 判「判不了」
+    //   （生成那一步由 scripts/build-bench-helper-apk.ps1 负责，编 APK 之前跑）。
+    return { problems, note: '资产不在盘上（`*.onnx` 被 gitignore）⇒ ⇒ 这一格判不了' };
+  }
+  const lines = (() => {
+    const r = tool(['digest', asset]);
+    if (r.code !== 0) return null;
+    const out = r.out.split(/\r?\n/).filter((s) => s.length > 0);
+    let digest = null;
+    const canon = [];
+    for (const l of out) {
+      if (l.startsWith('DIGEST ')) { digest = l.slice(7).trim(); continue; }
+      canon.push(l);
+    }
+    return { digest, canon };
+  })();
+  if (!lines) {
+    problems.push('盘上那张资产读不回来（陈旧／损坏）：' + asset);
+    return { problems, note: '' };
+  }
+  if (lines.digest !== golden.full_digest) {
+    problems.push(
+      '盘上那张资产是**陈旧产物**（摘要 ' + lines.digest + ' != 基准 ' + golden.full_digest +
+      '）⇒ ⇒ 用 scripts/build-bench-helper-apk.ps1 重新生成',
+    );
+  }
+  return { problems, note: '盘上资产摘要 ' + lines.digest };
+}
+
 function checkRetirement(golden) {
   const problems = [];
   if (existsSync(RETIRED_PY)) {
@@ -197,6 +305,42 @@ function selfTest(golden) {
   if (compareGolden(golden, bad2).length === 0) failures.push('自检：规范行被改坏却没被报出来');
   const bad3 = Object.assign({}, base, { structure_digest: 'f'.repeat(64) });
   if (compareGolden(golden, bad3).length === 0) failures.push('自检：structure 摘要被改坏却没被报出来');
+  // 名字这一格的两个方向。
+  const goodKotlin = 'private val inputSide = 256\n    private val modelName = "probe_conv_gemm_$inputSide.onnx"';
+  const gi = readProbeAssetName(goodKotlin);
+  if (!gi || gi.side !== 256) failures.push('自检：读不出 Kotlin 的 inputSide');
+  if (checkAssetNameRule(gi).length !== 0) failures.push('自检：插值式的 modelName 被判成红');
+  const hard = readProbeAssetName('private val inputSide = 256\n    private val modelName = "probe_conv_gemm.onnx"');
+  if (checkAssetNameRule(hard).length === 0) failures.push('自检：写死的 modelName 没被判成红');
+  if (readProbeAssetName('nothing here') !== null) {
+    failures.push('自检：读不出时应当返回 null');
+  }
+
+  // 「EP 注册」这一格的两个方向：
+  const goodEp = [
+    'private val inputSide = 256',
+    'private val modelName = "probe_conv_gemm_$inputSide.onnx"',
+    'val nn = bench("NNAPI", env, model, input, shape) { it.addNnapi() }',
+    'val vkKey = bench("VULKANKEY", env, model, input, shape) { it.addConfigEntry("ep_vulkan", "1") }',
+    'opts.enableProfiling(prefix)',
+    'log("PLACEMENT CPU=$cpuPlace NNAPI=$nnPlace VULKANKEY=$vkKeyPlace VULKAN=NA")',
+  ].join('\n');
+  if (checkEpRegistrationRule(goodEp).length !== 0) {
+    failures.push('自检：合规的 EP 注册被判成红');
+  }
+  const badEpCfg = goodEp.replace('it.addNnapi()', 'it.addConfigEntry("ep_nnapi", "1")');
+  if (checkEpRegistrationRule(badEpCfg).length === 0) {
+    failures.push('自检：用配置项开 NNAPI 没被判成红');
+  }
+  const badEpNoPlace = goodEp.replace('opts.enableProfiling(prefix)', '').replace('PLACEMENT ', '');
+  if (checkEpRegistrationRule(badEpNoPlace).length === 0) {
+    failures.push('自检：不报落点没被判成红');
+  }
+  const badEpVulkan = goodEp.replace('VULKAN=NA', 'VULKAN=249');
+  if (checkEpRegistrationRule(badEpVulkan).length === 0) {
+    failures.push('自检：把「VULKAN 没跑」记成一个数没被判成红');
+  }
+
   const masked = structureLines(['init|a|dims=1|dtype=1|sha256=deadbeef']);
   if (masked[0].indexOf(MASK) < 0) failures.push('自检：structure 掩码没生效');
   // 「悬空引用」判据的三个方向都要有证据。
@@ -272,6 +416,36 @@ function main() {
     };
     for (const p of compareGolden(golden, actual)) problems.push(p);
     for (const p of checkRetirement(golden)) problems.push(p);
+
+    // ⚠️ **工具自己的自检也要跑** —— 它里面有一格**负控**：读回器读得懂「别人写的字节」
+    //   （onnx 的 C++ 序列化器写的是**非 packed** 的 repeated int64）⇒ ⇒ 不跑它 ⇒ ⇒
+    //   那道负控形同虚设。
+    if (!existsSync(FIXTURE_HEX)) {
+      die2('找不到负控样本（别人写的字节）：' + FIXTURE_HEX);
+    }
+    const st = tool(['self-test', '--fixture', FIXTURE_HEX]);
+    if (st.code === 'ENOENT') die2('找不到编译出来的 onnx-probe 可执行文件（判不了）');
+    if (st.code === 2) {
+      die2('工具自检判不了：' + String(st.err || '').trim().slice(0, 200));
+    }
+    if (st.code !== 0) {
+      problems.push('工具自检不过：' + String(st.err || st.out || '').trim().slice(0, 400));
+    }
+
+    // ⚠️ **名字这一格** —— 名字的唯一真相源在 Kotlin 那边。
+    const kotlinSrc = existsSync(KOTLIN) ? readFileSync(KOTLIN, 'utf8') : '';
+    const info = readProbeAssetName(kotlinSrc);
+    for (const p of checkAssetNameRule(info)) problems.push(p);
+
+    // ⚠️ **EP 注册这一格** —— 钉死「真注册走方法、不走配置项」＋「落点必须读回来」。
+    for (const p of checkEpRegistrationRule(kotlinSrc)) problems.push(p);
+
+    // ⚠️ **资产不许陈旧** —— 盘上若已有那张图 ⇒ ⇒ 它的摘要必须等于基准。
+    if (info) {
+      const fresh = checkAssetFreshness(golden, info.side);
+      for (const p of fresh.problems) problems.push(p);
+      if (fresh.note) console.log('[probe-parity] ' + fresh.note);
+    }
     console.log('[probe-parity] 产物 ' + actual.bytes + ' B  full=' + actual.full_digest);
     console.log('[probe-parity] structure=' + actual.structure_digest + '  两次运行 sha256 相同：' + (shaA === shaB));
     if (problems.length) {

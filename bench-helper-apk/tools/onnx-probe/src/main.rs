@@ -261,6 +261,24 @@ fn get_string(fields: &[(u32, Val)], field: u32) -> String {
     }
 }
 
+/// 读 `repeated int64` —— ⚠️ **两种编码都要吃**（这一格是本刀最贵的一处）：
+///   · **packed**（wire 2）：一个字节串里塞多个 varint（Rust 侧自己写的形状）；
+///   · **非 packed**（wire 0）：逐个 varint（onnx 的 C++ 序列化器写的形状）。
+///   proto3 允许两者，**解析器必须都接受** ⇒ ⇒ 只认一种的读回器就是**瞎的**。
+fn get_int64s(fields: &[(u32, Val)], field: u32) -> Vec<i64> {
+    let mut out = Vec::new();
+    for (f, v) in fields {
+        if *f != field {
+            continue;
+        }
+        match v {
+            Val::Bytes(b) => out.extend(decode_packed_i64(b)),
+            Val::Varint(x) => out.push(*x as i64),
+        }
+    }
+    out
+}
+
 fn decode_packed_i64(buf: &[u8]) -> Vec<i64> {
     let mut out = Vec::new();
     let mut i = 0usize;
@@ -329,10 +347,7 @@ fn parse_attr(buf: &[u8]) -> Result<Attr, String> {
     Ok(Attr {
         name: get_string(&f, 1),
         atype: get_varint(&f, 20).unwrap_or(0) as i64,
-        ints: get_bytes(&f, 8)
-            .first()            
-            .map(|b| decode_packed_i64(b))
-            .unwrap_or_default(),
+        ints: get_int64s(&f, 8),
         ival: get_varint(&f, 3).unwrap_or(0) as i64,
         fval: f32::from_bits(get_varint(&f, 2).unwrap_or(0) as u32),
     })
@@ -364,10 +379,7 @@ fn parse_tensor(buf: &[u8]) -> Result<Tensor, String> {
     let f = parse_msg(buf)?;
     Ok(Tensor {
         name: get_string(&f, 8),
-        dims: get_bytes(&f, 1)
-            .first()
-            .map(|b| decode_packed_i64(b))
-            .unwrap_or_default(),
+        dims: get_int64s(&f, 1),
         dtype: get_varint(&f, 2).unwrap_or(0) as i64,
         raw: get_bytes(&f, 9).first().cloned().unwrap_or_default(),
     })
@@ -800,6 +812,141 @@ fn build_model(size: i64) -> Vec<u8> {
     f_bytes(&mut model, 8, &opset);
     model
 }
+/// hex 文本 → 字节（负控样本以 hex 文本入仓 ⇒ ⇒ 可 diff、可审计）。
+fn hex_to_bytes(s: &str) -> Option<Vec<u8>> {
+    // ⚠️ **只吃非注释行** —— 注释里也有十六进制字符（`Conv`、`c0_w`…）⇒ ⇒ 全文件
+    //   过滤 hex 字符会把注释也编进去 ⇒ ⇒ 解出来的字节是垃圾（实测撞到 wire type 4）。
+    let body: String = s
+        .lines()
+        .filter(|l| !l.trim_start().starts_with('#'))
+        .collect::<Vec<_>>()
+        .join("");
+    let cleaned: String = body.chars().filter(|c| c.is_ascii_hexdigit()).collect();
+    if cleaned.len() % 2 != 0 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(cleaned.len() / 2);
+    let bytes = cleaned.as_bytes();
+    for pair in bytes.chunks(2) {
+        let hi = (pair[0] as char).to_digit(16)?;
+        let lo = (pair[1] as char).to_digit(16)?;
+        out.push(((hi << 4) | lo) as u8);
+    }
+    Some(out)
+}
+
+/// 负控样本的默认位置：`<repo>/fixtures/probe-model-python-shape.hex`
+/// （相对可执行文件往上 5 级：`target/release` → `target` → crate → `tools` →
+/// `bench-helper-apk` → `<repo>`）。
+fn default_fixture_path() -> Option<std::path::PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    let repo = dir
+        .parent()?
+        .parent()?
+        .parent()?
+        .parent()?
+        .parent()?;
+    Some(repo.join("fixtures").join("probe-model-python-shape.hex"))
+}
+
+/// 与入仓的 Python 负控样本**同语义**、但用 **packed** 编码写的同一张图。
+fn build_shape_fixture_packed() -> Vec<u8> {
+    let mut w = Vec::new();
+    for i in 0..(4 * 3 * 3 * 3) {
+        w.extend_from_slice(&(i as f32).to_le_bytes());
+    }
+    let mut b = Vec::new();
+    for i in 0..4 {
+        b.extend_from_slice(&(i as f32).to_le_bytes());
+    }
+    let inits = vec![
+        tensor_proto("c0_w", &[4, 3, 3, 3], &w),
+        tensor_proto("c0_b", &[4], &b),
+    ];
+    let node = node_proto(
+        "Conv",
+        &["input".to_string(), "c0_w".to_string(), "c0_b".to_string()],
+        &["c0_o".to_string()],
+        &[
+            attr_ints("kernel_shape", &[3, 3]),
+            attr_ints("pads", &[1, 1, 1, 1]),
+            attr_ints("strides", &[1, 1]),
+        ],
+    );
+    let inp = value_info_proto("input", 1, &[1, 3, 8, 8]);
+    let outp = value_info_proto("c0_o", 1, &[1, 4, 8, 8]);
+    let mut graph = Vec::new();
+    f_bytes(&mut graph, 1, &node);
+    f_str(&mut graph, 2, "probe_shape_fixture");
+    for t in &inits {
+        f_bytes(&mut graph, 5, t);
+    }
+    f_bytes(&mut graph, 11, &inp);
+    f_bytes(&mut graph, 12, &outp);
+    let mut model = Vec::new();
+    f_i64(&mut model, 1, 8);
+    f_bytes(&mut model, 7, &graph);
+    let mut opset = Vec::new();
+    f_str(&mut opset, 1, "");
+    f_i64(&mut opset, 2, 13);
+    f_bytes(&mut model, 8, &opset);
+    model
+}
+
+/// ⚠️ **负控：读回器读得懂「别人写的字节」吗？**
+///
+/// 本工具写的 `repeated int64` 是 **packed**，而 onnx 的 C++ 序列化器写的是**非 packed**
+/// ⇒ ⇒ 只认一种的读回器就是**瞎的**（它只在自己造的尺子上量过）。
+/// 这一格拿**入仓的 Python 产物**（hex 文本）与本工具写的 packed 版**对读**。
+///
+/// 返回：`Err(消息)` ＝ **判不了**（样本不在／读不动）；`Ok(问题列表)` ＝ 有红项。
+fn check_foreign_encoding(args: &[String]) -> Result<Vec<String>, String> {
+    let mut fixture: Option<String> = None;
+    let mut i = 0usize;
+    while i < args.len() {
+        if args[i] == "--fixture" {
+            i += 1;
+            fixture = args.get(i).cloned();
+        }
+        i += 1;
+    }
+    let path = match fixture.or_else(|| default_fixture_path().map(|p| p.to_string_lossy().into_owned())) {
+        Some(p) => p,
+        None => return Err("找不到负控样本的默认位置（用 --fixture <path> 指定）".to_string()),
+    };
+    let text = fs::read_to_string(&path).map_err(|e| format!("读不动负控样本 {path}：{e}"))?;
+    let py_bytes = hex_to_bytes(&text).ok_or_else(|| format!("负控样本不是合法 hex：{path}"))?;
+    let py_m = parse_model(&py_bytes).map_err(|e| format!("读不回来 Python 写的样本：{e}"))?;
+    let ru_m =
+        parse_model(&build_shape_fixture_packed()).map_err(|e| format!("读不回来本工具写的 packed 版：{e}"))?;
+    let mut problems: Vec<String> = Vec::new();
+    let py_lines: Vec<String> = canonical_lines(&py_m).iter().map(|l| mask_payload(l)).collect();
+    let ru_lines: Vec<String> = canonical_lines(&ru_m).iter().map(|l| mask_payload(l)).collect();
+    if py_lines != ru_lines {
+        problems.push(format!(
+            "两种编码读出来的结构不一样（python={py_lines:?} / rust={ru_lines:?}）"
+        ));
+    }
+    if py_m.inits.len() != 2 || py_m.inits[0].dims != vec![4, 3, 3, 3] {
+        problems.push("读不出 Python 样本的 dims（非 packed）".to_string());
+    }
+    match py_m
+        .nodes
+        .first()
+        .and_then(|n| n.attrs.iter().find(|a| a.name == "kernel_shape"))
+    {
+        Some(a) if a.ints == vec![3, 3] => {}
+        _ => problems.push("读不出 Python 样本的 ints（非 packed）".to_string()),
+    }
+    if py_m.inputs.len() != 1
+        || py_m.inputs[0].dims != vec![Some(1), Some(3), Some(8), Some(8)]
+    {
+        problems.push("读不出 Python 样本的 input dims（非 packed）".to_string());
+    }
+    Ok(problems)
+}
+
 // ═══════════════════════════════════════════════════════════════
 // CLI
 // ═══════════════════════════════════════════════════════════════
@@ -1045,7 +1192,7 @@ fn check_truth(failures: &mut Vec<String>, seed: u32, truth: &[f64]) {
     }
 }
 
-fn cmd_self_test() -> i32 {
+fn cmd_self_test(args: &[String]) -> i32 {
     let mut failures: Vec<String> = Vec::new();
 
     if sha256_hex(b"abc") != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" {
@@ -1171,6 +1318,15 @@ fn cmd_self_test() -> i32 {
         failures.push(format!("规范行条数不对：{} != 27", lines.len()));
     }
 
+    // ⚠️ **负控必须过** —— 读回器读不懂「别人写的字节」⇒ ⇒ 那些对照读数就是**尺子失明**。
+    match check_foreign_encoding(args) {
+        Ok(problems) => failures.extend(problems),
+        Err(msg) => {
+            eprintln!("判不了：{msg}");
+            return 2;
+        }
+    }
+
     if !failures.is_empty() {
         for f in &failures {
             eprintln!("FAIL：{f}");
@@ -1192,7 +1348,7 @@ fn main() {
             "make" => cmd_make(&args[1..]),
             "digest" => cmd_digest(&args[1..]),
             "verify" => cmd_verify(&args[1..]),
-            "self-test" => cmd_self_test(),
+            "self-test" => cmd_self_test(&args[1..]),
             other => {
                 eprintln!("未知子命令：{other}");
                 usage();
