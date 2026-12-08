@@ -163,15 +163,84 @@ TextLanguage detectTextLanguage(String text) {
 ///
 /// ⚠️ **判不出来就返回 null** ⇒ ⇒ 「没有提示」与「提示不认识」**不许混成
 /// 中文**（那会把纯数字内容喂给中文族）。
+/// **BCP-47 归一** —— 与家族级 crate 的 `normalize_tag` **同一口径**。
+///
+/// ⚠️ **只截主标签**（`zh-CN` → `zh`／`pt_BR` → `pt`／`yue-Hant-HK` → `yue`）
+/// ⇒ ⇒ **不许做前缀匹配** —— 前缀匹配会把「**zhongwen**」（拼音）判成中文、
+/// 把「**engineering**」判成英文 ⇒ ⇒ 那是**误判** ⇒ ⇒ 误判＝把英文内容
+/// 喂进中文族 ⇒ ⇒ **胡话**（失败长得像成功）。
+///
+/// ⚠️ **ASCII 小写**（BCP-47 的 tag 只允许 ASCII）⇒ ⇒ **手写** ASCII 小写，
+/// 不用 `toLowerCase()`（那是 Unicode 小写 ⇒ ⇒ 与 Rust 侧那份**不是同一口径**）。
+String normalizeLanguageTag(String tag) {
+  final trimmed = tag.trim();
+  final buf = StringBuffer();
+  for (final r in trimmed.runes) {
+    if (r >= 0x41 && r <= 0x5A) {
+      buf.writeCharCode(r + 0x20);
+    } else {
+      buf.writeCharCode(r);
+    }
+  }
+  final s = buf.toString();
+  final cut = s.indexOf(RegExp(r'[-_]'));
+  return cut < 0 ? s : s.substring(0, cut);
+}
+
+/// **归一用例表** —— 与家族级 crate 的 `LANGUAGE_TAG_CASES` **逐字一致**。
+///
+/// ⚠️ **跨仓闸钉住这一格**（scripts/check-language-vocabulary-cross-repo.mjs）
+/// ⇒ ⇒ 客户端与服务器归一口径漂了就红 ⇒ ⇒ 两份必漂这条病被治。
+///
+/// ⚠️ **「不截断」的那两行才是承重的** —— `zhongwen`／`engineering`
+/// 归一后**必须还是自己** ⇒ ⇒ 一旦有人把归一改成前缀匹配 ⇒ ⇒ 这两行
+/// 立刻变样 ⇒ ⇒ 跨仓闸当场红。
+const List<List<String>> kLanguageTagCases = [
+  ['zh', 'zh'],
+  ['zh-CN', 'zh'],
+  ['zh_Hans', 'zh'],
+  ['cmn-Hans', 'cmn'],
+  ['en', 'en'],
+  ['en-US', 'en'],
+  ['EN-us', 'en'],
+  ['en_US', 'en'],
+  ['ja', 'ja'],
+  ['ja-JP', 'ja'],
+  ['ko', 'ko'],
+  ['ko-KR', 'ko'],
+  ['yue', 'yue'],
+  ['yue-Hant-HK', 'yue'],
+  ['ru', 'ru'],
+  ['pt_BR', 'pt'],
+  ['zhongwen', 'zhongwen'],
+  ['engineering', 'engineering'],
+  ['', ''],
+];
+
+/// **解析调用方给的语种提示** —— zh／zh-CN／en／en-US／ja／ko／yue 都认。
+///
+/// ⚠️ **判不出来就返回 null** ⇒ ⇒ 「没有提示」与「提示不认识」**不许混成
+/// 中文**（那会把纯数字内容喂给中文族）。
+///
+/// ⚠️ **先归一再精确匹配** —— **不许前缀匹配**：「zhongwen」（拼音）会被
+/// 前缀匹配当成中文 ⇒ ⇒ 英文内容被喂进中文族 ⇒ ⇒ **胡话**。
 TextLanguage? parseTextLanguageHint(String? hint) {
-  final h = hint?.trim().toLowerCase() ?? '';
-  if (h.isEmpty) return null;
-  if (h.startsWith('zh') || h.startsWith('cmn')) return TextLanguage.chinese;
-  if (h.startsWith('en')) return TextLanguage.english;
-  if (h.startsWith('ja')) return TextLanguage.japanese;
-  if (h.startsWith('ko')) return TextLanguage.korean;
-  if (h.startsWith('yue')) return TextLanguage.cantonese;
-  return null;
+  final h = hint == null ? '' : normalizeLanguageTag(hint);
+  switch (h) {
+    case 'zh':
+    case 'cmn':
+      return TextLanguage.chinese;
+    case 'en':
+      return TextLanguage.english;
+    case 'ja':
+      return TextLanguage.japanese;
+    case 'ko':
+      return TextLanguage.korean;
+    case 'yue':
+      return TextLanguage.cantonese;
+    default:
+      return null;
+  }
 }
 
 /// **这一段文本到底是什么语种** —— **检测优先，提示兜底**。

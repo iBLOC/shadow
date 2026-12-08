@@ -102,6 +102,38 @@ function compareInstructions(rust, dart) {
 }
 
 /** Dart 侧词表：`kTextLanguages` 数组。 */
+/** Rust 侧**归一用例表**：`LANGUAGE_TAG_CASES` 数组 ⇒ ⇒ 产出 `tag=id` 行。 */
+function extractRustTagCases(text) {
+  const code = stripComments(text, { nested: true, rust: true });
+  const arr = code.match(/LANGUAGE_TAG_CASES:[^=]*=\s*&\[([\s\S]*?)\];/);
+  if (!arr) return null;
+  return [...arr[1].matchAll(/\(\s*"([^"]*)"\s*,\s*"([^"]*)"\s*\)/g)].map((m) => m[1] + '=' + m[2]);
+}
+
+/** Dart 侧**归一用例表**：`kLanguageTagCases` 数组 ⇒ ⇒ 产出 `tag=id` 行。 */
+function extractDartTagCases(text) {
+  const code = stripComments(text, { nested: false, rust: false });
+  const arr = code.match(/kLanguageTagCases\s*=\s*\[([\s\S]*?)\];/);
+  if (!arr) return null;
+  return [...arr[1].matchAll(/\[\s*'([^']*)'\s*,\s*'([^']*)'\s*\]/g)].map((m) => m[1] + '=' + m[2]);
+}
+
+/** 归一口径逐字比对 ⇒ 差异清单（空数组＝一致）。 */
+function compareTagCases(rust, dart) {
+  const diffs = [];
+  if (!rust || !dart) return ['读不出归一用例表'];
+  if (rust.length !== dart.length) {
+    diffs.push('归一用例表条数不同：Rust ' + rust.length + ' ／ Dart ' + dart.length);
+  }
+  const n = Math.min(rust.length, dart.length);
+  for (let i = 0; i < n; i++) {
+    if (rust[i] !== dart[i]) {
+      diffs.push('归一用例表第 ' + (i + 1) + ' 行不同：Rust「' + rust[i] + '」／ Dart「' + dart[i] + '」');
+    }
+  }
+  return diffs;
+}
+
 function extractDart(text) {
   const code = stripComments(text, { nested: false, rust: false });
   const arr = code.match(/kTextLanguages\s*=\s*\[([\s\S]*?)\];/);
@@ -187,12 +219,33 @@ function selfTest() {
     }
   }
   for (const [name, sample] of cases) {
+  // ④ **归一口径**：真样本一致 ＋ 坏样本（改一行／少一行）必须被抓。
+  const rustTags = extractRustTagCases(rustText);
+  const dartTags = extractDartTagCases(dartText);
+  if (!rustTags || !dartTags) {
+    console.error('✖ 自检判不了：抽不出归一用例表');
+    return 2;
+  }
+  const tagReal = compareTagCases(rustTags, dartTags);
+  if (tagReal.length !== 0) {
+    console.error('✖ 自检红：归一用例表的真样本就不一致 ⇒ ' + tagReal.join(' ／ '));
+    return 1;
+  }
+  const badTag = dartTags.map((t, i) => (i === 0 ? 'zh=错一个' : t));
+  const shortTag = dartTags.slice(0, Math.max(1, dartTags.length - 1));
+  for (const [name, sample] of [['归一行不同', badTag], ['归一条数不同', shortTag]]) {
+    if (compareTagCases(rustTags, sample).length === 0) {
+      console.error('✖ 自检红：尺子抓不住「' + name + '」这一格（恒零的假读数）');
+      return 1;
+    }
+  }
+
     if (compare(rust, sample).length === 0) {
       console.error('✖ 自检红：尺子抓不住「' + name + '」这一格（恒零的假读数）');
       return 1;
     }
   }
-  console.log('✔ 自检 6/6（真样本一致 ＋ label／id／条数／指令文案／指令条数五种坏样本都被抓住）');
+  console.log('✔ 自检 8/8（真样本一致 ＋ label／id／条数／指令文案／指令条数／归一行／归一条数七种坏样本都被抓住）');
   return 0;
 }
 
@@ -219,13 +272,20 @@ function main() {
     extractRustInstructions(rustText),
     extractDartInstructions(dartText)
   );
-  if (diffs.length > 0 || instructionDiffs.length > 0) {
+  // ⚠️ **归一口径也要逐字一致** —— 「截主标签」这一条规则在 Rust 与 Dart
+  // 各写了一份 ⇒ ⇒ 两份必漂 ⇒ ⇒ 前缀匹配那类误判会先在一边复活。
+  const tagDiffs = compareTagCases(
+    extractRustTagCases(rustText),
+    extractDartTagCases(dartText)
+  );
+  if (diffs.length > 0 || instructionDiffs.length > 0 || tagDiffs.length > 0) {
   console.error('✖ 语种词表跨仓不一致：');
   for (const d of diffs) console.error('   · ' + d);
   for (const d of instructionDiffs) console.error('   · ' + d);
+  for (const d of tagDiffs) console.error('   · ' + d);
   process.exit(1);
 }
-  console.log('✔ 语种词表跨仓一致（' + rust.length + ' 条：' + rust.map((r) => r.id).join(' ／ ') + '）');
+  console.log('✔ 语种词表跨仓一致（' + rust.length + ' 条：' + rust.map((r) => r.id).join(' ／ ') + '）＋ 归一口径一致（' + (extractRustTagCases(rustText) || []).length + ' 条用例）');
   process.exit(0);
 }
 

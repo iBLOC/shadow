@@ -62,6 +62,34 @@ void main() {
       expect(parseTextLanguageHint('ru'), isNull);
       expect(parseTextLanguageHint(''), isNull);
     });
+
+  group('归一口径（跨仓闸的另一头）', () {
+    test('只截主标签（与家族级 crate 同一口径）', () {
+      expect(normalizeLanguageTag('zh-CN'), 'zh');
+      expect(normalizeLanguageTag('EN-us'), 'en');
+      expect(normalizeLanguageTag('  zh  '), 'zh');
+      expect(normalizeLanguageTag('yue-Hant-HK'), 'yue');
+      expect(normalizeLanguageTag('pt_BR'), 'pt');
+      expect(normalizeLanguageTag(''), '');
+    });
+
+    test('前缀不是语种：zhongwen（拼音）不许当成中文', () {
+      // ⚠️ **承重**：前缀匹配会把「zhongwen」当成中文 ⇒ ⇒ 英文内容被喂进
+      // 中文族 ⇒ ⇒ **胡话**（失败长得像成功）。
+      expect(parseTextLanguageHint('zhongwen'), isNull);
+      expect(parseTextLanguageHint('engineering'), isNull);
+      expect(parseTextLanguageHint('english'), isNull);
+      // ⚠️ 但**真的**是语种的那种写法照旧认。
+      expect(parseTextLanguageHint('en_US'), TextLanguage.english);
+      expect(parseTextLanguageHint('cmn-Hans'), TextLanguage.chinese);
+    });
+
+    test('归一用例表：与家族级 crate 逐字一致（跨仓闸钉住）', () {
+      for (final c in kLanguageTagCases) {
+        expect(normalizeLanguageTag(c[0]), c[1], reason: c[0]);
+      }
+    });
+  });
   });
 
   group('词表（跨仓闸的另一头）', () {
