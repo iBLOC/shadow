@@ -14,14 +14,14 @@
       "chars": 3,
       "note": "历史欠账（workflow 注释）⇒ ⇒ 原字符已丢、不可还原 ⇒ ⇒ 只登记、不代改"
     },
-    "AGENTS.md|6b49e4f34248c151": {
-      "count": 1,
-      "chars": 2,
-      "note": "父仓台账的历史条目正文 ⇒ ⇒ 原字符已丢、不可还原 ⇒ ⇒ 只登记、不代改"
-    },
     "AGENTS.md|2de514bbc7cd9a18": {
       "count": 1,
       "chars": 3,
+      "note": "父仓台账的历史条目正文 ⇒ ⇒ 原字符已丢、不可还原 ⇒ ⇒ 只登记、不代改"
+    },
+    "AGENTS.md|6b49e4f34248c151": {
+      "count": 1,
+      "chars": 2,
       "note": "父仓台账的历史条目正文 ⇒ ⇒ 原字符已丢、不可还原 ⇒ ⇒ 只登记、不代改"
     },
     "AGENTS.md|ac3c20718c77f512": {
@@ -33,6 +33,126 @@
       "count": 1,
       "chars": 3,
       "note": "**契约文件里的文案** ⇒ ⇒ 运行时会被读出来 ⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun-v4/cells.jsonl|b156e7bb827b696e": {
+      "count": 1,
+      "chars": 3,
+      "note": "**真机原始报告的证据内容**（run.json / cells.jsonl 里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun-v4/cells.jsonl|b96e8d2fc1484ccd": {
+      "count": 1,
+      "chars": 3,
+      "note": "**真机原始报告的证据内容**（run.json / cells.jsonl 里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun-v4/cells.jsonl|df6e23ab0ef25688": {
+      "count": 1,
+      "chars": 1,
+      "note": "**真机原始报告的证据内容**（run.json / cells.jsonl 里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun-v4/neuron-android-report.json|011f3610fa66cc32": {
+      "count": 1,
+      "chars": 3,
+      "note": "**真机原始报告的证据内容**（模型输出原文里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun-v4/neuron-android-report.json|a0d936e14e261614": {
+      "count": 1,
+      "chars": 1,
+      "note": "**真机原始报告的证据内容**（模型输出原文里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun-v4/neuron-android-report.json|cd18240e5430062b": {
+      "count": 1,
+      "chars": 3,
+      "note": "**真机原始报告的证据内容**（模型输出原文里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun-v5/cells.jsonl|e3d8b387ae8b2170": {
+      "count": 1,
+      "chars": 3,
+      "note": "**真机原始报告的证据内容**（run.json / cells.jsonl 里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun-v5/cells.jsonl|e6e7f91450d9fdc8": {
+      "count": 1,
+      "chars": 1,
+      "note": "**真机原始报告的证据内容**（run.json / cells.jsonl 里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun-v5/cells.jsonl|f081a8e0eb723f79": {
+      "count": 1,
+      "chars": 3,
+      "note": "**真机原始报告的证据内容**（run.json / cells.jsonl 里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun-v5/neuron-android-report.json|011f3610fa66cc32": {
+      "count": 1,
+      "chars": 3,
+      "note": "**真机原始报告的证据内容**（模型输出原文里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun-v5/neuron-android-report.json|a0d936e14e261614": {
+      "count": 1,
+      "chars": 1,
+      "note": "**真机原始报告的证据内容**（模型输出原文里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun-v5/neuron-android-report.json|cd18240e5430062b": {
+      "count": 1,
+      "chars": 3,
+      "note": "**真机原始报告的证据内容**（模型输出原文里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun-v6/cells.jsonl|0cf4df2f05a130db": {
+      "count": 1,
+      "chars": 3,
+      "note": "**真机原始报告的证据内容**（run.json / cells.jsonl 里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun-v6/cells.jsonl|9a3f569650207ff9": {
+      "count": 1,
+      "chars": 3,
+      "note": "**真机原始报告的证据内容**（run.json / cells.jsonl 里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun-v6/cells.jsonl|a05faffdfefa0484": {
+      "count": 1,
+      "chars": 1,
+      "note": "**真机原始报告的证据内容**（run.json / cells.jsonl 里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun-v6/neuron-android-report.json|011f3610fa66cc32": {
+      "count": 1,
+      "chars": 3,
+      "note": "**真机原始报告的证据内容**（模型输出原文里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun-v6/neuron-android-report.json|a0d936e14e261614": {
+      "count": 1,
+      "chars": 1,
+      "note": "**真机原始报告的证据内容**（模型输出原文里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun-v6/neuron-android-report.json|cd18240e5430062b": {
+      "count": 1,
+      "chars": 3,
+      "note": "**真机原始报告的证据内容**（模型输出原文里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun/cells.jsonl|34dd3deae6e32252": {
+      "count": 1,
+      "chars": 1,
+      "note": "**真机原始报告的证据内容**（run.json / cells.jsonl 里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun/cells.jsonl|4c0ae8da05bee954": {
+      "count": 1,
+      "chars": 3,
+      "note": "**真机原始报告的证据内容**（run.json / cells.jsonl 里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun/cells.jsonl|5498314036abb2fc": {
+      "count": 1,
+      "chars": 3,
+      "note": "**真机原始报告的证据内容**（run.json / cells.jsonl 里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun/neuron-android-report.json|011f3610fa66cc32": {
+      "count": 1,
+      "chars": 3,
+      "note": "**真机原始报告的证据内容**（模型输出原文里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun/neuron-android-report.json|a0d936e14e261614": {
+      "count": 1,
+      "chars": 1,
+      "note": "**真机原始报告的证据内容**（模型输出原文里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
+    },
+    "benchmark/reports-neuron-android/20261207-rust-rerun/neuron-android-report.json|cd18240e5430062b": {
+      "count": 1,
+      "chars": 3,
+      "note": "**真机原始报告的证据内容**（模型输出原文里的坏字节）⇒ ⇒ **不许改**（改了就不是证据了）⇒ ⇒ 只登记、不代改"
     },
     "scripts/check-failure-masking.mjs|493b23f148f25fb6": {
       "count": 1,
@@ -64,5 +184,7 @@
       "chars": 2,
       "note": "历史欠账（注释）⇒ ⇒ 原字符已丢、不可还原 ⇒ ⇒ 只登记、不代改"
     }
-  }
+  },
+  "updatedAt": "2026-12-08T18:31:53.771Z",
+  "updatedBy": "2026-12-09 登记 reports-neuron-android 的 24 处（真机原始报告的坏字节）—— 逐处登记，不整文件豁免"
 }
