@@ -1,0 +1,34 @@
+{
+  "generator": "brand/gen-avatar.mjs",
+  "version": 1,
+  "source": {
+    "path": "brand/avatar/shadow-avatar.png",
+    "sha256": "39525be572ff2bc98d25b9af03cca0bfd733fe24b7472a126131f7a4a1a4fc45",
+    "bytes": 2286423,
+    "width": 1280,
+    "height": 1913
+  },
+  "outputs": [
+    {
+      "path": "brand/avatar/shadow-hero.png",
+      "sha256": "d6b46537de54c2525003d2d5a614b051e41a824dfa49e32cad3a9d8e00719d31",
+      "bytes": 715156,
+      "width": 1280,
+      "height": 640
+    },
+    {
+      "path": "brand/avatar/shadow-portrait.png",
+      "sha256": "f222c9817e472a1880d10462d268f48078a50848326d366a851b2ad164cab981",
+      "bytes": 1185748,
+      "width": 640,
+      "height": 960
+    },
+    {
+      "path": "brand/avatar/shadow-avatar-square.png",
+      "sha256": "efbfb9fc523ed39f49a328665495239056e0ab8b4d4665222e58cdc20321f1bf",
+      "bytes": 566598,
+      "width": 512,
+      "height": 512
+    }
+  ]
+}

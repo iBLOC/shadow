@@ -650,6 +650,13 @@ jobs:
         if: always()
         run: node scripts/run-gate-once.mjs --strict brand/gen-icons.mjs -- --check
 
+      # 虚拟形象同形：真相源是 brand/avatar/shadow-avatar.png（设计师原画），
+      # README 的横幅长图／竖版海报／方图头像都是它的投影 ⇒ ⇒ 改了原画忘了
+      # 重投影 = 仓里那张脸与原画悄悄对不上。
+      - name: Avatar asset drift check
+        if: always()
+        run: node scripts/run-gate-once.mjs --strict brand/gen-avatar.mjs -- --check
+
       - name: TypeScript check
         if: always()
         working-directory: shadow-desktop

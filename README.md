@@ -2,6 +2,8 @@
 
 # Shadow (影) — 每个人的影子 / A Personal Agent for Everyone
 
+![Shadow 的虚拟形象 —— 银发紫瞳，光只占一条边](brand/avatar/shadow-hero.png)
+
 Shadow 是跑在**用户自己设备上**的个人助理（AI 影子）。桌面端与移动端是**同一个 agent 的两个终端**：共享同一套大脑、同一套端脑、同一份设计语言。
 
 > Canonical project knowledge base: **[`AGENTS.md`](AGENTS.md)**（持续更新）。本 README 只做落地页摘要；细节以 `AGENTS.md` 与 [`docs/superpowers/architecture/`](docs/superpowers/architecture/) 为准。
@@ -21,6 +23,19 @@ Shadow 是跑在**用户自己设备上**的个人助理（AI 影子）。桌面
 发布由 [`.github/workflows/release.yml`](.github/workflows/release.yml) 在 `v*` 标签上触发：三个桌面平台的 Tauri 包 ＋ Android APK **一起挂到同一个 Release** 上。桌面端的自动更新也从这个页面取 `latest.json`。
 
 > 源码与全部客户端都在本仓：`shadow-desktop/`（Tauri 2 + React 19）、`shadow-mobile/`（Flutter）、`shadow-esp32/`（Zephyr 边缘端）。
+
+## 🎭 虚拟形象 / Virtual Avatar
+
+<p align="right"><img src="brand/avatar/shadow-avatar-square.png" alt="Shadow 的虚拟形象" width="260"></p>
+
+Shadow 有一张自己的脸 —— **银发、紫瞳、暗色装甲，光只占一条边**（与 logo 的「蚀」同一套几何语言：影在前，光是月牙）。
+
+- **真相源** —— [`brand/avatar/shadow-avatar.png`](brand/avatar/shadow-avatar.png)：设计师原画（1280×1913）
+- **产物** —— [`brand/gen-avatar.mjs`](brand/gen-avatar.mjs) 把原画投影成**横幅长图**（1280×640）／**竖版海报**（640×960）／**方图头像**（512×512）
+- **不替字体** —— 横幅上那行「Shadow / AI Assistant / Your Friendly Digital Companion」是**原画自己的像素**（按亮度抠成透明底的白字）⇒ ⇒ 复用，不重排
+- **闸** —— `node brand/gen-avatar.mjs --check` ⇒ ⇒ 改了原画忘了重投影 ⇒ ⇒ 当场红
+
+> ⚠️ **这一格还没接进产品** —— 移动端对话页右上角那一格（2026-11-24 摘掉齿轮时，用户逐字「后期可能会加一个小的虚拟形象」）**至今还是空的** ⇒ ⇒ 这张脸目前只活在 README 与资产仓里，**桌面端与移动端都还没用它**。
 
 ## 🔗 通信链路 —— 所有通信都走 大脑 → 端脑 → 叶区
 
@@ -62,7 +77,7 @@ Shadow 是跑在**用户自己设备上**的个人助理（AI 影子）。桌面
 | **shadow-mobile** | [`shadow-mobile/`](shadow-mobile/) | Flutter 3.47.8 + shadcn_ui 移动端。Android 进程内嵌 `libencephalon.so`（大脑 + 端脑 + 叶区），那张面由 .so 起、端口经 JNI 取回（随机端口）。 |
 | **shadow-esp32** | [`shadow-esp32/`](shadow-esp32/) | Zephyr 边缘客户端（v0.x 概念阶段），mDNS `_shadow._tcp` + A2A（JSON-RPC）。 |
 | **benchmark** | [`benchmark/`](benchmark/) | 性能基准与三方对照报告。 |
-| **brand** | [`brand/`](brand/) | 品牌几何真相源 + logo / 平台图标生成器。 |
+| **brand** | [`brand/`](brand/) | 品牌几何真相源 + logo / 平台图标 / **虚拟形象**生成器。 |
 | **scripts** | [`scripts/`](scripts/) | 跨端守门员与生成器（链路 / 能力清单 / 设计 token / 导航 / 品牌）。 |
 
 ## 🎨 一份真相源，两端投影
@@ -104,6 +119,7 @@ node scripts/check-agent-surface.mjs    # 能力清单 ↔ 两端路由 ↔ 手�
 node scripts/gen_tokens.mjs --check     # 设计 token 漂移
 node scripts/gen_nav.mjs --check        # 导航结构漂移
 node brand/gen-icons.mjs --check        # 品牌资产漂移
+node brand/gen-avatar.mjs --check       # 虚拟形象资产漂移
 
 # 桌面端
 cd shadow-desktop
