@@ -2,7 +2,7 @@
 
 # Shadow (影) — 每个人的影子 / A Personal Agent for Everyone
 
-![Shadow 的虚拟形象 —— 银发紫瞳，光只占一条边](brand/avatar/shadow-hero.png)
+![Shadow 的虚拟形象 —— 银发紫瞳，光只占一条边](brand/avatar/shadow-hero.jpg)
 
 Shadow 是跑在**用户自己设备上**的个人助理（AI 影子）。桌面端与移动端是**同一个 agent 的两个终端**：共享同一套大脑、同一套端脑、同一份设计语言。
 
@@ -31,9 +31,9 @@ Shadow 是跑在**用户自己设备上**的个人助理（AI 影子）。桌面
 Shadow 有一张自己的脸 —— **银发、紫瞳、暗色装甲，光只占一条边**（与 logo 的「蚀」同一套几何语言：影在前，光是月牙）。
 
 - **真相源** —— [`brand/avatar/shadow-avatar.png`](brand/avatar/shadow-avatar.png)：设计师原画（1280×1913）
-- **产物** —— [`brand/gen-avatar.mjs`](brand/gen-avatar.mjs) 把原画投影成**横幅长图**（1280×640）／**竖版海报**（640×960）／**方图头像**（512×512）
-- **不替字体** —— 横幅上那行「Shadow / AI Assistant / Your Friendly Digital Companion」是**原画自己的像素**（按亮度抠成透明底的白字）⇒ ⇒ 复用，不重排
-- **闸** —— `node brand/gen-avatar.mjs --check` ⇒ ⇒ 改了原画忘了重投影 ⇒ ⇒ 当场红
+- **产物** —— **横幅长图**（2912×1440）是**用 H3 图像模型以原画为参考出的 key art**（定稿资产，锁在清单里）；**竖版海报**（640×960）与**方图头像**（512×512）由 [`brand/gen-avatar.mjs`](brand/gen-avatar.mjs) 从原画**投影**
+- **字标沿用原画** —— 横幅上那三行「Shadow / AI Assistant / Your Friendly Digital Companion」是**原画那三行的文案**，逐字沿用 ⇒ ⇒ 不另起一套品牌字
+- **闸** —— `node brand/gen-avatar.mjs --check` ⇒ ⇒ 投影产物**逐字重算**对账 ＋ 定稿产物**哈希**对账 ⇒ ⇒ 改了原画忘了重投影 ⇒ ⇒ 当场红
 
 > ⚠️ **这一格还没接进产品** —— 移动端对话页右上角那一格（2026-11-24 摘掉齿轮时，用户逐字「后期可能会加一个小的虚拟形象」）**至今还是空的** ⇒ ⇒ 这张脸目前只活在 README 与资产仓里，**桌面端与移动端都还没用它**。
 
