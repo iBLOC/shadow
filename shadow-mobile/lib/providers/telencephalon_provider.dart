@@ -121,7 +121,9 @@ class TelencephalonNotifier extends StateNotifier<TelencephalonState> {
   ///
   /// ⚠️ 而**记忆面**（`PrefrontalClient`）跟的是 **state 里那个**
   /// （= 配置那个）⇒ ⇒ 它**始终**是配置说了算，跟内嵌大脑在不在跑无关
-  /// ⇒ 这正是「两端读写同一份记忆」成立的前提（内嵌端脑**没有**海马体）。
+  /// ⇒ ⚠️ **2026-12-09 订正**：原文写「内嵌端脑**没有**海马体」⇒ ⇒ **已作废**
+  /// （发行默认档 `mobile-memory` 带海马体）⇒ ⇒ 「两端读写同一份记忆」现在
+  /// **不靠**这条前提成立（配了远端 ⇒ 两端都指那台；没配 ⇒ 两端都指本机）。
   bool _agentSurfaceOwned = false;
 
   TelencephalonNotifier({TelencephalonClient? client})
@@ -193,7 +195,7 @@ class TelencephalonNotifier extends StateNotifier<TelencephalonState> {
     // （内嵌端脑用的是**每次启动都变的随机端口**）⇒ ⇒ 记忆页必败。
     //
     // ⚠️ **为什么现在能指本机了**：「记忆面必须指远端」这个前提是
-    // 「**内嵌端脑没有海马体**」⇒ ⇒ 而 `mobile-memory` 档（2026-11-17 起
+    // 「内嵌端脑没有海马体」（⚠️ 那条**已作废** —— 它说的是旧默认档）⇒ ⇒ 而 `mobile-memory` 档（2026-11-17 起
     // 是默认档）把它变成了**有** ⇒ ⇒ 本机 `/hippocampus/*` 面已挂上 ⇒ ⇒
     // 记忆面可以（也应该）指**本机内嵌端脑**。
     //

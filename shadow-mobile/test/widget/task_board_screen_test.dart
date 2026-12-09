@@ -216,7 +216,8 @@ void main() {
   /// ⚠️ 这是一条**回归测试**：以前这里走的是前额叶方言的
   /// `/hippocampus/api/tasks`，而 `PrefrontalClient` 的 baseUrl 恒为
   /// `http://localhost:60080`（桌面 sidecar 的端口，手机上没人监听），
-  /// 移动端又不编本地海马体 ⇒ 真机上「任务获取失败」。
+  /// ⚠️ **2026-12-09 订正**：原文写「移动端又不编本地海马体」⇒ ⇒ **已作废**
+  /// （发行默认档 `mobile-memory` 带海马体）⇒ ⇒ 真正的病因是**地址**与**端点归属**。
   group('TaskBoardScreen 数据源', () {
     testWidgets('从端脑读任务，不碰前额叶方言', (WidgetTester tester) async {
       final requested = <String>[];
@@ -263,7 +264,7 @@ void main() {
       expect(
         requested.where((r) => r.contains('/hippocampus/')),
         isEmpty,
-        reason: '移动端不编本地海马体，前额叶方言的 /hippocampus/api/* 一条路由都没有',
+        reason: '任务看板只走端脑面：/hippocampus/api/* 那张面（默认档带海马体）与任务路由无关',
       );
 
       // 端脑返回的任务真的渲染出来了。

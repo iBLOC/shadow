@@ -43,7 +43,7 @@ neuron（router-only，**没有自己的端口**）← 唯一推理实例，经�
 
 **装配只有一个入口**（三个宿主共用 —— 各拼各的必然漂）：
 
-- `encephalon::surface::build_brain_face(options, neuron, FaceContent)` —— **大脑那张面**的唯一组装处（`encephalon/src/surface.rs`）。面里装什么由 `FaceContent` 选：`EndbrainOnly` / `EndbrainPlusNeuron` / `Full`（桌面端与独立服务器用 `Full` ⇒ 端脑方言 ＋ 推理面 ＋ `/hippocampus`；移动端默认 `EndbrainPlusNeuron` ⇒ 不挂海马体，因为 Android 编不了 Lance）。
+- `encephalon::surface::build_brain_face(options, neuron, FaceContent)` —— **大脑那张面**的唯一组装处（`encephalon/src/surface.rs`）。面里装什么由 `FaceContent` 选：`EndbrainOnly` / `EndbrainPlusNeuron` / `Full`（桌面端与独立服务器用 `Full` ⇒ 端脑方言 ＋ 推理面 ＋ `/hippocampus`；**移动端发行默认档 `mobile-memory` 也用 `Full`** ⇒ ⇒ 同样是端脑方言 ＋ 推理面 ＋ `/hippocampus`；只有非默认的 `mobile` 档才用 `EndbrainPlusNeuron`）。⚠️ **2026-12-09 订正**：原文写「移动端默认 `EndbrainPlusNeuron` ⇒ 不挂海马体」**已作废** —— Lance 就在 `mobile-memory` 档的产物里（产物级字节扫描验过）。
   ⚠️ **桌面端不许自己拼面** —— `scripts/check-brain-chain.mjs` 的 `single-brain-face-entrypoint` 规则会拦（三个宿主都必须走这一个入口）。
 - `shadow-desktop/src-tauri/src/lib.rs` —— `encephalon::Embedded::boot(...)`，`Embedded` 只负责**钉住生命周期**（2026-11-03 起 neuron 改成 **router-only**：不再自己监听一个口、`neuron_port` 字段已删，推理面由统一入口挂在脑面上）。
 - `shadow-desktop/src-tauri/src/telencephalon_http.rs` —— **宿主起面**：`bind 127.0.0.1:60080` ＋ `axum::serve(listener, brain_face.router)`（它拿的是 `build_brain_face` 的结果，**不再**自己调 `build_app_state` / `build_full_app`）。

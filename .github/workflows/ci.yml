@@ -427,6 +427,19 @@ jobs:
       - name: Cross-client consistency check
         run: node scripts/run-gate-once.mjs scripts/check-agent-surface.mjs
 
+      # 旧断言闸 —— 「移动端脑不带海马体」这一族**已作废**的断言不许再当事实写。
+      # ⚠️ 2026-12-09 那一刀用**产物级**证据推翻了它（发行默认档 `mobile-memory`
+      #    编了海马体 ⇒ ⇒ 移动端宿主面 = `FaceContent::Full` ⇒ ⇒ `/hippocampus`
+      #    那张面挂着）⇒ ⇒ 那族断言散在文档与注释里当事实 ⇒ ⇒ 要归零。
+      # ⚠️ 豁免不是「不看」：旧结论作为**病史**可以留在记录里，但**必须标明它
+      #    已作废** ⇒ ⇒ 闸要的正是那个标记。
+      # ⚠️ 单仓可判（只读本仓）⇒ ⇒ 不依赖兄弟仓 ⇒ ⇒ 能进 CI。
+      - name: Stale claim check (mobile hippocampus)
+        run: node scripts/run-gate-once.mjs --strict scripts/check-stale-mobile-hippocampus-claim.mjs
+
+      - name: Stale claim check (self-test)
+        run: node scripts/check-stale-mobile-hippocampus-claim.mjs --self-test
+
       # 移动端无障碍通道的契约闸 —— Dart ↔ Kotlin 两端必须逐字对齐。
       # ⚠️ 这条通道**跨两种语言**（Dart 调方法通道 / Kotlin 处理）⇒ ⇒
       # 没有编译器会告诉你对不上 ⇒ ⇒ 而对不上的后果是**静悄悄**的：

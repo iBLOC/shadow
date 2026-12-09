@@ -14,7 +14,9 @@ import 'prefrontal_client.dart';
 ///
 /// ## 走哪条路
 ///
-/// ⚠️ 手机**不编本地海马体**（记忆走零信任网络里其它设备上的 hippocampus）
+/// ⚠️ ⚠️ **2026-12-09 订正**：原文写「手机**不编本地海马体**」⇒ ⇒ **已作废**
+/// （发行默认档 `mobile-memory` 带海马体 ⇒ ⇒ 本机那张面挂着）⇒ ⇒ 这一面经
+/// **端脑**透传那一层**仍然成立**（端脑方言是它的入口）。
 /// ⇒ ⇒ 这一面经**端脑**透传：`{端脑}/hippocampus/api/ontology/...`
 /// （判据源 `telencephalon/src/api/door.rs` ⇒ `/hippocampus/*` 全路径透传；
 /// 门型 `/hippocampus/*` ＝ `auto` ⇒ 读认影子锁 ∪ admin token、写只认 admin token）

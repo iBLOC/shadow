@@ -1324,17 +1324,19 @@ final sharedPrefrontalClient = PrefrontalClient();
 
 final prefrontalClientProvider = Provider<PrefrontalClient>((ref) {
   // ⚠️ 记忆/任务/人格这些面打的是**带海马体的那台端脑** ——
-  // 嵌入式端脑**不带**海马体（mobile profile 压根不编它 ⇒
-  // `/hippocampus/*` 直接 404）⇒ ⇒ 跟着**端脑面**走只会打到一台
-  // **没有海马体**的端脑 ⇒ ⇒ 记忆页永远是空的。
+  // ⚠️ **2026-12-09 订正**：原文写「嵌入式端脑**不带**海马体」⇒ ⇒ **已作废**
+  // （**已作废**：它说 `/hippocampus/*` 直接 404、跟着端脑面走只会打到一台「没有海马体」
+  // 的端脑）⇒ ⇒ 发行默认档 `mobile-memory` 带海马体 ⇒ ⇒ 本机
+  // 那张面挂着 ⇒ ⇒ 今天缺的是**钥匙**（读门：影子锁 ∪ admin token；写门：只认
+  // admin token），地址由配置决定。
   //
-  // ⇒ 这里跟的是**用户配置的那个地址**（`telencephalonProvider` 的 state
-  // 里那个）—— ⚠️ **不是** client 实际在用的那个：内嵌大脑启动时会把
-  // client 指向本机端口（`_pointClientsAtAgentSurface`），但**它改的是
-  // client、不是 state** ⇒ ⇒ state 里那个**始终是用户配的那个**。
+  // ⇒ 地址规则（`telencephalonProvider`）：**配了** ⇒ 记忆面跟配置那台；
+  // **没配** ⇒ 记忆面跟**本机内嵌那台**（它带海马体）。⚠️ 不是 client 实际
+  // 在用的那个：内嵌大脑启动时会把 client 指向本机端口
+  // （`_pointClientsAtAgentSurface`），但**它改的是 client、不是 state**。
   //
-  // ⇒ 终态：「**端脑面 = 本机内嵌那台**」＋「**记忆面 = 配的那台（带海马体）**」
-  // —— 两张面**本来就该指不同的端脑**。
+  // ⇒ 终态：「**端脑面 = 本机内嵌那台**」＋「**记忆面 = 配的那台，没配就本机那台**」
+  // —— 两张面**不必**是不同端脑了（只有多设备共享同一份记忆时才需要分开）。
   //
   // ⚠️⚠️ **这条注释在 2026-11-17 作废** —— 海马体那张面**现在在门后面**。
   // 旧说法（2026-10-31）：「`/hippocampus` 是 `build_full_app` 里**外层**

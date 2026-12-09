@@ -20,9 +20,10 @@ import '../generated/l10n/app_localizations.dart';
 /// 一起：
 /// 1. `PrefrontalClient` 的 baseUrl 恒为 `http://localhost:60080` ——
 ///    那是**桌面 sidecar** 的端口，手机上没人监听；
-/// 2. 移动端**不编本地海马体**（记忆走零信任网络上的 hippocampus），
-///    而嵌入式大脑挂的那条面是纯端脑方言（`cortex_router`），
-///    `/hippocampus/api/*` 一条路由都没有。
+/// 2. ⚠️ **2026-12-09 订正**：原文写「移动端**不编本地海马体**」⇒ ⇒ **已作废**
+///    （发行默认档 `mobile-memory` 带海马体 ⇒ ⇒ `/hippocampus/*` 那张面挂着）。
+///    真正让那条路失败的是**地址**（第 1 条）与**端点归属**：`tasks` 属端脑面的
+///    `/api/telencephalon/tasks`，不在海马体那张面上。
 ///
 /// 现在改走端脑方言（`/api/telencephalon/tasks`）—— 与嵌入式大脑是
 /// 同一套端脑、同一份任务存储。

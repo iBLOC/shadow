@@ -65,7 +65,7 @@ Shadow 有一张自己的脸 —— **银发、紫瞳、暗色装甲，光只占
 | 宿主 | 谁起面 | 绑在哪 | 面里有什么 |
 |---|---|---|---|
 | 桌面端 Tauri 主进程 | 桌面 Rust 侧 `telencephalon_http::serve`（同进程 spawn） | `127.0.0.1:60080` | 端脑方言 ＋ 推理面 ＋ `/hippocampus` |
-| 移动端 `libencephalon.so` | .so 内的 Encephalon 启动面 | `127.0.0.1:<随机端口>`，端口经 JNI 交回宿主 | 端脑方言 ＋ 推理面（默认 `mobile` profile 不编海马体 ⇒ 无 `/hippocampus`；`mobile-memory` profile 会编 ⇒ 那张面也在） |
+| 移动端 `libencephalon.so` | .so 内的 Encephalon 启动面 | `127.0.0.1:<随机端口>`，端口经 JNI 交回宿主 | 端脑方言 ＋ 推理面 ＋ `/hippocampus`（⚠️ **2026-12-09 订正**：发行默认档是 `mobile-memory` ⇒ ⇒ **海马体在产物里**，那张面也挂着；只有非默认的 `mobile` 档才没有） |
 
 **客户端不直接调推理。** 意图路由、工具调用（`tool_call`）、工作流、人格注入全都发生在端脑与叶区。绕过它们，对话照样能回话，但 agent 的能力会**静默失效**——桌面端真实发生过这件事（`isTauri()` 分支让对话直连 neuron，于是永远收不到 `tool_call`）。客户端**只有一个入口**——大脑那张面；知道 neuron's 地址就是绕过大脑的第二个入口。
 

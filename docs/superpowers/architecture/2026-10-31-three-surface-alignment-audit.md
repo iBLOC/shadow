@@ -418,7 +418,7 @@ MCP / skills / flows / memory 至今**只能**是「目的地」：要离开对�
 | # | 内容 | 决策点 |
 |---|---|---|
 | B-1 | **任务**：两端统一到 hippocampus（带租户），端脑任务改为 hippocampus 的视图/或明确区分「端脑任务」与「我的任务」两个产品概念 | ⚠️ **需拍板**：端脑 `TaskStore` 是进程内存，重启即失；把它做成持久化是另一件事 |
-| B-2 | **技能 / MCP**：移动端界面改接已有的端脑 MCP 客户端类（`telencephalon_client.dart:1090-1192` 已齐全），本地 SQLite 降级为离线缓存 | 需确认：手机不编海马体时，MCP 注册面是否可达 |
+| B-2 | **技能 / MCP**：移动端界面改接已有的端脑 MCP 客户端类（`telencephalon_client.dart:1090-1192` 已齐全），本地 SQLite 降级为离线缓存 | ✅ **已可回答（2026-12-09）**：手机**发行默认档带海马体** ⇒ ⇒ `/hippocampus/*` 那张面挂在**本机随机端口**上 ⇒ ⇒ MCP 注册面**可达**（门型 `auto` ⇒ 读认影子锁 ∪ admin token、写只认 admin token） |
 | B-3 | **模型删除**：两端统一到 `/v1/models/{engine}/{id}` | 无需拍板 |
 | B-4 | **移动端补齐「模型反问用户」整条链路**（A10）：注册 `ask_user` + `collectsInput` 字段 + `ToolCallStatus.awaitingInput` + 卡片上的输入表单 + 结果回传 | ⚠️ 需拍板：手机上的输入形态（对话内联输入框？弹层？语音回答？） |
 

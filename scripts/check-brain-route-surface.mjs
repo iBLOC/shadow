@@ -112,7 +112,6 @@ const FACE_ENTRY_FN = 'build_unlocked';
 const PROFILE_FEATURES = {
   'mobile-memory': ['flow', 'turso', 'hippocampus'],
   'mobile': ['flow', 'turso'],
-  'mobile-lean': ['flow'],
   'desktop': ['flow', 'turso', 'hippocampus'],
 };
 const DEFAULT_PROFILE = 'mobile-memory';
@@ -128,7 +127,6 @@ const DEFAULT_PROFILE = 'mobile-memory';
 const PROFILE_FACE = {
   'mobile-memory': 'Full',
   'mobile': 'EndbrainPlusNeuron',
-  'mobile-lean': 'EndbrainOnly',
   'desktop': 'Full',
 };
 

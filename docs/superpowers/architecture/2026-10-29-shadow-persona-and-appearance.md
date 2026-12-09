@@ -57,7 +57,7 @@
 
 ⇒ **推论**：批次 A 在桌面端做不了，不是「客户端还没接 handler」，是**事件根本不会来**。要让「用户向影子要求换个颜色」在桌面端成立，桌面端的对话路径必须改走端脑 —— 这是批次 A 里最大的一个决定（见 §4 批次 A 的「桌面端前置」）。
 
-⇒ 移动端相反：**嵌入式大脑带端脑**（`encephalon-wt-mobile` 的 `mobile` feature 含 `telencephalon`），对话走端脑的 `cortex_router`，`tool_call` 事件**在链路上**（只是客户端只打日志）。**所以批次 A 先在移动端落地是可行的。**
+⇒ 移动端相反：**嵌入式大脑带端脑**（⚠️ **2026-12-09 订正**：原文引的那个 worktree 仓**在家族根已不存在** ⇒ ⇒ 依据换成今天真实存在的那份 manifest —— `encephalon/Cargo.toml` 的移动端档 `mobile-memory` 含 `telencephalon`），对话走端脑的 `cortex_router`，`tool_call` 事件**在链路上**（只是客户端只打日志）。**所以批次 A 先在移动端落地是可行的。**
 
 ### 1.2 聊天背景：两端都没有，而且背景层是不透明的
 
@@ -118,10 +118,10 @@ pub fn as_memory(&self, tenant_id: &str) -> Memory {
 
 | | 桌面端 | 移动端 |
 |---|---|---|
-| feature | `encephalon/Cargo.toml` `default = ["telencephalon","hippocampus",...]` | `encephalon-wt-mobile/Cargo.toml` `mobile` = "agent runtime + neuron only; **no hippocampus**" |
-| 实际地址 | `{端脑}/hippocampus/api/*`（端脑把它 `nest` 在 `/hippocampus` 下，`telencephalon/src/api/mod.rs:160`） | **没有** —— 移动端脑不带海马体（Lance 约 47.8MB，退出移动端依赖图） |
+| feature | `encephalon/Cargo.toml` `default = ["telencephalon","hippocampus",...]` | ⚠️ **2026-12-09 订正**：移动端**发行默认档** = `mobile-memory`（`["mobile","hippocampus"]`）⇒ ⇒ **编了海马体**；只有非默认的 `mobile` 档不带 |
+| 实际地址 | `{端脑}/hippocampus/api/*`（端脑把它 `nest` 在 `/hippocampus` 下，`telencephalon/src/api/mod.rs:160`） | ⚠️ **2026-12-09 订正**：**同一张面** —— 移动端发行默认档 `mobile-memory` 编了海马体 ⇒ ⇒ 宿主面取 `FaceContent::Full` ⇒ ⇒ `/hippocampus` 挂在本机随机端口上（旧结论「移动端脑不带海马体」**已作废**，依据见 §1.6 下方） |
 
-**推论**：桌面端的人格可以本地闭环；**移动端的人格必须走零信任网络**（连远端海马体）或者退而求其次。这正好和用户「多端只有组成零信任网络时才使用共享的海马体」对上了——**不是妥协，是本来就该这样**。
+**推论（⚠️ **2026-12-09 订正**）**：桌面端的人格可以本地闭环；**移动端的人格今天也可以本地闭环**（默认档带海马体 ⇒ ⇒ 记忆面指本机内嵌端脑）⇒ ⇒ 「移动端的人格必须走零信任网络」这个前提**已作废**。⇒ ⇒ 真正还剩的只有**多台设备共享同一份记忆**那一种情形 —— 那时才需要「只跑一个海马体 ＋ `tenant_id` 分桶」（《ARCHITECTURE.md》那条纪律仍然成立）。
 
 ---
 
@@ -248,7 +248,7 @@ useMemoryStore.getState().setPersona('persona-ada');   // 持久化 + 同步给 
 
 **一条稳定 uri，而不是每次新增一条** —— 偏好是「当前值」，不是历史流水。海马体没有 upsert 也没有「按 uri 查」，所以 `HippocampusClient.upsertMemory` 做的是「列出来按 uri 匹配 → 命中 PUT / 没命中 POST」。
 
-**移动端还做不到这一步**：移动端脑不带海马体（§1.6），`HippocampusClient` 在移动端还是空壳。要等「零信任网络里的远端海马体」接通。
+⚠️ **2026-12-09 订正**：原写「移动端还做不到这一步」，理由是「移动端脑不带海马体」⇒ ⇒ **那个前提已作废**（发行默认档 `mobile-memory` 编了海马体 ⇒ ⇒ `/hippocampus` 那张面挂着）⇒ ⇒ 所以今天的状态不是「被挡」，是**还没做**：`HippocampusClient` 在移动端仍是空壳，写记忆那一半**尚未接线**。
 
 ### 3bis.3 验证
 
@@ -330,7 +330,7 @@ useMemoryStore.getState().setPersona('persona-ada');   // 持久化 + 同步给 
 |---|---|
 | 🔴 **桌面端对话要不要改走端脑** | **新出现的架构分叉**（§1.1b）。不改 → 桌面端永远收不到 `tool_call`，「影子给客户端换主题」在桌面端不成立；改 → 端脑的 chat 路径要能跑本地模型，流式粒度与延迟都会变。**建议先在移动端把批次 A 走通，桌面端这个决定缓一步** |
 | **端脑 `telencephalon` 是他人 WIP 仓（84 dirty）** | 批次 A 的服务端改动**必须走 PR**，不能直接改 |
-| **移动端脑不带海马体** | 移动端人格必须走零信任网络连远端海马体；`HippocampusClient` 在移动端还是空壳（`agent_review_service.dart:189-193` 全 TODO）。移动端的「主题色写进记忆」因此**还没做** |
+| **移动端那半（记忆）还没做** | ⚠️ **2026-12-09 订正**：原文写「移动端脑不带海马体」⇒ ⇒ **那条已作废**（发行默认档带海马体 ⇒ ⇒ 本机就有那张面）⇒ ⇒ 这一格**从「被挡」变成「没做」**：`HippocampusClient` 在移动端还是空壳（`agent_review_service.dart:189-193` 全 TODO），移动端的「主题色写进记忆」**还没做** |
 | **真机验证全部未做** | 设备失联。背景图对比度、玻璃拟态两端差异、「等 WiFi」黑屏修复的真实确认都等着；**新增的 sidecar 海马体 HTTP 面也没在真机/桌面应用里验过** |
 | **CI 缺 `IBLOC_TOKEN` secret** | 本轮的记忆路径修复**还没在 CI 上跑过** |
 | 出图 provider 的 `images/generations` | 要不要扩展 provider 协议，是端脑仓的改动，同样受上面的 PR 约束 |

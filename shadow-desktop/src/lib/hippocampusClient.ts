@@ -15,8 +15,8 @@ import { useTelencephalonStore } from '../stores/telencephalonStore';
  * `outer.nest("/hippocampus", h)`）。
  *
  * 所以正确地址是 **`{端脑}/hippocampus/api/...`**，不是 `localhost:8081`。
- * （移动端不同：它的 `libencephalon.so` 用 `--no-default-features
- * --features mobile` 编，**不带海马体**，Lance 也因此退出移动端依赖图。）
+ * （移动端：它的 `libencephalon.so` 用 `--no-default-features
+ * --features mobile-memory` 编 —— ⚠️ **2026-12-09 订正**：发行默认档带海马体，所以那张面也在；原文说手机编不出来的那条**已作废**。）
  *
  * ## 三个契约陷阱（都对着 hippocampus 源码核过）
  *

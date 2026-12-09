@@ -17,16 +17,17 @@ import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
 ///   （`EncephalonMobileNotifier._pointClientsAtAgentSurface`）
 ///   ⇒ ⇒ 手机上的端脑面 = **本机内嵌那台**。
 /// - **记忆面**（记忆 / 任务 / 人格）打的是 `PrefrontalClient`
-///   ⇒ 嵌入式端脑**不带海马体**（mobile profile 不编它 ⇒ `/hippocampus/*`
-///   直接 404）⇒ ⇒ 记忆面**必须**打**另一台**——带海马体的那台。
+///   ⇒ ⚠️ **2026-12-09 订正**：原文写「嵌入式端脑**不带海马体**」⇒ ⇒ **已作废**
+///   （它说记忆面必须打另一台；发行默认档 `mobile-memory` 带海马体 ⇒ ⇒ 本机
+///   那张面挂着）⇒ ⇒ 记忆面**不必**打另一台。
 ///
-/// ⇒ 所以两张面**本来就该指不同的端脑**，而且
-/// ⚠️ **记忆面绝对不能跟着「端脑 client 实际在用的地址」走**（那是本机
-/// 内嵌那台 ⇒ 没有海马体 ⇒ 记忆页永远是空的）。
+/// ⇒ 两张面**不必**是不同端脑：**配了** ⇒ 记忆面跟配置那台；**没配** ⇒ 跟本机内嵌那台。
+/// ⚠️ 但记忆面**仍然不能**跟着「端脑 client 实际在用的地址」走 —— 那会把
+/// 「配置优先」这条语义搅掉。
 ///
-/// ⇒ 记忆面跟的是**用户配置的那个地址**
+/// ⇒ 记忆面跟的是**用户配置的那个地址**（没配时才是本机内嵌那台）
 /// （`telencephalonProvider` 的 state 里那个 —— 内嵌大脑改的是 client、
-/// **不是** state ⇒ state 里那个**始终是用户配的那个**）。
+/// **不是** state ⇒ state 里那个**始终是用户配的那个**，没配时为 null ⇒ 落到本机）。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
