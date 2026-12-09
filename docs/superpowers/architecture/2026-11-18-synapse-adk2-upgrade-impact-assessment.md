@@ -110,7 +110,7 @@
 | **P2** | learner 迁移到新事件形状（**能力不许缩水**） | learner 单测绿 ＋ 「trace → draft → promote → 发布海马体」端到端一次读数 |
 | **P3** | 客户端切换（桌面 Studio／FlowsPage／移动端）＋ `/api/flows` 线形状一次性切换 | 桌面 vitest ＋ 移动端单测绿 ＋ **端点地图零 missing**（顺手补或删 `by-name/.../invoke`） |
 | **P4 ◐ 部分** | 删除旧代码（端脑旧 executor、`crates/workflow-*`、`compose/graph`、`adk/multiagent`） | **synapse 那一侧 ✅ 已完成**（`dc76107`：旧 BSP 图引擎一族 ＋ `adk/multiagent` 连同 examples／tests／docs 一并迁走；负控＝synapse `tests/adk2_compat_surface.rs` 的 P4 格）｜ **端脑仓那一侧 ◐ 未完成** —— 实测 `crates/workflow-*` **四个 crate 仍在**（`workflow-engine`／`workflow-runtime`／`workflow-schema`／`workflow-trace`）｜ 端脑 `src/flow/executor/` **已空**（文件已删，端脑仓提交 `2aab03a`）｜ ⚠️ **本轮只改文档，不动端脑仓** |
-| **P5 ◐ 部分** | ADK 2.0 事件方言上线 ＋ 外部 ADK agent 作为一个**叶区**接入 | **A2A 协议面 ✅ 已升级**（官方 SDK ＋ 官方方法名 ＋ 官方扩展协商；提交 `c1cfc05`／`f5b678b`／`8e2baae`）｜ **「外部 ADK agent 作为一个叶区接入」◐ 未证** —— synapse 侧有 `examples/a2a_sdk_probe.py`／`examples/adk_remote_probe.py` 两个探针，但**跨实现的 Python 探针没跑**（要 `google-adk` ⇒ ⇒ **判不了**，不是红）｜ ⚠️ **不许说 P5 已完成** |
+| **P5 ◐ 部分** | ADK 2.0 事件方言上线 ＋ 外部 ADK agent 作为一个**叶区**接入 | **A2A 协议面 ✅ 已升级**（官方 SDK ＋ 官方方法名 ＋ 官方扩展协商；提交 `c1cfc05`／`f5b678b`／`8e2baae`）｜ **「外部 ADK agent 作为一个叶区接入」◐ 未证** —— synapse 侧有 `examples/a2a_sdk_probe.py`／`examples/adk_remote_probe.py` 两个探针；**跨实现那一腿 2026-12-09 已真机级实测**（官方 a2a-sdk 客户端 → synapse 服务端／synapse 客户端 → 官方 ADK 服务端（key-free 离线档），**两个方向全部真机级**；环境 google-adk 2.16.0 ＋ a2a-sdk 1.4.1；依据 synapse 提交 `2744a20`）⇒ ⇒ ⚠️ **是手工读数、不在离线 CI 闸内**（那两腿要装 `google-adk`）｜ ⚠️ **不许说 P5 已完成** |
 
 ---
 
@@ -153,7 +153,7 @@
 | 「AG-UI／A2UI 桥接面」 | **父仓**（`scripts/check-agui-a2ui-wire.mjs`） | ✔ **32/32 全过** ／ 自检 **37/37** |
 | 「跨仓代码面是干净的（只有文档在讲旧拓扑）」 | **父仓** | ✔ 实测：父仓 `src/` ＋ `shadow-desktop/src/` ＋ `shadow-mobile/lib/` 对退役族**零命中**（命中的 27 处**全在 `docs/**`**） |
 | 「端脑仓 P4 那一侧」 | **端脑仓** | ✔ 实测 `src/flow/executor/` **已空** ＋ `crates/workflow-*` **四个 crate 仍在** ⇒ ⇒ **P4 ◐ 部分** |
-| 「与官方 SDK 真互通（跨实现）」 | —— | ⚠️ **判不了** —— synapse 自报跨实现的 Python 探针**没跑**（要 `google-adk`）⇒ ⇒ **不是红，是没验** |
+| 「与官方 SDK 真互通（跨实现）」 | —— | ✔ **已验（两个方向，2026-12-09 复测）** —— 官方 a2a-sdk 客户端 → synapse 服务端 ＋ synapse 客户端 → 官方 ADK 服务端（key-free 离线档），**两个方向全部真机级实测**（环境 google-adk 2.16.0 ＋ a2a-sdk 1.4.1；依据 synapse 提交 `2744a20`）⇒ ⇒ ⚠️ **手工读数、不在离线 CI 闸内**（那两腿要装 `google-adk`） |
 
 ⚠️ **这一刀（2026-12-09）没做的事**：**产品代码一个字没改**（父仓只改文档 ＋ 闸的注释）⇒ ⇒ 上面每一条读数**都不是**「本刀改出来的」，而是**「本刀核过的现状」**。
 
