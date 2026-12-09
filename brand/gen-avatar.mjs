@@ -40,7 +40,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCanvas, encodePng } from './raster.mjs';
@@ -69,6 +69,12 @@ const SPECS = {
   /** 方图头像：投影产物。 */
   square: { w: 512, h: 512, file: 'shadow-avatar-square.png', mode: 'derived' },
 };
+
+/* ── 端侧投影（两端用的是**同一份**方图头像 ⇒ ⇒ 字节逐字相同） ────────────── */
+const APP_PROJECTIONS = [
+  { key: 'app-mobile', file: 'shadow-mobile/assets/brand/shadow-avatar.png' },
+  { key: 'app-desktop', file: 'shadow-desktop/public/shadow-avatar.png' },
+];
 
 const CHECK = process.argv.includes('--check');
 
@@ -101,13 +107,39 @@ function main() {
   const src = decodePng(srcBytes);
 
   // 投影产物：现算（PNG 只编码一次 ⇒ ⇒ 哈希与写入用的是同一份字节）
+  const square = buildSquare(src);
+  const squarePng = encodePng(square);
+  const squareSha = sha256(squarePng);
+
+  /** @type {{key:string,path:string,spec:{w:number,h:number},png:Buffer,sha:string,bytes:number}[]} */
   const derived = [
-    { key: 'portrait', spec: SPECS.portrait, canvas: buildPortrait(src) },
-    { key: 'square', spec: SPECS.square, canvas: buildSquare(src) },
-  ].map((d) => {
-    const png = encodePng(d.canvas);
-    return { ...d, png, sha: sha256(png), bytes: png.length };
-  });
+    {
+      key: 'portrait',
+      path: 'brand/avatar/' + SPECS.portrait.file,
+      spec: SPECS.portrait,
+      ...(() => {
+        const png = encodePng(buildPortrait(src));
+        return { png, sha: sha256(png), bytes: png.length };
+      })(),
+    },
+    {
+      key: 'square',
+      path: 'brand/avatar/' + SPECS.square.file,
+      spec: SPECS.square,
+      png: squarePng,
+      sha: squareSha,
+      bytes: squarePng.length,
+    },
+    // 端侧投影：同一份方图头像 ⇒ ⇒ 两端字节逐字相同
+    ...APP_PROJECTIONS.map((p) => ({
+      key: p.key,
+      path: p.file,
+      spec: { w: SPECS.square.w, h: SPECS.square.h },
+      png: squarePng,
+      sha: squareSha,
+      bytes: squarePng.length,
+    })),
+  ];
 
   // 定稿产物：只读盘上的定稿图（不重生成）
   const heroSpec = SPECS.hero;
@@ -122,18 +154,21 @@ function main() {
   const outputs = [
     {
       key: 'hero',
-      spec: heroSpec,
+      path: 'brand/avatar/' + heroSpec.file,
+      mode: heroSpec.mode,
       sha: sha256(heroBytes),
       bytes: heroBytes.length,
-      png: null,
+      width: heroSpec.w,
+      height: heroSpec.h,
     },
     ...derived.map((d) => ({
       key: d.key,
-      spec: d.spec,
+      path: d.path,
+      mode: 'derived',
       sha: d.sha,
       bytes: d.bytes,
-      png: d.png,
-      canvas: d.canvas,
+      width: d.spec.w,
+      height: d.spec.h,
     })),
   ];
 
@@ -141,7 +176,7 @@ function main() {
   const sourcePath = relative(ROOT, SOURCE).split('\\').join('/');
   const manifest = {
     generator: 'brand/gen-avatar.mjs',
-    version: 2,
+    version: 3,
     source: {
       path: sourcePath,
       sha256: sha256(srcBytes),
@@ -149,14 +184,7 @@ function main() {
       width: src.w,
       height: src.h,
     },
-    outputs: outputs.map((o) => ({
-      path: `brand/avatar/${o.spec.file}`,
-      mode: o.spec.mode,
-      sha256: o.sha,
-      bytes: o.bytes,
-      width: o.spec.w,
-      height: o.spec.h,
-    })),
+    outputs,
   };
 
   if (CHECK) {
@@ -172,28 +200,28 @@ function main() {
       console.error('红：锁文件不存在 ⇒ ⇒ ' + manifestPath);
       drift++;
     }
-    // ② 投影产物：逐字重算后对账
+    // ② 投影产物：逐字重算后对账（含端侧投影 ⇒ ⇒ 端上那份脸也归这道闸管）
     for (const o of derived) {
-      const file = join(OUT_DIR, o.spec.file);
+      const file = join(ROOT, o.path);
       if (!existsSync(file)) {
-        console.error(`红：产物缺失 ⇒ ⇒ ${o.spec.file}`);
+        console.error(`红：产物缺失 ⇒ ⇒ ${o.path}`);
         drift++;
         continue;
       }
       if (sha256(readFileSync(file)) !== o.sha) {
-        console.error(`红：产物漂移 ⇒ ⇒ ${o.spec.file} ⇒ ⇒ 重跑 node brand/gen-avatar.mjs`);
+        console.error(`红：产物漂移 ⇒ ⇒ ${o.path} ⇒ ⇒ 重跑 node brand/gen-avatar.mjs`);
         drift++;
       }
     }
     // ③ 定稿产物：哈希对账（它不可重算 ⇒ ⇒ 只查有没有被动过）
-    if (sha256(readFileSync(heroFile)) !== manifest.outputs[0].sha256) {
+    if (sha256(readFileSync(heroFile)) !== outputs[0].sha) {
       console.error(`红：定稿产物漂移 ⇒ ⇒ ${heroSpec.file} ⇒ ⇒ 它是定稿图 ⇒ ⇒ 不要手改`);
       drift++;
     }
     // ④ 锁文件本身与盘上一致？
     if (existsSync(MANIFEST)) {
       const old = JSON.parse(readFileSync(MANIFEST, 'utf8'));
-      if (JSON.stringify(old.outputs || []) !== JSON.stringify(manifest.outputs)) {
+      if (JSON.stringify(old.outputs || []) !== JSON.stringify(outputs)) {
         console.error('红：锁文件与盘上产物不一致 ⇒ ⇒ 重跑 node brand/gen-avatar.mjs');
         drift++;
       }
@@ -202,8 +230,8 @@ function main() {
       console.error(`品牌资产漂移检查：真判 1 ｜ 判不了 0 ｜ 红 ${drift}`);
       process.exit(1);
     }
-    const pinned = manifest.outputs.filter((o) => o.mode === 'pinned').length;
-    const derivedCount = manifest.outputs.filter((o) => o.mode === 'derived').length;
+    const pinned = outputs.filter((o) => o.mode === 'pinned').length;
+    const derivedCount = outputs.filter((o) => o.mode === 'derived').length;
     console.log(
       `品牌资产漂移检查：真判 1 ｜ 判不了 0 ｜ 红 0（${derivedCount} 个投影产物逐字一致 ＋ ${pinned} 个定稿产物哈希一致）`
     );
@@ -211,8 +239,10 @@ function main() {
   }
 
   for (const o of derived) {
-    writeFileSync(join(OUT_DIR, o.spec.file), o.png);
-    console.log(`写入 ${o.spec.file}（${o.canvas.w}×${o.canvas.h}，${o.png.length} 字节）`);
+    const file = join(ROOT, o.path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, o.png);
+    console.log(`写入 ${o.path}（${o.spec.w}×${o.spec.h}，${o.png.length} 字节）`);
   }
   console.log(`定稿产物保持不动：${heroSpec.file}（${heroBytes.length} 字节）`);
   writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + '\n', 'utf8');

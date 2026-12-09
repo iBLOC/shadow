@@ -19,6 +19,7 @@ import '../widgets/chat/media_preview.dart';
 import '../widgets/chat/in_app_camera_overlay.dart';
 import '../services/in_app_camera_service.dart';
 import '../widgets/chat/mode_switcher.dart';
+import '../widgets/chat/avatar_face.dart';
 import '../widgets/chat/conversation_mode_switcher.dart';
 import '../widgets/responsive.dart';
 import '../theme/app_colors.dart';
@@ -180,7 +181,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           ],
         ),
         actions: [
-          // ⚠️ 这里**曾经**是 `chatState.isInitialized || chatState.isLitertReady`。
+          // ⚠️ 2026-12-09：2026-11-24 摘掉齿轮后**留下的那一格**，现在**不再空着**
+          // ⇒ ⇒ 是「影子」的那张脸（静态图那一档）。
+          // ⚠️ 它**不可点** ⇒ ⇒ 不给它加假交互（没接的动作比没有更糟）。
+          AvatarFace(label: l10n.appTitle),
+          // ⚠️ 这里**曾经**是 `chatState.isInitialized || chatState.isLitertReady`.
           // 那两个字段说的都是**本地** LiteRT 引擎 ⇒ 在移动端**恒为假**
           // ⇒ AppBar 右侧三个入口（继续在桌面 / 语音 / 设置）**永远不可见**，
           // 「设置」页从此进不去。

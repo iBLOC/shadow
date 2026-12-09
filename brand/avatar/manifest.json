@@ -1,6 +1,6 @@
 {
   "generator": "brand/gen-avatar.mjs",
-  "version": 2,
+  "version": 3,
   "source": {
     "path": "brand/avatar/shadow-avatar.png",
     "sha256": "39525be572ff2bc98d25b9af03cca0bfd733fe24b7472a126131f7a4a1a4fc45",
@@ -10,25 +10,46 @@
   },
   "outputs": [
     {
+      "key": "hero",
       "path": "brand/avatar/shadow-hero.jpg",
       "mode": "pinned",
-      "sha256": "e2453da23470fc90a43ca18b2470906f6896cdb54012c7f644532fbea4faca71",
+      "sha": "e2453da23470fc90a43ca18b2470906f6896cdb54012c7f644532fbea4faca71",
       "bytes": 974884,
       "width": 2912,
       "height": 1440
     },
     {
+      "key": "portrait",
       "path": "brand/avatar/shadow-portrait.png",
       "mode": "derived",
-      "sha256": "f222c9817e472a1880d10462d268f48078a50848326d366a851b2ad164cab981",
+      "sha": "f222c9817e472a1880d10462d268f48078a50848326d366a851b2ad164cab981",
       "bytes": 1185748,
       "width": 640,
       "height": 960
     },
     {
+      "key": "square",
       "path": "brand/avatar/shadow-avatar-square.png",
       "mode": "derived",
-      "sha256": "efbfb9fc523ed39f49a328665495239056e0ab8b4d4665222e58cdc20321f1bf",
+      "sha": "efbfb9fc523ed39f49a328665495239056e0ab8b4d4665222e58cdc20321f1bf",
+      "bytes": 566598,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "key": "app-mobile",
+      "path": "shadow-mobile/assets/brand/shadow-avatar.png",
+      "mode": "derived",
+      "sha": "efbfb9fc523ed39f49a328665495239056e0ab8b4d4665222e58cdc20321f1bf",
+      "bytes": 566598,
+      "width": 512,
+      "height": 512
+    },
+    {
+      "key": "app-desktop",
+      "path": "shadow-desktop/public/shadow-avatar.png",
+      "mode": "derived",
+      "sha": "efbfb9fc523ed39f49a328665495239056e0ab8b4d4665222e58cdc20321f1bf",
       "bytes": 566598,
       "width": 512,
       "height": 512

@@ -159,6 +159,13 @@ flutter:
   uses-material-design: true
   generate: true
 
+  # ⚠️ 2026-12-09：「影」的那张脸 —— 对话页右上角那一枚小的。
+  # ⇒ 它是 `brand/gen-avatar.mjs` 从 `brand/avatar/` 的原画**投影**出来的
+  # ⇒ ⇒ 改了原画忘了重投影 ⇒ ⇒ `node brand/gen-avatar.mjs --check` 当场红。
+  # ⇒ 声明了空目录会让构建报错 ⇒ ⇒ 这一行必须与 `assets/brand/` 里真的有文件同在。
+  assets:
+    - assets/brand/
+
 # ⚠️ 2026-11-08：`assets/models/` ＋ `assets/config/`（本地 LiteRT/MNN 模型
 # 清单与采样器配置）随本地推理退役出仓 ⇒ ⇒ **零 Dart 消费方** ⇒ ⇒
 # assets 声明一并摘掉（声明了空目录会让构建报错）。

@@ -85,7 +85,7 @@ USB Audio OUT → shadow-esp32 → 音箱
 | 项目 | 现状 | 升级 |
 |---|---|---|
 | **语音助手走本机** | Phone 资源有限 | v2.6 走 shadow-esp32 USB Audio |
-| **数字人 avatar** | 缺 Live2D SDK | v2.6 集成 Live2D Cubism 或 react-three-fiber + VRM |
+| **数字人 avatar** | 缺 Live2D SDK | v2.6 集成 Live2D Cubism 或 react-three-fiber + VRM ⚠️ **已订正，见文末「订正（2026-12-09）」** |
 | **TTS + 嘴型同步** | 缺 | v2.6 整合 TTS 文本 + viseme 同步 |
 | **人设 / 知识库** | 已有 | cortex flow 接入,自定义 |
 
@@ -97,6 +97,16 @@ USB Audio OUT → shadow-esp32 → 音箱
 | `lib/screens/digital_human_screen.dart` | v2.6 缺(数字人直播) |
 | `lib/services/usb_audio_routing_service.dart` | v2.5 ✅ 通用(两 mode 共用)|
 | `lib/widgets/live2d_player.dart` | v2.6 缺 |
+
+## ⚠️ 订正（2026-12-09）
+
+⚠️ **本文件里「Live2D Cubism 或 react-three-fiber + VRM」这个二选一已作废。**
+
+- **Live2D 方案废弃，不再考虑，只考虑 VRM 方案**（用户 2026-12-09 逐字裁决）。
+- **数字人的渲染落在家族仓 `mirage`**（Rust + Bevy，一条 ABI 三种宿主：桌面 canvas ／ 移动端 `FlutterExternalTexture` ／ XR）⇒ ⇒ **不是**「两端各写一套 three.js」。
+- `lib/widgets/live2d_player.dart` 这一格（v2.6 缺）**随之作废** ⇒ ⇒ 不再有 Live2D 播放器。
+- 「TTS + 嘴型同步」那一行也订正：**mirage-core 的兜底驱动是共振峰**（音频 → 权重）⇒ ⇒ 口型**不卡在 TTS 出 viseme**。
+- 现状、前置与迁移次序见 `docs/superpowers/specs/2026-12-09-avatar-system-design.md`。
 
 ## 引用
 

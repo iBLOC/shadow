@@ -9,6 +9,7 @@ import 'package:shadow_mobile/providers/service_provider.dart';
 import 'package:shadow_mobile/providers/theme_provider.dart';
 import 'package:shadow_mobile/screens/chat_screen.dart';
 import 'package:shadow_mobile/widgets/chat_bubble.dart';
+import 'package:shadow_mobile/widgets/chat/avatar_face.dart';
 
 import 'test_helper.dart';
 
@@ -83,6 +84,19 @@ void main() {
       // 那里）⇒ ⇒ 摘它**不丢能力**（那条由 management_hub_screen_test 钉着）。
       expect(find.byIcon(Icons.settings), findsNothing);
       expect(find.byIcon(Icons.phone), findsOneWidget);
+      // ⚠️ 2026-12-09：2026-11-24 摘掉齿轮后**留下的那一格**现在**不再空着**
+      // ⇒ ⇒ 是「影」的那张脸（2D 静态图那一档；VRM 是数字人屏幕那一档）。
+      // ⇒ ⇒ 断言钉住**两件事**：那一格**真的有脸** ＋ 它的资产路径**逐字**是
+      // ⇒ ⇒ 投影产物 `assets/brand/shadow-avatar.png` ⇒ ⇒ 改了投影路径就红。
+      expect(find.byType(AvatarFace), findsOneWidget);
+      final faceImage = tester.widget<Image>(
+        find.descendant(
+          of: find.byType(AvatarFace),
+          matching: find.byType(Image),
+        ),
+      );
+      expect(faceImage.image, isA<AssetImage>());
+      expect((faceImage.image as AssetImage).assetName, AvatarFace.assetPath);
       // ⚠️ 2026-11-18：这里**曾经**还有第三个 —— 一个常驻的 `widgets` 按钮
       // （开/关那块 A2UI **独立面板**）⇒ ⇒ 面板下线 ⇒ ⇒ 它也摘了
       // ⇒ ⇒ **AppBar 上不再有「另一个界面」的入口**。
