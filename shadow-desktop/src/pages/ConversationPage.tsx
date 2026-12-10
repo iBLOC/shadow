@@ -60,6 +60,8 @@ import { AudioEventChip } from '../components/chat/AudioEventChip';
 import { MessageSpeakButton } from '../components/chat/MessageSpeakButton';
 import { ToolCallMessageCard } from '../components/chat/ToolCallMessageCard';
 import { A2uiOpsSurface } from '../components/chat/A2uiToolSurface';
+import { OpenUiSurface } from '../components/chat/OpenUiSurface';
+import { looksLikeOpenUiProgram, openUiTurnInstruction } from '../lib/openui/program';
 import { BrainFaceBanner } from '../components/chat/BrainFaceBanner';
 import { ComputerUsePendingModal } from '../components/computerUse/ComputerUsePendingModal';
 import { RecordingPanel } from '../components/recording/RecordingPanel';
@@ -306,6 +308,17 @@ export function ConversationPage() {
   // every new server-side conversation and applied to the embedded-neuron
   // conversation history, so the persona actually reaches the model.
   const systemPrompt = usePromptStore((s) => s.systemPrompt);
+  // ⚠️ **OpenUI 模式**（2026-12-10 桌面端 OpenUI Lang 那一刀）——
+  // 这一页的一个开关：**下一轮**要不要用 OpenUI Lang 回。
+  //
+  // ⚠️ **为什么是「下一轮」而不是「这一轮」**：开关在**发送之前**按下
+  // ⇒ ⇒ 官方提示词随**那一轮的用户内容**一起发出去（AG-UI 请求面**没有**
+  // system 字段 ⇒ ⇒ 端脑的系统提示在**会话创建**时固定 ⇒ ⇒ 只能走
+  // 「用户轮附加」这一条路）⇒ ⇒ 已经发出去的那一轮**改不了**。
+  //
+  // ⚠️ **默认关**：开着会把官方提示词塞进用户那一轮 ⇒ ⇒ 那一轮的
+  // 上下文里多一大段 ⇒ ⇒ **普通对话不受影响**是这一格存在的理由。
+  const [openUiMode, setOpenUiMode] = useState(false);
 
   const activeConversation = conversations.find(c => c.id === activeConversationId);
 
@@ -877,7 +890,17 @@ export function ConversationPage() {
               // ⚠️ 图片**内联**（端脑不去拉远程 URL）⇒ ⇒ 客户端必须带字节。
               // ⚠️ **排队的那一条与直发的那一条同形**（内容在按发送时就定好了）
               // ⇒ ⇒ 「排队」不会把附件弄丢。
-              content: message.content,
+              // ⚠️ **OpenUI 模式** ⇒ ⇒ 官方提示词随**这一轮的用户内容**
+              // 一起发出去（AG-UI 请求面没有 system 字段 ⇒ ⇒ 端脑的系统
+              // 提示在会话创建时固定 ⇒ ⇒ 只能走「用户轮附加」）。
+              // ⚠️ **提示词放在最前面** ⇒ ⇒ 用户真正问的那句在最后 ⇒ ⇒
+              // 模型最后读到的是**用户的问题**。
+              content: openUiMode
+                ? [
+                    { type: 'text', text: openUiTurnInstruction(systemPrompt) },
+                    ...message.content,
+                  ]
+                : message.content,
               // **这台设备能跑的工具**告诉模型 —— 端脑透传给 LLM，
               // 模型才知道 `set_theme` 要吃一个 `color`。
               tools: toAguiTools(desktopClientTools),
@@ -1622,6 +1645,21 @@ export function ConversationPage() {
                           />
                         ) : msg.feishu_published ? (
                           <FeishuPublishedCard data={msg.feishu_published} />
+                        ) : msg.role === 'assistant' && looksLikeOpenUiProgram(msg.content) ? (
+                          // ⚠️ **OpenUI Lang 面**（官方 @openuidev/react-lang 渲染器）
+                          // ⇒ ⇒ 模型的这一轮回的是**一段程序** ⇒ ⇒ 按程序画
+                          // ⇒ ⇒ 不是把程序当文字贴在气泡里。
+                          //
+                          // ⚠️ **判据是「第一行就是 root =」**（官方语法规则的第一条）
+                          // ⇒ ⇒ **不是**「能不能解析出来」⇒ ⇒ 流式中途不会在
+                          // 「文字」与「面」之间来回翻 ⇒ ⇒ 界面不会闪。
+                          <OpenUiSurface
+                            response={msg.content}
+                            isStreaming={
+                              turnState.phase === 'running' &&
+                              messageIndex === activeConversation.messages.length - 1
+                            }
+                          />
                         ) : msg.content.trim() !== '' || !msg.a2ui_surface ? (
                           <div className={cn(
                             'whitespace-pre-wrap break-words rounded-lg px-4 py-3 text-sm leading-relaxed',
@@ -1831,6 +1869,21 @@ export function ConversationPage() {
                 />
               ) : (
               <div className="flex items-end gap-3">
+                {/* ⚠️ **OpenUI 模式**（桌面端 OpenUI Lang 那一刀）——
+                  * 这一枚开关决定**下一轮**要不要用 OpenUI Lang 回。
+                  * ⚠️ **默认关** ⇒ ⇒ 普通对话**一个字都不受影响**。
+                  * ⚠️ 开着的时候模型回的是**一段程序** ⇒ ⇒ 那一轮画成面。 */}
+                <Button
+                  variant={openUiMode ? 'primary' : 'ghost'}
+                  size="sm"
+                  icon={<Sparkles size={18} />}
+                  onClick={() => setOpenUiMode((prev) => !prev)}
+                  disabled={isLoading}
+                  aria-pressed={openUiMode}
+                  data-testid="conversation-openui-mode"
+                  aria-label={t('conversation.openUiModeLabel')}
+                  title={t('conversation.openUiModeHint')}
+                />
                 <Button
                   variant="ghost"
                   size="sm"

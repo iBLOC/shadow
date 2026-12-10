@@ -222,6 +222,8 @@
     "stopped": "Stopped",
     "stoppedEmpty": "(this turn was stopped)",
     "stoppedHint": "You stopped this turn; the half reply is kept here. It still counts as part of the conversation (the model sees it next turn).",
+    "openUiModeLabel": "OpenUI mode",
+    "openUiModeHint": "OpenUI mode: the next reply is an OpenUI Lang program (the official runtime renders it as a surface)",
     "queued": "Queued",
     "sendNow": "Send now",
     "removeFromQueue": "Remove from queue",
