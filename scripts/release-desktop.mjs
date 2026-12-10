@@ -116,7 +116,7 @@ function requirementMet(req) {
   if (text.includes('cmake')) probes.push(['cmake', probeWhere('cmake')]);
   if (text.includes('ninja')) probes.push(['ninja', probeWhere('ninja')]);
   if (text.includes('libclang')) probes.push(['libclang', probeLibclang()]);
-  if (text.includes('c++ 工具链') || text.includes('c++ 工具链')) probes.push(['C++ 工具链', probeCxx()]);
+  if (text.includes('工具链')) probes.push(['C++ 工具链', probeCxx()]);
   if (!probes.length) {
     return { ok: false, detail: '不认识的前置条件：' + req + '（不许当它满足 —— fail-closed）' };
   }
