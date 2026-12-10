@@ -637,6 +637,24 @@ abstract class AppLocalizations {
   /// **'Cut off the current turn and send this one right away (the cut-off turn still counts as part of the conversation).'**
   String get chatSendModeInterruptHint;
 
+  /// No description provided for @chatOpenUiModeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'This turn answers in'**
+  String get chatOpenUiModeLabel;
+
+  /// No description provided for @chatOpenUiModeChip.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenUI'**
+  String get chatOpenUiModeChip;
+
+  /// No description provided for @chatOpenUiModeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'When on, this turn\'s reply is an OpenUI Lang program and is drawn as a card instead of a text bubble. When off it is an ordinary text reply.'**
+  String get chatOpenUiModeHint;
+
   /// No description provided for @messageActionQuote.
   ///
   /// In en, this message translates to:

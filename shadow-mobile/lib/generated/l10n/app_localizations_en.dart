@@ -299,6 +299,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Cut off the current turn and send this one right away (the cut-off turn still counts as part of the conversation).';
 
   @override
+  String get chatOpenUiModeLabel => 'This turn answers in';
+
+  @override
+  String get chatOpenUiModeChip => 'OpenUI';
+
+  @override
+  String get chatOpenUiModeHint =>
+      'When on, this turn\'s reply is an OpenUI Lang program and is drawn as a card instead of a text bubble. When off it is an ordinary text reply.';
+
+  @override
   String get messageActionQuote => 'Quote';
 
   @override

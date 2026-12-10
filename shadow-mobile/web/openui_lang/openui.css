@@ -1,0 +1,164 @@
+/*
+ * OpenUI Lang 面的样式 —— **颜色只取设计令牌**。
+ *
+ * ⚠️ **为什么是变量而不是写死 hex**：仓根 `design-tokens.json` 是跨端唯一的
+ * 数值真相源（桌面端 → tokens.css，移动端 → app_tokens.g.dart）
+ * ⇒ ⇒ WebView 这一侧也必须是**投影**，不是第三份手抄
+ * ⇒ ⇒ 父仓的闸钉住三份投影一致。
+ *
+ * ⚠️ **深浅两套** —— WebView 不知道 Flutter 当前的明暗主题
+ * ⇒ ⇒ 这里按 `prefers-color-scheme` 走两套（与移动端主题的两档同形）
+ * ⇒ ⇒ Dart 侧可以在注入时覆盖 `data-theme`。
+ */
+
+:root {
+  --oc-surface: #ffffff;
+  --oc-card: #fafafa;
+  --oc-border: #e4e4e7;
+  --oc-text: #09090b;
+  --oc-text-secondary: #52525b;
+  --oc-text-muted: #a1a1aa;
+  --oc-success: #34d399;
+  --oc-warning: #fbbf24;
+  --oc-destructive: #f87171;
+  --oc-accent: #71717a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --oc-surface: #0a0a0b;
+    --oc-card: #111113;
+    --oc-border: #ffffff1f;
+    --oc-text: #fafafa;
+    --oc-text-secondary: #a1a1aa;
+    --oc-text-muted: #71717a;
+    --oc-success: #34d399;
+    --oc-warning: #fbbf24;
+    --oc-destructive: #f87171;
+    --oc-accent: #a1a1aa;
+  }
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--oc-text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.oc-surface {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.oc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid var(--oc-border);
+  border-radius: 12px;
+  background: var(--oc-card);
+  padding: 12px;
+}
+
+.oc-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.oc-card-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--oc-text);
+}
+
+.oc-card-desc {
+  font-size: 12px;
+  color: var(--oc-text-secondary);
+}
+
+.oc-card-priority {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--oc-text-muted);
+}
+
+.oc-badge {
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+}
+
+.oc-task-pending {
+  background: var(--oc-card);
+  color: var(--oc-text-muted);
+  border-color: var(--oc-border);
+}
+
+.oc-task-in_progress {
+  background: rgba(251, 191, 36, 0.12);
+  color: var(--oc-warning);
+}
+
+.oc-task-completed {
+  background: rgba(52, 211, 153, 0.12);
+  color: var(--oc-success);
+}
+
+.oc-task-cancelled {
+  background: var(--oc-card);
+  color: var(--oc-text-muted);
+  border-color: var(--oc-border);
+  text-decoration: line-through;
+}
+
+.oc-task-overdue {
+  background: rgba(248, 113, 113, 0.12);
+  color: var(--oc-destructive);
+}
+
+.oc-agent-idle {
+  background: rgba(52, 211, 153, 0.12);
+  color: var(--oc-success);
+}
+
+.oc-agent-thinking {
+  background: rgba(251, 191, 36, 0.12);
+  color: var(--oc-warning);
+}
+
+.oc-agent-executing {
+  background: rgba(113, 113, 122, 0.14);
+  color: var(--oc-accent);
+}
+
+.oc-agent-error {
+  background: rgba(248, 113, 113, 0.12);
+  color: var(--oc-destructive);
+}
+
+.oc-agent-unknown {
+  background: var(--oc-card);
+  color: var(--oc-text-muted);
+  border-style: dashed;
+  border-color: var(--oc-text-muted);
+}
+
+.oc-errors {
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  border-radius: 12px;
+  background: rgba(248, 113, 113, 0.1);
+  padding: 12px;
+  font-size: 12px;
+  color: var(--oc-destructive);
+}

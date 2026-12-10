@@ -166,6 +166,14 @@ flutter:
   assets:
     - assets/brand/
 
+  # ⚠️ 2026-12-10：**OpenUI Lang 的 WebView 侧产物**（官方 @openuidev/react-lang
+  # ＋ @openuidev/lang-core 1.3.0，打包成静态资源进包）。
+  # ⇒ ⇒ WebView 里跑的是**官方 TS 实现**（官方没有 Dart 绑定 ⇒ ⇒ 路线②）。
+  # ⇒ ⇒ **零 CDN**：脚本与样式由 Dart 侧内联进 HTML（`openui_surface.dart`）。
+  # ⇒ ⇒ 产物**由脚本生成**（`web/openui_lang/build.mjs` ＋ `gen-prompt.mjs`）
+  # ⇒ ⇒ **不许手改** ⇒ ⇒ 闸 `check-openui-lang-bundle.mjs` 逐文件扫。
+    - assets/openui/
+
 # ⚠️ 2026-11-08：`assets/models/` ＋ `assets/config/`（本地 LiteRT/MNN 模型
 # 清单与采样器配置）随本地推理退役出仓 ⇒ ⇒ **零 Dart 消费方** ⇒ ⇒
 # assets 声明一并摘掉（声明了空目录会让构建报错）。

@@ -1,0 +1,23 @@
+{
+  "officialVersions": {
+    "@openuidev/lang-core": "1.3.0",
+    "@openuidev/react-lang": "1.3.0"
+  },
+  "bundleBytes": 779982,
+  "bundleSha256": "4ec06bd3ea0fafa0b4c66bc7a22f522c709b69f7583b4911e4d0bf48d4b2a890",
+  "sourceSha256": {
+    "entry.tsx": "9c2cc7b33f722fa4e0c5f8919ff5e1dd8b7a06e094a468b4d68999d173182e57",
+    "host.tsx": "37b972ac902feac8a5c86a4307fcfa2ccd0256c0a336d5bbf0e06325e7d6e26f",
+    "catalog.tsx": "2ed3466fe8cdedfc34568de0daee0fa7e6c09401722ee49a73a983812729da6e",
+    "program.ts": "4b21deca91a7e8ea8d2eae02153067a19b18dd650802931b6ad8d5819e9239d4",
+    "vocab.ts": "6588394f84effdf559904b4be14c373ea213432c269a2ce94f309013e04fea62",
+    "index.html": "1b439364af31607de995116f7a66c5e943501d88e03024d09a844edb213fd897",
+    "openui.css": "bf30ab4281c609727da35020886119109096097aa14884bd04f3859277a2efd4"
+  },
+  "buildFlags": [
+    "--platform=browser",
+    "--define:process.env.NODE_ENV=production",
+    "--define:process.env.OPENUI_TELEMETRY_DISABLED=1",
+    "--minify"
+  ]
+}

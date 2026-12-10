@@ -13,6 +13,7 @@ import '../../providers/conversation_mode_provider.dart';
 import '../../utils/chat_state_l10n.dart';
 import '../../utils/failure_kind.dart';
 import '../../services/telencephalon/telencephalon_client.dart';
+import '../../services/openui/openui.dart';
 import '../../utils/chat_debug_json.dart';
 import '../../theme/app_colors.dart';
 import '../../multimodal/multimodal.dart';
@@ -401,16 +402,38 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                   itemBuilder: (context, index) {
                     if (chatState.streamingText.isNotEmpty &&
                         index == chatState.messages.length) {
+                      // ⚠️ **OpenUI Lang 那一路** ⇒ ⇒ 流式中途**已经能画**
+                      // ⇒ ⇒ 官方流式解析器在 WebView island 里边收边解析
+                      // ⇒ ⇒ 首帧早 ⇒ ⇒ 界面不会先给一段程序原文再翻成面。
+                      final String streamingProgram =
+                          chatState.streamingText;
+                      final bool streamingIsOpenUi =
+                          OpenUiProtocol.looksLikeOpenUiProgram(
+                            streamingProgram,
+                          );
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
-                            child: MessageBubble(
-                              key: const ValueKey('streaming'),
-                              message: ChatMessage.assistant(
-                                chatState.streamingText,
-                              ),
-                            ),
+                            child: streamingIsOpenUi
+                                ? OpenUiSurface(
+                                    key: const ValueKey('openui-streaming'),
+                                    program: streamingProgram,
+                                    isStreaming: true,
+                                    onReport: (OpenUiRenderReport report) =>
+                                        ref
+                                            .read(chatProvider.notifier)
+                                            .recordOpenUiReport(report),
+                                    onFirstPaint: (Duration latency) => ref
+                                        .read(chatProvider.notifier)
+                                        .recordOpenUiFirstFrame(latency),
+                                  )
+                                : MessageBubble(
+                                    key: const ValueKey('streaming'),
+                                    message: ChatMessage.assistant(
+                                      streamingProgram,
+                                    ),
+                                  ),
                           ),
                           const SizedBox(width: 40),
                         ],
@@ -526,6 +549,21 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                                   fileName: msg.content.isNotEmpty
                                       ? msg.content
                                       : null,
+                                )
+                              : msg.openUi
+                              // ⚠️ **OpenUI Lang 那一路** ⇒ ⇒ 模型的这一轮回的是
+                              // **一段程序** ⇒ ⇒ 按程序画 ⇒ ⇒ **不是**把程序
+                              // 当文字贴在气泡里（与桌面端**同口径**）。
+                              ? OpenUiSurface(
+                                  key: ValueKey('openui-$index'),
+                                  program: msg.content,
+                                  isStreaming: false,
+                                  onReport: (OpenUiRenderReport report) => ref
+                                      .read(chatProvider.notifier)
+                                      .recordOpenUiReport(report),
+                                  onFirstPaint: (Duration latency) => ref
+                                      .read(chatProvider.notifier)
+                                      .recordOpenUiFirstFrame(latency),
                                 )
                               : MessageBubble(
                                   key: ValueKey(index),
@@ -730,6 +768,19 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                     onRemove: (String id) =>
                         ref.read(chatProvider.notifier).dropQueued(id),
                   ),
+                // ⚠️ **OpenUI Lang 模式**（发出去的那一轮要不要让模型回一段
+                // 程序）—— **一直可见**（不是只在等待期出现）⇒ ⇒ 用户在发送
+                // 之前就知道这一轮会用哪种协议。
+                //
+                // ⚠️ **默认关** ⇒ ⇒ 普通对话**一个字都不受影响**。
+                _OpenUiModeBar(
+                  enabled: chatState.openUiMode,
+                  label: l10n.chatOpenUiModeLabel,
+                  chipLabel: l10n.chatOpenUiModeChip,
+                  hint: l10n.chatOpenUiModeHint,
+                  onChanged: (bool on) =>
+                      ref.read(chatProvider.notifier).setOpenUiMode(on),
+                ),
                 // ⚠️ **发送模式**（排队 / 打断）—— **只在有轮次在飞时出现**。
                 //
                 // ⚠️ **为什么要有这一格**：等待期再发一条，**走哪条路**是
@@ -1141,6 +1192,57 @@ class _QueuedMessagesBar extends StatelessWidget {
                 ],
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// **OpenUI Lang 模式** —— 那一行小钮（输入区上面那一行）。
+///
+/// ⚠️ **默认关** ⇒ ⇒ 普通对话**一个字都不受影响**（这一格存在的理由）。
+///
+/// ⚠️ **这一枚决定的是「发出去的那一轮」** —— AG-UI 请求面**没有** system
+/// 字段 ⇒ ⇒ 官方提示只能附在用户轮 ⇒ ⇒ 已经发出去的那一轮**改不了**。
+///
+/// ⚠️ **不是提示，是控件** ⇒ ⇒ 开着与关着**长得不一样**（失败长得像
+/// 成功那一族：开关的状态必须看得见）。
+class _OpenUiModeBar extends StatelessWidget {
+  final bool enabled;
+  final String label;
+  final String chipLabel;
+  final String hint;
+  final void Function(bool enabled) onChanged;
+
+  const _OpenUiModeBar({
+    required this.enabled,
+    required this.label,
+    required this.chipLabel,
+    required this.hint,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: 8),
+          _ModeChip(
+            label: chipLabel,
+            hint: hint,
+            selected: enabled,
+            onTap: () => onChanged(!enabled),
+          ),
         ],
       ),
     );

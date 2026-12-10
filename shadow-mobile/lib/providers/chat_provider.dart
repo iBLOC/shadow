@@ -30,6 +30,9 @@ import '../services/capabilities/sensitive_packages.dart';
 import '../utils/chat_quote.dart';
 import 'capability_policy_provider.dart';
 import 'a2ui_provider.dart';
+import '../services/openui/openui_protocol.dart';
+import '../services/openui/openui_report.dart';
+import '../services/openui/openui_session.dart';
 import 'telencephalon_provider.dart';
 import 'shadow_name_provider.dart';
 import '../services/encephalon/encephalon_mobile_provider.dart';
@@ -184,6 +187,16 @@ class ChatMessageModel {
   /// 的旧轮**没有**这一格（端脑的会话轮只存文本）⇒ ⇒ 那一格仍欠（见台账）。
   final List<String> artifactIds;
 
+  /// 这条回复**是一段 OpenUI Lang 程序**（不是文字气泡）。
+  ///
+  /// ⚠️ **判据是官方语法规则的第一条**（入口语句叫 `root`）⇒ ⇒ 流式中途
+  /// 不会在「文字」与「面」之间来回翻 ⇒ ⇒ 界面不会闪 ⇒ ⇒ **界面在说真话**。
+  ///
+  /// ⚠️ 与 [a2uiSurfaceIds] **分开**：A2UI 那一路是**面 id 列表**（官方 Dart
+  /// SDK 在 Flutter 进程里解析并自绘）⇒ ⇒ OpenUI 这一路是**程序原文**（官方
+  /// TS 解析器 ＋ 官方渲染器在 **WebView island** 里）⇒ ⇒ 两条路**互不污染**。
+  final bool openUi;
+
   ChatMessageModel(
     this.content,
     this.role, {
@@ -197,6 +210,7 @@ class ChatMessageModel {
     this.a2uiSurfaceIds = const <String>[],
     this.stopped = false,
     this.artifactIds = const <String>[],
+    this.openUi = false,
   });
 
   /// 复制一份（改其中一格）⇒ ⇒ 标记「已跳过」时**不动**其它字段。
@@ -207,6 +221,7 @@ class ChatMessageModel {
     String? ttsSkipReason,
     List<String>? a2uiSurfaceIds,
     bool? stopped,
+    bool? openUi,
   }) {
     return ChatMessageModel(
       content ?? this.content,
@@ -221,6 +236,7 @@ class ChatMessageModel {
       a2uiSurfaceIds: a2uiSurfaceIds ?? this.a2uiSurfaceIds,
       stopped: stopped ?? this.stopped,
       artifactIds: artifactIds,
+      openUi: openUi ?? this.openUi,
     );
   }
 }
@@ -346,6 +362,30 @@ class ChatState {
   /// [_sendToTelencephalon] 里那一格）⇒ ⇒ 否则下一句普通发言也会带着它。
   final QuotedMessage? quotedMessage;
 
+  /// **OpenUI Lang 模式**（发出去的那一轮要不要让模型回一段程序）——
+  /// **默认关**。
+  ///
+  /// ⚠️ **默认关**：开着会把官方提示词塞进用户那一轮 ⇒ ⇒ 那一轮的上下文
+  /// 里多一大段 ⇒ ⇒ **普通对话一个字都不受影响**是这一格存在的理由。
+  ///
+  /// ⚠️ 口径与桌面端**逐字同形**：开关决定**发出去的那一轮** ⇒ ⇒ 已经
+  /// 发出去的那一轮**改不了**（AG-UI 请求面没有 system 字段 ⇒ ⇒ 官方提示
+  /// 只能走「用户轮附加」这一条路）。
+  final bool openUiMode;
+
+  /// **官方渲染结果**（最近一份）—— **官方解析器判的**，不是我们自己数的。
+  ///
+  /// ⚠️ **形状逐字固定**（`services/openui/openui_report.dart` 那一份）⇒ ⇒
+  /// 桥两端漂了 ⇒ ⇒ 响亮地失败（`fromJson` 抛）⇒ ⇒ 不静默。
+  final OpenUiRenderReport? openUiReport;
+
+  /// **WebView 渲染段**的读数（ms）—— 从「把程序喂进 WebView」到「官方渲染器
+  /// 真的画上屏」。
+  ///
+  /// ⚠️ **这一段不含模型等待** ⇒ ⇒ 与「端到端段（含模型 TTFT）」是**两段**
+  /// ⇒ ⇒ **不许混用** ⇒ ⇒ 报数时必须说清是哪一段。
+  final int? openUiFirstFrameMs;
+
   /// **一轮对话的控制面**（`lib/chat_turn_control.dart` 那份状态机）。
   ///
   /// ⚠️ **为什么不再是一个 `isLoading` 布尔**：那个布尔**只**表示
@@ -383,6 +423,9 @@ class ChatState {
     this.activeConversationAgent,
     this.failedSwitchSessionId,
     this.quotedMessage,
+    this.openUiMode = false,
+    this.openUiReport,
+    this.openUiFirstFrameMs,
     this.turn = const ChatTurnState(
       mode: ChatSendMode.queue,
       phase: ChatTurnPhase.idle,
@@ -428,6 +471,9 @@ class ChatState {
     Object? activeConversationAgent = _omit,
     Object? failedSwitchSessionId = _omit,
     Object? quotedMessage = _omit,
+    bool? openUiMode,
+    Object? openUiReport = _omit,
+    Object? openUiFirstFrameMs = _omit,
     ChatTurnState? turn,
   }) {
     final explicitError = !identical(errorMessage, _omit);
@@ -467,6 +513,13 @@ class ChatState {
       quotedMessage: identical(quotedMessage, _omit)
           ? this.quotedMessage
           : quotedMessage as QuotedMessage?,
+      openUiMode: openUiMode ?? this.openUiMode,
+      openUiReport: identical(openUiReport, _omit)
+          ? this.openUiReport
+          : openUiReport as OpenUiRenderReport?,
+      openUiFirstFrameMs: identical(openUiFirstFrameMs, _omit)
+          ? this.openUiFirstFrameMs
+          : openUiFirstFrameMs as int?,
       turn: turn ?? this.turn,
     );
   }
@@ -677,7 +730,15 @@ class ChatNotifier extends StateNotifier<ChatState> {
       required String mime,
     })?
     archiveChatImage,
+    // ⚠️ **官方提示词那一段**（OpenUI Lang 模式要附在用户轮上）——
+    // **注入**（判据用；生产不传 ⇒ ⇒ 走官方那份**随产物落盘**的提示词）。
+    //
+    // ⚠️ **为什么可注入**：那一段要读**产物里的**提示词（`rootBundle`）⇒ ⇒
+    // 判据里不想碰产物 ⇒ ⇒ 注入一份假的 ⇒ ⇒ 判据只测「有没有附上去」。
+    Future<String> Function()? openUiTurnInstructionProvider,
   }) : _systemPromptProvider = systemPromptProvider ?? noSystemPrompt,
+       _openUiTurnInstruction =
+           openUiTurnInstructionProvider ?? OpenUiProtocol.turnInstruction,
        _clientTools = clientTools ?? ClientToolRegistry(),
        _capabilityModeFor = capabilityModeFor ?? alwaysAskCapability,
        _aguiHttp = aguiHttpClient ?? http.Client(),
@@ -691,6 +752,16 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   /// A2UI 那个 service —— 由 provider 注进来（见上面那个参数）。
   final A2uiAgentService? _a2uiAgentService;
+
+  /// **官方提示词那一段**（OpenUI 模式附在用户轮上的那段）。
+  final Future<String> Function() _openUiTurnInstruction;
+
+  /// **这一轮**的 OpenUI 会话（累积程序原文 ＋ 收官方渲染结果）。
+  ///
+  /// ⚠️ **一轮一个** ⇒ ⇒ 下一轮新建 ⇒ ⇒ 上一轮的程序**不会混进**这一轮。
+  ///
+  /// ⚠️ **与 A2UI 那一族没有共享可变状态** ⇒ ⇒ 两条路**互不污染**。
+  OpenUiSession? _openUiSession;
 
   /// 「嵌入式大脑此刻在不在跑」—— 由 provider 注进来（见构造器）。
   final bool Function()? _brainRunningProvider;
@@ -931,6 +1002,35 @@ class ChatNotifier extends StateNotifier<ChatState> {
   /// 自己（签名还不一样）⇒ ⇒ 编译直接红。
   void changeSendMode(ChatSendMode mode) {
     _applyTurnState(setSendMode(state.turn, mode));
+  }
+
+  /// **切 OpenUI Lang 模式**（发出去的那一轮要不要让模型回一段程序）。
+  ///
+  /// ⚠️ **默认关** ⇒ ⇒ 普通对话**一个字都不受影响**。
+  /// ⚠️ 与桌面端**逐字同口径**：这一枚开关决定**发出去的那一轮**（见
+  /// [_sendToTelencephalon] 里附官方提示词那一格）⇒ ⇒ 已经发出去的那一轮
+  /// **改不了**（AG-UI 请求面没有 system 字段 ⇒ ⇒ 官方提示只能走「用户轮
+  /// 附加」这一条路）。
+  void setOpenUiMode(bool enabled) {
+    if (state.openUiMode == enabled) return;
+    state = state.copyWith(openUiMode: enabled);
+  }
+
+  /// **记一份官方渲染结果**（WebView 那一侧回报过来的）。
+  ///
+  /// ⚠️ **官方判据** ⇒ ⇒ 「这段程序合法吗」由**官方解析器**判 ⇒ ⇒ 这一层
+  /// 只搬运 ⇒ ⇒ **不自己解析** ⇒ ⇒ 协议漂移只可能发生在官方那一侧。
+  void recordOpenUiReport(OpenUiRenderReport report) {
+    _openUiSession?.record(report);
+    state = state.copyWith(openUiReport: report);
+  }
+
+  /// **记一段「WebView 渲染段」读数**（真机上量到的那几毫秒）。
+  ///
+  /// ⚠️ **这一格只有一段** ⇒ ⇒ 与「端到端段（含模型 TTFT）」**分开记**
+  /// ⇒ ⇒ 报数时不会把两段混成一句。
+  void recordOpenUiFirstFrame(Duration latency) {
+    state = state.copyWith(openUiFirstFrameMs: latency.inMilliseconds);
   }
 
   /// **按发送** ⇒ ⇒ **该走哪条路**？—— 判定在**纯函数**里
@@ -1232,6 +1332,15 @@ class ChatNotifier extends StateNotifier<ChatState> {
     // ⚠️ **新一轮 ⇒ 「失败在哪一步」的标记清零** ⇒ ⇒ 否则上一轮的标记
     //   会**染到这一轮** ⇒ ⇒ 这一轮的失败被说成上一步的错（说错因）。
     _turnFailureStage = null;
+    // ⚠️ **新一轮 ⇒ ⇒ 新的 OpenUI 会话** ⇒ ⇒ 上一轮的程序**不会混进**这一轮
+    // ⇒ ⇒ 那一轮画出来的面**不会**带着上一轮的残留。
+    //
+    // ⚠️ **官方渲染结果也清零** ⇒ ⇒ 界面上的「官方说这段合法」**只对当前
+    // 那一轮**成立 ⇒ ⇒ 不会拿着上一轮的判据说这一轮的话。
+    _openUiSession = OpenUiSession();
+    if (state.openUiReport != null || state.openUiFirstFrameMs != null) {
+      state = state.copyWith(openUiReport: null, openUiFirstFrameMs: null);
+    }
     // ⚠️ **闸门（漏斗就在这儿）**：上一次切会话失败了 ⇒ 现在**不知道自己在
     // 哪条会话里** ⇒ ⇒ 不许写 ⇒ ⇒ 否则用户以为自己在 B、消息却落进 A
     // ⇒ ⇒ **消息落错会话**（它看起来是成功的）。
@@ -1329,6 +1438,34 @@ class ChatNotifier extends StateNotifier<ChatState> {
       //
       // ⚠️ **请求面要整份带**（tools／threadId／runId）⇒ ⇒ 只发 messages
       // ⇒ ⇒ 模型**不知道这台设备会什么** ⇒ ⇒ 设备工具静默失灵。
+      // ⚠️ **OpenUI Lang 模式** ⇒ ⇒ 官方提示词随**这一轮的用户内容**一起
+      // 发出去。
+      //
+      // ⚠️ **为什么走「用户轮附加」这一条路**：AG-UI 的请求面**没有** system
+      // 字段（端脑的系统提示在**会话创建**时固定）⇒ ⇒ 官方提示只能附在
+      // 用户轮。
+      //
+      // ⚠️ **提示词放在最前面** ⇒ ⇒ 用户真正问的那句在最后 ⇒ ⇒ 模型最后
+      // 读到的是**用户的问题**（与桌面端**同口径**）。
+      //
+      // ⚠️ **这一格只在这一轮** ⇒ ⇒ 普通对话（模式关着）**一个字都不受影响**。
+      final List<Map<String, dynamic>> baseAguiContent =
+          prebuiltContent ??
+          buildAguiUserContent(
+            outgoing,
+            aguiInlineFilesFromAttachments(attachments),
+          );
+      final List<Map<String, dynamic>> aguiContent =
+          state.openUiMode
+              ? <Map<String, dynamic>>[
+                <String, dynamic>{
+                  'type': 'text',
+                  'text': await _openUiTurnInstruction(),
+                },
+                ...baseAguiContent,
+              ]
+              : baseAguiContent;
+
       final AguiRunRequest aguiRequest = AguiRunRequest(
         messages: <AguiMessage>[
           AguiMessage(
@@ -1339,12 +1476,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
             // `prompt` ⇒ ⇒ 模型看到的与界面上那条气泡**是同一句**
             // ⇒ ⇒ 引用**真的**到了模型那里（不然就是「界面上引用了、
             // 模型压根不知道」）。
-            content:
-                prebuiltContent ??
-                buildAguiUserContent(
-                  outgoing,
-                  aguiInlineFilesFromAttachments(attachments),
-                ),
+            content: aguiContent,
           ),
         ],
         // ⚠️ **「彻底关闭」的能力不进这个数组** ⇒ ⇒ 模型**看不见**它
@@ -1377,6 +1509,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
             final String delta = event.delta ?? '';
             if (delta.isEmpty) break;
             buffer.write(delta);
+            // ⚠️ **这一块增量也喂进 OpenUI 会话** ⇒ ⇒ WebView 那一侧的官方
+            // 流式解析器能**边收边画** ⇒ ⇒ 首帧早。
+            _openUiSession?.pushDelta(delta);
             state = state.copyWith(streamingText: buffer.toString());
             break;
           case 'tool_call':
@@ -1473,6 +1608,10 @@ class ChatNotifier extends StateNotifier<ChatState> {
         }
       }
       final response = buffer.toString();
+      // ⚠️ **这一段是不是 OpenUI Lang 程序** —— 判据在协议层（官方语法规则的
+      // 第一条：入口语句叫 `root`）⇒ ⇒ 流式中途**不会**在「文字」与「面」
+      // 之间来回翻 ⇒ ⇒ 界面不会闪 ⇒ ⇒ **界面在说真话**。
+      final bool openUiProgram = OpenUiProtocol.looksLikeOpenUiProgram(response);
       // ⚠️ **只有面、没有话**也是一次**有答案**的回合 ⇒ ⇒ 不许报「抱歉」。
       //
       // ⚠️ **被按停的那一轮除外** ⇒ ⇒ 「它啥也没说」不是「它坏了」⇒ ⇒
@@ -1511,6 +1650,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
               createdAt: DateTime.now(),
               tokenStats: stats,
               a2uiSurfaceIds: a2uiSurfaceIds,
+              // ⚠️ **OpenUI 那一路** ⇒ ⇒ 界面把它画成**面**（不是文字气泡）
+              // ⇒ ⇒ 与 A2UI 那一路**并列**、互不污染。
+              openUi: openUiProgram,
               // ⚠️ **被按停的那一轮 ⇒ ⇒ 标出来** ⇒ ⇒ 否则界面会让人以为
               // 它跑完了 ⇒ ⇒ **界面在说假话**。
               stopped: _stoppedThisTurn,

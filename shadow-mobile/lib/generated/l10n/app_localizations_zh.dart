@@ -286,6 +286,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatSendModeInterruptHint => '新消息立刻掐掉当前轮并马上发（当前轮仍算在对话里）。';
 
   @override
+  String get chatOpenUiModeLabel => '这一轮用';
+
+  @override
+  String get chatOpenUiModeChip => 'OpenUI';
+
+  @override
+  String get chatOpenUiModeHint =>
+      '开启后这一轮的回复是一段 OpenUI Lang 程序，画成一张卡片（不是文字气泡）；关着就是普通文字回复。';
+
+  @override
   String get messageActionQuote => '引用';
 
   @override

@@ -1,0 +1,21 @@
+{
+  "name": "shadow-mobile-openui-lang-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "移动端 OpenUI Lang 的 WebView 侧运行时 —— 官方 @openuidev/react-lang ＋ @openuidev/lang-core 1.3.0（WebView 内跑官方 TS 实现）",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:check": "node build.mjs --check"
+  },
+  "dependencies": {
+    "@openuidev/lang-core": "1.3.0",
+    "@openuidev/react-lang": "1.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
