@@ -1,6 +1,6 @@
 {
   "schema": "ibloc/replacement-char-baseline@1",
-  "note": "既存的替换字符（U+FFFD）登记。**登记 ≠ 认可** —— 这些是历史欠账，原字符已丢、不可还原 ⇒ ⇒ 只登记、不代改。豁免键 ＝ 文件路径 + | + 行内容指纹（**不含行号** ⇒ ⇒ 台账插入不误判；那一行被改过 ⇒ ⇒ 指纹失配 ⇒ ⇒ 判红、必须显式重新评审）。",
+  "note": "既存的替换字符（U+FFFD）登记。**登记 ≠ 认可** —— 这些是历史欠账，原字符已丢、不可还原 ⇒ ⇒ 只登记、不代改。豁免键 ＝ 文件路径 + | + 行内容指纹（**不含行号** ⇒ ⇒ 台账插入不误判；那一行被改过 ⇒ ⇒ 指纹失配 ⇒ ⇒ 判红、必须显式重新评审）。｜⚠️ **2026-12-10 销账** —— 两处基线键对应的行**已被修好**（`scripts/check-failure-masking.mjs`／`shadow-mobile/lib/widgets/settings/ziti_settings_group.dart`）⇒ ⇒ 从基线里移除；另两处（`scripts/check-gemma2-baseline-parity.mjs`／`scripts/probe-device-app-vad.ps1`）是**原字可还原**（git 历史 ＋ 上下文）⇒ ⇒ **已代改、不再登记** ⇒ ⇒ 当前登记 10 处 ＝ 提交树面实扫 10 处，逐条对齐。",
   "discoveredAt": "2026-11-10T19:21:22.440Z",
   "discoveredBy": "scripts/check-replacement-chars.mjs --emit-baseline（读提交树面）",
   "byKey": {
@@ -34,11 +34,6 @@
       "chars": 3,
       "note": "**契约文件里的文案** ⇒ ⇒ 运行时会被读出来 ⇒ ⇒ 只登记、不代改"
     },
-    "scripts/check-failure-masking.mjs|493b23f148f25fb6": {
-      "count": 1,
-      "chars": 2,
-      "note": "**运行期文案**（why 字段）⇒ ⇒ 用户看得见 ⇒ ⇒ 只登记、不代改"
-    },
     "scripts/lib/precommit-wipe.mjs|9adcf64b401cfd43": {
       "count": 1,
       "chars": 3,
@@ -57,11 +52,6 @@
     "shadow-desktop/src/lib/__tests__/prefrontalClientAddress.test.ts|3e24098a135992e3": {
       "count": 1,
       "chars": 3,
-      "note": "历史欠账（注释）⇒ ⇒ 原字符已丢、不可还原 ⇒ ⇒ 只登记、不代改"
-    },
-    "shadow-mobile/lib/widgets/settings/ziti_settings_group.dart|b7e27a810c349c64": {
-      "count": 1,
-      "chars": 2,
       "note": "历史欠账（注释）⇒ ⇒ 原字符已丢、不可还原 ⇒ ⇒ 只登记、不代改"
     }
   }
