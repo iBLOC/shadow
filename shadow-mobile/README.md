@@ -119,8 +119,9 @@ libencephalon.so（Rust）
 | `flutter run` | 运行 |
 | `flutter analyze --no-fatal-infos --no-fatal-warnings` | 静态检查 |
 | `flutter test` | 单元 + widget 测试 |
-| `flutter build apk --release --split-per-abi` | 按 ABI 打包 |
+| `flutter build apk --release --target-platform android-arm64` | 出包（**只出 arm64-v8a** —— 与「已知边界」那一条一致） |
 | `node scripts/check-legacy-residue.mjs` | 过时命名残留检查（词级 ＋ 兼容契约豁免清单 ＋ `--self-test`） |
+| `pwsh -File scripts/verify-a2ui-catalog-on-device.ps1 -DeviceId <adb 设备号>` | 真机验「组件级裸 `catalogId` 那条路」（官方 A2UI SDK 在**真机屏幕上**把 `TaskCard` 画出来）—— **退出码即结论**（另有 `-SelfCheck` 离线自检）—— 依赖提交 `b7d13570` |
 
 ## 约定
 
