@@ -18,6 +18,8 @@ import '../../theme/app_colors.dart';
 import '../../multimodal/multimodal.dart';
 import '../../widgets/chat_bubble.dart';
 import 'a2ui_inline_block.dart';
+import '../../services/openui/openui_program.dart';
+import '../../services/openui/openui_surface.dart';
 import 'artifact_image.dart';
 import 'message_bubbles.dart';
 import 'tool_call_card.dart';
@@ -401,16 +403,25 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                   itemBuilder: (context, index) {
                     if (chatState.streamingText.isNotEmpty &&
                         index == chatState.messages.length) {
+                      // ⚠️ **流式途中也可能是一段 OpenUI 程序** ——
+                      // 判据用**稳定的语法特征**（第一行 `root =`）⇒ ⇒
+                      // 不会在流式中途从「文字」翻成「面」⇒ ⇒ 界面不说假话。
+                      final streamingIsOpenUi =
+                          looksLikeOpenUiProgram(chatState.streamingText);
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
-                            child: MessageBubble(
-                              key: const ValueKey('streaming'),
-                              message: ChatMessage.assistant(
-                                chatState.streamingText,
-                              ),
-                            ),
+                            child: streamingIsOpenUi
+                                ? OpenUiSurfaceBlock(
+                                    program: chatState.streamingText,
+                                  )
+                                : MessageBubble(
+                                    key: const ValueKey('streaming'),
+                                    message: ChatMessage.assistant(
+                                      chatState.streamingText,
+                                    ),
+                                  ),
                           ),
                           const SizedBox(width: 40),
                         ],
@@ -433,6 +444,11 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                     // 工具卡片不进长按菜单 —— 它是对话状态机的一半
                     // （授权/执行/回传都挂着号），撤/重试都会把它搅乱。
                     final isToolCard = msg.toolCall != null;
+                    // ⚠️ **这一条消息是不是一段 OpenUI Lang 程序** ——
+                    // 判据在协议层（`looksLikeOpenUiProgram`）⇒ ⇒ 与桌面端
+                    // 那份**同一条规则**⇒ ⇒ 两端认的是同一种东西。
+                    final isOpenUiProgram =
+                        isAssistant && looksLikeOpenUiProgram(msg.content);
                     final bubble = Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -527,6 +543,13 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                                       ? msg.content
                                       : null,
                                 )
+                              : isOpenUiProgram
+                              // ⚠️ **OpenUI Lang 程序 ⇒ 画面，不画字** ——
+                              // 这条消息是一段程序（第一行 `root =`）⇒ ⇒
+                              // 界面画那块面 ⇒ ⇒ 与 A2UI 那块面**同一个位置**
+                              // （消息里）⇒ ⇒ 「模型点名要的那块界面，就画在
+                              // **它被点名的那一句话下面**」。
+                              ? OpenUiSurfaceBlock(program: msg.content)
                               : MessageBubble(
                                   key: ValueKey(index),
                                   message: _toChatMessage(msg.content, role),
@@ -537,7 +560,9 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                             !isImage &&
                             !isVideo &&
                             !isFile &&
-                            msg.toolCall == null)
+                            msg.toolCall == null &&
+                            // ⚠️ **程序不朗读** —— 念一段代码对用户没有意义。
+                            !isOpenUiProgram)
                           IconButton(
                             icon: const Icon(Icons.volume_up, size: 20),
                             onPressed: widget.onSpeak,

@@ -33,6 +33,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.6.0"
+  ai_sdk_openui:
+    dependency: "direct main"
+    description:
+      path: "third_party/ai_sdk_openui"
+      relative: true
+    source: path
+    version: "3.1.0"
   analyzer:
     dependency: transitive
     description:
@@ -1011,6 +1018,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "9.6.4"
+  open_intelligent_ui_core:
+    dependency: "direct main"
+    description:
+      path: "third_party/open_intelligent_ui_core"
+      relative: true
+    source: path
+    version: "3.1.0"
   package_config:
     dependency: transitive
     description:

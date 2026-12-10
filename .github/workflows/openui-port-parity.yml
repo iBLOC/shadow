@@ -1,0 +1,90 @@
+name: OpenUI Port Parity (移动端 OpenUI 移植 ≡ 官方解析器)
+
+# ⚠️ **它守的是什么** —— 移动端 OpenUI Lang 走的是**社区的纯 Dart 移植**
+#   （`ai_sdk_openui` 3.1.0，vendor 在 `shadow-mobile/third_party/`）⇒ ⇒
+#   官方 `@openuidev/lang-core` 1.3.0 是 TS 的，**官方没有 Dart 版**
+#   ⇒ ⇒ 「移动端说的 OpenUI Lang 与官方说的是同一门语言」这件事没人保证。
+#
+# ⚠️ **这一盏灯怎么量** —— 同一段程序文本 ＋ 同一份组件 schema
+#   ⇒ ⇒ 官方 TS 解析器与移动端 Dart 解析器各吐一份规范 JSON ⇒ ⇒ 逐字对账
+#   （22 条用例 × 一致式 ＋ 流式式）。
+#
+# ⚠️ **为什么要独立成文件**（与 `probe-model-parity.yml` 同理）：`ci.yml` 是
+#   **共享文件**（并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ 接线面**零共享**。
+#
+# ⚠️ **官方运行时从哪儿来** —— 桌面端的 npm 依赖（`@openuidev/lang-core`）
+#   ⇒ ⇒ 这一盏灯要先在 `shadow-desktop/` 里 `npm ci` ⇒ ⇒ 才拿得到官方解析器。
+#   ⚠️ **桌面端那条依赖还没并进 master** ⇒ ⇒ 拿不到时那一格是**判不了**
+#   （退出码 2）⇒ ⇒ 用**非** `--strict` 的判读通道 ⇒ ⇒ 判不了**不当红**
+#   （它不是「有问题」）⇒ ⇒ 但它也**不当绿** ⇒ ⇒ 缺口落在收尾那份
+#   **带分母的读数**里。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  openui-port-parity:
+    name: OpenUI Port Parity
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # ⚠️ 判读落盘路径（仓外）—— 分母要覆盖这盏灯里所有真跑的闸
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.8'
+          cache: true
+
+      # ⚠️ 官方解析器在桌面端的 npm 依赖里 ⇒ ⇒ 这一步拿不到它，对拍闸就**判不了**
+      - name: 安装桌面端依赖（官方 @openuidev/lang-core 从这儿来）
+        if: always()
+        working-directory: shadow-desktop
+        run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+
+      # ⚠️ 移动端那一侧要能跑 dart ⇒ ⇒ 先把依赖解出来（含两个 vendor 副本）
+      - name: 解移动端依赖
+        if: always()
+        working-directory: shadow-mobile
+        run: flutter pub get
+
+      # ⚠️ 闸自己的自检先跑（合成夹具 ⇒ ⇒ 证明尺子会红）⇒ ⇒ 自检不绿 ⇒ ⇒
+      #   主判定的绿就没有意义 ⇒ ⇒ 自检必须先绿。
+      - name: "Self-test: OpenUI port parity (判据自检)"
+        if: always()
+        run: node scripts/check-openui-port-parity.mjs --self-test
+
+      # ⚠️ 目录漂移闸（真相 ≡ 生成物 ≡ A2UI 那份的词表）—— 纯 node ⇒ ⇒ 无外部依赖
+      - name: "Check: OpenUI catalog (跨端一份真相)"
+        if: always()
+        run: node scripts/run-gate-once.mjs --strict scripts/check-openui-catalog.mjs
+
+      # ⚠️ 用**非** `--strict`：官方运行时缺失时退出码 2（判不了）⇒ ⇒ 不当红
+      - name: "Check: OpenUI port parity (与官方解析器逐条对拍)"
+        if: always()
+        run: node scripts/run-gate-once.mjs scripts/check-openui-port-parity.mjs
+
+      # ⚠️ 收尾：job 必须有分母，否则 unregistered-gap 的另一半（job-without-denominator）红。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report
