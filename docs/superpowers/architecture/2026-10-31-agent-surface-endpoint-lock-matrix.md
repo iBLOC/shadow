@@ -605,6 +605,7 @@ WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这�
 |---|---|---|---|
 | `/api/trace/stream` | GET | trace | SSE 事件流（调试面板） |
 | `/api/webrtc/{modality}/sessions/{session_id}/ws` | GET | webrtc_route | WebSocket —— **浏览器要连**（带不了自定义头） |
+| `/api/webrtc/media/sessions/{session_id}/ws` | GET | webrtc_route | **媒体通道**（端脑 ⇄ 叶区那一跳）—— 路径**故意**长成 `/api/webrtc/*/sessions/*/ws` 那一族 ⇒ ⇒ 门型表里那一条「开口」就罩得住 ⇒ ⇒ 不用改门型表（匹配不到 ⇒ 403）；⚠️ 与上面那条**不是同一条**：上面那条是浏览器／客户端那一面，这一条是端脑与叶区之间的**媒体帧**那一面 |
 | `/.well-known/agent.json` | GET | well_known_router | 代理发现 |
 | `/wasm/{name}/.well-known/agent.json` | GET | wasm_route | WASM agent 发现 |
 | `/api/flows/{id}/validate` | POST | flow | **纯静态校验**（`flow::compiler::validate::validate`）⇒ 不执行、不改状态 ⇒ 锁它**没有安全收益** |
