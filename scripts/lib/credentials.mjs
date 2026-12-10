@@ -2473,7 +2473,18 @@ export function dartFace(expr) {
 export function dartHeadersText(code, site, pairs) {
   if (site.shape === 'request') {
     const after = code.slice(site.close, site.close + 1200);
-    const m = after.match(/\b([A-Za-z_][A-Za-z0-9_]*)\.headers\.addAll\(/);
+    // ⚠️ **Dart 级联形状（`..headers.addAll(…)`）也必须认** ——
+    // 真现场（移动端 Dart 腿三处）：
+    //   shadow-mobile/lib/services/benchmark/device_benchmark.dart:494
+    //     `final request = http.Request('POST', …) ..headers.addAll(doorHeaders()) …`
+    //   shadow-mobile/lib/services/companion_vad.dart:113  `..headers.addAll(AsrEngine.doorHeaders())`
+    //   shadow-mobile/lib/services/vad_self_test.dart:377   `..headers.addAll(_headers(token))`
+    // 三处**真的递了钥匙**，但旧尺子只认「带 receiver 的标识符」形状
+    // （`request.headers.addAll(…)`）⇒ ⇒ 这三处的 headersText 恒为 `""`（BLIND）
+    // ⇒ ⇒ ⇒ **三个真绿被读成假红**（真现场三处都被报成「这一跳没递任何头」）。
+    // 通形：**同一语义有两种语法形状，判据必须两种都量** ——
+    // 只量「带 receiver」那一种 ⇒ 级联那一种从尺子底下溜走（假红）。
+    const m = after.match(/\.\.headers\.addAll\(|\b([A-Za-z_][A-Za-z0-9_]*)\.headers\.addAll\(/);
     if (!m) return '';
     const open = site.close + m.index + m[0].length - 1;
     const close = dartMatchDelim(code, open, pairs);

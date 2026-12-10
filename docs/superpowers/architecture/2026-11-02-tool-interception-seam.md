@@ -466,7 +466,8 @@ async fn post(&self, call: &InterceptCall, result: &mut Value) {
 
 ### 9.7 还没做的（P1 及以后）
 
-- 出站 A2A 汇聚点（`flow/adapter/a2a.rs`、`flow/adapter/lobe.rs`、`visual_qa/router.rs`、`a2a/client.rs`、`api/webrtc_route.rs`）—— **闸的已知缺口清单里写着 5 条**，不是「修好了」的证明。
+- 出站 A2A 汇聚点 —— **闸的已知缺口清单现在写着 3 条**（`flow/adapter/a2a.rs`、`visual_qa/router.rs`、`a2a/client.rs`），**不是「修好了」的证明**。
+  - ⚠️ 2026-12-10 订正：当时清单里是 **5 条**。`flow/adapter/lobe.rs` 那一条**如今不在清单里** ⇒ ⇒ 那一格的调用点已搬到 `flow/adapter/lobe_dispatch.rs`（见 **2026-11-26** 那一条：KNOWN_GAPS 去掉过期那条）；`api/webrtc_route.rs` 那一条**已从清单里搬走** ⇒ ⇒ 端脑不再自己拼 tasks/send 地址（改调家族级 `synapse::a2a::webrtc::a2a_tasks_send_endpoint`）⇒ ⇒ **端脑这一格不再是缺口**，但**出站那一跳搬到了家族 crate** ⇒ ⇒ **缺口跟着搬家，仍没有被 ToolRegistry 罩住** ⇒ ⇒ 闸的 `MOVED_GAPS` 记着这一条（缺口没了 ≠ 债还清了）。
 - `Ask` 的客户端确认流（新 SSE 事件，两端都要改）。
 - `post` 结果改写（洗明文密钥，接㋷ 条那三道闸）。
 - `mutates` / `requires_confirmation` / `exposure` 三个能力字段（P0 只做了 `user_only` 与 `destructive`）。

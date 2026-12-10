@@ -107,12 +107,51 @@ const KNOWN_GAPS = [
     why: '端脑的 A2A 客户端直接发 JSON-RPC tasks/send，绕过 ToolRegistry',
     when: 'P1（把 gate 挂到出站 A2A 汇聚点）',
   },
+];
+
+/**
+ * **搬走了的缺口** —— 实现搬家 ⇒ 缺口跟着搬家，**不是缺口没了**。
+ *
+ * ⚠️ 这一族是「活账」的第二格：清单会过期（实现搬走 ⇒ 端脑那一格不再是缺口 ⇒
+ * 闸报的是「清单已过期」，**不是**「缺口回来了」）⇒ ⇒ 但**过期不等于还清** ——
+ * 缺口可能搬到了**别的仓**（家族级 crate）⇒ ⇒ 搬走的那一格必须**记下来、说清
+ * 搬到哪儿** ⇒ ⇒ 否则「从清单里删掉一条」就等于「把债从账上抹掉」。
+ *
+ * ❶ `src/api/webrtc_route.rs` —— WebRTC 转发的那一发。
+ *    端脑这一侧**不再自己拼** tasks/send 地址 ⇒ 改调家族级
+ *    `synapse::a2a::webrtc::a2a_tasks_send_endpoint(lobe_url)`
+ *    ⇒ ⇒ **端脑这一格不再是缺口**（闸红的是「清单过期」不是「缺口回来了」）。
+ *    ⇒ ⇒ 但**出站那一跳搬到了 synapse 家族 crate**（`src/a2a/webrtc.rs`：地址拼装
+ *    ＋ JSON-RPC `tasks/send` 请求体）⇒ ⇒ **缺口跟着搬家，仍没有被 ToolRegistry
+ *    罩住** ⇒ ⇒ 这一格是**家族 crate 的债** ⇒ ⇒ 等「把 gate 挂到出站 A2A 汇聚点」
+ *    那一刀时，**在家族那一侧**挂。
+ */
+const MOVED_GAPS = [
   {
-    file: 'src/api/webrtc_route.rs',
-    why: 'WebRTC 转发把 offer 塞给叶区的 tasks/send，绕过 ToolRegistry',
-    when: 'P1（把 gate 挂到出站 A2A 汇聚点）',
+    from: 'src/api/webrtc_route.rs',
+    to: 'synapse/src/a2a/webrtc.rs :: a2a_tasks_send_endpoint（家族 crate）',
+    why: '端脑不再自己拼 tasks/send 地址 ⇒ 端脑这一格不再是缺口；出站那一跳搬到家族级 ⇒ 缺口跟着搬家，没被罩住',
+    when: 'P1（把 gate 挂到出站 A2A 汇聚点 —— 家族 crate 那一侧）',
   },
 ];
+
+/**
+ * **已知缺口清单的两格判决** —— 抽成纯函数，才有一处能被自检量。
+ *
+ * ⚠️ 两格必须**逐字不同形**（与「判不了 vs 判红」同一族）：
+ *   ① **过期**（stale）：清单里登记了，可那儿**已经没有**这个缺口了
+ *      ⇒ ⇒ 实现搬走了／被罩住了 ⇒ ⇒ **清单要更新**（不是「缺口没了」的证明 ——
+ *      缺口可能搬到了别的仓 ⇒ 那一格归 MOVED_GAPS 管）。
+ *   ② **未登记**（unlisted）：那儿**确实有**缺口，可清单里没有
+ *      ⇒ ⇒ **真红**（不许因为「反正有已知缺口」就放过）。
+ */
+export function evaluateGaps(knownGaps, seenGapFiles, uncovered) {
+  const gapFiles = new Set(knownGaps.map((g) => g.file));
+  const stale = [];
+  for (const g of knownGaps) if (!seenGapFiles.has(g.file)) stale.push(g.file);
+  const unlisted = uncovered.filter((u) => !gapFiles.has(u.file));
+  return { stale, unlisted };
+}
 
 /**
  * 能力调用点的三种形态。
@@ -461,17 +500,16 @@ function runGate(sourceRoot) {
       uncovered.push({ file: rel, ...site, why: cov.why });
     }
   }
-  for (const u of uncovered) {
+  const gapVerdict = evaluateGaps(KNOWN_GAPS, seenGapFiles, uncovered);
+  for (const u of gapVerdict.unlisted) {
     violations.push(
       '能力调用点没有被 gate 罩住: ' + u.file + ':' + u.line + ' (' + u.kind + ') —— ' + u.why
     );
   }
-  for (const g of KNOWN_GAPS) {
-    if (!seenGapFiles.has(g.file)) {
-      violations.push(
-        '已知缺口清单已过期: ' + g.file + ' —— 那里现在要么被罩住了、要么调用点没了 ⇒ 请更新清单'
-      );
-    }
+  for (const f of gapVerdict.stale) {
+    violations.push(
+      '已知缺口清单已过期: ' + f + ' —— 那里现在要么被罩住了、要么调用点没了 ⇒ 请更新清单'
+    );
   }
 
   // ── 检查 6：入站的代执行路由必须**自己**过 gate ──────────────
@@ -513,6 +551,10 @@ function runGate(sourceRoot) {
 
   notes.push('扫了 ' + files.length + ' 个 .rs 文件');
   notes.push('已知缺口（绕过 dispatch 的能力调用点）: ' + KNOWN_GAPS.length + ' 条');
+  notes.push('已知缺口**搬家**（实现搬到家族 crate ⇒ 缺口跟着搬，**仍未被罩住**）: ' + MOVED_GAPS.length + ' 条');
+  for (const g of MOVED_GAPS) {
+    notes.push('  缺口搬家: ' + g.from + ' ⇒ ' + g.to + ' —— ' + g.why);
+  }
 
   return { violations, notes, scanned: files.length };
 }
@@ -618,6 +660,39 @@ function selfTest() {
   ));
   check('样本13：门真的没了 ⇒ ⇒ 判红（尺子的牙还在）', !seamGone.ok);
 
+  // ⚠️ **已知缺口清单是活账** —— 两格必须**逐字不同形**：
+  //   ① 清单里登记了、那儿**没有**缺口了 ⇒ ⇒ 「清单已过期」（红，但**不是**「缺口回来了」）；
+  //   ② 清单里**没有**、那儿**确实有**缺口 ⇒ ⇒ **真红**（不许因为「反正有已知缺口」就放过）。
+  // 这一格钉住「删清单条目」这件事：只删清单不许把债一起删掉 ⇒ 缺口要**搬家**、
+  // 要**记下搬到哪儿**（MOVED_GAPS）。
+  const gapsStale = evaluateGaps(
+    [{ file: 'src/api/webrtc_route.rs' }],
+    new Set(),
+    []
+  );
+  check('样本14：清单里的那条那儿已经没有缺口了 ⇒ ⇒ 判「清单已过期」（红）',
+    gapsStale.stale.length === 1 &&
+    gapsStale.stale[0] === 'src/api/webrtc_route.rs' &&
+    gapsStale.unlisted.length === 0);
+
+  const gapsUnlisted = evaluateGaps(
+    [{ file: 'src/flow/adapter/a2a.rs' }],
+    new Set(['src/flow/adapter/a2a.rs']),
+    [{ file: 'src/api/webrtc_route.rs', line: 12, kind: 'a2a-tasks-send-url', why: '绕过 dispatch' }]
+  );
+  check('样本15：清单里**没有**、那儿**确实有**缺口 ⇒ ⇒ 判「未登记」的真红',
+    gapsUnlisted.unlisted.length === 1 &&
+    gapsUnlisted.unlisted[0].file === 'src/api/webrtc_route.rs' &&
+    gapsUnlisted.stale.length === 0);
+
+  const gapsAligned = evaluateGaps(
+    [{ file: 'src/flow/adapter/a2a.rs' }],
+    new Set(['src/flow/adapter/a2a.rs']),
+    []
+  );
+  check('样本16：清单与现场逐字对得上 ⇒ ⇒ 两格都空（绿）',
+    gapsAligned.stale.length === 0 && gapsAligned.unlisted.length === 0);
+
   if (failed) {
     console.error('\n自检失败: ' + failed + ' 条 ⇒ 探测器坏了（退出码 2）');
     process.exit(2);
@@ -647,6 +722,7 @@ for (const n of result.notes) console.log('· ' + n);
 if (result.violations.length === 0) {
   console.log('✓ 工具调用的拦截点接缝完整');
   console.log('  （已知缺口 ' + KNOWN_GAPS.length + ' 条：那些是 P1 的活，不是「修好了」的证明）');
+  console.log('  （已知缺口**搬家** ' + MOVED_GAPS.length + ' 条：缺口跟着实现搬了家，**没有被罩住** ⇒ 那一刀在家族 crate 那一侧）');
   process.exit(0);
 }
 console.error('\n✗ 拦截点闸红了 ' + result.violations.length + ' 条：');

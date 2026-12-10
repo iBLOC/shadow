@@ -1927,6 +1927,54 @@ Future<void> stream() async {
 }`],
     want: 'red',
   },
+  {
+    // ⚠️ **Dart 级联形状（`..headers.addAll(…)`）也是「钥匙挂在下一跳」那一族** ——
+    // 真现场三处（device_benchmark.dart:494／companion_vad.dart:113／
+    // vad_self_test.dart:377）**真的递了钥匙**，但旧尺子只认「带 receiver 的
+    // 标识符」形状（`request.headers.addAll(…)`）⇒ ⇒ 那三处的 headersText 恒为
+    // `""`（BLIND）⇒ ⇒ ⇒ **三个真绿被读成假红**（真现场都被报成「这一跳没递
+    // 任何头」）。通形：**同一语义有两种语法形状，判据必须两种都量**。
+    name: 'D43 级联形状（`..headers.addAll(…)`）递真凭据 ⇒ 绿（旧尺子读成红＝假红）',
+    files: [`Future<void> send() async {
+  final request = http.Request('POST', Uri.parse('http://127.0.0.1:60080/models/providers'))
+    ..headers.addAll({'X-Admin-Token': adminToken()});
+  final r = await request.send();
+  print(r.statusCode);
+}`],
+    want: 'green',
+  },
+  {
+    // ⚠️ **级联形状不许变成「一律放过」** —— 这一格钉住负控：级联形状递一个
+    // **没有凭据**的 map ⇒ 仍是红（尺子退化 ⇒ 这一格从红滑进绿 ⇒ 自检恰好红一条）。
+    name: 'D44 级联形状递的 map 里**没有凭据** ⇒ 仍是红（不许因为认得级联就放过）',
+    files: [`Future<void> send() async {
+  final request = http.Request('POST', Uri.parse('http://127.0.0.1:60080/models/providers'))
+    ..headers.addAll({'Content-Type': 'application/json'});
+  final r = await request.send();
+  print(r.statusCode);
+}`],
+    want: 'red',
+  },
+  {
+    // ⚠️ **级联形状里的「条件递」不许读成绿** —— 真现场那三处就是这个读数
+    // （真递了钥匙，但钥匙挂在条件里 ⇒ 拿不到就不带）。尺子若把「条件递」算成
+    // 绿 ⇒ **假绿**（「拿不到就不带凭据」被写成「带了凭据」）⇒ ⇒ 这一格钉住
+    // 诚实的读数。
+    name: 'D45 级联形状递的钥匙挂在条件里 ⇒ 条件递（不许读成绿）',
+    files: [`Map<String, String> _headers(String token) {
+  final h = <String, String>{};
+  if (token.isNotEmpty) h['X-Admin-Token'] = token;
+  return h;
+}
+
+Future<void> send() async {
+  final request = http.Request('POST', Uri.parse('http://127.0.0.1:60080/models/providers'))
+    ..headers.addAll(_headers(token));
+  final r = await request.send();
+  print(r.statusCode);
+}`],
+    want: 'conditional',
+  },
 ];
 
 function runDartSelfTest() {
