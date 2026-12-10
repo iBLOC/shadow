@@ -58,21 +58,76 @@ try {
 }
 const channels = (table && table.channels) || [];
 
-/** 构建期前置条件满足吗？ */
+/** 一个可执行文件在不在 PATH 里？ */
+function probeWhere(name) {
+  const probe = process.platform === 'win32'
+    ? spawnSync('cmd', ['/c', 'where ' + name], { encoding: 'utf8' })
+    : spawnSync('sh', ['-c', 'command -v ' + name], { encoding: 'utf8' });
+  const out = (probe.stdout || '').trim();
+  return { ok: probe.status === 0 && out.length > 0, detail: out.split(/\r?\n/)[0] || '' };
+}
+
+/** libclang 在不在？（llama-cpp-rs 的 bindgen 要它 —— 缺了在 build.rs 就挂） */
+function probeLibclang() {
+  if (process.env.LIBCLANG_PATH && existsSync(process.env.LIBCLANG_PATH)) {
+    return { ok: true, detail: 'LIBCLANG_PATH=' + process.env.LIBCLANG_PATH };
+  }
+  const names = process.platform === 'win32' ? ['libclang.dll'] : ['libclang.so', 'libclang.so.1'];
+  const pathEnv = process.env.PATH || '';
+  for (const dir of pathEnv.split(process.platform === 'win32' ? ';' : ':')) {
+    if (!dir) continue;
+    for (const n of names) {
+      const p = join(dir, n);
+      if (existsSync(p)) return { ok: true, detail: p };
+    }
+  }
+  const cfg = probeWhere('llvm-config');
+  return { ok: cfg.ok, detail: cfg.ok ? cfg.detail : 'PATH 里没有 libclang（也没有 llvm-config）' };
+}
+
+/** C++ 工具链在不在？（Windows 上＝装了 C++ 工具的 Visual Studio；别的平台＝c++／g++） */
+function probeCxx() {
+  if (process.platform === 'win32') {
+    const vs = vsInstallPath();
+    if (vs) return { ok: true, detail: vs };
+    return { ok: false, detail: '没找到装了 C++ 工具的 Visual Studio（vswhere 查不到）' };
+  }
+  for (const c of ['c++', 'g++', 'clang++']) {
+    const r = probeWhere(c);
+    if (r.ok) return { ok: true, detail: r.detail };
+  }
+  return { ok: false, detail: 'PATH 里没有 c++／g++／clang++' };
+}
+
+/**
+ * 构建期前置条件满足吗？
+ *
+ * ⚠ **2026-12-10 扩了一档**：这一刀让**每个引擎都进每个渠道** ⇒ ⇒ 而
+ * llamacpp 那一档**构建期要 cmake ＋ C++ 工具链 ＋ libclang** ⇒ ⇒ 若这里
+ * 只会认「nvcc」⇒ ⇒ 那条前置条件会被当成「不认识」⇒ ⇒ **每一档都判不满足**
+ * ⇒ ⇒ 发行链直接瘫掉 ⇒ ⇒ ⇒ 而「瘫掉」长得像「门坏了」⇒ ⇒ ⇒ 真因被藏起来。
+ * ⇒ ⇒ 所以：**需求串里点名的每一件，都要真的在**；一件都不认识 ⇒ ⇒ 判不满足
+ * （**fail-closed**：不认识 ≠ 当它满足）。
+ */
 function requirementMet(req) {
-  if (req === 'nvcc') {
-    const probe = process.platform === 'win32'
-      ? spawnSync('cmd', ['/c', 'where nvcc'], { encoding: 'utf8' })
-      : spawnSync('sh', ['-c', 'command -v nvcc'], { encoding: 'utf8' });
-    const found = probe.status === 0 && (probe.stdout || '').trim().length > 0;
+  const text = String(req).toLowerCase();
+  const probes = [];
+  if (text.includes('nvcc')) probes.push(['nvcc', probeWhere('nvcc')]);
+  if (text.includes('cmake')) probes.push(['cmake', probeWhere('cmake')]);
+  if (text.includes('ninja')) probes.push(['ninja', probeWhere('ninja')]);
+  if (text.includes('libclang')) probes.push(['libclang', probeLibclang()]);
+  if (text.includes('c++ 工具链') || text.includes('c++ 工具链')) probes.push(['C++ 工具链', probeCxx()]);
+  if (!probes.length) {
+    return { ok: false, detail: '不认识的前置条件：' + req + '（不许当它满足 —— fail-closed）' };
+  }
+  const missing = probes.filter(([, p]) => !p.ok);
+  if (missing.length) {
     return {
-      ok: found,
-      detail: found
-        ? 'nvcc 在 PATH 里（' + (probe.stdout || '').trim().split(/\r?\n/)[0] + '）'
-        : 'nvcc **不在** PATH 里',
+      ok: false,
+      detail: missing.map(([n, p]) => n + ' **不在**（' + (p.detail || '查不到') + '）').join('；'),
     };
   }
-  return { ok: false, detail: '不认识的前置条件：' + req };
+  return { ok: true, detail: probes.map(([n, p]) => n + ' ✔（' + (p.detail || '') + '）').join('；') };
 }
 
 /** 这一档能不能在这个平台上发？（平台的 GPU 后端与这一档的后端必须一致） */
@@ -121,7 +176,23 @@ for (const ch of ordered) {
     // ⚠ 退档的目标是**渠道表点名的那个 CPU 渠道**，不是「这一档自己」。
     const targetId = String(rel.missing_requirement_behavior || '').replace(/^fallback-to-/, '').replace(/-and-say-so$/, '');
     const target = candidates.find((c) => c.id === targetId);
-    if (target && !degraded) degraded = { target, unmet, from: ch.id };
+    if (target && !degraded) {
+      // ⚠⚠️ **退档的目标自己也得编得过** —— 2026-12-10 实测：这一刀让每个引擎都进
+      //   每个渠道 ⇒ ⇒ desktop-cpu 现在也要 cmake ＋ C++ 工具链 ＋ libclang ⇒ ⇒
+      //   ⇒ 一台没有 CMake 的机器上，GPU 档退到 CPU 档 ⇒ ⇒ 而 CPU 档**也编不过**
+      //   ⇒ ⇒ 若这里不查，退档就会把「编不出来的档」当成退路 ⇒ ⇒ **静默编出
+      //   一个缺腿的产物** ⇒ ⇒ ⇒ 失败长得像成功。
+      const targetUnmet = [];
+      for (const r of (target.release && target.release.requires) || []) {
+        const m = requirementMet(r);
+        if (!m.ok) targetUnmet.push(r + '（' + m.detail + '）');
+      }
+      if (targetUnmet.length) {
+        notes.push(target.id + '：**退档目标自己的前置条件也不满足** —— ' + targetUnmet.join('、') + ' ⇒ ⇒ 不许拿它当退路（会静默编出一个缺腿的产物）');
+      } else {
+        degraded = { target, unmet, from: ch.id };
+      }
+    }
     continue;
   }
   chosen = ch;

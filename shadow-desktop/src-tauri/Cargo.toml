@@ -49,7 +49,7 @@ tauri-build = { version = "~2.6", features = [] }
 # ⚠ **不进 default**：`flash-attn`／`cuda` 在**构建期**要 nvcc ⇒ ⇒
 # 进了 default ⇒ ⇒ 没有 CUDA toolkit 的机器（与 CI runner）全都编不过 ⇒ ⇒
 # 出厂默认必须仍是 CPU。发行 GPU 档时显式加 `--features flash-attn`。
-default = ["face-embedding", "speaker-embedding", "voxcpm", "sherpa"]
+default = ["face-embedding", "speaker-embedding", "voxcpm", "sherpa", "litert", "llamacpp", "mistralrs", "ocr", "ort", "tract"]
 cuda = ["encephalon/cuda"]
 # 人脸能力（2026-11-25 刀 11）—— 桌面端这一跳的转发。
 #
@@ -78,6 +78,12 @@ voxcpm = ["encephalon/voxcpm"]
 # 42 MB 的 VITS 断网/大模型没下完时能出声。**TTS 权重不打包**（用户到模型管理页下载）。
 sherpa = ["encephalon/sherpa"]
 # FA 蕴含 CUDA：**每跳都显式写**（不许靠下游传递，更不许靠「反正 FA 自己会带」）。
+litert = ["encephalon/litert"]
+llamacpp = ["encephalon/llamacpp"]
+mistralrs = ["encephalon/mistralrs"]
+ocr = ["encephalon/ocr"]
+ort = ["encephalon/ort"]
+tract = ["encephalon/tract"]
 flash-attn = ["encephalon/flash-attn", "cuda"]
 #
 # ⚠⚠️ **这一档在构建期要 CUDA 工具链（nvcc）** ⇒ ⇒ ① 发行 GPU 档的机器／runner

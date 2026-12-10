@@ -219,12 +219,12 @@
     {
       "id": "mage_vl",
       "family": "neuron-rust",
-      "label": "neuron mage_vl 多模态腿",
+      "label": "neuron mage_vl 多模态腿（**不是执行后端** ⇒ ⇒ 它是 candle 引擎上的模型族 ⇒ ⇒ 需要的 feature 是 candle —— neuron 侧**没有** mage_vl 这个 Cargo 特性 ⇒ ⇒ 要求一个不存在的 feature ＝ 永远打不开的门）",
       "accel_switches": [
         "device=cpu"
       ],
       "neuron_features": [
-        "mage_vl"
+        "candle"
       ],
       "source": [
         "neuron:src/models/supported.rs@(engine_impl: \"mage_vl\")"
@@ -247,12 +247,12 @@
     {
       "id": "moss-image",
       "family": "neuron-rust",
-      "label": "neuron 文生图腿（moss_image）",
+      "label": "neuron 文生图腿（moss_image，**跑在 candle 上** ⇒ ⇒ 需要的 feature 是 candle —— neuron 侧**没有** moss-image 这个 Cargo 特性 ⇒ ⇒ 要求一个不存在的 feature ＝ 永远打不开的门）",
       "accel_switches": [
         "device=cpu"
       ],
       "neuron_features": [
-        "moss-image"
+        "candle"
       ],
       "source": [
         "neuron:src/models/supported.rs@(engine_impl: \"moss-image\")"

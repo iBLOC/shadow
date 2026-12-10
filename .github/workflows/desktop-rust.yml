@@ -132,7 +132,16 @@ jobs:
             libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
             protobuf-compiler \
             libpipewire-0.3-dev \
-            libgbm-dev libegl1-mesa-dev
+            libgbm-dev libegl1-mesa-dev \
+            cmake ninja-build libclang-dev
+          # ⚠⚠️ **cmake ＋ ninja ＋ libclang —— 因为桌面 crate 的 default 档现在带
+          # llamacpp**（2026-12-10：用户裁决「neuron 的每个引擎只要是支持的都要
+          # 在 Android 打包时编译进去 其他系统同理」⇒ ⇒ 桌面端同理）⇒ ⇒ 而
+          # llama-cpp-rs 的 build.rs **自己编 llama.cpp**（cmake ＋ C++ 工具链）
+          # ＋ bindgen 要 libclang ⇒ ⇒ ⇒ 缺这三样 ⇒ ⇒ 这个 job 在 build.rs
+          # 就挂 ⇒ ⇒ 连 Rust 错都到不了 ⇒ ⇒ ⇒ 「不是代码坏了，是工具链没接」。
+          # ⇒ ⇒ **装上不等于用了** ⇒ ⇒ 断言它们真的在（下面那一步）。
+          command -v cmake && command -v ninja && (llvm-config --version || ls /usr/lib/llvm-*/lib/libclang.so*)
 
       # ⚠️ runner 磁盘：预装工具合计 ~10GB，而本 job 要编整栈 + tauri ⇒ ⇒ 磁盘写满时
       #   runner 会被直接掐掉（「No space left on device」⇒ ⇒ 日志都传不回来）。

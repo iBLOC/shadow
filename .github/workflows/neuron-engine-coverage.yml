@@ -1,0 +1,83 @@
+name: neuron-engine-coverage
+
+# ⚠ **它守的是什么** —— 用户裁决（2026-12-10，逐字）：
+#   「neuron 的每个引擎只要是支持的都要在 Android 打包时编译进去 其他系统同理」
+#   ⇒ ⇒ 这一道闸判的是：**产品支持的每一个执行后端 ⇒ ⇒ 有没有进每个渠道的产物**
+#   ⇒ ⇒ 少一枚就红（渠道表／后端目录／neuron 的 feature 表三处对不上就红）。
+#
+# ⚠ **为什么单独成文件**（与 architecture-claims.yml 同理）：ci.yml ＋
+#   unwired-gates.yml 都是**共享文件**（并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒
+#   接线面**零共享**。
+#
+# ⚠ **要读 neuron 仓** —— 「那一枚 feature 真的存在吗」⇒ ⇒ 判据源是 neuron 的
+#   Cargo.toml（cargo 的口径）⇒ ⇒ 检一份 neuron 即可（钉版与 neuron-accel-chain.yml
+#   那份一致 ⇒ ⇒ 改一处就要改两处）。
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: 引擎覆盖闸（每个引擎都要进每个渠道 ＋ 自检）
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # ⚠️ 判读落盘路径（**仓外**）—— 落在仓根会污染被测面。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+        with:
+          path: shadow
+
+      - name: Require cross-repo token
+        env:
+          IBLOC_TOKEN: ${{ secrets.IBLOC_TOKEN }}
+        shell: bash
+        run: |
+          if [ -z "$IBLOC_TOKEN" ]; then
+            echo "::error::secrets.IBLOC_TOKEN is not configured."
+            echo "::error::neuron 是私有仓 ⇒ ⇒ 默认的 GITHUB_TOKEN 检不出来 ⇒ ⇒ 这一格判不了。"
+            exit 1
+          fi
+
+      # ⚠️ **落在工作区根**（不是 shadow/ 里）⇒ ⇒ 闸默认找「仓的同级目录」
+      #   （../neuron）⇒ ⇒ 这样它找得到 ⇒ ⇒ 判据源才不是空的。
+      - name: Checkout neuron
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/neuron
+          path: neuron
+          ref: c14b77fd65bdb290ba113c558022b5d7f8308cfe
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # ⚠️ **判据要用的 cargo 在** ⇒ ⇒ 判据源是 neuron's feature 表（cargo 的口径）。
+      - name: 断言 cargo 在（判据源要它）
+        run: |
+          set -eu
+          command -v cargo
+          cargo --version
+
+      # ⚠️ **两步都要跑** —— 判据自检（证明这道闸**真的会红**）＋ 真判。
+      - name: 闸自检（注入漂移必须恰好红一条）
+        run: node shadow/scripts/check-neuron-engine-coverage.mjs --self-test
+
+      - name: 引擎覆盖闸（真判）
+        run: node shadow/scripts/run-gate-once.mjs --strict scripts/check-neuron-engine-coverage.mjs
+
+      # ⚠️ 收尾：把这一盏灯「绿得有多真」写出来（真判 N ｜ 判不了 K ｜ 红 M）。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node shadow/scripts/lib/gate-tally.mjs --report
+
