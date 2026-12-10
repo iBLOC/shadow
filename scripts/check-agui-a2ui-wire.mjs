@@ -176,6 +176,15 @@ import { sibling } from './lib/sibling-repo.mjs';
 const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
+/**
+ * ⚠️ **本闸量的是「ADK 2.0 兼容面」里的**桥接面**（1.x ↔ 2.0）** —— I5／J3／J4 量的是总线暂停事件、
+ *   暂停载荷、引擎按 id 配对续跑、`ResumeInfo` 带 id。
+ * ⚠️ **「退役族不许回来」那一格不归本闸**（本闸没红是正常的 —— 那些路径仍在 master）：
+ *   ① synapse `tests/adk2_compat_surface.rs` 的 **P4 格**（判**代码形状**）；
+ *   ② 父仓 `scripts/check-adk2-official-names.mjs` 的 **N17**（判**名字面量**）。
+ * ⇒ ⇒ 三道闸各管一面，合起来才是完整读数。详见父仓文档 §8。
+ */
+
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
 export const RULE_COUNT = 32;
 
@@ -836,6 +845,19 @@ export function evaluate(sources) {
         'Paused 那条实现链现编了一枚 UUID ⇒ ⇒ 线上的 id 不是引擎那枚（裸 Interrupted 的兜底臂除外——那一版没有官方 id）');
     }
   }
+
+  // ── 本闸量的是**哪一面**（2026-12-09 补的指路注释；判据一个字没动）────────────
+  // ⚠️ **本闸只判「桥接面」（1.x ↔ 2.0）** —— I5／J3／J4 量的都是**桥接面**：总线的暂停事件、暂停载荷、
+  //   引擎按 id 配对续跑、`ResumeInfo` 带 id ⇒ ⇒ 这些路径**仍在** master ⇒ ⇒ **本闸没红是正常的**。
+  // ⚠️ **「退役族不许回来」那一格不归本闸** —— 它由**两道别的闸**判：
+  //   ① **synapse** `tests/adk2_compat_surface.rs` 的 **P4 格**（剥注释判**代码形状**：退役的类型名不许再被
+  //      `adk` 导出、退役的模块名不许再被挂回 `compose`、不许再挂 `multiagent`；负控＝新面必须仍在）；
+  //   ② **父仓** `scripts/check-adk2-official-names.mjs` 的 **N17**（把 synapse 的 `src` ∪ `tests` 剥注释后
+  //      搜退役族**名字面量** ⇒ ⇒ 名字重新出现 ＝ 旧面回归；退出码 1 是阻断级）。
+  // ⇒ ⇒ **三道闸各管一面，合起来才是「ADK 2.0 兼容面」的完整读数**；本闸管的是其中**一面**。
+  // ⚠️ **不许靠放宽本闸的判据来让别的面变绿** —— 各面各由各自的闸负责。
+  // 文档：父仓 `docs/superpowers/architecture/2026-11-18-adk2-protocol-compat-assessment.md` §8。
+  // ──────────────────────────────────────────────────────────────────────────
 
   // I5 —— 1.x 总线上必须有暂停事件（官方 RequestInput 原样上车）
   if (hits(busEventSrc, 'Paused') === 0 || hits(busEventSrc, 'request: RequestInput') === 0) {
