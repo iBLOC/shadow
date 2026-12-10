@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
+import 'endbrain_endpoint.dart';
 import 'telencephalon/telencephalon_client.dart';
 import '../l10n/current_l10n.dart';
 
@@ -60,7 +61,10 @@ class SessionTransferService {
 
   SessionTransferService({http.Client? client, String? baseUrl, TelencephalonClient? telencephalon})
     : _client = client ?? http.Client(),
-      _localUrl = baseUrl ?? 'http://localhost:60080',
+      // ⚠️ **没有默认端口**（2026-12-10，桌面端随机端口那一刀）—— 桌面端
+      // 那张面的端口**运行时才知道** ⇒ ⇒ 「没配」就是**真的没配**
+      // （空）⇒ ⇒ **不许**兜底到任何端口。
+      _localUrl = baseUrl ?? unconfiguredEndpoint,
       _telencephalon = telencephalon;
 
   String get localBaseUrl => _localUrl;
@@ -94,15 +98,33 @@ class SessionTransferService {
   }) async {
     final peers = <DiscoveredPeer>[];
 
-    final localPeer = DiscoveredPeer(
-      id: 'local',
-      name: currentL10n().deviceThisMachine,
-      host: 'localhost',
-      port: 60080,
-      capabilities: [],
-      isLocal: true,
-    );
-    peers.add(localPeer);
+    // ⚠️ **「本机」那一枚从**实际地址**取**（2026-12-10）——
+    // 以前这里是**凭空造**的 `localhost:60080` ⇒ ⇒ 那是一个**假 peer**
+    // （那个口上也许什么都没有）⇒ ⇒ 探测它必然失败 ⇒ ⇒ 失败长得像成功。
+    //
+    // ⇒ ⇒ 现在从**端脑 client 实际在用的地址**取（内嵌端脑接管期间就是
+    // 那台**随机端口**的端脑面；没接管就是用户配的那个）⇒ ⇒ 配了才有，
+    // 没配**就没有这一枚**（**不许**兜底任何端口）。
+    final localAddr = hostPortOfUrl(_telencephalon?.baseUrl) ??
+        hostPortOfUrl(_localUrl);
+    if (localAddr != null) {
+      peers.add(
+        DiscoveredPeer(
+          id: 'local',
+          name: currentL10n().deviceThisMachine,
+          host: localAddr.host,
+          port: localAddr.port,
+          capabilities: const [],
+          isLocal: true,
+        ),
+      );
+    } else {
+      // ⚠️ **出声**（不许静默）—— 没配 ⇒ ⇒ 没有「本机」这一枚。
+      ErrorReporter.report(
+        tag: 'session_transfer_service',
+        error: '端脑面还没配 ⇒ ⇒ 「本机」那一枚没法从实际地址取出来',
+      );
+    }
 
     if (_telencephalon != null) {
       try {
@@ -159,6 +181,11 @@ class SessionTransferService {
   }
 
   Future<SessionExport> exportSession(String sessionId) async {
+    // ⚠️ **地址没配就报错**（不许兜底任何端口）—— 桌面端那张面的端口
+    // 运行时才知道 ⇒ ⇒ 「没配」⇒ ⇒ **明确报错**，不许拼出相对 URI。
+    if (!isEndpointConfigured(_localUrl)) {
+      throw StateError(endpointNotConfiguredMessage);
+    }
     final response = await _client.get(
       Uri.parse('$_localUrl/api/sessions/$sessionId/export'),
       headers: _doorHeaders(jsonBody: true),

@@ -18,8 +18,9 @@ import '../generated/l10n/app_localizations.dart';
 /// ⚠️ 这里以前走的是 `PrefrontalClient.getTasks()` —— 前额叶方言的
 /// `/hippocampus/api/tasks`。那条路在手机上**必然失败**，两个原因叠在
 /// 一起：
-/// 1. `PrefrontalClient` 的 baseUrl 恒为 `http://localhost:60080` ——
-///    那是**桌面 sidecar** 的端口，手机上没人监听；
+/// 1. `PrefrontalClient` 的 baseUrl 恒为**未配置**（那时还写死成
+///    `http://localhost:60080` —— 那是**桌面 sidecar** 的端口，手机上没人
+///    监听）；
 /// 2. ⚠️ **2026-12-09 订正**：原文写「移动端**不编本地海马体**」⇒ ⇒ **已作废**
 ///    （发行默认档 `mobile-memory` 带海马体 ⇒ ⇒ `/hippocampus/*` 那张面挂着）。
 ///    真正让那条路失败的是**地址**（第 1 条）与**端点归属**：`tasks` 属端脑面的
@@ -670,8 +671,12 @@ class _TaskErrorBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      padding: const EdgeInsets.all(12),
+      // ⚠️ **上下留白收紧**（2026-12-10）—— 横幅是**竖向**占位的 ⇒ ⇒ 它
+      // 每多占一行，就把**看板列**（那根自己的 Column）挤进它的**已知欠账**
+      // （见 `task_add_dialog_keyboard_test` 文件头）⇒ ⇒ 横幅不许吃竖向
+      // 空间 ⇒ ⇒ 留白收紧（横向不变）。
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: AppColors.error.withOpacity(0.1),
         borderRadius: BorderRadius.circular(12),
@@ -694,11 +699,29 @@ class _TaskErrorBanner extends StatelessWidget {
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
+                    // ⚠️ **族标签也要封顶**（2026-12-10）—— 这一句族文案是
+                    // **整句话**（实测 en-US 的 notConfigured 那一族是 9 行
+                    // ⇒ ⇒ 181.5×153）⇒ ⇒ 横幅直接吃掉 188px 竖向空间
+                    // ⇒ ⇒ 看板列被挤到 **62px** 高 ⇒ ⇒ 它自己溢出 52px
+                    // ⇒ ⇒ 「任务读不到」这件事 ⇒ ⇒ 把整块看板压塌。
+                    // ⇒ ⇒ 封顶两行（省略号）⇒ ⇒ 原文仍在（下面那行原文
+                    //     ＋ ErrorReporter 的日志里都还在）⇒ ⇒ 不说假话。
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 Text(
                   message,
                   style: const TextStyle(color: AppColors.error, fontSize: 12),
-                  maxLines: 2,
+                  // ⚠️ **有族标签时原文只给一行**（2026-12-10）—— 族标签
+                  // 已经说清「是哪一族」了 ⇒ ⇒ 原文再占两行 ⇒ ⇒ 横幅
+                  // **变高一行** ⇒ ⇒ 把**看板列**挤进它自己的溢出阈值
+                  // （那根 Column 的欠账见 `task_add_dialog_keyboard_test`
+                  // 文件头：「实测 h=88 时溢出 26px」）⇒ ⇒ 「有码 ⇒ 多一
+                  // 行」会变成**布局回归**⇒ ⇒ **总行数封顶**（族标签 ≤2 行
+                  // ＋ 原文 ≤1 行 ⇒ ⇒ **共 ≤3 行**）⇒ ⇒ 横幅的高度有界。
+                  // ⚠️ 原文**仍在**（`find.textContaining` 仍能取到；完整
+                  //   原文在日志里）⇒ ⇒ 不许把错误吃掉。
+                  maxLines: failureLabel != null ? 1 : 2,
                   overflow: TextOverflow.ellipsis,
                 ),
               ],

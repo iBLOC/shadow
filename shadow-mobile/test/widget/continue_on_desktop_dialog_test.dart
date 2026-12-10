@@ -13,7 +13,7 @@ void main() {
   testSetup();
 
   group('ContinueOnDesktopDialog Widget Tests', () {
-    testWidgets('renders dialog with local peer pre-selected', (
+    testWidgets('没配端脑地址时：不会凭空出现一个 localhost peer（失败长得像成功）', (
       WidgetTester tester,
     ) async {
       final mockClient = MockClient((request) async {
@@ -62,6 +62,68 @@ void main() {
 
       expect(find.text('Continue on Desktop'), findsOneWidget);
       expect(find.text('Hand off'), findsOneWidget);
+
+      // ⚠️ **不许**凭空造一个 `localhost:60080` 的假 peer（2026-12-10：
+      // 桌面端那张面的端口运行时才知道 ⇒ ⇒ 兜底一个固定端口就是骗人
+      // ⇒ ⇒ 「连不上」会长得像「连上了别的东西」）。
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(Scaffold)),
+      );
+      final state = container.read(continueDesktopProvider);
+      expect(
+        state.peers.any((p) => p.host == 'localhost' && p.port == 60080),
+        isFalse,
+      );
+      expect(state.peers, isEmpty);
+    });
+
+    testWidgets('配了端脑地址时：「本机」那一枚显示的是**实际地址**', (
+      WidgetTester tester,
+    ) async {
+      final mockClient =
+          MockClient((request) async => http.Response('{}', 404));
+
+      final service = SessionTransferService(
+        client: mockClient,
+        baseUrl: 'http://127.0.0.1:43210',
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sessionTransferServiceProvider.overrideWithValue(service),
+            continueDesktopProvider.overrideWith(
+              (ref) => ContinueDesktopNotifier(service, 'test-session'),
+            ),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('en')],
+            locale: const Locale('en'),
+            home: Builder(
+              builder: (context) {
+                return Scaffold(body: _TestDialogContent());
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(Scaffold)),
+      );
+      final state = container.read(continueDesktopProvider);
+      final local = state.peers.where((p) => p.isLocal).toList();
+
+      expect(local.length, 1);
+      expect(local.single.port, 43210);
+      // ⇒ ⇒ 界面看得见**实际地址**（不是任何固定端口）。
+      expect(find.text('http://127.0.0.1:43210'), findsOneWidget);
     });
 
     testWidgets('shows add manually option when no peers', (
@@ -154,7 +216,10 @@ class _TestDialogContent extends ConsumerWidget {
           Text(l10n.continueDesktopDescription),
           const SizedBox(height: 16),
           if (state.peers.isEmpty)
-            const CircularProgressIndicator()
+            // ⚠️ **不用** `CircularProgressIndicator` —— 它永远在转 ⇒ ⇒
+            // `pumpAndSettle` 永远不会结束（那**不是**产品面的行为：产品面
+            // 那一格是 `_EmptyPeersView`，静态的）⇒ ⇒ 这里用一个静态占位。
+            const Text('no peers')
           else
             ...state.peers.map(
               (peer) => ListTile(

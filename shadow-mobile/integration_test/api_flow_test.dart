@@ -3,10 +3,17 @@ import 'package:integration_test/integration_test.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 
-/// Telencephalon gateway (port 60080) fronts the prefrontal API —
+/// Telencephalon gateway fronts the prefrontal API —
 /// `/api/providers`, `/api/skills`, `/api/agents`, `/api/tasks`,
 /// `/api/mcp/servers` and `/api/conversations` are all served from
 /// here, exactly as `lib/services/prefrontal_client.dart` calls them.
+///
+/// ⚠️ **这一族还指着 `:60080`**（2026-12-10，桌面端随机端口那一刀）——
+/// 桌面端那张面正在改成**随机端口**（端口运行时才知道），而**那一刀尚未
+/// 提交** ⇒ ⇒ 这一族仍靠 `adb reverse tcp:60080 tcp:60080` 桥到宿主那台
+/// ⇒ ⇒ **它依赖桌面端那一刀落地后再改成显式地址**。
+/// ⇒ ⇒ 移动端**产品面**已经不假设任何固定端口了（「没配」就是没配 ⇒ ⇒
+/// 请求会明确报错）—— 这一族是**真机联调**那一档，尚未跟上。
 const String TELE_URL = 'http://localhost:60080';
 const Duration timeout = Duration(seconds: 10);
 

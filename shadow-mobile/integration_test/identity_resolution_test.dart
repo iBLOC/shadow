@@ -32,6 +32,9 @@ void main() {
   test('大脑还没起来 ⇒ 回退 default 桶（兜底，不报错）', () async {
     // 故意**不**起端脑 —— 这就是冷启动早期那一刻的样子。
     final client = TelencephalonClient(baseUrl: 'http://127.0.0.1:59999');
+    // ⚠️ **仍是指着 `:60080`**（2026-12-10，桌面端随机端口那一刀）—— 桌面端
+    // 那一刀**尚未提交** ⇒ ⇒ 这里的地址随那一刀落地后再改成显式的
+    // 「宿主端脑实际在哪个口」。
     final prefrontal = PrefrontalClient(baseUrl: 'http://127.0.0.1:60080');
     final notifier = IdentityNotifier(client, prefrontal);
 
@@ -81,6 +84,9 @@ void main() {
     //    客户端的租户必须落在那个人格桶上。
     final client = TelencephalonClient(baseUrl: 'http://127.0.0.1:$agentPort');
     client.setApiKey(key);
+    // ⚠️ **仍是指着 `:60080`**（2026-12-10，桌面端随机端口那一刀）—— 桌面端
+    // 那一刀**尚未提交** ⇒ ⇒ 这里的地址随那一刀落地后再改成显式的
+    // 「宿主端脑实际在哪个口」。
     final prefrontal = PrefrontalClient(baseUrl: 'http://127.0.0.1:60080');
     final notifier = IdentityNotifier(client, prefrontal);
 

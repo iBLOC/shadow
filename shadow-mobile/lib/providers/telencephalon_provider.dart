@@ -21,7 +21,8 @@ class TelencephalonState {
   /// - 记忆面归**带海马体的那台**。
   /// ⇒ ⇒ 以前这台只能是**远端**（因为内嵌端脑**没编**海马体 ⇒ `/hippocampus/*`
   /// 直接 404）⇒ ⇒ 而**移动端没有任何 UI 能改「后端地址」** ⇒ ⇒ 记忆面
-  /// 恒指默认回环口 `127.0.0.1:60080` ⇒ ⇒ **手机上永远没人监听**
+  /// 恒指**未配置**（**不再是任何固定端口** —— 桌面端那张面的端口运行时
+  /// 才知道）⇒ ⇒ **手机上永远没人监听**
   /// （内嵌端脑用每次启动都变的随机端口）⇒ ⇒ 记忆页必败。
   /// ⇒ ⇒ `mobile-memory` 档（内嵌端脑**带**海马体）之后 ⇒ ⇒ 记忆面
   /// **可以指本机** ⇒ ⇒ 没配远端时它指本机内嵌端脑。
@@ -40,7 +41,11 @@ class TelencephalonState {
   final String? memorySurfaceAdminToken;
 
   const TelencephalonState({
-    this.connection = const TelencephalonConnection(baseUrl: 'http://127.0.0.1:60080'),
+    // ⚠️ **同源** —— 与 `TelencephalonClient.defaultBaseUrl` 同一处常量
+    // （「没配」＝空，**不是**任何固定端口）。
+    this.connection = const TelencephalonConnection(
+      baseUrl: TelencephalonClient.defaultBaseUrl,
+    ),
     this.status = TelencephalonStatus.stopped,
     this.telencephalonId,
     this.defaultAgent,
@@ -191,7 +196,8 @@ class TelencephalonNotifier extends StateNotifier<TelencephalonState> {
     // ⚠️ **为什么不能让它跟着 state 的地址走**：state 的地址是「用户配的
     // 那个」⇒ ⇒ 而**移动端没有任何 UI 能改它**（`setConfiguredEndpoint`
     // 在移动端零调用方）⇒ ⇒ 它的值恒为 `null` ⇒ ⇒ 记忆面恒指
-    // `http://127.0.0.1:60080` ⇒ ⇒ **手机上永远没人监听那个口**
+    // **未配置**（**不再是任何固定端口** —— 桌面端那张面的端口运行时才
+    // 知道）⇒ ⇒ **手机上永远没人监听**
     // （内嵌端脑用的是**每次启动都变的随机端口**）⇒ ⇒ 记忆页必败。
     //
     // ⚠️ **为什么现在能指本机了**：「记忆面必须指远端」这个前提是
@@ -221,11 +227,12 @@ class TelencephalonNotifier extends StateNotifier<TelencephalonState> {
   /// 内嵌大脑放手 ⇒ client 回到「**配置里那个**」。
   ///
   /// ⚠️ 不是回到 `TelencephalonClient.defaultBaseUrl` —— 那是「没配过」
-  /// 的默认值 ⇒ ⇒ 用户配了远端、内嵌大脑一停就被拽回本机默认
-  /// ⇒ 「配了、存了、重启后却不生效」的同一族坑。
+  /// 的值（**未配置**，**不是**任何固定端口）⇒ ⇒ 用户配了远端、内嵌大脑
+  /// 一停就被拽回「没配」⇒ 「配了、存了、重启后却不生效」的同一族坑。
   void releaseAgentSurface() {
     _agentSurfaceOwned = false;
-    // ⚠️ 记忆面也放手 ⇒ 回到「配置里那个」（没配过 ⇒ 默认回环口）。
+    // ⚠️ 记忆面也放手 ⇒ 回到「配置里那个」（没配过 ⇒ **未配置**，
+    // **不是**任何固定端口）。
     state = state.copyWith(clearMemorySurface: true);
     final cfg = AppConfigService();
     _client.setBaseUrl(
@@ -248,6 +255,8 @@ class TelencephalonNotifier extends StateNotifier<TelencephalonState> {
   /// ⚠️ `token` / `shadowKey` 传 **null = 清空**（与设置页「留空即没有」
   /// 一致）⇒ 调用方要表达「保持原样」，就**别用这个方法改钥匙**。
   void setConfiguredEndpoint(String? url, String? token, {String? shadowKey}) {
+    // ⚠️ **没配 ⇒ 未配置**（空），**不是**任何固定端口 ⇒ ⇒ 桌面端那张面
+    // 的端口运行时才知道 ⇒ ⇒ 静默兜底会让失败长得像成功。
     final resolved = (url == null || url.isEmpty)
         ? TelencephalonClient.defaultBaseUrl
         : url;
@@ -273,6 +282,7 @@ class TelencephalonNotifier extends StateNotifier<TelencephalonState> {
   /// **admin token 一起清掉**了 ⇒ 「改个地址，钥匙没了」⇒ 读面 401
   /// ⇒ ⇒ **失败长得像成功**（用户以为自己只是改了地址）。
   void setBaseUrl(String url) {
+    // ⚠️ 同上 —— 空地址 ⇒ **未配置**，**不兜底**任何固定端口。
     final resolved = url.isEmpty ? TelencephalonClient.defaultBaseUrl : url;
     state = state.copyWith(
       connection: TelencephalonConnection(
