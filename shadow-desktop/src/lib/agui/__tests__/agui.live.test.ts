@@ -26,14 +26,16 @@
  * ## 怎么跑
  *
  * ```powershell
- * $env:AGUI_LIVE_URL         = 'http://127.0.0.1:60080'
+ * $env:AGUI_LIVE_URL         = 'http://127.0.0.1:<转发口>'
  * $env:AGUI_LIVE_KEY         = '<shadow key>'
  * $env:AGUI_LIVE_ADMIN_TOKEN = '<admin token>'   # 清理会话用
  * pnpm vitest run src/lib/agui/__tests__/agui.live.test.ts
  * ```
  *
  * ⚠️ 端脑**不必**跑在本机 —— `scripts/prove-agui-live-client.ps1`
- * 会把**手机里那台端脑**（App 内嵌的运行时）用 `adb forward` 转到本机 60080。
+ * 会把**手机里那台端脑**（App 内嵌的运行时）用 `adb forward` 转到本机某个口。
+ * ⇒ ⇒ 那个口**由转发那一步决定**（手机里的脑面端口是**随机的**）
+ * ⇒ ⇒ **别用 60080** —— 本机那个口上坐着**另一张真的端脑面**。
  */
 import { describe, it, expect } from 'vitest';
 

@@ -26,7 +26,9 @@ const http503: BrainProbeResult = { ok: false, kind: 'http', status: 503, messag
 const http401: BrainProbeResult = { ok: false, kind: 'http', status: 401, message: 'telencephalon 401: Unauthorized' };
 
 function face(state: BrainFaceStatus['state'], error?: string): BrainFaceStatus {
-  return { state, addr: '127.0.0.1:60080', error: error ?? null, owned: state === 'listening' };
+  // ⚠️ **样本地址** —— 脑面的口是**系统当场分配**的（端口 0 ⇒ ⇒ 随机）
+  // ⇒ ⇒ 这里用一枚中性的端口 ⇒ ⇒ 免得让人读成「脑面就在 60080」。
+  return { state, addr: '127.0.0.1:54321', error: error ?? null, owned: state === 'listening' };
 }
 
 describe('门的判定 —— 四态', () => {

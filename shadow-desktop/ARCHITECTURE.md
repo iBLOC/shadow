@@ -10,14 +10,14 @@
 ┌─ shadow-desktop 进程 ────────────────────────────────┐
 │  Tauri / wry WebView                                  │
 │    └── React 前端（Zustand / React Router）           │
-│         │  HTTP  127.0.0.1:60080                      │
+│         │  HTTP  127.0.0.1:<port>                      │
 │  Rust sidecar                                          │
 │    ├── 嵌入式大脑  encephalon::Embedded                │
 │    │      thalamus（间脑）+ ACP 总线                   │
 │    │      └── 端脑 telencephalon                       │
 │    │             └── 叶区 temporal / prefrontal / parietal │
 │    │                    └── neuron  127.0.0.1:8085    │
-│    └── telencephalon_http.rs —— 端脑 HTTP 面  :60080    │
+│    └── telencephalon_http.rs —— 端脑 HTTP 面  :<port>   │
 └────────────────────────────────────────────────────────┘
 ```
 
@@ -30,19 +30,19 @@
    - `telencephalon::boot::build_app_state(Some(stack.neuron().as_ref()))` —— 端脑自己的 `AppState` / 会话存储 / 海马体状态；
    - `state.native_lobes.reconfigure(name, stack.neuron_addr())` —— 把三个叶区的 LLM 端点改到 `:8085`；
    - `telencephalon::api::build_full_app(state, conv_store, Some(neuron.router()), Some(hippocampus.router()))`；
-   - bind `127.0.0.1:60080`。**端口被占用不算错** —— 那说明外面已经有一台端脑在跑，前端正该连那台。
+   - bind `127.0.0.1:0` ⇒ ⇒ **端口由系统当场分配**（每次启动都不一样）⇒ ⇒ 那个口上坐的**只可能是我们自己** ⇒ ⇒ **不再**与外面那台端脑抢口 —— 本机实测 **60080 上就坐着一台真的端脑面** ⇒ ⇒ 写死它 = 与它正面撞车。
 
 ## 挂载形状
 
 ```text
-127.0.0.1:60080
+127.0.0.1:<系统分配的端口>
   ├── /shadow/v1/*            端脑 shadow API（会话 / agent）
   ├── /api/telencephalon/*    端脑管理面（状态 / provider / MCP / 任务 / 语音 / thalamus 预览）
   ├── /hippocampus/api/*      海马体（长时记忆）
   └── /v1/chat/completions    neuron 的 OpenAI 兼容面（挂在根）
 ```
 
-与**独立运行的端脑完全一致** —— 所以前端一行都不用改，`DEFAULT_BASE_URL` 本来就是 `http://127.0.0.1:60080`。
+与**独立运行的端脑完全一致** —— 前端**一行都不用改**：**实际端口**由 Rust 侧交过来（`get_brain_face_status` 的 `addr`）⇒ ⇒ 前端的兜底是 `http://127.0.0.1:0`（**端口 0** ＝ 还没分配 ⇒ ⇒ **不可连** ⇒ ⇒ 绝不会蒙到 80 端口上的陌生服务上）。
 
 ## 前端
 

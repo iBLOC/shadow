@@ -20,7 +20,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 // ⚠️ 两张面：端脑面（云供应商）/ neuron 面（本地模型）。
 vi.mock('../platform', () => ({
   // ⚠️⚠️ **故意与 client 的地址不同** —— platform 的 `prefrontalUrl()` 是
-  // 「**写死**的那个地址」（localhost:60080），而这一发现在打的是
+  // 「**兜底**的那个地址」（端口 0 ⇒ **不可连**），而这一发现在打的是
   // **client 的地址**（用户可配）⇒ ⇒ 两者必须**不同**，否则断言恒绿、
   // ⇒ ⇒ 钉不住「到底用的哪个」。
   prefrontalUrl: () => 'http://platform-default.test',

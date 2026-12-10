@@ -18,7 +18,7 @@
  *
  * ## 十条
  *
- *   N1  桌面脑面**只绑回环**（默认常量仍是回环 60080；**宽绑整条摘掉**）
+ *   N1  桌面脑面**只绑回环**，且端口是**系统当场分配**的（常量 ＝ 回环 ＋ **端口 0**；**宽绑整条摘掉**）
  *   N2  桌面**不自报**（serve 里没有 advertise_brain；mdns.rs 没有那一族）
  *   N3  ⚠️ **共鸣那条 browse 还在**（`browse_services` / `RESONANCE_SERVICE_TYPE`
  *       —— 防止「删自报」顺手把共享发现路径一起删了）
@@ -129,16 +129,22 @@ export function evaluate(sources) {
   const mobileSettings = sources.mobileSettings || '';
   const mobileDiscovery = sources.mobileDiscovery || '';
 
-  // N1 —— 桌面脑面只绑回环（宽绑整条摘掉）
+  // N1 —— 桌面脑面只绑回环，且端口是**系统当场分配**的（宽绑整条摘掉）
   {
-    const defaultLine = lineContaining(desktopHttp, 'pub const DEFAULT_ADDR');
-    if (
-      !defaultLine ||
-      defaultLine.indexOf('Ipv4Addr::LOCALHOST') < 0 ||
-      defaultLine.indexOf('60080') < 0
-    ) {
+    // ⚠️ **常量名两个都认**（`DEFAULT_ADDR` → `BIND_ADDR`）⇒ ⇒ 闸钉的是**纪律**
+    //    （回环 ＋ 端口 0），不是「哪种写法」⇒ ⇒ 改名不红，改**语义**才红。
+    const defaultLine =
+      lineContaining(desktopHttp, 'pub const BIND_ADDR') ||
+      lineContaining(desktopHttp, 'pub const DEFAULT_ADDR');
+    if (!defaultLine) {
       add('N1', 'shadow-desktop/src-tauri/src/telencephalon_http.rs',
-        '默认地址常量不再是「回环 60080」⇒ ⇒ 「随手起一台桌面端」＝ 把脑面放到局域网上');
+        '读不到脑面的绑定地址常量（BIND_ADDR / DEFAULT_ADDR）⇒ ⇒ 这一格判不了');
+    } else if (defaultLine.indexOf('Ipv4Addr::LOCALHOST') < 0) {
+      add('N1', 'shadow-desktop/src-tauri/src/telencephalon_http.rs',
+        '默认地址常量不再是**回环** ⇒ ⇒ 「随手起一台桌面端」＝ 把脑面放到局域网上');
+    } else if (!/, 0\)/.test(defaultLine)) {
+      add('N1', 'shadow-desktop/src-tauri/src/telencephalon_http.rs',
+        '默认地址常量不再是**端口 0** ⇒ ⇒ 一个写死的端口必然有概率落在**别人的**脑面上（本机实测 60080 上就坐着一台真的端脑面）⇒ ⇒ 随机化是**必需**的');
     }
     if (hits(desktopHttpCode, 'Ipv4Addr::UNSPECIFIED') > 0) {
       add('N1', 'shadow-desktop/src-tauri/src/telencephalon_http.rs',
@@ -321,9 +327,9 @@ function readSources() {
 export function goodFixtures() {
   return {
     desktopHttp: [
-      'pub const DEFAULT_ADDR: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 60080);',
+      'pub const BIND_ADDR: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0);',
       'pub async fn serve() {',
-      '    let listener = brain_face::bind_until_owned(DEFAULT_ADDR).await?;',
+      '    let listener = brain_face::bind_until_owned(BIND_ADDR).await?;',
       '    axum::serve(listener, app).await',
       '}',
     ].join(NL),
@@ -414,8 +420,19 @@ function selfTest() {
       name: 'M-N1 宽绑又回来了',
       key: 'desktopHttp',
       text: good.desktopHttp.replace(
-        'bind_until_owned(DEFAULT_ADDR)',
-        'bind_until_owned(SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 60080))',
+        'bind_until_owned(BIND_ADDR)',
+        'bind_until_owned(SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 0))',
+      ),
+      rule: 'N1',
+    },
+    {
+      // ⚠️ **端口写死**是这一族里最危险的一种 ⇒ ⇒ 端口 0（系统当场分配）
+      //    是**必需**的 ⇒ ⇒ 这一格必须**有分辨力**（改回 60080 ⇒ ⇒ 必红）。
+      name: 'M-N1b 端口又写死了（不再由系统当场分配）',
+      key: 'desktopHttp',
+      text: good.desktopHttp.replace(
+        'Ipv4Addr::LOCALHOST), 0);',
+        'Ipv4Addr::LOCALHOST), 60080);',
       ),
       rule: 'N1',
     },

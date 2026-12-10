@@ -50,8 +50,9 @@ import { __resetAdminTokenCache } from '../../src/lib/adminToken';
 const LIVE = process.env.SHADOW_LIVE_ENDBRAIN === '1';
 const TOKEN = process.env.SHADOW_LIVE_ADMIN_TOKEN ?? '';
 const SHADOW = process.env.SHADOW_LIVE_SHADOW_KEY ?? '';
-const BASE_URL =
-  process.env.SHADOW_LIVE_ENDBRAIN_URL ?? 'http://127.0.0.1:60080';
+/** ⚠️ **必须显式给出** —— 本机 60080 上坐着**另一张真的端脑面**
+ *  ⇒ ⇒ 蒙一个端口 = 把提醒写进**别人的大脑**⇒ ⇒ 如实失败，别猜。 */
+const BASE_URL = process.env.SHADOW_LIVE_ENDBRAIN_URL ?? '';
 
 /** 桌面的 web 形态没有 sidecar ⇒ admin token 从 localStorage 取（见 `lib/adminToken.ts`）。 */
 function useToken(token: string | null): void {
@@ -104,6 +105,12 @@ async function plantReminder(): Promise<void> {
 
 describe.skipIf(!LIVE)('端脑通知面 —— 真端脑', () => {
   beforeAll(() => {
+    // ⚠️ **没给地址 ⇒ ⇒ 如实失败**（不许蒙一个口）
+    if (!BASE_URL) {
+      throw new Error(
+        'SHADOW_LIVE_ENDBRAIN_URL 没设 ⇒ ⇒ 不知道真端脑在哪个口（本机 60080 上坐着另一张真的端脑面 ⇒ ⇒ 蒙端口 = 写进别人的大脑）'
+      );
+    }
     telencephalonClient.setBaseUrl(BASE_URL);
     useToken(TOKEN);
     telencephalonClient.setApiKey(SHADOW);

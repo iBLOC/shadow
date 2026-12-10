@@ -774,21 +774,31 @@ export function resolveFaceExpr(code, expr, brain, seen = new Set(), depth = 0, 
     if (ctx && ctx.codeMap) {
       const target = moduleKey(ctx, importedFrom(ctx.fileRel, code, call[1]));
       if (target) {
-        const b2 = jsFunctionBody(moduleSource(ctx, target), call[1]);
+        const targetCode = moduleSource(ctx, target);
+        const b2 = jsFunctionBody(targetCode, call[1]);
         if (b2) {
-          const r2 = /\breturn\b/.exec(b2);
-          if (r2) {
-            // ⚠️ `r2.index` 是**函数体里的**偏移，不是**文件里的**偏移。
-            // 旧版把它喂给整份文件 ⇒ 切出来的「表达式」其实是**上一行 import
-            // 的括号内容**（真现场：`buildTimeTelencephalonUrl, DEFAULT_TELEENCEPHALON_URL`）
-            // ⇒ ⇒ 每一处跨文件那一跳都判不了 ⇒ 「假判不了」——
-            // 尺子看不见，不是代码有问题（与 Map 索引那一格同族）。
-            return resolveFaceExpr(
-              moduleSource(ctx, target), takeExpression(b2, r2.index + 6), brain,
-              seen, depth + 1, { fileRel: target, codeMap: ctx.codeMap },
-            );
+          // ⚠️⚠️ **每一支 return 都要追** —— 与「定义在本文件」那一支**同一口径**。
+          //    旧版跨文件这一支只看**第一个** return ⇒ ⇒ 一个多分支的地址解析
+          //    （用户配置 > 构建期 > 运行时 > 兜底）⇒ ⇒ 只看到第一支（运行时值）
+          //    ⇒ ⇒ **假判不了** ⇒ ⇒ 30 处「绿」退成「判不了」（2026-12-10 实测）。
+          //    ⚠️ 作用域也要对：return 的表达式在**定义它的那本文件**里求值 ⇒ ⇒
+          //    解析必须用**目标模块**的代码 ＋ 目标模块的 fileRel。
+          const rets2 = allReturnExprs(b2);
+          if (!rets2.length) {
+            return { face: 'unknown', why: `${call[1]}() 的定义在 ${target}，但函数体里没有 return` };
           }
-          return { face: 'unknown', why: `${call[1]}() 的定义在 ${target}，但函数体里没有 return` };
+          const sub2 = { fileRel: target, codeMap: ctx.codeMap };
+          const rfaces2 = rets2.map((rx) =>
+            resolveFaceExpr(targetCode, rx, brain, new Set(seen), depth + 1, sub2));
+          const rknown2 = rfaces2.filter((f) => f.face !== 'unknown');
+          if (!rknown2.length) {
+            return { face: 'unknown', why: `${call[1]}() 的每一支 return 都追不到 host：${rfaces2.map((f) => f.why).join('；')}` };
+          }
+          if (rknown2.some((f) => f.face === 'other')) {
+            return { face: 'other', why: rknown2.filter((f) => f.face === 'other').map((f) => f.why).join('；') };
+          }
+          const remp2 = rfaces2.length - rknown2.length;
+          return { face: 'brain', why: rknown2[0].why + (remp2 ? `；另有 ${remp2} 支 return 是运行时值（没有写死 host）` : '') };
         }
       }
     }

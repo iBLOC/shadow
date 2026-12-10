@@ -40,7 +40,7 @@ interface TraceNode {
  * 把端脑的 HTTP 基址换成 WebSocket 基址。
  *
  * `http://host:port` → `ws://host:port`；`https://` → `wss://`。
- * ⚠️ 端脑地址在设置里可改 ⇒ 这里**不能**写死 `ws://localhost:60080`
+ * ⚠️ 端脑地址在设置里可改 ⇒ 这里**不能**写死 `ws://localhost:<某个口>`
  * （写死 ⇒ 用户改完地址，这页连的还是老地址，与其它页面行为分叉）。
  */
 function toWebSocketUrl(httpBase: string): string {
