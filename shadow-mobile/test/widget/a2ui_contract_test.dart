@@ -369,6 +369,24 @@ void main() {
     );
     expect(service.surfaceIds, hasLength(1));
   });
+
+  test('移动端现拼的那份 ≡ 跨端仓共享 fixture（逐键相等）', () {
+    // ⚠️ **为什么要有这一格** —— 真机那条判据
+    //    （`integration_test/a2ui_component_catalog_device_test.dart`）
+    //    喂进去的字节是**移动端现拼**的那份（真机上**读不到**仓内文件）
+    //    ⇒ ⇒ 若现拼那份与端脑断言**逐字**相等的跨端仓 fixture 漂了
+    //    ⇒ ⇒ 真机那一格验的就**不是端脑那份形状**了
+    //    ⇒ ⇒ 失败长得像「协议坏了」，真因却是「fixture 漂了」。
+    final shared = _readContractFixture();
+    expect(shared, hasLength(1), reason: '跨端仓 fixture 是**一条** createSurface');
+    expect(
+      _canonicalJson(shared.first),
+      _canonicalJson(conformantTasksMessage()),
+      reason: '移动端现拼的那份必须与**跨端仓共享 fixture**逐键相等'
+          '（端脑的 Rust 测试断言它的产出逐字等于那份 ⇒ ⇒ 这一格钉的是'
+          '「真机那条验的确实是端脑那份」）',
+    );
+  });
 }
 
 /// 任务看板的 v1.0 消息 —— **卡片 id 与目录键可变**（负控要用）。
@@ -417,6 +435,22 @@ Future<void> _waitUntil(bool Function() predicate) async {
   throw StateError('等待超时（5 秒）');
 }
 
+/// **逐键相等**（键序无关）—— 两份 JSON 的语义比较。
+///
+/// ⚠️ **为什么要它** —— 现拼那份是 Dart 的 map（插入序），共享 fixture 是
+///    从 JSON 文件读进来的（文件里的键序）⇒ ⇒ **键序不该当语义**
+///    ⇒ ⇒ 比**键值集合**，不比字节序。
+String _canonicalJson(Object? value) {
+  if (value is Map) {
+    final keys = value.keys.map((k) => k.toString()).toList()..sort();
+    final parts = keys.map((k) => '${jsonEncode(k)}:${_canonicalJson(value[k])}');
+    return '{${parts.join(',')}}';
+  }
+  if (value is List) {
+    return '[${value.map(_canonicalJson).join(',')}]';
+  }
+  return jsonEncode(value);
+}
 /// 读契约 fixture。
 ///
 /// ⚠️ `flutter test` 的工作目录是**包根**（`shadow-mobile`），
