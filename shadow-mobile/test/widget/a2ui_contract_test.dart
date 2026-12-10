@@ -134,6 +134,64 @@ void main() {
     processor.dispose();
   });
 
+  testWidgets('⚠️ 迁移哨兵：裸 `catalogId` 仍被认（官方 TODO(#4082) 待删 ⇒ ⇒ 删掉那天这一格会红）', (
+    WidgetTester tester,
+  ) async {
+    // ⚠️ **这一条是「上游删掉 legacy 回落」那一刻的**哨兵** —— 不是功能断言，
+    //    是**迁移触发器**。
+    //
+    // ⚠️ **背景** —— 官方 a2ui_core 0.8.0 起，v1.0 的四个 mixin 键
+    //    （`@catalogId`／`@metadata`／`@accessibility`／`@checks`）
+    //    **被认可**，而**裸** `catalogId` 走**双读回落**
+    //    （`processor.dart` 的 `_normalizeV1Component`）⇒ ⇒ 端脑
+    //    （`a2ui_v1.rs`）与共享 fixture 写的**裸**写法**今天仍然被认**。
+    //
+    // ⚠️ **官方源码里明写着** —— `TODO(#4082): remove the legacy bare
+    //    v1.0 mixin fallback. It only exists while v1.0 schemas, catalogs,
+    //    and agent emitters move to the `@` names.`
+    //    ⇒ ⇒ **删掉那天**，裸写法**不再被认** ⇒ ⇒ 端脑与 fixture 的
+    //    组件**落回面的默认目录** ⇒ ⇒ **TaskCard 画不出来**
+    //    ⇒ ⇒ 而官方对**未知属性**不一定报错 ⇒ ⇒ **失败长得像成功**。
+    //
+    // ⚠️ **这一格红了该怎么办** —— **两端同刀**：端脑
+    //    （`telencephalon/src/a2a/a2ui_v1.rs` 的 `component.insert(
+    //    "catalogId", ...)`）改成写 `@catalogId`，**同时**改共享
+    //    fixture（`fixtures/a2ui/tasks_surface.json`／
+    //    `fixtures/a2ui/agui_activity_v1.json`）与桌面端那份副本
+    //    ⇒ ⇒ **不许只改一边**（那会让另一个端的 Rust 测试逐字不等）。
+    //    ⚠️ **不许现在改** —— 官方**今天仍认**裸写法 ⇒ ⇒ 提前改会让
+    //    今天对不上的那批字节**提前坏掉**。
+    final processor = newProcessor();
+    final errors = <A2uiRendererError>[];
+    processor.model.onError.subscribe(errors.add);
+
+    // ⚠️ **用端脑今天真的发的那一份形状** —— 裸 `catalogId`。
+    processor.processMessages(<Map<String, Object?>>[
+      _tasksMessage(cardId: 'task0', catalogKey: 'catalogId'),
+    ]);
+    await tester.pump();
+
+    expect(
+      errors,
+      isEmpty,
+      reason: '裸 `catalogId` 今天必须仍被认 ⇒ ⇒ 若这里红了 ⇒ ⇒ '
+          '**官方删掉了 legacy 回落（TODO(#4082)）** ⇒ ⇒ '
+          '**两端同刀**改 `@catalogId`（端脑 ＋ 共享 fixture ＋ 桌面端副本）',
+    );
+    final surface = processor.model.getSurface('shadow.tasks');
+    expect(surface, isNotNull);
+    final card = surface!.componentsModel.all.firstWhere(
+      (c) => c.type == 'TaskCard',
+    );
+    expect(
+      card.catalog,
+      shadowCatalogId,
+      reason: '裸写法必须**同样**把组件指向自建目录 ⇒ ⇒ 否则它会落回'
+          '面的默认目录 ⇒ ⇒ TaskCard 画不出来（失败长得像成功）',
+    );
+    processor.dispose();
+  });
+
   testWidgets('负控：组件 id 带**连字符**（`task-0`）⇒ 官方必须**拒**', (
     WidgetTester tester,
   ) async {
