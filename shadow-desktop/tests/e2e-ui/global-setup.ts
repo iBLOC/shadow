@@ -1,10 +1,12 @@
-import { FullConfig } from '@playwright/test';
+import type { FullConfig } from '@playwright/test';
 import { spawn } from 'child_process';
 import { mkdirSync, rmSync, existsSync, openSync, closeSync, readFileSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { platform } from 'process';
 import { fileURLToPath } from 'url';
+
+import { endbrainServerPort, endbrainServerUrl } from '../support/endbrain-endpoint';
 
 // The standalone 端脑 binary was renamed in the 2026-09 rename chain.
 // 端脑 binary then moved again: `telencephalon` became a **pure library**
@@ -24,7 +26,9 @@ import { fileURLToPath } from 'url';
 //
 // All three of these can be overridden via env var for CI / non-default
 // dev layouts — see docs/superpowers/architecture/2026-09-25-doc-sync-changelog.md.
-const TELENCEPHALON_URL = process.env.SHADOW_TELENCEPHALON_URL ?? 'http://localhost:60080';
+// ⚠️ **单一真源**（2026-12-10）：地址**不在这里抄一份** ⇒ ⇒ 抄一份 = 第二个真源
+//    ⇒ ⇒ 「两半边恰好相等」靠的是巧合 ⇒ ⇒ 改一处、别处烂掉。
+const TELENCEPHALON_URL = endbrainServerUrl();
 
 function defaultTelencephalonBin(): string {
   if (process.env.SHADOW_TELENCEPHALON_BIN) return process.env.SHADOW_TELENCEPHALON_BIN;
@@ -43,12 +47,7 @@ function defaultTelencephalonCwd(): string {
 
 /** The port the server must listen on — taken from TELENCEPHALON_URL. */
 function telencephalonPort(): string {
-  try {
-    const { port } = new URL(TELENCEPHALON_URL);
-    return port || '60080';
-  } catch {
-    return '60080';
-  }
+  return endbrainServerPort();
 }
 
 const TELENCEPHALON_BIN = defaultTelencephalonBin();

@@ -1,5 +1,10 @@
 import { describe, expect, it, afterEach, vi } from 'vitest';
 
+// ⚠️ **单一真源**（2026-12-10）：默认值**不在这里抄一份** ⇒ ⇒ 抄一份 = 第二个真源
+//    ⇒ ⇒ 这一条只验「config 的默认 == 真源的默认」（具体值由尺子
+//    `tests/lib/endbrainEndpointSource.test.ts` 钉）。
+import { ENDBRAIN_SERVER_DEFAULT_URL } from '../support/endbrain-endpoint';
+
 const ORIGINAL = process.env.SHADOW_TELENCEPHALON_URL;
 
 afterEach(() => {
@@ -12,11 +17,11 @@ afterEach(() => {
 });
 
 describe('tests/e2e-ui/config.ts — TELENCEPHALON_URL env override', () => {
-  it('defaults to http://localhost:60080 when SHADOW_TELENCEPHALON_URL is unset', async () => {
+  it('defaults to http://127.0.0.1:60080 when SHADOW_TELENCEPHALON_URL is unset', async () => {
     delete process.env.SHADOW_TELENCEPHALON_URL;
     vi.resetModules();
     const mod = await import('../e2e-ui/config');
-    expect(mod.TEST_CONFIG.TELENCEPHALON_URL).toBe('http://localhost:60080');
+    expect(mod.TEST_CONFIG.TELENCEPHALON_URL).toBe(ENDBRAIN_SERVER_DEFAULT_URL);
   });
 
   it('honors SHADOW_TELENCEPHALON_URL when set', async () => {

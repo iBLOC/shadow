@@ -37,7 +37,7 @@ describe('TelencephalonStatusPage —— 端脑地址是真的能改的', () => 
       })),
     );
     useTelencephalonStore.setState({
-      connection: { baseUrl: 'http://127.0.0.1:60080', apiKey: '' },
+      connection: { baseUrl: 'http://127.0.0.1:60080', apiKey: '', userConfigured: true },
     });
     telencephalonClient.setBaseUrl('http://127.0.0.1:60080');
     telencephalonClient.setApiKey('');
@@ -100,7 +100,7 @@ describe('TelencephalonStatusPage —— 端脑地址是真的能改的', () => 
   // 拿不到 admin.key ⇒ ⇒ 「没有别的地方能配」⇒ ⇒ 这里就是**唯一**的入口。
   it('渲染出影子锁输入框（默认掩码），初值＝store 里的钥匙', async () => {
     useTelencephalonStore.setState({
-      connection: { baseUrl: 'http://127.0.0.1:60080', apiKey: 'sk-existing' },
+      connection: { baseUrl: 'http://127.0.0.1:60080', apiKey: 'sk-existing', userConfigured: true },
     });
     render(<TelencephalonStatusPage />);
     const input = (await screen.findByTestId('telencephalon-api-key-input')) as HTMLInputElement;
@@ -126,7 +126,7 @@ describe('TelencephalonStatusPage —— 端脑地址是真的能改的', () => 
 
   it('撤掉钥匙（存空串）⇒ 两处都清空（端脑没开门时不需要钥匙）', async () => {
     useTelencephalonStore.setState({
-      connection: { baseUrl: 'http://127.0.0.1:60080', apiKey: 'sk-old' },
+      connection: { baseUrl: 'http://127.0.0.1:60080', apiKey: 'sk-old', userConfigured: true },
     });
     telencephalonClient.setApiKey('sk-old');
     render(<TelencephalonStatusPage />);
@@ -145,7 +145,7 @@ describe('TelencephalonStatusPage —— 端脑地址是真的能改的', () => 
 
   it('点「显示」才明文（默认掩码，别把钥匙摆在屏幕上）', async () => {
     useTelencephalonStore.setState({
-      connection: { baseUrl: 'http://127.0.0.1:60080', apiKey: 'sk-existing' },
+      connection: { baseUrl: 'http://127.0.0.1:60080', apiKey: 'sk-existing', userConfigured: true },
     });
     render(<TelencephalonStatusPage />);
     const input = (await screen.findByTestId('telencephalon-api-key-input')) as HTMLInputElement;

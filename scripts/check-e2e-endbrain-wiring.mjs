@@ -12,8 +12,12 @@
  *     ⇒ ⇒ CI 不传 ⇒ ⇒ 落回产品里的 `DEFAULT_TELEENCEPHALON_URL`
  *     ＝ `http://127.0.0.1:0`（**端口 0** ＝ 还没分配 ⇒ ⇒ **不可连**）；
  *   · 端脑 child 进程 —— `tests/e2e-ui/global-setup.ts` 从
- *     `SHADOW_TELENCEPHALON_URL` 取端口，没配就落回**另一个**默认
- *     （同一个文件里的 `'60080'`）。
+ *     **单一真源**（`tests/support/endbrain-endpoint.ts`）取地址，
+ *     那个真源再从 `SHADOW_TELENCEPHALON_URL` 取端口，没配才落回
+ *     那**一个**默认（`http://127.0.0.1:60080`）。
+ *     ⚠️ 2026-12-10：这一族里曾经有**六份**各自抄写的 60080 ⇒ ⇒
+ *     「抄一份」＝ 第二个真源 ⇒ ⇒ 改一处、别处烂掉 ⇒ ⇒ 于是取址
+ *     逻辑搬到了**一个模块**（判据⑥改判「接线链」，**变严**了）。
  *
  * ⇒ ⇒ 于是「能跑通」靠的是**两个各自独立的默认值恰好相等** ⇒ ⇒ **是巧合，
  * 不是接线** ⇒ ⇒ 一旦其中一边改了 ⇒ ⇒ E2E 连不上，而**红在 spec 里**
@@ -62,11 +66,20 @@ export const SOURCE = 'SHADOW_E2E_ENDBRAIN_URL';
 export const BUNDLE_ENV = 'VITE_PREFRONTAL_URL';
 export const CHILD_ENV = 'SHADOW_TELENCEPHALON_URL';
 
-/** 要读的三份源。 */
+/**
+ * 端脑地址的**单一真源**（桌面测试族）—— 取址逻辑搬到这里之后，
+ * 那一族里曾经有**六份**各自抄写的 60080 ⇒ ⇒ 抄一份 = 第二个真源。
+ */
+export const ENDPOINT_SOURCE_FILE = 'shadow-desktop/tests/support/endbrain-endpoint.ts';
+/** global-setup 引那个模块的写法（import 那行的路径片段）。 */
+export const ENDPOINT_SOURCE_REF = 'support/endbrain-endpoint';
+
+/** 要读的四份源。 */
 export const FILES = {
   workflow: '.github/workflows/desktop-e2e.yml',
   endpointDefaults: 'shadow-desktop/src/lib/endpointDefaults.ts',
   globalSetup: 'shadow-desktop/tests/e2e-ui/global-setup.ts',
+  endpointSource: ENDPOINT_SOURCE_FILE,
 };
 
 /** 真源在 workflow 里长什么样（逐字）。 */
@@ -112,7 +125,7 @@ export function splitSteps(workflowText) {
 
 /** 判据内核：给三份源文本，返回违规清单（空数组 ＝ 绿）。 */
 export function judge(sources) {
-  const { workflow, endpointDefaults, globalSetup } = sources;
+  const { workflow, endpointDefaults, globalSetup, endpointSource } = sources;
   const v = [];
 
   // ① 真源必须显式声明，且必须是回环 IPv4。
@@ -161,12 +174,21 @@ export function judge(sources) {
     v.push('shadow-desktop/src/lib/endpointDefaults.ts 里没有 ' + BUNDLE_ENV + ' ⇒ ⇒ 前端根本不读构建期地址 ⇒ ⇒ 钉了也没用');
   }
 
-  // ⑥ global-setup 要真的从那个环境变量取端口。
-  if (!globalSetup.includes(CHILD_ENV)) {
-    v.push('shadow-desktop/tests/e2e-ui/global-setup.ts 里没有 ' + CHILD_ENV + ' ⇒ ⇒ child 端口不来自真源');
+  // ⑥ child 端口必须来自**环境变量**，并且**从地址解析**出来。
+  //    ⚠️ 2026-12-10：取址逻辑搬到了**单一真源**
+  //    `tests/support/endbrain-endpoint.ts` ⇒ ⇒ 这一格改判「**接线链**」：
+  //    ① global-setup 必须引那个模块（不许自己抄一份）⇒ ⇒
+  //    ② 那个模块必须读那个环境变量 ⇒ ⇒
+  //    ③ 那个模块必须用 `new URL(` 把端口解析出来。
+  //    ⇒ ⇒ 判据**变严**（多了「不许第二处各读各的」这一问），**没放宽**。
+  if (!globalSetup.includes(ENDPOINT_SOURCE_REF)) {
+    v.push('shadow-desktop/tests/e2e-ui/global-setup.ts 没有引「' + ENDPOINT_SOURCE_REF + '」⇒ ⇒ child 端口不来自那个单一真源 ⇒ ⇒ 允许多份各自抄写的默认');
   }
-  if (!globalSetup.includes('new URL(')) {
-    v.push('shadow-desktop/tests/e2e-ui/global-setup.ts 里没有「new URL(」⇒ ⇒ 端口不是从那个地址解析出来的 ⇒ ⇒ 地址与端口可能对不上');
+  if (!endpointSource.includes(CHILD_ENV)) {
+    v.push(ENDPOINT_SOURCE_FILE + ' 里没有 ' + CHILD_ENV + ' ⇒ ⇒ child 端口不来自真源');
+  }
+  if (!endpointSource.includes('new URL(')) {
+    v.push(ENDPOINT_SOURCE_FILE + ' 里没有「new URL(」⇒ ⇒ 端口不是从那个地址解析出来的 ⇒ ⇒ 地址与端口可能对不上');
   }
 
   // ⑦ 产品硬编码的默认端脑地址**必须是端口 0**（系统当场分配）——
@@ -219,16 +241,17 @@ export function readSources() {
   return { sources, missing };
 }
 
-/** 判据自检：9 条（原件必绿 ＋ 8 种漂移各必红）。 */
+/** 判据自检：13 条（原件必绿 ＋ 12 种漂移各必红）。 */
 export function selfTest(base) {
   const results = [];
   const check = (name, ok, why) => results.push({ name, ok, why });
 
-  const mutated = (workflow, endpointDefaults, globalSetup) =>
+  const mutated = (workflow, endpointDefaults, globalSetup, endpointSource) =>
     judge({
       workflow: workflow ?? base.workflow,
       endpointDefaults: endpointDefaults ?? base.endpointDefaults,
       globalSetup: globalSetup ?? base.globalSetup,
+      endpointSource: endpointSource ?? base.endpointSource,
     });
 
   // 孪生 0：原件必须是绿的（否则后面全是「恒红」）。
@@ -285,9 +308,17 @@ export function selfTest(base) {
   const noEnvRead = base.endpointDefaults.split(NL).filter((l) => !l.includes(BUNDLE_ENV)).join(NL);
   check('endpointDefaults 不读 ' + BUNDLE_ENV + ' ⇒ ⇒ 必红', mutated(null, noEnvRead).length > 0, '判了 ' + mutated(null, noEnvRead).length + ' 条');
 
-  // 孪生 9：global-setup 不从那个变量取端口 ⇒ ⇒ 必须红。
-  const noChildEnv = base.globalSetup.split(NL).filter((l) => !l.includes(CHILD_ENV)).join(NL);
-  check('global-setup 不从 ' + CHILD_ENV + ' 取 ⇒ ⇒ 必红', mutated(null, null, noChildEnv).length > 0, '判了 ' + mutated(null, null, noChildEnv).length + ' 条');
+  // 孪生 9：global-setup 不引那个单一真源 ⇒ ⇒ 必须红。
+  const noSourceModule = base.globalSetup.split(NL).filter((l) => !l.includes(ENDPOINT_SOURCE_REF)).join(NL);
+  check('global-setup 不引「' + ENDPOINT_SOURCE_REF + '」⇒ ⇒ 必红', mutated(null, null, noSourceModule).length > 0, '判了 ' + mutated(null, null, noSourceModule).length + ' 条');
+
+  // 孪生 9b：单一真源不读那个环境变量 ⇒ ⇒ 必须红。
+  const noChildEnv = base.endpointSource.split(NL).filter((l) => !l.includes(CHILD_ENV)).join(NL);
+  check('单一真源不从 ' + CHILD_ENV + ' 取 ⇒ ⇒ 必红', mutated(null, null, null, noChildEnv).length > 0, '判了 ' + mutated(null, null, null, noChildEnv).length + ' 条');
+
+  // 孪生 9c：单一真源不用 `new URL(` 解析端口 ⇒ ⇒ 必须红。
+  const noUrlParse = base.endpointSource.split(NL).filter((l) => !l.includes('new URL(')).join(NL);
+  check('单一真源不用「new URL(」解析端口 ⇒ ⇒ 必红', mutated(null, null, null, noUrlParse).length > 0, '判了 ' + mutated(null, null, null, noUrlParse).length + ' 条');
 
   const ok = results.filter((r) => r.ok).length;
   const lines = results.map((r) => (r.ok ? '  ✔ ' : '  ✘ ') + r.name + (r.why ? '  —— ' + r.why : ''));

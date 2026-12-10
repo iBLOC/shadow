@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { requireTelencephalon } from './e2e-strict';
+import { endbrainServerUrl } from '../support/endbrain-endpoint';
 
-const TELENCEPHALON_URL = process.env.SHADOW_TELENCEPHALON_URL ?? 'http://localhost:60080';
+// ⚠️ **单一真源**（2026-12-10）：不在这儿抄一份地址 ⇒ ⇒ 抄一份 = 第二个真源。
+const TELENCEPHALON_URL = endbrainServerUrl();
 
 test.describe('End-to-End: Conversation to Task Scheduling', () => {
   test.beforeEach(async ({ page }) => {

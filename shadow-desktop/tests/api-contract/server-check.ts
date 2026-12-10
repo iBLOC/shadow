@@ -14,10 +14,12 @@
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
+import { endbrainServerUrl } from '../support/endbrain-endpoint';
+
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-export const API_BASE_URL =
-  process.env.SHADOW_TELENCEPHALON_URL ?? 'http://127.0.0.1:60080';
+// ⚠️ **单一真源**（2026-12-10）：地址**不在这里抄一份** ⇒ ⇒ 抄一份 = 第二个真源。
+export const API_BASE_URL = endbrainServerUrl();
 /**
  * 这台端脑的 admin token —— **只从环境变量来**。
  *
