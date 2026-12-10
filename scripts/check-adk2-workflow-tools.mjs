@@ -425,6 +425,7 @@ export function evaluate(sources) {
   // ⚠️ **叶区三仓**（2026-11-27 第七刀）—— B13 的判据源。
   const temporalMain = stripComments(sources.temporalMain || '');
   const temporalDirectAudio = stripComments(sources.temporalDirectAudio || '');
+  const temporalNeuronChat = stripComments(sources.temporalNeuronChat || '');
   const temporalTranslation = stripComments(sources.temporalTranslation || '');
   const parietalForecast = stripComments(sources.parietalForecast || '');
   const parietalLlm = stripComments(sources.parietalLlm || '');
@@ -764,10 +765,19 @@ export function evaluate(sources) {
   //     ⇒ ⇒ 两份口径迟早漂（B12❶ 同一族教训）。
   {
     // ❶ temporal 直送：请求体那一格真的写（条件写入，没带 ⇒ 不写 ⇒ 逐字一致）。
-    if (hits(temporalDirectAudio, 'if let Some(cap) = max_tokens {') === 0
-      || hits(temporalDirectAudio, 'body["max_tokens"] = json!(cap);') === 0) {
+    //   ⚠️ **承载体可能搬家**（2026-12-10）—— `8bb1f2a` 把直送改成转发到
+    //   `neuron_chat.rs` ⇒ ⇒ 条件写入那一格**不在 `direct_audio.rs` 了** ⇒ ⇒ ⇒
+    //   判据承重两件事：① **承载体**（谁真的写请求体）② **转发那一格**
+    //   （`direct_audio.rs` 真把上限传下去）⇒ ⇒ 两件都承重 ⇒ ⇒ ⇒
+    //   **承重的是行为，不是文件名**（文件名随重构搬家；行为不会）。
+    if (hits(temporalNeuronChat, 'if let Some(cap) = max_tokens {') === 0
+      || hits(temporalNeuronChat, 'body["max_tokens"] = json!(cap);') === 0) {
+      add('B13', 'temporal/src/neuron_chat.rs',
+        '直送的**承载体**没有上限那一格（条件写入没了）⇒ ⇒ 图上写的上限在直送路不生效');
+    }
+    if (hits(temporalDirectAudio, 'chat_with_audio(model, text, payload, max_tokens)') === 0) {
       add('B13', 'temporal/src/direct_audio.rs',
-        '直送的请求体**没有**上限那一格（条件写入没了）⇒ ⇒ 图上写的上限在直送路不生效');
+        '直送那一格**没有把上限转发下去** ⇒ ⇒ 上限停在「读到」没进请求体');
     }
     // ❷ 直送的调用点：上限真的被传（钉调用点，不是定义）。
     if (hits(temporalMain, 'direct.send(&model, text, &payload, max_tokens)') === 0) {
@@ -1126,6 +1136,13 @@ const SOURCE_FILES = {
   // ⚠️ **叶区三仓**（2026-11-27 第七刀）：技能层各自调 LLM ⇒ ⇒ 判据源在它们那里。
   temporalMain: { repo: 'temporal', files: ['src/main.rs'] },
   temporalDirectAudio: { repo: 'temporal', files: ['src/direct_audio.rs'] },
+  // ⚠️ **直送那一腿的承载体**（2026-12-10 补）—— `8bb1f2a` 把 `direct_audio.rs`
+  //   改成**转发**到 `neuron_chat.rs`（线形归 [`NeuronChat`]）⇒ ⇒ 条件写入那一格
+  //   **搬走了** ⇒ ⇒ ⇒ 判据若继续钉死 `direct_audio.rs` 就会把「搬走」判成「没了」
+  //   ⇒ ⇒ ⇒ 承重改成两件事：① **承载体**（`neuron_chat.rs`）真写那一格
+  //   ② **转发那一格**（`direct_audio.rs`）真把上限传下去 ⇒ ⇒ 两件都承重 ⇒ ⇒ ⇒
+  //   **判据承重的是行为，不是文件名**（文件名会随重构搬家，行为不会）。
+  temporalNeuronChat: { repo: 'temporal', files: ['src/neuron_chat.rs'] },
   temporalTranslation: { repo: 'temporal', files: ['src/translation.rs'] },
   parietalForecast: { repo: 'parietal', files: ['src/forecast.rs'] },
   parietalLlm: { repo: 'parietal', files: ['src/llm_client.rs'] },
@@ -1486,6 +1503,11 @@ export function goodFixtures() {
     // ⚠️ **叶区三仓的夹具**（2026-11-27 第七刀）—— 与真文件同形状的那几行。
     temporalDirectAudio: [
       'pub async fn send(',
+      '    max_tokens: Option<u32>,',
+      '        self.chat.chat_with_audio(model, text, payload, max_tokens).await',
+    ].join(NL),
+    // ⚠️ **承载体那几行**（与真文件同形状）—— 请求体那一格真在这里写。
+    temporalNeuronChat: [
       '    max_tokens: Option<u32>,',
       '    if let Some(cap) = max_tokens {',
       '        body["max_tokens"] = json!(cap);',
@@ -2122,11 +2144,19 @@ export function selfTest() {
       rule: 'F11',
     },
     {
-      name: 'M-B13a 直送的请求体那一格没了（送到≠生效）',
-      key: 'temporalDirectAudio',
-      text: good.temporalDirectAudio
+      name: 'M-B13a 直送的承载体没了那一格（送到≠生效）',
+      key: 'temporalNeuronChat',
+      text: good.temporalNeuronChat
         .replace('    if let Some(cap) = max_tokens {' + NL, '')
         .replace('        body["max_tokens"] = json!(cap);' + NL, ''),
+      rule: 'B13',
+    },
+    {
+      name: 'M-B13c 直送那一格没把上限转发下去（承载体有、转发断了）',
+      key: 'temporalDirectAudio',
+      text: good.temporalDirectAudio.replace(
+        'chat_with_audio(model, text, payload, max_tokens)',
+        'chat_with_audio(model, text, payload, None)'),
       rule: 'B13',
     },
     {
