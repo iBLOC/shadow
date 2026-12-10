@@ -12,7 +12,7 @@ Shadow 的**移动端**：Flutter 3.47 + shadcn_ui 的 Android 应用，App 进�
 | 组件 | shadcn_ui 0.57.3（Flutter ShadcnUI，MIT）—— 与桌面端真 shadcn 同源，共用仓根 `design-tokens.json` |
 | 状态 / 路由 | flutter_riverpod 2.5.1 / go_router 14.8.1 |
 | 数据 | sqflite + path_provider |
-| Agent → UI | a2ui_core 0.7 + a2ui_flutter 0.3（官方 A2UI SDK） |
+| Agent → UI | a2ui_core 0.10 + a2ui_flutter 0.6（官方 A2UI SDK） |
 | 多模态 | record / image_picker / camera / file_picker / vad / speech_to_text |
 | 设备 | flutter_blue_plus（BLE 配网）/ usb_serial（USB 音频）/ flutter_ai_toolkit / connectivity_plus / web_socket_channel |
 

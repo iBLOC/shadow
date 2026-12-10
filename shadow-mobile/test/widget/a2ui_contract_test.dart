@@ -166,12 +166,20 @@ void main() {
     processor.dispose();
   });
 
-  testWidgets('负控：组件的目录键是 `catalogId`（`@catalogId` 会被拒）', (
+  testWidgets('v1.0 的正规写法：组件的目录键是 `@catalogId` ⇒ 官方**认**', (
     WidgetTester tester,
   ) async {
-    // ⚠️ v1.0 的保留键只有 `@path` / `@call` 两个 ⇒ `@catalogId` 是
-    //    「**未识别的保留指令**」⇒ ⇒ **整条消息被拒**（而不是「被忽略」）。
-    // ⇒ ⇒ 端脑与客户端写目录键时**不许带 @**。
+    // ⚠️ **官方 SDK 0.8.0 改了这条规则** —— `@catalogId` 从
+    //    「未识别的保留指令」（旧版**整条消息被拒**）变成
+    //    **v1.0 认可的四个 mixin 键之一**
+    //    （`@catalogId` / `@metadata` / `@accessibility` / `@checks`）。
+    // ⇒ ⇒ 新版 SDK **接受** `@catalogId`，且它**优先于**旧式裸
+    //    `catalogId` ⇒ ⇒ 这一格现在**是**官方推荐的写法。
+    //
+    // ⚠️ **为什么端脑那侧还没改** —— 端脑 `a2ui_v1.rs` 写的仍是**裸
+    //    `catalogId`** ⇒ ⇒ 新版 SDK **双读**（裸 `catalogId` 仍认，
+    //    只在没有同名自定义属性时才当 mixin）⇒ ⇒ **两端不用同时改**。
+    //    裸写法**没有被官方删掉**，只是不再是推荐写法。
     final processor = newProcessor();
     final errors = <A2uiRendererError>[];
     processor.model.onError.subscribe(errors.add);
@@ -181,13 +189,57 @@ void main() {
     ]);
     await tester.pump();
 
-    expect(errors, isNotEmpty, reason: '`@catalogId` 必须被拒（而不是被忽略）');
+    expect(
+      errors,
+      isEmpty,
+      reason: '`@catalogId` 是 v1.0 的正规写法 ⇒ 官方必须**认**'
+          '${errors.map((e) => e.message).join(' | ')}',
+    );
+    final surface = processor.model.getSurface('shadow.tasks');
+    expect(surface, isNotNull, reason: '正规写法必须真的建出面来');
+    final card = surface!.componentsModel.all.firstWhere(
+      (c) => c.type == 'TaskCard',
+    );
+    expect(
+      card.catalog,
+      shadowCatalogId,
+      reason: '`@catalogId` 必须把组件指向**自建目录**（与裸写法同义）',
+    );
+    processor.dispose();
+  });
+
+  testWidgets('负控：目录键**两种写法同时**出现 ⇒ 官方必须**拒**', (
+    WidgetTester tester,
+  ) async {
+    // ⚠️ **官方 SDK 0.8.0 的新负控** —— `@catalogId`（新）与
+    //    `catalogId`（旧）**同时**写在一个组件上 ⇒ ⇒ 官方报
+    //    「cannot specify both」⇒ ⇒ **整条消息被拒**（不是被忽略）。
+    //
+    // ⚠️ **这一格为什么重要** —— 端脑现在写**裸** `catalogId`，
+    //    官方文档与 `ComponentModel.toJson()` 现在吐**`@catalogId`**
+    //    ⇒ ⇒ 将来若有人「顺手改成新写法」而**没删掉旧的**，
+    //    两个键会**并存** ⇒ ⇒ 整块面**画不出来**且**报得出来**
+    //    （不许静默）⇒ ⇒ 这一格钉住「两种写法不许同时用」。
+    final processor = newProcessor();
+    final errors = <A2uiRendererError>[];
+    processor.model.onError.subscribe(errors.add);
+
+    processor.processMessages(<Map<String, Object?>>[
+      _tasksMessage(cardId: 'task0', bothCatalogKeys: true),
+    ]);
+    await tester.pump();
+
+    expect(errors, isNotEmpty, reason: '两种写法并存必须被拒（而不是被忽略）');
     expect(
       errors.map((e) => e.message).join(' | '),
-      contains('@catalogId'),
-      reason: '错误里必须**点名**那个未识别的保留键',
+      contains('catalogId'),
+      reason: '错误里必须**点名**那个目录键',
     );
-    expect(processor.model.getSurface('shadow.tasks'), isNull);
+    expect(
+      processor.model.getSurface('shadow.tasks'),
+      isNull,
+      reason: '被拒的 createSurface 不得留下半个面',
+    );
     processor.dispose();
   });
 
@@ -262,9 +314,14 @@ void main() {
 }
 
 /// 任务看板的 v1.0 消息 —— **卡片 id 与目录键可变**（负控要用）。
+///
+/// ⚠️ **目录键有两种写法** —— 新写法 `@catalogId`（v1.0 的 mixin）
+///    与旧写法裸 `catalogId`（官方仍**双读**）⇒ ⇒ `catalogKey` 选哪一种；
+///    `bothCatalogKeys: true` ⇒ ⇒ **两个都写**（负控用 ⇒ 官方必须拒）。
 Map<String, Object?> _tasksMessage({
   required String cardId,
   String catalogKey = 'catalogId',
+  bool bothCatalogKeys = false,
 }) {
   return <String, Object?>{
     'version': '1.0',
@@ -282,6 +339,7 @@ Map<String, Object?> _tasksMessage({
           'id': cardId,
           'component': 'TaskCard',
           catalogKey: shadowCatalogId,
+          if (bothCatalogKeys) '@catalogId': shadowCatalogId,
           'title': '写周报',
           'description': '本周进展汇总',
           'status': 'in_progress',
