@@ -137,7 +137,7 @@ function Get-Models() {
   return @{ code = $code; body = $body }
 }
 
-# ---- 静�� WAV（自合成，不引外部文件）----
+# ---- 静音 WAV（自合成，不引外部文件）----
 $sil = Join-Path $env:TEMP 'vad_silence_3s.wav'
 if (-not (Test-Path -LiteralPath $sil)) {
   $sr = 16000; $n = $sr * 3; $db = $n * 2
