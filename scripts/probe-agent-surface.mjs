@@ -97,7 +97,7 @@ function printHelp() {
     [
       '用法: node scripts/probe-agent-surface.mjs [选项]',
       '',
-      '  --base <url>     端脑面的地址（默认 http://127.0.0.1:60080）',
+      '  --base <url>     端脑面的地址（**必填** —— 脑面的端口是**运行时**才有的 ⇒ ⇒ 不许有默认）',
       '  --key <key>      额外跑一轮「带 X-Shadow-Key」',
       '  --admin <token>  额外跑一轮「带 X-Admin-Token」',
       '  --json           输出 JSON',
@@ -110,7 +110,10 @@ function printHelp() {
 
 function parseArgs(argv) {
   const opts = {
-    base: 'http://127.0.0.1:60080',
+    // ⚠️ **不许有默认 base**（2026-12-10 随机端口那一刀）—— 脑面的口是
+    //   **运行时**才有的 ⇒ ⇒ 写死一个口 ⇒ ⇒ 探的是**别人的**大脑（或没人）
+    //   ⇒ ⇒ 探针的读数**说的是另一台机器**⇒ ⇒ 失败长得像成功。
+    base: null,
     key: null,
     admin: null,
     json: false,
@@ -569,6 +572,16 @@ async function main() {
   }
   if (opts.selfTest) {
     await runSelfTest();
+    return;
+  }
+
+  // ⚠️ **地址必须显式给出**（2026-12-10 随机端口那一刀）—— 脑面的端口是
+  //   **运行时**才有的 ⇒ ⇒ 没有默认可给 ⇒ ⇒ 没给 ⇒ ⇒ **判不了**（退出码 2）
+  //   ⇒ ⇒ 而**不是**蒙一个口（那是探**别人的**大脑）。
+  if (!opts.base) {
+    console.error('❌ 没给 --base ⇒ ⇒ 判不了（退出码 2）：脑面的端口是运行时才有的 ⇒ ⇒ 不许有默认地址');
+    console.error('   ⇒ 用法：node scripts/probe-agent-surface.mjs --base http://127.0.0.1:<实际端口>');
+    await exitWith(2);
     return;
   }
 

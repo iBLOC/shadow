@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../generated/l10n/app_localizations.dart';
 import '../providers/telencephalon_provider.dart';
+import '../services/endbrain_endpoint.dart';
 import '../services/session_transfer_service.dart';
 import '../theme/app_colors.dart';
 
@@ -156,8 +157,9 @@ final sessionTransferServiceProvider = Provider<SessionTransferService>((ref) {
   final telencephalon = ref.watch(telencephalonClientProvider);
   // ⚠️ export 说的是 **prefrontal 方言**（`/api/sessions/*`）—— 嵌入式
   // 端脑面上**没有**这条路由（真机实测 404，2026-11-01）⇒ 地址必须跟
-  // 「**配置里那个端脑**」走（与记忆面同一事实源），**不能**写死
-  // `localhost:60080`（桌面 sidecar 的端口，手机上永远没人监听）。
+  // 「**配置里那个端脑**」走（与记忆面同一事实源），**不能**写死任何
+  // 端口（桌面端那张面的端口**运行时才知道**，且**那一刀已在同一分支提交**（3f4f30f7，**未推远端**））。
+  // 没配 ⇒ ⇒ 就是**未配置** ⇒ ⇒ export 会**明确报错**（不许兜底）。
   // `state.connection` 在内嵌大脑接管期间仍指配置值 —— 正是这里要的。
   final connection = ref.watch(telencephalonProvider).connection;
   return SessionTransferService(
@@ -320,10 +322,29 @@ class _PeerListViewState extends State<_PeerListView> {
   final _manualController = TextEditingController();
   bool _showManualInput = false;
 
+  /// ⚠️ **手动端点填错时的可见提示**（2026-12-10）—— 端口非法（空 /
+  ///   非数字 / 越界）⇒ ⇒ **给用户看得见的提示** ⇒ ⇒ **不许**静默兜底
+  ///   到任何端口（那会让用户以为连上了别的东西）。
+  String? _manualError;
+
   @override
   void dispose() {
     _manualController.dispose();
     super.dispose();
+  }
+
+  /// 手动端点 ⇒ 解析（**共用** `endbrain_endpoint.parseHostPort`）⇒ ⇒
+  /// 非法 ⇒ ⇒ **可见提示**，**不兜底**任何端口。
+  void _submitManual() {
+    final parsed = parseHostPort(_manualController.text);
+    if (parsed == null) {
+      setState(() {
+        _manualError = AppLocalizations.of(context)!.commonInvalidEndpoint;
+      });
+      return;
+    }
+    setState(() => _manualError = null);
+    widget.onAddManually(parsed.host, parsed.port);
   }
 
   @override
@@ -383,20 +404,21 @@ class _PeerListViewState extends State<_PeerListView> {
                   child: TextField(
                     controller: _manualController,
                     decoration: InputDecoration(
-                      hintText: '192.168.1.x:60080',
+                      // ⚠️ **不预填任何端口** —— 桌面端那张面的端口运行时
+                      // 才知道（且那一刀**已在同一分支提交**（3f4f30f7，**未推远端**））⇒ ⇒ 这里只说**形状**。
+                      hintText: 'host:port',
                       labelText: l10n.endpoint,
+                      errorText: _manualError,
                     ),
+                    onChanged: (_) {
+                      if (_manualError != null) {
+                        setState(() => _manualError = null);
+                      }
+                    },
                   ),
                 ),
                 IconButton(
-                  onPressed: () {
-                    final parts = _manualController.text.split(':');
-                    if (parts.length == 2) {
-                      final host = parts[0];
-                      final port = int.tryParse(parts[1]) ?? 60080;
-                      widget.onAddManually(host, port);
-                    }
-                  },
+                  onPressed: _submitManual,
                   icon: const Icon(Icons.add),
                 ),
               ],
@@ -429,16 +451,46 @@ class _PeerListViewState extends State<_PeerListView> {
   }
 }
 
-class _EmptyPeersView extends StatelessWidget {
+class _EmptyPeersView extends StatefulWidget {
   final void Function(String host, int port) onAddManually;
 
   const _EmptyPeersView({required this.onAddManually});
 
   @override
+  State<_EmptyPeersView> createState() => _EmptyPeersViewState();
+}
+
+class _EmptyPeersViewState extends State<_EmptyPeersView> {
+  final _controller = TextEditingController();
+
+  /// ⚠️ **手动端点填错时的可见提示**（2026-12-10）—— 与
+  ///   `_PeerListViewState._manualError` 同一口径。
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// 手动端点 ⇒ 解析（**共用** `endbrain_endpoint.parseHostPort`）⇒ ⇒
+  /// 非法 ⇒ ⇒ **可见提示**，**不兜底**任何端口。
+  void _submit() {
+    final parsed = parseHostPort(_controller.text);
+    if (parsed == null) {
+      setState(() {
+        _error = AppLocalizations.of(context)!.commonInvalidEndpoint;
+      });
+      return;
+    }
+    setState(() => _error = null);
+    widget.onAddManually(parsed.host, parsed.port);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final controller = TextEditingController();
 
     return Padding(
       padding: const EdgeInsets.all(24),
@@ -459,22 +511,20 @@ class _EmptyPeersView extends StatelessWidget {
           ),
           const SizedBox(height: 24),
           TextField(
-            controller: controller,
+            controller: _controller,
             decoration: InputDecoration(
-              hintText: '192.168.1.100:60080',
+              // ⚠️ **不预填任何端口** —— 桌面端那张面的端口运行时才知道。
+              hintText: 'host:port',
               labelText: l10n.endpoint,
+              errorText: _error,
               suffixIcon: IconButton(
                 icon: const Icon(Icons.add),
-                onPressed: () {
-                  final parts = controller.text.split(':');
-                  if (parts.length == 2) {
-                    final host = parts[0].trim();
-                    final port = int.tryParse(parts[1].trim()) ?? 60080;
-                    onAddManually(host, port);
-                  }
-                },
+                onPressed: _submit,
               ),
             ),
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
           ),
         ],
       ),
@@ -615,8 +665,8 @@ Future<void> showContinueOnDesktopDialog(
         overrides: [
           continueDesktopProvider.overrideWith(
             // ⚠️ 用**带真实配置**的 service（含配置端点 + 真 client），
-            // 别再裸 `SessionTransferService()` —— 那个的 export 永远打
-            // 写死的 `localhost:60080`（手机上必败）。
+            // 别再裸 `SessionTransferService()` —— 那个的 export **没有
+            // 地址**（未配置 ⇒ ⇒ 明确报错，**不许**兜底到任何端口）。
             (ref) => ContinueDesktopNotifier(
               ref.read(sessionTransferServiceProvider),
               sessionId,

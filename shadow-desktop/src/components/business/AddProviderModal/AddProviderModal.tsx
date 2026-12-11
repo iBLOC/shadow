@@ -42,7 +42,8 @@ export function AddProviderModal({
   defaultApiBase = {},
 }: AddProviderModalProps) {
   const { t } = useTranslation();
-  // ⚠️ **不要写死 `localhost:60080`** —— 端脑地址在设置里可改（`setBaseUrl`）。
+  // ⚠️ **不要写死 `localhost:<某个口>`** —— 端脑地址在设置里可改（`setBaseUrl`），
+  // ⇒ ⇒ 而桌面端脑面的端口是**系统当场分配**的 ⇒ ⇒ 这里只能读 store。
   // 写死会让「新增提供商」与其它所有页面**行为分叉**：用户改完地址，
   // 这里还在往老地址发请求 ⇒ 报「连接失败」，而用户明明改对了。
   const baseUrl = useTelencephalonStore((s) => s.connection.baseUrl);

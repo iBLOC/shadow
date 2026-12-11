@@ -73,7 +73,12 @@ export function hasCredential(headers) {
  * @returns {{total:number, considered:number, credentialed:number, missing:number, unauthorized:number, rows:Array<object>}}
  */
 export function judgeNetworkText(text, opts = {}) {
-  const hosts = (opts.brainHosts || ['127.0.0.1:60080', 'localhost:60080']).map((h) => String(h).toLowerCase());
+  // ⚠️⚠️ **不许有默认 brain host**（2026-12-10 随机端口那一刀）—— 脑面的口是
+  //   **运行时**才有的（桌面端那张面绑 `127.0.0.1:0`）⇒ ⇒ 写死一个口 ⇒ ⇒
+  //   ⇒ 那些 host 一个都匹配不上 ⇒ ⇒ **零行** ⇒ ⇒ 闸**绿**⇒ ⇒ **假绿**
+  //   ⇒ ⇒ 「没跑过」被说成「跑过了」。⇒ ⇒ 所以：**没显式给出 ⇒ ⇒ 零行**
+  //   ⇒ ⇒ 由调用方判成**「判不了」**（退出码 2）。
+  const hosts = (opts.brainHosts || []).map((h) => String(h).toLowerCase());
   const rows = [];
   let total = 0;
   for (const line of String(text || '').split('\n')) {
@@ -96,7 +101,7 @@ export function judgeNetworkText(text, opts = {}) {
   const credentialed = rows.filter((r) => r.credentialed).length;
   const missing = rows.filter((r) => !r.credentialed).length;
   const unauthorized = rows.filter((r) => r.status === 401).length;
-  return { total, considered: rows.length, credentialed, missing, unauthorized, rows };
+  return { total, considered: rows.length, credentialed, missing, unauthorized, rows, brainHostsConfigured: hosts.length > 0 };
 }
 
 /** 把判据结果翻成违规条目（判据与措辞分离）。 */

@@ -13,7 +13,8 @@
  * PWA installed from a browser.
  */
 
-import { DEFAULT_TELEENCEPHALON_URL, buildTimeTelencephalonUrl } from './endpointDefaults';
+import { buildTimeTelencephalonUrl } from './endpointDefaults';
+import { resolveBrainBaseUrl } from './brainEndpoint';
 
 declare global {
   interface Window {
@@ -57,9 +58,12 @@ export const detectPlatform = (): Platform => {
  * 响应形状都对不上** ⇒ ⇒ 逐条对照见 scripts/client-endpoint-map.txt
  * （node scripts/check-client-endpoint-map.mjs 盯着那张表不许过期）。
  *
- * - 默认 http://127.0.0.1:60080 —— Tauri 形态下是端脑 HTTP 面在
- *   **进程内**起的端脑 HTTP 面；web 形态下**没有** sidecar，需要自己代理。
- * - 构建期用 VITE_PREFRONTAL_URL 覆盖。
+ * - 默认 **http://127.0.0.1:0**（**端口 0** ＝「还没分配」⇒ ⇒ **不可连**）
+ *   —— 2026-12-10 随机端口那一刀：Tauri 形态下那张端脑面绑的是
+ *   `127.0.0.1:0` ⇒ ⇒ 那个口由**系统当场分配** ⇒ ⇒ 真实地址由 **Rust 侧**
+ *   交过来（`get_brain_face_status` 的 `addr`）⇒ ⇒ 这里解出来的**只有**
+ *   「用户自己配的 > 构建期 VITE > 运行时实际端口」这三档（`lib/brainEndpoint.ts`）。
+ *   web 形态下**没有** sidecar，需要构建期地址（VITE_PREFRONTAL_URL）指过去。
  *
  * ⚠️ **它不是「客户端的大脑地址」** —— 客户端的那一个地址是
  * `telencephalonClient.getBaseUrl()`（用户可在设置里改 ⇒ 持久化）。
@@ -71,7 +75,7 @@ export const detectPlatform = (): Platform => {
  * 里对应的那条断言被 it.skip 掉了 ⇒ ⇒ 没人发现 ⇒ ⇒ 现在两处都钉真实契约。
  */
 export const prefrontalUrl = (): string =>
-  buildTimeTelencephalonUrl() ?? DEFAULT_TELEENCEPHALON_URL;
+  resolveBrainBaseUrl({ buildTimeUrl: buildTimeTelencephalonUrl() });
 
 /**
  * ⚠️ 这里**曾经**有过**第二个后端地址** —— `neuronUrl()`

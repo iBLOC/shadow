@@ -45,8 +45,23 @@ void main() {
   final live = Platform.environment['SHADOW_LIVE_ENDBRAIN'] == '1';
   final adminToken = Platform.environment['SHADOW_LIVE_ADMIN_TOKEN'] ?? '';
   final shadowKey = Platform.environment['SHADOW_LIVE_SHADOW_KEY'] ?? '';
-  final baseUrl =
-      Platform.environment['SHADOW_LIVE_ENDBRAIN_URL'] ?? 'http://127.0.0.1:60080';
+  /// ⚠️ **必须显式给出** —— 本机 60080 上坐着**另一张真的端脑面**
+  /// ⇒ ⇒ 蒙一个端口 = 把提醒写进**别人的大脑** ⇒ ⇒ 如实失败，别猜。
+  ///
+  /// ⚠️ 而且桌面端那张面本身也改成**随机端口**了（端口运行时才知道，
+  ///   **那一刀已在同一分支提交**（3f4f30f7，**未推远端**））⇒ ⇒ 这里**更不能**蒙一个固定口。
+  final baseUrl = Platform.environment['SHADOW_LIVE_ENDBRAIN_URL'] ?? '';
+
+  setUpAll(() {
+    // ⚠️ **没给地址 ⇒ ⇒ 如实失败**（不许蒙一个口）—— 与桌面对齐
+    // （`shadow-desktop/tests/lib/reminderNotificationsLive.test.ts`）。
+    if (live && baseUrl.isEmpty) {
+      throw StateError(
+        'SHADOW_LIVE_ENDBRAIN_URL 没设 ⇒ ⇒ 不知道真端脑在哪个口 '
+        '（端脑面的端口运行时才知道 ⇒ ⇒ 蒙端口 = 写进别人的大脑）',
+      );
+    }
+  });
 
   /// 在端脑那边**造一条会响的提醒** —— 判据不许依赖「别的判据留下的状态」。
   ///

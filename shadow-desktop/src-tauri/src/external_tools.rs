@@ -128,7 +128,7 @@ pub async fn external_tools_import(
         }
     }
 
-    let raw = brain_post(&brain_base(), "/models/providers", body).await?;
+    let raw = brain_post(&brain_base()?, "/models/providers", body).await?;
     entry_from_brain(&raw)
 }
 
@@ -149,7 +149,7 @@ pub async fn external_tools_export(
     // ① 从大脑取回明文（**admin 域** ⇒ ⇒ 大脑那边有审计日志）。
     //    ⚠️ 这一路必须走 `brain_post_secret` —— 响应原文**就是材料**。
     let revealed = brain_post_secret(
-        &brain_base(),
+        &brain_base()?,
         &format!("/models/providers/{provider_id}/reveal"),
         json!({}),
     )

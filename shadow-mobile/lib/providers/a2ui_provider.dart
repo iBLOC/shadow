@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/telencephalon_provider.dart';
 import '../services/encephalon/encephalon_mobile_provider.dart';
+import '../services/endbrain_endpoint.dart';
 import '../services/a2ui/a2ui_agent_service.dart';
 import '../services/a2ui/local_notice_service.dart';
 
@@ -30,6 +31,10 @@ const a2uiPath = '/a2a';
 /// **桌面 sidecar** 的端口。手机上嵌入式端脑面的端口**每次启动随机分配**
 /// （日志：`✅ Encephalon started on port <neuron> (agent surface: <端脑面>)`）
 /// ⇒ 写死的地址在真机上**必然 connection refused**。
+///
+/// ⚠️ **而且桌面端那张面现在也是随机端口**（2026-12-10，桌面端随机端口
+/// 那一刀 —— **那一刀已在同一分支提交**（3f4f30f7，**未推远端**））⇒ ⇒ 外部端脑的地址也只能是「**运行时
+/// 才知道**」⇒ ⇒ 这里**不许**兜底到任何固定端口。
 /// （评估文档 `2026-10-31-multi-end-a2ui-usability.md` §3.5 / U4）
 ///
 /// ## 取址规则
@@ -63,10 +68,18 @@ final a2uiServerUrlProvider = Provider<String>((ref) {
   if (agentPort != null && agentPort > 0) {
     return 'http://127.0.0.1:$agentPort$a2uiPath';
   }
-  // 没跑嵌入式大脑 ⇒ 外部端脑（桌面 sidecar）。
+  // 没跑嵌入式大脑 ⇒ 外部端脑（桌面端那张面）。
   final base = ref.watch(
     telencephalonProvider.select((s) => s.connection.baseUrl),
   );
+  // ⚠️ **没配 ⇒ ⇒ 「未配置」**（2026-12-10）—— 桌面端那张面的端口
+  // **运行时才知道** ⇒ ⇒ **不许**兜底到任何端口 ⇒ ⇒ 也不许拼出
+  // `/a2a` 这种**相对 URI**（那会变成一句说不清的「URI 没有主机」）。
+  // ⇒ ⇒ 这里给**空**（= 没有地址）⇒ ⇒ 真正发请求的那一格会**明确失败**
+  // （见 `shadow_key_sse_transport.dart`）。
+  if (!isEndpointConfigured(base)) {
+    return unconfiguredEndpoint;
+  }
   return '$base$a2uiPath';
 });
 

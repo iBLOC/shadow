@@ -65,7 +65,7 @@ import { telencephalonClient } from './telencephalonClient';
  * ⚠️⚠️ **base 取自 client（不是 platform 的写死值）** ——
  * 「列表」那一发走的是 `telencephalonClient.request()` ⇒ ⇒ 它打的是
  * **client 的地址**（用户可在设置里改 ⇒ 持久化在 store 里 ⇒ 重启后复原）。
- * ⇒ ⇒ 而这一发以前打的是 `prefrontalUrl()`（**写死** `localhost:60080`）
+ * ⇒ ⇒ 而这一发以前打的是 `prefrontalUrl()`（**写死**一个 localhost 口）
  * ⇒ ⇒ ⇒ **用户改过地址之后，两发打的根本不是同一台端脑**
  * ⇒ ⇒ ⇒ 于是「列表读到了、探针说问不到」—— **同一个病，换了个面**。
  * ⇒ ⇒ ⇒ 现在两发**同一个地址、同一套凭据** ⇒ ⇒ 结构上不可能再分叉。
@@ -169,7 +169,7 @@ export async function probeCloudProviders(): Promise<ProviderProbeResult> {
     // ⚠️⚠️ **取的是 client 的地址，不是 platform 的写死值** ——
     // ⇒ ⇒ 「列表」那一发走 `telencephalonClient.request()` ⇒ ⇒ 打的是
     // ⇒ ⇒ **client 的地址**（用户改过就改过）⇒ ⇒ 而这一发以前打
-    // ⇒ ⇒ `prefrontalUrl()`（写死 localhost:60080）⇒ ⇒ ⇒ **两发不是同一台**
+    // ⇒ ⇒ `prefrontalUrl()`（写死一个 localhost 口）⇒ ⇒ ⇒ **两发不是同一台**
     // ⇒ ⇒ ⇒ 「列表读到了、探针说问不到」⇒ ⇒ ⇒ 同一个病，换了个面。
     const TELEENCEPHALON_BASE = telencephalonClient.getBaseUrl();
     // ⚠️ **读门 = shadow ∪ admin ⇒ 两把都递**（**不是**二选一）。

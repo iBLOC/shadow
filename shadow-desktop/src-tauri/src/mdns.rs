@@ -4,7 +4,7 @@
 //!
 //! ⚠️ **用户裁定（2026-12-04）**：**局域网发现整条删除**（逐字：「局域网发现是
 //! 十分不安全的删除这个功能」）⇒ ⇒ 桌面端**不再自报** `_ibloc-brain._tcp`，
-//! 脑面**只**绑回环（`telencephalon_http::DEFAULT_ADDR`）⇒ ⇒ 局域网里的设备
+//! 脑面**只**绑回环（`telencephalon_http::BIND_ADDR` ⇒ 端口 0）⇒ ⇒ 局域网里的设备
 //! 既扫不到这台机器、也连不上它 ⇒ ⇒ 「能不能被发现」与「能不能被连上」这两件
 //! 事**都不再成立**（不是「关着不成立」，是**根本没有这一格**）。
 //!
@@ -143,13 +143,13 @@ mod tests {
             "TEST-BOX",
             "test-box",
             "127.0.0.1",
-            60080,
+            45999,
             &txt[..],
         )
         .unwrap();
         let d = discovered_from(&info);
         assert_eq!(d.name, "TEST-BOX");
-        assert_eq!(d.port, 60080);
+        assert_eq!(d.port, 45999);
         assert_eq!(
             d.txt_records.get("role").map(String::as_str),
             Some("telencephalon")
@@ -194,7 +194,7 @@ mod tests {
             "RESONANCE-BOX",
             "resonance-box",
             "127.0.0.1",
-            60080,
+            45999,
             &txt[..],
         )
         .unwrap()
@@ -212,7 +212,7 @@ mod tests {
             .expect("browse 必须成功");
         let mine = found
             .iter()
-            .find(|s| s.port == 60080)
+            .find(|s| s.port == 45999)
             .expect("刚自报的那台必须被扫到");
         assert_eq!(mine.txt_records.get("role").map(String::as_str), Some("telencephalon"));
         assert_eq!(mine.txt_records.get("ver").map(String::as_str), Some("1"));

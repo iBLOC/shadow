@@ -314,8 +314,8 @@ final groupServiceProvider =
     StateNotifierProvider<GroupServiceNotifier, GroupServiceState>((ref) {
       return GroupServiceNotifier(
         // ⚠️ 用**共享** client（跟随「配置里那个端脑」）—— 裸
-        // `PrefrontalClient()` 是个没人管 baseUrl 的孤儿实例，永远打
-        // 写死的 `localhost:60080`，手机上必败。
+        // `PrefrontalClient()` 是个没人管 baseUrl 的孤儿实例（**没配** ⇒
+        // ⇒ 永远**没有地址**），手机上必败。
         service: GroupService(client: ref.read(prefrontalClientProvider)),
         deviceName: 'Shadow Mobile',
         pubkey: '',

@@ -870,7 +870,7 @@
       "title": "零信任客户端（切到远端大脑）",
       "badgeOn": "客户端模式",
       "badgeOff": "本地大脑",
-      "desc": "开启后，本应用经零信任网访问另一台设备上的大脑（60080 上是本地代理）；关闭时使用本机 sidecar。身份文件由 openziti enrollment 生成。",
+      "desc": "开启后，本应用经零信任网访问另一台设备上的大脑（本地回环口上是代理，端口由系统分配）；关闭时使用本机 sidecar。身份文件由 openziti enrollment 生成。",
       "enable": "经零信任网访问远端大脑",
       "identityPath": "身份文件路径",
       "identityPathPlaceholder": "例如 C:\\Users\\me\\.openziti\\identities\\desktop.json",
