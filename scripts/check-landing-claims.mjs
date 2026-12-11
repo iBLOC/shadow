@@ -6,7 +6,7 @@
  * ## 它守什么
  *
  * 落地页是**对外**的 ⇒ ⇒ 它说的每一句都是承诺 ⇒ ⇒ 所以它比仓内任何文档都更需要一把尺子。
- * 这道闸守四族：
+ * 这道闸守九族：
  *
  *   **P1 禁语** —— 两条绝对化／不实表述不许出现（逐字钉）：
  *     ❶ 局域网内的「设备自动找到家里那台机器」类表述（那条链 2026-12-04 已整条删除）；
@@ -15,7 +15,20 @@
  *     每一件**能承诺**的能力，页面上必须带「已具备」标签。
  *   **P3 证据锚** —— 每个对外承诺都要有代码出处（提交 ＋ 文件路径）；
  *     页面上没有出处的能力 ⇒ ⇒ 不许出现在能力清单里。
+ *     ⚠️ **这张表与页面上的主张标记、出处表的行，必须是同一集合**
+ *     ⇒ ⇒ 页面每枚 `data-claim` 都要在 P3 表里有同一 id 的条目，
+ *     且 `evidence` 字段就是出处表那一行的文件路径
+ *     ⇒ ⇒ 三处不许各写各的（否则「29 条」这种计数会变成各说各话）。
  *   **P4 零依赖** —— 页面不许有外部 CDN／第三方脚本／埋点（这是对外承诺的一部分）。
+ *   **P5 外链白名单** —— 外链只允许 GitHub（下载入口与文档链接）。
+ *   **P6 自吹式宣称** —— 页面不许出现「行业领先」「最安全」这一族自吹。
+ *   **P7 主线骨架** —— 四个主题（本地优先／隐私与安全／记忆会学习／仿生大脑架构）
+ *     必须是页面上真实存在的四节，且首屏导航能点到 ⇒ ⇒ 叙事不许被悄悄换掉。
+ *   **P8 出处行的提交号** —— 出处表里**每一行**都必须带一个 7 位以上的十六进制提交号
+ *     ⇒ ⇒ 「有出处」不能只是一句话，必须能落到某一次提交上。
+ *   **P9 主张 ↔ 出处行绑定** —— 页面上每一枚「已具备」标记（`data-claim`）
+ *     必须有一行对应的出处（`data-evidence`），且出处表里不许有没人主张的孤行
+ *     ⇒ ⇒ 表与页面不许各写各的。
  *
  * ## 为什么禁语要**逐字**钉
  *
@@ -41,8 +54,8 @@ import { fileURLToPath } from 'node:url';
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PAGE = join(REPO, 'landing', 'index.html');
 
-/** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 6;
+/** 判据族数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
+export const RULE_COUNT = 9;
 
 /**
  * **P1 禁语清单** —— 逐字不许出现。
@@ -64,8 +77,10 @@ export const FORBIDDEN_LITERALS = [
 ];
 
 /**
- * **P3 能承诺的四件事** —— 每件都要有代码出处。
+ * **P3 能承诺的主张** —— 每件都要有代码出处。
  * ⚠️ 这张表是「用户故事文档 §一 短文案」的口径同源版 ⇒ ⇒ 两边不许各判各的。
+ * ⚠️ 2026-12-11 扩表：落地页主线改成「本地优先／隐私与安全／记忆会学习／仿生大脑架构」
+ *    ⇒ ⇒ 四主题各自的主张也进这张表 ⇒ ⇒ **每条新主张都必须有出处，否则不许上页面**。
  */
 export const COMMITABLE_CLAIMS = [
   { id: 'model-mirror', label: '模型走国内镜像', anchor: '模型从国内镜像下载', evidence: 'src/models/supported.rs' },
@@ -75,17 +90,48 @@ export const COMMITABLE_CLAIMS = [
   { id: 'tenant-bucket', label: '记忆按身份分桶', anchor: '按身份分桶', evidence: 'hippocampus-storage/src/lance/dataset.rs' },
   { id: 'retention', label: '保留期可配可一键清空', anchor: '保留期', evidence: 'scripts/check-memory-retention.mjs' },
   { id: 'zero-trust', label: '零信任承载级实现', anchor: '零信任', evidence: 'src/ziti.rs' },
+
+  // ── 本地优先 ──
+  { id: 'local-loopback', label: '大脑默认只听本机回环', anchor: '默认只听本机回环', evidence: 'telencephalon_http.rs' },
+  { id: 'local-inference', label: '推理跑在本机引擎上', anchor: '本机引擎', evidence: 'src/llm/llamacpp_runtime.rs' },
+  { id: 'local-storage', label: '记忆存在本机盘上', anchor: '本机盘', evidence: 'hippocampus-storage/src/lance/config.rs' },
+  { id: 'local-weights', label: '权重落在本机并按 sha256 对账', anchor: 'sha256 对账', evidence: 'scripts/fetch-bundled-models.mjs' },
+  { id: 'llm-endpoint', label: '巩固／反思的 LLM 端点优先级', anchor: 'LLM_API_BASE', evidence: 'hippocampus-server/src/lib.rs' },
+
+  // ── 隐私与安全 ──
+  { id: 'tenant-isolation', label: '检索按租户隔离过滤', anchor: '按租户隔离', evidence: 'hippocampus-core/src/hybrid_rag/engine.rs' },
+  { id: 'door-policy', label: '门型与钥匙纪律', anchor: '门型', evidence: 'src/api/door_policy.txt' },
+  { id: 'memory-wipe', label: '一键清空入口', anchor: '一键清空', evidence: '236b160a' },
+  { id: 'known-gap-tenant', label: '已知缺口：跨租户回落', anchor: '跨租户回落', evidence: 'hippocampus-server/src/auth.rs' },
+  { id: 'known-gap-inject', label: '已知缺口：注入侧无二次过滤', anchor: '二次过滤', evidence: 'src/lobes/mod.rs' },
+  { id: 'known-gap-standalone', label: '已知缺口：独立服务器影子锁回落空串', anchor: '影子锁会回落空串', evidence: 'src/a2a_server.rs' },
+
+  // ── 记忆会学习 ──
+  { id: 'consolidation', label: '巩固：把攒下的记忆提炼成洞见', anchor: '巩固', evidence: 'hippocampus-core/src/consciousness/consolidate.rs' },
+  { id: 'reflection', label: '反思：按问题检索并给出分析', anchor: '反思', evidence: 'hippocampus-core/src/consciousness/reflect.rs' },
+  { id: 'observer', label: '观察与摘要', anchor: '观察与摘要', evidence: 'hippocampus-core/src/consciousness/observer.rs' },
+  { id: 'graph-link', label: '实体图谱随记忆一起长', anchor: '实体图谱', evidence: 'hippocampus-core/src/extraction/linker.rs' },
+  { id: 'ontology-teach', label: '用户亲口传授', anchor: '用户亲口传授', evidence: 'hippocampus-core/src/ontology/teaching.rs' },
+  { id: 'flow-learner', label: '工作流从成功轨迹泛化', anchor: '从成功轨迹里泛化', evidence: 'src/flow/learner/mod.rs' },
+  { id: 'known-gap-extractor', label: '已知缺口：对话抽取器未接线', anchor: '没有任何调用点', evidence: 'hippocampus-core/src/extraction/extractor.rs' },
+  { id: 'memory-layer-surface', label: '记忆层真的被用上', anchor: '记忆层不是摆设', evidence: 'scripts/check-memory-layer-surface.mjs' },
+
+  // ── 仿生大脑架构 ──
+  { id: 'lobe-runtime', label: '叶区分工', anchor: '叶区', evidence: 'src/lobes/mod.rs' },
+  { id: 'capability-lexicon', label: '能力词表 11 档', anchor: '能力词表', evidence: 'src/lobes/manifest.rs' },
+  { id: 'synapse-layer', label: '连接层', anchor: '连接层', evidence: '38c90af' },
 ];
 
 /**
- * **P2 规划中的三件** —— 用户最想要、但**还没实现** ⇒ ⇒ 页面必须标「规划中」。
- * ⚠️ 判据是「这三件**必须**在页面上出现，且**必须**挨着「规划中」标签」⇒ ⇒
+ * **P2 规划中的几件** —— 用户最想要、但**还没实现** ⇒ ⇒ 页面必须标「规划中」。
+ * ⚠️ 判据是「这几件**必须**在页面上出现，且**必须**挨着「规划中」标签」⇒ ⇒
  *    漏标 ⇒ ⇒ 它们会被读成今天的能力 ⇒ ⇒ **失败长得像成功**。
  */
 export const PLANNED_ITEMS = [
   { id: 'lan-model', label: '局域网内取模型文件', anchor: '局域网内' },
   { id: 'shared-infer', label: '全家共用一台机器做推理', anchor: '跨网络推理路由' },
   { id: 'public-private', label: '海马体按人分公私区', anchor: '公共记忆区' },
+  { id: 'inject-filter', label: '注入侧按可见域二次过滤', anchor: '二次过滤' },
 ];
 
 /** **P4 零依赖** —— 页面不许有这些。 */
@@ -107,6 +153,17 @@ export const FORBIDDEN_EXTERNALS = [
 /** 页面里允许出现的外部域名（只有 GitHub —— 下载入口与文档链接）。 */
 const ALLOWED_EXTERNAL_HOSTS = ['github.com', 'www.github.com', 'ibloc.github.io'];
 
+/**
+ * **P7 主线骨架** —— 落地页的四个主题，必须真的是四节。
+ * ⚠️ 纪律：这一族钉的是**叙事**，不是措辞 ⇒ ⇒ 改标题不改节 ⇒ ⇒ 一样判红。
+ */
+export const THEME_SECTIONS = [
+  { id: 'local-first', label: '本地优先' },
+  { id: 'privacy-security', label: '隐私与安全' },
+  { id: 'memory-learns', label: '记忆会学习' },
+  { id: 'brain-architecture', label: '仿生大脑架构' },
+];
+
 /** 字面计数（不用正则 ⇒ ⇒ 落盘链路吃不掉一级反斜杠）。 */
 export function hits(src, needle) {
   if (!src || !needle) return 0;
@@ -117,6 +174,12 @@ export function hits(src, needle) {
 export function readPage() {
   if (!existsSync(PAGE)) return null;
   return readFileSync(PAGE, 'utf8');
+}
+
+/** 出处表那一块（表格没找到 ⇒ ⇒ 返回空串 ⇒ ⇒ P8/P9 自己判红）。 */
+export function evidenceBlock(html) {
+  const m = html.match(/<table class="evidence-table"[\s\S]*?<\/table>/);
+  return m ? m[0] : '';
 }
 
 /**
@@ -135,7 +198,7 @@ export function judge(html) {
     if (n > 0) violations.push({ rule: 'P1', kind: 'forbidden-literal', literal: lit, count: n });
   }
 
-  // P2 状态标注：规划中三件必须挨着「规划中」标签
+  // P2 状态标注：规划中几件必须挨着「规划中」标签
   for (const item of PLANNED_ITEMS) {
     const at = html.indexOf(item.anchor);
     counts['p2:' + item.id] = at >= 0 ? 1 : 0;
@@ -187,6 +250,67 @@ export function judge(html) {
     if (n > 0) violations.push({ rule: 'P6', kind: 'inflated-claim', literal: lit, count: n });
   }
 
+  // P7 主线骨架：四个主题必须是四节，且导航能点到
+  for (const sec of THEME_SECTIONS) {
+    const hasSection = html.includes('id="' + sec.id + '"');
+    const hasNav = html.includes('href="#' + sec.id + '"');
+    counts['p7:' + sec.id] = hasSection && hasNav ? 1 : 0;
+    if (!hasSection) {
+      violations.push({ rule: 'P7', kind: 'theme-section-missing', item: sec.id, label: sec.label });
+      continue;
+    }
+    if (!hasNav) {
+      violations.push({ rule: 'P7', kind: 'theme-not-linked', item: sec.id, label: sec.label });
+    }
+  }
+
+  // P8 出处表每一行都必须带一个 7 位以上的十六进制提交号
+  const block = evidenceBlock(html);
+  counts['p8:evidence-table'] = block ? 1 : 0;
+  if (!block) {
+    violations.push({ rule: 'P8', kind: 'evidence-table-missing', label: '出处表' });
+  } else {
+    const rows = block.split('<tr').slice(1).filter((r) => r.indexOf('<th') < 0);
+    counts['p8:rows'] = rows.length;
+    for (const row of rows) {
+      if (!/<code>[0-9a-f]{7,40}<\/code>/.test(row)) {
+        violations.push({ rule: 'P8', kind: 'evidence-row-without-commit', label: row.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) });
+      }
+    }
+  }
+
+  // P9 主张 ↔ 出处行绑定：每个 data-claim 要有出处行，且不许有孤行
+  const claimIds = new Set();
+  for (const m of html.matchAll(/data-claim="([^"]*)"/g)) {
+    for (const id of m[1].split(/\s+/)) {
+      if (id) claimIds.add(id);
+    }
+  }
+  const evidenceIds = new Set();
+  for (const m of block.matchAll(/data-evidence="([^"]*)"/g)) {
+    if (m[1]) evidenceIds.add(m[1]);
+  }
+  counts['p9:claims'] = claimIds.size;
+  counts['p9:evidence-rows'] = evidenceIds.size;
+  for (const id of claimIds) {
+    if (!evidenceIds.has(id)) {
+      violations.push({ rule: 'P9', kind: 'claim-without-row', item: id, label: id });
+    }
+  }
+  for (const id of evidenceIds) {
+    if (!claimIds.has(id)) {
+      violations.push({ rule: 'P9', kind: 'orphan-evidence-row', item: id, label: id });
+    }
+  }
+  // 出处标记只许出现在出处表里；主张标记只许出现在表外（表与页面不许混写）
+  const outsideTable = html.split(block).join('');
+  for (const m of outsideTable.matchAll(/data-evidence="([^"]*)"/g)) {
+    violations.push({ rule: 'P9', kind: 'evidence-marker-outside-table', item: m[1], label: m[1] });
+  }
+  for (const m of block.matchAll(/data-claim="([^"]*)"/g)) {
+    violations.push({ rule: 'P9', kind: 'claim-marker-inside-table', item: m[1], label: m[1] });
+  }
+
   return { violations, counts };
 }
 
@@ -197,25 +321,60 @@ export function selfTest() {
 
   const clean = [
     '<html><body>',
+    '<nav><a href="#local-first">本地优先</a><a href="#privacy-security">隐私</a><a href="#memory-learns">记忆</a><a href="#brain-architecture">架构</a></nav>',
+    '<section id="local-first"><p>大脑默认只听本机回环，推理跑在本机引擎上，记忆存在本机盘上。</p>',
+    '<section id="privacy-security"><p>记忆按身份分桶，检索按租户隔离；保留期可配，可一键清空；门型表；跨租户回落已知；独立服务器的影子锁会回落空串。</p></section>',
+    '<section id="memory-learns"><p>巩固、反思、观察与摘要、实体图谱、用户亲口传授、从成功轨迹里泛化；服务端没有任何调用点。</p></section>',
+    '<section id="brain-architecture"><p>叶区分工；能力词表 11 档；连接层。</p></section>',
     '<span class="tag ok">已具备</span>',
     '<span class="tag planned">规划中</span>',
-    '<p>模型从国内镜像下载（魔搭优先）· 断了能续 · sha256 校验</p>',
+    '<p>模型从国内镜像下载（魔搭优先）· 断了能续 · sha256 校验 · 权重按 sha256 对账</p>',
     '<p>「大脑地址」你自己配，自己记住</p>',
-    '<p>记忆按身份分桶，检索按租户隔离；保留期可配，可一键清空</p>',
+    '<p>记忆层不是摆设</p>',
     '<p>零信任承载级实现已在</p>',
+    '<p>LLM_API_BASE ＞ 大脑那张面 ＞ 云端默认</p>',
     '<p>局域网内从家里那台机器取模型文件 <span class="tag planned">规划中</span></p>',
     '<p>跨网络推理路由 <span class="tag planned">规划中</span></p>',
     '<p>公共记忆区／私人记忆区 <span class="tag planned">规划中</span></p>',
+    '<p>注入侧还没有二次过滤 <span class="tag planned">规划中</span></p>',
+    '<p data-claim="c1">已具备的一段</p>',
+    '<p data-claim="c2">已具备的另一段</p>',
+    '<table class="evidence-table"><tbody>',
+    '<tr data-evidence="c1"><td>一条主张</td><td>仓库 · <code>ed29c917</code></td><td><code>src/models/supported.rs</code></td></tr>',
+    '<tr data-evidence="c2"><td>另一条主张</td><td>仓库 · <code>bc3b5dc</code></td><td><code>src/llm/llamacpp_runtime.rs</code></td></tr>',
+    '</tbody></table>',
     '<code>src/models/supported.rs</code><code>src/models/resumable.rs</code>',
     '<code>scripts/neuron-bundled-models.json</code>',
     '<code>shadow-desktop/src/stores/telencephalonStore.ts</code>',
     '<code>hippocampus-storage/src/lance/dataset.rs</code>',
     '<code>scripts/check-memory-retention.mjs</code><code>src/ziti.rs</code>',
+    '<code>telencephalon_http.rs</code>',
+    '<code>hippocampus-storage/src/lance/config.rs</code>',
+    '<code>scripts/fetch-bundled-models.mjs</code>',
+    '<code>hippocampus-server/src/lib.rs</code>',
+    '<code>hippocampus-core/src/hybrid_rag/engine.rs</code>',
+    '<code>src/api/door_policy.txt</code>',
+    '<code>hippocampus-server/src/auth.rs</code>',
+    '<code>hippocampus-core/src/consciousness/consolidate.rs</code>',
+    '<code>hippocampus-core/src/consciousness/reflect.rs</code>',
+    '<code>hippocampus-core/src/consciousness/observer.rs</code>',
+    '<code>hippocampus-core/src/extraction/linker.rs</code>',
+    '<code>hippocampus-core/src/ontology/teaching.rs</code>',
+    '<code>src/flow/learner/mod.rs</code>',
+    '<code>hippocampus-core/src/extraction/extractor.rs</code>',
+    '<code>scripts/check-memory-layer-surface.mjs</code>',
+    '<code>236b160a</code><code>src/a2a_server.rs</code>',
+    '<code>src/lobes/mod.rs</code><code>src/lobes/manifest.rs</code>',
+    '<code>38c90af</code>',
     '<a href="https://github.com/iBLOC/shadow">repo</a>',
     '</body></html>',
   ].join('\n');
 
-  add('正控：干净页 ⇒ 零违规', () => judge(clean).violations.length === 0);
+  add('正控：干净页 ⇒ 零违规', () => {
+    const v = judge(clean).violations;
+    if (v.length) console.error('   [正控失败明细] ' + JSON.stringify(v));
+    return v.length === 0;
+  });
 
   add('负控 P1：禁语字面量 ⇒ 判红', () => judge(clean.replace('</body>', '<p>' + FORBIDDEN_LITERALS[0] + '</p></body>')).violations.some((v) => v.rule === 'P1'));
   add('负控 P1：绝对化隐私承诺 ⇒ 判红', () => judge(clean.replace('</body>', '<p>' + FORBIDDEN_LITERALS[FORBIDDEN_LITERALS.length - 1] + '</p></body>')).violations.some((v) => v.rule === 'P1'));
@@ -228,6 +387,11 @@ export function selfTest() {
   add('负控 P4：埋点 ⇒ 判红', () => judge(clean.replace('</body>', '<script>gtag(\'x\')</script></body>')).violations.some((v) => v.rule === 'P4'));
   add('负控 P5：非 GitHub 外链 ⇒ 判红', () => judge(clean.replace('</body>', '<a href="https://example.com/x">x</a></body>')).violations.some((v) => v.rule === 'P5'));
   add('负控 P6：自吹式宣称 ⇒ 判红', () => judge(clean.replace('</body>', '<p>行业领先</p></body>')).violations.some((v) => v.rule === 'P6'));
+  add('负控 P7：主题节缺了 ⇒ 判红', () => judge(clean.replace('id="memory-learns"', 'id="memory-learns-removed"')).violations.some((v) => v.rule === 'P7'));
+  add('负控 P7：主题节没有导航入口 ⇒ 判红', () => judge(clean.replace('<a href="#memory-learns">', '<a href="#other">')).violations.some((v) => v.rule === 'P7'));
+  add('负控 P8：出处行没有提交号 ⇒ 判红', () => judge(clean.replace('<code>ed29c917</code>', '<code>某个提交</code>')).violations.some((v) => v.rule === 'P8'));
+  add('负控 P9：主张没有对应出处行 ⇒ 判红', () => judge(clean.replace(' data-claim="c2"', '')).violations.some((v) => v.rule === 'P9'));
+  add('负控 P9：出处表出现孤行 ⇒ 判红', () => judge(clean.replace(' data-evidence="c2"', '')).violations.some((v) => v.rule === 'P9'));
 
   let passed = 0;
   const failed = [];
@@ -270,7 +434,7 @@ function main() {
     process.exit(1);
   }
 
-  console.log('✅ 落地页措辞闸绿：' + RULE_COUNT + '/' + RULE_COUNT + ' 族判据（禁语 0 命中 ｜ 规划中项均带标签 ｜ 每条承诺有出处 ｜ 零外部依赖）');
+  console.log('✅ 落地页措辞闸绿：' + RULE_COUNT + '/' + RULE_COUNT + ' 族判据（禁语 0 命中 ｜ 规划中项均带标签 ｜ 每条主张有出处 ｜ 零外部依赖 ｜ 四个主题都在 ｜ 出处行都带提交号 ｜ 主张与出处行一一对应）');
   process.exit(0);
 }
 

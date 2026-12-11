@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shadow（影）—— 跑在你自己设备上的个人助理 / A Personal Agent for Everyone</title>
-<meta name="description" content="Shadow 是跑在用户自己设备上的个人助理。桌面端与移动端是同一个 agent 的两个终端。">
+<meta name="description" content="Shadow 是跑在用户自己设备上的个人助理：本地优先、隐私与安全、记忆会学习、仿生大脑架构。">
 <meta property="og:title" content="Shadow（影）—— 跑在你自己设备上的个人助理">
-<meta property="og:description" content="桌面端与移动端是同一个 agent 的两个终端。">
+<meta property="og:description" content="本地优先 · 隐私与安全 · 记忆会学习 · 仿生大脑架构。">
 <meta property="og:image" content="assets/shadow-avatar-square.png">
 <meta property="og:type" content="website">
 <link rel="icon" href="assets/shadow-avatar-square.png" type="image/png">
@@ -14,10 +14,11 @@
 </head>
 <body>
 
-<!-- ⚠️ 本页只做**已提交行为**的对外表述 ⇒ ⇒ 每条承诺的代码证据见页面底部「证据出处」。
-     ⚠️ 两处口径纪律（勿改，完整清单见仓内用户故事文档 §四）：
+<!-- ⚠️ 本页只做**已提交行为**的对外表述 ⇒ ⇒ 每条主张的代码证据见页面底部「证据出处」。
+     ⚠️ 三处口径纪律（勿改，完整清单见仓内用户故事文档 §四）：
        ❶ 不许写「设备自己找到家里那台机器」这类局域网设备查找表述 ⇒ ⇒ 那条链已于 2026-12-04 整条删除；
-       ❷ 不许写绝对化的隐私承诺 ⇒ ⇒ 已知一处跨租户回落残留仍在，本页如实写出来。 -->
+       ❷ 不许写绝对化的隐私承诺 ⇒ ⇒ 已知一处跨租户回落残留仍在，本页如实写出来；
+       ❸ 规划中的东西不许混进「已具备」 ⇒ ⇒ 「规划中」标签必须挨着它出现。 -->
 <a class="skip" href="#main">跳到正文 / Skip to content</a>
 
 <header class="site-head">
@@ -27,11 +28,13 @@
       <span class="brand-name">Shadow<span class="brand-sub">影</span></span>
     </a>
     <nav class="nav" aria-label="主导航 / Primary">
+      <a href="#local-first">本地优先 / Local-first</a>
+      <a href="#privacy-security">隐私与安全 / Privacy</a>
+      <a href="#memory-learns">记忆会学习 / Memory</a>
+      <a href="#brain-architecture">大脑架构 / Architecture</a>
       <a href="#capabilities">能力 / Capabilities</a>
-      <a href="#stories">场景 / Scenarios</a>
       <a href="#download">下载 / Download</a>
-      <a href="#privacy">隐私 / Privacy</a>
-      <a href="#roadmap">路线图 / Roadmap</a>
+      <a href="#evidence">出处 / Evidence</a>
     </nav>
   </div>
 </header>
@@ -42,19 +45,25 @@
 <section class="hero" id="top">
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <p class="eyebrow">Your own device · 你的设备</p>
+      <p class="eyebrow">Local-first · Private · Learns · Lobe-based brain</p>
       <h1>Shadow 是跑在<strong>你自己设备</strong>上的个人助理</h1>
       <p class="lede">
-        桌面端与移动端是<strong>同一个 agent 的两个终端</strong> —— 共享同一套大脑、同一套端脑、同一份设计语言。
+        桌面端与移动端是<strong>同一个 agent 的两个终端</strong>；大脑、记忆与推理默认都在你自己的机器上。
       </p>
       <p class="lede-en">
-        A personal agent that runs on your own devices. Desktop and mobile are two terminals of the same agent.
+        A personal agent that runs on your own devices — local-first, private by construction, with a memory that learns and a brain built from lobes.
       </p>
+      <ul class="theme-pills">
+        <li><a href="#local-first"><strong>本地优先</strong><span>Local-first</span></a></li>
+        <li><a href="#privacy-security"><strong>隐私与安全</strong><span>Privacy &amp; security</span></a></li>
+        <li><a href="#memory-learns"><strong>记忆会学习</strong><span>Memory that learns</span></a></li>
+        <li><a href="#brain-architecture"><strong>仿生大脑架构</strong><span>Lobe-based brain</span></a></li>
+      </ul>
       <div class="cta-row">
         <a class="btn btn-primary" href="#download">下载 / Download</a>
         <a class="btn btn-ghost" href="https://github.com/iBLOC/shadow">源码 / Source</a>
       </div>
-      <p class="hero-note">
+      <p class="hero-note" data-claim="model-mirror resumable sha256">
         模型从国内镜像下载（魔搭优先）· 断了能续传 · 下完即用 · 权重按 sha256 校验。
       </p>
     </div>
@@ -64,16 +73,341 @@
   </div>
 </section>
 
-<!-- ── 能承诺的四个能力 ─────────────────────────────────── -->
+<!-- ── 主题一：本地优先 ─────────────────────────────────── -->
+<section class="section" id="local-first">
+  <div class="wrap">
+    <h2>本地优先：默认不离开你这台机器 <span class="h2-en">Local-first by default</span></h2>
+    <p class="section-intro">
+      这一节只说两件事：哪些环节跑在<strong>你自己的设备上</strong>，哪些环节<strong>必须联网</strong>。
+      每一条都对着已提交的代码核过，出处在页面底部。
+    </p>
+
+    <div class="cards cards-2">
+      <article class="card" data-claim="local-loopback">
+        <p class="card-tag ok">已具备</p>
+        <h3>大脑默认只听本机回环</h3>
+        <p>
+          桌面端把「大脑那张面」绑在 <code>127.0.0.1:60080</code>；独立服务器<strong>默认也只听回环</strong>，
+          想让别的机器连上必须自己显式 <code>--bind</code> —— 暴露面不是一个默认状态。
+        </p>
+        <p class="card-en">The brain face binds to loopback by default; exposing it is an explicit act.</p>
+      </article>
+
+      <article class="card" data-claim="local-inference">
+        <p class="card-tag ok">已具备</p>
+        <h3>推理跑在本机的引擎上</h3>
+        <p>
+          权重落地后，推理在本机的引擎里跑：llama.cpp、candle、mistral.rs、LiteRT、MNN 都在仓内。
+          没有「把话发给云端才算」这一步 —— 客户端也不直接调推理，只走端脑。
+        </p>
+        <p class="card-en">Local inference engines — llama.cpp, candle, mistral.rs, LiteRT, MNN — all in-tree.</p>
+      </article>
+
+      <article class="card" data-claim="local-storage">
+        <p class="card-tag ok">已具备</p>
+        <h3>记忆存在本机盘上</h3>
+        <p>
+          长时记忆落在本机的 Lance 数据集里（默认在程序同级的 <code>data/lance</code>），
+          写入、检索、保留期与删除都在本机完成。
+        </p>
+        <p class="card-en">Long-term memory lives in local Lance datasets on your own disk.</p>
+      </article>
+
+      <article class="card" data-claim="local-weights">
+        <p class="card-tag ok">已具备</p>
+        <h3>权重在你本机，按 sha256 对账</h3>
+        <p>
+          打包清单逐条钉住 sha256 与字节数；拉下来的权重对不上就删掉、并以退出码 2 失败 ——
+          <strong>宁可装不上，也不装坏字节</strong>。
+        </p>
+        <p class="card-en">Weights are verified by sha256 before they are allowed to land.</p>
+      </article>
+    </div>
+
+    <div class="callout">
+      <h3>必须联网的两处，我们写在明处 <span class="h3-en">What still needs the network</span></h3>
+      <ul class="plain-list">
+        <li>
+          <strong>下载模型</strong> —— 权重从魔搭（ModelScope）优先取，其次 <code>hf-mirror</code>，再次 Hugging Face；
+          走断点续传，下完即用。
+        </li>
+        <li data-claim="llm-endpoint">
+          <strong>记忆的巩固与反思</strong> —— 这一步要调一个 LLM。端点优先级是
+          <code>LLM_API_BASE</code> ＞ 大脑那张面 ＞ 云端默认；
+          <span class="tag planned">规划中</span>
+          没把端点指回本机时，那一步会走云端 —— 这一格今天只能这么写。
+        </li>
+        <li>
+          <strong>局域网里取模型文件</strong> —— <span class="tag planned">规划中</span>
+          设计已定稿、代码未实现 ⇒ ⇒ 今天还做不到「一家人只下一份」。
+        </li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ── 主题二：隐私与安全 ───────────────────────────────── -->
+<section class="section section-alt" id="privacy-security">
+  <div class="wrap">
+    <h2>隐私与安全，怎么说才准确 <span class="h2-en">Security &amp; privacy, stated precisely</span></h2>
+    <p class="section-intro">
+      我们只写已经落在代码里的机制，不写那种没法兑现的绝对化承诺；
+      已知的那几处缺口，也写在同一页上。
+    </p>
+
+    <ul class="privacy-list">
+      <li data-claim="tenant-isolation">
+        <h3>记忆按租户隔离过滤</h3>
+        <p>
+          记忆按身份（persona／租户）分桶写、按租户过滤检索，是<strong>数据面强制</strong>的 ——
+          写在存储层的列与查询谓词里，不是界面上的藏与不藏。检索体必须带租户，取数的人少了这一格就直接失败。
+        </p>
+      </li>
+      <li data-claim="door-policy">
+        <h3>门型与钥匙纪律</h3>
+        <p>
+          每条路由属于哪扇门（读门／写门／主人门）写在一张门型表里，<strong>匹配不到即关</strong>；
+          读门认影子锁或 admin token，写门只认 admin token。
+        </p>
+      </li>
+      <li data-claim="retention">
+        <h3>保留期可配，到期真删</h3>
+        <p>
+          「记多久」是你自己配的。到期之后它不再被想起，<strong>并且从存储里删掉</strong> ——
+          不是「不召回但还躺在盘上」。配置读不到时宁可「暂时不忘」。
+        </p>
+      </li>
+      <li data-claim="memory-wipe">
+        <h3>要清就一次清干净</h3>
+        <p>
+          设置里有「完全清空」入口，要手打确认才触发 —— 避免误触，也避免「界面说清了、盘上还在」。
+        </p>
+      </li>
+      <li data-claim="zero-trust">
+        <h3>零信任那条路，承载级实现已在</h3>
+        <p>
+          大脑那张面可以双面挂载：回环给本机用，零信任面给这台设备之外的机器。
+          <strong>承载形态（传输层）已在仓内并跑过</strong>；零信任网络本身还需要真实 controller 与 edge router 才能验。
+        </p>
+      </li>
+    </ul>
+
+    <div class="callout" id="known-gaps">
+      <h3>已知的一处缺口，我们写在这里 <span class="h3-en">Known gaps</span></h3>
+      <ul class="plain-list">
+        <li data-claim="known-gap-tenant">
+          <strong>跨租户回落残留</strong> —— 海马体里有一处<strong>已登记的</strong>回落：
+          某些按 id 取记录的接口，在本租户没命中时会回落去扫所有租户。
+          也就是说，<strong>今天还不能承诺记忆不会跨租户外流</strong>。这一条正在修，
+          在修好之前，我们不会用绝对化的说法。
+        </li>
+        <li data-claim="known-gap-inject">
+          <strong>注入侧没有第二道过滤</strong> —— 记忆按人分「公共记忆区／私人记忆区」还是
+          <span class="tag planned">规划中</span>
+          （设计已定稿、代码未实现），所以注入侧今天只有检索侧那一道按租户的过滤，
+          没有按可见域的二次过滤。
+        </li>
+        <li data-claim="known-gap-standalone">
+          <strong>独立服务器的影子锁会回落空串</strong> —— 不配钥匙时读门会提前放行。
+          把大脑暴露到局域网之前，钥匙得自己配上；这不是默认值。
+        </li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ── 主题三：记忆会学习 ───────────────────────────────── -->
+<section class="section" id="memory-learns">
+  <div class="wrap">
+    <h2>记忆会学习：不是只存不取 <span class="h2-en">A memory that learns</span></h2>
+    <p class="section-intro">
+      记忆层不只是一块硬盘：仓内已经有「巩固、反思、观察、图谱、传授、工作流自学习」六条机制。
+      下面逐条标出<strong>哪几格已经真的在跑</strong>、哪一格还没接上。
+    </p>
+
+    <div class="cards cards-2">
+      <article class="card" data-claim="consolidation">
+        <p class="card-tag ok">已具备</p>
+        <h3>巩固：把攒下的记忆提炼成洞见</h3>
+        <p>
+          后台守护进程按阈值挑出一批记忆，交给模型提炼成<strong>洞见</strong>，再写回记忆里 ——
+          洞见自己也进图谱。仓内有行为级见证：低于阈值不跑、关掉不跑、写进一条记忆会累加待巩固计数。
+        </p>
+        <p class="card-en">A background consolidator distils accumulated memories into insights, and writes them back.</p>
+      </article>
+
+      <article class="card" data-claim="reflection">
+        <p class="card-tag ok">已具备</p>
+        <h3>反思：按问题检索并给出分析</h3>
+        <p>
+          提一个问题，它先按租户检索相关记忆，再给出<strong>关键发现、相关记忆与建议</strong>。
+          这是按需触发的一格，不是后台悄悄做的事。
+          ⚠️ 这一格带一个开关：<strong>关掉时接口直接回 503</strong>（<code>reflection_not_enabled</code>），
+          不是悄悄降级成空结果；仓内默认是<strong>开</strong>。
+        </p>
+        <p class="card-en">On-demand reflection returns key findings, related memories and suggestions — and returns 503 when switched off.</p>
+      </article>
+
+      <article class="card" data-claim="observer">
+        <p class="card-tag ok">已具备</p>
+        <h3>观察与摘要：写入时顺手做一层</h3>
+        <p>
+          记忆写进来时，观察器按触发条件记下时间线事实，摘要器按两级长度给出摘要 ——
+          一层短的当索引，一层长的当回顾。
+        </p>
+        <p class="card-en">Observer and summariser run on write, producing a timeline and two summary tiers.</p>
+      </article>
+
+      <article class="card" data-claim="graph-link">
+        <p class="card-tag ok">已具备</p>
+        <h3>实体图谱随记忆一起长</h3>
+        <p>
+          写入记忆时顺带抽出实体、建成图谱节点、并把相邻实体连成共现边 ——
+          写进去的是一句话，长出来的是一张<strong>关系图</strong>；检索时可以走图，也可以走向量。
+        </p>
+        <p class="card-en">An entity graph grows alongside the memories, and retrieval can walk it.</p>
+      </article>
+
+      <article class="card" data-claim="ontology-teach">
+        <p class="card-tag ok">已具备</p>
+        <h3>你亲口教它的事实，权重更高</h3>
+        <p>
+          本体面有一张「传授」入口：你说「Alice 不在 Acme 了」，这条事实的优先级
+          <strong>高于机器自己总结的那一条</strong>，冲突时压住自动总结。
+        </p>
+        <p class="card-en">Facts you state outrank what the machine summarised on its own.</p>
+      </article>
+
+      <article class="card" data-claim="flow-learner">
+        <p class="card-tag ok">已具备</p>
+        <h3>工作流会从成功轨迹里泛化</h3>
+        <p>
+          跑通的工作流会留下轨迹；学习器把近期轨迹归拢、渲染成摘要提示、校验成<strong>草稿流程</strong>，
+          草稿要<strong>人工 promote</strong> 才生效 —— 这一格的人工闸是设计的一部分。
+        </p>
+        <p class="card-en">Successful traces are generalised into draft flows, which a human promotes.</p>
+      </article>
+    </div>
+
+    <div class="callout">
+      <h3>还没接上的那一格，我们不写成已具备 <span class="h3-en">Not wired yet</span></h3>
+      <ul class="plain-list">
+        <li data-claim="known-gap-extractor">
+          <strong>从一整段对话自动抽事实</strong> —— 抽取器已经写在仓里（能分出偏好／实体／事件／技能四类），
+          但服务端<strong>没有任何调用点</strong> ⇒ ⇒ 今天不会自动从对话里长出记忆。
+        </li>
+        <li>
+          <strong>巩固与反思需要一个 LLM 端点</strong> —— 端点优先级是
+          <code>LLM_API_BASE</code> ＞ 大脑那张面 ＞ 云端默认；
+          没指向本机时那一步会走云端。
+        </li>
+        <li>
+          <strong>「工作流自学习」只覆盖工作流这一族</strong> —— 它不是「从任意一轮对话里长出新能力」。
+        </li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ── 主题四：仿生大脑架构 ─────────────────────────────── -->
+<section class="section section-alt" id="brain-architecture">
+  <div class="wrap">
+    <h2>仿生大脑架构：像大脑那样分工 <span class="h2-en">A brain built from lobes</span></h2>
+    <p class="section-intro">
+      这一节讲的是<strong>架构事实</strong>，不是产品承诺：哪个仓负责哪一段、数据怎么流、
+      哪些面由哪把钥匙管着。全部对着已提交代码核过。
+    </p>
+
+    <div class="arch" role="img" aria-label="Shadow 架构图：桌面端与移动端通过本机回环连到大脑，大脑里的端脑挂着颞叶、前额叶、顶叶、枕叶与杏仁核，底座是 neuron 推理、海马体记忆与 synapse 连接层。">
+      <div class="arch-layer">
+        <p class="arch-layer-label">客户端 / Clients <span>同一个 agent 的两个终端</span></p>
+        <div class="arch-row">
+          <div class="arch-box"><strong>桌面端</strong><span>React 前端 ＋ Tauri 宿主</span></div>
+          <div class="arch-box"><strong>移动端</strong><span>Flutter ＋ libencephalon.so</span></div>
+        </div>
+      </div>
+
+      <p class="arch-arrow" aria-hidden="true">↓ 本机回环 127.0.0.1:60080 · 默认只听回环</p>
+
+      <div class="arch-layer">
+        <p class="arch-layer-label">大脑 / Encephalon <span>间脑 ＋ ACP 总线 ＋ 端脑 ＋ 单一推理实例</span></p>
+        <div class="arch-row">
+          <div class="arch-box arch-box-wide"><strong>大脑那张面（脑面）</strong><span>端脑方言 ＋ 推理面 ＋ 海马体路由</span></div>
+        </div>
+        <p class="arch-arrow" aria-hidden="true">↓</p>
+        <div class="arch-layer arch-layer-nested">
+          <p class="arch-layer-label">端脑 / Telencephalon <span>会话 · agent 注册表 · 意图路由 · 工具调用 · 工作流</span></p>
+          <div class="arch-row">
+            <div class="arch-box" data-claim="lobe-runtime"><strong>颞叶 temporal</strong><span>对话与意图</span></div>
+            <div class="arch-box"><strong>前额叶 prefrontal</strong><span>任务与调度</span></div>
+            <div class="arch-box"><strong>顶叶 parietal</strong><span>编排与感知扫描</span></div>
+            <div class="arch-box"><strong>枕叶 occipital</strong><span>图像理解</span></div>
+          </div>
+          <div class="arch-row">
+            <div class="arch-box arch-box-side"><strong>杏仁核 amygdala</strong><span>独立进程 · 实时情绪判断 · 确定性打分（亚毫秒，不等模型）</span></div>
+          </div>
+        </div>
+      </div>
+
+      <p class="arch-arrow" aria-hidden="true">↓</p>
+
+      <div class="arch-layer">
+        <p class="arch-layer-label">底座 / Foundation</p>
+        <div class="arch-row">
+          <div class="arch-box"><strong>neuron</strong><span>唯一推理实例 · OpenAI 兼容面 · 本地引擎</span></div>
+          <div class="arch-box"><strong>hippocampus</strong><span>长时记忆 · 巩固／反思／图谱 · 本机 Lance</span></div>
+          <div class="arch-box" data-claim="synapse-layer"><strong>synapse</strong><span>连接层 · ACP／A2A／MCP／WASM</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cards cards-tight">
+      <article class="card" data-claim="lobe-runtime">
+        <p class="card-tag ok">架构事实</p>
+        <h3>叶区是端脑进程内的 native lobe</h3>
+        <p>
+          颞叶管对话与意图，前额叶管任务，顶叶管编排，枕叶管图像理解 ——
+          它们由端脑持有、端脑调用；杏仁核是<strong>独立进程</strong>的叶区，作为 native agent 注册进端脑。
+        </p>
+        <p class="card-en">Lobes are native to the endbrain process; the amygdala is a separate process.</p>
+      </article>
+
+      <article class="card" data-claim="capability-lexicon">
+        <p class="card-tag ok">架构事实</p>
+        <h3>能力词表 11 档，但不是每档一条路由</h3>
+        <p>
+          对外暴露的能力是一张<strong>词表</strong>：语言、语音转写、语音合成、端点检测、重排、嵌入、
+          视觉、预测、出图、视频、翻译。
+          ⚠️ <strong>视频那一档在推理侧没有对外路由</strong>（词表里给的是空串）—— 它走端脑<strong>自己的</strong>门面；
+          <strong>翻译那一档复用语言那条路由</strong>（翻译模型就是一枚语言模型），而且端脑不把它当成一档对外服务的能力。
+          词表本身就是单一真相源。
+        </p>
+        <p class="card-en">Eleven tiers — but not eleven routes: video has none on the inference side, translation reuses the chat route.</p>
+      </article>
+
+      <article class="card" data-claim="door-policy">
+        <p class="card-tag ok">架构事实</p>
+        <h3>门型表与钥匙是一张表</h3>
+        <p>
+          每条路由归哪扇门、拿哪把钥匙，写在一张门型表里，<strong>匹配不到即关</strong> ——
+          默认是关，不是开。
+        </p>
+        <p class="card-en">Every route maps to a door and a key; unmatched means closed.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ── 能承诺的四个能力（作为上面四个主题的支撑证据） ──── -->
 <section class="section" id="capabilities">
   <div class="wrap">
     <h2>现在就能用的四件事 <span class="h2-en">What works today</span></h2>
     <p class="section-intro">
-      下面每一条都对着已提交的代码核过；证据出处在页面底部。
+      这四件是上面四个主题的<strong>支撑证据</strong>：每一条都对着已提交的代码核过；证据出处在页面底部。
     </p>
 
-    <div class="cards">
-      <article class="card">
+    <div class="cards cards-2">
+      <article class="card" data-claim="model-mirror resumable sha256">
         <p class="card-tag ok">已具备</p>
         <h3>模型下载：走国内镜像，断了能续</h3>
         <p>
@@ -83,7 +417,7 @@
         <p class="card-en">Model downloads prefer domestic mirrors, resume after interruption, and verify weights by sha256.</p>
       </article>
 
-      <article class="card">
+      <article class="card" data-claim="brain-address">
         <p class="card-tag ok">已具备</p>
         <h3>「大脑地址」你自己配，自己记住</h3>
         <p>
@@ -93,21 +427,22 @@
         <p class="card-en">The brain address is yours to configure, and it survives restarts.</p>
       </article>
 
-      <article class="card">
+      <article class="card" data-claim="tenant-bucket memory-layer-surface">
         <p class="card-tag ok">已具备</p>
         <h3>记忆按身份分桶，检索按租户隔离</h3>
         <p>
           每个人的记忆写进自己那一格，取用时按租户过滤 —— 这是数据面强制，不是界面上藏起来。
           保留期可以自己配，到期就不再被想起；要彻底清掉，一键清空。
+          而且检索到的事实会被真的用进回答里 —— <strong>记忆层不是摆设</strong>。
         </p>
         <p class="card-en">Memories are bucketed per identity and filtered per tenant; retention is configurable and erasable.</p>
       </article>
 
-      <article class="card">
+      <article class="card" data-claim="zero-trust">
         <p class="card-tag ok">承载级实现已在</p>
         <h3>零信任那条路，服务端那一半已经在了</h3>
         <p>
-          大脑那张面可以双面挂载：回环给本机用，零信任面给局域网外的设备。
+          大脑那张面可以双面挂载：回环给本机用，零信任面给这台设备之外的机器。
           <strong>承载形态（传输层）已在仓内并跑过</strong>；零信任网络本身还需要真实 controller 与 edge router 才能验。
         </p>
         <p class="card-en">The zero-trust transport is implemented and exercised; the network itself is not yet verified end to end.</p>
@@ -137,7 +472,7 @@
         <p class="story-value">价值：不下重复的、也不下慢的；断了能接着下；下完不等重启。</p>
         <p class="story-plan">
           <span class="tag planned">规划中</span>
-          局域网内直接从那台机器取模型文件（设计已定稿，代码未实现）。
+          在家里那台机器上直接取模型文件（设计已定稿，代码未实现）。
         </p>
       </li>
 
@@ -211,6 +546,7 @@
       <a href="https://github.com/iBLOC/shadow/releases/latest">Releases 页面</a>，一个下载入口。
     </p>
 
+    <div class="table-scroll">
     <table class="dl-table">
       <caption class="sr-only">各平台的安装包与说明</caption>
       <thead>
@@ -223,6 +559,7 @@
         <tr><td>Android</td><td><code>*.apk</code></td><td>按 ABI 分包</td></tr>
       </tbody>
     </table>
+    </div>
 
     <div class="mirror">
       <h3>模型从哪儿拿 <span class="h3-en">Where models come from</span></h3>
@@ -235,49 +572,8 @@
   </div>
 </section>
 
-<!-- ── 安全与隐私口径 ───────────────────────────────────── -->
-<section class="section section-alt" id="privacy">
-  <div class="wrap">
-    <h2>安全与隐私，怎么说才准确 <span class="h2-en">Security &amp; privacy, stated precisely</span></h2>
-    <p class="section-intro">
-      我们只写已经落在代码里的机制，不写那种没法兑现的绝对化承诺。
-    </p>
-
-    <ul class="privacy-list">
-      <li>
-        <h3>记忆按租户隔离过滤</h3>
-        <p>
-          记忆按身份（persona／租户）分桶写、按租户过滤检索，是<strong>数据面强制</strong>的 ——
-          写在存储层的列与查询谓词里，不是界面上的藏与不藏。
-        </p>
-      </li>
-      <li>
-        <h3>保留期可配，到期真删</h3>
-        <p>
-          「记多久」是你自己配的。到期之后它不再被想起，<strong>并且从存储里删掉</strong> ——
-          不是「不召回但还躺在盘上」。
-        </p>
-      </li>
-      <li>
-        <h3>要清就一次清干净</h3>
-        <p>
-          设置里有「完全清空」入口，要手打确认才触发 —— 避免误触，也避免「界面说清了、盘上还在」。
-        </p>
-      </li>
-      <li>
-        <h3>已知的一处缺口，我们写在这里</h3>
-        <p>
-          海马体里有一处<strong>已登记的跨租户回落</strong>：某些按 id 取记录的接口，在本租户没命中时会回落去扫所有租户。
-          也就是说，<strong>今天还不能承诺记忆不会跨租户外流</strong>。这一条正在修，
-          在修好之前，我们不会用绝对化的说法。
-        </p>
-      </li>
-    </ul>
-  </div>
-</section>
-
 <!-- ── 路线图 ───────────────────────────────────────────── -->
-<section class="section" id="roadmap">
+<section class="section section-alt" id="roadmap">
   <div class="wrap">
     <h2>路线图 <span class="h2-en">Roadmap</span></h2>
     <p class="section-intro">
@@ -290,88 +586,186 @@
       <li><span class="tag planned">规划中</span> 记忆的公共区／私人区划分，以及注入侧的二次过滤。</li>
       <li><span class="tag planned">规划中</span> 共享授权：能力项 × 网络身份 × 对端身份 的三元组绑定，换网络即失效。</li>
       <li><span class="tag planned">规划中</span> 零信任身份签发流程，以及不可用时的显式失败。</li>
+      <li><span class="tag planned">规划中</span> 对话级自动抽取接线 —— 抽取器已在仓内，服务端还没有调用点。</li>
+      <li><span class="tag planned">规划中</span> 音乐能力：还在选型与规范里。</li>
     </ul>
   </div>
 </section>
 
 <!-- ── 证据出处 ─────────────────────────────────────────── -->
-<section class="section section-alt" id="evidence">
+<section class="section" id="evidence">
   <div class="wrap">
     <h2>每条承诺的出处 <span class="h2-en">Where each claim comes from</span></h2>
     <p class="section-intro">
-      这一页上方的每一条「已具备」，都对着<strong>已提交</strong>的代码核过。下面是出处，便于你自己复核。
+      这一页上方的每一条「已具备」，都对着<strong>已提交</strong>的代码核过。
+      下面逐条给出仓库、提交与文件位置，便于你自己复核。
     </p>
+    <div class="table-scroll">
     <table class="evidence-table">
-      <caption class="sr-only">每条对外承诺对应的仓库、提交与代码位置</caption>
+      <caption class="sr-only">每条对外主张对应的仓库、提交与代码位置</caption>
       <thead>
-        <tr><th scope="col">承诺 / Claim</th><th scope="col">仓库 · 提交</th><th scope="col">代码位置</th></tr>
+        <tr><th scope="col">主张 / Claim</th><th scope="col">仓库 · 提交</th><th scope="col">代码位置</th></tr>
       </thead>
       <tbody>
-        <tr>
-          <td>模型走国内镜像</td>
-          <td>neuron · <code>bc3b5dc</code></td>
-          <td><code>src/models/supported.rs:66</code> — <code>SOURCE_PRIORITY = ["modelscope","hf-mirror","huggingface"]</code></td>
+        <tr data-evidence="local-loopback">
+          <td>大脑默认只听本机回环</td>
+          <td>shadow · <code>b8668251</code> ＋ encephalon · <code>befc606</code></td>
+          <td><code>shadow-desktop/src-tauri/src/telencephalon_http.rs</code>（<code>DEFAULT_ADDR</code> ＝ 127.0.0.1:60080）＋ <code>src/bin/encephalon-server.rs</code>（<code>--bind</code> 不给就只听回环）</td>
         </tr>
-        <tr>
-          <td>断点续传</td>
+        <tr data-evidence="local-inference">
+          <td>推理跑在本机引擎上</td>
           <td>neuron · <code>bc3b5dc</code></td>
-          <td><code>src/models/resumable.rs</code> — HTTP <code>Range</code> 续传 ＋ <code>.part</code> 游标</td>
+          <td><code>src/llm/llamacpp_runtime.rs</code> ＋ <code>src/llm/candle_runtime.rs</code> ＋ <code>src/llm/mistralrs_runtime.rs</code> ＋ <code>src/llm/litert_runtime.rs</code> ＋ <code>src/llm/mnn_runtime.rs</code></td>
         </tr>
-        <tr>
-          <td>权重 sha256 校验</td>
-          <td>shadow · <code>ed29c917</code></td>
+        <tr data-evidence="local-storage">
+          <td>记忆存在本机盘上</td>
+          <td>hippocampus · <code>bac063c</code></td>
+          <td><code>hippocampus-storage/src/lance/config.rs</code> — <code>StorageMode::Local</code>，根目录 <code>HIPPOCAMPUS_DATA_DIR</code> 或程序同级 <code>data/lance</code></td>
+        </tr>
+        <tr data-evidence="local-weights">
+          <td>权重落在本机并按 sha256 对账</td>
+          <td>shadow · <code>b8668251</code></td>
           <td><code>scripts/neuron-bundled-models.json</code> ＋ <code>scripts/fetch-bundled-models.mjs</code> — 对不上就删掉并以退出码 2 失败</td>
         </tr>
-        <tr>
-          <td>「大脑地址」可配可持久化（桌面端）</td>
-          <td>shadow · <code>ed29c917</code></td>
-          <td><code>shadow-desktop/src/stores/telencephalonStore.ts:90</code> — <code>setBaseUrl</code> 同步 client ＋ <code>onRehydrateStorage</code> 重启复原</td>
+        <tr data-evidence="llm-endpoint">
+          <td>巩固／反思的 LLM 端点优先级</td>
+          <td>hippocampus · <code>bac063c</code></td>
+          <td><code>hippocampus-server/src/lib.rs:517</code> — <code>LLM_API_BASE</code> ＞ 大脑那张面 ＞ 云端默认</td>
         </tr>
-        <tr>
-          <td>「大脑地址」可配可持久化（移动端）</td>
-          <td>shadow · <code>ed29c917</code></td>
-          <td><code>shadow-mobile/lib/providers/telencephalon_provider.dart:275</code> — <code>setBaseUrl</code> ＋ 同步 client</td>
-        </tr>
-        <tr>
+        <tr data-evidence="tenant-bucket">
           <td>记忆按身份分桶</td>
           <td>hippocampus · <code>bac063c</code></td>
           <td><code>hippocampus-storage/src/lance/dataset.rs</code> — <code>tenant_id</code> 是 NOT NULL 顶层列，谓词下推</td>
         </tr>
-        <tr>
-          <td>检索按租户隔离</td>
+        <tr data-evidence="tenant-isolation">
+          <td>检索按租户隔离过滤</td>
           <td>hippocampus · <code>bac063c</code></td>
           <td><code>hippocampus-core/src/hybrid_rag/engine.rs:637</code> — 检索体必带 <code>tenant_id</code></td>
         </tr>
-        <tr>
+        <tr data-evidence="retention">
           <td>保留期可配 ＋ 到期真删</td>
-          <td>shadow · <code>ed29c917</code></td>
-          <td><code>scripts/check-memory-retention.mjs</code> — 8 条判据（配置面／召回过滤／列表过滤／真删）</td>
+          <td>shadow · <code>b8668251</code> ＋ telencephalon · <code>ef00cce</code></td>
+          <td><code>scripts/check-memory-retention.mjs</code>（8 条判据）＋ <code>src/memory_policy.rs</code>（遗忘窗口）</td>
         </tr>
-        <tr>
+        <tr data-evidence="memory-wipe">
           <td>一键清空入口</td>
-          <td>shadow · <code>ed29c917</code></td>
+          <td>shadow · <code>b8668251</code></td>
           <td>提交 <code>236b160a</code>（两端设置界面）＋ <code>54e1605f</code>（桌面端核按钮与打字确认）</td>
         </tr>
-        <tr>
+        <tr data-evidence="door-policy">
+          <td>门型与钥匙纪律（匹配不到即关）</td>
+          <td>telencephalon · <code>ef00cce</code></td>
+          <td><code>src/api/door_policy.txt</code> ＋ <code>src/api/shadow_auth.rs:44</code>（读门／写门／主人门）</td>
+        </tr>
+        <tr data-evidence="zero-trust">
           <td>零信任承载级实现</td>
           <td>encephalon · <code>befc606</code></td>
           <td><code>src/ziti.rs</code> — 模块头「形态：双面挂载」；同文件自陈「零信任网络本身一次都没跑过」</td>
         </tr>
-        <tr>
-          <td>已登记的跨租户回落（缺口）</td>
+        <tr data-evidence="known-gap-tenant">
+          <td>已知缺口：跨租户回落</td>
           <td>hippocampus · <code>bac063c</code></td>
           <td><code>hippocampus-server/src/auth.rs:86</code> — <code>GraphDecisionStore::get</code> 回落扫所有租户</td>
         </tr>
-        <tr>
-          <td>局域网发现整条链已删除</td>
-          <td>shadow · <code>ed29c917</code></td>
-          <td>删除提交 <code>bb3aaa1e</code>；负向锚 <code>scripts/check-lan-discovery.mjs</code>（10 条判据）</td>
+        <tr data-evidence="known-gap-inject">
+          <td>已知缺口：注入侧无二次过滤</td>
+          <td>telencephalon · <code>ef00cce</code> ＋ hippocampus · <code>bac063c</code></td>
+          <td><code>src/lobes/mod.rs</code>（注入链挂点）＋ <code>hippocampus-core/src/hybrid_rag/engine.rs:637</code>（只有检索侧那一道）</td>
+        </tr>
+        <tr data-evidence="known-gap-standalone">
+          <td>已知缺口：独立服务器影子锁回落空串</td>
+          <td>encephalon · <code>befc606</code></td>
+          <td><code>src/a2a_server.rs</code> — <code>standalone_shadow_key</code> 不配即空串，读门提前放行</td>
+        </tr>
+        <tr data-evidence="consolidation">
+          <td>巩固：提炼洞见并写回</td>
+          <td>hippocampus · <code>bac063c</code></td>
+          <td><code>hippocampus-core/src/consciousness/consolidate.rs</code> ＋ <code>daemon.rs</code> ＋ <code>hippocampus-server/tests/consolidator_e2e.rs</code>（行为级见证）</td>
+        </tr>
+        <tr data-evidence="reflection">
+          <td>反思：检索 ＋ 分析（关掉 ⇒ 503）</td>
+          <td>hippocampus · <code>bac063c</code></td>
+          <td><code>hippocampus-core/src/consciousness/reflect.rs</code> ＋ <code>hippocampus-server/src/handlers.rs:898</code>（<code>reflect.enabled</code> 关掉 ⇒ <code>503 reflection_not_enabled</code>；缺省开）</td>
+        </tr>
+        <tr data-evidence="observer">
+          <td>观察与摘要</td>
+          <td>hippocampus · <code>bac063c</code></td>
+          <td><code>hippocampus-core/src/consciousness/observer.rs</code> ＋ <code>summary.rs</code> ＋ <code>hippocampus-server/src/handlers.rs:346</code></td>
+        </tr>
+        <tr data-evidence="graph-link">
+          <td>实体图谱随记忆生长</td>
+          <td>hippocampus · <code>bac063c</code></td>
+          <td><code>hippocampus-core/src/extraction/linker.rs</code> ＋ <code>hippocampus-server/src/handlers.rs:398</code>（写入即建节点与共现边）</td>
+        </tr>
+        <tr data-evidence="ontology-teach">
+          <td>用户亲口传授，权重高于自动总结</td>
+          <td>hippocampus · <code>bac063c</code></td>
+          <td><code>hippocampus-core/src/ontology/teaching.rs</code> ＋ <code>hippocampus-server/src/handlers_ontology.rs:103</code>（<code>POST /api/ontology/{tenant}/teach</code>）</td>
+        </tr>
+        <tr data-evidence="flow-learner">
+          <td>工作流从成功轨迹泛化（人工 promote）</td>
+          <td>telencephalon · <code>ef00cce</code></td>
+          <td><code>src/flow/learner/mod.rs</code> ＋ <code>src/flow/api/mod.rs:55</code>（<code>POST /api/flows/draft/{id}/promote</code>）</td>
+        </tr>
+        <tr data-evidence="known-gap-extractor">
+          <td>已知缺口：对话抽取器未接线</td>
+          <td>hippocampus · <code>bac063c</code></td>
+          <td><code>hippocampus-core/src/extraction/extractor.rs</code> — 已提交，但服务端无调用点</td>
+        </tr>
+        <tr data-evidence="lobe-runtime">
+          <td>叶区分工（native lobe ＋ 独立进程杏仁核）</td>
+          <td>telencephalon · <code>ef00cce</code> ＋ amygdala · <code>74b74b2e</code></td>
+          <td><code>src/lobes/mod.rs</code>（颞叶／顶叶／<code>forward_to_prefrontal</code>／枕叶）＋ 杏仁核 <code>README.md</code>（确定性打分，亚毫秒）</td>
+        </tr>
+        <tr data-evidence="capability-lexicon">
+          <td>能力词表 11 档（视频那档推理侧无路由、翻译那档复用语言路由）</td>
+          <td>telencephalon · <code>ef00cce</code></td>
+          <td><code>src/lobes/manifest.rs:48</code> — <code>Capability::ALL</code>（11 档）＋ <code>src/lobes/manifest.rs:65</code>（<code>Capability::VideoGen =&gt; ""</code>：推理侧无路由）＋ <code>src/api/videos.rs:55</code>（端脑自有门面）＋ <code>src/lobes/manifest.rs</code>（<code>Translation</code> 复用 <code>/v1/chat/completions</code>，且不在 <code>served</code> 里）</td>
+        </tr>
+        <tr data-evidence="synapse-layer">
+          <td>连接层（ACP／A2A／MCP／WASM）</td>
+          <td>synapse · <code>38c90af</code></td>
+          <td><code>README.md</code> — 能力表（provider／A2A／MCP／WASM 隔离／ACP）</td>
+        </tr>
+        <tr data-evidence="model-mirror">
+          <td>模型走国内镜像</td>
+          <td>neuron · <code>bc3b5dc</code></td>
+          <td><code>src/models/supported.rs:66</code> — <code>SOURCE_PRIORITY = ["modelscope","hf-mirror","huggingface"]</code></td>
+        </tr>
+        <tr data-evidence="resumable">
+          <td>断点续传</td>
+          <td>neuron · <code>bc3b5dc</code></td>
+          <td><code>src/models/resumable.rs</code> — HTTP <code>Range</code> 续传 ＋ <code>.part</code> 游标</td>
+        </tr>
+        <tr data-evidence="sha256">
+          <td>权重 sha256 校验</td>
+          <td>shadow · <code>b8668251</code></td>
+          <td><code>scripts/neuron-bundled-models.json</code> ＋ <code>scripts/fetch-bundled-models.mjs</code> — 对不上就删掉并以退出码 2 失败</td>
+        </tr>
+        <tr data-evidence="brain-address">
+          <td>「大脑地址」可配可持久化</td>
+          <td>shadow · <code>b8668251</code></td>
+          <td><code>shadow-desktop/src/stores/telencephalonStore.ts:90</code>（<code>setBaseUrl</code> ＋ <code>onRehydrateStorage</code>）＋ <code>shadow-mobile/lib/providers/telencephalon_provider.dart:275</code></td>
+        </tr>
+        <tr data-evidence="memory-layer-surface">
+          <td>记忆层真的被用上（模型会用检索到的事实）</td>
+          <td>shadow · <code>b8668251</code></td>
+          <td><code>scripts/check-memory-layer-surface.mjs</code> — 5 条判据</td>
         </tr>
       </tbody>
     </table>
+    </div>
+    <p class="section-note">
+      shadow 仓的出处**统一引 <code>b8668251</code>**（落地页首版那一笔的提交树）：
+      它与 <code>ed29c917</code> 的<strong>产品代码面逐字节相同</strong> —— 两者的差异只落在
+      <code>landing/</code>、措辞闸、Pages workflow、<code>AGENTS.md</code> 与用户故事文档
+      ⇒ ⇒ ⇒ 取较新的那一笔，免得页面上出现两个 shadow 提交号、读起来像两套口径。
+    </p>
     <p class="section-intro">
       完整的状态口径与差距清单见仓内
-      <a href="https://github.com/iBLOC/shadow/blob/master/docs/superpowers/landing/2026-12-11-landing-user-stories-family-lan-sharing.md">用户故事文档</a>。
+      <a href="https://github.com/iBLOC/shadow/blob/master/docs/superpowers/landing/2026-12-11-landing-user-stories-family-lan-sharing.md">用户故事文档</a>，
+      逐条主张的取证过程见
+      <a href="https://github.com/iBLOC/shadow/blob/master/docs/superpowers/landing/2026-12-11-landing-theme-evidence.md">主题取证对照表</a>。
     </p>
   </div>
 </section>
