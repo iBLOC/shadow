@@ -51,21 +51,43 @@ const String endbrainNotConfiguredReason =
 String endbrainUnreachableReason(String url) =>
     '端脑地址**配了却探不通**（$url）—— ⇒ ⇒ 这一族**不许静默跳过**'
     '（连不上却算绿 ＝ 失败长得像成功）⇒ ⇒ 查两件事：'
-    '① 那个口上真的有端脑吗（**独立** server 才有 /health；桌面那张脑面'
-    '**天生没有** ⇒ ⇒ 别指错）；② adb reverse 的**宿主侧**口 ＝ 桌面端脑面的'
-    '**实际**口（它是**随机端口** ⇒ ⇒ 每次启动都不一样 ⇒ ⇒ 不许写死）';
+    '① 那个口上真的有端脑吗（探活打的是 **/healthz**，回落 **/health** ——'
+    '独立 server 挂 /healthz，桌面那张**进程内**的脑面挂 /health；'
+    '两条都探不通 ⇒ ⇒ 就是真连不上）；② adb reverse 的**宿主侧**口 ＝ 端脑的'
+    '**实际**口（独立 server 的口由 --port 给出；桌面那张脸是**随机端口**'
+    '⇒ ⇒ 每次启动都不一样 ⇒ ⇒ 不许写死）';
 
-/// 端脑在不在（探 **/health**）。
+/// 端脑在不在（探活）。
+///
+/// ⚠️⚠️ **探两条路由，先 `/healthz` 再回落 `/health`**（2026-12-11 真机实测）：
+///
+/// · 本机跑起来的**独立**端脑 server（`encephalon-server`）上：
+///   - `GET /healthz` ⇒ **200** ＋ 体检 JSON ⇒ ⇒ **它在**；
+///   - `GET /health` ⇒ **403**（`telencephalon_door_unclassified`）⇒ ⇒ **门没开口**
+///   ⇒ ⇒ 只探 `/health` 的话，**端脑明明在**也会被读成「探不通」⇒ ⇒
+///   ⇒ ⇒ 那不是「连不上却算绿」，而是**反过来**：**明明连上了却判红** ⇒ ⇒
+///   ⇒ ⇒ 但红得**没有信息**（读数说「探不通」，真因是「探错了路由」）。
+/// · 桌面端那张**进程内**的脑面（随机端口那一张）**天生没有** `/healthz`
+///   ⇒ ⇒ 所以要**回落** `/health`（neuron 面的健康路由）。
+///
+/// ⇒ ⇒ 这与桌面端那一族**同一个形状**（`tests/e2e-ui/telencephalon-endpoints.spec.ts`
+///    的「先 /healthz，再回落 /health」是 2026-11-05 真 CI 实测后改的）。
+///
+/// ⚠️ **判据没放宽** —— 仍然是「探不通 ⇒ 红」；这里改的是**探哪条路由**，
+///   不是「探不通算不算绿」。
 Future<bool> endbrainReachable() async {
   if (!endbrainEndpointConfigured) return false;
-  try {
-    final response = await http
-        .get(Uri.parse('$endbrainTestUrl/health'))
-        .timeout(const Duration(seconds: 2));
-    return response.statusCode == 200;
-  } catch (_) {
-    return false;
+  for (final path in const ['/healthz', '/health']) {
+    try {
+      final response = await http
+          .get(Uri.parse('$endbrainTestUrl$path'))
+          .timeout(const Duration(seconds: 2));
+      if (response.statusCode == 200) return true;
+    } catch (_) {
+      // ⇒ ⇒ 这一条探不通 ⇒ ⇒ 试下一条（**不是**「探不通就算绿」）。
+    }
   }
+  return false;
 }
 
 /// ⚠️⚠️ **这一族的闸**（**判据只在这一处**）——
