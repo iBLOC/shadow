@@ -39,6 +39,10 @@
 .PARAMETER TimeoutSeconds
     整次运行的上限（构建 ＋ 安装 ＋ 用例）。
 
+.PARAMETER Target
+    要跑的集成测试目标（默认 `integration_test/openui_surface_device_test.dart`）；
+    首帧延迟那一格用 `integration_test/openui_first_frame_latency_device_test.dart`。
+
 .PARAMETER SelfCheck
     只跑判据内核的**离线自检**（**不碰设备**）⇒ ⇒ CI 里没真机也能验这些判据。
 
@@ -47,6 +51,7 @@
 #>
 param(
     [string]$DeviceId = '',
+    [string]$Target = 'integration_test/openui_surface_device_test.dart',
     [int]$TimeoutSeconds = 1800,
     [switch]$SelfCheck
 )
@@ -405,10 +410,11 @@ $mobileRoot = Split-Path -Parent $PSScriptRoot
 $logPath = Join-Path ([IO.Path]::GetTempPath()) ('openui-surface-device-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.log')
 $shotDir = Join-Path $mobileRoot 'build/openui-device-screenshots'
 
+$runStart = Get-Date
 Write-Host ("== 起 flutter drive（日志：{0}）==" -f $logPath)
 Push-Location $mobileRoot
 try {
-    & flutter drive --driver=test_driver/openui_surface_device_test.dart --target=integration_test/openui_surface_device_test.dart -d $DeviceId --no-pub 2>&1 |
+    & flutter drive --driver=test_driver/openui_surface_device_test.dart --target=$Target -d $DeviceId --no-pub 2>&1 |
         Tee-Object -FilePath $logPath | Out-Null
     $driveExit = $LASTEXITCODE
 } finally {
@@ -421,8 +427,13 @@ $logText = if (Test-Path -LiteralPath $logPath) { Get-Content -LiteralPath $logP
 $pngSize = $null
 $pngPath = Join-Path $shotDir 'openui_surface.png'
 if (Test-Path -LiteralPath $pngPath) {
-    $pngSize = Get-PngSize -Bytes ([IO.File]::ReadAllBytes($pngPath))
-    Write-Host ("== 像素证据：{0}（{1}×{2}）==" -f $pngPath, $pngSize.Width, $pngSize.Height)
+    $pngAge = (Get-Item -LiteralPath $pngPath).LastWriteTime
+    if ($pngAge -lt $runStart) {
+        Write-Host ("⚠️ 像素证据是**上一轮**的（{0}，早于本轮起点）⇒ ⇒ 这一轮**没量到**像素 ⇒ ⇒ 不许拿它当这一轮的证据" -f $pngAge.ToString('s'))
+    } else {
+        $pngSize = Get-PngSize -Bytes ([IO.File]::ReadAllBytes($pngPath))
+        Write-Host ("== 像素证据：{0}（{1}×{2}）==" -f $pngPath, $pngSize.Width, $pngSize.Height)
+    }
 } else {
     Write-Host '⚠️ 像素证据**没落盘** ⇒ ⇒ 那一轮没有可带回的像素'
 }
@@ -432,8 +443,8 @@ $outcome = Get-RunOutcome -LogText $logText -PngSize $pngSize -HasVirtualDesktop
 foreach ($n in $outcome.Notes) { Write-Host ('  · ' + $n) }
 Write-Host ("== 驱动退出码：{0} ｜ 判读结论：{1} ==" -f $driveExit, $outcome.Why)
 
-Select-String -LiteralPath $logPath -Pattern '真机读数|VERDICT|All tests passed|截图已落盘' -ErrorAction SilentlyContinue |
-    Select-Object -First 8 | ForEach-Object { Write-Host ('  ' + $_.Line.Trim()) }
+Select-String -LiteralPath $logPath -Pattern '真机读数|VERDICT|All tests passed|截图已落盘|FIRST FRAME|样本 ' -ErrorAction SilentlyContinue |
+    Select-Object -First 12 | ForEach-Object { Write-Host ('  ' + $_.Line.Trim()) }
 
 if ($outcome.Code -eq 0) {
     Write-Host '✅ 真机级：一段 OpenUI Lang 程序在**真机屏幕**上画出来了；没有 root ⇒ ⇒ 协议层拒画'
