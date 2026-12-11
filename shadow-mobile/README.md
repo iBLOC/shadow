@@ -127,6 +127,9 @@ libencephalon.so（Rust）
 | `pwsh -File scripts/verify-a2ui-catalog-on-device.ps1 -DeviceId <adb 设备号>` | 真机验「组件级裸 `catalogId` 那条路」（官方 A2UI SDK 在**真机屏幕上**把 `TaskCard` 画出来）—— **退出码即结论**（另有 `-SelfCheck` 离线自检）—— 依赖提交 `b7d13570` |
 | `node ../scripts/check-openui-catalog.mjs` | 跨端组件目录漂移闸（真相 ≡ 移动端生成物 ≡ 官方形状 schema ≡ A2UI 那份的词表）—— 依赖提交 `8cf9b5d0` |
 | `node ../scripts/check-openui-port-parity.mjs` | OpenUI 移植对拍闸（官方 TS 解析器 vs 移动端 Dart 移植，逐字段对账；官方运行时缺失时**退出码 2 ＝ 判不了**，不当绿也不当红）—— 依赖提交 `8cf9b5d0` |
+| `node ../scripts/check-openui-prompt-parity.mjs` | OpenUI **提示词面**对拍闸（官方 TS 生成器 vs 移动端 Dart 生成器，逐行对账；已知漂移**登记成欠条**，登记之外任何差异仍判红）—— 依赖提交 `6551cb9b` |
+| `flutter drive --driver=test_driver/openui_surface_device_test.dart --target=integration_test/openui_surface_device_test.dart -d <设备号>` | 真机验「一段 OpenUI Lang 程序 ⇒ **真机屏幕上**画出那块面」＋「没有 `root =` ⇒ ⇒ **协议层拒画**」（**退出码即结论**；截图落 `build/openui-device-screenshots/`）—— 依赖提交 `fbb14cbc` |
+| `pwsh -File scripts/verify-openui-surface-on-device.ps1 -DeviceId <adb 设备号>` | 真机验「一段 OpenUI Lang 程序 ⇒ **真机屏幕上**画出那块面」＋「没有 `root =` ⇒ ⇒ **协议层拒画**」（**退出码即结论**：0 绿／1 红／**2 判不了**；另有 `-SelfCheck` 离线自检，**零设备依赖**）—— 依赖提交 `fbb14cbc` |
 
 ## 约定
 
