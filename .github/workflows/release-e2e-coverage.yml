@@ -1,0 +1,67 @@
+name: Release E2E Coverage
+
+# ⚠️ **它守的是什么** —— 2026-12-11（用户逐字）：
+#   「我希望 shadow 项目的每一个功能都可以被端到端的自动化测试覆盖
+#     保证每次版本发布前的功能都是正常的」
+#   ⇒ ⇒ 落地口径：**发布前跑一遍就能判定功能是否正常 ⇒ ⇒ 缺测判红。**
+#
+# ⚠️ **它与别的 workflow 的分工**（**不许混**）：
+#   · `ci.yml`                ⇒ ⇒ 判据层（闸本身红不红）
+#   · `desktop-e2e.yml`       ⇒ ⇒ 桌面端真跑（Playwright 族 ＋ live 档）
+#   · **本文件** ⇒ ⇒ **发布前那一眼**：
+#     「每个功能面**归到哪一档**了？**缺口**有几个？**真机档**单列在哪？」
+#
+# ⚠️ **本 workflow 判的是「矩阵」，不是「功能正不正常」** ——
+#   「功能正不正常」是测试跑出来的读数（desktop-e2e / mobile-ci / 真机那一族）；
+#   本文件保证的是：**发布前那道闸**有分母、缺口看得见、且**缺测真的判红**。
+#
+# ⚠️ **为什么单独成文件**（与其它闸的 workflow 同理）：
+#   `ci.yml` 是**共享文件**（并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ 接线面**零共享**。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release-e2e-coverage:
+    name: Release E2E Coverage（发布前覆盖矩阵）
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # ⚠️ 判读落盘路径（**仓外**）—— 落在仓根会污染被测面（顶层对账闸会当场判红）。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ **两步都要跑** —— 判据自检（证明这道闸**真的会红**）＋ 真面校验。
+      # ⚠️ 自检排在主判定**前面** ⇒ ⇒ 闸自己坏了时，**先**红在自检上
+      #    ⇒ ⇒ 「主判定那个红」不会被误读成「功能有问题」。
+      - name: 发布前覆盖矩阵（判据自检）
+        run: node scripts/check-release-coverage.mjs --self-test
+
+      - name: 发布前覆盖矩阵（真面）
+        run: node scripts/run-gate-once.mjs --strict scripts/check-release-coverage.mjs
+
+      # ⚠️ 收尾：把这一盏灯「绿得有多真」写出来 —— 带分母的读数
+      #    （真判 N ｜ 判不了 K ｜ 红 M）⇒ ⇒ 「判不了」不当红（它不是「有问题」）
+      #    ⇒ ⇒ 但也不当绿（它不是「没问题」）。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report
