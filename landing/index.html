@@ -374,15 +374,18 @@
 
       <article class="card" data-claim="capability-lexicon">
         <p class="card-tag ok">架构事实</p>
-        <h3>能力词表 11 档，但不是每档一条路由</h3>
+        <h3>能力词表 11 档，但「有没有路由」与「端脑服务不服务」是两句话</h3>
         <p>
           对外暴露的能力是一张<strong>词表</strong>：语言、语音转写、语音合成、端点检测、重排、嵌入、
           视觉、预测、出图、视频、翻译。
-          ⚠️ <strong>视频那一档在推理侧没有对外路由</strong>（词表里给的是空串）—— 它走端脑<strong>自己的</strong>门面；
-          <strong>翻译那一档复用语言那条路由</strong>（翻译模型就是一枚语言模型），而且端脑不把它当成一档对外服务的能力。
+          ⚠️ <strong>在推理那条路上有独立路由的是 8 档</strong>：端点检测没有；
+          <strong>视频那一档的路由是空串</strong>（走端脑<strong>自己的</strong>门面）；
+          <strong>翻译那一档没有独立端点</strong> —— 它复用 <code>/v1/chat/completions</code>（翻译模型就是一枚对话模型）。
+          ⚠️ 而<strong>端脑对外宣称服务哪几档</strong>是另一张表：<strong>10 档</strong>（含视频与翻译，不含端点检测）——
+          翻译<strong>是</strong>对外服务的一档（服务它的是颞叶进程）。
           词表本身就是单一真相源。
         </p>
-        <p class="card-en">Eleven tiers — but not eleven routes: video has none on the inference side, translation reuses the chat route.</p>
+        <p class="card-en">Eleven tiers; eight carry an inference-side route; the endbrain serves ten — video and translation included, vad not.</p>
       </article>
 
       <article class="card" data-claim="door-policy">
@@ -718,9 +721,9 @@
           <td><code>src/lobes/mod.rs</code>（颞叶／顶叶／<code>forward_to_prefrontal</code>／枕叶）＋ 杏仁核 <code>README.md</code>（确定性打分，亚毫秒）</td>
         </tr>
         <tr data-evidence="capability-lexicon">
-          <td>能力词表 11 档（视频那档推理侧无路由、翻译那档复用语言路由）</td>
+          <td>能力词表 11 档（推理侧有路由 8 档；端脑对外服务 10 档）</td>
           <td>telencephalon · <code>ef00cce</code></td>
-          <td><code>src/lobes/manifest.rs:48</code> — <code>Capability::ALL</code>（11 档）＋ <code>src/lobes/manifest.rs:65</code>（<code>Capability::VideoGen =&gt; ""</code>：推理侧无路由）＋ <code>src/api/videos.rs:55</code>（端脑自有门面）＋ <code>src/lobes/manifest.rs</code>（<code>Translation</code> 复用 <code>/v1/chat/completions</code>，且不在 <code>served</code> 里）</td>
+          <td><code>src/lobes/manifest.rs:92</code>（<code>pub const ALL: [Capability; 11]</code>＝11 档）＋ <code>src/lobes/manifest.rs:65</code>（<code>Capability::VideoGen =&gt; ""</code>：推理侧无路由，走端脑自有门面 <code>src/api/videos.rs:53</code>）＋ <code>src/lobes/manifest.rs:70</code>（<code>Translation =&gt; "/v1/chat/completions"</code>：无独立端点）＋ <code>src/lobes/manifest.rs:573/576/586</code>（<code>served_capabilities()</code>＝neuron 那 8 档 ＋ <strong>video_gen</strong> ＋ <strong>translation</strong> ⇒ ⇒ 端脑对外服务 <strong>10 档</strong>，端点检测不在内；测试断言 <code>:937/941</code>）＋ <code>src/api/lobe_manifest.rs:209/217</code>（对外能力表的 <code>served</code> 列取自它）＋ ⚠️ <code>src/lobes/manifest.rs:66-69</code>／<code>:222-223</code> 与 <code>src/api/lobe_manifest.rs:297</code> 三处注释是<strong>过期</strong>的（说「翻译不在 served 里」）⇒ ⇒ ⇒ 以可执行代码与断言为准</td>
         </tr>
         <tr data-evidence="synapse-layer">
           <td>连接层（ACP／A2A／MCP／WASM）</td>
@@ -756,7 +759,7 @@
     </table>
     </div>
     <p class="section-note">
-      shadow 仓的出处**统一引 <code>b8668251</code>**（落地页首版那一笔的提交树）：
+      shadow 仓的出处<strong>统一引 <code>b8668251</code></strong>（落地页首版那一笔的提交树）：
       它与 <code>ed29c917</code> 的<strong>产品代码面逐字节相同</strong> —— 两者的差异只落在
       <code>landing/</code>、措辞闸、Pages workflow、<code>AGENTS.md</code> 与用户故事文档
       ⇒ ⇒ ⇒ 取较新的那一笔，免得页面上出现两个 shadow 提交号、读起来像两套口径。

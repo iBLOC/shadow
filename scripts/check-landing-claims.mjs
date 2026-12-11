@@ -6,7 +6,7 @@
  * ## 它守什么
  *
  * 落地页是**对外**的 ⇒ ⇒ 它说的每一句都是承诺 ⇒ ⇒ 所以它比仓内任何文档都更需要一把尺子。
- * 这道闸守九族：
+ * 这道闸守十一族：
  *
  *   **P1 禁语** —— 两条绝对化／不实表述不许出现（逐字钉）：
  *     ❶ 局域网内的「设备自动找到家里那台机器」类表述（那条链 2026-12-04 已整条删除）；
@@ -29,6 +29,15 @@
  *   **P9 主张 ↔ 出处行绑定** —— 页面上每一枚「已具备」标记（`data-claim`）
  *     必须有一行对应的出处（`data-evidence`），且出处表里不许有没人主张的孤行
  *     ⇒ ⇒ 表与页面不许各写各的。
+ *   **P10 主张登记** —— 页面上的每一枚 `data-claim` 都必须在 **P3 主张表**里有
+ *     **同 id 的条目**（⇒ ⇒ 一枚没登记的主张不许上页面），且每一行出处必须落在
+ *     P3 的某条主张上、**那一行里必须含它自己的 `evidence` 串**
+ *     ⇒ ⇒ 「闸里的出处」与「页面那一行写的出处」不许各写各的。
+ *   **P11 三处同数** —— **P3 主张表 ⇔ 页面 `data-claim` 的 id 集合 ⇔ 出处表的行**
+ *     必须**完全相同**（P9 已把后两端绑在一起；这一族补上**表的那一端**）
+ *     ⇒ ⇒ 「N 条＝N 枚＝N 行」由机器判，而不是靠人叙述
+ *     ⇒ ⇒ 它抓的是那种「散文里提到了、但既没有标记也没有出处行」的主张
+ *     ⇒ ⇒ （P3 看的是**锚点文字**、P9 看的是**标记 ↔ 行** ⇒ ⇒ 那一格只有 P11 管）。
  *
  * ## 为什么禁语要**逐字**钉
  *
@@ -55,7 +64,7 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PAGE = join(REPO, 'landing', 'index.html');
 
 /** 判据族数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 9;
+export const RULE_COUNT = 11;
 
 /**
  * **P1 禁语清单** —— 逐字不许出现。
@@ -187,7 +196,7 @@ export function evidenceBlock(html) {
  * @param {string} html
  * @returns {{violations:object[], counts:object}}
  */
-export function judge(html) {
+export function judge(html, claims = COMMITABLE_CLAIMS) {
   const violations = [];
   const counts = {};
 
@@ -213,7 +222,7 @@ export function judge(html) {
   }
 
   // P3 能承诺的事：都要有出处标记（证据表里有它的锚）
-  for (const claim of COMMITABLE_CLAIMS) {
+  for (const claim of claims) {
     const n = hits(html, claim.anchor);
     counts['p3:' + claim.id] = n;
     if (n === 0) {
@@ -311,6 +320,38 @@ export function judge(html) {
     violations.push({ rule: 'P9', kind: 'claim-marker-inside-table', item: m[1], label: m[1] });
   }
 
+  // P10 主张登记：每一枚 data-claim 都要在 P3 表里登记；每一行出处都要含它自己的 evidence 串
+  const p3 = new Map(claims.map((c) => [c.id, c]));
+  counts['p10:registered-claims'] = claimIds.size;
+  counts['p10:p3-claims'] = p3.size;
+  for (const id of claimIds) {
+    if (!p3.has(id)) {
+      violations.push({ rule: 'P10', kind: 'claim-not-registered', item: id, label: id });
+    }
+  }
+  for (const m of block.matchAll(/<tr[^>]*data-evidence="([^"]*)"[\s\S]*?<\/tr>/g)) {
+    const id = m[1];
+    const claim = p3.get(id);
+    if (!claim) {
+      violations.push({ rule: 'P10', kind: 'row-not-registered', item: id, label: id });
+      continue;
+    }
+    if (!m[0].includes(claim.evidence)) {
+      violations.push({ rule: 'P10', kind: 'evidence-row-mismatch', item: id, label: claim.label, evidence: claim.evidence });
+    }
+  }
+
+  // P11 三处同数：P3 主张表 ⇔ 页面 data-claim 的 id 集合（P9 已把「页面 ⇔ 出处表」绑死）
+  // ⚠️ 只判**表的那一端**（表里有、页面上没有）—— 反向由 P10 管（不许页面有表里没有的）
+  //    ⇒ ⇒ 两族合起来 ⇒ ⇒ 三个集合**完全相同**。
+  counts['p11:p3-claims'] = p3.size;
+  counts['p11:page-claims'] = claimIds.size;
+  for (const [id, claim] of p3) {
+    if (!claimIds.has(id)) {
+      violations.push({ rule: 'P11', kind: 'claim-not-marked', item: id, label: claim.label });
+    }
+  }
+
   return { violations, counts };
 }
 
@@ -319,7 +360,7 @@ export function selfTest() {
   const cases = [];
   const add = (name, run) => cases.push({ name, run });
 
-  const clean = [
+  const prose = [
     '<html><body>',
     '<nav><a href="#local-first">本地优先</a><a href="#privacy-security">隐私</a><a href="#memory-learns">记忆</a><a href="#brain-architecture">架构</a></nav>',
     '<section id="local-first"><p>大脑默认只听本机回环，推理跑在本机引擎上，记忆存在本机盘上。</p>',
@@ -337,13 +378,9 @@ export function selfTest() {
     '<p>跨网络推理路由 <span class="tag planned">规划中</span></p>',
     '<p>公共记忆区／私人记忆区 <span class="tag planned">规划中</span></p>',
     '<p>注入侧还没有二次过滤 <span class="tag planned">规划中</span></p>',
-    '<p data-claim="c1">已具备的一段</p>',
-    '<p data-claim="c2">已具备的另一段</p>',
     '<table class="evidence-table"><tbody>',
-    '<tr data-evidence="c1"><td>一条主张</td><td>仓库 · <code>ed29c917</code></td><td><code>src/models/supported.rs</code></td></tr>',
-    '<tr data-evidence="c2"><td>另一条主张</td><td>仓库 · <code>bc3b5dc</code></td><td><code>src/llm/llamacpp_runtime.rs</code></td></tr>',
     '</tbody></table>',
-    '<code>src/models/supported.rs</code><code>src/models/resumable.rs</code>',
+    '<code>src/models/supported.rs</code><code>src/models/resumable.rs</code><code>src/llm/llamacpp_runtime.rs</code>',
     '<code>scripts/neuron-bundled-models.json</code>',
     '<code>shadow-desktop/src/stores/telencephalonStore.ts</code>',
     '<code>hippocampus-storage/src/lance/dataset.rs</code>',
@@ -370,6 +407,16 @@ export function selfTest() {
     '</body></html>',
   ].join('\n');
 
+  // ⚠️ **干净页的「主张标记」与「出处行」由 P3 表生成** —— 夹具不许手写一份会漂的清单
+  //    （P11 判的正是「三处同数」⇒ ⇒ 夹具若手写 ⇒ ⇒ 必然与表漂 ⇒ ⇒ 尺子失明）。
+  const claimMarkers = COMMITABLE_CLAIMS.map((c) => '<p data-claim="' + c.id + '">已具备的一段</p>').join('\n');
+  const evidenceRows = COMMITABLE_CLAIMS.map((c) => '<tr data-evidence="' + c.id + '"><td>一条主张</td><td>仓库 · <code>ed29c917</code></td><td><code>' + c.evidence + '</code></td></tr>').join('\n');
+  const clean = prose
+    .replace(
+      '<table class="evidence-table"><tbody>\n</tbody></table>',
+      '<table class="evidence-table"><tbody>\n' + evidenceRows + '\n</tbody></table>'
+    ) + '\n' + claimMarkers;
+
   add('正控：干净页 ⇒ 零违规', () => {
     const v = judge(clean).violations;
     if (v.length) console.error('   [正控失败明细] ' + JSON.stringify(v));
@@ -382,16 +429,38 @@ export function selfTest() {
   //    把「这个规划中项没标签」这件事掩盖掉 ⇒ ⇒ **尺子失明**。
   const stripAllPlanned = clean.split('<span class="tag planned">规划中</span>').join('');
   add('负控 P2：规划中项缺标签 ⇒ 判红', () => judge(stripAllPlanned).violations.filter((v) => v.rule === 'P2').length === PLANNED_ITEMS.length);
-  add('负控 P3：能力项缺出处 ⇒ 判红', () => judge(clean.replace('<code>src/ziti.rs</code>', '')).violations.some((v) => v.rule === 'P3'));
+  // ⚠️ 用 split/join（删**全部**出现）—— 生成式夹具里同一个 evidence 会出现在好几行
+  //    ⇒ ⇒ 只删第一处 ⇒ ⇒ 证据还在 ⇒ ⇒ 这条负控会变成假读数。
+  add('负控 P3：能力项缺出处 ⇒ 判红', () => judge(clean.split('<code>src/ziti.rs</code>').join('')).violations.some((v) => v.rule === 'P3'));
   add('负控 P4：外部 CDN ⇒ 判红', () => judge(clean.replace('</body>', '<script src="https://cdnjs.cloudflare.com/x.js"></script></body>')).violations.some((v) => v.rule === 'P4'));
   add('负控 P4：埋点 ⇒ 判红', () => judge(clean.replace('</body>', '<script>gtag(\'x\')</script></body>')).violations.some((v) => v.rule === 'P4'));
   add('负控 P5：非 GitHub 外链 ⇒ 判红', () => judge(clean.replace('</body>', '<a href="https://example.com/x">x</a></body>')).violations.some((v) => v.rule === 'P5'));
   add('负控 P6：自吹式宣称 ⇒ 判红', () => judge(clean.replace('</body>', '<p>行业领先</p></body>')).violations.some((v) => v.rule === 'P6'));
   add('负控 P7：主题节缺了 ⇒ 判红', () => judge(clean.replace('id="memory-learns"', 'id="memory-learns-removed"')).violations.some((v) => v.rule === 'P7'));
   add('负控 P7：主题节没有导航入口 ⇒ 判红', () => judge(clean.replace('<a href="#memory-learns">', '<a href="#other">')).violations.some((v) => v.rule === 'P7'));
-  add('负控 P8：出处行没有提交号 ⇒ 判红', () => judge(clean.replace('<code>ed29c917</code>', '<code>某个提交</code>')).violations.some((v) => v.rule === 'P8'));
-  add('负控 P9：主张没有对应出处行 ⇒ 判红', () => judge(clean.replace(' data-claim="c2"', '')).violations.some((v) => v.rule === 'P9'));
-  add('负控 P9：出处表出现孤行 ⇒ 判红', () => judge(clean.replace(' data-evidence="c2"', '')).violations.some((v) => v.rule === 'P9'));
+  add('负控 P8：出处行没有提交号 ⇒ 判红', () => judge(clean.split('<code>ed29c917</code>').join('<code>某个提交</code>')).violations.some((v) => v.rule === 'P8'));
+  add('负控 P9：主张没有对应出处行 ⇒ 判红', () => judge(clean.replace(' data-claim="resumable"', '')).violations.some((v) => v.rule === 'P9'));
+  add('负控 P9：出处表出现孤行 ⇒ 判红', () => judge(clean.replace(' data-evidence="resumable"', '')).violations.some((v) => v.rule === 'P9'));
+  // ⚠️ **P10 的两条负控** —— 判据不许只是注释：注入一枚没登记的主张 ⇒ ⇒ 必须判红。
+  add('负控 P10：未在 P3 登记的主张标记 ⇒ 判红', () => judge(clean.replace('</body>', '<p data-claim="zzz-unregistered-claim">未登记的主张</p><table class="evidence-table"><tbody><tr data-evidence="zzz-unregistered-claim"><td>x</td><td>y</td><td><code>ed29c917</code></td></tr></tbody></table></body>')).violations.some((v) => v.rule === 'P10'));
+  add('负控 P10：出处行与 P3 的 evidence 不一致 ⇒ 判红', () => judge(clean.replace('<code>src/models/resumable.rs</code></td></tr>', '<code>src/models/somewhere-else.rs</code></td></tr>')).violations.some((v) => v.rule === 'P10'));
+
+  // ⚠️ **P11 的两条负控** —— 「三处同数」必须真的会红，且是**只有它**红。
+  // ❶ P3 表多一条、页面上只有散文（既没标记也没出处行）⇒ ⇒ P3／P9／P10 全绿，只有 P11 红。
+  const ghost = { id: 'p11-ghost', label: '只在散文里出现的主张', anchor: '幽灵锚点', evidence: 'src/ghost.rs' };
+  add('负控 P11：P3 里有、页面上没有主张标记 ⇒ 判红', () => {
+    const html = clean.replace('<code>src/ziti.rs</code>', '<code>src/ziti.rs</code><code>src/ghost.rs</code>幽灵锚点');
+    const v = judge(html, COMMITABLE_CLAIMS.concat([ghost])).violations;
+    return v.some((x) => x.rule === 'P11') && !v.some((x) => x.rule === 'P3' || x.rule === 'P9' || x.rule === 'P10');
+  });
+  // ❷ 页面与出处表**同步**少一枚 ⇒ ⇒ P9 静默（两边都少）＋ P10 静默 ＋ P3 静默（锚点还在）⇒ ⇒ 只有 P11 红。
+  add('负控 P11：页面与出处表同步少一枚 ⇒ 判红', () => {
+    const html = clean
+      .split('<p data-claim="flow-learner">已具备的一段</p>').join('')
+      .replace(/<tr data-evidence="flow-learner">[\s\S]*?<\/tr>\n?/, '');
+    const v = judge(html).violations;
+    return v.some((x) => x.rule === 'P11') && !v.some((x) => x.rule === 'P3' || x.rule === 'P9' || x.rule === 'P10');
+  });
 
   let passed = 0;
   const failed = [];
@@ -434,7 +503,7 @@ function main() {
     process.exit(1);
   }
 
-  console.log('✅ 落地页措辞闸绿：' + RULE_COUNT + '/' + RULE_COUNT + ' 族判据（禁语 0 命中 ｜ 规划中项均带标签 ｜ 每条主张有出处 ｜ 零外部依赖 ｜ 四个主题都在 ｜ 出处行都带提交号 ｜ 主张与出处行一一对应）');
+  console.log('✅ 落地页措辞闸绿：' + RULE_COUNT + '/' + RULE_COUNT + ' 族判据（禁语 0 命中 ｜ 规划中项均带标签 ｜ 每条主张有出处 ｜ 零外部依赖 ｜ 四个主题都在 ｜ 出处行都带提交号 ｜ 主张与出处行一一对应 ｜ 三处同数）');
   process.exit(0);
 }
 
