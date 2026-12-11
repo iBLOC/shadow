@@ -265,12 +265,110 @@ strings         utf-8 blob (name_en | name_zh | continent per country)
 | 坐标命中后仍走时区兜底 | 1 条（坐标优先） | 其余全绿 |
 | 生成器读错时区列（第 2 列 ＝ 坐标） | 2 条（时区相关） | 其余全绿 |
 
-## 12. 已知缺口与欠项
+## 12. 移动端接入（Dart 侧，2026-12-11 追加）
+
+**用户逐字**：「移动端也要接」⇒ ⇒ 这一族（坐标 ⇒ 国家）**两端都有调用口**了。
+
+### 12.1 落点（**不进 APK 的那一半**）
+
+| 件 | 位置 | 作用 |
+|---|---|---|
+| `TelencephalonClient.detectCountry()` | `shadow-mobile/lib/services/telencephalon/telencephalon_client.dart` | **客户端方法** —— 走既有 `_post()` ⇒ ⇒ 读门凭据（`X-Shadow-Key`／`X-Admin-Token`）**自动带上** |
+| `GeoCountryClient` | `shadow-mobile/lib/services/location/geo_country_client.dart`（**新**） | **封装** —— `GeoCountryResult`／`GeoEvidence`／`GeoCountryException` ＋ 三个入口 |
+| 端点对照表 | `scripts/client-endpoint-map.txt`（**新登记一行**） | 移动端调用点 ↔ 端脑路由对齐 |
+
+⚠️ **移动端**不内置**边界表**、**不内置**判定算子** ⇒ ⇒ 数据集与算子仍然只在大脑侧产物里
+⇒ ⇒ APK 体积**零增长**（这一刀移动端新增 Dart 源码 **≈ 7 KB**）。
+
+⚠️ **移动端**不新增**客户端工具**（不注册 `detect_country` 到 `client_tool_registry.dart`）⇒ ⇒
+跨端工具一致性闸**不受影响**（这一族是**端脑侧**工具，两端模型看到的都是它）。
+
+### 12.2 三个入口（强弱信号分档）
+
+| 方法 | 信号 | 权限 | 置信度 | 备注 |
+|---|---|---|---|---|
+| `countryForCoordinates(latitude, longitude)` | **坐标（强）** | **零**（坐标由调用方给，本方法**不碰定位**、不申请权限） | 端脑给（high／medium／low） | 判定本体在大脑侧 |
+| `countryForDeviceLocale()` | **区域码（弱）** | 零 | **必 low** | 读 `PlatformDispatcher.instance.locale.countryCode`；**没有区域码 ⇒ 直接抛「判不了」**，一个请求都不发 |
+| `countryForTimeZone(timeZone)` | **IANA 时区名（弱）** | 零 | **必 low** | 一个时区可能跨几国 ⇒ ⇒ 端脑只在唯一对应一国时给结论 |
+
+⚠️ **弱信号那一路不许偷偷带坐标**（单测钉住：`locale`／`timezone` 两路的 body 里**不许**出现
+`latitude`／`longitude`）⇒ ⇒ 「坐标优先」在客户端这层也是**承重的**。
+
+⚠️ **失败要说真话** —— 端脑这一跳失败（4xx／5xx／网络错）⇒ ⇒ 抛
+`GeoCountryException`（**带 HTTP 状态码**）⇒ ⇒ **不许**静默降级成「判定为空」
+⇒ ⇒ 否则界面会把「没问成」画成「没判定出来」。
+
+⚠️ **判不了 ≠ 失败** —— 端脑答 `determined: false` ⇒ ⇒ 这是**正常回答**（不抛错）⇒ ⇒
+调用方拿到 `GeoCountryResult(determined: false)` ⇒ ⇒ 必须把「判不了」说出来。
+
+### 12.3 移动端读数（主机级，2026-12-11）
+
+| 级 | 手段 | 读数 |
+|---|---|---|
+| 判据级 | `flutter test test/unit/geo_country_client_test.dart` | **6/6 绿**（EXIT=0） |
+| 编译级 | `dart analyze`（两个改动文件） | **零 error／零 warning**；新码**零 issue**（另有 5 条**既有** info 在 `telencephalon_client.dart` 的老行上，与本刀无关） |
+| 闸级（父仓） | `check-client-endpoint-map`（指端脑工作树） | **EXIT=0**（新调用点与新路由对齐） |
+| 闸级（父仓） | `check-provider-admin-headers` | **EXIT=0** —— 新调用点读成「**条件递**」（`_headers()` 的钥匙**挂在条件里**）⇒ ⇒ 与移动端其余 106 处同形 ⇒ ⇒ **不算绿**（可达性是另一刀） |
+| 闸级（父仓） | `check-client-tools` | **EXIT=0**（两端工具集没变 ⇒ ⇒ 跨端一致性不受影响） |
+| 真机级 | **未测到** | 手机上没跑过这一跳（本刀只动了 Dart 侧调用口，**没接 UI**） |
+
+**变异级证据**（改坏一处 ⇒ ⇒ **恰好一条判据红、其余照绿**；复原后 sha256 逐字一致）：
+
+| 变异 | 红了的判据 | 其余 |
+|---|---|---|
+| `hasCountry` 恒真（判不了也说有国家） | 1 条（「判不了 ⇒ 如实说判不了」） | 其余全绿 |
+| locale 路**偷偷带坐标** | 1 条（「弱信号那一路 body 里只有 locale」） | 其余全绿 |
+| 失败**静默降级**（吞掉异常返 `determined:false`） | 1 条（「失败要说真话」） | 其余全绿 |
+
+### 12.4 移动端既有形状取证（**已提交** vs **在飞面**）
+
+⚠️ **口径**：下表的「已提交」＝ **工作树 `HEAD`（`2b6ab159`）里的 `git show HEAD:` 读数**；
+「在飞面」＝ **父仓主检出的未提交改动**（`git status` 报 M／??）⇒ ⇒ **不在 master 里**
+⇒ ⇒ 本刀**只描述已提交行为**，在飞面那一半**只当背景**。
+
+| 面 | 已提交行为（`HEAD`） | 在飞面（主检出未提交，本刀不碰） |
+|---|---|---|
+| **端脑客户端** | `lib/services/telencephalon/telencephalon_client.dart`：`setApiKey`（:894）／`setAdminToken`（:896）／`_headers()`（:911，**读门两把钥匙**：`X-Shadow-Key` ＋ `X-Admin-Token`，**空串绝不塞**）／`_post()`（:1077）／`defaultTelencephalonClient`（:3233） | — |
+| **凭据注入** | `lib/providers/telencephalon_provider.dart`：`_client = client ?? defaultTelencephalonClient`（:130）⇒ ⇒ **全局那一个**；配置面把 admin token ＋ 影子锁 `setApiKey`（:157-166）；内嵌端脑接管时 **先设钥匙再改地址**（:176-188）；放手时放回**外部端脑**那把（:226-240） | — |
+| **钥匙的来源** | `android/.../HostSecrets.kt`：`shadow.key`（:23）／`admin.key`（:26）—— **宿主生成、客户端同一把敲门** | — |
+| **定位能力** | ⚠️ **零** —— `HEAD` 的 `AndroidManifest.xml` **没有** `ACCESS_COARSE_LOCATION`；`DeviceDataBridge.kt` **没有** location 能力；`lib/services/location/` **不在树里** | 主检出未提交：`AndroidManifest.xml:11` 加 `ACCESS_COARSE_LOCATION`；`DeviceDataBridge.kt` 加 `Capability.LOCATION`（:85）／`getCurrentLocation`（:476、:516）／`requiredPermissions`（:667）；`lib/services/location/reverse_geocode_client.dart`（**未跟踪新文件**）；`client_tool_registry.dart:1083` 加 `get_current_location` 工具 |
+| **时区** | Kotlin 层 `TimeZone.getDefault().id` **可读**，但**只喂日历**（`DeviceDataBridge.kt:642` 写 `EVENT_TIMEZONE`）⇒ ⇒ **Dart 层零出口** | — |
+| **客户端工具注册表** | `lib/services/client_tools/client_tool_registry.dart` 共 **29 个**工具（`buildMobileClientTools`，:690 起）—— **没有**国家判定这一档 | 主检出未提交加了 `get_current_location` |
+
+⇒ ⇒ **两个关键结论**：
+① **已提交的移动端没有定位** ⇒ ⇒ 本刀的 `countryForCoordinates(latitude, longitude)` **坐标由调用方给**，
+   本方法**不碰定位、不申请权限** ⇒ ⇒ 不依赖在飞面那一半；
+② **已提交的 Dart 层没有时区出口** ⇒ ⇒ `countryForTimeZone(timeZone)` 的时区名**也是调用方给**。
+
+### 12.5 最小改动清单与阻塞项
+
+**已落（本刀，工作树内）**：
+
+| # | 改动 | 文件 |
+|---|---|---|
+| 1 | **客户端方法** | `lib/services/telencephalon/telencephalon_client.dart`（`detectCountry()`，走既有 `_post()` ⇒ ⇒ 读门凭据**自动带上**） |
+| 2 | **封装** | `lib/services/location/geo_country_client.dart`（**新**：`GeoCountryResult`／`GeoEvidence`／`GeoCountryException` ＋ 三个入口） |
+| 3 | **判据** | `test/unit/geo_country_client_test.dart`（**新**，6 条） |
+| 4 | **端点表** | `scripts/client-endpoint-map.txt`（**新登记一行**） |
+| 5 | **文档** | 本文件 §12 |
+
+**阻塞项（逐条落到移动端 Dart 侧的具体面）**：
+
+| # | 阻塞 | 卡在哪一面 | 归属 |
+|---|---|---|---|
+| ❶ | **界面那一格没接** | 本刀**只做调用口**（客户端方法 ＋ 封装）⇒ ⇒ 没有 widget、没有路由、没有 l10n 键 ⇒ ⇒ 手机上**看不到**国家判定 | **另一刀**（要动 `lib/widgets/**` ＋ `lib/l10n/*.arb` ＋ `flutter gen-l10n`） |
+| ❷ | **坐标从哪来没有已提交来源** | 已提交的移动端**零定位**（见 12.4）⇒ ⇒ 坐标要么等主检出那一半落地，要么由别的工具喂进来 | **主检出在飞面**（`get_current_location`／`reverse_geocode_client.dart` **不在 master**）⇒ ⇒ 本刀**不碰** |
+| ❸ | **时区没有 Dart 出口** | `countryForTimeZone()` 要调用方给 IANA 名 ⇒ ⇒ 已提交的 Kotlin 层**只把时区喂日历** | 要新开一个原生出口 ⇒ ⇒ **另一刀** |
+| ❹ | **端脑侧那个工具**已注册（`geo:detect_country`）⇒ ⇒ **模型在手机上就能直接调它** —— 不经过本刀的 Dart 封装 | 端脑仓工作树 `44e2f3e`（已提交，未推远端） | 无阻塞 |
+| ❺ | **真机级未测到** | 手机上没跑过这一跳（本机无设备链路读数） | **未测到** |
+## 13. 已知缺口与欠项
 
 - **物理禁网读数**：本机无管理员权限 ⇒ ⇒ **未测到**（用结构级事实代替，见 `11）。
 - **CI**：本仓／端脑仓都**没推远端** ⇒ ⇒ 这一刀的 CI 读数**没有**。
-- **移动端没接**：只做了桌面端最小调用（`telencephalonClient.detectCountry`）；
-  移动端 Dart 注册表**没动**（跨端工具一致性闸**不受影响**，因为这一族是**端脑侧**工具）。
+- **移动端已接 ✅**（见 `12`）—— `TelencephalonClient.detectCountry()` ＋ `GeoCountryClient`
+  ＋ 端点表登记 ＋ 6 条单测 ⇒ ⇒ 但**没接 UI**（界面那一格是**另一刀**），
+  且**移动端定位链路在主检出的未提交在飞面里**（`reverse_geocode_client.dart`／
+  `get_current_location` **不在 master**）⇒ ⇒ 本刀**不碰**它们。
 - **端脑仓既有债**：端脑的 **lib 测试目标今天编不过**（`Intent` 非穷尽匹配、`CatalogEntry` 缺字段、
   `phase_a_e2e` 的 FlowError 类型不匹配 —— **与本刀无关**）⇒ ⇒ 本刀的判据单独占一个
   **集成测试目标**（`tests/geo_country_surface.rs`）⇒ ⇒ 今天就能跑。
@@ -279,7 +377,7 @@ strings         utf-8 blob (name_en | name_zh | continent per country)
 - **飞地与争议地区**：按数据集画法判（布辛根判 CH）；要产品口径另议。
 - **更新节奏**：Natural Earth 半年一版 ⇒ ⇒ 需要一条「更新内置表」的流程（本刀没做）。
 
-## 13. 怎么验证
+## 14. 怎么验证
 
 | 级 | 手段 | 读数归属 |
 |---|---|---|
