@@ -375,16 +375,62 @@ max **34.35 ／ 20.40 ms**）是在**后台那次 24 分钟 cargo 编译仍在�
 | # | 阻塞 | 卡在哪一面 | 归属 |
 |---|---|---|---|
 | ❶ | **界面那一格没接** | 本刀**只做调用口**（客户端方法 ＋ 封装）⇒ ⇒ 没有 widget、没有路由、没有 l10n 键 ⇒ ⇒ 手机上**看不到**国家判定 | **另一刀**（要动 `lib/widgets/**` ＋ `lib/l10n/*.arb` ＋ `flutter gen-l10n`） |
-| ❷ | **坐标从哪来没有已提交来源** | 已提交的移动端**零定位**（见 12.4）⇒ ⇒ 坐标要么等主检出那一半落地，要么由别的工具喂进来 | **主检出在飞面**（`get_current_location`／`reverse_geocode_client.dart` **不在 master**）⇒ ⇒ 本刀**不碰** |
+| ❷ | **坐标从哪来没有已提交来源** | 已提交的移动端**零定位**（见 12.4）⇒ ⇒ **宿主侧那一段已补**（`DeviceCountryService`，见 `12.6`）⇒ ⇒ 但**平台那一半**（Kotlin 定位桥 ＋ 权限 ＋ manifest）仍在在飞面 ⇒ ⇒ 真机路径**还没跑过** | **主检出在飞面**（`get_current_location`／`reverse_geocode_client.dart` **不在 master**）⇒ ⇒ 本刀**不碰** |
 | ❸ | **时区没有 Dart 出口** | `countryForTimeZone()` 要调用方给 IANA 名 ⇒ ⇒ 已提交的 Kotlin 层**只把时区喂日历** | 要新开一个原生出口 ⇒ ⇒ **另一刀** |
 | ❹ | **端脑侧那个工具**已注册（`geo:detect_country`）⇒ ⇒ **模型在手机上就能直接调它** —— 不经过本刀的 Dart 封装 | 端脑仓工作树 `44e2f3e`（已提交，未推远端） | 无阻塞 |
 | ❺ | **真机级未测到** | 手机上没跑过这一跳（本机无设备链路读数） | **未测到** |
+
+### 12.6 宿主侧闭环接线（坐标 ⇒ 国家，本刀追加）
+
+**用户逐字**：「把移动端定位坐标接入 detectCountry，完成国家判定闭环」
+
+**落点**：`lib/services/location/device_country_service.dart`（**新**）
+⇒ ⇒ `DeviceCountryService.currentCountry()` = **读设备坐标** ⇒ ⇒ **问端脑**
+`POST /shadow/v1/geo/country` ⇒ ⇒ **国家（含置信度与依据）**。
+⚠️ **端脑侧零改动**（路由与工具已具备）⇒ ⇒ 这一段**纯宿主侧** ⇒ ⇒ APK 体积零增长。
+
+**线协议（与原生桥一字不差，不许另起名字）**：
+通道 `com.ibloc.shadow/device_data` ＋ 方法 `getCurrentLocation` ⇒ ⇒ 回
+`{ latitude, longitude, accuracyMeters, timestampMs, provider, stale }`；
+错误码 `PERMISSION_DENIED` ／ `LOCATION_UNAVAILABLE`。
+⚠️ `stale = true` ⇒ 回的是十分钟内的缓存 ⇒ ⇒ **不许**说成「刚刚定位」。
+⚠️ 坐标形状不对／越界 ⇒ ⇒ **报错带真因**（不许拿 `0,0` 顶）。
+
+**三档失败语义（必须分开，混了就等于骗人）**：
+
+| 情形 | 类型 | 处置 |
+|---|---|---|
+| 原生桥**没有**这个方法（接线缺失） | `DeviceLocationUnsupported` | **抛**（不许被弱信号兜底掩盖 ⇒ ⇒ 「接线漏了」要看得见） |
+| 原生**有**、这次没拿到（权限没批／定位关着） | `DeviceLocationUnavailable` | 可退到弱信号（标 low）；`allowWeakFallback: false` ⇒ ⇒ **抛** |
+| 端脑这一跳失败 | `GeoCountryException` | **抛**（不许降级成「判定为空」） |
+| 端脑答 `determined: false` | **正常回答** | 如实「判不了」（**不抛**） |
+
+**兜底口径**：坐标 ⇒（没有）**格式区域** ⇒（也没有）**IANA 时区** ⇒（也没有）**判不了**。
+⚠️ 兜底结果**一律 `low`** ⇒ ⇒ 不许对外说成「用户在某国」。
+⚠️ **时区那一路默认不走** —— Dart 层目前**没有**系统时区出口（原生只把时区喂日历）⇒ ⇒ 宁可**不猜**（可注入）。
+
+**接线点（在飞面那一族落地后接上即可）**：
+- 模型那一路**已经**能走两跳：在飞面的客户端工具 `get_current_location` 给坐标 ⇒ ⇒ 模型再调端脑工具
+  `geo:detect_country`（裸名已在白名单）⇒ ⇒ 国家；
+- 想要**一跳**（宿主自己判）⇒ ⇒ 用本刀的 `defaultDeviceCountryService.currentCountry()`。
+
+**读数（主机级，2026-12-11）**：
+- `flutter test --no-pub test/unit/device_country_service_test.dart` ⇒ **11/11 绿**（连上一刀那 6 条 ⇒ **17/17**）；
+- `dart analyze`（新服务 ＋ 新判据两个文件）⇒ **零 error／零 warning／零 info**（新码零 issue）；
+- **变异级**（每处改坏 ⇒ ⇒ 对应判据当场红、其余照绿，复原后 sha256 逐字一致）：
+  M1「平台没这个能力」被兜底掩盖 ⇒ ⇒ **红 2**（两条「不许掩盖接线缺失」）；
+  M2「端脑失败」静默降级成判不了 ⇒ ⇒ **红 1**（失败要说真话）；
+  M3「坐标路」偷偷带 `locale` ⇒ ⇒ **红 1**（坐标优先）；
+- ⚠️ **真机级未测到** —— 平台那一半（Kotlin 定位桥 ＋ 权限 ＋ manifest）**仍在主检出的在飞面里**
+  ⇒ ⇒ 这一条路径**在真机上还没跑过**（原因：平台那一半未落地）⇒ ⇒ 本刀**不代提交**在飞面。
+
 ## 13. 已知缺口与欠项
 
 - **物理禁网读数**：本机无管理员权限 ⇒ ⇒ **未测到**（用结构级事实代替，见 `11）。
 - **CI**：本仓／端脑仓都**没推远端** ⇒ ⇒ 这一刀的 CI 读数**没有**。
 - **移动端已接 ✅**（见 `12`）—— `TelencephalonClient.detectCountry()` ＋ `GeoCountryClient`
-  ＋ 端点表登记 ＋ 6 条单测 ⇒ ⇒ 但**没接 UI**（界面那一格是**另一刀**），
+  ＋ 端点表登记 ＋ 6 条单测 ⇒ ⇒ **宿主侧闭环段也接上了 ✅**（`DeviceCountryService`，见 `12.6`）
+  ⇒ ⇒ 但**没接 UI**（界面那一格是**另一刀**），
   且**移动端定位链路在主检出的未提交在飞面里**（`reverse_geocode_client.dart`／
   `get_current_location` **不在 master**）⇒ ⇒ 本刀**不碰**它们。
 - **端脑仓既有债**：端脑的 **lib 测试目标今天编不过**（`Intent` 非穷尽匹配、`CatalogEntry` 缺字段、
@@ -402,4 +448,5 @@ max **34.35 ／ 20.40 ms**）是在**后台那次 24 分钟 cargo 编译仍在�
 | 判据级 | `cargo test -p geo-country` | 29/29 绿（主机级） |
 | 承载级 | `cargo check -p telencephalon --lib` **EXIT=0**（7m09s）／ `cargo test --test geo_country_surface` **14/14 绿**（11m55s 编完，HTTP 面 ＋ 工具 provider ＋ 白名单三条都在真模块上跑过） | 编译级／承载级（主机级） |
 | 宿主级 | `scripts/check-client-endpoint-map.mjs`、`check-door-policy.mjs`、`check-endpoint-matrix.mjs`（都指端脑工作树） | 主机级，三道全绿 |
+| 宿主级（移动端） | `flutter test --no-pub test/unit/device_country_service_test.dart`（**11/11**）＋ `test/unit/geo_country_client_test.dart`（**6/6**）＋ `dart analyze`（新码零 issue） | 主机级（**真机未测到**：平台那一半未落地） |
 | 真机级 | **未测到**（手机／桌面端真机没跑过这一跳） | — |
