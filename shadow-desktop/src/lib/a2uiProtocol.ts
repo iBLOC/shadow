@@ -82,7 +82,7 @@ export type A2uiMessage = Record<string, unknown>;
  * TaskCard.status 的五档。
  *
  * ⚠️ **五档，不是三档** —— 端脑的 task_status_label 会把 cancelled 与
- * overdue 也发过来（telencephalon/src/a2a/a2ui_v1.rs）。
+ * overdue 也发过来（encephalon/src/a2a/a2ui_v1.rs）。
  * ⇒ ⇒ 官方 SDK 按目录 schema 校验消息 ⇒ **枚举少一档 ⇒ 整条消息被拒**
  * ⇒ ⇒ 界面「什么都没有」⇒ 失败长得像成功。
  */

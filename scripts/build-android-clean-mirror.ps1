@@ -16,7 +16,7 @@
 # ⇒ ⇒ 镜像必须保持**同样的相对布局** ⇒ ⇒ 整棵镜像摆成一排。
 #
 # ⚠️ **例外：绝对 path 依赖**（2026-12-03 实测撞到）—— `encephalon/Cargo.toml`
-#   里 `telencephalon = { path = "C:\\Projects\\iBLOC\\telencephalon" }` 是
+#   里 `encephalon = { path = "C:\\Projects\\iBLOC\\encephalon" }` 是
 #   **绝对路径** ⇒ ⇒ 镜像里它仍指向**真工作树** ⇒ ⇒ 「从已提交状态编出」
 #   **当场失效**（产物里混了谁说不清）⇒ ⇒ 治法＝**覆盖到镜像副本**（见第 3 步）。
 #
@@ -44,7 +44,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$repos = @('encephalon','telencephalon','synapse','diencephalon','neuron','prefrontal','hippocampus','ziti-rust')
+$repos = @('encephalon','encephalon','synapse','diencephalon','neuron','prefrontal','hippocampus','ziti-rust')
 
 New-Item -ItemType Directory -Force -Path $MirrorRoot | Out-Null
 
@@ -76,7 +76,7 @@ if (-not (Test-Path -LiteralPath $link)) {
 
 # ---- 3. 核：镜像里每条 path 依赖都指得到东西 --------------------------------
 # ⚠️ **绝对 path 依赖 ⇒ ⇒ 覆盖到镜像副本**（2026-12-03 实测撞到）——
-#   上面那段注释说的那处 `telencephalon` 的绝对路径，在镜像里**指不到东西**
+#   上面那段注释说的那处 `encephalon` 的绝对路径，在镜像里**指不到东西**
 #   ⇒ ⇒ 不处理就**编不出来**；而若放任它指向真工作树 ⇒ ⇒ 「已提交状态」
 #   **名存实亡** ⇒ ⇒ 所以这里**自动生成覆盖表**（=-SiblingPath，ps1 会临时
 #   改写 manifest 并在构建后还原）⇒ ⇒ 镜像里编的**就是**镜像里那份 HEAD。

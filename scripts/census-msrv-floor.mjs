@@ -131,7 +131,7 @@ export function censusVerdict(rows) {
 /** 仓的发现面：兄弟仓（与本机同构：../<name>）＋ 本仓内的桌面端 ＋ benchmark。 */
 export function discoverManifests(repoRoot) {
   const siblings = [
-    'telencephalon', 'encephalon', 'synapse', 'prefrontal', 'hippocampus', 'neuron',
+    'encephalon', 'encephalon', 'synapse', 'prefrontal', 'hippocampus', 'neuron',
     'diencephalon', 'temporal', 'occipital', 'ziti-rust', 'amygdala', 'parietal',
     'hengjian', 'lance-graph',
   ];

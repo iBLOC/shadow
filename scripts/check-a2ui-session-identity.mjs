@@ -15,7 +15,7 @@
  *
  * | 环节 | 事实 | 证据 |
  * |---|---|---|
- * | 端脑 `POST /a2a` | **不落会话** —— 每次请求新造 `task_id` + `context_id`，从不碰 `ConversationStore` | `telencephalon/src/api/a2ui_gateway.rs:68-69`（两个 `Uuid::new_v4()`）、`:85`（只读 `state.task_store`）、`:89`（只读 `state.lobe_cache`） |
+ * | 端脑 `POST /a2a` | **不落会话** —— 每次请求新造 `task_id` + `context_id`，从不碰 `ConversationStore` | `encephalon/src/api/a2ui_gateway.rs:68-69`（两个 `Uuid::new_v4()`）、`:85`（只读 `state.task_store`）、`:89`（只读 `state.lobe_cache`） |
  * | 客户端 A2UI 发送 | **不经 `chatProvider`** —— 独立形态的输入条直接 `service.sendMessage(text)` | ⚠️ **2026-11-18：移动端那条独立形态已下线** ⇒ ⇒ 本闸的移动端那一条**退场**（桌面端那块独立面板仍在 ⇒ ⇒ 它的腿继续有效） |
  * | 两端 A2UI 界面 | **都不显示会话身份** —— 桌面 `A2uiPanel.tsx` 里 `conversation|session|title` 命中 **0** 次 | 本闸自己量 |
  *
@@ -59,16 +59,16 @@
  *
  * ## ⚠️ **这把闸不进 CI**（理由要写清，否则下个会话会踩）
  *
- * 它的**真值源在端脑仓**（`telencephalon`）⇒ ⇒ 而 CI 的 `desktop-build` job
+ * 它的**真值源在端脑仓**（`encephalon`）⇒ ⇒ 而 CI 的 `desktop-build` job
  * 只 checkout **本仓** ⇒ ⇒ 在 CI 里端脑源码**读不出来** ⇒ ⇒ 闸会**判不了**
  * ⇒ ⇒ 退出码 2 ⇒ ⇒ **CI 会红**，而那条红是「环境缺料」，**不是**「口径漂了」
  * ⇒ ⇒ ⇒ **别把它加进 CI**（与 `check-conversation-prefix.mjs` 同理 —— 它也没进）。
- * ⇒ ⇒ 本地跑：`node scripts/check-a2ui-session-identity.mjs --source C:\\Projects\\iBLOC\\telencephalon`。
+ * ⇒ ⇒ 本地跑：`node scripts/check-a2ui-session-identity.mjs --source C:\\Projects\\iBLOC\\encephalon`。
  *
  * ## 用法
  *
  *   node scripts/check-a2ui-session-identity.mjs
- *   node scripts/check-a2ui-session-identity.mjs --source C:\Projects\iBLOC\telencephalon
+ *   node scripts/check-a2ui-session-identity.mjs --source C:\Projects\iBLOC\encephalon
  *   node scripts/check-a2ui-session-identity.mjs --self-test
  */
 import { sibling } from './lib/sibling-repo.mjs';
@@ -79,7 +79,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..');
 
-/** 服务端：`POST /a2a` 的处理函数在哪个文件里（真相源在 telencephalon 仓）。 */
+/** 服务端：`POST /a2a` 的处理函数在哪个文件里（真相源在 encephalon 仓）。 */
 const SERVER_FILE = 'src/api/a2ui_gateway.rs';
 
 /** 服务端「落会话」的样子 —— 出现**任何一个** ⇒ 它落会话。 */
@@ -193,7 +193,7 @@ export function evaluate(server, clients) {
 }
 
 function parseArgs(argv) {
-  const opts = { source: sibling(REPO, 'telencephalon'), selfTest: false };
+  const opts = { source: sibling(REPO, 'encephalon'), selfTest: false };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--source') opts.source = resolve(argv[++i]);
     else if (argv[i] === '--self-test') opts.selfTest = true;

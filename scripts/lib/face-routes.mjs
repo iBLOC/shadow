@@ -4,7 +4,7 @@
  * ⚠️ **为什么要有这一档**（2026-11-22 这一刀实测出来的）：
  *   闸原来的真相面＝「端脑**整仓**扫 `.route("…")`」⇒ ⇒ 那张表里**混着**
  *   **没挂到任何面上的路由** —— 实测：`thalamus::router` 那三条
- *   `/api/telencephalon/thalamus/{sensors,push,query}` 在端脑里**写了**，
+ *   `/api/encephalon/thalamus/{sensors,push,query}` 在端脑里**写了**，
  *   但 `api/mod.rs` **压根没 merge 它** ⇒ ⇒ 全仓零调用点 ⇒ ⇒ 「端脑有这条
  *   路由」是个**假事实** ⇒ ⇒ 「产物里缺 N 条」这个数字**分不清**
  *   「产物真落后」与「本来就该没有」⇒ ⇒ **信号被稀释**。

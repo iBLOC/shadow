@@ -4,8 +4,8 @@ import { waitFor } from '@testing-library/react';
 const mockListVideoSources = vi.fn();
 const mockPutVideoSources = vi.fn();
 
-vi.mock('../../src/lib/telencephalonClient', () => ({
-  telencephalonClient: {
+vi.mock('../../src/lib/encephalonClient', () => ({
+  encephalonClient: {
     listVideoSources: (...args: unknown[]) => mockListVideoSources(...args),
     putVideoSources: (...args: unknown[]) => mockPutVideoSources(...args),
   },
@@ -14,7 +14,7 @@ vi.mock('../../src/lib/telencephalonClient', () => ({
 import { useVideoSourceStore } from '../../src/stores/videoSourceStore';
 
 /**
- * ⚠️ **失败长得像成功**（这一族）—— 以前 `pushToTelencephalon` 末尾是
+ * ⚠️ **失败长得像成功**（这一族）—— 以前 `pushToEncephalon` 末尾是
  * `.catch(() => {})` ⇒ ⇒ PUT 失败（401 / 422 / 网络）被吞掉 ⇒ ⇒ `sync` 仍是
  * `'idle'` ⇒ ⇒ `VideoSourcesCard` 的徽章显示**「已同步」** ⇒ ⇒
  * **界面与端脑说的不是一回事**。

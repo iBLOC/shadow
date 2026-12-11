@@ -8,7 +8,7 @@ import type { ClientToolOutcome } from './toolOutcomeGate';
 /**
  * 一轮对话的**运输层无关**驱动 —— 页面只跟这层说话。
  *
- * ⚠️ **为什么要这一层**：页面那一千行里原本直接读 `telencephalonClient.streamMessage`
+ * ⚠️ **为什么要这一层**：页面那一千行里原本直接读 `encephalonClient.streamMessage`
  * 的事件 ⇒ ⇒ 换协议就得改那一大块 ⇒ ⇒ 而**那一页零判据覆盖** ⇒ ⇒ 换线＝盲改。
  * ⇒ ⇒ 这一层把「一轮里发生了什么」收进**可判据**的地方（文本累积／工具闭环／
  * 失败原话），页面只负责界面。

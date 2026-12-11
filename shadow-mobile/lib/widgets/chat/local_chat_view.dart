@@ -12,7 +12,7 @@ import '../../utils/chat_quote.dart';
 import '../../providers/conversation_mode_provider.dart';
 import '../../utils/chat_state_l10n.dart';
 import '../../utils/failure_kind.dart';
-import '../../services/telencephalon/telencephalon_client.dart';
+import '../../services/encephalon/encephalon_client.dart';
 import '../../utils/chat_debug_json.dart';
 import '../../theme/app_colors.dart';
 import '../../multimodal/multimodal.dart';
@@ -56,7 +56,7 @@ class ChatErrorText extends StatelessWidget {
         chatState.displayErrorMessage(l10n) ?? chatState.errorMessage ?? '';
     final lines = failureLines(
       l10n,
-      telencephalonFailureKind(chatState.errorCode),
+      encephalonFailureKind(chatState.errorCode),
       original,
     );
     final style = TextStyle(color: AppColors.error, fontSize: 12);

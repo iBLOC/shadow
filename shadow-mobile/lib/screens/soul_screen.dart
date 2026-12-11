@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../providers/telencephalon_provider.dart';
+import '../providers/encephalon_provider.dart';
 import '../services/error_reporter.dart';
 import '../services/soul_service.dart';
-import '../services/telencephalon/telencephalon_client.dart';
+import '../services/encephalon/encephalon_client.dart';
 import '../utils/failure_kind.dart';
 import '../widgets/glass_card.dart';
 import '../theme/app_colors.dart';
@@ -12,9 +12,9 @@ import '../generated/l10n/app_localizations.dart';
 /// ⚠️ **这一族改指端脑了**（2026-12-03 路由归属那一刀）—— 它原来打的是
 ///    **前额叶方言**（`/api/soul/*`）⇒ ⇒ 端脑**压根没有**那条路由 ⇒ ⇒
 ///    这一跳**必然 404** ⇒ ⇒ 失败长得像成功 ⇒ ⇒ 现在打**端脑方言**
-///    （`/api/telencephalon/soul/*`）⇒ ⇒ 手机只认端脑那一个地址。
+///    （`/api/encephalon/soul/*`）⇒ ⇒ 手机只认端脑那一个地址。
 final soulServiceProvider = Provider<SoulService>((ref) {
-  final client = ref.watch(telencephalonClientProvider);
+  final client = ref.watch(encephalonClientProvider);
   return SoulService(client: client);
 });
 
@@ -86,7 +86,7 @@ class _SoulScreenState extends ConsumerState<SoulScreen> {
       failure = e.toString();
       ErrorReporter.report(tag: 'soul_screen', error: e);
       // ⚠️ **码只从错误对象上取** ⇒ ⇒ 不从文案里猜。
-      failureCode = e is TelencephalonException ? e.code : null;
+      failureCode = e is EncephalonException ? e.code : null;
     }
     if (mounted) {
       setState(() {
@@ -272,7 +272,7 @@ class _SoulScreenState extends ConsumerState<SoulScreen> {
     final l10n = AppLocalizations.of(context)!;
     final family = failureKindLabel(
       l10n,
-      telencephalonFailureKind(_loadErrorCode),
+      encephalonFailureKind(_loadErrorCode),
     );
     final original = l10n.soulLoadFailed(_loadError!);
     final style = const TextStyle(color: Colors.red);

@@ -11,7 +11,7 @@ import 'package:shadow_mobile/services/reminder_inbox.dart';
 ///
 /// 提醒链路：调度器（端脑）→ 通知收件箱（端脑）→ HTTP 通知面（端脑）→
 /// **客户端轮询 → 送到用户眼前 → 确认**。
-/// ⇒ ⇒ 前三段端脑侧有判据（`telencephalon/tests/task_reminder_reaches_the_client.rs`
+/// ⇒ ⇒ 前三段端脑侧有判据（`encephalon/tests/task_reminder_reaches_the_client.rs`
 /// 钉的是真 HTTP 面）⇒ ⇒ 第四段在移动端这边**只有 mock**
 /// （`test/unit/reminder_inbox_test.dart` 用的是 `MockClient`）⇒ ⇒
 /// ⇒ ⇒ **端脑真序列化出来的形状**与**移动端解析的形状**对不对得上，从来没人验过。
@@ -24,29 +24,29 @@ import 'package:shadow_mobile/services/reminder_inbox.dart';
 ///
 /// ```powershell
 /// # 1. 起一个真端脑（独立形态：间脑+端脑+海马体+neuron 一个进程）
-/// $env:TELENCEPHALON_ADMIN_KEY = 'live-admin-token'
-/// $env:TELENCEPHALON_SHADOW_KEY = 'live-shadow-key'
+/// $env:ENCEPHALON_ADMIN_KEY = 'live-admin-token'
+/// $env:ENCEPHALON_SHADOW_KEY = 'live-shadow-key'
 /// C:/Projects/iBLOC/encephalon/target/debug/encephalon-server.exe --port 60190 --bind 127.0.0.1
 ///
 /// # 2. 跑这一份
-/// $env:SHADOW_LIVE_ENDBRAIN = '1'
+/// $env:SHADOW_LIVE_ENCEPHALON = '1'
 /// $env:SHADOW_LIVE_ADMIN_TOKEN = 'live-admin-token'
 /// $env:SHADOW_LIVE_SHADOW_KEY = 'live-shadow-key'
-/// $env:SHADOW_LIVE_ENDBRAIN_URL = 'http://127.0.0.1:60190'
+/// $env:SHADOW_LIVE_ENCEPHALON_URL = 'http://127.0.0.1:60190'
 /// flutter test test/unit/reminder_inbox_live_test.dart
 /// ```
 ///
-/// ⚠️ **它默认是跳过的**（`SHADOW_LIVE_ENDBRAIN` 不等于 `1` 就整份跳过）⇒ ⇒
+/// ⚠️ **它默认是跳过的**（`SHADOW_LIVE_ENCEPHALON` 不等于 `1` 就整份跳过）⇒ ⇒
 /// CI 里没有端脑也不会红 ⇒ ⇒ 但它也**不假装绿**（跳过就是跳过，不是通过）。
 /// ⚠️ **但它不是「永远不跑」** —— 夜间的 `desktop-e2e` workflow 里有一份
 /// **真端脑**（回环）⇒ ⇒ 那里它**真跑**；而且那边「被跳过」判**红**
 /// ⇒ ⇒ 端脑的线上形状漂移了不会没人知道。
 void main() {
-  final live = Platform.environment['SHADOW_LIVE_ENDBRAIN'] == '1';
+  final live = Platform.environment['SHADOW_LIVE_ENCEPHALON'] == '1';
   final adminToken = Platform.environment['SHADOW_LIVE_ADMIN_TOKEN'] ?? '';
   final shadowKey = Platform.environment['SHADOW_LIVE_SHADOW_KEY'] ?? '';
   final baseUrl =
-      Platform.environment['SHADOW_LIVE_ENDBRAIN_URL'] ?? 'http://127.0.0.1:60080';
+      Platform.environment['SHADOW_LIVE_ENCEPHALON_URL'] ?? 'http://127.0.0.1:60080';
 
   /// 在端脑那边**造一条会响的提醒** —— 判据不许依赖「别的判据留下的状态」。
   ///
@@ -57,7 +57,7 @@ void main() {
   Future<void> plantReminder() async {
     final due = DateTime.now().toUtc().add(const Duration(minutes: 5)).toIso8601String();
     final resp = await http.post(
-      Uri.parse('$baseUrl/api/telencephalon/tasks'),
+      Uri.parse('$baseUrl/api/encephalon/tasks'),
       headers: {
         'Content-Type': 'application/json',
         if (adminToken.isNotEmpty) 'X-Admin-Token': adminToken,

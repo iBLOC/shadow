@@ -16,7 +16,7 @@ import 'package:http/http.dart' as http;
 /// Android 内置那条腿并把它初始化起来**；**配了 ⇒ ⇒ 仍走端脑那条腿**
 /// （能力页那张表才是「用哪个模型」的真相源：用户在能力页选了
 /// mimo-v2.5-tts，那这条腿就让**端脑**去合成 —— 端脑自己按分档默认解析
-/// 模型：显式 → 叶区覆盖 → 全局默认，见 telencephalon/src/api/voice.rs 的
+/// 模型：显式 → 叶区覆盖 → 全局默认，见 encephalon/src/api/voice.rs 的
 /// effective_voice_model）。
 /// ⇒ ⇒ 之前默认是 androidBuiltIn ⇒ ⇒ **能力页设的默认模型对「Agent 回复
 /// 出声」完全无效**（界面显示得很像生效了，实际一点关系都没有 ⇒ ⇒
@@ -154,7 +154,7 @@ class DeviceAudioState {
 class TtsEngine {
   static const _channel = MethodChannel('com.ibloc.shadow/tts');
 
-  /// **端脑面**（`/api/telencephalon/voice/synthesize`）的端口 —— 与
+  /// **端脑面**（`/api/encephalon/voice/synthesize`）的端口 —— 与
   /// **neuron 面**（`/v1/audio/speech`）**不是同一个**。
   ///
   /// ⚠️ 端脑绑**随机端口**（每次冷启都变）⇒ ⇒ 钩子每次调用**现读**。
@@ -221,12 +221,12 @@ class TtsEngine {
   static Map<String, String> _doorHeaders() {
     final cfg = AppConfigService();
     final h = <String, String>{};
-    final shadow = cfg.telencephalonShadowKey?.trim();
+    final shadow = cfg.encephalonShadowKey?.trim();
     if (shadow != null && shadow.isNotEmpty) h['X-Shadow-Key'] = shadow;
     // ⚠️ **优先用嵌入式大脑自己那把 admin token**（钩子现读）⇒ ⇒ 没挂钩子
     // 才回落配置里那把（外部端脑的）。两把都不是就**不带这个头** ——
     // 绝不塞空串（空串会把门骗开）。
-    final admin = (runtimeAdminToken?.call() ?? cfg.telencephalonAdminToken)?.trim();
+    final admin = (runtimeAdminToken?.call() ?? cfg.encephalonAdminToken)?.trim();
     if (admin != null && admin.isNotEmpty) h['X-Admin-Token'] = admin;
     return h;
   }
@@ -254,7 +254,7 @@ class TtsEngine {
 
   /// HTTP client —— **测试可注入**（Rust 腿的「大脑这条腿说不了 ⇒ 回退」判据
   /// 要能真实打到 400/连接失败，而不是靠真机）。形状照
-  /// `TelencephalonClient({http.Client? client})`。
+  /// `EncephalonClient({http.Client? client})`。
   final http.Client _http;
 
   TtsEngine({http.Client? httpClient}) : _http = httpClient ?? http.Client();
@@ -735,7 +735,7 @@ class TtsEngine {
       // （`DART_CALLS` 里登记了 `_postBytes` 这一族）⇒ ⇒ 新调用点**在闸的
       // 监视下** ⇒ ⇒ 表里那一行会被核「客户端打的是不是端脑真有的那条路由」。
       response = await _postBytes(
-        '/api/telencephalon/voice/synthesize',
+        '/api/encephalon/voice/synthesize',
         {
           'text': text,
           // ⚠️⚠️ **语种**（2026-12-08 真撞出来的真缺陷）—— 这一条以前

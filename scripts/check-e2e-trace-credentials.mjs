@@ -9,7 +9,7 @@
  * 状态码 ＋ 请求头** ⇒ ⇒ 它是**请求级取证通道** ⇒ ⇒ 「门有没有收到凭据」
  * **不必**等端脑加请求级日志就能判。
  *
- * · **R1（形状）**：打向端脑**凭据面**（`/shadow/v1/*` ＋ `/api/telencephalon/*`）
+ * · **R1（形状）**：打向端脑**凭据面**（`/shadow/v1/*` ＋ `/api/encephalon/*`）
  *   的请求**必须带** `x-admin-token` 或 `x-shadow-key` ⇒ ⇒ 不带 ⇒ ⇒ 红；
  * · **R2（门）**：那些请求**被答 401** ⇒ ⇒ 红。
  *
@@ -104,7 +104,7 @@ function selfTest() {
   // ✅ 正确形状：带凭据、答 200
   const good = [
     snap('GET', BRAIN + '/shadow/v1/agents', 200, KEY),
-    snap('POST', BRAIN + '/api/telencephalon/agents/temporal/config', 200, KEY),
+    snap('POST', BRAIN + '/api/encephalon/agents/temporal/config', 200, KEY),
   ].join('\n');
 
   // ⚠️ **真实事故夹具** —— 无凭据 + 401（就是旧 run 的形状）

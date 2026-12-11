@@ -6,7 +6,7 @@ import '../services/video_frame_collector.dart';
 import '../services/prefrontal_client.dart';
 import '../services/visual_snapshot_pusher.dart';
 import '../l10n/current_l10n.dart';
-import 'telencephalon_provider.dart';
+import 'encephalon_provider.dart';
 
 enum ConversationMode { message, conversation }
 
@@ -431,11 +431,11 @@ final conversationModeProvider =
       //
       // ⚠️ **端脑那个 client**（不是 prefrontal 那个）⇒ ⇒ 因为那个面在
       // **端脑**上，而且是 **admin 门**（端脑 client 才带 `X-Admin-Token`）。
-      final telencephalonClient = ref.watch(telencephalonClientProvider);
+      final encephalonClient = ref.watch(encephalonClientProvider);
       final collector = ref.watch(videoCollectorProvider);
       final pusher = VisualSnapshotPusher(
         grabFrame: () => grabFrameBytesFrom(collector.controller),
-        post: telencephalonClient.pushVisualSnapshot,
+        post: encephalonClient.pushVisualSnapshot,
       );
       ref.onDispose(() => pusher.dispose());
       return ConversationModeNotifier(

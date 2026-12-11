@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:graphview/GraphView.dart';
 
-import '../../services/telencephalon/telencephalon_client.dart';
+import '../../services/encephalon/encephalon_client.dart';
 import '../../providers/shadow_name_provider.dart';
 
 /// 「本体记忆」的图 —— 力导向布局（2026-11-23 落地，2026-11-26 重写渲染层）。

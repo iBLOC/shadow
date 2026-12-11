@@ -6,8 +6,8 @@
  *
  * ⚠️ **2026-11-11 真产物取证**（本机实测，iBLOC/shadow）：
  *
- *   - 端脑源码（兄弟仓 telencephalon，src/api/lobe_manifest.rs）**有**
- *     「GET/PUT /api/telencephalon/lobes/capability-defaults」；
+ *   - 端脑源码（兄弟仓 encephalon，src/api/lobe_manifest.rs）**有**
+ *     「GET/PUT /api/encephalon/lobes/capability-defaults」；
  *   - 手机里那份 NDK 内嵌大脑
  *     （shadow-mobile/android/app/src/main/jniLibs/arm64-v8a/libencephalon.so，
  *     **11-06 16:06** 构建）**没有**这条路由 ——
@@ -26,7 +26,7 @@
  *
  *   1. **客户端依赖**（从代码里**提取**，不手抄）—— 移动端 Dart 里对端脑的
  *      路径字面量（注释里的、中文散文里的**不算**）。
- *   2. **端脑源码面**（归因的真相面）—— 兄弟仓 ../telencephalon/src/api 下
+ *   2. **端脑源码面**（归因的真相面）—— 兄弟仓 ../encephalon/src/api 下
  *      全部 .rs 里 .route("…") 的声明。
  *   3. **产物面**（**被测物**）—— jniLibs 下**逐 ABI** 的 libencephalon.so。
  *
@@ -68,7 +68,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MOBILE_LIB = join(ROOT, 'shadow-mobile', 'lib');
 
 /** 端脑源码（兄弟仓）—— 归因的真相面。 */
-const SIBLING_TEL = join(sibling(ROOT, 'telencephalon'), 'src', 'api');
+const SIBLING_TEL = join(sibling(ROOT, 'encephalon'), 'src', 'api');
 
 /**
  * **本体面住在这个文件里** —— 海马体仓的 router（端脑只负责把它 nest 进去）。
@@ -81,21 +81,21 @@ const SIBLING_TEL = join(sibling(ROOT, 'telencephalon'), 'src', 'api');
 const SIBLING_HIPPO_LIB = join(sibling(ROOT, 'hippocampus'), 'hippocampus-server', 'src', 'lib.rs');
 
 /** nest 前缀的出处 —— 端脑把海马体那张脸 nest 在哪，客户端就得打在哪。 */
-const SIBLING_TEL_API_MOD = join(sibling(ROOT, 'telencephalon'), 'src', 'api', 'mod.rs');
+const SIBLING_TEL_API_MOD = join(sibling(ROOT, 'encephalon'), 'src', 'api', 'mod.rs');
 
 /** 手机里那份 NDK 内嵌大脑 —— **被测物**。 */
 const JNI_LIBS = join(ROOT, 'shadow-mobile', 'android', 'app', 'src', 'main', 'jniLibs');
 const SO_NAME = 'libencephalon.so';
 
 /** 端脑仓的 src 根 —— 「这张脸」的模块路径按它解析（flow 面在 src/flow/api/）。 */
-const SIBLING_TEL_SRC = join(sibling(ROOT, 'telencephalon'), 'src');
+const SIBLING_TEL_SRC = join(sibling(ROOT, 'encephalon'), 'src');
 
 /**
  * **那张脸挂着的路由** —— 装配清单在端脑 `api/mod.rs` 的 `build_unlocked` 里。
  *
  * ⚠️ **为什么是「装配清单」而不是「整仓扫 `.route()`」**（2026-11-22 这一刀）：
  *   整仓扫描那张表里**混着没挂到任何面上的路由**（实测：端脑 `thalamus::router`
- *   那三条 `/api/telencephalon/thalamus/{sensors,push,query}` **写了但零调用点**）
+ *   那三条 `/api/encephalon/thalamus/{sensors,push,query}` **写了但零调用点**）
  *   ⇒ ⇒ 「产物里缺 N 条」分不清「产物真落后」与「本来就该没有」⇒ ⇒ **信号被稀释**。
  */
 const FACE_ENTRY_MODULE = 'api';
@@ -105,8 +105,8 @@ const FACE_ENTRY_FN = 'build_unlocked';
  * **构建 profile ⇒ 端脑那边开着的 feature**。
  *
  * ⚠️ **推导自 `encephalon/Cargo.toml` 的 features**（不是猜的）：
- *   · `mobile-base` ⇒ `telencephalon/flow`；`mobile` ⇒ `＋telencephalon/turso`；
- *   · `mobile-memory` ⇒ `＋hippocampus`（`telencephalon/hippocampus`）。
+ *   · `mobile-base` ⇒ `encephalon/flow`；`mobile` ⇒ `＋turso`；
+ *   · `mobile-memory` ⇒ `＋hippocampus`（`hippocampus`）。
  *   ⚠️ `hippocampus` 关掉 ⇒ 端脑那张面**没有**海马体那几组路由。
  */
 const PROFILE_FEATURES = {
@@ -121,12 +121,12 @@ const DEFAULT_PROFILE = 'mobile-memory';
  *
  * ⚠️ **推导自 encephalon/src/mobile/mod.rs**：mobile-memory 档编了
  *   hippocampus ⇒ ⇒ 用 FaceContent::Full（**海马体 nest 也挂上**）；
- *   其它档 ⇒ ⇒ EndbrainPlusNeuron（**没有** nest 层）。
+ *   其它档 ⇒ ⇒ EncephalonPlusNeuron（**没有** nest 层）。
  *   ⚠️ **nest 层挂没挂 ⇒ ⇒ 本体面那几条路由在不在面** ⇒ ⇒ 判红口径随它变。
  */
 const PROFILE_FACE = {
   'mobile-memory': 'Full',
-  'mobile': 'EndbrainPlusNeuron',
+  'mobile': 'EncephalonPlusNeuron',
   'desktop': 'Full',
 };
 
@@ -153,8 +153,8 @@ export function readBuildProfile(buildScript) {
  *   路由**归不了因**（实测：手机端那 4 条 `/hippocampus/api/ontology/…`）。
  */
 export const FACE_CONTENT = {
-  'EndbrainOnly': { neuron: false, hippocampusNest: false },
-  'EndbrainPlusNeuron': { neuron: true, hippocampusNest: false },
+  'EncephalonOnly': { neuron: false, hippocampusNest: false },
+  'EncephalonPlusNeuron': { neuron: true, hippocampusNest: false },
   'Full': { neuron: true, hippocampusNest: true },
 };
 
@@ -202,8 +202,8 @@ export function stringLiterals(line) {
  *       ⇒ ⇒ 运行时就是 `/hippocampus/api/ontology/{tenant}/entity/{name}`
  *     · `documents_client.dart:248-249`
  *       `'/hippocampus/api/documents/'` ＋  `'${tenant}/${id}'`
- *     · `telencephalon_client.dart:2620-2621`
- *       `'/api/telencephalon/admin/visual-tasks/'` ＋  `'${taskId}/frames'`
+ *     · `encephalon_client.dart:2620-2621`
+ *       `'/api/encephalon/admin/visual-tasks/'` ＋  `'${taskId}/frames'`
  *   ⇒ ⇒ **闸逐行取字面量** ⇒ ⇒ 骨架只拿到**前半截** ⇒ ⇒
  *   「明明同一条路由却被判『查不到归因』」⇒ ⇒ **本体面那条真机 404 是假的**
  *   （字节取证：真实路由字面量在产物 .so 里**在位**）。
@@ -314,11 +314,11 @@ export function joinAdjacentDartLiterals(lines) {
  *
  * ⚠️ **注释行不算**（// /// * /*）—— 注释里写「这条路由是……」不是依赖。
  * ⚠️ **中文散文里的路径不算** —— 「端脑没有『删除叶区』这张面（DELETE
- *   /api/telencephalon/agents/$id 不存在）」是一句话，不是路由。
+ *   /api/encephalon/agents/$id 不存在）」是一句话，不是路由。
  */
 export function extractClientRoutesFromText(text, site = '<内存>', opts = {}) {
   // ⚠️ **宽口径**（2026-11-22 这一刀补的）：`/api/` 开头的一律进来。
-  //   以前只认 `/api/telencephalon/` ＋ `/hippocampus/api/ontology/` ⇒ ⇒
+  //   以前只认 `/api/encephalon/` ＋ `/hippocampus/api/ontology/` ⇒ ⇒
   //   **flow 面**（`/api/flows*`，暂停/恢复那条链就在里面）与**别的仓的面**
   //   ⇒ ⇒ **从来没进过闸的视野** ⇒ ⇒ 「闸看不见」＝「闸不量」⇒ ⇒ 覆盖缺口。
   const wide = !!opts.wide;
@@ -336,12 +336,12 @@ export function extractClientRoutesFromText(text, site = '<内存>', opts = {}) 
     //   先拼后跳 ⇒ ⇒ 注释里那个反引号包着的 `/hippocampus/api/ontology/…`
     //   会变成**假依赖** ⇒ ⇒ 真缺口被洗绿）。
     {
-      // ⚠️ **两类面**：端脑自己的（/api/telencephalon/）＋ **透传面**
+      // ⚠️ **两类面**：端脑自己的（/api/encephalon/）＋ **透传面**
       //    （端脑把海马体整块 nest 在 /hippocampus 下 ⇒ ⇒ 那些也是端脑的路径）。
       //    ⇒ ⇒ 只认第一类 ⇒ ⇒ **本体面整片从这道闸的视野里消失**（实测：移动端
       //    那 5 条 `/hippocampus/api/ontology/…` 一条都没进依赖集）。
       let path = null;
-      const at = lit.indexOf('/api/telencephalon/');
+      const at = lit.indexOf('/api/encephalon/');
       if (at >= 0) {
         const prefix = lit.slice(0, at);
         if (CJK.test(prefix)) continue; // 散文
@@ -370,11 +370,11 @@ export function extractClientRoutesFromText(text, site = '<内存>', opts = {}) 
         }
       }
       // ⚠️ **只取路径那一段** —— 客户端的**错误消息里**也写着路径
-      //    （例如 'GET /api/telencephalon/notifications → 状态码: 正文'）
+      //    （例如 'GET /api/encephalon/notifications → 状态码: 正文'）
       //    ⇒ ⇒ 那**不是依赖** ⇒ ⇒ 不截断的话骨架会被后面那句话污染
       //    ⇒ ⇒ 明明同一条路由却被判「查不到归因」（实测：那两条通知面）。
       const skel = toSkeleton(path.split(/\s/)[0]);
-      if (!skel || skel === '/api/telencephalon') continue;
+      if (!skel || skel === '/api/encephalon') continue;
       if (!out.has(skel)) out.set(skel, { skeleton: skel, literals: new Set(), sites: [] });
       const rec = out.get(skel);
       rec.literals.add(lit);
@@ -854,7 +854,7 @@ function main(argv) {
   if (!haveServer || artifacts.length === 0) {
     if (!haveServer) {
       console.log('  ! 端脑源码不在 ⇒ **无法归因**（分不清「端脑从来没有这条」' +
-        '与「你编出来的大脑旧了」）⇒ ⇒ 修法：把 ../telencephalon 放回同级目录。');
+        '与「你编出来的大脑旧了」）⇒ ⇒ 修法：把 ../encephalon 放回同级目录。');
     }
     if (artifacts.length === 0) {
       console.log('  ! 产物（libencephalon.so）不在 ⇒ 判不了（它被 gitignore，' +
@@ -972,8 +972,8 @@ function selfTest() {
     }
   };
 
-  const CLIENT = "final r = await _get('/api/telencephalon/lobes/capability-defaults');";
-  const SERVER = '.route("/api/telencephalon/lobes/capability-defaults", get(get_defaults))';
+  const CLIENT = "final r = await _get('/api/encephalon/lobes/capability-defaults');";
+  const SERVER = '.route("/api/encephalon/lobes/capability-defaults", get(get_defaults))';
 
   check('① 客户端依赖：从代码里提取得到', () => {
     const c = extractClientRoutesFromText(CLIENT);
@@ -981,20 +981,20 @@ function selfTest() {
   });
 
   check('② 注释里的路径**不算**依赖', () => {
-    const c = extractClientRoutesFromText('// GET /api/telencephalon/lobes/capability-defaults');
+    const c = extractClientRoutesFromText('// GET /api/encephalon/lobes/capability-defaults');
     if (c.size !== 0) throw new Error('注释被算成依赖了：' + c.size);
   });
 
   check('③ 中文散文里的路径**不算**依赖', () => {
     const c = extractClientRoutesFromText(
-      "const msg = '端脑没有这张面（DELETE /api/telencephalon/agents/$id 不存在）';",
+      "const msg = '端脑没有这张面（DELETE /api/encephalon/agents/$id 不存在）';",
     );
     if (c.size !== 0) throw new Error('散文被算成依赖了：' + c.size);
   });
 
   check('④ 路径参数归一成同一骨架', () => {
-    const a = toSkeleton('/api/telencephalon/agents/{name}/config');
-    const b = toSkeleton('/api/telencephalon/agents/' + '$' + '{x}/config');
+    const a = toSkeleton('/api/encephalon/agents/{name}/config');
+    const b = toSkeleton('/api/encephalon/agents/' + '$' + '{x}/config');
     if (a !== b) throw new Error('骨架不一致：' + a + ' vs ' + b);
   });
 
@@ -1003,7 +1003,7 @@ function selfTest() {
     const s = extractServerRoutesFromText(SERVER);
     const g = findRouteGaps({ client: c, server: s, has: () => false });
     if (g.missing.length !== 1) throw new Error('期望恰好 1 条红，实际 ' + g.missing.length);
-    if (g.missing[0].literal !== '/api/telencephalon/lobes/capability-defaults') {
+    if (g.missing[0].literal !== '/api/encephalon/lobes/capability-defaults') {
       throw new Error('字面量不对：' + g.missing[0].literal);
     }
   });
@@ -1014,7 +1014,7 @@ function selfTest() {
     const g = findRouteGaps({
       client: c,
       server: s,
-      has: (l) => l === '/api/telencephalon/lobes/capability-defaults',
+      has: (l) => l === '/api/encephalon/lobes/capability-defaults',
     });
     if (g.missing.length !== 0) throw new Error('期望 0 条红，实际 ' + g.missing.length);
     if (g.matched !== 1) throw new Error('期望命中 1 条，实际 ' + g.matched);
@@ -1068,10 +1068,10 @@ function selfTest() {
   //   判成「不在」⇒ ⇒ 46 条假红 ⇒ ⇒ 判据必须跟着形态走
   //   ⇒ ⇒ 而**换判据不能把牙换掉**（下面 ⑬⑭ 两道就是那两颗牙）。
 
-  const MERGED_A = '/api/telencephalon/lobes/list';
-  const MERGED_B = '/api/telencephalon/lobes/models';
-  const MERGED_SHORT = '/api/telencephalon/tasks';
-  const MERGED_LONG = '/api/telencephalon/tasks/{id}';
+  const MERGED_A = '/api/encephalon/lobes/list';
+  const MERGED_B = '/api/encephalon/lobes/models';
+  const MERGED_SHORT = '/api/encephalon/tasks';
+  const MERGED_LONG = '/api/encephalon/tasks/{id}';
 
   const clientOf = (lit) =>
     extractClientRoutesFromText("final r = await _get('" + lit + "');");
@@ -1115,7 +1115,7 @@ function selfTest() {
 
   check('⑭ 合并形态：**短路由被长路由顶替仍然判红**（前缀假绿那一族）', () => {
     // 夹具里只有长那条 ⇒ 短那条的字节被长那条**顶着** ⇒ ⇒ 必须判缺
-    const buf = Buffer.from(MERGED_LONG + '/api/telencephalon/other', 'latin1');
+    const buf = Buffer.from(MERGED_LONG + '/api/encephalon/other', 'latin1');
     const judge = makeArtifactJudge(buf, [MERGED_SHORT, MERGED_LONG]);
     if (!judge.has(MERGED_LONG)) throw new Error('长那条自己没认出来');
     if (judge.has(MERGED_SHORT)) throw new Error('短路由被长路由顶替了却判在场（假绿）');
@@ -1156,17 +1156,17 @@ function selfTest() {
         '        .merge(face_b::router())',
         '}',
       ].join('\n'),
-      'api/face_a.rs': 'pub fn router() -> Router { Router::new().route("/api/telencephalon/a", get(h)) }',
-      'api/face_b.rs': 'pub fn router() -> Router { Router::new().route("/api/telencephalon/b", get(h)) }',
-      'api/face_c.rs': 'pub fn router() -> Router { Router::new().route("/api/telencephalon/c", get(h)) }',
+      'api/face_a.rs': 'pub fn router() -> Router { Router::new().route("/api/encephalon/a", get(h)) }',
+      'api/face_b.rs': 'pub fn router() -> Router { Router::new().route("/api/encephalon/b", get(h)) }',
+      'api/face_c.rs': 'pub fn router() -> Router { Router::new().route("/api/encephalon/c", get(h)) }',
     });
     const r = collectFaceRoutes({
       crateSrc: dir, entryModule: 'api', entryFn: 'build_unlocked', profile: new Set(),
     });
     const keys = [...r.mounted.keys()].sort();
     if (keys.length !== 2) throw new Error('期望 2 条，实际 ' + keys.length + '：' + keys.join(','));
-    if (!keys.includes('/api/telencephalon/a')) throw new Error('a 不在面');
-    if (keys.includes('/api/telencephalon/c')) throw new Error('没 merge 的 c 被算进面了');
+    if (!keys.includes('/api/encephalon/a')) throw new Error('a 不在面');
+    if (keys.includes('/api/encephalon/c')) throw new Error('没 merge 的 c 被算进面了');
   });
 
   check('⑱ cfg 守卫：那个构建没开这个 feature ⇒ ⇒ 那组路由**不在面**', () => {
@@ -1180,19 +1180,19 @@ function selfTest() {
         '    }',
         '}',
       ].join('\n'),
-      'api/face_a.rs': 'pub fn router() -> Router { Router::new().route("/api/telencephalon/a", get(h)) }',
-      'api/face_b.rs': 'pub fn router() -> Router { Router::new().route("/api/telencephalon/b", get(h)) }',
+      'api/face_a.rs': 'pub fn router() -> Router { Router::new().route("/api/encephalon/a", get(h)) }',
+      'api/face_b.rs': 'pub fn router() -> Router { Router::new().route("/api/encephalon/b", get(h)) }',
     });
     const off = collectFaceRoutes({
       crateSrc: dir, entryModule: 'api', entryFn: 'build_unlocked', profile: new Set(),
     });
-    if ([...off.mounted.keys()].includes('/api/telencephalon/b')) {
+    if ([...off.mounted.keys()].includes('/api/encephalon/b')) {
       throw new Error('feature 关着却算进面了');
     }
     const on = collectFaceRoutes({
       crateSrc: dir, entryModule: 'api', entryFn: 'build_unlocked', profile: new Set(['hippocampus']),
     });
-    if (![...on.mounted.keys()].includes('/api/telencephalon/b')) {
+    if (![...on.mounted.keys()].includes('/api/encephalon/b')) {
       throw new Error('feature 开着却没算进面');
     }
   });
@@ -1202,13 +1202,13 @@ function selfTest() {
       'api/mod.rs': 'pub fn build_unlocked() -> Router { Router::new().merge(face_a::router()) }',
       'api/face_a.rs': [
         'pub fn router() -> Router { router_with_state() }',
-        'fn router_with_state() -> Router { Router::new().route("/api/telencephalon/delegated", get(h)) }',
+        'fn router_with_state() -> Router { Router::new().route("/api/encephalon/delegated", get(h)) }',
       ].join('\n'),
     });
     const r = collectFaceRoutes({
       crateSrc: dir, entryModule: 'api', entryFn: 'build_unlocked', profile: new Set(),
     });
-    if (![...r.mounted.keys()].includes('/api/telencephalon/delegated')) {
+    if (![...r.mounted.keys()].includes('/api/encephalon/delegated')) {
       throw new Error('委托里的路由没进面：' + [...r.mounted.keys()].join(','));
     }
   });
@@ -1250,7 +1250,7 @@ function selfTest() {
     const s = extractServerRoutesFromText([
       '#[cfg(test)]',
       'mod tests {',
-      '    fn t() { Router::new().route("/api/telencephalon/only_in_test", get(h)); }',
+      '    fn t() { Router::new().route("/api/encephalon/only_in_test", get(h)); }',
       '}',
     ].join('\n'));
     if (s.size !== 0) throw new Error('测试里的路由被算成声明了：' + [...s.keys()].join(','));
@@ -1295,12 +1295,12 @@ function selfTest() {
     //   ⇒ ⇒ 这里用**两条路径**（逗号隔开）⇒ ⇒ 拼错会多出一条
     //   「把第二条接到第一条后面」的**假路径**。
     const c = extractClientRoutesFromText(
-      "    f('/api/telencephalon/lobes/list', '/api/telencephalon/agents/x');",
+      "    f('/api/encephalon/lobes/list', '/api/encephalon/agents/x');",
     );
-    if (!c.has('/api/telencephalon/lobes/list')) {
+    if (!c.has('/api/encephalon/lobes/list')) {
       throw new Error('第一条不见了：' + [...c.keys()].join(','));
     }
-    if (!c.has('/api/telencephalon/agents/x')) {
+    if (!c.has('/api/encephalon/agents/x')) {
       throw new Error('第二条不见了：' + [...c.keys()].join(','));
     }
     if (c.size !== 2) {
@@ -1313,13 +1313,13 @@ function selfTest() {
     //   ⇒ ⇒ 吞掉它没区别 ⇒ ⇒ **变异打不中**（2026-12-03 当场撞到）。
     //   ⇒ ⇒ 这里让被吃行带**第二条真实依赖** ⇒ ⇒ 吞掉它就会少一条。
     const c = extractClientRoutesFromText(
-      "    final b = '/api/telencephalon/agents/'\n" +
-        "        '${Uri.encodeComponent(id)}/config', '/api/telencephalon/lobes/list',",
+      "    final b = '/api/encephalon/agents/'\n" +
+        "        '${Uri.encodeComponent(id)}/config', '/api/encephalon/lobes/list',",
     );
-    if (!c.has('/api/telencephalon/agents/*/config')) {
+    if (!c.has('/api/encephalon/agents/*/config')) {
       throw new Error('拼接本身没接上：' + [...c.keys()].join(','));
     }
-    if (!c.has('/api/telencephalon/lobes/list')) {
+    if (!c.has('/api/encephalon/lobes/list')) {
       throw new Error('被吃行上的其它依赖被吞了：' + [...c.keys()].join(','));
     }
   });

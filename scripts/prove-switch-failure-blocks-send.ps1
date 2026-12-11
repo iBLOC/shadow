@@ -6,7 +6,7 @@
 # ⇒ ⇒ 用户以为自己在 B、消息却落进 A ⇒ ⇒ **失败长得像成功**。
 # ⇒ ⇒ 修法是**两层**：
 #   ① **UI 层**：canChat 变假 ⇒ ⇒ 输入框与发送键**禁用** ⇒ ⇒ 用户**根本发不出去**；
-#   ② **provider 兜底**：_sendToTelencephalon 顶部守卫 ⇒ ⇒ 一条都不写。
+#   ② **provider 兜底**：_sendToEncephalon 顶部守卫 ⇒ ⇒ 一条都不写。
 # ⇒ ⇒ ② 是 Dart 层、**已有单测钉住** ⇒ ⇒ 真机上**能验的是 ①** ⇒ ⇒ 本脚本量 ①，
 #    并在**服务端那边**查**终局**（一条都没落）。
 #
@@ -396,13 +396,13 @@ try {
   $hostPort = $devPort + 1
   $newObj = [ordered]@{}
   $newObj['accentColor'] = $origObj.accentColor
-  $newObj['telencephalonBaseUrl'] = 'http://127.0.0.1:' + $devPort
+  $newObj['encephalonBaseUrl'] = 'http://127.0.0.1:' + $devPort
   $newObj['brainStoppedByUser'] = $true
   $newJson = ($newObj | ConvertTo-Json -Compress)
   [IO.File]::WriteAllText($cfgLocal, $newJson, (New-Object Text.UTF8Encoding($false)))
   Get-Content $cfgLocal -Raw | adb -s $Serial shell ('run-as ' + $Package + " sh -c 'cat > app_flutter/app_config.json'") | Out-Null
   $backRaw = (adb -s $Serial shell ('run-as ' + $Package + ' cat app_flutter/app_config.json') 2>$null | Out-String).Trim()
-  Check '配置写成「外部端脑地址 + 喊停」' ($backRaw.Contains('telencephalonBaseUrl') -and $backRaw.Contains('brainStoppedByUser')) ('写回的是：' + $backRaw)
+  Check '配置写成「外部端脑地址 + 喊停」' ($backRaw.Contains('encephalonBaseUrl') -and $backRaw.Contains('brainStoppedByUser')) ('写回的是：' + $backRaw)
 
   Write-StubConfig @($script:convB)
   if (Test-Path $stubLog) { Remove-Item $stubLog -Force }

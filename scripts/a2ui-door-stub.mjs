@@ -16,7 +16,7 @@
 // ⇒ 所以本桩扮演的就是「**那台配了钥匙的外部端脑**」：
 //    - 请求带对钥匙 ⇒ 200 + SSE（端脑那句纯文本，形状与真端脑一致）；
 //    - 请求不带/带错钥匙 ⇒ **401 且响应体为空**
-//      （与 `telencephalon/src/api/shadow_auth.rs` 的中间件一致：
+//      （与 `encephalon/src/api/shadow_auth.rs` 的中间件一致：
 //       它 `Err(StatusCode::UNAUTHORIZED)` ⇒ axum 给的就是空体 401）。
 //
 // # ⚠️ 钥匙只从环境变量读，绝不进日志、绝不进文件、绝不出现在命令行

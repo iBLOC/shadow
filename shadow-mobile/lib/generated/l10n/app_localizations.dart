@@ -1363,11 +1363,11 @@ abstract class AppLocalizations {
   /// **'Confirm'**
   String get confirm;
 
-  /// No description provided for @telencephalonFlows.
+  /// No description provided for @encephalonFlows.
   ///
   /// In en, this message translates to:
   /// **'Brain Flows'**
-  String get telencephalonFlows;
+  String get encephalonFlows;
 
   /// No description provided for @active.
   ///
@@ -1753,11 +1753,11 @@ abstract class AppLocalizations {
   /// **'Clear filters'**
   String get commonClearFilters;
 
-  /// No description provided for @logsTelencephalonStarted.
+  /// No description provided for @logsEncephalonStarted.
   ///
   /// In en, this message translates to:
-  /// **'Telencephalon service started'**
-  String get logsTelencephalonStarted;
+  /// **'Encephalon service started'**
+  String get logsEncephalonStarted;
 
   /// No description provided for @logsDbTimeoutRetry.
   ///
@@ -3571,11 +3571,11 @@ abstract class AppLocalizations {
   /// **'Trace'**
   String get surfaceTrace;
 
-  /// No description provided for @surfaceTelencephalon.
+  /// No description provided for @surfaceEncephalon.
   ///
   /// In en, this message translates to:
   /// **'Brain'**
-  String get surfaceTelencephalon;
+  String get surfaceEncephalon;
 
   /// No description provided for @surfaceSettings.
   ///
@@ -3850,7 +3850,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsBackendShadowKeyHint.
   ///
   /// In en, this message translates to:
-  /// **'shadow key of an external telencephalon (leave blank if there is none)'**
+  /// **'shadow key of an external encephalon (leave blank if there is none)'**
   String get settingsBackendShadowKeyHint;
 
   /// No description provided for @settingsDangerZone.
@@ -3883,11 +3883,11 @@ abstract class AppLocalizations {
   /// **'Reset'**
   String get resetEngineConfirm;
 
-  /// No description provided for @telencephalonFlowsDesc.
+  /// No description provided for @encephalonFlowsDesc.
   ///
   /// In en, this message translates to:
   /// **'Browse and run brain flows'**
-  String get telencephalonFlowsDesc;
+  String get encephalonFlowsDesc;
 
   /// No description provided for @flowRunCompleted.
   ///

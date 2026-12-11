@@ -4,17 +4,17 @@
  *
  * ## 为什么要有这个闸
  *
- * 端脑有一张很扎实的**门型表**（telencephalon/src/api/door_policy.txt）⇒ ⇒
+ * 端脑有一张很扎实的**门型表**（encephalon/src/api/door_policy.txt）⇒ ⇒
  * 它管的是 **HTTP 路由**：谁能把请求送进这扇门。
  *
  * ⚠️ 但它**管不到工具调用**：一次通过了
- * `/api/telencephalon/chat/completions`（owner 门）的请求，agent 随后发起的
+ * `/api/encephalon/chat/completions`（owner 门）的请求，agent 随后发起的
  * MCP 工具调用 / WASM 叶区调用 / 设备调用 —— **都不再逐个过门**。
  *
  * ⇒ ⇒ 门授权的是「你可以对话」，不是「你可以调这个工具」。
  *
  * 这个闸守的是补上的那一层：**工具调用的类型化拦截点**
- * （telencephalon/src/tools/intercept.rs）。设计稿全文见
+ * （encephalon/src/tools/intercept.rs）。设计稿全文见
  * `docs/superpowers/architecture/2026-11-02-tool-interception-seam.md`。
  *
  * ## 闸门抓什么
@@ -71,7 +71,7 @@
  *
  * ```bash
  * node scripts/check-tool-interception.mjs
- * node scripts/check-tool-interception.mjs --source C:\Projects\iBLOC\telencephalon
+ * node scripts/check-tool-interception.mjs --source C:\Projects\iBLOC\encephalon
  * node scripts/check-tool-interception.mjs --self-test
  * node scripts/check-tool-interception.mjs --json
  * ```
@@ -189,7 +189,7 @@ const CALL_KINDS = [
 
 function parseArgs(argv) {
   const opts = {
-    source: sibling(REPO, 'telencephalon'),
+    source: sibling(REPO, 'encephalon'),
     selfTest: false,
     json: false,
   };
@@ -199,7 +199,7 @@ function parseArgs(argv) {
     else if (argv[i] === '--json') opts.json = true;
     else if (argv[i] === '-h' || argv[i] === '--help') {
       console.log(
-        '用法: node scripts/check-tool-interception.mjs [--source <telencephalon 路径>] [--self-test] [--json]'
+        '用法: node scripts/check-tool-interception.mjs [--source <encephalon 路径>] [--self-test] [--json]'
       );
       process.exit(0);
     } else {
@@ -592,11 +592,11 @@ function selfTest() {
   const s6 = strip('let body = json!({ "jsonrpc": "2.0", "method": "tasks/send", "params": {} });\n');
   check('样本6：识别出 JSON-RPC tasks/send 调用点', findCallSites(s6).some((x) => x.kind === 'a2a-tasks-send-jsonrpc'));
 
-  const s9 = strip('.route(\n  "/api/telencephalon/devices/{id}/invoke",\n  post(invoke_device_tool_handler),\n)\n');
+  const s9 = strip('.route(\n  "/api/encephalon/devices/{id}/invoke",\n  post(invoke_device_tool_handler),\n)\n');
   const r9 = findInboundExecRoutes(s9);
   check('样本9：认得出入站的代执行路由', r9.length === 1 && r9[0].path.includes('/invoke'));
 
-  const s10 = strip('.route("/api/telencephalon/devices/{id}", get(get_device_handler))\n');
+  const s10 = strip('.route("/api/encephalon/devices/{id}", get(get_device_handler))\n');
   check('样本10：普通路由不算代执行路由', findInboundExecRoutes(s10).length === 0);
 
   const bad = checkSerdeDefaults('pub struct McpToolSummary {\n  pub user_only: bool,\n}');

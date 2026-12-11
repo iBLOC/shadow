@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
-/// 真客户端探针 —— 移动端**真** §TelencephalonClient§ 打**真**大脑面。
+/// 真客户端探针 —— 移动端**真** §EncephalonClient§ 打**真**大脑面。
 ///
 /// ⚠️ **为什么要有它（2026-11-21）** —— 「默认模型归大脑面」那一刀的读数
 /// 停在**编译级 ＋ 单测级 ＋ 闸级** ⇒ ⇒ **移动端发的那份载荷，从来没有
@@ -27,7 +27,7 @@ void main() {
       return;
     }
 
-    final client = TelencephalonClient(
+    final client = EncephalonClient(
       baseUrl: url,
       apiKey: shadowKey,
       adminToken: adminToken,

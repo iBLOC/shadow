@@ -273,16 +273,16 @@ class ToolCallCard extends ConsumerWidget {
         return 'done$took · result used in this turn';
       }
       return call.reported
-          ? 'done$took · reported to telencephalon'
-          : 'done$took · NOT reported to telencephalon';
+          ? 'done$took · reported to encephalon'
+          : 'done$took · NOT reported to encephalon';
     }
     if (call.status == ToolCallStatus.failed) {
       if (call.delivery == ToolCallDelivery.local) {
         return 'failed · the tool failed in this turn';
       }
       return call.reported
-          ? 'failed · reported to telencephalon'
-          : 'failed · NOT reported to telencephalon';
+          ? 'failed · reported to encephalon'
+          : 'failed · NOT reported to encephalon';
     }
     if (call.status == ToolCallStatus.awaitingApproval) {
       return 'waiting for your approval';

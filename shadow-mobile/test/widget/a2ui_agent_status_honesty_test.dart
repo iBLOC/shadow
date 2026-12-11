@@ -16,8 +16,8 @@ import 'package:shadow_mobile/services/a2ui/shadow_catalog.dart';
 ///
 /// 而端脑启动时自己种下 4 条**占位**叶区（prefrontal / temporal / parietal /
 /// occipital）—— 它们**从来没被联系过** ⇒ 端脑在
-/// `GET /api/telencephalon/agents` 上说的是 `"health_status":"unknown"`
-/// ⇒ A2UI 那张面必须说同一句话（`telencephalon/src/a2a/a2ui_v1.rs`
+/// `GET /api/encephalon/agents` 上说的是 `"health_status":"unknown"`
+/// ⇒ A2UI 那张面必须说同一句话（`encephalon/src/a2a/a2ui_v1.rs`
 /// 的 `agent_status` ⇒ 报 `unknown`）。
 ///
 /// ⚠️ 以前目录里的 `switch` **没有 `unknown` 这一档** ⇒ 端脑发的 `unknown`

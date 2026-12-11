@@ -12,7 +12,7 @@
  *
  * ① **默认值** = http://127.0.0.1:60080
  *    —— 桌面端 sidecar 绑的是 **IPv4** 的 127.0.0.1:60080
- *    （src-tauri/src/telencephalon_http.rs 的 DEFAULT_ADDR）
+ *    （src-tauri/src/encephalon_http.rs 的 DEFAULT_ADDR）
  *    ⇒ ⇒ localhost 在 IPv6 优先的机器上先解析成 ::1 ⇒ ⇒ 打到没人听的地址。
  *
  * ② **构建期地址** = VITE_PREFRONTAL_URL（web 形态没有 sidecar ⇒ 靠它指到真脑）
@@ -20,10 +20,10 @@
  */
 
 /** 端脑的默认地址。 */
-export const DEFAULT_TELEENCEPHALON_URL = 'http://127.0.0.1:60080';
+export const DEFAULT_ENCEPHALON_URL = 'http://127.0.0.1:60080';
 
 /** 构建期指过来的端脑地址（没有 ⇒ undefined）。 */
-export function buildTimeTelencephalonUrl(): string | undefined {
+export function buildTimeEncephalonUrl(): string | undefined {
   if (typeof import.meta === 'undefined') return undefined;
   const v = import.meta.env?.VITE_PREFRONTAL_URL as string | undefined;
   return v && v.trim() ? v.trim() : undefined;

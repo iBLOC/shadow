@@ -11,13 +11,13 @@ import {
 import { lobeDisplayName, lobeRawName } from '@/lib/lobeLabels';
 import {
   localOnDiskIdsByCapability,
-  telencephalonClient,
+  encephalonClient,
   type BrainModelDefaults,
   type CapabilityDefaultsView,
   type LobeModelSlotSpec,
   type LobeRoutingView,
   type ModelProvider,
-} from '@/lib/telencephalonClient';
+} from '@/lib/encephalonClient';
 
 /**
  * 桌面端这份逐叶区覆盖的 **durable 副本键**（仅供「大脑重启后重下发」用）。
@@ -141,11 +141,11 @@ export function LobeModelMatrixCard({
       // ⇒ ⇒ 混成一处读 ⇒ ⇒ 目录面那份**不带** `defaults` ⇒ ⇒ 界面读到
       // 空表（失败长得像成功）⇒ ⇒ 这里各读各的那一半。
       const [lobeList, routingView, caps, defaultsView, providerList] = await Promise.all([
-        telencephalonClient.getLobeModelSlots(),
-        telencephalonClient.getLobeRouting(),
-        telencephalonClient.getCapabilityDefaults(),
-        telencephalonClient.getBrainModelDefaults(),
-        telencephalonClient.listProviders(),
+        encephalonClient.getLobeModelSlots(),
+        encephalonClient.getLobeRouting(),
+        encephalonClient.getCapabilityDefaults(),
+        encephalonClient.getBrainModelDefaults(),
+        encephalonClient.listProviders(),
       ]);
       setLobes(lobeList);
       setRouting(routingView);
@@ -154,7 +154,7 @@ export function LobeModelMatrixCard({
       setProviders(providerList);
       // ⚠️ **盘上那批本地模型** —— 读不到 ⇒ 只少候选（不许把整张卡拖死）。
       try {
-        setLocalOnDisk(localOnDiskIdsByCapability(await telencephalonClient.neuron.catalog()));
+        setLocalOnDisk(localOnDiskIdsByCapability(await encephalonClient.neuron.catalog()));
       } catch {
         setLocalOnDisk({});
       }
@@ -169,7 +169,7 @@ export function LobeModelMatrixCard({
         Object.keys(snapshot).length > 0
       ) {
         try {
-          const view = await telencephalonClient.setCapabilityDefaults(
+          const view = await encephalonClient.setCapabilityDefaults(
             defaultsView.defaults ?? {},
             snapshot,
           );
@@ -278,7 +278,7 @@ export function LobeModelMatrixCard({
       setError(null);
       setNotice(null);
       try {
-        const fresh = await telencephalonClient.getBrainModelDefaults();
+        const fresh = await encephalonClient.getBrainModelDefaults();
         const merged: Record<string, Record<string, string>> = {};
         for (const [name, caps] of Object.entries(fresh.lobe_defaults ?? {})) {
           merged[name] = { ...caps };
@@ -294,7 +294,7 @@ export function LobeModelMatrixCard({
         } else {
           delete merged[lobe];
         }
-        const view = await telencephalonClient.setCapabilityDefaults(
+        const view = await encephalonClient.setCapabilityDefaults(
           fresh.defaults ?? {},
           merged,
         );
@@ -328,7 +328,7 @@ export function LobeModelMatrixCard({
       setError(null);
       setNotice(null);
       try {
-        const fresh = await telencephalonClient.getLobeRouting();
+        const fresh = await encephalonClient.getLobeRouting();
         const merged: Record<string, string | null> = {
           ...(fresh.lobe_models ?? {}),
         };
@@ -340,7 +340,7 @@ export function LobeModelMatrixCard({
           merged[lobe] = value;
         }
         // ⚠️ `providers: []` = 不注册新引擎；`default_model` 不给 = 不动全局。
-        const view = await telencephalonClient.setLobeModels({
+        const view = await encephalonClient.setLobeModels({
           providers: [],
           lobe_models: merged,
         });

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
-import 'telencephalon/telencephalon_client.dart';
+import 'encephalon/encephalon_client.dart';
 import '../l10n/current_l10n.dart';
 
 import 'error_reporter.dart';
@@ -56,22 +56,22 @@ class DiscoveredPeer {
 class SessionTransferService {
   final http.Client _client;
   final String _localUrl;
-  final TelencephalonClient? _telencephalon;
+  final EncephalonClient? _encephalon;
 
-  SessionTransferService({http.Client? client, String? baseUrl, TelencephalonClient? telencephalon})
+  SessionTransferService({http.Client? client, String? baseUrl, EncephalonClient? encephalon})
     : _client = client ?? http.Client(),
       _localUrl = baseUrl ?? 'http://localhost:60080',
-      _telencephalon = telencephalon;
+      _encephalon = encephalon;
 
   String get localBaseUrl => _localUrl;
-  TelencephalonClient? get telencephalonClient => _telencephalon;
+  EncephalonClient? get encephalonClient => _encephalon;
 
   /// ⚠️ **探活打 open 门** —— `GET /.well-known/agent.json`。
   ///
   /// 以前打 `GET /v1/models`：那一格在门表里是 **read 门**（认影子锁 ∪ admin），
   /// 而探活发生在「还没拿到那台大脑的钥匙」的时刻 ⇒ ⇒ **必 401** ⇒ ⇒
   /// peer 进不了列表 ⇒ 用户看到的是「连不上」，而真因是「没带凭据」
-  /// ⇒ **失败长得像成功**（与 `telencephalon_client.health()`／
+  /// ⇒ **失败长得像成功**（与 `encephalon_client.health()`／
   /// `lan_brain_settings_group` 的探活口径对照：那一族早就用 open 门）。
   Future<DiscoveredPeer> probePeer(String url) async {
     final uri = Uri.parse('$url/.well-known/agent.json');
@@ -104,9 +104,9 @@ class SessionTransferService {
     );
     peers.add(localPeer);
 
-    if (_telencephalon != null) {
+    if (_encephalon != null) {
       try {
-        final agents = await _telencephalon.listAgents();
+        final agents = await _encephalon.listAgents();
         for (final lobe in agents.agents) {
           if (!lobe.enabled) continue;
           final uri = Uri.tryParse(lobe.url);
@@ -117,7 +117,7 @@ class SessionTransferService {
           if (peers.any((p) => p.host == host && p.port == port)) continue;
           peers.add(
             DiscoveredPeer(
-              id: 'telencephalon:${lobe.name}',
+              id: 'encephalon:${lobe.name}',
               name: lobe.agentCard.name.isNotEmpty ? lobe.agentCard.name : lobe.name,
               host: host,
               port: port,
@@ -126,7 +126,7 @@ class SessionTransferService {
           );
         }
       } catch (_) {
-        // telencephalon unreachable — fall back to local-only discovery
+        // encephalon unreachable — fall back to local-only discovery
         ErrorReporter.report(
           tag: 'session_transfer_service',
           error: '端脑连不上 ⇒ ⇒ 只能发现本机这一台（会话迁移的对面没被找到）',
@@ -137,8 +137,8 @@ class SessionTransferService {
     return peers;
   }
 
-  /// 这一发要带的钥匙 —— **一处实现**，与 `telencephalon_client.dart::_headers`
-  /// 同一口径（门表 `telencephalon/src/api/door_policy.txt`：
+  /// 这一发要带的钥匙 —— **一处实现**，与 `encephalon_client.dart::_headers`
+  /// 同一口径（门表 `encephalon/src/api/door_policy.txt`：
   /// `/api/sessions/*` 是 auto 门 ⇒ GET 走 **read** ⇒ 认影子锁 ∪ admin）。
   ///
   /// ⚠️ **拿不到就不带那个头** —— 绝不塞空串：空串与空串 `ct_eq` 相等
@@ -146,7 +146,7 @@ class SessionTransferService {
   Map<String, String> _doorHeaders({bool jsonBody = false}) {
     final h = <String, String>{};
     if (jsonBody) h['Content-Type'] = 'application/json';
-    final brain = _telencephalon;
+    final brain = _encephalon;
     if (brain != null) {
       if (brain.apiKey != null && brain.apiKey!.isNotEmpty) {
         h['X-Shadow-Key'] = brain.apiKey!;
@@ -173,14 +173,14 @@ class SessionTransferService {
   }
 
   Future<Map<String, dynamic>> importSession(SessionExport export) async {
-    if (_telencephalon == null) {
-      throw StateError('telencephalon is required for session transfer; configure it in the backend settings');
+    if (_encephalon == null) {
+      throw StateError('encephalon is required for session transfer; configure it in the backend settings');
     }
-    final convo = await _telencephalon.importSessionAsConversation(export: export);
+    final convo = await _encephalon.importSessionAsConversation(export: export);
     return {
       'conversation_id': convo.id,
-      'telencephalon_url': _telencephalon.baseUrl,
-      'transferred_via': 'telencephalon',
+      'encephalon_url': _encephalon.baseUrl,
+      'transferred_via': 'encephalon',
     };
   }
 

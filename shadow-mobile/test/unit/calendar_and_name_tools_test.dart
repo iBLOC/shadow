@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/providers/shadow_name_provider.dart';
 import 'package:shadow_mobile/services/capabilities/device_data_channel.dart';
 import 'package:shadow_mobile/services/client_tools/client_tool_registry.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 /// 2026-11-30 三件小事的判据：
 ///  ① `calendar_delete_event` —— 删日程**按 id 删**、要用户先批准、缺 id 响亮失败；

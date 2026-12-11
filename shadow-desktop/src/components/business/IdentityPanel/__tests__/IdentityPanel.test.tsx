@@ -76,7 +76,7 @@ describe('IdentityPanel', () => {
     });
   });
 
-  it('re-asks the endbrain after an import, because the persona changed', async () => {
+  it('re-asks the encephalon after an import, because the persona changed', async () => {
     vi.mocked(safeInvoke).mockResolvedValue({ persona: 'persona-bob' });
     const resolve = vi.fn().mockResolvedValue('persona-bob');
     useIdentityStore.setState({ resolve });

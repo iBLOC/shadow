@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:shadow_mobile/providers/identity_provider.dart';
 import 'package:shadow_mobile/services/prefrontal_client.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import 'shadow_key.dart';
 
@@ -31,7 +31,7 @@ void main() {
 
   test('大脑还没起来 ⇒ 回退 default 桶（兜底，不报错）', () async {
     // 故意**不**起端脑 —— 这就是冷启动早期那一刻的样子。
-    final client = TelencephalonClient(baseUrl: 'http://127.0.0.1:59999');
+    final client = EncephalonClient(baseUrl: 'http://127.0.0.1:59999');
     final prefrontal = PrefrontalClient(baseUrl: 'http://127.0.0.1:60080');
     final notifier = IdentityNotifier(client, prefrontal);
 
@@ -79,7 +79,7 @@ void main() {
 
     // 3) 走**App 自己那条路**：同一个 client、同一个 notifier ——
     //    客户端的租户必须落在那个人格桶上。
-    final client = TelencephalonClient(baseUrl: 'http://127.0.0.1:$agentPort');
+    final client = EncephalonClient(baseUrl: 'http://127.0.0.1:$agentPort');
     client.setApiKey(key);
     final prefrontal = PrefrontalClient(baseUrl: 'http://127.0.0.1:60080');
     final notifier = IdentityNotifier(client, prefrontal);

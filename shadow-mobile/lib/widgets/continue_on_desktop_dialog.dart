@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../generated/l10n/app_localizations.dart';
-import '../providers/telencephalon_provider.dart';
+import '../providers/encephalon_provider.dart';
 import '../services/session_transfer_service.dart';
 import '../theme/app_colors.dart';
 
@@ -153,16 +153,16 @@ class ContinueDesktopNotifier extends StateNotifier<ContinueDesktopState> {
 }
 
 final sessionTransferServiceProvider = Provider<SessionTransferService>((ref) {
-  final telencephalon = ref.watch(telencephalonClientProvider);
+  final encephalon = ref.watch(encephalonClientProvider);
   // ⚠️ export 说的是 **prefrontal 方言**（`/api/sessions/*`）—— 嵌入式
   // 端脑面上**没有**这条路由（真机实测 404，2026-11-01）⇒ 地址必须跟
   // 「**配置里那个端脑**」走（与记忆面同一事实源），**不能**写死
   // `localhost:60080`（桌面 sidecar 的端口，手机上永远没人监听）。
   // `state.connection` 在内嵌大脑接管期间仍指配置值 —— 正是这里要的。
-  final connection = ref.watch(telencephalonProvider).connection;
+  final connection = ref.watch(encephalonProvider).connection;
   return SessionTransferService(
     baseUrl: connection.baseUrl,
-    telencephalon: telencephalon,
+    encephalon: encephalon,
   );
 });
 

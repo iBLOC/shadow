@@ -157,20 +157,20 @@ export function evaluate(sources) {
       !promptSegment.includes('idea_capture') ||
       !promptSegment.includes('idea_query')
     ) {
-      add('C1', 'telencephalon/src/lobes/intent.rs',
+      add('C1', 'encephalon/src/lobes/intent.rs',
         '意图清单里没有 idea_capture/idea_query ⇒ ⇒ 模型永远不会挑这两档 ⇒ ⇒ 随口说的想法只能落 chat、会话一关就没');
     }
     if (!promptSegment.includes('不要改写、不要评价')) {
-      add('C1', 'telencephalon/src/lobes/intent.rs',
+      add('C1', 'encephalon/src/lobes/intent.rs',
         '清单没有「照抄不评价」的纪律词 ⇒ ⇒ 模型会改写/评判想法 ⇒ ⇒ 捕捉变成了复述');
     }
     const parseArm = segmentBetween(intentSrc, '"idea_capture" =>', '"idea_query" =>');
     if (!parseArm.includes('require(')) {
-      add('C1', 'telencephalon/src/lobes/intent.rs',
+      add('C1', 'encephalon/src/lobes/intent.rs',
         'idea_capture 的解析臂没有必填校验 ⇒ ⇒ 空想法会写成一行空行 ⇒ ⇒ 「存进去了、其实什么也没有」');
     }
     if (!segmentBetween(intentSrc, '"idea_query" =>', '"agent_query" =>').includes('IdeaQuery(')) {
-      add('C1', 'telencephalon/src/lobes/intent.rs',
+      add('C1', 'encephalon/src/lobes/intent.rs',
         'idea_query 的解析臂不见了 ⇒ ⇒ 查询意图映射不出来（清单与解析两半必须同在）');
     }
   }
@@ -183,7 +183,7 @@ export function evaluate(sources) {
       !forwardSegment.includes('"store_idea"') ||
       !forwardSegment.includes('"query_ideas"')
     ) {
-      add('C2', 'telencephalon/src/lobes/mod.rs',
+      add('C2', 'encephalon/src/lobes/mod.rs',
         '想法两档没有经 forward_to_prefrontal 转发给前额叶（store_idea/query_ideas）⇒ ⇒ 落到默认臂就是普通聊天 ⇒ ⇒ 一个字也不会进库');
     }
     const landingArm = segmentBetween(lobesSrc, '"store_idea" =>', '"query_ideas" =>');
@@ -192,11 +192,11 @@ export function evaluate(sources) {
       !landingArm.includes('idea_memory_uri(') ||
       !landingArm.includes('DIM_USER')
     ) {
-      add('C2', 'telencephalon/src/lobes/mod.rs',
+      add('C2', 'encephalon/src/lobes/mod.rs',
         'store_idea 臂没有真的写海马体一行（upsert_memory ＋ idea_memory_uri ＋ DIM_USER）⇒ ⇒「已放进你的想法库」就是一句谎话');
     }
     if (!landingArm.includes('map_err(')) {
-      add('C2', 'telencephalon/src/lobes/mod.rs',
+      add('C2', 'encephalon/src/lobes/mod.rs',
         'store_idea 臂的写失败被吞了 ⇒ ⇒ 海马体不在时回复照常「放好了」⇒ ⇒ 失败长得像成功');
     }
   }
@@ -207,12 +207,12 @@ export function evaluate(sources) {
       !hippoSrc.includes('pub const IDEA_URI_PREFIX') ||
       !hippoSrc.includes('memory://idea/')
     ) {
-      add('C3', 'telencephalon/src/hippo_store.rs',
+      add('C3', 'encephalon/src/hippo_store.rs',
         '想法行的 uri 前缀（memory://idea/）不见了 ⇒ ⇒ 想法与「记住 X」的行混在一起 ⇒ ⇒ 想法列表不再可信');
     }
     const uriFn = segmentBetween(hippoSrc, 'pub fn idea_memory_uri', 'pub const DEFAULT_TENANT');
     if (!uriFn.includes('Sha256::digest')) {
-      add('C3', 'telencephalon/src/hippo_store.rs',
+      add('C3', 'encephalon/src/hippo_store.rs',
         'idea_memory_uri 不是由内容哈希派生 ⇒ ⇒ 同一个想法说两遍会攒出重复行');
     }
   }
@@ -241,11 +241,11 @@ export function evaluate(sources) {
   {
     const queryArm = segmentBetween(lobesSrc, '"query_ideas" =>', '"check_reminders" =>');
     if (!queryArm.includes('is_empty()') || !queryArm.includes('想法库还是空的')) {
-      add('C5', 'telencephalon/src/lobes/mod.rs',
+      add('C5', 'encephalon/src/lobes/mod.rs',
         'query_ideas 的空库分支不见了 ⇒ ⇒ 空库时要么报错要么编一个列表 ⇒ ⇒ 「如实说空」这条纪律断了');
     }
     if (!queryArm.includes('没有匹配')) {
-      add('C5', 'telencephalon/src/lobes/mod.rs',
+      add('C5', 'encephalon/src/lobes/mod.rs',
         'query_ideas 的过滤无匹配分支不见了 ⇒ ⇒ 带检索词查空时没有一句诚实的回话');
     }
   }
@@ -253,7 +253,7 @@ export function evaluate(sources) {
   // C6 —— 扫描器真的在跑（learner 教训：写了没 spawn ＝ 生产零影响）
   {
     if (!bootSrc.includes('IdeaScout::spawn_from_env(')) {
-      add('C6', 'telencephalon/src/boot.rs',
+      add('C6', 'encephalon/src/boot.rs',
         'boot 里没有想法扫描器的 spawn 接线 ⇒ ⇒ 扫描器永远不跑 ⇒ ⇒ 想法库永远没人梳理（learner daemon 那一课的重演）');
     }
     if (
@@ -261,7 +261,7 @@ export function evaluate(sources) {
       !scoutSrc.includes('tokio::spawn') ||
       !scoutSrc.includes('interval_from_env')
     ) {
-      add('C6', 'telencephalon/src/lobes/idea_scout.rs',
+      add('C6', 'encephalon/src/lobes/idea_scout.rs',
         '扫描器本体缺 spawn/循环/env 间隔那一格 ⇒ ⇒ 接了线也起不来循环');
     }
   }
@@ -274,7 +274,7 @@ export function evaluate(sources) {
       !scoutSrc.includes('pub const MAX_PROPOSALS_PER_DAY') ||
       !scoutSrc.includes('pub const COOLDOWN_DAYS')
     ) {
-      add('C7', 'telencephalon/src/lobes/idea_scout.rs',
+      add('C7', 'encephalon/src/lobes/idea_scout.rs',
         '限流三常量（门槛/每日上限/冷却）缺了 ⇒ ⇒ 打扰曲线没有闸 ⇒ ⇒ 用户很快会关掉这个功能');
     }
     if (
@@ -282,7 +282,7 @@ export function evaluate(sources) {
       !gateFn.includes('MAX_PROPOSALS_PER_DAY') ||
       !gateFn.includes('COOLDOWN_DAYS')
     ) {
-      add('C7', 'telencephalon/src/lobes/idea_scout.rs',
+      add('C7', 'encephalon/src/lobes/idea_scout.rs',
         'proposal_gate 没有真消费三道闸 ⇒ ⇒ 常量写在那就只是装饰（「写了没被读」与「写了没 spawn」同族）');
     }
   }
@@ -301,20 +301,20 @@ export function evaluate(sources) {
       !helper.includes('teach') ||
       !helper.includes('entity')
     ) {
-      add('C8', 'telencephalon/src/hippo_store.rs',
+      add('C8', 'encephalon/src/hippo_store.rs',
         'teach_relation 助手没有打本体面（/api/ontology/{租户}/teach ＋ objectType=entity）⇒ ⇒ 关联写进了谁也读不到的地方');
     }
     const writer = segmentBetween(scoutSrc, 'async fn write_idea_relations', 'pub fn format_proposal_turn');
     if (!writer.includes('hippo_store::teach_relation(')) {
-      add('C8', 'telencephalon/src/lobes/idea_scout.rs',
+      add('C8', 'encephalon/src/lobes/idea_scout.rs',
         '扫描器没有经本体面建关联 ⇒ ⇒ 要么没建、要么绕过面直写底层');
     }
     if (scoutSrc.includes('/api/relations') || scoutSrc.includes('add_relation')) {
-      add('C8', 'telencephalon/src/lobes/idea_scout.rs',
+      add('C8', 'encephalon/src/lobes/idea_scout.rs',
         '扫描器还在打 /api/relations ⇒ ⇒ 那张面在海马体唯一的存储实现上恒失败 ⇒ ⇒ 相似边一次都没成功过（失败长得像成功）');
     }
     if (scoutSrc.includes('graph_backend') || scoutSrc.includes('lance')) {
-      add('C8', 'telencephalon/src/lobes/idea_scout.rs',
+      add('C8', 'encephalon/src/lobes/idea_scout.rs',
         '扫描器碰了 graph/lance 底层 ⇒ ⇒ 那是另一套数据集 ⇒ ⇒ 写进去的边本体面看不见（失败长得像成功）');
     }
   }
@@ -325,7 +325,7 @@ export function evaluate(sources) {
     // ⚠️ 判 `p.id,`（带逗号）不判 `p.id`——后者会被 `p.idea_text` 的**前缀**
     //   喂饱（子串陷阱，自检 M-C9 当场逮到）。
     if (!formatFn.includes('p.id,') || !formatFn.includes('想法提议')) {
-      add('C9', 'telencephalon/src/lobes/idea_scout.rs',
+      add('C9', 'encephalon/src/lobes/idea_scout.rs',
         '提议轮文本没有逐字带 proposal id ⇒ ⇒ 用户回「做吧」时 M3 无物可配 ⇒ ⇒ 而全程没有一处报错（提议照发、会话照显）');
     }
     const tickFn = segmentBetween(scoutSrc, 'pub async fn tick', 'mod tests');
@@ -333,7 +333,7 @@ export function evaluate(sources) {
       !tickFn.includes('format_proposal_turn(') ||
       !tickFn.includes('upsert_memory(')
     ) {
-      add('C9', 'telencephalon/src/lobes/idea_scout.rs',
+      add('C9', 'encephalon/src/lobes/idea_scout.rs',
         'tick 流里提议账与轮文本没有同刀装 ⇒ ⇒ 轮发出去了账上没有（或反过来）⇒ ⇒ M3 配对面断了半边');
     }
   }
@@ -346,12 +346,12 @@ export function evaluate(sources) {
       'pub async fn analyze_intent_via_brain',
     );
     if (!promptSegment.includes('idea_confirm') || !promptSegment.includes('不知道就留空')) {
-      add('C10', 'telencephalon/src/lobes/intent.rs',
+      add('C10', 'encephalon/src/lobes/intent.rs',
         '清单里没有 idea_confirm（或没教「认不出就留空」）⇒ ⇒ 「做吧」永远出不了 chat 臂 ⇒ ⇒ 提议永远没人答');
     }
     const confirmParseArm = segmentBetween(intentSrc, '"idea_confirm" =>', '"agent_query" =>');
     if (!confirmParseArm.includes('IdeaConfirmation')) {
-      add('C10', 'telencephalon/src/lobes/intent.rs',
+      add('C10', 'encephalon/src/lobes/intent.rs',
         'idea_confirm 的解析臂不见了 ⇒ ⇒ 确认意图映射不出来（清单与解析两半必须同在）');
     }
     const confirmForward = segmentBetween(lobesSrc, 'Intent::IdeaConfirm', 'Intent::AgentQuery');
@@ -359,7 +359,7 @@ export function evaluate(sources) {
       !confirmForward.includes('"answer_idea"') ||
       !confirmForward.includes('extract_conversation_id(')
     ) {
-      add('C10', 'telencephalon/src/lobes/mod.rs',
+      add('C10', 'encephalon/src/lobes/mod.rs',
         '确认臂没有经 answer_idea 转发（或没带会话键）⇒ ⇒ 配对面收不到「哪份会话欠一个回答」⇒ ⇒ 按会话配对断了');
     }
   }
@@ -376,7 +376,7 @@ export function evaluate(sources) {
       !resolveFn.includes('no pending idea proposal') ||
       !resolveFn.includes('name one of:')
     ) {
-      add('C11', 'telencephalon/src/lobes/idea_scout.rs',
+      add('C11', 'encephalon/src/lobes/idea_scout.rs',
         '配对纪律缺了一格（显式错点名／已答拒绝／0 个如实／≥2 个列候选）⇒ ⇒ 「做吧」要么被硬接到默认动作、要么被静默猜一条 ⇒ ⇒ resume 那刀的口径被推翻');
     }
   }
@@ -388,7 +388,7 @@ export function evaluate(sources) {
       !answerArm.includes('update_proposal_status(&proposal_id, "cancelled")') ||
       !answerArm.includes('update_proposal_status(&proposal_id, "consumed")')
     ) {
-      add('C12', 'telencephalon/src/lobes/mod.rs',
+      add('C12', 'encephalon/src/lobes/mod.rs',
         'cancelled 或 consumed 支没有把提议账从 pending 改走 ⇒ ⇒ 同一枚「做吧」能答两次 ⇒ ⇒ 两次回答都「跑成了」');
     }
   }
@@ -403,7 +403,7 @@ export function evaluate(sources) {
       !answerArm.includes('confirm_task(') ||
       !answerArm.includes('tags: Some(vec![format!("idea:{proposal_id}")]),')
     ) {
-      add('C13', 'telencephalon/src/lobes/mod.rs',
+      add('C13', 'encephalon/src/lobes/mod.rs',
         'confirmed 支没有物化成任务（或物化时丢了 idea 溯源 tag）⇒ ⇒「已立项」是句谎话，或任务再也无法反查回想法');
     }
   }
@@ -432,7 +432,7 @@ export function evaluate(sources) {
     ];
     for (const [label, ok] of links) {
       if (!ok) {
-        add('C15', 'telencephalon/src/lobes/idea_scout.rs ＋ src/lobes/mod.rs',
+        add('C15', 'encephalon/src/lobes/idea_scout.rs ＋ src/lobes/mod.rs',
           `执行计划缺跳 ${label} ⇒ ⇒ 「初步计划」停在散文或账行：用户批准的是一条计划，` +
           '任务板上却只有一条任务（或步骤进不了账）⇒ 每一跳都要单独钉');
       }
@@ -456,7 +456,7 @@ export function evaluate(sources) {
     ];
     for (const [label, ok] of links) {
       if (!ok) {
-        add('C16', 'telencephalon/src/lobes/idea_scout.rs',
+        add('C16', 'encephalon/src/lobes/idea_scout.rs',
           `关联去重/播种缺一格 ${label} ⇒ ⇒ 同一对想法会被写两遍（去重靠一个从来没人写的字段 ⇒ 去重是虚构的）`);
       }
     }
@@ -470,7 +470,7 @@ export function evaluate(sources) {
       chain.includes('similar_to') &&
       chain.includes('report2.relations_written');
     if (!witnessed) {
-      add('C16', 'telencephalon/tests/idea_capsule_e2e.rs',
+      add('C16', 'encephalon/tests/idea_capsule_e2e.rs',
         'E2E 没有「相似边落进本体 ＋ 第二个 tick 不重写」的见证 ⇒ ⇒ 关联那一格是空的也没有人知道');
     }
   }
@@ -490,7 +490,7 @@ export function evaluate(sources) {
     ];
     for (const [label, ok] of links) {
       if (!ok) {
-        add('C17', 'telencephalon/src/lobes/idea_scout.rs',
+        add('C17', 'encephalon/src/lobes/idea_scout.rs',
           `排优先级缺一格 ${label} ⇒ ⇒ 提议顺序＝模型数组的顺手顺序 ⇒ ⇒ 每天被提的` +
           '可能是分数低的那几条（用户那句话里的「排优先级」这一格等于没实现）');
       }
@@ -498,7 +498,7 @@ export function evaluate(sources) {
     // ⚠️ **行为级见证**：E2E 里两个想法**给不同分**，断言**先提的是高分那条**。
     const chain = stripComments(sources.e2eSrc || '');
     if (!chain.includes('highest-scoring')) {
-      add('C17', 'telencephalon/tests/idea_capsule_e2e.rs',
+      add('C17', 'encephalon/tests/idea_capsule_e2e.rs',
         'E2E 没有「高分那条先被提议」的见证 ⇒ ⇒ 排序那一格是空的也没有人知道');
     }
   }
@@ -521,7 +521,7 @@ export function evaluate(sources) {
     ];
     for (const [label, ok] of links) {
       if (!ok) {
-        add('C14', 'telencephalon/tests/idea_capsule_e2e.rs',
+        add('C14', 'encephalon/tests/idea_capsule_e2e.rs',
           `全链 E2E 缺段 ${label} ⇒ ⇒ C1–C13 判的是零件在场，「随口一句 → 想法库 → 提议 → 「做吧」 → 带溯源的任务` +
           '接不接得上没有行为级见证（链断在中间没人报错）');
       }
@@ -533,12 +533,12 @@ export function evaluate(sources) {
 
 /** 跨仓判据源 —— 每个文件一个 key。 */
 const SOURCE_SPECS = [
-  { key: 'intentSrc', repo: 'telencephalon', rel: 'src/lobes/intent.rs' },
-  { key: 'lobesSrc', repo: 'telencephalon', rel: 'src/lobes/mod.rs' },
-  { key: 'hippoSrc', repo: 'telencephalon', rel: 'src/hippo_store.rs' },
-  { key: 'bootSrc', repo: 'telencephalon', rel: 'src/boot.rs' },
-  { key: 'scoutSrc', repo: 'telencephalon', rel: 'src/lobes/idea_scout.rs' },
-  { key: 'e2eSrc', repo: 'telencephalon', rel: 'tests/idea_capsule_e2e.rs' },
+  { key: 'intentSrc', repo: 'encephalon', rel: 'src/lobes/intent.rs' },
+  { key: 'lobesSrc', repo: 'encephalon', rel: 'src/lobes/mod.rs' },
+  { key: 'hippoSrc', repo: 'encephalon', rel: 'src/hippo_store.rs' },
+  { key: 'bootSrc', repo: 'encephalon', rel: 'src/boot.rs' },
+  { key: 'scoutSrc', repo: 'encephalon', rel: 'src/lobes/idea_scout.rs' },
+  { key: 'e2eSrc', repo: 'encephalon', rel: 'tests/idea_capsule_e2e.rs' },
   { key: 'desktopApp', repo: null, rel: 'shadow-desktop/src/App.tsx' },
   { key: 'mobileRouter', repo: null, rel: 'shadow-mobile/lib/router/app_router.dart' },
   { key: 'desktopI18nZh', repo: null, rel: 'shadow-desktop/src/i18n/zh-CN.json' },
@@ -619,18 +619,18 @@ export function goodFixtures() {
       '                let response = forward_to_prefrontal(',
       '                    "store_idea",',
       '                    &serde_json::to_string(&payload).unwrap_or_default(),',
-      '                    &telencephalon_url,',
+      '                    &encephalon_url,',
       '                    self_admin_token,',
       '                )',
       '                .await?;',
-      '                Ok(vec![TelencephalonStreamEvent::Delta { text: response }])',
+      '                Ok(vec![EncephalonStreamEvent::Delta { text: response }])',
       '            }',
       '            intent::Intent::IdeaQuery(query) => {',
       '                let response = forward_to_prefrontal(',
-      '                    "query_ideas", &query, &telencephalon_url, self_admin_token,',
+      '                    "query_ideas", &query, &encephalon_url, self_admin_token,',
       '                )',
       '                .await?;',
-      '                Ok(vec![TelencephalonStreamEvent::Delta { text: response }])',
+      '                Ok(vec![EncephalonStreamEvent::Delta { text: response }])',
       '            }',
       '            intent::Intent::AgentQuery(_query) => { todo!() }',
       '            intent::Intent::IdeaConfirm(confirmation) => {',
@@ -643,11 +643,11 @@ export function goodFixtures() {
       '                let response = forward_to_prefrontal(',
       '                    "answer_idea",',
       '                    &serde_json::to_string(&payload).unwrap_or_default(),',
-      '                    &telencephalon_url,',
+      '                    &encephalon_url,',
       '                    self_admin_token,',
       '                )',
       '                .await?;',
-      '                Ok(vec![TelencephalonStreamEvent::Delta { text: response }])',
+      '                Ok(vec![EncephalonStreamEvent::Delta { text: response }])',
       '            }',
       '            "store_idea" => {',
       '                let uri = crate::hippo_store::idea_memory_uri(&text);',
@@ -656,7 +656,7 @@ export function goodFixtures() {
       '                )',
       '                .await',
       '                .map_err(|e| format!("idea store failed: {e}"))?;',
-      '                Ok(vec![TelencephalonStreamEvent::Delta { text: reply }])',
+      '                Ok(vec![EncephalonStreamEvent::Delta { text: reply }])',
       '            }',
       '            "query_ideas" => {',
       '                let ideas = crate::hippo_store::list_memories(crate::hippo_store::DIM_USER)',
@@ -725,7 +725,7 @@ export function goodFixtures() {
       '',
       'pub async fn add_relation(',
       '    source_id: &str, target_id: &str, relationship: &str,',
-      ') -> Result<(), TelencephalonError> {',
+      ') -> Result<(), EncephalonError> {',
       '    #[derive(Serialize)]',
       '    #[serde(rename_all = "camelCase")]',
       '    struct AddRelationBody { source_id: &str, target_id: &str, relationship: &str }',
@@ -739,7 +739,7 @@ export function goodFixtures() {
       '',
       'pub async fn teach_relation(',
       '    subject: &str, predicate: &str, entity: &str, object_type: &str,',
-      ') -> Result<(), TelencephalonError> {',
+      ') -> Result<(), EncephalonError> {',
       '    let body = serde_json::json!({',
       '        "subject": subject, "predicate": predicate, "object": entity,',
       '        "objectType": object_type, "taughtBy": "user",',
@@ -752,7 +752,7 @@ export function goodFixtures() {
       '    check_status(res, "teach_relation").await.map(|_| ())',
       '}',
       '',
-      'pub async fn import_ontology(schema_json: &str) -> Result<(), TelencephalonError> {',
+      'pub async fn import_ontology(schema_json: &str) -> Result<(), EncephalonError> {',
       '    let body = serde_json::json!({ "format": "json", "content": schema_json });',
       '    let res = auth',
       '        .authenticated(client().post(format!("{}/api/ontology/{}/import", hippo_url(), tenant)))',
@@ -935,7 +935,7 @@ export function goodFixtures() {
       'async fn an_idea_travels_from_a_casual_sentence_to_a_sourced_task() {',
       '    let response = dispatch(state, "store_idea", &payload).await;',
       '    let rows = get_json(format!("{base}/hippocampus/api/memory")).await;',
-      '    assert!(uris.iter().any(|u| u.starts_with(telencephalon::hippo_store::IDEA_URI_PREFIX)));',
+      '    assert!(uris.iter().any(|u| u.starts_with(encephalon::hippo_store::IDEA_URI_PREFIX)));',
       '    assert_eq!(report.proposals_made, 1, "the tick must actually propose");',
       '    assert!(proposal_text == IDEA_A, "the highest-scoring idea must be proposed first");',
       '    let triples = get_json(format!("{base}/hippocampus/api/ontology/default/triples")).await;',

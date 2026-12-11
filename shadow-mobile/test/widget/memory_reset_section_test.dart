@@ -7,10 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/providers/memory_generation_provider.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/screens/memory_screen.dart';
 import 'package:shadow_mobile/services/prefrontal_client.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/widgets/settings/memory_reset_section.dart';
 
 /// **分格清理**那一格（2026-12-05 用户逐字：「分为多个清理按钮 有一个全部
@@ -32,7 +32,7 @@ void main() {
           ..setTenantId('persona-x'));
     return ProviderScope(
       overrides: [
-        telencephalonClientProvider.overrideWithValue(client),
+        encephalonClientProvider.overrideWithValue(client),
         prefrontalClientProvider.overrideWithValue(pf),
       ],
       child: MaterialApp(
@@ -208,7 +208,7 @@ class _MemoryCountProbe extends ConsumerWidget {
 }
 
 /// 记下真客户端打出去的每一发。
-class _FakeClient extends TelencephalonClient {
+class _FakeClient extends EncephalonClient {
   _FakeClient() : super(baseUrl: 'http://127.0.0.1:1');
 
   final List<(String, String)> resets = [];

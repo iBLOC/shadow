@@ -13,12 +13,12 @@ class AppConfigService {
   static const String _configFileName = 'app_config.json';
 
   // 配置项
-  String? _telencephalonBaseUrl;
-  String? _telencephalonAdminToken;
-  String? _telencephalonShadowKey;
+  String? _encephalonBaseUrl;
+  String? _encephalonAdminToken;
+  String? _encephalonShadowKey;
 
   // ⚠️ **局域网大脑那一格已退场**（2026-12-04 用户裁定：局域网发现很不安全，
-  // 整条删除）⇒ ⇒ 原来的 `_telencephalonBackendSource` 槽（'lan' ⇒ 内嵌大脑
+  // 整条删除）⇒ ⇒ 原来的 `_encephalonBackendSource` 槽（'lan' ⇒ 内嵌大脑
   // 接管让位）**连同让位逻辑一起摘掉**；存量配置里那一格由 [_applyConfig]
   // 认出来并**作废**（见那里的说明）。
   //
@@ -147,17 +147,17 @@ class AppConfigService {
   factory AppConfigService() => _instance;
   AppConfigService._internal();
 
-  /// Telencephalon base URL — null means use the
+  /// Encephalon base URL — null means use the
   /// client default (`http://127.0.0.1:60080`).
-  String? get telencephalonBaseUrl => _telencephalonBaseUrl;
+  String? get encephalonBaseUrl => _encephalonBaseUrl;
 
-  /// Telencephalon admin token — null means do not send `X-Admin-Token`.
-  String? get telencephalonAdminToken => _telencephalonAdminToken;
+  /// Encephalon admin token — null means do not send `X-Admin-Token`.
+  String? get encephalonAdminToken => _encephalonAdminToken;
 
-  /// Telencephalon shadow key — null means do not send `X-Shadow-Key`.
-  String? get telencephalonShadowKey => _telencephalonShadowKey;
+  /// Encephalon shadow key — null means do not send `X-Shadow-Key`.
+  String? get encephalonShadowKey => _encephalonShadowKey;
 
-  // ⚠️ `telencephalonBackendSource` getter 已随局域网大脑退场（2026-12-04）。
+  // ⚠️ `encephalonBackendSource` getter 已随局域网大脑退场（2026-12-04）。
 
   /// TTS 引擎（'android' / 'rust' / 'external'）—— null = 默认（Android 内置）。
   String? get ttsEngineType => _ttsEngineType;
@@ -223,12 +223,12 @@ class AppConfigService {
     try {
       final file = await _getConfigFile();
       final config = {
-        if (_telencephalonBaseUrl != null)
-          'telencephalonBaseUrl': _telencephalonBaseUrl,
-        if (_telencephalonAdminToken != null)
-          'telencephalonAdminToken': _telencephalonAdminToken,
-        if (_telencephalonShadowKey != null)
-          'telencephalonShadowKey': _telencephalonShadowKey,
+        if (_encephalonBaseUrl != null)
+          'encephalonBaseUrl': _encephalonBaseUrl,
+        if (_encephalonAdminToken != null)
+          'encephalonAdminToken': _encephalonAdminToken,
+        if (_encephalonShadowKey != null)
+          'encephalonShadowKey': _encephalonShadowKey,
         if (_brainStoppedByUser) 'brainStoppedByUser': true,
         // 默认 true 的键只在**关**时落盘（与上面 brainStoppedByUser 同一
         // 套「只写非默认」的规矩，配置文件里不留默认壳）。
@@ -394,18 +394,18 @@ class AppConfigService {
   ///
   /// ⚠️ 读盘与回滚**共用**这一份 ⇒ ⇒ 别让两条路读出**两个**真相。
   void _applyConfig(Map<String, dynamic> config) {
-    _telencephalonBaseUrl = config['telencephalonBaseUrl'] as String?;
-    _telencephalonAdminToken = config['telencephalonAdminToken'] as String?;
-    _telencephalonShadowKey = config['telencephalonShadowKey'] as String?;
+    _encephalonBaseUrl = config['encephalonBaseUrl'] as String?;
+    _encephalonAdminToken = config['encephalonAdminToken'] as String?;
+    _encephalonShadowKey = config['encephalonShadowKey'] as String?;
     // ⚠️ **存量局域网配置一律作废**（2026-12-04）—— 那三格（地址 + admin
     // token + 影子锁）是已退场的局域网选择器写的 ⇒ ⇒ 留着它，App 会继续把
     // admin token **明文**发到那个局域网地址（正是用户判定「很不安全」的那
-    // 一段）⇒ ⇒ 读到 `telencephalonBackendSource == 'lan'` ⇒ 三格全清，并让
+    // 一段）⇒ ⇒ 读到 `encephalonBackendSource == 'lan'` ⇒ 三格全清，并让
     // [_reloadFromDisk] 把清干净的这份**落回盘**（否则每次启动都读回旧值）。
-    if (config['telencephalonBackendSource'] == 'lan') {
-      _telencephalonBaseUrl = null;
-      _telencephalonAdminToken = null;
-      _telencephalonShadowKey = null;
+    if (config['encephalonBackendSource'] == 'lan') {
+      _encephalonBaseUrl = null;
+      _encephalonAdminToken = null;
+      _encephalonShadowKey = null;
       _legacyLanPurged = true;
     }
     _brainStoppedByUser = config['brainStoppedByUser'] == true;
@@ -433,9 +433,9 @@ class AppConfigService {
 
   /// 内存回到「什么都没配」的默认态（读不到时的安全回落）。
   void _resetToDefaults() {
-    _telencephalonBaseUrl = null;
-    _telencephalonAdminToken = null;
-    _telencephalonShadowKey = null;
+    _encephalonBaseUrl = null;
+    _encephalonAdminToken = null;
+    _encephalonShadowKey = null;
     _legacyLanPurged = false;
     _brainStoppedByUser = false;
     _backgroundKeepAlive = true;
@@ -469,28 +469,28 @@ class AppConfigService {
     return File('${directory.path}/$_configFileName');
   }
 
-  /// Set telencephalon base URL (persisted). Pass null to fall back to
+  /// Set encephalon base URL (persisted). Pass null to fall back to
   /// the client default `http://127.0.0.1:60080`.
-  Future<void> setTelencephalonBaseUrl(String? url) async {
-    _telencephalonBaseUrl = (url == null || url.isEmpty) ? null : url;
+  Future<void> setEncephalonBaseUrl(String? url) async {
+    _encephalonBaseUrl = (url == null || url.isEmpty) ? null : url;
     await _saveConfig();
   }
 
-  /// Set telencephalon admin token (persisted). Pass null/empty to
+  /// Set encephalon admin token (persisted). Pass null/empty to
   /// stop sending the `X-Admin-Token` header.
-  Future<void> setTelencephalonAdminToken(String? token) async {
-    _telencephalonAdminToken = (token == null || token.isEmpty) ? null : token;
+  Future<void> setEncephalonAdminToken(String? token) async {
+    _encephalonAdminToken = (token == null || token.isEmpty) ? null : token;
     await _saveConfig();
   }
 
-  /// Set telencephalon shadow key (persisted). Pass null/empty to
+  /// Set encephalon shadow key (persisted). Pass null/empty to
   /// stop sending the `X-Shadow-Key` header.
-  Future<void> setTelencephalonShadowKey(String? key) async {
-    _telencephalonShadowKey = (key == null || key.isEmpty) ? null : key;
+  Future<void> setEncephalonShadowKey(String? key) async {
+    _encephalonShadowKey = (key == null || key.isEmpty) ? null : key;
     await _saveConfig();
   }
 
-  // ⚠️ `setTelencephalonBackendSource` 已随局域网大脑退场（2026-12-04）——
+  // ⚠️ `setEncephalonBackendSource` 已随局域网大脑退场（2026-12-04）——
   //    没有任何写方了；存量值由 [_applyConfig] 作废。
 
   /// 设置 TTS 引擎（持久）。null / 空 ⇒ 回到默认（Android 内置）。

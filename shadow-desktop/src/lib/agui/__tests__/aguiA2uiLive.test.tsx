@@ -130,7 +130,7 @@ async function deleteConversation(id: string): Promise<void> {
  * （PascalCase）⇒ ⇒ 小写的 `in_progress` 会被 serde 拒掉。
  */
 async function seedTask(title: string): Promise<string> {
-  const resp = await fetch(base() + '/api/telencephalon/tasks', {
+  const resp = await fetch(base() + '/api/encephalon/tasks', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Admin-Token': LIVE_ADMIN! },
     body: JSON.stringify({
@@ -147,7 +147,7 @@ async function seedTask(title: string): Promise<string> {
   if (!task.id) throw new Error('建任务失败：响应里没有 id');
 
   const st = await fetch(
-    base() + '/api/telencephalon/tasks/' + encodeURIComponent(task.id) + '/status',
+    base() + '/api/encephalon/tasks/' + encodeURIComponent(task.id) + '/status',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Admin-Token': LIVE_ADMIN! },
@@ -161,7 +161,7 @@ async function seedTask(title: string): Promise<string> {
 }
 
 async function deleteTask(id: string): Promise<void> {
-  await fetch(base() + '/api/telencephalon/tasks/' + encodeURIComponent(id), {
+  await fetch(base() + '/api/encephalon/tasks/' + encodeURIComponent(id), {
     method: 'DELETE',
     headers: { 'X-Admin-Token': LIVE_ADMIN! },
   }).catch(() => undefined);

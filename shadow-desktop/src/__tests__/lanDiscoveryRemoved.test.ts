@@ -67,7 +67,7 @@ describe('局域网发现 —— 整条删除（负向锚点）', () => {
   });
 
   it('脑面只绑回环：没有通配地址、没有自报、没有读那个开关', () => {
-    const http = codeOf(read('src-tauri/src/telencephalon_http.rs'));
+    const http = codeOf(read('src-tauri/src/encephalon_http.rs'));
     expect(http).not.toContain('Ipv4Addr::UNSPECIFIED');
     expect(http).not.toContain('advertise_brain');
     expect(http).not.toContain('lan_discovery_config');

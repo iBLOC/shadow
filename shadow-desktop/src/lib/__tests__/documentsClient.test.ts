@@ -309,11 +309,11 @@ describe('documentsClient —— 文档面端点契约', () => {
   it('地址跟随端脑运行时配置（不是写死的 localhost）', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ documents: [] }));
     const { documentsClient } = await import('../documentsClient');
-    const { useTelencephalonStore } = await import(
-      '../../stores/telencephalonStore'
+    const { useEncephalonStore } = await import(
+      '../../stores/encephalonStore'
     );
 
-    useTelencephalonStore.getState().setBaseUrl('http://10.0.0.9:60080');
+    useEncephalonStore.getState().setBaseUrl('http://10.0.0.9:60080');
     await documentsClient.list();
 
     const [url] = mockFetch.mock.calls[0];

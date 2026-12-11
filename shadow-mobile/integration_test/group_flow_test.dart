@@ -18,7 +18,7 @@ String generateTestPubkey() {
   return base64Encode(bytes);
 }
 
-Future<bool> isTelencephalonReachable() async {
+Future<bool> isEncephalonReachable() async {
   try {
     final response = await http
         .get(Uri.parse('$TELE_ULR/health'))
@@ -34,9 +34,9 @@ void main() {
 
   group('Group Flow Integration Tests', () {
     testWidgets('group create flow', (WidgetTester tester) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_ULR, skipping test');
+        print('Encephalon not reachable on $TELE_ULR, skipping test');
         return;
       }
 
@@ -72,9 +72,9 @@ void main() {
     });
 
     testWidgets('group create and leave flow', (WidgetTester tester) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_ULR, skipping test');
+        print('Encephalon not reachable on $TELE_ULR, skipping test');
         return;
       }
 
@@ -113,9 +113,9 @@ void main() {
     });
 
     testWidgets('group members listing flow', (WidgetTester tester) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_ULR, skipping test');
+        print('Encephalon not reachable on $TELE_ULR, skipping test');
         return;
       }
 
@@ -152,9 +152,9 @@ void main() {
     });
 
     testWidgets('group QR data generation flow', (WidgetTester tester) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_ULR, skipping test');
+        print('Encephalon not reachable on $TELE_ULR, skipping test');
         return;
       }
 
@@ -194,9 +194,9 @@ void main() {
     });
 
     testWidgets('group join with valid PIN flow', (WidgetTester tester) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_ULR, skipping test');
+        print('Encephalon not reachable on $TELE_ULR, skipping test');
         return;
       }
 

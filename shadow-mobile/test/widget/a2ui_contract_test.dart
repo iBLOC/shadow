@@ -33,7 +33,7 @@ import '../support/a2ui_fixture.dart';
 /// `shadow/fixtures/a2ui/tasks_surface.json` —— 放在**跨端仓**里，
 /// 两边读同一份：
 ///
-/// - 端脑侧：`telencephalon/tests/a2ui.rs`
+/// - 端脑侧：`encephalon/tests/a2ui.rs`
 ///   （断言它的产出**逐字**等于这份 fixture）
 /// - 客户端侧（本文件）：断言这份 fixture **渲染得出来**
 ///

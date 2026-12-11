@@ -23,7 +23,7 @@ name: Release
 #
 # The closure this job needs (transitive `path` deps, comments stripped):
 #   synapse, diencephalon, hippocampus, neuron, prefrontal,
-#   telencephalon, encephalon, ziti-rust
+#   encephalon, encephalon, ziti-rust
 
 on:
   push:
@@ -95,7 +95,7 @@ jobs:
         run: |
           if [ -z "$IBLOC_TOKEN" ]; then
             echo "::error::secrets.IBLOC_TOKEN is not configured."
-            echo "::error::The iBLOC stack is a local-path workspace. telencephalon,"
+            echo "::error::The iBLOC stack is a local-path workspace. encephalon,"
             echo "::error::prefrontal, hippocampus, diencephalon, neuron, synapse,"
             echo "::error::encephalon and ziti-rust are private siblings and cannot"
             echo "::error::be checked out with the default GITHUB_TOKEN, which is"
@@ -105,17 +105,9 @@ jobs:
 
       # ⚠️⚠️ **钉版清单 —— 与下面 `desktop` job 的那份逐条相同** ⇒ ⇒
       #    改一处就要改两处（闸与产物必须是同一批 commit）。
-      #      telencephalon ecc5f9e0 · encephalon 9027e3d · diencephalon 7d1f596
+      #      encephalon 9027e3d · diencephalon 7d1f596
       #      synapse 28979f9 · prefrontal e62af06 · hippocampus ae6b73a
       #      neuron c14b77f · ziti-rust 2403c57
-      - name: Checkout telencephalon
-        uses: actions/checkout@v7
-        with:
-          repository: iBLOC/telencephalon
-          path: telencephalon
-          ref: ecc5f9e0276f45ff2170d3334623a61d4193c074
-          token: ${{ secrets.IBLOC_TOKEN }}
-
       - name: Checkout encephalon
         uses: actions/checkout@v7
         with:
@@ -123,7 +115,6 @@ jobs:
           path: encephalon
           ref: 9027e3dd17cb74643a476e3d31e1eb7b8507b976
           token: ${{ secrets.IBLOC_TOKEN }}
-
       - name: Checkout diencephalon
         uses: actions/checkout@v7
         with:
@@ -191,7 +182,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
-            telencephalon
+            encephalon
             encephalon
             diencephalon
             synapse
@@ -256,7 +247,7 @@ jobs:
         run: cargo clippy --manifest-path Cargo.toml --all-targets
 
       # ⚠️⚠️ **neuron 必须保持「candle-free 可编译」** ⇒ ⇒ 端脑
-      #    (telencephalon) 与桌面端都用 `default-features = false` 消费它
+      #    (encephalon) 与桌面端都用 `default-features = false` 消费它
       #    ⇒ ⇒ 谁把 candle 依赖漏回非可选，这里当场红。
       - name: Neuron candle-free check (router-only consumers)
         working-directory: neuron
@@ -354,7 +345,7 @@ jobs:
         run: |
           if [ -z "$IBLOC_TOKEN" ]; then
             echo "::error::secrets.IBLOC_TOKEN is not configured."
-            echo "::error::The iBLOC stack is a local-path workspace. telencephalon,"
+            echo "::error::The iBLOC stack is a local-path workspace. encephalon,"
             echo "::error::prefrontal, hippocampus, diencephalon, neuron, synapse,"
             echo "::error::encephalon and ziti-rust are private siblings and cannot"
             echo "::error::be checked out with the default GITHUB_TOKEN, which is"
@@ -368,17 +359,9 @@ jobs:
       #    升级钉版是一件**有意的**事：改这一处的 SHA + 跑一次发布。
       #    （顺带把「发布产物不可复现」那一格也闭上了。）
       #    钉版清单（2026-11-05）：
-      #      telencephalon ecc5f9e0 · encephalon 9027e3d · diencephalon 7d1f596
+      #      encephalon 9027e3d · diencephalon 7d1f596
       #      synapse 28979f9 · prefrontal e62af06 · hippocampus ae6b73a
       #      neuron c14b77f · ziti-rust 2403c57   (neuron 含 macOS 内存探针修复)
-      - name: Checkout telencephalon
-        uses: actions/checkout@v7
-        with:
-          repository: iBLOC/telencephalon
-          path: telencephalon
-          ref: ecc5f9e0276f45ff2170d3334623a61d4193c074
-          token: ${{ secrets.IBLOC_TOKEN }}
-
       - name: Checkout encephalon
         uses: actions/checkout@v7
         with:
@@ -693,14 +676,6 @@ jobs:
             echo "::error::repos are private and cannot be checked out without it."
             exit 1
           fi
-
-      - name: Checkout telencephalon
-        uses: actions/checkout@v7
-        with:
-          repository: iBLOC/telencephalon
-          path: telencephalon
-          ref: ecc5f9e0276f45ff2170d3334623a61d4193c074
-          token: ${{ secrets.IBLOC_TOKEN }}
 
       - name: Checkout encephalon
         uses: actions/checkout@v7

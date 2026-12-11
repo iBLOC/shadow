@@ -40,19 +40,19 @@ env:
   #   · 前端 bundle —— web 形态没有 sidecar ⇒ ⇒ 靠**构建期**地址
   #     （VITE_PREFRONTAL_URL）⇒ ⇒ CI 不传 ⇒ ⇒ 落回产品里**硬编码**的
   #     DEFAULT_TELEENCEPHALON_URL ＝ http://127.0.0.1:60080
-  #   · 端脑 child —— global-setup 从 SHADOW_TELENCEPHALON_URL 取端口
+  #   · 端脑 child —— global-setup 从 SHADOW_ENCEPHALON_URL 取端口
   #     ⇒ ⇒ 没配 ⇒ ⇒ 落回**另一个**默认（同一个文件里的 60080）
   #   ⇒ ⇒ 「能跑通」靠的是**两个各自独立的默认值恰好相等** ⇒ ⇒ **是巧合，
   #   不是接线** ⇒ ⇒ 一旦其中一边改了 ⇒ ⇒ E2E 连不上，而**红在 spec 里**
   #   （离原因很远）⇒ ⇒ 「跑过了」在接线漂了之后依然成立。
   #   ⇒ ⇒ 现在：**一个真源、两处引用**（下面 VITE_PREFRONTAL_URL 与
-  #   SHADOW_TELENCEPHALON_URL 都引它）＋ **一枚探针构建**（见下）。
+  #   SHADOW_ENCEPHALON_URL 都引它）＋ **一枚探针构建**（见下）。
   #   ⚠️ **必须是 127.0.0.1，不能是 localhost** —— 源码注释逐字写着：
   #   IPv6 优先的机器上 localhost 先解析成 ::1 ⇒ ⇒ 打到没人听的地址。
   #   ⚠️ **端口沿用 60080**（不是改成别的）⇒ ⇒ 因为产品里有若干处**写死
   #   60080**（brainFace / resonanceStore / platform）⇒ ⇒ 这一刀**只把隐式的
   #   巧合变成显式的声明**，**行为一个字不变**。
-  SHADOW_E2E_ENDBRAIN_URL: http://127.0.0.1:60080
+  SHADOW_E2E_ENCEPHALON_URL: http://127.0.0.1:60080
 
 jobs:
   desktop-e2e:
@@ -166,7 +166,7 @@ jobs:
         run: node shadow/scripts/run-gate-once.mjs --strict shadow/scripts/check-neuron-ownership.mjs
 
       # One process, one port: neuron's OpenAI face at the root, the 端脑
-      # face (/shadow/v1/*, /api/telencephalon/*), 海马体 at /hippocampus.
+      # face (/shadow/v1/*, /api/encephalon/*), 海马体 at /hippocampus.
       - name: Build the 端脑 server
         working-directory: encephalon
         run: cargo build --manifest-path Cargo.toml --bin encephalon-server
@@ -189,7 +189,7 @@ jobs:
         #   VITE_PREFRONTAL_URL）⇒ ⇒ 不传 ⇒ ⇒ bundle 里就是产品硬编码的
         #   60080 ⇒ ⇒ 与下面那个真源**各写各的**。
         env:
-          VITE_PREFRONTAL_URL: ${{ env.SHADOW_E2E_ENDBRAIN_URL }}
+          VITE_PREFRONTAL_URL: ${{ env.SHADOW_E2E_ENCEPHALON_URL }}
         run: pnpm exec vite build --config vite.config.web.ts --mode web
 
       # ⚠️⚠️ **「显式接线」必须可证伪**（刀 Q 的最后一格）——
@@ -227,13 +227,13 @@ jobs:
       - name: Run Playwright E2E against the 端脑 server
         working-directory: shadow/shadow-desktop
         env:
-          SHADOW_TELENCEPHALON_BIN: ${{ github.workspace }}/encephalon/target/debug/encephalon-server
-          SHADOW_TELENCEPHALON_CWD: ${{ github.workspace }}/encephalon
+          SHADOW_ENCEPHALON_BIN: ${{ github.workspace }}/encephalon/target/debug/encephalon-server
+          SHADOW_ENCEPHALON_CWD: ${{ github.workspace }}/encephalon
           SHADOW_FULL_STACK: '1'
           # ⚠️ 端脑在 CI 上是**冷启动**（datafusion / lance / wasmtime 初始化）
           #    ⇒ ⇒ 本地那个 15 秒的时限在这儿不够 ⇒ ⇒ 而「不够」和「崩了」
           #    在 stdio: ignore 下长得一模一样 ⇒ ⇒ 这里给 120 秒。
-          SHADOW_TELENCEPHALON_START_TIMEOUT_MS: '120000'
+          SHADOW_ENCEPHALON_START_TIMEOUT_MS: '120000'
           # ⚠️ baseURL 与 webServer 必须**一起**换（playwright.config.ts 的注释）
           SHADOW_E2E_SERVER_CMD: pnpm preview:web
           SHADOW_E2E_SERVER_URL: http://127.0.0.1:4173
@@ -241,14 +241,14 @@ jobs:
           # ⚠️ **admin 钥匙：端脑的 admin 面 fail-closed**（2026-11-05 真机实测）
           #    —— 独立 server 的 admin 钥匙**默认是空** ⇒ ⇒ 配一把才开得了。
           # ⇒ ⇒ 这把钥匙**同一个值**喂两端：服务端（global-setup 转成
-          #    `TELENCEPHALON_ADMIN_KEY`）＋ 客户端（`playwright.config.ts` 的
+          #    `ENCEPHALON_ADMIN_KEY`）＋ 客户端（`playwright.config.ts` 的
           #    `extraHTTPHeaders`）⇒ ⇒ 头名与钥匙**只有一处** ⇒ ⇒ 不会漂。
           # ⇒ ⇒ 这是**回环上的测试凭据**，不是产品密钥。
           SHADOW_E2E_ADMIN_KEY: e2e-loopback-admin-key
           # ⚠️ **端脑地址（刀 Q）** —— global-setup 从**它**取端口
-          #   （telencephalonPort()）⇒ ⇒ child 起在哪由这一行决定
+          #   （encephalonPort()）⇒ ⇒ child 起在哪由这一行决定
           #   ⇒ ⇒ 与 bundle 那半边**同一个真源**。
-          SHADOW_TELENCEPHALON_URL: ${{ env.SHADOW_E2E_ENDBRAIN_URL }}
+          SHADOW_ENCEPHALON_URL: ${{ env.SHADOW_E2E_ENCEPHALON_URL }}
         run: |
           # ⚠️⚠️ **GitHub 的 `run:` 默认是 `bash -e`** ⇒ ⇒ 失败的那条命令**后面**
           #    的诊断全都不执行 ⇒ ⇒ 「红」得莫名其妙 ⇒ ⇒ 这里自己接管：
@@ -259,7 +259,7 @@ jobs:
           OUT="$RUNNER_TEMP/playwright-e2e.txt"
           # ⚠️⚠️⚠️ **2026-11-11 真跑级实测：这里原来只点名 4 个规格**
           #   （e2e-conversation-flow / e2e-task-scheduling / business-flow-ui /
-          #   telencephalon-endpoints）⇒ ⇒ **另外 22 个规格的断言从未在 CI
+          #   encephalon-endpoints）⇒ ⇒ **另外 22 个规格的断言从未在 CI
           #   里执行过**（刀 M 的取证：39 个 E2E 文件，CI 真跑 4 个 = 10%）。
           #   ⇒ ⇒ 现在**去掉过滤参数** ⇒ ⇒ Playwright 按自己的语义跑**整个
           #   testDir**（26 个规格 / 102 条用例）⇒ ⇒ 债从「登记」变成「真跑」。
@@ -364,7 +364,7 @@ jobs:
           retention-days: 7
 
       # ⚠️⚠️ **端脑的服务端日志必须进产物** —— 2026-11-05 真机实测：
-      #    日志原本写在 `TEST_DATA_DIR/telencephalon-server.log` ⇒ ⇒ 而
+      #    日志原本写在 `TEST_DATA_DIR/encephalon-server.log` ⇒ ⇒ 而
       #    `global-teardown.ts` 会 `rmSync(TEST_DATA_DIR, {recursive:true})`
       #    ⇒ ⇒ **日志在上传之前就被删掉了** ⇒ ⇒ artifact 里只有各条 spec 的
       #    error-context.md，**没有服务端日志** ⇒ ⇒ ⇒ 「端脑为什么那样答」
@@ -375,8 +375,8 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: telencephalon-server-log
-          path: /tmp/shadow-e2e-logs/telencephalon-server.log
+          name: encephalon-server-log
+          path: /tmp/shadow-e2e-logs/encephalon-server.log
           retention-days: 7
           # ⚠️ **不许再静默** —— 2026-11-05 真机实测：这里原本写的是 `ignore`
           #    ⇒ ⇒ 「什么都没传」被判成**绿** ⇒ ⇒ 「端脑为什么那样答」在 CI 上
@@ -399,11 +399,14 @@ jobs:
         working-directory: shadow/shadow-desktop
         env:
           # ⚠️ **回环上的测试凭据**，不是产品密钥 ⇒ ⇒ 只活在这一步里。
+          ENCEPHALON_ADMIN_KEY: e2e-loopback-admin-key
+          # ⚠️ 兼容：兄弟叶区仓（amygdala/occipital/parietal/temporal）仍在读旧拼法。
           TELENCEPHALON_ADMIN_KEY: e2e-loopback-admin-key
+          ENCEPHALON_SHADOW_KEY: e2e-loopback-shadow-key
           TELENCEPHALON_SHADOW_KEY: e2e-loopback-shadow-key
           SHADOW_TEST_ADMIN_TOKEN: e2e-loopback-admin-key
           SHADOW_TEST_SHADOW_KEY: e2e-loopback-shadow-key
-          SHADOW_TELENCEPHALON_URL: http://127.0.0.1:60194
+          SHADOW_ENCEPHALON_URL: http://127.0.0.1:60194
           # ⚠️ **端脑不在 ⇒ 硬失败** —— 端脑起不来 ⇒ ⇒ 契约套件会**整份 skip**
           #   ⇒ ⇒ vitest 对整份跳过退出 **0** ⇒ ⇒ 「没跑过」被伪装成「绿」。
           #   ⇒ ⇒ 这里强制 fail-closed ⇒ ⇒ 那一格只可能红、不可能假绿。
@@ -582,7 +585,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
 
       # ⚠️⚠️ **真跑级判据在这里有读数** —— 「真端脑 → 真客户端 → 真 ack」
-      #    那一段的两份判据**默认是跳过的**（`SHADOW_LIVE_ENDBRAIN` 不等于 `1`
+      #    那一段的两份判据**默认是跳过的**（`SHADOW_LIVE_ENCEPHALON` 不等于 `1`
       #    就整份跳过）⇒ ⇒ 别的 workflow 跑它们 ⇒ ⇒ **跳过也算绿** ⇒ ⇒
       #    线上形状漂移了**没人知道** ⇒ ⇒ ⇒ **判据会腐烂**。
       # ⇒ ⇒ 这里给它们一个**真端脑**（上面刚编出来的那个）⇒ ⇒ 并**断言它们
@@ -597,13 +600,17 @@ jobs:
         if: always()
         env:
           # ⚠️ **回环上的测试凭据**，不是产品密钥 ⇒ ⇒ 只活在这一步里。
+          ENCEPHALON_ADMIN_KEY: live-loopback-admin-key
+          # ⚠️ 兼容：兄弟叶区仓（amygdala/occipital/parietal/temporal）仍在读旧拼法。
           TELENCEPHALON_ADMIN_KEY: live-loopback-admin-key
+          ENCEPHALON_SHADOW_KEY: live-loopback-shadow-key
           TELENCEPHALON_SHADOW_KEY: live-loopback-shadow-key
+          ENCEPHALON_TASKS_FILE: ${{ runner.temp }}/live-notif-tasks-desktop.json
           TELENCEPHALON_TASKS_FILE: ${{ runner.temp }}/live-notif-tasks-desktop.json
-          SHADOW_LIVE_ENDBRAIN: '1'
+          SHADOW_LIVE_ENCEPHALON: '1'
           SHADOW_LIVE_ADMIN_TOKEN: live-loopback-admin-key
           SHADOW_LIVE_SHADOW_KEY: live-loopback-shadow-key
-          SHADOW_LIVE_ENDBRAIN_URL: http://127.0.0.1:60192
+          SHADOW_LIVE_ENCEPHALON_URL: http://127.0.0.1:60192
         run: |
           # ⚠️⚠️ **GitHub 的 `run:` 默认是 `bash -e`** ⇒ ⇒ 失败的那条命令
           #    **后面**的诊断全都不执行 ⇒ ⇒ 「红」得莫名其妙 ⇒ ⇒ 而把输出
@@ -665,13 +672,17 @@ jobs:
       - name: Live notification contract — mobile (real 端脑 → 真客户端 → 真 ack)
         if: always()
         env:
+          ENCEPHALON_ADMIN_KEY: live-loopback-admin-key
+          # ⚠️ 兼容：兄弟叶区仓（amygdala/occipital/parietal/temporal）仍在读旧拼法。
           TELENCEPHALON_ADMIN_KEY: live-loopback-admin-key
+          ENCEPHALON_SHADOW_KEY: live-loopback-shadow-key
           TELENCEPHALON_SHADOW_KEY: live-loopback-shadow-key
+          ENCEPHALON_TASKS_FILE: ${{ runner.temp }}/live-notif-tasks-mobile.json
           TELENCEPHALON_TASKS_FILE: ${{ runner.temp }}/live-notif-tasks-mobile.json
-          SHADOW_LIVE_ENDBRAIN: '1'
+          SHADOW_LIVE_ENCEPHALON: '1'
           SHADOW_LIVE_ADMIN_TOKEN: live-loopback-admin-key
           SHADOW_LIVE_SHADOW_KEY: live-loopback-shadow-key
-          SHADOW_LIVE_ENDBRAIN_URL: http://127.0.0.1:60193
+          SHADOW_LIVE_ENCEPHALON_URL: http://127.0.0.1:60193
           # ⚠️ **移动端这一处不是冗余**（2026-11-09 实测）：`flutter test` 的摘要行
           #    由 Dart 的 `test_core` 打颜色码 ⇒ ⇒ 而下面那条 `sed` 只剥
           #    `ESC[...m` / `ESC[...K` **两种**形态 ⇒ ⇒ `ESC[?25l`（光标隐藏）

@@ -1,7 +1,7 @@
 /**
  * 「**同一张面 ⇒ 同一套凭据、同一结果**」—— 客户端**两发**读 `/models/providers`：
  *
- * * **列表**（设置页）⇒ `telencephalonClient.listProviders()`；
+ * * **列表**（设置页）⇒ `encephalonClient.listProviders()`；
  * * **探针**（判定）⇒ `modelConfigProbe.probeCloudProviders()`。
  *
  * ## 为什么要有这个文件
@@ -42,7 +42,7 @@ vi.mock('../platform', () => ({
   prefrontalUrl: () => 'http://platform-default.test',
 }));
 
-import { telencephalonClient } from '../telencephalonClient';
+import { encephalonClient } from '../encephalonClient';
 import { probeCloudProviders } from '../modelConfigProbe';
 
 /**
@@ -97,8 +97,8 @@ function callOf(fetchMock: ReturnType<typeof doorFetch>, n = 0) {
 
 beforeEach(() => {
   adminState.token = undefined;
-  telencephalonClient.setApiKey('');
-  telencephalonClient.setBaseUrl('http://127.0.0.1:60080');
+  encephalonClient.setApiKey('');
+  encephalonClient.setBaseUrl('http://127.0.0.1:60080');
 });
 
 afterEach(() => {
@@ -110,11 +110,11 @@ describe('读面：列表与探针必须在同一道门前表现一致', () => {
     // ⚠️⚠️ 这一条钉的就是**曾经坏掉的那个形态**：
     // 端脑的 admin 面 fail-closed ⇒ 客户端那把 admin token 对不上
     // ⇒ ⇒ 读面只剩 shadow 那把 ⇒ ⇒ 以前：**列表读得到、探针读不到**。
-    telencephalonClient.setApiKey('sk-only');
+    encephalonClient.setApiKey('sk-only');
     const fetchMock = doorFetch();
     vi.stubGlobal('fetch', fetchMock);
 
-    const list = await telencephalonClient.listProviders();
+    const list = await encephalonClient.listProviders();
     const probe = await probeCloudProviders();
 
     expect(list).toEqual([]);
@@ -126,7 +126,7 @@ describe('读面：列表与探针必须在同一道门前表现一致', () => {
     const fetchMock = doorFetch();
     vi.stubGlobal('fetch', fetchMock);
 
-    const list = await telencephalonClient.listProviders();
+    const list = await encephalonClient.listProviders();
     const probe = await probeCloudProviders();
 
     expect(list).toEqual([]);
@@ -140,7 +140,7 @@ describe('读面：列表与探针必须在同一道门前表现一致', () => {
     const fetchMock = doorFetch();
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(telencephalonClient.listProviders()).rejects.toThrow();
+    await expect(encephalonClient.listProviders()).rejects.toThrow();
     await expect(probeCloudProviders()).resolves.toEqual({ known: false, count: 0 });
   });
 
@@ -148,11 +148,11 @@ describe('读面：列表与探针必须在同一道门前表现一致', () => {
     // ⚠️ 这一条钉的是**不变量本身**：客户端读同一张面 ⇒ ⇒ 必须递同一套钥匙
     // ⇒ ⇒ 否则就会出现「一处说读到了、另一处说读不到」。
     adminState.token = 'admin-1';
-    telencephalonClient.setApiKey('sk-1');
+    encephalonClient.setApiKey('sk-1');
     const fetchMock = doorFetch();
     vi.stubGlobal('fetch', fetchMock);
 
-    await telencephalonClient.listProviders();
+    await encephalonClient.listProviders();
     await probeCloudProviders();
 
     const list = callOf(fetchMock, 0);
@@ -163,18 +163,18 @@ describe('读面：列表与探针必须在同一道门前表现一致', () => {
 
   it('⑤ 两发打的是**同一个地址**（不是各打各的端脑）', async () => {
     // ⚠️⚠️ 这一条钉的是「**同一张面**」的**后半句**：地址。
-    // ⇒ ⇒ 「列表」走 `telencephalonClient.request()` ⇒ ⇒ 打的是 client 的地址
+    // ⇒ ⇒ 「列表」走 `encephalonClient.request()` ⇒ ⇒ 打的是 client 的地址
     // ⇒ ⇒ （用户可在设置里改 ⇒ 持久化 ⇒ 重启后复原）
     // ⇒ ⇒ 而探针以前打 `prefrontalUrl()`（**写死** localhost:60080）
     // ⇒ ⇒ ⇒ 用户改过地址之后 ⇒ **列表打新地址、探针打老地址**
     // ⇒ ⇒ ⇒ 于是「列表读到了、探针说问不到」—— 同一个病，换了个面。
     // ⚠️ 先给一把钥匙 ⇒ ⇒ 否则门会先 401 挡下来（那样就比不到地址了）。
-    telencephalonClient.setApiKey('sk-1');
-    telencephalonClient.setBaseUrl('http://brain.example:7777');
+    encephalonClient.setApiKey('sk-1');
+    encephalonClient.setBaseUrl('http://brain.example:7777');
     const fetchMock = doorFetch();
     vi.stubGlobal('fetch', fetchMock);
 
-    await telencephalonClient.listProviders();
+    await encephalonClient.listProviders();
     await probeCloudProviders();
 
     const list = callOf(fetchMock, 0);

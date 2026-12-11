@@ -217,29 +217,29 @@ export function evaluate(sources) {
   {
     const routeAssembly = section(telLobeApi, 'pub fn router(state: AppState)', 'async fn get_manifest_list');
     if (hits(routeAssembly, 'capability-defaults') > 0) {
-      add('F2', 'telencephalon/src/api/lobe_manifest.rs', '端脑面那条 capability-defaults 路由**不许回来**（配置面已迁大脑面）');
+      add('F2', 'encephalon/src/api/lobe_manifest.rs', '端脑面那条 capability-defaults 路由**不许回来**（配置面已迁大脑面）');
     }
     if (hits(routeAssembly, 'put_capability_defaults') > 0) {
-      add('F2', 'telencephalon/src/api/lobe_manifest.rs', 'PUT handler 不许回来');
+      add('F2', 'encephalon/src/api/lobe_manifest.rs', 'PUT handler 不许回来');
     }
     // ⚠️ **那条 404 判据必须在**（钉住「不许回来」这件事本身）。
     if (hits(telLobeApi, 'the_capability_defaults_route_does_not_come_back') === 0) {
-      add('F2', 'telencephalon/src/api/lobe_manifest.rs', '缺「那条路由不许回来」那条 404 判据');
+      add('F2', 'encephalon/src/api/lobe_manifest.rs', '缺「那条路由不许回来」那条 404 判据');
     }
   }
 
   // ── F3 目录面（另起一条）────────────────────────────────────────────
   {
     const missing = requireAll(telLobeApi, [
-      '/api/telencephalon/lobes/capability-catalog',
+      '/api/encephalon/lobes/capability-catalog',
       'fn get_capability_catalog',
       'struct CapabilityCatalogView',
     ]);
-    if (missing.length) add('F3', 'telencephalon/src/api/lobe_manifest.rs', '缺 ' + missing.join(' / '));
+    if (missing.length) add('F3', 'encephalon/src/api/lobe_manifest.rs', '缺 ' + missing.join(' / '));
     // ⚠️ **目录面不许带那两格** —— 带了就又混成一条路由（混 = 谁说了算没定）。
     const catSection = structBlock(telLobeApi, 'struct CapabilityCatalogView');
     if (hits(catSection, 'defaults') > 0) {
-      add('F3', 'telencephalon/src/api/lobe_manifest.rs', '能力目录视图**不许**带 defaults / lobe_defaults 两格');
+      add('F3', 'encephalon/src/api/lobe_manifest.rs', '能力目录视图**不许**带 defaults / lobe_defaults 两格');
     }
   }
 
@@ -252,7 +252,7 @@ export function evaluate(sources) {
     // 改名（`replace_capability_defaultsX`）**照样命中** ⇒ ⇒ 尺子没有牙
     // ⇒ ⇒ 改成「继承那一格**的函数体里**必须真的调那两个接口」，且**带左
     // 括号**（改名就躲不掉）。
-    const inherit = structBlock(encSurface, 'async fn inherit_defaults_to_endbrain');
+    const inherit = structBlock(encSurface, 'async fn inherit_defaults_to_encephalon');
     const missing = requireAll(inherit, [
       '.replace_capability_defaults(',
       '.replace_lobe_capability_defaults(',
@@ -276,37 +276,37 @@ export function evaluate(sources) {
   // ── F6 两档面（rerank / embedding 要能被选择）────────────────────────
   {
     if (hits(telManifest, 'Capability::Rerank') === 0 || hits(telManifest, 'Capability::Embedding') === 0) {
-      add('F6', 'telencephalon/src/lobes/manifest.rs', 'rerank / embedding 两档不在词表里');
+      add('F6', 'encephalon/src/lobes/manifest.rs', 'rerank / embedding 两档不在词表里');
     }
     const perLobe = section(telManifest, 'PER_LOBE_CAPABLE', 'per_lobe_capable(');
     if (hits(perLobe, 'Capability::Rerank') === 0 || hits(perLobe, 'Capability::Embedding') === 0) {
-      add('F6', 'telencephalon/src/lobes/manifest.rs', '那两档不在 PER_LOBE_CAPABLE 里（客户端少给一档下拉）');
+      add('F6', 'encephalon/src/lobes/manifest.rs', '那两档不在 PER_LOBE_CAPABLE 里（客户端少给一档下拉）');
     }
     const regBacked = section(telManifest, 'REGISTRY_BACKED', 'fn as_str(');
     if (hits(regBacked, 'Capability::Rerank') === 0 || hits(regBacked, 'Capability::Embedding') === 0) {
-      add('F6', 'telencephalon/src/lobes/manifest.rs', '那两档不在 REGISTRY_BACKED 里（候选 id 无处可取）');
+      add('F6', 'encephalon/src/lobes/manifest.rs', '那两档不在 REGISTRY_BACKED 里（候选 id 无处可取）');
     }
     // ⚠️ **已注册面那两档要各走自己的注册表**（族标准形状）。
     const missing = requireAll(telLobeApi, [
       'rerank_registry.list_registered()',
       'embedding_registry.list_registered()',
     ]);
-    if (missing.length) add('F6', 'telencephalon/src/api/lobe_manifest.rs', '缺 ' + missing.join(' / '));
+    if (missing.length) add('F6', 'encephalon/src/api/lobe_manifest.rs', '缺 ' + missing.join(' / '));
   }
 
   // ── F7 槽位面（海马体那两档必选、无回落）──────────────────────────────
   {
     if (hits(telSlots, 'name: "hippocampus"') === 0) {
-      add('F7', 'telencephalon/src/lobes/model_slots.rs', '槽位表没有海马体条目');
+      add('F7', 'encephalon/src/lobes/model_slots.rs', '槽位表没有海马体条目');
     }
     const hippo = section(telSlots, 'name: "hippocampus"', 'name: "occipital"');
     if (hits(hippo, 'Capability::Embedding') === 0 || hits(hippo, 'Capability::Rerank') === 0) {
-      add('F7', 'telencephalon/src/lobes/model_slots.rs', '海马体那两档（embedding / rerank）不在槽位里');
+      add('F7', 'encephalon/src/lobes/model_slots.rs', '海马体那两档（embedding / rerank）不在槽位里');
     }
     // ⚠️ **必选 + 无回落** —— 对话模型给不出向量 ⇒ 「空着由对话模型顶上」在
     // 记忆面**不成立** ⇒ ⇒ 那两档不许有 fallback。
     if (hits(hippo, 'fallback: Some(') > 0) {
-      add('F7', 'telencephalon/src/lobes/model_slots.rs', '海马体那两档不许有回落（对话模型给不出向量）');
+      add('F7', 'encephalon/src/lobes/model_slots.rs', '海马体那两档不许有回落（对话模型给不出向量）');
     }
   }
 
@@ -314,20 +314,20 @@ export function evaluate(sources) {
   {
     const missing = requireAll(mobClient, [
       '/model/defaults',
-      '/api/telencephalon/lobes/capability-catalog',
+      '/api/encephalon/lobes/capability-catalog',
     ]);
-    if (missing.length) add('F8', 'shadow-mobile/…/telencephalon_client.dart', '缺 ' + missing.join(' / '));
+    if (missing.length) add('F8', 'shadow-mobile/…/encephalon_client.dart', '缺 ' + missing.join(' / '));
     const missing2 = requireAll(deskClient, [
       '/model/defaults',
-      '/api/telencephalon/lobes/capability-catalog',
+      '/api/encephalon/lobes/capability-catalog',
     ]);
-    if (missing2.length) add('F8', 'shadow-desktop/src/lib/telencephalonClient.ts', '缺 ' + missing2.join(' / '));
+    if (missing2.length) add('F8', 'shadow-desktop/src/lib/encephalonClient.ts', '缺 ' + missing2.join(' / '));
     // ⚠️ **两端都不许再打端脑那条已下线的路由**。
-    if (hits(mobClient, '/api/telencephalon/lobes/capability-defaults') > 0) {
-      add('F8', 'shadow-mobile/…/telencephalon_client.dart', '不许再读写端脑那条 capability-defaults');
+    if (hits(mobClient, '/api/encephalon/lobes/capability-defaults') > 0) {
+      add('F8', 'shadow-mobile/…/encephalon_client.dart', '不许再读写端脑那条 capability-defaults');
     }
-    if (hits(deskClient, '/api/telencephalon/lobes/capability-defaults') > 0) {
-      add('F8', 'shadow-desktop/src/lib/telencephalonClient.ts', '不许再读写端脑那条 capability-defaults');
+    if (hits(deskClient, '/api/encephalon/lobes/capability-defaults') > 0) {
+      add('F8', 'shadow-desktop/src/lib/encephalonClient.ts', '不许再读写端脑那条 capability-defaults');
     }
     // ⚠️ **移动端不许把默认值与能力目录混成一处读** —— 混了 ⇒ 读到空表。
     const missing3 = requireAll(mobProvider, ['BrainModelDefaultsView']);
@@ -340,11 +340,11 @@ export function evaluate(sources) {
     // ⇒ ⇒ 「写门被降级成 open」看不见 ⇒ ⇒ 尺子要钉**那一行**。
     const getGate = policyGate(telPolicy, '/model/defaults', 'GET');
     if (getGate !== 'read') {
-      add('F9', 'telencephalon/src/api/door_policy.txt', '/model/defaults 的 GET 那一条必须是读门（现在是 ' + getGate + '）');
+      add('F9', 'encephalon/src/api/door_policy.txt', '/model/defaults 的 GET 那一条必须是读门（现在是 ' + getGate + '）');
     }
     const putGate = policyGate(telPolicy, '/model/defaults', 'PUT');
     if (putGate !== 'admin') {
-      add('F9', 'telencephalon/src/api/door_policy.txt', '/model/defaults 的 PUT 那一条必须是 admin 门（现在是 ' + putGate + '）');
+      add('F9', 'encephalon/src/api/door_policy.txt', '/model/defaults 的 PUT 那一条必须是 admin 门（现在是 ' + putGate + '）');
     }
   }
 
@@ -367,16 +367,16 @@ export function evaluate(sources) {
     if (missing.length) add('F11', 'encephalon/src/model_defaults.rs', '缺 ' + missing.join(' / '));
     // ⚠️ **两端客户端必须发平铺的那一份**（不许再包一层）。
     if (hits(mobClient, "'defaults': {'defaults'") > 0) {
-      add('F11', 'shadow-mobile/…/telencephalon_client.dart', '写侧载荷不许再包一层（defaults.defaults）');
+      add('F11', 'shadow-mobile/…/encephalon_client.dart', '写侧载荷不许再包一层（defaults.defaults）');
     }
     if (hits(mobClient, "'lobe_defaults':") === 0) {
-      add('F11', 'shadow-mobile/…/telencephalon_client.dart', '写侧载荷缺 lobe_defaults 那一格');
+      add('F11', 'shadow-mobile/…/encephalon_client.dart', '写侧载荷缺 lobe_defaults 那一格');
     }
     if (hits(deskClient, 'defaults: { defaults') > 0) {
-      add('F11', 'shadow-desktop/src/lib/telencephalonClient.ts', '写侧载荷不许再包一层（defaults.defaults）');
+      add('F11', 'shadow-desktop/src/lib/encephalonClient.ts', '写侧载荷不许再包一层（defaults.defaults）');
     }
     if (hits(deskClient, 'lobe_defaults: lobeDefaults') === 0) {
-      add('F11', 'shadow-desktop/src/lib/telencephalonClient.ts', '写侧载荷缺 lobe_defaults 那一格');
+      add('F11', 'shadow-desktop/src/lib/encephalonClient.ts', '写侧载荷缺 lobe_defaults 那一格');
     }
   }
 
@@ -444,7 +444,7 @@ export function evaluate(sources) {
   {
     const missing = requireAll(deskLive, [
       'SHADOW_LIVE_BRAIN_URL',
-      'TelencephalonClient',
+      'EncephalonClient',
       'getBrainModelDefaults',
       'setBrainModelDefaults',
       'describe.skip',
@@ -454,7 +454,7 @@ export function evaluate(sources) {
     }
     const missing2 = requireAll(mobLive, [
       'SHADOW_LIVE_BRAIN_URL',
-      'TelencephalonClient',
+      'EncephalonClient',
       'getBrainModelDefaults',
       'setBrainModelDefaults',
       'markTestSkipped',
@@ -481,15 +481,15 @@ export function evaluate(sources) {
   {
     const neuronAvail = structBlock(telManifest, 'pub fn neuron_available_capabilities');
     if (hits(neuronAvail, 'Capability::Vad') === 0) {
-      add('F15', 'telencephalon/src/lobes/manifest.rs', 'neuron_available_capabilities 里没有 vad（端脑对外会说这一档用不了）');
+      add('F15', 'encephalon/src/lobes/manifest.rs', 'neuron_available_capabilities 里没有 vad（端脑对外会说这一档用不了）');
     }
     const regBacked = section(telManifest, 'REGISTRY_BACKED', 'fn as_str(');
     if (hits(regBacked, 'Capability::Vad') === 0) {
-      add('F15', 'telencephalon/src/lobes/manifest.rs', 'vad 不在 REGISTRY_BACKED 里（客户端那一档连下拉都没有）');
+      add('F15', 'encephalon/src/lobes/manifest.rs', 'vad 不在 REGISTRY_BACKED 里（客户端那一档连下拉都没有）');
     }
     const missing = requireAll(telLobeApi, ['vad_registry.list_registered()']);
     if (missing.length) {
-      add('F15', 'telencephalon/src/api/lobe_manifest.rs', '缺 ' + missing.join(' / '));
+      add('F15', 'encephalon/src/api/lobe_manifest.rs', '缺 ' + missing.join(' / '));
     }
   }
 
@@ -510,7 +510,7 @@ function readIn(root, rel) {
 
 /** 收集真面各文件。 */
 function collect() {
-  const tel = sibling(REPO_ROOT, 'telencephalon');
+  const tel = sibling(REPO_ROOT, 'encephalon');
   const enc = sibling(REPO_ROOT, 'encephalon');
   const syn = sibling(REPO_ROOT, 'synapse');
   const sources = {
@@ -523,9 +523,9 @@ function collect() {
     encSurface: readIn(enc, 'src/surface.rs'),
     encA2a: readIn(enc, 'src/a2a_server.rs'),
     encLib: readIn(enc, 'src/lib.rs'),
-    mobClient: readIn(MOBILE_ROOT, 'lib/services/telencephalon/telencephalon_client.dart'),
+    mobClient: readIn(MOBILE_ROOT, 'lib/services/encephalon/encephalon_client.dart'),
     mobProvider: readIn(MOBILE_ROOT, 'lib/providers/brain_model_source_provider.dart'),
-    deskClient: readIn(DESKTOP_ROOT, 'src/lib/telencephalonClient.ts'),
+    deskClient: readIn(DESKTOP_ROOT, 'src/lib/encephalonClient.ts'),
     encHttpTest: readIn(enc, 'tests/model_defaults_http.rs'),
     deskLive: readIn(DESKTOP_ROOT, 'src/lib/__tests__/brainModelDefaults.live.test.ts'),
     mobLive: readIn(MOBILE_ROOT, 'test/unit/brain_model_defaults_live_test.dart'),
@@ -538,7 +538,7 @@ export function fixtureTelLobeApi() {
   return [
     'pub fn router(state: AppState) -> Router {',
     '    Router::new()',
-    '        .route("/api/telencephalon/lobes/capability-catalog", get(get_capability_catalog))',
+    '        .route("/api/encephalon/lobes/capability-catalog", get(get_capability_catalog))',
     '        .with_state(state)',
     '}',
     'async fn get_manifest_list(State(s): State<AppState>) -> impl IntoResponse { Json(s.native_lobes.all_manifests()) }',
@@ -568,9 +568,9 @@ export function fixtureEncDefaults() {
 /** 大脑面那张面的夹具正文（自检与变异共用 ⇒ ⇒ 形状一处）。 */
 export function fixtureEncSurface() {
   return [
-    'let router = telencephalon::api::build_full_app_with_extra(state, conv, n, h, Some(extra));',
+    'let router = encephalon::api::build_full_app_with_extra(state, conv, n, h, Some(extra));',
     '"/model/defaults"',
-    'async fn inherit_defaults_to_endbrain(state: &AppState, body: &BrainModelDefaults) {',
+    'async fn inherit_defaults_to_encephalon(state: &AppState, body: &BrainModelDefaults) {',
     '    state.lobe_cache.replace_capability_defaults(body.defaults.clone()).await;',
     '    state.lobe_cache.replace_lobe_capability_defaults(body.lobe_defaults.clone()).await;',
     '    state.lobe_cache.set_tts_voice(body.tts_voice.clone()).await;',
@@ -609,7 +609,7 @@ export function fixture(over = {}) {
     encLib: 'pub mod model_defaults;',
     mobClient: [
       "'/model/defaults'",
-      "_get('/api/telencephalon/lobes/capability-catalog')",
+      "_get('/api/encephalon/lobes/capability-catalog')",
       "'defaults': defaults,",
       "'lobe_defaults': {",
     ].join(NL),
@@ -620,13 +620,13 @@ export function fixture(over = {}) {
     mobProvider: 'class BrainModelDefaultsView {}',
     deskClient: [
       "'/model/defaults'",
-      "'/api/telencephalon/lobes/capability-catalog'",
+      "'/api/encephalon/lobes/capability-catalog'",
       'defaults,',
       'lobe_defaults: lobeDefaults',
     ].join(NL),
     // ⚠️ **真 HTTP 那一格**（F13 的夹具）—— 每个 token 都要能被变异打掉。
     encHttpTest: [
-      'let face = encephalon::surface::build_brain_face(options, None, FaceContent::EndbrainOnly).await.unwrap();',
+      'let face = encephalon::surface::build_brain_face(options, None, FaceContent::EncephalonOnly).await.unwrap();',
       'tokio::spawn(async move { let _ = axum::serve(listener, face.router).await; });',
       'let (status, body) = read_face(addr, "/model/defaults", true).await;',
       'assert_eq!(status, 401, "读门没钥匙必须是 401");',
@@ -637,13 +637,13 @@ export function fixture(over = {}) {
     deskLive: [
       "const LIVE_URL = process.env.SHADOW_LIVE_BRAIN_URL;",
       'const live = LIVE_URL ? describe : describe.skip;',
-      'const client = new TelencephalonClient({ baseUrl: LIVE_URL as string });',
+      'const client = new EncephalonClient({ baseUrl: LIVE_URL as string });',
       'await client.getBrainModelDefaults();',
       'await client.setBrainModelDefaults({ tts: "x" });',
     ].join(NL),
     mobLive: [
       "final url = Platform.environment['SHADOW_LIVE_BRAIN_URL'];",
-      'final client = TelencephalonClient(baseUrl: url);',
+      'final client = EncephalonClient(baseUrl: url);',
       'await client.getBrainModelDefaults();',
       'await client.setBrainModelDefaults({"tts": "x"});',
       'markTestSkipped("没有真服务器");',
@@ -660,7 +660,7 @@ function selfTest() {
     // ⚠️ **「加回来」而不是「换掉」** —— 换掉 ⇒ ⇒ 目录面那条路由也消失了 ⇒ ⇒
     // F3 连带红 ⇒ ⇒ 自检量不准「恰好命中自己那条」⇒ ⇒ 「不许回来」的本质是
     // **那条路由又出现了** ⇒ ⇒ 追加一条即可。
-    ['F2', { telLobeApi: fixtureTelLobeApi().replace('        .with_state(state)', '        .route("/api/telencephalon/lobes/capability-defaults", get(get_capability_defaults))\n        .with_state(state)') }],
+    ['F2', { telLobeApi: fixtureTelLobeApi().replace('        .with_state(state)', '        .route("/api/encephalon/lobes/capability-defaults", get(get_capability_defaults))\n        .with_state(state)') }],
     // ⚠️ **只改那一个结构体** —— 把整个 `telLobeApi` 换掉 ⇒ ⇒ 连带把 F6
     // 要量的 `registered_engine_ids` 也换掉了 ⇒ ⇒ 变异「牵连别的判据」⇒ ⇒
     // 自检就量不准「恰好命中自己那条」。
@@ -686,8 +686,8 @@ function selfTest() {
     // 整份客户端换成「旧路由」那份 ⇒ ⇒ 连 F11 要的**平铺写侧载荷**也一起
     // 换掉 ⇒ ⇒ 变异「牵连别的判据」⇒ ⇒ 自检就量不准「恰好命中自己那条」。
     ['F8', { mobClient: [
-      "_get('/api/telencephalon/lobes/capability-defaults')",
-      "_get('/api/telencephalon/lobes/capability-catalog')",
+      "_get('/api/encephalon/lobes/capability-defaults')",
+      "_get('/api/encephalon/lobes/capability-catalog')",
       "'defaults': defaults,",
       "'lobe_defaults': {",
       // ⚠️ **音色第三格保留**（否则 F8 连带红 F12 ⇒ ⇒ 变异「牵连别的
@@ -749,7 +749,7 @@ function main() {
 
   const { tel, enc, sources } = collect();
   if (!existsSync(tel) || !existsSync(enc)) {
-    console.log('⚠️ 判不了：兄弟仓没 checkout（telencephalon / encephalon）⇒ ≠ 没问题');
+    console.log('⚠️ 判不了：兄弟仓没 checkout（encephalon / encephalon）⇒ ≠ 没问题');
     process.exit(2);
   }
   const findings = evaluate(sources);

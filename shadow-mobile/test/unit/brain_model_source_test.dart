@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/providers/brain_model_source_provider.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 /// 「大脑模型来源」的解析规则（2026-11-06「大脑是唯一数据源」刀）。
 ///

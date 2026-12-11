@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { startReminderPoller } from '../../src/lib/reminderInbox';
-import type { ReminderNotification } from '../../src/lib/telencephalonClient';
+import type { ReminderNotification } from '../../src/lib/encephalonClient';
 
 function reminder(id: string): ReminderNotification {
   return {
@@ -102,7 +102,7 @@ describe('reminderInbox', () => {
   it('keeps running when the poll itself fails', async () => {
     const listNotifications = vi
       .fn()
-      .mockRejectedValueOnce(new Error('endbrain is down'))
+      .mockRejectedValueOnce(new Error('encephalon is down'))
       .mockResolvedValue([reminder('1')]);
     const ackNotifications = vi.fn().mockResolvedValue(undefined);
     const deliver = vi.fn().mockResolvedValue(true);

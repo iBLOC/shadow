@@ -45,8 +45,8 @@ const IDENTITY = {
   personas: [{ persona: 'persona-ada', role: 'owner' }],
 };
 
-vi.mock('../../lib/telencephalonClient', () => ({
-  telencephalonClient: {
+vi.mock('../../lib/encephalonClient', () => ({
+  encephalonClient: {
     getIdentity: vi.fn(),
     setBaseUrl: vi.fn(),
   },
@@ -61,8 +61,8 @@ describe('identityStore', () => {
   });
 
   it('端脑说背后有人 ⇒ 租户就是那个人格', async () => {
-    const { telencephalonClient } = await import('../../lib/telencephalonClient');
-    vi.mocked(telencephalonClient.getIdentity).mockResolvedValue(IDENTITY);
+    const { encephalonClient } = await import('../../lib/encephalonClient');
+    vi.mocked(encephalonClient.getIdentity).mockResolvedValue(IDENTITY);
     const { useIdentityStore } = await import('../identityStore');
 
     const tenant = await useIdentityStore.getState().resolve();
@@ -76,8 +76,8 @@ describe('identityStore', () => {
   });
 
   it('租户真的落到海马体请求上（记忆读写都在那个桶）', async () => {
-    const { telencephalonClient } = await import('../../lib/telencephalonClient');
-    vi.mocked(telencephalonClient.getIdentity).mockResolvedValue(IDENTITY);
+    const { encephalonClient } = await import('../../lib/encephalonClient');
+    vi.mocked(encephalonClient.getIdentity).mockResolvedValue(IDENTITY);
     const { useIdentityStore } = await import('../identityStore');
     const { hippocampusClient } = await import('../../lib/hippocampusClient');
 
@@ -89,8 +89,8 @@ describe('identityStore', () => {
   });
 
   it('端脑说背后没人 ⇒ 退回 default 桶（老部署不变）', async () => {
-    const { telencephalonClient } = await import('../../lib/telencephalonClient');
-    vi.mocked(telencephalonClient.getIdentity).mockResolvedValue({
+    const { encephalonClient } = await import('../../lib/encephalonClient');
+    vi.mocked(encephalonClient.getIdentity).mockResolvedValue({
       principal: null,
       persona: null,
       device: null,
@@ -107,8 +107,8 @@ describe('identityStore', () => {
   });
 
   it('端脑连不上 ⇒ 保持兜底租户、记下错误、且不标记 resolved（下次还会再试）', async () => {
-    const { telencephalonClient } = await import('../../lib/telencephalonClient');
-    vi.mocked(telencephalonClient.getIdentity).mockRejectedValue(
+    const { encephalonClient } = await import('../../lib/encephalonClient');
+    vi.mocked(encephalonClient.getIdentity).mockRejectedValue(
       new Error('connection refused')
     );
     const { useIdentityStore } = await import('../identityStore');
@@ -121,8 +121,8 @@ describe('identityStore', () => {
   });
 
   it('解析失败之后再来一次会重试（端脑起来就自动切过去）', async () => {
-    const { telencephalonClient } = await import('../../lib/telencephalonClient');
-    vi.mocked(telencephalonClient.getIdentity)
+    const { encephalonClient } = await import('../../lib/encephalonClient');
+    vi.mocked(encephalonClient.getIdentity)
       .mockRejectedValueOnce(new Error('connection refused'))
       .mockResolvedValueOnce(IDENTITY);
     const { useIdentityStore } = await import('../identityStore');
@@ -131,12 +131,12 @@ describe('identityStore', () => {
     const tenant = await useIdentityStore.getState().resolve();
 
     expect(tenant).toBe('persona-ada');
-    expect(telencephalonClient.getIdentity).toHaveBeenCalledTimes(2);
+    expect(encephalonClient.getIdentity).toHaveBeenCalledTimes(2);
   });
 
   it('端脑挂着不回 ⇒ 超时后回退兜底租户（不能永远挂着）', async () => {
-    const { telencephalonClient } = await import('../../lib/telencephalonClient');
-    vi.mocked(telencephalonClient.getIdentity).mockReturnValue(
+    const { encephalonClient } = await import('../../lib/encephalonClient');
+    vi.mocked(encephalonClient.getIdentity).mockReturnValue(
       new Promise(() => {}) // 永远不回
     );
     const { useIdentityStore } = await import('../identityStore');
@@ -151,9 +151,9 @@ describe('identityStore', () => {
   });
 
   it('并发的两次 resolve 只打一次端脑', async () => {
-    const { telencephalonClient } = await import('../../lib/telencephalonClient');
+    const { encephalonClient } = await import('../../lib/encephalonClient');
     let release: (v: typeof IDENTITY) => void = () => {};
-    vi.mocked(telencephalonClient.getIdentity).mockReturnValue(
+    vi.mocked(encephalonClient.getIdentity).mockReturnValue(
       new Promise((resolve) => {
         release = resolve;
       })
@@ -165,23 +165,23 @@ describe('identityStore', () => {
     release(IDENTITY);
     await Promise.all([first, second]);
 
-    expect(telencephalonClient.getIdentity).toHaveBeenCalledTimes(1);
+    expect(encephalonClient.getIdentity).toHaveBeenCalledTimes(1);
   });
 
   it('已经解析过就不再问端脑（看板每次拉取都调它）', async () => {
-    const { telencephalonClient } = await import('../../lib/telencephalonClient');
-    vi.mocked(telencephalonClient.getIdentity).mockResolvedValue(IDENTITY);
+    const { encephalonClient } = await import('../../lib/encephalonClient');
+    vi.mocked(encephalonClient.getIdentity).mockResolvedValue(IDENTITY);
     const { useIdentityStore } = await import('../identityStore');
 
     await useIdentityStore.getState().resolve();
     await useIdentityStore.getState().resolve();
 
-    expect(telencephalonClient.getIdentity).toHaveBeenCalledTimes(1);
+    expect(encephalonClient.getIdentity).toHaveBeenCalledTimes(1);
   });
 
   it('force 会重新问一次端脑（导入账号之后用）', async () => {
-    const { telencephalonClient } = await import('../../lib/telencephalonClient');
-    vi.mocked(telencephalonClient.getIdentity)
+    const { encephalonClient } = await import('../../lib/encephalonClient');
+    vi.mocked(encephalonClient.getIdentity)
       .mockResolvedValueOnce(IDENTITY)
       .mockResolvedValueOnce({ ...IDENTITY, persona: 'persona-bob' });
     const { useIdentityStore } = await import('../identityStore');
@@ -190,13 +190,13 @@ describe('identityStore', () => {
     const tenant = await useIdentityStore.getState().resolve({ force: true });
 
     expect(tenant).toBe('persona-bob');
-    expect(telencephalonClient.getIdentity).toHaveBeenCalledTimes(2);
+    expect(encephalonClient.getIdentity).toHaveBeenCalledTimes(2);
   });
 
   it('端脑答非 2xx 时当失败处理（不把错误当身份）', async () => {
-    const { telencephalonClient } = await import('../../lib/telencephalonClient');
-    vi.mocked(telencephalonClient.getIdentity).mockRejectedValue(
-      new Error('telencephalon 503: Service Unavailable')
+    const { encephalonClient } = await import('../../lib/encephalonClient');
+    vi.mocked(encephalonClient.getIdentity).mockRejectedValue(
+      new Error('encephalon 503: Service Unavailable')
     );
     const { useIdentityStore } = await import('../identityStore');
 

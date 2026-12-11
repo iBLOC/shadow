@@ -138,7 +138,7 @@ export const COMMON_EXCLUDE_DIRS = [
 const COMMON_EXCLUDE_FILES = ['AGENTS.md', 'CHANGELOG.md'];
 
 /**
- * telencephalon 主仓的豁免清单 —— **telencephalon-verify 直接复用它**（同源同契约）。
+ * encephalon 主仓的豁免清单 —— **telencephalon-verify 直接复用它**（同源同契约）。
  *
  * ⚠️ 为什么复用而不是各写一份：两份清单漂了 ⇒ 一边的闸绿了、另一边还在按旧判据跑
  *    ⇒ 「有闸」变成「有闸，但两把不一样」（本项目的老教训）。
@@ -146,7 +146,7 @@ const COMMON_EXCLUDE_FILES = ['AGENTS.md', 'CHANGELOG.md'];
 export const TELEPHALON_ALLOWED = [
   {
     token: 'CORTEX_',
-    reason: '旧环境变量**前缀**（config::env_var(name, &[fallbacks]) 明确支持回退，新的 TELENCEPHALON_* / TELE_* 优先，并打弃用警告）—— 删了会让老部署直接失效。',
+    reason: '旧环境变量**前缀**（config::env_var(name, &[fallbacks]) 明确支持回退，新的 ENCEPHALON_* / TELE_* 优先，并打弃用警告）—— 删了会让老部署直接失效。',
   },
   {
     token: '__cortex_meta_v1__',
@@ -154,7 +154,7 @@ export const TELEPHALON_ALLOWED = [
   },
   {
     token: 'cortex_router',
-    reason: '兼容 shim 模块名 telencephalon::boot::cortex_router —— 是**真模块名**，改了就编不过。',
+    reason: '兼容 shim 模块名 encephalon::boot::cortex_router —— 是**真模块名**，改了就编不过。',
   },
   {
     token: 'from_cortex_id',
@@ -171,32 +171,32 @@ export const TELEPHALON_ALLOWED = [
   {
     token: 'cortex_lobes',
     kind: 'history',
-    reason: '改名史注释里的旧 PG 表名（已 RENAME 成 telencephalon_agents）—— 活代码里只有这一句史证，没有真 SQL。',
+    reason: '改名史注释里的旧 PG 表名（已 RENAME 成 encephalon_agents）—— 活代码里只有这一句史证，没有真 SQL。',
   },
   {
     token: 'cortex_wasm_binaries',
     kind: 'history',
-    reason: '改名史注释里的旧 PG 表名（已 RENAME 成 telencephalon_wasm_binaries，B sweep 后存海马体）。',
+    reason: '改名史注释里的旧 PG 表名（已 RENAME 成 encephalon_wasm_binaries，B sweep 后存海马体）。',
   },
   {
     token: 'cortex_mcp_servers',
     kind: 'history',
-    reason: '改名史注释里的旧 PG 表名（已 RENAME 成 telencephalon_mcp_servers，B sweep 后存海马体）。',
+    reason: '改名史注释里的旧 PG 表名（已 RENAME 成 encephalon_mcp_servers，B sweep 后存海马体）。',
   },
   {
     token: 'cortex_video_sources',
     kind: 'history',
-    reason: '改名史注释里的旧 PG 表名（已 RENAME 成 telencephalon_video_sources，B2d 后存海马体）。',
+    reason: '改名史注释里的旧 PG 表名（已 RENAME 成 encephalon_video_sources，B2d 后存海马体）。',
   },
   {
     token: 'cortex_trust_store',
     kind: 'history',
-    reason: '迁移史注释里的旧表名（已 RENAME 成 telencephalon_trust_store）—— 同一类史证。',
+    reason: '迁移史注释里的旧表名（已 RENAME 成 encephalon_trust_store）—— 同一类史证。',
   },
   {
     token: 'cortex →',
     kind: 'history',
-    reason: 'README 变更记录里的**改名链**（cortex → encephalon → telencephalon）—— 那是历史证据，抹掉就没法说清「现在为什么叫这个」。',
+    reason: 'README 变更记录里的**改名链**（cortex → encephalon → encephalon）—— 那是历史证据，抹掉就没法说清「现在为什么叫这个」。',
   },
   {
     token: 'Cerebral Cortex',
@@ -336,7 +336,7 @@ export const REGISTRY = {
   // shadow / shadow-desktop / shadow-mobile / encephalon：各自仓里有
   // scripts/check-legacy-residue.mjs（薄壳；2026-11-06 改名刀由
   // check-cortex-residue.mjs 改姓）⇒ 本表不重复登记。
-  // telencephalon：仍用旧名 scripts/check-cortex-residue.mjs（独立仓未随本刀改）。
+  // encephalon：仍用旧名 scripts/check-cortex-residue.mjs（独立仓未随本刀改）。
 
   amygdala: {
     scanDirs: ['src', 'tests', 'scripts'],
@@ -346,11 +346,11 @@ export const REGISTRY = {
     allowed: [
       {
         token: 'CORTEX_URL',
-        reason: '**旧环境变量名**（新名 TELENCEPHALON_URL 优先）—— 老部署还在用它，删了会让老部署失效。',
+        reason: '**旧环境变量名**（新名 ENCEPHALON_URL 优先）—— 老部署还在用它，删了会让老部署失效。',
       },
       {
         token: 'CORTEX_ADMIN_KEY',
-        reason: '**旧环境变量名**（新名 TELENCEPHALON_ADMIN_KEY 优先）—— 同上，老部署兼容。',
+        reason: '**旧环境变量名**（新名 ENCEPHALON_ADMIN_KEY 优先）—— 同上，老部署兼容。',
       },
       {
         token: '__cortex_meta_v1__',
@@ -402,7 +402,7 @@ export const REGISTRY = {
     allowed: [
       {
         token: 'cortex_orchestrator',
-        reason: '**serde 反序列化别名**（DecisionMaker::TelencephalonOrchestrator）—— 持久化的历史决策用它这个 tag，删了就加载不了旧数据。',
+        reason: '**serde 反序列化别名**（DecisionMaker::EncephalonOrchestrator）—— 持久化的历史决策用它这个 tag，删了就加载不了旧数据。',
       },
       {
         token: '"cortex"',
@@ -440,14 +440,14 @@ export const REGISTRY = {
     allowed: [
       {
         token: 'CORTEX_URL',
-        reason: '**旧环境变量名**（新名 TELENCEPHALON_URL 优先）—— 老部署还在用它。',
+        reason: '**旧环境变量名**（新名 ENCEPHALON_URL 优先）—— 老部署还在用它。',
       },
       {
         // ⚠️ 2026-12-03 补登记：model_slot.rs 的 LEGACY_ADMIN_KEY_ENV 与 CORTEX_URL
         //    同族（叶区只认旧环境变量 ⇒ 新名优先）⇒ 此前漏登记 ⇒ 跨仓闸把
         //    model_slot.rs 判红（存量真红，本条销账）。
         token: 'CORTEX_ADMIN_KEY',
-        reason: '**旧环境变量名**（新名 TELENCEPHALON_ADMIN_KEY 优先）—— 与 CORTEX_URL 同族的别名契约。',
+        reason: '**旧环境变量名**（新名 ENCEPHALON_ADMIN_KEY 优先）—— 与 CORTEX_URL 同族的别名契约。',
       },
     ],
   },
@@ -460,14 +460,14 @@ export const REGISTRY = {
     allowed: [
       {
         token: 'CORTEX_URL',
-        reason: '**旧环境变量名**（新名 TELENCEPHALON_URL 优先）—— 老部署还在用它。',
+        reason: '**旧环境变量名**（新名 ENCEPHALON_URL 优先）—— 老部署还在用它。',
       },
       {
         // ⚠️ 2026-12-03 补登记：model_slot.rs 的 LEGACY_ADMIN_KEY_ENV 与 CORTEX_URL
         //    同族（叶区只认旧环境变量 ⇒ 新名优先）⇒ 此前漏登记 ⇒ 跨仓闸把
         //    model_slot.rs 判红（存量真红，本条销账）。
         token: 'CORTEX_ADMIN_KEY',
-        reason: '**旧环境变量名**（新名 TELENCEPHALON_ADMIN_KEY 优先）—— 与 CORTEX_URL 同族的别名契约。',
+        reason: '**旧环境变量名**（新名 ENCEPHALON_ADMIN_KEY 优先）—— 与 CORTEX_URL 同族的别名契约。',
       },
     ],
   },
@@ -486,14 +486,14 @@ export const REGISTRY = {
     allowed: [
       {
         token: 'CORTEX_URL',
-        reason: '**旧环境变量名**（新名 TELENCEPHALON_URL 优先）—— 老部署还在用它。',
+        reason: '**旧环境变量名**（新名 ENCEPHALON_URL 优先）—— 老部署还在用它。',
       },
       {
         // ⚠️ 2026-12-03 补登记：model_slot.rs 的 LEGACY_ADMIN_KEY_ENV 与 CORTEX_URL
         //    同族（叶区只认旧环境变量 ⇒ 新名优先）⇒ 此前漏登记 ⇒ 跨仓闸把
         //    model_slot.rs 判红（存量真红，本条销账）。
         token: 'CORTEX_ADMIN_KEY',
-        reason: '**旧环境变量名**（新名 TELENCEPHALON_ADMIN_KEY 优先）—— 与 CORTEX_URL 同族的别名契约。',
+        reason: '**旧环境变量名**（新名 ENCEPHALON_ADMIN_KEY 优先）—— 与 CORTEX_URL 同族的别名契约。',
       },
     ],
   },
@@ -637,8 +637,8 @@ export const REGISTRY = {
     allowed: [],
   },
 
-  // ⚠️ telencephalon-verify = telencephalon 仓的**独立 clone**（detached HEAD，
-  //    另一个会话的工作副本）⇒ 它的判据**跟着 telencephalon 走**（同源 ⇒ 同契约）。
+  // ⚠️ telencephalon-verify = encephalon 仓的**独立 clone**（detached HEAD，
+  //    另一个会话的工作副本）⇒ 它的判据**跟着 encephalon 走**（同源 ⇒ 同契约）。
   //    ⇒ 所以豁免清单**直接复用**主仓那份（不是另抄一份 ⇒ 不会漂）。
   //    ⚠️ 它的基线比主仓**旧**（还留着 boot_cortex_* / cortex_addr 那一代命名）
   //    ⇒ 豁免面比主仓宽 ⇒ 见 TELEPHALON_LEGACY_EXTRA。
@@ -649,11 +649,11 @@ export const REGISTRY = {
     excludeDirs: [...COMMON_EXCLUDE_DIRS, 'migrations-legacy'],
     excludeFiles: [...COMMON_EXCLUDE_FILES, 'check-cortex-residue.sh'],
     allowed: [...TELEPHALON_ALLOWED, ...TELEPHALON_LEGACY_EXTRA, ...TELEPHALON_LEGACY_TESTS],
-    // ⚠️ **不是独立仓**：它的 origin 是 **iBLOC/telencephalon** ⇒ 它是端脑主仓的
+    // ⚠️ **不是独立仓**：它的 origin 是 **iBLOC/encephalon** ⇒ 它是端脑主仓的
     //    一份 clone（detached HEAD 的旧基线）⇒ GitHub 上**没有** telencephalon-verify
     //    这个仓 ⇒ actions/checkout 检不出来。
     ciCheckout: false,
-    ciReason: '它是 iBLOC/telencephalon 的一份 clone（origin 指的是端脑主仓）⇒ GitHub 上没有这个仓名 ⇒ CI 检不出来。',
+    ciReason: '它是 iBLOC/encephalon 的一份 clone（origin 指的是端脑主仓）⇒ GitHub 上没有这个仓名 ⇒ CI 检不出来。',
   },
 
   synapse: {
@@ -664,7 +664,7 @@ export const REGISTRY = {
     allowed: [
       {
         token: 'CORTEX_PUBLIC_URL',
-        reason: '**旧环境变量名**（新名 TELENCEPHALON_PUBLIC_URL 优先）—— 老部署还在用它。',
+        reason: '**旧环境变量名**（新名 ENCEPHALON_PUBLIC_URL 优先）—— 老部署还在用它。',
       },
       {
         // ⚠️ 2026-12-03 补登记：a2a/protocol.rs 的 CORTEX_META_PREFIX 常量值就是它
@@ -702,6 +702,12 @@ export const REGISTRY = {
     ciCheckout: true,
   },
 
+  // ⚠️ 2026-12-12：**端脑这一层已废除**（源码并入大脑仓）⇒ ⇒ 端脑仓**退役**了。
+  //    ⇒ ⇒ 它**不在本表里**（本表＝「家族里仍然活着的仓」⇒ 每一条都要被扫）
+  //    ⇒ ⇒ 但**退役登记仍在**（见下面的 RETIRED_REPOS）⇒ ⇒ 否则跨仓闸会报
+  //    「未登记 ⇒ 残留本闸看不见 ⇒ 阻断」⇒ ⇒ 那正是「端脑已退役」这件事在闸面上
+  //    的正确形状：**认得它，但不再管它**。
+  //    ⚠️ 仓目录**本刀不删**（删仓那一步等用户对主检出落定拍板）。
   'mcp-wasm': {
     // ⚠️ 2026-11-17 实测补上：mcp-wasm 是工作区里的**独立仓**（Rust → WASM）
     //    ⇒ 自动发现认得出它 ⇒ ⇒ 但它**没有登记** ⇒ ⇒ 跨仓闸报「另有 1 个仓未登记
@@ -725,9 +731,30 @@ export const REGISTRY = {
 /** 已经在跑自己那道闸的仓（由它们自己的薄壳 + 自己的 CI 负责） */
 export const SELF_OWNED = new Set([
   'shadow',
-  'telencephalon',
   'encephalon',
 ]);
+
+/**
+ * **已退役的仓**（2026-12-12 起：端脑这一层废除，源码并入大脑仓）。
+ *
+ * ⚠️ **为什么要有这一类** —— 「退役」既不是「还活着」（⇒ 不该再扫它的残留）
+ *    也不是「没登记」（⇒ 会被报成「有闸但漏了仓」⇒ 阻断）。
+ * ⇒ ⇒ 它需要**自己的形状**：**认得它，但不再管它**。
+ *
+ * ⚠️ 为什么不能只写「scanDirs: []」—— 那会让闸扫到 **0 个文件** ⇒ ⇒
+ *    命中判据 ①「扫了 0 个文件 = 判据对着空气跑 = 假绿 ⇒ 阻断」
+ *    ⇒ ⇒ **空扫描面不是「不判」，是「判不了」** ⇒ ⇒ 必须**显式**登记成退役。
+ *
+ * ⚠️ 仓目录**本刀不删**（删仓那一步等用户对主检出落定拍板）⇒ ⇒
+ *    它仍会被自动发现 ⇒ ⇒ 退役登记就是它那一格判读的依据。
+ */
+export const RETIRED_REPOS = {
+  telencephalon: {
+    reason:
+      '**端脑这一层已于 2026-12-12 废除**（src/** 已并入大脑仓 encephalon）⇒ ⇒ 家族面不再有它 ⇒ ⇒ 本闸不再扫它的残留。',
+    mergedInto: 'encephalon',
+  },
+};
 
 /**
  * **CI 检出不了**的仓（本地仓 / 不在 GitHub / 只是某个仓的 clone）。
@@ -736,7 +763,7 @@ export const SELF_OWNED = new Set([
  *   2026-11-04 实测：这三个仓用**已认证的** `gh api repos/iBLOC/<name>` 查过 ⇒ 不存在：
  *     · ibloc-hr-agent —— **没有 origin**（纯本地仓）；
  *     · ibloc-hr-tools —— origin 指向 **gitee.com**；
- *     · telencephalon-verify —— origin 指向 **iBLOC/telencephalon**（它是端脑的 clone）。
+ *     · telencephalon-verify —— origin 指向 **iBLOC/encephalon**（它是端脑的 clone）。
  *   ⇒ 照注册表补 checkout ⇒ CI 直接**失败在 checkout 步骤**（而不是闸红）。
  *   ⇒ 而**无 token 时的 404 不能当判据**（私有仓也是 404）⇒ 必须用认证过的 API 查。
  */
@@ -753,7 +780,7 @@ export const LOCAL_ONLY = Object.fromEntries(
  *    （见 check-cortex-residue-all.mjs 的「CI 清单对账」那一段）⇒
  *    **YAML 少检一个仓 ⇒ 闸自己报红**（而不是 CI 悄悄少扫一半）。
  * ⚠️ SELF_OWNED 的三个仓**不在这里** —— 它们各自的仓里有自己的残留闸 job
- *    （2026-11-04 实测：telencephalon/.github/workflows/ci.yml:711 与
+ *    （2026-11-04 实测：encephalon/.github/workflows/ci.yml:711 与
  *    encephalon/.github/workflows/ci.yml:491 各有一个；job 与闸文件在
  *    2026-11-06 改名刀由 cortex-residue 改姓 legacy-residue）⇒ 不重复检出。
  */

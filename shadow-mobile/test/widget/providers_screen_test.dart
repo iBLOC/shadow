@@ -8,7 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/screens/providers_screen.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'test_helper.dart';
 
 /// 供应商页的**三态**测试 —— ⚠️ 钉的是「读不到 ≠ 没有」。
@@ -18,10 +18,10 @@ import 'test_helper.dart';
 void main() {
   testSetup();
 
-  TelencephalonClient clientReturning(
+  EncephalonClient clientReturning(
     http.Response Function(http.Request req) handler,
   ) {
-    return TelencephalonClient(
+    return EncephalonClient(
       baseUrl: 'http://127.0.0.1:60080',
       client: MockClient((req) async => handler(req)),
     );
@@ -312,7 +312,7 @@ void main() {
     });
 
     // ⚠️ **老脑也不许漏**：不带 `builtin` 字段、只带 `provider_type:
-    // "neuron"` 的那一份（`telencephalon_client.dart` 的 `isBuiltin`
+    // "neuron"` 的那一份（`encephalon_client.dart` 的 `isBuiltin`
     // 同一条口径）⇒ 同样不在。
     testWidgets('⚠️ provider_type=neuron（老脑形状）也不出现', (
       WidgetTester tester,

@@ -49,10 +49,10 @@ export const SHADOW_GETTER = 'shadowHeaders|getApiKey|shadowKey';
  * ⇒ ⇒ 而「红」比漏报**更坑**：会让人去改**已经改对了**的代码 ⇒ ⇒ 引入新 bug。
  */
 export const READ_DOOR_BUILDERS = 'readDoorHeaders|readHeaders|_headers';
-// ⚠️ **`_headers`（移动端）**：telencephalon_client 的读门构建器（影子锁 ∪
+// ⚠️ **`_headers`（移动端）**：encephalon_client 的读门构建器（影子锁 ∪
 // admin，拿不到就不带）—— 裸 `_http.post/delete` 那一族用 `headers: _headers(...)`
 // ⇒ ⇒ 只认桌面两个词元时**就地看失明** ⇒ ⇒ 明明递了两把钥匙却报「必 401」
-// ⇒ ⇒ 假红。移动端四个同名实现（telencephalon／brain_face／documents）全是
+// ⇒ ⇒ 假红。移动端四个同名实现（encephalon／brain_face／documents）全是
 // 同一族（两把都递、空值不下发）⇒ ⇒ 词元全局安全。
 
 /**
@@ -451,7 +451,7 @@ export function jsParamDefault(code, name) {
 }
 
 /**
- * 跨文件追 base —— `useTelencephalonStore.getState().connection.baseUrl` 的
+ * 跨文件追 base —— `useEncephalonStore.getState().connection.baseUrl` 的
  * **那一格住在另一本文件** ⇒ 只在当前文件找赋值 ⇒ 看不见 ⇒ 「判不了」。
  *
  * ⚠️ 判据源是**导入语句本身**（不是文件名猜测）：`import { X } from './y'`
@@ -461,7 +461,7 @@ export function importTargetRel(fileRel, spec) {
   if (!spec.startsWith('.')) return null;
   // ⚠️ **`../` 必须归一**：真现场桌面端每一本文件都写 `from '../../stores/…'`。
   // 旧版只把 spec 接在目录后面（不解析 `..`）⇒ key 变成
-  // `…/AddProviderModal/../../stores/telencephalonStore` ⇒ 查不到 ⇒
+  // `…/AddProviderModal/../../stores/encephalonStore` ⇒ 查不到 ⇒
   // 「不是本文件导入的 store」⇒ 跨文件追 base **整族**假判不了
   // （尺子看不见，不是代码有问题 —— 与 Map 索引／函数体偏移同族）。
   const parts = (fileRel.includes('/') ? fileRel.slice(0, fileRel.lastIndexOf('/')) : '')
@@ -493,7 +493,7 @@ export function importedFrom(fileRel, code, name) {
 }
 
 /**
- * import 的 spec 常常**没有扩展名**（`from './telencephalonStore'），
+ * import 的 spec 常常**没有扩展名**（`from './encephalonStore'），
  * 而闸读过的源码表 keyed 带扩展名 ⇒ 直接查 key ⇒ 「查无此模块」
  * ⇒ ⇒ 跨文件那一跳**假判不了**（尺子看不见，不是代码有问题）。
  * ⇒ 按 `.ts`／`.tsx`／`.js`／`.mjs` 逐一探；都探不到 ⇒ `null`（不猜）。
@@ -644,7 +644,7 @@ export function resolveFaceExpr(code, expr, brain, seen = new Set(), depth = 0, 
   // 「这一跳的面由别处决定」，而不是「找不到 null 的赋值」——后者读起来像代码坏。
   if (/^\s*(?:null|undefined)\s*$/.test(e)) return { face: 'unknown', why: '运行时值（没有写死 host）' };
 
-  // ⚠️ **一支追不到 host ≠ 整条链判不了**：`buildTimeTelencephalonUrl() ?? DEFAULT_…`
+  // ⚠️ **一支追不到 host ≠ 整条链判不了**：`buildTimeEncephalonUrl() ?? DEFAULT_…`
   // 的第一支是运行时配置（没有写死 host），第二支是真 host ⇒ ⇒ 这一发的**面**
   // 由写死的支决定；只有**每一支都**追不到才叫「判不了」。
   // 反过来：只要有一支写死的是**别的进程**的 host ⇒ 「别的面」（顺序就是牙）。
@@ -694,7 +694,7 @@ export function resolveFaceExpr(code, expr, brain, seen = new Set(), depth = 0, 
   }
 
   // zustand 的**选择器**形状：`useXStore((s) => s.connection.baseUrl)` ——
-  // 真现场（`AddProviderModal.tsx:21`／`TelencephalonStatusPage.tsx:38`）就是
+  // 真现场（`AddProviderModal.tsx:21`／`EncephalonStatusPage.tsx:38`）就是
   // 这一写法 ⇒ 只认 `.getState()` 那一支 ⇒ 那三发写操作进「判不了」桶
   // ⇒ 「尺子看不见」的另一半（探测那两发的分母恰恰在这儿）。
   const selector = /^\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*\(\s*\(?([A-Za-z_$][A-Za-z0-9_$]*)\)?\s*=>\s*([A-Za-z_$][A-Za-z0-9_$]*(?:\s*\.\s*[A-Za-z_$][A-Za-z0-9_$]*)*)\s*\)$/.exec(e);
@@ -780,7 +780,7 @@ export function resolveFaceExpr(code, expr, brain, seen = new Set(), depth = 0, 
           if (r2) {
             // ⚠️ `r2.index` 是**函数体里的**偏移，不是**文件里的**偏移。
             // 旧版把它喂给整份文件 ⇒ 切出来的「表达式」其实是**上一行 import
-            // 的括号内容**（真现场：`buildTimeTelencephalonUrl, DEFAULT_TELEENCEPHALON_URL`）
+            // 的括号内容**（真现场：`buildTimeEncephalonUrl, DEFAULT_TELEENCEPHALON_URL`）
             // ⇒ ⇒ 每一处跨文件那一跳都判不了 ⇒ 「假判不了」——
             // 尺子看不见，不是代码有问题（与 Map 索引那一格同族）。
             return resolveFaceExpr(
@@ -1476,7 +1476,7 @@ export function rustChainAttaches(body, builders, sendPos, params = []) {
  *
  * ⚠️⚠️ 这一格是**补二十九**新钉的牙（旧版恒判「来自真源」⇒ 假绿）：
  * 桌面宿主腿里 `identity_import(code, shadow_key)` 的钥匙是**前端递进来的参数**，
- * 而桌面前端**没有**影子锁可配（`telencephalon_http.rs:395` 原话：「桌面前端的
+ * 而桌面前端**没有**影子锁可配（`encephalon_http.rs:395` 原话：「桌面前端的
  * `X-Shadow-Key` 仍然递不出来 ⇒ 它走的是 admin 那一支」）⇒ ⇒ 那一跳挂在
  * `if !shadow_key.trim().is_empty()` 里 ⇒ ⇒ **参数为空时不带钥匙** ⇒ ⇒ 必 401。
  * 「挂了一个条件里的钥匙」与「没挂钥匙」在界面上**长得一模一样**。
@@ -1658,7 +1658,7 @@ export function rustResolveLocal(body, urlText, params) {
   // ⚠️ 真形状常常**跨行**：
   //   let url = format!(
   //       "http://{}/shadow/v1/identity",
-  //       crate::telencephalon_http::DEFAULT_ADDR
+  //       crate::encephalon_http::DEFAULT_ADDR
   //   );
   // ⇒ ⇒ 按「第一个换行」截断 ⇒ 只拿到 `format!(` ⇒ ⇒ 这一发变成「判不了」
   // ⇒ ⇒ 尺子钝（与「按第一个逗号截断 headers」同一族教训）。
@@ -1678,7 +1678,7 @@ export function rustResolveLocal(body, urlText, params) {
 /**
  * 扫 Rust 宿主腿（`src-tauri/src`）。
  * @param {Array<{rel:string, raw:string}>} sources 已读好的文件
- * @param {Array} entries **权威门表**（`telencephalon/src/api/door_policy.txt`）
+ * @param {Array} entries **权威门表**（`encephalon/src/api/door_policy.txt`）
  *   经 `lib/door-policy.mjs` 解析出的镜像条目 —— 不是 providers.rs 那一族路由。
  *
  * ⚠️⚠️ **两遍**：helper 与构建器是**跨文件**的（`brain_get` 住在
@@ -1839,7 +1839,7 @@ export function scanRustHost(sources, entries) {
         //      ⇒ 不是这张门 ⇒ 归「别的面」（不误伤）；
         //   ② fn 体内**有**大脑 base，路径却是运行时值 ⇒ 真「判不了」
         //      ⇒ 照实报告，不许静默丢掉。
-        if (!/DEFAULT_ADDR|brain_base|telencephalon_http/.test(fn.body)) {
+        if (!/DEFAULT_ADDR|brain_base|encephalon_http/.test(fn.body)) {
           other.push({ rel: p.rel, line, route: chain.method + ' (URL 由调用方传入)', why: 'fn 内没有大脑 base 词元 ⇒ 对端是外部地址，不是这张门' });
         } else {
           unknown.push({ rel: p.rel, line, route: chain.method + ' (URL 是运行时值)', why: '对端是大脑，但路径来自运行时值 ⇒ 静态判不了路由' });
@@ -2420,7 +2420,7 @@ export function dartPathOf(expr) {
         (mm, inner, ident) => {
           // ⚠️ 地址也可以是**方法调用**（`${baseUrl()}/api/x`／`${peer.baseUrl()}/v1`）
           // ⇒ 名字尾巴是 `()`，不带它判 ⇒ `baseUrl()` 不是「地址词」 ⇒
-          // 路径变成 `/{}/api/telencephalon/notifications` ⇒ 与门表对不上 ⇒
+          // 路径变成 `/{}/api/encephalon/notifications` ⇒ 与门表对不上 ⇒
           // **真现场被记成「未进门型表」**＝假读数（尺子看不见它声称量的东西）。
           const id = (inner || ident || '').trim().replace(/\(\s*\)$/, '');
           const root = id.split('.')[0].toLowerCase();

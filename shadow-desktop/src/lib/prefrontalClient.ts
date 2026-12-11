@@ -293,10 +293,10 @@ type HttpRequestOptions = {
 };
 
 import { prefrontalUrl } from './platform';
-import { useTelencephalonStore } from '../stores/telencephalonStore';
+import { useEncephalonStore } from '../stores/encephalonStore';
 import { useErrorDialogStore } from '../stores/errorDialogStore';
 import { parseHippocampusErrorCode } from './hippocampusErrorCode';
-import { parseTelencephalonErrorCode } from './telencephalonClient';
+import { parseEncephalonErrorCode } from './encephalonClient';
 import { isIntentionalAbort } from './abort';
 import { readDoorHeaders } from './readDoorHeaders';
 import { adminHeaders } from './adminToken';
@@ -326,7 +326,7 @@ export class PrefrontalRequestError extends Error {
     this.status = status;
     this.body = body;
     this.code = parseHippocampusErrorCode(body);
-    this.numericCode = parseTelencephalonErrorCode(body);
+    this.numericCode = parseEncephalonErrorCode(body);
     Object.setPrototypeOf(this, PrefrontalRequestError.prototype);
   }
 }
@@ -341,7 +341,7 @@ export class PrefrontalClient {
    * ⇒ ⇒ 病根：以前构造函数调 store.setBaseUrl(url)
    * ⇒ ⇒ 而模块加载时 new PrefrontalClient(prefrontalUrl()) 传进去的是**默认值**
    * ⇒ ⇒ ⇒ **每次应用启动都把用户配的端脑地址抹回默认**（而且写回 localStorage）
-   * ⇒ ⇒ ⇒ 同一刻 store.setBaseUrl 还把 telencephalonClient 的地址也改了
+   * ⇒ ⇒ ⇒ 同一刻 store.setBaseUrl 还把 encephalonClient 的地址也改了
    * ⇒ ⇒ ⇒ 两个客户端一起被打回本地（用户配的是远程大脑时 ⇒ 连不上自己的脑）。
    */
   private readonly overrideBaseUrl?: string;
@@ -362,8 +362,8 @@ export class PrefrontalClient {
    */
   private getBaseUrl(): string {
     if (this.overrideBaseUrl) return this.overrideBaseUrl;
-    const telencephalonBase = useTelencephalonStore.getState().connection.baseUrl;
-    if (telencephalonBase) return telencephalonBase;
+    const encephalonBase = useEncephalonStore.getState().connection.baseUrl;
+    if (encephalonBase) return encephalonBase;
     return prefrontalUrl();
   }
 
@@ -380,7 +380,7 @@ export class PrefrontalClient {
   private async doorHeaders(method: string): Promise<Record<string, string>> {
     try {
       if (method === 'GET' || method === 'HEAD') {
-        return await readDoorHeaders(useTelencephalonStore.getState().connection.apiKey);
+        return await readDoorHeaders(useEncephalonStore.getState().connection.apiKey);
       }
       return await adminHeaders();
     } catch {
@@ -407,7 +407,7 @@ export class PrefrontalClient {
           ...options.headers,
           // ⚠️ **端脑的门**：读门 = 影子锁 ∪ admin token；写门 = admin token
           // ⇒ ⇒ **门认哪几把，客户端就递哪几把**（判据源
-          // `telencephalon/src/api/door_policy.txt` ⇒ 实现
+          // `encephalon/src/api/door_policy.txt` ⇒ 实现
           // `security/api_key.rs::verify_read_credential`）。
           // ⇒ ⇒ 之前这个 client **一把钥匙都不带** ⇒ ⇒ 写面（`POST /api/sessions`
           // 是 admin 门 ⇒ `auto` ⇒ POST ⇒ admin）**必然 401**。

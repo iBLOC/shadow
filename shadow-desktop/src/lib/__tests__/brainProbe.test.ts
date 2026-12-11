@@ -3,7 +3,7 @@
  *
  * ## 为什么要有这个文件
  *
- * `telencephalonClient.health()` 抛的是一句**字符串** ⇒ ⇒ 「问不到」与
+ * `encephalonClient.health()` 抛的是一句**字符串** ⇒ ⇒ 「问不到」与
  * 「服务端答了但不是 200」在调用方眼里是同一件事 ⇒ ⇒ 而这一跳**挂住**
  * 的时候，那个 `await` 永远不返回 ⇒ ⇒ 重试循环整个冻住 ⇒ ⇒
  * 「10 秒上界」永远轮不到检查 ⇒ ⇒ 门永远转圈（用户被锁死）。
@@ -13,7 +13,7 @@
  * ## 三条不许省的判据
  *
  * ❶ **形态决定打哪条路**（web ⇒ 身份面；Tauri ⇒ 模型面）；
- * ❷ **与 `telencephalonClient.health()` 逐字同一条路**（同形态下 URL
+ * ❷ **与 `encephalonClient.health()` 逐字同一条路**（同形态下 URL
  *    **完全相同**）⇒ ⇒ 复制的那份规则不许漂移；
  * ❸ **挂住也有答案**（上界到了 ⇒ ⇒ `timeout` ⇒ ⇒ 调用方不被冻住）。
  */
@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 const { probeBrain, brainProbeUrl, BRAIN_PROBE_TIMEOUT_MS } = await import('../brainProbe');
-const { telencephalonClient } = await import('../telencephalonClient');
+const { encephalonClient } = await import('../encephalonClient');
 
 function reply(status: number, body: unknown = {}): Response {
   return {
@@ -67,22 +67,22 @@ describe('探活 —— 形态决定打哪条路', () => {
     );
   });
 
-  it('❶ Tauri 形态 ⇒ 模型面 /api/telencephalon/status', () => {
+  it('❶ Tauri 形态 ⇒ 模型面 /api/encephalon/status', () => {
     expect(brainProbeUrl('http://brain.test', true)).toBe(
-      'http://brain.test/api/telencephalon/status',
+      'http://brain.test/api/encephalon/status',
     );
   });
 });
 
 describe('探活 —— 与 client.health() 同一条路（不许漂移）', () => {
   beforeEach(() => {
-    telencephalonClient.setBaseUrl('http://brain.test');
+    encephalonClient.setBaseUrl('http://brain.test');
   });
 
   it('❷ web 形态 ⇒ 两边打的 URL **逐字相同**', async () => {
-    mockFetch.mockResolvedValue(reply(200, { id: 'telencephalon' }));
+    mockFetch.mockResolvedValue(reply(200, { id: 'encephalon' }));
 
-    await telencephalonClient.health();
+    await encephalonClient.health();
     const clientUrl = urls()[urls().length - 1];
 
     await probeBrain({ baseUrl: 'http://brain.test', tauri: false });
@@ -95,7 +95,7 @@ describe('探活 —— 与 client.health() 同一条路（不许漂移）', () 
     tauri.flag = true;
     mockFetch.mockResolvedValue(reply(200, { neuron_reachable: false }));
 
-    await telencephalonClient.health();
+    await encephalonClient.health();
     const clientUrl = urls()[urls().length - 1];
 
     await probeBrain({ baseUrl: 'http://brain.test', tauri: true });
@@ -158,7 +158,7 @@ describe('探活 —— 上界与形状', () => {
   });
 
   it('❼ 200 ⇒ 就绪', async () => {
-    mockFetch.mockResolvedValue(reply(200, { id: 'telencephalon' }));
+    mockFetch.mockResolvedValue(reply(200, { id: 'encephalon' }));
 
     const result = await probeBrain({ baseUrl: 'http://brain.test' });
 

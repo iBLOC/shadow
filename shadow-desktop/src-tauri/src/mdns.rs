@@ -4,7 +4,7 @@
 //!
 //! ⚠️ **用户裁定（2026-12-04）**：**局域网发现整条删除**（逐字：「局域网发现是
 //! 十分不安全的删除这个功能」）⇒ ⇒ 桌面端**不再自报** `_ibloc-brain._tcp`，
-//! 脑面**只**绑回环（`telencephalon_http::DEFAULT_ADDR`）⇒ ⇒ 局域网里的设备
+//! 脑面**只**绑回环（`encephalon_http::DEFAULT_ADDR`）⇒ ⇒ 局域网里的设备
 //! 既扫不到这台机器、也连不上它 ⇒ ⇒ 「能不能被发现」与「能不能被连上」这两件
 //! 事**都不再成立**（不是「关着不成立」，是**根本没有这一格**）。
 //!
@@ -137,7 +137,7 @@ mod tests {
         // ⚠️ 必须是 **slice**（`&txt[..]`）—— 直接写 `&[...]` 会被推导成
         //    **数组引用**（`&[T; 1]`）⇒ ⇒ mdns-sd 的 `IntoTxtProperties`
         //    只为 `&[T]` 实现 ⇒ ⇒ 编译期报 E0277（实测踩到）。
-        let txt: Vec<(String, String)> = vec![("role".to_string(), "telencephalon".to_string())];
+        let txt: Vec<(String, String)> = vec![("role".to_string(), "encephalon".to_string())];
         let info = ServiceInfo::new(
             &local_type(RESONANCE_SERVICE_TYPE),
             "TEST-BOX",
@@ -152,7 +152,7 @@ mod tests {
         assert_eq!(d.port, 60080);
         assert_eq!(
             d.txt_records.get("role").map(String::as_str),
-            Some("telencephalon")
+            Some("encephalon")
         );
     }
 
@@ -186,7 +186,7 @@ mod tests {
     #[tokio::test]
     async fn resonance_advertise_then_browse_finds_it() {
         let txt: Vec<(String, String)> = vec![
-            ("role".to_string(), "telencephalon".to_string()),
+            ("role".to_string(), "encephalon".to_string()),
             ("ver".to_string(), "1".to_string()),
         ];
         let service = ServiceInfo::new(
@@ -214,7 +214,7 @@ mod tests {
             .iter()
             .find(|s| s.port == 60080)
             .expect("刚自报的那台必须被扫到");
-        assert_eq!(mine.txt_records.get("role").map(String::as_str), Some("telencephalon"));
+        assert_eq!(mine.txt_records.get("role").map(String::as_str), Some("encephalon"));
         assert_eq!(mine.txt_records.get("ver").map(String::as_str), Some("1"));
         // ⚠️ TXT 里**没有**凭据 ⇒ ⇒ 广播面不漏秘密。
         for (k, _) in &mine.txt_records {

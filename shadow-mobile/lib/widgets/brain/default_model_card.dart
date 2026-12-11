@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../generated/l10n/app_localizations.dart';
 import '../../providers/brain_model_source_provider.dart';
-import '../../providers/telencephalon_provider.dart';
+import '../../providers/encephalon_provider.dart';
 import '../../services/encephalon/encephalon_mobile_provider.dart';
 import '../glass_card.dart';
 import 'capability_default_section.dart';
@@ -276,7 +276,7 @@ class _ChatModelRow extends ConsumerWidget {
             if (value == null) return;
             final source = BrainModelSource.parse(value);
             // ⚠️ **本地那一枚：先确保它在 neuron 注册表里真的在**
-            // （注册面 = 端脑 `POST /api/telencephalon/neuron/admin/model`）
+            // （注册面 = 端脑 `POST /api/encephalon/neuron/admin/model`）
             // ⇒ ⇒ 选完就能用，不必等重启（启动扫描只覆盖开机时就在盘上的
             // 那批 ⇒ ⇒ 这一次下载的那枚不在里面 ⇒ ⇒ 注册面是唯一即时
             // 通路）。**注册失败要说真话**（不静默换一枚）。
@@ -463,7 +463,7 @@ class _VisionModelRow extends ConsumerWidget {
   /// **先端脑、后本地**，整份替换 ⇒ 先合并基线（别把别的档抹掉）。
   Future<void> _apply(BuildContext context, WidgetRef ref, String? id) async {
     final l10n = AppLocalizations.of(context)!;
-    final client = ref.read(telencephalonClientProvider);
+    final client = ref.read(encephalonClientProvider);
     final messenger = ScaffoldMessenger.of(context);
 
     final local = ref.read(brainModelSourceProvider).capabilityDefaults;

@@ -2,7 +2,7 @@
 //! docs/benchmark-positioning.md §0) — POST /a2a/tasks/send with
 //! skill routing.
 //!
-//! Wire contract pinned from `telencephalon/src/api/a2a_gateway.rs` +
+//! Wire contract pinned from `encephalon/src/api/a2a_gateway.rs` +
 //! `a2a/skill_router.rs`: the skill is read from `message.metadata.skill`
 //! (top-level `skill` also accepted) and routes to a registered lobe.
 //! Response parsing handles the v0.1 task envelope the gateway returns
@@ -31,7 +31,7 @@ impl EncephalonAgent {
     fn extract_text(v: &Value) -> String {
         // A2A v0.1 task envelope, two shapes:
         //   a) gateway-unwrapped: {id, status:{state,message,...}} (what
-        //      telencephalon a2a_gateway returns for tasks/send)
+        //      encephalon a2a_gateway returns for tasks/send)
         //   b) raw lobe reply: {task: {status: {message}}}
         for envelope in [v, &v["task"]] {
             if let Some(msg) = envelope
@@ -78,7 +78,7 @@ impl AgentAdapter for EncephalonAgent {
             })?;
 
         let url = format!("{}/a2a/tasks/send", self.a2a_base_url.trim_end_matches('/'));
-        // Telencephalon gateway reads `message.metadata.skill`; synapse's
+        // Encephalon gateway reads `message.metadata.skill`; synapse's
         // lobe server reads a top-level `skill` — send both.
         // `answer_contract` is appended so the lobe's system prompt
         // (or in our case the prefrontal v13 chat path) injects the

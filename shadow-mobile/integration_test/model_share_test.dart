@@ -18,7 +18,7 @@ String generateTestPubkey() {
   return base64Encode(bytes);
 }
 
-Future<bool> isTelencephalonReachable() async {
+Future<bool> isEncephalonReachable() async {
   try {
     final response = await http
         .get(Uri.parse('$TELE_ULR/health'))
@@ -51,9 +51,9 @@ void main() {
 
   group('Model Share Flow Integration Tests', () {
     testWidgets('model registration flow', (WidgetTester tester) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_ULR, skipping test');
+        print('Encephalon not reachable on $TELE_ULR, skipping test');
         return;
       }
 
@@ -93,9 +93,9 @@ void main() {
     });
 
     testWidgets('model advertisement flow', (WidgetTester tester) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_ULR, skipping test');
+        print('Encephalon not reachable on $TELE_ULR, skipping test');
         return;
       }
 
@@ -139,9 +139,9 @@ void main() {
     });
 
     testWidgets('model listing flow', (WidgetTester tester) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_ULR, skipping test');
+        print('Encephalon not reachable on $TELE_ULR, skipping test');
         return;
       }
 
@@ -166,9 +166,9 @@ void main() {
     });
 
     testWidgets('local models retrieval flow', (WidgetTester tester) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_ULR, skipping test');
+        print('Encephalon not reachable on $TELE_ULR, skipping test');
         return;
       }
 
@@ -190,9 +190,9 @@ void main() {
     });
 
     testWidgets('discovery start and stop flow', (WidgetTester tester) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_ULR, skipping test');
+        print('Encephalon not reachable on $TELE_ULR, skipping test');
         return;
       }
 
@@ -237,9 +237,9 @@ void main() {
     testWidgets('discovery broadcast and devices flow', (
       WidgetTester tester,
     ) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_ULR, skipping test');
+        print('Encephalon not reachable on $TELE_ULR, skipping test');
         return;
       }
 

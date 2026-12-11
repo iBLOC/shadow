@@ -500,8 +500,8 @@ export function evaluate(sources) {
 
   const contract = sources.contract;
   const copies = sources.copies || {};
-  const endbrainAgui = sources.endbrainAgui || '';
-  const endbrainGateway = sources.endbrainGateway || '';
+  const encephalonAgui = sources.encephalonAgui || '';
+  const encephalonGateway = sources.encephalonGateway || '';
   const desktopTypes = sources.desktopTypes || '';
   const desktopActivity = sources.desktopActivity || '';
   const desktopA2uiClient = sources.desktopA2uiClient || '';
@@ -558,11 +558,11 @@ export function evaluate(sources) {
   // W2 —— 四份副本逐字一致
   const canonical = contract ? canonicalJson(contract) : null;
   const copyLabels = {
-    endbrain: 'telencephalon/tests/fixtures/agui_activity_v1.json',
+    encephalon: 'encephalon/tests/fixtures/agui_activity_v1.json',
     desktop: 'shadow-desktop/src/lib/agui/__tests__/fixtures/agui_activity_v1.json',
     mobile: 'shadow-mobile/test/support/fixtures/agui_activity_v1.json',
   };
-  for (const key of ['endbrain', 'desktop', 'mobile']) {
+  for (const key of ['encephalon', 'desktop', 'mobile']) {
     const copy = copies[key];
     if (!copy) {
       add('W2', copyLabels[key], '副本读不出来 ⇒ ⇒ 对账没有对象');
@@ -575,7 +575,7 @@ export function evaluate(sources) {
 
   // W3 —— 三处字面量一致（端脑 / 桌面端 / 移动端）
   const impls = [
-    ['telencephalon/src/api/shadow/agui.rs', endbrainAgui, 'A2UI_ACTIVITY_TYPE', 'A2UI_ACTIVITY_ID_PREFIX'],
+    ['encephalon/src/api/shadow/agui.rs', encephalonAgui, 'A2UI_ACTIVITY_TYPE', 'A2UI_ACTIVITY_ID_PREFIX'],
     ['shadow-desktop/src/lib/agui/a2uiActivity.ts', desktopActivity, 'A2UI_ACTIVITY_TYPE', 'A2UI_ACTIVITY_ID_PREFIX'],
     ['shadow-mobile/lib/agui/a2ui_activity.dart', mobileActivity, 'a2uiActivityType', 'a2uiActivityIdPrefix'],
   ];
@@ -605,30 +605,30 @@ export function evaluate(sources) {
   }
 
   // W5 —— 端脑产出的 activity 字段**恰为 5 个**
-  const body = rustFnBody(endbrainAgui, 'a2ui_activity');
+  const body = rustFnBody(encephalonAgui, 'a2ui_activity');
   if (!body) {
-    add('W5', 'telencephalon/src/api/shadow/agui.rs', '找不到 a2ui_activity 这个产出函数 ⇒ ⇒ 形状无处可钉');
+    add('W5', 'encephalon/src/api/shadow/agui.rs', '找不到 a2ui_activity 这个产出函数 ⇒ ⇒ 形状无处可钉');
   } else {
     const keys = jsonMacroKeys(body);
     if (canonicalJson(keys.slice().sort()) !== canonicalJson(OFFICIAL_KEYS.slice().sort())) {
-      add('W5', 'telencephalon/src/api/shadow/agui.rs',
+      add('W5', 'encephalon/src/api/shadow/agui.rs',
         'activity 的字段必须逐字是那五个（多一个官方 runtime 可能整个拒）⇒ ⇒ 现在是 ' + keys.join(' / '));
     }
   }
 
   // W6 —— 面只有一份（两条承载共用同一个产出函数）
-  if (hits(endbrainGateway, 'a2ui::render_view(') === 0) {
-    add('W6', 'telencephalon/src/api/a2ui_gateway.rs',
+  if (hits(encephalonGateway, 'a2ui::render_view(') === 0) {
+    add('W6', 'encephalon/src/api/a2ui_gateway.rs',
       'A2A 那条路没有共用 a2ui::render_view ⇒ ⇒ 两条承载各画各的 ⇒ ⇒ 面不再逐字同形');
   }
-  if (hits(endbrainAgui, 'a2ui::render_view(') === 0) {
-    add('W6', 'telencephalon/src/api/shadow/agui.rs',
+  if (hits(encephalonAgui, 'a2ui::render_view(') === 0) {
+    add('W6', 'encephalon/src/api/shadow/agui.rs',
       'AG-UI 那条路没有共用 a2ui::render_view ⇒ ⇒ 两条承载各画各的 ⇒ ⇒ 面不再逐字同形');
   }
 
   // W7 —— **负控**：A2A 那条路仍在（用户裁决「保留 a2a」）
-  if (hits(endbrainGateway, '"/a2a"') === 0) {
-    add('W7', 'telencephalon/src/api/a2ui_gateway.rs',
+  if (hits(encephalonGateway, '"/a2a"') === 0) {
+    add('W7', 'encephalon/src/api/a2ui_gateway.rs',
       '端脑的 /a2a 路由不见了 ⇒ ⇒ 「保留 a2a」那条用户裁决被悄悄删了');
   }
   if (hits(desktopA2uiClient, '/a2a') === 0) {
@@ -641,12 +641,12 @@ export function evaluate(sources) {
   }
 
   // W8 —— 版本口径（AG-UI 固定 v1.0；A2A 仍按客户端声明协商）
-  if (hits(endbrainAgui, 'A2uiVersion::V1_0') === 0) {
-    add('W8', 'telencephalon/src/api/shadow/agui.rs',
+  if (hits(encephalonAgui, 'A2uiVersion::V1_0') === 0) {
+    add('W8', 'encephalon/src/api/shadow/agui.rs',
       'AG-UI 侧的版本必须固定 v1.0（两端客户端都是 v1.0）⇒ ⇒ 现在不是');
   }
-  if (hits(endbrainGateway, 'resolve_version') === 0) {
-    add('W8', 'telencephalon/src/api/a2ui_gateway.rs',
+  if (hits(encephalonGateway, 'resolve_version') === 0) {
+    add('W8', 'encephalon/src/api/a2ui_gateway.rs',
       'A2A 侧必须仍按客户端声明协商版本（resolve_version）⇒ ⇒ 固定 v1.0 会把 v0.8 旧客户端那条路掐断');
   }
 
@@ -657,14 +657,14 @@ export function evaluate(sources) {
   //   端脑造的那个 view 请求体里 part **没带 `kind`** ⇒ ⇒ `a2ui::extract_text`
   //   只认带 kind/type 的 part ⇒ ⇒ 视图认不出来 ⇒ ⇒ **面静默消失**
   //   ⇒ ⇒ 而单元判据与静态闸**全绿** ⇒ ⇒ **失败长得像成功**。
-  const viewReqAt = endbrainAgui.indexOf('let view_req');
+  const viewReqAt = encephalonAgui.indexOf('let view_req');
   if (viewReqAt < 0) {
-    add('W9', 'telencephalon/src/api/shadow/agui.rs',
+    add('W9', 'encephalon/src/api/shadow/agui.rs',
       'AG-UI 那条路里找不到 view 请求体的构造 ⇒ ⇒ 这一格判不了（面怎么来的都没钉住）');
   } else {
-    const viewReq = endbrainAgui.slice(viewReqAt, viewReqAt + 260);
+    const viewReq = encephalonAgui.slice(viewReqAt, viewReqAt + 260);
     if (!/"kind"\s*:\s*"text"/.test(viewReq)) {
-      add('W9', 'telencephalon/src/api/shadow/agui.rs',
+      add('W9', 'encephalon/src/api/shadow/agui.rs',
         'view 请求体里的 part 必须带 `kind:"text"`（官方 part 形状）⇒ ⇒ `a2ui::extract_text` 只认带 kind/type 的 part ⇒ ⇒ 视图认不出来 ⇒ ⇒ 那块面永远不出现');
     }
   }
@@ -700,7 +700,7 @@ export function evaluate(sources) {
 
   const desktopNames = quotedStringsIn(bracketBlockAfter(desktopTypes, 'AGUI_KNOWN_EVENT_TYPES'));
   const mobileNames = quotedStringsIn(bracketBlockAfter(mobileEvents, 'aguiKnownEventTypes'));
-  const endbrainNames = eventTypeLiterals(endbrainAgui);
+  const encephalonNames = eventTypeLiterals(encephalonAgui);
 
   if (upstreamTypes) {
     const subset = (rule, file, names) => {
@@ -712,13 +712,13 @@ export function evaluate(sources) {
     };
     subset('V2', 'shadow-desktop/src/lib/agui/types.ts', desktopNames);
     subset('V3', 'shadow-mobile/lib/agui/agui_events.dart', mobileNames);
-    subset('V4', 'telencephalon/src/api/shadow/agui.rs', endbrainNames);
+    subset('V4', 'encephalon/src/api/shadow/agui.rs', encephalonNames);
   }
 
   // V5 —— 核心六件套：发方必须齐（客户端少一个就挂）
-  const missingCore = CORE_EVENT_TYPES.filter((c) => !endbrainNames.includes(c));
+  const missingCore = CORE_EVENT_TYPES.filter((c) => !encephalonNames.includes(c));
   if (missingCore.length) {
-    add('V5', 'telencephalon/src/api/shadow/agui.rs',
+    add('V5', 'encephalon/src/api/shadow/agui.rs',
       '发方缺核心事件类型（' + missingCore.join(', ') + '）⇒ ⇒ 客户端会挂');
   }
 
@@ -726,12 +726,12 @@ export function evaluate(sources) {
   // 官方口径：resume entries **按 id 配对** ⇒ ⇒ 线上的 `Interrupt.id`
   // 必须是引擎填的那一枚（现编 ⇒ ⇒ 配不上对 ⇒ ⇒ 暂停长得像「能续跑」）。
   const shapes = sources.upstreamShapes;
-  const clientSrc = sources.endbrainClient || '';
+  const clientSrc = sources.encephalonClient || '';
   const busEventSrc = sources.synapseStreamEvent || '';
   const busAgentSrc = sources.synapseWorkflowAgent || '';
   // J 组的新源（端脑的请求面 ＋ driver ＋ synapse 的引擎面 ＋ agent 面）
-  const resumeSrc = sources.endbrainResume || '';
-  const driverSrc = sources.endbrainDriver || '';
+  const resumeSrc = sources.encephalonResume || '';
+  const driverSrc = sources.encephalonDriver || '';
   const engineSrc = sources.synapseEngine || '';
   const agentInfoSrc = sources.synapseAgentInfo || '';
 
@@ -778,31 +778,31 @@ export function evaluate(sources) {
   }
 
   // I2 —— 端脑的暂停 outcome 是官方形状（挂在 RUN_FINISHED 上，不是独立事件）
-  if (hits(endbrainAgui, '"type": "interrupt"') === 0) {
-    add('I2', 'telencephalon/src/api/shadow/agui.rs',
+  if (hits(encephalonAgui, '"type": "interrupt"') === 0) {
+    add('I2', 'encephalon/src/api/shadow/agui.rs',
       'RUN_FINISHED 上没有官方的 interrupt outcome ⇒ ⇒ 暂停要么被当错误（RUN_ERROR）要么被当成功（缺 outcome 即 success）');
   }
-  if (hits(endbrainAgui, '"interrupts":') === 0) {
-    add('I2', 'telencephalon/src/api/shadow/agui.rs',
+  if (hits(encephalonAgui, '"interrupts":') === 0) {
+    add('I2', 'encephalon/src/api/shadow/agui.rs',
       'outcome 里没有 interrupts 数组 ⇒ ⇒ 官方说「an interrupt outcome with nothing to answer」不算合规');
   }
-  if (hits(endbrainAgui, 'agui_interrupt') === 0) {
-    add('I2', 'telencephalon/src/api/shadow/agui.rs',
+  if (hits(encephalonAgui, 'agui_interrupt') === 0) {
+    add('I2', 'encephalon/src/api/shadow/agui.rs',
       'Interrupt 没有唯一的产地（agui_interrupt）⇒ ⇒ 多处各编各的 ⇒ ⇒ 形状迟早漂');
   }
 
   // I3 —— 端脑线上的 Interrupt 字段 ⊆ 官方八字段（id/reason 必须在场）
-  const interruptFn = rustFnBody(endbrainAgui, 'agui_interrupt');
+  const interruptFn = rustFnBody(encephalonAgui, 'agui_interrupt');
   if (!interruptFn) {
-    add('I3', 'telencephalon/src/api/shadow/agui.rs', 'agui_interrupt 函数不见了 ⇒ ⇒ 线上形状没有产地可判');
+    add('I3', 'encephalon/src/api/shadow/agui.rs', 'agui_interrupt 函数不见了 ⇒ ⇒ 线上形状没有产地可判');
   } else {
     const keys = jsonMacroKeys(interruptFn);
     for (const need of OFFICIAL_INTERRUPT_REQUIRED) {
-      if (!keys.includes(need)) add('I3', 'telencephalon/src/api/shadow/agui.rs', 'Interrupt 缺官方必填字段 ' + need);
+      if (!keys.includes(need)) add('I3', 'encephalon/src/api/shadow/agui.rs', 'Interrupt 缺官方必填字段 ' + need);
     }
     const invented = keys.filter((k) => !OFFICIAL_INTERRUPT_FIELDS.includes(k));
     if (invented.length) {
-      add('I3', 'telencephalon/src/api/shadow/agui.rs',
+      add('I3', 'encephalon/src/api/shadow/agui.rs',
         '线上塞了官方没有的字段（' + invented.join(', ') + '）⇒ ⇒ 官方 runtime 可能整个拒 ⇒ ⇒ 面静默消失');
     }
   }
@@ -820,7 +820,7 @@ export function evaluate(sources) {
   //   与「现编 UUID」判在**同一处**，而兜底臂**不在链上** ⇒ ⇒ 合法重构
   //   不误伤、非法现编仍被逮住。
   if (hits(clientSrc, 'AgentStreamEvent::Paused') === 0) {
-    add('I4', 'telencephalon/src/a2a/client.rs',
+    add('I4', 'encephalon/src/a2a/client.rs',
       '对端的暂停没有走 Paused 那条臂 ⇒ ⇒ 引擎的 interruptId 到不了线上 ⇒ ⇒ resume 配不上对');
   } else {
     const arm = segmentBetween(clientSrc, 'AgentStreamEvent::Paused', 'AgentStreamEvent::') || '';
@@ -836,12 +836,12 @@ export function evaluate(sources) {
       if (body) chain += '\n' + body;
     }
     if (chain.indexOf('interrupt_id') < 0) {
-      add('I4', 'telencephalon/src/a2a/client.rs',
+      add('I4', 'encephalon/src/a2a/client.rs',
         'Paused 那条实现链没有把 request.interrupt_id 抄进线上 id ⇒ ⇒ 客户端拿到的 id 对不回引擎');
     }
     // 负控：**这条链上**不许现编 UUID（兜底臂不在链上 ⇒ ⇒ 不会被误伤）。
     if (chain.indexOf('Uuid::new_v4') >= 0) {
-      add('I4', 'telencephalon/src/a2a/client.rs',
+      add('I4', 'encephalon/src/a2a/client.rs',
         'Paused 那条实现链现编了一枚 UUID ⇒ ⇒ 线上的 id 不是引擎那枚（裸 Interrupted 的兜底臂除外——那一版没有官方 id）');
     }
   }
@@ -896,20 +896,20 @@ export function evaluate(sources) {
 
   // J1 —— 官方 `resume` 那一栏必须在端脑的请求面**在场**
   if (hits(resumeSrc, 'pub(super) resume:') === 0 && hits(resumeSrc, 'pub resume:') === 0) {
-    add('J1', 'telencephalon/src/api/shadow/agui.rs',
+    add('J1', 'encephalon/src/api/shadow/agui.rs',
       '官方 `RunAgentInput.resume` 那一栏不在请求面里 ⇒ ⇒ serde 默认**静默忽略** ⇒ ⇒ 客户端按官方形状带来的回答**整段被丢掉**');
   }
   // J1 的第二半：那一栏的四字段（官方 `ResumeEntry`）
   for (const field of ['interrupt_id', 'status', 'payload']) {
     if (hits(resumeSrc, field) === 0) {
-      add('J1', 'telencephalon/src/api/shadow/agui.rs',
+      add('J1', 'encephalon/src/api/shadow/agui.rs',
         '官方 `ResumeEntry` 的字段「' + field + '」不在 ⇒ ⇒ 那一栏的形状没对齐');
     }
   }
 
   // J2 —— **不许把 resume 的 payload 混进 user text**（官方那是两栏）
   if (hits(resumeSrc, 'has_resume') === 0) {
-    add('J2', 'telencephalon/src/api/shadow/agui.rs',
+    add('J2', 'encephalon/src/api/shadow/agui.rs',
       '「只有 resume、没有 user message」那一轮仍被当硬错 ⇒ ⇒ **官方形状的 resume 那一轮会被拒掉**（官方 `messages` 可为空数组）');
   }
 
@@ -936,7 +936,7 @@ export function evaluate(sources) {
   //   另一处（`let resume_answers = …`）⇒ ⇒ 判据照样绿 ⇒ ⇒ 自检当场红
   //   ⇒ ⇒ 这正是「判存在性」与「判那一位」的区别。
   if (hits(driverSrc, 'pub(super) resume_answers:') === 0) {
-    add('J5', 'telencephalon/src/api/shadow.rs',
+    add('J5', 'encephalon/src/api/shadow.rs',
       '端脑 driver 没有接住 `resume` ⇒ ⇒ 那一栏被收了又扔了 ⇒ ⇒ 「收下但不生效」比「没收」更难查');
   }
 
@@ -1066,18 +1066,18 @@ function readSource(label, path, isJson) {
 }
 
 function main() {
-  const end = sibling(REPO_ROOT, 'telencephalon');
+  const end = sibling(REPO_ROOT, 'encephalon');
   const syn = sibling(REPO_ROOT, 'synapse');
   const reads = [
     ['contract', 'fixtures/a2ui/agui_activity_v1.json', join(REPO_ROOT, 'fixtures', 'a2ui', 'agui_activity_v1.json'), true],
-    ['copyEndbrain', 'telencephalon/tests/fixtures/agui_activity_v1.json', join(end, 'tests', 'fixtures', 'agui_activity_v1.json'), true],
+    ['copyEncephalon', 'encephalon/tests/fixtures/agui_activity_v1.json', join(end, 'tests', 'fixtures', 'agui_activity_v1.json'), true],
     ['copyDesktop', 'shadow-desktop/src/lib/agui/__tests__/fixtures/agui_activity_v1.json', join(REPO_ROOT, 'shadow-desktop', 'src', 'lib', 'agui', '__tests__', 'fixtures', 'agui_activity_v1.json'), true],
     ['copyMobile', 'shadow-mobile/test/support/fixtures/agui_activity_v1.json', join(REPO_ROOT, 'shadow-mobile', 'test', 'support', 'fixtures', 'agui_activity_v1.json'), true],
-    ['endbrainAgui', 'telencephalon/src/api/shadow/agui.rs', join(end, 'src', 'api', 'shadow', 'agui.rs'), false],
-    ['endbrainGateway', 'telencephalon/src/api/a2ui_gateway.rs', join(end, 'src', 'api', 'a2ui_gateway.rs'), false],
-    ['endbrainClient', 'telencephalon/src/a2a/client.rs', join(end, 'src', 'a2a', 'client.rs'), false],
-    ['endbrainResume', 'telencephalon/src/api/shadow/agui.rs', join(end, 'src', 'api', 'shadow', 'agui.rs'), false],
-    ['endbrainDriver', 'telencephalon/src/api/shadow.rs', join(end, 'src', 'api', 'shadow.rs'), false],
+    ['encephalonAgui', 'encephalon/src/api/shadow/agui.rs', join(end, 'src', 'api', 'shadow', 'agui.rs'), false],
+    ['encephalonGateway', 'encephalon/src/api/a2ui_gateway.rs', join(end, 'src', 'api', 'a2ui_gateway.rs'), false],
+    ['encephalonClient', 'encephalon/src/a2a/client.rs', join(end, 'src', 'a2a', 'client.rs'), false],
+    ['encephalonResume', 'encephalon/src/api/shadow/agui.rs', join(end, 'src', 'api', 'shadow', 'agui.rs'), false],
+    ['encephalonDriver', 'encephalon/src/api/shadow.rs', join(end, 'src', 'api', 'shadow.rs'), false],
     ['synapseStreamEvent', 'synapse/src/adk/stream/event.rs', join(syn, 'src', 'adk', 'stream', 'event.rs'), false],
     ['synapseWorkflowAgent', 'synapse/src/adk/workflow/agent.rs', join(syn, 'src', 'adk', 'workflow', 'agent.rs'), false],
     ['synapseEngine', 'synapse/src/adk/workflow/engine.rs', join(syn, 'src', 'adk', 'workflow', 'engine.rs'), false],
@@ -1154,7 +1154,7 @@ function selfTest() {
       replace: true,
     },
     copies: {
-      endbrain: {
+      encephalon: {
         type: OFFICIAL_TYPE,
         messageId: OFFICIAL_ID_PREFIX + 'shadow.tasks',
         activityType: OFFICIAL_ACTIVITY_TYPE,
@@ -1176,7 +1176,7 @@ function selfTest() {
         replace: true,
       },
     },
-    endbrainAgui: [
+    encephalonAgui: [
       'const A2UI_ACTIVITY_TYPE: &str = "a2ui-surface";',
       'const A2UI_ACTIVITY_ID_PREFIX: &str = "a2ui-surface-";',
       'fn a2ui_activity(surface_id: &str, ops: Vec<Value>) -> Value {',
@@ -1215,21 +1215,21 @@ function selfTest() {
       '    item',
       '}',
     ].join(NL),
-    endbrainClient: [
-      'fn translate_event(event: AgentStreamEvent, peer_url: &str) -> TelencephalonStreamEvent {',
+    encephalonClient: [
+      'fn translate_event(event: AgentStreamEvent, peer_url: &str) -> EncephalonStreamEvent {',
       '    match event {',
       '        AgentStreamEvent::Paused { request, .. } => translate_paused(&request, peer_url),',
       '        AgentStreamEvent::Error { error, .. } => match error {',
-      '            AgentError::Interrupted => TelencephalonStreamEvent::Interrupt {',
+      '            AgentError::Interrupted => EncephalonStreamEvent::Interrupt {',
       '                id: uuid::Uuid::new_v4().to_string(),',
       '                reason: "agent_interrupted".into(),',
       '            },',
-      '            other => TelencephalonStreamEvent::Error { message: format!("{other}") },',
+      '            other => EncephalonStreamEvent::Error { message: format!("{other}") },',
       '        },',
       '    }',
       '}',
-      'pub fn translate_paused(request: &RequestInput, peer_url: &str) -> TelencephalonStreamEvent {',
-      '    TelencephalonStreamEvent::Interrupt {',
+      'pub fn translate_paused(request: &RequestInput, peer_url: &str) -> EncephalonStreamEvent {',
+      '    EncephalonStreamEvent::Interrupt {',
       '        id: request.interrupt_id.clone(),',
       '        reason: "agent_interrupted".into(),',
       '        message: Some(request.message.clone()),',
@@ -1257,7 +1257,7 @@ function selfTest() {
       '}',
     ].join(NL),
     // J 组的新源（自检夹具必须与真码同形状 ⇒ ⇒ 否则变异打不中）。
-    endbrainResume: [
+    encephalonResume: [
       'pub(super) struct AguiResumeEntry {',
       '    pub(super) interrupt_id: String,',
       '    pub(super) status: String,',
@@ -1271,7 +1271,7 @@ function selfTest() {
       '}',
       'let has_resume = inp.resume.as_ref().map(|r| !r.is_empty()).unwrap_or(false);',
     ].join(NL),
-    endbrainDriver: [
+    encephalonDriver: [
       'pub(super) struct TurnDriverInput {',
       '    pub(super) resume_answers: Option<Vec<ResumeAnswer>>,',
       '}',
@@ -1299,7 +1299,7 @@ function selfTest() {
       '    pub interrupt_id: Option<String>,',
       '}',
     ].join(NL),
-    endbrainGateway: [
+    encephalonGateway: [
       '.route("/a2a", post(a2ui_message_stream))',
       'let version = a2ui_v1::resolve_version(&req, header);',
       'let payloads = a2ui::render_view(&state, &view, version, locale).await;',
@@ -1383,17 +1383,17 @@ function selfTest() {
     ['W3', '桌面端自造了 activity 名', mutate(good, (c) => { c.desktopActivity = "export const A2UI_ACTIVITY_TYPE = 'a2ui-surface-v2';" + NL + "export const A2UI_ACTIVITY_ID_PREFIX = 'a2ui-surface-';"; })],
     ['W4', '桌面端不认这个事件类型', mutate(good, (c) => { c.desktopTypes = 'export const AGUI_KNOWN_EVENT_TYPES = [' + NL + "  'RUN_STARTED'," + NL + '] as const;'; })],
     ['W5', '端脑多塞了一个字段', mutate(good, (c) => {
-      c.endbrainAgui = c.endbrainAgui.replace('        "replace": true,', '        "replace": true,' + NL + '        "surfaceId": surface_id,');
+      c.encephalonAgui = c.encephalonAgui.replace('        "replace": true,', '        "replace": true,' + NL + '        "surfaceId": surface_id,');
     })],
     ['W6', 'A2A 那条路分叉了产出函数', mutate(good, (c) => {
-      c.endbrainGateway = c.endbrainGateway.replace('a2ui::render_view', 'a2ui::render_view_legacy');
+      c.encephalonGateway = c.encephalonGateway.replace('a2ui::render_view', 'a2ui::render_view_legacy');
     })],
     ['W7', 'A2A 那条路被删了', mutate(good, (c) => { c.desktopA2uiClient = "const url = baseUrl + '/api/turn';"; })],
     ['W8', 'A2A 侧固定了 v1.0（v0.8 旧路被掐断）', mutate(good, (c) => {
-      c.endbrainGateway = c.endbrainGateway.replace('a2ui_v1::resolve_version(&req, header)', 'a2ui_v1::A2uiVersion::V1_0');
+      c.encephalonGateway = c.encephalonGateway.replace('a2ui_v1::resolve_version(&req, header)', 'a2ui_v1::A2uiVersion::V1_0');
     })],
     ['W9', 'view 请求体的 part 少了 kind（自己的提取器认不出来 ⇒ ⇒ 面永不出现）', mutate(good, (c) => {
-      c.endbrainAgui = c.endbrainAgui.replace('{ "kind": "text", "text": text }', '{ "text": text }');
+      c.encephalonAgui = c.encephalonAgui.replace('{ "kind": "text", "text": text }', '{ "text": text }');
     })],
     ['V1', '快照里抄错了一个类型（不是大写蛇）', mutate(good, (c) => {
       c.upstreamVocab.eventTypes.push('pause_requested');
@@ -1405,34 +1405,34 @@ function selfTest() {
       c.mobileEvents = c.mobileEvents.replace("  'ACTIVITY_SNAPSHOT',", "  'ACTIVITY_SNAPSHOT'," + NL + "  'PAUSE_REQUESTED',");
     })],
     ['V4', '端脑发了上游没有的事件类型', mutate(good, (c) => {
-      c.endbrainAgui = c.endbrainAgui + NL + 'serde_json::json!({ "type": "PAUSE_REQUESTED" })';
+      c.encephalonAgui = c.encephalonAgui + NL + 'serde_json::json!({ "type": "PAUSE_REQUESTED" })';
     })],
     ['V5', '发方缺了核心事件类型', mutate(good, (c) => {
-      c.endbrainAgui = c.endbrainAgui.replace('serde_json::json!({ "type": "RUN_ERROR" })', 'serde_json::json!({ "type": "RUN_FINISHED" })');
+      c.encephalonAgui = c.encephalonAgui.replace('serde_json::json!({ "type": "RUN_ERROR" })', 'serde_json::json!({ "type": "RUN_FINISHED" })');
     })],
     ['I1', '形状快照漂了（少一个官方字段）', mutate(good, (c) => {
       c.upstreamShapes.interrupt.fields = c.upstreamShapes.interrupt.fields.filter((f) => f !== 'expiresAt');
     })],
     ['I2', '暂停 outcome 退化成 cancelled（暂停长得像「被取消」）', mutate(good, (c) => {
-      c.endbrainAgui = c.endbrainAgui.replace('"type": "interrupt"', '"type": "cancelled"');
+      c.encephalonAgui = c.encephalonAgui.replace('"type": "interrupt"', '"type": "cancelled"');
     })],
     ['I3', '线上塞了官方没有的字段', mutate(good, (c) => {
-      c.endbrainAgui = c.endbrainAgui.replace('        "reason": i.reason,', '        "reason": i.reason,' + NL + '        "expires": "2026-01-01",');
+      c.encephalonAgui = c.encephalonAgui.replace('        "reason": i.reason,', '        "reason": i.reason,' + NL + '        "expires": "2026-01-01",');
     })],
     ['I4', 'Paused 那条臂现编了 UUID（引擎的 id 没到线上）', mutate(good, (c) => {
-      c.endbrainClient = c.endbrainClient.replace('id: request.interrupt_id.clone(),', 'id: uuid::Uuid::new_v4().to_string(),');
+      c.encephalonClient = c.encephalonClient.replace('id: request.interrupt_id.clone(),', 'id: uuid::Uuid::new_v4().to_string(),');
     })],
     ['I4', 'Paused 那条链整个不抄引擎的 id（删掉那行）', mutate(good, (c) => {
-      c.endbrainClient = c.endbrainClient.replace('        id: request.interrupt_id.clone(),' + NL, '');
+      c.encephalonClient = c.encephalonClient.replace('        id: request.interrupt_id.clone(),' + NL, '');
     })],
     ['J1', '官方 resume 那一栏不在请求面里（serde 会静默丢掉）', mutate(good, (c) => {
-      c.endbrainResume = c.endbrainResume.replace('    pub(super) resume: Option<Vec<AguiResumeEntry>>,' + NL, '');
+      c.encephalonResume = c.encephalonResume.replace('    pub(super) resume: Option<Vec<AguiResumeEntry>>,' + NL, '');
     })],
     ['J1', '官方 ResumeEntry 的字段少了一个', mutate(good, (c) => {
-      c.endbrainResume = c.endbrainResume.replace('    pub(super) status: String,' + NL, '');
+      c.encephalonResume = c.encephalonResume.replace('    pub(super) status: String,' + NL, '');
     })],
     ['J2', '「只有 resume」那一轮仍被当硬错', mutate(good, (c) => {
-      c.endbrainResume = c.endbrainResume.replace('let has_resume = inp.resume.as_ref().map(|r| !r.is_empty()).unwrap_or(false);', '');
+      c.encephalonResume = c.encephalonResume.replace('let has_resume = inp.resume.as_ref().map(|r| !r.is_empty()).unwrap_or(false);', '');
     })],
     ['J3', '引擎没有按 id 配对的入口', mutate(good, (c) => {
       c.synapseEngine = c.synapseEngine.replace('pub async fn resume_answering(', 'pub async fn resume_legacy(');
@@ -1444,7 +1444,7 @@ function selfTest() {
       c.synapseAgentInfo = c.synapseAgentInfo.replace('    pub interrupt_id: Option<String>,' + NL, '');
     })],
     ['J5', '端脑 driver 没接住 resume（收了又扔）', mutate(good, (c) => {
-      c.endbrainDriver = c.endbrainDriver.replace('    pub(super) resume_answers: Option<Vec<ResumeAnswer>>,' + NL, '');
+      c.encephalonDriver = c.encephalonDriver.replace('    pub(super) resume_answers: Option<Vec<ResumeAnswer>>,' + NL, '');
     })],
     ['K1', '桌面端判据删了「任务卡真的画出来了」那一条', mutate(good, (c) => {
       c.desktopSurfaceJudge = c.desktopSurfaceJudge.replace("await waitFor(() => expect(screen.getByTestId('a2ui-task-card')).toBeTruthy());", '');

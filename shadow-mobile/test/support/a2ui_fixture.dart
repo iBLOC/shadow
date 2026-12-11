@@ -63,7 +63,7 @@ List<Map<String, Object?>> _eventsOfSse(String sse) {
 
 /// 把一条 A2UI 消息包成端脑那种 **A2A 事件**。
 ///
-/// ⚠️ **形状逐字照端脑**（`telencephalon/src/a2a/a2ui.rs` 的 `a2ui_event`）
+/// ⚠️ **形状逐字照端脑**（`encephalon/src/a2a/a2ui.rs` 的 `a2ui_event`）
 /// ⇒ `result.status.message.parts[]` 里 `kind == "data"` 的那个 part
 /// 的 `data` 才是 A2UI 载荷 ⇒ ⇒ 客户端只认这一处路径。
 Map<String, Object?> a2aEventOf(Map<String, Object?> message) {
@@ -174,7 +174,7 @@ String a2uiSseOf(List<Map<String, Object?>> events) =>
     events.map((e) => 'data: ${jsonEncode(e)}\n\n').join();
 
 /// 端脑的**纯文本**事件（没有 A2UI 载荷）—— 逐字照端脑的形状
-/// （`telencephalon/src/a2a/a2ui.rs` 的 `text_event`）。
+/// （`encephalon/src/a2a/a2ui.rs` 的 `text_event`）。
 Map<String, Object?> a2aTextEventOf(String text) {
   return <String, Object?>{
     'result': <String, Object?>{

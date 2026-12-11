@@ -34,12 +34,12 @@
 
 | crate | 谁强制需要 | 结果 | 备注 |
 |---|---|---|---|
-| `wasmtime` 20 | `synapse`、`telencephalon` | ✅ PASS | 此前被误判为主要风险点 |
-| `synapse` | `encephalon` / `telencephalon` / `diencephalon` | ✅ PASS | 3m21s，`libsynapse.rlib` 25.0 MB |
+| `wasmtime` 20 | `synapse`、`encephalon` | ✅ PASS | 此前被误判为主要风险点 |
+| `synapse` | `encephalon` / `encephalon` / `diencephalon` | ✅ PASS | 3m21s，`libsynapse.rlib` 25.0 MB |
 | `diencephalon` | `encephalon` | ❌ **FAIL** | 见下方「第一个真 blocker」 |
-| `neuron` | `telencephalon` | 未验（形态友好） | `Cargo.toml` 已有 `crate-type = ["staticlib","cdylib","rlib"]`，引擎全部 optional。**注意：没有 wgpu** |
-| `prefrontal` | `telencephalon` | ✅ PASS | 已产出 arm64-v8a `.so`，6/6 JNI 符号齐全 |
-| `hippocampus-storage` | `telencephalon` / `encephalon` | 未验 | 依赖 `lance-graph`（default feature 就开着） |
+| `neuron` | `encephalon` | 未验（形态友好） | `Cargo.toml` 已有 `crate-type = ["staticlib","cdylib","rlib"]`，引擎全部 optional。**注意：没有 wgpu** |
+| `prefrontal` | `encephalon` | ✅ PASS | 已产出 arm64-v8a `.so`，6/6 JNI 符号齐全 |
+| `hippocampus-storage` | `encephalon` / `encephalon` | 未验 | 依赖 `lance-graph`（default feature 就开着） |
 
 ## 第一个真 blocker：`rquickjs-sys` 没有 Android 绑定
 
@@ -91,7 +91,7 @@ x86_64-unknown-linux-musl
    `shadow-mobile/android/app/build.gradle.kts` 的 minSdk 对齐）。
 
 2. **绝不能改被测仓的 `Cargo.lock`。** 兄弟仓普遍有他人未提交的 WIP
-   （`synapse` 8 个文件、`telencephalon` 84 个、`encephalon` 20 个……），
+   （`synapse` 8 个文件、`encephalon` 84 个、`encephalon` 20 个……），
    一次 `cargo build` 重解析就会把 41+ 个无关新包带进来并覆盖别人的 lockfile。
    脚本第一轮用 `--locked`：cargo 宁可报错也不写 lockfile。
 

@@ -7,7 +7,7 @@
  * 响应是 **SSE**。
  *
  * ⚠️ 为什么是 /a2a 而不是 baseUrl 根：端脑的根路径上还有
- * /api/telencephalon/*、/shadow/v1/* 等一堆路由 ⇒ 把 JSON-RPC 塞到根上
+ * /api/encephalon/*、/shadow/v1/* 等一堆路由 ⇒ 把 JSON-RPC 塞到根上
  * 会让「谁是 A2A 入口」变得不清楚。
  *
  * ## v1.0 的两处新增（⚠️ 都是「不说就会退回 v0.8」的地方）
@@ -58,9 +58,9 @@ export class A2uiHttpError extends Error {
 }
 
 export interface A2uiRequestOptions {
-  /** 端脑的基地址（telencephalonClient.getBaseUrl()）。 */
+  /** 端脑的基地址（encephalonClient.getBaseUrl()）。 */
   baseUrl: string;
-  /** 端脑的 shadow key（telencephalonClient.getApiKey()）。空 / undefined ⇒ 不带这个头。 */
+  /** 端脑的 shadow key（encephalonClient.getApiKey()）。空 / undefined ⇒ 不带这个头。 */
   apiKey?: string;
   /** 要看哪个视图。 */
   view: A2uiView;

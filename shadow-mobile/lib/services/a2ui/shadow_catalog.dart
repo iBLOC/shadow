@@ -10,7 +10,7 @@ const String basicCatalogId =
 /// 本仓自建目录 id —— **逐字与端脑一致**。
 ///
 /// ⚠️ 端脑在每个自定义组件上写 `catalogId` 指它
-/// （`telencephalon/src/a2a/a2ui_v1.rs` 的 `SHADOW_CATALOG_ID`）
+/// （`encephalon/src/a2a/a2ui_v1.rs` 的 `SHADOW_CATALOG_ID`）
 /// ⇒ ⇒ 两端必须**一字不差** ⇒ 改一边就要改另一边。
 const String shadowCatalogId =
     'https://raw.githubusercontent.com/iBLOC/shadow/main/a2ui/catalogs/v1/catalog.json';
@@ -45,7 +45,7 @@ final ComponentImplementation taskCardComponent = ComponentImplementation(
       'status': <String, Object?>{
         'type': 'string',
         // ⚠️ **五档** —— 端脑会把 `cancelled` / `overdue` 也发过来
-        // （`telencephalon/src/a2a/a2ui_v1.rs` 的 `task_status_label`）
+        // （`encephalon/src/a2a/a2ui_v1.rs` 的 `task_status_label`）
         // ⇒ ⇒ 枚举少一档 ⇒ 官方 SDK 的校验会**拒掉这条消息**
         // ⇒ ⇒ 界面「什么都没有」⇒ 失败长得像成功。
         'enum': <Object?>[

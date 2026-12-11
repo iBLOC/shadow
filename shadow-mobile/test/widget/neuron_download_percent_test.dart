@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/widgets/models/neuron_download_sheet.dart';
 
 import 'test_helper.dart';
@@ -15,7 +15,7 @@ import 'test_helper.dart';
 /// ⚠️ **替身吃的是真 JSON** ⇒ ⇒ 解析那一段（服务端给的 `percent`）也在
 /// 判据里 ⇒ ⇒ 这一条钉的是「服务端 JSON → 客户端解析 → 界面那一行字」
 /// **整条链**，不是「客户端自己拿字节除一下」。
-class _FakeBrain extends TelencephalonClient {
+class _FakeBrain extends EncephalonClient {
   _FakeBrain() : super(baseUrl: 'http://127.0.0.1:1');
 
   @override
@@ -46,8 +46,8 @@ class _FakeBrain extends TelencephalonClient {
 void main() {
   testSetup();
 
-  Widget app(TelencephalonClient client) => ProviderScope(
-    overrides: [telencephalonClientProvider.overrideWithValue(client)],
+  Widget app(EncephalonClient client) => ProviderScope(
+    overrides: [encephalonClientProvider.overrideWithValue(client)],
     child: MaterialApp(
       localizationsDelegates: const [
         AppLocalizations.delegate,

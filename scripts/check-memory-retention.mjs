@@ -99,7 +99,7 @@ export function evaluate(sources) {
     const section = policy.includes('pub const RETENTION_SECTION: &str = "memory";');
     const key = policy.includes('pub const RETENTION_KEY: &str = "retention_days";');
     if (!section || !key) {
-      add('M1', 'telencephalon/src/memory_policy.rs',
+      add('M1', 'encephalon/src/memory_policy.rs',
         '保留期的配置契约不在（段 `memory` / 键 `retention_days`）⇒ ⇒ 用户没有一格' +
         '可以配置「多久遗忘」⇒ ⇒ 这一族能力等于没有');
     }
@@ -109,13 +109,13 @@ export function evaluate(sources) {
   {
     const parse = segmentBetween(policy, 'pub fn parse_retention_days', 'pub async fn retention_days');
     if (!parse.includes('if days <= 0') || !parse.includes('return None')) {
-      add('M2', 'telencephalon/src/memory_policy.rs',
+      add('M2', 'encephalon/src/memory_policy.rs',
         '保留期解析不是 fail-safe（0／负数必须回落「永不过期」）⇒ ⇒ 一个写坏的' +
         '配置值可能把用户的记忆**全忘掉**⇒ ⇒ 宁可不过期');
     }
     const read = segmentBetween(policy, 'pub async fn retention_days', 'pub fn created_at_of');
     if (!read.includes('Ok(None)') || !read.includes('Err(e)')) {
-      add('M2', 'telencephalon/src/memory_policy.rs',
+      add('M2', 'encephalon/src/memory_policy.rs',
         '读不到配置时没有回落「永不过期」⇒ ⇒ 「因为配置读不到就把记忆忘掉」' +
         '比「暂时没忘」坏得多');
     }
@@ -125,13 +125,13 @@ export function evaluate(sources) {
   {
     const recall = segmentBetween(lobes, 'pub(crate) fn extract_recalled_memories_within', '/// 查询智能体列表');
     if (!recall.includes('memory_policy::is_expired')) {
-      add('M3', 'telencephalon/src/lobes/mod.rs',
+      add('M3', 'encephalon/src/lobes/mod.rs',
         '召回面没有按遗忘窗口筛 ⇒ ⇒ 过了保留期的记忆**还会被想起**⇒ ⇒ ' +
         '用户配的窗口是一句空话');
     }
     const path = segmentBetween(lobes, 'async fn query_memories_with_auth', '/// 从 `/api/search` 回包里挑出');
     if (!path.includes('retention_days')) {
-      add('M3', 'telencephalon/src/lobes/mod.rs',
+      add('M3', 'encephalon/src/lobes/mod.rs',
         '查询路径没有把窗口传下去 ⇒ ⇒ 筛的那一格永远拿不到值');
     }
   }
@@ -140,7 +140,7 @@ export function evaluate(sources) {
   {
     const list = segmentBetween(faces, 'async fn preview_recent', 'async fn preview_consolidator');
     if (!list.includes('memory_policy::is_expired')) {
-      add('M4', 'telencephalon/src/api/hippocampus_public.rs',
+      add('M4', 'encephalon/src/api/hippocampus_public.rs',
         '记忆中心的列表没有按遗忘窗口筛 ⇒ ⇒ 已忘的东西**还列在界面上**');
     }
   }
@@ -149,16 +149,16 @@ export function evaluate(sources) {
   {
     const sweep = segmentBetween(policy, 'pub async fn sweep_expired_memories', 'pub fn spawn_retention_sweep');
     if (!sweep.includes('delete_memory')) {
-      add('M5', 'telencephalon/src/memory_policy.rs',
+      add('M5', 'encephalon/src/memory_policy.rs',
         '清扫没有真的删（只筛不删）⇒ ⇒ 「忘了」只是「不召回」，**数据还在盘上**' +
         '⇒ ⇒ 与「失败长得像成功」同族');
     }
     if (!sweep.includes('IDEA_URI_PREFIX')) {
-      add('M5', 'telencephalon/src/memory_policy.rs',
+      add('M5', 'encephalon/src/memory_policy.rs',
         '清扫没有排除想法行 ⇒ ⇒ 闪念胶囊的想法库会被用户的保留期**顺手删掉**');
     }
     if (!boot.includes('memory_policy::spawn_retention_sweep')) {
-      add('M5', 'telencephalon/src/boot.rs',
+      add('M5', 'encephalon/src/boot.rs',
         '清扫任务**没有接线**（learner daemon 的教训：写了没 spawn ＝ 生产零影响）' +
         '⇒ ⇒ 超期的行永远留在盘上');
     }
@@ -170,12 +170,12 @@ export function evaluate(sources) {
     //   （`judgeSrc` 缺省时回落到 `lobesSrc` ⇒ ⇒ 自检的夹具也能喂）。
     const judge = sources.judgeSrc || sources.lobesSrc || '';
     if (!judge.includes('a_memory_past_the_retention_window_is_not_recalled')) {
-      add('M6', 'telencephalon/src/lobes/mod.rs',
+      add('M6', 'encephalon/src/lobes/mod.rs',
         '「过了窗口的那条不再被想起」的**行为级判据**不在 ⇒ ⇒ 那一格是空的' +
         '也没有人知道（形状闸钉不住「窗口真的生效了」）');
     }
     if (!judge.includes('a_row_without_a_timestamp_is_still_recalled')) {
-      add('M6', 'telencephalon/src/lobes/mod.rs',
+      add('M6', 'encephalon/src/lobes/mod.rs',
         '「没有时间戳的仍然被想起」的**fail-safe 判据**不在 ⇒ ⇒ 老服务端那一格' +
         '（没 created_at）会悄悄把内容丢掉');
     }
@@ -187,7 +187,7 @@ export function evaluate(sources) {
   {
     const memoryResponse = segmentBetween(store, 'pub(crate) struct MemoryResponse', '/// POST /api/search');
     if (!memoryResponse.includes('created_at:')) {
-      add('M1', 'telencephalon/src/hippo_store.rs',
+      add('M1', 'encephalon/src/hippo_store.rs',
         '记忆行上**没有年龄**（MemoryResponse 没反序列化 created_at）⇒ ⇒ 端脑算不出' +
         '哪一行过期 ⇒ ⇒ 窗口那一格没有依据');
     }
@@ -267,7 +267,7 @@ export function evaluate(sources) {
     ];
     for (const [label, ok] of links) {
       if (!ok) {
-        add('M8', 'telencephalon/src/api/hippocampus_public.rs',
+        add('M8', 'encephalon/src/api/hippocampus_public.rs',
           `统计面缺一格 ${label} ⇒ ⇒ 「记忆数」可能把「数不出来」显示成「没有记忆」` +
           '（空语料与失败同形）');
       }
@@ -275,7 +275,7 @@ export function evaluate(sources) {
     // ⚠️ **行为级见证**：写一条记忆 ⇒ ⇒ 统计里**数得到**它。
     const chain = stripComments(sources.e2eSrc || '');
     if (!chain.includes('_stats_memories >= 1')) {
-      add('M8', 'telencephalon/tests/hippocampus_read_tenant_e2e.rs',
+      add('M8', 'encephalon/tests/hippocampus_read_tenant_e2e.rs',
         'E2E 没有「写一条记忆 ⇒ 统计里数得到」的见证 ⇒ ⇒ 那一格恒 0 也没人知道');
     }
   }
@@ -285,13 +285,13 @@ export function evaluate(sources) {
 
 /** 跨仓判据源 —— 每个文件一个 key。 */
 const SOURCE_SPECS = [
-  { key: 'policySrc', repo: 'telencephalon', rel: 'src/memory_policy.rs' },
-  { key: 'lobesSrc', repo: 'telencephalon', rel: 'src/lobes/mod.rs' },
-  { key: 'facesSrc', repo: 'telencephalon', rel: 'src/api/hippocampus_public.rs' },
-  { key: 'bootSrc', repo: 'telencephalon', rel: 'src/boot.rs' },
-  { key: 'storeSrc', repo: 'telencephalon', rel: 'src/hippo_store.rs' },
+  { key: 'policySrc', repo: 'encephalon', rel: 'src/memory_policy.rs' },
+  { key: 'lobesSrc', repo: 'encephalon', rel: 'src/lobes/mod.rs' },
+  { key: 'facesSrc', repo: 'encephalon', rel: 'src/api/hippocampus_public.rs' },
+  { key: 'bootSrc', repo: 'encephalon', rel: 'src/boot.rs' },
+  { key: 'storeSrc', repo: 'encephalon', rel: 'src/hippo_store.rs' },
   // 统计面那格的行为级见证（写一条记忆 ⇒ 数得到）
-  { key: 'e2eSrc', repo: 'telencephalon', rel: 'tests/hippocampus_read_tenant_e2e.rs' },
+  { key: 'e2eSrc', repo: 'encephalon', rel: 'tests/hippocampus_read_tenant_e2e.rs' },
   // 两端设置面（M7）
   { key: 'desktopCardSrc', repo: null, rel: 'shadow-desktop/src/components/settings/MemoryRetentionCard.tsx' },
   { key: 'desktopPageSrc', repo: null, rel: 'shadow-desktop/src/pages/SettingsPage.tsx' },

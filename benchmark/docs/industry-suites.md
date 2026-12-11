@@ -527,7 +527,7 @@ quality_score）、持久化（`FileFlowBlob` save/list_traces）、消费端
 （`learner` 蒸馏 + `solidify` 固化 + 草稿 promote/reject API）齐全，
 **缺的只是摄入口**。落地两件套：
 
-- telencephalon：`POST /api/flows/traces/ingest`（外部 run 落库）+ `GET
+- encephalon：`POST /api/flows/traces/ingest`（外部 run 落库）+ `GET
   /api/flows/traces`（跨源拉取，默认 limit 50）。IngestTraceRequest
   接收 source（producer 身份）/ user_input / trajectory（自由 JSON=
   谁做了什么用了什么工具）/ quality_score / intent_signature（同类

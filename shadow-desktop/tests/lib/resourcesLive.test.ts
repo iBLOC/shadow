@@ -37,13 +37,13 @@ import { createServer, request as httpRequest } from 'node:http';
 import type { Server } from 'node:http';
 import { createHash } from 'node:crypto';
 import { documentsClient } from '../../src/lib/documentsClient';
-import { useTelencephalonStore } from '../../src/stores/telencephalonStore';
+import { useEncephalonStore } from '../../src/stores/encephalonStore';
 
 const LIVE = process.env.SHADOW_LIVE_HIPPOCAMPUS === '1';
 /**
  * ⚠️ **直连模式**（SHADOW_LIVE_HIPPOCAMPUS_DIRECT=1）—— 摘掉代理那一层。
  *
- * 那台端脑**自己**就把海马体挂在 /hippocampus 下（telencephalon/src/api/mod.rs：
+ * 那台端脑**自己**就把海马体挂在 /hippocampus 下（encephalon/src/api/mod.rs：
  * `outer.nest("/hippocampus", h)`）⇒ ⇒ 代理**不需要**了 ⇒ ⇒ 客户端这一发
  * 真的过了端脑的 **nest ＋ 门 ＋ 租户校验** ⇒ ⇒ 这才是「**真端脑里跑**」那一档。
  *
@@ -109,14 +109,14 @@ describe.skipIf(!LIVE)('资源管理 —— 真 hippocampus 服务', () => {
       if (admin) {
         window.localStorage.setItem('shadow-admin-token', admin);
       }
-      useTelencephalonStore.getState().setBaseUrl(SERVER_URL);
+      useEncephalonStore.getState().setBaseUrl(SERVER_URL);
       return;
     }
     await new Promise<void>((resolve) =>
       proxy.listen(PROXY_PORT, '127.0.0.1', () => resolve()),
     );
     // 客户端打的是 {端脑}/hippocampus/... ⇒ ⇒ 端脑地址＝代理地址。
-    useTelencephalonStore.getState().setBaseUrl(
+    useEncephalonStore.getState().setBaseUrl(
       `http://127.0.0.1:${PROXY_PORT}`,
     );
   });

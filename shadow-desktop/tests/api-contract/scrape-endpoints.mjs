@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Static analysis pass over the telencephalon client source that extracts every
+ * Static analysis pass over the encephalon client source that extracts every
  * HTTP endpoint the desktop client depends on. Output is committed at
  * `tests/api-contract/endpoints.json`.
  *
  * Approach: for each file, look at every line that contains `request<`
  * or `fetch(` and grab the next 5 lines as a "window". Inside the window
  * extract:
- *   - the first path literal that begins with `/api/telencephalon/`
+ *   - the first path literal that begins with `/api/encephalon/`
  *   - the first `method:` keyword
  *
  * If no method keyword is found in the window we default to GET. This
@@ -22,11 +22,11 @@ import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..', '..');
 
-const ADMIN_PREFIXES = ['/api/telencephalon/admin/'];
+const ADMIN_PREFIXES = ['/api/encephalon/admin/'];
 
 const SOURCES = [
-  resolve(ROOT, 'src/lib/telencephalonClient.ts'),
-  resolve(ROOT, 'src/pages/TelencephalonStatusPage.tsx'),
+  resolve(ROOT, 'src/lib/encephalonClient.ts'),
+  resolve(ROOT, 'src/pages/EncephalonStatusPage.tsx'),
   resolve(ROOT, 'tests/tauri-e2e/state-reset.ts'),
 ];
 
@@ -74,13 +74,13 @@ for (const src of SOURCES) {
     // Look at the current line plus the next 5 lines for path + method.
     const window = lines.slice(i, i + 6).join('\n');
 
-    // First path literal that begins with /api/telencephalon/.
+    // First path literal that begins with /api/encephalon/.
     const pathMatch =
-      window.match(/['"]([^'"\n]*\/api\/telencephalon\/[^'"\n]*)['"]/) ||
-      window.match(/`([^`\n]*\/api\/telencephalon\/[^`\n]*)`/);
+      window.match(/['"]([^'"\n]*\/api\/encephalon\/[^'"\n]*)['"]/) ||
+      window.match(/`([^`\n]*\/api\/encephalon\/[^`\n]*)`/);
     if (!pathMatch) continue;
     const pathRaw = pathMatch[1];
-    if (!pathRaw.startsWith('/api/telencephalon')) continue;
+    if (!pathRaw.startsWith('/api/encephalon')) continue;
 
     const methodMatch = window.match(/method\s*:\s*['"]?([A-Z]+)['"]?/);
     const method = methodMatch ? methodMatch[1].toUpperCase() : 'GET';

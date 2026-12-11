@@ -47,7 +47,7 @@ android {
     // 消失），真机实测**被平台挡住**了 —— Lance 发布文件靠 `fs::hard_link`，
     // 而 Android 的 SELinux **不允许 App 在自己的数据目录里建硬链接**
     // ⇒ ⇒ 端脑直接起不来 ⇒ ⇒ 移动端改用**文件版**会话存储（端脑侧见
-    // telencephalon/AGENTS.md ㋞ 条）⇒ ⇒ `mobile` 不带 hippocampus，
+    // encephalon/AGENTS.md ㋞ 条）⇒ ⇒ `mobile` 不带 hippocampus，
     // .so 也就留在 159 MB。
     // ⇒ ⇒ 若将来要恢复 hippocampus，armv7 就会多一个阻断：上游
     // lance-core 的 32 位 ARM SIMD 探针（它的 `#[cfg]` 只有 aarch64 /

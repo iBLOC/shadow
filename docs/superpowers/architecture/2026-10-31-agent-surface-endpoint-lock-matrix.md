@@ -1,9 +1,9 @@
 # 端脑面（agent surface）的端点 × 是否该锁 —— 一张可执行的判定表
 
 **日期**: 2026-10-31
-**范围**: `telencephalon::api::router` 合并出来的**全部 127 条路由 / 36 个模块**
+**范围**: `encephalon::api::router` 合并出来的**全部 127 条路由 / 36 个模块**
 （`src/api/*.rs` 的 117 条 ＋ `src/flow/api/mod.rs` 的 10 条 —— 后者在 `flow` feature
-下才 merge，而**移动端带着 `telencephalon/flow` feature** ⇒ 它在移动端那张面上。）
+下才 merge，而**移动端带着 `agent-runtime` feature** ⇒ 它在移动端那张面上。）
 **为什么现在做**: shadow key 那一档只锁了 `/shadow/v1/*`（127 条里的 **10 条**）⇒
 剩下 **117 条**仍对同机任意进程敞开，其中包含「**叶区注册**」「**装 WASM agent**」
 这两条比「换掉身份」更狠的路。
@@ -28,10 +28,10 @@
    ✅ **已修（2026-10-31，admin 会话那档：端脑 `93121d1` / 独立宿主 `7a15359` /
    桌面端 `aa80e43`）** —— 复测（见「二·补·四」）⇒ **admin 类那几条已从
    「不拿凭据就能进」的清单里消失** ⇒ 下面的描述保留为**当时的现场**。
-`verify_admin_token`（`telencephalon/src/security/api_key.rs:7`）与 `verify_shadow_token`
+`verify_admin_token`（`encephalon/src/security/api_key.rs:7`）与 `verify_shadow_token`
 **语义不对称**：shadow 明确把「expected 为空」当**开发模式**放行；admin 却是
 「expected 为空 ⇒ 必须带一个**空头**才算匹配」⇒ **空 `X-Admin-Token:` 头就能过**
-⇒ 整个 `/api/telencephalon/admin/*`（**19 条**）无鉴权。
+⇒ 整个 `/api/encephalon/admin/*`（**19 条**）无鉴权。
 ⚠️ 而**正牌 App 不发这个头 ⇒ 401** ⇒ 移动端的「建 agent / 装 WASM / 管 MCP」
 功能**今天就是坏的**。⇒ **「改成 fail-closed」与「让 App 能用」是同一个原子问题**：
 要么移动端也递一把 admin token（照 shadow key 那套），要么那批端点不该在移动端存在。
@@ -49,9 +49,9 @@
 （即仍欠着的「签发侧接线」`src/acl/` + `credential_signer.rs`）。
 
 ④ **⚠️ admin 保护的端点并不都在 `/admin/` 路径下。**
-`/api/telencephalon/thalamus/query` 与 `/api/telencephalon/thalamus/sensors`
+`/api/encephalon/thalamus/query` 与 `/api/encephalon/thalamus/sensors`
 （`src/api/thalamus.rs`）**各自在 handler 里校验 `X-Admin-Token`**，但它们的路径
-**不在** `/api/telencephalon/admin/` 前缀下 ⇒ ⇒ **按路径前缀做「admin 面」的判断
+**不在** `/api/encephalon/admin/` 前缀下 ⇒ ⇒ **按路径前缀做「admin 面」的判断
 会漏掉这两条** ⇒ ⇒ 「把 admin 鉴权提到 router 层」必须加在**合并之后的那个
 router**（`api::router` 的返回值）上，**而不是每个模块自己的 router 上** ——
 否则逐模块加一遍就会漏。
@@ -59,7 +59,7 @@ router**（`api::router` 的返回值）上，**而不是每个模块自己的 r
 ## 二·补：这张表是怎么验完整性的
 
 表列完后用脚本把源码里 `.route(` 解析出来的**全部唯一路径**逐条与本文档比对
-（`telencephalon/src/api/*.rs` + `telencephalon/src/flow/api/mod.rs`）⇒
+（`encephalon/src/api/*.rs` + `encephalon/src/flow/api/mod.rs`）⇒
 **首轮漏了 8 条**（`PATCH /agents/{name}/config`、`POST /lobes/models`、
 `POST /lobes/reconfigure/{name}`、`POST /thalamus/query`、`POST /flows/{id}/validate`
 、`GET /hippocampus/admin/config`、`GET /thalamus/sensors`、
@@ -76,10 +76,10 @@ router**（`api::router` 的返回值）上，**而不是每个模块自己的 r
 ⇒ 而表过期 = 判定错 = 该锁的没锁。⇒ 现在它在这儿：
 
 ```bash
-node scripts/check-endpoint-matrix.mjs --source C:\Projects\iBLOC\telencephalon
+node scripts/check-endpoint-matrix.mjs --source C:\Projects\iBLOC\encephalon
 ```
 
-它把 `telencephalon/src/api` 与 `src/flow/api/mod.rs` 里的 `.route("…"` 逐条解析出来，
+它把 `encephalon/src/api` 与 `src/flow/api/mod.rs` 里的 `.route("…"` 逐条解析出来，
 与本文档比对 ⇒ **漏了就退出码 1**。
 （它认得这三种成组写法：**后缀** `/…/servers` + `/{id}`、**兄弟** `/…/tools` + `/mcp/agents/…`、
 **通配** `/…/preview/*` ⇒ 不会误报。`--why <路径>` 可以问「这条是被哪条规则算覆盖的」。）
@@ -88,7 +88,7 @@ node scripts/check-endpoint-matrix.mjs --source C:\Projects\iBLOC\telencephalon
 
 | 漏的 | 出处 | 说明 |
 |---|---|---|
-| `GET /api/telencephalon/agents` | `src/api/agents.rs` | 表里写的是 `/api/telencephalon/agents/list`（**那条也在**，`agents_registry.rs`）⇒ **两条并存**，表漏了后者 |
+| `GET /api/encephalon/agents` | `src/api/agents.rs` | 表里写的是 `/api/encephalon/agents/list`（**那条也在**，`agents_registry.rs`）⇒ **两条并存**，表漏了后者 |
 | `POST /a2a` | `src/api/a2ui_gateway.rs` | **2026-10-31 新增**的 A2UI 产出面 ⇒ 已归 B 类并标「**已锁**」 |
 
 ⇒ 复跑结果：**128 条路由 / 122 条唯一路径，0 条未覆盖**。
@@ -124,7 +124,7 @@ node scripts/check-endpoint-matrix.mjs --source C:\Projects\iBLOC\telencephalon
 
 ### ① `dev-admin-key` 让 admin 面**认任何 token** ⇒ 默认安装等于没鉴权
 
-`telencephalon/src/security/api_key.rs:27-30`：
+`encephalon/src/security/api_key.rs:27-30`：
 
 ```rust
 // In development mode with default key, skip verification
@@ -143,7 +143,7 @@ if expected == "dev-admin-key" { return Ok(()); }
 `admin_keeps_the_dev_bypass_for_the_dev_key`，断言 `headers` 为空也该过）
 ⇒ 改它要连测试一起改 ⇒ 而改它**必须同批**把两个宿主的默认凭据换掉
 （桌面端**只有** `issueSubsystemToken` 带 `X-Admin-Token`，
-`shadow-desktop/src/lib/telencephalonClient.ts:1110-1120`；
+`shadow-desktop/src/lib/encephalonClient.ts:1110-1120`；
 **它的 agent 管理请求根本不带那个头**）⇒ 否则桌面端「建 agent」401。
 
 **受控实测**（同一个二进制 `encephalon/target/debug/encephalon-server.exe`，
@@ -178,7 +178,7 @@ if expected == "dev-admin-key" { return Ok(()); }
 ### ③ shadow key 在没配配置文件时是**开发模式** ⇒ ⇒ **步 3 单独做是空操作**
 
 `require_shadow_key`（`src/api/shadow_auth.rs:49`）`expected.is_empty()` ⇒ 全放行；
-而 `boot.rs:116` 的 `TELENCEPHALON_CONFIG` **没有默认路径兜底**（`config/mod.rs` 的
+而 `boot.rs:116` 的 `ENCEPHALON_CONFIG` **没有默认路径兜底**（`config/mod.rs` 的
 `env_var` 只查环境变量，查不到就用默认配置）⇒ **不设它 ⇒ shadow key 必为空**
 ⇒ 桌面端 `shadow_api_key: None`、独立服务器 `BuildOptions::default()` ⇒ **正是这条路径**。
 
@@ -201,11 +201,11 @@ node scripts/check-auth-backdoors.mjs
 
 **当前结果（4 条，位置与上面的实测一一对上）**：
 
-- **A**（放行分支）⇒ `telencephalon/src/security/api_key.rs:28` ——
+- **A**（放行分支）⇒ `encephalon/src/security/api_key.rs:28` ——
   `verify_admin_token` 的 `dev-admin-key` 放行分支
 - **B**（字面量默认凭据）⇒ `encephalon/src/a2a_server.rs:53` ——
   `standalone_admin_token()` 默认凭据是公开字面量
-- **C**（前端硬编码）⇒ `shadow-desktop/src/lib/telencephalonClient.ts:1112` ——
+- **C**（前端硬编码）⇒ `shadow-desktop/src/lib/encephalonClient.ts:1112` ——
   前端默认凭据是公开字面量
 - **C**（前端硬编码）⇒ `shadow-desktop/tests/api-contract/server-check.ts:22` ——
   **契约测试**里也硬编码了这把钥匙 ⇒ 它被当成「契约」在用
@@ -231,9 +231,9 @@ node scripts/check-auth-backdoors.mjs
 
 - **`--bind <ip>`**（独立宿主监听哪）⇒ 默认 `127.0.0.1`（回环）；
   要暴露到局域网 ⇒ `--bind 0.0.0.0`；
-- **`TELENCEPHALON_BIND`**（同上，环境变量这一入口）⇒ 默认回环；
-  要暴露 ⇒ `TELENCEPHALON_BIND=0.0.0.0`；
-- **`telencephalon.bind.http`**（**端脑面在哪** / 自调用打哪）⇒ 默认回环 +
+- **`ENCEPHALON_BIND`**（同上，环境变量这一入口）⇒ 默认回环；
+  要暴露 ⇒ `ENCEPHALON_BIND=0.0.0.0`；
+- **`encephalon.bind.http`**（**端脑面在哪** / 自调用打哪）⇒ 默认回环 +
   60080；要暴露 ⇒ 在配置文件里**显式**写 `0.0.0.0:60080`。
 
 ⚠️ **配置文件不决定独立宿主的暴露面** —— 端脑 YAML 说的是「端脑面在哪」，
@@ -249,7 +249,7 @@ agent 放到局域网上。⇒ ⇒ 两条线各管各的。
 `api/agents_registry.rs` 把它当 **URL 前缀**（⇒ 拼出
 `"0.0.0.0:60080/hippocampus/api/memory"` ⇒ **连 scheme 都没有**）
 ⇒ ⇒ **「配置里的端口」从来没生效过，而且不报错**。
-⇒ 现在统一走 `telencephalon::config::bind`（容错解析器：`host:port` /
+⇒ 现在统一走 `encephalon::config::bind`（容错解析器：`host:port` /
 裸端口 / `:端口` / 空 ⇒ **默认回环**）。
 
 **静态闸**（同源级，和上面那道一样是「打一发抓不全」的补充）：
@@ -302,7 +302,7 @@ admin 面收口那一档（端脑 `93121d1` / 独立宿主 `7a15359` / 桌面端
 **④ 顺带第一次把「两个域是分开的」量出来**（以前只是设计文档里的声明）：
 
 - 带 shadow key 才开：`/shadow/v1/agents`、`/shadow/v1/conversations`；
-- 带 admin token 才开：`/api/telencephalon/admin/agents/installed`；
+- 带 admin token 才开：`/api/encephalon/admin/agents/installed`；
 - 两个都开：`/.well-known/agent.json`（公开的 agent card，**按设计就该开着**）。
 
 ⇒ ⇒ ⇒ **这两把钥匙互不开对方的门** ⇒ ⇒ 这条支持「步 3 选**一把**即可，
@@ -315,7 +315,7 @@ admin 面收口那一档（端脑 `93121d1` / 独立宿主 `7a15359` / 桌面端
 `ModelOnboardingPage.tsx:24`、`AppInitializer.tsx:51`
 ⇒ ⇒ **一把钥匙都没有** ⇒ ⇒ **照那句假设去挂 shadow key 门，
 桌面端的供应商页会当场 401** ⇒ ⇒ ⇒ **步 3a 必须用 admin token**
-（桌面端 `telencephalonClient.request()` 已经统一带它），
+（桌面端 `encephalonClient.request()` 已经统一带它），
 **而且客户端那几处裸 fetch 要补头** ⇒ ⇒ **服务端与客户端必须同一次落地**。
 
 ⚠️ **探针自己也踩过一个读法陷阱**（额外轮把 200 标成 `REACHED` ⇒
@@ -324,10 +324,10 @@ admin 面收口那一档（端脑 `93121d1` / 独立宿主 `7a15359` / 桌面端
 
 ### 二·补·五：「门不能掐断主人」—— 一道门罩整张表是**错的形状**（2026-10-31）
 
-上一笔（`telencephalon a4d0692`）把 providers 面做成「**一张表 + 一道 admin 门**」
+上一笔（`encephalon a4d0692`）把 providers 面做成「**一张表 + 一道 admin 门**」
 （`route_layer(require_admin_token)` 罩住**整张表**）⇒ 那个形状有个致命问题：
 
-- 端脑**自己**经回环打 `POST /api/telencephalon/chat/completions`（**云端代理**
+- 端脑**自己**经回环打 `POST /api/encephalon/chat/completions`（**云端代理**
   —— 它花的是用户配在端脑里的云供应商额度）⇒ 整表罩 admin 门 ⇒
   **主人被自己的门挡住** ⇒ 401；
 - 而那个 401 会被 `lobes::send_chat_completion` 映射成 **5031「检查云供应商的
@@ -342,7 +342,7 @@ admin 面收口那一档（端脑 `93121d1` / 独立宿主 `7a15359` / 桌面端
 
 ⚠️ **实测把「主人会打自己」这件事分成了两种拓扑**（别以为它是假想）：
 
-- **独立端脑服务器**（`telencephalon::server::serve`，绑 60080）⇒ 叶区的
+- **独立端脑服务器**（`encephalon::server::serve`，绑 60080）⇒ 叶区的
   `openai_base_url` 默认就是 `http://localhost:60080` ⇒ ⇒ **打到自己**
   ⇒ ⇒ 主人被门挡住**真的会发生**；
 - **桌面端 / 移动端**（宿主把叶区指向 **neuron 自己的 listener**，
@@ -359,9 +359,9 @@ admin 面收口那一档（端脑 `93121d1` / 独立宿主 `7a15359` / 桌面端
 | **读** | `GET /models/providers` | shadow key **或** admin token | 读的是「这台大脑自己的配置」⇒ shadow 域；回吐的**只有掩码** ⇒ 不泄密；而 shadow key 在桌面端是**可选**的 ⇒ 没配时这个域本来就开着（既有语义）⇒ 「有没有配好模型」的探测**不会**因为门而误判成「没配好」 |
 | **读** | `GET /models/providers/presets` | shadow key **或** admin token | 「这台大脑支持哪些上游」= **能力清单**（目录里**没有密钥**）⇒ 两个客户端都要读（桌面端选预设、移动端选预设）⇒ ⇒ 目录只有**一份**（`synapse::providers::catalog`）⇒ ⇒ 两端**不可能漂** |
 | **写** | 其余 `/models/**` | admin token | 「**谁能重配这台大脑的上游**」⇒ admin 域；shadow key **开不了**它（两个域是分开的） |
-| **主人** | `POST /api/telencephalon/chat/completions` | **进程内内部凭据**（`X-Brain-Internal`）或 admin token | 唯一的合法调用者是端脑自己（实测：桌面端/移动端**一条都不调它**）⇒ 主人必须能过；外人拿不到那把钥匙 |
+| **主人** | `POST /api/encephalon/chat/completions` | **进程内内部凭据**（`X-Brain-Internal`）或 admin token | 唯一的合法调用者是端脑自己（实测：桌面端/移动端**一条都不调它**）⇒ 主人必须能过；外人拿不到那把钥匙 |
 
-**主人那把钥匙**（`telencephalon/src/security/internal_token.rs`）：两枚 uuid v4
+**主人那把钥匙**（`encephalon/src/security/internal_token.rs`）：两枚 uuid v4
 ⇒ 256 位随机，**只活在端脑的内存里** —— 不落盘、不进环境变量、不给客户端
 ⇒ ⇒ 同机别的进程**拿不到**它（比 admin token 更强：admin token 在桌面端
 是落盘的 `admin.key`）⇒ ⇒ 而它**只开这一条**路由 ⇒ 爆炸半径最小。
@@ -370,7 +370,7 @@ admin 面收口那一档（端脑 `93121d1` / 独立宿主 `7a15359` / 桌面端
 （远端那台端脑本来也有它自己的一把）。
 
 **门关着时必须说真话**：主人门关着 ⇒ 回包带标记
-（`telencephalon_door_closed`）⇒ 端脑据此报 **5037（内部错误）**，
+（`encephalon_door_closed`）⇒ 端脑据此报 **5037（内部错误）**，
 **不再**把「门挡住了我」说成「用户的云 key 坏了」（上游真的 401 仍然报 5031
 —— 诊断不能一起改没）。
 
@@ -392,7 +392,7 @@ CORS 管「谁能把响应读走」** ⇒ ⇒ 两根轴**相乘**，缺一根都
 
 ⇒ 2026-10-31 那笔把 `/models/providers` 的明文 LLM key 换成掩码
 （**关掉了 ③**）⇒ 但 **① 还开着** ⇒ ⇒ 其它读接口（会话 / agent 清单 /
-任务 / trace / `/api/telencephalon/logs`）**仍然是敞着的** ⇒ ⇒ 一个网站就能
+任务 / trace / `/api/encephalon/logs`）**仍然是敞着的** ⇒ ⇒ 一个网站就能
 把用户这台大脑的状态读走 ⇒ ⇒ 再叠上「本机端口」这条 ⇒ ⇒ 是一条完整的
 **跨站读取链**。
 
@@ -408,8 +408,8 @@ CORS 管「谁能把响应读走」** ⇒ ⇒ 两根轴**相乘**，缺一根都
     vite preview
   * `tauri://localhost` —— Tauri v2 自定义协议（macOS/Linux）
   * `http://tauri.localhost` —— Tauri v2 自定义协议（Windows）
-* 配置 `telencephalon.cors.allowed_origins` + 环境变量
-  `TELENCEPHALON_CORS_ALLOWED_ORIGINS` ⇒ **并集**，不是覆盖。
+* 配置 `encephalon.cors.allowed_origins` + 环境变量
+  `ENCEPHALON_CORS_ALLOWED_ORIGINS` ⇒ **并集**，不是覆盖。
 * 名单在 **boot 解析完快照进 `AppState`**（与 `admin_token` 同一套路：
   handler 不去抢进程级环境变量）。
 * methods / headers / expose **仍是 Any** ⇒ 那只影响「能发什么 / 能读哪些
@@ -425,7 +425,7 @@ CORS 管「谁能把响应读走」** ⇒ ⇒ 两根轴**相乘**，缺一根都
   `build_full_app`）⇒ ⇒ **白名单层就是最外层** ⇒ ⇒ 端脑面 + neuron 面 +
   海马体面**一起**被它管住。
 * **独立端脑服务器**（`encephalon/src/a2a_server.rs` ⇒
-  `telencephalon_router` + neuron + 海马体）⇒ ⇒ 原来那层
+  `encephalon_router` + neuron + 海马体）⇒ ⇒ 原来那层
   `permissive()` 是**最外层** ⇒ ⇒ 现在换成同一张白名单。
 * **手机 / 嵌入式宿主**（`boot::cortex_router`）⇒ ⇒ **根本没有 CORS 层**
   ⇒ ⇒ 它的请求来自 **Dart**（不是浏览器）⇒ ⇒ **不需要**任何 CORS 允许
@@ -451,15 +451,15 @@ CORS 管「谁能把响应读走」** ⇒ ⇒ 两根轴**相乘**，缺一根都
 
 ## 三、「扩展到整张面」几乎免费 —— 两端都成立
 
-- **移动端**：`TelencephalonClient._headers()`（`shadow-mobile/lib/services/telencephalon/
-  telencephalon_client.dart:679-687`）在 `_apiKey` 非空时**给每一个请求**加 `X-Shadow-Key`
+- **移动端**：`EncephalonClient._headers()`（`shadow-mobile/lib/services/encephalon/
+  encephalon_client.dart:679-687`）在 `_apiKey` 非空时**给每一个请求**加 `X-Shadow-Key`
   ⇒ **锁一旦提到整张面，移动端不用改代码**就自动跟着锁上。
-- **桌面端**（**这条修正了一个流行说法**）：`telencephalonClient.ts:578-585` 同样在
+- **桌面端**（**这条修正了一个流行说法**）：`encephalonClient.ts:578-585` 同样在
   `apiKey` 存在时给**每个**请求加 `X-Shadow-Key`；store 的 `setApiKey` 会同步给 client
-  （`stores/telencephalonStore.ts:71-77`），rehydrate 时也会补设（`:155`）⇒
+  （`stores/encephalonStore.ts:71-77`），rehydrate 时也会补设（`:155`）⇒
   **桌面端也不是「一加锁就全量 401」**。
   ⚠️ 桌面端的 key 来自**用户设置**（持久化在 `connection.apiKey`）⇒ 若端脑的配置文件有
-  key 而 App 的 store 没有，**今天就已经坏了**（`telencephalonClient.ts:557` 那条注释
+  key 而 App 的 store 没有，**今天就已经坏了**（`encephalonClient.ts:557` 那条注释
   警告的就是这件事）。
 
 ⇒ **所以真正要定的边界不是「哪个客户端会 401」，而是「**
@@ -467,9 +467,9 @@ CORS 管「谁能把响应读走」** ⇒ ⇒ 两根轴**相乘**，缺一根都
 WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这是 D 类。
 
 ⚠️ **唯一一个已知地雷**（扩展到整张面时它会**第一个** 401）：
-`PrefrontalClient` 内部**自己 new 了一个不带钥匙的 `TelencephalonClient`**
+`PrefrontalClient` 内部**自己 new 了一个不带钥匙的 `EncephalonClient`**
 （`shadow-mobile/lib/services/prefrontal_client.dart:1621`）⇒ 它 `listFlows()` 打的是
-`/api/telencephalon/flows` ⇒ **要顺手修掉它**（改成注入共享 client）。
+`/api/encephalon/flows` ⇒ **要顺手修掉它**（改成注入共享 client）。
 
 ---
 
@@ -479,52 +479,52 @@ WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这�
 
 | 端点 | 方法 | 模块 | 移动端在用 | 为什么必须锁 |
 |---|---|---|---|---|
-| `/telencephalon/lobes/{name}` | POST | lobe_register | — | **叶区注册** ⇒ 往模型面前塞一条自己写的路（比换身份更狠） |
-| `/api/telencephalon/admin/agents/install` | POST | wasm_install | ✅ | **装 WASM agent** ⇒ 塞一条自己写的执行路径 |
-| `/api/telencephalon/admin/agents/{name}/{version}` | DELETE | wasm_install | ✅ | 卸别人的 agent |
-| `/api/telencephalon/admin/agents/create` | POST | agent_management | ✅ | 建 agent |
-| `/api/telencephalon/admin/agents/register` | POST | agent_management | — | 注册 agent |
-| `/api/telencephalon/admin/agents/generate-description` | POST | llm_description | ✅ | 改 agent 描述 ⇒ 影响模型看到的人设 |
-| `/api/telencephalon/admin/mcp/servers` | POST | mcp_admin | ✅ | **引入外部进程**（MCP server） |
-| `/api/telencephalon/admin/mcp/servers/{id}` | DELETE | mcp_admin | ✅ | 拔掉别人的 MCP server |
-| `/api/telencephalon/admin/mcp/servers/{id}/start` \| `/stop` | POST | mcp_admin | ✅ | 启停外部进程 |
-| `/api/telencephalon/admin/mcp/agents/{name}/servers/{id}` | POST \| DELETE | mcp_admin | ✅ | 给某个 agent 挂/摘 MCP server |
-| `/api/telencephalon/admin/llm/configure` | POST | llm_configure | — | **改 LLM 上游** ⇒ 把流量引到别处 |
-| `/api/telencephalon/admin/token` | POST | subsystem_token_admin | — | **签发子系统 token** ⇒ 提权 |
-| `/api/telencephalon/admin/test/reset` | POST | test_reset | — | **抹掉状态** |
-| `/api/telencephalon/admin/config` | GET,PUT | config_api | — | PUT 改全局配置；GET **可能带出凭据** |
-| `/api/telencephalon/admin/visual-tasks` | POST | visual_task_admin | — | 改视觉任务 |
-| `/api/telencephalon/admin/visual-tasks/{id}` | DELETE | visual_task_admin | — | 删视觉任务 |
-| `/api/telencephalon/chat/completions` | POST | providers | — | 直接烧模型 / 拿模型输出 |
-| `/api/telencephalon/agents/{name}/config` | PATCH | agents | ✅ | **改 agent 配置**（部署方用它设 `affect_policy` 那一类开关） |
-| `/api/telencephalon/lobes/models` | POST | lobe_runtime | ✅ | **下发模型路由** ⇒ 注册远端引擎 + 给叶区定模型 |
-| `/api/telencephalon/lobes/reconfigure/{name}` | POST | lobe_runtime | — | **改叶区的 OpenAI base_url** ⇒ 把某个叶区的模型流量引到别处 |
-| `/api/telencephalon/lobes/placement/{name}` | POST | lobe_runtime | — | **改叶区摆放**（`local` \| `remote`）—— remote 需带对端 A2A url（2026-11-04 补录：`src/api/lobe_runtime.rs`） |
-| `/api/telencephalon/thalamus/query` | POST | thalamus | — | **跑 SQL 查传感器数据**（⚠️ 它**已经**要求 admin token ⇒ 但路径**不在** `/admin/` 下 ⇒ 见第二节 ④） |
-| `/api/telencephalon/prefrontal/dispatch` | POST | prefrontal | — | **执行路径** |
-| ~~`/api/telencephalon/devices/{id}/invoke`~~ | POST | ~~device~~ | — | **已下线**（2026-11-03 随「设备 MCP server」整条下线；下线前它就是「每个入口都要自己记得加闸」的反面样本） |
-| ~~`/api/telencephalon/devices/{id}/tools`~~ | PUT | ~~device~~ | — | **已下线**（同上） |
-| ~~`/api/telencephalon/devices/{id}`~~ | DELETE | ~~device~~ | — | **已下线**（同上） |
-| `/api/telencephalon/thalamus/manage/sensors` | POST | thalamus_public | — | 改传感器配置 |
-| `/api/telencephalon/thalamus/manage/sensors/{name}` | DELETE | thalamus_public | — | 删传感器 |
-| `/api/telencephalon/thalamus/manage/sensors/{name}/config` | PUT | thalamus_public | — | 改传感器配置 |
-| `/api/telencephalon/thalamus/push` | POST | thalamus | — | 往大脑灌数据 |
-| `/api/telencephalon/thalamus/video/push` | POST | thalamus_video | — | 往大脑灌视频帧 |
-| `/api/telencephalon/neuron/admin/model` | POST | neuron_public | — | 换模型 |
-| `/api/telencephalon/neuron/preview/test` | POST | neuron_public | — | **推理测试**（对一枚已下载的本地模型发一次最小真推理：权重加载＋一次前向）⇒ ⇒ 门型 admin（`door_policy.txt` 那条**字面段**比 `preview/*` 通配更具体）⇒ ⇒ 2026-12-04 补录：`src/api/neuron_public.rs` |
-| `/api/telencephalon/hippocampus/admin/memory/reset` | POST | hippocampus_public | ✅ | **完全重置所有记忆**（核按钮：用户**打字**「完全重置」才触发 ⇒ ⇒ 删的是这台大脑**当前身份（租户）**里的全部记忆行 ＋ 本体事实）⇒ ⇒ 门型 admin（`door_policy.txt` 的 `/api/telencephalon/hippocampus/admin/*`）⇒ ⇒ 2026-12-03 补录：`src/api/hippocampus_public.rs` |
-| `/api/telencephalon/soul/{agentId}` | PUT | soul | ✅ | **改这台大脑的人格面**（这个助理是谁、怎么说话）⇒ ⇒ 2026-12-03 补录（上一刀那条路由漏了登记）：`src/api/soul.rs` |
-| `/api/telencephalon/neuron/admin/model/{capability}/{name}` | DELETE | neuron_public | — | 删模型 |
-| `/api/telencephalon/visual-qa/sources-broadcast` | POST | visual_qa_sources_broadcast | — | 广播视觉源 |
-| `/api/telencephalon/visual-qa/snapshot` | POST,GET | visual_snapshot | — | **推/读视觉快照帧**（latest-wins；推帧 = 往大脑内存里塞图片 ⇒ 门型 admin；2026-11-18 补录：`src/api/visual_snapshot.rs`） |
-| `/api/telencephalon/tasks` | POST | tasks_admin | ✅ | 建任务 |
-| `/api/telencephalon/tasks/{id}` | DELETE | tasks_admin | ✅ | 删任务 |
-| `/api/telencephalon/tasks/{id}/confirm` | POST | tasks_admin | ✅ | 确认任务 ⇒ 触发执行 |
-| `/api/telencephalon/tasks/{id}/status` | POST | tasks_admin | ✅ | 改任务状态 |
-| `/api/telencephalon/tasks/{id}/update` | POST | tasks_admin | ✅ | **改任务（标题/状态/优先级/截止时间）** ⇒ 与对话面同一个落库函数 |
-| `/api/telencephalon/notifications/ack` | POST | notifications | ✅ | **确认提醒**（= 「已经送到用户眼前了」）⇒ ⇒ 写门（admin token）⇒ ⇒ 别人不能替你的客户端把提醒标记成已送达 |
-| `/api/telencephalon/video-sources` | PUT | video_source | — | 改视频源 |
-| `/api/telencephalon/video-sources/{id}/probe` | POST | video_source | — | 探测视频源 |
+| `/encephalon/lobes/{name}` | POST | lobe_register | — | **叶区注册** ⇒ 往模型面前塞一条自己写的路（比换身份更狠） |
+| `/api/encephalon/admin/agents/install` | POST | wasm_install | ✅ | **装 WASM agent** ⇒ 塞一条自己写的执行路径 |
+| `/api/encephalon/admin/agents/{name}/{version}` | DELETE | wasm_install | ✅ | 卸别人的 agent |
+| `/api/encephalon/admin/agents/create` | POST | agent_management | ✅ | 建 agent |
+| `/api/encephalon/admin/agents/register` | POST | agent_management | — | 注册 agent |
+| `/api/encephalon/admin/agents/generate-description` | POST | llm_description | ✅ | 改 agent 描述 ⇒ 影响模型看到的人设 |
+| `/api/encephalon/admin/mcp/servers` | POST | mcp_admin | ✅ | **引入外部进程**（MCP server） |
+| `/api/encephalon/admin/mcp/servers/{id}` | DELETE | mcp_admin | ✅ | 拔掉别人的 MCP server |
+| `/api/encephalon/admin/mcp/servers/{id}/start` \| `/stop` | POST | mcp_admin | ✅ | 启停外部进程 |
+| `/api/encephalon/admin/mcp/agents/{name}/servers/{id}` | POST \| DELETE | mcp_admin | ✅ | 给某个 agent 挂/摘 MCP server |
+| `/api/encephalon/admin/llm/configure` | POST | llm_configure | — | **改 LLM 上游** ⇒ 把流量引到别处 |
+| `/api/encephalon/admin/token` | POST | subsystem_token_admin | — | **签发子系统 token** ⇒ 提权 |
+| `/api/encephalon/admin/test/reset` | POST | test_reset | — | **抹掉状态** |
+| `/api/encephalon/admin/config` | GET,PUT | config_api | — | PUT 改全局配置；GET **可能带出凭据** |
+| `/api/encephalon/admin/visual-tasks` | POST | visual_task_admin | — | 改视觉任务 |
+| `/api/encephalon/admin/visual-tasks/{id}` | DELETE | visual_task_admin | — | 删视觉任务 |
+| `/api/encephalon/chat/completions` | POST | providers | — | 直接烧模型 / 拿模型输出 |
+| `/api/encephalon/agents/{name}/config` | PATCH | agents | ✅ | **改 agent 配置**（部署方用它设 `affect_policy` 那一类开关） |
+| `/api/encephalon/lobes/models` | POST | lobe_runtime | ✅ | **下发模型路由** ⇒ 注册远端引擎 + 给叶区定模型 |
+| `/api/encephalon/lobes/reconfigure/{name}` | POST | lobe_runtime | — | **改叶区的 OpenAI base_url** ⇒ 把某个叶区的模型流量引到别处 |
+| `/api/encephalon/lobes/placement/{name}` | POST | lobe_runtime | — | **改叶区摆放**（`local` \| `remote`）—— remote 需带对端 A2A url（2026-11-04 补录：`src/api/lobe_runtime.rs`） |
+| `/api/encephalon/thalamus/query` | POST | thalamus | — | **跑 SQL 查传感器数据**（⚠️ 它**已经**要求 admin token ⇒ 但路径**不在** `/admin/` 下 ⇒ 见第二节 ④） |
+| `/api/encephalon/prefrontal/dispatch` | POST | prefrontal | — | **执行路径** |
+| ~~`/api/encephalon/devices/{id}/invoke`~~ | POST | ~~device~~ | — | **已下线**（2026-11-03 随「设备 MCP server」整条下线；下线前它就是「每个入口都要自己记得加闸」的反面样本） |
+| ~~`/api/encephalon/devices/{id}/tools`~~ | PUT | ~~device~~ | — | **已下线**（同上） |
+| ~~`/api/encephalon/devices/{id}`~~ | DELETE | ~~device~~ | — | **已下线**（同上） |
+| `/api/encephalon/thalamus/manage/sensors` | POST | thalamus_public | — | 改传感器配置 |
+| `/api/encephalon/thalamus/manage/sensors/{name}` | DELETE | thalamus_public | — | 删传感器 |
+| `/api/encephalon/thalamus/manage/sensors/{name}/config` | PUT | thalamus_public | — | 改传感器配置 |
+| `/api/encephalon/thalamus/push` | POST | thalamus | — | 往大脑灌数据 |
+| `/api/encephalon/thalamus/video/push` | POST | thalamus_video | — | 往大脑灌视频帧 |
+| `/api/encephalon/neuron/admin/model` | POST | neuron_public | — | 换模型 |
+| `/api/encephalon/neuron/preview/test` | POST | neuron_public | — | **推理测试**（对一枚已下载的本地模型发一次最小真推理：权重加载＋一次前向）⇒ ⇒ 门型 admin（`door_policy.txt` 那条**字面段**比 `preview/*` 通配更具体）⇒ ⇒ 2026-12-04 补录：`src/api/neuron_public.rs` |
+| `/api/encephalon/hippocampus/admin/memory/reset` | POST | hippocampus_public | ✅ | **完全重置所有记忆**（核按钮：用户**打字**「完全重置」才触发 ⇒ ⇒ 删的是这台大脑**当前身份（租户）**里的全部记忆行 ＋ 本体事实）⇒ ⇒ 门型 admin（`door_policy.txt` 的 `/api/encephalon/hippocampus/admin/*`）⇒ ⇒ 2026-12-03 补录：`src/api/hippocampus_public.rs` |
+| `/api/encephalon/soul/{agentId}` | PUT | soul | ✅ | **改这台大脑的人格面**（这个助理是谁、怎么说话）⇒ ⇒ 2026-12-03 补录（上一刀那条路由漏了登记）：`src/api/soul.rs` |
+| `/api/encephalon/neuron/admin/model/{capability}/{name}` | DELETE | neuron_public | — | 删模型 |
+| `/api/encephalon/visual-qa/sources-broadcast` | POST | visual_qa_sources_broadcast | — | 广播视觉源 |
+| `/api/encephalon/visual-qa/snapshot` | POST,GET | visual_snapshot | — | **推/读视觉快照帧**（latest-wins；推帧 = 往大脑内存里塞图片 ⇒ 门型 admin；2026-11-18 补录：`src/api/visual_snapshot.rs`） |
+| `/api/encephalon/tasks` | POST | tasks_admin | ✅ | 建任务 |
+| `/api/encephalon/tasks/{id}` | DELETE | tasks_admin | ✅ | 删任务 |
+| `/api/encephalon/tasks/{id}/confirm` | POST | tasks_admin | ✅ | 确认任务 ⇒ 触发执行 |
+| `/api/encephalon/tasks/{id}/status` | POST | tasks_admin | ✅ | 改任务状态 |
+| `/api/encephalon/tasks/{id}/update` | POST | tasks_admin | ✅ | **改任务（标题/状态/优先级/截止时间）** ⇒ 与对话面同一个落库函数 |
+| `/api/encephalon/notifications/ack` | POST | notifications | ✅ | **确认提醒**（= 「已经送到用户眼前了」）⇒ ⇒ 写门（admin token）⇒ ⇒ 别人不能替你的客户端把提醒标记成已送达 |
+| `/api/encephalon/video-sources` | PUT | video_source | — | 改视频源 |
+| `/api/encephalon/video-sources/{id}/probe` | POST | video_source | — | 探测视频源 |
 | `/api/flows` | POST | flow | ✅ | 建工作流 |
 | `/api/flows/{id}` | DELETE | flow | — | 删工作流 |
 | `/api/flows/{id}/run` | POST | flow | ✅ | **执行一条工作流** ⇒ 移动端每天在用 |
@@ -532,8 +532,8 @@ WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这�
 | `/api/flows/draft/{id}/promote` | POST | flow | ✅ | 把草稿转正 ⇒ 进正式执行路径 |
 | `/api/flows/draft/{id}/reject` | POST | flow | ✅ | 驳回草稿 |
 | `/api/flows/{id}/resume` | POST | flow | ✅ | **恢复一条暂停的工作流**（暂停→恢复链 2026-11-19/20 闭合：回包里的 `interruptId` 逐字抄自引擎，答案按 id 配对 ⇒ 执行权重与 `/run` 同级）⇒ ⇒ 2026-11-29 补录：`src/flow/api/mod.rs` |
-| `/api/telencephalon/data/task` | POST | data_task | ✅ | **跑本体「数据任务」**（桌面本体页与移动端本体客户端都在用 ⇒ 递叶区 agent 执行 ⇒ 有模型消耗与写副作用）⇒ ⇒ 2026-11-29 补录：`src/api/data_task.rs` |
-| `/api/telencephalon/images/generations` | POST | images | ✅ | **出图**（烧云额度；key 密封在端脑 ⇒ 客户端不许直连 provider）⇒ 与 `videos/generations` 同族（出图一步、视频两步）⇒ ⇒ 2026-11-29 补录：`src/api/images.rs` |
+| `/api/encephalon/data/task` | POST | data_task | ✅ | **跑本体「数据任务」**（桌面本体页与移动端本体客户端都在用 ⇒ 递叶区 agent 执行 ⇒ 有模型消耗与写副作用）⇒ ⇒ 2026-11-29 补录：`src/api/data_task.rs` |
+| `/api/encephalon/images/generations` | POST | images | ✅ | **出图**（烧云额度；key 密封在端脑 ⇒ 客户端不许直连 provider）⇒ 与 `videos/generations` 同族（出图一步、视频两步）⇒ ⇒ 2026-11-29 补录：`src/api/images.rs` |
 | `/models/capability-overrides` | PUT | providers | ✅ | **人工覆盖「能力 → 模型」分档**（写门 `admin_door` 已就位 ⇒ 改这一格改变分档与叶区匹配行为）⇒ ⇒ 2026-11-29 补录：`src/api/providers.rs` |
 | `/models/providers` | POST | providers | — | 加 provider |
 | `/models/providers/{id}` | PUT,DELETE | providers | — | 改/删 provider（含 api_key） |
@@ -543,16 +543,16 @@ WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这�
 | `/models/providers/{id}/reveal` | POST | providers | — | **只有 admin 能开**（`admin_door`）⇒ 回吐 provider 的**真实密钥** ⇒ ⇒ 「导出到另一个工具的凭据文件」这条路 ⇒ ⇒ **必须锁**（2026-11-05 补录：`src/api/providers.rs`） |
 | `/models/providers/preview` | POST | providers | — | **无状态**预览模型列表（外连，**不落盘、不进列表**）⇒ 「测试并获取模型」按钮 |
 | `/models/{provider_id}/{model_id}` | DELETE | providers | — | 删模型 |
-| `/api/telencephalon/config/{section}/{key}` | PUT,DELETE | config_api | — | **改/删这台大脑的配置**（端脑 / 丘脑 / neuron / 云端供应商 / MCP 的运行数据与配置都在 Turso 里 ⇒ 不在海马体里）⇒ ⚠️ 回包里的秘密项是**掩码**；⚠️ 仅带 Turso 的构建有这张面 |
-| `/api/telencephalon/voice/synthesize` | POST | voice | — | 烧 TTS |
-| `/api/telencephalon/voice/transcribe` | POST | voice | — | 烧 STT |
-| `/api/telencephalon/voice/speaker/enroll` | POST | voice | — | **登记一条声纹**（字节→内嵌 neuron 出向量→内嵌海马体登记在 `personId`＝principal 名下；租户由身份派生）⇒ 门型 admin（`door_policy.txt`）⇒ 向量**不回客户端**（生物特征不外传） |
-| `/api/telencephalon/voice/speaker/identify` | POST | voice | — | **识别一段声音**（同一腿；0.82 确认／0.70–0.82 灰区候选，灰区不猜）⇒ 门型 admin ⇒ 「没接仓储」走错误码，**不装**没匹配 |
-| `/api/telencephalon/videos/generations` | POST | videos | — | **创建**一个视频生成任务（官方那套是**两步**：创建 ⇒ 查询 ⇒ ⇒ 烧云额度）⇒ ⇒ 门型 admin（`door_policy.txt`）⇒ ⇒ 端脑**只有云腿**（neuron 整条链没有视频端点 ⇒ ⇒ 没有供应商拥有这个模型 ⇒ ⇒ 响亮报错） |
-| `/api/telencephalon/videos/generations/{task_id}` | GET | videos | — | **查回**一个视频生成任务（产物链接在 `content.url` ⇒ ⇒ **有时效** ⇒ ⇒ 要及时下载或转存）⇒ ⇒ 门型 admin |
-| `/api/telencephalon/lobes/capability-defaults` | PUT | lobe_manifest | ✅ | **改这台大脑「哪一类能力用哪个模型」**（写门：admin token）⇒ ⇒ 没有钥匙的人改不了你的模型选择 |
-| `/api/telencephalon/agents/scan` | POST | agent_management | ✅ | 扫网段 ⇒ 探测内网 |
-| `/api/telencephalon/agents/sync/{provider_id}` | POST | agent_management | ✅ | 从 provider 同步 agent |
+| `/api/encephalon/config/{section}/{key}` | PUT,DELETE | config_api | — | **改/删这台大脑的配置**（端脑 / 丘脑 / neuron / 云端供应商 / MCP 的运行数据与配置都在 Turso 里 ⇒ 不在海马体里）⇒ ⚠️ 回包里的秘密项是**掩码**；⚠️ 仅带 Turso 的构建有这张面 |
+| `/api/encephalon/voice/synthesize` | POST | voice | — | 烧 TTS |
+| `/api/encephalon/voice/transcribe` | POST | voice | — | 烧 STT |
+| `/api/encephalon/voice/speaker/enroll` | POST | voice | — | **登记一条声纹**（字节→内嵌 neuron 出向量→内嵌海马体登记在 `personId`＝principal 名下；租户由身份派生）⇒ 门型 admin（`door_policy.txt`）⇒ 向量**不回客户端**（生物特征不外传） |
+| `/api/encephalon/voice/speaker/identify` | POST | voice | — | **识别一段声音**（同一腿；0.82 确认／0.70–0.82 灰区候选，灰区不猜）⇒ 门型 admin ⇒ 「没接仓储」走错误码，**不装**没匹配 |
+| `/api/encephalon/videos/generations` | POST | videos | — | **创建**一个视频生成任务（官方那套是**两步**：创建 ⇒ 查询 ⇒ ⇒ 烧云额度）⇒ ⇒ 门型 admin（`door_policy.txt`）⇒ ⇒ 端脑**只有云腿**（neuron 整条链没有视频端点 ⇒ ⇒ 没有供应商拥有这个模型 ⇒ ⇒ 响亮报错） |
+| `/api/encephalon/videos/generations/{task_id}` | GET | videos | — | **查回**一个视频生成任务（产物链接在 `content.url` ⇒ ⇒ **有时效** ⇒ ⇒ 要及时下载或转存）⇒ ⇒ 门型 admin |
+| `/api/encephalon/lobes/capability-defaults` | PUT | lobe_manifest | ✅ | **改这台大脑「哪一类能力用哪个模型」**（写门：admin token）⇒ ⇒ 没有钥匙的人改不了你的模型选择 |
+| `/api/encephalon/agents/scan` | POST | agent_management | ✅ | 扫网段 ⇒ 探测内网 |
+| `/api/encephalon/agents/sync/{provider_id}` | POST | agent_management | ✅ | 从 provider 同步 agent |
 | `/shadow/v1/identity` | POST | shadow | ✅ | **换掉「这台机器是谁」**（**已锁**） |
 | `/shadow/v1/conversations/{id}/tool-results` | POST | shadow | ✅ | **伪造工具回执** ⇒ 模型以为工具跑过了（**已锁**） |
 | `/shadow/v1/conversations/{id}/messages` \| `:stream` | POST | shadow | ✅ | 往会话里塞消息 ⇒ prompt injection（**已锁**） |
@@ -564,35 +564,35 @@ WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这�
 
 | 端点 | 方法 | 模块 | 移动端在用 | 泄露什么 |
 |---|---|---|---|---|
-| `/api/telencephalon/admin/agents/installed` | GET | wasm_install | ✅ | 装了哪些 WASM agent |
-| `/api/telencephalon/mcp/servers` \| `/{id}` | GET | mcp_admin | ✅ | **外部 MCP server 的端点（可能带凭据）** |
-| `/api/telencephalon/mcp/servers/{id}/tools` \| `/mcp/agents/{name}/servers` \| `/tools` | GET | mcp_admin | ✅ | 外部 server 暴露的工具面 |
-| `/api/telencephalon/logs` | GET | system_status | — | **日志里可能有敏感内容** |
-| `/api/telencephalon/status` | GET | system_status | — | 运行态 |
-| `/api/telencephalon/hippocampus/preview/*` | GET | hippocampus_public | — | **记忆预览**（隐私）；⚠️ 仅 host 版有（`hippocampus` feature） |
-| `/api/telencephalon/thalamus/preview/*` | GET | thalamus_public | — | 传感器数据（隐私） |
-| `/api/telencephalon/thalamus/sensors` | GET | thalamus | — | 传感器清单（⚠️ 已要求 admin token，但路径不在 `/admin/` 下 ⇒ 见第二节 ④） |
-| `/api/telencephalon/thalamus/video/cameras` \| `/clips` \| `/clips/{camera}/{ts_ms}` | GET | thalamus_video | — | **摄像头清单与录像**（隐私） |
-| `/api/telencephalon/hippocampus/admin/config` | GET | hippocampus_public | — | 海马体配置（⚠️ 仅 host 版有） |
-| `/api/telencephalon/soul/{agentId}` | GET | soul | ✅ | 读这个助理的人格面（⚠️ 2026-12-03 补录：上一刀那条路由漏了登记） |
-| `/api/telencephalon/soul/{agentId}/history` | GET | soul | ✅ | 人格的历史版本（⚠️ 2026-12-03 补录） |
-| `/api/telencephalon/soul/{agentId}/version/{versionId}` | GET | soul | ✅ | 人格的某一版（⚠️ 2026-12-03 补录） |
-| `/api/telencephalon/neuron/preview/*` | GET | neuron_public | — | 模型/引擎清单 |
-| `/api/telencephalon/agents` \| `/list` \| `/registry` \| `/exposed` \| `/search` \| `/discover` \| `/mirror` | GET | agents_registry / agent_management / agent_search | ✅ | 叶区与 agent 清单 |
-| `/api/telencephalon/lobes/capabilities` \| `/manifest` \| `/manifest/{name}` \| `/runtime/{name}` | GET | lobe_manifest / lobe_runtime | — | 叶区能力面 |
-| `/api/telencephalon/lobes/capability-defaults` | GET | lobe_manifest | ✅ | 叶区**分档默认模型**（这台大脑每一类能力分别用哪个模型）⇒ ⇒ 读门（影子锁 ∪ admin token） |
-| `/api/telencephalon/lobes/model-slots` | GET | lobe_manifest | ✅ | **每个叶区要哪几档模型**（槽位表：前额叶 llm／顶叶 llm＋时序／颞叶 asr＋tts＋llm＋翻译／枕叶 vlm＋纯视觉；非必选那三档**空着时由对话模型顶上**）⇒ ⇒ 客户端照它渲染，**不自己造名单** |
-| `/api/telencephalon/lobes/routing` | GET | lobe_manifest | —（**颞叶／顶叶／枕叶**在用） | **逐叶区的「能力 → 模型」映射**（写面 `PUT /lobes/capability-defaults` 存的那份，**整份存整份发**）⇒ ⇒ 三叶区**读它**才拿到「本叶区这一档用哪枚模型」（env ＞ 端脑 ＞ 未选）⇒ ⇒ 读门（影子锁 ∪ admin token）⇒ ⇒ **这是 2026-11-19 那一刀三叶区的新钥匙** |
-| `/api/telencephalon/lobes/capability-catalog` | GET | lobe_manifest | —（**桌面**在用） | **机器可读的「有哪些能力」目录**（能力词表/分档卡照它读 ⇒ 客户端不许自己造能力名单）⇒ ⚠️ 这一条现在**没有门** ⇒ ⇒ 2026-11-29 补录：`src/api/lobe_manifest.rs` |
+| `/api/encephalon/admin/agents/installed` | GET | wasm_install | ✅ | 装了哪些 WASM agent |
+| `/api/encephalon/mcp/servers` \| `/{id}` | GET | mcp_admin | ✅ | **外部 MCP server 的端点（可能带凭据）** |
+| `/api/encephalon/mcp/servers/{id}/tools` \| `/mcp/agents/{name}/servers` \| `/tools` | GET | mcp_admin | ✅ | 外部 server 暴露的工具面 |
+| `/api/encephalon/logs` | GET | system_status | — | **日志里可能有敏感内容** |
+| `/api/encephalon/status` | GET | system_status | — | 运行态 |
+| `/api/encephalon/hippocampus/preview/*` | GET | hippocampus_public | — | **记忆预览**（隐私）；⚠️ 仅 host 版有（`hippocampus` feature） |
+| `/api/encephalon/thalamus/preview/*` | GET | thalamus_public | — | 传感器数据（隐私） |
+| `/api/encephalon/thalamus/sensors` | GET | thalamus | — | 传感器清单（⚠️ 已要求 admin token，但路径不在 `/admin/` 下 ⇒ 见第二节 ④） |
+| `/api/encephalon/thalamus/video/cameras` \| `/clips` \| `/clips/{camera}/{ts_ms}` | GET | thalamus_video | — | **摄像头清单与录像**（隐私） |
+| `/api/encephalon/hippocampus/admin/config` | GET | hippocampus_public | — | 海马体配置（⚠️ 仅 host 版有） |
+| `/api/encephalon/soul/{agentId}` | GET | soul | ✅ | 读这个助理的人格面（⚠️ 2026-12-03 补录：上一刀那条路由漏了登记） |
+| `/api/encephalon/soul/{agentId}/history` | GET | soul | ✅ | 人格的历史版本（⚠️ 2026-12-03 补录） |
+| `/api/encephalon/soul/{agentId}/version/{versionId}` | GET | soul | ✅ | 人格的某一版（⚠️ 2026-12-03 补录） |
+| `/api/encephalon/neuron/preview/*` | GET | neuron_public | — | 模型/引擎清单 |
+| `/api/encephalon/agents` \| `/list` \| `/registry` \| `/exposed` \| `/search` \| `/discover` \| `/mirror` | GET | agents_registry / agent_management / agent_search | ✅ | 叶区与 agent 清单 |
+| `/api/encephalon/lobes/capabilities` \| `/manifest` \| `/manifest/{name}` \| `/runtime/{name}` | GET | lobe_manifest / lobe_runtime | — | 叶区能力面 |
+| `/api/encephalon/lobes/capability-defaults` | GET | lobe_manifest | ✅ | 叶区**分档默认模型**（这台大脑每一类能力分别用哪个模型）⇒ ⇒ 读门（影子锁 ∪ admin token） |
+| `/api/encephalon/lobes/model-slots` | GET | lobe_manifest | ✅ | **每个叶区要哪几档模型**（槽位表：前额叶 llm／顶叶 llm＋时序／颞叶 asr＋tts＋llm＋翻译／枕叶 vlm＋纯视觉；非必选那三档**空着时由对话模型顶上**）⇒ ⇒ 客户端照它渲染，**不自己造名单** |
+| `/api/encephalon/lobes/routing` | GET | lobe_manifest | —（**颞叶／顶叶／枕叶**在用） | **逐叶区的「能力 → 模型」映射**（写面 `PUT /lobes/capability-defaults` 存的那份，**整份存整份发**）⇒ ⇒ 三叶区**读它**才拿到「本叶区这一档用哪枚模型」（env ＞ 端脑 ＞ 未选）⇒ ⇒ 读门（影子锁 ∪ admin token）⇒ ⇒ **这是 2026-11-19 那一刀三叶区的新钥匙** |
+| `/api/encephalon/lobes/capability-catalog` | GET | lobe_manifest | —（**桌面**在用） | **机器可读的「有哪些能力」目录**（能力词表/分档卡照它读 ⇒ 客户端不许自己造能力名单）⇒ ⚠️ 这一条现在**没有门** ⇒ ⇒ 2026-11-29 补录：`src/api/lobe_manifest.rs` |
 | `/models/capability-overrides` | GET | providers | — | **「能力 → 模型」人工覆盖表本身**（分档卡与模型页显示覆盖来源）⇒ ⇒ 读门 `read_door`（影子锁 ∪ admin token）已就位 ⇒ ⇒ 2026-11-29 补录：`src/api/providers.rs` |
-| `/api/telencephalon/lobes/list` | GET | lobe_runtime | ✅ | 叶区清单 |
-| ~~`/api/telencephalon/devices` \| `/{id}`~~ | GET | ~~device~~ | — | **已下线**（2026-11-03 端脑仓下线「设备 MCP server」整条路：`src/api/device.rs` 删除 ⇒ 这张面不复存在） |
-| `/api/telencephalon/video-sources` \| `/{id}` | GET | video_source | — | 视频源清单 |
-| `/api/telencephalon/visual-tasks` \| `/{id}` | GET | visual_task_admin | — | 视觉任务 |
-| `/api/telencephalon/notifications` | GET | notifications | ✅ | **未确认的提醒**（任务标题与到期时间）⇒ ⇒ 读门（影子锁 ∪ admin token）⇒ ⇒ 拿不到钥匙就看不到（不是「没有提醒」） |
+| `/api/encephalon/lobes/list` | GET | lobe_runtime | ✅ | 叶区清单 |
+| ~~`/api/encephalon/devices` \| `/{id}`~~ | GET | ~~device~~ | — | **已下线**（2026-11-03 端脑仓下线「设备 MCP server」整条路：`src/api/device.rs` 删除 ⇒ 这张面不复存在） |
+| `/api/encephalon/video-sources` \| `/{id}` | GET | video_source | — | 视频源清单 |
+| `/api/encephalon/visual-tasks` \| `/{id}` | GET | visual_task_admin | — | 视觉任务 |
+| `/api/encephalon/notifications` | GET | notifications | ✅ | **未确认的提醒**（任务标题与到期时间）⇒ ⇒ 读门（影子锁 ∪ admin token）⇒ ⇒ 拿不到钥匙就看不到（不是「没有提醒」） |
 | `/models/providers` | GET | providers | — | **provider 配置（含 api_key）** |
-| `/api/telencephalon/config` \| `/{section}` \| `/{section}/{key}` | GET | config_api | — | **这台大脑的全部配置**（配置中心 = Turso）⇒ ⚠️ 秘密项回包是掩码 ***（不是明文）⇒ 读门拿到的是「配置长什么样」而不是「钥匙是什么」；⚠️ 仅带 Turso 的构建有这张面 |
-| `/api/telencephalon/prefrontal/agents` | GET | prefrontal | — | 前额叶 agent 清单 |
+| `/api/encephalon/config` \| `/{section}` \| `/{section}/{key}` | GET | config_api | — | **这台大脑的全部配置**（配置中心 = Turso）⇒ ⚠️ 秘密项回包是掩码 ***（不是明文）⇒ 读门拿到的是「配置长什么样」而不是「钥匙是什么」；⚠️ 仅带 Turso 的构建有这张面 |
+| `/api/encephalon/prefrontal/agents` | GET | prefrontal | — | 前额叶 agent 清单 |
 | `/api/flows` \| `/{id}` \| `/executions` \| `/traces` \| `/draft` | GET | flow | ✅ | 工作流定义与执行历史 |
 | `/api/flows/schema` | GET | flow | ✅ | **节点种类的机器可读目录**（canonical）⇒ ⇒ 客户端**照着它画**（桌面端 Workflow Studio）⇒ ⇒ 端脑加一种节点，客户端自动多一个按钮 ⇒ ⇒ 真相源只有端脑那一份（客户端不许自己抄）⇒ ⇒ 读门（auto ⇒ GET ⇒ read）⇒ ⇒ **不需要 admin 钥匙** |
 | `/shadow/v1/agents` \| `/{name}` | GET | shadow | ✅ | 叶区元数据（**已锁**） |
@@ -624,7 +624,7 @@ WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这�
 
 ### 不在移动端那张面上的（host 端才有）
 
-`/api/sessions/*` 与 `/api/telencephalon/hippocampus/*` 只在 `hippocampus` feature 下 merge
+`/api/sessions/*` 与 `/api/encephalon/hippocampus/*` 只在 `hippocampus` feature 下 merge
 ⇒ **移动端的 agent surface 上根本不存在** ⇒ 不影响移动端那一档。
 
 ---
@@ -652,7 +652,7 @@ agent/WASM/MCP 管理功能会从「401」变成「401」（没变好，但排�
    ⇒ ⇒ **步 3 上完它照样漏** ⇒ ⇒ 步 3a 不是「可选的加固」，是**步 3 的必要前置**。
 2. **步 3 还要带一条新动作：保证默认安装上钥匙存在。**
    `require_shadow_key` 在 expected 为空时**放行一切**（`shadow_auth.rs:49`），
-   而 `TELENCEPHALON_CONFIG` 没有默认路径兜底 ⇒ **不设它 ⇒ 整面敞开**
+   而 `ENCEPHALON_CONFIG` 没有默认路径兜底 ⇒ **不设它 ⇒ 整面敞开**
    ⇒ ⇒ 只加门不改钥匙 ⇒ **门在默认安装上是装饰**。
    ⇒ **要定的不是「哪些端点加门」，而是「默认安装上那把钥匙从哪来」**：
    - 桌面端 / 独立端脑服务器**自己生成一把随机 shadow key 并持久化**（像手机端那样，
@@ -708,9 +708,9 @@ agent/WASM/MCP 管理功能会从「401」变成「401」（没变好，但排�
 * `shadow-desktop/src-tauri/src/cortex_http.rs` 传的是 `shadow_api_key: None`，
   旁边的注释写着「桌面端**有配置文件** ⇒ shadow key 从配置文件来（`config.toml`）」；
 * **桌面端仓里没有任何 `config.toml`**（glob 零命中），**也没有任何代码**去设
-  `TELENCEPHALON_CONFIG` / `CORTEX_CONFIG`；
-* 而端脑**只**从那个环境变量读配置（`telencephalon/src/boot.rs:127` ⇒ 读不到就用
-  默认配置）⇒ ⇒ `telencephalon.shadow.api_key` 取默认**空串**；
+  `ENCEPHALON_CONFIG` / `CORTEX_CONFIG`；
+* 而端脑**只**从那个环境变量读配置（`encephalon/src/boot.rs:127` ⇒ 读不到就用
+  默认配置）⇒ ⇒ `encephalon.shadow.api_key` 取默认**空串**；
 * 空串 ⇒ `require_shadow_key` **放行一切**⇒ ⇒ **`/shadow/v1/*` 与 `POST /a2a`
   在桌面默认安装上一直是敞开的**（同机任意进程都能打 ⇒ 包括
   `POST /shadow/v1/identity` ⇒ **换掉「这台机器是谁」**）。
@@ -734,7 +734,7 @@ agent/WASM/MCP 管理功能会从「401」变成「401」（没变好，但排�
   没人递的钥匙**（那只是多一把秘密、多一处要配的地方，还要前端在第一次请求前
   就拿到它 ⇒ 竞态）。
 * **桌面前端两处补 admin token**：`/a2a`（`a2uiClient.ts`）与**对话 SSE**
-  （`telencephalonClient.ts` 的 `streamMessage`）—— ⚠️ 这两处**只**递
+  （`encephalonClient.ts` 的 `streamMessage`）—— ⚠️ 这两处**只**递
   `X-Shadow-Key`，而桌面端递不出 shadow key ⇒ ⇒ 不补 ⇒ 门一关就全 401
   ⇒ ⇒ **门掐断主人**（自己把自己的大脑锁在外面）。
 
@@ -752,7 +752,7 @@ agent/WASM/MCP 管理功能会从「401」变成「401」（没变好，但排�
 ## 六、不在本次范围内
 
 - **neuron 面绑 `0.0.0.0`**（同网段可达）—— 那是**绑定地址**问题，不是鉴权问题 ⇒ 另一档。
-- **桌面端的端脑（:60080）默认也绑 `0.0.0.0`**（`config.telencephalon.bind.http` 的默认值）
+- **桌面端的端脑（:60080）默认也绑 `0.0.0.0`**（`config.encephalon.bind.http` 的默认值）
   ⇒ 同一类问题。
 - **签发侧接线**（`src/acl/` + `credential_signer.rs`）—— 步 4 才需要。
 
@@ -769,10 +769,10 @@ agent/WASM/MCP 管理功能会从「401」变成「401」（没变好，但排�
 
 | 客户端打的路径 | 端脑上的实况 | 实测 |
 |---|---|---|
-| `/api/tasks` | 端脑的任务面在 `/api/telencephalon/tasks` | **404** |
-| `/api/telencephalon/tasks` | 有 | **200** |
-| `/api/agents` | 端脑的 agent 面在 `/api/telencephalon/agents` | **404** |
-| `/api/telencephalon/agents` | 有 | **200** |
+| `/api/tasks` | 端脑的任务面在 `/api/encephalon/tasks` | **404** |
+| `/api/encephalon/tasks` | 有 | **200** |
+| `/api/agents` | 端脑的 agent 面在 `/api/encephalon/agents` | **404** |
+| `/api/encephalon/agents` | 有 | **200** |
 | `/hippocampus/api/tasks?tenantId=…` | 海马体面 nest 在 `/hippocampus` ⇒ **路径对得上** | **200** |
 | `/health` | neuron 根面（outer） | **200** |
 
@@ -851,7 +851,7 @@ hippocampus nest 在 `/hippocampus`）；表侧 = `scripts/client-endpoint-map.t
 ### 8.1 ⚠️ 病：第七节那张表，只覆盖了**一个**客户端
 
 第七节的对照表登记的是 `prefrontalClient.ts` 的 29 个调用点 ⇒ ⇒ 而
-`telencephalonClient.ts` —— **桌面对端脑那个正经客户端** —— 的 **61 个**调用点
+`encephalonClient.ts` —— **桌面对端脑那个正经客户端** —— 的 **61 个**调用点
 **一张都没登记** ⇒ ⇒ 那 61 个里要是有一个打错服务，**没有机器会报错**。
 
 ⚠️ **顺带订正一个读数**：上一轮口头说的「71 个调用点」是**高估** ⇒ ⇒ 实测 **61**
@@ -868,7 +868,7 @@ hippocampus nest 在 `/hippocampus`）；表侧 = `scripts/client-endpoint-map.t
 
 而模板处写的是**裸标识符**（既不是调用、也不是问号判断）⇒ ⇒ 老规则只看「动态段里有没有问号」
 ⇒ **认不出** ⇒ ⇒ 把它当成路径参数 ⇒ ⇒ 路径变成
-`/api/telencephalon/thalamus/preview/sensors/{param}/tail/{param}` ⇒ ⇒ 与服务端路由对不上。
+`/api/encephalon/thalamus/preview/sensors/{param}/tail/{param}` ⇒ ⇒ 与服务端路由对不上。
 
 ⇒ ⇒ **判据：把标识符解析回它的声明** ⇒ 声明里带问号 ⇒ 查询串；
 声明是 `<URLSearchParams>.toString()` ⇒ 也是查询串；**解析不出来 ⇒ 保守当成路径参数**
@@ -885,7 +885,7 @@ hippocampus nest 在 `/hippocampus`）；表侧 = `scripts/client-endpoint-map.t
 `scripts/client-endpoint-map.txt` 从 29 行扩到 **90 行** ⇒ ⇒ 桌面端两个客户端
 **每个调用点都在表里** ⇒ ⇒ 闸会盯住「新增调用点没登记 / 表过期 / 映射失真 / 表说谎」。
 
-- **60 条 aligned** ⇒ ⇒ `telencephalonClient.ts` 本来就是照着端脑写的 ⇒ ⇒ 路径基本全对得上。
+- **60 条 aligned** ⇒ ⇒ `encephalonClient.ts` 本来就是照着端脑写的 ⇒ ⇒ 路径基本全对得上。
 - ~~**1 条 missing**：`POST /api/flows/by-name/{param}/invoke`~~ ⇒ ⇒ **2026-11-19（P3）已处置**：
   桌面的「按名跑流程」那条调用**删了**（改为按 id 打 `POST /api/flows/{id}/run`，与移动端
   同一条路）⇒ ⇒ 端脑**不需要**补这条路由 ⇒ ⇒ 「按名跑流程今天 404」那一格**关闭**
@@ -900,7 +900,7 @@ hippocampus nest 在 `/hippocampus`）；表侧 = `scripts/client-endpoint-map.t
 ⚠️ 移动端**早就认**（`kSystemTurnPrefix` / `kToolResultTurnPrefix` / `isSystemTurn` /
 `isToolResultTurn` / `bodyText`）⇒ ⇒ 桌面端**一处都没有** ⇒ ⇒ 这一轮补上，两端**同一套判据**。
 
-- `shadow-desktop/src/lib/telencephalonClient.ts`：加 `SYSTEM_TURN_PREFIX` /
+- `shadow-desktop/src/lib/encephalonClient.ts`：加 `SYSTEM_TURN_PREFIX` /
   `TOOL_RESULT_TURN_PREFIX` 两个常量 + `ConversationTurn`（命名类型）+ `isSystemTurn` /
   `isToolResultTurn` / `bodyText` / `turnTimestamp` / `displayableTurns`。
 - `Conversation.history` 的内联类型换成 `ConversationTurn[]`。
@@ -913,7 +913,7 @@ hippocampus nest 在 `/hippocampus`）；表侧 = `scripts/client-endpoint-map.t
 
 ### 8.5 ✅ 修④：新闸 `check-conversation-prefix.mjs`（口径漂移的唯一机器判据）
 
-- **服务端**（真相源）：从 `telencephalon` 源码读出两个前缀的**字面量**。
+- **服务端**（真相源）：从 `encephalon` 源码读出两个前缀的**字面量**。
 - **客户端**：读出它声明的前缀字面量 + 它有没有「判别 + 剥壳」这三个动作。
 - 服务端有的前缀、客户端**没声明** ⇒ 红；两边**不一致** ⇒ 红（协议漂了）；
   客户端声明了常量但**没有处理动作** ⇒ 红（有常量 ≠ 处理了）。
@@ -999,7 +999,7 @@ shadow key **无处可配** ⇒ ⇒ **web 上任何需要 shadow 的读面必然
 ⇒ ⇒ **移动端那 78 个调用点一张都没登记** ⇒ ⇒ 移动端打错服务**没有机器会报错**。
 
 ⚠️ 顺带订正一个读数：早先口头说的「移动端 44 个」也是**高估** ⇒ ⇒ 实测
-**42**（`prefrontal_client.dart`）＋ **36**（`telencephalon_client.dart`）= **78**。
+**42**（`prefrontal_client.dart`）＋ **36**（`encephalon_client.dart`）= **78**。
 
 ### 10.2 ✅ 修①：闸加一个 **Dart 抽取器**（不各写一份）
 
@@ -1009,7 +1009,7 @@ shadow key **无处可配** ⇒ ⇒ **web 上任何需要 shadow 的读面必然
   ⇒ ⇒ 方法是**第一个参数**，路径是第二个 ⇒ ⇒ 还有**变量形态**
   （先 `final path = …` 再 `_request('GET', path)`）⇒ ⇒ 还有 **Dart 插值**
   （`/api/providers/$name` / `${…}`）⇒ ⇒ 与 TS 的 `${…}` **不是一种东西**。
-- `telencephalon_client.dart`：`_get('/shadow/v1/agents')` ⇒ ⇒ **方法由调用名决定**。
+- `encephalon_client.dart`：`_get('/shadow/v1/agents')` ⇒ ⇒ **方法由调用名决定**。
 
 ⇒ ⇒ 判据做成一张**调用名 ⇒ 方法**的形状表 ＋ 一个 Dart 路径归一化器
 ⇒ ⇒ **字面量扫描复用 TS 那一份**（Dart 的注释与字符串规则和 TS 同形）⇒ ⇒ 不各写一份。
@@ -1063,10 +1063,10 @@ shadow key **无处可配** ⇒ ⇒ **web 上任何需要 shadow 的读面必然
 
 ### 11.1 判据源（端脑活仓，2026-11-01 复核）
 
-- 会话路由只有四条（`telencephalon/src/api/shadow.rs:74-77`）：
+- 会话路由只有四条（`encephalon/src/api/shadow.rs:74-77`）：
   `GET/POST /shadow/v1/conversations` ＋ `GET /shadow/v1/conversations/{id}`
   ＋ `POST /shadow/v1/conversations/{id}/messages` ⇒ ⇒ **没有 DELETE**。
-- `Conversation`（`telencephalon/src/api/shadow/conversations.rs:148`）只有
+- `Conversation`（`encephalon/src/api/shadow/conversations.rs:148`）只有
   `id` / `agent` / `created_at` / `updated_at` / `history` ⇒ ⇒ **没有 `title`**
   （标题只能由客户端从 history 派生）⇒ ⇒ **也没有「废弃」标记**。
 
@@ -1114,11 +1114,11 @@ shadow key **无处可配** ⇒ ⇒ **web 上任何需要 shadow 的读面必然
 
 - `shadow-desktop/src/lib/platform.ts:51` 自己写着：「⚠️ 这个函数叫 prefrontalUrl，
   但它**不是**「前额叶服务」的地址 —— 端脑把前额叶**内嵌**成自己的一张面
-  （/api/telencephalon/prefrontal/*），而 lib/prefrontalClient.ts 说的是
+  （/api/encephalon/prefrontal/*），而 lib/prefrontalClient.ts 说的是
   **prefrontal 独立仓**时代的方言（裸 /api/* ＋ {success,data} 信封）
   ⇒ ⇒ 它今天打的是端脑，但**路径与响应形状都对不上**」。
 - ⇒ ⇒ 于是**同一台端脑**上并存两套方言：
-  `telencephalonClient.ts`（**端脑方言**：裸体）＋ `prefrontalClient.ts`（**旧方言**：信封）。
+  `encephalonClient.ts`（**端脑方言**：裸体）＋ `prefrontalClient.ts`（**旧方言**：信封）。
 - ⇒ ⇒ 「**路径对得上、方法对得上**」**不等于**「**响应形状**对得上」
   ⇒ ⇒ 而对照表（路径 / 方法两维）**看不见**这一维 ⇒ ⇒ 补机器判据。
 
@@ -1179,7 +1179,7 @@ shadow key **无处可配** ⇒ ⇒ **web 上任何需要 shadow 的读面必然
   ⇒ ⇒ 形状与钥匙修好之后它**仍然起不来** ⇒ ⇒ 归**产品决定**（端脑 webrtc 面的用法）。
 - ② `prefrontalClient` 还有 **25 发**打在端脑**压根没有**的路径上（对照表 `differs` /
   `missing`）⇒ ⇒ 归「迁到端脑面」那笔（路径 ＋ 形状 ＋ 凭据**三件事一起迁**）⇒ ⇒ 未动。
-- ③ **凭据闸的覆盖面**：它只看 `telencephalonClient`（它的读数「客户端调用点 57 个」
+- ③ **凭据闸的覆盖面**：它只看 `encephalonClient`（它的读数「客户端调用点 57 个」
   **不含**这个 client 的 28 发）⇒ ⇒ 本轮给 `prefrontalClient` 递了钥匙，但**没有闸盯它**
   ⇒ ⇒ 下一笔：把「门形 ⇒ 客户端递哪几把」扩到**每个 client**
   （共享判据 `scripts/lib/credentials.mjs` 加 `doorHeaders` 这个构建器）。

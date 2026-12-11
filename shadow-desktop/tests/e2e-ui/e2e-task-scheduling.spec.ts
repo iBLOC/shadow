@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { requireTelencephalon } from './e2e-strict';
+import { requireEncephalon } from './e2e-strict';
 
-const TELENCEPHALON_URL = process.env.SHADOW_TELENCEPHALON_URL ?? 'http://localhost:60080';
+const ENCEPHALON_URL = process.env.SHADOW_ENCEPHALON_URL ?? 'http://localhost:60080';
 
 test.describe('End-to-End: Conversation to Task Scheduling', () => {
   test.beforeEach(async ({ page }) => {
@@ -12,8 +12,8 @@ test.describe('End-to-End: Conversation to Task Scheduling', () => {
   });
 
   test('通过对话发布定时任务并验证调度链路', async ({ page }) => {
-    await requireTelencephalon();
-    const createConvResponse = await page.request.post(`${TELENCEPHALON_URL}/shadow/v1/conversations`, {
+    await requireEncephalon();
+    const createConvResponse = await page.request.post(`${ENCEPHALON_URL}/shadow/v1/conversations`, {
       data: { agent: 'temporal' },
     });
     expect(createConvResponse.ok()).toBeTruthy();
@@ -22,20 +22,20 @@ test.describe('End-to-End: Conversation to Task Scheduling', () => {
 
     const taskMessage = '每天下午18点总结全网最新的AI咨询';
     const sendResponse = await page.request.post(
-      `${TELENCEPHALON_URL}/shadow/v1/conversations/${conv.id}/messages`,
+      `${ENCEPHALON_URL}/shadow/v1/conversations/${conv.id}/messages`,
       { data: { text: taskMessage } }
     );
     // ⚠️⚠️ **原来这里是 `expect([200, 502]).toContain(sendStatus)`**
     //    ⇒ ⇒ **502 被明写进白名单** ⇒ ⇒ 端脑挂掉时这条测试照样绿
     //    ⇒ ⇒ 而且后半段被 `if (sendStatus === 200)` 包着 ⇒ ⇒
     //    ⇒ ⇒ 502 时**history 那一串根本没验**。
-    //    ⇒ ⇒ 现在：端脑可达已被 `requireTelencephalon()` 断言过 ⇒ ⇒ 502 就是红。
+    //    ⇒ ⇒ 现在：端脑可达已被 `requireEncephalon()` 断言过 ⇒ ⇒ 502 就是红。
     const sendBody = await sendResponse.text();
     expect(sendResponse.status(), `发消息失败：${sendBody.slice(0, 300)}`).toBe(200);
     const sendResult = JSON.parse(sendBody);
     expect(sendResult.conversation_id).toBe(conv.id);
 
-    const getConvResponse = await page.request.get(`${TELENCEPHALON_URL}/shadow/v1/conversations/${conv.id}`);
+    const getConvResponse = await page.request.get(`${ENCEPHALON_URL}/shadow/v1/conversations/${conv.id}`);
     expect(getConvResponse.ok()).toBeTruthy();
     const convDetail = await getConvResponse.json();
 
@@ -43,7 +43,7 @@ test.describe('End-to-End: Conversation to Task Scheduling', () => {
     expect(userMessages.length).toBeGreaterThanOrEqual(1);
     expect(userMessages.some((m: { text: string }) => m.text.includes(taskMessage))).toBeTruthy();
 
-    const agentsResponse = await page.request.get(`${TELENCEPHALON_URL}/api/telencephalon/agents`);
+    const agentsResponse = await page.request.get(`${ENCEPHALON_URL}/api/encephalon/agents`);
     expect(agentsResponse.ok()).toBeTruthy();
     const agents = await agentsResponse.json();
 
@@ -57,8 +57,8 @@ test.describe('End-to-End: Conversation to Task Scheduling', () => {
   });
 
   test('验证颞叶到前额叶的A2A通信', async ({ page }) => {
-    await requireTelencephalon();
-    const agentsResponse = await page.request.get(`${TELENCEPHALON_URL}/api/telencephalon/agents`);
+    await requireEncephalon();
+    const agentsResponse = await page.request.get(`${ENCEPHALON_URL}/api/encephalon/agents`);
     expect(agentsResponse.ok()).toBeTruthy();
     const agents = await agentsResponse.json();
 
@@ -71,7 +71,7 @@ test.describe('End-to-End: Conversation to Task Scheduling', () => {
     expect(prefrontal.config).toBeTruthy();
 
     // ⚠️⚠️ **地址是可选的** —— 端脑对「内置占位 lobe」**故意不留地址**
-    //   （`telencephalon/src/registry/store.rs`：占位记录**没有地址**
+    //   （`encephalon/src/registry/store.rs`：占位记录**没有地址**
     //   ⇒ ⇒ 空着（说真话）⇒ ⇒ 而不是编一个 `.local:8082`），而
     //   `api/agents.rs` 的 `lobe_to_json` 原样输出 `"url": l.url`
     //   ⇒ ⇒ **独立 server 上 `temporal.url` 恒为 null** ⇒ ⇒
@@ -83,15 +83,15 @@ test.describe('End-to-End: Conversation to Task Scheduling', () => {
       if (lobe.url !== null) expect(lobe.url).toContain(lobe.name);
     }
 
-    const discoverResponse = await page.request.get(`${TELENCEPHALON_URL}/api/telencephalon/agents/discover`);
+    const discoverResponse = await page.request.get(`${ENCEPHALON_URL}/api/encephalon/agents/discover`);
     expect(discoverResponse.ok()).toBeTruthy();
     const discovery = await discoverResponse.json();
     expect(discovery.agents.length).toBeGreaterThanOrEqual(4);
   });
 
   test('验证智能体模型配置和调度能力', async ({ page }) => {
-    await requireTelencephalon();
-    const agentsResponse = await page.request.get(`${TELENCEPHALON_URL}/api/telencephalon/agents`);
+    await requireEncephalon();
+    const agentsResponse = await page.request.get(`${ENCEPHALON_URL}/api/encephalon/agents`);
     expect(agentsResponse.ok()).toBeTruthy();
     const agents = await agentsResponse.json();
 
@@ -109,8 +109,8 @@ test.describe('End-to-End: Conversation to Task Scheduling', () => {
   });
 
   test('验证供应商和模型持久化', async ({ page }) => {
-    await requireTelencephalon();
-    const providersResponse = await page.request.get(`${TELENCEPHALON_URL}/models/providers`);
+    await requireEncephalon();
+    const providersResponse = await page.request.get(`${ENCEPHALON_URL}/models/providers`);
     expect(providersResponse.ok()).toBeTruthy();
     const providers = await providersResponse.json();
     expect(providers.length).toBeGreaterThanOrEqual(1);

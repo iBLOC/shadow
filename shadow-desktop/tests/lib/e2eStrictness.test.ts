@@ -19,7 +19,7 @@ import { resolve } from 'node:path';
  *      ⇒ ⇒ **失败被明写进白名单**；
  *   ❹ `if (await X.isVisible()) { …断言… }`
  *      ⇒ ⇒ 元素不在 ⇒ 整条零断言通过（"什么都没发生"被记成"通过"）；
- *   ❺ `test.skip(!await isTelencephalonReachable(), …)`
+ *   ❺ `test.skip(!await isEncephalonReachable(), …)`
  *      ⇒ ⇒ 端脑没起来 ⇒ 整条被**跳过** ⇒ ⇒ Playwright 的退出码仍是 0
  *      ⇒ ⇒ **跳过也算绿**（在 Playwright 这一侧）。
  *
@@ -31,7 +31,7 @@ import { resolve } from 'node:path';
  * · R1 —— **每个 test 块至少一条 `expect(`**（不许「零断言测试」）；
  * · R2 —— 不许 `if (X.ok())` / `if (!X.ok()) break`（不许「失败被原谅」）；
  * · R3 —— 不许把 **502** 写进白名单（不许「失败是预期」）；
- * · R4 —— 不许 `test.skip(!await isTelencephalonReachable(`（端脑不可达在 CI 上必须红）。
+ * · R4 —— 不许 `test.skip(!await isEncephalonReachable(`（端脑不可达在 CI 上必须红）。
  *
  * ⚠️ **尺子自己也要能被验** —— 每条规则都配了**孪生负控**（坏样本必须被抓）
  * 与**正控**（好样本必须不被抓）⇒ ⇒ 尺子不是恒绿。
@@ -42,7 +42,7 @@ const CI_RUN_SPECS = [
   'tests/e2e-ui/e2e-conversation-flow.spec.ts',
   'tests/e2e-ui/e2e-task-scheduling.spec.ts',
   'tests/e2e-ui/business-flow-ui.spec.ts',
-  'tests/e2e-ui/telencephalon-endpoints.spec.ts',
+  'tests/e2e-ui/encephalon-endpoints.spec.ts',
 ];
 
 type Rule = { id: string; label: string; re: RegExp };
@@ -66,7 +66,7 @@ const RULES: Rule[] = [
   {
     id: 'R4',
     label: '端脑不可达自己 skip（CI 上跳过也算绿）',
-    re: /test\.skip\(\s*!await\s+isTelencephalonReachable\(/,
+    re: /test\.skip\(\s*!await\s+isEncephalonReachable\(/,
   },
 ];
 
@@ -163,9 +163,9 @@ describe('E2E 宽容形状闸（CI 跑的那几份 spec）', () => {
           problems.push(rel + ' ⇒ R1 零断言 test：「' + t.title + '」');
         }
       }
-      // R4 的正面要求：必须走 requireTelencephalon()（不许自己 skip）。
-      if (!src.includes('requireTelencephalon()')) {
-        problems.push(rel + ' ⇒ R4 正面要求：必须调用 requireTelencephalon()');
+      // R4 的正面要求：必须走 requireEncephalon()（不许自己 skip）。
+      if (!src.includes('requireEncephalon()')) {
+        problems.push(rel + ' ⇒ R4 正面要求：必须调用 requireEncephalon()');
       }
     }
     expect(problems, problems.join('\n')).toEqual([]);
@@ -176,7 +176,7 @@ describe('E2E 宽容形状闸（CI 跑的那几份 spec）', () => {
       R2a: "const res = await req.get(u);\nif (res.ok()) {\n  expect(res.status()).toBe(200);\n}",
       R2b: "const res = await req.get(u);\nif (!res.ok()) break;\n",
       R3: "expect([200, 502]).toContain(sendStatus);",
-      R4: "test.skip(!await isTelencephalonReachable(), 'not reachable');",
+      R4: "test.skip(!await isEncephalonReachable(), 'not reachable');",
     };
     for (const rule of RULES) {
       const issues = findToleranceIssues(bad[rule.id]);
@@ -192,7 +192,7 @@ describe('E2E 宽容形状闸（CI 跑的那几份 spec）', () => {
     const good = [
       "const res = await req.get(u);\nexpect(res.status()).toBe(200);",
       "const res = await req.get(u);\nconst body = await res.text();\nexpect(res.status(), body).toBe(200);",
-      "await requireTelencephalon();\nexpect(res.ok()).toBeTruthy();",
+      "await requireEncephalon();\nexpect(res.ok()).toBeTruthy();",
     ];
     for (const src of good) {
       expect(findToleranceIssues(src), src).toEqual([]);

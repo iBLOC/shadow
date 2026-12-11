@@ -17,15 +17,15 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k }),
 }));
 
-vi.mock('../../stores/telencephalonStore', () => ({
-  useTelencephalonStore: (sel: (s: { status: string }) => unknown) =>
+vi.mock('../../stores/encephalonStore', () => ({
+  useEncephalonStore: (sel: (s: { status: string }) => unknown) =>
     sel({ status: 'running' }),
 }));
 
 const calls = vi.hoisted(() => ({ create: [] as Record<string, unknown>[] }));
 
-vi.mock('../../lib/telencephalonClient', () => ({
-  telencephalonClient: {
+vi.mock('../../lib/encephalonClient', () => ({
+  encephalonClient: {
     listMcpServers: vi.fn(async () => ({
       servers: [{
         id: 'srv-1',

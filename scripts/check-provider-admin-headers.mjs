@@ -4,7 +4,7 @@
  *
  * ## 为什么需要它（2026-10-31）
  *
- * 端脑把 `/models/providers*` 放到了**门**后面（`telencephalon` 的
+ * 端脑把 `/models/providers*` 放到了**门**后面（`encephalon` 的
  * `providers::router_with_admin` ⇒ **没配 token ⇒ fail-closed 401**）。
  *
  * ⚠️ 2026-10-31 起这张面是**三道门**（读=shadow∪admin / 写=admin /
@@ -48,7 +48,7 @@
  * ## 判据来自哪里（不是手抄）
  *
  * ⚠️ 分母**不是某几个路由文件**，而是**权威门表**
- * `../telencephalon/src/api/door_policy.txt`（81 行）经
+ * `../encephalon/src/api/door_policy.txt`（81 行）经
  * `scripts/lib/door-policy.mjs` 的镜像推出「这一发归哪扇门 → 那扇门认哪几把钥匙」
  * ⇒ ⇒ **服务端改了门，闸自动跟着改**；
  * ⇒ 门表读不到 / 解析不出 ⇒ **退出码 2**（判据过期/源不在）⇒ **绝不「静默全绿」**。
@@ -87,16 +87,16 @@ import { parsePolicyText, doorOfCall } from './lib/door-policy.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const REPO = resolve(HERE, '..');
-// 端脑仓的位置：默认是**兄弟仓**（`../telencephalon`）⇒ 可用
-// `--telencephalon <path>` 或环境变量 `SHADOW_TELENCEPHALON_DIR` 指到别处
+// 端脑仓的位置：默认是**兄弟仓**（`../encephalon`）⇒ 可用
+// `--encephalon <path>` 或环境变量 `SHADOW_ENCEPHALON_DIR` 指到别处
 // （反向验证时就是要对着一个**历史 worktree** 跑）。
-let TELENCEPHALON_DIR =
-  process.env.SHADOW_TELENCEPHALON_DIR ||
-  sibling(REPO, 'telencephalon');
+let ENCEPHALON_DIR =
+  process.env.SHADOW_ENCEPHALON_DIR ||
+  sibling(REPO, 'encephalon');
 // ⚠️ **分母住在门表，不在 providers.rs**：`providers.rs` 只是**这一族路由**的定义处，
 // 而「归哪道门」住在服务端真正读的 `src/api/door_policy.txt`（81 行）。
-let TELENCEPHALON_SRC = resolve(TELENCEPHALON_DIR, 'src', 'api', 'providers.rs');
-let DOOR_POLICY = resolve(TELENCEPHALON_DIR, 'src', 'api', 'door_policy.txt');
+let ENCEPHALON_SRC = resolve(ENCEPHALON_DIR, 'src', 'api', 'providers.rs');
+let DOOR_POLICY = resolve(ENCEPHALON_DIR, 'src', 'api', 'door_policy.txt');
 let DESKTOP_SRC = join(REPO, 'shadow-desktop', 'src');
 // ⚠️ **第三族客户端 —— Tauri 宿主腿（Rust）**。
 // 桌面端打这张面有两族：浏览器/Tauri 前端是 TS，宿主进程是 Rust。
@@ -163,7 +163,7 @@ const DOOR_LABEL = {
 // **客户端**调用点，不是判据源，见 `lib/credentials.mjs` 的 `rustTestRanges`。）
 
 /**
- * **分母 = 权威门表**（`telencephalon/src/api/door_policy.txt`）。
+ * **分母 = 权威门表**（`encephalon/src/api/door_policy.txt`）。
  *
  * ⚠️⚠️ 旧版分母是 `providers.rs` 里那一族 `.route(...)`（十几条）⇒ ⇒
  * 大脑面上其余 60+ 道门**结构性看不见** ⇒ ⇒ 「分母缺一门」：
@@ -214,7 +214,7 @@ function loadDoorTable() {
  * @returns {{mounted: boolean|null, reason: string}}
  */
 function parseWiring() {
-  const apiMod = resolve(TELENCEPHALON_DIR, 'src', 'api', 'mod.rs');
+  const apiMod = resolve(ENCEPHALON_DIR, 'src', 'api', 'mod.rs');
   if (!existsSync(apiMod)) {
     return { mounted: null, reason: `找不到 ${apiMod}` };
   }
@@ -472,7 +472,7 @@ function judgeCall(code, callText, entries, brain, ctx, isUnifiedClient) {
   const label = `${method} ${call.pattern}`;
 
   if (isUnifiedClient) {
-    return { bucket: 'green', route: label, how: '走 telencephalonClient.request()（统一注入）' };
+    return { bucket: 'green', route: label, how: '走 encephalonClient.request()（统一注入）' };
   }
   if (call.door === 'closed') {
     // ⚠️ **未进门型表** ⇒ 服务端**默认关**（fail-closed）⇒ 这一发「该不该进表」
@@ -512,8 +512,8 @@ function scanClient(root, entries, brain) {
   const files = walk(root).filter((f) => /\.(ts|tsx)$/.test(f) && !/__tests__|\.test\.tsx?$/.test(f));
 
   // ⚠️ **面追不到 host，往往不是追不到，是跨文件**：
-  // `useTelencephalonStore.getState().connection.baseUrl` 的真值住在
-  // `stores/telencephalonStore.ts`，而那个又来自 `lib/endpointDefaults.ts`。
+  // `useEncephalonStore.getState().connection.baseUrl` 的真值住在
+  // `stores/encephalonStore.ts`，而那个又来自 `lib/endpointDefaults.ts`。
   // ⇒ 没有 codeMap ⇒ 「运行时真相」那一半永远进不了分母。
   const codeMap = new Map();
   const relOf = (f) => relative(REPO, f).replace(/\\/g, '/');
@@ -525,8 +525,8 @@ function scanClient(root, entries, brain) {
     const lineOf = makeLineIndex(code);
     scanned++;
 
-    // 统一注入路径：`telencephalonClient.request()` 自己带那个头 ⇒ 豁免。
-    const isUnifiedClient = /telencephalonClient\.ts$/.test(rel);
+    // 统一注入路径：`encephalonClient.request()` 自己带那个头 ⇒ 豁免。
+    const isUnifiedClient = /encephalonClient\.ts$/.test(rel);
 
     let idx = -1;
     while ((idx = code.indexOf('fetch(', idx + 1)) !== -1) {
@@ -587,7 +587,7 @@ const SELF_TEST_POLICY = [
   '# `*` 尾巴 + `*` 方法：旧尺子看不见（段数相等 + `{}` 通配才匹配）',
   '/models/providers/* * admin',
   '/models/* * admin',
-  '/api/telencephalon/chat/completions * owner',
+  '/api/encephalon/chat/completions * owner',
   '# `auto`：GET=读，其余=写 —— 按方法派生，表里没有第二行',
   '/v1/agents/* * auto',
   '# 显式开口：不收钥匙 ⇒ 这一发不受门管',
@@ -612,8 +612,8 @@ const SELF_TEST_ENTRIES = parsePolicyText(SELF_TEST_POLICY).entries;
  *
  * 真代码里大脑地址**从来不在本文件**：
  *   `lib/endpointDefaults.ts` 写死字面量 → `lib/platform.ts` 的 `prefrontalUrl()`
- *   → `stores/telencephalonStore.ts` 的 `connection.baseUrl` → 页面里的
- *   `useTelencephalonStore((s) => s.connection.baseUrl)`。
+ *   → `stores/encephalonStore.ts` 的 `connection.baseUrl` → 页面里的
+ *   `useEncephalonStore((s) => s.connection.baseUrl)`。
  * 旧版夹具写 `const API_BASE = prefrontalUrl();` 而**没有** `prefrontalUrl` 的定义
  * ⇒ 旧尺子只靠「路径里有 `/models/providers` 这一串」认面 ⇒ 它**从不追 base**
  * ⇒ ⇒ base 是别的进程、URL 住在变量、钥匙住在委托方法 —— 三族形状**进不了自检**
@@ -626,37 +626,37 @@ const SELF_TEST_BRAIN = literalHostOf('http://127.0.0.1:60080');
 const SELF_TEST_MODULES = new Map([
   ['endpointDefaults.ts',
     "export const DEFAULT_TELEENCEPHALON_URL = 'http://127.0.0.1:60080';\n" +
-    "export function buildTimeTelencephalonUrl(): string | null {\n" +
+    "export function buildTimeEncephalonUrl(): string | null {\n" +
     "  return null;\n" +
     "}\n"],
   ['platform.ts',
-    "import { buildTimeTelencephalonUrl, DEFAULT_TELEENCEPHALON_URL } from './endpointDefaults';\n" +
+    "import { buildTimeEncephalonUrl, DEFAULT_TELEENCEPHALON_URL } from './endpointDefaults';\n" +
     "export function prefrontalUrl(): string {\n" +
-    "  return buildTimeTelencephalonUrl() ?? DEFAULT_TELEENCEPHALON_URL;\n" +
+    "  return buildTimeEncephalonUrl() ?? DEFAULT_TELEENCEPHALON_URL;\n" +
     "}\n" +
     "export function neuronUrl(): string {\n" +
     "  return 'http://127.0.0.1:8085';\n" +
     "}\n"],
-  ['telencephalonStore.ts',
+  ['encephalonStore.ts',
     "import { DEFAULT_TELEENCEPHALON_URL } from './endpointDefaults';\n" +
     "const DEFAULT_BASE_URL = DEFAULT_TELEENCEPHALON_URL;\n" +
-    "export const useTelencephalonStore = {\n" +
+    "export const useEncephalonStore = {\n" +
     "  getState: () => ({ connection: { baseUrl: DEFAULT_BASE_URL } }),\n" +
     "};\n"],
-  ['telencephalonClient.ts',
+  ['encephalonClient.ts',
     "import { DEFAULT_TELEENCEPHALON_URL } from './endpointDefaults';\n" +
-    "export const telencephalonClient = {\n" +
+    "export const encephalonClient = {\n" +
     "  getBaseUrl(): string {\n" +
     "    return DEFAULT_TELEENCEPHALON_URL;\n" +
     "  },\n" +
     "};\n"],
   // ⚠️ 真现场的**目录形状**：`components/business/X/X.tsx` 写
-  // `from '../../stores/telencephalonStore'`，而那一格又来自 `../../lib/endpointDefaults`
+  // `from '../../stores/encephalonStore'`，而那一格又来自 `../../lib/endpointDefaults`
   // ⇒ 夹具若不复刻「嵌套 + `../`」，尺子对真代码失明（与「夹具抄假设不抄真形状」同一课）。
-  ['components/stores/telencephalonStore.ts',
+  ['components/stores/encephalonStore.ts',
     "import { DEFAULT_TELEENCEPHALON_URL } from '../../lib/endpointDefaults';\n" +
     "const DEFAULT_BASE_URL = DEFAULT_TELEENCEPHALON_URL;\n" +
-    "export const useTelencephalonStore = {\n" +
+    "export const useEncephalonStore = {\n" +
     "  getState: () => ({ connection: { baseUrl: DEFAULT_BASE_URL } }),\n" +
     "};\n"],
   ['lib/endpointDefaults.ts',
@@ -683,8 +683,8 @@ const SELF_TEST_MODULES = new Map([
 ]);
 const SELF_TEST_PRELUDE =
   "import { prefrontalUrl, neuronUrl } from './platform';\n" +
-  "import { telencephalonClient } from './telencephalonClient';\n" +
-  "import { useTelencephalonStore } from './telencephalonStore';\n";
+  "import { encephalonClient } from './encephalonClient';\n" +
+  "import { useEncephalonStore } from './encephalonStore';\n";
 
 const SELF_TEST_CASES = [
   {
@@ -751,27 +751,27 @@ const SELF_TEST_CASES = [
   },
   {
     name: '端脑面 + 路由在插值里（/models/{provider}/{model}）⇒ 红',
-    code: "const baseUrl = useTelencephalonStore((s) => s.connection.baseUrl);\nawait fetch(`${baseUrl}/models/foo/bar`, { method: 'DELETE' });",
+    code: "const baseUrl = useEncephalonStore((s) => s.connection.baseUrl);\nawait fetch(`${baseUrl}/models/foo/bar`, { method: 'DELETE' });",
     want: 'red',
   },
   {
     name: '⚠️ 带插值段的路径（${providerId}）也要匹配上 ⇒ 没带凭据 ⇒ 红（不能被静默漏掉）',
-    code: "const baseUrl = useTelencephalonStore((s) => s.connection.baseUrl);\nawait fetch(`${baseUrl}/models/providers/${providerId}/fetch-models`, { method: 'POST' });",
+    code: "const baseUrl = useEncephalonStore((s) => s.connection.baseUrl);\nawait fetch(`${baseUrl}/models/providers/${providerId}/fetch-models`, { method: 'POST' });",
     want: 'red',
   },
   {
     name: '带插值段的路径 + 带 adminHeaders() ⇒ 绿',
-    code: "const baseUrl = useTelencephalonStore((s) => s.connection.baseUrl);\nawait fetch(`${baseUrl}/models/providers/${providerId}/fetch-models`, { method: 'POST', headers: await adminHeaders() });",
+    code: "const baseUrl = useEncephalonStore((s) => s.connection.baseUrl);\nawait fetch(`${baseUrl}/models/providers/${providerId}/fetch-models`, { method: 'POST', headers: await adminHeaders() });",
     want: 'green',
   },
   {
-    name: '端脑面 + base 来自 client（telencephalonClient.getBaseUrl()）⇒ 绿（闸认得这个形状）',
-    code: "const API_BASE = telencephalonClient.getBaseUrl();\nawait fetch(\`\${API_BASE}/models/providers\`, { headers: await adminHeaders() });",
+    name: '端脑面 + base 来自 client（encephalonClient.getBaseUrl()）⇒ 绿（闸认得这个形状）',
+    code: "const API_BASE = encephalonClient.getBaseUrl();\nawait fetch(\`\${API_BASE}/models/providers\`, { headers: await adminHeaders() });",
     want: 'green',
   },
   {
     name: '主人面（内部凭据）+ 客户端带 admin ⇒ 绿',
-    code: "const API_BASE = prefrontalUrl();\nawait fetch(`${API_BASE}/api/telencephalon/chat/completions`, { method: 'POST', headers: await adminHeaders() });",
+    code: "const API_BASE = prefrontalUrl();\nawait fetch(`${API_BASE}/api/encephalon/chat/completions`, { method: 'POST', headers: await adminHeaders() });",
     want: 'green',
   },
   {
@@ -859,12 +859,12 @@ const SELF_TEST_CASES = [
   },
   {
     name: '⚠️ 盲区③：base 是**方法调用**（this.getBaseUrl()）＋ 插值**粘在字面段尾巴**（真现场 hippocampusClient.ts:117）⇒ 红（牙在 concreteize 的 glued 分支：坏掉 ⇒ 路径变成 `hippocampus{}` ⇒ 门表里的 `/hippocampus/*` 白写 ⇒ 这一发被判「未进门型表」）',
-    code: "class Svc {\n  private getBaseUrl(): string {\n    return useTelencephalonStore.getState().connection.baseUrl || prefrontalUrl();\n  }\n  run(endpoint: string) {\n    const url = `${this.getBaseUrl()}/hippocampus${endpoint}`;\n    return fetch(url, { method: 'POST' });\n  }\n}",
+    code: "class Svc {\n  private getBaseUrl(): string {\n    return useEncephalonStore.getState().connection.baseUrl || prefrontalUrl();\n  }\n  run(endpoint: string) {\n    const url = `${this.getBaseUrl()}/hippocampus${endpoint}`;\n    return fetch(url, { method: 'POST' });\n  }\n}",
     want: 'red',
   },
   {
     name: '⚠️ 盲区③的正控：同一条路 + 走**委托钥匙构建器** ⇒ 绿（真现场 hippocampusClient.ts:122／documentsClient.ts:296 的形状）',
-    code: "class Svc {\n  private getBaseUrl(): string { return prefrontalUrl(); }\n  private doorHeaders(): Promise<Record<string, string>> {\n    return readDoorHeaders(useTelencephalonStore.getState().connection.apiKey);\n  }\n  run(endpoint: string) {\n    const url = `${this.getBaseUrl()}/hippocampus${endpoint}`;\n    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await this.doorHeaders()) } });\n  }\n}",
+    code: "class Svc {\n  private getBaseUrl(): string { return prefrontalUrl(); }\n  private doorHeaders(): Promise<Record<string, string>> {\n    return readDoorHeaders(useEncephalonStore.getState().connection.apiKey);\n  }\n  run(endpoint: string) {\n    const url = `${this.getBaseUrl()}/hippocampus${endpoint}`;\n    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await this.doorHeaders()) } });\n  }\n}",
     want: 'green',
   },
   {
@@ -899,19 +899,19 @@ const SELF_TEST_CASES = [
   },
   {
     name: '⚠️ 盲区⑥（这一刀新钉）：**嵌套目录里的 `../` import** 必须归一 —— 真现场每一本桌面端文件都写 ' +
-      "`from '../../stores/telencephalonStore'`；旧版只把 spec 接在目录后面 ⇒ key 变成 " +
+      "`from '../../stores/encephalonStore'`；旧版只把 spec 接在目录后面 ⇒ key 变成 " +
       "`…/AddProviderModal/../../stores/…` ⇒ 查不到 ⇒ 整族「假判不了」（尺子钝，不是代码坏）",
     fileRel: 'components/business/AddProviderModal/AddProviderModal.tsx',
-    prelude: "import { useTelencephalonStore } from '../../stores/telencephalonStore';\n",
-    code: "const baseUrl = useTelencephalonStore((s) => s.connection.baseUrl);\n" +
+    prelude: "import { useEncephalonStore } from '../../stores/encephalonStore';\n",
+    code: "const baseUrl = useEncephalonStore((s) => s.connection.baseUrl);\n" +
       "await fetch(`${baseUrl}/models/providers`, { method: 'POST', headers: await adminHeaders() });",
     want: 'green',
   },
   {
     name: '⚠️ 盲区⑥的另一格（同一形状的**反证**）：归一后那一格**真找不到** ⇒ 诚实的读数是「判不了」，不是「没递钥匙」',
     fileRel: 'components/business/AddProviderModal/AddProviderModal.tsx',
-    prelude: "import { useTelencephalonStore } from '../../store/telencephalonStore';\n",
-    code: "const baseUrl = useTelencephalonStore((s) => s.connection.baseUrl);\n" +
+    prelude: "import { useEncephalonStore } from '../../store/encephalonStore';\n",
+    code: "const baseUrl = useEncephalonStore((s) => s.connection.baseUrl);\n" +
       "await fetch(`${baseUrl}/models/providers`, { method: 'POST' });",
     want: 'unknown',
   },
@@ -927,7 +927,7 @@ const SELF_TEST_CASES = [
   },
   {
     name: '⚠️ 盲区⑧（补三十三新钉）：base 的 return **整段裹在括号里**（真现场 documentsClient.ts:118／hippocampusClient.ts:117 的形状）⇒ 绿（那一站曾因 `balanced(e, 0, …)` 传参错位**从未生效** ⇒ 真现场四发恒「表达式形状认不出：(」；退它 ⇒ 恰好这一格红）',
-    code: "class ParenClient {\n  private getBaseUrl(): string {\n    return (\n      useTelencephalonStore.getState().connection.baseUrl || prefrontalUrl()\n    );\n  }\n  run() {\n    const url = `${this.getBaseUrl()}/models/providers`;\n    return fetch(url, { headers: await adminHeaders() });\n  }\n}",
+    code: "class ParenClient {\n  private getBaseUrl(): string {\n    return (\n      useEncephalonStore.getState().connection.baseUrl || prefrontalUrl()\n    );\n  }\n  run() {\n    const url = `${this.getBaseUrl()}/models/providers`;\n    return fetch(url, { headers: await adminHeaders() });\n  }\n}",
     want: 'green',
   },
   {
@@ -937,7 +937,7 @@ const SELF_TEST_CASES = [
   },
   {
     name: '⚠️ 盲区⑩（补三十三新钉）：`getBaseUrl()` 是 **early-return** 形状（真现场 prefrontalClient.ts:330-335 —— 守卫支 `if (this.overrideBaseUrl) return …` 的值由调用方决定）⇒ 绿（每一支 return 都追、按分支同一规则合并；旧尺子只看第一个 return ⇒ 「每一支都追不到 host」假判不了；退成只看第一支 ⇒ 恰好这一格红）',
-    code: "class MRClient {\n  private overrideBaseUrl?: string;\n  constructor(baseUrl?: string) {\n    this.overrideBaseUrl = baseUrl;\n  }\n  private getBaseUrl(): string {\n    if (this.overrideBaseUrl) return this.overrideBaseUrl;\n    return useTelencephalonStore.getState().connection.baseUrl;\n  }\n  run() {\n    const url = `${this.getBaseUrl()}/models/providers`;\n    return fetch(url, { headers: await adminHeaders() });\n  }\n}",
+    code: "class MRClient {\n  private overrideBaseUrl?: string;\n  constructor(baseUrl?: string) {\n    this.overrideBaseUrl = baseUrl;\n  }\n  private getBaseUrl(): string {\n    if (this.overrideBaseUrl) return this.overrideBaseUrl;\n    return useEncephalonStore.getState().connection.baseUrl;\n  }\n  run() {\n    const url = `${this.getBaseUrl()}/models/providers`;\n    return fetch(url, { headers: await adminHeaders() });\n  }\n}",
     want: 'green',
   },
   {
@@ -2236,13 +2236,13 @@ function main() {
     return 0;
   }
 
-  // `--telencephalon <path>`：把判据源指到别的 checkout
+  // `--encephalon <path>`：把判据源指到别的 checkout
   // （反向验证时对着一个**历史 worktree** 跑）。
-  const tIdx = args.indexOf('--telencephalon');
+  const tIdx = args.indexOf('--encephalon');
   if (tIdx !== -1 && args[tIdx + 1]) {
-    TELENCEPHALON_DIR = resolve(process.cwd(), args[tIdx + 1]);
-    TELENCEPHALON_SRC = resolve(TELENCEPHALON_DIR, 'src', 'api', 'providers.rs');
-    DOOR_POLICY = resolve(TELENCEPHALON_DIR, 'src', 'api', 'door_policy.txt');
+    ENCEPHALON_DIR = resolve(process.cwd(), args[tIdx + 1]);
+    ENCEPHALON_SRC = resolve(ENCEPHALON_DIR, 'src', 'api', 'providers.rs');
+    DOOR_POLICY = resolve(ENCEPHALON_DIR, 'src', 'api', 'door_policy.txt');
   }
   // `--desktop <path>`：把**被判定方**指到别的 checkout
   // （反向验证：对着「补头之前」的客户端跑 ⇒ 闸必须报红）。

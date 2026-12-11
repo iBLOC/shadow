@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../generated/l10n/app_localizations.dart';
-import '../../providers/telencephalon_provider.dart';
+import '../../providers/encephalon_provider.dart';
 import '../../services/error_reporter.dart';
-import '../../services/telencephalon/telencephalon_client.dart';
+import '../../services/encephalon/encephalon_client.dart';
 import '../../theme/app_colors.dart';
 
 /// **推理测试**（2026-12-04 用户逐字：「增加一个推理测试的功能」）——
@@ -33,7 +33,7 @@ Future<void> runNeuronInferenceTest(
   final capability = entry.engine.isNotEmpty
       ? entry.engine
       : (entry.capabilities.isNotEmpty ? entry.capabilities.first : '');
-  final client = ref.read(telencephalonClientProvider);
+  final client = ref.read(encephalonClientProvider);
   try {
     final outcome = await client.neuronTestModel(
       capability: capability,

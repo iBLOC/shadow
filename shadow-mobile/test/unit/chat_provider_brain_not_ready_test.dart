@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/providers/chat_provider.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import 'agui_fakes.dart';
 
@@ -38,7 +38,7 @@ void main() {
   test('大脑没在跑 ＋ 连接失败 ⇒ 横幅点名真因（大脑还没就绪），不甩裸 Socket 错', () async {
     final notifier = ChatNotifier(
       MockTts(),
-      TelencephalonClient(baseUrl: await closedPort()),
+      EncephalonClient(baseUrl: await closedPort()),
       // 大脑此刻**没在跑**（启动窗口／用户手动停）。
       brainRunningProvider: () => false,
     );
@@ -65,7 +65,7 @@ void main() {
   test('孪生负控：大脑**在跑**时的连接失败 ⇒ 原文照报（不许被友好文案盖掉）', () async {
     final notifier = ChatNotifier(
       MockTts(),
-      TelencephalonClient(baseUrl: await closedPort()),
+      EncephalonClient(baseUrl: await closedPort()),
       brainRunningProvider: () => true,
     );
 

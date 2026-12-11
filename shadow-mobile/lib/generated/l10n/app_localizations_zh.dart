@@ -687,7 +687,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get confirm => '确认';
 
   @override
-  String get telencephalonFlows => '大脑流程';
+  String get encephalonFlows => '大脑流程';
 
   @override
   String get active => '活跃';
@@ -894,7 +894,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonClearFilters => '清除筛选';
 
   @override
-  String get logsTelencephalonStarted => '端脑服务启动成功';
+  String get logsEncephalonStarted => '端脑服务启动成功';
 
   @override
   String get logsDbTimeoutRetry => '数据库连接超时，正在重试...';
@@ -1885,7 +1885,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get surfaceTrace => '追踪';
 
   @override
-  String get surfaceTelencephalon => '大脑';
+  String get surfaceEncephalon => '大脑';
 
   @override
   String get surfaceSettings => '设置';
@@ -2041,7 +2041,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get resetEngineConfirm => '重置';
 
   @override
-  String get telencephalonFlowsDesc => '浏览并运行大脑流程';
+  String get encephalonFlowsDesc => '浏览并运行大脑流程';
 
   @override
   String get flowRunCompleted => '运行完成';

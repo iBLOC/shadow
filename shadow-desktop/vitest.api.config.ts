@@ -7,14 +7,14 @@ import path from 'path';
  * intentionally separate from `vitest.config.ts` so it can:
  *
  *   - Run in `node` environment (no jsdom, no React, no Tauri mocks).
- *   - Skip the `pnpm dev` web server — the suite talks to telencephalon
+ *   - Skip the `pnpm dev` web server — the suite talks to encephalon
  *     directly on `localhost:60080`.
  *   - Skip the global Tauri mock so plain `fetch` reaches the network.
  *
  * The server is expected to be reachable when `pnpm prebuild` runs; the
  * tests skip with a clear console message via `tests/api-contract/server-check.ts`
  * when the port is not bound. Pass `RUN_API_TESTS=force-fail` to make missing
- * telencephalon a hard build error (CI release pipelines).
+ * encephalon a hard build error (CI release pipelines).
  */
 export default defineConfig({
   test: {

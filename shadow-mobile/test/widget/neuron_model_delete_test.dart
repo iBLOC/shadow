@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/widgets/models/neuron_download_sheet.dart';
 
 /// 「本地模型删除」的行为级见证（2026-12-03「只有下载没有删除」那一刀）。
@@ -31,7 +31,7 @@ NeuronCatalogEntry _entry({
 
 /// 假端脑 client —— 目录在手上，DELETE 记调用（盘上真没了 ⇒ 目录翻回
 /// 未下载，模拟服务端 remove_dir_all 后重读）。
-class _FakeDeleteClient extends TelencephalonClient {
+class _FakeDeleteClient extends EncephalonClient {
   _FakeDeleteClient() : super(baseUrl: 'http://127.0.0.1:1');
 
   List<NeuronCatalogEntry> catalog = const [];
@@ -50,7 +50,7 @@ class _FakeDeleteClient extends TelencephalonClient {
     required String id,
   }) async {
     if (failDelete) {
-      throw TelencephalonException('500: boom', status: 500, body: 'boom');
+      throw EncephalonException('500: boom', status: 500, body: 'boom');
     }
     deleteCalls.add('$engine/$id');
     catalog = [
@@ -66,7 +66,7 @@ class _FakeDeleteClient extends TelencephalonClient {
 Future<void> _pumpSheet(WidgetTester tester, _FakeDeleteClient fake) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [telencephalonClientProvider.overrideWithValue(fake)],
+      overrides: [encephalonClientProvider.overrideWithValue(fake)],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,

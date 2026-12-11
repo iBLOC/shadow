@@ -12,7 +12,7 @@ import 'package:shadow_mobile/providers/conversation_mode_provider.dart';
 import 'package:shadow_mobile/providers/service_provider.dart';
 import 'package:shadow_mobile/providers/theme_provider.dart';
 import 'package:shadow_mobile/services/app_config_service.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/theme/astryx_bridge.dart';
 import 'package:shadow_mobile/theme/astryx_scheme.dart';
 import 'package:shadow_mobile/theme/app_tokens.g.dart';
@@ -117,8 +117,8 @@ class MockThemeNotifier extends ThemeModeNotifier {
 
 class MockChatNotifier extends ChatNotifier {
   // 移动端本地 LiteRT 已下线 ⇒ notifier 只剩两个依赖（TTS + 端脑 client）。
-  // 以前是 `(LitertEngine, TtsEngine, TelencephalonClient, skipInit: true)`。
-  MockChatNotifier() : super(TtsEngine(), TelencephalonClient());
+  // 以前是 `(LitertEngine, TtsEngine, EncephalonClient, skipInit: true)`。
+  MockChatNotifier() : super(TtsEngine(), EncephalonClient());
 }
 
 class MockConversationModeNotifier extends ConversationModeNotifier {

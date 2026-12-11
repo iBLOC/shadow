@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../providers/telencephalon_provider.dart';
+import '../providers/encephalon_provider.dart';
 import '../services/encephalon/encephalon_mobile_provider.dart';
 import '../services/a2ui/a2ui_agent_service.dart';
 import '../services/a2ui/local_notice_service.dart';
@@ -65,7 +65,7 @@ final a2uiServerUrlProvider = Provider<String>((ref) {
   }
   // 没跑嵌入式大脑 ⇒ 外部端脑（桌面 sidecar）。
   final base = ref.watch(
-    telencephalonProvider.select((s) => s.connection.baseUrl),
+    encephalonProvider.select((s) => s.connection.baseUrl),
   );
   return '$base$a2uiPath';
 });
@@ -73,7 +73,7 @@ final a2uiServerUrlProvider = Provider<String>((ref) {
 /// Provider for A2uiAgentService
 final a2uiAgentServiceProvider = Provider<A2uiAgentService>((ref) {
   // 端脑面的钥匙 —— **唯一真相来源**是端脑 client 自己
-  // （`TelencephalonClient.apiKey`，`telencephalon_client.dart:674`）。
+  // （`EncephalonClient.apiKey`，`encephalon_client.dart:674`）。
   // 它发 `/shadow/v1/*` 时用的就是同一个值（`_headers()` 里的
   // `X-Shadow-Key`）⇒ 两边天然一致，不会各持一份而漂移。
   //
@@ -81,16 +81,16 @@ final a2uiAgentServiceProvider = Provider<A2uiAgentService>((ref) {
   // 错开（嵌入式大脑先给地址、宿主才给钥匙）⇒ 构造时取值会造出
   // 「指着新地址、却还没带钥匙」的窗口 ⇒ 请求 401。
   // 详见 `services/a2ui/shadow_key_sse_transport.dart`。
-  final telencephalonClient = ref.watch(telencephalonClientProvider);
+  final encephalonClient = ref.watch(encephalonClientProvider);
   final service = A2uiAgentService(
     serverUrl: ref.watch(a2uiServerUrlProvider),
-    shadowKeyProvider: () => telencephalonClient.apiKey,
+    shadowKeyProvider: () => encephalonClient.apiKey,
     // ⚠️ **admin token 也要递** —— `POST /a2a` 的门是**读门**
     // （影子锁 ∪ admin token）⇒ ⇒ 只递影子锁 ⇒ 外部端脑只认 admin token
     // 时 ⇒ 401 ⇒ A2UI 那侧把它画成「连不上」。
-    adminTokenProvider: () => telencephalonClient.adminToken,
+    adminTokenProvider: () => encephalonClient.adminToken,
     // ⚠️ **界面文案随用户的语言走** —— 端脑在 `Accept-Language` 里挑
-    // 语言（`telencephalon/src/a2a/a2ui_i18n.rs`）。
+    // 语言（`encephalon/src/a2a/a2ui_i18n.rs`）。
     //
     // ⚠️ App 的语言就是**系统语言**：
     // `main.dart` 用 `AppLocalizations.supportedLocales`（en / zh）

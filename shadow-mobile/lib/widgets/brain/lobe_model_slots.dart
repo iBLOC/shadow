@@ -9,7 +9,7 @@ import 'lobe_model_override_row.dart';
 
 /// 一个原生叶区的**模型槽位** —— 「这个叶区自己需要哪几档模型」。
 ///
-/// ⚠️ **槽位表由端脑给**（`GET /api/telencephalon/lobes/model-slots`）⇒ ⇒
+/// ⚠️ **槽位表由端脑给**（`GET /api/encephalon/lobes/model-slots`）⇒ ⇒
 /// 「哪个叶区要哪几档」这件事**不猜**：前额叶只出现对话那一行；颞叶出现
 /// 对话 ＋ 语音识别 ＋ 语音合成 ＋ 翻译；顶叶出现对话 ＋ 时序；枕叶出现
 /// 对话 ＋ 视觉。

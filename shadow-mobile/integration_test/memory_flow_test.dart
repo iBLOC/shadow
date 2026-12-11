@@ -6,7 +6,7 @@ import 'dart:convert';
 const String TELE_ULR = 'http://localhost:60080';
 const Duration timeout = Duration(seconds: 10);
 
-Future<bool> isTelencephalonReachable() async {
+Future<bool> isEncephalonReachable() async {
   try {
     final response = await http
         .get(Uri.parse('$TELE_ULR/health'))
@@ -22,9 +22,9 @@ void main() {
 
   group('Memory Flow Integration Tests', () {
     testWidgets('memory search via Prefrontal', (WidgetTester tester) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_ULR, skipping test');
+        print('Encephalon not reachable on $TELE_ULR, skipping test');
         return;
       }
 
@@ -45,9 +45,9 @@ void main() {
     testWidgets('session creation and memory association flow', (
       WidgetTester tester,
     ) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_ULR, skipping test');
+        print('Encephalon not reachable on $TELE_ULR, skipping test');
         return;
       }
 
@@ -111,9 +111,9 @@ void main() {
     });
 
     testWidgets('conversations listing flow', (WidgetTester tester) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_ULR, skipping test');
+        print('Encephalon not reachable on $TELE_ULR, skipping test');
         return;
       }
 
@@ -148,9 +148,9 @@ void main() {
     });
 
     testWidgets('multiple session lifecycle flow', (WidgetTester tester) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_ULR, skipping test');
+        print('Encephalon not reachable on $TELE_ULR, skipping test');
         return;
       }
 

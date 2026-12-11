@@ -2,7 +2,7 @@
 //!
 //! ## 为什么这件事必须能被界面看见
 //!
-//! 桌面前端**只**认 `127.0.0.1:60080`（`telencephalonStore.ts` 的
+//! 桌面前端**只**认 `127.0.0.1:60080`（`encephalonStore.ts` 的
 //! `DEFAULT_BASE_URL`）⇒ ⇒ 桌面端自己的端脑面起不来时，前端**不会**
 //! 说「连不上自己的大脑」⇒ ⇒ 它**照常连上去**⇒ ⇒ 而那个端口上是谁，
 //! 桌面端不控制 ⇒ ⇒ 可能是一台**别的**端脑（独立端脑服务器 / 上一轮
@@ -131,7 +131,7 @@ pub async fn bind_until_owned(
                 face.set(STATE_LISTENING, None);
                 if reported {
                     tracing::info!(
-                        "telencephalon http: {addr} is free now — this app owns the endbrain \
+                        "encephalon http: {addr} is free now — this app owns the encephalon \
                          face again."
                     );
                 }
@@ -142,7 +142,7 @@ pub async fn bind_until_owned(
                 face.set(state, Some(e.to_string()));
                 if !reported {
                     tracing::error!(
-                        "telencephalon http: bind {addr} failed ({e}); the frontend will NOT be \
+                        "encephalon http: bind {addr} failed ({e}); the frontend will NOT be \
                          talking to this app's brain — retrying every {:?} until the port is free.",
                         retry
                     );

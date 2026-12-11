@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 /// A2UI 的扩展 URI —— **v1.0**（当前规范）。
 ///
 /// ⚠️ **扩展 URI 自带版本** ⇒ ⇒ 端脑按这个头决定吐 v1.0 还是 v0.8
-/// （`telencephalon/src/a2a/a2ui_v1.rs` 的 `resolve_version`）
+/// （`encephalon/src/a2a/a2ui_v1.rs` 的 `resolve_version`）
 /// ⇒ ⇒ 这里写错一个字 ⇒ 端脑就会回**旧形状** ⇒ 界面画不出来。
 const String a2uiExtensionUri = 'https://a2ui.org/a2a-extension/a2ui/v1.0';
 

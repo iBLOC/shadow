@@ -5,7 +5,7 @@ import '../services/error_reporter.dart';
 /// 叶区**自己**跑的工具结果 —— 载荷的**唯一**解释器。
 ///
 /// ⚠️ **为什么要有这一份**：端脑的 AG-UI 面把「lobe 本地工具的结果」发成
-/// `CUSTOM(name=telencephalon_tool_result)`，而它的 `value.result` 是**一串
+/// `CUSTOM(name=encephalon_tool_result)`，而它的 `value.result` 是**一串
 /// JSON**：
 ///   成功 ⇒ `{"ok":true,"output":…}`
 ///   失败 ⇒ `{"ok":false,"error":"…"}`

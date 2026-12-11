@@ -101,11 +101,11 @@ export function literalBody(src, fromMarker, toMarker) {
 }
 
 function collect() {
-  const tel = sibling(REPO_ROOT, 'telencephalon');
+  const tel = sibling(REPO_ROOT, 'encephalon');
   return {
     telLobes: readIn(tel, 'src/lobes/mod.rs'),
     mobPrompt: readIn(MOBILE_ROOT, 'lib/agents/main_agent/main_agent_prompt.dart'),
-    deskClient: readIn(DESKTOP_ROOT, 'src/lib/telencephalonClient.ts'),
+    deskClient: readIn(DESKTOP_ROOT, 'src/lib/encephalonClient.ts'),
   };
 }
 
@@ -124,14 +124,14 @@ export function evaluate(sources) {
       '[相关记忆]',
     ]);
     if (missing.length) {
-      add('M1', 'telencephalon/src/lobes/mod.rs', '记忆层不带用法说明：缺 ' + missing.join(' / '));
+      add('M1', 'encephalon/src/lobes/mod.rs', '记忆层不带用法说明：缺 ' + missing.join(' / '));
     }
     // ⚠️ 判**用法说明的内容**（不是判名字在场）—— 光有常量名没有实质内容，
     // 那一格照样是空的（承 2026-11-23「判存在性 ≠ 判那一位」）。
     const hintAt = telLobes.indexOf('const MEMORY_BLOCK_HINT');
     const hintBody = hintAt < 0 ? '' : telLobes.slice(hintAt, telLobes.indexOf(';', hintAt));
     if (hintBody && !hintBody.includes('以这一段为准')) {
-      add('M1', 'telencephalon/src/lobes/mod.rs', '用法说明里没有「以这一段为准」⇒ ⇒ 模型仍可能不用它');
+      add('M1', 'encephalon/src/lobes/mod.rs', '用法说明里没有「以这一段为准」⇒ ⇒ 模型仍可能不用它');
     }
   }
 
@@ -142,7 +142,7 @@ export function evaluate(sources) {
       'fn no_recalled_memory_keeps_the_prompt_exactly_as_before',
     ]);
     if (missing.length) {
-      add('M2', 'telencephalon/src/lobes/mod.rs', '判据被删了：缺 ' + missing.join(' / '));
+      add('M2', 'encephalon/src/lobes/mod.rs', '判据被删了：缺 ' + missing.join(' / '));
     }
   }
 
@@ -165,13 +165,13 @@ export function evaluate(sources) {
   {
     const persona = literalBody(deskClient, 'const SHADOW_NEURON_SYSTEM =', ';');
     if (!persona) {
-      add('M4', 'shadow-desktop/src/lib/telencephalonClient.ts', '没找到 SHADOW_NEURON_SYSTEM');
+      add('M4', 'shadow-desktop/src/lib/encephalonClient.ts', '没找到 SHADOW_NEURON_SYSTEM');
     } else {
       if (hits(persona, '[相关记忆]') === 0) {
-        add('M4', 'shadow-desktop/src/lib/telencephalonClient.ts', 'persona 里一个字都没提记忆');
+        add('M4', 'shadow-desktop/src/lib/encephalonClient.ts', 'persona 里一个字都没提记忆');
       }
       if (!persona.includes('answer from that block')) {
-        add('M4', 'shadow-desktop/src/lib/telencephalonClient.ts', 'persona 提了记忆却没说「以它为准」');
+        add('M4', 'shadow-desktop/src/lib/encephalonClient.ts', 'persona 提了记忆却没说「以它为准」');
       }
     }
   }

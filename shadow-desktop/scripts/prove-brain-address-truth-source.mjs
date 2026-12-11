@@ -47,7 +47,7 @@ const WEB_PORT = 5198;
 const BUILD_PORT = 46001; // 构建期地址（VITE_PREFRONTAL_URL 指的那台）
 const USER_PORT = 46002;  // 用户在设置里配的那台
 
-const STORE_KEY = 'shadow-telencephalon-store';
+const STORE_KEY = 'shadow-encephalon-store';
 const USER_BRAIN = 'http://127.0.0.1:' + USER_PORT;
 const BUILD_BRAIN = 'http://127.0.0.1:' + BUILD_PORT;
 

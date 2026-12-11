@@ -3,14 +3,14 @@ import 'package:integration_test/integration_test.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 
-/// Telencephalon gateway (port 60080) fronts the prefrontal API —
+/// Encephalon gateway (port 60080) fronts the prefrontal API —
 /// `/api/providers`, `/api/skills`, `/api/agents`, `/api/tasks`,
 /// `/api/mcp/servers` and `/api/conversations` are all served from
 /// here, exactly as `lib/services/prefrontal_client.dart` calls them.
 const String TELE_URL = 'http://localhost:60080';
 const Duration timeout = Duration(seconds: 10);
 
-Future<bool> isTelencephalonReachable() async {
+Future<bool> isEncephalonReachable() async {
   try {
     final response = await http
         .get(Uri.parse('$TELE_URL/health'))
@@ -26,9 +26,9 @@ void main() {
 
   group('API Flow Integration Tests', () {
     testWidgets('provider CRUD flow', (WidgetTester tester) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_URL, skipping test');
+        print('Encephalon not reachable on $TELE_URL, skipping test');
         return;
       }
 
@@ -73,9 +73,9 @@ void main() {
     });
 
     testWidgets('skill listing flow', (WidgetTester tester) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_URL, skipping test');
+        print('Encephalon not reachable on $TELE_URL, skipping test');
         return;
       }
 
@@ -94,9 +94,9 @@ void main() {
     });
 
     testWidgets('agent CRUD flow', (WidgetTester tester) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_URL, skipping test');
+        print('Encephalon not reachable on $TELE_URL, skipping test');
         return;
       }
 
@@ -132,9 +132,9 @@ void main() {
     });
 
     testWidgets('task CRUD flow', (WidgetTester tester) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_URL, skipping test');
+        print('Encephalon not reachable on $TELE_URL, skipping test');
         return;
       }
 
@@ -177,9 +177,9 @@ void main() {
     });
 
     testWidgets('MCP server CRUD flow', (WidgetTester tester) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_URL, skipping test');
+        print('Encephalon not reachable on $TELE_URL, skipping test');
         return;
       }
 
@@ -216,9 +216,9 @@ void main() {
     });
 
     testWidgets('conversations listing flow', (WidgetTester tester) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_URL, skipping test');
+        print('Encephalon not reachable on $TELE_URL, skipping test');
         return;
       }
 
@@ -241,9 +241,9 @@ void main() {
     });
 
     testWidgets('skill update and delete flow', (WidgetTester tester) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_URL, skipping test');
+        print('Encephalon not reachable on $TELE_URL, skipping test');
         return;
       }
 
@@ -297,9 +297,9 @@ void main() {
     testWidgets('MCP server update and delete flow', (
       WidgetTester tester,
     ) async {
-      final isRunning = await isTelencephalonReachable();
+      final isRunning = await isEncephalonReachable();
       if (!isRunning) {
-        print('Telencephalon not reachable on $TELE_URL, skipping test');
+        print('Encephalon not reachable on $TELE_URL, skipping test');
         return;
       }
 

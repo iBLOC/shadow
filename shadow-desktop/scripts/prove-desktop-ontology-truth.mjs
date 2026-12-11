@@ -44,7 +44,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DESKTOP = path.resolve(__dirname, '..');
 const OUT_ROOT = path.resolve(DESKTOP, '..', 'artifacts', 'desktop-ontology-truth');
 
-// ⚠️⚠️ **端口必须在端脑的 CORS 白名单里** —— `telencephalon/src/api/cors.rs`
+// ⚠️⚠️ **端口必须在端脑的 CORS 白名单里** —— `encephalon/src/api/cors.rs`
 //   的 `default_allowed_origins()`：1420 / 5173 / 4173 ＋ tauri 两个 origin。
 //   ⇒ ⇒ 探针自己挑一个**白名单外**的端口 ⇒ ⇒ 浏览器**每一个**跨源请求都被挡
 //   ⇒ ⇒ 一屏 7 个红指向**探针**，不是产品（2026-11-24 实撞过一次）。

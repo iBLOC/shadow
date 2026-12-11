@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/providers/chat_provider.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import 'agui_fakes.dart';
 
 /// 分多次吐 delta 的端脑 mock —— 造「真的流过」的计时窗。
-class StreamingMockClient extends TelencephalonClient {
+class StreamingMockClient extends EncephalonClient {
   StreamingMockClient() : super(baseUrl: 'http://127.0.0.1:60080');
 
   /// ⚠️ **AG-UI 那一路**：端脑那一面走 `ag-ui:stream`（POST ＋ SSE）

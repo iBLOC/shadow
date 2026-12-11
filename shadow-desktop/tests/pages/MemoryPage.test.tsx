@@ -100,7 +100,7 @@ describe('MemoryPage', () => {
       },
       {
         id: 'r1',
-        uri: 'telencephalon:mcp:weather',
+        uri: 'encephalon:mcp:weather',
         content: 'weather MCP 书签行',
         dimension: 'Resources',
         layer: 'L1',

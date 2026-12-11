@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/database/app_settings.dart';
-import '../services/telencephalon/telencephalon_client.dart';
+import '../services/encephalon/encephalon_client.dart';
 import '../tts_engine.dart';
-import 'telencephalon_provider.dart';
+import 'encephalon_provider.dart';
 
 /// 大脑供应商目录里的一条**可对话**选项。
 ///
@@ -707,7 +707,7 @@ List<BrainModelOption> usableBrainOptions(List<RegisteredProvider> providers) {
 /// —— 它装的是 neuron 的 `/v1/models` 清单（**含还没下载的**）⇒ ⇒
 /// 拿它当候选 ⇒ ⇒ 用户会挑到一枚盘上没有的权重 ⇒ ⇒ 存得进去、用不了。
 /// ⇒ ⇒ 本地候选取**端脑的「已注册」面**
-/// （`GET /api/telencephalon/neuron/preview/models`）—— 那张表装的是
+/// （`GET /api/encephalon/neuron/preview/models`）—— 那张表装的是
 /// **此刻真的在注册表里的引擎**。
 ///
 /// ⚠️⚠️ **为什么是「已注册面」而不是「盘上有」（`/v1/models` 的
@@ -835,7 +835,7 @@ BrainModelOption? firstLocalChatOption(List<BrainModelOption> options) {
 /// 与云端那段是**两个来源**（本地权重没有供应商、也没有 base_url）。
 final brainLocalChatOptionsProvider =
     FutureProvider<List<BrainModelOption>>((ref) async {
-      final client = ref.watch(telencephalonClientProvider);
+      final client = ref.watch(encephalonClientProvider);
       // ⚠️⚠️ **读不通就回空列表，不许挂着**（2026-12-03）—— 本地这一面
       // 读的是端脑的「已注册」面（大脑没起 / 钥匙不对 / 那一面不通）⇒ ⇒
       // 不带兜底会**一直挂着** ⇒ ⇒ 启动链卡在等目录 ⇒ ⇒ 大脑起不来
@@ -894,7 +894,7 @@ Map<String, List<String>> localOnDiskIdsByCapability(
 /// 条兜底纪律：这一面读不到 ⇒ 只少候选，不许把上层拖死）。
 final brainLocalOnDiskByCapabilityProvider =
     FutureProvider<Map<String, List<String>>>((ref) async {
-      final client = ref.watch(telencephalonClientProvider);
+      final client = ref.watch(encephalonClientProvider);
       try {
         final catalog = await client
             .neuronCatalog()
@@ -913,7 +913,7 @@ final brainLocalOnDiskByCapabilityProvider =
 /// 的教训）。这里只要一小块数据：自己读，失败在 AsyncValue 里说真话。
 final brainProviderOptionsProvider =
     FutureProvider<List<BrainModelOption>>((ref) async {
-  final client = ref.watch(telencephalonClientProvider);
+  final client = ref.watch(encephalonClientProvider);
   final providers = await client.listProviders();
   return usableBrainOptions(providers);
 });
@@ -1021,7 +1021,7 @@ Map<String, String?> effectiveLobeModels({
 /// 构造交给大脑的模型路由 JSON。
 ///
 /// 形状与 Rust 侧的 `encephalon::embedded::ModelRouting` **以及**端脑面
-/// `POST /api/telencephalon/lobes/models` 一一对应：
+/// `POST /api/encephalon/lobes/models` 一一对应：
 /// ```json
 /// {
 ///   "providers": [{"id": "deepseek", "base_url": "...", "model": "..."}],
@@ -1326,7 +1326,7 @@ final brainModelSourceProvider =
 
 /// 端脑给的**分档默认模型**视图 —— 能力词表 ＋ 当前默认值。
 ///
-/// ⚠️ **词表来自端脑**（`GET /api/telencephalon/lobes/capability-defaults`
+/// ⚠️ **词表来自端脑**（`GET /api/encephalon/lobes/capability-defaults`
 /// 把合法能力词一起回来）⇒ ⇒ 客户端**不自己造词** ⇒ ⇒ 端脑加了新能力，
 /// 这里自动多一行。
 class CapabilityDefaultsView {
@@ -1377,7 +1377,7 @@ class CapabilityDefaultsView {
   /// 那一档标成「此刻调不了」。
   ///
   /// ⚠️ **老端脑没这个字段** ⇒ ⇒ 空表 ⇒ ⇒ 客户端退回产品事实（见
-  /// [telencephalonUnservedTiers]）。
+  /// [encephalonUnservedTiers]）。
   final List<String> served;
 
   /// **「模型 id → 内置音色」目录**（2026-11-21 音色刀）—— 端脑经 synapse
@@ -1848,15 +1848,15 @@ const Set<String> registeredFaceTiers = {'vision', 'forecast'};
 ///
 /// ⚠️ 与桌面端 `capabilityDefaults.ts` 的 `TELEENCEPHALON_UNSERVED_TIERS`
 /// **必须一模一样**（两端纯模块同源，改一边就改另一边）。
-const Set<String> telencephalonUnservedTiers = {'video_gen'};
+const Set<String> encephalonUnservedTiers = {'video_gen'};
 
 /// 端脑此刻服务这一档吗。
 ///
 /// ⚠️ 判据的顺序：**端脑说的为准**（`served`）→ ⇒ 没有才退回产品事实
-/// （[telencephalonUnservedTiers]）⇒ ⇒ 老端脑不会让 `video_gen` 变成「可用」。
+/// （[encephalonUnservedTiers]）⇒ ⇒ 老端脑不会让 `video_gen` 变成「可用」。
 bool isServedCapability(String cap, List<String>? served) {
   if (served != null && served.isNotEmpty) return served.contains(cap);
-  return !telencephalonUnservedTiers.contains(cap);
+  return !encephalonUnservedTiers.contains(cap);
 }
 
 /// 每档的**可选项** —— 端脑说哪几档按引擎 id 解析，就按哪套命名空间取。
@@ -2027,7 +2027,7 @@ List<({String capability, String modelId})> unusableCapabilityDefaults(
   /// 端脑说服务哪几档（`served`）—— 「词表里有」≠「端脑服务」。
   ///
   /// ⚠️ **空/缺失 ＝ 老端脑没这个字段** ⇒ ⇒ 退回产品事实
-  /// （[telencephalonUnservedTiers]）。
+  /// （[encephalonUnservedTiers]）。
   List<String>? served,
 }) {
   final resolved = engineResolved.toSet();
@@ -2063,7 +2063,7 @@ List<({String capability, String modelId})> unusableCapabilityDefaults(
 /// 「对话」这一档的能力词。
 ///
 /// ⚠️ 它**不走**分档默认那张表 —— 对话模型由路由面决定
-/// （`POST /api/telencephalon/lobes/models`：全局默认 ＋ per-lobe 覆盖）。
+/// （`POST /api/encephalon/lobes/models`：全局默认 ＋ per-lobe 覆盖）。
 /// 往分档默认里写 `llm` ⇒ ⇒ 存得进去、路由一点不动（真机 2026-11-11 实测）。
 const String chatCapability = 'llm';
 
@@ -2217,7 +2217,7 @@ bool tierOffersPerLobeDropdown(
 
 /// 端脑给的**叶区模型槽位表**里的一条槽位。
 ///
-/// ⚠️ **槽位表是端脑说的**（`GET /api/telencephalon/lobes/model-slots`）
+/// ⚠️ **槽位表是端脑说的**（`GET /api/encephalon/lobes/model-slots`）
 /// ⇒ ⇒ 客户端**不自己列举**每个叶区需要哪几档模型 ⇒ ⇒ 端脑改了叶区职责，
 /// 这里自动跟着变。
 class LobeModelSlot {
@@ -2351,7 +2351,7 @@ class LobeModelSlotsView {
 /// ⚠️ **单一真源是端脑** ⇒ ⇒ 客户端不再拿**全局** `engine_resolved`
 /// 给每个叶区渲染全部档（那正是「前额叶底下冒语音识别」的根因）。
 final lobeModelSlotsProvider = FutureProvider<LobeModelSlotsView>((ref) async {
-  final client = ref.watch(telencephalonClientProvider);
+  final client = ref.watch(encephalonClientProvider);
   final raw = await client.getLobeModelSlots();
   return LobeModelSlotsView.fromJson(raw);
 });
@@ -2361,7 +2361,7 @@ final lobeModelSlotsProvider = FutureProvider<LobeModelSlotsView>((ref) async {
 /// 只有原生叶区进这张表：per-lobe 模型覆盖（路由负载的 `lobe_models`）
 /// 按原生叶区名下发，别的叶区种类不吃这份路由。
 final nativeLobesProvider = FutureProvider<List<NativeLobeInfo>>((ref) async {
-  final client = ref.watch(telencephalonClientProvider);
+  final client = ref.watch(encephalonClientProvider);
   return client.listNativeLobes();
 });
 
@@ -2370,7 +2370,7 @@ final nativeLobesProvider = FutureProvider<List<NativeLobeInfo>>((ref) async {
 /// ⚠️ **它不含当前默认值**（2026-11-20）—— 默认模型那份**迁到大脑面** ⇒ ⇒
 /// 当前默认值读 [brainModelDefaultsProvider] ⇒ ⇒ **两件事分居两面**。
 final capabilityDefaultsProvider = FutureProvider<CapabilityDefaultsView>((ref) async {
-  final client = ref.watch(telencephalonClientProvider);
+  final client = ref.watch(encephalonClientProvider);
   final raw = await client.getCapabilityDefaults();
   return CapabilityDefaultsView.fromJson(raw);
 });
@@ -2382,7 +2382,7 @@ final capabilityDefaultsProvider = FutureProvider<CapabilityDefaultsView>((ref) 
 /// 默认值读成空表（失败长得像成功）⇒ ⇒ 分开 ⇒ ⇒ 各读各的那一半。
 final brainModelDefaultsProvider =
     FutureProvider<BrainModelDefaultsView>((ref) async {
-  final client = ref.watch(telencephalonClientProvider);
+  final client = ref.watch(encephalonClientProvider);
   final raw = await client.getBrainModelDefaults();
   return BrainModelDefaultsView.fromJson(raw);
 });
@@ -2410,7 +2410,7 @@ void applyTtsModelConfigured(AsyncValue<BrainModelDefaultsView> next) {
 /// —— 「判不了」不许被当成「装不下」）。
 final brainMemoryFitByIdProvider =
     FutureProvider<Map<String, NeuronMemoryFit>>((ref) async {
-  final client = ref.watch(telencephalonClientProvider);
+  final client = ref.watch(encephalonClientProvider);
   try {
     final catalog = await client
         .neuronCatalog()
@@ -2428,7 +2428,7 @@ final brainMemoryFitByIdProvider =
 /// 候选模型（按能力分组）—— 直读大脑供应商目录。
 final capabilityCandidatesProvider =
     FutureProvider<Map<String, List<CapabilityModelCandidate>>>((ref) async {
-  final client = ref.watch(telencephalonClientProvider);
+  final client = ref.watch(encephalonClientProvider);
   final providers = await client.listProviders();
   return capabilityCandidatesByCapability(providers);
 });
@@ -2439,7 +2439,7 @@ final capabilityCandidatesProvider =
 /// 用户选的都是端脑真解析得到的 id ⇒ ⇒ **存得进去、用不了**那一族被堵住。
 final capabilityOptionsProvider =
     FutureProvider<Map<String, List<CapabilityCandidateOption>>>((ref) async {
-  final client = ref.watch(telencephalonClientProvider);
+  final client = ref.watch(encephalonClientProvider);
   final view = await ref.watch(capabilityDefaultsProvider.future);
   final providers = await client.listProviders();
   // ⚠️ **盘上有的本地模型也要**（2026-12-04「选得到已下载的本地模型」）

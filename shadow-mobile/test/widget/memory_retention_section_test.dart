@@ -3,8 +3,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/widgets/settings/memory_retention_section.dart';
 
 /// **记忆保留**那一格 —— 「多久自动忘记」。
@@ -19,7 +19,7 @@ void main() {
 
   Widget harness() => ProviderScope(
         overrides: [
-          telencephalonClientProvider.overrideWithValue(client),
+          encephalonClientProvider.overrideWithValue(client),
         ],
         child: MaterialApp(
           localizationsDelegates: const [
@@ -134,7 +134,7 @@ void main() {
 }
 
 /// 只实现这一格用到的三条（读段／写一条／删一条）—— 其余一律不碰网络。
-class _FakeClient extends TelencephalonClient {
+class _FakeClient extends EncephalonClient {
   _FakeClient() : super(baseUrl: 'http://127.0.0.1:1');
 
   List<Map<String, dynamic>> entries = const [];

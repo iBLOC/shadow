@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../generated/l10n/app_localizations.dart';
-import '../../providers/telencephalon_provider.dart';
+import '../../providers/encephalon_provider.dart';
 
 /// **记忆保留**设置 —— 「多久之后自动忘记」。
 ///
@@ -67,7 +67,7 @@ class _MemoryRetentionSectionState
       _unreadable = null;
     });
     try {
-      final client = ref.read(telencephalonClientProvider);
+      final client = ref.read(encephalonClientProvider);
       final view = await client.configSection(_section);
       final entries = (view['entries'] as List?) ?? const [];
       if (!mounted) return;
@@ -114,7 +114,7 @@ class _MemoryRetentionSectionState
       _savedNote = null;
     });
     try {
-      final client = ref.read(telencephalonClientProvider);
+      final client = ref.read(encephalonClientProvider);
       final raw = _days.text.trim();
       if (raw.isEmpty) {
         // 空 ＝ 永不自动忘记 ⇒ 把这一格**删掉**（缺省就是永不过期）。

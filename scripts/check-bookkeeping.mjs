@@ -42,7 +42,7 @@
  *      与真正发请求用的是**同一份模型解析序**。
  *   K15 **图没读到就不猜**：图从请求体里拿掉、系统提示词写「没有读取」、
  *      卡片是基础目录可渲染的 v1.0 面（两端都画得出来）。
- *   K16 **卡片与提示词真的送达**：`TelencephalonStreamEvent::A2ui` 经
+ *   K16 **卡片与提示词真的送达**：`EncephalonStreamEvent::A2ui` 经
  *      driver 到 AG-UI 的 `ACTIVITY_SNAPSHOT`；`TurnPrompt.vision` 真的
  *      拼进 system 消息（写了不接 ⇒ 失败长得像成功）。
  *   K17 **按钮不是假按钮**：卡片的 `openModelSettings` 在端脑 / 桌面 /
@@ -112,7 +112,7 @@ function describedAs(block) {
  * 判据源 —— 一条规则只读它要的那几份文件。
  */
 export function readSources() {
-  const tel = sibling(REPO_ROOT, 'telencephalon');
+  const tel = sibling(REPO_ROOT, 'encephalon');
   const occ = sibling(REPO_ROOT, 'occipital');
   const brainFiles = {
     brainBookkeeping: join(tel, 'src', 'bookkeeping', 'mod.rs'),
@@ -150,7 +150,7 @@ export function readSources() {
 
     desktopTools: readText(join(REPO_ROOT, 'shadow-desktop', 'src', 'lib', 'clientTools.ts')),
     desktopClient: readText(
-      join(REPO_ROOT, 'shadow-desktop', 'src', 'lib', 'telencephalonClient.ts'),
+      join(REPO_ROOT, 'shadow-desktop', 'src', 'lib', 'encephalonClient.ts'),
     ),
     // AG-UI part 的 metadata（artifactId 从这儿进请求体）。
     desktopAguiClient: readText(
@@ -170,7 +170,7 @@ export function readSources() {
       join(REPO_ROOT, 'shadow-mobile', 'lib', 'services', 'client_tools', 'client_tool_registry.dart'),
     ),
     mobileClient: readText(
-      join(REPO_ROOT, 'shadow-mobile', 'lib', 'services', 'telencephalon', 'telencephalon_client.dart'),
+      join(REPO_ROOT, 'shadow-mobile', 'lib', 'services', 'encephalon', 'encephalon_client.dart'),
     ),
     mobileChat: readText(join(REPO_ROOT, 'shadow-mobile', 'lib', 'providers', 'chat_provider.dart')),
     // 用户气泡按引用重画（重开时旧轮没有本地路径）。
@@ -248,7 +248,7 @@ export function evaluate(s) {
     if (!okWrite || !okRead || secondStore.length > 0) {
       fail(
         'K1',
-        'telencephalon (bookkeeping)',
+        'encephalon (bookkeeping)',
         !okWrite
           ? '写路径没有走本体 teach'
           : !okRead
@@ -429,7 +429,7 @@ export function evaluate(s) {
     const mobileZh = s.mobileArbZh.includes('"surfaceOntologyBrowser"');
     const mobileEn = s.mobileArbEn.includes('"surfaceOntologyBrowser"');
     const endpoint = s.endpointMap.includes(
-      'POST /shadow/v1/bookkeeping/entries aligned telencephalon POST /shadow/v1/bookkeeping/entries',
+      'POST /shadow/v1/bookkeeping/entries aligned encephalon POST /shadow/v1/bookkeeping/entries',
     );
     const absorbed =
       s.mobileMemoryCenter.includes('OntologyBrowserPanel') &&
@@ -667,7 +667,7 @@ export function evaluate(s) {
     if (!dispatchOk) {
       fail(
         'K14',
-        'telencephalon (vision dispatch)',
+        'encephalon (vision dispatch)',
         '附件三段分派不在（或枕叶 VLM 的读法没接上）',
       );
     }
@@ -700,10 +700,10 @@ export function evaluate(s) {
   {
     const eventOk =
       s.brainClient.includes('A2ui {') &&
-      s.brainShadow.includes('TelencephalonStreamEvent::A2ui { .. }') &&
-      s.brainAgui.includes('TelencephalonStreamEvent::A2ui { surface_id, ops }') &&
+      s.brainShadow.includes('EncephalonStreamEvent::A2ui { .. }') &&
+      s.brainAgui.includes('EncephalonStreamEvent::A2ui { surface_id, ops }') &&
       s.brainAgui.includes('a2ui_activity(&surface_id, ops)') &&
-      s.brainLobes.includes('TelencephalonStreamEvent::A2ui { surface_id, ops }');
+      s.brainLobes.includes('EncephalonStreamEvent::A2ui { surface_id, ops }');
     const promptOk =
       s.brainLobes.includes('pub vision: Option<String>') &&
       s.brainLobes.includes('prompt.vision = Some(note)') &&

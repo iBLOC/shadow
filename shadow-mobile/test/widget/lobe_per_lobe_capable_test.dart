@@ -4,11 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/providers/brain_model_source_provider.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/screens/agents_screen.dart';
 import 'package:shadow_mobile/services/database/app_settings.dart';
 import 'package:shadow_mobile/services/database/database_helper.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/widgets/brain/lobe_capability_row.dart';
 import 'package:shadow_mobile/widgets/brain/lobe_model_override_row.dart';
 import 'package:shadow_mobile/widgets/glass_card.dart';
@@ -117,7 +117,7 @@ void main() {
   /// 端脑说「哪几档的默认模型是按引擎 id 到注册表解析」（**另一件事**）。
   const engineResolved = <String>['asr', 'tts'];
 
-  _FakeTelencephalonClient? fakeClient;
+  _FakeEncephalonClient? fakeClient;
   _FakeAppSettings? fakeSettings;
 
   /// 装一个代理页（叶区槽位那一段）。
@@ -129,7 +129,7 @@ void main() {
     Map<String, List<String>>? withRegistered,
   }) {
     mockChannel();
-    fakeClient = _FakeTelencephalonClient();
+    fakeClient = _FakeEncephalonClient();
     fakeSettings = _FakeAppSettings();
     final view = CapabilityDefaultsView(
       capabilities: const [
@@ -169,7 +169,7 @@ void main() {
           ),
         ),
         appSettingsRepositoryProvider.overrideWithValue(fakeSettings!),
-        telencephalonClientProvider.overrideWithValue(fakeClient!),
+        encephalonClientProvider.overrideWithValue(fakeClient!),
       ],
       child: const MaterialApp(builder: astryxRootBuilder,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -553,8 +553,8 @@ List<RegisteredProvider> defaultProviders() => [
     ];
 
 /// 端脑 client 的假：叶区登记表 ＋ 槽位表 ＋ 分档默认都是纯本地的。
-class _FakeTelencephalonClient extends TelencephalonClient {
-  _FakeTelencephalonClient() : super(baseUrl: 'http://127.0.0.1:1');
+class _FakeEncephalonClient extends EncephalonClient {
+  _FakeEncephalonClient() : super(baseUrl: 'http://127.0.0.1:1');
 
   @override
   Future<Map<String, dynamic>> getLobeModelSlots() async => defaultSlots();
@@ -579,7 +579,7 @@ class _FakeTelencephalonClient extends TelencephalonClient {
 
   @override
   Future<AgentsResponse> listAgents() async => AgentsResponse(
-        telencephalonId: 'e2e',
+        encephalonId: 'e2e',
         instanceName: 'test',
         defaultAgent: 'temporal',
         agents: [
@@ -727,7 +727,7 @@ Map<String, dynamic> defaultSlots() => {
       ],
     };
 
-/// 最后一次下发到分档默认面的负载（_FakeTelencephalonClient 记录）。
+/// 最后一次下发到分档默认面的负载（_FakeEncephalonClient 记录）。
 Map<String, dynamic>? lastCapabilityDefaultsPushed;
 
 /// 内存版的 App 设置仓储（大脑模型来源落盘）。

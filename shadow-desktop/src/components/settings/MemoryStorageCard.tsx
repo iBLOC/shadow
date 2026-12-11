@@ -5,13 +5,13 @@ import { Button } from '../ui';
 import { SettingsCard } from './SettingsCard';
 import { Input } from '../ui/input';
 import { Badge } from '../ui/badge';
-import { telencephalonClient } from '../../lib/telencephalonClient';
+import { encephalonClient } from '../../lib/encephalonClient';
 import type {
   ConfigEntry,
   StorageDefaultsView,
   StorageMigrationStatus,
   StorageMigrationTarget,
-} from '../../lib/telencephalonClient';
+} from '../../lib/encephalonClient';
 import { restartApp } from '../../lib/appRestart';
 import { StorageMigrationDialog } from './StorageMigrationDialog';
 
@@ -20,7 +20,7 @@ import { StorageMigrationDialog } from './StorageMigrationDialog';
  *
  * ⚠️ **真相源是端脑的配置中心**（`hippocampus` 段），不是 Tauri 的
  * config.json：端脑的优先级是「控制面 → 宿主目录 → 环境 → 默认」
- * （`telencephalon/src/boot.rs`），所以记忆下落这件事**只有一个主人**。
+ * （`encephalon/src/boot.rs`），所以记忆下落这件事**只有一个主人**。
  *
  * ⚠️ **支持集由 Lance 的 feature 决定**，不是「对象存储有什么」：
  *   * `file://` / 裸路径 —— 本地目录（手机上会被 SELinux 的硬链接限制挡掉）
@@ -141,10 +141,10 @@ export function MemoryStorageCard() {
     setUnreadable('');
     try {
       const [view, defaults] = await Promise.all([
-        telencephalonClient.neuron.configSection(SECTION),
+        encephalonClient.neuron.configSection(SECTION),
         // ⚠️ 默认地址由**大脑**回答（宿主目录 ＋ 平台默认）—— 读不到不该
         // 挡住卡片（它只是提示），所以单独 catch。
-        telencephalonClient.hippocampus
+        encephalonClient.hippocampus
           .storageDefaults()
           .catch(() => null as StorageDefaultsView | null),
       ]);
@@ -187,7 +187,7 @@ export function MemoryStorageCard() {
     }
     if (state === 'failed' || state === 'aborted') return;
     const timer = globalThis.setInterval(() => {
-      void telencephalonClient.neuron
+      void encephalonClient.neuron
         .storageMigration()
         .then((next) => {
           if (next.state !== 'idle') setMigration(next);
@@ -275,7 +275,7 @@ export function MemoryStorageCard() {
       const exists = (entries ?? []).some((e) => e.key === key);
       if (!exists) return;
       try {
-        await telencephalonClient.neuron.deleteConfig(SECTION, key);
+        await encephalonClient.neuron.deleteConfig(SECTION, key);
       } catch (e) {
         // 竞态兜底：读回来之后被别人删了 ⇒ 404 就是想要的状态；
         // 其余错误（500/503/网络）**必须照抛** —— 吞掉它们＝「控制面
@@ -284,7 +284,7 @@ export function MemoryStorageCard() {
       }
       return;
     }
-    await telencephalonClient.neuron.putConfig(SECTION, key, value.trim(), { secret });
+    await encephalonClient.neuron.putConfig(SECTION, key, value.trim(), { secret });
   };
 
   const save = async () => {
@@ -323,7 +323,7 @@ export function MemoryStorageCard() {
           ...(accessKey && accessKey !== MASK ? { access_key: accessKey } : {}),
           ...(secretKey && secretKey !== MASK ? { secret_key: secretKey } : {}),
         };
-        const started = await telencephalonClient.neuron.startStorageMigration(target);
+        const started = await encephalonClient.neuron.startStorageMigration(target);
         setMigration({
           state: started.needs_migration ? 'copying' : 'done',
           restart_required: started.restart_required,
@@ -544,7 +544,7 @@ export function MemoryStorageCard() {
           onRetry={() => {
             // 重试 = 关掉旧记录再发一次：先让大脑把失败记录清掉（放弃），
             // 再用卡片上**当前**的输入重发。
-            void telencephalonClient.neuron
+            void encephalonClient.neuron
               .cancelStorageMigration()
               .catch((e) => {
                 // ⚠️ **取消失败不许静悄悄** —— 取消失败后紧接着的那次重发多半
@@ -558,7 +558,7 @@ export function MemoryStorageCard() {
               });
           }}
           onAbort={() => {
-            void telencephalonClient.neuron
+            void encephalonClient.neuron
               .cancelStorageMigration()
               .catch((e) => {
                 // ⚠️ **取消失败不许静悄悄** —— 取消失败后紧接着的那次重发多半

@@ -10,13 +10,13 @@
 #
 # ## ⚠️⚠️ 关于「监听地址」：独立宿主**不读** config 的 `bind.http`
 #
-# 端脑 YAML 里那句 `telencephalon.bind.http` 说的是「**端脑面**在哪」，
+# 端脑 YAML 里那句 `encephalon.bind.http` 说的是「**端脑面**在哪」，
 # 不是「**这台服务器**暴露到哪」⇒ 混在一起的话，一份端脑配置就能悄悄把
 # 整台 agent 放到局域网上 ⇒ 两条线各管各的。
 #
 # ⇒ 暴露面由**宿主**决定：
 # - **新版**（杏仁核会话 2026-10-31 修的）：**默认绑回环** `127.0.0.1`，
-#   要暴露到局域网必须**显式**写 `--bind 0.0.0.0` 或 `TELENCEPHALON_BIND=0.0.0.0`；
+#   要暴露到局域网必须**显式**写 `--bind 0.0.0.0` 或 `ENCEPHALON_BIND=0.0.0.0`；
 # - **旧版**：`C:\Projects\iBLOC\encephalon\src\a2a_server.rs:207` 把地址
 #   **写死**成 `TcpListener::bind(("0.0.0.0", port))` ⇒ config 对它无效。
 #
@@ -28,7 +28,7 @@
 #   并要求验完就停（`-Stop`）。**不要相信配置、只相信实际监听地址**。
 #
 # 对照：桌面端自己的 sidecar 一直是 loopback
-# （`shadow-desktop/src-tauri/src/telencephalon_http.rs:63` ⇒ `127.0.0.1:60080`，
+# （`shadow-desktop/src-tauri/src/encephalon_http.rs:63` ⇒ `127.0.0.1:60080`，
 # 还有一条测试钉着「the sidecar must stay on loopback」）。
 #
 # ## 两把钥匙是**分开的**
@@ -44,7 +44,7 @@
 # # 1) 编出宿主端脑（端脑 + 海马体合成的那张面）
 # cd C:\Projects\iBLOC\encephalon
 # $env:PROTOC = 'C:\Users\87462\bin\protoc.exe'
-# cargo build --bin encephalon-server --no-default-features --features "telencephalon hippocampus" -j 1
+# cargo build --bin encephalon-server --no-default-features --features "encephalon hippocampus" -j 1
 # #    ⚠️ 产物在 target\debug\deps\encephalon_server.exe；cargo 最后「提升到 target\debug\」那步
 # #       可能因为另一个实例正占着那个 exe 而失败 ⇒ 直接从 deps\ 取。
 #
@@ -66,7 +66,7 @@
 param(
   [string]$Exe = '',
   # ⚠️ **默认端口不是 60080** —— 60080 是**桌面端自己**的端脑面
-  # （`shadow-desktop/src-tauri/src/telencephalon_http.rs:63`）⇒ ⇒ 台架去抢它
+  # （`shadow-desktop/src-tauri/src/encephalon_http.rs:63`）⇒ ⇒ 台架去抢它
   # ⇒ ⇒ **桌面端的大脑当场缺席** ⇒ ⇒ 前端改连**这台台架脑** ⇒ ⇒ 用户的对话
   # 跑进了**陌生的大脑**（2026-11-02 那次真事故就是这个形状）。
   # ⇒ ⇒ 台架用**自己的**端口 ⇒ ⇒ 两边互不抢。
@@ -116,7 +116,7 @@ if (-not $Exe) {
   $Exe = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 if (-not $Exe -or -not (Test-Path $Exe)) {
-  throw "找不到端脑二进制。编法：cargo build --bin encephalon-server --no-default-features --features `"telencephalon hippocampus`" -j 1（产物在 target\debug\）"
+  throw "找不到端脑二进制。编法：cargo build --bin encephalon-server --no-default-features --features `"encephalon hippocampus`" -j 1（产物在 target\debug\）"
 }
 
 # ⚠️ **端口上已经有东西 ⇒ 报出是谁，然后拒绝起** —— 不抢、不杀。
@@ -129,7 +129,7 @@ if ($occupied) {
     Write-Output "端口 $Port 已经被占用：$who"
   }
   Write-Output '不抢、不杀。换个端口：-Port <别的端口>'
-  Write-Output '（并让测试指过去：$env:SHADOW_TELENCEPHALON_URL = "http://127.0.0.1:<端口>"）'
+  Write-Output '（并让测试指过去：$env:SHADOW_ENCEPHALON_URL = "http://127.0.0.1:<端口>"）'
   exit 3
 }
 Write-Output ("binary: {0}（{1:N1} MB @ {2}）" -f $Exe, ((Get-Item $Exe).Length / 1MB), (Get-Item $Exe).LastWriteTime)
@@ -150,7 +150,7 @@ $adminKey = [Convert]::ToBase64String(
 [System.IO.File]::WriteAllText((Join-Path $ProofDir 'admin.key'), $adminKey, $utf8)
 
 $config = @"
-telencephalon:
+encephalon:
   id: ""
   instance_name: "a2ui-live-proof"
   bind:
@@ -158,10 +158,10 @@ telencephalon:
     mtls: "127.0.0.1:60082"
 
   admin:
-    api_key: "`${TELENCEPHALON_ADMIN_KEY}"
+    api_key: "`${ENCEPHALON_ADMIN_KEY}"
 
   shadow:
-    api_key: "`${TELENCEPHALON_SHADOW_KEY}"
+    api_key: "`${ENCEPHALON_SHADOW_KEY}"
 
   mds_discovery:
     enabled: false
@@ -194,11 +194,11 @@ telencephalon:
 "@
 [System.IO.File]::WriteAllText((Join-Path $ProofDir 'config.yaml'), $config, $utf8)
 
-$env:TELENCEPHALON_ADMIN_KEY    = $adminKey
-$env:TELENCEPHALON_SHADOW_KEY   = $shadowKey
-$env:TELENCEPHALON_CONFIG       = Join-Path $ProofDir 'config.yaml'
-$env:TELENCEPHALON_IDENTITY_DIR = Join-Path $ProofDir 'identity'
-$env:TELENCEPHALON_FLOW_DIR     = Join-Path $ProofDir 'flows'
+$env:ENCEPHALON_ADMIN_KEY    = $adminKey
+$env:ENCEPHALON_SHADOW_KEY   = $shadowKey
+$env:ENCEPHALON_CONFIG       = Join-Path $ProofDir 'config.yaml'
+$env:ENCEPHALON_IDENTITY_DIR = Join-Path $ProofDir 'identity'
+$env:ENCEPHALON_FLOW_DIR     = Join-Path $ProofDir 'flows'
 $env:HIPPOCAMPUS_DATA_DIR       = Join-Path $ProofDir 'lance'
 $env:LANCE_URI                  = 'file://' + (Join-Path $ProofDir 'lance')
 # provider 指向 mock（确定性向量）⇒ 走「provider 优先」那条真路径
@@ -238,7 +238,7 @@ if ($listen) {
     Write-Output ''
     Write-Output '⚠️⚠️ **这台在局域网里是可达的** —— 端脑面还有约 30 张 router 敞开'
     Write-Output '   （旧版宿主把监听地址写死成 0.0.0.0 ⇒ config 的 bind.http 对它无效；'
-    Write-Output '     新版默认回环，要暴露必须显式 `--bind 0.0.0.0` / `TELENCEPHALON_BIND=0.0.0.0`）'
+    Write-Output '     新版默认回环，要暴露必须显式 `--bind 0.0.0.0` / `ENCEPHALON_BIND=0.0.0.0`）'
     Write-Output '   ⇒ **验完立刻停**：'
     Write-Output "     pwsh -NoProfile -File scripts\start-a2ui-live-brain.ps1 -Stop"
   } else {
@@ -248,7 +248,7 @@ if ($listen) {
 
 Write-Output ''
 Write-Output '接着跑活体联调：'
-Write-Output "  `$env:SHADOW_TELENCEPHALON_URL = 'http://127.0.0.1:$Port'   # api-contract 套件认这个"
+Write-Output "  `$env:SHADOW_ENCEPHALON_URL = 'http://127.0.0.1:$Port'   # api-contract 套件认这个"
 Write-Output "  `$env:A2UI_LIVE_URL         = 'http://127.0.0.1:$Port'"
 Write-Output "  `$env:A2UI_LIVE_KEY         = (Get-Content '$ProofDir\shadow.key' -Raw).Trim()"
 Write-Output "  `$env:A2UI_LIVE_ADMIN_TOKEN = (Get-Content '$ProofDir\admin.key' -Raw).Trim()"

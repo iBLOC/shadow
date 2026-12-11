@@ -94,7 +94,7 @@ export function evaluate(sources) {
   {
     const authNew = segmentBetween(hippoStore, 'pub fn new(credential', '/// Build the auth plan');
     if (!authNew.includes('persona()') || !authNew.includes('DEFAULT_TENANT')) {
-      add('T1', 'telencephalon/src/hippo_store.rs',
+      add('T1', 'encephalon/src/hippo_store.rs',
         '写入面的租户不是从凭据 persona 派生的（缺 persona() 或 DEFAULT_TENANT 兜底）⇒ ⇒ ' +
         '「读写同源」没有真源可同');
     }
@@ -107,13 +107,13 @@ export function evaluate(sources) {
       .map((line) => line.trim())
       .filter((line) => line.startsWith('let tenant = '));
     if (assignments.length < MIN_READ_FACES) {
-      add('T2', 'telencephalon/src/api/hippocampus_public.rs',
+      add('T2', 'encephalon/src/api/hippocampus_public.rs',
         `读面只找到 ${assignments.length} 处 \`let tenant = …\`（期望 ${MIN_READ_FACES}）` +
         '⇒ ⇒ 有读面被删掉、改名，或换成了别的形状 ⇒ ⇒ 那条路没人盯了');
     }
     for (const line of assignments) {
       if (line !== 'let tenant = hippo_tenant();') {
-        add('T2', 'telencephalon/src/api/hippocampus_public.rs',
+        add('T2', 'encephalon/src/api/hippocampus_public.rs',
           '读面写死了租户：' + line + ' ⇒ ⇒ 挂了设备身份的机器上「写进去的看不见」' +
           '（数据在 persona 桶，读面盯着另一个桶）⇒ ⇒ 失败长得像成功');
       }
@@ -124,7 +124,7 @@ export function evaluate(sources) {
   {
     const helper = segmentBetween(readFaces, 'fn hippo_tenant()', 'async fn preview_stats');
     if (!helper.includes('hippo_auth()')) {
-      add('T3', 'telencephalon/src/api/hippocampus_public.rs',
+      add('T3', 'encephalon/src/api/hippocampus_public.rs',
         'hippo_tenant() 没有调 hippo_auth() ⇒ ⇒ 助手自己另造一个来源 ⇒ ⇒ ' +
         '「读面都调助手」看着整齐，而助手与写入面不同源');
     }
@@ -137,7 +137,7 @@ export function evaluate(sources) {
       e2e.includes('default_persona') &&
       e2e.includes('the graph face MUST follow');
     if (!witnessed) {
-      add('T4', 'telencephalon/tests/hippocampus_read_tenant_e2e.rs',
+      add('T4', 'encephalon/tests/hippocampus_read_tenant_e2e.rs',
         '「切身份 ⇒ 读面跟着切」的行为级见证不在 ⇒ ⇒ 五处赋值都写着 hippo_tenant() ' +
         '也证明不了它真的按身份走（助手可以骗人）');
     }
@@ -148,9 +148,9 @@ export function evaluate(sources) {
 
 /** 跨仓判据源 —— 每个文件一个 key。 */
 const SOURCE_SPECS = [
-  { key: 'hippoStore', repo: 'telencephalon', rel: 'src/hippo_store.rs' },
-  { key: 'readFaces', repo: 'telencephalon', rel: 'src/api/hippocampus_public.rs' },
-  { key: 'e2e', repo: 'telencephalon', rel: 'tests/hippocampus_read_tenant_e2e.rs' },
+  { key: 'hippoStore', repo: 'encephalon', rel: 'src/hippo_store.rs' },
+  { key: 'readFaces', repo: 'encephalon', rel: 'src/api/hippocampus_public.rs' },
+  { key: 'e2e', repo: 'encephalon', rel: 'tests/hippocampus_read_tenant_e2e.rs' },
 ];
 
 function readSources() {

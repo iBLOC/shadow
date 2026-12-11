@@ -13,7 +13,7 @@
  * PWA installed from a browser.
  */
 
-import { DEFAULT_TELEENCEPHALON_URL, buildTimeTelencephalonUrl } from './endpointDefaults';
+import { DEFAULT_ENCEPHALON_URL, buildTimeEncephalonUrl } from './endpointDefaults';
 
 declare global {
   interface Window {
@@ -48,10 +48,10 @@ export const detectPlatform = (): Platform => {
 };
 
 /**
- * 端脑（telencephalon）的地址 —— 桌面端**唯一**的后端。
+ * 端脑（encephalon）的地址 —— 桌面端**唯一**的后端。
  *
  * ⚠️ 这个函数叫 prefrontalUrl，但它**不是**「前额叶服务」的地址 ——
- * 端脑把前额叶**内嵌**成自己的一张面（/api/telencephalon/prefrontal/*），
+ * 端脑把前额叶**内嵌**成自己的一张面（/api/encephalon/prefrontal/*），
  * 而 lib/prefrontalClient.ts 说的是 **prefrontal 独立仓**时代的方言
  * （裸 /api/* + {success,data} 信封）⇒ ⇒ 它今天打的是端脑，但**路径与
  * 响应形状都对不上** ⇒ ⇒ 逐条对照见 scripts/client-endpoint-map.txt
@@ -62,7 +62,7 @@ export const detectPlatform = (): Platform => {
  * - 构建期用 VITE_PREFRONTAL_URL 覆盖。
  *
  * ⚠️ **它不是「客户端的大脑地址」** —— 客户端的那一个地址是
- * `telencephalonClient.getBaseUrl()`（用户可在设置里改 ⇒ 持久化）。
+ * `encephalonClient.getBaseUrl()`（用户可在设置里改 ⇒ 持久化）。
  * ⇒ ⇒ 本函数只服务**旧前额叶方言**的客户端（`lib/prefrontalClient.ts`）
  * ⇒ ⇒ 以及「没有 store 时的兜底」。
  *
@@ -71,7 +71,7 @@ export const detectPlatform = (): Platform => {
  * 里对应的那条断言被 it.skip 掉了 ⇒ ⇒ 没人发现 ⇒ ⇒ 现在两处都钉真实契约。
  */
 export const prefrontalUrl = (): string =>
-  buildTimeTelencephalonUrl() ?? DEFAULT_TELEENCEPHALON_URL;
+  buildTimeEncephalonUrl() ?? DEFAULT_ENCEPHALON_URL;
 
 /**
  * ⚠️ 这里**曾经**有过**第二个后端地址** —— `neuronUrl()`
@@ -82,7 +82,7 @@ export const prefrontalUrl = (): string =>
  * 由大脑负责路由和分发**」）：
  *
  * * **它本来就不必要** —— neuron's route table 已经被端脑挂在**根**上
- *   （`telencephalon/src/api/mod.rs` 的 `build_full_app` ⇒
+ *   （`encephalon/src/api/mod.rs` 的 `build_full_app` ⇒
  *   `outer.merge(neuron_router)`）⇒ ⇒ 端脑那张面**自己就有**
  *   `/v1/models` / `/v1/models/pull` ⇒ ⇒ 客户端只要**一个**地址就够。
  * * **它是一条绕过大脑的入口** —— 直连 neuron ⇒ ⇒ 大脑**不知道** ⇒ ⇒
@@ -90,7 +90,7 @@ export const prefrontalUrl = (): string =>
  * * **它是漂移源** —— 用户在设置里改了大脑地址 ⇒ ⇒ 这一半还在打 8085
  *   ⇒ ⇒ 「供应商来自新大脑、本地模型来自老机器」—— 同一个页面两张脸。
  *
- * ⇒ ⇒ 桌面端**只有一个**大脑地址：`telencephalonClient.getBaseUrl()`
+ * ⇒ ⇒ 桌面端**只有一个**大脑地址：`encephalonClient.getBaseUrl()`
  * （= store 的 `connection.baseUrl`：用户可配、持久化、重启后复原）。
  */
 

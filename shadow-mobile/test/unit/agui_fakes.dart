@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/tts_engine.dart';
 
 /// 判据用的**假 TTS**（不发声，只占住那个位置）。
@@ -17,7 +17,7 @@ class MockTts extends TtsEngine {
 /// ⚠️ AG-UI 那一面（流／工具闭环）由 [FakeAguiBrain] 假 ⇒ ⇒ 那边**只假运输层**
 /// ⇒ ⇒ driver／协议解析／provider 的执行器**全是真的**
 /// ⇒ ⇒ 判据钉的是**生产那一路**（与桌面端 `fetchImpl` 假法同口径）。
-class ToolMockClient extends TelencephalonClient {
+class ToolMockClient extends EncephalonClient {
   /// 「思维定式」ingest 调用的记录（测试断言用）。
   final List<Map<String, dynamic>> ingestCalls = <Map<String, dynamic>>[];
 
@@ -42,7 +42,7 @@ class ToolMockClient extends TelencephalonClient {
   /// legacy 旁路（`/tool-results`）的调用记录。
   ///
   /// ⚠️ **AG-UI 那一路不许走它** ⇒ ⇒ 结果随**下一次请求**带回去 ⇒ ⇒
-  /// 这里必须**空** ⇒ ⇒ 一旦有人把 `reportToTelencephalon` 打开，判据
+  /// 这里必须**空** ⇒ ⇒ 一旦有人把 `reportToEncephalon` 打开，判据
   /// 就红（多发一次 ⇒ 端脑那边收到两份结果 ⇒ 那是另一种「失败长得像
   /// 成功」）。
   final List<Map<String, dynamic>> legacyReports = <Map<String, dynamic>>[];

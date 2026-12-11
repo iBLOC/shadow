@@ -44,9 +44,9 @@
 
 ```text
 ChatNotifier.send()
-   → TelencephalonClient.createConversation(systemPrompt: 人设)
+   → EncephalonClient.createConversation(systemPrompt: 人设)
    → POST /shadow/v1/conversations
-   → TelencephalonClient.streamMessage(id, req)
+   → EncephalonClient.streamMessage(id, req)
    → POST /shadow/v1/conversations/{id}/messages:stream
 ```
 
@@ -70,7 +70,7 @@ BLE 配网、USB 音频路由、相机 / 麦克风 / 文件选择、VAD、唤醒
 而嵌入式大脑挂起来的那条面说的是**端脑方言**：
 
 ```text
-/shadow/v1/*   /api/telencephalon/*   /models/providers
+/shadow/v1/*   /api/encephalon/*   /models/providers
 ```
 
 **两者没有交集。** 所以 `PrefrontalClient` **不能**指向嵌入式大脑的端脑面 —— 那样只会把「连接被拒」换成「404」，反而更难排查。
@@ -83,7 +83,7 @@ BLE 配网、USB 音频路由、相机 / 麦克风 / 文件选择、VAD、唤醒
 |---|---|
 | `services/encephalon/encephalon_mobile_service.dart` | MethodChannel 客户端；`start()` / `stop()` / `port` / `agentPort` |
 | `services/encephalon/encephalon_mobile_provider.dart` | 把端脑面端口接上 client；端脑没起来时保持指向外部端脑 |
-| `services/telencephalon/telencephalon_client.dart` | 端脑方言的**唯一**客户端（会话 / agent / 工作流 / 语音信令） |
+| `services/encephalon/encephalon_client.dart` | 端脑方言的**唯一**客户端（会话 / agent / 工作流 / 语音信令） |
 | `providers/chat_provider.dart` | 对话状态机；持有 `_systemPromptProvider`（函数式，改人设不重建 notifier） |
 | `agents/providers/agent_provider.dart` | 人设（`customPromptProvider`）、模型引擎、工具注册表 |
 | `services/prefrontal/prefrontal_mobile_*` | 旧嵌入式前额叶（`libprefrontal_core_lib.so`）—— 遗留通路 |

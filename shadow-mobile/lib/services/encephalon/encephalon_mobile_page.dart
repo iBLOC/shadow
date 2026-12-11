@@ -24,7 +24,7 @@ import 'encephalon_mobile_service.dart';
 /// - 大脑跑在 App 进程内（`libencephalon.so`），不是外部进程；
 /// - 推理走**进程内**通道（`nativeInfer` 直接进 neuron's adapter
 ///   管线），没有 socket、没有 CORS；
-/// - 大脑 = thalamus + ACP 总线 + telencephalon + 单一 neuron。
+/// - 大脑 = thalamus + ACP 总线 + encephalon + 单一 neuron。
 class EncephalonMobilePage extends ConsumerStatefulWidget {
   const EncephalonMobilePage({super.key});
 

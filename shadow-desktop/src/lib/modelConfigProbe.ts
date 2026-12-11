@@ -45,17 +45,17 @@
  */
 
 import { adminHeaders } from './adminToken';
-import { telencephalonClient } from './telencephalonClient';
+import { encephalonClient } from './encephalonClient';
 
 /**
  * ⚠️ **一张面，一个 base**（2026-11-02 起）。
  *
  * ⇒ ⇒ 两发探测（云供应商 `/models/providers` ＋ 本地模型 `/v1/models`）
- * ⇒ ⇒ 打的是**同一个地址** —— `telencephalonClient.getBaseUrl()`。
+ * ⇒ ⇒ 打的是**同一个地址** —— `encephalonClient.getBaseUrl()`。
  *
  * ⚠️⚠️ **为什么本地模型也走大脑那张面**（以前打的是 neuron's 自己的端口）：
  *
- * * neuron's route table 被端脑挂在**根**上（`telencephalon/src/api/mod.rs`
+ * * neuron's route table 被端脑挂在**根**上（`encephalon/src/api/mod.rs`
  *   的 `build_full_app` ⇒ `outer.merge(neuron_router)`）⇒ ⇒ 端脑面上
  *   **本来就有** `/v1/models` ⇒ ⇒ 客户端不需要第二个地址。
  * * 用户拍板：「**坚持嵌入式，所有的入口都在大脑，由大脑负责路由和分发**」
@@ -63,7 +63,7 @@ import { telencephalonClient } from './telencephalonClient';
  *   本地模型」⇒ ⇒ `platform.neuronUrl()` 已删（2026-11-02）。
  *
  * ⚠️⚠️ **base 取自 client（不是 platform 的写死值）** ——
- * 「列表」那一发走的是 `telencephalonClient.request()` ⇒ ⇒ 它打的是
+ * 「列表」那一发走的是 `encephalonClient.request()` ⇒ ⇒ 它打的是
  * **client 的地址**（用户可在设置里改 ⇒ 持久化在 store 里 ⇒ 重启后复原）。
  * ⇒ ⇒ 而这一发以前打的是 `prefrontalUrl()`（**写死** `localhost:60080`）
  * ⇒ ⇒ ⇒ **用户改过地址之后，两发打的根本不是同一台端脑**
@@ -154,7 +154,7 @@ export function combineModelConfig(
  * 端脑认哪几把，客户端就递哪几把 ⇒ ⇒ 少递一把 ⇒ 就会在「只有那把对得上」
  * 的形态下被挡 ⇒ ⇒ 症状是「**读不到**」被显示成「**没有**」。
  *
- * ⚠️ shadow key 的**唯一出处**是 client（`telencephalonClient.getApiKey()`）
+ * ⚠️ shadow key 的**唯一出处**是 client（`encephalonClient.getApiKey()`）
  * ⇒ ⇒ 与发请求的那个 client 是**同一把** ⇒ ⇒ 不会「列表用一把、探针用另一把」。
  *
  * ⚠️ **没有形参**（base 与凭据都在本模块里）⇒ ⇒ 机器闸能在**同一个文件**里
@@ -167,11 +167,11 @@ export async function probeCloudProviders(): Promise<ProviderProbeResult> {
     // ⇒ ⇒ **同一个文件**里追到「base = client 的地址」。
     //
     // ⚠️⚠️ **取的是 client 的地址，不是 platform 的写死值** ——
-    // ⇒ ⇒ 「列表」那一发走 `telencephalonClient.request()` ⇒ ⇒ 打的是
+    // ⇒ ⇒ 「列表」那一发走 `encephalonClient.request()` ⇒ ⇒ 打的是
     // ⇒ ⇒ **client 的地址**（用户改过就改过）⇒ ⇒ 而这一发以前打
     // ⇒ ⇒ `prefrontalUrl()`（写死 localhost:60080）⇒ ⇒ ⇒ **两发不是同一台**
     // ⇒ ⇒ ⇒ 「列表读到了、探针说问不到」⇒ ⇒ ⇒ 同一个病，换了个面。
-    const TELEENCEPHALON_BASE = telencephalonClient.getBaseUrl();
+    const TELEENCEPHALON_BASE = encephalonClient.getBaseUrl();
     // ⚠️ **读门 = shadow ∪ admin ⇒ 两把都递**（**不是**二选一）。
     //
     // ⚠️⚠️ 以前这里**刻意只递 admin**（注释写着「admin 是另一把钥匙 ⇒
@@ -179,14 +179,14 @@ export async function probeCloudProviders(): Promise<ProviderProbeResult> {
     // 握有 admin token」时成立** ⇒ ⇒ 而在「独立端脑服务器 + 那台机器配了
     // shadow key + 桌面端填了 shadow key」这个形态上，桌面 sidecar 那把
     // admin token **对不上**（端脑的 admin 面 fail-closed ⇒ 只认
-    // `TELENCEPHALON_ADMIN_KEY`）⇒ ⇒ 读面只剩 **shadow** 那把
+    // `ENCEPHALON_ADMIN_KEY`）⇒ ⇒ 读面只剩 **shadow** 那把
     // ⇒ ⇒ **列表读得到、探针读不到** ⇒ ⇒ ⇒ 同一个客户端、同一张面，
     // 两处给出互相矛盾的说法。
     //
     // ⇒ ⇒ 规则：**客户端读面的凭据集合必须与门形一致** ⇒ 门认哪几把，
     // 客户端就递哪几把 ⇒ ⇒ 少递一把 ⇒ 就会在「只有那把对得上」的形态下
     // 被挡 ⇒ ⇒ 而症状是「读不到」伪装成「没有」。
-    const shadowKey = telencephalonClient.getApiKey();
+    const shadowKey = encephalonClient.getApiKey();
     const resp = await fetch(`${TELEENCEPHALON_BASE}/models/providers`, {
       headers: {
         ...(await adminHeaders()),
@@ -225,11 +225,11 @@ export async function probeCloudProviders(): Promise<ProviderProbeResult> {
 export async function probeLocalModels(): Promise<LocalModelProbeResult> {
   try {
     // ⚠️ **同一个 base**（与云那半同一个函数求值）⇒ ⇒ 两发**同一台**端脑。
-    const BRAIN_BASE = telencephalonClient.getBaseUrl();
+    const BRAIN_BASE = encephalonClient.getBaseUrl();
     const resp = await fetch(`${BRAIN_BASE}/v1/models?engine=llm`, {
         // ⚠️ **门罩住整张面**（2026-11-03）⇒ ⇒ `/v1/*` 也在门型表管辖内
         // ⇒ ⇒ 不递钥匙就是 401 ⇒ ⇒ 「有没有配好模型」的探测会**假失败**。
-        headers: await telencephalonClient.readHeaders(),
+        headers: await encephalonClient.readHeaders(),
       });
     if (!resp.ok) return { known: false, available: false };
     const data = await resp.json();

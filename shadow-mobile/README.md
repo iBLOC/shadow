@@ -35,10 +35,10 @@ shadow-mobile/
 │   ├── main.dart              应用入口（挂 ShadTheme）
 │   ├── screens/               页面（对话 / 任务 / 能力 / 我 …）
 │   ├── widgets/               组件（chat / settings …）
-│   ├── providers/             Riverpod provider（chat / flow / telencephalon / ai …）
+│   ├── providers/             Riverpod provider（chat / flow / encephalon / ai …）
 │   ├── services/
 │   │   ├── encephalon/        嵌入式大脑（Dart 侧 MethodChannel 客户端 + provider）
-│   │   ├── telencephalon/     端脑方言客户端 —— 唯一的对话入口
+│   │   ├── encephalon/     端脑方言客户端 —— 唯一的对话入口
 │   │   ├── prefrontal_client.dart  旧「前额叶方言」客户端（单个文件，见「已知边界」）
 │   │   ├── database/           sqflite 仓储
 │   │   ├── models/             数据模型
@@ -59,7 +59,7 @@ shadow-mobile/
 
 ## 通信
 
-对话**只**走端脑方言（`lib/services/telencephalon/telencephalon_client.dart`）：
+对话**只**走端脑方言（`lib/services/encephalon/encephalon_client.dart`）：
 
 | 场景 | 端点 |
 |---|---|
@@ -67,7 +67,7 @@ shadow-mobile/
 | 流式消息 | `POST /shadow/v1/conversations/{id}/messages:stream` |
 | 会话列表 / 详情 | `/shadow/v1/conversations*` |
 | 工作流 | `/api/flows` |
-| agent 搜索 | `/api/telencephalon/agents/search` |
+| agent 搜索 | `/api/encephalon/agents/search` |
 
 人设走**会话创建**：`customPromptProvider`（提示词设置页存的那份）→ `createConversation(systemPrompt:)`。传的是**函数**而不是值，所以改人设不必重建 `ChatNotifier`（那会把当前对话冲掉）。
 
@@ -85,7 +85,7 @@ libencephalon.so（Rust）
    → 脑面（端脑方言）  127.0.0.1:0（随机端口）
 ```
 
-`start()` 返回 `{port, agentPort}`（两个值相同——neuron 改成 router-only 后只有**一个**端口）；Dart 侧随即把 `TelencephalonClient` 指向 `http://127.0.0.1:$agentPort`。端脑面没起来时，client **保持**指向外部端脑 `:60080`（指向一个没人监听的端口比指向外部端脑更糟）。宿主显式调 `setZitiClient(...)` 后进入**零信任客户端模式**：本地不起大脑，那个端口上是零信任代理，一切落到远端大脑。
+`start()` 返回 `{port, agentPort}`（两个值相同——neuron 改成 router-only 后只有**一个**端口）；Dart 侧随即把 `EncephalonClient` 指向 `http://127.0.0.1:$agentPort`。端脑面没起来时，client **保持**指向外部端脑 `:60080`（指向一个没人监听的端口比指向外部端脑更糟）。宿主显式调 `setZitiClient(...)` 后进入**零信任客户端模式**：本地不起大脑，那个端口上是零信任代理，一切落到远端大脑。
 
 ## 后台运行
 

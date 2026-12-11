@@ -3,9 +3,9 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../providers/telencephalon_provider.dart';
+import '../providers/encephalon_provider.dart';
 import '../services/error_reporter.dart';
-import '../services/telencephalon/telencephalon_client.dart';
+import '../services/encephalon/encephalon_client.dart';
 import '../utils/failure_kind.dart';
 import '../theme/app_colors.dart';
 import '../widgets/glass_card.dart';
@@ -23,14 +23,14 @@ import '../generated/l10n/app_localizations.dart';
 /// 2. ⚠️ **2026-12-09 订正**：原文写「移动端**不编本地海马体**」⇒ ⇒ **已作废**
 ///    （发行默认档 `mobile-memory` 带海马体 ⇒ ⇒ `/hippocampus/*` 那张面挂着）。
 ///    真正让那条路失败的是**地址**（第 1 条）与**端点归属**：`tasks` 属端脑面的
-///    `/api/telencephalon/tasks`，不在海马体那张面上。
+///    `/api/encephalon/tasks`，不在海马体那张面上。
 ///
-/// 现在改走端脑方言（`/api/telencephalon/tasks`）—— 与嵌入式大脑是
+/// 现在改走端脑方言（`/api/encephalon/tasks`）—— 与嵌入式大脑是
 /// 同一套端脑、同一份任务存储。
 final tasksNotifierProvider = StateNotifierProvider<TasksNotifier, TasksState>((
   ref,
 ) {
-  return TasksNotifier(ref.watch(telencephalonClientProvider));
+  return TasksNotifier(ref.watch(encephalonClientProvider));
 });
 
 /// 看板列 id（UI 侧）。
@@ -59,8 +59,8 @@ class TaskBoardColumn {
 /// 「待规划」⇒ 「放下了但没到那里」—— 失败长得像成功。
 /// 拆分依据用 `confirmed`（卡片上本来就有「待确认」提示，确认过的任务
 /// 端脑才会调度 ⇒ 它就是「待办」）。
-String boardColumnOf(String telencephalonStatus, {bool confirmed = false}) {
-  switch (telencephalonStatus) {
+String boardColumnOf(String encephalonStatus, {bool confirmed = false}) {
+  switch (encephalonStatus) {
     case 'InProgress':
       return TaskBoardColumn.inProgress;
     case 'Completed':
@@ -102,13 +102,13 @@ String localizedColumnTitle(AppLocalizations l10n, String columnId) {
 ///（下拉框的 value 仍是变体名 —— 发给端脑的还是它认得的形状）。
 String localizedServerStatus(AppLocalizations l10n, String serverStatus) {
   switch (serverStatus) {
-    case TelencephalonTaskStatus.inProgress:
+    case EncephalonTaskStatus.inProgress:
       return l10n.taskStatusInProgress;
-    case TelencephalonTaskStatus.completed:
+    case EncephalonTaskStatus.completed:
       return l10n.taskStatusDone;
-    case TelencephalonTaskStatus.overdue:
+    case EncephalonTaskStatus.overdue:
       return l10n.taskStatusFailed;
-    case TelencephalonTaskStatus.cancelled:
+    case EncephalonTaskStatus.cancelled:
       return l10n.taskStatusCancelled;
     default:
       return l10n.taskStatusBacklog;
@@ -145,19 +145,19 @@ String serverStatusOf(String uiStatus) {
     // 「进行中」会被这里的 default 吞成 Pending ⇒ 请求 200、下拉框显示
     // 你选的那项、库里存的却是另一个状态 —— 失败长得像成功。
     case 'running':
-      return TelencephalonTaskStatus.inProgress;
+      return EncephalonTaskStatus.inProgress;
     case 'done':
     case 'completed':
-      return TelencephalonTaskStatus.completed;
+      return EncephalonTaskStatus.completed;
     case 'failed':
     case 'overdue':
       // 同上 —— 'Overdue' 不认得就会被 default 吞成 Pending。
-      return TelencephalonTaskStatus.overdue;
+      return EncephalonTaskStatus.overdue;
     case 'cancelled':
     case 'canceled':
-      return TelencephalonTaskStatus.cancelled;
+      return EncephalonTaskStatus.cancelled;
     default:
-      return TelencephalonTaskStatus.pending;
+      return EncephalonTaskStatus.pending;
   }
 }
 
@@ -278,10 +278,10 @@ class TaskInfo {
 /// ⚠️ 非那一类异常 ⇒ ⇒ `null`（**不编**）—— 「解不出」与「机器码是 0」
 ///    是**两件事**。
 int? taskErrorCodeOf(Object e) =>
-    e is TelencephalonException ? e.code : null;
+    e is EncephalonException ? e.code : null;
 
 class TasksNotifier extends StateNotifier<TasksState> {
-  final TelencephalonClient _client;
+  final EncephalonClient _client;
 
   TasksNotifier(this._client) : super(const TasksState()) {
     loadTasks();
@@ -306,7 +306,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
   }
 
   /// 端脑任务 → 看板任务。
-  TaskInfo _toTaskInfo(TelencephalonTask t) => TaskInfo(
+  TaskInfo _toTaskInfo(EncephalonTask t) => TaskInfo(
     id: t.id,
     // 端脑的 title 是必填的，但老数据可能是空串 —— 退回 id，
     // 免得列表里出现空标题。
@@ -317,7 +317,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
     tags: t.tags,
     createdAt: t.createdAt ?? DateTime.now(),
     // 端脑没有 completed_at 列 —— 完成时间用最后更新时间近似。
-    completedAt: t.status == TelencephalonTaskStatus.completed
+    completedAt: t.status == EncephalonTaskStatus.completed
         ? t.updatedAt
         : null,
     dueTime: t.dueTime,
@@ -327,7 +327,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
 
   /// 重新拉一次任务并就地更新列表。
   ///
-  /// 端脑**没有**「按 id 取单条」的 HTTP 端点（`/api/telencephalon/tasks/{id}`
+  /// 端脑**没有**「按 id 取单条」的 HTTP 端点（`/api/encephalon/tasks/{id}`
   /// 只挂了 DELETE）⇒ 只能重拉全量，再从里面挑出这条。
   Future<void> reloadTask(String taskId) async {
     try {
@@ -357,7 +357,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
   ///
   /// 改任务 —— 标题 / 状态 / 优先级 / 截止时间。
   ///
-  /// ⚠️ 端脑面 `POST /api/telencephalon/tasks/{id}/update`（2026-11-09 新增）
+  /// ⚠️ 端脑面 `POST /api/encephalon/tasks/{id}/update`（2026-11-09 新增）
   /// ⇒ ⇒ 以前这里**只能改状态** ⇒ ⇒ 「对话里能改标题、界面上改不了」
   /// ⇒ ⇒ 两张面不齐 ⇒ ⇒ 今天补上。
   ///
@@ -453,7 +453,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
         description: description,
       );
       final target = column == null ? null : serverStatusOf(column);
-      if (target != null && target != TelencephalonTaskStatus.pending) {
+      if (target != null && target != EncephalonTaskStatus.pending) {
         await _client.updateTaskStatus(created.id, target);
       }
       await loadTasks();
@@ -498,7 +498,7 @@ class TaskBoardScreen extends ConsumerWidget {
               // 没有码 ⇒ ⇒ **只显示原文**（老行为一字不改）⇒ ⇒ 零破坏面。
               failureLabel: failureKindLabel(
                 AppLocalizations.of(context)!,
-                telencephalonFailureKind(tasksState.errorCode),
+                encephalonFailureKind(tasksState.errorCode),
               ),
               onRetry: () =>
                   ref.read(tasksNotifierProvider.notifier).loadTasks(),

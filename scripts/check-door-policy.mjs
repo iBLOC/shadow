@@ -4,7 +4,7 @@
  *
  * ## 为什么要有这个闸
  *
- * 端脑面（telencephalon/src/api/mod.rs 合并出来的那张面）现在有
+ * 端脑面（encephalon/src/api/mod.rs 合并出来的那张面）现在有
  * **一层门**（src/api/door.rs）+ **一张机器可读的门型表**
  * （src/api/door_policy.txt）。
  *
@@ -31,13 +31,13 @@
  * ## 用法
  *
  *   node scripts/check-door-policy.mjs
- *   node scripts/check-door-policy.mjs --source C:\Projects\iBLOC\telencephalon
+ *   node scripts/check-door-policy.mjs --source C:\Projects\iBLOC\encephalon
  *   node scripts/check-door-policy.mjs --self-test
  */
 import { existsSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mergedModules, routesIn, routesInText, surfaceRoutes } from './lib/telencephalon-routes.mjs';
+import { mergedModules, routesIn, routesInText, surfaceRoutes } from './lib/encephalon-routes.mjs';
 // ⚠️ **门型的解析与判定只有一处** —— JS 这份是**镜像**（权威在端脑的
 // `src/api/door.rs`）⇒ ⇒ 镜像与权威还对不对得上，由
 // `scripts/check-door-policy-parity.mjs` 拿 **Rust 自己的用例表**逐条判。
@@ -50,8 +50,8 @@ const REPO = resolve(HERE, '..');
 
 /**
  * 端脑仓的位置 —— **两种布局都要认**（2026-11-09 接 CI 时实测）：
- *   · A（本机）：兄弟仓在 shadow 仓**之外**（`../telencephalon`）
- *   · B（CI）：兄弟仓被 checkout 到 shadow 仓根**之下**（`telencephalon/`）
+ *   · A（本机）：兄弟仓在 shadow 仓**之外**（`../encephalon`）
+ *   · B（CI）：兄弟仓被 checkout 到 shadow 仓根**之下**（`encephalon/`）
  *
  * ⚠️ 只认 A ⇒ ⇒ CI 上「读不到门型表」⇒ ⇒ 退出码 2「判不了」⇒ ⇒ **CI 恒红**
  *   ⇒ ⇒ 那红的是**布局层**不是判据层（同 check-ziti-face.mjs /
@@ -64,12 +64,12 @@ function sibling(name) {
 }
 
 function parseArgs(argv) {
-  const opts = { source: sibling('telencephalon'), selfTest: false };
+  const opts = { source: sibling('encephalon'), selfTest: false };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--source') opts.source = resolve(argv[++i]);
     else if (argv[i] === '--self-test') opts.selfTest = true;
     else if (argv[i] === '-h' || argv[i] === '--help') {
-      console.log('用法: node scripts/check-door-policy.mjs [--source <telencephalon 路径>] [--self-test]');
+      console.log('用法: node scripts/check-door-policy.mjs [--source <encephalon 路径>] [--self-test]');
       process.exit(0);
     } else {
       console.error('不认识的参数: ' + argv[i]);
@@ -102,8 +102,8 @@ function selfTest(sourceRoot) {
     '/api/flows POST admin',
     '/api/flows/* * auto',
     '/api/flows/*/validate * open',
-    '/api/telencephalon/agents GET read',
-    '/api/telencephalon/agents/* * auto',
+    '/api/encephalon/agents GET read',
+    '/api/encephalon/agents/* * auto',
   ].join('\n');
   const { entries: E, errors: fixtureErrors } = parsePolicyText(fixture);
   check('夹具本身解析零错', fixtureErrors.length === 0);
@@ -112,7 +112,7 @@ function selfTest(sourceRoot) {
   check('validate（更具体）赢过族', resolveDoor('/api/flows/abc/validate', 'POST', E).door === 'open');
   check('族里的写 ⇒ admin（auto 派生）', resolveDoor('/api/flows/abc/run', 'POST', E).door === 'admin');
   check('族里的读 ⇒ read（auto 派生）', resolveDoor('/api/flows/abc', 'GET', E).door === 'read');
-  check('精确的 GET 赢过族', resolveDoor('/api/telencephalon/agents', 'GET', E).door === 'read');
+  check('精确的 GET 赢过族', resolveDoor('/api/encephalon/agents', 'GET', E).door === 'read');
   check('没进门型表 ⇒ closed', resolveDoor('/nope', 'GET', E).door === 'closed');
   check('tail 通配也匹配零段', resolveDoor('/api/flows', 'GET', E).door === 'read');
 

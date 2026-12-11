@@ -27,7 +27,7 @@
  *
  * ❶ **根 package 声明** —— amygdala / synapse / neuron / prefrontal / temporal ...
  * ❷ **workspace.package 声明 ＋ 成员 `rust-version.workspace = true` 继承**
- *    —— hippocampus / telencephalon（根同时还有 package 声明）
+ *    —— hippocampus / encephalon（根同时还有 package 声明）
  * ❸ **纯虚拟 workspace（根**没有** rust-version）＋ 地板只在成员 crate 里**
  *    —— ziti-rust（crates/ziti-v2）、lance-graph（三个成员）
  *    ⇒ ⇒ **只读根 Cargo.toml 的读法会把 ❸ 读成「没声明」** ⇒ ⇒ 那是尺子量错了被测物。
@@ -241,7 +241,7 @@ export function pathDeps(text) {
  *
  * ⚠️ 为什么必须按**路径**认而不是按**名字**认（2026-11-11 实测）：
  *   · `shadow-desktop/src-tauri` 的依赖写的是 `../../../encephalon`（**三层**）；
- *   · `telencephalon` 成员之间的依赖写的是 `../behavior-stub`（**仓内**）；
+ *   · `encephalon` 成员之间的依赖写的是 `../behavior-stub`（**仓内**）；
  *   ⇒ ⇒ 按名字认 ⇒ ⇒ 前者找不到、后者把**同仓成员**当成兄弟仓 ⇒ ⇒ 两种都错。
  *
  * @param {string} absPath 依赖解析后的绝对路径

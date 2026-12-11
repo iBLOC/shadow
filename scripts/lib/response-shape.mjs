@@ -5,7 +5,7 @@
  *
  * 桌面端有**两个** client 打**同一台端脑**（`lib/platform.ts` 自己写着：
  * `prefrontalUrl()` 其实是端脑的地址）：
- *   - `lib/telencephalonClient.ts` —— **端脑方言**：裸体；
+ *   - `lib/encephalonClient.ts` —— **端脑方言**：裸体；
  *   - `lib/prefrontalClient.ts`    —— **prefrontal 独立仓方言**：`{success,data}` 信封。
  * ⇒ ⇒ 「路径对得上、方法对得上」**不等于**「响应形状对得上」
  * ⇒ ⇒ 而路径对不上的那些**先 404** ⇒ ⇒ 形状问题被路由错误**盖住**了
@@ -13,7 +13,7 @@
  *
  * ## 为什么判据是**单向**的（客户端 → 端脑）
  *
- * 端脑这一面**压根没有信封**（机器可判：`telencephalonEnvelopePremise()`
+ * 端脑这一面**压根没有信封**（机器可判：`encephalonEnvelopePremise()`
  * ⇒ src 下没有任何 struct 同时带 `success` 与 `data`，也没有手写的
  * `json!({ "success": …, "data": … })`）⇒ ⇒ 所以
  * 「客户端硬要信封 ＋ 打的确实是端脑面上真实存在的那条路由」⇒ ⇒ **必炸**
@@ -318,7 +318,7 @@ export function envelopePremiseInTexts(items) {
 }
 
 /** 端脑源码树上的前提（`items` = [{file, text}]）。 */
-export function telencephalonEnvelopePremise(sourceRoot) {
+export function encephalonEnvelopePremise(sourceRoot) {
   const files = walkRs(join(sourceRoot, 'src'));
   const items = files.map((f) => ({
     file: f,

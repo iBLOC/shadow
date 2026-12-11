@@ -5,7 +5,7 @@ name: CI Actually Ran
 #     · **真红**：job 领到 runner、跑了 step、测试真的挂了 ⇒ ⇒ 那是一个**读数**；
 #     · **门外红**：job 在**分配 runner 之前**就被拒 ⇒ ⇒ 零 step、runner_id=0、3 秒结束
 #       ⇒ ⇒ **一个测试都没跑** ⇒ ⇒ 「CI 红了」这句话是**假的**。
-#   实测：iBLOC 的**私有仓**（telencephalon 等）94 笔 run **笔笔门外红**，
+#   实测：iBLOC 的**私有仓**（encephalon 等）94 笔 run **笔笔门外红**，
 #   而**公开仓**（本仓 shadow）跑得好好的 ⇒ ⇒ 差异不在代码，在私有仓的托管 runner 配额。
 #   ⇒ ⇒ 本 workflow 守的是「**本仓这一格是跑过的**」：若最近一笔已完成的 run 是门外红
 #     ⇒ ⇒ 说明本仓的 CI 基础设施此刻坏了 ⇒ ⇒ 判红。

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshCw, Workflow, Play, MessageSquare, X } from 'lucide-react';
-import { useTelencephalonStore } from '../stores/telencephalonStore';
-import { telencephalonClient, type FlowMeta } from '../lib/telencephalonClient';
+import { useEncephalonStore } from '../stores/encephalonStore';
+import { encephalonClient, type FlowMeta } from '../lib/encephalonClient';
 import { Button } from '../components/ui/button';
 import { Card, CardContent } from '../components/ui/card';
 import { EmptyState } from '../components/ui/empty-state';
@@ -10,8 +10,8 @@ import { Input } from '../components/ui/input';
 
 export function FlowsPage() {
   const { t } = useTranslation();
-  const flows = useTelencephalonStore((s) => s.flows);
-  const refreshFlows = useTelencephalonStore((s) => s.refreshFlows);
+  const flows = useEncephalonStore((s) => s.flows);
+  const refreshFlows = useEncephalonStore((s) => s.refreshFlows);
   const [running, setRunning] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
   /**
@@ -37,7 +37,7 @@ export function FlowsPage() {
     try {
       // ⚠️ **按 id 跑**（P3）：服务端只有 `/api/flows/{id}/run` ⇒ ⇒
       //    `FlowMeta` 本来就带 id ⇒ ⇒ 零额外往返。
-      const r = await telencephalonClient.runFlow(f.id, { example: 'input' });
+      const r = await encephalonClient.runFlow(f.id, { example: 'input' });
       // ⚠️ **暂停不是失败** —— 它有**自己的结局**（`status:"paused"`）⇒ ⇒
       //    这里把「在等什么」说清楚 ＋ **记下那枚 id**（回答要带它回去）
       //    ⇒ ⇒ 而不是把 `outputs` 显示成 `undefined`（失败长得像成功）。
@@ -68,7 +68,7 @@ export function FlowsPage() {
     if (!pendingPause) return;
     setAnswering(true);
     try {
-      const r = await telencephalonClient.resumeFlow(
+      const r = await encephalonClient.resumeFlow(
         pendingPause.flowId,
         pendingPause.interruptId,
         status,

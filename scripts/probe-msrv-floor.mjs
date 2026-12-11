@@ -13,7 +13,7 @@
  *     有没有越过地板」⇒ ⇒ 它是**图级**读数 ⇒ ⇒ 准，但**不是**「地板能不能真编出来」。
  *
  * ⚠️ **而且 metadata 不做 MSRV 检查**（实测）：
- *   cargo +1.94 metadata --locked --offline ⇒ ⇒ **EXIT=0**（telencephalon 与 prefrontal 都是）
+ *   cargo +1.94 metadata --locked --offline ⇒ ⇒ **EXIT=0**（encephalon 与 prefrontal 都是）
  *   ⇒ ⇒ ⇒ 「拿 metadata 当编译级读数」是**错的** ⇒ ⇒ ⇒ 真判据只能**真编**。
  *
  * ⇒ ⇒ **所以这一格必须机械化**：用**钉住的地板版本**真编一次 ⇒ ⇒
@@ -24,7 +24,7 @@
  * ## 用法
  *
  *   node scripts/probe-msrv-floor.mjs --self-test
- *   node scripts/probe-msrv-floor.mjs --manifest-path ../telencephalon/Cargo.toml
+ *   node scripts/probe-msrv-floor.mjs --manifest-path ../encephalon/Cargo.toml
  *   node scripts/probe-msrv-floor.mjs --manifest-path ../neuron/Cargo.toml --crate neuron
  *
  * ⚠️ **它会真编**（十几分钟量级）⇒ ⇒ **它不是闸**（闸要每次 push 都跑）⇒ ⇒
@@ -339,7 +339,7 @@ function selfTest() {
   const add = (name, run) => cases.push({ name, run });
 
   add('编过了 ⇒ ⇒ 地板可建（绿）', () => {
-    const r = interpretProbe({ code: 0, output: '    Checking telencephalon v0.1.0' });
+    const r = interpretProbe({ code: 0, output: '    Checking encephalon v0.1.0' });
     return r.verdict === 'floor-buildable';
   });
 
@@ -479,7 +479,7 @@ function selfTest() {
     const r = interpretProbe(
       {
         code: 101,
-        output: 'error[E0308]: mismatched types\n --> C:/Projects/iBLOC/telencephalon/src/api/providers.rs:605:9',
+        output: 'error[E0308]: mismatched types\n --> C:/Projects/iBLOC/encephalon/src/api/providers.rs:605:9',
       },
       { repoRoot: 'C:/Projects/iBLOC/shadow', workspaceRoot: 'C:/Projects/iBLOC' },
     );

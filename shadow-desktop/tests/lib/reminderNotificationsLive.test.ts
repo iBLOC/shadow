@@ -19,18 +19,18 @@
  *
  * ```powershell
  * # 1. 起一个真端脑（独立形态：间脑+端脑+海马体+neuron 一个进程）
- * $env:TELENCEPHALON_ADMIN_KEY = 'live-admin-token'
- * $env:TELENCEPHALON_SHADOW_KEY = 'live-shadow-key'
+ * $env:ENCEPHALON_ADMIN_KEY = 'live-admin-token'
+ * $env:ENCEPHALON_SHADOW_KEY = 'live-shadow-key'
  * C:/Projects/iBLOC/encephalon/target/debug/encephalon-server.exe --port 60190 --bind 127.0.0.1
  *
  * # 2. 跑这一份
- * $env:SHADOW_LIVE_ENDBRAIN = '1'
+ * $env:SHADOW_LIVE_ENCEPHALON = '1'
  * $env:SHADOW_LIVE_ADMIN_TOKEN = 'live-admin-token'
- * $env:SHADOW_LIVE_ENDBRAIN_URL = 'http://127.0.0.1:60190'
+ * $env:SHADOW_LIVE_ENCEPHALON_URL = 'http://127.0.0.1:60190'
  * npx vitest run tests/lib/reminderNotificationsLive.test.ts
  * ```
  *
- * ⚠️ **它默认是跳过的**（`SHADOW_LIVE_ENDBRAIN` 不等于 `1` 就整份跳过）⇒ ⇒
+ * ⚠️ **它默认是跳过的**（`SHADOW_LIVE_ENCEPHALON` 不等于 `1` 就整份跳过）⇒ ⇒
  * CI 里没有端脑也不会红 ⇒ ⇒ 但它也**不假装绿**（跳过就是跳过，不是通过）。
  * ⚠️ **但它不是「永远不跑」** —— 夜间的 `desktop-e2e` workflow 里有一份
  * **真端脑**（回环）⇒ ⇒ 那里它**真跑**；而且那边「被跳过」判**红**
@@ -43,15 +43,15 @@
  * —— 那会把「拿不到」说成「没有提醒」⇒ ⇒ 失败长得像成功）。
  */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { telencephalonClient } from '../../src/lib/telencephalonClient';
+import { encephalonClient } from '../../src/lib/encephalonClient';
 import { startReminderPoller } from '../../src/lib/reminderInbox';
 import { __resetAdminTokenCache } from '../../src/lib/adminToken';
 
-const LIVE = process.env.SHADOW_LIVE_ENDBRAIN === '1';
+const LIVE = process.env.SHADOW_LIVE_ENCEPHALON === '1';
 const TOKEN = process.env.SHADOW_LIVE_ADMIN_TOKEN ?? '';
 const SHADOW = process.env.SHADOW_LIVE_SHADOW_KEY ?? '';
 const BASE_URL =
-  process.env.SHADOW_LIVE_ENDBRAIN_URL ?? 'http://127.0.0.1:60080';
+  process.env.SHADOW_LIVE_ENCEPHALON_URL ?? 'http://127.0.0.1:60080';
 
 /** 桌面的 web 形态没有 sidecar ⇒ admin token 从 localStorage 取（见 `lib/adminToken.ts`）。 */
 function useToken(token: string | null): void {
@@ -66,7 +66,7 @@ function useToken(token: string | null): void {
 /** 只带影子锁（admin token 摘掉）—— 用来验「读门认两把钥匙」。 */
 function useOnlyShadowKey(): void {
   useToken(null);
-  telencephalonClient.setApiKey(SHADOW);
+  encephalonClient.setApiKey(SHADOW);
 }
 
 /**
@@ -82,7 +82,7 @@ async function plantReminder(): Promise<void> {
   // ⚠️ **createTask 没有第二参**（签名只有 `{title, description?, dueTime?, priority?, tags?}`）
   //   ⇒ ⇒ 以前多传了一个 `PLANT_TIMEOUT_MS`（运行时被**悄悄忽略**）
   //   ⇒ ⇒ TS2554 当场揭穿它 ⇒ ⇒ 删掉（语义不变）。
-  const created = await telencephalonClient.createTask({
+  const created = await encephalonClient.createTask({
     title: '桌面端真跑级探针',
     dueTime: due,
   });
@@ -91,7 +91,7 @@ async function plantReminder(): Promise<void> {
   // ⚠️ 调度器**默认 60 秒**一个周期（首个 tick 延后一个周期）⇒ ⇒ 得等。
   for (let i = 0; i < 90; i++) {
     await new Promise((r) => setTimeout(r, 1000));
-    if ((await telencephalonClient.listNotifications()).length > 0) return;
+    if ((await encephalonClient.listNotifications()).length > 0) return;
   }
   throw new Error('端脑那边 90 秒内没有响起提醒（调度器周期默认 60 秒）');
 }
@@ -104,30 +104,30 @@ async function plantReminder(): Promise<void> {
 
 describe.skipIf(!LIVE)('端脑通知面 —— 真端脑', () => {
   beforeAll(() => {
-    telencephalonClient.setBaseUrl(BASE_URL);
+    encephalonClient.setBaseUrl(BASE_URL);
     useToken(TOKEN);
-    telencephalonClient.setApiKey(SHADOW);
+    encephalonClient.setApiKey(SHADOW);
   });
 
   it('负控：两把钥匙都没有 ⇒ 读门不放行（不是 200 + 空数组）', async () => {
     useToken(null);
-    telencephalonClient.setApiKey('');
+    encephalonClient.setApiKey('');
     try {
-      await expect(telencephalonClient.listNotifications()).rejects.toThrow(/401/);
+      await expect(encephalonClient.listNotifications()).rejects.toThrow(/401/);
     } finally {
       useToken(TOKEN);
-      telencephalonClient.setApiKey(SHADOW);
+      encephalonClient.setApiKey(SHADOW);
     }
   });
 
   it('只带影子锁 ⇒ 读得到（读门 = 影子锁 ∪ admin token）', async () => {
     useOnlyShadowKey();
     try {
-      const list = await telencephalonClient.listNotifications();
+      const list = await encephalonClient.listNotifications();
       expect(Array.isArray(list), '读面必须回一个数组').toBe(true);
     } finally {
       useToken(TOKEN);
-      telencephalonClient.setApiKey(SHADOW);
+      encephalonClient.setApiKey(SHADOW);
     }
   });
 
@@ -138,7 +138,7 @@ describe.skipIf(!LIVE)('端脑通知面 —— 真端脑', () => {
     // ⇒ ⇒ 客户端声明的也是这一套 ⇒ ⇒ 哪天端脑改了字段名 ⇒ ⇒ 这里立刻红
     // ⇒ ⇒ 而 mock 层**永远绿**（mock 把「应该长什么样」手写死了）。
     await plantReminder();
-    const list = await telencephalonClient.listNotifications();
+    const list = await encephalonClient.listNotifications();
     expect(list.length, '真端脑那边应当至少有一条待确认的提醒').toBeGreaterThan(0);
 
     const n = list[0];
@@ -158,20 +158,20 @@ describe.skipIf(!LIVE)('端脑通知面 —— 真端脑', () => {
     // **不许** ack ⇒ ⇒ 提醒留在端脑的待办里 ⇒ ⇒ 下个周期再送。
     // ⇒ ⇒ 确认掉一条用户没看到的提醒 ⇒ ⇒ 提醒**静默消失** ⇒ ⇒ 失败长得像成功。
     await plantReminder();
-    const before = await telencephalonClient.listNotifications();
+    const before = await encephalonClient.listNotifications();
     expect(before.length, '前提：端脑那边确实有待确认的提醒').toBeGreaterThan(0);
     const target = before[0];
 
     // 走**生产那条路**：轮询器 ⇒ ⇒ deliver 返回 false（送不出去）。
     const stop = startReminderPoller({
-      source: telencephalonClient,
+      source: encephalonClient,
       deliver: async () => false,
       intervalMs: 60_000,
     });
     await new Promise((r) => setTimeout(r, 400));
     stop();
 
-    const stillThere = await telencephalonClient.listNotifications();
+    const stillThere = await encephalonClient.listNotifications();
     expect(
       stillThere.some((x) => x.id === target.id),
       '送不出去 ⇒ ⇒ 不许确认 ⇒ ⇒ 提醒必须**留在端脑待办里**',
@@ -180,7 +180,7 @@ describe.skipIf(!LIVE)('端脑通知面 —— 真端脑', () => {
 
   it('真 ack ⇒ 端脑待办里真的少了它（写门：只有 admin token 开得了）', async () => {
     await plantReminder();
-    const before = await telencephalonClient.listNotifications();
+    const before = await encephalonClient.listNotifications();
     expect(before.length, '前提：端脑那边确实有待确认的提醒').toBeGreaterThan(0);
     const target = before[0];
 
@@ -188,23 +188,23 @@ describe.skipIf(!LIVE)('端脑通知面 —— 真端脑', () => {
     // 不许替你的客户端把提醒标记成已送达。
     useOnlyShadowKey();
     try {
-      await expect(telencephalonClient.ackNotifications([target.id])).rejects.toThrow(
+      await expect(encephalonClient.ackNotifications([target.id])).rejects.toThrow(
         /401/,
       );
     } finally {
       useToken(TOKEN);
-      telencephalonClient.setApiKey(SHADOW);
+      encephalonClient.setApiKey(SHADOW);
     }
 
-    const stillThere = await telencephalonClient.listNotifications();
+    const stillThere = await encephalonClient.listNotifications();
     expect(
       stillThere.some((x) => x.id === target.id),
       '影子锁 ack 不成 ⇒ 提醒必须**留在待办里**（不许静默消失）',
     ).toBe(true);
 
     // 带 admin token ⇒ ack 成功 ⇒ ⇒ 再读就没了。
-    await telencephalonClient.ackNotifications([target.id]);
-    const after = await telencephalonClient.listNotifications();
+    await encephalonClient.ackNotifications([target.id]);
+    const after = await encephalonClient.listNotifications();
     expect(
       after.some((x) => x.id === target.id),
       '确认过的提醒不该还在待办里',

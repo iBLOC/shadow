@@ -7,8 +7,8 @@ const store = vi.hoisted(() => ({
   status: 'stopped' as 'stopped' | 'starting' | 'running' | 'stopping' | 'unreachable' | 'error',
 }));
 
-vi.mock('../../stores/telencephalonStore', () => ({
-  useTelencephalonStore: (sel: (s: unknown) => unknown) =>
+vi.mock('../../stores/encephalonStore', () => ({
+  useEncephalonStore: (sel: (s: unknown) => unknown) =>
     sel({ status: store.status }),
 }));
 

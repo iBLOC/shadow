@@ -5,7 +5,7 @@ import { Copy, Download, Upload, User } from 'lucide-react';
 import { Button } from '../../ui';
 import { safeInvoke } from '../../../lib/tauriSafe';
 import { useIdentityStore } from '../../../stores/identityStore';
-import { useTelencephalonStore } from '../../../stores/telencephalonStore';
+import { useEncephalonStore } from '../../../stores/encephalonStore';
 
 /**
  * 「当前是谁」—— 以及**把这台设备变成另一个人**。
@@ -40,7 +40,7 @@ export function IdentityPanel() {
   const identified = useIdentityStore((s) => s.identified);
   const tenantId = useIdentityStore((s) => s.tenantId);
   const resolve = useIdentityStore((s) => s.resolve);
-  const shadowKey = useTelencephalonStore((s) => s.connection.apiKey);
+  const shadowKey = useEncephalonStore((s) => s.connection.apiKey);
 
   const [exportedCode, setExportedCode] = useState<string | null>(null);
   const [importCode, setImportCode] = useState('');

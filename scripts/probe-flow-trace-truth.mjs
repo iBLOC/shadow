@@ -146,7 +146,7 @@ function call(port, path, { method = 'GET', shadowKey = null, adminToken = null,
  * @returns {{checks: {id:string,ok:boolean,note:string}[], reports: {id:string,note:string}[]}}
  */
 /**
- * **端脑的 `describe_inputs` 口径**（`telencephalon/src/flow/tracer/inputs.rs`）——
+ * **端脑的 `describe_inputs` 口径**（`encephalon/src/flow/tracer/inputs.rs`）——
  * 探针**照抄**它 ⇒ ⇒ 否则会把「一种合法形状」当成唯一形状 ⇒ ⇒ 真机必红。
  *
  * · 字符串 ⇒ ⇒ 原样；对象 ⇒ ⇒ **单键取那个值** ／ **多键压成一行 JSON**（空 ⇒ 没有）；
@@ -197,7 +197,7 @@ export function judge({ flow, inputs, runJson, beforeIds, after }) {
   });
 
   // T4 —— user_input **逐字等于端脑口径的归一化值**
-  //   （⚠️ 口径抄 `telencephalon/src/flow/tracer/inputs.rs::describe_inputs`：
+  //   （⚠️ 口径抄 `encephalon/src/flow/tracer/inputs.rs::describe_inputs`：
   //    单键对象 ⇒ 取那个值 ／ 多键对象 ⇒ 压一行 JSON ⇒ ⇒ **两种都是合法形状**
   //    ⇒ ⇒ 判据不许把其中一种当唯一 ⇒ ⇒ 否则真机必红 —— 这一刀真撞过：
   //    探针送单键 inputs ⇒ 端脑记的是**裸值** ⇒ ⇒ 旧判据（要求能 JSON.parse）红。）

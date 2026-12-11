@@ -44,7 +44,7 @@ MainActivity (Kotlin) ── EncephalonRuntime.kt
 libencephalon.so (Rust, cdylib)
    └─ Embedded（进程内）
         ├─ diencephalon（间脑 / 数据网关）
-        ├─ telencephalon（端脑 / 智能体编排）+ ACP 总线
+        ├─ encephalon（端脑 / 智能体编排）+ ACP 总线
         ├─ hippocampus（海马体）—— ⚠️ mobile profile **不编**
         │    （Lance 靠 fs::hard_link 发布，Android 的 SELinux 不允许 ⇒
         │     端脑直接起不来 ⇒ 移动端改用**文件版**会话存储）

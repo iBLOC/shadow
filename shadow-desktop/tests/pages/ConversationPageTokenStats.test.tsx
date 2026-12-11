@@ -5,17 +5,17 @@ import { ConversationPage } from '../../src/pages/ConversationPage';
 import { useConversationStore } from '../../src/stores/conversationStore';
 import { useChatDisplayStore } from '../../src/stores/chatDisplayStore';
 
-// Real telencephalonClient would require the embedded neuron; mock the
+// Real encephalonClient would require the embedded neuron; mock the
 // generator so we can drive the stream end-to-end inside jsdom.
 // `setBaseUrl` exists on the real client and is called during module init, so
 // the mock must keep every method the import chain touches.
 // ⚠️ 2026-11-23：原注里提的 `companionModeStore` 那一族已删（WebRTC 死腿拆了）。
 // ⚠️ **AG-UI 那一路**：页面现在走 `ag-ui:stream`（POST ＋ SSE）
 // ⇒ ⇒ 这里 mock 的是 **fetch**（协议形状），不是 legacy 的 `streamMessage`。
-vi.mock('../../src/lib/telencephalonClient', () => {
+vi.mock('../../src/lib/encephalonClient', () => {
   return {
     composeSystemPrompt: (custom?: string) => (custom ?? '').trim(),
-    telencephalonClient: {
+    encephalonClient: {
       setBaseUrl: vi.fn(),
       getBaseUrl: () => 'http://127.0.0.1:60080',
       readHeaders: async () => ({}),

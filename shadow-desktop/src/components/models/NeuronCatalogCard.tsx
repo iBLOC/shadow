@@ -7,9 +7,9 @@ import { Progress } from '../ui/progress';
 import {
   neuronCatalogOnDisk,
   shouldRegisterAsrEngine,
-  telencephalonClient,
-} from '../../lib/telencephalonClient';
-import type { NeuronCatalogEntry, NeuronPullJob } from '../../lib/telencephalonClient';
+  encephalonClient,
+} from '../../lib/encephalonClient';
+import type { NeuronCatalogEntry, NeuronPullJob } from '../../lib/encephalonClient';
 import { AGENT_CAPABILITY_FALLBACK_LABELS } from '../../lib/agentCapabilities';
 // ⚠️ **百分比只有一把尺** —— 三处任务行（模型页表格／模型卡／本机引擎
 // 面板）共用同一份口径 ⇒ ⇒ 不许各写各的（写两份 ⇒ 迟早漂）。
@@ -55,7 +55,7 @@ export function NeuronCatalogCard({ entry }: { entry: NeuronCatalogEntry }) {
     setStarting(true);
     setError(null);
     try {
-      await telencephalonClient.neuron.pull({
+      await encephalonClient.neuron.pull({
         reference: entry.default_repo,
         engine: entry.engine,
         id: modelId,
@@ -125,7 +125,7 @@ function PullJobRow({
   const cancel = useCallback(async () => {
     setCancelling(true);
     try {
-      await telencephalonClient.neuron.pullCancel(job.job_id);
+      await encephalonClient.neuron.pullCancel(job.job_id);
       onChanged();
     } finally {
       setCancelling(false);
@@ -194,7 +194,7 @@ export function entryForPullJob(
 
 /**
  * **下载完的 ASR 模型 ⇒ ⇒ 自动注册**（真机读数：端脑的注册面
- * `POST /api/telencephalon/neuron/admin/model` ⇒
+ * `POST /api/encephalon/neuron/admin/model` ⇒
  * `engine=candle|whisper` ⇒ ⇒ **200**；`sherpa`／`tract` 那一族
  * ⇒ ⇒ **500「Invalid ASR engine」**）。
  *
@@ -221,7 +221,7 @@ export async function registerAsrEngineIfNeeded(
     ? entry.id.substring(entry.id.indexOf('/') + 1)
     : entry.id;
   try {
-    await telencephalonClient.neuron.registerModel({
+    await encephalonClient.neuron.registerModel({
       capability: 'asr',
       modelId,
       engine,
@@ -254,7 +254,7 @@ export function NeuronCatalogSection() {
 
   const refreshJobs = useCallback(async () => {
     try {
-      const next = await telencephalonClient.neuron.pullJobs();
+      const next = await encephalonClient.neuron.pullJobs();
       setJobs(next);
       jobsRef.current = next;
       // ⚠️ **下载成功 ⇒ ⇒ 自动注册那枚引擎** —— 「添加自持模型」这条出口
@@ -292,7 +292,7 @@ export function NeuronCatalogSection() {
 
   const refreshCatalog = useCallback(async () => {
     try {
-      const next = await telencephalonClient.neuron.catalog();
+      const next = await encephalonClient.neuron.catalog();
       setEntries(next);
       entriesRef.current = next;
       setLoadError(null);

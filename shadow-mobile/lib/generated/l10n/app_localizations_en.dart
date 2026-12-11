@@ -706,7 +706,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get confirm => 'Confirm';
 
   @override
-  String get telencephalonFlows => 'Brain Flows';
+  String get encephalonFlows => 'Brain Flows';
 
   @override
   String get active => 'Active';
@@ -917,7 +917,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonClearFilters => 'Clear filters';
 
   @override
-  String get logsTelencephalonStarted => 'Telencephalon service started';
+  String get logsEncephalonStarted => 'Encephalon service started';
 
   @override
   String get logsDbTimeoutRetry => 'Database connection timed out, retrying...';
@@ -1932,7 +1932,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get surfaceTrace => 'Trace';
 
   @override
-  String get surfaceTelencephalon => 'Brain';
+  String get surfaceEncephalon => 'Brain';
 
   @override
   String get surfaceSettings => 'Settings';
@@ -2084,7 +2084,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsBackendShadowKeyHint =>
-      'shadow key of an external telencephalon (leave blank if there is none)';
+      'shadow key of an external encephalon (leave blank if there is none)';
 
   @override
   String get settingsDangerZone => 'Danger Zone';
@@ -2104,7 +2104,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resetEngineConfirm => 'Reset';
 
   @override
-  String get telencephalonFlowsDesc => 'Browse and run brain flows';
+  String get encephalonFlowsDesc => 'Browse and run brain flows';
 
   @override
   String get flowRunCompleted => 'Run completed';

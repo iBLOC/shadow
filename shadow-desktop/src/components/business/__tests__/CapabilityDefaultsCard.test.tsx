@@ -3,11 +3,11 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CapabilityDefaultsCard } from '../CapabilityDefaultsCard';
 import {
-  telencephalonClient,
+  encephalonClient,
   type BrainModelDefaults,
   type CapabilityDefaultsView,
   type ModelProvider,
-} from '../../../lib/telencephalonClient';
+} from '../../../lib/encephalonClient';
 import { CAPABILITY_DEFAULTS_STORAGE_KEY } from '../../../lib/capabilityDefaults';
 
 // ⚠️ stub 还原纪律（与仓库其它 vitest 同一条）：不还原会泄漏给同 worker
@@ -138,14 +138,14 @@ function mockBackend(
     ttsVoice?: string | null;
   } = {},
 ) {
-  vi.spyOn(telencephalonClient, 'getCapabilityDefaults').mockResolvedValue(
+  vi.spyOn(encephalonClient, 'getCapabilityDefaults').mockResolvedValue(
     defaultsView(opts.voices),
   );
   // ⚠️ **大脑面那份**（默认模型的唯一真源）—— 与能力目录**分开 mock**。
-  vi.spyOn(telencephalonClient, 'getBrainModelDefaults').mockResolvedValue(
+  vi.spyOn(encephalonClient, 'getBrainModelDefaults').mockResolvedValue(
     brainDefaultsView(opts.defaults, opts.ttsVoice),
   );
-  vi.spyOn(telencephalonClient, 'listProviders').mockResolvedValue([
+  vi.spyOn(encephalonClient, 'listProviders').mockResolvedValue([
     cloudProvider,
     builtinProvider,
     videoProvider,
@@ -256,7 +256,7 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
   it('选云模型 ⇒ setCapabilityDefaults 之外还调 setLobeModels（注册＋全局默认；payload 无 api_key）', async () => {
     mockBackend();
     const setLobeModels = vi
-      .spyOn(telencephalonClient, 'setLobeModels')
+      .spyOn(encephalonClient, 'setLobeModels')
       .mockResolvedValue({
         default_model: 'qwenai-qwen38-max',
         applied: {},
@@ -264,7 +264,7 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
         unknown: [],
         registered: 1,
       });
-    vi.spyOn(telencephalonClient, 'setCapabilityDefaults').mockResolvedValue(brainDefaultsView());
+    vi.spyOn(encephalonClient, 'setCapabilityDefaults').mockResolvedValue(brainDefaultsView());
 
     render(<CapabilityDefaultsCard />);
     const llmSelect = await findRowSelect(LLM_ROW_LABEL);
@@ -286,7 +286,7 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     // ⚠️ key 不出大脑：注册条目不带 api_key 字段。
     const pushed = setLobeModels.mock.calls[0][0];
     expect(JSON.stringify(pushed)).not.toContain('api_key');
-    expect(telencephalonClient.setCapabilityDefaults).toHaveBeenCalledTimes(1);
+    expect(encephalonClient.setCapabilityDefaults).toHaveBeenCalledTimes(1);
     // 本地副本照常落（先端脑后本地的「本地」半边）。
     expect(globalThis.localStorage.getItem(CAPABILITY_DEFAULTS_STORAGE_KEY)).toContain('qwenai-qwen38-max');
   });
@@ -294,9 +294,9 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
   it('清空（选「未设置」）⇒ setLobeModels default_model: null（回落本地）', async () => {
     mockBackend({ defaults: { llm: 'qwenai-qwen38-max' } });
     const setLobeModels = vi
-      .spyOn(telencephalonClient, 'setLobeModels')
+      .spyOn(encephalonClient, 'setLobeModels')
       .mockResolvedValue({ default_model: null, applied: {}, overrides: {}, unknown: [], registered: 0 });
-    vi.spyOn(telencephalonClient, 'setCapabilityDefaults').mockResolvedValue(brainDefaultsView());
+    vi.spyOn(encephalonClient, 'setCapabilityDefaults').mockResolvedValue(brainDefaultsView());
 
     render(<CapabilityDefaultsCard />);
     const llmSelect = await findRowSelect(LLM_ROW_LABEL);
@@ -310,24 +310,24 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
 
   it('选内置模型（builtin-neuron）⇒ 不动路由（只写分档默认）', async () => {
     mockBackend();
-    const setLobeModels = vi.spyOn(telencephalonClient, 'setLobeModels');
-    vi.spyOn(telencephalonClient, 'setCapabilityDefaults').mockResolvedValue(brainDefaultsView());
+    const setLobeModels = vi.spyOn(encephalonClient, 'setLobeModels');
+    vi.spyOn(encephalonClient, 'setCapabilityDefaults').mockResolvedValue(brainDefaultsView());
 
     render(<CapabilityDefaultsCard />);
     const llmSelect = await findRowSelect(LLM_ROW_LABEL);
 
     await userEvent.selectOptions(llmSelect, 'minicpm5-1b');
 
-    await waitFor(() => expect(telencephalonClient.setCapabilityDefaults).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(encephalonClient.setCapabilityDefaults).toHaveBeenCalledTimes(1));
     expect(setLobeModels).not.toHaveBeenCalled();
   });
 
   it('setLobeModels 拒绝 ⇒ 说真话报错，本地副本不落（先端脑后本地）', async () => {
     mockBackend();
     const rejectedLobePush = vi
-      .spyOn(telencephalonClient, 'setLobeModels')
+      .spyOn(encephalonClient, 'setLobeModels')
       .mockRejectedValue(new Error('boom: neuron 503'));
-    vi.spyOn(telencephalonClient, 'setCapabilityDefaults').mockResolvedValue(brainDefaultsView());
+    vi.spyOn(encephalonClient, 'setCapabilityDefaults').mockResolvedValue(brainDefaultsView());
 
     render(<CapabilityDefaultsCard />);
     const llmSelect = await findRowSelect(LLM_ROW_LABEL);
@@ -395,7 +395,7 @@ describe('CapabilityDefaultsCard（TTS 音色行 · 目录面 voices 驱动）',
       ttsVoice: 'mimo_default',
     });
     const setDefaults = vi
-      .spyOn(telencephalonClient, 'setBrainModelDefaults')
+      .spyOn(encephalonClient, 'setBrainModelDefaults')
       .mockResolvedValue(brainDefaultsView({ tts: 'mimo-v2.5-tts' }, '冰糖'));
     render(<CapabilityDefaultsCard />);
 

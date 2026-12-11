@@ -193,7 +193,7 @@ export function evaluate(sources) {
       'dispatch_to_skill(VISUAL_SKILL',
     ]);
     if (missing.length > 0) {
-      add('L5', 'telencephalon/src/lobes/mod.rs',
+      add('L5', 'encephalon/src/lobes/mod.rs',
         '直发 seam 不在了（缺：' + missing.join('、') + '）⇒ ⇒ 直发路由分叉成复制份 ⇒ 挪一处漂一处');
     }
   }
@@ -218,7 +218,7 @@ export function evaluate(sources) {
   {
     const missing = requireAll(telPerception, ['sensing lobes never act']);
     if (missing.length > 0) {
-      add('L7', 'telencephalon/src/lobes/perception.rs',
+      add('L7', 'encephalon/src/lobes/perception.rs',
         '「sensing lobes never act」契约不在了 ⇒ ⇒ 感知叶区开始自己做主 ⇒ 监控链绕过去重/送达纪律');
     }
   }
@@ -227,7 +227,7 @@ export function evaluate(sources) {
   {
     const signboard = stripComments(telLobes);
     if (hits(signboard, '这一档的路由**还没接上**') > 0) {
-      add('L8', 'telencephalon/src/lobes/mod.rs',
+      add('L8', 'encephalon/src/lobes/mod.rs',
         '「路由还没接上」的告示牌又回来了 ⇒ ⇒ VisualQA 的真路由被倒退掉（告示牌长回来＝路由没了）');
     }
   }
@@ -237,18 +237,18 @@ export function evaluate(sources) {
     const missing = requireAll(telSnapshotFace, [
       'pub struct VisualSnapshotFrame',
       'pub fn router(state: AppState) -> Router',
-      '"/api/telencephalon/visual-qa/snapshot"',
+      '"/api/encephalon/visual-qa/snapshot"',
       'verify_admin_token(',
       'camera_id',
       'data_b64',
     ]);
     if (missing.length > 0) {
-      add('L9', 'telencephalon/src/api/visual_snapshot.rs',
+      add('L9', 'encephalon/src/api/visual_snapshot.rs',
         '帧生产端面不在了（缺：' + missing.join('、') + '）⇒ ⇒ 宿主没有地方推帧 ⇒ ⇒ 「摄像头现在看到了什么」永远没有帧可问');
     }
     const missingSlot = requireAll(telState, ['pub visual_snapshot:']);
     if (missingSlot.length > 0) {
-      add('L9', 'telencephalon/src/state.rs',
+      add('L9', 'encephalon/src/state.rs',
         '快照槽不在了（缺：' + missingSlot.join('、') + '）⇒ ⇒ 推进来的帧没有地方放');
     }
     const missingWiring = requireAll(telApiMod, [
@@ -256,14 +256,14 @@ export function evaluate(sources) {
       'visual_snapshot::router(state.clone())',
     ]);
     if (missingWiring.length > 0) {
-      add('L9', 'telencephalon/src/api/mod.rs',
+      add('L9', 'encephalon/src/api/mod.rs',
         '帧面没装进路由（缺：' + missingWiring.join('、') + '）⇒ ⇒ 路由存在但没人挂它 ⇒ ⇒ 注册成功、请求 404（失败长得像成功那一族）');
     }
     const missingDoor = requireAll(telDoorPolicy, [
-      '/api/telencephalon/visual-qa/snapshot',
+      '/api/encephalon/visual-qa/snapshot',
     ]);
     if (missingDoor.length > 0) {
-      add('L9', 'telencephalon/src/api/door_policy.txt',
+      add('L9', 'encephalon/src/api/door_policy.txt',
         '帧面没有门开口 ⇒ ⇒ 未匹配到门型的路径**压根不进中间件** ⇒ ⇒ 门形漂移');
     }
   }
@@ -297,7 +297,7 @@ export function evaluate(sources) {
     const dataArmOk = dataArms.length > 0
       && dataArms.every((arm) => arm.includes('=> Some(serde_json::json!({'));
     if (!dataArmOk) {
-      add('L10', 'telencephalon/src/a2a/client.rs',
+      add('L10', 'encephalon/src/a2a/client.rs',
         'Data part 没有真的上线（有一处臂不是 `=> Some(...)`）⇒ ⇒ 帧到不了枕叶 ⇒ ⇒ 而界面一切正常（枕叶回「bad frame payload」，看着像对面坏了）');
     }
     // ❷ **负控**：part 映射那一段不许留通配臂（`_ => None`）——
@@ -309,7 +309,7 @@ export function evaluate(sources) {
     //    ⇒ ⇒ 尺子会误伤 ⇒ ⇒ 只判 **Data 臂之后紧跟的那一臂**：通配臂
     //    紧跟在 Data 后面 ⇒ ⇒ 它**吃的就是** Data ⇒ ⇒ 那是漏子。
     const afterData = dataArms.length > 0 ? dataArms[0] : '';    if (hits(afterData, '_ => None') > 0) {
-      add('L10', 'telencephalon/src/a2a/client.rs',
+      add('L10', 'encephalon/src/a2a/client.rs',
         'part 映射里 Data 臂后面跟着通配臂 `_ => None` ⇒ ⇒ 新变体（Data）会被悄悄吃掉 ⇒ ⇒ 帧永远到不了枕叶（通配臂＝协议漏子的形状）');
     }
     // ❸ 枕叶：必须能从 parts 里解出帧（老形状不许破）。
@@ -334,7 +334,7 @@ export function evaluate(sources) {
       '"a2ui_operations"',
     ]);
     if (missingTel.length > 0) {
-      add('L11', 'telencephalon/src/api/shadow/agui.rs',
+      add('L11', 'encephalon/src/api/shadow/agui.rs',
         '端脑这一侧不在了（缺：' + missingTel.join('、') + '）⇒ ⇒ 客户端回传里的面画不出来（官方 fixed schema 的解码与剥离）');
     }
     // ⚠️ **接线那一格要钉「动作」不是「词元」**（端脑那条判据被真变异
@@ -344,19 +344,19 @@ export function evaluate(sources) {
     const pushNeedle = 'pending_a2ui.push(activity)';
     const decodeAt = aguiImpl.indexOf(decodeNeedle);
     if (decodeAt < 0) {
-      add('L11', 'telencephalon/src/api/shadow/agui.rs',
+      add('L11', 'encephalon/src/api/shadow/agui.rs',
         '客户端回传里的面**没有被解码**（缺：' + decodeNeedle + '）⇒ ⇒ 面静默消失');
     } else {
       const after = aguiImpl.slice(decodeAt);
       const pushAt = after.indexOf(pushNeedle);
       if (pushAt < 0) {
-        add('L11', 'telencephalon/src/api/shadow/agui.rs',
+        add('L11', 'encephalon/src/api/shadow/agui.rs',
           '解出来的面**没有被 push 进 pending_a2ui** ⇒ ⇒ 面静默消失（算过了、没推出去）');
       } else {
         const between = after.slice(decodeNeedle.length, pushAt);
         const stripped = between.replace(/[\s]/g, '');
         if (stripped !== '{') {
-          add('L11', 'telencephalon/src/api/shadow/agui.rs',
+          add('L11', 'encephalon/src/api/shadow/agui.rs',
             '解码与 push 之间必须挨着（实测隔着：' + between.trim() + '）⇒ ⇒ 拆开任何一处都等于面静默消失');
         }
       }
@@ -416,10 +416,10 @@ export function evaluate(sources) {
     // ❷ **推的是端脑那个 admin 面**（不是 prefrontal 那个）。
     const missingPush = requireAll(mobileTelClient, [
       'pushVisualSnapshot',
-      "'/api/telencephalon/visual-qa/snapshot'",
+      "'/api/encephalon/visual-qa/snapshot'",
     ]);
     if (missingPush.length > 0) {
-      add('L12', 'shadow-mobile/lib/services/telencephalon/telencephalon_client.dart',
+      add('L12', 'shadow-mobile/lib/services/encephalon/encephalon_client.dart',
         '推帧那个面没接上（缺：' + missingPush.join('、') + '）⇒ ⇒ 推帧要么打到别处、要么打不出去 ⇒ ⇒ 端脑的槽还是空的');
     }
     // ❸ **接线那一格**（钉动作，不钉存在）—— 推帧器造了却**没人启** ⇒ ⇒
@@ -471,8 +471,8 @@ export function evaluate(sources) {
       }
     }
     // ❹ **负控**：端脑那一侧的面不许被摘掉（宿主推了、端脑没面 ⇒ 一样空）。
-    if (hits(telSnapshotFace, '/api/telencephalon/visual-qa/snapshot') === 0) {
-      add('L12', 'telencephalon/src/api/visual_snapshot.rs',
+    if (hits(telSnapshotFace, '/api/encephalon/visual-qa/snapshot') === 0) {
+      add('L12', 'encephalon/src/api/visual_snapshot.rs',
         '端脑那个面不在了 ⇒ ⇒ 宿主推的帧**推不到地方** ⇒ ⇒ 推帧那一整族白做');
     }
   }
@@ -521,21 +521,21 @@ const SOURCE_FILES = {
   pfSchedule: { repo: 'prefrontal', files: ['src/schedule.rs'] },
   pfRunner: { repo: 'prefrontal', files: ['src/server/schedule_runner.rs'] },
   pfSchedHandler: { repo: 'prefrontal', files: ['src/server/schedule_handler.rs'] },
-  telLobes: { repo: 'telencephalon', files: ['src/lobes/mod.rs'] },
-  telPerception: { repo: 'telencephalon', files: ['src/lobes/perception.rs'] },
-  telSnapshotFace: { repo: 'telencephalon', files: ['src/api/visual_snapshot.rs'] },
-  telState: { repo: 'telencephalon', files: ['src/state.rs'] },
-  telApiMod: { repo: 'telencephalon', files: ['src/api/mod.rs'] },
-  telDoorPolicy: { repo: 'telencephalon', files: ['src/api/door_policy.txt'] },
-  telA2AClient: { repo: 'telencephalon', files: ['src/a2a/client.rs'] },
+  telLobes: { repo: 'encephalon', files: ['src/lobes/mod.rs'] },
+  telPerception: { repo: 'encephalon', files: ['src/lobes/perception.rs'] },
+  telSnapshotFace: { repo: 'encephalon', files: ['src/api/visual_snapshot.rs'] },
+  telState: { repo: 'encephalon', files: ['src/state.rs'] },
+  telApiMod: { repo: 'encephalon', files: ['src/api/mod.rs'] },
+  telDoorPolicy: { repo: 'encephalon', files: ['src/api/door_policy.txt'] },
+  telA2AClient: { repo: 'encephalon', files: ['src/a2a/client.rs'] },
   occipitalMain: { repo: 'occipital', files: ['src/main.rs'] },
-  telAgui: { repo: 'telencephalon', files: ['src/api/shadow/agui.rs'] },
+  telAgui: { repo: 'encephalon', files: ['src/api/shadow/agui.rs'] },
   mobileBridge: { repo: null, files: ['shadow-mobile/lib/agui/agui_bridge.dart'] },
   mobileToolRegistry: { repo: null, files: ['shadow-mobile/lib/services/client_tools/client_tool_registry.dart'] },
   desktopBridge: { repo: null, files: ['shadow-desktop/src/lib/agui/bridge.ts'] },
   desktopClientTools: { repo: null, files: ['shadow-desktop/src/lib/clientTools.ts'] },
   mobilePusher: { repo: null, files: ['shadow-mobile/lib/services/visual_snapshot_pusher.dart'] },
-  mobileTelClient: { repo: null, files: ['shadow-mobile/lib/services/telencephalon/telencephalon_client.dart'] },
+  mobileTelClient: { repo: null, files: ['shadow-mobile/lib/services/encephalon/encephalon_client.dart'] },
   mobileConversationProvider: { repo: null, files: ['shadow-mobile/lib/providers/conversation_mode_provider.dart'] },
   mobileCollector: { repo: null, files: ['shadow-mobile/lib/services/video_frame_collector.dart'] },
 };
@@ -622,7 +622,7 @@ function selfTest() {
       '    pub data_b64: String,',
       '}',
       'pub fn router(state: AppState) -> Router {',
-      '        .route("/api/telencephalon/visual-qa/snapshot", post(push_snapshot))',
+      '        .route("/api/encephalon/visual-qa/snapshot", post(push_snapshot))',
       '    if verify_admin_token(&headers, &expected).is_err() {',
     ].join(NL),
     telState: [
@@ -633,7 +633,7 @@ function selfTest() {
       '        .merge(visual_snapshot::router(state.clone()))',
     ].join(NL),
     telDoorPolicy: [
-      '/api/telencephalon/visual-qa/snapshot          *      admin',
+      '/api/encephalon/visual-qa/snapshot          *      admin',
     ].join(NL),
     telA2AClient: [
       '                MessagePart::Data { data } => Some(serde_json::json!({',
@@ -678,7 +678,7 @@ function selfTest() {
     ].join(NL),
     mobileTelClient: [
       'Future<Map<String, dynamic>> pushVisualSnapshot(',
-      "    return _post('/api/telencephalon/visual-qa/snapshot', body);",
+      "    return _post('/api/encephalon/visual-qa/snapshot', body);",
     ].join(NL),
     mobileConversationProvider: [
       // ⚠️ 夹具要与真码**同形状**（2026-11-18 这一刀改的语义）：启停推帧
@@ -719,7 +719,7 @@ function selfTest() {
     { rule: 'L7', label: 'L7（感知契约被拆）', mutate: (s) => { s.telPerception = s.telPerception.replace('sensing lobes never act', 'sensing lobes may act'); } },
     { rule: 'L8', label: 'L8（告示牌倒退回来）', mutate: (s) => { s.telLobes = s.telLobes.replace('async fn dispatch_to_skill(', 'text: "这一档的路由**还没接上**".to_string(),' + NL + 'async fn dispatch_to_skill('); } },
     { rule: 'L9', label: 'L9（帧面没装进路由）', mutate: (s) => { s.telApiMod = s.telApiMod.replace('visual_snapshot::router(state.clone())', 'visual_snapshot::router_unused(state.clone())'); } },
-    { rule: 'L9', label: 'L9（帧面没有门开口）', mutate: (s) => { s.telDoorPolicy = s.telDoorPolicy.replace('/api/telencephalon/visual-qa/snapshot          *      admin', '/api/telencephalon/visual-qa/other                 *      admin'); } },
+    { rule: 'L9', label: 'L9（帧面没有门开口）', mutate: (s) => { s.telDoorPolicy = s.telDoorPolicy.replace('/api/encephalon/visual-qa/snapshot          *      admin', '/api/encephalon/visual-qa/other                 *      admin'); } },
     { rule: 'L9', label: 'L9（快照槽没了）', mutate: (s) => { s.telState = s.telState.replace('pub visual_snapshot:', 'pub snapshot_slot:'); } },
     { rule: 'L10', label: 'L10（Data part 没上线）', mutate: (s) => { s.telA2AClient = s.telA2AClient.replace('MessagePart::Data { data } => Some(serde_json::json!({', 'MessagePart::Data { data } => None,' + NL + '                #[allow(unreachable_patterns)] MessagePart::Data { data } => Some(serde_json::json!({'); } },
     { rule: 'L10', label: 'L10（通配臂把 Data 吃掉）', mutate: (s) => { s.telA2AClient = s.telA2AClient.replace('                    "data": data,', '                    "data": data,' + NL + '                })),' + NL + '                _ => None,' + NL + '                #[allow(unreachable_patterns)] MessagePart::Data { data } => Some(serde_json::json!({'); } },

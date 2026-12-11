@@ -34,7 +34,7 @@
     "_known_divergences": [
       "**已裁定（2026-10-29，用户拍板）：承认端侧专属，只保证同名同语义。** 电脑操作 / 编排 / 规则编辑器 / 追踪 / 产出 = 桌面端专属；直播 / 客服 / 配网 / 设备发现 = 移动与设备端专属。不强行把两端能力补齐，但同一个能力在两端必须是同一个 id、同一个 labelKey、同一套语义。",
       "chat：桌面在 /conversation，移动在 /（首页）—— 入口语义已统一为「对话是主干」，两端默认落地页都是对话",
-      "telencephalon：桌面在 /cortex-status，移动在 /settings/encephalon —— 名字相同，层级不同（桌面在「更多」，移动在「高级」）",
+      "encephalon：桌面在 /cortex-status，移动在 /settings/encephalon —— 名字相同，层级不同（桌面在「更多」，移动在「高级」）",
       "prompt-settings：桌面 /prompt-settings，移动 /settings/prompt —— 一致，但 key 命名体系不同",
       "flows：桌面另有 /workflow-studio（工作流编排器），移动端没有"
     ]
@@ -120,7 +120,7 @@
         "secondary": true,
         "_embeddedIn": "**对话消息里内联**（AG-UI 承载）—— 端脑把面 paint 成官方 `ACTIVITY_SNAPSHOT`（activityType `a2ui-surface`）⇒ ⇒ 面画在**它被点名的那句话下面**（`local_chat_view.dart` 的 `A2uiSurfacesBlock`）⇒ ⇒ **不是独立路由、也没有「上面一块面板」**。⚠️ 2026-11-18：原先那个「AppBar 上的组件按钮（Icons.widgets_outlined）＋ 上面一块 A2UI 面板」（走 **A2A**、自带输入条与连接状态栏、**不记会话**）**已下线** ⇒ ⇒ 移动端现在**只有一条 A2UI 承载**（AG-UI）⇒ ⇒ 父仓 `scripts/check-mobile-single-a2ui-carrier.mjs` 钉着这件事（七条判据 ＋ 真变异）。⚠️ 恢复那块面板要**三件一起**（按钮 ＋ 面板 ＋ 四个观察面 provider），缺一件就退回「两条承载并存」"
       },
-      "_note": "A2UI（Agent-to-UI）—— **服务端现场画界面**。⚠️ 2026-10-31 之前它是**清单外功能**（清单 grep A2UI 零命中 ⇒ 对跨端一致性检查完全隐形），现在登记进来。**两端客户端都用官方 SDK**（移动端 `a2ui_core` + `a2ui_flutter`；桌面端 `@a2ui/web_core` + `@a2ui/react`）—— 旧的 `genui` / `genui_a2ui` 已被官方点名弃用 ⇒ ⇒ 一并退场。服务端产出面在端脑 `POST /a2a`（A2A v0.3 JSON-RPC + SSE），协议版本 **v1.0**（按客户端声明的版本协商：扩展 URI 或 `a2uiRendererCapabilities` 命中 v1.0 ⇒ 吐 v1.0；旧客户端仍拿 v0.8）。跨端契约由 shadow/fixtures/a2ui/tasks_surface.json 钉住。⚠️ 2026-11-18：**移动端那一侧的面改由 AG-UI 承载**（端脑 `POST /shadow/v1/conversations/{id}/ag-ui:stream` 的官方 `ACTIVITY_SNAPSHOT`）⇒ ⇒ 桌面端仍走 A2A ⇒ ⇒ **两端承载不同，但产出函数是同一套**（端脑 `a2ui::render_view`）⇒ ⇒ 面**逐字同形**（父仓 `check-agui-a2ui-wire.mjs` 的 W6 钉着）⇒ ⇒ **A2A 那条路留着**（它有自己正式的 v1.0 Extension 规范，旧客户端还在用 v0.8）⇒ ⇒ 两条承载并存，不是二选一。⚠️ 该产出面**在 shadow key 后面**（telencephalon/src/api/a2ui_gateway.rs 挂 api::shadow_auth::require_shadow_key）—— 它吐的是任务标题与 agent 名字这些用户数据，不是无害的静态面。"
+      "_note": "A2UI（Agent-to-UI）—— **服务端现场画界面**。⚠️ 2026-10-31 之前它是**清单外功能**（清单 grep A2UI 零命中 ⇒ 对跨端一致性检查完全隐形），现在登记进来。**两端客户端都用官方 SDK**（移动端 `a2ui_core` + `a2ui_flutter`；桌面端 `@a2ui/web_core` + `@a2ui/react`）—— 旧的 `genui` / `genui_a2ui` 已被官方点名弃用 ⇒ ⇒ 一并退场。服务端产出面在端脑 `POST /a2a`（A2A v0.3 JSON-RPC + SSE），协议版本 **v1.0**（按客户端声明的版本协商：扩展 URI 或 `a2uiRendererCapabilities` 命中 v1.0 ⇒ 吐 v1.0；旧客户端仍拿 v0.8）。跨端契约由 shadow/fixtures/a2ui/tasks_surface.json 钉住。⚠️ 2026-11-18：**移动端那一侧的面改由 AG-UI 承载**（端脑 `POST /shadow/v1/conversations/{id}/ag-ui:stream` 的官方 `ACTIVITY_SNAPSHOT`）⇒ ⇒ 桌面端仍走 A2A ⇒ ⇒ **两端承载不同，但产出函数是同一套**（端脑 `a2ui::render_view`）⇒ ⇒ 面**逐字同形**（父仓 `check-agui-a2ui-wire.mjs` 的 W6 钉着）⇒ ⇒ **A2A 那条路留着**（它有自己正式的 v1.0 Extension 规范，旧客户端还在用 v0.8）⇒ ⇒ 两条承载并存，不是二选一。⚠️ 该产出面**在 shadow key 后面**（encephalon/src/api/a2ui_gateway.rs 挂 api::shadow_auth::require_shadow_key）—— 它吐的是任务标题与 agent 名字这些用户数据，不是无害的静态面。"
     },
 
     {
@@ -301,7 +301,7 @@
       "mobile": {
         "route": null,
         "nav": false,
-        "_embeddedIn": "「记忆」tab 的**第二块**（/memory 的上方 tabs）⇒ ⇒ **不是独立路由** ⇒ ⇒ 读端脑代理的海马体图谱面（GET /api/telencephalon/hippocampus/graph，中心节点缺省＝影自己）"
+        "_embeddedIn": "「记忆」tab 的**第二块**（/memory 的上方 tabs）⇒ ⇒ **不是独立路由** ⇒ ⇒ 读端脑代理的海马体图谱面（GET /api/encephalon/hippocampus/graph，中心节点缺省＝影自己）"
       }
     },
     {
@@ -412,14 +412,14 @@
       "mobile": { "route": null, "nav": false, "_endSideExclusive": "追踪是开发者/运维面，桌面端专属" }
     },
     {
-      "id": "telencephalon",
+      "id": "encephalon",
       "group": "ops",
-      "labelKey": "surface.telencephalon",
-      "canonical": "/telencephalon",
+      "labelKey": "surface.encephalon",
+      "canonical": "/encephalon",
       "form": { "desktop": "page", "mobile": "page" },
       "icon": "brain",
-      "desktop": { "route": "/telencephalon", "nav": true, "aliases": ["/cortex-status"] },
-      "mobile": { "route": "/telencephalon", "nav": false, "aliases": ["/settings/encephalon"] }
+      "desktop": { "route": "/encephalon", "nav": true, "aliases": ["/cortex-status"] },
+      "mobile": { "route": "/encephalon", "nav": false, "aliases": ["/settings/encephalon"] }
     },
     {
       "id": "settings",
@@ -497,7 +497,7 @@
             "trace",
             "logs",
             "discovery",
-            "telencephalon"
+            "encephalon"
           ]
         }
       ],
@@ -537,7 +537,7 @@
             "/agents",
             "/resources",
             "/prompt-settings",
-            "/telencephalon",
+            "/encephalon",
             "/settings",
             "/flows",
             "/ontology"
@@ -579,7 +579,7 @@
   },
 
   "_runtime": {
-    "source": "端脑（telencephalon）",
+    "source": "端脑（encephalon）",
     "endpoints": {
       "agents": "GET /shadow/v1/agents",
       "agentCard": "GET /.well-known/agent.json",

@@ -32,7 +32,7 @@ import 'pcm_audio_recorder.dart';
 /// ⚠️ 走的是**同一套** `PcmAudioRecorder`（Dart）⇒ ⇒ Kotlin
 /// `PcmAudioRecorder.kt`（**AudioRecord**）⇒ ⇒ PCM ⇒ ⇒
 /// `AsrEngine.pcmToWav`（**44 字节头**）⇒ ⇒ base64 ⇒ ⇒
-/// `POST /api/telencephalon/voice/transcribe` ⇒ ⇒ 端脑 ⇒ ⇒ neuron。
+/// `POST /api/encephalon/voice/transcribe` ⇒ ⇒ 端脑 ⇒ ⇒ neuron。
 /// ⇒ ⇒ **一处都不换** ⇒ ⇒ 量的就是 App 自己的那一跳。
 ///
 /// ## 为什么用 `print` 而不是 `debugPrint`
@@ -171,7 +171,7 @@ class AsrSelfTest {
     final http.Response response;
     try {
       response = await http.post(
-        Uri.parse('http://127.0.0.1:$port/api/telencephalon/voice/transcribe'),
+        Uri.parse('http://127.0.0.1:$port/api/encephalon/voice/transcribe'),
         headers: headers,
         body: jsonEncode(body),
       );

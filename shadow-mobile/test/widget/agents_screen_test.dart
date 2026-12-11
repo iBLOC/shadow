@@ -5,11 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/providers/brain_model_source_provider.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/screens/agents_screen.dart';
 import 'package:shadow_mobile/services/database/app_settings.dart';
 import 'package:shadow_mobile/services/database/database_helper.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/widgets/brain/default_model_card.dart';
 import 'package:shadow_mobile/widgets/brain/lobe_model_override_row.dart';
 import 'package:shadow_mobile/widgets/glass_card.dart';
@@ -206,7 +206,7 @@ void main() {
           // 设置仓储换内存版（真库那次读是真实文件 I/O，fake-async 卡死）。
           appSettingsRepositoryProvider.overrideWithValue(_FakeAppSettings()),
           // 端脑 client 换假的 —— 叶区登记表与下发路由不真发 HTTP。
-          telencephalonClientProvider.overrideWithValue(_FakeAgentClient()),
+          encephalonClientProvider.overrideWithValue(_FakeAgentClient()),
         ],
         child: MaterialApp(builder: astryxRootBuilder,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -401,7 +401,7 @@ List<RegisteredProvider> _brainProviders() => [
     ];
 
 /// 端脑 client 的假：叶区登记表给一个原生叶区＋一个 prompt agent。
-class _FakeAgentClient extends TelencephalonClient {
+class _FakeAgentClient extends EncephalonClient {
   _FakeAgentClient() : super(baseUrl: 'http://127.0.0.1:1');
 
   LobeInfo _lobe(String name, String kind) => LobeInfo(
@@ -424,7 +424,7 @@ class _FakeAgentClient extends TelencephalonClient {
 
   @override
   Future<AgentsResponse> listAgents() async => AgentsResponse(
-        telencephalonId: 'e2e',
+        encephalonId: 'e2e',
         instanceName: 'test',
         defaultAgent: 'temporal',
         agents: [

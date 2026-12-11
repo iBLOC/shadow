@@ -8,7 +8,7 @@ import 'package:shadow_mobile/multimodal/attachment_encoder.dart';
 import 'package:shadow_mobile/multimodal/multimodal_input_manager.dart';
 import 'package:shadow_mobile/l10n/current_l10n.dart';
 import 'package:shadow_mobile/tts_engine.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import 'agui_fakes.dart';
 
@@ -17,7 +17,7 @@ import 'agui_fakes.dart';
 ///
 /// 之前的 mock 是「前额叶方言」（`/api/sessions` + `/hippocampus/...`），
 /// 那条路在「改嵌大脑」之后不存在了。
-class MockTelencephalonClient extends TelencephalonClient {
+class MockEncephalonClient extends EncephalonClient {
   bool shouldSucceed = true;
   String mockResponse = '这是一条测试回复';
 
@@ -40,7 +40,7 @@ class MockTelencephalonClient extends TelencephalonClient {
     ],
   );
 
-  MockTelencephalonClient() : super(baseUrl: 'http://127.0.0.1:60080');
+  MockEncephalonClient() : super(baseUrl: 'http://127.0.0.1:60080');
 
   @override
   Future<Conversation> createConversation({
@@ -100,7 +100,7 @@ void main() {
   /// （TTS + 端脑 client），没有 `skipInit` / `litertReady` 这两个参数了。
   ProviderContainer makeContainer(
     MockTtsEngine tts,
-    MockTelencephalonClient client,
+    MockEncephalonClient client,
   ) {
     final c = ProviderContainer(
       overrides: [
@@ -115,12 +115,12 @@ void main() {
 
   group('ChatNotifier Basic Operations', () {
     late MockTtsEngine mockTts;
-    late MockTelencephalonClient mockClient;
+    late MockEncephalonClient mockClient;
     late ProviderContainer container;
 
     setUp(() {
       mockTts = MockTtsEngine();
-      mockClient = MockTelencephalonClient();
+      mockClient = MockEncephalonClient();
       container = makeContainer(mockTts, mockClient);
     });
 
@@ -215,12 +215,12 @@ void main() {
 
   group('ChatNotifier Attachments', () {
     late MockTtsEngine mockTts;
-    late MockTelencephalonClient mockClient;
+    late MockEncephalonClient mockClient;
     late ProviderContainer container;
 
     setUp(() {
       mockTts = MockTtsEngine();
-      mockClient = MockTelencephalonClient();
+      mockClient = MockEncephalonClient();
       container = makeContainer(mockTts, mockClient);
     });
 
@@ -516,12 +516,12 @@ void main() {
 
   group('ChatNotifier speakLastResponse', () {
     late MockTtsEngine mockTts;
-    late MockTelencephalonClient mockClient;
+    late MockEncephalonClient mockClient;
     late ProviderContainer container;
 
     setUp(() {
       mockTts = MockTtsEngine();
-      mockClient = MockTelencephalonClient();
+      mockClient = MockEncephalonClient();
       container = makeContainer(mockTts, mockClient);
     });
 
@@ -571,12 +571,12 @@ void main() {
 
   group('ChatNotifier playVoiceMessage', () {
     late MockTtsEngine mockTts;
-    late MockTelencephalonClient mockClient;
+    late MockEncephalonClient mockClient;
     late ProviderContainer container;
 
     setUp(() {
       mockTts = MockTtsEngine();
-      mockClient = MockTelencephalonClient();
+      mockClient = MockEncephalonClient();
       container = makeContainer(mockTts, mockClient);
     });
 
@@ -604,12 +604,12 @@ void main() {
 
   group('ChatNotifier message content validation', () {
     late MockTtsEngine mockTts;
-    late MockTelencephalonClient mockClient;
+    late MockEncephalonClient mockClient;
     late ProviderContainer container;
 
     setUp(() {
       mockTts = MockTtsEngine();
-      mockClient = MockTelencephalonClient();
+      mockClient = MockEncephalonClient();
       container = makeContainer(mockTts, mockClient);
     });
 
@@ -633,11 +633,11 @@ void main() {
   });
 
   group('ChatNotifier 端脑链路（改嵌大脑）', () {
-    late MockTelencephalonClient mockClient;
+    late MockEncephalonClient mockClient;
     late ProviderContainer container;
 
     setUp(() {
-      mockClient = MockTelencephalonClient();
+      mockClient = MockEncephalonClient();
       container = makeContainer(MockTtsEngine(), mockClient);
     });
 

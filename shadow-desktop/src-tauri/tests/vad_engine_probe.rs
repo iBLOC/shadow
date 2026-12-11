@@ -128,7 +128,7 @@ fn the_desktop_brains_vad_face_cuts_real_speech_when_the_model_is_installed() {
 
     let (status, body) = rt.block_on(async move {
         // ⚠️ **大脑里那一个** neuron（端脑 owns 它）—— 不是自己起一个。
-        let embed = encephalon::telencephalon::neuron_embed::start_neuron_router_only_default()
+        let embed = encephalon::neuron_embed::start_neuron_router_only_default()
             .await
             .expect("the brain's neuron boots");
         assert!(

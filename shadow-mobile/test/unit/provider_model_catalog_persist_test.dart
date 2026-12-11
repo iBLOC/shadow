@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shadow_mobile/providers/brain_model_source_provider.dart';
 import 'package:shadow_mobile/screens/providers_screen.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 /// ⚠️ **小米 MiMo 的官方真 id 全表**（2026-11-15）—— 官方
 /// `GET https://api.xiaomimimo.com/v1/models` 的逐字回应（7 条，其中 4 条
@@ -14,7 +14,7 @@ import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
 ///
 /// ⚠️ 这七条**各归哪一档**＝大脑五档判据的结果（用户覆盖 → 上游标注 →
 /// 出厂清单 → 族缀推断 → 兜底 llm）⇒ ⇒ 那份判定在端脑仓
-/// `telencephalon/src/api/providers.rs` 里有判据钉住 ⇒ ⇒ 两边合起来
+/// `encephalon/src/api/providers.rs` 里有判据钉住 ⇒ ⇒ 两边合起来
 /// 才是「大脑真这么判」这整个契约。
 const List<String> mimoOfficialModelIds = [
   'mimo-v2.5-asr',
@@ -75,11 +75,11 @@ void main() {
   /// `add_provider` 存的是 `req.models.unwrap_or_default()`，而客户端
   /// 建的时候**不带** models ⇒ ⇒ 所以「模型清单」**只能**靠随后的
   /// fetch-models 落盘 ⇒ ⇒ 客户端不落盘，能力页就永远看不见它。
-  ({TelencephalonClient client, List<String> calls, List<Map<String, dynamic>> persisted})
+  ({EncephalonClient client, List<String> calls, List<Map<String, dynamic>> persisted})
   fakeBrain() {
     final calls = <String>[];
     var persisted = <Map<String, dynamic>>[];
-    final client = TelencephalonClient(
+    final client = EncephalonClient(
       baseUrl: 'http://127.0.0.1:60080',
       client: MockClient((req) async {
         final path = req.url.path;
@@ -173,7 +173,7 @@ void main() {
     () async {
       // 大脑里这条供应商的清单是空的（接入后没拉过）⇒ ⇒ 能力页的候选里
       // **一条云模型都没有** ⇒ ⇒ 「选不到 mimo-v2.5-tts」。
-      final providers = await TelencephalonClient(
+      final providers = await EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: MockClient(
           (req) async => http.Response(

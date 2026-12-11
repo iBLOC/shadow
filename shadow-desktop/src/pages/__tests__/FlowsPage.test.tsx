@@ -9,15 +9,15 @@ const store = vi.hoisted(() => ({
   refreshFlows: vi.fn(),
 }));
 
-vi.mock('../../stores/telencephalonStore', () => ({
-  useTelencephalonStore: (sel: (s: unknown) => unknown) => sel(store),
+vi.mock('../../stores/encephalonStore', () => ({
+  useEncephalonStore: (sel: (s: unknown) => unknown) => sel(store),
 }));
 
 const runFlow = vi.hoisted(() => vi.fn());
 const resumeFlow = vi.hoisted(() => vi.fn());
 
-vi.mock('../../lib/telencephalonClient', () => ({
-  telencephalonClient: { runFlow, resumeFlow },
+vi.mock('../../lib/encephalonClient', () => ({
+  encephalonClient: { runFlow, resumeFlow },
 }));
 
 function flow(overrides: Partial<{ id: string; name: string; version: string; tags: string[] }> = {}) {

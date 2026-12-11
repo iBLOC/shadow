@@ -4,15 +4,15 @@ vi.mock('../../src/lib/platform', () => ({
   prefrontalUrl: () => 'http://localhost:8085',
 }));
 
-const telencephalonState: { connection: { baseUrl: string } } = {
+const encephalonState: { connection: { baseUrl: string } } = {
   connection: { baseUrl: 'http://localhost:8085' },
 };
 
-vi.mock('../../src/stores/telencephalonStore', () => ({
-  useTelencephalonStore: {
+vi.mock('../../src/stores/encephalonStore', () => ({
+  useEncephalonStore: {
     getState: () => ({
-      connection: telencephalonState.connection,
-      setBaseUrl: (url: string) => { telencephalonState.connection.baseUrl = url; },
+      connection: encephalonState.connection,
+      setBaseUrl: (url: string) => { encephalonState.connection.baseUrl = url; },
     }),
   },
 }));
@@ -47,7 +47,7 @@ describe('PrefrontalClient contract tests', () => {
   let PrefrontalClient: typeof import('../../src/lib/prefrontalClient').PrefrontalClient;
 
   beforeEach(async () => {
-    telencephalonState.connection.baseUrl = 'http://localhost:8085';
+    encephalonState.connection.baseUrl = 'http://localhost:8085';
     mockFetch = vi.fn();
     globalThis.fetch = mockFetch as unknown as typeof fetch;
     const mod = await import('../../src/lib/prefrontalClient');

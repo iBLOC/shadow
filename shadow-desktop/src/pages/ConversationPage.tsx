@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
-import { composeSystemPrompt, telencephalonClient } from '../lib/telencephalonClient';
+import { composeSystemPrompt, encephalonClient } from '../lib/encephalonClient';
 import { AguiClient } from '../lib/agui/client';
 import { runAguiTurn } from '../lib/agui/conversationTurn';
 import type { AguiContentPart } from '../lib/agui/types';
@@ -110,7 +110,7 @@ interface StagedImage {
 /** 一次等用户点头 / 补输入的客户端工具调用。 */
 interface PendingClientTool {
   /** 端脑侧的会话 id（回传结果要用）。 */
-  telencephalonConversationId: string;
+  encephalonConversationId: string;
   /** 本地会话 id（卡片在 store 里的位置）。 */
   localConversationId: string;
   call: ToolCallMessage;
@@ -225,7 +225,7 @@ export function ConversationPage() {
       // ⚠️ **读不到 ⇒ ⇒ 回落 `null`** ⇒ ⇒ 横幅给「两个出口都指向那两页」
       // ⇒ ⇒ 判不了 ≠ 没有。
       if (message !== null && isAsrConfigGap(kind)) {
-        void telencephalonClient
+        void encephalonClient
           .readAsrReadiness()
           .then((raw) =>
             setAsrTierState(
@@ -693,7 +693,7 @@ export function ConversationPage() {
     if (turnToolTrajectory.current.length === 0) return;
     const steps = turnToolTrajectory.current;
     turnToolTrajectory.current = [];
-    telencephalonClient
+    encephalonClient
       .ingestTrace({
         source: 'agent:shadow-desktop',
         trajectory: steps,
@@ -837,7 +837,7 @@ export function ConversationPage() {
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           if (!conversationId || attempt > 0) {
-            const newConv = await telencephalonClient.createConversation({
+            const newConv = await encephalonClient.createConversation({
               // 人设随会话创建送进端脑（`composeSystemPrompt` 把
               // `/no_think` 基线和人设拼在一起）。端脑把它记进会话记录，
               // 链路上每个叶区都拿得到 —— 直连 neuron 的老路已经没有了。
@@ -867,8 +867,8 @@ export function ConversationPage() {
           const convId = conversationId;
           const aguiClient = new AguiClient({
             // ⚠️ 端脑可能换端口 ⇒ ⇒ **每次发请求前读一次**（不缓存）。
-            baseUrl: telencephalonClient.getBaseUrl(),
-            readHeaders: () => telencephalonClient.readHeaders(),
+            baseUrl: encephalonClient.getBaseUrl(),
+            readHeaders: () => encephalonClient.readHeaders(),
           });
           const turn = await runAguiTurn(
             aguiClient,
@@ -929,7 +929,7 @@ export function ConversationPage() {
                   tool_call: callMessage,
                 });
                 const pending: PendingClientTool = {
-                  telencephalonConversationId: convId,
+                  encephalonConversationId: convId,
                   localConversationId: convLocalId,
                   call: callMessage,
                 };
@@ -1168,7 +1168,7 @@ export function ConversationPage() {
     const convId = conversations.find((c) => c.id === activeConversationId)?.sessionId;
     if (convId) {
       try {
-        await telencephalonClient.cancelAguiTurn(convId);
+        await encephalonClient.cancelAguiTurn(convId);
       } catch {
         // ⚠️ **端脑没响应不是「用户按错了」** ⇒ ⇒ 不弹红框（那会把
         // 「我按了停止」说成「它坏了」）⇒ ⇒ 走下面的本地兜底。
@@ -1473,7 +1473,7 @@ export function ConversationPage() {
         )}
         <div className="relative flex min-h-0 flex-1 flex-col">
         <ConversationModeSwitcher />
-        {/* Says it out loud when this app's own endbrain face is not the
+        {/* Says it out loud when this app's own encephalon face is not the
             one answering on 60080 — see src/lib/brainFace.ts. */}
         <BrainFaceBanner />
         {/* ⚠️ **写盘失败要说真话**（2026-11-27）—— 本地存储写不下 ⇒ ⇒

@@ -441,14 +441,14 @@ function selfTest() {
   });
 
   add('**按路径认仓**：落在某个仓目录下的依赖 ⇒ ⇒ 那个仓就是归属仓', () => {
-    const dirs = [{ name: 'hippocampus', dir: '/w/hippocampus' }, { name: 'telencephalon', dir: '/w/telencephalon' }];
+    const dirs = [{ name: 'hippocampus', dir: '/w/hippocampus' }, { name: 'encephalon', dir: '/w/encephalon' }];
     const owner = ownerRepoOf('/w/hippocampus/hippocampus-core', dirs);
     return owner === 'hippocampus';
   });
 
   add('**按路径认仓**：仓内成员（落在自己仓目录下）⇒ ⇒ 归属是自己 ⇒ ⇒ 不是跨仓边', () => {
-    const dirs = [{ name: 'telencephalon', dir: '/w/telencephalon' }];
-    return ownerRepoOf('/w/telencephalon/crates/behavior-stub', dirs) === 'telencephalon';
+    const dirs = [{ name: 'encephalon', dir: '/w/encephalon' }];
+    return ownerRepoOf('/w/encephalon/crates/behavior-stub', dirs) === 'encephalon';
   });
 
   add('**按路径认仓**：三层深（`../../../encephalon`）⇒ ⇒ 也能认出来', () => {
@@ -462,7 +462,7 @@ function selfTest() {
   });
 
   add('检出清单：认得出 composite 的 outputs.workspaces.value', () => {
-    const yml = 'name: X\noutputs:\n  workspaces:\n    description: d\n    value: |\n      telencephalon\n      hippocampus\n';
+    const yml = 'name: X\noutputs:\n  workspaces:\n    description: d\n    value: |\n      encephalon\n      hippocampus\n';
     const got = expectedSiblings(yml);
     return got.ok === true && got.repos.length === 2 && got.repos[1] === 'hippocampus';
   });

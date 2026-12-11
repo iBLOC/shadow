@@ -27,11 +27,11 @@ vi.mock('../../src/stores/themeStore', () => {
   return { useThemeStore: useThemeStoreMock };
 });
 
-vi.mock('../../src/stores/telencephalonStore', () => {
+vi.mock('../../src/stores/encephalonStore', () => {
   const state: Record<string, unknown> = {
     status: 'running',
     connection: { baseUrl: 'http://127.0.0.1:60080', apiKey: '' },
-    telencephalonId: 'telencephalon-test',
+    encephalonId: 'encephalon-test',
     defaultAgent: 'temporal',
     lobes: [
       { name: 'temporal', kind: 'native', url: 'http://temporal:60080', enabled: true, skills: ['routing:prefrontal'], agent_card: { name: 'temporal', description: '', version: '0.1', url: '', metadata: { input_modalities: ['text'], output_modalities: ['text'], capabilities: [] } }, health_status: 'healthy' },
@@ -42,14 +42,14 @@ vi.mock('../../src/stores/telencephalonStore', () => {
     supervisor: { enabled: true, restartCount: 0 },
     refreshStatus: vi.fn(),
     refreshLobes: vi.fn(),
-    startTelencephalon: vi.fn(),
-    stopTelencephalon: vi.fn(),
+    startEncephalon: vi.fn(),
+    stopEncephalon: vi.fn(),
     setBaseUrl: vi.fn(),
     setApiKey: vi.fn(),
   };
   const hook: any = vi.fn((selector?: any) => (selector ? selector(state) : state));
   hook.getState = vi.fn(() => state);
-  return { useTelencephalonStore: hook };
+  return { useEncephalonStore: hook };
 });
 
 const dbState: any = {
@@ -200,7 +200,7 @@ describe('Settings Persistence E2E', () => {
     });
   });
 
-  describe('Telencephalon status display', () => {
+  describe('Encephalon status display', () => {
     it('renders temporal lobe card', async () => {
       renderWithRouter();
       await screen.findByText('settings.title');

@@ -28,11 +28,11 @@ vi.mock('../../src/stores/themeStore', () => {
   return { useThemeStore: hook };
 });
 
-vi.mock('../../src/stores/telencephalonStore', () => {
+vi.mock('../../src/stores/encephalonStore', () => {
   const state = {
     status: 'running',
     connection: { baseUrl: 'http://127.0.0.1:60080', apiKey: '' },
-    telencephalonId: 'telencephalon-test',
+    encephalonId: 'encephalon-test',
     defaultAgent: 'temporal',
     lobes: [
       { name: 'temporal', kind: 'native', url: 'http://temporal:60080', enabled: true, skills: ['routing:prefrontal'], agent_card: { name: 'temporal', description: '', version: '0.1', url: '', metadata: { input_modalities: ['text'], output_modalities: ['text'], capabilities: [] } }, health_status: 'healthy' },
@@ -45,15 +45,15 @@ vi.mock('../../src/stores/telencephalonStore', () => {
     refreshStatus: mockRefreshStatus,
     refreshLobes: mockRefreshLobes,
     refreshFlows: vi.fn(),
-    startTelencephalon: vi.fn(),
-    stopTelencephalon: vi.fn(),
+    startEncephalon: vi.fn(),
+    stopEncephalon: vi.fn(),
     setBaseUrl: vi.fn(),
     setApiKey: vi.fn(),
   };
   const hook = Object.assign(vi.fn((selector?: any) => selector ? selector(state) : state), {
     getState: vi.fn(() => state),
   });
-  return { useTelencephalonStore: hook };
+  return { useEncephalonStore: hook };
 });
 
 vi.mock('@tauri-apps/api/core', () => ({
@@ -97,7 +97,7 @@ describe('Settings Flow E2E', () => {
  });
  });
 
-  it('renders telencephalon status section with both lobes', async () => {
+  it('renders encephalon status section with both lobes', async () => {
   renderWithRouter(<SettingsPage />);
 
   await waitFor(() => {
@@ -196,7 +196,7 @@ describe('Settings Flow E2E', () => {
     });
   });
 
-  it('calls telencephalon refresh on mount', async () => {
+  it('calls encephalon refresh on mount', async () => {
     renderWithRouter(<SettingsPage />);
 
     await waitFor(() => {

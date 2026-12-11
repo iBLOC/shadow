@@ -8,7 +8,7 @@ import {
   SideNavSection,
 } from '@astryxdesign/core/SideNav';
 import { ShadowMark } from './brand/ShadowMark';
-import { useTelencephalonStore } from '../stores/telencephalonStore';
+import { useEncephalonStore } from '../stores/encephalonStore';
 import { desktopNav, type NavItem, type NavSection } from '../navigation/nav.g';
 import { cn } from '../lib/utils';
 
@@ -79,7 +79,7 @@ function isNavItemActive(item: NavItem, pathname: string): boolean {
 export function Layout() {
   const { t } = useTranslation();
   const pathname = useLocation().pathname;
-  const telencephalonStatus = useTelencephalonStore((s) => s.status);
+  const encephalonStatus = useEncephalonStore((s) => s.status);
   const narrow = useIsNarrow();
 
   /** 可折叠段默认收起 —— 能力与「更多」是低频，不该占常驻位置 */
@@ -87,22 +87,22 @@ export function Layout() {
   const toggle = (id: string) =>
     setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
 
-  const getTelencephalonIndicator = () => {
+  const getEncephalonIndicator = () => {
     // ⚠️ 指示器只回答一个问题：「大脑在不在」。以前 running ＋ resonance
     // 未连会落到灰「未连接」—— 大脑明明在跑也说没连（与 health() 的探活
     // 注释「要反映大脑链」自相矛盾）；resonance 的连接态有自己的页（共鸣）。
-    if (telencephalonStatus === 'running') {
+    if (encephalonStatus === 'running') {
       return { dot: 'bg-green-500', label: t('common.status.connected') };
     }
-    if (telencephalonStatus === 'starting') {
+    if (encephalonStatus === 'starting') {
       return { dot: 'bg-yellow-500 animate-pulse', label: t('common.status.connecting') };
     }
-    if (telencephalonStatus === 'unreachable') {
+    if (encephalonStatus === 'unreachable') {
       return { dot: 'bg-red-500', label: t('common.status.disconnected') };
     }
     return { dot: 'bg-muted-foreground', label: t('common.status.disconnected') };
   };
-  const indicator = getTelencephalonIndicator();
+  const indicator = getEncephalonIndicator();
 
   return (
     <div className="flex h-screen bg-background text-foreground shadow-ambient">

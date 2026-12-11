@@ -114,7 +114,7 @@ export const KNOWN_DEBT = [
   },
   {
     repo: 'shadow-desktop',
-    file: 'src/lib/telencephalonClient.ts',
+    file: 'src/lib/encephalonClient.ts',
     kind: 'R2',
     why: '同款：读错误响应体失败 ⇒ 当空字符串 ⇒ ⇒ 错误照样抛出。',
     when: '同上。',
@@ -153,7 +153,7 @@ export const KNOWN_DEBT = [
   },
   {
     repo: 'shadow-desktop',
-    file: 'src/lib/aiSdkTelencephalonTransport.ts',
+    file: 'src/lib/aiSdkEncephalonTransport.ts',
     kind: 'R5',
     why: '**中止/取消**时 controller 可能已关闭 ⇒ ⇒ 忽略 ⇒ ⇒ 真正的失败另有 throw ⇒ ⇒ 不是把失败说成成功。',
     when: '传输层区分「中止」与「失败」时复核。',
@@ -198,7 +198,7 @@ export const KNOWN_DEBT = [
   },
   {
     repo: 'shadow-desktop',
-    file: 'src/lib/telencephalonClient.ts',
+    file: 'src/lib/encephalonClient.ts',
     kind: 'R5',
     why: '解析坏条目 ⇒ ⇒ 跳过那一条（其余照常）⇒ ⇒ 不是把整次读取说成成功。',
     when: '端脑响应格式稳定后。',
@@ -226,7 +226,7 @@ export const KNOWN_DEBT = [
   },
   {
     repo: 'shadow-desktop',
-    file: 'src/stores/telencephalonStore.ts',
+    file: 'src/stores/encephalonStore.ts',
     kind: 'R5',
     why: 'localStorage 不可用 ⇒ ⇒ 忽略（没有持久化）／瞬时 Tauri 错误 ⇒ ⇒ 保持上一个 supervisor 状态 ⇒ ⇒ 不是把失败说成成功。',
     when: '持久化面引入显式降级提示时复核。',
@@ -284,7 +284,7 @@ export const KNOWN_DEBT = [
   },
   {
     repo: 'shadow-mobile',
-    file: 'lib/services/telencephalon/telencephalon_client.dart',
+    file: 'lib/services/encephalon/encephalon_client.dart',
     kind: 'D1',
     why: '❶ 就绪门自己抛错不该把请求一起带崩（照常发出去、按原语义失败）；❷ SSE 里**单条**坏 JSON 跳过（其余照常）⇒ ⇒ 合法回落。',
     when: '端脑协议稳定后。',

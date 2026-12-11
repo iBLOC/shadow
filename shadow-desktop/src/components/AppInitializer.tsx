@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { isTauri } from '../lib/platform';
-import { useTelencephalonStore } from '../stores/telencephalonStore';
+import { useEncephalonStore } from '../stores/encephalonStore';
 import { probeBrain, BRAIN_PROBE_TIMEOUT_MS } from '../lib/brainProbe';
 import {
   brainStartupPhaseOf,
@@ -28,7 +28,7 @@ import {
 /**
  * ⚠️ **一张面，一个 base —— 由 lib/modelConfigProbe.ts 自己拥有。**
  *
- * * **大脑那张面**（`telencephalonClient.getBaseUrl()`）⇒ 两发都在它上面：
+ * * **大脑那张面**（`encephalonClient.getBaseUrl()`）⇒ 两发都在它上面：
  *   `/models/providers`（云供应商）＋ `/v1/models`（本地模型 —— neuron's
  *   route table 被端脑挂在**根**上，由端脑转发）。
  *
@@ -51,7 +51,7 @@ const MODEL_SETUP_PATHS = ['/models', '/models/download', '/providers', '/setup'
  *
  * 桌面端的内嵌大脑**是在 Rust 里 spawn 出来的**
  * （`src-tauri/src/lib.rs`：`tauri::async_runtime::spawn(async move {
- * telencephalon_http::serve(...).await; })`）⇒ ⇒ **端脑面还没绑定端口时，
+ * encephalon_http::serve(...).await; })`）⇒ ⇒ **端脑面还没绑定端口时，
  * 前端已经在发请求了** ⇒ ⇒ 第一发探活必然落空 ⇒ ⇒ 只探一次 ⇒ ⇒ 判成
  * 「连不上」⇒ ⇒ 页面全在报错。
  *
@@ -128,7 +128,7 @@ interface AppInitializerProps {
 // ⇒ ⇒ lib/modelConfigProbe.ts ⇒ ⇒ 这一份判定**不许**再抄第二遍。
 
 /**
- * Tauri mode: the telencephalon sidecar is gone (replaced by the in-process
+ * Tauri mode: the encephalon sidecar is gone (replaced by the in-process
  * encephalon crate), so there is no `:60080/models/providers` to probe.
  * "Cloud configured" = the provider manager (ProvidersPage) has an enabled
  * entry with a key or a fetched model list, or the setup wizard's legacy
@@ -168,7 +168,7 @@ async function hasConfiguredModelsTauri(): Promise<ModelConfigState> {
 }
 
 /**
- * Web build: probe the deployed telencephalon (端脑面) for cloud providers and the
+ * Web build: probe the deployed encephalon (端脑面) for cloud providers and the
  * neuron surface for local models.
  *
  * ⚠️ **两张面，两个 base** —— `/models/providers` 在**端脑面**，
@@ -217,7 +217,7 @@ export function AppInitializer({ children }: AppInitializerProps) {
 
     const waitForBrain = async () => {
       while (!cancelled) {
-        const conn = useTelencephalonStore.getState().connection;
+        const conn = useEncephalonStore.getState().connection;
         // ⚠️ **两发并行**：探活 ＋ 端脑面状态 ⇒ ⇒ 谁先答谁先算
         // ⇒ ⇒ 但**两发都带界**（探活自带；端脑面那条也罩一个上界）
         // ⇒ ⇒ 任何一发挂住都**不许**冻住整个循环。
@@ -252,7 +252,7 @@ export function AppInitializer({ children }: AppInitializerProps) {
     // MCP 页画「请先启动端脑内核」，而大脑明明在跑（ hippocampus 面能
     // 200 就是证明）。探活失败会如实落 'unreachable'，不吞。
     // 每次路由变化顺路刷一次（一发 HTTP，换全应用的新鲜状态）。
-    void useTelencephalonStore.getState().refreshStatus();
+    void useEncephalonStore.getState().refreshStatus();
   }, [location.pathname]);
 
   useEffect(() => {

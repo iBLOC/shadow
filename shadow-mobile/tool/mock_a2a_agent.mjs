@@ -4,8 +4,8 @@
  *
  * 背景
  * ----
- * 端脑（telencephalon）的 SSE 会话接口有一条 `tool_call` 事件分支
- * （`TelencephalonStreamEvent::ToolCall`）。它只有一个来源：A2A 对端发来的
+ * 端脑（encephalon）的 SSE 会话接口有一条 `tool_call` 事件分支
+ * （`EncephalonStreamEvent::ToolCall`）。它只有一个来源：A2A 对端发来的
  * 工具调用。但 A2A 的官方 `StreamResponse` 枚举只有 Task / Message /
  * StatusUpdate / ArtifactUpdate 四个变体，**没有工具事件这一类** ⇒ 工具
  * 调用在 A2A 线上是会被消灭的。synapse 现在用 `StatusUpdate.metadata` 里的

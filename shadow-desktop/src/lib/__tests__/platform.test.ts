@@ -220,7 +220,7 @@ describe('platform', () => {
       expect(prefrontalUrl()).toBe('https://prefrontal.example.com');
     });
 
-    it('falls back to the telencephalon address on Tauri', async () => {
+    it('falls back to the encephalon address on Tauri', async () => {
       (window as any).__TAURI__ = {};
       vi.stubEnv('VITE_PREFRONTAL_URL', '');
       vi.resetModules();
@@ -230,7 +230,7 @@ describe('platform', () => {
       expect(prefrontalUrl()).toBe('http://127.0.0.1:60080');
     });
 
-    it('falls back to telencephalon default on web', async () => {
+    it('falls back to encephalon default on web', async () => {
       delete (window as any).__TAURI__;
       vi.stubEnv('VITE_PREFRONTAL_URL', '');
       vi.stubGlobal('window', { location: { origin: 'http://localhost:5173' } });

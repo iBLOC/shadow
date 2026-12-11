@@ -23,8 +23,8 @@
 //!
 //! ## 生效时机：**下一次启动**
 //!
-//! 60080 上坐谁是 `telencephalon_http::serve` 在启动时定的
-//! （[`crate::telencephalon_http::serve`] 的 `is_client_mode()` 分支）
+//! 60080 上坐谁是 `encephalon_http::serve` 在启动时定的
+//! （[`crate::encephalon_http::serve`] 的 `is_client_mode()` 分支）
 //! ⇒ ⇒ 保存只落盘，**运行中不换面** ⇒ ⇒ 界面必须把「重启后生效」说清楚。
 
 use serde::{Deserialize, Serialize};
@@ -79,7 +79,7 @@ pub fn save_to(path: &Path, cfg: &ZitiClientConfig) -> Result<(), String> {
     std::fs::write(path, text).map_err(|e| format!("write {}: {e}", path.display()))
 }
 
-/// 启动时应用 —— **必须在 `telencephalon_http::serve` 之前调用**。
+/// 启动时应用 —— **必须在 `encephalon_http::serve` 之前调用**。
 ///
 /// 配置完整 ⇒ `set_options(Some(...))`（显式 setter 赢过 env）；
 /// 没文件 / 没启用 / 字段不全 ⇒ 什么都不做 ⇒ env 照旧生效。
@@ -152,7 +152,7 @@ pub fn ziti_client_set_config(
 /// 客户端模式（配置关着、运行中却是客户端）⇒ ⇒ 设置页的徽章必须读**这个**，
 /// 不能读勾选框。
 ///
-/// ⚠️ 判据与 [`crate::telencephalon_http::serve`] 启动时用的是**同一个**
+/// ⚠️ 判据与 [`crate::encephalon_http::serve`] 启动时用的是**同一个**
 /// （`is_client_mode()`）；运行中的保存不调 `set_options` ⇒ ⇒ 这里答的
 /// 就是「启动那一刻定下的」。
 #[tauri::command]

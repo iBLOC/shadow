@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/services/capabilities/capability.dart';
 import 'package:shadow_mobile/services/capabilities/capability_declaration.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 /// **「档位进端脑」那一格** —— 客户端把「用户给每个能力配了哪一档」
 /// 随消息发出去。

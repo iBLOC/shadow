@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:shadow_mobile/providers/identity_provider.dart';
 import 'package:shadow_mobile/services/prefrontal_client.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import 'shadow_key.dart';
 
@@ -117,7 +117,7 @@ void main() {
     // ---------------------------------------------------------------------
     // 2) 走 **App 自己那条路**解析身份 —— 租户必须落在那个人格桶上。
     // ---------------------------------------------------------------------
-    final client = TelencephalonClient(baseUrl: 'http://127.0.0.1:$agentPort');
+    final client = EncephalonClient(baseUrl: 'http://127.0.0.1:$agentPort');
     client.setApiKey(key);
     final prefrontal = PrefrontalClient(baseUrl: hostSurface);
     final notifier = IdentityNotifier(client, prefrontal);
@@ -175,16 +175,16 @@ void main() {
     final probe = 'xplat-probe-$stamp';
     final register = await http.post(
       // ⚠️ **没有 `/api` 前缀** —— 叶区注册是端脑面里**唯一**一个不挂 `/api`
-      // 的路由（`telencephalon/src/api/lobe_register.rs`：
-      // `.route("/telencephalon/lobes/{name}", post(register_handler))`），
-      // 而它的兄弟路由全是 `/api/telencephalon/lobes/...`。
-      // ⇒ 写成 `/api/telencephalon/lobes/...` 会拿到 **404**，而且**不报错**
+      // 的路由（`encephalon/src/api/lobe_register.rs`：
+      // `.route("/encephalon/lobes/{name}", post(register_handler))`），
+      // 而它的兄弟路由全是 `/api/encephalon/lobes/...`。
+      // ⇒ 写成 `/api/encephalon/lobes/...` 会拿到 **404**，而且**不报错**
       //（只是「没注册上」）。
       //
       // ⚠️ 端点判定表（shadow 仓 ㊷ 条）与 AGENTS.md 里把这个路径写成
-      // `/api/telencephalon/lobes/{name}` ⇒ **那几处是错的**（本轮实测：
-      // `/api/...` ⇒ 404，`/telencephalon/...` ⇒ 200）。
-      Uri.parse('$hostSurface/telencephalon/lobes/$probe'),
+      // `/api/encephalon/lobes/{name}` ⇒ **那几处是错的**（本轮实测：
+      // `/api/...` ⇒ 404，`/encephalon/...` ⇒ 200）。
+      Uri.parse('$hostSurface/encephalon/lobes/$probe'),
       headers: const {'Content-Type': 'application/json'},
       body: jsonEncode({
         'kind': 'native',
@@ -214,7 +214,7 @@ void main() {
     final afterProbe = await prefrontal.listMemories(tenantId: tenant);
     expect(
       afterProbe.map((m) => m.uri),
-      contains('telencephalon:agent:$probe'),
+      contains('encephalon:agent:$probe'),
       reason: '端脑写的记忆手机看不见 —— 两端不是同一个桶（账号没对上？）',
     );
   });

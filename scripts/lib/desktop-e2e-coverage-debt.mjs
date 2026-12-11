@@ -28,7 +28,7 @@
 const R = {
   playwright:
     'CI 只点名 4 个 Playwright 规格（e2e-conversation-flow / e2e-task-scheduling / ' +
-    'business-flow-ui / telencephalon-endpoints）⇒ ⇒ 本文件从未在 CI 里跑过',
+    'business-flow-ui / encephalon-endpoints）⇒ ⇒ 本文件从未在 CI 里跑过',
   wdio:
     'wdio 族整族还没进 CI（chromedriverCustomPath 写死 linux 路径 ⇒ ⇒ 本机跑不起来）' +
     '⇒ ⇒ 只有类型闸（E2E Typecheck）⇒ ⇒ 「类型对了」≠「跑过了」',

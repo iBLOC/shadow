@@ -5,7 +5,7 @@ import {
   Cpu, CheckCircle, XCircle, Download, Brain, Mic, Ear,
   Trash, Package, RefreshCw, X, Loader2, AlertCircle, Ban, KeyRound
 } from 'lucide-react';
-import { telencephalonClient } from '../../../lib/telencephalonClient';
+import { encephalonClient } from '../../../lib/encephalonClient';
 import { ModelInputModalities } from '../ModelInputModalities';
 // ⚠️ **百分比只有一把尺** —— 与模型页表格／模型卡共用同一份口径。
 import { pullPercent } from '../../../lib/pullPercent';
@@ -122,11 +122,11 @@ export function LocalEnginePanel() {
     setLoading(true);
     setError(null);
     try {
-      const BRAIN_BASE = telencephalonClient.getBaseUrl();
+      const BRAIN_BASE = encephalonClient.getBaseUrl();
       const r = await fetch(`${BRAIN_BASE}/v1/models?engine=${activeType}`, {
         // ⚠️ **门罩住整张面**（2026-11-03）⇒ ⇒ `/v1/*` 现在也在门型表管辖内
         // ⇒ ⇒ 不递钥匙就是 401 ⇒ ⇒ 带读门的全部钥匙（影子锁 ∪ admin token）。
-        headers: await telencephalonClient.readHeaders(),
+        headers: await encephalonClient.readHeaders(),
       });
       if (r.status === 404) { setModels([]); return; }
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -152,13 +152,13 @@ export function LocalEnginePanel() {
       const bareId = modelId.startsWith(`${engine}/`)
         ? modelId.slice(engine.length + 1)
         : modelId;
-      const BRAIN_BASE = telencephalonClient.getBaseUrl();
+      const BRAIN_BASE = encephalonClient.getBaseUrl();
       const r = await fetch(
         `${BRAIN_BASE}/v1/models/${engine}/${encodeURIComponent(bareId)}`,
         {
           method: 'DELETE',
           // ⚠️ 删模型是**写操作** ⇒ ⇒ 落写门（admin）⇒ ⇒ 必须带 admin token。
-          headers: await telencephalonClient.readHeaders(),
+          headers: await encephalonClient.readHeaders(),
         },
       );
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -172,9 +172,9 @@ export function LocalEnginePanel() {
   // captures a friendly model label the first time we see a job.
   const refreshJobs = useCallback(async () => {
     try {
-      const BRAIN_BASE = telencephalonClient.getBaseUrl();
+      const BRAIN_BASE = encephalonClient.getBaseUrl();
       const r = await fetch(`${BRAIN_BASE}/v1/models/pull`, {
-        headers: await telencephalonClient.readHeaders(),
+        headers: await encephalonClient.readHeaders(),
       });
       if (!r.ok) return;
       const body = await r.json();
@@ -234,11 +234,11 @@ export function LocalEnginePanel() {
 
   const cancelJob = async (jobId: string) => {
     try {
-      const BRAIN_BASE = telencephalonClient.getBaseUrl();
+      const BRAIN_BASE = encephalonClient.getBaseUrl();
       await fetch(`${BRAIN_BASE}/v1/models/pull/${jobId}`, {
         method: 'DELETE',
         // ⚠️ 取消下载是**写操作** ⇒ ⇒ 落写门（admin）⇒ ⇒ 必须带 admin token。
-        headers: await telencephalonClient.readHeaders(),
+        headers: await encephalonClient.readHeaders(),
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -383,13 +383,13 @@ export function LocalEnginePanel() {
             const target = downloadTarget;
             setDownloadTarget(null);
             try {
-              const BRAIN_BASE = telencephalonClient.getBaseUrl();
+              const BRAIN_BASE = encephalonClient.getBaseUrl();
               const r = await fetch(`${BRAIN_BASE}/v1/models/pull`, {
                 method: 'POST',
                 // ⚠️ 触发下载是**写操作** ⇒ ⇒ 落写门（admin）⇒ ⇒ 带 admin token。
                 headers: {
                   'Content-Type': 'application/json',
-                  ...(await telencephalonClient.readHeaders()),
+                  ...(await encephalonClient.readHeaders()),
                 },
                 body: JSON.stringify({
                   id: pullIdFor(target),

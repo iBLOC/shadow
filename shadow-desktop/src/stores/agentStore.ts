@@ -24,7 +24,7 @@ export const useAgentStore = create<AgentState>()(
       // 而且它 set({ agents }) ⇒ ⇒ 会把**用户自建的 custom agents**（这个 store 是
       // 持久化的）**整份覆盖**成大脑的叶区列表 ⇒ ⇒ 那是一次**静默的数据覆盖**
       // ⇒ ⇒ 它没有调用方 ⇒ ⇒ 所以是**删掉**，不是「修好」——
-      // ⇒ 大脑那一边的 agent 列表在 stores/telencephalonStore.ts 的 lobes 里
+      // ⇒ 大脑那一边的 agent 列表在 stores/encephalonStore.ts 的 lobes 里
       // ⇒ ⇒ （GET /shadow/v1/agents，已在 scripts/client-endpoint-map.txt 里对齐）。
       addAgent: (agent) => set((state) => ({ 
         agents: [...state.agents, agent] 

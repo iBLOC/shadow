@@ -13,7 +13,7 @@ graph 和 prose 两种表达供不同读者使用。
 
 ## 实现
 
-在 `telencephalon/crates/workflow-trace/src/lib.rs` 加 2 个方法（纯 shadow 工作区
+在 `encephalon/crates/workflow-trace/src/lib.rs` 加 2 个方法（纯 shadow 工作区
 闭环，不引外部依赖）：
 
 - `ExecutionTrace::to_jdm_prose()` — 人类可读 markdown narrative
@@ -51,12 +51,12 @@ graph 和 prose 两种表达供不同读者使用。
 ## 验证
 
 ```bash
-cd telencephalon
+cd encephalon
 RUST_MIN_STACK=16777216 cargo test -p workflow-trace
 # 9 passed; 0 failed
 ```
 
-`cargo check -p telencephalon --features flow` 也 0 error。
+`cargo check -p encephalon --features flow` 也 0 error。
 
 注意：完整 `cargo test` 整 workspace 有 2 个 pre-existing 错（`reqsign_aliyun_oss`
 + `opendal_service_s3` rlib 找不到）——与本会话 JDM 改动**无关**，是 feature gating

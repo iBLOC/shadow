@@ -10,7 +10,7 @@
  *
  * ## 两条判据
  *
- * · **R1（形状）**：打向端脑**凭据面**（`/shadow/v1/*` ＋ `/api/telencephalon/*`）
+ * · **R1（形状）**：打向端脑**凭据面**（`/shadow/v1/*` ＋ `/api/encephalon/*`）
  *   的请求**必须带** `x-admin-token` 或 `x-shadow-key` ⇒ ⇒ 不带 ⇒ ⇒ 红
  *   （那正是「头压根没发出去」的形状 ⇒ ⇒ 端脑一律 401）。
  * · **R2（门）**：打向端脑凭据面的请求**被答 401** ⇒ ⇒ 红（门把请求关了）。
@@ -24,7 +24,7 @@
 
 export const CREDENTIAL_HEADERS = ['x-admin-token', 'x-shadow-key'];
 
-export const CREDENTIALED_PREFIXES = ['/shadow/v1/', '/api/telencephalon/'];
+export const CREDENTIALED_PREFIXES = ['/shadow/v1/', '/api/encephalon/'];
 
 /** 归一化主机:端口 ⇒ 比对时用。 */
 export function hostPortOf(url) {

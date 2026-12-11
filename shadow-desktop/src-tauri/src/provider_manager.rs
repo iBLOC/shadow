@@ -5,7 +5,7 @@
 //! 一份注册表** ⇒ ⇒ 一切都转发给端脑的 `/models/providers`。
 //!
 //! ⚠️ **为什么必须换**（本轮量到的事实）：端脑推理**只认**它自己那份
-//! （`telencephalon/src/lobes/mod.rs:798` → `api/providers.rs:338`）⇒ ⇒
+//! （`encephalon/src/lobes/mod.rs:798` → `api/providers.rs:338`）⇒ ⇒
 //! 桌面端原来管的 `~/.shadow/providers.json` **大脑根本不读** ⇒ ⇒
 //! 「桌面端配好的供应商对推理零影响」—— 这一族能力以前**看着能用、其实
 //! 没用**。
@@ -35,9 +35,9 @@ use crate::AppState;
 // 大脑面的地址与钥匙
 // ============================================================================
 
-/// 大脑面的地址 —— 与端脑宿主（`telencephalon_http::DEFAULT_ADDR`）同一处。
+/// 大脑面的地址 —— 与端脑宿主（`encephalon_http::DEFAULT_ADDR`）同一处。
 pub(crate) fn brain_base() -> String {
-    format!("http://{}", crate::telencephalon_http::DEFAULT_ADDR)
+    format!("http://{}", crate::encephalon_http::DEFAULT_ADDR)
 }
 
 /// 大脑面的 admin 钥匙（**一把** ⇒ 读门与写门都开）。

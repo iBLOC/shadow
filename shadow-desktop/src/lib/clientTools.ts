@@ -17,12 +17,12 @@ import { ensureI18n } from '../i18n/core';
 // ⇒ ⇒ **自己声明一个 `(key, opts?) => string` 去接它，接不住**（TS2345）。
 // ⇒ ⇒ 契约直接用上游的 `TOptions`（options **必填**）⇒ ⇒ 形状与上游一致。
 import type { TOptions } from 'i18next';
-import { telencephalonClient } from './telencephalonClient';
+import { encephalonClient } from './encephalonClient';
 import type {
   BookkeepingEntry,
   BookkeepingEntryDraft,
   BookkeepingLedger,
-} from './telencephalonClient';
+} from './encephalonClient';
 import { safeInvokeOrThrow } from './tauriSafe';
 import {
   describeDisposition,
@@ -45,17 +45,17 @@ import { turnAttachmentArtifactIds } from './chatAttachmentArtifacts';
 //   （例：src/lib/agui/__tests__/agui.live.test.ts）会在**收集阶段**就炸。
 //   ⇒ ⇒ 只在**真调这个工具**时才动态加载（浏览器 / jsdom 里才有 DOM）。
 import type { ToolField } from '../components/chat/ClientToolForm';
-import type { OpenAiTool, ToolParameters } from './telencephalonClient';
+import type { OpenAiTool, ToolParameters } from './encephalonClient';
 
 /**
  * **客户端工具** —— 在**用户这台设备上**执行的那一半。
  *
  * 端脑的 `tool_call` SSE 事件带着工具名和参数。工具分两种：
- * - **端脑本地工具**（`telencephalon::tools`）：改端脑自己的状态；
+ * - **端脑本地工具**（`encephalon::tools`）：改端脑自己的状态；
  * - **客户端工具**（本文件）：改**用户眼前这台设备**的状态 —— 主题色、
  *   明暗、窗口、剪贴板、通知。
  *
- * 客户端执行完把结果回传端脑（`telencephalonClient.reportToolResult`），
+ * 客户端执行完把结果回传端脑（`encephalonClient.reportToolResult`），
  * 端脑再把结果喂回模型 —— 这一整条闭环就是「模型自己让客户端换主题」。
  *
  * 与移动端的关系：两端各有一份注册表，因为**能做什么由设备决定**
@@ -344,7 +344,7 @@ export function videoAttachmentOf(result: unknown): GeneratedVideoAttachment | n
 
 /**
  * 端脑 `tool_call.args` 的线上形态有**两种**，必须都认：
- * - **字符串**（JSON 文本）—— 端脑的 `TelencephalonStreamEvent::ToolCall`
+ * - **字符串**（JSON 文本）—— 端脑的 `EncephalonStreamEvent::ToolCall`
  *   里 `args: String`，serde 序列化出来就是一段 JSON 文本；
  * - **对象** —— 有些路径传的是已经拆好的 map。
  *
@@ -425,7 +425,7 @@ export function toOpenAiTools(registry: ClientToolRegistry): OpenAiTool[] {
  *
  * 端脑早就有一条**闭环**：桌面端把 `toOpenAiTools(desktopClientTools)`
  * 交给模型 ⇒ 模型点名 ⇒ 端脑发 `tool_call` SSE ⇒ **这台设备执行**
- * ⇒ 结果回传端脑喂回模型（见 `aiSdkTelencephalonTransport.ts` 与
+ * ⇒ 结果回传端脑喂回模型（见 `aiSdkEncephalonTransport.ts` 与
  * `ConversationPage` 的 `runClientToolCall`）⇒ ⇒
  * ⇒ ⇒ 所以 computer-use 只要**注册进这张表**，agent 立刻就调得到
  * ⇒ ⇒ **不必**新造一个 MCP server ＋ 一套注册流程。
@@ -948,11 +948,11 @@ export const desktopClientTools = new ClientToolRegistry()
         import('./a2uiProtocol'),
       ]);
       const result = await requestA2uiSurface({
-        baseUrl: telencephalonClient.getBaseUrl(),
-        apiKey: telencephalonClient.getApiKey(),
+        baseUrl: encephalonClient.getBaseUrl(),
+        apiKey: encephalonClient.getApiKey(),
         view,
         // ⚠️ **界面文案随用户的语言走** —— 端脑据此挑中文/英文界面
-        // （真相源在服务端：`telencephalon/src/a2a/a2ui_i18n.rs`）。
+        // （真相源在服务端：`encephalon/src/a2a/a2ui_i18n.rs`）。
         locale: i18n.language,
       });
 
@@ -1309,7 +1309,7 @@ export const desktopClientTools = new ClientToolRegistry()
         referenceImage = resolved;
       }
 
-      const resp = await telencephalonClient.generateImage({
+      const resp = await encephalonClient.generateImage({
         prompt,
         ...(size ? { size } : {}),
         ...(model ? { model } : {}),
@@ -1442,7 +1442,7 @@ export const desktopClientTools = new ClientToolRegistry()
             'generate_video needs the "model" of the task when "task_id" is given (the brain does not remember it)',
           );
         }
-        const view = await telencephalonClient.queryVideo(taskId, model);
+        const view = await encephalonClient.queryVideo(taskId, model);
         return archiveVideoIfNeeded(videoToolResult(i18n, view, taskId, model));
       }
 
@@ -1457,7 +1457,7 @@ export const desktopClientTools = new ClientToolRegistry()
       const ratio =
         typeof args.ratio === 'string' && args.ratio.trim() ? args.ratio.trim() : undefined;
 
-      const created = await telencephalonClient.generateVideo({
+      const created = await encephalonClient.generateVideo({
         prompt,
         ...(model ? { model } : {}),
         ...(duration != null ? { duration } : {}),
@@ -1471,7 +1471,7 @@ export const desktopClientTools = new ClientToolRegistry()
       // 预算** ⇒ ⇒ 超时**不许**假装失败（那会让用户以为视频坏了）。
       const deadline = Date.now() + VIDEO_POLL_BUDGET_MS;
       for (;;) {
-        const view = await telencephalonClient.queryVideo(id, usedModel);
+        const view = await encephalonClient.queryVideo(id, usedModel);
         if (view.status === 'succeeded') {
           if (!view.url) {
             throw new Error('generate_video: the task succeeded but no video url came back');
@@ -1617,7 +1617,7 @@ export const desktopClientTools = new ClientToolRegistry()
       required: ['direction', 'amount', 'occurred_at'],
     },
     execute: async (args, ctx) => {
-      const entry = await telencephalonClient.createBookkeepingEntry(
+      const entry = await encephalonClient.createBookkeepingEntry(
         bookkeepingDraftFromArgs(args, ctx.toolCallId),
       );
       return { report: bookkeepingReceipt(entry), entry };
@@ -1722,12 +1722,12 @@ export const desktopClientTools = new ClientToolRegistry()
       // ⚠️ **两跳，顺序与 UI 那条路逐字同形**：① 冲正原笔（写反向新笔、
       // 原笔不动）② 再记一条新的（新的幂等键）。
       const { t } = ensureI18n();
-      await telencephalonClient.reverseBookkeepingEntry(entryId, {
+      await encephalonClient.reverseBookkeepingEntry(entryId, {
         clientEntryId: crypto.randomUUID(),
         occurredAt,
         note: `${t('bookkeeping.reverses')} ${entryId}`,
       });
-      const entry = await telencephalonClient.createBookkeepingEntry({
+      const entry = await encephalonClient.createBookkeepingEntry({
         clientEntryId: crypto.randomUUID(),
         direction: direction as BookkeepingEntryDraft['direction'],
         amount,
@@ -1770,7 +1770,7 @@ export const desktopClientTools = new ClientToolRegistry()
     execute: async (args) => {
       const month = bookkeepingText(args.month);
       const direction = bookkeepingText(args.direction)?.toLowerCase();
-      const ledger = await telencephalonClient.listBookkeepingEntries({
+      const ledger = await encephalonClient.listBookkeepingEntries({
         ...(month ? { month } : {}),
         ...(direction ? { direction } : {}),
         ...(args.deleted === true ? { deleted: true } : {}),
@@ -1816,21 +1816,21 @@ export const desktopClientTools = new ClientToolRegistry()
       const action = bookkeepingText(args.action)?.toLowerCase() ?? '';
       switch (action) {
         case 'delete':
-          await telencephalonClient.deleteBookkeepingEntry(entryId);
+          await encephalonClient.deleteBookkeepingEntry(entryId);
           return {
             report: `moved to trash: ${entryId} (restorable)`,
             action,
             entry_id: entryId,
           };
         case 'restore':
-          await telencephalonClient.restoreBookkeepingEntry(entryId);
+          await encephalonClient.restoreBookkeepingEntry(entryId);
           return {
             report: `restored: ${entryId}`,
             action,
             entry_id: entryId,
           };
         case 'purge':
-          await telencephalonClient.purgeBookkeepingEntry(entryId);
+          await encephalonClient.purgeBookkeepingEntry(entryId);
           return {
             report: `erased permanently: ${entryId} (cannot be undone)`,
             action,

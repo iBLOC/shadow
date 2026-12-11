@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import '../l10n/current_l10n.dart';
-import '../providers/telencephalon_provider.dart';
-import 'telencephalon/telencephalon_client.dart';
+import '../providers/encephalon_provider.dart';
+import 'encephalon/encephalon_client.dart';
 import '../utils/failure_kind.dart';
 import 'hippocampus/hippocampus_error_code.dart';
 
@@ -17,8 +17,8 @@ import 'hippocampus/hippocampus_error_code.dart';
 /// 账号时算出**同一个人格** ⇒ 同一份记忆。
 const String defaultTaskTenantId = 'default';
 
-/// Telencephalon API Client
-/// All backend endpoints are served by telencephalon (port 60080).
+/// Encephalon API Client
+/// All backend endpoints are served by encephalon (port 60080).
 /// Task, memory, and session endpoints are served by the embedded
 /// hippocampus at /hippocampus/*.
 ///
@@ -27,18 +27,18 @@ const String defaultTaskTenantId = 'default';
 /// `/api/providers`、`/api/soul/*`、`/api/mcp/servers`、
 /// `/hippocampus/api/*`。而嵌入式大脑挂起来的那条面（端脑的
 /// `cortex_router`）说的是**端脑方言**：`/shadow/v1/*`、
-/// `/api/telencephalon/*`、`/models/providers`。
+/// `/api/encephalon/*`、`/models/providers`。
 ///
 /// 两者**没有交集**。所以「改嵌大脑」之后，这个 client **不能**指向
 /// 嵌入式大脑的端脑面 —— 那样只会把「连接被拒」换成「404」。
-/// 已经迁到端脑方言的调用见 `TelencephalonClient`。
+/// 已经迁到端脑方言的调用见 `EncephalonClient`。
 ///
 /// 仍然留在这里的那些（soul / tasks / memory / providers / skills /
 /// mcp / agents 列表页）在端脑里**没有对应概念**，需要单独决定由
 /// 零信任网络里的哪个服务提供（记忆按用户的要求走网络上的
 /// hippocampus，不在移动端本地）。
 class PrefrontalClient {
-  /// 端脑的默认地址 —— 外部 telencephalon 进程（:60080）。
+  /// 端脑的默认地址 —— 外部 encephalon 进程（:60080）。
   static const String defaultBaseUrl = 'http://localhost:60080';
 
   /// 端脑地址。
@@ -194,9 +194,9 @@ class PrefrontalClient {
   // 「一个都没有」⇒ ⇒ **失败长得像成功**。
   //
   // ⇒ 现在的真相源（端脑面）：
-  // - 供应商 ⇒ `GET /models/providers`（`TelencephalonClient.listProviders`）
+  // - 供应商 ⇒ `GET /models/providers`（`EncephalonClient.listProviders`）
   // - 叶区/agent ⇒ `GET /shadow/v1/agents`（`listAgents`）
-  // - MCP ⇒ `GET /api/telencephalon/mcp/servers`（`listMcpServers`）
+  // - MCP ⇒ `GET /api/encephalon/mcp/servers`（`listMcpServers`）
   // - 技能 ⇒ 端脑**没有**「技能登记表」这张面 ⇒ 那个数**未定义**（不是 0）
 
   // ============ Task APIs ============
@@ -440,8 +440,8 @@ class PrefrontalClient {
   // ⚠️ **人格（soul）那一族已从这里摘掉**（2026-12-03 路由归属那一刀）——
   //    这一族原来住在**前额叶仓**（`/api/soul/*`）⇒ ⇒ 端脑**压根没有**那条
   //    路由 ⇒ ⇒ 手机这一跳**必然 404** ⇒ ⇒ 失败长得像成功。
-  //    ⇒ ⇒ 现在端脑挂载（`/api/telencephalon/soul/*`）⇒ ⇒ 客户端走**端脑
-  //    方言**（见 `telencephalon/telencephalon_client.dart` 的那一族）。
+  //    ⇒ ⇒ 现在端脑挂载（`/api/encephalon/soul/*`）⇒ ⇒ 客户端走**端脑
+  //    方言**（见 `encephalon/encephalon_client.dart` 的那一族）。
   //    ⇒ ⇒ 留在这里的那些方法**只会**再打一次 404 ⇒ ⇒ 摘掉（不是「留着备用」）。
 
   // ============ Session APIs ============
@@ -1034,7 +1034,7 @@ class AddMCPServerRequest {
 }
 
 /// ⚠️ **人格（soul）那两个模型搬走了**（2026-12-03）—— 它们跟着端脑方言
-///    一起搬进 `telencephalon/telencephalon_client.dart`（那里是它们**唯一**
+///    一起搬进 `encephalon/encephalon_client.dart`（那里是它们**唯一**
 ///    的用法）⇒ ⇒ 这里**不留副本**（副本＝两份实现 ⇒ ⇒ 漂了没人知道）。
 
 class PrefrontalApiException implements Exception {
@@ -1062,7 +1062,7 @@ class PrefrontalApiException implements Exception {
   ///
   /// ⚠️ 解不出 ⇒ ⇒ `null`（**不编码**）⇒ ⇒ 「没有机器码」与「机器码是 0」
   ///    是**两件事**（端脑的码从 4000 起）。
-  late final int? numericCode = parseTelencephalonErrorCode(body ?? '');
+  late final int? numericCode = parseEncephalonErrorCode(body ?? '');
 
   PrefrontalApiException(this.message, {this.status, this.body});
 
@@ -1080,10 +1080,10 @@ class PrefrontalApiException implements Exception {
 FailureKind? prefrontalFailureKindOf(Object e) {
   if (e is PrefrontalApiException) {
     return hippocampusFailureKind(e.code) ??
-        telencephalonFailureKind(e.numericCode);
+        encephalonFailureKind(e.numericCode);
   }
-  if (e is TelencephalonException) {
-    return telencephalonFailureKind(e.code);
+  if (e is EncephalonException) {
+    return encephalonFailureKind(e.code);
   }
   return null;
 }
@@ -1233,11 +1233,11 @@ class HubNotifier extends StateNotifier<HubState> {
   // 数文档（`searchMemory('')`），那一卡退场 ⇒ 字段跟着退场（留着＝死功 ＋
   // 「构造就得起一个真 client」的负担）。
   //
-  /// 流程走端脑（telencephalon）—— 它是端脑面才有的能力。
-  final TelencephalonClient _telencephalonClient;
+  /// 流程走端脑（encephalon）—— 它是端脑面才有的能力。
+  final EncephalonClient _encephalonClient;
 
-  HubNotifier({TelencephalonClient? telencephalonClient})
-    : _telencephalonClient = telencephalonClient ?? TelencephalonClient(),
+  HubNotifier({EncephalonClient? encephalonClient})
+    : _encephalonClient = encephalonClient ?? EncephalonClient(),
       super(const HubState()) {
     loadAllCounts();
   }
@@ -1265,19 +1265,19 @@ class HubNotifier extends StateNotifier<HubState> {
     // `/api/providers`、`/api/skills`、`/api/agents`、`/api/mcp/servers`。
     //
     // 现在：端脑面取（`/models/providers`、`/shadow/v1/agents`、
-    // `/api/telencephalon/mcp/servers`）⇒ ⇒ 读不到的那**一项**显示「未知」，
+    // `/api/encephalon/mcp/servers`）⇒ ⇒ 读不到的那**一项**显示「未知」，
     // 其余照常显示。
     // ⚠️ **记忆计数那条已摘**（2026-11-28）—— 「记忆」卡退场 ⇒ 没人消费这个数
     // ⇒ 每次刷新都发一次 `searchMemory('')`（真海马体调用）是死功。
     final results = await Future.wait([
-      _count(() async => (await _telencephalonClient.listProviders()).length),
-      _count(() async => (await _telencephalonClient.listAgents()).agents.length),
-      _count(() async => (await _telencephalonClient.listMcpServers()).length),
-      _count(() async => (await _telencephalonClient.listFlows()).length),
+      _count(() async => (await _encephalonClient.listProviders()).length),
+      _count(() async => (await _encephalonClient.listAgents()).agents.length),
+      _count(() async => (await _encephalonClient.listMcpServers()).length),
+      _count(() async => (await _encephalonClient.listFlows()).length),
       // ⚠️ **已下载的本地模型数**（2026-12-04）—— neuron 目录里盘上真有
       // 的那些（`isOnDisk` 连「零字节＋零文件」的空目录都不认）。
       _count(() async =>
-          (await _telencephalonClient.neuronCatalog())
+          (await _encephalonClient.neuronCatalog())
               .where((e) => e.isOnDisk)
               .length),
     ]);
@@ -1330,7 +1330,7 @@ final prefrontalClientProvider = Provider<PrefrontalClient>((ref) {
   // 那张面挂着 ⇒ ⇒ 今天缺的是**钥匙**（读门：影子锁 ∪ admin token；写门：只认
   // admin token），地址由配置决定。
   //
-  // ⇒ 地址规则（`telencephalonProvider`）：**配了** ⇒ 记忆面跟配置那台；
+  // ⇒ 地址规则（`encephalonProvider`）：**配了** ⇒ 记忆面跟配置那台；
   // **没配** ⇒ 记忆面跟**本机内嵌那台**（它带海马体）。⚠️ 不是 client 实际
   // 在用的那个：内嵌大脑启动时会把 client 指向本机端口
   // （`_pointClientsAtAgentSurface`），但**它改的是 client、不是 state**。
@@ -1342,7 +1342,7 @@ final prefrontalClientProvider = Provider<PrefrontalClient>((ref) {
   // 旧说法（2026-10-31）：「`/hippocampus` 是 `build_full_app` 里**外层**
   // `nest` 的 ⇒ 与端脑 router **并列** merge ⇒ ⇒ 门（当时挂在 `shadow::router_with_store`
   // **内部**）管不到它 ⇒ ⇒ 不需要钥匙」。
-  // ⇒ ⇒ **今非昔比**：端脑的门型表（`telencephalon/src/api/door_policy.txt`）
+  // ⇒ ⇒ **今非昔比**：端脑的门型表（`encephalon/src/api/door_policy.txt`）
   // 有一条 `/hippocampus/*  *  auto` ⇒ ⇒ 读落**读门**（shadow key ∪ admin
   // token）、写落**写门**（admin token）⇒ ⇒ **要钥匙**。
   // ⚠️ 而**内嵌端脑的 shadow key 一定非空**（宿主 `ensure_secret` 生成
@@ -1352,7 +1352,7 @@ final prefrontalClientProvider = Provider<PrefrontalClient>((ref) {
   // ⇒ ⇒ 所以下面要**把内嵌端脑那把门闩递给记忆面**。
   //
   // ⚠️ 别和 `hippocampus_public::router` 混：那是**另一组**路由
-  // （`/api/telencephalon/hippocampus/*`），跟本 client 打的
+  // （`/api/encephalon/hippocampus/*`），跟本 client 打的
   // `/hippocampus/api/*` **不是同一条面**。
   //
   // ⚠️ 实例必须**共享**（不每次重建）：重建会把租户重置回 `default`
@@ -1364,7 +1364,7 @@ final prefrontalClientProvider = Provider<PrefrontalClient>((ref) {
   // ⇒ ⇒ 改读 `memoryBaseUrl`：配置了远端 ⇒ 指远端；没配 ⇒ 指**本机
   // 内嵌端脑**（`mobile-memory` 档下它**带海马体** ⇒ 本机记忆在它那儿）。
   final baseUrl = ref.watch(
-    telencephalonProvider.select((s) => s.memoryBaseUrl),
+    encephalonProvider.select((s) => s.memoryBaseUrl),
   );
   if (sharedPrefrontalClient.baseUrl != baseUrl) {
     sharedPrefrontalClient.setBaseUrl(baseUrl);
@@ -1377,7 +1377,7 @@ final prefrontalClientProvider = Provider<PrefrontalClient>((ref) {
   // ⇒ ⇒ 这里取「配置里那把」，内嵌那把由 `_pointClientsAtAgentSurface`
   // 在接管时递进来（它知道地址换了）。
   final shadowKey = ref.watch(
-    telencephalonProvider.select((s) => s.memoryShadowKey),
+    encephalonProvider.select((s) => s.memoryShadowKey),
   );
   sharedPrefrontalClient.setShadowKey(shadowKey);
   // ⚠️ admin token 也跟着（写门只认它 ⇒ ⇒ 写操作要它）—— 与桌面对齐
@@ -1385,7 +1385,7 @@ final prefrontalClientProvider = Provider<PrefrontalClient>((ref) {
   // ⚠️ 取 `memoryAdminToken`：**接管期间**它是**内嵌端脑那把**（本机海马体
   // 的写门认它）⇒ ⇒ 没接管时是**配置里那把**（远端自己的）。
   final adminToken = ref.watch(
-    telencephalonProvider.select((s) => s.memoryAdminToken),
+    encephalonProvider.select((s) => s.memoryAdminToken),
   );
   sharedPrefrontalClient.setAdminToken(adminToken);
   return sharedPrefrontalClient;
@@ -1407,6 +1407,6 @@ final hubNotifierProvider = StateNotifierProvider<HubNotifier, HubState>((ref) {
   // 负责**先递钥匙、再改地址** ⇒ 嵌入式端脑起来之后它就是对的，
   // 而且端脑面整体上锁之后这条请求**依然通**（它带着钥匙）。
   return HubNotifier(
-    telencephalonClient: ref.watch(telencephalonClientProvider),
+    encephalonClient: ref.watch(encephalonClientProvider),
   );
 });

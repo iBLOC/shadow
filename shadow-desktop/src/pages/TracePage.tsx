@@ -16,7 +16,7 @@ import {
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { cn } from '../lib/utils';
-import { useTelencephalonStore } from '../stores/telencephalonStore';
+import { useEncephalonStore } from '../stores/encephalonStore';
 
 interface TraceEvent {
   event_type: string;
@@ -57,7 +57,7 @@ export function TracePage() {
   const [filter, setFilter] = useState<'all' | 'success' | 'error'>('all');
   const wsRef = useRef<WebSocket | null>(null);
   const tracesEndRef = useRef<HTMLDivElement>(null);
-  const baseUrl = useTelencephalonStore((s) => s.connection.baseUrl);
+  const baseUrl = useEncephalonStore((s) => s.connection.baseUrl);
 
   const connectWebSocket = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) return;

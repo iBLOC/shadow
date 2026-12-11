@@ -274,10 +274,10 @@ export function judge(sources) {
  * 读真实源。
  *
  * ⚠️⚠️ **端脑仓的位置有两种布局，两个都得认**：
- *   ① **本地**：shadow 与 telencephalon 是**兄弟**（各自独立仓）；
+ *   ① **本地**：shadow 与 encephalon 是**兄弟**（各自独立仓）；
  *   ② **CI**：shadow 检出在**工作区根**，而兄弟仓被 actions/checkout 检到
  *      **工作区根之内**（checkout 拒绝工作区之外的路径）⇒ ⇒ 那里是
- *      REPO/telencephalon，**不是** REPO/../telencephalon。
+ *      REPO/encephalon，**不是** REPO/../encephalon。
  * ⇒ ⇒ 只认一种 ⇒ ⇒ 在另一种环境里「源读不到」⇒ ⇒ 闸会**假绿**。
  *
  * ⚠️ 而**同时存在两份** ⇒ ⇒ 闸不知道该看哪一份（可能看的是旧的）
@@ -285,8 +285,8 @@ export function judge(sources) {
  */
 export function readSources() {
   const brainCandidates = [
-    resolve(REPO, '..', 'telencephalon'),
-    resolve(REPO, 'telencephalon'),
+    resolve(REPO, '..', 'encephalon'),
+    resolve(REPO, 'encephalon'),
   ];
   const brainRoots = brainCandidates.filter((p) => existsSync(join(p, 'src', 'api', 'providers.rs')));
   const problems = [];
@@ -295,7 +295,7 @@ export function readSources() {
     brainRoot = brainRoots[0];
   } else if (brainRoots.length === 0) {
     problems.push(
-      '端脑仓（telencephalon）没找到 ⇒ ⇒ 试过：' + brainCandidates.join(' / ')
+      '端脑仓（encephalon）没找到 ⇒ ⇒ 试过：' + brainCandidates.join(' / ')
     );
   } else {
     problems.push(

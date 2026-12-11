@@ -22,7 +22,7 @@ import 'providers/chat_provider.dart';
 import 'providers/brain_model_source_provider.dart';
 import 'theme/astryx_bridge.dart';
 import 'services/encephalon/encephalon_mobile_provider.dart';
-import 'providers/telencephalon_provider.dart';
+import 'providers/encephalon_provider.dart';
 import 'providers/visual_task_monitor_provider.dart';
 import 'services/reminder_inbox.dart';
 import 'services/asr_self_test_binding.dart';
@@ -137,7 +137,7 @@ void main() async {
   // ⚠️ 送不出去（**常驻服务没开** ⇒ ⇒ 系统通知这条路走不通）⇒ ⇒ **不确认**
   // ⇒ ⇒ 提醒**留在端脑的待办里** ⇒ ⇒ 下个周期再送 ⇒ ⇒ 绝不确认掉一条用户
   // 没看到的提醒。
-  final reminderClient = container.read(telencephalonClientProvider);
+  final reminderClient = container.read(encephalonClientProvider);
   ReminderInbox(
     baseUrl: () => reminderClient.baseUrl,
     shadowKey: () => reminderClient.apiKey,

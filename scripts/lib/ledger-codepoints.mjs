@@ -166,7 +166,7 @@ export function findCollisions(ledgers) {
  * ⚠️ **为什么形状必须收窄到「保留名」** —— 账本里**合法**的 `__xxx__` token
  *    多到满树都是：`__tests__`（目录名）／`__cmd__`（Rust 宏）／`__VITEST__`（正文里的
  *    读者占位）／**A2A 信封的旧键名**／`__media__`／
- *    `__SHADOW_TELENCEPHALON_AVAILABLE__`（环境变量名）⇒ ⇒ 「两个下划线包起来就是
+ *    `__SHADOW_ENCEPHALON_AVAILABLE__`（环境变量名）⇒ ⇒ 「两个下划线包起来就是
  *    占位符」会**一片红** ⇒ ⇒ 只认**落笔模板用的那几个名字**。
  *    ⚠️ **大小写敏感**（`__media__` 是小写 ⇒ ⇒ 不命中）。
  */
@@ -566,7 +566,7 @@ export function sameKeyMultiset(a, b) {
  *   （真账本里有一处「先取 U+356B（父仓）＋ U+356C（移动端）」讲的是**被废掉的第一次取号**，
  *   它自己那条是 U+356D ⇒ ⇒ 没有权威枚举 ⇒ ⇒ 跳过 ⇒ ⇒ **不误伤历史叙述**。）
  * · 权威枚举里**别的账本**的值 ⇒ ⇒ 必须在**那本账本**里被某条目占用 ⇒ ⇒ 否则红。
- * · 不在本闸宇宙里的账本名（端脑那本在 telencephalon 仓）⇒ ⇒ **判不了 ⇒ 跳过**。
+ * · 不在本闸宇宙里的账本名（端脑那本在 encephalon 仓）⇒ ⇒ **判不了 ⇒ 跳过**。
  *
  * @param {{name:string,text:string}[]} ledgers 三账本
  */

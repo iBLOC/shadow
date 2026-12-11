@@ -215,7 +215,7 @@ void main() {
 
     test('lobe 那边的工具结果(CUSTOM) ⇒ ⇒ 吐成 tool_result(不许丢)', () async {
       final _Harness h = _harness(<String>[
-        'data:{"type":"CUSTOM","name":"telencephalon_tool_result","value":{"agent":"a1","name":"get_weather","result":"晴","toolCallId":"tc7"}}\n\n'
+        'data:{"type":"CUSTOM","name":"encephalon_tool_result","value":{"agent":"a1","name":"get_weather","result":"晴","toolCallId":"tc7"}}\n\n'
         'data:{"type":"RUN_FINISHED","threadId":"t","runId":"r1"}\n\n',
       ]);
       final List<AguiDriverEvent> events =

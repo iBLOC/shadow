@@ -17,9 +17,9 @@
  * `src/lib/readDoorHeaders.ts` ⇒ ⇒ 这一族与它们**同一套规则**。
  */
 
-/** 端脑的根地址 —— 可用 `SHADOW_TELENCEPHALON_URL` 覆盖。 */
+/** 端脑的根地址 —— 可用 `SHADOW_ENCEPHALON_URL` 覆盖。 */
 export const BRAIN_URL = (
-  process.env.SHADOW_TELENCEPHALON_URL ?? 'http://localhost:60080'
+  process.env.SHADOW_ENCEPHALON_URL ?? 'http://localhost:60080'
 ).replace(/\/$/, '');
 
 /**

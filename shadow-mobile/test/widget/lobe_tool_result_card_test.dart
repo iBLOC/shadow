@@ -56,7 +56,7 @@ void main() {
     );
 
     // ⚠️ **不许**说「还没回传端脑」—— 结果**这一轮**已经被模型用掉了。
-    expect(find.textContaining('NOT reported to telencephalon'), findsNothing);
+    expect(find.textContaining('NOT reported to encephalon'), findsNothing);
     expect(find.textContaining('result used in this turn'), findsOneWidget);
     // 结果原文要看得见（否则只剩一个「成功了」的空壳）。
     expect(find.textContaining('example.test'), findsOneWidget);
@@ -79,7 +79,7 @@ void main() {
     );
 
     expect(find.textContaining('the tool failed in this turn'), findsOneWidget);
-    expect(find.textContaining('NOT reported to telencephalon'), findsNothing);
+    expect(find.textContaining('NOT reported to encephalon'), findsNothing);
     // 失败原因必须在卡上（**不许**长成成功）。
     expect(find.textContaining('engine refused'), findsOneWidget);
   });
@@ -97,7 +97,7 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('reported to telencephalon'), findsOneWidget);
+    expect(find.textContaining('reported to encephalon'), findsOneWidget);
     expect(find.textContaining('result used in this turn'), findsNothing);
   });
 }
