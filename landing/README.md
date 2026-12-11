@@ -17,7 +17,7 @@
 | 埋点 | **无** —— 不发任何网络请求（实测读数见 §五） |
 | 品牌图 | 构建时从 `brand/` 复制并**逐个核对 sha256**（不落二进制副本进 git） |
 | 发布方式 | GitHub Pages（**Actions 源**）⇒ ⇒ URL `https://ibloc.github.io/shadow/` |
-| 发布 workflow | `.github/workflows/landing-pages.yml` |
+| 发布 workflow | `.github/workflows/landing-pages.yml`（gate job **先 `node landing/build.mjs` 再 `--check`** —— `landing/dist/` 不进 git ⇒ ⇒ 不先构建就核对 ⇒ ⇒ 全新检出必判「产物缺失」） |
 | 措辞闸 | `scripts/check-landing-claims.mjs`（**十一族**：禁语／状态标注／证据锚／零依赖／外链白名单／无自吹／**主线骨架**／**出处行必带提交号**／**主张↔出处行一一对应**／**主张登记（每枚 `data-claim` 都要在 P3 表里有同 id 条目，且那一行出处必须含它自己的 evidence 串）**／**三处同数（P3 表 ⇔ 页面标记 ⇔ 出处表行，三个集合必须完全相同）**） |
 
 ### 页面结构（首屏与主干，2026-12-11 改版）
@@ -135,10 +135,12 @@ git push
 | 页面内唯一的外部引用 | 9 处 `github.com/iBLOC/shadow…` 超链接（8 个不同 URL；下载入口与文档链接，**点击才请求**） |
 | 禁语 | 两条禁语**一句未出现**（措辞闸 P1 族 0 命中） |
 | 措辞闸 | 真判 **11/11 族绿**（EXIT=0）｜`--self-test` **18/18 绿**（EXIT=0）｜**变异读数**：新闸判旧页（`b8668251`）⇒ **红 51 条**（P3 缺 18 ＋ P7 缺 4 ＋ **P11 缺 29**）⇒ ⇒ ⇒ 新判据对真产物有牙 ｜**P10 负控**：注入一枚没登记的 `data-claim` ⇒ ⇒ ⇒ 闸当场红 ｜**P11 负控**：P3 里多一条、页面上只有散文 ⇒ ⇒ ⇒ **只有 P11 判红**（P3／P9／P10 全绿） |
-| 渲染 | headless Chrome 实拍四张：1440px 全页／1440px 架构段／1440px 出处表／**真 390px 视口**（iframe 撑出的 390 宽）⇒ ⇒ 窄屏无横向溢出 |
+| 渲染 | headless Chrome 实拍四张：1440px 全页／1440px 架构段／1440px 出处表／**真 390px 视口**（iframe 撑出的 390 宽）⇒ ⇒ 窄屏无横向溢出（`scrollWidth=clientWidth=375`） |
+| **CI（PR #1）** | `Landing Pages` 工作流**绿**：`Landing claims gate` **success**（逐字「✅ 落地页措辞闸绿：11/11 族判据」「✅ 落地页措辞闸自检：18/18 条判据」）＋ `Build landing site` **success**（1 609 182 B；CI 上 svg 为 LF 557 B ⇒ ⇒ 比本地少 5 B）＋ `Deploy` **skipped**（只在 workflow_dispatch 且勾 deploy 才发 ⇒ ⇒ 符合设计）｜PR 共 48 个检查：**绿 35 ／ 红 13**，13 条逐条核过、**零条命中落地页**（跨仓闸／桌面端面／台账取号存量，master 上同一批同样红） |
 
-> ⚠️ **读数归属**：以上是**主机级**（本机起服务实跑）⇒ ⇒ **不是 CI 级**，
-> ⇒ ⇒ 因为本刀**不推远端**，CI 上这一刀**还没被跑到** ⇒ ⇒ 不许说「CI 上它绿了」。
+> ⚠️ **读数归属**：上面除「CI（PR #1）」那一行外，其余是**主机级**（本机起服务实跑）⇒ ⇒ ⇒
+> ⇒ ⇒ **CI 级读数只有落地页这一族**（PR #1 的 `Landing claims gate` ＋ `Build landing site` 双 success）⇒ ⇒ ⇒
+> ⇒ ⇒ 其余闸（跨仓／桌面端／台账取号）在 **master 上同样红** ⇒ ⇒ ⇒ 属**存量债**，**零条命中落地页**。
 
 ---
 
