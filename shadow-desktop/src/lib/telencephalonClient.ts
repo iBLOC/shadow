@@ -285,6 +285,53 @@ export interface CancelAguiTurnResult {
   reason?: string | null;
 }
 
+/** 国家归属判定 —— 请求体（**坐标优先**，时区／locale 只是兜底）。 */
+export interface GeoCountryRequest {
+  /** 纬度（十进制度）。必须与 {@link GeoCountryRequest.longitude} 成对给出。 */
+  latitude?: number;
+  /** 经度（十进制度）。必须与 {@link GeoCountryRequest.latitude} 成对给出。 */
+  longitude?: number;
+  /**
+   * IANA 时区名（如 'Asia/Shanghai'）—— **弱信号**（一个时区可能跨国家）。
+   */
+  timezone?: string;
+  /**
+   * locale（如 'zh-CN'）—— **弱信号**（区域码是**格式区域**，不是定位结果）。
+   */
+  locale?: string;
+}
+
+/** 判定依据的一条。 */
+export interface GeoEvidence {
+  source: 'coordinate' | 'timezone' | 'locale';
+  /** 人话 —— 说清这个依据**是什么**、**弱到什么程度**。 */
+  detail: string;
+}
+
+/** 国家归属判定 —— 响应体（端脑这一面是**裸体**，没有信封）。 */
+export interface GeoCountryResponse {
+  /** 判没判出来 —— `false` ⇒ ⇒ 调用方**必须**说「判不了」。 */
+  determined: boolean;
+  /** ISO 3166-1 alpha-2（如 'FR'）。 */
+  iso2: string | null;
+  /** ISO 3166-1 alpha-3（如 'FRA'）。 */
+  iso3: string | null;
+  name_en: string | null;
+  name_zh: string | null;
+  continent: string | null;
+  /** `high` ／ `medium` ／ `low` ／ `undetermined`。 */
+  confidence: 'high' | 'medium' | 'low' | 'undetermined';
+  evidence: GeoEvidence[];
+  /** 到最近的**他国**边界的距离（公里）—— 越近越可能判错。 */
+  distance_to_border_km: number | null;
+  /** 数据集版本 —— 调用方知道自己在跟哪一份数据说话。 */
+  dataset_version: string;
+  /** 是否**离线可得** —— 这一族判定**永远是 true**（数据编译进端脑产物）。 */
+  offline: boolean;
+  /** 数据来源与许可（公共领域 ⇒ ⇒ 无署名义务，但我们仍然署名）。 */
+  attribution?: string;
+}
+
 export interface StreamEvent {
   type:
     | 'delta'
@@ -1755,6 +1802,21 @@ export class TelencephalonClient {
       `/shadow/v1/conversations/${encodeURIComponent(conversationId)}/ag-ui:cancel`,
       { method: 'POST' },
     );
+  }
+
+  /**
+   * **国家归属判定** —— `POST /shadow/v1/geo/country`。
+   *
+   * ⚠️ **坐标优先**：给了坐标就是**强信号**；`timezone`／`locale` 只是**兜底**
+   * ⇒ ⇒ 兜底出来的结果 `confidence` 一定是 `low`，且 `evidence` 里会写明依据。
+   * ⚠️ **`determined: false` ⇒ 必须说「判不了」** —— 不许拿界面语言冒充国家。
+   * ⚠️ 这一族判定**离线可做**（边界表编译进端脑产物 ⇒ ⇒ 零网络）。
+   */
+  async detectCountry(req: GeoCountryRequest): Promise<GeoCountryResponse> {
+    return this.request('/shadow/v1/geo/country', {
+      method: 'POST',
+      body: JSON.stringify(req),
+    });
   }
 
   async *streamMessage(
