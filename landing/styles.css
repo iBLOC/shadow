@@ -300,3 +300,86 @@ h3 { margin: 0 0 var(--space-sm); font-size: 17px; font-weight: 600; line-height
   html { scroll-behavior: auto; }
   .btn { transition: none; }
 }
+
+/* ── 首屏四主题药丸 ───────────────────────────────────── */
+.theme-pills { list-style: none; margin: 0 0 var(--space-xl); padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-sm); }
+.theme-pills a {
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 10px 14px; border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle); background: var(--surface-raised);
+  text-decoration: none; transition: border-color 120ms ease, background-color 120ms ease;
+}
+.theme-pills a:hover { border-color: var(--border-strong); background: var(--surface-overlay); }
+.theme-pills strong { font-size: 15px; font-weight: 600; }
+.theme-pills span { font-size: 12px; color: var(--text-muted); letter-spacing: 0.02em; }
+
+/* ── 提示块（必须联网的两处 / 已知缺口 / 未接上的那一格） ─ */
+.callout {
+  margin-top: var(--space-xl);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-left: 2px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: var(--space-xl);
+}
+.callout h3 { margin-bottom: var(--space-md); }
+.plain-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-md); }
+.plain-list li { color: var(--text-secondary); font-size: 15px; }
+.plain-list strong { color: var(--text-primary); font-weight: 600; }
+.plain-list .tag { margin-right: var(--space-sm); }
+
+/* ── 架构图（纯 CSS，无外部依赖） ─────────────────────── */
+.arch {
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-xl);
+  margin-bottom: var(--space-xl);
+}
+.arch-layer + .arch-layer { margin-top: var(--space-md); }
+.arch-layer-nested { border-top: 1px dashed var(--border-default); padding-top: var(--space-md); }
+.arch-layer-label {
+  margin: 0 0 var(--space-sm);
+  font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--text-muted); font-weight: 600;
+}
+.arch-layer-label span { text-transform: none; letter-spacing: 0.02em; font-weight: 400; margin-left: var(--space-sm); }
+.arch-row { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.arch-box {
+  flex: 1 1 180px; min-width: 0;
+  background: var(--surface-overlay);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-md) var(--space-lg);
+}
+.arch-box-wide { flex-basis: 100%; }
+.arch-box-side { flex-basis: 100%; }
+.arch-box strong { display: block; font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.arch-box span { display: block; font-size: 12px; color: var(--text-muted); line-height: 1.55; }
+.arch-arrow {
+  margin: var(--space-md) 0 0;
+  font-size: 12px; color: var(--text-muted); text-align: center;
+  letter-spacing: 0.04em;
+}
+
+.cards-tight { margin-top: var(--space-lg); }
+
+/* ── 窄屏（架构图与主题药丸折成一列） ─────────────────── */
+@media (max-width: 860px) {
+  .theme-pills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .arch-box { flex-basis: 100%; }
+  .callout { padding: var(--space-lg); }
+}
+
+/* ── 两列卡组（四个主题各自 2×2，别落单张） ─────────── */
+@media (min-width: 861px) {
+  .cards-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .theme-pills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ── 窄屏：表格自己横向滚，不许把整页撑宽 ─────────────── */
+.table-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.card, .privacy-list li, .story, .callout, .arch { min-width: 0; }
+
+/* ── 出处表下的口径脚注 ───────────────────────────────── */
+.section-note { margin: var(--space-lg) 0 0; font-size: 13px; color: var(--text-muted); max-width: 74ch; }
