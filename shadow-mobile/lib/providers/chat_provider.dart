@@ -27,6 +27,7 @@ import '../services/prefrontal_client.dart';
 import '../services/capabilities/capability.dart';
 import '../services/capabilities/capability_declaration.dart';
 import '../services/capabilities/sensitive_packages.dart';
+import '../services/openui/openui_program.dart';
 import '../utils/chat_quote.dart';
 import 'capability_policy_provider.dart';
 import 'a2ui_provider.dart';
@@ -346,6 +347,14 @@ class ChatState {
   /// [_sendToTelencephalon] 里那一格）⇒ ⇒ 否则下一句普通发言也会带着它。
   final QuotedMessage? quotedMessage;
 
+  /// **OpenUI 模式**（移动端 OpenUI Lang 那一刀）—— 这一枚开关决定
+  /// **下一轮**要不要用 OpenUI Lang 回。
+  ///
+  /// ⚠️ **默认关** ⇒ ⇒ 普通对话**一个字都不受影响**（与桌面端那个开关
+  /// **同款**）⇒ ⇒ 开着的时候模型回的是**一段程序** ⇒ ⇒ 那一轮画成面
+  /// （`lib/services/openui/` 那一族）。
+  final bool openUiMode;
+
   /// **一轮对话的控制面**（`lib/chat_turn_control.dart` 那份状态机）。
   ///
   /// ⚠️ **为什么不再是一个 `isLoading` 布尔**：那个布尔**只**表示
@@ -383,6 +392,7 @@ class ChatState {
     this.activeConversationAgent,
     this.failedSwitchSessionId,
     this.quotedMessage,
+    this.openUiMode = false,
     this.turn = const ChatTurnState(
       mode: ChatSendMode.queue,
       phase: ChatTurnPhase.idle,
@@ -428,6 +438,7 @@ class ChatState {
     Object? activeConversationAgent = _omit,
     Object? failedSwitchSessionId = _omit,
     Object? quotedMessage = _omit,
+    bool? openUiMode,
     ChatTurnState? turn,
   }) {
     final explicitError = !identical(errorMessage, _omit);
@@ -467,6 +478,7 @@ class ChatState {
       quotedMessage: identical(quotedMessage, _omit)
           ? this.quotedMessage
           : quotedMessage as QuotedMessage?,
+      openUiMode: openUiMode ?? this.openUiMode,
       turn: turn ?? this.turn,
     );
   }
@@ -933,6 +945,15 @@ class ChatNotifier extends StateNotifier<ChatState> {
     _applyTurnState(setSendMode(state.turn, mode));
   }
 
+  /// 切 **OpenUI 模式** —— 决定**下一轮**的请求里带不带官方提示词。
+  ///
+  /// ⚠️ **这一格只改状态**，**不发任何请求** ⇒ ⇒ 开着的时候下一轮才
+  /// 带提示词 ⇒ ⇒ 普通对话**一个字都不受影响**。
+  void setOpenUiMode(bool value) {
+    if (state.openUiMode == value) return;
+    state = state.copyWith(openUiMode: value);
+  }
+
   /// **按发送** ⇒ ⇒ **该走哪条路**？—— 判定在**纯函数**里
   /// （`lib/chat_turn_control.dart`）⇒ ⇒ 这一层只负责执行。
   ///
@@ -1329,6 +1350,31 @@ class ChatNotifier extends StateNotifier<ChatState> {
       //
       // ⚠️ **请求面要整份带**（tools／threadId／runId）⇒ ⇒ 只发 messages
       // ⇒ ⇒ 模型**不知道这台设备会什么** ⇒ ⇒ 设备工具静默失灵。
+      // ⚠️ **这一轮发给端脑的内容**（文本 ＋ 内联附件）—— 与桌面端**同一条**
+      // AG-UI 请求面。
+      final List<Map<String, dynamic>> userContent =
+          prebuiltContent ??
+          buildAguiUserContent(
+            outgoing,
+            aguiInlineFilesFromAttachments(attachments),
+          );
+      // ⚠️ **OpenUI 模式** ⇒ ⇒ 把**官方提示词**作为**第一个 text part** 放在
+      // 用户那句**前面**（与桌面端 `ConversationPage.tsx` 那一格**同款**）
+      // ⇒ ⇒ 开着的时候模型回的是**一段程序** ⇒ ⇒ 那一轮画成面。
+      //
+      // ⚠️ **末尾那个换行不是装饰** —— 端脑 `content_text` 把多个 text part
+      // **直接拼起来**（`join("")`）⇒ ⇒ 不给换行 ⇒ ⇒ 用户那句会**粘在**
+      // 提示词最后一行后面 ⇒ ⇒ 模型读到的是一句被粘住的话。
+      final List<Map<String, dynamic>> requestContent = state.openUiMode
+          ? <Map<String, dynamic>>[
+              <String, dynamic>{
+                'type': 'text',
+                'text':
+                    '${openUiTurnInstruction(preamble: _systemPromptProvider())}\n',
+              },
+              ...userContent,
+            ]
+          : userContent;
       final AguiRunRequest aguiRequest = AguiRunRequest(
         messages: <AguiMessage>[
           AguiMessage(
@@ -1339,12 +1385,13 @@ class ChatNotifier extends StateNotifier<ChatState> {
             // `prompt` ⇒ ⇒ 模型看到的与界面上那条气泡**是同一句**
             // ⇒ ⇒ 引用**真的**到了模型那里（不然就是「界面上引用了、
             // 模型压根不知道」）。
-            content:
-                prebuiltContent ??
-                buildAguiUserContent(
-                  outgoing,
-                  aguiInlineFilesFromAttachments(attachments),
-                ),
+            // ⚠️ **内联**附件（base64）⇒ ⇒ 端脑不去拉远程 URL。
+            //
+            // ⚠️ **发出去的是 `outgoing`**（带引用那一版）⇒ ⇒ 不是
+            // `prompt` ⇒ ⇒ 模型看到的与界面上那条气泡**是同一句**
+            // ⇒ ⇒ 引用**真的**到了模型那里（不然就是「界面上引用了、
+            // 模型压根不知道」）。
+            content: requestContent,
           ),
         ],
         // ⚠️ **「彻底关闭」的能力不进这个数组** ⇒ ⇒ 模型**看不见**它

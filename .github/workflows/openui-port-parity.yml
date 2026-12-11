@@ -1,4 +1,4 @@
-name: OpenUI Port Parity (移动端 OpenUI 移植 ≡ 官方解析器)
+name: OpenUI Parity (移动端 OpenUI 移植 ≡ 官方：解析器 ＋ 提示词)
 
 # ⚠️ **它守的是什么** —— 移动端 OpenUI Lang 走的是**社区的纯 Dart 移植**
 #   （`ai_sdk_openui` 3.1.0，vendor 在 `shadow-mobile/third_party/`）⇒ ⇒
@@ -56,6 +56,19 @@ jobs:
           flutter-version: '3.47.8'
           cache: true
 
+      # ⚠️ **官方运行时装到仓外**（`$RUNNER_TEMP`）⇒ ⇒ ① 不碰仓里的依赖
+      #   ⇒ ⇒ ② 桌面端那条依赖（`@openuidev/lang-core`）并进 master 之前，
+      #   这两盏灯**也能真判**（不是「判不了」）。
+      # ⚠️ **走国内镜像**（registry.npmmirror.com）⇒ ⇒ 与仓里 `.npmrc` 同一口径。
+      - name: 装官方运行时（仓外，仓内依赖一个都不碰）
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/openui-official"
+          cd "$RUNNER_TEMP/openui-official"
+          npm init -y >/dev/null 2>&1 || true
+          npm i --no-audit --no-fund --registry=https://registry.npmmirror.com @openuidev/lang-core@1.3.0 zod@3.25.76
+          echo "OPENUI_OFFICIAL_NODE_MODULES=$RUNNER_TEMP/openui-official/node_modules" >> "$GITHUB_ENV"
+
       # ⚠️ 官方解析器在桌面端的 npm 依赖里 ⇒ ⇒ 这一步拿不到它，对拍闸就**判不了**
       - name: 安装桌面端依赖（官方 @openuidev/lang-core 从这儿来）
         if: always()
@@ -83,6 +96,18 @@ jobs:
       - name: "Check: OpenUI port parity (与官方解析器逐条对拍)"
         if: always()
         run: node scripts/run-gate-once.mjs scripts/check-openui-port-parity.mjs
+
+      # ⚠️ **第二道闸**（提示词面）：模型看到的那段规则，官方 TS 生成器与
+      #   移动端 Dart 生成器**逐行**对拍 ⇒ ⇒ 登记之外的差异**红**。
+      # ⚠️ 它的自检**先跑** ⇒ ⇒ 自检不绿 ⇒ ⇒ 主判定的绿没有意义。
+      - name: "Self-test: OpenUI prompt parity (判据自检)"
+        if: always()
+        run: node scripts/check-openui-prompt-parity.mjs --self-test
+
+      # ⚠️ 同样用**非** `--strict`（官方运行时缺失 ⇒ ⇒ 退出码 2 ＝ 判不了）。
+      - name: "Check: OpenUI prompt parity (与官方提示词生成器逐行对拍)"
+        if: always()
+        run: node scripts/run-gate-once.mjs scripts/check-openui-prompt-parity.mjs
 
       # ⚠️ 收尾：job 必须有分母，否则 unregistered-gap 的另一半（job-without-denominator）红。
       - name: 判读汇总（带分母的绿灯）

@@ -21,6 +21,7 @@ import 'package:flutter/material.dart';
 import 'package:open_intelligent_ui_core/open_intelligent_ui_core.dart';
 
 import 'openui_program.dart';
+import 'openui_protocol.dart';
 import 'openui_widgets.dart';
 
 /// 一段 OpenUI Lang 程序 ⇒ 一块面。
@@ -41,7 +42,7 @@ class OpenUiSurfaceBlock extends StatefulWidget {
 
 class _OpenUiSurfaceBlockState extends State<OpenUiSurfaceBlock> {
   late final OpenUiLibrary _library;
-  late final OpenUiSession _session;
+  late final OpenUiProgramSession _program;
   late final OpenUiBuilderLookup _builders;
   bool _hasRoot = false;
 
@@ -52,8 +53,11 @@ class _OpenUiSurfaceBlockState extends State<OpenUiSurfaceBlock> {
     _builders = composeBuilders(<Map<String, OpenUiBuilder>>[
       openUiComponentBuilders(),
     ]);
-    _session = OpenUiSession(
-      intelligentUiFor(_builders, library: _library),
+    // ⚠️ **协议层那一层**（openui_protocol.dart）—— 它**owns**「画不画得出来」
+    // ⇒ ⇒ 这一块**只负责画**（或如实说画不出来）⇒ ⇒ 判定不散落在界面里。
+    _program = OpenUiProgramSession(
+      library: _library,
+      builders: _builders,
     );
     _feed(widget.program);
   }
@@ -64,23 +68,12 @@ class _OpenUiSurfaceBlockState extends State<OpenUiSurfaceBlock> {
     if (oldWidget.program != widget.program) _feed(widget.program);
   }
 
-  /// 把文本喂进解析器（**整段**喂 ⇒ ⇒ 解析器自己管流式那套）。
+  /// 把文本喂进**协议层**（**整段**喂 ⇒ ⇒ 解析器自己管流式那套）。
   void _feed(String program) {
-    _session.update(program, streaming: false);
-    // ⚠️ **根为 null ＝ 这段程序画不出来**（组件不认识／必填字段缺／没有 root）
-    // ⇒ ⇒ 界面**如实说**画不出来，而不是假装成功。
-    //
-    // ⚠️⚠️ **社区移植的 session 层有一处与官方不同**（2026-12-10 实测）：
-    //   官方（lang-core 1.3.0）：程序里没有 `root =` ⇒ ⇒ 解析器报 `no-root`
-    //   **且根为 null** ⇒ ⇒ 桌面端**什么都不画**；
-    //   社区的 session：根会**回退**到第一条值语句 ⇒ ⇒ 界面会画出一张卡。
-    // ⇒ ⇒ 这里**显式兜住**：有 `no-root` ⇒ ⇒ 一律当「画不出来」。
-    //   （解析器层两边是一致的 —— 父仓 `scripts/check-openui-port-parity.mjs`
-    //    对拍钉着；分歧只在 session 这一层。）
-    final hasNoRoot = _session.errors.any(
-      (e) => e.code == OpenUiErrorCode.noRoot,
-    );
-    _hasRoot = _session.root != null && !hasNoRoot;
+    // ⚠️ **「画不画得出来」由协议层说**（openui_protocol.dart）——
+    // ⇒ ⇒ 那一格**不是**界面层猜的 ⇒ ⇒ 界面层只负责**画**。
+    _program.update(program);
+    _hasRoot = _program.canRender;
   }
 
   @override
@@ -97,6 +90,6 @@ class _OpenUiSurfaceBlockState extends State<OpenUiSurfaceBlock> {
         ),
       );
     }
-    return OpenUiView(session: _session, builders: _builders);
+    return OpenUiView(session: _program.session, builders: _builders);
   }
 }

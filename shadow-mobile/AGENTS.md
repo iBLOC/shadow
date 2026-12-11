@@ -1,3 +1,36 @@
+**Updated**: 2026-12-11 (㭒 **「接线 ＋ 协议层兜住 ＋ 产线率 —— 而这一刀真正的收获:**「画不画得出来」不该由界面层**猜** —— 协议层自己那一份解析器（官方语义）才说了算**」** —— 用户逐字（「继续剩余的任务都完成后开始打包集成测试」）＋ 承移动端 U+3A85／U+3B4A 条)
+
+> 信封：epoch=2026-12-11 | authority=measured | scope=project | source=用户逐字（「继续剩余的任务都完成后开始打包集成测试」）＋ 承移动端 U+3A85／U+3B4A 条 | 改动=**移动端**〔**新** `lib/services/openui/openui_protocol.dart`（协议层那一层）｜**改** `lib/services/openui/openui_surface.dart`（界面层不再猜）｜**改** `lib/providers/chat_provider.dart`（`openUiMode` ＋ 请求面注入）｜**改** `lib/widgets/chat/local_chat_view.dart`（输入区那一枚开关）｜**新** `test/unit/openui_protocol_test.dart`（协议层 6 条）｜**改** `test/unit/chat_provider_agui_test.dart`（接线 2 条）｜**新** `test/unit/openui_protocol_rate_live_test.dart`（产线率）｜**新** `tool/openui_prompt_dump.dart`（Dart 侧提示词 dump）｜**改** `shadow-mobile/AGENTS.md`（本条）〕 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— ❶ **接线** —— `ChatState` 加 `openUiMode`（**默认关** ⇒ ⇒ 普通对话**一个字都不受影响**）＋ `setOpenUiMode` ⇒ ⇒ 开着的时候，AG-UI 请求面把**官方提示词**作为**第一个 text part** 放在用户那句**前面**（与桌面端 `ConversationPage.tsx` **同款**）。
+❷ **末尾那个换行不是装饰** —— 端脑 `content_text` 把多个 text part **直接拼起来**（`join("")`）⇒ ⇒ 不给换行 ⇒ ⇒ 用户那句会**粘在**提示词最后一行后面 ⇒ ⇒ 模型读到的是一句被粘住的话 ⇒ ⇒ 注入处自带那个 `\n`。
+❸ **协议层新立一层**（`lib/services/openui/openui_protocol.dart`）—— 自己那一份 `createStreamingParser(library.toJsonSchema())`（**不传 `rootName`** ⇒ ⇒ 官方语义）判「有没有**显式**的 `root =`」⇒ ⇒ 社区那份 session 仍负责求值与画 ⇒ ⇒ **vendor 源码一字未改**。
+❹ **界面层不再猜** —— `openui_surface.dart` 不再读 `session.errors` 里的 `noRoot`（那是**社区那层的实现细节**）⇒ ⇒ 判定在协议层 ⇒ ⇒ 界面只负责**画**（或**如实说**画不出来）。
+❺ **输入区一枚开关** —— 照 `_ModeChip` 的形状（pill ＋ Tooltip）⇒ ⇒ **不新增 l10n key**（产品名 `OpenUI` 不翻译）⇒ ⇒ 避开 `lib/l10n/*.arb` 与生成面那一族在飞改动。
+❻ **产线率那一族落成 live test** —— 真模型 ＋ **生产链路**判定 ＋ 报告落盘 JSON ⇒ ⇒ 口径与桌面端那份**逐字同款**（**分母**＝模型被要求写 OpenUI 的次数；**分子**＝产出**能画出来**的次数）⇒ ⇒ 环境变量**同名同义**（`SHADOW_OPENUI_LIVE`／`SHADOW_OPENUI_SAMPLES`／`SHADOW_OPENUI_REPORT`）。
+
+② **⚠️ 真撞** —— ❶ **「兜住」有两个位置** —— 应用层兜（读 errors）与协议层兜（自己的解析器按官方语义判）是**两件事** ⇒ ⇒ 前者依赖**社区那层的实现细节**（它一改就失效）⇒ ⇒ 后者只依赖**协议** ⇒ ⇒ 这一刀取后者。
+❷ **「社区真的回退了吗」不能靠嘴说** ⇒ ⇒ 判据里放了**负控**：社区那份 `session.root` **非空**（回退**真的存在**）＋ 协议层 `canRender` **为假**（协议层**拒了**它）⇒ ⇒ 两句**同时**成立才叫「兜住了」。
+❸ **半截程序是官方口径，不是我们放宽的** —— `root = TaskCard("Half`（流式途中）⇒ ⇒ 官方也补全 ⇒ ⇒ 结构先出来 ⇒ ⇒ 那一格**照旧**。
+❹ **纯 `dart run` 起不了那一族工具** —— 工具要 import widget 层 ⇒ ⇒ 纯 dart VM 编译不了 Flutter 框架（SDK 不匹配就报一堆 `invalid-type`）⇒ ⇒ 产线率那一族只能落成 **live test**（`flutter test` 能跑；仓里已有 live test 体例）⇒ ⇒ 没设 `SHADOW_OPENUI_LIVE` ⇒ ⇒ **整族跳过**。
+❺ **闸接进 CI 的那一步要放在仓外** —— 官方运行时从 `$RUNNER_TEMP` 装（走 npmmirror）⇒ ⇒ 不碰仓里的依赖 ⇒ ⇒ 桌面端那条依赖并进 master 之前，那一格**也能真判**（父仓那一面的细节见父仓 U+3AF2 条）。
+
+③ **⚠️ 读数与权威等级** —— ❶ **判据级✔** —— 协议层 **6** 条（`openui_protocol_test.dart`）全绿（含那条负控）｜面那一族 **6** 条（`openui_surface_test.dart`）全绿｜接线 **2** 条（`chat_provider_agui_test.dart`）全绿。
+❷ **闸级✔** —— 父仓 `scripts/check-openui-prompt-parity.mjs --self-test` ⇒ ⇒ **5/5**、EXIT=0；主判定 ⇒ ⇒ **EXIT=0**（2 段提示词逐行；登记在案的已知漂移 **1** 条）。
+❸ **变异级✔（尺子有牙）** —— 动 vendor 的 `_importantRules`（加一行）⇒ ⇒ 闸**恰红**（**20** 处）、EXIT=1 ⇒ ⇒ 复原后 vendor 文件 sha256 **前后逐字相同**（`D266E47785EA33BAC775140377A45BFAEB29F57BABE9983869983B572E28F612`）⇒ ⇒ 复跑**全绿**。
+❹ **产线率级✔** —— 真模型（`MiniMax-M3.1-Flash`）**10** 条样本（与桌面端**同一批**）⇒ ⇒ **10/10 ＝ 100%**（根类型：TaskCard **6** ／ AgentStatusIndicator **4**）⇒ ⇒ 报告落盘 JSON ⇒ ⇒ 判定＝**生产链路**（协议层）⇒ ⇒ **不是**自写判据 ⇒ ⇒ 停止线（< 80% ⇒ ⇒ 红）**没触发**。
+❺ **分析级✔（零新增）** —— `flutter analyze` ⇒ ⇒ **103** 条（与基线**同数**）⇒ ⇒ 本刀**零新增**；`flutter test` 全量 ⇒ ⇒ **1918 过 / 16 跳 / 0 红**（基线 1910/15/0 ＋ 本刀 **8** 条新判据 ＋ **1** 条 live 跳）⇒ ⇒ 与基线**逐字同形**（只多了本刀那几条）。
+❻ ⚠️ **真机级欠**（这一刀**没上真机**：输入区那一枚开关**没在真机上点过**）｜⚠️ **流水线级欠**（本仓**未推远端** ⇒ ⇒ CI 那一格**没量**）｜⚠️ 产线率**只量了协议那一段**（首帧延迟**没量**）。
+
+④ **⚠️ 仍然欠着的** —— ❶ **P0 真机级**：输入区那一枚开关**没在真机上点过** ⇒ ⇒ 那一格**未测到**（本机读数只到「判据级 ＋ 产线率级」）。
+❷ **P0 流水线级**：本仓**未推远端** ⇒ ⇒ 第二道闸在 CI 上**还没被量过**（主机级已绿）⇒ ⇒ 不许说「CI 上它绿了」。
+❸ **P1 首帧延迟**（桌面端那份量的「第一块增量 → 组件树第一次有根」）：**移动端没量**。
+❹ **P1 那条已知漂移不修**（vendor 是**镜像副本**，一字未改）⇒ ⇒ 登记在闸里 ⇒ ⇒ 那是**结构性**差异，不是「忘了」。
+❺ **P1 规则文本跨端一致**（桌面端那条分支 vs 本仓）**另有一处**要同源改（那一道闸只量生成器）。
+❻ **P2 打包 ＋ 集成测试**（用户原话「继续剩余的任务都完成后开始打包集成测试」）**下一阶段**。
+
+⑤ **⚠️ 圈码：本条占 U+3B52（㭒）** —— 官方口径（父仓 `scripts/check-ledger-codepoint-take.mjs --verify U+3B52`，**落笔前**那一遍才作数，2026-12-11；`LEDGER_FAMILY_ROOT=C:/Projects/iBLOC` 显式指家族根）⇒ ⇒ **U+3B52：字形命中 0 ／ 码位串命中 0 ⇒ CLEAN（真空闲）**；负控 **U+3AEA**（㫪）字形 10 ／ 码位串 22 ⇒ ⇒ **扫描器不是恒零的假读数** ✔｜⚠️ 移动端水位 U+3B4A ⇒ ⇒ 候选窗口里取**最高**的一枚｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）
+
 **Updated**: 2026-12-11 (㭊 **「移动端那一侧：组件级目录键改 `@catalogId` ＋ 哨兵从「端脑形状」改成「上游回落」** —— 而这一刀真正的收获:**哨兵不该盯着某一端的样子，该盯着**官方**会不会拒**」** —— 组件级目录键迁到 `@catalogId` ⇒ ⇒ 移动端那份**契约副本**与父仓契约**逐字一致** —— 用户逐字（「继续剩余的任务都完成后开始打包集成测试」）＋ 承端脑 U+3B47 条（迁移那族）／影仓 U+3B48 条（fixture 真字节那族）／桌面端 U+3B49 条（SDK 升 0.16.1 那族），本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-11 | authority=measured | scope=project | source=用户逐字（「继续剩余的任务都完成后开始打包集成测试」）＋ 承端脑 U+3B47 条（迁移那族）／影仓 U+3B48 条（fixture 真字节那族）／桌面端 U+3B49 条（SDK 升 0.16.1 那族） | 改动=**移动端**〔**改** `shadow-mobile/test/support/a2ui_fixture.dart`（**组件级**目录键 → `@catalogId` ＋ 过期注释重写）｜**改** `shadow-mobile/test/widget/a2ui_contract_test.dart`（哨兵判据：从「端脑形状的断言」改成「**上游回落探针**」＋ 两条新判据：「正规写法 `@catalogId` 官方**认**」与「两种写法并存官方必须**拒**」）｜**改** `shadow-mobile/test/widget/a2ui_catalog_contract_test.dart`（业务组件过滤改 `c['@catalogId']`）｜**改** `shadow-mobile/test/support/fixtures/agui_activity_v1.json`（**契约副本**同步，原先还停在裸键）｜**改** `fixtures/a2ui/agui_activity_v1.json`（同一批端脑真字节）｜**改** `fixtures/a2ui/tasks_sse.txt` 与 `fixtures/a2ui/tasks_surface.json`（端脑真跑的那一批）｜**改** `shadow-mobile/AGENTS.md`（本条）〕 | 读数=见 ③ | status=active | supersedes=none
