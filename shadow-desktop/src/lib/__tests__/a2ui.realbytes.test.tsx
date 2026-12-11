@@ -117,7 +117,7 @@ describe('真端脑的字节（活端脑打下来的，不是手写的）', () =
                         {
                           id: 'task0',
                           component: 'TaskCard',
-                          catalogId: SHADOW_CATALOG_ID,
+                          '@catalogId': SHADOW_CATALOG_ID,
                           title: '写周报',
                           status: 'in_progress',
                           priority: 'high',

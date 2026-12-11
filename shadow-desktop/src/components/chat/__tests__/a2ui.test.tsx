@@ -135,8 +135,13 @@ function tasksMessage(
         {
           id,
           component: 'TaskCard',
-          // ⚠️ 端脑写的就是官方 v1.0 的键名（**无 @**）⇒ 客户端原样透传。
-          catalogId: SHADOW_CATALOG_ID,
+          // ⚠️ 端脑写的就是官方 v1.0 的键名（**带 @**）⇒ 客户端原样透传。
+          //
+          // ⚠️ 官方 v1.0 的组件级目录键是 `@catalogId`（带 @）——
+          //    官方 a2ui_core 0.10.0 的 `ComponentCommon` schema 里就是
+          //    `"@catalogId"`（v1.0 的四个信封 mixin 键之一）⇒ ⇒
+          //    裸 `catalogId` 退成 legacy 双读兜底（TODO(#4082) 待删）。
+          '@catalogId': SHADOW_CATALOG_ID,
           title: overrides.title ?? '写周报',
           description: overrides.description ?? '本周进展汇总',
           status: overrides.status ?? 'in_progress',
@@ -180,18 +185,25 @@ describe('A2UI 协议 — 桌面端（官方 SDK）', () => {
     expect(section.components).toHaveLength(3);
   });
 
-  it('**端脑发的就是 catalogId，客户端原样交给官方 SDK**（客户端不做协议翻译）', () => {
-    // ⚠️ 官方 v1.0 的组件目录键是 catalogId（**无 @**）⇒ 端脑发的就是它
+  it('**端脑发的就是 @catalogId，客户端原样交给官方 SDK**（客户端不做协议翻译）', () => {
+    // ⚠️ 官方 v1.0 的组件目录键是 `@catalogId`（**带 @**）⇒ 端脑发的就是它
     // ⇒ ⇒ 客户端**一个字都不改** ⇒ ⇒ 目录解析由官方 SDK 做。
+    //
+    // ⚠️ 这条判据原来断言「端脑发的就是 catalogId（**无 @**）」——
+    //    **理由已被上游改掉**（旧理由说 `@` 只是 `@path`/`@call` 的
+    //    保留指令前缀，官方只读无 @ 的那个）⇒ ⇒ **按新行为重写**。
     const messages = extractA2uiMessages(fixtureEvents()[0]);
     const section = messages[0].createSurface as {
       components: Record<string, unknown>[];
     };
     const card = section.components.find((c) => c.component === 'TaskCard');
-    expect(card?.catalogId).toBe(SHADOW_CATALOG_ID);
+    expect(card?.['@catalogId']).toBe(SHADOW_CATALOG_ID);
+    // ⚠️ 裸 `catalogId` **不许**残留 —— 与 `@catalogId` 并存会让官方
+    //    报「cannot specify both」⇒ ⇒ 整条消息被拒（不是被忽略）。
+    expect(card?.catalogId).toBeUndefined();
     // ⚠️ 客户端**不**认识、也**不**发明别的键名。
     expect(Object.keys(card ?? {}).sort()).toEqual(
-      ['catalogId', 'component', 'description', 'id', 'priority', 'status', 'title'].sort(),
+      ['@catalogId', 'component', 'description', 'id', 'priority', 'status', 'title'].sort(),
     );
   });
 
