@@ -1,45 +1,31 @@
-[![CI](https://github.com/iBLOC/shadow/actions/workflows/ci.yml/badge.svg)](https://github.com/iBLOC/shadow/actions/workflows/ci.yml)
+#[![CI](https://github.com/iBLOC/shadow/actions/workflows/ci.yml/badge.svg)](https://github.com/iBLOC/shadow/actions/workflows/ci.yml)
 
 # Shadow (影) — 每个人的影子 / A Personal Agent for Everyone
 
 ![Shadow 的虚拟形象 —— 银发紫瞳，光只占一条边](brand/avatar/shadow-hero.jpg)
 
-Shadow 是跑在**用户自己设备上**的个人助理（AI 影子）。桌面端与移动端是**同一个 agent 的两个终端**：共享同一套大脑、同一套端脑、同一份设计语言。
+**一句话**：Shadow 是跑在**用户自己设备上**的个人助理（AI 影子）—— 桌面端与移动端是**同一个 agent 的两个终端**，共享同一套大脑、同一套端脑、同一份设计语言。
 
-> Canonical project knowledge base: **[`AGENTS.md`](AGENTS.md)**（持续更新）。本 README 只做落地页摘要；细节以 `AGENTS.md` 与 [`docs/superpowers/architecture/`](docs/superpowers/architecture/) 为准。
+> **真相源**：`AGENTS.md`(AGENTS.md)（台账体例，持续更新）＋ `ARCHITECTURE.md`(ARCHITECTURE.md)。
+> 本 README 只做**索引与摘要** —— 长内容一律给链接，不在这里造第二份真相源。
+> **对外承诺口径**：本 README **不新增**对外承诺；今天能对外讲的能力只有第 3 节那四件，口径与落地页一致；没上线的轴一律进第 6 节的「规划中」或「未测到」。
 
-## ⬇️ 下载 / Download
+## 1. 下载 / Download
 
-**一个仓库，一个下载入口** —— 桌面端、移动端都在本仓的
-[Releases 页面](https://github.com/iBLOC/shadow/releases/latest)。
+**一个仓库，一个下载入口** —— 桌面端与移动端都在本仓的 [Releases 页面](https://github.com/iBLOC/shadow/releases/latest)。
 
 | 平台 | 文件 | 说明 |
 |---|---|---|
-| Windows | `*.msi` | 安装包（推荐） |
+| Windows | `*.msi` | 安装包 |
 | macOS | `*.dmg` | Apple Silicon / Intel 通用 |
 | Linux | `*.deb` · `*.AppImage` · `*.rpm` | 依发行版挑 |
-| Android | `*.apk` | 按 ABI 分包 |
+| Android | `*.apk` | 按 ABI 分包（`arm64-v8a` / `x86_64`） |
 
-发布由 [`.github/workflows/release.yml`](.github/workflows/release.yml) 在 `v*` 标签上触发：三个桌面平台的 Tauri 包 ＋ Android APK **一起挂到同一个 Release** 上。桌面端的自动更新也从这个页面取 `latest.json`。
+发布由 [`.github/workflows/release.yml`](.github/workflows/release.yml)（最近改动 `6b7d4466`）在 `v*` 标签上触发：三个桌面平台的 Tauri 包 ＋ Android APK 挂到同一个 Release 上；桌面端的自动更新也从这个页面取 `latest.json`。
 
-> 源码与全部客户端都在本仓：`shadow-desktop/`（Tauri 2 + React 19）、`shadow-mobile/`（Flutter）、`shadow-esp32/`（Zephyr 边缘端）。
+> ⚠️ 这一节说的是**构建产物入口**；**功能承诺**以第 3 节为准。
 
-## 🎭 虚拟形象 / Virtual Avatar
-
-<p align="right"><img src="brand/avatar/shadow-avatar-square.png" alt="Shadow 的虚拟形象" width="260"></p>
-
-Shadow 有一张自己的脸 —— **银发、紫瞳、暗色装甲，光只占一条边**（与 logo 的「蚀」同一套几何语言：影在前，光是月牙）。
-
-- **真相源** —— [`brand/avatar/shadow-avatar.png`](brand/avatar/shadow-avatar.png)：设计师原画（1280×1913）
-- **产物** —— **横幅长图**（2912×1440）是**用 H3 图像模型以原画为参考出的 key art**（定稿资产，锁在清单里）；**竖版海报**（640×960）与**方图头像**（512×512）由 [`brand/gen-avatar.mjs`](brand/gen-avatar.mjs) 从原画**投影**；**两端 App 里那一份**（移动端 `assets/brand/` ＋ 桌面端 `public/`）同源投影 ⇒ ⇒ 两端画的是**逐字相同**的那张
-- **字标沿用原画** —— 横幅上那三行「Shadow / AI Assistant / Your Friendly Digital Companion」是**原画那三行的文案**，逐字沿用 ⇒ ⇒ 不另起一套品牌字
-- **闸** —— `node brand/gen-avatar.mjs --check` ⇒ ⇒ 投影产物**逐字重算**对账 ＋ 定稿产物**哈希**对账 ⇒ ⇒ 改了原画忘了重投影 ⇒ ⇒ 当场红
-
-> ✅ **两端都接上了** —— 移动端对话页 AppBar 右上角（32 px）与桌面端对话页头部形态栏右端（28 px）⇒ ⇒ 两端画的都是**同一张投影产物** ⇒ ⇒ 改了原画忘了重投影 ⇒ ⇒ 闸当场红、脸当场旧。
->
-> ⚠️ **但只有「一枚小的」这一档** —— 形态分两档：❶ **小的**（对话页右上角）＝ 2D 静态图（**这一档**）；❷ **数字人屏幕**（全屏、嘴型跟 TTS 同步）＝ **VRM**（用户自带 VRoid 模型，渲染由家族仓 `mirage` 负责）⇒ ⇒ 那一档**还没做**。⚠️ **「用户自定义形象」也还没做** —— 两个 `AvatarFace` 都留了接缝（`filePath` ／ `src`），但**挑图入口**尚不存在。方案见 [`docs/superpowers/specs/2026-12-09-avatar-system-design.md`](docs/superpowers/specs/2026-12-09-avatar-system-design.md)。
-
-## 🔗 通信链路 —— 所有通信都走 大脑 → 端脑 → 叶区
+## 2. 架构分层 / Architecture
 
 ```text
 客户端（桌面 WebView ／ 移动端 Dart）
@@ -52,96 +38,160 @@ Shadow 有一张自己的脸 —— **银发、紫瞳、暗色装甲，光只占
    │    ├─ 推理面     /v1/*            ← neuron（唯一推理实例，router-only）
    │    └─ 记忆面     /hippocampus/*   ← 海马体（端脑 boot 时建的那份状态）
    │
-   ├─ 端脑 telencephalon ＝ **组件**：只提供路由与方言，
-   │    **自己不起 http-server**（「端脑 :60080」这种说法是错的）
+   ├─ 端脑 telencephalon ＝ **组件**：只提供路由与方言，自己不起 http-server
    │    └─ 叶区 temporal / prefrontal / parietal（端脑内的 native lobe）
    │
-   └─ neuron ＝ **router-only**：推理面挂在脑面根上，**不再自己监听端口**
-        （桌面端的 `:8085` 早已作废 —— 客户端不许知道 neuron's 地址）
+   └─ neuron ＝ **router-only**：推理面挂在脑面根上，不再自己监听端口
 ```
 
-**那张面由宿主起，不是由端脑起。** 端脑是进程内的组件，它只贡献路由与方言；真正 `bind` 端口、`axum::serve` 的是**宿主**：
+**那张面由宿主起，不是由端脑起。** 真正 `bind` 端口、`axum::serve` 的是**宿主**：
 
 | 宿主 | 谁起面 | 绑在哪 | 面里有什么 |
 |---|---|---|---|
 | 桌面端 Tauri 主进程 | 桌面 Rust 侧 `telencephalon_http::serve`（同进程 spawn） | `127.0.0.1:60080` | 端脑方言 ＋ 推理面 ＋ `/hippocampus` |
-| 移动端 `libencephalon.so` | .so 内的 Encephalon 启动面 | `127.0.0.1:<随机端口>`，端口经 JNI 交回宿主 | 端脑方言 ＋ 推理面 ＋ `/hippocampus`（⚠️ **2026-12-09 订正**：发行默认档是 `mobile-memory` ⇒ ⇒ **海马体在产物里**，那张面也挂着；只有非默认的 `mobile` 档才没有） |
+| 移动端 `libencephalon.so` | .so 内的 Encephalon 启动面 | `127.0.0.1:<随机端口>`，端口经 JNI 交回宿主 | 端脑方言 ＋ 推理面 ＋ `/hippocampus`（发行默认档 `mobile-memory`） |
 
-**客户端不直接调推理。** 意图路由、工具调用（`tool_call`）、工作流、人格注入全都发生在端脑与叶区。绕过它们，对话照样能回话，但 agent 的能力会**静默失效**——桌面端真实发生过这件事（`isTauri()` 分支让对话直连 neuron，于是永远收不到 `tool_call`）。客户端**只有一个入口**——大脑那张面；知道 neuron's 地址就是绕过大脑的第二个入口。
+**客户端不直接调推理。** 意图路由、工具调用（`tool_call`）、工作流、人格注入全都发生在端脑与叶区 ⇒ ⇒ 绕过它们，对话照样能回话，但 agent 的能力会**静默失效**（桌面端真实发生过：对话直连 neuron，于是永远收不到 `tool_call`）。客户端**只有一个入口** —— 大脑那张面。
 
-这条规则不是口头约定：[`scripts/check-brain-chain.mjs`](scripts/check-brain-chain.mjs) 把它写成 6 条可执行检查并接进 CI（`Brain chain check`）。改造全文见 [`docs/superpowers/architecture/2026-10-29-brain-chain.md`](docs/superpowers/architecture/2026-10-29-brain-chain.md)。
+这条规则不是口头约定：`scripts/check-brain-chain.mjs`（引入 `e0ae904a`）把它写成可执行检查并接进 CI；改造全文见 [`docs/superpowers/architecture/2026-10-29-brain-chain.md`](docs/superpowers/architecture/2026-10-29-brain-chain.md)。
 
-## 🧩 项目结构 / Projects
+### 各层与出处
 
-| 项目 | 路径 | 说明 |
+| 层 | 位置 | 职责 | 出处（提交 · 代码位置） |
+|---|---|---|---|
+| 桌面宿主 | [`shadow-desktop/`](shadow-desktop/) | Tauri 2 ＋ React 19；主进程**内嵌**大脑 | `shadow-desktop/src-tauri/src/telencephalon_http.rs`（`54aaed48`） |
+| 移动宿主 | [`shadow-mobile/`](shadow-mobile/) | Flutter 3.47.8 ＋ shadcn_ui；Android 进程内嵌 `libencephalon.so` | `shadow-mobile/android/app/src/main/kotlin/com/ibloc/shadow/EncephalonRuntime.kt` |
+| 边缘端 | [`shadow-esp32/`](shadow-esp32/) | Zephyr 4.4.x ＋ C 的 thin client（v0.x 概念阶段） | `shadow-esp32/README.md`（ADR-0001／0002） |
+| 大脑 encephalon | 兄弟仓 | 统一组装那张面 | encephalon `befc606` → `src/surface.rs` |
+| 端脑 telencephalon | 兄弟仓 | **组件**：只贡献路由与方言；能力词表 11 档 | telencephalon `ef00cce` → `src/lobes/manifest.rs` |
+| 叶区 temporal／prefrontal／parietal | 兄弟仓 | 端脑内的 native lobe（对话／工具／人格注入） | telencephalon `ef00cce` → `src/lobes/mod.rs` |
+| 推理运行时 neuron | 兄弟仓 | **router-only**：推理面 `/v1/*` 挂在脑面根上 | neuron `bc3b5dc` → `src/server/mod.rs` |
+| 认知库 synapse | 兄弟仓 | 认知／本体面；WASM agent 运行时 | synapse `38c90af` |
+| 记忆 hippocampus | 兄弟仓 | `/hippocampus/*`；`tenant_id` 是数据面一等列 | hippocampus `bac063c` → `hippocampus-storage/src/lance/dataset.rs` |
+| 数字人 mirage | 兄弟仓 | VRM 渲染（⚠️ 数字人屏幕那一档**还没做**） | mirage `3075e52` |
+| 零信任线路 | 兄弟仓 ziti-rust | ziti v2 线路层（客户端代理 ＋ 双面挂载） | `ziti-rust/crates/ziti-v2` |
+
+## 3. 已具备能力（✅ 已具备可承诺 · 每条带出处）
+
+> **纪律**：今天**能对外承诺**的只有下面四件 ⇒ ⇒ 这张表就是对外口径的**上界** ⇒ ⇒
+> 其余任何能力要么进第 6 节的「规划中」，要么进「未测到」⇒ ⇒ 不许在别处偷偷加一条。
+
+| 能力 | 出处（文件 · 提交 · 关键代码位置） | 读数（2026-12-11 主机级） |
 |---|---|---|
-| **shadow-desktop** | [`shadow-desktop/`](shadow-desktop/) | Tauri 2 + React 19 桌面端。**桌面主进程内嵌**大脑（端脑 + 叶区 + 单一 neuron，不是独立进程）；由桌面 Rust 侧起那张面，绑 `127.0.0.1:60080`。 |
-| **shadow-mobile** | [`shadow-mobile/`](shadow-mobile/) | Flutter 3.47.8 + shadcn_ui 移动端。Android 进程内嵌 `libencephalon.so`（大脑 + 端脑 + 叶区），那张面由 .so 起、端口经 JNI 取回（随机端口）。 |
-| **shadow-esp32** | [`shadow-esp32/`](shadow-esp32/) | Zephyr 边缘客户端（v0.x 概念阶段），mDNS `_shadow._tcp` + A2A（JSON-RPC）。 |
-| **benchmark** | [`benchmark/`](benchmark/) | 性能基准与三方对照报告。 |
-| **brand** | [`brand/`](brand/) | 品牌几何真相源 + logo / 平台图标 / **虚拟形象**生成器。 |
-| **scripts** | [`scripts/`](scripts/) | 跨端守门员与生成器（链路 / 能力清单 / 设计 token / 导航 / 品牌）。 |
+| ① **模型从国内镜像下载**（魔搭优先）· **断了能续** · 下完即用 · 权重按 **sha256** 对账 | 模型源优先级：neuron `bc3b5dc` → `src/models/supported.rs:66`（`SOURCE_PRIORITY = ["modelscope","hf-mirror","huggingface"]`）；续传：neuron `bc3b5dc` → `src/models/resumable.rs`（Range ＋ `.part` 游标）；对账：`scripts/neuron-bundled-models.json`（`ccff464c`，逐条钉 sha256／bytes／许可／上游）＋ `scripts/fetch-bundled-models.mjs:116-122`（对不上就删掉并以退出码 2 失败）；判据：`scripts/check-neuron-model-download.mjs`（`11a1c532`） | **15/15 绿**（N3 续传／N6 下完即用／N9–N12 源与计划） |
+| ② **大脑地址**可配、可持久（换台机器接同一套大脑由你决定） | `shadow-desktop/src/stores/telencephalonStore.ts:90`（`setBaseUrl` 同步 client；引入 `2d8f62e1`／最近改动 `ffd57a21`）＋ `:185` `onRehydrateStorage`（重启复原）；设置页 `shadow-desktop/src/pages/TelencephalonStatusPage.tsx`（`5b1703f4`） | 客户端地址面在位（端脑状态面 ＋ store 持久化） |
+| ③ 记忆**按身份分桶**、检索按租户隔离；**保留期**可配、可一键清空 | 分桶：hippocampus `bac063c` → `hippocampus-storage/src/lance/dataset.rs:75`（`tenant_id` 是不许为空的顶层列，不塞在 metadata JSON 里）；客户端把「身份」接到「租户」：`shadow-desktop/src/stores/memoryStore.ts:214`（人格 id 即租户）＋ `shadow-desktop/src/lib/hippocampusClient.ts:119`（「一个海马体、多个灵魂」）；判据：`scripts/check-tenant-source.mjs`（`49a97236`）／`scripts/check-memory-retention.mjs`（`2a8e7f00`）／`scripts/check-memory-layer-surface.mjs`（`72564cc9`） | **4/4 绿**（租户来源）＋ **8/8 绿**（保留期）＋ **5/5 绿**（记忆层） |
+| ④ **零信任**的**承载级实现**已在（客户端代理 ＋ 双面挂载） | 双面挂载：encephalon `befc606` → `src/ziti.rs`；桌面客户端代理：`shadow-desktop/src-tauri/src/telencephalon_http.rs:287`（`199db6d3`）；设置面：`shadow-desktop/src/components/settings/ZitiClientCard.tsx`（`ae768414`）；线路层：`ziti-rust/crates/ziti-v2`；判据：`scripts/check-ziti-face.mjs`（`54aaed48`） | ⚠️ 承载级实现已在，**网络本身未跑过**（见第 6 节） |
 
-## 🎨 一份真相源，两端投影
+## 4. 怎么跑起来 / Run it
 
-| 真相源 | 投影产物 |
-|---|---|
-| [`design-tokens.json`](design-tokens.json) | `shadow-desktop/src/styles/tokens.css`、`src/styles/accent.g.ts`、`shadow-mobile/lib/theme/app_tokens.g.dart`、`lib/theme/shad_scheme.g.dart`（`scripts/gen_tokens.mjs`） |
-| [`agent-surface.json`](agent-surface.json) | 能力清单与两端导航：`src/navigation/nav.g.ts`、`shadow-mobile/lib/navigation/nav.g.dart`（`scripts/gen_nav.mjs`） |
-| [`brand/geom.mjs`](brand/geom.mjs) | 产品 logo 与全套平台图标（`brand/gen-logo.mjs`、`brand/gen-icons.mjs`） |
+**前置**：兄弟仓必须放在**与本仓同级**的目录（`../encephalon`、`../telencephalon`、`../synapse`、`../hippocampus`、`../neuron`…）⇒ ⇒ 桌面端的 Rust 侧是 path 依赖（`shadow-desktop/src-tauri/Cargo.toml` 直接依赖 `encephalon` 与 `synapse`，端脑／海马体／叶区／neuron 由 `encephalon` 传递引入）⇒ ⇒ 放错位置 ⇒ ⇒ 依赖解析不到。
 
-统一的是**语义**（色彩、节奏、命名、能力名），分叉的是**容器形态**（桌面 WebView vs Android 原生）。两端不是「长得一样」，是「说同一种话」。
-
-## 🧠 核心特性 / Core Features
-
-- **统一链路** — 两端都走 大脑 → 端脑 → 叶区；意图路由、工具调用、工作流、人格注入都在链路上。
-- **进程内大脑** — 桌面端 `encephalon::Embedded::boot()`，移动端 `libencephalon.so`；推理实例只有一个（neuron，router-only 挂在脑面上，不自己监听端口）。
-- **长时记忆** — 海马体挂在**大脑那张面**的 `/hippocampus/*`（端脑 boot 时建的那份状态）；人设与主题色可以写成 `dimension=agent` 的记忆（⚠️ **维度值只收小写**：`agent` / `user` / `session` / `resources`，写成 `Agent` 会被海马体以 `Invalid dimension` 拒收）。
-- **外观可定制** — 主题色、玻璃强度、对话框背景都是运行时变量；品牌色是**用户可覆盖的槽位**，影子本身保持中性。
-- **对话为主** — 对话是两端唯一主干与默认落地页；语音 / 直播 / 客服是对话的**形态**，不是并列 tab。
-- **可执行的跨端契约** — 仓内 **62 道** `check-*.mjs` 闸，其中 **26 道**接在 `ci.yml` 里：通信链路、能力清单、设计 token 漂移、导航漂移、品牌资产漂移……闸的结论**带分母**（真判 N ｜ 判不了 K ｜ 红 M）⇒ ⇒ 「绿」这个字不含量。
-
-## 📚 文档 / Documentation
-
-| 文档 | 内容 |
-|---|---|
-| [`AGENTS.md`](AGENTS.md) | 唯一知识库（canonical）：架构决定、坑、验证记录。**改动前先读它。** |
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | 平台架构：链路、组件职责、端口、协议。 |
-| [`docs/superpowers/architecture/`](docs/superpowers/architecture/) | **多数是带日期的设计/审计/实测快照**（28 份里只有 5 份还能当现状读）⇒ ⇒ 逐份状态见 [`INDEX.md`](docs/superpowers/architecture/INDEX.md)，**先看它再点进任何一份**。 |
-| [`docs/superpowers/specs/`](docs/superpowers/specs/) · [`plans/`](docs/superpowers/plans/) · [`scenarios/`](docs/superpowers/scenarios/) | **历史设计记录**（2026-03 ～ 2026-09，44 份），按日期存档，描述的是**当时**的决策，不是现状。 |
-
-> 现状与历史记录冲突时，以 `AGENTS.md` + `ARCHITECTURE.md` 为准。`docs/superpowers/architecture/` 里那几份标着 ✅ 的现行文档，也只对它们各自的主题负责（视觉语言、logo、门/闸治理、flow::learner 对照）。
-
-## 🧪 本地校验 / Local checks
+### 桌面端（`shadow-desktop/`）
 
 ```bash
-# 仓根：跨端守门员 + 生成物漂移
-node scripts/check-brain-chain.mjs      # 通信链路 9 条规则
-node scripts/check-agent-surface.mjs    # 能力清单 ↔ 两端路由 ↔ 手写色值
-node scripts/gen_tokens.mjs --check     # 设计 token 漂移
-node scripts/gen_nav.mjs --check        # 导航结构漂移
-node brand/gen-icons.mjs --check        # 品牌资产漂移
-node brand/gen-avatar.mjs --check       # 虚拟形象资产漂移
+pnpm install
+pnpm tauri dev          # 起桌面端（大脑在主进程内）
+pnpm dev:web            # 只跑前端（浏览器壳）
+```
 
-# 桌面端
-cd shadow-desktop
+校验：
+
+```bash
 pnpm exec tsc --noEmit
 pnpm exec vitest run
 pnpm build:web
 cargo check --tests --manifest-path src-tauri/Cargo.toml
-
-# 移动端（不要并发跑两个 flutter 命令）
-cd shadow-mobile
-flutter analyze --no-fatal-infos --no-fatal-warnings
-flutter test
 ```
 
-桌面端是**进程内**跑大脑的（不是独立 sidecar 进程）：它的 Rust 侧直接 path 依赖两个兄弟仓 —— `encephalon` 与 `synapse`；端脑 / 海马体 / 叶区 / neuron 都由 `encephalon` **传递**引入（`encephalon/Cargo.toml` 里才有 `../telencephalon`）。克隆后需要把兄弟仓放在**与本仓同级**的目录（`../<repo>`），否则 path 依赖解析不到。
+### 移动端（`shadow-mobile/`）
 
-## 🤝 贡献 / Contributing
+Flutter **3.47.8**（Dart 3.13.7，与 CI 一致）＋ JDK 17 ＋ Android SDK（compileSdk 36、NDK `30.0.14904198`、CMake `3.22.1`）。
 
-改动前先读 [`AGENTS.md`](AGENTS.md)。跨端改动要**同时**改两端并跑齐上面的守门员；生成物（token / 导航 / 图标）改完必须重跑生成器，CI 会查漂移。
+```bash
+flutter pub get
+flutter analyze --no-fatal-infos --no-fatal-warnings
+flutter test
+flutter build apk --debug        # → build/app/outputs/flutter-apk/app-debug.apk
+```
 
-## 📝 License
+⚠️ APK 里的 `libencephalon.so` 必须**逐 ABI** 备齐（当前只发 `arm64-v8a` 与 `x86_64`）⇒ ⇒ 否则装得上、跑起来却**没有那个运行时**（表现为功能静默消失，不是崩溃）。
 
-Apache License 2.0
+### 边缘端（`shadow-esp32/`）
+
+Zephyr 4.4.x ＋ west（`west build`），板级 `esp32s3_devkitc` ⇒ ⇒ 这一端是 **thin client**，模型跑在端脑／neuron 那一侧。详见 [`shadow-esp32/README.md`](shadow-esp32/README.md)。
+
+### 一键起栈（Linux）
+
+[`scripts/start-dev.sh`](scripts/start-dev.sh) 能把整栈拉起来（`--mobile` / `--web` / `--status` / `--stop`）⇒ ⇒ 它是 **bash 脚本**（面向 Linux 那台开发机）⇒ ⇒ Windows 本机请用上面各自端的命令。
+
+## 5. 门与开发流 / Gates & release
+
+- **仓内 118 道** `scripts/check-*.mjs` 闸（含本刀新增的 README 措辞闸）＋ **43 个** workflow（`.github/workflows/`）⇒ ⇒ 「绿」这个字**不含量**：每盏灯的结论都**带分母**（真判 N ｜ 判不了 K ｜ 红 M）。
+- **本地跑一道闸**：
+
+```bash
+node scripts/run-gate-once.mjs scripts/check-brain-chain.mjs     # 退出码 0 绿／1 红；2（判不了）被转成显眼提示
+node scripts/run-gate-once.mjs --strict scripts/check-xxx.mjs    # 原样透传退出码
+node scripts/check-readme-claims.mjs --self-test                # 证明这道闸真的会红
+```
+
+- **生成物漂移**（改了真相源必须重跑生成器）：
+
+```bash
+node scripts/gen_tokens.mjs --check
+node scripts/gen_nav.mjs --check
+node brand/gen-icons.mjs --check
+node brand/gen-avatar.mjs --check
+```
+
+- **判读通道**：闸步走 `run-gate-once` ⇒ ⇒ 结论落盘 ⇒ ⇒ `scripts/lib/gate-tally.mjs --report` 汇总 ⇒ ⇒ 「带分母的绿灯」。分母纪律的守门人：`scripts/check-gate-tally-coverage.mjs`（**有闸但没分母**＝新增即错）。
+- **发布**：推 `v*` 标签 ⇒ ⇒ [`.github/workflows/release.yml`](.github/workflows/release.yml) 先过 Rust 防线（`cargo check` / `test` / `clippy`）⇒ ⇒ 三个桌面平台的 Tauri 包 ＋ Android APK ⇒ ⇒ 同一个 Release（[Releases 页面](https://github.com/iBLOC/shadow/releases/latest)）⇒ ⇒ 桌面端自动更新从该页取 `latest.json`。
+- **加一道新闸的规矩**（本刀自己就是这么加的）：① 接线面**独立成 workflow**（`ci.yml` 是共享文件）⇒ ⇒ ② 闸步走 `run-gate-once` ＋ ③ job 有分母汇总 ＋ ④ 闸自带 `--self-test`（含负控）。
+
+## 6. 已知缺口（三档）
+
+### 6.1 ✅ 已具备可承诺
+
+就是第 3 节那四件事 ⇒ ⇒ 本节不重复列，避免两处各判各的。
+
+### 6.2 🟡 规划中（未上线：依赖哪一笔提交）
+
+- **局域网内**从家里那台机器取模型文件 —— 🟡 **规划中**（模型文件分发：清单面、Range 字节面、种子节点选择、架构／版本前置判定都还没有）⇒ ⇒ 可写「设计已定稿」，**不能写「已能共享」**（设计稿 `1e216a6a` §5.1）。
+- **跨网络推理路由**（把请求送到对端那台大脑去算）—— 🟡 **规划中**（共享授权闸、算力节点选择、过载降级都还没有）（设计稿 `1e216a6a` §5.2）。
+- **公共记忆区**／私人记忆区（按人分公私区）—— 🟡 **规划中**（已提交树里没有可见域字段：记忆只有 `tenant_id` 一维）（设计稿 `1e216a6a` §5.3）。
+- 两台大脑互相发现 —— 🟡 **规划中**（那条链 2026-12-04 已整条删除，闸翻成**负向锚**：`scripts/check-lan-discovery.mjs`，`a43f501e`）。
+- 配对 / 按能力项的授权 / 网络白名单 / 多人共用一台推理实例的隔离与配额 —— 🟡 **规划中**（设计稿 §2.4／§2.5／§6）。
+- 独立服务端对局域网的**入站鉴权** —— 🟡 **规划中**（现在只有一层 CORS，没有入站令牌校验）。
+- 端脑的 ACL 控制面接线、一台机器多账号 —— 🟡 **规划中**（`src/acl` 已提交但**未接线**）。
+- 零信任的 enrollment（发身份文件）与「不可用时显式失败」 —— 🟡 **规划中**。
+
+### 6.3 ⚪ 未测到 ＋ 原因
+
+- **零信任网络本身本仓一次都没跑过**（今天没有 controller ＋ edge router）⇒ ⇒ 只能说「承载级实现已在，网络未验」，**不能写成「已通」**（`encephalon@befc606` → `src/ziti.rs` 模块头自陈）。
+- **一处已登记的跨租户回落**：海马体自陈「`GraphDecisionStore::get` 在本租户未命中时回落扫描所有租户」⇒ ⇒ `GET /api/decisions/{id}` 仍可能返回他人的决策 ⇒ ⇒ **隔离性今天不能这么承诺**（`hippocampus@bac063c` → `hippocampus-server/src/auth.rs:86-92`）。
+- **注入侧没有二次过滤**：检索侧按租户过滤了，但注入前没有第二道可见域过滤 ⇒ ⇒ 这是「公共区／私人区」落地时必须补的那一格。
+- **ESP32 固件的单元测试为零**（`tests/` 目录不存在）⇒ ⇒ 那一端只过 `west build`。
+- **本刀还没上 CI** ⇒ ⇒ 本刀所有读数都是**主机级**／**CI 布局级** ⇒ ⇒ 不许说「CI 上它绿了」。
+
+## 7. 文档索引
+
+| 文档 | 内容 |
+|---|---|
+| [`AGENTS.md`](AGENTS.md) | **唯一知识库（canonical）**：台账、架构决定、坑、验证记录。**改动前先读它。** |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | 平台架构：链路、组件职责、端口、协议。 |
+| [`docs/superpowers/architecture/INDEX.md`](docs/superpowers/architecture/INDEX.md) | 架构文档索引（多数是带日期的快照）⇒ ⇒ **先看它再点进任何一份**。 |
+| [`docs/superpowers/specs/`](docs/superpowers/specs/) · [`plans/`](docs/superpowers/plans/) · [`scenarios/`](docs/superpowers/scenarios/) | 历史设计记录（描述的是**当时**的决策，不是现状）。 |
+| `docs/superpowers/landing/2026-12-11-landing-user-stories-family-lan-sharing.md` | 落地页用户故事底稿（逐能力标注状态与出处）—— **未上线**：依赖 `6fa26425`（分支 `feat/landing-user-stories-20261211`）。 |
+| `landing/` ＋ `scripts/check-landing-claims.mjs` | 对外落地页与其措辞闸 —— **未上线**：依赖 `b8668251`（分支 `feat/landing-page-20261211`）。 |
+
+> 现状与历史记录冲突时，以 `AGENTS.md` ＋ `ARCHITECTURE.md` 为准。
+
+## 8. 许可与联系
+
+- **许可**：仓根**当前没有** `LICENSE` 文件（`git ls-files` 里只有第三方目录自带的许可）⇒ ⇒ 许可条款**待定** ⇒ ⇒ 本 README **不代声明**。
+- **联系**：GitHub 组织 `iBLOC` —— 问题与讨论走本仓的 Issues／Discussions；下载与发行走 [Releases 页面](https://github.com/iBLOC/shadow/releases/latest)。
+
+## 9. 贡献 / Contributing
+
+改动前先读 [`AGENTS.md`](AGENTS.md)。跨端改动要**同时**改两端并跑齐第 5 节的守门员；生成物（token／导航／图标／虚拟形象）改完必须重跑生成器，CI 会查漂移。**每一条对外承诺都要有出处**（文件 ＋ 提交 ＋ 代码位置）—— 这一条由 `scripts/check-readme-claims.mjs` 钉住。

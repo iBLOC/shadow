@@ -1,0 +1,55 @@
+name: readme-claims
+
+# ⚠ **它守的是什么** —— README 是**对外**的项目首页 ⇒ ⇒ 它写的每一句都是承诺
+#   ⇒ ⇒ 所以它和落地页一样需要一把尺子：禁语与自吹不许出现、每条承诺要有
+#   出处（文件 ＋ 提交 ＋ 代码位置）、规划中的能力必须带标签、缺口三档必须齐全。
+#   判据：scripts/check-readme-claims.mjs（六族 R1–R6，含 --self-test 负控）。
+#
+# ⚠ **为什么单独成文件**（与 neuron-engine-coverage.yml 同理）：ci.yml 是**共享文件**
+#   （并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ 接线面**零共享**。
+#
+# ⚠ **判据源全在本仓目录树内**（README.md ＋ 闸自身）⇒ ⇒ CI 上必真判，
+#   不需要检出兄弟仓 ⇒ ⇒ 不会「因为检不出来」而把一格读成绿的。
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{github.workflow}}-${{github.ref}}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: README 措辞闸（承诺出处 ＋ 缺口三档 ＋ 自检）
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # ⚠ 判读落盘路径（**仓外**）—— 落在仓根会污染被测面。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+        with:
+          path: shadow
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # ⚠ **两步都要跑** —— 判据自检（证明这道闸**真的会红**）＋ 真判。
+      - name: 闸自检（注入违规必须恰好红）
+        run: node shadow/scripts/check-readme-claims.mjs --self-test
+
+      - name: README 措辞闸（真判）
+        run: node shadow/scripts/run-gate-once.mjs --strict scripts/check-readme-claims.mjs
+
+      # ⚠ 收尾：把这一盏灯「绿得有多真」写出来（真判 N ｜ 判不了 K ｜ 红 M）。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node shadow/scripts/lib/gate-tally.mjs --report
