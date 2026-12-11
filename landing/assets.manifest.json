@@ -1,0 +1,35 @@
+{
+  "_note": [
+    "落地页的资产映射 —— **唯一真相源是 brand/**（页面上不许出现二进制副本）。",
+    "landing/build.mjs 按这张表把 brand/ 下的资产复制进 landing/dist/assets/。",
+    "scripts/check-landing-claims.mjs 按这张表核对：源文件在不在、摘要与 brand/avatar/manifest.json 的钉死值对不对得上。",
+    "⇒ ⇒ 表与 brand/avatar/manifest.json 漂了 ⇒ ⇒ 闸当场红（不许靠放宽判据让红消失）。"
+  ],
+  "version": 1,
+  "assets": [
+    {
+      "key": "hero",
+      "out": "shadow-hero.jpg",
+      "source": "brand/avatar/shadow-hero.jpg",
+      "pinnedSha256": "e2453da23470fc90a43ca18b2470906f6896cdb54012c7f644532fbea4faca71",
+      "pinnedBytes": 974884,
+      "note": "横幅长图（定稿产物，锁在 brand/avatar/manifest.json 里）"
+    },
+    {
+      "key": "square",
+      "out": "shadow-avatar-square.png",
+      "source": "brand/avatar/shadow-avatar-square.png",
+      "pinnedSha256": "efbfb9fc523ed39f49a328665495239056e0ab8b4d4665222e58cdc20321f1bf",
+      "pinnedBytes": 566598,
+      "note": "方图头像（由 brand/gen-avatar.mjs 从原画投影）"
+    },
+    {
+      "key": "logo",
+      "out": "shadow-logo.svg",
+      "source": "brand/logo/arc-night.svg",
+      "pinnedSha256": null,
+      "pinnedBytes": null,
+      "note": "产品 logo 夜版（SVG，矢量，体积可忽略）"
+    }
+  ]
+}

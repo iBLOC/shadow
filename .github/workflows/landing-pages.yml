@@ -1,0 +1,121 @@
+name: Landing Pages
+
+# ⚠️ **它守的是什么** —— 落地页（对外宣传页）的**发布链**：
+#   ❶ 措辞闸先过（禁语不许出现、规划中项必须带标签、每条承诺要有代码出处）；
+#   ❷ 品牌资产从 brand/ 复制并逐个核对 sha256（不落二进制副本进 git）；
+#   ❸ 产物喂给 GitHub Pages（Actions 源 ⇒ ⇒ URL ＝ https://ibloc.github.io/shadow/）。
+#
+# ⚠️ **为什么单独成文件**（与其它闸的 workflow 同理）：ci.yml 是**共享文件**
+#   （并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ 接线面**零共享**。
+#
+# ⚠️ **发布要用户点头** —— 本 workflow 只在 **master 上** 且**用户手动触发**
+#   （workflow_dispatch）时才发布 ⇒ ⇒ 合并进 master **不会**自动上线。
+#   ⇒ ⇒ 「合了 master 就上线了」这件事不会发生。
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'landing/**'
+      - '.github/workflows/landing-pages.yml'
+  pull_request:
+    branches: [master]
+    paths:
+      - 'landing/**'
+      - '.github/workflows/landing-pages.yml'
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: '发布到 GitHub Pages（不勾＝只构建校验，不上线）'
+        type: boolean
+        default: false
+        required: false
+
+concurrency:
+  group: landing-pages-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+permissions:
+  contents: read
+
+jobs:
+  landing-claims:
+    name: Landing claims gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # ⚠️ 判读落盘路径（**仓外**）—— 落在仓根会污染被测面。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ **两步都要跑** —— 判据自检（证明这道闸**真的会红**）＋ 真判。
+      - name: 落地页措辞不许漂（真判）
+        run: node scripts/run-gate-once.mjs --strict scripts/check-landing-claims.mjs
+
+      - name: 落地页措辞不许漂（自检）
+        run: node scripts/check-landing-claims.mjs --self-test
+
+      # ⚠️ 品牌资产核对（摘要与 brand/avatar/manifest.json 钉死的值一致）。
+      - name: 品牌资产摘要核对
+        run: node landing/build.mjs --check
+
+      # ⚠️ 收尾：把这一盏灯「绿得有多真」写出来（真判 N ｜ 判不了 K ｜ 红 M）。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report
+
+  build:
+    name: Build landing site
+    needs: [landing-claims]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: 构建落地页产物
+        run: node landing/build.mjs
+
+      - name: 上传产物
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: landing/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: [build]
+    # ⚠️ **只在用户手动触发且勾了 deploy 时才发布** ⇒ ⇒ 合并进 master 不会自动上线。
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      inputs.deploy == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: 发布摘要
+        run: |
+          echo "## Landing site deployed" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **URL**: https://ibloc.github.io/shadow/" >> $GITHUB_STEP_SUMMARY
+          echo "- **Commit**: ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
