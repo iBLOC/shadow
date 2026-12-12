@@ -108,13 +108,13 @@
       "id": "desktop.telencephalon_status",
       "feature": "端脑连接／状态页",
       "end": "desktop",
-      "surface": "shadow-desktop/src/pages/TelencephalonStatusPage.tsx",
+      "surface": "shadow-desktop/src/pages/EncephalonStatusPage.tsx",
       "means": [
         "unit"
       ],
       "status": "covered",
       "evidence": [
-        "shadow-desktop/tests/pages/TelencephalonStatusPage.test.tsx"
+        "shadow-desktop/tests/pages/EncephalonStatusPage.test.tsx"
       ]
     },
     {
@@ -466,14 +466,14 @@
       "id": "desktop.endbrain_tasks_live",
       "feature": "端脑任务真运行档",
       "end": "desktop",
-      "surface": "shadow-desktop/tests/lib/endbrainTasksLive.test.ts",
+      "surface": "shadow-desktop/tests/lib/encephalonTasksLive.test.ts",
       "means": [
         "unit",
         "device"
       ],
       "status": "device",
       "evidence": [
-        "shadow-desktop/tests/lib/endbrainTasksLive.test.ts"
+        "shadow-desktop/tests/lib/encephalonTasksLive.test.ts"
       ],
       "gap": "describe.skipIf(!LIVE) ⇒ 默认跳过（mock 档不校验请求体）"
     },
@@ -852,7 +852,7 @@
       "id": "mobile.endbrain_access",
       "feature": "端脑接入（地址／门／钥匙／租户）",
       "end": "mobile",
-      "surface": "shadow-mobile/lib/services/endbrain_endpoint.dart",
+      "surface": "shadow-mobile/lib/services/encephalon_endpoint.dart",
       "means": [
         "unit"
       ],
@@ -1033,13 +1033,13 @@
       "id": "mobile.endbrain_integration",
       "feature": "真机联调族（端脑真字节）",
       "end": "mobile",
-      "surface": "shadow-mobile/integration_test/endbrain_test_endpoint.dart",
+      "surface": "shadow-mobile/integration_test/encephalon_test_endpoint.dart",
       "means": [
         "device"
       ],
       "status": "wrong",
       "evidence": [
-        "shadow-mobile/integration_test/endbrain_test_endpoint.dart"
+        "shadow-mobile/integration_test/encephalon_test_endpoint.dart"
       ],
       "gap": "闸本身正确（没配⇒跳过／配了探不通⇒红）⇒ 探活路由本刀已修（先 /healthz 再回落 /health ⇒ 真端脑 200）⇒ ⇒ 真机上闸**正确认出端脑在**、测试体真跑 ⇒ ⇒ 但六个用例文件打的是 2026-11-03 已删的旧方言路由（/api/providers、/api/skills、/api/agents、/api/tasks、/api/mcp/servers、/api/conversations、GET /api/memory/search）⇒ ⇒ 对**任何**真端脑都 404 ⇒ ⇒ 这一族对着真端脑恒红（⚠️ 桌面 prefrontalClient.ts 那条**不是**同一件事：那是**前额叶的方言**，端点映射表登记为 `differs`＝已知分歧，不许当缺陷）"
     }

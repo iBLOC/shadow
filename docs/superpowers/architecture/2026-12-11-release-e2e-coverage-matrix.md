@@ -55,7 +55,7 @@
 | 模型管理 | desktop | `shadow-desktop/src/pages/ModelsPage.tsx` | 单元／组件测试、e2e-ui（Playwright） | **已覆盖** | `shadow-desktop/tests/pages/ModelsPage.test.tsx`<br>`shadow-desktop/tests/e2e-ui/models.spec.ts` | — |
 | 记忆／资源管理 | desktop | `shadow-desktop/src/pages/MemoryPage.tsx` | 单元／组件测试 | **已覆盖** | `shadow-desktop/tests/pages/MemoryPage.test.tsx` | — |
 | 设置页（多 section） | desktop | `shadow-desktop/src/pages/SettingsPage.tsx` | 单元／组件测试、e2e-ui（Playwright） | **已覆盖** | `shadow-desktop/tests/pages/SettingsPage.test.tsx`<br>`shadow-desktop/tests/e2e-ui/settings.spec.ts` | — |
-| 端脑连接／状态页 | desktop | `shadow-desktop/src/pages/TelencephalonStatusPage.tsx` | 单元／组件测试 | **已覆盖** | `shadow-desktop/tests/pages/TelencephalonStatusPage.test.tsx` | — |
+| 端脑连接／状态页 | desktop | `shadow-desktop/src/pages/EncephalonStatusPage.tsx` | 单元／组件测试 | **已覆盖** | `shadow-desktop/tests/pages/EncephalonStatusPage.test.tsx` | — |
 | 发现（Shadow 节点） | desktop | `shadow-desktop/src/pages/DiscoveryPage.tsx` | 单元／组件测试、e2e-ui（Playwright） | **已覆盖** | `shadow-desktop/src/pages/__tests__/DiscoveryPage.gating.test.tsx`<br>`shadow-desktop/tests/e2e-ui/discovery.spec.ts` | — |
 | MCP 管理 | desktop | `shadow-desktop/src/pages/MCPPage.tsx` | 单元／组件测试、e2e-ui（Playwright） | **已覆盖** | `shadow-desktop/tests/pages/MCPPage.test.tsx`<br>`shadow-desktop/tests/e2e-ui/mcp.spec.ts` | — |
 | 技能 | desktop | `shadow-desktop/src/pages/SkillsPage.tsx` | 单元／组件测试、e2e-ui（Playwright） | **已覆盖** | `shadow-desktop/tests/pages/SkillsPage.test.tsx`<br>`shadow-desktop/tests/e2e-ui/skills.spec.ts` | — |
@@ -84,7 +84,7 @@
 | 飞书 MCP 客户端 | desktop | `shadow-desktop/src-tauri/src/feishu_mcp/client.rs` | — | **空** | — | client.rs 无 mod tests（mod.rs 有 6 条） |
 | Tauri 命令注册中枢（lib.rs） | desktop | `shadow-desktop/src-tauri/src/lib.rs` | — | **空** | — | 1959 行的命令中枢，mod tests {} 里一条 #[test] 都没有 |
 | 通知（提醒）真端脑档 | desktop | `shadow-desktop/tests/lib/reminderNotificationsLive.test.ts` | 单元／组件测试、真机 integration_test/／test_driver/ | **需真机** | `shadow-desktop/tests/lib/reminderNotificationsLive.test.ts` | describe.skipIf(!LIVE) ⇒ 整份默认跳过；CI 夜间 workflow 有摘要断言防它 |
-| 端脑任务真运行档 | desktop | `shadow-desktop/tests/lib/endbrainTasksLive.test.ts` | 单元／组件测试、真机 integration_test/／test_driver/ | **需真机** | `shadow-desktop/tests/lib/endbrainTasksLive.test.ts` | describe.skipIf(!LIVE) ⇒ 默认跳过（mock 档不校验请求体） |
+| 端脑任务真运行档 | desktop | `shadow-desktop/tests/lib/encephalonTasksLive.test.ts` | 单元／组件测试、真机 integration_test/／test_driver/ | **需真机** | `shadow-desktop/tests/lib/encephalonTasksLive.test.ts` | describe.skipIf(!LIVE) ⇒ 默认跳过（mock 档不校验请求体） |
 | 海马体资源真运行档 | desktop | `shadow-desktop/tests/lib/resourcesLive.test.ts` | 单元／组件测试、真机 integration_test/／test_driver/ | **需真机** | `shadow-desktop/tests/lib/resourcesLive.test.ts` | describe.skipIf(!LIVE) ⇒ 默认跳过 ⇒ CI 无防 ⇒ 跳过＝绿 |
 | Tauri 集成测试（src-tauri/tests/） | desktop | `shadow-desktop/src-tauri/tests/asr_engine_probe.rs` | 单元／组件测试、真机 integration_test/／test_driver/ | **需真机** | `shadow-desktop/src-tauri/tests/asr_engine_probe.rs` | CI 只跑 cargo test --lib ⇒ 三个集成测试不在 CI |
 | 对话（聊天／发消息／流式） | mobile | `shadow-mobile/lib/screens/chat_screen.dart` | 单元／组件测试 | **已覆盖** | `shadow-mobile/test/widget/chat_screen_test.dart` | — |
@@ -112,7 +112,7 @@
 | 唤醒词 | mobile | `shadow-mobile/lib/services/wake_word_service.dart` | 单元／组件测试 | **已覆盖** | `shadow-mobile/test/unit/wake_word_service_test.dart` | — |
 | AG-UI 客户端＋工具 | mobile | `shadow-mobile/lib/agui/agui_client.dart` | 单元／组件测试 | **已覆盖** | `shadow-mobile/test/unit/agui_client_test.dart` | — |
 | 无障碍（读屏／滑动／长按） | mobile | `shadow-mobile/lib/services/capabilities/accessibility_ops.dart` | 单元／组件测试、真机 integration_test/／test_driver/ | **已覆盖** | `shadow-mobile/test/unit/flutter_semantics_tree_test.dart`<br>`shadow-mobile/integration_test/a11y_mobile_use_test.dart` | — |
-| 端脑接入（地址／门／钥匙／租户） | mobile | `shadow-mobile/lib/services/endbrain_endpoint.dart` | 单元／组件测试 | **已覆盖** | `shadow-mobile/test/unit/endbrain_endpoint_test.dart` | — |
+| 端脑接入（地址／门／钥匙／租户） | mobile | `shadow-mobile/lib/services/encephalon_endpoint.dart` | 单元／组件测试 | **已覆盖** | `shadow-mobile/test/unit/endbrain_endpoint_test.dart` | — |
 | 提醒收件箱 | mobile | `shadow-mobile/lib/services/reminder_inbox.dart` | 单元／组件测试 | **有但不对** | `shadow-mobile/test/unit/reminder_inbox_test.dart` | live 档整份默认跳过（SHADOW_LIVE_ENDBRAIN != 1）⇒ 移动端单看恒为空跑 |
 | 通知点回 App／后台常驻 | mobile | `shadow-mobile/lib/services/background/background_run_service.dart` | 单元／组件测试 | **有但不对** | `shadow-mobile/test/unit/notification_entry_route_test.dart` | 只读源码文本做字符串计数 ⇒ 不是行为断言 |
 | 声纹注册 | mobile | `shadow-mobile/lib/services/voiceprint_client.dart` | 单元／组件测试 | **有但不对** | `shadow-mobile/test/widget/voiceprint_section_test.dart` | _FakeRecorder 替身 ⇒ 真麦克风面没被测 |
@@ -127,7 +127,7 @@
 | 本体浏览器页 | mobile | `shadow-mobile/lib/screens/ontology_browser_screen.dart` | — | **空** | — | 零引用（连文件都没被 import） |
 | 直播 | mobile | `shadow-mobile/lib/screens/livestream_screen.dart` | — | **空** | — | 零引用（产品明确「入口隐藏」⇒ 有意为空，不是遗漏） |
 | 智能客服 | mobile | `shadow-mobile/lib/screens/customer_service_screen.dart` | — | **空** | — | 零引用（产品明确「入口隐藏」⇒ 有意为空，不是遗漏） |
-| 真机联调族（端脑真字节） | mobile | `shadow-mobile/integration_test/endbrain_test_endpoint.dart` | 真机 integration_test/／test_driver/ | **有但不对** | `shadow-mobile/integration_test/endbrain_test_endpoint.dart` | 闸本身正确（没配⇒跳过／配了探不通⇒红）⇒ 但探的是 /health ⇒ 真端脑回 403 ⇒ 永远红；且六个用例文件打的是 2026-11-03 已删的旧方言路由（/api/providers、/api/memory/search）⇒ 真端脑一律 404 |
+| 真机联调族（端脑真字节） | mobile | `shadow-mobile/integration_test/encephalon_test_endpoint.dart` | 真机 integration_test/／test_driver/ | **有但不对** | `shadow-mobile/integration_test/encephalon_test_endpoint.dart` | 闸本身正确（没配⇒跳过／配了探不通⇒红）⇒ 但探的是 /health ⇒ 真端脑回 403 ⇒ 永远红；且六个用例文件打的是 2026-11-03 已删的旧方言路由（/api/providers、/api/memory/search）⇒ 真端脑一律 404 |
 ## 3 · 缺口清单（**这 25 条就是发布前那一刀要拦的**）
 
 ### 3.1 · 桌面端页面零引用（10 条）
@@ -183,7 +183,7 @@
 | `shadow-desktop/tests/e2e-ui/global-setup.ts:435-441` | 端脑起不来 ⇒ 只 `console.warn` ⇒ 步骤仍绿 | **登记为「有但不对」** |
 | `shadow-mobile/test/unit/{brain_model_defaults_live,endbrain_task_face_live,reminder_inbox_live}_test.dart` | 缺环境变量 ⇒ **整份 live 档全跳** | **登记为「有但不对」**（提醒收件箱已入 §3.3） |
 | `shadow-mobile/test/unit/chat_provider_agui_test.dart:309-317` | 缺 `AGUI_LIVE_SSE` ⇒ 跳过 | 登记 |
-| `shadow-mobile/integration_test/endbrain_test_endpoint.dart` | **没配 ⇒ 明确跳过；配了却探不通 ⇒ 红** ⇒ ⇒ **这一族是全仓最正确的形状** | **保留**（它是参考实现） |
+| `shadow-mobile/integration_test/encephalon_test_endpoint.dart` | **没配 ⇒ 明确跳过；配了却探不通 ⇒ 红** ⇒ ⇒ **这一族是全仓最正确的形状** | **保留**（它是参考实现） |
 
 ### 4.2 · 「端脑地址蒙端口」（写死端口，不读真实运行端口）
 
@@ -242,7 +242,7 @@
 
 ⚠️ **地址不许蒙** —— `ENDBRAIN_URL` **无默认端口**；
 **没配 ⇒ 明确跳过**（说清为什么）／**配了却探不通 ⇒ 红**。
-⇒ ⇒ 判据在 `shadow-mobile/integration_test/endbrain_test_endpoint.dart`（单一真源）。
+⇒ ⇒ 判据在 `shadow-mobile/integration_test/encephalon_test_endpoint.dart`（单一真源）。
 
 ### 5.2 · 这一刀量到的读数（**主机级 ＋ 真机级**）
 

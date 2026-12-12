@@ -106,11 +106,11 @@ const endpoints = Array.from(seen.values()).sort(
 const output = {
   version: 1,
   scrapedAt: new Date().toISOString(),
-  // ⚠️ **单一真源**（2026-12-10）在 `tests/support/endbrain-endpoint.ts`；
+  // ⚠️ **单一真源**（2026-12-10）在 `tests/support/encephalon-endpoint.ts`；
   //    但 `.mjs` **读不了 `.ts`**（node 的类型剥离不在 CI 的保证里）⇒ ⇒
-  //    这里留一份**记录用**的副本 ⇒ ⇒ 尺子 `tests/lib/endbrainEndpointSource.test.ts`
+  //    这里留一份**记录用**的副本 ⇒ ⇒ 尺子 `tests/lib/encephalonEndpointSource.test.ts`
   //    **逐字对账**它与真源一致 ⇒ ⇒ 漂移即红（不许两份悄悄分叉）。
-  baseUrl: process.env.SHADOW_TELENCEPHALON_URL || 'http://127.0.0.1:60080',
+  baseUrl: process.env.SHADOW_ENCEPHALON_URL || 'http://127.0.0.1:60080',
   endpointCount: endpoints.length,
   endpoints,
 };

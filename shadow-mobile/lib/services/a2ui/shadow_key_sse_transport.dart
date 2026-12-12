@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-import '../endbrain_endpoint.dart';
+import '../encephalon_endpoint.dart';
 
 /// A2UI 的扩展 URI —— **v1.0**（当前规范）。
 ///

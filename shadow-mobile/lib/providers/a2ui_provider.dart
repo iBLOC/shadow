@@ -3,7 +3,7 @@ import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/encephalon_provider.dart';
 import '../services/encephalon/encephalon_mobile_provider.dart';
-import '../services/endbrain_endpoint.dart';
+import '../services/encephalon_endpoint.dart';
 import '../services/a2ui/a2ui_agent_service.dart';
 import '../services/a2ui/local_notice_service.dart';
 

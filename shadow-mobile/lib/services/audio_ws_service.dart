@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-import 'endbrain_endpoint.dart';
+import 'encephalon_endpoint.dart';
 import 'error_reporter.dart';
 
 enum AudioWsState {

@@ -3,11 +3,11 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 import {
-  ENDBRAIN_SERVER_DEFAULT_URL,
-  endbrainServerPort,
-  endbrainServerUrl,
-  requireEndbrainUrl,
-} from '../support/endbrain-endpoint';
+  ENCEPHALON_SERVER_DEFAULT_URL,
+  encephalonServerPort,
+  encephalonServerUrl,
+  requireEncephalonUrl,
+} from '../support/encephalon-endpoint';
 
 /**
  * 端脑地址的**单一真源**尺子（2026-12-10 · 「大脑那张面改随机端口」那一刀）。
@@ -29,16 +29,16 @@ import {
  */
 
 /** 单一真源文件（相对 shadow-desktop/）。 */
-const SOURCE_REL = 'tests/support/endbrain-endpoint.ts';
+const SOURCE_REL = 'tests/support/encephalon-endpoint.ts';
 /** 本尺子自己（它天然含那两个字面量 ⇒ ⇒ 扫描时必须排除自己）。 */
-const SELF_REL = 'tests/lib/endbrainEndpointSource.test.ts';
+const SELF_REL = 'tests/lib/encephalonEndpointSource.test.ts';
 
 /** 那个默认地址的**具体值**（由尺子钉住；真源里那一份必须与它逐字一致）。 */
 const DEFAULT_URL = 'http://127.0.0.1:60080';
 /** localhost 那一份（IPv6 坑：先解析成 ::1 ⇒ ⇒ 打到没人听的地址）。 */
 const LOCALHOST_URL = 'http://localhost:60080';
 /** 端脑地址的环境变量名。 */
-const ENV_NAME = 'SHADOW_TELENCEPHALON_URL';
+const ENV_NAME = 'SHADOW_ENCEPHALON_URL';
 
 /**
  * 「读环境变量 ＋ 回落一个**写死的地址**」——**这个形状只许在真源里**。
@@ -46,7 +46,7 @@ const ENV_NAME = 'SHADOW_TELENCEPHALON_URL';
  * ⚠️ 回落**空串**（`?? ''`）是**另一族**的合法形状（tauri-e2e 那一族
  * 「没配就是没配」）⇒ ⇒ 所以判据只抓**回落一个地址**的那种。
  */
-const INLINE_FALLBACK_RE = new RegExp(ENV_NAME + "\\\\s*(?:\\\\?\\\\?|\\\\|\\\\|)\\\\s*['\"]http");
+const INLINE_FALLBACK_RE = new RegExp(ENV_NAME + "\\s*(?:\\?\\?|\\|\\|)\\s*['\"]http");
 
 /** 那六个文件**不许自己解析地址** ⇒ ⇒ 必须引那个模块。 */
 const CONSUMERS = [
@@ -126,15 +126,15 @@ describe('端脑地址的单一真源（桌面测试族）', () => {
     const src = read('tests/support/brain-api.ts');
     expect(src).not.toContain("'" + DEFAULT_URL + "'");
     expect(src).not.toContain(LOCALHOST_URL);
-    expect(src).toContain('requireEndbrainUrl');
+    expect(src).toContain('requireEncephalonUrl');
   });
 
   it('R4：那六个文件**必须引那个模块**（不许自己解析地址）', () => {
     const problems: string[] = [];
     for (const rel of CONSUMERS) {
       const src = read(rel);
-      // ⚠️ 只看**模块名**（同目录的那个是 './endbrain-endpoint'）⇒ ⇒ 不看路径形状。
-      if (!src.includes('endbrain-endpoint')) {
+      // ⚠️ 只看**模块名**（同目录的那个是 './encephalon-endpoint'）⇒ ⇒ 不看路径形状。
+      if (!src.includes('encephalon-endpoint')) {
         problems.push(rel + ' ⇒ 没有引那个单一真源');
       }
       if (src.includes('process.env.' + ENV_NAME)) {
@@ -147,27 +147,27 @@ describe('端脑地址的单一真源（桌面测试族）', () => {
   it('R5：.mjs 抓取器那份副本与真源**逐字一致**（.mjs 读不了 .ts ⇒ ⇒ 尺子代劳）', () => {
     const src = read('tests/api-contract/scrape-endpoints.mjs');
     expect(src).toContain("'" + DEFAULT_URL + "'");
-    expect(ENDBRAIN_SERVER_DEFAULT_URL).toBe(DEFAULT_URL);
+    expect(ENCEPHALON_SERVER_DEFAULT_URL).toBe(DEFAULT_URL);
     expect(countOccurrences(read(SOURCE_REL), "'" + DEFAULT_URL + "'")).toBe(1);
   });
 
   it('行为：环境变量优先 ⇒ ⇒ 地址换了，端口跟着地址走', () => {
     process.env[ENV_NAME] = 'http://127.0.0.1:60194';
-    expect(endbrainServerUrl()).toBe('http://127.0.0.1:60194');
+    expect(encephalonServerUrl()).toBe('http://127.0.0.1:60194');
     // ⚠️ 端口**从地址解析** ⇒ ⇒ 不许落回默认的 60080（地址与端口不许对不上）。
-    expect(endbrainServerPort()).toBe('60194');
+    expect(encephalonServerPort()).toBe('60194');
   });
 
   it('行为：没配就落默认（独立 server 那一族）', () => {
     delete process.env[ENV_NAME];
-    expect(endbrainServerUrl()).toBe(DEFAULT_URL);
-    expect(endbrainServerPort()).toBe('60080');
+    expect(encephalonServerUrl()).toBe(DEFAULT_URL);
+    expect(encephalonServerPort()).toBe('60080');
   });
 
   it('行为：桌面那张面**必须显式给地址**（没配 ⇒ ⇒ 报错，不许蒙端口）', () => {
     delete process.env[ENV_NAME];
-    expect(() => requireEndbrainUrl()).toThrow(/蒙端口/);
+    expect(() => requireEncephalonUrl()).toThrow(/蒙端口/);
     process.env[ENV_NAME] = 'http://127.0.0.1:60194/';
-    expect(requireEndbrainUrl()).toBe('http://127.0.0.1:60194');
+    expect(requireEncephalonUrl()).toBe('http://127.0.0.1:60194');
   });
 });

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../integration_test/endbrain_test_endpoint.dart';
+import '../../integration_test/encephalon_test_endpoint.dart';
 
 /// **真机联调那一族的闸** —— 「没配 ⇒ 明确跳过／配了却探不通 ⇒ 红」
 /// **不许变回「连不上就静默 return」**。

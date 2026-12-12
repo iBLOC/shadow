@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 
-import 'endbrain_test_endpoint.dart';
+import 'encephalon_test_endpoint.dart';
 import 'package:shadow_mobile/providers/identity_provider.dart';
 import 'package:shadow_mobile/services/prefrontal_client.dart';
 import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';

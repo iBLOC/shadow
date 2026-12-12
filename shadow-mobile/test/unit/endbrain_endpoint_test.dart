@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:shadow_mobile/services/endbrain_endpoint.dart';
+import 'package:shadow_mobile/services/encephalon_endpoint.dart';
 import 'package:shadow_mobile/services/prefrontal_client.dart';
 import 'package:shadow_mobile/services/session_transfer_service.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/utils/failure_kind.dart';
 
 /// 「桌面脑面的端口运行时才知道」这一刀的**行为判据**（2026-12-10）。
