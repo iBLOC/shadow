@@ -1,6 +1,6 @@
 [package]
 name = "shadow-desktop"
-version = "0.1.0"
+version = "0.0.1"
 description = "Shadow Desktop - AI Agent Executor"
 authors = ["Shadow Team"]
 edition = "2021"
@@ -310,6 +310,22 @@ windows = { version = "0.61", features = [
 # (cargo-test binaries died at load via muda's common-controls-v6
 # static import). Delete this patch once upstream flips the flag.
 tauri-plugin-wdio-webdriver = { path = "vendor/tauri-plugin-wdio-webdriver" }
+
+# ⚠️⚠️ **sherpa-onnx：让 Windows 这一腿走「动态（/MD）」**（2026-12-13 出包一刀）。
+#
+# 为什么需要它（读 sherpa-onnx-sys 1.13.8 的 build.rs 逐字）：
+#   * 链接模式由 **cargo feature** 决定（static / shared，两者同时开 ⇒ build.rs 直接报错）；
+#   * 而这个 feature 在**兄弟仓 neuron** 的 Cargo.toml 里（sherpa-onnx = { version = "1.13", optional = true }
+#     ⇒ 默认 ⇒ static）⇒ ⇒ **桌面端这一层开不了它**（feature 只能由依赖方声明）。
+#   * 所以：**vendored 副本**（Apache-2.0，vendor/sherpa-onnx/）把 `default` 从 ["static"]
+#     改成 ["shared"] ⇒ ⇒ 只影响**本仓这一条依赖链** ⇒ ⇒ 不碰 neuron 的主检出。
+#
+# 为什么必须是「动态」而不是「静态」：
+#   * 静态档上游只发 **MT（/MT 静态 CRT）** ⇒ ⇒ 与桌面端 /MD 混链 ⇒ ⇒ **两套 CRT**
+#     （LNK4098）⇒ ⇒ 且**换 EP 换不了**（EP ＝ 换 onnxruntime.dll，静态链进去的 ORT 换不动）。
+#   * 动态档（/MD）⇒ ⇒ sherpa-onnx-c-api.dll ＋ **同一个** onnxruntime.dll
+#     ⇒ ⇒ 那一份 onnxruntime.dll 随包走 ⇒ ⇒ **一次安装内即可增减 EP**。
+sherpa-onnx = { path = "vendor/sherpa-onnx" }
 
 [dev-dependencies]
 wiremock = "0.6"
