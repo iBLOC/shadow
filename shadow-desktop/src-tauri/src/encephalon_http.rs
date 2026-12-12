@@ -262,7 +262,7 @@ pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face:
     //    门策略照旧（读门 shadow∪admin、写门 admin）——「门锁上了」不因绑面变化而变。
     // ⚠️ **端口 0** ⇒ ⇒ 由系统当场分配 ⇒ ⇒ 那个口上坐的**只可能是我们自己**
     //    （本机 60080 上坐着**另一台真的端脑面** ⇒ ⇒ 写死就是正面撞车）。
-    // ⚠️ **默认端口 0（随机）** ⇒ ⇒ 夹具可用 `SHADOW_TELEENCEPHALON_BIND_PORT` 钉住
+    // ⚠️ **默认端口 0（随机）** ⇒ ⇒ 夹具可用 `SHADOW_ENCEPHALON_BIND_PORT` 钉住
     //    ⇒ ⇒ 但产品路径**永远是随机** ⇒ ⇒ 两次启动两个口 ⇒ ⇒ 撞不上别人的脑面。
     let bind_target = bind_addr();
     let listener = brain_face::bind_until_owned(

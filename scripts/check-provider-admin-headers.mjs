@@ -386,7 +386,7 @@ function firstArg(callText) {
  * 「别的面」这一桶存在的前提：**大脑面地址那个字面量**必须有**出处**。
  *
  * 真现场：`shadow-desktop/src/lib/endpointDefaults.ts` 里
- * `DEFAULT_TELEENCEPHALON_URL = 'http://127.0.0.1:60080'` ——
+ * `DEFAULT_ENCEPHALON_URL = 'http://127.0.0.1:60080'` ——
  * 桌面端默认打的那台端脑 ⇒ 「这一发的 host 等于它」才算「打大脑面」。
  *
  * ⚠️⚠️ 读不到／那一格不在 ⇒ **throw** ⇒ 退出码 2（「闸崩」不许与「闸判红」
@@ -395,12 +395,12 @@ function firstArg(callText) {
 function brainFaceLiteral(desktopSrc) {
   const p = resolve(desktopSrc, 'lib/endpointDefaults.ts');
   const raw = readFileSync(p, 'utf8');
-  const m = /DEFAULT_TELEENCEPHALON_URL\s*=\s*['"`]([^'"`]+)['"`]/.exec(raw);
+  const m = /DEFAULT_ENCEPHALON_URL\s*=\s*['"`]([^'"`]+)['"`]/.exec(raw);
   if (!m) {
-    throw new Error('endpointDefaults.ts 读到了，但没有 DEFAULT_TELEENCEPHALON_URL 那一格 ⇒ 「大脑面地址」没有出处，分母判不了');
+    throw new Error('endpointDefaults.ts 读到了，但没有 DEFAULT_ENCEPHALON_URL 那一格 ⇒ 「大脑面地址」没有出处，分母判不了');
   }
   const h = literalHostOf(m[1]);
-  if (!h) throw new Error('DEFAULT_TELEENCEPHALON_URL 的值认不出 host：' + m[1]);
+  if (!h) throw new Error('DEFAULT_ENCEPHALON_URL 的值认不出 host：' + m[1]);
   return h;
 }
 
@@ -625,42 +625,42 @@ const SELF_TEST_ENTRIES = parsePolicyText(SELF_TEST_POLICY).entries;
 const SELF_TEST_BRAIN = literalHostOf('http://127.0.0.1:60080');
 const SELF_TEST_MODULES = new Map([
   ['endpointDefaults.ts',
-    "export const DEFAULT_TELEENCEPHALON_URL = 'http://127.0.0.1:60080';\n" +
+    "export const DEFAULT_ENCEPHALON_URL = 'http://127.0.0.1:60080';\n" +
     "export function buildTimeEncephalonUrl(): string | null {\n" +
     "  return null;\n" +
     "}\n"],
   ['platform.ts',
-    "import { buildTimeEncephalonUrl, DEFAULT_TELEENCEPHALON_URL } from './endpointDefaults';\n" +
+    "import { buildTimeEncephalonUrl, DEFAULT_ENCEPHALON_URL } from './endpointDefaults';\n" +
     "export function prefrontalUrl(): string {\n" +
-    "  return buildTimeEncephalonUrl() ?? DEFAULT_TELEENCEPHALON_URL;\n" +
+    "  return buildTimeEncephalonUrl() ?? DEFAULT_ENCEPHALON_URL;\n" +
     "}\n" +
     "export function neuronUrl(): string {\n" +
     "  return 'http://127.0.0.1:8085';\n" +
     "}\n"],
   ['encephalonStore.ts',
-    "import { DEFAULT_TELEENCEPHALON_URL } from './endpointDefaults';\n" +
-    "const DEFAULT_BASE_URL = DEFAULT_TELEENCEPHALON_URL;\n" +
+    "import { DEFAULT_ENCEPHALON_URL } from './endpointDefaults';\n" +
+    "const DEFAULT_BASE_URL = DEFAULT_ENCEPHALON_URL;\n" +
     "export const useEncephalonStore = {\n" +
     "  getState: () => ({ connection: { baseUrl: DEFAULT_BASE_URL } }),\n" +
     "};\n"],
   ['encephalonClient.ts',
-    "import { DEFAULT_TELEENCEPHALON_URL } from './endpointDefaults';\n" +
+    "import { DEFAULT_ENCEPHALON_URL } from './endpointDefaults';\n" +
     "export const encephalonClient = {\n" +
     "  getBaseUrl(): string {\n" +
-    "    return DEFAULT_TELEENCEPHALON_URL;\n" +
+    "    return DEFAULT_ENCEPHALON_URL;\n" +
     "  },\n" +
     "};\n"],
   // ⚠️ 真现场的**目录形状**：`components/business/X/X.tsx` 写
   // `from '../../stores/encephalonStore'`，而那一格又来自 `../../lib/endpointDefaults`
   // ⇒ 夹具若不复刻「嵌套 + `../`」，尺子对真代码失明（与「夹具抄假设不抄真形状」同一课）。
   ['components/stores/encephalonStore.ts',
-    "import { DEFAULT_TELEENCEPHALON_URL } from '../../lib/endpointDefaults';\n" +
-    "const DEFAULT_BASE_URL = DEFAULT_TELEENCEPHALON_URL;\n" +
+    "import { DEFAULT_ENCEPHALON_URL } from '../../lib/endpointDefaults';\n" +
+    "const DEFAULT_BASE_URL = DEFAULT_ENCEPHALON_URL;\n" +
     "export const useEncephalonStore = {\n" +
     "  getState: () => ({ connection: { baseUrl: DEFAULT_BASE_URL } }),\n" +
     "};\n"],
   ['lib/endpointDefaults.ts',
-    "export const DEFAULT_TELEENCEPHALON_URL = 'http://127.0.0.1:60080';\n"],
+    "export const DEFAULT_ENCEPHALON_URL = 'http://127.0.0.1:60080';\n"],
   // ⚠️ 真现场每一行结尾是 **`\r\n`**。这一格**故意**用 CRLF 写：
   // 若夹具只用 `\n`，「行尾那个裸 `\r`」那一站永远进不了自检
   // ⇒ 尺子在 Windows 上对真代码失明（「夹具抄假设不抄真形状」同一课）。
@@ -671,11 +671,11 @@ const SELF_TEST_MODULES = new Map([
   // 两站都退才见牙 —— 真扫描里恰好 5 行转回「判不了」。
   // ⇒ 通形:**冗余修复的牙要成对退** —— 只退一站的负控测不出备份那一站。
   ['stores/crlfStore.ts',
-    "import { DEFAULT_TELEENCEPHALON_URL } from '../lib/endpointDefaults';\r\n" +
+    "import { DEFAULT_ENCEPHALON_URL } from '../lib/endpointDefaults';\r\n" +
     "export const useCrlfStore = {\r\n" +
     "  getState: () => ({\r\n" +
     "    connection: {\r\n" +
-    "      baseUrl: DEFAULT_TELEENCEPHALON_URL, \r\n" +
+    "      baseUrl: DEFAULT_ENCEPHALON_URL, \r\n" +
     "      apiKey: '',\r\n" +
     "    },\r\n" +
     "  }),\r\n" +
@@ -917,7 +917,7 @@ const SELF_TEST_CASES = [
   },
   {
     name: '⚠️ 盲区⑦（这一刀新钉）：**CRLF 行尾的逗号** —— 真文件每一行结尾是 `\\r\\n`；' +
-      '旧版先剥逗号再 trim ⇒ 切出来的尾巴是 `DEFAULT_TELEENCEPHALON_URL,\\r` ⇒ 逗号剥不掉 ⇒ ' +
+      '旧版先剥逗号再 trim ⇒ 切出来的尾巴是 `DEFAULT_ENCEPHALON_URL,\\r` ⇒ 逗号剥不掉 ⇒ ' +
       '「形状认不出」⇒ 对象字面量里的 base **整族**假判不了（Windows 独有的盲区）',
     fileRel: 'pages/CrlfProbePage.tsx',
     prelude: "import { useCrlfStore } from '../stores/crlfStore';\n",

@@ -9,7 +9,7 @@
  *
  *   · 前端 bundle —— web 形态没有 sidecar ⇒ ⇒ 靠**构建期**地址
  *     （`src/lib/endpointDefaults.ts` 的 `VITE_PREFRONTAL_URL`）
- *     ⇒ ⇒ CI 不传 ⇒ ⇒ 落回产品里的 `DEFAULT_TELEENCEPHALON_URL`
+ *     ⇒ ⇒ CI 不传 ⇒ ⇒ 落回产品里的 `DEFAULT_ENCEPHALON_URL`
  *     ＝ `http://127.0.0.1:0`（**端口 0** ＝ 还没分配 ⇒ ⇒ **不可连**）；
  *   · 端脑 child 进程 —— `tests/e2e-ui/global-setup.ts` 从
  *     **单一真源**（`tests/support/encephalon-endpoint.ts`）取地址，
@@ -102,7 +102,7 @@ export function findSourceValue(workflowText) {
 
 /** 抠出产品硬编码的默认端脑地址（`endpointDefaults.ts` 里那一条）。 */
 export function findProductDefault(text) {
-  const m = text.match(/DEFAULT_TELEENCEPHALON_URL\s*=\s*'([^']+)'/);
+  const m = text.match(/DEFAULT_ENCEPHALON_URL\s*=\s*'([^']+)'/);
   return m ? m[1] : null;
 }
 
@@ -199,7 +199,7 @@ export function judge(sources) {
   //    ⇒ ⇒ 所以这一格钉的是**「产品默认不许是写死的端口」**。
   const productDefault = findProductDefault(endpointDefaults);
   if (!productDefault) {
-    v.push('在 endpointDefaults.ts 里读不到 DEFAULT_TELEENCEPHALON_URL ⇒ ⇒ 这一格判不了「产品默认是不是写死的端口」');
+    v.push('在 endpointDefaults.ts 里读不到 DEFAULT_ENCEPHALON_URL ⇒ ⇒ 这一格判不了「产品默认是不是写死的端口」');
   } else {
     const pm = productDefault.match(URL_RE);
     if (!pm) {
@@ -277,8 +277,8 @@ export function selfTest(base) {
 
   // 孪生 3b：产品默认端口写死成 60080 ⇒ ⇒ 必须红（这一族最危险的一种）。
   const hardCodedProduct = base.endpointDefaults.replace(
-    /DEFAULT_TELEENCEPHALON_URL\s*=\s*'[^']*'/,
-    "DEFAULT_TELEENCEPHALON_URL = 'http://127.0.0.1:60080'"
+    /DEFAULT_ENCEPHALON_URL\s*=\s*'[^']*'/,
+    "DEFAULT_ENCEPHALON_URL = 'http://127.0.0.1:60080'"
   );
   check('产品默认端口写死成 60080 ⇒ ⇒ 必红', mutated(null, hardCodedProduct).length > 0, '判了 ' + mutated(null, hardCodedProduct).length + ' 条');
 

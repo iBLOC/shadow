@@ -664,7 +664,7 @@ export function resolveFaceExpr(code, expr, brain, seen = new Set(), depth = 0, 
     };
   }
 
-  // ⚠️ **环的钥匙必须带「哪本文件」**：`DEFAULT_TELEENCEPHALON_URL` 在 platform.ts
+  // ⚠️ **环的钥匙必须带「哪本文件」**：`DEFAULT_ENCEPHALON_URL` 在 platform.ts
   // 里没有赋值 ⇒ 下一跳是**另一本文件里的同一个名字** ⇒ 旧版按裸标识符判环
   // ⇒ 「追链成环」⇒ 每一处跨文件那一跳都假判不了（尺子看不见，不是代码有问题）。
   // 真正的环是「同一本文件里同一表达式追回自己」⇒ 键 = 文件 + 表达式。

@@ -17,8 +17,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
-  DEFAULT_TELEENCEPHALON_URL,
-  LEGACY_DEFAULT_TELEENCEPHALON_URL,
+  DEFAULT_ENCEPHALON_URL,
+  LEGACY_DEFAULT_ENCEPHALON_URL,
 } from '../endpointDefaults';
 import { isUserConfiguredUrl, resolveBrainBaseUrl } from '../brainEndpoint';
 import {
@@ -34,14 +34,14 @@ describe('端脑地址解析 —— 随机端口那一刀', () => {
   });
 
   it('兜底默认值是**端口 0**（不可连）⇒ ⇒ 绝不是任何写死的端口', () => {
-    expect(DEFAULT_TELEENCEPHALON_URL).toBe('http://127.0.0.1:0');
+    expect(DEFAULT_ENCEPHALON_URL).toBe('http://127.0.0.1:0');
     // ⚠️ **不许回退到写死的端口** —— 60080 上本机就坐着另一张脑面。
-    expect(DEFAULT_TELEENCEPHALON_URL).not.toContain('60080');
+    expect(DEFAULT_ENCEPHALON_URL).not.toContain('60080');
   });
 
   it('旧默认（60080）**只**用于识别，不当默认值', () => {
-    expect(LEGACY_DEFAULT_TELEENCEPHALON_URL).toBe('http://127.0.0.1:60080');
-    expect(DEFAULT_TELEENCEPHALON_URL).not.toBe(LEGACY_DEFAULT_TELEENCEPHALON_URL);
+    expect(LEGACY_DEFAULT_ENCEPHALON_URL).toBe('http://127.0.0.1:60080');
+    expect(DEFAULT_ENCEPHALON_URL).not.toBe(LEGACY_DEFAULT_ENCEPHALON_URL);
   });
 
   it('**用户自己配的地址赢过一切**（构建期与运行时都盖不掉它）', () => {
@@ -83,7 +83,7 @@ describe('端脑地址解析 —— 随机端口那一刀', () => {
   });
 
   it('什么都没有 ⇒ ⇒ 兜底到**端口 0**（如实失败，不蒙一个端口）', () => {
-    expect(resolveBrainBaseUrl({})).toBe(DEFAULT_TELEENCEPHALON_URL);
+    expect(resolveBrainBaseUrl({})).toBe(DEFAULT_ENCEPHALON_URL);
     expect(resolveBrainBaseUrl({})).toBe('http://127.0.0.1:0');
   });
 

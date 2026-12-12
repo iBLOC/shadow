@@ -23,7 +23,7 @@
  */
 
 import {
-  DEFAULT_TELEENCEPHALON_URL,
+  DEFAULT_ENCEPHALON_URL,
   buildTimeTelencephalonUrl,
 } from './endpointDefaults';
 import {
@@ -57,7 +57,7 @@ export function resolveBrainBaseUrl(input: BrainEndpointInput = {}): string {
   const runtime = brainBaseUrlFromAddr(input.runtimeAddr ?? getRuntimeBrainAddr());
   if (runtime) return runtime;
 
-  return DEFAULT_TELEENCEPHALON_URL;
+  return DEFAULT_ENCEPHALON_URL;
 }
 
 /**
