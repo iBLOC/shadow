@@ -367,3 +367,5 @@ shadow-desktop/src/lib/encephalonClient.ts POST /hippocampus/api/graph/visual/vo
 shadow-desktop/src/lib/encephalonClient.ts POST /hippocampus/api/graph/visual/faces/wipe outer hippocampus POST /hippocampus/api/graph/visual/faces/wipe
 shadow-desktop/src/lib/encephalonClient.ts POST /hippocampus/api/documents/wipe outer hippocampus POST /hippocampus/api/documents/wipe
 shadow-mobile/lib/services/benchmark/device_benchmark.dart POST /v1/audio/speech outer neuron POST /v1/audio/speech
+shadow-desktop/src/lib/telencephalonClient.ts POST /shadow/v1/geo/country aligned telencephalon POST /shadow/v1/geo/country
+shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /shadow/v1/geo/country aligned telencephalon POST /shadow/v1/geo/country

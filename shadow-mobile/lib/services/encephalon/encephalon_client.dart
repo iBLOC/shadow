@@ -1209,6 +1209,32 @@ class EncephalonClient {
     return _adminPost('/shadow/v1/bookkeeping/entries', draft);
   }
 
+  /// **国家归属判定** —— `POST /shadow/v1/geo/country`（读门）。
+  ///
+  /// ⚠️ **坐标优先**：给了坐标就是**强信号**（端脑拿内置边界表离线判定）；
+  /// `timezone`／`locale` 只是**兜底** ⇒ ⇒ 兜底出来的结果 `confidence`
+  /// 一定是 `low`，而且端脑的依据里会写明「区域码是**格式区域**，不是定位结果」。
+  ///
+  /// ⚠️ **判不了的时候端脑答 `determined: false`**（不是报错）⇒ ⇒ 调用方
+  /// **必须**把「判不了」说出来，不许拿界面语言冒充国家。
+  ///
+  /// ⚠️ **这一族离线可判**：边界表编译进端脑产物 ⇒ ⇒ 除了「问端脑」这一跳，
+  /// 判定过程**零网络**。
+  Future<Map<String, dynamic>> detectCountry({
+    double? latitude,
+    double? longitude,
+    String? timezone,
+    String? locale,
+  }) {
+    final body = <String, dynamic>{};
+    // ⚠️ 坐标**要么都给，要么都不给** —— 只给一个端脑会回 400（不许猜）。
+    if (latitude != null) body['latitude'] = latitude;
+    if (longitude != null) body['longitude'] = longitude;
+    if (timezone != null && timezone.isNotEmpty) body['timezone'] = timezone;
+    if (locale != null && locale.isNotEmpty) body['locale'] = locale;
+    return _post('/shadow/v1/geo/country', body);
+  }
+
   /// **账目读面**（`GET /shadow/v1/bookkeeping/entries`，读门）。
   ///
   /// 端脑从本体三元组**派生**（不建第二份存储）：按月过滤、按币种分组。
