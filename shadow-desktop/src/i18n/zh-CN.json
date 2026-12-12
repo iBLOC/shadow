@@ -222,6 +222,8 @@
     "stopped": "已停止",
     "stoppedEmpty": "（这一轮被停住了）",
     "stoppedHint": "这一轮是你按停的，半截回复留在这里；它仍然算在对话里（模型下一轮看得见）。",
+    "openUiModeLabel": "OpenUI 模式",
+    "openUiModeHint": "OpenUI 模式：下一轮的回复用 OpenUI Lang 程序（官方运行时把它画成面）",
     "queued": "排队中",
     "sendNow": "立即发送",
     "removeFromQueue": "从队列里移除",
