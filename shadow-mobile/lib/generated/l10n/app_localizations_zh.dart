@@ -866,6 +866,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonPort => '端口';
 
   @override
+  String get commonInvalidEndpoint => '端点要写成 host:port（端口 1-65535）。';
+
+  @override
+  String get commonHostRequired => '必须填主机地址。';
+
+  @override
   String get discoveryDeviceNameOptional => '设备名称（可选）';
 
   @override

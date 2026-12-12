@@ -1,13 +1,13 @@
 /**
- * 端脑面（127.0.0.1:60080）的状态 —— **这个 App 自己的**大脑上线了吗？
+ * 端脑面的状态 —— **这个 App 自己的**大脑上线了吗？在**哪个口**上？
  *
  * ⚠️ 为什么前端需要知道这件事：
  *
- * 桌面前端只认 `127.0.0.1:60080`（`encephalonStore.ts` 的
- * `DEFAULT_BASE_URL`）⇒ ⇒ 桌面端自己的端脑面起不来时，前端**不会**
- * 说「连不上自己的大脑」⇒ ⇒ 它**照常连上去**⇒ ⇒ 而那个端口上是谁，
- * 桌面端不控制 ⇒ ⇒ 用户的对话跑进了**陌生的大脑**（身份、记忆、叶区
- * 全不是他的）⇒ ⇒ 界面上只剩端脑自己吐的那句错
+ * 桌面前端连的是 **Rust 侧报上来的那个实际地址**（端口是**系统当场**
+ * ⇒ ⇒ **分配**的 ⇒ ⇒ 编译期不知道）⇒ ⇒ 桌面端自己的端脑面起不来时，
+ * 前端**不会**说「连不上自己的大脑」⇒ ⇒ 它**照常连上去**⇒ ⇒ 而那个
+ * 端口上是谁，桌面端不控制 ⇒ ⇒ 用户的对话跑进了**陌生的大脑**（身份、
+ * 记忆、叶区全不是他的）⇒ ⇒ 界面上只剩端脑自己吐的那句错
  * （「Failed to get models: error sending request for url
  * (http://127.0.0.1:56334/v1/models)」）⇒ ⇒ **失败长得像成功**。
  *
@@ -16,13 +16,18 @@
  */
 
 import { safeInvoke } from './tauriSafe';
+import { setRuntimeBrainAddr } from './runtimeBrainAddr';
 
 export type BrainFaceState = 'starting' | 'listening' | 'conflict' | 'failed';
 
 export interface BrainFaceStatus {
   /** starting / listening / conflict / failed */
   state: BrainFaceState;
-  /** 端脑面地址（一直是 127.0.0.1:60080）。 */
+  /**
+   * 端脑面地址 —— **本次实际绑到的那个**（端口是系统分配的 ⇒ ⇒ 每次都
+   * ⇒ ⇒ 不一样；还没绑上时是**请求**的地址 `127.0.0.1:0` ⇒ ⇒ 那个
+   * ⇒ ⇒ 端口号**不是**一个能连的地址）。
+   */
   addr: string;
   /** 出错时的真实原因（系统错误原文）—— 不许换成别的理由。 */
   error?: string | null;
@@ -30,7 +35,20 @@ export interface BrainFaceStatus {
   owned: boolean;
 }
 
-/** 读端脑面状态 —— 读不到就返回 null（web 构建 / 命令不存在）。 */
+/**
+ * 读端脑面状态 —— 读不到就返回 null（web 构建 / 命令不存在）。
+ *
+ * ⚠️ **顺带把「实际地址」写进单一真源** —— 端口是系统当场分配的 ⇒ ⇒
+ * ⇒ ⇒ Rust 侧一旦报上来 ⇒ ⇒ 前端各处**立刻**就该用它 ⇒ ⇒ 一处写、
+ * ⇒ ⇒ 其它地方只读 ⇒ ⇒ 「两处各存一份」会漂。
+ *
+ * ⚠️ **只有 `listening` 才算** —— `conflict` / `failed` 时 Rust 报的是
+ * ⇒ ⇒ **请求**的地址（端口 0）⇒ ⇒ 那不是一个能连的地址。
+ */
 export async function getBrainFaceStatus(): Promise<BrainFaceStatus | null> {
-  return safeInvoke<BrainFaceStatus>('get_brain_face_status');
+  const status = await safeInvoke<BrainFaceStatus>('get_brain_face_status');
+  if (status && status.state === 'listening') {
+    setRuntimeBrainAddr(status.addr);
+  }
+  return status;
 }

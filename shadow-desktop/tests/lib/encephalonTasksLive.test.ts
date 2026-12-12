@@ -15,10 +15,11 @@
  * # 1. 起一个真端脑（独立形态：间脑+端脑+海马体+neuron 一个进程）
  * $env:ENCEPHALON_ADMIN_KEY = 'live-admin-token'
  * $env:ENCEPHALON_TASKS_FILE = 'C:/Projects/iBLOC/shadow/.local/live-tasks.json'
- * C:/Projects/iBLOC/encephalon/target/debug/encephalon-server.exe --port 60080 --bind 127.0.0.1
+ * C:/Projects/iBLOC/encephalon/target/debug/encephalon-server.exe --port 60190 --bind 127.0.0.1
  *
  * # 2. 跑这一份
  * $env:SHADOW_LIVE_ENCEPHALON = '1'
+ * $env:SHADOW_LIVE_ENCEPHALON_URL = 'http://127.0.0.1:60190'
  * $env:SHADOW_LIVE_ADMIN_TOKEN = 'live-admin-token'
  * npx vitest run tests/lib/encephalonTasksLive.test.ts
  *
@@ -33,8 +34,9 @@ import { useTaskBoardDataStore } from '../../src/stores/taskBoardDataStore';
 
 const LIVE = process.env.SHADOW_LIVE_ENCEPHALON === '1';
 const TOKEN = process.env.SHADOW_LIVE_ADMIN_TOKEN ?? '';
-const BASE_URL =
-  process.env.SHADOW_LIVE_ENCEPHALON_URL ?? 'http://127.0.0.1:60080';
+/** ⚠️ **必须显式给出** —— 本机 60080 上坐着**另一张真的端脑面**
+ *  ⇒ ⇒ 蒙一个端口 = 把任务写进**别人的大脑**⇒ ⇒ 如实失败，别猜。 */
+const BASE_URL = process.env.SHADOW_LIVE_ENCEPHALON_URL ?? '';
 /** 上一轮跑出来的任务号 —— 用来验「**杀进程重启后还在**」。 */
 const EXPECT_ID = process.env.SHADOW_LIVE_EXPECT_TASK_ID ?? '';
 
@@ -50,6 +52,12 @@ function useToken(token: string | null): void {
 
 describe.skipIf(!LIVE)('端脑任务面 —— 真端脑', () => {
   beforeAll(() => {
+    // ⚠️ **没给地址 ⇒ ⇒ 如实失败**（不许蒙一个口）
+    if (!BASE_URL) {
+      throw new Error(
+        'SHADOW_LIVE_ENCEPHALON_URL 没设 ⇒ ⇒ 不知道真端脑在哪个口（本机 60080 上坐着另一张真的端脑面 ⇒ ⇒ 蒙端口 = 写进别人的大脑）'
+      );
+    }
     encephalonClient.setBaseUrl(BASE_URL);
     useToken(TOKEN);
   });

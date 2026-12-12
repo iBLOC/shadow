@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'encephalon_endpoint.dart';
 import '../l10n/current_l10n.dart';
 import '../providers/encephalon_provider.dart';
 import 'encephalon/encephalon_client.dart';
@@ -18,7 +19,7 @@ import 'hippocampus/hippocampus_error_code.dart';
 const String defaultTaskTenantId = 'default';
 
 /// Encephalon API Client
-/// All backend endpoints are served by encephalon (port 60080).
+/// All backend endpoints are served by encephalon (its address is configured at runtime).
 /// Task, memory, and session endpoints are served by the embedded
 /// hippocampus at /hippocampus/*.
 ///
@@ -38,8 +39,18 @@ const String defaultTaskTenantId = 'default';
 /// 零信任网络里的哪个服务提供（记忆按用户的要求走网络上的
 /// hippocampus，不在移动端本地）。
 class PrefrontalClient {
-  /// 端脑的默认地址 —— 外部 encephalon 进程（:60080）。
-  static const String defaultBaseUrl = 'http://localhost:60080';
+  /// 端脑的默认地址 —— **空（「还没配」）**。
+  ///
+  /// ⚠️ **这里没有默认端口**（2026-12-10，桌面端随机端口那一刀）：桌面端
+  /// 那张面（桌面脑面）的端口**运行时才知道**（Rust 侧绑 `127.0.0.1:0`，
+  /// 取 `listener.local_addr()` 的真实端口）⇒ ⇒ 移动端**不许**把任何固定
+  /// 端口当默认 ⇒ ⇒ 「没配」就是**真的没配** ⇒ ⇒ 请求那一格必须**先判它**
+  /// （判不过就**报错**，不许静默兜底 —— 静默兜底会让失败长得像成功）。
+  ///
+  /// ⚠️ 与 `EncephalonClient.defaultBaseUrl` **同源**（同一处常量
+  /// `encephalon_endpoint.unconfiguredEndpoint`）⇒ ⇒ 两张面不会各写一份
+  /// 字符串、也就不会漂。
+  static const String defaultBaseUrl = unconfiguredEndpoint;
 
   /// 端脑地址。
   ///
@@ -117,6 +128,24 @@ class PrefrontalClient {
     _adminToken = (token == null || token.isEmpty) ? null : token;
   }
 
+  /// 拼请求 URI —— **地址没配就报错**（不许拼出相对 URI）。
+  ///
+  /// ⚠️ 「没配」⇒ ⇒ 直接 `Uri.parse('/api/...')` ⇒ ⇒ 那是个**相对 URI**
+  /// ⇒ ⇒ 客户端会拿它去问「没有主机」⇒ ⇒ 错误长得像「网络坏了」
+  /// ⇒ ⇒ **失败长得像成功**（说错了因）⇒ ⇒ 这里**先判、判不过就出声**。
+  Uri _u(String path) {
+    if (!isEndpointConfigured(baseUrl)) {
+      throw PrefrontalApiException(
+        endpointNotConfiguredMessage,
+        // ⚠️ **族码由错误体派生** ⇒ ⇒ 这里给出**本地**造的「没配」那一族
+        // （`config_error` ⇒ `FailureKind.notConfigured`）⇒ ⇒ 界面显示
+        // 「没配」而不是「读不到」（不许说假话）。
+        body: endpointNotConfiguredBodyHippocampus,
+      );
+    }
+    return Uri.parse('$baseUrl$path');
+  }
+
   /// 基础请求方法
   Future<T> _request<T>(
     String method,
@@ -125,7 +154,7 @@ class PrefrontalClient {
     Map<String, String>? headers,
     T Function(dynamic)? parser,
   }) async {
-    final uri = Uri.parse('$baseUrl$path');
+    final uri = _u(path);
     final requestHeaders = {
       'Content-Type': 'application/json',
       // ⚠️ 门闩（2026-11-17）—— `/hippocampus/*` 是 `auto` 门 ⇒ 读面要
@@ -469,7 +498,7 @@ class PrefrontalClient {
     required List<Map<String, dynamic>> messages,
     bool useTools = false,
   }) async* {
-    final uri = Uri.parse('$baseUrl/api/chat/completions');
+    final uri = _u('/api/chat/completions');
     final requestHeaders = {'Content-Type': 'application/json'};
 
     final client = http.Client();
@@ -521,7 +550,7 @@ class PrefrontalClient {
     String path, {
     Map<String, dynamic>? body,
   }) async {
-    final uri = Uri.parse('$baseUrl$path');
+    final uri = _u(path);
     final requestHeaders = {'Content-Type': 'application/json'};
 
     http.Response response;
@@ -573,7 +602,7 @@ class PrefrontalClient {
     String path, {
     Map<String, dynamic>? body,
   }) async {
-    final uri = Uri.parse('$baseUrl$path');
+    final uri = _u(path);
     final requestHeaders = {'Content-Type': 'application/json'};
 
     http.Response response;
@@ -1358,9 +1387,9 @@ final prefrontalClientProvider = Provider<PrefrontalClient>((ref) {
   // ⚠️ 实例必须**共享**（不每次重建）：重建会把租户重置回 `default`
   // ⇒ 记忆页读到**另一个桶** ⇒ 失败长得像成功。
   // ⚠️ **记忆面打哪台**（2026-11-17）—— 不再直接读 `connection.baseUrl`：
-  // 那个是「用户配的」⇒ ⇒ 移动端**没有任何 UI 能改它** ⇒ ⇒ 恒为默认
-  // 回环口 `127.0.0.1:60080` ⇒ ⇒ **手机上永远没人监听**（内嵌端脑用
-  // 随机端口）⇒ ⇒ 记忆页必败。
+  // 那个是「用户配的」⇒ ⇒ 移动端**没有任何 UI 能改它** ⇒ ⇒ 恒为**未配置**
+  // （**不再是任何固定端口** —— 桌面端那张面的端口运行时才知道）
+  // ⇒ ⇒ **手机上永远没人监听**（内嵌端脑用随机端口）⇒ ⇒ 记忆页必败。
   // ⇒ ⇒ 改读 `memoryBaseUrl`：配置了远端 ⇒ 指远端；没配 ⇒ 指**本机
   // 内嵌端脑**（`mobile-memory` 档下它**带海马体** ⇒ 本机记忆在它那儿）。
   final baseUrl = ref.watch(
@@ -1397,8 +1426,9 @@ final hubNotifierProvider = StateNotifierProvider<HubNotifier, HubState>((ref) {
   //
   // 自己 new 一个会同时坏两处：
   // ① **没带 `X-Shadow-Key`** ⇒ 端脑面上锁之后这里直接 401；
-  // ② **地址指着外部端脑**（`http://127.0.0.1:60080`）⇒ 手机上根本没人在
-  //    监听那个端口（嵌入式端脑跑在 App 进程内、端口每次启动都变）。
+  // ② **地址指着外部端脑**（**没配时就是「未配置」，不再是任何固定端口**）
+  //    ⇒ 手机上根本没人在监听那个地址（嵌入式端脑跑在 App 进程内、端口
+  //    每次启动都变；桌面端那张面的端口也是运行时才分配的）。
   //
   // 两个毛病叠在一起 ⇒ 流程数**恒为 0**，而 0 又被 `catch` 吞掉 ⇒
   // 「0 条流程」看起来像「真的没有流程」—— 失败长得像成功。

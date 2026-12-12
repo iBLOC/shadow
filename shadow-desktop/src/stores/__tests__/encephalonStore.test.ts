@@ -59,8 +59,10 @@ const { useEncephalonStore } = await import('../encephalonStore');
 describe('encephalonStore —— 端脑连接配置', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // ⚠️ `userConfigured` 是**新加的一格**（2026-12-10 随机端口那一刀）：
+    // ⇒ ⇒ 旧默认（60080）不是用户配的 ⇒ ⇒ ⇒ false。
     useEncephalonStore.setState({
-      connection: { baseUrl: 'http://127.0.0.1:60080', apiKey: '' },
+      connection: { baseUrl: 'http://127.0.0.1:60080', apiKey: '', userConfigured: false },
     });
   });
 
@@ -107,7 +109,12 @@ describe('encephalonStore —— 端脑连接配置', () => {
     setApiKeySpy.mockClear();
 
     options.onRehydrateStorage!()({
-      connection: { baseUrl: 'http://10.0.0.9:9000', apiKey: 'restored-key' },
+      connection: {
+        baseUrl: 'http://10.0.0.9:9000',
+        apiKey: 'restored-key',
+        // ⚠️ 用户配的 ⇒ ⇒ 不能被任何默认值盖掉。
+        userConfigured: true,
+      },
     });
 
     expect(setBaseUrlSpy).toHaveBeenCalledWith('http://10.0.0.9:9000');
@@ -131,5 +138,103 @@ describe('encephalonStore —— 端脑连接配置', () => {
     expect(() => options.onRehydrateStorage!()(undefined)).not.toThrow();
     expect(setBaseUrlSpy).not.toHaveBeenCalled();
     expect(setApiKeySpy).not.toHaveBeenCalled();
+  });
+
+  // ⚠️⚠️ 下面这三条钉的是**持久化语义**（2026-12-10 随机端口那一刀）
+  //   ⇒ ⇒ 端口**每次启动都不一样** ⇒ ⇒ 落盘就成了一具**尸体**
+  //   ⇒ ⇒ ⇒ 复原时连的是**没人听的旧口**⇒ ⇒ **失败长得像成功**。
+
+  it('运行时实际端口 ⇒ ⇒ **不落盘**（只有用户配的地址才落盘）', () => {
+    const options = (
+      useEncephalonStore as unknown as {
+        persist: {
+          getOptions: () => {
+            partialize?: (state: unknown) => unknown;
+          };
+        };
+      }
+    ).persist.getOptions();
+
+    expect(typeof options.partialize).toBe('function');
+
+    useEncephalonStore.setState({
+      connection: { baseUrl: 'http://127.0.0.1:54321', apiKey: '', userConfigured: false },
+    });
+    const persisted = options.partialize!(useEncephalonStore.getState()) as {
+      connection: { baseUrl: string; userConfigured: boolean };
+    };
+
+    // ⚠️ **端口 0 那一格**：不是用户配的 ⇒ ⇒ 地址**必须**是空的
+    expect(persisted.connection.baseUrl).toBe('');
+    expect(persisted.connection.userConfigured).toBe(false);
+
+    useEncephalonStore.setState({
+      connection: { baseUrl: 'http://192.168.1.50:7777', apiKey: '', userConfigured: true },
+    });
+    const persisted2 = options.partialize!(useEncephalonStore.getState()) as {
+      connection: { baseUrl: string; userConfigured: boolean };
+    };
+    // ⚠️ 用户配的 ⇒ ⇒ **必须**落盘（用户配置不许被丢掉）
+    expect(persisted2.connection.baseUrl).toBe('http://192.168.1.50:7777');
+    expect(persisted2.connection.userConfigured).toBe(true);
+  });
+
+  it('迁移：旧持久化里的写死 60080 ⇒ ⇒ 认成**不是**用户配的 ⇒ ⇒ 地址一并清空', () => {
+    const options = (
+      useEncephalonStore as unknown as {
+        persist: {
+          getOptions: () => {
+            migrate?: (persisted: unknown, version: number) => unknown;
+          };
+        };
+      }
+    ).persist.getOptions();
+
+    expect(typeof options.migrate).toBe('function');
+
+    const migrated = options.migrate!(
+      { connection: { baseUrl: 'http://127.0.0.1:60080', apiKey: 'k' } },
+      1,
+    ) as { connection: { baseUrl: string; apiKey: string; userConfigured: boolean } };
+
+    expect(migrated.connection.userConfigured).toBe(false);
+    // ⚠️ **旧端口不许留着** ⇒ ⇒ 连的是**没人听的旧口**
+    expect(migrated.connection.baseUrl).toBe('');
+    expect(migrated.connection.apiKey).toBe('k');
+  });
+
+  it('迁移：用户自己配的地址 ⇒ ⇒ **保留**（不许被迁移丢掉）', () => {
+    const options = (
+      useEncephalonStore as unknown as {
+        persist: {
+          getOptions: () => {
+            migrate?: (persisted: unknown, version: number) => unknown;
+          };
+        };
+      }
+    ).persist.getOptions();
+
+    const migrated = options.migrate!(
+      { connection: { baseUrl: 'http://192.168.1.50:7777', apiKey: '' } },
+      1,
+    ) as { connection: { baseUrl: string; userConfigured: boolean } };
+
+    expect(migrated.connection.userConfigured).toBe(true);
+    expect(migrated.connection.baseUrl).toBe('http://192.168.1.50:7777');
+  });
+
+  it('setRuntimeBaseUrl：写进 store ⇒ ⇒ 用户配过 ⇒ ⇒ **不动**', () => {
+    useEncephalonStore.getState().setRuntimeBaseUrl('http://127.0.0.1:54321');
+    expect(useEncephalonStore.getState().connection.baseUrl).toBe('http://127.0.0.1:54321');
+
+    useEncephalonStore.getState().setBaseUrl('http://192.168.1.50:7777');
+    useEncephalonStore.getState().setRuntimeBaseUrl('http://127.0.0.1:99999');
+    // ⚠️ **用户配的永远赢** ⇒ ⇒ 运行时端口不许盖掉它
+    expect(useEncephalonStore.getState().connection.baseUrl).toBe('http://192.168.1.50:7777');
+  });
+
+  it('setRuntimeBaseUrl：端口 0 ⇒ ⇒ **不动**（那是「还没绑上」）', () => {
+    useEncephalonStore.getState().setRuntimeBaseUrl('http://127.0.0.1:0');
+    expect(useEncephalonStore.getState().connection.baseUrl).not.toBe('http://127.0.0.1:0');
   });
 });

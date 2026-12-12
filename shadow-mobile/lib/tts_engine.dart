@@ -164,7 +164,7 @@ class TtsEngine {
   ///
   /// ⚠️ **病史（2026-11-01 真机修复）**：Rust TTS 的地址曾写死
   /// `localhost:60080` —— 那是**桌面 sidecar** 的端口；手机的嵌入式大脑绑
-  /// **随机端口**，60080 上永远没人监听 ⇒ 设置页选 Rust 引擎点「试听」
+  /// **随机端口**，那个固定口上没人监听 ⇒ 设置页选 Rust 引擎点「试听」
   /// 永远 connection refused。实测（MIX4，2026-11-01）：`/v1/audio/speech`
   /// 挂在 **neuron 面**（`EncephalonMobileService.port`，GET 405 = 路由在，
   /// 要 POST），不是端脑面（agentPort）。

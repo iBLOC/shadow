@@ -12,6 +12,7 @@ import {
   type BrainStartupPhase,
 } from '../lib/brainStartupGate';
 import { getBrainFaceStatus, type BrainFaceStatus } from '../lib/brainFace';
+import { brainBaseUrlFromAddr } from '../lib/runtimeBrainAddr';
 // ⚠️⚠️ **「有没有配好模型」这个判定现在只有一份实现。**
 // ⇒ ⇒ 这一页以前**自己抄了一份**（hasConfiguredModelsTauri / ...Web）⇒ ⇒
 // ⇒ ⇒ 于是「改了一边忘了另一边」⇒ ⇒ 同一个病、两处症状。
@@ -130,6 +131,8 @@ interface AppInitializerProps {
 /**
  * Tauri mode: the encephalon sidecar is gone (replaced by the in-process
  * encephalon crate), so there is no `:60080/models/providers` to probe.
+ * ⚠️ (The brain face's port is OS-assigned; the probe uses the address
+ * the Rust side reported.)
  * "Cloud configured" = the provider manager (ProvidersPage) has an enabled
  * entry with a key or a fetched model list, or the setup wizard's legacy
  * provider config has an API key. "Local configured" = a standalone
@@ -217,18 +220,26 @@ export function AppInitializer({ children }: AppInitializerProps) {
 
     const waitForBrain = async () => {
       while (!cancelled) {
+        // ⚠️⚠️ **先读端脑面状态，再探活** —— 端口是**系统当场分配**的
+        // ⇒ ⇒ 前端**编译期不知道**那个口 ⇒ ⇒ 它只能从 Rust 侧问出来
+        // ⇒ ⇒ ⇒ 不先问 ⇒ ⇒ 探活打的是「还没绑上」的地址 ⇒ ⇒ 白问一轮。
+        const face = await readBrainFaceBounded();
+        if (face && face.state === 'listening') {
+          // ⚠️ **实际地址** ⇒ ⇒ 交给 store（它按优先级决定要不要用它：
+          // ⇒ ⇒ 用户配过 ⇒ ⇒ 不动；没配过 ⇒ ⇒ 用这个）。
+          const runtimeBase = brainBaseUrlFromAddr(face.addr);
+          if (runtimeBase) {
+            useEncephalonStore.getState().setRuntimeBaseUrl(runtimeBase);
+          }
+        }
         const conn = useEncephalonStore.getState().connection;
-        // ⚠️ **两发并行**：探活 ＋ 端脑面状态 ⇒ ⇒ 谁先答谁先算
-        // ⇒ ⇒ 但**两发都带界**（探活自带；端脑面那条也罩一个上界）
-        // ⇒ ⇒ 任何一发挂住都**不许**冻住整个循环。
-        const [probe, face] = await Promise.all([
-          probeBrain({
-            baseUrl: conn.baseUrl,
-            shadowKey: conn.apiKey,
-            timeoutMs: BRAIN_PROBE_TIMEOUT_MS,
-          }),
-          readBrainFaceBounded(),
-        ]);
+        // ⚠️ **探活带界**：它挂住 ⇒ ⇒ 循环**整个冻住** ⇒ ⇒ 「10 秒上界」
+        // ⇒ ⇒ 根本轮不到检查 ⇒ ⇒ 脑若真起不来 ⇒ ⇒ 门**永远转圈**。
+        const probe = await probeBrain({
+          baseUrl: conn.baseUrl,
+          shadowKey: conn.apiKey,
+          timeoutMs: BRAIN_PROBE_TIMEOUT_MS,
+        });
         if (cancelled) return;
         const phase = brainStartupPhaseOf({ probe, face });
         setBrainPhase(phase);

@@ -889,6 +889,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonPort => 'Port';
 
   @override
+  String get commonInvalidEndpoint =>
+      'Enter the endpoint as host:port (port 1-65535).';
+
+  @override
+  String get commonHostRequired => 'Host address is required.';
+
+  @override
   String get discoveryDeviceNameOptional => 'Device name (optional)';
 
   @override

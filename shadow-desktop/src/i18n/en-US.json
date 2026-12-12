@@ -870,7 +870,7 @@
       "title": "Zero-trust client (switch to remote brain)",
       "badgeOn": "Client mode",
       "badgeOff": "Local brain",
-      "desc": "When enabled, this app reaches a brain on another device over the zero-trust network (port 60080 serves a local proxy); when disabled, the local sidecar is used. The identity file comes from openziti enrollment.",
+      "desc": "When enabled, this app reaches a brain on another device over the zero-trust network (a local proxy listens on an OS-assigned loopback port); when disabled, the local sidecar is used. The identity file comes from openziti enrollment.",
       "enable": "Reach the remote brain over the zero-trust network",
       "identityPath": "Identity file path",
       "identityPathPlaceholder": "e.g. C:\\Users\\me\\.openziti\\identities\\desktop.json",

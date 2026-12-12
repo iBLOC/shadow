@@ -369,7 +369,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
   /// 以前这个函数只查状态、查到没在跑就停在那儿 —— 于是用户必须去
   /// 「我 → 设置 → 嵌入式大脑」点一下「启动大脑」，否则移动端整条
   /// 「大脑 → 端脑 → 叶区」链路是断的（对话页会一直「初始化中…」，
-  /// 端脑 client 也还指着没人监听的 `:60080`）。
+  /// 端脑 client 也还**没有地址** —— 那时是写死的、没人监听的 `:60080`）。
   ///
   /// 现在：进程里已经在跑（App 被系统重建后进程还在）就接管它；
   /// 否则**自动启动**。用户不需要任何开关。
@@ -1126,7 +1126,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
       // ⚠️⚠️ 端脑面这会儿还没起来 —— **不能**再「保持指向外部端脑」了事。
       // native `start()` 回来时端脑面经常还在 boot 途中（agentPort==0），
       // 而这条分支以前直接 return ⇒ 之后没人补跑 ⇒ client 永远停在外部
-      // 端脑 / 默认 :60080 ⇒ 大脑页整页 401 / connection refused
+      // 端脑 / 那个写死的默认口 ⇒ 大脑页整页 401 / connection refused
       // （真机 2026-11-06 实证：干净重启后大脑页红屏，uri=127.0.0.1:60080）。
       // 指向一个没人监听的端口比指向外部端脑更糟：所有调用都会
       // connection refused ⇒ ⇒ 改成后台轮询等就绪再接管（unawaited，

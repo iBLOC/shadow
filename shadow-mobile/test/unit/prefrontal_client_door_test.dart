@@ -71,7 +71,12 @@ void main() {
   });
 
   test('❶ 记忆面带门闩：没有它，`/hippocampus/*` 的读门会 401', () async {
-    final client = PrefrontalClient(client: fakeBrain());
+    // ⚠️ **显式给一个夹具地址** —— 这一族钉的是**门闩**（不是默认地址）；
+    // 「没配 ⇒ ⇒ 请求明确报错」那一条由 `endbrain_endpoint_test.dart` 钉。
+    final client = PrefrontalClient(
+      baseUrl: 'http://127.0.0.1:43210',
+      client: fakeBrain(),
+    );
     client.setShadowKey('shadow-key-abc');
 
     await client.listMemories();
@@ -81,7 +86,11 @@ void main() {
   });
 
   test('❷ 写门只认 admin token ⇒ ⇒ 写操作要带 admin token', () async {
-    final client = PrefrontalClient(client: fakeBrain());
+    // ⚠️ **显式给一个夹具地址** —— 同上（这一族钉的是门闩）。
+    final client = PrefrontalClient(
+      baseUrl: 'http://127.0.0.1:43210',
+      client: fakeBrain(),
+    );
     client.setShadowKey('shadow-key-abc');
     client.setAdminToken('admin-token-xyz');
 
@@ -95,7 +104,11 @@ void main() {
   });
 
   test('❸ 空值绝不下发：塞空串头 ⇒ 401 且看不出原因', () async {
-    final client = PrefrontalClient(client: fakeBrain());
+    // ⚠️ **显式给一个夹具地址** —— 同上（这一族钉的是门闩）。
+    final client = PrefrontalClient(
+      baseUrl: 'http://127.0.0.1:43210',
+      client: fakeBrain(),
+    );
     // 空串 ⇒ 必须当成「没有」⇒ ⇒ 头**不许出现**。
     client.setShadowKey('');
     client.setAdminToken('');

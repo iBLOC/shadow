@@ -31,10 +31,11 @@ interface EncephalonLogs {
 
 export function EncephalonStatusPage() {
   const { t } = useTranslation();
-  // ⚠️ **不要写死 `localhost:60080`** —— 端脑地址在设置里可改（`setBaseUrl`），
+  // ⚠️ **不要写死 `localhost:<某个口>`** —— 端脑地址在设置里可改（`setBaseUrl`），
   // 写死会让这一页与其它所有页面**行为分叉**：用户改完地址，这页还打老地址。
-  // ⚠️ 但也别把「端口会变」当理由 —— 桌面端 sidecar 的默认端口**就是** 60080
-  // （`src-tauri/src/encephalon_http.rs` `DEFAULT_ADDR`，有测试钉住）。
+  // ⚠️ 但也别把「端口会变」当理由 —— 桌面端脑面的端口是**系统当场分配**的
+  // （`src-tauri/src/encephalon_http.rs` 的 `BIND_ADDR` ＝ 端口 0），
+  // ⇒ ⇒ 这一页读的是 store 里**当前生效**的那个地址（由 Rust 侧报上来）。
   const baseUrl = useEncephalonStore((s) => s.connection.baseUrl);
   // ⚠️ **影子锁（X-Shadow-Key）** —— 端脑开了 shadow.api_key 时，读门要它。
   // web 形态**没有 Tauri** ⇒ ⇒ 拿不到 admin.key 文件里的那把 ⇒ ⇒ 只能在这里配。
@@ -239,7 +240,7 @@ export function EncephalonStatusPage() {
                 setBaseUrlDraft(e.target.value);
                 setEndpointSaved(false);
               }}
-              placeholder="http://127.0.0.1:60080"
+              placeholder="http://127.0.0.1:<端口>"
               aria-label={t('encephalonStatus.endpointLabel', '端脑地址')}
               data-testid="encephalon-base-url-input"
               autoComplete="off"

@@ -27,7 +27,7 @@
 React 前端 (WebView)
    │  HTTP  端脑方言
    ▼
-127.0.0.1:60080  大脑那张面（脑面 · 桌面 Rust 侧 encephalon_http.rs 起）
+127.0.0.1:<系统分配的端口>  大脑那张面（脑面 · 桌面 Rust 侧 encephalon_http.rs 起）
    │
    ├── /shadow/v1/*            会话 / agent
    ├── /api/encephalon/*    管理面：状态 / provider / MCP / 任务 / 语音 / thalamus 预览
@@ -46,9 +46,9 @@ neuron（router-only，**没有自己的端口**）← 唯一推理实例，经�
 - `encephalon::surface::build_brain_face(options, neuron, FaceContent)` —— **大脑那张面**的唯一组装处（`encephalon/src/surface.rs`）。面里装什么由 `FaceContent` 选：`EncephalonOnly` / `EncephalonPlusNeuron` / `Full`（桌面端与独立服务器用 `Full` ⇒ 端脑方言 ＋ 推理面 ＋ `/hippocampus`；**移动端发行默认档 `mobile-memory` 也用 `Full`** ⇒ ⇒ 同样是端脑方言 ＋ 推理面 ＋ `/hippocampus`；只有非默认的 `mobile` 档才用 `EncephalonPlusNeuron`）。⚠️ **2026-12-09 订正**：原文写「移动端默认 `EncephalonPlusNeuron` ⇒ 不挂海马体」**已作废** —— Lance 就在 `mobile-memory` 档的产物里（产物级字节扫描验过）。
   ⚠️ **桌面端不许自己拼面** —— `scripts/check-brain-chain.mjs` 的 `single-brain-face-entrypoint` 规则会拦（三个宿主都必须走这一个入口）。
 - `shadow-desktop/src-tauri/src/lib.rs` —— `encephalon::Embedded::boot(...)`，`Embedded` 只负责**钉住生命周期**（2026-11-03 起 neuron 改成 **router-only**：不再自己监听一个口、`neuron_port` 字段已删，推理面由统一入口挂在脑面上）。
-- `shadow-desktop/src-tauri/src/encephalon_http.rs` —— **宿主起面**：`bind 127.0.0.1:60080` ＋ `axum::serve(listener, brain_face.router)`（它拿的是 `build_brain_face` 的结果，**不再**自己调 `build_app_state` / `build_full_app`）。
+- `shadow-desktop/src-tauri/src/encephalon_http.rs` —— **宿主起面**：`bind 127.0.0.1:0`（端口 0 ＝ 系统当场分配）＋ `axum::serve(listener, brain_face.router)`（它拿的是 `build_brain_face` 的结果，**不再**自己调 `build_app_state` / `build_full_app`）。
 
-前端 `DEFAULT_BASE_URL = http://127.0.0.1:60080`，**一行都不用改**就换掉了旧的直连路径。
+前端兜底是 `DEFAULT_ENCEPHALON_URL = http://127.0.0.1:0`（**端口 0** ＝ 还没分配 ⇒ ⇒ **不可连**）⇒ ⇒ **实际端口**由 Rust 侧交过来（`get_brain_face_status` 的 `addr`）⇒ ⇒ 前端**一行都不用改**就换掉了旧的直连路径。
 
 ### 移动端 —— Android 进程内
 
@@ -63,7 +63,7 @@ MainActivity (Kotlin)  ── JNI ──▶  libencephalon.so (Rust)
                                           └── 脑面（端脑方言）  127.0.0.1:0（随机端口）
 ```
 
-端脑面端口由 `start_agent_surface` 绑 `127.0.0.1:0` 随机分配（端脑方言与 neuron 的 OpenAI 面**同一张面、同一个端口**——neuron 改成 router-only 后没有第二个端口了），JNI 通过 `nativeGetAgentPort` 取回；Dart 侧 `EncephalonMobileService.start()` 拿到 `{port, agentPort}`（两个值相同——字段保留兼容）后，把 `EncephalonClient` 指向 `http://127.0.0.1:$agentPort`。端脑面没起来时，client **保持**指向外部端脑 `:60080`（指向一个没人监听的端口比指向外部端脑更糟）。
+端脑面端口由 `start_agent_surface` 绑 `127.0.0.1:0` 随机分配（端脑方言与 neuron 的 OpenAI 面**同一张面、同一个端口**——neuron 改成 router-only 后没有第二个端口了），JNI 通过 `nativeGetAgentPort` 取回；Dart 侧 `EncephalonMobileService.start()` 拿到 `{port, agentPort}`（两个值相同——字段保留兼容）后，把 `EncephalonClient` 指向 `http://127.0.0.1:$agentPort`。端脑面没起来时，client **如实报「没配」**（`notConfigured` 族）—— 端口是**运行时**才有的 ⇒ ⇒ **不许**兜底到任何固定端口：指向一个没人监听的端口只是「连不上」，而**猜**一个端口 = 与**别人的**大脑对话（界面上看不出异常）⇒ ⇒ 「没配」就真的是没配。
 
 **零信任客户端模式**（显式配置才启用）：宿主调 `setZitiClient(identity, service, …)` 后，手机**不跑自己的大脑**——本地起的是零信任代理，报给 Dart 的端口就是代理的端口 ⇒ Dart 侧零改动，对话与 agent 管理全部落到远端大脑；没配身份 ⇒ 行为与今天一模一样（本地大脑照旧）。
 
@@ -90,9 +90,9 @@ MainActivity (Kotlin)  ── JNI ──▶  libencephalon.so (Rust)
 
 | 端口 | 谁在听 | 说明 |
 |---|---|---|
-| `60080` | **大脑那张面**（桌面 Rust 侧 `encephalon_http::serve` 起） | 桌面端固定；移动端嵌入式时是随机端口。**局域网发现开启时**（`lan-discovery.json`，显式）宽绑到所有网卡 ＋ mDNS 自报 `_ibloc-brain._tcp` —— **打开才能被发现**（关＝只听回环，扫不到也连不上）；默认仍只听回环。⚠️ 发现是一条**共享路径**（按服务类型参数化）：主要用于**自己的设备组网**，共鸣（`_shadow._tcp`）复用同一套 browse/advertise 实现。 |
+| `<系统分配的端口>` | **大脑那张面**（桌面 Rust 侧 `encephalon_http::serve` 起） | 桌面端**随机端口**（绑端口 0 ⇒ ⇒ 每次启动都不一样）；移动端嵌入式时同样是随机端口。**局域网发现开启时**（`lan-discovery.json`，显式）宽绑到所有网卡 ＋ mDNS 自报 `_ibloc-brain._tcp` —— **打开才能被发现**（关＝只听回环，扫不到也连不上）；默认仍只听回环。⚠️ 发现是一条**共享路径**（按服务类型参数化）：主要用于**自己的设备组网**，共鸣（`_shadow._tcp`）复用同一套 browse/advertise 实现。 |
 | ~~`8085`~~ | ~~neuron~~ | **已作废**（2026-11-03）：neuron 改成 **router-only**，**不再自己监听** ⇒ 推理面挂在脑面根 `/v1/*`。 |
-| `8081` | 外部海马体（独立 hippocampus server 自己的默认口） | **移动端不指向它** —— 手机上默认解析到 `http://localhost:60080/hippocampus`（脑面那张面）；桌面端的海马体在进程内，不占这个端口。 |
+| `8081` | 外部海马体（独立 hippocampus server 自己的默认口） | **移动端不指向它** —— 手机上的海马体**挂在脑面那张面**（`/hippocampus/api/*`），而那张面的端口是**运行时**才有的 ⇒ ⇒ **不解析**到任何固定口；桌面端的海马体在进程内，不占这个端口。 |
 | `9500` | 杏仁核 amygdala | 独立进程叶区；`9501` 是它的 Prometheus。 |
 
 > ⚠️ **端口不是「端脑在听」** —— 端脑是**组件**，只提供路由与方言；`bind` 端口、`axum::serve` 的是**宿主**（桌面 Rust 侧 ／ 移动端 .so 内）。见下面的「三种运行形态」。
@@ -109,7 +109,7 @@ MainActivity (Kotlin)  ── JNI ──▶  libencephalon.so (Rust)
 
 | 形态 | 大脑那张面对外端口 | 叶区 → LLM 指向 | 修在哪 |
 |---|---|---|---|
-| 桌面端主进程（进程内嵌） | `127.0.0.1:60080`（**桌面 Rust 侧** `encephalon_http::serve` 起） | **大脑那张面**（router-only ⇒ neuron 没有独立 listener） | shadow 仓 `src-tauri/src/encephalon_http.rs` |
+| 桌面端主进程（进程内嵌） | `127.0.0.1:<系统分配的端口>`（**桌面 Rust 侧** `encephalon_http::serve` 起 ⇒ ⇒ 绑端口 0）| **大脑那张面**（router-only ⇒ neuron 没有独立 listener） | shadow 仓 `src-tauri/src/encephalon_http.rs` |
 | 移动端 App（`libencephalon.so`） | 随机端口（`start_agent_surface` 绑 `127.0.0.1:0`） | 同上 | 大脑仓 `point_lobes_at_neuron`（已合并） |
 | 独立大脑（`encephalon-server`） | `:8082` | 同上 | 同上 |
 

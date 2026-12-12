@@ -82,14 +82,13 @@ struct AppState {
     /// is right now** — and say it when the configured root turned out to
     /// be unusable (a drive that was unplugged after the setting was saved).
     hippocampus_boot: HippocampusBoot,
-    /// The encephalon face (127.0.0.1:60080) — is **this app's** brain up?
+    /// The encephalon face — is **this app's** brain up?
     ///
-    /// ⚠️ The frontend only ever talks to 60080 ⇒ ⇒ when this app's own
-    /// face cannot bind that port, the frontend keeps talking to
-    /// **whoever is on it** ⇒ ⇒ the user's conversation runs in a
-    /// **stranger's brain** (wrong identity, wrong memory, wrong lobes)
-    /// ⇒ ⇒ and the only thing the UI shows is the stranger's error.
-    /// This handle is how the UI finds out and says so.
+    /// ⚠️ The frontend only ever talks to **the address this process
+    /// actually bound** (the port is OS-assigned) ⇒ ⇒ that address can
+    /// only be **ours** ⇒ ⇒ the "stranger's brain" case is structurally
+    /// impossible now ⇒ ⇒ but the UI still has to say whether **our**
+    /// face is up ⇒ ⇒ This handle is how the UI finds out and says so.
     brain_face: BrainFaceHandle,
 }
 
@@ -215,7 +214,7 @@ pub fn run() {
     let stack = tauri::async_runtime::block_on(encephalon::Embedded::boot(
         // ⚠️ **不再有 :8085**（2026-11-03）—— neuron 改成 **router-only**
         // （它不再自己监听一个口）⇒ ⇒ 桌面的推理面由**统一入口**挂在
-        // **脑面**（:60080）上 ⇒ ⇒ 流量是 大脑 → 端脑 → 叶区，与移动端一致。
+        // **脑面**（回环上系统分配的那个口）上 ⇒ ⇒ 流量是 大脑 → 端脑 → 叶区，与移动端一致。
         encephalon::EmbeddedConfig {
             // 桌面端**从不**在这里注册云端 LLM 上游 —— 桌面走的是
             // `/model/default` 那条 HTTP 面（端脑侧的 lobe 路由），
@@ -307,13 +306,15 @@ pub fn run() {
     // The encephalon face's status handle — written by the boot path, read
     // by the UI.
     //
-    // ⚠️ Why it exists: when this app's own face cannot bind 60080, the
-    // frontend still talks to 60080 ⇒ ⇒ it talks to **whoever holds that
-    // port** ⇒ ⇒ the conversation runs in a stranger's brain and the UI
-    // shows the stranger's error. The handle is how the UI learns that.
-    let brain_face = BrainFaceHandle::new(encephalon_http::DEFAULT_ADDR.to_string());
+    // ⚠️ Why it exists: the frontend talks to **the address this process
+    // actually bound** ⇒ ⇒ the UI still has to be able to say whether
+    // **our** face is up (and why not, when it isn't). The handle is how
+    // the UI learns that.
+    // ⚠️ 初值是**请求**的地址（`127.0.0.1:0`）⇒ ⇒ **不是一个能连的地址**
+    //    ⇒ ⇒ 真正的地址在 bind 成功后写进来（`BrainFaceHandle::set_bound`）。
+    let brain_face = BrainFaceHandle::new(encephalon_http::BIND_ADDR.to_string());
     // ⚠️ **「切到远端大脑」的开关** —— 必须在 `serve` 之前应用：
-    // 60080 上坐谁（本地大脑面 / 零信任代理）是 serve 启动时定死的。
+    // 那个口上坐谁（本地大脑面 / 零信任代理）是 serve 启动时定死的。
     // 设置页那份配置完整 ⇒ 显式 setter 生效（赢过 env）；否则 env 照旧。
     ziti_client_config::apply_at_startup();
     {
@@ -848,10 +849,11 @@ fn identity_export() -> Result<String, String> {
 /// `X-Shadow-Key` 一起受保护**（能改「这台机器是谁」的接口不能裸奔）。
 #[tauri::command]
 async fn identity_import(code: String, shadow_key: String) -> Result<serde_json::Value, String> {
-    let url = format!(
-        "http://{}/shadow/v1/identity",
-        crate::encephalon_http::DEFAULT_ADDR
-    );
+    // ⚠️ **运行时真源** —— 脑面的端口是系统当场分配的 ⇒ ⇒ 编译期没有它
+    //    ⇒ ⇒ 还没绑上就**如实报错**（不许拿常量顶上 ⇒ 那是打陌生进程）。
+    let addr = crate::brain_face::runtime_addr()
+        .ok_or_else(|| "encephalon face is not up yet (no bound address)".to_string())?;
+    let url = format!("http://{addr}/shadow/v1/identity");
     let client = reqwest::Client::new();
     // ⚠️ **这把钥匙不能挂在条件里**：`/shadow/v1/identity` 挂在读门后面
     // （`/shadow/v1/*` ⇒ 读门 = shadow ∪ admin），而 `shadow_key` 是前端
@@ -1325,9 +1327,9 @@ async fn get_setup_step(state: State<'_, AppState>) -> Result<String, String> {
 ///
 /// ⚠️ The paths come from the **hippocampus itself** (the same rule its
 /// storage layer uses), not from a guess made here: a host that
-/// Is **this app's** encephalon face (127.0.0.1:60080) up right now?
+/// Is **this app's** encephalon face up right now?
 ///
-/// ⚠️ `owned = false` ⇒ the frontend's requests to 60080 are landing on
+/// ⚠️ `owned = false` ⇒ the frontend's requests are landing on
 /// **somebody else's** encephalon ⇒ ⇒ the UI has to say that out loud
 /// instead of letting the user hit "Failed to get models: error sending
 /// request for url (...)" and wonder what that URL even is.

@@ -4,7 +4,20 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'dart:math';
 
-const String TELE_ULR = 'http://localhost:60080';
+import 'encephalon_test_endpoint.dart';
+
+///
+/// ⚠️ **地址不再写死**（2026-12-10，桌面端随机端口那一刀）——
+/// 桌面端那张面是**随机端口**（端口运行时才知道；那一刀已在同一分支提交：
+/// 3f4f30f7，**未推远端**）⇒ ⇒ 这一族的地址**从 ENCEPHALON_URL 来**
+/// （`--dart-define=ENCEPHALON_URL=http://127.0.0.1:<设备侧口>`）⇒ ⇒
+/// **没配 ⇒ 明确跳过**（说清为什么），**配了却探不通 ⇒ 红**（不许静默跳过：
+/// 连不上却算绿 ＝ 失败长得像成功）。
+/// ⇒ ⇒ 桥法：`adb reverse tcp:<设备侧口> tcp:<宿主实际口>` —— 宿主侧那个口
+/// ⇒ ⇒ 就是桌面端脑面的**实际**口（**每次启动都不一样** ⇒ ⇒ 不许写死）。
+/// ⇒ ⇒ 移动端**产品面**已经不假设任何固定端口了（「没配」就是没配 ⇒ ⇒
+/// 请求会明确报错）。
+final String TELE_ULR = encephalonTestUrl;
 const Duration timeout = Duration(seconds: 10);
 
 String generateTestPin() {
@@ -18,16 +31,6 @@ String generateTestPubkey() {
   return base64Encode(bytes);
 }
 
-Future<bool> isEncephalonReachable() async {
-  try {
-    final response = await http
-        .get(Uri.parse('$TELE_ULR/health'))
-        .timeout(Duration(seconds: 2));
-    return response.statusCode == 200;
-  } catch (e) {
-    return false;
-  }
-}
 
 Future<void> createTestGroup() async {
   final pin = generateTestPin();
@@ -51,11 +54,7 @@ void main() {
 
   group('Model Share Flow Integration Tests', () {
     testWidgets('model registration flow', (WidgetTester tester) async {
-      final isRunning = await isEncephalonReachable();
-      if (!isRunning) {
-        print('Encephalon not reachable on $TELE_ULR, skipping test');
-        return;
-      }
+      if (!await requireEncephalonReachable(TELE_ULR)) return;
 
       await createTestGroup();
 
@@ -93,11 +92,7 @@ void main() {
     });
 
     testWidgets('model advertisement flow', (WidgetTester tester) async {
-      final isRunning = await isEncephalonReachable();
-      if (!isRunning) {
-        print('Encephalon not reachable on $TELE_ULR, skipping test');
-        return;
-      }
+      if (!await requireEncephalonReachable(TELE_ULR)) return;
 
       await createTestGroup();
 
@@ -139,11 +134,7 @@ void main() {
     });
 
     testWidgets('model listing flow', (WidgetTester tester) async {
-      final isRunning = await isEncephalonReachable();
-      if (!isRunning) {
-        print('Encephalon not reachable on $TELE_ULR, skipping test');
-        return;
-      }
+      if (!await requireEncephalonReachable(TELE_ULR)) return;
 
       await createTestGroup();
 
@@ -166,11 +157,7 @@ void main() {
     });
 
     testWidgets('local models retrieval flow', (WidgetTester tester) async {
-      final isRunning = await isEncephalonReachable();
-      if (!isRunning) {
-        print('Encephalon not reachable on $TELE_ULR, skipping test');
-        return;
-      }
+      if (!await requireEncephalonReachable(TELE_ULR)) return;
 
       await createTestGroup();
 
@@ -190,11 +177,7 @@ void main() {
     });
 
     testWidgets('discovery start and stop flow', (WidgetTester tester) async {
-      final isRunning = await isEncephalonReachable();
-      if (!isRunning) {
-        print('Encephalon not reachable on $TELE_ULR, skipping test');
-        return;
-      }
+      if (!await requireEncephalonReachable(TELE_ULR)) return;
 
       await createTestGroup();
 
@@ -237,11 +220,7 @@ void main() {
     testWidgets('discovery broadcast and devices flow', (
       WidgetTester tester,
     ) async {
-      final isRunning = await isEncephalonReachable();
-      if (!isRunning) {
-        print('Encephalon not reachable on $TELE_ULR, skipping test');
-        return;
-      }
+      if (!await requireEncephalonReachable(TELE_ULR)) return;
 
       await createTestGroup();
 

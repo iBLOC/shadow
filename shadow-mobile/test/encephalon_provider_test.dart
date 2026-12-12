@@ -40,10 +40,13 @@ void main() {
       );
     });
 
-    test('initial state is stopped with default connection', () {
+    test('initial state is stopped and **unconfigured** (no default port)', () {
       final notifier = EncephalonNotifier(client: client);
       expect(notifier.state.status, EncephalonStatus.stopped);
-      expect(notifier.state.connection.baseUrl, 'http://127.0.0.1:60080');
+      // ⚠️ **2026-12-10 桌面端随机端口那一刀** —— 桌面端那张面的端口
+      // **运行时才知道** ⇒ ⇒ 「没配」就是**真的没配**（空）⇒ ⇒ **不许**
+      // 兜底到任何固定端口（那会让「连不上」长得像「连上了别的东西」）。
+      expect(notifier.state.connection.baseUrl, isEmpty);
       expect(notifier.state.encephalonId, isNull);
     });
 

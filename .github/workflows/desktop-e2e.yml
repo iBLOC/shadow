@@ -38,8 +38,9 @@ env:
   # ⚠️⚠️ **端脑地址的唯一真源**（2026-11-11 刀 Q）——
   #   ⇒ ⇒ 此前这个地址在 workflow 里**根本没出现过** ⇒ ⇒ 两边各拿各的默认：
   #   · 前端 bundle —— web 形态没有 sidecar ⇒ ⇒ 靠**构建期**地址
-  #     （VITE_PREFRONTAL_URL）⇒ ⇒ CI 不传 ⇒ ⇒ 落回产品里**硬编码**的
-  #     DEFAULT_TELEENCEPHALON_URL ＝ http://127.0.0.1:60080
+  #     （VITE_PREFRONTAL_URL）⇒ ⇒ CI 不传 ⇒ ⇒ 落回产品里的
+  #     DEFAULT_TELEENCEPHALON_URL ＝ http://127.0.0.1:0（**端口 0** ＝
+  #     还没分配 ⇒ ⇒ **不可连**）
   #   · 端脑 child —— global-setup 从 SHADOW_ENCEPHALON_URL 取端口
   #     ⇒ ⇒ 没配 ⇒ ⇒ 落回**另一个**默认（同一个文件里的 60080）
   #   ⇒ ⇒ 「能跑通」靠的是**两个各自独立的默认值恰好相等** ⇒ ⇒ **是巧合，
@@ -49,9 +50,13 @@ env:
   #   SHADOW_ENCEPHALON_URL 都引它）＋ **一枚探针构建**（见下）。
   #   ⚠️ **必须是 127.0.0.1，不能是 localhost** —— 源码注释逐字写着：
   #   IPv6 优先的机器上 localhost 先解析成 ::1 ⇒ ⇒ 打到没人听的地址。
-  #   ⚠️ **端口沿用 60080**（不是改成别的）⇒ ⇒ 因为产品里有若干处**写死
-  #   60080**（brainFace / resonanceStore / platform）⇒ ⇒ 这一刀**只把隐式的
-  #   巧合变成显式的声明**，**行为一个字不变**。
+  #   ⚠️ **2026-12-10 随机端口那一刀之后，这一格的口径变了** —— 产品那张
+  #   脑面的口是**运行时**才有的（桌面端绑 `127.0.0.1:0`）⇒ ⇒ 编译期**不存在**
+  #   那个端口 ⇒ ⇒ CI 这里这台是**独立**端脑 server（**夹具**，不是产品的
+  #   脑面）⇒ ⇒ 它的口**由 CI 显式给** ⇒ ⇒ **不再**依赖「与产品默认值
+  #   恰好相等」那个巧合 ⇒ ⇒ 接线判据改成「两半边引**同一个**真源」＋
+  #   「产品默认**必须是端口 0**」（不许写死）⇒ ⇒ 见
+  #   scripts/check-e2e-encephalon-wiring.mjs 的规则 ⑦／⑦b。
   SHADOW_E2E_ENCEPHALON_URL: http://127.0.0.1:60080
 
 jobs:
@@ -186,15 +191,17 @@ jobs:
         working-directory: shadow/shadow-desktop
         # ⚠️ **端脑地址要烘进 bundle**（刀 Q）—— web 形态没有 sidecar ⇒ ⇒
         #   前端只能靠**构建期**地址（endpointDefaults.ts 的
-        #   VITE_PREFRONTAL_URL）⇒ ⇒ 不传 ⇒ ⇒ bundle 里就是产品硬编码的
-        #   60080 ⇒ ⇒ 与下面那个真源**各写各的**。
+        #   VITE_PREFRONTAL_URL）⇒ ⇒ **不传** ⇒ ⇒ bundle 里就是产品的
+        #   兜底 `http://127.0.0.1:0`（**端口 0** ＝ 不可连 ⇒ ⇒ 探活必然
+        #   问不到 ⇒ ⇒ 界面如实说「还在启动」）⇒ ⇒ 所以这一格现在是
+        #   「**传了才对**」⇒ ⇒ 不传就是**打不到**（不是「打到别处」）。
         env:
           VITE_PREFRONTAL_URL: ${{ env.SHADOW_E2E_ENCEPHALON_URL }}
         run: pnpm exec vite build --config vite.config.web.ts --mode web
 
       # ⚠️⚠️ **「显式接线」必须可证伪**（刀 Q 的最后一格）——
-      #   真源的**值**与产品硬编码默认**恰好相等**（都是 60080）⇒ ⇒ 于是
-      #   「bundle 里有没有这个地址」这一问**没有分辨力** —— 两个默认值相等时
+      #   真源与产品默认值若**相等** ⇒ ⇒ 「bundle 里有没有这个地址」这一问
+      #   **没有分辨力** —— 两个值相等时
       #   ⇒ ⇒ 它压根查不出「环境变量没进到构建」⇒ ⇒ ⇒ 一道**永远不会红**的
       #   检查比没有检查更坏（它给人假的安心）⇒ ⇒ 所以这里另用一枚
       #   **只有构建期才可能出现**的探针地址（60195）再编一次 ⇒ ⇒
@@ -546,6 +553,9 @@ jobs:
             n=$((n+1))
           done
           echo "trace.zip 个数：$n"
+          # ⚠️ **脑面地址从真源来** —— 闸自己读 `SHADOW_E2E_ENDBRAIN_URL`
+          #   （⇒ ⇒ **一个真源**，不许在这里再写一个口）⇒ ⇒ 没给 ⇒ ⇒ 闸
+          #   **退出码 2**（判不了）⇒ ⇒ 「零行」**不是**「合规」。
           node shadow/scripts/run-gate-once.mjs --strict shadow/scripts/check-e2e-trace-credentials.mjs -- --dir "$OUT"
       # ⚠️ Flutter —— 只为了跑**移动端**那条真跑级判据。
       #    版本与 `mobile-ci.yml` 的 `mobile-analyze` / `mobile-test` **同一把**（3.47.8）

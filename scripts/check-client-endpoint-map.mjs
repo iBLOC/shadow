@@ -449,7 +449,38 @@ const RUST_BRAIN_HELPERS = {
  *  ⚠️ 判据钉在「base 表达式」那一格，不钉整行 —— `format!("http://{}/session", inst.port)`
  *  也是回环地址，但那是**另一个本地进程**（opencode），不是大脑。 */
 function rustBaseIsBrain(baseArg) {
-  return /brain_base\(\)|DEFAULT_ADDR|brain_face_base/.test(baseArg);
+  return /brain_base\(\)|DEFAULT_ADDR|BIND_ADDR|brain_face_base|runtime_addr|runtime_base_url/.test(baseArg);
+}
+
+/**
+ * `format!` 里的**占位符**是不是大脑面（2026-12-10 随机端口那一刀）。
+ *
+ * ⚠️ **为什么需要它**：端口随机之后，Rust 侧那个地址来自
+ * `brain_face::runtime_addr()` ⇒ ⇒ 真现场那格长这样：
+ * `let url = format!("http://{addr}/shadow/v1/identity");` ⇒ ⇒ **占位符**才是
+ * base ⇒ ⇒ 只认「format! 的实参」的话 ⇒ ⇒ 这一格会掉进「别的进程／运行时
+ * base」⇒ ⇒ 表里那条调用点**消失**⇒ ⇒ 「表里的行客户端已经不打它了」
+ * ⇒ ⇒ **假红**（表其实没错，是尺子认不出新形状）。
+ *
+ * ⇒ ⇒ 判据：在**同一个函数体**里找那个变量的赋值 ⇒ ⇒ 它是不是大脑面那个。
+ */
+function rustPlaceholdersAreBrain(text, mask, fmt, callIndex, scopeFloor) {
+  const names = [];
+  const re = /\{([A-Za-z_$][A-Za-z0-9_$]*)\}/g;
+  let m;
+  while ((m = re.exec(fmt)) !== null) names.push(m[1]);
+  if (!names.length) return false;
+  const from = scopeFloor >= 0 ? scopeFloor : 0;
+  const scope = text.slice(from, callIndex);
+  for (const name of names) {
+    // ⚠️ 赋值语句**可能跨行**（真现场：`let addr = crate::brain_face::runtime_addr()`\r\n    //    `.ok_or_else(…)?;`）⇒ ⇒ 那一格**不许**只吃一行。
+    const bindRe = new RegExp('(?:let|const)\\s+' + name + '\\s*=\\s*([^;]+);', 'g');
+    let last = null;
+    let bm;
+    while ((bm = bindRe.exec(scope)) !== null) last = bm;
+    if (last && rustBaseIsBrain(last[1])) return true;
+  }
+  return false;
 }
 
 /** 调用点的**最外层**花括号块起点（函数体／impl 体）。
@@ -582,7 +613,11 @@ function extractRustCallSites(text, external) {
       continue;
     }
     const argsText = bindingArgs || text.slice(open + 1, close);
-    if (rustBaseIsBrain(argsText)) {
+    // ⚠️ **占位符那一格**（2026-12-10 随机端口那一刀）—— `format!("http://{addr}/…")`
+    //    ⇒ ⇒ base 在**占位符**那个变量上 ⇒ ⇒ 只认实参的话这一格会**假红**。
+    const callScopeFloor = rustEnclosingBlockStart(text, mask, m.index);
+    const placeholderIsBrain = rustPlaceholdersAreBrain(text, mask, joined, m.index, callScopeFloor);
+    if (rustBaseIsBrain(argsText) || placeholderIsBrain) {
       sites.push({ method: m[2].toUpperCase(), path: normalizeRustPath(path), at: m.index });
     } else {
       if (external) external.push('Rust ' + m[1] + '.' + m[2] + ' 打的是**别的进程／运行时 base**：' + joined.slice(0, 60));

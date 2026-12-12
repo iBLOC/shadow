@@ -1,5 +1,6 @@
 import { test } from '@playwright/test';
 import { isEncephalonReachable } from './global-setup';
+import { encephalonServerUrl } from '../support/encephalon-endpoint';
 
 /**
  * ⚠️⚠️ **「跳过」在 Playwright 里不算失败** —— 它进 `skipped` 计数，
@@ -31,7 +32,7 @@ export const E2E_CI = !!process.env.CI;
  */
 export async function requireEncephalon(): Promise<void> {
   if (await isEncephalonReachable()) return;
-  const url = process.env.SHADOW_ENCEPHALON_URL ?? 'http://localhost:60080';
+  const url = encephalonServerUrl();
   if (E2E_CI) {
     throw new Error(
       '端脑不可达（' + url +
@@ -41,5 +42,5 @@ export async function requireEncephalon(): Promise<void> {
     );
   }
   // 本地：没端脑就跳过（本地读数不外传，且本地常常没起端脑）。
-  test.skip(true, 'encephalon not reachable on :60080');
+  test.skip(true, 'encephalon not reachable on ' + url);
 }

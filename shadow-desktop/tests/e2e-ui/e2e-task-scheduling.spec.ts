@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { requireEncephalon } from './e2e-strict';
+import { encephalonServerUrl } from '../support/encephalon-endpoint';
 
-const ENCEPHALON_URL = process.env.SHADOW_ENCEPHALON_URL ?? 'http://localhost:60080';
+// ⚠️ **单一真源**（2026-12-10）：不在这儿抄一份地址 ⇒ ⇒ 抄一份 = 第二个真源。
+const ENCEPHALON_URL = encephalonServerUrl();
 
 test.describe('End-to-End: Conversation to Task Scheduling', () => {
   test.beforeEach(async ({ page }) => {

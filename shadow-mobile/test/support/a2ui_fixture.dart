@@ -209,8 +209,14 @@ Map<String, Object?> a2aTextEventOf(String text) {
 /// ❶ **负控**：把组件 id 换成不合规的（带连字符）⇒ ⇒ 官方 SDK **必须拒**
 ///    （v1.0 的 id 形状是 `[XID_Start_][XID_Continue]*` ⇒ **连字符不行**）。
 /// ❷ **叶区面板**：共享 fixture 里没有 `AgentStatusIndicator` 那张面
-///    ⇒ ⇒ 这里现拼一份（目录用 **`catalogId`** 点名 —— 不是 `@catalogId`：
-///    v1.0 只认 `@path` / `@call` 两个保留键）。
+///    ⇒ ⇒ 这里现拼一份（目录用 **裸 `catalogId`** 点名 —— 与端脑
+///    `a2ui_v1.rs` 的写法**逐字一致** ⇒ ⇒ 两端吃同一批字节）。
+///
+/// ⚠️ **裸写法为什么还留着** —— 官方 SDK 0.8.0 起 `@catalogId`（带 @）
+///    是 v1.0 的**正规**写法，而裸 `catalogId` 仍被**双读**（只要组件
+///    自己的 schema 没声明同名属性）⇒ ⇒ 端脑与这份 fixture **不用同时改**
+///    ⇒ ⇒ 跨端那一份字节**不动**。两种写法**不许同时**写在一个组件上
+///    （官方会拒）⇒ ⇒ 那一条由 `a2ui_contract_test.dart` 的负控钉。
 Map<String, Object?> conformantTasksMessage({
   String surfaceId = 'shadow.tasks',
 }) {
@@ -266,7 +272,7 @@ String conformantTasksSse({String surfaceId = 'shadow.tasks'}) {
 
 /// 合规的 v1.0 **叶区面板**（`AgentStatusIndicator` 那一个自建组件）。
 ///
-/// ⚠️ 目录用 `catalogId` 点名（不是 `@catalogId`）⇒ ⇒ 它走**自建目录**
+/// ⚠️ 目录用**裸** `catalogId` 点名（与端脑一致）⇒ ⇒ 它走**自建目录**
 /// ⇒ ⇒ 标准组件（`Column`）走**面的默认目录**（官方基础目录）。
 Map<String, Object?> conformantAgentsMessage({
   String surfaceId = 'shadow.agents',

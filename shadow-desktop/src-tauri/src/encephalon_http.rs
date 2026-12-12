@@ -11,22 +11,23 @@
 //! 链路上，桌面端因此**永远收不到 `tool_call` 事件** —— 这正是
 //! 「影子给客户端换主题」在桌面端不成立的根因。
 //!
-//! 这里补上那一段：把端脑的 HTTP 面挂到 `127.0.0.1:60080`。
+//! 这里补上那一段：把端脑的 HTTP 面挂到**回环上由系统分配的端口**
 //!
 //! ## 挂载形状
 //!
 //! 和独立运行的端脑**完全一致**（`encephalon::api::build_full_app`）：
 //!
 //! ```text
-//! 127.0.0.1:60080
+//! 127.0.0.1:<系统分配的端口>
 //!   ├── /shadow/v1/*            端脑的 shadow API（会话 / agent）
 //!   ├── /api/encephalon/*    端脑的管理面（状态 / provider / agent）
 //!   ├── /hippocampus/api/*      海马体（长时记忆）
 //!   └── /v1/chat/completions    neuron 的 OpenAI 兼容面（挂在根）
 //! ```
 //!
-//! 前端一行都不用改：`encephalonStore.ts` 的 `DEFAULT_BASE_URL` 就是
-//! `http://127.0.0.1:60080`，`hippocampusClient.ts` 打的
+//! ⚠️ **端口是随机的**（2026-12-10）⇒ ⇒ 前端**拿不到**一个编译期常量地址
+//! ⇒ ⇒ 前端的地址来自 **Rust 侧交过来的实际地址**（`get_brain_face_status`
+//! 的 `addr`）⇒ ⇒ `hippocampusClient.ts` 打的
 //! `{base}/hippocampus/api/*` 正好落在这个前缀下。
 //!
 //! ## 组装：统一入口，不再各拼各的
@@ -38,7 +39,7 @@
 //!
 //! ## 叶区的 LLM 端点
 //!
-//! 叶区（native lobe）默认的 LLM 端点是 `http://localhost:60080`
+//! 叶区（native lobe）默认的 LLM 端点是一个**占位地址**
 //! （`NativeLobeRegistry::with_temporal()`）—— 桌面上那个端口**没有**任何
 //! 东西在听 ⇒ ⇒ 端点由统一入口的 `note_bound` 在**监听之后**指过去。
 //!
@@ -65,9 +66,62 @@ use encephalon::Embedded;
 
 use crate::brain_face::{self, BrainFaceHandle};
 
-/// 前端默认的端脑地址（`src/stores/encephalonStore.ts` 的
-/// `DEFAULT_BASE_URL`）—— sidecar 与前端共享这一个端口。
-pub const DEFAULT_ADDR: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 60080);
+/// 脑面**要绑的地址** —— **端口 0 ＝ 由系统当场分配一个空闲端口**。
+///
+/// ⚠️ **为什么不再写死 60080**（2026-12-10 随机端口那一刀）：
+/// 本机实测 **60080 上坐着一台真的端脑面**（`live_tool_card_server.exe`）
+/// ⇒ ⇒ 写死 60080 的桌面端与它**正面撞口** ⇒ ⇒ 随机化是**必需**的，
+/// 不是「更优雅」而已。
+///
+/// ⚠️ **端口 0 的含义**：交给 OS ⇒ ⇒ 每次启动拿到的口都**不一样**
+/// ⇒ ⇒ 那个地址上坐的**只可能是我们自己**（我们自己占住了它）。
+///
+/// ⚠️ **暴露面不变**：仍然是**回环**（局域网那条腿已于 2026-12-04
+/// 整条删除 ⇒ 暴露面闸 `check-bind-exposure.mjs` 钉的就是这一格）。
+pub const BIND_ADDR: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0);
+
+/// 夹具用的**绑定端口覆盖** —— 环境变量 `SHADOW_ENCEPHALON_BIND_PORT`。
+///
+/// ⚠️ **默认永远是 0（随机）** —— 产品路径**从不**走这个覆盖 ⇒ ⇒ 两次启动
+/// ⇒ ⇒ 两个不同的口 ⇒ ⇒ 那个口上坐的**只可能是我们自己**。
+///
+/// ⚠️ **为什么需要这一格**（2026-12-10 随机端口那一刀）：桌面 e2e 夹具
+/// ⇒ ⇒ 必须在**浏览器会话起来之前**就知道脑面在哪个口 ⇒ ⇒ 而产品那个口
+/// ⇒ ⇒ 是**运行时**才知道的 ⇒ ⇒ 夹具需要一条**显式**的通道把它钉住。
+///
+/// ⚠️ **这不是「换个写死的口」**：这一格**不钉**任何具体端口 ⇒ ⇒ 默认仍是
+/// ⇒ ⇒ 随机 ⇒ ⇒ 「写死 60080」那种撞车在产品路径上**不可能**再发生。
+pub const BIND_PORT_ENV: &str = "SHADOW_ENCEPHALON_BIND_PORT";
+
+/// 夹具端口覆盖 ⇒ ⇒ **纯函数**（**不读环境变量**）⇒ ⇒ 能被单测钉住。
+///
+/// ⚠️ **非法值 ⇒ ⇒ 落回随机**（端口 0）—— 不是落回某个写死的口
+/// ⇒ ⇒ 「猜一个端口」那种形状（那正是 2026-11-02 那次事故的成因）。
+pub fn bind_addr_for_port_override(port_override: Option<&str>) -> SocketAddr {
+    let raw = port_override.map(str::trim).filter(|v| !v.is_empty());
+    match raw {
+        None => BIND_ADDR,
+        Some(v) => match v.parse::<u16>() {
+            // 0 ＝ 显式地说「还是随机」
+            Ok(0) => BIND_ADDR,
+            Ok(p) => SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), p),
+            Err(_) => BIND_ADDR,
+        },
+    }
+}
+
+/// 脑面**要绑的地址** —— 默认端口 0（系统当场分配）⇒ ⇒ 夹具可用环境变量钉住。
+pub fn bind_addr() -> SocketAddr {
+    let raw = std::env::var(BIND_PORT_ENV).ok();
+    let trimmed = raw.as_deref().map(str::trim).unwrap_or("");
+    let addr = bind_addr_for_port_override(raw.as_deref());
+    if !trimmed.is_empty() && trimmed != "0" && addr.port() == 0 {
+        tracing::warn!(
+            "{BIND_PORT_ENV}=\"{trimmed}\" 不是合法端口 ⇒ ⇒ 落回**随机**（端口 0）"
+        );
+    }
+    addr
+}
 
 /// 端脑的 shadow API 前缀（会话 / agent）—— 前端 `encephalonClient.ts`
 /// 的 `createConversation` / `streamMessage` 打的就是这里。
@@ -77,7 +131,7 @@ pub const SHADOW_API_PREFIX: &str = "/shadow/v1";
 /// （`encephalon/src/api/mod.rs`：`outer.nest("/hippocampus", h)`）。
 pub const HIPPOCAMPUS_PREFIX: &str = "/hippocampus";
 
-/// 端脑面被占时，多久重试一次 —— 占着 60080 的进程一走，桌面端就接管。
+/// 端脑面被占时，多久重试一次 —— 占着那个口的进程一走，桌面端就接管。
 const BIND_RETRY_SECS: u64 = 3;
 
 /// 桌面端递给端脑的 admin token。
@@ -99,10 +153,10 @@ fn desktop_admin_token() -> String {
 /// 这条在桌面端的落点。
 ///
 /// ⚠️ **为什么必须由宿主注入**：海马体是**端脑**在 boot 时建的那一份
-/// ⇒ ⇒ 它自己**不知道**脑面在哪 ⇒ ⇒ 只有宿主知道脑面地址（`DEFAULT_ADDR`）。
+/// ⇒ ⇒ 它自己**不知道**脑面在哪 ⇒ ⇒ 只有宿主知道脑面地址（**运行时**那个 —— 端口是系统当场分配的）。
 ///
 /// ⚠️ **地址为什么带 `/v1`**：neuron 的 OpenAI 兼容面被 merge 在脑面**根**上
-/// ⇒ ⇒ 推理面是 `http://127.0.0.1:60080/v1/...`（`/v1/chat/completions`、
+/// ⇒ ⇒ 推理面是 `http://127.0.0.1:<实际端口>/v1/...`（`/v1/chat/completions`、
 /// `/v1/embeddings`）。
 ///
 /// ⚠️⚠️ **这里只有地址，没有钥匙**（2026-11-09 实测后改的形状）：
@@ -111,13 +165,15 @@ fn desktop_admin_token() -> String {
 /// ⇒ ⇒ 明文密钥落盘闸盯的就是那一格；
 /// ⇒ ⇒ 钥匙改由**端脑自己那把 admin token** 出（端脑手里本来就是同一把）
 /// ⇒ ⇒ 秘密只活在**进程堆里**。
-pub fn brain_face_base() -> String {
-    format!("http://{DEFAULT_ADDR}/v1")
-}
+/// ⚠️⚠️ **零参的那一版已经删掉**（2026-12-10 随机端口那一刀）：端口由系统
+/// ⇒ ⇒ 当场分配 ⇒ ⇒ 编译期**不存在**「脑面地址」这个常量 ⇒ ⇒ 而零参函数
+/// ⇒ ⇒ 只能拿常量拼 ⇒ ⇒ 那就是**猜一个**⇒ ⇒ 那个口上坐的可能是**陌生进程**
+/// ⇒ ⇒ ⇒ 海马体会把记忆与推理送进**别人的大脑**（界面上看不出异常）⇒ ⇒
+/// ⇒ ⇒ 地址**必须**来自**真在监听的那个 listener**（下面那个带参的）。
 
 /// 脑面地址 —— **按真在监听的那个地址算**（2026-11-09）。
 ///
-/// ⚠️ **为什么不再用常量**：此前海马体拿到的地址是**猜的**（`DEFAULT_ADDR`）
+/// ⚠️ **为什么不再用常量**：此前海马体拿到的地址是**猜的**（一个固定端口）
 /// ⇒ ⇒ 而那只是「桌面端**打算**用哪个口」⇒ ⇒ 端脑 boot 时那个口上坐的
 ///    **未必是它** ⇒ ⇒ 详见 `serve` 里「顺序是这一刀的全部」那段。
 /// ⇒ ⇒ 现在地址取自**我们自己占住的那个 listener** ⇒ ⇒ 那个地址上坐的
@@ -137,7 +193,7 @@ pub fn brain_face_base_for(addr: SocketAddr) -> String {
 /// `BuildOptions::admin_token` 已经是它了）⇒ ⇒ 秘密只活在**进程堆里**。
 ///
 /// ⚠️ **为什么地址仍由宿主给**：端脑**不知道**自己的面挂在哪个**宿主端口**上
-/// （桌面端是 60080）⇒ ⇒ 那是宿主的事实 ⇒ ⇒ 与 `control_plane` / `identity_dir`
+/// （桌面端是**运行时**那个口）⇒ ⇒ 那是宿主的事实 ⇒ ⇒ 与 `control_plane` / `identity_dir`
 /// 同一套路：**引导参数从初始化方法进来**。
 ///
 /// ⚠️ 这条通道现在**没有函数**了 —— 因为**它不再需要在 boot 前做任何事**：
@@ -151,9 +207,9 @@ pub fn brain_face_base_for(addr: SocketAddr) -> String {
 /// 形状与独立运行的端脑**完全一致**。
 pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face: BrainFaceHandle) {
     // ⚠️ **客户端模式**（2026-11-03）—— 这台机器**不拿这张面提供大脑**，
-    // 而是经零信任网访问**别的**设备上的大脑 ⇒ ⇒ 60080 这个口上坐的是
-    // **零信任本地代理** ⇒ ⇒ 前端的 baseUrl（`http://127.0.0.1:60080`）
-    // **一个字都不用改**。
+    // 而是经零信任网访问**别的**设备上的大脑 ⇒ ⇒ 那个口上坐的是
+    // **零信任本地代理** ⇒ ⇒ 前端的 baseUrl 由 **Rust 侧交过来的实际地址**
+    // 决定 ⇒ ⇒ 前端**一个字都不用改**。
     //
     // ⚠️ 这是**显式**决定 —— 没有 `ZITI_CLIENT_IDENTITY` ⇒ ⇒ 不是客户端
     // ⇒ ⇒ 行为与今天一模一样。
@@ -179,7 +235,7 @@ pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face:
     //
     // ⇒ ⇒ **为什么**：端脑 boot 期就把脑面**地址**递给了海马体 ⇒ ⇒ 海马体
     //    的本地推理/嵌入请求打的是那个地址 ⇒ ⇒ 而此前 **bind 发生在
-    //    build_face 之后** ⇒ ⇒ **boot 到 bind 之间**那段时间里 60080 上
+    //    build_face 之后** ⇒ ⇒ **boot 到 bind 之间**那段时间里那个口上
     //    坐的可能是**占着它的陌生进程**（独立端脑服务器 / 上一轮的残留）
     //    ⇒ ⇒ 海马体的记忆与推理就落进了**陌生的大脑**（身份、记忆、叶区
     //    全不是他的）⇒ ⇒ 而**界面上看不出任何异常**（请求成功 ⇒ 只是
@@ -199,22 +255,26 @@ pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face:
     //    ⇒ ⇒ 而不是「递一个可能被别人占的地址」。
     //
     // ⇒ ⇒ 状态由 `bind_until_owned` **自己**写（conflict ＋ 真实原因）
-    // ⇒ ⇒ 界面能说真话：「现在连的那个 60080 不是这个 App 的大脑」。
+    // ⇒ ⇒ 界面能说真话：「现在连的那个口不是这个 App 的大脑」。
     // ⚠️ **默认姿态是回环**（2026-12-04，用户裁定「局域网发现是十分不安全的
     //    删除这个功能」）—— 脑面**只**监听回环 ⇒ ⇒ 局域网里的设备既扫不到
     //    它，也连不上它（暴露面闸 `check-bind-exposure.mjs` 钉死的纪律）。
     //    门策略照旧（读门 shadow∪admin、写门 admin）——「门锁上了」不因绑面变化而变。
-    let bind_addr = DEFAULT_ADDR;
+    // ⚠️ **端口 0** ⇒ ⇒ 由系统当场分配 ⇒ ⇒ 那个口上坐的**只可能是我们自己**
+    //    （本机 60080 上坐着**另一台真的端脑面** ⇒ ⇒ 写死就是正面撞车）。
+    // ⚠️ **默认端口 0（随机）** ⇒ ⇒ 夹具可用 `SHADOW_TELEENCEPHALON_BIND_PORT` 钉住
+    //    ⇒ ⇒ 但产品路径**永远是随机** ⇒ ⇒ 两次启动两个口 ⇒ ⇒ 撞不上别人的脑面。
+    let bind_target = bind_addr();
     let listener = brain_face::bind_until_owned(
         &face,
-        bind_addr,
+        bind_target,
         Duration::from_secs(BIND_RETRY_SECS),
     )
     .await;
 
     // ⚠️ **地址从「真的那个 listener」取** —— 不是从常量猜 ⇒ ⇒ 端口被换过
     //    （将来桌面端换口）时，海马体拿到的仍然是**真在监听的那个**。
-    let bound_addr = listener.local_addr().unwrap_or(bind_addr);
+    let bound_addr = listener.local_addr().unwrap_or(bind_target);
 
     // ⚠️ **内部接线留在回环**：`build_face` / `note_bound` 递出去的地址是
     //    海马体与叶区**自己打自己**用的 ⇒ ⇒ 递回环派生地址（同一个端口，
@@ -280,16 +340,17 @@ pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face:
     }
 }
 
-/// **客户端模式**：60080 上起**零信任代理**，而不是大脑那张面。
+/// **客户端模式**：**系统分配的**那个口上起**零信任代理**，而不是大脑那张面。
 ///
-/// ⇒ ⇒ 前端照旧打 `http://127.0.0.1:60080` ⇒ ⇒ 前端**零改动** ⇒ ⇒
-/// 请求经代理转成 ziti 上的 HTTP 流 ⇒ ⇒ 落到**远端**的大脑上。
+/// ⇒ ⇒ 前端的 baseUrl 由 **Rust 侧交过来的实际地址**决定 ⇒ ⇒ 前端**零改动**
+/// ⇒ ⇒ ⇒ 请求经代理转成 ziti 上的 HTTP 流 ⇒ ⇒ 落到**远端**的大脑上。
 async fn serve_client_proxy(face: &BrainFaceHandle) -> Result<(), String> {
     let mut options = encephalon::ziti_client::configured_options()
         .ok_or_else(|| "客户端模式没有配置".to_string())?;
 
-    // ⚠️ 代理要占住**前端默认的那个口** ⇒ ⇒ 前端零改动。
-    options = options.with_bind(DEFAULT_ADDR);
+    // ⚠️ **端口 0** ⇒ ⇒ 代理也拿一个**系统分配的**口 ⇒ ⇒ 前端必须从
+    //    `get_brain_face_status` 读**实际**地址（下面把它交出去）。
+    options = options.with_bind(bind_addr());
 
     let addr = encephalon::ziti_client::spawn_client_proxy(&options)
         .await
@@ -299,7 +360,11 @@ async fn serve_client_proxy(face: &BrainFaceHandle) -> Result<(), String> {
         "零信任客户端代理已起：http://{addr} ⇒ 远端大脑服务 = {}",
         options.service_name
     );
-    face.set(brain_face::STATE_LISTENING, None);
+    // ⚠️ **实际地址要交出去** —— 代理的口是系统分配的 ⇒ ⇒ 前端**必须**知道它
+    //    ⇒ ⇒ 写进状态（前端读 `get_brain_face_status`）＋ 写进**进程级真源**
+    //    （桌面端自己调脑面的那二十几处走它）。
+    face.set_bound(addr);
+    brain_face::set_runtime_addr(addr);
     Ok(())
 }
 
@@ -378,7 +443,7 @@ async fn build_face(
         //    —— 下面那个 `admin_token` 字段就是它）⇒ ⇒ 秘密只活在**进程堆里**。
         //
         // ⚠️ **为什么地址仍由宿主给**：端脑**不知道**自己的面挂在哪个**宿主端口**
-        // 上（这里是 60080）⇒ ⇒ 那是宿主的事实。
+        // 上（这里是**运行时**那个口）⇒ ⇒ 那是宿主的事实。
         brain_face_base: Some(brain_face_base_for(bound_addr)),
         // 桌面端**显式**声明 admin token —— 端脑**不再**替宿主发明一把
         // 开发用的钥匙了。
@@ -602,15 +667,56 @@ mod tests {
         );
     }
 
-    /// sidecar 和前端必须共用同一个端口 —— 前端 `encephalonStore.ts`
-    /// 的 `DEFAULT_BASE_URL` 写死 `http://127.0.0.1:60080`。
+    /// ⚠️ **端口是 0**（2026-12-10 随机端口那一刀）—— 桌面端脑面绑
+    /// `127.0.0.1:0` ⇒ ⇒ **端口由系统当场分配** ⇒ ⇒ 每一次启动拿到的口
+    /// 都**不一样** ⇒ ⇒ 那个口上坐的**只可能是我们自己**。
+    ///
+    /// ⚠️ **为什么必须是 0 而不是「挑一个别的固定口」**：本机实测 60080 上
+    /// 坐着一台**真的端脑面** ⇒ ⇒ 写死 60080 就是**正面撞车** ⇒ ⇒ 换成一个
+    /// 别的固定口也只是把撞车概率推后 ⇒ ⇒ **系统分配**才是唯一没有「猜」的
+    /// 做法（那个口上坐的只可能是我们自己）。
+    ///
+    /// ⚠️ **暴露面不变**：仍然是**回环**（局域网那条腿已于 2026-12-04
+    /// 整条删除 ⇒ 暴露面闸 `check-bind-exposure.mjs` 钉的就是这一格）。
     #[test]
-    fn default_addr_matches_the_frontend_base_url() {
-        assert_eq!(DEFAULT_ADDR.port(), 60080);
-        assert!(
-            DEFAULT_ADDR.ip().is_loopback(),
-            "the sidecar must stay on loopback"
+    fn the_brain_face_binds_an_ephemeral_loopback_port() {
+        assert_eq!(
+            BIND_ADDR.port(),
+            0,
+            "the brain face must bind port 0 — the OS assigns a free port, so we never collide with another brain face on the machine"
         );
+        assert!(
+            BIND_ADDR.ip().is_loopback(),
+            "the brain face must stay on loopback"
+        );
+    }
+
+    /// ⚠️ **夹具端口覆盖**这一格（2026-12-10 随机端口那一刀）——
+    ///   ⇒ ⇒ 桌面 e2e 夹具需要一个**已知**的口 ⇒ ⇒ 但产品路径**永远随机**
+    ///   ⇒ ⇒ ⇒ 覆盖**不许**变成「另一个写死的口」。
+    #[test]
+    fn the_fixture_port_override_is_explicit_and_never_a_hardcoded_port() {
+        // ⚠️ **没有覆盖 ⇒ ⇒ 端口 0**（系统当场分配）
+        assert_eq!(bind_addr_for_port_override(None).port(), 0);
+        assert_eq!(bind_addr_for_port_override(Some("")).port(), 0);
+        assert_eq!(bind_addr_for_port_override(Some("   ")).port(), 0);
+
+        // ⚠️ **夹具钉住 ⇒ ⇒ 就是那个口**
+        assert_eq!(bind_addr_for_port_override(Some("54321")).port(), 54321);
+        assert_eq!(
+            bind_addr_for_port_override(Some(" 54321 ")).port(),
+            54321,
+        );
+
+        // ⚠️ **非法值 ⇒ ⇒ 落回随机**（不是落回某个写死的口）
+        assert_eq!(bind_addr_for_port_override(Some("not-a-port")).port(), 0);
+        assert_eq!(bind_addr_for_port_override(Some("70000")).port(), 0);
+
+        // ⚠️ **0 ＝ 显式地说「还是随机」**
+        assert_eq!(bind_addr_for_port_override(Some("0")).port(), 0);
+
+        // ⚠️ **覆盖**不许**改主机** ⇒ ⇒ 暴露面（回环）不变
+        assert!(bind_addr_for_port_override(Some("54321")).ip().is_loopback());
     }
 
     /// **宿主注入给海马体的那一格**：地址必须是**脑面根上的 neuron 面**
@@ -625,8 +731,11 @@ mod tests {
     /// ⇒ ⇒ 秘密只活在**进程堆里**（同用户进程 / 子进程 / 崩溃转储都读不到）。
     #[test]
     fn the_hippocampus_endpoint_is_the_brain_face() {
+        // ⚠️ **地址必须跟着实际端口走** ⇒ ⇒ 端口是系统分配的 ⇒ ⇒ 这里用
+        //    一个**具体的**实际端口来钉形状（钉的是「根 + /v1」这件事）。
+        let bound: SocketAddr = "127.0.0.1:54321".parse().unwrap();
         assert_eq!(
-            brain_face_base(), "http://127.0.0.1:60080/v1",
+            brain_face_base_for(bound), "http://127.0.0.1:54321/v1",
             "the brain face serves neuron's OpenAI surface at the face root + /v1"
         );
     }
@@ -662,20 +771,20 @@ mod tests {
     ///
     /// ⇒ ⇒ **为什么**：端脑 boot 期就把脑面**地址**递给了海马体 ⇒ ⇒ 海马体
     ///    的本地推理/嵌入请求打的就是那个地址 ⇒ ⇒ 若那地址是**猜的**
-    ///    （常量 `DEFAULT_ADDR`）⇒ ⇒ boot 到 bind 之间那段时间里它上头坐的
+    ///    （一个固定端口）⇒ ⇒ boot 到 bind 之间那段时间里它上头坐的
     ///    **可能是陌生进程** ⇒ ⇒ 记忆与推理落进**陌生的大脑** ⇒ ⇒
     ///    **界面上看不出任何异常**（失败长得像成功）。
     /// ⇒ ⇒ 现在地址取自**我们自己占住的 listener** ⇒ ⇒ 那个地址上坐的
     ///    **只可能是我们自己**。
     ///
     /// ⚠️ **孪生**：换一个端口 ⇒ ⇒ 地址**必须跟着换** ⇒ ⇒ 若它仍然写死
-    ///    60080 ⇒ ⇒ 这条钉桩要红（否则「按 listener 算」是假的）。
+    ///    一个常量端口 ⇒ ⇒ 这条钉桩要红（否则「按 listener 算」是假的）。
     #[test]
     fn the_brain_face_base_follows_the_bound_listener() {
         assert_eq!(
-            brain_face_base_for(DEFAULT_ADDR),
-            "http://127.0.0.1:60080/v1",
-            "the brain face serves neuron's OpenAI surface at the face root + /v1"
+            brain_face_base_for(BIND_ADDR),
+            "http://127.0.0.1:0/v1",
+            "brain_face_base_for must format whatever address it is handed"
         );
         // ⚠️ **孪生**：端口换了 ⇒ ⇒ 地址必须跟着换（不是写死常量）。
         let other: SocketAddr = "127.0.0.1:61999".parse().unwrap();

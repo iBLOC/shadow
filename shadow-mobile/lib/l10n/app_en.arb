@@ -396,6 +396,8 @@
   "discoveryAddManually": "Add Device Manually",
   "commonHostAddress": "Host address",
   "commonPort": "Port",
+  "commonInvalidEndpoint": "Enter the endpoint as host:port (port 1-65535).",
+  "commonHostRequired": "Host address is required.",
   "discoveryDeviceNameOptional": "Device name (optional)",
   "commonAdd": "Add",
   "discoveryActive": "Active",

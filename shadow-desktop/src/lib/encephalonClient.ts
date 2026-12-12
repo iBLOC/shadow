@@ -1,5 +1,5 @@
 import { isTauri } from './platform';
-import { DEFAULT_ENCEPHALON_URL } from './endpointDefaults';
+import { resolveBrainBaseUrl } from './brainEndpoint';
 import { adminHeaders } from './adminToken';
 import { readDoorHeaders } from './readDoorHeaders';
 import { ASR_CAPABILITY } from './asrReadiness';
@@ -1541,16 +1541,22 @@ export class EncephalonClient {
   // ---- 通信链路：大脑 → 端脑 → 叶区 ----------------------------------
   //
   // 桌面对话**不再**直连 neuron。端脑的 HTTP 面由 sidecar 挂在
-  // 127.0.0.1:60080（`src-tauri/src/encephalon_http.rs`），形状与独立运行的
+  // 回环上**系统分配**的那个口（`src-tauri/src/encephalon_http.rs` 的
+  // `BIND_ADDR` ＝ 端口 0），形状与独立运行的
   // 端脑完全一致：会话 / agent 走 `/shadow/v1/*`，叶区是端脑进程内的
   // native lobe（temporal / prefrontal / parietal）。
+  //
+  // ⚠️ **端口运行时才知道** ⇒ ⇒ 本类的地址来自 `lib/brainEndpoint.ts` 的
+  // ⇒ ⇒ 统一解析（用户配置 > 构建期 VITE > 运行时实际端口 > 兜底）。
   //
   // 直连 neuron 的老路（`streamMessageNeuron` + `neuron_infer`）已经删掉 ——
   // 那条路绕过端脑和叶区，意图路由、工具、flow 全都不在链路上，
   // 桌面端因此永远收不到 `tool_call` 事件。
 
   constructor(config: Partial<EncephalonConfig> = {}) {
-    this.baseUrl = config.baseUrl ?? DEFAULT_ENCEPHALON_URL;
+    // ⚠️ **默认值走统一解析** —— 用户配置 > 构建期 VITE > 运行时实际端口
+    // ⇒ ⇒ 兜底（只有 host，没有端口）⇒ ⇒ 「连不上」而不是「蒙一个端口」。
+    this.baseUrl = config.baseUrl ?? resolveBrainBaseUrl();
     this.apiKey = config.apiKey;
   }
 

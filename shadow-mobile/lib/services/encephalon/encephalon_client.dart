@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
+import '../encephalon_endpoint.dart';
 import '../client_tools/client_tool_registry.dart';
 import '../asr/asr_readiness.dart';
 import '../capabilities/capability_declaration.dart';
@@ -852,11 +853,22 @@ class EncephalonTaskStatus {
 }
 
 class EncephalonClient {
-  /// 端脑的默认地址 —— 外部 encephalon 进程（:60080）。
+  /// 端脑的默认地址 —— **空（「还没配」）**。
   ///
   /// 移动端「改嵌大脑」之后，嵌入式大脑起来时这个地址会被换成 App
-  /// 进程内那份端脑的地址（见 `EncephalonMobileNotifier`）。
-  static const String defaultBaseUrl = 'http://127.0.0.1:60080';
+  /// 进程内那份端脑的地址（见 `EncephalonMobileNotifier`）—— 那条既有流程
+  /// **不重做**（嵌入式端脑**本来就是随机端口**）。
+  ///
+  /// ⚠️ **这里没有默认端口**（2026-12-10，桌面端随机端口那一刀）：桌面端
+  /// 那张面（桌面脑面）的端口**运行时才知道**（Rust 侧绑 `127.0.0.1:0`，
+  /// 取 `listener.local_addr()` 的真实端口）⇒ ⇒ 移动端**不许**把任何固定
+  /// 端口当默认 ⇒ ⇒ 「没配」就是**真的没配** ⇒ ⇒ 请求那一格必须**先判它**
+  /// （判不过就**报错**，不许静默兜底 —— 静默兜底会让失败长得像成功）。
+  ///
+  /// ⚠️ 与 `PrefrontalClient.defaultBaseUrl` **同源**（同一处常量
+  /// `encephalon_endpoint.unconfiguredEndpoint`）⇒ ⇒ 两张面不会各写一份
+  /// 字符串、也就不会漂。
+  static const String defaultBaseUrl = unconfiguredEndpoint;
 
   String _baseUrl;
   String? _apiKey;
@@ -866,7 +878,8 @@ class EncephalonClient {
   /// 端脑就绪门 —— 宿主挂上来（见 `EncephalonMobileNotifier`）。
   ///
   /// 嵌入式大脑启动要几秒（还得先把 LLM provider 交给它）；这段时间里
-  /// 端脑 client 还指着没人监听的默认端口 ⇒ 请求会 connection refused。
+  /// 端脑 client 的地址**还没配** ⇒ ⇒ 请求被**明确拒掉**（说清是「没配」，
+  /// 而不是让它变成一个说不清的连接错误）。
   /// 这个门让请求**等大脑就绪**，而不是直接失败。
   ///
   /// 约定：返回一个 Future，没就绪就一直等（超时由宿主自己管）；
@@ -924,9 +937,17 @@ class EncephalonClient {
   /// 的端脑面地址（嵌入式大脑起来时 `setBaseUrl` 才会改它）。
   ///
   /// 门挂在**拼地址**这一步而不是发请求那一步 —— 因为地址是发请求前
-  /// 拼好的，等晚了拼出来的还是那个没人监听的端口。
+  /// 拼好的，等晚了拼出来的还是那个没人监听的地址。
   Future<Uri> _u(String path) async {
     await _awaitReady();
+    // ⚠️ **地址没配就报错**（2026-12-10）—— 不许拼出相对 URI
+    // （`/api/...`）⇒ ⇒ 那种 URI 会让错误长得像「网络坏了」⇒ ⇒ 说错了因。
+    if (!isEndpointConfigured(_baseUrl)) {
+      throw EncephalonException(
+        endpointNotConfiguredMessage,
+        body: endpointNotConfiguredBody,
+      );
+    }
     return Uri.parse('$_baseUrl$path');
   }
 
@@ -3232,7 +3253,9 @@ class SoulVersionResponse {
 
 final defaultEncephalonClient = EncephalonClient();
 final defaultEncephalonConnection = EncephalonConnection(
-  baseUrl: 'http://127.0.0.1:60080',
+  // ⚠️ **同源** —— 与 `EncephalonClient.defaultBaseUrl` 同一处常量
+  // （「没配」＝空，**不是**任何固定端口）。
+  baseUrl: EncephalonClient.defaultBaseUrl,
 );
 
 /// ⚠️⚠️ **内存账本判读**（2026-12-05「选得进 ≠ 跑得动」刀）—— 大脑目录面

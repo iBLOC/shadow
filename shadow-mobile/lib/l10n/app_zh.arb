@@ -374,6 +374,8 @@
   "discoveryAddManually": "手动添加设备",
   "commonHostAddress": "主机地址",
   "commonPort": "端口",
+  "commonInvalidEndpoint": "端点要写成 host:port（端口 1-65535）。",
+  "commonHostRequired": "必须填主机地址。",
   "discoveryDeviceNameOptional": "设备名称（可选）",
   "commonAdd": "添加",
   "discoveryActive": "活跃",

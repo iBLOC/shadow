@@ -147,8 +147,11 @@ class AppConfigService {
   factory AppConfigService() => _instance;
   AppConfigService._internal();
 
-  /// Encephalon base URL — null means use the
-  /// client default (`http://127.0.0.1:60080`).
+  /// Encephalon base URL — null means **not configured**.
+  ///
+  /// ⚠️ **客户端的「默认」也是「未配置」**（2026-12-10，桌面端随机端口
+  /// 那一刀）—— 桌面端那张面的端口**运行时才知道** ⇒ ⇒ **没有**任何
+  /// 固定默认端口 ⇒ ⇒ 没配 ⇒ ⇒ 请求那一格**明确报错**（不许静默兜底）。
   String? get encephalonBaseUrl => _encephalonBaseUrl;
 
   /// Encephalon admin token — null means do not send `X-Admin-Token`.
@@ -469,8 +472,9 @@ class AppConfigService {
     return File('${directory.path}/$_configFileName');
   }
 
-  /// Set encephalon base URL (persisted). Pass null to fall back to
-  /// the client default `http://127.0.0.1:60080`.
+  /// Set encephalon base URL (persisted). Pass null (or an empty
+  /// string) to **clear** it — the client then has **no endpoint**
+  /// (not a default port; see the getter above).
   Future<void> setEncephalonBaseUrl(String? url) async {
     _encephalonBaseUrl = (url == null || url.isEmpty) ? null : url;
     await _saveConfig();

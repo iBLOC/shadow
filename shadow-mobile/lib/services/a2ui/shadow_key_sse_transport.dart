@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../endbrain_endpoint.dart';
+
 /// A2UI 的扩展 URI —— **v1.0**（当前规范）。
 ///
 /// ⚠️ **扩展 URI 自带版本** ⇒ ⇒ 端脑按这个头决定吐 v1.0 还是 v0.8
@@ -76,6 +78,12 @@ class ShadowKeySseTransport {
   Stream<Map<String, Object?>> sendStream(Map<String, Object?> request) async* {
     if (_closed) {
       throw A2uiHttpError(0, 'transport closed');
+    }
+    // ⚠️ **地址没配就明确失败**（2026-12-10）—— 桌面端那张面的端口
+    // **运行时才知道** ⇒ ⇒ 不许兜底到任何端口 ⇒ ⇒ 也不许拿一个**相对
+    // URI** 去发（那会变成一句说不清的「URI 没有主机」）⇒ ⇒ 说清是「没配」。
+    if (!isEndpointConfigured(url)) {
+      throw A2uiHttpError(0, endpointNotConfiguredMessage);
     }
     final httpRequest = http.Request('POST', Uri.parse(url))
       ..headers['Content-Type'] = 'application/json'

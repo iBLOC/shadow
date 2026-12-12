@@ -42,7 +42,7 @@ export function normalizeEncephalonBaseUrl(raw: string): EndpointCheck {
   try {
     url = new URL(trimmed);
   } catch {
-    // ⚠️ **没有协议的地址（127.0.0.1:60080）在这里被拒** ——
+    // ⚠️ **没有协议的地址（127.0.0.1:54321）在这里被拒** ——
     // new URL 对它抛错 ⇒ ⇒ 不会悄悄被当成别的东西。
     return { ok: false, reason: 'NOT_A_URL' };
   }

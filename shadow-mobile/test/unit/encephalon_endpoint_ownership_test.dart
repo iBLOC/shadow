@@ -155,13 +155,16 @@ void main() {
         'http://10.0.0.9:60080');
   });
 
-  test('没配过任何地址时：两端面都落在同一个回环默认值上', () {
+  test('没配过任何地址时：两端面都**没有地址**（不许兜底到任何固定端口）', () {
     final container = newContainer();
 
-    expect(container.read(encephalonProvider).connection.baseUrl,
-        'http://127.0.0.1:60080');
-    expect(container.read(encephalonClientProvider).baseUrl,
-        'http://127.0.0.1:60080');
+    // ⚠️ **2026-12-10 桌面端随机端口那一刀** —— 桌面端那张面的端口
+    // **运行时才知道** ⇒ ⇒ 「没配」就是**真的没配**（空）⇒ ⇒ **不许**
+    // 静默兜底到任何端口（那会让「连不上」长得像「连上了别的东西」）。
+    expect(container.read(encephalonProvider).connection.baseUrl, '');
+    expect(container.read(encephalonClientProvider).baseUrl, '');
+    // ⇒ ⇒ 两张面**同源**（同一处常量）⇒ ⇒ 不会各写一份字符串而漂。
+    expect(EncephalonClient.defaultBaseUrl, '');
   });
 
   test('存储里的地址/token 在**构造时**就应用给 client（重启后不丢）', () async {

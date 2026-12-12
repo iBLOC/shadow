@@ -1474,7 +1474,7 @@ export function ConversationPage() {
         <div className="relative flex min-h-0 flex-1 flex-col">
         <ConversationModeSwitcher />
         {/* Says it out loud when this app's own encephalon face is not the
-            one answering on 60080 — see src/lib/brainFace.ts. */}
+            one answering on the bound port — see src/lib/brainFace.ts. */}
         <BrainFaceBanner />
         {/* ⚠️ **写盘失败要说真话**（2026-11-27）—— 本地存储写不下 ⇒ ⇒
             内存里变了、**盘上没变** ⇒ ⇒ 用户得知道「这一轮没存下来」

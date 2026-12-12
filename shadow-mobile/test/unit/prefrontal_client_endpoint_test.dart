@@ -70,15 +70,20 @@ void main() {
     return container;
   }
 
-  test('没配远端地址时：记忆面落在默认的回环地址', () {
+  test('没配远端地址时：记忆面**没有地址**（不许兜底到任何固定端口）', () {
     final container = newContainer();
 
-    // ⚠️ 口径与**端脑面**一致（`EncephalonClient.defaultBaseUrl`
-    // = `http://127.0.0.1:60080`）—— 两张面跟的是同一个 state 地址，
-    // 不配远端时就都落在回环 ⇒ 两者等价（localhost 与 127.0.0.1 同义）。
+    // ⚠️ **2026-12-10 桌面端随机端口那一刀**：桌面端那张面的端口**运行时
+    // 才知道** ⇒ ⇒ 「没配」就是**真的没配**（空）⇒ ⇒ **不许**静默兜底到
+    // 任何端口（那会让「连不上」长得像「连上了别的东西」）。
     expect(
       container.read(prefrontalClientProvider).baseUrl,
-      'http://127.0.0.1:60080',
+      '',
+    );
+    // ⇒ ⇒ 两张面**同源**（同一处常量）⇒ ⇒ 不会各写一份字符串而漂。
+    expect(
+      PrefrontalClient.defaultBaseUrl,
+      EncephalonClient.defaultBaseUrl,
     );
   });
 
@@ -112,7 +117,7 @@ void main() {
 
   test('**没配远端**时：记忆面指本机内嵌端脑（它带海马体）', () async {
     // ⚠️ 移动端**没有任何 UI 能改「后端地址」** ⇒ ⇒ 配置恒为 null ⇒ ⇒
-    // 记忆面若仍指默认回环口 `127.0.0.1:60080` ⇒ ⇒ **手机上永远没人
+    // 记忆面若仍指**任何固定端口** ⇒ ⇒ **手机上永远没人
     // 监听**（内嵌端脑用每次启动都变的随机端口）⇒ ⇒ 记忆页必败。
     // ⇒ ⇒ 没配 ⇒ 指本机内嵌端脑（`mobile-memory` 档下它**带海马体**）。
     final container = newContainer();
@@ -127,7 +132,7 @@ void main() {
         'http://127.0.0.1:43210');
   });
 
-  test('内嵌大脑放手后：记忆面回到配置里那个（没配过 ⇒ 默认回环口）',
+  test('内嵌大脑放手后：记忆面回到配置里那个（没配过 ⇒ **没有地址**）',
       () async {
     final container = newContainer();
     final notifier = container.read(encephalonProvider.notifier);
@@ -141,8 +146,9 @@ void main() {
         'http://127.0.0.1:43210');
 
     notifier.releaseAgentSurface();
-    expect(container.read(prefrontalClientProvider).baseUrl,
-        'http://127.0.0.1:60080');
+    // ⚠️ **没配过 ⇒ ⇒ 没有地址**（空）—— 不是任何固定端口
+    // （桌面端那张面的端口运行时才知道）。
+    expect(container.read(prefrontalClientProvider).baseUrl, '');
   });
 
   test('地址变了租户也不能丢（重建实例 = 读到另一个桶）', () async {

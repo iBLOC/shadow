@@ -6,6 +6,9 @@ describe('stateReset', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     process.env.SHADOW_TEST_ADMIN_TOKEN = 'test-token';
+    // ⚠️ **脑面端口是随机的** ⇒ ⇒ 夹具的 `global-setup` 会把**实际**的口
+    //    放进这个环境变量 ⇒ ⇒ 这里也**不许**写死 60080。
+    process.env.SHADOW_ENCEPHALON_URL = 'http://127.0.0.1:54321';
   });
 
   it('POSTs to encephalon admin endpoint with defaults', async () => {
@@ -20,7 +23,8 @@ describe('stateReset', () => {
 
     expect(mock).toHaveBeenCalledTimes(1);
     const [url, opts] = mock.mock.calls[0];
-    expect(url).toBe('http://localhost:60080/api/encephalon/admin/test/reset');
+    // ⚠️ **打的是夹具给的那个口** ⇒ ⇒ 不是写死的 60080
+    expect(url).toBe('http://127.0.0.1:54321/api/encephalon/admin/test/reset');
     expect(opts.method).toBe('POST');
     expect(opts.headers['X-Admin-Token']).toBe('test-token');
     const body = JSON.parse(opts.body);
@@ -52,5 +56,15 @@ describe('stateReset', () => {
     }));
 
     await expect(stateReset()).rejects.toThrow(/stateReset failed.*500/);
+  });
+
+  it('**不知道脑面在哪个口** ⇒ ⇒ 如实报错（不许蒙一个口）', async () => {
+    delete process.env.SHADOW_ENCEPHALON_URL;
+    const mock = vi.fn();
+    vi.stubGlobal('fetch', mock);
+
+    await expect(stateReset()).rejects.toThrow(/SHADOW_ENCEPHALON_URL/);
+    // ⚠️ **不许**已经发出请求了 ⇒ ⇒ 蒙一个口 = 打**别人的大脑**
+    expect(mock).not.toHaveBeenCalled();
   });
 });
