@@ -29,7 +29,7 @@ const CORS = {
   'access-control-allow-methods': 'GET,PUT,POST,OPTIONS',
 };
 
-/** 端脑 `GET /api/telencephalon/lobes/capability-defaults` 的真实形状。 */
+/** 端脑 `GET /api/encephalon/lobes/capability-defaults` 的真实形状。 */
 const VIEW = {
   defaults: { llm: 'qwen2.5-7b-instruct', asr: 'whisper-base', tts: 'voxcpm2' },
   capabilities: ['llm', 'asr', 'tts'],
@@ -73,7 +73,7 @@ test('候选只给「端脑此刻真的解析得到」的 id ＋ 红条点名用
   });
 
   // ① 端脑那两条 ⇒ 真形状
-  await page.route('**/api/telencephalon/lobes/capability-defaults*', async (route) => {
+  await page.route('**/api/encephalon/lobes/capability-defaults*', async (route) => {
     if (route.request().method() === 'OPTIONS') {
       return route.fulfill({ status: 204, headers: CORS });
     }

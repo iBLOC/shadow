@@ -17,7 +17,7 @@ import type { ToolCallMessage } from '../../types';
  * Why an adapter instead of a second renderer: `ToolPartRouter` /
  * `ClientToolForm` / `ToolApprovalCard` / `ToolOutputCard` were built
  * for the AI SDK's `UIMessage` parts, but the desktop chat page does
- * **not** run on `useChat` — it consumes the telencephalon SSE stream
+ * **not** run on `useChat` — it consumes the encephalon SSE stream
  * directly and keeps its own message list. Rather than write a second
  * set of tool cards, we translate the brain's `tool_call` event into
  * the shape those components expect.
@@ -224,13 +224,13 @@ function footerText(call: ToolCallMessage): string | null {
         return `done${took} · result used in this turn`;
       }
       // ⚠️ AG-UI 那一路**没有**旁路回传 ⇒ ⇒ 措辞不许写「reported to
-      // telencephalon」⇒ ⇒ 那句话在那一路上是**假的**。
+      // encephalon」⇒ ⇒ 那句话在那一路上是**假的**。
       if (call.delivery === 'inline') {
         return `done${took} · result carried in the next turn`;
       }
       return call.reported
-        ? `done${took} · reported to telencephalon`
-        : `done${took} · NOT reported to telencephalon`;
+        ? `done${took} · reported to encephalon`
+        : `done${took} · NOT reported to encephalon`;
     }
     case 'failed':
       // ⚠️ 叶区自己跑的工具失败 ⇒ ⇒ 模型**这一轮**已经看到了失败
@@ -242,8 +242,8 @@ function footerText(call: ToolCallMessage): string | null {
         return 'failed · failure carried in the next turn';
       }
       return call.reported
-        ? 'failed · reported to telencephalon'
-        : 'failed · NOT reported to telencephalon';
+        ? 'failed · reported to encephalon'
+        : 'failed · NOT reported to encephalon';
     case 'awaiting-approval':
       return 'waiting for your approval';
     case 'awaiting-input':

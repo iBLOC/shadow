@@ -2,7 +2,7 @@ import type { Memory, SearchResult } from '../types';
 import { prefrontalUrl } from './platform';
 import { parseHippocampusErrorCode } from './hippocampusErrorCode';
 import { readDoorHeaders } from './readDoorHeaders';
-import { useTelencephalonStore } from '../stores/telencephalonStore';
+import { useEncephalonStore } from '../stores/encephalonStore';
 
 /**
  * 海马体客户端（桌面端）。
@@ -11,7 +11,7 @@ import { useTelencephalonStore } from '../stores/telencephalonStore';
  *
  * 桌面端**不跑独立的海马体进程**：海马体是嵌在端脑里的 —— `encephalon` 的
  * default features 含 `hippocampus`（`encephalon/Cargo.toml`），端脑把它
- * 挂在 `/hippocampus` 下（`telencephalon/src/api/mod.rs:160`
+ * 挂在 `/hippocampus` 下（`encephalon/src/api/mod.rs:160`
  * `outer.nest("/hippocampus", h)`）。
  *
  * 所以正确地址是 **`{端脑}/hippocampus/api/...`**，不是 `localhost:8081`。
@@ -131,7 +131,7 @@ export class HippocampusClient {
   /** 端脑地址 —— 优先用运行时配置的，兜底用默认的端脑端口。 */
   private getBaseUrl(): string {
     return (
-      useTelencephalonStore.getState().connection.baseUrl || prefrontalUrl()
+      useEncephalonStore.getState().connection.baseUrl || prefrontalUrl()
     );
   }
 
@@ -151,7 +151,7 @@ export class HippocampusClient {
       headers: {
         'Content-Type': 'application/json',
         ...(await readDoorHeaders(
-          useTelencephalonStore.getState().connection.apiKey,
+          useEncephalonStore.getState().connection.apiKey,
         )),
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),

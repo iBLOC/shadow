@@ -9,7 +9,7 @@
  * ⇒ ⇒ **每次应用启动**（模块加载那一刻）⇒ 用户在设置里配的端脑地址
  * `http://192.168.x.x:60080` 就被**抹回默认**，**并且写回 localStorage**
  * ⇒ ⇒ ① 用户配的地址**永久丢失**（持久化层被默认值覆盖）；
- * ⇒ ⇒ ② 同一刻 `store.setBaseUrl` 也把 `telencephalonClient` 的地址改成默认值
+ * ⇒ ⇒ ② 同一刻 `store.setBaseUrl` 也把 `encephalonClient` 的地址改成默认值
  * ⇒ ⇒ **两个客户端都被打回本地**（用户配的是远程大脑时 ⇒ 应用连不上自己的脑）。
  *
  * ⚠️ 失败长得像成功：设置页里显示的地址来自 store ⇒ 而 store 已经被改了
@@ -17,7 +17,7 @@
  *
  * ## 判据
  *
- * - **真相源只有一处** = `useTelencephalonStore` 的 `connection.baseUrl`
+ * - **真相源只有一处** = `useEncephalonStore` 的 `connection.baseUrl`
  *   （用户可配、持久化、重启后复原）；
  * - 客户端模块加载**不得**改写它（读可以，写要���用户显式改设置）；
  * - 客户端的请求**必须**打在用户配的那个脑上。
@@ -25,7 +25,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const USER_BRAIN = 'http://192.168.1.50:60080';
-const STORE_KEY = 'shadow-telencephalon-store';
+const STORE_KEY = 'shadow-encephalon-store';
 
 /** 端脑的一条**裸体**响应（端脑一律返裸体，不带 {success,data} 信封）。 */
 function okBody(body: unknown) {
@@ -66,11 +66,11 @@ describe('端脑地址的真相源', () => {
   });
 
   it('客户端模块加载时不该抹掉用户配的端脑地址', async () => {
-    const { useTelencephalonStore } = await import('../../stores/telencephalonStore');
+    const { useEncephalonStore } = await import('../../stores/encephalonStore');
     await import('../prefrontalClient');
     await new Promise((r) => setTimeout(r, 0));
 
-    expect(useTelencephalonStore.getState().connection.baseUrl).toBe(USER_BRAIN);
+    expect(useEncephalonStore.getState().connection.baseUrl).toBe(USER_BRAIN);
   });
 
   it('用户配的端脑地址不该被默认值写回持久化层', async () => {

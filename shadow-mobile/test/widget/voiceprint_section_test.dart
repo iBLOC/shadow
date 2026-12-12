@@ -8,14 +8,14 @@ import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/providers/identity_provider.dart';
 import 'package:shadow_mobile/services/pcm_audio_recorder.dart';
 import 'package:shadow_mobile/services/prefrontal_client.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/services/voiceprint_client.dart';
 import 'package:shadow_mobile/widgets/settings/voiceprint_section.dart';
 
 /// **桩身份** —— 只给 principal，不碰网络（widget 只读这一格）。
 class _StubIdentity extends IdentityNotifier {
   _StubIdentity(String? principal)
-      : super(TelencephalonClient(), PrefrontalClient()) {
+      : super(EncephalonClient(), PrefrontalClient()) {
     if (principal != null) state = state.copyWith(principal: principal);
   }
 }

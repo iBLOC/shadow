@@ -9,7 +9,7 @@ import 'package:camera/camera.dart';
 ///
 /// ## 为什么是这一格
 ///
-/// 端脑那一侧已经就位：`POST /api/telencephalon/visual-qa/snapshot`
+/// 端脑那一侧已经就位：`POST /api/encephalon/visual-qa/snapshot`
 /// （**admin 门** ＋ **latest-wins** 槽）＋ 视觉问答那一档会**取那一帧**
 /// 装进 A2A 的 Data part ⇒ ⇒ 枕叶的 skill 从 parts 里解出帧。
 ///
@@ -29,7 +29,7 @@ class VisualSnapshotPusher {
   static const Duration defaultInterval = Duration(seconds: 1);
 
   /// 端脑那个面（**admin 门**）。
-  static const String endpoint = '/api/telencephalon/visual-qa/snapshot';
+  static const String endpoint = '/api/encephalon/visual-qa/snapshot';
 
   final Future<Uint8List> Function() _grabFrame;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> body) _post;

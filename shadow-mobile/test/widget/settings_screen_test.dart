@@ -243,7 +243,7 @@ void main() {
       final l10n = l10nOf(tester);
       expect(find.text(l10n.settingsDeviceDiscovery), findsNothing);
       // 负控：同一组的其它行照常在（否则「门控」与「整组坏了」长得一样）。
-      expect(find.text(l10n.telencephalonFlows), findsOneWidget);
+      expect(find.text(l10n.encephalonFlows), findsOneWidget);
     });
 
     testWidgets('零信任开着 ⇒ ⇒ 那一行在', (WidgetTester tester) async {
@@ -357,7 +357,7 @@ void main() {
       await pumpSettings(tester);
 
       final l10n = l10nOf(tester);
-      expect(find.text(l10n.telencephalonFlows), findsOneWidget);
+      expect(find.text(l10n.encephalonFlows), findsOneWidget);
       // ⚠️ 英文里 `identityTitle`（身份导航行）与 `zitiIdentity`（零信任卡的
       // 身份行）**同词** ⇒ ⇒ 标题钉 findsWidgets，**唯一**的那句副标题钉 1。
       expect(find.text(l10n.identityTitle), findsWidgets);

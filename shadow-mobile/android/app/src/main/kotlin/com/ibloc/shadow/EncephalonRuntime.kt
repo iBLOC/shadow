@@ -8,7 +8,7 @@ import java.io.File
  *
  * 与桌面端 `shadow-desktop/src-tauri/src/lib.rs` 的
  * `encephalon::Embedded::boot(EmbeddedConfig { llm_provider: None })` **同源**：
- * 同一套 `Embedded`（thalamus + ACP 总线 + telencephalon + 单一 neuron），
+ * 同一套 `Embedded`（thalamus + ACP 总线 + encephalon + 单一 neuron），
  * 只是跑在 Android App 进程里，而不是跑成外部进程。
  *
  * **推理不走 HTTP** —— 这是它与更早那套内嵌运行时最大的差别。
@@ -25,7 +25,7 @@ import java.io.File
  *     ↓ JNI (nativeStart / nativeInfer / ...)
  *   libencephalon.so (Rust, cdylib)
  *     ↓ 进程内调用，不绕 socket
- *   Embedded → thalamus + ACP 总线 + telencephalon + 单一 neuron
+ *   Embedded → thalamus + ACP 总线 + encephalon + 单一 neuron
  * ```
  *
  * 错误处理策略与另一套内嵌运行时一致：`.so` 缺失时**不重抛**，
@@ -149,7 +149,7 @@ class EncephalonRuntime {
     /**
      * 端脑 HTTP 面端口（shadow API + A2A gateway + agent 管理）。
      *
-     * 移动端不再依赖外部 telencephalon 进程 —— 同一套端脑就跑在 App
+     * 移动端不再依赖外部 encephalon 进程 —— 同一套端脑就跑在 App
      * 进程里，这个端口就是它。
      *
      * 0 = 端脑面没起来（但大脑本体在跑，neuron 面照常用）；
@@ -212,7 +212,7 @@ class EncephalonRuntime {
      * ## 它解决的是什么
      *
      * Android 进程**设不了环境变量**（由 zygote 决定）⇒ 手机上的端脑**没有
-     * 配置文件** ⇒ `telencephalon.shadow.api_key` 取默认 `""` ⇒
+     * 配置文件** ⇒ `encephalon.shadow.api_key` 取默认 `""` ⇒
      * 整张 `/shadow/v1/` 面 **全部放行** ⇒ 同一台设备上**任何别的 App** 都能打它，
      * 包括 `POST /shadow/v1/identity`（导入账号 ⇒ **换掉「这台机器是谁」**）。
      *

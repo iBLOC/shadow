@@ -2,10 +2,10 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ProvidersPage } from '../ProvidersPage';
-import { telencephalonClient } from '../../lib/telencephalonClient';
+import { encephalonClient } from '../../lib/encephalonClient';
 
 // ⚠️ 这个页面走 Tauri 命令（`provider_list` / `provider_presets`），而
-// **模型类型**的写入走 telencephalonClient（同一张脑面，admin 门）。
+// **模型类型**的写入走 encephalonClient（同一张脑面，admin 门）。
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -58,11 +58,11 @@ function mockBackend(list: unknown[], opts: { putRejects?: Error } = {}) {
     if (cmd === 'provider_list') return Promise.resolve(list);
     return Promise.resolve(null);
   });
-  vi.spyOn(telencephalonClient, 'listCapabilityOverrides').mockResolvedValue({
+  vi.spyOn(encephalonClient, 'listCapabilityOverrides').mockResolvedValue({
     overrides: { 'my-custom-model': 'embedding' },
     capabilities: ['llm', 'asr', 'tts', 'vad', 'rerank', 'embedding', 'vision', 'forecast', 'image_gen'],
   });
-  const put = vi.spyOn(telencephalonClient, 'putCapabilityOverrides');
+  const put = vi.spyOn(encephalonClient, 'putCapabilityOverrides');
   if (opts.putRejects) put.mockRejectedValue(opts.putRejects);
   else put.mockResolvedValue({ overrides: {}, capabilities: [] });
   return put;
@@ -139,7 +139,7 @@ describe('ProvidersPage（模型类型）', () => {
 
   it('写入失败 ⇒ 把端脑原话显示出来（不许静默）', async () => {
     mockBackend([providerEntry()], {
-      putRejects: new Error('telencephalon 400: unknown capability word(s): foo'),
+      putRejects: new Error('encephalon 400: unknown capability word(s): foo'),
     });
     render(<ProvidersPage />);
     await openTypeBlock();

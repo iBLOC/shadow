@@ -5,7 +5,7 @@
  * ## 这一条在守什么
  *
  * ⚠️⚠️ **端脑发什么，桌面就得认什么** —— 端脑
- * `GET /api/telencephalon/neuron/preview/models` 发的是
+ * `GET /api/encephalon/neuron/preview/models` 发的是
  * `{ capability, model_id, engine }`（`engine` ＝ 运行时实现，如 `Candle` /
  * `MistralRs` / `Burn`）⇒ ⇒ 而桌面这一栏以前声明的是 **`quantization`**
  * ⇒ ⇒ 端脑**从不**发这个字段 ⇒ ⇒ `m.quantization` 恒为 `undefined`
@@ -23,7 +23,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { SubsystemPanel } from '../../src/components/business/SubsystemPanel/SubsystemPanel';
 import { useSubsystemStore } from '../../src/stores/subsystemStore';
-import type { NeuronModelSummary } from '../../src/lib/telencephalonClient';
+import type { NeuronModelSummary } from '../../src/lib/encephalonClient';
 
 /** 端脑 `ModelSummary` 的**真实形状**（`src/neuron_embed.rs`）。 */
 const BRAIN_SHAPED_MODEL = {

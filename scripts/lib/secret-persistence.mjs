@@ -639,7 +639,7 @@ function traceValue(text, ctx, fn, depth, visited, chain = []) {
 
   const scope = fn ? fn.scope : ctx.code;
 
-  // ①a **成分级**判定（camelCase 也要认 ⇒ ⇒ `telencephalonAdminToken` 算）。
+  // ①a **成分级**判定（camelCase 也要认 ⇒ ⇒ `encephalonAdminToken` 算）。
   //
   // ⚠️ 三条排除，否则会误报：
   //   ① **已知的干净类型** ⇒ ⇒ `IssuedCredential`（存的是 jti/principal/kid，
@@ -770,7 +770,7 @@ function isBoolFlag(ident, fn, ctx) {
  *
  * ⚠️ 为什么不能只靠 `SECRET_NAME_RE`：那个正则的词边界要求「非字母数字」，
  *    而 camelCase 的**词首是大写字母**（前面是字母）⇒ ⇒
- *    `telencephalonAdminToken` 里的 "AdminToken" **没有左边界** ⇒ ⇒ 漏。
+ *    `encephalonAdminToken` 里的 "AdminToken" **没有左边界** ⇒ ⇒ 漏。
  *    ⇒ ⇒ 移动端那份「admin token ＋ shadow key 写进 app 私有目录」就抓不到。
  *
  * ⇒ ⇒ 这里按**成分**切（snake_case 与 camelCase 都切）再逐个判。

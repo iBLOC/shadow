@@ -7,7 +7,7 @@ edition = "2021"
 # MSRV 地板 ＝ **1.97**（2026-12-05 全局归一）⇒ ⇒
 #   ① **依赖侧**：整图最高 MSRV ＝ **1.97.0**（wasmtime 50 / cranelift 系 ⇒ ⇒ 2026-12-05 实测）
 #      ⇒ ⇒ 声明更低 ＝ 假承诺（在那个版本上真编不过）；
-#   ② **兄弟侧**：本仓 path-depend telencephalon / synapse ⇒ ⇒ 它们自报 1.97
+#   ② **兄弟侧**：本仓 path-depend encephalon / synapse ⇒ ⇒ 它们自报 1.97
 #      ⇒ ⇒ 消费者承诺必须 ≥ 提供者承诺。
 #      （分仓地板：谁的仓谁自己报 ⇒ ⇒ 这一刀是把**全家桶**归到同一条地板，
 #        不是把兄弟仓的承诺搬过来代改。）
@@ -41,7 +41,7 @@ tauri-build = { version = "~2.6", features = [] }
 [features]
 # 出厂档旋钮 —— 默认**空**：桌面端不因构建就要求机器上有 CUDA toolkit。
 #
-# ⚠ 2026-11-25（刀 8）：桌面端**经大脑**（encephalon → telencephalon → neuron）
+# ⚠ 2026-11-25（刀 8）：桌面端**经大脑**（encephalon → encephalon → neuron）
 # 编译**那个** neuron ⇒ ⇒ 整条链**止于 candle** ⇒ ⇒ **GPU 与
 # FlashAttention-2 在出厂二进制里根本不存在**（不是「慢」，是「没有」）⇒ ⇒
 # 这三跳各加一个显式透传档 ⇒ ⇒ 「GPU 那条路」从此是**可以被要求的东西**。
@@ -131,9 +131,9 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tracing-appender = "0.2"
 tokio = { version = "1", features = ["full"] }
 
-# The endbrain (telencephalon) is no longer spawned as a sidecar binary.
-# Shadow-Desktop is a thin client that talks to telencephalon via
-# /shadow/v1/* and /api/telencephalon/* HTTP when needed.
+# The encephalon (encephalon) is no longer spawned as a sidecar binary.
+# Shadow-Desktop is a thin client that talks to encephalon via
+# /shadow/v1/* and /api/encephalon/* HTTP when needed.
 # (DEPRECATED 2026-09-22: replaced by embedded `encephalon` crate.)
 
 # WebSocket with TLS
@@ -162,7 +162,7 @@ reqwest = { version = "0.12", features = ["json"] }
 
 # Encephalon (大脑) — embedded top-level wrapper crate. Replaces the
 # old sidecar pattern. Holds the ACP message bus + the diencephalon
-# (data gateway) and (optionally) the telencephalon (agent runtime).
+# (data gateway) and (optionally) the encephalon (agent runtime).
 #
 # ⚠️ 2026-11-05：**桌面端只依赖大脑** —— 端脑 / 间脑 / 海马体一律走
 # `encephalon::…`（大脑 re-export 了它们）⇒ ⇒ 依赖图上「大脑 → 端脑」是
@@ -172,11 +172,14 @@ reqwest = { version = "0.12", features = ["json"] }
 # **显式**要回来 ⇒ ⇒ 桌面端要的本地海马体一点没少。
 # Two hippocampus instances pointing at the same Lance storage would
 # contend for the same locks — so there is exactly one.
+# ⚠️ 2026-12-12（端脑并入大脑仓）：**端脑那一层没了** ⇒ ⇒ 桌面端只依赖
+# **大脑仓一个** ⇒ ⇒ 端脑 crate 的 path 依赖与它的 feature 转发一并消失。
+# ⇒ ⇒ 这条 path 指回大脑仓主检出（并入落地后即 ../../../encephalon）。
 encephalon = { path = "../../../encephalon", default-features = false, features = [
-    "telencephalon",
+    "agent-runtime",
 # 进程内海马体（2026-11-05 改成**向大脑显式要**）—— 桌面端挂海马体 HTTP 面
 # 与存储根路径 ⇒ ⇒ 大脑的 `hippocampus` feature 会转发
-# `telencephalon/hippocampus` + `dep:hippocampus-server` ⇒ ⇒ **同一个包实例**
+# `hippocampus` + `dep:hippocampus-server` ⇒ ⇒ **同一个包实例**
 # ⇒ ⇒ 不会出现「两个 hippocampus 争同一把 Lance 锁」。
 "hippocampus",
     # 零信任面（OpenZiti dark service）—— 见 §encephalon::ziti§。
@@ -186,7 +189,7 @@ encephalon = { path = "../../../encephalon", default-features = false, features 
 ] }
 
 # ⚠️ 2026-11-05：**端脑不再被直连** —— 桌面端只依赖**大脑**（encephalon）。
-# 端脑的 API 一律走 `encephalon::telencephalon::…`（大脑 re-export 了它）
+# 端脑的 API 一律走 `encephalon::…`（大脑 re-export 了它）
 # ⇒ ⇒ 依赖图上「大脑 → 端脑」是**唯一**一条边 ⇒ ⇒ 端脑的 feature 集合
 # 完全由大脑决定 ⇒ ⇒ 桌面端不能再偷偷把端脑的 default feature 全打开。
 # ⚠️ 别改回直连：同一个 path ⇒ ⇒ cargo 会 unify 成**一个** crate ⇒ ⇒
@@ -230,12 +233,12 @@ open-lark = "0.14"
 # axum handlers each hold an `Arc<dyn FeishuOps>`).
 async-trait = "0.1"
 
-# synapse (transitive via encephalon → telencephalon, but we use
+# synapse (transitive via encephalon → encephalon, but we use
 # `synapse::mcp::*` types directly in feishu_mcp/mod.rs) — pull
 # directly so the import resolves.
 synapse = { path = "../../../synapse" }
 # Embedded inference comes from the embedded encephalon
-# (encephalon::Embedded::boot) — telencephalon owns the single neuron
+# (encephalon::Embedded::boot) — encephalon owns the single neuron
 # instance; shadow has no direct neuron dependency.
 
 # Disable wasmtime's `profiling` feature: it pulls ittapi-sys, whose
@@ -318,5 +321,5 @@ tower = { version = "0.5", features = ["util"] }
 # ⇒ ⇒ 同一批模型被重复占用一份 ⇒ ⇒ 2026-11-08 用户拍板「所有的本地推理任务
 # 都应该由大脑中的 neuron 提供」⇒ ⇒ **删掉**。
 # ⇒ ⇒ 桌面端**连 neuron 这个 crate 都不直接依赖**：要推理能力就经
-#    `encephalon::telencephalon::neuron_embed`（大脑里那一个）。
+#    `encephalon::neuron_embed`（大脑里那一个）。
 # ⇒ ⇒ 那条不变量由 `shadow/scripts/check-neuron-ownership.mjs`（N13）钉住。

@@ -3,16 +3,16 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/services/app_config_service.dart';
 import 'package:shadow_mobile/services/prefrontal_client.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 /// 「记忆面打哪台端脑」的单测。
 ///
 /// ⚠️ 背景（2026-10-31 真机 + 代码审读）：
 ///
-/// - **端脑面**（聊天 / 身份 / agent 管理）打的是 `TelencephalonClient`
+/// - **端脑面**（聊天 / 身份 / agent 管理）打的是 `EncephalonClient`
 ///   ⇒ 内嵌大脑启动时会把**它**指向本机端口
 ///   （`EncephalonMobileNotifier._pointClientsAtAgentSurface`）
 ///   ⇒ ⇒ 手机上的端脑面 = **本机内嵌那台**。
@@ -26,7 +26,7 @@ import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
 /// 「配置优先」这条语义搅掉。
 ///
 /// ⇒ 记忆面跟的是**用户配置的那个地址**（没配时才是本机内嵌那台）
-/// （`telencephalonProvider` 的 state 里那个 —— 内嵌大脑改的是 client、
+/// （`encephalonProvider` 的 state 里那个 —— 内嵌大脑改的是 client、
 /// **不是** state ⇒ state 里那个**始终是用户配的那个**，没配时为 null ⇒ 落到本机）。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -38,8 +38,8 @@ void main() {
   Future<void> storeEndpoint({String? baseUrl, String? adminToken}) async {
     final file = File('${tmpDir.path}/app_config.json');
     await file.writeAsString(jsonEncode({
-      'telencephalonBaseUrl': ?baseUrl,
-      'telencephalonAdminToken': ?adminToken,
+      'encephalonBaseUrl': ?baseUrl,
+      'encephalonAdminToken': ?adminToken,
     }));
     await AppConfigService().init();
   }
@@ -58,27 +58,32 @@ void main() {
     }
   });
 
-  /// 每个用例一个**全新的 client** —— 默认那个 `defaultTelencephalonClient`
+  /// 每个用例一个**全新的 client** —— 默认那个 `defaultEncephalonClient`
   /// 是**全局单例** ⇒ 不隔离的话上一个用例的接管会漏到下一个用例。
   ProviderContainer newContainer() {
     final container = ProviderContainer(overrides: [
-      telencephalonProvider.overrideWith(
-        (ref) => TelencephalonNotifier(client: TelencephalonClient()),
+      encephalonProvider.overrideWith(
+        (ref) => EncephalonNotifier(client: EncephalonClient()),
       ),
     ]);
     addTearDown(container.dispose);
     return container;
   }
 
-  test('没配远端地址时：记忆面落在默认的回环地址', () {
+  test('没配远端地址时：记忆面**没有地址**（不许兜底到任何固定端口）', () {
     final container = newContainer();
 
-    // ⚠️ 口径与**端脑面**一致（`TelencephalonClient.defaultBaseUrl`
-    // = `http://127.0.0.1:60080`）—— 两张面跟的是同一个 state 地址，
-    // 不配远端时就都落在回环 ⇒ 两者等价（localhost 与 127.0.0.1 同义）。
+    // ⚠️ **2026-12-10 桌面端随机端口那一刀**：桌面端那张面的端口**运行时
+    // 才知道** ⇒ ⇒ 「没配」就是**真的没配**（空）⇒ ⇒ **不许**静默兜底到
+    // 任何端口（那会让「连不上」长得像「连上了别的东西」）。
     expect(
       container.read(prefrontalClientProvider).baseUrl,
-      'http://127.0.0.1:60080',
+      '',
+    );
+    // ⇒ ⇒ 两张面**同源**（同一处常量）⇒ ⇒ 不会各写一份字符串而漂。
+    expect(
+      PrefrontalClient.defaultBaseUrl,
+      EncephalonClient.defaultBaseUrl,
     );
   });
 
@@ -97,14 +102,14 @@ void main() {
     final container = newContainer();
 
     // 内嵌大脑启动 ⇒ 把**端脑 client** 指向本机端口（不改 state）。
-    container.read(telencephalonProvider.notifier).takeOverByAgentSurface(
+    container.read(encephalonProvider.notifier).takeOverByAgentSurface(
           'http://127.0.0.1:43210',
           shadowKey: 'shadow-key',
           adminToken: 'embedded-admin-token',
         );
 
     // ⇒ 端脑面 = 本机内嵌那台；记忆面 = 配的那台（用户显式配的 ⇒ 优先）。
-    expect(container.read(telencephalonClientProvider).baseUrl,
+    expect(container.read(encephalonClientProvider).baseUrl,
         'http://127.0.0.1:43210');
     expect(container.read(prefrontalClientProvider).baseUrl,
         'http://192.168.1.50:60080');
@@ -112,12 +117,12 @@ void main() {
 
   test('**没配远端**时：记忆面指本机内嵌端脑（它带海马体）', () async {
     // ⚠️ 移动端**没有任何 UI 能改「后端地址」** ⇒ ⇒ 配置恒为 null ⇒ ⇒
-    // 记忆面若仍指默认回环口 `127.0.0.1:60080` ⇒ ⇒ **手机上永远没人
+    // 记忆面若仍指**任何固定端口** ⇒ ⇒ **手机上永远没人
     // 监听**（内嵌端脑用每次启动都变的随机端口）⇒ ⇒ 记忆页必败。
     // ⇒ ⇒ 没配 ⇒ 指本机内嵌端脑（`mobile-memory` 档下它**带海马体**）。
     final container = newContainer();
 
-    container.read(telencephalonProvider.notifier).takeOverByAgentSurface(
+    container.read(encephalonProvider.notifier).takeOverByAgentSurface(
           'http://127.0.0.1:43210',
           shadowKey: 'shadow-key',
           adminToken: 'embedded-admin-token',
@@ -127,10 +132,10 @@ void main() {
         'http://127.0.0.1:43210');
   });
 
-  test('内嵌大脑放手后：记忆面回到配置里那个（没配过 ⇒ 默认回环口）',
+  test('内嵌大脑放手后：记忆面回到配置里那个（没配过 ⇒ **没有地址**）',
       () async {
     final container = newContainer();
-    final notifier = container.read(telencephalonProvider.notifier);
+    final notifier = container.read(encephalonProvider.notifier);
 
     notifier.takeOverByAgentSurface(
       'http://127.0.0.1:43210',
@@ -141,8 +146,9 @@ void main() {
         'http://127.0.0.1:43210');
 
     notifier.releaseAgentSurface();
-    expect(container.read(prefrontalClientProvider).baseUrl,
-        'http://127.0.0.1:60080');
+    // ⚠️ **没配过 ⇒ ⇒ 没有地址**（空）—— 不是任何固定端口
+    // （桌面端那张面的端口运行时才知道）。
+    expect(container.read(prefrontalClientProvider).baseUrl, '');
   });
 
   test('地址变了租户也不能丢（重建实例 = 读到另一个桶）', () async {
@@ -153,7 +159,7 @@ void main() {
     client.setTenantId('persona-abc123');
 
     // 换个地址 ⇒ provider 重建 ⇒ 实例必须还是同一个。
-    container.read(telencephalonProvider.notifier).setBaseUrl('http://10.0.0.9:60080');
+    container.read(encephalonProvider.notifier).setBaseUrl('http://10.0.0.9:60080');
     final after = container.read(prefrontalClientProvider);
 
     expect(after.baseUrl, 'http://10.0.0.9:60080');
@@ -165,6 +171,6 @@ void main() {
     await storeEndpoint(baseUrl: 'http://192.168.1.50:60080', adminToken: 'tok-xyz');
     final container = newContainer();
 
-    expect(container.read(telencephalonClientProvider).adminToken, 'tok-xyz');
+    expect(container.read(encephalonClientProvider).adminToken, 'tok-xyz');
   });
 }

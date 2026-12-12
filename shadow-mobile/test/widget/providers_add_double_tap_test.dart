@@ -9,7 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/screens/providers_screen.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'test_helper.dart';
 
 /// 「添加云端供应商」按钮的**连点**那一格（2026-12-03）。
@@ -64,7 +64,7 @@ void main() {
       // ⚠️ **把回包卡住** ⇒ ⇒ 那一次请求**一直在飞** ⇒ ⇒ 两次点击落在
       // ⇒ ⇒ **同一个在飞的窗口**里 ⇒ ⇒ 那才是「连点」的真实形状。
       final gate = Completer<void>();
-      final client = TelencephalonClient(
+      final client = EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: MockClient((req) async {
           if (req.url.path.endsWith('/presets')) {
@@ -108,7 +108,7 @@ void main() {
       WidgetTester tester,
     ) async {
       final gate = Completer<void>();
-      final client = TelencephalonClient(
+      final client = EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: MockClient((req) async {
           if (req.url.path.endsWith('/presets')) {
@@ -150,7 +150,7 @@ void main() {
     testWidgets('⚠️ 大脑说「已经加过了」(409) ⇒ 界面说清楚 ＋ **不关窗**', (
       WidgetTester tester,
     ) async {
-      final client = TelencephalonClient(
+      final client = EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: MockClient((req) async {
           if (req.url.path.endsWith('/presets')) {

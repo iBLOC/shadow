@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/chat_turn_control.dart';
 import 'package:shadow_mobile/providers/chat_provider.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import 'agui_fakes.dart';
 
 /// 先失败 N 次、之后成功的端脑 mock —— 用来造「发送失败」的状态。
-class FlakyMockClient extends TelencephalonClient {
+class FlakyMockClient extends EncephalonClient {
   FlakyMockClient(this.failuresLeft) : super(baseUrl: 'http://127.0.0.1:60080');
 
   int failuresLeft;

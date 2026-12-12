@@ -1,5 +1,5 @@
 /**
- * 真客户端探针 —— 桌面端**真** §TelencephalonClient§ 打**真**大脑面。
+ * 真客户端探针 —— 桌面端**真** §EncephalonClient§ 打**真**大脑面。
  *
  * ## 为什么要有它（2026-11-21）
  *
@@ -21,7 +21,7 @@
  * ⇒ ⇒ 这一格是**手动**的端到端读数，不是常驻判据。
  */
 import { describe, it, expect, beforeAll } from 'vitest';
-import { TelencephalonClient } from '../telencephalonClient';
+import { EncephalonClient } from '../encephalonClient';
 
 const LIVE_URL = process.env.SHADOW_LIVE_BRAIN_URL;
 const SHADOW_KEY = process.env.SHADOW_LIVE_BRAIN_SHADOW_KEY ?? '';
@@ -31,13 +31,13 @@ const ADMIN_TOKEN = process.env.SHADOW_LIVE_BRAIN_ADMIN_TOKEN ?? '';
 const live = LIVE_URL ? describe : describe.skip;
 
 live('桌面端真客户端 ↔ 真大脑面', () => {
-  let client: TelencephalonClient;
+  let client: EncephalonClient;
 
   beforeAll(() => {
     // ⚠️ **真钥匙从真地方来** —— web 版 admin token 就在 localStorage
     // （与生产同一处，见 lib/adminToken.ts）⇒ ⇒ 这里不是「造一个假的头」。
     window.localStorage.setItem('shadow-admin-token', ADMIN_TOKEN);
-    client = new TelencephalonClient({ baseUrl: LIVE_URL as string, apiKey: SHADOW_KEY });
+    client = new EncephalonClient({ baseUrl: LIVE_URL as string, apiKey: SHADOW_KEY });
   });
 
   it('❶ 读得到大脑面那份默认模型（**平铺**，不是嵌套两层）', async () => {

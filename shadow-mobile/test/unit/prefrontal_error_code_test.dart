@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/services/prefrontal_client.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/utils/failure_kind.dart';
 
 /// **两个码空间各管一面** —— 端脑那枚**数字码**在 `PrefrontalApiException`
@@ -46,8 +46,8 @@ void main() {
   });
 
   test('端脑那枚异常 ⇒ ⇒ 直接归族（数字码那一族）', () {
-    final e = TelencephalonException(
-      'telencephalon failed',
+    final e = EncephalonException(
+      'encephalon failed',
       status: 409,
       body: '{"error":{"code":4090,"message":"conflict"}}',
     );

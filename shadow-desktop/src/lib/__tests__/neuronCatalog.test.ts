@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import {
   localOnDiskIdsByCapability,
   neuronCatalogOnDisk,
-} from '../telencephalonClient';
+} from '../encephalonClient';
 
 describe('neuron 目录条目 —— 盘上真有吗', () => {
   it('❶ available=true 但零字节 ＋ 零文件 ⇒ ⇒ **不在盘上**（不许发绿勾）', () => {

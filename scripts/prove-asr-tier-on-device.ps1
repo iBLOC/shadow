@@ -92,7 +92,7 @@ $ttsUnknown = 'probe-nonexistent-tts-xyz'
 $asrKnown = 'probe-asr-candle'
 
 Say '--- 0. 基线 ---'
-$baseRes = Probe '00-baseline' 'GET' '/api/telencephalon/lobes/capability-defaults' $null 'shadow'
+$baseRes = Probe '00-baseline' 'GET' '/api/encephalon/lobes/capability-defaults' $null 'shadow'
 $baselineDefaults = '{}'
 try {
   $parsed = $baseRes.Body | ConvertFrom-Json
@@ -101,39 +101,39 @@ try {
 Say ('基线 defaults = ' + $baselineDefaults)
 
 Say '--- 1. 注册一个真引擎（asr/candle）---'
-$reg = Probe '10-register-asr-candle' 'POST' '/api/telencephalon/neuron/admin/model' '{"capability":"asr","modelId":"probe-asr-candle","engine":"candle"}' 'both'
-$afterReg = Probe '11-get-after-register' 'GET' '/api/telencephalon/lobes/capability-defaults' $null 'shadow'
+$reg = Probe '10-register-asr-candle' 'POST' '/api/encephalon/neuron/admin/model' '{"capability":"asr","modelId":"probe-asr-candle","engine":"candle"}' 'both'
+$afterReg = Probe '11-get-after-register' 'GET' '/api/encephalon/lobes/capability-defaults' $null 'shadow'
 Say ('  registered 读数：' + $afterReg.Body)
 
 Say '--- 2. 对照格：asr 档为空 ⇒ 走「第一个注册的引擎」回落 ---'
-$putEmpty1 = Probe '20-put-empty' 'PUT' '/api/telencephalon/lobes/capability-defaults' '{"defaults":{}}' 'both'
-$r3 = Probe '21-transcribe-no-default' 'POST' '/api/telencephalon/voice/transcribe' '{"audio":"SGVsbG8="}' 'both'
+$putEmpty1 = Probe '20-put-empty' 'PUT' '/api/encephalon/lobes/capability-defaults' '{"defaults":{}}' 'both'
+$r3 = Probe '21-transcribe-no-default' 'POST' '/api/encephalon/voice/transcribe' '{"audio":"SGVsbG8="}' 'both'
 
 Say '--- 3. 核心格①：asr 档 = 未注册的 id ⇒ 若被读 ⇒ 503 且消息带 id ---'
-$putAsrUnknown = Probe '30-put-asr-unknown' 'PUT' '/api/telencephalon/lobes/capability-defaults' ('{"defaults":{"asr":"' + $asrUnknown + '"}}') 'both'
-$r4 = Probe '31-transcribe-asr-default-unknown' 'POST' '/api/telencephalon/voice/transcribe' '{"audio":"SGVsbG8="}' 'both'
+$putAsrUnknown = Probe '30-put-asr-unknown' 'PUT' '/api/encephalon/lobes/capability-defaults' ('{"defaults":{"asr":"' + $asrUnknown + '"}}') 'both'
+$r4 = Probe '31-transcribe-asr-default-unknown' 'POST' '/api/encephalon/voice/transcribe' '{"audio":"SGVsbG8="}' 'both'
 
 Say '--- 4. 核心格②：asr 档 = 已注册的 id ⇒ 若被解析 ⇒ 不该出现默认分支的错误码 ---'
-$putAsrKnown = Probe '40-put-asr-known' 'PUT' '/api/telencephalon/lobes/capability-defaults' ('{"defaults":{"asr":"' + $asrKnown + '"}}') 'both'
-$r5 = Probe '41-transcribe-asr-default-known' 'POST' '/api/telencephalon/voice/transcribe' '{"audio":"SGVsbG8="}' 'both'
+$putAsrKnown = Probe '40-put-asr-known' 'PUT' '/api/encephalon/lobes/capability-defaults' ('{"defaults":{"asr":"' + $asrKnown + '"}}') 'both'
+$r5 = Probe '41-transcribe-asr-default-known' 'POST' '/api/encephalon/voice/transcribe' '{"audio":"SGVsbG8="}' 'both'
 
 Say '--- 5. 优先级格：显式 model（未注册）盖过分档默认 ⇒ 应是显式分支的 400 ---'
-$r6 = Probe '50-transcribe-explicit-unknown' 'POST' '/api/telencephalon/voice/transcribe' '{"audio":"SGVsbG8=","model":"probe-nonexistent-explicit-xyz"}' 'both'
+$r6 = Probe '50-transcribe-explicit-unknown' 'POST' '/api/encephalon/voice/transcribe' '{"audio":"SGVsbG8=","model":"probe-nonexistent-explicit-xyz"}' 'both'
 
 Say '--- 6. 对照格：显式 model ＝ 分档默认同一个已注册 id ---'
-$r7 = Probe '60-transcribe-explicit-known' 'POST' '/api/telencephalon/voice/transcribe' ('{"audio":"SGVsbG8=","model":"' + $asrKnown + '"}') 'both'
+$r7 = Probe '60-transcribe-explicit-known' 'POST' '/api/encephalon/voice/transcribe' ('{"audio":"SGVsbG8=","model":"' + $asrKnown + '"}') 'both'
 
 Say '--- 7. TTS 档：核心格③（这台大脑没有 TTS 引擎，但档仍应被读）---'
-$putTtsUnknown = Probe '70-put-tts-unknown' 'PUT' '/api/telencephalon/lobes/capability-defaults' ('{"defaults":{"tts":"' + $ttsUnknown + '"}}') 'both'
-$r8 = Probe '71-synthesize-tts-default-unknown' 'POST' '/api/telencephalon/voice/synthesize' '{"text":"probe"}' 'both'
+$putTtsUnknown = Probe '70-put-tts-unknown' 'PUT' '/api/encephalon/lobes/capability-defaults' ('{"defaults":{"tts":"' + $ttsUnknown + '"}}') 'both'
+$r8 = Probe '71-synthesize-tts-default-unknown' 'POST' '/api/encephalon/voice/synthesize' '{"text":"probe"}' 'both'
 
 Say '--- 8. TTS 对照格：无 tts 档 ⇒ 不该出现默认分支的错误码 ---'
-$putEmpty2 = Probe '80-put-empty-again' 'PUT' '/api/telencephalon/lobes/capability-defaults' '{"defaults":{}}' 'both'
-$r9 = Probe '81-synthesize-no-default' 'POST' '/api/telencephalon/voice/synthesize' '{"text":"probe"}' 'both'
+$putEmpty2 = Probe '80-put-empty-again' 'PUT' '/api/encephalon/lobes/capability-defaults' '{"defaults":{}}' 'both'
+$r9 = Probe '81-synthesize-no-default' 'POST' '/api/encephalon/voice/synthesize' '{"text":"probe"}' 'both'
 
 Say '--- 9. 复原基线并复核 ---'
-$restore = Probe '90-restore' 'PUT' '/api/telencephalon/lobes/capability-defaults' ('{"defaults":' + $baselineDefaults + '}') 'both'
-$getAfter = Probe '91-get-after-restore' 'GET' '/api/telencephalon/lobes/capability-defaults' $null 'shadow'
+$restore = Probe '90-restore' 'PUT' '/api/encephalon/lobes/capability-defaults' ('{"defaults":' + $baselineDefaults + '}') 'both'
+$getAfter = Probe '91-get-after-restore' 'GET' '/api/encephalon/lobes/capability-defaults' $null 'shadow'
 $restoredOk = $false
 $d2 = '(读不出来)'
 try {
@@ -152,7 +152,7 @@ if ($agentPort2) {
   $base2 = "http://127.0.0.1:$localPort2"
   $outFile2 = Join-Path $OutDir 'body-95-after-restart.txt'
   $a2 = @('-s', '-o', $outFile2, '-w', '%{http_code}', '--max-time', '25', '-H', ('X-Shadow-Key: ' + $shadowKey))
-  $a2 += ($base2 + '/api/telencephalon/lobes/capability-defaults')
+  $a2 += ($base2 + '/api/encephalon/lobes/capability-defaults')
   $code2 = (& curl.exe @a2 2>$null) -join ''
   $txt2 = ''
   if (Test-Path $outFile2) { $txt2 = [string][IO.File]::ReadAllText($outFile2) }

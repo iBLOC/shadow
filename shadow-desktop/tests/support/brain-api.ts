@@ -17,10 +17,20 @@
  * `src/lib/readDoorHeaders.ts` ⇒ ⇒ 这一族与它们**同一套规则**。
  */
 
-/** 端脑的根地址 —— 可用 `SHADOW_TELENCEPHALON_URL` 覆盖。 */
-export const BRAIN_URL = (
-  process.env.SHADOW_TELENCEPHALON_URL ?? 'http://localhost:60080'
-).replace(/\/$/, '');
+import { requireEncephalonUrl } from './encephalon-endpoint';
+
+/**
+ * 端脑的根地址 —— **必须显式给出**（`SHADOW_ENCEPHALON_URL`）。
+ *
+ * ⚠️ **2026-12-10 随机端口那一刀之后不许再有默认**：桌面端**进程内**那张
+ *   脑面绑的是 `127.0.0.1:0` ⇒ ⇒ 端口**运行时**才知道 ⇒ ⇒ 而本机 60080
+ *   上坐着**另一张真的端脑面** ⇒ ⇒ 蒙那个口 ＝ 与**陌生的大脑**对话
+ *   ⇒ ⇒ 界面看不出异常 ⇒ ⇒ 失败长得像成功。
+ * ⇒ ⇒ 「哪个口」是**调用方**才知道的事实 ⇒ ⇒ 没配就**报错**（说真话）。
+ */
+export function brainUrl(): string {
+  return requireEncephalonUrl();
+}
 
 /**
  * 读门的**全部**钥匙（影子锁 ∪ admin token）—— **各一把，有就带**。
@@ -40,6 +50,6 @@ export type BrainResponse = { status: number; body: string };
 
 /** 打端脑一个 GET，拿到**状态码**与**回包文本**。 */
 export async function brainGet(path: string): Promise<BrainResponse> {
-  const res = await fetch(`${BRAIN_URL}${path}`, { headers: doorHeaders() });
+  const res = await fetch(`${brainUrl()}${path}`, { headers: doorHeaders() });
   return { status: res.status, body: await res.text() };
 }

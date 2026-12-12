@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { ProvidersPage } from '../ProvidersPage';
-import { telencephalonClient } from '../../lib/telencephalonClient';
+import { encephalonClient } from '../../lib/encephalonClient';
 
 /**
  * ⚠️ **模型清单的来源**（2026-11-16）—— 端脑在「上游压根没有「模型列表」
@@ -37,7 +37,7 @@ function mockBackend(list: unknown[]) {
     if (cmd === 'provider_list') return Promise.resolve(list);
     return Promise.resolve(null);
   });
-  vi.spyOn(telencephalonClient, 'listCapabilityOverrides').mockResolvedValue({
+  vi.spyOn(encephalonClient, 'listCapabilityOverrides').mockResolvedValue({
     overrides: {},
     capabilities: ['llm', 'asr', 'tts', 'embedding', 'image_gen'],
   });

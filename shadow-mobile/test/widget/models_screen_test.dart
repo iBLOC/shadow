@@ -6,11 +6,11 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/providers/brain_model_source_provider.dart';
 import 'package:shadow_mobile/providers/model_metadata_provider.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/screens/model_management_screen.dart';
 import 'package:shadow_mobile/services/database/app_settings.dart';
 import 'package:shadow_mobile/services/database/model_metadata.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'test_helper.dart';
 
 /// **本地模型页**的 widget 测试（2026-12-04 重做刀）。
@@ -60,7 +60,7 @@ void main() {
 
   Future<void> pumpModels(
     WidgetTester tester, {
-    TelencephalonClient? client,
+    EncephalonClient? client,
     ModelMetadataRepository? metadata,
     bool settle = true,
   }) async {
@@ -77,8 +77,8 @@ void main() {
           // 永远不会完成。
           appSettingsRepositoryProvider.overrideWithValue(_FakeAppSettings()),
           // 端脑 client 换假的 —— 页面只打 neuron 目录 ＋ 任务面。
-          telencephalonClientProvider.overrideWithValue(
-            client ?? _FakeTelencephalonClient(),
+          encephalonClientProvider.overrideWithValue(
+            client ?? _FakeEncephalonClient(),
           ),
           // ⚠️⚠️ 模型元数据仓储换内存版 —— 真库（SQLite）的读是**真实
           // 文件 I/O**，fake-async 区里**永远不会完成** ⇒ pending 句柄挂
@@ -139,7 +139,7 @@ void main() {
     testWidgets('云端引导卡退场 —— 这页不再往供应商页跳转', (
       WidgetTester tester,
     ) async {
-      final client = _FakeTelencephalonClient();
+      final client = _FakeEncephalonClient();
       await pumpModels(tester, client: client);
 
       // 负控：假 client 明明给了**云供应商**（带一个云模型）——
@@ -154,7 +154,7 @@ void main() {
     testWidgets('已下载的本地模型是卡片（绿勾 ＋ 删除），云模型不在场', (
       WidgetTester tester,
     ) async {
-      final client = _FakeTelencephalonClient();
+      final client = _FakeEncephalonClient();
       await pumpModels(tester, client: client);
 
       // 盘上真有的那枚（available=true）⇒ 卡片 ＋ 绿勾。
@@ -218,8 +218,8 @@ void main() {
 /// 空任务面的端脑假 client —— 本地模型页打的两张脸（neuron 目录 ＋ 任务
 /// 面）都在这里桩死，其余**不该**被本页触到（listProviders 只为负控
 /// 存在：云模型不许出现在这页）。
-class _FakeTelencephalonClient extends TelencephalonClient {
-  _FakeTelencephalonClient()
+class _FakeEncephalonClient extends EncephalonClient {
+  _FakeEncephalonClient()
       : super(baseUrl: 'http://127.0.0.1:1');
 
   @override
@@ -300,7 +300,7 @@ class _FakeTelencephalonClient extends TelencephalonClient {
 
 /// **会翻面的**假 client —— 首拍任务在跑，此后一律 completed；注册面
 /// 记调用（完成侧效的判据就在这上面）。
-class _FakePullClient extends _FakeTelencephalonClient {
+class _FakePullClient extends _FakeEncephalonClient {
   int _jobsCalls = 0;
   final List<String> registerCalls = <String>[];
 

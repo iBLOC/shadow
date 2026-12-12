@@ -7,9 +7,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' as http_testing;
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/screens/task_board_screen.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/widgets/task_edit_dialog.dart';
 import 'test_helper.dart';
 
@@ -33,7 +33,7 @@ void main() {
   ///
   /// ⚠️ `status` / `priority` 是 serde 的**变体名**（PascalCase）——
   /// 线上就是这么发的，客户端得认。
-  Map<String, dynamic> telencephalonTask({
+  Map<String, dynamic> encephalonTask({
     String id = 'task-1',
     String title = '端脑里的任务',
     String status = 'InProgress',
@@ -66,9 +66,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          telencephalonProvider.overrideWith(
-            (ref) => TelencephalonNotifier(
-              client: TelencephalonClient(
+          encephalonProvider.overrideWith(
+            (ref) => EncephalonNotifier(
+              client: EncephalonClient(
                 baseUrl: 'http://127.0.0.1:41235',
                 client: mock,
               ),
@@ -223,9 +223,9 @@ void main() {
       final requested = <String>[];
       final mock = http_testing.MockClient((request) async {
         requested.add('${request.method} ${request.url.path}');
-        if (request.url.path == '/api/telencephalon/tasks') {
+        if (request.url.path == '/api/encephalon/tasks') {
           // Pending ＋ 已确认 ⇒ 落在「待办」列，看板上能直接看到。
-          return jsonResponse([telencephalonTask(status: 'Pending')]);
+          return jsonResponse([encephalonTask(status: 'Pending')]);
         }
         return http.Response('Not Found', 404);
       });
@@ -233,9 +233,9 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            telencephalonProvider.overrideWith(
-              (ref) => TelencephalonNotifier(
-                client: TelencephalonClient(
+            encephalonProvider.overrideWith(
+              (ref) => EncephalonNotifier(
+                client: EncephalonClient(
                   baseUrl: 'http://127.0.0.1:41235',
                   client: mock,
                 ),
@@ -258,7 +258,7 @@ void main() {
 
       expect(
         requested,
-        contains('GET /api/telencephalon/tasks'),
+        contains('GET /api/encephalon/tasks'),
         reason: '任务看板必须走端脑方言 —— 嵌入式大脑的端脑面只有这一条任务路由',
       );
       expect(
@@ -275,8 +275,8 @@ void main() {
       WidgetTester tester,
     ) async {
       final mock = http_testing.MockClient((request) async {
-        if (request.url.path == '/api/telencephalon/tasks') {
-          return jsonResponse([telencephalonTask(status: 'InProgress')]);
+        if (request.url.path == '/api/encephalon/tasks') {
+          return jsonResponse([encephalonTask(status: 'InProgress')]);
         }
         return http.Response('Not Found', 404);
       });
@@ -284,9 +284,9 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            telencephalonProvider.overrideWith(
-              (ref) => TelencephalonNotifier(
-                client: TelencephalonClient(
+            encephalonProvider.overrideWith(
+              (ref) => EncephalonNotifier(
+                client: EncephalonClient(
                   baseUrl: 'http://127.0.0.1:41235',
                   client: mock,
                 ),
@@ -327,9 +327,9 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            telencephalonProvider.overrideWith(
-              (ref) => TelencephalonNotifier(
-                client: TelencephalonClient(
+            encephalonProvider.overrideWith(
+              (ref) => EncephalonNotifier(
+                client: EncephalonClient(
                   baseUrl: 'http://127.0.0.1:41235',
                   client: mock,
                 ),
@@ -368,14 +368,14 @@ void main() {
     ) async {
       final posts = <http.Request>[];
       final mock = http_testing.MockClient((request) async {
-        if (request.url.path == '/api/telencephalon/tasks' &&
+        if (request.url.path == '/api/encephalon/tasks' &&
             request.method == 'GET') {
-          return jsonResponse([telencephalonTask(status: 'Pending')]);
+          return jsonResponse([encephalonTask(status: 'Pending')]);
         }
         if (request.method == 'POST' &&
             request.url.path.endsWith('/update')) {
           posts.add(request);
-          return jsonResponse(telencephalonTask(status: 'Completed'));
+          return jsonResponse(encephalonTask(status: 'Completed'));
         }
         return http.Response('Not Found', 404);
       });
@@ -393,7 +393,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(posts, hasLength(1), reason: '落到别的列 ⇒ 必须恰好发一次 update');
-      expect(posts.single.url.path, '/api/telencephalon/tasks/task-1/update');
+      expect(posts.single.url.path, '/api/encephalon/tasks/task-1/update');
       final body = jsonDecode(posts.single.body) as Map<String, dynamic>;
       expect(
         body['status'],
@@ -418,13 +418,13 @@ void main() {
     testWidgets('拖起又放回原列 ⇒ 不发请求，状态不动', (WidgetTester tester) async {
       var updateCalls = 0;
       final mock = http_testing.MockClient((request) async {
-        if (request.url.path == '/api/telencephalon/tasks' &&
+        if (request.url.path == '/api/encephalon/tasks' &&
             request.method == 'GET') {
-          return jsonResponse([telencephalonTask(status: 'InProgress')]);
+          return jsonResponse([encephalonTask(status: 'InProgress')]);
         }
         if (request.method == 'POST') {
           updateCalls += 1;
-          return jsonResponse(telencephalonTask(status: 'InProgress'));
+          return jsonResponse(encephalonTask(status: 'InProgress'));
         }
         return http.Response('Not Found', 404);
       });
@@ -449,9 +449,9 @@ void main() {
       WidgetTester tester,
     ) async {
       final mock = http_testing.MockClient((request) async {
-        if (request.url.path == '/api/telencephalon/tasks' &&
+        if (request.url.path == '/api/encephalon/tasks' &&
             request.method == 'GET') {
-          return jsonResponse([telencephalonTask(status: 'Pending')]);
+          return jsonResponse([encephalonTask(status: 'Pending')]);
         }
         if (request.method == 'POST') {
           return http.Response('boom', 500);
@@ -484,8 +484,8 @@ void main() {
       WidgetTester tester,
     ) async {
       final mock = http_testing.MockClient((request) async {
-        if (request.url.path == '/api/telencephalon/tasks') {
-          return jsonResponse([telencephalonTask(status: 'Pending')]);
+        if (request.url.path == '/api/encephalon/tasks') {
+          return jsonResponse([encephalonTask(status: 'Pending')]);
         }
         return http.Response('Not Found', 404);
       });
@@ -502,9 +502,9 @@ void main() {
 
     testWidgets('Pending ＋ 未确认 ⇒ 留「Backlog」列', (WidgetTester tester) async {
       final mock = http_testing.MockClient((request) async {
-        if (request.url.path == '/api/telencephalon/tasks') {
+        if (request.url.path == '/api/encephalon/tasks') {
           return jsonResponse([
-            telencephalonTask(status: 'Pending', confirmed: false),
+            encephalonTask(status: 'Pending', confirmed: false),
           ]);
         }
         return http.Response('Not Found', 404);
@@ -524,17 +524,17 @@ void main() {
     ) async {
       final posts = <http.Request>[];
       final mock = http_testing.MockClient((request) async {
-        if (request.url.path == '/api/telencephalon/tasks' &&
+        if (request.url.path == '/api/encephalon/tasks' &&
             request.method == 'GET') {
           return jsonResponse([
-            telencephalonTask(status: 'Pending', confirmed: false),
+            encephalonTask(status: 'Pending', confirmed: false),
           ]);
         }
         if (request.method == 'POST' &&
             request.url.path.endsWith('/update')) {
           posts.add(request);
           return jsonResponse(
-            telencephalonTask(status: 'Pending', confirmed: false),
+            encephalonTask(status: 'Pending', confirmed: false),
           );
         }
         return http.Response('Not Found', 404);
@@ -564,9 +564,9 @@ void main() {
   group('TaskBoardScreen 中文化（不漏英文机器值）', () {
     testWidgets('zh：看板列头与卡片优先级是中文', (WidgetTester tester) async {
       final mock = http_testing.MockClient((request) async {
-        if (request.url.path == '/api/telencephalon/tasks') {
+        if (request.url.path == '/api/encephalon/tasks') {
           return jsonResponse([
-            telencephalonTask(status: 'Pending', priority: 'High'),
+            encephalonTask(status: 'Pending', priority: 'High'),
           ]);
         }
         return http.Response('Not Found', 404);
@@ -588,9 +588,9 @@ void main() {
       WidgetTester tester,
     ) async {
       final mock = http_testing.MockClient((request) async {
-        if (request.url.path == '/api/telencephalon/tasks') {
+        if (request.url.path == '/api/encephalon/tasks') {
           return jsonResponse([
-            telencephalonTask(status: 'InProgress', priority: 'High'),
+            encephalonTask(status: 'InProgress', priority: 'High'),
           ]);
         }
         return http.Response('Not Found', 404);
@@ -656,17 +656,17 @@ void main() {
       // serde 变体名（编辑弹窗直接传进来）—— 只认带连字符的写法时，
       // 'InProgress'/'Overdue' 会被 default 吞成 Pending：请求 200、
       // 库里存错状态。
-      expect(serverStatusOf('InProgress'), TelencephalonTaskStatus.inProgress);
-      expect(serverStatusOf('Overdue'), TelencephalonTaskStatus.overdue);
-      expect(serverStatusOf('Completed'), TelencephalonTaskStatus.completed);
-      expect(serverStatusOf('Cancelled'), TelencephalonTaskStatus.cancelled);
-      expect(serverStatusOf('Pending'), TelencephalonTaskStatus.pending);
+      expect(serverStatusOf('InProgress'), EncephalonTaskStatus.inProgress);
+      expect(serverStatusOf('Overdue'), EncephalonTaskStatus.overdue);
+      expect(serverStatusOf('Completed'), EncephalonTaskStatus.completed);
+      expect(serverStatusOf('Cancelled'), EncephalonTaskStatus.cancelled);
+      expect(serverStatusOf('Pending'), EncephalonTaskStatus.pending);
       // UI 列 id（看板拖拽落列传的是这一族）—— 老映射不许变。
-      expect(serverStatusOf('in-progress'), TelencephalonTaskStatus.inProgress);
-      expect(serverStatusOf('done'), TelencephalonTaskStatus.completed);
-      expect(serverStatusOf('failed'), TelencephalonTaskStatus.overdue);
-      expect(serverStatusOf('cancelled'), TelencephalonTaskStatus.cancelled);
-      expect(serverStatusOf('todo'), TelencephalonTaskStatus.pending);
+      expect(serverStatusOf('in-progress'), EncephalonTaskStatus.inProgress);
+      expect(serverStatusOf('done'), EncephalonTaskStatus.completed);
+      expect(serverStatusOf('failed'), EncephalonTaskStatus.overdue);
+      expect(serverStatusOf('cancelled'), EncephalonTaskStatus.cancelled);
+      expect(serverStatusOf('todo'), EncephalonTaskStatus.pending);
     });
   });
 }

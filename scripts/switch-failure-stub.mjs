@@ -155,7 +155,7 @@ const server = http.createServer((req, res) => {
     if (path === '/.well-known/agent.json') {
       reply(200, 'agent-card');
       return json(res, 200, {
-        name: 'host-stub-telencephalon',
+        name: 'host-stub-encephalon',
         description: '真机脚本用的替身端脑',
         version: '0.0.0',
         capabilities: {},

@@ -24,7 +24,7 @@ async function globalTeardown() {
     }
   } catch { /* 收不掉不挡路 */ }
 
-  if (process.env.TELENCEPHALON_REUSE === 'true') {
+  if (process.env.ENCEPHALON_REUSE === 'true') {
     console.log('[global-teardown] 端脑 was reused, keeping it running');
     return;
   }

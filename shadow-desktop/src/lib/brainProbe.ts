@@ -1,7 +1,7 @@
 /**
  * 大脑探活 —— **带超时、带形状**的一跳。
  *
- * ## 为什么不能直接用 `telencephalonClient.health()`
+ * ## 为什么不能直接用 `encephalonClient.health()`
  *
  * ⚠️ 那条路**抛错** ⇒ ⇒ 抛出来的是一句**字符串** ⇒ ⇒ 「问不到」与
  * 「服务端答了、但不是 200」在调用方眼里是**同一件事** ⇒ ⇒ 于是：
@@ -16,7 +16,7 @@
  *
  * ## 一条规则、一处实现
  *
- * ⚠️ 「形态决定打哪条路」这条规则**也**住在 `telencephalonClient.health()`
+ * ⚠️ 「形态决定打哪条路」这条规则**也**住在 `encephalonClient.health()`
  * 里 ⇒ ⇒ 本模块**复制**了它 ⇒ ⇒ 复制就是漂移源 ⇒ ⇒ 所以
  * `__tests__/brainProbe.test.ts` 有一条判据**逐字比**两者的 URL
  * （同形态下必须**完全相同**）⇒ ⇒ 谁改一边，另一边立刻红。
@@ -54,14 +54,14 @@ export type BrainProbeResult =
 export const BRAIN_PROBE_TIMEOUT_MS = 3_000;
 
 /**
- * 形态决定打哪条路 —— 与 `telencephalonClient.health()` **同一条规则**。
+ * 形态决定打哪条路 —— 与 `encephalonClient.health()` **同一条规则**。
  *
- * * **Tauri 形态** ⇒ `/api/telencephalon/status`（**模型面**）；
+ * * **Tauri 形态** ⇒ `/api/encephalon/status`（**模型面**）；
  * * **web 形态** ⇒ `/.well-known/agent.json`（**身份面**）。
  */
 export function brainProbeUrl(baseUrl: string, tauri: boolean): string {
   return tauri
-    ? `${baseUrl}/api/telencephalon/status`
+    ? `${baseUrl}/api/encephalon/status`
     : `${baseUrl}/.well-known/agent.json`;
 }
 
@@ -101,7 +101,7 @@ export async function probeBrain(opts: BrainProbeOptions): Promise<BrainProbeRes
           ok: false,
           kind: 'http',
           status: resp.status,
-          message: `telencephalon ${resp.status}: ${text || resp.statusText}`,
+          message: `encephalon ${resp.status}: ${text || resp.statusText}`,
         };
       }
       return { ok: true, payload: await resp.json() };

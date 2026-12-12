@@ -78,7 +78,7 @@ const SSE_FIXTURE = readFileSync(fixturePath('tasks_sse.txt'), 'utf8');
  * 变成了「端脑的 id 合不合法」⇒ ⇒ 那一格由 §a2ui.test.tsx§ 的负控钉。
  */
 const V1_SSE =
-  'data: {"result":{"kind":"task-status-update","status":{"state":"completed","message":{"kind":"message","role":"agent","parts":[{"kind":"data","data":{"version":"1.0","createSurface":{"surfaceId":"shadow.tasks","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json","components":[{"id":"root","component":"Column","children":["title","task0"]},{"id":"title","component":"Text","text":"# Tasks (1)"},{"id":"task0","component":"TaskCard","catalogId":"https://raw.githubusercontent.com/iBLOC/shadow/main/a2ui/catalogs/v1/catalog.json","title":"写周报","description":"本周进展汇总","status":"in_progress","priority":"high"}]}}}]}},"final":true}}\n\n';
+  'data: {"result":{"kind":"task-status-update","status":{"state":"completed","message":{"kind":"message","role":"agent","parts":[{"kind":"data","data":{"version":"1.0","createSurface":{"surfaceId":"shadow.tasks","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json","components":[{"id":"root","component":"Column","children":["title","task0"]},{"id":"title","component":"Text","text":"# Tasks (1)"},{"id":"task0","component":"TaskCard","@catalogId":"https://raw.githubusercontent.com/iBLOC/shadow/main/a2ui/catalogs/v1/catalog.json","title":"写周报","description":"本周进展汇总","status":"in_progress","priority":"high"}]}}}]}},"final":true}}\n\n';
 
 /** V1_SSE 里的那条 A2A 事件（逐字）。 */
 function v1Events(): unknown[] {

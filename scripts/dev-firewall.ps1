@@ -30,7 +30,7 @@ Get-NetFirewallRule -DisplayName "iBLOC dev:*" -ErrorAction SilentlyContinue |
 # Service ports actually used by the iBLOC stack. Grouped so the
 # rule names document what each range is for.
 $portGroups = @{
-    'brain gateway (telencephalon :60080)'         = @(60080)
+    'brain gateway (encephalon :60080)'         = @(60080)
     'lobe services (hippocampus 8081, neuron 8083/8085)' = @(8081, 8083, 8085)
     'encephalon a2a_server (:8082)'                 = @(8082)
     'prefrontal serve + e2e (:18082-18084)'         = @(18082, 18083, 18084)

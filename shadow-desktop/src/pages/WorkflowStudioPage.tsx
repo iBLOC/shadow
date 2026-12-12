@@ -5,7 +5,7 @@
 //
 //   ⚠️ **以前这页抄错了**（这一刀撞出来的事实）：它抄的是 **parietal 那一族**
 //   （source／transform／agent／sink／rule）⇒ ⇒ 那是 2026-09-25
-//   「workflow schema 迁往 telencephalon」那一次搬家**之前**的东西
+//   「workflow schema 迁往 encephalon」那一次搬家**之前**的东西
 //   ⇒ ⇒ 与服务端那 16 种**零重叠**⇒ ⇒ **用户画的图服务端根本不认**
 //   ⇒ ⇒ 而且它只存 localStorage ⇒ ⇒ **从不调 /api/flows**
 //   ⇒ ⇒ 作者面那一格**是空的**（服务端那 15 种能跑的节点，用户一个也画不出来）。
@@ -26,12 +26,12 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 import {
-  telencephalonClient,
+  encephalonClient,
   type FlowDefinition,
   type FlowKindSpec,
   type FlowParamSpec,
   type FlowSchema,
-} from '@/lib/telencephalonClient'
+} from '@/lib/encephalonClient'
 
 interface EditorNode {
   id: string
@@ -419,7 +419,7 @@ export function WorkflowStudioPage() {
   const loadSchema = useCallback(async () => {
     setSchemaError(null)
     try {
-      setSchema(await telencephalonClient.getFlowSchema())
+      setSchema(await encephalonClient.getFlowSchema())
     } catch (e) {
       // ⚠️ **读不到 ≠ 没有** ⇒ ⇒ 不许回落成一份硬编码清单
       //   （回落 = 客户端又抄了一份 kind 清单 ⇒ ⇒ 真相源裂成两半）。
@@ -685,7 +685,7 @@ export function WorkflowStudioPage() {
     setError('')
     try {
       const def = buildFlowDefinition(flowId, name, schema, nodes, edges)
-      await telencephalonClient.createFlow(def)
+      await encephalonClient.createFlow(def)
       setOkMsg(t('workflowStudio.savedToBrain'))
       return true
     } catch (e) {
@@ -713,7 +713,7 @@ export function WorkflowStudioPage() {
       // ⚠️ **跑的就是画布上这张图** ⇒ ⇒ 先存再跑（不存就跑 = 跑的是上一张）。
       const saved = await saveToBrain()
       if (!saved) return
-      const r = await telencephalonClient.runFlow(flowId, {})
+      const r = await encephalonClient.runFlow(flowId, {})
       if (r.status === 'paused') {
         setRunResult(r.requestedInput?.message ?? t('workflowStudio.paused'))
       } else if (r.status === 'cancelled') {

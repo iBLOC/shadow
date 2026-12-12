@@ -22,8 +22,8 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
  */
 
 const store = vi.hoisted(() => ({ status: 'running' as const }));
-vi.mock('../../stores/telencephalonStore', () => ({
-  useTelencephalonStore: (sel: (s: unknown) => unknown) => sel({ status: store.status }),
+vi.mock('../../stores/encephalonStore', () => ({
+  useEncephalonStore: (sel: (s: unknown) => unknown) => sel({ status: store.status }),
 }));
 
 import { Layout } from '../Layout';

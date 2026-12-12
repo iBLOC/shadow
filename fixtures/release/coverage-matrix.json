@@ -1,0 +1,1047 @@
+{
+  "version": "2026-12-11",
+  "note": "功能 × 端 × 覆盖手段 × 四档状态。判据 = scripts/check-release-coverage.mjs。",
+  "statuses": {
+    "covered": "已覆盖",
+    "wrong": "有但不对",
+    "empty": "空",
+    "device": "需真机"
+  },
+  "means": {
+    "gate": "仓内闸 scripts/*.mjs",
+    "unit": "单元／组件测试",
+    "e2e_ui": "e2e-ui（Playwright）",
+    "wdio": "wdio／tauri-e2e",
+    "device": "真机 integration_test/／test_driver/",
+    "packaged": "打包产物（APK／Tauri 二进制）"
+  },
+  "features": [
+    {
+      "id": "desktop.conversation",
+      "feature": "对话（聊天／流式／AG-UI）",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/ConversationPage.tsx",
+      "means": [
+        "unit",
+        "e2e_ui"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-desktop/tests/pages/ConversationPage.test.tsx",
+        "shadow-desktop/tests/e2e-ui/conversation.spec.ts"
+      ]
+    },
+    {
+      "id": "desktop.taskboard",
+      "feature": "任务看板",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/TaskBoardPage.tsx",
+      "means": [
+        "unit",
+        "e2e_ui"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-desktop/tests/pages/TaskBoardPage.test.tsx",
+        "shadow-desktop/tests/e2e-ui/taskboard.spec.ts"
+      ]
+    },
+    {
+      "id": "desktop.providers",
+      "feature": "供应商管理",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/ProvidersPage.tsx",
+      "means": [
+        "unit",
+        "e2e_ui"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-desktop/tests/pages/ProvidersPage.test.tsx",
+        "shadow-desktop/tests/e2e-ui/providers.spec.ts"
+      ]
+    },
+    {
+      "id": "desktop.models",
+      "feature": "模型管理",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/ModelsPage.tsx",
+      "means": [
+        "unit",
+        "e2e_ui"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-desktop/tests/pages/ModelsPage.test.tsx",
+        "shadow-desktop/tests/e2e-ui/models.spec.ts"
+      ]
+    },
+    {
+      "id": "desktop.memory",
+      "feature": "记忆／资源管理",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/MemoryPage.tsx",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-desktop/tests/pages/MemoryPage.test.tsx"
+      ]
+    },
+    {
+      "id": "desktop.settings",
+      "feature": "设置页（多 section）",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/SettingsPage.tsx",
+      "means": [
+        "unit",
+        "e2e_ui"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-desktop/tests/pages/SettingsPage.test.tsx",
+        "shadow-desktop/tests/e2e-ui/settings.spec.ts"
+      ]
+    },
+    {
+      "id": "desktop.telencephalon_status",
+      "feature": "端脑连接／状态页",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/EncephalonStatusPage.tsx",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-desktop/tests/pages/EncephalonStatusPage.test.tsx"
+      ]
+    },
+    {
+      "id": "desktop.discovery",
+      "feature": "发现（Shadow 节点）",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/DiscoveryPage.tsx",
+      "means": [
+        "unit",
+        "e2e_ui"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-desktop/src/pages/__tests__/DiscoveryPage.gating.test.tsx",
+        "shadow-desktop/tests/e2e-ui/discovery.spec.ts"
+      ]
+    },
+    {
+      "id": "desktop.mcp",
+      "feature": "MCP 管理",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/MCPPage.tsx",
+      "means": [
+        "unit",
+        "e2e_ui"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-desktop/tests/pages/MCPPage.test.tsx",
+        "shadow-desktop/tests/e2e-ui/mcp.spec.ts"
+      ]
+    },
+    {
+      "id": "desktop.skills",
+      "feature": "技能",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/SkillsPage.tsx",
+      "means": [
+        "unit",
+        "e2e_ui"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-desktop/tests/pages/SkillsPage.test.tsx",
+        "shadow-desktop/tests/e2e-ui/skills.spec.ts"
+      ]
+    },
+    {
+      "id": "desktop.flows",
+      "feature": "流程（思维定式）",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/FlowsPage.tsx",
+      "means": [
+        "unit",
+        "e2e_ui"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-desktop/src/pages/__tests__/FlowsPage.test.tsx",
+        "shadow-desktop/tests/e2e-ui/flows.spec.ts"
+      ]
+    },
+    {
+      "id": "desktop.jdm",
+      "feature": "思维定式编辑器（JDM）",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/JdmEditorPage.tsx",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-desktop/src/pages/__tests__/JdmEditorPage.dmn.test.tsx"
+      ]
+    },
+    {
+      "id": "desktop.workflow_studio",
+      "feature": "工作流工作室",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/WorkflowStudioPage.tsx",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-desktop/tests/pages/WorkflowStudioPage.test.tsx"
+      ]
+    },
+    {
+      "id": "desktop.logs",
+      "feature": "日志",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/LogsPage.tsx",
+      "means": [
+        "unit",
+        "e2e_ui"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-desktop/tests/pages/LogsPage.test.tsx",
+        "shadow-desktop/tests/e2e-ui/logs.spec.ts"
+      ]
+    },
+    {
+      "id": "desktop.document",
+      "feature": "文档／表格",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/DocumentPage.tsx",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-desktop/tests/pages/DocumentPage.test.tsx"
+      ]
+    },
+    {
+      "id": "desktop.setup",
+      "feature": "引导／向导",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/SetupPage.tsx",
+      "means": [
+        "unit",
+        "e2e_ui"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-desktop/tests/pages/SetupPage.test.tsx",
+        "shadow-desktop/tests/e2e-ui/setup.spec.ts"
+      ]
+    },
+    {
+      "id": "desktop.shortcuts",
+      "feature": "快捷键",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/components/ShortcutManager.tsx",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-desktop/tests/components/ShortcutManager.test.tsx"
+      ]
+    },
+    {
+      "id": "desktop.recording",
+      "feature": "录音",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/components/recording/RecordingPanel.tsx",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-desktop/tests/components/RecordingPanel.test.tsx"
+      ]
+    },
+    {
+      "id": "desktop.ziti",
+      "feature": "Ziti（零信任）",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/components/settings/ZitiClientCard.tsx",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-desktop/src/components/settings/__tests__/ZitiClientCard.test.tsx"
+      ]
+    },
+    {
+      "id": "desktop.identity_page",
+      "feature": "身份页（/identity 薄壳）",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/IdentityPage.tsx",
+      "means": [],
+      "status": "empty",
+      "evidence": [],
+      "gap": "页面零测试引用（薄壳共实现 SettingsPage initialSection=\"data\"）"
+    },
+    {
+      "id": "desktop.model_download_page",
+      "feature": "模型下载页（/models/download）",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/ModelDownloadPage.tsx",
+      "means": [],
+      "status": "empty",
+      "evidence": [],
+      "gap": "没有任何测试渲染这个页面"
+    },
+    {
+      "id": "desktop.ontology_browser_page",
+      "feature": "本体浏览器页（/ontology-browser）",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/OntologyBrowserPage.tsx",
+      "means": [],
+      "status": "empty",
+      "evidence": [],
+      "gap": "页面零引用（覆盖在 OntologyBrowserSection.test.tsx 组件级）"
+    },
+    {
+      "id": "desktop.previews_page",
+      "feature": "预览页（/previews）",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/PreviewsPage.tsx",
+      "means": [],
+      "status": "empty",
+      "evidence": [],
+      "gap": "页面零引用（覆盖在 PreviewPane/Splitter 组件级）"
+    },
+    {
+      "id": "desktop.trace_page",
+      "feature": "执行追踪页（/trace）",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/TracePage.tsx",
+      "means": [
+        "e2e_ui"
+      ],
+      "status": "wrong",
+      "evidence": [
+        "shadow-desktop/tests/e2e-ui/e2e-conversation-flow.spec.ts"
+      ],
+      "gap": "e2e-ui 只断言 h1 含「执行追踪」⇒ 追踪内容坏了照样绿"
+    },
+    {
+      "id": "desktop.computer_use_page",
+      "feature": "电脑操作页（RPA）",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/ComputerUsePage.tsx",
+      "means": [
+        "unit"
+      ],
+      "status": "wrong",
+      "evidence": [
+        "shadow-desktop/src/lib/__tests__/clientTools.computerUse.test.ts"
+      ],
+      "gap": "只测工具注册表形状 ⇒ 页面本身零引用"
+    },
+    {
+      "id": "desktop.group_page",
+      "feature": "设备组／配对页",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/GroupPage.tsx",
+      "means": [
+        "e2e_ui"
+      ],
+      "status": "wrong",
+      "evidence": [
+        "shadow-desktop/tests/e2e-ui/group.spec.ts"
+      ],
+      "gap": "只断言 h1／列表标题／按钮存在 ⇒ 无任何组管理行为断言"
+    },
+    {
+      "id": "desktop.agents_page",
+      "feature": "智能体页（/agents 薄壳）",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/AgentsPage.tsx",
+      "means": [],
+      "status": "empty",
+      "evidence": [],
+      "gap": "页面零引用；pageRouting.test.ts 只验路由挂载"
+    },
+    {
+      "id": "desktop.ontology_page",
+      "feature": "本体页（/ontology）",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/OntologyPage.tsx",
+      "means": [],
+      "status": "empty",
+      "evidence": [],
+      "gap": "页面零引用（那份 tenant 测试只 import store，未渲染页面）"
+    },
+    {
+      "id": "desktop.prompt_settings_page",
+      "feature": "提示词设置页",
+      "end": "desktop",
+      "surface": "shadow-desktop/src/pages/PromptSettingsPage.tsx",
+      "means": [],
+      "status": "empty",
+      "evidence": [],
+      "gap": "只有 pageRouting.test.ts 的名字级文本引用 ⇒ 实质零行为覆盖"
+    },
+    {
+      "id": "desktop.external_tools",
+      "feature": "外部工具（opencode／Codex）",
+      "end": "desktop",
+      "surface": "shadow-desktop/src-tauri/src/external_tools.rs",
+      "means": [],
+      "status": "empty",
+      "evidence": [],
+      "gap": "该 Rust 文件无 #[cfg(test)] mod tests ⇒ 零单测"
+    },
+    {
+      "id": "desktop.opencode_manager",
+      "feature": "opencode 进程管理",
+      "end": "desktop",
+      "surface": "shadow-desktop/src-tauri/src/opencode_manager.rs",
+      "means": [],
+      "status": "empty",
+      "evidence": [],
+      "gap": "该 Rust 文件无 #[cfg(test)] mod tests ⇒ 零单测"
+    },
+    {
+      "id": "desktop.logger",
+      "feature": "桌面日志（Rust 侧）",
+      "end": "desktop",
+      "surface": "shadow-desktop/src-tauri/src/logger.rs",
+      "means": [],
+      "status": "empty",
+      "evidence": [],
+      "gap": "该 Rust 文件无 #[cfg(test)] mod tests ⇒ 零单测"
+    },
+    {
+      "id": "desktop.feishu_mcp_client",
+      "feature": "飞书 MCP 客户端",
+      "end": "desktop",
+      "surface": "shadow-desktop/src-tauri/src/feishu_mcp/client.rs",
+      "means": [],
+      "status": "empty",
+      "evidence": [],
+      "gap": "client.rs 无 mod tests（mod.rs 有 6 条）"
+    },
+    {
+      "id": "desktop.lib_rs",
+      "feature": "Tauri 命令注册中枢（lib.rs）",
+      "end": "desktop",
+      "surface": "shadow-desktop/src-tauri/src/lib.rs",
+      "means": [],
+      "status": "empty",
+      "evidence": [],
+      "gap": "1959 行的命令中枢，mod tests {} 里一条 #[test] 都没有"
+    },
+    {
+      "id": "desktop.reminder_live",
+      "feature": "通知（提醒）真端脑档",
+      "end": "desktop",
+      "surface": "shadow-desktop/tests/lib/reminderNotificationsLive.test.ts",
+      "means": [
+        "unit",
+        "device"
+      ],
+      "status": "device",
+      "evidence": [
+        "shadow-desktop/tests/lib/reminderNotificationsLive.test.ts"
+      ],
+      "gap": "describe.skipIf(!LIVE) ⇒ 整份默认跳过；CI 夜间 workflow 有摘要断言防它"
+    },
+    {
+      "id": "desktop.endbrain_tasks_live",
+      "feature": "端脑任务真运行档",
+      "end": "desktop",
+      "surface": "shadow-desktop/tests/lib/encephalonTasksLive.test.ts",
+      "means": [
+        "unit",
+        "device"
+      ],
+      "status": "device",
+      "evidence": [
+        "shadow-desktop/tests/lib/encephalonTasksLive.test.ts"
+      ],
+      "gap": "describe.skipIf(!LIVE) ⇒ 默认跳过（mock 档不校验请求体）"
+    },
+    {
+      "id": "desktop.resources_live",
+      "feature": "海马体资源真运行档",
+      "end": "desktop",
+      "surface": "shadow-desktop/tests/lib/resourcesLive.test.ts",
+      "means": [
+        "unit",
+        "device"
+      ],
+      "status": "device",
+      "evidence": [
+        "shadow-desktop/tests/lib/resourcesLive.test.ts"
+      ],
+      "gap": "describe.skipIf(!LIVE) ⇒ 默认跳过 ⇒ CI 无防 ⇒ 跳过＝绿"
+    },
+    {
+      "id": "desktop.tauri_integration",
+      "feature": "Tauri 集成测试（src-tauri/tests/）",
+      "end": "desktop",
+      "surface": "shadow-desktop/src-tauri/tests/asr_engine_probe.rs",
+      "means": [
+        "unit",
+        "device"
+      ],
+      "status": "device",
+      "evidence": [
+        "shadow-desktop/src-tauri/tests/asr_engine_probe.rs"
+      ],
+      "gap": "CI 只跑 cargo test --lib ⇒ 三个集成测试不在 CI"
+    },
+    {
+      "id": "mobile.chat",
+      "feature": "对话（聊天／发消息／流式）",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/chat_screen.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/widget/chat_screen_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.taskboard",
+      "feature": "任务板（看板／增删改）",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/task_board_screen.dart",
+      "means": [
+        "unit",
+        "device"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/widget/task_board_screen_test.dart",
+        "shadow-mobile/integration_test/task_flow_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.conversations",
+      "feature": "会话列表（草稿／批量删）",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/conversation_screen.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/widget/conversation_screen_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.memory",
+      "feature": "记忆中心",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/memory_center_screen.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/widget/memory_center_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.models",
+      "feature": "模型管理（下载／删除）",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/model_management_screen.dart",
+      "means": [
+        "unit",
+        "device"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/widget/model_management_screen_test.dart",
+        "shadow-mobile/integration_test/device_benchmark_device_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.providers",
+      "feature": "供应商配置",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/providers_screen.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/widget/providers_screen_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.agents",
+      "feature": "Agent／叶区槽位",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/agents_screen.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/widget/agents_screen_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.mcp",
+      "feature": "MCP server 管理",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/mcp_screen.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/widget/mcp_screen_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.skills",
+      "feature": "技能（Skill）管理",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/skills_screen.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/widget/skills_screen_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.settings",
+      "feature": "设置（外观／内存／权限／后台）",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/settings_screen.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/widget/settings_screen_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.management_hub",
+      "feature": "能力管理中枢",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/manage/management_hub_screen.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/widget/management_hub_screen_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.logs",
+      "feature": "日志面板",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/logs_screen.dart",
+      "means": [
+        "unit",
+        "device"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/widget/logs_screen_test.dart",
+        "shadow-mobile/integration_test/log_persistence_device_write_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.identity",
+      "feature": "身份／租户解析",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/identity_screen.dart",
+      "means": [
+        "unit",
+        "device"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/widget/identity_screen_test.dart",
+        "shadow-mobile/integration_test/identity_resolution_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.group",
+      "feature": "群组（PIN／二维码／成员）",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/group_screen.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/widget/group_screen_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.discovery",
+      "feature": "设备发现",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/discovery_screen.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "wrong",
+      "evidence": [
+        "shadow-mobile/test/widget/discovery_screen_test.dart"
+      ],
+      "gap": "mdns_discovery.dart 零测试引用 ⇒ 真正的发现面没被测"
+    },
+    {
+      "id": "mobile.flows",
+      "feature": "流程（Flows）／草稿",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/flows_screen.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/widget/flows_screen_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.library",
+      "feature": "资料库（文档／图片／视频）",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/library_screen.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/widget/library_screen_video_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.soul",
+      "feature": "人格（Soul）",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/soul_screen.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/widget/soul_screen_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.prompt_settings",
+      "feature": "提示词设置",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/prompt_settings_screen.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/widget/prompt_settings_screen_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.a2ui",
+      "feature": "A2UI 消息面渲染",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/services/a2ui/a2ui_agent_service.dart",
+      "means": [
+        "unit",
+        "device"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/widget/a2ui_inline_block_test.dart",
+        "shadow-mobile/integration_test/a2ui_component_catalog_device_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.openui",
+      "feature": "OpenUI 程序／面",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/services/openui/openui_surface.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "wrong",
+      "evidence": [
+        "shadow-mobile/test/unit/openui_program_test.dart"
+      ],
+      "gap": "openui_widgets.dart（真正的渲染面）零测试引用"
+    },
+    {
+      "id": "mobile.voice",
+      "feature": "语音输入／TTS 出声",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/tts_engine.dart",
+      "means": [
+        "unit",
+        "device"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/unit/tts_barge_in_test.dart",
+        "shadow-mobile/integration_test/voice_notice_device_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.wake_word",
+      "feature": "唤醒词",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/services/wake_word_service.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/unit/wake_word_service_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.agui",
+      "feature": "AG-UI 客户端＋工具",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/agui/agui_client.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/unit/agui_client_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.a11y",
+      "feature": "无障碍（读屏／滑动／长按）",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/services/capabilities/accessibility_ops.dart",
+      "means": [
+        "unit",
+        "device"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/unit/flutter_semantics_tree_test.dart",
+        "shadow-mobile/integration_test/a11y_mobile_use_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.endbrain_access",
+      "feature": "端脑接入（地址／门／钥匙／租户）",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/services/encephalon_endpoint.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "covered",
+      "evidence": [
+        "shadow-mobile/test/unit/endbrain_endpoint_test.dart"
+      ]
+    },
+    {
+      "id": "mobile.reminder_inbox",
+      "feature": "提醒收件箱",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/services/reminder_inbox.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "wrong",
+      "evidence": [
+        "shadow-mobile/test/unit/reminder_inbox_test.dart"
+      ],
+      "gap": "live 档整份默认跳过（SHADOW_LIVE_ENDBRAIN != 1）⇒ 移动端单看恒为空跑"
+    },
+    {
+      "id": "mobile.background_run",
+      "feature": "通知点回 App／后台常驻",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/services/background/background_run_service.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "wrong",
+      "evidence": [
+        "shadow-mobile/test/unit/notification_entry_route_test.dart"
+      ],
+      "gap": "只读源码文本做字符串计数 ⇒ 不是行为断言"
+    },
+    {
+      "id": "mobile.voiceprint",
+      "feature": "声纹注册",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/services/voiceprint_client.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "wrong",
+      "evidence": [
+        "shadow-mobile/test/widget/voiceprint_section_test.dart"
+      ],
+      "gap": "_FakeRecorder 替身 ⇒ 真麦克风面没被测"
+    },
+    {
+      "id": "mobile.camera",
+      "feature": "内嵌相机",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/services/in_app_camera_service.dart",
+      "means": [
+        "unit"
+      ],
+      "status": "wrong",
+      "evidence": [
+        "shadow-mobile/test/widget/in_app_camera_overlay_test.dart"
+      ],
+      "gap": "假 driver ＋ 源码文本断言 ⇒ 真摄像头面没被测"
+    },
+    {
+      "id": "mobile.ble_provisioning",
+      "feature": "BLE 配网",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/services/ble_provisioning_service.dart",
+      "means": [
+        "device"
+      ],
+      "status": "device",
+      "evidence": [],
+      "gap": "零测试（需真 BLE 广播／扫描／GATT）"
+    },
+    {
+      "id": "mobile.usb_audio",
+      "feature": "USB 音频路由",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/services/usb_audio_routing_service.dart",
+      "means": [
+        "device"
+      ],
+      "status": "device",
+      "evidence": [],
+      "gap": "零测试（仅日志 tag 字符串）"
+    },
+    {
+      "id": "mobile.aec",
+      "feature": "AEC／回声参考",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/services/aec_probe_self_test.dart",
+      "means": [
+        "device"
+      ],
+      "status": "device",
+      "evidence": [],
+      "gap": "零测试（需真回声消除）"
+    },
+    {
+      "id": "mobile.vad_self_test",
+      "feature": "VAD 自检",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/services/vad_self_test.dart",
+      "means": [
+        "device"
+      ],
+      "status": "device",
+      "evidence": [],
+      "gap": "零测试（需真音频流＋真 VAD 模型）"
+    },
+    {
+      "id": "mobile.asr_self_test",
+      "feature": "ASR 自检",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/services/asr_self_test.dart",
+      "means": [
+        "device"
+      ],
+      "status": "device",
+      "evidence": [],
+      "gap": "零测试（需真识别引擎）"
+    },
+    {
+      "id": "mobile.report_webview",
+      "feature": "报告／文档 WebView",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/widgets/library/report_viewer_screen.dart",
+      "means": [
+        "device"
+      ],
+      "status": "device",
+      "evidence": [],
+      "gap": "零测试（需真 WebView 引擎）"
+    },
+    {
+      "id": "mobile.ontology_screen",
+      "feature": "本体（Ontology）编辑页",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/ontology_screen.dart",
+      "means": [],
+      "status": "empty",
+      "evidence": [],
+      "gap": "屏幕零引用（panel 测试从不构造 OntologyScreen）"
+    },
+    {
+      "id": "mobile.ontology_browser_screen",
+      "feature": "本体浏览器页",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/ontology_browser_screen.dart",
+      "means": [],
+      "status": "empty",
+      "evidence": [],
+      "gap": "零引用（连文件都没被 import）"
+    },
+    {
+      "id": "mobile.livestream",
+      "feature": "直播",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/livestream_screen.dart",
+      "means": [],
+      "status": "empty",
+      "evidence": [],
+      "gap": "零引用（产品明确「入口隐藏」⇒ 有意为空，不是遗漏）"
+    },
+    {
+      "id": "mobile.customer_service",
+      "feature": "智能客服",
+      "end": "mobile",
+      "surface": "shadow-mobile/lib/screens/customer_service_screen.dart",
+      "means": [],
+      "status": "empty",
+      "evidence": [],
+      "gap": "零引用（产品明确「入口隐藏」⇒ 有意为空，不是遗漏）"
+    },
+    {
+      "id": "mobile.endbrain_integration",
+      "feature": "真机联调族（端脑真字节）",
+      "end": "mobile",
+      "surface": "shadow-mobile/integration_test/encephalon_test_endpoint.dart",
+      "means": [
+        "device"
+      ],
+      "status": "wrong",
+      "evidence": [
+        "shadow-mobile/integration_test/encephalon_test_endpoint.dart"
+      ],
+      "gap": "闸本身正确（没配⇒跳过／配了探不通⇒红）⇒ 探活路由本刀已修（先 /healthz 再回落 /health ⇒ 真端脑 200）⇒ ⇒ 真机上闸**正确认出端脑在**、测试体真跑 ⇒ ⇒ 但六个用例文件打的是 2026-11-03 已删的旧方言路由（/api/providers、/api/skills、/api/agents、/api/tasks、/api/mcp/servers、/api/conversations、GET /api/memory/search）⇒ ⇒ 对**任何**真端脑都 404 ⇒ ⇒ 这一族对着真端脑恒红（⚠️ 桌面 prefrontalClient.ts 那条**不是**同一件事：那是**前额叶的方言**，端点映射表登记为 `differs`＝已知分歧，不许当缺陷）"
+    }
+  ]
+}

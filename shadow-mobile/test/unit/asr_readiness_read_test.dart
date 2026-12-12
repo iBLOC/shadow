@@ -10,12 +10,12 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' as http_testing;
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 void main() {
   group('readAsrReadiness() —— 读两处，各读各的那一半', () {
     test('❶ asr 档指着一枚**云**模型 ⇒ ⇒ 云候选里有它', () async {
-      final c = TelencephalonClient(
+      final c = EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((request) async {
           if (request.url.path == '/model/defaults') {
@@ -61,7 +61,7 @@ void main() {
     });
 
     test('❷ 读不到 ⇒ ⇒ 返回 null（判不了 ≠ 没有）', () async {
-      final c = TelencephalonClient(
+      final c = EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((request) async {
           return http.Response('Not Found', 404);
@@ -71,7 +71,7 @@ void main() {
     });
 
     test('❸ asr 档**没指** ⇒ ⇒ 空串（不是 null）', () async {
-      final c = TelencephalonClient(
+      final c = EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((request) async {
           if (request.url.path == '/model/defaults') {
@@ -90,7 +90,7 @@ void main() {
       // ⇒ ⇒ 只看 `builtin` ⇒ ⇒ 默认 false ⇒ ⇒ 内置目录的本地 id
       // （`whisper-base`）会被**误判成云** ⇒ ⇒ 云腿「已接上」⇒ ⇒ 出口
       // 指向供应商页 ⇒ ⇒ 那一格（指档）永远不给 ⇒ ⇒ **半出口**又回来了。
-      final c = TelencephalonClient(
+      final c = EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((request) async {
           if (request.url.path == '/model/defaults') {

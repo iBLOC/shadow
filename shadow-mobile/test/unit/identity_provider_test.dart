@@ -8,7 +8,7 @@ import 'package:shadow_mobile/providers/identity_provider.dart';
 import 'package:shadow_mobile/services/app_config_service.dart';
 import 'package:shadow_mobile/services/identity/tenant_migration.dart';
 import 'package:shadow_mobile/services/prefrontal_client.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 /// 「当前是谁」这一档的行为测试。
 ///
@@ -26,7 +26,7 @@ void main() {
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((_) async => http.Response('[]', 200)),
       );
-      final telencephalon = TelencephalonClient(
+      final encephalon = EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient(
           (request) async => http.Response(
@@ -44,7 +44,7 @@ void main() {
         ),
       );
 
-      final notifier = IdentityNotifier(telencephalon, prefrontal);
+      final notifier = IdentityNotifier(encephalon, prefrontal);
       final tenant = await notifier.resolve();
 
       expect(tenant, 'persona-ada');
@@ -61,7 +61,7 @@ void main() {
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((_) async => http.Response('[]', 200)),
       );
-      final telencephalon = TelencephalonClient(
+      final encephalon = EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient(
           (request) async => http.Response(
@@ -77,7 +77,7 @@ void main() {
         ),
       );
 
-      final notifier = IdentityNotifier(telencephalon, prefrontal);
+      final notifier = IdentityNotifier(encephalon, prefrontal);
       final tenant = await notifier.resolve();
 
       expect(tenant, 'default');
@@ -90,14 +90,14 @@ void main() {
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((_) async => http.Response('[]', 200)),
       );
-      final telencephalon = TelencephalonClient(
+      final encephalon = EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient(
           (request) async => throw Exception('connection refused'),
         ),
       );
 
-      final notifier = IdentityNotifier(telencephalon, prefrontal);
+      final notifier = IdentityNotifier(encephalon, prefrontal);
       final tenant = await notifier.resolve();
 
       expect(tenant, 'default');
@@ -110,7 +110,7 @@ void main() {
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((_) async => http.Response('[]', 200)),
       );
-      final telencephalon = TelencephalonClient(
+      final encephalon = EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((request) async {
           await Future<void>.delayed(const Duration(seconds: 5));
@@ -118,7 +118,7 @@ void main() {
         }),
       );
 
-      final notifier = IdentityNotifier(telencephalon, prefrontal);
+      final notifier = IdentityNotifier(encephalon, prefrontal);
       final tenant = await notifier.resolve(
         timeout: const Duration(milliseconds: 50),
       );
@@ -134,7 +134,7 @@ void main() {
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((_) async => http.Response('[]', 200)),
       );
-      final telencephalon = TelencephalonClient(
+      final encephalon = EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((request) async {
           calls++;
@@ -150,7 +150,7 @@ void main() {
         }),
       );
 
-      final notifier = IdentityNotifier(telencephalon, prefrontal);
+      final notifier = IdentityNotifier(encephalon, prefrontal);
       final results = await Future.wait([
         notifier.resolve(),
         notifier.resolve(),
@@ -166,7 +166,7 @@ void main() {
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((_) async => http.Response('[]', 200)),
       );
-      final telencephalon = TelencephalonClient(
+      final encephalon = EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((request) async {
           calls++;
@@ -177,7 +177,7 @@ void main() {
         }),
       );
 
-      final notifier = IdentityNotifier(telencephalon, prefrontal);
+      final notifier = IdentityNotifier(encephalon, prefrontal);
       await notifier.resolve();
       await notifier.resolve();
 
@@ -196,7 +196,7 @@ void main() {
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((_) async => http.Response('[]', 200)),
       );
-      final telencephalon = TelencephalonClient(
+      final encephalon = EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((request) async {
           calls++;
@@ -215,7 +215,7 @@ void main() {
         }),
       );
 
-      final notifier = IdentityNotifier(telencephalon, prefrontal);
+      final notifier = IdentityNotifier(encephalon, prefrontal);
       final tenant = await notifier.resolveWithRetry(
         attempts: 3,
         pause: Duration.zero,
@@ -235,7 +235,7 @@ void main() {
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((_) async => http.Response('[]', 200)),
       );
-      final telencephalon = TelencephalonClient(
+      final encephalon = EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((request) async {
           calls++;
@@ -243,7 +243,7 @@ void main() {
         }),
       );
 
-      final notifier = IdentityNotifier(telencephalon, prefrontal);
+      final notifier = IdentityNotifier(encephalon, prefrontal);
       final tenant = await notifier.resolveWithRetry(
         attempts: 3,
         pause: Duration.zero,
@@ -429,7 +429,7 @@ void main() {
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((_) async => http.Response('[]', 200)),
       );
-      final telencephalon = TelencephalonClient(
+      final encephalon = EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient(
           (_) async => http.Response('{"identified": false}', 200),
@@ -437,7 +437,7 @@ void main() {
       );
 
       // 不注入 service ⇒ 纯 Dart 环境（没有 MethodChannel）。
-      final notifier = IdentityNotifier(telencephalon, prefrontal);
+      final notifier = IdentityNotifier(encephalon, prefrontal);
       final code = await notifier.exportAccount();
 
       expect(code, isNull);
@@ -450,7 +450,7 @@ void main() {
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((_) async => http.Response('[]', 200)),
       );
-      final telencephalon = TelencephalonClient(
+      final encephalon = EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((request) async {
           if (request.method == 'POST' &&
@@ -481,7 +481,7 @@ void main() {
         }),
       );
 
-      final notifier = IdentityNotifier(telencephalon, prefrontal);
+      final notifier = IdentityNotifier(encephalon, prefrontal);
       // 先解析一次，拿到旧人格。
       expect(await notifier.resolve(), 'persona-ada');
 
@@ -502,7 +502,7 @@ void main() {
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((_) async => http.Response('[]', 200)),
       );
-      final telencephalon = TelencephalonClient(
+      final encephalon = EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((request) async {
           if (request.method == 'POST') {
@@ -521,7 +521,7 @@ void main() {
         }),
       );
 
-      final notifier = IdentityNotifier(telencephalon, prefrontal);
+      final notifier = IdentityNotifier(encephalon, prefrontal);
       await notifier.resolve();
 
       final tenant = await notifier.importAccount('garbage');

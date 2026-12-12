@@ -34,7 +34,7 @@ export function VideoSourcesCard() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => state.refreshFromTelencephalon()}
+            onClick={() => state.refreshFromEncephalon()}
             disabled={state.sync === 'pushing'}
           >
             <RefreshCw className="h-4 w-4 mr-1" />

@@ -12,10 +12,10 @@ import { useChatDisplayStore } from '../../src/stores/chatDisplayStore';
 //
 // ⚠️ 换线前这个仓的页面判据只有 token stats 那一条（且它 mock 的是 legacy 的
 // `streamMessage`）⇒ ⇒ 那一条**不覆盖**工具闭环 ⇒ ⇒ 这里补上。
-vi.mock('../../src/lib/telencephalonClient', () => {
+vi.mock('../../src/lib/encephalonClient', () => {
   return {
     composeSystemPrompt: (custom?: string) => (custom ?? '').trim(),
-    telencephalonClient: {
+    encephalonClient: {
       setBaseUrl: vi.fn(),
       getBaseUrl: () => 'http://127.0.0.1:60080',
       readHeaders: async () => ({}),
@@ -200,7 +200,7 @@ describe('ConversationPage —— AG-UI 那一路', () => {
     'data:' +
     JSON.stringify({
       type: 'CUSTOM',
-      name: 'telencephalon_tool_result',
+      name: 'encephalon_tool_result',
       value: {
         agent: 'temporal',
         name,
@@ -306,7 +306,7 @@ describe('ConversationPage —— AG-UI 那一路', () => {
       await send();
 
       // ❶ 真字节里**真的有**那条叶区工具结果（端脑那一侧真的出声了）
-      const hasLobeResult = frames.some((f) => f.includes('telencephalon_tool_result'));
+      const hasLobeResult = frames.some((f) => f.includes('encephalon_tool_result'));
       expect(hasLobeResult).toBe(true);
 
       // ❷ 真页面上真的画出那张卡

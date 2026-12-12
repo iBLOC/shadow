@@ -51,7 +51,7 @@ jobs:
         run: |
           if [ -z "$IBLOC_TOKEN" ]; then
             echo "::error::secrets.IBLOC_TOKEN is not configured."
-            echo "::error::The door-policy gates judge the telencephalon repo's"
+            echo "::error::The door-policy gates judge the encephalon repo's"
             echo "::error::route table and door policy table, which is a private
             echo "::error::repo. Add a PAT with read access as the IBLOC_TOKEN
             echo "::error::repository secret."
@@ -59,15 +59,15 @@ jobs:
           fi
 
       # ⚠️ **检出形状决定闸能不能找到端脑**（2026-11-09 真机实测）：
-      #   本仓检在**工作区根** ⇒ ⇒ 端脑检在 `telencephalon/`（本仓根**之下**）
-      #   ⇒ ⇒ 两道闸的 `sibling()` 认**两种布局**（仓外 `../telencephalon` =
-      #   本机；仓内 `telencephalon/` = CI）⇒ ⇒ 只认一种 ⇒ ⇒ CI 上「读不到
+      #   本仓检在**工作区根** ⇒ ⇒ 端脑检在 `encephalon/`（本仓根**之下**）
+      #   ⇒ ⇒ 两道闸的 `sibling()` 认**两种布局**（仓外 `../encephalon` =
+      #   本机；仓内 `encephalon/` = CI）⇒ ⇒ 只认一种 ⇒ ⇒ CI 上「读不到
       #   判据源」⇒ ⇒ 退出码 2 ⇒ ⇒ **CI 恒红**（红的是**布局层**不是判据层）。
-      - name: Checkout telencephalon
+      - name: Checkout encephalon
         uses: actions/checkout@v7
         with:
-          repository: iBLOC/telencephalon
-          path: telencephalon
+          repository: iBLOC/encephalon
+          path: encephalon
           token: ${{ secrets.IBLOC_TOKEN }}
 
       - name: Setup Node.js

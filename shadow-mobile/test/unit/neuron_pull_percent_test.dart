@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 /// **百分比**（2026-12-05「下载要百分比／后台下载／断点续传」那一刀）——
 /// 这一条钉的是「**服务端那份 JSON → 客户端那格百分比**」整条链。

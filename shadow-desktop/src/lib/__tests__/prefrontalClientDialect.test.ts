@@ -10,13 +10,13 @@
  *   ① 解包**两种都认**（`unwrapEnvelope`）；
  *   ② 这一发递的钥匙**与门形一致**（读门 = 影子锁 ∪ admin；写门 = admin）。
  *
- * 判据源：`telencephalon/src/api/door_policy.txt` ⇒ 读门 = 影子锁 ∪ admin token
+ * 判据源：`encephalon/src/api/door_policy.txt` ⇒ 读门 = 影子锁 ∪ admin token
  * ⇒ ⇒ 实现 `security/api_key.rs::verify_read_credential`。
  * ⇒ ⇒ 机器闸：`scripts/check-client-dialect.mjs`（形状那一维）。
  */
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 
-const telencephalonState = vi.hoisted(() => ({
+const encephalonState = vi.hoisted(() => ({
   connection: { baseUrl: 'http://localhost:60080', apiKey: 'shadow-key-1' },
 }));
 
@@ -33,11 +33,11 @@ vi.mock('../adminToken', () => ({
     adminState.token ? { 'X-Admin-Token': adminState.token } : {},
 }));
 
-vi.mock('../../stores/telencephalonStore', () => ({
-  useTelencephalonStore: {
+vi.mock('../../stores/encephalonStore', () => ({
+  useEncephalonStore: {
     getState: () => ({
-      connection: telencephalonState.connection,
-      setBaseUrl: (url: string) => { telencephalonState.connection.baseUrl = url; },
+      connection: encephalonState.connection,
+      setBaseUrl: (url: string) => { encephalonState.connection.baseUrl = url; },
     }),
   },
 }));
@@ -66,8 +66,8 @@ describe('prefrontalClient 方言（端脑返裸体）', () => {
   let mockFetch: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    telencephalonState.connection.baseUrl = 'http://localhost:60080';
-    telencephalonState.connection.apiKey = 'shadow-key-1';
+    encephalonState.connection.baseUrl = 'http://localhost:60080';
+    encephalonState.connection.apiKey = 'shadow-key-1';
     adminState.token = 'admin-key-1';
     mockFetch = vi.fn();
     global.fetch = mockFetch;
@@ -134,7 +134,7 @@ describe('prefrontalClient 方言（端脑返裸体）', () => {
 
   it('拿不到钥匙就不带那个头（绝不塞空串 / 空白值）', async () => {
     adminState.token = undefined;
-    telencephalonState.connection.apiKey = '   ';
+    encephalonState.connection.apiKey = '   ';
     mockFetch.mockResolvedValue(okBody({ id: 's1' }));
     const { PrefrontalClient } = await import('../prefrontalClient');
     const client = new PrefrontalClient();

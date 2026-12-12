@@ -2,8 +2,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRetentionCard } from '../MemoryRetentionCard';
-import { telencephalonClient } from '../../../lib/telencephalonClient';
-import type { ConfigEntry } from '../../../lib/telencephalonClient';
+import { encephalonClient } from '../../../lib/encephalonClient';
+import type { ConfigEntry } from '../../../lib/encephalonClient';
 
 // ⚠️ stub 还原纪律（与仓库其它 vitest 同一条）：不还原会泄漏给同 worker
 // 的后续文件 ⇒ 失败长得像成功。
@@ -19,7 +19,7 @@ function entry(key: string, value: unknown, secret = false): ConfigEntry {
 
 function mockSection(entries: ConfigEntry[]) {
   return vi
-    .spyOn(telencephalonClient.neuron, 'configSection')
+    .spyOn(encephalonClient.neuron, 'configSection')
     .mockResolvedValue({ section: 'memory', entries, applies_when: 'now' });
 }
 
@@ -52,7 +52,7 @@ describe('MemoryRetentionCard（记忆保留）', () => {
   it('填 30 保存 ⇒ 写的是**数字** 30（不是字符串「30」）', async () => {
     mockSection([]);
     const put = vi
-      .spyOn(telencephalonClient.neuron, 'putConfig')
+      .spyOn(encephalonClient.neuron, 'putConfig')
       .mockResolvedValue({ applied: 'now' } as never);
 
     render(<MemoryRetentionCard />);
@@ -69,9 +69,9 @@ describe('MemoryRetentionCard（记忆保留）', () => {
   it('留空保存 ⇒ 删掉那一格（空 ＝ 永不自动忘记，不是写 0）', async () => {
     mockSection([entry('retention_days', 30)]);
     const del = vi
-      .spyOn(telencephalonClient.neuron, 'deleteConfig')
+      .spyOn(encephalonClient.neuron, 'deleteConfig')
       .mockResolvedValue({ removed: true } as never);
-    const put = vi.spyOn(telencephalonClient.neuron, 'putConfig');
+    const put = vi.spyOn(encephalonClient.neuron, 'putConfig');
 
     render(<MemoryRetentionCard />);
     const input = (await screen.findByRole('spinbutton')) as HTMLInputElement;
@@ -86,8 +86,8 @@ describe('MemoryRetentionCard（记忆保留）', () => {
 
   it('非法输入（0）⇒ 就地拒绝、一次写都不发（不许「写下去再说」）', async () => {
     mockSection([]);
-    const put = vi.spyOn(telencephalonClient.neuron, 'putConfig');
-    const del = vi.spyOn(telencephalonClient.neuron, 'deleteConfig');
+    const put = vi.spyOn(encephalonClient.neuron, 'putConfig');
+    const del = vi.spyOn(encephalonClient.neuron, 'deleteConfig');
 
     render(<MemoryRetentionCard />);
     const input = await screen.findByRole('spinbutton');
@@ -105,9 +105,9 @@ describe('MemoryRetentionCard（记忆保留）', () => {
 
   it('读不到控制面 ⇒ 说「读不到」并给重试，不许画成「未启用」', async () => {
     const read = vi
-      .spyOn(telencephalonClient.neuron, 'configSection')
+      .spyOn(encephalonClient.neuron, 'configSection')
       .mockRejectedValue(
-        new Error('telencephalon 503: config centre unavailable'),
+        new Error('encephalon 503: config centre unavailable'),
       );
 
     render(<MemoryRetentionCard />);

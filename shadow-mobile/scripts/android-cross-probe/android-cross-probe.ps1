@@ -49,7 +49,7 @@
 
 .NOTES
     ⚠️ **第二轮降级对 path 依赖的仓无效**（2026-11-10 实测）：脚本在 --locked
-    失败时会「复制到临时目录再编」⇒ ⇒ 但 encephalon 依赖 `../telencephalon` /
+    失败时会「复制到临时目录再编」⇒ ⇒ 但 encephalon 依赖 `../encephalon` /
     `../diencephalon` / `../synapse`（都是兄弟仓）⇒ ⇒ stage 目录里没有它们
     ⇒ ⇒ 报 `failed to read ...\stage\diencephalon\Cargo.toml`
     ⇒ ⇒ **这类仓只认第一轮**（原仓 + --locked ⇒ 失败即失败，别把降级当第二次机会）。

@@ -58,11 +58,30 @@
 
 LOG_MODULE_REGISTER(shadow_dialog, CONFIG_SHADOW_ESP32_LOG_LEVEL);
 
-#ifndef CONFIG_SHADOW_TELENCEPHALON_HOST
-#define CONFIG_SHADOW_TELENCEPHALON_HOST "telencephalon.local"
+/* ⚠️ 2026-12-12（端脑并入大脑仓）：**宏名**改新 ⇒ ⇒ 旧宏**回退**保留
+ *    （旧 prj.conf / 旧 overlay 仍能生效 ⇒ ⇒ 不打断已烧录设备的配置面）。 */
+#ifndef CONFIG_SHADOW_ENCEPHALON_HOST
+#ifdef CONFIG_SHADOW_TELENCEPHALON_HOST
+#define CONFIG_SHADOW_ENCEPHALON_HOST CONFIG_SHADOW_TELENCEPHALON_HOST
+#else
+/* ⚠️ 2026-12-12（端脑一步到位废除）：默认值不再用**退役名** `telencephalon.local` ——
+ *    大脑（encephalon）的 mDNS 名是 `{instance_name}.local`（见
+ *    encephalon/src/config/bind.rs），部署侧在 prj.conf / overlay 覆盖。
+ *    **旧名兼容读保留两处**：① 旧宏 `CONFIG_SHADOW_TELENCEPHALON_HOST` 仍生效；
+ *    ② 连不上时再试一次旧名（见下面 LEGACY 那一格与 ws 连接处）。 */
+#define CONFIG_SHADOW_ENCEPHALON_HOST "encephalon.local"
 #endif
-#ifndef CONFIG_SHADOW_TELENCEPHALON_PORT
-#define CONFIG_SHADOW_TELENCEPHALON_PORT 60080
+#endif
+/* 旧名兼容读：仍以 `telencephalon.local` 自报的大脑（已配对设备的部署）不被改名打断。 */
+#ifndef CONFIG_SHADOW_ENCEPHALON_LEGACY_HOST
+#define CONFIG_SHADOW_ENCEPHALON_LEGACY_HOST "telencephalon.local"
+#endif
+#ifndef CONFIG_SHADOW_ENCEPHALON_PORT
+#ifdef CONFIG_SHADOW_TELENCEPHALON_PORT
+#define CONFIG_SHADOW_ENCEPHALON_PORT CONFIG_SHADOW_TELENCEPHALON_PORT
+#else
+#define CONFIG_SHADOW_ENCEPHALON_PORT 60080
+#endif
 #endif
 #ifndef CONFIG_SHADOW_MODALITY
 #define CONFIG_SHADOW_MODALITY "voice"
@@ -201,8 +220,19 @@ static void dialog_task_fn(void *p1, void *p2, void *p3)
         return;
     }
 
-    int ws = shadow_ws_connect(CONFIG_SHADOW_TELENCEPHALON_HOST,
-                                CONFIG_SHADOW_TELENCEPHALON_PORT, path);
+    int ws = shadow_ws_connect(CONFIG_SHADOW_ENCEPHALON_HOST,
+                                CONFIG_SHADOW_ENCEPHALON_PORT, path);
+    if (ws < 0 &&
+        strcmp(CONFIG_SHADOW_ENCEPHALON_HOST,
+               CONFIG_SHADOW_ENCEPHALON_LEGACY_HOST) != 0) {
+        /* 旧名兼容读：新名连不上时，再试一次退役名 `telencephalon.local`
+         * （仍以旧实例名自报的大脑 / 已配对设备的部署）。配置本身就是旧名时不重试。 */
+        LOG_WRN("ws connect to %s failed: %d; retrying legacy name %s",
+                CONFIG_SHADOW_ENCEPHALON_HOST, ws,
+                CONFIG_SHADOW_ENCEPHALON_LEGACY_HOST);
+        ws = shadow_ws_connect(CONFIG_SHADOW_ENCEPHALON_LEGACY_HOST,
+                                CONFIG_SHADOW_ENCEPHALON_PORT, path);
+    }
     if (ws < 0) {
         LOG_ERR("ws connect failed: %d", ws);
         return;

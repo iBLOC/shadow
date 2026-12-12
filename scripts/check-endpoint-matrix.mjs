@@ -17,13 +17,13 @@
  *
  * ## 比什么
  *
- * - **源码侧**：把 `telencephalon/src/api` 下的全部 `.rs`（递归）与
- *   `telencephalon/src/flow/api/mod.rs` 里的 `.route("…"` 逐条解析出来
+ * - **源码侧**：把 `encephalon/src/api` 下的全部 `.rs`（递归）与
+ *   `encephalon/src/flow/api/mod.rs` 里的 `.route("…"` 逐条解析出来
  *   （路径 + 方法）。
  * - **表侧**：把判定表四张分级表里的「端点」单元格拆成**候选路径**。
  *
  * ⚠️ **表侧的单元格有歧义**：同一行可能写
- * `` `/api/telencephalon/mcp/servers` \| `/{id}` ``（第二项是**后缀**），
+ * `` `/api/encephalon/mcp/servers` \| `/{id}` ``（第二项是**后缀**），
  * 也可能写 `` `…/servers/{id}/tools` \| `/mcp/agents/{name}/servers` ``
  * （第二项是**兄弟**，不是后缀）⇒ 所以这里对每个单元格生成**多个候选**，
  * 只要**任意一个候选**命中就算覆盖 ⇒ **宁可多算覆盖，也不误报漏了**。
@@ -37,7 +37,7 @@
  * ## 用法
  *
  *   node scripts/check-endpoint-matrix.mjs
- *   node scripts/check-endpoint-matrix.mjs --source C:\Projects\iBLOC\telencephalon
+ *   node scripts/check-endpoint-matrix.mjs --source C:\Projects\iBLOC\encephalon
  *
  * ⚠️ **防假绿**：源码侧解析出 **0 条路由** ⇒ 直接报错退出（不是「全对」）。
  */
@@ -55,14 +55,14 @@ const MATRIX_PATH = join(
 );
 
 function parseArgs(argv) {
-  const opts = { source: sibling(REPO, 'telencephalon'), why: null, selfTest: false };
+  const opts = { source: sibling(REPO, 'encephalon'), why: null, selfTest: false };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--source') opts.source = resolve(argv[++i]);
     else if (argv[i] === '--why') opts.why = argv[++i];
     else if (argv[i] === '--self-test') opts.selfTest = true;
     else if (argv[i] === '-h' || argv[i] === '--help') {
       console.log(
-        '用法: node scripts/check-endpoint-matrix.mjs [--source <telencephalon 路径>] [--why <某个路径>] [--self-test]',
+        '用法: node scripts/check-endpoint-matrix.mjs [--source <encephalon 路径>] [--why <某个路径>] [--self-test]',
       );
       process.exit(0);
     } else {
@@ -182,7 +182,7 @@ function segmentCommonPrefix(a, b) {
  *
  * 判定表里有两种写法：
  * - 分级表的「端点」列只有路径（方法在**另一列**）；
- * - §二那张漂移表的第一列写的是 `GET /api/telencephalon/agents`
+ * - §二那张漂移表的第一列写的是 `GET /api/encephalon/agents`
  *   —— **方法在反引号里面**。
  *
  * ⚠️ 不剥的话，拿去和源码里的路径（源码只有路径、没有方法）比
@@ -215,7 +215,7 @@ function candidatePaths(cell) {
     cands.add(items[0] + it);
     const common = segmentCommonPrefix(items[0], it);
     if (common) cands.add(common + it);
-    // 兄弟形态：`/api/telencephalon` + `/mcp/agents/…`
+    // 兄弟形态：`/api/encephalon` + `/mcp/agents/…`
     const segs = items[0].split('/');
     for (let i = segs.length - 1; i > 0; i--) {
       const prefix = segs.slice(0, i).join('/');
@@ -313,7 +313,7 @@ function pathsInMatrix() {
  * ⚠️ **实测踩到的两种形态**（判定表里都有）：
  * - 散文里出现 **三个连续反引号**（L100：「而围栏的 ``` 里有…」）
  *   ⇒ 顺序配对从这里起**整体错一格**；
- * - **跨行的行内代码**（L209-210：`shadow-mobile/lib/…/telencephalon/`
+ * - **跨行的行内代码**（L209-210：`shadow-mobile/lib/…/encephalon/`
  *   换行才闭合）⇒ 顺序配对把跨度接错。
  *
  * ⇒ 两种叠加 ⇒ 全文只剩 13 个路径 token（文档明明有几百个）
@@ -420,15 +420,15 @@ function selfTest() {
     // ↑ 触发器①（奇数个反引号）**紧接着**的路径 ⇒ 它被认出来 ⇒ 配对没被带偏
     '紧跟孤立三反引号之后的 `/api/after-lone` 应当被认出来。',
     '跨行的行内代码：',
-    '`shadow-mobile/lib/services/telencephalon/',
-    'telencephalon_client.dart:679-687`）在 `_apiKey` 非空时加 `X-Shadow-Key`',
+    '`shadow-mobile/lib/services/encephalon/',
+    'encephalon_client.dart:679-687`）在 `_apiKey` 非空时加 `X-Shadow-Key`',
     '```bash',
     'curl -X POST http://127.0.0.1:60080/a2a',
     '```',
     // ↑ 触发器②（成对围栏 —— 实测**也**会打偏顺序配对）
     '紧跟围栏之后的 `/api/after-fence` 应当被认出来。',
     '| `/api/flows` | `/{id}` | `/executions` | GET | flow | ✅ | 说明 |',
-    '`GET /api/telencephalon/agents` 这一行的方法写在反引号里。',
+    '`GET /api/encephalon/agents` 这一行的方法写在反引号里。',
   ].join('\n');
 
   // —— 源码侧：尺子自己要分得清「夹具」与「产品」（不依赖端脑源码在位）——
@@ -453,7 +453,7 @@ function selfTest() {
     ['散文里孤立的三个反引号不破坏后面的配对', has('/api/after-lone')],
     ['成对围栏不破坏后面的配对', has('/api/after-fence')],
     ['表格单元格的路径被认出来', has('/{id}')],
-    ['方法前缀被剥掉', has('/api/telencephalon/agents')],
+    ['方法前缀被剥掉', has('/api/encephalon/agents')],
     ['跨行跨度不会被当成路径（它本来就不是触发器）', !toks.some((t) => t.includes('\n'))],
     ['认出来的 token 数合理（不是 0，也不是全文）', toks.length >= 6 && toks.length <= 14],
     ['源码侧：cfg(test) 之前的真路由被认出（含多行 .route( 换行 "path")', prod.some((r) => r.path === '/api/real/surface' && r.method === 'GET')],
@@ -489,7 +489,7 @@ function usableAsTail(token) {
 /** 源码路径 P 是否被文档里的某个 token 覆盖？ */
 function coveredByToken(p, token) {
   if (token === p) return true;
-  // 通配：`/api/telencephalon/neuron/preview/*` 覆盖它下面的一切。
+  // 通配：`/api/encephalon/neuron/preview/*` 覆盖它下面的一切。
   if (token.endsWith('/*')) {
     const prefix = token.slice(0, -2);
     return p === prefix || p.startsWith(prefix + '/');
@@ -515,7 +515,7 @@ try {
   routes = routesInSource(opts.source);
 } catch (e) {
   console.error(`读端脑源码失败（${opts.source}）：${e?.message ?? e}`);
-  console.error('用 --source 指一下 telencephalon 仓的路径。');
+  console.error('用 --source 指一下 encephalon 仓的路径。');
   process.exit(2);
 }
 

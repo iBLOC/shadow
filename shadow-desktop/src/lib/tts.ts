@@ -1,4 +1,4 @@
-import { telencephalonClient } from './telencephalonClient';
+import { encephalonClient } from './encephalonClient';
 import { probeDeviceAudio } from './deviceAudio';
 
 /**
@@ -314,7 +314,7 @@ export const ttsService = {
         // 音色：显式 → 大脑面继承 → 族默认。
         // ⚠️ lobe='temporal' —— 朗读是颞叶的 conversation 技能，带上它
         // 叶区级 tts 覆盖才生效（端脑没有「会话→叶区」映射，不递就丢）。
-        const blob = await telencephalonClient.synthesizeSpeech(
+        const blob = await encephalonClient.synthesizeSpeech(
           text,
           opts.voice || undefined,
           opts.model || undefined,
@@ -357,7 +357,7 @@ export const ttsService = {
         );
       } else {
         console.warn(
-          '[tts] TTS model not registered on telencephalon; falling back to Web Speech API.',
+          '[tts] TTS model not registered on encephalon; falling back to Web Speech API.',
         );
       }
     }

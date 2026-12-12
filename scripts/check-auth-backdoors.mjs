@@ -9,7 +9,7 @@
  *
  * 具体两处（都在 HEAD 里，不是谁的在飞改动）：
  *
- * ① `telencephalon/src/security/api_key.rs` 的
+ * ① `encephalon/src/security/api_key.rs` 的
  *    `if expected == "dev-admin-key" { return Ok(()); }`
  *    ⇒ expected 是那个值时，**连请求头都不看**就放行。
  * ② 桌面端 / 独立端脑服务器的凭据默认值**恰恰就是 `"dev-admin-key"`**
@@ -46,7 +46,7 @@
  *
  * ```bash
  * node scripts/check-auth-backdoors.mjs                       # 默认扫三个仓
- * node scripts/check-auth-backdoors.mjs --source C:\\path\\telencephalon
+ * node scripts/check-auth-backdoors.mjs --source C:\\path\\encephalon
  * node scripts/check-auth-backdoors.mjs --allow dev-admin-key # 显式豁免（要写理由）
  * node scripts/check-auth-backdoors.mjs --json
  * ```
@@ -75,7 +75,7 @@ function printHelp() {
     [
       '用法: node scripts/check-auth-backdoors.mjs [选项]',
       '',
-      '  --source <dir>   端脑仓根目录（默认 <repo>/../telencephalon）',
+      '  --source <dir>   端脑仓根目录（默认 <repo>/../encephalon）',
       '  --brain <dir>    大脑仓根目录（默认 <repo>/../encephalon）—— 独立端脑服务器在它那儿',
       '  --desktop <dir>  桌面端仓根目录（默认 <repo>/shadow-desktop）',
       '  --mobile <dir>   移动端仓根目录（默认 <repo>/shadow-mobile）',
@@ -89,7 +89,7 @@ function printHelp() {
 
 function parseArgs(argv) {
   const opts = {
-    source: sibling(REPO, 'telencephalon'),
+    source: sibling(REPO, 'encephalon'),
     brain: sibling(REPO, 'encephalon'),
     desktop: join(REPO, 'shadow-desktop'),
     mobile: join(REPO, 'shadow-mobile'),

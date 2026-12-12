@@ -34,8 +34,8 @@ vi.mock('@/lib/tts', () => ({
   },
 }));
 
-vi.mock('@/lib/telencephalonClient', () => ({
-  telencephalonClient: {
+vi.mock('@/lib/encephalonClient', () => ({
+  encephalonClient: {
     transcribeAudio: vi.fn(async () => ({ text: '' })),
   },
 }));

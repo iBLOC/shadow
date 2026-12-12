@@ -30,10 +30,10 @@ import { desktopNav } from '../../navigation/nav.g';
  *    ⇒ ⇒ 这一条把「生成器必须跟着类型走」钉死。
  */
 
-vi.mock('../../lib/telencephalonClient', () => {
+vi.mock('../../lib/encephalonClient', () => {
   return {
     composeSystemPrompt: (custom?: string) => (custom ?? '').trim(),
-    telencephalonClient: {
+    encephalonClient: {
       setBaseUrl: vi.fn(),
       getBaseUrl: () => 'http://127.0.0.1:60080',
       readHeaders: async () => ({}),

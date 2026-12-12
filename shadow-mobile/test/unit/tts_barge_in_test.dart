@@ -8,7 +8,7 @@ import 'package:http/testing.dart';
 import 'package:shadow_mobile/multimodal/multimodal_input_manager.dart';
 import 'package:shadow_mobile/providers/chat_provider.dart';
 import 'package:shadow_mobile/services/app_config_service.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/tts_engine.dart';
 
 import 'agui_fakes.dart';
@@ -73,7 +73,7 @@ class FakeMultimodalManager extends MultimodalInputManager {
 }
 
 /// **假端脑**（只假运输层：driver／协议归约／执行器都是真的）。
-class FakeClient extends TelencephalonClient {
+class FakeClient extends EncephalonClient {
   FakeClient() : super(baseUrl: 'http://127.0.0.1:60080');
 
   @override
@@ -121,7 +121,7 @@ void main() {
     AppConfigService.configFileOverride = () async => tempFile;
     await AppConfigService().setTtsEngineType(null);
     await AppConfigService().setTtsExternalUrl(null);
-    await AppConfigService().setTelencephalonAdminToken('admin-test-token');
+    await AppConfigService().setEncephalonAdminToken('admin-test-token');
 
     // 端脑面端口（真机上每次冷启都变 ⇒ 这里钉一个假的）。
     TtsEngine.runtimeAgentPort = () => 39203;

@@ -6,7 +6,7 @@
  *    这里只提供**数据**：扫哪些目录 ＋ 哪些 token 属兼容契约、可以豁免。
  *
  * 为什么要有这道闸：用户拍板「Cortex 是过时概念应该删除」「清理 cortex 避免与
- * 新方案（端脑 / telencephalon / 大脑）产生混淆」。旧闸只看**标识符**
+ * 新方案（端脑 / encephalon / 大脑）产生混淆」。旧闸只看**标识符**
  * ⇒ 界面那句「启动 Cortex」根本不在判据里 ⇒ 闸一路绿、界面还在说 Cortex。
  *
  * 用法（从 shadow-desktop 根跑）：
@@ -30,7 +30,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ALLOWED = [
   {
     token: 'CORTEX_ADMIN_KEY',
-    reason: '旧环境变量别名（新的 TELENCEPHALON_ADMIN_KEY 优先）—— 删了会让老部署失效。',
+    reason: '旧环境变量别名（新的 ENCEPHALON_ADMIN_KEY 优先）—— 删了会让老部署失效。',
   },
   {
     token: 'CORTEX_SKIP_NEURON',
@@ -70,11 +70,11 @@ const ALLOWED = [
   {
     token: '`cortex`',
     kind: 'history',
-    reason: '**改名史注释**里的旧端脑信封键 —— 保留作历史对照（说明 AgentsResponse 的信封键从旧名换成了 telencephalon）。',
+    reason: '**改名史注释**里的旧端脑信封键 —— 保留作历史对照（说明 AgentsResponse 的信封键从旧名换成了 encephalon）。',
   },
   {
     token: 'api/cortex',
-    reason: '旧路由前缀 /api/cortex/* —— 保留作**历史对照**（提醒人别用旧路由；真路由是 /api/telencephalon/*）。',
+    reason: '旧路由前缀 /api/cortex/* —— 保留作**历史对照**（提醒人别用旧路由；真路由是 /api/encephalon/*）。',
   },
   {
     token: 'cortexVersion',

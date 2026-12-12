@@ -235,8 +235,8 @@ class SettingsScreen extends ConsumerWidget {
                           ),
                         _NavRow(
                           icon: Icons.account_tree,
-                          title: l10n.telencephalonFlows,
-                          subtitle: l10n.telencephalonFlowsDesc,
+                          title: l10n.encephalonFlows,
+                          subtitle: l10n.encephalonFlowsDesc,
                           onTap: () => context.push('/flows'),
                         ),
                         _NavRow(
@@ -252,7 +252,7 @@ class SettingsScreen extends ConsumerWidget {
                           icon: Icons.psychology_alt,
                           title: l10n.settingsEncephalonEmbedded,
                           subtitle: l10n.settingsEncephalonEmbeddedDesc,
-                          onTap: () => context.push(AppRoutes.telencephalon),
+                          onTap: () => context.push(AppRoutes.encephalon),
                         ),
                       ],
                     ),

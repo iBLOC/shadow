@@ -10,7 +10,7 @@
  *   整个 run 在 3 秒内结束 ⇒ ⇒ **一个测试都没跑** ⇒ ⇒ 「CI 红了」这句话是**假的**。
  *
  * ⚠️ **为什么这一族值得单独造一把尺子**（2026-11-11 真机实测）：
- * iBLOC org 下**私有仓**（telencephalon / hippocampus / prefrontal / diencephalon / ziti-rust …）
+ * iBLOC org 下**私有仓**（encephalon / hippocampus / prefrontal / diencephalon / ziti-rust …）
  * 的 CI 从建仓起就**笔笔门外红**：94 笔 run、7 个 job、全部 3 秒失败、0 step、runner_id = 0。
  * ⇒ ⇒ 而**公开仓**（shadow / synapse / neuron）跑得好好的 ⇒ ⇒ 差异不是代码，是**私有仓的
  * 托管 runner 分钟配额**（hippocampus 在 2026-11-01～11-03 有过 12 笔**真跑过**的成功 run

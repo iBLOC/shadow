@@ -1,9 +1,9 @@
 import { beforeEach, describe, it, vi, expect } from 'vitest';
 import { useSubsystemStore } from '../../src/stores/subsystemStore';
-import type { NeuronModelSummary } from '../../src/lib/telencephalonClient';
+import type { NeuronModelSummary } from '../../src/lib/encephalonClient';
 
-vi.mock('../../src/lib/telencephalonClient', () => ({
-  telencephalonClient: {
+vi.mock('../../src/lib/encephalonClient', () => ({
+  encephalonClient: {
     thalamus: {
       listSensors: vi.fn().mockResolvedValue(['sensor1', 'sensor2']),
     },
@@ -52,8 +52,8 @@ describe('subsystemStore', () => {
   });
 
   it('refreshAll swallows errors', async () => {
-    const { telencephalonClient } = await import('../../src/lib/telencephalonClient');
-    vi.mocked(telencephalonClient.thalamus.listSensors).mockRejectedValueOnce(new Error('network error'));
+    const { encephalonClient } = await import('../../src/lib/encephalonClient');
+    vi.mocked(encephalonClient.thalamus.listSensors).mockRejectedValueOnce(new Error('network error'));
 
     const store = useSubsystemStore.getState();
     await expect(store.refreshAll()).resolves.not.toThrow();
@@ -69,9 +69,9 @@ describe('subsystemStore', () => {
   //   engine=Candle）⇒ ⇒ ⇒ **失败长得像成功**：界面说「没有模型」，实际是**海马体
   //   那一格**回 500 ⇒ ⇒ **一处的毛病 ⇒ 另一处显示「没有」**。⇒ ⇒ 下面三条判据承重这一族。
   it('refreshAll lands the healthy cells even when one cell fails', async () => {
-    const { telencephalonClient } = await import('../../src/lib/telencephalonClient');
+    const { encephalonClient } = await import('../../src/lib/encephalonClient');
     // 海马体最近记忆那一格回 500（端脑仓在飞件的 lance schema 漂移 ⇒ ⇒ 真端脑实测过）
-    vi.mocked(telencephalonClient.hippocampus.recent).mockRejectedValueOnce(new Error('telencephalon 500: lance scan stream: Schema error'));
+    vi.mocked(encephalonClient.hippocampus.recent).mockRejectedValueOnce(new Error('encephalon 500: lance scan stream: Schema error'));
 
     await useSubsystemStore.getState().refreshAll();
 
@@ -87,11 +87,11 @@ describe('subsystemStore', () => {
   });
 
   it('refreshAll keeps the previous value of a failing cell', async () => {
-    const { telencephalonClient } = await import('../../src/lib/telencephalonClient');
+    const { encephalonClient } = await import('../../src/lib/encephalonClient');
     useSubsystemStore.setState({
       neuronModels: [{ capability: 'llm', model_id: 'old-model', engine: 'Candle' }],
     });
-    vi.mocked(telencephalonClient.neuron.models).mockRejectedValueOnce(new Error('telencephalon 500'));
+    vi.mocked(encephalonClient.neuron.models).mockRejectedValueOnce(new Error('encephalon 500'));
 
     await useSubsystemStore.getState().refreshAll();
 
@@ -102,10 +102,10 @@ describe('subsystemStore', () => {
   });
 
   it('refreshAll names the failing cells instead of a bare refresh failed', async () => {
-    const { telencephalonClient } = await import('../../src/lib/telencephalonClient');
+    const { encephalonClient } = await import('../../src/lib/encephalonClient');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    vi.mocked(telencephalonClient.neuron.models).mockRejectedValueOnce(new Error('telencephalon 500'));
-    vi.mocked(telencephalonClient.hippocampus.recent).mockRejectedValueOnce(new Error('lance schema error'));
+    vi.mocked(encephalonClient.neuron.models).mockRejectedValueOnce(new Error('encephalon 500'));
+    vi.mocked(encephalonClient.hippocampus.recent).mockRejectedValueOnce(new Error('lance schema error'));
 
     await useSubsystemStore.getState().refreshAll();
 
@@ -123,13 +123,13 @@ describe('subsystemStore', () => {
   //   在运行时是**一纸空文**）⇒ ⇒ 真浏览器里那一格会让面板 `undefined.length`
   //   ⇒ ⇒ **整页崩**（React 树被卸载）⇒ ⇒ ⇒ 这一条承重那族。
   it('refreshAll keeps the previous value when a cell answers with the wrong shape', async () => {
-    const { telencephalonClient } = await import('../../src/lib/telencephalonClient');
+    const { encephalonClient } = await import('../../src/lib/encephalonClient');
     useSubsystemStore.setState({
       neuronModels: [{ capability: 'llm', model_id: 'old-model', engine: 'Candle' }],
     });
     // ⚠️ **故意的非法形状** ⇒ ⇒ 必须**显式**绕过类型（否则 TS2353/TS2345）
     //   ⇒ ⇒ 断言的是「故意的非法形状」⇒ ⇒ 不掩盖任何别的错。
-    vi.mocked(telencephalonClient.neuron.models).mockResolvedValueOnce(
+    vi.mocked(encephalonClient.neuron.models).mockResolvedValueOnce(
       undefined as unknown as NeuronModelSummary[],
     );
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

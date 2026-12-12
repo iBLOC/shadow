@@ -54,22 +54,22 @@ function Probe($name, $method, $path, $body) {
   return @{ Status = [int]$code; Body = $t; Len = $t.Length }
 }
 Say "--- 基线 ---"
-$r1 = Probe "01-lobes-list" "GET" "/api/telencephalon/lobes/list" $null
-$r2 = Probe "02-runtime-prefrontal" "GET" "/api/telencephalon/lobes/runtime/prefrontal" $null
-$r3 = Probe "03-capability-defaults" "GET" "/api/telencephalon/lobes/capability-defaults" $null
+$r1 = Probe "01-lobes-list" "GET" "/api/encephalon/lobes/list" $null
+$r2 = Probe "02-runtime-prefrontal" "GET" "/api/encephalon/lobes/runtime/prefrontal" $null
+$r3 = Probe "03-capability-defaults" "GET" "/api/encephalon/lobes/capability-defaults" $null
 Say "--- 写 llm 档（分档默认）---"
-$w1 = Probe "10-put-llm-tier" "PUT" "/api/telencephalon/lobes/capability-defaults" '{"defaults":{"llm":"probe-llm-xyz"}}'
-$r4 = Probe "11-capability-defaults-after" "GET" "/api/telencephalon/lobes/capability-defaults" $null
-$r5 = Probe "12-lobes-list-after" "GET" "/api/telencephalon/lobes/list" $null
-$r6 = Probe "13-runtime-prefrontal-after" "GET" "/api/telencephalon/lobes/runtime/prefrontal" $null
+$w1 = Probe "10-put-llm-tier" "PUT" "/api/encephalon/lobes/capability-defaults" '{"defaults":{"llm":"probe-llm-xyz"}}'
+$r4 = Probe "11-capability-defaults-after" "GET" "/api/encephalon/lobes/capability-defaults" $null
+$r5 = Probe "12-lobes-list-after" "GET" "/api/encephalon/lobes/list" $null
+$r6 = Probe "13-runtime-prefrontal-after" "GET" "/api/encephalon/lobes/runtime/prefrontal" $null
 Say "--- 真正的 llm 路由面（lobes/models）---"
-$w2 = Probe "20-post-lobe-models" "POST" "/api/telencephalon/lobes/models" '{"default_model":"probe-llm-xyz"}'
-$r7 = Probe "21-lobes-list-after-models" "GET" "/api/telencephalon/lobes/list" $null
+$w2 = Probe "20-post-lobe-models" "POST" "/api/encephalon/lobes/models" '{"default_model":"probe-llm-xyz"}'
+$r7 = Probe "21-lobes-list-after-models" "GET" "/api/encephalon/lobes/list" $null
 Say "--- 复原（把全局默认放回本地）---"
-$w3 = Probe "30-restore-local" "POST" "/api/telencephalon/lobes/models" '{"default_model":null}'
-$w4 = Probe "31-restore-cap-defaults" "PUT" "/api/telencephalon/lobes/capability-defaults" '{"defaults":{}}'
-$r8 = Probe "32-capability-defaults-restored" "GET" "/api/telencephalon/lobes/capability-defaults" $null
-$r9 = Probe "33-lobes-list-restored" "GET" "/api/telencephalon/lobes/list" $null
+$w3 = Probe "30-restore-local" "POST" "/api/encephalon/lobes/models" '{"default_model":null}'
+$w4 = Probe "31-restore-cap-defaults" "PUT" "/api/encephalon/lobes/capability-defaults" '{"defaults":{}}'
+$r8 = Probe "32-capability-defaults-restored" "GET" "/api/encephalon/lobes/capability-defaults" $null
+$r9 = Probe "33-lobes-list-restored" "GET" "/api/encephalon/lobes/list" $null
 Say "--- 重启复核（app 启动时会自己下发路由）---"
 $port2 = Restart-Brain
 if ($port2) {
@@ -77,7 +77,7 @@ if ($port2) {
   adb -s $Serial forward ("tcp:" + $lp2) ("tcp:" + $port2) | Out-Null
   $of2 = Join-Path $OutDir "b-40-after-restart.txt"
   $a2 = @("-s", "-o", $of2, "-w", "%{http_code}", "--max-time", "25", "-H", ("X-Shadow-Key: " + $sk))
-  $a2 += ("http://127.0.0.1:" + $lp2 + "/api/telencephalon/lobes/capability-defaults")
+  $a2 += ("http://127.0.0.1:" + $lp2 + "/api/encephalon/lobes/capability-defaults")
   $c2 = (& curl.exe @a2 2>$null) -join ""
   $t2 = ""
   if (Test-Path $of2) { $t2 = [string](Get-Content $of2 -Raw -ErrorAction SilentlyContinue) }

@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { Button, EmptyState, Modal, Input } from '../components/ui';
 import { cn } from '../lib/utils';
-import { telencephalonClient } from '../lib/telencephalonClient';
+import { encephalonClient } from '../lib/encephalonClient';
 import { AGENT_CAPABILITY_FALLBACK_LABELS } from '../lib/agentCapabilities';
 // ⚠️ 输入模态（2026-11-16）—— 「这条模型吃什么」＋ 来源。
 import { ModelInputModalities } from '../components/business/ModelInputModalities';
@@ -386,7 +386,7 @@ export function ProvidersPage() {
     }
     // ⚠️ 词表单独取（读不到不挡列表 —— 列表是主内容，词表只是下拉选项）。
     try {
-      const view = await telencephalonClient.listCapabilityOverrides();
+      const view = await encephalonClient.listCapabilityOverrides();
       if (view.capabilities?.length) setCapWords(view.capabilities);
     } catch (e) {
       // 保留内置的 9 档兜底（端脑词表就是这 9 档）—— 但**要出声**：
@@ -406,7 +406,7 @@ export function ProvidersPage() {
       setSavingTypeOf(modelId);
       setTypeError(null);
       try {
-        await telencephalonClient.putCapabilityOverrides({ [modelId]: word });
+        await encephalonClient.putCapabilityOverrides({ [modelId]: word });
         await loadAll();
       } catch (err) {
         setTypeError(err instanceof Error ? err.message : String(err));

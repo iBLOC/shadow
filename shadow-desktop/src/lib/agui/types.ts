@@ -112,7 +112,7 @@ export interface AguiActivityRecord {
 /** 端脑发的 CUSTOM 名字（**逐字**对着端脑 `agui.rs` 里那四处 `custom(...)` 调用）。 */
 export const AGUI_CUSTOM_NAMES = {
   /** lobe 本地工具的结果（**不是** AG-UI 的 TOOL_CALL_RESULT —— 端脑刻意不发那个）。 */
-  toolResult: 'telencephalon_tool_result',
+  toolResult: 'encephalon_tool_result',
   step: 'step',
   route: 'route',
   handoff: 'handoff',

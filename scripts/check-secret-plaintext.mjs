@@ -54,7 +54,7 @@
  * node scripts/check-secret-plaintext.mjs
  * node scripts/check-secret-plaintext.mjs --self-test
  * node scripts/check-secret-plaintext.mjs --json
- * node scripts/check-secret-plaintext.mjs --source C:/Projects/iBLOC/telencephalon
+ * node scripts/check-secret-plaintext.mjs --source C:/Projects/iBLOC/encephalon
  * ```
  */
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
@@ -89,7 +89,7 @@ export const KNOWN_DEBT = [
   //    ⇒ ⇒ 顺带发现：那份文件**从来没有人读**（全工作区 grep 过）⇒ ⇒
   //    ⇒ ⇒ 里面的明文一直是**纯粹的泄漏** ⇒ ⇒ 现在那份记录只剩「配置成什么样」。
   {
-    repo: 'telencephalon',
+    repo: 'encephalon',
     file: 'src/api/llm_configure.rs',
     kind: 'process-env',
     count: 4,
@@ -97,7 +97,7 @@ export const KNOWN_DEBT = [
     when: 'P2/P4（子进程改由大脑解析密钥后注入，不再走环境变量）—— ⚠️ 2026-11-03 实测：它的**唯一**消费者是 `api/llm_description.rs`（调用时读）⇒ ⇒ 所以不是死路；但环境变量**活不过进程**（重启反而带走这把 key）⇒ ⇒ 且 `neuron_embed.rs` 的模块文档写明「环境变量那条路在手机上走不通」（Android 10+ 连 /proc/<pid>/environ 都读不到）⇒ ⇒ ⇒ 真正让叶区跑起来的是 **provider → register_remote_llm** 那条程序化通道',
   },
   {
-    repo: 'telencephalon',
+    repo: 'encephalon',
     file: 'src/config_center/store.rs',
     kind: 'db-secret-capable',
     count: 1,
@@ -113,7 +113,7 @@ export const KNOWN_DEBT = [
   //    下一档（OS 凭据仓库：Windows 凭据管理器 / macOS 钥匙串 / Android Keystore）
   //    落地时这两条面会被替换 ⇒ 届时销账。
   {
-    repo: 'telencephalon',
+    repo: 'encephalon',
     file: 'src/secret_store/turso.rs',
     kind: 'db',
     count: 1,
@@ -121,7 +121,7 @@ export const KNOWN_DEBT = [
     when: '裁定后落点（secret_store/turso.rs，a60f21d）；OS 凭据仓库落地时替换并销账',
   },
   {
-    repo: 'telencephalon',
+    repo: 'encephalon',
     file: 'src/secret_store/turso.rs',
     kind: 'db-secret-capable',
     count: 1,
@@ -129,7 +129,7 @@ export const KNOWN_DEBT = [
     when: '裁定后落点（secret_store/turso.rs，a60f21d）；OS 凭据仓库落地时替换并销账',
   },
   {
-    repo: 'telencephalon',
+    repo: 'encephalon',
     file: 'src/security/credential_signer.rs',
     kind: 'file',
     count: 1,
@@ -137,7 +137,7 @@ export const KNOWN_DEBT = [
     when: 'P2b（私钥进密钥仓库 / 平台密钥库）',
   },
   {
-    repo: 'telencephalon',
+    repo: 'encephalon',
     file: 'src/security/credential_signer.rs',
     kind: 'file-read',
     count: 1,
@@ -152,7 +152,7 @@ export const KNOWN_DEBT = [
     when: 'P2b（同上）',
   },
   {
-    repo: 'telencephalon',
+    repo: 'encephalon',
     file: 'src/security/hippo_credential.rs',
     kind: 'file-read',
     count: 1,
@@ -214,7 +214,7 @@ export const KNOWN_DEBT = [
     kind: 'file',
     count: 1,
     // ⚠️⚠️ **盲区登记**（2026-11-09 实测）—— 债**是真的**，但探测器追不到：
-    //    写入仍在（`_saveConfig()` 把 `telencephalonAdminToken` ＋ `telencephalonShadowKey`
+    //    写入仍在（`_saveConfig()` 把 `encephalonAdminToken` ＋ `encephalonShadowKey`
     //    明文塞进 `config` ⇒ ⇒ `json.encode(config)` ⇒ ⇒ 写进 app 私有目录的 app_config.json）
     //    但 2026-11-09 的**原子落盘重构**把落盘改成了 `_writeAtomically(file, json.encode(config))`
     //    ⇒ ⇒ 探测器的 Dart 写规则只认**调用点**上的 `writeAsString(`
@@ -228,7 +228,7 @@ export const KNOWN_DEBT = [
   },
   // ---- synapse（2026-11-03 补进覆盖面）-------------------------------
   // ⚠️⚠️ **为什么补它**：端脑的 `Cargo.toml` 里是 `synapse = { path = "../synapse" }`
-  // ⇒ ⇒ **它被编译进端脑** ⇒ ⇒ 而闸只扫 `telencephalon/src` ⇒ ⇒
+  // ⇒ ⇒ **它被编译进端脑** ⇒ ⇒ 而闸只扫 `encephalon/src` ⇒ ⇒
   // ⇒ ⇒ **它那两套 provider 存储**（明文 / 加密）**一个都看不见** ⇒ ⇒
   // ⇒ ⇒ 这跟「库仓 ≠ 宿主仓」是**同一个病**：**编译进去的仓也要扫**。
   {
@@ -276,7 +276,7 @@ export const KNOWN_DEBT = [
  * ⚠️⚠️ **「端脑」不止一个仓**（2026-11-03 补）：端脑在 2026-10 的重构后
  * 变成了 **pure library**（`dc53fcb refactor: pure library — standalone binary
  * removed, boot moves to encephalon`）⇒ ⇒ **真正把它跑起来的是 `encephalon`**
- * （那里 spawn 了广播循环、递了 admin token）⇒ ⇒ 只扫 `telencephalon/src`
+ * （那里 spawn 了广播循环、递了 admin token）⇒ ⇒ 只扫 `encephalon/src`
  * ＝ **只扫了库，没扫宿主** ⇒ ⇒ 宿主里的落盘点一个都看不见。
  *
  * ⇒ ⇒ 现在扫 **5 个仓**：端脑库 + 端脑宿主 + 前额叶 + 桌面端 + 移动端。
@@ -294,11 +294,12 @@ export function scanRoots(sourceArg, extraRoots = []) {
     if (existsSync(outside)) return outside;
     return join(REPO, name);
   };
-  const endbrain = sourceArg ?? sibling('telencephalon');
+  const encephalon = sourceArg ?? sibling('encephalon');
   return [
-    { repo: 'telencephalon', root: endbrain, sub: 'src' },
-    // ⚠️ **端脑的宿主**（端脑改成 pure library 之后，它才是真正跑起来的那一个）。
-    { repo: 'encephalon', root: sibling('encephalon'), sub: 'src' },
+    // ⚠️ 2026-12-12（端脑并入大脑仓）：**端脑宿主与端脑库是同一个仓了**
+    //    ⇒ ⇒ 这里**只扫一次** ⇒ ⇒ 此前两行都指向大脑仓 ⇒ ⇒ **同一个仓被扫两遍**
+    //    ⇒ ⇒ 命中数**翻倍** ⇒ ⇒ 债务清单的计数对不上 ⇒ ⇒ 闸误红。
+    { repo: 'encephalon', root: encephalon, sub: 'src' },
     // ⚠️ 前额叶：叶区侧的那一半（它自己也有存储面）。
     { repo: 'prefrontal', root: sibling('prefrontal'), sub: 'src' },
     // ⚠️⚠️ **synapse 是被编译进端脑的那一个**（`synapse = { path = "../synapse" }`）
@@ -380,7 +381,7 @@ const keyOf = (f) => `${f.repo}|${f.file}|${f.kind}`;
  * ⇒ ⇒ 修法：**债条目所在的仓不在覆盖面内 ⇒ ⇒ 那一条算「没判」**，
  * ⇒ ⇒ **不是「还了」** ⇒ ⇒ 更不是「没问题」。
  *
- * ⚠️ **形状**：`covered` 是一个**仓名集合**（`telencephalon` / `encephalon` /
+ * ⚠️ **形状**：`covered` 是一个**仓名集合**（`encephalon` / `encephalon` /
  * `prefrontal` / `synapse` / `desktop` / `mobile`）⇒ ⇒ 不传 ⇒ ⇒ **按老口径**
  * ⇒ ⇒ （调用方若不提供，就当「全在面内」⇒ ⇒ 自检的老用例不受影响）。
  */
@@ -731,7 +732,7 @@ impl ProviderStore {
   );
 
   // ⚠️⚠️ **端到端那一条** —— 三处修复**合起来**才守得住的路（2026-11-04 实证）。
-  // ⇒ ⇒ 形状取自真实文件：**telencephalon/src/config/loader.rs** 的测试里有一段
+  // ⇒ ⇒ 形状取自真实文件：**encephalon/src/config/loader.rs** 的测试里有一段
   // ⇒ ⇒ 带 URL 的多行 YAML raw string（里面有 api_key: "secret"）⇒ ⇒
   // ⇒ ⇒ 退化后 ⇒ ⇒ ① raw string 里的「//」被当行注释 ⇒ ⇒ 引号全错位
   // ⇒ ⇒ ② 测试模块抹不干净 ⇒ ⇒ ③ 夹具里的假密钥被当成真落盘点 ⇒ ⇒ **假红**。
@@ -842,7 +843,7 @@ fn advertise_version(txt_records: &mut HashMap<String, String>, version: &str) {
   const bTwin = detectSecretPersistence(
     rustBroadcast.replace(
       'txt_records.insert("admin_token".to_string(), peer.admin_token.clone().unwrap_or_default());',
-      'txt_records.insert("instance_type".to_string(), "telencephalon".to_string());',
+      'txt_records.insert("instance_type".to_string(), "encephalon".to_string());',
     ),
     { path: 'x.rs' },
   ).findings;

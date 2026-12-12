@@ -217,7 +217,7 @@ void main() {
       int latencyMs = 289,
     }) {
       return aguiFrame('CUSTOM', <String, dynamic>{
-        'name': 'telencephalon_tool_result',
+        'name': 'encephalon_tool_result',
         'value': <String, dynamic>{
           'agent': 'temporal',
           'name': toolName,
@@ -325,7 +325,7 @@ void main() {
           .toList();
       expect(frames.length, greaterThan(0));
       // 真字节里**真的有**那条叶区工具结果（端脑那一侧真的出声了）。
-      expect(raw.contains('telencephalon_tool_result'), isTrue);
+      expect(raw.contains('encephalon_tool_result'), isTrue);
 
       final brain = FakeAguiBrain(rounds: <List<String>>[frames]);
       final notifier = notifierWith(brain: brain);

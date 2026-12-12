@@ -465,7 +465,7 @@ export function selfTest() {
     // ⚠️⚠️ **CI 布局陷阱**：兄弟仓被 checkout 到**仓根之内** ⇒ ⇒ 每个兄弟仓
     //    都有自己的 AGENTS.md ⇒ ⇒ 不排除就会在 CI 里**误报 6 个仓**。
     //    ⇒ ⇒ 判据：目录里存在 .git ⇒ ⇒ 整棵子树跳过（**目录**与**文件**两种）。
-    const nestedRepo = join(tmp, 'telencephalon');
+    const nestedRepo = join(tmp, 'encephalon');
     mkdirSync(nestedRepo, { recursive: true });
     writeFileSync(join(nestedRepo, 'AGENTS.md'), '**Updated**: 2026-11-02 (㋰ **「x」**)\n', 'utf8');
     mkdirSync(join(nestedRepo, '.git'), { recursive: true });

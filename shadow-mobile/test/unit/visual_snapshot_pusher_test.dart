@@ -5,7 +5,7 @@ import 'package:shadow_mobile/services/visual_snapshot_pusher.dart';
 
 /// **宿主推帧那一格**的判据（2026-11-18 这一刀）——
 ///
-/// 端脑那一侧已经就位（`POST /api/telencephalon/visual-qa/snapshot` ＋
+/// 端脑那一侧已经就位（`POST /api/encephalon/visual-qa/snapshot` ＋
 /// latest-wins 槽 ＋ 问答取帧 ＋ Data part 上线 ＋ 枕叶解 parts）⇒ ⇒
 /// **缺的就是这一半：有人把帧推进去** ⇒ ⇒ 没有它，端脑的槽**永远是空的**
 /// ⇒ ⇒ 问答只能说「还没收到任何帧」。
@@ -43,7 +43,7 @@ void main() {
 
     // ⚠️ **那个面**（admin 门）—— 路径逐字。
     expect(VisualSnapshotPusher.endpoint,
-        '/api/telencephalon/visual-qa/snapshot');
+        '/api/encephalon/visual-qa/snapshot');
   });
 
   test('取帧失败 ⇒ ⇒ **失败要记下来**(不许静默)', () async {

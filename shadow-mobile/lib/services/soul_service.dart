@@ -1,17 +1,17 @@
-import 'telencephalon/telencephalon_client.dart';
+import 'encephalon/encephalon_client.dart';
 
 /// 人格（soul）那一族的高层服务。
 ///
 /// ⚠️ **这一族改指端脑了**（2026-12-03 路由归属那一刀）—— 它原来走**前额叶
 ///    方言**（`/api/soul/*`）⇒ ⇒ 端脑**压根没有**那条路由 ⇒ ⇒ 手机这一跳
 ///    **必然 404** ⇒ ⇒ 失败长得像成功（编辑框空白 ⇒ ⇒ 用户以为人格被清空）。
-///    ⇒ ⇒ 现在走**端脑方言**（`/api/telencephalon/soul/*`）⇒ ⇒ 手机只认
+///    ⇒ ⇒ 现在走**端脑方言**（`/api/encephalon/soul/*`）⇒ ⇒ 手机只认
 ///    端脑那一个地址 ⇒ ⇒ 这一跳**到得了**。
 ///
 /// ⚠️ **契约一个字不改**：「**没有 ⇒ null**」仍然是 `null`；「**失败 ⇒ 抛**」
 ///    仍然是抛 ⇒ ⇒ 两件事**分得开**。
 class SoulService {
-  final TelencephalonClient _client;
+  final EncephalonClient _client;
 
   SoulService({required this._client});
 
@@ -70,7 +70,7 @@ class SoulService {
   ) async {
     try {
       return await _client.getSoulVersion(agentId, versionId);
-    } on TelencephalonException catch (e) {
+    } on EncephalonException catch (e) {
       if (e.code == 4040) return null;
       rethrow;
     }

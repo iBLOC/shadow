@@ -17,7 +17,7 @@
  *    `api/providers.rs::voice_catalog`）—— 两端下拉的**候选来源**。
  * ❸ **大脑面第三格 `tts_voice`**（`model_defaults.rs`：值 ＋ 补丁 ＋ 合并）
  *    —— 默认模型的唯一真源在大脑面 ⇒ ⇒ 音色也归它。
- * ❹ **下发**（`surface.rs::inherit_defaults_to_endbrain` ⇒
+ * ❹ **下发**（`surface.rs::inherit_defaults_to_encephalon` ⇒
  *    `set_tts_voice`）—— 端脑只继承，不自己存。
  * ❺ **消费**（`api/voice.rs` 的解析序：显式 body.voice → 继承 → 族默认）
  *    —— 缺这一段 ⇒ 下发了也不生效。
@@ -79,7 +79,7 @@ export function requireAll(src, tokens) {
 }
 
 function collect() {
-  const tel = sibling(REPO_ROOT, 'telencephalon');
+  const tel = sibling(REPO_ROOT, 'encephalon');
   const enc = sibling(REPO_ROOT, 'encephalon');
   const syn = sibling(REPO_ROOT, 'synapse');
   return {
@@ -90,10 +90,10 @@ function collect() {
     synVoices: readIn(syn, 'src/providers/voices.rs'),
     encDefaults: readIn(enc, 'src/model_defaults.rs'),
     encSurface: readIn(enc, 'src/surface.rs'),
-    mobClient: readIn(MOBILE_ROOT, 'lib/services/telencephalon/telencephalon_client.dart'),
+    mobClient: readIn(MOBILE_ROOT, 'lib/services/encephalon/encephalon_client.dart'),
     mobProvider: readIn(MOBILE_ROOT, 'lib/providers/brain_model_source_provider.dart'),
     mobVoiceRow: readIn(MOBILE_ROOT, 'lib/widgets/brain/capability_default_section.dart'),
-    deskClient: readIn(DESKTOP_ROOT, 'src/lib/telencephalonClient.ts'),
+    deskClient: readIn(DESKTOP_ROOT, 'src/lib/encephalonClient.ts'),
     deskCard: readIn(DESKTOP_ROOT, 'src/components/business/CapabilityDefaultsCard.tsx'),
   };
 }
@@ -133,14 +133,14 @@ export function evaluate(sources) {
       'voice_catalog()',
     ]);
     if (missing.length) {
-      add('V2', 'telencephalon/src/api/lobe_manifest.rs', '缺 ' + missing.join(' / '));
+      add('V2', 'encephalon/src/api/lobe_manifest.rs', '缺 ' + missing.join(' / '));
     }
     const missingProviders = requireAll(telProviders, [
       'pub async fn voice_catalog',
       'voices::voices_for_model',
     ]);
     if (missingProviders.length) {
-      add('V2', 'telencephalon/src/api/providers.rs', '缺 ' + missingProviders.join(' / '));
+      add('V2', 'encephalon/src/api/providers.rs', '缺 ' + missingProviders.join(' / '));
     }
   }
 
@@ -163,7 +163,7 @@ export function evaluate(sources) {
       'pub async fn tts_voice',
     ]);
     if (missing.length) {
-      add('V4', 'telencephalon/src/registry/cache.rs', '缺 ' + missing.join(' / '));
+      add('V4', 'encephalon/src/registry/cache.rs', '缺 ' + missing.join(' / '));
     }
     const missingSurface = requireAll(encSurface, ['set_tts_voice(body.tts_voice.clone())']);
     if (missingSurface.length) {
@@ -180,14 +180,14 @@ export function evaluate(sources) {
       'inherited_voice',
     ]);
     if (missing.length) {
-      add('V5', 'telencephalon/src/api/voice.rs', '缺 ' + missing.join(' / '));
+      add('V5', 'encephalon/src/api/voice.rs', '缺 ' + missing.join(' / '));
     }
   }
 
   // ── V6 客户端面（两端：写第三格 ＋ 读当前值 ＋ 音色下拉在场）──────────
   {
     if (hits(mobClient, "'tts_voice'") === 0) {
-      add('V6', 'shadow-mobile/…/telencephalon_client.dart', '写侧载荷缺 tts_voice 那一格');
+      add('V6', 'shadow-mobile/…/encephalon_client.dart', '写侧载荷缺 tts_voice 那一格');
     }
     if (hits(mobProvider, "json['tts_voice']") === 0) {
       add('V6', 'shadow-mobile/…/brain_model_source_provider.dart', '读侧不许漏 tts_voice（当前值）');
@@ -196,7 +196,7 @@ export function evaluate(sources) {
       add('V6', 'shadow-mobile/…/capability_default_section.dart', '音色下拉不在场');
     }
     if (hits(deskClient, 'tts_voice') === 0) {
-      add('V6', 'shadow-desktop/src/lib/telencephalonClient.ts', '客户端缺 tts_voice（第三格）');
+      add('V6', 'shadow-desktop/src/lib/encephalonClient.ts', '客户端缺 tts_voice（第三格）');
     }
     if (hits(deskCard, 'ttsVoice') === 0 || hits(deskCard, 'applyVoice') === 0) {
       add('V6', 'shadow-desktop/…/CapabilityDefaultsCard.tsx', '音色下拉不在场');
@@ -238,7 +238,7 @@ export function fixture(over = {}) {
       'pub fn merge(c: &BrainModelDefaults, p: &BrainModelDefaultsPatch) -> BrainModelDefaults { if let Some(voice) = &p.tts_voice { next.tts_voice = voice.clone(); } c.clone() }',
     ].join(NL),
     encSurface: [
-      'async fn inherit_defaults_to_endbrain(state: &AppState, body: &BrainModelDefaults) {',
+      'async fn inherit_defaults_to_encephalon(state: &AppState, body: &BrainModelDefaults) {',
       '    state.lobe_cache.set_tts_voice(body.tts_voice.clone()).await;',
       '}',
     ].join(NL),

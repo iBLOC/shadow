@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { telencephalonClient } from '../lib/telencephalonClient';
+import { encephalonClient } from '../lib/encephalonClient';
 import { FALLBACK_TENANT_ID } from '../lib/tenant';
 import { useMemoryStore } from './memoryStore';
 
@@ -72,7 +72,7 @@ export interface IdentityState {
 /**
  * 身份解析的默认超时。
  *
- * ⚠️ **必须有上界**：`telencephalonClient` 的 fetch **没有超时**（没有
+ * ⚠️ **必须有上界**：`encephalonClient` 的 fetch **没有超时**（没有
  * AbortController）⇒ 端脑的地址如果指到一个不回话的地方（端口被占、代理
  * 黑洞），请求会一直挂着 ⇒ 排在它后面的主题色恢复就永远不执行。
  */
@@ -111,7 +111,7 @@ async function resolveOnce(
 ): Promise<string> {
   try {
     const identity = await withTimeout(
-      telencephalonClient.getIdentity(),
+      encephalonClient.getIdentity(),
       timeoutMs
     );
     // 「背后有人」+「有人格」⇒ 用人格当租户；否则默认桶。
@@ -149,7 +149,7 @@ async function resolveOnce(
 /**
  * 给一个 promise 加超时。
  *
- * 端脑的 fetch **没有**超时（`telencephalonClient` 没用 AbortController）⇒
+ * 端脑的 fetch **没有**超时（`encephalonClient` 没用 AbortController）⇒
  * 这里自己兜一层：超了就当失败，让调用方退回兜底租户。
  */
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {

@@ -102,7 +102,7 @@ AsrFailure classifyAsrFailure({required int status, required String body}) {
 /// ⇒ ⇒ 真机上 WS 必然连不上 ⇒ ⇒ 以前「点语音对话」直接报
 /// `Failed to connect to audio service` ⇒ ⇒ **对话态根本进不去**。
 ///
-/// ⇒ ⇒ 现在走**端脑既有**的那一面（`POST /api/telencephalon/voice/transcribe`）
+/// ⇒ ⇒ 现在走**端脑既有**的那一面（`POST /api/encephalon/voice/transcribe`）
 /// —— 与 TTS 那条腿**完全同形**。
 ///
 /// ## 用哪个模型
@@ -205,10 +205,10 @@ class AsrEngine {
   static Map<String, String> doorHeaders() {
     final cfg = AppConfigService();
     final h = <String, String>{};
-    final shadow = cfg.telencephalonShadowKey?.trim();
+    final shadow = cfg.encephalonShadowKey?.trim();
     if (shadow != null && shadow.isNotEmpty) h['X-Shadow-Key'] = shadow;
     final admin =
-        (runtimeAdminToken?.call() ?? cfg.telencephalonAdminToken)?.trim();
+        (runtimeAdminToken?.call() ?? cfg.encephalonAdminToken)?.trim();
     if (admin != null && admin.isNotEmpty) h['X-Admin-Token'] = admin;
     return h;
   }
@@ -285,7 +285,7 @@ class AsrEngine {
 
     final http.Response response;
     try {
-      response = await _postBytes('/api/telencephalon/voice/transcribe', body);
+      response = await _postBytes('/api/encephalon/voice/transcribe', body);
     } catch (e) {
       final reason = '端脑不可达：$e';
       _reportFailure(reason);

@@ -10,14 +10,14 @@
 ┌─ shadow-desktop 进程 ────────────────────────────────┐
 │  Tauri / wry WebView                                  │
 │    └── React 前端（Zustand / React Router）           │
-│         │  HTTP  127.0.0.1:60080                      │
+│         │  HTTP  127.0.0.1:<port>                      │
 │  Rust sidecar                                          │
 │    ├── 嵌入式大脑  encephalon::Embedded                │
 │    │      thalamus（间脑）+ ACP 总线                   │
-│    │      └── 端脑 telencephalon                       │
+│    │      └── 端脑 encephalon                       │
 │    │             └── 叶区 temporal / prefrontal / parietal │
 │    │                    └── neuron  127.0.0.1:8085    │
-│    └── telencephalon_http.rs —— 端脑 HTTP 面  :60080    │
+│    └── encephalon_http.rs —— 端脑 HTTP 面  :<port>   │
 └────────────────────────────────────────────────────────┘
 ```
 
@@ -26,34 +26,34 @@
 1. `src-tauri/src/lib.rs` → `encephalon::Embedded::boot(EmbeddedConfig { neuron_port: 8085 })`
    - `Embedded` 持有 thalamus、ACP 总线、端脑，以及**唯一**的 neuron 实例。
    - 它只负责**钉住生命周期**：`AppState.embedded_stack` 标了 `#[allow(dead_code)]` —— 客户端**不允许**拿它直接推理。
-2. 后台任务里 `telencephalon_http::serve(&stack)` 起端脑的 HTTP 面：
-   - `telencephalon::boot::build_app_state(Some(stack.neuron().as_ref()))` —— 端脑自己的 `AppState` / 会话存储 / 海马体状态；
+2. 后台任务里 `encephalon_http::serve(&stack)` 起端脑的 HTTP 面：
+   - `encephalon::boot::build_app_state(Some(stack.neuron().as_ref()))` —— 端脑自己的 `AppState` / 会话存储 / 海马体状态；
    - `state.native_lobes.reconfigure(name, stack.neuron_addr())` —— 把三个叶区的 LLM 端点改到 `:8085`；
-   - `telencephalon::api::build_full_app(state, conv_store, Some(neuron.router()), Some(hippocampus.router()))`；
-   - bind `127.0.0.1:60080`。**端口被占用不算错** —— 那说明外面已经有一台端脑在跑，前端正该连那台。
+   - `encephalon::api::build_full_app(state, conv_store, Some(neuron.router()), Some(hippocampus.router()))`；
+   - bind `127.0.0.1:0` ⇒ ⇒ **端口由系统当场分配**（每次启动都不一样）⇒ ⇒ 那个口上坐的**只可能是我们自己** ⇒ ⇒ **不再**与外面那台端脑抢口 —— 本机实测 **60080 上就坐着一台真的端脑面** ⇒ ⇒ 写死它 = 与它正面撞车。
 
 ## 挂载形状
 
 ```text
-127.0.0.1:60080
+127.0.0.1:<系统分配的端口>
   ├── /shadow/v1/*            端脑 shadow API（会话 / agent）
-  ├── /api/telencephalon/*    端脑管理面（状态 / provider / MCP / 任务 / 语音 / thalamus 预览）
+  ├── /api/encephalon/*    端脑管理面（状态 / provider / MCP / 任务 / 语音 / thalamus 预览）
   ├── /hippocampus/api/*      海马体（长时记忆）
   └── /v1/chat/completions    neuron 的 OpenAI 兼容面（挂在根）
 ```
 
-与**独立运行的端脑完全一致** —— 所以前端一行都不用改，`DEFAULT_BASE_URL` 本来就是 `http://127.0.0.1:60080`。
+与**独立运行的端脑完全一致** —— 前端**一行都不用改**：**实际端口**由 Rust 侧交过来（`get_brain_face_status` 的 `addr`）⇒ ⇒ 前端的兜底是 `http://127.0.0.1:0`（**端口 0** ＝ 还没分配 ⇒ ⇒ **不可连** ⇒ ⇒ 绝不会蒙到 80 端口上的陌生服务上）。
 
 ## 前端
 
 | 模块 | 职责 |
 |---|---|
-| `src/lib/telencephalonClient.ts` | 端脑方言的**唯一**客户端：`createConversation` / `streamMessage`（`messages:stream`）/ `health`（探 `/api/telencephalon/status`） |
+| `src/lib/encephalonClient.ts` | 端脑方言的**唯一**客户端：`createConversation` / `streamMessage`（`messages:stream`）/ `health`（探 `/api/encephalon/status`） |
 | `src/lib/hippocampusClient.ts` | 海马体客户端，打 `{端脑}/hippocampus/api/*` |
 | `src/lib/openaiClient.ts` | **云端供应商 / 语音**客户端（TTS、转写、模型列表）—— **不是**对话链路（守门员白名单） |
 | `src/lib/appearanceMemory.ts` | 主题色 ↔ 海马体记忆（`preference://theme/accent`，`dimension = Agent`） |
 | `src/stores/themeStore.ts` | 外观运行时变量：主题色、玻璃强度、对话框背景 |
-| `src/stores/telencephalonStore.ts` | 端脑连接状态与 `DEFAULT_BASE_URL` |
+| `src/stores/encephalonStore.ts` | 端脑连接状态与 `DEFAULT_BASE_URL` |
 
 ### 人设怎么到模型
 
@@ -81,18 +81,18 @@
 
 ## 海马体只有一份
 
-`Cargo.toml` 里 `encephalon` 是 `default-features = false, features = ["telencephalon", "hippocampus", "ziti"]` —— `hippocampus` **显式**要回来（2026-11-05 之前是端脑那条直连边带的，现在由大脑转发 `telencephalon/hippocampus` ＋ `dep:hippocampus-server`）。海马体状态由 `telencephalon::boot::build_app_state` 建，路由从**同一个** state 挂出来。两份 Lance 指向同一存储会互相抢锁。
+`Cargo.toml` 里 `encephalon` 是 `default-features = false, features = ["agent-runtime", "hippocampus", "ziti"]` —— `hippocampus` **显式**要回来（2026-11-05 之前是端脑那条直连边带的，现在由大脑转发 `hippocampus` ＋ `dep:hippocampus-server`）。海马体状态由 `encephalon::boot::build_app_state` 建，路由从**同一个** state 挂出来。两份 Lance 指向同一存储会互相抢锁。
 
-⚠️ 2026-11-05：桌面端**不再直连**端脑 / 间脑 / 海马体 —— 三个都是 `encephalon` 的 re-export（`encephalon::telencephalon::…` / `encephalon::diencephalon::…` / `encephalon::hippocampus_server::…`）⇒ ⇒ 依赖图上「大脑 → 端脑」是**唯一**一条边 ⇒ ⇒ 端脑的 feature 集合**完全由大脑决定** ⇒ ⇒ 桌面端不会再偷偷打开端脑的 default feature。
+⚠️ 2026-11-05：桌面端**不再直连**端脑 / 间脑 / 海马体 —— 三个都是 `encephalon` 的 re-export（`encephalon::…` / `encephalon::diencephalon::…` / `encephalon::hippocampus_server::…`）⇒ ⇒ 依赖图上「大脑 → 端脑」是**唯一**一条边 ⇒ ⇒ 端脑的 feature 集合**完全由大脑决定** ⇒ ⇒ 桌面端不会再偷偷打开端脑的 default feature。
 
 ## 依赖约束
 
 | 依赖 | 形式 | 为什么 |
 |---|---|---|
-| `encephalon`（大脑） | `path = "../../../encephalon"`，`default-features = false`，`features = ["telencephalon", "hippocampus", "ziti"]` | **唯一**一条进大脑内部的边。端脑 / 间脑 / 海马体都从它 re-export 出来 ⇒ ⇒ 同一个 path ⇒ ⇒ cargo unify 成**一个** crate ⇒ ⇒ 两套 `AppState` / `ConversationStore` 类型传不过去的问题不会发生。 |
+| `encephalon`（大脑） | `path = "../../../encephalon"`，`default-features = false`，`features = ["agent-runtime", "hippocampus", "ziti"]` | **唯一**一条进大脑内部的边。端脑 / 间脑 / 海马体都从它 re-export 出来 ⇒ ⇒ 同一个 path ⇒ ⇒ cargo unify 成**一个** crate ⇒ ⇒ 两套 `AppState` / `ConversationStore` 类型传不过去的问题不会发生。 |
 | `neuron` | `path = "../../../neuron"`，`default-features = false`（**仅 dev-dependency**） | 测试要用嵌入运行时；**必须与端脑同源同路径**，否则 cargo 编出两份 neuron，类型对不上。 |
 
-⚠️ 2026-11-05 **删掉的三条直连边**：`telencephalon` / `diencephalon` / `hippocampus-server` —— 它们与 `encephalon` 里的那些是**同一个 path**，所以两条边并不会产生第二份代码，但会让「**谁决定 feature**」变模糊（端脑的 default 被桌面端那条边全打开）。⇒ ⇒ 要用端脑的 API 一律写 `encephalon::telencephalon::…`。
+⚠️ 2026-11-05 **删掉的三条直连边**：`encephalon` / `diencephalon` / `hippocampus-server` —— 它们与 `encephalon` 里的那些是**同一个 path**，所以两条边并不会产生第二份代码，但会让「**谁决定 feature**」变模糊（端脑的 default 被桌面端那条边全打开）。⇒ ⇒ 要用端脑的 API 一律写 `encephalon::…`。
 
 ## 可执行的不变量
 

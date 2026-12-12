@@ -67,7 +67,7 @@ describe('AgentStore', () => {
    * **整份覆盖**成大脑的叶区列表 ⇒ ⇒ 那是一次**静默的数据覆盖**
    * ⇒ ⇒ 它没有调用方 ⇒ ⇒ 所以它是**删掉**，不是「修好」。
    *
-   * 大脑那一边的 agent 列表在 `stores/telencephalonStore.ts` 的 lobes 里
+   * 大脑那一边的 agent 列表在 `stores/encephalonStore.ts` 的 lobes 里
    * （`GET /shadow/v1/agents`）。
    */
   describe('fetchAgents（已删除）', () => {

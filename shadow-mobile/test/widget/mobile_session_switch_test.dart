@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/providers/chat_provider.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/router/app_router.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import '../unit/agui_fakes.dart';
 import 'test_helper.dart';
@@ -21,8 +21,8 @@ import 'test_helper.dart';
 /// ③ 「新对话」对话框里那个**标题输入框无处可存**（端脑的会话没有标题
 /// 字段）⇒ 而「创建」按钮只是 `Navigator.pop` ⇒ **什么也没创建**；
 /// ④ 会话管理页在 UI 上**没有入口** ⇒ 用户根本进不去。
-class MockTelencephalonClient extends TelencephalonClient {
-  MockTelencephalonClient() : super(baseUrl: 'http://127.0.0.1:60080');
+class MockEncephalonClient extends EncephalonClient {
+  MockEncephalonClient() : super(baseUrl: 'http://127.0.0.1:60080');
 
   int createConversationCalls = 0;
 
@@ -74,8 +74,8 @@ class MockTelencephalonClient extends TelencephalonClient {
 void main() {
   testSetup();
 
-  MockTelencephalonClient clientWithHistory() {
-    final client = MockTelencephalonClient();
+  MockEncephalonClient clientWithHistory() {
+    final client = MockEncephalonClient();
     final now = DateTime.now();
     client.conversations['conv-1'] = Conversation(
       id: 'conv-1',
@@ -191,7 +191,7 @@ void main() {
       final client = clientWithHistory();
       final container = ProviderContainer(
         overrides: [
-          telencephalonClientProvider.overrideWithValue(client),
+          encephalonClientProvider.overrideWithValue(client),
           chatProvider.overrideWith(
             (ref) => ChatNotifier(
               MockTts(),

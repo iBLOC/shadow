@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/multimodal/image_input_handler.dart';
 import 'package:shadow_mobile/multimodal/multimodal_input_manager.dart';
 import 'package:shadow_mobile/providers/chat_provider.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/tts_engine.dart';
 
 /// 「拍完 ⇒ ⇒ 进候选」那一层的判据 —— 2026-11-16 那一刀。
@@ -73,7 +73,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         chatProvider.overrideWith(
-          (ref) => ChatNotifier(TtsEngine(), TelencephalonClient()),
+          (ref) => ChatNotifier(TtsEngine(), EncephalonClient()),
         ),
       ],
     );
@@ -94,7 +94,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         chatProvider.overrideWith(
-          (ref) => ChatNotifier(TtsEngine(), TelencephalonClient()),
+          (ref) => ChatNotifier(TtsEngine(), EncephalonClient()),
         ),
       ],
     );

@@ -18,7 +18,7 @@ import 'prefrontal_client.dart';
 /// （发行默认档 `mobile-memory` 带海马体 ⇒ ⇒ 本机那张面挂着）⇒ ⇒ 这一面经
 /// **端脑**透传那一层**仍然成立**（端脑方言是它的入口）。
 /// ⇒ ⇒ 这一面经**端脑**透传：`{端脑}/hippocampus/api/ontology/...`
-/// （判据源 `telencephalon/src/api/door.rs` ⇒ `/hippocampus/*` 全路径透传；
+/// （判据源 `encephalon/src/api/door.rs` ⇒ `/hippocampus/*` 全路径透传；
 /// 门型 `/hippocampus/*` ＝ `auto` ⇒ 读认影子锁 ∪ admin token、写只认 admin token）
 /// ⇒ ⇒ 与记忆面**同一套**门闩 ⇒ ⇒ 读面与写面都过（只带一把 ⇒ 读过了、写不过
 /// ⇒ ⇒ 失败长得像成功）。
@@ -264,7 +264,7 @@ class OntologyClient {
 
   /// **从一份表格推断本体** —— 拿回**可回填的模板包**（**不落库**）。
   ///
-  /// ⇒ 走端脑的**专用入口** `{端脑}/api/telencephalon/data/task` ⇒ ⇒ 端脑
+  /// ⇒ 走端脑的**专用入口** `{端脑}/api/encephalon/data/task` ⇒ ⇒ 端脑
   /// 把附件**原样**交给顶叶的 `ingest_spreadsheet` ⇒ ⇒ 顶叶解包、采样、**调
   /// 前额叶推断** ⇒ ⇒ 回一份模板包（骨架 ＋ 每张表的映射 ＋ 口径）。
   ///
@@ -282,7 +282,7 @@ class OntologyClient {
     final tenant = _tenant(tenantId);
     final outcome = await _request<DataTaskOutcome>(
       'POST',
-      '/api/telencephalon/data/task',
+      '/api/encephalon/data/task',
       body: {
         'userId': tenant,
         'fileName': fileName,
@@ -321,7 +321,7 @@ class OntologyClient {
     final tenant = _tenant(tenantId);
     final outcome = await _request<DataTaskOutcome>(
       'POST',
-      '/api/telencephalon/data/task',
+      '/api/encephalon/data/task',
       body: {
         'userId': tenant,
         'fileName': fileName,

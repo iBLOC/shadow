@@ -70,7 +70,7 @@ class VoiceprintException implements Exception {
 
 /// **声纹客户端** —— 走端脑 voice 门面的声纹腿（与转写同一张门、同一把钥匙）。
 ///
-/// ## 为什么不进 `telencephalon_client.dart`
+/// ## 为什么不进 `encephalon_client.dart`
 ///
 /// 那份文件此刻**别的会话在飞**（共享工作树纪律：别人在飞的文件连注释都不加）
 /// ⇒ ⇒ 独立一份小客户端；钥匙与端口**复用** [AsrEngine] 的钩子
@@ -106,7 +106,7 @@ class VoiceprintClient {
     String source = 'settings-enroll',
   }) async {
     final wav = AsrEngine.pcmToWav(pcm);
-    final response = await _post('/api/telencephalon/voice/speaker/enroll', {
+    final response = await _post('/api/encephalon/voice/speaker/enroll', {
       'audio': base64Encode(wav),
       'personId': personId,
       'source': source,
@@ -129,7 +129,7 @@ class VoiceprintClient {
   /// **识别一段声音** —— 失败抛 [VoiceprintException]（不许装「没匹配」）。
   Future<VoiceprintIdentifyResult> identify(Uint8List pcm) async {
     final wav = AsrEngine.pcmToWav(pcm);
-    final response = await _post('/api/telencephalon/voice/speaker/identify', {
+    final response = await _post('/api/encephalon/voice/speaker/identify', {
       'audio': base64Encode(wav),
     });
     final body = response.body;

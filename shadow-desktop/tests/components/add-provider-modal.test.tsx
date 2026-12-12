@@ -4,8 +4,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { AddProviderModal } from '../../src/components/business/AddProviderModal';
 
 // ⚠️ **商店要换掉** —— 真 store 会去连端脑 ⇒ ⇒ 测试里那条路是噪声。
-vi.mock('../../src/stores/telencephalonStore', () => ({
-  useTelencephalonStore: (selector: (s: unknown) => unknown) =>
+vi.mock('../../src/stores/encephalonStore', () => ({
+  useEncephalonStore: (selector: (s: unknown) => unknown) =>
     selector({ connection: { baseUrl: 'http://127.0.0.1:60080' } }),
 }));
 

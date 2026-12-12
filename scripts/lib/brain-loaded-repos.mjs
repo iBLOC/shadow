@@ -76,13 +76,13 @@ export function loadedSiblingRepos(manifestText) {
  * ⚠️ **排除项必须写清楚**（否则会把「装在大脑里的那份 neuron」当成叶区
  * ⇒ ⇒ 然后判它不许有 neuron 依赖边 ⇒ ⇒ **假红**）：
  *   · `neuron` —— 实现方（大脑内嵌的那一个 neuron 就是它）
- *   · `telencephalon` / `encephalon` —— 大脑自己
+ *   · `encephalon` / `encephalon` —— 大脑自己
  *
  * @param {string} brainManifestText 大脑（端脑）的 Cargo.toml 全文
  * @param {string[]} exclude 排除的仓名
  * @returns {string[]} 被装上的兄弟仓名（排除后，升序）
  */
-export function lobeReposLoadedBy(brainManifestText, exclude = ['neuron', 'telencephalon', 'encephalon']) {
+export function lobeReposLoadedBy(brainManifestText, exclude = ['neuron', 'encephalon', 'encephalon']) {
   const skip = new Set(exclude);
   const all = loadedSiblingRepos(brainManifestText);
   return [...all].filter((r) => !skip.has(r)).sort();
@@ -127,8 +127,8 @@ if (process.argv[1] && process.argv[1].endsWith('brain-loaded-repos.mjs')) {
 
   // ❷ 排除项。
   const lobes = lobeReposLoadedBy(REAL);
-  check('排除项（neuron/telencephalon/encephalon）⇒ ⇒ 不在叶区面里',
-    !lobes.includes('neuron') && !lobes.includes('telencephalon') && !lobes.includes('encephalon'),
+  check('排除项（neuron/encephalon/encephalon）⇒ ⇒ 不在叶区面里',
+    !lobes.includes('neuron') && !lobes.includes('encephalon') && !lobes.includes('encephalon'),
     lobes.join(','));
   check('叶区面 = 端脑真装上的那些（synapse/prefrontal/hippocampus/diencephalon）',
     ['synapse', 'prefrontal', 'hippocampus', 'diencephalon'].every((r) => lobes.includes(r)),

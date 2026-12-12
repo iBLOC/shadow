@@ -143,12 +143,12 @@ export function evaluate(sources) {
       '"requestedInput": requested_input_from(&request)',
     ]);
     if (missing.length > 0) {
-      add('F1', 'telencephalon/src/flow/api/run.rs',
+      add('F1', 'encephalon/src/flow/api/run.rs',
         'run 路由的回包缺结构化 outcome 的那几格：' + missing.join(' / ')
         + ' ⇒ ⇒ 「跑完了」与「暂停等人」在 HTTP 上分不开');
     }
     if (hits(telRuntimeCode, 'FlowRunOutcome::Paused') === 0) {
-      add('F1', 'telencephalon/src/flow/runtime/mod.rs',
+      add('F1', 'encephalon/src/flow/runtime/mod.rs',
         'runtime 没有 `Paused` 这一支 ⇒ ⇒ 暂停仍被压成失败（HTTP 500）');
     }
   }
@@ -163,11 +163,11 @@ export function evaluate(sources) {
     const fnEnd = indexOf(telRunCode, 'pub async fn run_flow');
     const seg = fnAt >= 0 && fnEnd > fnAt ? telRunCode.slice(fnAt, fnEnd) : telRunCode;
     if (hits(seg, 'request.interrupt_id.clone()') === 0) {
-      add('F2', 'telencephalon/src/flow/api/run.rs',
+      add('F2', 'encephalon/src/flow/api/run.rs',
         '暂停那一格没有**逐字抄**引擎那枚 `interruptId` ⇒ ⇒ 线上那枚 id 对不回引擎 ⇒ ⇒ resume 配不上');
     }
     if (hits(seg, 'Uuid::new_v4') > 0) {
-      add('F2', 'telencephalon/src/flow/api/run.rs',
+      add('F2', 'encephalon/src/flow/api/run.rs',
         '暂停那一格**现编了一枚 UUID** ⇒ ⇒ 那枚 id 是假的（形状全对、语义全错那一族）');
     }
   }
@@ -184,11 +184,11 @@ export function evaluate(sources) {
       'requestedInput?: FlowRequestedInput',
     ]);
     if (deskMissing.length > 0) {
-      add('F3', 'shadow-desktop/src/lib/telencephalonClient.ts',
+      add('F3', 'shadow-desktop/src/lib/encephalonClient.ts',
         '桌面端不认识新形状：缺 ' + deskMissing.join(' / ') + ' ⇒ ⇒ 两端说的不是同一种话');
     }
     if (hits(desktopClientTs, 'outputs: Record<string, unknown>;') > 0) {
-      add('F3', 'shadow-desktop/src/lib/telencephalonClient.ts',
+      add('F3', 'shadow-desktop/src/lib/encephalonClient.ts',
         '桌面端还是旧形状（outputs 必有）⇒ ⇒ 暂停那次会读出 undefined');
     }
     const mobMissing = requireAll(mobileClientCode, [
@@ -197,7 +197,7 @@ export function evaluate(sources) {
       'FlowRequestedInput',
     ]);
     if (mobMissing.length > 0) {
-      add('F3', 'shadow-mobile/lib/services/telencephalon/telencephalon_client.dart',
+      add('F3', 'shadow-mobile/lib/services/encephalon/encephalon_client.dart',
         '移动端不认识新形状：缺 ' + mobMissing.join(' / ') + ' ⇒ ⇒ 两端说的不是同一种话');
     }
     // ⚠️ 负控要判**语义**（「outputs 取的是整个 body」），**不是**某个字面形状：
@@ -208,7 +208,7 @@ export function evaluate(sources) {
       .split(NL)
       .some((line) => line.indexOf('outputs:') >= 0 && line.indexOf("json['outputs']") < 0);
     if (mobileWholeBodyOutputs) {
-      add('F3', 'shadow-mobile/lib/services/telencephalon/telencephalon_client.dart',
+      add('F3', 'shadow-mobile/lib/services/encephalon/encephalon_client.dart',
         '移动端还是旧形状（整个 body 当 outputs）⇒ ⇒ 暂停那次会把整个回包当成产出');
     }
     // ⚠️ **两端都必须把「暂停」显示出来** —— 只改解析不改界面 ⇒ ⇒
@@ -226,11 +226,11 @@ export function evaluate(sources) {
   // F4 —— **唯一的那条路**（by-name 零命中 ＋ 必须打 /api/flows/{id}/run）
   {
     if (hits(desktopClientTs, 'by-name') > 0) {
-      add('F4', 'shadow-desktop/src/lib/telencephalonClient.ts',
+      add('F4', 'shadow-desktop/src/lib/encephalonClient.ts',
         '桌面端还在打 `/api/flows/by-name/.../invoke` ⇒ ⇒ **服务端没有那条路由** ⇒ ⇒ 404');
     }
     if (hits(telRunCode, 'by-name') > 0) {
-      add('F4', 'telencephalon/src/flow/api/run.rs',
+      add('F4', 'encephalon/src/flow/api/run.rs',
         '服务端又出现了 `by-name` ⇒ ⇒ 两端会**分叉**（一条 404 一条通）');
     }
     if (hits(map, '/api/flows/by-name/') > 0) {
@@ -246,7 +246,7 @@ export function evaluate(sources) {
     const end = resumeAt > at ? resumeAt : indexOf(desktopClientTs, 'async listDrafts(');
     const seg = at >= 0 && end > at ? desktopClientTs.slice(at, end) : desktopClientTs;
     if (hits(seg, '/api/flows/') === 0 || hits(seg, '/run') === 0) {
-      add('F4', 'shadow-desktop/src/lib/telencephalonClient.ts',
+      add('F4', 'shadow-desktop/src/lib/encephalonClient.ts',
         'runFlow 没打 `/api/flows/{id}/run` ⇒ ⇒ 与服务端、与移动端不是同一条路');
     }
   }
@@ -263,7 +263,7 @@ export function evaluate(sources) {
     const end = resumeAt > at ? resumeAt : indexOf(desktopClientTs, 'async listDrafts(');
     const seg = at >= 0 && end > at ? desktopClientTs.slice(at, end) : desktopClientTs;
     if (hits(seg, 'adminHeaders()') === 0) {
-      add('F5', 'shadow-desktop/src/lib/telencephalonClient.ts',
+      add('F5', 'shadow-desktop/src/lib/encephalonClient.ts',
         'runFlow **没带 admin 钥匙** ⇒ ⇒ 门型 `auto`（POST ⇒ admin）⇒ ⇒ 403');
     }
   }
@@ -271,15 +271,15 @@ export function evaluate(sources) {
   // F6 —— 失败面走 ApiError（不许 Debug 纯文本当错误体）
   {
     if (hits(telErrorCode, 'ApiError::new(') === 0) {
-      add('F6', 'telencephalon/src/flow/api/error.rs',
+      add('F6', 'encephalon/src/flow/api/error.rs',
         'flow 面的失败映射没用 `ApiError` ⇒ ⇒ 那族 `{kind,message}` 是**另一族**形状 ⇒ ⇒ 客户端的 `parseApiError` 认不出来');
     }
     if (hits(telRunCode, 'format!("{:?}", e)') > 0) {
-      add('F6', 'telencephalon/src/flow/api/run.rs',
+      add('F6', 'encephalon/src/flow/api/run.rs',
         'run 路由还把 `format!("{:?}", e)` 当错误体发出去 ⇒ ⇒ 客户端只能显示 Rust Debug 串');
     }
     if (hits(telRunCode, '(StatusCode, String)') > 0) {
-      add('F6', 'telencephalon/src/flow/api/run.rs',
+      add('F6', 'encephalon/src/flow/api/run.rs',
         'run 路由的出错类型还是 `(StatusCode, String)`（纯文本）⇒ ⇒ 失败面不是 JSON');
     }
   }
@@ -320,7 +320,7 @@ export function evaluate(sources) {
       })()
       : '';
     if (hits(pausedArm, 'checkpoint') === 0) {
-      add('F7', 'telencephalon/src/flow/runtime/mod.rs',
+      add('F7', 'encephalon/src/flow/runtime/mod.rs',
         '`FlowRunOutcome::Paused` 那一支没有 checkpoint 字段 ⇒ ⇒ 暂停的 run **不可续**（那枚 id 是一把没有锁的钥匙）');
     }
     // ② runtime 真的把它**传下去**（不是只声明字段）
@@ -334,16 +334,16 @@ export function evaluate(sources) {
       : '';
     if (hits(runSeg, 'Paused { request, checkpoint }') === 0
       && hits(runSeg, 'Paused { request, checkpoint, }') === 0) {
-      add('F7', 'telencephalon/src/flow/runtime/mod.rs',
+      add('F7', 'encephalon/src/flow/runtime/mod.rs',
         'runtime 的 `run()` 没有把引擎给的 checkpoint **传下去**（`Paused { request, checkpoint }`）⇒ ⇒ checkpoint 在边界被丢掉');
     }
     if (hits(telRunCode, 'save_paused_run') === 0 || hits(telRunCode, 'PausedRun {') === 0) {
-      add('F7', 'telencephalon/src/flow/api/run.rs',
+      add('F7', 'encephalon/src/flow/api/run.rs',
         'run 路由暂停时没有把 checkpoint 落盘 ⇒ ⇒ 客户端把 id 带回来也**没有东西可配**');
     }
     if (hits(telRegistry, 'pub struct PausedRun') === 0
       || hits(telRegistry, 'pub fn interrupt_id(&self)') === 0) {
-      add('F7', 'telencephalon/src/flow/registry/mod.rs',
+      add('F7', 'encephalon/src/flow/registry/mod.rs',
         '盘上没有「暂停的 run」那个形状（PausedRun ＋ 以 interrupt id 为键）⇒ ⇒ 锁芯没有落点');
     }
   }
@@ -351,7 +351,7 @@ export function evaluate(sources) {
   // F8 —— **resume 面**：官方 ResumeEntry 家族 ＋ 引擎按 id 配对 ＋ 键消费一次
   {
     if (hits(telApiMod, '/api/flows/{id}/resume') === 0) {
-      add('F8', 'telencephalon/src/flow/api/mod.rs',
+      add('F8', 'encephalon/src/flow/api/mod.rs',
         'flow 面没有 resume 路由 ⇒ ⇒ 客户端**看得到钥匙、送不回回答**（R2❺ 那一格）');
     }
     const missingEntry = requireAll(telResumeCode, [
@@ -360,12 +360,12 @@ export function evaluate(sources) {
       'pub payload: Option<Value>,',
     ]);
     if (missingEntry.length > 0) {
-      add('F8', 'telencephalon/src/flow/api/resume.rs',
+      add('F8', 'encephalon/src/flow/api/resume.rs',
         '官方 `ResumeEntry` 的字段没对齐：缺 ' + missingEntry.join(' / ') + ' ⇒ ⇒ 与 AG-UI 那条腿不是同一套词汇');
     }
     if (hits(telResumeCode, 'runtime::resume(') === 0
       || hits(telResumeCode, '&acted.interrupt_id') === 0) {
-      add('F8', 'telencephalon/src/flow/api/resume.rs',
+      add('F8', 'encephalon/src/flow/api/resume.rs',
         'resume 没有走引擎的**按 id 配对**入口（`resume_answering`）⇒ ⇒ 配不上也照跑 ⇒ ⇒ 「跑得像成功、其实答的不是那一次」');
     }
     // ⚠️ **键消费一次**：completed 与 paused-again 两支都要移除旧键
@@ -379,11 +379,11 @@ export function evaluate(sources) {
     const completedArm = segmentBetween(telResumeCode, 'FlowRunOutcome::Completed', 'FlowRunOutcome::Paused');
     const pausedArm2 = segmentBetween(telResumeCode, 'FlowRunOutcome::Paused {', '}))');
     if (hits(completedArm, 'delete_paused_run(&acted.interrupt_id)') === 0) {
-      add('F8', 'telencephalon/src/flow/api/resume.rs',
+      add('F8', 'encephalon/src/flow/api/resume.rs',
         'completed 那一支没有消费旧键 ⇒ ⇒ 同一枚 id 答完了还能再答一次（两次都「跑成了」）');
     }
     if (hits(pausedArm2, 'delete_paused_run(&acted.interrupt_id)') === 0) {
-      add('F8', 'telencephalon/src/flow/api/resume.rs',
+      add('F8', 'encephalon/src/flow/api/resume.rs',
         '「再停一次」那一支没有消费旧键 ⇒ ⇒ 旧的那枚还能再答（而新的一枚又落盘了）');
     }
   }
@@ -391,11 +391,11 @@ export function evaluate(sources) {
   // F9 —— **弃与未知**：cancelled 如实报 ＋ 未知 id 404 点名（不许含糊）
   {
     if (hits(telResumeCode, '"status": "cancelled"') === 0) {
-      add('F9', 'telencephalon/src/flow/api/resume.rs',
+      add('F9', 'encephalon/src/flow/api/resume.rs',
         'cancelled 那一支没有自己的结局形状 ⇒ ⇒ 「弃了」会长得像别的什么');
     }
     if (hits(telResumeCode, 'no paused run is waiting for interrupt') === 0) {
-      add('F9', 'telencephalon/src/flow/api/resume.rs',
+      add('F9', 'encephalon/src/flow/api/resume.rs',
         '未知 interrupt id 没有被 404 **点名** ⇒ ⇒ 客户端分不出「id 错了」与「别处坏了」');
     }
   }
@@ -422,7 +422,7 @@ export function evaluate(sources) {
       'adminHeaders()',
     ]);
     if (deskResumeMissing.length > 0) {
-      add('F10', 'shadow-desktop/src/lib/telencephalonClient.ts',
+      add('F10', 'shadow-desktop/src/lib/encephalonClient.ts',
         '桌面端没有「回答」这个动作：缺 ' + deskResumeMissing.join(' / ')
         + ' ⇒ ⇒ 暂停那枚 id **送不回服务端** ⇒ ⇒ 那一轮永远配不回来');
     }
@@ -439,7 +439,7 @@ export function evaluate(sources) {
       "'status'",
     ]);
     if (mobResumeMissing.length > 0) {
-      add('F10', 'shadow-mobile/lib/services/telencephalon/telencephalon_client.dart',
+      add('F10', 'shadow-mobile/lib/services/encephalon/encephalon_client.dart',
         '移动端没有「回答」这个动作：缺 ' + mobResumeMissing.join(' / ')
         + ' ⇒ ⇒ 暂停那枚 id **送不回服务端** ⇒ ⇒ 那一轮永远配不回来');
     }
@@ -453,7 +453,7 @@ export function evaluate(sources) {
     // ❹ **官方键名不许换**（`interruptId` 是官方那一族 ⇒ ⇒ 换成 snake_case
     //   就与 AG-UI 那条腿不是同一套词汇了）。
     if (hits(desktopClientTs, 'interruptId') === 0) {
-      add('F10', 'shadow-desktop/src/lib/telencephalonClient.ts',
+      add('F10', 'shadow-desktop/src/lib/encephalonClient.ts',
         '桌面端没有用官方的 `interruptId` 这个键名 ⇒ ⇒ 与 AG-UI 那条腿不是同一套词汇');
     }
   }
@@ -465,15 +465,15 @@ export function evaluate(sources) {
  * 跨仓判据源 —— **每个文件一个 key**。
  */
 const SOURCE_FILES = {
-  telRun: { repo: 'telencephalon', files: ['src/flow/api/run.rs'] },
-  telError: { repo: 'telencephalon', files: ['src/flow/api/error.rs'] },
-  telRuntime: { repo: 'telencephalon', files: ['src/flow/runtime/mod.rs'] },
-  telResume: { repo: 'telencephalon', files: ['src/flow/api/resume.rs'] },
-  telApiMod: { repo: 'telencephalon', files: ['src/flow/api/mod.rs'] },
-  telRegistry: { repo: 'telencephalon', files: ['src/flow/registry/mod.rs'] },
-  desktopClient: { repo: null, files: ['shadow-desktop/src/lib/telencephalonClient.ts'] },
+  telRun: { repo: 'encephalon', files: ['src/flow/api/run.rs'] },
+  telError: { repo: 'encephalon', files: ['src/flow/api/error.rs'] },
+  telRuntime: { repo: 'encephalon', files: ['src/flow/runtime/mod.rs'] },
+  telResume: { repo: 'encephalon', files: ['src/flow/api/resume.rs'] },
+  telApiMod: { repo: 'encephalon', files: ['src/flow/api/mod.rs'] },
+  telRegistry: { repo: 'encephalon', files: ['src/flow/registry/mod.rs'] },
+  desktopClient: { repo: null, files: ['shadow-desktop/src/lib/encephalonClient.ts'] },
   desktopPage: { repo: null, files: ['shadow-desktop/src/pages/FlowsPage.tsx'] },
-  mobileClient: { repo: null, files: ['shadow-mobile/lib/services/telencephalon/telencephalon_client.dart'] },
+  mobileClient: { repo: null, files: ['shadow-mobile/lib/services/encephalon/encephalon_client.dart'] },
   mobileScreen: { repo: null, files: ['shadow-mobile/lib/screens/flows_screen.dart'] },
   map: { repo: null, files: ['scripts/client-endpoint-map.txt'] },
 };
@@ -665,11 +665,11 @@ function goodFixtures() {
       '  }',
     ].join(NL),
     desktopPage: [
-      'const r = await telencephalonClient.runFlow(f.id, { example: "input" });',
+      'const r = await encephalonClient.runFlow(f.id, { example: "input" });',
       "      if (r.status === 'paused') {",
       '        const ask = r.requestedInput?.message ?? "";',
       '      }',
-      '      const answered = await telencephalonClient.resumeFlow(f.id, id, "resolved", answer);',
+      '      const answered = await encephalonClient.resumeFlow(f.id, id, "resolved", answer);',
     ].join(NL),
     mobileClient: [
       'class FlowRunResult {',
@@ -714,8 +714,8 @@ function goodFixtures() {
       '                      await _respondToPause(context, ref, flow.name, interruptId, "resolved", answer);',
     ].join(NL),
     map: [
-      'shadow-desktop/src/lib/telencephalonClient.ts POST /api/flows/{param}/run aligned telencephalon POST /api/flows/{id}/run',
-      'shadow-mobile/lib/services/telencephalon/telencephalon_client.dart POST /api/flows/{param}/run aligned telencephalon POST /api/flows/{id}/run',
+      'shadow-desktop/src/lib/encephalonClient.ts POST /api/flows/{param}/run aligned encephalon POST /api/flows/{id}/run',
+      'shadow-mobile/lib/services/encephalon/encephalon_client.dart POST /api/flows/{param}/run aligned encephalon POST /api/flows/{id}/run',
     ].join(NL),
   };
 }
@@ -804,7 +804,7 @@ function selfTest() {
       name: 'M-F10 桌面端界面不调 resumeFlow（看得见钥匙、答不回去）',
       key: 'desktopPage',
       text: good.desktopPage.replace(
-        '      const answered = await telencephalonClient.resumeFlow(f.id, id, "resolved", answer);',
+        '      const answered = await encephalonClient.resumeFlow(f.id, id, "resolved", answer);',
         '      // 界面只显示，不回答',
       ),
       rule: 'F10',

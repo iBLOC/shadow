@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../providers/ziti_config_provider.dart';
 import '../router/app_router.dart';
+import '../services/encephalon_endpoint.dart';
 import '../services/error_reporter.dart';
 import '../services/mdns_discovery.dart';
 import '../services/ziti_config_service.dart';
@@ -330,68 +331,94 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
   void _showAddManualDialog(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final hostController = TextEditingController();
-    final portController = TextEditingController(text: '60080');
+    // ⚠️ **不预填任何端口**（2026-12-10，桌面端随机端口那一刀）——
+    // 桌面端那张面的端口**运行时才知道** ⇒ ⇒ 预填一个固定端口就是
+    // 「假装知道」⇒ ⇒ 用户会以为连的是那台机器。
+    final portController = TextEditingController();
     final nameController = TextEditingController();
+
+    // ⚠️ **非法输入 ⇒ ⇒ 可见提示**（不许静默吞掉，也不许兜底端口）。
+    String? hostError;
+    String? portError;
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.discoveryAddManually),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: hostController,
-              decoration: InputDecoration(
-                labelText: l10n.commonHostAddress,
-                hintText: '192.168.1.100',
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(l10n.discoveryAddManually),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: hostController,
+                decoration: InputDecoration(
+                  labelText: l10n.commonHostAddress,
+                  hintText: '192.168.1.100',
+                  errorText: hostError,
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: portController,
-              decoration: InputDecoration(
-                labelText: l10n.commonPort,
-                hintText: '60080',
+              const SizedBox(height: 16),
+              TextField(
+                controller: portController,
+                decoration: InputDecoration(
+                  labelText: l10n.commonPort,
+                  // ⚠️ 只说**合法区间** —— 不宣称任何默认端口。
+                  hintText: '1-65535',
+                  errorText: portError,
+                ),
+                keyboardType: TextInputType.number,
               ),
-              keyboardType: TextInputType.number,
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: nameController,
-              decoration: InputDecoration(
-                labelText: l10n.discoveryDeviceNameOptional,
-                hintText: 'My Shadow Node',
+              const SizedBox(height: 16),
+              TextField(
+                controller: nameController,
+                decoration: InputDecoration(
+                  labelText: l10n.discoveryDeviceNameOptional,
+                  hintText: 'My Shadow Node',
+                ),
               ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(l10n.cancel),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () {
-              final host = hostController.text.trim();
-              final port = int.tryParse(portController.text) ?? 60080;
-              final name = nameController.text.trim();
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(l10n.cancel),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final host = hostController.text.trim();
+                final portText = portController.text.trim();
+                final name = nameController.text.trim();
 
-              if (host.isNotEmpty) {
+                if (host.isEmpty) {
+                  setDialogState(() => hostError = l10n.commonHostRequired);
+                  return;
+                }
+                // ⚠️ **端口不许兜底**（2026-12-10）—— 空 / 非数字 / 越界
+                // ⇒ ⇒ **可见提示** ⇒ ⇒ 不许默认端口（那会让用户以为连上了
+                // 别的东西）⇒ ⇒ 解析走**共用**的那一处。
+                final parsed = parseHostPort('$host:$portText');
+                if (parsed == null) {
+                  setDialogState(() => portError = l10n.commonInvalidEndpoint);
+                  return;
+                }
+                setDialogState(() {
+                  hostError = null;
+                  portError = null;
+                });
                 ref.read(discoveryProvider.notifier).addManualDevice(
                   DiscoveredDevice(
-                    id: '$host:$port',
-                    name: name.isNotEmpty ? name : '$host:$port',
-                    host: host,
-                    port: port,
+                    id: parsed.hostPort,
+                    name: name.isNotEmpty ? name : parsed.hostPort,
+                    host: parsed.host,
+                    port: parsed.port,
                   ),
                 );
                 Navigator.of(context).pop();
-              }
-            },
-            child: Text(l10n.commonAdd),
-          ),
-        ],
+              },
+              child: Text(l10n.commonAdd),
+            ),
+          ],
+        ),
       ),
     );
   }

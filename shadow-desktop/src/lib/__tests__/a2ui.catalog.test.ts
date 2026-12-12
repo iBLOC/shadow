@@ -16,7 +16,7 @@ import {
 /**
  * **发布出去**的那份目录契约（父仓 `a2ui/catalogs/v1/catalog.json`）。
  *
- * ⚠️ 它是本仓**发布**出去的那份目录契约（端脑在每个业务组件上写 `catalogId` 指它）
+ * ⚠️ 它是本仓**发布**出去的那份目录契约（端脑在每个业务组件上写 `@catalogId` 指它）
  * ⇒ ⇒ 而两个客户端各自在**代码里**注册了同一份目录
  * （桌面端 `a2uiProtocol.ts`、移动端 `shadow_catalog.dart`）
  * ⇒ ⇒ **三份必须逐字一致**，否则「发布出去的契约」在骗人，
@@ -113,7 +113,8 @@ describe('发布目录契约（a2ui/catalogs/v1/catalog.json）', () => {
 
   it('发布契约**接受**端脑真字节里的每一个业务组件', () => {
     const business = componentsOfRealBytes().filter(
-      (component) => component.catalogId === SHADOW_CATALOG_ID,
+      // ⚠️ 组件级目录键是 `@catalogId`（带 @）—— 官方 v1.0 的正规写法。
+      (component) => component['@catalogId'] === SHADOW_CATALOG_ID,
     );
     expect(business.length).toBeGreaterThan(0);
 

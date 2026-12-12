@@ -37,7 +37,7 @@ void main() {
       post: (Map<String, dynamic> body) async {
         final http.Response r = await fake.post(
           Uri.parse('http://localhost:60080'
-              '/api/telencephalon/visual-qa/snapshot'),
+              '/api/encephalon/visual-qa/snapshot'),
           headers: <String, String>{
             'content-type': 'application/json',
             'X-Admin-Token': 'unit-admin-token',
@@ -49,9 +49,9 @@ void main() {
     );
 
     expect(pusher.isPushing, isFalse);
-    // ⚠️ **那个面**（路径逐字）—— 端脑 `/api/telencephalon/visual-qa/snapshot`。
+    // ⚠️ **那个面**（路径逐字）—— 端脑 `/api/encephalon/visual-qa/snapshot`。
     expect(VisualSnapshotPusher.endpoint,
-        '/api/telencephalon/visual-qa/snapshot');
+        '/api/encephalon/visual-qa/snapshot');
     expect(prefrontal.baseUrl, 'http://localhost:60080');
   });
 

@@ -72,7 +72,7 @@ function v1Events(): unknown[] {
                       {
                         id: 'task0',
                         component: 'TaskCard',
-                        catalogId: SHADOW_CATALOG_ID,
+                        '@catalogId': SHADOW_CATALOG_ID,
                         title: '写周报',
                         description: '本周进展汇总',
                         status: 'in_progress',

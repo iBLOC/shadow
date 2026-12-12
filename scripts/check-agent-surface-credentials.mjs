@@ -88,13 +88,13 @@ const MOBILE_LIB = join(REPO, 'shadow-mobile', 'lib');
  *
  * ⚠️ 前提是**实测确认过的**（探针 probe-agent-surface.mjs 在真机上量的）：
  *   · `/models/**` ⇒ providers 三道门（ba4e87b）⇒ 真机实测：无凭据 ⇒ 401；
- *   · `/api/telencephalon/admin/**` ⇒ admin 面 fail-closed（93121d1）⇒ 实测 401；
+ *   · `/api/encephalon/admin/**` ⇒ admin 面 fail-closed（93121d1）⇒ 实测 401；
  *   · `/shadow/v1/**` ⇒ shadow 门（4e8bfcc）⇒ 实测 401。
  * ⇒ ⇒ 「步 3」要问的是**剩下没门的那部分** ⇒ ⇒ 这三个面划出去。
  */
 const LOCKED_FAMILIES = [
   { prefix: '/models/', why: 'providers 面 —— 三道门已落地（ba4e87b）' },
-  { prefix: '/api/telencephalon/admin/', why: 'admin 面 —— fail-closed 已落地（93121d1）' },
+  { prefix: '/api/encephalon/admin/', why: 'admin 面 —— fail-closed 已落地（93121d1）' },
   { prefix: '/shadow/v1/', why: 'shadow 门已落地（4e8bfcc）' },
 ];
 
@@ -206,8 +206,8 @@ function pathToRegex(path) {
       re += ch;
     }
   }
-  // ⚠️ **必须锚边界**：否则 `/api/telencephalon/agents` 会匹配到
-  // `/api/telencephalon/agentsX` ⇒ ⇒ 凭据判定会**假命中**（实测自检抓到的）。
+  // ⚠️ **必须锚边界**：否则 `/api/encephalon/agents` 会匹配到
+  // `/api/encephalon/agentsX` ⇒ ⇒ 凭据判定会**假命中**（实测自检抓到的）。
   // 边界 = 后面不能紧跟「路径字符」（字母数字、`-`、`_`、`/`）⇒ ⇒
   // `/api/flows` 不会命中 `/api/flows/draft`（那是另一条路由，判定表里另有一行）。
   return new RegExp(re + '(?![\\w\\-/])');
@@ -315,7 +315,7 @@ function lineOf(text, index) {
 // ---------------------------------------------------------------------------
 
 function desktopWrapperCaps() {
-  const p = join(DESKTOP_SRC, 'lib', 'telencephalonClient.ts');
+  const p = join(DESKTOP_SRC, 'lib', 'encephalonClient.ts');
   if (!existsSync(p)) return null;
   const raw = readFileSync(p, 'utf8');
   const i = raw.indexOf('async request<');
@@ -334,7 +334,7 @@ function desktopWrapperCaps() {
 }
 
 function mobileWrapperCaps() {
-  const p = join(MOBILE_LIB, 'services', 'telencephalon', 'telencephalon_client.dart');
+  const p = join(MOBILE_LIB, 'services', 'encephalon', 'encephalon_client.dart');
   if (!existsSync(p)) return null;
   const raw = readFileSync(p, 'utf8');
   const i = raw.indexOf('Map<String, String> _headers(');
@@ -394,9 +394,9 @@ function stripKotlinComments(text) {
  */
 function computeForms(files) {
   const byRel = (rel) => files.find((f) => f.rel === rel) || null;
-  const clientFile = byRel('shadow-desktop/src/lib/telencephalonClient.ts');
+  const clientFile = byRel('shadow-desktop/src/lib/encephalonClient.ts');
   const adminFile = byRel('shadow-desktop/src/lib/adminToken.ts');
-  const providerFile = byRel('shadow-mobile/lib/providers/telencephalon_provider.dart');
+  const providerFile = byRel('shadow-mobile/lib/providers/encephalon_provider.dart');
   const kotlinPath = join(
     REPO, 'shadow-mobile', 'android', 'app', 'src', 'main', 'kotlin',
     'com', 'ibloc', 'shadow', 'MainActivity.kt',
@@ -407,7 +407,7 @@ function computeForms(files) {
   const brainHostPath = resolve(REPO, '..', 'encephalon', 'src', 'mobile', 'host.rs');
   if (!clientFile || !adminFile || !providerFile || !existsSync(kotlinPath) || !existsSync(brainHostPath)) {
     throw new Error(
-      '读不到形态判据源（telencephalonClient.ts / adminToken.ts / telencephalon_provider.dart / MainActivity.kt / encephalon mobile host.rs）—— 判据源不可用。',
+      '读不到形态判据源（encephalonClient.ts / adminToken.ts / encephalon_provider.dart / MainActivity.kt / encephalon mobile host.rs）—— 判据源不可用。',
     );
   }
   const kotlin = stripKotlinComments(readFileSync(kotlinPath, 'utf8'));
@@ -415,14 +415,14 @@ function computeForms(files) {
   const brainHost = readFileSync(brainHostPath, 'utf8');
 
   // ⚠️ 桌面端「其它源文件」⇒ **排除** client 自身与 store ——
-  //    store 里那句 `telencephalonClient.setApiKey(...)` 是**接线**，不是**用户入口**
+  //    store 里那句 `encephalonClient.setApiKey(...)` 是**接线**，不是**用户入口**
   //    （用户入口 = 某个组件里能敲进去的地方）。
   const desktopOthers = files
     .filter(
       (f) =>
         f.kind === 'desktop' &&
-        f.rel !== 'shadow-desktop/src/lib/telencephalonClient.ts' &&
-        f.rel !== 'shadow-desktop/src/stores/telencephalonStore.ts',
+        f.rel !== 'shadow-desktop/src/lib/encephalonClient.ts' &&
+        f.rel !== 'shadow-desktop/src/stores/encephalonStore.ts',
     )
     .map((f) => f.text);
 
@@ -716,7 +716,7 @@ function selfTest() {
   console.log('判据自检：');
 
   check('路径 → 正则：{id} 能匹配客户端的插值写法', pathToRegex('/api/x/{id}/y').test('/api/x/${encodeURIComponent(n)}/y'));
-  check('路径 → 正则：普通段不会误匹配', !pathToRegex('/api/telencephalon/agents').test('/api/telencephalon/agentsX'));
+  check('路径 → 正则：普通段不会误匹配', !pathToRegex('/api/encephalon/agents').test('/api/encephalon/agentsX'));
   check('路径 → 正则：* 段能匹配', pathToRegex('/api/p/*').test('/api/p/anything'));
 
   check('凭据识别：X-Admin-Token ⇒ admin', credentialsIn("{ 'X-Admin-Token': t }").admin);
@@ -764,7 +764,7 @@ function selfTest() {
   const ctx2 = findCallContext(buildCallSpans(sample2), sample2.indexOf('url'));
   check('调用上下文：裸 fetch 不带凭据', !!(ctx2 && !credentialsIn(ctx2.text).admin && !credentialsIn(ctx2.text).shadow));
 
-  const sample3 = "const s = '/api/telencephalon/status';";
+  const sample3 = "const s = '/api/encephalon/status';";
   const ctx3 = findCallContext(buildCallSpans(sample3), sample3.indexOf('/api'));
   check('调用上下文：不是调用 ⇒ 认成「未知」并跳过', !ctx3 || ctx3.unknown === true);
 
@@ -786,7 +786,7 @@ function selfTest() {
   check('可达性：有 setter、**无输入入口** ⇒ 仍拿不到（用户配不出来）', rSetterNoUi.reach === NEVER, rSetterNoUi.reach);
   const rFull = desktopShadowReach('setApiKey(apiKey: string) {}', ['client.setApiKey(k);']);
   check('可达性：有 setter + 输入入口 ⇒ 用户能配（optional）', rFull.reach === OPTIONAL, rFull.reach);
-  const rSingleton = desktopShadowReach('export const c = new TelencephalonClient({ apiKey: k });', []);
+  const rSingleton = desktopShadowReach('export const c = new EncephalonClient({ apiKey: k });', []);
   check('可达性：singleton 带 key ⇒ 恒有（always）', rSingleton.reach === ALWAYS, rSingleton.reach);
 
   const aTauri = desktopAdminReach("invoke<string>('get_admin_token')", 'tauri');

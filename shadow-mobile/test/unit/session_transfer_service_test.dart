@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/services/session_transfer_service.dart';
 
 void main() {
   group('SessionTransferService.importSession', () {
-    test('uses telencephalon and returns conversation_id, telencephalon_url, transferred_via', () async {
+    test('uses encephalon and returns conversation_id, encephalon_url, transferred_via', () async {
       final mockClient = MockClient((request) async {
         if (request.url.path.contains('/shadow/v1/conversations/')) {
           final body = request.body;
@@ -19,14 +19,14 @@ void main() {
         return http.Response('{}', 404);
       });
 
-      final telencephalon = TelencephalonClient(
+      final encephalon = EncephalonClient(
         baseUrl: 'http://localhost:60080',
         client: mockClient,
       );
 
       final service = SessionTransferService(
         client: mockClient,
-        telencephalon: telencephalon,
+        encephalon: encephalon,
       );
 
       final export = SessionExport(
@@ -41,11 +41,11 @@ void main() {
       final result = await service.importSession(export);
 
       expect(result['conversation_id'], startsWith('conv-'));
-      expect(result['telencephalon_url'], 'http://localhost:60080');
-      expect(result['transferred_via'], 'telencephalon');
+      expect(result['encephalon_url'], 'http://localhost:60080');
+      expect(result['transferred_via'], 'encephalon');
     });
 
-    test('throws StateError when telencephalon is null', () async {
+    test('throws StateError when encephalon is null', () async {
       final service = SessionTransferService();
 
       final export = SessionExport(
@@ -61,7 +61,7 @@ void main() {
     });
   });
 
-  // ── 凭据那一格（判据源：telencephalon/src/api/door_policy.txt）──
+  // ── 凭据那一格（判据源：encephalon/src/api/door_policy.txt）──
   group('SessionTransferService.probePeer', () {
     // 探活发生在「还没拿到那台大脑的钥匙」的时刻 ⇒ 打 **open 门**的 agent card；
     // 打 `/v1/models`（read 门）⇒ 无凭据 ⇒ 401 ⇒ peer 进不了列表，
@@ -106,7 +106,7 @@ void main() {
         seen = request.headers;
         return http.Response('{"session_id":"s1","messages":[],"size_bytes":0}', 200);
       });
-      final brain = TelencephalonClient(
+      final brain = EncephalonClient(
         baseUrl: 'http://192.168.31.5:60080',
         apiKey: 'shadow-key-test',
         adminToken: 'admin-token-test',
@@ -115,7 +115,7 @@ void main() {
       await SessionTransferService(
         client: mock,
         baseUrl: 'http://192.168.31.5:60080',
-        telencephalon: brain,
+        encephalon: brain,
       ).exportSession('s1');
 
       expect(seen!['X-Shadow-Key'], 'shadow-key-test');

@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shadow（影）—— 跑在你自己设备上的个人助理 / A Personal Agent for Everyone</title>
+<meta name="description" content="Shadow 是跑在用户自己设备上的个人助理。桌面端与移动端是同一个 agent 的两个终端。">
+<meta property="og:title" content="Shadow（影）—— 跑在你自己设备上的个人助理">
+<meta property="og:description" content="桌面端与移动端是同一个 agent 的两个终端。">
+<meta property="og:image" content="assets/shadow-avatar-square.png">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/shadow-avatar-square.png" type="image/png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ⚠️ 本页只做**已提交行为**的对外表述 ⇒ ⇒ 每条承诺的代码证据见页面底部「证据出处」。
+     ⚠️ 两处口径纪律（勿改，完整清单见仓内用户故事文档 §四）：
+       ❶ 不许写「设备自己找到家里那台机器」这类局域网设备查找表述 ⇒ ⇒ 那条链已于 2026-12-04 整条删除；
+       ❷ 不许写绝对化的隐私承诺 ⇒ ⇒ 已知一处跨租户回落残留仍在，本页如实写出来。 -->
+<a class="skip" href="#main">跳到正文 / Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap head-row">
+    <a class="brand" href="#top">
+      <img src="assets/shadow-avatar-square.png" width="40" height="40" alt="Shadow 的虚拟形象：银发紫瞳，光只占一条边">
+      <span class="brand-name">Shadow<span class="brand-sub">影</span></span>
+    </a>
+    <nav class="nav" aria-label="主导航 / Primary">
+      <a href="#capabilities">能力 / Capabilities</a>
+      <a href="#stories">场景 / Scenarios</a>
+      <a href="#download">下载 / Download</a>
+      <a href="#privacy">隐私 / Privacy</a>
+      <a href="#roadmap">路线图 / Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- ── 首屏主张 ─────────────────────────────────────────── -->
+<section class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <p class="eyebrow">Your own device · 你的设备</p>
+      <h1>Shadow 是跑在<strong>你自己设备</strong>上的个人助理</h1>
+      <p class="lede">
+        桌面端与移动端是<strong>同一个 agent 的两个终端</strong> —— 共享同一套大脑、同一套端脑、同一份设计语言。
+      </p>
+      <p class="lede-en">
+        A personal agent that runs on your own devices. Desktop and mobile are two terminals of the same agent.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#download">下载 / Download</a>
+        <a class="btn btn-ghost" href="https://github.com/iBLOC/shadow">源码 / Source</a>
+      </div>
+      <p class="hero-note">
+        模型从国内镜像下载（魔搭优先）· 断了能续传 · 下完即用 · 权重按 sha256 校验。
+      </p>
+    </div>
+    <div class="hero-art">
+      <img src="assets/shadow-hero.jpg" width="2912" height="1440" alt="Shadow 的虚拟形象 —— 银发紫瞳，暗色装甲，光只占一条边">
+    </div>
+  </div>
+</section>
+
+<!-- ── 能承诺的四个能力 ─────────────────────────────────── -->
+<section class="section" id="capabilities">
+  <div class="wrap">
+    <h2>现在就能用的四件事 <span class="h2-en">What works today</span></h2>
+    <p class="section-intro">
+      下面每一条都对着已提交的代码核过；证据出处在页面底部。
+    </p>
+
+    <div class="cards">
+      <article class="card">
+        <p class="card-tag ok">已具备</p>
+        <h3>模型下载：走国内镜像，断了能续</h3>
+        <p>
+          权重优先从魔搭（ModelScope）拉取，其次 hf-mirror，再次 Hugging Face。
+          下载走断点续传，断了接着下；下完直接能用，不需要重启；下载的权重按 sha256 对账。
+        </p>
+        <p class="card-en">Model downloads prefer domestic mirrors, resume after interruption, and verify weights by sha256.</p>
+      </article>
+
+      <article class="card">
+        <p class="card-tag ok">已具备</p>
+        <h3>「大脑地址」你自己配，自己记住</h3>
+        <p>
+          客户端里的「大脑地址」可以自己改，改完会记住，重启后还在。
+          想让这台机器连哪台大脑，由你决定。
+        </p>
+        <p class="card-en">The brain address is yours to configure, and it survives restarts.</p>
+      </article>
+
+      <article class="card">
+        <p class="card-tag ok">已具备</p>
+        <h3>记忆按身份分桶，检索按租户隔离</h3>
+        <p>
+          每个人的记忆写进自己那一格，取用时按租户过滤 —— 这是数据面强制，不是界面上藏起来。
+          保留期可以自己配，到期就不再被想起；要彻底清掉，一键清空。
+        </p>
+        <p class="card-en">Memories are bucketed per identity and filtered per tenant; retention is configurable and erasable.</p>
+      </article>
+
+      <article class="card">
+        <p class="card-tag ok">承载级实现已在</p>
+        <h3>零信任那条路，服务端那一半已经在了</h3>
+        <p>
+          大脑那张面可以双面挂载：回环给本机用，零信任面给局域网外的设备。
+          <strong>承载形态（传输层）已在仓内并跑过</strong>；零信任网络本身还需要真实 controller 与 edge router 才能验。
+        </p>
+        <p class="card-en">The zero-trust transport is implemented and exercised; the network itself is not yet verified end to end.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ── 用户故事场景 ─────────────────────────────────────── -->
+<section class="section section-alt" id="stories">
+  <div class="wrap">
+    <h2>一家人的五种用法 <span class="h2-en">Five scenarios</span></h2>
+    <p class="section-intro">
+      绿色的已经落在已提交的代码里；<span class="tag planned">规划中</span> 的部分设计已定稿、代码还没写 ——
+      我们把它放在这里，是因为它确实是接下来的方向，但今天还不能用。
+    </p>
+
+    <ol class="stories">
+      <li class="story">
+        <p class="story-head">
+          <span class="story-id">US-01</span>
+          <span class="story-title">家里的高配电脑先把模型准备好</span>
+          <span class="tag ok">已具备</span>
+        </p>
+        <p class="story-role">角色：家里那台高配电脑的主人（带宽好、有独显）。</p>
+        <p class="story-pain">痛点：几十个 G 从公网拉，断了要重来；家里人的手机各拉一遍，带宽被抢光。</p>
+        <p class="story-value">价值：不下重复的、也不下慢的；断了能接着下；下完不等重启。</p>
+        <p class="story-plan">
+          <span class="tag planned">规划中</span>
+          局域网内直接从那台机器取模型文件（设计已定稿，代码未实现）。
+        </p>
+      </li>
+
+      <li class="story">
+        <p class="story-head">
+          <span class="story-id">US-02</span>
+          <span class="story-title">把高配电脑当全家的推理机</span>
+          <span class="tag planned">规划中</span>
+        </p>
+        <p class="story-role">角色：想省流量的家人（手机性能一般、不想在自己设备上跑模型）。</p>
+        <p class="story-pain">痛点：各自在手机上跑推理，机器发热、速度慢，手机流量跑得精光。</p>
+        <p class="story-value">价值：算力集中在家里那台机器，手机只当终端。</p>
+        <p class="story-plan">
+          今天能做的：把「大脑地址」改到家里那台机器，由你自己填。
+          <span class="tag planned">规划中</span>
+          跨网络推理路由、配对授权与网络白名单（设计已定稿，代码未实现）。
+        </p>
+      </li>
+
+      <li class="story">
+        <p class="story-head">
+          <span class="story-id">US-03</span>
+          <span class="story-title">记忆按身份分桶，检索按租户隔离</span>
+          <span class="tag ok">已具备</span>
+        </p>
+        <p class="story-role">角色：在意隐私的家庭成员（自己的日记、账号、就医记录都在 shadow 里）。</p>
+        <p class="story-pain">痛点：共用一台机器时，某个人的私密记录被召回进另一个人的对话里。</p>
+        <p class="story-value">价值：各记各的，检索侧按租户过滤。</p>
+        <p class="story-plan">
+          <span class="tag planned">规划中</span>
+          海马体再分「公共记忆区／私人记忆区」，并让注入侧按可见域二次过滤（设计已定稿，代码未实现）。
+        </p>
+      </li>
+
+      <li class="story">
+        <p class="story-head">
+          <span class="story-id">US-04</span>
+          <span class="story-title">记忆记多久自己说了算，也能一键清空</span>
+          <span class="tag ok">已具备</span>
+        </p>
+        <p class="story-role">角色：介意记忆留太久的家人。</p>
+        <p class="story-pain">痛点：不知道 shadow 到底记了什么、记多久；想清空又怕「删了一半」。</p>
+        <p class="story-value">价值：「多久遗忘」自己配；到期就不再被想起，并从存储里删掉；一键清空。</p>
+      </li>
+
+      <li class="story">
+        <p class="story-head">
+          <span class="story-id">US-05</span>
+          <span class="story-title">零信任那条路</span>
+          <span class="tag planned">规划中</span>
+        </p>
+        <p class="story-role">角色：手机性能不够、也不想在自己设备上开脑子的家人。</p>
+        <p class="story-pain">痛点：手机跑不动大模型；装了 App 却每句话都要等、风扇呼呼转。</p>
+        <p class="story-value">价值：手机只当终端，脑子在别处。</p>
+        <p class="story-plan">
+          承载级实现已在（服务端双面挂载）。
+          <span class="tag planned">规划中</span>
+          零信任网络的身份签发流程，以及不可用时的显式失败（设计已定稿，代码未实现）。
+        </p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<!-- ── 下载 ─────────────────────────────────────────────── -->
+<section class="section" id="download">
+  <div class="wrap">
+    <h2>下载 <span class="h2-en">Download</span></h2>
+    <p class="section-intro">
+      桌面端与移动端都在同一个仓库的
+      <a href="https://github.com/iBLOC/shadow/releases/latest">Releases 页面</a>，一个下载入口。
+    </p>
+
+    <table class="dl-table">
+      <caption class="sr-only">各平台的安装包与说明</caption>
+      <thead>
+        <tr><th scope="col">平台 / Platform</th><th scope="col">文件 / File</th><th scope="col">说明 / Notes</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Windows</td><td><code>*.msi</code></td><td>安装包（推荐）</td></tr>
+        <tr><td>macOS</td><td><code>*.dmg</code></td><td>Apple Silicon / Intel 通用</td></tr>
+        <tr><td>Linux</td><td><code>*.deb</code> · <code>*.AppImage</code> · <code>*.rpm</code></td><td>依发行版挑</td></tr>
+        <tr><td>Android</td><td><code>*.apk</code></td><td>按 ABI 分包</td></tr>
+      </tbody>
+    </table>
+
+    <div class="mirror">
+      <h3>模型从哪儿拿 <span class="h3-en">Where models come from</span></h3>
+      <p>
+        模型权重优先从<strong>魔搭（ModelScope）</strong>下载，其次 <code>hf-mirror</code>，再次 Hugging Face。
+        下载走断点续传；下载完成后按 sha256 校验权重对不对得上。
+      </p>
+      <p class="card-en">Model weights prefer ModelScope, then hf-mirror, then Hugging Face — resumable, sha256-verified.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ── 安全与隐私口径 ───────────────────────────────────── -->
+<section class="section section-alt" id="privacy">
+  <div class="wrap">
+    <h2>安全与隐私，怎么说才准确 <span class="h2-en">Security &amp; privacy, stated precisely</span></h2>
+    <p class="section-intro">
+      我们只写已经落在代码里的机制，不写那种没法兑现的绝对化承诺。
+    </p>
+
+    <ul class="privacy-list">
+      <li>
+        <h3>记忆按租户隔离过滤</h3>
+        <p>
+          记忆按身份（persona／租户）分桶写、按租户过滤检索，是<strong>数据面强制</strong>的 ——
+          写在存储层的列与查询谓词里，不是界面上的藏与不藏。
+        </p>
+      </li>
+      <li>
+        <h3>保留期可配，到期真删</h3>
+        <p>
+          「记多久」是你自己配的。到期之后它不再被想起，<strong>并且从存储里删掉</strong> ——
+          不是「不召回但还躺在盘上」。
+        </p>
+      </li>
+      <li>
+        <h3>要清就一次清干净</h3>
+        <p>
+          设置里有「完全清空」入口，要手打确认才触发 —— 避免误触，也避免「界面说清了、盘上还在」。
+        </p>
+      </li>
+      <li>
+        <h3>已知的一处缺口，我们写在这里</h3>
+        <p>
+          海马体里有一处<strong>已登记的跨租户回落</strong>：某些按 id 取记录的接口，在本租户没命中时会回落去扫所有租户。
+          也就是说，<strong>今天还不能承诺记忆不会跨租户外流</strong>。这一条正在修，
+          在修好之前，我们不会用绝对化的说法。
+        </p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<!-- ── 路线图 ───────────────────────────────────────────── -->
+<section class="section" id="roadmap">
+  <div class="wrap">
+    <h2>路线图 <span class="h2-en">Roadmap</span></h2>
+    <p class="section-intro">
+      下面每一项都标着 <span class="tag planned">规划中</span>。
+      设计的形状已经定稿并落到仓内文档里，<strong>代码还没写</strong> —— 所以它们不是今天的能力。
+    </p>
+    <ul class="roadmap-list">
+      <li><span class="tag planned">规划中</span> 局域网内从家里那台机器取模型文件 —— 一家人只下一份。</li>
+      <li><span class="tag planned">规划中</span> 跨网络推理路由 —— 全家共用家里那台机器算。</li>
+      <li><span class="tag planned">规划中</span> 记忆的公共区／私人区划分，以及注入侧的二次过滤。</li>
+      <li><span class="tag planned">规划中</span> 共享授权：能力项 × 网络身份 × 对端身份 的三元组绑定，换网络即失效。</li>
+      <li><span class="tag planned">规划中</span> 零信任身份签发流程，以及不可用时的显式失败。</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ── 证据出处 ─────────────────────────────────────────── -->
+<section class="section section-alt" id="evidence">
+  <div class="wrap">
+    <h2>每条承诺的出处 <span class="h2-en">Where each claim comes from</span></h2>
+    <p class="section-intro">
+      这一页上方的每一条「已具备」，都对着<strong>已提交</strong>的代码核过。下面是出处，便于你自己复核。
+    </p>
+    <table class="evidence-table">
+      <caption class="sr-only">每条对外承诺对应的仓库、提交与代码位置</caption>
+      <thead>
+        <tr><th scope="col">承诺 / Claim</th><th scope="col">仓库 · 提交</th><th scope="col">代码位置</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>模型走国内镜像</td>
+          <td>neuron · <code>bc3b5dc</code></td>
+          <td><code>src/models/supported.rs:66</code> — <code>SOURCE_PRIORITY = ["modelscope","hf-mirror","huggingface"]</code></td>
+        </tr>
+        <tr>
+          <td>断点续传</td>
+          <td>neuron · <code>bc3b5dc</code></td>
+          <td><code>src/models/resumable.rs</code> — HTTP <code>Range</code> 续传 ＋ <code>.part</code> 游标</td>
+        </tr>
+        <tr>
+          <td>权重 sha256 校验</td>
+          <td>shadow · <code>ed29c917</code></td>
+          <td><code>scripts/neuron-bundled-models.json</code> ＋ <code>scripts/fetch-bundled-models.mjs</code> — 对不上就删掉并以退出码 2 失败</td>
+        </tr>
+        <tr>
+          <td>「大脑地址」可配可持久化（桌面端）</td>
+          <td>shadow · <code>ed29c917</code></td>
+          <td><code>shadow-desktop/src/stores/telencephalonStore.ts:90</code> — <code>setBaseUrl</code> 同步 client ＋ <code>onRehydrateStorage</code> 重启复原</td>
+        </tr>
+        <tr>
+          <td>「大脑地址」可配可持久化（移动端）</td>
+          <td>shadow · <code>ed29c917</code></td>
+          <td><code>shadow-mobile/lib/providers/telencephalon_provider.dart:275</code> — <code>setBaseUrl</code> ＋ 同步 client</td>
+        </tr>
+        <tr>
+          <td>记忆按身份分桶</td>
+          <td>hippocampus · <code>bac063c</code></td>
+          <td><code>hippocampus-storage/src/lance/dataset.rs</code> — <code>tenant_id</code> 是 NOT NULL 顶层列，谓词下推</td>
+        </tr>
+        <tr>
+          <td>检索按租户隔离</td>
+          <td>hippocampus · <code>bac063c</code></td>
+          <td><code>hippocampus-core/src/hybrid_rag/engine.rs:637</code> — 检索体必带 <code>tenant_id</code></td>
+        </tr>
+        <tr>
+          <td>保留期可配 ＋ 到期真删</td>
+          <td>shadow · <code>ed29c917</code></td>
+          <td><code>scripts/check-memory-retention.mjs</code> — 8 条判据（配置面／召回过滤／列表过滤／真删）</td>
+        </tr>
+        <tr>
+          <td>一键清空入口</td>
+          <td>shadow · <code>ed29c917</code></td>
+          <td>提交 <code>236b160a</code>（两端设置界面）＋ <code>54e1605f</code>（桌面端核按钮与打字确认）</td>
+        </tr>
+        <tr>
+          <td>零信任承载级实现</td>
+          <td>encephalon · <code>befc606</code></td>
+          <td><code>src/ziti.rs</code> — 模块头「形态：双面挂载」；同文件自陈「零信任网络本身一次都没跑过」</td>
+        </tr>
+        <tr>
+          <td>已登记的跨租户回落（缺口）</td>
+          <td>hippocampus · <code>bac063c</code></td>
+          <td><code>hippocampus-server/src/auth.rs:86</code> — <code>GraphDecisionStore::get</code> 回落扫所有租户</td>
+        </tr>
+        <tr>
+          <td>局域网发现整条链已删除</td>
+          <td>shadow · <code>ed29c917</code></td>
+          <td>删除提交 <code>bb3aaa1e</code>；负向锚 <code>scripts/check-lan-discovery.mjs</code>（10 条判据）</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="section-intro">
+      完整的状态口径与差距清单见仓内
+      <a href="https://github.com/iBLOC/shadow/blob/master/docs/superpowers/landing/2026-12-11-landing-user-stories-family-lan-sharing.md">用户故事文档</a>。
+    </p>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap foot-grid">
+    <div>
+      <h2 class="foot-title">Shadow（影）</h2>
+      <p class="foot-line">每个人的影子 / A personal agent for everyone</p>
+    </div>
+    <div>
+      <h3 class="foot-h">开源 / License</h3>
+      <p class="foot-line"><a href="https://github.com/iBLOC/shadow/blob/master/LICENSE">Apache License 2.0</a></p>
+    </div>
+    <div>
+      <h3 class="foot-h">仓库 / Repository</h3>
+      <p class="foot-line"><a href="https://github.com/iBLOC/shadow">github.com/iBLOC/shadow</a></p>
+    </div>
+    <div>
+      <h3 class="foot-h">文档 / Docs</h3>
+      <p class="foot-line">
+        <a href="https://github.com/iBLOC/shadow/blob/master/README.md">README</a> ·
+        <a href="https://github.com/iBLOC/shadow/blob/master/AGENTS.md">AGENTS.md</a> ·
+        <a href="https://github.com/iBLOC/shadow/blob/master/docs/superpowers/architecture/INDEX.md">架构索引</a>
+      </p>
+    </div>
+  </div>
+  <div class="wrap">
+    <p class="foot-note">
+      本页只描述已提交代码里存在的行为；标着「规划中」的部分设计已定稿、代码未实现。
+      本页无第三方脚本、无外部字体、无埋点。
+    </p>
+  </div>
+</footer>
+
+<script src="main.js"></script>
+</body>
+</html>

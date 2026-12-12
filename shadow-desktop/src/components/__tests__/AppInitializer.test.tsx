@@ -44,7 +44,7 @@ const tauri = vi.hoisted(() => ({ flag: false }));
 
 vi.mock('../../lib/platform', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/platform')>();
-  return { ...actual, isTauri: () => tauri.flag, prefrontalUrl: () => 'http://telencephalon.test' };
+  return { ...actual, isTauri: () => tauri.flag, prefrontalUrl: () => 'http://encephalon.test' };
 });
 
 // ⚠️ admin token 在 web 形态拿不到 ⇒ 免掉 @tauri-apps 的 import。
@@ -56,9 +56,9 @@ vi.mock('../../lib/adminToken', () => ({
 
 // ⚠️⚠️ 端脑面的 base 取自 **client**（用户可配的地址）—— 这一发与
 // 「列表」必须打**同一台**端脑。
-vi.mock('../../lib/telencephalonClient', () => ({
-  telencephalonClient: {
-    getBaseUrl: () => 'http://telencephalon.test',
+vi.mock('../../lib/encephalonClient', () => ({
+  encephalonClient: {
+    getBaseUrl: () => 'http://encephalon.test',
     getApiKey: () => undefined,
     // ⚠️ 本地模型那发走 readHeaders()（门罩整张面）⇒ mock 缺了它
     // ⇒ TypeError 被 catch 吞掉 ⇒ 一发都没发出去 ⇒ ⇒ 断言全红。
@@ -72,20 +72,20 @@ vi.mock('../../lib/telencephalonClient', () => ({
 // ⇒ ⇒ 测试环境里那叫「连不上」⇒ ⇒ 门一直挡着 ⇒ ⇒ 下面那些
 // 「配没配好模型」的判据**永远等不到 child** ⇒ ⇒ 全红（而那不是缺陷，
 // 是我没给替身 ⇒ ⇒ **失败长得像实现坏了**）。
-vi.mock('../../stores/telencephalonStore', () => ({
-  useTelencephalonStore: Object.assign(
+vi.mock('../../stores/encephalonStore', () => ({
+  useEncephalonStore: Object.assign(
     (sel: (s: unknown) => unknown) => sel({ status: 'running' }),
     {
       getState: () => ({
         status: 'running',
         error: null,
         // ⚠️ 门的探活要**地址**（用户可配的那一个）。
-        connection: { baseUrl: 'http://telencephalon.test', apiKey: '' },
+        connection: { baseUrl: 'http://encephalon.test', apiKey: '' },
         refreshStatus: async () => {},
       }),
     },
   ),
-  useTelencephalonConnected: () => true,
+  useEncephalonConnected: () => true,
 }));
 
 import { AppInitializer } from '../AppInitializer';
@@ -115,7 +115,7 @@ const brain = vi.hoisted(() => ({
  * ⇒ ⇒ 「本地模型那一发打去了哪张面」**测不出来**
  * ⇒ ⇒ 断言⑤（云问不到 + 本地有模型 ⇒ 不踢）在**base 打错**时**照样绿**
  * ⇒ ⇒ 断言没有分辨力（这是反向验证当场抓到的）。
- * ⇒ ⇒ 现在：`neuron.test` 的 `/v1/models` 回 200，`telencephalon.test` 的**同一条
+ * ⇒ ⇒ 现在：`neuron.test` 的 `/v1/models` 回 200，`encephalon.test` 的**同一条
  * 路由**回 404 —— **端脑面上确实没有它**。
  */
 let replies: Array<[string, Reply]> = [];
@@ -123,14 +123,14 @@ let replies: Array<[string, Reply]> = [];
 const fetchMock = vi.fn(async (input: unknown) => {
   const url = String(input);
   // ⚠️ **大脑探活**（形态决定打哪条路 ⇒ 两种都认）。
-  if (url.includes('/.well-known/agent.json') || url.includes('/api/telencephalon/status')) {
+  if (url.includes('/.well-known/agent.json') || url.includes('/api/encephalon/status')) {
     brain.probes += 1;
     if (brain.mode === 'throw') throw new Error('network down');
     if (brain.mode === 'hang') return new Promise<Response>(() => {}); // 永远不答
     return {
       ok: brain.status >= 200 && brain.status < 300,
       status: brain.status,
-      json: async () => ({ id: 'telencephalon' }),
+      json: async () => ({ id: 'encephalon' }),
       text: async () => 'brain said no',
     } as unknown as Response;
   }
@@ -179,8 +179,8 @@ describe('AppInitializer —— 「有没有配好模型」', () => {
   it('① 问不到（云那半 401）⇒ **不**把用户踢回 /onboarding', async () => {
     // ⚠️ 这就是**门一上之后 web 部署的常态**：没有 admin token ⇒ 401。
     replies = [
-      ['http://telencephalon.test/models/providers', { status: 401 }],
-      ['http://telencephalon.test/v1/models', { status: 404 }],
+      ['http://encephalon.test/models/providers', { status: 401 }],
+      ['http://encephalon.test/v1/models', { status: 404 }],
     ];
     renderInit();
     await settled();
@@ -189,8 +189,8 @@ describe('AppInitializer —— 「有没有配好模型」', () => {
 
   it('①b 端脑那几发问不到（fetch 直接抛）⇒ 也是「问不到」⇒ **不**踢', async () => {
     replies = [
-      ['http://telencephalon.test/models/providers', { status: 0, throws: 'network down' }],
-      ['http://telencephalon.test/v1/models', { status: 404 }],
+      ['http://encephalon.test/models/providers', { status: 0, throws: 'network down' }],
+      ['http://encephalon.test/v1/models', { status: 404 }],
     ];
     renderInit();
     await settled();
@@ -199,8 +199,8 @@ describe('AppInitializer —— 「有没有配好模型」', () => {
 
   it('② 确认没配（云 200 且空 + 本地 200 且空）⇒ 仍然踢回 /onboarding（引导不能丢）', async () => {
     replies = [
-      ['http://telencephalon.test/models/providers', { status: 200, body: [] }],
-      ['http://telencephalon.test/v1/models', { status: 200, body: { data: [] } }],
+      ['http://encephalon.test/models/providers', { status: 200, body: [] }],
+      ['http://encephalon.test/v1/models', { status: 200, body: { data: [] } }],
     ];
     renderInit();
     await settled();
@@ -209,8 +209,8 @@ describe('AppInitializer —— 「有没有配好模型」', () => {
 
   it('③ 配好了（云 200 且非空）⇒ 不踢', async () => {
     replies = [
-      ['http://telencephalon.test/models/providers', { status: 200, body: [{ id: 'p1' }] }],
-      ['http://telencephalon.test/v1/models', { status: 200, body: { data: [] } }],
+      ['http://encephalon.test/models/providers', { status: 200, body: [{ id: 'p1' }] }],
+      ['http://encephalon.test/v1/models', { status: 200, body: { data: [] } }],
     ];
     renderInit();
     await settled();
@@ -219,24 +219,24 @@ describe('AppInitializer —— 「有没有配好模型」', () => {
 
   it('④ 本地模型那一发也打**大脑那张面**（neuron 路由挂在端脑面的根上）', async () => {
     replies = [
-      ['http://telencephalon.test/models/providers', { status: 401 }],
-      ['http://telencephalon.test/v1/models', { status: 200, body: { data: [{ available: true }] } }],
+      ['http://encephalon.test/models/providers', { status: 401 }],
+      ['http://encephalon.test/v1/models', { status: 200, body: { data: [{ available: true }] } }],
     ];
     renderInit();
     await settled();
 
     const urls = fetchMock.mock.calls.map((c) => String(c[0]));
-    expect(urls.some((u) => u.startsWith('http://telencephalon.test/v1/models'))).toBe(true);
+    expect(urls.some((u) => u.startsWith('http://encephalon.test/v1/models'))).toBe(true);
     expect(urls.some((u) => u.startsWith('http://neuron.test'))).toBe(false);
     // ⚠️ 云那半打的是**端脑面**（providers 面在端脑上）。
-    expect(urls.some((u) => u.startsWith('http://telencephalon.test/models/providers'))).toBe(true);
+    expect(urls.some((u) => u.startsWith('http://encephalon.test/models/providers'))).toBe(true);
   });
 
   it('⑤ 云问不到、但本地有模型 ⇒ 算「配好了」⇒ 不踢', async () => {
     // ⚠️ 这一条在**修 base 之前**是做不到的：本地那发恒 404 ⇒ hasLocal 恒 false。
     replies = [
-      ['http://telencephalon.test/models/providers', { status: 401 }],
-      ['http://telencephalon.test/v1/models', { status: 200, body: { data: [{ available: true }] } }],
+      ['http://encephalon.test/models/providers', { status: 401 }],
+      ['http://encephalon.test/v1/models', { status: 200, body: { data: [{ available: true }] } }],
     ];
     renderInit();
     await settled();

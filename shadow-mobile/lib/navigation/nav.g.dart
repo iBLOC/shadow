@@ -74,7 +74,7 @@ const mobileNavTabs = <NavTab>[
     route: '/manage',
     icon: Icons.auto_awesome,
     kind: 'container',
-    alsoRoutes: ['/models', '/providers', '/mcp', '/skills', '/agents', '/resources', '/prompt-settings', '/telencephalon', '/settings', '/flows', '/ontology'],
+    alsoRoutes: ['/models', '/providers', '/mcp', '/skills', '/agents', '/resources', '/prompt-settings', '/encephalon', '/settings', '/flows', '/ontology'],
   ),
 ];
 
@@ -174,8 +174,8 @@ String navLabel(AppLocalizations l10n, String labelKey) {
       return l10n.surfaceSkills;
     case 'surface.tasks':
       return l10n.surfaceTasks;
-    case 'surface.telencephalon':
-      return l10n.surfaceTelencephalon;
+    case 'surface.encephalon':
+      return l10n.surfaceEncephalon;
     case 'surface.trace':
       return l10n.surfaceTrace;
     case 'surface.voice':

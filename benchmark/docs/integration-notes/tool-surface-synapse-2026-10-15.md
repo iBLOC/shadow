@@ -8,7 +8,7 @@
 
 ## 完成项
 
-`telencephalon/crates/synapse/src/tools/mod.rs`（旧骨架 → 完整实现，~700 行）：
+`encephalon/crates/synapse/src/tools/mod.rs`（旧骨架 → 完整实现，~700 行）：
 
 - 沉淀 `Tool` trait + 5 支撑类型（`ToolError` / `ToolOutput` / `ToolMetadata` /
   `ToolRateLimitConfig` / `ToolDomain` / `ApprovalRequirement` / `ApprovalContext`）

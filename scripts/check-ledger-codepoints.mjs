@@ -405,7 +405,7 @@ function selfTest() {
   const phBadR = checkText(phBad);
   check('落笔占位符没替换 ⇒ 恰好 1 条红（unresolved-placeholder）',
     phBadR.out.length === 1 && phBadR.v.placeholders.length === 1, JSON.stringify(phBadR.out));
-  const phLegal = ['# PROJECT KNOWLEDGE BASE', '', headReal(G_32FF, '32FF', G_32FF) + '\n② 路径 `src/lib/__tests__/x.test.ts` ／宏 `__cmd__` ／占位 `__VITEST__` ／旧键 `__media__` ／环境变量 `__SHADOW_TELENCEPHALON_AVAILABLE__`。'].join('\n');
+  const phLegal = ['# PROJECT KNOWLEDGE BASE', '', headReal(G_32FF, '32FF', G_32FF) + '\n② 路径 `src/lib/__tests__/x.test.ts` ／宏 `__cmd__` ／占位 `__VITEST__` ／旧键 `__media__` ／环境变量 `__SHADOW_ENCEPHALON_AVAILABLE__`。'].join('\n');
   check('**合法**的 `__xxx__` token（`__tests__`／`__cmd__`／`__VITEST__`／`__media__`）⇒ 零违规（R8 不误报）',
     checkText(phLegal).out.length === 0, JSON.stringify(checkText(phLegal).out));
   // ⚠️⚠️ **R9（占号声明写成了解析不出来的样子）** —— 2026-11-17 实测入库：

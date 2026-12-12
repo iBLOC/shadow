@@ -67,14 +67,18 @@ describe('局域网发现 —— 整条删除（负向锚点）', () => {
   });
 
   it('脑面只绑回环：没有通配地址、没有自报、没有读那个开关', () => {
-    const http = codeOf(read('src-tauri/src/telencephalon_http.rs'));
+    const http = codeOf(read('src-tauri/src/encephalon_http.rs'));
     expect(http).not.toContain('Ipv4Addr::UNSPECIFIED');
     expect(http).not.toContain('advertise_brain');
     expect(http).not.toContain('lan_discovery_config');
-    // ⚠️ **默认地址仍然是回环 60080**（暴露面闸钉着的那一行）—— 删的是
+    // ⚠️ **默认地址是回环 + 端口 0**（暴露面闸钉着的那一行）—— 删的是
     // 「宽绑这一档」，不是「回环」本身。
+    // ⚠️ **端口 0** ＝ 由系统当场分配 ⇒ ⇒ 那个口上坐的**只可能是我们自己**
+    // ⇒ ⇒ 不再与本机 60080 上那台**真的端脑面**正面撞车。
     expect(http).toContain('Ipv4Addr::LOCALHOST');
-    expect(http).toContain('60080');
+    expect(http).toMatch(/BIND_ADDR[^;]*LOCALHOST[^;]*,\s*0\s*\)/);
+    // ⚠️ **不许**再出现任何写死的端口常量（60080 已被实测证明会撞车）。
+    expect(http).not.toContain('60080');
   });
 
   it('mdns 只剩共鸣那一族：浏览路径活着，brain 自报没了', () => {

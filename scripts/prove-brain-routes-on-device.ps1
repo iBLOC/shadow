@@ -12,10 +12,10 @@
 #
 # ## 判据（对着真实客户端与门策略，不猜）
 #
-#   · GET  /api/telencephalon/lobes/capability-defaults   —— 读门（X-Shadow-Key）
-#   · GET  /api/telencephalon/notifications               —— 读门
-#   · POST /api/telencephalon/notifications/ack           —— 写门（X-Admin-Token）
-#   · POST /api/telencephalon/tasks/{id}/update           —— 写门
+#   · GET  /api/encephalon/lobes/capability-defaults   —— 读门（X-Shadow-Key）
+#   · GET  /api/encephalon/notifications               —— 读门
+#   · POST /api/encephalon/notifications/ack           —— 写门（X-Admin-Token）
+#   · POST /api/encephalon/tasks/{id}/update           —— 写门
 #
 # ## ⚠️ 为什么不能只看状态码
 #
@@ -99,10 +99,10 @@ function Probe($name, $method, $path, $body) {
 
 Say '--- 四条路由的真机读数 ---'
 $all = @(
-  (Probe 'capability-defaults' 'GET'  '/api/telencephalon/lobes/capability-defaults' $null),
-  (Probe 'notifications'       'GET'  '/api/telencephalon/notifications' $null),
-  (Probe 'notifications-ack'   'POST' '/api/telencephalon/notifications/ack' '{"ids":[]}'),
-  (Probe 'tasks-update'        'POST' '/api/telencephalon/tasks/probe-nonexistent-id/update' '{"status":"done"}')
+  (Probe 'capability-defaults' 'GET'  '/api/encephalon/lobes/capability-defaults' $null),
+  (Probe 'notifications'       'GET'  '/api/encephalon/notifications' $null),
+  (Probe 'notifications-ack'   'POST' '/api/encephalon/notifications/ack' '{"ids":[]}'),
+  (Probe 'tasks-update'        'POST' '/api/encephalon/tasks/probe-nonexistent-id/update' '{"status":"done"}')
 )
 
 # ---- 3. 判据：路由「在」≠「空体 404」 --------------------------------------

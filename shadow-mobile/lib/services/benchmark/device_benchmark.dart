@@ -41,7 +41,7 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
 import '../output_judge.dart';
-import '../telencephalon/telencephalon_client.dart';
+import '../encephalon/encephalon_client.dart';
 import 'device_info.dart';
 
 /// 「这一档跑不起来」—— 端脑没起来 / 端口未知。

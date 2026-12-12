@@ -34,7 +34,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     // ⚠️ **端脑的门要凭据**（2026-11-05 真机实测）—— E2E 里那两条 lobe 配置
     //    PATCH 之所以 401，是**头名与钥匙两处都错**：spec 发的是 `X-Admin-Key`，
-    //    而端脑只认 `x-admin-token`（`telencephalon/src/security/api_key.rs`）；
+    //    而端脑只认 `x-admin-token`（`encephalon/src/security/api_key.rs`）；
     //    且独立 server 的 admin 钥匙**默认是空** ⇒ ⇒ 端脑侧 **fail-closed**。
     // ⇒ ⇒ 这里把**同一把**钥匙同时给 admin 面与 shadow 读门（端脑那侧
     //    `standalone_shadow_key()` 回落 admin token ⇒ ⇒ 配了 admin 钥匙之后

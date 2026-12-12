@@ -11,7 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'shadow_key.dart';
 
 /// 端脑那两份派生的域分隔符 —— 与
-/// `telencephalon::security::identity` 里的常量**逐字节一致**。
+/// `encephalon::security::identity` 里的常量**逐字节一致**。
 ///
 /// ⚠️ 这里**重写一遍**是有意的：它是一份**独立实现**。端脑用 Rust 算
 /// 人格，这里用 Dart 算 —— 两边算出**同一个人格**，才说明「导出的那串码」

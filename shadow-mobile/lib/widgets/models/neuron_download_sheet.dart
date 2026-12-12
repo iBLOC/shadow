@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../generated/l10n/app_localizations.dart';
 import '../../providers/neuron_pull_provider.dart';
 import '../../services/error_reporter.dart';
-import '../../services/telencephalon/telencephalon_client.dart';
+import '../../services/encephalon/encephalon_client.dart';
 import '../../theme/app_colors.dart';
 import 'capability_labels.dart';
 import 'neuron_delete_confirm.dart';

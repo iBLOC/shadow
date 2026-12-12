@@ -120,7 +120,7 @@ jobs:
       #    `release.yml` 的「打 tag 时防线」了）⇒ ⇒ 而**这道闸本身是静态的**
       #    （它判的是文本形状，**不编任何东西**）⇒ ⇒ ⇒ 它不该跟着编译一起搬家
       #    ⇒ ⇒ ⇒ 挪到**本 job**（这里已经把整栈检出来了 ⇒ ⇒ **零额外检出成本**）。
-      #    ⚠️ 它判的四个位置：encephalon / telencephalon / synapse（上面
+      #    ⚠️ 它判的四个位置：encephalon / encephalon / synapse（上面
       #    composite 检出提供）＋ shadow-desktop（shadow 仓自身）⇒ ⇒ 全在位。
       #    ⚠️ 布局：本 job 把 shadow 检在 `shadow/` ⇒ ⇒ 兄弟仓在它**之上**
       #    ⇒ ⇒ 闸的布局 A（`../<name>`）正好命中 ⇒ ⇒ 不落「判不了」。
@@ -131,7 +131,7 @@ jobs:
         run: node shadow/scripts/check-ziti-face.mjs --self-test
 
       # Android 记忆面闸 —— 「**档位不该决定功能可用性**」这一刀的门面。
-      # ⚠️ 它判**端脑**（telencephalon）与**大脑**（encephalon）两个兄弟仓 ⇒ ⇒
+      # ⚠️ 它判**端脑**（encephalon）与**大脑**（encephalon）两个兄弟仓 ⇒ ⇒
       #    必须在本 job（本 job 已 checkout 整套兄弟仓）⇒ ⇒ 布局 A（`../<name>`）
       #    正好命中 ⇒ ⇒ 不落「判不了」。
       # ⚠️ 它守的是**一个删掉的东西**（Android 平台闸 ＋ 构建档位开关）⇒ ⇒ 删漏了
@@ -234,7 +234,7 @@ jobs:
         run: node shadow/scripts/check-memory-reset-surface.mjs --self-test
 
       # 本地模型下载闸 —— 「**手机上真的能把模型下下来、下下来就能用**」这一刀的门面。
-      # ⚠️ 它判 **neuron ＋ 端脑 ＋ 大脑宿主 ＋ 两端客户端**（neuron / telencephalon /
+      # ⚠️ 它判 **neuron ＋ 端脑 ＋ 大脑宿主 ＋ 两端客户端**（neuron / encephalon /
       #    encephalon / shadow-mobile / shadow-desktop）⇒ ⇒ 必须在本 job（本 job 已
       #    checkout 整套兄弟仓）⇒ ⇒ 布局 A/B 都命中 ⇒ ⇒ 不落「判不了」。
       # ⚠️ 七条里两条是**负控**（ModelScope 源不许回潮 one-shot ＋ puller 失败路径
@@ -247,7 +247,7 @@ jobs:
         run: node shadow/scripts/check-neuron-model-download.mjs --self-test
 
       # 叶区直发闸 —— 「**简单一次 ⇒ 直连；长程/定时 ⇒ 前额叶**」这一刀的门面。
-      # ⚠️ 它判**前额叶 ＋ 端脑**（prefrontal / telencephalon）⇒ ⇒ 必须在本 job
+      # ⚠️ 它判**前额叶 ＋ 端脑**（prefrontal / encephalon）⇒ ⇒ 必须在本 job
       #    （本 job 已 checkout 整套兄弟仓）⇒ ⇒ 布局 A/B 都命中 ⇒ ⇒ 不落「判不了」。
       # ⚠️ 它守的是**「直发 seam 这一面」**（出站身份 ＋ 定时任务打到叶区 ＋
       #    dispatch_to_skill 不许分叉复制）⇒ ⇒ 摘掉它编译照样过 ⇒ ⇒ 唯一的
@@ -735,7 +735,7 @@ jobs:
         run: node scripts/run-gate-once.mjs --strict scripts/check-ps1-portability.mjs
 
   # ── YAML 合法性闸 ──────────────────────────────────────────────────
-  # ⚠️ 2026-11-05：兄弟仓 telencephalon 的 workflow 曾因为 step 名里带冒号
+  # ⚠️ 2026-11-05：兄弟仓 encephalon 的 workflow 曾因为 step 名里带冒号
   # （「Cargo check (router-only: …)」却**没加引号**）⇒ ⇒ YAML 解析直接报错
   # ⇒ ⇒ **整个 workflow 起不来**（GitHub 连 job 都进不去）⇒ ⇒ 而 CI 因账号
   # 额度本来就红 ⇒ ⇒ 没人看见 ⇒ ⇒ 病根不是「那行写错了」，是「CI 的 YAML
@@ -856,7 +856,7 @@ jobs:
   # ⇒ 这个 job checkout 所有受管仓 ⇒ 跑 `scripts/check-legacy-residue-all.mjs`
   #    （2026-11-06 改名前：check-cortex-residue-all.mjs）。
   #
-  # ⚠️ 判据（算法）只有一份（shadow 侧今名 scripts/lib/legacy-residue.mjs；telencephalon 副本仍叫 cortex-residue.mjs）⇒ 各仓只提供
+  # ⚠️ 判据（算法）只有一份（shadow 侧今名 scripts/lib/legacy-residue.mjs；encephalon 副本仍叫 cortex-residue.mjs）⇒ 各仓只提供
   #    **数据**（扫哪些目录 + 哪些 token 是真契约）⇒ 不会「一份实现两处写」。
   # ⚠️ 仓清单是**自动发现**的（扫工作区根下带 .git 的目录）⇒ 新仓自动纳入。
   # ⚠️ 未登记的仓 ⇒ **阻断**（「有闸但漏了仓」比「没有闸」更危险）。
@@ -913,13 +913,13 @@ jobs:
       #    **已认证**的 gh api repos/iBLOC/<name> 逐个查过）：
       #      · ibloc-hr-agent      —— 没有 origin（纯本地仓）；
       #      · ibloc-hr-tools      —— origin 指向 gitee.com；
-      #      · telencephalon-verify —— origin 指向 iBLOC/telencephalon（它是端脑的 clone）。
+      #      · telencephalon-verify —— origin 指向 iBLOC/encephalon（它是端脑的 clone）。
       #    ⇒ 无 token 时的 404 **不能当判据**（私有仓也是 404）⇒ 必须认证后查。
       #
       # ⚠️ encephalon **不在这里**：它自己仓里有自己的残留闸 job
       #    （2026-11-06 改名前叫 cortex-residue job）⇒ ⇒ 不重复检出
       #    （它的闸还要 import 端脑仓里的引擎副本）。
-      # ⚠️ 2026-11-05：telencephalon **现在要检出** —— 跨仓闸的**判据 ④**
+      # ⚠️ 2026-11-05：encephalon **现在要检出** —— 跨仓闸的**判据 ④**
       #    （引擎副本一致性）要比对引擎副本（shadow 侧今名 legacy-residue.mjs、
       #    端脑侧仍叫 cortex-residue.mjs）
       #    ⇒ ⇒ 不检出 ⇒ ⇒ 那一格在 CI 上是空的（绿灯但什么都没查）。
@@ -1016,14 +1016,14 @@ jobs:
           path: synapse
           token: ${{ secrets.IBLOC_TOKEN }}
 
-      # ⚠️ telencephalon 只为**判据 ④**（引擎副本一致性）而检出 ⇒ ⇒
+      # ⚠️ encephalon 只为**判据 ④**（引擎副本一致性）而检出 ⇒ ⇒
       #    它**不被本闸扫描**（SELF_OWNED ⇒ ⇒ 自己的闸管自己的残留）
       #    ⇒ ⇒ 检出它只为**比对两份引擎副本** ⇒ ⇒ 那一格才不是空的。
-      - name: Checkout telencephalon
+      - name: Checkout encephalon
         uses: actions/checkout@v7
         with:
-          repository: iBLOC/telencephalon
-          path: telencephalon
+          repository: iBLOC/encephalon
+          path: encephalon
           token: ${{ secrets.IBLOC_TOKEN }}
 
       - name: Checkout temporal

@@ -58,7 +58,7 @@ const NL = String.fromCharCode(10);
 export const RULE_COUNT = 10;
 
 /** **那条路由**（服务端 ＋ 两端客户端必须是**同一个**字面量）。 */
-export const RESET_ROUTE = '/api/telencephalon/hippocampus/admin/memory/reset';
+export const RESET_ROUTE = '/api/encephalon/hippocampus/admin/memory/reset';
 
 /** **那两句口令**（服务端与两端客户端都要认 ⇒ ⇒ 逐字相同）。 */
 export const RESET_PHRASES = ['完全重置', 'RESET ALL'];
@@ -102,7 +102,7 @@ export function evaluate(sources) {
     const deletesRows = seg.includes('delete_memory_by_id');
     const retractsTriples = seg.includes('retract_triple');
     if (!deletesRows || !retractsTriples) {
-      add('R1', 'telencephalon/src/memory_reset.rs',
+      add('R1', 'encephalon/src/memory_reset.rs',
         '重置那一格没有**真删**（缺 `delete_memory_by_id` 或 `retract_triple`）' +
         '⇒ ⇒ 「清空了」只是「不列了」⇒ ⇒ 与「失败长得像成功」同族');
     }
@@ -115,7 +115,7 @@ export function evaluate(sources) {
     const reqIsString = /confirm\s*:\s*String/.test(faces);
     const notBool = !/confirm\s*:\s*bool/.test(faces);
     if (!phrasesIn || !hasFn || !reqIsString || !notBool) {
-      add('R2', 'telencephalon/src/memory_reset.rs ＋ src/api/hippocampus_public.rs',
+      add('R2', 'encephalon/src/memory_reset.rs ＋ src/api/hippocampus_public.rs',
         '服务端**没有逐字认那句口令**（缺那两句字面量／缺 `is_confirmed`／' +
         '请求体里的 `confirm` 不是字符串）⇒ ⇒ 「确认」只剩界面那一层 ⇒ ⇒ ' +
         '一个写坏的客户端**也**能把记忆清光');
@@ -128,7 +128,7 @@ export function evaluate(sources) {
     const noTenantField = !/tenant/i.test(req);
     const derived = reset.includes('hippo_auth()');
     if (!noTenantField || !derived) {
-      add('R3', 'telencephalon/src/memory_reset.rs ＋ src/api/hippocampus_public.rs',
+      add('R3', 'encephalon/src/memory_reset.rs ＋ src/api/hippocampus_public.rs',
         '租户**不是**由身份派生的（请求体里有租户／服务端没走 `hippo_auth()`）' +
         '⇒ ⇒ 一个客户端能指名清别人的桶');
     }
@@ -138,11 +138,11 @@ export function evaluate(sources) {
   {
     const routeInFaces = faces.includes('"' + RESET_ROUTE + '"');
     const keyInHandler = faces.includes('verify_admin_token');
-    const doorOpen = /\/api\/telencephalon\/hippocampus\/admin\/\*\s+\*\s+admin/.test(door);
+    const doorOpen = /\/api\/encephalon\/hippocampus\/admin\/\*\s+\*\s+admin/.test(door);
     if (!routeInFaces || !keyInHandler || !doorOpen) {
-      add('R4', 'telencephalon/src/api/hippocampus_public.rs ＋ src/api/door_policy.txt',
+      add('R4', 'encephalon/src/api/hippocampus_public.rs ＋ src/api/door_policy.txt',
         '这条路由**不在 admin 门后面**（缺路由／缺 handler 里的钥匙校验／' +
-        '门型表里没有 `/api/telencephalon/hippocampus/admin/* * admin`）' +
+        '门型表里没有 `/api/encephalon/hippocampus/admin/* * admin`）' +
         '⇒ ⇒ 核按钮的门形不是「默认关」');
     }
   }
@@ -150,7 +150,7 @@ export function evaluate(sources) {
   // R5 —— **行为级见证在位**
   {
     if (!e2e.includes('a_reset_wipes_the_memories_of_this_tenant')) {
-      add('R5', 'telencephalon/tests/memory_reset_e2e.rs',
+      add('R5', 'encephalon/tests/memory_reset_e2e.rs',
         '「写一条 ⇒ 重置 ⇒ 数得到 0」那条**行为级见证**不在 ⇒ ⇒ 那一格是空的' +
         '也没人知道（形状闸钉不住「重置真的清干净了」）');
     }
@@ -247,7 +247,7 @@ export function evaluate(sources) {
     ];
     for (const [label, ok] of links) {
       if (!ok) {
-        add('R10', '两端客户端 ＋ telencephalon/src/api/hippocampus_public.rs',
+        add('R10', '两端客户端 ＋ encephalon/src/api/hippocampus_public.rs',
           '路径对不上：' + label + ' 没写 `' + RESET_ROUTE + '` ⇒ ⇒ ' +
           '打过去是 **404** ⇒ ⇒ 真机上这一格**根本不存在**（失败长得像成功）');
       }
@@ -259,18 +259,18 @@ export function evaluate(sources) {
 
 /** 跨仓判据源 —— 每个文件一个 key。 */
 const SOURCE_SPECS = [
-  { key: 'resetSrc', repo: 'telencephalon', rel: 'src/memory_reset.rs' },
-  { key: 'facesSrc', repo: 'telencephalon', rel: 'src/api/hippocampus_public.rs' },
-  { key: 'doorPolicySrc', repo: 'telencephalon', rel: 'src/api/door_policy.txt' },
-  { key: 'e2eSrc', repo: 'telencephalon', rel: 'tests/memory_reset_e2e.rs' },
+  { key: 'resetSrc', repo: 'encephalon', rel: 'src/memory_reset.rs' },
+  { key: 'facesSrc', repo: 'encephalon', rel: 'src/api/hippocampus_public.rs' },
+  { key: 'doorPolicySrc', repo: 'encephalon', rel: 'src/api/door_policy.txt' },
+  { key: 'e2eSrc', repo: 'encephalon', rel: 'tests/memory_reset_e2e.rs' },
   { key: 'desktopCardSrc', repo: null, rel: 'shadow-desktop/src/components/settings/MemoryResetCard.tsx' },
   { key: 'desktopPageSrc', repo: null, rel: 'shadow-desktop/src/pages/SettingsPage.tsx' },
-  { key: 'desktopClientSrc', repo: null, rel: 'shadow-desktop/src/lib/telencephalonClient.ts' },
+  { key: 'desktopClientSrc', repo: null, rel: 'shadow-desktop/src/lib/encephalonClient.ts' },
   { key: 'desktopI18nZh', repo: null, rel: 'shadow-desktop/src/i18n/zh-CN.json' },
   { key: 'desktopI18nEn', repo: null, rel: 'shadow-desktop/src/i18n/en-US.json' },
   { key: 'mobileSectionSrc', repo: null, rel: 'shadow-mobile/lib/widgets/settings/memory_reset_section.dart' },
   { key: 'mobilePageSrc', repo: null, rel: 'shadow-mobile/lib/screens/settings_screen.dart' },
-  { key: 'mobileClientSrc', repo: null, rel: 'shadow-mobile/lib/services/telencephalon/telencephalon_client.dart' },
+  { key: 'mobileClientSrc', repo: null, rel: 'shadow-mobile/lib/services/encephalon/encephalon_client.dart' },
   { key: 'mobileArbZh', repo: null, rel: 'shadow-mobile/lib/l10n/app_zh.arb' },
   { key: 'mobileArbEn', repo: null, rel: 'shadow-mobile/lib/l10n/app_en.arb' },
 ];
@@ -307,7 +307,7 @@ export function goodFixtures() {
       '',
       'pub async fn reset_all_memories(',
       '    graph: Option<&Arc<dyn GraphBackend>>,',
-      ') -> Result<ResetOutcome, TelencephalonError> {',
+      ') -> Result<ResetOutcome, EncephalonError> {',
       '    let auth = crate::hippo_store::hippo_auth();',
       '    let tenant = auth.tenant.clone();',
       '    let rows = crate::hippo_store::list_memories_with_limit(',
@@ -332,7 +332,7 @@ export function goodFixtures() {
       'pub fn router(state: AppState) -> Router {',
       '    Router::new()',
       '        .route(',
-      '            "/api/telencephalon/hippocampus/admin/memory/reset",',
+      '            "/api/encephalon/hippocampus/admin/memory/reset",',
       '            post(reset_memory),',
       '        )',
       '}',
@@ -355,7 +355,7 @@ export function goodFixtures() {
       '}',
     ].join(NL),
     doorPolicySrc: [
-      '/api/telencephalon/hippocampus/admin/*         *      admin',
+      '/api/encephalon/hippocampus/admin/*         *      admin',
     ].join(NL),
     e2eSrc: [
       'async fn a_reset_wipes_the_memories_of_this_tenant() {',
@@ -376,7 +376,7 @@ export function goodFixtures() {
     ].join(NL),
     desktopPageSrc: ['<MemoryResetCard />'].join(NL),
     desktopClientSrc: [
-      "'/api/telencephalon/hippocampus/admin/memory/reset',",
+      "'/api/encephalon/hippocampus/admin/memory/reset',",
       'resetAllMemories: async (confirm: string) => {',
     ].join(NL),
     desktopI18nZh: [
@@ -403,7 +403,7 @@ export function goodFixtures() {
     ].join(NL),
     mobilePageSrc: ['children: [MemoryResetSection()],'].join(NL),
     mobileClientSrc: [
-      "'/api/telencephalon/hippocampus/admin/memory/reset',",
+      "'/api/encephalon/hippocampus/admin/memory/reset',",
     ].join(NL),
     mobileArbZh: [
       '{ "memoryResetTitle": "完全重置所有记忆", "memoryResetPhrase": "完全重置",',
@@ -451,8 +451,8 @@ function selfTest() {
       name: 'R-M4 门型表里没有开口 ⇒ 核按钮不是 admin 门',
       key: 'doorPolicySrc',
       text: good.doorPolicySrc.replace(
-        '/api/telencephalon/hippocampus/admin/*         *      admin',
-        '/api/telencephalon/hippocampus/admin/config     *      admin',
+        '/api/encephalon/hippocampus/admin/*         *      admin',
+        '/api/encephalon/hippocampus/admin/config     *      admin',
       ),
       rule: 'R4',
     },
@@ -499,8 +499,8 @@ function selfTest() {
       name: 'R-M10 桌面端把路径打错一个字 ⇒ 真机上这一格 404',
       key: 'desktopClientSrc',
       text: good.desktopClientSrc.replace(
-        '/api/telencephalon/hippocampus/admin/memory/reset',
-        '/api/telencephalon/hippocampus/admin/memory/reset-all',
+        '/api/encephalon/hippocampus/admin/memory/reset',
+        '/api/encephalon/hippocampus/admin/memory/reset-all',
       ),
       rule: 'R10',
     },

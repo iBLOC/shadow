@@ -107,14 +107,14 @@ export function evaluate(sources) {
       if (hits(boot, t) === 0) spawnMissing.push(t);
     }
     if (spawnMissing.length > 0) {
-      add('L1', 'telencephalon/src/boot.rs',
+      add('L1', 'encephalon/src/boot.rs',
         'learner 的 spawn 接线不在场：缺 ' + spawnMissing.join(' / ')
         + ' ⇒ ⇒ 学习管线没有工人（同一族第三案：提醒调度器／巩固器／learner）');
     }
     // ⚠️ **默认开**是这一格的语义：`Default` 里 `flow_learner: true` 缺席 ⇒
     //   宿主没说话时工人也不起 ⇒ 「默认开」是假的。
     if (!/flow_learner:\s*true/.test(boot)) {
-      add('L1', 'telencephalon/src/boot.rs',
+      add('L1', 'encephalon/src/boot.rs',
         '`flow_learner` 的默认值不是 true ⇒ ⇒ 宿主没说话时工人也不起 ⇒ 「默认开」是假的');
     }
   }
@@ -124,7 +124,7 @@ export function evaluate(sources) {
     // ❶ boot 构造路径：tenant 从 hippo_auth 取。
     if (hits(boot, 'hippo_auth()') === 0
       || hits(boot, 'tenant_id:') === 0) {
-      add('L2', 'telencephalon/src/boot.rs',
+      add('L2', 'encephalon/src/boot.rs',
         'boot spawn 时 tenant 没有从 `hippo_auth()` 取 ⇒ ⇒ 与记忆面的 persona 分叉'
         + '（U+380F 的镜像：记忆写 persona、思维定式发 default ⇒ 前额叶按 persona 拉不到）');
     }
@@ -133,12 +133,12 @@ export function evaluate(sources) {
     //   `"default"`（史证）⇒ 不剥注释，尺子被自己的史证顶缸。
     const pubSeg = segBetween(learner, 'fn mental_model_body', 'pub async fn publish_mental_model');
     if (hits(pubSeg, '"tenantId": self.tenant_id') === 0) {
-      add('L2', 'telencephalon/src/flow/learner/mod.rs',
+      add('L2', 'encephalon/src/flow/learner/mod.rs',
         'publish 的 body 不用 `self.tenant_id` ⇒ ⇒ tenant 硬编码回来了（前额叶按 persona 拉不到）');
     }
     // ❸ 字段本身在（摘掉字段＝编译红，这里钉字段在结构体声明里）。
     if (hits(learnerRaw, 'pub tenant_id: String') === 0) {
-      add('L2', 'telencephalon/src/flow/learner/mod.rs',
+      add('L2', 'encephalon/src/flow/learner/mod.rs',
         'LearnerDaemon 没有 `tenant_id` 字段 ⇒ ⇒ tenant 同源那一格没有落点');
     }
   }
@@ -151,11 +151,11 @@ export function evaluate(sources) {
     //   链尾**（换行 ＋ 缩进）⇒ 判不带空白的词元。
     const seg = segBetween(boot, 'if options.flow_learner', '// ── 想法扫描器');
     if (hits(seg, '.self_call_base_url()') === 0) {
-      add('L3', 'telencephalon/src/boot.rs',
+      add('L3', 'encephalon/src/boot.rs',
         'learner 的 LLM 地址不是 `self_call_base_url()` ⇒ ⇒ 可能打到外网或写死的端口');
     }
     if (hits(seg, 'admin_token') === 0) {
-      add('L3', 'telencephalon/src/boot.rs',
+      add('L3', 'encephalon/src/boot.rs',
         'learner 的 LLM 调用没带 admin 凭据 ⇒ ⇒ 自调用那扇门（admin 门）会 403');
     }
   }
@@ -167,15 +167,15 @@ export function evaluate(sources) {
     //   （真跑当场红过一次：在 mod.rs 里找 retain 永远找不到）。
     const tickSeg = segBetween(learner, 'pub async fn tick', 'pub fn spawn');
     if (hits(tickSeg, 'fetch_grouped_recent') === 0) {
-      add('L4', 'telencephalon/src/flow/learner/mod.rs',
+      add('L4', 'encephalon/src/flow/learner/mod.rs',
         'tick 不是先聚合轨迹 ⇒ ⇒ 「零命中零外呼」的成本结构不成立（默认开就站不住）');
     }
     const aggSeg = segBetween(aggregate, 'pub async fn fetch_grouped_recent', 'groups.retain');
     if (!aggSeg || hits(aggregate, 'groups.retain') === 0) {
-      add('L4', 'telencephalon/src/flow/learner/aggregate.rs',
+      add('L4', 'encephalon/src/flow/learner/aggregate.rs',
         '聚合没有按组数量过滤（groups.retain）⇒ ⇒ 不够数的组也会打 LLM ⇒ 定时器轰炸');
     } else if (!/min_count/.test(aggSeg)) {
-      add('L4', 'telencephalon/src/flow/learner/aggregate.rs',
+      add('L4', 'encephalon/src/flow/learner/aggregate.rs',
         'retain 的门槛不是 `min_count`（调用方传的组数下限）⇒ ⇒ 过滤形同虚设');
     }
   }
@@ -242,9 +242,9 @@ function segBetween(src, startMarker, endMarker) {
  * 跨仓判据源 —— **每个文件一个 key**。
  */
 const SOURCE_FILES = {
-  boot: { repo: 'telencephalon', files: ['src/boot.rs'] },
-  learner: { repo: 'telencephalon', files: ['src/flow/learner/mod.rs'] },
-  aggregate: { repo: 'telencephalon', files: ['src/flow/learner/aggregate.rs'] },
+  boot: { repo: 'encephalon', files: ['src/boot.rs'] },
+  learner: { repo: 'encephalon', files: ['src/flow/learner/mod.rs'] },
+  aggregate: { repo: 'encephalon', files: ['src/flow/learner/aggregate.rs'] },
   a2aHandler: { repo: 'prefrontal', files: ['src/server/a2a_handler.rs'] },
   taskClient: { repo: 'prefrontal', files: ['src/cluster/task_client.rs'] },
 };
@@ -288,7 +288,7 @@ function goodFixtures() {
       '            .self_call_base_url();',
       '        let daemon = crate::flow::learner::LearnerDaemon {',
       '            blob,',
-      '            llm_telencephalon_url: self_url,',
+      '            llm_encephalon_url: self_url,',
       '            llm_admin_key: state.admin_token.to_string(),',
       '            model: "qwen3-0.6b".to_string(),',
       '            tenant_id: crate::hippo_store::hippo_auth().tenant,',
@@ -426,7 +426,7 @@ function selfTest() {
           '        let self_url = resolve_bind_http(&bind)' + NL + '            .self_call_base_url();',
           '        let self_url = "https://api.example.com".to_string();',
         )
-        .replace('            llm_telencephalon_url: self_url,', '            llm_telencephalon_url: "https://api.example.com".to_string(),'),
+        .replace('            llm_encephalon_url: self_url,', '            llm_encephalon_url: "https://api.example.com".to_string(),'),
       rule: 'L3',
     },
     {

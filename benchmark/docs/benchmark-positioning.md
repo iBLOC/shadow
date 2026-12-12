@@ -38,9 +38,9 @@
         （OCR/理解/场景描述）= 枕叶跑**
     - encephalon bus 通信
     - 源码锚点：`encephalon/src/acp.rs:14` `pub type BusEvent =
-      telencephalon::a2a::client::TelencephalonStreamEvent`（feature-gated
+      encephalon::a2a::client::EncephalonStreamEvent`（feature-gated
       兼容回退 `serde_json::Value`）——内部 envelope 类型名为 ACP 但在
-      telencephalon feature 启用时复用 A2A 客户端流的实现
+      encephalon feature 启用时复用 A2A 客户端流的实现
     - 子进程委托：prefrontal 内部用 `synapse::acp::AcpClient`
       （prefrontal/src/acp_outbound.rs）启 OpenCode/Claude Code/Codex
       作为 ACP 编码 agent
@@ -64,7 +64,7 @@
       （`voice::router` + `lobes/voice.rs` 配置 `asr_enabled/asr_model:"whisper-1"`）
     - **枕叶负责视觉**：`/v1/visual_qa/...` + `video_source` + `visual_task_admin`
       + `visual_qa_sources_broadcast`（`lib.rs:28-30` `vision_pipeline/visual_qa/visual_task`）
-    - 路由注册：所有 router 在 `telencephalon/src/api/mod.rs:83-` 集中 mount
+    - 路由注册：所有 router 在 `encephalon/src/api/mod.rs:83-` 集中 mount
   - 关键：被测物的内部分发（ACP 调度 lobe + thalamus 推事件）和外部
     协议（A2A 接受 bench 任务 + OpenAI 兼容面接受产品调用）是**多个
     独立可观测点**——一个看 lobe 内部 acp_delegate 链路 + thalamus
@@ -183,7 +183,7 @@ prefrontal serve 注册面曾扩到 10 工具（+Shell/File×3）并测出文件
 
 ### 2026-10-15 真 lobe 注册 + 协议打通实验（链路 100% 通过，prefrontal 端 LLM 解码阻塞）
 
-把大脑 lobe_cache 静态 seed 外的 prefrontal 真 lobe 通过 `POST /api/telencephalon/admin/agents/register` 成功加入（kind=external、url 127.0.0.1:18082、skills=[task_execution, github_search, llm_call]）。修了 3 处 wire 不一致全部落地（已通过 19 个 telencephalon lib 测试含 2 个新单测）：
+把大脑 lobe_cache 静态 seed 外的 prefrontal 真 lobe 通过 `POST /api/encephalon/admin/agents/register` 成功加入（kind=external、url 127.0.0.1:18082、skills=[task_execution, github_search, llm_call]）。修了 3 处 wire 不一致全部落地（已通过 19 个 encephalon lib 测试含 2 个新单测）：
 
 | 修复点 | 旧 | 新 | 验证 |
 |---|---|---|---|

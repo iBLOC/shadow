@@ -22,7 +22,7 @@ import {
 import type {
   NeuronCatalogEntry,
   NeuronPullJob,
-} from '../../../lib/telencephalonClient';
+} from '../../../lib/encephalonClient';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -64,9 +64,9 @@ describe('自动注册 ASR 引擎 —— 引擎名从哪一格来', () => {
         });
       }),
     );
-    const { telencephalonClient } = await import('../../../lib/telencephalonClient');
+    const { encephalonClient } = await import('../../../lib/encephalonClient');
     const spy = vi
-      .spyOn(telencephalonClient.neuron, 'registerModel')
+      .spyOn(encephalonClient.neuron, 'registerModel')
       .mockImplementation(async (req) => {
         calls.push(req);
       });
@@ -104,9 +104,9 @@ describe('自动注册 ASR 引擎 —— 引擎名从哪一格来', () => {
   });
 
   it('❸ **没有 engine_impl ⇒ ⇒ 不注册**（注册面是写门，不许乱发）', async () => {
-    const { telencephalonClient } = await import('../../../lib/telencephalonClient');
+    const { encephalonClient } = await import('../../../lib/encephalonClient');
     const spy = vi
-      .spyOn(telencephalonClient.neuron, 'registerModel')
+      .spyOn(encephalonClient.neuron, 'registerModel')
       .mockImplementation(async () => {});
 
     const r = await registerAsrEngineIfNeeded({

@@ -5,7 +5,7 @@ import '../generated/l10n/app_localizations.dart';
 import '../providers/neuron_pull_provider.dart';
 import '../services/encephalon/encephalon_mobile_provider.dart';
 import '../services/error_reporter.dart';
-import '../services/telencephalon/telencephalon_client.dart';
+import '../services/encephalon/encephalon_client.dart';
 import '../theme/app_colors.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/brain/model_benchmark_sheet.dart';

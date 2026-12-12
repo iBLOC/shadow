@@ -6,7 +6,7 @@ import '../services/database/database_helper.dart';
 import '../services/database/repository_factory.dart';
 import '../services/database/repositories.dart';
 import '../services/database/agent_settings.dart';
-import '../providers/telencephalon_provider.dart';
+import '../providers/encephalon_provider.dart';
 import '../widgets/brain/lobe_model_slots.dart';
 // ⚠️ **全局默认模型**（2026-11-22）—— 用户逐字：「全局默认模型和各agent默认
 // 模型均在Agent页面设置吧」⇒ ⇒ 它与逐叶区那一格**同一页**⇒ ⇒ 能力页那边
@@ -23,7 +23,7 @@ final agentRepositoryProvider = Provider<IAgentRepository>((ref) {
   // ⚠️ 真相源是**端脑面**（叶区登记表）⇒ ⇒ 地址跟着端脑走（内嵌大脑、远端
   // 端脑都自动对）⇒ ⇒ 不再走前额叶方言（那条路端脑**没有** ⇒ 404 ⇒
   // 列表永远是空的 ⇒ 失败长得像成功）。
-  final client = ref.watch(telencephalonClientProvider);
+  final client = ref.watch(encephalonClientProvider);
   return RepositoryFactory.createAgentRepository(client);
 });
 
@@ -396,7 +396,7 @@ class _AgentCard extends ConsumerWidget {
                 ),
               ),
             // ⚠️ **模型槽位按端脑给的表逐叶区渲染**
-            // （`GET /api/telencephalon/lobes/model-slots`）⇒ ⇒ 这一叶区
+            // （`GET /api/encephalon/lobes/model-slots`）⇒ ⇒ 这一叶区
             // **自己**需要哪几档就出现哪几档（前额叶底下不会再冒出「语音
             // 识别 / 语音合成」—— 那正是拿全局 `engine_resolved` 硬套
             // 出来的根因）。

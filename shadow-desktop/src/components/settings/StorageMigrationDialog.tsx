@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Loader2, RefreshCw, XOctagon } from 'lucide-react';
 import { Button, Progress } from '../ui';
-import type { StorageMigrationStatus } from '../../lib/telencephalonClient';
+import type { StorageMigrationStatus } from '../../lib/encephalonClient';
 
 /**
  * **迁移中的阻塞弹窗** —— 搬家没完之前不许操作。

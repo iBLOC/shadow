@@ -9,7 +9,7 @@
  * 状态码 ＋ 请求头** ⇒ ⇒ 它是**请求级取证通道** ⇒ ⇒ 「门有没有收到凭据」
  * **不必**等端脑加请求级日志就能判。
  *
- * · **R1（形状）**：打向端脑**凭据面**（`/shadow/v1/*` ＋ `/api/telencephalon/*`）
+ * · **R1（形状）**：打向端脑**凭据面**（`/shadow/v1/*` ＋ `/api/encephalon/*`）
  *   的请求**必须带** `x-admin-token` 或 `x-shadow-key` ⇒ ⇒ 不带 ⇒ ⇒ 红；
  * · **R2（门）**：那些请求**被答 401** ⇒ ⇒ 红。
  *
@@ -104,7 +104,7 @@ function selfTest() {
   // ✅ 正确形状：带凭据、答 200
   const good = [
     snap('GET', BRAIN + '/shadow/v1/agents', 200, KEY),
-    snap('POST', BRAIN + '/api/telencephalon/agents/temporal/config', 200, KEY),
+    snap('POST', BRAIN + '/api/encephalon/agents/temporal/config', 200, KEY),
   ].join('\n');
 
   // ⚠️ **真实事故夹具** —— 无凭据 + 401（就是旧 run 的形状）
@@ -126,11 +126,16 @@ function selfTest() {
     snap('GET', BRAIN + '/v1/models', 401, {}),
   ].join('\n');
 
-  const g = judgeNetworkText(good);
-  const a = judgeNetworkText(accident);
-  const s = judgeNetworkText(silent);
-  const w = judgeNetworkText(wrongKey);
-  const u = judgeNetworkText(unrelated);
+  // ⚠️ **脑面地址必须显式给出**（2026-12-10 随机端口那一刀）—— 写死一个口
+  //    ⇒ ⇒ 一个都匹配不上 ⇒ ⇒ 零行 ⇒ ⇒ 绿 ⇒ ⇒ **假绿**⇒ ⇒ 所以这里给的是
+  //    **夹具用的口**（真跑时那个口由 CI 用 `--brain-host` 显式给出）。
+  const BRAIN_HOST = '127.0.0.1:60080';
+  const opts = { brainHosts: [BRAIN_HOST] };
+  const g = judgeNetworkText(good, opts);
+  const a = judgeNetworkText(accident, opts);
+  const s = judgeNetworkText(silent, opts);
+  const w = judgeNetworkText(wrongKey, opts);
+  const u = judgeNetworkText(unrelated, opts);
 
   check('正确形状 ⇒ 零违规', violationsOf(g).length === 0, JSON.stringify(violationsOf(g)));
   check('事故夹具 ⇒ 恰好 4 条红（2 无凭据 ＋ 2 个 401）', violationsOf(a).length === 4, String(violationsOf(a).length));
@@ -139,8 +144,11 @@ function selfTest() {
   check('带凭据却被答 401 ⇒ 仍红（门另有规则）', violationsOf(w).length === 1, String(violationsOf(w).length));
   check('别的面 / 被 mock 的 401 ⇒ 不误报', violationsOf(u).length === 0, JSON.stringify(violationsOf(u)));
   check('正控：真实面形状（数组）＋ 带凭据 ⇒ 零违规', violationsOf(g).length === 0, JSON.stringify(violationsOf(g)));
-  check('兼容：对象形状也认', violationsOf(judgeNetworkText(objectShape)).length === 0, JSON.stringify(violationsOf(judgeNetworkText(objectShape))));
-  check('只带非凭据头 ⇒ 仍红（缺凭据 ＋ 401）', violationsOf(judgeNetworkText(otherHeader)).length === 2, String(violationsOf(judgeNetworkText(otherHeader)).length));
+  check('兼容：对象形状也认', violationsOf(judgeNetworkText(objectShape, opts)).length === 0, JSON.stringify(violationsOf(judgeNetworkText(objectShape, opts))));
+  // ⚠️ **没给脑面地址 ⇒ ⇒ 零行**（由调用方判成「判不了」⇒ ⇒ 退出码 2）——
+  //    这一格是「零行 ⇒ 假绿」那个洞的**判据级**钉子。
+  check('没给脑面地址 ⇒ ⇒ 零行（不许当成「合规」）', judgeNetworkText(good).considered === 0, String(judgeNetworkText(good).considered));
+  check('只带非凭据头 ⇒ 仍红（缺凭据 ＋ 401）', violationsOf(judgeNetworkText(otherHeader, opts)).length === 2, String(violationsOf(judgeNetworkText(otherHeader, opts)).length));
 
   console.log(`  判据自检：${pass}/${pass + fail}`);
   return fail === 0;
@@ -148,6 +156,29 @@ function selfTest() {
 
 const arg = process.argv[2];
 if (arg === '--self-test') { process.exit(selfTest() ? 0 : 1); }
+
+/**
+ * 脑面地址 —— **必须显式给出**（2026-12-10 随机端口那一刀）。
+ *
+ * ⚠️ **为什么不许有默认**：脑面的口是**运行时**才有的 ⇒ ⇒ 写死一个口 ⇒ ⇒
+ * ⇒ trace 里那些请求**一个都匹配不上** ⇒ ⇒ 零行 ⇒ ⇒ 闸**绿**⇒ ⇒ **假绿**
+ * ⇒ ⇒ 「没跑过」被说成「跑过了」。⇒ ⇒ 所以：**没给 ⇒ ⇒ 退出码 2**。
+ *
+ * ⇒ ⇒ 两处来源：`--brain-host <host:port>`（可多次）＋ 环境变量
+ * `SHADOW_E2E_ENDBRAIN_URL`（CI 里那台**独立**端脑 server 的地址）。
+ */
+function brainHostsFromArgs(argv) {
+  const out = [];
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--brain-host' && argv[i + 1]) out.push(argv[i + 1]);
+  }
+  const env = process.env.SHADOW_E2E_ENDBRAIN_URL;
+  if (env) {
+    const m = /^https?:\/\/([^/:]+)(?::(\d+))?/.exec(env);
+    if (m) out.push(m[1] + (m[2] ? ':' + m[2] : ''));
+  }
+  return out;
+}
 
 let dir = DEFAULT_DIR;
 const di = process.argv.indexOf('--dir');
@@ -163,7 +194,21 @@ if (files.length === 0) {
   process.exit(0);
 }
 
-const r = judgeFiles(files);
+const brainHosts = brainHostsFromArgs(process.argv);
+if (!brainHosts.length) {
+  console.error('❌ 没有给出脑面地址（--brain-host <host:port> 或 SHADOW_E2E_ENDBRAIN_URL）⇒ ⇒ 判不了（退出码 2）');
+  console.error('   ⇒ 脑面的端口是**运行时**才有的 ⇒ ⇒ 写死一个口 ⇒ ⇒ 一条都匹配不上 ⇒ ⇒ 零行 ⇒ ⇒ 绿 ⇒ ⇒ **假绿**。');
+  process.exit(2);
+}
+
+const r = judgeFiles(files, { brainHosts });
+if (r.considered === 0) {
+  console.error(
+    `❌ 零行 ⇒ ⇒ 判不了（退出码 2）：扫了 ${r.files} 个 trace 文件、${r.total} 条请求，但没有一条落在脑面 host（${brainHosts.join(', ')}）上`
+  );
+  console.error('   ⇒ 零行**不是**「合规」⇒ ⇒ 是「没匹配上」⇒ ⇒ 不装绿、也不判红。');
+  process.exit(2);
+}
 if (r.violations.length === 0) {
   console.log(`✅ 零违规（端脑凭据面请求 ${r.considered} 条：带凭据 ${r.credentialed} 条、无凭据 ${r.missing} 条、401 ${r.unauthorized} 条；扫了 ${r.files} 个 trace 文件）`);
   process.exit(0);

@@ -4,8 +4,8 @@ import '../services/encephalon/encephalon_mobile_provider.dart';
 import '../services/encephalon/encephalon_mobile_service.dart';
 import '../services/identity/tenant_migration.dart';
 import '../services/prefrontal_client.dart';
-import '../services/telencephalon/telencephalon_client.dart';
-import 'telencephalon_provider.dart';
+import '../services/encephalon/encephalon_client.dart';
+import 'encephalon_provider.dart';
 
 /// 「当前是谁」—— 以及**读写哪一份记忆**。
 ///
@@ -94,7 +94,7 @@ const Duration identityTimeout = Duration(seconds: 15);
 
 /// 身份解析 + 租户落地。
 class IdentityNotifier extends StateNotifier<IdentityState> {
-  final TelencephalonClient _telencephalon;
+  final EncephalonClient _encephalon;
   final PrefrontalClient _prefrontal;
 
   /// 嵌入式大脑的服务句柄 —— **导出账号**走它（MethodChannel → JNI）。
@@ -108,7 +108,7 @@ class IdentityNotifier extends StateNotifier<IdentityState> {
   Future<String>? _inflight;
 
   IdentityNotifier(
-    this._telencephalon,
+    this._encephalon,
     this._prefrontal, [
     this._service,
   ]) : super(const IdentityState());
@@ -177,7 +177,7 @@ class IdentityNotifier extends StateNotifier<IdentityState> {
 
   Future<String> _resolveOnce(Duration timeout) async {
     try {
-      final identity = await _telencephalon
+      final identity = await _encephalon
           .getIdentity()
           .timeout(timeout, onTimeout: () => throw Exception(
               'identity timeout after ${timeout.inMilliseconds}ms',
@@ -255,7 +255,7 @@ class IdentityNotifier extends StateNotifier<IdentityState> {
   /// ⇒ 人格变了 ⇒ 租户也得跟着变。不重解析的话，这一轮还写在旧桶里。
   Future<String?> importAccount(String code) async {
     try {
-      await _telencephalon.importAccount(code);
+      await _encephalon.importAccount(code);
       // 强制重问端脑 —— 「我不再 resolved」是错的（端脑确实答了），
       // 直接用新答案覆盖。
       await _resolveOnce(identityTimeout);
@@ -269,7 +269,7 @@ class IdentityNotifier extends StateNotifier<IdentityState> {
 final identityProvider =
     StateNotifierProvider<IdentityNotifier, IdentityState>((ref) {
   return IdentityNotifier(
-    ref.watch(telencephalonClientProvider),
+    ref.watch(encephalonClientProvider),
     ref.watch(prefrontalClientProvider),
     ref.watch(encephalonMobileServiceProvider),
   );

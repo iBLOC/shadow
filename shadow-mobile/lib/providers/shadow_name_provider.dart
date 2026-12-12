@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/app_config_service.dart';
-import '../services/telencephalon/telencephalon_client.dart';
+import '../services/encephalon/encephalon_client.dart';
 
 /// **用户给影起的名字**（null ＝ 还没起名，界面显示「影」）。
 ///

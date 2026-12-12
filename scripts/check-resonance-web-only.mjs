@@ -288,7 +288,7 @@ function goodFixtures() {
     ].join(NL),
     desktopLayout: [
       'export function Layout() {',
-      '  const status = useTelencephalonStore((s) => s.status);',
+      '  const status = useEncephalonStore((s) => s.status);',
       '  return <aside>{status}</aside>;',
       '}',
     ].join(NL),

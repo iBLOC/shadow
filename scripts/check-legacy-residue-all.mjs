@@ -12,7 +12,7 @@
  *      · prefrontal 的 tool 描述里写着「Execute a registered workflow in Cortex」
  *        —— **LLM 读得到的那一行**（模型据此理解工具）；
  *      · 三个叶区（occipital / parietal / temporal）**只认旧环境变量**
- *        `CORTEX_URL` ⇒ 新部署按新名配 `TELENCEPHALON_URL` 就会**注册不上**。
+ *        `CORTEX_URL` ⇒ 新部署按新名配 `ENCEPHALON_URL` 就会**注册不上**。
  * ⇒ ⇒ 这道闸把**每个仓**都纳管进来。
  *
  * ── 覆盖面的可读性（防「静默漏掉」）─────────────────────────────────
@@ -48,6 +48,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { runGate, runSelfTest, listTextFiles } from './lib/legacy-residue.mjs';
 import {
   REGISTRY,
+  RETIRED_REPOS,
   SELF_OWNED,
   SHADOW_ROOT,
   discoverRepos,
@@ -93,12 +94,18 @@ for (const r of searchRoots) console.log('  扫描位置：' + r);
 for (const r of repos) {
   const own = SELF_OWNED.has(r.name)
     ? '（自有闸）'
-    : (REGISTRY[r.name] ? '（本表管）' : '（⚠️ 未登记）');
+    : (RETIRED_REPOS[r.name]
+        ? '（已退役 · 不判）'
+        : (REGISTRY[r.name] ? '（本表管）' : '（⚠️ 未登记）'));
   console.log('  · ' + r.name.padEnd(24) + own);
 }
 
 // ⚠️ **未登记的仓 = 看得见的缺口** —— 明确列出来（这是本闸最重要的一段输出）
-const unregistered = repos.filter((r) => !SELF_OWNED.has(r.name) && !REGISTRY[r.name]);
+// ⚠️ **已退役的仓不算「未登记」** —— 退役是**主动**不做这一格（登记在 RETIRED_REPOS 里），
+//    不是「漏了」⇒ ⇒ 不阻断（但会在上面的清单里打印出来 ⇒ 看得见）。
+const unregistered = repos.filter(
+  (r) => !SELF_OWNED.has(r.name) && !RETIRED_REPOS[r.name] && !REGISTRY[r.name],
+);
 if (unregistered.length > 0) {
   console.log('');
   console.log('✗ 未登记的仓（它们的 cortex 残留**本闸看不见** —— 这是**缺口**，不是干净）：');
@@ -175,9 +182,9 @@ let ciSelfOwned = [];
 // ── 判据 ④：引擎副本一致性（同名两份必须字节相同）──────────────────
 // ⚠️ 这份引擎在 shadow 与端脑仓**各有一份**（独立 git 仓 ⇒ 只能复制）。
 //    2026-11-06 改名刀：本仓那份改姓 scripts/lib/legacy-residue.mjs；
-//    telencephalon 的副本保持旧名 scripts/lib/cortex-residue.mjs（本刀不动
+//    encephalon 的副本保持旧名 scripts/lib/cortex-residue.mjs（本刀不动
 //    那个独立仓）⇒ ⇒ 新名对得上的才做字节比对；新名对不上但旧名存在的 ⇒
-//    打印注记（不比对、不阻断）⇒ ⇒ **下次改判据时必须人工同步 telencephalon**。
+//    打印注记（不比对、不阻断）⇒ ⇒ **下次改判据时必须人工同步 encephalon**。
 //    ⚠️ 之前**没有任何闸判这件事**（引擎注释里写的「副本一致性门」并不存在）
 //    ⇒ ⇒ 两份漂了没人知道 ⇒ ⇒ 两个仓各判各的。
 let cannotJudge = 0;
@@ -185,7 +192,7 @@ const parityGaps = [];
 let parityChecked = 0;
 {
   const ENGINE_REL = join('scripts', 'lib', 'legacy-residue.mjs');
-  // ⚠️ 2026-11-06 改名刀前的旧名（telencephalon 副本仍在用 ⇒ 见下面的三路分支）
+  // ⚠️ 2026-11-06 改名刀前的旧名（encephalon 副本仍在用 ⇒ 见下面的三路分支）
   const OTHER_LEGACY_REL = join('scripts', 'lib', 'cortex-residue.mjs');
   const mine = join(SHADOW_ROOT, ENGINE_REL);
   let mineBuf = null;
@@ -207,7 +214,7 @@ let parityChecked = 0;
       let otherIsOldName = false;
       try { other = readFileSync(join(p, ENGINE_REL)); } catch { other = null; }
       if (!other) {
-        // ⚠️ 2026-11-06 改名刀：本仓引擎已改姓 legacy-residue.mjs；telencephalon
+        // ⚠️ 2026-11-06 改名刀：本仓引擎已改姓 legacy-residue.mjs；encephalon
         //    的副本保持旧名 cortex-residue.mjs（本刀不动那个独立仓）⇒
         //    新名读不到时试旧名：有 ⇒ 打印注记（不比对、不阻断）；
         //    旧名也没有 ⇒ 它真的没有这份引擎。
@@ -366,10 +373,17 @@ const scanned = new Map();
 const vacuous = [];
 const configGaps = [];
 for (const r of repos) {
+  // ⚠️ 2026-12-12：**已退役的仓**（端脑层已废除 ⇒ 源码并入大脑仓）⇒ ⇒ **不判**它。
+  //    ⇒ ⇒ 显式跳过并打印理由（而不是给它一个空扫描面 ⇒ 那会命中「假绿 ⇒ 阻断」）。
+  if (RETIRED_REPOS[r.name]) {
+    console.log('');
+    console.log('· ' + r.name + ' —— 已退役（' + RETIRED_REPOS[r.name].reason + '）⇒ ⇒ 本闸不判它。');
+    continue;
+  }
   if (SELF_OWNED.has(r.name)) {
     // ⚠️ 标成「自有闸」但**闸文件不在** ⇒ 它的覆盖是**假装的** ⇒ 阻断。
     // ⚠️ 双名接受（2026-11-06 改名刀）：自有闸的新姓是 check-legacy-residue.mjs；
-    //    telencephalon 的闸保持旧名 check-cortex-residue.mjs（本刀不动那个独立仓）
+    //    encephalon 的闸保持旧名 check-cortex-residue.mjs（本刀不动那个独立仓）
     //    ⇒ 新名在 ⇒ 用新名；旧名在 ⇒ 打「独立仓未随本刀改」注并按旧名交代；
     //    两个都不在 ⇒ 才是「没人判」⇒ 阻断。
     const ownNew = join(r.path, 'scripts', 'check-legacy-residue.mjs');
@@ -437,6 +451,10 @@ for (const r of repos) {
 console.log('');
 console.log('▶ 覆盖面（这一轮到底判了哪些仓）');
 for (const r of repos) {
+  if (RETIRED_REPOS[r.name]) {
+    console.log('  · ' + r.name.padEnd(24) + '已退役（本闸不判）');
+    continue;
+  }
   if (SELF_OWNED.has(r.name)) {
     console.log('  · ' + r.name.padEnd(24) + '自有闸（本闸不重复扫）');
     continue;

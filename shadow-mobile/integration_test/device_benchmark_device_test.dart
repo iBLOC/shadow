@@ -7,7 +7,7 @@ import 'package:shadow_mobile/asr_engine.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/main.dart' as app;
 import 'package:shadow_mobile/services/benchmark/device_benchmark.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/tts_engine.dart';
 import 'package:shadow_mobile/widgets/brain/model_benchmark_sheet.dart';
 
@@ -54,7 +54,7 @@ void main() {
 
       // ❷ 用**真实**的门钥匙与目录面（一条规则一处实现：钥匙问 AsrEngine）。
       final headers = AsrEngine.doorHeaders();
-      final client = TelencephalonClient(
+      final client = EncephalonClient(
         baseUrl: 'http://127.0.0.1:$port',
         apiKey: headers['X-Shadow-Key'],
         adminToken: headers['X-Admin-Token'],

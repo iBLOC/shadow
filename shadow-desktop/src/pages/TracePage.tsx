@@ -16,7 +16,7 @@ import {
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { cn } from '../lib/utils';
-import { useTelencephalonStore } from '../stores/telencephalonStore';
+import { useEncephalonStore } from '../stores/encephalonStore';
 
 interface TraceEvent {
   event_type: string;
@@ -40,7 +40,7 @@ interface TraceNode {
  * 把端脑的 HTTP 基址换成 WebSocket 基址。
  *
  * `http://host:port` → `ws://host:port`；`https://` → `wss://`。
- * ⚠️ 端脑地址在设置里可改 ⇒ 这里**不能**写死 `ws://localhost:60080`
+ * ⚠️ 端脑地址在设置里可改 ⇒ 这里**不能**写死 `ws://localhost:<某个口>`
  * （写死 ⇒ 用户改完地址，这页连的还是老地址，与其它页面行为分叉）。
  */
 function toWebSocketUrl(httpBase: string): string {
@@ -57,7 +57,7 @@ export function TracePage() {
   const [filter, setFilter] = useState<'all' | 'success' | 'error'>('all');
   const wsRef = useRef<WebSocket | null>(null);
   const tracesEndRef = useRef<HTMLDivElement>(null);
-  const baseUrl = useTelencephalonStore((s) => s.connection.baseUrl);
+  const baseUrl = useEncephalonStore((s) => s.connection.baseUrl);
 
   const connectWebSocket = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) return;

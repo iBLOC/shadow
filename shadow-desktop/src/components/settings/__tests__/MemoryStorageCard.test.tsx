@@ -2,8 +2,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryStorageCard } from '../MemoryStorageCard';
-import { telencephalonClient } from '../../../lib/telencephalonClient';
-import type { ConfigEntry } from '../../../lib/telencephalonClient';
+import { encephalonClient } from '../../../lib/encephalonClient';
+import type { ConfigEntry } from '../../../lib/encephalonClient';
 
 // **重启应用**在 jsdom 里没有 Tauri ⇒ mock 掉（断言「done 之后真的叫了它」）。
 const restartAppMock = vi.fn();
@@ -25,16 +25,16 @@ function entry(key: string, value: unknown, secret = false): ConfigEntry {
 
 function mockSection(entries: ConfigEntry[], appliesWhen = 'restart') {
   return vi
-    .spyOn(telencephalonClient.neuron, 'configSection')
+    .spyOn(encephalonClient.neuron, 'configSection')
     .mockResolvedValue({ section: 'hippocampus', entries, applies_when: appliesWhen });
 }
 
 describe('MemoryStorageCard（记忆存储）', () => {
   it('读不到控制面（503）⇒ 说「读不到」，并区分出「不是没配过」', async () => {
     const unreadable = vi
-      .spyOn(telencephalonClient.neuron, 'configSection')
+      .spyOn(encephalonClient.neuron, 'configSection')
       .mockRejectedValue(
-        new Error('telencephalon 503: {"error":{"code":5030,"message":"config centre unavailable"}}'),
+        new Error('encephalon 503: {"error":{"code":5030,"message":"config centre unavailable"}}'),
       );
 
     render(<MemoryStorageCard />);
@@ -72,7 +72,7 @@ describe('MemoryStorageCard（记忆存储）', () => {
   it('OSS 缺 endpoint ⇒ 就地报错，且**不写任何东西**', async () => {
     mockSection([entry('storage_uri', 'oss://bucket/prefix')]);
     const put = vi
-      .spyOn(telencephalonClient.neuron, 'putConfig')
+      .spyOn(encephalonClient.neuron, 'putConfig')
       .mockResolvedValue({ ...entry('x', 'y'), applies_when: 'restart' });
 
     render(<MemoryStorageCard />);
@@ -90,9 +90,9 @@ describe('MemoryStorageCard（记忆存储）', () => {
   it('保存成功 ⇒ 调 putConfig 写 storage_uri，并按 applies_when 说「重启后生效」', async () => {
     mockSection([]);
     const put = vi
-      .spyOn(telencephalonClient.neuron, 'putConfig')
+      .spyOn(encephalonClient.neuron, 'putConfig')
       .mockResolvedValue({ ...entry('storage_uri', 's3://bucket'), applies_when: 'restart' });
-    vi.spyOn(telencephalonClient.neuron, 'deleteConfig').mockResolvedValue({ removed: true });
+    vi.spyOn(encephalonClient.neuron, 'deleteConfig').mockResolvedValue({ removed: true });
 
     render(<MemoryStorageCard />);
     await screen.findByTestId('memory-storage-card');
@@ -117,9 +117,9 @@ describe('MemoryStorageCard（记忆存储）', () => {
       entry('storage_secret_key', '***', true),
     ]);
     const put = vi
-      .spyOn(telencephalonClient.neuron, 'putConfig')
+      .spyOn(encephalonClient.neuron, 'putConfig')
       .mockResolvedValue({ ...entry('storage_uri', 's3://bucket/prefix'), applies_when: 'restart' });
-    vi.spyOn(telencephalonClient.neuron, 'deleteConfig').mockResolvedValue({ removed: true });
+    vi.spyOn(encephalonClient.neuron, 'deleteConfig').mockResolvedValue({ removed: true });
 
     render(<MemoryStorageCard />);
     await screen.findByTestId('memory-storage-card');
@@ -142,10 +142,10 @@ describe('MemoryStorageCard（记忆存储）', () => {
     // 这一条测的是「切后端时清远端键不发 DELETE ⇒ 不弹红 toast」。
     mockSection([entry('storage_uri', '/tmp/mem')]);
     vi
-      .spyOn(telencephalonClient.neuron, 'putConfig')
+      .spyOn(encephalonClient.neuron, 'putConfig')
       .mockResolvedValue({ ...entry('storage_uri', '/tmp/mem'), applies_when: 'restart' });
     const del = vi
-      .spyOn(telencephalonClient.neuron, 'deleteConfig')
+      .spyOn(encephalonClient.neuron, 'deleteConfig')
       .mockResolvedValue({ removed: true });
 
     render(<MemoryStorageCard />);
@@ -173,10 +173,10 @@ describe('MemoryStorageCard（记忆存储）', () => {
       entry('storage_endpoint', 'http://127.0.0.1:9000'),
     ]);
     vi
-      .spyOn(telencephalonClient.neuron, 'putConfig')
+      .spyOn(encephalonClient.neuron, 'putConfig')
       .mockResolvedValue({ ...entry('storage_uri', '/tmp/mem'), applies_when: 'restart' });
     const del = vi
-      .spyOn(telencephalonClient.neuron, 'deleteConfig')
+      .spyOn(encephalonClient.neuron, 'deleteConfig')
       .mockResolvedValue({ removed: true });
 
     render(<MemoryStorageCard />);
@@ -202,9 +202,9 @@ describe('MemoryStorageCard（换存储 ⇒ 自动迁移）', () => {
   it('目标与当前不同 ⇒ 调迁移面，且**不再**直接写 storage_uri', async () => {
     restartAppMock.mockReset();
     mockSection([entry('storage_uri', LOCAL_URI)]);
-    const put = vi.spyOn(telencephalonClient.neuron, 'putConfig');
+    const put = vi.spyOn(encephalonClient.neuron, 'putConfig');
     const start = vi
-      .spyOn(telencephalonClient.neuron, 'startStorageMigration')
+      .spyOn(encephalonClient.neuron, 'startStorageMigration')
       .mockResolvedValue({ needs_migration: true, state: 'copying' });
 
     render(<MemoryStorageCard />);
@@ -227,13 +227,13 @@ describe('MemoryStorageCard（换存储 ⇒ 自动迁移）', () => {
   it('同一个根 ⇒ 走老路径（直接写配置，不启动迁移）', async () => {
     restartAppMock.mockReset();
     mockSection([entry('storage_uri', LOCAL_URI)]);
-    const put = vi.spyOn(telencephalonClient.neuron, 'putConfig').mockResolvedValue({
+    const put = vi.spyOn(encephalonClient.neuron, 'putConfig').mockResolvedValue({
       key: 'storage_uri',
       value: LOCAL_URI,
       section: 'hippocampus',
       applies_when: 'restart',
     } as never);
-    const start = vi.spyOn(telencephalonClient.neuron, 'startStorageMigration');
+    const start = vi.spyOn(encephalonClient.neuron, 'startStorageMigration');
 
     render(<MemoryStorageCard />);
     await screen.findByTestId('memory-storage-location');
@@ -246,13 +246,13 @@ describe('MemoryStorageCard（换存储 ⇒ 自动迁移）', () => {
   it('迁移中 ⇒ 阻塞弹窗带数据集进度；done ⇒ 触发重启应用', async () => {
     restartAppMock.mockReset();
     mockSection([entry('storage_uri', LOCAL_URI)]);
-    vi.spyOn(telencephalonClient.neuron, 'startStorageMigration').mockResolvedValue({
+    vi.spyOn(encephalonClient.neuron, 'startStorageMigration').mockResolvedValue({
       needs_migration: true,
       state: 'copying',
     });
     // 第一次轮询：还在搬；第二次：完成。
     const status = vi
-      .spyOn(telencephalonClient.neuron, 'storageMigration')
+      .spyOn(encephalonClient.neuron, 'storageMigration')
       .mockResolvedValueOnce({
         state: 'copying',
         datasets_done: 3,
@@ -285,12 +285,12 @@ describe('MemoryStorageCard（换存储 ⇒ 自动迁移）', () => {
   it('本地档留空 ⇒ 目标是「跟随默认」（空 uri），不是把默认根写死', async () => {
     restartAppMock.mockReset();
     mockSection([entry('storage_uri', 'file:///old/lance')]);
-    vi.spyOn(telencephalonClient.hippocampus, 'storageDefaults').mockResolvedValue({
+    vi.spyOn(encephalonClient.hippocampus, 'storageDefaults').mockResolvedValue({
       local_default_root: 'C:/apps/shadow/lance',
       active_uri: null,
     });
     const start = vi
-      .spyOn(telencephalonClient.neuron, 'startStorageMigration')
+      .spyOn(encephalonClient.neuron, 'startStorageMigration')
       .mockResolvedValue({ needs_migration: true, state: 'copying' });
 
     render(<MemoryStorageCard />);
@@ -307,12 +307,12 @@ describe('MemoryStorageCard（换存储 ⇒ 自动迁移）', () => {
   it('失败 ⇒ 弹窗显示后端原话，且 [重试] 在', async () => {
     restartAppMock.mockReset();
     mockSection([entry('storage_uri', LOCAL_URI)]);
-    vi.spyOn(telencephalonClient.neuron, 'startStorageMigration').mockResolvedValue({
+    vi.spyOn(encephalonClient.neuron, 'startStorageMigration').mockResolvedValue({
       needs_migration: true,
       state: 'copying',
     });
     const statusProbe = vi
-      .spyOn(telencephalonClient.neuron, 'storageMigration')
+      .spyOn(encephalonClient.neuron, 'storageMigration')
       .mockResolvedValue({
         state: 'failed',
         error: 'copy dataset memory: disk full',
@@ -349,7 +349,7 @@ describe('MemoryStorageCard（换存储 ⇒ 自动迁移）', () => {
 
 describe('MemoryStorageCard（RustFS 预设 ＋ 默认地址）', () => {
   beforeEach(() => {
-    vi.spyOn(telencephalonClient.hippocampus, 'storageDefaults').mockResolvedValue({
+    vi.spyOn(encephalonClient.hippocampus, 'storageDefaults').mockResolvedValue({
       local_default_root: 'C:/Apps/shadow/lance',
       active_uri: null,
     });
@@ -389,8 +389,8 @@ describe('MemoryStorageCard（RustFS 预设 ＋ 默认地址）', () => {
   it('本地目录留空且从未配过 ⇒ 不报错（= 用默认位置），也没钱可写', async () => {
     // 新装机器：`entries` 里没有 `storage_uri`，位置框留空。
     mockSection([]);
-    const put = vi.spyOn(telencephalonClient.neuron, 'putConfig');
-    const del = vi.spyOn(telencephalonClient.neuron, 'deleteConfig');
+    const put = vi.spyOn(encephalonClient.neuron, 'putConfig');
+    const del = vi.spyOn(encephalonClient.neuron, 'deleteConfig');
     render(<MemoryStorageCard />);
     await screen.findByTestId('memory-storage-card');
 

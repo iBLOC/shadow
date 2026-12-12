@@ -14,7 +14,7 @@ describe('Shadow Desktop - 端脑 API (Tauri Wdio)', () => {
   });
 
   it('应该获取智能体列表', async () => {
-    const res = await brainGet('/api/telencephalon/agents');
+    const res = await brainGet('/api/encephalon/agents');
     expect(res.status).toBe(200);
     expect(res.body).toContain('lobes');
   });

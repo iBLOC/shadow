@@ -39,7 +39,7 @@ import '../widgets/main_shell.dart';
 /// （`scripts/check-agent-surface.mjs` 的 C1 就是这一条的尺子）。
 ///
 /// 现在：`/models` `/providers` `/mcp` `/skills` `/agents` `/resources`
-/// `/prompt-settings` `/telencephalon` `/identity` `/chat` 是**规范路径**；
+/// `/prompt-settings` `/encephalon` `/identity` `/chat` 是**规范路径**；
 /// 旧的 `/manage/*` `/library` `/settings/{prompt,encephalon,identity}` 一律
 /// **重定向**过去（旧 deep link 一个都不断）。
 class AppRoutes {
@@ -61,7 +61,7 @@ class AppRoutes {
   static const String agents = '/agents';
   static const String resources = '/resources';
   static const String promptSettings = '/prompt-settings';
-  static const String telencephalon = '/telencephalon';
+  static const String encephalon = '/encephalon';
   static const String identity = '/identity';
 
   // ── 旧路由（只作重定向源留档；深层 4 个由下面的 redirect 处理）──
@@ -96,7 +96,7 @@ class AppRoutes {
   /// 任务经验）。
   static const String memory = '/memory';
 
-  /// 旧「端脑 / 身份」路径 —— 规范路径是 `/telencephalon` 与 `/identity`。
+  /// 旧「端脑 / 身份」路径 —— 规范路径是 `/encephalon` 与 `/identity`。
   static const String settingsEncephalon = '/settings/encephalon';
   static const String settingsIdentity = '/settings/identity';
 }
@@ -309,8 +309,8 @@ final GoRouter appRouter = GoRouter(
     ),
     // Embedded Encephalon runtime (NDK .so) —— 与桌面端同款的大脑
     GoRoute(
-      path: AppRoutes.telencephalon,
-      name: 'telencephalon',
+      path: AppRoutes.encephalon,
+      name: 'encephalon',
       pageBuilder: (context, state) =>
           _fadePage(state, _wrapInShell(state, const EncephalonMobilePage())),
     ),
@@ -356,7 +356,7 @@ final GoRouter appRouter = GoRouter(
     ),
     GoRoute(
       path: AppRoutes.settingsEncephalon,
-      redirect: (_, _) => AppRoutes.telencephalon,
+      redirect: (_, _) => AppRoutes.encephalon,
     ),
     GoRoute(
       path: AppRoutes.settingsIdentity,
@@ -481,7 +481,7 @@ final GoRouter appRouter = GoRouter(
       pageBuilder: (context, state) =>
           _fadePage(state, _wrapInShell(state, const LogsPage())),
     ),
-    // ⚠️ 2026-11-27：`/resources`（资料库）、`/telencephalon`（端脑）、
+    // ⚠️ 2026-11-27：`/resources`（资料库）、`/encephalon`（端脑）、
     // `/identity`（身份）三条**规范路径**已经在上面的「规范能力路由」那一组
     // 里注册过 ⇒ ⇒ 这里**不再重复**（GoRouter 里同一路径注册两次是错）。
   ],

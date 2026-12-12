@@ -1,4 +1,4 @@
-import '../telencephalon/telencephalon_client.dart';
+import '../encephalon/encephalon_client.dart';
 import 'agent_settings.dart';
 import 'repositories.dart';
 
@@ -9,10 +9,10 @@ import 'repositories.dart';
 /// ⇒ ⇒ **失败长得像成功**。
 ///
 /// ⇒ 现在的真相源：端脑的 `GET /shadow/v1/agents`（叶区登记表）。
-class TelencephalonAgentRepository implements IAgentRepository {
-  final TelencephalonClient _client;
+class EncephalonAgentRepository implements IAgentRepository {
+  final EncephalonClient _client;
 
-  TelencephalonAgentRepository({required TelencephalonClient client})
+  EncephalonAgentRepository({required EncephalonClient client})
     : _client = client;
 
   @override
@@ -39,7 +39,7 @@ class TelencephalonAgentRepository implements IAgentRepository {
 
   @override
   Future<void> insert(AgentSettings agent) async {
-    // 端脑的建叶区面：`POST /api/telencephalon/admin/agents/create`
+    // 端脑的建叶区面：`POST /api/encephalon/admin/agents/create`
     // ⇒ ⇒ **admin 门** ⇒ ⇒ 客户端那把 admin 钥匙必须带上。
     //
     // ⚠️ 服务端**要求** `system_prompt` 非空（否则 400）⇒ ⇒ 这里用
@@ -71,11 +71,11 @@ class TelencephalonAgentRepository implements IAgentRepository {
   @override
   Future<void> update(AgentSettings agent) async {
     // ⚠️ 端脑的**模型路由**是**整份下发**
-    // （`POST /api/telencephalon/lobes/models`）⇒ ⇒ **单叶区改模型没有
+    // （`POST /api/encephalon/lobes/models`）⇒ ⇒ **单叶区改模型没有
     // 诚实的做法**（把各叶区的**有效值**回填会把「跟随全局默认」钉死）
     // ⇒ ⇒ 这里**只写叶区自己的配置袋**。
     //
-    // 端脑面：`PATCH /api/telencephalon/agents/{name}/config`（合并语义）
+    // 端脑面：`PATCH /api/encephalon/agents/{name}/config`（合并语义）
     // ⇒ ⇒ 界面上的「设置」终于**真的存下来了**（以前点「保存」什么也没发生）。
     final settings = agent.settings;
     if (settings == null || settings.isEmpty) return;
@@ -89,7 +89,7 @@ class TelencephalonAgentRepository implements IAgentRepository {
     // ⚠️ **端脑没有「删除叶区」这张面** ⇒ ⇒ 不去打那个不存在的路由（404 只
     // 会变成一句看不懂的话）⇒ ⇒ 直接把话说清楚：这件事端脑没做。
     throw UnsupportedError(
-      '端脑没有「删除叶区」这张面（DELETE /api/telencephalon/agents/$id 不存在）'
+      '端脑没有「删除叶区」这张面（DELETE /api/encephalon/agents/$id 不存在）'
       '—— 删不掉就是删不掉，不能假装删掉了。',
     );
   }
@@ -110,4 +110,4 @@ class TelencephalonAgentRepository implements IAgentRepository {
   }
 }
 
-typedef AgentRepository = TelencephalonAgentRepository;
+typedef AgentRepository = EncephalonAgentRepository;

@@ -81,8 +81,8 @@ describe('taskBoardDataStore', () => {
       isLoadingHippocampus: false,
       hippocampusError: null,
       hippocampusErrorCode: null,
-      endbrainError: null,
-      endbrainErrorCode: null,
+      encephalonError: null,
+      encephalonErrorCode: null,
       detail: { taskId: null, activeTab: 'overview' },
     });
   });

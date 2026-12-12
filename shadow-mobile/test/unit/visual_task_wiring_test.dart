@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 /// **视觉监控那一格的接线**（2026-11-23 这一刀）——
 ///
@@ -37,7 +37,7 @@ void main() {
       );
     });
 
-    final TelencephalonClient client = TelencephalonClient(
+    final EncephalonClient client = EncephalonClient(
       baseUrl: 'http://localhost:60080',
       apiKey: 'unit-shadow-key',
       adminToken: 'unit-admin-token',
@@ -49,7 +49,7 @@ void main() {
     expect(rows.length, 1);
     expect(rows.single['id'], 'task-a');
     expect(seen.single.method, 'GET');
-    expect(seen.single.url.path, '/api/telencephalon/visual-tasks');
+    expect(seen.single.url.path, '/api/encephalon/visual-tasks');
   });
 
   test('❶ 按 task id 推帧 ⇒ ⇒ 打 admin 面（路径逐字 ＋ 带着 admin 钥匙）', () async {
@@ -63,7 +63,7 @@ void main() {
       );
     });
 
-    final TelencephalonClient client = TelencephalonClient(
+    final EncephalonClient client = EncephalonClient(
       baseUrl: 'http://localhost:60080',
       apiKey: 'unit-shadow-key',
       adminToken: 'unit-admin-token',
@@ -81,7 +81,7 @@ void main() {
     expect(seen.single.method, 'POST');
     expect(
       seen.single.url.path,
-      '/api/telencephalon/admin/visual-tasks/task-a/frames',
+      '/api/encephalon/admin/visual-tasks/task-a/frames',
     );
     expect(
       seen.single.headers['X-Admin-Token'],

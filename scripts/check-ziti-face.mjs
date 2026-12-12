@@ -80,7 +80,7 @@ function sibling(name) {
   return join(ROOT, name);
 }
 const ENCEPH = sibling('encephalon');
-const TELENCEPH = sibling('telencephalon');
+const TELENCEPH = sibling('encephalon');
 const SYNAPSE = sibling('synapse');
 const DESKTOP_RS = join(ROOT, 'shadow-desktop', 'src-tauri', 'src');
 
@@ -440,11 +440,12 @@ const rel = (p) => relative(ROOT, p).replace(/\\/g, '/');
 
 function findFiles() {
   const zitiRs = join(ENCEPH, 'src', 'ziti.rs');
-  const endbrain = walk(join(TELENCEPH, 'src'), ['.rs']);
+  // ⚠️ 2026-12-12（端脑并入大脑仓）：端脑那棵树**就是**大脑那棵树 ⇒ ⇒ 只走一份
+  //    （此前两行都叫 encephalon ⇒ ⇒ 重名 ⇒ ⇒ 整个脚本**语法都过不去**）。
   const encephalon = walk(join(ENCEPH, 'src'), ['.rs']);
   const desktop = walk(DESKTOP_RS, ['.rs']);
   const mobile = encephalon.filter((p) => p.includes(join('src', 'mobile')));
-  return { zitiRs, endbrain, encephalon, desktop, mobile };
+  return { zitiRs, encephalon, desktop, mobile };
 }
 
 function main() {
@@ -456,7 +457,7 @@ function main() {
     process.exit(2);
   }
   if (!existsSync(TELENCEPH)) {
-    console.error('✗ 读不到兄弟仓 telencephalon ⇒ 无法核对端脑的流式端点（不是通过）');
+    console.error('✗ 读不到兄弟仓 encephalon ⇒ 无法核对端脑的流式端点（不是通过）');
     process.exit(2);
   }
   if (!existsSync(SYNAPSE)) {
@@ -503,7 +504,7 @@ function main() {
       why: '清单被删了 / 改名了',
     });
   } else {
-    const routes = F.endbrain.flatMap((p) => extractRoutes(readFileSync(p, 'utf8')));
+    const routes = F.encephalon.flatMap((p) => extractRoutes(readFileSync(p, 'utf8')));
     const caps = readCapabilities(
       readFileSync(join(SYNAPSE, 'src', 'transport', 'ziti', 'dark_service.rs'), 'utf8'),
       readFileSync(join(SYNAPSE, 'src', 'transport', 'ziti', 'http_client.rs'), 'utf8'),
@@ -547,7 +548,7 @@ function main() {
       why: '清单结构变了',
     });
   } else {
-    const routes = F.endbrain.flatMap((p) => extractRoutes(readFileSync(p, 'utf8')));
+    const routes = F.encephalon.flatMap((p) => extractRoutes(readFileSync(p, 'utf8')));
     const routeSet = new Set(routes.map((r) => normPath(r.path)));
     for (const f of fallbacks) {
       if (!f.hasField) {
@@ -612,7 +613,7 @@ function main() {
 
   // ── 规则 8：客户端面必须被宿主接上（不许是死代码）──────────────────────
   const missingHosts = auditClientHosts({
-    desktopSrc: readIfExists(join(DESKTOP_RS, 'telencephalon_http.rs')),
+    desktopSrc: readIfExists(join(DESKTOP_RS, 'encephalon_http.rs')),
     mobileSrc: F.mobile.map((p) => readFileSync(p, 'utf8')).join('\n'),
   });
   for (const h of missingHosts) {
@@ -724,7 +725,7 @@ function main() {
   // ── 规则 5：双面挂载不许只接一半 ───────────────────────────────────────
   const hosts = [
     { file: join(ENCEPH, 'src', 'a2a_server.rs'), label: '独立服务器' },
-    { file: join(DESKTOP_RS, 'telencephalon_http.rs'), label: '桌面端' },
+    { file: join(DESKTOP_RS, 'encephalon_http.rs'), label: '桌面端' },
   ];
   for (const h of hosts) {
     if (!existsSync(h.file)) {
@@ -760,7 +761,7 @@ if (process.argv.includes('--self-test')) {
     { path: '/api/trace/stream', handler: 'ws_handler' },
     { path: '/api/webrtc/{modality}/sessions/{session_id}/ws', handler: 'ws_handler' },
     { path: '/shadow/v1/conversations/{id}/messages', handler: 'send_message' },
-    { path: '/api/telencephalon/status', handler: 'status' },
+    { path: '/api/encephalon/status', handler: 'status' },
   ];
   const fullList = [
     '/shadow/v1/conversations/*/messages:stream',

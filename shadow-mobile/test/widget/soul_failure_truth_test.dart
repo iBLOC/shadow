@@ -5,7 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/screens/soul_screen.dart';
 import 'package:shadow_mobile/services/soul_service.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'test_helper.dart';
 
 /// **人格面：读失败不许长得像「没有历史」** —— 界面级判据。
@@ -16,13 +16,13 @@ import 'test_helper.dart';
 ///    ⇒ ⇒ 现在失败**往上抛** ⇒ ⇒ 界面那一格**说真话**。
 class _FailingSoulService extends SoulService {
   // ⚠️ **端脑 client**（2026-12-03 路由归属那一刀）—— 这一族改指端脑了。
-  _FailingSoulService() : super(client: TelencephalonClient());
+  _FailingSoulService() : super(client: EncephalonClient());
 
   @override
   Future<List<SoulVersionResponse>> getVersionHistory(String agentId) async {
     // ⚠️ 模拟**真实那一跳**的失败：客户端把异常**原样**抛上来。
-    throw TelencephalonException(
-      'GET /api/telencephalon/soul/test-agent/history → 404',
+    throw EncephalonException(
+      'GET /api/encephalon/soul/test-agent/history → 404',
       status: 404,
       body: '{"error":{"code":4040,"message":"no soul"}}',
     );
@@ -56,13 +56,13 @@ MaterialApp _localizedApp(Widget child) {
 /// 这一面以后，失败体是端脑自己的 `{"error":{"code":4040,…}}` ⇒ ⇒ **有数字码**
 /// ⇒ ⇒ 「这一格没有」在人格面上**说得出来**（以前这一面**归不了族**）。
 class _MissingSoulService extends SoulService {
-  _MissingSoulService() : super(client: TelencephalonClient());
+  _MissingSoulService() : super(client: EncephalonClient());
 
   @override
   Future<String?> getCurrentSoul(String agentId) async {
     // ⚠️ 端脑那枚 **4040**（＝「这一格没有」）⇒ ⇒ 界面**按族分因**。
-    throw TelencephalonException(
-      'GET /api/telencephalon/soul/test-agent → 404',
+    throw EncephalonException(
+      'GET /api/encephalon/soul/test-agent → 404',
       status: 404,
       body: '{"error":{"code":4040,"message":"no soul for agent"}}',
     );

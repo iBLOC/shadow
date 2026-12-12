@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+import 'encephalon_endpoint.dart';
 import 'error_reporter.dart';
 
 enum AudioWsState {
@@ -31,7 +32,10 @@ class AudioWsService {
 
   AudioWsService({required String sessionId, String? baseUrl})
     : _sessionId = sessionId,
-      _url = baseUrl ?? 'ws://localhost:60080';
+      // ⚠️ **没有默认端口**（2026-12-10，桌面端随机端口那一刀）—— 桌面端
+      // 那张面的端口**运行时才知道** ⇒ ⇒ 「没配」就是**真的没配**
+      // （空）⇒ ⇒ **不许**兜底到任何端口。
+      _url = baseUrl ?? unconfiguredEndpoint;
 
   Future<bool> connect() async {
     if (_state == AudioWsState.connected || _state == AudioWsState.connecting) {
@@ -41,6 +45,11 @@ class AudioWsService {
     _updateState(AudioWsState.connecting);
 
     try {
+      // ⚠️ **地址没配就明确失败**（2026-12-10）—— 不许静默兜底到任何
+      // 端口（桌面端那张面的端口运行时才知道）⇒ ⇒ 这一跳必须**出声**。
+      if (!isEndpointConfigured(_url)) {
+        throw StateError(endpointNotConfiguredMessage);
+      }
       final uri = Uri.parse('$_url/api/sessions/$_sessionId/audio');
       _channel = WebSocketChannel.connect(uri);
 

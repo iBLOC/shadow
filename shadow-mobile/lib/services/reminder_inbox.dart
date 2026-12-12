@@ -140,11 +140,11 @@ class ReminderInbox {
 
   /// 未确认的提醒。
   Future<List<ReminderNotification>> fetchPending() async {
-    final uri = Uri.parse('${baseUrl()}/api/telencephalon/notifications');
+    final uri = Uri.parse('${baseUrl()}/api/encephalon/notifications');
     final resp = await _http.get(uri, headers: headers());
     if (resp.statusCode != 200) {
       throw Exception(
-        'GET /api/telencephalon/notifications → ${resp.statusCode}: ${resp.body}',
+        'GET /api/encephalon/notifications → ${resp.statusCode}: ${resp.body}',
       );
     }
     // ⚠️ **显式按 utf8 解码** —— 不靠 content-type 猜：
@@ -162,7 +162,7 @@ class ReminderInbox {
   /// 确认（= 「已经送到用户眼前了」）。
   Future<void> ack(List<String> ids) async {
     if (ids.isEmpty) return;
-    final uri = Uri.parse('${baseUrl()}/api/telencephalon/notifications/ack');
+    final uri = Uri.parse('${baseUrl()}/api/encephalon/notifications/ack');
     final resp = await _http.post(
       uri,
       headers: {...headers(), 'Content-Type': 'application/json'},
@@ -170,7 +170,7 @@ class ReminderInbox {
     );
     if (resp.statusCode != 200) {
       throw Exception(
-        'POST /api/telencephalon/notifications/ack → ${resp.statusCode}: ${resp.body}',
+        'POST /api/encephalon/notifications/ack → ${resp.statusCode}: ${resp.body}',
       );
     }
   }

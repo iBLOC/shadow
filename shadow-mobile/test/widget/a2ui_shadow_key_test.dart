@@ -14,7 +14,7 @@ import '../support/a2ui_fixture.dart';
 ///
 /// ## 为什么这条测试承重
 ///
-/// 端脑的 `/a2a` 现在**要钥匙**（`telencephalon/src/api/a2ui_gateway.rs`
+/// 端脑的 `/a2a` 现在**要钥匙**（`encephalon/src/api/a2ui_gateway.rs`
 /// —— 它会把任务标题、agent 名字渲染成界面吐出来 ⇒ 是数据面）。
 /// 而官方 A2UI SDK **没有**传输层（只有协议栈）⇒ ⇒ 这一层归我们自己
 /// （`services/a2ui/shadow_key_sse_transport.dart`）。

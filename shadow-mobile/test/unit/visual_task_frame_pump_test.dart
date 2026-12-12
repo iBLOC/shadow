@@ -39,7 +39,7 @@ void main() {
         const VisualTaskRef(
           id: 'task-d',
           status: 'Running',
-          frameSourceUrl: 'http://telencephalon-local/x/frame',
+          frameSourceUrl: 'http://encephalon-local/x/frame',
         ),
       ],
       grabFrame: () async {
@@ -255,7 +255,7 @@ void main() {
     expect(feedableRef.isFeedable, isTrue,
     );
     for (final String url in <String>[
-      'http://telencephalon-local/x/frame',
+      'http://encephalon-local/x/frame',
       'rtsp://x/y',
       'a2a://x',
       'zenoh://x',

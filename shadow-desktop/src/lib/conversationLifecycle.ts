@@ -13,7 +13,7 @@
  * ⚠️ 没有 `sessionId` 的会话（还没发过消息的本地草稿、录音会话）⇒ ⇒
  * 端脑那边根本没有这份会话 ⇒ ⇒ 动作**只动本地**（不假装端脑那边也有）。
  */
-import { telencephalonClient } from './telencephalonClient';
+import { encephalonClient } from './encephalonClient';
 import { useConversationStore } from '../stores/conversationStore';
 
 export interface LifecycleOutcome {
@@ -49,9 +49,9 @@ export async function setConversationArchived(
   if (conv.sessionId) {
     try {
       if (archived) {
-        await telencephalonClient.archiveConversation(conv.sessionId);
+        await encephalonClient.archiveConversation(conv.sessionId);
       } else {
-        await telencephalonClient.unarchiveConversation(conv.sessionId);
+        await encephalonClient.unarchiveConversation(conv.sessionId);
       }
     } catch (e) {
       return { ok: false, error: messageOf(e), localChanged: false };
@@ -76,7 +76,7 @@ export async function deleteConversationEverywhere(
 
   if (conv.sessionId) {
     try {
-      await telencephalonClient.deleteConversation(conv.sessionId);
+      await encephalonClient.deleteConversation(conv.sessionId);
     } catch (e) {
       return { ok: false, error: messageOf(e), localChanged: false };
     }

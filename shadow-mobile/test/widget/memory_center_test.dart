@@ -8,10 +8,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/providers/memory_generation_provider.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/screens/memory_center_screen.dart';
 import 'package:shadow_mobile/services/prefrontal_client.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/widgets/brain/ontology_graph_view.dart';
 
 import 'test_helper.dart';
@@ -40,7 +40,7 @@ void main() {
         tester,
         ProviderScope(
           overrides: [
-            telencephalonClientProvider.overrideWithValue(_GraphClient()),
+            encephalonClientProvider.overrideWithValue(_GraphClient()),
             prefrontalClientProvider.overrideWithValue(_OneRowClient()),
           ],
           child: app(),
@@ -77,7 +77,7 @@ void main() {
         tester,
         ProviderScope(
           overrides: [
-            telencephalonClientProvider.overrideWithValue(_GraphClient()),
+            encephalonClientProvider.overrideWithValue(_GraphClient()),
             prefrontalClientProvider.overrideWithValue(_EmptyRowsClient()),
           ],
           child: app(),
@@ -120,7 +120,7 @@ void main() {
         tester,
         ProviderScope(
           overrides: [
-            telencephalonClientProvider.overrideWithValue(_GraphClient()),
+            encephalonClientProvider.overrideWithValue(_GraphClient()),
             prefrontalClientProvider.overrideWithValue(_OneRowClient()),
           ],
           child: app(),
@@ -179,7 +179,7 @@ void main() {
         tester,
         ProviderScope(
           overrides: [
-            telencephalonClientProvider.overrideWithValue(_GraphClient()),
+            encephalonClientProvider.overrideWithValue(_GraphClient()),
             prefrontalClientProvider.overrideWithValue(_OneRowClient()),
           ],
           child: app(),
@@ -228,7 +228,7 @@ void main() {
         tester,
         ProviderScope(
           overrides: [
-            telencephalonClientProvider.overrideWithValue(graph),
+            encephalonClientProvider.overrideWithValue(graph),
             prefrontalClientProvider.overrideWithValue(_EmptyRowsClient()),
           ],
           child: app(),
@@ -274,7 +274,7 @@ void main() {
         tester,
         ProviderScope(
           overrides: [
-            telencephalonClientProvider.overrideWithValue(graph),
+            encephalonClientProvider.overrideWithValue(graph),
             prefrontalClientProvider.overrideWithValue(_EmptyRowsClient()),
           ],
           child: app(),
@@ -323,7 +323,7 @@ class _CountingGraphClient extends _GraphClient {
 }
 
 /// 假端脑客户端：图里有两枚节点。
-class _GraphClient extends TelencephalonClient {
+class _GraphClient extends EncephalonClient {
   _GraphClient() : super(baseUrl: 'http://127.0.0.1:1');
 
   @override

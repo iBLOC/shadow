@@ -1,4 +1,4 @@
-import { FullConfig } from '@playwright/test';
+import type { FullConfig } from '@playwright/test';
 import { spawn } from 'child_process';
 import { mkdirSync, rmSync, existsSync, openSync, closeSync, readFileSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
@@ -6,8 +6,10 @@ import { join, dirname } from 'path';
 import { platform } from 'process';
 import { fileURLToPath } from 'url';
 
+import { encephalonServerPort, encephalonServerUrl } from '../support/encephalon-endpoint';
+
 // The standalone 端脑 binary was renamed in the 2026-09 rename chain.
-// 端脑 binary then moved again: `telencephalon` became a **pure library**
+// 端脑 binary then moved again: `encephalon` became a **pure library**
 // (no `src/main.rs`, no `[[bin]]`), and the deployable server is
 // `encephalon-server` in the `encephalon` repo
 // (`encephalon/src/bin/encephalon-server.rs`).
@@ -16,18 +18,20 @@ import { fileURLToPath } from 'url';
 //   /health                 neuron's health (neuron merges at the ROOT)
 //   /v1/chat/completions    neuron's OpenAI-compatible face
 //   /shadow/v1/*            端脑's shadow API (sessions / agents)
-//   /api/telencephalon/*    端脑's admin face
+//   /api/encephalon/*    端脑's admin face
 //   /hippocampus/*          海马体
 //
-// The port comes from `--port`, so it is derived from TELENCEPHALON_URL — one
-// source of truth with the specs (`TEST_CONFIG.TELENCEPHALON_URL`).
+// The port comes from `--port`, so it is derived from ENCEPHALON_URL — one
+// source of truth with the specs (`TEST_CONFIG.ENCEPHALON_URL`).
 //
 // All three of these can be overridden via env var for CI / non-default
 // dev layouts — see docs/superpowers/architecture/2026-09-25-doc-sync-changelog.md.
-const TELENCEPHALON_URL = process.env.SHADOW_TELENCEPHALON_URL ?? 'http://localhost:60080';
+// ⚠️ **单一真源**（2026-12-10）：地址**不在这里抄一份** ⇒ ⇒ 抄一份 = 第二个真源
+//    ⇒ ⇒ 「两半边恰好相等」靠的是巧合 ⇒ ⇒ 改一处、别处烂掉。
+const ENCEPHALON_URL = encephalonServerUrl();
 
-function defaultTelencephalonBin(): string {
-  if (process.env.SHADOW_TELENCEPHALON_BIN) return process.env.SHADOW_TELENCEPHALON_BIN;
+function defaultEncephalonBin(): string {
+  if (process.env.SHADOW_ENCEPHALON_BIN) return process.env.SHADOW_ENCEPHALON_BIN;
   if (platform === 'win32') {
     return 'C:\\Projects\\iBLOC\\encephalon\\target\\debug\\encephalon-server.exe';
   }
@@ -35,37 +39,32 @@ function defaultTelencephalonBin(): string {
   return '/home/ibloc/Projects/encephalon/target/debug/encephalon-server';
 }
 
-function defaultTelencephalonCwd(): string {
-  if (process.env.SHADOW_TELENCEPHALON_CWD) return process.env.SHADOW_TELENCEPHALON_CWD;
+function defaultEncephalonCwd(): string {
+  if (process.env.SHADOW_ENCEPHALON_CWD) return process.env.SHADOW_ENCEPHALON_CWD;
   if (platform === 'win32') return 'C:\\Projects\\iBLOC\\encephalon';
   return '/home/ibloc/Projects/encephalon';
 }
 
-/** The port the server must listen on — taken from TELENCEPHALON_URL. */
-function telencephalonPort(): string {
-  try {
-    const { port } = new URL(TELENCEPHALON_URL);
-    return port || '60080';
-  } catch {
-    return '60080';
-  }
+/** The port the server must listen on — taken from ENCEPHALON_URL. */
+function encephalonPort(): string {
+  return encephalonServerPort();
 }
 
-const TELENCEPHALON_BIN = defaultTelencephalonBin();
-const TELENCEPHALON_CWD = defaultTelencephalonCwd();
+const ENCEPHALON_BIN = defaultEncephalonBin();
+const ENCEPHALON_CWD = defaultEncephalonCwd();
 const TEST_DATA_DIR = process.env.SHADOW_TEST_DATA_DIR ?? join(tmpdir(), 'shadow-test-data');
 
 // ⚠️⚠️ **端脑的服务端日志必须活过 teardown**（2026-11-05 真机实测）——
-//   日志原本写在 `TEST_DATA_DIR/telencephalon-server.log` ⇒ ⇒ 而
+//   日志原本写在 `TEST_DATA_DIR/encephalon-server.log` ⇒ ⇒ 而
 //   `global-teardown.ts` 会 `rmSync(TEST_DATA_DIR, {recursive:true})`
 //   ⇒ ⇒ **日志在 workflow 上传之前就被删掉了** ⇒ ⇒ artifact 里只有各条
 //   spec 的 error-context.md，**没有服务端日志** ⇒ ⇒ ⇒ 「端脑为什么那样答」
 //   在 CI 上**判不了** ⇒ ⇒ 修法：日志写在 `TEST_DATA_DIR` **之外**。
 const LOG_DIR = process.env.SHADOW_E2E_LOG_DIR ?? join(tmpdir(), 'shadow-e2e-logs');
-const SERVER_LOG_PATH = join(LOG_DIR, 'telencephalon-server.log');
+const SERVER_LOG_PATH = join(LOG_DIR, 'encephalon-server.log');
 
 // ⚠️ **admin 钥匙只有一把、只有一处来源** —— 端脑那侧只认环境变量
-//   `TELENCEPHALON_ADMIN_KEY`（`encephalon/src/a2a_server.rs` 的
+//   `ENCEPHALON_ADMIN_KEY`（`encephalon/src/a2a_server.rs` 的
 //   `standalone_admin_token()`）⇒ ⇒ **没配就是没配** ⇒ ⇒ 端脑侧
 //   **fail-closed**（2026-10-31 起不再发明 `dev-admin-key`）⇒ ⇒ ⇒
 //   客户端那侧必须带**同一个值**（头名只认 `x-admin-token`）。
@@ -126,7 +125,7 @@ async function probeInferenceFace(timeoutMs = 30000): Promise<{ ok: boolean; det
   let last = '';
   while (Date.now() - start < timeoutMs) {
     try {
-      const res = await fetch(`${TELENCEPHALON_URL}/v1/chat/completions`, {
+      const res = await fetch(`${ENCEPHALON_URL}/v1/chat/completions`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -161,7 +160,7 @@ async function probeInferenceFace(timeoutMs = 30000): Promise<{ ok: boolean; det
  * ## 为什么必须钉（2026-11-09 真机实测）
  *
  * 端脑的**颞叶默认** provider 是 `local_minicpm5`（模型 id `llm/minicpm5-1b`，
- * 见 `telencephalon/src/api/llm_configure.rs`）⇒ ⇒ 那个模型在 CI 上**没有引擎**
+ * 见 `encephalon/src/api/llm_configure.rs`）⇒ ⇒ 那个模型在 CI 上**没有引擎**
  * ⇒ ⇒ 发消息 ⇒ **502 no_engine_for_model**。
  *
  * ⇒ ⇒ 而 CI 里**恰好有一条测试**会 PATCH 成 `test-model-ui`（mock 那个）
@@ -178,7 +177,7 @@ async function checkTemporalModel(): Promise<{ ok: boolean; detail: string }> {
     ...(ADMIN_KEY ? { 'x-admin-token': ADMIN_KEY, 'x-shadow-key': ADMIN_KEY } : {}),
   };
   try {
-    const res = await fetch(`${TELENCEPHALON_URL}/api/telencephalon/agents`, { headers });
+    const res = await fetch(`${ENCEPHALON_URL}/api/encephalon/agents`, { headers });
     if (!res.ok) return { ok: false, detail: `读颞叶配置 ${res.status}` };
     const body = await res.json() as { lobes?: Array<{ name?: string; config?: { model_id?: string } }> };
     const temporal = body.lobes?.find((l) => l.name === 'temporal');
@@ -196,7 +195,7 @@ async function pinTemporalModel(): Promise<{ ok: boolean; detail: string }> {
     ...(ADMIN_KEY ? { 'x-admin-token': ADMIN_KEY, 'x-shadow-key': ADMIN_KEY } : {}),
   };
   try {
-    const res = await fetch(`${TELENCEPHALON_URL}/api/telencephalon/agents/temporal/config`, {
+    const res = await fetch(`${ENCEPHALON_URL}/api/encephalon/agents/temporal/config`, {
       method: 'PATCH',
       headers,
       body: JSON.stringify({ config: { model_id: MOCK_MODEL_ID } }),
@@ -219,12 +218,12 @@ async function probeConversationPath(): Promise<{ ok: boolean; detail: string }>
     ...(ADMIN_KEY ? { 'x-admin-token': ADMIN_KEY, 'x-shadow-key': ADMIN_KEY } : {}),
   };
   try {
-    const convRes = await fetch(`${TELENCEPHALON_URL}/shadow/v1/conversations`, {
+    const convRes = await fetch(`${ENCEPHALON_URL}/shadow/v1/conversations`, {
       method: 'POST', headers, body: '{}',
     });
     if (!convRes.ok) return { ok: false, detail: `建会话 ${convRes.status}` };
     const conv = await convRes.json() as { id?: string };
-    const msgRes = await fetch(`${TELENCEPHALON_URL}/shadow/v1/conversations/${conv.id}/messages`, {
+    const msgRes = await fetch(`${ENCEPHALON_URL}/shadow/v1/conversations/${conv.id}/messages`, {
       method: 'POST', headers, body: JSON.stringify({ text: 'ping' }),
     });
     const text = await msgRes.text();
@@ -259,11 +258,11 @@ function isLoopbackUrl(url: string): boolean {
  */
 const HEALTH_PATHS = ['/health', '/healthz'];
 
-async function isTelencephalonRunning(): Promise<boolean> {
-  if (!isLoopbackUrl(TELENCEPHALON_URL)) return false;
+async function isEncephalonRunning(): Promise<boolean> {
+  if (!isLoopbackUrl(ENCEPHALON_URL)) return false;
   for (const p of HEALTH_PATHS) {
     try {
-      const res = await fetch(`${TELENCEPHALON_URL}${p}`);
+      const res = await fetch(`${ENCEPHALON_URL}${p}`);
       if (res.ok) return true;
     } catch {
       // 连接还没起来 ⇒ ⇒ 换下一条路径 / 下一轮再试
@@ -280,12 +279,12 @@ async function isTelencephalonRunning(): Promise<boolean> {
  * 大概率不够 ⇒ ⇒ 而「不够」和「崩了」在 `stdio: ignore` 下长得一模一样。
  * ⇒ ⇒ 现在默认 60 秒，CI 上再用环境变量放到 120 秒。
  */
-const START_TIMEOUT_MS = Number(process.env.SHADOW_TELENCEPHALON_START_TIMEOUT_MS ?? 60000);
+const START_TIMEOUT_MS = Number(process.env.SHADOW_ENCEPHALON_START_TIMEOUT_MS ?? 60000);
 
-async function waitForTelencephalon(timeout = START_TIMEOUT_MS): Promise<boolean> {
+async function waitForEncephalon(timeout = START_TIMEOUT_MS): Promise<boolean> {
   const start = Date.now();
   while (Date.now() - start < timeout) {
-    if (await isTelencephalonRunning()) return true;
+    if (await isEncephalonRunning()) return true;
     await new Promise(r => setTimeout(r, 500));
   }
   return false;
@@ -305,7 +304,7 @@ function readLogTail(path: string, n: number): string[] {
 }
 
 async function globalSetup(_config: FullConfig) {
-  if (await isTelencephalonRunning()) {
+  if (await isEncephalonRunning()) {
     console.log('[global-setup] 端脑 already running, reusing it');
     startMockLlmServer();
     // ⚠️ reuse 的进程递不进 env ⇒ 推理面探针只报读数、不拦路。
@@ -319,9 +318,9 @@ async function globalSetup(_config: FullConfig) {
     if (!pinned.ok) {
       console.warn(`[global-setup] ⚠️ ${pinned.detail}`);
       console.warn(`[global-setup]   ⇒ ⇒ 「发消息」那几条 spec 会红：端脑不可达时不许 skip ⇒ ⇒ 那是**前提没钉住**，不是产品回归`);
-      console.warn(`[global-setup]   ⇒ ⇒ 想让 E2E 自己起一个端脑 ⇒ ⇒ 用独立端口（SHADOW_TELENCEPHALON_URL）`);
+      console.warn(`[global-setup]   ⇒ ⇒ 想让 E2E 自己起一个端脑 ⇒ ⇒ 用独立端口（SHADOW_ENCEPHALON_URL）`);
     }
-    globalThis.__SHADOW_TELENCEPHALON_AVAILABLE__ = true;
+    globalThis.__SHADOW_ENCEPHALON_AVAILABLE__ = true;
     return;
   }
 
@@ -334,19 +333,19 @@ async function globalSetup(_config: FullConfig) {
   process.env.HIPPOCAMPUS_DATA_DIR = `${TEST_DATA_DIR}/lance`;
   process.env.LANCE_URI = `file://${TEST_DATA_DIR}/lance`;
   console.log(`[global-setup] Test data dir: ${TEST_DATA_DIR}`);
-  console.log(`[global-setup] 端脑 binary: ${TELENCEPHALON_BIN}`);
-  console.log(`[global-setup] 端脑 cwd:    ${TELENCEPHALON_CWD}`);
+  console.log(`[global-setup] 端脑 binary: ${ENCEPHALON_BIN}`);
+  console.log(`[global-setup] 端脑 cwd:    ${ENCEPHALON_CWD}`);
   console.log(`[global-setup] server 日志：${SERVER_LOG_PATH}`);
   console.log(`[global-setup] admin 面：${ADMIN_KEY ? '配了钥匙（开着）' : '没配钥匙（fail-closed 关着）'}`);
   // ⚠️⚠️ **信封 id 的唯一注入口**（❼，2026-11-06 收口）：端脑 boot 读环境变量
-  //   `TELENCEPHALON_CONFIG`（telencephalon/src/boot.rs 的 build_app_state_with；
-  //   旧别名 CORTEX_CONFIG 不再喂）⇒ 没配 ⇒ 落 TelencephalonConfig::default()
-  //   ⇒ telencephalon.id 是空串 ⇒ /shadow/v1/agents 信封里 id 恒 "" ⇒
-  //   telencephalon-endpoints.spec.ts 的 toBeTruthy() 恒红（CI 三轮 30/1 钉死）。
+  //   `ENCEPHALON_CONFIG`（encephalon/src/boot.rs 的 build_app_state_with；
+  //   旧别名 CORTEX_CONFIG 不再喂）⇒ 没配 ⇒ 落 EncephalonConfig::default()
+  //   ⇒ encephalon.id 是空串 ⇒ /shadow/v1/agents 信封里 id 恒 "" ⇒
+  //   encephalon-endpoints.spec.ts 的 toBeTruthy() 恒红（CI 三轮 30/1 钉死）。
   //   ⇒ ⇒ spawn 前把同目录的配置文件递进去（env spread 会带上它）；文件里
   //   除 id 外逐字段贴 Default ⇒ 行为与「没有配置」完全同形，只有 id 变非空。
-  const telConfigPath = join(E2E_DIR, 'telencephalon-e2e-config.yaml');
-  process.env.TELENCEPHALON_CONFIG = telConfigPath;
+  const telConfigPath = join(E2E_DIR, 'encephalon-e2e-config.yaml');
+  process.env.ENCEPHALON_CONFIG = telConfigPath;
   console.log(`[global-setup] 端脑配置：${telConfigPath}`);
 
   startMockLlmServer();
@@ -370,15 +369,15 @@ async function globalSetup(_config: FullConfig) {
   //   ⇒ ⇒ 修法：**用函数读**（TS 对 `let` 在闭包内会重置窄化）⇒ ⇒ 语义不变。
   const readSpawnError = (): { code?: string; message: string } | null => spawnError;
   const readExited = (): { code: number | null; signal: string | null } | null => exited;
-  const telencephalon = spawn(TELENCEPHALON_BIN, ['--port', telencephalonPort()], {
-    cwd: TELENCEPHALON_CWD,
+  const encephalon = spawn(ENCEPHALON_BIN, ['--port', encephalonPort()], {
+    cwd: ENCEPHALON_CWD,
     env: {
       ...process.env,
       LANCE_URI: `file://${TEST_DATA_DIR}/lance`,
       // ⚠️ **配了 admin 钥匙 ⇒ shadow 读门也跟着关上** ——
       //   `standalone_shadow_key()` 回落 admin token ⇒ ⇒ 于是
       //   `/shadow/v1/*` 也需要凭据 ⇒ ⇒ 客户端那侧必须同时带上。
-      ...(ADMIN_KEY ? { TELENCEPHALON_ADMIN_KEY: ADMIN_KEY } : {}),
+      ...(ADMIN_KEY ? { ENCEPHALON_ADMIN_KEY: ADMIN_KEY } : {}),
       // ⚠️ **CI 干净 runner 上一个引擎都没有** ⇒ `no_engine_for_model`。
       //    neuron 自带 `NEURON_REMOTE_*` 注册通道（`neuron/src/server/state.rs`）：
     //    每个 id 注册成一个「代理到远端」的引擎 ⇒ ⇒ `test-model-ui` 有引擎，
@@ -390,20 +389,20 @@ async function globalSetup(_config: FullConfig) {
       // ⚠️⚠️ **providers 落盘也要隔离** —— 否则 E2E 会读写**开发者本机**的
       //    `$HOME/.shadow/providers.json`（实测：那台机器上有一份真实供应商配置
       //    ＋ **明文 api_key**）⇒ ⇒ E2E 不许碰它 ⇒ ⇒ 指到测试目录。
-      TELENCEPHALON_PROVIDERS_FILE: join(TEST_DATA_DIR, 'providers.json'),
+      ENCEPHALON_PROVIDERS_FILE: join(TEST_DATA_DIR, 'providers.json'),
     },
     stdio: ['ignore', logFd, logFd],
     detached: true,
   });
-  telencephalon.on('error', (err) => {
+  encephalon.on('error', (err) => {
     spawnError = { code: (err as NodeJS.ErrnoException).code, message: err.message };
   });
-  telencephalon.on('exit', (code, signal) => {
+  encephalon.on('exit', (code, signal) => {
     exited = { code, signal };
   });
-  telencephalon.unref();
+  encephalon.unref();
 
-  const ready = await waitForTelencephalon();
+  const ready = await waitForEncephalon();
   if (!ready) {
     closeSync(logFd);
     // ⚠️ **把它的日志尾巴打出来** ⇒ ⇒ 「判不了」必须说得清为什么判不了
@@ -413,7 +412,7 @@ async function globalSetup(_config: FullConfig) {
     const exitInfo = readExited();
     if (spawnErr) {
       console.warn(`  server **起不来**（spawn 失败）：${spawnErr.message}`);
-      console.warn(`  ⇒ ⇒ 二进制不在那儿？${TELENCEPHALON_BIN}`);
+      console.warn(`  ⇒ ⇒ 二进制不在那儿？${ENCEPHALON_BIN}`);
     } else if (exitInfo) {
       console.warn(`  server 已退出：code=${exitInfo.code} signal=${exitInfo.signal}`);
     } else {
@@ -431,17 +430,17 @@ async function globalSetup(_config: FullConfig) {
     // e2e-coverage-assessment addendum, 2026-09-26). On Windows this means
     // every Playwright spec used to be dead code. Now:
     //   1. log a clear warning
-    //   2. set a flag so each spec can self-skip via isTelencephalonReachable()
+    //   2. set a flag so each spec can self-skip via isEncephalonReachable()
     //   3. the 24/28 specs that don't hit :60080 still run
     console.warn('[global-setup] 端脑 server failed to start; specs that need it will self-skip.');
-    console.warn(`  Tried: ${TELENCEPHALON_BIN} --port ${telencephalonPort()}`);
-    console.warn(`  cwd:   ${TELENCEPHALON_CWD}`);
-    console.warn('  Override with SHADOW_TELENCEPHALON_BIN / SHADOW_TELENCEPHALON_CWD env vars to enable.');
-    globalThis.__SHADOW_TELENCEPHALON_AVAILABLE__ = false;
+    console.warn(`  Tried: ${ENCEPHALON_BIN} --port ${encephalonPort()}`);
+    console.warn(`  cwd:   ${ENCEPHALON_CWD}`);
+    console.warn('  Override with SHADOW_ENCEPHALON_BIN / SHADOW_ENCEPHALON_CWD env vars to enable.');
+    globalThis.__SHADOW_ENCEPHALON_AVAILABLE__ = false;
     return;
   }
   console.log('[global-setup] 端脑 server started');
-  globalThis.__SHADOW_TELENCEPHALON_AVAILABLE__ = true;
+  globalThis.__SHADOW_ENCEPHALON_AVAILABLE__ = true;
 
   // ⚠️⚠️ **先钉前提，再跑判据** —— 颞叶的默认模型在 CI 上**没有引擎**
   //    ⇒ ⇒ 发消息必然 502 ⇒ ⇒ 旧的宽容断言会把它原谅 ⇒ ⇒ 假绿。
@@ -471,16 +470,16 @@ async function globalSetup(_config: FullConfig) {
   }
 }
 
-// Re-export so specs can `import { isTelencephalonReachable } from '../e2e-ui/global-setup'`.
+// Re-export so specs can `import { isEncephalonReachable } from '../e2e-ui/global-setup'`.
 // In the Playwright runtime, the helper also consults the globalThis flag set above.
-export async function isTelencephalonReachable(): Promise<boolean> {
-  if (globalThis.__SHADOW_TELENCEPHALON_AVAILABLE__ === false) return false;
-  return isTelencephalonRunning();
+export async function isEncephalonReachable(): Promise<boolean> {
+  if (globalThis.__SHADOW_ENCEPHALON_AVAILABLE__ === false) return false;
+  return isEncephalonRunning();
 }
 
 declare global {
   // eslint-disable-next-line no-var
-  var __SHADOW_TELENCEPHALON_AVAILABLE__: boolean | undefined;
+  var __SHADOW_ENCEPHALON_AVAILABLE__: boolean | undefined;
 }
 
 export default globalSetup;

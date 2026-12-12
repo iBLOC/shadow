@@ -96,28 +96,28 @@ async function fetchWithTimeout(
 
 let serverUp = false;
 
-describe('API contract: every endpoint in telencephalonClient must respond', () => {
+describe('API contract: every endpoint in encephalonClient must respond', () => {
   beforeAll(async () => {
     const r = await checkServerReachable();
     serverUp = r.reachable;
     if (IS_STRICT && !r.reachable) {
       throw new Error(
-        `RUN_API_TESTS=force-fail but telencephalon not reachable: ${r.reason ?? 'no status'}`,
+        `RUN_API_TESTS=force-fail but encephalon not reachable: ${r.reason ?? 'no status'}`,
       );
     }
     if (!r.reachable) {
       console.warn(
-        `\n[contract] telencephalon not reachable on ${API_BASE_URL}; ` +
+        `\n[contract] encephalon not reachable on ${API_BASE_URL}; ` +
           `endpoint probes will skip. Reason: ${r.reason ?? 'no status'}.\n` +
-          `  Start telencephalon or set SHADOW_TELENCEPHALON_URL to run probes.\n`,
+          `  Start encephalon or set SHADOW_ENCEPHALON_URL to run probes.\n`,
       );
     }
   }, 10_000);
 
-  it('telencephalon is reachable on :60080 (or skip when allowed)', async (ctx) => {
+  it('encephalon is reachable on :60080 (or skip when allowed)', async (ctx) => {
     const r = await checkServerReachable();
     if (IS_STRICT) {
-      expect(r.reachable, `telencephalon must be reachable at ${API_BASE_URL}`).toBe(true);
+      expect(r.reachable, `encephalon must be reachable at ${API_BASE_URL}`).toBe(true);
     } else if (!r.reachable) {
       // `ctx.skip()` reports the case as SKIPPED. A bare `return` would
       // report it as PASSED — a green light for a probe that never ran.

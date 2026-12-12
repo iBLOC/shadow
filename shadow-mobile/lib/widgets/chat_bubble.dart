@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../services/telencephalon/telencephalon_client.dart';
+import '../services/encephalon/encephalon_client.dart';
 import 'chat/markdown_text.dart';
 import 'responsive.dart';
 import 'visual_qa_clarification_chip.dart';

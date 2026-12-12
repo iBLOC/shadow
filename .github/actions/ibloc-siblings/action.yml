@@ -15,7 +15,7 @@ outputs:
   workspaces:
     description: 十四个兄弟仓的目录名（换行分隔）⇒ 给 rust-cache 的 workspaces 用
     value: |
-      telencephalon
+      encephalon
       encephalon
       synapse
       prefrontal
@@ -40,7 +40,7 @@ runs:
       run: |
         if [ -z "$IBLOC_TOKEN" ]; then
           echo "::error::secrets.IBLOC_TOKEN is not configured."
-          echo "::error::The iBLOC stack is a local-path workspace. telencephalon,"
+          echo "::error::The iBLOC stack is a local-path workspace. encephalon,"
           echo "::error::prefrontal, hippocampus, diencephalon, temporal and"
           echo "::error::occipital are private siblings and cannot be checked out"
           echo "::error::with the default GITHUB_TOKEN, which is scoped to"
@@ -49,11 +49,11 @@ runs:
           exit 1
         fi
 
-    - name: Checkout telencephalon
+    - name: Checkout encephalon
       uses: actions/checkout@v7
       with:
-        repository: iBLOC/telencephalon
-        path: telencephalon
+        repository: iBLOC/encephalon
+        path: encephalon
         token: ${{ inputs.token }}
 
     - name: Checkout encephalon

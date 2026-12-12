@@ -6,16 +6,16 @@ import {
 } from 'lucide-react';
 import { Button, Modal, Input, EmptyState } from '../components/ui';
 import {
-  telencephalonClient,
+  encephalonClient,
   type McpServerRecord,
   type McpToolSummary,
-} from '../lib/telencephalonClient';
+} from '../lib/encephalonClient';
 import { cn } from '../lib/utils';
-import { useTelencephalonStore } from '../stores/telencephalonStore';
+import { useEncephalonStore } from '../stores/encephalonStore';
 
 export function MCPPage() {
   const { t } = useTranslation();
-  const telencephalonStatus = useTelencephalonStore((s) => s.status);
+  const encephalonStatus = useEncephalonStore((s) => s.status);
   const [servers, setServers] = useState<McpServerRecord[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,10 +85,10 @@ export function MCPPage() {
     (form.transport === 'wasm' && !form.wasm_name.trim());
 
   const loadServers = async () => {
-    if (telencephalonStatus !== 'running') { setServers([]); return; }
+    if (encephalonStatus !== 'running') { setServers([]); return; }
     setLoading(true); setError(null);
     try {
-      const list = await telencephalonClient.listMcpServers();
+      const list = await encephalonClient.listMcpServers();
       setServers(list.servers);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e)); setServers([]);
@@ -97,12 +97,12 @@ export function MCPPage() {
 
   const loadTools = async (id: string) => {
     try {
-      const tools = await telencephalonClient.getMcpServerTools(id);
+      const tools = await encephalonClient.getMcpServerTools(id);
       setToolsCache((m) => ({ ...m, [id]: tools }));
     } catch { setToolsCache((m) => ({ ...m, [id]: [] })); }
   };
 
-  const isRunning = telencephalonStatus === 'running';
+  const isRunning = encephalonStatus === 'running';
 
   return (
     <div className="flex flex-col gap-6">
@@ -125,7 +125,7 @@ export function MCPPage() {
 
       {!isRunning ? (
         <EmptyState icon={<Server size={48} />}
-          title={t('agents.startTelencephalonHint') || t('mcp.noServers')} size="sm"
+          title={t('agents.startEncephalonHint') || t('mcp.noServers')} size="sm"
           className="py-16" />
       ) : error ? (
         <div className="flex items-start gap-2 rounded-md border border-red-500/30 bg-red-500/10 p-2 text-sm text-red-500">
@@ -182,8 +182,8 @@ export function MCPPage() {
                         onClick={(e) => {
                           e.stopPropagation();
                           const fn = server.state === 'running'
-                            ? telencephalonClient.stopMcpServer(server.id)
-                            : telencephalonClient.startMcpServer(server.id);
+                            ? encephalonClient.stopMcpServer(server.id)
+                            : encephalonClient.startMcpServer(server.id);
                           setBusyServer(server.id); setError(null);
                           fn.then(loadServers).catch((err) => setError(err instanceof Error ? err.message : String(err))).finally(() => setBusyServer(null));
                         }}>
@@ -195,7 +195,7 @@ export function MCPPage() {
                           e.stopPropagation();
                           if (!confirm(t('common.confirm') + '?')) return;
                           setBusyServer(server.id); setError(null);
-                          telencephalonClient.deleteMcpServer(server.id).then(loadServers)
+                          encephalonClient.deleteMcpServer(server.id).then(loadServers)
                             .catch((err) => setError(err instanceof Error ? err.message : String(err)))
                             .finally(() => setBusyServer(null));
                         }}>
@@ -344,7 +344,7 @@ export function MCPPage() {
               disabled={!form.name?.trim() || missingTransportField}
               onClick={() => {
                 setSubmitting(true); setError(null);
-                telencephalonClient.createMcpServer({
+                encephalonClient.createMcpServer({
                   name: form.name.trim(),
                   ...(form.description.trim() && { description: form.description.trim() }),
                   // transport records still send the empty-wasm

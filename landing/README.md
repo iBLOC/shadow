@@ -1,0 +1,133 @@
+# 落地页发布方案
+
+> **落位理由**：本仓此前**没有任何对外站点骨架**（无 landing/site 目录、无 Pages workflow、无 gh-pages 分支）
+> ⇒ ⇒ 本文件是「站怎么发出去」的唯一说明。
+> **纪律**：发布**必须**先过措辞闸（`scripts/check-landing-claims.mjs`）⇒ ⇒ 合并进 master **不会**自动上线；
+> ⇒ ⇒ 上线是**一次手动、明确的动作**（见 §三）。
+
+---
+
+## 一、站点形态
+
+| 项 | 值 |
+|---|---|
+| 目录 | `landing/`（页面源码 ＋ 构建脚本 ＋ 资产映射） |
+| 形态 | **零依赖静态站**（HTML ＋ CSS ＋ 原生 JS） |
+| 外部依赖 | **无** —— 无 CDN、无第三方脚本、无外部字体 |
+| 埋点 | **无** —— 不发任何网络请求（实测读数见 §五） |
+| 品牌图 | 构建时从 `brand/` 复制并**逐个核对 sha256**（不落二进制副本进 git） |
+| 发布方式 | GitHub Pages（**Actions 源**）⇒ ⇒ URL `https://ibloc.github.io/shadow/` |
+| 发布 workflow | `.github/workflows/landing-pages.yml` |
+| 措辞闸 | `scripts/check-landing-claims.mjs`（禁语／状态标注／证据锚／零依赖四族） |
+
+### 文件清单
+
+```
+landing/
+  index.html            首版页面（中文为主，关键标题与导航配英文）
+  styles.css            样式（数值取自仓内 design-tokens.json）
+  main.js               原生 JS（仅导航高亮 ＋ 锚点偏移；零网络请求）
+  assets.manifest.json  资产映射（brand/ 资产 → 站点产物）
+  build.mjs             构建脚本（--check 只校验）
+  dist/                 构建产物（**不入 git**，被 .gitignore 挡住）
+```
+
+---
+
+## 二、用户需要在 GitHub 侧做的动作（**这一步只有人能做**）
+
+1. 打开仓库 **Settings → Pages**；
+2. **Source** 选 **GitHub Actions**（不是 `gh-pages` 分支 ＋ `/ (root)`）；
+3. 保存。
+
+> ⚠️ **为什么是 Actions 源**：产物由 workflow 直接上传（`actions/upload-pages-artifact` → `actions/deploy-pages`）
+> ⇒ ⇒ 站点内容**完全来自 `landing/` 的构建产物** ⇒ ⇒ 仓里**不需要** gh-pages 分支。
+> ⇒ ⇒ 兄弟仓 neuron 用的是 gh-pages 分支那一路（它 2026-10 被 `actions/deploy-pages` 拒过）
+> ⇒ ⇒ **本仓走 Actions 源**；若将来也遇到同样的拒绝，切换点见 §四。
+
+---
+
+## 三、首次发布步骤
+
+```bash
+# 0) 本地构建并自检（不发任何东西）
+node landing/build.mjs            # 产出 landing/dist/
+node landing/build.mjs --check    # 只校验：资产摘要 ＋ 产物一致性
+node scripts/check-landing-claims.mjs --self-test   # 措辞闸自检（证明它会红）
+node scripts/check-landing-claims.mjs              # 措辞闸真判
+
+# 1) 本地预览
+node landing/serve.cjs           # 起零依赖静态服务 → http://127.0.0.1:8791/
+
+# 2) 合进 master（合并本身**不会**上线）
+git checkout master && git merge feat/landing-page-20261211 && git push
+
+# 3) 首次发布（手动、明确）
+#    GitHub → Actions → “Landing Pages” → Run workflow → 勾上 deploy → Run
+#    ⇒ ⇒ 站点出现在 https://ibloc.github.io/shadow/
+```
+
+---
+
+## 四、以后每次发布怎么走
+
+| 场景 | 怎么做 |
+|---|---|
+改了 `landing/` 里的东西 | 合进 master → Actions 里手动跑 **Landing Pages**（勾 deploy） |
+只想验证不改线上 | 合进 master 即会自动跑一次 build（**不发布**）⇒ ⇒ 看那盏灯绿不绿 |
+改了 `brand/` 里的图 | 同上（构建时会核对 sha256 ⇒ ⇒ 对不上会**当场红**，不会带着旧图上线） |
+
+### 回滚方式
+
+**最省事**：把 `landing/` 恢复到上一个 commit，再手动跑一次发布。
+
+```bash
+git log --oneline -- landing/          # 找到上一个好的落地页提交
+git revert <那个 commit>               # 或 git checkout <commit> -- landing/
+git push
+# 然后 Actions 里手动跑一次 Landing Pages（勾 deploy）⇒ ⇒ 站点回到上一版
+```
+
+> ⚠️ 因为发布走 **Actions artifact**（不是 gh-pages 分支）⇒ ⇒ **站点内容不留在 git 历史里**
+> ⇒ ⇒ 回滚＝**重新发布一次旧内容** ⇒ ⇒ 上面这串命令就是全部。
+> ⇒ ⇒ 想让回滚更快，可以在改落地页时**单独开一个 commit**（不要和别的改动混在一起）
+> ⇒ ⇒ 那样 `git revert` 的粒度正好是「只回滚落地页」。
+
+### 若 `actions/deploy-pages` 被拒（备用路径）
+
+改用 **gh-pages 分支源**：
+
+1. Settings → Pages → Source 改成 **Deploy from a branch** → 分支 `gh-pages` → 目录 `/(root)`；
+2. 在 workflow 的 `deploy` job 里，把 `actions/deploy-pages` 换成往 `gh-pages` 分支推产物的步骤。
+
+> ⇒ ⇒ 仓里**现在**没有 gh-pages 分支 ⇒ ⇒ 走备用路径时要先建它。
+> ⇒ ⇒ 本刀**不代建**（那是发布动作，要用户点头）。
+
+---
+
+## 五、验收读数（本地实跑）
+
+| 项 | 读数 |
+|---|---|
+| HTTP 状态 | `/` 200；`/index.html` `/styles.css` `/main.js` `/assets/*` 全部 200；不存在的路径 404 |
+| 页面体积 | `index.html` 21 092 B ｜ `styles.css` 13 779 B ｜ `main.js` 2 389 B ｜ 站点总计 1 579 304 B |
+| 外部请求 | **零** —— 实跑 netlog 里「带 origin 的请求」只有本地 `127.0.0.1:8791`，外部 host 集合为空 |
+| 埋点 | **零** —— 源码里无 `fetch`/`XHR`/`sendBeacon`/`gtag`/`analytics` 之类；实测无带 origin 的外部请求 |
+| 页面内唯一的外部引用 | 7 条 `github.com/iBLOC/shadow…` 超链接（下载入口与文档链接，**点击才请求**） |
+| 禁语 | 两条禁语**一句未出现**（措辞闸 P1 族 0 命中） |
+
+> ⚠️ **读数归属**：以上是**主机级**（本机起服务实跑）⇒ ⇒ **不是 CI 级**，
+> ⇒ ⇒ 因为本刀**不推远端**，CI 上这一刀**还没被跑到** ⇒ ⇒ 不许说「CI 上它绿了」。
+
+---
+
+## 六、口径纪律（改文案前先读）
+
+1. **只写已提交行为** —— 每条「已具备」都要有代码出处（提交 ＋ 文件路径）⇒ ⇒ 页面底部有「证据出处」表。
+2. **两条禁语一个字都不许出现**（连否定的引述也不行）——
+   ❶ 局域网内的「设备自动找到家里那台机器」类表述（那条链 2026-12-04 已整条删除）；
+   ❷ 绝对化的隐私承诺（已知一处跨租户回落残留仍在 ⇒ ⇒ 今天不能这么承诺）。
+3. **规划中的必须标「规划中」** —— 局域网内取模型文件／全家共用一台机器做推理／记忆按人分公私区。
+4. **组件已具备 ≠ 能力已具备** —— 页面写的是**能力**，不是零件。
+
+> ⚠️ 完整口径与差距清单见 `docs/superpowers/landing/2026-12-11-landing-user-stories-family-lan-sharing.md`。

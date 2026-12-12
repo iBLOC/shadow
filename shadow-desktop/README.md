@@ -31,7 +31,7 @@ pnpm dev           # 只跑前端开发服务器
 pnpm dev:web       # 纯 Web / PWA 构建的开发服务器
 ```
 
-> `pnpm tauri dev` 需要**与本仓同级**的兄弟仓目录。桌面 crate 现在**只直接 path 依赖两个**：`../encephalon` 与 `../synapse`；端脑 / 海马体 / 叶区 / neuron 由 `encephalon` **传递**引入（`../telencephalon` 那条 path 依赖在**大脑仓**的 `Cargo.toml` 里）⇒ ⇒ 但 `telencephalon` 自己又 path 依赖 `../neuron` 与 `../prefrontal` ⇒ ⇒ **这两个也得在同级**（少一个就编不过）。它们是**本地 path 依赖**（不是 crates.io / git）。
+> `pnpm tauri dev` 需要**与本仓同级**的兄弟仓目录。桌面 crate 现在**只直接 path 依赖两个**：`../encephalon` 与 `../synapse`；端脑 / 海马体 / 叶区 / neuron 由 `encephalon` **传递**引入（`../encephalon` 那条 path 依赖在**大脑仓**的 `Cargo.toml` 里）⇒ ⇒ 但 `encephalon` 自己又 path 依赖 `../neuron` 与 `../prefrontal` ⇒ ⇒ **这两个也得在同级**（少一个就编不过）。它们是**本地 path 依赖**（不是 crates.io / git）。
 >
 > 纯 Web 构建没有 sidecar，需要另有端脑在 `127.0.0.1:60080` 提供服务（地址可用构建期 `VITE_PREFRONTAL_URL` 覆盖 ⇒ 注意那个名字是历史遗留，它指的是**端脑**不是前额叶）。
 
@@ -42,8 +42,8 @@ shadow-desktop/
 ├── src/                    React 前端
 │   ├── pages/              路由页面（对话 / 任务 / 能力 / 设置 …）
 │   ├── components/         组件（ui = shadcn 原语，另有 chat / task / brand / business …）
-│   ├── stores/             Zustand store（theme / conversation / telencephalon / taskBoard …）
-│   ├── lib/                客户端（telencephalonClient / hippocampusClient / openaiClient / tts …）
+│   ├── stores/             Zustand store（theme / conversation / encephalon / taskBoard …）
+│   ├── lib/                客户端（encephalonClient / hippocampusClient / openaiClient / tts …）
 │   ├── navigation/nav.g.ts   ← 生成物
 │   ├── styles/tokens.css     ← 生成物
 │   ├── styles/accent.g.ts    ← 生成物
@@ -52,7 +52,7 @@ shadow-desktop/
 ├── src-tauri/              Rust 侧（**与前端同一个进程**，不是独立 sidecar 进程）
 │   └── src/
 │       ├── lib.rs            启动：boot 嵌入式大脑 + spawn 那张面
-│       ├── telencephalon_http.rs  宿主起面：bind :60080 + serve `brain_face.router`
+│       ├── encephalon_http.rs  宿主起面：bind :60080 + serve `brain_face.router`
 │       ├── computer_use.rs   宿主 RPA（鼠标 / 键盘 / Windows UI Automation）
 │       ├── provider_manager.rs / model_store.rs   模型与供应商
 │       ├── mcp_catalog.rs / feishu_mcp/            MCP 目录与飞书 MCP
@@ -65,13 +65,13 @@ shadow-desktop/
 
 ## 通信
 
-前端**只**跟**大脑那张面**说话（`src/lib/telencephalonClient.ts`）；默认地址在 `src/stores/telencephalonStore.ts`：`buildTimeTelencephalonUrl() ?? 'http://127.0.0.1:60080'`（构建期 `VITE_PREFRONTAL_URL` → 运行时设置 → 默认值）。
+前端**只**跟**大脑那张面**说话（`src/lib/encephalonClient.ts`）；默认地址在 `src/stores/encephalonStore.ts`：`buildTimeEncephalonUrl() ?? 'http://127.0.0.1:60080'`（构建期 `VITE_PREFRONTAL_URL` → 运行时设置 → 默认值）。
 
 | 场景 | 端点 |
 |---|---|
 | 会话（创建 / 列表 / 发消息 / 流式） | `/shadow/v1/conversations*` |
 | agent（列表 / 详情） | `/shadow/v1/agents*` |
-| 端脑状态 | `/api/telencephalon/status` |
+| 端脑状态 | `/api/encephalon/status` |
 | 记忆 | `/hippocampus/api/*` |
 | **推理** | **客户端不许碰** `/v1/chat/completions` |
 

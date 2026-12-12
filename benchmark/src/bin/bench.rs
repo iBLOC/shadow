@@ -1274,7 +1274,7 @@ fn run_suite(args: &[String]) {
         let runner = Runner { cfg: rcfg };
 
         // Workflow-as-mental-set fetch: for every (agent, task) pair,
-        // query telencephalon's flow trace endpoint and format the
+        // query encephalon's flow trace endpoint and format the
         // top-N successful prior trajectories. Best-effort: any
         // network error logs a warning and proceeds with an empty
         // map (the runner still runs, just without hints).

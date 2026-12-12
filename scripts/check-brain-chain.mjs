@@ -3,7 +3,7 @@
  * 通信链路守门员 —— 「所有通信都要走 大脑 → 端脑 → 叶区」
  *
  * 桌面端和移动端是同一个 agent 的两个终端，它们**不是**推理后端的客户端：
- * 推理由端脑（telencephalon）里的叶区发起，叶区再调 neuron。客户端只跟
+ * 推理由端脑（encephalon）里的叶区发起，叶区再调 neuron。客户端只跟
  * 端脑说话。
  *
  * 这条链路一旦被绕过，后果不是「少个功能」，而是**整块能力静默失效**：
@@ -18,7 +18,7 @@
  *   2. 桌面端客户端不得有绕过端脑会话 API 的平台分支。
  *   3. 桌面端 sidecar 必须把**端脑的 HTTP 面**挂起来（不是只挂海马体）。
  *   4. 桌面端 sidecar 不得再暴露直连推理的 Tauri 命令。
- *   5. 移动端对话必须走 `TelencephalonClient`（端脑方言）。
+ *   5. 移动端对话必须走 `EncephalonClient`（端脑方言）。
  *   6. 移动端不得保留本地直连推理的对话编排器。
  *   7. 客户端**不许知道 neuron's 地址**（只有一个入口：大脑那张面）。
  *   8. 「一张面」必须真的只有一张（本地模型那一半走大脑）。
@@ -78,7 +78,7 @@ const SCAN_ROOTS = [
 const SIBLING_CANDIDATES = [
   // ⚠️ **两种布局都要认**（仓外优先／仓内兜底）—— 见 `scripts/lib/sibling-repo.mjs`
   //    ⇒ ⇒ CI 上兄弟仓被 checkout 到仓根**之下**，写死仓外就读不到 ⇒ ⇒ 退出码 2。
-  { dir: sibling(ROOT, 'telencephalon'), exts: ['.rs'] },
+  { dir: sibling(ROOT, 'encephalon'), exts: ['.rs'] },
   { dir: sibling(ROOT, 'encephalon'), exts: ['.rs'] },
 ];
 const SIBLING_ROOTS = SIBLING_CANDIDATES.filter((r) => existsSync(r.dir));
@@ -157,7 +157,7 @@ function isTestFile(file) {
  *
  * `openaiClient.ts` 是**云端供应商 / 语音**客户端（TTS、转写、模型列表），
  * 打的是用户自己配的 OpenAI 兼容端点。agent 的对话链路走的是
- * `telencephalonClient` → 端脑，两者不是一回事。
+ * `encephalonClient` → 端脑，两者不是一回事。
  */
 const ALLOWLIST = new Set(['shadow-desktop/src/lib/openaiClient.ts']);
 
@@ -237,7 +237,7 @@ rule(
   'desktop-no-cortex-bypass',
   '桌面端又出现了绕过端脑会话 API 的旁路（本地桩 / 直连 neuron 的流）',
   (file, text) =>
-    file === 'shadow-desktop/src/lib/telencephalonClient.ts' &&
+    file === 'shadow-desktop/src/lib/encephalonClient.ts' &&
     (text.includes('newLocalConversation') || text.includes('streamMessageNeuron')),
 );
 
@@ -247,14 +247,14 @@ rule(
 requireRule(
   'desktop-sidecar-mounts-cortex',
   '桌面端没有把端脑的 HTTP 面挂起来',
-  ['shadow-desktop/src-tauri/src/telencephalon_http.rs'],
+  ['shadow-desktop/src-tauri/src/encephalon_http.rs'],
   [
     {
-      file: 'shadow-desktop/src-tauri/src/telencephalon_http.rs',
+      file: 'shadow-desktop/src-tauri/src/encephalon_http.rs',
       pattern: /surface::build_brain_face/,
     },
     {
-      file: 'shadow-desktop/src-tauri/src/telencephalon_http.rs',
+      file: 'shadow-desktop/src-tauri/src/encephalon_http.rs',
       pattern: /FaceContent::Full/,
     },
   ],
@@ -275,7 +275,7 @@ rule(
 // 根本不存在了。
 requireRule(
   'mobile-chat-through-cortex',
-  '移动端对话没有走端脑（TelencephalonClient / /shadow/v1/conversations）',
+  '移动端对话没有走端脑（EncephalonClient / /shadow/v1/conversations）',
   [],
   [
     {
@@ -297,7 +297,7 @@ requireRule(
       pattern: /\/shadow\/v1\/conversations.*ag-ui:stream/,
     },
     {
-      file: 'shadow-mobile/lib/services/telencephalon/telencephalon_client.dart',
+      file: 'shadow-mobile/lib/services/encephalon/encephalon_client.dart',
       pattern: /\/shadow\/v1\/conversations/,
     },
   ],
@@ -351,7 +351,7 @@ rule(
 // ⚠️ 为什么点名这三个文件：它们是**本地模型那一半**的全部调用点 ⇒ ⇒
 // 「本地模型走大脑」这条决定只能落在这里。
 const brainBaseFromClient = (text) =>
-  /telencephalonClient\.getBaseUrl\(\)/.test(text);
+  /encephalonClient\.getBaseUrl\(\)/.test(text);
 
 requireRule(
   'desktop-single-brain-face',
@@ -360,16 +360,16 @@ requireRule(
   [
     {
       file: 'shadow-desktop/src/lib/modelConfigProbe.ts',
-      pattern: /telencephalonClient\.getBaseUrl\(\)/,
+      pattern: /encephalonClient\.getBaseUrl\(\)/,
     },
     {
       file: 'shadow-desktop/src/pages/ModelsPage.tsx',
-      pattern: /telencephalonClient\.getBaseUrl\(\)/,
+      pattern: /encephalonClient\.getBaseUrl\(\)/,
     },
     {
       file:
         'shadow-desktop/src/components/business/LocalEnginePanel/LocalEnginePanel.tsx',
-      pattern: /telencephalonClient\.getBaseUrl\(\)/,
+      pattern: /encephalonClient\.getBaseUrl\(\)/,
     },
   ],
   [
@@ -392,7 +392,7 @@ requireRule(
 // 闸不会因为「仓库没检出来」而假红（那是环境问题，不是代码问题）。
 const BRAIN_FACE_ENTRY = /surface::build_brain_face/;
 const unifiedEntryFiles = [
-  { file: 'shadow-desktop/src-tauri/src/telencephalon_http.rs' },
+  { file: 'shadow-desktop/src-tauri/src/encephalon_http.rs' },
   { file: '../encephalon/src/mobile/mod.rs' },
   { file: '../encephalon/src/a2a_server.rs' },
 ].filter(({ file }) => code.has(file));
@@ -444,7 +444,7 @@ if (process.argv.includes('--self-test')) {
     {
       name: "Rust 侧（服务端）的 8085 ⇒ 不判红（作用域限定）",
       got: noNeuronAddress(
-        'shadow-desktop/src-tauri/src/telencephalon_http.rs',
+        'shadow-desktop/src-tauri/src/encephalon_http.rs',
         codeLines("let addr = '127.0.0.1:8085';"),
       ),
       want: false,
@@ -456,7 +456,7 @@ if (process.argv.includes('--self-test')) {
     },
     {
       name: '本地模型那一半从 client 取 base ⇒ 不判红（正控）',
-      got: brainBaseFromClient(codeLines('const b = telencephalonClient.getBaseUrl();')),
+      got: brainBaseFromClient(codeLines('const b = encephalonClient.getBaseUrl();')),
       want: true,
     },
     {
@@ -469,7 +469,7 @@ if (process.argv.includes('--self-test')) {
     {
       name: '宿主又自己拼端脑面 ⇒ 判红',
       got: BRAIN_FACE_ENTRY.test(
-        codeLines('let app = telencephalon::api::build_full_app(s, c, n, h);'),
+        codeLines('let app = encephalon::api::build_full_app(s, c, n, h);'),
       ),
       want: false,
     },

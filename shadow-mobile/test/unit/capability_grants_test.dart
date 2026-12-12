@@ -11,7 +11,7 @@ import 'package:shadow_mobile/services/capabilities/capability.dart';
 import 'package:shadow_mobile/services/capabilities/capability_tools.dart';
 import 'package:shadow_mobile/services/capabilities/device_data_channel.dart';
 import 'package:shadow_mobile/services/client_tools/client_tool_registry.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/tts_engine.dart';
 
 import 'agui_fakes.dart';

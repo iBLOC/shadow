@@ -19,7 +19,7 @@ import {
   pickReportPayload,
   toOpenAiTools,
 } from '../clientTools';
-import { telencephalonClient } from '../telencephalonClient';
+import { encephalonClient } from '../encephalonClient';
 
 // ⚠️ **自己确保 i18n 已初始化** —— execute 里的 `t()` 没初始化会退化成返回
 // key（界面看着有字，其实全是 `clientTools.imageGenerated` 占位串）。
@@ -75,7 +75,7 @@ describe('generate_image（图片生成客户端工具）', () => {
 
   it('执行成功：调用端脑门面，结果 = { report, images[] }，且 report ≠ 全量', async () => {
     const spy = vi
-      .spyOn(telencephalonClient, 'generateImage')
+      .spyOn(encephalonClient, 'generateImage')
       .mockResolvedValue({
         created: 1,
         data: [{ b64_json: 'QUJD', size: '1024x1024', seed: 42 }],
@@ -101,7 +101,7 @@ describe('generate_image（图片生成客户端工具）', () => {
 
   it('size / model 显式给了才带上（本地默认值不外塞）', async () => {
     const spy = vi
-      .spyOn(telencephalonClient, 'generateImage')
+      .spyOn(encephalonClient, 'generateImage')
       .mockResolvedValue({ created: 1, data: [] });
 
     await theTool().execute({ prompt: 'x' }, {});
@@ -113,7 +113,7 @@ describe('generate_image（图片生成客户端工具）', () => {
   });
 
   it('空 prompt ⇒ 明确失败（不默默什么也不做）', async () => {
-    const spy = vi.spyOn(telencephalonClient, 'generateImage');
+    const spy = vi.spyOn(encephalonClient, 'generateImage');
     await expect(theTool().execute({}, {})).rejects.toThrow(/prompt/);
     await expect(theTool().execute({ prompt: '   ' }, {})).rejects.toThrow(/prompt/);
     expect(spy).not.toHaveBeenCalled();
@@ -153,7 +153,7 @@ describe('generate_image（图片生成客户端工具）', () => {
       extracted: true,
       truncated: false,
     });
-    vi.spyOn(telencephalonClient, 'generateImage').mockResolvedValue({
+    vi.spyOn(encephalonClient, 'generateImage').mockResolvedValue({
       created: 1,
       data: [{ b64_json: 'QUJD', size: '1024x1024', seed: 42 }],
     });
@@ -188,7 +188,7 @@ describe('generate_image（图片生成客户端工具）', () => {
     vi.spyOn(documentsClient, 'upload').mockRejectedValue(
       new Error('the blob store is not configured'),
     );
-    vi.spyOn(telencephalonClient, 'generateImage').mockResolvedValue({
+    vi.spyOn(encephalonClient, 'generateImage').mockResolvedValue({
       created: 1,
       data: [{ b64_json: 'QUJD', size: '1024x1024', seed: 42 }],
     });

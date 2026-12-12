@@ -8,9 +8,9 @@ import '../l10n/current_l10n.dart';
 import '../router/app_router.dart';
 import '../services/background/background_run_provider.dart';
 import '../services/models/known_models.dart';
-import '../services/telencephalon/telencephalon_client.dart';
+import '../services/encephalon/encephalon_client.dart';
 import 'model_metadata_provider.dart';
-import 'telencephalon_provider.dart';
+import 'encephalon_provider.dart';
 
 /// neuron 本地模型**拉取状态**的唯一主人 —— 本地模型页与下载抽屉
 /// **同看这一份**。
@@ -119,7 +119,7 @@ class NeuronPullNotifier extends StateNotifier<NeuronPullState> {
 
   NeuronPullNotifier(this._ref) : super(const NeuronPullState());
 
-  TelencephalonClient get _client => _ref.read(telencephalonClientProvider);
+  EncephalonClient get _client => _ref.read(encephalonClientProvider);
 
   @override
   void dispose() {

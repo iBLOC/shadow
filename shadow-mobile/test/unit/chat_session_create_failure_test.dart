@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/providers/chat_provider.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import 'agui_fakes.dart';
 
@@ -37,7 +37,7 @@ void main() {
 
     final notifier = ChatNotifier(
       MockTts(),
-      TelencephalonClient(baseUrl: 'http://127.0.0.1:${server.port}'),
+      EncephalonClient(baseUrl: 'http://127.0.0.1:${server.port}'),
       // 大脑**在跑**（失败是端脑自己回的 404，不是「还没就绪」）。
       brainRunningProvider: () => true,
     );
@@ -72,7 +72,7 @@ void main() {
 
     final notifier = ChatNotifier(
       MockTts(),
-      TelencephalonClient(baseUrl: 'http://127.0.0.1:${server.port}'),
+      EncephalonClient(baseUrl: 'http://127.0.0.1:${server.port}'),
       brainRunningProvider: () => true,
     );
     addTearDown(notifier.dispose);

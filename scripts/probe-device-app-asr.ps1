@@ -7,7 +7,7 @@
 #   **App 自己那条路**（不是独立探针）：
 #   Kotlin `PcmAudioRecorder.kt`（**AudioRecord**）→ PCM 16 kHz／单声道／PCM16
 #   → Dart `AsrEngine.pcmToWav`（**44 字节 RIFF 头**）→ base64
-#   → `POST /api/telencephalon/voice/transcribe` → **端脑** → **neuron** → 文本
+#   → `POST /api/encephalon/voice/transcribe` → **端脑** → **neuron** → 文本
 #
 #   ⇒ ⇒ 与上一刀的 AAudio 独立探针**不是同一条** ⇒ ⇒ 这一格补的是
 #   「**App 自己那条代码路径**」到底通不通。
@@ -248,7 +248,7 @@ if (-not $SkipHostLegs -and $sameAudio) {
     $bodyFile = Join-Path $env:TEMP ("asr_body_" + $mid + ".json");
     $payload = @{ audio = $b64; model = $mid } | ConvertTo-Json -Compress;
     [IO.File]::WriteAllText($bodyFile, $payload, (New-Object System.Text.UTF8Encoding($false)));
-    $resp = (& curl.exe -s -m 900 -X POST -H "x-admin-token: $tok" -H "x-shadow-key: $shk" -H 'Content-Type: application/json' --data-binary "@$bodyFile" "http://127.0.0.1:$tel/api/telencephalon/voice/transcribe") -join '';
+    $resp = (& curl.exe -s -m 900 -X POST -H "x-admin-token: $tok" -H "x-shadow-key: $shk" -H 'Content-Type: application/json' --data-binary "@$bodyFile" "http://127.0.0.1:$tel/api/encephalon/voice/transcribe") -join '';
     Write-Host "同一段音频 · $mid ⇒ $($resp.Substring(0, [Math]::Min(300, $resp.Length)))";
   }
 } elseif (-not $SkipHostLegs) {

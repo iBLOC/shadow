@@ -100,9 +100,9 @@ function Probe($name, $method, $path, $body, $mode) {
 
 # ---- 3. 基线（必须先读，后面按它复原）-------------------------------------
 Say '--- 读面基线与门 ---'
-$baseRes = Probe '00-baseline-get' 'GET' '/api/telencephalon/lobes/capability-defaults' $null 'shadow'
-$noKeyRes = Probe '01-get-nokey' 'GET' '/api/telencephalon/lobes/capability-defaults' $null 'none'
-$adminOnlyRes = Probe '02-get-adminonly' 'GET' '/api/telencephalon/lobes/capability-defaults' $null 'admin'
+$baseRes = Probe '00-baseline-get' 'GET' '/api/encephalon/lobes/capability-defaults' $null 'shadow'
+$noKeyRes = Probe '01-get-nokey' 'GET' '/api/encephalon/lobes/capability-defaults' $null 'none'
+$adminOnlyRes = Probe '02-get-adminonly' 'GET' '/api/encephalon/lobes/capability-defaults' $null 'admin'
 
 $baselineDefaults = "{}"
 try {
@@ -113,25 +113,25 @@ Say ("基线 defaults = " + $baselineDefaults)
 
 # ---- 4. PUT 的四道门 -------------------------------------------------------
 Say '--- PUT /lobes/capability-defaults：写门与收口 ---'
-$putNoAuth = Probe '10-put-noadmin' 'PUT' '/api/telencephalon/lobes/capability-defaults' '{"defaults":{"llm":"probe-llm"}}' 'shadow'
-$putWrong = Probe '11-put-wrongadmin' 'PUT' '/api/telencephalon/lobes/capability-defaults' '{"defaults":{"llm":"probe-llm"}}' 'wrongadmin'
-$putUnknownCap = Probe '12-put-unknown-cap' 'PUT' '/api/telencephalon/lobes/capability-defaults' '{"defaults":{"stt":"probe"}}' 'both'
-$putEmptyVal = Probe '13-put-empty-value' 'PUT' '/api/telencephalon/lobes/capability-defaults' '{"defaults":{"asr":""}}' 'both'
-$putNoDefaults = Probe '14-put-no-defaults' 'PUT' '/api/telencephalon/lobes/capability-defaults' '{}' 'both'
+$putNoAuth = Probe '10-put-noadmin' 'PUT' '/api/encephalon/lobes/capability-defaults' '{"defaults":{"llm":"probe-llm"}}' 'shadow'
+$putWrong = Probe '11-put-wrongadmin' 'PUT' '/api/encephalon/lobes/capability-defaults' '{"defaults":{"llm":"probe-llm"}}' 'wrongadmin'
+$putUnknownCap = Probe '12-put-unknown-cap' 'PUT' '/api/encephalon/lobes/capability-defaults' '{"defaults":{"stt":"probe"}}' 'both'
+$putEmptyVal = Probe '13-put-empty-value' 'PUT' '/api/encephalon/lobes/capability-defaults' '{"defaults":{"asr":""}}' 'both'
+$putNoDefaults = Probe '14-put-no-defaults' 'PUT' '/api/encephalon/lobes/capability-defaults' '{}' 'both'
 
 # ---- 5. 落点与整份替换 -----------------------------------------------------
 Say '--- 落点：未注册的 id 收不收 / 整份替换 / vad 收不收 ---'
-$putUnregistered = Probe '20-put-unregistered-id' 'PUT' '/api/telencephalon/lobes/capability-defaults' '{"defaults":{"asr":"probe-nonexistent-engine-xyz"}}' 'both'
-$getAfterUnreg = Probe '21-get-after-unregistered' 'GET' '/api/telencephalon/lobes/capability-defaults' $null 'shadow'
-$putLlmOnly = Probe '22-put-llm-only' 'PUT' '/api/telencephalon/lobes/capability-defaults' '{"defaults":{"llm":"probe-llm-xyz"}}' 'both'
-$getAfterLlm = Probe '23-get-after-llm-only' 'GET' '/api/telencephalon/lobes/capability-defaults' $null 'shadow'
-$putVad = Probe '24-put-vad' 'PUT' '/api/telencephalon/lobes/capability-defaults' '{"defaults":{"vad":"probe-vad-xyz"}}' 'both'
-$getAfterVad = Probe '25-get-after-vad' 'GET' '/api/telencephalon/lobes/capability-defaults' $null 'shadow'
+$putUnregistered = Probe '20-put-unregistered-id' 'PUT' '/api/encephalon/lobes/capability-defaults' '{"defaults":{"asr":"probe-nonexistent-engine-xyz"}}' 'both'
+$getAfterUnreg = Probe '21-get-after-unregistered' 'GET' '/api/encephalon/lobes/capability-defaults' $null 'shadow'
+$putLlmOnly = Probe '22-put-llm-only' 'PUT' '/api/encephalon/lobes/capability-defaults' '{"defaults":{"llm":"probe-llm-xyz"}}' 'both'
+$getAfterLlm = Probe '23-get-after-llm-only' 'GET' '/api/encephalon/lobes/capability-defaults' $null 'shadow'
+$putVad = Probe '24-put-vad' 'PUT' '/api/encephalon/lobes/capability-defaults' '{"defaults":{"vad":"probe-vad-xyz"}}' 'both'
+$getAfterVad = Probe '25-get-after-vad' 'GET' '/api/encephalon/lobes/capability-defaults' $null 'shadow'
 
 # ---- 6. 复原（整份 PUT 回基线）并复核 --------------------------------------
 Say '--- 复原基线 ---'
-$restore = Probe '30-restore-baseline' 'PUT' '/api/telencephalon/lobes/capability-defaults' ('{"defaults":' + $baselineDefaults + '}') 'both'
-$getAfterRestore = Probe '31-get-after-restore' 'GET' '/api/telencephalon/lobes/capability-defaults' $null 'shadow'
+$restore = Probe '30-restore-baseline' 'PUT' '/api/encephalon/lobes/capability-defaults' ('{"defaults":' + $baselineDefaults + '}') 'both'
+$getAfterRestore = Probe '31-get-after-restore' 'GET' '/api/encephalon/lobes/capability-defaults' $null 'shadow'
 $restoredOk = $false
 $d2 = "(读不出来)"
 try {
@@ -143,41 +143,41 @@ Say ("复原复核：defaults 现值 = " + $d2 + " ｜ 与基线逐字相同 = "
 
 # ---- 7. agent 能力声明 -----------------------------------------------------
 Say '--- POST /admin/agents/create：能力声明 ---'
-$hippoStats = Probe '40-hippo-preview-stats' 'GET' '/api/telencephalon/hippocampus/preview/stats' $null 'both'
-$createNoAuth = Probe '41-create-noadmin' 'POST' '/api/telencephalon/admin/agents/create' '{"name":"probe-capability-plane-a","system_prompt":"probe","required_capabilities":["asr","tts"]}' 'shadow'
-$createAsrTts = Probe '42-create-asr-tts' 'POST' '/api/telencephalon/admin/agents/create' '{"name":"probe-capability-plane-b","system_prompt":"probe","required_capabilities":["asr","tts"]}' 'both'
-$createVad = Probe '43-create-vad' 'POST' '/api/telencephalon/admin/agents/create' '{"name":"probe-capability-plane-c","system_prompt":"probe","required_capabilities":["vad"]}' 'both'
-$createStt = Probe '44-create-unknown-word' 'POST' '/api/telencephalon/admin/agents/create' '{"name":"probe-capability-plane-d","system_prompt":"probe","required_capabilities":["stt"]}' 'both'
-$listAgents = Probe '45-list-agents' 'GET' '/api/telencephalon/agents' $null 'both'
+$hippoStats = Probe '40-hippo-preview-stats' 'GET' '/api/encephalon/hippocampus/preview/stats' $null 'both'
+$createNoAuth = Probe '41-create-noadmin' 'POST' '/api/encephalon/admin/agents/create' '{"name":"probe-capability-plane-a","system_prompt":"probe","required_capabilities":["asr","tts"]}' 'shadow'
+$createAsrTts = Probe '42-create-asr-tts' 'POST' '/api/encephalon/admin/agents/create' '{"name":"probe-capability-plane-b","system_prompt":"probe","required_capabilities":["asr","tts"]}' 'both'
+$createVad = Probe '43-create-vad' 'POST' '/api/encephalon/admin/agents/create' '{"name":"probe-capability-plane-c","system_prompt":"probe","required_capabilities":["vad"]}' 'both'
+$createStt = Probe '44-create-unknown-word' 'POST' '/api/encephalon/admin/agents/create' '{"name":"probe-capability-plane-d","system_prompt":"probe","required_capabilities":["stt"]}' 'both'
+$listAgents = Probe '45-list-agents' 'GET' '/api/encephalon/agents' $null 'both'
 
 # ---- 8. 引擎注册面（让 registered.asr 变非空）-------------------------------
 Say '--- POST /neuron/admin/model：引擎注册面 ---'
 # ⚠️ `ModelRegistration` 是 `#[serde(rename_all = "camelCase")]` ⇒ ⇒ **字段名是 camelCase**。
 #    （第一版探针用 snake_case ⇒ ⇒ 被 serde 挡在 400 "missing field modelId" ⇒ ⇒
 #      **那一格没探成** —— 尺子没对着被测物。）
-$regAsr = Probe '50-register-asr' 'POST' '/api/telencephalon/neuron/admin/model' '{"capability":"asr","modelId":"probe-asr-engine-xyz","engine":"probe"}' 'both'
-$regTts = Probe '51-register-tts' 'POST' '/api/telencephalon/neuron/admin/model' '{"capability":"tts","modelId":"probe-tts-engine-xyz","engine":"probe"}' 'both'
-$regVad = Probe '52-register-vad' 'POST' '/api/telencephalon/neuron/admin/model' '{"capability":"vad","modelId":"probe-vad-engine-xyz","engine":"probe"}' 'both'
-$regChronos2 = Probe '53-register-chronos2' 'POST' '/api/telencephalon/neuron/admin/model' '{"capability":"chronos2","modelId":"probe-chronos2-xyz","engine":"probe"}' 'both'
+$regAsr = Probe '50-register-asr' 'POST' '/api/encephalon/neuron/admin/model' '{"capability":"asr","modelId":"probe-asr-engine-xyz","engine":"probe"}' 'both'
+$regTts = Probe '51-register-tts' 'POST' '/api/encephalon/neuron/admin/model' '{"capability":"tts","modelId":"probe-tts-engine-xyz","engine":"probe"}' 'both'
+$regVad = Probe '52-register-vad' 'POST' '/api/encephalon/neuron/admin/model' '{"capability":"vad","modelId":"probe-vad-engine-xyz","engine":"probe"}' 'both'
+$regChronos2 = Probe '53-register-chronos2' 'POST' '/api/encephalon/neuron/admin/model' '{"capability":"chronos2","modelId":"probe-chronos2-xyz","engine":"probe"}' 'both'
 # ⚠️ `register_model` 对 asr/tts **写的正是 asr_registry / tts_registry** ⇒ ⇒
 #    那就是 `registered` 读的那张表 ⇒ ⇒ 上一轮 registered 仍空，**只是因为 engine 名是假的**
 #    （"Invalid ASR engine: unknown AsrImpl: probe"）⇒ ⇒ 这一相用**真引擎名**再试。
 $regCand = @()
 foreach ($e in @('candle', 'tract', 'sherpa')) {
-  $regCand += ,(Probe ('60-register-asr-' + $e) 'POST' '/api/telencephalon/neuron/admin/model' ('{"capability":"asr","modelId":"probe-asr-' + $e + '","engine":"' + $e + '"}') 'both')
+  $regCand += ,(Probe ('60-register-asr-' + $e) 'POST' '/api/encephalon/neuron/admin/model' ('{"capability":"asr","modelId":"probe-asr-' + $e + '","engine":"' + $e + '"}') 'both')
 }
 foreach ($e in @('burn')) {
-  $regCand += ,(Probe ('61-register-tts-' + $e) 'POST' '/api/telencephalon/neuron/admin/model' ('{"capability":"tts","modelId":"probe-tts-' + $e + '","engine":"' + $e + '"}') 'both')
+  $regCand += ,(Probe ('61-register-tts-' + $e) 'POST' '/api/encephalon/neuron/admin/model' ('{"capability":"tts","modelId":"probe-tts-' + $e + '","engine":"' + $e + '"}') 'both')
 }
-$getAfterCand = Probe '62-get-after-candidates' 'GET' '/api/telencephalon/lobes/capability-defaults' $null 'shadow'
-$previewAfterCand = Probe '63-preview-after-candidates' 'GET' '/api/telencephalon/neuron/preview/models' $null 'both'
-$unload = Probe '64-unload-asr' 'DELETE' '/api/telencephalon/neuron/admin/model/asr/probe-asr-candle' $null 'both'
+$getAfterCand = Probe '62-get-after-candidates' 'GET' '/api/encephalon/lobes/capability-defaults' $null 'shadow'
+$previewAfterCand = Probe '63-preview-after-candidates' 'GET' '/api/encephalon/neuron/preview/models' $null 'both'
+$unload = Probe '64-unload-asr' 'DELETE' '/api/encephalon/neuron/admin/model/asr/probe-asr-candle' $null 'both'
 
-$getAfterReg = Probe '54-get-after-register' 'GET' '/api/telencephalon/lobes/capability-defaults' $null 'shadow'
-$previewModels = Probe '55-preview-models' 'GET' '/api/telencephalon/neuron/preview/models' $null 'both'
-$putRegistered = Probe '56-put-registered-id' 'PUT' '/api/telencephalon/lobes/capability-defaults' '{"defaults":{"asr":"probe-asr-engine-xyz"}}' 'both'
-$restore2 = Probe '57-restore-again' 'PUT' '/api/telencephalon/lobes/capability-defaults' ('{"defaults":' + $baselineDefaults + '}') 'both'
-$getAfterRestore2 = Probe '58-get-after-restore2' 'GET' '/api/telencephalon/lobes/capability-defaults' $null 'shadow'
+$getAfterReg = Probe '54-get-after-register' 'GET' '/api/encephalon/lobes/capability-defaults' $null 'shadow'
+$previewModels = Probe '55-preview-models' 'GET' '/api/encephalon/neuron/preview/models' $null 'both'
+$putRegistered = Probe '56-put-registered-id' 'PUT' '/api/encephalon/lobes/capability-defaults' '{"defaults":{"asr":"probe-asr-engine-xyz"}}' 'both'
+$restore2 = Probe '57-restore-again' 'PUT' '/api/encephalon/lobes/capability-defaults' ('{"defaults":' + $baselineDefaults + '}') 'both'
+$getAfterRestore2 = Probe '58-get-after-restore2' 'GET' '/api/encephalon/lobes/capability-defaults' $null 'shadow'
 $restoredOk2 = $false
 try {
   $p3 = $getAfterRestore2.Body | ConvertFrom-Json
@@ -194,7 +194,7 @@ if ($agentPort2) {
   $base2 = "http://127.0.0.1:$localPort2"
   $outFile2 = Join-Path $OutDir "body-70-after-restart.txt"
   $a2 = @("-s", "-o", $outFile2, "-w", "%{http_code}", "--max-time", "25", "-H", ("X-Shadow-Key: " + $shadowKey))
-  $a2 += ($base2 + "/api/telencephalon/lobes/capability-defaults")
+  $a2 += ($base2 + "/api/encephalon/lobes/capability-defaults")
   $code2 = (& curl.exe @a2 2>$null) -join ""
   $txt2 = ""
   if (Test-Path $outFile2) { $txt2 = [string](Get-Content $outFile2 -Raw -ErrorAction SilentlyContinue) }

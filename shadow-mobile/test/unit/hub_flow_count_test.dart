@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' as http_testing;
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/services/prefrontal_client.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 /// 一个**数得出非零条数**的假端脑 client。
 ///
@@ -19,8 +19,8 @@ import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
 /// ⇒ ⇒ 测试结果取决于本机 60080 上有谁在监听 ⇒ ⇒ 假红假绿都有
 /// （实测：单跑绿、全量跑红，就是这么来的 —— 断的是同一条断言，
 /// 根因却是「那一项打到了真网络」）。
-class _FakeTelencephalonClient extends TelencephalonClient {
-  _FakeTelencephalonClient(this._flows, {this.failWith, this.failProviders});
+class _FakeEncephalonClient extends EncephalonClient {
+  _FakeEncephalonClient(this._flows, {this.failWith, this.failProviders});
 
   final List<FlowMeta> _flows;
 
@@ -57,7 +57,7 @@ class _FakeTelencephalonClient extends TelencephalonClient {
     calls++;
     if (failWith != null) throw failWith!;
     return AgentsResponse(
-      telencephalonId: 't',
+      encephalonId: 't',
       instanceName: 'i',
       defaultAgent: '',
       agents: const [],
@@ -96,10 +96,10 @@ PrefrontalClient _emptyPrefrontal() => PrefrontalClient(
 );
 
 /// 造一个容器：共享的端脑 client 与前额叶 client 都是我们自己塞进去的。
-ProviderContainer _containerWith(TelencephalonClient telencephalon) {
+ProviderContainer _containerWith(EncephalonClient encephalon) {
   final container = ProviderContainer(
     overrides: [
-      telencephalonClientProvider.overrideWithValue(telencephalon),
+      encephalonClientProvider.overrideWithValue(encephalon),
       prefrontalClientProvider.overrideWithValue(_emptyPrefrontal()),
     ],
   );
@@ -122,7 +122,7 @@ ProviderContainer _containerWith(TelencephalonClient telencephalon) {
 void main() {
   group('管理中枢的流程计数', () {
     test('走的是共享那个端脑 client，而不是自己 new 一个没钥匙的', () async {
-      final fake = _FakeTelencephalonClient([
+      final fake = _FakeEncephalonClient([
         _flow('f1', 'A'),
         _flow('f2', 'B'),
         _flow('f3', 'C'),
@@ -144,8 +144,8 @@ void main() {
     test('发出去的流程请求带着 X-Shadow-Key ⇒ 端脑面上锁后依然通', () async {
       final seenPaths = <String>[];
       final seenKeys = <String?>[];
-      final client = TelencephalonClient(
-        baseUrl: 'http://endbrain.test',
+      final client = EncephalonClient(
+        baseUrl: 'http://encephalon.test',
         apiKey: 'the-shadow-key',
         client: http_testing.MockClient((request) async {
           seenPaths.add(request.url.path);
@@ -153,7 +153,7 @@ void main() {
           if (request.url.path == '/shadow/v1/agents') {
             return http.Response(
               jsonEncode(<String, dynamic>{
-                'telencephalon': <String, dynamic>{},
+                'encephalon': <String, dynamic>{},
                 'agents': <dynamic>[],
               }),
               200,
@@ -187,9 +187,9 @@ void main() {
     });
 
     test('读不到时不许静默变成 0 —— 原因得留下（失败不能长得像成功）', () async {
-      final fake = _FakeTelencephalonClient(
+      final fake = _FakeEncephalonClient(
         const [],
-        failWith: TelencephalonException('listFlows → 401'),
+        failWith: EncephalonException('listFlows → 401'),
       );
       final container = _containerWith(fake);
 
@@ -207,9 +207,9 @@ void main() {
 
   group('管理中枢的每一项各自记错（一张卡读不到 ≠ 别的卡也读不到）', () {
     test('就供应商这一项失败 ⇒ 只有供应商是未知，其余照常', () async {
-      final fake = _FakeTelencephalonClient(
+      final fake = _FakeEncephalonClient(
         [_flow('f1', 'A')],
-        failProviders: TelencephalonException('GET /models/providers → 401'),
+        failProviders: EncephalonException('GET /models/providers → 401'),
       );
       final container = _containerWith(fake);
 
@@ -231,7 +231,7 @@ void main() {
     });
 
     test('技能数是「未知」而不是 0 —— 端脑没有技能登记表这张面', () async {
-      final container = _containerWith(_FakeTelencephalonClient(const []));
+      final container = _containerWith(_FakeEncephalonClient(const []));
 
       await container.read(hubNotifierProvider.notifier).loadAllCounts();
 
@@ -245,15 +245,15 @@ void main() {
 
     test('hub 打的是端脑面，不是前额叶旧方言', () async {
       final seenPaths = <String>[];
-      final client = TelencephalonClient(
-        baseUrl: 'http://endbrain.test',
+      final client = EncephalonClient(
+        baseUrl: 'http://encephalon.test',
         apiKey: 'k',
         client: http_testing.MockClient((request) async {
           seenPaths.add(request.url.path);
           if (request.url.path == '/shadow/v1/agents') {
             return http.Response(
               jsonEncode(<String, dynamic>{
-                'telencephalon': <String, dynamic>{},
+                'encephalon': <String, dynamic>{},
                 'agents': <dynamic>[],
               }),
               200,
@@ -275,7 +275,7 @@ void main() {
 
       expect(seenPaths, contains('/models/providers'));
       expect(seenPaths, contains('/shadow/v1/agents'));
-      expect(seenPaths, contains('/api/telencephalon/mcp/servers'));
+      expect(seenPaths, contains('/api/encephalon/mcp/servers'));
       expect(seenPaths, contains('/api/flows'));
       // ⚠️ 旧方言那几条在端脑上**一律 404** ⇒ ⇒ 打它们 = 拿不到。
       expect(seenPaths, isNot(contains('/api/providers')));

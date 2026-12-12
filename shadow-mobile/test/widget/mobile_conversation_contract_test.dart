@@ -10,18 +10,18 @@ import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/providers/chat_provider.dart';
 import 'package:shadow_mobile/router/app_router.dart';
 import 'package:shadow_mobile/tts_engine.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/screens/conversation_screen.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import '../unit/agui_fakes.dart';
 import 'test_helper.dart';
 
 /// 端脑**真的**会回的那份 JSON —— 逐字照抄 Rust 那边的 serde 形状：
 ///
-/// - `telencephalon/src/api/shadow.rs` 的 `ConversationView`
+/// - `encephalon/src/api/shadow.rs` 的 `ConversationView`
 ///   `{ id, agent, created_at, updated_at, history[] }`
-/// - `telencephalon/src/api/shadow/conversations.rs` 的 `ConversationTurn`
+/// - `encephalon/src/api/shadow/conversations.rs` 的 `ConversationTurn`
 ///   `{ role, text, at }`
 ///
 /// 两个容易踩空的点，都在这份 fixture 里：
@@ -74,13 +74,13 @@ void main() {
   /// 钥匙没带 ⇒ 全都测不出来** ⇒ 失败长得像成功。
   /// 这里只替换**传输层**：请求路径、请求头、JSON 解析、错误映射
   /// 全都是生产代码在跑。
-  TelencephalonClient liveClient(
+  EncephalonClient liveClient(
     Future<http.Response> Function(http.Request) handler, {
     String? apiKey = 'shadow-key-abc',
     // ⚠️ **共用同一个运输层** —— AG-UI 那一路走**另一个** `http.Client`
     // ⇒ ⇒ 不共用 ⇒ ⇒ 假端脑**看不见** AG-UI 的请求 ⇒ ⇒ 失败长得像成功。
     http.Client? transport,
-  }) => TelencephalonClient(
+  }) => EncephalonClient(
     baseUrl: 'http://127.0.0.1:60080',
     apiKey: apiKey,
     client: transport ?? MockClient(handler),
@@ -134,7 +134,7 @@ void main() {
 
       await expectLater(
         client.listConversations(),
-        throwsA(isA<TelencephalonException>()),
+        throwsA(isA<EncephalonException>()),
       );
     });
 
@@ -160,7 +160,7 @@ void main() {
     ) async {
       final container = ProviderContainer(
         overrides: [
-          telencephalonClientProvider.overrideWithValue(liveClient(handler)),
+          encephalonClientProvider.overrideWithValue(liveClient(handler)),
         ],
       );
       addTearDown(container.dispose);
@@ -515,9 +515,9 @@ void main() {
       });
 
       final conv = await client.getConversation('conv-a');
-      // 判据源：`telencephalon/src/api/shadow/conversations.rs`
+      // 判据源：`encephalon/src/api/shadow/conversations.rs`
       //   `SYSTEM_TURN_PREFIX = "[system] "`
-      // `telencephalon/src/api/shadow.rs`
+      // `encephalon/src/api/shadow.rs`
       //   `TOOL_RESULT_TURN_PREFIX = "[tool_result] "`
       expect(conv.history[0].isSystemTurn, isTrue);
       expect(conv.history[1].isToolResultTurn, isTrue);
@@ -597,7 +597,7 @@ void main() {
       });
       final container = ProviderContainer(
         overrides: [
-          telencephalonClientProvider.overrideWithValue(client),
+          encephalonClientProvider.overrideWithValue(client),
           chatProvider.overrideWith(
             (ref) => ChatNotifier(MockTtsEngine(), client),
           ),
@@ -626,7 +626,7 @@ void main() {
       // conversation_screen_test.dart）—— 渲染 ChatScreen 时 a2ui 链会给
       // 真 client 装「等大脑就绪」门；假端脑**永远不会**「起来」⇒ 门长开
       // ⇒ 路由级 `switchTo` 挂在 `_u()` 的 await 上 ⇒ 请求连假运输层都到不了。
-      container.read(telencephalonClientProvider).setReadinessGate(null);
+      container.read(encephalonClientProvider).setReadinessGate(null);
 
       // ⚠️ 产品里「从会话列表点开一条历史会话」走的是
       // `context.push(AppRoutes.chat, extra: {sessionId})`（conversation_screen.dart）

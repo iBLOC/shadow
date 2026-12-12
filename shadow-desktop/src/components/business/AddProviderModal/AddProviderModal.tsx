@@ -2,12 +2,12 @@ import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Modal, Button } from '../../ui';
 import { ProviderForm } from '../ProviderForm';
-import { useTelencephalonStore } from '../../../stores/telencephalonStore';
+import { useEncephalonStore } from '../../../stores/encephalonStore';
 import { adminHeaders } from '../../../lib/adminToken';
 import {
-  parseTelencephalonErrorCode,
-  telencephalonFailureKind,
-} from '../../../lib/telencephalonClient';
+  parseEncephalonErrorCode,
+  encephalonFailureKind,
+} from '../../../lib/encephalonClient';
 import type { AddProviderModalProps, ProviderFormData } from './types';
 
 /**
@@ -26,9 +26,9 @@ function providerErrorMessage(
   body: string,
   t: (key: string) => string,
 ): string {
-  const code = parseTelencephalonErrorCode(body);
+  const code = parseEncephalonErrorCode(body);
   if (code === 4090) return t('models.providerAlreadyExists');
-  const kind = telencephalonFailureKind(code);
+  const kind = encephalonFailureKind(code);
   if (kind) return t(`failure.kind.${kind}`);
   return `Failed to add provider: ${status}`;
 }
@@ -42,10 +42,11 @@ export function AddProviderModal({
   defaultApiBase = {},
 }: AddProviderModalProps) {
   const { t } = useTranslation();
-  // ⚠️ **不要写死 `localhost:60080`** —— 端脑地址在设置里可改（`setBaseUrl`）。
+  // ⚠️ **不要写死 `localhost:<某个口>`** —— 端脑地址在设置里可改（`setBaseUrl`），
+  // ⇒ ⇒ 而桌面端脑面的端口是**系统当场分配**的 ⇒ ⇒ 这里只能读 store。
   // 写死会让「新增提供商」与其它所有页面**行为分叉**：用户改完地址，
   // 这里还在往老地址发请求 ⇒ 报「连接失败」，而用户明明改对了。
-  const baseUrl = useTelencephalonStore((s) => s.connection.baseUrl);
+  const baseUrl = useEncephalonStore((s) => s.connection.baseUrl);
   const [formData, setFormData] = useState<ProviderFormData>({
     name: '',
     provider_type: providerTypes?.[0]?.id || 'openai',

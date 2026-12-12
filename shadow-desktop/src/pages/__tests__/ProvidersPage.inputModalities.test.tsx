@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { ProvidersPage } from '../ProvidersPage';
-import { telencephalonClient } from '../../lib/telencephalonClient';
+import { encephalonClient } from '../../lib/encephalonClient';
 
 /**
  * ⚠️ **输入模态**（2026-11-16）—— 供应商页那处模型行也要说清「吃什么」
@@ -37,7 +37,7 @@ function mockBackend(models: unknown[]) {
   });
   // ⚠️ **替身不许空转** —— 返回值必须**拿在手里**（R5：装了 spy 却没有办法检查它
   // ⇒ ⇒ 那条用例可能恒绿）⇒ ⇒ 这里把 spy 交回去，用例里断言它**确实被调用**。
-  const capSpy = vi.spyOn(telencephalonClient, 'listCapabilityOverrides').mockResolvedValue({
+  const capSpy = vi.spyOn(encephalonClient, 'listCapabilityOverrides').mockResolvedValue({
     overrides: {},
     capabilities: ['llm', 'asr', 'tts', 'embedding', 'image_gen'],
   });
@@ -128,7 +128,7 @@ describe('ProvidersPage（输入模态 ＋ 来源）', () => {
         ]);
       return Promise.resolve(null);
     });
-    const capSpy = vi.spyOn(telencephalonClient, 'listCapabilityOverrides').mockResolvedValue({
+    const capSpy = vi.spyOn(encephalonClient, 'listCapabilityOverrides').mockResolvedValue({
       overrides: {},
       capabilities: ['llm', 'asr', 'tts', 'embedding', 'image_gen'],
     });

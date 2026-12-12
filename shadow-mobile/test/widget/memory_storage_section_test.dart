@@ -3,8 +3,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/widgets/settings/memory_storage_section.dart';
 
 import 'test_helper.dart';
@@ -14,7 +14,7 @@ import 'test_helper.dart';
 /// ⚠️ 钉两格：
 /// ① **读不到控制面（503）≠ 未配置** —— 不许画成「未配置」；
 /// ② 已配置 s3 时，位置回填、密钥显示掩码（`***`）⇒ 原样保存即保留原值。
-class _FakeClient extends TelencephalonClient {
+class _FakeClient extends EncephalonClient {
   _FakeClient({this.section, this.error})
       : super(baseUrl: 'http://127.0.0.1:1');
 
@@ -97,7 +97,7 @@ void main() {
     await pumpWidgetForTest(
       tester,
       ProviderScope(
-        overrides: [telencephalonClientProvider.overrideWithValue(client)],
+        overrides: [encephalonClientProvider.overrideWithValue(client)],
         child: app(const MemoryStorageSection()),
       ),
     );
@@ -131,7 +131,7 @@ void main() {
     await pumpWidgetForTest(
       tester,
       ProviderScope(
-        overrides: [telencephalonClientProvider.overrideWithValue(client)],
+        overrides: [encephalonClientProvider.overrideWithValue(client)],
         child: app(const MemoryStorageSection()),
       ),
     );
@@ -172,7 +172,7 @@ void _migrationTests() {
     await pumpWidgetForTest(
       tester,
       ProviderScope(
-        overrides: [telencephalonClientProvider.overrideWithValue(client)],
+        overrides: [encephalonClientProvider.overrideWithValue(client)],
         child: MaterialApp(
           localizationsDelegates: [
             AppLocalizations.delegate,
@@ -208,7 +208,7 @@ void _migrationTests() {
     await pumpWidgetForTest(
       tester,
       ProviderScope(
-        overrides: [telencephalonClientProvider.overrideWithValue(client)],
+        overrides: [encephalonClientProvider.overrideWithValue(client)],
         child: MaterialApp(
           localizationsDelegates: [
             AppLocalizations.delegate,
@@ -249,7 +249,7 @@ void _migrationTests() {
     await pumpWidgetForTest(
       tester,
       ProviderScope(
-        overrides: [telencephalonClientProvider.overrideWithValue(client)],
+        overrides: [encephalonClientProvider.overrideWithValue(client)],
         child: MaterialApp(
           localizationsDelegates: [
             AppLocalizations.delegate,
@@ -295,7 +295,7 @@ void _followDefaultTests() {
     await pumpWidgetForTest(
       tester,
       ProviderScope(
-        overrides: [telencephalonClientProvider.overrideWithValue(client)],
+        overrides: [encephalonClientProvider.overrideWithValue(client)],
         child: MaterialApp(
           localizationsDelegates: [
             AppLocalizations.delegate,
@@ -338,7 +338,7 @@ void _followDefaultTests() {
     await pumpWidgetForTest(
       tester,
       ProviderScope(
-        overrides: [telencephalonClientProvider.overrideWithValue(client)],
+        overrides: [encephalonClientProvider.overrideWithValue(client)],
         child: MaterialApp(
           localizationsDelegates: [
             AppLocalizations.delegate,
@@ -375,7 +375,7 @@ void _rustfsTests() {
     await pumpWidgetForTest(
       tester,
       ProviderScope(
-        overrides: [telencephalonClientProvider.overrideWithValue(client)],
+        overrides: [encephalonClientProvider.overrideWithValue(client)],
         child: MaterialApp(
           localizationsDelegates: [
             AppLocalizations.delegate,
@@ -411,7 +411,7 @@ void _rustfsTests() {
     await pumpWidgetForTest(
       tester,
       ProviderScope(
-        overrides: [telencephalonClientProvider.overrideWithValue(client)],
+        overrides: [encephalonClientProvider.overrideWithValue(client)],
         child: MaterialApp(
           localizationsDelegates: [
             AppLocalizations.delegate,

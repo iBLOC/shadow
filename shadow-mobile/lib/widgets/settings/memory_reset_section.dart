@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../generated/l10n/app_localizations.dart';
 import '../../providers/memory_generation_provider.dart';
-import '../../providers/telencephalon_provider.dart';
+import '../../providers/encephalon_provider.dart';
 import '../../screens/memory_screen.dart' show memoryNotifierProvider;
 import '../../services/prefrontal_client.dart';
 
@@ -119,7 +119,7 @@ class _MemoryResetSectionState extends ConsumerState<MemoryResetSection> {
             phrase: resetConfirmPhraseZh,
             accepted: isResetConfirmed,
             execute: (confirm) => ref
-                .read(telencephalonClientProvider)
+                .read(encephalonClientProvider)
                 .resetAllMemories(confirm),
             onMemoryWiped: () => _forgetMemoryReadings(),
           ),
@@ -130,7 +130,7 @@ class _MemoryResetSectionState extends ConsumerState<MemoryResetSection> {
             phrase: wipeConfirmPhraseZh,
             accepted: isWipeConfirmed,
             execute: (confirm) => ref
-                .read(telencephalonClientProvider)
+                .read(encephalonClientProvider)
                 .wipeFaces(_tenantId(), confirm),
           ),
           // ❸ 声纹库。
@@ -140,7 +140,7 @@ class _MemoryResetSectionState extends ConsumerState<MemoryResetSection> {
             phrase: wipeConfirmPhraseZh,
             accepted: isWipeConfirmed,
             execute: (confirm) => ref
-                .read(telencephalonClientProvider)
+                .read(encephalonClientProvider)
                 .wipeVoiceprints(_tenantId(), confirm),
           ),
           // ❹ 文件（资料库索引）。
@@ -150,7 +150,7 @@ class _MemoryResetSectionState extends ConsumerState<MemoryResetSection> {
             phrase: wipeConfirmPhraseZh,
             accepted: isWipeConfirmed,
             execute: (confirm) => ref
-                .read(telencephalonClientProvider)
+                .read(encephalonClientProvider)
                 .wipeDocuments(_tenantId(), confirm),
           ),
           // ❺ 全部清理 —— **串着调**前四格，不是另一条魔法路径。
@@ -191,7 +191,7 @@ class _MemoryResetSectionState extends ConsumerState<MemoryResetSection> {
   /// 各格已删的数一起说（partial 的真话比「全清了」值钱）。
   Future<Map<String, dynamic>> _wipeEverything(String confirm) async {
     final tenant = _tenantId();
-    final client = ref.read(telencephalonClientProvider);
+    final client = ref.read(encephalonClientProvider);
     final faces = (await client.wipeFaces(tenant, confirm))['wiped'] as int? ?? 0;
     final voiceprints =
         (await client.wipeVoiceprints(tenant, confirm))['wiped'] as int? ?? 0;

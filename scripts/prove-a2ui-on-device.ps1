@@ -119,7 +119,7 @@ $createBody = @{
   priority    = 'high'
   tags        = @('a2ui-device')
 } | ConvertTo-Json -Compress
-$createResp = Invoke-WebRequest "$base/api/telencephalon/tasks" -Method POST `
+$createResp = Invoke-WebRequest "$base/api/encephalon/tasks" -Method POST `
   -Headers @{ 'Content-Type' = 'application/json'; 'X-Admin-Token' = $adminToken } `
   -Body $createBody -TimeoutSec 15 -SkipHttpErrorCheck
 if ($createResp.StatusCode -ne 200) {

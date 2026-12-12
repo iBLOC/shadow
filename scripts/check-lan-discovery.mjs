@@ -18,7 +18,7 @@
  *
  * ## 十条
  *
- *   N1  桌面脑面**只绑回环**（默认常量仍是回环 60080；**宽绑整条摘掉**）
+ *   N1  桌面脑面**只绑回环**，且端口是**系统当场分配**的（常量 ＝ 回环 ＋ **端口 0**；**宽绑整条摘掉**）
  *   N2  桌面**不自报**（serve 里没有 advertise_brain；mdns.rs 没有那一族）
  *   N3  ⚠️ **共鸣那条 browse 还在**（`browse_services` / `RESONANCE_SERVICE_TYPE`
  *       —— 防止「删自报」顺手把共享发现路径一起删了）
@@ -26,7 +26,7 @@
  *       lib.rs 没有那两条命令；两端 i18n 没有 `lanDiscovery`）
  *   N5  移动端**选择器整条不在**（那张卡的文件查无；mdns 没有 brain 常量；
  *       设置页没有那个 widget）
- *   N6  移动端**配置槽没有 `telencephalonBackendSource`**，且存量 `lan` 配置
+ *   N6  移动端**配置槽没有 `encephalonBackendSource`**，且存量 `lan` 配置
  *       被**作废**（读到就清空凭据 —— 明文 HTTP 发 admin token 的旧配置留着
  *       就是继续漏）
  *   N7  内嵌大脑**没有「让位」分支**（那一族随配置槽一起退场）
@@ -129,23 +129,29 @@ export function evaluate(sources) {
   const mobileSettings = sources.mobileSettings || '';
   const mobileDiscovery = sources.mobileDiscovery || '';
 
-  // N1 —— 桌面脑面只绑回环（宽绑整条摘掉）
+  // N1 —— 桌面脑面只绑回环，且端口是**系统当场分配**的（宽绑整条摘掉）
   {
-    const defaultLine = lineContaining(desktopHttp, 'pub const DEFAULT_ADDR');
-    if (
-      !defaultLine ||
-      defaultLine.indexOf('Ipv4Addr::LOCALHOST') < 0 ||
-      defaultLine.indexOf('60080') < 0
-    ) {
-      add('N1', 'shadow-desktop/src-tauri/src/telencephalon_http.rs',
-        '默认地址常量不再是「回环 60080」⇒ ⇒ 「随手起一台桌面端」＝ 把脑面放到局域网上');
+    // ⚠️ **常量名两个都认**（`DEFAULT_ADDR` → `BIND_ADDR`）⇒ ⇒ 闸钉的是**纪律**
+    //    （回环 ＋ 端口 0），不是「哪种写法」⇒ ⇒ 改名不红，改**语义**才红。
+    const defaultLine =
+      lineContaining(desktopHttp, 'pub const BIND_ADDR') ||
+      lineContaining(desktopHttp, 'pub const DEFAULT_ADDR');
+    if (!defaultLine) {
+      add('N1', 'shadow-desktop/src-tauri/src/encephalon_http.rs',
+        '读不到脑面的绑定地址常量（BIND_ADDR / DEFAULT_ADDR）⇒ ⇒ 这一格判不了');
+    } else if (defaultLine.indexOf('Ipv4Addr::LOCALHOST') < 0) {
+      add('N1', 'shadow-desktop/src-tauri/src/encephalon_http.rs',
+        '默认地址常量不再是**回环** ⇒ ⇒ 「随手起一台桌面端」＝ 把脑面放到局域网上');
+    } else if (!/, 0\)/.test(defaultLine)) {
+      add('N1', 'shadow-desktop/src-tauri/src/encephalon_http.rs',
+        '默认地址常量不再是**端口 0** ⇒ ⇒ 一个写死的端口必然有概率落在**别人的**脑面上（本机实测 60080 上就坐着一台真的端脑面）⇒ ⇒ 随机化是**必需**的');
     }
     if (hits(desktopHttpCode, 'Ipv4Addr::UNSPECIFIED') > 0) {
-      add('N1', 'shadow-desktop/src-tauri/src/telencephalon_http.rs',
+      add('N1', 'shadow-desktop/src-tauri/src/encephalon_http.rs',
         '宽绑字面量又回来了 ⇒ ⇒ 局域网发现整条已删（用户裁定：十分不安全）⇒ ⇒ 脑面不许再放到 0.0.0.0');
     }
     if (hits(desktopHttpCode, 'lan_discovery_config::load_enabled()') > 0) {
-      add('N1', 'shadow-desktop/src-tauri/src/telencephalon_http.rs',
+      add('N1', 'shadow-desktop/src-tauri/src/encephalon_http.rs',
         'serve 还在读局域网发现开关 ⇒ ⇒ 那个配置模块已经退场');
     }
   }
@@ -153,7 +159,7 @@ export function evaluate(sources) {
   // N2 —— 桌面不自报
   {
     if (hits(desktopHttpCode, 'advertise_brain(') > 0) {
-      add('N2', 'shadow-desktop/src-tauri/src/telencephalon_http.rs',
+      add('N2', 'shadow-desktop/src-tauri/src/encephalon_http.rs',
         'serve 里又有自报调用 ⇒ ⇒ 把「这台机器上有个脑面」广播回局域网');
     }
     if (hits(desktopMdnsCode, 'advertise_brain') > 0 || hits(desktopMdnsCode, 'BRAIN_SERVICE_TYPE') > 0) {
@@ -210,11 +216,11 @@ export function evaluate(sources) {
     }
   }
 
-  // N6 —— 移动端配置槽没有 telencephalonBackendSource，且存量 lan 配置作废
+  // N6 —— 移动端配置槽没有 encephalonBackendSource，且存量 lan 配置作废
   {
     // ⚠️ 判的是**槽**（字段 / getter / setter），不是那个键名本身 ——
     // `_applyConfig` 里读旧配置那一行**必须**还在（它就是「作废」那一格）。
-    for (const banned of ['setTelencephalonBackendSource(', 'get telencephalonBackendSource', '_telencephalonBackendSource']) {
+    for (const banned of ['setEncephalonBackendSource(', 'get encephalonBackendSource', '_encephalonBackendSource']) {
       if (hits(mobileAppConfigCode, banned) > 0) {
         add('N6', 'shadow-mobile/lib/services/app_config_service.dart',
           '配置槽又回来了（' + banned + '）⇒ ⇒ 「这个地址是谁定的」那一格随局域网发现退场');
@@ -228,7 +234,7 @@ export function evaluate(sources) {
 
   // N7 —— 内嵌大脑没有「让位」分支
   {
-    if (hits(mobileEmbeddedCode, 'telencephalonBackendSource') > 0) {
+    if (hits(mobileEmbeddedCode, 'encephalonBackendSource') > 0) {
       add('N7', 'shadow-mobile/lib/services/encephalon/encephalon_mobile_provider.dart',
         '「局域网后端让位」分支又回来了 ⇒ ⇒ 那一族随配置槽一起退场');
     }
@@ -279,7 +285,7 @@ export function evaluate(sources) {
 
 /** 必须读得到的源（读不到 ⇒ 判不了）。 */
 const REQUIRED = [
-  { key: 'desktopHttp', rel: 'shadow-desktop/src-tauri/src/telencephalon_http.rs' },
+  { key: 'desktopHttp', rel: 'shadow-desktop/src-tauri/src/encephalon_http.rs' },
   { key: 'desktopMdns', rel: 'shadow-desktop/src-tauri/src/mdns.rs' },
   { key: 'desktopLib', rel: 'shadow-desktop/src-tauri/src/lib.rs' },
   { key: 'desktopI18nZh', rel: 'shadow-desktop/src/i18n/zh-CN.json' },
@@ -321,9 +327,9 @@ function readSources() {
 export function goodFixtures() {
   return {
     desktopHttp: [
-      'pub const DEFAULT_ADDR: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 60080);',
+      'pub const BIND_ADDR: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0);',
       'pub async fn serve() {',
-      '    let listener = brain_face::bind_until_owned(DEFAULT_ADDR).await?;',
+      '    let listener = brain_face::bind_until_owned(BIND_ADDR).await?;',
       '    axum::serve(listener, app).await',
       '}',
     ].join(NL),
@@ -339,8 +345,8 @@ export function goodFixtures() {
     ].join(NL),
     desktopLib: [
       'mod mdns;',
-      'mod telencephalon_http;',
-      '            telencephalon_http::start,',
+      'mod encephalon_http;',
+      '            encephalon_http::start,',
     ].join(NL),
     desktopI18nZh: '{ "discovery": { "zeroTrustRequired": "需要先开启零信任" } }',
     desktopI18nEn: '{ "discovery": { "zeroTrustRequired": "Zero-trust must be enabled first" } }',
@@ -363,10 +369,10 @@ export function goodFixtures() {
     mobileAppConfig: [
       '  bool _legacyLanPurged = false;',
       '  void _applyConfig(Map<String, dynamic> config) {',
-      "    if (config['telencephalonBackendSource'] == 'lan') {",
-      '      _telencephalonBaseUrl = null;',
-      '      _telencephalonAdminToken = null;',
-      '      _telencephalonShadowKey = null;',
+      "    if (config['encephalonBackendSource'] == 'lan') {",
+      '      _encephalonBaseUrl = null;',
+      '      _encephalonAdminToken = null;',
+      '      _encephalonShadowKey = null;',
       '      _legacyLanPurged = true;',
       '    }',
       '  }',
@@ -379,7 +385,7 @@ export function goodFixtures() {
       '      return;',
       '    }',
       "    final url = 'http://127.0.0.1:$agentPort';",
-      '    _ref.read(telencephalonProvider.notifier).takeOverByAgentSurface(url);',
+      '    _ref.read(encephalonProvider.notifier).takeOverByAgentSurface(url);',
       '  }',
     ].join(NL),
     mobileSettings: [
@@ -414,8 +420,19 @@ function selfTest() {
       name: 'M-N1 宽绑又回来了',
       key: 'desktopHttp',
       text: good.desktopHttp.replace(
-        'bind_until_owned(DEFAULT_ADDR)',
-        'bind_until_owned(SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 60080))',
+        'bind_until_owned(BIND_ADDR)',
+        'bind_until_owned(SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 0))',
+      ),
+      rule: 'N1',
+    },
+    {
+      // ⚠️ **端口写死**是这一族里最危险的一种 ⇒ ⇒ 端口 0（系统当场分配）
+      //    是**必需**的 ⇒ ⇒ 这一格必须**有分辨力**（改回 60080 ⇒ ⇒ 必红）。
+      name: 'M-N1b 端口又写死了（不再由系统当场分配）',
+      key: 'desktopHttp',
+      text: good.desktopHttp.replace(
+        'Ipv4Addr::LOCALHOST), 0);',
+        'Ipv4Addr::LOCALHOST), 60080);',
       ),
       rule: 'N1',
     },
@@ -453,9 +470,9 @@ function selfTest() {
       rule: 'N5',
     },
     {
-      name: 'M-N6 配置槽 telencephalonBackendSource 又回来了',
+      name: 'M-N6 配置槽 encephalonBackendSource 又回来了',
       key: 'mobileAppConfig',
-      text: good.mobileAppConfig + NL + '  String? _telencephalonBackendSource;' + NL + '  String? get telencephalonBackendSource => _telencephalonBackendSource;',
+      text: good.mobileAppConfig + NL + '  String? _encephalonBackendSource;' + NL + '  String? get encephalonBackendSource => _encephalonBackendSource;',
       rule: 'N6',
     },
     {
@@ -463,7 +480,7 @@ function selfTest() {
       key: 'mobileEmbedded',
       text: good.mobileEmbedded.replace(
         '    if (agentPort == null || agentPort <= 0) {',
-        "    if (cfg.telencephalonBackendSource == 'lan') { return; }" + NL + '    if (agentPort == null || agentPort <= 0) {',
+        "    if (cfg.encephalonBackendSource == 'lan') { return; }" + NL + '    if (agentPort == null || agentPort <= 0) {',
       ),
       rule: 'N7',
     },

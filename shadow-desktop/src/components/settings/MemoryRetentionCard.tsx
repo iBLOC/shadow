@@ -5,15 +5,15 @@ import { Button } from '../ui';
 import { SettingsCard } from './SettingsCard';
 import { Input } from '../ui/input';
 import { Badge } from '../ui/badge';
-import { telencephalonClient } from '../../lib/telencephalonClient';
-import type { ConfigEntry } from '../../lib/telencephalonClient';
+import { encephalonClient } from '../../lib/encephalonClient';
+import type { ConfigEntry } from '../../lib/encephalonClient';
 
 /**
  * **记忆保留**设置 —— 「多久之后自动忘记」。
  *
  * ⚠️ **真相源是端脑的配置中心**（`memory` 段 / `retention_days`），不是本地
  * 配置：端脑在**遗忘清扫**与**召回面**两处都读这一格
- * （`telencephalon/src/memory_policy.rs`）⇒ ⇒ 「多久遗忘」只有一个主人。
+ * （`encephalon/src/memory_policy.rs`）⇒ ⇒ 「多久遗忘」只有一个主人。
  *
  * ⚠️ **两层语义，界面上必须分开说**（否则用户以为「保存了就等于删了」）：
  *   1. **立刻**：过了保留期的记忆**不再被想起**（召回面与记忆列表都筛）；
@@ -51,7 +51,7 @@ export function MemoryRetentionCard() {
     setLoading(true);
     setUnreadable('');
     try {
-      const view = await telencephalonClient.neuron.configSection(SECTION);
+      const view = await encephalonClient.neuron.configSection(SECTION);
       setEntries(view.entries);
       setDays(retentionTextOf(view.entries));
     } catch (e) {
@@ -92,9 +92,9 @@ export function MemoryRetentionCard() {
       const raw = days.trim();
       if (raw === '') {
         // 空 ＝ 永不自动忘记 ⇒ 把这一格**删掉**（缺省就是永不过期）。
-        await telencephalonClient.neuron.deleteConfig(SECTION, KEY_RETENTION_DAYS);
+        await encephalonClient.neuron.deleteConfig(SECTION, KEY_RETENTION_DAYS);
       } else {
-        await telencephalonClient.neuron.putConfig(
+        await encephalonClient.neuron.putConfig(
           SECTION,
           KEY_RETENTION_DAYS,
           Number(raw),

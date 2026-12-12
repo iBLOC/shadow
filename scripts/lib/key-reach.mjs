@@ -7,8 +7,8 @@
  * ⚠️⚠️ 那不够：**「代码里写了 shadow」≠「这一发真的带了 shadow」**。
  *
  * 桌面端的事实（2026-11-01 逐行核过 HEAD 源码）：
- *   · `telencephalonClient.ts`（HEAD）**根本没有 `setApiKey` 方法**；
- *   · singleton 是 `new TelencephalonClient()` ⇒ **实参为空** ⇒ `this.apiKey` 恒 `undefined`；
+ *   · `encephalonClient.ts`（HEAD）**根本没有 `setApiKey` 方法**；
+ *   · singleton 是 `new EncephalonClient()` ⇒ **实参为空** ⇒ `this.apiKey` 恒 `undefined`；
  *   ⇒ ⇒ 桌面端**从来没有**发出过 `X-Shadow-Key`。
  * ⇒ ⇒ 而闸把那一处判成「⚠️ 只带 shadow（用户没配就 401）」⇒ ⇒ **那是说小了**：
  * ⇒ ⇒ 用户**配不出来**（没有输入入口）⇒ ⇒ 端脑一配 `shadow.api_key` ⇒ **必 401**
@@ -27,7 +27,7 @@
  *
  * ⚠️ **移动端 ⇄ 外部端脑不算形态** —— 那是**跨机**（判定表 D 类）⇒
  * 不在「本机面上锁」的提问范围里 ⇒ ⇒ 且移动端对外部端脑**明确不带**内嵌那把钥匙
- * （`telencephalon_provider.dart`：`_client.setApiKey(null)`）⇒ 那是**另一种机制**
+ * （`encephalon_provider.dart`：`_client.setApiKey(null)`）⇒ 那是**另一种机制**
  * （每台远端一份凭据）⇒ ⇒ **别混进来**（混进来会把代价算成一个不存在的洞）。
  *
  * ## ⚠️ 为什么移动·内嵌的 shadow 是 `always`（哪怕 `.so` 是旧的）
@@ -46,9 +46,9 @@ export const NEVER = 'never';
 /**
  * 桌面端：shadow key 用户拿得到吗？
  *
- * @param {string} clientText `shadow-desktop/src/lib/telencephalonClient.ts` 全文
+ * @param {string} clientText `shadow-desktop/src/lib/encephalonClient.ts` 全文
  * @param {string[]} uiTexts 桌面端**其它**源文件全文（**不含** client 自身与 store ——
- *   store 里的 `telencephalonClient.setApiKey(...)` 是**接线**，不是**用户入口**）
+ *   store 里的 `encephalonClient.setApiKey(...)` 是**接线**，不是**用户入口**）
  */
 export function desktopShadowReach(clientText, uiTexts) {
   // ① client 上有没有 setter（能把这把钥匙塞进去）？
@@ -56,7 +56,7 @@ export function desktopShadowReach(clientText, uiTexts) {
   // ② 有没有**用户输入入口**（某个组件调用它）？
   const uiEntry = uiTexts.some((t) => /\.setApiKey\s*\(/.test(t));
   // ③ singleton 构造时有没有直接把 key 塞进去（那样恒有）？
-  const singleton = /new\s+TelencephalonClient\s*\(([\s\S]*?)\)\s*;/.exec(clientText);
+  const singleton = /new\s+EncephalonClient\s*\(([\s\S]*?)\)\s*;/.exec(clientText);
   const singletonHasKey = singleton ? /\bapiKey\b/.test(singleton[1]) : false;
 
   let reach;
@@ -109,7 +109,7 @@ export function desktopAdminReach(adminTokenText, form) {
  * `AdminKey.getOrCreate` 在 Kotlin 里**已经不存在** ⇒ ⇒ 那是**判据漂移**
  * （宿主改实现不带闸 ⇒ 形态③ admin 恒判「读不到」⇒ 写门假红）。
  *
- * @param {string} providerText `shadow-mobile/lib/providers/telencephalon_provider.dart` 全文
+ * @param {string} providerText `shadow-mobile/lib/providers/encephalon_provider.dart` 全文
  * @param {string} kotlinText `MainActivity.kt` 全文（宿主**读回**两把钥匙）
  * @param {string} brainHostText `encephalon/src/mobile/host.rs` 全文（大脑**读或生成**）
  */

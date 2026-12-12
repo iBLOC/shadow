@@ -27,7 +27,7 @@
  *
  * **发布体** = AgentCard / LobeRecord（这两个结构体就是「别人怎么连我」
  * 那个地址住的地方）+ 名字里带 card 的构造调用（build_card /
- * AgentCard::new / get_telencephalon_agent_card）。
+ * AgentCard::new / get_encephalon_agent_card）。
  *
  * ⇒ 它们的 url 字段**不许**是**带字面端口**的手写地址 ⇒ ⇒ 端口必须来自
  * **真实监听**（resolve_public_http / public_url_for_base /
@@ -97,12 +97,12 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..');
 
 // ⚠️ **兄弟仓的父目录有两种布局**（2026-11-11 真 CI 实测：run 42745051349）——
-//   · A（本机）：兄弟仓在 shadow 仓**之外** —— `../telencephalon`
-//   · B（CI）：兄弟仓被 checkout 到 shadow 仓根**之下** —— `telencephalon/`
+//   · A（本机）：兄弟仓在 shadow 仓**之外** —— `../encephalon`
+//   · B（CI）：兄弟仓被 checkout 到 shadow 仓根**之下** —— `encephalon/`
 //   而这一道闸原来把 `root` **写死**成仓外 ⇒ ⇒ CI 上拼出
-//   `/home/runner/work/shadow/telencephalon/src`（**仓外**）⇒ ⇒ 实际在
-//   `/home/runner/work/shadow/shadow/telencephalon/src`（**仓内**）⇒ ⇒
-//   逐字报「❌ 一个文件都没读到 ⇒ ⇒ 缺失: …/telencephalon/src」⇒ ⇒ 退出码 2。
+//   `/home/runner/work/shadow/encephalon/src`（**仓外**）⇒ ⇒ 实际在
+//   `/home/runner/work/shadow/shadow/encephalon/src`（**仓内**）⇒ ⇒
+//   逐字报「❌ 一个文件都没读到 ⇒ ⇒ 缺失: …/encephalon/src」⇒ ⇒ 退出码 2。
 //   ⇒ ⇒ 改走共享模块 `siblingRoot()`（仓外优先、仓内兜底）。
 
 // ---------------------------------------------------------------------------
@@ -149,13 +149,13 @@ const LOBE_REPOS = ['amygdala', 'temporal', 'occipital', 'parietal'];
  */
 const ANCHORS = [
   {
-    repo: 'telencephalon',
+    repo: 'encephalon',
     file: 'src/api/well_known_router.rs',
     must: 'resolve_public_http',
     why: '端脑 card 的公布地址必须走共享解析器（不许写死端口）',
   },
   {
-    repo: 'telencephalon',
+    repo: 'encephalon',
     file: 'src/registry/mod.rs',
     must: 'fn reachable_url',
     why: '「优先 public_url、没有才回落 url」这条解析规则（对外可达地址）',
@@ -184,7 +184,7 @@ function printHelp() {
       '用法: node scripts/check-publish-address.mjs [选项]',
       '',
       '  --root <dir>        兄弟仓的父目录（默认 <repo>/..）',
-      '  --source <dir>      端脑仓根目录（默认 <root>/telencephalon）',
+      '  --source <dir>      端脑仓根目录（默认 <root>/encephalon）',
       '  --shared <dir>      共享库 synapse 仓根目录（默认 <root>/synapse）',
       '  --lobes             额外扫**叶区**那一档（杏仁核/颞叶/枕叶/顶叶）',
       '  --lobes-root <dir>  叶区各仓的父目录（默认 <root>）',
@@ -240,7 +240,7 @@ function parseArgs(argv) {
         process.exit(2);
     }
   }
-  if (!opts.source) opts.source = join(opts.root, 'telencephalon');
+  if (!opts.source) opts.source = join(opts.root, 'encephalon');
   if (!opts.shared) opts.shared = join(opts.root, 'synapse');
   if (!opts.lobesRoot) opts.lobesRoot = opts.root;
   return opts;
@@ -775,7 +775,7 @@ function selfTest() {
     {
       // ⚠️ **这条钉的是判据原型踩过的坑**：客户端回退地址**不是**公布地址。
       name: '客户端回退地址（不该抓）',
-      src: 'let telencephalon_base = telencephalon_public_url.unwrap_or("http://localhost:60080");',
+      src: 'let encephalon_base = encephalon_public_url.unwrap_or("http://localhost:60080");',
       expect: 0,
     },
     {
@@ -790,7 +790,7 @@ function selfTest() {
     },
     {
       name: '走共享解析器（不该抓）',
-      src: 'let published_url = resolve_public_http(&config.telencephalon.bind, &name);',
+      src: 'let published_url = resolve_public_http(&config.encephalon.bind, &name);',
       expect: 0,
     },
     {
@@ -878,7 +878,7 @@ function main() {
   }
 
   const repos = [
-    { label: 'telencephalon', root: opts.source },
+    { label: 'encephalon', root: opts.source },
     { label: 'synapse', root: opts.shared },
   ];
   if (opts.lobes) {

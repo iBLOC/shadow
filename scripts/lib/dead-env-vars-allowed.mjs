@@ -78,12 +78,12 @@ export const RUNTIME_READERS = [
 /** 读者是**兄弟仓的进程**（端脑 / 大脑 / 海马体 / neuron）—— 本仓不读它们。 */
 export const SIBLING_PROCESS_READERS = [
   'NEURON_PORT', 'NEURON_DEFAULT_SOURCE',
-  'TELENCEPHALON_URL', 'TELENCEPHALON_ADMIN_KEY', 'TELENCEPHALON_PUBLIC_URL',
+  'ENCEPHALON_URL', 'ENCEPHALON_ADMIN_KEY', 'ENCEPHALON_PUBLIC_URL',
   'TELE_PORT', 'TELE_SKIP_NEURON',
-  // 端脑 boot.rs:235 读 TELENCEPHALON_CONFIG（另有一个旧名兼容）
-  // ⇒ ⇒ 桌面端 tauri-e2e 造的 telencephalon.yaml 就靠它被端脑读到
+  // 端脑 boot.rs:235 读 ENCEPHALON_CONFIG（另有一个旧名兼容）
+  // ⇒ ⇒ 桌面端 tauri-e2e 造的 encephalon.yaml 就靠它被端脑读到
   // ⇒ ⇒ **这是 2026-11-05 修掉的那条改名链漏改的落点**。
-  'TELENCEPHALON_CONFIG',
+  'ENCEPHALON_CONFIG',
   // ⚠️ 旧名的兼容别名（桌面端 admin_token.rs / logger.rs 读它们）**不登记**：
   //    它们在本仓**从来没有被设置过** ⇒ ⇒ 登记它们对判据没有任何作用
   //    ⇒ ⇒ 反而会把这道闸的源码染上旧产品名 ⇒ ⇒ 与残留闸互咬。

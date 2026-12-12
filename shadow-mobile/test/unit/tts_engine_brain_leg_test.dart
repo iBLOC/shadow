@@ -59,7 +59,7 @@ void main() {
     // AppConfigService 是单例 —— 用例间显式清回「什么都没配」。
     await AppConfigService().setTtsEngineType(null);
     await AppConfigService().setTtsExternalUrl(null);
-    await AppConfigService().setTelencephalonAdminToken('admin-test-token');
+    await AppConfigService().setEncephalonAdminToken('admin-test-token');
 
     // 端脑面端口（真机上每次冷启都变 ⇒ 这里钉一个假的）。
     TtsEngine.runtimeAgentPort = () => 39203;
@@ -142,7 +142,7 @@ void main() {
     await engine.speak('你好');
 
     expect(seen, hasLength(1));
-    expect(seen.single.url.path, '/api/telencephalon/voice/synthesize');
+    expect(seen.single.url.path, '/api/encephalon/voice/synthesize');
     final payload = jsonDecode(seen.single.body) as Map<String, dynamic>;
     expect(payload['text'], '你好');
     // ⚠️ **不许客户端自己指定模型** ⇒ ⇒ 能力页那张表才是真相源。

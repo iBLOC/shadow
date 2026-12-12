@@ -9,7 +9,7 @@ import { brainGet } from '../support/brain-api';
  * ⇒ ⇒ 现在每条断言都指向它宣称的那件事：
  *   · **页面**用例 ⇒ ⇒ 路由对得上 ＋ **应用真的挂上了**（`#root` 有内容）；
  *   · **端脑**用例 ⇒ ⇒ **状态码**（带读门钥匙）＋ 回包里的**具体字段**。
- * ⇒ ⇒ 期望值取自**真端脑实测**（2026-11-09，`/api/telencephalon/*` 实测回包）。
+ * ⇒ ⇒ 期望值取自**真端脑实测**（2026-11-09，`/api/encephalon/*` 实测回包）。
  */
 
 /** 允许出现的路由（没引导完时会被送到 setup / onboarding）。 */
@@ -42,13 +42,13 @@ describe('Shadow Desktop - 供应商管理', () => {
 
 describe('Shadow Desktop - 智能体模型配置', () => {
   it('应该获取智能体配置', async () => {
-    const res = await brainGet('/api/telencephalon/agents');
+    const res = await brainGet('/api/encephalon/agents');
     expect(res.status).toBe(200);
     expect(res.body).toContain('lobes');
   });
 
   it('应该包含 required_capabilities', async () => {
-    const res = await brainGet('/api/telencephalon/agents');
+    const res = await brainGet('/api/encephalon/agents');
     expect(res.status).toBe(200);
     expect(res.body).toContain('required_capabilities');
   });
@@ -113,7 +113,7 @@ describe('Shadow Desktop - MCP 管理', () => {
   });
 
   it('应该获取 MCP 服务器列表', async () => {
-    const res = await brainGet('/api/telencephalon/mcp/servers');
+    const res = await brainGet('/api/encephalon/mcp/servers');
     expect(res.status).toBe(200);
     expect(res.body).toContain('"count"');
   });
@@ -174,19 +174,19 @@ describe('Shadow Desktop - 共鸣管理', () => {
 
 describe('Shadow Desktop - 智能体调度 (prefrontal)', () => {
   it('应该列出可调度的智能体', async () => {
-    const res = await brainGet('/api/telencephalon/prefrontal/agents');
+    const res = await brainGet('/api/encephalon/prefrontal/agents');
     expect(res.status).toBe(200);
     expect(res.body).toContain('dispatchable_via');
   });
 
   it('应该包含 temporal lobe', async () => {
-    const res = await brainGet('/api/telencephalon/prefrontal/agents');
+    const res = await brainGet('/api/encephalon/prefrontal/agents');
     expect(res.status).toBe(200);
     expect(res.body).toContain('temporal');
   });
 
   it('应该返回 lobe runtime 信息', async () => {
-    const res = await brainGet('/api/telencephalon/lobes/runtime/temporal');
+    const res = await brainGet('/api/encephalon/lobes/runtime/temporal');
     expect(res.status).toBe(200);
     expect(res.body).toContain('openai_base_url');
   });
@@ -196,12 +196,12 @@ describe('Shadow Desktop - 智能体调度 (prefrontal)', () => {
     //   ⇒ ⇒ 断言「路由在」（405/200，而不是 404）⇒ ⇒ 端脑哪天删了它 ⇒ ⇒ 才红。
     //   ⚠️ **没有**真的去 POST：那条请求会改端脑的 lobe 配置（副作用），
     //   ⇒ ⇒ 这一族**只证明路由在**，不证明「重新配置能成功」。
-    const res = await brainGet('/api/telencephalon/lobes/reconfigure/temporal');
+    const res = await brainGet('/api/encephalon/lobes/reconfigure/temporal');
     expect([200, 405]).toContain(res.status);
   });
 
   it('应该列出 lobe capabilities', async () => {
-    const res = await brainGet('/api/telencephalon/lobes/capabilities');
+    const res = await brainGet('/api/encephalon/lobes/capabilities');
     expect(res.status).toBe(200);
     expect(res.body).toContain('llm');
     expect(res.body).toContain('asr');
@@ -209,7 +209,7 @@ describe('Shadow Desktop - 智能体调度 (prefrontal)', () => {
   });
 
   it('应该列出 lobe manifests', async () => {
-    const res = await brainGet('/api/telencephalon/lobes/manifest');
+    const res = await brainGet('/api/encephalon/lobes/manifest');
     expect(res.status).toBe(200);
     expect(res.body).toContain('temporal');
     expect(res.body).toContain('prefrontal');
@@ -220,7 +220,7 @@ describe('Shadow Desktop - 外部 Agent (tiangong) A2A 调度', () => {
   it('prefrontal/agents 答得出（外部 agent 注册与否另说）', async () => {
     // ⚠️ tiangong-agent **可能没注册** ⇒ ⇒ 所以只断言「端点答得出、且是列表」，
     //   **不**断言「里面有 tiangong」⇒ ⇒ 那才是恒真断言。
-    const res = await brainGet('/api/telencephalon/prefrontal/agents');
+    const res = await brainGet('/api/encephalon/prefrontal/agents');
     expect(res.status).toBe(200);
     expect(Array.isArray(JSON.parse(res.body))).toBe(true);
   });
@@ -229,7 +229,7 @@ describe('Shadow Desktop - 外部 Agent (tiangong) A2A 调度', () => {
     // ⚠️ 真机实测（2026-11-09）：GET 回 **405** ⇒ ⇒ 路由在、只接 POST。
     //   ⚠️ **没有**真的去 dispatch：那会真的调度一个智能体（副作用），
     //   ⇒ ⇒ 这一族只证明路由在。
-    const res = await brainGet('/api/telencephalon/prefrontal/dispatch');
+    const res = await brainGet('/api/encephalon/prefrontal/dispatch');
     expect([200, 405]).toContain(res.status);
   });
 });

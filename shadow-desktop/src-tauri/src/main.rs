@@ -6,14 +6,14 @@ use std::path::PathBuf;
 fn main() {
     // ⚠️ **必须在端脑起来之前指好落点** —— 端脑的 `TaskStore::new()`
     // 在构造时就把库读出来 ⇒ ⇒ 指晚了，前面那些任务就白建了。
-    point_the_endbrain_at_a_task_file();
+    point_the_encephalon_at_a_task_file();
     shadow_desktop_lib::run()
 }
 
 /// **端脑任务库的落盘文件** —— 宿主显式给 ⇒ ⇒ 端脑零猜测。
 ///
 /// ⚠️ **为什么桌面必须指**：端脑的 `TaskStore::new()` **只在宿主显式指过**
-/// 时才落盘（`TELENCEPHALON_TASKS_FILE`；没指就退到「供应商文件的兄弟
+/// 时才落盘（`ENCEPHALON_TASKS_FILE`；没指就退到「供应商文件的兄弟
 /// 文件」—— 而桌面**没有**给供应商文件 ⇒ ⇒ 桌面端脑的任务**重启即失**
 /// ⇒ ⇒ 「对话里建的任务，桌面重启后还在」这句话对不上。
 ///
@@ -28,14 +28,14 @@ fn tasks_file_path() -> Option<PathBuf> {
 }
 
 /// 指路 —— **只在宿主没指过的时候**指（运维显式指定的赢）。
-fn point_the_endbrain_at_a_task_file() {
-    if std::env::var_os("TELENCEPHALON_TASKS_FILE").is_some() {
+fn point_the_encephalon_at_a_task_file() {
+    if std::env::var_os("ENCEPHALON_TASKS_FILE").is_some() {
         return;
     }
     let Some(path) = tasks_file_path() else {
         return;
     };
-    std::env::set_var("TELENCEPHALON_TASKS_FILE", path);
+    std::env::set_var("ENCEPHALON_TASKS_FILE", path);
 }
 
 #[cfg(test)]

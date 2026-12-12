@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../generated/l10n/app_localizations.dart';
-import '../../providers/telencephalon_provider.dart';
+import '../../providers/encephalon_provider.dart';
 import '../../services/encephalon/encephalon_mobile_provider.dart';
 import 'storage_migration_dialog.dart';
 
@@ -11,7 +11,7 @@ import 'storage_migration_dialog.dart';
 /// ## 真相源
 ///
 /// 端脑的**配置中心**（`hippocampus` 段），写入走
-/// `/api/telencephalon/config/hippocampus/*`。优先级：
+/// `/api/encephalon/config/hippocampus/*`。优先级：
 /// **配置中心 → 宿主目录 → 环境 → 平台默认**（端脑 boot 里那一格）。
 ///
 /// ## 支持集由 Lance 的构建特性决定（不是「对象存储有什么」）
@@ -161,7 +161,7 @@ class _MemoryStorageSectionState extends ConsumerState<MemoryStorageSection> {
       _unreadable = null;
     });
     try {
-      final client = ref.read(telencephalonClientProvider);
+      final client = ref.read(encephalonClientProvider);
       final view = await client.configSection(_section);
       // ⚠️ 默认地址读不到不挡卡片（它只是提示）。
       Map<String, dynamic>? defaults;
@@ -220,7 +220,7 @@ class _MemoryStorageSectionState extends ConsumerState<MemoryStorageSection> {
   }
 
   Future<void> _putOrDelete(String key, String value, {bool secret = false}) async {
-    final client = ref.read(telencephalonClientProvider);
+    final client = ref.read(encephalonClientProvider);
     final v = value.trim();
     if (v.isEmpty) {
       await client.deleteConfig(_section, key);
@@ -305,7 +305,7 @@ class _MemoryStorageSectionState extends ConsumerState<MemoryStorageSection> {
     });
     Map<String, dynamic> started;
     try {
-      final client = ref.read(telencephalonClientProvider);
+      final client = ref.read(encephalonClientProvider);
       started = await client.startStorageMigration({
         'uri': target,
         if (_backend != _Backend.local) 'endpoint': _endpoint.text.trim(),

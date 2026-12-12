@@ -279,7 +279,7 @@ export function evaluate(sources) {
       'with_model_dirs(vec![model_dir])',
     ]);
     if (missingTele.length > 0) {
-      add('N5', 'telencephalon/src/neuron_embed.rs',
+      add('N5', 'encephalon/src/neuron_embed.rs',
         '端脑的带目录入口不在了（缺：' + missingTele.join('、') + '）⇒ ⇒ 手机上模型库落回不可写的 /.neuron/models');
     }
     const missingEnc = requireAll(encEmbedded, [
@@ -326,7 +326,7 @@ export function evaluate(sources) {
       "json['source'] as String? ?? ''",
     ]);
     if (missingParse.length > 0) {
-      add('N7', 'shadow-mobile/lib/services/telencephalon/telencephalon_client.dart',
+      add('N7', 'shadow-mobile/lib/services/encephalon/encephalon_client.dart',
         '目录条目新字段不再解析（缺：' + missingParse.join('、') + '）⇒ ⇒ 引擎档／历史库／主源在界面上消失');
     }
     const missingSheet = requireAll(mobileSheet, [
@@ -421,7 +421,7 @@ export function evaluate(sources) {
       "json['percent'] as num?",
     ]);
     if (missingMobileParse.length > 0) {
-      add('N10', 'shadow-mobile/lib/services/telencephalon/telencephalon_client.dart',
+      add('N10', 'shadow-mobile/lib/services/encephalon/encephalon_client.dart',
         '客户端不再解析 percent ⇒ ⇒ 移动端看不到百分比');
     }
     const missingMobileShow = requireAll(mobileSheet, [
@@ -438,7 +438,7 @@ export function evaluate(sources) {
       'percent?: number;',
     ]);
     if (missingDesktopType.length > 0) {
-      add('N10', 'shadow-desktop/src/lib/telencephalonClient.ts',
+      add('N10', 'shadow-desktop/src/lib/encephalonClient.ts',
         '桌面端任务类型里没有 percent ⇒ ⇒ 服务端给了也接不住');
     }
   }
@@ -706,10 +706,11 @@ function readBinarySource(paths) {
 
 function collectSources() {
   const neuron = sibling(REPO_ROOT, 'neuron');
-  const telencephalon = sibling(REPO_ROOT, 'telencephalon');
+  // ⚠️ 2026-12-12（端脑并入大脑仓）：端脑与大脑**同一个仓** ⇒ ⇒ 只留一份
+  //    （此前两行同名 ⇒ ⇒ 语法都过不去）。
   const encephalon = sibling(REPO_ROOT, 'encephalon');
   const n = (...p) => [join(neuron, ...p), join(REPO_ROOT, 'neuron', ...p)];
-  const t = (...p) => [join(telencephalon, ...p), join(REPO_ROOT, 'telencephalon', ...p)];
+  const t = (...p) => [join(encephalon, ...p), join(REPO_ROOT, 'encephalon', ...p)];
   const e = (...p) => [join(encephalon, ...p), join(REPO_ROOT, 'encephalon', ...p)];
   const s = (...p) => [join(REPO_ROOT, ...p)];
 
@@ -732,14 +733,14 @@ function collectSources() {
     encEmbedded: readSource(e('src', 'embedded.rs')),
     encMobile: readSource(e('src', 'mobile', 'mod.rs')),
     desktopLib: readSource(s('shadow-desktop', 'src-tauri', 'src', 'lib.rs')),
-    mobileClient: readSource(s('shadow-mobile', 'lib', 'services', 'telencephalon', 'telencephalon_client.dart')),
+    mobileClient: readSource(s('shadow-mobile', 'lib', 'services', 'encephalon', 'encephalon_client.dart')),
     mobileSheet: readSource(s('shadow-mobile', 'lib', 'widgets', 'models', 'neuron_download_sheet.dart')),
     mobilePullProvider: readSource(s('shadow-mobile', 'lib', 'providers', 'neuron_pull_provider.dart')),
     mobileBackgroundService: readSource(s('shadow-mobile', 'lib', 'services', 'background', 'background_run_service.dart')),
     mobileBackgroundProvider: readSource(s('shadow-mobile', 'lib', 'services', 'background', 'background_run_provider.dart')),
     mobileArbZh: readSource(s('shadow-mobile', 'lib', 'l10n', 'app_zh.arb')),
     desktopCard: readSource(s('shadow-desktop', 'src', 'components', 'models', 'NeuronCatalogCard.tsx')),
-    desktopClient: readSource(s('shadow-desktop', 'src', 'lib', 'telencephalonClient.ts')),
+    desktopClient: readSource(s('shadow-desktop', 'src', 'lib', 'encephalonClient.ts')),
     desktopPullLib: readSource(s('shadow-desktop', 'src', 'lib', 'pullPercent.ts')),
     desktopModelsPage: readSource(s('shadow-desktop', 'src', 'pages', 'ModelsPage.tsx')),
     desktopLocalEngine: readSource(s('shadow-desktop', 'src', 'components', 'business', 'LocalEnginePanel', 'LocalEnginePanel.tsx')),

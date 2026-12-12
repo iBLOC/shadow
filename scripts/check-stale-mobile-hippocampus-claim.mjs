@@ -11,7 +11,7 @@
  *     ⇒ ⇒ 手机上的 libencephalon.so 带海马体（产物级字节扫描：hippocampus_server /
  *     hippocampus-storage / lance-core 都在里面）。
  *   · 移动端宿主面 = FaceContent::Full（encephalon/src/mobile/mod.rs）
- *     ⇒ ⇒ /hippocampus 那张面挂着（不是 EndbrainPlusNeuron）。
+ *     ⇒ ⇒ /hippocampus 那张面挂着（不是 EncephalonPlusNeuron）。
  *
  * ⇒ ⇒ 于是「移动端脑不带海马体」「Lance 退出移动端依赖图」「Android 编不了 Lance」
  * 三句话今天全是假的，而它们仍散在文档与注释里当事实 ⇒ ⇒ 这一族要归零。

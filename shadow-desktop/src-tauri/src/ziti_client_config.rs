@@ -2,7 +2,7 @@
 //!
 //! ## 背景
 //!
-//! 客户端模式（60080 上坐**零信任代理**而不是本地大脑那张面）此前只能靠
+//! 客户端模式（回环某个**系统分配**的口上坐**零信任代理**而不是本地大脑那张面）此前只能靠
 //! 环境变量（`ZITI_CLIENT_IDENTITY` / `ZITI_CLIENT_SERVICE`）打开 ——
 //! 那是「会用终端的人」的路径。这个模块把同一个决定搬进**设置页**：
 //! 落盘一份非密钥配置，启动时读它 ⇒ ⇒ 与 env 走的是**同一条**
@@ -23,8 +23,8 @@
 //!
 //! ## 生效时机：**下一次启动**
 //!
-//! 60080 上坐谁是 `telencephalon_http::serve` 在启动时定的
-//! （[`crate::telencephalon_http::serve`] 的 `is_client_mode()` 分支）
+//! 60080 上坐谁是 `encephalon_http::serve` 在启动时定的
+//! （[`crate::encephalon_http::serve`] 的 `is_client_mode()` 分支）
 //! ⇒ ⇒ 保存只落盘，**运行中不换面** ⇒ ⇒ 界面必须把「重启后生效」说清楚。
 
 use serde::{Deserialize, Serialize};
@@ -79,7 +79,7 @@ pub fn save_to(path: &Path, cfg: &ZitiClientConfig) -> Result<(), String> {
     std::fs::write(path, text).map_err(|e| format!("write {}: {e}", path.display()))
 }
 
-/// 启动时应用 —— **必须在 `telencephalon_http::serve` 之前调用**。
+/// 启动时应用 —— **必须在 `encephalon_http::serve` 之前调用**。
 ///
 /// 配置完整 ⇒ `set_options(Some(...))`（显式 setter 赢过 env）；
 /// 没文件 / 没启用 / 字段不全 ⇒ 什么都不做 ⇒ env 照旧生效。
@@ -145,14 +145,14 @@ pub fn ziti_client_set_config(
     Ok(cfg)
 }
 
-/// 这一次启动**实际在用**的模式 —— 60080 上坐的是不是零信任代理。
+/// 这一次启动**实际在用**的模式 —— 那个口上坐的是不是零信任代理。
 ///
 /// ⚠️ 它与「保存的配置」可以不一致，而且**两个方向**都会：保存只落盘、
 /// 重启才生效（刚存完：配置已开、运行中仍是本地大脑）；环境变量也能打开
 /// 客户端模式（配置关着、运行中却是客户端）⇒ ⇒ 设置页的徽章必须读**这个**，
 /// 不能读勾选框。
 ///
-/// ⚠️ 判据与 [`crate::telencephalon_http::serve`] 启动时用的是**同一个**
+/// ⚠️ 判据与 [`crate::encephalon_http::serve`] 启动时用的是**同一个**
 /// （`is_client_mode()`）；运行中的保存不调 `set_options` ⇒ ⇒ 这里答的
 /// 就是「启动那一刻定下的」。
 #[tauri::command]

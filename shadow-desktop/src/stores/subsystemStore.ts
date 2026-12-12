@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { telencephalonClient, ConsolidatorState, HippocampusMemory, HippocampusStats, NeuronModelSummary } from '../lib/telencephalonClient';
+import { encephalonClient, ConsolidatorState, HippocampusMemory, HippocampusStats, NeuronModelSummary } from '../lib/encephalonClient';
 
 interface SubsystemState {
   thalamusSensors: string[];
@@ -57,11 +57,11 @@ export const useSubsystemStore = create<SubsystemState>((set, get) => ({
   //   并且**说清是哪一格失败**（以前只有一句 `refresh failed`，看不出是谁）。
   refreshAll: async () => {
     const [sensors, hstats, recent, consolidator, models] = await Promise.allSettled([
-      telencephalonClient.thalamus.listSensors(),
-      telencephalonClient.hippocampus.stats(),
-      telencephalonClient.hippocampus.recent({ limit: 10 }),
-      telencephalonClient.hippocampus.consolidator(),
-      telencephalonClient.neuron.models(),
+      encephalonClient.thalamus.listSensors(),
+      encephalonClient.hippocampus.stats(),
+      encephalonClient.hippocampus.recent({ limit: 10 }),
+      encephalonClient.hippocampus.consolidator(),
+      encephalonClient.neuron.models(),
     ]);
 
     const failed: string[] = [];

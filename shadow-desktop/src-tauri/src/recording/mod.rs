@@ -261,7 +261,7 @@ impl RecordingStore {
     }
 
     /// 生成并存储总结报告。`summarize` 是 agent 调用口（v1 用
-    /// 拼接文本的 stub；R4 换 telencephalon LLM 调用）。
+    /// 拼接文本的 stub；R4 换 encephalon LLM 调用）。
     pub fn summarize(
         &self,
         session_id: &str,

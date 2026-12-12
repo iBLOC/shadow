@@ -27,7 +27,7 @@ import {
   isChatBackgroundDataUrl,
 } from '../lib/chatBackground';
 import { useChatDisplayStore } from '../stores/chatDisplayStore';
-import { useTelencephalonStore } from '../stores/telencephalonStore';
+import { useEncephalonStore } from '../stores/encephalonStore';
 import { useAgentStore } from '../stores/agentStore';
 import { useShortcutStore } from '../stores/shortcutStore';
 import { SHORTCUT_ACTION_IDS } from '../lib/shortcutActions';
@@ -37,7 +37,7 @@ import {
   stopGlobalKeyCapture,
   onGlobalKeyCapture,
 } from '../lib/globalKeysClient';
-import { telencephalonClient, type ScanResult, type InstalledWasmList, type AgentSearchResponse, type McpAgentBinding, type McpServerRecord, type ModelProvider } from '../lib/telencephalonClient';
+import { encephalonClient, type ScanResult, type InstalledWasmList, type AgentSearchResponse, type McpAgentBinding, type McpServerRecord, type ModelProvider } from '../lib/encephalonClient';
 import { type ProviderListState } from '../lib/modelConfigProbe';
 // ⚠️ **叶区 / agent 的显示名**（2026-11-22）—— 端脑那边只有英文原名 ⇒ ⇒
 // 界面顶着英文名 ⇒ ⇒ 用户原话：「各个agent都是英语名称 这个需要i18n支持」。
@@ -212,13 +212,13 @@ function ServiceAndAgentsSection() {
   const {
     agents, addAgent, removeAgent, updateAgent,
   } = useAgentStore();
-  const telencephalonStatus = useTelencephalonStore((s) => s.status);
-  const telencephalonLobes = useTelencephalonStore((s) => s.lobes);
-  const refreshStatus = useTelencephalonStore((s) => s.refreshStatus);
-  const refreshLobes = useTelencephalonStore((s) => s.refreshLobes);
-  const supervisor = useTelencephalonStore((s) => s.supervisor);
+  const encephalonStatus = useEncephalonStore((s) => s.status);
+  const encephalonLobes = useEncephalonStore((s) => s.lobes);
+  const refreshStatus = useEncephalonStore((s) => s.refreshStatus);
+  const refreshLobes = useEncephalonStore((s) => s.refreshLobes);
+  const supervisor = useEncephalonStore((s) => s.supervisor);
 
-  const isRunning = telencephalonStatus === 'running';
+  const isRunning = encephalonStatus === 'running';
 
   const [expanded, setExpanded] = useState<Record<AgentSection, boolean>>({
     internal: true,
@@ -244,7 +244,7 @@ function ServiceAndAgentsSection() {
 
   const fetchProviders = useCallback(async () => {
     try {
-      const result = await telencephalonClient.listProviders();
+      const result = await encephalonClient.listProviders();
       setProviders(result);
       setProvidersState('ready');
     } catch {
@@ -257,22 +257,22 @@ function ServiceAndAgentsSection() {
     void fetchProviders();
   }, [fetchProviders]);
 
-  const refreshTelencephalon = useCallback(async () => {
+  const refreshEncephalon = useCallback(async () => {
     await refreshStatus();
     await refreshLobes();
   }, [refreshStatus, refreshLobes]);
 
   useEffect(() => {
-    void refreshTelencephalon();
-    const id = setInterval(refreshTelencephalon, 5000);
+    void refreshEncephalon();
+    const id = setInterval(refreshEncephalon, 5000);
     return () => clearInterval(id);
-  }, [refreshTelencephalon]);
+  }, [refreshEncephalon]);
 
   const handleScan = useCallback(async () => {
     setScanning(true);
     setScanError(null);
     try {
-      const result = await telencephalonClient.scanExternalAgents();
+      const result = await encephalonClient.scanExternalAgents();
       setScannedAgents(result.detected);
     } catch (e) {
       setScanError(e instanceof Error ? e.message : String(e));
@@ -285,20 +285,20 @@ function ServiceAndAgentsSection() {
   const handleSyncOne = useCallback(async (providerId: string) => {
     setSyncingId(providerId);
     try {
-      await telencephalonClient.syncExternalAgent(providerId);
-      await refreshTelencephalon();
+      await encephalonClient.syncExternalAgent(providerId);
+      await refreshEncephalon();
     } catch (e) {
       setScanError(e instanceof Error ? e.message : String(e));
     } finally {
       setSyncingId(null);
     }
-  }, [refreshTelencephalon]);
+  }, [refreshEncephalon]);
 
   const loadInstalledWasm = useCallback(async () => {
     setLoadingWasm(true);
     setWasmError(null);
     try {
-      const result = await telencephalonClient.listInstalledWasm();
+      const result = await encephalonClient.listInstalledWasm();
       setInstalledWasm(result);
     } catch (e) {
       setWasmError(e instanceof Error ? e.message : String(e));
@@ -310,12 +310,12 @@ function ServiceAndAgentsSection() {
 
   const handleModelChange = useCallback(async (agentName: string, modelId: string) => {
     try {
-      await telencephalonClient.updateLobeConfig(agentName, { model_id: modelId });
-      await refreshTelencephalon();
+      await encephalonClient.updateLobeConfig(agentName, { model_id: modelId });
+      await refreshEncephalon();
     } catch (e) {
       console.error('Failed to update model config:', e);
     }
-  }, [refreshTelencephalon]);
+  }, [refreshEncephalon]);
 
   const [searchInput, setSearchInput] = useState('');
   const [skillInput, setSkillInput] = useState('');
@@ -334,7 +334,7 @@ function ServiceAndAgentsSection() {
     setSearching(true);
     setSearchError(null);
     try {
-      const resp = await telencephalonClient.searchAgents({ skill, q });
+      const resp = await encephalonClient.searchAgents({ skill, q });
       setSearchResults(resp);
     } catch (e) {
       setSearchError(e instanceof Error ? e.message : String(e));
@@ -348,14 +348,14 @@ function ServiceAndAgentsSection() {
     const key = `${name}@${version}`;
     setUninstallingWasm(key);
     try {
-      await telencephalonClient.deleteWasm(name, version);
-      await Promise.all([loadInstalledWasm(), refreshTelencephalon()]);
+      await encephalonClient.deleteWasm(name, version);
+      await Promise.all([loadInstalledWasm(), refreshEncephalon()]);
     } catch (e) {
       setWasmError(e instanceof Error ? e.message : String(e));
     } finally {
       setUninstallingWasm(null);
     }
-  }, [loadInstalledWasm, refreshTelencephalon]);
+  }, [loadInstalledWasm, refreshEncephalon]);
 
   useEffect(() => {
     if (isRunning) {
@@ -363,8 +363,8 @@ function ServiceAndAgentsSection() {
     }
   }, [isRunning, loadInstalledWasm]);
 
-  const internalLobes = useMemo(() => telencephalonLobes.filter((l) => l.kind === 'native' || l.kind === 'wasm'), [telencephalonLobes]);
-  const externalLobes = useMemo(() => telencephalonLobes.filter((l) => l.kind === 'external'), [telencephalonLobes]);
+  const internalLobes = useMemo(() => encephalonLobes.filter((l) => l.kind === 'native' || l.kind === 'wasm'), [encephalonLobes]);
+  const externalLobes = useMemo(() => encephalonLobes.filter((l) => l.kind === 'external'), [encephalonLobes]);
   const [mcpBindingsByAgent, setMcpBindingsByAgent] = useState<Record<string, McpAgentBinding[]>>({});
   const [mcpBindError, setMcpBindError] = useState<string | null>(null);
   const [bindModalAgent, setBindModalAgent] = useState<string | null>(null);
@@ -380,7 +380,7 @@ function ServiceAndAgentsSection() {
     const entries = await Promise.all(
       allAgents.map(async (a) => {
         try {
-          const resp = await telencephalonClient.listMcpServersForAgent(a.name);
+          const resp = await encephalonClient.listMcpServersForAgent(a.name);
           return [a.name, resp.bindings] as const;
         } catch {
           return [a.name, []] as const;
@@ -397,7 +397,7 @@ function ServiceAndAgentsSection() {
   const handleUnbindMcp = useCallback(
     async (agentName: string, serverId: string) => {
       try {
-        await telencephalonClient.unbindMcpServerFromAgent(agentName, serverId);
+        await encephalonClient.unbindMcpServerFromAgent(agentName, serverId);
       } catch (e) {
         setMcpBindError(e instanceof Error ? e.message : String(e));
       } finally {
@@ -412,7 +412,7 @@ function ServiceAndAgentsSection() {
       setBindModalAgent(agentName);
       setMcpBindError(null);
       try {
-        const list = await telencephalonClient.listMcpServers();
+        const list = await encephalonClient.listMcpServers();
         const bound = (mcpBindingsByAgent[agentName] ?? []).map((b) => b.server_id);
         setAvailableMcpServers(
           list.servers.filter((s) => s.state === 'running' && !bound.includes(s.id))
@@ -431,7 +431,7 @@ function ServiceAndAgentsSection() {
       setBindSubmitting(true);
       setMcpBindError(null);
       try {
-        await telencephalonClient.bindMcpServerToAgent(bindModalAgent, serverId);
+        await encephalonClient.bindMcpServerToAgent(bindModalAgent, serverId);
         await loadMcpBindings();
         setBindModalAgent(null);
       } catch (e) {
@@ -596,7 +596,7 @@ function ServiceAndAgentsSection() {
             </div>
           )
         ) : (
-          <EmptyState icon={<Server size={48} />} title={t('agents.startTelencephalonHint')} size="sm" />
+          <EmptyState icon={<Server size={48} />} title={t('agents.startEncephalonHint')} size="sm" />
         )}
       </SectionCard>
 
@@ -655,7 +655,7 @@ function ServiceAndAgentsSection() {
         }
       >
         {!isRunning ? (
-          <EmptyState icon={<Server size={48} />} title={t('agents.startTelencephalonHint')} size="sm" />
+          <EmptyState icon={<Server size={48} />} title={t('agents.startEncephalonHint')} size="sm" />
         ) : wasmError ? (
           <div className="flex items-start gap-2 rounded-md border border-red-500/30 bg-red-500/10 p-2 text-sm text-red-500">
             <AlertCircle size={14} />
@@ -931,13 +931,13 @@ function InternalAgentCard({
   lobe, showUnlink, mcpBindings, onUnbindMcp, onOpenMcpBind, onModelChange, providers,
   providersUnreadable,
 }: {
-  lobe: import('../lib/telencephalonClient').LobeInfo;
+  lobe: import('../lib/encephalonClient').LobeInfo;
   showUnlink?: boolean;
   mcpBindings?: McpAgentBinding[];
   onUnbindMcp?: (serverId: string) => void;
   onOpenMcpBind?: (agentName: string) => void;
   onModelChange?: (agentName: string, modelId: string) => void;
-  providers?: import('../lib/telencephalonClient').ModelProvider[];
+  providers?: import('../lib/encephalonClient').ModelProvider[];
   // ⚠️ **「读不到」不是「没有」** ⇒ ⇒ 供应商列表读失败时 ⇒ ⇒ 这个下拉
   // ⇒ ⇒ 不许只剩下「不设默认模型」一个选项（那等于在告诉用户「你没模型」）
   // ⇒ ⇒ 而真正的原因（门关着 / 端脑没起）一个字都没人告诉他。
@@ -1145,7 +1145,7 @@ function CreateCustomAgentModal({
     if (!systemPrompt.trim()) return;
     setGeneratingDesc(true);
     try {
-      const result = await telencephalonClient.generateAgentDescription(systemPrompt);
+      const result = await encephalonClient.generateAgentDescription(systemPrompt);
       setDescription(result.description.trim());
     } catch (e) {
       setGenerateDescError(e instanceof Error ? e.message : String(e));
@@ -1159,7 +1159,7 @@ function CreateCustomAgentModal({
     setIsSubmitting(true);
     try {
       const skillList = skills.split(',').map((s) => s.trim()).filter(Boolean);
-      const result = await telencephalonClient.createPromptAgent({
+      const result = await encephalonClient.createPromptAgent({
         name: name.trim(),
         system_prompt: systemPrompt,
         description: description.trim() || undefined,

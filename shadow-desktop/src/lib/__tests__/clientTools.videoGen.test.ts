@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 import { ensureI18n } from '../../i18n/core';
 import { desktopClientTools, pickReportPayload, toOpenAiTools } from '../clientTools';
-import { telencephalonClient } from '../telencephalonClient';
+import { encephalonClient } from '../encephalonClient';
 
 // ⚠️ **自己确保 i18n 已初始化** —— execute 里的 `t()` 没初始化会退化成返回
 // key（界面看着有字，其实全是 `clientTools.videoGenerated` 占位串）。
@@ -73,12 +73,12 @@ describe('generate_video（视频生成客户端工具）', () => {
   });
 
   it('执行成功：创建 ⇒ 轮询 ⇒ 结果 = { report, video }，report 里带产物链接', async () => {
-    const create = vi.spyOn(telencephalonClient, 'generateVideo').mockResolvedValue({
+    const create = vi.spyOn(encephalonClient, 'generateVideo').mockResolvedValue({
       task_id: '424010985738629',
       status: 'queued',
       model: 'MiniMax-H3',
     });
-    const query = vi.spyOn(telencephalonClient, 'queryVideo').mockResolvedValue({
+    const query = vi.spyOn(encephalonClient, 'queryVideo').mockResolvedValue({
       task_id: '424010985738629',
       status: 'succeeded',
       model: 'MiniMax-H3',
@@ -105,14 +105,14 @@ describe('generate_video（视频生成客户端工具）', () => {
   });
 
   it('轮询用的是**端脑给回来的**模型 id（不是调用方给的那个）', async () => {
-    const create = vi.spyOn(telencephalonClient, 'generateVideo').mockResolvedValue({
+    const create = vi.spyOn(encephalonClient, 'generateVideo').mockResolvedValue({
       task_id: 't1',
       status: 'queued',
       // ⚠️ 端脑按 `video_gen` 分档默认挑了另一个模型 ⇒ ⇒ 工具必须用它
       // 去查（查错供应商 ⇒ ⇒ 查到别人的任务上去）。
       model: 'MiniMax-H3-Highspeed',
     });
-    const query = vi.spyOn(telencephalonClient, 'queryVideo').mockResolvedValue({
+    const query = vi.spyOn(encephalonClient, 'queryVideo').mockResolvedValue({
       task_id: 't1',
       status: 'succeeded',
       url: 'https://cdn.example.com/out.mp4',
@@ -125,12 +125,12 @@ describe('generate_video（视频生成客户端工具）', () => {
   });
 
   it('⚠️ 上游说失败 ⇒ 工具**真的失败**（不许做成一句「生成失败」的报告）', async () => {
-    const create = vi.spyOn(telencephalonClient, 'generateVideo').mockResolvedValue({
+    const create = vi.spyOn(encephalonClient, 'generateVideo').mockResolvedValue({
       task_id: 't2',
       status: 'queued',
       model: 'MiniMax-H3',
     });
-    const query = vi.spyOn(telencephalonClient, 'queryVideo').mockResolvedValue({
+    const query = vi.spyOn(encephalonClient, 'queryVideo').mockResolvedValue({
       task_id: 't2',
       status: 'failed',
       error: 'video description contains sensitive content',
@@ -144,12 +144,12 @@ describe('generate_video（视频生成客户端工具）', () => {
 
   it('⚠️ 超时 ⇒ 报「还在生成」＋ 任务 id（**不许**说失败）', async () => {
     vi.useFakeTimers();
-    const create = vi.spyOn(telencephalonClient, 'generateVideo').mockResolvedValue({
+    const create = vi.spyOn(encephalonClient, 'generateVideo').mockResolvedValue({
       task_id: 't3',
       status: 'queued',
       model: 'MiniMax-H3',
     });
-    const query = vi.spyOn(telencephalonClient, 'queryVideo').mockResolvedValue({
+    const query = vi.spyOn(encephalonClient, 'queryVideo').mockResolvedValue({
       task_id: 't3',
       status: 'running',
     });
@@ -169,8 +169,8 @@ describe('generate_video（视频生成客户端工具）', () => {
   });
 
   it('查回上一轮的任务：给了 task_id ⇒ 不新建', async () => {
-    const create = vi.spyOn(telencephalonClient, 'generateVideo');
-    const query = vi.spyOn(telencephalonClient, 'queryVideo').mockResolvedValue({
+    const create = vi.spyOn(encephalonClient, 'generateVideo');
+    const query = vi.spyOn(encephalonClient, 'queryVideo').mockResolvedValue({
       task_id: 't4',
       status: 'succeeded',
       url: 'https://cdn.example.com/out.mp4',
@@ -182,25 +182,25 @@ describe('generate_video（视频生成客户端工具）', () => {
   });
 
   it('给了 task_id 却没给 model ⇒ 明确失败（端脑不落状态 ⇒ 少了它查不了）', async () => {
-    const query = vi.spyOn(telencephalonClient, 'queryVideo');
+    const query = vi.spyOn(encephalonClient, 'queryVideo');
     await expect(theTool().execute({ task_id: 't5' }, {})).rejects.toThrow(/model/);
     expect(query).not.toHaveBeenCalled();
   });
 
   it('既没 prompt 也没 task_id ⇒ 明确失败（不默默什么也不做）', async () => {
-    const create = vi.spyOn(telencephalonClient, 'generateVideo');
+    const create = vi.spyOn(encephalonClient, 'generateVideo');
     await expect(theTool().execute({}, {})).rejects.toThrow(/prompt/);
     await expect(theTool().execute({ prompt: '   ' }, {})).rejects.toThrow(/prompt/);
     expect(create).not.toHaveBeenCalled();
   });
 
   it('可选参数没给 ⇒ 不外塞（不把本地默认值强塞给上游）', async () => {
-    const create = vi.spyOn(telencephalonClient, 'generateVideo').mockResolvedValue({
+    const create = vi.spyOn(encephalonClient, 'generateVideo').mockResolvedValue({
       task_id: 't6',
       status: 'queued',
       model: 'MiniMax-H3',
     });
-    const query = vi.spyOn(telencephalonClient, 'queryVideo').mockResolvedValue({
+    const query = vi.spyOn(encephalonClient, 'queryVideo').mockResolvedValue({
       task_id: 't6',
       status: 'succeeded',
       url: 'https://cdn.example.com/out.mp4',

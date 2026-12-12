@@ -20,7 +20,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 // ⚠️ 两张面：端脑面（云供应商）/ neuron 面（本地模型）。
 vi.mock('../platform', () => ({
   // ⚠️⚠️ **故意与 client 的地址不同** —— platform 的 `prefrontalUrl()` 是
-  // 「**写死**的那个地址」（localhost:60080），而这一发现在打的是
+  // 「**兜底**的那个地址」（端口 0 ⇒ **不可连**），而这一发现在打的是
   // **client 的地址**（用户可配）⇒ ⇒ 两者必须**不同**，否则断言恒绿、
   // ⇒ ⇒ 钉不住「到底用的哪个」。
   prefrontalUrl: () => 'http://platform-default.test',
@@ -38,12 +38,12 @@ vi.mock('../adminToken', () => ({
 // **部分 mock**（只给两张面）不会因此炸掉 ⇒ ⇒ 这正是「模块加载时求值
 // = 隐性耦合」那条坑的解法。
 const shadowKeyState = vi.hoisted(() => ({ key: undefined as string | undefined }));
-vi.mock('../telencephalonClient', () => ({
-  telencephalonClient: {
+vi.mock('../encephalonClient', () => ({
+  encephalonClient: {
     getApiKey: () => shadowKeyState.key,
     // ⚠️ **地址也取自 client**（这一发与「列表」必须打**同一台**端脑）⇒ ⇒
     // ⚠️ 这里给一个**与 platform 的写死值不同**的地址 ⇒ ⇒ 断言才咬得住。
-    getBaseUrl: () => 'http://telencephalon.test',
+    getBaseUrl: () => 'http://encephalon.test',
     // ⚠️ **本地那发现在走 readHeaders()**（2026-11-03 门罩整张面 ⇒
     // `/v1/*` 也要凭据）⇒ ⇒ mock 缺了它就是 TypeError ⇒ 被 catch 吞掉
     // ⇒ ⇒ 一发都没发出去 ⇒ 断言全红。stub fetch 不看 headers ⇒ 给空对象即可。
@@ -121,23 +121,23 @@ describe('combineModelConfig —— 只有「确认没配」才说没配', () =>
 describe('probeCloudProviders —— 「问不到」与「确认空」必须分开', () => {
   it('① 200 + 非空数组 ⇒ known:true 且 count 正确', async () => {
     stubFetch([
-      ['http://telencephalon.test/models/providers', { status: 200, body: [{ id: 'a' }, { id: 'b' }] }],
+      ['http://encephalon.test/models/providers', { status: 200, body: [{ id: 'a' }, { id: 'b' }] }],
     ]);
     await expect(probeCloudProviders()).resolves.toEqual({ known: true, count: 2 });
   });
 
   it('② 200 + 空数组 ⇒ known:true, count:0（**确认空**）', async () => {
-    stubFetch([['http://telencephalon.test/models/providers', { status: 200, body: [] }]]);
+    stubFetch([['http://encephalon.test/models/providers', { status: 200, body: [] }]]);
     await expect(probeCloudProviders()).resolves.toEqual({ known: true, count: 0 });
   });
 
   it('③ 401（门关着 / 钥匙不对）⇒ known:false（问不到）', async () => {
-    stubFetch([['http://telencephalon.test/models/providers', { status: 401 }]]);
+    stubFetch([['http://encephalon.test/models/providers', { status: 401 }]]);
     await expect(probeCloudProviders()).resolves.toEqual({ known: false, count: 0 });
   });
 
   it('④ 5xx（端脑坏了）⇒ known:false', async () => {
-    stubFetch([['http://telencephalon.test/models/providers', { status: 500 }]]);
+    stubFetch([['http://encephalon.test/models/providers', { status: 500 }]]);
     await expect(probeCloudProviders()).resolves.toEqual({ known: false, count: 0 });
   });
 
@@ -156,7 +156,7 @@ describe('probeCloudProviders —— 「问不到」与「确认空」必须分�
     // ⇒ ⇒ 说明这一发**没问对**（代理的 HTML 错误页 / 版本不匹配）
     // ⇒ ⇒ 归「问不到」⇒ ⇒ 旧写法会把它当成「确认空」⇒ ⇒ 会踢人。
     stubFetch([
-      ['http://telencephalon.test/models/providers', { status: 200, body: { error: 'nope' } }],
+      ['http://encephalon.test/models/providers', { status: 200, body: { error: 'nope' } }],
     ]);
     await expect(probeCloudProviders()).resolves.toEqual({ known: false, count: 0 });
   });
@@ -165,23 +165,23 @@ describe('probeCloudProviders —— 「问不到」与「确认空」必须分�
     const fetchMock = stubFetch([['/models/providers', { status: 200, body: [] }]]);
     await probeCloudProviders();
     const urls = fetchMock.mock.calls.map((c) => String(c[0]));
-    expect(urls.some((u) => u.startsWith('http://telencephalon.test/models/providers'))).toBe(true);
+    expect(urls.some((u) => u.startsWith('http://encephalon.test/models/providers'))).toBe(true);
     expect(urls.some((u) => u.startsWith('http://neuron.test'))).toBe(false);
   });
 
   it('⑧ 这一发打的是 **client 的地址**（不是 platform 的写死值）—— 否则两发不是同一台端脑', async () => {
     // ⚠️⚠️ 这一条钉的是「**同一张面**」的**后半句**：地址。
-    // ⇒ ⇒ 「列表」走 `telencephalonClient.request()` ⇒ ⇒ 打的是 client 的地址
+    // ⇒ ⇒ 「列表」走 `encephalonClient.request()` ⇒ ⇒ 打的是 client 的地址
     // ⇒ ⇒ （用户可在设置里改 ⇒ 持久化 ⇒ 重启后复原）
     // ⇒ ⇒ 而这一发以前打 `prefrontalUrl()`（写死 localhost:60080）
     // ⇒ ⇒ ⇒ 用户改过地址之后 ⇒ **列表打新地址、探针打老地址**
     // ⇒ ⇒ ⇒ 于是「列表读到了、探针说问不到」—— 同一个病，换了个面。
     // ⚠️ 上面的 mock 让 platform 的地址（platform-default.test）与 client 的
-    // 地址（telencephalon.test）**故意不同** ⇒ ⇒ 这条断言才咬得住「用的到底是哪个」。
+    // 地址（encephalon.test）**故意不同** ⇒ ⇒ 这条断言才咬得住「用的到底是哪个」。
     const fetchMock = stubFetch([['/models/providers', { status: 200, body: [] }]]);
     await probeCloudProviders();
     const urls = fetchMock.mock.calls.map((c) => String(c[0]));
-    expect(urls[0]).toBe('http://telencephalon.test/models/providers');
+    expect(urls[0]).toBe('http://encephalon.test/models/providers');
     expect(urls[0]).not.toContain('platform-default.test');
   });
 });
@@ -240,17 +240,17 @@ describe('probeCloudProviders —— 读面的凭据集合必须与门形一致�
 });
 describe('probeLocalModels —— 本地那半走大脑那张面', () => {
   it('① 200 + 有 available:true ⇒ available:true', async () => {
-    stubFetch([['http://telencephalon.test/v1/models', { status: 200, body: { data: [{ available: true }] } }]]);
+    stubFetch([['http://encephalon.test/v1/models', { status: 200, body: { data: [{ available: true }] } }]]);
     await expect(probeLocalModels()).resolves.toEqual({ known: true, available: true });
   });
 
   it('② 200 + 没有可用的 ⇒ available:false（**不是**「用户什么都没配」）', async () => {
-    stubFetch([['http://telencephalon.test/v1/models', { status: 200, body: { data: [{ available: false }] } }]]);
+    stubFetch([['http://encephalon.test/v1/models', { status: 200, body: { data: [{ available: false }] } }]]);
     await expect(probeLocalModels()).resolves.toEqual({ known: true, available: false });
   });
 
   it('③ 404（打错了面）⇒ known:false', async () => {
-    stubFetch([['http://telencephalon.test/v1/models', { status: 404 }]]);
+    stubFetch([['http://encephalon.test/v1/models', { status: 404 }]]);
     await expect(probeLocalModels()).resolves.toEqual({ known: false, available: false });
   });
 
@@ -268,7 +268,7 @@ describe('probeLocalModels —— 本地那半走大脑那张面', () => {
     const fetchMock = stubFetch([['/v1/models', { status: 200, body: { data: [] } }]]);
     await probeLocalModels();
     const urls = fetchMock.mock.calls.map((c) => String(c[0]));
-    expect(urls.some((u) => u.startsWith('http://telencephalon.test/v1/models'))).toBe(true);
+    expect(urls.some((u) => u.startsWith('http://encephalon.test/v1/models'))).toBe(true);
     expect(urls.some((u) => u.startsWith('http://neuron.test'))).toBe(false);
   });
 });
@@ -285,8 +285,8 @@ describe('一张面，一个 base —— 两发必须打同一台端脑', () => 
     await probeLocalModels();
     const urls = fetchMock.mock.calls.map((c) => String(c[0]));
     expect(urls.length).toBe(2);
-    expect(urls[0]).toBe('http://telencephalon.test/models/providers');
-    expect(urls[1]).toBe('http://telencephalon.test/v1/models?engine=llm');
+    expect(urls[0]).toBe('http://encephalon.test/models/providers');
+    expect(urls[1]).toBe('http://encephalon.test/v1/models?engine=llm');
     // ⇒ ⇒ 两发**同一个 host** ⇒ ⇒ 不是「两台端脑」。
     expect(new Set(urls.map((u) => new URL(u).host)).size).toBe(1);
   });

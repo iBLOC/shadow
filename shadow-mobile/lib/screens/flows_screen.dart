@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../generated/l10n/app_localizations.dart';
 import '../providers/flow_provider.dart';
 import '../services/error_reporter.dart';
-import '../services/telencephalon/telencephalon_client.dart';
+import '../services/encephalon/encephalon_client.dart';
 
 class FlowsScreen extends ConsumerStatefulWidget {
   const FlowsScreen({super.key});
@@ -29,7 +29,7 @@ class _FlowsScreenState extends ConsumerState<FlowsScreen> {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(l10n.telencephalonFlows),
+          title: Text(l10n.encephalonFlows),
           bottom: TabBar(
             tabs: [
               Tab(text: l10n.active),
@@ -75,7 +75,7 @@ class _FlowsList extends ConsumerWidget {
     }
     if (flows.isEmpty) {
       return ListView(children: const [
-        Padding(padding: EdgeInsets.all(24), child: Text('No flows registered in telencephalon yet.')),
+        Padding(padding: EdgeInsets.all(24), child: Text('No flows registered in encephalon yet.')),
       ]);
     }
     return ListView.builder(

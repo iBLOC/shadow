@@ -32,23 +32,23 @@ import {
 const mockTranscribeAudio = vi.hoisted(() => vi.fn());
 
 /** **端脑回的错**的替身（带 status ＋ body —— 判因的证据）。 */
-const { MockTelencephalonError } = vi.hoisted(() => {
-  class MockTelencephalonError extends Error {
+const { MockEncephalonError } = vi.hoisted(() => {
+  class MockEncephalonError extends Error {
     status: number;
     body: string;
     constructor(status: number, body: string, message: string) {
       super(message);
-      this.name = 'TelencephalonError';
+      this.name = 'EncephalonError';
       this.status = status;
       this.body = body;
     }
   }
-  return { MockTelencephalonError };
+  return { MockEncephalonError };
 });
 
-vi.mock('../telencephalonClient', () => ({
-  TelencephalonError: MockTelencephalonError,
-  telencephalonClient: {
+vi.mock('../encephalonClient', () => ({
+  EncephalonError: MockEncephalonError,
+  encephalonClient: {
     transcribeAudio: (...args: unknown[]) => mockTranscribeAudio(...args),
   },
 }));
@@ -126,7 +126,7 @@ describe('语音输入失败的归因', () => {
 describe('转写那条腿（lib/voiceTranscribe.ts）', () => {
   it('❼ 端脑回「没装引擎」⇒ 抛的是**归因过的错**（不是原始 JSON）', async () => {
     mockTranscribeAudio.mockRejectedValueOnce(
-      new MockTelencephalonError(503, BODY_NO_ENGINE, 'telencephalon 503: ...'),
+      new MockEncephalonError(503, BODY_NO_ENGINE, 'encephalon 503: ...'),
     );
     const { transcribeBlobToText } = await import('../voiceTranscribe');
 
@@ -141,10 +141,10 @@ describe('转写那条腿（lib/voiceTranscribe.ts）', () => {
 
   it('❽ 端脑回「那枚没注册」⇒ 归因**逐字对上**', async () => {
     mockTranscribeAudio.mockRejectedValueOnce(
-      new MockTelencephalonError(
+      new MockEncephalonError(
         503,
         BODY_LOBE_OVERRIDE_UNKNOWN,
-        'telencephalon 503: ...',
+        'encephalon 503: ...',
       ),
     );
     const { transcribeBlobToText } = await import('../voiceTranscribe');

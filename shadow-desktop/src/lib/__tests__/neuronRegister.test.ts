@@ -1,5 +1,5 @@
 /**
- * **端脑的注册面**（`POST /api/telencephalon/neuron/admin/model`）—— 请求形状。
+ * **端脑的注册面**（`POST /api/encephalon/neuron/admin/model`）—— 请求形状。
  *
  * ⚠️ **字段名是 camelCase**（端脑的 `ModelRegistration` 是
  * `#[serde(rename_all = "camelCase")]`）⇒ ⇒ snake_case 会被 serde 挡在
@@ -11,7 +11,7 @@
  * `sherpa`／`tract` 那一族在这个 build 里没编进去 ⇒ ⇒ **500「Invalid ASR
  * engine」** ⇒ ⇒ **失败要带出去**（不许换个引擎名糊过去）。
  *
- * ⚠️ 与移动端 `test/telencephalon_client_test.dart` **逐字同源**。
+ * ⚠️ 与移动端 `test/encephalon_client_test.dart` **逐字同源**。
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -24,7 +24,7 @@ vi.mock('../adminToken', () => ({
   __resetAdminTokenCache: () => {},
 }));
 
-import { TelencephalonClient } from '../telencephalonClient';
+import { EncephalonClient } from '../encephalonClient';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -44,7 +44,7 @@ function mockFetchOk(body: unknown = { status: 'ok' }) {
 describe('neuron 注册面 —— 请求形状', () => {
   it('❶ POST 到端脑那条注册路由，**体逐字是 camelCase**', async () => {
     const fetchMock = mockFetchOk();
-    const client = new TelencephalonClient({ baseUrl: 'http://brain.test' });
+    const client = new EncephalonClient({ baseUrl: 'http://brain.test' });
     await client.neuron.registerModel({
       capability: 'asr',
       modelId: 'whisper-base',
@@ -53,7 +53,7 @@ describe('neuron 注册面 —— 请求形状', () => {
     });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe(
-      'http://brain.test/api/telencephalon/neuron/admin/model',
+      'http://brain.test/api/encephalon/neuron/admin/model',
     );
     expect(init.method).toBe('POST');
     const body = JSON.parse(init.body as string);
@@ -73,7 +73,7 @@ describe('neuron 注册面 —— 请求形状', () => {
 
   it('❷ **落点没有 ⇒ ⇒ 那个键就不带**（不是空串）', async () => {
     const fetchMock = mockFetchOk();
-    const client = new TelencephalonClient({ baseUrl: 'http://brain.test' });
+    const client = new EncephalonClient({ baseUrl: 'http://brain.test' });
     await client.neuron.registerModel({
       capability: 'asr',
       modelId: 'whisper-base',
@@ -91,7 +91,7 @@ describe('neuron 注册面 —— 请求形状', () => {
         new Response('{"error":"Invalid ASR engine"}', { status: 500 }),
       ),
     );
-    const client = new TelencephalonClient({ baseUrl: 'http://brain.test' });
+    const client = new EncephalonClient({ baseUrl: 'http://brain.test' });
     await expect(
       client.neuron.registerModel({
         capability: 'asr',

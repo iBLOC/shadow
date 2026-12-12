@@ -206,7 +206,7 @@ export interface Message {
    *  has just been published to Feishu via document_publish_feishu. */
   feishu_published?: FeishuPublished;
   /** Audio event chip (BC-01..05 baby-cry monitoring). Surfaced
-   *  when the telencephalon SSE stream emits an audio_event for this
+   *  when the encephalon SSE stream emits an audio_event for this
    *  conversation. */
   audio_event?: AudioEventMessage;
   /** Token volume + generation speed measured while this assistant
@@ -269,7 +269,7 @@ export type ToolCallStatus =
 export interface ToolCallMessage {
   /**
    * Call id. The brain carries **no** call id on the wire today
-   * (`TelencephalonStreamEvent::ToolCall` has no such field) ⇒ the
+   * (`EncephalonStreamEvent::ToolCall` has no such field) ⇒ the
    * client synthesizes one so the card and the result report line up.
    */
   id: string;

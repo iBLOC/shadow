@@ -23,7 +23,7 @@
  * ⇒ ⇒ 那会让提醒**静默消失**＝失败长得像成功。
  */
 
-import type { ReminderNotification } from './telencephalonClient';
+import type { ReminderNotification } from './encephalonClient';
 
 export interface ReminderSource {
   /** 未确认的提醒（端脑的收件箱）。 */

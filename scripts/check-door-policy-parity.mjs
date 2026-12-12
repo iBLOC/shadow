@@ -32,7 +32,7 @@
  * ## 用法
  *
  *   node scripts/check-door-policy-parity.mjs
- *   node scripts/check-door-policy-parity.mjs --source C:\Projects\iBLOC\telencephalon
+ *   node scripts/check-door-policy-parity.mjs --source C:\Projects\iBLOC\encephalon
  *   node scripts/check-door-policy-parity.mjs --self-test
  */
 import { readFileSync, existsSync } from 'node:fs';
@@ -45,8 +45,8 @@ const REPO = resolve(HERE, '..');
 
 /**
  * 端脑仓的位置 —— **两种布局都要认**（2026-11-09 接 CI 时实测）：
- *   · A（本机）：兄弟仓在 shadow 仓**之外**（`../telencephalon`）
- *   · B（CI）：兄弟仓被 checkout 到 shadow 仓根**之下**（`telencephalon/`）
+ *   · A（本机）：兄弟仓在 shadow 仓**之外**（`../encephalon`）
+ *   · B（CI）：兄弟仓被 checkout 到 shadow 仓根**之下**（`encephalon/`）
  *
  * ⚠️ 只认 A ⇒ ⇒ CI 上「读不到判据源」⇒ ⇒ 退出码 2「判不了」⇒ ⇒ **CI 恒红**
  *   ⇒ ⇒ 那红的是**布局层**不是判据层（同 check-ziti-face.mjs /
@@ -240,7 +240,7 @@ function selfTest() {
   check('规格用例：锚点缺了 ⇒ 判不了（missingAnchors > 0）', specMissing.missingAnchors.length > 0);
 
   // 再钉一次**真实文件** —— 上面那组只验逻辑，这里验真表真用例。
-  const src = sibling('telencephalon');
+  const src = sibling('encephalon');
   const doorRs = join(src, 'src', 'api', 'door.rs');
   const policyTxt = join(src, 'src', 'api', 'door_policy.txt');
   if (existsSync(doorRs) && existsSync(policyTxt)) {
@@ -273,12 +273,12 @@ function realEntriesSelfTest() {
 
 function main() {
   const argv = process.argv.slice(2);
-  let source = sibling('telencephalon');
+  let source = sibling('encephalon');
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--source') source = resolve(argv[++i]);
     else if (argv[i] === '--self-test') return selfTest();
     else if (argv[i] === '-h' || argv[i] == '--help') {
-      console.log('用法: node scripts/check-door-policy-parity.mjs [--source <telencephalon 路径>] [--self-test]');
+      console.log('用法: node scripts/check-door-policy-parity.mjs [--source <encephalon 路径>] [--self-test]');
       process.exit(0);
     } else {
       console.error('不认识的参数: ' + argv[i]);

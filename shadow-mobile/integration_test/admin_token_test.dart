@@ -25,7 +25,7 @@ Future<String?> readAdminKey() async {
 ///
 /// ## 要证明的是什么
 ///
-/// admin 面 = 端脑的**控制面**（`/api/telencephalon/admin/*`）：装 agent、
+/// admin 面 = 端脑的**控制面**（`/api/encephalon/admin/*`）：装 agent、
 /// 增删启停 MCP server、**改 LLM 上游**（把大脑的模型流量指到别处）、
 /// reset 测试。
 ///
@@ -116,7 +116,7 @@ void main() {
     return int.tryParse(m?.group(1) ?? '0') ?? 0;
   }
 
-  const adminPath = '/api/telencephalon/admin/agents/installed';
+  const adminPath = '/api/encephalon/admin/agents/installed';
 
   /// ⚠️ **原始 socket 的 POST** —— 同上：空值头不能被丢掉。
   ///
@@ -202,7 +202,7 @@ void main() {
   test('写路由（建 agent）不带 token ⇒ 401', () async {
     expect(
       await rawPost(
-        '/api/telencephalon/admin/agents/create',
+        '/api/encephalon/admin/agents/create',
         '{"name":"intruder","system_prompt":"you are an intruder"}',
       ),
       401,
@@ -214,7 +214,7 @@ void main() {
   test('写路由（建 agent）空 token ⇒ 401', () async {
     expect(
       await rawPost(
-        '/api/telencephalon/admin/agents/create',
+        '/api/encephalon/admin/agents/create',
         '{"name":"intruder","system_prompt":"you are an intruder"}',
         adminHeader: '',
       ),
@@ -226,7 +226,7 @@ void main() {
   test('写路由（建 agent）错 token ⇒ 401', () async {
     expect(
       await rawPost(
-        '/api/telencephalon/admin/agents/create',
+        '/api/encephalon/admin/agents/create',
         '{"name":"intruder","system_prompt":"you are an intruder"}',
         adminHeader: '$adminToken-wrong',
       ),
@@ -239,7 +239,7 @@ void main() {
       () async {
     expect(
       await rawPost(
-        '/api/telencephalon/admin/agents/create',
+        '/api/encephalon/admin/agents/create',
         '{"name":"","system_prompt":"x"}',
         adminHeader: adminToken,
       ),

@@ -279,7 +279,7 @@ corrected file content in a fenced block opened with the file path, e.g. \
 ```path:src/main.py```.";
 
 /// Hint header prepended to injected prior-trace history. The runner
-/// populates `OpenAiAgent.prior_traces` from telencephalon's
+/// populates `OpenAiAgent.prior_traces` from encephalon's
 /// `/api/flows/traces` filtered by `intent_signature`; this constant
 /// is just the visible wrapper, the rest is computed at runtime.
 const PRIOR_TRACES_HEADER: &str = "\n\nPrior experience for similar tasks (read carefully; reuse successful steps and avoid the known failures):\n";

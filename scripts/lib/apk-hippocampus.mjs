@@ -20,7 +20,7 @@
  *   · 新 `.so`（299,608,568 B，**有海马体**）里命中 **22** 处。
  *
  * ⇒ ⇒ **两边都有** ⇒ ⇒ 它命中的是**门型表里的字面量**
- *   （`telencephalon/src/api/door_policy.txt` 那行 `/hippocampus/*  *  auto`
+ *   （`encephalon/src/api/door_policy.txt` 那行 `/hippocampus/*  *  auto`
  *   被 `include_str!` 进二进制）⇒ ⇒ **它根本不是判别项**。
  *
  * ⇒ ⇒ 真正能分开的是**海马体自己那几个 crate 的符号**：

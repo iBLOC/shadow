@@ -19,7 +19,7 @@ bool isA2uiLegacyMessage(Object? value) {
 
 /// 事件里的 message parts（`result.status.message.parts`）。
 ///
-/// ⚠️ 路径是端脑那一侧的形状（`telencephalon/src/api/a2ui_gateway.rs`）
+/// ⚠️ 路径是端脑那一侧的形状（`encephalon/src/api/a2ui_gateway.rs`）
 /// ⇒ ⇒ 与桌面端同一处路径。
 List<Object?> _partsOf(Map<String, Object?> event) {
   final result = event['result'];

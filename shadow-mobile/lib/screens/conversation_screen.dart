@@ -7,8 +7,8 @@ import '../services/capabilities/capability_i18n.dart';
 import '../services/error_reporter.dart';
 import '../services/client_tools/client_tool_registry.dart';
 import '../widgets/conversation_running_badge.dart';
-import '../providers/telencephalon_provider.dart';
-import '../services/telencephalon/telencephalon_client.dart';
+import '../providers/encephalon_provider.dart';
+import '../services/encephalon/encephalon_client.dart';
 import '../utils/failure_kind.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/glass_button.dart';
@@ -20,7 +20,7 @@ import '../l10n/current_l10n.dart';
 
 final conversationsNotifierProvider =
     StateNotifierProvider<ConversationsNotifier, ConversationsState>((ref) {
-      return ConversationsNotifier(ref.watch(telencephalonClientProvider));
+      return ConversationsNotifier(ref.watch(encephalonClientProvider));
     });
 
 class ConversationsState {
@@ -86,7 +86,7 @@ const _omit = _CopyWithOmit();
 /// ⚠️ 非那一类异常 ⇒ ⇒ `null`（**不编**）—— 「解不出」与「机器码是 0」
 ///    是**两件事**。
 int? conversationErrorCodeOf(Object e) =>
-    e is TelencephalonException ? e.code : null;
+    e is EncephalonException ? e.code : null;
 
 class ConversationInfo {
   final String id;
@@ -119,7 +119,7 @@ class ConversationInfo {
 class ConversationsNotifier extends StateNotifier<ConversationsState> {
   /// 端脑 client —— 会话列表走端脑方言 `/shadow/v1/conversations`，
   /// 跟对话本身是同一份数据。
-  final TelencephalonClient _client;
+  final EncephalonClient _client;
 
   /// ⚠️ **构造时不再自动拉**。
   ///
@@ -475,7 +475,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
               // 没有码 ⇒ ⇒ **只显示原文**（老行为一字不改）⇒ ⇒ 零破坏面。
               failureLabel: failureKindLabel(
                 AppLocalizations.of(context)!,
-                telencephalonFailureKind(convState.errorCode),
+                encephalonFailureKind(convState.errorCode),
               ),
               onRetry: () => ref
                   .read(conversationsNotifierProvider.notifier)

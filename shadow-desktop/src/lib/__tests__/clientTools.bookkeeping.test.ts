@@ -10,8 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * ③ 参数读不出来 → **明确失败**，不许悄悄记一笔错的。
  */
 
-vi.mock('../telencephalonClient', () => ({
-  telencephalonClient: {
+vi.mock('../encephalonClient', () => ({
+  encephalonClient: {
     createBookkeepingEntry: vi.fn(),
     listBookkeepingEntries: vi.fn(),
     reverseBookkeepingEntry: vi.fn(),
@@ -22,9 +22,9 @@ vi.mock('../telencephalonClient', () => ({
 }));
 
 import { desktopClientTools } from '../clientTools';
-import { telencephalonClient } from '../telencephalonClient';
+import { encephalonClient } from '../encephalonClient';
 
-const client = telencephalonClient as unknown as {
+const client = encephalonClient as unknown as {
   createBookkeepingEntry: ReturnType<typeof vi.fn>;
   listBookkeepingEntries: ReturnType<typeof vi.fn>;
   reverseBookkeepingEntry: ReturnType<typeof vi.fn>;

@@ -12,7 +12,7 @@
  * ## 数据从哪来
  *
  * - **能力词表 ＋ 当前默认值** ⇒ ⇒ 端脑（`GET
- *   /api/telencephalon/lobes/capability-defaults`）⇒ ⇒ 端脑是单一真源，
+ *   /api/encephalon/lobes/capability-defaults`）⇒ ⇒ 端脑是单一真源，
  *   客户端不自己造词。
  * - **候选模型** ⇒ ⇒ 大脑供应商目录里每条模型的 `capability` 标注 ⇒ ⇒
  *   与「这条模型是什么类型」是同一份数据 ⇒ ⇒ 界面不会自相矛盾。
@@ -335,7 +335,7 @@ export interface CapabilityCandidateOption {
  * 为准（那是单一真源）⇒ ⇒ 端脑加门面，这一档自动放行（**不需要改这里**）。
  *
  * ⚠️ 与移动端 `brain_model_source_provider.dart` 的
- * `telencephalonUnservedTiers` **必须一模一样**（两端纯模块同源）。
+ * `encephalonUnservedTiers` **必须一模一样**（两端纯模块同源）。
  */
 export const TELEENCEPHALON_UNSERVED_TIERS: ReadonlySet<string> = new Set([
   'video_gen',

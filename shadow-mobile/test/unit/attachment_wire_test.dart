@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/multimodal/attachment_encoder.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 /// **附件那道线**（2026-11-16 这一刀，从「只有图片」扩到**全类型**）。
 ///

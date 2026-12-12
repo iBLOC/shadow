@@ -1,8 +1,8 @@
-// ⚠️ **recursion_limit 抬到 256**（2026-12-01）—— `telencephalon_http::serve()`
+// ⚠️ **recursion_limit 抬到 256**（2026-12-01）—— `encephalon_http::serve()`
 // 那条 async 委托链在计算 future 布局时会撞 rustc 默认递归上限（128）⇒ ⇒
 // `sqlparser` 的 AST 类型（`ReplaceSelectElement` 那一族）一路递归求 `Sync`
 // ⇒ ⇒ 报 E0275 overflow + "queries overflow the depth limit"。
-// ⇒ ⇒ **纯编译期，零运行时行为变化** —— 与两个兄弟仓（telencephalon／
+// ⇒ ⇒ **纯编译期，零运行时行为变化** —— 与两个兄弟仓（encephalon／
 // encephalon）里同一个坑的既有修法同款。
 #![recursion_limit = "256"]
 
@@ -27,7 +27,7 @@ mod provider_manager;
 mod recording;
 mod result_manager;
 mod task_path;
-mod telencephalon_http;
+mod encephalon_http;
 mod video_source;
 mod worktree_manager;
 mod ws_client;
@@ -37,7 +37,7 @@ use brain_face::{BrainFaceHandle, BrainFaceStatus};
 use computer_use::ComputerUse;
 use config_manager::{AppConfig, DatabaseConfig, ProviderConfig, SecureAuth};
 use encephalon::diencephalon::Thalamus;
-use encephalon::telencephalon::a2a::client::TelencephalonStreamEvent as Tse;
+use encephalon::a2a::client::EncephalonStreamEvent as Tse;
 use encephalon::{AgentId, Encephalon};
 use feishu_mcp::{FeishuMcp, FeishuOps, FeishuSheet, MockFeishu, OpenLarkFeishu};
 use model_store::{EncryptedStorage, ModelProvider};
@@ -72,7 +72,7 @@ struct AppState {
     /// 它只做一件事：**钉住生命周期** —— `Arc<Embedded>` 是 neuron 监听
     /// （`:8085`）、thalamus 与 ACP 总线的持有者，放掉它就等于把推理
     /// 后端一起关掉。客户端**不能**直接用它推理：那条路绕过端脑和叶区，
-    /// 桌面端因此收不到 `tool_call`（见 `telencephalon_http.rs`）。
+    /// 桌面端因此收不到 `tool_call`（见 `encephalon_http.rs`）。
     #[allow(dead_code)]
     embedded_stack: Arc<encephalon::Embedded>,
     workflow_state: Arc<tokio::sync::Mutex<WorkflowState>>,
@@ -82,14 +82,13 @@ struct AppState {
     /// is right now** — and say it when the configured root turned out to
     /// be unusable (a drive that was unplugged after the setting was saved).
     hippocampus_boot: HippocampusBoot,
-    /// The endbrain face (127.0.0.1:60080) — is **this app's** brain up?
+    /// The encephalon face — is **this app's** brain up?
     ///
-    /// ⚠️ The frontend only ever talks to 60080 ⇒ ⇒ when this app's own
-    /// face cannot bind that port, the frontend keeps talking to
-    /// **whoever is on it** ⇒ ⇒ the user's conversation runs in a
-    /// **stranger's brain** (wrong identity, wrong memory, wrong lobes)
-    /// ⇒ ⇒ and the only thing the UI shows is the stranger's error.
-    /// This handle is how the UI finds out and says so.
+    /// ⚠️ The frontend only ever talks to **the address this process
+    /// actually bound** (the port is OS-assigned) ⇒ ⇒ that address can
+    /// only be **ours** ⇒ ⇒ the "stranger's brain" case is structurally
+    /// impossible now ⇒ ⇒ but the UI still has to say whether **our**
+    /// face is up ⇒ ⇒ This handle is how the UI finds out and says so.
     brain_face: BrainFaceHandle,
 }
 
@@ -97,7 +96,7 @@ struct AppState {
 ///
 /// ⚠️ The save-time check only proves the path worked **at that moment**.
 /// A drive that gets unplugged afterwards must not take the desktop down
-/// with it: the endbrain panics when it cannot create the root, and a
+/// with it: the encephalon panics when it cannot create the root, and a
 /// panic inside the spawned HTTP-face task leaves the frontend staring at
 /// "the brain is unreachable" — the real reason ("your configured path is
 /// gone") swapped for another one.
@@ -114,7 +113,7 @@ enum HippocampusBoot {
 /// Whether a hippocampus storage root can actually be used right now.
 ///
 /// ⚠️ One implementation, two callers: the settings page (before saving)
-/// and the boot path (before handing the root to the endbrain). A second
+/// and the boot path (before handing the root to the encephalon). A second
 /// copy of this rule would let the page promise something the boot does
 /// not deliver.
 fn probe_storage_root(path: &std::path::Path) -> Result<(), String> {
@@ -197,7 +196,7 @@ pub fn run() {
 
     // Initialise the embedded encephalon in-process: thalamus
     // (间脑) + ACP bus + hippocampus (海马体) + the single neuron
-    // inference instance (owned by telencephalon). The embedded
+    // inference instance (owned by encephalon). The embedded
     // encephalon is the ONLY place shadow gets inference from — no
     // direct neuron dependency, no second runtime. Protocol note:
     // shadow ↔ encephalon is process-internal by design; A2A is the
@@ -215,7 +214,7 @@ pub fn run() {
     let stack = tauri::async_runtime::block_on(encephalon::Embedded::boot(
         // ⚠️ **不再有 :8085**（2026-11-03）—— neuron 改成 **router-only**
         // （它不再自己监听一个口）⇒ ⇒ 桌面的推理面由**统一入口**挂在
-        // **脑面**（:60080）上 ⇒ ⇒ 流量是 大脑 → 端脑 → 叶区，与移动端一致。
+        // **脑面**（回环上系统分配的那个口）上 ⇒ ⇒ 流量是 大脑 → 端脑 → 叶区，与移动端一致。
         encephalon::EmbeddedConfig {
             // 桌面端**从不**在这里注册云端 LLM 上游 —— 桌面走的是
             // `/model/default` 那条 HTTP 面（端脑侧的 lobe 路由），
@@ -225,7 +224,7 @@ pub fn run() {
             // **router-only**（不再自己监听一个口，推理走大脑那张面）⇒ ⇒
             // 那个字段被删了 ⇒ ⇒ 桌面端还写它就编不过（E0560）⇒ ⇒ 这里
             // 去掉它。neuron 的面由**统一入口**挂在脑面上（见
-            // `telencephalon_http.rs`）。
+            // `encephalon_http.rs`）。
             llm_provider: None,
             // 模型库落点不覆盖（`None` = `$HOME/.neuron/models`）——
             // 桌面进程有 `$HOME`，默认落点可写，已下载的模型库不挪窝
@@ -246,16 +245,16 @@ pub fn run() {
     //
     // 这一段把「端脑 + neuron（根）+ 海马体（/hippocampus）」合成一台
     // 形状与独立端脑完全一致的服务，桌面的通信因此真正走
-    // 大脑 → 端脑 → 叶区。见 `telencephalon_http.rs`。
+    // 大脑 → 端脑 → 叶区。见 `encephalon_http.rs`。
     // The desktop settings page can point the hippocampus at another
-    // directory (config.json -> hippocampus_data_dir). The endbrain
+    // directory (config.json -> hippocampus_data_dir). The encephalon
     // builds its hippocampus state at **boot**, so reading it once here
     // is enough; a changed setting needs a desktop restart.
     let secure_auth = Arc::new(SecureAuth::new());
     let configured_root = tauri::async_runtime::block_on(secure_auth.get_hippocampus_data_dir());
     // ⚠️ The configured root is probed **now**, not just when it was saved:
     // a path that worked yesterday may be gone today (an unplugged drive).
-    // Handing an unusable root to the endbrain would panic the HTTP-face
+    // Handing an unusable root to the encephalon would panic the HTTP-face
     // task ⇒ ⇒ the frontend would read "the brain is unreachable" ⇒ ⇒
     // the real reason swapped for another one.
     let (hippocampus_data_dir, hippocampus_boot) = match configured_root.clone() {
@@ -304,23 +303,25 @@ pub fn run() {
             None => (None, HippocampusBoot::Default),
         },
     };
-    // The endbrain face's status handle — written by the boot path, read
+    // The encephalon face's status handle — written by the boot path, read
     // by the UI.
     //
-    // ⚠️ Why it exists: when this app's own face cannot bind 60080, the
-    // frontend still talks to 60080 ⇒ ⇒ it talks to **whoever holds that
-    // port** ⇒ ⇒ the conversation runs in a stranger's brain and the UI
-    // shows the stranger's error. The handle is how the UI learns that.
-    let brain_face = BrainFaceHandle::new(telencephalon_http::DEFAULT_ADDR.to_string());
+    // ⚠️ Why it exists: the frontend talks to **the address this process
+    // actually bound** ⇒ ⇒ the UI still has to be able to say whether
+    // **our** face is up (and why not, when it isn't). The handle is how
+    // the UI learns that.
+    // ⚠️ 初值是**请求**的地址（`127.0.0.1:0`）⇒ ⇒ **不是一个能连的地址**
+    //    ⇒ ⇒ 真正的地址在 bind 成功后写进来（`BrainFaceHandle::set_bound`）。
+    let brain_face = BrainFaceHandle::new(encephalon_http::BIND_ADDR.to_string());
     // ⚠️ **「切到远端大脑」的开关** —— 必须在 `serve` 之前应用：
-    // 60080 上坐谁（本地大脑面 / 零信任代理）是 serve 启动时定死的。
+    // 那个口上坐谁（本地大脑面 / 零信任代理）是 serve 启动时定死的。
     // 设置页那份配置完整 ⇒ 显式 setter 生效（赢过 env）；否则 env 照旧。
     ziti_client_config::apply_at_startup();
     {
         let stack = stack.clone();
         let face = brain_face.clone();
         tauri::async_runtime::spawn(async move {
-            telencephalon_http::serve(&stack, hippocampus_data_dir, face).await;
+            encephalon_http::serve(&stack, hippocampus_data_dir, face).await;
         });
     }
 
@@ -748,7 +749,7 @@ async fn encephalon_status(state: State<'_, AppState>) -> Result<serde_json::Val
         "thalamus_sensor_count": state.thalamus.sensor_count(),
         "thalamus_sensors": state.thalamus.sensor_names(),
         "thalamus_video_cameras": state.thalamus.video_cameras(),
-        "telencephalon_attached": state.encephalon.telencephalon.is_some(),
+        "encephalon_attached": state.encephalon.encephalon.is_some(),
     }))
 }
 
@@ -815,7 +816,7 @@ fn decrypt_value(encrypted: String, passphrase: String) -> Result<String, String
 
 /// 账号身份目录 —— 与端脑用的是**同一个**目录。
 ///
-/// 端脑在 `telencephalon_http.rs` 里把自己的身份目录指到这里，所以桌面读到
+/// 端脑在 `encephalon_http.rs` 里把自己的身份目录指到这里，所以桌面读到
 /// 的账号和端脑手上的账号是同一个。
 fn desktop_identity_dir() -> Result<std::path::PathBuf, String> {
     dirs::config_dir()
@@ -832,7 +833,7 @@ fn desktop_identity_dir() -> Result<std::path::PathBuf, String> {
 /// 意味着「本机任意进程」，把账号密钥放到那儿等于把身份发出去。
 #[tauri::command]
 fn identity_export() -> Result<String, String> {
-    let account = encephalon::telencephalon::security::identity::AccountIdentity::load_or_create(
+    let account = encephalon::security::identity::AccountIdentity::load_or_create(
         &desktop_identity_dir()?,
     )?;
     Ok(account.export_account())
@@ -848,10 +849,11 @@ fn identity_export() -> Result<String, String> {
 /// `X-Shadow-Key` 一起受保护**（能改「这台机器是谁」的接口不能裸奔）。
 #[tauri::command]
 async fn identity_import(code: String, shadow_key: String) -> Result<serde_json::Value, String> {
-    let url = format!(
-        "http://{}/shadow/v1/identity",
-        crate::telencephalon_http::DEFAULT_ADDR
-    );
+    // ⚠️ **运行时真源** —— 脑面的端口是系统当场分配的 ⇒ ⇒ 编译期没有它
+    //    ⇒ ⇒ 还没绑上就**如实报错**（不许拿常量顶上 ⇒ 那是打陌生进程）。
+    let addr = crate::brain_face::runtime_addr()
+        .ok_or_else(|| "encephalon face is not up yet (no bound address)".to_string())?;
+    let url = format!("http://{addr}/shadow/v1/identity");
     let client = reqwest::Client::new();
     // ⚠️ **这把钥匙不能挂在条件里**：`/shadow/v1/identity` 挂在读门后面
     // （`/shadow/v1/*` ⇒ 读门 = shadow ∪ admin），而 `shadow_key` 是前端
@@ -868,18 +870,18 @@ async fn identity_import(code: String, shadow_key: String) -> Result<serde_json:
     let resp = request
         .send()
         .await
-        .map_err(|e| format!("could not reach the endbrain at {url}: {e}"))?;
+        .map_err(|e| format!("could not reach the encephalon at {url}: {e}"))?;
     let status = resp.status();
     let body: serde_json::Value = resp
         .json()
         .await
-        .map_err(|e| format!("the endbrain answered with something unreadable: {e}"))?;
+        .map_err(|e| format!("the encephalon answered with something unreadable: {e}"))?;
     if !status.is_success() {
         let message = body
             .get("message")
             .and_then(|m| m.as_str())
             .unwrap_or(status.as_str());
-        return Err(format!("the endbrain refused the account: {message}"));
+        return Err(format!("the encephalon refused the account: {message}"));
     }
     Ok(body)
 }
@@ -1325,10 +1327,10 @@ async fn get_setup_step(state: State<'_, AppState>) -> Result<String, String> {
 ///
 /// ⚠️ The paths come from the **hippocampus itself** (the same rule its
 /// storage layer uses), not from a guess made here: a host that
-/// Is **this app's** endbrain face (127.0.0.1:60080) up right now?
+/// Is **this app's** encephalon face up right now?
 ///
-/// ⚠️ `owned = false` ⇒ the frontend's requests to 60080 are landing on
-/// **somebody else's** endbrain ⇒ ⇒ the UI has to say that out loud
+/// ⚠️ `owned = false` ⇒ the frontend's requests are landing on
+/// **somebody else's** encephalon ⇒ ⇒ the UI has to say that out loud
 /// instead of letting the user hit "Failed to get models: error sending
 /// request for url (...)" and wonder what that URL even is.
 #[tauri::command]

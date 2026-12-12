@@ -7,21 +7,21 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' as http_testing;
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/screens/task_board_screen.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'test_helper.dart';
 
 /// **移动端任务面：失败要按族分因** —— 界面级判据。
 ///
-/// ⚠️ 2026-12-02：任务看板走的是**端脑面**（`/api/telencephalon/tasks`）
+/// ⚠️ 2026-12-02：任务看板走的是**端脑面**（`/api/encephalon/tasks`）
 ///    ⇒ ⇒ 它的失败体是端脑自己的 `{"error":{"code":4040,…}}`
 ///    ⇒ ⇒ **数字码**（不是海马体面那一族的字符串码）
 ///    ⇒ ⇒ 但**归到的族是同一族** ⇒ ⇒ 界面文案**只有一套**。
 void main() {
   testSetup();
 
-  Widget app(TelencephalonClient client) => MaterialApp(
+  Widget app(EncephalonClient client) => MaterialApp(
     builder: astryxRootBuilder,
     localizationsDelegates: const [
       AppLocalizations.delegate,
@@ -33,8 +33,8 @@ void main() {
     home: const TaskBoardScreen(),
   );
 
-  TelencephalonClient clientReturning(int status, String body) =>
-      TelencephalonClient(
+  EncephalonClient clientReturning(int status, String body) =>
+      EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient(
           (request) async => http.Response(body, status),
@@ -57,7 +57,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            telencephalonClientProvider.overrideWithValue(client),
+            encephalonClientProvider.overrideWithValue(client),
             ...getTestOverrides(),
           ],
           child: app(client),
@@ -89,7 +89,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            telencephalonClientProvider.overrideWithValue(client),
+            encephalonClientProvider.overrideWithValue(client),
             ...getTestOverrides(),
           ],
           child: app(client),
@@ -111,7 +111,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            telencephalonClientProvider.overrideWithValue(client),
+            encephalonClientProvider.overrideWithValue(client),
             ...getTestOverrides(),
           ],
           child: app(client),

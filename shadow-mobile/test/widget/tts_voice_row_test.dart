@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/providers/brain_model_source_provider.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/services/database/app_settings.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/widgets/brain/capability_default_section.dart';
 
 import 'test_helper.dart';
@@ -21,7 +21,7 @@ import 'test_helper.dart';
 void main() {
   testSetup();
 
-  late _FakeTelencephalonClient fakeClient;
+  late _FakeEncephalonClient fakeClient;
 
   /// 端脑面（能力目录）：带音色清单。
   CapabilityDefaultsView viewWithVoices(Map<String, List<String>> voices) =>
@@ -40,7 +40,7 @@ void main() {
     Map<String, String> defaults = const {'tts': 'speech-02-hd'},
     String? ttsVoice = 'female-shaonv',
   }) {
-    fakeClient = _FakeTelencephalonClient()
+    fakeClient = _FakeEncephalonClient()
       ..serverDefaults = defaults
       ..serverTtsVoice = ttsVoice;
     return ProviderScope(
@@ -73,7 +73,7 @@ void main() {
           ),
         ),
         appSettingsRepositoryProvider.overrideWithValue(_FakeAppSettings()),
-        telencephalonClientProvider.overrideWithValue(fakeClient),
+        encephalonClientProvider.overrideWithValue(fakeClient),
       ],
       child: const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -219,7 +219,7 @@ void main() {
   });
 }
 
-class _FakeTelencephalonClient extends TelencephalonClient {
+class _FakeEncephalonClient extends EncephalonClient {
   Map<String, String> serverDefaults = const {};
   String? serverTtsVoice;
 

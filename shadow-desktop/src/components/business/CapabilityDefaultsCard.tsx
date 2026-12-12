@@ -17,9 +17,9 @@ import {
 } from '@/lib/capabilityDefaults';
 import {
   localOnDiskIdsByCapability,
-  telencephalonClient,
+  encephalonClient,
   type ModelProvider,
-} from '@/lib/telencephalonClient';
+} from '@/lib/encephalonClient';
 
 /**
  * 「**按能力分档**的默认模型」卡 —— 每一类能力各有一个默认模型。
@@ -84,9 +84,9 @@ export function CapabilityDefaultsCard({
       // ⇒ ⇒ 混成一处读 ⇒ ⇒ 目录面那份**不带** `defaults` ⇒ ⇒ 界面读到
       // 空表（失败长得像成功）⇒ ⇒ 这里各读各的那一半。
       const [view, defaultsView, providers] = await Promise.all([
-        telencephalonClient.getCapabilityDefaults(),
-        telencephalonClient.getBrainModelDefaults(),
-        telencephalonClient.listProviders(),
+        encephalonClient.getCapabilityDefaults(),
+        encephalonClient.getBrainModelDefaults(),
+        encephalonClient.listProviders(),
       ]);
       const remote = defaultsView.defaults ?? {};
       setCapabilities(view.capabilities ?? []);
@@ -121,7 +121,7 @@ export function CapabilityDefaultsCard({
       // ⚠️ **读不到 ⇒ 只少候选，不许把整张卡拖死**（读不到 ≠ 没有）。
       let localOnDisk: Record<string, string[]> = {};
       try {
-        localOnDisk = localOnDiskIdsByCapability(await telencephalonClient.neuron.catalog());
+        localOnDisk = localOnDiskIdsByCapability(await encephalonClient.neuron.catalog());
       } catch {
         localOnDisk = {};
       }
@@ -139,7 +139,7 @@ export function CapabilityDefaultsCard({
       const snapshot = readCapabilityDefaultsSnapshot();
       if (Object.keys(remote).length === 0 && Object.keys(snapshot).length > 0) {
         try {
-          await telencephalonClient.setCapabilityDefaults(snapshot);
+          await encephalonClient.setCapabilityDefaults(snapshot);
           setDefaults(snapshot);
         } catch (e) {
           // ⚠️ 重下发失败**要说真话**（不是静默吞掉）⇒ ⇒ 但不挡住界面。
@@ -213,7 +213,7 @@ export function CapabilityDefaultsCard({
       );
       try {
         // ⚠️ **先端脑** —— 端脑收下了才落本地。
-        await telencephalonClient.setCapabilityDefaults(next);
+        await encephalonClient.setCapabilityDefaults(next);
         // ⚠️ **llm 档的路由真消费面是 `lobes/models`**（capability-defaults
         // 的 llm 分档不进会话路由 —— 真机读数：钉了也路由不变）⇒ ⇒ 选了
         // 云模型就把它**注册成远端引擎＋设全局默认**（key 不出大脑，端脑按
@@ -236,14 +236,14 @@ export function CapabilityDefaultsCard({
             const upstream =
               owner.models.find((m) => m.id === model)?.model_id?.trim() ||
               model;
-            await telencephalonClient.setLobeModels({
+            await encephalonClient.setLobeModels({
               providers: [
                 { id: owner.id, base_url: owner.api_base!, model: upstream },
               ],
               default_model: upstream,
             });
           } else if (!model) {
-            await telencephalonClient.setLobeModels({
+            await encephalonClient.setLobeModels({
               providers: [],
               default_model: null,
             });
@@ -286,7 +286,7 @@ export function CapabilityDefaultsCard({
       const next = { ...readCapabilityDefaultsSnapshot(), ...defaults };
       try {
         const trimmed = voice.trim();
-        const view = await telencephalonClient.setBrainModelDefaults(
+        const view = await encephalonClient.setBrainModelDefaults(
           next,
           undefined,
           { value: trimmed || null },

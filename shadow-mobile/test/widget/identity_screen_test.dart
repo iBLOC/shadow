@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/providers/identity_provider.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/screens/identity_screen.dart';
 import 'package:shadow_mobile/services/prefrontal_client.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import 'test_helper.dart';
 
@@ -25,7 +25,7 @@ void main() {
 
   Future<void> pumpIdentity(
     WidgetTester tester, {
-    TelencephalonClient? telencephalon,
+    EncephalonClient? encephalon,
     PrefrontalClient? prefrontal,
   }) async {
     await pumpWidgetForTest(
@@ -33,8 +33,8 @@ void main() {
       ProviderScope(
         overrides: [
           ...getTestOverrides(),
-          if (telencephalon != null)
-            telencephalonClientProvider.overrideWithValue(telencephalon),
+          if (encephalon != null)
+            encephalonClientProvider.overrideWithValue(encephalon),
           if (prefrontal != null)
             prefrontalClientProvider.overrideWithValue(prefrontal),
         ],

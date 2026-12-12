@@ -5,7 +5,7 @@
 //! 一份注册表** ⇒ ⇒ 一切都转发给端脑的 `/models/providers`。
 //!
 //! ⚠️ **为什么必须换**（本轮量到的事实）：端脑推理**只认**它自己那份
-//! （`telencephalon/src/lobes/mod.rs:798` → `api/providers.rs:338`）⇒ ⇒
+//! （`encephalon/src/lobes/mod.rs:798` → `api/providers.rs:338`）⇒ ⇒
 //! 桌面端原来管的 `~/.shadow/providers.json` **大脑根本不读** ⇒ ⇒
 //! 「桌面端配好的供应商对推理零影响」—— 这一族能力以前**看着能用、其实
 //! 没用**。
@@ -35,9 +35,15 @@ use crate::AppState;
 // 大脑面的地址与钥匙
 // ============================================================================
 
-/// 大脑面的地址 —— 与端脑宿主（`telencephalon_http::DEFAULT_ADDR`）同一处。
-pub(crate) fn brain_base() -> String {
-    format!("http://{}", crate::telencephalon_http::DEFAULT_ADDR)
+/// 大脑面的地址 —— **运行时真源**（脑面本次实际绑到的那个口）。
+///
+/// ⚠️ **为什么不再有常量地址**（2026-12-10 随机端口那一刀）：端口由系统
+/// ⇒ ⇒ 当场分配 ⇒ ⇒ 编译期**没有**这个地址 ⇒ ⇒ 「猜一个」就是**打别人**
+/// ⇒ ⇒ ⇒ 脑面还没起来时**如实报错**，不许拿任何常量顶上。
+pub(crate) fn brain_base() -> Result<String, String> {
+    crate::brain_face::runtime_base_url().ok_or_else(|| {
+        "端脑那张面还没起来（还没有实际端口）—— 等它上线再试".to_string()
+    })
 }
 
 /// 大脑面的 admin 钥匙（**一把** ⇒ 读门与写门都开）。
@@ -83,7 +89,7 @@ async fn brain_get(base: &str, path: &str) -> Result<Value, String> {
         .map_err(|e| {
             format!(
                 "连不上大脑（{}）—— 大脑可能还没起来，或它被别人占着端口：{}",
-                brain_base(),
+                base,
                 e
             )
         })?;
@@ -105,7 +111,7 @@ pub(crate) async fn brain_post(base: &str, path: &str, body: Value) -> Result<Va
         .json(&body)
         .send()
         .await
-        .map_err(|e| format!("连不上大脑（{}）：{}", brain_base(), e))?;
+        .map_err(|e| format!("连不上大脑（{}）：{}", base, e))?;
     if !resp.status().is_success() {
         return Err(brain_error(resp).await);
     }
@@ -158,7 +164,7 @@ async fn brain_put(base: &str, path: &str, body: Value) -> Result<Value, String>
         .json(&body)
         .send()
         .await
-        .map_err(|e| format!("连不上大脑（{}）：{}", brain_base(), e))?;
+        .map_err(|e| format!("连不上大脑（{}）：{}", base, e))?;
     if !resp.status().is_success() {
         return Err(brain_error(resp).await);
     }
@@ -179,7 +185,7 @@ async fn brain_delete(base: &str, path: &str) -> Result<(), String> {
         .headers(brain_headers())
         .send()
         .await
-        .map_err(|e| format!("连不上大脑（{}）：{}", brain_base(), e))?;
+        .map_err(|e| format!("连不上大脑（{}）：{}", base, e))?;
     if !resp.status().is_success() {
         return Err(brain_error(resp).await);
     }
@@ -403,7 +409,7 @@ async fn import_legacy_into_brain(state: &AppState) -> Result<(), String> {
         IMPORT_ATTEMPTED.store(true, Ordering::SeqCst);
         return Ok(());
     }
-    let current = brain_get(&brain_base(), "/models/providers").await?;
+    let current = brain_get(&brain_base()?, "/models/providers").await?;
     // ⚠️ 大脑那边已经有配置了 ⇒ ⇒ **不导入**（两份并存 = 用户会看到重影）。
     //
     // ⚠️⚠️ 但**已经有配置**不等于「导入完了」⇒ ⇒ 只跳过**同 id** 的那几条
@@ -420,7 +426,7 @@ async fn import_legacy_into_brain(state: &AppState) -> Result<(), String> {
             continue;
         }
         brain_post(
-            &brain_base(),
+            &brain_base()?,
             "/models/providers",
             legacy_to_add_body(entry),
         )
@@ -482,7 +488,7 @@ pub async fn provider_list(state: State<'_, AppState>) -> Result<Vec<ProviderEnt
             tracing::warn!("provider legacy import failed (will retry): {e}");
         }
     }
-    let raw = brain_get(&brain_base(), "/models/providers").await?;
+    let raw = brain_get(&brain_base()?, "/models/providers").await?;
     entries_from_brain(&raw)
 }
 
@@ -492,7 +498,7 @@ pub async fn provider_add_preset(
     preset_id: String,
     api_key: Option<String>,
 ) -> Result<ProviderEntry, String> {
-    provider_add_preset_at(&brain_base(), preset_id, api_key).await
+    provider_add_preset_at(&brain_base()?, preset_id, api_key).await
 }
 
 /// 自定义供应商 —— 用户自己给名字、地址、API 标准、key。
@@ -503,7 +509,7 @@ pub async fn provider_add_custom(
     api_standard: String,
     api_key: Option<String>,
 ) -> Result<ProviderEntry, String> {
-    provider_add_custom_at(&brain_base(), name, base_url, api_standard, api_key).await
+    provider_add_custom_at(&brain_base()?, name, base_url, api_standard, api_key).await
 }
 
 /// ⚠️⚠️ **建完供应商 ⇒ ⇒ 立刻拉一次模型清单**（2026-12-03「加完选不到」那一刀）——
@@ -588,13 +594,13 @@ async fn provider_add_custom_at(
 
 #[tauri::command]
 pub async fn provider_remove(id: String) -> Result<(), String> {
-    brain_delete(&brain_base(), &format!("/models/providers/{}", id)).await
+    brain_delete(&brain_base()?, &format!("/models/providers/{}", id)).await
 }
 
 #[tauri::command]
 pub async fn provider_set_enabled(id: String, enabled: bool) -> Result<ProviderEntry, String> {
     let raw = brain_put(
-        &brain_base(),
+        &brain_base()?,
         &format!("/models/providers/{}", id),
         json!({"enabled": enabled}),
     )
@@ -606,7 +612,7 @@ pub async fn provider_set_enabled(id: String, enabled: bool) -> Result<ProviderE
 #[tauri::command]
 pub async fn provider_set_api_key(id: String, api_key: String) -> Result<ProviderEntry, String> {
     let raw = brain_put(
-        &brain_base(),
+        &brain_base()?,
         &format!("/models/providers/{}", id),
         json!({"api_key": api_key}),
     )
@@ -628,7 +634,7 @@ pub async fn provider_update_custom(
 ) -> Result<ProviderEntry, String> {
     let standard = ApiStandard::parse(&api_standard)
         .ok_or_else(|| format!("unknown API standard: {} (openai | claude)", api_standard))?;
-    let current = brain_get(&brain_base(), "/models/providers").await?;
+    let current = brain_get(&brain_base()?, "/models/providers").await?;
     let is_preset = current
         .as_array()
         .map(|arr| {
@@ -648,7 +654,7 @@ pub async fn provider_update_custom(
             "api_key": api_key,
         })
     };
-    let raw = brain_put(&brain_base(), &format!("/models/providers/{}", id), body).await?;
+    let raw = brain_put(&brain_base()?, &format!("/models/providers/{}", id), body).await?;
     entry_from_brain(&raw)
 }
 
@@ -658,7 +664,7 @@ pub async fn provider_select_model(
     model_id: Option<String>,
 ) -> Result<ProviderEntry, String> {
     let raw = brain_put(
-        &brain_base(),
+        &brain_base()?,
         &format!("/models/providers/{}", id),
         json!({"selected_model": model_id}),
     )
@@ -670,12 +676,12 @@ pub async fn provider_select_model(
 #[tauri::command]
 pub async fn provider_refresh(id: String) -> Result<ProviderEntry, String> {
     brain_post(
-        &brain_base(),
+        &brain_base()?,
         &format!("/models/providers/{}/fetch-models", id),
         json!({}),
     )
     .await?;
-    let raw = brain_get(&brain_base(), "/models/providers").await?;
+    let raw = brain_get(&brain_base()?, "/models/providers").await?;
     let entries = entries_from_brain(&raw)?;
     entries
         .into_iter()
@@ -686,12 +692,12 @@ pub async fn provider_refresh(id: String) -> Result<ProviderEntry, String> {
 /// 刷新**全部**启用中的供应商。
 #[tauri::command]
 pub async fn provider_refresh_all() -> Result<Vec<ProviderEntry>, String> {
-    let raw = brain_get(&brain_base(), "/models/providers").await?;
+    let raw = brain_get(&brain_base()?, "/models/providers").await?;
     let entries = entries_from_brain(&raw)?;
     for entry in entries.iter().filter(|e| e.enabled) {
         // ⚠️ 一个失败**不许**把整轮刷掉 ⇒ ⇒ 记下来继续。
         if let Err(e) = brain_post(
-            &brain_base(),
+            &brain_base()?,
             &format!("/models/providers/{}/fetch-models", entry.id),
             json!({}),
         )
@@ -700,7 +706,7 @@ pub async fn provider_refresh_all() -> Result<Vec<ProviderEntry>, String> {
             tracing::warn!("provider refresh failed for {}: {e}", entry.id);
         }
     }
-    let raw = brain_get(&brain_base(), "/models/providers").await?;
+    let raw = brain_get(&brain_base()?, "/models/providers").await?;
     entries_from_brain(&raw)
 }
 
@@ -720,7 +726,7 @@ pub async fn provider_preview_fetch(
         "api_standard": standard.as_str(),
         "api_key": api_key,
     });
-    let raw = brain_post(&brain_base(), "/models/providers/preview", body).await?;
+    let raw = brain_post(&brain_base()?, "/models/providers/preview", body).await?;
     let models = raw.get("models").cloned().ok_or("大脑回的不是预览形状")?;
     serde_json::from_value(models).map_err(|e| format!("大脑回的模型列表形状不对：{}", e))
 }

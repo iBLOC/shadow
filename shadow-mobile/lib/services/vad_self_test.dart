@@ -440,7 +440,7 @@ class VadSelfTest {
 /// **一个下载任务**（`GET /v1/models/pull` 的 `data[]` 元素）。
 ///
 /// ⚠️ **自己解析**（不引 client 的那支）⇒ ⇒ 这一份文件**不碰**
-/// `telencephalon_client.dart` ⇒ ⇒ 不与那条在飞面冲突。
+/// `encephalon_client.dart` ⇒ ⇒ 不与那条在飞面冲突。
 class _PullJob {
   final String jobId;
   final String status;

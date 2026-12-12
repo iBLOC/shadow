@@ -4,7 +4,7 @@ import { useTaskBoardStore } from '../stores/taskBoardStore';
 import { useAgentStore } from '../stores/agentStore';
 import { Button, Badge } from '../components/ui';
 import { HippocampusTaskSection } from '../components/task/HippocampusTaskSection';
-import { EndbrainTaskSection } from '../components/task/EndbrainTaskSection';
+import { EncephalonTaskSection } from '../components/task/EncephalonTaskSection';
 import {
   Plus,
   Trash2,
@@ -315,7 +315,7 @@ export function TaskBoardPage() {
       <HippocampusTaskSection />
 
       {/* ⚠️ **端脑任务** —— 对话里建的那些，桌面上第一次能看见它们。 */}
-      <EndbrainTaskSection />
+      <EncephalonTaskSection />
     </div>
   );
 }

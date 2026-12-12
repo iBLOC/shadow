@@ -2,7 +2,7 @@
 //! into the Tauri setup hook.
 //!
 //! These run without any GUI: the inference runtime is **the one the brain
-//! owns** (telencephalon starts it, router-only — it has no listener of its
+//! owns** (encephalon starts it, router-only — it has no listener of its
 //! own), and the provider manager is driven through the production model
 //! fetcher against a local mock provider. Together they pin the two
 //! contracts the frontend depends on:
@@ -33,7 +33,7 @@ use tower::ServiceExt; // `oneshot` —— 直接打 router，不开第二个口
 /// ⇒ ⇒ **不新开一个口**（新开一个口＝多一个推理入口）。
 #[tokio::test]
 async fn the_brains_neuron_serves_health_and_catalog() {
-    let embed = encephalon::telencephalon::neuron_embed::start_neuron_router_only_default()
+    let embed = encephalon::neuron_embed::start_neuron_router_only_default()
         .await
         .expect("the brain's neuron boots");
     assert!(

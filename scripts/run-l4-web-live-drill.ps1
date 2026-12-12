@@ -21,7 +21,7 @@
        ⇒ ⇒ **拿不到 UUID** ⇒ ⇒ 「正控有 UUID、负控没有」= 模型不是背的。
 
     ⚠️ **要看的两处证据**（缺一不可）：
-       ❶ 协议面：SSE 里出现 `CUSTOM(name=telencephalon_tool_result)`
+       ❶ 协议面：SSE 里出现 `CUSTOM(name=encephalon_tool_result)`
           且 name=web_fetch、载荷里 `ok=true` ⇒ ⇒ 工具**真跑了**且**出了声**；
        ❷ 内容面：模型答案里的 UUID **等于**工具载荷里的那个 UUID
           ⇒ ⇒ 模型**确实看着抓回来的原文**在答。
@@ -88,7 +88,7 @@ function Resolve-BrainExe {
             if (Test-Path -LiteralPath $c) { $src = (Resolve-Path -LiteralPath $c).Path; break }
         }
         if (-not $src) {
-            throw ("找不到端脑宿主二进制（试过：" + ($candidates -join '; ') + "）。编法：cargo build --manifest-path <iBLOC>\encephalon\Cargo.toml --bin encephalon-server --no-default-features --features 'telencephalon'")
+            throw ("找不到端脑宿主二进制（试过：" + ($candidates -join '; ') + "）。编法：cargo build --manifest-path <iBLOC>\encephalon\Cargo.toml --bin encephalon-server --no-default-features --features 'encephalon'")
         }
         Copy-Item -LiteralPath $src -Destination $pinned -Force
     }
@@ -114,7 +114,7 @@ function New-BrainConfig {
 "@
     }
     $cfg = @"
-telencephalon:
+encephalon:
   id: ""
   instance_name: "$Instance"
   bind:
@@ -236,20 +236,20 @@ function Start-Brain {
     param([int]$BindPort, [string]$ConfigName, [string]$Suffix, [bool]$WithWeb)
     $exe = Resolve-BrainExe
     Write-Step ("端脑宿主（$Suffix）：" + $exe)
-    $env:TELENCEPHALON_ADMIN_KEY = (Get-Content -LiteralPath (Join-Path $ProofDir 'admin.key') -Raw).Trim()
-    $env:TELENCEPHALON_SHADOW_KEY = (Get-Content -LiteralPath (Join-Path $ProofDir 'shadow.key') -Raw).Trim()
-    $env:TELENCEPHALON_CONFIG = Join-Path $ProofDir $ConfigName
-    $env:TELENCEPHALON_IDENTITY_DIR = Join-Path $ProofDir $Suffix
-    $env:TELENCEPHALON_FLOW_DIR = Join-Path $ProofDir $Suffix
+    $env:ENCEPHALON_ADMIN_KEY = (Get-Content -LiteralPath (Join-Path $ProofDir 'admin.key') -Raw).Trim()
+    $env:ENCEPHALON_SHADOW_KEY = (Get-Content -LiteralPath (Join-Path $ProofDir 'shadow.key') -Raw).Trim()
+    $env:ENCEPHALON_CONFIG = Join-Path $ProofDir $ConfigName
+    $env:ENCEPHALON_IDENTITY_DIR = Join-Path $ProofDir $Suffix
+    $env:ENCEPHALON_FLOW_DIR = Join-Path $ProofDir $Suffix
     $env:HIPPOCAMPUS_DATA_DIR = Join-Path $ProofDir 'lance'
     $env:LANCE_URI = 'file://' + (Join-Path $ProofDir 'lance')
     if ($WithWeb) {
-        $env:TELENCEPHALON_WEB_ENGINE_URL = "http://127.0.0.1:$EnginePort/mcp"
+        $env:ENCEPHALON_WEB_ENGINE_URL = "http://127.0.0.1:$EnginePort/mcp"
     }
     else {
-        Remove-Item Env:\TELENCEPHALON_WEB_ENGINE_URL -ErrorAction SilentlyContinue
+        Remove-Item Env:\ENCEPHALON_WEB_ENGINE_URL -ErrorAction SilentlyContinue
     }
-    $env:TELENCEPHALON_PROVIDERS_FILE = Join-Path $ProofDir 'providers.json'
+    $env:ENCEPHALON_PROVIDERS_FILE = Join-Path $ProofDir 'providers.json'
     $env:EMBEDDING_API_BASE = 'http://127.0.0.1:8899/v1'
     $env:EMBEDDING_API_KEY = 'mock'
     $env:EMBEDDING_MODEL = 'text-embedding-3-small'
@@ -373,7 +373,7 @@ try {
         default_model = $Model
         lobe_models = @{}
     }
-    $r = Invoke-Brain -Method 'POST' -Path '/api/telencephalon/lobes/models' -Body $reg
+    $r = Invoke-Brain -Method 'POST' -Path '/api/encephalon/lobes/models' -Body $reg
     Write-Step ("注册远端引擎（temporal → " + $Model + "）：" + $r.Content)
 
     # ---- 建会话：AG-UI 的轮次挂在会话上，没有会话就是 404 ----
@@ -388,7 +388,7 @@ try {
     $pos = Invoke-AguiTurn -ConvId $conv -Prompt $prompt -DumpPath $SseOut
     $posText = $pos.Text
     $posUuid = Get-Uuid $posText
-    $posTool = @($pos.Events | Where-Object { $_.type -eq 'CUSTOM' -and $_.name -eq 'telencephalon_tool_result' -and $_.value.name -eq 'web_fetch' })
+    $posTool = @($pos.Events | Where-Object { $_.type -eq 'CUSTOM' -and $_.name -eq 'encephalon_tool_result' -and $_.value.name -eq 'web_fetch' })
     $posToolUuid = ''
     $posToolOk = $false
     if ($posTool.Count -gt 0) {
@@ -414,12 +414,12 @@ try {
         default_model = $Model
         lobe_models = @{}
     }
-    $r = Invoke-Brain -Method 'POST' -Path '/api/telencephalon/lobes/models' -Body $regCtl -BindPort $ControlPort
+    $r = Invoke-Brain -Method 'POST' -Path '/api/encephalon/lobes/models' -Body $regCtl -BindPort $ControlPort
     $r = Invoke-Brain -Method 'POST' -Path '/shadow/v1/conversations' -Body @{ agent = 'temporal' } -BindPort $ControlPort
     $convCtl = ($r.Content | ConvertFrom-Json).id
     $ctl = Invoke-AguiTurn -ConvId $convCtl -Prompt $prompt -BindPort $ControlPort
     $ctlUuid = Get-Uuid $ctl.Text
-    $ctlTool = @($ctl.Events | Where-Object { $_.type -eq 'CUSTOM' -and $_.name -eq 'telencephalon_tool_result' })
+    $ctlTool = @($ctl.Events | Where-Object { $_.type -eq 'CUSTOM' -and $_.name -eq 'encephalon_tool_result' })
     Write-Step ('负控：工具事件 ' + $ctlTool.Count + ' 条，模型答案里的 uuid=' + $ctlUuid)
     Write-Host ('负控模型文本：' + $ctl.Text.Substring(0, [Math]::Min(600, $ctl.Text.Length)))
 

@@ -10,7 +10,7 @@
  * 实测（iBLOC shadow，2026-11-05）：CI 的 e2e step 设了
  * 两个变量（指向端脑二进制）
  * 但读取端（shadow-desktop/tests/e2e-ui/global-setup.ts）在改名链里
- * 已经改成了 SHADOW_TELENCEPHALON_BIN / SHADOW_TELENCEPHALON_CWD
+ * 已经改成了 SHADOW_ENCEPHALON_BIN / SHADOW_ENCEPHALON_CWD
  * 于是 CI 设的这两个变量**一个读者都没有**
  * 而**失败长得像成功**：CI 不报错，e2e 只是安静地走了
  * 「端脑起不来 => 规格自跳过」那条分支 => **绿灯但什么都没测**。
@@ -27,7 +27,7 @@
  *
  *   D2  env-name-drift  同一组变量（按**尾部段**归族）在设置端与
  *                         读取端**用了不同的名字** => 改名链漏改的化石（红）。
- *                         例：设置 SHADOW_OLDNAME_BIN / 读 SHADOW_TELENCEPHALON_BIN
+ *                         例：设置 SHADOW_OLDNAME_BIN / 读 SHADOW_ENCEPHALON_BIN
  *                         => 尾部都是 BIN => 同族 => 名字不一致 => 红。
  *
  *   D3  env-set-no-read  设置了但没人读（且 D2 抓不到的那种：读的是完全另一个名）
@@ -121,7 +121,7 @@ const READ_PATTERNS = [
   { kind: 'rust-env-var', re: /env::var\(\s*["']([A-Z][A-Z0-9_]{2,})["']\s*\)/g },  // ⚠️ **`env::var_os` 也是读者**（2026-11-09 实测踩到）：Rust 读环境变量有**两个** API ——
   //    `env::var`（String）**与** `env::var_os`（OsString）⇒ ⇒ 后者是**路径型变量的正确读法**
   //    （路径不保证是 UTF-8 ⇒ ⇒ `var` 会直接失败 ⇒ ⇒ 桌面的落点就用了它）。
-  //    ⇒ ⇒ 只认 `env::var` ⇒ ⇒ `TELENCEPHALON_TASKS_FILE` 的读者被**看不见**
+  //    ⇒ ⇒ 只认 `env::var` ⇒ ⇒ `ENCEPHALON_TASKS_FILE` 的读者被**看不见**
   //    ⇒ ⇒ 闸把它判成「死变量」⇒ ⇒ **误报**（⇒ ⇒ CI 因此红 ⇒ ⇒ 后面 5 步被传染跳过）。
   { kind: 'rust-env-var-os', re: /env::var_os\(\s*["']([A-Z][A-Z0-9_]{2,})["']\s*\)/g },
   { kind: 'python-environ', re: /os\.environ\[\s*["']([A-Z][A-Z0-9_]{2,})['"]\s*\]/g },
@@ -205,7 +205,7 @@ export function findEnvBlockSets(text, file) {
  * env 块（**流式**）：env: { … } ⇒ ⇒ 括号里的键值对。
  *
  * 为什么要认流式：JS 里 spawn 的 env 对象就是流式
- * （env: { ...process.env, TELENCEPHALON_CONFIG: '...' }）
+ * （env: { ...process.env, ENCEPHALON_CONFIG: '...' }）
  * ⇒ ⇒ 而那正是**改名链漏改**最容易发生的地方（2026-11-05 修的那条）。
  *
  * @param {string} text 文件内容
@@ -289,7 +289,7 @@ export function findEnvReads(text, file) {
  * 归一化：把「同一个变量改过名」的两个名字归成同一族。
  *
  * 规则：取**最后一段**（下划线分隔）⇒ 同尾 ⇒ 同族。
- *   例：SHADOW_OLDNAME_BIN 与 SHADOW_TELENCEPHALON_BIN 尾部都是 BIN ⇒ 同族。
+ *   例：SHADOW_OLDNAME_BIN 与 SHADOW_ENCEPHALON_BIN 尾部都是 BIN ⇒ 同族。
  *
  * ⚠️ **为什么放弃「已知前缀表」**（2026-11-05 实测踩到）：
  *   前缀表里必须列出**每一个旧产品名** ⇒ ⇒ 于是这道闸的源码里就永远带着
@@ -447,12 +447,12 @@ export function deadEnvSelfTest() {
 
   {
     const sets = [{ name: 'SHADOW_OLDNAME_BIN', kind: 'yaml-env', file: 'ci.yml' }];
-    const reads = [{ name: 'SHADOW_TELENCEPHALON_BIN', kind: 'node-process-env', file: 'setup.ts' }];
+    const reads = [{ name: 'SHADOW_ENCEPHALON_BIN', kind: 'node-process-env', file: 'setup.ts' }];
     const r = checkDeadEnvVars({ sets, reads });
     T('③ 同族不同名 => 报改名漂移',
       r.drift.length === 1 && r.dead.length === 0
         && r.drift[0].set === 'SHADOW_OLDNAME_BIN'
-        && r.drift[0].read.indexOf('SHADOW_TELENCEPHALON_BIN') >= 0,
+        && r.drift[0].read.indexOf('SHADOW_ENCEPHALON_BIN') >= 0,
       JSON.stringify(r));
   }
 
@@ -469,8 +469,8 @@ export function deadEnvSelfTest() {
 
   {
     const a = envFamily('SHADOW_OLDNAME_BIN');
-    const b = envFamily('SHADOW_TELENCEPHALON_BIN');
-    T('⑤ SHADOW_OLDNAME_BIN 与 SHADOW_TELENCEPHALON_BIN 同族',
+    const b = envFamily('SHADOW_ENCEPHALON_BIN');
+    T('⑤ SHADOW_OLDNAME_BIN 与 SHADOW_ENCEPHALON_BIN 同族',
       a === b && a === 'BIN',
       'a=' + a + ' b=' + b);
   }
@@ -481,13 +481,13 @@ export function deadEnvSelfTest() {
       'jobs:',
       '  build:',
       '    env:',
-      '      SHADOW_TELENCEPHALON_BIN: /tmp/bin',
+      '      SHADOW_ENCEPHALON_BIN: /tmp/bin',
       '    steps:',
       '      - run: echo hi',
     ].join('\n');
     const sets = findEnvSets(yaml, 'ci.yml');
     T('⑥ env 块里的变量算设置端，块外的同名不算',
-      sets.length === 1 && sets[0].name === 'SHADOW_TELENCEPHALON_BIN',
+      sets.length === 1 && sets[0].name === 'SHADOW_ENCEPHALON_BIN',
       JSON.stringify(sets));
   }
 
@@ -522,13 +522,13 @@ export function deadEnvSelfTest() {
       'const child = spawn("pnpm", ["tauri", "dev"], {',
       '  env: {',
       '    ...process.env,',
-      '    TELENCEPHALON_CONFIG: join(TEST_DIR, "telencephalon.yaml"),',
+      '    ENCEPHALON_CONFIG: join(TEST_DIR, "encephalon.yaml"),',
       '  },',
       '});',
     ].join('\n');
     const sets = findEnvSets(js, 'shadow-desktop/tests/tauri-e2e/global-setup.ts');
     T('⑨ env 流式（spawn 的 env 对象）算设置端',
-      sets.length === 1 && sets[0].name === 'TELENCEPHALON_CONFIG',
+      sets.length === 1 && sets[0].name === 'ENCEPHALON_CONFIG',
       JSON.stringify(sets));
   }
 
@@ -567,7 +567,7 @@ export function deadEnvSelfTest() {
   {
     // ⑬ 登记**压过**族名启发式（登记 = 人的显式决定）
     const sets = [{ name: 'SHADOW_OLDNAME_BIN', kind: 'env-block', file: 'ci.yml' }];
-    const reads = [{ name: 'SHADOW_TELENCEPHALON_BIN', kind: 'node-process-env', file: 'setup.ts' }];
+    const reads = [{ name: 'SHADOW_ENCEPHALON_BIN', kind: 'node-process-env', file: 'setup.ts' }];
     const r = checkDeadEnvVars({
       sets, reads,
       allowed: [{ name: 'SHADOW_OLDNAME_BIN', reason: '桌面端读它' }],
@@ -589,13 +589,13 @@ export function deadEnvSelfTest() {
   {
     // ⑮ 改名候选：只差一段 / 少一段前缀 ⇒ 才算「同一个变量改过名」
     T('⑮ 改名候选判定（只差一段 / 少一段前缀）',
-      isRenameCandidate('SHADOW_OLDNAME_BIN', 'SHADOW_TELENCEPHALON_BIN')
-        && isRenameCandidate('SHADOW_TELENCEPHALON_CONFIG', 'TELENCEPHALON_CONFIG')
+      isRenameCandidate('SHADOW_OLDNAME_BIN', 'SHADOW_ENCEPHALON_BIN')
+        && isRenameCandidate('SHADOW_ENCEPHALON_CONFIG', 'ENCEPHALON_CONFIG')
         && !isRenameCandidate('A_B_C', 'X_Y_Z')
         && !isRenameCandidate('PREFIX_ONE', 'PREFIX_TWO_THREE'),
       JSON.stringify([
-        isRenameCandidate('SHADOW_OLDNAME_BIN', 'SHADOW_TELENCEPHALON_BIN'),
-        isRenameCandidate('SHADOW_TELENCEPHALON_CONFIG', 'TELENCEPHALON_CONFIG'),
+        isRenameCandidate('SHADOW_OLDNAME_BIN', 'SHADOW_ENCEPHALON_BIN'),
+        isRenameCandidate('SHADOW_ENCEPHALON_CONFIG', 'ENCEPHALON_CONFIG'),
         isRenameCandidate('A_B_C', 'X_Y_Z'),
         isRenameCandidate('PREFIX_ONE', 'PREFIX_TWO_THREE'),
       ]));
@@ -605,7 +605,7 @@ export function deadEnvSelfTest() {
     // ⑯ Rust 的**两个**读取 API 都算读者：`env::var`（String）与 `env::var_os`（OsString）。
     //    ⇒ ⇒ 路径型变量（路径不保证是 UTF-8 ⇒ ⇒ `var` 会直接失败）**只能**用 `var_os`
     //    ⇒ ⇒ 只认 `var` ⇒ ⇒ 那类变量的读者被**看不见** ⇒ ⇒ 闸把它误报成「死变量」
-    //    ⇒ ⇒ 实测（2026-11-09）：`TELENCEPHALON_TASKS_FILE` 就栽在这上面 ⇒ ⇒ CI 因此红。
+    //    ⇒ ⇒ 实测（2026-11-09）：`ENCEPHALON_TASKS_FILE` 就栽在这上面 ⇒ ⇒ CI 因此红。
     const rs = [
       'let p = std::env::var("SHADOW_TASKS_PATH");',
       'let q = std::env::var_os("SHADOW_OS_PATH");',
@@ -637,13 +637,13 @@ export function deadEnvSelfTest() {
     // ⑱ GitHub Actions 的**表达式**是 workflow 里读环境变量的方式 ⇒ ⇒ 算读者
     //    ⇒ ⇒ 否则一个**真有人读**的变量会被判成「死变量」⇒ ⇒ CI 红（2026-11-11 实测）。
     const yml = [
-      '      VITE_PREFRONTAL_URL: ${{ env.SHADOW_E2E_ENDBRAIN_URL }}',
-      '      SHADOW_TELENCEPHALON_URL: ${{ env.SHADOW_E2E_ENDBRAIN_URL }}',
+      '      VITE_PREFRONTAL_URL: ${{ env.SHADOW_E2E_ENCEPHALON_URL }}',
+      '      SHADOW_ENCEPHALON_URL: ${{ env.SHADOW_E2E_ENCEPHALON_URL }}',
     ].join('\n');
     const reads = findEnvReads(yml, '.github/workflows/desktop-e2e.yml');
     T('⑱ workflow 里的 `${{ env.X }}` ⇒ ⇒ 算读者',
       reads.length === 2
-        && reads.every((r) => r.name === 'SHADOW_E2E_ENDBRAIN_URL')
+        && reads.every((r) => r.name === 'SHADOW_E2E_ENCEPHALON_URL')
         && reads.every((r) => r.kind === 'gha-expression-env'),
       JSON.stringify(reads));
   }
@@ -651,7 +651,7 @@ export function deadEnvSelfTest() {
   {
     // ⑲ **孪生负控**：`${{ env.X }}` 只在 **shell 语义的文件**（workflow / 脚本）里算读者
     //    ⇒ ⇒ 在 .ts / .dart 里它只是**字符串** ⇒ ⇒ 不能让它把死变量伪装成活的。
-    const expr = 'const u = "${{ env.SHADOW_E2E_ENDBRAIN_URL }}";';
+    const expr = 'const u = "${{ env.SHADOW_E2E_ENCEPHALON_URL }}";';
     const readsTs = findEnvReads(expr, 'shadow-desktop/src/x.ts');
     const readsYml = findEnvReads(expr, '.github/workflows/x.yml');
     T('⑲ 孪生负控：非 shell 语义的文件里 `${{ env.X }}` 不算读者',

@@ -11,7 +11,7 @@ import 'package:shadow_mobile/screens/manage/management_hub_screen.dart';
 import 'package:shadow_mobile/screens/settings_screen.dart';
 import 'package:shadow_mobile/services/database/database_helper.dart';
 import 'package:shadow_mobile/services/prefrontal_client.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import 'test_helper.dart';
 

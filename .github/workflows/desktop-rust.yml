@@ -2,7 +2,7 @@ name: Desktop Rust
 
 # ⚠️⚠️ **这个 workflow 单独成文件，是因为它编整栈** —— 桌面 crate（`shadow-desktop/src-tauri`）
 #   的依赖面是 **tauri + wasmtime + lance + datafusion + 整条 iBLOC 栈**（encephalon →
-#   telencephalon → neuron → synapse → hippocampus）⇒ ⇒ 冷编是**几十分钟**量级
+#   encephalon → neuron → synapse → hippocampus）⇒ ⇒ 冷编是**几十分钟**量级
 #   ⇒ ⇒ ⇒ **它不进每次提交的流水线**（2026-11-15 裁定：编译型防线只在打版本时跑）
 #   ⇒ ⇒ ⇒ 触发只剩三档：**打 tag（v\*）/ 夜间定时 / 手动** ⇒ ⇒ 它有自己的
 #   workflow、自己的并发组（`cancel-in-progress: false`）⇒ ⇒ 没人能取消它。
@@ -230,7 +230,7 @@ jobs:
       #   立过规矩「谁先清零谁先收回口径」：桌面 crate 自身的 clippy warning 池
       #   （原 lib 58／lib test 41 ＋ fmt 25 文件/194 处）已全数清零 ⇒ ⇒ 收紧。
       #   ⚠️ **范围钉在 `-p shadow-desktop`**：workspace 里编着兄弟仓
-      #   （telencephalon 81 条等存量不归本闸管 ⇒ 它们只印不挡）；
+      #   （encephalon 81 条等存量不归本闸管 ⇒ 它们只印不挡）；
       #   `-D warnings` 经 `--` 只作用于选中包 ⇒ ⇒ 兄弟仓的存量不会被连坐。
       - name: Cargo clippy (桌面 crate, -D warnings)
         working-directory: shadow/shadow-desktop/src-tauri

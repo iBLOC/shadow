@@ -7,9 +7,9 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' as http_testing;
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/screens/conversation_screen.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'test_helper.dart';
 
 /// **移动端会话列表面：失败要按族分因** —— 界面级判据。
@@ -33,8 +33,8 @@ void main() {
     home: const ConversationScreen(),
   );
 
-  TelencephalonClient clientReturning(int status, String body) =>
-      TelencephalonClient(
+  EncephalonClient clientReturning(int status, String body) =>
+      EncephalonClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient(
           (request) async => http.Response(body, status),
@@ -43,12 +43,12 @@ void main() {
 
   Future<void> pumpWith(
     WidgetTester tester,
-    TelencephalonClient client,
+    EncephalonClient client,
   ) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          telencephalonClientProvider.overrideWithValue(client),
+          encephalonClientProvider.overrideWithValue(client),
           ...getTestOverrides(),
         ],
         child: app(),

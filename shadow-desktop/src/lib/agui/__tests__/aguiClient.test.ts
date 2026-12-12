@@ -103,11 +103,11 @@ describe('reduceAguiEvent', () => {
     s = reduceAguiEvent(
       s,
       parseAguiEvent(
-        '{"type":"CUSTOM","name":"telencephalon_tool_result","value":{"agent":"a1","name":"get_weather","result":"晴","toolCallId":"tc9"}}',
+        '{"type":"CUSTOM","name":"encephalon_tool_result","value":{"agent":"a1","name":"get_weather","result":"晴","toolCallId":"tc9"}}',
       ),
     );
     expect(s.customs).toHaveLength(1);
-    expect(s.customs[0].name).toBe('telencephalon_tool_result');
+    expect(s.customs[0].name).toBe('encephalon_tool_result');
     const results = aguiToolResults(s);
     expect(results).toHaveLength(1);
     expect(results[0].name).toBe('get_weather');
@@ -125,11 +125,11 @@ describe('reduceAguiEvent', () => {
     expect(f.runId).toBe('r-7');
   });
 
-  it('RUN_FINISHED 的 metadata.telencephalonState ⇒ ⇒ 端脑自己的状态原样带出', () => {
+  it('RUN_FINISHED 的 metadata.encephalonState ⇒ ⇒ 端脑自己的状态原样带出', () => {
     const s = reduceAguiEvent(
       initialAguiTurnState(),
       parseAguiEvent(
-        '{"type":"RUN_FINISHED","threadId":"t","runId":"r","outcome":{"type":"cancelled"},"metadata":{"telencephalonState":"INTERRUPTED"}}',
+        '{"type":"RUN_FINISHED","threadId":"t","runId":"r","outcome":{"type":"cancelled"},"metadata":{"encephalonState":"INTERRUPTED"}}',
       ),
     );
     expect(s.endState).toBe('INTERRUPTED');

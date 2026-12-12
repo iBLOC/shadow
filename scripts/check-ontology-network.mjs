@@ -142,11 +142,11 @@ export function evaluate(sources) {
   const prefrontalRoutes = sources.prefrontalRoutes || '';
   const prefrontalMain = sources.prefrontalMain || '';
   const prefrontalAgents = sources.prefrontalAgents || '';
-  const telencephalonLobes = sources.telencephalonLobes || '';
-  const telencephalonDataTask = sources.telencephalonDataTask || '';
-  const telencephalonA2AClient = sources.telencephalonA2AClient || '';
-  const telencephalonBoot = sources.telencephalonBoot || '';
-  const telencephalonApiMod = sources.telencephalonApiMod || '';
+  const encephalonLobes = sources.encephalonLobes || '';
+  const encephalonDataTask = sources.encephalonDataTask || '';
+  const encephalonA2AClient = sources.encephalonA2AClient || '';
+  const encephalonBoot = sources.encephalonBoot || '';
+  const encephalonApiMod = sources.encephalonApiMod || '';
   const synapseLeafEntry = sources.synapseLeafEntry || '';
   const parietalIngestSkill = sources.parietalIngestSkill || '';
   const mobileEncoder = sources.mobileEncoder || '';
@@ -392,7 +392,7 @@ export function evaluate(sources) {
       'pub fn parse_package',
     ]);
     const missingRoute = requireAll(prefrontalRoutes, ['/api/ontology/infer']);
-    const missingTel = requireAll(telencephalonLobes, [
+    const missingTel = requireAll(encephalonLobes, [
       'AttachmentKind::Spreadsheet',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     ]);
@@ -459,14 +459,14 @@ export function evaluate(sources) {
       '"status"',
       'user_id',
       '4002',
-      '__telencephalon_meta_v1__',
+      '__encephalon_meta_v1__',
     ]);
-    const missingClient = requireAll(telencephalonA2AClient, [
+    const missingClient = requireAll(encephalonA2AClient, [
       '"bytes": file.bytes',
       '"file": {',
       'decode_metadata_from_name',
     ]);
-    const missingTel = requireAll(telencephalonLobes, [
+    const missingTel = requireAll(encephalonLobes, [
       'DATA_TASK_SKILL',
       '"ingest_spreadsheet"',
       'dispatch_data_task',
@@ -482,7 +482,7 @@ export function evaluate(sources) {
     //    **测试段** ⇒ ⇒ 不误伤。
     const wiring = [
       stripComments(synapseLeafEntry.split('#[cfg(test)]')[0]),
-      stripComments(telencephalonA2AClient.split('#[cfg(test)]')[0]),
+      stripComments(encephalonA2AClient.split('#[cfg(test)]')[0]),
     ].join(NL);
     const leaked = SCENARIO_WORDS.filter((word) => hits(wiring, word) > 0);
     if (
@@ -492,7 +492,7 @@ export function evaluate(sources) {
       missingSkill.length > 0 ||
       leaked.length > 0
     ) {
-      add('O12', 'synapse/src/lobe/a2a_server.rs ＋ telencephalon/src/a2a/client.rs',
+      add('O12', 'synapse/src/lobe/a2a_server.rs ＋ encephalon/src/a2a/client.rs',
         '线上接线面不在了（叶区入口缺：' + missingLeaf.join('、') +
         '；端脑客户端缺：' + missingClient.join('、') +
         '；端脑数据类路由缺：' + missingTel.join('、') +
@@ -620,7 +620,7 @@ export function evaluate(sources) {
       'pub async fn ingest_table(',
       '/api/ontology/{tenant}/ingest',
     ]);
-    const missingTel = requireAll(telencephalonDataTask, [
+    const missingTel = requireAll(encephalonDataTask, [
       'pub default_map: Option<bool>',
       '"defaultMap"',
     ]);
@@ -674,7 +674,7 @@ export function evaluate(sources) {
       leaked.length > 0
     ) {
       add('O14',
-        'parietal/src/ingest/skill.rs ＋ parietal/src/client.rs ＋ telencephalon/src/api/data_task.rs' +
+        'parietal/src/ingest/skill.rs ＋ parietal/src/client.rs ＋ encephalon/src/api/data_task.rs' +
         ' ＋ shadow-desktop/src/{lib/ontologyClient.ts,pages/OntologyPage.tsx}' +
         ' ＋ shadow-mobile/lib/{services/ontology_client.dart,screens/ontology_screen.dart}',
         '无模板包摄取面不在了（导入面缺：' + missingSkill.join('、') +
@@ -832,14 +832,14 @@ export function evaluate(sources) {
   // O18 —— 端脑挂出的那张 `/hippocampus` 面**必须**由 build_router_unit 挂出
   //
   //    ⚠️ **为什么这一条是本刀撞出来的**：端脑自己**不碰** hippocampus_server
-  //    ⇒ ⇒ 它是拿 `telencephalon::boot::build_hippocampus_router` 挂那张脸
+  //    ⇒ ⇒ 它是拿 `encephalon::boot::build_hippocampus_router` 挂那张脸
   //    ⇒ ⇒ 那张脸**含不含本体面**，全看这个函数调的是谁。
   //    ⇒ ⇒ 而这一段**没有任何闸在看** ⇒ ⇒ 端脑改成自己拼一张 router
   //    （少挂本体面）⇒ ⇒ 闸**全绿** ⇒ ⇒ 真机上「新建本体」整块 404。
   //    ⚠️ 负控：**不许**自己 `Router::new()` 拼一张小脸 —— 那正是当年
   //    「三个宿主各挂出形状不同的 /hippocampus 面」的病根。
   {
-    const bootImpl = stripComments(telencephalonBoot);
+    const bootImpl = stripComments(encephalonBoot);
     const anchorFn = 'pub fn build_hippocampus_router';
     const start = bootImpl.indexOf(anchorFn);
     // ⚠️ **按语法锚切段**（下一个**顶层** `pub fn`）⇒ ⇒ 不按「下一个同名
@@ -850,7 +850,7 @@ export function evaluate(sources) {
     const handRolled = seg.indexOf('Router::new()') >= 0;
     if (start < 0 || !usesUnit || handRolled) {
       add('O18',
-        'telencephalon/src/boot.rs',
+        'encephalon/src/boot.rs',
         '端脑挂出的那张 /hippocampus 面**不是**由海马体自己的 router 挂的' +
         '（找到 build_hippocampus_router：' + (start >= 0 ? '是' : '否') +
         '；段内调 build_router_unit：' + (usesUnit ? '是' : '否') +
@@ -863,14 +863,14 @@ export function evaluate(sources) {
   // O19 —— **三段前缀必须逐字拼得上**（客户端 ＝ 端脑 nest ＋ 海马体路由）
   //
   //    ⚠️ **为什么这一条字节扫描抓不到**：端脑把海马体那张脸 nest 在
-  //    `/hippocampus` 下（`telencephalon/src/api/mod.rs`）⇒ ⇒ 那是**运行时**
+  //    `/hippocampus` 下（`encephalon/src/api/mod.rs`）⇒ ⇒ 那是**运行时**
   //    拼的 ⇒ ⇒ 产物（`.so`）里只有**内层**那截字面量 ⇒ ⇒ **改 nest 前缀
   //    二进制一个字都不变** ⇒ ⇒ 产物级那道闸永远看不出来 ⇒ ⇒ 只能判**源码面**。
   //    ⚠️ 而同一段前缀**在三处各硬编码一份**（端脑 nest ＋ 桌面 client ＋
   //    移动 client）⇒ ⇒ 任一处漂移 ⇒ ⇒ 另两处立刻 404 ⇒ ⇒ 而零道闸在看
   //    它们是否一致 ⇒ ⇒ 这一条就是那张网。
   {
-    const nestMatch = (telencephalonApiMod.match(/nest\("(\/[^"]*)"/) || [])[1] || '';
+    const nestMatch = (encephalonApiMod.match(/nest\("(\/[^"]*)"/) || [])[1] || '';
     const nestPrefix = nestMatch;
     // 海马体那侧的**内层**路由前缀（产物里就是它）
     const routeLiterals = [];
@@ -912,7 +912,7 @@ export function evaluate(sources) {
     const desktopOk = desktopSplices.length > 0 && deskEndpointOk;
     if (nestPrefix === '' || routePrefix === '' || !mobileOk || !desktopOk) {
       add('O19',
-        'telencephalon/src/api/mod.rs ＋ telencephalon/hippocampus-server/src/lib.rs ＋ shadow-desktop/src/lib/ontologyClient.ts ＋ shadow-mobile/lib/services/ontology_client.dart',
+        'encephalon/src/api/mod.rs ＋ hippocampus-server/src/lib.rs ＋ shadow-desktop/src/lib/ontologyClient.ts ＋ shadow-mobile/lib/services/ontology_client.dart',
         '本体面那三段前缀**拼不上**（客户端会 404，而**字节扫描抓不到**）' +
         '；端脑 nest 前缀：' + (nestPrefix || '（没读出来）') +
         '；海马体内层路由前缀：' + (routePrefix || '（没读出来）') +
@@ -970,11 +970,11 @@ const CROSS_SOURCE_FILES = {
   prefrontalMain: { repo: 'prefrontal', files: ['src/main.rs'] },
   prefrontalRoutes: { repo: 'prefrontal', files: ['src/server/routes.rs'] },
   prefrontalAgents: { repo: 'prefrontal', files: ['AGENTS.md'] },
-  telencephalonLobes: { repo: 'telencephalon', files: ['src/lobes/mod.rs'] },
-  telencephalonDataTask: { repo: 'telencephalon', files: ['src/api/data_task.rs'] },
-  telencephalonA2AClient: { repo: 'telencephalon', files: ['src/a2a/client.rs'] },
-  telencephalonBoot: { repo: 'telencephalon', files: ['src/boot.rs'] },
-  telencephalonApiMod: { repo: 'telencephalon', files: ['src/api/mod.rs'] },
+  encephalonLobes: { repo: 'encephalon', files: ['src/lobes/mod.rs'] },
+  encephalonDataTask: { repo: 'encephalon', files: ['src/api/data_task.rs'] },
+  encephalonA2AClient: { repo: 'encephalon', files: ['src/a2a/client.rs'] },
+  encephalonBoot: { repo: 'encephalon', files: ['src/boot.rs'] },
+  encephalonApiMod: { repo: 'encephalon', files: ['src/api/mod.rs'] },
   synapseLeafEntry: { repo: 'synapse', files: ['src/lobe/a2a_server.rs'] },
   mobileEncoder: { repo: null, files: ['shadow-mobile/lib/multimodal/attachment_encoder.dart'] },
   desktopOntologyClient: { repo: null, files: ['shadow-desktop/src/lib/ontologyClient.ts'] },
@@ -1154,11 +1154,11 @@ function selfTest() {
       'pub async fn ingest_table(',
       '"/api/ontology/{tenant}/ingest"',
     ].join(NL),
-    telencephalonDataTask: [
+    encephalonDataTask: [
       'pub default_map: Option<bool>,',
       'meta.insert("defaultMap".to_string(), json!(v));',
     ].join(NL),
-    telencephalonBoot: [
+    encephalonBoot: [
       'pub fn build_hippocampus_router(',
       '    state: Option<crate::state::HippocampusState>,',
       ') -> Option<axum::Router> {',
@@ -1168,7 +1168,7 @@ function selfTest() {
       '    }',
       '}',
     ].join(NL),
-    telencephalonApiMod: [
+    encephalonApiMod: [
       'if let Some(h) = hippocampus_router {',
       '    outer = outer.nest("/hippocampus", h);',
       '}',
@@ -1193,13 +1193,13 @@ function selfTest() {
       '├── main.rs               # Standalone binary entry (port 18083, env PREFRONTAL_LISTEN_ADDR)',
       '| **Standalone Server** | Default, listens on port 18083 (env PREFRONTAL_LISTEN_ADDR) |',
     ].join(NL),
-    telencephalonLobes: [
+    encephalonLobes: [
       'AttachmentKind::Spreadsheet',
       '"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"',
       'pub const DATA_TASK_SKILL: &str = "ingest_spreadsheet";',
       'async fn dispatch_data_task(',
     ].join(NL),
-    telencephalonA2AClient: [
+    encephalonA2AClient: [
       '"bytes": file.bytes,',
       '"file": {',
       'decode_metadata_from_name(Some(name))',
@@ -1215,7 +1215,7 @@ function selfTest() {
       '"status": {',
       'ctx.get("user_id")',
       'code: 4002,',
-      'const TELENCEPHALON_META_PREFIX: &str = "__telencephalon_meta_v1__";',
+      'const ENCEPHALON_META_PREFIX: &str = "__encephalon_meta_v1__";',
     ].join(NL),
     mobileEncoder: [
       'AttachmentKind.spreadsheet',
@@ -1296,7 +1296,7 @@ function selfTest() {
     } },
     { rule: 'O11', label: 'O11（场景词漏进了导入面）', mutate: (s) => { s.parietalIngestSkill = s.parietalIngestSkill.replace('pub struct IngestSpreadsheetSkill', 'pub struct IngestSpreadsheetSkill { const 订单: u8 = 0;'); } },
     { rule: 'O12', label: 'O12（线上接线面缺了）', mutate: (s) => { s.synapseLeafEntry = s.synapseLeafEntry.replace('pub fn parse_send_request', 'pub fn take_request'); } },
-    { rule: 'O12', label: 'O12（场景词漏进了接线面）', mutate: (s) => { s.telencephalonA2AClient = s.telencephalonA2AClient.replace('"bytes": file.bytes,', '"bytes": file.bytes, const 客户: u8 = 0,'); } },
+    { rule: 'O12', label: 'O12（场景词漏进了接线面）', mutate: (s) => { s.encephalonA2AClient = s.encephalonA2AClient.replace('"bytes": file.bytes,', '"bytes": file.bytes, const 客户: u8 = 0,'); } },
     { rule: 'O13', label: 'O13（客户端界面面缺了）', mutate: (s) => { s.desktopOntologyClient = s.desktopOntologyClient.replace('class OntologyClient', 'class SomethingElse'); } },
     { rule: 'O13', label: 'O13（场景词漏进了客户端面）', mutate: (s) => { s.mobileOntologyScreen = s.mobileOntologyScreen.replace('class OntologyScreen', 'class OntologyScreen { const 订单: u8 = 0;'); } },
     { rule: 'O14', label: 'O14（直接摄取那一段不见了）', mutate: (s) => {
@@ -1346,7 +1346,7 @@ function selfTest() {
         'pair_table_with_mapping(table, &other_package)',
       );
     } },
-    { rule: 'O14', label: 'O14（端脑那一路不认 defaultMap 了）', mutate: (s) => { s.telencephalonDataTask = s.telencephalonDataTask.replace('meta.insert("defaultMap".to_string(), json!(v));', ''); } },
+    { rule: 'O14', label: 'O14（端脑那一路不认 defaultMap 了）', mutate: (s) => { s.encephalonDataTask = s.encephalonDataTask.replace('meta.insert("defaultMap".to_string(), json!(v));', ''); } },
     { rule: 'O14', label: 'O14（场景词漏进了内联接线面）', mutate: (s) => { s.parietalClient = s.parietalClient.replace('pub async fn ingest_table(', 'pub async fn ingest_table() { const 订单: u8 = 0;'); } },
     { rule: 'O14', label: 'O14（两段式确认不见了）', mutate: (s) => { s.desktopOntologyPage = s.desktopOntologyPage.replace('setDirectArmed(true);' + NL, ''); } },
     { rule: 'O15', label: 'O15（顶叶默认端口又指回 8082）', mutate: (s) => {
@@ -1380,7 +1380,7 @@ function selfTest() {
     { rule: 'O18', label: 'O18（端脑自己拼了一张缺本体面的脸）', mutate: (s) => {
       // ⚠️ 改成**自己拼**一张 router ⇒ ⇒ 那张脸含不含本体面就不由海马体决定了
       //    ⇒ ⇒ 形状要与夹具**同形**（夹具那一行**逐字**是这个）。
-      s.telencephalonBoot = s.telencephalonBoot.replace(
+      s.encephalonBoot = s.encephalonBoot.replace(
         'state.map(hippocampus_server::build_router_unit)',
         'state.map(hippocampus_server::build_router_mini)'
       );
@@ -1388,7 +1388,7 @@ function selfTest() {
     { rule: 'O19', label: 'O19（端脑把 nest 前缀改了 ⇒ ⇒ 客户端那几段拼不上）', mutate: (s) => {
       // ⚠️ **nest 是运行时拼的** ⇒ ⇒ 二进制一个字都不变 ⇒ ⇒ 字节扫描抓不到
       //    ⇒ ⇒ 只能判源码面 ⇒ ⇒ 这一刀就是那张网。
-      s.telencephalonApiMod = s.telencephalonApiMod.replace(
+      s.encephalonApiMod = s.encephalonApiMod.replace(
         'nest("/hippocampus", h)',
         'nest("/hippo", h)'
       );

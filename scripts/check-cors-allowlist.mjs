@@ -13,7 +13,7 @@
  * （关掉了「响应体泄密」那一半）⇒ 但「浏览器能读」那一半还开着
  * ⇒ ⇒ 其它读接口（会话 / agent 清单 / 任务 / trace / logs）仍然是敞着的。
  *
- * ⇒ 修法是**白名单**（`telencephalon/src/api/cors.rs`）⇒ ⇒ 这道闸守着
+ * ⇒ 修法是**白名单**（`encephalon/src/api/cors.rs`）⇒ ⇒ 这道闸守着
  * **那个白名单不许被改回 permissive，也不许「定义了却没挂上」**。
  *
  * ## 闸门抓什么
@@ -23,7 +23,7 @@
  *   ⇒ 同一个洞的另一种写法。
  * - **C**：**白名单定义了却没挂上** —— 两处**最外层**的 CORS 层必须是
  *   白名单层（`cors_layer(`）：
- *   * `telencephalon/src/api/mod.rs`（桌面 sidecar 走的那张面）
+ *   * `encephalon/src/api/mod.rs`（桌面 sidecar 走的那张面）
  *   * `encephalon/src/a2a_server.rs`（独立端脑服务器）
  *
  *   ⚠️ **C 这一条是承 ㋉ 条那条教训**（「门定义了却没挂上」）：
@@ -77,7 +77,7 @@ function printHelp() {
     [
       '用法: node scripts/check-cors-allowlist.mjs [选项]',
       '',
-      '  --source <dir>   端脑仓根目录（默认 <repo>/../telencephalon）',
+      '  --source <dir>   端脑仓根目录（默认 <repo>/../encephalon）',
       '  --brain <dir>    大脑仓根目录（默认 <repo>/../encephalon）',
       '  --desktop <dir>  桌面端仓根目录（默认 <repo>/shadow-desktop）',
       '  --json           输出 JSON',
@@ -89,7 +89,7 @@ function printHelp() {
 
 function parseArgs(argv) {
   const opts = {
-    source: sibling(REPO, 'telencephalon'),
+    source: sibling(REPO, 'encephalon'),
     brain: sibling(REPO, 'encephalon'),
     desktop: join(REPO, 'shadow-desktop'),
     json: false,
@@ -197,7 +197,7 @@ function findCorsHoles(code, lineOf, origLines) {
  */
 const WIRING_TARGETS = [
   {
-    label: 'telencephalon',
+    label: 'encephalon',
     file: 'src/api/mod.rs',
     need: 'cors_layer(',
     why: '桌面 sidecar 走的那张面（build_full_app）',
@@ -360,7 +360,7 @@ function main() {
   }
 
   const targets = [
-    { label: 'telencephalon', root: join(opts.source, 'src'), display: opts.source },
+    { label: 'encephalon', root: join(opts.source, 'src'), display: opts.source },
     { label: 'encephalon', root: join(opts.brain, 'src'), display: opts.brain },
     {
       label: 'shadow-desktop',
@@ -394,7 +394,7 @@ function main() {
 
   // 规则 C：两处「最外层」的 CORS 层必须挂着白名单。
   // ⚠️ 判据源读不到 ⇒ 退出码 2（「不知道」≠「没问题」）。
-  const wiringRoots = { telencephalon: opts.source, encephalon: opts.brain };
+  const wiringRoots = { encephalon: opts.source, encephalon: opts.brain };
   for (const w of WIRING_TARGETS) {
     const abs = join(wiringRoots[w.label], w.file);
     if (!existsSync(abs)) {
@@ -439,7 +439,7 @@ function main() {
   }
   console.error('');
   console.error('   ⇒ 浏览器里任意一个网站都能跨域**读**这台大脑 ⇒ 收成 origin 白名单：');
-  console.error('     telencephalon/src/api/cors.rs（名单的唯一来源）');
+  console.error('     encephalon/src/api/cors.rs（名单的唯一来源）');
   process.exit(1);
 }
 

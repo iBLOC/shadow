@@ -4,12 +4,12 @@ import 'package:camera/camera.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../services/telencephalon/telencephalon_client.dart';
+import '../services/encephalon/encephalon_client.dart';
 import '../services/video_frame_collector.dart';
 import '../services/visual_snapshot_pusher.dart';
 import '../services/visual_task_frame_pump.dart';
 import 'conversation_mode_provider.dart';
-import 'telencephalon_provider.dart';
+import 'encephalon_provider.dart';
 
 /// **视觉监控那一格的手机侧宿主**（2026-11-23 这一刀）。
 ///
@@ -71,7 +71,7 @@ class VisualTaskMonitor with WidgetsBindingObserver {
 /// ⇒ ⇒ 监控这一路要**后摄** ⇒ ⇒ 要的那颗没有 ⇒ ⇒ **不许拿前置顶替**
 /// ⇒ ⇒ 如实回报一句（泵把它记成 `cameraErrors`）。
 final visualTaskMonitorProvider = Provider<VisualTaskMonitor>((ref) {
-  final TelencephalonClient client = ref.watch(telencephalonClientProvider);
+  final EncephalonClient client = ref.watch(encephalonClientProvider);
   final VideoFrameCollector collector = ref.watch(videoCollectorProvider);
 
   final VisualTaskFramePump pump = VisualTaskFramePump(

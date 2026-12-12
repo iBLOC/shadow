@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../generated/l10n/app_localizations.dart';
 import '../../providers/brain_model_source_provider.dart';
-import '../../providers/telencephalon_provider.dart';
+import '../../providers/encephalon_provider.dart';
 import '../../services/error_reporter.dart';
-import '../../services/telencephalon/telencephalon_client.dart';
+import '../../services/encephalon/encephalon_client.dart';
 
 /// 一枚本地权重在「已注册面」与「目录面」里的判定结果。
 ///
@@ -92,7 +92,7 @@ Future<bool> ensureLocalModelRegistered(
 ) async {
   final l10n = AppLocalizations.of(context)!;
   final messenger = ScaffoldMessenger.of(context);
-  final client = ref.read(telencephalonClientProvider);
+  final client = ref.read(encephalonClientProvider);
 
   // ❶ **已经在注册表里的那枚 ⇒ 直接算可用**（不重复注册）。
   // ⚠️⚠️ **重复注册是个坑**（2026-12-03）：neuron 的 register_model 会

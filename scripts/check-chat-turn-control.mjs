@@ -63,15 +63,15 @@ export const RULE_COUNT = 10;
 export const SOURCES = {
   desktopPage: 'shadow-desktop/src/pages/ConversationPage.tsx',
   desktopTurn: 'shadow-desktop/src/lib/chatTurnControl.ts',
-  desktopClient: 'shadow-desktop/src/lib/telencephalonClient.ts',
+  desktopClient: 'shadow-desktop/src/lib/encephalonClient.ts',
   mobileBar: 'shadow-mobile/lib/widgets/chat/unified_input_bar.dart',
   mobileTurn: 'shadow-mobile/lib/chat_turn_control.dart',
-  mobileClient: 'shadow-mobile/lib/services/telencephalon/telencephalon_client.dart',
+  mobileClient: 'shadow-mobile/lib/services/encephalon/encephalon_client.dart',
   mobileView: 'shadow-mobile/lib/widgets/chat/local_chat_view.dart',
 };
 
 /** 端脑那份（**兄弟仓**）—— 路由表在 `src/api/shadow.rs`。 */
-export const ENDBRAIN_ROUTE_FILE = 'src/api/shadow.rs';
+export const ENCEPHALON_ROUTE_FILE = 'src/api/shadow.rs';
 
 /** 端脑那条路由的**路径**（两端调的就是它）。 */
 export const CANCEL_ROUTE = '/shadow/v1/conversations/{id}/ag-ui:cancel';
@@ -112,7 +112,7 @@ export function modeNames(src) {
 /**
  * 判定（**纯函数** ⇒ 自检能逐条钉住它）。
  *
- * @param files  源文本（键见 {@link SOURCES}）＋ `endbrainRoutes`（端脑路由表）
+ * @param files  源文本（键见 {@link SOURCES}）＋ `encephalonRoutes`（端脑路由表）
  * @returns     发现的问题（每条 `{rule, detail}`）
  */
 export function judge(files) {
@@ -126,7 +126,7 @@ export function judge(files) {
   const mobileTurn = files.mobileTurn || '';
   const mobileClient = files.mobileClient || '';
   const mobileView = files.mobileView || '';
-  const endbrainRoutes = files.endbrainRoutes || '';
+  const encephalonRoutes = files.encephalonRoutes || '';
 
   // ---- T1 桌面端有「停止」入口 --------------------------------------
   if (!desktopPage.includes('stopActiveTurn')) {
@@ -167,7 +167,7 @@ export function judge(files) {
   }
 
   // ---- T5 端脑真的有那条路由 ----------------------------------------
-  if (!endbrainRoutes.includes('ag-ui:cancel')) {
+  if (!encephalonRoutes.includes('ag-ui:cancel')) {
     add('T5', '端脑没有那条取消路由（' + CANCEL_ROUTE + '）⇒ ⇒ 两端那一跳 404');
   }
 
@@ -246,10 +246,10 @@ function readSources() {
   if (!existsSync(providerPath)) return { files: null, missing: providerRel };
   files.mobileProvider = readFileSync(providerPath, 'utf8');
 
-  const endbrainRoot = sibling(REPO_ROOT, 'telencephalon');
-  const routePath = join(endbrainRoot, ENDBRAIN_ROUTE_FILE);
-  if (!existsSync(routePath)) return { files: null, missing: 'telencephalon/' + ENDBRAIN_ROUTE_FILE };
-  files.endbrainRoutes = readFileSync(routePath, 'utf8');
+  const encephalonRoot = sibling(REPO_ROOT, 'encephalon');
+  const routePath = join(encephalonRoot, ENCEPHALON_ROUTE_FILE);
+  if (!existsSync(routePath)) return { files: null, missing: 'encephalon/' + ENCEPHALON_ROUTE_FILE };
+  files.encephalonRoutes = readFileSync(routePath, 'utf8');
   return { files, missing: null };
 }
 
@@ -275,7 +275,7 @@ function selfTest() {
   const good = {
     desktopPage: [
       "const stopActiveTurn = async () => {",
-      "  await telencephalonClient.cancelAguiTurn(convId);",
+      "  await encephalonClient.cancelAguiTurn(convId);",
       "  turnAbortRef.current?.abort();",
       "};",
       "const promoteQueued = async (queueId: string) => {};",
@@ -296,11 +296,11 @@ function selfTest() {
     mobileView: "final isGenerating = true; l10n.chatStopGenerating; l10n.chatStopped; promoteQueued(id)",
     mobileProvider: [
       "Future<void> stopCurrentTurn() async {",
-      "  await _telencephalonClient.cancelAguiTurn(sessionId);",
+      "  await _encephalonClient.cancelAguiTurn(sessionId);",
       "  _activeTurnCancel?.cancel();",
       "}",
     ].join('\n'),
-    endbrainRoutes: '"/shadow/v1/conversations/{id}/ag-ui:cancel",',
+    encephalonRoutes: '"/shadow/v1/conversations/{id}/ag-ui:cancel",',
   };
 
   const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -316,7 +316,7 @@ function selfTest() {
     ['T3', '移动端的默认模式改成「打断」', mutate(good, (c) => { c.mobileTurn = c.mobileTurn.replace('ChatSendMode.queue', 'ChatSendMode.interrupt'); })],
     ['T3', '桌面端少了一种模式', mutate(good, (c) => { c.desktopTurn = "export type ChatSendMode = 'queue';"; })],
     ['T4', '桌面端不叫端脑取消了', mutate(good, (c) => { c.desktopClient = c.desktopClient.replace('ag-ui:cancel', 'ag-ui:stop'); })],
-    ['T5', '端脑没有那条路由', mutate(good, (c) => { c.endbrainRoutes = '"/shadow/v1/conversations/{id}/ag-ui:stream",'; })],
+    ['T5', '端脑没有那条路由', mutate(good, (c) => { c.encephalonRoutes = '"/shadow/v1/conversations/{id}/ag-ui:stream",'; })],
     ['T6', '两端的模式枚举不一致（移动端把 interrupt 改名成 steer）', mutate(good, (c) => { c.mobileTurn = c.mobileTurn.replace('interrupt', 'steer'); })],
     ['T6', '两端的模式枚举抽不出名字（桌面的类型定义被删了）', mutate(good, (c) => { c.desktopTurn = "export type ChatSendMode = 'queue' | 'interrupt';"; c.desktopTurn = c.desktopTurn.replace('ChatSendMode =', 'Other ='); })],
     ['T7', '移动端的长按菜单还是只会写「撤销」', mutate(good, (c) => { c.mobileView = c.mobileView.replace('chatStopGenerating', 'messageActionUndo'); c.mobileView = c.mobileView.replace('isGenerating', 'isOld'); })],
@@ -324,14 +324,14 @@ function selfTest() {
     ['T9', '移动端没接「立即发送」', mutate(good, (c) => { c.mobileView = c.mobileView.replace('promoteQueued', 'sendIt'); })],
     ['T10', '桌面端先断本地流才叫端脑', mutate(good, (c) => {
       c.desktopPage = c.desktopPage.replace(
-        "  await telencephalonClient.cancelAguiTurn(convId);\n  turnAbortRef.current?.abort();",
-        "  turnAbortRef.current?.abort();\n  await telencephalonClient.cancelAguiTurn(convId);",
+        "  await encephalonClient.cancelAguiTurn(convId);\n  turnAbortRef.current?.abort();",
+        "  turnAbortRef.current?.abort();\n  await encephalonClient.cancelAguiTurn(convId);",
       );
     })],
     ['T10', '移动端先断本地流才叫端脑', mutate(good, (c) => {
       c.mobileProvider = c.mobileProvider.replace(
-        "  await _telencephalonClient.cancelAguiTurn(sessionId);\n  _activeTurnCancel?.cancel();",
-        "  _activeTurnCancel?.cancel();\n  await _telencephalonClient.cancelAguiTurn(sessionId);",
+        "  await _encephalonClient.cancelAguiTurn(sessionId);\n  _activeTurnCancel?.cancel();",
+        "  _activeTurnCancel?.cancel();\n  await _encephalonClient.cancelAguiTurn(sessionId);",
       );
     })],
   ];

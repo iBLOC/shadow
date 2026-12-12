@@ -447,11 +447,11 @@ export function evaluate(sources) {
     //   ⇒ ⇒ 钉「engine::Workflow」那个完整串 ⇒ ⇒ **尺子自己的毛病**（它量的是
     //   某一个 import 形状，不是「用没用 ADK 2.0 引擎」这件事）。
     if (hits(telBuild, 'adk::workflow::engine') === 0) {
-      add('B1', 'telencephalon/src/flow/runtime/build.rs',
+      add('B1', 'encephalon/src/flow/runtime/build.rs',
         'flow 的编译面**没有**用 ADK 2.0 的引擎（adk::workflow::engine）⇒ ⇒ 这一刀钉的那条路断了');
     }
     if (hits(telBuild, 'compose::runnable') > 0 || hits(telBuild, 'compose::graph') > 0) {
-      add('B1', 'telencephalon/src/flow/runtime/build.rs',
+      add('B1', 'encephalon/src/flow/runtime/build.rs',
         'flow 的编译面又出现旧 BSP 图引擎（compose::）⇒ ⇒ 两套引擎并存 ⇒ ⇒ 图行为会漂');
     }
   }
@@ -467,7 +467,7 @@ export function evaluate(sources) {
   // ── B3：schema 必须保留 tool 节点种类（欠账不许从视野里消失）──────
   {
     if (hits(telKindsCode, 'Tool(ToolParams)') === 0) {
-      add('B3', 'telencephalon/src/flow/schema/kinds.rs',
+      add('B3', 'encephalon/src/flow/schema/kinds.rs',
         'schema 里的 tool 节点种类没了 ⇒ ⇒ 「工具是工作流的一部分」那一格从视野里消失了');
     }
   }
@@ -475,7 +475,7 @@ export function evaluate(sources) {
   // ── B4：工具注册表必须保留可枚举入口（工具清单的单一真相源）──────────
   {
     if (hits(telTools, 'pub async fn list_all') === 0) {
-      add('B4', 'telencephalon/src/tools/mod.rs',
+      add('B4', 'encephalon/src/tools/mod.rs',
         '工具注册表没有可枚举入口（list_all）⇒ ⇒ 没人说得清「到底有哪些工具」');
     }
   }
@@ -489,25 +489,25 @@ export function evaluate(sources) {
   const adapterKinds = parseAdapterKinds(adapters);
   {
     if (hits(telToolAdapter, 'dispatch_as') === 0) {
-      add('B5', 'telencephalon/src/flow/adapter/tool.rs',
+      add('B5', 'encephalon/src/flow/adapter/tool.rs',
         'tool 适配器**没有**经 ToolRegistry 派发（dispatch_as）⇒ ⇒ 又有一条绕开注册表的旁门');
     }
     if (hits(telToolAdapter, 'Surface::Flow') === 0) {
-      add('B5', 'telencephalon/src/flow/adapter/tool.rs',
+      add('B5', 'encephalon/src/flow/adapter/tool.rs',
         'tool 适配器派发时**没有**带 Surface::Flow ⇒ ⇒ 策略门认不出「这是工作流面」');
     }
     // ⚠️ **词元要精确到「方法签名」那一步**（2026-11-26 真跑自曝）：
     //   判「有没有 precheck」而只钉 'precheck' ⇒ ⇒ 一个叫
     //   「precheck_removed」的方法照样骗过它 ⇒ ⇒ 钉 'fn precheck(&self)'。
     if (hits(telToolAdapter, 'fn precheck(&self)') === 0 || hits(telToolAdapter, 'list_all') === 0) {
-      add('B5', 'telencephalon/src/flow/adapter/tool.rs',
+      add('B5', 'encephalon/src/flow/adapter/tool.rs',
         'tool 适配器**没有**编译期自查（precheck ＋ list_all）⇒ ⇒ 「引用了不存在的工具」要跑到那一格才失败');
     }
     const claimants = Object.entries(adapterKinds)
       .filter(([, k]) => k === 'tool')
       .map(([f]) => f);
     if (claimants.length > 1) {
-      add('B5', 'telencephalon/src/flow/adapter/',
+      add('B5', 'encephalon/src/flow/adapter/',
         '有 ' + claimants.length + ' 个适配器自称 kind=tool（' + fmt(claimants) + '）⇒ ⇒ 有一条旁门');
     }
   }
@@ -534,7 +534,7 @@ export function evaluate(sources) {
       const src = adapters[file] || '';
       const offenders = tokens.filter((tok) => hits(src, tok) > 0);
       if (offenders.length > 0) {
-        add('B6', 'telencephalon/src/flow/adapter/' + file,
+        add('B6', 'encephalon/src/flow/adapter/' + file,
           kind + ' 节点**从 payload 里抠配置**（' + offenders.join('、')
             + '）⇒ ⇒ 配置必须住在节点自己的 type 那一格 ⇒ ⇒ 否则图上写的与跑出来的可以是两个东西');
       }
@@ -550,17 +550,17 @@ export function evaluate(sources) {
     // ⚠️ **词元钉到签名那一步**（2026-11-27 真跑自曝）：只钉 'pub fn schema_catalog'
     //   ⇒ ⇒ 一个叫 schema_catalog_removed 的函数照样骗过它 ⇒ ⇒ 钉带括号的。
     if (hits(telCatalog, 'pub fn schema_catalog()') === 0) {
-      add('B7', 'telencephalon/src/flow/schema/catalog.rs',
+      add('B7', 'encephalon/src/flow/schema/catalog.rs',
         '端脑**没有**导出节点目录（schema_catalog）⇒ ⇒ 客户端只能自己抄 ⇒ ⇒ 真相源裂成两半');
     }
     if (hits(telFlowApi, '/api/flows/schema') === 0) {
-      add('B7', 'telencephalon/src/flow/api/mod.rs',
+      add('B7', 'encephalon/src/flow/api/mod.rs',
         '端脑**没有**那条目录路由（GET /api/flows/schema）⇒ ⇒ 客户端取不到权威清单');
     }
     // ⚠️ **目录是手写的**（Rust 没有反射）⇒ ⇒ 它的防漂判据不许被删
     if (hits(telCatalog, 'every_kind_matches_the_real_serde_shape') === 0
       || hits(telCatalog, 'the_catalog_lists_exactly_the_kinds_the_schema_declares') === 0) {
-      add('B7', 'telencephalon/src/flow/schema/catalog.rs',
+      add('B7', 'encephalon/src/flow/schema/catalog.rs',
         '目录的**防漂判据**没了（字段集／必填性／类型 那两条）⇒ ⇒ 目录可以悄悄与 kinds.rs 脱节');
     }
   }
@@ -574,7 +574,7 @@ export function evaluate(sources) {
     for (const pair of parseDeclaredKinds(telKinds)) {
       const tag = serdeTagOf(telKinds, pair[0]);
       if (tag && tag !== pair[1]) {
-        add('B8', 'telencephalon/src/flow/schema/kinds.rs',
+        add('B8', 'encephalon/src/flow/schema/kinds.rs',
           'kind 名的两套口径：' + pair[0] + ' 的线上 tag 是 ' + tag + '，as_str 说的是 ' + pair[1]
           + ' ⇒ ⇒ 客户端按哪套发？⇒ ⇒ 对齐成一套');
       }
@@ -601,13 +601,13 @@ export function evaluate(sources) {
     if (!sameSet(factoryKinds, BASELINE.factoryKinds)) moved.push('工厂装配＝' + fmt(factoryKinds));
     if (!sameSet(missing, BASELINE.missing)) moved.push('装不上＝' + fmt(missing));
     if (moved.length > 0) {
-      add('F1', 'telencephalon/src/flow/',
+      add('F1', 'encephalon/src/flow/',
         '节点装配矩阵变了 ⇒ ⇒ ' + moved.join('／')
         + ' ⇒ ⇒ 人工核：销债（改基线）还是新欠？');
     }
     // ⚠️ 生产装配点必须真的是这一份（不许偷偷换成别的注册表）。
     if (hits(telState, 'NodeAdapterRegistry::with_default_adapters()') === 0) {
-      add('F1', 'telencephalon/src/state.rs',
+      add('F1', 'encephalon/src/state.rs',
         '生产装配点**不是** NodeAdapterRegistry::with_default_adapters() ⇒ ⇒ F1 那份基线量错了对象');
     }
   }
@@ -627,7 +627,7 @@ export function evaluate(sources) {
     const promised = declared.filter((k) => !retired.includes(k));
     const unbacked = promised.filter((k) => !compilable.includes(k) && k !== 'start');
     if (unbacked.length > 0) {
-      add('B9', 'telencephalon/src/flow/schema/catalog.rs',
+      add('B9', 'encephalon/src/flow/schema/catalog.rs',
         '目录承诺「可达」的那几种里有生产装不上的（' + fmt(unbacked)
         + '）⇒ ⇒ 目录许诺了它做不到的事 ⇒ ⇒ 客户端照着画 ⇒ ⇒ 画出来必定编不出来'
         + ' ⇒ ⇒ 修法：要么装上（生产装配），要么明说退役（availability.rs 的退役名单）');
@@ -635,12 +635,12 @@ export function evaluate(sources) {
     // ❷ 退役名单不许有**目录外**的条目（陈旧条目 ⇒ ⇒ 「可达」那一格会算错）。
     const stale = retired.filter((k) => !declared.includes(k));
     if (stale.length > 0) {
-      add('B9', 'telencephalon/src/flow/schema/availability.rs',
+      add('B9', 'encephalon/src/flow/schema/availability.rs',
         '退役名单里有目录不存在的 kind（' + fmt(stale) + '）⇒ ⇒ 名单自己漂了 ⇒ ⇒ 「可达」那一格会算错');
     }
     // ❸ **目录那一格必须真的存在**（wire 上要看得见「可达」）。
     if (hits(telCatalog, 'available: bool') === 0) {
-      add('B9', 'telencephalon/src/flow/schema/catalog.rs',
+      add('B9', 'encephalon/src/flow/schema/catalog.rs',
         '目录的 KindSpec **没有**「可达」那一格（available）⇒ ⇒ 客户端分不出「在册」与「可达」');
     }
     // ⚠️ **退役名单必须真的被目录用**（不许目录里另写一份清单 ⇒ ⇒ 迟早漂）。
@@ -650,7 +650,7 @@ export function evaluate(sources) {
     //   ⇒ ⇒ 只看 #[cfg(test)] **之前**的那一段。
     const catalogProd = telCatalog.split('#[cfg(test)]')[0];
     if (hits(catalogProd, 'availability::is_retired') === 0) {
-      add('B9', 'telencephalon/src/flow/schema/catalog.rs',
+      add('B9', 'encephalon/src/flow/schema/catalog.rs',
         '目录的**生产段**没有用退役名单推「可达」那一格（availability::is_retired）⇒ ⇒ 另有一份清单 ⇒ ⇒ 迟早漂');
     }
   }
@@ -674,7 +674,7 @@ export function evaluate(sources) {
     );
     const llmBody = segmentBetween(llmFn, 'serde_json::json!({', 'send_chat_completion(body,');
     if (hits(stripComments(llmBody), 'max_tokens') === 0) {
-      add('B10', 'telencephalon/src/lobes/mod.rs',
+      add('B10', 'encephalon/src/lobes/mod.rs',
         '上限那一格**没有**进推理请求体（call_llm_with_token 的请求体里没有 max_tokens）'
           + '⇒ ⇒ 「声明了、也读到了」但上限不生效 ⇒ ⇒ 「送到」被报成了「生效」');
     }
@@ -685,7 +685,7 @@ export function evaluate(sources) {
     //   函数照样命中 ⇒ ⇒ 这道闸反过来**钉死了那份复制**
     //   ⇒ ⇒ 现在钉的是「用的是唯一读法」那一步。
     if (hits(telLobesCode, 'synapse::a2a::protocol::extract_max_tokens(&message)') === 0) {
-      add('B10', 'telencephalon/src/lobes/mod.rs',
+      add('B10', 'encephalon/src/lobes/mod.rs',
         '上限那一格**没人读**，或读的不是**唯一读法**'
           + '（端脑必须调 synapse::a2a::protocol::extract_max_tokens）'
           + '⇒ ⇒ 自抄一份 ⇒ ⇒ 两份口径迟早漂 ⇒ ⇒ 那一格停在「声明」');
@@ -697,7 +697,7 @@ export function evaluate(sources) {
       'send_chat_completion(body,',
     );
     if (hits(stripComments(toolBody), 'max_tokens') === 0) {
-      add('B10', 'telencephalon/src/tools/agent_loop.rs',
+      add('B10', 'encephalon/src/tools/agent_loop.rs',
         '工具链那条路的请求体**没有**上限那一格 ⇒ ⇒ 「带不带工具」会决定上限生不生效');
     }
   }
@@ -850,7 +850,7 @@ export function evaluate(sources) {
       .some((tree) => Object.values(tree).some((src) => copyTokens
         .some((token) => hits(stripComments(src), token) > 0)));
     if (copiedRead) {
-      add('B13', 'temporal|parietal|occipital|telencephalon（整棵 src 树）',
+      add('B13', 'temporal|parietal|occipital|encephalon（整棵 src 树）',
         '自抄了 protocol 的读法（max_tokens_from_metadata／fn extract_max_tokens()）'
           + '⇒ ⇒ 两份口径迟早漂 ⇒ ⇒ 读法只有那一份（在 synapse）');
     }
@@ -863,7 +863,7 @@ export function evaluate(sources) {
   const llmDropped = llmFields.filter((f) => hits(telLlm, 'params.' + f) === 0).sort();
   {
     if (!sameSet(llmDropped, BASELINE.llmDropped)) {
-      add('F2', 'telencephalon/src/flow/adapter/llm.rs',
+      add('F2', 'encephalon/src/flow/adapter/llm.rs',
         'llm 节点被丢弃的参数集合变了：现在 ' + fmt(llmDropped)
         + '（基线 ' + fmt(BASELINE.llmDropped) + '）⇒ ⇒ 人工核：接上一个（销债）还是新丢一个');
     }
@@ -874,7 +874,7 @@ export function evaluate(sources) {
     const all = telTools + telWeb;
     const gone = BASELINE.toolFaces.filter((f) => hits(all, f) === 0);
     if (gone.length > 0) {
-      add('F3', 'telencephalon/src/tools/mod.rs',
+      add('F3', 'encephalon/src/tools/mod.rs',
         '内置工具面**少了** ' + fmt(gone) + ' ⇒ ⇒ 工具清单缩水了（不许悄悄少一个）');
     }
   }
@@ -889,22 +889,22 @@ export function evaluate(sources) {
     const studioCode = stripComments(desktopStudio);
     // ⚠️ **词元钉到调用点那一步**（2026-11-27 真跑自曝）：只钉 'getFlowSchema'
     //   ⇒ ⇒ 一个叫 getFlowSchemaX 的方法照样骗过它 ⇒ ⇒ 钉「对象.方法(」这一段。
-    if (hits(studioCode, 'telencephalonClient.getFlowSchema(') === 0) {
+    if (hits(studioCode, 'encephalonClient.getFlowSchema(') === 0) {
       add('F4', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
-        'Studio **没有**从端脑取节点目录（telencephalonClient.getFlowSchema）⇒ ⇒ 客户端又自己抄了一份 ⇒ ⇒ 真相源裂成两半');
+        'Studio **没有**从端脑取节点目录（encephalonClient.getFlowSchema）⇒ ⇒ 客户端又自己抄了一份 ⇒ ⇒ 真相源裂成两半');
     }
-    if (hits(studioCode, 'telencephalonClient.createFlow(') === 0) {
+    if (hits(studioCode, 'encephalonClient.createFlow(') === 0) {
       add('F4', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
-        'Studio **没有**把图存到端脑（telencephalonClient.createFlow ⇒ POST /api/flows）⇒ ⇒ 作者面只落 localStorage ⇒ ⇒ 真图从来没进过端脑');
+        'Studio **没有**把图存到端脑（encephalonClient.createFlow ⇒ POST /api/flows）⇒ ⇒ 作者面只落 localStorage ⇒ ⇒ 真图从来没进过端脑');
     }
-    if (hits(studioCode, 'telencephalonClient.runFlow(') === 0) {
+    if (hits(studioCode, 'encephalonClient.runFlow(') === 0) {
       add('F4', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
-        'Studio **不能**跑图（telencephalonClient.runFlow ⇒ POST /api/flows/{id}/run）⇒ ⇒ 作者面与运行面没合上');
+        'Studio **不能**跑图（encephalonClient.runFlow ⇒ POST /api/flows/{id}/run）⇒ ⇒ 作者面与运行面没合上');
     }
     // ⚠️ **负控**：parietal 那一族与服务端**零重叠** ⇒ ⇒ 任何编辑器都不许再产它们。
     for (const pair of [
       ['shadow-desktop/src/pages/WorkflowStudioPage.tsx', desktopStudio],
-      ['telencephalon/apps/editor/src/App.tsx', telEditor],
+      ['encephalon/apps/editor/src/App.tsx', telEditor],
     ]) {
       const found = parseHardcodedKinds(pair[1]);
       if (found.length >= 2) {
@@ -943,7 +943,7 @@ export function evaluate(sources) {
   {
     const ctor = countTree(telTree, 'FlowValidationError::UnknownTool');
     if (ctor < 1) {
-      add('F6', 'telencephalon/src/flow/error.rs',
+      add('F6', 'encephalon/src/flow/error.rs',
         'FlowValidationError::UnknownTool 的构造点回到 ' + ctor + ' 处（下限 1）'
         + '⇒ ⇒ 「引用了一个不存在的工具」又没地方在编译期拒绝 ⇒ ⇒ 失败长得像成功');
     }
@@ -955,7 +955,7 @@ export function evaluate(sources) {
   {
     const refs = countTree(telFlowTree, 'ToolRegistry') + countTree(telFlowTree, 'tool_registry');
     if (refs < 1) {
-      add('F7', 'telencephalon/src/flow/',
+      add('F7', 'encephalon/src/flow/',
         'flow 面**不再**引用端脑工具注册表（refs=' + refs + '，下限 1）'
         + '⇒ ⇒ 工具面又跟工作流面分家了（两个世界）');
     }
@@ -983,7 +983,7 @@ export function evaluate(sources) {
       }
     }
     if (unread.length > 0) {
-      add('F8', 'telencephalon/src/flow/adapter/',
+      add('F8', 'encephalon/src/flow/adapter/',
         '这些参数**声明了但没人读**：' + fmt(unread)
           + ' ⇒ ⇒ 「图上写的」与「跑出来的」对不上 ⇒ ⇒ 失败长得像成功');
     }
@@ -1008,7 +1008,7 @@ export function evaluate(sources) {
     //   ⇒ ⇒ 只看 FlowKindSpec 那个接口段。
     const kindSpec = segmentBetween(desktopClient, 'export interface FlowKindSpec', '\n}');
     if (hits(kindSpec, 'available: boolean') === 0) {
-      add('F9', 'shadow-desktop/src/lib/telencephalonClient.ts',
+      add('F9', 'shadow-desktop/src/lib/encephalonClient.ts',
         '客户端的 FlowKindSpec **没有**「可达」那一格 ⇒ ⇒ 客户端看不见端脑的判断');
     }
   }
@@ -1109,25 +1109,25 @@ export function evaluate(sources) {
 
 /** 跨仓判据源 —— **每个文件一个 key**。 */
 const SOURCE_FILES = {
-  telKinds: { repo: 'telencephalon', files: ['src/flow/schema/kinds.rs'] },
-  telRegistry: { repo: 'telencephalon', files: ['src/flow/adapter/registry.rs'] },
-  telBuild: { repo: 'telencephalon', files: ['src/flow/runtime/build.rs'] },
-  telError: { repo: 'telencephalon', files: ['src/flow/error.rs'] },
-  telLlm: { repo: 'telencephalon', files: ['src/flow/adapter/llm.rs'] },
-  telMcp: { repo: 'telencephalon', files: ['src/flow/adapter/mcp.rs'] },
-  telToolAdapter: { repo: 'telencephalon', files: ['src/flow/adapter/tool.rs'] },
-  telTools: { repo: 'telencephalon', files: ['src/tools/mod.rs'] },
-  telWeb: { repo: 'telencephalon', files: ['src/tools/web_provider.rs'] },
-  telState: { repo: 'telencephalon', files: ['src/state.rs'] },
+  telKinds: { repo: 'encephalon', files: ['src/flow/schema/kinds.rs'] },
+  telRegistry: { repo: 'encephalon', files: ['src/flow/adapter/registry.rs'] },
+  telBuild: { repo: 'encephalon', files: ['src/flow/runtime/build.rs'] },
+  telError: { repo: 'encephalon', files: ['src/flow/error.rs'] },
+  telLlm: { repo: 'encephalon', files: ['src/flow/adapter/llm.rs'] },
+  telMcp: { repo: 'encephalon', files: ['src/flow/adapter/mcp.rs'] },
+  telToolAdapter: { repo: 'encephalon', files: ['src/flow/adapter/tool.rs'] },
+  telTools: { repo: 'encephalon', files: ['src/tools/mod.rs'] },
+  telWeb: { repo: 'encephalon', files: ['src/tools/web_provider.rs'] },
+  telState: { repo: 'encephalon', files: ['src/state.rs'] },
   synNode: { repo: 'synapse', files: ['src/adk/workflow/node.rs'] },
   desktopStudio: { repo: null, files: ['shadow-desktop/src/pages/WorkflowStudioPage.tsx'] },
-  telCatalog: { repo: 'telencephalon', files: ['src/flow/schema/catalog.rs'] },
-  telAvailability: { repo: 'telencephalon', files: ['src/flow/schema/availability.rs'] },
-  desktopClient: { repo: null, files: ['shadow-desktop/src/lib/telencephalonClient.ts'] },
-  telFlowApi: { repo: 'telencephalon', files: ['src/flow/api/mod.rs'] },
-  telEditor: { repo: 'telencephalon', files: ['apps/editor/src/App.tsx'] },
-  telLobes: { repo: 'telencephalon', files: ['src/lobes/mod.rs'] },
-  telAgentLoop: { repo: 'telencephalon', files: ['src/tools/agent_loop.rs'] },
+  telCatalog: { repo: 'encephalon', files: ['src/flow/schema/catalog.rs'] },
+  telAvailability: { repo: 'encephalon', files: ['src/flow/schema/availability.rs'] },
+  desktopClient: { repo: null, files: ['shadow-desktop/src/lib/encephalonClient.ts'] },
+  telFlowApi: { repo: 'encephalon', files: ['src/flow/api/mod.rs'] },
+  telEditor: { repo: 'encephalon', files: ['apps/editor/src/App.tsx'] },
+  telLobes: { repo: 'encephalon', files: ['src/lobes/mod.rs'] },
+  telAgentLoop: { repo: 'encephalon', files: ['src/tools/agent_loop.rs'] },
   synA2aServer: { repo: 'synapse', files: ['src/lobe/a2a_server.rs'] },
   synStatelessSkill: { repo: 'synapse', files: ['src/lobe/stateless_skill.rs'] },
   preA2aHandler: { repo: 'prefrontal', files: ['src/server/a2a_handler.rs'] },
@@ -1161,6 +1161,22 @@ function repoBase(repo) {
   return sibling(REPO_ROOT, repo) || join(REPO_ROOT, repo);
 }
 
+/**
+ * 读一个源码文件 ⇒ ⇒ **换行统一成 LF** 再给判据。
+ *
+ * ⚠️ **为什么必须统一**（2026-12-12 实测）：本机 git 是 core.autocrlf=true
+ *   ⇒ ⇒ 工作区里的 .rs 文件**在不同仓里换行符不一样**（有的 LF、有的 CRLF）
+ *   ⇒ ⇒ 而本闸的段切分标记（'\n}\n' 那一族）**逐字** ⇒ ⇒ CRLF 的文件
+ *   ⇒ ⇒ **切不出段** ⇒ ⇒ 段切分退化成「切到文件末尾」
+ *   ⇒ ⇒ 解析出**别的结构体的字段** ⇒ ⇒ 判据报「一堆参数没人读」的**假红**
+ *   （实测：同一份代码，端脑仓那份（LF）绿，大脑仓并入后那份（CRLF）红）。
+ *
+ * ⇒ ⇒ **尺子不能被换行符骗** ⇒ ⇒ 读进来先归一。
+ */
+function readSource(file) {
+  return readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+}
+
 /** 递归收集一棵源码树（{ 相对路径: 内容 }）⇒ ⇒ 「零引用」那种判定才有底。 */
 export function collectTree(root, relBase = '') {
   const out = {};
@@ -1173,7 +1189,7 @@ export function collectTree(root, relBase = '') {
       Object.assign(out, collectTree(p, rel));
     } else if (/\.(rs|ts|tsx|dart)$/.test(entry.name)) {
       try {
-        out[rel] = readFileSync(p, 'utf8');
+        out[rel] = readSource(p);
       } catch {
         /* 读不了 ⇒ 不算数（判不了 ⇒ 退出码 2 那条路） */
       }
@@ -1200,28 +1216,28 @@ export function readSources() {
         missing.push((spec.repo === null ? '' : spec.repo + '/') + rel);
         continue;
       }
-      sources[key] = readFileSync(path, 'utf8');
+      sources[key] = readSource(path);
     }
   }
   // 适配器目录（每个文件一个 kind）
-  const adapterDir = join(repoBase('telencephalon'), 'src/flow/adapter');
+  const adapterDir = join(repoBase('encephalon'), 'src/flow/adapter');
   sources.telAdapters = {};
   if (existsSync(adapterDir)) {
     for (const f of ADAPTER_FILES) {
       const p = join(adapterDir, f);
       if (!existsSync(p)) {
-        missing.push('telencephalon/src/flow/adapter/' + f);
+        missing.push('encephalon/src/flow/adapter/' + f);
         continue;
       }
-      sources.telAdapters[f] = readFileSync(p, 'utf8');
+      sources.telAdapters[f] = readSource(p);
     }
   } else {
-    missing.push('telencephalon/src/flow/adapter/');
+    missing.push('encephalon/src/flow/adapter/');
   }
   // 三棵源码树（零引用判定用）
   sources.synTree = collectTree(join(repoBase('synapse'), 'src'));
-  sources.telTree = collectTree(join(repoBase('telencephalon'), 'src'));
-  sources.telFlowTree = collectTree(join(repoBase('telencephalon'), 'src/flow'));
+  sources.telTree = collectTree(join(repoBase('encephalon'), 'src'));
+  sources.telFlowTree = collectTree(join(repoBase('encephalon'), 'src/flow'));
   // ⚠️ **叶区三仓的树**（2026-11-27 第七刀）：B13 的「不许自抄读法」是零引用判定
   //   ⇒ ⇒ 判据源必须是**整棵 src 树**（自抄可能发生在任何一个文件里）。
   sources.temporalTree = collectTree(join(repoBase('temporal'), 'src'));
@@ -1230,8 +1246,8 @@ export function readSources() {
   if (Object.keys(sources.synTree).length === 0) missing.push('synapse/src/（零引用判定需要整棵树）');
   // ⚠️ **端脑那棵树也是零引用判据的扫面**（2026-12-03 第十一刀）⇒ ⇒
   //   它读不到 ⇒ ⇒ 那条判据**恒绿** ⇒ ⇒ 必须自己说「判不了」（退出码 2）。
-  if (Object.keys(sources.telTree).length === 0) missing.push('telencephalon/src/（零引用判定需要整棵树）');
-  if (Object.keys(sources.telFlowTree).length === 0) missing.push('telencephalon/src/flow/（零引用判定需要整棵树）');
+  if (Object.keys(sources.telTree).length === 0) missing.push('encephalon/src/（零引用判定需要整棵树）');
+  if (Object.keys(sources.telFlowTree).length === 0) missing.push('encephalon/src/flow/（零引用判定需要整棵树）');
   if (Object.keys(sources.temporalTree).length === 0) missing.push('temporal/src/（零引用判定需要整棵树）');
   if (Object.keys(sources.parietalTree).length === 0) missing.push('parietal/src/（零引用判定需要整棵树）');
   if (Object.keys(sources.occipitalTree).length === 0) missing.push('occipital/src/（零引用判定需要整棵树）');
@@ -1593,9 +1609,9 @@ export function goodFixtures() {
     telAdapters: adapters,
     // ⚠️ **canonical 形态**：kind 清单**不在客户端** ⇒ ⇒ 客户端只读端脑那份。
     desktopStudio: [
-      'const schema = await telencephalonClient.getFlowSchema();',
-      'await telencephalonClient.createFlow(def);',
-      'await telencephalonClient.runFlow(flowId, {});',
+      'const schema = await encephalonClient.getFlowSchema();',
+      'await encephalonClient.createFlow(def);',
+      'await encephalonClient.runFlow(flowId, {});',
       'const drawable = schema.kinds.filter((k) => k.available !== false);',
       // F10 的三格（形状与真文件一致 —— 缩进逐字对齐变异串）
       'function defaultParams(spec) {',

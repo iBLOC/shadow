@@ -90,12 +90,12 @@ const setup = (async () => {
   const r = await checkServerReachable();
   serverUp = r.reachable;
   if (IS_STRICT && !r.reachable) {
-    throw new Error(`RUN_API_TESTS=force-fail but telencephalon unreachable: ${r.reason}`);
+    throw new Error(`RUN_API_TESTS=force-fail but encephalon unreachable: ${r.reason}`);
   }
   if (!r.reachable) {
     console.warn(
-      `\n[a2ui-live] telencephalon not reachable on ${API_BASE_URL}; skipping. ` +
-        `reason: ${r.reason}\n  set SHADOW_TELENCEPHALON_URL or start the server.\n`,
+      `\n[a2ui-live] encephalon not reachable on ${API_BASE_URL}; skipping. ` +
+        `reason: ${r.reason}\n  set SHADOW_ENCEPHALON_URL or start the server.\n`,
     );
   }
 })();

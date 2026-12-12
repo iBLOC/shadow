@@ -9,8 +9,8 @@ import {
   isResetConfirmed,
   isWipeConfirmed,
 } from '../MemoryResetCard';
-import { telencephalonClient } from '../../../lib/telencephalonClient';
-import type { MemoryResetOutcome } from '../../../lib/telencephalonClient';
+import { encephalonClient } from '../../../lib/encephalonClient';
+import type { MemoryResetOutcome } from '../../../lib/encephalonClient';
 
 // ⚠️ stub 还原纪律（与仓库其它 vitest 同一条）：不还原会泄漏给同 worker
 // 的后续文件 ⇒ 失败长得像成功。
@@ -55,7 +55,7 @@ async function confirmInDialog(user: ReturnType<typeof userEvent.setup>) {
 describe('MemoryResetCard（分格清理）', () => {
   it('没打对口令 ⇒ 确定钮不许亮，一次都没发（wipe 格不认「完全重置」对）', async () => {
     const user = userEvent.setup();
-    const wipe = vi.spyOn(telencephalonClient.neuron, 'wipeFaces');
+    const wipe = vi.spyOn(encephalonClient.neuron, 'wipeFaces');
 
     render(<MemoryResetCard />);
 
@@ -73,15 +73,15 @@ describe('MemoryResetCard（分格清理）', () => {
   it('人脸格打了「完全删除」⇒ 海马体收到租户＋**逐字**那句', async () => {
     const user = userEvent.setup();
     const wipe = vi
-      .spyOn(telencephalonClient.neuron, 'wipeFaces')
+      .spyOn(encephalonClient.neuron, 'wipeFaces')
       .mockResolvedValue({ tenant: 'persona-x', wiped: 2 });
-    vi.spyOn(telencephalonClient, 'getIdentity').mockResolvedValue({
+    vi.spyOn(encephalonClient, 'getIdentity').mockResolvedValue({
       identified: true,
       persona: 'persona-x',
       principal: 'p1',
       device: 'd1',
       personas: [],
-    } as Awaited<ReturnType<typeof telencephalonClient.getIdentity>>);
+    } as Awaited<ReturnType<typeof encephalonClient.getIdentity>>);
 
     render(<MemoryResetCard />);
     await openDialog(user, 1);
@@ -102,15 +102,15 @@ describe('MemoryResetCard（分格清理）', () => {
   it('记忆格认「完全重置」对 ⇒ 发的是那句原话；失败照实说', async () => {
     const user = userEvent.setup();
     const reset = vi
-      .spyOn(telencephalonClient.neuron, 'resetAllMemories')
+      .spyOn(encephalonClient.neuron, 'resetAllMemories')
       .mockResolvedValue(outcome({ deleted_memories: 12, failed_memories: 3 }));
-    vi.spyOn(telencephalonClient, 'getIdentity').mockResolvedValue({
+    vi.spyOn(encephalonClient, 'getIdentity').mockResolvedValue({
       identified: false,
       persona: null,
       principal: null,
       device: 'd1',
       personas: [],
-    } as Awaited<ReturnType<typeof telencephalonClient.getIdentity>>);
+    } as Awaited<ReturnType<typeof encephalonClient.getIdentity>>);
 
     render(<MemoryResetCard />);
     await openDialog(user, 0);
@@ -128,24 +128,24 @@ describe('MemoryResetCard（分格清理）', () => {
   it('「全部清理」＝ 串着调四格（不是另一条魔法路径）', async () => {
     const user = userEvent.setup();
     const wipeFaces = vi
-      .spyOn(telencephalonClient.neuron, 'wipeFaces')
+      .spyOn(encephalonClient.neuron, 'wipeFaces')
       .mockResolvedValue({ tenant: 'persona-x', wiped: 2 });
     const wipeVoiceprints = vi
-      .spyOn(telencephalonClient.neuron, 'wipeVoiceprints')
+      .spyOn(encephalonClient.neuron, 'wipeVoiceprints')
       .mockResolvedValue({ tenant: 'persona-x', wiped: 1 });
     const wipeDocuments = vi
-      .spyOn(telencephalonClient.neuron, 'wipeDocuments')
+      .spyOn(encephalonClient.neuron, 'wipeDocuments')
       .mockResolvedValue({ tenant: 'persona-x', wiped: 4 });
     const reset = vi
-      .spyOn(telencephalonClient.neuron, 'resetAllMemories')
+      .spyOn(encephalonClient.neuron, 'resetAllMemories')
       .mockResolvedValue(outcome({ deleted_memories: 7 }));
-    vi.spyOn(telencephalonClient, 'getIdentity').mockResolvedValue({
+    vi.spyOn(encephalonClient, 'getIdentity').mockResolvedValue({
       identified: true,
       persona: 'persona-x',
       principal: 'p1',
       device: 'd1',
       personas: [],
-    } as Awaited<ReturnType<typeof telencephalonClient.getIdentity>>);
+    } as Awaited<ReturnType<typeof encephalonClient.getIdentity>>);
 
     render(<MemoryResetCard />);
     await openDialog(user, 4);
@@ -165,7 +165,7 @@ describe('MemoryResetCard（分格清理）', () => {
   it('英文那句（RESET ALL）在记忆格也能触发 ⇒ 英文界面下不用打中文', async () => {
     const user = userEvent.setup();
     const reset = vi
-      .spyOn(telencephalonClient.neuron, 'resetAllMemories')
+      .spyOn(encephalonClient.neuron, 'resetAllMemories')
       .mockResolvedValue(outcome());
 
     render(<MemoryResetCard />);

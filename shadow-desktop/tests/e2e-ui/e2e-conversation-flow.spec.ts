@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { TEST_CONFIG } from './config';
-import { requireTelencephalon } from './e2e-strict';
+import { requireEncephalon } from './e2e-strict';
 
-const TELENCEPHALON_URL = TEST_CONFIG.TELENCEPHALON_URL;
+const ENCEPHALON_URL = TEST_CONFIG.ENCEPHALON_URL;
 const FULL_STACK = process.env.SHADOW_FULL_STACK === '1';
 
 test.describe('Complete E2E: Conversation Flow', () => {
@@ -14,9 +14,9 @@ test.describe('Complete E2E: Conversation Flow', () => {
   });
 
   test('发送消息并验证响应', async ({ page }) => {
-    await requireTelencephalon();
+    await requireEncephalon();
     // 1. 创建对话
-    const createConvResponse = await page.request.post(`${TELENCEPHALON_URL}/shadow/v1/conversations`, {
+    const createConvResponse = await page.request.post(`${ENCEPHALON_URL}/shadow/v1/conversations`, {
       data: {},
     });
     expect(createConvResponse.ok()).toBeTruthy();
@@ -25,14 +25,14 @@ test.describe('Complete E2E: Conversation Flow', () => {
 
     // 2. 发送消息
     const sendResponse = await page.request.post(
-      `${TELENCEPHALON_URL}/shadow/v1/conversations/${conv.id}/messages:stream`,
+      `${ENCEPHALON_URL}/shadow/v1/conversations/${conv.id}/messages:stream`,
       { data: { text: '你好' } }
     );
 
     // 3. 验证响应
     // ⚠️⚠️ **原来这里是 `if (sendResponse.ok()) { … } else { 只断言「错误体非空」 }`**
     //    ⇒ ⇒ 端脑 502 ⇒ ⇒ 这条测试照样绿 ⇒ ⇒ 「失败长得像成功」。
-    //    ⇒ ⇒ 端脑可达已经由 `requireTelencephalon()` 断言过 ⇒ ⇒ 502 就是真失败。
+    //    ⇒ ⇒ 端脑可达已经由 `requireEncephalon()` 断言过 ⇒ ⇒ 502 就是真失败。
     const text = await sendResponse.text();
     expect(sendResponse.status(), `发消息失败：${text.slice(0, 300)}`).toBe(200);
     expect(text).toBeTruthy();
@@ -46,9 +46,9 @@ test.describe('Complete E2E: Conversation Flow', () => {
   });
 
   test('验证所有 lobe 可达性', async ({ page }) => {
-    await requireTelencephalon();
+    await requireEncephalon();
     // 获取所有 lobe
-    const agentsResponse = await page.request.get(`${TELENCEPHALON_URL}/api/telencephalon/agents`);
+    const agentsResponse = await page.request.get(`${ENCEPHALON_URL}/api/encephalon/agents`);
     expect(agentsResponse.ok()).toBeTruthy();
     const agents = await agentsResponse.json();
 
@@ -74,9 +74,9 @@ test.describe('Complete E2E: Conversation Flow', () => {
   });
 
   test('验证端脑可达时对话必须成功（失败不许被原谅）', async ({ page }) => {
-    await requireTelencephalon();
+    await requireEncephalon();
     // 创建对话
-    const createConvResponse = await page.request.post(`${TELENCEPHALON_URL}/shadow/v1/conversations`, {
+    const createConvResponse = await page.request.post(`${ENCEPHALON_URL}/shadow/v1/conversations`, {
       data: {},
     });
     expect(createConvResponse.ok()).toBeTruthy();
@@ -84,7 +84,7 @@ test.describe('Complete E2E: Conversation Flow', () => {
 
     // 发送消息到可能不可达的 lobe
     const sendResponse = await page.request.post(
-      `${TELENCEPHALON_URL}/shadow/v1/conversations/${conv.id}/messages:stream`,
+      `${ENCEPHALON_URL}/shadow/v1/conversations/${conv.id}/messages:stream`,
       { data: { text: '测试消息' } }
     );
 
@@ -92,14 +92,14 @@ test.describe('Complete E2E: Conversation Flow', () => {
     //    ⇒ ⇒ 它**什么都没验**（成功路径整段 if 不执行）
     //    ⇒ ⇒ 而且它把「端脑不可达」当成**预期**（注释里写着 expected）
     //    ⇒ ⇒ 「失败」被写进了这条测试的前提里。
-    //    ⇒ ⇒ 现在：端脑可达已被 `requireTelencephalon()` 断言过 ⇒ ⇒ 必须成功。
+    //    ⇒ ⇒ 现在：端脑可达已被 `requireEncephalon()` 断言过 ⇒ ⇒ 必须成功。
     const body = await sendResponse.text();
     expect(sendResponse.status(), `发消息失败：${body.slice(0, 300)}`).toBe(200);
     expect(body.length).toBeGreaterThan(0);
   });
 
   test('验证对话页面错误显示', async ({ page }) => {
-    await requireTelencephalon();
+    await requireEncephalon();
     await page.goto('/conversation');
     await page.waitForLoadState('networkidle');
 

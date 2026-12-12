@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { telencephalonClient } from '@/lib/telencephalonClient';
+import { encephalonClient } from '@/lib/encephalonClient';
 import {
   AGENT_CAPABILITY_FALLBACK_LABELS,
   normalizeRequiredCapabilities,
@@ -12,7 +12,7 @@ import {
  *
  * ## 词表从哪来
  *
- * ⚠️ **端脑是单一真源**（`GET /api/telencephalon/lobes/capability-defaults`
+ * ⚠️ **端脑是单一真源**（`GET /api/encephalon/lobes/capability-defaults`
  * 把合法能力词一起回来）⇒ ⇒ 端脑加了新能力，这里自动多一项；客户端**不
  * 自己造词**（端脑那边是**严格词表**：不认识的词**整个拒绝**）。
  *
@@ -36,7 +36,7 @@ export function AgentCapabilityPicker({
     let cancelled = false;
     (async () => {
       try {
-        const view = await telencephalonClient.getCapabilityDefaults();
+        const view = await encephalonClient.getCapabilityDefaults();
         if (cancelled) return;
         setCapabilities(view.capabilities ?? []);
       } catch (e) {

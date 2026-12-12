@@ -20,7 +20,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../generated/l10n/app_localizations.dart';
-import '../../providers/telencephalon_provider.dart';
+import '../../providers/encephalon_provider.dart';
 import '../../asr_engine.dart';
 import '../../services/benchmark/device_benchmark.dart';
 import '../../tts_engine.dart';
@@ -59,7 +59,7 @@ class _ModelBenchmarkSheetState extends ConsumerState<ModelBenchmarkSheet> {
   DeviceBenchmarkRunner _buildRunner() {
     final injected = widget.runner;
     if (injected != null) return injected;
-    final client = ref.read(telencephalonClientProvider);
+    final client = ref.read(encephalonClientProvider);
     return DeviceBenchmarkRunner(
       neuronPort: () => TtsEngine.runtimeNeuronPort?.call() ?? 0,
       doorHeaders: AsrEngine.doorHeaders,

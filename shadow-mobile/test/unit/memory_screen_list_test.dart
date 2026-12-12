@@ -140,7 +140,7 @@ void main() {
         },
         {
           'id': 'r1',
-          'uri': 'telencephalon:mcp:weather',
+          'uri': 'encephalon:mcp:weather',
           'content': 'weather MCP 服务器',
           'dimension': 'Resources',
           'created_at': '2026-12-05T00:00:00Z',

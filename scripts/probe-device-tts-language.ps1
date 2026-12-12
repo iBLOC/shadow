@@ -24,7 +24,7 @@ param(
   [string]$HostPort = '44998',
   [string]$English = 'The tribal chieftain called for the boy to come closer.',
   [string]$Chinese = '今天天气不错，我们一起出去走走吧。',
-  [switch]$SkipTelencephalonLeg,
+  [switch]$SkipEncephalonLeg,
   [switch]$SkipPull
 )
 
@@ -221,12 +221,12 @@ Write-Host ("status=$code4 " + $(if ($m4) { "bytes=$($m4.bytes) peak=$($m4.peak)
 if ($code4 -ne '200' -or -not $m4 -or $m4.peak -lt 100) { Bad '中文那一路没声音 ⇒ ⇒ 红（老行为变了）' }
 else { Write-Host '✔ 中文 ⇒ ⇒ 老行为不变' -ForegroundColor Green }
 
-if (-not $SkipTelencephalonLeg) {
+if (-not $SkipEncephalonLeg) {
   Write-Host ''
   Write-Host '=== ❻ 端脑面（App 真正走的那条路）⇒ ⇒ 英文也有声音 ===' -ForegroundColor Cyan
-  $wav5 = Join-Path $tmp 'en-telencephalon.wav'
+  $wav5 = Join-Path $tmp 'en-encephalon.wav'
   $body5 = '{"text":"' + $English + '","language":"en"}'
-  $code5 = Post-Endpoint '/api/telencephalon/voice/synthesize' $body5 $wav5
+  $code5 = Post-Endpoint '/api/encephalon/voice/synthesize' $body5 $wav5
   $m5 = Measure-Wav $wav5
   Write-Host ("status=$code5 " + $(if ($m5) { "bytes=$($m5.bytes) peak=$($m5.peak) rms=$([Math]::Round($m5.rms,1))" } else { 'body=<不是 WAV>' }))
   if ($code5 -ne '200') { Bad "端脑面英文不是 200（是 $code5）⇒ ⇒ 红" }

@@ -19,7 +19,7 @@ import {
   parseFlowDefinition,
   unboundBranchErrors,
 } from '../../src/pages/WorkflowStudioPage';
-import { telencephalonClient } from '../../src/lib/telencephalonClient';
+import { encephalonClient } from '../../src/lib/encephalonClient';
 
 /**
  * ⚠️ **canonical 的节点目录**（2026-11-27 这一刀）：画布**照着端脑给的目录**画
@@ -29,12 +29,12 @@ import { telencephalonClient } from '../../src/lib/telencephalonClient';
  *   ⇒ ⇒ 与服务端那 16 种**零重叠**⇒ ⇒ 用户画的图服务端根本不认。
  */
 
-vi.mock('../../src/lib/telencephalonClient', async (importOriginal) => {
+vi.mock('../../src/lib/encephalonClient', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('../../src/lib/telencephalonClient')>();
+    await importOriginal<typeof import('../../src/lib/encephalonClient')>();
   return {
     ...actual,
-    telencephalonClient: {
+    encephalonClient: {
       getFlowSchema: vi.fn(),
       createFlow: vi.fn(),
       runFlow: vi.fn(),
@@ -42,7 +42,7 @@ vi.mock('../../src/lib/telencephalonClient', async (importOriginal) => {
   };
 });
 
-const mocked = telencephalonClient as unknown as {
+const mocked = encephalonClient as unknown as {
   getFlowSchema: ReturnType<typeof vi.fn>;
   createFlow: ReturnType<typeof vi.fn>;
   runFlow: ReturnType<typeof vi.fn>;

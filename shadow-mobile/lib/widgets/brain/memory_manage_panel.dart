@@ -5,10 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../generated/l10n/app_localizations.dart';
 import '../../providers/memory_generation_provider.dart';
-import '../../providers/telencephalon_provider.dart';
+import '../../providers/encephalon_provider.dart';
 import '../../screens/memory_screen.dart';
 import '../../services/documents/documents_client.dart';
-import '../../services/telencephalon/telencephalon_client.dart';
+import '../../services/encephalon/encephalon_client.dart';
 import '../../theme/app_colors.dart';
 import '../glass_card.dart';
 import 'memory_rows_panel.dart';
@@ -95,7 +95,7 @@ class _MemoryManagePanelState extends ConsumerState<MemoryManagePanel> {
       _graphError = null;
     });
     try {
-      final client = ref.read(telencephalonClientProvider);
+      final client = ref.read(encephalonClientProvider);
       final view = await client.fetchMemoryGraph();
       if (!mounted) return;
       setState(() {

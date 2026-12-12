@@ -1,11 +1,11 @@
 /**
  * Hand-written shape tests for the highest-traffic endpoints. These
  * complement the auto-generated contract test by asserting that
- * response payloads match the TypeScript interfaces in `telencephalonClient.ts`
+ * response payloads match the TypeScript interfaces in `encephalonClient.ts`
  * — i.e. a server field rename is caught here even if the status code
  * is still 200.
  *
- * Each test is skipped with a console warning when telencephalon is
+ * Each test is skipped with a console warning when encephalon is
  * unreachable (e.g. CI web builds with no server). Set
  * `RUN_API_TESTS=force-fail` to escalate.
  */
@@ -59,19 +59,19 @@ async function probe<T>(
   return (await resp.json()) as T;
 }
 
-/** Skip every test in this file unless telencephalon is up. Hard-fails
+/** Skip every test in this file unless encephalon is up. Hard-fails
  *  in strict mode. */
 let serverUp = false;
 const setup = (async () => {
   const r = await checkServerReachable();
   serverUp = r.reachable;
   if (IS_STRICT && !r.reachable) {
-    throw new Error(`RUN_API_TESTS=force-fail but telencephalon unreachable: ${r.reason}`);
+    throw new Error(`RUN_API_TESTS=force-fail but encephalon unreachable: ${r.reason}`);
   }
   if (!r.reachable) {
     console.warn(
-      `\n[schemas] telencephalon not reachable on ${API_BASE_URL}; skipping shape tests. ` +
-        `reason: ${r.reason}\n  set SHADOW_TELENCEPHALON_URL or start the server.\n`,
+      `\n[schemas] encephalon not reachable on ${API_BASE_URL}; skipping shape tests. ` +
+        `reason: ${r.reason}\n  set SHADOW_ENCEPHALON_URL or start the server.\n`,
     );
   }
 })();
@@ -91,7 +91,7 @@ interface InstalledWasmList {
   entries: InstalledWasmEntry[];
 }
 
-describe('GET /api/telencephalon/admin/agents/installed', () => {
+describe('GET /api/encephalon/admin/agents/installed', () => {
   it('matches the InstalledWasmList contract', async (ctx) => {
     await setup;
     if (!serverUp) {
@@ -104,7 +104,7 @@ describe('GET /api/telencephalon/admin/agents/installed', () => {
     }
     const body = await probe<InstalledWasmList>(
       ctx,
-      '/api/telencephalon/admin/agents/installed',
+      '/api/encephalon/admin/agents/installed',
       { headers: authHeaders(true) },
     );
     expect(typeof body.count).toBe('number');
@@ -124,7 +124,7 @@ interface ThalamusSensorList {
   sensors: string[];
 }
 
-describe('GET /api/telencephalon/thalamus/preview/sensors', () => {
+describe('GET /api/encephalon/thalamus/preview/sensors', () => {
   it('returns { sensors: string[] }', async (ctx) => {
     await setup;
     if (!serverUp) {
@@ -133,7 +133,7 @@ describe('GET /api/telencephalon/thalamus/preview/sensors', () => {
     }
     const body = await probe<ThalamusSensorList>(
       ctx,
-      '/api/telencephalon/thalamus/preview/sensors',
+      '/api/encephalon/thalamus/preview/sensors',
     );
     expect(Array.isArray(body.sensors)).toBe(true);
     for (const name of body.sensors) {
@@ -148,7 +148,7 @@ interface HippocampusStats {
   pending_consolidations: number;
 }
 
-describe('GET /api/telencephalon/hippocampus/preview/stats', () => {
+describe('GET /api/encephalon/hippocampus/preview/stats', () => {
   it('matches the HippocampusStats contract', async (ctx) => {
     await setup;
     if (!serverUp) {
@@ -157,7 +157,7 @@ describe('GET /api/telencephalon/hippocampus/preview/stats', () => {
     }
     const body = await probe<HippocampusStats>(
       ctx,
-      '/api/telencephalon/hippocampus/preview/stats',
+      '/api/encephalon/hippocampus/preview/stats',
     );
     expect(typeof body.memory_count).toBe('number');
     expect(typeof body.graph_node_count).toBe('number');
@@ -180,7 +180,7 @@ interface NeuronModelsResponse {
   models: NeuronModelSummary[];
 }
 
-describe('GET /api/telencephalon/neuron/preview/models', () => {
+describe('GET /api/encephalon/neuron/preview/models', () => {
   it('matches the NeuronModelsResponse contract', async (ctx) => {
     await setup;
     if (!serverUp) {
@@ -189,7 +189,7 @@ describe('GET /api/telencephalon/neuron/preview/models', () => {
     }
     const body = await probe<NeuronModelsResponse>(
       ctx,
-      '/api/telencephalon/neuron/preview/models',
+      '/api/encephalon/neuron/preview/models',
     );
     expect(Array.isArray(body.models)).toBe(true);
     for (const m of body.models) {
@@ -214,7 +214,7 @@ interface SubsystemToken {
   expires_at_unix: number;
 }
 
-describe('POST /api/telencephalon/admin/token', () => {
+describe('POST /api/encephalon/admin/token', () => {
   it('returns a SubsystemToken with admin auth', async (ctx) => {
     await setup;
     if (!serverUp) {
@@ -227,7 +227,7 @@ describe('POST /api/telencephalon/admin/token', () => {
     }
     const body = await probe<SubsystemToken>(
       ctx,
-      '/api/telencephalon/admin/token',
+      '/api/encephalon/admin/token',
       {
         method: 'POST',
         headers: authHeaders(true),
@@ -259,30 +259,30 @@ describe('GET /healthz (公开健康面 —— `/health` 在**读门后** ⇒ �
   }, 15_000);
 });
 
-interface TelencephalonStatusResponse {
-  // Fields emitted by telencephalon's health endpoint; we only assert
+interface EncephalonStatusResponse {
+  // Fields emitted by encephalon's health endpoint; we only assert
   // shape, not specific keys, so server-side additions don't break us.
   [k: string]: unknown;
 }
 
-describe('TelencephalonStatusPage lives /api/telencephalon/status|logs', () => {
-  it('GET /api/telencephalon/status returns a JSON object', async (ctx) => {
+describe('EncephalonStatusPage lives /api/encephalon/status|logs', () => {
+  it('GET /api/encephalon/status returns a JSON object', async (ctx) => {
     await setup;
     if (!serverUp) {
       ctx.skip(); // server absent — report as skipped, not passed
       return;
     }
-    const body = await probe<TelencephalonStatusResponse>(ctx, '/api/telencephalon/status');
+    const body = await probe<EncephalonStatusResponse>(ctx, '/api/encephalon/status');
     expect(typeof body).toBe('object');
   }, 15_000);
 
-  it('GET /api/telencephalon/logs returns a JSON object', async (ctx) => {
+  it('GET /api/encephalon/logs returns a JSON object', async (ctx) => {
     await setup;
     if (!serverUp) {
       ctx.skip(); // server absent — report as skipped, not passed
       return;
     }
-    const body = await probe<TelencephalonStatusResponse>(ctx, '/api/telencephalon/logs');
+    const body = await probe<EncephalonStatusResponse>(ctx, '/api/encephalon/logs');
     expect(typeof body).toBe('object');
   }, 15_000);
 });

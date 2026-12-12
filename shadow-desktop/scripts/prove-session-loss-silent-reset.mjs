@@ -16,7 +16,7 @@
  * ## 为什么用 web 形态
  *
  * web 形态与 Tauri 形态**是同一份 `src/`**（`platform.ts` 只切 Tauri 专属能力）
- * ⇒ ⇒ 这里跑的就是真 React 代码、真 `telencephalonClient`、真 HTTP、真 SSE、真 localStorage。
+ * ⇒ ⇒ 这里跑的就是真 React 代码、真 `encephalonClient`、真 HTTP、真 SSE、真 localStorage。
  * ⚠️ 但**浏览器形态 ≠ Tauri 真机窗口** ⇒ 读数只覆盖「客户端这一侧」。
  *
  * ## 四种模式（同一段客户端代码，四种输入）

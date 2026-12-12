@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 /**
  * AI SDK 那条路的**客户端工具清单**。
  *
- * ⚠️ 这条路今天**零消费方**（`useTelencephalonChat` 不被引用），所以它坏掉了
+ * ⚠️ 这条路今天**零消费方**（`useEncephalonChat` 不被引用），所以它坏掉了
  * 也不会有任何现网故障 —— 但它一旦被接上，**工具清单必须和
  * `ConversationPage` 那条路完全一样**。
  *
@@ -18,11 +18,11 @@ const { streamMessage } = vi.hoisted(() => ({
   streamMessage: vi.fn(),
 }));
 
-vi.mock('../telencephalonClient', () => ({
-  telencephalonClient: { streamMessage },
+vi.mock('../encephalonClient', () => ({
+  encephalonClient: { streamMessage },
 }));
 
-import { createTelencephalonChatTransport } from '../aiSdkTelencephalonTransport';
+import { createEncephalonChatTransport } from '../aiSdkEncephalonTransport';
 import { desktopClientTools, toOpenAiTools } from '../clientTools';
 
 async function* emptyEventStream() {
@@ -36,7 +36,7 @@ describe('AI SDK 路的客户端工具清单', () => {
   });
 
   async function sendOne(text: string) {
-    const transport = createTelencephalonChatTransport({ conversationId: 'conv-1' });
+    const transport = createEncephalonChatTransport({ conversationId: 'conv-1' });
     await transport.sendMessages({
       messages: [{ role: 'user', content: text }],
       abortSignal: undefined,

@@ -158,7 +158,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     // （`local_chat_view.dart` 的 `A2uiSurfacesBlock`）⇒ ⇒ 一个页面。
     // ⇒ ⇒ 能力**零损失**：面板能给的只有 `tasks`／`agents` 两个视图，而端脑
     // 在 AG-UI 路里对**同样两个视图**用**同一套** `a2ui::render_view` 产出
-    // （`telencephalon/src/api/shadow/agui.rs`），且**关键词兜底**同样生效
+    // （`encephalon/src/api/shadow/agui.rs`），且**关键词兜底**同样生效
     // （「我的任务」⇒ tasks）⇒ ⇒ 用户在**对话框**里说一句就出面
     // ⇒ ⇒ 而且**这一条还记会话**（面板那条不记）。
 

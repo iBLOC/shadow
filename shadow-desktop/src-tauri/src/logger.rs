@@ -108,7 +108,7 @@ pub fn log_startup_diagnostics() {
 
     // 环境变量
     // Aliases: CORTEX_SKIP_NEURON / CORTEX_PORT kept for backwards
-    // compatibility with scripts that pre-date the 2026-09 telencephalon
+    // compatibility with scripts that pre-date the 2026-09 encephalon
     // rename. The TELE_* names are canonical going forward.
     for (key, value) in [
         (

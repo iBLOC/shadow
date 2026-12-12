@@ -1,7 +1,7 @@
 # MSVC 链接器在「模块太多」时，报 LNK1140：
 #   LNK1140: too many modules for program; use /DEBUG to remove references
 #
-# 桌面端这条链（telencephalon + hippocampus + prefrontal + neuron/candle
+# 桌面端这条链（encephalon + hippocampus + prefrontal + neuron/candle
 # + lance/datafusion）的对象模块数量已经越线 ⇒ ⇒ 撞上的是 **cdylib**
 # （encephalon 的 .so、桌面端自己的 .so）⇒ ⇒ 所以 /DEBUG 要留着。
 #
