@@ -107,7 +107,7 @@ const String endpointNotConfiguredMessage = 'endpoint not configured';
 ///    只从**错误体**派生 ⇒ ⇒ 形状与端脑的规范错误体**逐字同款**
 ///    （`{"error":{"code":5030,…}}`）⇒ ⇒ 派生走**同一条**通路。
 /// ⚠️ **5030 = `config_error`** —— 与端脑自己的族映表一致
-///    （`telencephalonFailureKind`：5030 ⇒ `FailureKind.notConfigured`）。
+///    （`encephalonFailureKind`：5030 ⇒ `FailureKind.notConfigured`）。
 const String endpointNotConfiguredBody =
     '{"error":{"code":5030,"message":"endpoint not configured"}}';
 

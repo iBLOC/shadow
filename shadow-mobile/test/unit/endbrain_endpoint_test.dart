@@ -26,20 +26,20 @@ void main() {
   group('端脑面地址：没有「默认端口」', () {
     test('两个 client 的默认地址**同源**且都是「未配置」（不是任何端口）', () {
       expect(PrefrontalClient.defaultBaseUrl, unconfiguredEndpoint);
-      expect(TelencephalonClient.defaultBaseUrl, unconfiguredEndpoint);
+      expect(EncephalonClient.defaultBaseUrl, unconfiguredEndpoint);
       expect(unconfiguredEndpoint, isEmpty);
       expect(unconfiguredEndpoint, isNot(contains('60080')));
       expect(isEndpointConfigured(PrefrontalClient.defaultBaseUrl), isFalse);
-      expect(isEndpointConfigured(TelencephalonClient.defaultBaseUrl), isFalse);
+      expect(isEndpointConfigured(EncephalonClient.defaultBaseUrl), isFalse);
     });
 
     test('两个 client 新建时都**没有地址**（不回落任何端口）', () {
       expect(PrefrontalClient().baseUrl, isEmpty);
-      expect(TelencephalonClient().baseUrl, isEmpty);
+      expect(EncephalonClient().baseUrl, isEmpty);
     });
 
     test('端脑 client 没配地址时：请求**明确报错**（族码归「没配」）', () async {
-      final client = TelencephalonClient();
+      final client = EncephalonClient();
       Object? caught;
       try {
         await client.health();
@@ -47,12 +47,12 @@ void main() {
         caught = e;
       }
 
-      expect(caught, isA<TelencephalonException>());
+      expect(caught, isA<EncephalonException>());
       expect(caught.toString(), contains('not configured'));
       // ⇒ ⇒ 族码归到「没配」那一族 ⇒ ⇒ 界面显示「没配」而不是「读不到」。
       final code =
-          caught is TelencephalonException ? caught.code : null;
-      expect(telencephalonFailureKind(code), FailureKind.notConfigured);
+          caught is EncephalonException ? caught.code : null;
+      expect(encephalonFailureKind(code), FailureKind.notConfigured);
     });
 
     test('前额叶 client 没配地址时：请求**明确报错**（族码归「没配」）', () async {
