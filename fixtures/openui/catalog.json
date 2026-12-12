@@ -1,0 +1,84 @@
+{
+  "comment": "OpenUI Lang 组件目录 —— 跨端**一份真相**（移动端 Dart ＋ 桌面端 TS 都从这里长出来）。",
+  "caveat": [
+    "⚠️ 这份是「业务组件」的真相（名字 / 字段 / 必填 / 词表 / 给模型看的描述）。",
+    "⚠️ 协议层（解析器）的真相在**官方** @openuidev/lang-core 1.3.0 —— 移动端用等价的纯 Dart 移植（vendor 在 shadow-mobile/third_party/ai_sdk_openui），",
+    "   ⇒ ⇒ 两者的等价性由父仓 scripts/check-openui-port-parity.mjs 逐条对拍钉着。",
+    "⚠️ 词表与移动端 A2UI 那份（shadow-mobile/lib/services/a2ui/shadow_catalog.dart）**必须一致** ⇒ ⇒ 由 scripts/check-openui-catalog.mjs 钉着。",
+    "⚠️ 描述文字是**给模型看的** ⇒ ⇒ 改它就改了模型的输入 ⇒ ⇒ 桌面端那份（catalog.tsx）必须逐字跟着改。"
+  ],
+  "root": "TaskCard",
+  "components": [
+    {
+      "name": "TaskCard",
+      "description": "One concrete task on the task board. Use it for a task, a to-do item or work item — with its title, an optional description, its lifecycle status (pending, in_progress, completed, cancelled, overdue) and its priority (low, medium, high).",
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": false
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": false,
+          "enum": "task_status"
+        },
+        {
+          "name": "priority",
+          "type": "string",
+          "required": false,
+          "enum": "task_priority"
+        }
+      ]
+    },
+    {
+      "name": "AgentStatusIndicator",
+      "description": "The live status of one agent or brain lobe. Use it to report which agent is working, its status (idle, thinking, executing, error, unknown) and an optional one-line message.",
+      "props": [
+        {
+          "name": "agentName",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": false,
+          "enum": "agent_status"
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "vocab": {
+    "task_status": [
+      "pending",
+      "in_progress",
+      "completed",
+      "cancelled",
+      "overdue"
+    ],
+    "task_priority": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "agent_status": [
+      "idle",
+      "thinking",
+      "executing",
+      "error",
+      "unknown"
+    ]
+  }
+}

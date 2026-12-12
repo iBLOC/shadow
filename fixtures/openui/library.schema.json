@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "TaskCard": {
+      "$ref": "#/$defs/TaskCard"
+    },
+    "AgentStatusIndicator": {
+      "$ref": "#/$defs/AgentStatusIndicator"
+    }
+  },
+  "required": [
+    "TaskCard",
+    "AgentStatusIndicator"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "TaskCard": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "in_progress",
+            "completed",
+            "cancelled",
+            "overdue"
+          ]
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "additionalProperties": false,
+      "id": "TaskCard",
+      "description": "One concrete task on the task board. Use it for a task, a to-do item or work item — with its title, an optional description, its lifecycle status (pending, in_progress, completed, cancelled, overdue) and its priority (low, medium, high)."
+    },
+    "AgentStatusIndicator": {
+      "type": "object",
+      "properties": {
+        "agentName": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "idle",
+            "thinking",
+            "executing",
+            "error",
+            "unknown"
+          ]
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "agentName"
+      ],
+      "additionalProperties": false,
+      "id": "AgentStatusIndicator",
+      "description": "The live status of one agent or brain lobe. Use it to report which agent is working, its status (idle, thinking, executing, error, unknown) and an optional one-line message."
+    }
+  }
+}

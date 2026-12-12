@@ -1,0 +1,31 @@
+name: open_intelligent_ui_core
+description: "Core of the Open Intelligent UI Flutter renderer: layout, text, controls, charts and tables, with no map, web view, TeX or chat dependency."
+version: 3.1.0
+homepage: https://github.com/codenameakshay/ai_sdk_dart
+repository: https://github.com/codenameakshay/ai_sdk_dart
+
+# ⚠️ **这一份是 vendor 副本**（2026-12-10 由 shadow-mobile 认领）
+# 上游：https://github.com/codenameakshay/ai_sdk_dart @ 3.1.0（pub.dev，2026-11-11 发布）
+# 为什么 vendor 而不是 pub 依赖：本机 `flutter pub add open_intelligent_ui_core` 会挂在
+#   `Got TLS error trying to find package ... at https://pub.dev`（pub.dev 不可达）；
+#   而它的运行时依赖（ai_sdk_openui / intl / path_parsing）本机缓存已有
+#   ⇒ ⇒ 用 path 依赖 + 离线解析就能真接上。
+# 与上游的差异**只有这几处**（源码**一字未改**）：
+#   ❶ 删掉 `dev_dependencies`（flutter_test）—— 对**使用方**没有任何作用。
+#   ❷ 删掉 `resolution: workspace` —— 它要求上游 monorepo 的 workspace 布局。
+#   ❸ 删掉 `tool/`（上游自己的图标生成脚本）。
+# ⚠️ **依赖 `ai_sdk_openui: ^3.1.0`（hosted）在这里是悬空的** ⇒ ⇒ 本仓
+#    `pubspec.yaml` 用 `dependency_overrides` 把它指到同仓的 vendor 副本
+#    （third_party/ai_sdk_openui）⇒ ⇒ 离线解析时不会去碰 pub.dev。
+# 许可：MIT（见 LICENSE）。
+
+environment:
+  sdk: ^3.11.1
+  flutter: ">=3.41.3"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  ai_sdk_openui: ^3.1.0
+  intl: ^0.20.2
+  path_parsing: ^1.1.0

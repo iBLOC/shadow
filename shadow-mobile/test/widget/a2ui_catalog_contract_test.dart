@@ -123,7 +123,9 @@ void main() {
 
     test('发布契约**接受**端脑真字节里的每一个业务组件', () {
       final business = componentsOfRealBytes()
-          .where((c) => c['catalogId'] == shadowCatalogId)
+          // ⚠️ 组件级目录键 = 官方 v1.0 的**正规写法** `@catalogId`（带 @）
+          //    —— 与端脑 `a2ui_v1.rs` **逐字一致**。
+          .where((c) => c['@catalogId'] == shadowCatalogId)
           .toList();
       expect(business, isNotEmpty, reason: '真字节里至少要有一个业务组件');
 

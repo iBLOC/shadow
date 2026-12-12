@@ -1,0 +1,94 @@
+{
+  "comment": "官方 TS 解析器（@openuidev/lang-core 1.3.0）与移动端 vendor 的 Dart 移植\n（ai_sdk_openui 3.1.0）**逐条对拍**用的用例集。\n\n⚠️ library 用的是 `fixtures/openui/library.schema.json`（由 `fixtures/openui/catalog.json`\n   投影而来 ⇒ ⇒ 两端吃**同一份** schema ⇒ ⇒ 差异只可能来自**解析器**。\n⚠️ 每条用例覆盖协议的一个面（位置参数／命名参数／截断／未知组件／必填缺失／\n   状态声明／未解析引用／孤儿语句／转义／类型不符／查询／变更／空程序／双根／\n   **没有 root** …）⇒ ⇒ 少一条 ⇒ ⇒ 那一格就没人钉了。",
+  "library": "library.schema.json",
+  "cases": [
+    {
+      "id": "A-basic",
+      "text": "root = TaskCard(\"Ship the release\", \"cut the tag\", \"in_progress\", \"high\")"
+    },
+    {
+      "id": "B-two-statements",
+      "text": "root = TaskCard(\"One\", null, \"pending\", \"low\")\nother = TaskCard(\"Two\", null, \"pending\", \"low\")"
+    },
+    {
+      "id": "C-named-args",
+      "text": "root = TaskCard(title: \"Named\", status: \"overdue\")"
+    },
+    {
+      "id": "D-truncated",
+      "text": "root = TaskCard(\"Half"
+    },
+    {
+      "id": "E-unknown-component",
+      "text": "root = NotAComponent(\"x\")"
+    },
+    {
+      "id": "F-missing-required",
+      "text": "root = TaskCard(null, \"only desc\")"
+    },
+    {
+      "id": "G-state-decl",
+      "text": "$count = 3\nroot = TaskCard(\"Task\", \"n\", \"pending\", \"medium\")"
+    },
+    {
+      "id": "H-unresolved-ref",
+      "text": "root = TaskCard(missingRef, \"n\", \"pending\", \"medium\")"
+    },
+    {
+      "id": "I-orphan",
+      "text": "orphan = TaskCard(\"O\", null, \"pending\", \"low\")\nroot = TaskCard(\"R\", null, \"pending\", \"low\")"
+    },
+    {
+      "id": "J-agentstatus",
+      "text": "root = AgentStatusIndicator(\"frontal-lobe\", \"thinking\", \"working\")"
+    },
+    {
+      "id": "K-agentstatus-partial",
+      "text": "root = AgentStatusIndicator(\"frontal-lobe\")"
+    },
+    {
+      "id": "L-escapes",
+      "text": "root = TaskCard(\"He said \\\"hi\\\"\", \"line1\\nline2\", \"pending\", \"low\")"
+    },
+    {
+      "id": "M-type-mismatch",
+      "text": "root = TaskCard(42, \"n\", \"pending\", \"medium\")"
+    },
+    {
+      "id": "N-positional-omit",
+      "text": "root = TaskCard(\"OnlyTitle\")"
+    },
+    {
+      "id": "O-multi-statement",
+      "text": "$a = 1\n$b = 2\nroot = TaskCard(\"X\", \"y\", \"pending\", \"medium\")"
+    },
+    {
+      "id": "P-query",
+      "text": "$q = @Query(search, term: \"x\")\nroot = TaskCard(\"Q\", \"y\", \"pending\", \"medium\")"
+    },
+    {
+      "id": "Q-mutation",
+      "text": "m = Mutation(\"doThing\", arg: 1)\nroot = TaskCard(\"M\", \"y\", \"pending\", \"medium\")"
+    },
+    {
+      "id": "R-empty",
+      "text": ""
+    },
+    {
+      "id": "S-two-roots",
+      "text": "root = TaskCard(\"One\", null, \"pending\", \"low\")\nroot2 = TaskCard(\"Two\", null, \"pending\", \"low\")"
+    },
+    {
+      "id": "T-no-root-only",
+      "text": "orphan = TaskCard(\"O\", null, \"pending\", \"low\")"
+    },
+    {
+      "id": "U-excess-args",
+      "text": "root = TaskCard(\"T\", \"d\", \"pending\", \"medium\", \"extra\")"
+    },
+    {
+      "id": "V-bad-enum",
+      "text": "root = TaskCard(\"T\", \"d\", \"not_a_status\", \"medium\")"
+    }
+  ]
+}

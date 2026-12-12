@@ -24,9 +24,19 @@ class _StubIdentity extends IdentityNotifier {
 class _FakeRecorder extends PcmAudioRecorder {
   @override
   // ⚠️ **签名必须跟产品面那个逐字一致** —— `PcmAudioRecorder.startRecording`
-  // ⚠️ 多了 `source` 这一档（回声取证要逐档音源）⇒ ⇒ 假类少写一个具名参数
-  // ⚠️ ⇒ ⇒ **覆盖不成立 ⇒ ⇒ 编译期就红**（2026-12-08 真撞：全量才抓到）。
-  Future<bool> startRecording({String? source}) async => true;
+  // ⚠️ 有**三个**具名参数：`source`（回声取证要逐档音源）／`aec`
+  // ⚠️ （回声消除）／`aecDelayFrames`（参考延后多少帧）⇒ ⇒ 假类少写一个
+  // ⚠️ 具名参数 ⇒ ⇒ **覆盖不成立 ⇒ ⇒ 编译期就红**。
+  //
+  // ⚠️ **同一个病犯了第二次** —— 2026-12-08 为 `source` 修过一次（那次
+  // ⚠️ 是「全量才抓到」）；2026-12-09 产品面为 WebRTC APM 那一刀**又**加了
+  // ⚠️ `aec`／`aecDelayFrames` ⇒ ⇒ 假类**又**没跟上 ⇒ ⇒ 同一个文件
+  // ⚠️ **加载期就红** ⇒ ⇒ 那一族断言**一条都没跑** ⇒ ⇒ 2026-12-10 补齐。
+  Future<bool> startRecording({
+    String? source,
+    bool? aec,
+    int? aecDelayFrames,
+  }) async => true;
 
   @override
   Future<Uint8List?> stopRecording() async => Uint8List.fromList([1, 2, 3]);

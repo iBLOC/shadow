@@ -25,7 +25,7 @@
           {
             "id": "task0",
             "component": "TaskCard",
-            "catalogId": "https://raw.githubusercontent.com/iBLOC/shadow/main/a2ui/catalogs/v1/catalog.json",
+            "@catalogId": "https://raw.githubusercontent.com/iBLOC/shadow/main/a2ui/catalogs/v1/catalog.json",
             "title": "写周报",
             "description": "本周进展汇总",
             "status": "in_progress",

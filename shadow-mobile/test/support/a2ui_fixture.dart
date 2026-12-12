@@ -209,8 +209,19 @@ Map<String, Object?> a2aTextEventOf(String text) {
 /// ❶ **负控**：把组件 id 换成不合规的（带连字符）⇒ ⇒ 官方 SDK **必须拒**
 ///    （v1.0 的 id 形状是 `[XID_Start_][XID_Continue]*` ⇒ **连字符不行**）。
 /// ❷ **叶区面板**：共享 fixture 里没有 `AgentStatusIndicator` 那张面
-///    ⇒ ⇒ 这里现拼一份（目录用 **`catalogId`** 点名 —— 不是 `@catalogId`：
-///    v1.0 只认 `@path` / `@call` 两个保留键）。
+///    ⇒ ⇒ 这里现拼一份（目录用 **`@catalogId`** 点名 —— 与端脑
+///    `a2ui_v1.rs` 的写法**逐字一致** ⇒ ⇒ 两端吃同一批字节）。
+///
+/// ⚠️ **为什么是 `@catalogId`（带 @）** —— 官方 v1.0 的组件级目录键是
+///    **四个信封 mixin 键之一**（`@catalogId` / `@metadata` /
+///    `@accessibility` / `@checks`）⇒ ⇒ 官方 a2ui_core 0.10.0 的
+///    `ComponentCommon` schema 里就是 `"@catalogId"`，
+///    `ComponentModel.toJson()` 在 v1.0 面上也吐这个键
+///    ⇒ ⇒ 裸 `catalogId` 退成 **legacy 双读**兜底（TODO(#4082) 待删）。
+///
+/// ⚠️ **两种写法不许同时**写在一个组件上（官方会报
+///    「cannot specify both」⇒ ⇒ **整条消息被拒**，不是被忽略）
+///    ⇒ ⇒ 那一条由 `a2ui_contract_test.dart` 的负控钉。
 Map<String, Object?> conformantTasksMessage({
   String surfaceId = 'shadow.tasks',
 }) {
@@ -233,7 +244,11 @@ Map<String, Object?> conformantTasksMessage({
         <String, Object?>{
           'id': 'task0',
           'component': 'TaskCard',
-          'catalogId': shadowCatalogId,
+          // ⚠️ 组件级目录键 = 官方 v1.0 的**正规写法** `@catalogId`（带 @）
+          //    —— 与端脑 `a2ui_v1.rs` **逐字一致**（官方 a2ui_core 0.10.0
+          //    的 ComponentCommon schema 与 ComponentModel.toJson() 都用它；
+          //    裸 `catalogId` 退成 legacy 双读兜底，TODO(#4082) 待删）。
+          '@catalogId': shadowCatalogId,
           'title': '写周报',
           'description': '本周进展汇总',
           'status': 'in_progress',
@@ -266,7 +281,7 @@ String conformantTasksSse({String surfaceId = 'shadow.tasks'}) {
 
 /// 合规的 v1.0 **叶区面板**（`AgentStatusIndicator` 那一个自建组件）。
 ///
-/// ⚠️ 目录用 `catalogId` 点名（不是 `@catalogId`）⇒ ⇒ 它走**自建目录**
+/// ⚠️ 目录用 **`@catalogId`** 点名（与端脑一致）⇒ ⇒ 它走**自建目录**
 /// ⇒ ⇒ 标准组件（`Column`）走**面的默认目录**（官方基础目录）。
 Map<String, Object?> conformantAgentsMessage({
   String surfaceId = 'shadow.agents',
@@ -285,7 +300,7 @@ Map<String, Object?> conformantAgentsMessage({
         <String, Object?>{
           'id': 'a0',
           'component': 'AgentStatusIndicator',
-          'catalogId': shadowCatalogId,
+          '@catalogId': shadowCatalogId,
           'agentName': 'parietal',
           'status': 'unknown',
           'message': 'not probed',
@@ -293,7 +308,7 @@ Map<String, Object?> conformantAgentsMessage({
         <String, Object?>{
           'id': 'a1',
           'component': 'AgentStatusIndicator',
-          'catalogId': shadowCatalogId,
+          '@catalogId': shadowCatalogId,
           'agentName': 'frontal',
           'status': 'idle',
         },
