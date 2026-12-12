@@ -8,7 +8,7 @@ import {
 
 describe('脑面在线判据 —— 404 不作数（2026-12-10 随机端口那一刀 ＋ 用户前提纠正）', () => {
   it('探的是脑面**真实存在**的路由', () => {
-    expect(BRAIN_FACE_PROBE_PATH).toBe('/api/telencephalon/status');
+    expect(BRAIN_FACE_PROBE_PATH).toBe('/api/encephalon/status');
     // ⚠️ **不许**用 /healthz 判 —— 那条路由**只有独立大脑 server 才有**
     //    ⇒ ⇒ 进程内的脑面对它回 404 **是正常的** ⇒ ⇒ 用它判 = 无效推断。
     expect(BRAIN_FACE_PROBE_PATH).not.toContain('health');
@@ -23,7 +23,7 @@ describe('脑面在线判据 —— 404 不作数（2026-12-10 随机端口那�
     const body = JSON.stringify({
       error: DOOR_ERROR_MARKER,
       door: 'read',
-      path: '/api/telencephalon/status',
+      path: '/api/encephalon/status',
       policy_line: 37,
     });
     const v = classifyBrainFaceResponse(401, body);

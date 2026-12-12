@@ -63,14 +63,14 @@ String endbrainUnreachableReason(String url) =>
 ///
 /// · 本机跑起来的**独立**端脑 server（`encephalon-server`）上：
 ///   - `GET /healthz` ⇒ **200** ＋ 体检 JSON ⇒ ⇒ **它在**；
-///   - `GET /health` ⇒ **403**（`telencephalon_door_unclassified`）⇒ ⇒ **门没开口**
+///   - `GET /health` ⇒ **403**（`encephalon_door_unclassified`）⇒ ⇒ **门没开口**
 ///   ⇒ ⇒ 只探 `/health` 的话，**端脑明明在**也会被读成「探不通」⇒ ⇒
 ///   ⇒ ⇒ 那不是「连不上却算绿」，而是**反过来**：**明明连上了却判红** ⇒ ⇒
 ///   ⇒ ⇒ 但红得**没有信息**（读数说「探不通」，真因是「探错了路由」）。
 /// · 桌面端那张**进程内**的脑面（随机端口那一张）**天生没有** `/healthz`
 ///   ⇒ ⇒ 所以要**回落** `/health`（neuron 面的健康路由）。
 ///
-/// ⇒ ⇒ 这与桌面端那一族**同一个形状**（`tests/e2e-ui/telencephalon-endpoints.spec.ts`
+/// ⇒ ⇒ 这与桌面端那一族**同一个形状**（`tests/e2e-ui/encephalon-endpoints.spec.ts`
 ///    的「先 /healthz，再回落 /health」是 2026-11-05 真 CI 实测后改的）。
 ///
 /// ⚠️ **判据没放宽** —— 仍然是「探不通 ⇒ 红」；这里改的是**探哪条路由**，

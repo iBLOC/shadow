@@ -13,7 +13,7 @@
  * 打脑面**真实存在**的路由 ⇒ ⇒ 两条都要成立：
  *
  * ① **200** ⇒ ⇒ 脑面在；
- * ② **401** 且错误体是端脑**门表**的 `telencephalon_door_closed`
+ * ② **401** 且错误体是脑面**门表**的 `encephalon_door_closed`
  *    （带 `door` / `policy_line`）⇒ ⇒ 脑面**也在**（门关着而已）
  *    ⇒ ⇒ 这一格才是「脑面在」与「**别的服务在听同一个口**」的分辨力。
  *
@@ -30,10 +30,10 @@ export interface BrainFaceProbe {
 }
 
 /** 脑面**真实存在**的管理面路由（探针用的那一条）。 */
-export const BRAIN_FACE_PROBE_PATH = '/api/telencephalon/status';
+export const BRAIN_FACE_PROBE_PATH = '/api/encephalon/status';
 
 /** 端脑门表的错误标记 —— 401 的时候**只有**它才说明「脑面在」。 */
-export const DOOR_ERROR_MARKER = 'telencephalon_door_closed';
+export const DOOR_ERROR_MARKER = 'encephalon_door_closed';
 
 /**
  * 纯分类器 —— **不碰网络** ⇒ ⇒ 能被单测钉住 ⇒ ⇒ 也能在 webview 里跑。
