@@ -46,7 +46,6 @@ use preview_window as preview;
 use result_manager::{CommitInfo, ResultManager as ResultMgr};
 use std::sync::Arc;
 use tauri::{
-    image::Image,
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     Manager, Runtime, State, WindowEvent,
@@ -138,17 +137,31 @@ fn setup_tray<R: Runtime>(app: &tauri::App<R>) -> Result<(), Box<dyn std::error:
 
     let menu = Menu::with_items(app, &[&show_i, &hide_i, &quit_i])?;
 
-    let icon = Image::from_path("icons/32x32.png")
-        .or_else(|_| Image::from_path("icons/icon.png"))
-        .unwrap_or_else(|_| {
-            let rgba = [0x63, 0x66, 0xf1, 0xff].repeat(32 * 32);
-            Image::new_owned(rgba, 32, 32)
-        });
+    // ⚠️ 托盘图标必须与窗口 / 任务栏 / exe / 安装包用**同一份**图标 ⇒ ⇒ 这里取
+    // 编译期就嵌进二进制的 `default_window_icon`（Windows 上 = `icons/icon.ico`
+    // 的第 0 帧，32×32；与 exe 资源、窗口图标同源）。
+    //
+    // ⚠️ 这里原来写的是 `Image::from_path("icons/32x32.png")` —— tauri 的
+    // `Image::from_path` 就是 `std::fs::read`，**相对进程当前目录**解析，不查资源
+    // 目录 ⇒ ⇒ 只有 CWD 恰好是 `src-tauri` 时才读得到；装机后 `icons/` 根本没随包
+    // 走（`tauri.conf.json` 的 `bundle.resources` 里没有它）⇒ ⇒ 读不到 ⇒ ⇒ 掉进
+    // 下一格纯色兜底（`#6366F1`）⇒ ⇒ 用户在系统托盘看到的就是「一团紫色」。
+    //
+    // ⇒ ⇒ 换成内嵌图标后：托盘不再依赖 CWD，也不再依赖 `icons/` 是否随包分发。
+    let icon = app.default_window_icon().cloned();
+    if icon.is_none() {
+        // 拿不到就说真话 —— **不再拿纯色方块冒名顶替**。
+        tracing::error!("托盘图标：拿不到内嵌的 default_window_icon ⇒ 托盘将不带图标");
+    }
 
-    let _tray = TrayIconBuilder::new()
-        .icon(icon)
+    let mut tray = TrayIconBuilder::new()
         .menu(&menu)
-        .tooltip("Shadow Desktop")
+        .tooltip("Shadow Desktop");
+    if let Some(icon) = icon {
+        tray = tray.icon(icon);
+    }
+
+    let _tray = tray
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => {
                 if let Some(window) = app.get_webview_window("main") {
