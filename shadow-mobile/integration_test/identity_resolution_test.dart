@@ -87,7 +87,7 @@ void main() {
     //    客户端的租户必须落在那个人格桶上。
     final client = EncephalonClient(baseUrl: 'http://127.0.0.1:$agentPort');
     client.setApiKey(key);
-    // ⚠️ **地址从 ENCEPHALON_URL 来**（桌面端那张面现在是**随机端口** ⇒ ⇒ 它
+    // ⚠️ **地址从 ENDBRAIN_URL 来**（桌面端那张面现在是**随机端口** ⇒ ⇒ 它
     // 的实际口每次启动都不一样 ⇒ ⇒ **不许写死**）⇒ ⇒ 没配 ⇒ 这一族跳过；
     // 配了却探不通 ⇒ ⇒ **红**（不许静默跳过）。
     final prefrontal = PrefrontalClient(baseUrl: endbrainTestUrl);
