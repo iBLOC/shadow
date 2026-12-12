@@ -46,6 +46,11 @@ class CapabilityDefaultSection extends ConsumerWidget {
     // ⇒ ⇒ 界面读到空表（失败长得像成功）⇒ ⇒ 这里各读各的那一半。
     final defaultsAsync = ref.watch(brainModelDefaultsProvider);
     final candidatesAsync = ref.watch(capabilityOptionsProvider);
+    // ⚠️⚠️ **目录面说「这一族引擎没编进这一版产物」的映射**（裸名 id → 原因）
+    //   —— 「当前默认值」那一格要用它（2026-12-09「当前默认值」那一刀）：
+    //   默认值指向那一族 ⇒ ⇒ 「还没注册」是**假的**（它永远注册不上）⇒ ⇒
+    //   得单独说第三种原因 ⇒ ⇒ 混进「还没注册」＝骗人。
+    final unsupportedAsync = ref.watch(brainUnsupportedByIdProvider);
 
     return viewAsync.when(
       loading: () => const Padding(
@@ -111,11 +116,22 @@ class CapabilityDefaultSection extends ConsumerWidget {
         // ② 端脑服务这一档、但那个模型 id **还没注册**。
         // ⇒ ⇒ 混成一句 ⇒ 用户以为「注册一下引擎就好了」⇒ ⇒ 对视频那一档来说
         // 那是不可能的（端脑整条链没有视频生成端点）。
+        // ⚠️⚠️ **第三种原因：「这一族引擎没编进这一版产物」** —— 永远注册不上
+        // ⇒ ⇒ 混进「还没注册」⇒ ⇒ 用户以为注册一下就好 ⇒ ⇒ 分开说。
+        final notBuilt = engineNotBuiltCapabilityDefaults(
+          defaults,
+          unsupportedAsync.valueOrNull ?? const <String, String>{},
+        );
+        final notBuiltIds = notBuilt.map((u) => u.modelId).toSet();
         final unserved = unusable
-            .where((u) => !isServedCapability(u.capability, view.served))
+            .where((u) =>
+                !isServedCapability(u.capability, view.served) &&
+                !notBuiltIds.contains(u.modelId))
             .toList();
         final notRegistered = unusable
-            .where((u) => isServedCapability(u.capability, view.served))
+            .where((u) =>
+                isServedCapability(u.capability, view.served) &&
+                !notBuiltIds.contains(u.modelId))
             .toList();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -146,6 +162,32 @@ class CapabilityDefaultSection extends ConsumerWidget {
               for (final u in notRegistered)
                 Text(
                   '${catalogCapabilityLabel(l10n, u.capability)} · ${u.modelId}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              const SizedBox(height: 8),
+            ],
+            // ⚠️⚠️ **第三族：「这一族引擎没编进这一版产物」** —— 单独一条，
+            // 不许混进「还没注册」⇒ ⇒ 用户以为注册一下就好 ⇒ ⇒ 那是假的。
+            // 每行下面带**大脑的原话**（逐字，不许自己编一句）。
+            if (notBuilt.isNotEmpty) ...[
+              Text(
+                l10n.capabilityDefaultsEngineNotBuiltNow,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+              for (final u in notBuilt)
+                Text(
+                  '${catalogCapabilityLabel(l10n, u.capability)} · ${u.modelId}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              for (final u in notBuilt)
+                Text(
+                  u.reason,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.error,
                   ),

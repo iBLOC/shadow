@@ -1,5 +1,17 @@
+// @vitest-environment jsdom
 /**
  * **活端脑的 A2UI 字节** —— 打包时复验「端脑 ↔ 客户端」这条链。
+ *
+ * ⚠️ **为什么这一支要 DOM**（2026-12-09 实测撞出来的）：
+ *    它经 `a2uiClient` → `a2uiProtocol` → **`@a2ui/react`**（官方 React 目录）
+ *    ⇒ ⇒ 那个包在**模块加载期**就摸 `HTMLElement` ⇒ ⇒ 而
+ *    `vitest.api.config.ts` 的 suite 环境是 **`node`**（无 DOM）⇒ ⇒
+ *    ⇒ **导入期** `ReferenceError: HTMLElement is not defined` ⇒ ⇒
+ *    ⇒ 这一支**整份加载不了** ⇒ ⇒ `pnpm test:api` 必红 ⇒ ⇒
+ *    ⇒ **`pnpm tauri build` 的 `beforeBuildCommand`（`pnpm prebuild`）
+ *    走不到 Rust 那一段** ⇒ ⇒ 桌面端**出不了包**。
+ *    ⇒ ⇒ 修法＝**这一支单独声明 DOM 环境**（其余两支仍走 node）⇒ ⇒
+ *    ⇒ 浏览器侧行为**一个字没改**（只是测试文件顶上的环境声明）。
  *
  * ## 为什么要有这条
  *

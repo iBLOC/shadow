@@ -1287,6 +1287,9 @@
     "subtitle": "Multi-file local models pulled by the brain server directly (image-gen candle repos, etc.) — a separate download path from the GGUF cards above.",
     "downloaded": "Downloaded",
     "notDownloaded": "Not downloaded",
+    "notSupportedOnDevice": "Not supported on this device",
+    "engineNotBuiltReason": "This build does not include the engine this model needs: {{reason}}",
+    "notSupportedHint": "Pick a model this device can run, or use a cloud provider.",
     "download": "Download",
     "cancel": "Cancel",
     "failed": "Failed",
@@ -1834,6 +1837,7 @@
     "failed": "Failed to set the capability defaults",
     "unusableNow": "These tiers point at a model this brain has not registered - the setting is saved, but it cannot run until the engine is registered.",
     "unservedNow": "These tiers are not served by this brain yet (no endpoint behind them) - the setting is saved, but the brain cannot run them yet.",
+    "engineNotBuiltNow": "These tiers point at a model whose engine is not built into this version of the product - the setting is saved, but this build cannot run it (pick a model this device can run, or use a cloud provider).",
     "optionUnserved": "(this brain does not serve this tier yet - it cannot run it)",
     "llm": "Text model",
     "asr": "Speech recognition",
@@ -2078,5 +2082,24 @@
     "photo": "Take photo",
     "video": "Video conversation",
     "exit": "Exit long conversation"
+  },
+  "tools": {
+    "title": "Tool overview",
+    "subtitle": "The endbrain's projection of its own tool registry — the numbers come from the endbrain, never from a local count",
+    "total": "In the registry",
+    "merged": "After merging",
+    "exposed": "Visible to the model",
+    "disabled": "You switched off",
+    "mergedHint": "Tools sharing a name are folded into one row; every source is listed",
+    "noTools": "This brain has not registered any tool yet",
+    "loadFailed": "The tool list could not be read",
+    "actionFailed": "That change did not take effect — the brain did not accept the write",
+    "togglesUnread": "The on/off list could not be read — the switches below cannot be trusted",
+    "serversUnread": "The MCP server list could not be read — the per-MCP switches are unavailable",
+    "switchTool": "Switch",
+    "switchServer": "Switch this MCP server",
+    "toolEnabled": "On",
+    "toolDisabled": "Off",
+    "exposedBadge": "Model-visible"
   }
 }

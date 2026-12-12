@@ -1211,6 +1211,9 @@
     "subtitle": "由端脑服务端直接拉取的多文件本地模型（图片生成等 candle 仓库），与上面的 GGUF 是两条下载路。",
     "downloaded": "已下载",
     "notDownloaded": "未下载",
+    "notSupportedOnDevice": "本机不支持",
+    "engineNotBuiltReason": "这一族引擎没编进当前版本的产品：{{reason}}",
+    "notSupportedHint": "换一枚这台机器跑得动的模型，或用云端模型。",
     "download": "下载",
     "cancel": "取消",
     "failed": "失败",
@@ -1834,6 +1837,7 @@
     "failed": "分档默认模型设置失败",
     "unusableNow": "下面这几档指向的模型这台大脑还没注册 —— 设置存住了，但引擎注册前跑不起来。",
     "unservedNow": "下面这几档这台大脑还没服务（背后没有对应的调用入口）—— 设置存住了，但端脑现在调不了。",
+    "engineNotBuiltNow": "下面这几档指向的模型，这一族引擎没编进当前版本的产品 —— 设置存住了，但这一版产物里起不来（换一枚这台机器跑得动的模型，或用云端模型）。",
     "optionUnserved": "（这台大脑还没服务这一档，选了也调不通）",
     "llm": "文本模型",
     "asr": "语音识别",
@@ -2078,5 +2082,24 @@
     "photo": "拍照",
     "video": "视频对话",
     "exit": "退出长对话"
+  },
+  "tools": {
+    "title": "工具总览",
+    "subtitle": "端脑工具注册表那一份的投影 —— 数字由端脑给，不在本地数",
+    "total": "注册表共",
+    "merged": "合并后",
+    "exposed": "模型看得见",
+    "disabled": "你关掉了",
+    "mergedHint": "同名工具已合并成一行，来源列出全部",
+    "noTools": "这台大脑还没有登记任何工具",
+    "loadFailed": "工具清单读不到",
+    "actionFailed": "这次改动没生效 —— 端脑没接受这次写",
+    "togglesUnread": "启停名单读不到 —— 下面开关的当前状态不可信",
+    "serversUnread": "MCP 服务器清单读不到 —— 「按 MCP 开关」那一格不可用",
+    "switchTool": "开关",
+    "switchServer": "开关这台 MCP 服务器",
+    "toolEnabled": "已打开",
+    "toolDisabled": "已关掉",
+    "exposedBadge": "模型可见"
   }
 }

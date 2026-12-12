@@ -7,6 +7,7 @@ import {
   type BrainModelDefaults,
   type CapabilityDefaultsView,
   type ModelProvider,
+  type NeuronCatalogEntry,
 } from '../../../lib/telencephalonClient';
 import { CAPABILITY_DEFAULTS_STORAGE_KEY } from '../../../lib/capabilityDefaults';
 
@@ -433,3 +434,98 @@ describe('CapabilityDefaultsCard（TTS 音色行 · 目录面 voices 驱动）',
     expect(screen.queryByText('音色')).not.toBeInTheDocument();
   });
 });
+// ⚠️⚠️ **「当前默认值」的第三种原因**（2026-12-09「当前默认值」那一刀）——
+// 「这一族引擎没编进这一版产物」⇒ ⇒ **永远注册不上**⇒ ⇒ 不许混进「还没
+// 注册」那一族（用户以为「注册一下引擎就好了」⇒ ⇒ 那是假的）⇒ ⇒ 单独一条、
+// 单独一句话、单独带**大脑的原话**。
+describe('CapabilityDefaultsCard（当前默认值 · 第三种原因「这一族引擎没编进这一版产物」）', () => {
+  /** 目录面那几条（`supported: false` ＋ 大脑的原话）。 */
+  function mockCatalog(entries: NeuronCatalogEntry[]) {
+    vi.spyOn(telencephalonClient.neuron, 'catalog').mockResolvedValue(entries);
+  }
+
+  it('⚠️ 默认值指向那一族 ⇒ 单独一条 ＋ 带**大脑的原话**（逐字）', async () => {
+    mockCatalog([
+      {
+        id: 'llm/tencent/WeVisOne-VL-2B',
+        engine: 'llm',
+        engine_impl: 'mistralrs',
+        available: true,
+        supported: false,
+        unsupported_reason:
+          "This build does not include the 'mistralrs' engine for the llm tier (engines built into this build: candle). The model cannot be served on this device -- pick another model, or use a cloud provider.",
+        capabilities: ['llm'],
+      },
+    ]);
+    mockBackend({ defaults: { llm: 'tencent/WeVisOne-VL-2B' } });
+    render(<CapabilityDefaultsCard />);
+
+    // ⚠️ **第三族那一句话**（setup 的 t 是键透传 ⇒ ⇒ 断言里看到的是键名）。
+    expect(
+      await screen.findByText(/capabilityDefaults\.engineNotBuiltNow/),
+    ).toBeInTheDocument();
+    // ⚠️ **大脑的原话逐字带出去**（不许客户端自己编一句）。
+    expect(screen.getByText(/mistralrs/)).toBeInTheDocument();
+  });
+
+  it('⚠️ 那一族**不许**同时出现在「还没注册」那一族（那是另一件事、另一句话）', async () => {
+    // ⚠️ **负控要落在「那一格真的会被触发」的地方** —— asr 那一档：这一枚
+    //   **不在**端脑已注册面里（所以旧口径会把它报成「还没注册」）⇒ ⇒
+    //   不减掉 ⇒ ⇒ 同一枚**在两条里各出现一次**（一句话说了两遍、其中
+    //   一遍还是错的）⇒ ⇒ 这一条判据是承重的。
+    mockCatalog([
+      {
+        id: 'asr/sherpa-model',
+        engine: 'asr',
+        engine_impl: 'sherpa',
+        available: true,
+        supported: false,
+        unsupported_reason: "This build does not include the 'sherpa' engine for the asr tier.",
+        capabilities: ['asr'],
+      },
+    ]);
+    mockBackend({ defaults: { asr: 'sherpa-model' } });
+    render(<CapabilityDefaultsCard />);
+
+    expect(
+      await screen.findByText(/capabilityDefaults\.engineNotBuiltNow/),
+    ).toBeInTheDocument();
+    // ⚠️ **「还没注册」那一句不许出现** —— 这一族**永远**注册不上 ⇒ ⇒
+    //   说「还没注册」＝骗人（用户会一直去注册，注册不上）。
+    expect(
+      screen.queryByText(/capabilityDefaults\.unusableNow/),
+    ).not.toBeInTheDocument();
+  });
+
+  it('负控：目录面说**支持**（supported=true）⇒ 不报第三族', async () => {
+    mockCatalog([
+      {
+        id: 'llm/qwen3-0.6b',
+        engine: 'llm',
+        engine_impl: 'candle',
+        available: true,
+        supported: true,
+        capabilities: ['llm'],
+      },
+    ]);
+    mockBackend({ defaults: { llm: 'qwen3-0.6b' } });
+    render(<CapabilityDefaultsCard />);
+
+    await screen.findByText(LLM_ROW_LABEL);
+    expect(
+      screen.queryByText(/capabilityDefaults\.engineNotBuiltNow/),
+    ).not.toBeInTheDocument();
+  });
+
+  it('负控：目录面**读不到** ⇒ 不报（判不了 ≠ 判成不行）', async () => {
+    vi.spyOn(telencephalonClient.neuron, 'catalog').mockRejectedValue(new Error('boom'));
+    mockBackend({ defaults: { llm: 'tencent/WeVisOne-VL-2B' } });
+    render(<CapabilityDefaultsCard />);
+
+    await screen.findByText(LLM_ROW_LABEL);
+    expect(
+      screen.queryByText(/capabilityDefaults\.engineNotBuiltNow/),
+    ).not.toBeInTheDocument();
+  });
+});
+

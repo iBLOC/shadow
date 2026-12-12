@@ -1,5 +1,48 @@
 {
   "@@locale": "en",
+  "accelBenchTitle": "Acceleration backends and measured picks",
+  "accelBenchMatchTitle": "Acceleration tool matching",
+  "accelBenchMachine": "Machine side",
+  "accelBenchBuild": "Build side",
+  "accelBenchMatched": "matched",
+  "accelBenchNotMatched": "not matched",
+  "accelBenchBenchTitle": "Measured readings",
+  "accelBenchSelection": "Pick",
+  "accelBenchNoReading": "No measured reading yet",
+  "accelBenchRunTitle": "Run one cell",
+  "accelBenchRun": "Run it",
+  "accelBenchRunning": "Measuring…",
+  "accelBenchNoLeg": "This build has no runnable acceleration leg",
+  "accelBenchNoModel": "No model on this device yet",
+  "accelBenchLoadFailed": "Could not read the acceleration list: {error}",
+  "accelBenchRunFailed": "That cell did not run: {error}",
+  "accelBenchRunOk": "Finished",
+  "accelBenchClose": "Close",
+  "accelBenchTokPerS": "{value} tok/s",
+  "accelBenchPickModel": "Model",
+  "accelBenchPickLeg": "Engine leg",
+  "accelBenchSaved": "Readings saved",
+  "accelBenchSaveFailed": "Readings were not saved: {error}",
+  "@accelBenchLoadFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "@accelBenchRunFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "@accelBenchSaveFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "@accelBenchTokPerS": {
+    "placeholders": {
+      "value": { "type": "String" }
+    }
+  },
   "appTitle": "Shadow",
   "surfaceOntology": "Ontology",
   "ontologyTitle": "Ontology",
@@ -852,10 +895,38 @@
   "capabilityDefaultsEmpty": "This brain exposes no capability tiers.",
   "brainChatModelLabel": "Chat model",
   "brainVisionModelLabel": "Default vision model",
-  "brainLocalModelRegisterFailed": "Local model {model} cannot be used right now: registration failed (not enough memory, or the engine is unsupported). Pick another one or free memory and retry.",
+  "brainLocalModelRegisterFailed": "Local model {model} cannot be used right now: registration failed. The brain said: {reason}",
   "@brainLocalModelRegisterFailed": {
     "placeholders": {
       "model": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "brainLocalModelEngineNotBuilt": "Local model {model} cannot be used right now: this build of the brain does not include the {engine} engine (pick a model this device can run, or use a cloud provider). The brain said: {reason}",
+  "@brainLocalModelEngineNotBuilt": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      },
+      "engine": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "brainLocalModelOutOfMemory": "Local model {model} cannot be used right now: not enough memory on this device (free memory and retry, or pick a smaller model). The brain said: {reason}",
+  "@brainLocalModelOutOfMemory": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      },
+      "reason": {
         "type": "String"
       }
     }
@@ -1256,6 +1327,7 @@
   "capabilityContacts": "Read contacts",
   "capabilitySms": "Read SMS",
   "capabilityPhotos": "Read photos",
+  "capabilityLocation": "Location",
   "capabilityMediaGenerate": "Generate images and videos",
   "capabilityAuthAsk": "Ask every time",
   "capabilityAuthFull": "Full access",
@@ -1386,6 +1458,7 @@
   "capabilityRequestContacts": "Read the contacts on this phone",
   "capabilityRequestSms": "Read the SMS messages on this phone",
   "capabilityRequestPhotos": "Read photo information from this phone",
+  "capabilityRequestLocation": "Read the approximate location of this phone and reverse-look-up these coordinates into a city name (sent to a keyless reverse-geocoding service)",
   "capabilityArgTimeRange": "{from} ~ {to}",
   "@capabilityArgTimeRange": {
     "placeholders": {
@@ -1594,6 +1667,7 @@
   "@zitiSaveFailed": {},
   "capabilityDefaultsUnusableNow": "These tiers point at a model this brain has not registered - the setting is saved, but it cannot run until the engine is registered.",
   "capabilityDefaultsUnservedNow": "These tiers are not served by this brain yet (no endpoint behind them) - the setting is saved, but the brain cannot run them yet.",
+  "capabilityDefaultsEngineNotBuiltNow": "These tiers point at a model whose engine is not built into this version of the product - the setting is saved, but this build cannot run it (pick a model this device can run, or use a cloud provider).",
   "providersDownloadModels": "Download local models",
   "providersDownloadedOnly": "Downloaded",
   "providersDownloadAction": "Download",
@@ -1916,6 +1990,26 @@
   },
   "hubCountModels": "{count} downloaded",
   "@hubCountModels": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toolOverviewTitle": "Tools",
+  "toolOverviewVisible": "{count} visible to the model",
+  "toolOverviewBuiltin": "Built-in browser",
+  "toolOverviewEmpty": "No MCP servers yet",
+  "toolOverviewLoadFailed": "Cannot read the brain's tool catalog",
+  "hubCountTools": "{count} tools",
+  "@toolOverviewVisible": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@hubCountTools": {
     "placeholders": {
       "count": {
         "type": "int"

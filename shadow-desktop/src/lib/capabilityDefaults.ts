@@ -539,11 +539,25 @@ export function capabilityOptionsByCapability(
      * 得到」成立 ⇒ ⇒ 这一层与移动端同一把尺。
      */
     localOnDisk?: Record<string, string[]>;
+    /**
+     * **目录面说「这一档不能服务」的模型 id → 原因**（裸名 id）。
+     *
+     * ⚠️⚠️ **这是 2026-12-08「WeVisOne 注册失败」那一刀带进来的**（桌面端
+     * 同日补齐 ⇒ ⇒ 与移动端 `brainUnsupportedByIdProvider` **逐字同源**）——
+     * 权重在盘上、但**那一族引擎没编进这一版产物** ⇒ ⇒ 目录面标
+     * `supported: false` ⇒ ⇒ 这一格**不许进任何一档的下拉** ⇒ ⇒ 选了也
+     * 起不来（失败长得像成功）。
+     *
+     * ⚠️ **真源是 neuron's `/v1/models`**（编译期真源：各档自己的
+     * `*Impl::parse`）⇒ ⇒ 客户端只搬运，不自己造一张表。
+     */
+    unsupportedById?: Record<string, string>;
   },
 ): Record<string, CapabilityCandidateOption[]> {
   const engineResolved = new Set(info?.engineResolved ?? []);
   const registered = info?.registered ?? {};
   const localOnDisk = opts?.localOnDisk ?? {};
+  const unsupportedById = opts?.unsupportedById ?? {};
   // ⚠️ **注册面 = engine_resolved ∪ `registered` 的键**（2026-11-21）——
   // 端脑只为 `REGISTRY_BACKED` 那几档下发键 ⇒ ⇒ 键本身就是「这一档有
   // 注册表」的声明。旧口径只认 engine_resolved（asr / tts / image_gen）
@@ -567,7 +581,12 @@ export function capabilityOptionsByCapability(
    * ⇒ ⇒ 没下载就没注册 ⇒ ⇒ `ModelNotRegistered`（**存得进去、用不了**）。
    */
   const selectable = (c: CapabilityModelCandidate): boolean =>
-    c.cloud || c.available !== false;
+    // ⚠️⚠️ **目录面说「这一档不能服务」⇒ ⇒ 也不许选**（2026-12-08 那一刀，
+    // 桌面端同日补齐）—— 以前这一格只判 `available`（盘上有没有）⇒ ⇒
+    // 「那一族引擎没编进这一版产物」那一族模型照样能选 ⇒ ⇒ 选了必败。
+    //
+    // ⚠️ **云条目不受这一格管**（它不在本机跑 ⇒ ⇒ 目录面那一列管不到它）。
+    c.cloud || (c.available !== false && !unsupportedById[c.id]);
 
   for (const [cap, list] of Object.entries(catalog ?? {})) {
     // ⚠️ **端脑不服务这一档 ⇒ 一律标「此刻用不了」**（2026-11-16）——
@@ -626,6 +645,9 @@ export function capabilityOptionsByCapability(
       const seen = new Set(options.map((o) => o.id));
       for (const id of localOnDisk[cap] ?? []) {
         if (seen.has(id)) continue;
+        // ⚠️⚠️ **「这一族引擎没编进这一版产物」⇒ ⇒ 不许进下拉**
+        // （2026-12-08 那一刀，桌面端同日补齐）—— 权重在盘上 ≠ 起得来。
+        if (unsupportedById[id]) continue;
         options.push({
           id,
           label: id,
@@ -681,7 +703,11 @@ export function capabilityOptionsByCapability(
     });
     out[cap] = [
       ...ids.map(shape),
-      ...locals.filter((id) => !ids.includes(id)).map(shape),
+      // ⚠️⚠️ **「这一族引擎没编进这一版产物」⇒ ⇒ 不许进下拉**
+      // （2026-12-08 那一刀，桌面端同日补齐）—— 权重在盘上 ≠ 起得来。
+      ...locals
+        .filter((id) => !ids.includes(id) && !unsupportedById[id])
+        .map(shape),
     ];
   }
 
@@ -765,6 +791,48 @@ export function unusableCapabilityDefaults(
   return out;
 }
 
+/**
+ * **当前默认值里，目录面说「这一族引擎没编进这一版产物」的那几档**。
+ *
+ * ⚠️⚠️ **这是「用不了」的第三种原因**（2026-12-09「当前默认值」那一刀）——
+ * 前两种是「端脑不服务这一档」与「那个 id 还没注册」⇒ ⇒ 这一种是**这一族
+ * 引擎压根没编进这一版产物** ⇒ ⇒ 它**永远注册不上** ⇒ ⇒ 混进「还没注册」
+ * 那一族 ⇒ ⇒ 用户以为「注册一下引擎就好了」⇒ ⇒ 那是假的 ⇒ ⇒ ⇒ 纪律：
+ * **三种原因分开说**（不许混成一句）。
+ *
+ * ⚠️ **真源是 neuron's `/v1/models`**（`supported: false` ＋
+ * `unsupported_reason`＝**大脑的原话**）⇒ ⇒ 客户端只搬运 ⇒ ⇒ 不自己造表。
+ *
+ * ⚠️ **判不了（目录面没给这一列）⇒ ⇒ 不报**（「判不了」≠「判成不行」）。
+ *
+ * ⚠️ **与移动端 `brain_model_source_provider.dart` 的同名函数逐字同源**。
+ */
+export function engineNotBuiltCapabilityDefaults(
+  defaults: Record<string, string>,
+  unsupportedById: Record<string, string>,
+): { capability: string; modelId: string; reason: string }[] {
+  const out: { capability: string; modelId: string; reason: string }[] = [];
+  for (const [capability, modelId] of Object.entries(defaults ?? {})) {
+    const id = (modelId ?? '').trim();
+    if (!id) continue;
+    // ⚠️ **键是裸名 id**（目录面那条 id 带能力前缀 ⇒ ⇒ 比的是去掉第一段
+    //    那一份）⇒ ⇒ 与候选 id 同一形状 ⇒ ⇒ 直接比。
+    let reason = unsupportedById[id];
+    if (reason === undefined) {
+      // ⚠️ **兜底：带前缀的形状**（端脑内部偶尔把能力前缀带上）⇒ ⇒ 末尾
+      //    相同就算同一枚（不许拿别的模型顶）。
+      for (const [key, value] of Object.entries(unsupportedById ?? {})) {
+        if (key && id.endsWith(key)) {
+          reason = value;
+          break;
+        }
+      }
+    }
+    if (reason === undefined) continue;
+    out.push({ capability, modelId: id, reason });
+  }
+  return out;
+}
 /** 桌面端的 durable 副本键（与移动端那份**不是**同一个存储，仅供重下发用）。 */
 export const CAPABILITY_DEFAULTS_STORAGE_KEY = 'brain_capability_defaults';
 

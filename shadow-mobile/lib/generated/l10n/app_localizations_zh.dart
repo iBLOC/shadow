@@ -10,6 +10,83 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get accelBenchTitle => '加速后端与实测选优';
+
+  @override
+  String get accelBenchMatchTitle => '加速工具模式匹配';
+
+  @override
+  String get accelBenchMachine => '机器侧';
+
+  @override
+  String get accelBenchBuild => '产物侧';
+
+  @override
+  String get accelBenchMatched => '匹配上了';
+
+  @override
+  String get accelBenchNotMatched => '没匹配上';
+
+  @override
+  String get accelBenchBenchTitle => '实测读数';
+
+  @override
+  String get accelBenchSelection => '选优结论';
+
+  @override
+  String get accelBenchNoReading => '还没有实测读数';
+
+  @override
+  String get accelBenchRunTitle => '跑一格实测';
+
+  @override
+  String get accelBenchRun => '跑这一格';
+
+  @override
+  String get accelBenchRunning => '实测中…';
+
+  @override
+  String get accelBenchNoLeg => '这个产物里没有可跑的加速腿';
+
+  @override
+  String get accelBenchNoModel => '本机还没有盘上的模型';
+
+  @override
+  String accelBenchLoadFailed(String error) {
+    return '读不到加速清单：$error';
+  }
+
+  @override
+  String accelBenchRunFailed(String error) {
+    return '这一格没跑成：$error';
+  }
+
+  @override
+  String get accelBenchRunOk => '跑完了';
+
+  @override
+  String get accelBenchClose => '关闭';
+
+  @override
+  String accelBenchTokPerS(String value) {
+    return '$value tok/s';
+  }
+
+  @override
+  String get accelBenchPickModel => '模型';
+
+  @override
+  String get accelBenchPickLeg => '引擎腿';
+
+  @override
+  String get accelBenchSaved => '读数已落盘';
+
+  @override
+  String accelBenchSaveFailed(String error) {
+    return '读数没落盘：$error';
+  }
+
+  @override
   String get appTitle => '影';
 
   @override
@@ -1642,8 +1719,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get brainVisionModelLabel => '默认视觉模型';
 
   @override
-  String brainLocalModelRegisterFailed(String model) {
-    return '本地模型 $model 现在用不了：注册失败（内存装不下或引擎不支持）。请换一枚或释放内存后重试。';
+  String brainLocalModelRegisterFailed(String model, String reason) {
+    return '本地模型 $model 现在用不了：注册失败。原文：$reason';
+  }
+
+  @override
+  String brainLocalModelEngineNotBuilt(
+    String model,
+    String engine,
+    String reason,
+  ) {
+    return '本地模型 $model 现在用不了：这台大脑的产物里没有 $engine 这一档引擎（换一枚这台机器跑得动的模型，或用云端模型）。原文：$reason';
+  }
+
+  @override
+  String brainLocalModelOutOfMemory(String model, String reason) {
+    return '本地模型 $model 现在用不了：这台机器内存不够（释放内存后重试，或换一枚更小的模型）。原文：$reason';
   }
 
   @override
@@ -2321,6 +2412,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get capabilityPhotos => '读取相册';
 
   @override
+  String get capabilityLocation => '定位';
+
+  @override
   String get capabilityMediaGenerate => '生成图片/视频';
 
   @override
@@ -2503,6 +2597,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get capabilityRequestPhotos => '要读取你手机上相册的图片信息';
+
+  @override
+  String get capabilityRequestLocation =>
+      '要读取这台手机当前的大致位置，并把这对经纬度反查成城市名（会发给一个免密钥的逆地理服务）';
 
   @override
   String capabilityArgTimeRange(String from, String to) {
@@ -2805,6 +2903,10 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get capabilityDefaultsUnservedNow =>
       '下面这几档这台大脑还没服务（背后没有对应的调用入口）—— 设置存住了，但大脑现在调不了。';
+
+  @override
+  String get capabilityDefaultsEngineNotBuiltNow =>
+      '下面这几档指向的模型，这一族引擎没编进当前版本的产品 —— 设置存住了，但这一版产物里起不来（换一枚这台机器跑得动的模型，或用云端模型）。';
 
   @override
   String get providersDownloadModels => '下载本地模型';
@@ -3318,6 +3420,28 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String hubCountModels(int count) {
     return '已下载 $count 个';
+  }
+
+  @override
+  String get toolOverviewTitle => '工具';
+
+  @override
+  String toolOverviewVisible(int count) {
+    return '$count 个模型看得见';
+  }
+
+  @override
+  String get toolOverviewBuiltin => '内置浏览器';
+
+  @override
+  String get toolOverviewEmpty => '还没有 MCP 服务器';
+
+  @override
+  String get toolOverviewLoadFailed => '读不到大脑的工具清单';
+
+  @override
+  String hubCountTools(int count) {
+    return '$count 个工具';
   }
 
   @override

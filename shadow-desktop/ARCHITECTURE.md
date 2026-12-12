@@ -42,7 +42,7 @@
   └── /v1/chat/completions    neuron 的 OpenAI 兼容面（挂在根）
 ```
 
-与**独立运行的端脑完全一致** —— 所以前端一行都不用改，`DEFAULT_BASE_URL` 本来就是 `http://127.0.0.1:60080`。
+与**独立大脑 server**（`encephalon-server`）那张面**同一个模子** —— 同一张脑面（大脑仓 `surface::build_brain_face` 是**唯一**组装入口）⇒ ⇒ **端脑自己不会独立部署**（它没有独立可执行形态）⇒ ⇒ 所以前端一行都不用改，`DEFAULT_BASE_URL` 本来就是 `http://127.0.0.1:60080`。
 
 ## 前端
 

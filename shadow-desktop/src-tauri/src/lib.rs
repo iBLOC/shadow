@@ -245,7 +245,7 @@ pub fn run() {
     // 前端够不到端脑，桌面对话就只能直连 neuron（绕过端脑和叶区）。
     //
     // 这一段把「端脑 + neuron（根）+ 海马体（/hippocampus）」合成一台
-    // 形状与独立端脑完全一致的服务，桌面的通信因此真正走
+    // 形状与独立大脑 server（`encephalon-server`）那张面一致的服务，桌面的通信因此真正走
     // 大脑 → 端脑 → 叶区。见 `telencephalon_http.rs`。
     // The desktop settings page can point the hippocampus at another
     // directory (config.json -> hippocampus_data_dir). The endbrain

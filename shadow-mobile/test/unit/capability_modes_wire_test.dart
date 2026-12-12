@@ -29,6 +29,7 @@ void main() {
             Capability.mobileUse => AuthorizationMode.fullAccess,
             Capability.mediaGenerate => AuthorizationMode.askEveryTime,
             Capability.intentAction => AuthorizationMode.askEveryTime,
+            Capability.location => AuthorizationMode.askEveryTime,
           });
       expect(payload, {
         'calendar_read': 'ask',
@@ -40,6 +41,7 @@ void main() {
         'mobile_use': 'full',
         'media_generate': 'ask',
         'intent_action': 'ask',
+        'location': 'ask',
       });
     });
 

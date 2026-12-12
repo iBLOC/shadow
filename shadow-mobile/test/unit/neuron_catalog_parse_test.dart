@@ -53,6 +53,43 @@ void main() {
       expect(e.available, isFalse);
     });
 
+    test('官方模型卡那一列（2026-12-12）与部署真相**分开**', () {
+      final e = NeuronCatalogEntry.fromJson(const {
+        'id': 'embedding/embeddinggemma-2',
+        'engine': 'embedding',
+        'available': true,
+        // ⚠️ **部署真相**：本仓只 vendored 了文本塔 ⇒ ⇒ 只吃文本。
+        'input_modalities': ['text'],
+        'input_modalities_source': 'upstream',
+        // ⚠️ **模型卡真相**：官方卡逐字四模态。
+        'documented_input_modalities': ['text', 'image', 'audio', 'video'],
+        'documented_input_modalities_doc':
+            'https://huggingface.co/google/embeddinggemma-2',
+      });
+      expect(e.inputModalities, ['text']);
+      expect(
+        e.documentedInputModalities,
+        ['text', 'image', 'audio', 'video'],
+      );
+      expect(
+        e.documentedInputModalitiesDoc,
+        'https://huggingface.co/google/embeddinggemma-2',
+      );
+      // ⚠️ **老大脑没这一列** ⇒ ⇒ 空（**不是**「只能吃文本」）⇒ ⇒ 界面不画。
+      final old = NeuronCatalogEntry.fromJson(const {
+        'id': 'embedding/all-minilm-l6-v2',
+        'engine': 'embedding',
+      });
+      expect(old.documentedInputModalities, isEmpty);
+      expect(old.documentedInputModalitiesDoc, isNull);
+      // ⚠️ **两列不一样** ⇒ ⇒ 界面要画官方那一列；一样 ⇒ ⇒ 不画第二遍。
+      expect(
+        sameInputModalities(e.documentedInputModalities, e.inputModalities),
+        isFalse,
+      );
+      expect(sameInputModalities(['text'], ['text']), isTrue);
+    });
+
     test('引擎档／推荐档／主源三个新字段（2026-11-18 那一刀）', () {
       // 老模型：recommended=false ⇒ 进「历史支持模型库」段。
       final legacy = NeuronCatalogEntry.fromJson(const {

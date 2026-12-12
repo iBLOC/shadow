@@ -13,6 +13,13 @@
  */
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import {
+  BRAIN_LIVENESS_PATHS,
+  isDoorClosed,
+  isLivenessOk,
+  type LivenessAttempt,
+  type LivenessResult,
+} from '../support/brain-liveness';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -70,8 +77,14 @@ export async function checkServerReachable(
   //   · `/health` 在**读门之后** ⇒ ⇒ 端脑的门 fail-closed ⇒ ⇒ **403**
   //     ⇒ ⇒ 而 403 **不在**「算可达」的集合里（2xx / 401 / 404）⇒ ⇒ 判成「不可达」
   //     ⇒ ⇒ ⇒ **整份套件被 skip** ⇒ ⇒ 「没有真跑读数」被伪装成「服务器没开」。
-  //   · `/healthz` 是**公开健康面**（实测 200）⇒ ⇒ 它回答的是「这台大脑活着吗」
-  //     ⇒ ⇒ 这正是可达性探针该问的问题。
+  //   · `/healthz` 当初是**公开健康面**（2026-11-09 实测 200）⇒ ⇒ 它回答的是
+  //     「这台大脑活着吗」⇒ ⇒ 这正是可达性探针该问的问题。
+  //
+  // ⚠️⚠️ **订正（2026-12-09 真机取证）** —— `/healthz` **端脑现在没有这一面**
+  //   （`git grep healthz` 在端脑仓整棵树里 **0 命中**；实测 **404**）⇒ ⇒
+  //   **404 也在「算可达」的集合里**（这一条就是为此留的）⇒ ⇒ 这一格**照样承重**
+  //   ⇒ ⇒ 而**形状**那一格（`schemas.test.ts`）**已搬到 `/.well-known/agent.json`**
+  //   ⇒ ⇒ 那才是今天**真的**公开面（不带钥匙 200）⇒ ⇒ 桌面端产品代码自己就探它。
   const probe = `${baseUrl.replace(/\/$/, '')}/healthz`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 3_000);
@@ -100,6 +113,35 @@ export async function checkServerReachable(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * **公开健康面**探针 —— **两形都认**（候选清单见 `tests/support/brain-liveness.ts`）。
+ *
+ * ⚠️ **为什么要有它** —— 这一套件探的服务器**有两形**：
+ *   · **独立大脑 server**（CI 里那台 `encephalon-server`）⇒ ⇒ **有 `/healthz`**；
+ *   · **端脑本体／桌面 app 内嵌的端脑面** ⇒ ⇒ **没有 `/healthz`**（恒 404）。
+ * ⇒ ⇒ **钉死一个路径** ⇒ ⇒ 在另一形上**恒红** ⇒ ⇒ 而恒红会把「出不了包」
+ * 伪装成「产品坏了」⇒ ⇒ ⇒ ⇒ **必须两形都认**。
+ *
+ * ⚠️ **2026-12-09 的真红** —— 形状探针钉死 `/healthz` ⇒ ⇒ 端脑本体那一族
+ * **恒 404** ⇒ ⇒ **打包闸只要 60080 上有端脑就红** ⇒ ⇒ **出不了安装包**。
+ *
+ * ⚠️ **门（401/403）与「这一面没有」（404）分开** —— 前者说「**测不了**」，
+ * 后者说「**这个口上跑的不是端脑**」⇒ ⇒ 混起来就**失败长得像成功**。
+ */
+export async function probePublicLiveness(): Promise<LivenessResult> {
+  const tried: LivenessAttempt[] = [];
+  const base = API_BASE_URL.replace(/\/$/, '');
+  for (const p of BRAIN_LIVENESS_PATHS) {
+    const resp = await fetch(`${base}${p}`, { headers: authHeaders(false) });
+    const body = await resp.text();
+    const attempt: LivenessAttempt = { path: p, status: resp.status, body };
+    tried.push(attempt);
+    if (isLivenessOk(resp.status)) return { hit: attempt, tried };
+    if (isDoorClosed(resp.status)) break;
+  }
+  return { hit: null, tried };
 }
 
 /** Should missing telencephalon be reported as a hard failure?

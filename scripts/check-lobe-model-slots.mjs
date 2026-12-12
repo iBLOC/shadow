@@ -21,7 +21,7 @@
  *     而叶区根本不会顶 ＝ **失败长得像成功**。
  *   ❸ **两份说法** ⇒ ⇒ 端脑的 manifest 面与槽位表若各写一份 ⇒ ⇒ 漂。
  *
- * ## 十条
+ * ## 二十二条
  *
  *   F1 词表面：端脑的**能力词表**里必须有「翻译」这一档（翻译模型要有词
  *      才能被点名）—— 且它在 `ALL` 里。
@@ -31,9 +31,12 @@
  *      颞叶 / 枕叶）—— 枕叶即使端脑没有内嵌实现也必须在表里。
  *   F4 单一真源（端脑内嵌叶区）：端脑三个内嵌叶区的
  *      `LobeManifest.capabilities` 必须**由槽位表生成** ⇒ ⇒ 不许手写第二份。
- *   F5 下发面：端脑必须真的下发那张表（一条只读端点 ＋ 处理器）。
- *   F6 守卫面：端脑那条**真 HTTP** 判据不许被删（删了 ⇒ 判红，不是「判不了」）。
- *   F7 客户端面：移动端必须**直读端脑那张表**（不许自己造一份名单）。
+ *   F5 下发面：**大脑面**必须真的下发那张表（一条只读端点 ＋ 处理器）——
+ *      端脑面那条已下线（2026-12-10「槽位表迁移到大脑中」）。
+ *   F6 守卫面：端脑那条**真 HTTP** 判据不许被删（删了 ⇒ 判红，不是「判不了」），
+ *      **且那条 404 判据**（端脑面那条不许回来）也必须在。
+ *   F7 客户端面：移动端必须**直读大脑面那张表**（不许自己造一份名单，
+ *      也不许再读端脑面那条已下线的路由）。
  *   F8 合并面：移动端**只有一处**模型编辑面 —— 能力 tab 首卡不再持叶区段；
  *      且旧的「按全局能力档给每个叶区铺一遍」那种形状不许回来。
  *   F9 枕叶面：纯视觉识别模型是**可空槽位**，**空 ⇒ 由 VLM 顶上**。
@@ -56,6 +59,12 @@
  *      原话，2026-11-20）—— 纯视觉那一档的回落目标**必须**是「能看图的
  *      那一类」（`vlm`），**不许**是纯文本对话模型（`llm`）⇒ ⇒ 端脑
  *      槽位表 ＋ 形态词表 ＋ 移动端那一句用户语言三处都要对得上。
+ *   F19 大脑面守卫面：大脑面那条**真 HTTP** 判据不许被删（真 socket 真门罩）。
+ *   F20 门型面：大脑面那条新路由必须在门型表里开口（GET 读门）⇒ ⇒
+ *      「新增路由默认关着」那条纪律对它成立。
+ *   F21 同源面：大脑面那份内容必须**用端脑 crate 那一份**（不许抄第二份）——
+ *      抄一份＝两份内容＝漂＝**假迁移**。
+ *   F22 装配面：那条路由必须**merge 进被门罩罩住的那张面**（不许在门罩之外）。
  *
  * ## 用法
  *
@@ -85,7 +94,7 @@ const LOBE_SLOTS = [
 ];
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 18;
+export const RULE_COUNT = 22;
 
 /** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则 ⇒ ⇒ 不用怕反斜杠被吃）。 */
 function hits(src, needle) {
@@ -200,6 +209,25 @@ function section(src, from, to) {
 }
 
 /**
+ * **门型表里某条路径 ＋ 某个方法 ⇒ 那条的门型**（`null` ＝ 没这一条）。
+ *
+ * ⚠ **按行取**（本刀真撞，同族）—— 文件级词元判定量不到「这一条的门型
+ * 对不对」⇒ ⇒ 「写门被降级成 open」看不见 ⇒ ⇒ 尺子要钉**那一行**。
+ *
+ * ⚠ **零正则**（本仓纪律）—— 只按空格切。
+ */
+export function policyGate(policy, path, method) {
+  for (const line of policy.split(NL)) {
+    const parts = line.replace(String.fromCharCode(9), ' ').trim().split(' ').filter(Boolean);
+    if (parts.length < 3) continue;
+    if (parts[0] !== path) continue;
+    if (parts[1] !== method) continue;
+    return parts[2];
+  }
+  return null;
+}
+
+/**
  * 切出**「读面四态」那一段**（含 `ServerRead::Skipped =>` 的那个函数）。
  *
  * ⚠️ **为什么不钉函数名**：真文件里那个函数叫 `as_str`，而合成的自检
@@ -249,6 +277,12 @@ export function evaluate(sources) {
   const telMod = stripComments(sources.telMod || '');
   const telApi = stripComments(sources.telApi || '');
   const telSlotsTest = sources.telSlotsTest || '';
+  // ⚠ **大脑面那一份**（2026-12-10「槽位表迁移到大脑中」）—— 槽位表的**面**
+  // 在大脑；**内容**仍是端脑 crate 那一份（⇒ ⇒ 大脑面 import 它，不抄第二份）。
+  const brainSlots = stripComments(sources.brainSlots || '');
+  const brainSlotsTest = sources.brainSlotsTest || '';
+  const brainSurface = stripComments(sources.brainSurface || '');
+  const telPolicy = sources.telPolicy || '';
   // ⚠️ 这三份是**逐文件**剥过注释的**数组** ⇒ ⇒ 判据在逐文件层面做。
   const mobileAll = sources.mobileAll || [];
   const mobileCard = stripComments(sources.mobileDefaultCard || '');
@@ -337,18 +371,26 @@ export function evaluate(sources) {
     if (missing.length) add('F4', 'telencephalon/src/lobes/mod.rs', missing.join('；'));
   }
 
-  // F5 下发面 —— 端脑真的把那张表发出去
+  // F5 下发面 —— **大脑面**真的把那张表发出去
+  //
+  // ⚠ **2026-12-10「槽位表迁移到大脑中」**：端脑面那条
+  // `/api/telencephalon/lobes/model-slots` **下线了** ⇒ ⇒ 槽位表的**面**
+  // 在大脑 ⇒ ⇒ 这里判大脑面那一份 ⇒ ⇒ 端脑面那条不许回来（静态负控在
+  // 下面，动态那条 404 判据钉在 F6）。
   {
     const missing = [];
     // ⚠️ **带引号的整串** —— 判据只做子串包含 ⇒ ⇒ 只做「加后缀改名」的话
     // 子串还在 ⇒ ⇒ 尺子没咬到（本刀真撞过四道这样的无效变异）。
-    if (hits(telApi, '"/api/telencephalon/lobes/model-slots"') === 0) {
-      missing.push('端脑没有下发槽位表的那条端点');
+    if (hits(brainSlots, '"/model/slots"') === 0) {
+      missing.push('大脑面没有下发槽位表的那条端点（端脑面那条已下线 ⇒ ⇒ 这条不许回潮）');
     }
-    if (hits(telApi, 'all_lobe_model_slots()') === 0) {
+    if (hits(brainSlots, 'lobes: all_lobe_model_slots(') === 0) {
       missing.push('那条端点没有真的把槽位表发出去（只挂了一条空路由）');
     }
-    if (missing.length) add('F5', 'telencephalon/src/api/lobe_manifest.rs', missing.join('；'));
+    if (hits(telApi, '"/api/telencephalon/lobes/model-slots"') > 0) {
+      missing.push('端脑面那条路由又回来了（⇒ ⇒ 两处都能读 ⇒ ⇒ 「谁说了算」没定）');
+    }
+    if (missing.length) add('F5', 'encephalon/src/lobe_model_slots.rs', missing.join('；'));
   }
 
   // F6 守卫面 —— 端脑那条真 HTTP 判据不许被删
@@ -358,10 +400,15 @@ export function evaluate(sources) {
     // 改名为 `optional_tiers_declare_their_fallback_target` ⇒ ⇒ 这里钉
     // **新名**（钉旧名会误判红：守卫还在，只是换了说法）。
     const missing = requireAll(telSlotsTest, [
-      'the_slot_table_says_what_each_lobe_needs',
-      'optional_tiers_declare_their_fallback_target',
-      'the_vlm_fallback_stand_in_really_sees_images',
-      'the_manifest_face_and_the_slot_table_agree_verbatim',
+      'fn the_slot_table_says_what_each_lobe_needs(',
+      'fn optional_tiers_declare_their_fallback_target(',
+      'fn the_vlm_fallback_stand_in_really_sees_images(',
+      'fn the_manifest_face_and_the_slot_table_agree_verbatim(',
+      // ⚠ **端脑面那条不许回来**（2026-12-10 迁移）—— 404 判据必须还在。
+      'fn the_slot_table_route_does_not_come_back(',
+      // ⚠⚠️ **词元必须带界**（`fn 名字(`）—— 只写名字 ⇒ ⇒ 「加后缀改名」
+      //   （`...come_backX`）那个子串**还在** ⇒ ⇒ 尺子没咬到 ⇒ ⇒ 本刀真
+      //   撞过这一族（真变异跑出来闸**照样绿**）。
     ]).map(
       (t) =>
         '端脑那条真 HTTP 判据缺 ' +
@@ -371,13 +418,21 @@ export function evaluate(sources) {
     if (missing.length) add('F6', 'telencephalon/tests/lobe_model_slots.rs', missing.join('；'));
   }
 
-  // F7 客户端面 —— 移动端直读端脑那张表
+  // F7 客户端面 —— 移动端直读**大脑面**那张表
+  //
+  // ⚠ **2026-12-10「槽位表迁移到大脑中」** —— 端脑面那条已下线 ⇒ ⇒ 移动端
+  // 再读它就是**打 404** ⇒ ⇒ 客户端只读大脑面这一条。
   {
     const missing = [];
-    if (!anyHas(mobileAll, '/api/telencephalon/lobes/model-slots')) {
+    if (!anyHas(mobileAll, "'/model/slots'")) {
       missing.push(
-        '移动端没有直读端脑那张槽位表（客户端自己造一份名单 = 漂移 = ' +
-          '界面画一套、端脑心里另一套）',
+        '移动端没有直读大脑面那张槽位表（客户端自己造一份名单 = 漂移 = ' +
+          '界面画一套、大脑心里另一套）',
+      );
+    }
+    if (anyHas(mobileAll, "'/api/telencephalon/lobes/model-slots'")) {
+      missing.push(
+        '移动端还在读端脑面那条**已下线**的路由（⇒ ⇒ 404 ⇒ ⇒ 槽位表读不到）',
       );
     }
     if (missing.length) add('F7', 'shadow-mobile/lib', missing.join('；'));
@@ -761,6 +816,79 @@ export function evaluate(sources) {
     if (missing.length) add('F18', 'telencephalon/src + shadow-mobile/lib', missing.join('；'));
   }
 
+  // ── 本刀的第三段（F19-F22）：「槽位表迁到大脑面」这一刀 ──────────
+
+  // F19 大脑面守卫面 —— 大脑面那条真 HTTP 判据不许被删
+  //
+  // ⚠ **为什么它必须存在**：大脑面那条路由**真 socket 真门罩**地跑一遍
+  // ⇒ ⇒ 「没钥匙 401 / 有钥匙 200 / 六叶区齐全 / 端脑老路 404」这些
+  // **真的**被钉住 ⇒ ⇒ 删了它 ⇒ ⇒ 落进「判不了」那一档 ⇒ ⇒ 尺子自己瞎了。
+  {
+    const missing = requireAll(brainSlotsTest, [
+      'fn the_brain_face_slot_table_speaks_real_http(',
+    ]).map(
+      (t) =>
+        '大脑面那条真 HTTP 判据缺 ' +
+        t +
+        '（守卫被删了 ⇒ ⇒ 必须判红，不是「判不了」）',
+    );
+    if (missing.length) add('F19', 'encephalon/tests/lobe_model_slots.rs', missing.join('；'));
+  }
+
+  // F20 门型面 —— 大脑面那条新路由必须在门型表里开口
+  //
+  // ⚠ **「新增路由默认关着」那条纪律**（本刀真撞过这一族）—— 路由不在
+  // 门型表里 ⇒ ⇒ 门罩按「查不到 ⇒ 拒绝」处理 ⇒ ⇒ 要么 403（读不到），
+  // 要么裸奔（merge 在门罩之外 ⇒ ⇒ 谁都能读）。
+  {
+    const getGate = policyGate(telPolicy, '/model/slots', 'GET');
+    if (getGate !== 'read') {
+      add(
+        'F20',
+        'telencephalon/src/api/door_policy.txt',
+        '/model/slots 的 GET 那一条必须是读门（现在是 ' + getGate + '）',
+      );
+    }
+  }
+
+  // F21 同源面 —— 大脑面那份内容必须**用端脑 crate 那一份**
+  //
+  // ⚠ **「迁到大脑」指的是面（谁 serve、谁读），不是「把表抄一份到大脑
+  // crate」** ⇒ ⇒ 抄一份＝两份内容＝漂 ⇒ ⇒ 那是**假迁移**（页面看着迁了，
+  // 真相还是两份 ⇒ ⇒ 漂起来没人知道）。
+  {
+    const missing = [];
+    if (hits(brainSlots, 'telencephalon::lobes::model_slots') === 0) {
+      missing.push(
+        '大脑面没有 import 端脑 crate 那份槽位表（抄一份 = 两份内容 = 漂 = 假迁移）',
+      );
+    }
+    if (hits(brainSlots, 'pub fn all_lobe_model_slots') > 0) {
+      missing.push(
+        '大脑面自己又定义了一份槽位表（第二份内容 = 必漂 = 假迁移）',
+      );
+    }
+    if (missing.length) add('F21', 'encephalon/src/lobe_model_slots.rs', missing.join('；'));
+  }
+
+  // F22 装配面 —— 那条路由必须 merge 进**被门罩罩住的那张面**
+  //
+  // ⚠ **不钉装配函数的名字**（本刀真撞）—— 兄弟仓把
+  // `build_full_app_with_extra` 改名成 `build_full_app_pair` ⇒ ⇒ 钉名字
+  // ⇒ ⇒ 一次改名就判红（假红）⇒ ⇒ 尺子要钉**「merge 进哪张面」**这件事。
+  {
+    const missing = [];
+    if (hits(brainSurface, 'model_slots_router') === 0) {
+      missing.push('大脑面那张面没有装配槽位表那条路由');
+    }
+    if (hits(brainSurface, '.merge(model_slots_router)') === 0) {
+      missing.push(
+        '槽位表那条路由没有 merge 进被门罩罩住的那张面（在门罩之外 ⇒ ⇒ 裸奔）',
+      );
+    }
+    if (missing.length) add('F22', 'encephalon/src/surface.rs', missing.join('；'));
+  }
+
   return findings;
 }
 
@@ -777,6 +905,11 @@ const SOURCE_SPECS = [
   { key: 'telMod', repo: 'telencephalon', rel: 'src/lobes/mod.rs' },
   { key: 'telApi', repo: 'telencephalon', rel: 'src/api/lobe_manifest.rs' },
   { key: 'telSlotsTest', repo: 'telencephalon', rel: 'tests/lobe_model_slots.rs' },
+  { key: 'telPolicy', repo: 'telencephalon', rel: 'src/api/door_policy.txt' },
+  // ⚠ **大脑面那三份**（2026-12-10 迁移）—— 槽位表的**面**在大脑。
+  { key: 'brainSlots', repo: 'encephalon', rel: 'src/lobe_model_slots.rs' },
+  { key: 'brainSlotsTest', repo: 'encephalon', rel: 'tests/lobe_model_slots.rs' },
+  { key: 'brainSurface', repo: 'encephalon', rel: 'src/surface.rs' },
 ];
 
 /**
@@ -978,10 +1111,7 @@ function selfTest() {
       'capabilities: model_slots::lobe_model_slots("parietal").map(|s| s.slots).unwrap_or_default(),',
     ].join(NL),
     telApi: [
-      '.route("/api/telencephalon/lobes/model-slots", get(get_model_slots))',
-      'async fn get_model_slots() -> impl IntoResponse {',
-      '    Json(LobeModelSlotsView { lobes: all_lobe_model_slots() })',
-      '}',
+      // ⚠ 端脑面那条已下线（2026-12-10）⇒ ⇒ 夹具里也不许留着它。
       'struct CapabilityDefaultsView {',
       '    per_lobe_capable: Vec<&\'static str>,',
       '    registered: BTreeMap<String, Vec<String>>,',
@@ -1003,9 +1133,32 @@ function selfTest() {
       'async fn optional_tiers_declare_their_fallback_target() { }',
       'async fn the_vlm_fallback_stand_in_really_sees_images() { }',
       'async fn the_manifest_face_and_the_slot_table_agree_verbatim() { }',
+      'async fn the_slot_table_route_does_not_come_back() { }',
+    ].join(NL),
+    // ⚠ **大脑面那四份**（2026-12-10 迁移）—— 槽位表的**面**在大脑。
+    brainSlots: [
+      'pub use telencephalon::lobes::model_slots::{all_lobe_model_slots, LobeModelSlots};',
+      'pub fn model_slots_router() -> Router {',
+      '    Router::new().route("/model/slots", get(get_model_slots_route))',
+      '}',
+      'async fn get_model_slots_route() -> axum::Json<LobeModelSlotsView> {',
+      '    axum::Json(LobeModelSlotsView { lobes: all_lobe_model_slots() })',
+      '}',
+    ].join(NL),
+    brainSlotsTest: [
+      'async fn the_brain_face_slot_table_speaks_real_http() { }',
+    ].join(NL),
+    brainSurface: [
+      'let model_slots_router = crate::lobe_model_slots::model_slots_router();',
+      'let app = telencephalon::api::build_full_app_pair(state, conv, n, h, Some(model_defaults_router.merge(model_slots_router)));',
+    ].join(NL),
+    telPolicy: [
+      '/model/defaults                                 GET    read',
+      '/model/defaults                                 PUT    admin',
+      '/model/slots                                    GET    read',
     ].join(NL),
     mobileAll: [
-      "final url = '/api/telencephalon/lobes/model-slots';",
+      "final url = '/model/slots';",
       'final slots = view.slots;',
       'final lobeModelSlotsProvider = 1;',
       'final List<String>? perLobeCapable;',
@@ -1061,17 +1214,19 @@ function selfTest() {
       );
     } },
     { rule: 'F5', label: 'F5（端点没真下发那张表）', mutate: (s) => {
-      s.telApi = s.telApi.replace('/api/telencephalon/lobes/model-slots', '/api/telencephalon/lobes/nope');
+      s.brainSlots = s.brainSlots.replace('/model/slots', '/model/nope');
     } },
-    { rule: 'F6', label: 'F6（那条真 HTTP 守卫被删了）', mutate: (s) => {
+    { rule: 'F6', label: 'F6（那条真 HTTP 守卫被改名了 —— 后缀改名也必须咬住）', mutate: (s) => {
+      // ⚠⚠️ **加后缀改名**（本刀真撞）—— 只写名字的尺子量不到 ⇒ ⇒
+      //   这道变异是**真盲点**的照妖镜：它绿 ⇒ ⇒ 尺子没咬到。
       s.telSlotsTest = s.telSlotsTest.replace(
-        'the_manifest_face_and_the_slot_table_agree_verbatim',
-        'that_guard_was_deleted',
+        'fn the_slot_table_route_does_not_come_back(',
+        'fn the_slot_table_route_does_not_come_backX(',
       );
     } },
-    { rule: 'F7', label: 'F7（移动端不再直读端脑那张表）', mutate: (s) => {
+    { rule: 'F7', label: 'F7（移动端不再直读大脑面那张表）', mutate: (s) => {
       s.mobileAll = s.mobileAll.map((f) =>
-        f.split('/api/telencephalon/lobes/model-slots').join('/api/telencephalon/lobes/hardcoded'),
+        f.split('/model/slots').join('/model/hardcoded'),
       );
     } },
     { rule: 'F8', label: 'F8（能力 tab 首卡又持起叶区段）', mutate: (s) => {
@@ -1148,6 +1303,30 @@ function selfTest() {
           '                    fallback: Some(ModelClass::Llm),',
       );
     } },
+    { rule: 'F19', label: 'F19（大脑面那条真 HTTP 守卫被删了）', mutate: (s) => {
+      s.brainSlotsTest = s.brainSlotsTest.replace(
+        'the_brain_face_slot_table_speaks_real_http',
+        'that_guard_was_deleted',
+      );
+    } },
+    { rule: 'F20', label: 'F20（门型表里那条被降级成 open）', mutate: (s) => {
+      // ⚠ **按行改**（本刀真撞，同族）—— 文件级词元判定量不到「这一条的门型」。
+      s.telPolicy = s.telPolicy.split(NL).map((line) =>
+        line.startsWith('/model/slots') ? line.replace('read', 'open') : line,
+      ).join(NL);
+    } },
+    { rule: 'F21', label: 'F21（大脑面抄了第二份表）', mutate: (s) => {
+      s.brainSlots = s.brainSlots.replace(
+        'telencephalon::lobes::model_slots',
+        'local::lobes::model_slots',
+      );
+    } },
+    { rule: 'F22', label: 'F22（那条路由没有 merge 进被门罩罩住的那张面）', mutate: (s) => {
+      s.brainSurface = s.brainSurface.replace(
+        '.merge(model_slots_router)',
+        '.merge(other_router)',
+      );
+    } },
   ];
 
   let total = 0;
@@ -1171,7 +1350,10 @@ function selfTest() {
     );
   }
 
-  console.log('判据自检：' + (total - failed) + '/' + total);
+  console.log(
+    '判据自检：' + (total - failed) + '/' + total +
+      '（1 份合规夹具 ＋ ' + mutations.length + ' 条变异）',
+  );
   if (failed > 0) {
     console.error('❌ 自检失败：' + failed + ' 条');
     process.exit(1);

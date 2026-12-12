@@ -165,6 +165,19 @@ jobs:
         run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
       - name: a2ui-session-identity
         run: node scripts/run-gate-once.mjs scripts/check-a2ui-session-identity.mjs
+      # ⚠️ **「端脑不会独立部署」那道口径闸**（2026-12-09 用户裁决 ⇒ ⇒ 钉成判据）。
+      # ⚠️ 它判四条：**R1** 文案层（断言式的「独立端脑」旧词）｜**R2** 端脑仓**不得**有
+      #   可执行面（src/bin/ ／ [[bin]]）｜**R3** 端脑仓**不得**暴露「自己起一个口」的
+      #   入口（pub mod server ／ src/server.rs ／ server::serve）｜**R4** 账本**新**条目不许
+      #   再写旧词（历史条目豁免 —— 账是只追加的）。
+      # ⚠️ **它在 ci.yml 里没有接线面** —— ci.yml 是**共享文件**（并行会话在飞）⇒ ⇒
+      #   这一刀接在**这个独立文件**里（与其它跨仓闸同款）⇒ ⇒ ⇒ 接线面**零共享**。
+      # ⚠️ 兄弟仓在 token 缺失时**没检出** ⇒ ⇒ 闸自己报「判不了」（退出码 2）⇒ ⇒
+      #   被 run-gate-once 转成「显眼但不阻断」⇒ ⇒ 不会因**无关原因**让 CI 变红。
+      - name: no-standalone-endbrain
+        run: node scripts/run-gate-once.mjs scripts/check-no-standalone-endbrain.mjs
+      - name: no-standalone-endbrain 自检
+        run: node scripts/check-no-standalone-endbrain.mjs --self-test
       # ⚠️ **AG-UI ／ A2UI 的 wire 形状闸**（跨仓：父仓 ＋ 端脑 ＋ 桌面端 ＋ 移动端）。
       # ⚠️ 2026-11-18 接线：它之前**没接进任何 workflow** ⇒ ⇒ 「有闸但没人跑」那一族
       #    ⇒ ⇒ 而它同一天加了 **V 组（上游词表对齐，@ag-ui/core@1.0.5）**

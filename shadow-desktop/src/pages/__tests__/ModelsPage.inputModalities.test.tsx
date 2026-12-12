@@ -118,4 +118,66 @@ describe('ModelsPage（本地模型那一面读 /v1/models 的输入模态）', 
     );
     expect(screen.queryByText('text / image')).toBeNull();
   });
+
+  // ⚠️⚠️ **两条轴，页面这一层也要承重**（2026-12-12 第四刀补的页面级判据）——
+  // 组件级判据钉的是「组件拿到两列会画两枚」⇒ ⇒ 但**页面**把两列**传下去**
+  // 这一跳此前只有 `tsc` 兜着 ⇒ ⇒ 这一格补成判据 ⇒ ⇒ 「部署真相 text ＋
+  // 官方卡四模态」在**页面上**真的画出**两枚**徽章。
+  it('✅ 官方卡那一轴与部署真相不同 ⇒ ⇒ 页面画出两枚徽章（第二枚带官方文档出处）', async () => {
+    mockBrain([
+      model({
+        id: 'embedding/embeddinggemma-2',
+        engine: 'embedding',
+        input_modalities: ['text'],
+        input_modalities_source: 'upstream',
+        documented_input_modalities: ['text', 'image', 'audio', 'video'],
+        documented_input_modalities_doc:
+          'https://huggingface.co/google/embeddinggemma-2',
+      }),
+    ]);
+    render(<ModelsPage />);
+
+    const deployment = await screen.findByText('text');
+    expect(deployment).toBeInTheDocument();
+    const documented = await screen.findByText('text / image / audio / video');
+    expect(documented).toBeInTheDocument();
+    // ⚠️ **出处要说得出来** ⇒ ⇒ 第二枚徽章的悬停标题里逐字带着官方文档地址。
+    expect(documented.closest('[title]')?.getAttribute('title')).toContain(
+      'https://huggingface.co/google/embeddinggemma-2',
+    );
+  });
+
+  it('✅ 官方卡那一轴与部署真相**一样** ⇒ ⇒ 只画一枚（不重复画）', async () => {
+    mockBrain([
+      model({
+        id: 'embedding/all-minilm-l6-v2',
+        engine: 'embedding',
+        input_modalities: ['text'],
+        input_modalities_source: 'upstream',
+        documented_input_modalities: ['text'],
+        documented_input_modalities_doc: 'https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2',
+      }),
+    ]);
+    render(<ModelsPage />);
+
+    await screen.findByText('embedding/all-minilm-l6-v2');
+    expect(screen.getAllByText('text')).toHaveLength(1);
+  });
+
+  it('✅ 官方文档里没登记 ⇒ ⇒ 不画第二枚（不知道 ≠ 只能吃文本）', async () => {
+    mockBrain([
+      model({
+        id: 'embedding/never-documented',
+        engine: 'embedding',
+        input_modalities: ['text'],
+        input_modalities_source: 'upstream',
+        documented_input_modalities: [],
+        documented_input_modalities_doc: null,
+      }),
+    ]);
+    render(<ModelsPage />);
+
+    await screen.findByText('embedding/never-documented');
+    expect(screen.getAllByText('text')).toHaveLength(1);
+  });
 });

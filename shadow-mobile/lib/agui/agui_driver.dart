@@ -139,6 +139,7 @@ class AguiDriver {
         runId: req.runId,
         messages: sent,
         tools: req.tools,
+        sentAt: req.sentAt,
       );
 
       await for (final AguiEvent ev in client.streamTurn(

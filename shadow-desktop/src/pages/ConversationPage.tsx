@@ -60,6 +60,8 @@ import { AudioEventChip } from '../components/chat/AudioEventChip';
 import { MessageSpeakButton } from '../components/chat/MessageSpeakButton';
 import { ToolCallMessageCard } from '../components/chat/ToolCallMessageCard';
 import { A2uiOpsSurface } from '../components/chat/A2uiToolSurface';
+import { a2uiOpSurfaceId, taskConfirmCommandOf } from '../lib/taskConfirmAction';
+import { useTaskBoardDataStore } from '../stores/taskBoardDataStore';
 import { BrainFaceBanner } from '../components/chat/BrainFaceBanner';
 import { ComputerUsePendingModal } from '../components/computerUse/ComputerUsePendingModal';
 import { RecordingPanel } from '../components/recording/RecordingPanel';
@@ -253,6 +255,10 @@ export function ConversationPage() {
     kind: 'ok' | 'error';
     text: string;
   } | null>(null);
+  // ⚠️ **已经办完、撤掉的那张面**（2026-12-09）—— 确认卡点过之后，卡**自己
+  // 走掉** ⇒ ⇒ 用户看得见「这件事办完了」（不弹提示 ⇒ ⇒ 预期内的交互不加
+  // 横幅）。
+  const [dismissedA2uiSurfaces, setDismissedA2uiSurfaces] = useState<string[]>([]);
   const [stagedImages, setStagedImages] = useState<StagedImage[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [showCreateMenu, setShowCreateMenu] = useState(false);
@@ -274,13 +280,42 @@ export function ConversationPage() {
   //
   // ⚠️ 引用要**稳定**：`A2uiOpsSurface` 用它做 `useMemo` 的依赖 ⇒ ⇒
   // 每次渲染一个新函数 ⇒ 面会被重新喂进 processor ⇒ 等于每帧重建。
+  // ⚠️ **确认卡的按钮**（2026-12-09）—— 端脑那张带「确认／取消」的卡
+  // ⇒ ⇒ 不接这一格 ⇒ ⇒ 按钮看得见、点了没反应（**假按钮**）。
+  const confirmTaskFromCard = useCallback(
+    async (command: { taskId: string; confirmed: boolean }, surfaceId: string) => {
+      try {
+        await useTaskBoardDataStore
+          .getState()
+          .confirmEndbrainTask(command.taskId, command.confirmed);
+        // ⚠️ **卡自己走掉** ⇒ ⇒ 用户看得见「这件事办完了」。
+        setDismissedA2uiSurfaces((prev) =>
+          prev.includes(surfaceId) ? prev : [...prev, surfaceId],
+        );
+      } catch (e) {
+        // ⚠️ **失败要说真话** —— 不许假装成功。
+        const what = command.confirmed ? '确认' : '取消';
+        const reason = e instanceof Error ? e.message : String(e);
+        setDebugNotice({
+          kind: 'error',
+          text: `任务${what}失败 · Task ${command.confirmed ? 'confirmation' : 'cancellation'} failed: ${reason}`,
+        });
+      }
+    },
+    [],
+  );
   const onA2uiAction = useCallback(
     (action: ActionPayload) => {
       if (action.name === 'openModelSettings') {
         navigate('/models');
+        return;
+      }
+      const command = taskConfirmCommandOf(action);
+      if (command) {
+        void confirmTaskFromCard(command, action.surfaceId);
       }
     },
-    [navigate],
+    [navigate, confirmTaskFromCard],
   );
   const [longConversation, setLongConversation] = useState(
     () => location.pathname === '/voice',
@@ -1648,7 +1683,15 @@ export function ConversationPage() {
                         {msg.a2ui_surface ? (
                           // ⚠️ **面画在这条消息下面** —— 不是顶部面板、不是另开一页。
                           <A2uiOpsSurface
-                            messages={msg.a2ui_surface.messages}
+                            // ⚠️ **办完的那张卡不再画** ⇒ ⇒ 用户看得见「这件事
+                            // 办完了」（撤卡要认得出哪条 op 是那张面的）。
+                            messages={msg.a2ui_surface.messages.filter((op) => {
+                              const surfaceId = a2uiOpSurfaceId(op);
+                              return (
+                                surfaceId === null ||
+                                !dismissedA2uiSurfaces.includes(surfaceId)
+                              );
+                            })}
                             onAction={onA2uiAction}
                           />
                         ) : null}

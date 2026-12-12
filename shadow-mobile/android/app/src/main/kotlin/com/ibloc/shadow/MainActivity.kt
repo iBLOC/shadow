@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -19,6 +20,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.android.FlutterView
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import com.ibloc.shadow.assistant.NativeAsrSelfTestHost
 import com.ibloc.shadow.pcm.PcmAudioRecorder
 import com.ibloc.shadow.tts.TtsManager
 import com.ibloc.shadow.provision.BleProvisioningService
@@ -229,6 +231,32 @@ class MainActivity : FlutterActivity() {
         return port > 0 && perm
     }
 
+    ///
+    /// **冷启那一路也要认自测意图**（2026-12-09 真机实测踩到）。
+    ///
+    /// ⚠️ **入口只挂在 `onNewIntent` 上 ⇒ ⇒ 冷启时那条意图会被**吃掉**：
+    /// `onCreate` 收的是**启动意图** ⇒ ⇒ `onNewIntent` **不会被叫到**
+    /// ⇒ ⇒ 真机实测：自测那条 `am start` 冷启进来 ⇒ ⇒ **什么都没发生**，
+    /// ⇒ ⇒ logcat 里**一行都没有**（⇒ ⇒ 「静默失聪」那一族）。
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        handleNativeAsrSelfTest(intent)
+    }
+
+    ///
+    /// **认那条原生 ASR 自测意图并跑它** —— 冷启（[onCreate]）与热启（[onNewIntent]）**共用**。
+    ///
+    /// @return 这条意图是不是原生 ASR 自测（是 ⇒ ⇒ 已经递进去了）。
+    private fun handleNativeAsrSelfTest(intent: Intent?): Boolean {
+        if (!NativeAsrSelfTestHost.isSelfTest(intent)) return false
+        val seconds = intent?.getStringExtra("seconds")?.toIntOrNull() ?: 5
+        val mode = intent?.getStringExtra("mode") ?: "service"
+        val play = intent?.getStringExtra("play") ?: ""
+        Log.i("ShadowNativeAsr", "收到原生 ASR 自测意图 ⇒ ⇒ 跑（mode=" + mode + " seconds=" + seconds + " play=" + (if (play.isEmpty()) "-" else play) + "）")
+        NativeAsrSelfTestHost.run(this, seconds, mode, play)
+        return true
+    }
+
     /// **外部意图入口**（singleTop ⇒ ⇒ 走这里而不是 onCreate）。
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -252,6 +280,9 @@ class MainActivity : FlutterActivity() {
             )
             return
         }
+        // ⚠️ **原生 ASR 自测**（2026-12-09）—— 「影真的能听」那一格的
+        // 真机读数入口 ⇒ ⇒ 走**影自己的** RecognitionService（不是 Dart 那一侧）。
+        if (handleNativeAsrSelfTest(intent)) return
         if (!AsrSelfTestHost.isSelfTest(intent)) return
         Log.i("ShadowSelfTest", "收到自测意图 ⇒ ⇒ 递进 Dart")
         // ⚠️ **只带两个可选参数** —— 选哪条腿（model）＋ 这一轮叫什么（label）
@@ -901,12 +932,27 @@ class MainActivity : FlutterActivity() {
                         // （客户端要用同一把钥匙敲门：X-Shadow-Key / X-Admin-Token）。
                         try {
                             val runtime = EncephalonRuntime.getInstance()
-                            // ⚠️ **内置权重（声纹）先落地** —— APK 的 assets 是
-                            // 压缩包里的条目，neuron（.so）读不到 ⇒ ⇒ 拷到
-                            // filesDir/models（大脑那一侧的 model_dir 就是它）
-                            // ⇒ ⇒ 必须在 brain 起来**之前**。
-                            BuiltinModels.install(applicationContext)
-                            val started = runtime.start(port, dataDir)
+                            // ⚠️ **锁住运行时**（2026-12-09）—— 原生那一侧的
+                            // `ShadowAsrClient.ensureBrain` 锁**同一把锁** ⇒ ⇒
+                            // 「叫醒大脑」这件事**全进程只有一份** ⇒ ⇒ 不会起
+                            // 两个 brain ⇒ ⇒（两个 brain 抢同一个 filesDir ⇒ ⇒
+                            // 记忆与配置互相踩 ⇒ ⇒ 那是**数据损坏**，不是「慢一点」）。
+                            //
+                            // ⚠️ **已经有大脑在跑 ⇒ ⇒ 不再起第二份**（原生那一侧
+                            // 可能先叫醒了它）⇒ ⇒ 复用同一个端口。
+                            val started = synchronized(runtime) {
+                                if (runtime.isRunning()) {
+                                    Log.i("EncephalonRuntime", "大脑已在运行（agentPort=" + runtime.getAgentPort() + "）⇒ ⇒ 不再起第二份")
+                                    true
+                                } else {
+                                    // ⚠️ **内置权重（声纹）先落地** —— APK 的 assets 是
+                                    // 压缩包里的条目，neuron（.so）读不到 ⇒ ⇒ 拷到
+                                    // filesDir/models（大脑那一侧的 model_dir 就是它）
+                                    // ⇒ ⇒ 必须在 brain 起来**之前**。
+                                    BuiltinModels.install(applicationContext)
+                                    runtime.start(port, dataDir)
+                                }
+                            }
                             // 第一次启动时这两个文件是大脑刚写下的 ⇒ 必须
                             // start 之后读（否则读到空串 ⇒ 客户端不带钥匙 ⇒ 401）。
                             val shadowKey =

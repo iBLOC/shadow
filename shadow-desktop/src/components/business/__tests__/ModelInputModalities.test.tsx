@@ -37,4 +37,50 @@ describe('ModelInputModalities（输入模态 ＋ 来源）', () => {
     const { container } = render(<ModelInputModalities />);
     expect(container.textContent).toBe('');
   });
+
+  // ⚠️⚠️ **两条轴不许混**（2026-12-12「向量化模型也有输入的类型」那一刀）——
+  // 官方模型卡说本地那条 `embeddinggemma-2` 吃**四模态** ⇒ ⇒ 而**本机这一条
+  // 的实现**只吃文本 ⇒ ⇒ 界面必须**两个徽章都在**（一个是部署真相，一个是
+  // 官方文档预设）⇒ ⇒ 少一个 ⇒ ⇒ 用户只看到「只支持文本」⇒ ⇒ **失败长得
+  // 像成功**。
+  it('官方模型卡那一列与部署真相**不同** ⇒ 两个徽章都在', () => {
+    render(
+      <ModelInputModalities
+        modalities={['text']}
+        source="upstream"
+        documented={['text', 'image', 'audio', 'video']}
+        documentedDoc="https://huggingface.co/google/embeddinggemma-2"
+      />,
+    );
+    // 部署真相（引擎自报）。
+    expect(screen.getByText('text')).toBeInTheDocument();
+    // 模型卡真相（官方文档预设）＋ 出处在 title 里。
+    const doc = screen.getByText('text / image / audio / video');
+    expect(doc).toBeInTheDocument();
+    expect(titleOf(doc)).toContain('models.inputModalitiesSourceCatalog');
+    expect(titleOf(doc)).toContain(
+      'https://huggingface.co/google/embeddinggemma-2',
+    );
+  });
+
+  it('官方那一列与部署真相**一样** ⇒ 不画第二遍（那是噪音）', () => {
+    render(
+      <ModelInputModalities
+        modalities={['text']}
+        source="upstream"
+        documented={['text']}
+      />,
+    );
+    expect(screen.getAllByText('text')).toHaveLength(1);
+  });
+
+  it('部署真相空、官方文档有 ⇒ 只画官方那一列（不许空着）', () => {
+    render(
+      <ModelInputModalities
+        documented={['text', 'image']}
+        documentedDoc="https://huggingface.co/jinaai/jina-embeddings-v4"
+      />,
+    );
+    expect(screen.getByText('text / image')).toBeInTheDocument();
+  });
 });

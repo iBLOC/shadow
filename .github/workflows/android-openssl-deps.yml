@@ -1,0 +1,157 @@
+name: Android OpenSSL Deps
+
+# ⚠️ **它守的是什么** —— 「**安卓那张依赖图里不许有系统 OpenSSL 那一族**」那一族。
+#
+#   Android 只有 BoringSSL、没有 OpenSSL ⇒ ⇒ 安卓图里一旦出现 openssl-sys
+#   ⇒ ⇒ 交叉编译必挂 ⇒ ⇒ 而且挂得很晚、挂得很不透明（pkg-config 那句
+#   「has not been configured to support cross-compilation」）⇒ ⇒ 失败长得像
+#   「环境没配好」⇒ ⇒ 其实是**依赖图里多了一族**。
+#
+#   ⇒ ⇒ 这道闸把那次失败变成**几秒钟的依赖图判读**：cargo tree 只解图、不编译
+#   ⇒ ⇒ 连 NDK 都不用装 ⇒ ⇒ 而真构建要十分钟 ⇒ ⇒ **便宜的那道闸先响**。
+#
+# ⚠️ **它判的是「出包那张图」** —— 大脑仓（encephalon）＋ 移动端档位
+#   ⇒ ⇒ 兄弟仓的钉法与 release.yml **同 ref**（闸的 A9 逐条对账）
+#   ⇒ ⇒ 否则判的是另一张图 ⇒ ⇒ 绿灯说明不了任何事。
+#
+# ⚠️ **为什么单独成文件**（与其它闸的 workflow 同理）：ci.yml 是**共享文件**
+#   （并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ 接线面**零共享**。
+#
+# ⚠️ 兄弟仓是**私有仓** ⇒ ⇒ 检出要用 secrets.IBLOC_TOKEN。
+# ⚠️ 闸自己会判「判不了」（退出码 2）：cargo tree 跑不起来 ⇒ ⇒ 非 strict 口径
+#   ⇒ ⇒ 显眼但不阻断（那一格**没验成**，不许读成绿）。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: Android OpenSSL Deps
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  android-openssl-deps:
+    name: Android OpenSSL Deps
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RUSTUP_TOOLCHAIN: '1.100.1'
+    steps:
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+        with:
+          path: shadow
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ 被钉住的版本必须**显式装** —— runner 预装的 stable 里未必有那个精确版本
+      # ⇒ ⇒ 否则 cargo 直接报 "toolchain '1.100.1' is not installed"。
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: |
+          set -eu
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          rustup default "$RUSTUP_TOOLCHAIN"
+          cargo --version
+          active="$(rustup show active-toolchain)"
+          echo "active toolchain: $active"
+          case "$active" in
+            "$RUSTUP_TOOLCHAIN"*) echo "✅ pinned toolchain is active" ;;
+            *) echo "::error::pinned toolchain is NOT active (active=$active, pinned=$RUSTUP_TOOLCHAIN)"; exit 1 ;;
+          esac
+
+      - name: Require cross-repo token
+        shell: bash
+        run: |
+          if [ -z "${{ secrets.IBLOC_TOKEN }}" ]; then
+            echo "::error::缺 secrets.IBLOC_TOKEN ⇒ ⇒ 私有兄弟仓检不出来 ⇒ ⇒ 这一格判不了"
+            exit 1
+          fi
+
+      - name: Checkout telencephalon
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/telencephalon
+          path: telencephalon
+          ref: ecc5f9e0276f45ff2170d3334623a61d4193c074
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - name: Checkout encephalon
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/encephalon
+          path: encephalon
+          ref: 9027e3dd17cb74643a476e3d31e1eb7b8507b976
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - name: Checkout diencephalon
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/diencephalon
+          path: diencephalon
+          ref: 7d1f596ce1495d21562c65236f300880e53a5d4c
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - name: Checkout synapse
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/synapse
+          path: synapse
+          ref: 28979f93368bfeb9c71fee05c6aeb03ede393954
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - name: Checkout prefrontal
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/prefrontal
+          path: prefrontal
+          ref: e62af06068173a0c6650bab7d0eb803300d332db
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - name: Checkout hippocampus
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/hippocampus
+          path: hippocampus
+          ref: ae6b73aa74506ec9c7e07d965df4c45960f58650
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - name: Checkout neuron
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/neuron
+          path: neuron
+          ref: c14b77fd65bdb290ba113c558022b5d7f8308cfe
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - name: Checkout ziti-rust
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/ziti-rust
+          path: ziti-rust
+          ref: 2403c576d2f154df9354470bb260e7e941f20733
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      # ⚠️ 判读落盘路径（**仓外**）—— 落在仓根会污染被测面（顶层对账闸会当场判红）。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      - name: android-openssl-deps
+        run: node shadow/scripts/run-gate-once.mjs shadow/scripts/check-android-openssl-deps.mjs
+
+      # ⚠️ 闸自己的自检（证明这道闸**真的会红**）—— 印**可数读数** 14/14。
+      - name: android-openssl-deps (self-test)
+        run: node shadow/scripts/check-android-openssl-deps.mjs --self-test
+
+      # ⚠️ **收尾：把这一轮「绿得有多真」写出来**（带分母）。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node shadow/scripts/lib/gate-tally.mjs --report

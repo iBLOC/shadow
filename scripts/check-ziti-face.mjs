@@ -304,7 +304,7 @@ export function spawnUsesGuard(content) {
 export function mentionsZitiSpawn(content) {
   // ⚠️ **两种起面的形状**（2026-11-05）——
   // ① 直接 spawn：`spawn_if_configured` / `spawn_with` / `serve`；
-  // ② **造句柄 + start**：生产形态（独立端脑服务器）要把句柄塞进
+  // ② **造句柄 + start**：生产形态（独立大脑服务器）要把句柄塞进
   //    `/healthz` 那个状态 ⇒ ⇒ 所以它是「先造句柄、后起面」。
   //
   // ⇒ ⇒ 只认「造了句柄」**不够** —— 那可能是个从没被 `start` 的句柄

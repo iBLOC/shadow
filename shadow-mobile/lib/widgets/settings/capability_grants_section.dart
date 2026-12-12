@@ -355,6 +355,8 @@ IconData _capabilityIcon(Capability capability) {
       return Icons.palette_outlined;
     case Capability.intentAction:
       return Icons.bolt_outlined;
+    case Capability.location:
+      return Icons.my_location_outlined;
   }
 }
 

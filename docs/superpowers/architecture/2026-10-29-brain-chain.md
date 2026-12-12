@@ -77,7 +77,7 @@ let app = telencephalon::api::build_full_app(
 );
 ```
 
-挂载形状与**独立运行的端脑完全一致**（复用端脑自己的 `build_full_app`，不自己拼）：
+挂载形状与**独立大脑 server 那张面**一致（复用端脑自己的 `build_full_app`，不自己拼）—— ⚠️ **端脑自己不会独立部署**（**没有**独立可执行形态 ⇒ ⇒ 只能被宿主进程内嵌）：
 
 ```
 127.0.0.1:60080
@@ -239,7 +239,7 @@ $env:PROTOC="$env:USERPROFILE\.cargo\registry\src\index.crates.io-1949cf8c6b5b55
 - **~~真机未验~~（2026-10-30 已验，见 §9）**。
 - **云端供应商还没进叶区**：叶区的 LLM 端点只有一个（`TELENCEPHALON_NEURON_URL`），
   桌面端 provider_manager 配的云端模型怎么选到叶区，是另一个问题。
-- **`/v1/chat/completions` 仍挂在端脑根上**（与独立端脑同形状），叶区默认指向它；
+- **`/v1/chat/completions` 仍挂在端脑根上**（与独立大脑同形状），叶区默认指向它；
   ~~本轮显式改到了 neuron 的真实监听 `:8085`，但两个面都在，属于已知冗余~~
   ⚠️ **已作废**（2026-11-03 router-only）：neuron 不再自己监听 ⇒ ⇒ **只剩一张面**，
   叶区指的就是它（`:8085` 那个口今天不存在）。

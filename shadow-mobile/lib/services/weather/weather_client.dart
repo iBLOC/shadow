@@ -175,8 +175,9 @@ class WeatherClient {
 
     if (name.isEmpty && (lat == null || lon == null)) {
       throw const WeatherException(
-        'get_weather needs a place: give "location" (a city name, e.g. "北京") '
-        'or both "latitude" and "longitude".',
+        'get_weather needs a place: pass "latitude" and "longitude" when you '
+        'know them (a location tool on this device may give you coordinates), '
+        'or a place name the user actually said. Never guess a city.',
       );
     }
 

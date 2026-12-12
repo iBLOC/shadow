@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Server, Plus, Play, Square, Trash2, AlertCircle,
   Terminal, Globe, FileCode, ChevronDown, ChevronRight,
 } from 'lucide-react';
 import { Button, Modal, Input, EmptyState } from '../components/ui';
+import { ToolOverviewCard } from '../components/tools/ToolOverviewCard';
 import {
   telencephalonClient,
   type McpServerRecord,
@@ -23,6 +24,19 @@ export function MCPPage() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [busyServer, setBusyServer] = useState<string | null>(null);
+  /**
+   * 「**MCP 世界变了**」计数 —— 这一页是**唯一**的信号源。
+   *
+   * ⚠️ **为什么需要它**（2026-12-08 真机实测撞出来的）：这一页上有**两个**
+   *    改 MCP 服务器的地方（上面那张卡的「按来源开关」＋ 下面这份管理区）
+   *    ⇒ ⇒ 以前**各自**重读自己那份 ⇒ ⇒ 从下面把一台启回来 ⇒ ⇒
+   *    下面刷新了、**卡没刷** ⇒ ⇒ 卡上仍写着旧数字 ⇒ ⇒ 而端脑已经是
+   *    新数字 ⇒ ⇒ **两处说法不一样** ⇒ ⇒ **失败长得像成功**。
+   *
+   * ⇒ ⇒ 现在：本页任何一处改动 ⇒ ⇒ 计数 +1 ⇒ ⇒ **卡跟着重读**
+   *    ⇒ ⇒ 卡与下面那份列表**永远**说同一件事。
+   */
+  const [mcpRevision, setMcpRevision] = useState(0);
   const [toolsCache, setToolsCache] = useState<Record<string, McpToolSummary[]>>({});
   // Transport-aware add-server form (stdio | http | wasm). Introduced in
   // commit `1c0c3ec`; the useState declaration was missing so the page
@@ -104,6 +118,20 @@ export function MCPPage() {
 
   const isRunning = telencephalonStatus === 'running';
 
+  // ⚠️ 服务器列表**进页面就要取** —— 2026-12-08 实测钉住。
+  //
+  // ⚠️ **以前只在「刷新」钮上取** ⇒ ⇒ 进页面永远停在「加载中……」
+  //   ⇒ ⇒ 这一页**根本看不到**服务器 ⇒ ⇒ 而「工具总览」卡里的
+  //   「按 MCP 开关」把某台停掉之后 ⇒ ⇒ **同一页**里就没有一个能把它
+  //   **启回来**的地方 ⇒ ⇒ 两处说法会不一样（卡说「停掉了」、下面的
+  //   列表说「加载中」）⇒ ⇒ **失败长得像成功**。
+  useEffect(() => {
+    if (!isRunning) return;
+    void loadServers();
+    // ⚠️ `mcpRevision` 变了 ⇒ ⇒ 上面那张卡改过 MCP 世界 ⇒ ⇒ 本页那份
+    //    服务器列表**也得重读**（反向那一跳）⇒ ⇒ 说不了两样。
+  }, [isRunning, mcpRevision]);
+
   return (
     <div className="flex flex-col gap-6">
       <header className="flex items-start justify-between gap-4">
@@ -122,6 +150,16 @@ export function MCPPage() {
           </Button>
         </div>
       </header>
+
+      {/* 「工具总览」卡 —— 能力页里「MCP ＋ 工具」那一格的**头** ⇒ ⇒
+          与下面的服务器管理**同页**，不新开页面 ⇒ ⇒ 不会「同一件事两个入口」。
+          ⚠️ 只在端脑**跑着**的时候挂 ⇒ ⇒ 不然这一格只会一直报错。 */}
+      {isRunning && (
+        <ToolOverviewCard
+          revision={mcpRevision}
+          onServersChanged={() => setMcpRevision((n) => n + 1)}
+        />
+      )}
 
       {!isRunning ? (
         <EmptyState icon={<Server size={48} />}
@@ -185,7 +223,9 @@ export function MCPPage() {
                             ? telencephalonClient.stopMcpServer(server.id)
                             : telencephalonClient.startMcpServer(server.id);
                           setBusyServer(server.id); setError(null);
-                          fn.then(loadServers).catch((err) => setError(err instanceof Error ? err.message : String(err))).finally(() => setBusyServer(null));
+                          // ⚠️ 启/停一台 ⇒ ⇒ **两处**都得跟上 ⇒ ⇒ 计数 +1
+                          //    ⇒ ⇒ 卡重读清单、本页重读服务器列表 ⇒ ⇒ 说不了两样。
+                          fn.then(() => { setMcpRevision((n) => n + 1); }).catch((err) => setError(err instanceof Error ? err.message : String(err))).finally(() => setBusyServer(null));
                         }}>
                         {server.state === 'running' ? t('mcp.stop') : t('mcp.start')}
                       </Button>
@@ -195,7 +235,7 @@ export function MCPPage() {
                           e.stopPropagation();
                           if (!confirm(t('common.confirm') + '?')) return;
                           setBusyServer(server.id); setError(null);
-                          telencephalonClient.deleteMcpServer(server.id).then(loadServers)
+                          telencephalonClient.deleteMcpServer(server.id).then(() => { setMcpRevision((n) => n + 1); })
                             .catch((err) => setError(err instanceof Error ? err.message : String(err)))
                             .finally(() => setBusyServer(null));
                         }}>
@@ -382,7 +422,7 @@ export function MCPPage() {
                     },
                   }),
                 })
-                  .then(() => { setShowAddForm(false); setForm(emptyForm()); loadServers(); })
+                  .then(() => { setShowAddForm(false); setForm(emptyForm()); setMcpRevision((n) => n + 1); })
                   .catch((err) => setError(err instanceof Error ? err.message : String(err)))
                   .finally(() => setSubmitting(false));
               }}>

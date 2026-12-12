@@ -60,6 +60,12 @@ Cargo.lock
 *.pt
 *.bin
 
+# ⚠️ **KWS 家族随包产物**（发行前由 scripts/fetch-bundled-models.mjs 拉下来）——
+#    权重**不入库**（三件图已被上面的 *.onnx 盖住）⇒ ⇒ 这里补上词表与
+#    家族清单 ⇒ ⇒ 而**产品自己的唤醒词表**（keywords.txt）**入库**（产品资产）。
+shadow-mobile/android/app/src/main/assets/models/kws/*/tokens.txt
+shadow-mobile/android/app/src/main/assets/models/kws/*/weights.json
+
 # 本地构建出来的原生库（prefrontal 的嵌入式大脑）。
 # 由 prefrontal/scripts/build-android.sh 生成 —— 那是兄弟仓库源码的
 # 构建产物，40MB/ABI，不入库；需要时跑一次脚本即可。

@@ -22,6 +22,7 @@ import '../agui/agui_tool_outcome_gate.dart';
 import '../agui/agui_types.dart';
 import '../agui/lobe_tool_result.dart';
 import '../services/weather/weather_client.dart';
+import '../services/map/map_page_opener.dart';
 import '../services/documents/documents_client.dart';
 import '../services/prefrontal_client.dart';
 import '../services/capabilities/capability.dart';
@@ -1330,6 +1331,8 @@ class ChatNotifier extends StateNotifier<ChatState> {
       // ⚠️ **请求面要整份带**（tools／threadId／runId）⇒ ⇒ 只发 messages
       // ⇒ ⇒ 模型**不知道这台设备会什么** ⇒ ⇒ 设备工具静默失灵。
       final AguiRunRequest aguiRequest = AguiRunRequest(
+        // **这一轮用户按下发送的本地时间**（带偏移）⇒ ⇒ 模型说「今天」有依据。
+        sentAt: formatSentAt(DateTime.now()),
         messages: <AguiMessage>[
           AguiMessage(
             role: 'user',
@@ -2521,6 +2524,9 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
     // 主题色 / 明暗走的是**用户的外观偏好** provider，和设置页改的
     // 是同一份 ⇒ 模型让手机换主题，换完设置页里也是同一个值。
     clientTools: buildMobileClientTools(
+      // **内置地图页**（2026-12-09）—— 工具层只认识这个函数；
+      // 真正 push 路由的那一下在 `main.dart` 注册。
+      openMapPage: openMapPage,
       setAccentColor: (color) =>
           ref.read(themeAppearanceProvider.notifier).setAccentColor(color),
       setDarkMode: (dark) async => ref

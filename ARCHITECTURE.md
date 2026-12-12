@@ -12,7 +12,7 @@
 |---|---|---|
 | **大脑** `encephalon` | iBLOC/encephalon | 顶层封装：thalamus（间脑）+ ACP 总线 + 端脑 + **单一** neuron 运行时。桌面端 `Embedded::boot()`；移动端编译成 `libencephalon.so` 跑在 App 进程内。 |
 | **端脑** `telencephalon` | iBLOC/telencephalon | **agent 运行时**：会话、agent 注册表、A2A 网关、WASM host、MCP 管理、意图路由、工具调用、工作流。客户端**唯一**的对话对象。 |
-| **叶区** lobes | iBLOC/{temporal,prefrontal,parietal} | 端脑内的 native lobe。temporal = 对话 / 意图，prefrontal = 任务，parietal = 编排。 |
+| **叶区** lobes | iBLOC/{temporal,prefrontal,parietal} | 端脑内的 native lobe。**prefrontal = 意图诊断（flow selection）＋ 任务**；temporal = 对话（用前额叶的诊断结论回话）；parietal = 编排。⚠️ **2026-12-09 订正**：原先把意图诊断算在颞叶头上 ⇒ ⇒ 那一格**过期**了 —— 意图诊断已搬进前额叶（端脑里**只有**前额叶那一份实现，颞叶只**用**它的结论）。 |
 | **杏仁核** `amygdala` | iBLOC/amygdala | **独立进程**的叶区：实时情绪判断。主要与 **颞叶**（对话面）和 **海马体**（情绪时间线）通信，作为 native agent 注册进端脑（`POST /telencephalon/lobes/amygdala`）。判定走确定性打分器 —— **亚毫秒，不等模型**；模型精修只在判定已经回到线上之后发生。 |
 | **推理** `neuron` | iBLOC/neuron | **唯一推理实例**，OpenAI 兼容面 `/v1/chat/completions`。**叶区**调它，客户端不调它。 |
 | **记忆** `hippocampus` | iBLOC/hippocampus | 长时记忆，挂在端脑面的 `/hippocampus/api/*` 下。 |
@@ -48,7 +48,7 @@ neuron（router-only，**没有自己的端口**）← 唯一推理实例，经�
 - `shadow-desktop/src-tauri/src/lib.rs` —— `encephalon::Embedded::boot(...)`，`Embedded` 只负责**钉住生命周期**（2026-11-03 起 neuron 改成 **router-only**：不再自己监听一个口、`neuron_port` 字段已删，推理面由统一入口挂在脑面上）。
 - `shadow-desktop/src-tauri/src/telencephalon_http.rs` —— **宿主起面**：`bind 127.0.0.1:60080` ＋ `axum::serve(listener, brain_face.router)`（它拿的是 `build_brain_face` 的结果，**不再**自己调 `build_app_state` / `build_full_app`）。
 
-前端 `DEFAULT_BASE_URL = http://127.0.0.1:60080`，**一行都不用改**就换掉了旧的直连路径。
+前端默认地址取自 `shadow-desktop/src/lib/endpointDefaults.ts`（**唯一**一处，别的模块都从这儿取）：**默认值** = `http://127.0.0.1:60080`（桌面端 sidecar 绑的是 **IPv4** 的 `127.0.0.1:60080`，见 `telencephalon_http.rs` 的 `DEFAULT_ADDR` —— `localhost` 在 IPv6 优先的机器上先解析成 `::1` ⇒ ⇒ 打到没人听的地址）＋ **构建期覆盖** = `VITE_PREFRONTAL_URL`（web 形态**没有 sidecar** ⇒ ⇒ 靠它指到真脑；它是**默认值**不是覆盖值 ⇒ ⇒ 用户在设置里配过的地址仍然赢）。⚠️ **2026-12-09 订正**：原先写「前端 `DEFAULT_BASE_URL = http://127.0.0.1:60080`，**一行都不用改**」⇒ ⇒ 那一格**过期**了 —— 前端早已有**构建期覆盖**这一支。
 
 ### 移动端 —— Android 进程内
 

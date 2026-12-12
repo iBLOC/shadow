@@ -1,5 +1,48 @@
 {
   "@@locale": "zh",
+  "accelBenchTitle": "加速后端与实测选优",
+  "accelBenchMatchTitle": "加速工具模式匹配",
+  "accelBenchMachine": "机器侧",
+  "accelBenchBuild": "产物侧",
+  "accelBenchMatched": "匹配上了",
+  "accelBenchNotMatched": "没匹配上",
+  "accelBenchBenchTitle": "实测读数",
+  "accelBenchSelection": "选优结论",
+  "accelBenchNoReading": "还没有实测读数",
+  "accelBenchRunTitle": "跑一格实测",
+  "accelBenchRun": "跑这一格",
+  "accelBenchRunning": "实测中…",
+  "accelBenchNoLeg": "这个产物里没有可跑的加速腿",
+  "accelBenchNoModel": "本机还没有盘上的模型",
+  "accelBenchLoadFailed": "读不到加速清单：{error}",
+  "accelBenchRunFailed": "这一格没跑成：{error}",
+  "accelBenchRunOk": "跑完了",
+  "accelBenchClose": "关闭",
+  "accelBenchTokPerS": "{value} tok/s",
+  "accelBenchPickModel": "模型",
+  "accelBenchPickLeg": "引擎腿",
+  "accelBenchSaved": "读数已落盘",
+  "accelBenchSaveFailed": "读数没落盘：{error}",
+  "@accelBenchLoadFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "@accelBenchRunFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "@accelBenchSaveFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "@accelBenchTokPerS": {
+    "placeholders": {
+      "value": { "type": "String" }
+    }
+  },
   "appTitle": "影",
   "surfaceOntology": "本体",
   "ontologyTitle": "本体",
@@ -830,10 +873,38 @@
   "capabilityDefaultsEmpty": "这台大脑没有暴露任何能力档位。",
   "brainChatModelLabel": "对话模型",
   "brainVisionModelLabel": "默认视觉模型",
-  "brainLocalModelRegisterFailed": "本地模型 {model} 现在用不了：注册失败（内存装不下或引擎不支持）。请换一枚或释放内存后重试。",
+  "brainLocalModelRegisterFailed": "本地模型 {model} 现在用不了：注册失败。原文：{reason}",
   "@brainLocalModelRegisterFailed": {
     "placeholders": {
       "model": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "brainLocalModelEngineNotBuilt": "本地模型 {model} 现在用不了：这台大脑的产物里没有 {engine} 这一档引擎（换一枚这台机器跑得动的模型，或用云端模型）。原文：{reason}",
+  "@brainLocalModelEngineNotBuilt": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      },
+      "engine": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "brainLocalModelOutOfMemory": "本地模型 {model} 现在用不了：这台机器内存不够（释放内存后重试，或换一枚更小的模型）。原文：{reason}",
+  "@brainLocalModelOutOfMemory": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      },
+      "reason": {
         "type": "String"
       }
     }
@@ -1220,6 +1291,7 @@
   "capabilityContacts": "读取联系人",
   "capabilitySms": "读取短信",
   "capabilityPhotos": "读取相册",
+  "capabilityLocation": "定位",
   "capabilityMediaGenerate": "生成图片/视频",
   "capabilityAuthAsk": "每次询问",
   "capabilityAuthFull": "完全访问",
@@ -1350,6 +1422,7 @@
   "capabilityRequestContacts": "要读取你手机上的联系人",
   "capabilityRequestSms": "要读取你手机上的短信",
   "capabilityRequestPhotos": "要读取你手机上相册的图片信息",
+  "capabilityRequestLocation": "要读取这台手机当前的大致位置，并把这对经纬度反查成城市名（会发给一个免密钥的逆地理服务）",
   "capabilityArgTimeRange": "时间范围 {from} ~ {to}",
   "@capabilityArgTimeRange": {
     "placeholders": {
@@ -1558,6 +1631,7 @@
   "@zitiSaveFailed": {},
   "capabilityDefaultsUnusableNow": "下面这几档指向的模型这台大脑还没注册 —— 设置存住了，但引擎注册前跑不起来。",
   "capabilityDefaultsUnservedNow": "下面这几档这台大脑还没服务（背后没有对应的调用入口）—— 设置存住了，但大脑现在调不了。",
+  "capabilityDefaultsEngineNotBuiltNow": "下面这几档指向的模型，这一族引擎没编进当前版本的产品 —— 设置存住了，但这一版产物里起不来（换一枚这台机器跑得动的模型，或用云端模型）。",
   "providersDownloadModels": "下载本地模型",
   "providersDownloadedOnly": "已下载",
   "providersDownloadAction": "下载",
@@ -1880,6 +1954,26 @@
   },
   "hubCountModels": "已下载 {count} 个",
   "@hubCountModels": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toolOverviewTitle": "工具",
+  "toolOverviewVisible": "{count} 个模型看得见",
+  "toolOverviewBuiltin": "内置浏览器",
+  "toolOverviewEmpty": "还没有 MCP 服务器",
+  "toolOverviewLoadFailed": "读不到大脑的工具清单",
+  "hubCountTools": "{count} 个工具",
+  "@toolOverviewVisible": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@hubCountTools": {
     "placeholders": {
       "count": {
         "type": "int"

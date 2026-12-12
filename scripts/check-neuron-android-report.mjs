@@ -85,13 +85,35 @@ for (const r of rows) {
     continue;
   }
 
-  // 跑出来了 ⇒ 四类指标都得有读数或明确的「未测到 ＋ 原因」。
-  const sp = r.speed;
-  if (!sp) { problems.push(r.id + '：可用但没有速度读数'); }
-  else {
-    if (typeof sp.ttft_ms_median !== 'number') problems.push(r.id + '：TTFT 不是数字（不许留空）');
-    if (typeof sp.tokens_per_s_median !== 'number') problems.push(r.id + '：tok/s 不是数字（不许留空）');
-    if (!Array.isArray(sp.reps) || !sp.reps.length) problems.push(r.id + '：没有重复次数读数');
+  // ⚠️⚠️ **读数面按能力分派**（2026-12-09 向量化那一族落地）——
+  // LLM 那一族的读数面是 TTFT / tok-s；**向量化那一族没有那两格**（它不生成）
+  // ⇒ ⇒ 它的读数面是「**加载 / 维度 / 相似度**」⇒ ⇒ 闸按 capability 分派要求
+  // ⇒ ⇒ **不许把 LLM 那套硬套上去**（那会让这一族永远判红 ⇒ ⇒ 等于把这一族
+  //   从报告里赶出去）⇒ ⇒ 也**不许因此放松** ⇒ ⇒ 它自己的那几格（加载耗时、
+  //   稳态耗时、维度、相似度、重复次数）一样**不许留空**。
+  const cap = r.capability || (cell && cell.capability) || '';
+  const isEmbedding = cap === 'embedding';
+  if (isEmbedding) {
+    const em = r.embedding;
+    if (!em) { problems.push(r.id + '：可用但没有向量化读数（缺 embedding 块）'); }
+    else {
+      if (typeof em.load_ms !== 'number') problems.push(r.id + '：向量化没有加载耗时读数（不许留空）');
+      if (typeof em.steady_ms_median !== 'number') problems.push(r.id + '：向量化没有稳态耗时读数（不许留空）');
+      if (typeof em.dims !== 'number') problems.push(r.id + '：向量化没有维度读数（不许留空）');
+      if (!em.cosines || typeof em.cosines !== 'object' || !Object.keys(em.cosines).length) {
+        problems.push(r.id + '：向量化没有相似度读数（不许留空）');
+      }
+      if (!Array.isArray(em.reps) || !em.reps.length) problems.push(r.id + '：没有重复次数读数');
+    }
+  } else {
+    // 跑出来了 ⇒ 四类指标都得有读数或明确的「未测到 ＋ 原因」。
+    const sp = r.speed;
+    if (!sp) { problems.push(r.id + '：可用但没有速度读数'); }
+    else {
+      if (typeof sp.ttft_ms_median !== 'number') problems.push(r.id + '：TTFT 不是数字（不许留空）');
+      if (typeof sp.tokens_per_s_median !== 'number') problems.push(r.id + '：tok/s 不是数字（不许留空）');
+      if (!Array.isArray(sp.reps) || !sp.reps.length) problems.push(r.id + '：没有重复次数读数');
+    }
   }
   const mem = r.memory;
   if (!mem) { problems.push(r.id + '：可用但没有内存读数'); }

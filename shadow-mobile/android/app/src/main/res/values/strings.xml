@@ -3,4 +3,10 @@
     <string name="app_name">影</string>
     <string name="app_name_en">Shadow</string>
     <string name="accessibility_service_description">允许影通过无障碍服务控制设备操作（如点击、滑动），用于自动化与辅助控制。</string>
+    <!-- 系统语音助理会话面板（2026-12-09）—— 影被设为「默认数字助理」后，
+         系统弹出的那个小面板。这两句是**面板上仅有的两行字**
+         ⇒ ⇒ 它们不许撒谎：还没拿到上下文就说「影在这儿」，
+         拿到了才说「这一屏交给影了」。 -->
+    <string name="assistant_session_idle">影在这儿。</string>
+    <string name="assistant_session_got_screen">这一屏交给影了。</string>
 </resources>

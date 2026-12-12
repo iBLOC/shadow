@@ -14,6 +14,8 @@ import '../capabilities/capability.dart';
 import '../capabilities/capability_tools.dart';
 import '../capabilities/device_data_channel.dart';
 import '../capabilities/intent_ops.dart';
+import '../map/amap_uri.dart';
+import '../location/reverse_geocode_client.dart';
 import '../weather/weather_client.dart';
 /// **客户端工具** —— 在**用户这台设备上**执行的那一半。
 ///
@@ -712,6 +714,13 @@ ClientToolRegistry buildMobileClientTools({
   //
   // ⚠️ **可空**：没接 ⇒ ⇒ 工具**响亮失败**（「没接线」绝不长得像「已转交」）。
   IntentOps? intentOps,
+  // ⚠️ **内置地图页的打开方式**（2026-12-09）—— **可空**：不接 ⇒
+  // `open_map` 与 `intent_show_on_map` 的兜底都**响亮失败**
+  // （「没接线」绝不长得像「已打开」）。
+  //
+  // 注入的是「push 那个页面」这一下（见 services/map/map_page_opener.dart）
+  // ⇒ ⇒ 工具层不认识路由，也就不和 router 绕成环。
+  Future<void> Function(MapRequest request)? openMapPage,
   // ⚠️ **必填** —— 没有它就没有 `generate_image` 这个工具
   // ⇒ ⇒ 两端发给模型的 `tools` 数组会**不一样**（桌面端总有它）
   // ⇒ ⇒ 同一个模型在手机上叫不出它 ⇒ ⇒ 「两端一致」就破了。
@@ -744,6 +753,10 @@ ClientToolRegistry buildMobileClientTools({
   // 天气工具的**取数那一半** —— ⚠️ **可注入**（单测喂假响应，不必真连网）
   // ⇒ ⇒ 真连网那条路另用真机读数验（DNS / TLS / 上游形状）。
   WeatherClient? weatherClient,
+  // ⚠️ **逆地理那一半**（坐标 → 城市名，2026-12-09）—— ⚠️ **可注入**
+  // （单测喂假的 ⇒ 不必真连网）⇒ ⇒ 真连网那条路另用真探针读数验。
+  // ⇒ ⇒ **可空**：不传就用共享的那个（[defaultReverseGeocodeClient]）。
+  ReverseGeocodeClient? reverseGeocodeClient,
   // ⚠️ **聊天背景的落盘那一半**（2026-11-17）—— **可注入**（单测塞假的
   // 进去 ⇒ ⇒ 判据不必真碰文件系统）＋ **可空**（宿主没接线 ⇒ ⇒ 工具
   // **响亮失败**，见 `CapabilityTools.setChatBackground`）。
@@ -893,6 +906,8 @@ ClientToolRegistry buildMobileClientTools({
     intent: intentOps,
     setChatBackgroundPath: setChatBackgroundPath,
     resolveAttachedBackground: resolveAttachedBackground,
+    openMapPage: openMapPage,
+    reverseGeocodeClient: reverseGeocodeClient,
   );
   return ClientToolRegistry([
     ClientTool(
@@ -1050,6 +1065,40 @@ ClientToolRegistry buildMobileClientTools({
         },
       },
       execute: (args) => capabilityTools.readCalendar(args),
+    ),
+    ClientTool(
+      // ⚠️ **手机独有** —— 桌面端没有「这台设备的位置」可读
+      // ⇒ ⇒ 跨端对齐闸（`scripts/check-client-tools.mjs`）里登记成
+      // 「桌面端缺失 = 已接受的产品差异」（与日历/联系人同一族）。
+      //
+      // ⚠️ **坐标 ＋ 城市名**（2026-12-09 补上逆地理那一格）：
+      // 2026-12-08 那条「不做」的理由（「坐标 → 城市名」要一整套行政区边界
+      // 数据，全球 ADM2 简化后约 250–300 MB）**只挡得住离线本地方案**
+      // ⇒ ⇒ 挡不住「**设备直连**免密钥上游」（BigDataCloud 客户端端点：
+      // 免 Key／免注册／免信用卡／按调用方 IP 计限额）⇒ ⇒ 而它的公平使用
+      // 政策要求「**从用户设备直接调用**、只带设备当前经许可取得的位置」
+      // ⇒ ⇒ 形状就落在「**手机直连 ＋ 手机自己的坐标**」⇒ ⇒ 挂在定位这一格。
+      // ⚠️ **城市名是加餐**：上游挂了就降级（坐标照旧）⇒ ⇒ 但结果里的
+      // `city_status` 会说清是「查到了／这个点没有／没查到」。
+      name: 'get_current_location',
+      description:
+          'Read this phone current location as latitude and longitude, and the city name when a reverse lookup can resolve one. Use it when a task needs to know where the user is (for example weather) and the user did not give a place. If the result has no "city" field (city_status is "no_city" or "unavailable"), there is no city name for this point and you must not invent one.',
+      capability: Capability.location,
+      parameters: <String, dynamic>{
+        'type': 'object',
+        'properties': <String, dynamic>{
+          'required_permissions': <String, dynamic>{
+            'type': 'array',
+            'items': <String, dynamic>{
+              'type': 'string',
+              'enum': ['location'],
+            },
+            'description':
+                'Declare which device permission this call needs on this phone. It must be exactly ["location"] for this tool. The app checks the declaration against the real requirement and refuses the call if they do not match.',
+          },
+        },
+      },
+      execute: (args) => capabilityTools.getCurrentLocation(args),
     ),
     ClientTool(
       name: 'calendar_write_event',
@@ -1632,6 +1681,42 @@ ClientToolRegistry buildMobileClientTools({
       execute: (args) => capabilityTools.intentShowOnMap(args),
     ),
     ClientTool(
+      name: 'open_map',
+      description:
+          'Open the built-in map page on this phone and search for a place. '
+          'Use it when the user asks to see a location, an address or a place '
+          'on a map. It works even when no map app is installed. You cannot '
+          'see the map yourself: never claim you found the place, its address '
+          'or its coordinates.',
+      parameters: <String, dynamic>{
+        'type': 'object',
+        'properties': <String, dynamic>{
+          'query': <String, dynamic>{
+            'type': 'string',
+            'description':
+                'What to look for: a place name, a business name or an address.',
+          },
+          'city': <String, dynamic>{
+            'type': 'string',
+            'description':
+                'Optional city or district to narrow the search (for example "杭州"). Use it when the user named one.',
+          },
+          'latitude': <String, dynamic>{
+            'type': 'number',
+            'description':
+                'Optional latitude of the search centre, from this phone location. Send it together with longitude.',
+          },
+          'longitude': <String, dynamic>{
+            'type': 'number',
+            'description':
+                'Optional longitude of the search centre, from this phone location. Send it together with latitude.',
+          },
+        },
+        'required': ['query'],
+      },
+      execute: (args) => capabilityTools.openMap(args),
+    ),
+    ClientTool(
       name: 'intent_open_wifi_settings',
       description:
           'Open the system Wi-Fi settings page on this phone. Use it when the user asks to turn Wi-Fi on or off, to check the Wi-Fi state, or to find the Wi-Fi switch. It only opens the settings page; it does not flip the switch itself.',
@@ -1949,24 +2034,24 @@ ClientToolRegistry buildMobileClientTools({
       // ⚠️ 结果里带 source（Open-Meteo）—— CC BY 4.0 要求署名。
       name: 'get_weather',
       description:
-          'Get the current weather and a short daily forecast for a place. Use this when the user asks about the weather, temperature, rain or forecast for a city or coordinates. Give the place as a city/place name in "location" (Chinese names work, e.g. "北京"), or as "latitude" plus "longitude".',
+          'Get the current weather and a short daily forecast for a place. Prefer latitude plus longitude when the current coordinates are known (for example from a location tool on this device): coordinates are exact and avoid same-name places. Use "location" only for a place the user actually named (Chinese names work, e.g. "北京"). Never invent or infer a place: if you have neither coordinates nor a place the user said, ask the user.',
       parameters: <String, dynamic>{
         'type': 'object',
         'properties': <String, dynamic>{
           'location': <String, dynamic>{
             'type': 'string',
             'description':
-                'City or place name to look up, e.g. "北京" or "Tokyo". Chinese names are supported. Omit it only when latitude and longitude are given.',
+                'Place name the user actually said, e.g. "北京" or "Tokyo". Chinese names are supported. Only use this when there are no coordinates; never fill in a place nobody gave.',
           },
           'latitude': <String, dynamic>{
             'type': 'number',
             'description':
-                'Latitude in degrees, -90 to 90. Use with longitude instead of location when the exact coordinates are known.',
+                'Latitude in degrees, -90 to 90. Preferred when the current coordinates are known; send it together with longitude.',
           },
           'longitude': <String, dynamic>{
             'type': 'number',
             'description':
-                'Longitude in degrees, -180 to 180. Use with latitude instead of location when the exact coordinates are known.',
+                'Longitude in degrees, -180 to 180. Preferred when the current coordinates are known; send it together with latitude.',
           },
           'days': <String, dynamic>{
             'type': 'integer',

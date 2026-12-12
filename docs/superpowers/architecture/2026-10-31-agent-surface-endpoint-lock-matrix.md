@@ -512,6 +512,7 @@ WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这�
 | `/api/telencephalon/thalamus/video/push` | POST | thalamus_video | — | 往大脑灌视频帧 |
 | `/api/telencephalon/neuron/admin/model` | POST | neuron_public | — | 换模型 |
 | `/api/telencephalon/neuron/preview/test` | POST | neuron_public | — | **推理测试**（对一枚已下载的本地模型发一次最小真推理：权重加载＋一次前向）⇒ ⇒ 门型 admin（`door_policy.txt` 那条**字面段**比 `preview/*` 通配更具体）⇒ ⇒ 2026-12-04 补录：`src/api/neuron_public.rs` |
+| `/api/telencephalon/neuron/accel/bench/run` | POST | neuron_public | ✅ | **真跑一格并落盘**（写 `~/.neuron/bench.json` ⇒ ⇒ 落盘是**写** ⇒ ⇒ 门型 admin；**不许**替用户挑引擎腿 ⇒ ⇒ 缺腿 ⇒ 400）⇒ ⇒ 2026-12-10 补录：`src/api/neuron_public.rs` |
 | `/api/telencephalon/hippocampus/admin/memory/reset` | POST | hippocampus_public | ✅ | **完全重置所有记忆**（核按钮：用户**打字**「完全重置」才触发 ⇒ ⇒ 删的是这台大脑**当前身份（租户）**里的全部记忆行 ＋ 本体事实）⇒ ⇒ 门型 admin（`door_policy.txt` 的 `/api/telencephalon/hippocampus/admin/*`）⇒ ⇒ 2026-12-03 补录：`src/api/hippocampus_public.rs` |
 | `/api/telencephalon/soul/{agentId}` | PUT | soul | ✅ | **改这台大脑的人格面**（这个助理是谁、怎么说话）⇒ ⇒ 2026-12-03 补录（上一刀那条路由漏了登记）：`src/api/soul.rs` |
 | `/api/telencephalon/neuron/admin/model/{capability}/{name}` | DELETE | neuron_public | — | 删模型 |
@@ -522,6 +523,7 @@ WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这�
 | `/api/telencephalon/tasks/{id}/confirm` | POST | tasks_admin | ✅ | 确认任务 ⇒ 触发执行 |
 | `/api/telencephalon/tasks/{id}/status` | POST | tasks_admin | ✅ | 改任务状态 |
 | `/api/telencephalon/tasks/{id}/update` | POST | tasks_admin | ✅ | **改任务（标题/状态/优先级/截止时间）** ⇒ 与对话面同一个落库函数 |
+| `/api/telencephalon/notifications/ingest` | POST | notification_ingest | ✅ | **通知入账**（设备递一条通知进来 ⇒ ⇒ 端脑**直接调用前额叶**判性质与金额 ⇒ ⇒ 前额叶落海马体那两张表）⇒ ⇒ 门型 admin（`door_policy.txt` 显式开口）⇒ ⇒ 精确身份（包名 ＋ 通知键 ＋ 投递毫秒）⇒ ⇒ 2026-12-10 补录：`src/api/notification_ingest.rs` |
 | `/api/telencephalon/notifications/ack` | POST | notifications | ✅ | **确认提醒**（= 「已经送到用户眼前了」）⇒ ⇒ 写门（admin token）⇒ ⇒ 别人不能替你的客户端把提醒标记成已送达 |
 | `/api/telencephalon/video-sources` | PUT | video_source | — | 改视频源 |
 | `/api/telencephalon/video-sources/{id}/probe` | POST | video_source | — | 探测视频源 |
@@ -546,6 +548,7 @@ WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这�
 | `/api/telencephalon/config/{section}/{key}` | PUT,DELETE | config_api | — | **改/删这台大脑的配置**（端脑 / 丘脑 / neuron / 云端供应商 / MCP 的运行数据与配置都在 Turso 里 ⇒ 不在海马体里）⇒ ⚠️ 回包里的秘密项是**掩码**；⚠️ 仅带 Turso 的构建有这张面 |
 | `/api/telencephalon/voice/synthesize` | POST | voice | — | 烧 TTS |
 | `/api/telencephalon/voice/transcribe` | POST | voice | — | 烧 STT |
+| `/api/telencephalon/voice/vad` | POST | voice | — | **逐叶区选自己的语音活动检测模型**（VAD 那一腿的读者 ⇒ ⇒ 没有它 ⇒ ⇒ 那一档「存得进去、没人读」＝失败长得像成功）⇒ ⇒ 门型 admin（`door_policy.txt`）⇒ ⇒ **2026-12-09 补录**（`src/api/voice.rs`） |
 | `/api/telencephalon/voice/speaker/enroll` | POST | voice | — | **登记一条声纹**（字节→内嵌 neuron 出向量→内嵌海马体登记在 `personId`＝principal 名下；租户由身份派生）⇒ 门型 admin（`door_policy.txt`）⇒ 向量**不回客户端**（生物特征不外传） |
 | `/api/telencephalon/voice/speaker/identify` | POST | voice | — | **识别一段声音**（同一腿；0.82 确认／0.70–0.82 灰区候选，灰区不猜）⇒ 门型 admin ⇒ 「没接仓储」走错误码，**不装**没匹配 |
 | `/api/telencephalon/videos/generations` | POST | videos | — | **创建**一个视频生成任务（官方那套是**两步**：创建 ⇒ 查询 ⇒ ⇒ 烧云额度）⇒ ⇒ 门型 admin（`door_policy.txt`）⇒ ⇒ 端脑**只有云腿**（neuron 整条链没有视频端点 ⇒ ⇒ 没有供应商拥有这个模型 ⇒ ⇒ 响亮报错） |
@@ -567,6 +570,8 @@ WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这�
 | `/api/telencephalon/admin/agents/installed` | GET | wasm_install | ✅ | 装了哪些 WASM agent |
 | `/api/telencephalon/mcp/servers` \| `/{id}` | GET | mcp_admin | ✅ | **外部 MCP server 的端点（可能带凭据）** |
 | `/api/telencephalon/mcp/servers/{id}/tools` \| `/mcp/agents/{name}/servers` \| `/tools` | GET | mcp_admin | ✅ | 外部 server 暴露的工具面 |
+| `/api/telencephalon/tools` | GET | tool_catalog | ✅ | **这台大脑的工具清单**（注册表那一份的**只读投影**：全名／裸名／provider 面／来源／模型可见性 ⇒ ⇒ **客户端不许自己数** ⇒ ⇒ ADK 2.0 B4「工具清单单一真相源＝端脑注册表」落在这条面上）⇒ ⇒ 读门（影子锁 ∪ admin token）；⚠️ 2026-12-08 补录：`src/api/tool_catalog.rs`（清单读不到时回 **503**，**不说**「0 个工具」）；⚠️ 2026-12-08 续：这一面加了「**合并**后的总表」（同名工具折叠成一行、来源列出全部 ⇒ ⇒ 「注册表条目数」与「去重后的行数」是**两个数**，界面不许混成一句）＋「**用户启停名单**」那一格（`enabled`／`disabled_count`／`toggles_loaded` ⇒ ⇒ 「读不到」≠「什么都没关」） |
+| `/api/telencephalon/admin/tools/toggle` | POST | tool_toggle | ✅ | **用户手动关掉／打开一个工具** ⇒ ⇒ **模型真的看不见它**（承重点在 `ToolRuntime::exposed_tools`）⇒ ⇒ **不是**客户端本地的一个布尔；粒度＝**裸名**（与策略门 `ToolPolicy.allowed` 同一口径 ⇒ ⇒ 同名工具来自两台服务器时一并关掉 ⇒ ⇒ 正是「合并」那一格的语义）⇒ ⇒ 落**写门**（admin token ⇒ `/api/telencephalon/admin/*` 已罩着 ⇒ ⇒ 未登记默认关那一格被排除）⇒ ⇒ 2026-12-08 新增：`src/api/tool_toggle.rs` |
 | `/api/telencephalon/logs` | GET | system_status | — | **日志里可能有敏感内容** |
 | `/api/telencephalon/status` | GET | system_status | — | 运行态 |
 | `/api/telencephalon/hippocampus/preview/*` | GET | hippocampus_public | — | **记忆预览**（隐私）；⚠️ 仅 host 版有（`hippocampus` feature） |
@@ -578,10 +583,12 @@ WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这�
 | `/api/telencephalon/soul/{agentId}/history` | GET | soul | ✅ | 人格的历史版本（⚠️ 2026-12-03 补录） |
 | `/api/telencephalon/soul/{agentId}/version/{versionId}` | GET | soul | ✅ | 人格的某一版（⚠️ 2026-12-03 补录） |
 | `/api/telencephalon/neuron/preview/*` | GET | neuron_public | — | 模型/引擎清单 |
+| `/api/telencephalon/neuron/accel/match` | GET | neuron_public | ✅ | **加速工具的模式匹配**（七族逐族点名 ⇒ ⇒ 机器侧在不在与这个 build 有没有那条腿**两半都摊开**）⇒ ⇒ 读门（影子锁 ∪ admin token）⇒ ⇒ 2026-12-10 补录：`src/api/neuron_public.rs` |
+| `/api/telencephalon/neuron/accel/bench` | GET | neuron_public | ✅ | **实测读数 ＋ 自动选优的结论**（盘上那一份 `bench.json` ⇒ ⇒ 「为什么是这一档」）⇒ ⇒ 读门 ⇒ ⇒ 2026-12-10 补录：`src/api/neuron_public.rs` |
 | `/api/telencephalon/agents` \| `/list` \| `/registry` \| `/exposed` \| `/search` \| `/discover` \| `/mirror` | GET | agents_registry / agent_management / agent_search | ✅ | 叶区与 agent 清单 |
 | `/api/telencephalon/lobes/capabilities` \| `/manifest` \| `/manifest/{name}` \| `/runtime/{name}` | GET | lobe_manifest / lobe_runtime | — | 叶区能力面 |
 | `/api/telencephalon/lobes/capability-defaults` | GET | lobe_manifest | ✅ | 叶区**分档默认模型**（这台大脑每一类能力分别用哪个模型）⇒ ⇒ 读门（影子锁 ∪ admin token） |
-| `/api/telencephalon/lobes/model-slots` | GET | lobe_manifest | ✅ | **每个叶区要哪几档模型**（槽位表：前额叶 llm／顶叶 llm＋时序／颞叶 asr＋tts＋llm＋翻译／枕叶 vlm＋纯视觉；非必选那三档**空着时由对话模型顶上**）⇒ ⇒ 客户端照它渲染，**不自己造名单** |
+| `/api/telencephalon/lobes/model-slots` | GET | lobe_manifest | —（**已下线**：2026-12-10 随「槽位表迁移到大脑中」把**面**迁走 ⇒ ⇒ 现在打它＝**404**） | **每个叶区要哪几档模型**（槽位表）⇒ ⇒ **面**现在在大脑面（`GET /model/slots`，读门）⇒ ⇒ **内容**仍是端脑 crate 那**一份**（不许抄第二份 ⇒ ⇒ 两份内容＝漂）⇒ ⇒ 这条端脑面路由**不许回来**（负控：`tests/lobe_model_slots.rs` 里那条 404 判据钉着它） |
 | `/api/telencephalon/lobes/routing` | GET | lobe_manifest | —（**颞叶／顶叶／枕叶**在用） | **逐叶区的「能力 → 模型」映射**（写面 `PUT /lobes/capability-defaults` 存的那份，**整份存整份发**）⇒ ⇒ 三叶区**读它**才拿到「本叶区这一档用哪枚模型」（env ＞ 端脑 ＞ 未选）⇒ ⇒ 读门（影子锁 ∪ admin token）⇒ ⇒ **这是 2026-11-19 那一刀三叶区的新钥匙** |
 | `/api/telencephalon/lobes/capability-catalog` | GET | lobe_manifest | —（**桌面**在用） | **机器可读的「有哪些能力」目录**（能力词表/分档卡照它读 ⇒ 客户端不许自己造能力名单）⇒ ⚠️ 这一条现在**没有门** ⇒ ⇒ 2026-11-29 补录：`src/api/lobe_manifest.rs` |
 | `/models/capability-overrides` | GET | providers | — | **「能力 → 模型」人工覆盖表本身**（分档卡与模型页显示覆盖来源）⇒ ⇒ 读门 `read_door`（影子锁 ∪ admin token）已就位 ⇒ ⇒ 2026-11-29 补录：`src/api/providers.rs` |
@@ -605,7 +612,7 @@ WebRTC 浏览器、桌面端自己起的 sidecar、外部端脑进程。⇒ 这�
 |---|---|---|---|
 | `/api/trace/stream` | GET | trace | SSE 事件流（调试面板） |
 | `/api/webrtc/{modality}/sessions/{session_id}/ws` | GET | webrtc_route | WebSocket —— **浏览器要连**（带不了自定义头） |
-| `/api/webrtc/media/sessions/{session_id}/ws` | GET | webrtc_route | **媒体通道**（端脑 ⇄ 叶区那一跳）—— 路径**故意**长成 `/api/webrtc/*/sessions/*/ws` 那一族 ⇒ ⇒ 门型表里那一条「开口」就罩得住 ⇒ ⇒ 不用改门型表（匹配不到 ⇒ 403）；⚠️ 与上面那条**不是同一条**：上面那条是浏览器／客户端那一面，这一条是端脑与叶区之间的**媒体帧**那一面 |
+| `/api/webrtc/media/sessions/{session_id}/ws` | GET | webrtc_route | **媒体通道**（大脑 ⇄ 叶区那一段；音频转给颞叶）⇒ ⇒ 路径**故意**长成 `/api/webrtc/*/sessions/*/ws` 那一族 ⇒ ⇒ 门型表那一条通配**罩得住它**（不用改门型表）⇒ ⇒ **2026-12-09 补录**（`src/api/webrtc_route.rs`）；⚠️ 与上面那条**不是同一条**：上面那条是浏览器／客户端那一面，这一条是端脑与叶区之间的**媒体帧**那一面 |
 | `/.well-known/agent.json` | GET | well_known_router | 代理发现 |
 | `/wasm/{name}/.well-known/agent.json` | GET | wasm_route | WASM agent 发现 |
 | `/api/flows/{id}/validate` | POST | flow | **纯静态校验**（`flow::compiler::validate::validate`）⇒ 不执行、不改状态 ⇒ 锁它**没有安全收益** |

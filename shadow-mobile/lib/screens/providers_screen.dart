@@ -580,6 +580,18 @@ class _ProviderCard extends ConsumerWidget {
                           // ⇒ ⇒ 只在「不止文本」时显示。
                           if (_showModalities(m.inputModalities))
                             m.inputModalities.join('/'),
+                          // ⚠️⚠️ **官方模型卡说的那一列**（2026-12-12）—— 本地
+                          // 那条 `embeddinggemma-2` 官方卡逐字吃**四模态**
+                          // （text / image / audio / video），而**本机的实现**只吃
+                          // 文本 ⇒ ⇒ **只在与部署真相不同**时画（一样 ⇒ ⇒ 画两遍
+                          // 只是噪音）。
+                          if (m.documentedInputModalities.isNotEmpty &&
+                              !sameInputModalities(
+                                m.documentedInputModalities,
+                                m.inputModalities,
+                              ))
+                            '${l10n.providerInputModalitiesSourceCatalog}:'
+                            '${m.documentedInputModalities.join('/')}',
                           m.id,
                           if (m.available == false) l10n.providerModelNotDownloaded,
                         ].join(' · '),

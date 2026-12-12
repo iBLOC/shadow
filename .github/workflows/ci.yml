@@ -59,7 +59,7 @@ jobs:
 
   brain-gates:
     name: Brain gates (跨仓闸)
-    # ⚠️ 2026-11-05：**重型的那一半搬走了** —— 端脑 server 的冷编（实测 13 分 39 秒）
+    # ⚠️ 2026-11-05：**重型的那一半搬走了** —— 独立大脑 server 的冷编（实测 13 分 39 秒）
     #   ＋ Playwright 现在在**独立的 workflow**（desktop-e2e.yml）里 ⇒ ⇒ 因为主
     #   workflow 的 `cancel-in-progress: true` 会把那个长 job 砍在半路 ⇒ ⇒
     #   「Run Playwright E2E」这一步从来没跑过（连续 5 个 run 全部 cancelled）。
@@ -643,9 +643,9 @@ jobs:
         run: node scripts/check-preference-revocation.mjs --self-test
 
       # ── 死环境变量闸 ──────────────────────────────────────────
-      # ⚠️ 2026-11-05 实测：CI 的 e2e step 设了两个环境变量指向端脑二进制，
+      # ⚠️ 2026-11-05 实测：CI 的 e2e step 设了两个环境变量指向独立大脑二进制，
       #    但读取端在改名链里**已经换成了新名字** ⇒ ⇒ 那两个变量**一个读者都没有**
-      #    ⇒ ⇒ CI 里的端脑二进制 override **从未生效** ⇒ ⇒ 而失败长得像成功
+      #    ⇒ ⇒ CI 里的独立大脑二进制 override **从未生效** ⇒ ⇒ 而失败长得像成功
       #    （e2e 静默 skip ⇒ 绿灯但什么都没测）。
       # ⇒ ⇒ 这道闸盯「设了没人读」与「改名链漂移」两族 —— 它们是
       #    **词级残留闸抓不到的一族**（新名字里没有旧产品名那个词）。

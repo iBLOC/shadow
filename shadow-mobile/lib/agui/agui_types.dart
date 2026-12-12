@@ -64,6 +64,28 @@ class AguiTool {
   }
 }
 
+/// **用户按下发送时的本地时间**（RFC3339，带数值时区偏移），例如
+/// `2026-12-08T19:35:00+08:00`。
+///
+/// ⚠️ 为什么不用 `toIso8601String()`：本地 `DateTime` 的 ISO 串**不带偏移**
+/// ⇒ ⇒ 端脑只能当 UTC 或猜一个时区 ⇒ ⇒ 「今天」会差一天。
+String formatSentAt(DateTime time) {
+  final local = time.toLocal();
+  return formatSentAtWithOffset(local, local.timeZoneOffset);
+}
+
+/// 同上的**纯函数**（判据用它 —— 测试机的时区不可控）。
+String formatSentAtWithOffset(DateTime local, Duration offset) {
+  String two(int v) => v.toString().padLeft(2, '0');
+  final sign = offset.isNegative ? '-' : '+';
+  final abs = offset.abs();
+  final hours = two(abs.inHours);
+  final minutes = two(abs.inMinutes % 60);
+  return '${local.year.toString().padLeft(4, '0')}-${two(local.month)}-${two(local.day)}'
+      'T${two(local.hour)}:${two(local.minute)}:${two(local.second)}'
+      '$sign$hours:$minutes';
+}
+
 /// 一轮请求 —— **整份带**（messages／tools／threadId／runId）。
 class AguiRunRequest {
   final String? threadId;
@@ -71,11 +93,20 @@ class AguiRunRequest {
   final List<AguiMessage> messages;
   final List<AguiTool>? tools;
 
+  /// **用户按下发送时的本地时间**（RFC3339，带数值时区偏移）。
+  ///
+  /// 端脑把它放进这一轮的元数据（`now`），叶区据此说「今天」是哪一天
+  /// ⇒ ⇒ 模型不必猜日期，也不必为了拿日期去读日历。
+  ///
+  /// ⚠️ 不带 ⇒ 端脑用它自己的本地时间回落（现有行为一行不变）。
+  final String? sentAt;
+
   const AguiRunRequest({
     this.threadId,
     this.runId,
     required this.messages,
     this.tools,
+    this.sentAt,
   });
 
   AguiRunRequest copyWith({List<AguiMessage>? messages}) {
@@ -84,6 +115,7 @@ class AguiRunRequest {
       runId: runId,
       messages: messages ?? this.messages,
       tools: tools,
+      sentAt: sentAt,
     );
   }
 
@@ -94,6 +126,7 @@ class AguiRunRequest {
       'messages': messages.map((AguiMessage m) => m.toJson()).toList(),
       if (tools != null)
         'tools': tools!.map((AguiTool t) => t.toJson()).toList(),
+      if (sentAt != null) 'sentAt': sentAt,
     };
   }
 }

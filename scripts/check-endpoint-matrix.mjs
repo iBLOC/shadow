@@ -43,6 +43,7 @@
  */
 
 import { sibling } from './lib/sibling-repo.mjs';
+import { stripComments } from './lib/strip-comments.mjs';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -102,13 +103,25 @@ function walkRust(dir, out = []) {
  */
 function routesInText(text, fileLabel) {
   const routes = [];
+  // ⚠️⚠️ **必须剥注释**（2026-12-08 实测撞到）—— 源码里到处是注释，
+  // 而**恰好**写着 `.route("…")` 这样的示例（解释「抽取器只认字面量」
+  // 时就会写一个）⇒ ⇒ 不剥 ⇒ ⇒ 那条**示例**被当成了**真路由**
+  // ⇒ ⇒ 闸报「漏了 1 条（源码里有、表里没有）」⇒ ⇒ **而源码一条路由都没少**
+  // ⇒ ⇒ ⇒ **尺子失明，不是被测物错**。
+  //
+  // ⇒ ⇒ 用**共享实现**（scripts/lib/strip-comments.mjs，Rust 词法：
+  // 块注释可嵌套、`'` 是生命周期不是引号）⇒ ⇒ 别在本文件里再抄一份
+  // （与 lib/telencephalon-routes.mjs 同一纪律）。
+  //
+  // ⚠️ 剥注释把注释**抹成空格**（长度与行号不变）⇒ ⇒ 下标的偏移仍然对得上。
+  const clean = stripComments(text, { nested: true, rust: true });
   // `.route("path", …)` —— 路径是**第一个**参数；中间可能有换行。
   const re = /\.route\(\s*"([^"]+)"/g;
   let m;
-  while ((m = re.exec(text)) !== null) {
+  while ((m = re.exec(clean)) !== null) {
     const path = m[1];
     // 方法：在这一行（或往后几行）里找 `get(` / `post(` / `put(` / `delete(` / `patch(`。
-    const tail = text.slice(m.index, m.index + 220);
+    const tail = clean.slice(m.index, m.index + 220);
     const method =
       /\b(get|post|put|delete|patch|head)\s*\(/.exec(tail)?.[1]?.toUpperCase() ?? 'GET';
     routes.push({ path, method, file: fileLabel });
@@ -443,6 +456,17 @@ function selfTest() {
     '    );',
     '}',
   ].join('\n');
+
+  // ⚠️ **注释里的 `.route("…")` 不算路由**（2026-12-08 实测撞到）——
+  // 解释「抽取器只认字面量」时**必然**会写一个这样的示例
+  // ⇒ ⇒ 不剥注释 ⇒ ⇒ 示例被当成真路由 ⇒ ⇒ 闸报「漏了 1 条」
+  // ⇒ ⇒ 而源码一条路由都没少 ⇒ ⇒ **尺子失明**。
+  const SRC_WITH_COMMENT = [
+    '// ⚠️ 抽取器只认 `.route("…")` 的字面量 ⇒ ⇒ 写成常量就抽不出来。',
+    'let app = Router::new()',
+    '    .route("/api/real/surface", get(list));',
+  ].join('\n');
+  const withComment = routesInText(SRC_WITH_COMMENT, 'fixture.rs');
   const prod = routesInText(productText(SRC), 'fixture.rs');
   const raw = routesInText(SRC, 'fixture.rs'); // 不切 ⇒ 对照：证明「是切这一刀在起作用」
 
@@ -460,6 +484,8 @@ function selfTest() {
     ['源码侧：cfg(test) 里的夹具路由不算产品面', !prod.some((r) => r.path === '/fixture/mock-upstream')],
     ['对照：不切 cfg(test) 时夹具会被算成路由 ⇒ 是切这一刀在起作用（负控）', raw.some((r) => r.path === '/fixture/mock-upstream')],
     ['对照：夹具那条多行路由的方法被认成 POST ⇒ 多行形状尺子不钝', raw.some((r) => r.path === '/fixture/mock-upstream' && r.method === 'POST')],
+    ['注释里的 .route("…") 示例不算路由（尺子不瞎）', !withComment.some((r) => r.path === '…')],
+    ['剥注释后真路由仍然在（修瞎没修钝）', withComment.some((r) => r.path === '/api/real/surface')],
   ];
 
   console.log('自检：文档形态 → 路径 token ＋ 源码解析（夹具/产品分家）');

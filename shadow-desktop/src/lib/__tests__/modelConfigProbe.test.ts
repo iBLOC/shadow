@@ -197,7 +197,7 @@ describe('probeCloudProviders —— 读面的凭据集合必须与门形一致�
 
   it('① 有 shadow key ⇒ **两把都递**（admin + shadow）', async () => {
     // ⚠️⚠️ 这一条钉的是**同一个病**：以前这一发**只递 admin**
-    // ⇒ ⇒ 在「独立端脑服务器 + 那台机器配了 shadow key」那个形态上
+    // ⇒ ⇒ 在「独立大脑服务器 + 那台机器配了 shadow key」那个形态上
     // ⇒ ⇒ 读面只剩 shadow 那把 ⇒ ⇒ **列表读得到、探针读不到**
     // ⇒ ⇒ ⇒ 同一个客户端、同一张面，两处给出互相矛盾的说法。
     shadowKeyState.key = 'shadow-key-123';

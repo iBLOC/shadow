@@ -1,9 +1,9 @@
 name: Desktop E2E
 
 # ⚠️⚠️ **这个 workflow 单独成文件，是因为它跑不完**（2026-11-05 真机实测）：
-#   「Desktop E2E」那个 job 要**冷编端脑 server 全链**（candle / datafusion /
+#   「Desktop E2E」那个 job 要**冷编独立大脑 server 全链**（candle / datafusion /
 #   lance / wasmtime）⇒ ⇒ 实测 **13 分 39 秒**（run 42013193864 的
-#   「Build the 端脑 server」一步）⇒ ⇒ 而 CI 主 workflow 的 concurrency 是
+#   「Build the 独立大脑 server」一步）⇒ ⇒ 而 CI 主 workflow 的 concurrency 是
 #   `cancel-in-progress: true` ⇒ ⇒ **每次 push 都把它砍掉** ⇒ ⇒ ⇒
 #   「Run Playwright E2E」这一步**从来没跑过**（2026-11-05 连续 5 个 run
 #   全部 cancelled 在编端脑那一半）。
@@ -167,7 +167,7 @@ jobs:
 
       # One process, one port: neuron's OpenAI face at the root, the 端脑
       # face (/shadow/v1/*, /api/telencephalon/*), 海马体 at /hippocampus.
-      - name: Build the 端脑 server
+      - name: Build the 独立大脑 server
         working-directory: encephalon
         run: cargo build --manifest-path Cargo.toml --bin encephalon-server
 
@@ -224,7 +224,7 @@ jobs:
           echo "::notice::产物里实际出现的回环地址："
           grep -R -o -E 'http://127\.0\.0\.1:[0-9]{2,5}' .probe-dist/ 2>/dev/null | sort -u | head -10
           exit 1
-      - name: Run Playwright E2E against the 端脑 server
+      - name: Run Playwright E2E against the 独立大脑 server
         working-directory: shadow/shadow-desktop
         env:
           SHADOW_TELENCEPHALON_BIN: ${{ github.workspace }}/encephalon/target/debug/encephalon-server
@@ -364,19 +364,19 @@ jobs:
           retention-days: 7
 
       # ⚠️⚠️ **端脑的服务端日志必须进产物** —— 2026-11-05 真机实测：
-      #    日志原本写在 `TEST_DATA_DIR/telencephalon-server.log` ⇒ ⇒ 而
+      #    日志原本写在 `TEST_DATA_DIR/brain-server.log` ⇒ ⇒ 而
       #    `global-teardown.ts` 会 `rmSync(TEST_DATA_DIR, {recursive:true})`
       #    ⇒ ⇒ **日志在上传之前就被删掉了** ⇒ ⇒ artifact 里只有各条 spec 的
       #    error-context.md，**没有服务端日志** ⇒ ⇒ ⇒ 「端脑为什么那样答」
       #    在 CI 上**判不了**。
       # ⇒ ⇒ 修法两处：日志写到 `TEST_DATA_DIR` **之外**（teardown 删不到它）
       #    ＋ 这里的 path 跟着改（CI 上是 /tmp/shadow-e2e-logs/）。
-      - name: Upload the 端脑 server log on failure
+      - name: Upload the 独立大脑 server log on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: telencephalon-server-log
-          path: /tmp/shadow-e2e-logs/telencephalon-server.log
+          name: brain-server-log
+          path: /tmp/shadow-e2e-logs/brain-server.log
           retention-days: 7
           # ⚠️ **不许再静默** —— 2026-11-05 真机实测：这里原本写的是 `ignore`
           #    ⇒ ⇒ 「什么都没传」被判成**绿** ⇒ ⇒ 「端脑为什么那样答」在 CI 上
@@ -393,7 +393,7 @@ jobs:
       #     ③ **核读数**：必须出现「N passed」，且**不许有 skipped**。
       #   · ⚠️ 为什么放这个 workflow 而不是每次 push：它要**编端脑**（冷编几十分钟）
       #     ⇒ ⇒ 而 `ci.yml` 是共享文件（并行会话在飞）⇒ ⇒ **独立成文件会重复冷编**
-      #     ⇒ ⇒ 这里复用这个 workflow 已经编好的端脑二进制 ⇒ ⇒ 频率＝夜间/手动
+      #     ⇒ ⇒ 这里复用这个 workflow 已经编好的独立大脑二进制 ⇒ ⇒ 频率＝夜间/手动
       #     （**不是每次 push** ⇒ ⇒ 台账里记着这一格的真实频率）。
       - name: API contract suite (real 端脑 → every client endpoint must answer)
         working-directory: shadow/shadow-desktop
@@ -417,7 +417,7 @@ jobs:
           SRVLOG="$RUNNER_TEMP/api-contract-server.log"
           OUT="$RUNNER_TEMP/api-contract.txt"
           if [ ! -x "$BIN" ]; then
-            echo "::error::端脑二进制不在：$BIN —— 「Build the 端脑 server」那一步应该已经红了（那才是真因）"
+            echo "::error::独立大脑二进制不在：$BIN —— 「Build the 独立大脑 server」那一步应该已经红了（那才是真因）"
             exit 1
           fi
           ( cd "$GITHUB_WORKSPACE/encephalon" && exec "$BIN" --port 60194 --bind 127.0.0.1 ) > "$SRVLOG" 2>&1 &
@@ -616,7 +616,7 @@ jobs:
           SRVLOG="$RUNNER_TEMP/live-notif-server.log"
           OUT="$RUNNER_TEMP/live-notif-vitest.txt"
           if [ ! -x "$BIN" ]; then
-            echo "::error::端脑二进制不在：$BIN —— 上一步「Build the 端脑 server」应该已经红了（那才是真因）"
+            echo "::error::独立大脑二进制不在：$BIN —— 上一步「Build the 独立大脑 server」应该已经红了（那才是真因）"
             exit 1
           fi
           ( cd "$GITHUB_WORKSPACE/encephalon" && exec "$BIN" --port 60192 --bind 127.0.0.1 ) > "$SRVLOG" 2>&1 &
@@ -694,7 +694,7 @@ jobs:
           SRVLOG="$RUNNER_TEMP/live-notif-server-mobile.log"
           MOUT="$RUNNER_TEMP/live-notif-flutter.txt"
           if [ ! -x "$BIN" ]; then
-            echo "::error::端脑二进制不在：$BIN —— 「Build the 端脑 server」那一步应该已经红了（那才是真因）"
+            echo "::error::独立大脑二进制不在：$BIN —— 「Build the 独立大脑 server」那一步应该已经红了（那才是真因）"
             exit 1
           fi
           ( cd "$GITHUB_WORKSPACE/encephalon" && exec "$BIN" --port 60193 --bind 127.0.0.1 ) > "$SRVLOG" 2>&1 &

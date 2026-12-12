@@ -12,7 +12,7 @@
  * ① `telencephalon/src/security/api_key.rs` 的
  *    `if expected == "dev-admin-key" { return Ok(()); }`
  *    ⇒ expected 是那个值时，**连请求头都不看**就放行。
- * ② 桌面端 / 独立端脑服务器的凭据默认值**恰恰就是 `"dev-admin-key"`**
+ * ② 桌面端 / 独立大脑服务器的凭据默认值**恰恰就是 `"dev-admin-key"`**
  *    ⇒ 默认安装走的是 ① 那条万能分支，不是「没配 ⇒ fail-closed」那一支。
  *
  * ⇒ 实测：`X-Admin-Token: 随便什么` ⇒ **200**；**完全不带头** ⇒ 也是 **200**。
@@ -76,7 +76,7 @@ function printHelp() {
       '用法: node scripts/check-auth-backdoors.mjs [选项]',
       '',
       '  --source <dir>   端脑仓根目录（默认 <repo>/../telencephalon）',
-      '  --brain <dir>    大脑仓根目录（默认 <repo>/../encephalon）—— 独立端脑服务器在它那儿',
+      '  --brain <dir>    大脑仓根目录（默认 <repo>/../encephalon）—— 独立大脑服务器在它那儿',
       '  --desktop <dir>  桌面端仓根目录（默认 <repo>/shadow-desktop）',
       '  --mobile <dir>   移动端仓根目录（默认 <repo>/shadow-mobile）',
       '  --allow <lit>    豁免一个凭据字面量（可重复；理由请写进代码注释）',

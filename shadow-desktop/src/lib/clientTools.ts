@@ -1502,24 +1502,24 @@ export const desktopClientTools = new ClientToolRegistry()
     // ⚠️ 结果里带 source（Open-Meteo）—— CC BY 4.0 要求署名。
     name: 'get_weather',
     description:
-      'Get the current weather and a short daily forecast for a place. Use this when the user asks about the weather, temperature, rain or forecast for a city or coordinates. Give the place as a city/place name in "location" (Chinese names work, e.g. "北京"), or as "latitude" plus "longitude".',
+      'Get the current weather and a short daily forecast for a place. Prefer latitude plus longitude when the current coordinates are known (for example from a location tool on this device): coordinates are exact and avoid same-name places. Use "location" only for a place the user actually named (Chinese names work, e.g. "北京"). Never invent or infer a place: if you have neither coordinates nor a place the user said, ask the user.',
     parameters: {
       type: 'object',
       properties: {
         location: {
           type: 'string',
           description:
-            'City or place name to look up, e.g. "北京" or "Tokyo". Chinese names are supported. Omit it only when latitude and longitude are given.',
+            'Place name the user actually said, e.g. "北京" or "Tokyo". Chinese names are supported. Only use this when there are no coordinates; never fill in a place nobody gave.',
         },
         latitude: {
           type: 'number',
           description:
-            'Latitude in degrees, -90 to 90. Use with longitude instead of location when the exact coordinates are known.',
+            'Latitude in degrees, -90 to 90. Preferred when the current coordinates are known; send it together with longitude.',
         },
         longitude: {
           type: 'number',
           description:
-            'Longitude in degrees, -180 to 180. Use with latitude instead of location when the exact coordinates are known.',
+            'Longitude in degrees, -180 to 180. Preferred when the current coordinates are known; send it together with latitude.',
         },
         days: {
           type: 'integer',

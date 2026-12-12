@@ -13,6 +13,7 @@ import '../widgets/models/capability_labels.dart';
 import '../widgets/models/neuron_delete_confirm.dart';
 import '../widgets/models/neuron_download_sheet.dart';
 import '../widgets/models/neuron_inference_test.dart';
+import '../widgets/models/neuron_backend_bench.dart';
 
 /// **本地模型页**（2026-12-04 重做；用户逐字：「重构本地模型页面作为
 /// 卡片列表只展示本地已经成功下载的模型和下载中的模型 支持的模型通过
@@ -154,6 +155,16 @@ class _ModelManagementScreenState extends ConsumerState<ModelManagementScreen> {
           // ⚠️ 2026-12-07：这一枚**曾经**还并着「MNN 档」（宿主自拼
           // 「模型 × 后端」矩阵）⇒ ⇒ 宿主侧 MNN 直连链整条退役后，**只留端脑档**
           // ⇒ ⇒ 逐后端 × 加速开关的测量归 benchmark 那条线（走 neuron 的 pin 入口）。
+          // **加速后端 ＋ 实测选优**（2026-12-10）—— 这一族不在这儿算 ⇒ ⇒
+          // 端脑那一面直接调 neuron's 库 ⇒ ⇒ 这张卡只负责**如实转述**
+          // （机器侧 ＋ 产物侧两半 ＋ 真跑一格落盘）。
+          IconButton(
+            icon: const Icon(Icons.bolt),
+            tooltip: l10n.accelBenchTitle,
+            onPressed: () {
+              showNeuronBackendBench(context);
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.speed),
             tooltip: l10n.modelBenchmark,

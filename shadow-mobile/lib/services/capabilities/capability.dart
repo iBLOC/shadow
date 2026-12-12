@@ -81,6 +81,20 @@ enum Capability {
   /// WRITE_CONTACTS / WRITE_CALENDAR / SEND_SMS ⇒ ⇒ 真的「装完就能用」。
   intentAction('intent_action', '快捷动作'),
 
+  /// **定位** —— 读这台手机当前的**大致位置**（大致位置 ＝ ACCESS_COARSE_LOCATION）。
+  ///
+  /// ⚠️ **它给坐标，**也**给城市名**（2026-12-09 补上逆地理那一格）：
+  /// 城市名由**设备直连**的免密钥上游算（BigDataCloud 客户端端点）
+  /// ⇒ ⇒ 2026-12-08 那条「逆地理要一整套行政区边界数据（全球 ADM2 简化后
+  /// 约 250–300 MB；中国地级市 3.86 MB）」**只挡得住离线本地方案**
+  /// ⇒ ⇒ 不再是拦路的那条。
+  /// ⚠️ 城市名是**加餐** ⇒ ⇒ 查不到就降级（坐标照旧）⇒ ⇒ 结果里的
+  /// `city_status` 说清是「查到了／这个点没有／没查到」。
+  ///
+  /// ⚠️ 它是**系统运行时权限**（不是「服务开关」）⇒ ⇒ [requiresOsPermission] 为真；
+  /// iOS 有 CoreLocation 对等物 ⇒ ⇒ [availableOnIOS] 为真。
+  location('location', '定位'),
+
   ;
 
   const Capability(this.wire, this.label);

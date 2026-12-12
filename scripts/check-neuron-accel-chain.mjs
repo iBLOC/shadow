@@ -2463,6 +2463,421 @@ function runG30SelfTest() {
   console.log('g30 self-test: 退化副本 ' + passed + '/' + cases.length + ' 变红');
   return passed === cases.length ? 0 : 1;
 }
+// ---- G31：KWS 内置链（渠道声明 ⇒ 清单 ⇒ assets 位 ⇒ 安装面 ⇒ 发行链 ⇒ 唤醒词表入库） ----
+//
+// ⚠️ **为什么单独一条** —— G17 判「清单 ↔ 渠道表 ↔ Tauri resources」三处对账
+//    ⇒ ⇒ 但**移动端**那一格是「APK 的 assets ＋ Kotlin 的拷贝 ＋ 发行链的拉取」
+//    ⇒ ⇒ 那一族此前**零规则** ⇒ ⇒ 「没接」**不会红** ⇒ ⇒ 正是那族
+//    「看不见的缺口」（与 G26 那条同形：声纹那一格当初也是这样）。
+//
+// ⚠️ **判的是行为，不是文件在不在**：
+//   · 「清单里有」≠「这个渠道会带它」；
+//   · 「渠道声明了」≠「发行链会把它拉进 assets」；
+//   · 「assets 里那份」≠「App 起来时 neuron 找得到」（引擎要**同目录**）；
+//   · 「三件图都在」≠「引擎建得起来」（**唤醒词表**缺了 ⇒ ⇒ 回空指针 ⇒ ⇒
+//     「没配关键词」与「没人喊」长得一模一样）。
+const MOBILE_ASSETS = 'shadow-mobile/android/app/src/main/assets';
+
+/** git 索引里**已跟踪**的文件（相对仓根）—— 「入库」这一格的事实源。 */
+function gitTrackedPaths(relDir) {
+  const res = spawnSync('git', ['ls-files', '--', relDir], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 60000,
+  });
+  // ⚠️⚠️ **空输出是合法答案** —— 「那个目录下**没有**已入库的文件」
+  //    ⇒ ⇒ 那是一句**事实**（⇒ ⇒ 正是「没入库」那一格要读的东西）
+  //    ⇒ ⇒ 把它当「读不到」⇒ ⇒ **判不了** ⇒ ⇒ 红的原因**不对**
+  //    ⇒ ⇒ （真机实测踩到：兄弟一次 reset 把索引清空 ⇒ ⇒ 这一格从红
+  //    ⇒ ⇒ 变成「判不了」⇒ ⇒ 红的**原因**被换掉了 ⇒ ⇒ 假「判不了」）
+  if (res.status !== 0 || res.stdout === null || res.stdout === undefined) return null;
+  return res.stdout
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function g31Run({ channelTable: chans, bundledManifest: man, releaseText, ktText, trackedPaths }) {
+  const bad = [];
+  if (!chans || !Array.isArray(chans.channels)) return { bad: ['读不到渠道表 ⇒ ⇒ 判不了'] };
+  if (!man || !Array.isArray(man.models)) return { bad: ['读不到内置权重清单 ⇒ ⇒ 判不了'] };
+  const kwsModels = man.models.filter((m) => m.feature === 'kws');
+  if (!kwsModels.length) {
+    bad.push('清单里**没有** feature=kws 的权重 ⇒ ⇒ 渠道声明了也没东西可带');
+    return { bad };
+  }
+  const mobile = chans.channels.find((ch) => ch.id === 'mobile-android');
+  if (!mobile) {
+    bad.push('渠道表里没有 mobile-android ⇒ ⇒ 判不了');
+    return { bad };
+  }
+  // (a) 渠道声明 ⇒ 「零配置」＝权重真在包里
+  const have = mobile.bundled_models || [];
+  for (const m of kwsModels) {
+    if (!have.includes(m.id)) {
+      bad.push('mobile-android：没声明 KWS 权重 ' + m.id + ' ⇒ ⇒ 「零配置」不成立');
+    }
+  }
+  // (a2) **语言这一维** —— 一个族＝一种语言 ＋ 每种语言一张产品词表
+  //
+  // ⚠️ **为什么这一维要钉** —— 这一族的 tokens.txt 里是**声母＋韵母**（拼音）
+  // ⇒ ⇒ **一张产品词表不能混两种语言**（一张表共用一份 tokens.txt）⇒ ⇒
+  // 加一族英文权重 ⇒ ⇒ **必须**另配一张英文词表 ⇒ ⇒ 否则那张表的 token
+  // 编不出来 ⇒ ⇒ 引擎建不起来 ⇒ ⇒ ⇒ 「加一族」这件事**不许悄悄少一半**。
+  const byFamily = new Map();
+  for (const m of kwsModels) {
+    const fd = m.family_dir || m.id;
+    if (!byFamily.has(fd)) byFamily.set(fd, []);
+    byFamily.get(fd).push(m);
+  }
+  const langs = new Map();
+  for (const [fd, entries] of byFamily) {
+    const name = entries[0].family || fd;
+    const famLangs = new Set(entries.map((m) => m.lang || ''));
+    if (famLangs.has('')) {
+      for (const m of entries) {
+        if (!m.lang) {
+          bad.push(m.id + '：没写 lang ⇒ ⇒ 「这一族是哪种语言」在清单里看不见 ⇒ ⇒ 闸判不了');
+        }
+      }
+    } else if (famLangs.size > 1) {
+      bad.push(
+        '这一族（' + name + '）写了两种 lang（' + [...famLangs].join(' ＋ ') +
+          '）⇒ ⇒ 一族一种语言 ⇒ ⇒ 说清是哪一种',
+      );
+    }
+    const lang = entries[0].lang;
+    if (lang) {
+      if (!langs.has(lang)) langs.set(lang, { families: new Set(), tables: 0 });
+      const slot = langs.get(lang);
+      slot.families.add(name);
+      slot.tables += entries.filter((m) => /(^|\/)keywords\.txt$/.test(m.file)).length;
+    }
+    // ⚠️ **每一族都必须带 tokens.txt** —— 它就是那一族的「**语言字典**」
+    // ⇒ ⇒ 没有它 ⇒ ⇒ 「这张词表配的是不是这一族的语言」**判不了**。
+    if (!entries.some((m) => /(^|\/)tokens\.txt$/.test(m.file))) {
+      bad.push(
+        '这一族（' + name + '）**没有** tokens.txt（建模单元词表）⇒ ⇒ ' +
+          '「这张词表配的是不是这一族的语言」判不了',
+      );
+    }
+  }
+  for (const [lang, slot] of langs) {
+    if (slot.families.size > 1) {
+      bad.push(
+        '同一个语言（' + lang + '）带了两族（' + [...slot.families].join(' ＋ ') +
+          '）⇒ ⇒ 挑一份 ⇒ ⇒ 两份权重白占包体',
+      );
+    }
+    if (slot.tables === 0) {
+      bad.push(
+        '这个语言（' + lang + '）**没有**产品词表（keywords.txt）⇒ ⇒ 引擎建不起来' +
+          '（实测：KeywordSpotter::create 回空指针）',
+      );
+    } else if (slot.tables > 1) {
+      bad.push('这个语言（' + lang + '）有 ' + slot.tables + ' 张产品词表 ⇒ ⇒ 一族一张 ⇒ ⇒ 多出来的那张是重复');
+    }
+  }
+  // (b) 同一族的东西必须**同在一个目录**（引擎要它们在一起）
+  const dirs = new Set();
+  // ⚠️ **两个集合不是一回事** —— dirs 是**目录名**（设备上的模型 id）；
+  //    dirPaths 是**完整相对路径**（assets 里的位置）⇒ ⇒ (d) 那一格判的
+  //    是「它在不在安装面枚举的那个根下面」⇒ ⇒ 拿目录名去判会**假红**。
+  const dirPaths = new Set();
+  for (const m of kwsModels) {
+    if (!m.family_dir) {
+      bad.push(m.id + '：没写 family_dir ⇒ ⇒ 安装面不知道往哪儿拷');
+      continue;
+    }
+    const dirName = m.family_dir.split('/').pop();
+    dirs.add(dirName);
+    dirPaths.add(m.family_dir);
+    if (!dirName.startsWith('sherpa-onnx-kws-')) {
+      bad.push(
+        m.id + '：家族目录名 ' + dirName + ' 不被 neuron 认（neuron 的族前缀是 sherpa-onnx-kws-）' +
+          '⇒ ⇒ 那一族不会被注册',
+      );
+    }
+    if (!m.file.startsWith(m.family_dir + '/')) {
+      bad.push(m.id + '：文件不在家族目录 ' + m.family_dir + ' 里 ⇒ ⇒ 引擎建不起来（它要同目录）');
+    }
+  }
+  // (c) 唤醒词表**必须入库**（产品资产；权重不入库，但它必须随包走）
+  const kw = kwsModels.find((m) => /(^|\/)keywords\.txt$/.test(m.file));
+  if (!kw) {
+    bad.push(
+      '清单里**没有**唤醒词表（keywords.txt）⇒ ⇒ 引擎建不起来' +
+        '（实测：KeywordSpotter::create 回空指针）',
+    );
+  } else {
+    // ⚠️ **两分要分开判** —— 「工作树面」（文件在不在盘上）与「提交树面」
+    //    （它**入库**没有）⇒ ⇒ 两件事 ⇒ ⇒ CI 从**提交树面**出包 ⇒ ⇒
+    //    ⇒ 入库那一格才是「出厂包里有没有它」的事实源。
+    const disk = join(ROOT, MOBILE_ASSETS, kw.file);
+    if (!existsSync(disk)) {
+      bad.push(
+        '产品的唤醒词表在工作树面上**都不在**（' + disk + '）⇒ ⇒ 出厂包里没有它',
+      );
+    } else if (
+      Array.isArray(trackedPaths) &&
+      !trackedPaths.includes(MOBILE_ASSETS + '/' + kw.file)
+    ) {
+      bad.push(
+        '产品的唤醒词表**还没入库**（文件在工作树面，索引面没有）⇒ ⇒ **CI 从提交树面出包**' +
+          ' ⇒ ⇒ 提交之后这一格才转绿',
+      );
+    }
+  }
+  // (d) 安装面：必须**枚举**家族根 ＋ **整树**拷 ⇒ ⇒ 不写死某一族
+  //
+  // ⚠️ **为什么是「枚举」而不是「点名」** —— 加一族（**另一种语言**）⇒ ⇒
+  // 只改**清单与发行链** ⇒ ⇒ 安装面**一个字都不用改** ⇒ ⇒ 那一族自动被
+  // 装上 ⇒ ⇒ 「多语言」落在**清单**里（清单有闸逐条对账）⇒ ⇒ 不落在代码里。
+  for (const d of dirPaths) {
+    if (!d.startsWith('models/kws/')) {
+      bad.push(
+        '这一族（' + d + '）不在 KWS 家族根（models/kws/）下面 ⇒ ⇒ 安装面**枚举**不到它' +
+          ' ⇒ ⇒ 不会被拷出去',
+      );
+    }
+  }
+  if (!ktText) {
+    bad.push('读不到 BuiltinModels.kt ⇒ ⇒ 判不了');
+  } else {
+    // ⚠️⚠️ **查带引号的整串** —— 查**子串** ⇒ ⇒ "models/kws-legacy" 里**含**
+    //    "models/kws" ⇒ ⇒ 自检那个退化副本（把家族根改掉）**照样绿**
+    //    ⇒ ⇒ 那是**假绿**（实测踩到：退化副本 9/10 ⇒ ⇒ 「闸不灵」）⇒ ⇒
+    //    ⇒ 查的是**那个常量字面量**本身。
+    if (!ktText.includes('"models/kws"')) {
+      bad.push(
+        'BuiltinModels.kt 里**没有**KWS 家族根（"models/kws"）⇒ ⇒ 那几族不会被拷出去',
+      );
+    }
+    if (!/assets\.list\(/.test(ktText)) {
+      bad.push(
+        'BuiltinModels.kt 里**没有**枚举／树拷贝（assets.list）⇒ ⇒ 只会拷单文件 ⇒ ⇒ KWS 那一族拷不全',
+      );
+    }
+  }
+  // (e) 发行链：每一件 KWS 权重都必须**被点名**（--only 是逐个 id 写的）
+  if (!releaseText) {
+    bad.push('读不到 .github/workflows/release.yml ⇒ ⇒ 判不了');
+  } else {
+    if (!/android\/app\/src\/main\/assets/.test(releaseText)) {
+      bad.push('release.yml 里的拉取**没有**指向 APK 的 assets 位 ⇒ ⇒ 权重拉了也进不了包');
+    }
+    for (const m of kwsModels) {
+      if (!releaseText.includes(m.id)) {
+        bad.push('release.yml 的拉取**没有**点名 ' + m.id + ' ⇒ ⇒ 出厂包里没有它');
+      }
+    }
+  }
+  return { bad };
+}
+
+check(
+  'G31',
+  'KWS 内置链：渠道声明 ⇒ 清单 ⇒ assets 位 ⇒ 安装面整树拷贝 ⇒ 发行链点名 ⇒ 唤醒词表入库（「零配置」＝权重真在包里）',
+  () => {
+    const ktPath = join(
+      ROOT,
+      'shadow-mobile',
+      'android',
+      'app',
+      'src',
+      'main',
+      'kotlin',
+      'com',
+      'ibloc',
+      'shadow',
+      'BuiltinModels.kt',
+    );
+    const wfPath = join(ROOT, '.github', 'workflows', 'release.yml');
+    const ktText = existsSync(ktPath) ? readFileSync(ktPath, 'utf8') : null;
+    const releaseText = existsSync(wfPath) ? readFileSync(wfPath, 'utf8') : null;
+    const tracked = gitTrackedPaths(MOBILE_ASSETS);
+    if (!tracked) {
+      return { ok: false, detail: 'git ls-files 读不到 ' + MOBILE_ASSETS + ' ⇒ ⇒ 判不了' };
+    }
+    const r = g31Run({
+      channelTable,
+      bundledManifest,
+      releaseText,
+      ktText,
+      trackedPaths: tracked,
+    });
+    const n = (bundledManifest.models || []).filter((m) => m.feature === 'kws').length;
+    return r.bad.length
+      ? { ok: false, detail: r.bad.join('；') }
+      : {
+          ok: true,
+          detail:
+            n + ' 件 KWS 出厂字节：渠道声明 ⇒ 清单 ⇒ 安装面整树拷贝 ⇒ 发行链点名 ⇒ 唤醒词表入库，对得上',
+        };
+  },
+);
+
+// ---- G31 自检：退化副本必须让 G31 变红（否则这盏灯证明不了自己会红）----
+//
+// ⚠️ **退化的是「输入」**（渠道表／清单／发行链正文／安装面正文／索引面）
+// ⇒ ⇒ **真源文件一个字节都不动**（共享工作树铁律）。
+function runG31SelfTest() {
+  if (!channelTable || !Array.isArray(channelTable.channels)) {
+    console.error('g31 self-test: 读不到渠道表 ⇒ ⇒ 判不了');
+    return 2;
+  }
+  const ktPath = join(
+    ROOT,
+    'shadow-mobile',
+    'android',
+    'app',
+    'src',
+    'main',
+    'kotlin',
+    'com',
+    'ibloc',
+    'shadow',
+    'BuiltinModels.kt',
+  );
+  const wfPath = join(ROOT, '.github', 'workflows', 'release.yml');
+  const ktText = existsSync(ktPath) ? readFileSync(ktPath, 'utf8') : null;
+  const releaseText = existsSync(wfPath) ? readFileSync(wfPath, 'utf8') : null;
+  const tracked = gitTrackedPaths(MOBILE_ASSETS);
+  if (!tracked) {
+    console.error('g31 self-test: git ls-files 读不到 ' + MOBILE_ASSETS + ' ⇒ ⇒ 判不了');
+    return 2;
+  }
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const base = g31Run({
+    channelTable: clone(channelTable),
+    bundledManifest: clone(bundledManifest),
+    releaseText,
+    ktText,
+    trackedPaths: tracked,
+  });
+  if (base.bad.length) {
+    console.error('g31 self-test: 基线就不绿（' + base.bad.join('；') + '）⇒ ⇒ 判据有问题');
+    return 1;
+  }
+  const cases = [
+    {
+      label: '渠道表把 KWS 那几件从声明里摘掉（真事故：出厂包里没有权重）',
+      expect: '没声明',
+      apply: (s) => {
+        const mob = s.channelTable.channels.find((c) => c.id === 'mobile-android');
+        mob.bundled_models = mob.bundled_models.filter((id) => !id.startsWith('kws-'));
+      },
+    },
+    {
+      label: '发行链不再点名其中一件（--only 少一个 ⇒ ⇒ 那件不进包）',
+      expect: '点名 kws-joiner',
+      apply: (s) => {
+        s.releaseText = s.releaseText.replace('kws-joiner', '');
+      },
+    },
+    {
+      label: '安装面不再整树拷贝（只会拷单文件）',
+      expect: '树拷贝',
+      apply: (s) => {
+        // ⚠️ **replaceAll** —— 只替换第一处 ⇒ ⇒ 第二处还在 ⇒ ⇒ 闸照样绿
+        //    ⇒ ⇒ 那是**假绿**（上一版就栽在这儿）⇒ ⇒ 必须全部替换。
+        s.ktText = s.ktText.replaceAll('assets.list(', 'assets.NOPE(');
+      },
+    },
+    {
+      label: '安装面不再**枚举**家族根（写死一族 ⇒ ⇒ 加一族就得改代码）',
+      expect: 'KWS 家族根',
+      apply: (s) => {
+        // ⚠️ **replaceAll** ＋ **带引号** —— 只改一处 ⇒ ⇒ 另一处还在 ⇒ ⇒ 假绿。
+        s.ktText = s.ktText.replaceAll('"models/kws"', '"models/kws-legacy"');
+      },
+    },
+    {
+      label: '家族目录名不被 neuron 认（那一族不会被注册）',
+      expect: '不被 neuron 认',
+      apply: (s) => {
+        for (const m of s.bundledManifest.models) {
+          if (m.feature !== 'kws') continue;
+          m.family_dir = 'models/kws/some-other-family';
+          m.file = 'models/kws/some-other-family/' + m.file.split('/').pop();
+        }
+      },
+    },
+    {
+      label: '产品的唤醒词表不入库（出厂包里可能没有它 ⇒ ⇒ 引擎建不起来）',
+      expect: '没入库',
+      apply: (s) => {
+        s.trackedPaths = s.trackedPaths.filter((p) => !p.endsWith('keywords.txt'));
+      },
+    },
+    {
+      label: '某一族没写 lang（语言这一维在清单里看不见 ⇒ ⇒ 闸判不了）',
+      expect: '没写 lang',
+      apply: (s) => {
+        for (const m of s.bundledManifest.models) {
+          if (m.id === 'kws-encoder') delete m.lang;
+        }
+      },
+    },
+    {
+      label: '同一个语言带了两族（真事故：两份权重白占包体）',
+      expect: '同一个语言',
+      apply: (s) => {
+        for (const m of s.bundledManifest.models) {
+          if (m.id !== 'kws-encoder') continue;
+          m.family = 'kws-other-family';
+          m.family_dir = 'models/kws/kws-other-family';
+          m.file = 'models/kws/kws-other-family/' + m.file.split('/').pop();
+        }
+      },
+    },
+    {
+      label: '这个语言没有产品词表（引擎建不起来）',
+      expect: '没有**产品词表',
+      apply: (s) => {
+        for (const m of s.bundledManifest.models) {
+          if (m.id !== 'kws-keywords') continue;
+          m.file = m.file.replace('keywords.txt', 'keywords_en.txt');
+        }
+      },
+    },
+    {
+      label: '这个语言有两张产品词表（重复 ⇒ ⇒ 一族一张）',
+      expect: '张产品词表',
+      apply: (s) => {
+        const src = s.bundledManifest.models.find((m) => m.id === 'kws-keywords');
+        if (!src) return;
+        s.bundledManifest.models.push({ ...src, id: 'kws-keywords-2' });
+      },
+    },
+  ];
+  let passed = 0;
+  for (const c of cases) {
+    const s = {
+      channelTable: clone(channelTable),
+      bundledManifest: clone(bundledManifest),
+      releaseText,
+      ktText,
+      trackedPaths: tracked.slice(),
+    };
+    c.apply(s);
+    const r = g31Run(s);
+    if (!r.bad.length) {
+      console.error('g31 self-test: 退化副本「' + c.label + '」**没有让闸变红** ⇒ ⇒ 闸不灵');
+      continue;
+    }
+    if (!r.bad.join('；').includes(c.expect)) {
+      console.error(
+        'g31 self-test: 退化副本「' + c.label + '」红了，但红的**原因不对**（要「' +
+          c.expect + '」，实得「' + r.bad.join('；') + '」）⇒ ⇒ 那是假红',
+      );
+      continue;
+    }
+    passed++;
+  }
+  console.log('g31 self-test: 基线 绿 ／ 退化副本 ' + passed + '/' + cases.length + ' 变红');
+  return passed === cases.length ? 0 : 1;
+}
 if (process.argv.includes('--self-test')) {
   const g23Code = runSelfTest();
   const g24Code = runG24SelfTest();
@@ -2472,8 +2887,9 @@ if (process.argv.includes('--self-test')) {
   const g28Code = runG28SelfTest();
   const g29Code = runG29SelfTest();
   const g30Code = runG30SelfTest();
+  const g31Code = runG31SelfTest();
   process.exit(
-    g23Code === 0 && g24Code === 0 && g25Code === 0 && g26Code === 0 && g27Code === 0 && g28Code === 0 && g29Code === 0 && g30Code === 0 ? 0 : 1,
+    g23Code === 0 && g24Code === 0 && g25Code === 0 && g26Code === 0 && g27Code === 0 && g28Code === 0 && g29Code === 0 && g30Code === 0 && g31Code === 0 ? 0 : 1,
   );
 }
 

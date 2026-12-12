@@ -1,0 +1,2045 @@
+{
+  "generatedBy": "scripts/gen-model-engine-matrix.mjs",
+  "sources": {
+    "mistralRsCommit": "465191d0b0a7e2432d327b0de06204ab3f94d3a2",
+    "llamaCppRsCommit": "70cd1fd50cb2d33654125c774d0bfc3503b9b9ab"
+  },
+  "sections": [
+    "Text models",
+    "Multimodal models",
+    "Image generation",
+    "Speech",
+    "Embedding"
+  ],
+  "summary": {
+    "mistralRsTotal": 55,
+    "mistralRsText": 26,
+    "mistralRsMultimodal": 24,
+    "mistralRsImage": 2,
+    "mistralRsSpeech": 1,
+    "mistralRsEmbedding": 2,
+    "mistralRsGgufSupported": 40,
+    "llamaCppRecognized": 46,
+    "llamaCppTextCovered": 26,
+    "llamaCppTextMissing": [],
+    "llamaCppMultimodalCovered": 18,
+    "llamaCppMultimodalMissing": [
+      "Phi3VForCausalLM",
+      "Idefics2ForConditionalGeneration",
+      "LlavaNextForConditionalGeneration",
+      "MllamaForConditionalGeneration",
+      "MiniCPMO",
+      "DiffusionGemmaForBlockDiffusion"
+    ],
+    "verdictSame": 38,
+    "verdictDiff": 0,
+    "verdictMsOnly": 2,
+    "verdictLcOnly": 4,
+    "verdictNeither": 6,
+    "verdictNotGgufPipeline": 5,
+    "llamaCppRuntimeArchCount": 173,
+    "llamaCppModelArchCount": 172,
+    "llamaCppConverterCount": 334,
+    "llamaCppProjectorCount": 86
+  },
+  "architectures": [
+    {
+      "arch": "MistralForCausalLM",
+      "family": "Mistral",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "llama",
+      "llamaCppArch": "MistralForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "LLAMA",
+      "llamaCppGgufArch": "llama",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "GemmaForCausalLM",
+      "family": "Gemma",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "gemma",
+      "llamaCppArch": "GemmaForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "GEMMA",
+      "llamaCppGgufArch": "gemma",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "MixtralForCausalLM",
+      "family": "Mixtral",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "llama",
+      "llamaCppArch": "MixtralForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "LLAMA",
+      "llamaCppGgufArch": "llama",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "LlamaForCausalLM",
+      "family": "Llama 2, Llama 3.x",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "llama",
+      "llamaCppArch": "LlamaForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "LLAMA",
+      "llamaCppGgufArch": "llama",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "PhiForCausalLM",
+      "family": "Phi-2",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "phi2",
+      "llamaCppArch": "PhiForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "PHI2",
+      "llamaCppGgufArch": "phi2",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Phi3ForCausalLM",
+      "family": "Phi-3, Phi-3.5",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "phi3",
+      "llamaCppArch": "Phi3ForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "PHI3",
+      "llamaCppGgufArch": "phi3",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Qwen2ForCausalLM",
+      "family": "Qwen2, Qwen2.5",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "qwen2",
+      "llamaCppArch": "Qwen2ForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "QWEN2",
+      "llamaCppGgufArch": "qwen2",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Gemma2ForCausalLM",
+      "family": "Gemma 2",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "gemma2",
+      "llamaCppArch": "Gemma2ForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "GEMMA2",
+      "llamaCppGgufArch": "gemma2",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Starcoder2ForCausalLM",
+      "family": "Starcoder2",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "starcoder2",
+      "llamaCppArch": "Starcoder2ForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "STARCODER2",
+      "llamaCppGgufArch": "starcoder2",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "PhiMoEForCausalLM",
+      "family": "Phi-3.5-MoE",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "phimoe",
+      "llamaCppArch": "PhiMoEForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "PHIMOE",
+      "llamaCppGgufArch": "phimoe",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "DeepseekV2ForCausalLM",
+      "family": "DeepSeek-V2",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "deepseek2",
+      "llamaCppArch": "DeepseekV2ForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "DEEPSEEK2",
+      "llamaCppGgufArch": "deepseek2",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "DeepseekV3ForCausalLM",
+      "family": "DeepSeek-V3, DeepSeek-R1",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "deepseek2",
+      "llamaCppArch": "DeepseekV3ForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "DEEPSEEK2",
+      "llamaCppGgufArch": "deepseek2",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Qwen3ForCausalLM",
+      "family": "Qwen3",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "qwen3",
+      "llamaCppArch": "Qwen3ForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "QWEN3",
+      "llamaCppGgufArch": "qwen3",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Glm4ForCausalLM",
+      "family": "GLM-4",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "glm4",
+      "llamaCppArch": "Glm4ForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "GLM4",
+      "llamaCppGgufArch": "glm4",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Glm4MoeLiteForCausalLM",
+      "family": "GLM-4.7-Flash",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "deepseek2",
+      "llamaCppArch": "Glm4MoeLiteForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "DEEPSEEK2",
+      "llamaCppGgufArch": "deepseek2",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Glm4MoeForCausalLM",
+      "family": "GLM-4.7",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "glm4moe",
+      "llamaCppArch": "Glm4MoeForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "GLM4_MOE",
+      "llamaCppGgufArch": "glm4moe",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Qwen3MoeForCausalLM",
+      "family": "Qwen3 MoE",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "qwen3moe",
+      "llamaCppArch": "Qwen3MoeForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "QWEN3MOE",
+      "llamaCppGgufArch": "qwen3moe",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "SmolLM3ForCausalLM",
+      "family": "SmolLM3",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "smollm3",
+      "llamaCppArch": "SmolLM3ForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "SMOLLM3",
+      "llamaCppGgufArch": "smollm3",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "GraniteMoeHybridForCausalLM",
+      "family": "Granite 4.0",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "granitehybrid",
+      "llamaCppArch": "GraniteMoeHybridForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "GRANITE_HYBRID",
+      "llamaCppGgufArch": "granitehybrid",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "GptOssForCausalLM",
+      "family": "GPT-OSS",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "gpt-oss",
+      "llamaCppArch": "GptOssForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "GPT_OSS",
+      "llamaCppGgufArch": "gpt-oss",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "HunYuanDenseV1ForCausalLM",
+      "family": "HunYuan",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "hunyuan-dense",
+      "llamaCppArch": "HunYuanDenseV1ForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "HUNYUAN_DENSE",
+      "llamaCppGgufArch": "hunyuan-dense",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "HunYuanMoEV1ForCausalLM",
+      "family": "HunYuan MoE",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "hunyuan-moe",
+      "llamaCppArch": "HunYuanMoEV1ForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "HUNYUAN_MOE",
+      "llamaCppGgufArch": "hunyuan-moe",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Qwen3NextForCausalLM",
+      "family": "Qwen3-Next, Qwen3-Coder-Next",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "qwen3next",
+      "llamaCppArch": "Qwen3NextForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "QWEN3NEXT",
+      "llamaCppGgufArch": "qwen3next",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Qwen3_5ForCausalLM",
+      "family": "Qwen3.5",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "qwen35",
+      "llamaCppArch": "Qwen3_5ForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "QWEN35",
+      "llamaCppGgufArch": "qwen35",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Lfm2ForCausalLM",
+      "family": "LFM2, LFM2.5",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "lfm2",
+      "llamaCppArch": "Lfm2ForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "LFM2",
+      "llamaCppGgufArch": "lfm2",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Lfm2MoeForCausalLM",
+      "family": "LFM2 MoE, LFM2.5 MoE",
+      "modality": "text",
+      "example": "",
+      "mistralRsGgufArch": "lfm2moe",
+      "llamaCppArch": "Lfm2MoeForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "LFM2MOE",
+      "llamaCppGgufArch": "lfm2moe",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Phi3VForCausalLM",
+      "family": "Phi-3.5-Vision",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "",
+      "llamaCppArch": "Phi3VForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": false,
+      "llamaCppModelArch": "",
+      "llamaCppGgufArch": "",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "neither"
+    },
+    {
+      "arch": "Idefics2ForConditionalGeneration",
+      "family": "Idefics2",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "",
+      "llamaCppArch": "Idefics2ForConditionalGeneration",
+      "llamaCppAlias": "",
+      "llamaCppConverter": false,
+      "llamaCppModelArch": "",
+      "llamaCppGgufArch": "",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "neither"
+    },
+    {
+      "arch": "LlavaNextForConditionalGeneration",
+      "family": "LLaVA-NeXT",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "",
+      "llamaCppArch": "LlavaNextForConditionalGeneration",
+      "llamaCppAlias": "",
+      "llamaCppConverter": false,
+      "llamaCppModelArch": "",
+      "llamaCppGgufArch": "",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "llava_surgery.py+llava_surgery_v2.py",
+      "verdict": "neither"
+    },
+    {
+      "arch": "LlavaForConditionalGeneration",
+      "family": "LLaVA 1.5",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "",
+      "llamaCppArch": "LlavaForConditionalGeneration",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "LLAMA",
+      "llamaCppGgufArch": "llama",
+      "llamaCppProjector": "PIXTRAL",
+      "llamaCppSurgery": "",
+      "verdict": "lc-only"
+    },
+    {
+      "arch": "Lfm2VlForConditionalGeneration",
+      "family": "LFM2-VL, LFM2.5-VL",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "lfm2",
+      "llamaCppArch": "Lfm2VlForConditionalGeneration",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "",
+      "llamaCppGgufArch": "",
+      "llamaCppProjector": "LFM2",
+      "llamaCppSurgery": "",
+      "verdict": "ms-only"
+    },
+    {
+      "arch": "MllamaForConditionalGeneration",
+      "family": "Llama 3.2 Vision",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "",
+      "llamaCppArch": "MllamaForConditionalGeneration",
+      "llamaCppAlias": "",
+      "llamaCppConverter": false,
+      "llamaCppModelArch": "",
+      "llamaCppGgufArch": "",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "neither"
+    },
+    {
+      "arch": "Qwen2VLForConditionalGeneration",
+      "family": "Qwen2-VL",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "qwen2vl",
+      "llamaCppArch": "Qwen2VLForConditionalGeneration",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "QWEN2VL",
+      "llamaCppGgufArch": "qwen2vl",
+      "llamaCppProjector": "QWEN2VL/QWEN25O/QWEN25VL",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Idefics3ForConditionalGeneration",
+      "family": "Idefics3, SmolVLM",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "llama",
+      "llamaCppArch": "Idefics3ForConditionalGeneration",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "",
+      "llamaCppGgufArch": "",
+      "llamaCppProjector": "IDEFICS3",
+      "llamaCppSurgery": "",
+      "verdict": "ms-only"
+    },
+    {
+      "arch": "MiniCPMO",
+      "family": "MiniCPM-o",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "",
+      "llamaCppArch": "MiniCPMO",
+      "llamaCppAlias": "",
+      "llamaCppConverter": false,
+      "llamaCppModelArch": "",
+      "llamaCppGgufArch": "",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "minicpmv-surgery.py+minicpmv-convert-image-encoder-to-gguf.py",
+      "verdict": "neither"
+    },
+    {
+      "arch": "Phi4MMForCausalLM",
+      "family": "Phi-4-multimodal",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "",
+      "llamaCppArch": "Phi4ForCausalLMV",
+      "llamaCppAlias": "Phi4ForCausalLMV",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "PHI3",
+      "llamaCppGgufArch": "phi3",
+      "llamaCppProjector": "PHI4",
+      "llamaCppSurgery": "",
+      "verdict": "lc-only"
+    },
+    {
+      "arch": "Qwen2_5_VLForConditionalGeneration",
+      "family": "Qwen2.5-VL",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "qwen2vl",
+      "llamaCppArch": "Qwen2_5_VLForConditionalGeneration",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "QWEN2VL",
+      "llamaCppGgufArch": "qwen2vl",
+      "llamaCppProjector": "QWEN2VL/QWEN25O/QWEN25VL",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Gemma3ForConditionalGeneration",
+      "family": "Gemma 3",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "gemma3",
+      "llamaCppArch": "Gemma3ForConditionalGeneration",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "GEMMA3",
+      "llamaCppGgufArch": "gemma3",
+      "llamaCppProjector": "GEMMA3",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Mistral3ForConditionalGeneration",
+      "family": "Mistral Small 3",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "mistral3",
+      "llamaCppArch": "Mistral3ForConditionalGeneration",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "MISTRAL3",
+      "llamaCppGgufArch": "mistral3",
+      "llamaCppProjector": "PIXTRAL",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Llama4ForConditionalGeneration",
+      "family": "Llama 4",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "llama4",
+      "llamaCppArch": "Llama4ForConditionalGeneration",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "LLAMA4",
+      "llamaCppGgufArch": "llama4",
+      "llamaCppProjector": "LLAMA4",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Gemma3nForConditionalGeneration",
+      "family": "Gemma 3n",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "gemma3n",
+      "llamaCppArch": "Gemma3nForConditionalGeneration",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "GEMMA3N",
+      "llamaCppGgufArch": "gemma3n",
+      "llamaCppProjector": "GEMMA3NV/GEMMA3NA",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Qwen3VLForConditionalGeneration",
+      "family": "Qwen3-VL",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "qwen3vl",
+      "llamaCppArch": "Qwen3VLForConditionalGeneration",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "QWEN3VL",
+      "llamaCppGgufArch": "qwen3vl",
+      "llamaCppProjector": "QWEN3VL",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Qwen3VLMoeForConditionalGeneration",
+      "family": "Qwen3-VL MoE",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "qwen3vlmoe",
+      "llamaCppArch": "Qwen3VLMoeForConditionalGeneration",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "QWEN3VLMOE",
+      "llamaCppGgufArch": "qwen3vlmoe",
+      "llamaCppProjector": "QWEN3VL",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Qwen3_5ForConditionalGeneration",
+      "family": "Qwen 3.5, Qwen 3.6",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "qwen35",
+      "llamaCppArch": "Qwen3_5ForConditionalGeneration",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "QWEN35",
+      "llamaCppGgufArch": "qwen35",
+      "llamaCppProjector": "QWEN3VL",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Qwen3_5MoeForConditionalGeneration",
+      "family": "Qwen 3.5 MoE, Qwen 3.6 MoE",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "qwen35moe",
+      "llamaCppArch": "Qwen3_5MoeForConditionalGeneration",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "QWEN35MOE",
+      "llamaCppGgufArch": "qwen35moe",
+      "llamaCppProjector": "QWEN3VL",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "Qwen4ExpForConditionalGeneration",
+      "family": "Qwen3.8-Flash-Next",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "",
+      "llamaCppArch": "Qwen4ExpForConditionalGeneration",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "QWEN4EXP",
+      "llamaCppGgufArch": "qwen4exp",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "lc-only"
+    },
+    {
+      "arch": "VoxtralRealtimeForConditionalGeneration",
+      "family": "Voxtral",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "",
+      "llamaCppArch": "VoxtralRealtimeForConditionalGeneration",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "MISTRAL3",
+      "llamaCppGgufArch": "mistral3",
+      "llamaCppProjector": "VOXTRAL_RT",
+      "llamaCppSurgery": "",
+      "verdict": "lc-only"
+    },
+    {
+      "arch": "Gemma4ForConditionalGeneration",
+      "family": "Gemma 4",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "gemma4",
+      "llamaCppArch": "Gemma4ForConditionalGeneration",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "GEMMA4",
+      "llamaCppGgufArch": "gemma4",
+      "llamaCppProjector": "GEMMA4V/GEMMA4A",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "MuseGlimmerForConditionalGeneration",
+      "family": "Muse Glimmer",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "muse-glimmer",
+      "llamaCppArch": "MuseGlimmerForConditionalGeneration",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "MUSE_GLIMMER",
+      "llamaCppGgufArch": "muse-glimmer",
+      "llamaCppProjector": "MUSE_GLIMMER",
+      "llamaCppSurgery": "",
+      "verdict": "same"
+    },
+    {
+      "arch": "DiffusionGemmaForBlockDiffusion",
+      "family": "DiffusionGemma",
+      "modality": "multimodal",
+      "example": "",
+      "mistralRsGgufArch": "",
+      "llamaCppArch": "DiffusionGemmaForBlockDiffusion",
+      "llamaCppAlias": "",
+      "llamaCppConverter": false,
+      "llamaCppModelArch": "",
+      "llamaCppGgufArch": "",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "neither"
+    },
+    {
+      "arch": "Flux",
+      "family": "FLUX.1",
+      "modality": "image",
+      "example": "",
+      "mistralRsGgufArch": "",
+      "llamaCppArch": "Flux",
+      "llamaCppAlias": "",
+      "llamaCppConverter": false,
+      "llamaCppModelArch": "",
+      "llamaCppGgufArch": "",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "not-a-gguf-pipeline"
+    },
+    {
+      "arch": "FluxOffloaded",
+      "family": "FLUX.1 (offloaded)",
+      "modality": "image",
+      "example": "",
+      "mistralRsGgufArch": "",
+      "llamaCppArch": "FluxOffloaded",
+      "llamaCppAlias": "",
+      "llamaCppConverter": false,
+      "llamaCppModelArch": "",
+      "llamaCppGgufArch": "",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "not-a-gguf-pipeline"
+    },
+    {
+      "arch": "Dia",
+      "family": "Dia",
+      "modality": "speech",
+      "example": "",
+      "mistralRsGgufArch": "",
+      "llamaCppArch": "Dia",
+      "llamaCppAlias": "",
+      "llamaCppConverter": false,
+      "llamaCppModelArch": "",
+      "llamaCppGgufArch": "",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "not-a-gguf-pipeline"
+    },
+    {
+      "arch": "Gemma3TextModel",
+      "family": "EmbeddingGemma",
+      "modality": "embedding",
+      "example": "",
+      "mistralRsGgufArch": "",
+      "llamaCppArch": "Gemma3TextModel",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "GEMMA_EMBEDDING",
+      "llamaCppGgufArch": "gemma-embedding",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "not-a-gguf-pipeline"
+    },
+    {
+      "arch": "Qwen3ForCausalLM",
+      "family": "Qwen3 Embedding",
+      "modality": "embedding",
+      "example": "",
+      "mistralRsGgufArch": "",
+      "llamaCppArch": "Qwen3ForCausalLM",
+      "llamaCppAlias": "",
+      "llamaCppConverter": true,
+      "llamaCppModelArch": "QWEN3",
+      "llamaCppGgufArch": "qwen3",
+      "llamaCppProjector": "",
+      "llamaCppSurgery": "",
+      "verdict": "not-a-gguf-pipeline"
+    }
+  ],
+  "mistralRsGgufFamilies": [
+    {
+      "family": "Llama, Mistral, Mixtral",
+      "section": "Text model families",
+      "ggufArch": "llama"
+    },
+    {
+      "family": "Mistral 3 text weights",
+      "section": "Text model families",
+      "ggufArch": "mistral3"
+    },
+    {
+      "family": "Gemma",
+      "section": "Text model families",
+      "ggufArch": "gemma"
+    },
+    {
+      "family": "Gemma 2",
+      "section": "Text model families",
+      "ggufArch": "gemma2"
+    },
+    {
+      "family": "Gemma 3 text weights",
+      "section": "Text model families",
+      "ggufArch": "gemma3"
+    },
+    {
+      "family": "Phi-2",
+      "section": "Text model families",
+      "ggufArch": "phi2"
+    },
+    {
+      "family": "Phi-3 and Phi-3.5",
+      "section": "Text model families",
+      "ggufArch": "phi3"
+    },
+    {
+      "family": "Phi-3.5 MoE",
+      "section": "Text model families",
+      "ggufArch": "phimoe"
+    },
+    {
+      "family": "Qwen2 and Qwen2.5",
+      "section": "Text model families",
+      "ggufArch": "qwen2"
+    },
+    {
+      "family": "Qwen3",
+      "section": "Text model families",
+      "ggufArch": "qwen3"
+    },
+    {
+      "family": "Qwen3 MoE",
+      "section": "Text model families",
+      "ggufArch": "qwen3moe"
+    },
+    {
+      "family": "Qwen3-Next and Qwen3-Coder-Next",
+      "section": "Text model families",
+      "ggufArch": "qwen3next"
+    },
+    {
+      "family": "Qwen3.5 and Qwen3.6 dense",
+      "section": "Text model families",
+      "ggufArch": "qwen35"
+    },
+    {
+      "family": "Qwen3.5 and Qwen3.6 MoE",
+      "section": "Text model families",
+      "ggufArch": "qwen35moe"
+    },
+    {
+      "family": "StarCoder2",
+      "section": "Text model families",
+      "ggufArch": "starcoder2"
+    },
+    {
+      "family": "DeepSeek-V2, DeepSeek-V3, DeepSeek-R1 (non-distill), GLM-4 MoE Lite",
+      "section": "Text model families",
+      "ggufArch": "deepseek2"
+    },
+    {
+      "family": "GLM-4 dense",
+      "section": "Text model families",
+      "ggufArch": "glm4"
+    },
+    {
+      "family": "GLM-4 MoE",
+      "section": "Text model families",
+      "ggufArch": "glm4moe"
+    },
+    {
+      "family": "SmolLM3",
+      "section": "Text model families",
+      "ggufArch": "smollm3"
+    },
+    {
+      "family": "Granite dense",
+      "section": "Text model families",
+      "ggufArch": "granite"
+    },
+    {
+      "family": "Granite MoE",
+      "section": "Text model families",
+      "ggufArch": "granitemoe"
+    },
+    {
+      "family": "Granite hybrid",
+      "section": "Text model families",
+      "ggufArch": "granitehybrid"
+    },
+    {
+      "family": "GPT-OSS",
+      "section": "Text model families",
+      "ggufArch": "gpt-oss"
+    },
+    {
+      "family": "Hunyuan dense",
+      "section": "Text model families",
+      "ggufArch": "hunyuan-dense"
+    },
+    {
+      "family": "Hunyuan MoE",
+      "section": "Text model families",
+      "ggufArch": "hunyuan-moe"
+    },
+    {
+      "family": "LFM2 and LFM2.5 dense",
+      "section": "Text model families",
+      "ggufArch": "lfm2"
+    },
+    {
+      "family": "LFM2 and LFM2.5 MoE",
+      "section": "Text model families",
+      "ggufArch": "lfm2moe"
+    },
+    {
+      "family": "Gemma 3",
+      "section": "Multimodal model families",
+      "ggufArch": "gemma3"
+    },
+    {
+      "family": "Gemma 3n",
+      "section": "Multimodal model families",
+      "ggufArch": "gemma3n"
+    },
+    {
+      "family": "Gemma 4 dense and MoE",
+      "section": "Multimodal model families",
+      "ggufArch": "gemma4"
+    },
+    {
+      "family": "Idefics3 and SmolVLM",
+      "section": "Multimodal model families",
+      "ggufArch": "llama"
+    },
+    {
+      "family": "Mistral 3 and Pixtral",
+      "section": "Multimodal model families",
+      "ggufArch": "mistral3"
+    },
+    {
+      "family": "Llama 4",
+      "section": "Multimodal model families",
+      "ggufArch": "llama4"
+    },
+    {
+      "family": "LFM2-VL and LFM2.5-VL",
+      "section": "Multimodal model families",
+      "ggufArch": "lfm2"
+    },
+    {
+      "family": "Muse Glimmer",
+      "section": "Multimodal model families",
+      "ggufArch": "muse-glimmer"
+    },
+    {
+      "family": "Qwen2-VL and Qwen2.5-VL",
+      "section": "Multimodal model families",
+      "ggufArch": "qwen2vl"
+    },
+    {
+      "family": "Qwen3-VL",
+      "section": "Multimodal model families",
+      "ggufArch": "qwen3vl"
+    },
+    {
+      "family": "Qwen3-VL MoE",
+      "section": "Multimodal model families",
+      "ggufArch": "qwen3vlmoe"
+    },
+    {
+      "family": "Qwen3.5 and Qwen3.6 multimodal dense",
+      "section": "Multimodal model families",
+      "ggufArch": "qwen35"
+    },
+    {
+      "family": "Qwen3.5 and Qwen3.6 multimodal MoE",
+      "section": "Multimodal model families",
+      "ggufArch": "qwen35moe"
+    }
+  ],
+  "llamaCppProjectorTypes": [
+    "CHATTERBOX",
+    "CHATTERBOX_SPKENC",
+    "COGVLM",
+    "COHERE2V",
+    "D1OMNI_A",
+    "D1OMNI_V",
+    "DEEPSEEK41V",
+    "DEEPSEEK4V",
+    "DEEPSEEKOCR",
+    "DEEPSEEKOCR2",
+    "DOTS3NOTE_A",
+    "DOTS3NOTE_V",
+    "DOTS_OCR",
+    "DRAMA3_GEN",
+    "EXAONE4_5",
+    "GEMMA3",
+    "GEMMA3NA",
+    "GEMMA3NV",
+    "GEMMA4A",
+    "GEMMA4UA",
+    "GEMMA4UV",
+    "GEMMA4V",
+    "GLM4V",
+    "GLM5V",
+    "GLMA",
+    "GLM_EDGE",
+    "GRANITE4_VISION",
+    "GRANITE_SPEECH",
+    "HUNYUANVL",
+    "IDEFICS3",
+    "INTERNVL",
+    "JANUS_PRO",
+    "KIMIK25",
+    "KIMIK31",
+    "KIMIVL",
+    "LDP",
+    "LDPV2",
+    "LFM2",
+    "LFM2A",
+    "LFM3A",
+    "LFM3A_GEN",
+    "LFM3VL",
+    "LIGHTONOCR",
+    "LING3VL",
+    "LLAMA4",
+    "MAGEVL",
+    "MERALION",
+    "MIMOVL",
+    "MIMO_AUDIO",
+    "MINICPMV",
+    "MINICPMV4_6",
+    "MINICPMV4_7",
+    "MINICPM_OCR_1_0",
+    "MINIMAX_M3",
+    "MLP",
+    "MLP_NORM",
+    "MUSE_GLIMMER",
+    "MUSE_SPARK_AUDIO",
+    "MUSIC_FLAMINGO",
+    "NAMES",
+    "NEMOTRON_OMNI",
+    "NEMOTRON_TRANSCRIBE",
+    "NEMOTRON_V2_VL",
+    "PADDLEOCR",
+    "PARAKEET",
+    "PHI4",
+    "PIXTRAL",
+    "POCKETTTS_GEN",
+    "POCKETTTS_SPKENC",
+    "QWEN25O",
+    "QWEN25VL",
+    "QWEN2A",
+    "QWEN2VL",
+    "QWEN3A",
+    "QWEN3TTS_GEN",
+    "QWEN3TTS_SPKENC",
+    "QWEN3VL",
+    "SENSENOVA_U1",
+    "SOPRANO",
+    "STEP3VL",
+    "ULTRAVOX",
+    "UNKNOWN",
+    "VOXTRAL",
+    "VOXTRAL_RT",
+    "YASA2",
+    "YOUTUVL"
+  ],
+  "repoCatalog": [
+    {
+      "section": "LLM (chat, streaming, tools)",
+      "id": "qwen2.5-0.5b",
+      "engine": "candle",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "LLM (chat, streaming, tools)",
+      "id": "qwen3-0.6b",
+      "engine": "candle",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "LLM (chat, streaming, tools)",
+      "id": "minicpm5-1b",
+      "engine": "candle",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "LLM (chat, streaming, tools)",
+      "id": "minicpm5-2b",
+      "engine": "candle",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "LLM (chat, streaming, tools)",
+      "id": "llama-3-8b",
+      "engine": "candle",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "LLM (chat, streaming, tools)",
+      "id": "phi-3-mini",
+      "engine": "candle",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "LLM (chat, streaming, tools)",
+      "id": "mistral-7b",
+      "engine": "candle",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "LLM (chat, streaming, tools)",
+      "id": "chatglm-3-6b",
+      "engine": "candle",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "LLM (chat, streaming, tools)",
+      "id": "gemma3-1b",
+      "engine": "litert",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "LLM (chat, streaming, tools)",
+      "id": "phi-4-mini",
+      "engine": "litert",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "LLM (chat, streaming, tools)",
+      "id": "qwen2.5-1.5b",
+      "engine": "litert",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "LLM (chat, streaming, tools)",
+      "id": "Qwen/Qwen3-0.6B",
+      "engine": "mistralrs",
+      "gguf": false,
+      "llmLeg": true
+    },
+    {
+      "section": "LLM (chat, streaming, tools)",
+      "id": "Qwen/Qwen3.5-4B",
+      "engine": "mistralrs",
+      "gguf": false,
+      "llmLeg": true
+    },
+    {
+      "section": "LLM (chat, streaming, tools)",
+      "id": "Qwen/Qwen3.8-27B",
+      "engine": "mistralrs",
+      "gguf": false,
+      "llmLeg": true
+    },
+    {
+      "section": "LLM (chat, streaming, tools)",
+      "id": "Qwen/Qwen3.8-Flash-Next",
+      "engine": "mistralrs",
+      "gguf": false,
+      "llmLeg": true
+    },
+    {
+      "section": "LLM (chat, streaming, tools)",
+      "id": "unsloth/Qwen3.8-Flash-Next-GGUF",
+      "engine": "llamacpp",
+      "gguf": true,
+      "llmLeg": true
+    },
+    {
+      "section": "LLM (chat, streaming, tools)",
+      "id": "microsoft/Mage-VL",
+      "engine": "candle",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "LLM (chat, streaming, tools)",
+      "id": "qwen2.5-1.5b",
+      "engine": "mnn",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "TTS (speech synthesis)",
+      "id": "voxcpm-0.5b",
+      "engine": "burn",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "TTS (speech synthesis)",
+      "id": "voxcpm-1.5",
+      "engine": "burn",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "TTS (speech synthesis)",
+      "id": "voxcpm2",
+      "engine": "burn",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "TTS (speech synthesis)",
+      "id": "vits-zh-aishell3",
+      "engine": "sherpa",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "TTS (speech synthesis)",
+      "id": "vits-melo-tts-zh_en",
+      "engine": "sherpa",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "TTS (speech synthesis)",
+      "id": "vits-zh-hf-fanchen-C",
+      "engine": "sherpa",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "VAD (voice activity detection)",
+      "id": "silero-vad",
+      "engine": "sherpa",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "ASR (transcription)",
+      "id": "sensevoice-small",
+      "engine": "sherpa",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "ASR (transcription)",
+      "id": "sensevoice-small",
+      "engine": "tract",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "ASR (transcription)",
+      "id": "whisper-base / tiny / small / medium / large-v3",
+      "engine": "candle",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "ASR (transcription)",
+      "id": "cohere-transcribe-2.0 / cohere-transcribe-2.0-nano",
+      "engine": "candle",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "ASR (transcription)",
+      "id": "qwen3-asr-0.6b",
+      "engine": "llamacpp",
+      "gguf": true,
+      "llmLeg": true
+    },
+    {
+      "section": "Rerank",
+      "id": "bge-reranker-base",
+      "engine": "candle",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "Rerank",
+      "id": "mxbai-rerank-base-v2",
+      "engine": "mxbai",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "Rerank",
+      "id": "jina-reranker-base-v2",
+      "engine": "jina",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "Rerank",
+      "id": "rerank-english-v3.0 / rerank-multilingual-v3.0",
+      "engine": "cohere",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "Embedding",
+      "id": "all-minilm-l6-v2",
+      "engine": "candle",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "Embedding",
+      "id": "bge-base-en-v1.5 / e5-base-v2 / gte-base",
+      "engine": "candle",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "Embedding",
+      "id": "embeddinggemma-2",
+      "engine": "gemma2",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "Embedding",
+      "id": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "engine": "llamacpp",
+      "gguf": true,
+      "llmLeg": true
+    },
+    {
+      "section": "Embedding",
+      "id": "lainsoykaf/WeMM-Embedding-2B-GGUF",
+      "engine": "llamacpp",
+      "gguf": true,
+      "llmLeg": true
+    },
+    {
+      "section": "Vision (detection / grounding)",
+      "id": "yolov8n / yolov8s / yolov11n",
+      "engine": "ort",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "Vision (detection / grounding)",
+      "id": "rtdetr-r50 / detr-resnet50",
+      "engine": "ort",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "Vision (detection / grounding)",
+      "id": "rf-detr-base / rf-detr-large",
+      "engine": "ort",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "OCR (detection + recognition, optional layout + tables)",
+      "id": "ppocrv5-mobile",
+      "engine": "paddle-ocr",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "OCR (detection + recognition, optional layout + tables)",
+      "id": "ppocrv5-server",
+      "engine": "paddle-ocr",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "OCR (detection + recognition, optional layout + tables)",
+      "id": "ppocrv6-medium",
+      "engine": "paddle-ocr",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "Decision scoring — runtime-capable, not in the default catalog",
+      "id": "laya (+ multilingual, typed-decisions)",
+      "engine": "tract",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "Time-series forecasting — runtime-capable, not in the default catalog",
+      "id": "chronos2",
+      "engine": "candle",
+      "gguf": false,
+      "llmLeg": false
+    },
+    {
+      "section": "Image generation (text-to-image)",
+      "id": "moss-image",
+      "engine": "candle",
+      "gguf": false,
+      "llmLeg": false
+    }
+  ],
+  "checkpointAvailability": {
+    "source": "ModelScope API（https://modelscope.cn/api/v1）",
+    "fetchedAt": "2026-12-10",
+    "conclusions": [
+      {
+        "id": "qwen2.5-0.5b",
+        "engineImpl": "candle",
+        "sources": [
+          "Qwen/Qwen2.5-0.5B-Instruct",
+          "Qwen/Qwen2.5-0.5B-Instruct"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 Qwen/Qwen2.5-0.5B-Instruct、Qwen/Qwen2.5-0.5B-Instruct"
+      },
+      {
+        "id": "qwen3-0.6b",
+        "engineImpl": "candle",
+        "sources": [
+          "Qwen/Qwen3-0.6B",
+          "Qwen/Qwen3-0.6B"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 Qwen/Qwen3-0.6B、Qwen/Qwen3-0.6B"
+      },
+      {
+        "id": "minicpm5-1b",
+        "engineImpl": "candle",
+        "sources": [
+          "OpenBMB/MiniCPM5-1B"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 OpenBMB/MiniCPM5-1B"
+      },
+      {
+        "id": "minicpm5-2b",
+        "engineImpl": "candle",
+        "sources": [
+          "OpenBMB/MiniCPM5-2B",
+          "openbmb/MiniCPM5-2B"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 OpenBMB/MiniCPM5-2B、openbmb/MiniCPM5-2B"
+      },
+      {
+        "id": "llama-3-8b",
+        "engineImpl": "candle",
+        "sources": [
+          "meta-llama/Meta-Llama-3-8B"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "phi-3-mini",
+        "engineImpl": "candle",
+        "sources": [
+          "microsoft/Phi-3-mini-4k-instruct"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 microsoft/Phi-3-mini-4k-instruct"
+      },
+      {
+        "id": "mistral-7b",
+        "engineImpl": "candle",
+        "sources": [
+          "mistralai/Mistral-7B-Instruct-v0.3"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 mistralai/Mistral-7B-Instruct-v0.3"
+      },
+      {
+        "id": "chatglm-3-6b",
+        "engineImpl": "candle",
+        "sources": [
+          "THUDM/chatglm3-6b"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "whisper-base",
+        "engineImpl": "candle",
+        "sources": [
+          "openai/whisper-base"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "whisper-tiny",
+        "engineImpl": "candle",
+        "sources": [
+          "openai/whisper-tiny"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "whisper-small",
+        "engineImpl": "candle",
+        "sources": [
+          "openai/whisper-small"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "whisper-medium",
+        "engineImpl": "candle",
+        "sources": [
+          "openai/whisper-medium"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "whisper-large-v3",
+        "engineImpl": "candle",
+        "sources": [
+          "openai/whisper-large-v3"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "sensevoice-small",
+        "engineImpl": "sherpa",
+        "sources": [],
+        "verdict": "no-source",
+        "detail": "没有登记任何拉取源 ⇒ ⇒ 要用户自己把盘摆好"
+      },
+      {
+        "id": "qwen3-asr-0.6b",
+        "engineImpl": "llamacpp",
+        "sources": [
+          "ggml-org/Qwen3-ASR-0.6B-GGUF"
+        ],
+        "verdict": "pullable-with-gguf",
+        "ggufRepos": [
+          "ggml-org/Qwen3-ASR-0.6B-GGUF"
+        ],
+        "detail": "默认源命中 ggml-org/Qwen3-ASR-0.6B-GGUF（含 .gguf）"
+      },
+      {
+        "id": "bge-reranker-base",
+        "engineImpl": "candle",
+        "sources": [
+          "BAAI/bge-reranker-base",
+          "BAAI/bge-reranker-base"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 BAAI/bge-reranker-base、BAAI/bge-reranker-base"
+      },
+      {
+        "id": "mxbai-rerank-base-v2",
+        "engineImpl": "mxbai",
+        "sources": [
+          "mixedbread-ai/mxbai-rerank-base-v2"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 mixedbread-ai/mxbai-rerank-base-v2"
+      },
+      {
+        "id": "jina-reranker-base-v2",
+        "engineImpl": "jina",
+        "sources": [
+          "jinaai/jina-reranker-v2-base-multilingual"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 jinaai/jina-reranker-v2-base-multilingual"
+      },
+      {
+        "id": "all-minilm-l6-v2",
+        "engineImpl": "candle",
+        "sources": [
+          "sentence-transformers/all-MiniLM-L6-v2"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 sentence-transformers/all-MiniLM-L6-v2"
+      },
+      {
+        "id": "bge-base-en-v1.5",
+        "engineImpl": "candle",
+        "sources": [
+          "BAAI/bge-base-en-v1.5"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 BAAI/bge-base-en-v1.5"
+      },
+      {
+        "id": "e5-base-v2",
+        "engineImpl": "candle",
+        "sources": [
+          "intfloat/e5-base-v2"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 intfloat/e5-base-v2"
+      },
+      {
+        "id": "gte-base",
+        "engineImpl": "candle",
+        "sources": [
+          "thenlper/gte-base"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "embeddinggemma-2",
+        "engineImpl": "gemma2",
+        "sources": [
+          "google/embeddinggemma-2",
+          "google/embeddinggemma-2"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 google/embeddinggemma-2、google/embeddinggemma-2"
+      },
+      {
+        "id": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+        "engineImpl": "llamacpp",
+        "sources": [
+          "Qwen/Qwen3-Embedding-0.6B-GGUF",
+          "Qwen/Qwen3-Embedding-0.6B-GGUF"
+        ],
+        "verdict": "pullable-with-gguf",
+        "ggufRepos": [
+          "Qwen/Qwen3-Embedding-0.6B-GGUF",
+          "Qwen/Qwen3-Embedding-0.6B-GGUF"
+        ],
+        "detail": "默认源命中 Qwen/Qwen3-Embedding-0.6B-GGUF、Qwen/Qwen3-Embedding-0.6B-GGUF（含 .gguf）"
+      },
+      {
+        "id": "lainsoykaf/WeMM-Embedding-2B-GGUF",
+        "engineImpl": "llamacpp",
+        "sources": [
+          "lainsoykaf/WeMM-Embedding-2B-GGUF"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "voxcpm-0.5b",
+        "engineImpl": "burn",
+        "sources": [
+          "openbmb/VoxCPM-0.5B"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 openbmb/VoxCPM-0.5B"
+      },
+      {
+        "id": "voxcpm-1.5",
+        "engineImpl": "burn",
+        "sources": [
+          "OpenBMB/VoxCPM1.5",
+          "openbmb/VoxCPM1.5"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 OpenBMB/VoxCPM1.5、openbmb/VoxCPM1.5"
+      },
+      {
+        "id": "voxcpm2",
+        "engineImpl": "burn",
+        "sources": [
+          "OpenBMB/VoxCPM2",
+          "openbmb/VoxCPM2"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 OpenBMB/VoxCPM2、openbmb/VoxCPM2"
+      },
+      {
+        "id": "vits-zh-aishell3",
+        "engineImpl": "sherpa",
+        "sources": [
+          "csukuangfj/vits-zh-aishell3"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "vits-melo-tts-zh_en",
+        "engineImpl": "sherpa",
+        "sources": [
+          "csukuangfj/vits-melo-tts-zh_en"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "vits-zh-hf-fanchen-C",
+        "engineImpl": "sherpa",
+        "sources": [
+          "csukuangfj/vits-zh-hf-fanchen-C"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "silero-vad",
+        "engineImpl": "sherpa",
+        "sources": [
+          "csukuangfj/vad"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "moss-image",
+        "engineImpl": "moss-image",
+        "sources": [
+          "OpenMOSS-Team/MOSS-Image-Base",
+          "OpenMOSS-Team/MOSS-Image-Base"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "yolov8n",
+        "engineImpl": "ort",
+        "sources": [
+          "Ultralytics/YOLOv8:yolov8n.pt"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "yolov8s",
+        "engineImpl": "ort",
+        "sources": [
+          "Ultralytics/YOLOv8:yolov8s.pt"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "yolov11n",
+        "engineImpl": "ort",
+        "sources": [
+          "Ultralytics/YOLO11:yolo11n.pt"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "rtdetr-r50",
+        "engineImpl": "ort",
+        "sources": [
+          "PekingU/rtdetr_r50vd"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "detr-resnet50",
+        "engineImpl": "ort",
+        "sources": [
+          "facebook/detr-resnet-50"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 facebook/detr-resnet-50"
+      },
+      {
+        "id": "rf-detr-base",
+        "engineImpl": "ort",
+        "sources": [
+          "Roboflow/rf-detr-base"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "rf-detr-large",
+        "engineImpl": "ort",
+        "sources": [
+          "Roboflow/rf-detr-large"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "ppocrv5-mobile",
+        "engineImpl": "paddle-ocr",
+        "sources": [],
+        "verdict": "runtime-only",
+        "detail": "仓里有意不走一键拉 ⇒ ⇒ 「拉不到」不是缺陷"
+      },
+      {
+        "id": "ppocrv5-server",
+        "engineImpl": "paddle-ocr",
+        "sources": [],
+        "verdict": "runtime-only",
+        "detail": "仓里有意不走一键拉 ⇒ ⇒ 「拉不到」不是缺陷"
+      },
+      {
+        "id": "ppocrv6-medium",
+        "engineImpl": "paddle-ocr",
+        "sources": [],
+        "verdict": "runtime-only",
+        "detail": "仓里有意不走一键拉 ⇒ ⇒ 「拉不到」不是缺陷"
+      },
+      {
+        "id": "microsoft/Mage-VL",
+        "engineImpl": "mage_vl",
+        "sources": [
+          "microsoft/Mage-VL"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 microsoft/Mage-VL"
+      },
+      {
+        "id": "gemma3-1b",
+        "engineImpl": "litert",
+        "sources": [
+          "litert-community/Gemma3-1B-IT"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 litert-community/Gemma3-1B-IT"
+      },
+      {
+        "id": "phi-4-mini",
+        "engineImpl": "litert",
+        "sources": [
+          "litert-community/Phi-4-mini-instruct"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 litert-community/Phi-4-mini-instruct"
+      },
+      {
+        "id": "qwen2.5-1.5b",
+        "engineImpl": "litert",
+        "sources": [
+          "litert-community/Qwen2.5-1.5B-Instruct"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 litert-community/Qwen2.5-1.5B-Instruct"
+      },
+      {
+        "id": "Qwen/Qwen3-0.6B",
+        "engineImpl": "mistralrs",
+        "sources": [
+          "Qwen/Qwen3-0.6B"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 Qwen/Qwen3-0.6B"
+      },
+      {
+        "id": "Qwen/Qwen3.5-4B",
+        "engineImpl": "mistralrs",
+        "sources": [
+          "Qwen/Qwen3.5-4B"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 Qwen/Qwen3.5-4B"
+      },
+      {
+        "id": "Qwen/Qwen3.8-27B",
+        "engineImpl": "mistralrs",
+        "sources": [
+          "Qwen/Qwen3.8-27B"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 Qwen/Qwen3.8-27B"
+      },
+      {
+        "id": "tencent/WeVisOne-VL-2B",
+        "engineImpl": "mistralrs",
+        "sources": [
+          "tencent/WeVisOne-VL-2B"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "tencent/WeVisOne-VL-4B",
+        "engineImpl": "mistralrs",
+        "sources": [
+          "tencent/WeVisOne-VL-4B"
+        ],
+        "verdict": "not-on-default-source",
+        "ggufRepos": [],
+        "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+      },
+      {
+        "id": "Qwen/Qwen3.8-Flash-Next",
+        "engineImpl": "mistralrs",
+        "sources": [
+          "Qwen/Qwen3.8-Flash-Next"
+        ],
+        "verdict": "pullable",
+        "ggufRepos": [],
+        "detail": "默认源命中 Qwen/Qwen3.8-Flash-Next"
+      },
+      {
+        "id": "unsloth/Qwen3.8-Flash-Next-GGUF",
+        "engineImpl": "llamacpp",
+        "sources": [],
+        "verdict": "runtime-only",
+        "detail": "仓里有意不走一键拉 ⇒ ⇒ 「拉不到」不是缺陷"
+      }
+    ]
+  }
+}

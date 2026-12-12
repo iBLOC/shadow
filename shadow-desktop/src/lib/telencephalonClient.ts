@@ -790,7 +790,7 @@ export interface LobeModelSlotWire {
   global_default?: boolean;
 }
 
-/** 一个叶区的模型槽位（`GET /lobes/model-slots`）。 */
+/** 一个叶区的模型槽位（`GET /model/slots`，**大脑面** —— 2026-12-10 迁移）。 */
 export interface LobeModelSlotSpec {
   name: string;
   description?: string;
@@ -879,6 +879,19 @@ export interface ModelInfo {
   input_modalities?: string[];
   /** 这份模态**从哪来**（`upstream` / `catalog` / `default`）。 */
   input_modalities_source?: string;
+  /**
+   * ⚠️ **官方模型卡说的输入模态**（**模型卡真相**那一轴）—— 与
+   * `input_modalities`（**部署真相**）是**两条轴**。
+   *
+   * ⚠️ 本地那条 `embeddinggemma-2` 官方卡逐字吃**四模态**（text / image /
+   * audio / video），而**本机这一条的实现**只吃文本 ⇒ ⇒ **两列都在**才说得清
+   * 「官方说它能吃什么」与「这台机器上这一条真能吃什么」。
+   *
+   * ⚠️ **空 ＝ 官方文档里没登记**（**不是**「只能吃文本」）⇒ ⇒ 界面不画。
+   */
+  documented_input_modalities?: string[];
+  /** 模型卡那一列**出自哪份官方文档**（官方文档地址）。 */
+  documented_input_modalities_doc?: string;
   supports_vision: boolean;
   /**
    * **模型形态**（`llm` / `vlm` / `slm` / `vslm`）—— 端脑算的那一列
@@ -930,6 +943,80 @@ export interface McpToolSummary {
   name: string;
   description: string | null;
   input_schema: unknown;
+}
+
+/**
+ * 工具清单里的**一条**（端脑注册表的只读投影）。
+ *
+ * ⚠️ 这份形状**不许**客户端自己算 —— ADK 2.0 的 B4 钉着「工具清单的
+ *    单一真相源 = 端脑注册表」⇒ ⇒ 客户端自己数一遍 ⇒ ⇒ 数出来的那份
+ *    与盘上那份会漂 ⇒ ⇒ **失败长得像成功**。
+ */
+export interface ToolCatalogEntry {
+  /** 注册表里的**全名**（`web:web_fetch` / `mcp:<server>:<tool>`）。 */
+  name: string;
+  /** **裸名**（`web_fetch`）—— 策略门认的是这一格。 */
+  bare_name: string;
+  /** 哪个 provider 面（`mcp` / `device` / `wasm`）。 */
+  provider: string;
+  /** **来源**：MCP 服务器名，或命名空间。 */
+  source: string | null;
+  /** 是不是**内置浏览器工具**那一族（命名空间 = `web`）。 */
+  web_builtin: boolean;
+  /** 只能人手触发（模型看不见）。 */
+  user_only: boolean;
+  /** **模型看得见**（allow-list 放行 ＋ 没被关掉）。 */
+  exposed: boolean;
+  /** 用户**没有**关掉它。 */
+  enabled: boolean;
+  description: string | null;
+}
+
+/** **合并后**的一行 —— 同名工具折叠成一行，来源列出全部。 */
+export interface MergedTool {
+  bare_name: string;
+  /** 全部**来源**（同一裸名来自几台服务器 ⇒ ⇒ 这里几项）。 */
+  sources: string[];
+  /** 折叠前的**全名**（每一份来源一条）。 */
+  names: string[];
+  provider: string;
+  web_builtin: boolean;
+  user_only: boolean;
+  exposed: boolean;
+  enabled: boolean;
+  description: string | null;
+}
+
+/** 一张工具清单（端脑给的，**不是**客户端数的）。 */
+export interface ToolCatalog {
+  /** 注册表里**一共**几条（真相源那一份的条数）。 */
+  count: number;
+  /** 其中模型**看得见**的几条。 */
+  exposed_count: number;
+  /** 用户**关掉**了几个。 */
+  disabled_count: number;
+  /** **合并后**的行数（同名折叠 ⇒ ⇒ 比 `count` 少）。 */
+  merged_count: number;
+  /**
+   * 盘上那份启停名单**读到过**吗？
+   *
+   * ⚠️ `false` ⇒ ⇒ 「**没读到**」⇒ ⇒ 界面**不许**把它画成
+   * 「什么都没关」（那会把「读不到」说成「没有」）。
+   */
+  toggles_loaded: boolean;
+  by_provider: Record<string, number>;
+  tools: ToolCatalogEntry[];
+  /** **合并后**的总表。 */
+  merged: MergedTool[];
+}
+
+/** 开关的**回执** —— 「现在是什么样」。 */
+export interface ToolToggleResult {
+  bare_name: string;
+  enabled: boolean;
+  disabled_count: number;
+  disabled: string[];
+  persisted: boolean;
 }
 
 export interface McpServerRecord {
@@ -1137,6 +1224,24 @@ export interface NeuronCatalogEntry {
    * ⚠️ 与移动端 `NeuronCatalogEntry.engineImpl` **逐字同源**。
    */
   engine_impl?: string;
+  /**
+   * **这一枚本机能不能服务**（大脑自报）—— `false` ＝ **那一族引擎没编进
+   * 这一版产物** ⇒ ⇒ 这一枚在这台机器上起不来（权重在盘上也不行）。
+   *
+   * ⚠️ **undefined ＝ 端脑没给这一列**（老端脑）⇒ ⇒ 照旧可选（「判不了」
+   * 不许被当成「没有」）。
+   *
+   * ⚠️ **真源是编译期事实**（各档自己的 `*Impl::parse`）⇒ ⇒ 客户端只搬运，
+   * 不自己造一张「哪些模型不支持」的表（会漂）。
+   *
+   * ⚠️ 与移动端 `NeuronCatalogEntry.supported` **逐字同源**。
+   */
+  supported?: boolean;
+  /**
+   * **端脑给的理由**（人话）—— 不许客户端自己编一句：编的那句会把「没编
+   * 进来」说成「内存不够」⇒ ⇒ **把一个事实说成另一个事实**。
+   */
+  unsupported_reason?: string;
   capabilities: string[];
 }
 
@@ -1197,6 +1302,12 @@ export function localOnDiskIdsByCapability(
   const out: Record<string, string[]> = {};
   for (const entry of entries ?? []) {
     if (!neuronCatalogOnDisk(entry)) continue;
+    // ⚠️⚠️ **目录面说「这一档不能服务」⇒ ⇒ 不许进候选**（2026-12-08
+    // 「WeVisOne 注册失败」那一刀，桌面端同日补齐）—— 权重在盘上、但**那一族
+    // 引擎没编进这一版产物** ⇒ ⇒ 选了也起不来。
+    //
+    // ⚠️ **判不了（`supported == null`）⇒ ⇒ 放行**（「不判」≠「判成不行」）。
+    if (entry?.supported === false) continue;
     const id = neuronModelId(entry.id);
     if (!id) continue;
     for (const cap of entry.capabilities ?? []) {
@@ -1205,6 +1316,39 @@ export function localOnDiskIdsByCapability(
       const list = out[c] ?? (out[c] = []);
       if (!list.includes(id)) list.push(id);
     }
+  }
+  return out;
+}
+
+/**
+ * **目录面说「这一档不能服务」的模型**（裸名 id → 原因）—— 2026-12-08
+ * 「WeVisOne 注册失败」那一刀（桌面端同日补齐）。
+ *
+ * ⚠️ **真源是 neuron's `/v1/models` 的 `supported` / `unsupported_reason`**
+ * ⇒ ⇒ 那一面说的是**编译期事实**（这一族引擎编没编进这一版产物）⇒ ⇒
+ * 客户端只搬运 ⇒ ⇒ 不自己造一张「哪些模型不支持」的表（会漂）。
+ *
+ * ⚠️ **键是裸名 id**（去掉第一段前缀，`llm/tencent/WeVisOne-VL-2B` ⇒ ⇒
+ * `tencent/WeVisOne-VL-2B`）—— 与 [neuronModelId]、与候选面的 id **同一
+ * 形状** ⇒ ⇒ 两边能对上。
+ *
+ * ⚠️ **只有 `supported === false` 才算**（`true`／缺席都不算）⇒ ⇒
+ * 「判不了」不许被当成「不支持」。
+ *
+ * ⚠️ 与移动端 `brainUnsupportedByIdProvider` **逐字同源**。
+ */
+export function neuronUnsupportedById(
+  entries: readonly NeuronCatalogEntry[],
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const entry of entries ?? []) {
+    if (entry?.supported !== false) continue;
+    const id = neuronModelId(entry.id);
+    if (!id) continue;
+    const reason = (entry.unsupported_reason ?? '').trim();
+    out[id] =
+      reason ||
+      "this device's build does not include the engine this model needs";
   }
   return out;
 }
@@ -2253,6 +2397,30 @@ export class TelencephalonClient {
     );
   }
 
+  /**
+   * 工具清单 —— **端脑注册表那一份的投影**。
+   *
+   * ⚠️ **读门**（影子锁 ∪ admin token）⇒ ⇒ `request()` 递的那两把钥匙
+   *    就够了 ⇒ ⇒ 这里**不**另加 header。
+   */
+  async listTools(): Promise<ToolCatalog> {
+    return this.request<ToolCatalog>('/api/telencephalon/tools');
+  }
+
+  /**
+   * 开／关**一个**工具 —— **真的**（模型从此看不见它）。
+   *
+   * ⚠️ 这是**写**（改的是「这台大脑给模型看什么」）⇒ ⇒ 落**写门**
+   *    （admin token）⇒ ⇒ 端脑那条路由在 `/api/telencephalon/admin/` 底下。
+   * ⚠️ `request()` 递的读面钥匙里**含** admin token ⇒ ⇒ 不用另加。
+   */
+  async setToolToggle(bareName: string, enabled: boolean): Promise<ToolToggleResult> {
+    return this.request<ToolToggleResult>('/api/telencephalon/admin/tools/toggle', {
+      method: 'POST',
+      body: JSON.stringify({ bare_name: bareName, enabled }),
+    });
+  }
+
   async bindMcpServerToAgent(agentName: string, serverId: string): Promise<McpAgentBinding> {
     return this.request<McpAgentBinding>(
       `/api/telencephalon/admin/mcp/agents/${encodeURIComponent(agentName)}/servers/${encodeURIComponent(serverId)}`,
@@ -2673,10 +2841,14 @@ export class TelencephalonClient {
    * 表被界面看见（2026-11-21；端脑 2026-11-20 就加了行，两端页面当时
    * 都按注册叶区遍历 ⇒ 那张卡根本没渲染 ⇒ 用户原话「rerank embedding
    * 等等都无法被选择」）。
+   *
+   * ⚠️ **2026-12-10「槽位表迁移到大脑中」** —— 这条端点原先在端脑面
+   * （`/api/telencephalon/lobes/model-slots`）⇒ ⇒ 端脑面那条**下线**了
+   * ⇒ ⇒ 读到它是 **404** ⇒ ⇒ 客户端只读大脑面这一条。
    */
   async getLobeModelSlots(): Promise<LobeModelSlotSpec[]> {
     const body = await this.request<{ lobes?: LobeModelSlotSpec[] }>(
-      '/api/telencephalon/lobes/model-slots',
+      '/model/slots',
     );
     return body.lobes ?? [];
   }

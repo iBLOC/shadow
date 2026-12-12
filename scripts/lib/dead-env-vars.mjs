@@ -8,7 +8,7 @@
  * **「设了没人读」的环境变量 = 改名链漏改的化石。**
  *
  * 实测（iBLOC shadow，2026-11-05）：CI 的 e2e step 设了
- * 两个变量（指向端脑二进制）
+ * 两个变量（指向独立大脑二进制）
  * 但读取端（shadow-desktop/tests/e2e-ui/global-setup.ts）在改名链里
  * 已经改成了 SHADOW_TELENCEPHALON_BIN / SHADOW_TELENCEPHALON_CWD
  * 于是 CI 设的这两个变量**一个读者都没有**

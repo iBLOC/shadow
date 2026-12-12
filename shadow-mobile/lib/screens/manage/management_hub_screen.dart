@@ -8,6 +8,7 @@ import '../../providers/brain_model_source_provider.dart';
 import '../../providers/chat_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/glass_card.dart';
+import '../../widgets/manage/tool_overview_card.dart';
 import '../../widgets/glass_app_bar.dart';
 import '../../services/prefrontal_client.dart';
 import '../settings_screen.dart';
@@ -129,6 +130,16 @@ class ManagementHubScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
           sliver: SliverToBoxAdapter(
             child: _SectionTitle(l10n.capabilitySectionResources),
+          ),
+        ),
+        // ⚠️ **「工具」整宽卡放在这一区的最上面** —— 它**自己就是内容**
+        // （一张清单 ＋ 逐台开关）⇒ ⇒ 与下面那些「入口格子」不是同一族
+        // （那些跳页面）⇒ ⇒ 做成格子会把开关塞进一个跳页面的卡里
+        // ⇒ ⇒ 宽度也不对（格子是 1.2 宽高比）。
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          sliver: SliverToBoxAdapter(
+            child: const ToolOverviewCard(),
           ),
         ),
         SliverPadding(

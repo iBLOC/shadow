@@ -11937,6 +11937,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sherpa-onnx",
+ "synapse-languages",
  "synapse-modalities",
  "synapse-privacy",
  "thiserror 2.0.21",
@@ -18119,6 +18120,10 @@ dependencies = [
  "wat",
  "ziti-v2",
 ]
+
+[[package]]
+name = "synapse-languages"
+version = "0.1.0"
 
 [[package]]
 name = "synapse-modalities"

@@ -37,7 +37,7 @@ export async function requireTelencephalon(): Promise<void> {
       '端脑不可达（' + url +
       '）—— CI 上**不许 skip**：Playwright 把 skip 记成 skipped 而**不是** failed' +
       ' ⇒ ⇒ 退出码仍是 0 ⇒ ⇒ 「跳过也算绿」。' +
-      ' 真因在上一步（Build the 端脑 server）或端脑自己起不来 ⇒ ⇒ 请看端脑日志。',
+      ' 真因在上一步（Build the 独立大脑 server）或它自己起不来 ⇒ ⇒ 请看服务日志。',
     );
   }
   // 本地：没端脑就跳过（本地读数不外传，且本地常常没起端脑）。

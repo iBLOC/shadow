@@ -268,9 +268,12 @@ node scripts/gen-neuron-android-matrix.mjs
 node scripts/gen-neuron-android-matrix.mjs --check
 
 # ② 设备侧准备：neuron 可执行文件（aarch64-linux-android）＋ 模型权重
-#    交叉编译（NDK 30 / API 21）：
-#      cargo build --manifest-path <neuron>/Cargo.toml --target aarch64-linux-android \
-#        --release --no-default-features --features candle --example neuron_server
+#    交叉编译（NDK 30 / API 21）—— ⚠️ 带 llama.cpp 腿（GGUF 那一族）时**必须**走仓里那个脚本：
+#      bash <neuron>/scripts/build-neuron-android.sh
+#    （脚本管掉三件手写必踩的事：① bionic 没有 posix_madvise ⇒ ⇒ 三个 -D 宏从 CFLAGS 进；
+#      ② CMAKE_C_FLAGS 是 cmake 的缓存变量 ⇒ ⇒ 陈旧缓存自己清；
+#      ③ build.rs 会覆盖 CMAKE_TOOLCHAIN_FILE ⇒ ⇒ 自定义 toolchain 包装文件没用）
+#    设备侧还要推 NDK 的 libc++_shared.so（Android 15 的 /system/lib64 里没有）＋ 设 LD_LIBRARY_PATH=.
 #    推送：
 adb -s adb-RFCW70FK31W-0kuJYy._adb-tls-connect._tcp push <neuron_server> /data/local/tmp/neuron-bench/
 adb -s adb-RFCW70FK31W-0kuJYy._adb-tls-connect._tcp push <model dir> \
@@ -618,6 +621,87 @@ CUDA 档需要带 cuda/flash-attn 的 neuron 构建，构建期要 nvcc/CUDA 13.
 
 ⚠️ **读数纪律**：三格都是**点名重跑**（`--rerun`）合并进上一份报告（`benchmark/reports-neuron-android/20261207T184500/`）⇒ ⇒ 每一行的读数都来自**它自己那一轮**，没有手改数字。
 
+### 8.8 第七轮（2026-12-09）：向量化这一族上真机 ＋ 加载／维度／相似度三类读数
+
+这一轮跑的不是 LLM，而是**向量化**（embedding）⇒ ⇒ 读数面是**加载 / 维度 / 相似度**
+⇒ ⇒ TTFT、tok/s 那几格**不适用**（**不是**「没测到」，是**那一族没有那两格**）。
+
+**❶ 为什么绕开 bench 框架**：矩阵里 android 格的形状是 LLM（chat/completions、TTFT/tok-s、正确性打分）
+⇒ ⇒ 为向量化去改共享框架动静太大 ⇒ ⇒ 改为**在设备侧起独立 neuron 实例**（正是 android 格 reason 里写的
+「bench 侧用独立 neuron 实例」）⇒ ⇒ 经 `adb forward` 打 HTTP ⇒ ⇒ 设备与宿主**跑同一份探针脚本**
+⇒ ⇒ 口径同源，不靠手抄对比。
+
+**❷ 交叉编译：bionic 没有 `posix_madvise`**（配方已进仓：`neuron/scripts/build-neuron-android.sh`）
+
+| 坑 | 现象 | 真因 | 修法 |
+|---|---|---|---|
+| ① 编译直接红 | `use of undeclared identifier 'posix_madvise'`（llama.cpp 的 `src/llama-mmap.cpp`） | 那三个 `posix_madvise` / `POSIX_MADV_*` 是 **glibc 扩展**，Android 的 bionic **没有** | `CFLAGS`/`CXXFLAGS` 里加 `-Dposix_madvise=madvise -DPOSIX_MADV_WILLNEED=MADV_WILLNEED -DPOSIX_MADV_RANDOM=MADV_RANDOM` |
+| ② 只换 toolchain 文件**不生效** | 同一个错还在 | **`CMAKE_C_FLAGS` 是 cmake 的缓存变量** ⇒ ⇒ 缓存存在时改环境变量**不生效** ⇒ ⇒ 必须清掉那份缓存 | 删 `<target>/release/build/llama-cpp-sys-2`（**只是构建缓存**） |
+| ③ 自定义 cmake toolchain 包装文件是**装饰品** | —— | `llama-cpp-sys-2` 的 build.rs **自己**把 `-DCMAKE_TOOLCHAIN_FILE=<NDK>/build/cmake/android.toolchain.cmake` 传给 cmake ⇒ ⇒ 你设的 `CMAKE_TOOLCHAIN_FILE` 被**静默覆盖** ⇒ ⇒ 包装文件里的 `add_compile_definitions` 一次都没跑（实测：CMakeCache.txt 里记的是 NDK 那一份） | 宏**只能**走 `CFLAGS` 这条路 |
+| ④ 设备没有 `libc++_shared.so` | 服务起不来 | Android 15 的 `/system/lib64/` 里没有 | 推 NDK 那一份 ＋ `LD_LIBRARY_PATH=.` |
+
+⇒ ⇒ **产物**：`neuron_server` **33,206,488 B** ＋ `gguf_embedding_probe` **11,219,504 B**
+（aarch64-linux-android / `--no-default-features --features candle,llamacpp`）。
+
+**配方自证（不是「脚本看着对」，是**跑出来**）**
+
+| 检查 | 手段 | 读数 |
+|---|---|---|
+| 干净目录重编 | `CARGO_TARGET_DIR=<全新目录> bash scripts/build-neuron-android.sh --offline` | **6 分 44 秒**编完 ⇒ ⇒ 两个产物都出来 |
+| 编出来的是不是跑测那一份 | sha256 比对 | `neuron_server` **CA6D8258C1AED909…** ＋ `gguf_embedding_probe` **1AFF8FD1D27019D3…** ⇒ ⇒ 与真机读数用的那两份**逐字节相同**（不是「大小一样」） |
+| 新产物推回真机 | 同一份探针脚本 | 余弦**逐位相同**：Qwen3 `0.88984194 / 0.65444522 / 0.21226661 / 0.18014448 / 0.30009286`；WeMM `0.89749959 / 0.60284425 / −0.0315132 / 0.11374699 / 0.01556392` ⇒ ⇒ 维度 1024 / 2048、图像令牌 70 / 72 也一致 ⇒ ⇒ **报告里的读数就是这份配方编出的那份产物的读数** |
+| 重跑的加载耗时 | 同口径 | 冷加载＋首发 Qwen3 **512.68 ms**、WeMM **1412.86 ms**；稳态 **240.12 / 559.5 ms**；图像 **6489.85 / 6860.34 ms** |
+
+⇒ ⇒ **这一轮没有任何「工具链包装文件」参与** ⇒ ⇒ 真正承重的是 `CFLAGS` 那三个宏 ＋ **干净的 cmake 缓存**。
+
+
+**❸ 真机读数（Z Fold 5 / SM-F946U / Android 15；每档一次**冷进程**；余弦用固定 5 句成对算）**
+
+| 模型 | 档 | 状态 | 冷加载＋首发 | 稳态中位 | 维度 | L2 | 令牌 | 常驻 RSS | 峰值 RSS | 加速档真生效 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `Qwen/Qwen3-Embedding-0.6B-GGUF` | device=cpu | 可用 | 585.41 ms | 235.05 ms | 1024 | 1.000000 | 3 / 22 | 682,909,696 B | 921,292,800 B | ✔ |
+| `Qwen/Qwen3-Embedding-0.6B-GGUF` | device=vulkan | **部分可用（回落 CPU）** | 515.34 ms | 225.19 ms | 1024 | 1.000000 | 3 / 22 | 682,405,888 B | 920,801,280 B | ✖ |
+| `lainsoykaf/WeMM-Embedding-2B-GGUF` | device=cpu | 可用 | 1383.41 ms | 510.17 ms | 2048 | 1.000000 | 7 / 70 / 72 | 3,965,263,872 B | 4,029,296,640 B | ✔ |
+| `lainsoykaf/WeMM-Embedding-2B-GGUF` | device=vulkan | **部分可用（回落 CPU）** | 1446.54 ms | 554.77 ms | 2048 | 1.000000 | 7 / 70 / 72 | 3,964,694,528 B | 4,028,686,336 B | ✖ |
+
+⚠️ WeMM 那两行的常驻 RSS 是**两族都在盘上**时的读数（先加载 Qwen3，再加载 WeMM 2.55 GB ＋ 投影器 0.67 GB）
+⇒ ⇒ **不是**「只装 WeMM」的占用。
+⚠️ **显存是实测的 0**（进程不在 `dumpsys gpu` 的 per-proc 列表里）⇒ ⇒ 不是估算。
+
+**❹ 相似度（固定 5 句，成对余弦）**
+
+| 模型 | s1·s2 | s1·s3 | s1·s4 | s1·s5 | s4·s5 |
+|---|---|---|---|---|---|
+| Qwen3（纯文本） | 0.88984 | 0.65445 | 0.21227 | 0.18014 | 0.30009 |
+| Qwen3（带 instruction） | 0.91945 | 0.72819 | 0.10365 | 0.09301 | 0.12845 |
+| WeMM | 0.89750 | 0.60284 | −0.03151 | 0.11375 | 0.01556 |
+
+⇒ ⇒ **`device=cpu` 与 `device=vulkan` 两行逐位相同** ⇒ ⇒ 这正是「回落 CPU」该有的样子（两档跑的是同一件事）。
+
+**❺ 对账（同一把尺：仓内 `scripts/compare-embedding-vectors.py`）**
+
+| 模型 | 形状 | 设备 vs 宿主 | 设备 vs 上游 HF | 令牌（两侧逐字一致） |
+|---|---|---|---|---|
+| Qwen3 | text | 0.999761 | 0.999650 | 3 |
+| Qwen3 | text_instruct | 0.999453 | 0.999063 | 22 |
+| WeMM | text | 0.999837 | 0.999628 | 7 |
+| WeMM | image_only | 0.999791 | 0.999029 | 70 |
+| WeMM | image_text | 0.999761 | 0.999347 | 72 |
+
+⇒ ⇒ 令牌数**逐字一致** ⇒ ⇒ 比的是同一个口径；残差由量化主导 ⇒ ⇒ **arm64 产物不是漂移源**。
+
+**❻ 这一轮**没有**证明的（不许外推）**
+
+- **加速档**仍然是回落 CPU（llama.cpp 这一版没有 Vulkan 后端）⇒ ⇒ 与 §8.6／§8.7 同一结论，**没有**新的加速读数；
+- 这一轮**没有** app 内那条路（release 包私有目录不可写）⇒ ⇒ 读数取自 bench 侧独立实例（`/data/local/tmp/neuron-bench`）⇒ ⇒ 与矩阵里 android 格的 `needs-device-weights` 是同一件事的两面；
+- **视频 / PDF** 那两个模态这一轮**没测**（设备目录报 `input_modalities = [text|image]`，而模型卡写的是 `[text|image|video|pdf]`）⇒ ⇒ 两轴不许混；
+- 与宿主 Windows x86 的**速度**对照只当**量级**参考（宿主两轮冷加载 4.5–6.2 s ／ 17.2–18.1 s，抖动大）⇒ ⇒ 端侧快约一个数量级，但**不**报精确倍数。
+
+**❼ 产物与闸**
+
+- 报告：`benchmark/reports-neuron-android/20261209T173000/neuron-android-report.json` ＋ 同目录 `.md`（4 行：2 族 × device=cpu/vulkan）；
+- 闸：`node scripts/check-neuron-android-report.mjs --matrix … --report … --allow-subset` **EXIT=0**（子集口径）⇒ ⇒ 读数面**按 capability 分派**：向量化这一族要 `embedding` 块（加载耗时／稳态耗时／维度／相似度／重复次数），LLM 那一族仍要 TTFT/tok-s ⇒ ⇒ 两个负控（抠掉 `embedding` 块、抠掉 `cosines`）各恰红一条 ⇒ ⇒ 改动真在承重。
+
 ## 9. 模型覆盖表（这一轮的重点：不再只对着一枚 qwen2.5 下判断）
 
 **口径**：权重形态**分栏**（candle ＝ safetensors；llama.cpp ＝ GGUF；MNN ＝ 图 ＋ 分离权重）⇒ ⇒ 同一行里三栏的**量化口径不同**，不可横比字节数。
@@ -688,3 +772,11 @@ CUDA 档需要带 cuda/flash-attn 的 neuron 构建，构建期要 nvcc/CUDA 13.
 | 跑 Qwen3.5-4B 这类新架构 | **llama.cpp** | candle 腿明确不接；✅ 调度器估算**这一轮已修**（GGUF 按盘上字节估）⇒ ⇒ 不再需要抬预算 |
 
 ⚠️ **三档的数字都带出处**：2026-12-07 起三档**都在产品渠道里**（candle ＋ llama.cpp ＋ MNN）⇒ ⇒ 这些读数可以说成「出货能力」；但 ⚠️ **加速档仍不许当出货能力**：llama.cpp 的 `device=vulkan` 回落 CPU，MNN 的 opencl／vulkan／npu 三档都回落 CPU ⇒ ⇒ 「档位存在」≠「后端生效」。
+
+**❻ 向量化这一族（2026-12-09 新增的一格）**
+
+- 矩阵与 bench 框架的形状是 LLM ⇒ ⇒ 这一族走的是**独立 neuron 实例 ＋ HTTP 探针**（见 §8.8）⇒ ⇒ 读数落在**同一份**报告结构里（4 行：2 族 × device=cpu/vulkan）；
+- 两族在 Z Fold 5 上**可用**：Qwen3 冷加载＋首发 **585.41 ms** ／ 稳态 **235.05 ms** ／ **1024 维**；WeMM **1383.41 ms** ／ **510.17 ms** ／ **2048 维**（图像那条路 6640.99 ms ／ 7052.21 ms）⇒ ⇒ **端侧向量化是毫秒级**；
+- 对账：设备 ↔ 上游 HF 全部 **≥ 0.9990**（令牌数逐字一致）⇒ ⇒ **arm64 产物不是漂移源**，残差由量化主导；
+- ⚠️ **加速档同样回落 CPU**（llama.cpp 这一版没有 Vulkan 后端）⇒ ⇒ 「档位存在」≠「后端生效」这条**对向量化一样成立**；
+- ⚠️ 部署面**窄于**模型卡：WeMM 的部署形态只服务 **文本＋图像**（模型卡写的是 文本／图像／视频／pdf）⇒ ⇒ 两轴不许混。

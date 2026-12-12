@@ -395,8 +395,8 @@ class _AgentCard extends ConsumerWidget {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
-            // ⚠️ **模型槽位按端脑给的表逐叶区渲染**
-            // （`GET /api/telencephalon/lobes/model-slots`）⇒ ⇒ 这一叶区
+            // ⚠️ **模型槽位按大脑给的表逐叶区渲染**
+            // （`GET /model/slots`，大脑面 —— 2026-12-10 迁移）⇒ ⇒ 这一叶区
             // **自己**需要哪几档就出现哪几档（前额叶底下不会再冒出「语音
             // 识别 / 语音合成」—— 那正是拿全局 `engine_resolved` 硬套
             // 出来的根因）。

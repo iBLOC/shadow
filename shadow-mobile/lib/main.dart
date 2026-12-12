@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:io' show Platform;
 import 'generated/l10n/app_localizations.dart';
 import 'router/app_router.dart';
+import 'services/map/map_page_opener.dart';
 import 'providers/capability_policy_provider.dart';
 import 'providers/identity_provider.dart';
 import 'providers/theme_provider.dart';
@@ -77,6 +78,16 @@ void main() async {
   // 打的「大脑启动 / 模型路由 / 错误降级」此前哪儿也不去。接到日志面板
   // （设置 → 高级 → 日志），与宿主侧 AppLog 的桥（EventChannel）互补。
   wireDartLoggingIntoLogPanel(container);
+
+  // **内置地图页的入口**（2026-12-09）—— 工具层只认识「打开地图页」这个
+  // 函数；真正去 push 路由的那一下在这里注册（理由见 map_page_opener.dart：
+  // 让工具层直接 import 路由会绕成一个环）。
+  registerMapPageOpener((request) async {
+    await appRouter.push(
+      Uri(path: AppRoutes.map, queryParameters: request.toQueryParameters())
+          .toString(),
+    );
+  });
 
   runApp(
     UncontrolledProviderScope(

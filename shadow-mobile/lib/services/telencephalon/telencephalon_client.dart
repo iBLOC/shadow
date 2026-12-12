@@ -1803,6 +1803,18 @@ class TelencephalonClient {
 
   // ---- MCP Management API ----
 
+  /// **工具清单** —— 端脑工具注册表的**只读投影**
+  /// （`GET /api/telencephalon/tools`）。
+  ///
+  /// ⚠️ **为什么客户端不许自己数**（2026-12-08）：ADK 2.0 的 B4 钉着
+  /// 「工具清单的**单一真相源** = 端脑注册表」⇒ ⇒ 客户端数出来的那份与
+  /// 盘上那份会漂 ⇒ ⇒ 界面说「3 个工具」而盘上是 5 个
+  /// ⇒ ⇒ **失败长得像成功**。
+  Future<Map<String, dynamic>> listTools() async {
+    final json = await _get('/api/telencephalon/tools');
+    return json;
+  }
+
   Future<List<Map<String, dynamic>>> listMcpServers() async {
     final json = await _adminGet('/api/telencephalon/mcp/servers');
     return (json['servers'] as List<dynamic>?)
@@ -1989,11 +2001,15 @@ class TelencephalonClient {
     return await _adminPost('/api/telencephalon/admin/agents/create', body);
   }
 
-  /// 端脑的**叶区模型槽位表** —— 每个叶区**自己**需要哪几档模型。
+  /// 大脑的**叶区模型槽位表** —— 每个叶区**自己**需要哪几档模型。
   ///
-  /// ⚠️ **只读端点**（`GET /api/telencephalon/lobes/model-slots`）⇒ ⇒
-  /// 「哪个叶区要哪几档」这件事**由端脑说**，客户端不自己列举 ⇒ ⇒
-  /// 端脑改了叶区职责，这里自动跟着变。
+  /// ⚠️ **只读端点**（`GET /model/slots`，**大脑面**）⇒ ⇒
+  /// 「哪个叶区要哪几档」这件事**由大脑说**，客户端不自己列举 ⇒ ⇒
+  /// 大脑改了叶区职责，这里自动跟着变。
+  ///
+  /// ⚠️ **2026-12-10「槽位表迁移到大脑中」** —— 这条端点原先在端脑面
+  /// （`/api/telencephalon/lobes/model-slots`）⇒ ⇒ 端脑面那条**下线**了
+  /// ⇒ ⇒ 读到它是 **404**（不是「也还开着」）⇒ ⇒ 客户端只读大脑面这一条。
   ///
   /// ⚠️ 以前客户端拿**全局**的 `engine_resolved`（asr / tts / image_gen）
   /// 给**每一个**叶区渲染全部档 ⇒ ⇒ 前额叶底下也会冒出「语音识别 /
@@ -2013,7 +2029,7 @@ class TelencephalonClient {
   /// ]}
   /// ```
   Future<Map<String, dynamic>> getLobeModelSlots() async {
-    return await _get('/api/telencephalon/lobes/model-slots');
+    return await _get('/model/slots');
   }
 
   /// **大脑的「能力目录」** —— 词表 / 服务哪几档 / 哪几档支持逐叶区覆盖 /
@@ -2494,6 +2510,51 @@ class TelencephalonClient {
   Future<dynamic> neuronPreviewModelsJson() =>
       _getJson('/api/telencephalon/neuron/preview/models');
 
+  /// **加速工具的模式匹配**读面（端脑面
+  /// `GET /api/telencephalon/neuron/accel/match`）。
+  ///
+  /// ⚠️ **这一面直接调库，不走 HTTP 代理** —— 端脑**内嵌** neuron ⇒ ⇒ 手机上
+  ///    没有独立的 neuron listener ⇒ ⇒ 代理走不通 ⇒ ⇒ 只能走端脑这一跳。
+  ///
+  /// ⚠️ **必须是公开名** —— 假 client 靠它覆写（Dart 的私有性是**库级**的 ⇒ ⇒
+  ///    命名成 `_xxx` 时测试文件里那个同名方法**不是覆写**）。
+  Future<dynamic> accelMatchJson() =>
+      _getJson('/api/telencephalon/neuron/accel/match');
+
+  /// **实测读数 ＋ 自动选优的结论**读面（端脑面
+  /// `GET /api/telencephalon/neuron/accel/bench`）。
+  ///
+  /// ⚠️ **不点名模型 ⇒ ⇒ 服务端不给「最优」结论** —— 选优是「**这一枚模型**」
+  ///    的结论 ⇒ ⇒ 不点名就没有「最优」可谈（服务端只把读数摊开）。
+  Future<dynamic> accelBenchJson([String? model]) => _getJson(
+        model == null || model.isEmpty
+            ? '/api/telencephalon/neuron/accel/bench'
+            : '/api/telencephalon/neuron/accel/bench?model=${Uri.encodeComponent(model)}',
+      );
+
+  /// **真跑一格**（端脑面 `POST /api/telencephalon/neuron/accel/bench/run`）。
+  ///
+  /// ⚠️ **写门**（admin token）—— 它落盘 ⇒ ⇒ 落盘是**写** ⇒ ⇒ 不许落在读门
+  ///    后面 ⇒ ⇒ 走 `_adminPost`（那把钥匙它带）。
+  /// ⚠️ **引擎腿必填** —— 不许替用户挑一条（挑了读数就不是他要的那一格）。
+  /// ⚠️ **失败抛异常**（非 200／201）⇒ ⇒ 界面照实把**原话**显示出来。
+  Future<Map<String, dynamic>> accelBenchRunJson({
+    required String model,
+    required String engine,
+    String? device,
+    int? warmup,
+    int? repeats,
+  }) {
+    final body = <String, dynamic>{
+      'model': model,
+      'engine': engine,
+    };
+    if (device != null && device.isNotEmpty) body['device'] = device;
+    if (warmup != null) body['warmup'] = warmup;
+    if (repeats != null) body['repeats'] = repeats;
+    return _adminPost('/api/telencephalon/neuron/accel/bench/run', body);
+  }
+
   /// 发起下载（neuron `POST /v1/models/pull`）—— 成功码是 **202**。
   ///
   /// ⚠️ 这条端点是**异步任务**（202 Accepted ＋ job_id）⇒ ⇒ `_post`
@@ -2972,6 +3033,21 @@ class RegisteredProvider {
   }
 }
 
+/// 两份输入模态**是不是同一份**（顺序不算 ⇒ ⇒ 集合比较）。
+///
+/// ⚠️ **为什么要它**（2026-12-12）：界面要同时画**部署真相**与**模型卡
+/// 真相**两列 ⇒ ⇒ 两列**一样**时画两遍只是噪音 ⇒ ⇒ 只在**不同**时画官方
+/// 那一列 ⇒ ⇒ 判据只有**这一处**（不许两屏各写一份）。
+bool sameInputModalities(List<String> a, List<String> b) {
+  if (a.length != b.length) return false;
+  final sa = List<String>.from(a)..sort();
+  final sb = List<String>.from(b)..sort();
+  for (var i = 0; i < sa.length; i++) {
+    if (sa[i] != sb[i]) return false;
+  }
+  return true;
+}
+
 /// 大脑给的**模型列表**里的一条。
 class RegisteredModel {
   final String id;
@@ -3006,6 +3082,20 @@ class RegisteredModel {
   /// ⚠️ 没有它 ＝ **端脑还没给**（旧端脑）⇒ ⇒ 退回「模态 → 能力档」那一层。
   final String? modelClass;
 
+  /// ⚠️ **官方模型卡说的输入模态**（**模型卡真相**那一轴，2026-12-12）—— 与
+  /// 上面那列 `inputModalities`（**部署真相**）是**两条轴**。
+  ///
+  /// ⚠️ 本地那条 `embeddinggemma-2` 官方卡逐字吃**四模态**（text / image /
+  /// audio / video），而**本机这一条的实现**只吃文本 ⇒ ⇒ **两列都在**才说得清
+  /// 「官方说它能吃什么」与「这台机器上这一条真能吃什么」。
+  ///
+  /// ⚠️ **空 ＝ 官方文档里没登记**（**不是**「只能吃文本」）⇒ ⇒ 界面不画。
+  final List<String> documentedInputModalities;
+
+  /// 那份模态**出自哪份官方文档**（官方文档地址）⇒ ⇒ 界面能说「按哪份文档
+  /// 预设的」。
+  final String? documentedInputModalitiesDoc;
+
   const RegisteredModel({
     required this.id,
     required this.name,
@@ -3014,6 +3104,8 @@ class RegisteredModel {
     this.inputModalities = const [],
     this.inputModalitiesSource,
     this.modelClass,
+    this.documentedInputModalities = const [],
+    this.documentedInputModalitiesDoc,
   });
 
   factory RegisteredModel.fromJson(Map<String, dynamic> json) => RegisteredModel(
@@ -3036,6 +3128,14 @@ class RegisteredModel {
             .whereType<String>()
             .toList(),
     inputModalitiesSource: json['input_modalities_source'] as String?,
+    // ⚠️ **官方模型卡说的那一列**（2026-12-12）—— 老端脑没这个字段 ⇒ ⇒
+    // 空列表（界面不画；**不是**「只能吃文本」）。
+    documentedInputModalities:
+        ((json['documented_input_modalities'] as List?) ?? const [])
+            .whereType<String>()
+            .toList(),
+    documentedInputModalitiesDoc:
+        json['documented_input_modalities_doc'] as String?,
     // ⚠️ **形态**（2026-11-23）—— 端脑算好的那一列（「能不能看图」的权威）。
     // ⚠️ 老端脑没这个字段 ⇒ ⇒ null（界面退回旧口径）。
     modelClass: json['model_class'] as String?,
@@ -3304,6 +3404,25 @@ class NeuronCatalogEntry {
   /// false ＝ 历史支持模型库（老模型：仍可下载，不再推荐）。
   final bool recommended;
 
+  /// ⚠️⚠️ **这一档能不能服务**（neuron 目录面自报，2026-12-08「WeVisOne
+  /// 注册失败」那一刀）——
+  ///
+  /// ⚠️ **为什么要有这一列**：以前客户端**只看 `available`（盘上有没有）**
+  /// ⇒ ⇒ 于是「**这一族引擎压根没编进这一版产物**」那一族模型照样进下拉
+  /// ⇒ ⇒ 用户选中 ⇒ ⇒ 注册必 500「unknown LlmImpl: X」⇒ ⇒ 而界面把
+  /// 那个 500 说成「内存装不下」⇒ ⇒ **失败长得像成功**。
+  ///
+  /// ⚠️ **null / 缺席 ＝ 判不了**（老大脑没这一列）⇒ ⇒ 按「能服务」处理
+  /// ⇒ ⇒ **不许把「不知道」当成「不行」**（判不了 ≠ 判成不支持）。
+  final bool? supported;
+
+  /// **为什么不能服务**（neuron 的原话，面向用户）—— 例如
+  /// 「This build does not include the 'mistralrs' engine …」。
+  ///
+  /// ⚠️ **原话带出去**（不许换成自己编的一句「内存不够」）⇒ ⇒ 用户能
+  /// 自己判断该换哪一族引擎。
+  final String? unsupportedReason;
+
   /// 主源 id（modelscope / hf-mirror / huggingface）—— 国内默认魔搭。
   final String source;
 
@@ -3328,6 +3447,19 @@ class NeuronCatalogEntry {
   /// 界面上**不必**再画一个来源标签（画了也只是把同一件事说两遍）。
   final String? inputModalitiesSource;
 
+  /// ⚠️ **官方模型卡说的输入模态**（**模型卡真相**那一轴，2026-12-12）—— 与
+  /// 上面那列 `inputModalities`（**部署真相**）是**两条轴**。
+  ///
+  /// ⚠️ 本地那条 `embeddinggemma-2` 官方卡逐字吃**四模态**（text / image /
+  /// audio / video），而**本机这一条的实现**只吃文本（neuron 仓只 vendored 了
+  /// 文本塔）⇒ ⇒ **两列长得不一样才是对的**。
+  ///
+  /// ⚠️ **空 ＝ 官方文档里没登记**（**不是**「只能吃文本」）⇒ ⇒ 界面不画。
+  final List<String> documentedInputModalities;
+
+  /// 那份模态**出自哪份官方文档**（官方文档地址）。
+  final String? documentedInputModalitiesDoc;
+
   /// ⚠️⚠️ **内存账本判读**（2026-12-05）—— null ＝ 这台判不了（没有规格
   /// 表的档／家族 feature 没编）⇒ ⇒ 消费方对 null **不许置灰**。
   final NeuronMemoryFit? memory;
@@ -3346,7 +3478,11 @@ class NeuronCatalogEntry {
     this.capabilities = const [],
     this.inputModalities = const [],
     this.inputModalitiesSource,
+    this.documentedInputModalities = const [],
+    this.documentedInputModalitiesDoc,
     this.memory,
+    this.supported,
+    this.unsupportedReason,
   });
 
   factory NeuronCatalogEntry.fromJson(Map<String, dynamic> json) =>
@@ -3360,6 +3496,11 @@ class NeuronCatalogEntry {
         path: json['path'] as String?,
         engineImpl: json['engine_impl'] as String? ?? '',
         recommended: json['recommended'] as bool? ?? true,
+        // ⚠️ **判不了 ≠ 判成不支持** ⇒ ⇒ 老大脑没这一列时按「能服务」
+        // 处理（缺席 ≠ 否定）。
+        supported: json['supported'] as bool?,
+        // ⚠️ **原话照搬**（neuron 说的那一版面向用户的理由）。
+        unsupportedReason: json['unsupported_reason'] as String?,
         source: json['source'] as String? ?? '',
         capabilities:
             (json['capabilities'] as List?)?.whereType<String>().toList() ??
@@ -3372,6 +3513,15 @@ class NeuronCatalogEntry {
             (json['input_modalities'] as List?)?.whereType<String>().toList() ??
             const [],
         inputModalitiesSource: json['input_modalities_source'] as String?,
+        // ⚠️ **官方模型卡说的那一列**（2026-12-12）—— 老大脑没这一列 ⇒ ⇒
+        // 空列表（界面不画）。
+        documentedInputModalities:
+            (json['documented_input_modalities'] as List?)
+                    ?.whereType<String>()
+                    .toList() ??
+            const [],
+        documentedInputModalitiesDoc:
+            json['documented_input_modalities_doc'] as String?,
         // ⚠️⚠️ **内存账本判读**（2026-12-05）—— `null` ＝ 这台判不了
         // （旧大脑没这一列 / 没有规格表的档）⇒ ⇒ 消费方对 null 不许置灰。
         memory: json['memory'] is Map<String, dynamic>

@@ -868,9 +868,12 @@ jobs:
         run: |
           set -euo pipefail
           node shadow/scripts/fetch-bundled-models.mjs \
-            --only campplus \
+            --only campplus,kws-encoder,kws-decoder,kws-joiner,kws-tokens,kws-keywords \
             --out shadow/shadow-mobile/android/app/src/main/assets
           ls -l shadow/shadow-mobile/android/app/src/main/assets/models/
+          # ⚠️ **关键词唤醒那一族的整棵树**必须进包（三件图 ＋ tokens.txt ＋
+          #   **唤醒词表**）⇒ ⇒ 引擎要它们**同在一个目录** ⇒ ⇒ 少一件就建不起来。
+          find shadow/shadow-mobile/android/app/src/main/assets/models/kws -type f | sort
 
       - name: Build APK
         working-directory: shadow/shadow-mobile

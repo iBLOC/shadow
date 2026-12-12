@@ -42,7 +42,8 @@
  *   F9 门禁面：大脑面那条新路由必须在门型表里开口（GET 读门 / PUT admin 门）
  *      ⇒ ⇒ 「新增路由默认关着」那条纪律对它成立。
  *   F10 装配面：那条路由必须挂在**大脑那张面**的统一入口（三宿主共用）⇒ ⇒
- *      不许只挂在独立服务器那一处。
+ *      不许只挂在独立服务器那一处。⚠️ **不钉装配函数的名字** ⇒ ⇒ 改名
+ *      不判红（尺子钉「宿主自己的路由交进去了」这件事）。
  *   F11 线形面：那份载荷必须是**平铺两张表**（`defaults` / `lobe_defaults`）
  *      ⇒ ⇒ 嵌套两层 ⇒ ⇒ serde **静默丢字段** ⇒ ⇒ 「写进去了、界面说改好了、
  *      其实存的是空的」（失败长得像成功）⇒ ⇒ 两端客户端与大脑面**同形**。
@@ -382,8 +383,26 @@ export function evaluate(sources) {
 
   // ── F10 装配面（必须挂在三宿主共用的那个入口）─────────────────────────
   {
-    const missing = requireAll(encSurface, ['build_full_app_with_extra']);
-    if (missing.length) add('F10', 'encephalon/src/surface.rs', '大脑那张面必须走带 extra 的装配（否则新路由在门罩之外 ⇒ 裸奔）');
+    const missing = [];
+    // ⚠ **不许钉装配函数的名字**（本刀真撞，2026-12-10）—— 兄弟仓把
+    // `build_full_app_with_extra` 改名成 `build_full_app_pair` ⇒ ⇒ 钉名字
+    // ⇒ ⇒ 一次改名就判红（**假红**：功能没坏，只是换了名）⇒ ⇒ 尺子要钉
+    // **「宿主自己的路由交进那张面一起合并」**这件事，不钉函数名。
+    //
+    // ⚠ **怎么量「交进去了」**：端脑那张面把**整张宿主路由**交进端脑那张面
+    // 一起合并 ⇒ ⇒ 门罩**一次**罩住宿主路由 ⇒ ⇒ 新增路由不会裸奔 ⇒ ⇒
+    // 尺子看的是**`Some(...)` 里面有没有那张宿主路由**（不是函数名）。
+    const someArgs = encSurface
+      .split('Some(')
+      .slice(1)
+      .map((seg) => seg.split(')')[0])
+      .join(' | ');
+    if (!someArgs.includes('model_defaults_router')) {
+      missing.push(
+        '大脑那张面没有把宿主自己的路由交进统一入口（⇒ ⇒ 新路由在门罩之外 ⇒ 裸奔）',
+      );
+    }
+    if (missing.length) add('F10', 'encephalon/src/surface.rs', missing.join('；'));
     // ⚠️ **不许只挂在独立服务器那一处** —— 桌面端 / 手机端会 404。
     if (hits(encA2a, '/model/defaults') > 0) {
       add('F10', 'encephalon/src/a2a_server.rs', '那条路由不许只挂在独立服务器这一处（桌面端 / 手机端会 404）');
@@ -568,7 +587,8 @@ export function fixtureEncDefaults() {
 /** 大脑面那张面的夹具正文（自检与变异共用 ⇒ ⇒ 形状一处）。 */
 export function fixtureEncSurface() {
   return [
-    'let router = telencephalon::api::build_full_app_with_extra(state, conv, n, h, Some(extra));',
+    'let model_defaults_router = model_defaults_router(model_defaults.clone());',
+    'let router = telencephalon::api::build_full_app_pair(state, conv, n, h, Some(model_defaults_router));',
     '"/model/defaults"',
     'async fn inherit_defaults_to_endbrain(state: &AppState, body: &BrainModelDefaults) {',
     '    state.lobe_cache.replace_capability_defaults(body.defaults.clone()).await;',
@@ -702,7 +722,7 @@ function selfTest() {
     // ⚠️ **线形面**（本刀真撞）—— 嵌套两层 ⇒ ⇒ serde 静默丢字段 ⇒ ⇒ 存进去
     // 是空表、界面说改好了 ⇒ ⇒ 尺子钉「平铺两张表」＋「两端客户端同形」。
     ['F11', { encDefaults: fixtureEncDefaults().replace('pub type CapabilityDefaults = BTreeMap<String, String>;', 'pub struct CapabilityDefaults { pub defaults: BTreeMap<String, String> }') }],
-    ['F10', { encSurface: fixtureEncSurface().replace('build_full_app_with_extra', 'build_full_app') }],
+    ['F10', { encSurface: fixtureEncSurface().replace('Some(model_defaults_router)', 'None') }],
     // ⚠️ **F12 那一格（音色刀）原来没有自检用例** —— 「每条判据一种坏法」是
     // 这道闸自己的纪律 ⇒ ⇒ 这一刀顺手补上（**不改它的语义**）。
     ['F12', { synVoices: "pub fn voices_for_model(m: &str) -> &'static [&'static str] { &[] }" }],

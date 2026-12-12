@@ -10,6 +10,83 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get accelBenchTitle => 'Acceleration backends and measured picks';
+
+  @override
+  String get accelBenchMatchTitle => 'Acceleration tool matching';
+
+  @override
+  String get accelBenchMachine => 'Machine side';
+
+  @override
+  String get accelBenchBuild => 'Build side';
+
+  @override
+  String get accelBenchMatched => 'matched';
+
+  @override
+  String get accelBenchNotMatched => 'not matched';
+
+  @override
+  String get accelBenchBenchTitle => 'Measured readings';
+
+  @override
+  String get accelBenchSelection => 'Pick';
+
+  @override
+  String get accelBenchNoReading => 'No measured reading yet';
+
+  @override
+  String get accelBenchRunTitle => 'Run one cell';
+
+  @override
+  String get accelBenchRun => 'Run it';
+
+  @override
+  String get accelBenchRunning => 'Measuring…';
+
+  @override
+  String get accelBenchNoLeg => 'This build has no runnable acceleration leg';
+
+  @override
+  String get accelBenchNoModel => 'No model on this device yet';
+
+  @override
+  String accelBenchLoadFailed(String error) {
+    return 'Could not read the acceleration list: $error';
+  }
+
+  @override
+  String accelBenchRunFailed(String error) {
+    return 'That cell did not run: $error';
+  }
+
+  @override
+  String get accelBenchRunOk => 'Finished';
+
+  @override
+  String get accelBenchClose => 'Close';
+
+  @override
+  String accelBenchTokPerS(String value) {
+    return '$value tok/s';
+  }
+
+  @override
+  String get accelBenchPickModel => 'Model';
+
+  @override
+  String get accelBenchPickLeg => 'Engine leg';
+
+  @override
+  String get accelBenchSaved => 'Readings saved';
+
+  @override
+  String accelBenchSaveFailed(String error) {
+    return 'Readings were not saved: $error';
+  }
+
+  @override
   String get appTitle => 'Shadow';
 
   @override
@@ -1682,8 +1759,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get brainVisionModelLabel => 'Default vision model';
 
   @override
-  String brainLocalModelRegisterFailed(String model) {
-    return 'Local model $model cannot be used right now: registration failed (not enough memory, or the engine is unsupported). Pick another one or free memory and retry.';
+  String brainLocalModelRegisterFailed(String model, String reason) {
+    return 'Local model $model cannot be used right now: registration failed. The brain said: $reason';
+  }
+
+  @override
+  String brainLocalModelEngineNotBuilt(
+    String model,
+    String engine,
+    String reason,
+  ) {
+    return 'Local model $model cannot be used right now: this build of the brain does not include the $engine engine (pick a model this device can run, or use a cloud provider). The brain said: $reason';
+  }
+
+  @override
+  String brainLocalModelOutOfMemory(String model, String reason) {
+    return 'Local model $model cannot be used right now: not enough memory on this device (free memory and retry, or pick a smaller model). The brain said: $reason';
   }
 
   @override
@@ -2400,6 +2491,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get capabilityPhotos => 'Read photos';
 
   @override
+  String get capabilityLocation => 'Location';
+
+  @override
   String get capabilityMediaGenerate => 'Generate images and videos';
 
   @override
@@ -2601,6 +2695,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get capabilityRequestPhotos =>
       'Read photo information from this phone';
+
+  @override
+  String get capabilityRequestLocation =>
+      'Read the approximate location of this phone and reverse-look-up these coordinates into a city name (sent to a keyless reverse-geocoding service)';
 
   @override
   String capabilityArgTimeRange(String from, String to) {
@@ -2919,6 +3017,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get capabilityDefaultsUnservedNow =>
       'These tiers are not served by this brain yet (no endpoint behind them) - the setting is saved, but the brain cannot run them yet.';
+
+  @override
+  String get capabilityDefaultsEngineNotBuiltNow =>
+      'These tiers point at a model whose engine is not built into this version of the product - the setting is saved, but this build cannot run it (pick a model this device can run, or use a cloud provider).';
 
   @override
   String get providersDownloadModels => 'Download local models';
@@ -3447,6 +3549,28 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String hubCountModels(int count) {
     return '$count downloaded';
+  }
+
+  @override
+  String get toolOverviewTitle => 'Tools';
+
+  @override
+  String toolOverviewVisible(int count) {
+    return '$count visible to the model';
+  }
+
+  @override
+  String get toolOverviewBuiltin => 'Built-in browser';
+
+  @override
+  String get toolOverviewEmpty => 'No MCP servers yet';
+
+  @override
+  String get toolOverviewLoadFailed => 'Cannot read the brain\'s tool catalog';
+
+  @override
+  String hubCountTools(int count) {
+    return '$count tools';
   }
 
   @override

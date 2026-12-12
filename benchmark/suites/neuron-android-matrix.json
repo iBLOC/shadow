@@ -1,6 +1,6 @@
 {
   "schema": "shadow.neuron-android-matrix/1",
-  "generated_at": "2026-12-07T11:38:34.719Z",
+  "generated_at": "2026-12-09T08:52:32.576Z",
   "generator": "scripts/gen-neuron-android-matrix.mjs",
   "neuron_dir": "C:\\Projects\\iBLOC\\neuron",
   "device": {
@@ -688,6 +688,17 @@
       "source": "neuron:src/models/supported.rs@(id: \"sensevoice-small\")"
     },
     {
+      "variant": "Qwen3Asr0_6B",
+      "id": "qwen3-asr-0.6b",
+      "capability": "asr",
+      "engine_impl": "llamacpp",
+      "families": [
+        "qwen3-asr",
+        "gguf"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"qwen3-asr-0.6b\")"
+    },
+    {
       "variant": "BgeRerankerBase",
       "id": "bge-reranker-base",
       "capability": "rerank",
@@ -772,6 +783,28 @@
         "embeddinggemma2"
       ],
       "source": "neuron:src/models/supported.rs@(id: \"embeddinggemma-2\")"
+    },
+    {
+      "variant": "Qwen_Qwen3_Embedding_0_6B_Gguf",
+      "id": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "capability": "embedding",
+      "engine_impl": "llamacpp",
+      "families": [
+        "qwen3-embedding",
+        "gguf"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"Qwen/Qwen3-Embedding-0.6B-GGUF\")"
+    },
+    {
+      "variant": "Lainsoykaf_WeMM_Embedding_2B_Gguf",
+      "id": "lainsoykaf/WeMM-Embedding-2B-GGUF",
+      "capability": "embedding",
+      "engine_impl": "llamacpp",
+      "families": [
+        "wemm-embedding",
+        "gguf"
+      ],
+      "source": "neuron:src/models/supported.rs@(id: \"lainsoykaf/WeMM-Embedding-2B-GGUF\")"
     },
     {
       "variant": "VoxCpm0_5B",
@@ -3951,6 +3984,141 @@
       "source": [
         "neuron:src/models/supported.rs@(id: \"jina-reranker-base-v2\")",
         "neuron:src/models/supported.rs@(engine_impl: \"jina\")"
+      ]
+    },
+    {
+      "id": "android:mobile-android:lainsoykaf/WeMM-Embedding-2B-GGUF@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "lainsoykaf/WeMM-Embedding-2B-GGUF",
+      "capability": "embedding",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_EMBEDDING_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "needs-device-weights",
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:src/models/supported.rs@(id: \"lainsoykaf/WeMM-Embedding-2B-GGUF\")",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-cpu:lainsoykaf/WeMM-Embedding-2B-GGUF@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-cpu",
+      "channel_gpu_backend": null,
+      "model": "lainsoykaf/WeMM-Embedding-2B-GGUF",
+      "capability": "embedding",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_EMBEDDING_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-cpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:src/models/supported.rs@(id: \"lainsoykaf/WeMM-Embedding-2B-GGUF\")",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:lainsoykaf/WeMM-Embedding-2B-GGUF@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "lainsoykaf/WeMM-Embedding-2B-GGUF",
+      "capability": "embedding",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_EMBEDDING_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:src/models/supported.rs@(id: \"lainsoykaf/WeMM-Embedding-2B-GGUF\")",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:lainsoykaf/WeMM-Embedding-2B-GGUF@llamacpp/device=cuda",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "lainsoykaf/WeMM-Embedding-2B-GGUF",
+      "capability": "embedding",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cuda",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=cuda",
+      "runtime_env": "NEURON_EMBEDDING_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:src/models/supported.rs@(id: \"lainsoykaf/WeMM-Embedding-2B-GGUF\")",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "android:mobile-android:lainsoykaf/WeMM-Embedding-2B-GGUF@llamacpp/device=vulkan",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "lainsoykaf/WeMM-Embedding-2B-GGUF",
+      "capability": "embedding",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=vulkan",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=vulkan",
+      "runtime_env": "NEURON_EMBEDDING_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "needs-device-weights",
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:src/models/supported.rs@(id: \"lainsoykaf/WeMM-Embedding-2B-GGUF\")",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
       ]
     },
     {
@@ -7167,6 +7335,141 @@
       ]
     },
     {
+      "id": "android:mobile-android:Qwen/Qwen3-Embedding-0.6B-GGUF@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "capability": "embedding",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_EMBEDDING_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "needs-device-weights",
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:src/models/supported.rs@(id: \"Qwen/Qwen3-Embedding-0.6B-GGUF\")",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-cpu:Qwen/Qwen3-Embedding-0.6B-GGUF@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-cpu",
+      "channel_gpu_backend": null,
+      "model": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "capability": "embedding",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_EMBEDDING_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-cpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:src/models/supported.rs@(id: \"Qwen/Qwen3-Embedding-0.6B-GGUF\")",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:Qwen/Qwen3-Embedding-0.6B-GGUF@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "capability": "embedding",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_EMBEDDING_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:src/models/supported.rs@(id: \"Qwen/Qwen3-Embedding-0.6B-GGUF\")",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:Qwen/Qwen3-Embedding-0.6B-GGUF@llamacpp/device=cuda",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "capability": "embedding",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cuda",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=cuda",
+      "runtime_env": "NEURON_EMBEDDING_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:src/models/supported.rs@(id: \"Qwen/Qwen3-Embedding-0.6B-GGUF\")",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "android:mobile-android:Qwen/Qwen3-Embedding-0.6B-GGUF@llamacpp/device=vulkan",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "capability": "embedding",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=vulkan",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=vulkan",
+      "runtime_env": "NEURON_EMBEDDING_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "needs-device-weights",
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:src/models/supported.rs@(id: \"Qwen/Qwen3-Embedding-0.6B-GGUF\")",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
       "id": "android:mobile-android:Qwen/Qwen3.5-4B@mistralrs/device=cpu",
       "platform": "android",
       "channel": "mobile-android",
@@ -9449,6 +9752,141 @@
       ]
     },
     {
+      "id": "android:mobile-android:qwen3-asr-0.6b@llamacpp/device=cpu",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen3-asr-0.6b",
+      "capability": "asr",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_ASR_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "needs-device-weights",
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:src/models/supported.rs@(id: \"qwen3-asr-0.6b\")",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-cpu:qwen3-asr-0.6b@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-cpu",
+      "channel_gpu_backend": null,
+      "model": "qwen3-asr-0.6b",
+      "capability": "asr",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_ASR_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-cpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:src/models/supported.rs@(id: \"qwen3-asr-0.6b\")",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:qwen3-asr-0.6b@llamacpp/device=cpu",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "qwen3-asr-0.6b",
+      "capability": "asr",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cpu",
+      "accel_kind": "off",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "runtime_env": "NEURON_ASR_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:src/models/supported.rs@(id: \"qwen3-asr-0.6b\")",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "windows:desktop-gpu:qwen3-asr-0.6b@llamacpp/device=cuda",
+      "platform": "windows",
+      "channel": "desktop-gpu",
+      "channel_gpu_backend": "cuda",
+      "model": "qwen3-asr-0.6b",
+      "capability": "asr",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=cuda",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=cuda",
+      "runtime_env": "NEURON_ASR_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "not-in-channel",
+      "status_reason": "渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:src/models/supported.rs@(id: \"qwen3-asr-0.6b\")",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
+      "id": "android:mobile-android:qwen3-asr-0.6b@llamacpp/device=vulkan",
+      "platform": "android",
+      "channel": "mobile-android",
+      "channel_gpu_backend": null,
+      "model": "qwen3-asr-0.6b",
+      "capability": "asr",
+      "backend": "llamacpp",
+      "backend_family": "neuron-rust",
+      "accel": "device=vulkan",
+      "accel_kind": "on",
+      "accel_env": "NEURON_DEVICE=vulkan",
+      "runtime_env": "NEURON_ASR_RUNTIME",
+      "neuron_engine_impl": "llamacpp",
+      "status": "needs-device-weights",
+      "status_reason": "设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）",
+      "product_channel_ready": true,
+      "bench_only_features": [],
+      "source": [
+        "neuron:src/models/supported.rs@(id: \"qwen3-asr-0.6b\")",
+        "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
+        "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
+        "neuron:Cargo.toml@(llamacpp = [\"dep:llama-cpp-2\"])",
+        "neuron:src/server/state.rs@(Some(\"llamacpp\"))",
+        "neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)"
+      ]
+    },
+    {
       "id": "android:mobile-android:rf-detr-base@ort/device=cpu",
       "platform": "android",
       "channel": "mobile-android",
@@ -10975,8 +11413,8 @@
       "accel_env": "NEURON_DEVICE=cpu",
       "runtime_env": "NEURON_TTS_RUNTIME",
       "neuron_engine_impl": "sherpa",
-      "status": "needs-assets",
-      "status_reason": "本机模型库里没有这枚权重（~/.neuron/models/tts/vits-melo-tts-zh_en）",
+      "status": "ready",
+      "status_reason": "本机模型库里就有这枚权重",
       "product_channel_ready": true,
       "bench_only_features": [],
       "source": [
@@ -11000,8 +11438,8 @@
       "accel_env": "NEURON_DEVICE=cpu",
       "runtime_env": "NEURON_TTS_RUNTIME",
       "neuron_engine_impl": "sherpa",
-      "status": "needs-assets",
-      "status_reason": "本机模型库里没有这枚权重（~/.neuron/models/tts/vits-melo-tts-zh_en）",
+      "status": "ready",
+      "status_reason": "本机模型库里就有这枚权重",
       "product_channel_ready": true,
       "bench_only_features": [],
       "source": [
@@ -13485,9 +13923,9 @@
     }
   ],
   "stats": {
-    "models": 51,
-    "model_backend_pairs": 55,
-    "cells": 496,
-    "ready": 136
+    "models": 54,
+    "model_backend_pairs": 58,
+    "cells": 511,
+    "ready": 138
   }
 }

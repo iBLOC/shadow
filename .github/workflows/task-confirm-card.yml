@@ -1,0 +1,53 @@
+name: Task Confirm Card
+
+# ⚠️ **它守的是什么** —— 端脑那张带「确认／取消」的卡，按钮的动作名必须
+#   **三头逐字一致**（Rust 端脑 ⇄ Dart 移动端 ⇄ TS 桌面端）⇒ ⇒ 不一致 ⇒ ⇒
+#   按钮**看得见、点了没反应**（假按钮）⇒ ⇒ 这一族失败**长得像成功**
+#   （界面正常、按钮在、什么也没发生）。
+#
+# ⚠️ **为什么单独成文件**（与 capability-wording-cross-repo.yml 同理）：
+#   ci.yml ＋ unwired-gates.yml 都是**共享文件**（并行会话在飞）⇒ ⇒
+#   独立成文件 ⇒ ⇒ 接线面**零共享**。
+#
+# ⚠️ **端脑仓在 CI 上不在场** ⇒ ⇒ 那一头**判不了**（退出码 2）⇒ ⇒
+#   由 run-gate-once 转成「**显眼但不阻断**」⇒ ⇒ 绿的那一半（两端逐字
+#   一致）仍然是真的。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  task-confirm-card:
+    name: Task Confirm Card
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # ⚠️ 判读落盘路径（**仓外**）—— 落在仓根会污染被测面（顶层对账闸会当场判红）。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ **两步都要跑** —— 判据自检（证明这道闸**真的会红**）＋ 真判。
+      - name: 确认卡的动作名不许漂（真判）
+        run: node scripts/run-gate-once.mjs --strict scripts/check-task-confirm-card.mjs
+
+      - name: 确认卡的动作名不许漂（自检）
+        run: node scripts/check-task-confirm-card.mjs --self-test
+
+      # ⚠️ 收尾：把这一盏灯「绿得有多真」写出来（真判 N ｜ 判不了 K ｜ 红 M）。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report

@@ -6,6 +6,7 @@ import '../providers/chat_provider.dart';
 import '../providers/conversation_mode_provider.dart';
 import '../utils/build_phase_guard.dart';
 import '../screens/chat_screen.dart';
+import '../screens/map_screen.dart';
 import '../screens/model_management_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/task_board_screen.dart';
@@ -48,6 +49,11 @@ class AppRoutes {
 
   /// home 别名（旧深链 / 书签 / initialLocation）
   static const String home = '/';
+
+  /// **内置地图页**（2026-12-09）—— 免 Key 的高德 H5，不依赖已装的地图 App。
+  ///
+  /// 参数走查询串：`keyword` 必填；`city` / `latitude` / `longitude` 可选。
+  static const String map = '/map';
 
   static const String taskBoard = '/tasks';
   static const String conversation = '/conversations';
@@ -218,6 +224,27 @@ final GoRouter appRouter = GoRouter(
           });
         }
         return _fadePage(state, _wrapInShell(state, const ChatScreen()));
+      },
+    ),
+    // **内置地图页**（2026-12-09）—— 从工具 `open_map` push 上来。
+    //
+    // ⚠️ **不裹 MainShell**：它是从对话里推上来的**详情页**（与报告查看器同族）
+    // ⇒ ⇒ 底下不该再出现底 tab；返回就回到那条对话。
+    GoRoute(
+      path: AppRoutes.map,
+      name: 'map',
+      pageBuilder: (context, state) {
+        final q = state.uri.queryParameters;
+        final city = (q['city'] ?? '').trim();
+        return _fadePage(
+          state,
+          MapScreen(
+            keyword: q['keyword'] ?? '',
+            city: city.isEmpty ? null : city,
+            latitude: double.tryParse(q['latitude'] ?? ''),
+            longitude: double.tryParse(q['longitude'] ?? ''),
+          ),
+        );
       },
     ),
     // Tasks tab

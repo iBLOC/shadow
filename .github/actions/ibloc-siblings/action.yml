@@ -163,7 +163,7 @@ runs:
         path: lance-graph
         token: ${{ inputs.token }}
 
-    # 端脑 server 的构建链同样要私有 git 依赖的凭据（ziti-sdk）。
+    # 独立大脑 server 的构建链同样要私有 git 依赖的凭据（ziti-sdk）。
     - name: Prepare Rust credentials
       shell: bash
       env:

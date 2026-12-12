@@ -176,7 +176,7 @@ export async function probeCloudProviders(): Promise<ProviderProbeResult> {
     //
     // ⚠️⚠️ 以前这里**刻意只递 admin**（注释写着「admin 是另一把钥匙 ⇒
     // 这一发带 admin 就够 ⇒ 不多递一把」）⇒ ⇒ **那个前提只在「客户端手里
-    // 握有 admin token」时成立** ⇒ ⇒ 而在「独立端脑服务器 + 那台机器配了
+    // 握有 admin token」时成立** ⇒ ⇒ 而在「独立大脑服务器 + 那台机器配了
     // shadow key + 桌面端填了 shadow key」这个形态上，桌面 sidecar 那把
     // admin token **对不上**（端脑的 admin 面 fail-closed ⇒ 只认
     // `TELENCEPHALON_ADMIN_KEY`）⇒ ⇒ 读面只剩 **shadow** 那把

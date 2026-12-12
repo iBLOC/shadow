@@ -4,7 +4,7 @@
  *
  * ## 为什么要有这个闸
  *
- * 2026-11-01 之前，端脑面（桌面 sidecar 的 `build_full_app`、独立端脑服务器的
+ * 2026-11-01 之前，端脑面（桌面 sidecar 的 `build_full_app`、独立大脑服务器的
  * `a2a_server.rs`）挂的是 `CorsLayer::permissive()` ⇒ `allow_origin(Any)`
  * ⇒ ⇒ **浏览器里任意一个网站**都能跨域 `fetch` 这台大脑**并且读到响应**
  * ⇒ ⇒ 而它跑在**用户的机器上**（`127.0.0.1:60080`）。
@@ -24,7 +24,7 @@
  * - **C**：**白名单定义了却没挂上** —— 两处**最外层**的 CORS 层必须是
  *   白名单层（`cors_layer(`）：
  *   * `telencephalon/src/api/mod.rs`（桌面 sidecar 走的那张面）
- *   * `encephalon/src/a2a_server.rs`（独立端脑服务器）
+ *   * `encephalon/src/a2a_server.rs`（独立大脑服务器）
  *
  *   ⚠️ **C 这一条是承 ㋉ 条那条教训**（「门定义了却没挂上」）：
  *   ⚠️ **最外层那一层才是闸** ⇒ ⇒ 内层留着 permissive 也不影响
@@ -206,7 +206,7 @@ const WIRING_TARGETS = [
     label: 'encephalon',
     file: 'src/a2a_server.rs',
     need: 'cors_layer(',
-    why: '独立端脑服务器（整张面最外层那一层）',
+    why: '独立大脑服务器（整张面最外层那一层）',
   },
 ];
 

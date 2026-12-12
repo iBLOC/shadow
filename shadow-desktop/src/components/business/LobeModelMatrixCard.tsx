@@ -11,6 +11,7 @@ import {
 import { lobeDisplayName, lobeRawName } from '@/lib/lobeLabels';
 import {
   localOnDiskIdsByCapability,
+  neuronUnsupportedById,
   telencephalonClient,
   type BrainModelDefaults,
   type CapabilityDefaultsView,
@@ -85,7 +86,8 @@ function writeLobeSnapshot(table: Record<string, Record<string, string>>): boole
  *
  * ## 叶区列表与档行的真源（2026-11-21 这一刀）
  *
- * ⚠️ **叶区列表来自端脑的槽位表**（`GET /lobes/model-slots`），**不是**
+ * ⚠️ **叶区列表来自大脑的槽位表**（`GET /model/slots` —— 2026-12-10 从端脑
+ * 面迁过来），**不是**
  * 注册叶区清单 —— 海马体不是注册叶区（没有 native lobe 实现），它的
  * 「向量 / 重排」两档却全靠这张表被界面看见；按注册清单遍历 ⇒ 那张卡
  * **根本不渲染**（用户原话：「rerank embedding 模型等等都无法被选择」）。
@@ -126,6 +128,11 @@ export function LobeModelMatrixCard({
   // ⚠️ **盘上有的本地模型**（按能力档分组）—— 与移动端同一把尺（2026-12-06
   // 桌面端补齐）⇒ ⇒ 叶区那一档的下拉与全局默认那张卡**看到同一批**。
   const [localOnDisk, setLocalOnDisk] = useState<Record<string, string[]>>({});
+  // ⚠️⚠️ **「这一族引擎没编进这一版产物」的那些**（裸名 id → 原因）——
+  // 2026-12-08「WeVisOne 注册失败」那一刀（桌面端同日补齐）⇒ ⇒ 与移动端
+  // `brainUnsupportedByIdProvider` **逐字同源** ⇒ ⇒ 这一族**不许进下拉**
+  // （权重在盘上 ≠ 起得来）⇒ ⇒ 读不到 ⇒ 空表（判不了 ≠ 判成不支持）。
+  const [unsupportedById, setUnsupportedById] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -154,9 +161,12 @@ export function LobeModelMatrixCard({
       setProviders(providerList);
       // ⚠️ **盘上那批本地模型** —— 读不到 ⇒ 只少候选（不许把整张卡拖死）。
       try {
-        setLocalOnDisk(localOnDiskIdsByCapability(await telencephalonClient.neuron.catalog()));
+        const catalog = await telencephalonClient.neuron.catalog();
+        setLocalOnDisk(localOnDiskIdsByCapability(catalog));
+        setUnsupportedById(neuronUnsupportedById(catalog));
       } catch {
         setLocalOnDisk({});
+        setUnsupportedById({});
       }
       setLoaded(true);
 
@@ -225,11 +235,22 @@ export function LobeModelMatrixCard({
    */
   const llmOptions = useMemo(
     () =>
-      capabilityOptionsByCapability(capabilityCandidatesByCapability(providers), {
-        engineResolved: [],
-        registered: {},
-      })['llm'] ?? [],
-    [providers],
+      capabilityOptionsByCapability(
+        capabilityCandidatesByCapability(providers),
+        {
+          engineResolved: [],
+          registered: {},
+        },
+        // ⚠️⚠️ **「这一族引擎没编进这一版产物」的那些不许进下拉**
+        // （2026-12-08 那一刀，桌面端同日补齐）—— 这一档的候选来自
+        // 供应商目录（内置 neuron 那几条的 id 与目录面**裸名**同形）⇒ ⇒
+        // 能与 `unsupportedById` 对上 ⇒ ⇒ 选了也起不来那一族被挡在外面。
+        //
+        // ⚠️ **这一档**不并 `localOnDisk`（本地权重那一段是**另一刀**的
+        // 范围 ⇒ ⇒ 不在这一刀里改它）—— 只加这一格过滤。
+        { unsupportedById },
+      )['llm'] ?? [],
+    [providers, unsupportedById],
   );
 
   /**
@@ -246,9 +267,9 @@ export function LobeModelMatrixCard({
           registered: capabilityView?.registered ?? {},
           served: capabilityView?.served,
         },
-        { localOnDisk },
+        { localOnDisk, unsupportedById },
       ),
-    [providers, capabilityView, localOnDisk],
+    [providers, capabilityView, localOnDisk, unsupportedById],
   );
 
   /** 某叶区某引擎档的**覆盖**（空串 = 跟随全局）。

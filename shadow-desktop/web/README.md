@@ -75,7 +75,7 @@ server {
     }
 
     # Brain-face reverse-proxy ⚠️ 端口是 **60080**（端脑面），
-    # 不是 8082 —— 8082 现在是独立端脑服务器（encephalon-server）的口，
+    # 不是 8082 —— 8082 现在是独立大脑服务器（encephalon-server）的口，
     # prefrontal 自己的默认口也已经搬到 18083。
     location /api/ {
         proxy_pass http://localhost:60080;

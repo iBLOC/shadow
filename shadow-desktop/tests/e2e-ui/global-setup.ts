@@ -6,11 +6,12 @@ import { join, dirname } from 'path';
 import { platform } from 'process';
 import { fileURLToPath } from 'url';
 
-// The standalone 端脑 binary was renamed in the 2026-09 rename chain.
-// 端脑 binary then moved again: `telencephalon` became a **pure library**
-// (no `src/main.rs`, no `[[bin]]`), and the deployable server is
-// `encephalon-server` in the `encephalon` repo
-// (`encephalon/src/bin/encephalon-server.rs`).
+// The standalone endbrain binary was renamed in the 2026-09 rename chain.
+// The endbrain crate then moved again: `telencephalon` became a **pure
+// library** (no `src/main.rs`, no `[[bin]]`, no `examples/`), and the
+// deployable server is `encephalon-server` in the `encephalon` repo
+// (`encephalon/src/bin/encephalon-server.rs`) — the **brain** layer, which is
+// where the HTTP face is initialized.
 //
 // It serves exactly the surface these specs expect, all on ONE port:
 //   /health                 neuron's health (neuron merges at the ROOT)
@@ -55,14 +56,14 @@ const TELENCEPHALON_BIN = defaultTelencephalonBin();
 const TELENCEPHALON_CWD = defaultTelencephalonCwd();
 const TEST_DATA_DIR = process.env.SHADOW_TEST_DATA_DIR ?? join(tmpdir(), 'shadow-test-data');
 
-// ⚠️⚠️ **端脑的服务端日志必须活过 teardown**（2026-11-05 真机实测）——
-//   日志原本写在 `TEST_DATA_DIR/telencephalon-server.log` ⇒ ⇒ 而
+// ⚠️⚠️ **独立大脑的服务端日志必须活过 teardown**（2026-11-05 真机实测）——
+//   日志原本写在 `TEST_DATA_DIR/brain-server.log` ⇒ ⇒ 而
 //   `global-teardown.ts` 会 `rmSync(TEST_DATA_DIR, {recursive:true})`
 //   ⇒ ⇒ **日志在 workflow 上传之前就被删掉了** ⇒ ⇒ artifact 里只有各条
 //   spec 的 error-context.md，**没有服务端日志** ⇒ ⇒ ⇒ 「端脑为什么那样答」
 //   在 CI 上**判不了** ⇒ ⇒ 修法：日志写在 `TEST_DATA_DIR` **之外**。
 const LOG_DIR = process.env.SHADOW_E2E_LOG_DIR ?? join(tmpdir(), 'shadow-e2e-logs');
-const SERVER_LOG_PATH = join(LOG_DIR, 'telencephalon-server.log');
+const SERVER_LOG_PATH = join(LOG_DIR, 'brain-server.log');
 
 // ⚠️ **admin 钥匙只有一把、只有一处来源** —— 端脑那侧只认环境变量
 //   `TELENCEPHALON_ADMIN_KEY`（`encephalon/src/a2a_server.rs` 的
@@ -249,7 +250,7 @@ function isLoopbackUrl(url: string): boolean {
 /**
  * 端脑的存活端点 —— **两条都探**。
  *
- * ⚠️ 实测 2026-11-05：端脑 server 自己那面是 `/healthz`
+ * ⚠️ 实测 2026-11-05：独立大脑 server 自己那面是 `/healthz`
  *（`encephalon/src/a2a_server.rs`：`.route("/healthz", get(healthz))`）
  * ⇒ ⇒ 而 neuron 的 `/health` 是被 `build_full_app` **merge 在根上**的
  *（`neuron/src/server/mod.rs`：`.route("/health", get(health_handler))`）
@@ -350,7 +351,7 @@ async function globalSetup(_config: FullConfig) {
   console.log(`[global-setup] 端脑配置：${telConfigPath}`);
 
   startMockLlmServer();
-  console.log('[global-setup] Starting the 端脑 server (encephalon-server)...');
+  console.log('[global-setup] Starting the 独立大脑 server (encephalon-server)...');
   // ⚠️⚠️ **必须把它的输出落盘** —— 原来 `stdio: 'ignore'` ⇒ ⇒ server 崩了/超时了
   //    **一个字都留不下** ⇒ ⇒ 「起不来」连一句原因都没有 ⇒ ⇒ 判不了。
   const serverLogPath = SERVER_LOG_PATH;
@@ -433,14 +434,14 @@ async function globalSetup(_config: FullConfig) {
     //   1. log a clear warning
     //   2. set a flag so each spec can self-skip via isTelencephalonReachable()
     //   3. the 24/28 specs that don't hit :60080 still run
-    console.warn('[global-setup] 端脑 server failed to start; specs that need it will self-skip.');
+    console.warn('[global-setup] 独立大脑 server failed to start; specs that need it will self-skip.');
     console.warn(`  Tried: ${TELENCEPHALON_BIN} --port ${telencephalonPort()}`);
     console.warn(`  cwd:   ${TELENCEPHALON_CWD}`);
     console.warn('  Override with SHADOW_TELENCEPHALON_BIN / SHADOW_TELENCEPHALON_CWD env vars to enable.');
     globalThis.__SHADOW_TELENCEPHALON_AVAILABLE__ = false;
     return;
   }
-  console.log('[global-setup] 端脑 server started');
+  console.log('[global-setup] 独立大脑 server started');
   globalThis.__SHADOW_TELENCEPHALON_AVAILABLE__ = true;
 
   // ⚠️⚠️ **先钉前提，再跑判据** —— 颞叶的默认模型在 CI 上**没有引擎**

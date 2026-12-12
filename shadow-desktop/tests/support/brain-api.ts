@@ -17,6 +17,14 @@
  * `src/lib/readDoorHeaders.ts` ⇒ ⇒ 这一族与它们**同一套规则**。
  */
 
+import {
+  BRAIN_LIVENESS_PATHS,
+  isDoorClosed,
+  isLivenessOk,
+  type LivenessAttempt,
+  type LivenessResult,
+} from './brain-liveness';
+
 /** 端脑的根地址 —— 可用 `SHADOW_TELENCEPHALON_URL` 覆盖。 */
 export const BRAIN_URL = (
   process.env.SHADOW_TELENCEPHALON_URL ?? 'http://localhost:60080'
@@ -39,7 +47,40 @@ export function doorHeaders(): Record<string, string> {
 export type BrainResponse = { status: number; body: string };
 
 /** 打端脑一个 GET，拿到**状态码**与**回包文本**。 */
-export async function brainGet(path: string): Promise<BrainResponse> {
-  const res = await fetch(`${BRAIN_URL}${path}`, { headers: doorHeaders() });
+export async function brainGet(
+  path: string,
+  base: string = BRAIN_URL,
+): Promise<BrainResponse> {
+  const res = await fetch(`${base}${path}`, { headers: doorHeaders() });
   return { status: res.status, body: await res.text() };
+}
+
+/**
+ * 依次探**候选路径**，返回**第一个 2xx** 的那一发。
+ *
+ * ⚠️ **为什么需要它（2026-12-09 真机取证）** —— 「这台大脑活着吗」那一面
+ * **有两形**（路径不同：独立大脑 server 有 `/healthz`、端脑本体没有）
+ * ⇒ ⇒ 候选清单与判据见 `brain-liveness.ts` ⇒ ⇒ **钉死一个路径 ⇒ ⇒ 换一族就红**。
+ *
+ * ⚠️ **返回形状要说清**（失败要出声，不能装成成功）：
+ *   · 命中 2xx ⇒ ⇒ `hit` ＝ 那条路径 ＋ 那个回包；
+ *   · 全都 **404** ⇒ ⇒ `hit` ＝ `null` ⇒ ⇒ **「这个口上根本没有公开健康面」**
+ *     ⇒ ⇒ 那多半是**这个口上跑的不是端脑**（台账里记过这一族：「端口占用会把
+ *     「测不了」变成「测错了」」）；
+ *   · 撞门（401/403）⇒ ⇒ **停止再探**（换路径也一样）⇒ ⇒ `hit` ＝ `null`，
+ *     `tried` 里最后那条的状态码就是那个门码 ⇒ ⇒ 调用方据此**诚实跳过**。
+ */
+export async function brainGetFirst(
+  paths: readonly string[] = BRAIN_LIVENESS_PATHS,
+  base: string = BRAIN_URL,
+): Promise<LivenessResult> {
+  const tried: LivenessAttempt[] = [];
+  for (const p of paths) {
+    const res = await brainGet(p, base);
+    const attempt: LivenessAttempt = { path: p, status: res.status, body: res.body };
+    tried.push(attempt);
+    if (isLivenessOk(res.status)) return { hit: attempt, tried };
+    if (isDoorClosed(res.status)) break;
+  }
+  return { hit: null, tried };
 }

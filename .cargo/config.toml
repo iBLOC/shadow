@@ -41,3 +41,20 @@ rustflags = ["-C", "link-arg=/DEBUG"]
 #    好消息：debug 信息是 rlib 的大头 ⇒ ⇒ 这一轮编出来的产物反而更小。
 [profile.dev]
 debug = "line-tables-only"
+
+# ⚠️ **国内镜像优先**（用户逐字：「优先使用国内镜像源」，2026-12-10）
+#
+# ⇒ ⇒ 本仓**及仓内任何子目录**发起的 cargo 取件都走 **rsproxy**（crates.io 的
+#   国内代理）⇒ ⇒ ⇒ 不撞 crates.io 直连。
+# ⚠️ **上游兜底＝镜像自己** —— rsproxy 是 crates.io 的**代理**（不是快照）
+#   ⇒ ⇒ ⇒ 上游有的件它都有 ⇒ ⇒ 「换源」**不等于**「上游断路」。
+# ⚠️ **cargo 没有「多个源轮着来」** ⇒ ⇒ 国内源**缺件**时就是硬失败
+#   （不像 npm 那样能回落）⇒ ⇒ ⇒ 靠「rsproxy 全量同步 crates.io」把风险压低
+#   ⇒ ⇒ 真出问题时：注释掉下面这两段即回到 crates.io 直连。
+# ⚠️ **CI 也吃这一段**（cargo 按 **cwd 往上找**配置 ⇒ ⇒ workflow 里在仓内
+#   跑的 cargo 都吃得到）⇒ ⇒ ⇒ 海外 runner 也从 rsproxy 取件 ⇒ ⇒ 这是**有意的**。
+[source.crates-io]
+replace-with = "rsproxy-cn"
+
+[source.rsproxy-cn]
+registry = "sparse+https://rsproxy.cn/index/"

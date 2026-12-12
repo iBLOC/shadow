@@ -1,0 +1,118 @@
+name: Model Engine Matrix
+
+# ⚠️ **它守的是什么** —— 「矩阵 fixture 与上游逐条对账」那一族。
+#
+#   fixtures/model-engine-matrix.json 是**生成物** ⇒ ⇒ 上游（mistral.rs /
+#   llama.cpp）换了它不会自己变 ⇒ ⇒ 没有这道闸 ⇒ ⇒ **过期读数长得像现状**。
+#
+# ⚠️ **上游按 neuron 的 Cargo.lock 里的精确 commit 检出** ⇒ ⇒ 不是 latest ⇒ ⇒
+#   「矩阵钉的是哪一版」这件事由 Cargo.lock 说了算 ⇒ ⇒ 两边不会各说各话。
+#
+# ⚠️ **neuron 检 main（不是 release.yml 那个钉法）** —— **有意的**：
+#   矩阵要对着 neuron **现在**用的上游 ⇒ ⇒ 将来 neuron bump 了上游 pin ⇒ ⇒
+#   这道闸会红 ⇒ ⇒ 提示「矩阵该重出」⇒ ⇒ 而 release.yml 那个 ref 是**旧版**
+#   （它钉的是 mistral.rs v0.8.22）⇒ ⇒ 拿它判 ⇒ ⇒ 判的是另一张图 ⇒ ⇒ 假红。
+#
+# ⚠️ **为什么单独成文件**（与其它闸的 workflow 同理）：ci.yml 是**共享文件**
+#   （并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ 接线面**零共享**。
+#
+# ⚠️ 闸自己会判「判不了」（退出码 2）⇒ ⇒ 非 strict 口径 ⇒ ⇒ 显眼但不阻断
+#   （那一格**没验成**，不许读成绿）。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: Model Engine Matrix
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  model-engine-matrix:
+    name: Model Engine Matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+        with:
+          path: shadow
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Require cross-repo token
+        shell: bash
+        run: |
+          if [ -z "${{ secrets.IBLOC_TOKEN }}" ]; then
+            echo "::error::缺 secrets.IBLOC_TOKEN ⇒ ⇒ 私有兄弟仓检不出来 ⇒ ⇒ 这一格判不了"
+            exit 1
+          fi
+
+      - name: Checkout neuron
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/neuron
+          path: neuron
+          ref: main
+          token: ${{ secrets.IBLOC_TOKEN }}
+
+      - name: 解析上游 commit（从 neuron/Cargo.lock）
+        shell: bash
+        run: |
+          set -eu
+          node shadow/scripts/resolve-upstream-commits.mjs neuron/Cargo.lock | tee upstream-commits.env
+
+      - name: 检出上游（mistral.rs ＋ llama-cpp-rs，含 llama.cpp 子模块）
+        shell: bash
+        run: |
+          set -eu
+          . ./upstream-commits.env
+          mkdir -p upstream
+          git init -q upstream/mistralrs
+          cd upstream/mistralrs
+          git remote add origin https://github.com/EricLBuehler/mistral.rs.git
+          git fetch -q --depth 1 origin "$MISTRALRS_COMMIT"
+          git checkout -q FETCH_HEAD
+          cd ../..
+          git init -q upstream/llama-cpp-rs
+          cd upstream/llama-cpp-rs
+          git remote add origin https://github.com/utilityai/llama-cpp-rs.git
+          git fetch -q --depth 1 origin "$LLAMA_CPP_COMMIT"
+          git checkout -q FETCH_HEAD
+          git -c protocol.version=2 submodule update --init --filter=blob:none --recursive
+          cd ../..
+          git -C upstream/llama-cpp-rs/llama-cpp-sys-2/llama.cpp sparse-checkout set conversion gguf-py src tools/mtmd
+          echo "MISTRALRS_SRC=$GITHUB_WORKSPACE/upstream/mistralrs" >> "$GITHUB_ENV"
+          echo "LLAMA_CPP_SRC=$GITHUB_WORKSPACE/upstream/llama-cpp-rs" >> "$GITHUB_ENV"
+
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      - name: model-engine-matrix
+        run: node shadow/scripts/run-gate-once.mjs shadow/scripts/check-model-engine-matrix.mjs
+
+      - name: model-engine-matrix (self-test)
+        run: node shadow/scripts/check-model-engine-matrix.mjs --self-test
+
+      # ⚠️ **checkpoint 级那一格**（事实表 vs 线上）—— 联网量 **ModelScope 面**
+      #   ⇒ ⇒ 与上面那两道闸**不是同一件事**：那两道量「上游源码有没有变」，
+      #   这一道量「**默认源上那个仓里还有没有 .gguf**」⇒ ⇒ 两个上游都不动而
+      #   ModelScope 上有人动了 ⇒ ⇒ 这一道会红（**那是对的**）。
+      # ⚠️ `--check` 是**只判不写**那一档 ⇒ ⇒ CI 跑它**不改工作树**
+      #   ⇒ ⇒ 事实表的唯一写入口仍是主机上「不带 --check」那一跑。
+      # ⚠️ 退出码 2（连不上 modelscope.cn）⇒ ⇒ 跑批器转成「显眼但不阻断」
+      #   ⇒ ⇒ 「判不了」**不会**伪装成绿（汇总步把它记成 cannot-judge）。
+      - name: checkpoint 级 GGUF 可用性（ModelScope 面）
+        run: node shadow/scripts/run-gate-once.mjs shadow/scripts/probe-model-scope-gguf-availability.mjs -- --check
+
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node shadow/scripts/lib/gate-tally.mjs --report

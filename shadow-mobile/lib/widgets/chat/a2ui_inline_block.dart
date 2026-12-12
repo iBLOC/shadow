@@ -7,8 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../providers/a2ui_provider.dart';
+import '../../providers/telencephalon_provider.dart';
 import '../../router/app_router.dart';
+import '../../services/a2ui/task_confirm_action.dart';
 import '../../services/client_tools/client_tool_registry.dart';
+import '../../services/error_reporter.dart';
 
 /// **对话里内联**的 A2UI 那一块 —— 画在**承载这次工具调用的那条消息里**。
 ///
@@ -111,6 +114,10 @@ class A2uiSurfacesBlock extends ConsumerStatefulWidget {
 class _A2uiSurfacesBlockState extends ConsumerState<A2uiSurfacesBlock> {
   StreamSubscription<A2uiRendererAction>? _actions;
 
+  /// **已经办完、撤掉的面** ⇒ ⇒ 卡上的按钮点过之后，卡**自己走掉**
+  /// ⇒ ⇒ 用户看得见「这件事办完了」（不弹提示 ⇒ ⇒ 预期内的交互不加横幅）。
+  final Set<String> _dismissed = <String>{};
+
   @override
   void initState() {
     super.initState();
@@ -119,8 +126,45 @@ class _A2uiSurfacesBlockState extends ConsumerState<A2uiSurfacesBlock> {
       if (!mounted) return;
       if (action.name == 'openModelSettings') {
         context.push(AppRoutes.models);
+        return;
+      }
+      // ⚠️ **确认卡的按钮**（2026-12-09）—— 端脑那张带「确认／取消」的卡
+      // ⇒ ⇒ 不接这一格 ⇒ ⇒ 按钮看得见、点了没反应（**假按钮**）。
+      final command = taskConfirmCommandOf(action);
+      if (command != null) {
+        unawaited(_confirmTask(command, action.surfaceId));
       }
     });
+  }
+
+  /// **真的去端脑确认／取消** —— 失败要出声（成功不打扰：用户自己点的）。
+  Future<void> _confirmTask(TaskConfirmCommand command, String surfaceId) async {
+    // ⚠️ **messenger 先取好** ⇒ ⇒ await 之后再碰 context 是危险的（lint 也红）。
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      await ref
+          .read(telencephalonClientProvider)
+          .confirmTask(command.taskId, confirmed: command.confirmed);
+      if (!mounted) return;
+      setState(() => _dismissed.add(surfaceId));
+    } catch (e) {
+      if (!mounted) return;
+      final what = command.confirmed ? '确认' : '取消';
+      if (messenger != null) {
+        ErrorReporter.notifyMessenger(
+          messenger,
+          tag: 'a2ui.taskConfirm',
+          message: '任务$what失败 · Task $what failed: $e',
+          error: e,
+        );
+      } else {
+        ErrorReporter.report(
+          tag: 'a2ui.taskConfirm',
+          error: e,
+          summary: '任务$what失败',
+        );
+      }
+    }
   }
 
   @override
@@ -132,10 +176,14 @@ class _A2uiSurfacesBlockState extends ConsumerState<A2uiSurfacesBlock> {
   @override
   Widget build(BuildContext context) {
     final service = ref.watch(a2uiAgentServiceProvider);
+    // ⚠️ **办完的那张卡不再画** ⇒ ⇒ 用户看得见「这件事办完了」。
+    final visible = widget.surfaceIds
+        .where((id) => !_dismissed.contains(id))
+        .toList(growable: false);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final surfaceId in widget.surfaceIds)
+        for (final surfaceId in visible)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: _A2uiSurfaceView(

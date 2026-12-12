@@ -98,6 +98,144 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @accelBenchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Acceleration backends and measured picks'**
+  String get accelBenchTitle;
+
+  /// No description provided for @accelBenchMatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Acceleration tool matching'**
+  String get accelBenchMatchTitle;
+
+  /// No description provided for @accelBenchMachine.
+  ///
+  /// In en, this message translates to:
+  /// **'Machine side'**
+  String get accelBenchMachine;
+
+  /// No description provided for @accelBenchBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'Build side'**
+  String get accelBenchBuild;
+
+  /// No description provided for @accelBenchMatched.
+  ///
+  /// In en, this message translates to:
+  /// **'matched'**
+  String get accelBenchMatched;
+
+  /// No description provided for @accelBenchNotMatched.
+  ///
+  /// In en, this message translates to:
+  /// **'not matched'**
+  String get accelBenchNotMatched;
+
+  /// No description provided for @accelBenchBenchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Measured readings'**
+  String get accelBenchBenchTitle;
+
+  /// No description provided for @accelBenchSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick'**
+  String get accelBenchSelection;
+
+  /// No description provided for @accelBenchNoReading.
+  ///
+  /// In en, this message translates to:
+  /// **'No measured reading yet'**
+  String get accelBenchNoReading;
+
+  /// No description provided for @accelBenchRunTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Run one cell'**
+  String get accelBenchRunTitle;
+
+  /// No description provided for @accelBenchRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run it'**
+  String get accelBenchRun;
+
+  /// No description provided for @accelBenchRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Measuring…'**
+  String get accelBenchRunning;
+
+  /// No description provided for @accelBenchNoLeg.
+  ///
+  /// In en, this message translates to:
+  /// **'This build has no runnable acceleration leg'**
+  String get accelBenchNoLeg;
+
+  /// No description provided for @accelBenchNoModel.
+  ///
+  /// In en, this message translates to:
+  /// **'No model on this device yet'**
+  String get accelBenchNoModel;
+
+  /// No description provided for @accelBenchLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the acceleration list: {error}'**
+  String accelBenchLoadFailed(String error);
+
+  /// No description provided for @accelBenchRunFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That cell did not run: {error}'**
+  String accelBenchRunFailed(String error);
+
+  /// No description provided for @accelBenchRunOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished'**
+  String get accelBenchRunOk;
+
+  /// No description provided for @accelBenchClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get accelBenchClose;
+
+  /// No description provided for @accelBenchTokPerS.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} tok/s'**
+  String accelBenchTokPerS(String value);
+
+  /// No description provided for @accelBenchPickModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Model'**
+  String get accelBenchPickModel;
+
+  /// No description provided for @accelBenchPickLeg.
+  ///
+  /// In en, this message translates to:
+  /// **'Engine leg'**
+  String get accelBenchPickLeg;
+
+  /// No description provided for @accelBenchSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings saved'**
+  String get accelBenchSaved;
+
+  /// No description provided for @accelBenchSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Readings were not saved: {error}'**
+  String accelBenchSaveFailed(String error);
+
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
@@ -3130,8 +3268,24 @@ abstract class AppLocalizations {
   /// No description provided for @brainLocalModelRegisterFailed.
   ///
   /// In en, this message translates to:
-  /// **'Local model {model} cannot be used right now: registration failed (not enough memory, or the engine is unsupported). Pick another one or free memory and retry.'**
-  String brainLocalModelRegisterFailed(String model);
+  /// **'Local model {model} cannot be used right now: registration failed. The brain said: {reason}'**
+  String brainLocalModelRegisterFailed(String model, String reason);
+
+  /// No description provided for @brainLocalModelEngineNotBuilt.
+  ///
+  /// In en, this message translates to:
+  /// **'Local model {model} cannot be used right now: this build of the brain does not include the {engine} engine (pick a model this device can run, or use a cloud provider). The brain said: {reason}'**
+  String brainLocalModelEngineNotBuilt(
+    String model,
+    String engine,
+    String reason,
+  );
+
+  /// No description provided for @brainLocalModelOutOfMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Local model {model} cannot be used right now: not enough memory on this device (free memory and retry, or pick a smaller model). The brain said: {reason}'**
+  String brainLocalModelOutOfMemory(String model, String reason);
 
   /// No description provided for @brainVisionModelHint.
   ///
@@ -4399,6 +4553,12 @@ abstract class AppLocalizations {
   /// **'Read photos'**
   String get capabilityPhotos;
 
+  /// No description provided for @capabilityLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get capabilityLocation;
+
   /// No description provided for @capabilityMediaGenerate.
   ///
   /// In en, this message translates to:
@@ -4728,6 +4888,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Read photo information from this phone'**
   String get capabilityRequestPhotos;
+
+  /// No description provided for @capabilityRequestLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the approximate location of this phone and reverse-look-up these coordinates into a city name (sent to a keyless reverse-geocoding service)'**
+  String get capabilityRequestLocation;
 
   /// No description provided for @capabilityArgTimeRange.
   ///
@@ -5274,6 +5440,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'These tiers are not served by this brain yet (no endpoint behind them) - the setting is saved, but the brain cannot run them yet.'**
   String get capabilityDefaultsUnservedNow;
+
+  /// No description provided for @capabilityDefaultsEngineNotBuiltNow.
+  ///
+  /// In en, this message translates to:
+  /// **'These tiers point at a model whose engine is not built into this version of the product - the setting is saved, but this build cannot run it (pick a model this device can run, or use a cloud provider).'**
+  String get capabilityDefaultsEngineNotBuiltNow;
 
   /// No description provided for @providersDownloadModels.
   ///
@@ -6196,6 +6368,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} downloaded'**
   String hubCountModels(int count);
+
+  /// No description provided for @toolOverviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get toolOverviewTitle;
+
+  /// No description provided for @toolOverviewVisible.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} visible to the model'**
+  String toolOverviewVisible(int count);
+
+  /// No description provided for @toolOverviewBuiltin.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in browser'**
+  String get toolOverviewBuiltin;
+
+  /// No description provided for @toolOverviewEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No MCP servers yet'**
+  String get toolOverviewEmpty;
+
+  /// No description provided for @toolOverviewLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot read the brain\'s tool catalog'**
+  String get toolOverviewLoadFailed;
+
+  /// No description provided for @hubCountTools.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tools'**
+  String hubCountTools(int count);
 
   /// No description provided for @surfaceOntologyBrowser.
   ///

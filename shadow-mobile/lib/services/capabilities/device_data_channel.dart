@@ -200,6 +200,24 @@ class DeviceDataChannel {
     return _asMap(raw);
   }
 
+  /// **读当前大致位置**（一次定位）—— **只回坐标**（这一层是原生桥）。
+  ///
+  /// ⚠️ **为什么这一层仍然只回坐标**（2026-12-09 复核）：这一层是**原生桥**
+  /// ⇒ ⇒ 它只搬设备自己拿到的定位 ⇒ ⇒ 城市名是**网络那一层**的事
+  /// （设备直连的免密钥上游，见 `services/location/reverse_geocode_client.dart`）
+  /// ⇒ ⇒ 坐标与城市名**分属两层**，不许在原生层混着做。
+  /// ⚠️ 2026-12-08 那条「逆地理要 250–300 MB 边界数据」**只挡得住离线本地方案**
+  /// ⇒ ⇒ 今天的上游是**免密钥、客户端直连** ⇒ ⇒ 那一格已经补上（见上）。
+  ///
+  /// ⚠️ 失败**照抛**（`PlatformException`）：拿不到位置就是拿不到，
+  /// 不许回一个编出来的坐标 —— 那正是「济宁」那类错误的另一个版本。
+  Future<Map<String, Object?>> getCurrentLocation() async {
+    final raw = await _channel.invokeMethod<Map<Object?, Object?>>(
+      'getCurrentLocation',
+    );
+    return _asMap(raw);
+  }
+
   /// 读通讯录（可带一个模糊搜索词）。
   Future<List<Map<String, Object?>>> readContacts({
     String? query,

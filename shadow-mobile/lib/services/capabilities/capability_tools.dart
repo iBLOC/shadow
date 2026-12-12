@@ -1,9 +1,13 @@
+import 'dart:ui' show PlatformDispatcher;
+
 import '../accessibility_controller.dart';
 import 'accessibility_ops.dart';
 import 'capability.dart';
 import 'device_data_channel.dart';
 import 'flutter_semantics_tree.dart';
 import 'intent_ops.dart';
+import '../location/reverse_geocode_client.dart';
+import '../map/amap_uri.dart';
 
 /// ⚠️ **自家 app 的包名**（`kOwnAppPackage`）住在 [accessibility_ops.dart] 里
 /// ⇒ ⇒ 因为两棵树的**头**都要写自己的属主 ⇒ ⇒ ⇒ 而两棵树的源码**互相不认识**
@@ -91,6 +95,16 @@ class CapabilityTools {
   /// [PlatformIntentOps]）⇒ ⇒ 见 [_intent]。
   final IntentOps? intent;
 
+  /// **内置地图页的打开方式**（2026-12-09）—— **可注入**（单测塞假的 ⇒
+  /// 不必真的 push 一个 WebView 页面）；**可空** ⇒ 没接线时 [openMap]
+  /// **响亮失败**，绝不假装「已经打开了」。
+  final Future<void> Function(MapRequest request)? openMapPage;
+
+  /// **逆地理那一半**（坐标 → 城市名，2026-12-09）—— **可注入**（单测塞假的
+  /// ⇒ ⇒ 不必真连网）＋ **可空** ⇒ 没注入时用 [defaultReverseGeocodeClient]
+  /// （真上游，生产路径）。
+  final ReverseGeocodeClient? reverseGeocodeClient;
+
   const CapabilityTools({
     this.channel = const DeviceDataChannel(),
     this.accessibility,
@@ -98,7 +112,13 @@ class CapabilityTools {
     this.setChatBackgroundPath,
     this.resolveAttachedBackground,
     this.intent,
+    this.openMapPage,
+    this.reverseGeocodeClient,
   });
+
+  /// 逆地理那一层（没注入就用真上游）。
+  ReverseGeocodeClient get _reverse =>
+      reverseGeocodeClient ?? defaultReverseGeocodeClient;
 
   /// 无障碍那一层（没注入就用真机实现）。
   AccessibilityOps get _a11y =>
@@ -143,6 +163,82 @@ class CapabilityTools {
       limit: limit,
     );
     return <String, dynamic>{'events': events, 'count': events.length};
+  }
+
+  /// **读当前大致位置** —— 回坐标，**并**回城市名（逆地理）。
+  ///
+  /// ⚠️ **没有参数**：不接受城市名、不接受半径。模型不能借这个工具去
+  /// 「问一个地名换坐标」（那是正地理编码，另一件事）。
+  ///
+  /// ⚠️ 坐标之外的字段（`accuracy_m` / `provider` / `stale`）是**诚实标记**：
+  /// `stale = true` 说明这是 10 分钟内的缓存 ⇒ ⇒ 调用方不许说成「刚刚定位」。
+  ///
+  /// ⚠️ **城市名那一格是「加餐」，不是「主菜」**（2026-12-09）：坐标是主产品
+  /// （天气接口直接吃它）⇒ ⇒ 逆地理挂了就**降级**（坐标照旧）⇒ ⇒ 但**必须
+  /// 说清**降级了（`city_status = unavailable` ＋ `city_error` 带真因）
+  /// ⇒ ⇒ 绝不让「没查到」长得像「这里没有城市」。
+  Future<Object?> getCurrentLocation(Map<String, dynamic> args) async {
+    await _ensureOsPermission(Capability.location, channel);
+    final fix = await channel.getCurrentLocation();
+    // ⚠️ 通道声称成功却**没有坐标** ⇒ ⇒ 响亮失败。
+    // 静默返回 null 会让模型拿两个空值去查天气 ⇒ ⇒ 又是一次「失败长得像成功」。
+    final lat = fix['latitude'];
+    final lon = fix['longitude'];
+    if (lat is! num || lon is! num) {
+      throw StateError(
+        'the location channel returned no coordinates — refusing to guess one',
+      );
+    }
+    // ⚠️ **没坐标 ⇒ ⇒ 压根不去问上游**（判据钉住「上游调用次数 = 0」）
+    // ⇒ ⇒ 一次失败的定位不该变成一次网络请求。
+    final city = await _resolveCity(lat.toDouble(), lon.toDouble());
+    return <String, dynamic>{
+      'latitude': fix['latitude'],
+      'longitude': fix['longitude'],
+      'accuracy_m': fix['accuracyMeters'],
+      'timestamp_ms': fix['timestampMs'],
+      'provider': fix['provider'],
+      'stale': fix['stale'] ?? false,
+      ...city,
+    };
+  }
+
+  /// **坐标 → 城市名**（逆地理）那一格。
+  ///
+  /// ⚠️ **三态**（不许把两件事说成一件事）：
+  /// - `ok` ⇒ 上游答了、这一格**有**城市名；
+  /// - `no_city` ⇒ 上游答了、**这个点真的没有城市名**（实测：海面上就没有）；
+  /// - `unavailable` ⇒ 上游没答上来 ⇒ ⇒ `city_error` 带真因。
+  ///
+  /// ⚠️ **不许拿 `locality` 顶替城市名** —— 实测（2026-12-09）：海面那个点
+  /// `city` 是空的、`locality` 却是「莱恩群岛」⇒ ⇒ 顶替 ⇒ 就是**编了一个城市**。
+  Future<Map<String, dynamic>> _resolveCity(double lat, double lon) async {
+    try {
+      final result = await _reverse.reverseGeocode(
+        latitude: lat,
+        longitude: lon,
+        language: reverseGeocodeLanguageFor(
+          PlatformDispatcher.instance.locale.languageCode,
+        ),
+      );
+      return <String, dynamic>{
+        'city_status': result.hasCity ? 'ok' : 'no_city',
+        'city_source': kReverseGeocodeSourceName,
+        if (result.hasCity) 'city': result.city,
+        if (result.locality != null) 'locality': result.locality,
+        if (result.region != null) 'region': result.region,
+        if (result.country != null) 'country': result.country,
+        if (result.countryCode != null) 'country_code': result.countryCode,
+      };
+    } on ReverseGeocodeException catch (e) {
+      // ⚠️ 失败**照实说**（带真因）—— 但**不许**把坐标一起丢掉：
+      // 坐标是这一格的主产品 ⇒ ⇒ 降级，**并说清降级了**。
+      return <String, dynamic>{
+        'city_status': 'unavailable',
+        'city_source': kReverseGeocodeSourceName,
+        'city_error': e.message,
+      };
+    }
   }
 
   /// 写日历事件（新建；给了 `event_id` 就是改那一条）。
@@ -739,7 +835,40 @@ class CapabilityTools {
     );
   }
 
-  /// 在地图 app 里找地方。
+  /// 在内置地图页里找地方（**不依赖已装的地图 App**）。
+  ///
+  /// ⚠️ 结果只说「页面已在手机上打开」—— 模型**看不见那张地图**
+  /// ⇒ ⇒ 不许它接着说「我找到了」。
+  Future<Object?> openMap(Map<String, dynamic> args) async {
+    final request = MapRequest(
+      keyword: (args['query'] as String?) ?? '',
+      city: _optText(args, 'city'),
+      latitude: _coordinate(args['latitude'], 'latitude'),
+      longitude: _coordinate(args['longitude'], 'longitude'),
+    );
+    final uri = request.toSearchUri();
+    final opener = openMapPage;
+    if (opener == null) {
+      throw StateError(
+        'the built-in map page is not wired in this build — refusing to '
+        'pretend it opened',
+      );
+    }
+    await opener(request);
+    return <String, dynamic>{
+      'opened': 'in_app_map',
+      'keyword': request.keyword,
+      'city': ?request.city,
+      'url': uri.toString(),
+      'note': 'the map page is showing on the phone — you cannot see it, '
+          'so do not claim you found the place',
+    };
+  }
+
+  /// 在地图 app 里找地方；**没装地图 App ⇒ 内置地图页接手**。
+  ///
+  /// ⚠️ 这一条兜底正是这把工具的来历（2026-12-08 真机：`no_activity`
+  /// 一路顶到模型 ⇒ 用户只得到一句「没装地图应用」）。
   Future<Object?> intentShowOnMap(Map<String, dynamic> args) async {
     final query = (args['query'] as String?)?.trim() ?? '';
     if (query.isEmpty) {
@@ -748,10 +877,45 @@ class CapabilityTools {
       );
     }
     final label = _optText(args, 'label');
-    return _runIntentAction(IntentActions.showOnMap, <String, dynamic>{
-      'query': query,
-      'label': ?label,
-    });
+    final outcome = await _intent.perform(
+      IntentActions.showOnMap,
+      <String, dynamic>{'query': query, 'label': ?label},
+    );
+    if (outcome.ok) {
+      return <String, dynamic>{
+        'dispatched': true,
+        'action': IntentActions.showOnMap,
+        'note': 'the target app was opened — the user confirms there',
+      };
+    }
+    if (outcome.code == IntentOutcomeCodes.noActivity) {
+      if (openMapPage == null) {
+        throw StateError(
+          '${_intentFailureMessage(IntentActions.showOnMap, outcome)} '
+          '(the built-in map page is not wired in this build)',
+        );
+      }
+      final result = await openMap(<String, dynamic>{
+        'query': query,
+        'label': ?label,
+      });
+      if (result is Map<String, dynamic>) {
+        return <String, dynamic>{...result, 'fallback': 'no_map_app'};
+      }
+      return result;
+    }
+    throw StateError(_intentFailureMessage(IntentActions.showOnMap, outcome));
+  }
+
+  /// 把模型给的坐标变成 double —— **认不出来就抛**（不猜）。
+  double? _coordinate(Object? raw, String name) {
+    if (raw == null) return null;
+    if (raw is num) return raw.toDouble();
+    if (raw is String) {
+      final parsed = double.tryParse(raw.trim());
+      if (parsed != null) return parsed;
+    }
+    throw FormatException('"$name" must be a number');
   }
 
   /// 打开系统的 Wi-Fi 设置页。

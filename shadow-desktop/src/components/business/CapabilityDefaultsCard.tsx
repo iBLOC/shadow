@@ -6,6 +6,7 @@ import {
   capabilityCandidatesByCapability,
   capabilityOptionsByCapability,
   consumedCapabilityTiers,
+  engineNotBuiltCapabilityDefaults,
   isServedCapability,
   mergeCapabilityDefaultsForPush,
   readCapabilityDefaultsSnapshot,
@@ -17,6 +18,7 @@ import {
 } from '@/lib/capabilityDefaults';
 import {
   localOnDiskIdsByCapability,
+  neuronUnsupportedById,
   telencephalonClient,
   type ModelProvider,
 } from '@/lib/telencephalonClient';
@@ -58,6 +60,11 @@ export function CapabilityDefaultsCard({
   // ⚠️ **端脑说的「哪几档按引擎 id 解析」＋「那些档此刻注册了哪些 id」**
   // ⇒ ⇒ 没有它，客户端只能拿目录面那套 id 去填 asr/tts ⇒ ⇒ 端脑永远解析
   // 不到 ⇒ ⇒ **存得进去、用不了**（失败长得像成功）。
+  // ⚠️⚠️ **目录面说「这一族引擎没编进这一版产物」的映射**（裸名 id → 原因）
+  //   —— 「当前默认值」那一格要用它（2026-12-09「当前默认值」那一刀）：
+  //   默认值指向那一族 ⇒ ⇒ 「还没注册」是**假的**（它永远注册不上）⇒ ⇒
+  //   得单独说第三种原因 ⇒ ⇒ 混进「还没注册」＝骗人。
+  const [unsupportedById, setUnsupportedById] = useState<Record<string, string>>({});
   const [engineInfo, setEngineInfo] = useState<EngineResolvedInfo>({
     engineResolved: [],
     registered: {},
@@ -120,16 +127,26 @@ export function CapabilityDefaultsCard({
       // 下载完的本地模型一格都进不去（`vits-zh-aishell3` 那一档）。
       // ⚠️ **读不到 ⇒ 只少候选，不许把整张卡拖死**（读不到 ≠ 没有）。
       let localOnDisk: Record<string, string[]> = {};
+      // ⚠️⚠️ **「这一族引擎没编进这一版产物」的那些也不许进下拉**
+      // （2026-12-08「WeVisOne 注册失败」那一刀，桌面端同日补齐）——
+      // 目录面自带 `supported`／`unsupported_reason`（编译期事实）⇒ ⇒
+      // 客户端只搬运 ⇒ ⇒ 读不到 ⇒ 空表（判不了 ≠ 判成不支持）。
+      let unsupported: Record<string, string> = {};
       try {
-        localOnDisk = localOnDiskIdsByCapability(await telencephalonClient.neuron.catalog());
+        const catalog = await telencephalonClient.neuron.catalog();
+        localOnDisk = localOnDiskIdsByCapability(catalog);
+        unsupported = neuronUnsupportedById(catalog);
       } catch {
         localOnDisk = {};
+        unsupported = {};
       }
+      // ⚠️ **「当前默认值」那一格也要用这张表** ⇒ ⇒ 抬成 state（渲染时要）。
+      setUnsupportedById(unsupported);
       setCandidates(
         capabilityOptionsByCapability(
           capabilityCandidatesByCapability(providers),
           info,
-          { localOnDisk },
+          { localOnDisk, unsupportedById: unsupported },
         ),
       );
 
@@ -169,16 +186,23 @@ export function CapabilityDefaultsCard({
     engineInfo,
     capabilityCandidatesByCapability(providers),
   );
+  // ⚠️⚠️ **第三种原因：「这一族引擎没编进这一版产物」**（2026-12-09
+  //   「当前默认值」那一刀）—— 前两种是「端脑不服务这一档」与「那个 id
+  //   还没注册」⇒ ⇒ 这一种是**永远注册不上**⇒ ⇒ 混进「还没注册」⇒ ⇒
+  //   用户以为「注册一下引擎就好了」⇒ ⇒ 那是假的 ⇒ ⇒ 分开说。
+  const notBuilt = engineNotBuiltCapabilityDefaults(defaults, unsupportedById);
+  const notBuiltIds = new Set(notBuilt.map((u) => u.modelId));
   // ⚠️ **「用不了」有两种原因**（2026-11-16）—— 分开说，不许混成一句：
   // ① 端脑**不服务**这一档（词表里有、背后没有调用入口 ⇒ 视频那一档）；
   // ② 端脑服务这一档、但那个模型 id **还没注册**。
   // ⇒ ⇒ 混成一句 ⇒ 用户以为「注册一下引擎就好了」⇒ ⇒ 对视频那一档来说
   // 那是不可能的（端脑整条链没有视频生成端点）。
   const unserved = unusable.filter(
-    (u) => !isServedCapability(u.capability, engineInfo),
+    (u) =>
+      !isServedCapability(u.capability, engineInfo) && !notBuiltIds.has(u.modelId),
   );
   const notRegistered = unusable.filter(
-    (u) => isServedCapability(u.capability, engineInfo),
+    (u) => isServedCapability(u.capability, engineInfo) && !notBuiltIds.has(u.modelId),
   );
   // ⚠️ **哪几档的全局默认端脑真的有人读**（端脑那份清单是**单一真源**）⇒ ⇒
   // 没人读的那几档**不给下拉**（只说一句实话）⇒ ⇒ 与移动端**同一口径**
@@ -343,6 +367,24 @@ export function CapabilityDefaultsCard({
               {notRegistered.map((u) => (
                 <li key={u.capability}>
                   {t(`capabilityDefaults.${u.capability}`, u.capability)} · {u.modelId}
+                </li>
+              ))}
+            </ul>
+          </Alert>
+        )}
+        {/* ⚠️⚠️ **第三族：「这一族引擎没编进这一版产物」** —— 单独一条，
+            不许混进「还没注册」⇒ ⇒ 用户以为注册一下就好 ⇒ ⇒ 那是假的。
+            每行下面带**大脑的原话**（逐字，不许自己编一句）。 */}
+        {notBuilt.length > 0 && (
+          <Alert variant="destructive">
+            <p className="text-sm">{t('capabilityDefaults.engineNotBuiltNow')}</p>
+            <ul className="mt-1 list-disc pl-5 text-sm">
+              {notBuilt.map((u) => (
+                <li key={`${u.capability}:${u.modelId}`}>
+                  {t(`capabilityDefaults.${u.capability}`, u.capability)} · {u.modelId}
+                  {u.reason ? (
+                    <div className="text-muted-foreground break-all">{u.reason}</div>
+                  ) : null}
                 </li>
               ))}
             </ul>

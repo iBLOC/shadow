@@ -782,6 +782,13 @@ List<BrainModelOption> usableLocalChatOptions(
   // 默认卡的 `_registerLocalModel`）⇒ ⇒ 注册失败照实说。
   for (final entry in catalog) {
     if (!entry.isOnDisk) continue;
+    // ⚠️⚠️ **目录面说「这一档不能服务」⇒ ⇒ 不许进候选**（2026-12-08
+    // 「WeVisOne 注册失败」那一刀）—— 真机读数：
+    // `tencent/WeVisOne-VL-2B` 的 `engine_impl=mistralrs`，而移动端产物里
+    // **没有**那一族引擎 ⇒ ⇒ 选它 ⇒ ⇒ 注册必 500 ⇒ ⇒ 「存得进去、用不了」。
+    //
+    // ⚠️ **判不了（`supported == null`）⇒ ⇒ 放行**（「不判」≠「判成不行」）。
+    if (entry.supported == false) continue;
     // ⚠️ **只取对话上游**（引擎那一档是 llm）—— 语音识别 / 语音合成 /
     // 向量那一族不是对话模型（选它当 LLM 上游必坏）。
     if (!entry.capabilities.any((c) => c.trim().toLowerCase() == 'llm')) {
@@ -878,6 +885,9 @@ Map<String, List<String>> localOnDiskIdsByCapability(
   final out = <String, List<String>>{};
   for (final entry in catalog) {
     if (!entry.isOnDisk) continue;
+    // ⚠️⚠️ **目录面说「这一档不能服务」⇒ ⇒ 不许进候选**（2026-12-08 那一刀）
+    // —— 权重在盘上、但**那一族引擎没编进这一版产物** ⇒ ⇒ 选了也起不来。
+    if (entry.supported == false) continue;
     final id = entry.modelId.trim();
     if (id.isEmpty) continue;
     for (final cap in entry.capabilities) {
@@ -1889,6 +1899,16 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
   Map<String, List<String>> registered, {
   Map<String, List<String>> localOnDisk = const <String, List<String>>{},
   Map<String, NeuronMemoryFit> fitById = const <String, NeuronMemoryFit>{},
+  /// **目录面说「这一档不能服务」的模型 id → 原因**（裸名 id）。
+  ///
+  /// ⚠️⚠️ **这是 2026-12-08「WeVisOne 注册失败」那一刀带进来的**——
+  /// 权重在盘上、但**那一族引擎没编进这一版产物** ⇒ ⇒ 目录面标
+  /// `supported: false` ⇒ ⇒ 这一格**不许进任何一档的下拉** ⇒ ⇒ 选了也
+  /// 起不来（失败长得像成功）。
+  ///
+  /// ⚠️ **真源是 neuron's `/v1/models`**（编译期真源：各档自己的
+  /// `*Impl::parse`）⇒ ⇒ 客户端只搬运，不自己造一张表。
+  Map<String, String> unsupportedById = const <String, String>{},
 }) {
   final resolved = engineResolved.toSet();
   // ⚠️ **候选取「已注册面」的那几档** —— 端脑 `engine_resolved` 说的那几档
@@ -1917,7 +1937,13 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
   /// 但是还是能选」⇒ ⇒ 根因就是**这一格没有** ⇒ ⇒ 目录面里「还没下载」的
   /// 本地权重被整档并进下拉 ⇒ ⇒ 选它 ⇒ ⇒ 出图时端脑按 id 去引擎注册表
   /// 找 ⇒ ⇒ 没下载就没注册 ⇒ ⇒ `ModelNotRegistered`（**存得进去、用不了**）。
-  bool selectable(CapabilityModelCandidate c) => c.cloud || c.available != false;
+  /// ⚠️⚠️ **目录面说「这一档不能服务」⇒ ⇒ 也不许选**（2026-12-08 那一刀）
+  /// —— 以前这一格只判 `available`（盘上有没有）⇒ ⇒ 「那一族引擎没编进
+  /// 这一版产物」那一族模型照样能选 ⇒ ⇒ 选了必败。
+  ///
+  /// ⚠️ **云条目不受这一格管**（它不在本机跑 ⇒ ⇒ 目录面那一列管不到它）。
+  bool selectable(CapabilityModelCandidate c) =>
+      c.cloud || (c.available != false && !unsupportedById.containsKey(c.id));
 
   CapabilityCandidateOption optionOf(
     String cap,
@@ -1972,6 +1998,9 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
       final seen = {for (final o in options) o.id};
       for (final id in localOnDisk[cap] ?? const <String>[]) {
         if (seen.contains(id)) continue;
+        // ⚠️⚠️ **「这一族引擎没编进这一版产物」⇒ ⇒ 不许进下拉**
+        // （2026-12-08 那一刀）—— 权重在盘上 ≠ 起得来。
+        if (unsupportedById.containsKey(id)) continue;
         options.add(optionOf(cap, id));
       }
     }
@@ -1991,7 +2020,10 @@ Map<String, List<CapabilityCandidateOption>> capabilityOptionsByCapability(
     out[cap] = [
       for (final id in ids) optionOf(cap, id),
       for (final id in locals)
-        if (!ids.contains(id)) optionOf(cap, id),
+        // ⚠️⚠️ **「这一族引擎没编进这一版产物」⇒ ⇒ 不许进下拉**
+        // （2026-12-08 那一刀）—— 权重在盘上 ≠ 起得来。
+        if (!ids.contains(id) && !unsupportedById.containsKey(id))
+          optionOf(cap, id),
     ];
   }
   // ⚠️ **翻译那一档：候选＝对话模型那批**（显式映射，见上面的说明）。
@@ -2060,7 +2092,49 @@ List<({String capability, String modelId})> unusableCapabilityDefaults(
   return out;
 }
 
-/// 「对话」这一档的能力词。
+/// **当前默认值里，目录面说「这一族引擎没编进这一版产物」的那几档**。
+///
+/// ⚠️⚠️ **这是「用不了」的第三种原因**（2026-12-09「当前默认值」那一刀）——
+/// 前两种是「端脑不服务这一档」与「那个 id 还没注册」⇒ ⇒ 这一种是**这一族
+/// 引擎压根没编进这一版产物** ⇒ ⇒ 它**永远注册不上**⇒ ⇒ 混进「还没注册」
+/// 那一族 ⇒ ⇒ 用户以为「注册一下引擎就好了」⇒ ⇒ 那是假的 ⇒ ⇒ ⇒ 纪律：
+/// **三种原因分开说**（不许混成一句）。
+///
+/// ⚠️ **真源是 neuron's `/v1/models`**（`supported: false` ＋
+/// `unsupported_reason`＝**大脑的原话**）⇒ ⇒ 客户端只搬运 ⇒ ⇒ 不自己造表。
+///
+/// ⚠️ **判不了（目录面没给这一列）⇒ ⇒ 不报**（「判不了」≠「判成不行」）。
+///
+/// ⚠️ **与桌面端 `capabilityDefaults.ts` 的同名函数逐字同源** ⇒ ⇒ 两端对着
+/// 同一份目录面数据跑。
+List<({String capability, String modelId, String reason})>
+    engineNotBuiltCapabilityDefaults(
+  Map<String, String> defaults,
+  Map<String, String> unsupportedById,
+) {
+  final out = <({String capability, String modelId, String reason})>[];
+  defaults.forEach((cap, modelId) {
+    final id = modelId.trim();
+    if (id.isEmpty) return;
+    // ⚠️ **键是裸名 id**（目录面那条 id 带能力前缀 ⇒ ⇒ 比的是去掉第一段那一份）
+    // ⇒ ⇒ 与候选 id 同一形状 ⇒ ⇒ 直接比。
+    var reason = unsupportedById[id];
+    if (reason == null) {
+      // ⚠️ **兜底：带前缀的形状**（端脑内部偶尔把能力前缀带上）⇒ ⇒ 末尾
+      //    相同就算同一枚（不许拿别的模型顶）。
+      for (final e in unsupportedById.entries) {
+        if (e.key.isNotEmpty && id.endsWith(e.key)) {
+          reason = e.value;
+          break;
+        }
+      }
+    }
+    if (reason == null) return;
+    out.add((capability: cap, modelId: id, reason: reason));
+  });
+  return out;
+}
+/// 「对话」那一档的能力词。
 ///
 /// ⚠️ 它**不走**分档默认那张表 —— 对话模型由路由面决定
 /// （`POST /api/telencephalon/lobes/models`：全局默认 ＋ per-lobe 覆盖）。
@@ -2217,8 +2291,9 @@ bool tierOffersPerLobeDropdown(
 
 /// 端脑给的**叶区模型槽位表**里的一条槽位。
 ///
-/// ⚠️ **槽位表是端脑说的**（`GET /api/telencephalon/lobes/model-slots`）
-/// ⇒ ⇒ 客户端**不自己列举**每个叶区需要哪几档模型 ⇒ ⇒ 端脑改了叶区职责，
+/// ⚠️ **槽位表是大脑说的**（`GET /model/slots`，**大脑面** —— 2026-12-10
+/// 「槽位表迁移到大脑中」那一刀；端脑面那条路由下线了 ⇒ ⇒ 读到它是 404）
+/// ⇒ ⇒ 客户端**不自己列举**每个叶区需要哪几档模型 ⇒ ⇒ 大脑改了叶区职责，
 /// 这里自动跟着变。
 class LobeModelSlot {
   /// 能力词（llm / asr / tts / translation / forecast / vision …）。
@@ -2425,6 +2500,34 @@ final brainMemoryFitByIdProvider =
   }
 });
 
+/// **目录面说「这一档不能服务」的模型**（裸名 id → 原因）—— 2026-12-08
+/// 「WeVisOne 注册失败」那一刀。
+///
+/// ⚠️ **真源是 neuron's `/v1/models` 的 `supported` / `unsupported_reason`**
+/// ⇒ ⇒ 那一面说的是**编译期事实**（这一族引擎编没编进这一版产物）⇒ ⇒
+/// 客户端只搬运 ⇒ ⇒ 不自己造一张「哪些模型不支持」的表（会漂）。
+///
+/// ⚠️ **读不到 ⇒ 空表**（候选照常）⇒ ⇒ 「判不了」不许被当成「不支持」
+/// （与内存账本那一格同一口径）。
+final brainUnsupportedByIdProvider =
+    FutureProvider<Map<String, String>>((ref) async {
+  final client = ref.watch(telencephalonClientProvider);
+  try {
+    final catalog = await client
+        .neuronCatalog()
+        .timeout(const Duration(seconds: 3));
+    return <String, String>{
+      for (final e in catalog)
+        if (e.supported == false)
+          e.modelId: e.unsupportedReason ??
+              'this device\'s build does not include the engine this model needs',
+    };
+  } catch (_) {
+    // 读不到 ⇒ 空表（不许把整张下拉拖死，也不许把「读不到」说成「不支持」）。
+    return const <String, String>{};
+  }
+});
+
 /// 候选模型（按能力分组）—— 直读大脑供应商目录。
 final capabilityCandidatesProvider =
     FutureProvider<Map<String, List<CapabilityModelCandidate>>>((ref) async {
@@ -2458,11 +2561,20 @@ final capabilityOptionsProvider =
   } catch (_) {
     fitById = const <String, NeuronMemoryFit>{};
   }
+  // ⚠️⚠️ **「这一族引擎没编进这一版产物」的那些也不许进下拉**
+  // （2026-12-08 那一刀）—— 读不到 ⇒ 空表（判不了 ≠ 判成不支持）。
+  Map<String, String> unsupportedById = const <String, String>{};
+  try {
+    unsupportedById = await ref.watch(brainUnsupportedByIdProvider.future);
+  } catch (_) {
+    unsupportedById = const <String, String>{};
+  }
   return capabilityOptionsByCapability(
     capabilityCandidatesByCapability(providers),
     view.engineResolved,
     view.registered,
     localOnDisk: localOnDisk,
     fitById: fitById,
+    unsupportedById: unsupportedById,
   );
 });

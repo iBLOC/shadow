@@ -392,6 +392,8 @@ class _NeuronDownloadSheetState extends ConsumerState<NeuronDownloadSheet> {
                   downloadLabel: l10n.providersDownloadAction,
                   downloadingLabel: l10n.providersDownloading,
                   blockedLabel: l10n.modelMemoryBlockedLabel,
+            // ⚠️ **官方文档那一列的标签**（复用现成词条 ⇒ ⇒ 不新增 i18n 键）。
+            documentedLabel: l10n.providerInputModalitiesSourceCatalog,
                 ),
               ),
           ],
@@ -432,6 +434,10 @@ class _EntryTile extends StatelessWidget {
   /// 跑不动的模型）。
   final String blockedLabel;
 
+  /// ⚠️ **官方模型卡那一列的标签**（2026-12-12）—— 「按官方文档预设」⇒ ⇒
+  /// 界面要能说清「这一行是**官方文档说**的」⇒ ⇒ 不许与部署真相混成一句。
+  final String documentedLabel;
+
   const _EntryTile({
     required this.entry,
     required this.job,
@@ -453,6 +459,7 @@ class _EntryTile extends StatelessWidget {
     required this.downloadLabel,
     required this.downloadingLabel,
     required this.blockedLabel,
+    required this.documentedLabel,
   });
 
   @override
@@ -468,6 +475,16 @@ class _EntryTile extends StatelessWidget {
       // 画一个空徽章 ⇒ 那是在骗人）。
       if (entry.inputModalities.isNotEmpty)
         entry.inputModalities.join(' / '),
+      // ⚠️⚠️ **官方模型卡说的那一列**（2026-12-12）—— 本地那条
+      // `embeddinggemma-2` 官方卡逐字吃**四模态**（text / image / audio / video），
+      // 而**本机的实现**只吃文本 ⇒ ⇒ 两列**长得不一样才是对的** ⇒ ⇒ 只在
+      // 不一样时画（一样 ⇒ ⇒ 画两遍只是噪音）。
+      if (entry.documentedInputModalities.isNotEmpty &&
+          !sameInputModalities(
+            entry.documentedInputModalities,
+            entry.inputModalities,
+          ))
+        '$documentedLabel:${entry.documentedInputModalities.join(' / ')}',
       // ⚠️⚠️ **账本判「装不下」⇒ 写明那两个数**（2026-12-05）—— 下载钮
       // 同时禁用（判读与运行时同源 ⇒ 下了也永远跑不动）。
       if (entry.memory?.isBlocked == true)

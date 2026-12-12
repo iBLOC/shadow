@@ -22,7 +22,7 @@ import 'test_helper.dart';
 /// 这一刀把「模型选择」**合并成一页**：叶区段从能力 tab 首卡搬到**代理
 /// （叶区）页**，每个叶区**只**显示**它自己需要**的模型槽位。
 ///
-/// ⚠️ 槽位表**由端脑给**（`GET /api/telencephalon/lobes/model-slots`）⇒ ⇒
+/// ⚠️ 槽位表**由大脑给**（`GET /model/slots` —— 2026-12-10 从端脑面迁过来）⇒ ⇒
 /// 客户端不自己列举 ⇒ ⇒ 前额叶底下不会再冒出「语音识别 / 语音合成」。
 ///
 /// ⚠️ 端脑**不消费** per-lobe 覆盖的那几档（translation / forecast / vision）

@@ -15,6 +15,13 @@
  * - 否则下载 ⇒ 校验 sha256 ⇒ **对不上就删掉并以退出码 2 失败**（不装坏字节）；
  * - `kind: "archive-member"` 的条目从 zip 里解出指定成员（自带最小 ZIP 解包器，
  *   不依赖 tar／unzip —— Windows／Linux／macOS 都能跑）；
+ * - `kind: "local-file"` 的条目**不下载** —— 它是**产品自己的那份**
+ *   （例：唤醒词表），在仓里是**入库的** ⇒ ⇒ 从仓里读出来、按 sha256 校验、
+ *   再落到打包位 ⇒ ⇒ 「改了唤醒词 ⇒ ⇒ 得改清单」的纪律由本脚本兜住；
+ * - **家族清单（weights.json）** —— 带 `family_dir` 的条目会被归成一族 ⇒ ⇒
+ *   每个家族目录里写一份机器可读的清单（每个文件的字节数 ＋ sha256）⇒ ⇒
+ *   安装面（Kotlin）靠它判「拷完了没有」（APK 的 assets 是压缩条目，
+ *   `openFd` 拿不到长度 ⇒ ⇒ 没有它就判不了）。
  * - 落地目录默认 `shadow-desktop/src-tauri/resources/`（Tauri 的 bundle.resources 从这儿取）。
  *
  * # 退出码
@@ -110,6 +117,7 @@ async function main() {
   }
   const archives = new Map();
   let failed = 0;
+  let failedMeta = 0;
   for (const m of models) {
     const target = join(OUT_ROOT, m.file);
     if (existsSync(target)) {
@@ -135,6 +143,15 @@ async function main() {
       if (m.kind === 'archive-member') {
         if (!archives.has(m.url)) archives.set(m.url, await download(m.url));
         bytes = unzip(archives.get(m.url), m.archive_member);
+      } else if (m.kind === 'local-file') {
+        // ⚠️ **产品自己的那份**（唤醒词表）—— **不下载** ⇒ ⇒ 从仓里读出来。
+        //
+        // ⚠️ **为什么它也进这张清单** —— 出厂包里**必须**有它（KWS 引擎建
+        //    起来**必需**它）⇒ ⇒ 而它在仓里是**入库的**（产品资产）⇒ ⇒
+        //    清单负责**钉住它的字节**（改了唤醒词 ⇒ ⇒ 得改清单 ⇒ ⇒ 闸会红）。
+        const src = resolve(ROOT, m.source || String(m.url).replace(/^repo:/, ''));
+        if (!existsSync(src)) throw new Error('local file not found in the repo: ' + src);
+        bytes = readFileSync(src);
       } else {
         bytes = await download(m.url);
       }
@@ -157,9 +174,146 @@ async function main() {
       failed++;
     }
   }
+
+  // ---- 家族清单（weights.json）—— 安装面靠它判「在位了没有」 ----
+  //
+  // ⚠️ **为什么要有它** —— APK 的 assets 是**压缩条目** ⇒ ⇒ `openFd` 拿不到
+  //    长度 ⇒ ⇒ 安装面**判不了**「拷完了没有」⇒ ⇒ 每次启动都重拷 5 MB。
+  //    这份机器可读的清单给出**每个文件的字节数** ⇒ ⇒ 安装面按长度判在位。
+  //
+  // ⚠️ **它自己不入库**（构建产物）⇒ ⇒ 父仓 .gitignore 里有它。
+  // ⚠️⚠️ **家族清单描述的是「整族」，不是「这次点名的几条」** ——
+  //    真机实测踩到：`--only kws-keywords` 时 ⇒ ⇒ 清单里只有 1 个文件
+  //    ⇒ ⇒ 而盘上的 weights.json 列着 5 个 ⇒ ⇒ **假红**（红的**原因**
+  //    不对 ⇒ ⇒ 那是尺子自己的错）⇒ ⇒ ⇒ ⇒ 家族清单按**整张清单**算，
+  //    但**只处理被点名的那几个族**（没被点名的族不碰 ⇒ ⇒ 不给桌面端
+  //    凭空写一份没有族文件的 weights.json）。
+  const selectedFamilies = new Set(
+    models.filter((m) => m.family_dir).map((m) => m.family_dir),
+  );
+  const families = new Map();
+  for (const m of all) {
+    if (!m.family_dir) continue;
+    if (!selectedFamilies.has(m.family_dir)) continue;
+    if (!families.has(m.family_dir)) {
+      families.set(m.family_dir, {
+        family: m.family,
+        model_id: m.family_dir.split('/').pop(),
+        files: [],
+      });
+    }
+    families.get(m.family_dir).files.push({
+      name: m.file.split('/').pop(),
+      bytes: m.bytes,
+      sha256: m.sha256,
+    });
+  }
+  for (const [dir, info] of families) {
+    const target = join(OUT_ROOT, dir, 'weights.json');
+    info.files.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    const body = JSON.stringify(info, null, 2) + '\n';
+    if (CHECK_ONLY) {
+      if (!existsSync(target)) {
+        console.error('[FAIL] 家族清单 ' + dir + '/weights.json 不在位');
+        failedMeta++;
+        continue;
+      }
+      let got = null;
+      try {
+        got = JSON.parse(readFileSync(target, 'utf8'));
+      } catch (e) {
+        console.error('[FAIL] 家族清单 ' + dir + '/weights.json 读不出来：' + e.message);
+        failedMeta++;
+        continue;
+      }
+      const names = (got.files || []).map((f) => f.name).join(',');
+      const want = info.files.map((f) => f.name).join(',');
+      if (names !== want) {
+        console.error(
+          '[FAIL] 家族清单 ' + dir + '/weights.json 列的文件不对（' + names + ' != ' + want + '）',
+        );
+        failedMeta++;
+      } else {
+        console.log('[OK]   ' + dir + '/weights.json 列的 ' + info.files.length + ' 个文件对得上');
+      }
+      continue;
+    }
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, body);
+    console.log('[DONE] ' + dir + '/weights.json（' + info.files.length + ' 个文件）');
+  }
+
+  // ---- 语言这一格：**产品词表的 token 必须属于这一族** ----
+  //
+  // ⚠️ **为什么要有它** —— 一族的 tokens.txt 就是那一族的**语言字典**
+  //    （声母＋韵母）⇒ ⇒ **一张词表配错族 ⇒ ⇒ 那些 token 编不出来**
+  //    ⇒ ⇒ 引擎建不起来（实测：回空指针 ⇒ ⇒ 进程崩）⇒ ⇒ 而「词表配错了族」
+  //    在清单上**看不出来**（两边的 sha256 都对）⇒ ⇒ ⇒ 只能在**拿到那两
+  //    份字节的那一刻**逐 token 对一遍 ⇒ ⇒ 发行构建当场红。
+  for (const [dir] of families) {
+    // ⚠️ **从**整张清单**里找**（不是从点名的那几条）⇒ ⇒ 点名拉取时
+    //    tokens.txt 可能没被选中 ⇒ ⇒ 但这一格**永远要有读数**。
+    const famEntries = all.filter((m) => m.family_dir === dir);
+    const kwEntry = famEntries.find((m) => /(^|\/)keywords\.txt$/.test(m.file));
+    const tokEntry = famEntries.find((m) => /(^|\/)tokens\.txt$/.test(m.file));
+    if (!kwEntry) continue;
+    const kwPath = join(OUT_ROOT, kwEntry.file);
+    if (!existsSync(kwPath)) {
+      console.log('[SKIP] ' + dir + ' 的产品词表没被点名拉取 ⇒ ⇒ 这一格跳过');
+      continue;
+    }
+    if (!tokEntry) {
+      console.error(
+        '[FAIL] 家族 ' + dir + ' 清单里**没有** tokens.txt ⇒ ⇒ 「词表配的是不是这一族的语言」判不了',
+      );
+      failedMeta++;
+      continue;
+    }
+    const tokPath = join(OUT_ROOT, tokEntry.file);
+    if (!existsSync(tokPath)) {
+      // ⚠️ **当场补拉**（它只有 1.6 KB）⇒ ⇒ 这一格不许因为「没点名」而跳过。
+      try {
+        const bytes = await download(tokEntry.url);
+        if (sha256(bytes) !== tokEntry.sha256) throw new Error('sha256 不对');
+        mkdirSync(dirname(tokPath), { recursive: true });
+        writeFileSync(tokPath, bytes);
+        console.log('[DONE] ' + tokEntry.id + '（为词表核验补拉）');
+      } catch (e) {
+        console.error('[FAIL] 家族 ' + dir + ' 的 tokens.txt 拉不下来（' + e.message + '）⇒ ⇒ 判不了');
+        failedMeta++;
+        continue;
+      }
+    }
+    const tokenSet = new Set();
+    for (const line of readFileSync(tokPath, 'utf8').split('\n')) {
+      const t = line.trim().split(/\s+/)[0];
+      if (t) tokenSet.add(t);
+    }
+    const problems = [];
+    for (const raw of readFileSync(kwPath, 'utf8').split('\n')) {
+      const line = raw.trim();
+      if (!line) continue;
+      const pinyin = line.includes('@') ? line.slice(0, line.indexOf('@')) : line;
+      for (const tok of pinyin.split(/\s+/).filter(Boolean)) {
+        if (!tokenSet.has(tok)) problems.push(line + ' → token「' + tok + '」');
+      }
+    }
+    if (problems.length) {
+      console.error(
+        '[FAIL] 产品词表配错了族：' + dir + ' ⇒ ⇒ ' + problems.join('；') +
+          ' ⇒ ⇒ 引擎编不出来 ⇒ ⇒ **发行构建必须在这里失败**',
+      );
+      failedMeta++;
+    } else {
+      console.log('[OK]   ' + dir + ' 的产品词表逐 token 都在这一族的 tokens.txt 里');
+    }
+  }
+
   console.log('');
-  if (failed) {
-    console.error('FAIL —— ' + failed + '/' + models.length + ' 个权重没就位');
+  if (failed || failedMeta) {
+    console.error(
+      'FAIL —— 权重 ' + failed + '/' + models.length + ' 个没就位；家族清单 ' + failedMeta + ' 项没就位',
+    );
     process.exit(2);
   }
   console.log('OK —— ' + models.length + ' 个权重就位且 sha256 全部通过（' + OUT_ROOT + '）');

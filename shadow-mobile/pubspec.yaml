@@ -36,6 +36,18 @@ dependencies:
   go_router: ^14.8.1
   http: ^1.2.0
   web_socket_channel: ^3.0.0
+
+  # ⚠️ **WebRTC 客户端**（2026-12-09，「命中 ⇒ ⇒ 建会」那一刀）—— 家族里
+  # ⇒ ⇒ **只有手机侧**需要它：大脑那一族（端脑／颞叶）走 Rust 的 webrtc-rs，
+  # ⇒ ⇒ 而**手机的 Rust 那一档没有 Opus 编解码**（neuron 只有 TTS **出** Opus，
+  # ⇒ ⇒ 没有实时**编解码**）⇒ ⇒ ⇒ 所以手机侧的 WebRTC 客户端必须自带完整编解码
+  # ⇒ ⇒ ⇒ flutter_webrtc（libwebrtc 自带 Opus ＋ 麦克风直接进轨 ⇒ ⇒ 不手搓
+  # ⇒ ⇒ ⇒ PCM→Opus）⇒ ⇒ ⇒
+  # ⚠️ **原生依赖不是 `org.webrtc:google-webrtc`** —— 新版走
+  # ⇒ ⇒ `io.github.webrtc-sdk:android`（Maven Central，HTTP 200 实测）＋
+  # ⇒ ⇒ `com.github.davidliu:audioswitch`（**jitpack**，HTTP 200 实测）⇒ ⇒ ⇒
+  # ⇒ ⇒ ⇒ 所以 `android/build.gradle.kts` 里**必须加 jitpack 仓库**（默认没有）。
+  flutter_webrtc: ^1.7.0
   url_launcher: ^6.2.0
   path_provider: ^2.1.0
   connectivity_plus: ^6.0.0
@@ -165,6 +177,12 @@ flutter:
   # ⇒ 声明了空目录会让构建报错 ⇒ ⇒ 这一行必须与 `assets/brand/` 里真的有文件同在。
   assets:
     - assets/brand/
+    # ⚠️ 2026-12-09（刀九）：真机判据的**声源**（唤醒词那一段 WAV）随包走。
+    # ⇒ ⇒ 判据**不许**依赖「adb 推进 App 数据目录」⇒ ⇒ ⇒ 因为每次
+    # ⇒ ⇒ ⇒ `flutter test integration_test/…` 都是**全新安装**⇒ ⇒ ⇒ App 数据目录
+    # ⇒ ⇒ ⇒ 当场被清空 ⇒ ⇒ ⇒ 推进去的文件**没了**（真机实测：放声源 #1..#8
+    # ⇒ ⇒ ⇒ 全部 false ⇒ ⇒ 原话「声源不在」）⇒ ⇒ ⇒ ⇒ 声源必须是**包里的一部分**。
+    - integration_test/fixtures/
 
 # ⚠️ 2026-11-08：`assets/models/` ＋ `assets/config/`（本地 LiteRT/MNN 模型
 # 清单与采样器配置）随本地推理退役出仓 ⇒ ⇒ **零 Dart 消费方** ⇒ ⇒

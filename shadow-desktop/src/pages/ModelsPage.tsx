@@ -159,6 +159,28 @@ interface EngineModel {
   input_modalities?: string[];
   /** 那份模态从哪来（`upstream` ＝ 引擎自报）⇒ ⇒ 悬停可见。 */
   input_modalities_source?: string;
+  /**
+   * ⚠️ **官方模型卡说的输入模态**（**模型卡真相**那一轴，2026-12-12）—— 与
+   * `input_modalities`（**部署真相**）是**两条轴**。
+   *
+   * ⚠️ 本地那条 `embeddinggemma-2` 官方卡逐字吃**四模态**（text / image /
+   * audio / video），而**本机这一条的实现**只吃文本 ⇒ ⇒ 两列都在才说得清。
+   *
+   * ⚠️ **空 ＝ 官方文档里没登记**（**不是**「只能吃文本」）⇒ ⇒ 界面不画。
+   */
+  documented_input_modalities?: string[];
+  /** 模型卡那一列**出自哪份官方文档**。 */
+  documented_input_modalities_doc?: string;
+  /**
+   * **这一枚本机能不能服务**（大脑自报）—— `false` ＝ **那一族引擎没编进
+   * 这一版产物** ⇒ ⇒ 下载完也起不来。
+   *
+   * ⚠️ **undefined ＝ 端脑没给这一列**（老端脑）⇒ ⇒ 照旧（「判不了」不许被
+   * 当成「没有」）。与移动端 `NeuronCatalogEntry.supported` **逐字同源**。
+   */
+  supported?: boolean;
+  /** 端脑给的理由（人话）—— 不许客户端自己编一句。 */
+  unsupported_reason?: string;
 }
 
 interface ModelDownloadTask {
@@ -482,6 +504,8 @@ function ProviderCard({ provider, isExpanded, onToggle, onDelete, onDeleteModel,
                   <ModelInputModalities
                     modalities={model.input_modalities}
                     source={model.input_modalities_source}
+                    documented={model.documented_input_modalities}
+                    documentedDoc={model.documented_input_modalities_doc}
                   />
                 </div>
                 <Button size="icon" variant="ghost" onClick={(e) => { e.stopPropagation(); onDeleteModel(model.id); }}>
@@ -1082,11 +1106,22 @@ function InstalledModelCard({ model, onRelease }: {
           <h4 className="truncate text-sm font-medium text-foreground">{model.id}</h4>
           <div className="mt-1 flex flex-wrap items-center gap-1">
             <RuntimeBadge impl={model.engine_impl} />
+            {/* ⚠️⚠️ **据实说「本机跑不动」**（那一族引擎没编进这一版产物）——
+                ⚠️ **这一张是「已安装」那张卡** ⇒ ⇒ **权重在盘上、引擎却没编**
+                ⇒ ⇒ 「已安装」＋「起不来」两件事**同时为真** ⇒ ⇒ 只说前者
+                ⇒ ⇒ 用户以为装好就能用（失败长得像成功）⇒ ⇒ 两件都说。 */}
+            {model.supported === false && (
+              <Badge variant="destructive" size="sm">
+                {t('neuronCatalog.notSupportedOnDevice')}
+              </Badge>
+            )}
           {/* ⚠️ **输入模态**（2026-11-24）—— 这条模型吃什么（`/v1/models`
               那一列，**词已是 canonical 那一套**）＋ 那份模态从哪来。 */}
           <ModelInputModalities
             modalities={model.input_modalities}
             source={model.input_modalities_source}
+            documented={model.documented_input_modalities}
+            documentedDoc={model.documented_input_modalities_doc}
           />
           </div>
         </div>
@@ -1096,6 +1131,17 @@ function InstalledModelCard({ model, onRelease }: {
         <CheckCircle size={12} className="text-green-500" />
         <span>{t('models.installed')}</span>
       </div>
+      {/* ⚠️⚠️ **据实说「本机跑不动」** —— 权重在盘上 ≠ 这一族引擎编进来了
+          ⇒ ⇒ 理由是**大脑的原话**（不许客户端自己编一句）。 */}
+      {model.supported === false && (
+        <div className="text-xs text-destructive break-all">
+          {(model.unsupported_reason ?? '').trim()
+            ? t('neuronCatalog.engineNotBuiltReason', {
+                reason: (model.unsupported_reason ?? '').trim(),
+              })
+            : t('neuronCatalog.notSupportedOnDevice')}
+        </div>
+      )}
       <div className="flex justify-end">
         <Button variant="ghost" size="sm" icon={<Trash size={14} />} onClick={onRelease}>
           {t('models.releaseModel')}
@@ -1111,6 +1157,15 @@ function SupportedModelCard({ model, isDownloading, onDownload }: {
   onDownload: () => void;
 }) {
   const { t } = useTranslation();
+  // ⚠️⚠️ **「这一族引擎没编进这一版产物」⇒ ⇒ 据实说不行**（2026-12-08
+  // 「WeVisOne 注册失败」那一刀，桌面端同日补齐）—— ⚠️ **这一张卡与
+  // 「模型下载页」那张目录卡是同一枚模型的两个入口** ⇒ ⇒ 两边必须说同一句
+  // ⇒ ⇒ 不许一个说「本机不支持」、另一个装作没事（那是「两个入口各读各的」
+  // 那一族缺陷）。
+  //
+  // ⚠️ **理由是**大脑的原话**（不许自己编一句）**。
+  const notSupportedHere = model.supported === false;
+  const notSupportedReason = (model.unsupported_reason ?? '').trim();
   const sourceBadge = (id: string) => {
     if (id === 'modelscope') return { label: 'ModelScope', emoji: '🔧' };
     if (id === 'hf-mirror') return { label: 'HF Mirror', emoji: '🪞' };
@@ -1136,11 +1191,19 @@ function SupportedModelCard({ model, isDownloading, onDownload }: {
           <h4 className="truncate text-sm font-medium text-foreground">{model.id}</h4>
           <div className="mt-1 flex flex-wrap items-center gap-1">
             <RuntimeBadge impl={model.engine_impl} />
+            {/* ⚠️⚠️ **据实说「本机跑不动」**（那一族引擎没编进这一版产物） */}
+            {notSupportedHere && (
+              <Badge variant="destructive" size="sm">
+                {t('neuronCatalog.notSupportedOnDevice')}
+              </Badge>
+            )}
           {/* ⚠️ **输入模态**（2026-11-24）—— 这条模型吃什么（`/v1/models`
               那一列，**词已是 canonical 那一套**）＋ 那份模态从哪来。 */}
           <ModelInputModalities
             modalities={model.input_modalities}
             source={model.input_modalities_source}
+            documented={model.documented_input_modalities}
+            documentedDoc={model.documented_input_modalities_doc}
           />
           </div>
         </div>
@@ -1151,6 +1214,14 @@ function SupportedModelCard({ model, isDownloading, onDownload }: {
       {model.default_repo && (
         <div className="text-xs text-muted-foreground truncate">
           {model.default_repo}
+        </div>
+      )}
+      {/* ⚠️⚠️ **据实说「本机跑不动」** —— 理由是**大脑的原话**。 */}
+      {notSupportedHere && (
+        <div className="text-xs text-destructive break-all">
+          {notSupportedReason
+            ? t('neuronCatalog.engineNotBuiltReason', { reason: notSupportedReason })
+            : t('neuronCatalog.notSupportedOnDevice')}
         </div>
       )}
       <div className="flex justify-end">

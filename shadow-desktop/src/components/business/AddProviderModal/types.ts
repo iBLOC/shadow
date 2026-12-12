@@ -34,6 +34,18 @@ export interface LLMModel {
   input_modalities?: string[];
   /** 这份模态**从哪来**（`upstream` / `catalog` / `default`）。 */
   input_modalities_source?: string;
+  /**
+   * ⚠️ **官方模型卡说的输入模态**（**模型卡真相**那一轴，2026-12-12）—— 与
+   * `input_modalities`（**部署真相**）是**两条轴**。
+   *
+   * ⚠️ 本地那条 `embeddinggemma-2` 官方卡逐字吃**四模态**（text / image /
+   * audio / video），而**本机这一条的实现**只吃文本 ⇒ ⇒ **两列都在**才说得清。
+   *
+   * ⚠️ **空 ＝ 官方文档里没登记**（**不是**「只能吃文本」）⇒ ⇒ 界面不画。
+   */
+  documented_input_modalities?: string[];
+  /** 模型卡那一列**出自哪份官方文档**（官方文档地址）。 */
+  documented_input_modalities_doc?: string;
   supports_vision: boolean;
   supports_function_calling: boolean;
   enabled: boolean;

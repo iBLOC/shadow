@@ -106,11 +106,15 @@ void main() {
       // ⚠️ 「快捷动作」也在这张表里（2026-12-05）—— 它走 **Android 公开
       // Intent** ⇒ ⇒ **不需要无障碍** ⇒ ⇒ 与「手机操作」是**两件事**。
       '快捷动作',
+      // ⚠️ 「定位」也在这张表里（2026-12-08）—— 它只要**大致位置**
+      // （ACCESS_COARSE_LOCATION）；⚠️ 2026-12-09 起还会**把经纬度反查成城市名**
+      // （设备直连的免密钥上游）⇒ ⇒ 授权卡文案已同步改掉（不许再写「只取经纬度」）。
+      '定位',
     ]) {
       expect(find.text(label), findsOneWidget, reason: '$label 那一行不见了');
     }
-    // ⚠️ 默认档位 = 每次询问（fail-closed）—— 八项各一个下拉。
-    expect(find.text('每次询问'), findsNWidgets(9));
+    // ⚠️ 默认档位 = 每次询问（fail-closed）—— 九项各一个下拉。
+    expect(find.text('每次询问'), findsNWidgets(10));
     expect(find.text('完全访问'), findsNothing);
   });
 
@@ -121,10 +125,10 @@ void main() {
     await pump(tester);
 
     // ⚠️ 副标题是**整句**一个 Text ⇒ ⇒ 用包含匹配（精确匹配找不到）。
-    expect(find.textContaining('系统权限未授予'), findsNWidgets(5));
-    // ⚠️ 六行有「去授权」：五条运行时权限 ＋ 通知使用权（服务开关也走
-    // 这个入口，但它的副标题说的是「通知使用权」而不是「系统权限」）。
-    expect(find.text('去授权'), findsNWidgets(6));
+    expect(find.textContaining('系统权限未授予'), findsNWidgets(6));
+    // ⚠️ 七行有「去授权」：六条运行时权限（含定位）＋ 通知使用权
+    // （服务开关也走这个入口，但它的副标题说的是「通知使用权」而不是「系统权限」）。
+    expect(find.text('去授权'), findsNWidgets(7));
     // ⚠️ 「手机操作」缺的不是「权限」而是「**无障碍服务**」那个开关
     // ⇒ ⇒ 说法必须不一样（说「系统权限未授予」会让用户去权限页里
     // 找一个**根本不存在**的开关）⇒ ⇒ 入口也是另一个词。
@@ -138,7 +142,7 @@ void main() {
     mockChannel(granted: true);
     await pump(tester);
 
-    expect(find.textContaining('系统权限已授予'), findsNWidgets(5));
+    expect(find.textContaining('系统权限已授予'), findsNWidgets(6));
     expect(find.text('去授权'), findsNothing);
     // ⚠️ 无障碍服务那一行**不受**这个 mock 影响（它走的是另一条通道）
     // ⇒ ⇒ 单测里它恒为「未开启」⇒ ⇒ 入口还在。
@@ -167,7 +171,7 @@ void main() {
     // 授权结果要**看得见**（否则用户点了按钮却不知道成没成）。
     expect(find.text('已授权'), findsOneWidget);
     // 授权之后那一行应当改口（状态真的跟上了）。
-    expect(find.textContaining('系统权限已授予'), findsNWidgets(5));
+    expect(find.textContaining('系统权限已授予'), findsNWidgets(6));
   });
 
   testWidgets('用户点了拒绝 ⇒ 留在原地（下次还能再弹）', (
@@ -281,8 +285,8 @@ void main() {
 
     expect(find.text('彻底关闭'), findsOneWidget);
     expect(find.textContaining('模型看不到这个能力'), findsOneWidget);
-    // ⚠️ 别的八行**不受影响** ⇒ ⇒ 分档是独立的。
-    expect(find.text('每次询问'), findsNWidgets(8));
+    // ⚠️ 别的九行**不受影响** ⇒ ⇒ 分档是独立的。
+    expect(find.text('每次询问'), findsNWidgets(9));
   });
 
   testWidgets('「快捷动作」那一行**没有**系统权限 ⇒ 如实说，且不给「去授权」', (
@@ -305,8 +309,8 @@ void main() {
     expect(row.subtitle, isNot(contains('去授权')));
     // ⚠️ 全页的「系统权限未授予」仍然是那**五条**运行时权限 ⇒ ⇒
     // ⇒ 这一档**没有**把自己算进去。
-    expect(find.textContaining('系统权限未授予'), findsNWidgets(5));
-    expect(find.text('去授权'), findsNWidgets(6));
+    expect(find.textContaining('系统权限未授予'), findsNWidgets(6));
+    expect(find.text('去授权'), findsNWidgets(7));
   });
 
   testWidgets('iOS 上短信那一行标成「当前平台不支持」且不给「去授权」入口', (
@@ -324,8 +328,8 @@ void main() {
       // NotificationListenerService 那套）、快捷动作（没有对等的
       // Intent 交接面）。
       expect(find.textContaining('当前平台不支持这个能力'), findsNWidgets(4));
-      // ⚠️ 只有那四行没有「去授权」⇒ ⇒ 别的四行还有。
-      expect(find.text('去授权'), findsNWidgets(4));
+      // ⚠️ 只有那四行没有「去授权」⇒ ⇒ 别的五行还有（含定位：iOS 有 CoreLocation）。
+      expect(find.text('去授权'), findsNWidgets(5));
     } finally {
       // ⚠️ **必须在这个用例里还原**（不能靠 addTearDown）——
       // flutter_test 在**用例体之后、tearDown 之前**就检查

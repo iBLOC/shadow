@@ -15,7 +15,18 @@
 //!
 //! ## 挂载形状
 //!
-//! 和独立运行的端脑**完全一致**（`encephalon::telencephalon::api::build_full_app`）：
+//! 和**独立大脑 server**（`encephalon-server`）那张面**同一个模子** ——
+//!
+//! ⚠️ **命名口径（2026-12-09 订正）** —— 这一族老叫法把两样东西混成一样：
+//! **大脑**＝`encephalon`（宿主；**HTTP 面在这一层初始化**）／
+//! **端脑**＝`telencephalon`（叶区那一层；**没有**独立可执行形态 ——
+//! `src/bin/` 空、`Cargo.toml` 无 `[[bin]]`）⇒ ⇒ **「独立端脑」这个形态不存在**
+//! ⇒ ⇒ 那个可执行文件是**独立大脑**（`encephalon-server`）。
+//!
+//! ⚠️ **同一张面，但独立大脑多两张路由** —— 桌面这张面由大脑仓
+//! `surface::build_brain_face` 组装（**唯一**入口，桌面／手机／独立服务器同源）
+//! ⇒ ⇒ 独立大脑只是在这张面**外面**再挂 `/healthz`／`/encephalon/health`
+//! ⇒ ⇒ 桌面这张面**天生没有那两条**（**不是**「端脑已删」⇒ 是拓扑使然）。
 //!
 //! ```text
 //! 127.0.0.1:60080
@@ -48,8 +59,9 @@
 //!
 //! ## 海马体只有一份
 //!
-//! 海马体状态由 `encephalon::telencephalon::boot::build_app_state_with` 建，路由由
-//! `encephalon::telencephalon::boot::build_hippocampus_router` 从**同一个**状态挂出来
+//! 海马体状态由**宿主**经 `encephalon::surface::build_brain_face` 递「建法」建
+//! （`build_app_state_with_maker` ⇒ 端脑只算落点，「建」在这里），
+//! 路由由**同一个**状态挂出来（`hippocampus_server::build_router_unit`）
 //! ⇒ ⇒ 两份 Lance 指向同一份存储会互相抢锁 ⇒ ⇒ 只留一份。
 //!
 //! 端脑侧的 `hippocampus` feature 在桌面端是**开着的** —— 但**不是**桌面端
@@ -141,14 +153,16 @@ pub fn brain_face_base_for(addr: SocketAddr) -> String {
 /// 同一套路：**引导参数从初始化方法进来**。
 ///
 /// ⚠️ 这条通道现在**没有函数**了 —— 因为**它不再需要在 boot 前做任何事**：
-/// ⇒ ⇒ 地址随 `BuildOptions` 一起进 `build_app_state_with` ⇒ ⇒ 海马体在
+/// ⇒ ⇒ 地址随 `BuildOptions` 一起进 `build_app_state_with_maker` ⇒ ⇒ 海马体在
 /// boot 期就拿到了它 ⇒ ⇒ **时序天然对**（此前那版「boot 前写 env、
 /// boot 期读 env」是**两处**，中间任何一次 `remove_var` 都会掐断它）。
 
 /// 起端脑的 HTTP 面。
 ///
 /// 端脑 + neuron（根）+ 海马体（`/hippocampus`）三张面合成一台服务，
-/// 形状与独立运行的端脑**完全一致**。
+/// 形状与**独立大脑 server**那张面**同一个模子**（同一张脑面）——
+/// ⚠️ **端脑自己不会独立部署**：它没有独立可执行形态 ⇒ ⇒ 这张面**只能**由
+/// 宿主**进程内嵌**组装（大脑仓 `surface::build_brain_face` 是唯一入口）。
 pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face: BrainFaceHandle) {
     // ⚠️ **客户端模式**（2026-11-03）—— 这台机器**不拿这张面提供大脑**，
     // 而是经零信任网访问**别的**设备上的大脑 ⇒ ⇒ 60080 这个口上坐的是
@@ -180,7 +194,7 @@ pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face:
     // ⇒ ⇒ **为什么**：端脑 boot 期就把脑面**地址**递给了海马体 ⇒ ⇒ 海马体
     //    的本地推理/嵌入请求打的是那个地址 ⇒ ⇒ 而此前 **bind 发生在
     //    build_face 之后** ⇒ ⇒ **boot 到 bind 之间**那段时间里 60080 上
-    //    坐的可能是**占着它的陌生进程**（独立端脑服务器 / 上一轮的残留）
+    //    坐的可能是**占着它的陌生进程**（独立大脑 server / 上一轮的残留）
     //    ⇒ ⇒ 海马体的记忆与推理就落进了**陌生的大脑**（身份、记忆、叶区
     //    全不是他的）⇒ ⇒ 而**界面上看不出任何异常**（请求成功 ⇒ 只是
     //    回了一个**别人的**答案）⇒ ⇒ **失败长得像成功**。
@@ -440,8 +454,9 @@ async fn build_face(
     // ⚠️ **门罩住「合并后」的最外层** ⇒ ⇒ neuron 面与 /hippocampus 面**也在**
     // 门型表管辖内 ⇒ ⇒ 它们不再是「同机任何进程都能直连」的后门。
     //
-    // ⚠️ **海马体路由由端脑挂**（`encephalon::telencephalon::boot::build_hippocampus_router`）
-    // ⇒ ⇒ 桌面端**不再**自己摸 `hippocampus_server` ⇒ ⇒ 也就不会与端脑
+    // ⚠️ **海马体路由由宿主挂**（`encephalon::surface::build_brain_face` ⇒
+    // `hippocampus_server::build_router_unit`）⇒ ⇒ 端脑**不再**挂它 ⇒ ⇒
+    // 桌面端**不再**自己摸 `hippocampus_server` ⇒ ⇒ 也就不会与端脑
     // 各挂一份形状不同的面。
     //
     // ⚠️ **叶区的 LLM 端点**由 `note_bound` 在**监听之后**指过去 ⇒ ⇒

@@ -18,6 +18,7 @@ import {
   checkServerReachable,
   hasAdminToken,
   IS_STRICT,
+  probePublicLiveness,
 } from './server-check';
 
 /**
@@ -241,21 +242,71 @@ describe('POST /api/telencephalon/admin/token', () => {
   }, 15_000);
 });
 
-interface HealthPayload {
-  status?: string;
-  addr?: string;
+/**
+ * **公开面** —— 「这台大脑活着吗、它是谁」那一格。
+ *
+ * ⚠️⚠️ **探针要**两形都认**（2026-12-09 真机取证）** —— 这一族**两个形状**：
+ *   · **独立大脑 server**（CI 里那台 `encephalon-server` ⇒ ⇒
+ *     `encephalon/src/a2a_server.rs` 第 269 行 `.route("/healthz", get(healthz))`）
+ *     ⇒ ⇒ **有 `/healthz`**；
+ *   · **端脑本体（telencephalon）** —— 那一层**没有** `/healthz`
+ *     （`git grep healthz` 在端脑仓整棵树里 **0 命中**）⇒ ⇒ **恒 404**；
+ *     **桌面 app 内嵌的端脑面**（＝端脑本体那一层）⇒ ⇒ 同样 **404**。
+ *
+ * ⇒ ⇒ 而**两形都有** `/.well-known/agent.json` ⇒ ⇒ 端脑的**门型表**把它列成
+ * **open**（`telencephalon/src/api/door_policy.txt`：「/.well-known/agent.json
+ * * open」）⇒ ⇒ 不带钥匙 **200** ⇒ ⇒ 而且**桌面端产品代码自己就探它**
+ * （`telencephalonClient.health()` 在 web 形态打的就是它）⇒ ⇒
+ *
+ * ⇒ ⇒ ⇒ ⇒ **钉死一个路径就是这一族的债** —— 2026-12-09 真机上它**恒红**：
+ * **打包闸只要 60080 上有端脑就红** ⇒ ⇒ **出不了安装包** ⇒ ⇒
+ * ⇒ ⇒ 现在探**候选清单**（唯一出处＝`tests/support/brain-liveness.ts`）⇒ ⇒
+ * **两形都绿**。
+ *
+ * ⚠️ **三种结局分开说**（失败要出声、不能装成成功）：
+ *   · 命中 2xx ⇒ ⇒ 断言**非空**的 JSON 对象；
+ *   · 全 **404** ⇒ ⇒ **这个口上跑的不是端脑**（台账：端口占用会把「测不了」
+ *     变成「测错了」）⇒ ⇒ **诚实跳过**并说清原因；
+ *   · 撞门（401/403）⇒ ⇒ **测不了** ⇒ ⇒ **诚实跳过**。
+ */
+interface PublicFacePayload {
   [k: string]: unknown;
 }
 
-describe('GET /healthz (公开健康面 —— `/health` 在**读门后** ⇒ ⇒ 403)', () => {
-  it('returns a JSON status payload', async (ctx) => {
+describe('公开健康面（两形都认 —— `/healthz` ／ `/.well-known/agent.json`）', () => {
+  it('有一条公开健康面回一个非空的 JSON 对象', async (ctx) => {
     await setup;
     if (!serverUp) {
       ctx.skip(); // server absent — report as skipped, not passed
       return;
     }
-    const body = await probe<HealthPayload>(ctx, '/healthz');
+    const r = await probePublicLiveness();
+    const shape = r.tried.map((t) => `${t.path}→${t.status}`).join(' ');
+    if (!r.hit) {
+      const last = r.tried[r.tried.length - 1];
+      if (last && last.status === 404) {
+        console.warn(
+          `[schemas] 公开健康面没找到（${shape}）—— 这个口上跑的多半**不是端脑**` +
+            ` ⇒ ⇒ 这条**形状**测不了 ⇒ ⇒ 跳过（不是「形状不对」）`,
+        );
+        ctx.skip();
+        return;
+      }
+      if (last && (last.status === 401 || last.status === 403)) {
+        console.warn(
+          `[schemas] 公开健康面撞门（${shape}）—— 门要它自己的钥匙` +
+            ` ⇒ ⇒ 这条**形状**测不了 ⇒ ⇒ 跳过（不是「形状不对」）`,
+        );
+        ctx.skip();
+        return;
+      }
+      throw new Error(`公开健康面没找到：${shape}`);
+    }
+    const body = JSON.parse(r.hit.body) as PublicFacePayload;
+    expect(body).not.toBeNull();
     expect(typeof body).toBe('object');
+    // ⚠️ 不许是**空壳** —— 公开面得**真的说点什么**（否则「活着」也是假的）
+    expect(Object.keys(body).length).toBeGreaterThan(0);
   }, 15_000);
 });
 

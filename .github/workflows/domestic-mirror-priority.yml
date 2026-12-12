@@ -1,0 +1,68 @@
+name: Domestic Mirror Priority
+
+# ⚠️ **它守的是什么** —— 「取件走哪儿」这一格。
+#
+#   用户逐字：「优先使用国内镜像源」（2026-12-10）⇒ ⇒ 这条规矩**必须有闸**
+#   ⇒ ⇒ 否则「配了 `.npmrc`」与「取件真的走国内镜像」是两件事 ⇒ ⇒
+#   ⇒ ⇒ 而「配了但没生效」（registry 指向上游）**长得像配了**。
+#
+# ⚠️ **四条**：npm/pnpm 的 registry（`.npmrc`）／cargo 的 crates.io **源替换**／
+#   模型面第一源（魔搭）／workflow 里不许写死上游直连。
+#
+# ⚠️ **闸自己会判「判不了」**（退出码 2）⇒ ⇒ 非 strict 口径 ⇒ ⇒ 显眼但不阻断。
+#   ⚠️ 而闸里「**有红**」**优先于**「判不了」⇒ ⇒ ⇒ 真红不会被「判不了」吞掉
+#   （否则「兄弟仓没检出」会把「某条真红了」一起吞掉 ⇒ ⇒ 失败长得像成功）。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: Domestic Mirror Priority
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  domestic-mirror-priority:
+    name: Domestic Mirror Priority
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+        with:
+          path: shadow
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ **模型面那一格要读 neuron's `SOURCE_PRIORITY`** ⇒ ⇒ 它是兄弟仓。
+      #   `continue-on-error` ⇒ ⇒ 缺 token 时**这一步红但不阻断**⇒ ⇒
+      #   ⇒ ⇒ 闸里那一格变成「判不了」（显眼）⇒ ⇒ 其余三条照常判。
+      - name: Checkout neuron
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/neuron
+          path: neuron
+          ref: main
+          token: ${{ secrets.IBLOC_TOKEN }}
+        continue-on-error: true
+
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      - name: domestic-mirror-priority
+        run: node shadow/scripts/run-gate-once.mjs shadow/scripts/check-domestic-mirror-priority.mjs
+
+      - name: domestic-mirror-priority (self-test)
+        run: node shadow/scripts/check-domestic-mirror-priority.mjs --self-test
+
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node shadow/scripts/lib/gate-tally.mjs --report

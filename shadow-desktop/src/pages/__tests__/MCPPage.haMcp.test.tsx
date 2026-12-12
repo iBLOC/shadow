@@ -42,6 +42,25 @@ vi.mock('../../lib/telencephalonClient', () => ({
       }],
     })),
     getMcpServerTools: vi.fn(async () => []),
+    // ⚠️ 这一页现在挂着「工具总览」卡 ⇒ ⇒ 它会打这两发 ⇒ ⇒ 替身得补上
+    //    （不打 ⇒ 卡里抛 TypeError ⇒ ⇒ 卡片变成一条红色报错 ⇒ ⇒ 测的不是它）。
+    listTools: vi.fn(async () => ({
+      count: 0,
+      exposed_count: 0,
+      disabled_count: 0,
+      merged_count: 0,
+      toggles_loaded: true,
+      by_provider: {},
+      tools: [],
+      merged: [],
+    })),
+    setToolToggle: vi.fn(async () => ({
+      bare_name: '',
+      enabled: true,
+      disabled_count: 0,
+      disabled: [],
+      persisted: true,
+    })),
     createMcpServer: vi.fn(async (req: Record<string, unknown>) => {
       calls.create.push(req);
       return { id: 'srv-new' };

@@ -5,7 +5,8 @@
     "权重**不入库**（4.4 MB 二进制）⇒ ⇒ 发行构建前跑 scripts/fetch-bundled-models.mjs 拉下来并校验。",
     "许可必须逐条写清 —— 内置进安装包 = 随产品分发 ⇒ ⇒ 许可不清就是法务风险。",
     "渠道 ⇒ 该渠道带哪些权重 ⇒ 闸 G17 对账（渠道表 ↔ 本清单 ↔ Tauri 的 resources 映射）。",
-    "「源码里有」与「产品里有」之间隔着一个**发行构建** —— 没跑 fetch 脚本的发行包 = 没有权重。"
+    "「源码里有」与「产品里有」之间隔着一个**发行构建** —— 没跑 fetch 脚本的发行包 = 没有权重。",
+    "⚠ **语言这一维要写清** —— 一个 KWS 族＝**一种语言的建模单元**（这一族的 tokens.txt 里是声母＋韵母）⇒ ⇒ **一张产品词表不能混两种语言**（共用一份 tokens.txt）⇒ ⇒ 同一渠道**可以**带多族（多语言）⇒ ⇒ 但**同一语言不许带两族**（白占包体）⇒ ⇒ 且**每种语言恰好一张产品词表**（缺 ⇒ ⇒ 引擎建不起来；多 ⇒ ⇒ 是重复）⇒ ⇒ 加一族英文权重 ⇒ ⇒ **必须**另配一张英文词表 ⇒ ⇒ 否则那张表的 token 编不出来 ⇒ ⇒ **发行构建当场红**（闸 G31 逐条对账 ＋ 拉取器当场验）。"
   ],
   "models": [
     {
@@ -74,6 +75,101 @@
       "channels": [
         "desktop-cpu",
         "desktop-gpu",
+        "mobile-android"
+      ]
+    },
+    {
+      "id": "kws-encoder",
+      "file": "models/kws/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01/encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+      "bytes": 4807159,
+      "sha256": "017AF32F2C0138F931D05FBC009EE864295E910AFF304F77D2F563815FC834FB",
+      "license": "Apache-2.0",
+      "upstream": "pkufool/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01（ModelScope 官方仓 · sherpa-onnx KWS 家族 · wenetspeech L 训练 · 3.3M 参数 · **建模单元＝拼音**（声母＋韵母））",
+      "kind": "file",
+      "url": "https://www.modelscope.cn/models/pkufool/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01/resolve/master/encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+      "mirror": "https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01.tar.bz2（**整包 tar.bz2**，不是单文件 ⇒ ⇒ 本脚本解不了它 ⇒ ⇒ 单文件直链只有 ModelScope 一家）",
+      "role": "关键词唤醒的 **encoder**（int8）—— 流式解码的第一件图",
+      "feature": "kws",
+      "family": "kws-wenetspeech-3.3M",
+      "family_dir": "models/kws/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01",
+      "lang": "zh-CN",
+      "channels": [
+        "mobile-android"
+      ]
+    },
+    {
+      "id": "kws-decoder",
+      "file": "models/kws/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01/decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+      "bytes": 181025,
+      "sha256": "FE53B8D6A07BC5373D1770649025A5A985C8FB3DAB70323386A1B73AACBA0546",
+      "license": "Apache-2.0",
+      "upstream": "pkufool/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01（ModelScope 官方仓 · sherpa-onnx KWS 家族 · wenetspeech L 训练 · 3.3M 参数 · **建模单元＝拼音**）",
+      "kind": "file",
+      "url": "https://www.modelscope.cn/models/pkufool/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01/resolve/master/decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+      "mirror": "https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01.tar.bz2（整包 tar.bz2 ⇒ ⇒ 单文件直链只有 ModelScope 一家）",
+      "role": "关键词唤醒的 **decoder**（int8）",
+      "feature": "kws",
+      "family": "kws-wenetspeech-3.3M",
+      "family_dir": "models/kws/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01",
+      "lang": "zh-CN",
+      "channels": [
+        "mobile-android"
+      ]
+    },
+    {
+      "id": "kws-joiner",
+      "file": "models/kws/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01/joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+      "bytes": 65208,
+      "sha256": "431DE10B554F134EF8AF320FEEA2DB337E641290449A3D3F6CB6E5F5FD2C9C3D",
+      "license": "Apache-2.0",
+      "upstream": "pkufool/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01（ModelScope 官方仓 · sherpa-onnx KWS 家族 · wenetspeech L 训练 · 3.3M 参数 · **建模单元＝拼音**）",
+      "kind": "file",
+      "url": "https://www.modelscope.cn/models/pkufool/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01/resolve/master/joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+      "mirror": "https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01.tar.bz2（整包 tar.bz2 ⇒ ⇒ 单文件直链只有 ModelScope 一家）",
+      "role": "关键词唤醒的 **joiner**（int8）",
+      "feature": "kws",
+      "family": "kws-wenetspeech-3.3M",
+      "family_dir": "models/kws/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01",
+      "lang": "zh-CN",
+      "channels": [
+        "mobile-android"
+      ]
+    },
+    {
+      "id": "kws-tokens",
+      "file": "models/kws/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01/tokens.txt",
+      "bytes": 1627,
+      "sha256": "72316508D9119696145ABC6F1F8CDC46287535C34E5CE7E595F845CB1499CF2E",
+      "license": "Apache-2.0",
+      "upstream": "pkufool/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01（ModelScope 官方仓 · sherpa-onnx KWS 家族 · wenetspeech L 训练 · 3.3M 参数 · **建模单元＝拼音**）",
+      "kind": "file",
+      "url": "https://www.modelscope.cn/models/pkufool/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01/resolve/master/tokens.txt",
+      "mirror": "https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01.tar.bz2（整包 tar.bz2 ⇒ ⇒ 单文件直链只有 ModelScope 一家）",
+      "role": "**建模单元词表**（声母＋韵母）—— 这一族的「字典」：关键词表里的每个 token 都得在这儿（不在 ⇒ ⇒ 引擎编不出来 ⇒ ⇒ 见 neuron 侧那道预检）",
+      "feature": "kws",
+      "family": "kws-wenetspeech-3.3M",
+      "family_dir": "models/kws/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01",
+      "lang": "zh-CN",
+      "channels": [
+        "mobile-android"
+      ]
+    },
+    {
+      "id": "kws-keywords",
+      "file": "models/kws/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01/keywords.txt",
+      "bytes": 42,
+      "sha256": "F37A914AE8109D67B3895A2A527CC9C56505E71B24AFDBDB0D88EB6D5C7DCD42",
+      "license": "自有内容（产品资产）—— **表的格式**来自 sherpa-onnx KWS（Apache-2.0）",
+      "upstream": "影自己的**唤醒词表**（产品资产，随包发布）—— ⚠ **不是**上游那份（上游那份是 8 个测试词）⇒ ⇒ 出厂唤醒词＝「小影小影」",
+      "kind": "local-file",
+      "url": "repo:shadow-mobile/android/app/src/main/assets/models/kws/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01/keywords.txt",
+      "source": "shadow-mobile/android/app/src/main/assets/models/kws/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01/keywords.txt",
+      "role": "**唤醒词表**（关键词表）—— ⚠ **引擎建起来必需**：目录里没有它 ⇒ ⇒ KeywordSpotter::create 回空指针 ⇒ ⇒ 「没配关键词」与「没人喊」长得一模一样 ⇒ ⇒ 它是**运行时输入**，但**出厂必须有**",
+      "feature": "kws",
+      "family": "kws-wenetspeech-3.3M",
+      "family_dir": "models/kws/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01",
+      "lang": "zh-CN",
+      "channels": [
         "mobile-android"
       ]
     }

@@ -32,6 +32,8 @@ String capabilityLabel(AppLocalizations l10n, Capability capability) {
       return l10n.capabilityMediaGenerate;
     case Capability.intentAction:
       return l10n.capabilityIntentAction;
+    case Capability.location:
+      return l10n.capabilityLocation;
   }
 }
 
@@ -65,6 +67,8 @@ String capabilityRequestText(
       return l10n.capabilityRequestNotificationsRead;
     case Capability.mediaGenerate:
       return l10n.capabilityRequestMediaGenerate;
+    case Capability.location:
+      return l10n.capabilityRequestLocation;
     case Capability.intentAction:
       // ⚠️ **逐个工具各说各的话** ⇒ ⇒ 用户点头前要看得见「到底要干嘛」
       // ⇒ ⇒ 五个动作的落点完全不同（邮件 / 通讯录 / 日历 / 地图 / 设置）。
@@ -207,6 +211,10 @@ String capabilityArgsSummary(
         default:
           return '';
       }
+    case Capability.location:
+      // ⚠️ 定位**没有参数**（不接受城市名、不接受半径）⇒ ⇒ 空摘要，
+      // 与「读屏」同一条规矩：不拿日志冒充说明。
+      return '';
     case Capability.mobileUse:
       switch (toolName) {
         case 'mobile_tap':

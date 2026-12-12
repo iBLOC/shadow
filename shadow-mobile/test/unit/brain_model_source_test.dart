@@ -650,6 +650,39 @@ void main() {
       expect((payload['providers'] as List).length, 1);
     });
 
+    /// ⚠️⚠️ **海马体那第三格（对话模型）⇒ ⇒ 必须进 `lobe_models`**
+    /// （2026-12-09）—— 用户原话：「海马体依然无法设置向量化 和重排 还有
+    /// llm 三个模型」。
+    ///
+    /// ⚠️ **承重是这一格**：海马体的对话模型走**路由面**（不是分档默认面）
+    /// ⇒ ⇒ 端脑从这张表里读它 ⇒ ⇒ 再递进**记忆那条链**（海马体那枚 LLM
+    /// 客户端的共享槽）⇒ ⇒ 「界面上选的那枚」与「记忆真正跑的那枚」
+    /// **必然是同一枚**。
+    ///
+    /// ⚠️ **负控也在这一条里** —— 「跟随全局默认」**不许**进表（进了就把
+    /// 「跟随全局」钉死，改全局默认时它不会跟着变）。
+    test('⚠️ 海马体的对话覆盖 ⇒ 进 `lobe_models`（路由面那一族）', () {
+      final payload = buildModelRoutingPayload(
+        routing: BrainModelRouting(
+          defaultSource: BrainModelSource.cloud('deepseek'),
+          lobeOverrides: {
+            'hippocampus':
+                BrainModelSource.cloudModel('deepseek', 'deepseek-chat'),
+          },
+        ),
+        options: usableBrainOptions([provider()]),
+      );
+      final lobes = payload['lobe_models'] as Map;
+      expect(
+        lobes['hippocampus'],
+        'deepseek-chat',
+        reason: '海马体的对话模型走路由面 ⇒ ⇒ 必须出现在 `lobe_models` 里'
+            '（端脑从这一列读它、再递进记忆那条链）',
+      );
+      // ⚠️ **负控**：没点名的叶区**不许**被钉死（那会把「跟随全局」钉死）。
+      expect(lobes.containsKey('temporal'), isFalse);
+    });
+
     test('per-lobe 覆盖：写的是**上游模型 id**，不是供应商 id；本地那枚是它的裸名', () {
       final payload = buildModelRoutingPayload(
         routing: BrainModelRouting(

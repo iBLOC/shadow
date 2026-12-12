@@ -10,7 +10,10 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.location.Location
+import android.location.LocationManager
 import android.os.Build
+import android.os.CancellationSignal
 import android.os.Handler
 import android.net.Uri
 import android.os.Looper
@@ -26,6 +29,8 @@ import com.ibloc.shadow.AppLog
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.TimeZone
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +43,20 @@ private const val TAG = "DeviceDataBridge"
 /// ⇒ ⇒ 改这里等于改 Dart 侧的判断，两边必须一起改。
 private const val ERROR_PERMISSION_DENIED = "PERMISSION_DENIED"
 private const val ERROR_DEVICE_DATA = "DEVICE_DATA_ERROR"
+
+/// 定位拿不到（系统定位关了 / 所有 provider 都不可用 / 超时且没有缓存）
+/// ⇒ ⇒ **响亮失败**：不许编一个坐标，也不许退化成「猜一个城市」。
+/// ⚠️ Dart 侧按字符串匹配（`lib/services/weather/weather_client.dart` 那条链只认结果）。
+private const val ERROR_LOCATION_UNAVAILABLE = "LOCATION_UNAVAILABLE"
+
+/// 一次单次定位的等待上限（毫秒）。
+/// 为什么是 8 秒：NETWORK_PROVIDER 在城市里通常 1–2 秒；GPS 冷启动可能十几秒 ⇒ 8 秒
+/// 是「够用但不至于把一轮工具调用吊死」的折中 ⇒ 超时后用**缓存**（标 stale）或响亮失败。
+private const val LOCATION_FIX_TIMEOUT_MS = 8000L
+
+/// 缓存多久算「还新鲜」（毫秒）。10 分钟 ⇒ 城市级位置不会在这段时间里跨市
+/// ⇒ ⇒ 不必每次都等卫星，省电也省时。
+private const val LOCATION_FIX_MAX_AGE_MS = 10 * 60 * 1000L
 
 /// 默认条数与上限。
 /// 为什么要有上限：Dart 侧是可以随便传 limit 的，而「把整本通讯录搬进模型上下文」
@@ -60,7 +79,12 @@ private enum class Capability(val wire: String) {
     CONTACTS("contacts"),
     SMS("sms"),
     PHOTOS("photos"),
-    NOTIFICATIONS("notifications_read");
+    NOTIFICATIONS("notifications_read"),
+
+    /// 定位（**只要大致位置**）—— 天气/日出日落这类「城市级」用途。
+    /// ⚠️ 只声明 ACCESS_COARSE_LOCATION ⇒ Android 12+ 用户只会看到「大致位置」
+    /// ⇒ ⇒ 不会因为我们想要一个城市名就要到「精确位置」。
+    LOCATION("location");
 
     companion object {
         fun fromWire(value: String?): Capability? = values().firstOrNull { it.wire == value }
@@ -449,6 +473,7 @@ class DeviceDataBridge(
         "copyMediaToAppFiles" -> copyMediaToAppFiles(args)
         "notificationsAccessGranted" -> Outcome.Ok(DeviceNotificationListener.isAccessGranted(context))
         "readNotifications" -> readNotifications(args)
+        "getCurrentLocation" -> getCurrentLocation()
         else -> {
             AppLog.w(TAG, "未知的方法：$method")
             Outcome.Err(ERROR_DEVICE_DATA, "Unsupported method: $method", null)
@@ -471,6 +496,148 @@ class DeviceDataBridge(
     private fun postToMain(block: () -> Unit) {
         Handler(Looper.getMainLooper()).post(block)
     }
+
+    /// **读当前大致位置**（一次定位，不持续跟踪）。
+    ///
+    /// ## 为什么这一层只回坐标（2026-12-09 复核）
+    /// 这一层是**原生桥** ⇒ ⇒ 只搬设备自己拿到的定位 ⇒ ⇒ 城市名是**网络
+    /// 那一层**的事（设备直连的免密钥上游，
+    /// `services/location/reverse_geocode_client.dart`）⇒ ⇒ 坐标与城市名
+    /// **分属两层**，不许在原生层混着做。
+    /// ⚠️ 2026-12-08 那条「逆地理要 250–300 MB 边界数据」**只挡得住离线本地方案**
+    /// ⇒ ⇒ 那一格已经补上（客户端直连、免密钥）。
+    ///
+    /// ## 结果形状
+    /// `{ latitude, longitude, accuracyMeters, timestampMs, provider, stale }`
+    ///
+    /// - `stale = true` ⇒ 这次没拿到新定位，回的是 10 分钟内的缓存
+    ///   ⇒ ⇒ 城市级用途仍可用，但**不许**把它说成「刚刚定位」。
+    /// - 拿不到 ⇒ `LOCATION_UNAVAILABLE`（**不编坐标**，也不退化成猜城市）。
+    private fun getCurrentLocation(): Outcome {
+        // ⚠️ 与其它能力同一条纪律：碰系统之前**先查权限**（fail-closed）。
+        val denied = missingPermission(Capability.LOCATION)
+        if (denied != null) return Outcome.Err(ERROR_PERMISSION_DENIED, denied, null)
+
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            ?: return Outcome.Err(ERROR_LOCATION_UNAVAILABLE, "LocationManager 不可用", null)
+
+        val now = System.currentTimeMillis()
+        val last = freshestLastKnown(lm)
+        if (last != null && now - last.time <= LOCATION_FIX_MAX_AGE_MS) {
+            // 缓存够新 ⇒ 不必等网络/卫星（省电、也更快）。
+            return Outcome.Ok(locationPayload(last, stale = false))
+        }
+
+        val fresh = requestSingleFix(lm)
+        if (fresh != null) return Outcome.Ok(locationPayload(fresh, stale = false))
+        if (last != null) return Outcome.Ok(locationPayload(last, stale = true))
+        return Outcome.Err(
+            ERROR_LOCATION_UNAVAILABLE,
+            "拿不到位置：请确认系统定位已开启，并且本应用有「大致位置」权限",
+            null,
+        )
+    }
+
+    /// 各 provider 的**最近一次已知位置**里最新的那一条（没有 ⇒ null）。
+    private fun freshestLastKnown(lm: LocationManager): Location? {
+        var best: Location? = null
+        for (provider in listOf(
+            LocationManager.NETWORK_PROVIDER,
+            LocationManager.GPS_PROVIDER,
+            LocationManager.PASSIVE_PROVIDER,
+        )) {
+            val enabled = try {
+                lm.isProviderEnabled(provider)
+            } catch (e: Exception) {
+                false
+            }
+            if (!enabled) continue
+            val fix = try {
+                lm.getLastKnownLocation(provider)
+            } catch (e: Exception) {
+                null
+            } ?: continue
+            if (best == null || fix.time > best.time) best = fix
+        }
+        return best
+    }
+
+    /// 等**一次**定位（最多 [LOCATION_FIX_TIMEOUT_MS]）。
+    ///
+    /// ⚠️ 这里在 `Dispatchers.IO` 上阻塞等 ⇒ ⇒ 不卡主线程。
+    /// API 30+ 走 `getCurrentLocation`（官方推荐的单次定位）；更老的系统走
+    /// `requestSingleUpdate`（已弃用但可用 —— minSdk 24 必须留这一条）。
+    private fun requestSingleFix(lm: LocationManager): Location? {
+        val provider = listOf(
+            LocationManager.NETWORK_PROVIDER,
+            LocationManager.GPS_PROVIDER,
+            LocationManager.PASSIVE_PROVIDER,
+        ).firstOrNull {
+            try {
+                lm.isProviderEnabled(it)
+            } catch (e: Exception) {
+                false
+            }
+        } ?: return null
+
+        val latch = CountDownLatch(1)
+        val holder = arrayOfNulls<Location>(1)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            var signal: CancellationSignal? = null
+            try {
+                signal = CancellationSignal()
+                lm.getCurrentLocation(provider, signal, ContextCompat.getMainExecutor(context)) { fix ->
+                    if (fix != null && holder[0] == null) holder[0] = fix
+                    latch.countDown()
+                }
+                latch.await(LOCATION_FIX_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            } catch (e: Exception) {
+                AppLog.w(TAG, "单次定位失败（" + provider + "）：" + e.message)
+            } finally {
+                // 超时后取消：别让一个迟到的回调在别处已经答完之后才落下来。
+                signal?.cancel()
+            }
+            return holder[0]
+        }
+
+        val listener = object : android.location.LocationListener {
+            override fun onLocationChanged(fix: Location) {
+                if (holder[0] == null) holder[0] = fix
+                latch.countDown()
+            }
+
+            override fun onProviderDisabled(provider: String) {
+                latch.countDown()
+            }
+        }
+        try {
+            @Suppress("DEPRECATION")
+            lm.requestSingleUpdate(provider, listener, Looper.getMainLooper())
+            latch.await(LOCATION_FIX_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        } catch (e: Exception) {
+            AppLog.w(TAG, "单次定位失败（" + provider + "）：" + e.message)
+        } finally {
+            @Suppress("DEPRECATION")
+            try {
+                lm.removeUpdates(listener)
+            } catch (e: Exception) {
+                // provider 已经没了 —— 没什么可清的。
+            }
+        }
+        return holder[0]
+    }
+
+    /// 一次定位 → 回给 Dart 的形状（**字段名与 Dart 侧一字不差**）。
+    private fun locationPayload(fix: Location, stale: Boolean): Map<String, Any?> = mapOf(
+        "latitude" to fix.latitude,
+        "longitude" to fix.longitude,
+        // ⚠️ 有些 provider 不给精度 ⇒ 回 null，**不编一个数**。
+        "accuracyMeters" to if (fix.hasAccuracy()) fix.accuracy else null,
+        "timestampMs" to fix.time,
+        "provider" to fix.provider,
+        "stale" to stale,
+    )
 
     // ─────────────────────────────────────────────────────────────
     // 权限
@@ -496,6 +663,8 @@ class DeviceDataBridge(
         // 通知使用权不是运行时权限 —— 没有「权限串」⇒ 空列表；
         // 真正的授权判定在 missingPermission 里特判（查「通知使用权」服务开关）。
         Capability.NOTIFICATIONS -> emptyList()
+        // ⚠️ 只问**大致位置**：天气只需要城市级精度 ⇒ ⇒ 不申请 ACCESS_FINE_LOCATION。
+        Capability.LOCATION -> listOf(Manifest.permission.ACCESS_COARSE_LOCATION)
         Capability.PHOTOS ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 listOf(Manifest.permission.READ_MEDIA_IMAGES)

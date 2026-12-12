@@ -3,6 +3,13 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
 
+    <!-- 定位（2026-12-08）—— **只要「大致位置」**。
+         ⚠️ 为什么不要 ACCESS_FINE_LOCATION：天气 / 日出日落这类用途只需要
+         城市级精度（±几公里），而 Android 12+ 的「精确位置」对用户是更重的授权
+         ⇒ ⇒ 不为了一个城市名去要精确位置。
+         ⚠️ 声明 ≠ 授予 —— 运行期仍然要用户在系统弹窗里批（见 DeviceDataBridge）。 -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+
     <!-- 设备能力（2026-11-03）—— 日历 / 联系人 / 短信 / 相册。
          ⚠️ 每一项**单独声明、单独申请**：Android 的日历权限分
          READ_CALENDAR（读）与 WRITE_CALENDAR（写），而
@@ -156,6 +163,54 @@
             android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
             android:foregroundServiceType="dataSync"
             android:exported="false"/>
+
+        <!-- 「影」作为系统**数字助理**（2026-12-09）—— 让影能出现在
+             Android 的「默认数字助理应用程序」选择器里，并被设为默认。
+             ⚠️ **三个服务缺一不可**（AOSP `VoiceInteractionServiceInfo` 的
+             解析器逐字要求）：`VoiceInteractionService`（声明本身 ＋
+             `android.voice_interaction` 那份契约）、`VoiceInteractionSessionService`
+             （host 会话）、`RecognitionService`（`android.speech` 那份契约）
+             ⇒ ⇒ **少任何一个 ⇒ 整条 voice-interaction 声明作废**
+             ⇒ ⇒ 连「能出现在选择器里」都做不到。
+             ⚠️ `android:supportsAssist="true"` 在 `res/xml/interaction_service.xml`
+             里 —— 那是 ASSISTANT 角色的**显式标志**（AOSP `roles.xml` 明写）。
+             ⚠️ `android:exported="true"` 是 targetSdk 31+ 的硬要求
+             （带 intent-filter 的组件必须显式声明）⇒ ⇒ 漏了直接构建红。
+             ⚠️ **会话服务跑在主进程**（Flutter 引擎在这儿）⇒ ⇒ 下一刀的
+             「会话编排下沉」要把它挪进 `:interactor`，那时候引擎不在那儿
+             ⇒ ⇒ 那一格是下一刀的真难点。 -->
+        <service
+            android:name="com.ibloc.shadow.assistant.ShadowVoiceInteractionService"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_VOICE_INTERACTION"
+            android:process=":interactor"
+            android:exported="true">
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/interaction_service" />
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name="com.ibloc.shadow.assistant.ShadowVoiceInteractionSessionService"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_VOICE_INTERACTION"
+            android:exported="true" />
+
+        <service
+            android:name="com.ibloc.shadow.assistant.ShadowRecognitionService"
+            android:label="@string/app_name"
+            android:exported="true">
+            <meta-data
+                android:name="android.speech"
+                android:resource="@xml/recognition_service" />
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

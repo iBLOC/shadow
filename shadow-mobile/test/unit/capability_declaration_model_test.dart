@@ -127,7 +127,9 @@ void main() {
       // （intent_send_email / intent_create_contact /
       // intent_create_calendar_event / intent_show_on_map /
       // intent_open_wifi_settings）⇒ ⇒ 再 +5 ⇒ ⇒ 数目跟着工具走。
-      expect(checked, 21, reason: '**每一个**能力工具都要被这一格点到');
+      // ⚠️ **22**（2026-12-08）：`get_current_location` 加进来
+      // （location 那一档）⇒ ⇒ 再 +1 ⇒ ⇒ 数目跟着工具走。
+      expect(checked, 22, reason: '**每一个**能力工具都要被这一格点到');
       expect(
         covered,
         {
@@ -140,8 +142,9 @@ void main() {
           'media_generate',
           'mobile_use',
           'intent_action',
+          'location',
         },
-        reason: '八档能力都要在 tools 数组里向模型说清「要哪一档」',
+        reason: '九档能力都要在 tools 数组里向模型说清「要哪一档」',
       );
     });
 

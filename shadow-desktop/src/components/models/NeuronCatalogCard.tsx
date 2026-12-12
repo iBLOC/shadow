@@ -50,6 +50,15 @@ export function NeuronCatalogCard({ entry }: { entry: NeuronCatalogEntry }) {
   // 目录是空的（size_bytes=0／file_count=0）⇒ ⇒ 绿勾会说假话。
   const onDisk = neuronCatalogOnDisk(entry);
 
+  // ⚠️⚠️ **「这一族引擎没编进这一版产物」⇒ ⇒ 据实说不行**（2026-12-08
+  // 「WeVisOne 注册失败」那一刀，桌面端同日补齐）—— 目录面自带
+  // `supported: false` ＋ 人话理由（**编译期事实**：那一族引擎编没编进来）
+  // ⇒ ⇒ 界面上必须说出来 ⇒ ⇒ 否则用户下载完 10 GB 才发现起不来。
+  //
+  // ⚠️ **undefined ＝ 端脑没给这一列**（老端脑）⇒ ⇒ 照旧（判不了 ≠ 判成不行）。
+  const notSupportedHere = entry.supported === false;
+  const notSupportedReason = (entry.unsupported_reason ?? '').trim();
+
   const start = useCallback(async () => {
     if (!entry.default_repo) return;
     setStarting(true);
@@ -79,6 +88,12 @@ export function NeuronCatalogCard({ entry }: { entry: NeuronCatalogEntry }) {
               ) : (
                 <Badge variant="secondary">{t('neuronCatalog.notDownloaded')}</Badge>
               )}
+              {/* ⚠️⚠️ **「已下载」与「本机跑不动」两件可以同时为真** —— 权重在
+                  盘上、那一族引擎却没编进这一版产物 ⇒ ⇒ 两件都说（不许用一件
+                  顶掉另一件 ⇒ ⇒ 顶掉＝把一个事实说成另一个事实）。 */}
+              {notSupportedHere && (
+                <Badge variant="destructive">{t('neuronCatalog.notSupportedOnDevice')}</Badge>
+              )}
             </CardTitle>
             <CardDescription>
               {capabilityLabel ? `${capabilityLabel} · ` : ''}
@@ -92,6 +107,18 @@ export function NeuronCatalogCard({ entry }: { entry: NeuronCatalogEntry }) {
           <code className="text-xs text-muted-foreground block break-all">{entry.default_repo}</code>
         )}
         {error && <div className="text-xs text-destructive break-all">{error}</div>}
+        {/* ⚠️⚠️ **据实说「本机跑不动」** —— 理由是**大脑的原话**（不许自己编一句：
+        //   编的那句会把「没编进来」说成「内存不够」⇒ ⇒ 把一个事实说成另一个事实）。 */}
+        {notSupportedHere && (
+          <div className="text-xs text-destructive break-all space-y-1">
+            <div>
+              {notSupportedReason
+                ? t('neuronCatalog.engineNotBuiltReason', { reason: notSupportedReason })
+                : t('neuronCatalog.notSupportedOnDevice')}
+            </div>
+            <div className="text-muted-foreground">{t('neuronCatalog.notSupportedHint')}</div>
+          </div>
+        )}
         {!onDisk && entry.default_repo && (
           <Button onClick={() => void start()} disabled={starting} icon={
             starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />
@@ -215,6 +242,21 @@ export async function registerAsrEngineIfNeeded(
       `[neuron] 不注册 ASR 引擎（条目没带可用的 asr 能力词／engine_impl）(${entry.id})`,
     );
     return { registered: false };
+  }
+  // ⚠️⚠️ **目录面说「这一族引擎没编进这一版产物」⇒ ⇒ 先拒绝、说原因**
+  // （2026-12-08「WeVisOne 注册失败」那一刀，桌面端同日补齐）—— 注册面
+  // 对那一族引擎**必定 500**（「Invalid ASR engine: unknown AsrImpl: …」）
+  // ⇒ ⇒ 去撞它就是**故意制造一个注定失败的请求** ⇒ ⇒ 不许撞。
+  //
+  // ⚠️ **判不了（`supported` 缺席）⇒ ⇒ 照旧去注册**（「不判」≠「判成不行」）。
+  if (entry.supported === false) {
+    const reason =
+      (entry.unsupported_reason ?? '').trim() ||
+      "this device's build does not include the engine this model needs";
+    console.warn(
+      `[neuron] 不注册（目录面说这一族引擎没编进这一版产物）(${entry.id}): ${reason}`,
+    );
+    return { registered: false, error: reason };
   }
   const engine = (entry.engine_impl ?? '').trim();
   const modelId = entry.id.includes('/')

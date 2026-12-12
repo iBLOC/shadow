@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  「影」的**语音交互契约**（2026-12-09）—— AOSP 的
+  `VoiceInteractionServiceInfo` 解析器逐字要求：
+  - 根标签必须是 `voice-interaction-service`（别的名字 ⇒ 整个声明作废）；
+  - `sessionService` 与 `recognitionService` **两个都必须有**
+    —— 缺任何一个 ⇒ 解析器置 `mParseError` ⇒ ⇒ 整条 voice-interaction
+    声明作废 ⇒ ⇒ **连「影能出现在系统选择器里」都做不到**
+    ⇒ ⇒ 所以 `recognitionService` 不是可选项；
+  - `supportsAssist="true"` 是 ASSISTANT 角色的**显式标志**
+    （AOSP `roles.xml` 明写：always-on 那条腿要求「app 有显式标志表明
+    该 service 能处理 assist 动作」）⇒ ⇒ 没有它 ⇒ ⇒ 影不在候选名单里。
+
+  ⚠️ **这个文件就是门槛判据本身** ⇒ ⇒ 改坏了 ⇒ ⇒ 影从系统选择器里消失
+  ⇒ ⇒ 所以有 JVM 单测逐字钉着它
+  （`src/test/java/com/ibloc/shadow/assistant/VoiceInteractionContractTest.kt`）。
+-->
+<voice-interaction-service
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="com.ibloc.shadow.assistant.ShadowVoiceInteractionSessionService"
+    android:recognitionService="com.ibloc.shadow.assistant.ShadowRecognitionService"
+    android:settingsActivity="com.ibloc.shadow.MainActivity"
+    android:supportsAssist="true" />

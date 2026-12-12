@@ -1,0 +1,1810 @@
+{
+  "generatedBy": "scripts/probe-model-scope-gguf-availability.mjs",
+  "source": "ModelScope API（https://modelscope.cn/api/v1）",
+  "fetchedAt": "2026-12-10",
+  "note": "「有没有现成 GGUF」＝**文件级事实**（仓的文件列表里有没有 .gguf）；查不到 ≠ 不存在 ⇒ ⇒ 覆盖面以本表为准",
+  "models": [
+    {
+      "id": "qwen2.5-0.5b",
+      "engineImpl": "candle",
+      "runtimeOnly": false,
+      "sources": [
+        "Qwen/Qwen2.5-0.5B-Instruct",
+        "Qwen/Qwen2.5-0.5B-Instruct"
+      ]
+    },
+    {
+      "id": "qwen3-0.6b",
+      "engineImpl": "candle",
+      "runtimeOnly": false,
+      "sources": [
+        "Qwen/Qwen3-0.6B",
+        "Qwen/Qwen3-0.6B"
+      ]
+    },
+    {
+      "id": "minicpm5-1b",
+      "engineImpl": "candle",
+      "runtimeOnly": false,
+      "sources": [
+        "OpenBMB/MiniCPM5-1B"
+      ]
+    },
+    {
+      "id": "minicpm5-2b",
+      "engineImpl": "candle",
+      "runtimeOnly": false,
+      "sources": [
+        "OpenBMB/MiniCPM5-2B",
+        "openbmb/MiniCPM5-2B"
+      ]
+    },
+    {
+      "id": "llama-3-8b",
+      "engineImpl": "candle",
+      "runtimeOnly": false,
+      "sources": [
+        "meta-llama/Meta-Llama-3-8B"
+      ]
+    },
+    {
+      "id": "phi-3-mini",
+      "engineImpl": "candle",
+      "runtimeOnly": false,
+      "sources": [
+        "microsoft/Phi-3-mini-4k-instruct"
+      ]
+    },
+    {
+      "id": "mistral-7b",
+      "engineImpl": "candle",
+      "runtimeOnly": false,
+      "sources": [
+        "mistralai/Mistral-7B-Instruct-v0.3"
+      ]
+    },
+    {
+      "id": "chatglm-3-6b",
+      "engineImpl": "candle",
+      "runtimeOnly": false,
+      "sources": [
+        "THUDM/chatglm3-6b"
+      ]
+    },
+    {
+      "id": "whisper-base",
+      "engineImpl": "candle",
+      "runtimeOnly": false,
+      "sources": [
+        "openai/whisper-base"
+      ]
+    },
+    {
+      "id": "whisper-tiny",
+      "engineImpl": "candle",
+      "runtimeOnly": false,
+      "sources": [
+        "openai/whisper-tiny"
+      ]
+    },
+    {
+      "id": "whisper-small",
+      "engineImpl": "candle",
+      "runtimeOnly": false,
+      "sources": [
+        "openai/whisper-small"
+      ]
+    },
+    {
+      "id": "whisper-medium",
+      "engineImpl": "candle",
+      "runtimeOnly": false,
+      "sources": [
+        "openai/whisper-medium"
+      ]
+    },
+    {
+      "id": "whisper-large-v3",
+      "engineImpl": "candle",
+      "runtimeOnly": false,
+      "sources": [
+        "openai/whisper-large-v3"
+      ]
+    },
+    {
+      "id": "sensevoice-small",
+      "engineImpl": "sherpa",
+      "runtimeOnly": false,
+      "sources": []
+    },
+    {
+      "id": "qwen3-asr-0.6b",
+      "engineImpl": "llamacpp",
+      "runtimeOnly": false,
+      "sources": [
+        "ggml-org/Qwen3-ASR-0.6B-GGUF"
+      ]
+    },
+    {
+      "id": "bge-reranker-base",
+      "engineImpl": "candle",
+      "runtimeOnly": false,
+      "sources": [
+        "BAAI/bge-reranker-base",
+        "BAAI/bge-reranker-base"
+      ]
+    },
+    {
+      "id": "mxbai-rerank-base-v2",
+      "engineImpl": "mxbai",
+      "runtimeOnly": false,
+      "sources": [
+        "mixedbread-ai/mxbai-rerank-base-v2"
+      ]
+    },
+    {
+      "id": "jina-reranker-base-v2",
+      "engineImpl": "jina",
+      "runtimeOnly": false,
+      "sources": [
+        "jinaai/jina-reranker-v2-base-multilingual"
+      ]
+    },
+    {
+      "id": "all-minilm-l6-v2",
+      "engineImpl": "candle",
+      "runtimeOnly": false,
+      "sources": [
+        "sentence-transformers/all-MiniLM-L6-v2"
+      ]
+    },
+    {
+      "id": "bge-base-en-v1.5",
+      "engineImpl": "candle",
+      "runtimeOnly": false,
+      "sources": [
+        "BAAI/bge-base-en-v1.5"
+      ]
+    },
+    {
+      "id": "e5-base-v2",
+      "engineImpl": "candle",
+      "runtimeOnly": false,
+      "sources": [
+        "intfloat/e5-base-v2"
+      ]
+    },
+    {
+      "id": "gte-base",
+      "engineImpl": "candle",
+      "runtimeOnly": false,
+      "sources": [
+        "thenlper/gte-base"
+      ]
+    },
+    {
+      "id": "embeddinggemma-2",
+      "engineImpl": "gemma2",
+      "runtimeOnly": false,
+      "sources": [
+        "google/embeddinggemma-2",
+        "google/embeddinggemma-2"
+      ]
+    },
+    {
+      "id": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "engineImpl": "llamacpp",
+      "runtimeOnly": false,
+      "sources": [
+        "Qwen/Qwen3-Embedding-0.6B-GGUF",
+        "Qwen/Qwen3-Embedding-0.6B-GGUF"
+      ]
+    },
+    {
+      "id": "lainsoykaf/WeMM-Embedding-2B-GGUF",
+      "engineImpl": "llamacpp",
+      "runtimeOnly": false,
+      "sources": [
+        "lainsoykaf/WeMM-Embedding-2B-GGUF"
+      ]
+    },
+    {
+      "id": "voxcpm-0.5b",
+      "engineImpl": "burn",
+      "runtimeOnly": false,
+      "sources": [
+        "openbmb/VoxCPM-0.5B"
+      ]
+    },
+    {
+      "id": "voxcpm-1.5",
+      "engineImpl": "burn",
+      "runtimeOnly": false,
+      "sources": [
+        "OpenBMB/VoxCPM1.5",
+        "openbmb/VoxCPM1.5"
+      ]
+    },
+    {
+      "id": "voxcpm2",
+      "engineImpl": "burn",
+      "runtimeOnly": false,
+      "sources": [
+        "OpenBMB/VoxCPM2",
+        "openbmb/VoxCPM2"
+      ]
+    },
+    {
+      "id": "vits-zh-aishell3",
+      "engineImpl": "sherpa",
+      "runtimeOnly": false,
+      "sources": [
+        "csukuangfj/vits-zh-aishell3"
+      ]
+    },
+    {
+      "id": "vits-melo-tts-zh_en",
+      "engineImpl": "sherpa",
+      "runtimeOnly": false,
+      "sources": [
+        "csukuangfj/vits-melo-tts-zh_en"
+      ]
+    },
+    {
+      "id": "vits-zh-hf-fanchen-C",
+      "engineImpl": "sherpa",
+      "runtimeOnly": false,
+      "sources": [
+        "csukuangfj/vits-zh-hf-fanchen-C"
+      ]
+    },
+    {
+      "id": "silero-vad",
+      "engineImpl": "sherpa",
+      "runtimeOnly": false,
+      "sources": [
+        "csukuangfj/vad"
+      ]
+    },
+    {
+      "id": "moss-image",
+      "engineImpl": "moss-image",
+      "runtimeOnly": false,
+      "sources": [
+        "OpenMOSS-Team/MOSS-Image-Base",
+        "OpenMOSS-Team/MOSS-Image-Base"
+      ]
+    },
+    {
+      "id": "yolov8n",
+      "engineImpl": "ort",
+      "runtimeOnly": false,
+      "sources": [
+        "Ultralytics/YOLOv8:yolov8n.pt"
+      ]
+    },
+    {
+      "id": "yolov8s",
+      "engineImpl": "ort",
+      "runtimeOnly": false,
+      "sources": [
+        "Ultralytics/YOLOv8:yolov8s.pt"
+      ]
+    },
+    {
+      "id": "yolov11n",
+      "engineImpl": "ort",
+      "runtimeOnly": false,
+      "sources": [
+        "Ultralytics/YOLO11:yolo11n.pt"
+      ]
+    },
+    {
+      "id": "rtdetr-r50",
+      "engineImpl": "ort",
+      "runtimeOnly": false,
+      "sources": [
+        "PekingU/rtdetr_r50vd"
+      ]
+    },
+    {
+      "id": "detr-resnet50",
+      "engineImpl": "ort",
+      "runtimeOnly": false,
+      "sources": [
+        "facebook/detr-resnet-50"
+      ]
+    },
+    {
+      "id": "rf-detr-base",
+      "engineImpl": "ort",
+      "runtimeOnly": false,
+      "sources": [
+        "Roboflow/rf-detr-base"
+      ]
+    },
+    {
+      "id": "rf-detr-large",
+      "engineImpl": "ort",
+      "runtimeOnly": false,
+      "sources": [
+        "Roboflow/rf-detr-large"
+      ]
+    },
+    {
+      "id": "ppocrv5-mobile",
+      "engineImpl": "paddle-ocr",
+      "runtimeOnly": true,
+      "sources": []
+    },
+    {
+      "id": "ppocrv5-server",
+      "engineImpl": "paddle-ocr",
+      "runtimeOnly": true,
+      "sources": []
+    },
+    {
+      "id": "ppocrv6-medium",
+      "engineImpl": "paddle-ocr",
+      "runtimeOnly": true,
+      "sources": []
+    },
+    {
+      "id": "microsoft/Mage-VL",
+      "engineImpl": "mage_vl",
+      "runtimeOnly": false,
+      "sources": [
+        "microsoft/Mage-VL"
+      ]
+    },
+    {
+      "id": "gemma3-1b",
+      "engineImpl": "litert",
+      "runtimeOnly": false,
+      "sources": [
+        "litert-community/Gemma3-1B-IT"
+      ]
+    },
+    {
+      "id": "phi-4-mini",
+      "engineImpl": "litert",
+      "runtimeOnly": false,
+      "sources": [
+        "litert-community/Phi-4-mini-instruct"
+      ]
+    },
+    {
+      "id": "qwen2.5-1.5b",
+      "engineImpl": "litert",
+      "runtimeOnly": false,
+      "sources": [
+        "litert-community/Qwen2.5-1.5B-Instruct"
+      ]
+    },
+    {
+      "id": "Qwen/Qwen3-0.6B",
+      "engineImpl": "mistralrs",
+      "runtimeOnly": false,
+      "sources": [
+        "Qwen/Qwen3-0.6B"
+      ]
+    },
+    {
+      "id": "Qwen/Qwen3.5-4B",
+      "engineImpl": "mistralrs",
+      "runtimeOnly": false,
+      "sources": [
+        "Qwen/Qwen3.5-4B"
+      ]
+    },
+    {
+      "id": "Qwen/Qwen3.8-27B",
+      "engineImpl": "mistralrs",
+      "runtimeOnly": false,
+      "sources": [
+        "Qwen/Qwen3.8-27B"
+      ]
+    },
+    {
+      "id": "tencent/WeVisOne-VL-2B",
+      "engineImpl": "mistralrs",
+      "runtimeOnly": false,
+      "sources": [
+        "tencent/WeVisOne-VL-2B"
+      ]
+    },
+    {
+      "id": "tencent/WeVisOne-VL-4B",
+      "engineImpl": "mistralrs",
+      "runtimeOnly": false,
+      "sources": [
+        "tencent/WeVisOne-VL-4B"
+      ]
+    },
+    {
+      "id": "Qwen/Qwen3.8-Flash-Next",
+      "engineImpl": "mistralrs",
+      "runtimeOnly": false,
+      "sources": [
+        "Qwen/Qwen3.8-Flash-Next"
+      ]
+    },
+    {
+      "id": "unsloth/Qwen3.8-Flash-Next-GGUF",
+      "engineImpl": "llamacpp",
+      "runtimeOnly": true,
+      "sources": []
+    }
+  ],
+  "conclusions": [
+    {
+      "id": "qwen2.5-0.5b",
+      "engineImpl": "candle",
+      "sources": [
+        "Qwen/Qwen2.5-0.5B-Instruct",
+        "Qwen/Qwen2.5-0.5B-Instruct"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 Qwen/Qwen2.5-0.5B-Instruct、Qwen/Qwen2.5-0.5B-Instruct"
+    },
+    {
+      "id": "qwen3-0.6b",
+      "engineImpl": "candle",
+      "sources": [
+        "Qwen/Qwen3-0.6B",
+        "Qwen/Qwen3-0.6B"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 Qwen/Qwen3-0.6B、Qwen/Qwen3-0.6B"
+    },
+    {
+      "id": "minicpm5-1b",
+      "engineImpl": "candle",
+      "sources": [
+        "OpenBMB/MiniCPM5-1B"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 OpenBMB/MiniCPM5-1B"
+    },
+    {
+      "id": "minicpm5-2b",
+      "engineImpl": "candle",
+      "sources": [
+        "OpenBMB/MiniCPM5-2B",
+        "openbmb/MiniCPM5-2B"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 OpenBMB/MiniCPM5-2B、openbmb/MiniCPM5-2B"
+    },
+    {
+      "id": "llama-3-8b",
+      "engineImpl": "candle",
+      "sources": [
+        "meta-llama/Meta-Llama-3-8B"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "phi-3-mini",
+      "engineImpl": "candle",
+      "sources": [
+        "microsoft/Phi-3-mini-4k-instruct"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 microsoft/Phi-3-mini-4k-instruct"
+    },
+    {
+      "id": "mistral-7b",
+      "engineImpl": "candle",
+      "sources": [
+        "mistralai/Mistral-7B-Instruct-v0.3"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 mistralai/Mistral-7B-Instruct-v0.3"
+    },
+    {
+      "id": "chatglm-3-6b",
+      "engineImpl": "candle",
+      "sources": [
+        "THUDM/chatglm3-6b"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "whisper-base",
+      "engineImpl": "candle",
+      "sources": [
+        "openai/whisper-base"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "whisper-tiny",
+      "engineImpl": "candle",
+      "sources": [
+        "openai/whisper-tiny"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "whisper-small",
+      "engineImpl": "candle",
+      "sources": [
+        "openai/whisper-small"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "whisper-medium",
+      "engineImpl": "candle",
+      "sources": [
+        "openai/whisper-medium"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "whisper-large-v3",
+      "engineImpl": "candle",
+      "sources": [
+        "openai/whisper-large-v3"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "sensevoice-small",
+      "engineImpl": "sherpa",
+      "sources": [],
+      "verdict": "no-source",
+      "detail": "没有登记任何拉取源 ⇒ ⇒ 要用户自己把盘摆好"
+    },
+    {
+      "id": "qwen3-asr-0.6b",
+      "engineImpl": "llamacpp",
+      "sources": [
+        "ggml-org/Qwen3-ASR-0.6B-GGUF"
+      ],
+      "verdict": "pullable-with-gguf",
+      "ggufRepos": [
+        "ggml-org/Qwen3-ASR-0.6B-GGUF"
+      ],
+      "detail": "默认源命中 ggml-org/Qwen3-ASR-0.6B-GGUF（含 .gguf）"
+    },
+    {
+      "id": "bge-reranker-base",
+      "engineImpl": "candle",
+      "sources": [
+        "BAAI/bge-reranker-base",
+        "BAAI/bge-reranker-base"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 BAAI/bge-reranker-base、BAAI/bge-reranker-base"
+    },
+    {
+      "id": "mxbai-rerank-base-v2",
+      "engineImpl": "mxbai",
+      "sources": [
+        "mixedbread-ai/mxbai-rerank-base-v2"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 mixedbread-ai/mxbai-rerank-base-v2"
+    },
+    {
+      "id": "jina-reranker-base-v2",
+      "engineImpl": "jina",
+      "sources": [
+        "jinaai/jina-reranker-v2-base-multilingual"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 jinaai/jina-reranker-v2-base-multilingual"
+    },
+    {
+      "id": "all-minilm-l6-v2",
+      "engineImpl": "candle",
+      "sources": [
+        "sentence-transformers/all-MiniLM-L6-v2"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 sentence-transformers/all-MiniLM-L6-v2"
+    },
+    {
+      "id": "bge-base-en-v1.5",
+      "engineImpl": "candle",
+      "sources": [
+        "BAAI/bge-base-en-v1.5"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 BAAI/bge-base-en-v1.5"
+    },
+    {
+      "id": "e5-base-v2",
+      "engineImpl": "candle",
+      "sources": [
+        "intfloat/e5-base-v2"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 intfloat/e5-base-v2"
+    },
+    {
+      "id": "gte-base",
+      "engineImpl": "candle",
+      "sources": [
+        "thenlper/gte-base"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "embeddinggemma-2",
+      "engineImpl": "gemma2",
+      "sources": [
+        "google/embeddinggemma-2",
+        "google/embeddinggemma-2"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 google/embeddinggemma-2、google/embeddinggemma-2"
+    },
+    {
+      "id": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "engineImpl": "llamacpp",
+      "sources": [
+        "Qwen/Qwen3-Embedding-0.6B-GGUF",
+        "Qwen/Qwen3-Embedding-0.6B-GGUF"
+      ],
+      "verdict": "pullable-with-gguf",
+      "ggufRepos": [
+        "Qwen/Qwen3-Embedding-0.6B-GGUF",
+        "Qwen/Qwen3-Embedding-0.6B-GGUF"
+      ],
+      "detail": "默认源命中 Qwen/Qwen3-Embedding-0.6B-GGUF、Qwen/Qwen3-Embedding-0.6B-GGUF（含 .gguf）"
+    },
+    {
+      "id": "lainsoykaf/WeMM-Embedding-2B-GGUF",
+      "engineImpl": "llamacpp",
+      "sources": [
+        "lainsoykaf/WeMM-Embedding-2B-GGUF"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "voxcpm-0.5b",
+      "engineImpl": "burn",
+      "sources": [
+        "openbmb/VoxCPM-0.5B"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 openbmb/VoxCPM-0.5B"
+    },
+    {
+      "id": "voxcpm-1.5",
+      "engineImpl": "burn",
+      "sources": [
+        "OpenBMB/VoxCPM1.5",
+        "openbmb/VoxCPM1.5"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 OpenBMB/VoxCPM1.5、openbmb/VoxCPM1.5"
+    },
+    {
+      "id": "voxcpm2",
+      "engineImpl": "burn",
+      "sources": [
+        "OpenBMB/VoxCPM2",
+        "openbmb/VoxCPM2"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 OpenBMB/VoxCPM2、openbmb/VoxCPM2"
+    },
+    {
+      "id": "vits-zh-aishell3",
+      "engineImpl": "sherpa",
+      "sources": [
+        "csukuangfj/vits-zh-aishell3"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "vits-melo-tts-zh_en",
+      "engineImpl": "sherpa",
+      "sources": [
+        "csukuangfj/vits-melo-tts-zh_en"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "vits-zh-hf-fanchen-C",
+      "engineImpl": "sherpa",
+      "sources": [
+        "csukuangfj/vits-zh-hf-fanchen-C"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "silero-vad",
+      "engineImpl": "sherpa",
+      "sources": [
+        "csukuangfj/vad"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "moss-image",
+      "engineImpl": "moss-image",
+      "sources": [
+        "OpenMOSS-Team/MOSS-Image-Base",
+        "OpenMOSS-Team/MOSS-Image-Base"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "yolov8n",
+      "engineImpl": "ort",
+      "sources": [
+        "Ultralytics/YOLOv8:yolov8n.pt"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "yolov8s",
+      "engineImpl": "ort",
+      "sources": [
+        "Ultralytics/YOLOv8:yolov8s.pt"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "yolov11n",
+      "engineImpl": "ort",
+      "sources": [
+        "Ultralytics/YOLO11:yolo11n.pt"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "rtdetr-r50",
+      "engineImpl": "ort",
+      "sources": [
+        "PekingU/rtdetr_r50vd"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "detr-resnet50",
+      "engineImpl": "ort",
+      "sources": [
+        "facebook/detr-resnet-50"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 facebook/detr-resnet-50"
+    },
+    {
+      "id": "rf-detr-base",
+      "engineImpl": "ort",
+      "sources": [
+        "Roboflow/rf-detr-base"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "rf-detr-large",
+      "engineImpl": "ort",
+      "sources": [
+        "Roboflow/rf-detr-large"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "ppocrv5-mobile",
+      "engineImpl": "paddle-ocr",
+      "sources": [],
+      "verdict": "runtime-only",
+      "detail": "仓里有意不走一键拉 ⇒ ⇒ 「拉不到」不是缺陷"
+    },
+    {
+      "id": "ppocrv5-server",
+      "engineImpl": "paddle-ocr",
+      "sources": [],
+      "verdict": "runtime-only",
+      "detail": "仓里有意不走一键拉 ⇒ ⇒ 「拉不到」不是缺陷"
+    },
+    {
+      "id": "ppocrv6-medium",
+      "engineImpl": "paddle-ocr",
+      "sources": [],
+      "verdict": "runtime-only",
+      "detail": "仓里有意不走一键拉 ⇒ ⇒ 「拉不到」不是缺陷"
+    },
+    {
+      "id": "microsoft/Mage-VL",
+      "engineImpl": "mage_vl",
+      "sources": [
+        "microsoft/Mage-VL"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 microsoft/Mage-VL"
+    },
+    {
+      "id": "gemma3-1b",
+      "engineImpl": "litert",
+      "sources": [
+        "litert-community/Gemma3-1B-IT"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 litert-community/Gemma3-1B-IT"
+    },
+    {
+      "id": "phi-4-mini",
+      "engineImpl": "litert",
+      "sources": [
+        "litert-community/Phi-4-mini-instruct"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 litert-community/Phi-4-mini-instruct"
+    },
+    {
+      "id": "qwen2.5-1.5b",
+      "engineImpl": "litert",
+      "sources": [
+        "litert-community/Qwen2.5-1.5B-Instruct"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 litert-community/Qwen2.5-1.5B-Instruct"
+    },
+    {
+      "id": "Qwen/Qwen3-0.6B",
+      "engineImpl": "mistralrs",
+      "sources": [
+        "Qwen/Qwen3-0.6B"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 Qwen/Qwen3-0.6B"
+    },
+    {
+      "id": "Qwen/Qwen3.5-4B",
+      "engineImpl": "mistralrs",
+      "sources": [
+        "Qwen/Qwen3.5-4B"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 Qwen/Qwen3.5-4B"
+    },
+    {
+      "id": "Qwen/Qwen3.8-27B",
+      "engineImpl": "mistralrs",
+      "sources": [
+        "Qwen/Qwen3.8-27B"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 Qwen/Qwen3.8-27B"
+    },
+    {
+      "id": "tencent/WeVisOne-VL-2B",
+      "engineImpl": "mistralrs",
+      "sources": [
+        "tencent/WeVisOne-VL-2B"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "tencent/WeVisOne-VL-4B",
+      "engineImpl": "mistralrs",
+      "sources": [
+        "tencent/WeVisOne-VL-4B"
+      ],
+      "verdict": "not-on-default-source",
+      "ggufRepos": [],
+      "detail": "默认源（ModelScope）上没有这个仓 ⇒ ⇒ 这台环境一键拉不到（hf.co 被墙）"
+    },
+    {
+      "id": "Qwen/Qwen3.8-Flash-Next",
+      "engineImpl": "mistralrs",
+      "sources": [
+        "Qwen/Qwen3.8-Flash-Next"
+      ],
+      "verdict": "pullable",
+      "ggufRepos": [],
+      "detail": "默认源命中 Qwen/Qwen3.8-Flash-Next"
+    },
+    {
+      "id": "unsloth/Qwen3.8-Flash-Next-GGUF",
+      "engineImpl": "llamacpp",
+      "sources": [],
+      "verdict": "runtime-only",
+      "detail": "仓里有意不走一键拉 ⇒ ⇒ 「拉不到」不是缺陷"
+    }
+  ],
+  "repos": [
+    {
+      "repo": "Qwen/Qwen2.5-0.5B-Instruct",
+      "url": "https://modelscope.cn/api/v1/models/Qwen/Qwen2.5-0.5B-Instruct",
+      "exists": true,
+      "status": 200,
+      "architectures": [
+        "Qwen2ForCausalLM"
+      ],
+      "baseModel": [
+        "Qwen/Qwen2.5-0.5B"
+      ],
+      "baseModelRelation": "finetune",
+      "filesUrl": "https://modelscope.cn/api/v1/models/Qwen/Qwen2.5-0.5B-Instruct/repo/files?Revision=master&Root=",
+      "fileCount": 11,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "modelscope",
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "Qwen/Qwen3-0.6B",
+      "url": "https://modelscope.cn/api/v1/models/Qwen/Qwen3-0.6B",
+      "exists": true,
+      "status": 200,
+      "architectures": [
+        "Qwen3ForCausalLM"
+      ],
+      "baseModel": [
+        "Qwen/Qwen3-0.6B-Base"
+      ],
+      "baseModelRelation": "finetune",
+      "filesUrl": "https://modelscope.cn/api/v1/models/Qwen/Qwen3-0.6B/repo/files?Revision=master&Root=",
+      "fileCount": 11,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "modelscope",
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "OpenBMB/MiniCPM5-1B",
+      "url": "https://modelscope.cn/api/v1/models/OpenBMB/MiniCPM5-1B",
+      "exists": true,
+      "status": 200,
+      "architectures": [
+        "LlamaForCausalLM"
+      ],
+      "baseModel": [],
+      "baseModelRelation": "",
+      "filesUrl": "https://modelscope.cn/api/v1/models/OpenBMB/MiniCPM5-1B/repo/files?Revision=master&Root=",
+      "fileCount": 11,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "modelscope"
+      ]
+    },
+    {
+      "repo": "OpenBMB/MiniCPM5-2B",
+      "url": "https://modelscope.cn/api/v1/models/OpenBMB/MiniCPM5-2B",
+      "exists": true,
+      "status": 200,
+      "architectures": [
+        "LlamaForCausalLM"
+      ],
+      "baseModel": [],
+      "baseModelRelation": "",
+      "filesUrl": "https://modelscope.cn/api/v1/models/OpenBMB/MiniCPM5-2B/repo/files?Revision=master&Root=",
+      "fileCount": 11,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "modelscope"
+      ]
+    },
+    {
+      "repo": "openbmb/MiniCPM5-2B",
+      "url": "https://modelscope.cn/api/v1/models/openbmb/MiniCPM5-2B",
+      "exists": true,
+      "status": 200,
+      "architectures": [
+        "LlamaForCausalLM"
+      ],
+      "baseModel": [],
+      "baseModelRelation": "",
+      "filesUrl": "https://modelscope.cn/api/v1/models/openbmb/MiniCPM5-2B/repo/files?Revision=master&Root=",
+      "fileCount": 11,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "meta-llama/Meta-Llama-3-8B",
+      "url": "https://modelscope.cn/api/v1/models/meta-llama/Meta-Llama-3-8B",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "microsoft/Phi-3-mini-4k-instruct",
+      "url": "https://modelscope.cn/api/v1/models/microsoft/Phi-3-mini-4k-instruct",
+      "exists": true,
+      "status": 200,
+      "architectures": [
+        "Phi3ForCausalLM"
+      ],
+      "baseModel": [],
+      "baseModelRelation": "",
+      "filesUrl": "https://modelscope.cn/api/v1/models/microsoft/Phi-3-mini-4k-instruct/repo/files?Revision=master&Root=",
+      "fileCount": 21,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "mistralai/Mistral-7B-Instruct-v0.3",
+      "url": "https://modelscope.cn/api/v1/models/mistralai/Mistral-7B-Instruct-v0.3",
+      "exists": true,
+      "status": 200,
+      "architectures": [
+        "MistralForCausalLM"
+      ],
+      "baseModel": [
+        "mistralai/Mistral-7B-v0.3"
+      ],
+      "baseModelRelation": "finetune",
+      "filesUrl": "https://modelscope.cn/api/v1/models/mistralai/Mistral-7B-Instruct-v0.3/repo/files?Revision=master&Root=",
+      "fileCount": 16,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "THUDM/chatglm3-6b",
+      "url": "https://modelscope.cn/api/v1/models/THUDM/chatglm3-6b",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "openai/whisper-base",
+      "url": "https://modelscope.cn/api/v1/models/openai/whisper-base",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "openai/whisper-tiny",
+      "url": "https://modelscope.cn/api/v1/models/openai/whisper-tiny",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "openai/whisper-small",
+      "url": "https://modelscope.cn/api/v1/models/openai/whisper-small",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "openai/whisper-medium",
+      "url": "https://modelscope.cn/api/v1/models/openai/whisper-medium",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "openai/whisper-large-v3",
+      "url": "https://modelscope.cn/api/v1/models/openai/whisper-large-v3",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "BAAI/bge-reranker-base",
+      "url": "https://modelscope.cn/api/v1/models/BAAI/bge-reranker-base",
+      "exists": true,
+      "status": 200,
+      "architectures": [],
+      "baseModel": [],
+      "baseModelRelation": "",
+      "filesUrl": "https://modelscope.cn/api/v1/models/BAAI/bge-reranker-base/repo/files?Revision=master&Root=",
+      "fileCount": 11,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "modelscope",
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "mixedbread-ai/mxbai-rerank-base-v2",
+      "url": "https://modelscope.cn/api/v1/models/mixedbread-ai/mxbai-rerank-base-v2",
+      "exists": true,
+      "status": 200,
+      "architectures": [
+        "Qwen2ForCausalLM"
+      ],
+      "baseModel": [],
+      "baseModelRelation": "",
+      "filesUrl": "https://modelscope.cn/api/v1/models/mixedbread-ai/mxbai-rerank-base-v2/repo/files?Revision=master&Root=",
+      "fileCount": 18,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "jinaai/jina-reranker-v2-base-multilingual",
+      "url": "https://modelscope.cn/api/v1/models/jinaai/jina-reranker-v2-base-multilingual",
+      "exists": true,
+      "status": 200,
+      "architectures": [
+        "XLMRobertaForSequenceClassification"
+      ],
+      "baseModel": [],
+      "baseModelRelation": "",
+      "filesUrl": "https://modelscope.cn/api/v1/models/jinaai/jina-reranker-v2-base-multilingual/repo/files?Revision=master&Root=",
+      "fileCount": 18,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "sentence-transformers/all-MiniLM-L6-v2",
+      "url": "https://modelscope.cn/api/v1/models/sentence-transformers/all-MiniLM-L6-v2",
+      "exists": true,
+      "status": 200,
+      "architectures": [
+        "BertModel"
+      ],
+      "baseModel": [
+        "nreimers/MiniLM-L6-H384-uncased"
+      ],
+      "baseModelRelation": "finetune",
+      "filesUrl": "https://modelscope.cn/api/v1/models/sentence-transformers/all-MiniLM-L6-v2/repo/files?Revision=master&Root=",
+      "fileCount": 20,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "BAAI/bge-base-en-v1.5",
+      "url": "https://modelscope.cn/api/v1/models/BAAI/bge-base-en-v1.5",
+      "exists": true,
+      "status": 200,
+      "architectures": [
+        "BertModel"
+      ],
+      "baseModel": [],
+      "baseModelRelation": "",
+      "filesUrl": "https://modelscope.cn/api/v1/models/BAAI/bge-base-en-v1.5/repo/files?Revision=master&Root=",
+      "fileCount": 15,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "intfloat/e5-base-v2",
+      "url": "https://modelscope.cn/api/v1/models/intfloat/e5-base-v2",
+      "exists": true,
+      "status": 200,
+      "architectures": [
+        "BertModel"
+      ],
+      "baseModel": [],
+      "baseModelRelation": "",
+      "filesUrl": "https://modelscope.cn/api/v1/models/intfloat/e5-base-v2/repo/files?Revision=master&Root=",
+      "fileCount": 15,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "thenlper/gte-base",
+      "url": "https://modelscope.cn/api/v1/models/thenlper/gte-base",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "google/embeddinggemma-2",
+      "url": "https://modelscope.cn/api/v1/models/google/embeddinggemma-2",
+      "exists": true,
+      "status": 200,
+      "architectures": [
+        "EmbeddingGemma2Model"
+      ],
+      "baseModel": [],
+      "baseModelRelation": "",
+      "filesUrl": "https://modelscope.cn/api/v1/models/google/embeddinggemma-2/repo/files?Revision=master&Root=",
+      "fileCount": 16,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "modelscope",
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "url": "https://modelscope.cn/api/v1/models/Qwen/Qwen3-Embedding-0.6B-GGUF",
+      "exists": true,
+      "status": 200,
+      "architectures": [],
+      "baseModel": [
+        "Qwen/Qwen3-0.6B-Base"
+      ],
+      "baseModelRelation": "quantized",
+      "filesUrl": "https://modelscope.cn/api/v1/models/Qwen/Qwen3-Embedding-0.6B-GGUF/repo/files?Revision=master&Root=",
+      "fileCount": 5,
+      "ggufFiles": [
+        {
+          "path": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+          "size": 639150592,
+          "sha256": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439"
+        },
+        {
+          "path": "Qwen3-Embedding-0.6B-f16.gguf",
+          "size": 1197629632,
+          "sha256": "421a27e58d165478cc7acb984a688c2aa41404968b0203e7cd743ece44c54340"
+        }
+      ],
+      "totalGgufBytes": 1836780224,
+      "kinds": [
+        "modelscope",
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "lainsoykaf/WeMM-Embedding-2B-GGUF",
+      "url": "https://modelscope.cn/api/v1/models/lainsoykaf/WeMM-Embedding-2B-GGUF",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "openbmb/VoxCPM-0.5B",
+      "url": "https://modelscope.cn/api/v1/models/openbmb/VoxCPM-0.5B",
+      "exists": true,
+      "status": 200,
+      "architectures": [],
+      "baseModel": [
+        "openbmb/MiniCPM4-0.5B"
+      ],
+      "baseModelRelation": "finetune",
+      "filesUrl": "https://modelscope.cn/api/v1/models/openbmb/VoxCPM-0.5B/repo/files?Revision=master&Root=",
+      "fileCount": 10,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "OpenBMB/VoxCPM1.5",
+      "url": "https://modelscope.cn/api/v1/models/OpenBMB/VoxCPM1.5",
+      "exists": true,
+      "status": 200,
+      "architectures": [],
+      "baseModel": [
+        "openbmb/MiniCPM4-0.5B"
+      ],
+      "baseModelRelation": "finetune",
+      "filesUrl": "https://modelscope.cn/api/v1/models/OpenBMB/VoxCPM1.5/repo/files?Revision=master&Root=",
+      "fileCount": 9,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "modelscope"
+      ]
+    },
+    {
+      "repo": "openbmb/VoxCPM1.5",
+      "url": "https://modelscope.cn/api/v1/models/openbmb/VoxCPM1.5",
+      "exists": true,
+      "status": 200,
+      "architectures": [],
+      "baseModel": [
+        "openbmb/MiniCPM4-0.5B"
+      ],
+      "baseModelRelation": "finetune",
+      "filesUrl": "https://modelscope.cn/api/v1/models/openbmb/VoxCPM1.5/repo/files?Revision=master&Root=",
+      "fileCount": 9,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "csukuangfj/vits-zh-aishell3",
+      "url": "https://modelscope.cn/api/v1/models/csukuangfj/vits-zh-aishell3",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "csukuangfj/vits-melo-tts-zh_en",
+      "url": "https://modelscope.cn/api/v1/models/csukuangfj/vits-melo-tts-zh_en",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "csukuangfj/vits-zh-hf-fanchen-C",
+      "url": "https://modelscope.cn/api/v1/models/csukuangfj/vits-zh-hf-fanchen-C",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "csukuangfj/vad",
+      "url": "https://modelscope.cn/api/v1/models/csukuangfj/vad",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "OpenBMB/VoxCPM2",
+      "url": "https://modelscope.cn/api/v1/models/OpenBMB/VoxCPM2",
+      "exists": true,
+      "status": 200,
+      "architectures": [],
+      "baseModel": [],
+      "baseModelRelation": "",
+      "filesUrl": "https://modelscope.cn/api/v1/models/OpenBMB/VoxCPM2/repo/files?Revision=master&Root=",
+      "fileCount": 9,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "modelscope"
+      ]
+    },
+    {
+      "repo": "openbmb/VoxCPM2",
+      "url": "https://modelscope.cn/api/v1/models/openbmb/VoxCPM2",
+      "exists": true,
+      "status": 200,
+      "architectures": [],
+      "baseModel": [],
+      "baseModelRelation": "",
+      "filesUrl": "https://modelscope.cn/api/v1/models/openbmb/VoxCPM2/repo/files?Revision=master&Root=",
+      "fileCount": 9,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "OpenMOSS-Team/MOSS-Image-Base",
+      "url": "https://modelscope.cn/api/v1/models/OpenMOSS-Team/MOSS-Image-Base",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "modelscope",
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "Ultralytics/YOLOv8:yolov8n.pt",
+      "url": "https://modelscope.cn/api/v1/models/Ultralytics/YOLOv8:yolov8n.pt",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "Ultralytics/YOLOv8:yolov8s.pt",
+      "url": "https://modelscope.cn/api/v1/models/Ultralytics/YOLOv8:yolov8s.pt",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "Ultralytics/YOLO11:yolo11n.pt",
+      "url": "https://modelscope.cn/api/v1/models/Ultralytics/YOLO11:yolo11n.pt",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "PekingU/rtdetr_r50vd",
+      "url": "https://modelscope.cn/api/v1/models/PekingU/rtdetr_r50vd",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "facebook/detr-resnet-50",
+      "url": "https://modelscope.cn/api/v1/models/facebook/detr-resnet-50",
+      "exists": true,
+      "status": 200,
+      "architectures": [
+        "DetrForObjectDetection"
+      ],
+      "baseModel": [],
+      "baseModelRelation": "",
+      "filesUrl": "https://modelscope.cn/api/v1/models/facebook/detr-resnet-50/repo/files?Revision=master&Root=",
+      "fileCount": 7,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "Roboflow/rf-detr-base",
+      "url": "https://modelscope.cn/api/v1/models/Roboflow/rf-detr-base",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "Roboflow/rf-detr-large",
+      "url": "https://modelscope.cn/api/v1/models/Roboflow/rf-detr-large",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "microsoft/Mage-VL",
+      "url": "https://modelscope.cn/api/v1/models/microsoft/Mage-VL",
+      "exists": true,
+      "status": 200,
+      "architectures": [
+        "MageVLForConditionalGeneration"
+      ],
+      "baseModel": [],
+      "baseModelRelation": "",
+      "filesUrl": "https://modelscope.cn/api/v1/models/microsoft/Mage-VL/repo/files?Revision=master&Root=",
+      "fileCount": 28,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "litert-community/Gemma3-1B-IT",
+      "url": "https://modelscope.cn/api/v1/models/litert-community/Gemma3-1B-IT",
+      "exists": true,
+      "status": 200,
+      "architectures": [],
+      "baseModel": [
+        "google/Gemma-3-1B-IT"
+      ],
+      "baseModelRelation": "finetune",
+      "filesUrl": "https://modelscope.cn/api/v1/models/litert-community/Gemma3-1B-IT/repo/files?Revision=master&Root=",
+      "fileCount": 39,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "litert-community/Phi-4-mini-instruct",
+      "url": "https://modelscope.cn/api/v1/models/litert-community/Phi-4-mini-instruct",
+      "exists": true,
+      "status": 200,
+      "architectures": [],
+      "baseModel": [
+        "microsoft/Phi-4-mini-instruct"
+      ],
+      "baseModelRelation": "finetune",
+      "filesUrl": "https://modelscope.cn/api/v1/models/litert-community/Phi-4-mini-instruct/repo/files?Revision=master&Root=",
+      "fileCount": 13,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "litert-community/Qwen2.5-1.5B-Instruct",
+      "url": "https://modelscope.cn/api/v1/models/litert-community/Qwen2.5-1.5B-Instruct",
+      "exists": true,
+      "status": 200,
+      "architectures": [],
+      "baseModel": [
+        "Qwen/Qwen2.5-1.5B-Instruct"
+      ],
+      "baseModelRelation": "finetune",
+      "filesUrl": "https://modelscope.cn/api/v1/models/litert-community/Qwen2.5-1.5B-Instruct/repo/files?Revision=master&Root=",
+      "fileCount": 16,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "Qwen/Qwen3.5-4B",
+      "url": "https://modelscope.cn/api/v1/models/Qwen/Qwen3.5-4B",
+      "exists": true,
+      "status": 200,
+      "architectures": [
+        "Qwen3_5ForConditionalGeneration"
+      ],
+      "baseModel": [
+        "Qwen/Qwen3.5-4B-Base"
+      ],
+      "baseModelRelation": "finetune",
+      "filesUrl": "https://modelscope.cn/api/v1/models/Qwen/Qwen3.5-4B/repo/files?Revision=master&Root=",
+      "fileCount": 15,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "Qwen/Qwen3.8-27B",
+      "url": "https://modelscope.cn/api/v1/models/Qwen/Qwen3.8-27B",
+      "exists": true,
+      "status": 200,
+      "architectures": [
+        "Qwen3_5ForConditionalGeneration"
+      ],
+      "baseModel": [],
+      "baseModelRelation": "",
+      "filesUrl": "https://modelscope.cn/api/v1/models/Qwen/Qwen3.8-27B/repo/files?Revision=master&Root=",
+      "fileCount": 33,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "modelscope"
+      ]
+    },
+    {
+      "repo": "tencent/WeVisOne-VL-2B",
+      "url": "https://modelscope.cn/api/v1/models/tencent/WeVisOne-VL-2B",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "tencent/WeVisOne-VL-4B",
+      "url": "https://modelscope.cn/api/v1/models/tencent/WeVisOne-VL-4B",
+      "exists": false,
+      "status": 404,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "fileCount": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "Qwen/Qwen3.8-Flash-Next",
+      "url": "https://modelscope.cn/api/v1/models/Qwen/Qwen3.8-Flash-Next",
+      "exists": true,
+      "status": 200,
+      "architectures": [
+        "Qwen4ExpForConditionalGeneration"
+      ],
+      "baseModel": [],
+      "baseModelRelation": "",
+      "filesUrl": "https://modelscope.cn/api/v1/models/Qwen/Qwen3.8-Flash-Next/repo/files?Revision=master&Root=",
+      "fileCount": 145,
+      "ggufFiles": [],
+      "totalGgufBytes": 0,
+      "kinds": [
+        "huggingface"
+      ]
+    },
+    {
+      "repo": "ggml-org/Qwen3-ASR-0.6B-GGUF",
+      "url": "https://modelscope.cn/api/v1/models/ggml-org/Qwen3-ASR-0.6B-GGUF",
+      "exists": true,
+      "status": 200,
+      "architectures": [],
+      "baseModel": [
+        "Qwen/Qwen3-ASR-0.6B"
+      ],
+      "baseModelRelation": "quantized",
+      "filesUrl": "https://modelscope.cn/api/v1/models/ggml-org/Qwen3-ASR-0.6B-GGUF/repo/files?Revision=master&Root=",
+      "fileCount": 8,
+      "ggufFiles": [
+        {
+          "path": "Qwen3-ASR-0.6B-BF16.gguf",
+          "size": 1509343456,
+          "sha256": "17bee7d9d2320b169f0ec5466567962df307640fbc5f122a41b4156cc7e290fe"
+        },
+        {
+          "path": "Qwen3-ASR-0.6B-Q8_0.gguf",
+          "size": 804749536,
+          "sha256": "05c9e10cecb37f6fc0cac0e786195dba82f12c15021f0b8a09473dbf3b6f090d"
+        },
+        {
+          "path": "mmproj-Qwen3-ASR-0.6B-BF16.gguf",
+          "size": 378575584,
+          "sha256": "64b9f36d7696ef6bab23c57350b96eaf076b0bfac10e1d431c160f5e0be66407"
+        },
+        {
+          "path": "mmproj-Qwen3-ASR-0.6B-Q8_0.gguf",
+          "size": 214392544,
+          "sha256": "3b5e371a03e7d14bc1b5a66f38ff3c5eec3a99b3f96deb72b3814da9adafb16d"
+        }
+      ],
+      "totalGgufBytes": 2907061120,
+      "kinds": [
+        "huggingface"
+      ]
+    }
+  ]
+}

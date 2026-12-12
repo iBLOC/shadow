@@ -8,6 +8,10 @@ import android.os.Build
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /// **通知使用权服务** —— Android 的 `NotificationListenerService`。
 ///
@@ -39,6 +43,40 @@ class DeviceNotificationListener : NotificationListenerService() {
         }
     }
 
+    /**
+     * **新通知到了** —— 递给端脑（前额叶判性质与金额）。
+     *
+     * ⚠️ **这一跳是「通知入账链」的起点**（2026-12-10）：设备 ⇒ 端脑入账面
+     * ⇒ ⇒ 前额叶 ⇒ ⇒ 落表。
+     *
+     * ⚠️ **自家通知跳过** —— 那是我们自己发的常驻条（与读通知那一族同一把尺）。
+     *
+     * ⚠️ **回调在主线程** ⇒ ⇒ 网络那一段**不许**在这儿做 ⇒ ⇒ 丢进 IO 协程。
+     */
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        val posted = sbn ?: return
+        if (posted.packageName == packageName) return
+        val pkg = posted.packageName
+        val key = posted.key
+        val title = titleOf(posted)
+        val text = textOf(posted)
+        val postedAtMs = posted.postTime
+        val label = runCatching {
+            val pm = packageManager
+            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+        }.getOrDefault(pkg)
+        scope.launch {
+            NotificationIngestClient.ingest(
+                applicationContext,
+                pkg,
+                key,
+                title,
+                text,
+                postedAtMs,
+                label,
+            )
+        }
+    }
     override fun onDestroy() {
         if (connected === this) {
             connected = null
@@ -65,10 +103,8 @@ class DeviceNotificationListener : NotificationListenerService() {
             .sortedByDescending { it.postTime }
             .take(limit)
             .map { sbn ->
-                val extras = sbn.notification.extras
-                val title = extras.getCharSequence(Notification.EXTRA_TITLE)
-                val text = extras.getCharSequence(Notification.EXTRA_TEXT)
-                    ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+                val title = titleOf(sbn)
+                val text = textOf(sbn)
                 val app = runCatching {
                     pm.getApplicationLabel(pm.getApplicationInfo(sbn.packageName, 0)).toString()
                 }.getOrDefault(sbn.packageName)
@@ -76,8 +112,8 @@ class DeviceNotificationListener : NotificationListenerService() {
                     "id" to sbn.key,
                     "app" to app,
                     "package" to sbn.packageName,
-                    "title" to (title?.toString() ?: ""),
-                    "text" to (text?.toString() ?: ""),
+                    "title" to title,
+                    "text" to text,
                     "postedAtMs" to sbn.postTime,
                     "ongoing" to sbn.isOngoingNotification(),
                 )
@@ -85,6 +121,14 @@ class DeviceNotificationListener : NotificationListenerService() {
             .toList()
     }
 
+    /** 标题 —— 两处读法（读通知那一族与通知到了那一个）必须同一个口径。 */
+    private fun titleOf(sbn: StatusBarNotification): String =
+        sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() ?: ""
+
+    /** 正文 —— 正文缺失时退到大正文（那才是真正的内容）。 */
+    private fun textOf(sbn: StatusBarNotification): String =
+        (sbn.notification.extras.getCharSequence(Notification.EXTRA_TEXT)
+            ?: sbn.notification.extras.getCharSequence(Notification.EXTRA_BIG_TEXT))?.toString() ?: ""
     /// 「常驻」判定 —— API 29 起有现成的 [StatusBarNotification.isOngoing]，
     /// 之前读 flags（FLAG_ONGOING_EVENT 在 API 29 起弃用，但旧系统只能读它）。
     private fun StatusBarNotification.isOngoingNotification(): Boolean =
@@ -106,6 +150,13 @@ class DeviceNotificationListener : NotificationListenerService() {
 
         @Volatile
         private var connected: DeviceNotificationListener? = null
+
+        /**
+         * 通知回调的 IO 协程域 —— 系统回调在主线程 ⇒ ⇒ 网络那一段不许在那儿做。
+         *
+         * ⚠️ **不在 `onDestroy` 里取消** —— 服务会被系统重启 ⇒ ⇒ 取消了就永远不复活。
+         */
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         /// 「通知使用权」的**授权位** —— 查系统设置里 enabled_notification_listeners
         /// 有没有本应用的这个服务。

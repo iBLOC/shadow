@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
  *
  * ## 为什么要有这一把
  *
- * 2026-11-09 真机实测：desktop-e2e 的「Run Playwright E2E against the 端脑 server」
+ * 2026-11-09 真机实测：desktop-e2e 的「Run Playwright E2E against the 独立大脑 server」
  * 那一格**第一次跑绿**（run 42591908404，日志逐字 `31 passed`）⇒ ⇒ 但逐行读那
  * 几份 CI 跑的 spec 时发现：**绿里面藏着好几个「失败被原谅」的洞** ——
  *

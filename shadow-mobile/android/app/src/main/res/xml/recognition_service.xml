@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  「影」的**识别服务契约**（2026-12-09）—— AOSP `RecognitionService` 的
+  `SERVICE_META_DATA` = 「android.speech」，它指向的 XML 根标签必须是
+  `recognition-service` 或 `on-device-recognition-service`
+  ⇒ ⇒ 别的根标签 ⇒ 系统认不出这是哪份契约。
+-->
+<recognition-service
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="com.ibloc.shadow.MainActivity" />

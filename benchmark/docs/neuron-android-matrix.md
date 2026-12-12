@@ -7,7 +7,7 @@
 > 口径：**后端＝neuron 自己暴露的后端**（源码里的 `engine_impl`）；
 > **加速开关＝neuron 自己的环境开关**。宿主侧不拼 MNN / LiteRT 后端。
 
-生成时间：2026-12-07T11:38:34.719Z
+生成时间：2026-12-09T08:52:32.576Z
 
 ## 基准机
 
@@ -40,19 +40,19 @@
 
 | 平台 | 渠道（档） | 宿主 | neuron feature | gpu_backend | 格数 |
 |---|---|---|---|---|---|
-| android | mobile-android | encephalon | candle、speaker-embedding、voxcpm、sherpa、mnn、llamacpp | — | 166 |
-| windows | desktop-cpu | desktop | candle、face-embedding、speaker-embedding、voxcpm、sherpa | — | 143 |
-| windows | desktop-gpu | desktop | candle、cuda、flash-attn、face-embedding、speaker-embedding、voxcpm、sherpa | cuda | 187 |
+| android | mobile-android | encephalon | candle、speaker-embedding、voxcpm、sherpa、mnn、llamacpp | — | 172 |
+| windows | desktop-cpu | desktop | candle、face-embedding、speaker-embedding、voxcpm、sherpa | — | 146 |
+| windows | desktop-gpu | desktop | candle、cuda、flash-attn、face-embedding、speaker-embedding、voxcpm、sherpa | cuda | 193 |
 
 ## 格子总览（分平台）
 
 | 平台 | 状态 | 格数 |
 |---|---|---|
-| android | needs-device-weights | 107 |
+| android | needs-device-weights | 113 |
 | android | not-in-channel | 59 |
-| windows | needs-assets | 66 |
-| windows | not-in-channel | 128 |
-| windows | ready | 136 |
+| windows | needs-assets | 64 |
+| windows | not-in-channel | 137 |
+| windows | ready | 138 |
 
 ## 后端与加速开关目录
 
@@ -81,11 +81,11 @@
 
 | 状态 | 格数 |
 |---|---|
-| needs-assets | 66 |
-| needs-device-weights | 107 |
-| not-in-channel | 187 |
-| ready | 136 |
-| **合计** | **496** |
+| needs-assets | 64 |
+| needs-device-weights | 113 |
+| not-in-channel | 196 |
+| ready | 138 |
+| **合计** | **511** |
 
 ## 全量清单（模型 × 后端 × 加速）
 
@@ -193,6 +193,11 @@
 | android | mobile-android | `jina-reranker-base-v2` | rerank | `jina` | `device=cpu` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例） | `neuron:src/models/supported.rs@(id: "jina-reranker-base-v2")`<br>`neuron:src/models/supported.rs@(engine_impl: "jina")` |
 | windows | desktop-cpu | `jina-reranker-base-v2` | rerank | `jina` | `device=cpu` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "jina-reranker-base-v2")`<br>`neuron:src/models/supported.rs@(engine_impl: "jina")` |
 | windows | desktop-gpu | `jina-reranker-base-v2` | rerank | `jina` | `device=cpu` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "jina-reranker-base-v2")`<br>`neuron:src/models/supported.rs@(engine_impl: "jina")` |
+| android | mobile-android | `lainsoykaf/WeMM-Embedding-2B-GGUF` | embedding | `llamacpp` | `device=cpu` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例） | `neuron:src/models/supported.rs@(id: "lainsoykaf/WeMM-Embedding-2B-GGUF")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)`<br>`neuron:Cargo.toml@(llamacpp = ["dep:llama-cpp-2"])`<br>`neuron:src/server/state.rs@(Some("llamacpp"))`<br>`neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)` |
+| windows | desktop-cpu | `lainsoykaf/WeMM-Embedding-2B-GGUF` | embedding | `llamacpp` | `device=cpu` | not-in-channel | 渠道 desktop-cpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "lainsoykaf/WeMM-Embedding-2B-GGUF")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)`<br>`neuron:Cargo.toml@(llamacpp = ["dep:llama-cpp-2"])`<br>`neuron:src/server/state.rs@(Some("llamacpp"))`<br>`neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)` |
+| windows | desktop-gpu | `lainsoykaf/WeMM-Embedding-2B-GGUF` | embedding | `llamacpp` | `device=cpu` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "lainsoykaf/WeMM-Embedding-2B-GGUF")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)`<br>`neuron:Cargo.toml@(llamacpp = ["dep:llama-cpp-2"])`<br>`neuron:src/server/state.rs@(Some("llamacpp"))`<br>`neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)` |
+| windows | desktop-gpu | `lainsoykaf/WeMM-Embedding-2B-GGUF` | embedding | `llamacpp` | `device=cuda` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "lainsoykaf/WeMM-Embedding-2B-GGUF")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)`<br>`neuron:Cargo.toml@(llamacpp = ["dep:llama-cpp-2"])`<br>`neuron:src/server/state.rs@(Some("llamacpp"))`<br>`neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)` |
+| android | mobile-android | `lainsoykaf/WeMM-Embedding-2B-GGUF` | embedding | `llamacpp` | `device=vulkan` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例） | `neuron:src/models/supported.rs@(id: "lainsoykaf/WeMM-Embedding-2B-GGUF")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)`<br>`neuron:Cargo.toml@(llamacpp = ["dep:llama-cpp-2"])`<br>`neuron:src/server/state.rs@(Some("llamacpp"))`<br>`neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)` |
 | android | mobile-android | `llama-3-8b` | llm | `candle` | `device=cpu` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例） | `neuron:src/models/supported.rs@(id: "llama-3-8b")`<br>`neuron:src/models/supported.rs@(engine_impl: "candle")`<br>`neuron:src/bench/model_matrix.rs@(id: "candle")` |
 | windows | desktop-cpu | `llama-3-8b` | llm | `candle` | `device=cpu` | needs-assets | 本机模型库里没有这枚权重（~/.neuron/models/llm/llama-3-8b） | `neuron:src/models/supported.rs@(id: "llama-3-8b")`<br>`neuron:src/models/supported.rs@(engine_impl: "candle")`<br>`neuron:src/bench/model_matrix.rs@(id: "candle")` |
 | windows | desktop-gpu | `llama-3-8b` | llm | `candle` | `device=cpu` | needs-assets | 本机模型库里没有这枚权重（~/.neuron/models/llm/llama-3-8b） | `neuron:src/models/supported.rs@(id: "llama-3-8b")`<br>`neuron:src/models/supported.rs@(engine_impl: "candle")`<br>`neuron:src/bench/model_matrix.rs@(id: "candle")` |
@@ -327,6 +332,11 @@
 | android | mobile-android | `Qwen/Qwen3-0.6B` | llm | `mistralrs` | `isq=q8_0` | not-in-channel | 渠道 mobile-android 不含 neuron feature：mistralrs（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "Qwen/Qwen3-0.6B")`<br>`neuron:src/models/supported.rs@(engine_impl: "mistralrs")`<br>`neuron:src/bench/model_matrix.rs@(id: "mistralrs")` |
 | windows | desktop-cpu | `Qwen/Qwen3-0.6B` | llm | `mistralrs` | `isq=q8_0` | not-in-channel | 渠道 desktop-cpu 不含 neuron feature：mistralrs（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "Qwen/Qwen3-0.6B")`<br>`neuron:src/models/supported.rs@(engine_impl: "mistralrs")`<br>`neuron:src/bench/model_matrix.rs@(id: "mistralrs")` |
 | windows | desktop-gpu | `Qwen/Qwen3-0.6B` | llm | `mistralrs` | `isq=q8_0` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：mistralrs（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "Qwen/Qwen3-0.6B")`<br>`neuron:src/models/supported.rs@(engine_impl: "mistralrs")`<br>`neuron:src/bench/model_matrix.rs@(id: "mistralrs")` |
+| android | mobile-android | `Qwen/Qwen3-Embedding-0.6B-GGUF` | embedding | `llamacpp` | `device=cpu` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例） | `neuron:src/models/supported.rs@(id: "Qwen/Qwen3-Embedding-0.6B-GGUF")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)`<br>`neuron:Cargo.toml@(llamacpp = ["dep:llama-cpp-2"])`<br>`neuron:src/server/state.rs@(Some("llamacpp"))`<br>`neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)` |
+| windows | desktop-cpu | `Qwen/Qwen3-Embedding-0.6B-GGUF` | embedding | `llamacpp` | `device=cpu` | not-in-channel | 渠道 desktop-cpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "Qwen/Qwen3-Embedding-0.6B-GGUF")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)`<br>`neuron:Cargo.toml@(llamacpp = ["dep:llama-cpp-2"])`<br>`neuron:src/server/state.rs@(Some("llamacpp"))`<br>`neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)` |
+| windows | desktop-gpu | `Qwen/Qwen3-Embedding-0.6B-GGUF` | embedding | `llamacpp` | `device=cpu` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "Qwen/Qwen3-Embedding-0.6B-GGUF")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)`<br>`neuron:Cargo.toml@(llamacpp = ["dep:llama-cpp-2"])`<br>`neuron:src/server/state.rs@(Some("llamacpp"))`<br>`neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)` |
+| windows | desktop-gpu | `Qwen/Qwen3-Embedding-0.6B-GGUF` | embedding | `llamacpp` | `device=cuda` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "Qwen/Qwen3-Embedding-0.6B-GGUF")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)`<br>`neuron:Cargo.toml@(llamacpp = ["dep:llama-cpp-2"])`<br>`neuron:src/server/state.rs@(Some("llamacpp"))`<br>`neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)` |
+| android | mobile-android | `Qwen/Qwen3-Embedding-0.6B-GGUF` | embedding | `llamacpp` | `device=vulkan` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例） | `neuron:src/models/supported.rs@(id: "Qwen/Qwen3-Embedding-0.6B-GGUF")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)`<br>`neuron:Cargo.toml@(llamacpp = ["dep:llama-cpp-2"])`<br>`neuron:src/server/state.rs@(Some("llamacpp"))`<br>`neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)` |
 | android | mobile-android | `Qwen/Qwen3.5-4B` | llm | `mistralrs` | `device=cpu` | not-in-channel | 渠道 mobile-android 不含 neuron feature：mistralrs（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "Qwen/Qwen3.5-4B")`<br>`neuron:src/models/supported.rs@(engine_impl: "mistralrs")`<br>`neuron:src/bench/model_matrix.rs@(id: "mistralrs")` |
 | windows | desktop-cpu | `Qwen/Qwen3.5-4B` | llm | `mistralrs` | `device=cpu` | not-in-channel | 渠道 desktop-cpu 不含 neuron feature：mistralrs（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "Qwen/Qwen3.5-4B")`<br>`neuron:src/models/supported.rs@(engine_impl: "mistralrs")`<br>`neuron:src/bench/model_matrix.rs@(id: "mistralrs")` |
 | windows | desktop-gpu | `Qwen/Qwen3.5-4B` | llm | `mistralrs` | `device=cpu` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：mistralrs（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "Qwen/Qwen3.5-4B")`<br>`neuron:src/models/supported.rs@(engine_impl: "mistralrs")`<br>`neuron:src/bench/model_matrix.rs@(id: "mistralrs")` |
@@ -421,6 +431,11 @@
 | windows | desktop-cpu | `qwen3-0.6b` | llm | `candle` | `dtype=f32` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "qwen3-0.6b")`<br>`neuron:src/models/supported.rs@(engine_impl: "candle")`<br>`neuron:src/bench/model_matrix.rs@(id: "candle")` |
 | windows | desktop-gpu | `qwen3-0.6b` | llm | `candle` | `dtype=f32` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "qwen3-0.6b")`<br>`neuron:src/models/supported.rs@(engine_impl: "candle")`<br>`neuron:src/bench/model_matrix.rs@(id: "candle")` |
 | windows | desktop-gpu | `qwen3-0.6b` | llm | `candle` | `flash-attn=on` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "qwen3-0.6b")`<br>`neuron:src/models/supported.rs@(engine_impl: "candle")`<br>`neuron:src/bench/model_matrix.rs@(id: "candle")` |
+| android | mobile-android | `qwen3-asr-0.6b` | asr | `llamacpp` | `device=cpu` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例） | `neuron:src/models/supported.rs@(id: "qwen3-asr-0.6b")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)`<br>`neuron:Cargo.toml@(llamacpp = ["dep:llama-cpp-2"])`<br>`neuron:src/server/state.rs@(Some("llamacpp"))`<br>`neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)` |
+| windows | desktop-cpu | `qwen3-asr-0.6b` | asr | `llamacpp` | `device=cpu` | not-in-channel | 渠道 desktop-cpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "qwen3-asr-0.6b")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)`<br>`neuron:Cargo.toml@(llamacpp = ["dep:llama-cpp-2"])`<br>`neuron:src/server/state.rs@(Some("llamacpp"))`<br>`neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)` |
+| windows | desktop-gpu | `qwen3-asr-0.6b` | asr | `llamacpp` | `device=cpu` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "qwen3-asr-0.6b")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)`<br>`neuron:Cargo.toml@(llamacpp = ["dep:llama-cpp-2"])`<br>`neuron:src/server/state.rs@(Some("llamacpp"))`<br>`neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)` |
+| windows | desktop-gpu | `qwen3-asr-0.6b` | asr | `llamacpp` | `device=cuda` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "qwen3-asr-0.6b")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)`<br>`neuron:Cargo.toml@(llamacpp = ["dep:llama-cpp-2"])`<br>`neuron:src/server/state.rs@(Some("llamacpp"))`<br>`neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)` |
+| android | mobile-android | `qwen3-asr-0.6b` | asr | `llamacpp` | `device=vulkan` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例） | `neuron:src/models/supported.rs@(id: "qwen3-asr-0.6b")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)`<br>`neuron:Cargo.toml@(llamacpp = ["dep:llama-cpp-2"])`<br>`neuron:src/server/state.rs@(Some("llamacpp"))`<br>`neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)` |
 | android | mobile-android | `rf-detr-base` | vision | `ort` | `device=cpu` | not-in-channel | 渠道 mobile-android 不含 neuron feature：ort（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "rf-detr-base")`<br>`neuron:src/models/supported.rs@(engine_impl: "ort")`<br>`neuron:src/vision/ort_runtime.rs@(ONNX Runtime)` |
 | windows | desktop-cpu | `rf-detr-base` | vision | `ort` | `device=cpu` | not-in-channel | 渠道 desktop-cpu 不含 neuron feature：ort（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "rf-detr-base")`<br>`neuron:src/models/supported.rs@(engine_impl: "ort")`<br>`neuron:src/vision/ort_runtime.rs@(ONNX Runtime)` |
 | windows | desktop-gpu | `rf-detr-base` | vision | `ort` | `device=cpu` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：ort（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "rf-detr-base")`<br>`neuron:src/models/supported.rs@(engine_impl: "ort")`<br>`neuron:src/vision/ort_runtime.rs@(ONNX Runtime)` |
@@ -483,8 +498,8 @@
 | windows | desktop-gpu | `unsloth/Qwen3.8-Flash-Next-GGUF` | llm | `llamacpp` | `device=cuda` | not-in-channel | 渠道 desktop-gpu 不含 neuron feature：llamacpp（要跑这一格得先出带这些 feature 的构建） | `neuron:src/models/supported.rs@(id: "unsloth/Qwen3.8-Flash-Next-GGUF")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)`<br>`neuron:Cargo.toml@(llamacpp = ["dep:llama-cpp-2"])`<br>`neuron:src/server/state.rs@(Some("llamacpp"))`<br>`neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)` |
 | android | mobile-android | `unsloth/Qwen3.8-Flash-Next-GGUF` | llm | `llamacpp` | `device=vulkan` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例）｜这一枚在**手机上装不下**：实测全仓 77 个文件 / 1,863,300,417,477 B，最小量化档 UD-IQ1_S 三片合计 66,375,142,785 B ≈ 66.4 GB ⇒ ⇒ 矩阵里这一格的结构性结论是「**权重装不下**」，不是「缺权重」。真机上 llama.cpp 腿实际跑的是主机现成的小 GGUF（minicpm5-2b 的 F16/Q8_0、qwen2.5-0.5b/1.5b 的 Q4_K_M/Q4_0/Q8_0、qwen3-0.6b 的 Q8_0/BF16、qwen3.5-4b 的 Q8_0）⇒ ⇒ 见 benchmark/reports-neuron-android/ 的本轮报告。 | `neuron:src/models/supported.rs@(id: "unsloth/Qwen3.8-Flash-Next-GGUF")`<br>`neuron:src/models/supported.rs@(engine_impl: "llamacpp")`<br>`neuron:src/llm/llamacpp_runtime.rs@(use_gpu)`<br>`neuron:Cargo.toml@(llamacpp = ["dep:llama-cpp-2"])`<br>`neuron:src/server/state.rs@(Some("llamacpp"))`<br>`neuron:src/llm/llamacpp_runtime.rs@(resolve_gguf_path)` |
 | android | mobile-android | `vits-melo-tts-zh_en` | tts | `sherpa` | `device=cpu` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例） | `neuron:src/models/supported.rs@(id: "vits-melo-tts-zh_en")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
-| windows | desktop-cpu | `vits-melo-tts-zh_en` | tts | `sherpa` | `device=cpu` | needs-assets | 本机模型库里没有这枚权重（~/.neuron/models/tts/vits-melo-tts-zh_en） | `neuron:src/models/supported.rs@(id: "vits-melo-tts-zh_en")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
-| windows | desktop-gpu | `vits-melo-tts-zh_en` | tts | `sherpa` | `device=cpu` | needs-assets | 本机模型库里没有这枚权重（~/.neuron/models/tts/vits-melo-tts-zh_en） | `neuron:src/models/supported.rs@(id: "vits-melo-tts-zh_en")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| windows | desktop-cpu | `vits-melo-tts-zh_en` | tts | `sherpa` | `device=cpu` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "vits-melo-tts-zh_en")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
+| windows | desktop-gpu | `vits-melo-tts-zh_en` | tts | `sherpa` | `device=cpu` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "vits-melo-tts-zh_en")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
 | android | mobile-android | `vits-zh-aishell3` | tts | `sherpa` | `device=cpu` | needs-device-weights | 设备上还没有这枚模型的权重（app 私有目录 release 包不可写；bench 侧用独立 neuron 实例） | `neuron:src/models/supported.rs@(id: "vits-zh-aishell3")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
 | windows | desktop-cpu | `vits-zh-aishell3` | tts | `sherpa` | `device=cpu` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "vits-zh-aishell3")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
 | windows | desktop-gpu | `vits-zh-aishell3` | tts | `sherpa` | `device=cpu` | ready | 本机模型库里就有这枚权重 | `neuron:src/models/supported.rs@(id: "vits-zh-aishell3")`<br>`neuron:src/models/supported.rs@(engine_impl: "sherpa")`<br>`neuron:src/bench/model_matrix.rs@(id: "sherpa")`<br>`neuron:src/capabilities/catalog.rs@(ASR_RUNTIME)` |
@@ -606,6 +621,7 @@
 | `whisper-medium` | asr | `candle` | whisper | `neuron:src/models/supported.rs@(id: "whisper-medium")` |
 | `whisper-large-v3` | asr | `candle` | whisper | `neuron:src/models/supported.rs@(id: "whisper-large-v3")` |
 | `sensevoice-small` | asr | `sherpa` | sensevoice | `neuron:src/models/supported.rs@(id: "sensevoice-small")` |
+| `qwen3-asr-0.6b` | asr | `llamacpp` | qwen3-asr, gguf | `neuron:src/models/supported.rs@(id: "qwen3-asr-0.6b")` |
 | `bge-reranker-base` | rerank | `candle` | xlm-roberta | `neuron:src/models/supported.rs@(id: "bge-reranker-base")` |
 | `mxbai-rerank-base-v2` | rerank | `mxbai` | bert, mxbai | `neuron:src/models/supported.rs@(id: "mxbai-rerank-base-v2")` |
 | `jina-reranker-base-v2` | rerank | `jina` | xlm-roberta, jina | `neuron:src/models/supported.rs@(id: "jina-reranker-base-v2")` |
@@ -614,6 +630,8 @@
 | `e5-base-v2` | embedding | `candle` | bert, e5 | `neuron:src/models/supported.rs@(id: "e5-base-v2")` |
 | `gte-base` | embedding | `candle` | bert, gte | `neuron:src/models/supported.rs@(id: "gte-base")` |
 | `embeddinggemma-2` | embedding | `gemma2` | embeddinggemma2 | `neuron:src/models/supported.rs@(id: "embeddinggemma-2")` |
+| `Qwen/Qwen3-Embedding-0.6B-GGUF` | embedding | `llamacpp` | qwen3-embedding, gguf | `neuron:src/models/supported.rs@(id: "Qwen/Qwen3-Embedding-0.6B-GGUF")` |
+| `lainsoykaf/WeMM-Embedding-2B-GGUF` | embedding | `llamacpp` | wemm-embedding, gguf | `neuron:src/models/supported.rs@(id: "lainsoykaf/WeMM-Embedding-2B-GGUF")` |
 | `voxcpm-0.5b` | tts | `burn` | voxcpm | `neuron:src/models/supported.rs@(id: "voxcpm-0.5b")` |
 | `voxcpm-1.5` | tts | `burn` | voxcpm | `neuron:src/models/supported.rs@(id: "voxcpm-1.5")` |
 | `voxcpm2` | tts | `burn` | voxcpm2 | `neuron:src/models/supported.rs@(id: "voxcpm2")` |

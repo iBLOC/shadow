@@ -65,8 +65,16 @@ const lobes: LobeModelSlotSpec[] = [
   },
   {
     name: 'hippocampus',
-    description: 'Long-term memory: vector retrieval + rerank',
+    description: 'Long-term memory: vector retrieval + rerank + chat',
     slots: [
+      // ⚠️⚠️ **第三格：对话模型**（2026-12-09）—— 用户原话：「海马体依然无法
+      // 设置向量化 和重排 还有 llm 三个模型」⇒ ⇒ 端脑的槽位表线上**三枚**：
+      // 对话 ＋ 向量 ＋ 重排 ⇒ ⇒ 夹具必须抄**线上**（抄愿望 ＝ 测一个不存在的
+      // 端脑 ⇒ ⇒ 这一格会恒绿）。
+      //
+      // ⚠️ **对话那一格走**路由面**（不是分档默认面）** —— 客户端只按
+      // `type === 'llm'` 分流 ⇒ ⇒ 这一格自动进路由面那一条写路径。
+      { type: 'llm', required: false },
       // ⚠️ **端脑槽位表线上就长这样**（2026-11-23 产品刀）—— `required: false`
       // ＋ `global_default: true`（**这一格空着 ⇒ 用全局那一枚**）⇒ ⇒ 夹具
       // 必须抄**线上**（抄愿望 ＝ 测一个不存在的端脑）。
@@ -349,6 +357,44 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
     // rerank 此刻没注册 ⇒ **不画空下拉**，只给状态说明（选了没人用＝谎话）。
     const section = (await screen.findByText('hippocampus')).closest('section');
     expect(section!.textContent).toContain('lobeModelMatrix.noRegisteredEngine');
+  });
+
+  /// ⚠️⚠️ **海马体那第三格（对话模型）⇒ ⇒ 桌面端也给它一格对话下拉**
+  /// （2026-12-09）—— 用户原话：「海马体依然无法设置向量化 和重排 还有 llm
+  /// 三个模型」。
+  ///
+  /// ⚠️ **承重是这一格**：那一格写的是**路由面**（`setLobeModels` 的
+  /// `lobe_models`）⇒ ⇒ 端脑从这一列读它 ⇒ ⇒ 再递进**记忆那条链**⇒ ⇒
+  /// 「界面上选的那枚」与「记忆真正跑的那枚」**必然是同一枚**。
+  ///
+  /// ⚠️ **桌面端产品代码零改动** —— 那一格是**对话**那一类 ⇒ ⇒ 复用既有的
+  /// 路由面写路径（同一份实现，不另造一份）。
+  it('⚠️ 海马体那第三格（对话）⇒ 桌面端也给下拉，且写**路由面**', async () => {
+    mockBackend();
+    const setLobe = vi
+      .spyOn(telencephalonClient, 'setLobeModels')
+      .mockResolvedValue({
+        default_model: null,
+        applied: {},
+        overrides: { hippocampus: 'qwenai-qwen38-max' },
+        unknown: [],
+        registered: 0,
+      });
+    const setCaps = vi.spyOn(telencephalonClient, 'setCapabilityDefaults');
+    render(<LobeModelMatrixCard />);
+
+    const llmSel = await selectOf('hippocampus', '文本模型');
+    expect([...llmSel.options].map((o) => o.value)).toContain(
+      'qwenai-qwen38-max',
+    );
+    await userEvent.selectOptions(llmSel, 'qwenai-qwen38-max');
+
+    expect(setLobe).toHaveBeenCalledTimes(1);
+    const req = setLobe.mock.calls[0][0];
+    expect(req.lobe_models).toEqual({ hippocampus: 'qwenai-qwen38-max' });
+    // ⚠️ **对话那一格不许混进分档默认面**（那一面没有 `llm` 那一格 ⇒ ⇒ 塞
+    // 进去会被静默丢掉 ⇒ ⇒ 「看起来下发了、其实没生效」）。
+    expect(setCaps).not.toHaveBeenCalled();
   });
 
   it('⚠️ video_gen 行在颞叶，候选来自目录面云 id（没有本地视频注册表）', async () => {
