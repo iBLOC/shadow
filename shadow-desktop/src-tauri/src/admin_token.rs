@@ -4,7 +4,7 @@
 //!
 //! 端脑原来有一条后门：`verify_admin_token` 里
 //! `if expected == "dev-admin-key" { return Ok(()); }` ⇒ expected 恰好是那个
-//! **源码里的字面量**时，**连请求头都不看**就放行（`telencephalon/
+//! **源码里的字面量**时，**连请求头都不看**就放行（`encephalon/
 //! src/security/api_key.rs`，2026-10-31 删掉）。
 //!
 //! ⚠️ 而桌面端递进去的 expected **恰好就是** `dev-admin-key`（旧的
@@ -13,7 +13,7 @@
 //! **能读到响应**）⇒ ⇒ **浏览器里任意一个网站**都能：
 //!
 //! * 往用户的大脑里**插一个它自己写的叶区**
-//!   （`POST /api/telencephalon/admin/agents/create`）= 往模型面前插一条
+//!   （`POST /api/encephalon/admin/agents/create`）= 往模型面前插一条
 //!   自己写的路；
 //! * **读走**用户的云端 LLM 密钥（`GET /models/providers` 回吐明文 —— 那条
 //!   2026-10-31 一并改成掩码了）。
@@ -24,7 +24,7 @@
 //!
 //! 优先级：**环境变量 → 持久化文件 → 首次生成**。
 //!
-//! * 环境变量（`TELENCEPHALON_ADMIN_KEY` / 旧的 `CORTEX_ADMIN_KEY`）最高
+//! * 环境变量（`ENCEPHALON_ADMIN_KEY` / 旧的 `CORTEX_ADMIN_KEY`）最高
 //!   ⇒ 运维显式指定时以它为准；
 //! * 持久化文件（`<配置目录>/shadow/admin.key`）⇒ 每次启动读到**同一把**
 //!   ⇒ 端脑重启后钥匙不变（前端不用重新配）；
@@ -39,7 +39,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 /// 环境变量名（按优先级）。
-const ENV_KEYS: [&str; 2] = ["TELENCEPHALON_ADMIN_KEY", "CORTEX_ADMIN_KEY"];
+const ENV_KEYS: [&str; 3] = ["ENCEPHALON_ADMIN_KEY", "TELENCEPHALON_ADMIN_KEY", "CORTEX_ADMIN_KEY"];
 
 /// 钥匙的字节数 ⇒ hex 之后是 64 个字符。
 const TOKEN_BYTES: usize = 32;

@@ -5,13 +5,13 @@
  *
  * ⚠️ **一条规则、一处实现**：客户端递的凭据集合必须与**门形**一致 ——
  * 门认哪几把，客户端就递哪几把（判据源：
- * `telencephalon/src/api/door_policy.txt` ⇒ 读门 = **影子锁 ∪ admin token**
+ * `encephalon/src/api/door_policy.txt` ⇒ 读门 = **影子锁 ∪ admin token**
  * ⇒ 判据实现 `security/api_key.rs::verify_read_credential`）。
  *
  * ⇒ 以前**读面**只递 `X-Admin-Token`（`adminHeaders()`）⇒ ⇒ 在「客户端手里
  * 只有影子锁」的形态上（独立端脑服务器 + 那台机器配了 shadow key + 桌面
  * sidecar 那把 admin token 对不上）⇒ ⇒ 读面 **401** ⇒ ⇒ 而同一张面的另一发
- * （走 `telencephalonClient.request()`）**读得到** ⇒ ⇒ ⇒ 「列表读得到、
+ * （走 `encephalonClient.request()`）**读得到** ⇒ ⇒ ⇒ 「列表读得到、
  * 状态页读不到」—— 同一个客户端、同一张面，两处互相矛盾。
  *
  * ## 为什么 admin 也能开这道门

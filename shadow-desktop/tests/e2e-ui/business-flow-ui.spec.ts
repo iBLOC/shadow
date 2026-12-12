@@ -1,8 +1,8 @@
 import { test, expect, Page } from '@playwright/test';
 import { TEST_CONFIG } from './config';
-import { requireTelencephalon } from './e2e-strict';
+import { requireEncephalon } from './e2e-strict';
 
-const TELENCEPHALON_URL = TEST_CONFIG.TELENCEPHALON_URL;
+const ENCEPHALON_URL = TEST_CONFIG.ENCEPHALON_URL;
 const FULL_STACK = process.env.SHADOW_FULL_STACK === '1';
 
 async function setupSetupComplete(page: Page) {
@@ -18,9 +18,9 @@ test.describe('Business Flow UI: Task Creation End-to-End', () => {
   });
 
   test('UI: 创建对话 → 发送任务创建请求 → 验证响应', async ({ page }) => {
-    await requireTelencephalon();
+    await requireEncephalon();
     // 1. 通过 UI API 创建对话
-    const conv = await page.request.post(`${TELENCEPHALON_URL}/shadow/v1/conversations`, {
+    const conv = await page.request.post(`${ENCEPHALON_URL}/shadow/v1/conversations`, {
       data: {},
     });
     expect(conv.ok()).toBeTruthy();
@@ -30,7 +30,7 @@ test.describe('Business Flow UI: Task Creation End-to-End', () => {
 
     // 2. 发送任务创建消息
     const sendRes = await page.request.post(
-      `${TELENCEPHALON_URL}/shadow/v1/conversations/${convData.id}/messages`,
+      `${ENCEPHALON_URL}/shadow/v1/conversations/${convData.id}/messages`,
       { data: { text: '帮我创建任务下午三点我要和客户开会' } }
     );
 
@@ -38,7 +38,7 @@ test.describe('Business Flow UI: Task Creation End-to-End', () => {
     // ⚠️⚠️ **原来这里是 `if (sendRes.ok()) { …断言… } else { 只断言「错误体非空」 }`**
     //    ⇒ ⇒ 端脑 502（意图契约对不上 / 自调用丢钥匙 / 没配模型）时
     //    ⇒ ⇒ **这条测试照样绿** ⇒ ⇒ 「失败长得像成功」。
-    //    ⇒ ⇒ 现在端脑可达已经由 `requireTelencephalon()` 断言过了
+    //    ⇒ ⇒ 现在端脑可达已经由 `requireEncephalon()` 断言过了
     //    ⇒ ⇒ ⇒ 502 不再是「可原谅的分支」，而是**真失败**。
     const sendBody = await sendRes.text();
     expect(sendRes.status(), `任务创建失败：${sendBody.slice(0, 300)}`).toBe(200);
@@ -52,10 +52,10 @@ test.describe('Business Flow UI: Task Creation End-to-End', () => {
   });
 
   test('UI: 验证设置页面 lobe 配置立即生效', async ({ page }) => {
-    await requireTelencephalon();
+    await requireEncephalon();
     // 1. 设置默认模型
     const setRes = await page.request.patch(
-      `${TELENCEPHALON_URL}/api/telencephalon/agents/temporal/config`,
+      `${ENCEPHALON_URL}/api/encephalon/agents/temporal/config`,
       {
         // ⚠️ 模型名用 mock 通道注册的 `test-model-ui`（global-setup ⇒ NEURON_REMOTE_*）。
         //    这条 PATCH 测的是「管理面收下配置」（`{"status":"ok"}`），名字本身无所谓；
@@ -65,7 +65,7 @@ test.describe('Business Flow UI: Task Creation End-to-End', () => {
         //    与下方 `lobe 配置 PATCH 验证` 那条（同样 PATCH `test-model-ui`）同形状。
         data: { config: { model_id: 'test-model-ui' } },
         // ⚠️ **凭据不再手写在这个请求上** —— 端脑只认 `x-admin-token`
-        //    （`telencephalon/src/security/api_key.rs`），而 `X-Admin-Key`
+        //    （`encephalon/src/security/api_key.rs`），而 `X-Admin-Key`
         //    **不是那扇门** ⇒ ⇒ 2026-11-05 真机实测：这条 PATCH 401。
         // ⇒ ⇒ 钥匙由 `playwright.config.ts` 的 `extraHTTPHeaders` 统一带
         //    （头名与钥匙**只有一处** ⇒ ⇒ 不会漂）。
@@ -74,11 +74,11 @@ test.describe('Business Flow UI: Task Creation End-to-End', () => {
     expect(setRes.ok()).toBeTruthy();
 
     // 2. 发送消息
-    const conv = await page.request.post(`${TELENCEPHALON_URL}/shadow/v1/conversations`, { data: {} });
+    const conv = await page.request.post(`${ENCEPHALON_URL}/shadow/v1/conversations`, { data: {} });
     const convData = await conv.json();
 
     const sendRes = await page.request.post(
-      `${TELENCEPHALON_URL}/shadow/v1/conversations/${convData.id}/messages`,
+      `${ENCEPHALON_URL}/shadow/v1/conversations/${convData.id}/messages`,
       { data: { text: 'hello' } }
     );
 
@@ -94,13 +94,13 @@ test.describe('Business Flow UI: Task Creation End-to-End', () => {
 
   test('UI: 多轮对话验证 history 累积', async ({ page }) => {
     // 1. 创建对话
-    const conv = await page.request.post(`${TELENCEPHALON_URL}/shadow/v1/conversations`, { data: {} });
+    const conv = await page.request.post(`${ENCEPHALON_URL}/shadow/v1/conversations`, { data: {} });
     const convData = await conv.json();
 
     // 2. 发送 3 条消息
     for (const msg of ['first', 'second', 'third']) {
       const res = await page.request.post(
-        `${TELENCEPHALON_URL}/shadow/v1/conversations/${convData.id}/messages`,
+        `${ENCEPHALON_URL}/shadow/v1/conversations/${convData.id}/messages`,
         { data: { text: msg } }
       );
       // ⚠️ 原来是 `if (!res.ok()) break;` ⇒ ⇒ 失败时**悄悄少发一条**
@@ -112,7 +112,7 @@ test.describe('Business Flow UI: Task Creation End-to-End', () => {
 
     // 3. 验证 history
     const getRes = await page.request.get(
-      `${TELENCEPHALON_URL}/shadow/v1/conversations/${convData.id}`
+      `${ENCEPHALON_URL}/shadow/v1/conversations/${convData.id}`
     );
     expect(getRes.ok()).toBeTruthy();
     const data = await getRes.json();
@@ -149,7 +149,7 @@ test.describe('Business Flow UI: Task Creation End-to-End', () => {
   test('UI: lobe 配置 PATCH 验证', async ({ page }) => {
     // 通过 UI 的 request 上配置 lobe
     const patchRes = await page.request.patch(
-      `${TELENCEPHALON_URL}/api/telencephalon/agents/temporal/config`,
+      `${ENCEPHALON_URL}/api/encephalon/agents/temporal/config`,
       {
         data: { config: { model_id: 'test-model-ui' } },
         // ⚠️ 同上：`X-Admin-Key` 不是端脑那扇门 ⇒ ⇒ 凭据统一在
@@ -162,9 +162,9 @@ test.describe('Business Flow UI: Task Creation End-to-End', () => {
   });
 
   test('UI: 验证 prefrontal 端点响应', async ({ page }) => {
-    await requireTelencephalon();
+    await requireEncephalon();
     // prefrontal/agents 端点
-    const agentsRes = await page.request.get(`${TELENCEPHALON_URL}/api/telencephalon/prefrontal/agents`);
+    const agentsRes = await page.request.get(`${ENCEPHALON_URL}/api/encephalon/prefrontal/agents`);
     expect(agentsRes.ok()).toBeTruthy();
     const agents = await agentsRes.json();
     expect(Array.isArray(agents)).toBeTruthy();
@@ -172,8 +172,8 @@ test.describe('Business Flow UI: Task Creation End-to-End', () => {
   });
 
   test('UI: 验证 lobe capabilities 端点', async ({ page }) => {
-    await requireTelencephalon();
-    const capsRes = await page.request.get(`${TELENCEPHALON_URL}/api/telencephalon/lobes/capabilities`);
+    await requireEncephalon();
+    const capsRes = await page.request.get(`${ENCEPHALON_URL}/api/encephalon/lobes/capabilities`);
     expect(capsRes.ok()).toBeTruthy();
     const caps = await capsRes.json();
     expect(caps.capabilities).toBeTruthy();
@@ -181,9 +181,9 @@ test.describe('Business Flow UI: Task Creation End-to-End', () => {
   });
 
   test('UI: 验证 prefrontal dispatch 响应', async ({ page }) => {
-    await requireTelencephalon();
+    await requireEncephalon();
     const dispatchRes = await page.request.post(
-      `${TELENCEPHALON_URL}/api/telencephalon/prefrontal/dispatch`,
+      `${ENCEPHALON_URL}/api/encephalon/prefrontal/dispatch`,
       {
         data: {
           agent: 'temporal',
@@ -198,10 +198,10 @@ test.describe('Business Flow UI: Task Creation End-to-End', () => {
   });
 
   test('UI: 验证错误响应格式', async ({ page }) => {
-    await requireTelencephalon();
+    await requireEncephalon();
     // 故意使用不存在的会话
     const res = await page.request.post(
-      `${TELENCEPHALON_URL}/shadow/v1/conversations/non-existent-id/messages`,
+      `${ENCEPHALON_URL}/shadow/v1/conversations/non-existent-id/messages`,
       { data: { text: 'test' } }
     );
     expect(res.status()).toBe(404);

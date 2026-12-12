@@ -44,9 +44,9 @@
 
 ```text
 ChatNotifier.send()
-   → TelencephalonClient.createConversation(systemPrompt: 人设)
+   → EncephalonClient.createConversation(systemPrompt: 人设)
    → POST /shadow/v1/conversations
-   → TelencephalonClient.streamMessage(id, req)
+   → EncephalonClient.streamMessage(id, req)
    → POST /shadow/v1/conversations/{id}/messages:stream
 ```
 
@@ -70,7 +70,7 @@ BLE 配网、USB 音频路由、相机 / 麦克风 / 文件选择、VAD、唤醒
 而嵌入式大脑挂起来的那条面说的是**端脑方言**：
 
 ```text
-/shadow/v1/*   /api/telencephalon/*   /models/providers
+/shadow/v1/*   /api/encephalon/*   /models/providers
 ```
 
 **两者没有交集。** 所以 `PrefrontalClient` **不能**指向嵌入式大脑的端脑面 —— 那样只会把「连接被拒」换成「404」，反而更难排查。
@@ -83,7 +83,7 @@ BLE 配网、USB 音频路由、相机 / 麦克风 / 文件选择、VAD、唤醒
 |---|---|
 | `services/encephalon/encephalon_mobile_service.dart` | MethodChannel 客户端；`start()` / `stop()` / `port` / `agentPort` |
 | `services/encephalon/encephalon_mobile_provider.dart` | 把端脑面端口接上 client；端脑没起来时保持指向外部端脑 |
-| `services/telencephalon/telencephalon_client.dart` | 端脑方言的**唯一**客户端（会话 / agent / 工作流 / 语音信令） |
+| `services/encephalon/encephalon_client.dart` | 端脑方言的**唯一**客户端（会话 / agent / 工作流 / 语音信令） |
 | `providers/chat_provider.dart` | 对话状态机；持有 `_systemPromptProvider`（函数式，改人设不重建 notifier） |
 | `agents/providers/agent_provider.dart` | 人设（`customPromptProvider`）、模型引擎、工具注册表 |
 | `services/prefrontal/prefrontal_mobile_*` | 旧嵌入式前额叶（`libprefrontal_core_lib.so`）—— 遗留通路 |
@@ -110,7 +110,7 @@ BLE 配网、USB 音频路由、相机 / 麦克风 / 文件选择、VAD、唤醒
 | CI 产出的 APK | `libencephalon.so` 不入库，CI 目前**不会**带嵌入式大脑（主功能缺失，会优雅降级） |
 | 去 Material | 未完成，`uses-material-design: true` 仍在 |
 | 真机验证 | **未做**（设备失联） |
-| 叶区 → LLM 端点 | 叶区默认端点是 `http://localhost:60080`，移动端**没有任何东西在听**（端脑面绑随机端口）⇒ 断链。已由大脑仓的 `point_lobes_at_neuron` 修掉（**已合并**）—— 叶区现在指向进程内 neuron 自己的 listener |
+| 叶区 → LLM 端点 | 叶区默认端点**曾**是 `http://localhost:60080`（固定端口），移动端**没有任何东西在听**（端脑面绑随机端口）⇒ 断链。已由大脑仓的 `point_lobes_at_neuron` 修掉（**已合并**）—— 叶区现在指向进程内 neuron 自己的 listener。⚠️ **桌面端那张面本身**也在改成随机端口（端口运行时才知道）—— **那一刀已在同一分支提交**（3f4f30f7，**未推远端**） ⇒ ⇒ 移动端**不再**把任何固定端口当桌面脑面的默认（「没配」就是没配 ⇒ ⇒ 请求会明确报错） |
 
 ## 可执行的不变量
 

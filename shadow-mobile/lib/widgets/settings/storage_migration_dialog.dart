@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../generated/l10n/app_localizations.dart';
-import '../../providers/telencephalon_provider.dart';
+import '../../providers/encephalon_provider.dart';
 
 /// **迁移结束后**由调用方决定做什么（重启大脑 / 留原样）。
 enum StorageMigrationOutcome { done, failed, aborted }
@@ -66,7 +66,7 @@ class _StorageMigrationDialogState extends ConsumerState<StorageMigrationDialog>
     if (_busy) return;
     try {
       final next =
-          await ref.read(telencephalonClientProvider).storageMigration();
+          await ref.read(encephalonClientProvider).storageMigration();
       if (!mounted) return;
       setState(() => _status = next);
       if (_state == 'done') {
@@ -99,7 +99,7 @@ class _StorageMigrationDialogState extends ConsumerState<StorageMigrationDialog>
     setState(() => _busy = true);
     try {
       // 重试 = 清掉旧记录再让调用方重发（这里只负责关闭，重发在调用方）。
-      await ref.read(telencephalonClientProvider).cancelStorageMigration();
+      await ref.read(encephalonClientProvider).cancelStorageMigration();
     } catch (_) {
       // 没有记录可取消也无所谓 —— 目标就是「回到可以重发的状态」。
     }

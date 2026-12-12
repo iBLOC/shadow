@@ -105,7 +105,7 @@ python3 -m http.server --directory dist-web 8080
 
 ## CORS
 
-When serving the web build from a different origin than the brain face, configure the **endbrain** to allow that origin: `Access-Control-Allow-Origin: https://shadow.example.com`. The CORS layer lives in the **endbrain**, not in prefrontal — see `telencephalon/src/api/cors.rs` (whitelist via `telencephalon.cors.allowed_origins`) applied at `telencephalon/src/api/mod.rs`.
+When serving the web build from a different origin than the brain face, configure the **encephalon** to allow that origin: `Access-Control-Allow-Origin: https://shadow.example.com`. The CORS layer lives in the **encephalon**, not in prefrontal — see `encephalon/src/api/cors.rs` (whitelist via `encephalon.cors.allowed_origins`) applied at `encephalon/src/api/mod.rs`.
 
 If you serve them on the same origin (recommended), no CORS work is needed.
 

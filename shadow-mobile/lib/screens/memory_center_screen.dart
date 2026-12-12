@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../generated/l10n/app_localizations.dart';
 import '../providers/memory_generation_provider.dart';
-import '../providers/telencephalon_provider.dart';
+import '../providers/encephalon_provider.dart';
 import '../providers/shadow_name_provider.dart';
 import '../services/error_reporter.dart';
-import '../services/telencephalon/telencephalon_client.dart';
+import '../services/encephalon/encephalon_client.dart';
 import '../theme/app_colors.dart';
 import '../utils/memory_graph_debug_json.dart';
 import '../widgets/brain/memory_manage_panel.dart';
@@ -100,7 +100,7 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
       _graphError = null;
     });
     try {
-      final client = ref.read(telencephalonClientProvider);
+      final client = ref.read(encephalonClientProvider);
       final view = await client.fetchMemoryGraph(center: _centerOverride);
       if (!mounted) return;
       setState(() {
@@ -125,7 +125,7 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
       _traceError = null;
     });
     try {
-      final client = ref.read(telencephalonClientProvider);
+      final client = ref.read(encephalonClientProvider);
       final rows = await client.fetchRecentFlowTraces();
       if (!mounted) return;
       setState(() {

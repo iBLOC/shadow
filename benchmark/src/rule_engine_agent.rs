@@ -3,7 +3,7 @@
 //!
 //! Rationale: the zen backend lives in the thalamus hot path
 //! (diencephalon), which the A2A bench path (encephalon-prefrontal →
-//! telencephalon → prefrontal) never crosses. To keep the engine's
+//! encephalon → prefrontal) never crosses. To keep the engine's
 //! notify/ignore semantics under the same regression regime as the
 //! LLM agents — same runner, same pass^k, same report tables —
 //! this adapter embeds the engine directly and treats rule

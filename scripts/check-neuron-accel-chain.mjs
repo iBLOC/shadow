@@ -8,7 +8,7 @@
  * feature 能到达 `neuron/cuda`／`neuron/flash-attn`** 时才成立。
  *
  * 实测（2026-11-25，出厂图）：
- *   桌面端 → 大脑（encephalon）→ 端脑（telencephalon）→ neuron
+ *   桌面端 → 大脑（encephalon）→ 端脑（encephalon）→ neuron
  * 整条链**止于 `candle`**（CPU）⇒ ⇒ **GPU 与 FA 那两条路在出厂二进制里
  * 根本不存在** —— 不是「慢」，是「没有」⇒ ⇒ 「neuron 支持 GPU」这句产品话
  * **从来没在产品里成立过**（源码里有、编译不进产品）。
@@ -57,7 +57,10 @@ const GPU = ['cuda', 'flash-attn'];
 
 const REPOS = {
   neuron: { dir: 'neuron', manifest: 'Cargo.toml', crate: 'neuron' },
-  telencephalon: { dir: 'telencephalon', manifest: 'Cargo.toml', crate: 'telencephalon' },
+  // ⚠️ 2026-12-12：**端脑已并入大脑仓** ⇒ ⇒ 持有方**只剩这一个**
+  //    （此前这里是「端脑 telencephalon ＋ 大脑 encephalon」两行 ⇒ ⇒
+  //    端脑那一跳的转发被拆掉 ⇒ ⇒ 链子从「桌面端 → 大脑 → 端脑 → neuron」
+  //    变成「桌面端 → 大脑 → neuron」⇒ ⇒ **少一跳**）。
   encephalon: { dir: 'encephalon', manifest: 'Cargo.toml', crate: 'encephalon' },
   desktop: { dir: 'shadow-desktop', manifest: 'src-tauri/Cargo.toml', crate: 'shadow-desktop' },
 };
@@ -196,7 +199,7 @@ function resolveNeuronFeatures(hostKey, featNames, noDefault) {
     for (const f of feat(hostView, 'default') || []) start.push(f);
   }
   for (const f of start) push(hostKey, f);
-  // 宿主无条件依赖里点到的档（桌面端对大脑的 features＝["telencephalon","hippocampus","ziti"]）
+  // 宿主无条件依赖里点到的档（桌面端对大脑的 features＝["encephalon","hippocampus","ziti"]）
   for (const dep of hostView.deps) {
     const depKey = KEY_OF_CRATE[dep.name];
     if (!depKey) continue;
@@ -235,15 +238,15 @@ check('G1', '桌面端 FA 档 ⇒ 转发给大脑', () => {
   if (!f.ok) return f;
   return has(f.list, ['encephalon/flash-attn'], f.who);
 });
-check('G2', '大脑 FA 档 ⇒ 转发给端脑', () => {
+check('G2', '大脑 FA 档 ⇒ **直接**转发给 neuron（端脑已并入大脑仓 ⇒ ⇒ 少一跳）', () => {
   const f = featureOf('encephalon', 'flash-attn');
   if (!f.ok) return f;
-  return has(f.list, ['telencephalon/flash-attn'], f.who);
-});
-check('G3', '端脑 FA 档 ⇒ 转发给 neuron', () => {
-  const f = featureOf('telencephalon', 'flash-attn');
-  if (!f.ok) return f;
   return has(f.list, ['neuron/flash-attn'], f.who);
+});
+check('G3', '大脑 FA 档 ⇒ 蕴含 cuda（FA 必须**显式**带 cuda ⇒ 不许靠下游自己带）', () => {
+  const f = featureOf('encephalon', 'flash-attn');
+  if (!f.ok) return f;
+  return has(f.list, ['cuda'], f.who);
 });
 check('G4', 'neuron 自己的 FA 档蕴含 CUDA', () => {
   const f = featureOf('neuron', 'flash-attn');
@@ -257,26 +260,29 @@ check('G5', '桌面端 CUDA 档 ⇒ 转发给大脑', () => {
   if (!f.ok) return f;
   return has(f.list, ['encephalon/cuda'], f.who);
 });
-check('G6', '大脑 CUDA 档 ⇒ 转发给端脑', () => {
+check('G6', '大脑 CUDA 档 ⇒ **直接**转发给 neuron（端脑已并入大脑仓 ⇒ ⇒ 少一跳）', () => {
   const f = featureOf('encephalon', 'cuda');
   if (!f.ok) return f;
-  return has(f.list, ['telencephalon/cuda'], f.who);
-});
-check('G7', '端脑 CUDA 档 ⇒ 转发给 neuron', () => {
-  const f = featureOf('telencephalon', 'cuda');
-  if (!f.ok) return f;
   return has(f.list, ['neuron/cuda'], f.who);
+});
+check('G7', '大脑的 CUDA 档**不许**再经第二跳自指（端脑已并入 ⇒ ⇒ 不许有「转发给自己」那一格）', () => {
+  const f = featureOf('encephalon', 'cuda');
+  if (!f.ok) return f;
+  const self = f.list.filter((x) => x.startsWith('encephalon/'));
+  return self.length === 0
+    ? { ok: true, detail: f.who + ' = ' + (f.list.join(', ') || '空') + ' ⇒ ⇒ 没有自指那一跳' }
+    : { ok: false, detail: f.who + ' 里还有自指转发 ' + self.join(', ') + ' ⇒ ⇒ 端脑已并入 ⇒ ⇒ 这一跳不该存在' };
 });
 
 // ---- G8：每跳的 FA 都蕴含 CUDA ----
 check('G8', '每跳的 FA 档都**显式**蕴含 CUDA', () => {
   const bad = [];
-  for (const key of ['desktop', 'encephalon', 'telencephalon']) {
+  for (const key of Object.keys(REPOS).filter((k) => k !== 'neuron')) {
     const f = featureOf(key, 'flash-attn');
     if (!f.ok) { bad.push(f.detail); continue; }
     if (!f.list.includes('cuda')) bad.push(REPOS[key].dir + ' 的 flash-attn 档没有显式写 cuda');
   }
-  return bad.length ? { ok: false, detail: bad.join('；') } : { ok: true, detail: '三跳的 FA 档都显式蕴含 cuda' };
+  return bad.length ? { ok: false, detail: bad.join('；') } : { ok: true, detail: '每一跳的 FA 档都显式蕴含 cuda（端脑已并入 ⇒ ⇒ 少一跳）' };
 });
 
 // ---- G9：出厂默认档不带 GPU ----
@@ -290,7 +296,7 @@ check('G9', '出厂**默认档**不带 GPU／FA（四跳）', () => {
   }
   return bad.length
     ? { ok: false, detail: bad.join('；') + ' ⇒ ⇒ 没有 nvcc 的机器就编不过了' }
-    : { ok: true, detail: '四跳的 default 都不带 GPU／FA ⇒ ⇒ 没有 CUDA toolkit 的机器仍编得过' };
+    : { ok: true, detail: '各仓的 default 都不带 GPU/FA ⇒ ⇒ 没有 CUDA toolkit 的机器仍编得过' };
 });
 
 // ---- G10：桌面端无条件依赖不许带 GPU ----
@@ -348,9 +354,9 @@ check('G12', '移动端打包脚本不带 GPU 档', () => {
 const CI_CHECKOUT_REPOS = [
   'amygdala', 'diencephalon', 'encephalon', 'hengjian', 'hippocampus',
   'lance-graph', 'neuron', 'occipital', 'parietal', 'prefrontal', 'synapse',
-  'telencephalon', 'temporal', 'ziti-rust',
+  'encephalon', 'temporal', 'ziti-rust',
 ];
-const OWNER_CRATES = new Set(['telencephalon', 'encephalon']);
+const OWNER_CRATES = new Set(['encephalon', 'encephalon']);
 
 function manifestsOf(repoName) {
   const root = join(IBLOC, repoName);
@@ -764,7 +770,7 @@ function jobRunsCargo(body) {
 check('G21', '编 GPU 档的 CI job 必须接上 CUDA 工具链 ＋ 断言 nvcc（不许用「去掉 GPU 档」换绿）', () => {
   const roots = [
     { name: 'neuron', dir: repoRoot('neuron') },
-    { name: 'telencephalon', dir: repoRoot('telencephalon') },
+    { name: 'encephalon', dir: repoRoot('encephalon') },
     { name: 'encephalon', dir: repoRoot('encephalon') },
     { name: '父仓', dir: ROOT },
   ];
@@ -850,7 +856,7 @@ function pathDepSiblings(manifestPath) {
 check('G22', '会解析依赖的 CI job 必须把 path 依赖的兄弟仓检出成同级（否则 cargo 连 manifest 都读不到）', () => {
   const roots = [
     { name: 'neuron', dir: repoRoot('neuron'), manifest: 'Cargo.toml', self: 'neuron' },
-    { name: 'telencephalon', dir: repoRoot('telencephalon'), manifest: 'Cargo.toml', self: 'telencephalon' },
+    { name: 'encephalon', dir: repoRoot('encephalon'), manifest: 'Cargo.toml', self: 'encephalon' },
     { name: 'encephalon', dir: repoRoot('encephalon'), manifest: 'Cargo.toml', self: 'encephalon' },
     // ⚠ 父仓只查**发行链**那一份工作流 —— 父仓其余工作流走的是
     //   **composite action**（`./shadow/.github/actions/ibloc-siblings`）⇒ ⇒
@@ -1347,7 +1353,7 @@ check(
           bad.push('release.yml 的拉取**没有**点名那份声纹权重 ⇒ ⇒ 拉的是别的（人脸那三条）');
         }
       }
-      const embed = join(repoRoot('telencephalon') || '', 'src', 'neuron_embed.rs');
+      const embed = join(repoRoot('encephalon') || '', 'src', 'neuron_embed.rs');
       if (!existsSync(embed)) {
         bad.push('读不到端脑的 neuron_embed.rs ⇒ ⇒ 判不了');
       } else if (!/NEURON_MODELS_DIR/.test(readFileSync(embed, 'utf8'))) {
@@ -1661,7 +1667,7 @@ function g26SelfTestCases() {
       label: '端脑没有把 models 目录指给 neuron',
       expect: 'NEURON_MODELS_DIR',
       apply: (dir) => {
-        const p = join(dir, 'telencephalon', 'src', 'neuron_embed.rs');
+        const p = join(dir, 'encephalon', 'src', 'neuron_embed.rs');
         writeFileSync(p, readFileSync(p, 'utf8').replaceAll('NEURON_MODELS_DIR', '<<G26-MUT-DIR>>'), 'utf8');
       },
     },
@@ -1685,9 +1691,9 @@ function g26SelfTestCases() {
 
 function runG26SelfTest() {
   const neuronRoot = repoRoot('neuron');
-  const telRoot = repoRoot('telencephalon');
+  const telRoot = repoRoot('encephalon');
   if (!neuronRoot || !telRoot) {
-    console.error('g26 self-test: 找不到 neuron／telencephalon 仓 ⇒ ⇒ 判不了');
+    console.error('g26 self-test: 找不到 neuron／encephalon 仓 ⇒ ⇒ 判不了');
     return 2;
   }
   const parent = mkdtempSync(join(tmpdir(), 'accel-chain-g26-'));
@@ -1701,14 +1707,14 @@ function runG26SelfTest() {
       mkdirSync(join(fake, 'shadow-mobile', 'android', 'app', 'src', 'main', 'kotlin', 'com', 'ibloc', 'shadow'), { recursive: true });
       mkdirSync(join(fake, '.github', 'workflows'), { recursive: true });
       mkdirSync(join(fake, 'neuron'), { recursive: true });
-      mkdirSync(join(fake, 'telencephalon', 'src'), { recursive: true });
+      mkdirSync(join(fake, 'encephalon', 'src'), { recursive: true });
       copyFileSync(CHANNEL_TABLE, join(fake, 'scripts', 'neuron-channels.json'));
       copyFileSync(join(ROOT, 'scripts', 'neuron-bundled-models.json'), join(fake, 'scripts', 'neuron-bundled-models.json'));
       copyFileSync(join(ROOT, 'shadow-desktop', 'src-tauri', 'tauri.conf.json'), join(fake, 'shadow-desktop', 'src-tauri', 'tauri.conf.json'));
       copyFileSync(join(ROOT, '.github', 'workflows', 'release.yml'), join(fake, '.github', 'workflows', 'release.yml'));
       copyFileSync(join(ROOT, 'shadow-mobile', 'android', 'app', 'src', 'main', 'kotlin', 'com', 'ibloc', 'shadow', 'BuiltinModels.kt'), join(fake, 'shadow-mobile', 'android', 'app', 'src', 'main', 'kotlin', 'com', 'ibloc', 'shadow', 'BuiltinModels.kt'));
       copyFileSync(join(neuronRoot, 'Cargo.toml'), join(fake, 'neuron', 'Cargo.toml'));
-      copyFileSync(join(telRoot, 'src', 'neuron_embed.rs'), join(fake, 'telencephalon', 'src', 'neuron_embed.rs'));
+      copyFileSync(join(telRoot, 'src', 'neuron_embed.rs'), join(fake, 'encephalon', 'src', 'neuron_embed.rs'));
       copyFileSync(SELF, join(fake, 'scripts', 'check-neuron-accel-chain.mjs'));
       return fake;
     };

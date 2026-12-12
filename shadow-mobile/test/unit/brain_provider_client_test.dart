@@ -3,17 +3,17 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 /// 供应商接口的**契约测试** —— ⚠️ 钉的是「手机打的是**大脑**那张面」。
 ///
 /// ⚠️ 旧实现打的是前额叶方言 `/api/providers` ⇒ ⇒ 端脑不提供 ⇒ 404 ⇒
 /// ⇒ 界面永远画成「还没有供应商」⇒ ⇒ 失败长得像成功。
 void main() {
-  TelencephalonClient clientReturning(
+  EncephalonClient clientReturning(
     http.Response Function(http.Request req) handler,
   ) {
-    return TelencephalonClient(
+    return EncephalonClient(
       baseUrl: 'http://127.0.0.1:60080',
       client: MockClient((req) async => handler(req)),
     );
@@ -168,7 +168,7 @@ void main() {
 
     await expectLater(
       client.listProviders(),
-      throwsA(isA<TelencephalonException>()),
+      throwsA(isA<EncephalonException>()),
     );
   });
 
@@ -177,7 +177,7 @@ void main() {
 
     await expectLater(
       client.listProviders(),
-      throwsA(isA<TelencephalonException>()),
+      throwsA(isA<EncephalonException>()),
     );
   });
 

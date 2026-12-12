@@ -19,14 +19,16 @@ import { brainStartupPhaseOf, brainStartupMessageOf } from '../brainStartupGate'
 import type { BrainProbeResult } from '../brainProbe';
 import type { BrainFaceStatus } from '../brainFace';
 
-const ok: BrainProbeResult = { ok: true, payload: { id: 'telencephalon' } };
+const ok: BrainProbeResult = { ok: true, payload: { id: 'encephalon' } };
 const conn: BrainProbeResult = { ok: false, kind: 'connection', message: 'network down' };
 const timeout: BrainProbeResult = { ok: false, kind: 'timeout', message: 'probe timed out after 3000ms' };
-const http503: BrainProbeResult = { ok: false, kind: 'http', status: 503, message: 'telencephalon 503: nope' };
-const http401: BrainProbeResult = { ok: false, kind: 'http', status: 401, message: 'telencephalon 401: Unauthorized' };
+const http503: BrainProbeResult = { ok: false, kind: 'http', status: 503, message: 'encephalon 503: nope' };
+const http401: BrainProbeResult = { ok: false, kind: 'http', status: 401, message: 'encephalon 401: Unauthorized' };
 
 function face(state: BrainFaceStatus['state'], error?: string): BrainFaceStatus {
-  return { state, addr: '127.0.0.1:60080', error: error ?? null, owned: state === 'listening' };
+  // ⚠️ **样本地址** —— 脑面的口是**系统当场分配**的（端口 0 ⇒ ⇒ 随机）
+  // ⇒ ⇒ 这里用一枚中性的端口 ⇒ ⇒ 免得让人读成「脑面就在 60080」。
+  return { state, addr: '127.0.0.1:54321', error: error ?? null, owned: state === 'listening' };
 }
 
 describe('门的判定 —— 四态', () => {

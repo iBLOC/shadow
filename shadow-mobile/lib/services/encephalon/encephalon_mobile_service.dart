@@ -7,7 +7,7 @@ import 'package:logging/logging.dart';
 ///
 /// 与桌面端 `shadow-desktop/src-tauri/src/lib.rs` 的
 /// `encephalon::Embedded::boot(EmbeddedConfig { neuron_port: 8085 })` **同源**：
-/// 同一套大脑（thalamus + ACP 总线 + telencephalon + 单一 neuron），
+/// 同一套大脑（thalamus + ACP 总线 + encephalon + 单一 neuron），
 /// 只是跑在 Android App 进程内（libencephalon.so），而不是外部进程。
 ///
 /// **推理不走 HTTP** —— 这是它与更早那套内嵌运行时最大的差别。
@@ -22,7 +22,7 @@ import 'package:logging/logging.dart';
 ///   ↓ JNI (nativeStart / nativeInfer / ...)
 /// libencephalon.so (Rust, cdylib)
 ///   ↓ 进程内调用，不绕 socket
-/// Embedded → thalamus + ACP 总线 + telencephalon + 单一 neuron
+/// Embedded → thalamus + ACP 总线 + encephalon + 单一 neuron
 /// ```
 /// 「这个包里没有调试口入口」—— 旧包的读数。
 ///
@@ -68,7 +68,7 @@ class EncephalonMobileService {
   /// 端脑 HTTP 面（shadow API + A2A gateway + agent 管理）的端口。
   ///
   /// 移动端「改嵌大脑」之后，App 的会话 / agent / MCP / skills 就走这条面
-  /// —— 同一套端脑跑在 App 进程里，不再依赖外部 telencephalon 进程。
+  /// —— 同一套端脑跑在 App 进程里，不再依赖外部 encephalon 进程。
   ///
   /// null = 大脑没在跑；0 = 大脑在跑但这条面没起来（此时 App 仍可用
   /// neuron 面做推理，agent 面只能退回外部端脑）。
@@ -266,7 +266,7 @@ class EncephalonMobileService {
       // ⚠️ 钥匙跟运行态一起恢复 —— isolate 重建后接管大脑的那条路径
       // （_init → getStatus）不会经过 [start]，而大脑一直在跑 ⇒ 新
       // isolate 的两把钥匙是 null ⇒ client 打自己的大脑 401（真机
-      // 2026-11-06 实证：大脑页红屏 TelencephalonException 401）。
+      // 2026-11-06 实证：大脑页红屏 EncephalonException 401）。
       // 宿主在没跑时不回钥匙 ⇒ 这两个判空就是「不覆盖」。
       final sk = status['shadowKey'] as String?;
       if (sk != null && sk.isNotEmpty) _shadowKey = sk;

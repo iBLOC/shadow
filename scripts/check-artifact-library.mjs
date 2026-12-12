@@ -418,7 +418,7 @@ export function evaluate(sources) {
     } else if (hits(brainTest, 'doc-artifact-1') === 0 || hits(brainTest, 'artifacts') === 0) {
       problems.push('那条测试不再钉 artifacts 引用逐字在场');
     }
-    if (problems.length) add('F7', 'telencephalon/tests/shadow_tool_results.rs', problems.join('；'));
+    if (problems.length) add('F7', 'encephalon/tests/shadow_tool_results.rs', problems.join('；'));
   }
 
   // ---- F8 端脑 blob 默认注入 ----
@@ -442,7 +442,7 @@ export function evaluate(sources) {
     } else if (hits(sources.hippocampusServer, 'blob_override.unwrap_or_else(BlobConfig::from_env)') !== 1) {
       problems.push('「宿主的 blob 赢过环境变量」那条规则**不唯一**（海马体那边必须只有一处）');
     }
-    if (problems.length) add('F8', 'telencephalon/src/boot.rs', problems.join('；'));
+    if (problems.length) add('F8', 'encephalon/src/boot.rs', problems.join('；'));
   }
 
   return findings;
@@ -468,8 +468,8 @@ const SOURCE_SPECS = [
   { key: 'desktopStorage', repo: null, rel: 'shadow-desktop/src/lib/conversationStorage.ts', lang: 'ts' },
   { key: 'deskHistoryRust', repo: null, rel: 'shadow-desktop/src-tauri/src/conversation_history.rs', lang: 'rust' },
   { key: 'desktopLibRs', repo: null, rel: 'shadow-desktop/src-tauri/src/lib.rs', lang: 'rust' },
-  { key: 'brainBoot', repo: 'telencephalon', rel: 'src/boot.rs', lang: 'rust' },
-  { key: 'brainToolResultsTest', repo: 'telencephalon', rel: 'tests/shadow_tool_results.rs', lang: 'rust' },
+  { key: 'brainBoot', repo: 'encephalon', rel: 'src/boot.rs', lang: 'rust' },
+  { key: 'brainToolResultsTest', repo: 'encephalon', rel: 'tests/shadow_tool_results.rs', lang: 'rust' },
   { key: 'hippocampusServer', repo: 'hippocampus', rel: 'hippocampus-server/src/lib.rs', lang: 'rust' },
 ];
 

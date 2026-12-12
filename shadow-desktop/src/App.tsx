@@ -12,7 +12,7 @@ import { isTauri } from './lib/platform';
 import { safeEventListen } from './lib/tauriSafe';
 import { notify, notifyIfWindowHidden } from './lib/notify';
 import { startReminderPoller } from './lib/reminderInbox';
-import { telencephalonClient } from './lib/telencephalonClient';
+import { encephalonClient } from './lib/encephalonClient';
 import { useTranslation } from 'react-i18next';
 import { useThemeStore } from './stores/themeStore';
 import { useIdentityStore } from './stores/identityStore';
@@ -32,7 +32,7 @@ import { ModelsPage } from './pages/ModelsPage';
 import { SetupPage } from './pages/SetupPage';
 import { DiscoveryPage } from './pages/DiscoveryPage';
 import { LogsPage } from './pages/LogsPage';
-import { TelencephalonStatusPage } from './pages/TelencephalonStatusPage';
+import { EncephalonStatusPage } from './pages/EncephalonStatusPage';
 import { ModelDownloadPage } from './pages/ModelDownloadPage';
 import { FlowsPage } from './pages/FlowsPage';
 import { GroupPage } from './pages/GroupPage';
@@ -114,7 +114,7 @@ function App() {
   // 确认掉一条用户没看到的提醒（那会让提醒**静默消失**）。
   useEffect(() => {
     const stop = startReminderPoller({
-      source: telencephalonClient,
+      source: encephalonClient,
       deliver: async (n) => {
         const body =
           n.notification_type === 'Overdue'
@@ -172,11 +172,11 @@ function App() {
           <Route path="resources" element={<ResourcesPage />} />
           <Route path="computer-use" element={<ComputerUsePage />} />
           <Route path="workflow-studio" element={<WorkflowStudioPage />} />
-          <Route path="cortex-status" element={<TelencephalonStatusPage />} />
-          {/* ⚠️ 2026-11-27：规范路径是 `/telencephalon`（旧名
+          <Route path="cortex-status" element={<EncephalonStatusPage />} />
+          {/* ⚠️ 2026-11-27：规范路径是 `/encephalon`（旧名
               2026-09 就改名了，路径一直没跟上）—— `/cortex-status` 保留
               为**别名**（旧深链、书签、端脑状态页的深链接都还进得来）。 */}
-          <Route path="telencephalon" element={<TelencephalonStatusPage />} />
+          <Route path="encephalon" element={<EncephalonStatusPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="discovery" element={<DiscoveryPage />} />
           <Route path="flows" element={<FlowsPage />} />

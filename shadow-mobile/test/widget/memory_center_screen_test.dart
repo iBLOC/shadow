@@ -3,36 +3,36 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/screens/memory_center_screen.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 /// 「记忆」tab 的三块（2026-11-22）—— 用户逐字：「记忆（包含资料库，基于本体
 /// 网络的海马体记忆使用关系图谱展示默认中心节点是影自己，任务执行经验也就是
 /// adk2.0 中的 成功工作流经验以及 失败工作流经验 三块内容支持上方tabs切换）」。
 /// 假客户端 —— **图谱面读不到**（抛错）⇒ ⇒ 界面必须说「读不到」，
 /// **不许**画成「还没有节点」（那是两件事 ⇒ ⇒ 失败长得像成功）。
-class _DeadBrainClient extends TelencephalonClient {
+class _DeadBrainClient extends EncephalonClient {
   @override
   Future<MemoryGraphView> fetchMemoryGraph({
     String? center,
     int limit = 60,
   }) async {
-    throw TelencephalonException('brain unreachable');
+    throw EncephalonException('brain unreachable');
   }
 
   @override
   Future<List<FlowTraceSummary>> fetchRecentFlowTraces({
     int limit = 50,
   }) async {
-    throw TelencephalonException('brain unreachable');
+    throw EncephalonException('brain unreachable');
   }
 }
 
 void main() {
   Widget build(MemoryCenterTab tab) => ProviderScope(
     overrides: [
-      telencephalonClientProvider.overrideWithValue(_DeadBrainClient()),
+      encephalonClientProvider.overrideWithValue(_DeadBrainClient()),
     ],
     child: MaterialApp(
       // ⚠️ 用本地化自己那份 delegates（含 Cupertino）⇒ ⇒ 否则 zh locale

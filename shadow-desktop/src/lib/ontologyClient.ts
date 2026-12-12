@@ -11,7 +11,7 @@
  *
  * ⚠️ 客户端**不直连海马体**：海马体在零信任网络里（手机上甚至不在本机）⇒ ⇒
  * 这一面经**端脑**透传：`{端脑}/hippocampus/api/ontology/...`
- * （判据源 `telencephalon/src/api/door.rs` ⇒ `/hippocampus/*` 全路径透传；
+ * （判据源 `encephalon/src/api/door.rs` ⇒ `/hippocampus/*` 全路径透传；
  * 门型 `/hippocampus/*` ＝ `auto` ⇒ 读认影子锁 ∪ admin token、写只认 admin token）
  * ⇒ ⇒ 与 `lib/hippocampusClient.ts` 用**同一套**门闩（`readDoorHeaders`）
  * ⇒ ⇒ **读面与写面都过**（只带一把 ⇒ 读过了、写不过 ⇒ 失败长得像成功）。
@@ -21,9 +21,9 @@
  * （`/api/ontology/*`）⇒ ⇒ 面不同、判据不同 ⇒ ⇒ 各管各的
  * （与 `lib/documentsClient.ts` 的理由一样）。
  */
-import { useTelencephalonStore } from '../stores/telencephalonStore';
+import { useEncephalonStore } from '../stores/encephalonStore';
 import { readDoorHeaders } from './readDoorHeaders';
-import { DEFAULT_TELEENCEPHALON_URL } from './endpointDefaults';
+import { DEFAULT_ENCEPHALON_URL } from './endpointDefaults';
 
 // ── 契约（对齐 hippocampus-core/src/ontology/{template,ingest}.rs 的 serde 形状，
 //    全部 camelCase；LiteralType 是 snake_case）───────────────────────────────
@@ -242,8 +242,8 @@ export class OntologyClient {
   /** 端脑地址 —— 优先用运行时配置的，兜底用默认的端脑端口。 */
   private getBaseUrl(): string {
     return (
-      useTelencephalonStore.getState().connection.baseUrl ||
-      DEFAULT_TELEENCEPHALON_URL
+      useEncephalonStore.getState().connection.baseUrl ||
+      DEFAULT_ENCEPHALON_URL
     );
   }
 
@@ -265,7 +265,7 @@ export class OntologyClient {
 
   /**
    * 一次请求 —— **两条路共用**（本体面走 `/hippocampus` 透传；端脑自己的面
-   * 不带那个前缀 ⇒ ⇒ 别拿 `/hippocampus` 去打 `/api/telencephalon/*` ⇒ ⇒ 404）。
+   * 不带那个前缀 ⇒ ⇒ 别拿 `/hippocampus` 去打 `/api/encephalon/*` ⇒ ⇒ 404）。
    */
   private async send<T>(
     url: string,
@@ -276,7 +276,7 @@ export class OntologyClient {
       headers: {
         'Content-Type': 'application/json',
         ...(await readDoorHeaders(
-          useTelencephalonStore.getState().connection.apiKey
+          useEncephalonStore.getState().connection.apiKey
         )),
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -318,7 +318,7 @@ export class OntologyClient {
   }
 
   /** 端脑自己的面 —— **不带** `/hippocampus` 前缀。 */
-  private async requestTelencephalon<T>(
+  private async requestEncephalon<T>(
     endpoint: string,
     init: { method?: string; body?: unknown } = {}
   ): Promise<T> {
@@ -340,8 +340,8 @@ export class OntologyClient {
     tenantId?: string | null
   ): Promise<DirectIngestOutcome> {
     const tenant = this.tenant(tenantId);
-    const outcome = await this.requestTelencephalon<DataTaskOutcome>(
-      '/api/telencephalon/data/task',
+    const outcome = await this.requestEncephalon<DataTaskOutcome>(
+      '/api/encephalon/data/task',
       {
         method: 'POST',
         body: {
@@ -363,7 +363,7 @@ export class OntologyClient {
   /**
    * **从一份表格推断本体** —— 拿回**可回填的模板包**（**不落库**）。
    *
-   * ⇒ 走端脑的**专用入口** `{端脑}/api/telencephalon/data/task` ⇒ ⇒ 端脑把
+   * ⇒ 走端脑的**专用入口** `{端脑}/api/encephalon/data/task` ⇒ ⇒ 端脑把
    * 附件**原样**交给顶叶的 `ingest_spreadsheet` ⇒ ⇒ 顶叶解包、采样、**调
    * 前额叶推断** ⇒ ⇒ 回一份模板包（骨架 ＋ 每张表的映射 ＋ 口径）。
    *
@@ -378,8 +378,8 @@ export class OntologyClient {
     tenantId?: string | null
   ): Promise<TemplatePackage> {
     const tenant = this.tenant(tenantId);
-    const outcome = await this.requestTelencephalon<DataTaskOutcome>(
-      '/api/telencephalon/data/task',
+    const outcome = await this.requestEncephalon<DataTaskOutcome>(
+      '/api/encephalon/data/task',
       {
         method: 'POST',
         body: {

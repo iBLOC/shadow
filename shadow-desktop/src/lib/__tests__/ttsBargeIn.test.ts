@@ -17,8 +17,8 @@ const mockProbeDeviceAudio = vi.hoisted(() =>
   vi.fn(async () => ({ muted: false, known: false })),
 );
 
-vi.mock('../telencephalonClient', () => ({
-  telencephalonClient: {
+vi.mock('../encephalonClient', () => ({
+  encephalonClient: {
     synthesizeSpeech: (...args: unknown[]) => mockSpeech(...args),
   },
 }));

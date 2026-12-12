@@ -59,7 +59,7 @@ void main() {
         req.response.statusCode = 401;
         req.response.headers.contentType = ContentType.json;
         req.response.write(jsonEncode({
-          'error': 'telencephalon_door_closed',
+          'error': 'encephalon_door_closed',
           'door': 'read',
           'path': req.uri.path,
           'policy_line': 56,
@@ -96,7 +96,7 @@ void main() {
       return null;
     });
 
-    // ⚠️ **不 override** telencephalonClientProvider / brainProviderOptionsProvider
+    // ⚠️ **不 override** encephalonClientProvider / brainProviderOptionsProvider
     // —— 真 client 真发 HTTP，复现真机的 401 路径。
     await tester.pumpWidget(ProviderScope(
       child: const MaterialApp(

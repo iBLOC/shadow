@@ -10,13 +10,13 @@
 //! the in-process `encephalon::diencephalon::Thalamus` (no ETag dance, no HTTP).
 //!
 //! ⚠️ **camelCase**：与端脑的 `video_sources` DTO、桌面端的 TS 类型
-//!    `TelencephalonVideoSourcesSnapshot` **说同一种话**。
+//!    `EncephalonVideoSourcesSnapshot` **说同一种话**。
 //!    历史上端脑那边漏过一次 `rename_all` ⇒ 客户端 PUT 被静默 422 ⇒
 //!    而客户端是 `.catch(() => {})` ⇒ **失败长得像成功**。
 //!
 //! ⚠️ 这四个 Tauri command（`enumerate_uvc` / `probe_capabilities` /
 //!    `push_thalamus` / `sync_health`）**当前在前端没有任何调用点**
-//!    —— 桌面端走的是 HTTP `/api/telencephalon/video-sources`。
+//!    —— 桌面端走的是 HTTP `/api/encephalon/video-sources`。
 //!    ⇒ 这条路是**待清理的死路径**，别再往它上面加功能。
 
 use serde::{Deserialize, Serialize};
@@ -42,12 +42,12 @@ pub struct VideoSource {
 pub struct DeviceBlock {
     pub platform: String,
     pub hostname: String,
-    pub telencephalon_version: String,
+    pub encephalon_version: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
-pub struct TelencephalonVideoSourcesSnapshot {
+pub struct EncephalonVideoSourcesSnapshot {
     pub sources: Vec<VideoSource>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub active_id: Option<String>,
@@ -57,7 +57,7 @@ pub struct TelencephalonVideoSourcesSnapshot {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PushResult {
-    pub snapshot: TelencephalonVideoSourcesSnapshot,
+    pub snapshot: EncephalonVideoSourcesSnapshot,
     pub etag: String,
 }
 
@@ -154,7 +154,7 @@ pub async fn probe_capabilities(_device_id: String) -> Result<SourceCapabilities
 #[tauri::command]
 pub async fn push_thalamus(
     state: tauri::State<'_, crate::AppState>,
-    snapshot: TelencephalonVideoSourcesSnapshot,
+    snapshot: EncephalonVideoSourcesSnapshot,
 ) -> Result<PushResult, CommandError> {
     // In-process: write each VideoSource into the encephalon::diencephalon::Thalamus
     // camera registry, no HTTP, no ETag. The webview-side snapshot
@@ -182,7 +182,7 @@ pub async fn push_thalamus(
 
 #[tauri::command]
 pub async fn sync_health() -> Result<SyncHealth, CommandError> {
-    // No remote endbrain to sync with; report the in-process state.
+    // No remote encephalon to sync with; report the in-process state.
     // (Kept as a Tauri command for frontend compatibility — the
     // webview's `reachable` field now reflects whether the in-process
     // bus has subscribers.)
@@ -204,11 +204,11 @@ fn chrono_now_millis() -> i64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{TelencephalonVideoSourcesSnapshot, VideoSource};
+    use super::{EncephalonVideoSourcesSnapshot, VideoSource};
 
     #[test]
     fn push_thalamus_snapshot_round_trip() {
-        let snap = TelencephalonVideoSourcesSnapshot {
+        let snap = EncephalonVideoSourcesSnapshot {
             sources: vec![VideoSource {
                 id: "cam-0".into(),
                 device_id: "dev-0".into(),
@@ -225,7 +225,7 @@ mod tests {
             device: None,
         };
         let json = serde_json::to_string(&snap).unwrap();
-        let back: TelencephalonVideoSourcesSnapshot = serde_json::from_str(&json).unwrap();
+        let back: EncephalonVideoSourcesSnapshot = serde_json::from_str(&json).unwrap();
         assert_eq!(back.sources.len(), 1);
         assert_eq!(back.sources[0].id, "cam-0");
         assert_eq!(back.active_id.as_deref(), Some("cam-0"));

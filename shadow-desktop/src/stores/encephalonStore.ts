@@ -1,0 +1,283 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { encephalonClient, type LobeInfo, type FlowMeta } from '../lib/encephalonClient';
+import { buildTimeEncephalonUrl } from '../lib/endpointDefaults';
+import { isUserConfiguredUrl, resolveBrainBaseUrl } from '../lib/brainEndpoint';
+import { isUsableBrainAddr } from '../lib/runtimeBrainAddr';
+
+export type EncephalonStatus = 'stopped' | 'starting' | 'running' | 'stopping' | 'unreachable' | 'error';
+
+export interface EncephalonConnection {
+  baseUrl: string;
+  apiKey: string;
+  /**
+   * 这个 baseUrl 是不是**用户自己配的**？
+   *
+   * ⚠️ **为什么要有这一格**（2026-12-10 随机端口那一刀）：端口是系统当场
+   * ⇒ ⇒ 分配的 ⇒ ⇒ **每次启动都不一样** ⇒ ⇒ 持久化下来的那个地址**必然**
+   * ⇒ ⇒ 是**上一轮**的端口 ⇒ ⇒ 拿它去连 ⇒ ⇒ 连的是**没人听的旧口**
+   * ⇒ ⇒ ⇒ 界面说「连不上」而真因是「地址过期了」⇒ ⇒ **失败长得像成功**。
+   *
+   * ⚠️ **所以**：用户**没**配过时 ⇒ ⇒ 这一格是 false ⇒ ⇒ 迁移时旧默认值
+   * ⇒ ⇒ 被认出来 ⇒ ⇒ 换成**运行时实际端口**；用户**配过** ⇒ ⇒ true
+   * ⇒ ⇒ ⇒ 那个地址**永远赢**（不许被任何默认值盖掉）。
+   * */
+  userConfigured: boolean;
+}
+
+export interface EncephalonSupervisorInfo {
+  enabled: boolean;
+  restartCount: number;
+}
+
+interface EncephalonState {
+  connection: EncephalonConnection;
+  status: EncephalonStatus;
+  encephalonId: string | null;
+  defaultAgent: string | null;
+  lobes: LobeInfo[];
+  flows: FlowMeta[];
+  lastCheck: Date | null;
+  error: string | null;
+  supervisor: EncephalonSupervisorInfo;
+
+  setBaseUrl: (url: string) => void;
+  setApiKey: (key: string) => void;
+  /**
+   * 把**运行时实际端口**（Rust 侧报上来的那个口）写进地址。
+   *
+   * ⚠️ **用户配过 ⇒ ⇒ 不动**（用户配的永远赢）—— 这一格是纪律，不是巧合。
+   * ⚠️ **端口 0 ⇒ ⇒ 不动**（那不是「还没绑上」的形状 ⇒ ⇒ 拿它去连是连 0 号口）。
+   */
+  setRuntimeBaseUrl: (url: string) => void;
+  refreshStatus: () => Promise<void>;
+  refreshLobes: () => Promise<void>;
+  refreshFlows: () => Promise<void>;
+}
+
+/**
+ * 端脑地址的**默认值** —— 构建期可用 VITE_PREFRONTAL_URL 指过来
+ * （web 形态没有 sidecar ⇒ 只能靠它指到真脑）。
+ *
+ * ⚠️ **真相源只有这一处** —— connection.baseUrl 是「用户可配、持久化、重启后复原」的那个
+ * ⇒ ⇒ 客户端**只读**它（lib/prefrontalClient.ts / lib/hippocampusClient.ts）
+ * ⇒ ⇒ 任何模块**不许**在加载时改写它 ⇒ ⇒ 改写 = 把用户配的地址抹掉。
+ *
+ * ⚠️ **优先级只有一处写死**（`lib/brainEndpoint.ts` 的 resolveBrainBaseUrl）：
+ * 用户配的 > 构建期 VITE > **运行时实际端口** > 兜底（只有 host）。
+ * ⇒ ⇒ 这里**只**负责「用户没配过时」的那一份初值。
+ */
+const DEFAULT_BASE_URL = resolveBrainBaseUrl({ buildTimeUrl: buildTimeEncephalonUrl() });
+
+// ⚠️ **持久化键改名** —— 旧键名 `shadow-cortex-store` 是**历史拼写**，
+// 但它是**存储键**（不是概念）⇒ ⇒ 直接改名会让用户已配置的端脑地址 /
+// 影子锁**静默丢失**（失败长得像成功）⇒ ⇒ 这里读旧键、搬一次、再用新键。
+const STORE_KEY = 'shadow-encephalon-store';
+const LEGACY_STORE_KEY = 'shadow-cortex-store';
+try {
+  if (typeof localStorage !== 'undefined'
+    && !localStorage.getItem(STORE_KEY)
+    && localStorage.getItem(LEGACY_STORE_KEY)) {
+    localStorage.setItem(STORE_KEY, localStorage.getItem(LEGACY_STORE_KEY) as string);
+  }
+} catch {
+  /* localStorage 不可用（隐私模式 / 非浏览器）⇒ 忽略 */
+}
+
+/** Response shape from the embedded `encephalon_status` Tauri command
+ *  (`src-tauri/src/lib.rs::encephalon_status`). The supervisor-style
+ *  fields used here are derived from `encephalon_attached`:
+ *  encephalon has no supervision concept, so being attached is the
+ *  closest equivalent. */
+interface EncephalonStatusPayload {
+  bus_receivers: number;
+  thalamus_sensor_count: number;
+  thalamus_sensors: string[];
+  thalamus_video_cameras: number;
+  encephalon_attached: boolean;
+}
+
+export const useEncephalonStore = create<EncephalonState>()(
+  persist(
+    (set, get) => ({
+      connection: {
+        baseUrl: DEFAULT_BASE_URL,
+        apiKey: '',
+        // ⚠️ 初值**不是**用户配的 ⇒ ⇒ 运行时实际端口可以覆盖它。
+        userConfigured: false,
+      },
+      status: 'stopped',
+      encephalonId: null,
+      defaultAgent: null,
+      lobes: [],
+      flows: [],
+      lastCheck: null,
+      error: null,
+      supervisor: { enabled: true, restartCount: 0 },
+
+      setBaseUrl: (url) => {
+        encephalonClient.setBaseUrl(url);
+        // ⚠️ **用户配的地址永远赢** ⇒ ⇒ 标上「这是用户配的」
+        // ⇒ ⇒ 运行时实际端口**不许**盖掉它。
+        set((state) => ({
+          connection: { ...state.connection, baseUrl: url, userConfigured: true },
+        }));
+      },
+
+      setRuntimeBaseUrl: (url) => {
+        // ⚠️ **用户配过 ⇒ ⇒ 不动** —— 用户配的地址**永远赢**。
+        // ⚠️ **端口 0 / 空 ⇒ ⇒ 不动** —— 那是「还没绑上」⇒ ⇒ 连它等于连 0 号口。
+        if (!isUsableBrainAddr(url)) return;
+        const state = get();
+        if (state.connection.userConfigured) return;
+        if (state.connection.baseUrl === url) return;
+        encephalonClient.setBaseUrl(url);
+        set((s) => ({ connection: { ...s.connection, baseUrl: url } }));
+      },
+
+      setApiKey: (apiKey) => {
+        // ⚠️ **必须同步给 client** —— 否则 store 里有 key、client 里没有
+        // ⇒ 所有走 `encephalonClient.request()` 的请求都不带 `X-Shadow-Key`
+        // ⇒ 端脑一旦开了 `shadow.api_key`（非开发模式），客户端全量 401。
+        // （`setBaseUrl` 一直有同步，`setApiKey` 之前漏了。）
+        encephalonClient.setApiKey(apiKey);
+        set((state) => ({ connection: { ...state.connection, apiKey } }));
+      },
+
+      refreshStatus: async () => {
+        set({ status: 'starting' });
+        try {
+          const resp = await encephalonClient.health();
+          set({
+            status: 'running',
+            encephalonId: (resp as { id?: string }).id ?? 'encephalon',
+            error: null,
+            lastCheck: new Date(),
+          });
+        } catch (e) {
+          set({
+            status: 'unreachable',
+            error: e instanceof Error ? e.message : String(e),
+            lastCheck: new Date(),
+          });
+        }
+        // Probe the in-process encephalon (Tauri-only; on the web
+        // build the invoke returns null and we keep the previous
+        // value). Replaces the legacy sidecar status call —
+        // encephalon has no `supervision_enabled`/`restart_count`
+        // fields, so we map `encephalon_attached` onto
+        // `supervisor.enabled`.
+        try {
+          const { safeInvoke } = await import('../lib/tauriSafe');
+          const raw = await safeInvoke<EncephalonStatusPayload>('encephalon_status');
+          if (raw && typeof raw === 'object') {
+            set((prev) => ({
+              supervisor: {
+                enabled: raw.encephalon_attached ?? prev.supervisor.enabled,
+                restartCount: prev.supervisor.restartCount,
+              },
+            }));
+          }
+        } catch {
+          /* keep previous supervisor state on transient Tauri errors */
+        }
+      },
+
+      refreshLobes: async () => {
+        try {
+          const resp = await encephalonClient.listAgents();
+          set({
+            lobes: resp.agents,
+            encephalonId: resp.encephalon?.id ?? get().encephalonId,
+            defaultAgent: resp.encephalon?.default_agent ?? get().defaultAgent,
+            lastCheck: new Date(),
+            error: null,
+          });
+        } catch (e) {
+          set({
+            error: e instanceof Error ? e.message : String(e),
+            lastCheck: new Date(),
+          });
+        }
+      },
+
+      refreshFlows: async () => {
+        try {
+          const flows = await encephalonClient.listFlows();
+          set({ flows, error: null });
+        } catch (e) {
+          // ⚠️ **不许空 catch** —— 以前这里是 `catch { }` ⇒ ⇒ 流程列表读失败
+          // ⇒ ⇒ 列表空着、**连错误都不记** ⇒ ⇒ 界面说「没有流程」
+          // ⇒ ⇒ **「读不到」被说成「没有」** ⇒ ⇒ 现在**记错误**
+          // ⇒ ⇒ 与同 store 的 `refreshLobes` / `checkHealth` 同款。
+          set({
+            error: e instanceof Error ? e.message : String(e),
+            lastCheck: new Date(),
+          });
+        }
+      },
+    }),
+    {
+      name: STORE_KEY,
+      // ⚠️ **version 2** —— 端口随机化那一刀（2026-12-10）
+      // ⇒ ⇒ 旧持久化值里的地址是**上一轮的端口** ⇒ ⇒ 认出来 ⇒ ⇒ 换掉。
+      version: 2,
+      migrate: (persisted, version) => {
+        if (version >= 2) return persisted as EncephalonState;
+        // ⚠️ **旧值**：connection.baseUrl 是写死 60080 的那个默认值
+        // ⇒ ⇒ 那**不是**用户配的 ⇒ ⇒ userConfigured = false
+        // ⇒ ⇒ ⇒ 迁移后由**运行时实际端口**接管。
+        const old = persisted as { connection?: { baseUrl?: string; apiKey?: string } };
+        const baseUrl = old?.connection?.baseUrl ?? '';
+        const userConfigured = isUserConfiguredUrl(baseUrl);
+        return {
+          connection: {
+            // ⚠️ **不是用户配的 ⇒ ⇒ 连地址一起清掉** —— 那是**上一轮的端口**
+            // ⇒ ⇒ ⇒ 留着就是连一个**没人听的旧口**。
+            baseUrl: userConfigured ? baseUrl : '',
+            apiKey: old?.connection?.apiKey ?? '',
+            userConfigured,
+          },
+        } as unknown as EncephalonState;
+      },
+      // ⚠️ **只有「用户自己配的」地址才落盘** —— 运行时实际端口**每次启动
+      // ⇒ ⇒ 都不一样 ⇒ ⇒ 落盘就成了一具**尸体**（上一轮的端口）⇒ ⇒ 复原时
+      // ⇒ ⇒ 连的是**没人听的旧口**⇒ ⇒ **失败长得像成功**。
+      partialize: (state) => ({
+        connection: {
+          apiKey: state.connection.apiKey,
+          baseUrl: state.connection.userConfigured ? state.connection.baseUrl : '',
+          userConfigured: state.connection.userConfigured,
+        },
+      }),
+      // ⚠️ **恢复持久化状态时必须同步给 client** ——
+      // `persist` 只把 `connection` 灌回 store，**不会**调 `setBaseUrl`/`setApiKey`
+      // ⇒ client 永远停在构造时的默认值（兜底地址、无 key）
+      // ⇒ 用户改过地址或配过 key 的话，**重启后全部失效**，
+      // 而 store 里看着是对的（最迷惑的那种坏法）。
+      onRehydrateStorage: () => (state) => {
+        if (!state) return;
+        // ⚠️ **复原后按优先级重算一次** —— 旧值可能是**上一轮的端口**
+        // ⇒ ⇒ 认出来（不是用户配的）⇒ ⇒ 换成当前该用的那个。
+        const effective = resolveBrainBaseUrl({
+          userUrl: state.connection.baseUrl,
+          userConfigured: state.connection.userConfigured,
+          buildTimeUrl: buildTimeEncephalonUrl(),
+        });
+        encephalonClient.setBaseUrl(effective);
+        encephalonClient.setApiKey(state.connection.apiKey);
+        if (effective !== state.connection.baseUrl) {
+          // ⚠️ **用 store 自己的 setState** —— `onRehydrateStorage` 的回调
+          // ⇒ ⇒ 拿不到创建时的 `set` ⇒ ⇒ 闭包里那份是 undefined。
+          useEncephalonStore.setState((s) => ({
+            connection: { ...s.connection, baseUrl: effective },
+          }));
+        }
+      },
+    },
+  ),
+);
+
+export function useEncephalonConnected(): boolean {
+  return useEncephalonStore((s) => s.status === 'running');
+}

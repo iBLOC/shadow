@@ -19,7 +19,7 @@
  *
  * ## 怎么跑
  *
- * 先起一台端脑（`telencephalon::api::build_full_app` 那张面，**带 shadow key**），
+ * 先起一台端脑（`encephalon::api::build_full_app` 那张面，**带 shadow key**），
  * 然后：
  *
  * ```powershell
@@ -44,7 +44,7 @@ const live = Boolean(LIVE_URL && LIVE_KEY && LIVE_ADMIN);
 
 /** 建一条**本次运行独有**的任务 —— 断言才能精确到「画出来的是我建的那条」。 */
 async function createProbeTask(title: string): Promise<void> {
-  const resp = await fetch(`${LIVE_URL!.replace(/\/+$/, '')}/api/telencephalon/tasks`, {
+  const resp = await fetch(`${LIVE_URL!.replace(/\/+$/, '')}/api/encephalon/tasks`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Admin-Token': LIVE_ADMIN! },
     body: JSON.stringify({
@@ -82,7 +82,7 @@ describe.skipIf(!live)('A2UI — 对着活的端脑（live）', () => {
     // ⚠️ 画出来的是**活的数据**，不是录下来的字节
     //
     // ⚠️ 而且**不能**按位置取第一张卡：端脑的排序是
-    // （状态 → 优先级 → **标题字典序**）(`telencephalon/src/a2a/a2ui.rs`
+    // （状态 → 优先级 → **标题字典序**）(`encephalon/src/a2a/a2ui.rs`
     // → `render_tasks` / `status_rank`) ⇒ 第一张卡**不是**最新的那条
     // ⇒ 断言必须按**标题**找，不能按下标找。
     const titles = [...(surface?.componentsModel.getAll().values() ?? [])]
@@ -93,7 +93,7 @@ describe.skipIf(!live)('A2UI — 对着活的端脑（live）', () => {
 
   it('agents 视图也是活的（端脑自己的叶区就在那儿）', async () => {
     // ⚠️ 端脑启动时**自己**注册原生叶区（temporal / parietal / occipital /
-    // memory / prefrontal —— `telencephalon/src/api/lobe_register.rs` 的模块注释）
+    // memory / prefrontal —— `encephalon/src/api/lobe_register.rs` 的模块注释）
     // ⇒ 不需要外部注册就能验到第二个视图、第四种组件（`AgentStatusIndicator`）。
     const result = await requestA2uiSurface({
       baseUrl: LIVE_URL!,

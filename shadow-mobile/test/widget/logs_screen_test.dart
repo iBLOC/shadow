@@ -82,7 +82,7 @@ void main() {
 
     expect(find.textContaining('出声音失败'), findsOneWidget);
     expect(find.textContaining('端脑启动成功'), findsOneWidget);
-    expect(find.textContaining(l10n.logsTelencephalonStarted), findsNothing,
+    expect(find.textContaining(l10n.logsEncephalonStarted), findsNothing,
         reason: '以前那三条示例日志是编造的 ⇒ ⇒ 一条都不许再出现');
   });
 

@@ -7,12 +7,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:shadow_mobile/providers/brain_model_source_provider.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/services/app_config_service.dart';
 import 'package:shadow_mobile/services/database/app_settings.dart';
 import 'package:shadow_mobile/services/encephalon/encephalon_mobile_provider.dart';
 import 'package:shadow_mobile/services/encephalon/encephalon_mobile_service.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 /// Encephalon（大脑）嵌入式运行时的 **notifier** 单测。
 ///
@@ -142,7 +142,7 @@ void main() {
     // 「模型管理页直读大脑目录」整刀删除 —— 那个 override 不复存在。
     List<BrainModelOption> catalog = const [],
     AppSettingsRepository? settings,
-    TelencephalonClient? telencephalonClient,
+    EncephalonClient? encephalonClient,
     /// ⚠️ **目录读挂住**（2026-12-05 真机 30 秒空白那一刀的复现开关）——
     /// true ⇒ 这一读**永不完成** ⇒ ⇒ 复现「大脑没起来 ⇒ 目录读不通」
     /// 的形状（真机上那次是连接被拒 ⇒ 抛错；这里用挂住放大后果）。
@@ -169,7 +169,7 @@ void main() {
             //    （启动前那次 / 起完后那次）⇒ ⇒ 记最后一次会把「启动前那次」
             //    盖掉 ⇒ ⇒ 判据变成恒绿 ⇒ ⇒ 变异 2 就抓不到（真踩到过）。
             catalogReadCount += 1;
-            final client = ref.read(telencephalonClientProvider);
+            final client = ref.read(encephalonClientProvider);
             if (catalogReadCount == 1) onCatalogRead?.call(client.baseUrl);
             if (hangingCatalog) {
               // ⚠️ **永不完成** —— 这就是真机上「大脑没起来 ⇒ 目录读不通」
@@ -214,8 +214,8 @@ void main() {
             .overrideWithValue(settings ?? _FakeAppSettings()),
         // 端脑 client 换成假的 —— 「叶区列表」和「下发路由」两条是
         // 纯本地的，测试里不该真发 HTTP。
-        if (telencephalonClient != null)
-          telencephalonClientProvider.overrideWithValue(telencephalonClient),
+        if (encephalonClient != null)
+          encephalonClientProvider.overrideWithValue(encephalonClient),
       ],
     );
     addTearDown(container.dispose);
@@ -341,7 +341,7 @@ void main() {
       container.read(encephalonMobileProvider.notifier);
 
       expect(
-        container.read(telencephalonClientProvider).readinessGate,
+        container.read(encephalonClientProvider).readinessGate,
         isNotNull,
         reason: '端脑 client 必须有就绪门 —— 否则启动期间的消息会打到一个没人监听的端口上',
       );
@@ -722,11 +722,11 @@ void main() {
 
     test('per-lobe 覆盖：**只下发覆盖集合**，没点名的叶区跟随全局', () async {
       mockChannel(running: false);
-      final client = _FakeTelencephalonClient();
+      final client = _FakeEncephalonClient();
 
       final container = makeContainer(
         catalog: [_miniMax],
-        telencephalonClient: client,
+        encephalonClient: client,
       );
       final notifier = container.read(encephalonMobileProvider.notifier);
 
@@ -757,11 +757,11 @@ void main() {
 
     test('换路由**不重启**大脑（远端引擎可以运行时注册）', () async {
       mockChannel(running: false);
-      final client = _FakeTelencephalonClient();
+      final client = _FakeEncephalonClient();
 
       final container = makeContainer(
         catalog: [_miniMax],
-        telencephalonClient: client,
+        encephalonClient: client,
       );
       final notifier = container.read(encephalonMobileProvider.notifier);
 
@@ -806,10 +806,10 @@ void main() {
     test('⚠️ 冷启动重放必须把 lobe_defaults 带上（否则 App 一重启，配过的叶区语音全丢）',
         () async {
       mockChannel(running: false);
-      final client = _FakeTelencephalonClient();
+      final client = _FakeEncephalonClient();
       final container = makeContainer(
         catalog: [_miniMax],
-        telencephalonClient: client,
+        encephalonClient: client,
         settings: settingsWith(lobeCaps: const {
           'temporal': {'asr': 'whisper-model'},
         }),
@@ -836,14 +836,14 @@ void main() {
     test('⚠️ 重放是「本地 ∪ 端脑」—— 桌面矩阵卡设的格子不许被本机一次重放抹掉',
         () async {
       mockChannel(running: false);
-      final client = _FakeTelencephalonClient()
+      final client = _FakeEncephalonClient()
         ..serverLobeDefaults = const {
           // 别的客户端（桌面矩阵卡）写的，本机这份里没有。
           'prefrontal': {'tts': 'voxcpm2'},
         };
       final container = makeContainer(
         catalog: [_miniMax],
-        telencephalonClient: client,
+        encephalonClient: client,
         settings: settingsWith(lobeCaps: const {
           'temporal': {'asr': 'whisper-model'},
         }),
@@ -868,11 +868,11 @@ void main() {
     test('⚠️ 基线读不到 ⇒ 那一面本次不发（三态服务端下，盲发＝可能整张清空）',
         () async {
       mockChannel(running: false);
-      final client = _FakeTelencephalonClient()
+      final client = _FakeEncephalonClient()
         ..failCapabilityDefaults = true;
       final container = makeContainer(
         catalog: [_miniMax],
-        telencephalonClient: client,
+        encephalonClient: client,
         settings: settingsWith(lobeCaps: const {
           'temporal': {'asr': 'whisper-model'},
         }),
@@ -893,10 +893,10 @@ void main() {
 
     test('⚠️ 删掉某叶区最后一格 ⇒ 发出去的是「空表」，不是省略这个字段', () async {
       mockChannel(running: false);
-      final client = _FakeTelencephalonClient();
+      final client = _FakeEncephalonClient();
       final container = makeContainer(
         catalog: [_miniMax],
-        telencephalonClient: client,
+        encephalonClient: client,
         settings: settingsWith(lobeCaps: const {
           'temporal': {'asr': 'whisper-model'},
         }),
@@ -935,7 +935,7 @@ void main() {
       //   · 键**出现且为空表** ⇒ **清空**那一格。
       // ⇒ ⇒ 「不动」与「清空」必须长得不一样 ⇒ ⇒ 缺席时**不许**偷偷塞一个
       // 空表（那会把对方写的格子整张清掉 ⇒ 失败长得像成功）。
-      final client = _FakeTelencephalonClient();
+      final client = _FakeEncephalonClient();
 
       await client.setCapabilityDefaults(const {'asr': 'whisper-1'});
 
@@ -960,10 +960,10 @@ void main() {
 
     test('⚠️ 写之前必须先读一次大脑面基线（不盲发）', () async {
       mockChannel(running: false);
-      final client = _FakeTelencephalonClient();
+      final client = _FakeEncephalonClient();
       final container = makeContainer(
         catalog: [_miniMax],
-        telencephalonClient: client,
+        encephalonClient: client,
         settings: settingsWith(lobeCaps: const {
           'temporal': {'asr': 'whisper-model'},
         }),
@@ -1254,7 +1254,7 @@ void main() {
       // ⇒ ⇒ 那样测的就不是「注册成功」而是「下发失败」。
       final container = makeContainer(
         catalog: [_miniMax],
-        telencephalonClient: _FakeTelencephalonClient(),
+        encephalonClient: _FakeEncephalonClient(),
       );
       container.read(encephalonMobileProvider.notifier);
 
@@ -1322,7 +1322,7 @@ void main() {
       mockChannel(running: true);
       final container = makeContainer(
         catalog: [_miniMax],
-        telencephalonClient: _FakeTelencephalonClient(),
+        encephalonClient: _FakeEncephalonClient(),
       );
       final notifier = container.read(encephalonMobileProvider.notifier);
 
@@ -1394,7 +1394,7 @@ Future<void> _waitUntil(
 /// 假的端脑 client —— 只实现「叶区列表」「下发路由」「下发分档默认」三条。
 ///
 /// 这几条在测试里不该走真网络（纯本地状态）。
-class _FakeTelencephalonClient extends TelencephalonClient {
+class _FakeEncephalonClient extends EncephalonClient {
   /// 端脑面返回的原生叶区清单。
   final List<String> lobes = const ['temporal', 'prefrontal', 'parietal'];
 
@@ -1426,7 +1426,7 @@ class _FakeTelencephalonClient extends TelencephalonClient {
   /// 发之前必须读一次大脑面那份。
   int capabilityDefaultsReads = 0;
 
-  _FakeTelencephalonClient() : super(baseUrl: 'http://127.0.0.1:1');
+  _FakeEncephalonClient() : super(baseUrl: 'http://127.0.0.1:1');
 
   @override
   Future<List<NativeLobeInfo>> listNativeLobes() async => [

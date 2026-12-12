@@ -9,18 +9,18 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
-const { telencephalonState } = vi.hoisted(() => {
+const { encephalonState } = vi.hoisted(() => {
   return {
-    telencephalonState: {
+    encephalonState: {
       status: 'stopped' as 'stopped' | 'starting' | 'running' | 'unreachable' | 'error',
     },
   };
 });
 
 
-vi.mock('../../src/stores/telencephalonStore', () => ({
-  useTelencephalonStore: (selector?: (s: typeof telencephalonState) => unknown) =>
-    selector ? selector(telencephalonState) : telencephalonState,
+vi.mock('../../src/stores/encephalonStore', () => ({
+  useEncephalonStore: (selector?: (s: typeof encephalonState) => unknown) =>
+    selector ? selector(encephalonState) : encephalonState,
 }));
 
 import { Layout } from '../../src/components/Layout';
@@ -47,7 +47,7 @@ function renderLayout(initialRoute: string = '/conversation') {
 
 describe('Layout', () => {
   beforeEach(() => {
-    telencephalonState.status = 'stopped';
+    encephalonState.status = 'stopped';
   });
 
   describe('brand header', () => {
@@ -147,50 +147,50 @@ describe('Layout', () => {
   });
 
   describe('connection indicator', () => {
-    it('shows disconnected label when telencephalon is stopped', () => {
-      telencephalonState.status = 'stopped';
+    it('shows disconnected label when encephalon is stopped', () => {
+      encephalonState.status = 'stopped';
       renderLayout();
       expect(screen.getByText(/common\.status\.disconnected/i)).toBeInTheDocument();
     });
 
-    it('shows disconnected label when telencephalon is unreachable', () => {
-      telencephalonState.status = 'unreachable';
+    it('shows disconnected label when encephalon is unreachable', () => {
+      encephalonState.status = 'unreachable';
       renderLayout();
       expect(screen.getByText(/common\.status\.disconnected/i)).toBeInTheDocument();
     });
 
-    it('shows connecting label when telencephalon is starting', () => {
-      telencephalonState.status = 'starting';
+    it('shows connecting label when encephalon is starting', () => {
+      encephalonState.status = 'starting';
       renderLayout();
       expect(screen.getByText(/common\.status\.connecting/i)).toBeInTheDocument();
     });
 
-    it('shows connected label when telencephalon running（指示器只回答「大脑在不在」）', () => {
+    it('shows connected label when encephalon running（指示器只回答「大脑在不在」）', () => {
       // ⚠️ 旧语义：running ＋ resonance connecting ⇒ 黄「connecting」、
       // running ＋ resonance disconnected ⇒ 灰「未连接」⇒ 大脑明明在跑
       // 也说没连。新语义（U+352E 刀）：running ⇒ 绿「已连接」。
       // ⚠️ 2026-11-20：共鸣那一格已摘（共鸣只有网页版）⇒ 指示器不再有第二个数据源。
-      telencephalonState.status = 'running';
+      encephalonState.status = 'running';
       renderLayout();
       expect(screen.getByText(/common\.status\.connected/i)).toBeInTheDocument();
     });
 
     it('applies green-500 to connection dot when fully connected', () => {
-      telencephalonState.status = 'running';
+      encephalonState.status = 'running';
       const { container } = renderLayout();
       const dot = container.querySelector('[class*="bg-green-500"]');
       expect(dot).toBeDefined();
     });
 
     it('applies yellow-500 animate-pulse when connecting', () => {
-      telencephalonState.status = 'starting';
+      encephalonState.status = 'starting';
       const { container } = renderLayout();
       const dot = container.querySelector('[class*="bg-yellow-500"]');
       expect(dot).toBeDefined();
     });
 
-    it('applies muted-foreground to connection dot when telencephalon stopped', () => {
-      telencephalonState.status = 'stopped';
+    it('applies muted-foreground to connection dot when encephalon stopped', () => {
+      encephalonState.status = 'stopped';
       const { container } = renderLayout();
       const dot = container.querySelector('[class*="bg-muted-foreground"]');
       expect(dot).toBeDefined();

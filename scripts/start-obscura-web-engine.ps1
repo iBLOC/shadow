@@ -290,13 +290,13 @@ catch {
 Write-Host ''
 Write-Host '端脑那一侧这样配（**二选一**）：' -ForegroundColor Green
 Write-Host '  环境变量：'
-Write-Host "    `$env:TELENCEPHALON_WEB_ENGINE_URL = '$endpoint'"
-Write-Host '  配置文件（telencephalon.web.engine_url）：'
-Write-Host '    telencephalon:'
+Write-Host "    `$env:ENCEPHALON_WEB_ENGINE_URL = '$endpoint'"
+Write-Host '  配置文件（encephalon.web.engine_url）：'
+Write-Host '    encephalon:'
 Write-Host '      web:'
 Write-Host "        engine_url: `"$endpoint`""
 Write-Host ''
-Write-Host '（配置文件里的 `${TELENCEPHALON_WEB_ENGINE_URL}` 也会被展开 ⇒ ⇒ 两种写法同一份真源；环境变量还会**覆盖**配置。）'
+Write-Host '（配置文件里的 `${ENCEPHALON_WEB_ENGINE_URL}` 也会被展开 ⇒ ⇒ 两种写法同一份真源；环境变量还会**覆盖**配置。）'
 Write-Host ''
 
 # ── 崩溃自愈：引擎是外进程 ⇒ ⇒ 它会自己死 ⇒ ⇒ 探不通就重启它并复测 ──

@@ -35,7 +35,7 @@ void main() {
 
     test('⚠️ 普通失败不许误报（4040 族的 HTTP 文本）⇒ 不认', () {
       expect(failureMeansNoModel('HTTP 404: Not Found'), isFalse);
-      expect(failureMeansNoModel('TelencephalonException(4040): nope'), isFalse);
+      expect(failureMeansNoModel('EncephalonException(4040): nope'), isFalse);
     });
 
     test('⚠️ 大脑没就绪那句不许误报 ⇒ 不认', () {

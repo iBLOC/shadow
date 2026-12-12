@@ -20,7 +20,7 @@ class AguiCustomNames {
   const AguiCustomNames._();
 
   /// lobe 本地工具的结果（**不是** AG-UI 的 TOOL_CALL_RESULT —— 端脑刻意不发那个）。
-  static const String toolResult = 'telencephalon_tool_result';
+  static const String toolResult = 'encephalon_tool_result';
   static const String step = 'step';
   static const String route = 'route';
   static const String handoff = 'handoff';
@@ -242,7 +242,7 @@ class AguiTurnState {
   /// 端脑发的 CUSTOM（工具结果／step／route／handoff）—— **原样收着，不丢**。
   final List<AguiCustomRecord> customs;
 
-  /// 端脑自己的收口状态（`RUN_FINISHED.metadata.telencephalonState`）—— 原样带出。
+  /// 端脑自己的收口状态（`RUN_FINISHED.metadata.encephalonState`）—— 原样带出。
   final String? endState;
 
   const AguiTurnState({
@@ -400,7 +400,7 @@ AguiTurnState reduceAguiEvent(AguiTurnState state, AguiEvent event) {
       final Map<String, dynamic>? outcome = event.outcome;
       final Object? rawOutcome = outcome == null ? null : outcome['type'];
       final Map<String, dynamic>? metadata = event.metadata;
-      final Object? rawEndState = metadata == null ? null : metadata['telencephalonState'];
+      final Object? rawEndState = metadata == null ? null : metadata['encephalonState'];
       return state.copyWith(
         status: 'finished',
         runId: event.runId ?? state.runId,

@@ -18,7 +18,7 @@
  * | 角色 | 仓 | 能做什么 |
  * |---|---|---|
  * | **实现方** | `neuron` | 拥有 candle 等后端；自己怎么实例化都行 |
- * | **大脑** | `telencephalon` / `encephalon` | 持有**那一个**实例，把它交给面 |
+ * | **大脑** | `encephalon` / `encephalon` | 持有**那一个**实例，把它交给面 |
  * | **消费者** | 其余全部 | 只能**用**大脑那张面，不许自己实例化 |
  *
  * # 为什么要写成闸（而不是写进文档靠自觉）
@@ -99,7 +99,7 @@
  *      名单**永远追不上**⇒ ⇒ 名单一旧，那个副本就被 N13/N4 **误指控**
  *      ⇒ ⇒ 而「误指控」与「漏判」一样坏：闸天天红 ⇒ ⇒ 没人看它。
  *      ⇒ ⇒ 豁免依据 = **crate 名相同 ＋ 上游同源**（两条证据**共同承重**）⇒ ⇒
- *      ⇒ ⇒ crate 名**只在同一个依赖图里唯一** ⇒ ⇒ 两个**独立仓**可以各有各的同名 ⇒ ⇒ ⇒ 任何仓把 package name 改成 `telencephalon` 就能骗过「只有 crate 名」那一半 ⇒ ⇒ ⇒ 而豁免是**危险方向**（放走一条自起 neuron 的边）⇒ ⇒ ⇒ 所以「上游同源」是**必需的第二条证据**，不是可选加固
+ *      ⇒ ⇒ crate 名**只在同一个依赖图里唯一** ⇒ ⇒ 两个**独立仓**可以各有各的同名 ⇒ ⇒ ⇒ 任何仓把 package name 改成 `encephalon` 就能骗过「只有 crate 名」那一半 ⇒ ⇒ ⇒ 而豁免是**危险方向**（放走一条自起 neuron 的边）⇒ ⇒ ⇒ 所以「上游同源」是**必需的第二条证据**，不是可选加固
  *      ⚠️ **上游必须归一化再比**（`.git` 后缀 / 协议 / `git@host:path` 写法 /
  *      大小写 / 尾部斜杠）⇒ ⇒ CI 的 `actions/checkout` 给的 origin URL **不带
  *      `.git`** ⇒ ⇒ 不归一化 ⇒ ⇒ 本机与 CI 判成两个上游 ⇒ ⇒ ⇒ **假红**。
@@ -117,7 +117,7 @@
  *      ⚠️ **海马体现在也在这一面里** ⇒ ⇒ 它被端脑装上（hippocampus-core
  *      ＋ hippocampus-server）⇒ ⇒ 而它同样不许拖推理运行时 ⇒ ⇒ ⇒ N13 与
  *      ⇒ ⇒ ⇒ N11 共用这一面**不是矛盾**（声明层 ／ 解析层两层）。
- *      ⚠️ **排除项**：neuron（实现方）／telencephalon／encephalon（大脑自己）
+ *      ⚠️ **排除项**：neuron（实现方）／encephalon／encephalon（大脑自己）
  *      ⇒ ⇒ 否则「装在大脑里的那份 neuron」会被当叶区 ⇒ ⇒ **假红**。
  *   N18 **叶区面判不了 ⇒ ⇒ 闸不许绿** —— 「没查」不是「没问题」：端脑不在
  *      工作区时叶区面是空的 ⇒ ⇒ N10（声明层）／N11（解析层）／N12（别的推理
@@ -250,9 +250,18 @@ function discoverRepoNames() {
     // ⇒ ⇒ 兄弟仓（CI 布局里 `actions/checkout` 出来的兄弟仓个个都有 `.git` ✔）。
     const needOwnGit = base === ROOT;
     for (const entry of readdirSync(base, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
+      const dir = join(base, entry.name);
+      // ⚠️⚠️ **目录联接（junction / symlink）也算仓**（2026-12-12 实测）：
+      //   Node 在 Windows 上把**联接**报成 isSymbolicLink（**不是** isDirectory）
+      //   ⇒ ⇒ 只认 isDirectory ⇒ ⇒ 联接出来的兄弟仓**一个都看不见**
+      //   ⇒ ⇒ 「持有方不在工作区」⇒ ⇒ 依赖持有方的判据（N3/N6/N9）**静默不生效**
+      //   ⇒ ⇒ 一盏「没查却绿」的灯。⇒ ⇒ 这里用 **stat 兜一次**。
+      let isDir = entry.isDirectory();
+      if (!isDir && entry.isSymbolicLink()) {
+        try { isDir = statSync(dir).isDirectory(); } catch { isDir = false; }
+      }
+      if (!isDir) continue;
       const name = entry.name;
-      const dir = join(base, name);
       if (needOwnGit && !existsSync(join(dir, '.git'))) continue;
       entries.push({
         name,
@@ -272,7 +281,7 @@ function discoverRepoNames() {
  * ⚠️⚠️⚠️ **2026-11-09 实测打脸：按「目录名」豁免就是漏的** —— 本机的
  * `wt-tel-verify` 是**端脑仓的 git worktree**（`git rev-parse
  * --git-common-dir` 与端脑**同一个** ⇒ ⇒ 共享同一份 git 历史；它的
- * Cargo.toml 与端脑的 **SHA256 逐字相同**；package 名也是 `telencephalon`）
+ * Cargo.toml 与端脑的 **SHA256 逐字相同**；package 名也是 `encephalon`）
  * ⇒ ⇒ 它的 neuron 依赖边**就是大脑自己那条** ⇒ ⇒ 合法
  * ⇒ ⇒ 而它**不在**这份目录名名单里 ⇒ ⇒ N13 判它红 ⇒ ⇒ **误指控**
  * ⇒ ⇒ ⇒ ⇒ 而且 worktree 的**名字是随机的**（`wt-` 前缀 ＋ 谁建的）
@@ -280,7 +289,7 @@ function discoverRepoNames() {
  * `telencephalon-verify` 本身就是**同一族补丁**（另一个端脑副本）⇒ ⇒
  * ⇒ ⇒ ⇒ ⇒ **豁免必须由「crate 身份」承重，不能由「目录名」承重**。
  */
-const OWNERS = new Set(['neuron', 'telencephalon', 'encephalon']);
+const OWNERS = new Set(['neuron', 'encephalon']);
 
 /**
  * **持有方的 crate 名** —— 「这个仓是不是大脑/实现方那份」的第二条依据。
@@ -292,11 +301,11 @@ const OWNERS = new Set(['neuron', 'telencephalon', 'encephalon']);
  * ⇒ ⇒ 不靠谁记得把它加进名单。
  *
  * ⚠️ **为什么这条豁免需要**第二条证据**（豁免是危险方向）**：一个仓想把 crate 名
- * 改成 `telencephalon` 来骗过闸 ⇒ ⇒ **crate 名跨仓可以重名** ⇒ ⇒ cargo
+ * 改成 `encephalon` 来骗过闸 ⇒ ⇒ **crate 名跨仓可以重名** ⇒ ⇒ cargo
  * 层面它**不是**端脑 ⇒ ⇒ 它的 neuron 边**未必**是大脑自己那条 ⇒ ⇒
  * ⇒ ⇒ 豁免**可能放走东西** ⇒ ⇒ ⇒ 所以「上游同源」（同一份代码的另一个 checkout / worktree）⇒ ⇒ ⇒ 才是真证据 ⇒ ⇒ ⇒ （实测：端脑三份副本上游**逐字相同**；冒充者上游是自己的仓 ⇒ ⇒ ⇒ 分得开）。
  */
-const OWNER_PACKAGES = new Set(['neuron', 'telencephalon', 'encephalon']);
+const OWNER_PACKAGES = new Set(['neuron', 'encephalon']);
 
 /**
  * 一个 manifest 的 **crate 名**（`[package] name = "…"`）。
@@ -315,7 +324,7 @@ export function packageNameOf(manifest) {
  * 这个仓**是不是持有方** —— 按 **crate 身份**判，不按目录名判。
  *
  * ⚠️ **两条依据**：
- * ❶ 目录名在 OWNERS 里（`neuron` / `telencephalon` / `encephalon`
+ * ❶ 目录名在 OWNERS 里（`neuron` / `encephalon` / `encephalon`
  *    —— 这三个仓的**目录名恰好等于 crate 名**，两条依据重合）；
  * ❷ **crate 名**在 OWNER_PACKAGES 里 ⇒ ⇒ 它是端脑/实现方的**另一个
  *    副本**（验证副本 / worktree / CI 检出）⇒ ⇒ 它的 neuron 依赖边
@@ -331,13 +340,13 @@ export function packageNameOf(manifest) {
  * **上游归一化** —— 「这个仓是不是那份代码的副本」的**第二个证据**。
  *
  * ⚠️ **为什么需要第二个证据**（2026-11-09 实测打脸）：crate 名只在**同一个
- * 依赖图**里唯一 ⇒ ⇒ **两个独立仓可以各有各的 `name = "telencephalon"`**
+ * 依赖图**里唯一 ⇒ ⇒ **两个独立仓可以各有各的 `name = "encephalon"`**
  * ⇒ ⇒ ⇒ 「crate 名相同 ⇒ ⇒ 不可能各自独立」这句话**只在同一个依赖图里成立**
- * ⇒ ⇒ ⇒ 任何仓把 package name 改成 `telencephalon` ⇒ ⇒ 就能骗过豁免
+ * ⇒ ⇒ ⇒ 任何仓把 package name 改成 `encephalon` ⇒ ⇒ 就能骗过豁免
  * ⇒ ⇒ ⇒ ⇒ 而豁免是**危险方向**（放走一条自起 neuron 的边）⇒ ⇒ ⇒ 真证据是
  * ⇒ ⇒ ⇒ ⇒ **上游相同**（同一份代码的另一个 checkout / worktree / CI 检出）
  * ⇒ ⇒ ⇒ ⇒ 实测：端脑的三个副本（本体 / 验证副本 / worktree）上游**逐字相同**
- * ⇒ ⇒ ⇒ ⇒ （`github.com/iBLOC/telencephalon`）⇒ ⇒ 而冒充者的上游是**它自己的**
+ * ⇒ ⇒ ⇒ ⇒ （`github.com/iBLOC/encephalon`）⇒ ⇒ 而冒充者的上游是**它自己的**
  * ⇒ ⇒ ⇒ ⇒ 仓库 ⇒ ⇒ 分得开。
  *
  * ⚠️ 归一化掉：`.git` 后缀、协议（ssh / https）、大小写、`git@host:path` 写法
@@ -356,9 +365,9 @@ export function normalizeUpstream(url) {
  *
  * ⚠️⚠️ **crate 名相同只是「一半」证据**（2026-11-09 实测打脸，账本 U+3459 条）：
  * crate 名**只在同一个依赖图里唯一** ⇒ ⇒ **两个独立仓可以各有各的
- * `name = "telencephalon"`** ⇒ ⇒ ⇒ 「同名 ⇒ ⇒ 不可能各自独立」这句论证
+ * `name = "encephalon"`** ⇒ ⇒ ⇒ 「同名 ⇒ ⇒ 不可能各自独立」这句论证
  * ⇒ ⇒ ⇒ **只在同一个依赖图里成立** ⇒ ⇒ ⇒ 任何仓把 package name 改成
- * ⇒ ⇒ ⇒ `telencephalon` 就能骗过「只有 crate 名」那一半 ⇒ ⇒ ⇒ 而豁免是
+ * ⇒ ⇒ ⇒ `encephalon` 就能骗过「只有 crate 名」那一半 ⇒ ⇒ ⇒ 而豁免是
  * ⇒ ⇒ ⇒ **危险方向**（放走一条「自己起 neuron」的边）⇒ ⇒ ⇒ 所以豁免必须
  * ⇒ ⇒ ⇒ 由**两条证据共同承重**：crate 名 ＋ **同源**。
  *
@@ -485,7 +494,24 @@ function sourceDirsOf(repo) {
 }
 
 /** 发现到的仓（工作区里凡是有 manifest 的目录）。 */
-const DISCOVERED = discoverRepoNames();
+  // ⚠️ 2026-12-12：**端脑这一层已废除**（源码并入大脑仓）⇒ ⇒ 端脑仓与它那几棵
+  // 工作树**退役**了 ⇒ ⇒ 它们不再是家族成员 ⇒ ⇒ 下面几道跨仓闸不再把它们当
+  // 「消费者」判（它们各自的 Cargo.toml 里那条 neuron 依赖边是端脑时代的形状，
+  // 仓退役后自然消失 ⇒ ⇒ 仓目录真正删掉时，这段豁免也就自动作废）。
+  // ⚠️ **本刀不删端脑仓目录与任何工作树**（删仓那一步等用户对主检出落定拍板）
+  // ⇒ ⇒ 它们还在盘上 ⇒ ⇒ 闸要**认得它们**（否则「未登记 ⇒ 阻断」那一格误红）。
+  const RETIRED_REPOS = new Set([
+    'telencephalon',
+    'tel-run18',
+    'tel-wt-build',
+    'telencephalon-verify',
+    'telencephalon-taskcard',
+    'telencephalon-a2ui-catalogid-20261211',
+    'telencephalon-geo-country-20261211',
+    'telencephalon-wt-merge-20261212',
+    'wt-tel-verify',
+  ]);
+const DISCOVERED = discoverRepoNames().filter((n) => !RETIRED_REPOS.has(n));
 
 /**
  * 各仓的**根 manifest** —— 持有方判定按 crate 身份时要用它。
@@ -544,7 +570,7 @@ function getOwnerCrateInfo(upstreams) {
     m.set(pkg, { upstream: upstreams.get(owner) || null, manifest });
   }
   // ⚠️⚠️ **canonical 缺席时的互证基准**（2026-11-11 实测打脸后补）：
-  //   canonical = 目录名在 OWNERS 里的那个仓（telencephalon）⇒ ⇒ 它的上游就是
+  //   canonical = 目录名在 OWNERS 里的那个仓（encephalon）⇒ ⇒ 它的上游就是
   //   「同源」的基准 ⇒ ⇒ **端脑不在位 ⇒ ⇒ 基准也没了** ⇒ ⇒ ⇒ 降级链断在
   //   ⇒ ⇒ ⇒ 「副本的同源性恰恰靠端脑本体来证明」⇒ ⇒ ⇒ 那是个死结。
   //   ⇒ ⇒ 修法：**没有 canonical 时，用「自称持有方 crate 名 ＋ 上游一致」的
@@ -569,7 +595,7 @@ function getOwnerCrateInfo(upstreams) {
       //   ⇒ ⇒ 就成了基准**（实测：造一个上游 iBLOC/prefrontal 的冒充端脑
       //   ⇒ ⇒ ⇒ 它成了「唯一候选」⇒ ⇒ 降级成功 ⇒ ⇒ ⇒ 闸绿 ⇒ ⇒ ⇒ 假绿）
       //   ⇒ ⇒ ⇒ 所以基准必须**自带身份**：上游地址里那个仓名要与持有方
-      //   ⇒ ⇒ ⇒ 的 crate 名**同名**（telencephalon ↔ telencephalon）⇒ ⇒ ⇒
+      //   ⇒ ⇒ ⇒ 的 crate 名**同名**（encephalon ↔ encephalon）⇒ ⇒ ⇒
       //   ⇒ ⇒ ⇒ 冒充者的上游仓名是 prefrontal ⇒ ⇒ ⇒ 对不上 ⇒ ⇒ ⇒ 候选集
       //   ⇒ ⇒ ⇒ 为空 ⇒ ⇒ ⇒ 那一格**判不了** ⇒ ⇒ ⇒ 红（而不是拿冒充者的
       //   ⇒ ⇒ ⇒ manifest 当真相来源）。
@@ -621,7 +647,7 @@ const CONSUMER_REPOS = classifyRepos(
  *   ⇒ 「不许有 neuron 依赖边」这一格对它**本来就成立**（N13 也判它）⇒ ⇒
  *   ⇒ ⇒ 两层（N13 声明层 ／ N11 解析层）**共用这一面** ⇒ ⇒ ⇒ 不是矛盾。
  *
- * ⚠️ **排除项**：neuron（实现方）、telencephalon／encephalon（大脑自己）
+ * ⚠️ **排除项**：neuron（实现方）、encephalon／encephalon（大脑自己）
  *   ⇒ ⇒ 否则「装在大脑里的那份 neuron」会被判成叶区 ⇒ ⇒ **假红**。
  */
 const LEAF_REPOS = [];
@@ -659,11 +685,11 @@ function getLeafFace(exclude = []) {
   const skip = new Set(exclude);
   const fromText = (text) => lobeReposLoadedBy(text).filter((r) => !skip.has(r));
   // ❶ **首选端脑自己**（那是「大脑装了什么」的第一手事实）。
-  const root = repoRoot('telencephalon');
+  const root = repoRoot('encephalon');
   const mp = root ? join(root, 'Cargo.toml') : null;
   if (mp && existsSync(mp)) {
     const repos = fromText(readFileSync(mp, 'utf8'));
-    LEAF_FACE_CACHE = { repos, ok: true, reason: '', source: 'telencephalon/Cargo.toml' };
+    LEAF_FACE_CACHE = { repos, ok: true, reason: '', source: 'encephalon/Cargo.toml' };
     return LEAF_FACE_CACHE;
   }
   // ❷ **降级到同源副本** ⇒ ⇒ 端脑不在位但副本在位 ⇒ ⇒ 那一格仍判得出来。
@@ -677,7 +703,7 @@ function getLeafFace(exclude = []) {
     const p2 = join(r2, 'Cargo.toml');
     if (!existsSync(p2)) continue;
     const text2 = readFileSync(p2, 'utf8');
-    if (packageNameOf(text2) !== 'telencephalon') continue;
+    if (packageNameOf(text2) !== 'encephalon') continue;
     // ⚠️ **同源才认** ⇒ ⇒ 上游必须与 canonical 逐字相同（强证据那档）。
     const ev = ownerEvidenceOf(repo, text2, OWNERS, OWNER_PACKAGES, upstreams, ownerCrateInfo);
     if (!ev.owner || ev.evidence !== 'same-upstream') continue;
@@ -737,7 +763,7 @@ const LOCAL_FILES = [
 /** 实现方自己（扫它是为了 N2：独立可执行文件只许在 examples/tests/benches）。 */
 const OWNER_SCAN = [
   { repo: 'neuron', dirs: ['src', 'examples', 'tests', 'benches'] },
-  { repo: 'telencephalon', dirs: ['src'] },
+  { repo: 'encephalon', dirs: ['src'] },
   { repo: 'encephalon', dirs: ['src'] },
 ];
 
@@ -1157,7 +1183,7 @@ function collectFeatureGraph(manifests) {
     targets.push({ label, manifestPath, pkg, kind });
   };
   // 脑侧那条链：每个仓的**已解析**图里都不许出现 local-models
-  for (const repo of ['telencephalon', 'encephalon']) {
+  for (const repo of ['encephalon', 'encephalon']) {
     const root = repoRoot(repo);
     if (!root) continue;
     push(repo, join(root, 'Cargo.toml'), 'hippocampus-server', 'brain-no-local-models');
@@ -1589,7 +1615,7 @@ const RULES = [
     why: '桌面端必须把**脑内嵌的那一个** neuron 交给面 —— 不许自己重建一个',
     check(ctx) {
       const findings = [];
-      const file = 'shadow-desktop/src-tauri/src/telencephalon_http.rs';
+      const file = 'shadow-desktop/src-tauri/src/encephalon_http.rs';
       const text = ctx.code.get(file);
       if (text === undefined) return findings; // 桌面端不在（别的仓单独 clone）⇒ 跳过
       if (!/stack\.neuron\(\)/.test(text)) {
@@ -1699,20 +1725,24 @@ const RULES = [
       //    ⇒ ⇒ 转发那一行没了 ⇒ ⇒ 脑内嵌的 neuron 就没有后端 ⇒ ⇒ /v1/models 空。
       //    ⚠️ 必须用 manifestCode（去注释）⇒ ⇒ 否则**注释里**写一句转发
       //    就能把这道闸喂绿（假绿）。
-      const tel = ctx.manifests.get('telencephalon');
-      if (tel !== undefined && !/neuron\/candle/.test(manifestCode(tel))) {
-        findings.push({
-          id: 'N9',
-          file: 'telencephalon/Cargo.toml',
-          why: '端脑的 feature 里没有把 neuron/candle 转发出去 ⇒ ⇒ 脑内嵌的 neuron 没有推理后端',
-        });
-      }
+      // ⚠️ 2026-12-12（端脑并入大脑仓）：**持有方只剩一个**（大脑）⇒ ⇒
+      //    ❶ 它必须把 **neuron/candle** 直接转发出去（脑内嵌的 neuron 要有后端）；
+      //    ❷ 它**不许**再有「转发给自己」那一格（encephalon/candle）——
+      //       那是并仓前「大脑 → 端脑」那一跳的形状 ⇒ ⇒ 端脑没了 ⇒ ⇒ 那一格
+      //       留着就是**自指**（⇒ ⇒ 解析时把自己当第二个 neuron 宿主）。
       const enc = ctx.manifests.get('encephalon');
-      if (enc !== undefined && !/telencephalon\/candle/.test(manifestCode(enc))) {
+      if (enc !== undefined && !/neuron\/candle/.test(manifestCode(enc))) {
         findings.push({
           id: 'N9',
           file: 'encephalon/Cargo.toml',
-          why: '大脑的 feature 里没有把 telencephalon/candle 转发出去 ⇒ ⇒ 脑内嵌的 neuron 没有推理后端',
+          why: '大脑的 feature 里没有把 neuron/candle 转发出去 ⇒ ⇒ 脑内嵌的 neuron 没有推理后端',
+        });
+      }
+      if (enc !== undefined && /encephalon\/candle/.test(manifestCode(enc))) {
+        findings.push({
+          id: 'N9',
+          file: 'encephalon/Cargo.toml',
+          why: '大脑的 feature 里还有「转发给自己」那一格（encephalon/candle）⇒ ⇒ 端脑已并入大脑仓 ⇒ ⇒ 那一跳不该存在 ⇒ ⇒ 自指会让 feature 图把大脑当成第二个 neuron 宿主',
         });
       }
       // ② **解析层**（feature 图能解析时才判）：链顶解析后的图里 neuron 必须带 candle
@@ -1819,7 +1849,7 @@ const RULES = [
       const findings = [];
       // ⚠️ **再过一遍 codeLines** ⇒ ⇒ **注释里写一遍名字不算接线**
       // （认形状不认关键词）。
-      const file = 'shadow-desktop/src-tauri/src/telencephalon_http.rs';
+      const file = 'shadow-desktop/src-tauri/src/encephalon_http.rs';
       const text = ctx.code.get(file);
       if (text === undefined) return findings; // 桌面端不在（别的仓单独 clone）⇒ 跳过
       const code = codeLines(text);
@@ -1851,7 +1881,7 @@ const RULES = [
       // ⚠️ **注入函数存在 ≠ 接上了** ⇒ ⇒ 还要看端脑那一侧真的接住了。
       // ⇒ ⇒ 端脑必须在**进程内**把它递给海马体（走 `…_and_brain` 那个入口）
       // ⇒ ⇒ 否则「地址递了」也只是递给了空气。
-      const brainFile = 'telencephalon/src/boot.rs';
+      const brainFile = 'encephalon/src/boot.rs';
       const brain = ctx.code.get(brainFile);
       if (brain !== undefined) {
         const bcode = codeLines(brain);
@@ -1889,7 +1919,7 @@ const RULES = [
       const owners = ctx.owners || OWNERS;
       const ownerPackages = ctx.ownerPackages || OWNER_PACKAGES;
       for (const owner of owners) {
-        // ⚠️ 目录名与 crate 名**重合**的那个（neuron / telencephalon /
+        // ⚠️ 目录名与 crate 名**重合**的那个（neuron / encephalon /
         //    encephalon）⇒ ⇒ 那是真持有方 ⇒ ⇒ 不算「目录名式补丁」。
         if (ownerPackages.has(owner)) continue;
         findings.push({
@@ -1900,8 +1930,8 @@ const RULES = [
       }
       // ⚠️⚠️ **判据二：冒充持有方**（2026-11-09 实测打脸后补齐）—— 「crate 名
       // ⇒ ⇒ 不可能各自独立」这句论证**只在同一个依赖图里成立** ⇒ ⇒ 两个**独立
-      // 仓**可以各有各的 `name = "telencephalon"` ⇒ ⇒ ⇒ 任何仓把 package name
-      // ⇒ ⇒ ⇒ 改成 `telencephalon` 就能骗过「只有 crate 名」那一半 ⇒ ⇒ ⇒ 而
+      // 仓**可以各有各的 `name = "encephalon"` ⇒ ⇒ ⇒ 任何仓把 package name
+      // ⇒ ⇒ ⇒ 改成 `encephalon` 就能骗过「只有 crate 名」那一半 ⇒ ⇒ ⇒ 而
       // ⇒ ⇒ ⇒ 豁免是**危险方向**（放走一条「自己起 neuron」的边）⇒ ⇒ ⇒ 真证据
       // ⇒ ⇒ ⇒ 是**上游同源**（同一份代码的另一个 checkout / worktree）⇒ ⇒ ⇒
       // ⇒ ⇒ ⇒ 实测端脑的三个副本上游**逐字相同** ⇒ ⇒ ⇒ 而冒充者的上游是**它
@@ -2109,7 +2139,7 @@ function selfTest() {
   const baseCode = new Map([
     ['prefrontal/src/lib.rs', 'fn main() { println!("ok"); }'],
     [
-      'shadow-desktop/src-tauri/src/telencephalon_http.rs',
+      'shadow-desktop/src-tauri/src/encephalon_http.rs',
       // ⚠️ **夹具形状必须与真实数据面同形**（2026-11-09 纪律）——
       // ⇒ ⇒ 桌面端：**只**把脑面**地址**递进 BuildOptions ⇒ ⇒ 钥匙**不进**进程环境。
       'let n = stack.neuron(); let options = BuildOptions { brain_face_base: Some(brain_face_base_for(bound_addr)), ..Default::default() };',
@@ -2119,7 +2149,7 @@ function selfTest() {
       'let stack = tauri::async_runtime::block_on(encephalon::Embedded::boot(cfg));',
     ],
     [
-      'telencephalon/src/boot.rs',
+      'encephalon/src/boot.rs',
       // ⚠️ **端脑侧也要同形** —— 端脑在**进程内**把端点递进海马体。
       'let brain = options.brain_face_base.as_deref().and_then(|base| hippocampus_core::multimodal::brain_endpoint(base, &admin_token)); ' +
       'hippocampus_server::build_state_with_timeout_and_config_and_brain(Duration::from_secs(3), host_config, None, brain).await',
@@ -2198,7 +2228,7 @@ function selfTest() {
       want: 1,
       run: () => {
         const code = new Map(baseCode);
-        code.set('shadow-desktop/src-tauri/src/telencephalon_http.rs', 'let n = stack.neuron(); let r = neuron::create_router(cfg);');
+        code.set('shadow-desktop/src-tauri/src/encephalon_http.rs', 'let n = stack.neuron(); let r = neuron::create_router(cfg);');
         return evaluate({ code, manifests: new Map(baseManifests) });
       },
     },
@@ -2211,7 +2241,7 @@ function selfTest() {
       want: 1,
       run: () => {
         const code = new Map(baseCode);
-        code.set('shadow-desktop/src-tauri/src/telencephalon_http.rs', 'let n = something_else();');
+        code.set('shadow-desktop/src-tauri/src/encephalon_http.rs', 'let n = something_else();');
         return evaluate({ code, manifests: new Map(baseManifests) });
       },
     },
@@ -2236,12 +2266,12 @@ function selfTest() {
       },
     },
     {
-      name: 'N10 孪生：大脑仓（telencephalon）有 neuron 依赖行 ⇒ 不红',
+      name: 'N10 孪生：大脑仓（encephalon）有 neuron 依赖行 ⇒ 不红',
       id: 'N10',
       want: 0,
       run: () => {
         const manifests = new Map(baseManifests);
-        manifests.set('telencephalon', '[dependencies]\nneuron = { path = "../neuron", default-features = false }\n[features]\ncandle = ["neuron/candle"]');
+        manifests.set('encephalon', '[dependencies]\nneuron = { path = "../neuron", default-features = false }\n[features]\ncandle = ["neuron/candle"]');
         return evaluate({ code: new Map(baseCode), manifests });
       },
     },
@@ -2327,7 +2357,7 @@ function selfTest() {
       want: 0,
       run: () => {
         const manifests = new Map(baseManifests);
-        manifests.set('telencephalon', '[dependencies]\nburn = { version = "0.20" }');
+        manifests.set('encephalon', '[dependencies]\nburn = { version = "0.20" }');
         return evaluate({ code: new Map(baseCode), manifests });
       },
     },
@@ -2346,7 +2376,7 @@ function selfTest() {
       want: 1,
       run: () => {
         const manifests = new Map(baseManifests);
-        manifests.set('telencephalon', '[features]\nhippocampus = ["dep:hippocampus-server", "hippocampus-server/local-models"]');
+        manifests.set('encephalon', '[features]\nhippocampus = ["dep:hippocampus-server", "hippocampus-server/local-models"]');
         return evaluate({ code: new Map(baseCode), manifests });
       },
     },
@@ -2391,12 +2421,12 @@ function selfTest() {
       },
     },
     {
-      name: 'N13 孪生：大脑仓（telencephalon）有 neuron 依赖行 ⇒ 不红',
+      name: 'N13 孪生：大脑仓（encephalon）有 neuron 依赖行 ⇒ 不红',
       id: 'N13',
       want: 0,
       run: () => {
         const manifests = new Map(baseManifests);
-        manifests.set('telencephalon', '[dependencies]\nneuron = { path = "../neuron", default-features = false }');
+        manifests.set('encephalon', '[dependencies]\nneuron = { path = "../neuron", default-features = false }');
         return evaluate({ code: new Map(baseCode), manifests });
       },
     },
@@ -2417,7 +2447,7 @@ function selfTest() {
       run: () => {
         const code = new Map(baseCode);
         code.set(
-          'shadow-desktop/src-tauri/src/telencephalon_http.rs',
+          'shadow-desktop/src-tauri/src/encephalon_http.rs',
           'let n = stack.neuron(); let options = BuildOptions { ..Default::default() };',
         );
         return evaluate({ code, manifests: new Map(baseManifests) });
@@ -2430,7 +2460,7 @@ function selfTest() {
       run: () => {
         const code = new Map(baseCode);
         code.set(
-          'telencephalon/src/boot.rs',
+          'encephalon/src/boot.rs',
           'let brain = options.brain_face_base.as_deref().and_then(|base| hippocampus_core::multimodal::brain_endpoint(base, &admin_token));',
         );
         return evaluate({ code, manifests: new Map(baseManifests) });
@@ -2443,7 +2473,7 @@ function selfTest() {
       run: () => {
         const code = new Map(baseCode);
         code.set(
-          'telencephalon/src/boot.rs',
+          'encephalon/src/boot.rs',
           'let brain = options.brain_face_base.as_deref().and_then(|base| hippocampus_core::multimodal::brain_endpoint(base, &from_env)); ' +
           'hippocampus_server::build_state_with_timeout_and_config_and_brain(Duration::from_secs(3), host_config, None, brain).await',
         );
@@ -2457,7 +2487,7 @@ function selfTest() {
       run: () => {
         const code = new Map(baseCode);
         code.set(
-          'shadow-desktop/src-tauri/src/telencephalon_http.rs',
+          'shadow-desktop/src-tauri/src/encephalon_http.rs',
           'let n = stack.neuron(); let options = BuildOptions { brain_face_base: Some(brain_face_base()), ..Default::default() }; std::env::set_var("HIPPOCAMPUS_BRAIN_TOKEN", &token);',
         );
         return evaluate({ code, manifests: new Map(baseManifests) });
@@ -2470,7 +2500,7 @@ function selfTest() {
       run: () => {
         const code = new Map(baseCode);
         code.set(
-          'shadow-desktop/src-tauri/src/telencephalon_http.rs',
+          'shadow-desktop/src-tauri/src/encephalon_http.rs',
           '// let options = BuildOptions { brain_face_base: Some(brain_face_base()), ..Default::default() };',
         );
         return evaluate({ code, manifests: new Map(baseManifests) });
@@ -2489,7 +2519,7 @@ function selfTest() {
       run: () => {
         const code = new Map(baseCode);
         code.set(
-          'shadow-desktop/src-tauri/src/telencephalon_http.rs',
+          'shadow-desktop/src-tauri/src/encephalon_http.rs',
           'let n = stack.neuron(); let options = BuildOptions { brain_face_base: Some("http://127.0.0.1:60080/v1".to_string()), ..Default::default() };',
         );
         return evaluate({ code, manifests: new Map(baseManifests) });
@@ -2502,7 +2532,7 @@ function selfTest() {
       run: () => {
         const code = new Map(baseCode);
         code.set(
-          'shadow-desktop/src-tauri/src/telencephalon_http.rs',
+          'shadow-desktop/src-tauri/src/encephalon_http.rs',
           'pub fn brain_face_base() -> String { format!("http://127.0.0.1:60080/v1") }\n' +
           'let n = stack.neuron(); let options = BuildOptions { brain_face_base: Some(brain_face_base()), ..Default::default() };',
         );
@@ -2516,7 +2546,7 @@ function selfTest() {
       run: () => {
         const code = new Map(baseCode);
         code.set(
-          'shadow-desktop/src-tauri/src/telencephalon_http.rs',
+          'shadow-desktop/src-tauri/src/encephalon_http.rs',
           'pub fn brain_face_base() -> String { format!("http://127.0.0.1:60080/v1") }\n' +
           'let n = stack.neuron(); let options = BuildOptions { brain_face_base: Some(brain_face_base), ..Default::default() };',
         );
@@ -2530,7 +2560,7 @@ function selfTest() {
       run: () => {
         const code = new Map(baseCode);
         code.set(
-          'shadow-desktop/src-tauri/src/telencephalon_http.rs',
+          'shadow-desktop/src-tauri/src/encephalon_http.rs',
           'let n = stack.neuron(); let options = BuildOptions { brain_face_base: Some(configured_base), ..Default::default() };',
         );
         return evaluate({ code, manifests: new Map(baseManifests) });
@@ -2543,7 +2573,7 @@ function selfTest() {
       run: () => {
         const code = new Map(baseCode);
         code.set(
-          'telencephalon/src/boot.rs',
+          'encephalon/src/boot.rs',
           'let brain = options.brain_face_base.clone().unwrap_or_else(|| "http://127.0.0.1:60080/v1".to_string()); ' +
           'hippocampus_server::build_state_with_timeout_and_config_and_brain(Duration::from_secs(3), host_config, None, brain).await',
         );
@@ -2563,7 +2593,7 @@ function selfTest() {
       run: () => {
         const code = new Map(baseCode);
         code.set(
-          'shadow-desktop/src-tauri/src/telencephalon_http.rs',
+          'shadow-desktop/src-tauri/src/encephalon_http.rs',
           'let n = stack.neuron(); let options = BuildOptions { brain_face_base: Some(brain_face_base_for(bound_addr)), ..Default::default() };\n#[cfg(test)]\nmod tests {\n  let x = BuildOptions { brain_face_base: Some("http://127.0.0.1:60080/v1".to_string()), ..Default::default() };\n}',
         );
         return evaluate({ code, manifests: new Map(baseManifests) });
@@ -2638,7 +2668,7 @@ function selfTest() {
           code: new Map(baseCode),
           manifests: new Map(baseManifests),
           leafRepos: [],
-          leafFace: { repos: ['diencephalon'], ok: true, reason: '', source: 'telencephalon/Cargo.toml' },
+          leafFace: { repos: ['diencephalon'], ok: true, reason: '', source: 'encephalon/Cargo.toml' },
         }),
     },
     {
@@ -2670,15 +2700,15 @@ function selfTest() {
       run: () => {
         // ⚠️ 夹具要**同形**：上游地址里那个仓名要与 crate 名同名才算基准。
         const up = new Map([
-          ['telencephalon-verify', 'github.com/ibloc/telencephalon'],
-          ['telencephalon-impostor', 'github.com/ibloc/prefrontal'],
+          ['telencephalon-verify', 'github.com/ibloc/encephalon'],
+          ['encephalon-impostor', 'github.com/ibloc/prefrontal'],
         ]);
         const cInfo = new Map([
-          ['telencephalon', { upstream: 'github.com/ibloc/telencephalon', manifest: null }],
+          ['encephalon', { upstream: 'github.com/ibloc/encephalon', manifest: null }],
         ]);
-        const manifest = '[package]\nname = "telencephalon"';
+        const manifest = '[package]\nname = "encephalon"';
         const real = ownerEvidenceOf('telencephalon-verify', manifest, OWNERS, OWNER_PACKAGES, up, cInfo);
-        const fake = ownerEvidenceOf('telencephalon-impostor', manifest, OWNERS, OWNER_PACKAGES, up, cInfo);
+        const fake = ownerEvidenceOf('encephalon-impostor', manifest, OWNERS, OWNER_PACKAGES, up, cInfo);
         const problems = [];
         if (!real.owner || real.evidence !== 'same-upstream') {
           problems.push({ id: 'BASE', file: 'ownerEvidenceOf', why: '真副本没被认成同源：' + JSON.stringify(real) });
@@ -2737,11 +2767,11 @@ function selfTest() {
       name: '持有方判定：**端脑的副本**（crate 名相同、目录名不同）⇒ ⇒ 豁免（误指控没了）',
       want: 0,
       run: () => {
-        // ⚠️ 夹具要**同形**：端脑的 manifest 里 package 名就是 telencephalon。
+        // ⚠️ 夹具要**同形**：端脑的 manifest 里 package 名就是 encephalon。
         const manifests = new Map();
         manifests.set(
           'wt-tel-verify',
-          '[package]\nname = "telencephalon"\nversion = "0.3.0"\n[dependencies]\nneuron = { path = "../neuron", default-features = false }'
+          '[package]\nname = "encephalon"\nversion = "0.3.0"\n[dependencies]\nneuron = { path = "../neuron", default-features = false }'
         );
         const ok = isOwnerRepo('wt-tel-verify', manifests.get('wt-tel-verify'));
         return ok
@@ -2765,12 +2795,12 @@ function selfTest() {
       name: '持有方判定：**crate 名相同 ⇒ ⇒ 不可能各自独立**（安全方向：豁免没放走东西）',
       want: 0,
       run: () => {
-        // ⚠️ 一个仓想骗过闸 ⇒ ⇒ 把 crate 名改成 telencephalon ⇒ ⇒ 那它就
+        // ⚠️ 一个仓想骗过闸 ⇒ ⇒ 把 crate 名改成 encephalon ⇒ ⇒ 那它就
         // **与端脑同名** ⇒ ⇒ cargo 层面它**就是**端脑 ⇒ ⇒ 豁免没放走东西。
         const manifests = new Map();
-        manifests.set('impostor', '[package]\nname = "telencephalon"\n[dependencies]\nneuron = { path = "../neuron" }');
+        manifests.set('impostor', '[package]\nname = "encephalon"\n[dependencies]\nneuron = { path = "../neuron" }');
         const pkg = packageNameOf(manifests.get('impostor'));
-        const ok = pkg === 'telencephalon' && isOwnerRepo('impostor', manifests.get('impostor'));
+        const ok = pkg === 'encephalon' && isOwnerRepo('impostor', manifests.get('impostor'));
         return ok
           ? []
           : [{ id: 'OWNER', file: 'isOwnerRepo', why: 'crate 名判据没按预期工作' }];
@@ -2784,7 +2814,7 @@ function selfTest() {
         const manifests = new Map(baseManifests);
         manifests.set(
           'wt-tel-verify',
-          '[package]\nname = "telencephalon"\n[dependencies]\nneuron = { path = "../neuron" }'
+          '[package]\nname = "encephalon"\n[dependencies]\nneuron = { path = "../neuron" }'
         );
         return evaluate({ code: new Map(baseCode), manifests });
       },
@@ -2806,7 +2836,7 @@ function selfTest() {
       name: '发现面：新仓自动算消费者（分类只豁免持有方）',
       want: 0,
       run: () => {
-        const r = classifyRepos(['neuron', 'telencephalon', 'hippocampus', 'brand-new-repo']);
+        const r = classifyRepos(['neuron', 'encephalon', 'hippocampus', 'brand-new-repo']);
         const ok =
           r.owners.includes('neuron') &&
           !r.owners.includes('brand-new-repo') &&
@@ -3039,7 +3069,7 @@ function selfTest() {
       want: 1,
       run: () => {
         const manifests = new Map(baseManifests);
-        manifests.set('telencephalon', '[features]\ncandle = ["flow"]');
+        manifests.set('encephalon', '[features]\ncandle = ["flow"]');
         return evaluate({ code: new Map(baseCode), manifests, featureGraph: [], artifacts: [] });
       },
     },
@@ -3049,7 +3079,7 @@ function selfTest() {
       want: 1,
       run: () => {
         const manifests = new Map(baseManifests);
-        manifests.set('telencephalon', '# 以前是 candle = ["neuron/candle"]\n[features]\ncandle = ["flow"]');
+        manifests.set('encephalon', '# 以前是 candle = ["neuron/candle"]\n[features]\ncandle = ["flow"]');
         return evaluate({ code: new Map(baseCode), manifests, featureGraph: [], artifacts: [] });
       },
     },
@@ -3059,7 +3089,7 @@ function selfTest() {
       want: 0,
       run: () => {
         const manifests = new Map(baseManifests);
-        manifests.set('telencephalon', '[features]\ncandle = ["neuron/candle"]');
+        manifests.set('encephalon', '[features]\ncandle = ["neuron/candle"]');
         return evaluate({ code: new Map(baseCode), manifests, featureGraph: [], artifacts: [] });
       },
     },

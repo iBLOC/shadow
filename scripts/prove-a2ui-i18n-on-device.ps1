@@ -25,7 +25,7 @@
 # - 端脑端口从 logcat 取 ⇒ `adb forward`（端口每次启动随机分配）。
 # - 钥匙**只进 HTTP 头，绝不打印**。
 # - 建一条**本次运行独有**的任务 ⇒ 看板非空 ⇒ 断言钉在**标题**上；
-#   收尾用 `DELETE /api/telencephalon/tasks/{id}` 把它删掉 ⇒ 不留垃圾。
+#   收尾用 `DELETE /api/encephalon/tasks/{id}` 把它删掉 ⇒ 不留垃圾。
 #
 # 退出码：0 全过 / 1 有红 / 2 什么都没探到。
 param(
@@ -189,7 +189,7 @@ $createBody = @{
   priority = 'high'
   tags = @('a2ui-i18n-device')
 } | ConvertTo-Json -Compress
-$createResp = Probe 'POST' '/api/telencephalon/tasks' @(('X-Admin-Token: ' + $adminToken)) $createBody
+$createResp = Probe 'POST' '/api/encephalon/tasks' @(('X-Admin-Token: ' + $adminToken)) $createBody
 Check '建任务' ($createResp.Status -eq 200) ('HTTP ' + $createResp.Status + ' body=' + $createResp.Body)
 $taskId = ''
 if ($createResp.Status -eq 200) {
@@ -200,7 +200,7 @@ if ($createResp.Status -eq 200) {
 }
 if (-not $taskId) {
   # 创建响应没带 id ⇒ 从列表里按标题反查（**不猜**）。
-  $listTasks = Probe 'GET' '/api/telencephalon/tasks' @(('X-Admin-Token: ' + $adminToken)) $null
+  $listTasks = Probe 'GET' '/api/encephalon/tasks' @(('X-Admin-Token: ' + $adminToken)) $null
   if ($listTasks.Status -eq 200) {
     try {
       foreach ($t in @(ConvertFrom-Json $listTasks.Body)) {
@@ -286,7 +286,7 @@ if (-not $SkipUi) {
 Say ''
 Say '(4) 收尾'
 if ($taskId) {
-  $del = Probe 'DELETE' ('/api/telencephalon/tasks/' + [uri]::EscapeDataString($taskId)) @(('X-Admin-Token: ' + $adminToken)) $null
+  $del = Probe 'DELETE' ('/api/encephalon/tasks/' + [uri]::EscapeDataString($taskId)) @(('X-Admin-Token: ' + $adminToken)) $null
   Check '删掉自己建的那条任务' ($del.Status -eq 200 -or $del.Status -eq 204) ('HTTP ' + $del.Status)
 } else {
   Note '删掉自己建的那条任务' '没拿到任务 id ⇒ 删不掉（那条任务留在设备上了）'

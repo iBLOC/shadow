@@ -9,9 +9,9 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' as http_testing;
 import 'package:shadow_mobile/asr_engine.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/router/app_router.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/tts_engine.dart';
 import 'package:shadow_mobile/widgets/notice_dock.dart';
 import 'package:shadow_mobile/widgets/voice/voice_notice_card.dart';
@@ -35,11 +35,11 @@ void main() {
   });
 
   /// **卡片自己的拓扑**（在一个 Scaffold 里）。
-  Widget cardApp(Widget child, {TelencephalonClient? client}) =>
+  Widget cardApp(Widget child, {EncephalonClient? client}) =>
       ProviderScope(
         overrides: [
           if (client != null)
-            telencephalonClientProvider.overrideWithValue(client),
+            encephalonClientProvider.overrideWithValue(client),
         ],
         child: MaterialApp(
           localizationsDelegates: [
@@ -59,12 +59,12 @@ void main() {
   /// 校验失败＝整棵树 ErrorWidget ⇒ ⇒ 2026-11-20 真机砖过）。
   Widget dockApp({
     void Function(String route)? onNavigate,
-    TelencephalonClient? client,
+    EncephalonClient? client,
   }) =>
       ProviderScope(
         overrides: [
           if (client != null)
-            telencephalonClientProvider.overrideWithValue(client),
+            encephalonClientProvider.overrideWithValue(client),
         ],
         child: MaterialApp(
           localizationsDelegates: [
@@ -83,7 +83,7 @@ void main() {
       );
 
   /// **一台「asr 档没指」的脑** —— 云腿命不中（端脑要先解析出一个 id）。
-  TelencephalonClient brainWithoutAsrTier() => TelencephalonClient(
+  EncephalonClient brainWithoutAsrTier() => EncephalonClient(
     baseUrl: 'http://127.0.0.1:60080',
     client: http_testing.MockClient((request) async {
       if (request.url.path == '/model/defaults') {
@@ -97,7 +97,7 @@ void main() {
   );
 
   /// **一台「asr 档指着一枚云模型」的脑** —— 云腿已接上。
-  TelencephalonClient brainWithCloudAsrTier() => TelencephalonClient(
+  EncephalonClient brainWithCloudAsrTier() => EncephalonClient(
     baseUrl: 'http://127.0.0.1:60080',
     client: http_testing.MockClient((request) async {
       if (request.url.path == '/model/defaults') {

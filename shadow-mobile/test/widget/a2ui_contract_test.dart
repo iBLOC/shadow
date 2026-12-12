@@ -33,7 +33,7 @@ import '../support/a2ui_fixture.dart';
 /// `shadow/fixtures/a2ui/tasks_surface.json` —— 放在**跨端仓**里，
 /// 两边读同一份：
 ///
-/// - 端脑侧：`telencephalon/tests/a2ui.rs`
+/// - 端脑侧：`encephalon/tests/a2ui.rs`
 ///   （断言它的产出**逐字**等于这份 fixture）
 /// - 客户端侧（本文件）：断言这份 fixture **渲染得出来**
 ///
@@ -134,6 +134,64 @@ void main() {
     processor.dispose();
   });
 
+  testWidgets('⚠️ 迁移哨兵：裸 `catalogId` 仍被认（官方 TODO(#4082) 待删 ⇒ ⇒ 删掉那天这一格会红）', (
+    WidgetTester tester,
+  ) async {
+    // ⚠️ **这一条是「上游删掉 legacy 回落」那一刻的**哨兵** —— 不是功能断言，
+    //    是**迁移触发器**。
+    //
+    // ⚠️ **背景** —— 官方 a2ui_core 0.8.0 起，v1.0 的四个 mixin 键
+    //    （`@catalogId`／`@metadata`／`@accessibility`／`@checks`）
+    //    **被认可**，而**裸** `catalogId` 走**双读回落**
+    //    （`processor.dart` 的 `_normalizeV1Component`）⇒ ⇒ 裸写法
+    //    **今天仍然被认**。
+    //
+    // ⚠️ **官方源码里明写着** —— `TODO(#4082): remove the legacy bare
+    //    v1.0 mixin fallback. It only exists while v1.0 schemas, catalogs,
+    //    and agent emitters move to the `@` names.`
+    //    ⇒ ⇒ **删掉那天**，裸写法**不再被认**。
+    //
+    // ⚠️ **本刀已同刀迁移**（2026-12-11）—— 端脑
+    //    （`telencephalon/src/a2a/a2ui_v1.rs`）与共享 fixture 现在都写
+    //    **`@catalogId`** ⇒ ⇒ **端脑不再依赖这条回落** ⇒ ⇒ 这一格
+    //    从「端脑形状的断言」变成**纯粹的「上游回落还在不在」的探针**：
+    //    它盯的是**别的**仍在用裸写法的生产者 ⇒ ⇒ 官方删回落那天它会红
+    //    ⇒ ⇒ 那一刻的处置＝把**还写裸**的那一处也改成 `@catalogId`。
+    //
+    // ⚠️ **为什么这一格还留着** —— 它是**上游行为**的探针，不是一条
+    //    关于本仓形状的断言 ⇒ ⇒ 删它＝把「上游什么时候改」这个事实
+    //    藏起来 ⇒ ⇒ 那一天的迁移就变成"突然坏掉"。
+    final processor = newProcessor();
+    final errors = <A2uiRendererError>[];
+    processor.model.onError.subscribe(errors.add);
+
+    // ⚠️ **裸 `catalogId` 那一支** —— 探针：官方**今天**仍认它。
+    processor.processMessages(<Map<String, Object?>>[
+      _tasksMessage(cardId: 'task0', catalogKey: 'catalogId'),
+    ]);
+    await tester.pump();
+
+    expect(
+      errors,
+      isEmpty,
+      reason: '裸 `catalogId` 今天必须仍被认 ⇒ ⇒ 若这里红了 ⇒ ⇒ '
+          '**官方删掉了 legacy 回落（TODO(#4082)）** ⇒ ⇒ '
+          '**把还写裸的那一处也改成 `@catalogId`**（端脑已改）',
+    );
+    final surface = processor.model.getSurface('shadow.tasks');
+    expect(surface, isNotNull);
+    final card = surface!.componentsModel.all.firstWhere(
+      (c) => c.type == 'TaskCard',
+    );
+    expect(
+      card.catalog,
+      shadowCatalogId,
+      reason: '裸写法必须**同样**把组件指向自建目录 ⇒ ⇒ 否则它会落回'
+          '面的默认目录 ⇒ ⇒ TaskCard 画不出来（失败长得像成功）',
+    );
+    processor.dispose();
+  });
+
   testWidgets('负控：组件 id 带**连字符**（`task-0`）⇒ 官方必须**拒**', (
     WidgetTester tester,
   ) async {
@@ -166,12 +224,23 @@ void main() {
     processor.dispose();
   });
 
-  testWidgets('负控：组件的目录键是 `catalogId`（`@catalogId` 会被拒）', (
+  testWidgets('v1.0 的正规写法：组件的目录键是 `@catalogId` ⇒ 官方**认**', (
     WidgetTester tester,
   ) async {
-    // ⚠️ v1.0 的保留键只有 `@path` / `@call` 两个 ⇒ `@catalogId` 是
-    //    「**未识别的保留指令**」⇒ ⇒ **整条消息被拒**（而不是「被忽略」）。
-    // ⇒ ⇒ 端脑与客户端写目录键时**不许带 @**。
+    // ⚠️ **官方 SDK 0.8.0 改了这条规则** —— `@catalogId` 从
+    //    「未识别的保留指令」（旧版**整条消息被拒**）变成
+    //    **v1.0 认可的四个 mixin 键之一**
+    //    （`@catalogId` / `@metadata` / `@accessibility` / `@checks`）。
+    // ⇒ ⇒ 新版 SDK **接受** `@catalogId`，且它**优先于**旧式裸
+    //    `catalogId` ⇒ ⇒ 这一格**是**官方推荐的写法。
+    //
+    // ⚠️ **本刀已同刀迁移**（2026-12-11）—— 端脑 `a2ui_v1.rs` 与共享
+    //    fixture 现在都写 **`@catalogId`** ⇒ ⇒ 这一格从「另一种写法也认」
+    //    变成**主形状**的断言 ⇒ ⇒ 它与「共享 fixture 渲染得出来」那一格
+    //    一起钉住「两端吃的是**同一份字节**」。
+    //
+    // ⚠️ 裸 `catalogId` **没有被官方删掉**（仍是 legacy 双读兜底，
+    //    TODO(#4082) 待删）⇒ ⇒ 那一条由上面的**哨兵**盯。
     final processor = newProcessor();
     final errors = <A2uiRendererError>[];
     processor.model.onError.subscribe(errors.add);
@@ -181,13 +250,57 @@ void main() {
     ]);
     await tester.pump();
 
-    expect(errors, isNotEmpty, reason: '`@catalogId` 必须被拒（而不是被忽略）');
+    expect(
+      errors,
+      isEmpty,
+      reason: '`@catalogId` 是 v1.0 的正规写法 ⇒ 官方必须**认**'
+          '${errors.map((e) => e.message).join(' | ')}',
+    );
+    final surface = processor.model.getSurface('shadow.tasks');
+    expect(surface, isNotNull, reason: '正规写法必须真的建出面来');
+    final card = surface!.componentsModel.all.firstWhere(
+      (c) => c.type == 'TaskCard',
+    );
+    expect(
+      card.catalog,
+      shadowCatalogId,
+      reason: '`@catalogId` 必须把组件指向**自建目录**（与裸写法同义）',
+    );
+    processor.dispose();
+  });
+
+  testWidgets('负控：目录键**两种写法同时**出现 ⇒ 官方必须**拒**', (
+    WidgetTester tester,
+  ) async {
+    // ⚠️ **官方 SDK 0.8.0 的新负控** —— `@catalogId`（新）与
+    //    `catalogId`（旧）**同时**写在一个组件上 ⇒ ⇒ 官方报
+    //    「cannot specify both」⇒ ⇒ **整条消息被拒**（不是被忽略）。
+    //
+    // ⚠️ **这一格为什么重要** —— 端脑现在写**裸** `catalogId`，
+    //    官方文档与 `ComponentModel.toJson()` 现在吐**`@catalogId`**
+    //    ⇒ ⇒ 将来若有人「顺手改成新写法」而**没删掉旧的**，
+    //    两个键会**并存** ⇒ ⇒ 整块面**画不出来**且**报得出来**
+    //    （不许静默）⇒ ⇒ 这一格钉住「两种写法不许同时用」。
+    final processor = newProcessor();
+    final errors = <A2uiRendererError>[];
+    processor.model.onError.subscribe(errors.add);
+
+    processor.processMessages(<Map<String, Object?>>[
+      _tasksMessage(cardId: 'task0', bothCatalogKeys: true),
+    ]);
+    await tester.pump();
+
+    expect(errors, isNotEmpty, reason: '两种写法并存必须被拒（而不是被忽略）');
     expect(
       errors.map((e) => e.message).join(' | '),
-      contains('@catalogId'),
-      reason: '错误里必须**点名**那个未识别的保留键',
+      contains('catalogId'),
+      reason: '错误里必须**点名**那个目录键',
     );
-    expect(processor.model.getSurface('shadow.tasks'), isNull);
+    expect(
+      processor.model.getSurface('shadow.tasks'),
+      isNull,
+      reason: '被拒的 createSurface 不得留下半个面',
+    );
     processor.dispose();
   });
 
@@ -259,12 +372,35 @@ void main() {
     );
     expect(service.surfaceIds, hasLength(1));
   });
+
+  test('移动端现拼的那份 ≡ 跨端仓共享 fixture（逐键相等）', () {
+    // ⚠️ **为什么要有这一格** —— 真机那条判据
+    //    （`integration_test/a2ui_component_catalog_device_test.dart`）
+    //    喂进去的字节是**移动端现拼**的那份（真机上**读不到**仓内文件）
+    //    ⇒ ⇒ 若现拼那份与端脑断言**逐字**相等的跨端仓 fixture 漂了
+    //    ⇒ ⇒ 真机那一格验的就**不是端脑那份形状**了
+    //    ⇒ ⇒ 失败长得像「协议坏了」，真因却是「fixture 漂了」。
+    final shared = _readContractFixture();
+    expect(shared, hasLength(1), reason: '跨端仓 fixture 是**一条** createSurface');
+    expect(
+      _canonicalJson(shared.first),
+      _canonicalJson(conformantTasksMessage()),
+      reason: '移动端现拼的那份必须与**跨端仓共享 fixture**逐键相等'
+          '（端脑的 Rust 测试断言它的产出逐字等于那份 ⇒ ⇒ 这一格钉的是'
+          '「真机那条验的确实是端脑那份」）',
+    );
+  });
 }
 
 /// 任务看板的 v1.0 消息 —— **卡片 id 与目录键可变**（负控要用）。
+///
+/// ⚠️ **目录键有两种写法** —— 新写法 `@catalogId`（v1.0 的 mixin）
+///    与旧写法裸 `catalogId`（官方仍**双读**）⇒ ⇒ `catalogKey` 选哪一种；
+///    `bothCatalogKeys: true` ⇒ ⇒ **两个都写**（负控用 ⇒ 官方必须拒）。
 Map<String, Object?> _tasksMessage({
   required String cardId,
   String catalogKey = 'catalogId',
+  bool bothCatalogKeys = false,
 }) {
   return <String, Object?>{
     'version': '1.0',
@@ -282,6 +418,7 @@ Map<String, Object?> _tasksMessage({
           'id': cardId,
           'component': 'TaskCard',
           catalogKey: shadowCatalogId,
+          if (bothCatalogKeys) '@catalogId': shadowCatalogId,
           'title': '写周报',
           'description': '本周进展汇总',
           'status': 'in_progress',
@@ -301,6 +438,22 @@ Future<void> _waitUntil(bool Function() predicate) async {
   throw StateError('等待超时（5 秒）');
 }
 
+/// **逐键相等**（键序无关）—— 两份 JSON 的语义比较。
+///
+/// ⚠️ **为什么要它** —— 现拼那份是 Dart 的 map（插入序），共享 fixture 是
+///    从 JSON 文件读进来的（文件里的键序）⇒ ⇒ **键序不该当语义**
+///    ⇒ ⇒ 比**键值集合**，不比字节序。
+String _canonicalJson(Object? value) {
+  if (value is Map) {
+    final keys = value.keys.map((k) => k.toString()).toList()..sort();
+    final parts = keys.map((k) => '${jsonEncode(k)}:${_canonicalJson(value[k])}');
+    return '{${parts.join(',')}}';
+  }
+  if (value is List) {
+    return '[${value.map(_canonicalJson).join(',')}]';
+  }
+  return jsonEncode(value);
+}
 /// 读契约 fixture。
 ///
 /// ⚠️ `flutter test` 的工作目录是**包根**（`shadow-mobile`），

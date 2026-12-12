@@ -44,10 +44,10 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 // ⇒ ⇒ 判据执行时抛 ReferenceError ⇒ ⇒ 自检假红）。
 const LEGACY_CANONICAL_SEGMENTS = new Set([
   'manage',        // doc §3.2：旧 /manage/* 容器
-  'cortex-status', // 旧 /cortex-status → /telencephalon
+  'cortex-status', // 旧 /cortex-status → /encephalon
   'library',       // 旧 /library（deep link 重定向）
   'conversation',  // 旧单数 deep link —— canonical 是 conversations
-  'telecephalon',  // 拼写漂移守卫：规范名是 telencephalon
+  'telecephalon',  // 拼写漂移守卫：规范名是 encephalon
   // ⚠️ 段精确匹配：'conversations'（规范）不会命中 'conversation'（旧名）。
 ]);
 
@@ -763,7 +763,7 @@ function judgeSurface(surface, dRoutes, mRoutes) {
     }
 
     // ── C4：规范路径不许用旧名 ─────────────────────────────────
-    // doc §3.1 命名规范：「路径用能力的名词，不用历史名」（cortex-status → telencephalon）。
+    // doc §3.1 命名规范：「路径用能力的名词，不用历史名」（cortex-status → encephalon）。
     // 旧名只许活在 aliases／_legacyRoutes（兼容旧 deep link）；canonical 用旧名
     // ⇒ ⇒ 「同一件事只有一个名字」的统一直接失效 ⇒ ⇒ 阻断。
     if (cap.canonical) {

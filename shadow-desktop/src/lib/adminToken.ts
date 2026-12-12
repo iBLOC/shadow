@@ -11,7 +11,7 @@
  * admin 面**任何请求都过**（不带凭据也过）⇒ 再叠加端脑面的
  * `CorsLayer::permissive()`（任意 origin 可跨域、并且**能读到响应**）⇒ ⇒
  * **浏览器里任意一个网站**都能往用户的大脑里插一个它自己写的叶区
- * （`POST /api/telencephalon/admin/agents/create`）= 往模型面前插一条自己
+ * （`POST /api/encephalon/admin/agents/create`）= 往模型面前插一条自己
  * 写的路。
  *
  * ⇒ 端脑不再认任何人（`dev-admin-key` 现在只是一把**普通的** token）⇒

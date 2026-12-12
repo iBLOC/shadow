@@ -809,7 +809,7 @@ export function readInput(repoRoot = REPO_ROOT) {
   if (!existsSync(vocabPath)) return { missing: ['官方词表快照 ' + VOCAB_REL] };
   const snapshot = JSON.parse(readFileSync(vocabPath, 'utf8'));
   const syn = sibling(repoRoot, 'synapse');
-  const tel = sibling(repoRoot, 'telencephalon');
+  const tel = sibling(repoRoot, 'encephalon');
   const synEventPath = join(syn, 'src', 'adk', 'workflow', 'event.rs');
   const synNodePath = join(syn, 'src', 'adk', 'workflow', 'node.rs');
   const synRoutePath = join(syn, 'src', 'adk', 'workflow', 'route.rs');

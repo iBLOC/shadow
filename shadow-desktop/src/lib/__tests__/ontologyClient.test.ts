@@ -186,7 +186,7 @@ describe('ontologyClient', () => {
     });
 
     const [url, init] = mockFetch.mock.calls[0];
-    expect(url).toContain('/api/telencephalon/data/task');
+    expect(url).toContain('/api/encephalon/data/task');
     // ⚠️ `/hippocampus` 是**海马体**那一面的前缀 ⇒ ⇒ 打端脑自己的面带上它
     // ⇒ ⇒ 404 ⇒ ⇒ 看着像「这条路没实现」。
     expect(url).not.toContain('/hippocampus');
@@ -255,7 +255,7 @@ describe('ontologyClient', () => {
     });
 
     const [url, init] = mockFetch.mock.calls[0];
-    expect(url).toContain('/api/telencephalon/data/task');
+    expect(url).toContain('/api/encephalon/data/task');
     expect(url).not.toContain('/hippocampus');
     const body = JSON.parse(init.body as string);
     expect(body.defaultMap).toBe(true);

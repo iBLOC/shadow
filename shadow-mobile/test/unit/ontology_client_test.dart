@@ -254,7 +254,7 @@ void main() {
     // ⇒ ⇒ 404 ⇒ ⇒ 看着像「这条路没实现」。
     expect(
       captured.url.toString(),
-      contains('/api/telencephalon/data/task'),
+      contains('/api/encephalon/data/task'),
     );
     expect(captured.url.toString(), isNot(contains('/hippocampus')));
     expect(captured.method, 'POST');
@@ -335,7 +335,7 @@ void main() {
 
     expect(
       captured.url.toString(),
-      contains('/api/telencephalon/data/task'),
+      contains('/api/encephalon/data/task'),
     );
     expect(captured.url.toString(), isNot(contains('/hippocampus')));
     final body = jsonDecode(captured.body) as Map<String, dynamic>;

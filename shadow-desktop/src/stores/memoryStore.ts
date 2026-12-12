@@ -83,7 +83,7 @@ const toFailure = (
  *
  * 全部走 **端脑里嵌着的海马体**（`{端脑}/hippocampus/api/*`），细节见
  * `lib/hippocampusClient.ts`。这个 store **不再持有自己的 base URL** ——
- * 地址统一取 `useTelencephalonStore.connection.baseUrl`，避免两个真相源
+ * 地址统一取 `useEncephalonStore.connection.baseUrl`，避免两个真相源
  * 各自漂移（之前这里硬编码 `http://localhost:8081`，而桌面端根本没有
  * 独立的海马体进程，那个地址从来就不通）。
  *

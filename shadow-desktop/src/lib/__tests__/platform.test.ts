@@ -220,23 +220,26 @@ describe('platform', () => {
       expect(prefrontalUrl()).toBe('https://prefrontal.example.com');
     });
 
-    it('falls back to the telencephalon address on Tauri', async () => {
+    it('falls back to the encephalon address on Tauri', async () => {
       (window as any).__TAURI__ = {};
       vi.stubEnv('VITE_PREFRONTAL_URL', '');
       vi.resetModules();
       const { prefrontalUrl } = await import('../platform');
-      // ⚠️ 这条以前是 it.skip（断言 8082）—— 契约早就改成端脑 60080 了，
+      // ⚠️ 这条以前是 it.skip（断言 8082）—— 契约早就改成端脑了，
       // 而断言被**跳过** ⇒ ⇒ 没人发现 ⇒ ⇒ 现在钉**真实**契约。
-      expect(prefrontalUrl()).toBe('http://127.0.0.1:60080');
+      // ⚠️ **端口 0**（2026-12-10 随机端口那一刀）：端口是
+      // ⇒ ⇒ 系统当场分配的 ⇒ ⇒ 编译期**没有**那个端口 ⇒ ⇒ 默认值只能是
+      // ⇒ ⇒ 「端口 0」⇒ ⇒ **不可连**⇒ ⇒ 绝不会蒙到 80 端口上的陌生服务。
+      expect(prefrontalUrl()).toBe('http://127.0.0.1:0');
     });
 
-    it('falls back to telencephalon default on web', async () => {
+    it('falls back to encephalon default on web', async () => {
       delete (window as any).__TAURI__;
       vi.stubEnv('VITE_PREFRONTAL_URL', '');
       vi.stubGlobal('window', { location: { origin: 'http://localhost:5173' } });
       vi.resetModules();
       const { prefrontalUrl } = await import('../platform');
-      expect(prefrontalUrl()).toBe('http://127.0.0.1:60080');
+      expect(prefrontalUrl()).toBe('http://127.0.0.1:0');
     });
   });
 });

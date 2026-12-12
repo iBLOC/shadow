@@ -31,19 +31,19 @@ describe('system prompt wiring', () => {
 
   describe('composeSystemPrompt', () => {
     it('returns the built-in baseline when no persona is configured', async () => {
-      const { composeSystemPrompt } = await import('../telencephalonClient');
+      const { composeSystemPrompt } = await import('../encephalonClient');
       const prompt = composeSystemPrompt();
       expect(prompt).toContain('/no_think');
       expect(prompt).not.toContain('\n\n');
     });
 
     it('ignores a blank persona', async () => {
-      const { composeSystemPrompt } = await import('../telencephalonClient');
+      const { composeSystemPrompt } = await import('../encephalonClient');
       expect(composeSystemPrompt('   \n  ')).toBe(composeSystemPrompt());
     });
 
     it('appends the persona after the baseline so /no_think survives', async () => {
-      const { composeSystemPrompt } = await import('../telencephalonClient');
+      const { composeSystemPrompt } = await import('../encephalonClient');
       const prompt = composeSystemPrompt('Always answer in Chinese.');
       expect(prompt).toContain('Always answer in Chinese.');
       expect(prompt).toContain('/no_think');
@@ -66,8 +66,8 @@ describe('system prompt wiring', () => {
           history: [],
         }),
       });
-      const { TelencephalonClient } = await import('../telencephalonClient');
-      const client = new TelencephalonClient({ baseUrl: 'http://localhost:60080' });
+      const { EncephalonClient } = await import('../encephalonClient');
+      const client = new EncephalonClient({ baseUrl: 'http://localhost:60080' });
 
       await client.createConversation({ system: 'You are terse.' });
 
@@ -96,8 +96,8 @@ describe('system prompt wiring', () => {
         }),
       });
 
-      const { TelencephalonClient } = await import('../telencephalonClient');
-      const client = new TelencephalonClient({ baseUrl: 'http://localhost:60080' });
+      const { EncephalonClient } = await import('../encephalonClient');
+      const client = new EncephalonClient({ baseUrl: 'http://localhost:60080' });
 
       const conv = await client.createConversation({ system: 'You are terse.' });
 
@@ -135,8 +135,8 @@ describe('system prompt wiring', () => {
         },
       });
 
-      const { TelencephalonClient } = await import('../telencephalonClient');
-      const client = new TelencephalonClient({ baseUrl: 'http://localhost:60080' });
+      const { EncephalonClient } = await import('../encephalonClient');
+      const client = new EncephalonClient({ baseUrl: 'http://localhost:60080' });
 
       const deltas: string[] = [];
       for await (const event of client.streamMessage('conv-1', { text: 'hello' })) {

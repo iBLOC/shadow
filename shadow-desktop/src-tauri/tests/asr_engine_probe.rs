@@ -125,7 +125,7 @@ fn the_brains_asr_face_returns_text_when_the_engine_is_registered() {
 
     let (status, body) = rt.block_on(async move {
         // ⚠️ **大脑里那一个** neuron（端脑 owns 它）—— 不是自己起一个。
-        let embed = encephalon::telencephalon::neuron_embed::start_neuron_router_only_default()
+        let embed = encephalon::neuron_embed::start_neuron_router_only_default()
             .await
             .expect("the brain's neuron boots");
         assert!(

@@ -220,7 +220,7 @@ const ROOT_OPTS = {
     },
     {
       token: 'CORTEX_URL',
-      reason: '**旧环境变量名的字面量**（叶区 LEGACY_*_ENV 别名契约）—— scripts/check-lobe-model-slots.mjs 的 fixture 钉着它（期望值字面量 ＋ 夹具 Rust 源码 pub const LEGACY_TELENCEPHALON_URL_ENV 那一行）⇒ 改了就是拆掉别名兼容契约的判据 ⇒ **真契约**。',
+      reason: '**旧环境变量名的字面量**（叶区 LEGACY_*_ENV 别名契约）—— scripts/check-lobe-model-slots.mjs 的 fixture 钉着它（期望值字面量 ＋ 夹具 Rust 源码 pub const LEGACY_ENCEPHALON_URL_ENV 那一行）⇒ 改了就是拆掉别名兼容契约的判据 ⇒ **真契约**。',
     },
     {
       token: 'CORTEX_ADMIN_KEY',
@@ -234,7 +234,7 @@ const ROOT_OPTS = {
     {
       token: 'CONFIG_SHADOW_CORTEX_HOST',
       kind: 'history',
-      reason: '**旧 Kconfig 配置项名**（2026-08-16 的变更记录里提到它）—— 活代码里已改成 CONFIG_SHADOW_TELENCEPHALON_HOST ⇒ 这里只是**变更记录里的历史证据**。',
+      reason: '**旧 Kconfig 配置项名**（2026-08-16 的变更记录里提到它）—— 活代码里已改成 CONFIG_SHADOW_ENCEPHALON_HOST ⇒ 这里只是**变更记录里的历史证据**。',
     },
     {
       token: '发给 cortex + Answer 解析',

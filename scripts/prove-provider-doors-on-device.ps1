@@ -19,7 +19,7 @@
 # | 写门 | `POST /models/providers/{id}/test` | 无 / 只带 shadow | **401** |
 # | 写门 | `POST /models/providers/{id}/test` | admin | **不是 401**（404 = 门开了） |
 # | 写门 | `DELETE /models/providers/{id}` | 无 / admin | **401** / **不是 401** |
-# | 主人面 | `POST /api/telencephalon/chat/completions` | 无 | **401** 且带 `telencephalon_door_closed` 标记（若 404 ⇒ 这条路由在移动端构建里不存在） |
+# | 主人面 | `POST /api/encephalon/chat/completions` | 无 | **401** 且带 `encephalon_door_closed` 标记（若 404 ⇒ 这条路由在移动端构建里不存在） |
 # | 回归 | `POST /a2a` | 无 / shadow key | **401** / **200 + text/event-stream** |
 # | 回归 | `GET /shadow/v1/identity` | 无 / shadow key | **401** / **200** |
 #
@@ -187,13 +187,13 @@ $d1 = Probe 'DELETE' '/models/providers/__probe_missing__' $AD
 Check '写门：DELETE /{id} 带 admin token ⇒ 不是 401（404 = 门对 admin 开了）' (($d1.Status -ne 401) -and ($d1.Status -ne 0)) "实际 $($d1.Status)"
 
 # ── 8. 主人面 ───────────────────────────────────────────────────
-$o0 = Probe 'POST' '/api/telencephalon/chat/completions' @() '{"model":"probe","messages":[]}'
+$o0 = Probe 'POST' '/api/encephalon/chat/completions' @() '{"model":"probe","messages":[]}'
 if ($o0.Status -eq 404) {
   Say '⚠️ 主人面：这条路由在**移动端构建里不存在**（404）⇒ 判定为「不适用」——但它**不会**被当成绿'
-  $script:results.Add([pscustomobject]@{ Name = '主人面：无凭据 ⇒ 401（带 telencephalon_door_closed 标记）'; Ok = $true; Detail = '不适用：路由不存在（404）' })
+  $script:results.Add([pscustomobject]@{ Name = '主人面：无凭据 ⇒ 401（带 encephalon_door_closed 标记）'; Ok = $true; Detail = '不适用：路由不存在（404）' })
 } else {
-  $marker = ($o0.Body -match 'telencephalon_door_closed')
-  Check '主人面：无凭据 ⇒ 401 且带 telencephalon_door_closed 标记' (($o0.Status -eq 401) -and $marker) "实际 $($o0.Status)，标记=$marker"
+  $marker = ($o0.Body -match 'encephalon_door_closed')
+  Check '主人面：无凭据 ⇒ 401 且带 encephalon_door_closed 标记' (($o0.Status -eq 401) -and $marker) "实际 $($o0.Status)，标记=$marker"
 }
 
 # ── 9. 回归：shadow 门没被这次改动弄坏 ─────────────────────────

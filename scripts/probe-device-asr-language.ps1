@@ -28,7 +28,7 @@ param(
   [string]$HostPort = '44996',
   [string]$EnglishText = 'The tribal chieftain called for the boy to come closer.',
   [string]$EnglishWav = '',
-  [switch]$SkipTelencephalonLeg
+  [switch]$SkipEncephalonLeg
 )
 
 $ErrorActionPreference = 'Continue'
@@ -175,7 +175,7 @@ if ($c3 -eq '200') {
   Bad "language=zh 撞了墙（status=$c3）⇒ ⇒ 多语族被误拒"
 }
 
-if (-not $SkipTelencephalonLeg) {
+if (-not $SkipEncephalonLeg) {
   Write-Host ''
   Write-Host '=== ❹ 端脑面（App 真正走的那条路）＋ language ⇒ ⇒ 也走通 ==='
   $b64 = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($EnglishWav))
@@ -193,7 +193,7 @@ if (-not $SkipTelencephalonLeg) {
     '-H',"X-Admin-Token: $adm",
     '-H',"X-Shadow-Key: $shk",
     '--data-binary',"@$bodyFile",
-    "http://127.0.0.1:$HostPort/api/telencephalon/voice/transcribe")
+    "http://127.0.0.1:$HostPort/api/encephalon/voice/transcribe")
   $c4 = (& curl.exe @args4) -join ''
   $t4 = Text-Of $o4
   Write-Host ("status={0} text={1}" -f $c4, $t4)

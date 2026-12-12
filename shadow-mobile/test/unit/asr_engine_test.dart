@@ -15,7 +15,7 @@ import 'package:shadow_mobile/services/app_config_service.dart';
 ///   ❶ 端脑面**没有** `/api/sessions/{id}/audio` 那条 WS 路由 ⇒ ⇒ 客户端
 ///      原来那条「实时流」腿在真机上**必然连不上** ⇒ ⇒ 「点语音对话」直接
 ///      `Failed to connect to audio service` ⇒ ⇒ **对话态根本进不去**；
-///   ❷ 端脑**有** `POST /api/telencephalon/voice/transcribe`（请求-应答）
+///   ❷ 端脑**有** `POST /api/encephalon/voice/transcribe`（请求-应答）
 ///      ⇒ ⇒ 语音输入改走这一面 ⇒ ⇒ 与 TTS 那条腿**完全同形**；
 ///   ❸ **请求体不带 model** ⇒ ⇒ 端脑按能力页那张表解析（客户端不猜模型）；
 ///   ❹ 这一面是**写门** ⇒ ⇒ 必须带 admin token（优先用嵌入式大脑那把）。
@@ -46,7 +46,7 @@ void main() {
     tempFile = File('${tempDir.path}/app_config.json');
     AppConfigService.configFileOverride = () async => tempFile;
     await AppConfigService().setTtsEngineType(null);
-    await AppConfigService().setTelencephalonAdminToken('admin-from-config');
+    await AppConfigService().setEncephalonAdminToken('admin-from-config');
     AsrEngine.runtimeAgentPort = () => 40079;
     AsrEngine.runtimeAdminToken = () => 'brain-own-token';
     AsrEngine.clearFailure();

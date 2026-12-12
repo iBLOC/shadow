@@ -6,7 +6,7 @@ on:
     branches: [main]
 
 # 这道闸判的是「neuron 的 GPU／FA／MoE 专家下沉那条链，在**出厂链与 CI** 上
-# 还是不是一条真的链」⇒ ⇒ 它要读**兄弟仓**（neuron／telencephalon／
+# 还是不是一条真的链」⇒ ⇒ 它要读**兄弟仓**（neuron／encephalon／
 # encephalon…）⇒ ⇒ 检出布局与 release.yml **逐条相同**（同一批 commit）。
 jobs:
   gate:
@@ -33,14 +33,6 @@ jobs:
           fi
 
       # ⚠⚠️ **钉版清单 —— 与 release.yml 的那份逐条相同** ⇒ ⇒ 改一处就要改两处。
-      - name: Checkout telencephalon
-        uses: actions/checkout@v7
-        with:
-          repository: iBLOC/telencephalon
-          path: telencephalon
-          ref: ecc5f9e0276f45ff2170d3334623a61d4193c074
-          token: ${{ secrets.IBLOC_TOKEN }}
-
       - name: Checkout encephalon
         uses: actions/checkout@v7
         with:

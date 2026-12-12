@@ -9,7 +9,7 @@
 # 所以 App 里有一道**闸门**（chat_provider.dart）：
 # · 切失败 ⇒ ~ChatState.failedSwitchSessionId~ 非空 ⇒ ⇒ ~canChat~ 为假
 #   ⇒ ⇒ **界面**上输入框被禁用（表现）
-#   ⇒ ⇒ 且 ~_sendToTelencephalon~ **顶部**直接 return（漏斗 ⇒ 执行）
+#   ⇒ ⇒ 且 ~_sendToEncephalon~ **顶部**直接 return（漏斗 ⇒ 执行）
 # ⇒ ⇒ 两个层次 ⇒ ⇒ 消息**不可能**落进别的会话。
 #
 # ⚠️ **这一格此前只有单元测试**，台账（㋩ 条 ③）明记「**切失败闸门**那一格

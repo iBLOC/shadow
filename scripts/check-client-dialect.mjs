@@ -5,7 +5,7 @@
  *
  * 桌面端有**两个** client 打**同一台端脑**（`lib/platform.ts` 自己写着：
  * `prefrontalUrl()` 其实是端脑的地址）：
- *   - `lib/telencephalonClient.ts` —— **端脑方言**：裸体；
+ *   - `lib/encephalonClient.ts` —— **端脑方言**：裸体；
  *   - `lib/prefrontalClient.ts`    —— **prefrontal 独立仓方言**：`{success,data}` 信封。
  * ⇒ ⇒ 「路径对得上、方法对得上」**不等于**「响应形状对得上」。
  *
@@ -30,12 +30,12 @@ import { sibling } from './lib/sibling-repo.mjs';
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, resolve, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { surfaceRoutes } from './lib/telencephalon-routes.mjs';
+import { surfaceRoutes } from './lib/encephalon-routes.mjs';
 import {
   clientShapeSites,
   samePath,
   envelopePremiseInTexts,
-  telencephalonEnvelopePremise,
+  encephalonEnvelopePremise,
 } from './lib/response-shape.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -109,7 +109,7 @@ function dumpOne(file) {
 }
 
 function main(argv) {
-  const opts = { source: sibling(REPO, 'telencephalon') };
+  const opts = { source: sibling(REPO, 'encephalon') };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--source') opts.source = resolve(argv[++i]);
     else if (argv[i] === '--self-test') opts.selfTest = true;
@@ -123,7 +123,7 @@ function main(argv) {
     return 2;
   }
 
-  const premise = telencephalonEnvelopePremise(opts.source);
+  const premise = encephalonEnvelopePremise(opts.source);
   const routes = surfaceRoutes(opts.source).map((r) => ({ path: r.path, method: r.method }));
   const sites = [];
   for (const f of clientFiles()) {

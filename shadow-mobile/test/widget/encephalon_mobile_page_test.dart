@@ -4,12 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/providers/brain_model_source_provider.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/services/database/app_settings.dart';
 import 'package:shadow_mobile/services/database/database_helper.dart';
 import 'package:shadow_mobile/services/encephalon/encephalon_mobile_page.dart';
 import 'package:shadow_mobile/services/encephalon/encephalon_mobile_provider.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import 'test_helper.dart';
 
@@ -96,7 +96,7 @@ void main() {
         // 在 fake-async 区里永远不会完成 ⇒ 自动启动会一直卡在「启动中」。
         appSettingsRepositoryProvider.overrideWithValue(_FakeAppSettings()),
         // 端脑 client 换成假的 —— 下发路由不该真发 HTTP。
-        telencephalonClientProvider.overrideWithValue(_FakeTelencephalonClient()),
+        encephalonClientProvider.overrideWithValue(_FakeEncephalonClient()),
       ],
       child: const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -285,8 +285,8 @@ void main() {
 
 /// 假的端脑 client —— 下发路由与供应商目录都是纯本地/覆盖注入的，
 /// 不该在 widget 测试里真发 HTTP。
-class _FakeTelencephalonClient extends TelencephalonClient {
-  _FakeTelencephalonClient()
+class _FakeEncephalonClient extends EncephalonClient {
+  _FakeEncephalonClient()
       : super(baseUrl: 'http://127.0.0.1:1');
 
   @override

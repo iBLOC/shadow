@@ -19,7 +19,7 @@ import '../prefrontal_client.dart';
 ///
 /// 经**端脑**透传：`{端脑}/hippocampus/api/documents/...`
 /// （端脑把海马体嵌在 `/hippocampus` 下 ⇒ 判据源
-/// `telencephalon/src/api/mod.rs` 的 `outer.nest("/hippocampus", h)`；
+/// `encephalon/src/api/mod.rs` 的 `outer.nest("/hippocampus", h)`；
 /// 门型 `/hippocampus/*` ＝ `auto` ⇒ 读认影子锁 ∪ admin token、写只认
 /// admin token）⇒ ⇒ 与本体面（`ontology_client.dart`）**同一套门闩**。
 ///

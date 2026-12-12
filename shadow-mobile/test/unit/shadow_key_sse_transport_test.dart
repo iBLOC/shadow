@@ -9,7 +9,7 @@ import 'package:shadow_mobile/services/a2ui/shadow_key_sse_transport.dart';
 /// ⇒ ⇒ 只递影子锁 ⇒ 在「外部端脑只认 admin token」时 ⇒ **401**
 /// ⇒ 而 A2UI 那侧把它画成「连不上」。
 ///
-/// ⚠️ 这条路**不走** `TelencephalonClient._headers()` ⇒ 它自己带钥匙
+/// ⚠️ 这条路**不走** `EncephalonClient._headers()` ⇒ 它自己带钥匙
 /// ⇒ ⇒ 改 client 不会顺带修好它 ⇒ 必须单独钉。
 void main() {
   test('SSE 请求递两把钥匙', () async {

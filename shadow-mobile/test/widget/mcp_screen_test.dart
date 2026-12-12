@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/screens/mcp_screen.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'test_helper.dart';
 
 /// 端脑 admin 面的假 —— ⚠️ 替身不是摆设：每一发都记载荷/调用次数，
 /// 断言读的就是这些记录（R5 同款纪律）。
-class _FakeMcpClient extends TelencephalonClient {
+class _FakeMcpClient extends EncephalonClient {
   _FakeMcpClient() : super(baseUrl: 'http://127.0.0.1:1');
 
   List<Map<String, dynamic>> servers = [];
@@ -97,7 +97,7 @@ void main() {
   });
 
   Widget buildScreen() => ProviderScope(
-    overrides: [telencephalonClientProvider.overrideWithValue(client)],
+    overrides: [encephalonClientProvider.overrideWithValue(client)],
     child: MaterialApp(builder: astryxRootBuilder,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -125,7 +125,7 @@ void main() {
     testWidgets('读不到 ≠ 没有：error 画错误面，不画空态', (
       WidgetTester tester,
     ) async {
-      client.listError = TelencephalonException('connection refused');
+      client.listError = EncephalonException('connection refused');
       await tester.pumpWidget(buildScreen());
       await tester.pumpAndSettle();
 

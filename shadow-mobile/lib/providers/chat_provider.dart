@@ -11,7 +11,7 @@ import '../tts_engine.dart';
 import '../chat_turn_control.dart';
 import '../multimodal/multimodal.dart';
 import '../services/brain/brain_face_client.dart';
-import '../services/telencephalon/telencephalon_client.dart';
+import '../services/encephalon/encephalon_client.dart';
 import '../services/client_tools/client_tool_registry.dart';
 import '../services/chat_background_service.dart';
 import '../agui/agui_bridge.dart';
@@ -27,10 +27,11 @@ import '../services/prefrontal_client.dart';
 import '../services/capabilities/capability.dart';
 import '../services/capabilities/capability_declaration.dart';
 import '../services/capabilities/sensitive_packages.dart';
+import '../services/openui/openui_program.dart';
 import '../utils/chat_quote.dart';
 import 'capability_policy_provider.dart';
 import 'a2ui_provider.dart';
-import 'telencephalon_provider.dart';
+import 'encephalon_provider.dart';
 import 'shadow_name_provider.dart';
 import '../services/encephalon/encephalon_mobile_provider.dart';
 import 'theme_provider.dart';
@@ -289,7 +290,7 @@ enum ChatStateL10nKey {
 /// ⚠️ 非那一类异常 ⇒ ⇒ `null`（**不编**）—— 「解不出」与「机器码是 0」
 ///   是**两件事**（端脑的码从 4000 起）。
 int? chatErrorCodeOf(Object e) =>
-    e is TelencephalonException ? e.code : null;
+    e is EncephalonException ? e.code : null;
 
 /// 这一轮失败在**哪一步**。
 ///
@@ -343,8 +344,16 @@ class ChatState {
   /// **待引用**的那一条（长按气泡 ⇒ ⇒ 引用到输入框）。
   ///
   /// ⚠️ 它是**草稿**，不是历史 ⇒ ⇒ 一次发送就**用掉**（见
-  /// [_sendToTelencephalon] 里那一格）⇒ ⇒ 否则下一句普通发言也会带着它。
+  /// [_sendToEncephalon] 里那一格）⇒ ⇒ 否则下一句普通发言也会带着它。
   final QuotedMessage? quotedMessage;
+
+  /// **OpenUI 模式**（移动端 OpenUI Lang 那一刀）—— 这一枚开关决定
+  /// **下一轮**要不要用 OpenUI Lang 回。
+  ///
+  /// ⚠️ **默认关** ⇒ ⇒ 普通对话**一个字都不受影响**（与桌面端那个开关
+  /// **同款**）⇒ ⇒ 开着的时候模型回的是**一段程序** ⇒ ⇒ 那一轮画成面
+  /// （`lib/services/openui/` 那一族）。
+  final bool openUiMode;
 
   /// **一轮对话的控制面**（`lib/chat_turn_control.dart` 那份状态机）。
   ///
@@ -383,6 +392,7 @@ class ChatState {
     this.activeConversationAgent,
     this.failedSwitchSessionId,
     this.quotedMessage,
+    this.openUiMode = false,
     this.turn = const ChatTurnState(
       mode: ChatSendMode.queue,
       phase: ChatTurnPhase.idle,
@@ -428,6 +438,7 @@ class ChatState {
     Object? activeConversationAgent = _omit,
     Object? failedSwitchSessionId = _omit,
     Object? quotedMessage = _omit,
+    bool? openUiMode,
     ChatTurnState? turn,
   }) {
     final explicitError = !identical(errorMessage, _omit);
@@ -467,6 +478,7 @@ class ChatState {
       quotedMessage: identical(quotedMessage, _omit)
           ? this.quotedMessage
           : quotedMessage as QuotedMessage?,
+      openUiMode: openUiMode ?? this.openUiMode,
       turn: turn ?? this.turn,
     );
   }
@@ -507,7 +519,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
   /// 之前这里用的是 `PrefrontalClient`（前额叶方言：
   /// `/api/sessions` + `/hippocampus/api/sessions`）—— 那条路在
   /// 「改嵌大脑」之后不存在了：端脑面是 `/shadow/v1/*`。
-  final TelencephalonClient _telencephalonClient;
+  final EncephalonClient _encephalonClient;
   /// **多模态输入管理器** —— **可注入**（判据能塞一个假的进来 ⇒ ⇒ 不用
   /// 真去碰麦克风权限／录音那一族平台通道 ⇒ ⇒ 那一格才测得到）。
   final MultimodalInputManager _multimodalManager;
@@ -636,7 +648,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   ChatNotifier(
     this._ttsEngine,
-    this._telencephalonClient, {
+    this._encephalonClient, {
     String? Function()? systemPromptProvider,
     ClientToolRegistry? clientTools,
     // 能力档位的读取口 —— 注入是为了**运行时**能改档位。
@@ -651,7 +663,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     // 连**别人的**判据与 APK 构建都一起挂（Gradle 的 Flutter 那一步也是
     // 编 Dart）。
     //
-    // ⚠️ **口径与本文件既有的一族一致**：别的 service（`telencephalonClient`
+    // ⚠️ **口径与本文件既有的一族一致**：别的 service（`encephalonClient`
     // 那些）也是**在 provider 里 `ref.read` 完再注进来** ⇒ ⇒ 这里照抄那
     // 一族 ⇒ ⇒ 不是另立一套规矩。
     this._a2uiAgentService,
@@ -669,7 +681,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     MultimodalInputManager? multimodalManager,
     // ⚠️ **聊天图片归档**（2026-12-01）—— **注入**（`StateNotifier` 没有
     // `ref` ⇒ ⇒ 资料库客户端在 provider 里 `ref.read` 完再注进来，与
-    // `telencephalonClient` 那一族同一口径）。没注入（判据）⇒ 不归档：
+    // `encephalonClient` 那一族同一口径）。没注入（判据）⇒ 不归档：
     // 图照样发，只是资料库里没有（**如实降级**，不是假装归档成功）。
     Future<String?> Function({
       required String name,
@@ -856,7 +868,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     final String? sessionId = state.sessionId;
     if (sessionId != null && sessionId.isNotEmpty) {
       try {
-        await _telencephalonClient.cancelAguiTurn(sessionId);
+        await _encephalonClient.cancelAguiTurn(sessionId);
       } catch (_) {
         // ⚠️ **端脑没响应不是「用户按错了」** ⇒ ⇒ 不弹红框（那会把
         // 「我按了停止」说成「它坏了」）⇒ ⇒ 走下面的本地兜底。
@@ -882,7 +894,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     _drainQueueOnFinish = true;
     final List<ChatMessageModel> echo =
         _queueEchoes.remove(message.id) ?? const <ChatMessageModel>[];
-    await _sendToTelencephalon(
+    await _sendToEncephalon(
       message.text,
       attachPendingQuote: attachPendingQuote,
       prebuiltContent: message.content,
@@ -904,7 +916,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
       case PromoteStartEffect(:final QueuedChatMessage message):
         final List<ChatMessageModel> echo =
             _queueEchoes.remove(message.id) ?? const <ChatMessageModel>[];
-        await _sendToTelencephalon(
+        await _sendToEncephalon(
           message.text,
           prebuiltContent: message.content,
           messageId: message.id,
@@ -933,6 +945,15 @@ class ChatNotifier extends StateNotifier<ChatState> {
     _applyTurnState(setSendMode(state.turn, mode));
   }
 
+  /// 切 **OpenUI 模式** —— 决定**下一轮**的请求里带不带官方提示词。
+  ///
+  /// ⚠️ **这一格只改状态**，**不发任何请求** ⇒ ⇒ 开着的时候下一轮才
+  /// 带提示词 ⇒ ⇒ 普通对话**一个字都不受影响**。
+  void setOpenUiMode(bool value) {
+    if (state.openUiMode == value) return;
+    state = state.copyWith(openUiMode: value);
+  }
+
   /// **按发送** ⇒ ⇒ **该走哪条路**？—— 判定在**纯函数**里
   /// （`lib/chat_turn_control.dart`）⇒ ⇒ 这一层只负责执行。
   ///
@@ -953,7 +974,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     // 「所有通信都要走 大脑 → 端脑 → 叶区」这条规则在移动端也成立。
     //
     // ⚠️ **「用户新说的话」** ⇒ ⇒ 带上前面积压的那条引用
-    // ⇒ ⇒ 重试那条路**不走这里**（它自己调 [_sendToTelencephalon]）
+    // ⇒ ⇒ 重试那条路**不走这里**（它自己调 [_sendToEncephalon]）
     // ⇒ ⇒ 「重发原文」就是原文。
     //
     // ⚠️ **内容不在这里定好** ⇒ ⇒ 引用是在 [_submit] 里**消费**的
@@ -1001,7 +1022,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     _applyTurnState(decision.state);
     switch (decision.effect) {
       case StartEffect(:final QueuedChatMessage message):
-        await _sendToTelencephalon(
+        await _sendToEncephalon(
           message.text,
           // ⚠️ **引用已经消费过了** ⇒ ⇒ 这里**不许**再消费一遍
           // ⇒ ⇒ 否则引用被拼两次。
@@ -1198,7 +1219,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
   /// 静默回退的年代，本地引擎其实**从来没起来过**（`_getModelPath()`
   /// 给的是文件路径，Kotlin 那边要的是目录），用户看到的只是一条
   /// 「已就绪」的红横幅和一句永远等不来的回复。
-  Future<void> _sendToTelencephalon(
+  Future<void> _sendToEncephalon(
     String prompt, {
     List<Map<String, String>>? attachments,
     /// 这一句是**用户新说的话**吗？⇒ ⇒ 是的话才把「待引用的那条」拼上去。
@@ -1287,7 +1308,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
         //   端脑自己的 `{"error":{"code":4040,…}}` ⇒ ⇒ **有数字码** ⇒ ⇒
         //   界面**按族分因**（「没配」「不成立」「重了」「坏了」分得开）。
         try {
-          final created = await _telencephalonClient.createConversation(
+          final created = await _encephalonClient.createConversation(
             systemPrompt: _systemPromptProvider(),
           );
           sessionId = created.id;
@@ -1329,6 +1350,31 @@ class ChatNotifier extends StateNotifier<ChatState> {
       //
       // ⚠️ **请求面要整份带**（tools／threadId／runId）⇒ ⇒ 只发 messages
       // ⇒ ⇒ 模型**不知道这台设备会什么** ⇒ ⇒ 设备工具静默失灵。
+      // ⚠️ **这一轮发给端脑的内容**（文本 ＋ 内联附件）—— 与桌面端**同一条**
+      // AG-UI 请求面。
+      final List<Map<String, dynamic>> userContent =
+          prebuiltContent ??
+          buildAguiUserContent(
+            outgoing,
+            aguiInlineFilesFromAttachments(attachments),
+          );
+      // ⚠️ **OpenUI 模式** ⇒ ⇒ 把**官方提示词**作为**第一个 text part** 放在
+      // 用户那句**前面**（与桌面端 `ConversationPage.tsx` 那一格**同款**）
+      // ⇒ ⇒ 开着的时候模型回的是**一段程序** ⇒ ⇒ 那一轮画成面。
+      //
+      // ⚠️ **末尾那个换行不是装饰** —— 端脑 `content_text` 把多个 text part
+      // **直接拼起来**（`join("")`）⇒ ⇒ 不给换行 ⇒ ⇒ 用户那句会**粘在**
+      // 提示词最后一行后面 ⇒ ⇒ 模型读到的是一句被粘住的话。
+      final List<Map<String, dynamic>> requestContent = state.openUiMode
+          ? <Map<String, dynamic>>[
+              <String, dynamic>{
+                'type': 'text',
+                'text':
+                    '${openUiTurnInstruction(preamble: _systemPromptProvider())}\n',
+              },
+              ...userContent,
+            ]
+          : userContent;
       final AguiRunRequest aguiRequest = AguiRunRequest(
         messages: <AguiMessage>[
           AguiMessage(
@@ -1339,12 +1385,13 @@ class ChatNotifier extends StateNotifier<ChatState> {
             // `prompt` ⇒ ⇒ 模型看到的与界面上那条气泡**是同一句**
             // ⇒ ⇒ 引用**真的**到了模型那里（不然就是「界面上引用了、
             // 模型压根不知道」）。
-            content:
-                prebuiltContent ??
-                buildAguiUserContent(
-                  outgoing,
-                  aguiInlineFilesFromAttachments(attachments),
-                ),
+            // ⚠️ **内联**附件（base64）⇒ ⇒ 端脑不去拉远程 URL。
+            //
+            // ⚠️ **发出去的是 `outgoing`**（带引用那一版）⇒ ⇒ 不是
+            // `prompt` ⇒ ⇒ 模型看到的与界面上那条气泡**是同一句**
+            // ⇒ ⇒ 引用**真的**到了模型那里（不然就是「界面上引用了、
+            // 模型压根不知道」）。
+            content: requestContent,
           ),
         ],
         // ⚠️ **「彻底关闭」的能力不进这个数组** ⇒ ⇒ 模型**看不见**它
@@ -1421,9 +1468,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
             break;
           case 'tool_result':
             // ⚠️ **叶区自己跑的工具结果**（端脑
-            // `CUSTOM(name=telencephalon_tool_result)`）⇒ ⇒ 结果**这一轮**
+            // `CUSTOM(name=encephalon_tool_result)`）⇒ ⇒ 结果**这一轮**
             // 已经被模型用掉了 ⇒ ⇒ **不存在**「还没回传端脑」这一格
-            // ⇒ ⇒ 卡片上**不许**说「NOT reported to telencephalon」（假话）。
+            // ⇒ ⇒ 卡片上**不许**说「NOT reported to encephalon」（假话）。
             //
             // ⚠️ **这一族以前整族掉在 default 分支里**（只记一条日志）
             // ⇒ ⇒ 用户屏幕上什么都看不到 ⇒ ⇒ 「取到了」与「背出来了」
@@ -1657,7 +1704,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     if (next == null) return;
     final List<ChatMessageModel> echo =
         _queueEchoes.remove(next.id) ?? const <ChatMessageModel>[];
-    await _sendToTelencephalon(
+    await _sendToEncephalon(
       next.text,
       prebuiltContent: next.content,
       messageId: next.id,
@@ -1678,7 +1725,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
   Future<bool> switchTo(String sessionId) async {
     if (sessionId.isEmpty) return false;
     try {
-      final conversation = await _telencephalonClient.getConversation(
+      final conversation = await _encephalonClient.getConversation(
         sessionId,
       );
       _currentSessionId = conversation.id;
@@ -1729,7 +1776,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
   /// 开一条**新的**会话 —— **草稿**：先只在客户端存在，**真有话说**了才在端脑建。
   ///
   /// ⚠️ 为什么不能「点了就建」（2026-11-01 实测端脑的路由表）：
-  /// 端脑的 shadow API **没有删会话的端点**（`telencephalon/src/api/shadow.rs`
+  /// 端脑的 shadow API **没有删会话的端点**（`encephalon/src/api/shadow.rs`
   /// 的路由表只有 list / create / get / messages / messages:stream /
   /// tool-results / import ⇒ **没有 DELETE**）⇒ ⇒ 每点一次「新对话」就往
   /// 端脑塞一条**空**会话 ⇒ ⇒ 而空会话会**落盘**（`FilePersistence` 写
@@ -1738,7 +1785,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
   /// 垃圾填满 ⇒ ⇒ 「管理多个会话」被「新对话」这个按钮堵住。
   ///
   /// ✅ 现在：**草稿**只在客户端存在 ⇒ 第一条消息发出时才在端脑建
-  /// （走 `_sendToTelencephalon` 里**已有**的「没有当前会话 ⇒ 先建一条」
+  /// （走 `_sendToEncephalon` 里**已有**的「没有当前会话 ⇒ 先建一条」
   /// 那条路 ⇒ 人设照旧带上）⇒ ⇒ 点「新对话」又返回 ⇒ 端脑**什么都没多**。
   ///
   /// ⚠️ 顺带：草稿**还没有**服务端会话 ⇒ ⇒ 对话页那行「当前会话」不画
@@ -1821,10 +1868,10 @@ class ChatNotifier extends StateNotifier<ChatState> {
   /// 用户改了地址或钥匙，**下一轮**就用新的 ⇒ ⇒ 不用重建 ChatNotifier。
   AguiDriver _buildAguiDriver() {
     final AguiClient client = AguiClient(
-      baseUrl: _telencephalonClient.baseUrl,
+      baseUrl: _encephalonClient.baseUrl,
       readHeaders: () async => shadowReadHeaders(
-        apiKey: _telencephalonClient.apiKey,
-        adminToken: _telencephalonClient.adminToken,
+        apiKey: _encephalonClient.apiKey,
+        adminToken: _encephalonClient.adminToken,
       ),
       // ⚠️ **复用同一个运输层** ⇒ ⇒ 不每轮新建连接。
       httpClient: _aguiHttp,
@@ -1908,7 +1955,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
       callId: callId,
       tool: tool,
       args: args,
-      reportToTelencephalon: false,
+      reportToEncephalon: false,
     );
     // ⚠️ **「结果已交回端脑」要如实标出来** —— AG-UI 路是「随**下一次请求**
     // 带回去」⇒ ⇒ 那**也是**回传 ⇒ ⇒ 卡片上「已回传」那一格该亮
@@ -1974,7 +2021,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     if (_turnToolTrajectory.isEmpty) return;
     final steps = List<Map<String, dynamic>>.of(_turnToolTrajectory);
     _turnToolTrajectory.clear();
-    _telencephalonClient
+    _encephalonClient
         .ingestTrace(
           source: 'agent:shadow-mobile',
           trajectory: steps,
@@ -1994,7 +2041,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     required Map<String, dynamic> args,
     // ⚠️ **回传要不要走 legacy 旁路** —— AG-UI 路端脑**不等** ⇒ ⇒ 结果
     // **随下一次请求**带回去 ⇒ ⇒ 那条路**不许**再 POST 一次。
-    bool reportToTelencephalon = true,
+    bool reportToEncephalon = true,
   }) async {
     final current = _toolCallById(callId);
     if (current != null) {
@@ -2060,7 +2107,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
       ),
     );
 
-    if (reportToTelencephalon) {
+    if (reportToEncephalon) {
       await _reportToolResult(
         sessionId,
         callId,
@@ -2090,7 +2137,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     required Object? result,
   }) async {
     try {
-      await _telencephalonClient.reportToolResult(
+      await _encephalonClient.reportToolResult(
         sessionId,
         name: name,
         toolCallId: callId,
@@ -2105,7 +2152,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
       final base =
           _toolCallById(callId) ?? ToolCallModel(id: callId, name: name);
       _upsertToolCall(
-        base.copyWith(reportErrorText: 'not reported to telencephalon: $e'),
+        base.copyWith(reportErrorText: 'not reported to encephalon: $e'),
       );
     }
   }
@@ -2129,7 +2176,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
         callId: callId,
         tool: pending.tool,
         args: pending.model.args,
-        reportToTelencephalon: false,
+        reportToEncephalon: false,
       );
       final AguiToolOutcome outcome = toToolOutcome(ok, result, errorText);
       // ⚠️ 同上：AG-UI 路的结果也是「回传」⇒ ⇒ 卡片要亮「已回传」。
@@ -2365,7 +2412,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     // ⚠️ **直调漏斗，不走 [generateResponse]** ⇒ ⇒ 「重发原文」就是原文
     // ⇒ ⇒ 不会把**现在**待引用的那条也拼进去（那句话是用户**下一句**
     // 要说的东西，不是这一句的）。
-    await _sendToTelencephalon(prompt);
+    await _sendToEncephalon(prompt);
   }
 
   /// 重试：重新生成这条**助手回复** —— 按它前面最近的一条用户消息。
@@ -2386,18 +2433,18 @@ class ChatNotifier extends StateNotifier<ChatState> {
     if (prompt.isEmpty) return;
     state = state.copyWith(messages: [...messages.sublist(0, userIdx)]);
     // ⚠️ 同上：**直调漏斗** ⇒ ⇒ 重新生成的是**原来那句**（不带引用）。
-    await _sendToTelencephalon(prompt);
+    await _sendToEncephalon(prompt);
   }
 
   /// 重试上一次失败的发送（错误横幅上的「重试」）。
   ///
-  /// 失败时用户消息已经**乐观地**进了列表（[_sendToTelencephalon] 先插
+  /// 失败时用户消息已经**乐观地**进了列表（[_sendToEncephalon] 先插
   /// 气泡再发请求）⇒ 「重试」＝ 撤掉它和它后面的一切（包括那条 system
   /// 错误气泡）⇒ 用原文重发。
   Future<void> retryLastFailure() async {
     if (state.isLoading) return;
     // ⚠️ 切会话失败的闸门还关着 ⇒ 不知道自己在哪条会话 ⇒ 不许重试
-    // （与 [_sendToTelencephalon] 的漏斗同一条规则，别绕过去）。
+    // （与 [_sendToEncephalon] 的漏斗同一条规则，别绕过去）。
     if (state.failedSwitchSessionId != null) return;
     var userIdx = -1;
     for (var i = state.messages.length - 1; i >= 0; i--) {
@@ -2489,7 +2536,7 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
 
   return ChatNotifier(
     ref.watch(ttsEngineProvider),
-    ref.watch(telencephalonClientProvider),
+    ref.watch(encephalonClientProvider),
     // 「大脑在不在跑」—— **现读**（函数）⇒ 启动 → 就绪的切换立刻生效，
     // 不必重建 ChatNotifier（重建会把当前对话冲掉）。
     brainRunningProvider: () =>
@@ -2603,23 +2650,23 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
       fetchSurfaceEvents: (view) =>
           ref.read(a2uiAgentServiceProvider).fetchSurfaceEvents(view),
       // 图片生成的**纯运输**那一半 —— 地址 / 影子锁 / admin token 都在
-      // telencephalonClientProvider 里配好了（门是 admin，client 两把都带）。
+      // encephalonClientProvider 里配好了（门是 admin，client 两把都带）。
       // 同样 `read` 不 `watch`（理由同上）。
       generateImage: (body) =>
-          ref.read(telencephalonClientProvider).generateImage(body),
+          ref.read(encephalonClientProvider).generateImage(body),
       // 视频生成的**纯运输**那一半 —— 理由与上面那张一样（门是 admin，
       // client 两把钥匙都带；用 `read` 不 `watch`，理由同上）。
       generateVideo: (body) =>
-          ref.read(telencephalonClientProvider).generateVideo(body),
+          ref.read(encephalonClientProvider).generateVideo(body),
       queryVideo: (taskId, model) =>
-          ref.read(telencephalonClientProvider).queryVideo(taskId, model),
+          ref.read(encephalonClientProvider).queryVideo(taskId, model),
       // 记账的**纯运输**那一半 —— 写门 admin / 读门 read ⇒ client 两把
       // 钥匙都带；同样 `read` 不 `watch`（地址变了不该冲掉对话）。
       createBookkeepingEntry: (draft) => ref
-          .read(telencephalonClientProvider)
+          .read(encephalonClientProvider)
           .createBookkeepingEntry(draft),
       listBookkeepingEntries: (query) => ref
-          .read(telencephalonClientProvider)
+          .read(encephalonClientProvider)
           .listBookkeepingEntries(
             month: query['month'] as String?,
             direction: query['direction'] as String?,
@@ -2627,7 +2674,7 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
           ),
       // **冲正那一半**（更正＝冲正＋新笔，与 UI 那条路同形）。
       reverseBookkeepingEntry: (id, body) => ref
-          .read(telencephalonClientProvider)
+          .read(encephalonClientProvider)
           .reverseBookkeepingEntry(
             id,
             clientEntryId: body['clientEntryId'] as String,
@@ -2637,13 +2684,13 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
       // **回收站那一半**（2026-12-03）—— 账目页退场后由工具承接；
       // 同样 `read` 不 `watch`。
       deleteBookkeepingEntry: (id) => ref
-          .read(telencephalonClientProvider)
+          .read(encephalonClientProvider)
           .deleteBookkeepingEntry(id),
       restoreBookkeepingEntry: (id) => ref
-          .read(telencephalonClientProvider)
+          .read(encephalonClientProvider)
           .restoreBookkeepingEntry(id),
       purgeBookkeepingEntry: (id) => ref
-          .read(telencephalonClientProvider)
+          .read(encephalonClientProvider)
           .purgeBookkeepingEntry(id),
       // **影的名字** —— 用户说了名字 ⇒ 落盘（AppConfigService）⇒ 提示词与
       // 本体图中心立刻跟着变；`read` 不 `watch`（换名字不该冲掉对话）。

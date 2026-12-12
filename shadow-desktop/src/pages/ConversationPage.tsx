@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
-import { composeSystemPrompt, telencephalonClient } from '../lib/telencephalonClient';
+import { composeSystemPrompt, encephalonClient } from '../lib/encephalonClient';
 import { AguiClient } from '../lib/agui/client';
 import { runAguiTurn } from '../lib/agui/conversationTurn';
 import type { AguiContentPart } from '../lib/agui/types';
@@ -60,6 +60,8 @@ import { AudioEventChip } from '../components/chat/AudioEventChip';
 import { MessageSpeakButton } from '../components/chat/MessageSpeakButton';
 import { ToolCallMessageCard } from '../components/chat/ToolCallMessageCard';
 import { A2uiOpsSurface } from '../components/chat/A2uiToolSurface';
+import { OpenUiSurface } from '../components/chat/OpenUiSurface';
+import { looksLikeOpenUiProgram, openUiTurnInstruction } from '../lib/openui/program';
 import { BrainFaceBanner } from '../components/chat/BrainFaceBanner';
 import { ComputerUsePendingModal } from '../components/computerUse/ComputerUsePendingModal';
 import { RecordingPanel } from '../components/recording/RecordingPanel';
@@ -110,7 +112,7 @@ interface StagedImage {
 /** 一次等用户点头 / 补输入的客户端工具调用。 */
 interface PendingClientTool {
   /** 端脑侧的会话 id（回传结果要用）。 */
-  telencephalonConversationId: string;
+  encephalonConversationId: string;
   /** 本地会话 id（卡片在 store 里的位置）。 */
   localConversationId: string;
   call: ToolCallMessage;
@@ -225,7 +227,7 @@ export function ConversationPage() {
       // ⚠️ **读不到 ⇒ ⇒ 回落 `null`** ⇒ ⇒ 横幅给「两个出口都指向那两页」
       // ⇒ ⇒ 判不了 ≠ 没有。
       if (message !== null && isAsrConfigGap(kind)) {
-        void telencephalonClient
+        void encephalonClient
           .readAsrReadiness()
           .then((raw) =>
             setAsrTierState(
@@ -306,6 +308,17 @@ export function ConversationPage() {
   // every new server-side conversation and applied to the embedded-neuron
   // conversation history, so the persona actually reaches the model.
   const systemPrompt = usePromptStore((s) => s.systemPrompt);
+  // ⚠️ **OpenUI 模式**（2026-12-10 桌面端 OpenUI Lang 那一刀）——
+  // 这一页的一个开关：**下一轮**要不要用 OpenUI Lang 回。
+  //
+  // ⚠️ **为什么是「下一轮」而不是「这一轮」**：开关在**发送之前**按下
+  // ⇒ ⇒ 官方提示词随**那一轮的用户内容**一起发出去（AG-UI 请求面**没有**
+  // system 字段 ⇒ ⇒ 端脑的系统提示在**会话创建**时固定 ⇒ ⇒ 只能走
+  // 「用户轮附加」这一条路）⇒ ⇒ 已经发出去的那一轮**改不了**。
+  //
+  // ⚠️ **默认关**：开着会把官方提示词塞进用户那一轮 ⇒ ⇒ 那一轮的
+  // 上下文里多一大段 ⇒ ⇒ **普通对话不受影响**是这一格存在的理由。
+  const [openUiMode, setOpenUiMode] = useState(false);
 
   const activeConversation = conversations.find(c => c.id === activeConversationId);
 
@@ -693,7 +706,7 @@ export function ConversationPage() {
     if (turnToolTrajectory.current.length === 0) return;
     const steps = turnToolTrajectory.current;
     turnToolTrajectory.current = [];
-    telencephalonClient
+    encephalonClient
       .ingestTrace({
         source: 'agent:shadow-desktop',
         trajectory: steps,
@@ -837,7 +850,7 @@ export function ConversationPage() {
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           if (!conversationId || attempt > 0) {
-            const newConv = await telencephalonClient.createConversation({
+            const newConv = await encephalonClient.createConversation({
               // 人设随会话创建送进端脑（`composeSystemPrompt` 把
               // `/no_think` 基线和人设拼在一起）。端脑把它记进会话记录，
               // 链路上每个叶区都拿得到 —— 直连 neuron 的老路已经没有了。
@@ -867,8 +880,8 @@ export function ConversationPage() {
           const convId = conversationId;
           const aguiClient = new AguiClient({
             // ⚠️ 端脑可能换端口 ⇒ ⇒ **每次发请求前读一次**（不缓存）。
-            baseUrl: telencephalonClient.getBaseUrl(),
-            readHeaders: () => telencephalonClient.readHeaders(),
+            baseUrl: encephalonClient.getBaseUrl(),
+            readHeaders: () => encephalonClient.readHeaders(),
           });
           const turn = await runAguiTurn(
             aguiClient,
@@ -877,7 +890,17 @@ export function ConversationPage() {
               // ⚠️ 图片**内联**（端脑不去拉远程 URL）⇒ ⇒ 客户端必须带字节。
               // ⚠️ **排队的那一条与直发的那一条同形**（内容在按发送时就定好了）
               // ⇒ ⇒ 「排队」不会把附件弄丢。
-              content: message.content,
+              // ⚠️ **OpenUI 模式** ⇒ ⇒ 官方提示词随**这一轮的用户内容**
+              // 一起发出去（AG-UI 请求面没有 system 字段 ⇒ ⇒ 端脑的系统
+              // 提示在会话创建时固定 ⇒ ⇒ 只能走「用户轮附加」）。
+              // ⚠️ **提示词放在最前面** ⇒ ⇒ 用户真正问的那句在最后 ⇒ ⇒
+              // 模型最后读到的是**用户的问题**。
+              content: openUiMode
+                ? [
+                    { type: 'text', text: openUiTurnInstruction(systemPrompt) },
+                    ...message.content,
+                  ]
+                : message.content,
               // **这台设备能跑的工具**告诉模型 —— 端脑透传给 LLM，
               // 模型才知道 `set_theme` 要吃一个 `color`。
               tools: toAguiTools(desktopClientTools),
@@ -929,7 +952,7 @@ export function ConversationPage() {
                   tool_call: callMessage,
                 });
                 const pending: PendingClientTool = {
-                  telencephalonConversationId: convId,
+                  encephalonConversationId: convId,
                   localConversationId: convLocalId,
                   call: callMessage,
                 };
@@ -1168,7 +1191,7 @@ export function ConversationPage() {
     const convId = conversations.find((c) => c.id === activeConversationId)?.sessionId;
     if (convId) {
       try {
-        await telencephalonClient.cancelAguiTurn(convId);
+        await encephalonClient.cancelAguiTurn(convId);
       } catch {
         // ⚠️ **端脑没响应不是「用户按错了」** ⇒ ⇒ 不弹红框（那会把
         // 「我按了停止」说成「它坏了」）⇒ ⇒ 走下面的本地兜底。
@@ -1473,8 +1496,8 @@ export function ConversationPage() {
         )}
         <div className="relative flex min-h-0 flex-1 flex-col">
         <ConversationModeSwitcher />
-        {/* Says it out loud when this app's own endbrain face is not the
-            one answering on 60080 — see src/lib/brainFace.ts. */}
+        {/* Says it out loud when this app's own encephalon face is not the
+            one answering on the bound port — see src/lib/brainFace.ts. */}
         <BrainFaceBanner />
         {/* ⚠️ **写盘失败要说真话**（2026-11-27）—— 本地存储写不下 ⇒ ⇒
             内存里变了、**盘上没变** ⇒ ⇒ 用户得知道「这一轮没存下来」
@@ -1622,6 +1645,21 @@ export function ConversationPage() {
                           />
                         ) : msg.feishu_published ? (
                           <FeishuPublishedCard data={msg.feishu_published} />
+                        ) : msg.role === 'assistant' && looksLikeOpenUiProgram(msg.content) ? (
+                          // ⚠️ **OpenUI Lang 面**（官方 @openuidev/react-lang 渲染器）
+                          // ⇒ ⇒ 模型的这一轮回的是**一段程序** ⇒ ⇒ 按程序画
+                          // ⇒ ⇒ 不是把程序当文字贴在气泡里。
+                          //
+                          // ⚠️ **判据是「第一行就是 root =」**（官方语法规则的第一条）
+                          // ⇒ ⇒ **不是**「能不能解析出来」⇒ ⇒ 流式中途不会在
+                          // 「文字」与「面」之间来回翻 ⇒ ⇒ 界面不会闪。
+                          <OpenUiSurface
+                            response={msg.content}
+                            isStreaming={
+                              turnState.phase === 'running' &&
+                              messageIndex === activeConversation.messages.length - 1
+                            }
+                          />
                         ) : msg.content.trim() !== '' || !msg.a2ui_surface ? (
                           <div className={cn(
                             'whitespace-pre-wrap break-words rounded-lg px-4 py-3 text-sm leading-relaxed',
@@ -1831,6 +1869,21 @@ export function ConversationPage() {
                 />
               ) : (
               <div className="flex items-end gap-3">
+                {/* ⚠️ **OpenUI 模式**（桌面端 OpenUI Lang 那一刀）——
+                  * 这一枚开关决定**下一轮**要不要用 OpenUI Lang 回。
+                  * ⚠️ **默认关** ⇒ ⇒ 普通对话**一个字都不受影响**。
+                  * ⚠️ 开着的时候模型回的是**一段程序** ⇒ ⇒ 那一轮画成面。 */}
+                <Button
+                  variant={openUiMode ? 'primary' : 'ghost'}
+                  size="sm"
+                  icon={<Sparkles size={18} />}
+                  onClick={() => setOpenUiMode((prev) => !prev)}
+                  disabled={isLoading}
+                  aria-pressed={openUiMode}
+                  data-testid="conversation-openui-mode"
+                  aria-label={t('conversation.openUiModeLabel')}
+                  title={t('conversation.openUiModeHint')}
+                />
                 <Button
                   variant="ghost"
                   size="sm"

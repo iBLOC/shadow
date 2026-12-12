@@ -89,7 +89,7 @@ export function evaluate(sources) {
   // G1 —— 档位开关字段（代码层）
   const g1 = hits(bootCode, 'hippocampus_local_on_android');
   if (g1 !== 0) {
-    add('G1', 'telencephalon/src/boot.rs',
+    add('G1', 'encephalon/src/boot.rs',
       '档位开关 hippocampus_local_on_android 在代码里还有 ' + g1 + ' 处 ⇒ ⇒ 「档位决定能不能用记忆」那套没拆干净');
   }
 
@@ -100,7 +100,7 @@ export function evaluate(sources) {
   const g2a = hits(bootCode, 'let local_on_android');
   const g2b = hits(bootCode, '|| local_on_android');
   if (g2a !== 0 || g2b !== 0) {
-    add('G2', 'telencephalon/src/boot.rs',
+    add('G2', 'encephalon/src/boot.rs',
       '平台闸在代码里还有 ' + (g2a + g2b) + ' 处（定义 ' + g2a + ' ｜ 用法 ' + g2b +
       '）⇒ ⇒ Android 记忆面那道闸还在');
   }
@@ -111,25 +111,25 @@ export function evaluate(sources) {
     .map((l) => l.trim())
     .filter((l) => l.startsWith('let memory_off ='));
   if (memLines.length !== 1 || memLines[0] !== 'let memory_off = invalid_scheme.is_some();') {
-    add('G3', 'telencephalon/src/boot.rs',
+    add('G3', 'encephalon/src/boot.rs',
       'memory_off 必须逐字是「let memory_off = invalid_scheme.is_some();」⇒ ⇒ 现在是 ' +
       (memLines.length === 0 ? '（零处定义）' : memLines.join(' ｜ ')));
   }
 
   // G4 —— 负控：真错护栏（scheme 闸）不许被一起拆了
   if (hits(bootCode, 'invalid_scheme') === 0) {
-    add('G4', 'telencephalon/src/boot.rs',
+    add('G4', 'encephalon/src/boot.rs',
       'scheme 闸（invalid_scheme）不见了 ⇒ ⇒ 这一刀只准拆平台闸，不准把「存储目标不支持」那道真错护栏一起拆了');
   }
   if (hits(boot, 'the hippocampus storage target is not usable') === 0) {
-    add('G4', 'telencephalon/src/boot.rs',
+    add('G4', 'encephalon/src/boot.rs',
       'scheme 闸的报错文案不见了 ⇒ ⇒ 「存储目标不支持 ⇒ 记忆面关掉」这条不许消失');
   }
 
   // G5 —— 平台闸那段整块文案
   const g5 = hits(boot, 'SELinux forbids the hard links Lance');
   if (g5 !== 0) {
-    add('G5', 'telencephalon/src/boot.rs',
+    add('G5', 'encephalon/src/boot.rs',
       '平台闸那段 fail-loud 文案还在（' + g5 + ' 处）⇒ ⇒ 那道闸只是被藏起来了');
   }
 
@@ -205,7 +205,7 @@ export function evaluate(sources) {
 
 /** 读三个源（读不到 ⇒ ⇒ 判不了 ⇒ ⇒ 退出码 2，不假装绿）。 */
 export function readSources(repoRoot) {
-  const telRoot = sibling(repoRoot, 'telencephalon');
+  const telRoot = sibling(repoRoot, 'encephalon');
   const encRoot = sibling(repoRoot, 'encephalon');
   const files = {
     boot: join(telRoot, 'src', 'boot.rs'),
@@ -328,7 +328,7 @@ function selfTest() {
           '[patch.crates-io]',
           'object_store = { path = "../hippocampus/vendor/object_store" }',
           'mobile-memory = ["mobile", "hippocampus"]',
-          'mobile-lean = ["mobile-base", "telencephalon/turso-remote"]',
+          'mobile-lean = ["mobile-base", "turso-remote"]',
         ].join(NL),
       }),
     },

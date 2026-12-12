@@ -67,24 +67,24 @@ void main() {
     test('clearing the background keeps other config keys intact', () async {
       final cfg = AppConfigService();
       await cfg.init();
-      await cfg.setTelencephalonBaseUrl('http://192.168.1.50:60080');
+      await cfg.setEncephalonBaseUrl('http://192.168.1.50:60080');
       await cfg.setChatBackgroundPath('/tmp/bg.webp');
       await cfg.setChatBackgroundPath(null);
 
       final cfg2 = AppConfigService();
       await cfg2.init();
-      expect(cfg2.telencephalonBaseUrl, 'http://192.168.1.50:60080');
+      expect(cfg2.encephalonBaseUrl, 'http://192.168.1.50:60080');
       expect(cfg2.chatBackgroundPath, isNull);
     });
 
     test(
       'missing chatBackgroundPath key in an existing file is fine',
       () async {
-        await tempFile.writeAsString('{"telencephalonBaseUrl": "http://x:1"}');
+        await tempFile.writeAsString('{"encephalonBaseUrl": "http://x:1"}');
         final cfg = AppConfigService();
         await cfg.init();
         expect(cfg.chatBackgroundPath, isNull);
-        expect(cfg.telencephalonBaseUrl, 'http://x:1');
+        expect(cfg.encephalonBaseUrl, 'http://x:1');
       },
     );
   });

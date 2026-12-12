@@ -12,7 +12,7 @@
  *
  * ## 判据
  *
- * - **服务端**（真相源）：从 telencephalon 源码读出两个前缀的**字面量**。
+ * - **服务端**（真相源）：从 encephalon 源码读出两个前缀的**字面量**。
  * - **客户端**：读出它声明的前缀字面量 + 它有没有「判别 + 剥壳」这两个动作。
  * - 服务端有的前缀、客户端**没有声明** ⇒ 红（客户端认不出）。
  * - 两边字面量**不一致** ⇒ 红（协议漂了）。
@@ -21,7 +21,7 @@
  * ## 用法
  *
  *   node scripts/check-conversation-prefix.mjs
- *   node scripts/check-conversation-prefix.mjs --source C:\Projects\iBLOC\telencephalon
+ *   node scripts/check-conversation-prefix.mjs --source C:\Projects\iBLOC\encephalon
  *   node scripts/check-conversation-prefix.mjs --self-test
  */
 import { sibling } from './lib/sibling-repo.mjs';
@@ -34,7 +34,7 @@ const REPO = resolve(HERE, '..');
 const SQ = String.fromCharCode(39);
 const DQ = String.fromCharCode(34);
 
-/** 服务端前缀：文件 + 常量名（真相源在 telencephalon 仓）。 */
+/** 服务端前缀：文件 + 常量名（真相源在 encephalon 仓）。 */
 const SERVER_PREFIXES = [
   { file: 'src/api/shadow/conversations.rs', name: 'SYSTEM_TURN_PREFIX' },
   { file: 'src/api/shadow.rs', name: 'TOOL_RESULT_TURN_PREFIX' },
@@ -44,13 +44,13 @@ const SERVER_PREFIXES = [
 const CLIENTS = [
   {
     label: '桌面端',
-    file: 'shadow-desktop/src/lib/telencephalonClient.ts',
+    file: 'shadow-desktop/src/lib/encephalonClient.ts',
     constNames: ['SYSTEM_TURN_PREFIX', 'TOOL_RESULT_TURN_PREFIX'],
     handlers: ['isSystemTurn', 'isToolResultTurn', 'bodyText'],
   },
   {
     label: '移动端',
-    file: 'shadow-mobile/lib/services/telencephalon/telencephalon_client.dart',
+    file: 'shadow-mobile/lib/services/encephalon/encephalon_client.dart',
     constNames: ['kSystemTurnPrefix', 'kToolResultTurnPrefix'],
     handlers: ['isSystemTurn', 'isToolResultTurn', 'bodyText'],
   },
@@ -118,7 +118,7 @@ function evaluate(serverPrefixes, client) {
 }
 
 function parseArgs(argv) {
-  const opts = { source: sibling(REPO, 'telencephalon'), selfTest: false };
+  const opts = { source: sibling(REPO, 'encephalon'), selfTest: false };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--source') opts.source = resolve(argv[++i]);
     else if (argv[i] === '--self-test') opts.selfTest = true;

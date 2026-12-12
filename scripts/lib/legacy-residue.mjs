@@ -4,7 +4,7 @@
  *
  * ── 为什么要有这道闸 ──────────────────────────────────────────────
  * 用户拍板：「Cortex 是过时概念应该删除」「清理 cortex 避免与新方案
- * （端脑 / telencephalon / 大脑）产生混淆」。
+ * （端脑 / encephalon / 大脑）产生混淆」。
  *
  * 旧的两道闸（`shadow-desktop/scripts/check-cortex-residue.sh`、
  * `shadow-mobile/scripts/check-cortex-residue.sh`）有三个致命问题：
@@ -19,7 +19,7 @@
  * ⇒ 所以重写成 Node：**跨平台可跑、词级判据、进 CI**。
  *
  *
- * ⚠️ **这里的判据被多个仓共用**（shadow 仓 + telencephalon 仓 + 各下游仓）。
+ * ⚠️ **这里的判据被多个仓共用**（shadow 仓 + encephalon 仓 + 各下游仓）。
  *    各仓各自独立 git 仓 ⇒ 不能 import 同一份 ⇒ 只能复制。
  *    ⇒ 副本一致性由**跨仓闸的判据 ④**护（`scripts/check-legacy-residue-all.mjs`
  *      的「引擎副本一致性」：两份不字节相同 ⇒ 判红）。
@@ -41,10 +41,10 @@
  *     ⇒ **只在注释 / 文档行**豁免；出现在**代码行** ⇒ 判红。
  *
  * ⚠️ **本文件是 `shadow` 仓的判据引擎**（2026-11-06 改名刀由
- *    `cortex-residue.mjs` 改姓为 `legacy-residue.mjs`；telencephalon 侧的副本
+ *    `cortex-residue.mjs` 改姓为 `legacy-residue.mjs`；encephalon 侧的副本
  *    `scripts/lib/cortex-residue.mjs` **保持旧名**，跨仓闸对它如实打印注记）——
  *    两个仓是**各自独立的 git 仓** ⇒ 没法 import 同一份 ⇒ 只能复制。
- *    ⇒ **下次改判据时必须人工同步 telencephalon 副本**，否则两边会漂
+ *    ⇒ **下次改判据时必须人工同步 encephalon 副本**，否则两边会漂
  *    （漂了 ⇒ 一边的闸绿了、另一边的闸还在按旧判据跑 ⇒ 「有闸」变成
  *    「有闸，但两把不一样」）。
  * ⚠️ 为什么要分两类：混在一张表里，闸就会**放过真残留**。
@@ -569,7 +569,7 @@ export function runSelfTest(o) {
   // ④ 豁免 token 不存在时必须报「腐烂」
   {
     // ⚠️ 假 token 是**自检夹具**（判据本体的测试件），不是守门人自己的命名
-    //    ⇒ 2026-11-06 改名刀不改它的姓（与 telencephalon 副本逐字一致）。
+    //    ⇒ 2026-11-06 改名刀不改它的姓（与 encephalon 副本逐字一致）。
     const fake = [{ token: '__cortex_never_exists_9d1f__', reason: '自检用的假 token' }];
     const r = classifyLine('const x = 1;', fake);
     const seen = new Set();

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/providers/brain_model_source_provider.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 /// 「按能力分档的默认模型」这一段的**纯逻辑**判据。
 ///
@@ -672,7 +672,7 @@ void main() {
       // 负控：别的档照旧服务（不许一刀切全灭）。
       expect(isServedCapability('image_gen', null), isTrue);
       expect(isServedCapability('llm', null), isTrue);
-      expect(telencephalonUnservedTiers, {'video_gen'});
+      expect(encephalonUnservedTiers, {'video_gen'});
     });
 
     test('端脑给了 served ⇒ 以端脑为准（将来端脑真加了门面就自动放行）', () {

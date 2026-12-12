@@ -217,7 +217,7 @@ void main() {
       int latencyMs = 289,
     }) {
       return aguiFrame('CUSTOM', <String, dynamic>{
-        'name': 'telencephalon_tool_result',
+        'name': 'encephalon_tool_result',
         'value': <String, dynamic>{
           'agent': 'temporal',
           'name': toolName,
@@ -325,7 +325,7 @@ void main() {
           .toList();
       expect(frames.length, greaterThan(0));
       // 真字节里**真的有**那条叶区工具结果（端脑那一侧真的出声了）。
-      expect(raw.contains('telencephalon_tool_result'), isTrue);
+      expect(raw.contains('encephalon_tool_result'), isTrue);
 
       final brain = FakeAguiBrain(rounds: <List<String>>[frames]);
       final notifier = notifierWith(brain: brain);
@@ -342,6 +342,54 @@ void main() {
       expect(call.delivery, ToolCallDelivery.local);
       // 结果原文里真的有那次真抓取的 uuid ⇒ ⇒ 「模型自己抓的」不是背的。
       expect(lobeToolResultPreview(call.result), contains('uuid'));
+    });
+  });
+
+  group('AG-UI 那一路：OpenUI 模式（官方提示词注入）', () {
+    test('⚠️ **默认关** ⇒ ⇒ 请求**一个字都不变**', () async {
+      final brain = FakeAguiBrain(rounds: <List<String>>[
+        <String>[aguiText('好'), aguiFinished()],
+      ]);
+      final notifier = notifierWith(brain: brain);
+
+      await notifier.generateResponse('换个色');
+
+      final List<dynamic> messages =
+          brain.requests.single['messages'] as List<dynamic>;
+      final List<dynamic> content =
+          (messages.single as Map)['content'] as List<dynamic>;
+      expect(content, hasLength(1));
+      expect((content.single as Map)['text'], '换个色');
+    });
+
+    test('开着 ⇒ ⇒ 官方提示词是**第一个 text part**，用户那句在后面', () async {
+      final brain = FakeAguiBrain(rounds: <List<String>>[
+        <String>[aguiText('好'), aguiFinished()],
+      ]);
+      final notifier = notifierWith(brain: brain);
+      notifier.setOpenUiMode(true);
+
+      await notifier.generateResponse('列个任务');
+
+      final List<dynamic> messages =
+          brain.requests.single['messages'] as List<dynamic>;
+      final List<dynamic> content =
+          (messages.single as Map)['content'] as List<dynamic>;
+      expect(content, hasLength(2));
+      expect((content.first as Map)['type'], 'text');
+      final String instruction = (content.first as Map)['text'] as String;
+      // ⚠️ **提示词是官方生成器出的那段** ⇒ ⇒ 不是手抄的一句。
+      expect(
+        instruction,
+        contains('Answer this turn as an OpenUI Lang program'),
+      );
+      expect(instruction, contains('TaskCard('));
+      // 用户那句**在后面**（桌面端那一格**同款**）。
+      expect((content.last as Map)['text'], '列个任务');
+      // ⚠️ **末尾那个换行** —— 端脑 `content_text` 把多个 text part
+      // **直接拼起来**（`join("")`）⇒ ⇒ 不给换行 ⇒ ⇒ 用户那句会**粘在**
+      // 提示词最后一行后面 ⇒ ⇒ 模型读到的是一句被粘住的话。
+      expect(instruction.endsWith('\n'), isTrue);
     });
   });
 }

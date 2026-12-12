@@ -18,11 +18,11 @@ import '../weather/weather_client.dart';
 /// **客户端工具** —— 在**用户这台设备上**执行的那一半。
 ///
 /// 端脑的 `tool_call` SSE 事件带着工具名和参数。工具分两种：
-/// - **端脑本地工具**（`telencephalon::tools`）：改端脑自己的状态；
+/// - **端脑本地工具**（`encephalon::tools`）：改端脑自己的状态；
 /// - **客户端工具**（本文件）：改**用户眼前这台设备**的状态 —— 主题色、
 ///   明暗、窗口、剪贴板、通知。
 ///
-/// 客户端执行完把结果回传端脑（`TelencephalonClient.reportToolResult`），
+/// 客户端执行完把结果回传端脑（`EncephalonClient.reportToolResult`），
 /// 端脑再把结果喂回模型 —— 这一整条闭环就是「模型自己让客户端换主题」。
 ///
 /// 与桌面端的关系：两端各有一份注册表，因为**能做什么由设备决定**
@@ -144,7 +144,7 @@ enum ToolCallStatus {
 ///
 /// ⚠️ **为什么多这一档**（2026-11-23 界面那一格）：叶区**自己**跑的工具
 /// ⇒ ⇒ 结果**这一轮**已经被模型用掉了 ⇒ ⇒ **不存在**「还没回传端脑」
-/// 这一格 ⇒ ⇒ 卡片上那两句「reported／NOT reported to telencephalon」
+/// 这一格 ⇒ ⇒ 卡片上那两句「reported／NOT reported to encephalon」
 /// 在这一路上**都是假话** ⇒ ⇒ 所以要有第三档 [ToolCallDelivery.local]。
 ///
 /// ⚠️ **可空** ⇒ ⇒ null ＝ 老那一路（靠 [ToolCallModel.reported] 那一格说）
@@ -222,7 +222,7 @@ class ToolCallModel {
   ///
   /// ⚠️ **为什么多这一档**（2026-11-23 界面那一格）：叶区**自己**跑的工具
   /// ⇒ ⇒ 结果**这一轮**已经被模型用掉了 ⇒ ⇒ **不存在**「还没回传端脑」
-  /// 这一格 ⇒ ⇒ 卡片上那两句「reported／NOT reported to telencephalon」
+  /// 这一格 ⇒ ⇒ 卡片上那两句「reported／NOT reported to encephalon」
   /// 在这一路上**都是假话** ⇒ ⇒ 所以要有第三档 [ToolCallDelivery.local]。
   final ToolCallDelivery? delivery;
 
@@ -291,7 +291,7 @@ class ClientToolRegistry {
 }
 
 /// 端脑 `tool_call.args` 的线上形态有**两种**，必须都认：
-/// - **字符串**（JSON 文本）—— 端脑的 `TelencephalonStreamEvent::ToolCall`
+/// - **字符串**（JSON 文本）—— 端脑的 `EncephalonStreamEvent::ToolCall`
 ///   里 `args: String`，serde 序列化出来就是一段 JSON 文本；
 /// - **对象** —— 有些路径传的是已经拆好的 map。
 ///
@@ -715,7 +715,7 @@ ClientToolRegistry buildMobileClientTools({
   // ⚠️ **必填** —— 没有它就没有 `generate_image` 这个工具
   // ⇒ ⇒ 两端发给模型的 `tools` 数组会**不一样**（桌面端总有它）
   // ⇒ ⇒ 同一个模型在手机上叫不出它 ⇒ ⇒ 「两端一致」就破了。
-  // 注入的是**纯运输**那一半（`TelencephalonClient.generateImage`）；
+  // 注入的是**纯运输**那一半（`EncephalonClient.generateImage`）；
   // 解析与 report 的 l10n 都在下面工具定义里（与桌面端同构）。
   required Future<Map<String, dynamic>> Function(Map<String, dynamic> body) generateImage,
   // ⚠️ **可空**（不是 required）—— 没有它就没有 `generate_video` 这个工具
@@ -727,7 +727,7 @@ ClientToolRegistry buildMobileClientTools({
   // 不去动它们 ⇒ ⇒ 改成**可空** ＋ 缺了就**响亮失败**（见下面 execute）
   // ⇒ ⇒ 「没接线」绝不会长得像「成功了」。
   //
-  // ⚠️ 注入的是**纯运输**那一半（`TelencephalonClient.generateVideo` /
+  // ⚠️ 注入的是**纯运输**那一半（`EncephalonClient.generateVideo` /
   // `queryVideo`）；解析与 report 的 l10n 都在下面工具定义里（与桌面端同构）。
   Future<Map<String, dynamic>> Function(Map<String, dynamic> body)? generateVideo,
   Future<Map<String, dynamic>> Function(String taskId, String model)? queryVideo,
@@ -777,7 +777,7 @@ ClientToolRegistry buildMobileClientTools({
   // 既有测试构造注册表的地方不必全改）⇒ 不传 ⇒ 工具**响亮失败**
   // （「没接线」绝不长得像「已入账」）。
   //
-  // 注入的是**纯运输**：`TelencephalonClient.createBookkeepingEntry` /
+  // 注入的是**纯运输**：`EncephalonClient.createBookkeepingEntry` /
   // `listBookkeepingEntries`；校验、幂等键与 report 都在下面的工具里
   // （与桌面端同构）。
   Future<Map<String, dynamic>> Function(Map<String, dynamic> draft)?
@@ -798,7 +798,7 @@ ClientToolRegistry buildMobileClientTools({
   // ⚠️ **回收站那一半**（2026-12-03）—— **可空**：不接 ⇒ 工具**响亮失败**
   // （「没接线」绝不长得像「已删除」）。
   //
-  // 注入的是**纯运输**：`TelencephalonClient` 的 delete（软撤进回收站）／
+  // 注入的是**纯运输**：`EncephalonClient` 的 delete（软撤进回收站）／
   // restore（捞回）／purge（彻底抹掉，**不可恢复**）。UI 那条路（账目页）
   // 退场之后，这三格由聊天工具承接（`bookkeeping_delete`）。
   Future<void> Function(String id)? deleteBookkeepingEntry,

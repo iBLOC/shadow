@@ -42,7 +42,7 @@ void main() {
       final broken = File('${tempDir.path}/no-such-dir/app_config.json');
       AppConfigService.configFileOverride = () async => broken;
 
-      await cfg.setTelencephalonBaseUrl('http://192.168.1.50:60080');
+      await cfg.setEncephalonBaseUrl('http://192.168.1.50:60080');
 
       expect(cfg.lastSaveError, isNotNull);
       expect(cfg.lastSaveError, isNotEmpty);
@@ -54,22 +54,22 @@ void main() {
         () async {
       final cfg = AppConfigService();
       await cfg.init();
-      await cfg.setTelencephalonBaseUrl('http://old.example.com:60080');
-      expect(cfg.telencephalonBaseUrl, 'http://old.example.com:60080');
+      await cfg.setEncephalonBaseUrl('http://old.example.com:60080');
+      expect(cfg.encephalonBaseUrl, 'http://old.example.com:60080');
 
       final broken = File('${tempDir.path}/no-such-dir/app_config.json');
       AppConfigService.configFileOverride = () async => broken;
 
-      await cfg.setTelencephalonBaseUrl('http://new.example.com:60080');
+      await cfg.setEncephalonBaseUrl('http://new.example.com:60080');
 
       // ⚠️ 关键断言：**内存不是新值** ⇒ ⇒ 界面不会显示「我改了」
       // 而文件里其实没改 ⇒ ⇒ 那才是「失败长得像成功」。
-      expect(cfg.telencephalonBaseUrl, 'http://old.example.com:60080');
+      expect(cfg.encephalonBaseUrl, 'http://old.example.com:60080');
 
       // 文件里也确实是旧值（真值只有一个）。
       final onDisk = jsonDecode(await tempFile.readAsString())
           as Map<String, dynamic>;
-      expect(onDisk['telencephalonBaseUrl'], 'http://old.example.com:60080');
+      expect(onDisk['encephalonBaseUrl'], 'http://old.example.com:60080');
     });
 
     test('写失败**且读也失败** ⇒ 回滚到快照，不把别的设置抹成默认',
@@ -80,7 +80,7 @@ void main() {
       // ⇒ ⇒ 用户**其它正常设置**会被一起抹掉 ⇒ ⇒ 比不回滚还糟。
       final cfg = AppConfigService();
       await cfg.init();
-      await cfg.setTelencephalonBaseUrl('http://old.example.com:60080');
+      await cfg.setEncephalonBaseUrl('http://old.example.com:60080');
       await cfg.setAccentColor(0xFF00FF00);
       expect(cfg.accentColorValue, 0xFF00FF00);
 
@@ -88,20 +88,20 @@ void main() {
       final broken = File('${tempDir.path}/no-such-dir/app_config.json');
       AppConfigService.configFileOverride = () async => broken;
 
-      await cfg.setTelencephalonBaseUrl('http://new.example.com:60080');
+      await cfg.setEncephalonBaseUrl('http://new.example.com:60080');
 
       expect(cfg.lastSaveError, isNotNull);
       // ⚠️ 关键：**没被抹掉** ⇒ ⇒ 回滚到了「最后一次确认落盘的快照」。
       expect(cfg.accentColorValue, 0xFF00FF00);
-      expect(cfg.telencephalonBaseUrl, 'http://old.example.com:60080');
+      expect(cfg.encephalonBaseUrl, 'http://old.example.com:60080');
     });
 
     test('孪生：写成功 ⇒ 没有错误（别把「没存上」当成常态）', () async {
       final cfg = AppConfigService();
       await cfg.init();
-      await cfg.setTelencephalonBaseUrl('http://ok.example.com:60080');
+      await cfg.setEncephalonBaseUrl('http://ok.example.com:60080');
       expect(cfg.lastSaveError, isNull);
-      expect(cfg.telencephalonBaseUrl, 'http://ok.example.com:60080');
+      expect(cfg.encephalonBaseUrl, 'http://ok.example.com:60080');
     });
 
     test('写失败后的一次成功写 ⇒ 错误被清掉（横幅不会赖着不走）',
@@ -111,11 +111,11 @@ void main() {
 
       final broken = File('${tempDir.path}/no-such-dir/app_config.json');
       AppConfigService.configFileOverride = () async => broken;
-      await cfg.setTelencephalonBaseUrl('http://x.example.com:60080');
+      await cfg.setEncephalonBaseUrl('http://x.example.com:60080');
       expect(cfg.lastSaveError, isNotNull);
 
       AppConfigService.configFileOverride = () async => tempFile;
-      await cfg.setTelencephalonBaseUrl('http://y.example.com:60080');
+      await cfg.setEncephalonBaseUrl('http://y.example.com:60080');
       expect(cfg.lastSaveError, isNull);
     });
   });
@@ -147,7 +147,7 @@ void main() {
         await cfg.init();
         final broken = File('${tempDir.path}/no-such-dir/app_config.json');
         AppConfigService.configFileOverride = () async => broken;
-        await cfg.setTelencephalonBaseUrl('http://x.example.com:60080');
+        await cfg.setEncephalonBaseUrl('http://x.example.com:60080');
       });
       expect(cfg.lastSaveError, isNotNull);
 
@@ -188,7 +188,7 @@ void main() {
         await cfg.init();
         final broken = File('${tempDir.path}/no-such-dir/app_config.json');
         AppConfigService.configFileOverride = () async => broken;
-        await cfg.setTelencephalonBaseUrl('http://y.example.com:60080');
+        await cfg.setEncephalonBaseUrl('http://y.example.com:60080');
       });
 
       await tester.pump();

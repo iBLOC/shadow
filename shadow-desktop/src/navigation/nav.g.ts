@@ -102,7 +102,7 @@ export const desktopNav: NavManifest = {
         { id: "trace", labelKey: "surface.trace", route: "/trace", icon: Activity, alsoRoutes: [] },
         { id: "logs", labelKey: "surface.logs", route: "/logs", icon: ScrollText, alsoRoutes: [] },
         { id: "discovery", labelKey: "surface.discovery", route: "/discovery", icon: Radar, alsoRoutes: [] },
-        { id: "telencephalon", labelKey: "surface.telencephalon", route: "/telencephalon", icon: Brain, alsoRoutes: [] },
+        { id: "encephalon", labelKey: "surface.encephalon", route: "/encephalon", icon: Brain, alsoRoutes: [] },
       ],
     },
   ],

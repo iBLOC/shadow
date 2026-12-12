@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../asr_engine.dart';
 import '../../generated/l10n/app_localizations.dart';
 import '../../providers/a2ui_provider.dart';
-import '../../providers/telencephalon_provider.dart';
+import '../../providers/encephalon_provider.dart';
 import '../../router/app_router.dart';
 import '../../services/asr/asr_readiness.dart';
 import '../../services/a2ui/local_notice_service.dart';
@@ -368,7 +368,7 @@ class _VoiceNoticeCardState extends ConsumerState<VoiceNoticeCard> {
   /// ⇒ ⇒ 绝不给用户一个「跳过去没有那页」的出口。
   Future<void> _readAsrReadiness() async {
     try {
-      final raw = await ref.read(telencephalonClientProvider).readAsrReadiness();
+      final raw = await ref.read(encephalonClientProvider).readAsrReadiness();
       if (!mounted) return;
       setState(() {
         _asrReadiness =

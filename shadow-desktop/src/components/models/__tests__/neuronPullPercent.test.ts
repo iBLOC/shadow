@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 // ⚠️ **口径只有一处** —— 实现住在 `src/lib/pullPercent.ts`（三处任务行共用）
 // ⇒ ⇒ 改口径只改一个文件（改两处 ⇒ 迟早漂）。
 import { pullPercent } from '../../../lib/pullPercent';
-import type { NeuronPullJob } from '../../../lib/telencephalonClient';
+import type { NeuronPullJob } from '../../../lib/encephalonClient';
 
 const base: NeuronPullJob = {
   job_id: 'job-1',

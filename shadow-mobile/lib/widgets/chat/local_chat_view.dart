@@ -12,12 +12,14 @@ import '../../utils/chat_quote.dart';
 import '../../providers/conversation_mode_provider.dart';
 import '../../utils/chat_state_l10n.dart';
 import '../../utils/failure_kind.dart';
-import '../../services/telencephalon/telencephalon_client.dart';
+import '../../services/encephalon/encephalon_client.dart';
 import '../../utils/chat_debug_json.dart';
 import '../../theme/app_colors.dart';
 import '../../multimodal/multimodal.dart';
 import '../../widgets/chat_bubble.dart';
 import 'a2ui_inline_block.dart';
+import '../../services/openui/openui_program.dart';
+import '../../services/openui/openui_surface.dart';
 import 'artifact_image.dart';
 import 'message_bubbles.dart';
 import 'tool_call_card.dart';
@@ -56,7 +58,7 @@ class ChatErrorText extends StatelessWidget {
         chatState.displayErrorMessage(l10n) ?? chatState.errorMessage ?? '';
     final lines = failureLines(
       l10n,
-      telencephalonFailureKind(chatState.errorCode),
+      encephalonFailureKind(chatState.errorCode),
       original,
     );
     final style = TextStyle(color: AppColors.error, fontSize: 12);
@@ -401,16 +403,25 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                   itemBuilder: (context, index) {
                     if (chatState.streamingText.isNotEmpty &&
                         index == chatState.messages.length) {
+                      // ⚠️ **流式途中也可能是一段 OpenUI 程序** ——
+                      // 判据用**稳定的语法特征**（第一行 `root =`）⇒ ⇒
+                      // 不会在流式中途从「文字」翻成「面」⇒ ⇒ 界面不说假话。
+                      final streamingIsOpenUi =
+                          looksLikeOpenUiProgram(chatState.streamingText);
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
-                            child: MessageBubble(
-                              key: const ValueKey('streaming'),
-                              message: ChatMessage.assistant(
-                                chatState.streamingText,
-                              ),
-                            ),
+                            child: streamingIsOpenUi
+                                ? OpenUiSurfaceBlock(
+                                    program: chatState.streamingText,
+                                  )
+                                : MessageBubble(
+                                    key: const ValueKey('streaming'),
+                                    message: ChatMessage.assistant(
+                                      chatState.streamingText,
+                                    ),
+                                  ),
                           ),
                           const SizedBox(width: 40),
                         ],
@@ -433,6 +444,11 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                     // 工具卡片不进长按菜单 —— 它是对话状态机的一半
                     // （授权/执行/回传都挂着号），撤/重试都会把它搅乱。
                     final isToolCard = msg.toolCall != null;
+                    // ⚠️ **这一条消息是不是一段 OpenUI Lang 程序** ——
+                    // 判据在协议层（`looksLikeOpenUiProgram`）⇒ ⇒ 与桌面端
+                    // 那份**同一条规则**⇒ ⇒ 两端认的是同一种东西。
+                    final isOpenUiProgram =
+                        isAssistant && looksLikeOpenUiProgram(msg.content);
                     final bubble = Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -527,6 +543,13 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                                       ? msg.content
                                       : null,
                                 )
+                              : isOpenUiProgram
+                              // ⚠️ **OpenUI Lang 程序 ⇒ 画面，不画字** ——
+                              // 这条消息是一段程序（第一行 `root =`）⇒ ⇒
+                              // 界面画那块面 ⇒ ⇒ 与 A2UI 那块面**同一个位置**
+                              // （消息里）⇒ ⇒ 「模型点名要的那块界面，就画在
+                              // **它被点名的那一句话下面**」。
+                              ? OpenUiSurfaceBlock(program: msg.content)
                               : MessageBubble(
                                   key: ValueKey(index),
                                   message: _toChatMessage(msg.content, role),
@@ -537,7 +560,9 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                             !isImage &&
                             !isVideo &&
                             !isFile &&
-                            msg.toolCall == null)
+                            msg.toolCall == null &&
+                            // ⚠️ **程序不朗读** —— 念一段代码对用户没有意义。
+                            !isOpenUiProgram)
                           IconButton(
                             icon: const Icon(Icons.volume_up, size: 20),
                             onPressed: widget.onSpeak,
@@ -745,6 +770,31 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                     interruptHint: l10n.chatSendModeInterruptHint,
                     onChanged: (ChatSendMode mode) =>
                         ref.read(chatProvider.notifier).changeSendMode(mode),
+                  ),
+                // ⚠️ **OpenUI 模式**（移动端 OpenUI Lang 那一刀）—— 这一枚
+                // 开关决定**下一轮**要不要用 OpenUI Lang 回。
+                //
+                // ⚠️ **默认关** ⇒ ⇒ 普通对话**一个字都不受影响**。
+                // ⚠️ 开着的时候模型回的是**一段程序** ⇒ ⇒ 那一轮画成面。
+                //
+                // ⚠️ **为什么不在长对话那条路上** —— 长对话那条路**没有**
+                // 输入框（桌面端那一格同样没有）⇒ ⇒ 那一格没有「下一轮」
+                // 可选 ⇒ ⇒ 这一枚开关只跟着**普通输入区**走。
+                if (!isConversationMode)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: _ModeChip(
+                        // ⚠️ **产品名不翻译** ⇒ ⇒ 不新增 l10n key。
+                        label: 'OpenUI',
+                        hint: '让这一轮用 OpenUI Lang 回（画成界面）',
+                        selected: chatState.openUiMode,
+                        onTap: () => ref
+                            .read(chatProvider.notifier)
+                            .setOpenUiMode(!chatState.openUiMode),
+                      ),
+                    ),
                   ),
                 // ⚠️ **一个**输入框 —— 轻触打字、长按说话；文件入口挪到
                 // 右边变成「＋」；相机钮轻触拍照、**长按录像**。

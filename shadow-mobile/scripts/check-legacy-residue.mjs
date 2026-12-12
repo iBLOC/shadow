@@ -6,9 +6,9 @@
  *    这里只提供**数据**：扫哪些目录 ＋ 哪些 token 属兼容契约、可以豁免。
  *
  * ── 两组判据（**判据不同，范围也不同**）─────────────────────────
- *   ① cortex → telencephalon 改名残留（**词级**）
+ *   ① cortex → encephalon 改名残留（**词级**）
  *      —— 移动端的「cortex」几乎全是**旧协议回退**与**兼容 shim 名**
- *         ⇒ 不该删，但必须**登记在案** ⇒ 否则哪天有人「顺手改成 telencephalon」
+ *         ⇒ 不该删，但必须**登记在案** ⇒ 否则哪天有人「顺手改成 encephalon」
  *         就把旧端脑的回退路径断了（**失败长得像成功**）。
  *
  *   ② 旧「嵌入式 Prefrontal」运行时残留（**代码级**）
@@ -55,7 +55,7 @@ const ALLOWED = [
   //    ⇒ 留着就是「登记了却已修好」的腐烂豁免。
   {
     token: "'cortex'",
-    reason: "旧端脑的 AgentsResponse 信封旧键：客户端优先读 'telencephalon'，读不到才回退 'cortex'（旧端脑还在跑时要兼容）。",
+    reason: "旧端脑的 AgentsResponse 信封旧键：客户端优先读 'encephalon'，读不到才回退 'cortex'（旧端脑还在跑时要兼容）。",
   },
   {
     token: '"cortex"',
@@ -63,7 +63,7 @@ const ALLOWED = [
   },
   {
     token: 'cortex_router',
-    reason: '端脑兼容 shim 模块名 telencephalon::boot::cortex_router —— 是**真模块名**，改了就编不过。',
+    reason: '端脑兼容 shim 模块名 encephalon::boot::cortex_router —— 是**真模块名**，改了就编不过。',
   },
 ];
 

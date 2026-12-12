@@ -441,7 +441,7 @@ async function main() {
         if (localStorage.getItem('__verify_seeded__') === '1') return;
         localStorage.setItem('__verify_seeded__', '1');
         localStorage.setItem('shadow_setup_complete', 'true');
-        localStorage.setItem('shadow-telencephalon-store', JSON.stringify({
+        localStorage.setItem('shadow-encephalon-store', JSON.stringify({
           state: { connection: { baseUrl: 'http://127.0.0.1:${brain.port}', apiKey: '' } },
           version: 0,
         }));

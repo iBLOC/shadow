@@ -267,7 +267,7 @@ export function evaluate(sources) {
     } else if (hits(allBlock, 'Capability::Translation,') === 0) {
       missing.push('「翻译」不在能力词表的 `ALL` 里（词表有、ALL 没有 ⇒ 词表漂移）');
     }
-    if (missing.length) add('F1', 'telencephalon/src/lobes/manifest.rs', missing.join('；'));
+    if (missing.length) add('F1', 'encephalon/src/lobes/manifest.rs', missing.join('；'));
   }
 
   // F2 契约面 —— 「非必选 ⇒ 空了由对话模型顶上」那张表
@@ -298,7 +298,7 @@ export function evaluate(sources) {
         missing.push('那张表列的是**被回落的那几档**，不该把 `Llm` 自己列进去');
       }
     }
-    if (missing.length) add('F2', 'telencephalon/src/lobes/manifest.rs', missing.join('；'));
+    if (missing.length) add('F2', 'encephalon/src/lobes/manifest.rs', missing.join('；'));
   }
 
   // F3 槽位面 —— 四个叶区都得在表里
@@ -318,7 +318,7 @@ export function evaluate(sources) {
         }
       }
     }
-    if (missing.length) add('F3', 'telencephalon/src/lobes/model_slots.rs', missing.join('；'));
+    if (missing.length) add('F3', 'encephalon/src/lobes/model_slots.rs', missing.join('；'));
   }
 
   // F4 单一真源 —— 端脑三个内嵌叶区的 manifest 由槽位表生成
@@ -334,7 +334,7 @@ export function evaluate(sources) {
         '端脑内嵌叶区不许再手写 `CapabilityRequirement`（那会变成第二份说法）',
       );
     }
-    if (missing.length) add('F4', 'telencephalon/src/lobes/mod.rs', missing.join('；'));
+    if (missing.length) add('F4', 'encephalon/src/lobes/mod.rs', missing.join('；'));
   }
 
   // F5 下发面 —— 端脑真的把那张表发出去
@@ -342,13 +342,13 @@ export function evaluate(sources) {
     const missing = [];
     // ⚠️ **带引号的整串** —— 判据只做子串包含 ⇒ ⇒ 只做「加后缀改名」的话
     // 子串还在 ⇒ ⇒ 尺子没咬到（本刀真撞过四道这样的无效变异）。
-    if (hits(telApi, '"/api/telencephalon/lobes/model-slots"') === 0) {
+    if (hits(telApi, '"/api/encephalon/lobes/model-slots"') === 0) {
       missing.push('端脑没有下发槽位表的那条端点');
     }
     if (hits(telApi, 'all_lobe_model_slots()') === 0) {
       missing.push('那条端点没有真的把槽位表发出去（只挂了一条空路由）');
     }
-    if (missing.length) add('F5', 'telencephalon/src/api/lobe_manifest.rs', missing.join('；'));
+    if (missing.length) add('F5', 'encephalon/src/api/lobe_manifest.rs', missing.join('；'));
   }
 
   // F6 守卫面 —— 端脑那条真 HTTP 判据不许被删
@@ -368,13 +368,13 @@ export function evaluate(sources) {
         t +
         '（守卫被删了 ⇒ ⇒ 必须判红，不是「判不了」）',
     );
-    if (missing.length) add('F6', 'telencephalon/tests/lobe_model_slots.rs', missing.join('；'));
+    if (missing.length) add('F6', 'encephalon/tests/lobe_model_slots.rs', missing.join('；'));
   }
 
   // F7 客户端面 —— 移动端直读端脑那张表
   {
     const missing = [];
-    if (!anyHas(mobileAll, '/api/telencephalon/lobes/model-slots')) {
+    if (!anyHas(mobileAll, '/api/encephalon/lobes/model-slots')) {
       missing.push(
         '移动端没有直读端脑那张槽位表（客户端自己造一份名单 = 漂移 = ' +
           '界面画一套、端脑心里另一套）',
@@ -472,7 +472,7 @@ export function evaluate(sources) {
     if (hits(telApi, 'per_lobe_capable') === 0) {
       missing.push('端脑没有把那张表下发（字段名必须是 per_lobe_capable）');
     }
-    if (missing.length) add('F11', 'telencephalon/src', missing.join('；'));
+    if (missing.length) add('F11', 'encephalon/src', missing.join('；'));
   }
 
   // F12 已注册面 —— 纯视觉与时序那两档的候选取**端脑解析得到的那套 id**
@@ -515,7 +515,7 @@ export function evaluate(sources) {
         );
       }
     }
-    if (missing.length) add('F12', 'telencephalon/src/api/lobe_manifest.rs', missing.join('；'));
+    if (missing.length) add('F12', 'encephalon/src/api/lobe_manifest.rs', missing.join('；'));
   }
 
   // F13 槽位模块面 —— 三叶区各有一份**同形**的槽位解析器
@@ -529,12 +529,12 @@ export function evaluate(sources) {
         continue;
       }
       for (const token of [
-        '"/api/telencephalon/lobes/routing"',
+        '"/api/encephalon/lobes/routing"',
         'Duration::from_secs(30)',
         'MAX_CACHED_SLOTS: usize = 16',
-        '"TELENCEPHALON_URL"',
+        '"ENCEPHALON_URL"',
         '"CORTEX_URL"',
-        '"TELENCEPHALON_ADMIN_KEY"',
+        '"ENCEPHALON_ADMIN_KEY"',
         '"CORTEX_ADMIN_KEY"',
         '"x-admin-token"',
       ]) {
@@ -758,7 +758,7 @@ export function evaluate(sources) {
       );
     }
 
-    if (missing.length) add('F18', 'telencephalon/src + shadow-mobile/lib', missing.join('；'));
+    if (missing.length) add('F18', 'encephalon/src + shadow-mobile/lib', missing.join('；'));
   }
 
   return findings;
@@ -772,11 +772,11 @@ export function evaluate(sources) {
  * （「判不了」= 显眼但不阻断 ⇒ ⇒ 守卫没了也没人拦）。
  */
 const SOURCE_SPECS = [
-  { key: 'telManifest', repo: 'telencephalon', rel: 'src/lobes/manifest.rs' },
-  { key: 'telSlots', repo: 'telencephalon', rel: 'src/lobes/model_slots.rs' },
-  { key: 'telMod', repo: 'telencephalon', rel: 'src/lobes/mod.rs' },
-  { key: 'telApi', repo: 'telencephalon', rel: 'src/api/lobe_manifest.rs' },
-  { key: 'telSlotsTest', repo: 'telencephalon', rel: 'tests/lobe_model_slots.rs' },
+  { key: 'telManifest', repo: 'encephalon', rel: 'src/lobes/manifest.rs' },
+  { key: 'telSlots', repo: 'encephalon', rel: 'src/lobes/model_slots.rs' },
+  { key: 'telMod', repo: 'encephalon', rel: 'src/lobes/mod.rs' },
+  { key: 'telApi', repo: 'encephalon', rel: 'src/api/lobe_manifest.rs' },
+  { key: 'telSlotsTest', repo: 'encephalon', rel: 'tests/lobe_model_slots.rs' },
 ];
 
 /**
@@ -871,12 +871,12 @@ function readSources() {
 function selfTest() {
   /** 一份**同形**的槽位模块夹具（三仓共用同一批字面量 ⇒ ⇒ 变异真的生效）。 */
   const slotModule = [
-    'pub const ROUTING_PATH: &str = "/api/telencephalon/lobes/routing";',
+    'pub const ROUTING_PATH: &str = "/api/encephalon/lobes/routing";',
     'pub const SLOT_TTL: Duration = Duration::from_secs(30);',
     'pub const MAX_CACHED_SLOTS: usize = 16;',
-    'pub const TELENCEPHALON_URL_ENV: &str = "TELENCEPHALON_URL";',
-    'pub const LEGACY_TELENCEPHALON_URL_ENV: &str = "CORTEX_URL";',
-    'pub const ADMIN_KEY_ENV: &str = "TELENCEPHALON_ADMIN_KEY";',
+    'pub const ENCEPHALON_URL_ENV: &str = "ENCEPHALON_URL";',
+    'pub const LEGACY_ENCEPHALON_URL_ENV: &str = "CORTEX_URL";',
+    'pub const ADMIN_KEY_ENV: &str = "ENCEPHALON_ADMIN_KEY";',
     'pub const LEGACY_ADMIN_KEY_ENV: &str = "CORTEX_ADMIN_KEY";',
     'pub const ADMIN_TOKEN_HEADER: &str = "x-admin-token";',
     'pub struct ResolvedSlot { model: Option<String>, source: SlotSource, server_read: ServerRead, server_error: Option<String> }',
@@ -978,7 +978,7 @@ function selfTest() {
       'capabilities: model_slots::lobe_model_slots("parietal").map(|s| s.slots).unwrap_or_default(),',
     ].join(NL),
     telApi: [
-      '.route("/api/telencephalon/lobes/model-slots", get(get_model_slots))',
+      '.route("/api/encephalon/lobes/model-slots", get(get_model_slots))',
       'async fn get_model_slots() -> impl IntoResponse {',
       '    Json(LobeModelSlotsView { lobes: all_lobe_model_slots() })',
       '}',
@@ -1005,7 +1005,7 @@ function selfTest() {
       'async fn the_manifest_face_and_the_slot_table_agree_verbatim() { }',
     ].join(NL),
     mobileAll: [
-      "final url = '/api/telencephalon/lobes/model-slots';",
+      "final url = '/api/encephalon/lobes/model-slots';",
       'final slots = view.slots;',
       'final lobeModelSlotsProvider = 1;',
       'final List<String>? perLobeCapable;',
@@ -1061,7 +1061,7 @@ function selfTest() {
       );
     } },
     { rule: 'F5', label: 'F5（端点没真下发那张表）', mutate: (s) => {
-      s.telApi = s.telApi.replace('/api/telencephalon/lobes/model-slots', '/api/telencephalon/lobes/nope');
+      s.telApi = s.telApi.replace('/api/encephalon/lobes/model-slots', '/api/encephalon/lobes/nope');
     } },
     { rule: 'F6', label: 'F6（那条真 HTTP 守卫被删了）', mutate: (s) => {
       s.telSlotsTest = s.telSlotsTest.replace(
@@ -1071,7 +1071,7 @@ function selfTest() {
     } },
     { rule: 'F7', label: 'F7（移动端不再直读端脑那张表）', mutate: (s) => {
       s.mobileAll = s.mobileAll.map((f) =>
-        f.split('/api/telencephalon/lobes/model-slots').join('/api/telencephalon/lobes/hardcoded'),
+        f.split('/api/encephalon/lobes/model-slots').join('/api/encephalon/lobes/hardcoded'),
       );
     } },
     { rule: 'F8', label: 'F8（能力 tab 首卡又持起叶区段）', mutate: (s) => {

@@ -3,7 +3,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { SettingsPage } from '../../src/pages/SettingsPage';
-import { telencephalonClient } from '../../src/lib/telencephalonClient';
+import { encephalonClient } from '../../src/lib/encephalonClient';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -55,11 +55,11 @@ vi.mock('../../src/stores/themeStore', () => ({
   })),
 }));
 
-vi.mock('../../src/stores/telencephalonStore', () => {
+vi.mock('../../src/stores/encephalonStore', () => {
   const state: Record<string, unknown> = {
     status: 'running',
     connection: { baseUrl: 'http://127.0.0.1:60080', apiKey: '' },
-    telencephalonId: 'telencephalon-test',
+    encephalonId: 'encephalon-test',
     defaultAgent: 'temporal',
     lobes: [
       { name: 'temporal', kind: 'native', url: 'http://temporal:60080', enabled: true, skills: ['routing:prefrontal'], agent_card: { name: 'temporal', description: '', version: '0.1', url: '', metadata: { input_modalities: ['text'], output_modalities: ['text'], capabilities: [] } }, health_status: 'healthy' },
@@ -70,14 +70,14 @@ vi.mock('../../src/stores/telencephalonStore', () => {
     supervisor: { enabled: true, restartCount: 0 },
     refreshStatus: vi.fn(),
     refreshLobes: vi.fn(),
-    startTelencephalon: vi.fn(),
-    stopTelencephalon: vi.fn(),
+    startEncephalon: vi.fn(),
+    stopEncephalon: vi.fn(),
     setBaseUrl: vi.fn(),
     setApiKey: vi.fn(),
   };
   const hook: any = vi.fn((selector?: any) => (selector ? selector(state) : state));
   hook.getState = vi.fn(() => state);
-  return { useTelencephalonStore: hook };
+  return { useEncephalonStore: hook };
 });
 
 const renderWithRouter = () =>
@@ -109,11 +109,11 @@ describe('SettingsPage Lifecycle E2E', () => {
   });
 
   describe('Empty state', () => {
-    it('renders telencephalon status section', async () => {
+    it('renders encephalon status section', async () => {
       renderWithRouter();
       await screen.findByText('settings.title');
       // 2026-09 service-area refactor: supervisor heading replaces
-      // the older `settings.telencephalonStatus` title.
+      // the older `settings.encephalonStatus` title.
       expect(screen.getAllByText('services.supervisor')[0]).toBeInTheDocument();
     });
 
@@ -179,7 +179,7 @@ describe('SettingsPage Lifecycle E2E', () => {
       expect(allText).toContain('native');
     });
 
-    it('renders refresh button for telencephalon', async () => {
+    it('renders refresh button for encephalon', async () => {
       renderWithRouter();
       await screen.findByText('settings.title');
       const refreshBtn = screen.getAllByRole('button').find(
@@ -256,7 +256,7 @@ describe('SettingsPage Lifecycle E2E', () => {
     // 这三条断言原本钉的是旧卡片的文案/路径 ⇒ 现在钉**新卡片**的：
     // 位置来自配置中心、状态徽章说「已配置」、旧假地址仍不许回来。
     beforeEach(() => {
-      vi.spyOn(telencephalonClient.neuron, 'configSection').mockResolvedValue({
+      vi.spyOn(encephalonClient.neuron, 'configSection').mockResolvedValue({
         section: 'hippocampus',
         applies_when: 'restart',
         entries: [

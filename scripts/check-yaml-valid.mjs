@@ -5,7 +5,7 @@
  *
  * ## 病（2026-11-05 真机实测）
  *
- * telencephalon 上一轮加 router-only 构建闸时，step 名里带了冒号：
+ * encephalon 上一轮加 router-only 构建闸时，step 名里带了冒号：
  *
  *     - name: Cargo check (router-only: the brain must build without candle)
  *
@@ -322,7 +322,7 @@ const BASE_WORKFLOW = [
   '        run: echo hi',
 ].join('\n');
 
-/** 真实事故的原文（2026-11-05 telencephalon 的 step 名，冒号未加引号）。 */
+/** 真实事故的原文（2026-11-05 encephalon 的 step 名，冒号未加引号）。 */
 const REAL_INCIDENT = [
   'name: CI',
   'on:',

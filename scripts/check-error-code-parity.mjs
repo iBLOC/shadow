@@ -13,10 +13,10 @@
  *      · 移动端：`shadow-mobile/lib/services/hippocampus/hippocampus_error_code.dart`
  *        （`hippocampusFailureKind`）
  *   ❷ **端脑面**（**数字码**）
- *      · 桌面端：`shadow-desktop/src/lib/telencephalonClient.ts`
- *        （`telencephalonFailureKind`）
- *      · 移动端：`shadow-mobile/lib/services/telencephalon/telencephalon_client.dart`
- *        （`telencephalonFailureKind`）
+ *      · 桌面端：`shadow-desktop/src/lib/encephalonClient.ts`
+ *        （`encephalonFailureKind`）
+ *      · 移动端：`shadow-mobile/lib/services/encephalon/encephalon_client.dart`
+ *        （`encephalonFailureKind`）
  *
  * ⚠️ **为什么它们必须各有两份**：跨语言（TypeScript ／ Dart）⇒ ⇒ 没法共享
  *    一份源码 ⇒ ⇒ 两端各写一份是**没办法**的事。
@@ -78,9 +78,9 @@ const TABLES = [
   {
     key: 'teli',
     title: '端脑数字码（数字）',
-    fn: 'telencephalonFailureKind',
-    desk: join(REPO, 'shadow-desktop', 'src', 'lib', 'telencephalonClient.ts'),
-    mob: join(REPO, 'shadow-mobile', 'lib', 'services', 'telencephalon', 'telencephalon_client.dart'),
+    fn: 'encephalonFailureKind',
+    desk: join(REPO, 'shadow-desktop', 'src', 'lib', 'encephalonClient.ts'),
+    mob: join(REPO, 'shadow-mobile', 'lib', 'services', 'encephalon', 'encephalon_client.dart'),
   },
 ];
 
@@ -218,7 +218,7 @@ export function selfTest() {
     '  }',
   ].join('\n');
   const teliDesk = [
-    'export function telencephalonFailureKind(code?: number | null): FailureKind {',
+    'export function encephalonFailureKind(code?: number | null): FailureKind {',
     '  switch (code) {',
     '    case 4040:',
     "      return 'notFound';",
@@ -235,7 +235,7 @@ export function selfTest() {
     '  }',
   ].join('\n');
   const teliMob = [
-    'FailureKind telencephalonFailureKind(int? code) {',
+    'FailureKind encephalonFailureKind(int? code) {',
     '  switch (code) {',
     '    case 4040:',
     '      return FailureKind.notFound;',

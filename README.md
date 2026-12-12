@@ -48,11 +48,11 @@ Shadow 有一张自己的脸 —— **银发、紫瞳、暗色装甲，光只占
 大脑 encephalon（进程内 ／ .so 内）
    │
    ├─ 「大脑那张面」＝ 一张 router（由大脑统一组装，三处宿主同形）
-   │    ├─ 端脑方言   /shadow/v1/*     ← 端脑 telencephalon
+   │    ├─ 端脑方言   /shadow/v1/*     ← 端脑 encephalon
    │    ├─ 推理面     /v1/*            ← neuron（唯一推理实例，router-only）
    │    └─ 记忆面     /hippocampus/*   ← 海马体（端脑 boot 时建的那份状态）
    │
-   ├─ 端脑 telencephalon ＝ **组件**：只提供路由与方言，
+   ├─ 端脑 encephalon ＝ **组件**：只提供路由与方言，
    │    **自己不起 http-server**（「端脑 :60080」这种说法是错的）
    │    └─ 叶区 temporal / prefrontal / parietal（端脑内的 native lobe）
    │
@@ -64,7 +64,7 @@ Shadow 有一张自己的脸 —— **银发、紫瞳、暗色装甲，光只占
 
 | 宿主 | 谁起面 | 绑在哪 | 面里有什么 |
 |---|---|---|---|
-| 桌面端 Tauri 主进程 | 桌面 Rust 侧 `telencephalon_http::serve`（同进程 spawn） | `127.0.0.1:60080` | 端脑方言 ＋ 推理面 ＋ `/hippocampus` |
+| 桌面端 Tauri 主进程 | 桌面 Rust 侧 `encephalon_http::serve`（同进程 spawn） | `127.0.0.1:<系统分配的端口>`（端口 0 ＝ 系统当场分配；**实际端口**由 Rust 侧交给前端） | 端脑方言 ＋ 推理面 ＋ `/hippocampus` |
 | 移动端 `libencephalon.so` | .so 内的 Encephalon 启动面 | `127.0.0.1:<随机端口>`，端口经 JNI 交回宿主 | 端脑方言 ＋ 推理面 ＋ `/hippocampus`（⚠️ **2026-12-09 订正**：发行默认档是 `mobile-memory` ⇒ ⇒ **海马体在产物里**，那张面也挂着；只有非默认的 `mobile` 档才没有） |
 
 **客户端不直接调推理。** 意图路由、工具调用（`tool_call`）、工作流、人格注入全都发生在端脑与叶区。绕过它们，对话照样能回话，但 agent 的能力会**静默失效**——桌面端真实发生过这件事（`isTauri()` 分支让对话直连 neuron，于是永远收不到 `tool_call`）。客户端**只有一个入口**——大脑那张面；知道 neuron's 地址就是绕过大脑的第二个入口。
@@ -75,7 +75,7 @@ Shadow 有一张自己的脸 —— **银发、紫瞳、暗色装甲，光只占
 
 | 项目 | 路径 | 说明 |
 |---|---|---|
-| **shadow-desktop** | [`shadow-desktop/`](shadow-desktop/) | Tauri 2 + React 19 桌面端。**桌面主进程内嵌**大脑（端脑 + 叶区 + 单一 neuron，不是独立进程）；由桌面 Rust 侧起那张面，绑 `127.0.0.1:60080`。 |
+| **shadow-desktop** | [`shadow-desktop/`](shadow-desktop/) | Tauri 2 + React 19 桌面端。**桌面主进程内嵌**大脑（端脑 + 叶区 + 单一 neuron，不是独立进程）；由桌面 Rust 侧起那张面，绑 `127.0.0.1:0`（**端口随机**，实际端口交给前端）。 |
 | **shadow-mobile** | [`shadow-mobile/`](shadow-mobile/) | Flutter 3.47.8 + shadcn_ui 移动端。Android 进程内嵌 `libencephalon.so`（大脑 + 端脑 + 叶区），那张面由 .so 起、端口经 JNI 取回（随机端口）。 |
 | **shadow-esp32** | [`shadow-esp32/`](shadow-esp32/) | Zephyr 边缘客户端（v0.x 概念阶段），mDNS `_shadow._tcp` + A2A（JSON-RPC）。 |
 | **benchmark** | [`benchmark/`](benchmark/) | 性能基准与三方对照报告。 |
@@ -136,7 +136,7 @@ flutter analyze --no-fatal-infos --no-fatal-warnings
 flutter test
 ```
 
-桌面端是**进程内**跑大脑的（不是独立 sidecar 进程）：它的 Rust 侧直接 path 依赖两个兄弟仓 —— `encephalon` 与 `synapse`；端脑 / 海马体 / 叶区 / neuron 都由 `encephalon` **传递**引入（`encephalon/Cargo.toml` 里才有 `../telencephalon`）。克隆后需要把兄弟仓放在**与本仓同级**的目录（`../<repo>`），否则 path 依赖解析不到。
+桌面端是**进程内**跑大脑的（不是独立 sidecar 进程）：它的 Rust 侧直接 path 依赖两个兄弟仓 —— `encephalon` 与 `synapse`；端脑 / 海马体 / 叶区 / neuron 都由 `encephalon` **传递**引入（`encephalon/Cargo.toml` 里才有 `../encephalon`）。克隆后需要把兄弟仓放在**与本仓同级**的目录（`../<repo>`），否则 path 依赖解析不到。
 
 ## 🤝 贡献 / Contributing
 

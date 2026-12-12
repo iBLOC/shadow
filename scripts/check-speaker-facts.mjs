@@ -148,7 +148,7 @@ const API_ERROR_FROM_CORE_CODE = 'code: e.code().as_str().to_string(),';
 const BRAIN_REMOTE_VARIANT = 'Remote {';
 const BRAIN_REMOTE_CODE = 'code: String,';
 const BRAIN_REMOTE_CODE_FN = 'fn remote_code(body: &str) -> Option<(String, String)> {';
-const BRAIN_REMOTE_USE = 'TelencephalonError::Remote {';
+const BRAIN_REMOTE_USE = 'EncephalonError::Remote {';
 // S13 里顺带钉住端脑的关系面契约（hippo_store.rs 归这一条 ⇒ ⇒ 不另开同文件规则）。
 const BRAIN_RELATION_CONTRACT = '两端点是**实体 id**';
 const BRAIN_RELATION_NOT_FOUND = '404 `entity_not_found`';
@@ -196,25 +196,25 @@ const BRAIN_OLD_HINT_FIELD = '"_hint"';
 const BRAIN_MACHINE_CODE_TEST = 'fn a_hippocampus_failure_keeps_its_machine_code()';
 const BRAIN_STORAGE_CODE_TEST = 'fn a_hippocampus_storage_failure_is_an_internal_error()';
 // S16：**客户端这一跳**（真正会分支的那一端）也不许把机器码压成文案。
-const DESK_PARSE_FN = 'export function parseTelencephalonErrorCode(body: string): number | undefined {';
-const DESK_CODE_ASSIGN = 'this.code = parseTelencephalonErrorCode(body);';
-const DESK_TEST_PARSE = 'expect(parseTelencephalonErrorCode(NEW_SHAPE)).toBe(4040);';
+const DESK_PARSE_FN = 'export function parseEncephalonErrorCode(body: string): number | undefined {';
+const DESK_CODE_ASSIGN = 'this.code = parseEncephalonErrorCode(body);';
+const DESK_TEST_PARSE = 'expect(parseEncephalonErrorCode(NEW_SHAPE)).toBe(4040);';
 const DESK_TEST_NO_FABRICATE = 'expect(code).not.toBe(0);';
-const MOB_PARSE_FN = 'int? parseTelencephalonErrorCode(String body) {';
+const MOB_PARSE_FN = 'int? parseEncephalonErrorCode(String body) {';
 const MOB_CODE_FIELD = 'final int? code;';
-const MOB_CODE_ASSIGN = ": code = parseTelencephalonErrorCode(body ?? '');";
-const MOB_TEST_PARSE = 'expect(parseTelencephalonErrorCode(newShape), 4040);';
+const MOB_CODE_ASSIGN = ": code = parseEncephalonErrorCode(body ?? '');";
+const MOB_TEST_PARSE = 'expect(parseEncephalonErrorCode(newShape), 4040);';
 // S19：移动端**任务面**按族分因（这一面走的是**端脑面**，⇒ ⇒ **数字码**）。
 //
 // ⚠️ 这一刀的由来（2026-12-02）：任务看板走的是端脑方言
-//    （`/api/telencephalon/tasks`）⇒ ⇒ 它的失败体是端脑自己的
+//    （`/api/encephalon/tasks`）⇒ ⇒ 它的失败体是端脑自己的
 //    `{"error":{"code":4040,…}}` ⇒ ⇒ **数字码** ⇒ ⇒ 与海马体面那一族
 //    是**两个码空间** ⇒ ⇒ 但**归到的族是同一族** ⇒ ⇒ 界面文案**只有一套**。
-const MOB_TELI_KIND_FN = 'FailureKind? telencephalonFailureKind(int? code) {';
+const MOB_TELI_KIND_FN = 'FailureKind? encephalonFailureKind(int? code) {';
 const MOB_TELI_KIND_NO_CODE = 'if (code == null) return null;';
 const MOB_TASK_CODE_FIELD = 'final int? errorCode;';
 const MOB_TASK_CODE_PICK = 'errorCode: taskErrorCodeOf(e),';
-const MOB_TASK_BANNER_LABEL = 'telencephalonFailureKind(tasksState.errorCode),';
+const MOB_TASK_BANNER_LABEL = 'encephalonFailureKind(tasksState.errorCode),';
 const MOB_TASK_TEST_LABEL = "expect(find.textContaining('set up for this face')";
 const MOB_TEST_NO_FABRICATE = 'expect(code, isNot(0));';
 // ⚠️ **锚点必须带分隔符** —— 否则「`body: r.body` 是 `body: r.bodyText` 的
@@ -295,12 +295,12 @@ const MOB_TEST_WIDGET = "find.textContaining('set up for this face')";
 //       界面只能说一句**硬编码英文** ⇒ ⇒ 说不出因。
 const MOB_CONV_STATE_CODE_FIELD = 'final int? errorCode;';
 const MOB_CONV_CODE_PICK = 'errorCode: conversationErrorCodeOf(e),';
-const MOB_CONV_LABEL_CALL = 'telencephalonFailureKind(convState.errorCode),';
+const MOB_CONV_LABEL_CALL = 'encephalonFailureKind(convState.errorCode),';
 const MOB_CONV_TEST_LABEL = "expect(find.textContaining('set up for this face')";
 // ⚠️ **锚点带分隔符** ⇒ ⇒ 「`return [];` 是 `return [];` 的一部分」这种空操作变异
 //    蒙混过关不了（第七刀踩过：锚点是替换串的前缀 ⇒ ⇒ 变异成空操作）。
 // ⚠️ 2026-12-03（第九刀，路由归属）：**人格这一族搬到端脑** ⇒ ⇒ 这一跳
-//    的锚点从 `prefrontal_client.dart` 搬到 `telencephalon_client.dart`
+//    的锚点从 `prefrontal_client.dart` 搬到 `encephalon_client.dart`
 //    ⇒ ⇒ 锚点跟着搬家（读法仍是「失败往上抛」，不许被吞成空列表）。
 const MOB_SOUL_HISTORY_FN = 'Future<List<SoulVersionResponse>> getSoulHistory(String agentId) async {';
 const MOB_SOUL_NO_SWALLOW = "final versions = json['versions'];";
@@ -310,18 +310,18 @@ const MOB_SESSION_CODE_PICK = 'errorCode: _sessionErrorCodeOf(e),';
 const MOB_SESSION_TEST = "expect(notifier.state.errorCode, 'config_error');";
 const MOB_SOUL_TEST = "expect(find.textContaining('Failed to load history'), findsOneWidget);";
 // S21（2026-12-03 第九刀）：上一刀列的四个 P2 欠账项**一次收掉** ——
-//   ❶ 人格面**路由归属**（端脑挂载 `/api/telencephalon/soul/*`）
+//   ❶ 人格面**路由归属**（端脑挂载 `/api/encephalon/soul/*`）
 //   ❷ 会话创建失败**走可打到的路径**（`chat_provider.createConversation`）
 //   ❸ 桌面端**任务面按族说人话**（两枚码 ＋ 族⇒文案共用层一份）
 //   ❹ 移动端异常**两枚码**（海马体字符串码 ＋ 端脑数字码）
-const BRAIN_SOUL_ROUTE = '"/api/telencephalon/soul/{agentId}"';
-const BRAIN_SOUL_HISTORY_ROUTE = '"/api/telencephalon/soul/{agentId}/history"';
+const BRAIN_SOUL_ROUTE = '"/api/encephalon/soul/{agentId}"';
+const BRAIN_SOUL_HISTORY_ROUTE = '"/api/encephalon/soul/{agentId}/history"';
 const BRAIN_SOUL_MERGE = 'soul::router(state.clone())';
-const BRAIN_SOUL_DOOR = '/api/telencephalon/soul/*';
-const MOB_SOUL_ENDPOINT = "'/api/telencephalon/soul/${Uri.encodeComponent(agentId)}'";
+const BRAIN_SOUL_DOOR = '/api/encephalon/soul/*';
+const MOB_SOUL_ENDPOINT = "'/api/encephalon/soul/${Uri.encodeComponent(agentId)}'";
 const MOB_PREFRONTAL_SOUL_LEGACY = "'/api/soul/";
-const MOB_SOUL_CLIENT_PROVIDER = 'telencephalonClientProvider';
-const MOB_SOUL_KIND_CALL = 'telencephalonFailureKind(_loadErrorCode)';
+const MOB_SOUL_CLIENT_PROVIDER = 'encephalonClientProvider';
+const MOB_SOUL_KIND_CALL = 'encephalonFailureKind(_loadErrorCode)';
 const MOB_CHAT_STAGE = 'ChatTurnFailureStage.createConversation';
 // ⚠️ 2026-12-03（第九刀返工）：**有码才归因** —— 把 stage 归因**无条件**套上
 //    ⇒ ⇒ 连接形状的失败（没码）也被友好文案盖掉 ⇒ ⇒ 撞上「大脑在跑时 ⇒ ⇒
@@ -330,16 +330,16 @@ const MOB_CHAT_STAGE = 'ChatTurnFailureStage.createConversation';
 const MOB_CHAT_CODE_SOURCE = 'final int? failureCode = chatErrorCodeOf(e);';
 const MOB_CHAT_CODE_PICK = 'errorCode: failureCode,';
 const MOB_CHAT_HAS_CODE_GUARD = 'final bool canNameFamily = isCreateFailure && failureCode != null;';
-const MOB_PREFRONTAL_NUMERIC = "late final int? numericCode = parseTelencephalonErrorCode(body ?? '');";
+const MOB_PREFRONTAL_NUMERIC = "late final int? numericCode = parseEncephalonErrorCode(body ?? '');";
 const DESK_KIND_LABEL_CALL = 'failureKindLabel(';
 const DESK_TASK_HIPPO_CODE = 'hippocampusErrorCode: string | null;';
-const DESK_TASK_ENDBRAIN_CODE = 'endbrainErrorCode: number | null;';
+const DESK_TASK_ENCEPHALON_CODE = 'encephalonErrorCode: number | null;';
 const DESK_KINDS = ['notConfigured', 'notFound', 'invalidInput', 'conflict', 'serverError', 'unknown'];
 const MOB_PREFRONTAL_NUMERIC_TEST = 'expect(e.numericCode, 4040);';
 const MOB_CHAT_CODE_TEST = 'expect(notifier.state.errorCode, 4040);';
 const MOB_CHAT_FAMILY_TEST = 'expect(find.text(l.failureKindNotFound), findsOneWidget);';
 const DESK_TASK_FAMILY_TEST = "expect(screen.getByText('failure.kind.notFound')).toBeInTheDocument();";
-const MAP_SOUL_ROW = 'GET /api/telencephalon/soul/{param}';
+const MAP_SOUL_ROW = 'GET /api/encephalon/soul/{param}';
 
 const BRAIN_TESTS = [
   'speaker_facts_survive_a_file_persistence_round_trip',
@@ -361,7 +361,7 @@ const E2E_TESTS = [
 
 export function readSources() {
   const hippo = sibling(REPO_ROOT, 'hippocampus');
-  const tel = sibling(REPO_ROOT, 'telencephalon');
+  const tel = sibling(REPO_ROOT, 'encephalon');
   const files = {
     hippoTypes: join(hippo, 'hippocampus-core', 'src', 'types.rs'),
     hippoManager: join(hippo, 'hippocampus-core', 'src', 'session', 'manager.rs'),
@@ -391,15 +391,15 @@ export function readSources() {
     brainSessions: join(tel, 'src', 'api', 'sessions.rs'),
     brainApiError: join(tel, 'src', 'api', 'error.rs'),
     brainHippocampusPublic: join(tel, 'src', 'api', 'hippocampus_public.rs'),
-    deskClient: join(REPO_ROOT, 'shadow-desktop', 'src', 'lib', 'telencephalonClient.ts'),
+    deskClient: join(REPO_ROOT, 'shadow-desktop', 'src', 'lib', 'encephalonClient.ts'),
     deskErrorCodeTest: join(
-      REPO_ROOT, 'shadow-desktop', 'src', 'lib', '__tests__', 'telencephalonErrorCode.test.ts',
+      REPO_ROOT, 'shadow-desktop', 'src', 'lib', '__tests__', 'encephalonErrorCode.test.ts',
     ),
     mobClient: join(
-      REPO_ROOT, 'shadow-mobile', 'lib', 'services', 'telencephalon', 'telencephalon_client.dart',
+      REPO_ROOT, 'shadow-mobile', 'lib', 'services', 'encephalon', 'encephalon_client.dart',
     ),
     mobErrorCodeTest: join(
-      REPO_ROOT, 'shadow-mobile', 'test', 'unit', 'telencephalon_error_code_test.dart',
+      REPO_ROOT, 'shadow-mobile', 'test', 'unit', 'encephalon_error_code_test.dart',
     ),
     hippoErrorCode: join(REPO_ROOT, 'shadow-desktop', 'src', 'lib', 'hippocampusErrorCode.ts'),
     hippoErrorCodeTest: join(
@@ -427,8 +427,8 @@ export function readSources() {
     ),
     mobFailureKind: join(REPO_ROOT, 'shadow-mobile', 'lib', 'utils', 'failure_kind.dart'),
     mobTaskBoard: join(REPO_ROOT, 'shadow-mobile', 'lib', 'screens', 'task_board_screen.dart'),
-    mobTelencephalonClient: join(
-      REPO_ROOT, 'shadow-mobile', 'lib', 'services', 'telencephalon', 'telencephalon_client.dart',
+    mobEncephalonClient: join(
+      REPO_ROOT, 'shadow-mobile', 'lib', 'services', 'encephalon', 'encephalon_client.dart',
     ),
     mobTaskFailureTest: join(
       REPO_ROOT, 'shadow-mobile', 'test', 'widget', 'task_failure_kind_test.dart',
@@ -462,16 +462,16 @@ export function readSources() {
     brainDoorPolicy: join(tel, 'src', 'api', 'door_policy.txt'),
     deskFailureKind: join(REPO_ROOT, 'shadow-desktop', 'src', 'lib', 'failureKind.ts'),
     deskTaskStore: join(REPO_ROOT, 'shadow-desktop', 'src', 'stores', 'taskBoardDataStore.ts'),
-    deskEndbrainTask: join(
-      REPO_ROOT, 'shadow-desktop', 'src', 'components', 'task', 'EndbrainTaskSection.tsx',
+    deskEncephalonTask: join(
+      REPO_ROOT, 'shadow-desktop', 'src', 'components', 'task', 'EncephalonTaskSection.tsx',
     ),
     deskHippoTask: join(
       REPO_ROOT, 'shadow-desktop', 'src', 'components', 'task', 'HippocampusTaskSection.tsx',
     ),
     deskI18nZh: join(REPO_ROOT, 'shadow-desktop', 'src', 'i18n', 'zh-CN.json'),
     deskI18nEn: join(REPO_ROOT, 'shadow-desktop', 'src', 'i18n', 'en-US.json'),
-    deskEndbrainTaskTest: join(
-      REPO_ROOT, 'shadow-desktop', 'src', 'components', 'task', '__tests__', 'EndbrainTaskSection.test.tsx',
+    deskEncephalonTaskTest: join(
+      REPO_ROOT, 'shadow-desktop', 'src', 'components', 'task', '__tests__', 'EncephalonTaskSection.test.tsx',
     ),
     mobChatProvider: join(REPO_ROOT, 'shadow-mobile', 'lib', 'providers', 'chat_provider.dart'),
     mobChatFailureTest: join(
@@ -512,11 +512,11 @@ export function evaluate(s) {
       'add_message 没把 Message.speaker 递进存储层');
   }
   if (hits(s.brainConversations, READ_BACK) !== 1) {
-    fail('S1', 'telencephalon/src/api/shadow/conversations.rs',
+    fail('S1', 'encephalon/src/api/shadow/conversations.rs',
       '读面没把 wire 派生回 ConversationTurn.speaker ⇒ 重开看不到这一轮是谁说的');
   }
   if (hits(s.brainConversations, 'Field::new("speaker"') > 0) {
-    fail('S1', 'telencephalon/src/api/shadow/conversations.rs',
+    fail('S1', 'encephalon/src/api/shadow/conversations.rs',
       '端脑自建了一份 speaker 列 ⇒ 两处存储，读面会漂');
   }
 
@@ -546,22 +546,22 @@ export function evaluate(s) {
 
   // ── S4 写端不许吞事实 ────────────────────────────────────────────────────
   if (hits(s.brainConversations, WIRE_CALL) !== 1) {
-    fail('S4', 'telencephalon/src/api/shadow/conversations.rs',
+    fail('S4', 'encephalon/src/api/shadow/conversations.rs',
       'save_turn 写端没把事实递进 add_message（或吞成 None）⇒ 事实静默丢');
   }
   if (hits(s.brainConversations, WIRE_FN) !== 1) {
-    fail('S4', 'telencephalon/src/api/shadow/conversations.rs',
+    fail('S4', 'encephalon/src/api/shadow/conversations.rs',
       'speaker_wire_of 不是 Result ⇒ 序列化失败无处说真话');
   }
 
   // ── S5 两扇门都带事实 ────────────────────────────────────────────────────
   const doors = hits(s.brainShadow, MAYBE_CALL);
   if (doors !== 2) {
-    fail('S5', 'telencephalon/src/api/shadow.rs',
+    fail('S5', 'encephalon/src/api/shadow.rs',
       '带说话人事实的收口门有 ' + doors + ' 处（应为 2：非流式 + 流式终局）');
   }
   if (hits(s.brainConversations, MAYBE_FN) !== 1) {
-    fail('S5', 'telencephalon/src/api/shadow/conversations.rs',
+    fail('S5', 'encephalon/src/api/shadow/conversations.rs',
       'maybe_spoken_by 没有唯一入口 ⇒ 轮次构造口径会漂');
   }
 
@@ -575,7 +575,7 @@ export function evaluate(s) {
       'Message.speaker 形状漂了（缺席必须不落 null 噪音）');
   }
   if (hits(s.brainSessions, READ_PASS) < 2) {
-    fail('S6', 'telencephalon/src/api/sessions.rs',
+    fail('S6', 'encephalon/src/api/sessions.rs',
       '端脑 sessions 面两端（请求/响应）没有同形的 speaker 格');
   }
   // ⚠️ ❸ 关系的端点统一成**实体 id**（业务键字符串）—— 不是记忆行的 uuid。
@@ -604,7 +604,7 @@ export function evaluate(s) {
   }
   for (const name of BRAIN_TESTS) {
     if (!s.brainConversations.includes(name)) {
-      fail('S7', 'telencephalon/src/api/shadow/conversations.rs',
+      fail('S7', 'encephalon/src/api/shadow/conversations.rs',
         '端脑判据「' + name + '」不在位');
     }
   }
@@ -793,7 +793,7 @@ export function evaluate(s) {
     s13.push('端脑的关系面契约还没订正成「实体 id ＋ 404 entity_not_found」');
   }
   if (s13.length > 0) {
-    fail('S13', 'hippocampus-core/src/error.rs ｜ hippocampus-server/src/api_error.rs ｜ telencephalon/src/error.rs ｜ telencephalon/src/hippo_store.rs',
+    fail('S13', 'hippocampus-core/src/error.rs ｜ hippocampus-server/src/api_error.rs ｜ encephalon/src/error.rs ｜ encephalon/src/hippo_store.rs',
       s13.join('；') + ' ⇒ ⇒ 调用方只能读文案 ⇒ ⇒ 文案一改判断就断');
   }
 
@@ -834,7 +834,7 @@ export function evaluate(s) {
     s14.push('端脑扫描器的取证注释还没订正（还在说端点是记忆行 uuid）');
   }
   if (s14.length > 0) {
-    fail('S14', 'hippocampus-core/src/graph/entity.rs ｜ hippocampus-storage/src/lance/storage.rs ｜ hippocampus-server/src/lib.rs ｜ telencephalon/src/lobes/idea_scout.rs',
+    fail('S14', 'hippocampus-core/src/graph/entity.rs ｜ hippocampus-storage/src/lance/storage.rs ｜ hippocampus-server/src/lib.rs ｜ encephalon/src/lobes/idea_scout.rs',
       s14.join('；') + ' ⇒ ⇒ 关系这一族写不进去 ⇒ ⇒ 「写失败」长得像「写成功」');
   }
 
@@ -876,7 +876,7 @@ export function evaluate(s) {
     s15.push('hippocampus 面还在用旧的手写 hint 字段（_hint）⇒ ⇒ 不是端脑的规范形状');
   }
   if (s15.length > 0) {
-    fail('S15', 'telencephalon/src/api/error.rs ｜ telencephalon/src/api/hippocampus_public.rs',
+    fail('S15', 'encephalon/src/api/error.rs ｜ encephalon/src/api/hippocampus_public.rs',
       s15.join('；') + ' ⇒ ⇒ 机器码在端脑这一跳被压成文案 ⇒ ⇒ 调用方只能读文案');
   }
   // ── S16 客户端这一跳也不许把机器码压成文案 ──────────────────────────────
@@ -889,7 +889,7 @@ export function evaluate(s) {
   // ⚠️ **每个文件只有一个主人**（这两个客户端文件在本闸别处无主人）。
   const s16 = [];
   if (hits(s.deskClient, DESK_PARSE_FN) !== 1) {
-    s16.push('桌面端没有把端脑的机器码解出来（parseTelencephalonErrorCode 不在位）');
+    s16.push('桌面端没有把端脑的机器码解出来（parseEncephalonErrorCode 不在位）');
   }
   if (hits(s.deskClient, DESK_CODE_ASSIGN) !== 1) {
     s16.push('桌面端的错误对象没有从错误体派生那枚码 ⇒ ⇒ 调用方拿不到码');
@@ -920,7 +920,7 @@ export function evaluate(s) {
     s16.push('移动端这一族没有判据（解析对了／解不出时不编码）');
   }
   if (s16.length > 0) {
-    fail('S16', 'shadow-desktop/src/lib/telencephalonClient.ts ｜ shadow-mobile/lib/services/telencephalon/telencephalon_client.dart',
+    fail('S16', 'shadow-desktop/src/lib/encephalonClient.ts ｜ shadow-mobile/lib/services/encephalon/encephalon_client.dart',
       s16.join('；') + ' ⇒ ⇒ 机器码到不了真正会分支的那一端 ⇒ ⇒ 客户端只能读文案');
   }
   // ── S17 记忆中心这一跳：失败要按族分因 ──────────────────────────────────
@@ -1072,16 +1072,16 @@ export function evaluate(s) {
       s18.join('；') + ' ⇒ ⇒ 手机上的失败仍是同一句话 ⇒ ⇒ 两端对不齐');
   }
   // ── S19 移动端任务面：这一面走**端脑面** ⇒ ⇒ **数字码** ⇒ ⇒ 也要按族 ─────
-  // ⚠️ 任务看板打的是 `/api/telencephalon/tasks`（端脑方言）⇒ ⇒ 失败体是
+  // ⚠️ 任务看板打的是 `/api/encephalon/tasks`（端脑方言）⇒ ⇒ 失败体是
   //    端脑自己的 `{"error":{"code":4040,…}}` ⇒ ⇒ **数字码**
   //    ⇒ ⇒ 与海马体面那一族**是两个码空间**
   //    ⇒ ⇒ 但**归到的族是同一族** ⇒ ⇒ 界面文案**只有一套**（通用层）。
   // ⚠️ **每个文件只有一个主人**（这几个文件在本闸别处无主人）。
   const s19 = [];
-  if (hits(s.mobTelencephalonClient, MOB_TELI_KIND_FN) !== 1) {
-    s19.push('移动端没有把端脑那枚数字码归类（telencephalonFailureKind 不在位）');
+  if (hits(s.mobEncephalonClient, MOB_TELI_KIND_FN) !== 1) {
+    s19.push('移动端没有把端脑那枚数字码归类（encephalonFailureKind 不在位）');
   }
-  if (hits(s.mobTelencephalonClient, MOB_TELI_KIND_NO_CODE) !== 1) {
+  if (hits(s.mobEncephalonClient, MOB_TELI_KIND_NO_CODE) !== 1) {
     s19.push('移动端没有「没有码 ⇒ ⇒ 没有族」那道守卫（数字码那一族）');
   }
   if (hits(s.mobTaskBoard, MOB_TASK_CODE_FIELD) !== 1) {
@@ -1125,7 +1125,7 @@ export function evaluate(s) {
   if (hits(s.mobConversationScreen, MOB_CONV_LABEL_CALL) !== 1) {
     s20.push('会话列表面没有按族分因（横幅那一格）');
   }
-  const soulHistoryBlock = blockAround(s.mobTelencephalonClient, MOB_SOUL_HISTORY_FN, 520);
+  const soulHistoryBlock = blockAround(s.mobEncephalonClient, MOB_SOUL_HISTORY_FN, 520);
   if (hits(soulHistoryBlock, MOB_SOUL_NO_SWALLOW) !== 1 || soulHistoryBlock.includes('catch')) {
     s20.push('人格历史那一跳又把失败吞成空列表了 ⇒ ⇒ 「失败长得像成功」');
   }
@@ -1148,14 +1148,14 @@ export function evaluate(s) {
     s20.push('会话创建失败没有「原因与码都留住」的判据');
   }
   if (s20.length > 0) {
-    fail('S20', 'shadow-mobile/lib/screens/conversation_screen.dart ｜ shadow-mobile/lib/providers/conversation_mode_provider.dart ｜ shadow-mobile/lib/screens/soul_screen.dart ｜ shadow-mobile/lib/services/telencephalon/telencephalon_client.dart',
+    fail('S20', 'shadow-mobile/lib/screens/conversation_screen.dart ｜ shadow-mobile/lib/providers/conversation_mode_provider.dart ｜ shadow-mobile/lib/screens/soul_screen.dart ｜ shadow-mobile/lib/services/encephalon/encephalon_client.dart',
       s20.join('；') + ' ⇒ ⇒ 会话面失败仍是同一句话 ／ 失败长得像成功');
   }
 
   // ── S21 第九刀：四个 P2 欠账项一次收掉 ──────────────────────────────────
   // ❶ **人格面路由归属** —— `/api/soul/*` 原先只住在**前额叶仓** ⇒ ⇒ 端脑
   //    压根没有 ⇒ ⇒ 手机人格面**必然 404** ⇒ ⇒ 这一面**归不了族**。
-  //    这一刀**端脑挂载**（`/api/telencephalon/soul/*`）＋ 移动端**改指**
+  //    这一刀**端脑挂载**（`/api/encephalon/soul/*`）＋ 移动端**改指**
   //    ⇒ ⇒ 这一跳**到得了** ⇒ ⇒ 人格面**终于有族可归**（4040 ⇒ notFound）。
   // ❷ **会话创建失败走可打到的路径** —— `ConversationModeNotifier.connect()`
   //    移动端**零调用点** ⇒ ⇒ 那一格永远走不到 ⇒ ⇒ 改挂在**真在跑**的
@@ -1169,7 +1169,7 @@ export function evaluate(s) {
   const s21 = [];
   // ❶ 路由归属：端脑挂载这一面 ＋ 移动端改指 ＋ 前额叶死链摘掉
   if (hits(s.brainSoulApi, BRAIN_SOUL_ROUTE) < 1) {
-    s21.push('端脑没有挂载人格面（/api/telencephalon/soul/{agentId} 不在位）⇒ ⇒ 手机人格面必然 404');
+    s21.push('端脑没有挂载人格面（/api/encephalon/soul/{agentId} 不在位）⇒ ⇒ 手机人格面必然 404');
   }
   if (hits(s.brainSoulApi, BRAIN_SOUL_HISTORY_ROUTE) < 1) {
     s21.push('端脑的人格面没有版本流水那一跳（/history 不在位）⇒ ⇒ 界面「暂无历史」那一格没来源');
@@ -1178,19 +1178,19 @@ export function evaluate(s) {
     s21.push('端脑的人格路由没有挂进 router（soul::router 不在位）⇒ ⇒ 挂了文件也到不了');
   }
   if (hits(s.brainDoorPolicy, BRAIN_SOUL_DOOR) < 1) {
-    s21.push('门型表没有开人格面（/api/telencephalon/soul/* 不在位）⇒ ⇒ 这一跳过不了门');
+    s21.push('门型表没有开人格面（/api/encephalon/soul/* 不在位）⇒ ⇒ 这一跳过不了门');
   }
-  if (hits(s.mobTelencephalonClient, MOB_SOUL_ENDPOINT) < 1) {
-    s21.push('移动端的人格面没有改指端脑方言（/api/telencephalon/soul/ 不在位）');
+  if (hits(s.mobEncephalonClient, MOB_SOUL_ENDPOINT) < 1) {
+    s21.push('移动端的人格面没有改指端脑方言（/api/encephalon/soul/ 不在位）');
   }
   if (hits(s.mobPrefrontal, MOB_PREFRONTAL_SOUL_LEGACY) > 0) {
     s21.push('前额叶方言的人格路径还留着（/api/soul/*）⇒ ⇒ 死链还在 ⇒ ⇒ 手机那一跳仍然 404');
   }
   if (hits(s.mobSoulScreen, MOB_SOUL_CLIENT_PROVIDER) < 1) {
-    s21.push('人格面没有改指端脑（telencephalonClientProvider 不在位）⇒ ⇒ 那一跳还在打旧方言');
+    s21.push('人格面没有改指端脑（encephalonClientProvider 不在位）⇒ ⇒ 那一跳还在打旧方言');
   }
   if (hits(s.mobSoulScreen, MOB_SOUL_KIND_CALL) < 1) {
-    s21.push('人格面没有按族分因（telencephalonFailureKind(_loadErrorCode) 不在位）⇒ ⇒ 这一面仍然归不了族');
+    s21.push('人格面没有按族分因（encephalonFailureKind(_loadErrorCode) 不在位）⇒ ⇒ 这一面仍然归不了族');
   }
   // ❷ 会话创建失败：真在跑的那一跳 ⇒ ⇒ 按族说人话
   if (hits(s.mobChatProvider, MOB_CHAT_STAGE) < 1) {
@@ -1213,10 +1213,10 @@ export function evaluate(s) {
   if (hits(s.deskTaskStore, DESK_TASK_HIPPO_CODE) !== 1) {
     s21.push('桌面端任务面没有留住海马体那枚字符串码');
   }
-  if (hits(s.deskTaskStore, DESK_TASK_ENDBRAIN_CODE) !== 1) {
+  if (hits(s.deskTaskStore, DESK_TASK_ENCEPHALON_CODE) !== 1) {
     s21.push('桌面端任务面没有留住端脑那枚数字码');
   }
-  if (hits(s.deskEndbrainTask, DESK_KIND_LABEL_CALL) < 1) {
+  if (hits(s.deskEncephalonTask, DESK_KIND_LABEL_CALL) < 1) {
     s21.push('桌面端任务面（端脑分区）没有走共用层（failureKindLabel 不在位）');
   }
   if (hits(s.deskHippoTask, DESK_KIND_LABEL_CALL) < 1) {
@@ -1240,7 +1240,7 @@ export function evaluate(s) {
   if (!s.mobChatErrorFamilyTest.includes(MOB_CHAT_FAMILY_TEST)) {
     s21.push('会话创建失败没有「按族说人话」的判据');
   }
-  if (!s.deskEndbrainTaskTest.includes(DESK_TASK_FAMILY_TEST)) {
+  if (!s.deskEncephalonTaskTest.includes(DESK_TASK_FAMILY_TEST)) {
     s21.push('桌面端任务面没有「按族说人话」的判据');
   }
   // 对照表登记（改指那一跳得在表里钉住）
@@ -1248,14 +1248,14 @@ export function evaluate(s) {
     s21.push('对照表里没有端脑人格面的登记 ⇒ ⇒ 改指那一跳没人钉');
   }
   if (s21.length > 0) {
-    fail('S21', 'telencephalon/src/api/soul.rs ｜ telencephalon/src/api/mod.rs ｜ telencephalon/src/api/door_policy.txt ｜ shadow-mobile/lib/services/telencephalon/telencephalon_client.dart ｜ shadow-mobile/lib/providers/chat_provider.dart ｜ shadow-mobile/lib/services/prefrontal_client.dart ｜ shadow-desktop/src/stores/taskBoardDataStore.ts ｜ shadow-desktop/src/i18n/zh-CN.json ｜ shadow-desktop/src/i18n/en-US.json',
+    fail('S21', 'encephalon/src/api/soul.rs ｜ encephalon/src/api/mod.rs ｜ encephalon/src/api/door_policy.txt ｜ shadow-mobile/lib/services/encephalon/encephalon_client.dart ｜ shadow-mobile/lib/providers/chat_provider.dart ｜ shadow-mobile/lib/services/prefrontal_client.dart ｜ shadow-desktop/src/stores/taskBoardDataStore.ts ｜ shadow-desktop/src/i18n/zh-CN.json ｜ shadow-desktop/src/i18n/en-US.json',
       s21.join('；') + ' ⇒ ⇒ 这四个 P2 欠账项又回来了');
   }
 
   // ── S8 读端不静默挂全链 ──────────────────────────────────────────────────
   const factsBlock = blockAround(s.brainConversations, FACTS_FN, 600);
   if (!factsBlock.includes('tracing::warn')) {
-    fail('S8', 'telencephalon/src/api/shadow/conversations.rs',
+    fail('S8', 'encephalon/src/api/shadow/conversations.rs',
       '坏 JSON 被静默丢掉（一条坏行不许挂掉整个重水合，但要出声）');
   }
   if (hits(s.hippoStorage, COLUMN_READ) < 1) {
@@ -1526,7 +1526,7 @@ function selfTest() {
       mutate: (s) => {
         s.brainStore = s.brainStore
           .split(BRAIN_REMOTE_USE)
-          .join('TelencephalonError::NotConfigured(format!(');
+          .join('EncephalonError::NotConfigured(format!(');
       },
     },
     {
@@ -1634,7 +1634,7 @@ function selfTest() {
       mutate: (s) => {
         s.deskClient = s.deskClient
           .split(DESK_PARSE_FN)
-          .join('export function parseTelencephalonErrorCode_placeholder(body: string): number | undefined {');
+          .join('export function parseEncephalonErrorCode_placeholder(body: string): number | undefined {');
       },
     },
     {
@@ -1663,7 +1663,7 @@ function selfTest() {
       mutate: (s) => {
         s.mobErrorCodeTest = s.mobErrorCodeTest
           .split(MOB_TEST_PARSE)
-          .join('expect(parseTelencephalonErrorCode(newShape), 4041);');
+          .join('expect(parseEncephalonErrorCode(newShape), 4041);');
       },
     },
     {
@@ -1796,9 +1796,9 @@ function selfTest() {
       rule: 'S19',
       label: 'S19（移动端没有把端脑数字码归类）',
       mutate: (s) => {
-        s.mobTelencephalonClient = s.mobTelencephalonClient
+        s.mobEncephalonClient = s.mobEncephalonClient
           .split(MOB_TELI_KIND_FN)
-          .join('FailureKind? telencephalonFailureKind_placeholder(int? code) {');
+          .join('FailureKind? encephalonFailureKind_placeholder(int? code) {');
       },
     },
     {
@@ -1868,7 +1868,7 @@ function selfTest() {
       rule: 'S20',
       label: 'S20（人格历史那一跳又把失败吞成空列表了）',
       mutate: (s) => {
-        s.mobTelencephalonClient = s.mobTelencephalonClient
+        s.mobEncephalonClient = s.mobEncephalonClient
           .split(MOB_SOUL_NO_SWALLOW)
           .join('return const <SoulVersionResponse>[];');
       },
@@ -1897,7 +1897,7 @@ function selfTest() {
       mutate: (s) => {
         s.brainSoulApi = s.brainSoulApi
           .split(BRAIN_SOUL_ROUTE)
-          .join('"/api/telencephalon/persona/{agentId}"');
+          .join('"/api/encephalon/persona/{agentId}"');
       },
     },
     {
@@ -1906,7 +1906,7 @@ function selfTest() {
       mutate: (s) => {
         s.brainSoulApi = s.brainSoulApi
           .split(BRAIN_SOUL_HISTORY_ROUTE)
-          .join('"/api/telencephalon/soul/{agentId}/revisions"');
+          .join('"/api/encephalon/soul/{agentId}/revisions"');
       },
     },
     {
@@ -1924,16 +1924,16 @@ function selfTest() {
       mutate: (s) => {
         s.brainDoorPolicy = s.brainDoorPolicy
           .split(BRAIN_SOUL_DOOR)
-          .join('/api/telencephalon/persona/*');
+          .join('/api/encephalon/persona/*');
       },
     },
     {
       rule: 'S21',
       label: 'S21（移动端的人格面没有改指端脑方言）',
       mutate: (s) => {
-        s.mobTelencephalonClient = s.mobTelencephalonClient
+        s.mobEncephalonClient = s.mobEncephalonClient
           .split(MOB_SOUL_ENDPOINT)
-          .join("'/api/telencephalon/persona/${Uri.encodeComponent(agentId)}'");
+          .join("'/api/encephalon/persona/${Uri.encodeComponent(agentId)}'");
       },
     },
     {
@@ -2022,15 +2022,15 @@ function selfTest() {
       label: 'S21（桌面端任务面没有留住端脑那枚数字码）',
       mutate: (s) => {
         s.deskTaskStore = s.deskTaskStore
-          .split(DESK_TASK_ENDBRAIN_CODE)
-          .join('endbrainErrorCode2: number | null;');
+          .split(DESK_TASK_ENCEPHALON_CODE)
+          .join('encephalonErrorCode2: number | null;');
       },
     },
     {
       rule: 'S21',
       label: 'S21（桌面端端脑任务分区没走共用层）',
       mutate: (s) => {
-        s.deskEndbrainTask = s.deskEndbrainTask
+        s.deskEncephalonTask = s.deskEncephalonTask
           .split(DESK_KIND_LABEL_CALL)
           .join('sharedLabel(');
       },
@@ -2068,7 +2068,7 @@ function selfTest() {
       mutate: (s) => {
         s.endpointMap = s.endpointMap
           .split(MAP_SOUL_ROW)
-          .join('GET /api/telencephalon/persona/{param}');
+          .join('GET /api/encephalon/persona/{param}');
       },
     },
   ];

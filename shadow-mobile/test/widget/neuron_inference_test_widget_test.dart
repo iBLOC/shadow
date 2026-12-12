@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/widgets/models/neuron_download_sheet.dart';
 
 /// 「推理测试」那一格的行为级见证（2026-12-04 用户逐字：「增加一个推理
@@ -30,7 +30,7 @@ NeuronCatalogEntry _entry({
   );
 }
 
-class _FakeTestClient extends TelencephalonClient {
+class _FakeTestClient extends EncephalonClient {
   _FakeTestClient() : super(baseUrl: 'http://127.0.0.1:1');
 
   List<NeuronCatalogEntry> catalog = const [];
@@ -59,7 +59,7 @@ class _FakeTestClient extends TelencephalonClient {
 Future<void> _pumpSheet(WidgetTester tester, _FakeTestClient fake) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [telencephalonClientProvider.overrideWithValue(fake)],
+      overrides: [encephalonClientProvider.overrideWithValue(fake)],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,

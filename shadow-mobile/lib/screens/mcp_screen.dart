@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../providers/telencephalon_provider.dart';
+import '../providers/encephalon_provider.dart';
 import '../services/error_reporter.dart';
-import '../services/telencephalon/telencephalon_client.dart';
+import '../services/encephalon/encephalon_client.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/empty_state.dart';
 import '../theme/app_colors.dart';
@@ -13,7 +13,7 @@ import '../generated/l10n/app_localizations.dart';
 /// 旧版这一页写的是**本地 SQLite 死表**（`mcp_servers`）：界面上
 /// 「添加成功」，端脑从来不知道 —— 典型的「失败长得像成功」。
 /// ⇒ 现在与桌面端**同一套接口、同一份数据**：清单、添加、启停、删除
-/// 全走端脑 admin 面（`telencephalon_client.dart` 里那批早已落链的
+/// 全走端脑 admin 面（`encephalon_client.dart` 里那批早已落链的
 /// 方法；`createMcpServer` 本刀补上了 http transport 形状）。
 class MCPState {
   final List<Map<String, dynamic>> servers;
@@ -42,7 +42,7 @@ class MCPState {
 }
 
 class MCPNotifier extends StateNotifier<MCPState> {
-  final TelencephalonClient _client;
+  final EncephalonClient _client;
 
   MCPNotifier(this._client) : super(const MCPState()) {
     loadServers();
@@ -115,7 +115,7 @@ class MCPNotifier extends StateNotifier<MCPState> {
 
 final mcpNotifierProvider =
     StateNotifierProvider<MCPNotifier, MCPState>((ref) {
-      final client = ref.watch(telencephalonClientProvider);
+      final client = ref.watch(encephalonClientProvider);
       return MCPNotifier(client);
     });
 

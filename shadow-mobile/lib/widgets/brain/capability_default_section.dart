@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../generated/l10n/app_localizations.dart';
 import '../../providers/brain_model_source_provider.dart';
-import '../../providers/telencephalon_provider.dart';
+import '../../providers/encephalon_provider.dart';
 import '../../services/error_reporter.dart';
 import '../models/capability_labels.dart';
 
@@ -254,7 +254,7 @@ class _CapabilityRow extends ConsumerWidget {
   /// 下发这一档 —— **先端脑、后本地**。
   Future<void> _apply(BuildContext context, WidgetRef ref, String? id) async {
     final l10n = AppLocalizations.of(context)!;
-    final client = ref.read(telencephalonClientProvider);
+    final client = ref.read(encephalonClientProvider);
     final messenger = ScaffoldMessenger.of(context);
 
     // ⚠️ 整份替换 ⇒ ⇒ 基线 = 本地副本 ∪ 端脑当前值（别把另一边的抹掉）。
@@ -392,7 +392,7 @@ class _TtsVoiceRow extends ConsumerWidget {
   /// 语义下不许把别处的配置抹掉）。
   Future<void> _apply(BuildContext context, WidgetRef ref, String? v) async {
     final l10n = AppLocalizations.of(context)!;
-    final client = ref.read(telencephalonClientProvider);
+    final client = ref.read(encephalonClientProvider);
     final messenger = ScaffoldMessenger.of(context);
     final local = ref.read(brainModelSourceProvider).capabilityDefaults;
     final view = ref.read(brainModelDefaultsProvider).valueOrNull;

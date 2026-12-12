@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { telencephalonClient, type TelencephalonVideoSourcesSnapshot, type VideoSource } from '../lib/telencephalonClient';
+import { encephalonClient, type EncephalonVideoSourcesSnapshot, type VideoSource } from '../lib/encephalonClient';
 
-export type { VideoSource } from '../lib/telencephalonClient';
+export type { VideoSource } from '../lib/encephalonClient';
 
 export interface RawDevice {
   deviceId: string;
@@ -21,7 +21,7 @@ interface VideoSourceState {
   /** ⚠️ 最近一次**推送失败**的原因（原文）⇒ ⇒ 「读不到/写不进」的现场证据。 */
   syncError?: string;
 
-  refreshFromTelencephalon: () => Promise<void>;
+  refreshFromEncephalon: () => Promise<void>;
   addFromAvailable: (deviceId: string) => Promise<void>;
   setActive: (id: string) => Promise<void>;
   remove: (id: string) => Promise<void>;
@@ -35,26 +35,26 @@ interface VideoSourceState {
  * ⇒ ⇒ **失败长得像成功**（界面与端脑说的不是一回事）⇒ ⇒ 现在把 Promise **交回去**
  * ⇒ ⇒ 由调用方按成败把 `sync` 置成 `'stale'` ⇒ ⇒ 徽章变「未同步」。
  */
-async function pushToTelencephalon(
+async function pushToEncephalon(
   catalog: Map<string, VideoSource>,
   activeId: string | null,
 ): Promise<void> {
   const sources = Array.from(catalog.values());
-  const snapshot: TelencephalonVideoSourcesSnapshot = {
+  const snapshot: EncephalonVideoSourcesSnapshot = {
     sources,
     activeId,
     // ⚠️ **字段名必须和服务端的 DTO 对齐（camelCase）** —— 服务端的
-    // `DeviceBlock` 早已改名（`telencephalon_version` ⇒ DTO 改成 camelCase
-    // 之后就是 `telencephalonVersion`）⇒ ⇒ 以前这里发的是 `cortexVersion`
+    // `DeviceBlock` 早已改名（`encephalon_version` ⇒ DTO 改成 camelCase
+    // 之后就是 `encephalonVersion`）⇒ ⇒ 以前这里发的是 `cortexVersion`
     // ⇒ ⇒ 服务端反序列化**整个 `device` 块失败** ⇒ ⇒ 整个 PUT bodies 被拒
     // （422）⇒ ⇒ 而**当时**下面的 `.catch(() => {})` 把错误吞了 ⇒ ⇒ **失败长得像成功**
     // （界面说「已与端脑同步」，其实一条都没写进去）⇒ ⇒ **那个吞异常的写法已经删掉**：
     // ⇒ ⇒ 现在 PUT 失败会把 `sync` 置成 `'stale'` ⇒ ⇒ 徽章如实说「未同步」。
-    device: { platform: 'web', hostname: location?.hostname ?? 'browser', telencephalonVersion: 'unknown' },
+    device: { platform: 'web', hostname: location?.hostname ?? 'browser', encephalonVersion: 'unknown' },
   };
   // ⚠️ **UI 仍然乐观**（本地目录先变），但**成败必须回到 store** ⇒ ⇒
   // ⇒ 不许在这里吞错误（吞掉＝界面说「已同步」而端脑一条都没收到）。
-  await telencephalonClient.putVideoSources(snapshot, '*');
+  await encephalonClient.putVideoSources(snapshot, '*');
 }
 
 /**
@@ -68,7 +68,7 @@ function pushAndReport(
   catalog: Map<string, VideoSource>,
   activeId: string | null,
 ): void {
-  pushToTelencephalon(catalog, activeId).then(
+  pushToEncephalon(catalog, activeId).then(
     () => set({ sync: 'idle', lastSyncAt: Date.now(), syncError: undefined }),
     (e: unknown) =>
       set({
@@ -86,10 +86,10 @@ export const useVideoSourceStore = create<VideoSourceState>()(
       available: new Map(),
       sync: 'idle',
 
-      refreshFromTelencephalon: async () => {
+      refreshFromEncephalon: async () => {
         set({ sync: 'pushing' });
         try {
-          const snapshot = await telencephalonClient.listVideoSources();
+          const snapshot = await encephalonClient.listVideoSources();
           const newCatalog = new Map<string, VideoSource>();
           for (const s of snapshot.sources) {
             newCatalog.set(s.deviceId, { ...s });

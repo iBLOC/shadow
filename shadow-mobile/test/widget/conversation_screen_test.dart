@@ -8,10 +8,10 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/router/app_router.dart';
 import 'package:shadow_mobile/screens/conversation_screen.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/theme/astryx_bridge.dart';
 import 'package:shadow_mobile/theme/app_tokens.g.dart';
 import 'test_helper.dart';
@@ -42,8 +42,8 @@ Future<void> pumpConversationScreen(
 }) async {
   final container = ProviderContainer(
     overrides: [
-      telencephalonClientProvider.overrideWithValue(
-        TelencephalonClient(
+      encephalonClientProvider.overrideWithValue(
+        EncephalonClient(
           baseUrl: 'http://127.0.0.1:60080',
           client: MockClient(handler),
         ),
@@ -89,15 +89,15 @@ Future<void> pumpConversationScreen(
   // 生产语义不变：真机上大脑起来了门自己放行；这里摘掉只是**测试环境**
   // 没有「大脑起来」那一格。单一删除／归档的单条路径将来真要在这里
   // 测，同样吃这一句。
-  container.read(telencephalonClientProvider).setReadinessGate(null);
+  container.read(encephalonClientProvider).setReadinessGate(null);
 }
 
 /// 端脑**真的**会回的那份会话 JSON —— 逐字照抄 Rust 那边的 serde 形状。
 ///
 /// 判据源：
-/// - `telencephalon/src/api/shadow.rs` 的 `ConversationView`
+/// - `encephalon/src/api/shadow.rs` 的 `ConversationView`
 ///   `{ id, agent, created_at, updated_at, history[] }`
-/// - `telencephalon/src/api/shadow/conversations.rs` 的 `ConversationTurn`
+/// - `encephalon/src/api/shadow/conversations.rs` 的 `ConversationTurn`
 ///   `{ role, text, at }`（`role` 是 serde 的**小写**变体名：`user` / `agent`）
 Map<String, dynamic> _serverConv(
   String id,
@@ -152,8 +152,8 @@ void main() {
 
       final container = ProviderContainer(
         overrides: [
-          telencephalonClientProvider.overrideWithValue(
-            TelencephalonClient(
+          encephalonClientProvider.overrideWithValue(
+            EncephalonClient(
               baseUrl: 'http://127.0.0.1:60080',
               client: MockClient((req) async {
                 if (req.method == 'GET') gets++;
@@ -361,8 +361,8 @@ void main() {
       var gets = 0;
       final container = ProviderContainer(
         overrides: [
-          telencephalonClientProvider.overrideWithValue(
-            TelencephalonClient(
+          encephalonClientProvider.overrideWithValue(
+            EncephalonClient(
               baseUrl: 'http://127.0.0.1:60080',
               client: MockClient((req) async {
                 gets++;

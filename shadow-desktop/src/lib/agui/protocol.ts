@@ -80,7 +80,7 @@ export interface AguiTurnState {
    * 静默消失＝用户看到「什么都没画」却不报错 ⇒ ⇒ 失败长得像成功。
    */
   activities: AguiActivityRecord[];
-  /** 端脑自己的收口状态（`RUN_FINISHED.metadata.telencephalonState`）—— 原样带出。 */
+  /** 端脑自己的收口状态（`RUN_FINISHED.metadata.encephalonState`）—— 原样带出。 */
   endState: string | null;
 }
 
@@ -203,7 +203,7 @@ export function reduceAguiEvent(state: AguiTurnState, event: AguiEvent): AguiTur
         runId: event.runId ?? state.runId,
         threadId: event.threadId ?? state.threadId,
         outcome: event.outcome ? event.outcome.type : null,
-        endState: readString(event.metadata?.telencephalonState),
+        endState: readString(event.metadata?.encephalonState),
       };
     case 'RUN_ERROR':
       // ⚠️ `RunErrorEvent` 的 schema 是闭合的 ⇒ ⇒ runId 配在 metadata 里

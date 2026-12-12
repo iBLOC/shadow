@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' as http_testing;
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 /// 「暂停的回答能走回服务端」—— 移动端这一侧（2026-11-20）。
 ///
@@ -57,7 +57,7 @@ void main() {
     //   会先去 `listFlows` 按名字解析（多一次往返）⇒ ⇒ 这一条要的是
     //   「直接打那条 resume 路由」。
     const flowId = '11111111-2222-3333-4444-555555555555';
-    final client = TelencephalonClient(
+    final client = EncephalonClient(
       baseUrl: 'http://127.0.0.1:60080',
       apiKey: 'sk-1',
       adminToken: 'admin-1',

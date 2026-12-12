@@ -6,7 +6,7 @@
  *
  * 端脑面上有 126 条路由；桌面端那个 PrefrontalClient 有 29 个调用点
  * （2026-11-01 实测）。两边**从来没有人对过账** ⇒ ⇒ 客户端打
- * /api/agents（端脑上是 /api/telencephalon/agents）这种事
+ * /api/agents（端脑上是 /api/encephalon/agents）这种事
  * ⇒ **没有任何机器会报错** ⇒ ⇒ 用户看到的是「功能坏了」。
  *
  * ⚠️ 这不是假设 —— 2026-11-01 实测：同一个客户端里，
@@ -36,13 +36,13 @@
  * ## 用法
  *
  *   node scripts/check-client-endpoint-map.mjs
- *   node scripts/check-client-endpoint-map.mjs --source C:\Projects\iBLOC\telencephalon
+ *   node scripts/check-client-endpoint-map.mjs --source C:\Projects\iBLOC\encephalon
  */
 import { sibling } from './lib/sibling-repo.mjs';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { surfaceRoutes, routesIn } from './lib/telencephalon-routes.mjs';
+import { surfaceRoutes, routesIn } from './lib/encephalon-routes.mjs';
 // ⚠️ 路径归一化**共用一份**（scripts/lib/response-shape.mjs）⇒ ⇒ 别再各抄一份
 //    —— 抄一份就会漂（两处对「什么算同一个路径」的判断一旦不同 ⇒ 表与闸各说各话）。
 import { isIdentChar, normalizeClientPath, normalizeDartPath } from './lib/response-shape.mjs';
@@ -137,7 +137,7 @@ function isQueryStringIdent(text, name, before) {
 
 function parseArgs(argv) {
   const opts = {
-    source: sibling(REPO, 'telencephalon'),
+    source: sibling(REPO, 'encephalon'),
     neuron: sibling(REPO, 'neuron'),
     hippocampus: sibling(REPO, 'hippocampus'),
     encephalon: sibling(REPO, 'encephalon'),
@@ -449,7 +449,38 @@ const RUST_BRAIN_HELPERS = {
  *  ⚠️ 判据钉在「base 表达式」那一格，不钉整行 —— `format!("http://{}/session", inst.port)`
  *  也是回环地址，但那是**另一个本地进程**（opencode），不是大脑。 */
 function rustBaseIsBrain(baseArg) {
-  return /brain_base\(\)|DEFAULT_ADDR|brain_face_base/.test(baseArg);
+  return /brain_base\(\)|DEFAULT_ADDR|BIND_ADDR|brain_face_base|runtime_addr|runtime_base_url/.test(baseArg);
+}
+
+/**
+ * `format!` 里的**占位符**是不是大脑面（2026-12-10 随机端口那一刀）。
+ *
+ * ⚠️ **为什么需要它**：端口随机之后，Rust 侧那个地址来自
+ * `brain_face::runtime_addr()` ⇒ ⇒ 真现场那格长这样：
+ * `let url = format!("http://{addr}/shadow/v1/identity");` ⇒ ⇒ **占位符**才是
+ * base ⇒ ⇒ 只认「format! 的实参」的话 ⇒ ⇒ 这一格会掉进「别的进程／运行时
+ * base」⇒ ⇒ 表里那条调用点**消失**⇒ ⇒ 「表里的行客户端已经不打它了」
+ * ⇒ ⇒ **假红**（表其实没错，是尺子认不出新形状）。
+ *
+ * ⇒ ⇒ 判据：在**同一个函数体**里找那个变量的赋值 ⇒ ⇒ 它是不是大脑面那个。
+ */
+function rustPlaceholdersAreBrain(text, mask, fmt, callIndex, scopeFloor) {
+  const names = [];
+  const re = /\{([A-Za-z_$][A-Za-z0-9_$]*)\}/g;
+  let m;
+  while ((m = re.exec(fmt)) !== null) names.push(m[1]);
+  if (!names.length) return false;
+  const from = scopeFloor >= 0 ? scopeFloor : 0;
+  const scope = text.slice(from, callIndex);
+  for (const name of names) {
+    // ⚠️ 赋值语句**可能跨行**（真现场：`let addr = crate::brain_face::runtime_addr()`\r\n    //    `.ok_or_else(…)?;`）⇒ ⇒ 那一格**不许**只吃一行。
+    const bindRe = new RegExp('(?:let|const)\\s+' + name + '\\s*=\\s*([^;]+);', 'g');
+    let last = null;
+    let bm;
+    while ((bm = bindRe.exec(scope)) !== null) last = bm;
+    if (last && rustBaseIsBrain(last[1])) return true;
+  }
+  return false;
 }
 
 /** 调用点的**最外层**花括号块起点（函数体／impl 体）。
@@ -582,7 +613,11 @@ function extractRustCallSites(text, external) {
       continue;
     }
     const argsText = bindingArgs || text.slice(open + 1, close);
-    if (rustBaseIsBrain(argsText)) {
+    // ⚠️ **占位符那一格**（2026-12-10 随机端口那一刀）—— `format!("http://{addr}/…")`
+    //    ⇒ ⇒ base 在**占位符**那个变量上 ⇒ ⇒ 只认实参的话这一格会**假红**。
+    const callScopeFloor = rustEnclosingBlockStart(text, mask, m.index);
+    const placeholderIsBrain = rustPlaceholdersAreBrain(text, mask, joined, m.index, callScopeFloor);
+    if (rustBaseIsBrain(argsText) || placeholderIsBrain) {
       sites.push({ method: m[2].toUpperCase(), path: normalizeRustPath(path), at: m.index });
     } else {
       if (external) external.push('Rust ' + m[1] + '.' + m[2] + ' 打的是**别的进程／运行时 base**：' + joined.slice(0, 60));
@@ -898,7 +933,7 @@ function extractDartCallSites(text, external) {
       // `/` ⇒ 被拒 ⇒ ⇒ 「宿主变量拼 URL」的调用点**永远盲**（prefrontal_client
       // 的构造点此前看不见正是这一格）。剥掉开头的 `$ident/`，剩下就是路径。
       // ⚠️ 2026-11-29（另刀）：宿主前缀**还有第二种写法** —— Dart 的 `${baseUrl()}/…`
-      //（真形状 reminder_inbox.dart：`Uri.parse('${baseUrl()}/api/telencephalon/notifications')`）
+      //（真形状 reminder_inbox.dart：`Uri.parse('${baseUrl()}/api/encephalon/notifications')`）
       // ⇒ ⇒ 归一化后开头是 `{param}` ⇒ 不是 `/` ⇒ 整条调用点**永远盲**
       //（提醒那一族两条真调用点此前看不见正是这一格 —— 与「裸 `$baseUrl`」同一族，
       // 只是写法不同，尺子只认一种写法就等于看不见另一种）。
@@ -1542,7 +1577,7 @@ function extractTsCallSites(text, external) {
 // 表侧
 // ---------------------------------------------------------------------------
 
-const FACES = new Set(['telencephalon', 'hippocampus', 'neuron', 'none']);
+const FACES = new Set(['encephalon', 'hippocampus', 'neuron', 'none']);
 const STATUS = new Set(['aligned', 'outer', 'differs', 'missing']);
 
 function parseMap(text) {
@@ -1834,10 +1869,10 @@ function buildUniverses(opts) {
   //    ⇒ ⇒ 这一格该说的是「我没验成」，不是「我验过了，没问题」。）
   if (!existsSync(join(opts.source, 'src', 'api', 'mod.rs'))) {
     console.error('判不了：端脑源码不在位（' + opts.source + '）⇒ ⇒ 这一格**没验成**，不是「没问题」。');
-    console.error('   ⇒ ⇒ CI 上需要检出兄弟仓（iBLOC/telencephalon）—— 见 .github/workflows/unwired-gates.yml');
+    console.error('   ⇒ ⇒ CI 上需要检出兄弟仓（iBLOC/encephalon）—— 见 .github/workflows/unwired-gates.yml');
     process.exit(2);
   }
-  const telencephalon = setOf(surfaceRoutes(opts.source));
+  const encephalon = setOf(surfaceRoutes(opts.source));
   // ⚠️ 2026-11-29（另刀）：**大脑自己注册的那几格也在同一张面上**。
   // 客户端打 `/model/defaults`（GET/PUT），这条路由住在**大脑**的
   // `encephalon/src/surface.rs`（`model_defaults_router` merge），不在端脑仓
@@ -1851,7 +1886,7 @@ function buildUniverses(opts) {
     for (const f of walkRs(join(opts.encephalon, 'src'))) {
       for (const r of routesIn(f)) brainRoutes.add(r.method + ' ' + normalizeRoutePath(r.path));
     }
-    for (const k of brainRoutes) telencephalon.add(k);
+    for (const k of brainRoutes) encephalon.add(k);
   }
   const hippoRoutes = [];
   for (const f of walkRs(join(opts.hippocampus, 'hippocampus-server', 'src'))) {
@@ -1862,7 +1897,7 @@ function buildUniverses(opts) {
     for (const r of routesIn(f)) neuronRoutes.push({ method: r.method, path: r.path });
   }
   return {
-    telencephalon: telencephalon,
+    encephalon: encephalon,
     hippocampus: setOf(hippoRoutes),
     neuron: setOf(neuronRoutes),
     brain: brainRoutes, // null ⇒ 大脑仓不在位 ⇒ 那一格没量到（要自报，不装绿）
@@ -1922,13 +1957,13 @@ function selfTest() {
 
   // ⚠️ 2026-11-03：钉住「**PATCH** 也抽得出」——
   // 端脑的「改单个叶区配置」走的是 PATCH
-  // （`PATCH /api/telencephalon/agents/{name}/config`）
+  // （`PATCH /api/encephalon/agents/{name}/config`）
   // ⇒ ⇒ 抽取器不认 PATCH ⇒ ⇒ 那个调用点**凭空消失**
   // ⇒ ⇒ 表看起来像「客户端没改」⇒ ⇒ 闸说「全对」而其实**看不见它**。
   const patchSnippet = [
     'class C {',
     '  Future<void> a() async {',
-    "    await _patch('/api/telencephalon/agents/$name/config', {'config': {}});",
+    "    await _patch('/api/encephalon/agents/$name/config', {'config': {}});",
     '  }',
     '}',
   ].join(String.fromCharCode(10));
@@ -1937,12 +1972,12 @@ function selfTest() {
   check(
     'Dart：PATCH 路径 ⇒ {param}',
     patchSites.some(
-      (s) => s.method === 'PATCH' && s.path === '/api/telencephalon/agents/{param}/config',
+      (s) => s.method === 'PATCH' && s.path === '/api/encephalon/agents/{param}/config',
     ),
   );
 
   // ⚠️ 2026-11-29：钉住「**相邻字面量拼接**」——真调用点正是这个形状：
-  //   `_post('/api/telencephalon/admin/visual-tasks/' '${Uri.encodeComponent(taskId)}/frames', body)`
+  //   `_post('/api/encephalon/admin/visual-tasks/' '${Uri.encodeComponent(taskId)}/frames', body)`
   // 只取第一段 ⇒ ⇒ 路径截断成 `/admin/visual-tasks/` ⇒ ⇒ 表里那条「登记」与真发
   // 的路径对不上，而闸看不出来（尺子量的是自己见过的形状，不是真发出去的形状）。
   // 同时钉住 `${…}` **嵌套引号**：`'…triples' '${suffix.isEmpty ? '' : '?$suffix'}'` ——
@@ -1950,7 +1985,7 @@ function selfTest() {
   const joinSnippet = [
     'class C {',
     '  Future<void> a() async {',
-    "    await _post('/api/telencephalon/admin/visual-tasks/' '${Uri.encodeComponent(taskId)}/frames', {});",
+    "    await _post('/api/encephalon/admin/visual-tasks/' '${Uri.encodeComponent(taskId)}/frames', {});",
     "    await _get('/hippocampus/api/ontology/${Uri.encodeComponent(tenant)}/triples'",
     "      '${suffix.isEmpty ? '' : '?$suffix'}',",
     "    await _delete('/hippocampus/api/memory/$id');",
@@ -1958,7 +1993,7 @@ function selfTest() {
     '}',
   ].join(String.fromCharCode(10));
   const joinSites = extractDartCallSites(joinSnippet);
-  check('Dart：相邻字面量拼接（路径不截断）', joinSites.some((s) => s.method === 'POST' && s.path === '/api/telencephalon/admin/visual-tasks/{param}/frames'));
+  check('Dart：相邻字面量拼接（路径不截断）', joinSites.some((s) => s.method === 'POST' && s.path === '/api/encephalon/admin/visual-tasks/{param}/frames'));
   check('Dart：${…} 里的引号不吞尾巴', joinSites.some((s) => s.method === 'GET' && s.path === '/hippocampus/api/ontology/{param}/triples{param}'));
   check('Dart：拼接不凭空造出第三个调用点', joinSites.length === 3);
 
@@ -2149,7 +2184,7 @@ function selfTest() {
   check('Dart Uri.parse(<const 域名>)：外部域如实报告', dartOut.length === 1 && dartOut[0].indexOf('api.open-meteo.com') >= 0);
 
   // ⚠️ 2026-11-29（另刀）：钉住「**插值里的 host 前缀**」这一格 —— 真形状
-  //   reminder_inbox.dart:143  Uri.parse('${baseUrl()}/api/telencephalon/notifications')
+  //   reminder_inbox.dart:143  Uri.parse('${baseUrl()}/api/encephalon/notifications')
   //   :144  _http.get(uri, headers: headers())
   // 旧判据的剥前缀正则写坏（`(?:\(\s*))` 把括号组**闭合**成匹配错位的那一枚括号）
   // ⇒ ⇒ `${baseUrl()}/…` 这一族**整条失明** ⇒ ⇒ 两条真调用点**凭空消失**，
@@ -2157,9 +2192,9 @@ function selfTest() {
   const interpSnippet = [
     'class C {',
     '  Future<void> a() async {',
-    "    final uri = Uri.parse('${baseUrl()}/api/telencephalon/notifications');",
+    "    final uri = Uri.parse('${baseUrl()}/api/encephalon/notifications');",
     "    final r = await _http.get(uri, headers: _headers());",
-    "    final uri2 = Uri.parse('${baseUrl()}/api/telencephalon/notifications/ack');",
+    "    final uri2 = Uri.parse('${baseUrl()}/api/encephalon/notifications/ack');",
     "    await _http.post(uri2, headers: {..._headers(), 'Content-Type': 'application/json'}, body: jsonEncode({'ids': ids}));",
     '  }',
     '}',
@@ -2167,8 +2202,8 @@ function selfTest() {
   const interpSites = extractDartCallSites(interpSnippet);
   check('Dart：`${host()}/…` 插值前缀认得（两条真调用点都在）',
     interpSites.length === 2
-    && interpSites.some((s) => s.method === 'GET' && s.path === '/api/telencephalon/notifications')
-    && interpSites.some((s) => s.method === 'POST' && s.path === '/api/telencephalon/notifications/ack'));
+    && interpSites.some((s) => s.method === 'GET' && s.path === '/api/encephalon/notifications')
+    && interpSites.some((s) => s.method === 'POST' && s.path === '/api/encephalon/notifications/ack'));
   // **负控**：`${helper(arg)}` 不是 host —— 剥它等于**造**一条根本不存在的路径，
   // 比看不见更坏（判据只认「标识符 + 空括号」这一形状）。
   const interpTrap = extractDartCallSites([
@@ -2528,7 +2563,7 @@ if (opts.selfTest) {
   }
 
   const universes = buildUniverses(opts);
-  if (universes.telencephalon.size === 0) {
+  if (universes.encephalon.size === 0) {
     console.error('在 ' + opts.source + ' 里解析出 0 条端脑路由 —— 解析器坏了，不是「全对」。');
     process.exit(2);
   }
@@ -2608,7 +2643,7 @@ if (opts.selfTest) {
     if (r.status !== 'missing') continue;
     const key = r.method + ' ' + normalizeRoutePath(r.path);
     let found = false;
-    for (const face of ['telencephalon', 'hippocampus', 'neuron']) {
+    for (const face of ['encephalon', 'hippocampus', 'neuron']) {
       if (universes[face].has(key)) {
         lying.push(r.file + '  ' + r.method + ' ' + r.path + '  ⇒ 表说「没有」，但 ' + face + ' 上有同路径的路由');
         found = true;
@@ -2638,7 +2673,7 @@ if (opts.selfTest) {
   console.log('对照表：' + MAP_PATH);
   console.log('  ' + rows.length + ' 条登记 · ' + byStatus.aligned + ' aligned / ' + byStatus.outer + ' outer / ' + byStatus.differs + ' differs / ' + byStatus.missing + ' missing');
   console.log('客户端侧：' + files.length + ' 个文件 · ' + totalSites + ' 个调用点');
-  console.log('服务端侧：端脑面 ' + universes.telencephalon.size + ' 条（含大脑注册 ' + (universes.brain ? universes.brain.size : 0) + ' 条） · hippocampus ' + universes.hippocampus.size + ' 条 · neuron ' + universes.neuron.size + ' 条');
+  console.log('服务端侧：端脑面 ' + universes.encephalon.size + ' 条（含大脑注册 ' + (universes.brain ? universes.brain.size : 0) + ' 条） · hippocampus ' + universes.hippocampus.size + ' 条 · neuron ' + universes.neuron.size + ' 条');
   // ⚠️ 2026-11-29（另刀）：「端脑面」不等于「端脑仓」——**大脑（encephalon）自己**
   // 也注册路由（/model/defaults 等），只解析端脑仓 ⇒ 那几条调用点被判 missing
   // ⇒ ⇒ 假缺口。大脑仓不在位时**自喊**，不装绿（与「判不了要自喊」同族）。

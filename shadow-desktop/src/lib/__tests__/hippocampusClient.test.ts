@@ -210,9 +210,9 @@ describe('hippocampusClient', () => {
   it('地址跟随端脑运行时配置（不是写死的 localhost:8081）', async () => {
     mockFetch.mockResolvedValue(jsonResponse([]));
     const { hippocampusClient } = await import('../hippocampusClient');
-    const { useTelencephalonStore } = await import('../../stores/telencephalonStore');
+    const { useEncephalonStore } = await import('../../stores/encephalonStore');
 
-    useTelencephalonStore.getState().setBaseUrl('http://10.0.0.9:60080');
+    useEncephalonStore.getState().setBaseUrl('http://10.0.0.9:60080');
     await hippocampusClient.listMemories();
 
     const [url] = mockFetch.mock.calls[0];

@@ -10,7 +10,7 @@ const String basicCatalogId =
 /// 本仓自建目录 id —— **逐字与端脑一致**。
 ///
 /// ⚠️ 端脑在每个自定义组件上写 `catalogId` 指它
-/// （`telencephalon/src/a2a/a2ui_v1.rs` 的 `SHADOW_CATALOG_ID`）
+/// （`encephalon/src/a2a/a2ui_v1.rs` 的 `SHADOW_CATALOG_ID`）
 /// ⇒ ⇒ 两端必须**一字不差** ⇒ 改一边就要改另一边。
 const String shadowCatalogId =
     'https://raw.githubusercontent.com/iBLOC/shadow/main/a2ui/catalogs/v1/catalog.json';
@@ -21,6 +21,16 @@ const String shadowCatalogId =
 /// v1.0 的解析顺序是「组件上的 `catalogId` ⇒ 面的默认 `catalogId`」
 /// ⇒ ⇒ 标准组件走**面的默认**（官方基础目录），
 /// 两个业务组件在自己的 `catalogId` 里找我们这份 ⇒ ⇒ 两边不必硬耦合。
+///
+/// ⚠️ **目录键有两种写法，官方 SDK 0.8.0 起都认** —— 新写法
+///    **`@catalogId`**（v1.0 的 mixin 键；官方文档与
+///    `ComponentModel.toJson()` 现在吐这个）与旧写法**裸**
+///    `catalogId`（官方仍**双读**）⇒ ⇒ 端脑 `a2ui_v1.rs` 现在写的
+///    是**裸**那个 ⇒ ⇒ **两端不用同时改** ⇒ ⇒ 本仓这一份的 id 保持
+///    **逐字一致**（改一边就要改另一边）。
+///    ⚠️ 两种写法**不许同时**写在一个组件上 ⇒ ⇒ 官方会拒
+///    （「cannot specify both」）⇒ ⇒ 那一条由
+///    `test/widget/a2ui_contract_test.dart` 的负控钉。
 CatalogImplementation shadowCatalog() => CatalogImplementation(
       id: shadowCatalogId,
       components: [taskCardComponent, agentStatusIndicatorComponent],
@@ -45,7 +55,7 @@ final ComponentImplementation taskCardComponent = ComponentImplementation(
       'status': <String, Object?>{
         'type': 'string',
         // ⚠️ **五档** —— 端脑会把 `cancelled` / `overdue` 也发过来
-        // （`telencephalon/src/a2a/a2ui_v1.rs` 的 `task_status_label`）
+        // （`encephalon/src/a2a/a2ui_v1.rs` 的 `task_status_label`）
         // ⇒ ⇒ 枚举少一档 ⇒ 官方 SDK 的校验会**拒掉这条消息**
         // ⇒ ⇒ 界面「什么都没有」⇒ 失败长得像成功。
         'enum': <Object?>[

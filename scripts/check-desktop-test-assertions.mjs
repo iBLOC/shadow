@@ -44,7 +44,7 @@
  *
  *   **R5 · 替身空转** —— 装了 spy／替身，却**连检查的资格都没有**。
  *     ⚠️ 2026-11-11 真跑级实测（注入式反向验证）：
- *       `tests/stores/resonanceStore.test.ts` 的用例「sets error when telencephalon A2A gateway
+ *       `tests/stores/resonanceStore.test.ts` 的用例「sets error when encephalon A2A gateway
  *       is not reachable」装了 `vi.spyOn(globalThis, 'fetch').mockResolvedValue(404)`
  *       ⇒ ⇒ 断言的是「连接状态是 error」＋「错误消息匹配 /not reachable/i」。
  *       ⇒ ⇒ **注入让 spy 装上但目标方法立刻还原**（⇒ ⇒ 替身**不生效**）⇒ ⇒

@@ -55,7 +55,7 @@
 
 import { prefrontalUrl } from './platform';
 import { readDoorHeaders } from './readDoorHeaders';
-import { useTelencephalonStore } from '../stores/telencephalonStore';
+import { useEncephalonStore } from '../stores/encephalonStore';
 import { useIdentityStore } from '../stores/identityStore';
 
 /** 海马体 `Document` 的线上形状（snake_case —— 那个结构体没写 camelCase）。 */
@@ -253,7 +253,7 @@ export class DocumentsClient {
   /** 端脑地址 —— 优先用运行时配置的，兜底用默认的端脑端口。 */
   private getBaseUrl(): string {
     return (
-      useTelencephalonStore.getState().connection.baseUrl || prefrontalUrl()
+      useEncephalonStore.getState().connection.baseUrl || prefrontalUrl()
     );
   }
 
@@ -265,7 +265,7 @@ export class DocumentsClient {
   /** 门上的钥匙（影子锁 ∪ admin token）。 */
   private async doorHeaders(): Promise<Record<string, string>> {
     return readDoorHeaders(
-      useTelencephalonStore.getState().connection.apiKey,
+      useEncephalonStore.getState().connection.apiKey,
     );
   }
 

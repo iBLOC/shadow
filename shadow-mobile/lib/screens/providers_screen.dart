@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../providers/telencephalon_provider.dart';
+import '../providers/encephalon_provider.dart';
 // ⚠️ **候选目录那两个 provider** —— 「全局默认模型」的下拉读的就是它们
 // ⇒ ⇒ 供应商写操作之后**必须把它们作废**（否则下拉一直给「加之前」那份
 // ⇒ ⇒ 目录 ⇒ ⇒ 新加的供应商在下拉里永远不出现 ⇒ ⇒ 「重启 app 才可以选」）。
 import '../providers/brain_model_source_provider.dart';
 import '../services/error_reporter.dart';
-import '../services/telencephalon/telencephalon_client.dart';
+import '../services/encephalon/encephalon_client.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/models/neuron_download_sheet.dart';
 import '../widgets/empty_state.dart';
@@ -73,7 +73,7 @@ class ProvidersState {
 /// ⇒ 现在打**端脑方言**：清单、预设目录、增删改，全是**大脑那一份** ⇒ ⇒
 /// 与桌面端**同一套接口、同一份数据**。
 class ProvidersNotifier extends StateNotifier<ProvidersState> {
-  final TelencephalonClient _client;
+  final EncephalonClient _client;
 
   /// ⚠️ **供应商目录变了 ⇒ ⇒ 那些读目录的缓存必须作废**（2026-12-03
   /// 「加完选不到」那一刀）。
@@ -100,7 +100,7 @@ class ProvidersNotifier extends StateNotifier<ProvidersState> {
   /// （`model_management_screen.dart` 的「添加自持模型」）⇒ 这里过滤掉。
   /// ⚠️ 过滤**在落 state 之前** ⇒ 「空了就画空态」对**过滤后**的清单成立
   /// （先判空再过滤 ⇒ 只剩 neuron 时既不画卡也不画空态 ⇒ 那一格死了）。
-  /// ⚠️ 与 `telencephalon_client.dart` 的 `isBuiltin` 同一条口径：
+  /// ⚠️ 与 `encephalon_client.dart` 的 `isBuiltin` 同一条口径：
   /// 老脑不带 `builtin` 字段 ⇒ `providerType == 'neuron'` 同判。
   Future<void> loadProviders() async {
     state = state.copyWith(isLoading: true, clearError: true);
@@ -293,7 +293,7 @@ class ProvidersNotifier extends StateNotifier<ProvidersState> {
 
 final providersNotifierProvider =
     StateNotifierProvider<ProvidersNotifier, ProvidersState>((ref) {
-      final client = ref.watch(telencephalonClientProvider);
+      final client = ref.watch(encephalonClientProvider);
       return ProvidersNotifier(client, () {
         // ⚠️⚠️ **「全局默认模型」那两个下拉读的就是供应商目录** ⇒ ⇒ 目录变了
         // ⇒ ⇒ 它们的缓存**必须作废** ⇒ ⇒ 否则用户加完供应商、回到设置页
@@ -1174,7 +1174,7 @@ class _AddProviderSheetState extends ConsumerState<_AddProviderSheet> {
     final l10n = AppLocalizations.of(context)!;
     try {
       return await action();
-    } on TelencephalonException catch (e) {
+    } on EncephalonException catch (e) {
       if (!mounted) return null;
       // ⚠️ **4090 = 「重了」那一族**（端脑的族映：already_exists ⇒ 4090）
       // ⇒ ⇒ 走**词表**（界面的语言说了算）⇒ ⇒ 不把服务端那句中文原文糊上来。

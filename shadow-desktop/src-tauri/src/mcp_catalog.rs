@@ -4,7 +4,7 @@
 //! 让 agent 选择加入哪些 MCP server：shadow-desktop 内建了
 //! 5 个 MCP server（feishu / diencephalon / computer_use /
 //! preview / recording），每个包含若干工具。agent 通过
-//! telencephalon McpStore 的 McpAgentBinding 绑定 server 后
+//! encephalon McpStore 的 McpAgentBinding 绑定 server 后
 //! 即可在运行时使用那些工具。
 //!
 //! ⚠️⚠️ **这份目录当前是「目录」，不是「能力」**（2026-11-09 取证）——

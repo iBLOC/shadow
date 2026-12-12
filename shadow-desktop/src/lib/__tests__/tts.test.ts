@@ -14,8 +14,8 @@ const mockProbeDeviceAudio = vi.hoisted(() =>
 // ⚠️ **主路径走端脑 voice 门面**（2026-11-21 订正）—— 旧版打 neuron 的
 // `/v1/audio/speech`（本地引擎-only）⇒ 配置的 tts 默认/云腿/音色继承整条
 // 被绕过。替身跟着换面（签名：text, voice?, model?, lobe?）。
-vi.mock('../telencephalonClient', () => ({
-  telencephalonClient: {
+vi.mock('../encephalonClient', () => ({
+  encephalonClient: {
     synthesizeSpeech: (...args: unknown[]) => mockSpeech(...args),
   },
 }));
@@ -103,7 +103,7 @@ afterEach(() => {
 });
 
 describe('ttsService — Web Speech fallback', () => {
-  it('uses OpenAI path when telencephalon TTS succeeds', async () => {
+  it('uses OpenAI path when encephalon TTS succeeds', async () => {
     mockSpeech.mockResolvedValue(new Blob(['mp3-data'], { type: 'audio/mpeg' }));
 
     const { ttsService } = await import('../tts');
@@ -142,7 +142,7 @@ describe('ttsService — Web Speech fallback', () => {
     );
   });
 
-  it('falls back to Web Speech when telencephalon returns STRUCT_ERROR|5030|', async () => {
+  it('falls back to Web Speech when encephalon returns STRUCT_ERROR|5030|', async () => {
     const structErrBody =
       'STRUCT_ERROR|5030|{"code":5030,"hint":"configure_model","message":"LLM_NOT_REGISTERED","user_message":"驱动模型未配置","options":[]}|';
     mockSpeech.mockRejectedValue(new Error(`HTTP 400: ${structErrBody}`));
@@ -156,7 +156,7 @@ describe('ttsService — Web Speech fallback', () => {
     expect(mockSpeechSynthesis.speak).toHaveBeenCalledOnce();
   });
 
-  it('falls back to Web Speech when telencephalon returns HTTP 404 (TTS not registered)', async () => {
+  it('falls back to Web Speech when encephalon returns HTTP 404 (TTS not registered)', async () => {
     mockSpeech.mockRejectedValue(new Error('HTTP 404: Not Found'));
 
     const { ttsService } = await import('../tts');

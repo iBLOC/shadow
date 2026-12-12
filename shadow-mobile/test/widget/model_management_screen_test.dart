@@ -4,16 +4,16 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/screens/model_management_screen.dart';
 import 'package:shadow_mobile/services/database/database_helper.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import 'test_helper.dart';
 
 /// 离线的大脑假 client —— 只覆写模型管理页会打到的方法（供应商目录
 /// ＋ neuron 目录面），其余永远不该被本页触到。
-class _FakeBrainClient extends TelencephalonClient {
+class _FakeBrainClient extends EncephalonClient {
   @override
   Future<List<RegisteredProvider>> listProviders() async => const [];
 
@@ -103,7 +103,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            telencephalonClientProvider.overrideWithValue(_FakeBrainClient()),
+            encephalonClientProvider.overrideWithValue(_FakeBrainClient()),
           ],
           child: MaterialApp(
             localizationsDelegates: const [

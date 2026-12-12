@@ -5,10 +5,10 @@ import {
 } from '../lib/prefrontalClient';
 import type { Task } from '../lib/prefrontalClient';
 import {
-  telencephalonClient,
-  TelencephalonError,
-} from '../lib/telencephalonClient';
-import { mapEndbrainTask, type EndbrainTask } from '../lib/endbrainTasks';
+  encephalonClient,
+  EncephalonError,
+} from '../lib/encephalonClient';
+import { mapEncephalonTask, type EncephalonTask } from '../lib/encephalonTasks';
 import { useIdentityStore } from './identityStore';
 
 export type TaskDetailTab = 'overview' | 'subtasks' | 'logs' | 'history';
@@ -31,38 +31,38 @@ interface TaskBoardDataState {
   hippocampusErrorCode: string | null;
 
   /** 端脑任务（对话里建的）—— **与海马体那份不是一回事**。 */
-  endbrainTasks: EndbrainTask[];
-  isLoadingEndbrain: boolean;
-  endbrainError: string | null;
+  encephalonTasks: EncephalonTask[];
+  isLoadingEncephalon: boolean;
+  encephalonError: string | null;
   /**
    * 那次失败的**机器码**（端脑那枚**数字码**）—— 界面**按族分因**用。
    *
-   * ⚠️ 与 `endbrainError` 是**同一个失败的两格** ⇒ ⇒ 解不出 ⇒ ⇒ `null`。
+   * ⚠️ 与 `encephalonError` 是**同一个失败的两格** ⇒ ⇒ 解不出 ⇒ ⇒ `null`。
    */
-  endbrainErrorCode: number | null;
+  encephalonErrorCode: number | null;
   /** 形状认不得、被跳过的条数（**出声**，不许静默丢）。 */
-  endbrainSkipped: number;
+  encephalonSkipped: number;
 
   detail: TaskDetailState;
 
   fetchHippocampusTasks: () => Promise<void>;
 
-  /** 读端脑任务（对话里建的）—— 走 `/api/telencephalon/tasks`。 */
-  fetchEndbrainTasks: () => Promise<void>;
+  /** 读端脑任务（对话里建的）—— 走 `/api/encephalon/tasks`。 */
+  fetchEncephalonTasks: () => Promise<void>;
   /** 确认／拒绝一条端脑任务（端脑只有 `Pending` 的能确认）。 */
-  confirmEndbrainTask: (taskId: string, confirmed: boolean) => Promise<void>;
+  confirmEncephalonTask: (taskId: string, confirmed: boolean) => Promise<void>;
   /**
    * **改**一条端脑任务（标题／优先级／截止时间）。
    *
    * ⚠️ 入参用客户端口径（`dueTime`）⇒ ⇒ 客户端在**发出去**时换成
    * 线上形状（`due_time`）⇒ ⇒ 这一层**不碰**线上形状。
    */
-  updateEndbrainTask: (
+  updateEncephalonTask: (
     taskId: string,
     fields: { title?: string; priority?: string; dueTime?: string },
   ) => Promise<void>;
   /** 删掉一条端脑任务。 */
-  deleteEndbrainTask: (taskId: string) => Promise<void>;
+  deleteEncephalonTask: (taskId: string) => Promise<void>;
   refreshHippocampusTask: (taskId: string) => Promise<void>;
   updateHippocampusTask: (
     taskId: string,
@@ -108,11 +108,11 @@ export const useTaskBoardDataStore = create<TaskBoardDataState>((set, get) => ({
   hippocampusError: null,
   hippocampusErrorCode: null,
 
-  endbrainTasks: [],
-  isLoadingEndbrain: false,
-  endbrainError: null,
-  endbrainErrorCode: null,
-  endbrainSkipped: 0,
+  encephalonTasks: [],
+  isLoadingEncephalon: false,
+  encephalonError: null,
+  encephalonErrorCode: null,
+  encephalonSkipped: 0,
 
   detail: { taskId: null, activeTab: 'overview' },
 
@@ -147,35 +147,35 @@ export const useTaskBoardDataStore = create<TaskBoardDataState>((set, get) => ({
   /**
    * 读端脑任务 —— 对话里建的那些（**不是**海马体那份）。
    *
-   * ⚠️ **形状认不得的那几条 ⇒ 出声**（`endbrainSkipped`）⇒ ⇒ 不静默丢。
+   * ⚠️ **形状认不得的那几条 ⇒ 出声**（`encephalonSkipped`）⇒ ⇒ 不静默丢。
    */
-  async fetchEndbrainTasks() {
+  async fetchEncephalonTasks() {
     set({
-      isLoadingEndbrain: true,
-      endbrainError: null,
-      endbrainErrorCode: null,
+      isLoadingEncephalon: true,
+      encephalonError: null,
+      encephalonErrorCode: null,
     });
     try {
-      const raw = await telencephalonClient.getTasks();
-      const mapped: EndbrainTask[] = [];
+      const raw = await encephalonClient.getTasks();
+      const mapped: EncephalonTask[] = [];
       let skipped = 0;
       for (const item of raw) {
-        const task = mapEndbrainTask(item);
+        const task = mapEncephalonTask(item);
         if (task) {
           mapped.push(task);
         } else {
           skipped += 1;
         }
       }
-      set({ endbrainTasks: mapped, endbrainSkipped: skipped, isLoadingEndbrain: false });
+      set({ encephalonTasks: mapped, encephalonSkipped: skipped, isLoadingEncephalon: false });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       set({
-        endbrainError: msg,
+        encephalonError: msg,
         // ⚠️ **码只从错误对象上取** ⇒ ⇒ 不从文案里猜。
-        endbrainErrorCode:
-          e instanceof TelencephalonError ? (e.code ?? null) : null,
-        isLoadingEndbrain: false,
+        encephalonErrorCode:
+          e instanceof EncephalonError ? (e.code ?? null) : null,
+        isLoadingEncephalon: false,
       });
     }
   },
@@ -186,10 +186,10 @@ export const useTaskBoardDataStore = create<TaskBoardDataState>((set, get) => ({
    * ⚠️ **只有 `Pending` 的能确认**（服务端在别的状态上会回 400）⇒ ⇒ 失败
    * 就**原样抛出去**（界面上要看得见），不假装成功。
    */
-  async confirmEndbrainTask(taskId: string, confirmed: boolean) {
+  async confirmEncephalonTask(taskId: string, confirmed: boolean) {
     try {
-      await telencephalonClient.confirmTask(taskId, confirmed);
-      await get().fetchEndbrainTasks();
+      await encephalonClient.confirmTask(taskId, confirmed);
+      await get().fetchEncephalonTasks();
     } catch (e) {
       throw e instanceof Error ? e : new Error(String(e));
     }
@@ -200,23 +200,23 @@ export const useTaskBoardDataStore = create<TaskBoardDataState>((set, get) => ({
    *
    * ⚠️ 入参用客户端口径（`dueTime`）⇒ ⇒ 客户端在**发出去**时换成线上形状。
    */
-  async updateEndbrainTask(
+  async updateEncephalonTask(
     taskId: string,
     fields: { title?: string; priority?: string; dueTime?: string },
   ) {
     try {
-      await telencephalonClient.updateTask(taskId, fields);
-      await get().fetchEndbrainTasks();
+      await encephalonClient.updateTask(taskId, fields);
+      await get().fetchEncephalonTasks();
     } catch (e) {
       throw e instanceof Error ? e : new Error(String(e));
     }
   },
 
   /** **删**一条端脑任务 ⇒ ⇒ 删完**重读**（列表里那条必须消失）。 */
-  async deleteEndbrainTask(taskId: string) {
+  async deleteEncephalonTask(taskId: string) {
     try {
-      await telencephalonClient.deleteTask(taskId);
-      await get().fetchEndbrainTasks();
+      await encephalonClient.deleteTask(taskId);
+      await get().fetchEncephalonTasks();
     } catch (e) {
       throw e instanceof Error ? e : new Error(String(e));
     }

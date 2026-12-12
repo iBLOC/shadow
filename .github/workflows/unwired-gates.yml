@@ -54,7 +54,7 @@ jobs:
         with:
           node-version: '24'
 
-      # ⚠️ **兄弟仓是私有的**（iBLOC/telencephalon、hippocampus）⇒ ⇒ 默认 GITHUB_TOKEN
+      # ⚠️ **兄弟仓是私有的**（iBLOC/encephalon、hippocampus）⇒ ⇒ 默认 GITHUB_TOKEN
       #    只对 iBLOC/shadow 有权限 ⇒ ⇒ 检不出来 ⇒ ⇒ 那些闸会「读不到判据源」。
       # ⚠️ 这里**不硬失败**：token 缺失只警告 ⇒ ⇒ 闸自己报「判不了」（退出码 2）
       #    ⇒ ⇒ 「读不到」既不伪装成「有问题」，也不伪装成「绿」。
@@ -66,12 +66,12 @@ jobs:
             echo "IBLOC_TOKEN 在位 ⇒ ⇒ 跨仓闸能真判。"
           fi
 
-      - name: Checkout telencephalon
+      - name: Checkout encephalon
         if: ${{ env.IBLOC_TOKEN != '' }}
         uses: actions/checkout@v7
         with:
-          repository: iBLOC/telencephalon
-          path: telencephalon
+          repository: iBLOC/encephalon
+          path: encephalon
           token: ${{ env.IBLOC_TOKEN }}
 
       - name: Checkout hippocampus
@@ -144,23 +144,6 @@ jobs:
       #    （`src/api/cors.rs` ＋ `src/a2a_server.rs`）⇒ ⇒ 不检出 ⇒ ⇒ **判不了**
       #    ⇒ ⇒ 而这一刀刚把它的路径改成「仓外优先、仓内兜底」⇒ ⇒ **检出即可真判**。
       # ⚠️ 它是**私有仓** ⇒ ⇒ 仍走同一个 token ⇒ ⇒ token 缺失时跳过 ⇒ ⇒ 那一格「判不了」。
-      - name: Checkout encephalon
-        if: ${{ env.IBLOC_TOKEN != '' }}
-        uses: actions/checkout@v7
-        with:
-          repository: iBLOC/encephalon
-          path: encephalon
-          token: ${{ env.IBLOC_TOKEN }}
-
-      # ⚠️ A2UI 形态的「会话身份」两端一致
-      # ⚠️ **绿灯要带分母** —— 每道闸的结论往这里落一行，收尾一步汇总。
-      # ⚠️⚠️ **两处踩过的坑（2026-11-11 真 CI 实测）**：
-      #    ① 落在**仓根** ⇒ ⇒ 顶层对账闸判红（run 42750340522）。
-      #    ② 写成 `${{ runner.temp }}` ⇒ ⇒ `runner` 上下文在 **job 级 `env:` 里不可用**
-      #       ⇒ ⇒ **整个 workflow 文件被拒绝加载**⇒ ⇒ run **零 job** 失败
-      #       （run 42752071028；run 名变成**文件路径**）。
-      # ⇒ ⇒ ⇒ 落盘路径改用 runner 的**默认环境变量** RUNNER_TEMP，写进 $GITHUB_ENV
-      #    ⇒ ⇒ 不依赖表达式上下文 ⇒ ⇒ 且落在**仓外**。
       - name: 准备判读落盘路径（仓外）
         run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
       - name: a2ui-session-identity
@@ -178,7 +161,7 @@ jobs:
       # ⚠️ 2026-11-18 接线：它钉的是「我们的 ADK 2.0 名字**逐字**在官方词表里」
       #    ⇒ ⇒ 真相源是仓内快照（scripts/refresh-adk2-upstream-vocab.mjs 的产物）
       #    ⇒ ⇒ **不依赖网络** ⇒ ⇒ CI 上必真判（不是「判不了」）。
-      # ⚠️ synapse ＋ telencephalon 在这个 workflow 里**都已 checkout** ⇒ ⇒
+      # ⚠️ synapse ＋ encephalon 在这个 workflow 里**都已 checkout** ⇒ ⇒
       #    跨仓那一面读得到 ⇒ ⇒ 两道接点（端口／事件面）都判得到。
       - name: adk2-official-names
         run: node scripts/run-gate-once.mjs scripts/check-adk2-official-names.mjs
@@ -188,7 +171,7 @@ jobs:
       #    schema 保留 tool 节点／工具注册表保留可枚举入口）
       #    ⇒ ⇒ ＋ 七条**事实快照**（节点装配矩阵／llm 被丢的参数／工具面四个名字／
       #    Studio 节点种类／ToolNode 构造点／UnknownTool 构造点／flow↛工具注册表）。
-      # ⚠️ synapse ＋ telencephalon ＋ prefrontal ＋ temporal/parietal/occipital 在这个 workflow 里**都已 checkout** ⇒ ⇒
+      # ⚠️ synapse ＋ encephalon ＋ prefrontal ＋ temporal/parietal/occipital 在这个 workflow 里**都已 checkout** ⇒ ⇒
       #    跨仓那一面读得到 ⇒ ⇒ 真判不是「判不了」。
       - name: adk2-workflow-tools
         run: node scripts/run-gate-once.mjs scripts/check-adk2-workflow-tools.mjs

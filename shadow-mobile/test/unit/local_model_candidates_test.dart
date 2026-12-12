@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/providers/brain_model_source_provider.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 /// 「全局默认选得到已下载的本地模型」那一格（2026-12-04 用户逐字：
 /// 「现在在全局默认模型设置中不能选择neuron中已经完整下载到本地的模型」）。

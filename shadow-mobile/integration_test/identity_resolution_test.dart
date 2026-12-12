@@ -6,9 +6,11 @@ import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:shadow_mobile/providers/identity_provider.dart';
 import 'package:shadow_mobile/services/prefrontal_client.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import 'shadow_key.dart';
+
+import 'encephalon_test_endpoint.dart';
 
 /// 「App 在真机上知不知道自己是谁」—— 这一条只测**客户端这一侧**。
 ///
@@ -31,8 +33,11 @@ void main() {
 
   test('大脑还没起来 ⇒ 回退 default 桶（兜底，不报错）', () async {
     // 故意**不**起端脑 —— 这就是冷启动早期那一刻的样子。
-    final client = TelencephalonClient(baseUrl: 'http://127.0.0.1:59999');
-    final prefrontal = PrefrontalClient(baseUrl: 'http://127.0.0.1:60080');
+    final client = EncephalonClient(baseUrl: 'http://127.0.0.1:59999');
+    // ⚠️ **这里要的是「端脑**没起来**」那个形状** ⇒ ⇒ 必须指一个**没人听的**
+    // 口 ⇒ ⇒ **不许指 60080** —— 本机那个口上**真的在跑着一张端脑面**
+    // ⇒ ⇒ 指过去就变成「与陌生的大脑对话」⇒ ⇒ 失败长得像成功。
+    final prefrontal = PrefrontalClient(baseUrl: 'http://127.0.0.1:59999');
     final notifier = IdentityNotifier(client, prefrontal);
 
     final tenant = await notifier.resolveWithRetry(
@@ -47,6 +52,7 @@ void main() {
   });
 
   test('大脑起来之后 ⇒ App 解析出账号人格，租户落在那个桶（不是 default）', () async {
+    if (!await requireEndbrainReachable(endbrainTestUrl)) return;
     // 1) 起端脑 —— 走真实的 JNI 通道。
     Map<dynamic, dynamic>? started;
     for (var attempt = 0; attempt < 30; attempt++) {
@@ -79,9 +85,12 @@ void main() {
 
     // 3) 走**App 自己那条路**：同一个 client、同一个 notifier ——
     //    客户端的租户必须落在那个人格桶上。
-    final client = TelencephalonClient(baseUrl: 'http://127.0.0.1:$agentPort');
+    final client = EncephalonClient(baseUrl: 'http://127.0.0.1:$agentPort');
     client.setApiKey(key);
-    final prefrontal = PrefrontalClient(baseUrl: 'http://127.0.0.1:60080');
+    // ⚠️ **地址从 ENDBRAIN_URL 来**（桌面端那张面现在是**随机端口** ⇒ ⇒ 它
+    // 的实际口每次启动都不一样 ⇒ ⇒ **不许写死**）⇒ ⇒ 没配 ⇒ 这一族跳过；
+    // 配了却探不通 ⇒ ⇒ **红**（不许静默跳过）。
+    final prefrontal = PrefrontalClient(baseUrl: endbrainTestUrl);
     final notifier = IdentityNotifier(client, prefrontal);
 
     final tenant = await notifier.resolveWithRetry();

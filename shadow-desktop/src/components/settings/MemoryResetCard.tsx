@@ -9,8 +9,8 @@ import {
   DialogContent,
   DialogTitle,
 } from '../ui/dialog';
-import { telencephalonClient } from '../../lib/telencephalonClient';
-import type { MemoryResetOutcome, WipeOutcome } from '../../lib/telencephalonClient';
+import { encephalonClient } from '../../lib/encephalonClient';
+import type { MemoryResetOutcome, WipeOutcome } from '../../lib/encephalonClient';
 import { useMemoryStore } from '../../stores/memoryStore';
 
 /**
@@ -31,7 +31,7 @@ import { useMemoryStore } from '../../stores/memoryStore';
  *
  * ## 为什么**服务端也要认口令**
  *
- * 界面这一格是「让人不容易误触」；端脑（`telencephalon/src/memory_reset.rs`）
+ * 界面这一格是「让人不容易误触」；端脑（`encephalon/src/memory_reset.rs`）
  * 与海马体（`hippocampus-server/src/handlers_wipe.rs`）是「让一个写坏的
  * 客户端**也**清不掉」⇒ ⇒ 两道都留着才叫「确认」。
  *
@@ -98,16 +98,16 @@ async function wipeEverything(
   tenantId: string,
   confirm: string
 ): Promise<RowOutcome> {
-  const faces = await telencephalonClient.neuron.wipeFaces(tenantId, confirm);
-  const voiceprints = await telencephalonClient.neuron.wipeVoiceprints(
+  const faces = await encephalonClient.neuron.wipeFaces(tenantId, confirm);
+  const voiceprints = await encephalonClient.neuron.wipeVoiceprints(
     tenantId,
     confirm
   );
-  const documents = await telencephalonClient.neuron.wipeDocuments(
+  const documents = await encephalonClient.neuron.wipeDocuments(
     tenantId,
     confirm
   );
-  const memory = await telencephalonClient.neuron.resetAllMemories(confirm);
+  const memory = await encephalonClient.neuron.resetAllMemories(confirm);
   return {
     ...memory,
     wiped:
@@ -176,7 +176,7 @@ export function MemoryResetCard() {
 
   /** 当前身份的租户 —— 拿不到就当场报错（**不编**）。 */
   const resolveTenant = async (): Promise<string> => {
-    const identity = await telencephalonClient.getIdentity();
+    const identity = await encephalonClient.getIdentity();
     const tenant =
       identity.identified && identity.persona ? identity.persona : 'default';
     return tenant;
@@ -187,7 +187,7 @@ export function MemoryResetCard() {
     try {
       let outcome: RowOutcome;
       if (id === 'memories') {
-        outcome = await telencephalonClient.neuron.resetAllMemories(confirm);
+        outcome = await encephalonClient.neuron.resetAllMemories(confirm);
         await refreshMemoryList();
       } else if (id === 'all') {
         const tenant = await resolveTenant();
@@ -196,11 +196,11 @@ export function MemoryResetCard() {
       } else {
         const tenant = await resolveTenant();
         if (id === 'faces') {
-          outcome = await telencephalonClient.neuron.wipeFaces(tenant, confirm);
+          outcome = await encephalonClient.neuron.wipeFaces(tenant, confirm);
         } else if (id === 'voiceprints') {
-          outcome = await telencephalonClient.neuron.wipeVoiceprints(tenant, confirm);
+          outcome = await encephalonClient.neuron.wipeVoiceprints(tenant, confirm);
         } else {
-          outcome = await telencephalonClient.neuron.wipeDocuments(tenant, confirm);
+          outcome = await encephalonClient.neuron.wipeDocuments(tenant, confirm);
         }
       }
       setRow(id, { working: false, outcome });

@@ -10,7 +10,7 @@ import '../prefrontal_client.dart';
 import '../background/background_run_provider.dart';
 import '../../l10n/current_l10n.dart';
 import '../../providers/brain_model_source_provider.dart';
-import '../../providers/telencephalon_provider.dart';
+import '../../providers/encephalon_provider.dart';
 import '../../asr_engine.dart';
 import '../../tts_engine.dart';
 import 'encephalon_mobile_service.dart';
@@ -284,7 +284,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
   /// 记下来是为了「指回外部端脑」时能放回去。
   void setAdminToken(String? token) {
     _userAdminToken = (token == null || token.isEmpty) ? null : token;
-    _ref.read(telencephalonClientProvider).setAdminToken(_userAdminToken);
+    _ref.read(encephalonClientProvider).setAdminToken(_userAdminToken);
   }
 
   EncephalonMobileNotifier(this._service, this._ref)
@@ -321,7 +321,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
     // 嵌入式大脑启动要几秒，这期间端脑 client 还指着没人监听的默认端口
     // ⇒ 请求会 connection refused。挂上门之后，**启动期间发出的第一条
     // 消息会等大脑起来**，而不是直接失败。
-    _ref.read(telencephalonClientProvider).setReadinessGate(waitUntilReady);
+    _ref.read(encephalonClientProvider).setReadinessGate(waitUntilReady);
     _init();
   }
 
@@ -369,7 +369,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
   /// 以前这个函数只查状态、查到没在跑就停在那儿 —— 于是用户必须去
   /// 「我 → 设置 → 嵌入式大脑」点一下「启动大脑」，否则移动端整条
   /// 「大脑 → 端脑 → 叶区」链路是断的（对话页会一直「初始化中…」，
-  /// 端脑 client 也还指着没人监听的 `:60080`）。
+  /// 端脑 client 也还**没有地址** —— 那时是写死的、没人监听的 `:60080`）。
   ///
   /// 现在：进程里已经在跑（App 被系统重建后进程还在）就接管它；
   /// 否则**自动启动**。用户不需要任何开关。
@@ -460,7 +460,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
         //
         //    ⇒ ⇒ 路由改成**起完再下发**（下面成功分支里那次）—— 那时端脑面
         //    已经可应答 ⇒ ⇒ 目录读得到真候选 ⇒ ⇒ 运行时注册进 neuron 的
-        //    派发表（`POST /api/telencephalon/lobes/models` ⇒
+        //    派发表（`POST /api/encephalon/lobes/models` ⇒
         //    `register_remote_llm`）⇒ ⇒ 与开机回放**同一套规则**
         //    （`resolve_provider_api_key` 按 id 从大脑目录解析 key）。
         //    ⇒ ⇒ 顺带把「槽位」也写对了：那个槽位是**进程内**的
@@ -697,7 +697,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
     String capability,
     String? model,
   ) async {
-    final client = _ref.read(telencephalonClientProvider);
+    final client = _ref.read(encephalonClientProvider);
     final notifier = _ref.read(brainModelSourceProvider.notifier);
     final routing = _ref.read(brainModelSourceProvider).routing;
 
@@ -857,7 +857,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
 
   /// 把**分档默认模型**（能力词 → 模型 id）**＋ 逐叶区覆盖**打到端脑面。
   ///
-  /// ⚠️ **它不走模型路由那条面** —— `POST /api/telencephalon/lobes/models`
+  /// ⚠️ **它不走模型路由那条面** —— `POST /api/encephalon/lobes/models`
   /// 的请求体里没有这两档 ⇒ ⇒ serde 会**静默丢掉** ⇒ ⇒ 所以单独一条面
   /// （`PUT /lobes/capability-defaults`）。
   ///
@@ -874,7 +874,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
   /// 的是同一份，不会来回摆）。读不到端脑 ⇒ 退回「只发本地」（大脑冷启时
   /// 那张表本来就是空的，发全量正是重放的本职）。
   Future<bool> _pushCapabilityDefaults() async {
-    final client = _ref.read(telencephalonClientProvider);
+    final client = _ref.read(encephalonClientProvider);
     final routing = _ref.read(brainModelSourceProvider).routing;
     var defaults = routing.capabilityDefaults;
     var lobeDefaults = routing.lobeCapabilityOverrides;
@@ -934,7 +934,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
   /// 「不在表里」= 跟随全局默认 —— 要是把每个叶区的**有效值**都塞进去，
   /// 「跟随全局」就被钉死了，改全局默认时那些叶区不会跟着变。
   Future<String?> _pushLobeModels(Map<String, dynamic> payload) async {
-    final client = _ref.read(telencephalonClientProvider);
+    final client = _ref.read(encephalonClientProvider);
     final lobeModels = <String, String?>{};
     final rawLobes = payload['lobe_models'];
     if (rawLobes is Map) {
@@ -1112,11 +1112,11 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
   /// **只改 client 自己的 baseUrl，不重建 provider 树** —— 重建会把
   /// 聊天历史等 Riverpod 状态一起丢掉。
   ///
-  /// **只动说「端脑方言」的 client**（`TelencephalonClient`）。移动端
+  /// **只动说「端脑方言」的 client**（`EncephalonClient`）。移动端
   /// 还有一个 `PrefrontalClient`，它说的是**前额叶方言**
   /// （`/api/sessions`、`/api/agents`、`/api/skills`、`/api/soul/*`、
   /// `/hippocampus/api/*`）—— 端脑面上一条都不存在（端脑是
-  /// `/shadow/v1/*` + `/api/telencephalon/*`）。把它指过来只会把
+  /// `/shadow/v1/*` + `/api/encephalon/*`）。把它指过来只会把
   /// 「连接被拒」换成「404」，反而更难排查。
   void _pointClientsAtAgentSurface(int? agentPort) {
     // ⚠️ **局域网大脑让位那一格已退场**（2026-12-04 用户裁定：局域网发现
@@ -1126,7 +1126,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
       // ⚠️⚠️ 端脑面这会儿还没起来 —— **不能**再「保持指向外部端脑」了事。
       // native `start()` 回来时端脑面经常还在 boot 途中（agentPort==0），
       // 而这条分支以前直接 return ⇒ 之后没人补跑 ⇒ client 永远停在外部
-      // 端脑 / 默认 :60080 ⇒ 大脑页整页 401 / connection refused
+      // 端脑 / 那个写死的默认口 ⇒ 大脑页整页 401 / connection refused
       // （真机 2026-11-06 实证：干净重启后大脑页红屏，uri=127.0.0.1:60080）。
       // 指向一个没人监听的端口比指向外部端脑更糟：所有调用都会
       // connection refused ⇒ ⇒ 改成后台轮询等就绪再接管（unawaited，
@@ -1136,7 +1136,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
       return;
     }
     final url = 'http://127.0.0.1:$agentPort';
-    // ⚠️ 接管交给 `TelencephalonNotifier`（**唯一的主人**）—— 它管着
+    // ⚠️ 接管交给 `EncephalonNotifier`（**唯一的主人**）—— 它管着
     // 「谁在占着端脑面」这件事 ⇒ ⇒ 配置一改就知道该不该动 client
     // ⇒ 而以前是这里直接改 client ⇒ 「配置」和「client」两个事实源
     // ⇒ 内嵌大脑一放手就把用户配的远端地址弄丢了。
@@ -1148,14 +1148,14 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
       _log.warning('端脑面已指向嵌入式大脑，但 shadow key 为空 ⇒ HTTP 面将 401');
     }
     _ref
-        .read(telencephalonProvider.notifier)
+        .read(encephalonProvider.notifier)
         .takeOverByAgentSurface(
           url,
           shadowKey: shadowKey,
           adminToken: adminToken,
         );
     // ⚠️ **门闩也要递给记忆面**（2026-11-17）——
-    // `/hippocampus/*` 归 `auto` 门（`telencephalon/src/api/door_policy.txt`）
+    // `/hippocampus/*` 归 `auto` 门（`encephalon/src/api/door_policy.txt`）
     // ⇒ ⇒ 读面要 shadow key ∪ admin token ⇒ ⇒ 而**内嵌端脑这把一定非空**
     // ⇒ ⇒ 记忆面不带 ⇒ **401** ⇒ ⇒ 本机海马体建好了也读不到
     // （失败长得像成功：海马体在、路由在、就是打不开）。
@@ -1239,10 +1239,10 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
 
   /// 大脑停掉后把 client 复原到「**配置里那个端脑**」。
   void _restoreExternalEndpoint() {
-    // ⚠️ 复原到**配置里那个**，不是 `TelencephalonClient.defaultBaseUrl`
+    // ⚠️ 复原到**配置里那个**，不是 `EncephalonClient.defaultBaseUrl`
     // （那是「没配过」的默认值）⇒ ⇒ 用户配了远端、内嵌大脑一停就被拽回
     // 本机默认 ⇒ 「配了、存了、重启后却不生效」的同一族坑。
-    _ref.read(telencephalonProvider.notifier).releaseAgentSurface();
+    _ref.read(encephalonProvider.notifier).releaseAgentSurface();
     // 同接管一族：client 的上游换回「配置那个」⇒ 目录缓存作废，
     // 下一次读按当前指针拿数据（大脑是唯一数据源，缓存不许跨上游幸存）。
     _ref.invalidate(brainProviderOptionsProvider);

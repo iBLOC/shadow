@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
 
-const { telencephalonState } = vi.hoisted(() => ({
-  telencephalonState: { connection: { baseUrl: 'http://localhost:8085' } },
+const { encephalonState } = vi.hoisted(() => ({
+  encephalonState: { connection: { baseUrl: 'http://localhost:8085' } },
 }));
 
 vi.mock('../platform', () => ({
@@ -11,12 +11,12 @@ vi.mock('../platform', () => ({
   prefrontalUrl: () => 'http://localhost:8085',
 }));
 
-vi.mock('../telencephalonClient', () => ({
-  telencephalonClient: { setBaseUrl: vi.fn() },
-  // ⚠️ 2026-12-03：client 现在**还要** `parseTelencephalonErrorCode`
+vi.mock('../encephalonClient', () => ({
+  encephalonClient: { setBaseUrl: vi.fn() },
+  // ⚠️ 2026-12-03：client 现在**还要** `parseEncephalonErrorCode`
   //   （端脑那枚数字码）⇒ ⇒ mock 少给这个导出 ⇒ ⇒ **整个模块 import 就炸**
   //   ⇒ ⇒ 那一整个文件的判据全红 ⇒ ⇒ 通形:**mock 要跟上 client 的依赖**。
-  parseTelencephalonErrorCode: (body: string): number | undefined => {
+  parseEncephalonErrorCode: (body: string): number | undefined => {
     try {
       const parsed = JSON.parse(body) as { error?: { code?: number } };
       const code = parsed?.error?.code;
@@ -27,11 +27,11 @@ vi.mock('../telencephalonClient', () => ({
   },
 }));
 
-vi.mock('../../stores/telencephalonStore', () => ({
-  useTelencephalonStore: {
+vi.mock('../../stores/encephalonStore', () => ({
+  useEncephalonStore: {
     getState: () => ({
-      connection: telencephalonState.connection,
-      setBaseUrl: (url: string) => { telencephalonState.connection.baseUrl = url; },
+      connection: encephalonState.connection,
+      setBaseUrl: (url: string) => { encephalonState.connection.baseUrl = url; },
     }),
   },
 }));
@@ -173,7 +173,7 @@ describe('PrefrontalClient task endpoints', () => {
   let mockFetch: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    telencephalonState.connection.baseUrl = 'http://localhost:8085';
+    encephalonState.connection.baseUrl = 'http://localhost:8085';
     mockFetch = vi.fn();
     global.fetch = mockFetch;
   });

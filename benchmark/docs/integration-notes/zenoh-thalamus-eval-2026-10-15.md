@@ -11,7 +11,7 @@
 ## 为什么契合（逐条对源码）
 
 1. **Rust 原生**——zenoh 核心是 Rust（与大脑栈同语言），crates.io `zenoh` crate 直接依赖
-2. **接入缝已存在**：`telencephalon/src/visual_task/frame_sources.rs` 按 URL scheme 分发
+2. **接入缝已存在**：`encephalon/src/visual_task/frame_sources.rs` 按 URL scheme 分发
    数据源（http/rtsp/a2a/local 四种已实现）——**加 `zenoh://` → ZenohFrameSource 即可**，
    与 RtspFrameSource 同套路（订阅 key expression，每消息即一帧/一样本）
 3. **丘脑角色原生映射**：
@@ -145,7 +145,7 @@ let thalamus = diencephalon::init_zenoh_thalamus(vec![
 
 ### 未做（明确 deferred）
 
-- `telencephalon` FrameSource 的 `zenoh://` scheme 分发——视频/视觉帧走
+- `encephalon` FrameSource 的 `zenoh://` scheme 分发——视频/视觉帧走
   zenoh 是独立需求（当前主线是数值传感器遥测，已由 IngestSource 覆盖）；
   需要时按 `RtspFrameSource` 同套路加 ~100 行
 - zenohd router + storage plugin 组网部署（单机 peer 模式已验证够用）
@@ -154,8 +154,8 @@ let thalamus = diencephalon::init_zenoh_thalamus(vec![
 
 ### 现有依赖链影响
 
-diencephalon 新增 zenoh 会传导到依赖它的 crate（telencephalon / prefrontal /
-移动端 Cargo 图）。已验证：telencephalon 编译通过；首次全量编译约 +7 分钟。
+diencephalon 新增 zenoh 会传导到依赖它的 crate（encephalon / prefrontal /
+移动端 Cargo 图）。已验证：encephalon 编译通过；首次全量编译约 +7 分钟。
 若后续需要「无 zenoh 构建」，建议加 feature 门（zenoh 相关模块均独立，门控可行）。
 
 ### 部署验证 2026-10-16 (v2)
@@ -179,7 +179,7 @@ diencephalon 新增 zenoh 会传导到依赖它的 crate（telencephalon / prefr
 
 **跨夜验证 2026-10-17**：5 温度值 ×5 轮 = 25 次发布，5 个进程重启
 (新端口 7802/7449) → **25/25 (100%)**，SQL 算术一致（avg 25.5）。
-prefrontal v13 (39 sessions) + telencephalon v6 (6 lobes) 跨夜运行
+prefrontal v13 (39 sessions) + encephalon v6 (6 lobes) 跨夜运行
 不需重启——zenoh 数据面 + A2A 协议栈两端独立存活。
 
 **规则事件多进程 wire 化 2026-10-18**：rule fire 现在双出口——

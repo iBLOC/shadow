@@ -3,7 +3,7 @@
 # 本轮的真机读数（设备 2106118C / 小米，干净 worktree）
 # ─────────────────────────────────────────────────────────────────────────────
 #
-# 产物：干净 worktree @ telencephalon@7556ddf + encephalon@8e880fe 编出
+# 产物：干净 worktree @ encephalon@7556ddf + encephalon@8e880fe 编出
 #   编出来那份 = APK 内那份 = 设备上那份
 #   sha256 = 4BE92B94F369B7F8AB65924D567446958F9DDB67DBF51DBB4E8146503F146817
 #
@@ -213,7 +213,7 @@ $c = Code 'POST' '/models/providers' @('Content-Type: application/json', "X-Shad
 Check '写面 仅 shadow => 401' ($c -eq 401) "got $c"
 $c = Code 'POST' "/models/providers/__probe_nonexistent__/test" @('Content-Type: application/json', "X-Admin-Token: $adminToken")
 Check '写面 admin => 不是 401（门开了）' ($c -ne 401) "got $c"
-$c = Code 'POST' '/api/telencephalon/chat/completions' @('Content-Type: application/json')
+$c = Code 'POST' '/api/encephalon/chat/completions' @('Content-Type: application/json')
 Check '主人面 无凭据 => 401' ($c -eq 401) "got $c"
 
 Write-Output '=== 4. A2UI：叶区诚实性 + 文案本地化 ==='

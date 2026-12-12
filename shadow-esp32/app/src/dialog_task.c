@@ -58,11 +58,21 @@
 
 LOG_MODULE_REGISTER(shadow_dialog, CONFIG_SHADOW_ESP32_LOG_LEVEL);
 
-#ifndef CONFIG_SHADOW_TELENCEPHALON_HOST
-#define CONFIG_SHADOW_TELENCEPHALON_HOST "telencephalon.local"
+/* ⚠️ 2026-12-12（端脑并入大脑仓）：**宏名**改新 ⇒ ⇒ 旧宏**回退**保留
+ *    （旧 prj.conf / 旧 overlay 仍能生效 ⇒ ⇒ 不打断已烧录设备的配置面）。 */
+#ifndef CONFIG_SHADOW_ENCEPHALON_HOST
+#ifdef CONFIG_SHADOW_TELENCEPHALON_HOST
+#define CONFIG_SHADOW_ENCEPHALON_HOST CONFIG_SHADOW_TELENCEPHALON_HOST
+#else
+#define CONFIG_SHADOW_ENCEPHALON_HOST "telencephalon.local"
 #endif
-#ifndef CONFIG_SHADOW_TELENCEPHALON_PORT
-#define CONFIG_SHADOW_TELENCEPHALON_PORT 60080
+#endif
+#ifndef CONFIG_SHADOW_ENCEPHALON_PORT
+#ifdef CONFIG_SHADOW_TELENCEPHALON_PORT
+#define CONFIG_SHADOW_ENCEPHALON_PORT CONFIG_SHADOW_TELENCEPHALON_PORT
+#else
+#define CONFIG_SHADOW_ENCEPHALON_PORT 60080
+#endif
 #endif
 #ifndef CONFIG_SHADOW_MODALITY
 #define CONFIG_SHADOW_MODALITY "voice"
@@ -201,8 +211,8 @@ static void dialog_task_fn(void *p1, void *p2, void *p3)
         return;
     }
 
-    int ws = shadow_ws_connect(CONFIG_SHADOW_TELENCEPHALON_HOST,
-                                CONFIG_SHADOW_TELENCEPHALON_PORT, path);
+    int ws = shadow_ws_connect(CONFIG_SHADOW_ENCEPHALON_HOST,
+                                CONFIG_SHADOW_ENCEPHALON_PORT, path);
     if (ws < 0) {
         LOG_ERR("ws connect failed: %d", ws);
         return;

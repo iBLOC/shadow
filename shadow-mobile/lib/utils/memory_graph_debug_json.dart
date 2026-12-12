@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../services/telencephalon/telencephalon_client.dart';
+import '../services/encephalon/encephalon_client.dart';
 
 /// 图谱面的**调试 JSON** —— 「复制为 JSON」按钮（记忆中心 · 本体记忆 · 图）
 /// 把这一份丢进剪贴板，真机上取证用。

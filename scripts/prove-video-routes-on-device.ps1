@@ -140,10 +140,10 @@ function Probe($name, $method, $path, $body) {
 function Sig($p) { return ("" + $p.Status + '/' + $p.BodyLen) }
 
 Say '--- 四条探针（正控 ＋ 两条视频路由 ＋ 一条负控）---'
-$pos    = Probe 'positive-control'  'GET'  '/api/telencephalon/lobes/capability-defaults' $null
-$create = Probe 'video-create' 'POST' '/api/telencephalon/videos/generations' '{"prompt":"probe video route","model":"MiniMax-H3"}'
-$query  = Probe 'video-query'  'GET'  '/api/telencephalon/videos/generations/probe-nonexistent-task-id?model=MiniMax-H3' $null
-$neg    = Probe 'video-negative-control' 'GET' '/api/telencephalon/videos/definitely-not-a-route' $null
+$pos    = Probe 'positive-control'  'GET'  '/api/encephalon/lobes/capability-defaults' $null
+$create = Probe 'video-create' 'POST' '/api/encephalon/videos/generations' '{"prompt":"probe video route","model":"MiniMax-H3"}'
+$query  = Probe 'video-query'  'GET'  '/api/encephalon/videos/generations/probe-nonexistent-task-id?model=MiniMax-H3' $null
+$neg    = Probe 'video-negative-control' 'GET' '/api/encephalon/videos/definitely-not-a-route' $null
 
 Say ''
 $negSig = Sig $neg

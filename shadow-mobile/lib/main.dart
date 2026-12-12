@@ -22,7 +22,7 @@ import 'providers/chat_provider.dart';
 import 'providers/brain_model_source_provider.dart';
 import 'theme/astryx_bridge.dart';
 import 'services/encephalon/encephalon_mobile_provider.dart';
-import 'providers/telencephalon_provider.dart';
+import 'providers/encephalon_provider.dart';
 import 'providers/visual_task_monitor_provider.dart';
 import 'services/reminder_inbox.dart';
 import 'services/asr_self_test_binding.dart';
@@ -87,8 +87,8 @@ void main() async {
 
   // 嵌入式大脑**默认启动** —— 用户不需要去「我 → 设置 → 嵌入式大脑」
   // 点「启动大脑」。以前那一步是必须的：不点，整条「大脑 → 端脑 → 叶区」
-  // 链路在移动端就是断的（对话页永远「初始化中…」，端脑 client 也还指着
-  // 没人监听的 `:60080`）。
+  // 链路在移动端就是断的（对话页永远「初始化中…」，端脑 client 也还
+  // **没有地址** —— 那时是写死的、没人监听的 `:60080`）。
   //
   // 放在 runApp 之后：启动要读本地模型配置（SQLite），别挡住首屏。
   container.read(encephalonMobileProvider.notifier).ensureStarted();
@@ -137,7 +137,7 @@ void main() async {
   // ⚠️ 送不出去（**常驻服务没开** ⇒ ⇒ 系统通知这条路走不通）⇒ ⇒ **不确认**
   // ⇒ ⇒ 提醒**留在端脑的待办里** ⇒ ⇒ 下个周期再送 ⇒ ⇒ 绝不确认掉一条用户
   // 没看到的提醒。
-  final reminderClient = container.read(telencephalonClientProvider);
+  final reminderClient = container.read(encephalonClientProvider);
   ReminderInbox(
     baseUrl: () => reminderClient.baseUrl,
     shadowKey: () => reminderClient.apiKey,

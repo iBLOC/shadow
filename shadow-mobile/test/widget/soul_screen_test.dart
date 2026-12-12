@@ -5,12 +5,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/screens/soul_screen.dart';
 import 'package:shadow_mobile/services/soul_service.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'test_helper.dart';
 
 class MockSoulService extends SoulService {
   // ⚠️ **端脑 client**（2026-12-03 路由归属那一刀）—— 这一族改指端脑了。
-  MockSoulService() : super(client: TelencephalonClient());
+  MockSoulService() : super(client: EncephalonClient());
 
   @override
   Future<String?> getCurrentSoul(String agentId) async {

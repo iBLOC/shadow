@@ -1,7 +1,7 @@
 /**
  * 「读面的凭据集合必须与门形一致」—— 桌面端这一侧的**判据**。
  *
- * ⚠️ 门形（判据源 `telencephalon/src/api/door_policy.txt`）：读门 =
+ * ⚠️ 门形（判据源 `encephalon/src/api/door_policy.txt`）：读门 =
  * **影子锁 ∪ admin token**（任一把就开 ⇒ 实现
  * `security/api_key.rs::verify_read_credential`）。
  *
@@ -26,11 +26,11 @@ vi.mock('../adminToken', () => ({
 // ⚠️ platform —— client 会 import 它的 `isTauri`（health 的 Tauri 分支要真）。
 vi.mock('../platform', () => ({
   isTauri: () => true,
-  prefrontalUrl: () => 'http://telencephalon.test',
+  prefrontalUrl: () => 'http://encephalon.test',
 }));
 
 import { readDoorHeaders } from '../readDoorHeaders';
-import { telencephalonClient } from '../telencephalonClient';
+import { encephalonClient } from '../encephalonClient';
 
 /** 请求头里那两把钥匙（只数那两把）。 */
 function credsOf(headers: Record<string, string>): string[] {
@@ -47,8 +47,8 @@ function headersOf(fetchMock: ReturnType<typeof vi.fn>, n = 0): Record<string, s
 
 beforeEach(() => {
   adminState.token = undefined;
-  telencephalonClient.setApiKey('');
-  telencephalonClient.setBaseUrl('http://telencephalon.test');
+  encephalonClient.setApiKey('');
+  encephalonClient.setBaseUrl('http://encephalon.test');
 });
 
 afterEach(() => {
@@ -88,7 +88,7 @@ describe('读门的凭据集合（= 门形）', () => {
 
   it('⑥ client 的 health（读面）递两把', async () => {
     adminState.token = 'admin-1';
-    telencephalonClient.setApiKey('sk-1');
+    encephalonClient.setApiKey('sk-1');
     const fetchMock = vi.fn(async () => ({
       ok: true,
       status: 200,
@@ -96,14 +96,14 @@ describe('读门的凭据集合（= 门形）', () => {
     }));
     vi.stubGlobal('fetch', fetchMock);
 
-    await telencephalonClient.health();
+    await encephalonClient.health();
 
     expect(credsOf(headersOf(fetchMock))).toEqual(['X-Admin-Token', 'X-Shadow-Key']);
   });
 
   it('⑦ client 的 request()（读面）递两把', async () => {
     adminState.token = 'admin-1';
-    telencephalonClient.setApiKey('sk-1');
+    encephalonClient.setApiKey('sk-1');
     const fetchMock = vi.fn(async () => ({
       ok: true,
       status: 200,
@@ -111,7 +111,7 @@ describe('读门的凭据集合（= 门形）', () => {
     }));
     vi.stubGlobal('fetch', fetchMock);
 
-    await telencephalonClient.listProviders();
+    await encephalonClient.listProviders();
 
     expect(credsOf(headersOf(fetchMock))).toEqual(['X-Admin-Token', 'X-Shadow-Key']);
   });

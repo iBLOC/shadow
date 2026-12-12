@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import 'shadow_key.dart';
 
@@ -13,7 +13,7 @@ import 'shadow_key.dart';
 /// ## 要证明的是什么
 ///
 /// Android 进程**设不了环境变量**（zygote 决定、宿主注入不了）⇒ 手机上的
-/// 端脑**没有配置文件** ⇒ `telencephalon.shadow.api_key` 取默认 `""` ⇒
+/// 端脑**没有配置文件** ⇒ `encephalon.shadow.api_key` 取默认 `""` ⇒
 /// `require_shadow_key` **全部放行** ⇒ 同一台设备上**任何别的 App** 都能打
 /// 这张面，包括 `POST /shadow/v1/identity`（导入账号 ⇒ **换掉「这台机器是谁」**
 /// ⇒ 记忆改写进另一个人格、而且**不报错**）。
@@ -130,7 +130,7 @@ void main() {
   });
 
   test('App 自己的客户端带上 key ⇒ 能读到身份（客户端这条路没被自己堵死）', () async {
-    final client = TelencephalonClient(baseUrl: 'http://127.0.0.1:$agentPort');
+    final client = EncephalonClient(baseUrl: 'http://127.0.0.1:$agentPort');
     client.setApiKey(key);
     final identity = await client.getIdentity();
     expect(identity.identified, isTrue);

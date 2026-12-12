@@ -159,7 +159,7 @@ struct ResponseMessage {
 - 端脑 client.rs 已修 v0.2 wire 全部一致
 - 端脑 extract_skill 兼容 3 种 metadata 路径
 - prefrontal 旧 `register_with_encephalon` 路径 404（synapse client 用的路径
-  不存在）——直接用 `POST /api/telencephalon/admin/agents/register` curl
+  不存在）——直接用 `POST /api/encephalon/admin/agents/register` curl
   注册即可
 - deepseek 静默把 `deepseek-chat` → `deepseek-flash` 映射（`/v1/chat/completions`），prefrontal provider 必须用 `serde_json::Value` 而非结构体
 

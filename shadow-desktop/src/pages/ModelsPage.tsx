@@ -17,8 +17,8 @@ import type { ModelProvider } from '../components/business/AddProviderModal/type
 import { isTauri } from '../lib/platform';
 import {
   neuronCatalogOnDisk,
-  telencephalonClient,
-} from '../lib/telencephalonClient';
+  encephalonClient,
+} from '../lib/encephalonClient';
 import { adminHeaders } from '../lib/adminToken';
 // ⚠️ **百分比只有一把尺** —— 与模型卡／本机引擎面板共用同一份口径。
 import { pullPercent } from '../lib/pullPercent';
@@ -253,7 +253,7 @@ export function ModelsPage() {
 }
 
 /**
- * Tauri mode: the telencephalon `/models/providers` CRUD this tab used is gone
+ * Tauri mode: the encephalon `/models/providers` CRUD this tab used is gone
  * (sidecar replaced by the embedded encephalon). Cloud provider management
  * — including preset picking, API keys and per-provider model fetching —
  * lives in ProvidersPage now.
@@ -307,7 +307,7 @@ function CloudProvidersTab({
       // admin 门后面（**没配 token ⇒ fail-closed**）。
       // ⇒ 拿不到钥匙时**就不带那个头**（端脑回 401，说人话）——
       // 绝不塞一个空值头（空串与空串 `ct_eq` 相等 ⇒ 等于带对了）。
-      const BRAIN_BASE = telencephalonClient.getBaseUrl();
+      const BRAIN_BASE = encephalonClient.getBaseUrl();
       const response = await fetch(`${BRAIN_BASE}/models/providers`, {
         headers: await adminHeaders(),
       });
@@ -325,7 +325,7 @@ function CloudProvidersTab({
 
   const handleDeleteProvider = async (id: string) => {
     try {
-      const BRAIN_BASE = telencephalonClient.getBaseUrl();
+      const BRAIN_BASE = encephalonClient.getBaseUrl();
       await fetch(`${BRAIN_BASE}/models/providers/${id}`, {
         method: 'DELETE',
         headers: await adminHeaders(),
@@ -338,7 +338,7 @@ function CloudProvidersTab({
 
   const handleDeleteModel = async (providerId: string, modelId: string) => {
     try {
-      const BRAIN_BASE = telencephalonClient.getBaseUrl();
+      const BRAIN_BASE = encephalonClient.getBaseUrl();
       await fetch(`${BRAIN_BASE}/models/${providerId}/${modelId}`, {
         method: 'DELETE',
         headers: await adminHeaders(),
@@ -353,7 +353,7 @@ function CloudProvidersTab({
     setTestingConnection(provider.id);
     setConnectionStatus(prev => ({ ...prev, [provider.id]: null }));
     try {
-      const BRAIN_BASE = telencephalonClient.getBaseUrl();
+      const BRAIN_BASE = encephalonClient.getBaseUrl();
       const response = await fetch(`${BRAIN_BASE}/models/providers/${provider.id}/test`, {
         method: 'POST',
         headers: await adminHeaders(),
@@ -531,11 +531,11 @@ function LocalEngineTab() {
     setLoading(true);
     setError(null);
     try {
-      const BRAIN_BASE = telencephalonClient.getBaseUrl();
+      const BRAIN_BASE = encephalonClient.getBaseUrl();
       const r = await fetch(`${BRAIN_BASE}/v1/models?engine=${activeType}`, {
         // ⚠️ **门罩住整张面**（2026-11-03）⇒ ⇒ `/v1/*` 现在也在门型表管辖内
         // ⇒ ⇒ 不递钥匙就是 401 ⇒ ⇒ 带读门的全部钥匙（影子锁 ∪ admin token）。
-        headers: await telencephalonClient.readHeaders(),
+        headers: await encephalonClient.readHeaders(),
       });
       if (r.status === 404) { setModels([]); return; }
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -561,13 +561,13 @@ function LocalEngineTab() {
       const bareId = modelId.startsWith(`${engine}/`)
         ? modelId.slice(engine.length + 1)
         : modelId;
-      const BRAIN_BASE = telencephalonClient.getBaseUrl();
+      const BRAIN_BASE = encephalonClient.getBaseUrl();
       const r = await fetch(
         `${BRAIN_BASE}/v1/models/${engine}/${encodeURIComponent(bareId)}`,
         {
           method: 'DELETE',
           // ⚠️ 删模型是**写操作** ⇒ ⇒ 落写门（admin）⇒ ⇒ 必须带 admin token。
-          headers: await telencephalonClient.readHeaders(),
+          headers: await encephalonClient.readHeaders(),
         },
       );
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -583,9 +583,9 @@ function LocalEngineTab() {
   // when neuron isn't running instead of erroring every interval.
   const refreshJobs = useCallback(async (): Promise<boolean> => {
     try {
-      const BRAIN_BASE = telencephalonClient.getBaseUrl();
+      const BRAIN_BASE = encephalonClient.getBaseUrl();
       const r = await fetch(`${BRAIN_BASE}/v1/models/pull`, {
-        headers: await telencephalonClient.readHeaders(),
+        headers: await encephalonClient.readHeaders(),
       });
       if (!r.ok) return false;
       const body = await r.json();
@@ -673,10 +673,10 @@ function LocalEngineTab() {
 
   const cancelJob = async (jobId: string) => {
     try {
-      const BRAIN_BASE = telencephalonClient.getBaseUrl();
+      const BRAIN_BASE = encephalonClient.getBaseUrl();
       await fetch(`${BRAIN_BASE}/v1/models/pull/${jobId}`, {
           method: 'DELETE',
-          headers: await telencephalonClient.readHeaders(),
+          headers: await encephalonClient.readHeaders(),
         });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -838,13 +838,13 @@ function LocalEngineTab() {
             const target = downloadTarget;
             setDownloadTarget(null);
             try {
-              const BRAIN_BASE = telencephalonClient.getBaseUrl();
+              const BRAIN_BASE = encephalonClient.getBaseUrl();
               const r = await fetch(`${BRAIN_BASE}/v1/models/pull`, {
                 method: 'POST',
                 // ⚠️ 触发下载是**写操作** ⇒ ⇒ 落写门（admin）⇒ ⇒ 带 admin token。
                 headers: {
                   'Content-Type': 'application/json',
-                  ...(await telencephalonClient.readHeaders()),
+                  ...(await encephalonClient.readHeaders()),
                 },
                 body: JSON.stringify({
                   id: target.id.split('/').pop() || target.id,

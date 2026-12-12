@@ -22,7 +22,7 @@
 #   · 都没有 ⇒ ⇒ **响亮地拒**（不许悄悄编出一个没有记忆系统的 .so）。
 #
 # ⚠️ 而且还要看它**真的把记忆面挂上去**吗（`FaceContent::Full`）——
-#   「编进去了」≠「挂上去了」⇒ ⇒ 旧档恒 `EndbrainPlusNeuron` ⇒ ⇒ 记忆面 404。
+#   「编进去了」≠「挂上去了」⇒ ⇒ 旧档恒 `EncephalonPlusNeuron` ⇒ ⇒ 记忆面 404。
 #
 # 用法：
 #   bash scripts/build-android-ci.sh
@@ -54,12 +54,12 @@ elif grep -qE '^mobile[[:space:]]*=' "$CARGO_MANIFEST" && grep -qE '^hippocampus
 fi
 [ -n "$FEATURES" ] || die "这份 encephalon **没有**带海马体的移动档（mobile-memory / mobile+hippocampus 都找不到）⇒ ⇒ 编出来的 .so 没有记忆系统 ⇒ ⇒ 停下。"
 
-# ⚠️ 「编进去了」≠「挂上去了」——旧档恒 FaceContent::EndbrainPlusNeuron
+# ⚠️ 「编进去了」≠「挂上去了」——旧档恒 FaceContent::EncephalonPlusNeuron
 #    ⇒ ⇒ 记忆面 404 ⇒ ⇒ 而 APK 看着正常 ⇒ ⇒ 失败长得像成功。
 MOB_RS="$ENCEPHALON_DIR/src/mobile/mod.rs"
 if [ -f "$MOB_RS" ]; then
   if ! grep -q 'FaceContent::Full' "$MOB_RS"; then
-    die "这份 encephalon 的 src/mobile/mod.rs **没有** FaceContent::Full ⇒ ⇒ 它**不挂** /hippocampus 面 ⇒ ⇒ 装上去记忆面永远是 404 ⇒ ⇒ **把 release.yml 里的 encephalon pin 钉到更新的 commit**（2026-11-05 那一版恒 EndbrainPlusNeuron）"
+    die "这份 encephalon 的 src/mobile/mod.rs **没有** FaceContent::Full ⇒ ⇒ 它**不挂** /hippocampus 面 ⇒ ⇒ 装上去记忆面永远是 404 ⇒ ⇒ **把 release.yml 里的 encephalon pin 钉到更新的 commit**（2026-11-05 那一版恒 EncephalonPlusNeuron）"
   fi
 fi
 

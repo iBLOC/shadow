@@ -72,8 +72,8 @@ export function brainStartupMessageOf(inputs: BrainStartupInputs): string | null
     return (
       face.error ??
       (face.state === 'conflict'
-        ? `endbrain face ${face.addr} is held by another process`
-        : `endbrain face ${face.addr} failed to bind`)
+        ? `encephalon face ${face.addr} is held by another process`
+        : `encephalon face ${face.addr} failed to bind`)
     );
   }
   return inputs.probe.message;

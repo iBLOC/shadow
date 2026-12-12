@@ -5,7 +5,7 @@
  *
  * CI 上「Playwright E2E」那一步**从来没跑绿过** ⇒ ⇒ 本机复现拿到第一因：
  * 端脑的**意图分类**调用要大脑回**一个 JSON 对象**
- * （`telencephalon/src/lobes/intent.rs` 的 `parse_intent_json`），
+ * （`encephalon/src/lobes/intent.rs` 的 `parse_intent_json`），
  * 而 mock 上游**固定回一句散文** ⇒ ⇒ 端脑报
  * `the brain did not return intent JSON` ⇒ ⇒ 502 ⇒ ⇒ 对话历史恒 0
  * ⇒ ⇒ `business-flow-ui.spec.ts` 的「多轮对话验证 history 累积」与

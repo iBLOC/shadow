@@ -8,7 +8,7 @@
  * ⚠️ 端脑对「这台大脑一个 ASR 引擎都没注册」回的是 **503** ＋
  * `NoRegisteredModel: register at least one ASR model`
  * ⇒ ⇒ 旧版桌面端把**原始 JSON 整段**甩给用户
- * （`telencephalon 503: {"error":{"code":5002,...}}`）
+ * （`encephalon 503: {"error":{"code":5002,...}}`）
  * ⇒ ⇒ 一个**配置缺口**长成了**服务故障**
  * ⇒ ⇒ 用户会去查网络／端口／钥匙 ⇒ ⇒ 真因在「这台大脑还没装语音识别引擎」。
  *

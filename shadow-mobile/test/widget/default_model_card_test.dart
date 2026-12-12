@@ -6,9 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/providers/brain_model_source_provider.dart';
-import 'package:shadow_mobile/providers/telencephalon_provider.dart';
+import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/services/database/app_settings.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/widgets/brain/capability_default_section.dart';
 import 'package:shadow_mobile/widgets/brain/default_model_card.dart';
 import 'package:shadow_mobile/widgets/brain/lobe_capability_row.dart';
@@ -81,7 +81,7 @@ void main() {
   );
 
   /// 当前那张卡用的假 client（[buildCard] 里现建，用例改它的「端脑当前值」）。
-  _FakeTelencephalonClient? fakeClient;
+  _FakeEncephalonClient? fakeClient;
   _FakeAppSettings? fakeSettings;
 
   Widget buildCard({
@@ -98,7 +98,7 @@ void main() {
     bool failDefaultsRead = false,
   }) {
     mockChannel();
-    fakeClient = _FakeTelencephalonClient()
+    fakeClient = _FakeEncephalonClient()
       ..serverDefaults = serverDefaults
       ..serverLobeDefaults = serverLobeDefaults
       ..failCapabilityDefaultsRead = failDefaultsRead
@@ -144,7 +144,7 @@ void main() {
         // 存进 [fakeSettings] —— 有用例要核「本地副本到底存了哪一份」。
         appSettingsRepositoryProvider.overrideWithValue(fakeSettings!),
         // 端脑 client 换假的 —— 下发路由与分档默认都不真发 HTTP。
-        telencephalonClientProvider.overrideWithValue(fakeClient!),
+        encephalonClientProvider.overrideWithValue(fakeClient!),
       ],
       child: const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -999,8 +999,8 @@ void main() {
 
 /// 假的端脑 client —— 下发路由与分档默认都是纯本地的，
 /// 不该在 widget 测试里真发 HTTP。
-class _FakeTelencephalonClient extends TelencephalonClient {
-  _FakeTelencephalonClient() : super(baseUrl: 'http://127.0.0.1:1');
+class _FakeEncephalonClient extends EncephalonClient {
+  _FakeEncephalonClient() : super(baseUrl: 'http://127.0.0.1:1');
 
   @override
   Future<List<RegisteredProvider>> listProviders() async => const [];
@@ -1134,7 +1134,7 @@ class _FakeTelencephalonClient extends TelencephalonClient {
   }
 }
 
-/// 最后一次下发到分档默认面的负载（`_FakeTelencephalonClient` 记录）。
+/// 最后一次下发到分档默认面的负载（`_FakeEncephalonClient` 记录）。
 Map<String, dynamic>? lastCapabilityDefaultsPushed;
 
 /// 内存版的 App 设置仓储（大脑模型来源落盘）。

@@ -40,7 +40,7 @@
  *
  * ## 为什么是**纯函数**
  *
- * 桌面端那一页**零判据覆盖**（一千多行，直接读 `telencephalonClient`）⇒ ⇒
+ * 桌面端那一页**零判据覆盖**（一千多行，直接读 `encephalonClient`）⇒ ⇒
  * 逻辑落在这里才能逐条钉住；移动端有一份**逐字同口径**的 Dart 版
  * （`shadow-mobile/lib/chat/chat_turn_control.dart`）⇒ ⇒ 两端判据跑同一条规则。
  */

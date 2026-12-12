@@ -4,7 +4,7 @@
  *
  * ## 为什么要有这个闸
  *
- * 端脑面（telencephalon 的 router 合集）上还有**约 30 张没上锁**的 router
+ * 端脑面（encephalon 的 router 合集）上还有**约 30 张没上锁**的 router
  * （见 `docs/superpowers/architecture/2026-10-31-agent-surface-endpoint-lock-matrix.md`）。
  * ⇒ 「这张面绑在哪儿」和「这张面锁没锁」是**乘积关系**：
  * **门锁上了但门对着局域网开着 = 没锁。**
@@ -23,7 +23,7 @@
  * - `Ipv4Addr::UNSPECIFIED` / `Ipv6Addr::UNSPECIFIED` —— 通配地址的惯用写法。
  *
  * ⇒ 宽绑定只能通过**配置/命令行**显式表达（`--bind 0.0.0.0`、
- * `TELENCEPHALON_BIND=0.0.0.0`），不能藏在源码里当默认。
+ * `ENCEPHALON_BIND=0.0.0.0`），不能藏在源码里当默认。
  *
  * ## 逃生阀
  *
@@ -88,7 +88,7 @@ function printHelp() {
     [
       '用法: node scripts/check-bind-exposure.mjs [选项]',
       '',
-      '  --source <dir>   端脑仓根目录（默认 <repo>/../telencephalon）',
+      '  --source <dir>   端脑仓根目录（默认 <repo>/../encephalon）',
       '  --brain <dir>    大脑仓根目录（默认 <repo>/../encephalon）',
       '  --desktop <dir>  桌面端仓根目录（默认 <repo>/shadow-desktop）',
       '  --lobes         额外扫**叶区**那一档（杏仁核/颞叶/枕叶/顶叶 + synapse 库默认）',
@@ -102,7 +102,7 @@ function printHelp() {
 
 function parseArgs(argv) {
   const opts = {
-    source: sibling(REPO, 'telencephalon'),
+    source: sibling(REPO, 'encephalon'),
     brain: sibling(REPO, 'encephalon'),
     desktop: join(REPO, 'shadow-desktop'),
     lobes: false,
@@ -441,7 +441,7 @@ function main() {
   }
 
   const targets = [
-    { label: 'telencephalon', root: join(opts.source, 'src'), display: opts.source },
+    { label: 'encephalon', root: join(opts.source, 'src'), display: opts.source },
     { label: 'encephalon', root: join(opts.brain, 'src'), display: opts.brain },
     {
       label: 'shadow-desktop',
@@ -522,7 +522,7 @@ function main() {
     console.error(`      ${h.text}`);
   }
   console.error('');
-  console.error('   要暴露到局域网 ⇒ 走配置/命令行（--bind / TELENCEPHALON_BIND），');
+  console.error('   要暴露到局域网 ⇒ 走配置/命令行（--bind / ENCEPHALON_BIND），');
   console.error('   不要把通配地址写进源码当默认。');
   if (!opts.lobes) {
     console.error('   （叶区那一档默认不扫 ⇒ 要一起查请显式加 `--lobes`。）');

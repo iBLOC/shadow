@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import '../telencephalon/telencephalon_client.dart';
+import '../encephalon/encephalon_client.dart';
 
 class AgentSettings {
   final String id;
@@ -17,7 +17,7 @@ class AgentSettings {
 
   /// 叶区种类（端脑登记表自报：`native` ／ prompt agent）。
   ///
-  /// ⚠️ 模型覆盖（`POST /api/telencephalon/lobes/models` 的 lobe_models）
+  /// ⚠️ 模型覆盖（`POST /api/encephalon/lobes/models` 的 lobe_models）
   /// 按**原生叶区名**路由 ⇒ ⇒ 界面只给原生叶区出「模型覆盖」下拉，
   /// prompt agent 不给一个静默无效的选项。
   final String kind;
@@ -42,7 +42,7 @@ class AgentSettings {
 
   /// 从**端脑的叶区记录**建一个 agent 设置。
   ///
-  /// ⚠️ 判据源：`telencephalon/src/api/shadow.rs` → `lobe_to_json`
+  /// ⚠️ 判据源：`encephalon/src/api/shadow.rs` → `lobe_to_json`
   /// （端脑 `/shadow/v1/agents` 的每一项）。
   factory AgentSettings.fromLobe(LobeInfo lobe, {String? defaultAgent}) {
     final config = lobe.config;

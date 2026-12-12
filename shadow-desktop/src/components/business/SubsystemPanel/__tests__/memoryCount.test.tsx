@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { SubsystemPanel } from '../SubsystemPanel';
 import { useSubsystemStore } from '../../../../stores/subsystemStore';
-import type { HippocampusStats } from '../../../../lib/telencephalonClient';
+import type { HippocampusStats } from '../../../../lib/encephalonClient';
 
 // ⚠️ stub 还原纪律：不还原会泄漏给同 worker 的后续文件。
 afterEach(() => {

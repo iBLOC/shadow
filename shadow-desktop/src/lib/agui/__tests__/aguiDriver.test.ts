@@ -214,7 +214,7 @@ describe('AguiDriver', () => {
     const { driver } = makeDriver([
       {
         chunks: [
-          'data:{"type":"CUSTOM","name":"telencephalon_tool_result","value":{"agent":"a1","name":"get_weather","result":"晴","toolCallId":"tc7"}}\n\n',
+          'data:{"type":"CUSTOM","name":"encephalon_tool_result","value":{"agent":"a1","name":"get_weather","result":"晴","toolCallId":"tc7"}}\n\n',
           'data:{"type":"RUN_FINISHED","threadId":"t","runId":"r1"}\n\n',
         ],
       },

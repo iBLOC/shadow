@@ -9,15 +9,15 @@ vi.mock('../adminToken', () => ({
   __resetAdminTokenCache: () => {},
 }));
 
-describe('TelencephalonClient flow API', () => {
+describe('EncephalonClient flow API', () => {
   let mockFetch: ReturnType<typeof vi.fn>;
-  let client: import('../telencephalonClient').TelencephalonClient;
+  let client: import('../encephalonClient').EncephalonClient;
 
   beforeEach(async () => {
     mockFetch = vi.fn();
     global.fetch = mockFetch;
-    const { TelencephalonClient } = await import('../telencephalonClient');
-    client = new TelencephalonClient({ baseUrl: 'http://localhost:60080' });
+    const { EncephalonClient } = await import('../encephalonClient');
+    client = new EncephalonClient({ baseUrl: 'http://localhost:60080' });
   });
 
   afterEach(() => {

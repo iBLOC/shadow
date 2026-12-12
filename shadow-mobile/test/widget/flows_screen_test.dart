@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/generated/l10n/app_localizations.dart';
 import 'package:shadow_mobile/providers/flow_provider.dart';
 import 'package:shadow_mobile/screens/flows_screen.dart';
-import 'package:shadow_mobile/services/telencephalon/telencephalon_client.dart';
+import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import 'test_helper.dart';
 
@@ -67,7 +67,7 @@ void main() {
     // 它的本意（这条判据本来就叫「i18n updated」⇒ ⇒ 它就是**跟着文案走**
     // 的那一条）。
     //
-    // ⚠️ 文案为什么从「Telencephalon Flows」变成「Brain Flows」⇒ ⇒ 用户
+    // ⚠️ 文案为什么从「Encephalon Flows」变成「Brain Flows」⇒ ⇒ 用户
     // 看到的界面不该出现内部架构名「端脑」⇒ ⇒ 产品名是「大脑」（见台账
     // U+354E 条那一族）。
     await tester.pumpAndSettle();
@@ -80,16 +80,16 @@ void main() {
     expect(find.text('Drafts'), findsOneWidget);
   });
 
-  testWidgets('empty state copy says "registered in telencephalon"', (tester) async {
+  testWidgets('empty state copy says "registered in encephalon"', (tester) async {
     await pumpFlowsScreen(tester);
     // Flows are empty in stub; the empty state copy must use the new wording.
     expect(
-      find.textContaining('No flows registered in telencephalon'),
+      find.textContaining('No flows registered in encephalon'),
       findsOneWidget,
     );
   });
 
-  testWidgets('telencephalonFlows i18n key resolves to new telencephalon value (zh)',
+  testWidgets('encephalonFlows i18n key resolves to new encephalon value (zh)',
       (tester) async {
     await pumpWidgetForTest(
       tester,
@@ -112,6 +112,6 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text(l10nOf(tester).telencephalonFlows), findsOneWidget);
+    expect(find.text(l10nOf(tester).encephalonFlows), findsOneWidget);
   });
 }

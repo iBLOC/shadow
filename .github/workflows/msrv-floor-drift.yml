@@ -4,7 +4,7 @@ name: MSRV Floor Drift
 #
 #   2026-11-11 实测（父仓 16 个 Rust 仓）：
 #     · 14 个兄弟仓 ＋ 本仓桌面端（自报 **1.95**）＋ benchmark ⇒ ⇒ 地板取值 **1.94 / 1.95**；
-#     · 跨仓 **path 依赖边 24 条**（telencephalon→synapse/prefrontal/neuron/hippocampus/diencephalon ...、
+#     · 跨仓 **path 依赖边 24 条**（encephalon→synapse/prefrontal/neuron/hippocampus/diencephalon ...、
 #       shadow-desktop→encephalon/synapse ...）⇒ ⇒ **每条边的消费者承诺都 ≥ 提供者承诺** ⇒ ⇒ 绿。
 #
 # ⚠️ **它与既有那几把尺子量的是正交的两件事**（别混）：

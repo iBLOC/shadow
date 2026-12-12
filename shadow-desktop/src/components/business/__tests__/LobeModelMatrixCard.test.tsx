@@ -22,13 +22,13 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { LobeModelMatrixCard } from '../LobeModelMatrixCard';
 import {
-  telencephalonClient,
+  encephalonClient,
   type BrainModelDefaults,
   type CapabilityDefaultsView,
   type LobeModelSlotSpec,
   type LobeRoutingView,
   type ModelProvider,
-} from '../../../lib/telencephalonClient';
+} from '../../../lib/encephalonClient';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -40,7 +40,7 @@ afterEach(() => {
 
 /**
  * ⚠️ **夹具 = 真线上形状**（键叫 `type`；叶区与槽位逐字对
- * `telencephalon/src/lobes/model_slots.rs` 的表）。
+ * `encephalon/src/lobes/model_slots.rs` 的表）。
  */
 const lobes: LobeModelSlotSpec[] = [
   {
@@ -270,20 +270,20 @@ function mockBackend(over: Partial<{
   // 候选里才有本机模型 ⇒ ⇒ 「枕叶那一格」才判得到。
   providers: ModelProvider[];
 }> = {}) {
-  vi.spyOn(telencephalonClient, 'getLobeModelSlots').mockResolvedValue(
+  vi.spyOn(encephalonClient, 'getLobeModelSlots').mockResolvedValue(
     over.lobes ?? lobes,
   );
-  vi.spyOn(telencephalonClient, 'getLobeRouting').mockResolvedValue(
+  vi.spyOn(encephalonClient, 'getLobeRouting').mockResolvedValue(
     over.routing ?? routing,
   );
-  vi.spyOn(telencephalonClient, 'getCapabilityDefaults').mockResolvedValue(
+  vi.spyOn(encephalonClient, 'getCapabilityDefaults').mockResolvedValue(
     over.caps ?? capsView,
   );
   // ⚠️ **大脑面那份**（默认模型的唯一真源）—— 与能力目录**分开 mock**。
-  vi.spyOn(telencephalonClient, 'getBrainModelDefaults').mockResolvedValue(
+  vi.spyOn(encephalonClient, 'getBrainModelDefaults').mockResolvedValue(
     over.defaults ?? defaultsView,
   );
-  vi.spyOn(telencephalonClient, 'listProviders').mockResolvedValue(
+  vi.spyOn(encephalonClient, 'listProviders').mockResolvedValue(
     over.providers ?? [cloudProvider],
   );
 }
@@ -363,9 +363,9 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
   it('选引擎档 ⇒ setCapabilityDefaults(defaults, lobe_defaults)，不碰路由面', async () => {
     mockBackend();
     const setCaps = vi
-      .spyOn(telencephalonClient, 'setCapabilityDefaults')
+      .spyOn(encephalonClient, 'setCapabilityDefaults')
       .mockResolvedValue({ ...defaultsView, lobe_defaults: {} });
-    const setLobe = vi.spyOn(telencephalonClient, 'setLobeModels');
+    const setLobe = vi.spyOn(encephalonClient, 'setLobeModels');
     render(<LobeModelMatrixCard />);
 
     const asrSel = await selectOf('temporal', 'asr');
@@ -387,7 +387,7 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
       },
     });
     const setCaps = vi
-      .spyOn(telencephalonClient, 'setCapabilityDefaults')
+      .spyOn(encephalonClient, 'setCapabilityDefaults')
       .mockResolvedValue({ ...defaultsView, lobe_defaults: {} });
     render(<LobeModelMatrixCard />);
 
@@ -410,7 +410,7 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
       },
     });
     const setCaps = vi
-      .spyOn(telencephalonClient, 'setCapabilityDefaults')
+      .spyOn(encephalonClient, 'setCapabilityDefaults')
       .mockResolvedValue({ ...defaultsView, lobe_defaults: {} });
     render(<LobeModelMatrixCard />);
 
@@ -432,7 +432,7 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
       },
     });
     const setCaps = vi
-      .spyOn(telencephalonClient, 'setCapabilityDefaults')
+      .spyOn(encephalonClient, 'setCapabilityDefaults')
       .mockResolvedValue({ ...defaultsView, lobe_defaults: {} });
     render(<LobeModelMatrixCard />);
 
@@ -448,7 +448,7 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
   it('llm：选云模型 ⇒ setLobeModels({providers: [], lobe_models})，不带 default_model', async () => {
     mockBackend();
     const setLobe = vi
-      .spyOn(telencephalonClient, 'setLobeModels')
+      .spyOn(encephalonClient, 'setLobeModels')
       .mockResolvedValue({
         default_model: null,
         applied: {},
@@ -456,7 +456,7 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
         unknown: [],
         registered: 0,
       });
-    const setCaps = vi.spyOn(telencephalonClient, 'setCapabilityDefaults');
+    const setCaps = vi.spyOn(encephalonClient, 'setCapabilityDefaults');
     render(<LobeModelMatrixCard />);
 
     const llmSel = await selectOf('parietal', '文本模型');
@@ -478,7 +478,7 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
       routing: { ...routing, lobe_models: { parietal: 'qwenai-qwen38-max' } },
     });
     const setLobe = vi
-      .spyOn(telencephalonClient, 'setLobeModels')
+      .spyOn(encephalonClient, 'setLobeModels')
       .mockResolvedValue({
         default_model: null,
         applied: {},
@@ -569,7 +569,7 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
   it('读不到槽位表 ⇒ 说真话，不画成「没有叶区」', async () => {
     mockBackend();
     const spy = vi
-      .spyOn(telencephalonClient, 'getLobeModelSlots')
+      .spyOn(encephalonClient, 'getLobeModelSlots')
       .mockRejectedValue(new Error('lobes unreachable'));
     render(<LobeModelMatrixCard />);
 
