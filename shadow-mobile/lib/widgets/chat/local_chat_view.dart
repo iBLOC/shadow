@@ -771,6 +771,31 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                     onChanged: (ChatSendMode mode) =>
                         ref.read(chatProvider.notifier).changeSendMode(mode),
                   ),
+                // ⚠️ **OpenUI 模式**（移动端 OpenUI Lang 那一刀）—— 这一枚
+                // 开关决定**下一轮**要不要用 OpenUI Lang 回。
+                //
+                // ⚠️ **默认关** ⇒ ⇒ 普通对话**一个字都不受影响**。
+                // ⚠️ 开着的时候模型回的是**一段程序** ⇒ ⇒ 那一轮画成面。
+                //
+                // ⚠️ **为什么不在长对话那条路上** —— 长对话那条路**没有**
+                // 输入框（桌面端那一格同样没有）⇒ ⇒ 那一格没有「下一轮」
+                // 可选 ⇒ ⇒ 这一枚开关只跟着**普通输入区**走。
+                if (!isConversationMode)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: _ModeChip(
+                        // ⚠️ **产品名不翻译** ⇒ ⇒ 不新增 l10n key。
+                        label: 'OpenUI',
+                        hint: '让这一轮用 OpenUI Lang 回（画成界面）',
+                        selected: chatState.openUiMode,
+                        onTap: () => ref
+                            .read(chatProvider.notifier)
+                            .setOpenUiMode(!chatState.openUiMode),
+                      ),
+                    ),
+                  ),
                 // ⚠️ **一个**输入框 —— 轻触打字、长按说话；文件入口挪到
                 // 右边变成「＋」；相机钮轻触拍照、**长按录像**。
                 //

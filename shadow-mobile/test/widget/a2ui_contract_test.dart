@@ -143,29 +143,29 @@ void main() {
     // ⚠️ **背景** —— 官方 a2ui_core 0.8.0 起，v1.0 的四个 mixin 键
     //    （`@catalogId`／`@metadata`／`@accessibility`／`@checks`）
     //    **被认可**，而**裸** `catalogId` 走**双读回落**
-    //    （`processor.dart` 的 `_normalizeV1Component`）⇒ ⇒ 端脑
-    //    （`a2ui_v1.rs`）与共享 fixture 写的**裸**写法**今天仍然被认**。
+    //    （`processor.dart` 的 `_normalizeV1Component`）⇒ ⇒ 裸写法
+    //    **今天仍然被认**。
     //
     // ⚠️ **官方源码里明写着** —— `TODO(#4082): remove the legacy bare
     //    v1.0 mixin fallback. It only exists while v1.0 schemas, catalogs,
     //    and agent emitters move to the `@` names.`
-    //    ⇒ ⇒ **删掉那天**，裸写法**不再被认** ⇒ ⇒ 端脑与 fixture 的
-    //    组件**落回面的默认目录** ⇒ ⇒ **TaskCard 画不出来**
-    //    ⇒ ⇒ 而官方对**未知属性**不一定报错 ⇒ ⇒ **失败长得像成功**。
+    //    ⇒ ⇒ **删掉那天**，裸写法**不再被认**。
     //
-    // ⚠️ **这一格红了该怎么办** —— **两端同刀**：端脑
-    //    （`telencephalon/src/a2a/a2ui_v1.rs` 的 `component.insert(
-    //    "catalogId", ...)`）改成写 `@catalogId`，**同时**改共享
-    //    fixture（`fixtures/a2ui/tasks_surface.json`／
-    //    `fixtures/a2ui/agui_activity_v1.json`）与桌面端那份副本
-    //    ⇒ ⇒ **不许只改一边**（那会让另一个端的 Rust 测试逐字不等）。
-    //    ⚠️ **不许现在改** —— 官方**今天仍认**裸写法 ⇒ ⇒ 提前改会让
-    //    今天对不上的那批字节**提前坏掉**。
+    // ⚠️ **本刀已同刀迁移**（2026-12-11）—— 端脑
+    //    （`telencephalon/src/a2a/a2ui_v1.rs`）与共享 fixture 现在都写
+    //    **`@catalogId`** ⇒ ⇒ **端脑不再依赖这条回落** ⇒ ⇒ 这一格
+    //    从「端脑形状的断言」变成**纯粹的「上游回落还在不在」的探针**：
+    //    它盯的是**别的**仍在用裸写法的生产者 ⇒ ⇒ 官方删回落那天它会红
+    //    ⇒ ⇒ 那一刻的处置＝把**还写裸**的那一处也改成 `@catalogId`。
+    //
+    // ⚠️ **为什么这一格还留着** —— 它是**上游行为**的探针，不是一条
+    //    关于本仓形状的断言 ⇒ ⇒ 删它＝把「上游什么时候改」这个事实
+    //    藏起来 ⇒ ⇒ 那一天的迁移就变成"突然坏掉"。
     final processor = newProcessor();
     final errors = <A2uiRendererError>[];
     processor.model.onError.subscribe(errors.add);
 
-    // ⚠️ **用端脑今天真的发的那一份形状** —— 裸 `catalogId`。
+    // ⚠️ **裸 `catalogId` 那一支** —— 探针：官方**今天**仍认它。
     processor.processMessages(<Map<String, Object?>>[
       _tasksMessage(cardId: 'task0', catalogKey: 'catalogId'),
     ]);
@@ -176,7 +176,7 @@ void main() {
       isEmpty,
       reason: '裸 `catalogId` 今天必须仍被认 ⇒ ⇒ 若这里红了 ⇒ ⇒ '
           '**官方删掉了 legacy 回落（TODO(#4082)）** ⇒ ⇒ '
-          '**两端同刀**改 `@catalogId`（端脑 ＋ 共享 fixture ＋ 桌面端副本）',
+          '**把还写裸的那一处也改成 `@catalogId`**（端脑已改）',
     );
     final surface = processor.model.getSurface('shadow.tasks');
     expect(surface, isNotNull);
@@ -232,12 +232,15 @@ void main() {
     //    **v1.0 认可的四个 mixin 键之一**
     //    （`@catalogId` / `@metadata` / `@accessibility` / `@checks`）。
     // ⇒ ⇒ 新版 SDK **接受** `@catalogId`，且它**优先于**旧式裸
-    //    `catalogId` ⇒ ⇒ 这一格现在**是**官方推荐的写法。
+    //    `catalogId` ⇒ ⇒ 这一格**是**官方推荐的写法。
     //
-    // ⚠️ **为什么端脑那侧还没改** —— 端脑 `a2ui_v1.rs` 写的仍是**裸
-    //    `catalogId`** ⇒ ⇒ 新版 SDK **双读**（裸 `catalogId` 仍认，
-    //    只在没有同名自定义属性时才当 mixin）⇒ ⇒ **两端不用同时改**。
-    //    裸写法**没有被官方删掉**，只是不再是推荐写法。
+    // ⚠️ **本刀已同刀迁移**（2026-12-11）—— 端脑 `a2ui_v1.rs` 与共享
+    //    fixture 现在都写 **`@catalogId`** ⇒ ⇒ 这一格从「另一种写法也认」
+    //    变成**主形状**的断言 ⇒ ⇒ 它与「共享 fixture 渲染得出来」那一格
+    //    一起钉住「两端吃的是**同一份字节**」。
+    //
+    // ⚠️ 裸 `catalogId` **没有被官方删掉**（仍是 legacy 双读兜底，
+    //    TODO(#4082) 待删）⇒ ⇒ 那一条由上面的**哨兵**盯。
     final processor = newProcessor();
     final errors = <A2uiRendererError>[];
     processor.model.onError.subscribe(errors.add);
