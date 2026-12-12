@@ -6322,6 +6322,7 @@ dependencies = [
  "diencephalon",
  "futures",
  "futures-util",
+ "geo-country",
  "hippocampus-core",
  "hippocampus-server",
  "hippocampus-storage",
@@ -7488,6 +7489,10 @@ dependencies = [
  "rstar",
  "spade",
 ]
+
+[[package]]
+name = "geo-country"
+version = "0.1.0"
 
 [[package]]
 name = "geo-traits"
@@ -10953,9 +10958,9 @@ checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
 name = "litert-lm"
-version = "0.2.1"
+version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe065e92f0333f3ef66dc9ab9a821f9b8c92f1a07a9a66f3074d778605d57bc3"
+checksum = "be18b42e0db2afa39be48558f63f8fe85b5e244f9b56aeb16d891c25511045f6"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
