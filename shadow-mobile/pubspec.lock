@@ -21,16 +21,16 @@ packages:
     dependency: "direct main"
     description:
       name: a2ui_core
-        sha256: b77173594a26f05f6c89ccca15b65728f40335017bed617b916f94fbdbf0fb31
-        url: "https://pub.flutter-io.cn"
+      sha256: b77173594a26f05f6c89ccca15b65728f40335017bed617b916f94fbdbf0fb31
+      url: "https://pub.flutter-io.cn"
     source: hosted
     version: "0.10.0"
   a2ui_flutter:
     dependency: "direct main"
     description:
       name: a2ui_flutter
-        sha256: "0c4fd841dbd0dba6895d975412bfcc0f3755aa57f5739bba6ebe99865103660e"
-        url: "https://pub.flutter-io.cn"
+      sha256: "0c4fd841dbd0dba6895d975412bfcc0f3755aa57f5739bba6ebe99865103660e"
+      url: "https://pub.flutter-io.cn"
     source: hosted
     version: "0.6.0"
   ai_sdk_openui:

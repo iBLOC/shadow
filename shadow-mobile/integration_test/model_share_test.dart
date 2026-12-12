@@ -17,7 +17,7 @@ import 'encephalon_test_endpoint.dart';
 /// ⇒ ⇒ 就是桌面端脑面的**实际**口（**每次启动都不一样** ⇒ ⇒ 不许写死）。
 /// ⇒ ⇒ 移动端**产品面**已经不假设任何固定端口了（「没配」就是没配 ⇒ ⇒
 /// 请求会明确报错）。
-final String TELE_ULR = encephalonTestUrl;
+final String TELE_ULR = endbrainTestUrl;
 const Duration timeout = Duration(seconds: 10);
 
 String generateTestPin() {
@@ -54,7 +54,7 @@ void main() {
 
   group('Model Share Flow Integration Tests', () {
     testWidgets('model registration flow', (WidgetTester tester) async {
-      if (!await requireEncephalonReachable(TELE_ULR)) return;
+      if (!await requireEndbrainReachable(TELE_ULR)) return;
 
       await createTestGroup();
 
@@ -92,7 +92,7 @@ void main() {
     });
 
     testWidgets('model advertisement flow', (WidgetTester tester) async {
-      if (!await requireEncephalonReachable(TELE_ULR)) return;
+      if (!await requireEndbrainReachable(TELE_ULR)) return;
 
       await createTestGroup();
 
@@ -134,7 +134,7 @@ void main() {
     });
 
     testWidgets('model listing flow', (WidgetTester tester) async {
-      if (!await requireEncephalonReachable(TELE_ULR)) return;
+      if (!await requireEndbrainReachable(TELE_ULR)) return;
 
       await createTestGroup();
 
@@ -157,7 +157,7 @@ void main() {
     });
 
     testWidgets('local models retrieval flow', (WidgetTester tester) async {
-      if (!await requireEncephalonReachable(TELE_ULR)) return;
+      if (!await requireEndbrainReachable(TELE_ULR)) return;
 
       await createTestGroup();
 
@@ -177,7 +177,7 @@ void main() {
     });
 
     testWidgets('discovery start and stop flow', (WidgetTester tester) async {
-      if (!await requireEncephalonReachable(TELE_ULR)) return;
+      if (!await requireEndbrainReachable(TELE_ULR)) return;
 
       await createTestGroup();
 
@@ -220,7 +220,7 @@ void main() {
     testWidgets('discovery broadcast and devices flow', (
       WidgetTester tester,
     ) async {
-      if (!await requireEncephalonReachable(TELE_ULR)) return;
+      if (!await requireEndbrainReachable(TELE_ULR)) return;
 
       await createTestGroup();
 

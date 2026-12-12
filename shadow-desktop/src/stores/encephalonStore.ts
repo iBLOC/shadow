@@ -89,7 +89,7 @@ try {
  *  fields used here are derived from `encephalon_attached`:
  *  encephalon has no supervision concept, so being attached is the
  *  closest equivalent. */
-interface EncephalonStatus {
+interface EncephalonStatusPayload {
   bus_receivers: number;
   thalamus_sensor_count: number;
   thalamus_sensors: string[];
@@ -169,7 +169,7 @@ export const useEncephalonStore = create<EncephalonState>()(
         // `supervisor.enabled`.
         try {
           const { safeInvoke } = await import('../lib/tauriSafe');
-          const raw = await safeInvoke<EncephalonStatus>('encephalon_status');
+          const raw = await safeInvoke<EncephalonStatusPayload>('encephalon_status');
           if (raw && typeof raw === 'object') {
             set((prev) => ({
               supervisor: {

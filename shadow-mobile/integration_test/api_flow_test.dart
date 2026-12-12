@@ -20,7 +20,7 @@ import 'encephalon_test_endpoint.dart';
 /// ⇒ ⇒ 就是桌面端脑面的**实际**口（**每次启动都不一样** ⇒ ⇒ 不许写死）。
 /// ⇒ ⇒ 移动端**产品面**已经不假设任何固定端口了（「没配」就是没配 ⇒ ⇒
 /// 请求会明确报错）。
-final String TELE_URL = encephalonTestUrl;
+final String TELE_URL = endbrainTestUrl;
 const Duration timeout = Duration(seconds: 10);
 
 
@@ -29,7 +29,7 @@ void main() {
 
   group('API Flow Integration Tests', () {
     testWidgets('provider CRUD flow', (WidgetTester tester) async {
-      if (!await requireEncephalonReachable(TELE_URL)) return;
+      if (!await requireEndbrainReachable(TELE_URL)) return;
 
       final providerPayload = {
         'name': 'Test Provider',
@@ -72,7 +72,7 @@ void main() {
     });
 
     testWidgets('skill listing flow', (WidgetTester tester) async {
-      if (!await requireEncephalonReachable(TELE_URL)) return;
+      if (!await requireEndbrainReachable(TELE_URL)) return;
 
       final response = await http
           .get(Uri.parse('$TELE_URL/api/skills'))
@@ -89,7 +89,7 @@ void main() {
     });
 
     testWidgets('agent CRUD flow', (WidgetTester tester) async {
-      if (!await requireEncephalonReachable(TELE_URL)) return;
+      if (!await requireEndbrainReachable(TELE_URL)) return;
 
       final agentPayload = {
         'name': 'Test Agent ${DateTime.now().millisecondsSinceEpoch}',
@@ -123,7 +123,7 @@ void main() {
     });
 
     testWidgets('task CRUD flow', (WidgetTester tester) async {
-      if (!await requireEncephalonReachable(TELE_URL)) return;
+      if (!await requireEndbrainReachable(TELE_URL)) return;
 
       final taskPayload = {
         'title':
@@ -164,7 +164,7 @@ void main() {
     });
 
     testWidgets('MCP server CRUD flow', (WidgetTester tester) async {
-      if (!await requireEncephalonReachable(TELE_URL)) return;
+      if (!await requireEndbrainReachable(TELE_URL)) return;
 
       final mcpPayload = {
         'name': 'test-mcp-${DateTime.now().millisecondsSinceEpoch}',
@@ -199,7 +199,7 @@ void main() {
     });
 
     testWidgets('conversations listing flow', (WidgetTester tester) async {
-      if (!await requireEncephalonReachable(TELE_URL)) return;
+      if (!await requireEndbrainReachable(TELE_URL)) return;
 
       final response = await http
           .get(Uri.parse('$TELE_URL/api/conversations'))
@@ -220,7 +220,7 @@ void main() {
     });
 
     testWidgets('skill update and delete flow', (WidgetTester tester) async {
-      if (!await requireEncephalonReachable(TELE_URL)) return;
+      if (!await requireEndbrainReachable(TELE_URL)) return;
 
       final skillName = 'test-skill-${DateTime.now().millisecondsSinceEpoch}';
       final addPayload = {
@@ -272,7 +272,7 @@ void main() {
     testWidgets('MCP server update and delete flow', (
       WidgetTester tester,
     ) async {
-      if (!await requireEncephalonReachable(TELE_URL)) return;
+      if (!await requireEndbrainReachable(TELE_URL)) return;
 
       final serverName = 'test-mcp-${DateTime.now().millisecondsSinceEpoch}';
       final addPayload = {

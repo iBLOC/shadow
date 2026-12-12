@@ -16,7 +16,7 @@ import 'encephalon_test_endpoint.dart';
 /// ⇒ ⇒ 就是桌面端脑面的**实际**口（**每次启动都不一样** ⇒ ⇒ 不许写死）。
 /// ⇒ ⇒ 移动端**产品面**已经不假设任何固定端口了（「没配」就是没配 ⇒ ⇒
 /// 请求会明确报错）。
-final String TELE_ULR = encephalonTestUrl;
+final String TELE_ULR = endbrainTestUrl;
 const Duration timeout = Duration(seconds: 10);
 
 
@@ -25,7 +25,7 @@ void main() {
 
   group('Memory Flow Integration Tests', () {
     testWidgets('memory search via Prefrontal', (WidgetTester tester) async {
-      if (!await requireEncephalonReachable(TELE_ULR)) return;
+      if (!await requireEndbrainReachable(TELE_ULR)) return;
 
       final response = await http
           .get(Uri.parse('$TELE_ULR/api/memory/search?q=test&limit=5'))
@@ -44,7 +44,7 @@ void main() {
     testWidgets('session creation and memory association flow', (
       WidgetTester tester,
     ) async {
-      if (!await requireEncephalonReachable(TELE_ULR)) return;
+      if (!await requireEndbrainReachable(TELE_ULR)) return;
 
       final sessionPayload = {
         'name': 'Memory Test Session ${DateTime.now().millisecondsSinceEpoch}',
@@ -106,7 +106,7 @@ void main() {
     });
 
     testWidgets('conversations listing flow', (WidgetTester tester) async {
-      if (!await requireEncephalonReachable(TELE_ULR)) return;
+      if (!await requireEndbrainReachable(TELE_ULR)) return;
 
       final createPayload = {
         'name': 'Conv Test Session ${DateTime.now().millisecondsSinceEpoch}',
@@ -139,7 +139,7 @@ void main() {
     });
 
     testWidgets('multiple session lifecycle flow', (WidgetTester tester) async {
-      if (!await requireEncephalonReachable(TELE_ULR)) return;
+      if (!await requireEndbrainReachable(TELE_ULR)) return;
 
       final sessionIds = <String>[];
 

@@ -24,7 +24,7 @@
 
 import {
   DEFAULT_ENCEPHALON_URL,
-  buildTimeTelencephalonUrl,
+  buildTimeEncephalonUrl,
 } from './endpointDefaults';
 import {
   brainBaseUrlFromAddr,
@@ -40,7 +40,7 @@ export interface BrainEndpointInput {
   userConfigured?: boolean;
   /** Rust 侧报上来的实际地址（`host:port`）。 */
   runtimeAddr?: RuntimeBrainAddr | null;
-  /** 构建期地址（一般由 buildTimeTelencephalonUrl() 给出）。 */
+  /** 构建期地址（一般由 buildTimeEncephalonUrl() 给出）。 */
   buildTimeUrl?: string | null;
 }
 
@@ -49,7 +49,7 @@ export function resolveBrainBaseUrl(input: BrainEndpointInput = {}): string {
   const user = (input.userUrl ?? '').trim();
   if (input.userConfigured && user) return user;
 
-  const buildTime = (input.buildTimeUrl ?? buildTimeTelencephalonUrl() ?? '').trim();
+  const buildTime = (input.buildTimeUrl ?? buildTimeEncephalonUrl() ?? '').trim();
   if (buildTime) return buildTime;
 
   // ⚠️ **运行时地址从单一真源取** —— 没显式传 ⇒ ⇒ 用进程内缓存的那一份

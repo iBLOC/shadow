@@ -52,7 +52,7 @@ void main() {
   });
 
   test('大脑起来之后 ⇒ App 解析出账号人格，租户落在那个桶（不是 default）', () async {
-    if (!await requireEncephalonReachable(encephalonTestUrl)) return;
+    if (!await requireEndbrainReachable(endbrainTestUrl)) return;
     // 1) 起端脑 —— 走真实的 JNI 通道。
     Map<dynamic, dynamic>? started;
     for (var attempt = 0; attempt < 30; attempt++) {
@@ -90,7 +90,7 @@ void main() {
     // ⚠️ **地址从 ENCEPHALON_URL 来**（桌面端那张面现在是**随机端口** ⇒ ⇒ 它
     // 的实际口每次启动都不一样 ⇒ ⇒ **不许写死**）⇒ ⇒ 没配 ⇒ 这一族跳过；
     // 配了却探不通 ⇒ ⇒ **红**（不许静默跳过）。
-    final prefrontal = PrefrontalClient(baseUrl: encephalonTestUrl);
+    final prefrontal = PrefrontalClient(baseUrl: endbrainTestUrl);
     final notifier = IdentityNotifier(client, prefrontal);
 
     final tenant = await notifier.resolveWithRetry();

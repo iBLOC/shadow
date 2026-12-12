@@ -270,16 +270,18 @@ export const shadowCatalog: Catalog<ReactComponentImplementation> = new Catalog(
 /**
  * 客户端注册的两个目录（官方基础目录 ＋ 本仓自建目录）。
  *
- * ⚠️ **类型为什么是 `Catalog<ComponentApi>` 而不是 `Catalog<any>`** ——
- *    官方 SDK 的构造签名本身就是 `Catalog<any>[]`（`@a2ui/web_core` 0.15.0
- *    `src/processing/message-processor.d.ts:120`）⇒ ⇒ **那个 `any` 由官方自己扛**
- *    ⇒ ⇒ 本仓这份数组**不必跟着撒** ⇒ ⇒ 用**同样具体**的 `ComponentApi` 收窄
- *    ⇒ ⇒ 销掉 `a2uiProtocol.ts:270` 那处 eslint 的 `no-explicit-any` 警告。
+ * ⚠️ **类型为什么是 `Catalog<ReactCatalogComponent, any>[]`** —— 官方 SDK
+ *    0.16.1 把 `MessageProcessor` 的构造签名收紧成 `Catalog<T, any>[]`
+ *    （`src/processing/message-processor.d.ts`）且 `T` 由调用方给成
+ *    `ReactCatalogComponent` ⇒ ⇒ 这一行**必须**跟着收紧后的签名走。
  *    ⚠️ 官方基础目录的组件实现是 `WebComponentImplementation`、本仓自建目录是
- *    `ReactComponentImplementation` ⇒ ⇒ 两者**都**是 `ComponentApi` 的子类型
- *    ⇒ ⇒ 共同的上界就是 `ComponentApi`（**不是一个假的联合**）。
+ *    `ReactComponentImplementation` ⇒ ⇒ 两者**都**是 `ReactCatalogComponent`
+ *    那个联合的成员（`@a2ui/react` 的 `index.d.ts`）⇒ ⇒ 共同的上界就是它。
+ *    ⚠️ **不许写回 `Catalog<ComponentApi>[]`** —— 那个标注会把 `basicCatalog`
+ *    本来更精确的 `Catalog<WebComponentImplementation, …>` 抹掉，于是 0.16.1
+ *    判「`ComponentApi` 不是 `ReactCatalogComponent`」而编不过。
  */
-export const A2UI_CATALOGS: Catalog<ComponentApi>[] = [basicCatalog, shadowCatalog];
+export const A2UI_CATALOGS: Catalog<ReactCatalogComponent, any>[] = [basicCatalog, shadowCatalog];
 
 // ────────────────────────────────────────────────────────────────────
 // SSE 解码

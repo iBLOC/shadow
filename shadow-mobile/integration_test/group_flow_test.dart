@@ -17,7 +17,7 @@ import 'encephalon_test_endpoint.dart';
 /// ⇒ ⇒ 就是桌面端脑面的**实际**口（**每次启动都不一样** ⇒ ⇒ 不许写死）。
 /// ⇒ ⇒ 移动端**产品面**已经不假设任何固定端口了（「没配」就是没配 ⇒ ⇒
 /// 请求会明确报错）。
-final String TELE_ULR = encephalonTestUrl;
+final String TELE_ULR = endbrainTestUrl;
 const Duration timeout = Duration(seconds: 10);
 
 String generateTestPin() {
@@ -37,7 +37,7 @@ void main() {
 
   group('Group Flow Integration Tests', () {
     testWidgets('group create flow', (WidgetTester tester) async {
-      if (!await requireEncephalonReachable(TELE_ULR)) return;
+      if (!await requireEndbrainReachable(TELE_ULR)) return;
 
       final pin = generateTestPin();
       final pubkey = generateTestPubkey();
@@ -71,7 +71,7 @@ void main() {
     });
 
     testWidgets('group create and leave flow', (WidgetTester tester) async {
-      if (!await requireEncephalonReachable(TELE_ULR)) return;
+      if (!await requireEndbrainReachable(TELE_ULR)) return;
 
       final pin = generateTestPin();
       final pubkey = generateTestPubkey();
@@ -108,7 +108,7 @@ void main() {
     });
 
     testWidgets('group members listing flow', (WidgetTester tester) async {
-      if (!await requireEncephalonReachable(TELE_ULR)) return;
+      if (!await requireEndbrainReachable(TELE_ULR)) return;
 
       final pin = generateTestPin();
       final pubkey = generateTestPubkey();
@@ -143,7 +143,7 @@ void main() {
     });
 
     testWidgets('group QR data generation flow', (WidgetTester tester) async {
-      if (!await requireEncephalonReachable(TELE_ULR)) return;
+      if (!await requireEndbrainReachable(TELE_ULR)) return;
 
       final pin = generateTestPin();
       final pubkey = generateTestPubkey();
@@ -181,7 +181,7 @@ void main() {
     });
 
     testWidgets('group join with valid PIN flow', (WidgetTester tester) async {
-      if (!await requireEncephalonReachable(TELE_ULR)) return;
+      if (!await requireEndbrainReachable(TELE_ULR)) return;
 
       final pin = generateTestPin();
       final pubkey1 = generateTestPubkey();
