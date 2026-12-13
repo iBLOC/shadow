@@ -163,6 +163,10 @@ jobs:
             [ -d "$d/.git" ] || continue
             git -C "$d" fetch --no-tags --depth 1 origin '+refs/heads/*:refs/remotes/origin/*' || echo "::warning::$d 的分支 refs 没取下来。"
             git -C "$d" fetch --tags --depth 1 origin || echo "::warning::$d 的标签没取下来。"
+            # ⚠️ **必须把历史取全**（2026-12-13 23:5x 实测）—— 浅克隆里
+            #    `git merge-base --is-ancestor` 会把「历史被截断」读成「不是祖先」（退出码 1）
+            #    ⇒ ⇒ D 段会**假红**（13 个仓一起红）⇒ ⇒ 这里补一次 --unshallow。
+            git -C "$d" fetch --unshallow --tags origin || echo "::warning::$d 的历史没取全（祖先关系那一格会判不了）。"
             git -C "$d" remote set-head origin --auto || true
           done
 
