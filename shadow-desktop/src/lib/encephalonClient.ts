@@ -1699,6 +1699,22 @@ export class EncephalonClient {
   }
 
   /**
+   * **引擎自报生效档**那一面 —— neuron's `GET /v1/accel/status`。
+   *
+   * ⚠️ 脑面把 neuron 的路由**并在自己的根上** ⇒ ⇒ 打脑面就行，
+   * 不必（也不该）直连 neuron。
+   *
+   * ⚠️ **这一面答 404 ⇒ ⇒ 引擎还没合进那个分支** ⇒ ⇒ 调用方必须
+   * 当作「**问不到**」（不猜、不谎报），**不许**当成「不可用」。
+   *
+   * ⚠️ 走 `request()` ⇒ ⇒ **读门的钥匙**（影子锁 ∪ admin token）都带上
+   * ⇒ ⇒ `/v1/*` 在门后也读得到（裸 fetch 会漏钥匙 ⇒ ⇒ 永远 401）。
+   */
+  async accelStatus(): Promise<Record<string, unknown>> {
+    return this.request('/v1/accel/status');
+  }
+
+  /**
    * 当前是谁 —— 人 / 人格 / 设备。
    *
    * 端脑答的是「这台机器（或这次请求）属于谁」。`identified` 为 false
