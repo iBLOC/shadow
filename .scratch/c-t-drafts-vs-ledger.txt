@@ -1,0 +1,226 @@
+C:\t 四份草稿 × shadow 全部 ref —— 逐行落仓比对（每 ref 一次全量 grep，逐条精确匹配）
+refs=41 ｜ 去重候选行=119 ｜ 逐字命中=50 ｜ 逐字未命中=69
+⚠️ 「逐字未命中」**不等于**「未落仓」⇒ ⇒ 同义不同形（时间窗／全角空格／措辞）需人工判读。
+
+=== 逐字未命中（待语义判读）===
+UNHIT arch-9-10.md:11,doc-addendum2.md:11 :: | qwen3.5-4b | GGUF | **candle 腿明确不接**（`src/llm/candle_arch.rs:74`：Qwen3.5 的 text 塔嵌在 `text_config` 下，candle-transformers 没有那个模块） | 权重有（Q8_0 4.48 GB）→ **实测：不可用**（调度器估算 20.8 GB ＞ 预算 9.35 GB） | 无实现 |
+UNHIT arch-9-10.md:12 :: | minicpm5-2b | GGUF | 实现有（candle-transformers 支持 minicpm5-1b/2b）⇒ **缺权重**（主机上只有 GGUF） | 权重有（F16 / Q8_0）→ **实测**：默认预算下**不可用**（估算 10.4–13.1 GB）；**实验档**（预算抬到 13 GB）**可用**（9.129 tok/s） | 无实现 |
+UNHIT arch-9-10.md:22,doc-addendum2.md:22 :: | ① 有权重 ＋ 有实现 | qwen2.5-0.5b（candle ＋ llama.cpp）、qwen2.5-1.5b（llama.cpp ＋ MNN）、qwen3-0.6b（candle ＋ llama.cpp）、qwen3.5-4b（llama.cpp）、minicpm5-2b（llama.cpp 实验档） |
+UNHIT arch-9-10.md:26 :: | ⑤ **单列：llama.cpp 腿 ＝「有实现、无渠道档位」** | neuron 侧 feature ＋ 运行时 ＋ **真机产物** ＋ **真机读数**全都有，但**产品渠道 mobile-android 从来没带过这一档** ⇒ ⇒ 与 MNN 的「实现已接线、App 那一跳未转发」**不是同一种缺口** ⇒ ⇒ 渠道表的 `neuron_features` 里**不许**写它（闸 G15 会红） |
+UNHIT arch-9-10.md:30,doc-addendum2.md:30 :: **❶ candle 腿 —— 今天唯一**出货**带的一档**
+UNHIT arch-9-10.md:32 :: - 产品渠道 `mobile-android.neuron_features` 真带 candle ⇒ ⇒ 这是**出货能力**，另两腿都还不是；
+UNHIT arch-9-10.md:37,doc-addendum2.md:37 :: **❷ llama.cpp 腿 —— 唯一能吃 GGUF 量化权重的一档，**但今天不是出货能力**
+UNHIT arch-9-10.md:46,doc-addendum2.md:44 :: - ⚠️ **产品渠道没带这一档** ⇒ ⇒ 今天这些数字是 **bench 侧能力**，不是出货能力。
+UNHIT arch-9-10.md:53,doc-addendum2.md:51 :: - ⚠️ **App 那一跳还没转发** ⇒ 渠道表里不许写 mnn（见 `known_gaps.mobile-mnn-hop`）。
+UNHIT arch-9-10.md:55,doc-addendum2.md:53 :: **❹ 这一轮最该修的一条：调度器的估算**不看权重形态**
+UNHIT arch-9-10.md:57,doc-addendum2.md:55 :: - 真机上它把 **2.68 GB 的 Q8_0 GGUF** 判成「要 ~10.4 GB，装不下」（估算比真实占用大 3–5 倍）⇒ ⇒ 端侧凡是走 GGUF 的模型，**都会先被这道门挡一次**；
+UNHIT arch-9-10.md:58 :: - 实验档（`NEURON_SCHEDULER_BUDGET_MB=13000`）把预算抬到 13 GB 后，**同一枚模型真跑起来了**（9.129 tok/s）⇒ ⇒ **病根是估算，不是这台机器**；
+UNHIT arch-9-10.md:59,doc-addendum2.md:57 :: - 建议：估算按**权重形态**取值（safetensors / GGUF 量化档 / .mnn），或至少给 GGUF 一条按**文件字节**估的路径。
+UNHIT arch-9-10.md:66 :: | 端侧跑量化权重（省内存 ＋ 省流量） | **llama.cpp** | ⚠️ 要先把这一档**接进产品渠道**；⚠️ Vulkan 后端还得自己编；⚠️ 量化档要选 **Q4_K_M**（Q4_0 会算错） |
+UNHIT arch-9-10.md:67,doc-addendum2.md:65 :: | 要 C++ 加速档 | **MNN** | ⚠️ 要把 App 那一跳**转发**了；⚠️ 且**先确认真有档位生效**（今天三档都回落 CPU） |
+UNHIT arch-9-10.md:68,doc-addendum2.md:66 :: | 跑 Qwen3.5-4B 这类新架构 | **llama.cpp** | candle 腿明确不接；且要绕开调度器估算 |
+UNHIT arch-9-10.md:70,doc-addendum2.md:68 :: ⚠️ **三档都不许**把 bench 侧数字当出货能力：candle 是出货能力，另两腿今天都还只是 **bench 侧独立 neuron 实例**的能力。
+UNHIT doc-addendum.md:1 :: ### 8.6 第五轮（2026-12-07 18:00–18:40）：llama.cpp 腿**真正被测** ＋ 模型覆盖 ＋ 量化阶梯
+UNHIT doc-addendum.md:3 :: 这一轮补的是上一轮欠着的三件事：① llama.cpp 腿能不能编出**真机产物**；② 它能不能在真机上**真的出结果**；③ 除了 qwen2.5-0.5b 一枚，**模型覆盖**到底什么样。
+UNHIT doc-addendum.md:5 :: **❶ 产物：能编，卡点是 CMake 生成器**
+UNHIT doc-addendum.md:9 :: | 产物 | `aarch64-linux-android` 的 `neuron_server`（`--no-default-features --features candle,llamacpp`）**32,910,016 B** |
+UNHIT doc-addendum.md:13 :: | **不是前置的** | **libclang 不是前置** —— `llama-cpp-sys-2` 的 `src/{common,ggml,gguf,llama,mtmd}.rs` 都是**预生成绑定**（rust-bindgen 0.72.1，已入库）⇒ ⇒ 「缺 libclang 编不出」那句话是过期的 |
+UNHIT doc-addendum.md:14 :: | 设备侧依赖 | 仍需 NDK 的 `libc++_shared.so`（9,486,376 B）⇒ ⇒ 执行器现在会自己给 `LD_LIBRARY_PATH` |
+UNHIT doc-addendum.md:16 :: **❷ 这一版 llama.cpp 的产物里**没有** GPU 后端** —— 所以 `device=vulkan` 那一格是**回落证据**，不是 Vulkan 读数：
+UNHIT doc-addendum.md:24 :: | 模型 | 权重形态 | 量化档 | 字节 | 后端 | 档 | 可用性 | TTFT (ms) | tok/s | 正确性 |
+UNHIT doc-addendum.md:26 :: | qwen2.5-0.5b-instruct | GGUF | Q4_K_M | 491,400,032 | llama.cpp | cpu | 可用 | 1252 | **28.281** | pass |
+UNHIT doc-addendum.md:27 :: | qwen2.5-0.5b-instruct | GGUF | Q4_0 | 428,730,208 | llama.cpp | cpu | 可用 | 1364 | **26.435** | pass |
+UNHIT doc-addendum.md:28 :: | qwen2.5-0.5b-instruct | GGUF | Q8_0 | 675,710,816 | llama.cpp | cpu | 可用 | 1390 | **26.048** | pass |
+UNHIT doc-addendum.md:29 :: | qwen2.5-1.5b-instruct | GGUF | Q4_K_M | 1,117,320,736 | llama.cpp | cpu | 可用 | 4407 | **11.524** | pass |
+UNHIT doc-addendum.md:30 :: | qwen3-0.6b | GGUF | Q8_0 | 639,446,688 | llama.cpp | cpu | 可用 | 1766 | **25.713** | pass |
+UNHIT doc-addendum.md:31 :: | qwen3-0.6b | GGUF | BF16 | 1,198,182,848 | llama.cpp | cpu | 可用 | 10,082 | **5.246** | pass |
+UNHIT doc-addendum.md:32 :: | qwen3.5-4b | GGUF | Q8_0 | 4,482,403,488 | llama.cpp | cpu | **不可用** | — | — | 引擎没能出结果 |
+UNHIT doc-addendum.md:33 :: | minicpm5-2b | GGUF | F16 | 5,039,008,704 | llama.cpp | cpu | **不可用** | — | — | 引擎没能出结果 |
+UNHIT doc-addendum.md:34 :: | minicpm5-2b | GGUF | Q8_0 | 2,679,712,704 | llama.cpp | cpu | **不可用** | — | — | 引擎没能出结果 |
+UNHIT doc-addendum.md:35 :: | minicpm5-2b | GGUF | Q8_0 | 2,679,712,704 | llama.cpp | cpu（**实验档**：预算抬到 13,000 MB） | 可用 | 4969 | **10.002** | pass |
+UNHIT doc-addendum.md:36 :: | qwen2.5-0.5b-instruct | GGUF | Q8_0 | 675,710,816 | llama.cpp | **vulkan** | **部分可用（回落 CPU）** | — | — | 同 device=cpu 那一格 |
+UNHIT doc-addendum.md:37 :: | qwen3-0.6b | safetensors | f32 | 1,503,300,328 | candle | cpu | 可用 | 1409 | **5.841** | mismatch（见下） |
+UNHIT doc-addendum.md:38 :: | qwen2.5-0.5b | safetensors | f32 | — | candle | cpu | 可用 | 1047 | **7.121** | pass |
+UNHIT doc-addendum.md:42 :: - 三个格子的原话都是同一条：`HTTP 400 model_too_large` —— 「model 'minicpm5-2b-q8_0' needs ~10,400,000,000 bytes which exceeds the scheduler memory budget of 9,350,338,960 bytes」；
+UNHIT doc-addendum.md:45 :: - 根因：调度器按**参数量**估（不认 GGUF 的量化档）⇒ ⇒ **权重形态（量化档）不参与估算**；
+UNHIT doc-addendum.md:46 :: - **实验档**（`NEURON_SCHEDULER_BUDGET_MB=13000`）把预算抬到 13 GB 后，**同一枚 minicpm5-2b-q8_0 真的跑起来了**（TTFT 4969 ms · 10.002 tok/s · 正确性 pass）⇒ ⇒ **病根确认是估算，不是这台机器装不下**。
+UNHIT doc-addendum.md:48 :: **❺ 量化与 dtype 分栏（两套口径，不许混）**
+UNHIT doc-addendum.md:52 :: | llama.cpp（GGUF） | **量化档** | Q4_K_M / Q4_0 / Q8_0 / BF16 / F16 | 同一枚 qwen2.5-0.5b：Q4_K_M **28.281** ＞ Q4_0 **26.435** ＞ Q8_0 **26.048** tok/s ⇒ ⇒ **量化越低越快**，但差距只有 ~8%；qwen3-0.6b：Q8_0 **25.713** vs BF16 **5.246** ⇒ ⇒ **BF16 在 CPU 上慢 4.9×**（端侧别用 bf16 权重） |
+UNHIT doc-addendum.md:53 :: | candle（safetensors） | **dtype**（不是量化） | f32（本轮三枚都是 f32 默认档） | qwen3-0.6b **5.841** / qwen2.5-0.5b **7.121** tok/s ⇒ ⇒ **candle 这一腿不读 GGUF 的量化档**，两栏不可混看 |
+UNHIT doc-addendum.md:54 :: | MNN（.mnn） | 既不是量化也不是 dtype（**图＋分离权重**） | — | 上一轮：qwen2.5-1.5b 的 .mnn 四件套，cpu **31.915** tok/s（vulkan/opencl/npu 三档**都回落 CPU**） |
+UNHIT doc-addendum.md:56 :: **❻ Qwen3-0.6b 的正确性是 mismatch，不是「算错了」**
+UNHIT doc-addendum.md:58 :: 它的输出开头是 `<think>` 思考段，**64 token 的上限先被思考吃掉** ⇒ ⇒ 数字题那一格的答案是「被截断了」，不是「答错了」⇒ ⇒ 报告里记 `mismatch` ＋ 原文（思考段）⇒ ⇒ ⚠️ **思考型模型在这一套口径下（max_tokens=64）答不出题** ⇒ ⇒ 跨腿比较**速度可以比、正确性要另算**。
+UNHIT doc-addendum2.md:4 :: **口径**：权重形态**分栏**（candle ＝ safetensors；llama.cpp ＝ GGUF；MNN ＝ 图＋分离权重）⇒ ⇒ 同一行里三栏的**量化口径不同**，不可横比字节数。
+UNHIT doc-addendum2.md:8 :: | qwen2.5-0.5b | safetensors / GGUF | 实现有 ＋ 权重有 → **实测**（f32） | 实现有 ＋ 权重有 → **实测**（Q4_K_M / Q4_0 / Q8_0） | 无实现 |
+UNHIT doc-addendum2.md:9 :: | qwen2.5-1.5b | safetensors / GGUF / .mnn | 实现有；权重未落本机（**未测**） | 权重有 → **实测**（Q4_K_M） | 权重有（四件套）→ **实测**（四档） |
+UNHIT doc-addendum2.md:10 :: | qwen3-0.6b | safetensors / GGUF | 权重有 → **实测**（f32） | 权重有 → **实测**（Q8_0 / BF16） | 无实现 |
+UNHIT doc-addendum2.md:12 :: | minicpm5-2b | GGUF | 实现有（candle-transformers 支持 minicpm5-1b/2b）⇒ **缺权重**（主机上只有 GGUF） | 权重有（F16 / Q8_0）→ **实测**：默认预算下**不可用**（估算 10.4–13.1 GB）；**实验档**（预算抬到 13 GB）**可用** | 无实现 |
+UNHIT doc-addendum2.md:14 :: | unsloth/Qwen3.8-Flash-Next-GGUF | GGUF | — | 实现有、**权重装不下**（最小档 UD-IQ1_S 三片 66,375,142,785 B ≈ 66.4 GB；全仓 77 个文件 1.86 TB） | — |
+UNHIT doc-addendum2.md:26 :: | ⑤ **单列：llama.cpp 腿 ＝「有实现、无渠道档位」** | neuron 侧 feature ＋ 运行时 ＋ **真机产物** ＋ **真机读数**全都有，但**产品渠道 mobile-android 从来没带过这一档** ⇒ ⇒ 与 MNN 的「实现已接线、App 那一跳未转发」**不是同一种缺口** ⇒ ⇒ 渠道表的 `neuron_features` 里**不许**写它（闸会红） |
+UNHIT doc-addendum2.md:32 :: - 产品渠道 `mobile-android.neuron_features` 真带 candle ⇒ ⇒ 这是**出货能力**，其余两腿都还不是；
+UNHIT doc-addendum2.md:33 :: - Z Fold 5 / CPU / f32：qwen2.5-0.5b **6.265–7.121 tok/s**（两轮同批次）、qwen3-0.6b **4.86–5.841 tok/s**；
+UNHIT doc-addendum2.md:39 :: - 同一枚 **qwen2.5-0.5b**：llama.cpp ＋ Q4_K_M **28.281 tok/s** vs candle ＋ f32 **6.265–7.121 tok/s** ⇒ **约 4.0×**；
+UNHIT doc-addendum2.md:40 :: - 同一枚 **qwen3-0.6b**：llama.cpp ＋ Q8_0 **25.713 tok/s** vs candle ＋ f32 **4.86–5.841 tok/s** ⇒ **约 4.4–5.3×**；
+UNHIT doc-addendum2.md:42 :: - ⚠️ **BF16 在 CPU 上慢 4.9×**（qwen3-0.6b：Q8_0 25.713 vs BF16 5.246）⇒ ⇒ 端侧别用 bf16 权重；
+UNHIT doc-addendum2.md:46 :: **❸ MNN 腿 —— 唯一带 C++ 加速档的一档，但**上一轮实测三档都回落 CPU**
+UNHIT doc-addendum2.md:56 :: - 实验档（`NEURON_SCHEDULER_BUDGET_MB=13000`）把预算抬到 13 GB 后，**同一枚模型真跑起来了**（10.002 tok/s）⇒ ⇒ **病根是估算，不是这台机器**；
+UNHIT doc-addendum2.md:64 :: | 端侧跑量化权重（省内存 ＋ 省流量） | **llama.cpp** | ⚠️ 要先把这一档**接进产品渠道**；⚠️ Vulkan 后端还得自己编 |
+UNHIT ledger_draft_39FC.md:1 :: **Updated**: 2026-12-08 (㧼 **「真机 App 自己那一跳 + 手机上的 Qwen3-ASR 那条腿」** —— 这一刀把上一刀（㧺）记的 **P0 欠账**做掉：❶ **App 自己的那一跳**（Kotlin `AudioRecord` → Dart `pcmToWav` → 端脑 → neuron）在真机上第一次真跑；❷ **手机上终于有了 llama.cpp** ⇒ ⇒ **Qwen3-ASR 那条腿**第一次能在真机上跑 ⇒ ⇒ 「与上游逐字对照」这一格第一次在**手机**上成立；⇒ ⇒ 而真跑撞出**几处真缺陷**（设备不许 `input` 注入 ⇒ ⇒ 必须另开意图入口｜移动档的 `.so` 里**没有** llama.cpp（编的时候档位没进去）｜`llama-cpp-sys` 的 CMake 交叉编译要 **cmake ＋ CXX**）⇒ ⇒ 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+UNHIT ledger_draft_39FC.md:3 :: > 信封：epoch=2026-12-08 | authority=measured | scope=project | source=用户逐字（「重打并安装带 App 录音链路埋点及 llama.cpp 的 APK，补齐真机 App→端脑→neuron→上游逐字对照」）＋ **真机读数**（MiX 4 `ee6b4832`／Android 13／arm64）＋ 上游 transformers 5.17.0 基准 | 改动=**shadow**〔`shadow-mobile/lib/services/asr_self_test.dart`：**新**（App 自己那条路的自测入口：Kotlin `AudioRecord` → Dart `pcmToWav` → 端脑路由，**一处都不换**）｜`shadow-mobile/lib/services/asr_self_test_binding.dart`：**新**（通道绑定 ＋ 防重入）｜`shadow-mobile/android/.../AsrSelfTestHost.kt`：**新**（意图入口 ＋ 前提门）｜`shadow-mobile/android/.../MainActivity.kt`：`onNewIntent` ＋ 通道注册｜`shadow-mobile/lib/main.dart`：**debug-only** 接上｜`scripts/probe-device-app-asr.ps1`：**新**（真机执行脚本）｜`scripts/qwen3asr-upstream-oracle.py`：**新**（上游 oracle 通用入口）〕 | 读数=（**待填**） | status=active | supersedes=none
+UNHIT ledger_draft_39FC.md:5 :: ① **✅ 这一刀落了什么** —— （**待填**）
+UNHIT ledger_draft_39FC.md:7 :: ② **⚠️ 真撞** —— （**待填**）
+UNHIT ledger_draft_39FC.md:9 :: ③ **⚠️ 读数与权威等级** —— （**待填**）
+UNHIT ledger_draft_39FC.md:11 :: ④ **⚠️ 仍然欠着的** —— （**待填**）
+UNHIT ledger_draft_39FC.md:13 :: ⑤ **⚠️ 圈码：本条占 U+39FC（㧼）** —— 官方口径（父仓 `scripts/check-ledger-codepoint-take.mjs --verify`，**落笔前**那一遍才作数，2026-12-08）⇒ ⇒ **U+39FC：字形命中 0 ／ 码位串命中 0 ⇒ CLEAN（真空闲）**；负控 U+39FB（㧻）**字形命中非 0 ／ 码位串命中非 0** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔
+
+=== 逐字命中（落点）===
+HIT arch-9-10.md:2,doc-addendum2.md:2 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:621
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:621
+HIT arch-9-10.md:4 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:623
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:623
+HIT arch-9-10.md:6,doc-addendum2.md:6 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:625
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:625
+HIT arch-9-10.md:7,doc-addendum2.md:7 (1955 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | AGENTS.md:15026
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | benchmark/docs/industry-suites.md:248
+HIT arch-9-10.md:8 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:627
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:627
+HIT arch-9-10.md:9 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:628
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:628
+HIT arch-9-10.md:10 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:629
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:629
+HIT arch-9-10.md:13,doc-addendum2.md:13 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:632
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:632
+HIT arch-9-10.md:14 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:633
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:633
+HIT arch-9-10.md:15,doc-addendum2.md:15 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:634
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:634
+HIT arch-9-10.md:16,doc-addendum2.md:16 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:635
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:635
+HIT arch-9-10.md:18,doc-addendum2.md:18 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:637
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:637
+HIT arch-9-10.md:20,doc-addendum2.md:20 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:639
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:639
+HIT arch-9-10.md:21,doc-addendum.md:8,doc-addendum2.md:21 (6789 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | .github/workflows/release.yml:1023
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | AGENTS.md:18660
+HIT arch-9-10.md:23,doc-addendum2.md:23 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:642
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:642
+HIT arch-9-10.md:24,doc-addendum2.md:24 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:643
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:643
+HIT arch-9-10.md:25,doc-addendum2.md:25 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:644
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:644
+HIT arch-9-10.md:28,doc-addendum2.md:28 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:647
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:647
+HIT arch-9-10.md:33 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:652
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:652
+HIT arch-9-10.md:34,doc-addendum2.md:34 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:653
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:653
+HIT arch-9-10.md:35,doc-addendum2.md:35 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:654
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:654
+HIT arch-9-10.md:39 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:658
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:658
+HIT arch-9-10.md:40 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:659
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:659
+HIT arch-9-10.md:41 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:660
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:660
+HIT arch-9-10.md:42,doc-addendum2.md:41 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:661
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:661
+HIT arch-9-10.md:43 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:662
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:662
+HIT arch-9-10.md:44 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:663
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:663
+HIT arch-9-10.md:45,doc-addendum2.md:43 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:664
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:664
+HIT arch-9-10.md:48 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:667
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:667
+HIT arch-9-10.md:50,doc-addendum2.md:48 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:669
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:669
+HIT arch-9-10.md:51,doc-addendum2.md:49 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:670
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:670
+HIT arch-9-10.md:52,doc-addendum2.md:50 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:671
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:671
+HIT arch-9-10.md:61,doc-addendum2.md:59 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:681
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:681
+HIT arch-9-10.md:63,doc-addendum2.md:61 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:683
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:683
+HIT arch-9-10.md:64,doc-addendum2.md:62 (11406 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | AGENTS.md:18670
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | AGENTS.md:18759
+HIT arch-9-10.md:65,doc-addendum2.md:63 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:685
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:685
+HIT doc-addendum.md:7 (245 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | benchmark/docs/neuron-android-matrix.md:14
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-10-31-agent-surface-probe-baseline.md:12
+HIT doc-addendum.md:10 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:526
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:526
+HIT doc-addendum.md:11 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:527
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:527
+HIT doc-addendum.md:12 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:528
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:528
+HIT doc-addendum.md:18 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:534
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:534
+HIT doc-addendum.md:19 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:535
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:535
+HIT doc-addendum.md:20 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:536
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:536
+HIT doc-addendum.md:22 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:538
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:538
+HIT doc-addendum.md:25 (2 处)
+      refs/heads/feat/llamacpp-matrix-refresh | benchmark/reports-neuron-android/_dryrun/neuron-android-report.md:62
+      refs/heads/feat/llamacpp-matrix-refresh | benchmark/reports-neuron-android/_dryrun/neuron-android-report.md:71
+HIT doc-addendum.md:40 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:558
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:558
+HIT doc-addendum.md:43 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:561
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:561
+HIT doc-addendum.md:44 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:562
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:562
+HIT doc-addendum.md:50 (39 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:579
+      refs/heads/feat/agent-landscape-20261211 | docs/superpowers/architecture/2026-12-07-neuron-backend-matrix-android-windows.md:579
+HIT doc-addendum.md:51 (5183 处)
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | AGENTS.md:18692
+      refs/heads/feat/a2ui-catalogid-mixin-20261211 | AGENTS.md:18794
