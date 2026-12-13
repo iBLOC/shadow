@@ -4,7 +4,7 @@
 >
 > 信封：epoch=2026-12-13 | authority=measured | scope=family | status=active | supersedes=none
 > 分支：`feat/version-0.0.1-20261213`（基线 `71616322`）｜工作树：`C:\Projects\iBLOC\shadow\.worktrees\version-0.0.1-20261213`
-> 实读日期：**2026-12-13** —— §4 的每个版本号、§7 的每个包名，都是这一天**逐个文件／逐个 API 查**出来的，不是从旧文档抄的。
+> 实读日期：**2026-12-13**（§4 的每个版本号、§7 的每个包名，都是这一天**逐个文件／逐个 API 查**出来的，不是从旧文档抄的）＋ **2026-12-14 补正**（§4.1／§4.2 的版本位与落点、§5.1／§5.2 的标签面、§6.3 的例外理由、§8.2／§8.3❷、§9.4 —— 逐条实读，标注处均写明日期）。
 
 > **这份文档的地位**：**后面所有发版的依据**。
 > §2（版本名口径）／§3（两个版本位与两格地板）从今天起生效；
@@ -135,24 +135,34 @@
 | 11 | synapse-privacy | `synapse/crates/privacy/Cargo.toml` L3 | **`0.0.1`** | ✅ 已在主线（跟着 synapse） |
 | 12 | synapse-modalities | `synapse/crates/modalities/Cargo.toml` L3 | **`0.0.1`** | ✅ 已在主线 |
 | 13 | synapse-languages | `synapse/crates/languages/Cargo.toml` L3 | **`0.0.1`** | ✅ 已在主线 |
-| 14 | encephalon（端脑仓根包） | `encephalon/Cargo.toml` L17（`[workspace.package]`）／L24（`[package]`） | `0.1.0` | 🟡 待归一（归一 commit `e2b4583` **未合主线**，§4.2） |
-| 15 | geo-country（端脑仓成员包） | `encephalon/crates/geo-country/Cargo.toml` L3 | `version.workspace`（随端脑仓） | 🟡 待归一（名**未被占** ⇒ 可直接发） |
-| 16 | prefrontal-core | `prefrontal/Cargo.toml` L3 | `0.1.0` | 🟡 待归一（§4.2） |
-| 16b | github-search-agent | `prefrontal/agents/github_search/Cargo.toml` L3 | `0.1.0` | 🟡 待归一（⚠ **归属 prefrontal**，不是 neuron —— 见 §7.3 的更正） |
-| 17 | amygdala-lobe | `amygdala/Cargo.toml` L3 | `0.1.0` | 🟡 待归一（§4.2） |
-| 18 | diencephalon | `diencephalon/Cargo.toml` L3 | `0.1.0` | 🟡 待归一（§4.2） |
-| 19 | occipital-lobe | `occipital/Cargo.toml` L3 | `0.1.0` | 🟡 待归一（§4.2） |
-| 20 | parietal | `parietal/Cargo.toml` L3 | `0.1.0` | 🟡 待归一（§4.2；⚠️ 仓名／crate 名是 `parietal`，**不是** `parietal-lobe`） |
-| 21 | temporal-lobe | `temporal/Cargo.toml` L3 | `0.1.0` | 🟡 待归一（§4.2） |
-| 22 | hippocampus 仓（6 个成员包） | `hippocampus/Cargo.toml` L16（`[workspace.package]`） | `0.1.0` | 🟡 待归一（§4.2）｜⚠ 其中 **hippocampus-bench 是显式版本位**（第 23b 行），其余五个走 `version.workspace` |
-| 23 | hippocampus-core | `hippocampus/hippocampus-core/Cargo.toml` L3 | `0.1.0` | 🟡 待归一（名**被占** ⇒ §7.2） |
-| 23b | hippocampus-bench | `hippocampus/hippocampus-bench/Cargo.toml` L3 | `0.1.0` | 🟡 待归一（⚠ **显式版本位**（L3），不像其余五个成员包走 `version.workspace` ⇒ ⇒ 归一那一刀要**单独改这一行**） |
+| 14 | encephalon（端脑仓根包） | `encephalon/Cargo.toml` **L23**（`[workspace.package]`）／**L30**（`[package]`） | **`0.0.1`** | ✅ **已归一（主线）** —— 归一 commit `e2b4583` **已合 master**（祖先判定 `--is-ancestor` **exit=0**）｜⚠ 行号按 2026-12-14 实读改写（原记 L17／L24，漂了） |
+| 15 | geo-country（端脑仓成员包） | `encephalon/crates/geo-country/Cargo.toml` L3 | `version.workspace = true`（随端脑仓 ⇒ **继承 `0.0.1`**） | ✅ **已在主线**（随端脑仓；名**未被占** ⇒ 可直接发） |
+| 16 | prefrontal-core | `prefrontal/Cargo.toml` L3 | **`0.0.1`** | ✅ **已归一（主线）** —— 归一 commit `586cd7f` **已合 main**（祖先判定 exit=0） |
+| 16b | github-search-agent | `prefrontal/agents/github_search/Cargo.toml` L3 | **`0.0.1`** | ✅ **已归一（主线）** —— 归一 commit `586cd7f` **已合 main**（祖先判定 exit=0）｜⚠ **归属 prefrontal**，不是 neuron —— 见 §7.3 的更正 |
+| 17 | amygdala-lobe | `amygdala/Cargo.toml` L3 | **`0.0.1`** | ✅ **已归一（主线）** —— 归一 commit `3b5ce61` **已合 master**（祖先判定 exit=0） |
+| 18 | diencephalon | `diencephalon/Cargo.toml` L3 | **`0.0.1`** | ✅ **已归一（主线）** —— 归一 commit `1a4499f` **已合 master**（祖先判定 exit=0） |
+| 19 | occipital-lobe | `occipital/Cargo.toml` L3 | **`0.0.1`** | ✅ **已归一（主线）** —— 归一 commit `f37646a` **已合 master**（祖先判定 exit=0） |
+| 20 | parietal | `parietal/Cargo.toml` L3 | **`0.0.1`** | ✅ **已归一（主线）** —— 归一 commit `5aedd39` **已合 master**（祖先判定 exit=0）｜⚠️ 仓名／crate 名是 `parietal`，**不是** `parietal-lobe` |
+| 21 | temporal-lobe | `temporal/Cargo.toml` L3 | **`0.0.1`** | ✅ **已归一（主线）** —— 归一 commit `9ae5d22` **已合 master**（祖先判定 exit=0） |
+| 22 | hippocampus 仓（6 个成员包） | `hippocampus/Cargo.toml` L16（`[workspace.package]`） | **`0.0.1`** | ✅ **已归一（主线）** —— 归一 commit `100e829` **已合 master**（祖先判定 exit=0）｜⚠ 其中 **hippocampus-core（第 23 行）与 hippocampus-bench（第 23b 行）是显式版本位**，其余**四个**（storage／cli／server／mcp）走 `version.workspace` |
+| 23 | hippocampus-core | `hippocampus/hippocampus-core/Cargo.toml` L3 | **`0.0.1`** | ✅ **已归一（主线）**（归一 commit `100e829` 已合 master）｜名**被占** ⇒ §7.2 |
+| 23b | hippocampus-bench | `hippocampus/hippocampus-bench/Cargo.toml` L3 | **`0.0.1`** | ✅ **已归一（主线）**（归一 commit `100e829` 已合 master）｜⚠ **显式版本位**（L3），不像其余**四个**成员包走 `version.workspace` ⇒ ⇒ 归一那一刀**单独改了这一行** |
 | 24 | mirage 仓（7 个成员包） | `mirage/Cargo.toml` L19（`[workspace.package]`） | `0.0.1` | ✅ **已归一（主线；家族内唯一）** |
 | 25 | mirage-core | `mirage/crates/mirage-core/Cargo.toml` L3 | `version.workspace = true` ⇒ 继承 `0.0.1` | ✅ 已归一（名**被占** ⇒ §7.2） |
-| 26 | hengjian 仓（6 个成员包） | `hengjian/Cargo.toml` L6（`[workspace.package]`） | `0.1.0` | 🟡 待归一（§4.2） |
-| 27 | mcp-wasm | `mcp-wasm/Cargo.toml` L3 | `0.1.0` | 🟡 待归一（§4.2） |
-| 28 | ziti-v2 | `ziti-rust/crates/ziti-v2/Cargo.toml` L3 | `0.1.0` | 🟡 **待独立一刀**（根是纯虚拟 workspace、**根没有版本位**；本包 `publish = false`（L15）＋ crates.io 404 ⇒ ⇒ 技术上可归一，但**必须与「在 synapse 里重生成 lock」一起做** ⇒ §8.3❷） |
+| 26 | hengjian 仓（6 个成员包） | `hengjian/Cargo.toml` L6（`[workspace.package]`） | **`0.0.1`** | ✅ **已归一（主线）** —— 归一 commit `60bbdfe` **已合 master**（祖先判定 exit=0） |
+| 27 | mcp-wasm | `mcp-wasm/Cargo.toml` L3 | **`0.0.1`** | ✅ **已归一（本地 main）** —— 归一 commit `7761b76` **已合 main**（祖先判定 exit=0）｜⚠ **例外仓**：remote 计数 **0**、tag 数 **0**（不建远端仓／不推远端／不切标签 ⇒ §6.3） |
+| 28 | ziti-v2 | `ziti-rust/crates/ziti-v2/Cargo.toml` L3 | `0.0.1` | ✅ **已归一（2026-12-14 实读）** —— ⚠ **版本位在成员 crate，不在根 manifest**：根 `Cargo.toml` 是**纯虚拟 workspace**（**无 `[package]` 节** ⇒ 根根本没有版本位）⇒ ⇒ 判「自家仓」不能只看根目录有没有 `[package]`；本包 `publish = false`（L15）＋ crates.io 404 ⇒ ⇒ 归一 commit `a226757`（**已合 master**）＋ synapse lock 同步 commit `94f715d`（**已合 master**）⇒ §8.3❷ |
 | 29 | lance-graph | `lance-graph/crates/lance-graph/Cargo.toml` L3 | `0.5.4` | ⚫ **第三方谱系**（随上游 lance 14 走）⇒ 不参与家族版本口径 |
+
+⚠️ **版本位不在根 manifest 的两层写法（2026-12-14 实读）** —— 判「自家仓」**不能只看根目录**：
+
+| 仓 | 根 manifest 的形态 | 版本位实际在哪 |
+|---|---|---|
+| `ziti-rust` | 根 `Cargo.toml` **只有 `[workspace]`**（纯虚拟 manifest，**无 `[package]` 节**）⇒ ⇒ 根**根本没有版本位** | **`crates/ziti-v2/Cargo.toml` L3**（成员 crate） |
+| `shadow` | 仓根**根本没有 manifest**（根目录零 `*.toml`、零承载版本位的 `package.json`） | 桌面端 **`shadow-desktop/src-tauri/tauri.conf.json` L4**（＋ `shadow-desktop/src-tauri/Cargo.toml` L3／`shadow-desktop/package.json` L4）＋ 移动端 **`shadow-mobile/pubspec.yaml` L4** |
+
+⇒ ⇒ **按 GitHub 地址取依赖时，版本号写在「实际承载版本位的那份 manifest」里**（§5）
+⇒ ⇒ **不是**写在根目录那份 ⇒ ⇒ 判自家仓／判版本位，都要**按仓 ＋ 版本位字段**定位（§10 纪律 3）。
 
 ⚠️ **两个「同名但不是两个仓」**：
 
@@ -168,18 +178,18 @@
 |---|---|---|---|---|
 | neuron | `06e5c9c` | **已合 main**（merge commit **`1829b7f`**） | main 上 `version = "0.0.1"`（祖先判定 `--is-ancestor` **exit=0**） | ✅ **已在主线**（并已推远端） |
 | synapse | `8a5c584` | **已合 master**（merge commit **`9149c7d`** ＝ master HEAD） | master 上 `version = "0.0.1"` | ✅ **已在主线**（并已推远端） |
-| 大脑仓（encephalon） | `e2b4583` | 分支 `feat/version-0.0.1-20261213` | master 仍 `0.1.0`（等 HOME 回落那一刀推完 master） | 🟡 **未合主线** |
-| prefrontal | `586cd7f` | 分支 `feat/version-0.0.1-20261213` ＋ 工作树 `prefrontal/.worktrees/version-0.0.1-20261213` | `0.1.0` | 🟡 归一**已落**、**未合主线** |
-| amygdala | `3b5ce61` | 同名分支 ＋ 工作树 | `0.1.0` | 🟡 同上 |
-| diencephalon | `1a4499f` | 同名分支 ＋ 工作树 | `0.1.0` | 🟡 同上 |
-| occipital | `f37646a` | 同名分支 ＋ 工作树 | `0.1.0` | 🟡 同上 |
-| parietal | `5aedd39` | 同名分支 ＋ 工作树 | `0.1.0` | 🟡 同上 |
-| temporal | `9ae5d22` | 同名分支 ＋ 工作树 | `0.1.0` | 🟡 同上 |
-| hippocampus | `100e829` | 同名分支 ＋ 工作树 `hippocampus/.worktrees/version-0.0.1-20261213` | `0.1.0` | 🟡 同上 |
-| hippocampus（**hippo-base 支**） | `4acc6b0` | `feat/version-0.0.1-20261213-hippo-base` ＋ 工作树 `hippocampus/.worktrees/version-0.0.1-20261213-hippo-base` | `0.1.0` | 🟡 同上（⚠ **刻意没动 AGENTS.md**，见 §8.2） |
-| hengjian | `60bbdfe` | 同名分支 ＋ 工作树 | `0.1.0` | 🟡 同上 |
-| mcp-wasm | `7761b76` | 同名分支 ＋ 工作树 | `0.1.0` | 🟡 同上 |
-| ziti-rust | — | **无归一分支** | 根**无版本位**；`crates/ziti-v2` L3 = `0.1.0` | 🟡 **待独立一刀**（§8.3❷） |
+| 大脑仓（encephalon） | `e2b4583` | **已合 master**（祖先判定 `--is-ancestor` **exit=0**） | master 上 `version = "0.0.1"`（L23 workspace.package／L30 package） | ✅ **已在主线** |
+| prefrontal | `586cd7f` | **已合 main**（祖先判定 exit=0） | main 上 `0.0.1` | ✅ **已在主线** |
+| amygdala | `3b5ce61` | **已合 master**（祖先判定 exit=0） | master 上 `0.0.1` | ✅ **已在主线** |
+| diencephalon | `1a4499f` | **已合 master**（祖先判定 exit=0） | master 上 `0.0.1` | ✅ **已在主线** |
+| occipital | `f37646a` | **已合 master**（祖先判定 exit=0） | master 上 `0.0.1` | ✅ **已在主线** |
+| parietal | `5aedd39` | **已合 master**（祖先判定 exit=0） | master 上 `0.0.1` | ✅ **已在主线** |
+| temporal | `9ae5d22` | **已合 master**（祖先判定 exit=0） | master 上 `0.0.1` | ✅ **已在主线** |
+| hippocampus | `100e829` | **已合 master**（祖先判定 exit=0） | master 上 `0.0.1`（L16 workspace.package） | ✅ **已在主线** |
+| hippocampus（**hippo-base 支**） | `4acc6b0` | **已合 master**（祖先判定 exit=0） | master 上 `0.0.1` | ✅ **已在主线**（⚠ 那一支**刻意没动 AGENTS.md**，见 §8.2） |
+| hengjian | `60bbdfe` | **已合 master**（祖先判定 exit=0） | master 上 `0.0.1` | ✅ **已在主线** |
+| mcp-wasm | `7761b76` | **已合 main**（祖先判定 exit=0） | main 上 `0.0.1` | ✅ **已归一**（⚠ **例外仓**：不推远端／不切标签 ⇒ §6.3） |
+| ziti-rust | `a226757` | **已合 master**（祖先判定 exit=0） | 根**无版本位**（纯虚拟 workspace）；`crates/ziti-v2` L3 = `0.0.1` | ✅ **已归一**（synapse lock 同步 commit `94f715d` 亦**已合 master**；§8.3❷） |
 | mirage | — | 不需要 | 主线就是 `0.0.1` | ✅ 已归一 |
 
 ⇒ ⇒ **叶区族那一族 = 9 个仓 ＋ 10 个工作树** —— `hippo-base` 与 `hippo-iso` 是 **hippocampus 仓的两个 worktree**
@@ -187,15 +197,16 @@
 ⚠ **hippo-base 那一支刻意没动 `AGENTS.md`**（两支都往台账顶部追加 ⇒ ⇒ 必然文本冲突）
 ⇒ ⇒ **不是漏写，是刻意避冲突**，合线时人工并；
 mirage 不算 —— 它主线已经是 0.0.1。
-⇒ ⇒ **除 neuron／synapse 外都还没合主线**（归一 commit 都已落，见上表）。
+⇒ ⇒ **2026-12-14 实读：全部都已在主线**（逐仓 `git merge-base --is-ancestor <归一 commit> <默认分支>` **全 exit=0**；neuron／synapse 早已合，mirage 本来就是 `0.0.1`）。
 
 ⇒ ⇒ **合并顺序有讲究**（neuron 台账 U+3B51 条已记）：**synapse 先合、neuron 后合**
 ⇒ ⇒ 否则 neuron 仓的 `--locked` 构建会红（neuron 的 `Cargo.lock` 记的是 synapse 三个成员 crate 的版本号）。
 
-⚠️ **「已基于当前主线、无需 rebase」这一条只对已合的两仓成立**：
-neuron `1829b7f` 与 synapse `9149c7d` 落的那天主线还没长出后来的合并
-⇒ ⇒ 它们**已经在主线上了**，不需要 rebase；
-而**还没合的叶区族那些分支** ⇒ ⇒ 合并前要按当时的主线重新对一次。
+⚠️ **「已基于当前主线、无需 rebase」这一条（2026-12-14 实读）对**全部已合的仓**成立**：
+neuron `1829b7f`、synapse `9149c7d` 早已在主线上；
+叶区族那 10 笔归一 commit ＋ 大脑仓 `e2b4583` ＋ ziti-rust `a226757` ⇒ ⇒
+**逐仓祖先判定全 exit=0** ⇒ ⇒ 它们**也都已经在主线上了** ⇒ ⇒ 不需要 rebase。
+⚠️ **但行号会漂**（§10 纪律 3）⇒ ⇒ 表里的文件:行按 **2026-12-14 实读**写；漂了按「仓 ＋ 版本位字段」重新定位。
 
 **两笔已落 commit 的改动面**（`git show --stat` 实读）：
 
@@ -228,6 +239,11 @@ neuron `1829b7f` 与 synapse `9149c7d` 落的那天主线还没长出后来的�
 （按 **rev** 钉死，不是按 tag）⇒ ⇒ 「用 GitHub 地址取」这件事**在家族里不是新玩法**；
 首发按 **tag** 取，是把它从 rev 换成语义化的版本标签。
 
+⚠ **取版本时，版本号写在「实际承载版本位的那份 manifest」里**（2026-12-14 实读）——
+`ziti-v2` 的版本位在 **`crates/ziti-v2/Cargo.toml` L3**（根 `Cargo.toml` 是纯虚拟 workspace，**无 `[package]` 节**）；
+shadow 的版本位在 **`shadow-desktop/src-tauri/tauri.conf.json` L4** ＋ **`shadow-mobile/pubspec.yaml` L4**（仓根**根本没有 manifest**）
+⇒ ⇒ **不是**写在根目录那份 ⇒ ⇒ 按 tag 取 `ziti-v2` 时，钉的是**成员 crate** 的那一版。
+
 ### 5.2 它与版本名口径、发布地板两格的关系
 
 - **版本位本身不因分发路径改变**：§2 的版本名口径（0.0.1 起、每次发版递增）、
@@ -244,9 +260,22 @@ neuron `1829b7f` 与 synapse `9149c7d` 落的那天主线还没长出后来的�
   ⇒ ⇒ 合一次主线、发一次版，标签就必然不再是 HEAD ⇒ ⇒ 要发新版就**新切一枚版本号的新标签**
   （`v0.0.2`），旧标签留在原地当史实。
 
-⚠ **当前实读（2026-12-13）**：**13 个家族仓的 tag 数全是 0**（shadow 仓只有旧的 `v0.1.0`
-与 `rescue-parallel-eced13b`）⇒ ⇒ **一个 `v0.0.1` 标签都还没打**
-⇒ ⇒ 打标签是**发版那一刀**的动作（§8.5），本规范只钉住「版本位 ↔ 标签」这个对应关系。
+⚠ **当前实读（2026-12-14，取代 2026-12-13 那条「tag 数全是 0」）**：
+**13 个家族仓的 `refs/tags/v0.0.1` 全部存在、全部 annotated、本地与远端的 tag 对象 ＋ peeled target 逐字一致**
+⇒ ⇒ **一个 `v0.0.1` 标签都没打**这条**已过期**；
+shadow 仓旧的 `v0.1.0`（本地与远端**各是不同对象**）**两端已删**；
+⇒ ⇒ **全家族标签总数 15 枚** ＝ 13 枚 `v0.0.1` ＋ 2 枚**非版本标签**（见下）。
+⇒ ⇒ 标签仍是**发版那一刀**的动作（§8.5），本规范只钉住「版本位 ↔ 标签」这个对应关系。
+
+⚠ **两枚「不是版本标签」的标签（2026-12-14 实读）** —— 判「残留版本标签」看**形状**（名字是不是版本号三段式），**不看它叫不叫「标签」**：
+
+| 标签 | 仓 | 形态 | 位置 | 结论 |
+|---|---|---|---|---|
+| `rescue-parallel-eced13b` | shadow | **轻量**（不是 annotated） | **本地专属**，远端无 | **不是版本标签** ⇒ ⇒ 不在「家族只留 0.0.1 起点」的清理面 ⇒ ⇒ **保留**（它是本地救援锚点） |
+| `beam-backup` | agent-memory-benchmark | **轻量** | 本地与远端**同对象** | **不是版本标签** ⇒ ⇒ 不在清理面 ⇒ ⇒ **保留** |
+
+⇒ ⇒ 两者的名字都**不含版本号三段式形状** ⇒ ⇒ 「家族只留 0.0.1 起点」清的是**版本标签**这一族
+⇒ ⇒ ⇒ 这两枚**不在清理面**（也不在家族发布口径内）。
 
 ---
 
@@ -325,10 +354,23 @@ neuron `1829b7f` 与 synapse `9149c7d` 落的那天主线还没长出后来的�
   不在位／碰不到那几处 ⇒ ⇒ 判红（**缺口登记**，不许假装有）。
 
 ⚠️ **例外仓清单（12 个，闸里显式写明为什么）**：mcp-wasm（大脑功能，不建仓不推远端不切标签）／
-mirage（数字人线未合主线）／lance-graph（第三方谱系）／agent-memory-benchmark／resonance／
-ibloc-hr-agent／ibloc-hr-tools（第三方与工具仓）／hippo-base／hippo-iso／synapse-wip（linked worktree，
-同一仓不重复计）／bench-tools／synapse-wt-android-tls-20261213（不是 git 仓）。
+mirage（数字人线未合主线）／lance-graph（第三方谱系）／
+agent-memory-benchmark（第三方／基准工具仓 —— ⚠ **2026-12-14 实测纠正**：本地 main `3fb68f87`
+**落后**远端 `origin/main` `5a6d0f0a` **4 笔**（`git rev-list --left-right --count main...origin/main`
+⇒ ⇒ **`0  4`** ＋ `git merge-base --is-ancestor main origin/main` exit=**0** ⇒ ⇒ 本地是远端的**祖先**）
+⇒ ⇒ **要跟上得 pull，不是 push**）／
+resonance（第三方与工具仓 —— ⚠ **仓内含 `coze-studio/` 第三方子树** ⇒ ⇒ 版本位**保留 0.1.0**，见 §9.4）／
+ibloc-hr-agent（第三方与工具仓 —— ⚠ **remote 计数 0（无 origin）**）／
+ibloc-hr-tools（第三方与工具仓 —— ⚠ **origin 指向 `gitee.com`，不是 GitHub 地址** ⇒ ⇒
+「家族分发走 GitHub 地址」这格**对它不成立**）／
+hippo-base／hippo-iso／synapse-wip（linked worktree，同一仓不重复计）／bench-tools／
+synapse-wt-android-tls-20261213（不是 git 仓）。
 ⇒ ⇒ **例外不是免检**：每条都带一个**可核的前提**（前提变了 ⇒ ⇒ 判红）。
+⇒ ⇒ **「有 origin」与「origin 是 GitHub 地址」是两格** —— ibloc-hr-tools **有** origin，但那是 gitee
+⇒ ⇒ 例外理由必须**写「origin 是 gitee」**，不能只写「工具仓」。
+⚠️ **一处欠账（2026-12-14 实读）** —— 闸脚本 `scripts/check-family-version-align.mjs` 的 `EXCEPTIONS`
+**理由串还是旧短版**（`resonance` 写「第三方／工具仓」、`ibloc-hr-tools` 写「工具仓（HR 线）」）
+⇒ ⇒ 本规范这一层已写清，**闸里那一层还没跟上** ⇒ ⇒ **属代码改动，本刀只改文档 ⇒ ⇒ 欠账**。
 
 ---
 
@@ -435,10 +477,10 @@ ibloc-hr-agent／ibloc-hr-tools（第三方与工具仓）／hippo-base／hippo-
 ### 8.2 第二组：家族各仓归一（§4.1「待归一」那些）
 
 - **已落主线的两仓**（neuron `1829b7f`／synapse `9149c7d`）⇒ ⇒ **不用再做**。
-- **叶区族那一刀已落 10 笔归一 commit**（**都还没合主线**；各 commit 上的版本位实读＝`0.0.1`）
+- **叶区族那一刀已落 10 笔归一 commit**（**现已全部合主线** —— 2026-12-14 实读：逐仓 `merge-base --is-ancestor` exit=0；各 commit 上的版本位实读＝`0.0.1`）
   —— 落点见 §4.2 的落点表。
-- **大脑仓**：`e2b4583` 仍在分支上（等 HOME 回落那一刀推完 master）。
-- **ziti-rust**：**待独立一刀**（§8.3❷）。
+- **大脑仓**：`e2b4583` **已合 master**（祖先判定 exit=0）。
+- **ziti-rust**：✅ **已归一**（`a226757` **已合 master**；synapse lock 同步 `94f715d` 亦**已合 master** ⇒ §8.3❷）。
 - **合并顺序（三段，缺一不可）**：
   ① **synapse 先合、neuron 后合**（neuron 的 `Cargo.lock` 记着 synapse 成员 crate 的版本号）；
   ② **hippocampus 先于 prefrontal／occipital／parietal／temporal**（那四个仓的锁记着 `hippocampus-core` 的版本号）；
@@ -451,7 +493,7 @@ ibloc-hr-agent／ibloc-hr-tools（第三方与工具仓）／hippo-base／hippo-
 - 连带要动：`ARCHITECTURE.md` L138（「今天两边都 path 依赖同一个 `../neuron`（0.1.0）」）
   —— 那句话在 neuron 合进主线**之后**就该改成 `0.0.1`。
 
-### 8.3 第三组：**待独立一刀**的两格
+### 8.3 第三组：两格（**一格已闭合、一格降级不急**）
 
 **❶ crates.io 改名（**降级：首发不走 crates.io ⇒ ⇒ 不急**）**
 
@@ -460,14 +502,24 @@ ibloc-hr-agent／ibloc-hr-tools（第三方与工具仓）／hippo-base／hippo-
 - 涉及四个包名：`neuron`／`synapse`／`hippocampus-core`／`mirage-core`；
 - 改名 = 改对外 crate 名 ＋ 依赖坐标 ⇒ ⇒ 波及各仓 `Cargo.toml`、`Cargo.lock`、文档、publish 脚本。
 
-**❷ ziti-rust 的版本位（**待独立一刀**）**
+**❷ ziti-rust 的版本位（✅ **已闭合** —— 2026-12-14 实读）**
 
 - 实读：**根是纯虚拟 workspace**（根 manifest 没有 `[package]`，**根根本没有版本位**）；
-- 唯一成员 `crates/ziti-v2/Cargo.toml`：L2 `name = "ziti-v2"`／L3 `version = "0.1.0"`／
-  **L15 `publish = false`**（不发布）⇒ ⇒ crates.io 上 **404**（实读）⇒ ⇒ **技术上可归一**；
-- ⚠ **但必须与「在 synapse 里重生成 lock」一起做** —— **家族只有 synapse 的 lock 记着 `ziti-v2 0.1.0`**，
-  而 **synapse 已经合进主线（`9149c7d`）** ⇒ ⇒ 动 ziti-v2 的版本位 ⇒ ⇒ **synapse 的 lock 必须跟着重生成**；
-- ⇒ ⇒ **已另派独立一刀** ⇒ ⇒ 本规范只标状态，不在这里代改。
+- 唯一成员 `crates/ziti-v2/Cargo.toml`：L2 `name = "ziti-v2"`／L3 **`version = "0.0.1"`**／
+  **L15 `publish = false`**（不发布）⇒ ⇒ crates.io 上 **404**（实读）；
+- ✅ **已归一**：归一 commit **`a226757`**（`git merge-base --is-ancestor a226757 master` **exit=0** ⇒ **已合 master**）；
+- ✅ **synapse 的 lock 已跟着重生成**：同步 commit **`94f715d`**（**已合 master**，exit=0）
+  ⇒ ⇒ `synapse/Cargo.lock` L5420-5421 记的 `ziti-v2` 版本已是 `0.0.1`；
+- ⇒ ⇒ 这一刀**已闭合**（§4.1 第 28 行与 §4.2 的落点表已按实读改写）。
+
+⚠ **这一刀留下的通形（写进本规范，不是改代码）** —— **版本位可能不在根 manifest**：
+
+- **ziti-rust**：根是**纯虚拟 workspace**（只有 `[workspace]`，**无 `[package]` 节**）⇒ ⇒ 版本位在**成员 crate**；
+- **shadow**：仓根**根本没有 manifest** ⇒ ⇒ 版本位在 `shadow-desktop/src-tauri/tauri.conf.json` L4
+  ＋ `shadow-mobile/pubspec.yaml` L4；
+- ⇒ ⇒ **两条纪律**：① **按 GitHub 地址取依赖时，版本号写在「实际承载版本位的那份 manifest」里**（§5）
+  ⇒ ⇒ **不是**写在根目录那份；② **判「自家仓」要看实际承载版本位的那份 manifest**，
+  **不能只看根目录有没有 `[package]`** ⇒ ⇒ 「根目录没有版本位」≠「不是自家仓」。
 
 ### 8.4 第四组：代码里的版本文案（本刀按「不动代码」的约束留到这一刀）
 
@@ -486,8 +538,9 @@ ibloc-hr-agent／ibloc-hr-tools（第三方与工具仓）／hippo-base／hippo-
 - §4.1 / §4.2 的表**每发一版更新一次**（实读日期跟着动）。
 - ✅ §7.1 的「前额叶族那一刀的实读」**已落地**（那一刀 `mvs_163bea2e11624d28b113129c3949093b`）
   ⇒ ⇒ 叶区族各包名的读数**现在是两处独立读数一致**（本刀 ＋ 那一刀）⇒ ⇒ §7.1 的出处格已改。
-- **新加一格（§5）**：发版那一刀要**给各仓打 `v0.0.1` 标签** —— 2026-12-13 实读：**13 个家族仓的 tag 数全是 0**
-  ⇒ ⇒ 标签是**发版那一刀**的动作；本规范只钉住「版本位 0.0.1 ↔ 标签 v0.0.1」这个对应关系。
+- **新加一格（§5）**：发版那一刀要**给各仓打 `v0.0.1` 标签** —— ⚠ **2026-12-13 那条读数「13 个家族仓的 tag 数全是 0」已过期**
+  （2026-12-14 实读：**13 枚 `v0.0.1` 全部存在、全部 annotated、已推 origin**，见 §5.2）
+  ⇒ ⇒ 标签仍是**发版那一刀**的动作；本规范只钉住「版本位 0.0.1 ↔ 标签 v0.0.1」这个对应关系。
 
 ---
 
@@ -556,6 +609,12 @@ ibloc-hr-agent／ibloc-hr-tools（第三方与工具仓）／hippo-base／hippo-
 | `agent-surface.json` L4 | `"version": "1.0.0"` | 这是**能力清单自身**的 schema 版本，不是家族产品版本位 ⇒ ⇒ 把它折成产品版本＝**两件事折成一格**（§3 的纪律） |
 | `benchmark/Cargo.toml` L3 | `0.1.0` | 仓内**测量件**，本仓不发布它 ⇒ 不在发布口径内（§4.1 第 7 行） |
 | `bench-helper-apk/tools/onnx-probe/Cargo.toml` L3 | `0.1.0` | 仓内**探针件**，同上（§4.1 第 8 行） |
+| resonance `engine/Cargo.toml` L3 | `0.1.0` | **例外仓**（第三方与工具仓 —— 仓内含 `coze-studio/` 第三方子树）⇒ ⇒ **显式保留 0.1.0**，不归一到 0.0.1（§6.3） |
+| resonance `server/Cargo.toml` L3 | `0.1.0` | 同上 |
+| resonance `resonance-desktop/src-tauri/Cargo.toml` L3 | `0.1.0` | 同上 |
+| resonance `resonance-desktop/src-tauri/tauri.conf.json` L4 | `0.1.0` | 同上 |
+| resonance `resonance-desktop/package.json` L4 | `0.1.0` | 同上 |
+| resonance `web/package.json` L3 | `0.1.0` | 同上 |
 | `.github/workflows/release.yml` L35／L937 | `e.g. v0.1.0`／举例注释 | CI **活配置**（归 CI 那一刀）＋ 那是**举例**不是口径位 |
 | `ARCHITECTURE.md` L138 | 两边都 path 依赖同一个 `../neuron`（`0.1.0`） | **主线的实读真值**（neuron 主线**刚刚**才合到 0.0.1 ⇒ ⇒ 这一行现在**已经过期**，合并后要改）＋ 该文件与 `keep/wip-shadow-main-20261212` 同文件 ⇒ 有冲突风险 |
 | `shadow-desktop/src/pages/MCPPage.tsx` L330 等四处 | 见 §8.4 | **代码**（本刀不动代码） |
