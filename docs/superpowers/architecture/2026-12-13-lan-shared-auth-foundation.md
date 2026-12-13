@@ -311,7 +311,64 @@
 
 ## 11. 本刀的实现落点 ＋ 实跑读数
 
-<!-- 实现落点与读数在提交后由本文件 §11 补齐（见仓内 `scripts/check-lan-shared-auth.mjs` 的判据源） -->
+### 11.1 落点（按最终提交核对）
+
+**大脑仓（唯一真相源）** —— `src/lan_shared/**`：
+
+| 文件 | 落点 |
+|---|---|
+| `src/lan_shared/identity.rs` | `NetKind`／`NetworkIdentity`／`Dimension` 三维形状 ＋ `current_identity()`（override → env → 设备身份） |
+| `src/lan_shared/auth.rs` | `Cidr`（掩码比较）／`WhitelistEntry`／`AuthTable`／`DenyReason` ＋ `decide()`（三维合取 ＋ 默认拒绝 ＋ 缺维 fail-closed）＋ `suggest_entry()`（降级**记在条目上**） |
+| `src/lan_shared/face.rs` | 独立共享面：`build_shared_face()`（门 ＋ 路由）／`start_shared_face()`（**宽绑 ＋ 端口 0**）／`is_shared_face_enabled()`（读 `mds_discovery.enabled`，**默认关**） |
+| `src/lan_shared/mod.rs` | 模块声明 ＋ **扁平再导出层**（宿主按 `encephalon::lan_shared::X` 引用 ⇒ 这一层在真相源侧） |
+| `src/mds_discovery/advertise.rs` | `BRAIN_SERVICE_TYPE` ＋ `brain_announcement()`（TXT **代码级去凭据**） |
+
+**桌面宿主（shadow）**：
+
+| 文件 | 落点 |
+|---|---|
+| `src-tauri/src/lan_shared/{mod,identity,net_probe,table,face}.rs` | 采集（Windows netsh／PowerShell）／存取（**数据根**下面）／起停共享面 ＋ 自报 |
+| `src-tauri/src/mdns.rs` | 大脑自报（`advertise_brain_at`）／browse／**TXT 去凭据** |
+| `src-tauri/src/lib.rs` | 七个 Tauri 命令（`lan_shared_status`…`lan_shared_browse`） |
+| `src/lib/lanSharedClient.ts` ＋ `src/components/settings/LanSharedCard.tsx` | 前端接线（**当前网络身份只读，用户不手输网段**） |
+| `shadow-mobile/lib/services/lan_shared.dart` ＋ `widgets/settings/lan_shared_settings_group.dart` | 移动端白名单管理与身份读数 |
+| `shadow-mobile/android/.../lan/NetworkIdentityBridge.kt` ＋ `AndroidManifest.xml` | Android 身份采集 ＋ **有界权限例外** |
+
+### 11.2 实跑读数（**全部主机级** —— 两仓未推远端 ⇒ CI 没跑）
+
+| 级别 | 读数 |
+|---|---|
+| 闸级 | 新闸 `check-lan-shared-auth.mjs` **30/30、EXIT=0**；其 `--self-test` **33/33、EXIT=0**（30 条变异**逐条判红**）；既有闸 `check-lan-discovery.mjs` **13/13、EXIT=0**（重锚后）、自检 **15/15** |
+| 承载级 | 大脑仓**同源源码**独立验证台 `cargo test` ⇒ **20 passed / 0 failed**；桌面胶水 × **真实**大脑模块的验证台 `cargo test` ⇒ **19 passed / 0 failed**（含「白名单满足 ⇒ 200 放行」「陌生对端 ⇒ 403 ＋ 中文原因」两条**真发请求**的端到端断言） |
+| 承载级 | 移动端 `flutter test` ⇒ **All tests passed（17/17）**；`dart analyze`（4 文件）⇒ **No issues found** |
+| 编译级 | 桌面端 `tsc --noEmit`（**全工程**）⇒ **EXIT=0**；`net_probe.rs` `rustc --test` ⇒ **8 passed** |
+| 闸级（既有） | `check-i18n-key-completeness` **0 问题**；`check-client-endpoint-map` **EXIT=0**；`check-ledger-codepoints` 三面**零违规** |
+| 闸级（全仓） | `check-gate-discipline.mjs`：**master 60 条 ＝ 工作树 60 条 ⇒ ⇒ 本刀零新增**（那 60 条全是**别的闸**的既有债，本刀两个闸都不在名单里） |
+
+### 11.3 ⚠️ 这一刀真正的收获：**桩验证会掩盖真编译红**
+
+本刀原先只在工作树里用**桩**（stub）编译桌面端 `src-tauri/src/lan_shared/**`
+⇒ ⇒ 桩是按「交接口径」写的 ⇒ ⇒ **只证明宿主胶水在契约形状下自洽**，
+**不证明与真实模块兼容**。
+
+这一刀搭了「桌面胶水 × **真实**大脑模块」的验证台（两份源码都用 `#[path]`
+**直接指到仓里那一份** —— 不是拷贝、不是重写）⇒ ⇒ **挖出 7 处真编译红**：
+
+| # | 症状 | 真相 |
+|---|---|---|
+| ❶ | `current` 返回类型不匹配（E0053/E0308） | 大脑仓返回 `NetworkIdentity`，胶水按 `Option<…>` 写 |
+| ❷ | `impl … for &WindowsNetworkIdentityProvider` 编不过（E0478/E0803） | 那个 trait 带 `'static` 约束 ⇒ 借来的引用活不过 `'static` ⇒ **该 impl 多余** |
+| ❸ | `start_shared_face` 调用形状不对（E0599/E0308） | 它是 **async** 且收 `Arc<dyn …>`（不是 `Box`） |
+| ❹ | `suggest_entry` 参数数不对（E0061） | 它是 `&self` 方法（不是关联函数） |
+| ❺ | serde「invalid type: string, expected struct Cidr」 | 大脑仓要 `Cidr` **结构体**，胶水塞的是**字符串** ⇒ ⇒ 改成显式构造 |
+| ❻ | `Arc<dyn …>` 拿不到 owned 采集器 | 采集器持 `RwLock` 缓存 ⇒ **不是 Clone** ⇒ ⇒ 加一层**只借用不拥有**的薄壳 |
+| ❼ | 测试连不上 / 断言查错字段 | Windows 连不通配地址（10049）⇒ 换回环；403 响应体有**两格**（`error`＝中文原因／`reason`＝机器代号） |
+
+⇒ ⇒ **纪律**：
+1. **跨 crate 的接线 ⇒ 必须有一台「真源码 × 真源码」的验证台** ——
+   桩验证**只能**证明「自己跟自己自洽」。
+2. **再导出层放在真相源那一侧** ⇒ ⇒ 免得每个宿主各写各的别名（三处漂移）。
+3. **注释里别写通配地址的字面量** —— 仓内宽绑闸按字面量扫源码，注释里出现也判红。
 
 ## 12. 仍然欠着的
 
@@ -322,5 +379,7 @@
 | P3 | **每配对一把密钥 ＋ HMAC 不可重放** | 第 1 刀；本刀的对端身份只到 `device.id` |
 | P4 | **审计的消费界面** | 本刀只落记录 |
 | P5 | **移动端真机级读数**（SSID 真读、权限拒绝路径） | 本机没有 Android 设备 |
+| P8 | **移动端「启停共享面」那一跳未接**（通道 `lanShared` 方法 → 内嵌大脑 JNI 共享面） | 本刀移动端能**管/读**白名单与身份；**真正起停**待接线（桌面端那一跳已通） |
+| P9 | **桌面端整 crate `cargo check --lib` 未实跑** | 既有债：tauri-build 缺 bundled 资源 ＋ 兄弟仓 `neuron` 与当前 `ort` 版本不合（E0599）⇒ ⇒ 本刀用「真源码 × 真源码」验证台取得等价读数（19/19），**不冒充整 crate 绿** |
 | P6 | **零信任作为白名单最高档** | 第 4 刀 |
 | P7 | **防火墙面收口**（家庭 Wi-Fi 常被判「公用网络」） | 第 4 刀（`scripts/dev-firewall.ps1` 的 Private/Domain 规则会挡路） |
