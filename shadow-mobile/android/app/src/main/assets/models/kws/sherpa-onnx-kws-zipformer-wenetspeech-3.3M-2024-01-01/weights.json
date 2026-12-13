@@ -1,0 +1,31 @@
+{
+  "family": "kws-wenetspeech-3.3M",
+  "model_id": "sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01",
+  "files": [
+    {
+      "name": "decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+      "bytes": 181025,
+      "sha256": "FE53B8D6A07BC5373D1770649025A5A985C8FB3DAB70323386A1B73AACBA0546"
+    },
+    {
+      "name": "encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+      "bytes": 4807159,
+      "sha256": "017AF32F2C0138F931D05FBC009EE864295E910AFF304F77D2F563815FC834FB"
+    },
+    {
+      "name": "joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+      "bytes": 65208,
+      "sha256": "431DE10B554F134EF8AF320FEEA2DB337E641290449A3D3F6CB6E5F5FD2C9C3D"
+    },
+    {
+      "name": "keywords.txt",
+      "bytes": 42,
+      "sha256": "F37A914AE8109D67B3895A2A527CC9C56505E71B24AFDBDB0D88EB6D5C7DCD42"
+    },
+    {
+      "name": "tokens.txt",
+      "bytes": 1627,
+      "sha256": "72316508D9119696145ABC6F1F8CDC46287535C34E5CE7E595F845CB1499CF2E"
+    }
+  ]
+}
