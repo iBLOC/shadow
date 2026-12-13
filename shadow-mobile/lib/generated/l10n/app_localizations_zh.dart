@@ -3671,4 +3671,120 @@ class AppLocalizationsZh extends AppLocalizations {
   String voiceprintFailed(String reason) {
     return '失败：$reason';
   }
+
+  @override
+  String get legacyImportTitle => '旧版数据迁移';
+
+  @override
+  String get legacyImportDesc => '把旧包 com.ibloc.debug 的通话记录、录音与声纹搬进本包。';
+
+  @override
+  String get legacyImportNoBundle => '没有检测到迁移包';
+
+  @override
+  String legacyImportDetected(int records, int recordings, int voiceprints) {
+    return '检测到迁移包：$records 条通话记录 · $recordings 段录音 · $voiceprints 条声纹';
+  }
+
+  @override
+  String legacyImportBundleHint(String package, String version) {
+    return '来源：$package（$version）';
+  }
+
+  @override
+  String get legacyImportAction => '导入到本机';
+
+  @override
+  String get legacyImportActionDesc => '把迁移包复制进本包的私有目录；旧包只读，绝不改动。';
+
+  @override
+  String get legacyImportRunning => '正在导入…';
+
+  @override
+  String legacyImportDone(
+    int records,
+    int recordings,
+    int voiceprints,
+    String path,
+  ) {
+    return '已导入 $records 条记录 · $recordings 段录音 · $voiceprints 条声纹\n报告：$path';
+  }
+
+  @override
+  String get legacyImportClose => '知道了';
+
+  @override
+  String legacyImportFailed(String reason) {
+    return '导入失败：$reason';
+  }
+
+  @override
+  String legacyImportArchived(int records, int recordings) {
+    return '已归档：$records 条记录 · $recordings 段录音';
+  }
+
+  @override
+  String legacyImportArchivePath(String path) {
+    return '归档位置：$path';
+  }
+
+  @override
+  String get legacyArchiveTitle => '旧版数据';
+
+  @override
+  String get legacyArchiveEmpty => '还没有导入过旧版数据';
+
+  @override
+  String legacyArchiveRecordLine(
+    String time,
+    String direction,
+    String transcript,
+    int recordings,
+  ) {
+    return '$time · $direction · $transcript · $recordings 段录音';
+  }
+
+  @override
+  String get legacyArchiveNoTranscript => '（无转写）';
+
+  @override
+  String legacyArchiveFieldNumber(String number) {
+    return '号码：$number';
+  }
+
+  @override
+  String legacyArchiveFieldTime(String time) {
+    return '时间：$time';
+  }
+
+  @override
+  String legacyArchiveFieldDirection(String direction) {
+    return '方向：$direction';
+  }
+
+  @override
+  String legacyArchiveFieldStatus(String status) {
+    return '状态：$status';
+  }
+
+  @override
+  String legacyArchiveFieldRecordings(int count) {
+    return '录音：$count 段';
+  }
+
+  @override
+  String legacyArchiveFieldVerdict(String category, int score, String reason) {
+    return '判定：$category（风险 $score）· $reason';
+  }
+
+  @override
+  String get legacyArchiveVerdictPlaceholder => '这条判定在旧包里是占位（“正在分析...”），不是真判定。';
+
+  @override
+  String get legacyArchiveFieldTranscript => '转写';
+
+  @override
+  String legacyImportArchiveDamaged(String reason) {
+    return '归档不完整：$reason';
+  }
 }

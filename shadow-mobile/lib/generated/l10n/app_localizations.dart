@@ -6838,6 +6838,172 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed: {reason}'**
   String voiceprintFailed(String reason);
+
+  /// No description provided for @legacyImportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy data import'**
+  String get legacyImportTitle;
+
+  /// No description provided for @legacyImportDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring the old com.ibloc.debug package’s call records, recordings and voiceprints into this app.'**
+  String get legacyImportDesc;
+
+  /// No description provided for @legacyImportNoBundle.
+  ///
+  /// In en, this message translates to:
+  /// **'No migration bundle found'**
+  String get legacyImportNoBundle;
+
+  /// No description provided for @legacyImportDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'Bundle found: {records} call records · {recordings} recordings · {voiceprints} voiceprints'**
+  String legacyImportDetected(int records, int recordings, int voiceprints);
+
+  /// No description provided for @legacyImportBundleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: {package} ({version})'**
+  String legacyImportBundleHint(String package, String version);
+
+  /// No description provided for @legacyImportAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Import into this app'**
+  String get legacyImportAction;
+
+  /// No description provided for @legacyImportActionDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Copies the bundle into this app’s private storage. The old package is only read, never modified.'**
+  String get legacyImportActionDesc;
+
+  /// No description provided for @legacyImportRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Importing…'**
+  String get legacyImportRunning;
+
+  /// No description provided for @legacyImportDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {records} records · {recordings} recordings · {voiceprints} voiceprints\nReport: {path}'**
+  String legacyImportDone(
+    int records,
+    int recordings,
+    int voiceprints,
+    String path,
+  );
+
+  /// No description provided for @legacyImportClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get legacyImportClose;
+
+  /// No description provided for @legacyImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Import failed: {reason}'**
+  String legacyImportFailed(String reason);
+
+  /// No description provided for @legacyImportArchived.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived: {records} records · {recordings} recordings'**
+  String legacyImportArchived(int records, int recordings);
+
+  /// No description provided for @legacyImportArchivePath.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive: {path}'**
+  String legacyImportArchivePath(String path);
+
+  /// No description provided for @legacyArchiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy data'**
+  String get legacyArchiveTitle;
+
+  /// No description provided for @legacyArchiveEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No legacy data imported yet'**
+  String get legacyArchiveEmpty;
+
+  /// No description provided for @legacyArchiveRecordLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} · {direction} · {transcript} · {recordings} recordings'**
+  String legacyArchiveRecordLine(
+    String time,
+    String direction,
+    String transcript,
+    int recordings,
+  );
+
+  /// No description provided for @legacyArchiveNoTranscript.
+  ///
+  /// In en, this message translates to:
+  /// **'(no transcript)'**
+  String get legacyArchiveNoTranscript;
+
+  /// No description provided for @legacyArchiveFieldNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Number: {number}'**
+  String legacyArchiveFieldNumber(String number);
+
+  /// No description provided for @legacyArchiveFieldTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time: {time}'**
+  String legacyArchiveFieldTime(String time);
+
+  /// No description provided for @legacyArchiveFieldDirection.
+  ///
+  /// In en, this message translates to:
+  /// **'Direction: {direction}'**
+  String legacyArchiveFieldDirection(String direction);
+
+  /// No description provided for @legacyArchiveFieldStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status: {status}'**
+  String legacyArchiveFieldStatus(String status);
+
+  /// No description provided for @legacyArchiveFieldRecordings.
+  ///
+  /// In en, this message translates to:
+  /// **'Recordings: {count}'**
+  String legacyArchiveFieldRecordings(int count);
+
+  /// No description provided for @legacyArchiveFieldVerdict.
+  ///
+  /// In en, this message translates to:
+  /// **'Verdict: {category} (risk {score}) — {reason}'**
+  String legacyArchiveFieldVerdict(String category, int score, String reason);
+
+  /// No description provided for @legacyArchiveVerdictPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'This verdict was a placeholder in the old package, not a real verdict.'**
+  String get legacyArchiveVerdictPlaceholder;
+
+  /// No description provided for @legacyArchiveFieldTranscript.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcript'**
+  String get legacyArchiveFieldTranscript;
+
+  /// No description provided for @legacyImportArchiveDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive is incomplete: {reason}'**
+  String legacyImportArchiveDamaged(String reason);
 }
 
 class _AppLocalizationsDelegate
