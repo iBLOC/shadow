@@ -313,7 +313,17 @@ export function AppInitializer({ children }: AppInitializerProps) {
         // 「还没配模型」现在**只是事实**，不是**拦路的东西** ⇒ ⇒ 首启即可用。
         // （没配模型 ⇒ ⇒ 对话会如实说「没模型可用」，而不是先弹一个向导。）
         if (state === 'not-configured') {
-          console.info('[shadow] 还没配模型（不再强制跳引导页）—— 用户自己去「模型」页配。');
+          // ⚠️ **「设置向导做完没」这一格现在只是事实，不再拦路** ⇒ ⇒ 但它**仍然被记录**
+          //    ⇒ ⇒ （SetupPage 写）⇒ ⇒ 这里**读它** ⇒ ⇒ 这个键不是孤儿键。
+          // ⚠️ 为什么非得读：首启强制跳转那一刀删掉了**唯一读者** ⇒ ⇒ 这一格就变成
+          //    ⇒ ⇒ 「配了不生效」（失败长得像成功）⇒ ⇒ 尺子会红
+          //    ⇒ ⇒ （tests/settings/orphanSettings.test.ts）⇒ ⇒ 治法是**给它一条消费路径**，
+          //    ⇒ ⇒ **不是**把尺子改松、也不是把写点删掉（删了尺子就空跑）。
+          const setupCompleted = localStorage.getItem('shadow_setup_complete') === 'true';
+          console.info(
+            '[shadow] 还没配模型（不再强制跳引导页）—— 用户自己去「模型」页配。' +
+              `（设置向导${setupCompleted ? '已完成' : '未完成'}）`,
+          );
         }
       } catch {
         // ⚠️ 探测本身炸了 ⇒ 也是「问不到」⇒ **不踢**。
