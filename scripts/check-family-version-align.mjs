@@ -10,7 +10,15 @@
  *      · shadow 桌面端：`tauri.conf.json` ＋ `src-tauri/Cargo.toml` ＋ `package.json`；
  *      · shadow 移动端：`pubspec.yaml` 的 **versionName**。
  *   ❷ **每个自家仓有 `v0.0.1` 标签**，形态是 **annotated**，
- *      且 **peeled target ＝ 该仓默认分支的 HEAD**（§5：版本名 ↔ 标签一一对应）。
+ *      且 **peeled target 是该仓默认分支 HEAD 的祖先提交**（§5：版本名 ↔ 标签一一对应）。
+ *
+ *      ⚠️ **「祖先」而不是「＝」（2026-12-13 23:4x 用户定案）** ——
+ *      标签 ＝ **发布时点**的那一个提交 ⇒ ⇒ 主线继续往前走**不该**让发布标签判红
+ *      ⇒ ⇒ 合一次主线、发一次版，标签就必然不再是 HEAD ⇒ ⇒ 「＝ HEAD」这条规则
+ *      **与「合主线」天然对立**（合完必红）⇒ ⇒ 放宽为祖先口径：
+ *      **peeled 落在默认分支的历史里**就合法（主线往前走了也合法），
+ *      **peeled 落在历史之外**才判红 ⇒ ⇒ 要发新版就**新切一枚版本号的新标签**
+ *      （`v0.0.2`），旧标签留在原地当史实。
  *   ❸ **版本名 ↔ Android versionCode 一一对应**（0.0.1 ↔ 1，§3.1），
  *      且「**release 版不得删除用户数据**」**有闸覆盖**（没有 ⇒ ⇒ 登记缺口，判红）。
  *
@@ -23,8 +31,9 @@
  *
  * ## 读的是**哪一个提交**
  *
- *   版本位与标签都读**该仓默认分支的 HEAD**（＝ 标签 peeled 的那一个提交）
- *   ⇒ ⇒ 「版本位 ↔ 标签」这两件事在**同一个提交**上对账 ⇒ ⇒ 不会张冠李戴。
+ *   版本位读**该仓默认分支的 HEAD**；标签读它自己 peel 出来的那个提交
+ *   ⇒ ⇒ 两者之间按**祖先关系**对齐（peeled 必须是 HEAD 的祖先）
+ *   ⇒ ⇒ 「版本位 ↔ 标签」这两件事不会张冠李戴（peeled 落在主线之外 ⇒ ⇒ 判红）。
  *   ⚠️ 另有一格读**工作树**（家族主检出）⇒ ⇒ 「工作树里改了但没提交」也判红。
  *
  * ## 跨仓 ⇒ ⇒ 「兄弟仓不在位」判不了（退出码 2），不是判红
@@ -294,6 +303,21 @@ async function gitOut(dir, args) {
 }
 
 /**
+ * **祖先判定** —— `git merge-base --is-ancestor A B`：
+ *   退出码 **0** ＝ A 是 B 的祖先（**含 A ＝ B**）；**1** ＝ 不是；
+ *   其它退出码 ＝ **判不了**（不许当「不是」用）。
+ *
+ * ⚠️ **为什么不用「peeled ＝ HEAD」**：那条规则与「合主线」天然对立
+ *    （合一次主线标签就必然不再是 HEAD ⇒ ⇒ 闸必红）⇒ ⇒ 放宽为祖先口径。
+ */
+async function isAncestor(dir, ancestor, descendant) {
+  const r = await gitRun(dir, ['merge-base', '--is-ancestor', ancestor, descendant]);
+  if (r.status === 0) return true;
+  if (r.status === 1) return false;
+  return null;
+}
+
+/**
  * **一次 cat-file --batch 拿多个文件**（每个仓的清单文件一次读完）。
  *
  * ⚠️ **输入必须逐字是 LF** ⇒ ⇒ Windows 上用 PowerShell 管道会把它改成 CRLF
@@ -410,6 +434,15 @@ async function repoFacts(dir) {
     facts.tagType = tag.type;
     facts.tagObject = tag.object;
     facts.tagPeeled = tag.peeled || tag.object;
+  }
+
+  // ⚠️ **祖先口径**（2026-12-13 23:4x 用户定案）：标签 ＝ 发布时点的提交
+  //    ⇒ ⇒ 主线继续往前走**不该**让发布标签判红 ⇒ ⇒ 判「peeled 是默认分支 HEAD 的祖先」。
+  if (facts.tagPeeled && facts.branchHead) {
+    facts.peeledInBranch = await isAncestor(dir, facts.tagPeeled, facts.branchHead);
+  }
+  if (facts.tagPeeled && facts.originHead) {
+    facts.peeledInOrigin = await isAncestor(dir, facts.tagPeeled, facts.originHead);
   }
 
   // 远端（一次 config --get-regexp 拿全）。
@@ -956,7 +989,7 @@ console.log('');
 console.log('');
 
 // ── D. v0.0.1 标签 ───────────────────────────────────────────────────────
-console.log('▶ D. ' + FAMILY_TAG + ' 标签：存在 ／ annotated ／ peeled ＝ 默认分支 HEAD ／ 已推上远端（§5）');
+console.log('▶ D. ' + FAMILY_TAG + ' 标签：存在 ／ annotated ／ peeled 落在默认分支的历史里（祖先提交）／ 已推上远端（§5）');
 console.log('');
 
 for (const repo of IN_SCOPE) {
@@ -988,27 +1021,49 @@ for (const repo of IN_SCOPE) {
         ' ⇒ ⇒ 家族标签形态不统一（叶区族是 annotated）。',
       'D',
     );
-    judge(
-      !!f.branchHead && f.tagPeeled === f.branchHead,
-      repo.label + '：peeled target ＝ ' + short(f.tagPeeled) + ' ＝ 默认分支 ' + f.defaultBranch +
-        ' 的 HEAD（读的是 ' + f.branchHeadFrom + '）',
-      repo.label + '：peeled target ＝ ' + short(f.tagPeeled) + '，但默认分支 ' + f.defaultBranch +
-        ' 的 HEAD ＝ ' + short(f.branchHead) + ' ⇒ ⇒ 标签指的是**另一个**提交（§5：标签必须跟着默认分支走）。',
-      'D',
-    );
+    // ⚠️ **祖先口径**（2026-12-13 23:4x 用户定案）：标签 ＝ **发布时点**的那一个提交
+    //    ⇒ ⇒ 主线继续往前走**不该**让发布标签判红 ⇒ ⇒ 判「peeled 落在默认分支的历史里」。
+    //    ⚠️ **判不了 ≠ 判红**：祖先判定跑不出来（三态）⇒ ⇒ 报「判不了」（退出码 2），不许当成「不是祖先」。
+    if (f.peeledInBranch === null || f.peeledInBranch === undefined) {
+      cannotJudgeOne(
+        repo.label + ' 的 peeled target 归属',
+        '祖先判定跑不出来（peeled ＝ ' + short(f.tagPeeled) + '，默认分支 ' + f.defaultBranch +
+          ' 的 HEAD ＝ ' + short(f.branchHead) + '）⇒ ⇒ 「peeled 在不在默认分支的历史里」这一格判不了',
+      );
+    } else {
+      judge(
+        f.peeledInBranch,
+        repo.label + '：peeled target ＝ ' + short(f.tagPeeled) + ' 落在默认分支 ' + f.defaultBranch +
+          ' 的历史里（是它的祖先提交；HEAD ＝ ' + short(f.branchHead) + '，读的是 ' + f.branchHeadFrom +
+          '）⇒ ⇒ 主线往前走不判红（要发新版就新切一枚版本号的新标签）',
+        repo.label + '：peeled target ＝ ' + short(f.tagPeeled) + ' **不落在**默认分支 ' + f.defaultBranch +
+          ' 的历史里（HEAD ＝ ' + short(f.branchHead) + '）⇒ ⇒ 这枚标签指的是主线之外的提交' +
+          '（§5：标签必须落在默认分支的历史里）⇒ ⇒ 要发新版就新切一枚版本号的新标签。',
+        'D',
+      );
+    }
     if (!f.originHead) {
       cannotJudgeOne(
         repo.label + ' 的 origin/' + f.defaultBranch,
         '远端追踪 ref 读不到（这个检出没有 refs/remotes/origin/' + f.defaultBranch + '）⇒ ⇒ 「标签有没有推上远端」这一格判不了',
       );
     } else {
-      judge(
-        f.tagPeeled === f.originHead,
-        repo.label + '：peeled target ＝ origin/' + f.defaultBranch + ' 的 HEAD（已推上远端，按 GitHub 地址取得到）',
-        repo.label + '：peeled target ≠ origin/' + f.defaultBranch + ' 的 HEAD（' + short(f.originHead) +
-          '）⇒ ⇒ 标签指向的提交**还没推上去** ⇒ ⇒ 消费方按 tag 取到的是别的东西。',
-        'D',
-      );
+      if (f.peeledInOrigin === null || f.peeledInOrigin === undefined) {
+        cannotJudgeOne(
+          repo.label + ' 的标签与 origin/' + f.defaultBranch,
+          '祖先判定跑不出来（peeled ＝ ' + short(f.tagPeeled) + '，origin/' + f.defaultBranch +
+            ' 的 HEAD ＝ ' + short(f.originHead) + '）⇒ ⇒ 「标签有没有推上远端」这一格判不了',
+        );
+      } else {
+        judge(
+          f.peeledInOrigin,
+          repo.label + '：peeled target ＝ ' + short(f.tagPeeled) + ' 落在 origin/' + f.defaultBranch +
+            ' 的历史里（HEAD ＝ ' + short(f.originHead) + '）⇒ ⇒ 标签指向的提交已经推上远端（按 GitHub 地址取得到）',
+          repo.label + '：peeled target ＝ ' + short(f.tagPeeled) + ' **不落在** origin/' + f.defaultBranch +
+            ' 的历史里（HEAD ＝ ' + short(f.originHead) + '）⇒ ⇒ 标签指向的提交**还没推上去** ⇒ ⇒ 消费方按 tag 取到的是别的东西。',
+          'D',
+        );
+      }
     }
   }
 
@@ -1212,11 +1267,25 @@ async function selfTest() {
     git(join(lw, 'temporal'), ['tag', FAMILY_TAG]);
     cases.push({ name: '标签是 lightweight（不是 annotated）⇒ 退出码 1', root: lw, want: 1 });
 
+    // ⚠️ **正控（祖先口径）**：标签打完之后主线**又往前走了一笔**
+    //    ⇒ ⇒ peeled 不再是 HEAD，但**仍然是 HEAD 的祖先** ⇒ ⇒ **必须判绿**。
     const moved = copyFamily(base, join(dir, 'c4'));
     writeFileSync(join(moved, 'parietal', 'after-tag.txt'), 'x\n', 'utf8');
     git(join(moved, 'parietal'), ['add', '-A']);
     git(join(moved, 'parietal'), ['commit', '-m', 'tag 之后的提交']);
-    cases.push({ name: 'peeled target ≠ 默认分支 HEAD ⇒ 退出码 1', root: moved, want: 1 });
+    cases.push({ name: 'peeled 指向更早的祖先提交（主线往前走）⇒ 退出码 0', root: moved, want: 0 });
+
+    // ⚠️ **负控（祖先口径）**：peeled 落在默认分支的**历史之外**
+    //    ⇒ ⇒ 标签指的是主线之外的提交 ⇒ ⇒ 判红（这条才是新口径的牙齿）。
+    const offHist = copyFamily(base, join(dir, 'c9'));
+    git(join(offHist, 'parietal'), ['checkout', '-q', '-b', 'side-tag']);
+    writeFileSync(join(offHist, 'parietal', 'off-history.txt'), 'x\n', 'utf8');
+    git(join(offHist, 'parietal'), ['add', '-A']);
+    git(join(offHist, 'parietal'), ['commit', '-q', '-m', '主线之外的提交']);
+    git(join(offHist, 'parietal'), ['tag', '-d', FAMILY_TAG]);
+    git(join(offHist, 'parietal'), ['tag', '-a', FAMILY_TAG, '-m', FAMILY_TAG]);
+    git(join(offHist, 'parietal'), ['checkout', '-q', 'master']);
+    cases.push({ name: 'peeled 落在默认分支历史之外 ⇒ 退出码 1', root: offHist, want: 1 });
 
     const vc = copyFamily(base, join(dir, 'c5'));
     patchFile(vc, 'shadow', 'shadow-mobile/pubspec.yaml', (s) => s.replace('version: 0.0.1+1', 'version: 0.0.1+2'));
