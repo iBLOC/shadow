@@ -443,11 +443,18 @@ async function repoFacts(dir) {
 
   // ⚠️ **祖先口径**（2026-12-13 23:4x 用户定案）：标签 ＝ 发布时点的提交
   //    ⇒ ⇒ 主线继续往前走**不该**让发布标签判红 ⇒ ⇒ 判「peeled 是默认分支 HEAD 的祖先」。
+  // ⚠️ **相等即祖先**（一个提交是它自己的祖先）⇒ ⇒ 相同就**不用**再 spawn 一次
+  //    git merge-base --is-ancestor ⇒ ⇒ 每个仓省两次进程启动
+  //    ⇒ ⇒ 自检要跑 12 遍闸 ⇒ ⇒ 这个省法很值钱（实测每仓省 2 次 spawn）。
   if (facts.tagPeeled && facts.branchHead) {
-    facts.peeledInBranch = await isAncestor(dir, facts.tagPeeled, facts.branchHead);
+    facts.peeledInBranch = facts.tagPeeled === facts.branchHead
+      ? true
+      : await isAncestor(dir, facts.tagPeeled, facts.branchHead);
   }
   if (facts.tagPeeled && facts.originHead) {
-    facts.peeledInOrigin = await isAncestor(dir, facts.tagPeeled, facts.originHead);
+    facts.peeledInOrigin = facts.tagPeeled === facts.originHead
+      ? true
+      : await isAncestor(dir, facts.tagPeeled, facts.originHead);
   }
 
   // 远端（一次 config --get-regexp 拿全）。
@@ -1350,6 +1357,9 @@ async function selfTest() {
 
     // ⚠️ **每条用例一份独立的家族副本** ⇒ ⇒ 可以**并发**跑
     //    ⇒ ⇒ 自检不占整轮时间（治理闸给自检的预算是 300 秒）。
+    // ⚠️ **并发度 3**（实测值，不是拍的）—— 2026-12-14 实测：
+    //    并发 6 ⇒ ⇒ 用例段从 ~63 s 涨到 ~110 s（本机磁盘被打满 ⇒ ⇒ **并发更高反而更慢**）
+    //    ⇒ ⇒ 提速只能靠**少干活**，不能靠**多并发**。
     const LIMIT = 3;
     const results = new Array(cases.length);
     let next = 0;
