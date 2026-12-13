@@ -390,14 +390,17 @@ async fn build_face(
     // 默认人格 ⇒ 这台机器属于哪个人、记忆写进哪个人格，是**这台机器
     // 自己的**属性（不是每请求的属性），所以放在 boot 期解析一次。
 
+    // ⚠️ 2026-12-13：桌面端**显式接管**大脑要用的落点（不再让大脑自己回落）。
+    let paths = crate::data_root::resolve_all();
     let options = encephalon::boot::BuildOptions {
-        flow_dir: None,
-        identity_dir: dirs::config_dir().map(|dir| {
-            dir.join("shadow")
-                .join("identity")
-                .to_string_lossy()
-                .to_string()
-        }),
+        // ⚠️ **flow 目录以前是坏的** —— 端脑回落 `std::env::var("HOME")` ⇒ ⇒
+        // Windows 上没有 HOME ⇒ ⇒ 退成 "." ⇒ ⇒ **相对进程工作目录** ⇒ ⇒
+        // 实测落在**安装目录**（物证：`%LOCALAPPDATA%\Shadow Desktop\.local\
+        // share\shadow\flows`）⇒ ⇒ 升级即丢。现在显式指到**数据根**。
+        flow_dir: Some(paths.flow_dir.display().to_string()),
+        // ⚠️ **身份目录绝不搬** —— 两份 identity 的 sha256 不同 ⇒ ⇒ 搬错 ＝
+        // **换账号** ⇒ ⇒ 这里指的就是数据根下那一份（与今天同一处）。
+        identity_dir: Some(paths.identity_dir.display().to_string()),
         identity: None,
         // ⚠️⚠️⚠️ **这把钥匙以前根本不存在** —— 旧注释写的是
         // 「桌面端**有配置文件** ⇒ shadow key 从配置文件来（`config.toml`）」，
@@ -470,7 +473,7 @@ async fn build_face(
         // 缓存才可以**）。内存库在这条链上比「不可用」更糟：写成功、读得回、
         // **重启即失** ⇒ 用户以为存住了 ⇒ **失败长得像成功**。`None` 会让
         // 读面如实答「控制面未连接」，界面说真话。
-        control_plane: desktop_control_plane(dirs::config_dir()),
+        control_plane: desktop_control_plane(Some(paths.root.clone())),
         // ⚠️ **密钥仓库由大脑自己推导**（2026-11-14 用户裁定：「secret_store 应该
         // 在大脑中实现 这样就可以跨平台了 使用turso存储就好了」）：宿主**零接线**，
         // 大脑见 `control_plane` 是本地文件路径 ⇒ 自己开同目录 `secrets.db`
@@ -486,17 +489,18 @@ async fn build_face(
         // Lance（移动端用它绕 SELinux 的硬链接限制）⇒ 桌面拿它当兜底会把
         // 自己的 Lance 会话切到 JSON。兜底是**第三档**，只在没有 Lance 时用。
         conversation_store_fallback_file: desktop_conversations_fallback(
-            dirs::config_dir(),
+            Some(paths.root.clone()),
         ),
         // **记忆存储换根的断点文件**（2026-11-13）：与 identity / 控制面同源
         // （`config_dir/shadow/`）—— 迁移途中退出、再打开时从这里续跑。
         // ⚠️ 它**不是记忆数据**：只记「搬到哪一步／目标是谁」，不含明文密钥。
-        migration_state_file: dirs::config_dir().map(|dir| {
-            dir.join("shadow")
+        migration_state_file: Some(
+            paths
+                .root
                 .join("storage-migration.json")
-                .to_string_lossy()
-                .to_string()
-        }),
+                .display()
+                .to_string(),
+        ),
         // ⚠️ **其余字段走 Default** —— `BuildOptions` 手写了 `Default`
         // ⇒ ⇒ 新增字段时不必在这里补 ⇒ ⇒ 也就不必「改一处、漏一处」
         // （E0063：缺 `control_plane` / `secret_store`）。
@@ -537,12 +541,15 @@ async fn build_face(
 /// · **重启即失** ⇒ 用户以为存住了 ⇒ **失败长得像成功**；
 /// · 而 `None` 会让读面如实答「控制面未连接」（503）⇒ 界面说真话。
 ///
-/// 纯函数（不碰文件系统）：`Some(dir)` ⇒ `dir/shadow/control-plane.db`；
+/// 纯函数（不碰文件系统）：`Some(root)` ⇒ `root/control-plane.db`；
 /// `None` ⇒ `None` ＋ 一条 error 日志（大声，不静默）。
+///
+/// ⚠️ 2026-12-13：入参从「系统配置目录」改成**数据根** ⇒ ⇒ 便携档时
+/// 控制面跟着数据走（release 档两者同一处 ⇒ ⇒ 老用户**原地不动**）。
 fn desktop_control_plane(
-    config_dir: Option<std::path::PathBuf>,
+    root: Option<std::path::PathBuf>,
 ) -> Option<encephalon::config_center::Bootstrap> {
-    let Some(dir) = config_dir else {
+    let Some(dir) = root else {
         tracing::error!(
             "拿不到系统配置目录 ⇒ 配置中心本次**不启用**（绝不退化成 :memory: —— \
              那会让「保存成功」变成重启即失）。记忆存储等设置页会如实显示「读不到」。"
@@ -551,7 +558,6 @@ fn desktop_control_plane(
     };
     Some(encephalon::config_center::Bootstrap {
         url: dir
-            .join("shadow")
             .join("control-plane.db")
             .to_string_lossy()
             .to_string(),
@@ -564,11 +570,10 @@ fn desktop_control_plane(
 /// 与配置中心同目录（`config_dir/shadow/`）；拿不到配置目录 ⇒ `None`
 /// （端脑会退回纯内存并**大声报错**：历史重启即失 —— 宁可说出来，
 /// 也不假装持久）。
-fn desktop_conversations_fallback(config_dir: Option<std::path::PathBuf>) -> Option<String> {
-    let dir = config_dir?;
+fn desktop_conversations_fallback(root: Option<std::path::PathBuf>) -> Option<String> {
+    let dir = root?;
     Some(
-        dir.join("shadow")
-            .join("conversations.json")
+        dir.join("conversations.json")
             .to_string_lossy()
             .to_string(),
     )
@@ -584,7 +589,7 @@ mod tests {
     /// 拿得到配置目录 ⇒ 指向**文件**；拿不到 ⇒ **不启用**（绝不给 `:memory:`）。
     #[test]
     fn control_plane_is_a_file_and_never_in_memory() {
-        let dir = std::path::PathBuf::from("C:/tmp/cfg");
+        let dir = std::path::PathBuf::from("C:/tmp/cfg/shadow");
         let b = desktop_control_plane(Some(dir)).expect("有目录 ⇒ 有引导参数");
         assert!(b.url.ends_with("shadow/control-plane.db") || b.url.ends_with("shadow\\control-plane.db"),
             "url 必须是文件路径，实际是 {}", b.url);
@@ -606,7 +611,7 @@ mod tests {
     /// 兜底文件是**第三档**（只在没有 Lance 时生效），不能是内存。
     #[test]
     fn conversations_fallback_is_a_file_on_disk() {
-        let dir = std::path::PathBuf::from("C:/tmp/cfg");
+        let dir = std::path::PathBuf::from("C:/tmp/cfg/shadow");
         let path = desktop_conversations_fallback(Some(dir)).expect("有目录 ⇒ 有兜底文件");
         assert!(
             path.ends_with("shadow/conversations.json")

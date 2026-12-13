@@ -53,9 +53,12 @@ pub fn admin_token() -> &'static str {
     TOKEN.get_or_init(resolve)
 }
 
-/// 钥匙文件在哪：`<配置目录>/shadow/admin.key`。
+/// 钥匙文件在哪：`<数据根>/admin.key`（release 档＝`%APPDATA%\shadow\admin.key`）。
+///
+/// ⚠️ 2026-12-13：落点从「`dirs::config_dir()/shadow`」改成**数据根**
+/// （两者在 release 档**同一处**）⇒ ⇒ 便携档时它跟着走。
 fn token_path() -> Option<PathBuf> {
-    dirs::config_dir().map(|dir| dir.join("shadow").join("admin.key"))
+    Some(crate::data_root::resolve_all().admin_key_file)
 }
 
 /// 环境变量里指定的那把（有值才算）。

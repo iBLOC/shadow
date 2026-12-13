@@ -64,10 +64,9 @@ pub struct ConfigManager {
 
 impl ConfigManager {
     pub fn new() -> Self {
-        let config_path = dirs::config_dir()
-            .unwrap_or_else(|| PathBuf::from("."))
-            .join("shadow")
-            .join("config.json");
+        // ⚠️ 2026-12-13：落点从「`dirs::config_dir()/shadow`」改成**数据根**
+        // （release 档两者同一处 ⇒ ⇒ 老用户的 config.json **原地不动**）。
+        let config_path = crate::data_root::resolve_all().config_file;
 
         let config = if config_path.exists() {
             // ⚠️ **解析失败要说出来** —— 以前是 `.ok()` 吞掉错误 ⇒

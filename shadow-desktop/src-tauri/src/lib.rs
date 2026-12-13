@@ -11,7 +11,10 @@ mod brain_face;
 mod computer_use;
 mod config_manager;
 mod conversation_history;
-mod crypto;mod device_notifications;
+mod crypto;
+/// **数据根**（2026-12-13）—— release 档用户数据的唯一落点。
+pub mod data_root;
+mod device_notifications;
 mod device_audio;
 
 mod external_tools;
@@ -578,6 +581,9 @@ pub fn run() {
             conversation_history::conversation_history_read,
             conversation_history::conversation_history_write,
             conversation_history::conversation_history_remove,
+            // **数据根**（2026-12-13）—— 「数据在哪」＋「一次性迁移」。
+            data_root_info,
+            data_root_migrate,
             preview::preview_open,
             preview::preview_close,
             inline_preview::inline_preview_open,
@@ -638,28 +644,56 @@ pub fn run() {
 /// ⚠️ `restart()` 会走 `RunEvent::ExitRequested/Exit`（从非主线程调用时）
 /// ⇒ ⇒ 优雅退出那一套（端点释放、临时文件）照跑。
 #[tauri::command]
-/// **本地存储的默认根** —— 桌面端放在**可执行二进制同目录**（便携布局）。
+/// **本地存储（记忆）的默认根** —— **数据根**下的 `lance/`。
 ///
-/// 判据顺序（**数据优先于布局**）：
-/// 1. `<exe_dir>/lance` 已存在 ⇒ 用它（便携布局已经建过）；
-/// 2. 平台默认 `<data_dir>/shadow/lance` 已存在 ⇒ 用它（**老用户**：
-///    改默认位置不会搬数据，只会让记忆「看起来消失」）；
-/// 3. 都不存在（全新安装）⇒ `<exe_dir>/lance`。
+/// ⚠️ 2026-12-13（用户逐字：「后续打包的 release 版本不会删除用户的数据
+///    就可以了」）：旧实现把默认根放在 **exe 同目录** ⇒ ⇒ 那是**安装目录**
+/// ⇒ ⇒ 升级时安装目录**整体被替换** ⇒ ⇒ 记忆「升级即丢」。
+/// ⇒ ⇒ 现在：**数据根优先**（release 档＝`%APPDATA%\shadow\lance`）⇒ ⇒
+/// 老位置**有数据就用老的**（数据优先于布局）⇒ ⇒ 全新安装落数据根。
 fn default_hippocampus_root() -> Option<String> {
-    let exe_dir = std::env::current_exe()
-        .ok()?
-        .parent()?
-        .to_path_buf();
-    let portable = exe_dir.join("lance");
-    if portable.exists() {
-        return Some(portable.display().to_string());
-    }
-    if let Some(legacy) = dirs::data_dir().map(|d| d.join("shadow").join("lance")) {
-        if legacy.exists() {
-            return Some(legacy.display().to_string());
-        }
-    }
-    Some(portable.display().to_string())
+    let resolved = data_root::resolve_all();
+    Some(resolved.memory_root.display().to_string())
+}
+
+/// **数据根的现状** —— 界面显示「你的数据在哪」用的只读视图。
+#[tauri::command]
+fn data_root_info() -> serde_json::Value {
+    let p = data_root::resolve_all();
+    serde_json::json!({
+        "root": p.root.display().to_string(),
+        "portable": p.portable,
+        "providers_file": p.providers_file.display().to_string(),
+        "flow_dir": p.flow_dir.display().to_string(),
+        "model_defaults_file": p.model_defaults_file.display().to_string(),
+        "log_dir": p.log_dir.display().to_string(),
+        "identity_dir": p.identity_dir.display().to_string(),
+        "tasks_file": p.tasks_file.display().to_string(),
+        "config_file": p.config_file.display().to_string(),
+        "admin_key_file": p.admin_key_file.display().to_string(),
+        "control_plane_db": p.control_plane_db.display().to_string(),
+        "memory_root": p.memory_root.display().to_string(),
+        "results_dir": p.results_dir.display().to_string(),
+        // ⚠️ **老位置** —— 设置页的「迁移」入口用它做源。
+        "legacy_roots": data_root::legacy_user_roots()
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect::<Vec<_>>(),
+    })
+}
+
+/// **把老位置的数据迁到数据根** —— 复制 → 校验 → 切换 → **旧目录保留**。
+///
+/// ⚠️ **不搬** identity／secrets／admin.key（搬 ＝ 换账号）—— 判据在
+/// `data_root::NEVER_MIGRATED` 里。
+///
+/// ⚠️ 设置页那个「显式一次性迁移」入口的**后端**就在这里（前端那一格是
+/// 另一刀：`shadow-desktop/src` 不在本刀的文件归属内）。
+#[tauri::command]
+fn data_root_migrate(legacy_root: String) -> Result<data_root::MigrationReport, String> {
+    let legacy = std::path::PathBuf::from(legacy_root);
+    let root = data_root::root();
+    data_root::migrate_to_data_root(&legacy, &root)
 }
 
 /// 重启整个应用（迁移完成后的那一步）。

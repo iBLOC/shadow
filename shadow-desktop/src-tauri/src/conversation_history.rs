@@ -20,9 +20,10 @@ use std::path::{Path, PathBuf};
 
 /// 历史文件的落点 —— 与桌面端其它本地状态同一个家（`config_dir/shadow/`）。
 fn history_path() -> Result<PathBuf, String> {
-    dirs::config_dir()
-        .map(|dir| dir.join("shadow").join("conversation-history.json"))
-        .ok_or_else(|| "no config directory on this machine".to_string())
+    // ⚠️ 2026-12-13：落点改成**数据根**（release 档＝`%APPDATA%\shadow`）。
+    Ok(crate::data_root::resolve_all()
+        .root
+        .join("conversation-history.json"))
 }
 
 /// 读一份历史文件。NotFound ⇒ `Ok(None)`（「还没有」≠「读不到」）。
