@@ -62,7 +62,13 @@ jobs:
       - name: 落地页措辞不许漂（自检）
         run: node scripts/check-landing-claims.mjs --self-test
 
-      # ⚠️ 品牌资产核对（摘要与 brand/avatar/manifest.json 钉死的值一致）。
+      # ⚠️ **先构建、再核对** —— `landing/dist/` **不进 git**（产物面不进版本库）
+      #    ⇒ ⇒ 全新检出里**没有** dist ⇒ ⇒ 只跑 `--check` ⇒ ⇒ 「产物缺失」必红
+      #    ⇒ ⇒ 这一步改成「**构建 → 核对产物与源码一致 ＋ 资产摘要与钉死值对得上**」。
+      #    ⚠️ 存量缺陷（2026-12-11 实测）：master 上这个工作流**连红两次**，
+      #    红点就是这一格 ⇒ ⇒ ⇒ 它同时卡住了「首次发布」（站点仍 404）。
+      - name: 构建落地页产物（产物不进 git ⇒ 核对前必须先有产物）
+        run: node landing/build.mjs
       - name: 品牌资产摘要核对
         run: node landing/build.mjs --check
 

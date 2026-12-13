@@ -9,7 +9,7 @@
 (function () {
   'use strict';
 
-  var SECTIONS = ['capabilities', 'stories', 'download', 'privacy', 'roadmap'];
+  var SECTIONS = ['local-first', 'privacy-security', 'memory-learns', 'brain-architecture', 'capabilities', 'stories', 'download', 'roadmap', 'evidence'];
 
   /** ① 导航当前项高亮 —— 纯本地计算，无上报。 */
   function markCurrentNav() {

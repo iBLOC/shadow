@@ -107,7 +107,7 @@
 | 客户端可配置并持久化「大脑地址」 | ✅ 已具备可承诺 | shadow `ed29c917 → shadow-desktop/src/pages/TelencephalonStatusPage.tsx`（设置页可改 `connection.baseUrl`）＋ `src/stores/telencephalonStore.ts:90`（`setBaseUrl` 同步 client）＋ `onRehydrateStorage`（重启复原） |
 | 推理面是 OpenAI 兼容的一整张脸 | ✅ 已具备可承诺 | neuron `bc3b5dc → src/server/mod.rs:70-126`（`/v1/chat/completions`、`/v1/models`、`/v1/models/pull`…）；脑面统一入口 `encephalon@befc606 → src/surface.rs:410` |
 | 门型与钥匙纪律（共享面要复用的那套） | ✅ 已具备可承诺 | telencephalon `ef00cce → src/api/door_policy.txt`（288 行，**匹配不到即关**）＋ `src/api/shadow_auth.rs:44-73`（读门＝影子锁 ∪ admin token；写门＝只认 admin token；主人门＝内部凭据 ∪ admin token） |
-| 能力词表 11 档（共享粒度要用它） | ✅ 已具备可承诺 | telencephalon `ef00cce → src/lobes/manifest.rs:48-99`（每档一个对外路由） |
+| 能力词表 11 档（共享粒度要用它） | ✅ 已具备可承诺 | telencephalon `ef00cce → src/lobes/manifest.rs:92-105`（⚠️ **不是每档一个对外路由**：推理侧有路由的是 8 档；视频那档路由为空串、翻译那档复用 `/v1/chat/completions`；端脑**对外服务**的是 10 档 ＝ 那 8 档 ＋ 视频 ＋ 翻译） |
 | 身份锚 `device.id`（对端身份那一维的现成锚） | ✅ 已具备可承诺 | telencephalon `ef00cce → src/security/identity.rs:59` |
 | 健康判据候选（"那个口上是谁"） | ✅ 已具备可承诺 | `GET /shadow/v1/agents`（带 `telencephalon.id`，`src/api/shadow.rs:1031-1038`）、`/.well-known/agent.json`；桌面端冲突状态面 `shadow-desktop/src-tauri/src/brain_face.rs:95-102` |
 | **跨网络推理路由**（把请求送到对端那台大脑去算） | 🟡 规划中（**尚未实现**） | 设计稿第 1 刀已定稿（shadow `1e216a6a` §2.6／§5.2）——**可写「设计已定稿，落地方案见设计稿」，不能写「已能共享」**。缺的格子：共享授权闸、算力节点的用户选择、过载判据与降级、"那个口上是别人"的跨机判据 |
