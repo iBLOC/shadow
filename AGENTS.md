@@ -1,3 +1,44 @@
+**Updated**: 2026-12-14 (㮅 **「陪伴模式 —— 而这一刀真正的收获:**「**『陪伴模式』不是一页，是聊天页里的一种形态**」⇒ ⇒ 而「换图标」只动了一枚钮 ⇒ ⇒ 真正要分析的那一页**就是聊天页本身**」** —— 用户逐字（「移动端可以用头像图标代替右上角的电话图标作为陪伴模式的logo；陪伴模式的页面还需要分析 优化」）＋ 承移动端 U+388B 条（长对话模式落地那一族），本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-14 | authority=measured | scope=project | source=用户逐字（「移动端可以用头像图标代替右上角的电话图标作为陪伴模式的logo；陪伴模式的页面还需要分析 优化」）＋ 承移动端 U+388B 条（长对话模式落地那一族） | 改动=**父仓 shadow**〔**新** `shadow-mobile/lib/widgets/chat/companion_mode_entry.dart`（＋138：入口＝头像 ＋ Tooltip ＋ 读屏标签 ＋ MergeSemantics）｜**改** `shadow-mobile/lib/screens/chat_screen.dart`（＋13 −8：AppBar 撤掉那枚静态脸 ＋ 换陪伴入口）｜**改** `shadow-mobile/lib/widgets/chat/long_conversation_bar.dart`（＋247 −110：标识条 ＋ 陪伴口径文案 ＋ 大钮 Tooltip ＋ `maxLines` 1→2 ＋ 退出键口径 ＋ 大脑没在服务时那一格说真话）｜**删** `shadow-mobile/lib/widgets/chat/mode_switcher.dart`（−65，并入上面那份）｜**改** `shadow-mobile/lib/providers/companion_loop_provider.dart`（＋107 −67：`enum CompanionBrainDown` ＋ 纯函数 `companionBrainDown` ＋ 四处失败文案走 l10n）｜**改** `shadow-mobile/lib/l10n/app_zh.arb`／`app_en.arb`（各 ＋36：**新 15 键**）｜**改** `shadow-mobile/lib/generated/l10n/app_localizations{,_en,_zh}.dart`（`flutter gen-l10n` 重生成 3 份）｜**新** `shadow-mobile/test/widget/companion_mode_test.dart`（＋252／8 条）｜**改** `shadow-mobile/test/widget/long_conversation_test.dart`（＋25 −15／9 条）｜**改** `shadow-mobile/test/widget/chat_screen_home_test.dart`（＋8 −1／5 条）｜**改** `shadow-mobile/test/unit/companion_loop_test.dart`（＋60／＋5 条）｜**改** `AGENTS.md`（本条）〕 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— ❶ **先取证：陪伴模式不是一页，是聊天页里的一种形态** —— 右上角那枚 `Icons.phone` ＝ `widgets/chat/mode_switcher.dart` ⇒ ⇒ 它切 `conversationModeProvider` 的 `message ↔ conversation` ⇒ ⇒ 切过去之后 `local_chat_view.dart:814` 用 `LongConversationBar` **替换输入框**（**消息流不重建**）⇒ ⇒ 那一块**就是**陪伴回路的界面（麦克风常开 → VAD 切句 → 交出去 → 自动续听）⇒ ⇒ ⇒ 通形：**形态是输入区的属性，不是页面的属性**（这一格移动端账本里已写过 ⇒ ⇒ 本刀是它的**改名与重做**，不是新一页）。
+❷ **入口换成人头图标** —— `Icons.phone` ⇒ ⇒ **头像图标**（复用仓内已有的 `AvatarFace`，投影产物 `assets/brand/shadow-avatar.png` ⇒ ⇒ **不新造资源、不引第三方依赖**）｜AppBar 上原本有**两枚脸**（一枚静态展示 ＋ 一枚电话）⇒ ⇒ 静态那枚**撤掉** ⇒ ⇒ **只剩一枚**（不许两枚脸并排）｜可访问性：Tooltip ＋ 读屏语义标签**同一句**（随态变：「陪伴模式」↔「结束陪伴模式」）＋ `MergeSemantics`（`IconButton` 的 tap 动作**另起一个节点** ⇒ ⇒ 不合并的话标签落在别的节点上 ⇒ ⇒ 读屏点到按钮念不出来）＋ `ExcludeSemantics` 挡脸**自带**的那份标签｜**旧路径没删**（长对话 ≡ 陪伴模式，同一枚钮同一套行为）。
+❸ **页面分析 → 逐条落到代码**（六条）：**信息层级** ⇒ ⇒ 顶上**新加**一条标识条（头像 ＋「陪伴模式」＋ **回合数** —— 回合数原先界面上**根本没有**，而多轮正是它与「发一条」的分界）｜**文案说真话** ⇒ ⇒ 陪伴态麦克风**常开** ⇒ ⇒ 旧句「点按说话，说完再点一次」描述的是**另一种交互** ⇒ ⇒ 换成「我在听」；暂停态**单列**一格（麦确实关着 ⇒ ⇒ 说「在听」就是撒谎）；**启动中**那一帧单列（不许闪一下「已暂停」）｜**交互一致性** ⇒ ⇒ 大钮原来**没有 tooltip**（同行另外两枚都有）⇒ ⇒ 补上；标签说的「暂停／继续」与真实动作对上（旧标签写「结束长对话」，而「结束」是**退出陪伴**，不是这一枚）｜**状态覆盖** ⇒ ⇒ 大脑**没在服务**时陪伴模式说的话**送不出去** ⇒ ⇒ 而界面还写着「我在听」⇒ ⇒ 那是**失败长得像成功** ⇒ ⇒ 那一格说真话 ⇒ ⇒ 判据抽成**纯函数** `companionBrainDown`（「停了」有两种：`stopped` 也是**初始态** ⇒ ⇒ 光看它就报「被停掉了」是撒谎）｜**窄屏** ⇒ ⇒ 状态文字 `maxLines` 1 → 2 ⇒ ⇒ 320dp 屏上「我在听 —— 你说完我就回」不再被砍成「我在听 —— 你说…」｜**口径统一** ⇒ ⇒ 陪伴条上的「结束长对话」改成「结束陪伴模式」；陪伴回路的失败文案（麦克风／VAD／送不出去）**走 l10n**（原来写死中文 ⇒ ⇒ 英文界面下陪伴模式的失败念出来是中文）。
+❹ **l10n 补齐** —— `app_zh.arb`／`app_en.arb` **新增 15 键**（companionMode／End／Idle／Paused／Starting／Busy／Pause／Resume／Turns ＋ MicStartFailed／MicResumeFailed／VadFailed／UtteranceFailed／BrainFailed／BrainStopped）⇒ ⇒ `flutter gen-l10n` 重生成 3 份。
+❺ **判据** —— **新** `test/widget/companion_mode_test.dart`（8 条）｜**改** `long_conversation_test.dart`（9 条，入口锚点改 `CompanionModeEntry.entryKey`）｜**改** `chat_screen_home_test.dart`（5 条）｜**改** `companion_loop_test.dart`（＋5 条纯函数判据）。
+❻ **代码那一笔与本条是**两笔** —— 代码＝ **`85ba5098`**（**14 个文件**，**不含** `AGENTS.md`）⇒ ⇒ 经核对并线＝ **合并提交 `66c66a74`**（父 `e4dad887`）⇒ ⇒ 只动 `shadow-mobile/**` ⇒ ⇒ `origin/master` ＝ `66c66a74`（已推）；本条＝ **台账那一笔**（只改 `AGENTS.md`）⇒ ⇒ 两笔**分开记**，不混。
+
+② **⚠️ 真撞** —— ❶ **「不是一页」这件事，先取证才知道** —— 用户说「陪伴模式的**页面**还需要分析 优化」⇒ ⇒ 若照字面去找「那一页」⇒ ⇒ **找不到** ⇒ ⇒ 而真相是**陪伴模式没有自己的页面** ⇒ ⇒ 真正要改的是聊天页**输入区那一块** ⇒ ⇒ ⇒ 通形：**先证形态的归属，再动界面**（否则会造出一页**没人走进去**的页面）。
+❷ **AppBar 上本来就有第二枚脸** —— 改造前 AppBar 里有**两枚脸**（一枚静态展示 ＋ 一枚电话）⇒ ⇒ 只把电话换成头像 ⇒ ⇒ **两枚脸并排** ⇒ ⇒ 那不是「用头像当 logo」，那是「多了一张脸」⇒ ⇒ ⇒ 治法＝**撤掉静态那枚**（静态那枚本就是「留给后期的小虚拟形象」那一格 ⇒ ⇒ 兑现成**带真动作**的入口）。
+❸ **IconButton 会把图标钉死 24×24** —— 头像要 26×26 ⇒ ⇒ 但 `IconButton` 给它的约束是 24 ⇒ ⇒ 治法＝**显式** `iconSize: CompanionModeFace.outerSize`（**不靠 `Icon` 的尺寸去顶**）。
+❹ **读屏标签会落在别的节点上** —— `IconButton` 的 tap 动作**另起一个语义节点** ⇒ ⇒ 不合并的话 `Semantics(label:)` 挂在按钮外壳上而**念不出来** ⇒ ⇒ 治法＝`MergeSemantics`（**合并**成一个节点）＋ `ExcludeSemantics`（挡掉脸**自带**的那份标签 ⇒ ⇒ 不然会**念两遍**）。
+❺ **「停了」有两种** —— `stopped` 既是**初始态**又是**用户喊停** ⇒ ⇒ 界面若只读它 ⇒ ⇒ 刚进陪伴模式就报「被你停掉了」⇒ ⇒ ⇒ 治法＝**拆成两个字段**（`stopped`／`stoppedByUser`）＋ 纯函数 `companionBrainDown`（`companion_loop_provider.dart:103`）⇒ ⇒ 判据**直接打那个纯函数**。
+❻ **窄屏上那行字被砍掉半句** —— 状态文字 `maxLines: 1` ⇒ ⇒ 320dp 屏上「我在听 —— 你说完我就回」变成「我在听 —— 你说…」⇒ ⇒ ⇒ 治法＝`maxLines: 2`。
+❼ **「点按说话」描述的是另一种交互** —— 陪伴态**麦克风常开**（自动断句）⇒ ⇒ 那句旧文案在**撒谎**（说成要点两次）⇒ ⇒ ⇒ 通形：**文案要跟着交互的真实形状走**，不是跟着控件的形状走。
+❽ **无头渲染器拿不到图片资产，图标字体还会把测试挂死** —— 想截「入口长什么样」的图 ⇒ ⇒ 无头 golden **不出画图片资产**（头像永远缺失）⇒ ⇒ 而 `FontLoader.load()` 在无头引擎里**挂死**（`runAsync` ＋ `precacheImage` 同样挂死）⇒ ⇒ ⇒ 治法＝**改交机器可核的读数**：渲染树（`AssetImage|assets/brand/shadow-avatar.png`、尺寸 **26.0×26.0**、读屏标签「陪伴模式」、AppBar 内 `Icons.phone` 计数 **0**）＋ 布局级证据图（仓外 gitignored）＋ APK 推手机待装 ⇒ ⇒ **不许拿「没画出来」当「画对了」**。
+❾ **debug APK 出包被 github 通道挡** —— `flutter build apk` 要走 `sqlite3` 的 build hook 从 github releases 拉预编译 .so ⇒ ⇒ 而**本机到 github.com 不通** ⇒ ⇒ 治法＝用主检出**已缓存**的原生资产（`.dart_tool/hooks_runner/shared/`）⇒ ⇒ **不改任何仓库文件**（这一条与本刀改动无关）。
+ⓚ **真机那一格不是「跑一下」就有的** —— `adb install` 到 MIX 4 被 **MIUI** 拦（`INSTALL_FAILED_USER_RESTRICTED`）⇒ ⇒ 本机模拟器 `shadow_api36` 是 **x86_64** 而 APK 只有 **arm64-v8a**（Gradle 限制 ABI）⇒ ⇒ 且本机虚拟化加速未开 ⇒ ⇒ ⇒ 通形：**装机那一下要人点**；本刀**不代卸载、不改设备设置**。
+ⓛ **`dart format` 会制造新 lint** —— 格式化**整个既有测试文件** ⇒ ⇒ 把单行 `if` 拆成两行 ⇒ ⇒ 触发新的 `curly_braces_in_flow_control_structures` ⇒ ⇒ ⇒ 通形：**格式噪声也会变成新红** ⇒ ⇒ 只格式化自己重写的文件（或干脆不格式化）。
+
+③ **⚠️ 读数与权威等级** —— ❶ **闸级✔（本刀判据）** —— `companion_mode_test.dart` **8/8 绿**；`long_conversation_test.dart` **9/9 绿**；`chat_screen_home_test.dart` **5/5 绿**；`companion_loop_test.dart` **14/14 绿**（含新增 5 条纯函数判据）⇒ ⇒ **36/36**。
+❷ **编译级✔** —— `flutter analyze` **80 issues / 0 error / 0 warning** ⇒ ⇒ 与基线（主检出 `fc0c7498`）**逐条相同**（两边清单**逐行 diff** 比过）⇒ ⇒ **零新增告警**。
+❸ **全量级✔（带既有红）** —— `flutter test` **+1989 ~17 −7** ⇒ ⇒ 那 7 条红全在 `settings_screen_test.dart`／`management_hub_screen_test.dart` ⇒ ⇒ 在**未改动的基线上跑同样两个文件是同样 7 条红** ⇒ ⇒ ⇒ **既有债，不销账**。
+❹ **闸级✔（l10n 同步）** —— `node scripts/check-l10n-generated-sync.mjs` **五条判据全绿 / EXIT=0**（`--self-test` **5/5 PASS**）。
+❺ **渲染树级✔（机器可核）** —— 入口渲染 `AssetImage|assets/brand/shadow-avatar.png`、尺寸 **26.0×26.0**、读屏标签「陪伴模式」、AppBar 内 `Icons.phone` 计数 **0** ⇒ ⇒ 「换成人头」这一格**不是靠截图自证的**。
+❻ **合入级✔** —— 祖先判定 `git merge-base --is-ancestor` **exit=0**；master ＝ `origin/master` ＝ **`66c66a74`** ⇒ ⇒ 只动 `shadow-mobile/**`。
+❼ **台账级✔** —— `check-ledger-codepoints.mjs` **工作树面／索引面／提交树面各「零违规（1111 条条目）」、EXIT=0**（既存撞号 48 条豁免、ambiguous-reference 234 处**均为既有债**）｜`check-ledger-codepoint-take.mjs` 提交树面 **违例 259 条**（＝存量 66／新增 193／豁免 60）⇒ ⇒ **与落笔前逐字相同**，阻断 **133 条****未变** ⇒ ⇒ **未把既有红变成新红**。
+❽ **产物级✔（到「文件已到机」为止）** —— debug APK 已 `adb push` 到 `/sdcard/Download/shadow-mobile-companion-mode-debug.apk` ⇒ ⇒ 设备侧读数 **264,462,780 B**（arm64-v8a only）⇒ ⇒ ⚠️ **装机那一下要人点**。
+❾ ⚠️ **CI 上这一刀还没被跑到**（这一刀验在主机级）｜⚠️ **真机级欠**（见 ④❶）｜⚠️ **本条自身**：台账分支 `feat/mobile-companion-mode-ledger-20261214` **只改 `AGENTS.md` 一个文件**，**未合 master、未推远端**。
+
+④ **⚠️ 仍然欠着的** —— ❶ **P1 真机截图那一格** —— 包已在 `/sdcard/Download/` ⇒ ⇒ 要人在手机上点「安装」⇒ ⇒ **本刀不代装机**。
+❷ **P1 桌面端的「陪伴」术语没上屏** —— 这一刀**只改移动端** ⇒ ⇒ 桌面端还叫「长对话」⇒ ⇒ 两端叫法**暂未统一**（跨端统一是**另一刀**）。
+❸ **P1 回合数只在陪伴条上可见** —— 它现在只在陪伴态那条标识条上 ⇒ ⇒ 退出陪伴就看不见 ⇒ ⇒ 若要它进会话列表／历史摘要 ⇒ ⇒ 那是**另一刀**。
+❹ **P2 那个 APK 是 debug 签名** —— 不是可发布包（可发布的正式签名那一族在**父仓 U+3B5E 条**里）⇒ ⇒ 别拿它当发布物。
+❺ **P2 台账这一族仍欠「界面截图」那一类证据** —— 本刀只给了**渲染树读数** ＋ 布局级图 ⇒ ⇒ 真机像素级截图仍欠（等 ❶）。
+
+⑤ **⚠️ 圈码：本条占 U+3B85（㮅）** —— 官方口径（父仓 `scripts/check-ledger-codepoint-take.mjs --verify U+3B85`，**落笔前**那一遍才作数，2026-12-14；`LEDGER_FAMILY_ROOT=C:/Projects/iBLOC` 显式指家族根）⇒ ⇒ **U+3B85：字形命中 0 ／ 码位串命中 0 ⇒ CLEAN（真空闲）**；同一遍的负控（另一枚**已占**的码位）字形命中 33 ／ 码位串命中 42 ⇒ ⇒ **扫描器不是恒零的假读数** ✔｜⚠️ **父仓水位实读 U+3B78**（官方 `--next` 读数）⇒ ⇒ U+3B85 在水位**之上** ⇒ ⇒ 不会触发 A-backfill-hole｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）
+
 **Updated**: 2026-12-13 (㭞 **「正式签名并进主线 —— 而这一刀真正的收获:**「**发布地板的基数是『正式发出去过的最大 versionCode』，不是设备上现装的包**」⇒ ⇒ 而重打那一版 APK 时真正的坑是「**native 层与源码不同源**」⇒ ⇒ 装上去调试口会静默失效**」** —— 用户逐字（「除了数字人全部合并进入主线 清理工作树」）＋ 承「release 数据保全」U+3B50 条，本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-13 | authority=measured | scope=project | source=用户逐字（「除了数字人全部合并进入主线 清理工作树」）＋ Bunny 现行约束（推远端走一次性覆盖直连，**不改用户 git 配置**） | 改动=**父仓 shadow**〔**改** `shadow-mobile/pubspec.yaml`（version 0.0.1+1）｜**改** `shadow-mobile/android/app/build.gradle.kts`（签名材料**环境变量优先** ＋ 三道地板：minVersionCode=1／publishedVersionCode=0／minReleaseVersionCode=1）｜**改** `scripts/check-desktop-installer-data-safety.mjs`（39 条判据）｜**改** `docs/superpowers/architecture/2026-12-13-release-data-safety.md`｜**改** `.gitignore`｜**改** `shadow-mobile/AGENTS.md`｜**改** `AGENTS.md`（本条）〕 | 读数=见 ③ | status=active | supersedes=none
