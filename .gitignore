@@ -122,6 +122,14 @@ temp/
 #    钉 sha256／bytes／许可／上游 ⇒ ⇒ 发行机在构建前拉取并校验）。
 shadow-desktop/src-tauri/resources/
 
+# 移动端 KWS 模型包（sherpa-onnx-kws-zipformer）的**其余三件** ——
+# ⚠️ 权重（*.onnx）已被上面那条 `*.onnx` 规则挡住 ⇒ ⇒ tokens.txt／keywords.txt／
+#    weights.json 是**同一个拉取产物**的其余三件 ⇒ ⇒ 同属「不入库」。
+# ⚠️ 这一条**不是**「顺手清理」—— 它挡的是「模型包落一半在仓里」那个状态
+#    （tokens/keywords/weights.json 进库、权重不进库 ⇒ ⇒ weights.json 里的
+#    sha256 清单**悬空** ⇒ ⇒ 谁按它去校验都会扑空）。
+shadow-mobile/android/app/src/main/assets/models/kws/
+
 # OpenCode
 .opencode/
 

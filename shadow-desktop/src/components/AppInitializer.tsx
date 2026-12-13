@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Outlet, useNavigate, useLocation } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
 import { AlertTriangle, Loader2 } from 'lucide-react';
@@ -190,7 +190,6 @@ async function hasConfiguredModelsWeb(): Promise<ModelConfigState> {
 
 export function AppInitializer({ children }: AppInitializerProps) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const location = useLocation();
   const [isChecking, setIsChecking] = useState(true);
   // ⚠️ **大脑就绪没？** —— 这一格管的是**页面能不能被渲染**。
@@ -267,14 +266,24 @@ export function AppInitializer({ children }: AppInitializerProps) {
   }, [location.pathname]);
 
   useEffect(() => {
-    // ① **本地那一格**：设置向导做完了没 —— **不需要大脑**
-    // ⇒ ⇒ 不等大脑（第一次装机时大脑可能还没起来，而用户该去的是向导）。
-    const setupComplete = localStorage.getItem('shadow_setup_complete');
-    if (!setupComplete) {
-      navigate('/setup', { replace: true });
-      setIsChecking(false);
-      return;
-    }
+    // ⚠️⚠️ **首启初始化流程 —— 2026-12-13 用户定：去掉** ⇒ ⇒ **首启直接可用**。
+    //
+    // ⚠️ **被去掉的是「首启路径上的强制跳转」，不是那两页本身** ⇒ ⇒
+    // `/setup`（设主密码 ＋ 配供应商）与 `/onboarding`（模型下载引导）
+    // **仍然在路由表里**（App.tsx）⇒ ⇒ 想走那条路的人**随时能自己走**。
+    //
+    // ⚠️ **对 identity／admin.key／口令生成的影响**（逐条，如实）：
+    //   * **identity** —— **零影响**。桌面端 identity 由**大脑**生成
+    //     （`encephalon` 仓的 ziti identity 那一族）⇒ ⇒ 与这条向导**没有一条边**。
+    //   * **admin.key** —— **零影响**。它由大脑在启动时自己生成并落盘
+    //     （`%APPDATA%/shadow/admin.key`）⇒ ⇒ 向导从来不碰它。
+    //   * **口令（主密码）** —— **这一格才是真被去掉的**：向导第①步的
+    //     `set_password` 不再在首启时自动发生 ⇒ ⇒ 它的唯一作用
+    //     （给**遗留** model_store 当 AES-256-GCM 主密钥）也就**不再被设置**。
+    //     ⇒ ⇒ 后果**实测边界**：遗留 model_store 的 api_key **写**会失败
+    //     （`Master key not set`），**读**照常（解不开就原样留着）⇒ ⇒
+    //     而**活着的供应商面根本不走它**（走大脑的 `/models/providers`＋
+    //     `secrets.db`）⇒ ⇒ 用户可感知的供应商功能**不受影响**。
 
     // ② **模型配置那一格** —— **要问大脑** ⇒ ⇒ 等大脑就绪再问。
     // ⚠️ 顺序反了 ⇒ ⇒ 问到一个还没起来的脑 ⇒ ⇒ 判成「问不到」
@@ -300,8 +309,11 @@ export function AppInitializer({ children }: AppInitializerProps) {
         // ⚠️ `unknown` = **问不到**（端脑那扇门关着 / 端脑没起 / 网络不通）
         // ⇒ ⇒ **不能**当成「用户没配模型」⇒ ⇒ 不踢（宁可让用户自己逛，
         // 也别把「问不到」说成「没配好」—— 那是「失败长得像成功」）。
+        // ⚠️ **2026-12-13（用户定）：不再把用户踢去 `/onboarding`** ⇒ ⇒
+        // 「还没配模型」现在**只是事实**，不是**拦路的东西** ⇒ ⇒ 首启即可用。
+        // （没配模型 ⇒ ⇒ 对话会如实说「没模型可用」，而不是先弹一个向导。）
         if (state === 'not-configured') {
-          navigate('/onboarding', { replace: true });
+          console.info('[shadow] 还没配模型（不再强制跳引导页）—— 用户自己去「模型」页配。');
         }
       } catch {
         // ⚠️ 探测本身炸了 ⇒ 也是「问不到」⇒ **不踢**。
@@ -311,7 +323,7 @@ export function AppInitializer({ children }: AppInitializerProps) {
     };
 
     void init();
-  }, [location.pathname, navigate, brainReady]);
+  }, [location.pathname, brainReady]);
 
   // ⚠️ **两道门** —— 大脑就绪 ＋ 模型配置检查。
   // ⇒ ⇒ 大脑没起来之前，**页面根本不渲染** ⇒ ⇒ 那些接口请求

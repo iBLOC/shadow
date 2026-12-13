@@ -197,14 +197,18 @@ describe('AppInitializer —— 「有没有配好模型」', () => {
     expect(navigateMock).not.toHaveBeenCalledWith('/onboarding', { replace: true });
   });
 
-  it('② 确认没配（云 200 且空 + 本地 200 且空）⇒ 仍然踢回 /onboarding（引导不能丢）', async () => {
+  // ⚠️⚠️ 2026-12-13（用户定）：**首启初始化流程去掉** ⇒ ⇒ 「确认没配模型」
+  // **不再**把用户踢去 `/onboarding` ⇒ ⇒ **首启即可用**（模型没配 ⇒ ⇒
+  // 对话如实说「没模型可用」，而不是先弹一个向导）。
+  // ⇒ ⇒ 引导页**仍然在**（App.tsx 的路由表里）⇒ ⇒ 想配的人**自己去**。
+  it('② 确认没配（云 200 且空 + 本地 200 且空）⇒ **不**踢回 /onboarding（首启初始化流程已去掉）', async () => {
     replies = [
       ['http://encephalon.test/models/providers', { status: 200, body: [] }],
       ['http://encephalon.test/v1/models', { status: 200, body: { data: [] } }],
     ];
     renderInit();
     await settled();
-    expect(navigateMock).toHaveBeenCalledWith('/onboarding', { replace: true });
+    expect(navigateMock).not.toHaveBeenCalledWith('/onboarding', { replace: true });
   });
 
   it('③ 配好了（云 200 且非空）⇒ 不踢', async () => {

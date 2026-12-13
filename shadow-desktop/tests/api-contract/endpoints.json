@@ -1,407 +1,421 @@
 {
   "version": 1,
-  "scrapedAt": "2026-11-25T05:47:26.664Z",
+  "scrapedAt": "2026-12-12T17:22:28.361Z",
   "baseUrl": "http://127.0.0.1:60080",
-  "endpointCount": 57,
+  "endpointCount": 59,
   "endpoints": [
     {
       "method": "DELETE",
       "path": "/api/encephalon/admin/agents/{name}/{version}",
       "probePath": "/api/encephalon/admin/agents/probe-agent/0.0.0",
       "needsAdmin": true,
-      "source": "src\\lib\\encephalonClient.ts:1729"
+      "source": "src\\lib\\encephalonClient.ts:2179"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/admin/agents/create",
       "probePath": "/api/encephalon/admin/agents/create",
       "needsAdmin": true,
-      "source": "src\\lib\\encephalonClient.ts:1672"
+      "source": "src\\lib\\encephalonClient.ts:2122"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/admin/agents/generate-description",
       "probePath": "/api/encephalon/admin/agents/generate-description",
       "needsAdmin": true,
-      "source": "src\\lib\\encephalonClient.ts:1698"
+      "source": "src\\lib\\encephalonClient.ts:2148"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/admin/agents/installed",
       "probePath": "/api/encephalon/admin/agents/installed",
       "needsAdmin": true,
-      "source": "src\\lib\\encephalonClient.ts:1725"
+      "source": "src\\lib\\encephalonClient.ts:2175"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/admin/agents/register",
       "probePath": "/api/encephalon/admin/agents/register",
       "needsAdmin": true,
-      "source": "src\\lib\\encephalonClient.ts:1691"
+      "source": "src\\lib\\encephalonClient.ts:2141"
     },
     {
       "method": "DELETE",
       "path": "/api/encephalon/admin/mcp/agents/{agentName}/servers/{serverId}",
       "probePath": "/api/encephalon/admin/mcp/agents/probe-agent/servers/probe-mcp",
       "needsAdmin": true,
-      "source": "src\\lib\\encephalonClient.ts:1838"
+      "source": "src\\lib\\encephalonClient.ts:2332"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/admin/mcp/agents/{agentName}/servers/{serverId}",
       "probePath": "/api/encephalon/admin/mcp/agents/probe-agent/servers/probe-mcp",
       "needsAdmin": true,
-      "source": "src\\lib\\encephalonClient.ts:1831"
+      "source": "src\\lib\\encephalonClient.ts:2325"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/admin/mcp/servers",
       "probePath": "/api/encephalon/admin/mcp/servers",
       "needsAdmin": true,
-      "source": "src\\lib\\encephalonClient.ts:1803"
+      "source": "src\\lib\\encephalonClient.ts:2297"
     },
     {
       "method": "DELETE",
       "path": "/api/encephalon/admin/mcp/servers/{id}",
       "probePath": "/api/encephalon/admin/mcp/servers/probe",
       "needsAdmin": true,
-      "source": "src\\lib\\encephalonClient.ts:1810"
+      "source": "src\\lib\\encephalonClient.ts:2304"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/admin/mcp/servers/{id}/start",
       "probePath": "/api/encephalon/admin/mcp/servers/probe/start",
       "needsAdmin": true,
-      "source": "src\\lib\\encephalonClient.ts:1817"
+      "source": "src\\lib\\encephalonClient.ts:2311"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/admin/mcp/servers/{id}/stop",
       "probePath": "/api/encephalon/admin/mcp/servers/probe/stop",
       "needsAdmin": true,
-      "source": "src\\lib\\encephalonClient.ts:1824"
+      "source": "src\\lib\\encephalonClient.ts:2318"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/admin/token",
       "probePath": "/api/encephalon/admin/token",
       "needsAdmin": true,
-      "source": "src\\lib\\encephalonClient.ts:2485"
+      "source": "src\\lib\\encephalonClient.ts:3169"
     },
     {
       "method": "PATCH",
       "path": "/api/encephalon/agents/{name}/config",
       "probePath": "/api/encephalon/agents/probe-agent/config",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:1750"
+      "source": "src\\lib\\encephalonClient.ts:2244"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/agents/discover",
       "probePath": "/api/encephalon/agents/discover",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:1719"
+      "source": "src\\lib\\encephalonClient.ts:2169"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/agents/scan",
       "probePath": "/api/encephalon/agents/scan",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:1708"
+      "source": "src\\lib\\encephalonClient.ts:2158"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/agents/search${qs ? ",
       "probePath": "/api/encephalon/agents/search${qs ? ",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:1744"
+      "source": "src\\lib\\encephalonClient.ts:2238"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/agents/sync/{providerId}",
       "probePath": "/api/encephalon/agents/sync/probe-provider",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:1712"
+      "source": "src\\lib\\encephalonClient.ts:2162"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/config/{section}",
       "probePath": "/api/encephalon/config/{section}",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2380"
+      "source": "src\\lib\\encephalonClient.ts:2963"
     },
     {
       "method": "DELETE",
       "path": "/api/encephalon/config/{section}/{key}",
       "probePath": "/api/encephalon/config/{section}/{key}",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2401"
+      "source": "src\\lib\\encephalonClient.ts:3050"
     },
     {
       "method": "PUT",
       "path": "/api/encephalon/config/{section}/{key}",
       "probePath": "/api/encephalon/config/{section}/{key}",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2391"
+      "source": "src\\lib\\encephalonClient.ts:2974"
+    },
+    {
+      "method": "POST",
+      "path": "/api/encephalon/hippocampus/admin/memory/reset",
+      "probePath": "/api/encephalon/hippocampus/admin/memory/reset",
+      "needsAdmin": false,
+      "source": "src\\lib\\encephalonClient.ts:2992"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/hippocampus/preview/consolidator",
       "probePath": "/api/encephalon/hippocampus/preview/consolidator",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2347"
+      "source": "src\\lib\\encephalonClient.ts:2930"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/hippocampus/preview/graph/{nodeId}",
       "probePath": "/api/encephalon/hippocampus/preview/graph/probe-node",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2352"
+      "source": "src\\lib\\encephalonClient.ts:2935"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/hippocampus/preview/stats",
       "probePath": "/api/encephalon/hippocampus/preview/stats",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2340"
+      "source": "src\\lib\\encephalonClient.ts:2923"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/hippocampus/preview/storage-defaults",
       "probePath": "/api/encephalon/hippocampus/preview/storage-defaults",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2361"
+      "source": "src\\lib\\encephalonClient.ts:2944"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/hippocampus/storage-migration",
       "probePath": "/api/encephalon/hippocampus/storage-migration",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2417"
+      "source": "src\\lib\\encephalonClient.ts:3066"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/hippocampus/storage-migration",
       "probePath": "/api/encephalon/hippocampus/storage-migration",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2424"
+      "source": "src\\lib\\encephalonClient.ts:3073"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/hippocampus/storage-migration/cancel",
       "probePath": "/api/encephalon/hippocampus/storage-migration/cancel",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2430"
+      "source": "src\\lib\\encephalonClient.ts:3079"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/images/generations",
       "probePath": "/api/encephalon/images/generations",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:1930"
+      "source": "src\\lib\\encephalonClient.ts:2424"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/lobes/capability-catalog",
       "probePath": "/api/encephalon/lobes/capability-catalog",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2002"
+      "source": "src\\lib\\encephalonClient.ts:2585"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/lobes/manifest",
       "probePath": "/api/encephalon/lobes/manifest",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2147"
+      "source": "src\\lib\\encephalonClient.ts:2730"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/lobes/model-slots",
       "probePath": "/api/encephalon/lobes/model-slots",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2163"
+      "source": "src\\lib\\encephalonClient.ts:2746"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/lobes/models",
       "probePath": "/api/encephalon/lobes/models",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2089"
+      "source": "src\\lib\\encephalonClient.ts:2672"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/lobes/routing",
       "probePath": "/api/encephalon/lobes/routing",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2142"
+      "source": "src\\lib\\encephalonClient.ts:2725"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/mcp/agents/{agentName}/servers",
       "probePath": "/api/encephalon/mcp/agents/probe-agent/servers",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:1776"
+      "source": "src\\lib\\encephalonClient.ts:2270"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/mcp/agents/{agentName}/tools",
       "probePath": "/api/encephalon/mcp/agents/probe-agent/tools",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:1782"
+      "source": "src\\lib\\encephalonClient.ts:2276"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/mcp/servers",
       "probePath": "/api/encephalon/mcp/servers",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:1760"
+      "source": "src\\lib\\encephalonClient.ts:2254"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/mcp/servers/{id}",
       "probePath": "/api/encephalon/mcp/servers/probe",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:1764"
+      "source": "src\\lib\\encephalonClient.ts:2258"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/mcp/servers/{id}/tools",
       "probePath": "/api/encephalon/mcp/servers/probe/tools",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:1770"
+      "source": "src\\lib\\encephalonClient.ts:2264"
+    },
+    {
+      "method": "POST",
+      "path": "/api/encephalon/neuron/admin/model",
+      "probePath": "/api/encephalon/neuron/admin/model",
+      "needsAdmin": false,
+      "source": "src\\lib\\encephalonClient.ts:3144"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/neuron/preview/models",
       "probePath": "/api/encephalon/neuron/preview/models",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2368"
+      "source": "src\\lib\\encephalonClient.ts:2951"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/neuron/preview/stats",
       "probePath": "/api/encephalon/neuron/preview/stats",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2370"
+      "source": "src\\lib\\encephalonClient.ts:2953"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/notifications",
       "probePath": "/api/encephalon/notifications",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2255"
+      "source": "src\\lib\\encephalonClient.ts:2838"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/tasks",
       "probePath": "/api/encephalon/tasks",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2171"
+      "source": "src\\lib\\encephalonClient.ts:2754"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/tasks",
       "probePath": "/api/encephalon/tasks",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2194"
+      "source": "src\\lib\\encephalonClient.ts:2777"
     },
     {
       "method": "DELETE",
       "path": "/api/encephalon/tasks/{taskId}",
       "probePath": "/api/encephalon/tasks/{taskId}",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2243"
+      "source": "src\\lib\\encephalonClient.ts:2826"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/tasks/{taskId}/confirm",
       "probePath": "/api/encephalon/tasks/{taskId}/confirm",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2208"
+      "source": "src\\lib\\encephalonClient.ts:2791"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/tasks/{taskId}/update",
       "probePath": "/api/encephalon/tasks/{taskId}/update",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2235"
+      "source": "src\\lib\\encephalonClient.ts:2818"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/thalamus/manage/sensors",
       "probePath": "/api/encephalon/thalamus/manage/sensors",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2323"
+      "source": "src\\lib\\encephalonClient.ts:2906"
     },
     {
       "method": "DELETE",
       "path": "/api/encephalon/thalamus/manage/sensors/{name}",
       "probePath": "/api/encephalon/thalamus/manage/sensors/probe-agent",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2328"
+      "source": "src\\lib\\encephalonClient.ts:2911"
     },
     {
       "method": "PUT",
       "path": "/api/encephalon/thalamus/manage/sensors/{name}/config",
       "probePath": "/api/encephalon/thalamus/manage/sensors/probe-agent/config",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2332"
+      "source": "src\\lib\\encephalonClient.ts:2915"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/thalamus/preview/query",
       "probePath": "/api/encephalon/thalamus/preview/query",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2317"
+      "source": "src\\lib\\encephalonClient.ts:2900"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/thalamus/preview/sensors",
       "probePath": "/api/encephalon/thalamus/preview/sensors",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2305"
+      "source": "src\\lib\\encephalonClient.ts:2888"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/thalamus/preview/sensors/{name}/stats",
       "probePath": "/api/encephalon/thalamus/preview/sensors/probe-agent/stats",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2307"
+      "source": "src\\lib\\encephalonClient.ts:2890"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/thalamus/preview/sensors/{name}/tail{qs}",
       "probePath": "/api/encephalon/thalamus/preview/sensors/probe-agent/tail{qs}",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2310"
+      "source": "src\\lib\\encephalonClient.ts:2893"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/video-sources",
       "probePath": "/api/encephalon/video-sources",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:2273"
+      "source": "src\\lib\\encephalonClient.ts:2856"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/videos/generations",
       "probePath": "/api/encephalon/videos/generations",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:1964"
+      "source": "src\\lib\\encephalonClient.ts:2458"
     },
     {
       "method": "GET",
       "path": "/api/encephalon/videos/generations/{taskId}?model={model}",
       "probePath": "/api/encephalon/videos/generations/{taskId}?model={model}",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:1986"
+      "source": "src\\lib\\encephalonClient.ts:2480"
     },
     {
       "method": "POST",
       "path": "/api/encephalon/voice/transcribe",
       "probePath": "/api/encephalon/voice/transcribe",
       "needsAdmin": false,
-      "source": "src\\lib\\encephalonClient.ts:1868"
+      "source": "src\\lib\\encephalonClient.ts:2362"
     }
   ]
 }
