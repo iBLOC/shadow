@@ -60,13 +60,24 @@ impl NetworkIdentitySnapshot {
     pub fn to_brain_identity(
         &self,
     ) -> Result<encephalon::lan_shared::NetworkIdentity, String> {
-        let json = serde_json::json!({
-            "device_id": self.device_id,
-            "ssid": self.ssid,
-            "cidr": self.cidr,
-            "kind": self.kind,
-        });
-        serde_json::from_value(json).map_err(|e| format!("网络身份形状对不上大脑仓: {e}"))
+        // ⚠️ **显式构造，不做 JSON 往返** —— 大脑仓的 `cidr` 是**结构体**
+        // （`Cidr { addr: u32, prefix: u8 }`）⇒ ⇒ 若把 `"192.168.1.0/24"`
+        // 那个**字符串**塞进 JSON 反序列化 ⇒ ⇒ serde 会报
+        // 「invalid type: string, expected struct Cidr」。
+        let cidr = match self.cidr.as_deref() {
+            Some(raw) => Some(
+                encephalon::lan_shared::Cidr::parse(raw)
+                    .map_err(|e| format!("网段解析失败 {raw}: {e}"))?,
+            ),
+            None => None,
+        };
+        let kind = encephalon::lan_shared::NetKind::parse(&self.kind);
+        Ok(encephalon::lan_shared::NetworkIdentity {
+            device_id: self.device_id.clone(),
+            ssid: self.ssid.clone(),
+            cidr,
+            kind,
+        })
     }
 }
 
@@ -145,18 +156,45 @@ impl WindowsNetworkIdentityProvider {
 /// 实现大脑仓的 `NetworkIdentityProvider` ⇒ ⇒ 共享面每次判定都能问出
 /// 「此刻这台机器的网络身份是什么」。
 impl encephalon::lan_shared::NetworkIdentityProvider for WindowsNetworkIdentityProvider {
-    fn current(&self) -> Option<encephalon::lan_shared::NetworkIdentity> {
-        self.snapshot().to_brain_identity().ok()
+    fn current(&self) -> encephalon::lan_shared::NetworkIdentity {
+        // ⚠️ **读不到就如实报「读不到」** —— `ssid`／`cidr` 给 None ⇒ ⇒
+        // 判定器那一格 **fail-closed**（拒绝），绝不编一个假的放行。
+        self.snapshot().to_brain_identity().unwrap_or_default()
     }
 }
 
-/// **借过来的**那个采集器也算一个 provider ⇒ ⇒ 进程里**只有一份**缓存
-/// （界面读的那份 ＋ 共享面问的那份 ⇒ 同一份读数、同一份缓存）。
-impl encephalon::lan_shared::NetworkIdentityProvider for &WindowsNetworkIdentityProvider {
-    fn current(&self) -> Option<encephalon::lan_shared::NetworkIdentity> {
-        encephalon::lan_shared::NetworkIdentityProvider::current(*self)
+/// **薄壳 provider** —— 给共享面用（大脑仓的 `start_shared_face` 收
+/// `Arc<dyn NetworkIdentityProvider>`）。
+///
+/// ⚠️ **为什么要有薄壳** —— 大脑仓那个 trait 带 `'static` 约束
+/// ⇒ ⇒ 传 `&'static WindowsNetworkIdentityProvider` **不行**（借来的引用
+/// 活不过 `'static`）⇒ ⇒ 也不能 `Arc::new(*p)`（采集器持 `RwLock` 缓存，
+/// **不是 Clone**）⇒ ⇒ 只能包一层**只借用不拥有**的壳。
+///
+/// ⇒ ⇒ 壳里那份 `&'static` 采集器 ⇒ ⇒ **缓存仍然是同一份**
+/// （界面读的和共享面问的是同一份读数）。
+pub struct SharedFaceIdentityProvider {
+    inner: &'static WindowsNetworkIdentityProvider,
+}
+
+impl SharedFaceIdentityProvider {
+    pub fn new(inner: &'static WindowsNetworkIdentityProvider) -> Self {
+        Self { inner }
     }
 }
+
+impl encephalon::lan_shared::NetworkIdentityProvider for SharedFaceIdentityProvider {
+    fn current(&self) -> encephalon::lan_shared::NetworkIdentity {
+        encephalon::lan_shared::NetworkIdentityProvider::current(self.inner)
+    }
+}
+
+/// ⚠️ **只给 `WindowsNetworkIdentityProvider` 本体实现这一个 impl** ——
+/// 那个 trait 带 `'static` 约束 ⇒ ⇒ `impl ... for &WindowsNetworkIdentityProvider`
+/// **编不过**（E0478／E0803：借来的引用活不过 `'static`）。
+///
+/// ⇒ ⇒ 共享面那边**直接传本体**（`identity_provider()` 返回 `&'static` 那个）
+/// ⇒ ⇒ 进程里**只有一份**缓存（界面读的那份 ＋ 共享面问的那份 ⇒ 同一份读数）。
 
 /// 读 SSID —— `netsh wlan show interfaces`。
 fn read_ssid() -> Option<String> {

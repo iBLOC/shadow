@@ -92,10 +92,11 @@ impl SharedFaceManager {
         &self,
         enabled: bool,
         table: AuthTable,
-        provider: Box<dyn NetworkIdentityProvider>,
+        provider: std::sync::Arc<dyn NetworkIdentityProvider>,
         instance_name: &str,
     ) -> Result<SocketAddr, String> {
         let handle = encephalon::lan_shared::start_shared_face(table, provider)
+            .await
             .map_err(|e| format!("共享面起不来: {e}"))?;
         // ⚠️ **地址取自真监听**（端口是系统分配的）⇒ ⇒ 界面拿到的是「实际那个」。
         let addr = handle.addr;

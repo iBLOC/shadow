@@ -28,7 +28,9 @@ pub mod net_probe;
 pub mod table;
 
 pub use face::{SharedFaceManager, SharedFaceSnapshot};
-pub use identity::{NetworkIdentitySnapshot, WindowsNetworkIdentityProvider};
+pub use identity::{
+    NetworkIdentitySnapshot, SharedFaceIdentityProvider, WindowsNetworkIdentityProvider,
+};
 pub use net_probe::NetKind;
 pub use table::{SharingSettings, SharingStore, DEFAULT_SHARING_ENABLED};
 
@@ -103,7 +105,9 @@ pub fn add_current_peer(
         .snapshot()
         .to_brain_identity()
         .map_err(|e| format!("拿不到本机网络身份: {e}"))?;
-    let mut entry = encephalon::lan_shared::AuthTable::suggest_entry(&peer_device_id, &identity);
+    // ⚠️ `suggest_entry` 是 `&self` 方法（大脑仓那一侧）⇒ ⇒ 先有一张空表当宿主。
+    let mut entry =
+        encephalon::lan_shared::AuthTable::default().suggest_entry(&peer_device_id, &identity);
     if let Some(name) = peer_name {
         entry.note = Some(name);
     }
@@ -151,7 +155,9 @@ pub async fn set_enabled(enabled: bool) -> Result<serde_json::Value, String> {
 async fn start_shared_face() -> Result<std::net::SocketAddr, String> {
     let store = SharingStore::from_data_root();
     let table = store.load_table();
-    let provider = Box::new(identity_provider());
+    // ⚠️ 传**本体**（`identity_provider()` 给的是 `&'static`）⇒ ⇒ Arc 的
+    // `'static` 约束才成立（借一个 `&T` 当 `Box` ⇒ 编不过）。
+    let provider = std::sync::Arc::new(SharedFaceIdentityProvider::new(identity_provider()));
     let instance_name = instance_name();
     shared_face()
         .start(true, table, provider, &instance_name)
@@ -255,15 +261,23 @@ mod tests {
         let mut table = AuthTable::default();
         table
             .entries
-            .push(AuthTable::suggest_entry("peer-allowed", &identity));
+            .push(table.suggest_entry("peer-allowed", &identity));
 
         let handle = encephalon::lan_shared::start_shared_face(
             table,
-            Box::new(identity_provider()),
+            std::sync::Arc::new(SharedFaceIdentityProvider::new(identity_provider())),
         )
+        .await
         .expect("共享面必须起得来");
         let addr = handle.addr;
-        let url = format!("http://{addr}{SHARED_STATUS_PATH}");
+        // ⚠️ **监听是宽绑（0.0.0.0），但客户端不能连 0.0.0.0**
+        // （Windows 上报 10049 AddrNotAvailable）⇒ ⇒ 同一个端口、
+        // 换回环地址去连 ⇒ ⇒ 验的还是**那张共享面**。
+        let target = std::net::SocketAddr::new(
+            std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST),
+            addr.port(),
+        );
+        let url = format!("http://{target}{SHARED_STATUS_PATH}");
         let client = reqwest::Client::new();
 
         // ① 白名单满足 ⇒ **200**。
@@ -287,13 +301,22 @@ mod tests {
             .json()
             .await
             .unwrap_or(serde_json::Value::Null);
-        let reason = body
+        // ⚠️ **响应体有两格**（大脑仓那一侧定义）：
+        //   · `error`  ＝ **中文原因**（人看的那一格）
+        //   · `reason` ＝ **机器代号**（`no_entry` 那一格）
+        // ⇒ ⇒ 中文断言查 `error`，代号断言查 `reason`。
+        let error = body
+            .get("error")
+            .and_then(|r| r.as_str())
+            .unwrap_or_default();
+        let code = body
             .get("reason")
             .and_then(|r| r.as_str())
             .unwrap_or_default();
         assert!(
-            reason.contains("白名单"),
+            error.contains("白名单"),
             "拒绝必须说清为什么（中文原因）: {body}"
         );
+        assert_eq!(code, "no_entry", "机器代号也要在: {body}");
     }
 }
