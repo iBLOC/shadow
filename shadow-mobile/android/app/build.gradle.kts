@@ -1,9 +1,155 @@
+// ⚠️ **这两行 import 是必需的**（2026-12-13 编译实测）：
+//    · `java` 在 build 脚本里是 **Android 的 java 扩展** ⇒ ⇒ `java.util.Properties`
+//      会被遮蔽成「扩展上的 util 属性」⇒ ⇒ **Unresolved reference: util**；
+//    · `TaskExecutionGraph.whenReady` 的参数类型是 **Closure** ⇒ ⇒ 从 Kotlin
+//      直接传 lambda **推不出类型** ⇒ ⇒ 必须显式包一层 `Action`。
+import java.util.Properties
+
 plugins {
     id("com.android.application")
+
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// ══════════════════════════════════════════════════════════════════════════
+// release 策略（2026-12-13，用户逐字：「后续打包的 release 版本不会删除
+// 用户的数据就可以了」）
+// ══════════════════════════════════════════════════════════════════════════
+
+/**
+ * **versionCode 地板** —— 严格递增。
+ *
+ * ⚠️ 已装的包是 **1**（debug 签名）⇒ ⇒ `adb install -r` 要求新包
+ * **更高** ⇒ ⇒ 1 ⇒ 1 会被拒（INSTALL_FAILED_VERSION_DOWNGRADE）。
+ * ⚠️ **每次发版都要把这个数往上抬** —— 它是「装得上」的那一格。
+ */
+val minVersionCode = 2
+
+/**
+ * **已发布版本** —— 设备上现装的包（**实测读数**，2026-12-13）：
+ * versionCode=**2** / versionName=**0.0.1** / 证书 **`CN=Android Debug`**。
+ *
+ * ⚠️ 它是「**发布地板**」的基数 —— 不是猜的，是从设备上读回来的。
+ */
+val publishedVersionCode = 2
+
+/**
+ * **发布地板** —— 必须**严格大于**已发布版本 ⇒ ⇒ **3**。
+ *
+ * ⚠️ **构建地板 ≠ 发布地板**：
+ *   · `minVersionCode = 2` ⇒ ⇒ **本分支能构建**（断言在 defaultConfig）；
+ *   · `minReleaseVersionCode = 3` ⇒ ⇒ **本分支不可发版**（断言在下面那道
+ *     「发布地板」里，只在**真的要出 release 包**时才触发）。
+ * ⇒ ⇒ 下一版 release **必须**先把 versionCode 抬到 **≥ 3**。
+ */
+val minReleaseVersionCode = publishedVersionCode + 1
+
+/**
+ * **keystore.properties 的位置**
+ —— **不进 git**（仓根 .gitignore 已收）。
+ *
+ * 覆盖顺序：`-PshadowKeyProperties=<路径>` → 环境变量 `SHADOW_KEY_PROPERTIES`
+ * → 默认 `android/app/key.properties`。
+ *
+ * ⚠️ 文件里**只有路径与密码**，keystore 本体另放（也不进 git）——
+ * 做法见 docs/superpowers/architecture/2026-12-13-release-data-safety.md。
+ */
+// ⚠️ **这里用 `project.file`（＝ `:app` 目录），不是 `rootProject.file`**
+//    （那会指向 `android/`）⇒ ⇒ **两边必须同一个目录**：文档写的、用户配的、
+//    这里读的是**同一个** `shadow-mobile/android/app/key.properties`。
+//    （2026-12-13 复核时发现的洞：原来读的是 `android/key.properties`，
+//    而文档让用户配在 `android/app/` ⇒ ⇒ 用户照文档配好了，Gradle 却说
+//    「材料不齐」⇒ ⇒ 构建红 ⇒ ⇒ 用户以为自己配错了。）
+val keystorePropertiesFile = project.file(
+    (project.findProperty("shadowKeyProperties") as String?)
+        ?: System.getenv("SHADOW_KEY_PROPERTIES")
+        ?: "key.properties"
+)
+
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { load(it) }
+    }
+}
+
+/** **正式签名材料齐了吗** —— 四项缺一不可。 */
+val hasReleaseKeystore = keystorePropertiesFile.exists()
+    && !keystoreProperties.getProperty("storeFile").isNullOrBlank()
+    && !keystoreProperties.getProperty("storePassword").isNullOrBlank()
+    && !keystoreProperties.getProperty("keyAlias").isNullOrBlank()
+    && !keystoreProperties.getProperty("keyPassword").isNullOrBlank()
+
+/**
+ * **显式放行「debug 签名的 release 包」** —— 只给本机自测用。
+ *
+ * ⚠️ 它是**逃生门**，不是默认：默认路径下没有正式签名 ⇒ ⇒ **构建失败**
+ * （悄悄回退 ＝ 又发出去一个 debug 签名的包 ＝ 把用户的记忆推向那次
+ * 必然的丢失）。
+ */
+val allowDebugSignedRelease =
+    (project.findProperty("shadowAllowDebugSignedRelease") as String?) == "true"
+
+/**
+ * **发布地板的两道硬断言** —— 只在**真的要出 release 包**时才触发。
+ *
+ * ⚠️ **为什么不在配置期抛**（2026-12-13 复核后改）：
+ *   原来那条「没有 keystore ⇒ ⇒ 抛 GradleException」写在 buildTypes 里 ⇒ ⇒
+ *   **配置期就会执行** ⇒ ⇒ **连 debug 包都编不出来** ⇒ ⇒ 「debug 包只留
+ *   本机开发用」这句话就落空了。⇒ ⇒ 挪到这里：**只有真的要出 release 包**
+ *   时才拦 ⇒ ⇒ debug／自测包照常能构建。
+ *
+ * ⚠️ **第一道：正式签名** —— 没有正式签名、也没放行逃生门 ⇒ ⇒ **拒绝出包**
+ *   （Android 换签名必须先卸载 ⇒ ⇒ 卸载 ＝ 记忆/身份/密钥全丢）。
+ * ⚠️ **第二道：versionCode 严格大于已发布版本** —— 覆盖安装要求严格递增。
+ */
+/* ── 发布地板（release floor）BEGIN ── */
+/**
+ * **这次是不是要出 release 包** —— 靠**请求的任务名**判定。
+ *
+ * ⚠️ **为什么不用 `taskGraph.whenReady`**（2026-12-13 编译实测）：Kotlin DSL
+ *    里 `whenReady` 有 Closure 与 Action 两个重载 ⇒ ⇒ 直接传 lambda 会被推成
+ *    Closure 重载 ⇒ ⇒ **编译不过**（"Closure<(raw) Any!>! was expected"）；
+ *    包成 `Action<TaskExecutionGraph> { … }` 也推不出参数类型 ⇒ ⇒
+ *    ⇒ ⇒ 改用**配置期**判「请求的任务名」⇒ ⇒ 简单、可编译、够用。
+ *
+ * ⚠️ **任务名的逐字来源**：flutter_tools 的 `_taskFor('assemble', …)` ⇒ ⇒
+ *    出 APK 是 `assembleRelease`、出 AAB 是 `bundleRelease` ⇒ ⇒ 认这两个；
+ *    另把聚合任务 `assemble`／`build` 也算成「要出 release」（**保守**：
+ *    它们确实会连带构建 release 变体 ⇒ ⇒ 不能放过）。
+ */
+val releaseRequested = gradle.startParameter.taskNames.any { n ->
+    val t = n.substringAfterLast(":")
+    t.equals("build", ignoreCase = true) ||
+        t.equals("assemble", ignoreCase = true) ||
+        ((t.startsWith("assemble") || t.startsWith("bundle") || t.startsWith("package")) &&
+            t.contains("Release", ignoreCase = true))
+}
+
+if (releaseRequested) {
+    // 第一道：**正式签名** —— 没有正式签名、也没放行逃生门 ⇒ ⇒ 拒绝出包。
+    if (!hasReleaseKeystore && !allowDebugSignedRelease) {
+        throw GradleException(
+            "release 签名未配置 —— 拒绝产出一个 debug 签名的 release 包。\n" +
+            "  为什么：Android 换签名必须先卸载 ⇒ ⇒ 卸载 ＝ 记忆/身份/密钥全丢。\n" +
+            "  怎么办：按 docs/superpowers/architecture/2026-12-13-release-data-safety.md\n" +
+            "  的「正式签名方案」生成 keystore.properties 与 keystore（**不入 git**），\n" +
+            "  再重跑。仅本机自测可用 -PshadowAllowDebugSignedRelease=true 放行（会打警告）。"
+        )
+    }
+    // 第二道：**versionCode 严格大于已发布版本** —— 覆盖安装要求严格递增。
+    if (flutter.versionCode < minReleaseVersionCode) {
+        throw GradleException(
+            "release 包的 versionCode 必须 ≥ $minReleaseVersionCode（已发布的是 $publishedVersionCode）" +
+            " —— 现在是 ${flutter.versionCode}。\n" +
+            "  为什么：覆盖安装要求 versionCode 严格递增 ⇒ ⇒ 否则装不上（被拒）。\n" +
+            "  怎么办：把 shadow-mobile/pubspec.yaml 的 version 抬到 ≥ $minReleaseVersionCode" +
+            "（versionName 保持 0.0.1），再重跑。"
+        )
+    }
+}
+/* ── 发布地板（release floor）END ── */
 
 android {
     namespace = "com.ibloc.shadow"
@@ -64,6 +210,20 @@ android {
         jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
+    // ── 正式签名（2026-12-13）───────────────────────────────────────────
+    // ⚠️ **只在材料齐了的时候才建** —— 没有它，release 构建会**失败**
+    //    （见下面 buildTypes 里的说明），而不是悄悄用 debug key。
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     defaultConfig {
         applicationId = "com.ibloc.shadow"
         // 最低支持 **Android 7.0（API 24）**。
@@ -80,6 +240,14 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // ⚠️ **versionCode 严格递增**（2026-12-13）—— 这一格是「装得上」的
+        //    那一格：`adb install -r` 要求新包 versionCode **更高**。
+        //    ⚠️ 写成**断言**而不是注释 —— 忘了抬地板 ⇒ ⇒ 当场红。
+        require(flutter.versionCode >= minVersionCode) {
+            "versionCode 必须 ≥ ${minVersionCode}（现在 ${flutter.versionCode}）—— " +
+                "严格递增，否则覆盖安装会被拒（INSTALL_FAILED_VERSION_DOWNGRADE）。"
+        }
 
         ndk {
             // 注意是 clear() + addAll()，不是 `=` 也不是 `+=`：
@@ -103,13 +271,51 @@ android {
         // 是 DEFAULT_PLATFORMS 全集；我们要的是「jniLibs 里真有运行时」的
         // 那几个。见上面 supportedAbis 的注释。
         getByName("debug") {
+            // ⚠️ **debug 包只留本机开发用**（2026-12-13 用户定）⇒ ⇒ debug
+            // 签名**不得**出现在任何发出去的包里。
+            signingConfig = signingConfigs.getByName("debug")
             ndk {
                 abiFilters.clear()
                 abiFilters.addAll(supportedAbis)
             }
         }
         getByName("release") {
-            signingConfig = signingConfigs.getByName("debug")
+            // ⚠️⚠️ **release 必须是「正式签名」** —— 2026-12-13 用户定：
+            //    「第一次装机就用 release keystore（debug 包只留本机开发用）」。
+            //
+            //    **为什么这条是硬规则**：Android 的**换签名 ＝ 必须先卸载**
+            //    ⇒ ⇒ 卸载 ＝ 私有目录被清 ⇒ ⇒ **记忆、身份、密钥全丢**
+            //    ⇒ ⇒ 「debug 签的包先装着，以后换正式签名」这条路**必然丢一次**
+            //    ⇒ ⇒ 第一个发出去的包就必须是正式签名。
+            //
+            //    ⚠️ **没有 keystore ⇒ 构建失败**（不是「悄悄用 debug 签名」）——
+            //    悄悄回退 ＝ 又发出去一个 debug 签名的包 ＝ 把用户的记忆推向
+            //    那次必然的丢失。失败信息里写清怎么办。
+            //
+            //    📄 keystore 怎么生成／放哪／CI 怎么用：
+            //    docs/superpowers/architecture/2026-12-13-release-data-safety.md
+            //    （**待用户执行/授权**：本刀**不生成** keystore、**不猜**密码）。
+            // ⚠️ **正式签名 vs 逃生门**（2026-12-13 复核后改）——
+            //    debug 签名**只**在逃生门放行时用；
+            //    ⚠️ 这里**不再**在配置期抛错 ⇒ ⇒ **debug 包照常能构建**
+            //    ⇒ ⇒ 真正的拦截在下面那道「发布地板」（只在**真的要出 release
+            //    包**时才触发）。
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
+            } else if (allowDebugSignedRelease) {
+                println(
+                        "\n" +
+                        "╔══════════════════════════════════════════════════════════════╗\n" +
+                        "║ ⚠️ 这次 release 包用的是 **debug 签名**（逃生门放行）           ║\n" +
+                        "║    它**只能**本机自测用 —— 一旦装到用户设备上，                 ║\n" +
+                        "║    将来换正式签名就必须先卸载 ⇒ ⇒ **记忆/身份/密钥全丢**。       ║\n" +
+                        "╚══════════════════════════════════════════════════════════════╝\n"
+                    )
+                signingConfig = signingConfigs.getByName("debug")
+            }
+            // ⚠️ **没有正式签名、也没放行逃生门 ⇒ ⇒ 这里不配签名** ⇒ ⇒
+            //    出包前那道「发布地板」会抛 GradleException ⇒ ⇒ **不会**悄悄
+            //    产出一个 debug 签名的 release 包。
             ndk {
                 abiFilters.clear()
                 abiFilters.addAll(supportedAbis)

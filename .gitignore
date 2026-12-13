@@ -37,6 +37,11 @@ Cargo.lock
 *.dex
 *.jks
 *.keystore
+# ⚠️ **正式签名材料**（2026-12-13）—— 里面是 storePassword / keyPassword
+#    ⇒ ⇒ 绝对不入 git。生成方法见
+#    docs/superpowers/architecture/2026-12-13-release-data-safety.md
+key.properties
+*.keystore.properties
 
 # iOS
 *.ipa
