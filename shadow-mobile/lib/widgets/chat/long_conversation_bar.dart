@@ -7,8 +7,10 @@ import '../../generated/l10n/app_localizations.dart';
 import '../../providers/chat_provider.dart';
 import '../../providers/conversation_mode_provider.dart';
 import '../../services/hippocampus/hippocampus_error_code.dart';
+import '../../services/encephalon/encephalon_mobile_provider.dart';
 import '../../providers/companion_loop_provider.dart';
 import '../../utils/failure_kind.dart';
+import 'avatar_face.dart';
 import 'chat_input_attachments.dart';
 
 /// **长对话条** —— 长对话模式下**替换输入框**的那一条。
@@ -77,6 +79,10 @@ class _LongConversationBarState extends ConsumerState<LongConversationBar> {
   /// ⇒ ⇒ 「这句话说完没有」不再是我们猜的 ⇒ ⇒ 一份实现。
   late final CompanionLoopNotifier _loop;
 
+  /// **进陪伴过没** —— 用来把「刚进来那一帧（麦还没开）」与「**暂停**了」
+  /// 分开 ⇒ ⇒ 不许闪一下「已暂停」（那是假的）。
+  bool _started = false;
+
   @override
   void initState() {
     super.initState();
@@ -87,6 +93,7 @@ class _LongConversationBarState extends ConsumerState<LongConversationBar> {
     // ⇒ ⇒ 判据红过一次：这一句放在 initState 里直接改态 ⇒ ⇒ 整族判据连坐红。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      _started = true;
       unawaited(_loop.start());
     });
   }
@@ -174,10 +181,17 @@ class _LongConversationBarState extends ConsumerState<LongConversationBar> {
     } else if (loop.phase == CompanionPhase.waiting) {
       phase = l10n.longConversationThinking;
     } else if (loop.phase == CompanionPhase.listening) {
-      phase = l10n.longConversationRecording;
+      // ⚠️ **陪伴态里麦克风是常开的** ⇒ ⇒ **不需要**「点一下才录」⇒ ⇒
+      // 旧句子「点按说话，说完再点一次」描述的是**另一种交互**（语音输入）
+      // ⇒ ⇒ 在陪伴模式里说那句话＝**说错了** ⇒ ⇒ 换成陪伴口径。
+      phase = l10n.companionModeIdle;
+    } else if (_started) {
+      // ⚠️ **暂停** ⇒ ⇒ 麦克风**确实**关着 ⇒ ⇒ 说「暂停」而不是「在听」
+      // ⇒ ⇒ 说「在听」就是撒谎（失败长得像成功那一族）。
+      phase = l10n.companionModePaused;
     } else {
-      // ⚠️ **暂停／退出** ⇒ ⇒ 麦克风关着 ⇒ ⇒ 与旧行为**同形**（零文案回归）。
-      phase = l10n.longConversationTapToTalk;
+      // ⚠️ **还没开麦**（刚进来那一帧）⇒ ⇒ 不许闪一下「已暂停」（那是假的）。
+      phase = l10n.companionModeStarting;
     }
 
     // ⚠️ **忙**＝这一轮**还在飞**（交出去中／等回答）⇒ ⇒ 大钮**禁用** ⇒ ⇒
@@ -186,97 +200,151 @@ class _LongConversationBarState extends ConsumerState<LongConversationBar> {
         loop.phase == CompanionPhase.sending ||
         loop.phase == CompanionPhase.waiting;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.inputDecorationTheme.fillColor ?? scheme.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.6),
-        ),
+    // ⚠️ **大钮那一句** —— 它 toggle 的是「**暂停**／**继续**」⇒ ⇒ 标签必须
+    // 说**这一个动作** ⇒ ⇒ 旧标签写的是「结束长对话」⇒ ⇒ 与真实动作对不上
+    // ⇒ ⇒ 「结束」是**退出陪伴**（右上角那枚头像／键盘钮），不是这一枚。
+    final micLabel = busy
+        ? l10n.companionModeBusy
+        : (isRecording ? l10n.companionModePause : l10n.companionModeResume);
+
+    // ⚠️ **大脑那一格**（2026-12-13「陪伴模式页面分析」那一刀）——
+    // 陪伴模式**自动**把话交出去 ⇒ ⇒ 大脑不在服务时**用户说的话送不出去**
+    // ⇒ ⇒ 不许拿「我在听」顶着 ⇒ ⇒ 那一格要说真话（失败长得像成功那一族）。
+    //
+    // ⚠️ **打字那条为什么没这一格**：发消息**要用户按一下**⇒ ⇒ 那一次失败
+    // ⇒ ⇒ 错误横幅会替它说话（`chatBrainNotReady`）⇒ ⇒ 陪伴模式这一格
+    // ⇒ ⇒ **没有那一下** ⇒ ⇒ 不说就等于「说了话没人接」。
+    final brain = ref.watch(encephalonMobileProvider);
+    // ⚠️ **判据在纯函数里**（`companionBrainDown`）⇒ ⇒ 「停了有两种」那个
+    // ⇒ ⇒ 坑只有一处 ⇒ ⇒ 单测也能直接打它。
+    final brainDown = companionBrainDown(
+      brainFailed: brain.status == EncephalonMobileStatus.error,
+      brainStopped: brain.status == EncephalonMobileStatus.stopped,
+      brainStoppedByUser: brain.stoppedByUser,
+    );
+    final String? brainMessage = switch (brainDown) {
+      CompanionBrainDown.none => null,
+      CompanionBrainDown.stoppedByUser => l10n.companionModeBrainStopped,
+      CompanionBrainDown.failed => l10n.companionModeBrainFailed(
+        brain.errorMessage ?? l10n.encephalonStatusError,
       ),
-      padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
-      child: Row(
-        children: [
-          // ⚠️ **附件照常能传** —— 与打字那条**同一份**按钮与回调。
-          AttachmentPlusButton(
-            enabled: canAttach && !busy,
-            galleryLabel: l10n.gallery,
-            fileLabel: l10n.file,
-            photoLabel: l10n.takePhoto,
-            onPickImage: widget.onPickImage,
-            onPickFile: widget.onPickFile,
-            onTakePhoto: widget.onCaptureImage,
+    };
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      // ⚠️ **与下面那一条同宽** ⇒ ⇒ 标识条不会比条窄一截（视觉齐平）。
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // ⚠️ **陪伴模式的标识条** —— 头像 ＋「陪伴模式」＋ 回合数
+        // ⇒ ⇒ 进陪伴模式以后，界面上**明写**这一格 ⇒ ⇒ 用户不用猜。
+        _CompanionModeHeader(
+          turns: loop.turns,
+          label: l10n.companionMode,
+          turnsLabel: l10n.companionModeTurns,
+        ),
+        const SizedBox(height: 6),
+        Container(
+          decoration: BoxDecoration(
+            color: theme.inputDecorationTheme.fillColor ?? scheme.surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: 0.6),
+            ),
           ),
-          const SizedBox(width: 4),
-          _buildMicButton(
-            scheme,
-            isRecording: isRecording,
-            busy: busy,
-            label: isRecording ? l10n.longConversationEnd : l10n.longConversation,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: convErrorLabel == null
-                ? Text(
-                    // ⚠️ **失败要说真话** —— 相机那一档的失败（相机被监控占着等）
-                    // **只有这一格**会显示 ⇒ ⇒ 不许把它吞成「没反应」。
-                    //
-                    // ⚠️ **没有码 ⇒ ⇒ 保留老句子**（一个字符都不改）⇒ ⇒ 零破坏面。
-                    anyError ?? phase,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: anyError != null
-                          ? scheme.error
-                          : (isRecording ? scheme.primary : scheme.onSurfaceVariant),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  )
-                : Column(
-                    // ⚠️ **按族分因**（2026-12-03）—— 族文案**一行** ＋
-                    // 原文**一行**（说真话：原始错误不许被吃掉）⇒ ⇒ 与记忆面／
-                    // 任务面**同一个形状**。
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        convErrorLabel,
-                        maxLines: 1,
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+          child: Row(
+            children: [
+              // ⚠️ **附件照常能传** —— 与打字那条**同一份**按钮与回调。
+              AttachmentPlusButton(
+                enabled: canAttach && !busy,
+                galleryLabel: l10n.gallery,
+                fileLabel: l10n.file,
+                photoLabel: l10n.takePhoto,
+                onPickImage: widget.onPickImage,
+                onPickFile: widget.onPickFile,
+                onTakePhoto: widget.onCaptureImage,
+              ),
+              const SizedBox(width: 4),
+              _buildMicButton(
+                scheme,
+                isRecording: isRecording,
+                busy: busy,
+                label: micLabel,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: convErrorLabel == null
+                    ? Text(
+                        // ⚠️ **失败要说真话** —— 相机那一档的失败（相机被监控占着等）
+                        // **只有这一格**会显示 ⇒ ⇒ 不许把它吞成「没反应」。
+                        //
+                        // ⚠️ **没有码 ⇒ ⇒ 保留老句子**（一个字符都不改）⇒ ⇒ 零破坏面。
+                        // ⚠️ **失败要说真话** —— 优先级：**这一格自己的错** >
+                        // ⇒ ⇒ **大脑没在服务** > 阶段文案。
+                        anyError ?? brainMessage ?? phase,
+                        // ⚠️ **窄屏不许把话截断**（2026-12-13 页面分析）⇒ ⇒ 两行
+                        // ⇒ ⇒ 320dp 屏上「我在听 —— 你说完我就回」不会被砍成
+                        // ⇒ ⇒ 「我在听 —— 你说…」⇒ ⇒ 大钮是 48px ⇒ ⇒ 两行放得下。
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: scheme.error,
+                          color: anyError != null || brainMessage != null
+                              ? scheme.error
+                              : (isRecording
+                                    ? scheme.primary
+                                    : scheme.onSurfaceVariant),
                           fontWeight: FontWeight.w500,
                         ),
-                      ),
-                      if (convError != null)
-                        Text(
-                          convError,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.error,
+                      )
+                    : Column(
+                        // ⚠️ **按族分因**（2026-12-03）—— 族文案**一行** ＋
+                        // 原文**一行**（说真话：原始错误不许被吃掉）⇒ ⇒ 与记忆面／
+                        // 任务面**同一个形状**。
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            convErrorLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.error,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
-                        ),
-                    ],
-                  ),
+                          if (convError != null)
+                            Text(
+                              convError,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.error,
+                              ),
+                            ),
+                        ],
+                      ),
+              ),
+              // ⚠️ **视频对话** —— 开摄像头出流 ⇒ ⇒ 端脑看得见 ⇒ ⇒ 与打字那条
+              // **同一个能力**（同一份 toggleCamera）⇒ ⇒ 一份实现。
+              IconButton(
+                onPressed: _onToggleVideo,
+                icon: Icon(
+                  videoOn ? Icons.videocam : Icons.videocam_outlined,
+                  color: videoOn ? scheme.primary : null,
+                ),
+                tooltip: l10n.longConversationVideo,
+              ),
+              IconButton(
+                onPressed: _onExit,
+                icon: const Icon(Icons.keyboard),
+                // ⚠️ **口径对齐**（2026-12-13）—— 它退出的是**陪伴模式**⇒ ⇒
+                // ⇒ ⇒ tooltip 不许还说「结束长对话」⇒ ⇒ 界面上**一处叫法**。
+                tooltip: l10n.companionModeEnd,
+              ),
+            ],
           ),
-          // ⚠️ **视频对话** —— 开摄像头出流 ⇒ ⇒ 端脑看得见 ⇒ ⇒ 与打字那条
-          // **同一个能力**（同一份 toggleCamera）⇒ ⇒ 一份实现。
-          IconButton(
-            onPressed: _onToggleVideo,
-            icon: Icon(
-              videoOn ? Icons.videocam : Icons.videocam_outlined,
-              color: videoOn ? scheme.primary : null,
-            ),
-            tooltip: l10n.longConversationVideo,
-          ),
-          IconButton(
-            onPressed: _onExit,
-            icon: const Icon(Icons.keyboard),
-            tooltip: l10n.longConversationEnd,
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -287,32 +355,101 @@ class _LongConversationBarState extends ConsumerState<LongConversationBar> {
     required bool busy,
     required String label,
   }) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: GestureDetector(
-        onTap: busy ? null : _onTapMic,
-        child: Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            // ⚠️ **红＝在录**（不是「危险」）⇒ ⇒ 与「删除」的语义不撞。
-            color: isRecording ? scheme.error : scheme.primary,
-          ),
-          child: busy
-              ? Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
+    return Tooltip(
+      // ⚠️ **同行另外两枚（视频／键盘）都有 tooltip** ⇒ ⇒ 大钮没有就是
+      // ⇒ ⇒ **不一致** ⇒ ⇒ 补上（2026-12-13 页面分析）。
+      message: label,
+      // ⚠️ **语义标签只给一处** —— 下面那个 `Semantics` 已经带了 label
+      // ⇒ ⇒ Tooltip 再带一份 ⇒ ⇒ 读屏念两遍。
+      excludeFromSemantics: true,
+      child: Semantics(
+        button: true,
+        enabled: !busy,
+        label: label,
+        child: GestureDetector(
+          onTap: busy ? null : _onTapMic,
+          child: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              // ⚠️ **红＝在录**（不是「危险」）⇒ ⇒ 与「删除」的语义不撞。
+              color: isRecording ? scheme.error : scheme.primary,
+            ),
+            child: busy
+                ? Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: scheme.onPrimary,
+                    ),
+                  )
+                : Icon(
+                    isRecording ? Icons.stop : Icons.mic,
                     color: scheme.onPrimary,
                   ),
-                )
-              : Icon(
-                  isRecording ? Icons.stop : Icons.mic,
-                  color: scheme.onPrimary,
-                ),
+          ),
         ),
+      ),
+    );
+  }
+}
+
+/// **陪伴模式的标识条** —— 「现在在陪伴模式」的**明示**。
+///
+/// ⚠️ **为什么要有它**（2026-12-13 用户逐字：「用头像图标代替右上角的电话
+/// 图标作为陪伴模式的logo」）⇒ ⇒ 头像不只当**入口**，也当**这一格的 logo**
+/// ⇒ ⇒ 进陪伴模式以后，界面上有一处**明写「陪伴模式」**的地方 ⇒ ⇒ 用户
+/// 不用去猜「我现在是不是在陪伴模式」。
+///
+/// ⚠️ **回合数在这一行** —— 「已经陪了几轮」是陪伴模式**最有价值的一格**
+/// （多轮正是它与「发一条」的分界）⇒ ⇒ 而它原先**界面上根本没有**。
+class _CompanionModeHeader extends StatelessWidget {
+  const _CompanionModeHeader({
+    required this.turns,
+    required this.label,
+    required this.turnsLabel,
+  });
+
+  /// **已经交出去几轮**（陪伴回路那一格的真源）。
+  final int turns;
+
+  /// 「陪伴模式」那一句。
+  final String label;
+
+  /// 「第 N 轮」那一句（带占位符）。
+  final String Function(int) turnsLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 6, 0),
+      child: Row(
+        children: [
+          // ⚠️ **同一张脸** —— 与 AppBar 右上角那枚**同一张** ⇒ ⇒ 用户一眼
+          // 认得出「这就是陪伴模式」。
+          ExcludeSemantics(child: AvatarFace(size: 20, label: label)),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: scheme.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const Spacer(),
+          // ⚠️ **一轮都还没交出去 ⇒ ⇒ 不许显示「第 0 轮」** ⇒ ⇒ 那不是信息，
+          // 是噪音 ⇒ ⇒ 陪过一轮才出现。
+          if (turns > 0)
+            Text(
+              turnsLabel(turns),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -18,8 +18,7 @@ import '../widgets/chat/local_chat_view.dart';
 import '../widgets/chat/media_preview.dart';
 import '../widgets/chat/in_app_camera_overlay.dart';
 import '../services/in_app_camera_service.dart';
-import '../widgets/chat/mode_switcher.dart';
-import '../widgets/chat/avatar_face.dart';
+import '../widgets/chat/companion_mode_entry.dart';
 import '../widgets/chat/conversation_mode_switcher.dart';
 import '../widgets/responsive.dart';
 import '../theme/app_colors.dart';
@@ -181,10 +180,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           ],
         ),
         actions: [
-          // ⚠️ 2026-12-09：2026-11-24 摘掉齿轮后**留下的那一格**，现在**不再空着**
-          // ⇒ ⇒ 是「影子」的那张脸（静态图那一档）。
-          // ⚠️ 它**不可点** ⇒ ⇒ 不给它加假交互（没接的动作比没有更糟）。
-          AvatarFace(label: l10n.appTitle),
+          // ⚠️ 2026-12-13：AppBar 里原先有**两枚脸**（一枚静态展示 ＋ 一枚
+          // 电话图标）⇒ ⇒ 用户看到的却是「打电话」⇒ ⇒ 而这一枚钮真正做的
+          // 事是**陪伴模式**⇒ ⇒ 现在**只剩一枚脸**（陪伴模式入口那一枚）
+          // ⇒ ⇒ 静态那枚撤掉 ⇒ ⇒ **两枚脸并排**的重复感没有了。
+          // ⇒ ⇒ 而「2026-11-24 留给后期的小虚拟形象」那一格**兑现了**：
+          // ⇒ ⇒ 虚拟形象＝影子的脸 ＋ 真动作（进／出陪伴模式）。
           // ⚠️ 这里**曾经**是 `chatState.isInitialized || chatState.isLitertReady`.
           // 那两个字段说的都是**本地** LiteRT 引擎 ⇒ 在移动端**恒为假**
           // ⇒ AppBar 右侧三个入口（继续在桌面 / 语音 / 设置）**永远不可见**，
@@ -215,15 +216,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               },
               tooltip: l10n.continueDesktopTitle,
             ),
-          const ModeSwitcher(),
+          // ⚠️ **陪伴模式入口** —— 头像图标（2026-12-13 用户逐字）⇒ ⇒
+          // 这一枚**就是**陪伴模式的标识 ⇒ ⇒ 位置不动（右上角最右）。
+          const CompanionModeEntry(),
           // ⚠️ **这里**曾经**有一个 `widgets` 常驻按钮**（开/关那块 A2UI 面板）
           // ⇒ ⇒ 2026-11-18 摘掉了（理由见上面那段注释）⇒ ⇒ 现在**只有**
           // 「在对话里说一句话 ⇒ 那一句话下面长出界面」这一种形态
           // ⇒ ⇒ AppBar 上**不再有第二个界面**的入口。
           //
           // ⚠️ **2026-11-24 齿轮也摘掉了**（用户逐字：「对话页的齿轮删除吧
-          // 这里后期可能会加一个小的虚拟形象」）⇒ ⇒ 这一格**留给后期的小
+          // 这里后期可能会加一个小的虚拟形象」）⇒ ⇒ 那一格**留给后期的小
           // 虚拟形象**。
+          // ⇒ ⇒ **2026-12-13 兑现了**：那个「小虚拟形象」＝影子的脸 ＋
+          // ⇒ ⇒ 陪伴模式的真动作（右上角那一枚头像）。
           // ⇒ ⇒ 摘它**不丢能力**：设置内容早就在「能力」→「系统」那一档
           // （同一份实现嵌进去）；「清当前会话」那一格**搬去了那里**（带真
           // 动作）⇒ ⇒ ⇒ 通形：**摘一个入口之前先问「谁还在用它」** ⇒ ⇒

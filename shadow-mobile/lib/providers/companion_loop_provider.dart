@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../asr_engine.dart';
+import '../l10n/current_l10n.dart';
 import '../services/companion_vad.dart';
 import 'chat_provider.dart';
 
@@ -77,6 +78,40 @@ class _CopyWithOmit {
 
 const _omit = _CopyWithOmit();
 
+/// **陪伴模式下「大脑没在服务」有哪几档**（2026-12-13「页面分析」那一刀）。
+enum CompanionBrainDown {
+  /// 大脑在服务（**或还没到那一步**）—— 不出声。
+  none,
+
+  /// 大脑**没能起来**（启动失败）—— 原因带原话。
+  failed,
+
+  /// **用户喊停过**大脑 —— 要用户自己去把它开起来。
+  stoppedByUser,
+}
+
+/// **判「大脑没在服务」**（纯函数 ⇒ ⇒ 单测能直接打它 ⇒ ⇒ 不引任何依赖）。
+///
+/// ⚠️ **「停了」有两种**（那一族的老坑）—— `stopped` **也是初始态**
+/// （App 刚起来、大脑还没拉起来）⇒ ⇒ 光看「状态是 stopped」⇒ ⇒ 一进陪伴
+/// ⇒ ⇒ 就说「大脑被停掉了」⇒ ⇒ 那是**撒谎**（失败长得像成功那一族）
+/// ⇒ ⇒ 「用户喊停过」必须**单独**看（`brainStopped && brainStoppedByUser`）。
+///
+/// ⚠️ **为什么这一格值得有** —— 陪伴模式**自动**把话交出去 ⇒ ⇒ 大脑不在
+/// ⇒ ⇒ 用户说的话**送不出去**⇒ ⇒ 而界面上还写着「我在听」⇒ ⇒ 那就是
+/// ⇒ ⇒ **失败长得像成功**。
+CompanionBrainDown companionBrainDown({
+  required bool brainFailed,
+  required bool brainStopped,
+  required bool brainStoppedByUser,
+}) {
+  if (brainFailed) return CompanionBrainDown.failed;
+  if (brainStopped && brainStoppedByUser) {
+    return CompanionBrainDown.stoppedByUser;
+  }
+  return CompanionBrainDown.none;
+}
+
 /// **陪伴回路** —— 「麦克风常开 ⇒ ⇒ VAD 切句 ⇒ ⇒ 交出去 ⇒ ⇒ 回到聆听」。
 ///
 /// ## 它与「点按说话」那一族的分界
@@ -146,8 +181,8 @@ class CompanionLoopNotifier extends StateNotifier<CompanionLoopState> {
     required this.sendUtterance,
     this.awaitPlayback,
     CompanionEndpointWatcher? watcher,
-  })  : watcher = watcher ?? CompanionEndpointWatcher(probe: probe),
-        super(const CompanionLoopState());
+  }) : watcher = watcher ?? CompanionEndpointWatcher(probe: probe),
+       super(const CompanionLoopState());
 
   /// **进陪伴** —— 麦克风常开。
   Future<bool> start() async {
@@ -159,7 +194,9 @@ class CompanionLoopNotifier extends StateNotifier<CompanionLoopState> {
       // ⚠️ **失败要说真话** —— 麦克风没开起来却显示「在听」⇒ ⇒ 失败长得像成功。
       state = state.copyWith(
         phase: CompanionPhase.idle,
-        error: '麦克风没开起来（权限？设备占用？）',
+        // ⚠️ **走 l10n**（2026-12-13）—— 以前这里写死中文 ⇒ ⇒ 英文界面下
+        // ⇒ ⇒ 陪伴模式的失败**念出来是中文** ⇒ ⇒ 说真话也要说对语言的真话。
+        error: currentL10n().companionModeMicStartFailed,
       );
       return false;
     }
@@ -224,7 +261,9 @@ class CompanionLoopNotifier extends StateNotifier<CompanionLoopState> {
       } catch (e) {
         // ⚠️ **VAD 那一面打不通 ⇒ ⇒ 说真话**（不许静默 ⇒ ⇒ 界面还显示「在听」
         // ⇒ ⇒ 而其实端点永远判不出来 ⇒ ⇒ 陪伴模式静默失灵）。
-        state = state.copyWith(error: 'VAD 那一面打不通：$e');
+        state = state.copyWith(
+          error: currentL10n().companionModeVadFailed(e.toString()),
+        );
         return;
       }
       if (endpoint == null) {
@@ -256,7 +295,7 @@ class CompanionLoopNotifier extends StateNotifier<CompanionLoopState> {
       turns: state.turns + 1,
       lastStartSec: endpoint.startSec,
       lastEndSec: endpoint.endSec,
-      error: ok ? null : '这一句没送出去（转写没成？大脑没回？）',
+      error: ok ? null : currentL10n().companionModeUtteranceFailed,
     );
     if (!_running) return;
     // ⚠️ **等朗读播完** —— 不然麦克风一开就录到 agent 自己的声音。
@@ -267,7 +306,7 @@ class CompanionLoopNotifier extends StateNotifier<CompanionLoopState> {
     final reopened = await openMic();
     state = state.copyWith(
       phase: reopened ? CompanionPhase.listening : CompanionPhase.idle,
-      error: reopened ? null : '麦克风没再开起来（权限？设备占用？）',
+      error: reopened ? null : currentL10n().companionModeMicResumeFailed,
     );
   }
 }
@@ -278,65 +317,66 @@ class CompanionLoopNotifier extends StateNotifier<CompanionLoopState> {
 /// ⇒ ⇒ 单测能用**假的**开麦／关麦／交出去把它走完。
 final companionLoopProvider =
     StateNotifierProvider<CompanionLoopNotifier, CompanionLoopState>((ref) {
-  final chat = ref.read(chatProvider.notifier);
+      final chat = ref.read(chatProvider.notifier);
 
-  final notifier = CompanionLoopNotifier(
-    probe: CompanionVadClient(
-      // ⚠️ **现读** ⇒ ⇒ 大脑重启／端口变了都跟得上。
-      port: () => AsrEngine.runtimeAgentPort?.call() ?? 0,
-      token: () => (AsrEngine.runtimeAdminToken?.call() ?? '').trim(),
-      model: 'silero-vad',
-    ),
-    openMic: () async {
-      await chat.startAudioRecording();
-      return ref.read(chatProvider).isRecordingAudio;
-    },
-    closeMic: () async {
-      await chat.stopAudioRecording(keepAttachment: false);
-    },
-    // ⚠️ **等朗读播完** —— 麦克风 reopen 之前 ⇒ ⇒ 不然录进去的是**它自己的
-    // ⇒ ⇒ 朗读**（手机同时放声音和收声音 ⇒ ⇒ 没有回声消除 ⇒ ⇒ 这一格是
-    // ⇒ ⇒ 唯一的防线）⇒ ⇒ 不等 ⇒ ⇒ 下一轮会把 agent 的话当成用户的话。
-    awaitPlayback: () async {
-      final ttsDeadline = DateTime.now().add(const Duration(seconds: 30));
-      while (await ref.read(ttsEngineProvider).isSpeaking() &&
-          DateTime.now().isBefore(ttsDeadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 150));
-      }
-    },
-    sendUtterance: (pcm) async {
-      final lobe = ref.read(chatProvider).activeConversationAgent;
-      final result = await ref.read(asrEngineProvider).transcribe(pcm, lobe: lobe);
-      if (!result.ok) return false;
-      final text = result.text ?? '';
-      if (text.isEmpty) return false;
-      ref.read(chatProvider.notifier).generateResponse(text);
-      // ⚠️ **等这一轮走完** —— 回复没走完就开麦 ⇒ ⇒ 麦克风会录到**自己的朗读**
-      // ⇒ ⇒ 用户说的话被吞掉 ⇒ ⇒ **失败长得像成功**。
-      final startDeadline =
-          DateTime.now().add(const Duration(seconds: 8));
-      while (!ref.read(chatProvider).isLoading &&
-          DateTime.now().isBefore(startDeadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 80));
-      }
-      final endDeadline = DateTime.now().add(const Duration(seconds: 180));
-      while (ref.read(chatProvider).isLoading &&
-          DateTime.now().isBefore(endDeadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 150));
-      }
-      return true;
-    },
-  );
+      final notifier = CompanionLoopNotifier(
+        probe: CompanionVadClient(
+          // ⚠️ **现读** ⇒ ⇒ 大脑重启／端口变了都跟得上。
+          port: () => AsrEngine.runtimeAgentPort?.call() ?? 0,
+          token: () => (AsrEngine.runtimeAdminToken?.call() ?? '').trim(),
+          model: 'silero-vad',
+        ),
+        openMic: () async {
+          await chat.startAudioRecording();
+          return ref.read(chatProvider).isRecordingAudio;
+        },
+        closeMic: () async {
+          await chat.stopAudioRecording(keepAttachment: false);
+        },
+        // ⚠️ **等朗读播完** —— 麦克风 reopen 之前 ⇒ ⇒ 不然录进去的是**它自己的
+        // ⇒ ⇒ 朗读**（手机同时放声音和收声音 ⇒ ⇒ 没有回声消除 ⇒ ⇒ 这一格是
+        // ⇒ ⇒ 唯一的防线）⇒ ⇒ 不等 ⇒ ⇒ 下一轮会把 agent 的话当成用户的话。
+        awaitPlayback: () async {
+          final ttsDeadline = DateTime.now().add(const Duration(seconds: 30));
+          while (await ref.read(ttsEngineProvider).isSpeaking() &&
+              DateTime.now().isBefore(ttsDeadline)) {
+            await Future<void>.delayed(const Duration(milliseconds: 150));
+          }
+        },
+        sendUtterance: (pcm) async {
+          final lobe = ref.read(chatProvider).activeConversationAgent;
+          final result = await ref
+              .read(asrEngineProvider)
+              .transcribe(pcm, lobe: lobe);
+          if (!result.ok) return false;
+          final text = result.text ?? '';
+          if (text.isEmpty) return false;
+          ref.read(chatProvider.notifier).generateResponse(text);
+          // ⚠️ **等这一轮走完** —— 回复没走完就开麦 ⇒ ⇒ 麦克风会录到**自己的朗读**
+          // ⇒ ⇒ 用户说的话被吞掉 ⇒ ⇒ **失败长得像成功**。
+          final startDeadline = DateTime.now().add(const Duration(seconds: 8));
+          while (!ref.read(chatProvider).isLoading &&
+              DateTime.now().isBefore(startDeadline)) {
+            await Future<void>.delayed(const Duration(milliseconds: 80));
+          }
+          final endDeadline = DateTime.now().add(const Duration(seconds: 180));
+          while (ref.read(chatProvider).isLoading &&
+              DateTime.now().isBefore(endDeadline)) {
+            await Future<void>.delayed(const Duration(milliseconds: 150));
+          }
+          return true;
+        },
+      );
 
-  // ⚠️ **麦克风的 PCM 往回路里送**（一份真源 ⇒ ⇒ 别在别处再造一份「振幅」）。
-  chat.setAudioChunkCallback(notifier.handleChunk);
+      // ⚠️ **麦克风的 PCM 往回路里送**（一份真源 ⇒ ⇒ 别在别处再造一份「振幅」）。
+      chat.setAudioChunkCallback(notifier.handleChunk);
 
-  ref.onDispose(() {
-    chat.setAudioChunkCallback(null);
-    // ⚠️ **只关麦、不落态**（provider 销毁时那一格已经没人看了）
-    // ⇒ ⇒ 且**推到微任务**（销毁途中改别的 provider 也会被 Riverpod 拦）。
-    unawaited(Future<void>.microtask(notifier.shutdown));
-  });
+      ref.onDispose(() {
+        chat.setAudioChunkCallback(null);
+        // ⚠️ **只关麦、不落态**（provider 销毁时那一格已经没人看了）
+        // ⇒ ⇒ 且**推到微任务**（销毁途中改别的 provider 也会被 Riverpod 拦）。
+        unawaited(Future<void>.microtask(notifier.shutdown));
+      });
 
-  return notifier;
-});
+      return notifier;
+    });

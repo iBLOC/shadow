@@ -967,6 +967,96 @@ abstract class AppLocalizations {
   /// **'Video conversation'**
   String get longConversationVideo;
 
+  /// No description provided for @companionMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Companion mode'**
+  String get companionMode;
+
+  /// No description provided for @companionModeEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End companion mode'**
+  String get companionModeEnd;
+
+  /// No description provided for @companionModeIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'I am listening - speak, and I will reply'**
+  String get companionModeIdle;
+
+  /// No description provided for @companionModePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening paused - tap the mic to resume'**
+  String get companionModePaused;
+
+  /// No description provided for @companionModeStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening the microphone...'**
+  String get companionModeStarting;
+
+  /// No description provided for @companionModeBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Working on it...'**
+  String get companionModeBusy;
+
+  /// No description provided for @companionModePause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause listening'**
+  String get companionModePause;
+
+  /// No description provided for @companionModeResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume listening'**
+  String get companionModeResume;
+
+  /// No description provided for @companionModeTurns.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn {count}'**
+  String companionModeTurns(int count);
+
+  /// No description provided for @companionModeMicStartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The microphone did not start (permission? device in use?)'**
+  String get companionModeMicStartFailed;
+
+  /// No description provided for @companionModeMicResumeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The microphone did not reopen (permission? device in use?)'**
+  String get companionModeMicResumeFailed;
+
+  /// No description provided for @companionModeVadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The VAD surface is not reachable: {reason}'**
+  String companionModeVadFailed(String reason);
+
+  /// No description provided for @companionModeUtteranceFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That turn did not go through (transcription failed? no reply?)'**
+  String get companionModeUtteranceFailed;
+
+  /// No description provided for @companionModeBrainFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The brain failed to start - companion mode cannot reach it ({reason})'**
+  String companionModeBrainFailed(String reason);
+
+  /// No description provided for @companionModeBrainStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'The brain was stopped - start it again so companion mode can reach it'**
+  String get companionModeBrainStopped;
+
   /// No description provided for @takePhoto.
   ///
   /// In en, this message translates to:
