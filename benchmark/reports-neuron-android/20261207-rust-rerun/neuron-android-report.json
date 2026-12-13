@@ -1,0 +1,1758 @@
+{
+  "device": {
+    "abi": "arm64-v8a",
+    "android": "15",
+    "codename": "q5q",
+    "model": "SM-F946U",
+    "serial": "adb-RFCW70FK31W-0kuJYy (2)._adb-tls-connect._tcp",
+    "serial_policy": null,
+    "serial_used": "adb-RFCW70FK31W-0kuJYy (2)._adb-tls-connect._tcp",
+    "soc": "Qualcomm SM8550 (kalama)"
+  },
+  "generated_at": "2026-12-07T16:11:25Z",
+  "generator": "shadow-benchmark/rust（结构化数据的兼容投影）",
+  "limitations": [],
+  "matrix_stats": {
+    "android_cells": 13,
+    "cells": 13,
+    "models": 11,
+    "path": "benchmark/suites/neuron-android-bench-local.json"
+  },
+  "neuron_changes": null,
+  "protocol": {
+    "max_tokens": 64,
+    "prompts": {
+      "correctness": {
+        "expect_contains": "42",
+        "id": "correctness",
+        "text": "只回答一个数字，不要解释：17 + 25 等于几？"
+      },
+      "throughput": {
+        "expect_contains": null,
+        "id": "throughput",
+        "text": "请用中文写一段大约 150 字的话，介绍大语言模型是什么。"
+      }
+    },
+    "reps": 3,
+    "seed": null,
+    "telemetry": {
+      "cpu_source": "/proc/stat（两次快照之差）",
+      "gpu_source": "/sys/class/kgsl/kgsl-3d0/gpubusy",
+      "memory_source": "/proc/<pid>/status 的 VmRSS / VmHWM",
+      "power_source": "/sys/class/power_supply/*/current_now（读不到 ⇒ 未测到 ＋ 原因）",
+      "vram_source": "dumpsys gpu 的 per-proc 行（进程不在列表里 ⇒ 实测的 0）"
+    },
+    "temperature": 0.0,
+    "warmup": 1
+  },
+  "rows": [
+    {
+      "accel": "device=cpu",
+      "accel_effective": true,
+      "accel_env": "NEURON_DEVICE=cpu",
+      "accel_fallback_reason": null,
+      "accel_kind": "off",
+      "availability": {
+        "reason": null,
+        "status": "available"
+      },
+      "backend": "llamacpp",
+      "capability": "llm",
+      "channel": "mobile-android",
+      "correctness": {
+        "detail": "命中期望：42",
+        "expect_contains": "42",
+        "text": "42",
+        "total_ms": null,
+        "ttft_ms": null,
+        "verdict": "pass"
+      },
+      "id": "android:mobile-android:qwen2.5-0.5b-q4_k_m@llamacpp/device=cpu",
+      "matrix_status": "wired",
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 532623360,
+        "peak_rss_bytes": 596447232,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "model": "qwen2.5-0.5b-q4_k_m",
+      "notes": [
+        "server log 尾部：      inp_tokens' [i32, ne = {   512,     1,     1,     1 }] is used by node 'embd' (GET_ROWS)\r\nsched_reserve:        CPU compute buffer size =   307.52 MiB\r\nsched_reserve: graph: nodes = 825, splits = 1, input objects = 4, input tensors = 9\r\nsched_reserve: reserve took 26.37 ms, sched copies = 1\r\n~llama_context:        CPU compute buffer size is 307.5195 MiB, matches expectation of 307.5195 MiB\r\n"
+      ],
+      "pin_readback": {
+        "accel_pins": {
+          "device": "cpu"
+        },
+        "agrees": true,
+        "backend_pins": {
+          "llm": "llamacpp"
+        },
+        "object": "test_pin",
+        "why": null
+      },
+      "platform": "android",
+      "speed": {
+        "completion_tokens_median": 64.0,
+        "decode_ms_median": 3463.0,
+        "reps": [
+          {
+            "answer_excerpt": "大语言模型（大语言模型）是指能够模拟人类语言能力的计算机系统。它们通过深度学习和神经网络技术，能够理解和生成人类语言。大语言模型可以用于各种应用，如自然语言处理、机器翻译、情感分析、文本生成、对话系统等。它们通过大量的训练",
+            "completion_tokens": 64,
+            "decode_ms": 1982,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 32.29061553985873,
+            "total_ms": 2963,
+            "ttft_ms": 980
+          },
+          {
+            "answer_excerpt": "大语言模型（大语言模型）是指能够模拟人类语言能力的计算机系统。它们通过深度学习和神经网络技术，能够理解和生成人类语言。大语言模型可以用于各种应用，如自然语言处理、机器翻译、情感分析、文本生成、对话系统等。它们通过大量的训练",
+            "completion_tokens": 64,
+            "decode_ms": 2267,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 28.2311424790472,
+            "total_ms": 3463,
+            "ttft_ms": 1196
+          },
+          {
+            "answer_excerpt": "大语言模型（大语言模型）是指能够模拟人类语言能力的计算机系统。它们通过深度学习和神经网络技术，能够理解和生成人类语言。大语言模型可以用于各种应用，如自然语言处理、机器翻译、情感分析、文本生成、对话系统等。它们通过大量的训练",
+            "completion_tokens": 64,
+            "decode_ms": 2277,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 28.10715854194115,
+            "total_ms": 3547,
+            "ttft_ms": 1270
+          }
+        ],
+        "tokens_per_s_median": 28.2311424790472,
+        "tokens_per_s_samples": [
+          32.29061553985873,
+          28.2311424790472,
+          28.10715854194115
+        ],
+        "total_ms_median": null,
+        "ttft_ms_median": 1196.0,
+        "ttft_ms_samples": [
+          980.0,
+          1196.0,
+          1270.0
+        ]
+      },
+      "telemetry": {
+        "baseline": {
+          "ac_powered": false,
+          "battery_level_percent": 80,
+          "cpu_busy_percent": 48.61052184980908,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 425799680,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 582468,
+          "rss_kb": 520140,
+          "thermal_zone_mc": 65000,
+          "usb_powered": true
+        },
+        "load": {
+          "ac_powered": false,
+          "battery_level_percent": 80,
+          "cpu_busy_percent": 48.61052184980908,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 425799680,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 582468,
+          "rss_kb": 520140,
+          "thermal_zone_mc": 65000,
+          "usb_powered": true
+        }
+      },
+      "vram": {
+        "global_total_bytes": null,
+        "measured": true,
+        "proc_bytes": 0,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      }
+    },
+    {
+      "accel": "device=cpu",
+      "accel_effective": true,
+      "accel_env": "NEURON_DEVICE=cpu",
+      "accel_fallback_reason": null,
+      "accel_kind": "off",
+      "availability": {
+        "reason": "可运行但结果不符（输出里没有 42）",
+        "status": "available"
+      },
+      "backend": "llamacpp",
+      "capability": "llm",
+      "channel": "mobile-android",
+      "correctness": {
+        "detail": "可运行但结果不符（输出里没有 42）",
+        "expect_contains": "42",
+        "text": "32",
+        "total_ms": null,
+        "ttft_ms": null,
+        "verdict": "mismatch"
+      },
+      "id": "android:mobile-android:qwen2.5-0.5b-q4_0@llamacpp/device=cpu",
+      "matrix_status": "wired",
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 471236608,
+        "peak_rss_bytes": 535044096,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "model": "qwen2.5-0.5b-q4_0",
+      "notes": [
+        "server log 尾部：      inp_tokens' [i32, ne = {   512,     1,     1,     1 }] is used by node 'embd' (GET_ROWS)\r\nsched_reserve:        CPU compute buffer size =   307.52 MiB\r\nsched_reserve: graph: nodes = 825, splits = 1, input objects = 4, input tensors = 9\r\nsched_reserve: reserve took 22.38 ms, sched copies = 1\r\n~llama_context:        CPU compute buffer size is 307.5195 MiB, matches expectation of 307.5195 MiB\r\n"
+      ],
+      "pin_readback": {
+        "accel_pins": {
+          "device": "cpu"
+        },
+        "agrees": true,
+        "backend_pins": {
+          "llm": "llamacpp"
+        },
+        "object": "test_pin",
+        "why": null
+      },
+      "platform": "android",
+      "speed": {
+        "completion_tokens_median": 64.0,
+        "decode_ms_median": 3709.0,
+        "reps": [
+          {
+            "answer_excerpt": "大语言模型是一种人工智能技术，它能够模拟人类的思维和表达能力，包括但不限于语言生成、理解、推理、学习和表达等。这些模型通过深度学习和大数据分析，能够学习和理解大量的语言数据，从而实现对各种语言问题的自然语言处理。大语言模型在",
+            "completion_tokens": 64,
+            "decode_ms": 1960,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 32.6530612244898,
+            "total_ms": 2982,
+            "ttft_ms": 1021
+          },
+          {
+            "answer_excerpt": "大语言模型是一种人工智能技术，它能够模拟人类的思维和表达能力，包括但不限于语言生成、理解、推理、学习和表达等。这些模型通过深度学习和大数据分析，能够学习和理解大量的语言数据，从而实现对各种语言问题的自然语言处理。大语言模型在",
+            "completion_tokens": 64,
+            "decode_ms": 2286,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 27.99650043744532,
+            "total_ms": 3709,
+            "ttft_ms": 1423
+          },
+          {
+            "answer_excerpt": "大语言模型是一种人工智能技术，它能够模拟人类的思维和表达能力，包括但不限于语言生成、理解、推理、学习和表达等。这些模型通过深度学习和大数据分析，能够学习和理解大量的语言数据，从而实现对各种语言问题的自然语言处理。大语言模型在",
+            "completion_tokens": 64,
+            "decode_ms": 2425,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 26.39175257731959,
+            "total_ms": 4023,
+            "ttft_ms": 1598
+          }
+        ],
+        "tokens_per_s_median": 27.99650043744532,
+        "tokens_per_s_samples": [
+          32.6530612244898,
+          27.99650043744532,
+          26.39175257731959
+        ],
+        "total_ms_median": null,
+        "ttft_ms_median": 1423.0,
+        "ttft_ms_samples": [
+          1021.0,
+          1423.0,
+          1598.0
+        ]
+      },
+      "telemetry": {
+        "baseline": {
+          "ac_powered": false,
+          "battery_level_percent": 80,
+          "cpu_busy_percent": 48.26851358550879,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 425873408,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 522504,
+          "rss_kb": 460192,
+          "thermal_zone_mc": 58600,
+          "usb_powered": true
+        },
+        "load": {
+          "ac_powered": false,
+          "battery_level_percent": 80,
+          "cpu_busy_percent": 48.26851358550879,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 425873408,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 522504,
+          "rss_kb": 460192,
+          "thermal_zone_mc": 58600,
+          "usb_powered": true
+        }
+      },
+      "vram": {
+        "global_total_bytes": null,
+        "measured": true,
+        "proc_bytes": 0,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      }
+    },
+    {
+      "accel": "device=cpu",
+      "accel_effective": true,
+      "accel_env": "NEURON_DEVICE=cpu",
+      "accel_fallback_reason": null,
+      "accel_kind": "off",
+      "availability": {
+        "reason": null,
+        "status": "available"
+      },
+      "backend": "llamacpp",
+      "capability": "llm",
+      "channel": "mobile-android",
+      "correctness": {
+        "detail": "命中期望：42",
+        "expect_contains": "42",
+        "text": "42",
+        "total_ms": null,
+        "ttft_ms": null,
+        "verdict": "pass"
+      },
+      "id": "android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=cpu",
+      "matrix_status": "wired",
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 718389248,
+        "peak_rss_bytes": 782204928,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "model": "qwen2.5-0.5b-q8_0",
+      "notes": [
+        "server log 尾部：      inp_tokens' [i32, ne = {   512,     1,     1,     1 }] is used by node 'embd' (GET_ROWS)\r\nsched_reserve:        CPU compute buffer size =   307.52 MiB\r\nsched_reserve: graph: nodes = 825, splits = 1, input objects = 4, input tensors = 9\r\nsched_reserve: reserve took 27.71 ms, sched copies = 1\r\n~llama_context:        CPU compute buffer size is 307.5195 MiB, matches expectation of 307.5195 MiB\r\n"
+      ],
+      "pin_readback": {
+        "accel_pins": {
+          "device": "cpu"
+        },
+        "agrees": true,
+        "backend_pins": {
+          "llm": "llamacpp"
+        },
+        "object": "test_pin",
+        "why": null
+      },
+      "platform": "android",
+      "speed": {
+        "completion_tokens_median": 64.0,
+        "decode_ms_median": 3777.0,
+        "reps": [
+          {
+            "answer_excerpt": "大语言模型是一种人工智能技术，它能够模拟人类的思维过程和语言能力。这些模型通常使用深度学习算法，通过大量的数据训练来学习和理解自然语言。大语言模型可以理解、生成和解释人类语言，包括但不限于文本、语音和图像。它们在自然语言处理、",
+            "completion_tokens": 64,
+            "decode_ms": 2260,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 28.31858407079646,
+            "total_ms": 3506,
+            "ttft_ms": 1245
+          },
+          {
+            "answer_excerpt": "大语言模型是一种人工智能技术，它能够模拟人类的思维过程和语言能力。这些模型通常使用深度学习算法，通过大量的数据训练来学习和理解自然语言。大语言模型可以理解、生成和解释人类语言，包括但不限于文本、语音和图像。它们在自然语言处理、",
+            "completion_tokens": 64,
+            "decode_ms": 2452,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 26.10114192495922,
+            "total_ms": 3777,
+            "ttft_ms": 1325
+          },
+          {
+            "answer_excerpt": "大语言模型是一种人工智能技术，它能够模拟人类的思维过程和语言能力。这些模型通常使用深度学习算法，通过大量的数据训练来学习和理解自然语言。大语言模型可以理解、生成和解释人类语言，包括但不限于文本、语音和图像。它们在自然语言处理、",
+            "completion_tokens": 64,
+            "decode_ms": 2436,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 26.272577996715928,
+            "total_ms": 3799,
+            "ttft_ms": 1362
+          }
+        ],
+        "tokens_per_s_median": 26.272577996715928,
+        "tokens_per_s_samples": [
+          28.31858407079646,
+          26.10114192495922,
+          26.272577996715928
+        ],
+        "total_ms_median": null,
+        "ttft_ms_median": 1325.0,
+        "ttft_ms_samples": [
+          1245.0,
+          1325.0,
+          1362.0
+        ]
+      },
+      "telemetry": {
+        "baseline": {
+          "ac_powered": false,
+          "battery_level_percent": 80,
+          "cpu_busy_percent": 48.276531702107,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 425873408,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 763872,
+          "rss_kb": 701552,
+          "thermal_zone_mc": 59000,
+          "usb_powered": true
+        },
+        "load": {
+          "ac_powered": false,
+          "battery_level_percent": 80,
+          "cpu_busy_percent": 48.276531702107,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 425873408,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 763872,
+          "rss_kb": 701552,
+          "thermal_zone_mc": 59000,
+          "usb_powered": true
+        }
+      },
+      "vram": {
+        "global_total_bytes": null,
+        "measured": true,
+        "proc_bytes": 0,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      }
+    },
+    {
+      "accel": "device=cpu",
+      "accel_effective": true,
+      "accel_env": "NEURON_DEVICE=cpu",
+      "accel_fallback_reason": null,
+      "accel_kind": "off",
+      "availability": {
+        "reason": null,
+        "status": "available"
+      },
+      "backend": "llamacpp",
+      "capability": "llm",
+      "channel": "mobile-android",
+      "correctness": {
+        "detail": "命中期望：42",
+        "expect_contains": "42",
+        "text": "42",
+        "total_ms": null,
+        "ttft_ms": null,
+        "verdict": "pass"
+      },
+      "id": "android:mobile-android:qwen2.5-1.5b-q4_k_m@llamacpp/device=cpu",
+      "matrix_status": "wired",
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 1159262208,
+        "peak_rss_bytes": 1258676224,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "model": "qwen2.5-1.5b-q4_k_m",
+      "notes": [
+        "server log 尾部：      inp_tokens' [i32, ne = {   512,     1,     1,     1 }] is used by node 'embd' (GET_ROWS)\r\nsched_reserve:        CPU compute buffer size =   313.77 MiB\r\nsched_reserve: graph: nodes = 961, splits = 1, input objects = 4, input tensors = 9\r\nsched_reserve: reserve took 91.90 ms, sched copies = 1\r\n~llama_context:        CPU compute buffer size is 313.7695 MiB, matches expectation of 313.7695 MiB\r\n"
+      ],
+      "pin_readback": {
+        "accel_pins": {
+          "device": "cpu"
+        },
+        "agrees": true,
+        "backend_pins": {
+          "llm": "llamacpp"
+        },
+        "object": "test_pin",
+        "why": null
+      },
+      "platform": "android",
+      "speed": {
+        "completion_tokens_median": 63.0,
+        "decode_ms_median": 9790.0,
+        "reps": [
+          {
+            "answer_excerpt": "大语言模型是一种基于深度学习的模型，它能够理解和生成人类语言。这些模型通过大量的文本数据进行训练，从而能够理解和生成自然语言。大语言模型可以用于各种任务，如文本生成、机器翻译、问答系统等。它们在自然语言处理领域具有重要的应用价值。",
+            "completion_tokens": 63,
+            "decode_ms": 5210,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 12.092130518234166,
+            "total_ms": 9299,
+            "ttft_ms": 4088
+          },
+          {
+            "answer_excerpt": "大语言模型是一种基于深度学习的模型，它能够理解和生成人类语言。这些模型通过大量的文本数据进行训练，从而能够理解和生成自然语言。大语言模型可以用于各种任务，如文本生成、机器翻译、问答系统等。它们在自然语言处理领域具有重要的应用价值。",
+            "completion_tokens": 63,
+            "decode_ms": 5421,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 11.621472053126729,
+            "total_ms": 9790,
+            "ttft_ms": 4369
+          },
+          {
+            "answer_excerpt": "大语言模型是一种基于深度学习的模型，它能够理解和生成人类语言。这些模型通过大量的文本数据进行训练，从而能够理解和生成自然语言。大语言模型可以用于各种任务，如文本生成、机器翻译、问答系统等。它们在自然语言处理领域具有重要的应用价值。",
+            "completion_tokens": 63,
+            "decode_ms": 5405,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 11.655874190564292,
+            "total_ms": 9868,
+            "ttft_ms": 4463
+          }
+        ],
+        "tokens_per_s_median": 11.655874190564292,
+        "tokens_per_s_samples": [
+          12.092130518234166,
+          11.621472053126729,
+          11.655874190564292
+        ],
+        "total_ms_median": null,
+        "ttft_ms_median": 4369.0,
+        "ttft_ms_samples": [
+          4088.0,
+          4369.0,
+          4463.0
+        ]
+      },
+      "telemetry": {
+        "baseline": {
+          "ac_powered": false,
+          "battery_level_percent": 80,
+          "cpu_busy_percent": 48.68288619720265,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 417501184,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 1229176,
+          "rss_kb": 1132092,
+          "thermal_zone_mc": 53561,
+          "usb_powered": true
+        },
+        "load": {
+          "ac_powered": false,
+          "battery_level_percent": 80,
+          "cpu_busy_percent": 48.68288619720265,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 417501184,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 1229176,
+          "rss_kb": 1132092,
+          "thermal_zone_mc": 53561,
+          "usb_powered": true
+        }
+      },
+      "vram": {
+        "global_total_bytes": null,
+        "measured": true,
+        "proc_bytes": 0,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      }
+    },
+    {
+      "accel": "device=cpu",
+      "accel_effective": true,
+      "accel_env": "NEURON_DEVICE=cpu",
+      "accel_fallback_reason": null,
+      "accel_kind": "off",
+      "availability": {
+        "reason": "可运行但结果不符（输出里没有 42）",
+        "status": "available"
+      },
+      "backend": "llamacpp",
+      "capability": "llm",
+      "channel": "mobile-android",
+      "correctness": {
+        "detail": "可运行但结果不符（输出里没有 42）",
+        "expect_contains": "42",
+        "text": "<think>\n好的，我现在需要解决用户的问题：“只回答一个数字，不要解释：17 + 25 ���于几？”首先，我得确认用户的需求是什么。他们可能是在测试我的计算能力，或者需要快速得到一个答案。用户特别指出不要解释，所以直接给出",
+        "total_ms": null,
+        "ttft_ms": null,
+        "verdict": "mismatch"
+      },
+      "id": "android:mobile-android:qwen3-0.6b-q8_0@llamacpp/device=cpu",
+      "matrix_status": "wired",
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 682721280,
+        "peak_rss_bytes": 956538880,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "model": "qwen3-0.6b-q8_0",
+      "notes": [
+        "server log 尾部：     inp_tokens' [i32, ne = {   512,     1,     1,     1 }] is used by node 'embd' (GET_ROWS)\r\nsched_reserve:        CPU compute buffer size =   310.77 MiB\r\nsched_reserve: graph: nodes = 989, splits = 1, input objects = 4, input tensors = 9\r\nsched_reserve: reserve took 105.27 ms, sched copies = 1\r\n~llama_context:        CPU compute buffer size is 310.7695 MiB, matches expectation of 310.7695 MiB\r\n"
+      ],
+      "pin_readback": {
+        "accel_pins": {
+          "device": "cpu"
+        },
+        "agrees": true,
+        "backend_pins": {
+          "llm": "llamacpp"
+        },
+        "object": "test_pin",
+        "why": null
+      },
+      "platform": "android",
+      "speed": {
+        "completion_tokens_median": 64.0,
+        "decode_ms_median": 4206.0,
+        "reps": [
+          {
+            "answer_excerpt": "<think>\n好的，用户让我用中文写一段大约150字介绍大语言模型。首先，我需要明确大语言模型的定义。大语言模型，也就是大型语言模型，是人工智能领域的重要成果之一。接下来，我得考虑用户可能的背景，他们可能对AI技术不太",
+            "completion_tokens": 64,
+            "decode_ms": 2362,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 27.095681625740898,
+            "total_ms": 3982,
+            "ttft_ms": 1619
+          },
+          {
+            "answer_excerpt": "<think>\n好的，用户让我用中文写一段大约150字介绍大语言模型。首先，我需要明确大语言模型的定义。大语言模型，也就是大型语言模型，是人工智能领域的重要成果之一。接下来，我得考虑用户可能的背景，他们可能对AI技术不太",
+            "completion_tokens": 64,
+            "decode_ms": 2402,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 26.644462947543712,
+            "total_ms": 4217,
+            "ttft_ms": 1815
+          },
+          {
+            "answer_excerpt": "<think>\n好的，用户让我用中文写一段大约150字介绍大语言模型。首先，我需要明确大语言模型的定义。大语言模型，也就是大型语言模型，是人工智能领域的重要成果之一。接下来，我得考虑用户可能的背景，他们可能对AI技术不太",
+            "completion_tokens": 64,
+            "decode_ms": 2411,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 26.545002073828286,
+            "total_ms": 4206,
+            "ttft_ms": 1794
+          }
+        ],
+        "tokens_per_s_median": 26.644462947543712,
+        "tokens_per_s_samples": [
+          27.095681625740898,
+          26.644462947543712,
+          26.545002073828286
+        ],
+        "total_ms_median": null,
+        "ttft_ms_median": 1794.0,
+        "ttft_ms_samples": [
+          1619.0,
+          1815.0,
+          1794.0
+        ]
+      },
+      "telemetry": {
+        "baseline": {
+          "ac_powered": false,
+          "battery_level_percent": 80,
+          "cpu_busy_percent": 45.60937643072979,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 417763328,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 934120,
+          "rss_kb": 666720,
+          "thermal_zone_mc": 57400,
+          "usb_powered": true
+        },
+        "load": {
+          "ac_powered": false,
+          "battery_level_percent": 80,
+          "cpu_busy_percent": 45.60937643072979,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 417763328,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 934120,
+          "rss_kb": 666720,
+          "thermal_zone_mc": 57400,
+          "usb_powered": true
+        }
+      },
+      "vram": {
+        "global_total_bytes": null,
+        "measured": true,
+        "proc_bytes": 0,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      }
+    },
+    {
+      "accel": "device=cpu",
+      "accel_effective": true,
+      "accel_env": "NEURON_DEVICE=cpu",
+      "accel_fallback_reason": null,
+      "accel_kind": "off",
+      "availability": {
+        "reason": "可运行但结果不符（输出里没有 42）",
+        "status": "available"
+      },
+      "backend": "llamacpp",
+      "capability": "llm",
+      "channel": "mobile-android",
+      "correctness": {
+        "detail": "可运行但结果不符（输出里没有 42）",
+        "expect_contains": "42",
+        "text": "<think>\n好的，我现在需要解决用户的问题：“只回答一个数字，不要解释：17 + 25 ���于几？”首先，我需要确认用户的需求。用户明确要求只回答一个数字，所以不需要解释过程，直接给出答案即可。\n\n接下来，我应该检查计算是否",
+        "total_ms": null,
+        "ttft_ms": null,
+        "verdict": "mismatch"
+      },
+      "id": "android:mobile-android:qwen3-0.6b-bf16@llamacpp/device=cpu",
+      "matrix_status": "wired",
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 1241513984,
+        "peak_rss_bytes": 1515417600,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "model": "qwen3-0.6b-bf16",
+      "notes": [
+        "server log 尾部：p_mixed_tokens' [i32, ne = {   512,     1,     1,     1 }] is used by node 'node_1' (GET_ROWS)\r\nsched_reserve:        CPU compute buffer size =   310.77 MiB\r\nsched_reserve: graph: nodes = 989, splits = 1, input objects = 4, input tensors = 9\r\nsched_reserve: reserve took 32.85 ms, sched copies = 1\r\n~llama_context:        CPU compute buffer size is 310.7695 MiB, matches expectation of 310.7695 MiB\r\n"
+      ],
+      "pin_readback": {
+        "accel_pins": {
+          "device": "cpu"
+        },
+        "agrees": true,
+        "backend_pins": {
+          "llm": "llamacpp"
+        },
+        "object": "test_pin",
+        "why": null
+      },
+      "platform": "android",
+      "speed": {
+        "completion_tokens_median": 64.0,
+        "decode_ms_median": 26151.0,
+        "reps": [
+          {
+            "answer_excerpt": "<think>\n好的，用户让我用中文写一段大约150字介绍大语言模型。首先，我需要明确大语言模型的定义。大语言模型，也就是大型语言模型，是人工智能领域的重要成果之一。接下来，我得考虑用户可能的背景，他们可能对AI技术不太",
+            "completion_tokens": 64,
+            "decode_ms": 14346,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 4.461173846368325,
+            "total_ms": 26151,
+            "ttft_ms": 11805
+          },
+          {
+            "answer_excerpt": "<think>\n好的，用户让我用中文写一段大约150字介绍大语言模型。首先，我需要明确大语言模型的定义。大语言模型，也就是大型语言模型，是人工智能领域的重要成果之一。接下来，我得考虑用户可能的背景，他们可能对AI技术不太",
+            "completion_tokens": 64,
+            "decode_ms": 14117,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 4.533541120634696,
+            "total_ms": 26023,
+            "ttft_ms": 11906
+          },
+          {
+            "answer_excerpt": "<think>\n好的，用户让我用中文写一段大约150字介绍大语言模型。首先，我需要明确大语言模型的定义。大语言模型，也就是大型语言模型，是人工智能领域的重要成果之一。接下来，我得考虑用户可能的背景，他们可能对AI技术不太",
+            "completion_tokens": 64,
+            "decode_ms": 14307,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 4.473334731250437,
+            "total_ms": 26293,
+            "ttft_ms": 11986
+          }
+        ],
+        "tokens_per_s_median": 4.473334731250437,
+        "tokens_per_s_samples": [
+          4.461173846368325,
+          4.533541120634696,
+          4.473334731250437
+        ],
+        "total_ms_median": null,
+        "ttft_ms_median": 11906.0,
+        "ttft_ms_samples": [
+          11805.0,
+          11906.0,
+          11986.0
+        ]
+      },
+      "telemetry": {
+        "baseline": {
+          "ac_powered": false,
+          "battery_level_percent": 80,
+          "cpu_busy_percent": 52.428180574555405,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 418365440,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 1479900,
+          "rss_kb": 1212416,
+          "thermal_zone_mc": 55900,
+          "usb_powered": true
+        },
+        "load": {
+          "ac_powered": false,
+          "battery_level_percent": 80,
+          "cpu_busy_percent": 52.428180574555405,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 418365440,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 1479900,
+          "rss_kb": 1212416,
+          "thermal_zone_mc": 55900,
+          "usb_powered": true
+        }
+      },
+      "vram": {
+        "global_total_bytes": null,
+        "measured": true,
+        "proc_bytes": 0,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      }
+    },
+    {
+      "accel": "device=cpu",
+      "accel_effective": true,
+      "accel_env": "NEURON_DEVICE=cpu",
+      "accel_fallback_reason": null,
+      "accel_kind": "off",
+      "availability": {
+        "reason": "可运行但结果不符（输出里没有 42）",
+        "status": "available"
+      },
+      "backend": "llamacpp",
+      "capability": "llm",
+      "channel": "mobile-android",
+      "correctness": {
+        "detail": "可运行但结果不符（输出里没有 42）",
+        "expect_contains": "42",
+        "text": "<think>\nThinking Process:\n\n1.  **Analyze the Request:**\n    *   Task: Calculate the sum of 17 and 25.\n    *   Constraint: Answer with *only* a number (只回答一个数字).\n    *   Constraint: Do not explain (不要",
+        "total_ms": null,
+        "ttft_ms": null,
+        "verdict": "mismatch"
+      },
+      "id": "android:mobile-android:qwen3.5-4b-q8_0@llamacpp/device=cpu",
+      "matrix_status": "wired",
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 4540731392,
+        "peak_rss_bytes": 4727394304,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "model": "qwen3.5-4b-q8_0",
+      "notes": [
+        "server log 尾部：s' [i32, ne = {   512,     1,     1,     1 }] is used by node 'model.input_embed' (GET_ROWS)\r\nsched_reserve:        CPU compute buffer size =   512.03 MiB\r\nsched_reserve: graph: nodes = 1905, splits = 1, input objects = 4, input tensors = 10\r\nsched_reserve: reserve took 36.28 ms, sched copies = 1\r\n~llama_context:        CPU compute buffer size is 512.0254 MiB, matches expectation of 512.0254 MiB\r\n"
+      ],
+      "pin_readback": {
+        "accel_pins": {
+          "device": "cpu"
+        },
+        "agrees": true,
+        "backend_pins": {
+          "llm": "llamacpp"
+        },
+        "object": "test_pin",
+        "why": null
+      },
+      "platform": "android",
+      "speed": {
+        "completion_tokens_median": 64.0,
+        "decode_ms_median": 21053.0,
+        "reps": [
+          {
+            "answer_excerpt": "<think>\nThinking Process:\n\n1.  **Analyze the Request:**\n    *   Topic: Introduction to Large Language Models (LLMs) / 大语言模型.\n    *   Language: Chinese / 中文.\n    *   Length: Approximately 150 Chinese characters / 大约",
+            "completion_tokens": 64,
+            "decode_ms": 11544,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 5.544005544005544,
+            "total_ms": 20962,
+            "ttft_ms": 9417
+          },
+          {
+            "answer_excerpt": "<think>\nThinking Process:\n\n1.  **Analyze the Request:**\n    *   Topic: Introduction to Large Language Models (LLMs) / 大语言模型.\n    *   Language: Chinese / 中文.\n    *   Length: Approximately 150 Chinese characters / 大约",
+            "completion_tokens": 64,
+            "decode_ms": 11757,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 5.443565535425704,
+            "total_ms": 21053,
+            "ttft_ms": 9295
+          },
+          {
+            "answer_excerpt": "<think>\nThinking Process:\n\n1.  **Analyze the Request:**\n    *   Topic: Introduction to Large Language Models (LLMs) / 大语言模型.\n    *   Language: Chinese / 中文.\n    *   Length: Approximately 150 Chinese characters / 大约",
+            "completion_tokens": 64,
+            "decode_ms": 13139,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 4.870994748458787,
+            "total_ms": 23690,
+            "ttft_ms": 10551
+          }
+        ],
+        "tokens_per_s_median": 5.443565535425704,
+        "tokens_per_s_samples": [
+          5.544005544005544,
+          5.443565535425704,
+          4.870994748458787
+        ],
+        "total_ms_median": null,
+        "ttft_ms_median": 9417.0,
+        "ttft_ms_samples": [
+          9417.0,
+          9295.0,
+          10551.0
+        ]
+      },
+      "telemetry": {
+        "baseline": {
+          "ac_powered": false,
+          "battery_level_percent": 79,
+          "cpu_busy_percent": 52.209971586079604,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 426209280,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 4616596,
+          "rss_kb": 4434308,
+          "thermal_zone_mc": 67000,
+          "usb_powered": true
+        },
+        "load": {
+          "ac_powered": false,
+          "battery_level_percent": 79,
+          "cpu_busy_percent": 52.209971586079604,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 426209280,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 4616596,
+          "rss_kb": 4434308,
+          "thermal_zone_mc": 67000,
+          "usb_powered": true
+        }
+      },
+      "vram": {
+        "global_total_bytes": null,
+        "measured": true,
+        "proc_bytes": 0,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      }
+    },
+    {
+      "accel": "device=cpu",
+      "accel_effective": true,
+      "accel_env": "NEURON_DEVICE=cpu",
+      "accel_fallback_reason": null,
+      "accel_kind": "off",
+      "availability": {
+        "reason": null,
+        "status": "available"
+      },
+      "backend": "llamacpp",
+      "capability": "llm",
+      "channel": "mobile-android",
+      "correctness": {
+        "detail": "命中期望：42",
+        "expect_contains": "42",
+        "text": "<think>\n我们被要求只回答一个数字，不要解释。问题是：\"17 + 25 等于几？\" 所以我们需要计算17+25，然后只输出数字。\n</think>\n\n42",
+        "total_ms": null,
+        "ttft_ms": null,
+        "verdict": "pass"
+      },
+      "id": "android:mobile-android:minicpm5-2b@llamacpp/device=cpu",
+      "matrix_status": "wired",
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 5077143552,
+        "peak_rss_bytes": 5197656064,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "model": "minicpm5-2b",
+      "notes": [
+        "server log 尾部：mixed_slots' [i64, ne = {   512,     1,     1,     1 }] is used by node ' (view)' (SET_ROWS)\r\nsched_reserve:        CPU compute buffer size =   277.02 MiB\r\nsched_reserve: graph: nodes = 1311, splits = 1, input objects = 4, input tensors = 9\r\nsched_reserve: reserve took 123.20 ms, sched copies = 1\r\n~llama_context:        CPU compute buffer size is 277.0195 MiB, matches expectation of 277.0195 MiB\r\n"
+      ],
+      "pin_readback": {
+        "accel_pins": {
+          "device": "cpu"
+        },
+        "agrees": true,
+        "backend_pins": {
+          "llm": "llamacpp"
+        },
+        "object": "test_pin",
+        "why": null
+      },
+      "platform": "android",
+      "speed": {
+        "completion_tokens_median": 64.0,
+        "decode_ms_median": 25936.0,
+        "reps": [
+          {
+            "answer_excerpt": "<think>\n1.  **分析请求：**\n    *   **主题：** 大语言模型（LLM）。\n    *   **语言：** 中文。\n    *   **长度：** 大约150字。\n    *   **目标：** 提供一个简明且信息丰富的概述。\n\n2.  **",
+            "completion_tokens": 64,
+            "decode_ms": 14330,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 4.466154919748779,
+            "total_ms": 25936,
+            "ttft_ms": 11606
+          },
+          {
+            "answer_excerpt": "<think>\n1.  **分析请求：**\n    *   **主题：** 大语言模型（LLM）。\n    *   **语言：** 中文。\n    *   **长度：** 大约150字。\n    *   **目标：** 提供一个简明且信息丰富的概述。\n\n2.  **",
+            "completion_tokens": 64,
+            "decode_ms": 14292,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 4.478029666946544,
+            "total_ms": 25911,
+            "ttft_ms": 11619
+          },
+          {
+            "answer_excerpt": "<think>\n1.  **分析请求：**\n    *   **主题：** 大语言模型（LLM）。\n    *   **语言：** 中文。\n    *   **长度：** 大约150字。\n    *   **目标：** 提供一个简明且信息丰富的概述。\n\n2.  **",
+            "completion_tokens": 64,
+            "decode_ms": 14372,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 4.453103256331756,
+            "total_ms": 26002,
+            "ttft_ms": 11629
+          }
+        ],
+        "tokens_per_s_median": 4.466154919748779,
+        "tokens_per_s_samples": [
+          4.466154919748779,
+          4.478029666946544,
+          4.453103256331756
+        ],
+        "total_ms_median": null,
+        "ttft_ms_median": 11619.0,
+        "ttft_ms_samples": [
+          11606.0,
+          11619.0,
+          11629.0
+        ]
+      },
+      "telemetry": {
+        "baseline": {
+          "ac_powered": false,
+          "battery_level_percent": 78,
+          "cpu_busy_percent": 52.5801357042583,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 426000384,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 5075836,
+          "rss_kb": 4958148,
+          "thermal_zone_mc": 65000,
+          "usb_powered": true
+        },
+        "load": {
+          "ac_powered": false,
+          "battery_level_percent": 78,
+          "cpu_busy_percent": 52.5801357042583,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 426000384,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 5075836,
+          "rss_kb": 4958148,
+          "thermal_zone_mc": 65000,
+          "usb_powered": true
+        }
+      },
+      "vram": {
+        "global_total_bytes": null,
+        "measured": true,
+        "proc_bytes": 0,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      }
+    },
+    {
+      "accel": "device=cpu",
+      "accel_effective": true,
+      "accel_env": "NEURON_DEVICE=cpu",
+      "accel_fallback_reason": null,
+      "accel_kind": "off",
+      "availability": {
+        "reason": null,
+        "status": "available"
+      },
+      "backend": "llamacpp",
+      "capability": "llm",
+      "channel": "mobile-android",
+      "correctness": {
+        "detail": "命中期望：42",
+        "expect_contains": "42",
+        "text": "<think>\n我们被要求只回答一个数字，不要解释。问题是：\"17 + 25 等于几？\" 所以我们需要计算17+25，然后只输出数字。\n</think>\n\n42",
+        "total_ms": null,
+        "ttft_ms": null,
+        "verdict": "pass"
+      },
+      "id": "android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu",
+      "matrix_status": "wired",
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 2557509632,
+        "peak_rss_bytes": 2834628608,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "model": "minicpm5-2b-q8_0",
+      "notes": [
+        "server log 尾部：mixed_tokens' [i32, ne = {   512,     1,     1,     1 }] is used by node 'node_1' (GET_ROWS)\r\nsched_reserve:        CPU compute buffer size =   277.02 MiB\r\nsched_reserve: graph: nodes = 1311, splits = 1, input objects = 4, input tensors = 9\r\nsched_reserve: reserve took 156.22 ms, sched copies = 1\r\n~llama_context:        CPU compute buffer size is 277.0195 MiB, matches expectation of 277.0195 MiB\r\n"
+      ],
+      "pin_readback": {
+        "accel_pins": {
+          "device": "cpu"
+        },
+        "agrees": true,
+        "backend_pins": {
+          "llm": "llamacpp"
+        },
+        "object": "test_pin",
+        "why": null
+      },
+      "platform": "android",
+      "speed": {
+        "completion_tokens_median": 64.0,
+        "decode_ms_median": 12799.0,
+        "reps": [
+          {
+            "answer_excerpt": "<think>\n1.  **分析请求：**\n    *   **语言：** 中文。\n    *   **长度：** 大约 150 字。\n    *   **主题：** 介绍大语言模型（LLM）是什么。\n\n2.  **确定关键概念：**\n    *   什么是",
+            "completion_tokens": 64,
+            "decode_ms": 7136,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 8.968609865470851,
+            "total_ms": 12799,
+            "ttft_ms": 5662
+          },
+          {
+            "answer_excerpt": "<think>\n1.  **分析请求：**\n    *   **语言：** 中文。\n    *   **长度：** 大约 150 字。\n    *   **主题：** 介绍大语言模型（LLM）是什么。\n\n2.  **确定关键概念：**\n    *   什么是",
+            "completion_tokens": 64,
+            "decode_ms": 7166,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 8.931063354730671,
+            "total_ms": 12737,
+            "ttft_ms": 5570
+          },
+          {
+            "answer_excerpt": "<think>\n1.  **分析请求：**\n    *   **语言：** 中文。\n    *   **长度：** 大约 150 字。\n    *   **主题：** 介绍大语言模型（LLM）是什么。\n\n2.  **确定关键概念：**\n    *   什么是",
+            "completion_tokens": 64,
+            "decode_ms": 7251,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 8.826368776720452,
+            "total_ms": 12871,
+            "ttft_ms": 5620
+          }
+        ],
+        "tokens_per_s_median": 8.931063354730671,
+        "tokens_per_s_samples": [
+          8.968609865470851,
+          8.931063354730671,
+          8.826368776720452
+        ],
+        "total_ms_median": null,
+        "ttft_ms_median": 5620.0,
+        "ttft_ms_samples": [
+          5662.0,
+          5570.0,
+          5620.0
+        ]
+      },
+      "telemetry": {
+        "baseline": {
+          "ac_powered": false,
+          "battery_level_percent": 78,
+          "cpu_busy_percent": 52.414223630819464,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 425750528,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 2768192,
+          "rss_kb": 2497568,
+          "thermal_zone_mc": 66200,
+          "usb_powered": true
+        },
+        "load": {
+          "ac_powered": false,
+          "battery_level_percent": 78,
+          "cpu_busy_percent": 52.414223630819464,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 425750528,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 2768192,
+          "rss_kb": 2497568,
+          "thermal_zone_mc": 66200,
+          "usb_powered": true
+        }
+      },
+      "vram": {
+        "global_total_bytes": null,
+        "measured": true,
+        "proc_bytes": 0,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      }
+    },
+    {
+      "accel": "device=cpu",
+      "accel_effective": true,
+      "accel_env": "NEURON_DEVICE=cpu",
+      "accel_fallback_reason": null,
+      "accel_kind": "off",
+      "availability": {
+        "reason": null,
+        "status": "available"
+      },
+      "backend": "llamacpp",
+      "capability": "llm",
+      "channel": "mobile-android",
+      "correctness": {
+        "detail": "命中期望：42",
+        "expect_contains": "42",
+        "text": "<think>\n我们被要求只回答一个数字，不要解释。问题是：\"17 + 25 等于几？\" 所以我们需要计算17+25，然后只输出数字。\n</think>\n\n42",
+        "total_ms": null,
+        "ttft_ms": null,
+        "verdict": "pass"
+      },
+      "id": "android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu/budget=13000MB",
+      "matrix_status": "wired",
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 2495934464,
+        "peak_rss_bytes": 2730651648,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "model": "minicpm5-2b-q8_0",
+      "notes": [
+        "server log 尾部：     inp_tokens' [i32, ne = {   512,     1,     1,     1 }] is used by node 'embd' (GET_ROWS)\r\nsched_reserve:        CPU compute buffer size =   277.02 MiB\r\nsched_reserve: graph: nodes = 1311, splits = 1, input objects = 4, input tensors = 9\r\nsched_reserve: reserve took 46.18 ms, sched copies = 1\r\n~llama_context:        CPU compute buffer size is 277.0195 MiB, matches expectation of 277.0195 MiB\r\n"
+      ],
+      "pin_readback": {
+        "accel_pins": {
+          "device": "cpu"
+        },
+        "agrees": true,
+        "backend_pins": {
+          "llm": "llamacpp"
+        },
+        "object": "test_pin",
+        "why": null
+      },
+      "platform": "android",
+      "speed": {
+        "completion_tokens_median": 64.0,
+        "decode_ms_median": 12725.0,
+        "reps": [
+          {
+            "answer_excerpt": "<think>\n1.  **分析请求：**\n    *   **语言：** 中文。\n    *   **长度：** 大约 150 字。\n    *   **主题：** 介绍大语言模型（LLM）是什么。\n\n2.  **确定关键概念：**\n    *   什么是",
+            "completion_tokens": 64,
+            "decode_ms": 7267,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 8.806935461676069,
+            "total_ms": 12660,
+            "ttft_ms": 5392
+          },
+          {
+            "answer_excerpt": "<think>\n1.  **分析请求：**\n    *   **语言：** 中文。\n    *   **长度：** 大约 150 字。\n    *   **主题：** 介绍大语言模型（LLM）是什么。\n\n2.  **确定关键概念：**\n    *   什么是",
+            "completion_tokens": 64,
+            "decode_ms": 7091,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 9.025525313778028,
+            "total_ms": 12725,
+            "ttft_ms": 5634
+          },
+          {
+            "answer_excerpt": "<think>\n1.  **分析请求：**\n    *   **语言：** 中文。\n    *   **长度：** 大约 150 字。\n    *   **主题：** 介绍大语言模型（LLM）是什么。\n\n2.  **确定关键概念：**\n    *   什么是",
+            "completion_tokens": 64,
+            "decode_ms": 7238,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 8.842221608179054,
+            "total_ms": 12836,
+            "ttft_ms": 5597
+          }
+        ],
+        "tokens_per_s_median": 8.842221608179054,
+        "tokens_per_s_samples": [
+          8.806935461676069,
+          9.025525313778028,
+          8.842221608179054
+        ],
+        "total_ms_median": null,
+        "ttft_ms_median": 5597.0,
+        "ttft_ms_samples": [
+          5392.0,
+          5634.0,
+          5597.0
+        ]
+      },
+      "telemetry": {
+        "baseline": {
+          "ac_powered": false,
+          "battery_level_percent": 78,
+          "cpu_busy_percent": 51.63307935151559,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 425807872,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 2666652,
+          "rss_kb": 2437436,
+          "thermal_zone_mc": 67400,
+          "usb_powered": true
+        },
+        "load": {
+          "ac_powered": false,
+          "battery_level_percent": 78,
+          "cpu_busy_percent": 51.63307935151559,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 425807872,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 2666652,
+          "rss_kb": 2437436,
+          "thermal_zone_mc": 67400,
+          "usb_powered": true
+        }
+      },
+      "vram": {
+        "global_total_bytes": null,
+        "measured": true,
+        "proc_bytes": 0,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      }
+    },
+    {
+      "accel": "device=vulkan",
+      "accel_effective": false,
+      "accel_env": "NEURON_DEVICE=vulkan",
+      "accel_fallback_reason": "neuron/Cargo.toml —— **没有** llamacpp 的 vulkan feature（只有 `llamacpp` 与 `llamacpp-cuda`）⇒ ⇒ llama.cpp 的产物里**没有 Vulkan 后端**（实测：strings 查不到 `vkCreateInstance` / `ggml_vk`）⇒ ⇒ 这一档**全层回落 CPU**（llama.cpp 自己读回 `supports_gpu_offload=false`）",
+      "accel_kind": "on",
+      "availability": {
+        "reason": "加速档不成立（回落 CPU）⇒ 下面的数字是 CPU 的读数，不能当这一档的读数：neuron/Cargo.toml —— **没有** llamacpp 的 vulkan feature（只有 `llamacpp` 与 `llamacpp-cuda`）⇒ ⇒ llama.cpp 的产物里**没有 Vulkan 后端**（实测：strings 查不到 `vkCreateInstance` / `ggml_vk`）⇒ ⇒ 这一档**全层回落 CPU**（llama.cpp 自己读回 `supports_gpu_offload=false`）",
+        "status": "partial"
+      },
+      "backend": "llamacpp",
+      "capability": "llm",
+      "channel": "mobile-android",
+      "correctness": {
+        "detail": "命中期望：42",
+        "expect_contains": "42",
+        "text": "42",
+        "total_ms": null,
+        "ttft_ms": null,
+        "verdict": "pass"
+      },
+      "id": "android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=vulkan",
+      "matrix_status": "wired",
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 718020608,
+        "peak_rss_bytes": 781824000,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "model": "qwen2.5-0.5b-q8_0",
+      "notes": [
+        "注意：/v1/test/pin 读回的 effective.device 报的是**请求的**档位，不是引擎实际用的设备 ⇒ 读回面本身看不到这种回落。",
+        "server log 尾部：      inp_tokens' [i32, ne = {   512,     1,     1,     1 }] is used by node 'embd' (GET_ROWS)\r\nsched_reserve:        CPU compute buffer size =   307.52 MiB\r\nsched_reserve: graph: nodes = 825, splits = 1, input objects = 4, input tensors = 9\r\nsched_reserve: reserve took 32.84 ms, sched copies = 1\r\n~llama_context:        CPU compute buffer size is 307.5195 MiB, matches expectation of 307.5195 MiB\r\n"
+      ],
+      "pin_readback": {
+        "accel_pins": {
+          "device": "vulkan"
+        },
+        "agrees": false,
+        "backend_pins": {
+          "llm": "llamacpp"
+        },
+        "object": "test_pin",
+        "why": null
+      },
+      "platform": "android",
+      "speed": {
+        "completion_tokens_median": 64.0,
+        "decode_ms_median": 4400.0,
+        "reps": [
+          {
+            "answer_excerpt": "大语言模型是一种人工智能技术，它能够模拟人类的思维过程和语言能力。这些模型通常使用深度学习算法，通过大量的数据训练来学习和理解自然语言。大语言模型可以理解、生成和解释人类语言，包括但不限于文本、语音和图像。它们在自然语言处理、",
+            "completion_tokens": 64,
+            "decode_ms": 2768,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 23.121387283236995,
+            "total_ms": 4453,
+            "ttft_ms": 1684
+          },
+          {
+            "answer_excerpt": "大语言模型是一种人工智能技术，它能够模拟人类的思维过程和语言能力。这些模型通常使用深度学习算法，通过大量的数据训练来学习和理解自然语言。大语言模型可以理解、生成和解释人类语言，包括但不限于文本、语音和图像。它们在自然语言处理、",
+            "completion_tokens": 64,
+            "decode_ms": 2614,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 24.483550114766643,
+            "total_ms": 4274,
+            "ttft_ms": 1659
+          },
+          {
+            "answer_excerpt": "大语言模型是一种人工智能技术，它能够模拟人类的思维过程和语言能力。这些模型通常使用深度学习算法，通过大量的数据训练来学习和理解自然语言。大语言模型可以理解、生成和解释人类语言，包括但不限于文本、语音和图像。它们在自然语言处理、",
+            "completion_tokens": 64,
+            "decode_ms": 2706,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 23.651145602365116,
+            "total_ms": 4400,
+            "ttft_ms": 1694
+          }
+        ],
+        "tokens_per_s_median": 23.651145602365116,
+        "tokens_per_s_samples": [
+          23.121387283236995,
+          24.483550114766643,
+          23.651145602365116
+        ],
+        "total_ms_median": null,
+        "ttft_ms_median": 1684.0,
+        "ttft_ms_samples": [
+          1684.0,
+          1659.0,
+          1694.0
+        ]
+      },
+      "telemetry": {
+        "baseline": {
+          "ac_powered": false,
+          "battery_level_percent": 78,
+          "cpu_busy_percent": 46.67083659108678,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 417419264,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 763500,
+          "rss_kb": 701192,
+          "thermal_zone_mc": 61800,
+          "usb_powered": true
+        },
+        "load": {
+          "ac_powered": false,
+          "battery_level_percent": 78,
+          "cpu_busy_percent": 46.67083659108678,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 417419264,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 763500,
+          "rss_kb": 701192,
+          "thermal_zone_mc": 61800,
+          "usb_powered": true
+        }
+      },
+      "vram": {
+        "global_total_bytes": null,
+        "measured": true,
+        "proc_bytes": 0,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      }
+    },
+    {
+      "accel": "device=cpu",
+      "accel_effective": true,
+      "accel_env": "NEURON_DEVICE=cpu",
+      "accel_fallback_reason": null,
+      "accel_kind": "off",
+      "availability": {
+        "reason": "可运行但结果不符（输出里没有 42）",
+        "status": "available"
+      },
+      "backend": "candle",
+      "capability": "llm",
+      "channel": "mobile-android",
+      "correctness": {
+        "detail": "可运行但结果不符（输出里没有 42）",
+        "expect_contains": "42",
+        "text": "<think>\n好的，我现在需要解决用户的问题：“只回答一个数字，不要解释：17 + 25 �于几？”首先，我得确认用户的需求是什么。他们可能是在测试我的计算能力，或者需要快速得到一个答案。用户特别指出不要解释，所以必须直接给出",
+        "total_ms": null,
+        "ttft_ms": null,
+        "verdict": "mismatch"
+      },
+      "id": "android:mobile-android:qwen3-0.6b@candle/device=cpu",
+      "matrix_status": "wired",
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 2470825984,
+        "peak_rss_bytes": 3615997952,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "model": "qwen3-0.6b",
+      "notes": [
+        "server log 尾部：e chat: forward(1) logits dims = 3 (prompt_len=27)\r\n[debug] candle chat: prompt_tokens=27, device=Cpu\r\n[debug] candle chat: forward(1) logits dims = 3 (prompt_len=27)\r\n[debug] candle chat: prompt_tokens=27, device=Cpu\r\n[debug] candle chat: forward(1) logits dims = 3 (prompt_len=27)\r\n[debug] candle chat: prompt_tokens=28, device=Cpu\r\n[debug] candle chat: forward(1) logits dims = 3 (prompt_len=28)\r\n"
+      ],
+      "pin_readback": {
+        "accel_pins": {
+          "device": "cpu"
+        },
+        "agrees": true,
+        "backend_pins": {
+          "llm": "candle"
+        },
+        "object": "test_pin",
+        "why": null
+      },
+      "platform": "android",
+      "speed": {
+        "completion_tokens_median": 64.0,
+        "decode_ms_median": 16732.0,
+        "reps": [
+          {
+            "answer_excerpt": "<think>\n好的，用户让我用中文写一段大约150字介绍大语言模型。首先，我需要明确大语言模型的定义。大语言模型，也就是大型语言模型，是人工智能领域的重要成果之一。接下来，我得考虑用户可能的背景，他们可能是学生、研究人员，或者",
+            "completion_tokens": 64,
+            "decode_ms": 15255,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 4.195345788266142,
+            "total_ms": 16732,
+            "ttft_ms": 1477
+          },
+          {
+            "answer_excerpt": "<think>\n好的，用户让我用中文写一段大约150字介绍大语言模型。首先，我需要明确大语言模型的定义。大语言模型，也就是大型语言模型，是人工智能领域的重要成果之一。接下来，我得考虑用户可能的背景，他们可能是学生、研究人员，或者",
+            "completion_tokens": 64,
+            "decode_ms": 15362,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 4.166124202577789,
+            "total_ms": 16699,
+            "ttft_ms": 1336
+          },
+          {
+            "answer_excerpt": "<think>\n好的，用户让我用中文写一段大约150字介绍大语言模型。首先，我需要明确大语言模型的定义。大语言模型，也就是大型语言模型，是人工智能领域的重要成果之一。接下来，我得考虑用户可能的背景，他们可能是学生、研究人员，或者",
+            "completion_tokens": 64,
+            "decode_ms": 15348,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 4.1699244201198855,
+            "total_ms": 16828,
+            "ttft_ms": 1479
+          }
+        ],
+        "tokens_per_s_median": 4.1699244201198855,
+        "tokens_per_s_samples": [
+          4.195345788266142,
+          4.166124202577789,
+          4.1699244201198855
+        ],
+        "total_ms_median": null,
+        "ttft_ms_median": 1477.0,
+        "ttft_ms_samples": [
+          1477.0,
+          1336.0,
+          1479.0
+        ]
+      },
+      "telemetry": {
+        "baseline": {
+          "ac_powered": false,
+          "battery_level_percent": 78,
+          "cpu_busy_percent": 28.042902188357594,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 417390592,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 3531248,
+          "rss_kb": 2412916,
+          "thermal_zone_mc": 55500,
+          "usb_powered": true
+        },
+        "load": {
+          "ac_powered": false,
+          "battery_level_percent": 78,
+          "cpu_busy_percent": 28.042902188357594,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 417390592,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 3531248,
+          "rss_kb": 2412916,
+          "thermal_zone_mc": 55500,
+          "usb_powered": true
+        }
+      },
+      "vram": {
+        "global_total_bytes": null,
+        "measured": true,
+        "proc_bytes": 0,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      }
+    },
+    {
+      "accel": "device=cpu",
+      "accel_effective": true,
+      "accel_env": "NEURON_DEVICE=cpu",
+      "accel_fallback_reason": null,
+      "accel_kind": "off",
+      "availability": {
+        "reason": null,
+        "status": "available"
+      },
+      "backend": "candle",
+      "capability": "llm",
+      "channel": "mobile-android",
+      "correctness": {
+        "detail": "命中期望：42",
+        "expect_contains": "42",
+        "text": "42",
+        "total_ms": null,
+        "ttft_ms": null,
+        "verdict": "pass"
+      },
+      "id": "android:mobile-android:qwen2.5-0.5b@candle/device=cpu",
+      "matrix_status": "wired",
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 2029133824,
+        "peak_rss_bytes": 2993037312,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "model": "qwen2.5-0.5b",
+      "notes": [
+        "server log 尾部：e chat: forward(1) logits dims = 3 (prompt_len=27)\r\n[debug] candle chat: prompt_tokens=27, device=Cpu\r\n[debug] candle chat: forward(1) logits dims = 3 (prompt_len=27)\r\n[debug] candle chat: prompt_tokens=27, device=Cpu\r\n[debug] candle chat: forward(1) logits dims = 3 (prompt_len=27)\r\n[debug] candle chat: prompt_tokens=28, device=Cpu\r\n[debug] candle chat: forward(1) logits dims = 3 (prompt_len=28)\r\n"
+      ],
+      "pin_readback": {
+        "accel_pins": {
+          "device": "cpu"
+        },
+        "agrees": true,
+        "backend_pins": {
+          "llm": "candle"
+        },
+        "object": "test_pin",
+        "why": null
+      },
+      "platform": "android",
+      "speed": {
+        "completion_tokens_median": 64.0,
+        "decode_ms_median": 10597.0,
+        "reps": [
+          {
+            "answer_excerpt": "大语言模型是一种人工智能技术，它能够模拟人类的自然语言处理能力，能够理解和生成人类语言。这些模型通常使用深度学习算法，能够处理各种语言任务，如文本生成、翻译、情感分析等。大语言模型的应用范围非常广泛，包括但不限于搜索引擎、社交媒体、智能客服、",
+            "completion_tokens": 64,
+            "decode_ms": 9372,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 6.828851899274435,
+            "total_ms": 10303,
+            "ttft_ms": 931
+          },
+          {
+            "answer_excerpt": "大语言模型是一种人工智能技术，它能够模拟人类的自然语言处理能力，能够理解和生成人类语言。这些模型通常使用深度学习算法，能够处理各种语言任务，如文本生成、翻译、情感分析等。大语言模型的应用范围非常广泛，包括但不限于搜索引擎、社交媒体、智能客服、",
+            "completion_tokens": 64,
+            "decode_ms": 9660,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 6.625258799171842,
+            "total_ms": 10597,
+            "ttft_ms": 937
+          },
+          {
+            "answer_excerpt": "大语言模型是一种人工智能技术，它能够模拟人类的自然语言处理能力，能够理解和生成人类语言。这些模型通常使用深度学习算法，能够处理各种语言任务，如文本生成、翻译、情感分析等。大语言模型的应用范围非常广泛，包括但不限于搜索引擎、社交媒体、智能客服、",
+            "completion_tokens": 64,
+            "decode_ms": 10126,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": 6.320363420896702,
+            "total_ms": 11302,
+            "ttft_ms": 1175
+          }
+        ],
+        "tokens_per_s_median": 6.625258799171842,
+        "tokens_per_s_samples": [
+          6.828851899274435,
+          6.625258799171842,
+          6.320363420896702
+        ],
+        "total_ms_median": null,
+        "ttft_ms_median": 937.0,
+        "ttft_ms_samples": [
+          931.0,
+          937.0,
+          1175.0
+        ]
+      },
+      "telemetry": {
+        "baseline": {
+          "ac_powered": false,
+          "battery_level_percent": 78,
+          "cpu_busy_percent": 25.607294494327277,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 425820160,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 2922888,
+          "rss_kb": 1981576,
+          "thermal_zone_mc": 59400,
+          "usb_powered": true
+        },
+        "load": {
+          "ac_powered": false,
+          "battery_level_percent": 78,
+          "cpu_busy_percent": 25.607294494327277,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 425820160,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 2922888,
+          "rss_kb": 1981576,
+          "thermal_zone_mc": 59400,
+          "usb_powered": true
+        }
+      },
+      "vram": {
+        "global_total_bytes": null,
+        "measured": true,
+        "proc_bytes": 0,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      }
+    }
+  ],
+  "schema": "shadow.neuron-android-report/1",
+  "source": {
+    "cells_jsonl": "cells.jsonl",
+    "neuron_commit": "a21f34e5bee9c0fad8cb529c620e4b4d8924ac42",
+    "run_id": "20261207-rust-rerun",
+    "run_json": "run.json",
+    "schema_version": "shadow.neuron-android-data/1",
+    "shadow_commit": "c8cbb5ec79a7493ae0d297e1138b970bccb8b82a"
+  },
+  "summary": {
+    "available": 12,
+    "not_measured": 0,
+    "partial": 1,
+    "total_rows": 13,
+    "unavailable": 0
+  },
+  "windows": null
+}

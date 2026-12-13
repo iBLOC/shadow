@@ -1,0 +1,622 @@
+{
+  "device": {
+    "abi": "arm64-v8a",
+    "android": "15",
+    "codename": "q5q",
+    "model": "SM-F946U",
+    "serial": "adb-RFCW70FK31W-0kuJYy (2)._adb-tls-connect._tcp",
+    "serial_policy": null,
+    "serial_used": "adb-RFCW70FK31W-0kuJYy (2)._adb-tls-connect._tcp",
+    "soc": "Qualcomm SM8550 (kalama)"
+  },
+  "generated_at": "2026-12-07T19:11:44Z",
+  "generator": "shadow-benchmark/rust（结构化数据的兼容投影）",
+  "limitations": [],
+  "matrix_stats": {
+    "android_cells": 166,
+    "cells": 496,
+    "models": 1,
+    "path": "C:\\Projects\\iBLOC\\shadow\\.worktrees\\bench-rust-data\\benchmark\\suites\\neuron-android-matrix.json"
+  },
+  "neuron_changes": null,
+  "protocol": {
+    "max_tokens": 64,
+    "prompts": {
+      "correctness": {
+        "expect_contains": "42",
+        "id": "correctness",
+        "text": "只回答一个数字，不要解释：17 + 25 等于几？"
+      },
+      "throughput": {
+        "expect_contains": null,
+        "id": "throughput",
+        "text": "请用中文写一段大约 150 字的话，介绍大语言模型是什么。"
+      }
+    },
+    "reps": 3,
+    "seed": null,
+    "telemetry": {
+      "cpu_source": "/proc/stat（两次快照之差）",
+      "gpu_source": "/sys/class/kgsl/kgsl-3d0/gpubusy",
+      "memory_source": "/proc/<pid>/status 的 VmRSS / VmHWM",
+      "power_source": "/sys/class/power_supply/*/current_now（读不到 ⇒ 未测到 ＋ 原因）",
+      "vram_source": "dumpsys gpu 的 per-proc 行（进程不在列表里 ⇒ 实测的 0）"
+    },
+    "temperature": 0.0,
+    "warmup": 1
+  },
+  "rows": [
+    {
+      "accel": "mnn-device=cpu",
+      "accel_effective": true,
+      "accel_env": "NEURON_MNN_DEVICE=cpu",
+      "accel_fallback_reason": null,
+      "accel_kind": "off",
+      "availability": {
+        "reason": null,
+        "status": "available"
+      },
+      "backend": "mnn",
+      "capability": "llm",
+      "channel": "mobile-android",
+      "correctness": {
+        "detail": "命中期望：42",
+        "expect_contains": "42",
+        "text": "42",
+        "total_ms": null,
+        "ttft_ms": null,
+        "verdict": "pass"
+      },
+      "id": "android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=cpu",
+      "matrix_status": "needs-device-weights",
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 885776384,
+        "peak_rss_bytes": 1133195264,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "model": "qwen2.5-1.5b",
+      "notes": [
+        "server log 尾部：le device=Cpu dtype=f32 bytes=1976195648 | 策略：设备：没有可用的加速设备 ⇒ 走 CPU；dtype：用户没要求（`NEURON_LLM_DTYPE` 没设）⇒ ⇒ 起始按运行时的默认 f32 算 ⇒ ⇒ 装不下时会**无损降**到 bf16（见降级段）；引擎：safetensors ＋ 架构 qwen2 在 candle 腿的覆盖里 ⇒ candle\r\n[neuron] auto-register failed for \"qwen3-0.6b\": neuron_error: InsufficientResources: model=qwen3-0.6b, required=3006600656, available=2190516876 | 策略：\r\nNEURON_SERVER_READY 127.0.0.1:18100 pid=17131\r\n"
+      ],
+      "pin_readback": {
+        "accel_pins": {
+          "mnn-device": "cpu"
+        },
+        "agrees": true,
+        "backend_pins": {
+          "llm": "mnn"
+        },
+        "object": "test_pin",
+        "why": null
+      },
+      "platform": "android",
+      "speed": {
+        "completion_tokens_median": 64.0,
+        "decode_ms_median": 1740.0,
+        "reps": [
+          {
+            "answer_excerpt": "大语言模型（Large Language Model）是指那些拥有海量语言数据，能够在多种语言处理任务上表现出色的模型。这些模型能够理解和生成人类语言，包括自然语言理解和生成、机器翻译、情感分析、文本摘要等。大语言模型的出现，不仅推动了人工智能领域的研究，还",
+            "completion_tokens": 64,
+            "decode_ms": 0,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": null,
+            "total_ms": 1557,
+            "ttft_ms": 1557
+          },
+          {
+            "answer_excerpt": "大语言模型是一种人工智能技术，它通过深度学习算法，能够理解和生成人类语言，包括文本和语音。这些模型可以用于许多领域，如自然语言处理、机器翻译、智能助手等。通过这些模型，我们可以实现更高级的自然语言理解和生成功能，提高我们的工作效率和生活质量。",
+            "completion_tokens": 64,
+            "decode_ms": 0,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": null,
+            "total_ms": 1820,
+            "ttft_ms": 1820
+          },
+          {
+            "answer_excerpt": "大语言模型是一种人工智能技术，它能够理解和生成人类语言。它通过深度学习算法来学习语言的模式，然后能够使用这些模式来生成新的语言。大语言模型可以应用于许多领域，如自然语言处理、机器翻译、情感分析、内容创作等。",
+            "completion_tokens": 64,
+            "decode_ms": 0,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": null,
+            "total_ms": 1740,
+            "ttft_ms": 1740
+          }
+        ],
+        "tokens_per_s_median": null,
+        "tokens_per_s_samples": [],
+        "total_ms_median": null,
+        "ttft_ms_median": 1740.0,
+        "ttft_ms_samples": [
+          1557.0,
+          1820.0,
+          1740.0
+        ]
+      },
+      "telemetry": {
+        "baseline": {
+          "ac_powered": false,
+          "battery_level_percent": 79,
+          "cpu_busy_percent": null,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 411385856,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 9176,
+          "other_process_load": 10,
+          "rss_kb": 9176,
+          "thermal_zone_mc": 38000,
+          "unmeasured": [
+            "热区温度：9 个 zone 读不了（设备侧报 Invalid argument）⇒ 最高温取自**读得到的那部分** zone",
+            "功耗（瞬时电流）：未测到 —— 设备 fuelgauge 没有 current_now（只有 device/fg_data/online/power/subsystem/type/uevent/wakeup84）",
+            "本进程显存：未测到 —— 进程不在 dumpsys gpu 的 Proc 列表里（这一格没有 GPU 分配）"
+          ],
+          "usb_powered": true
+        },
+        "load": {
+          "ac_powered": false,
+          "battery_level_percent": 79,
+          "cpu_busy_percent": null,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 412446720,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 1106636,
+          "other_process_load": 10,
+          "rss_kb": 865016,
+          "thermal_zone_mc": 63000,
+          "unmeasured": [
+            "热区温度：9 个 zone 读不了（设备侧报 Invalid argument）⇒ 最高温取自**读得到的那部分** zone",
+            "功耗（瞬时电流）：未测到 —— 设备 fuelgauge 没有 current_now（只有 device/fg_data/online/power/subsystem/type/uevent/wakeup84）",
+            "本进程显存：未测到 —— 进程不在 dumpsys gpu 的 Proc 列表里（这一格没有 GPU 分配）"
+          ],
+          "usb_powered": true
+        }
+      },
+      "vram": {
+        "global_total_bytes": null,
+        "measured": true,
+        "proc_bytes": 0,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      }
+    },
+    {
+      "accel": "mnn-device=npu",
+      "accel_effective": false,
+      "accel_env": "NEURON_MNN_DEVICE=npu",
+      "accel_fallback_reason": "这一档请求的是 `MNN_FORWARD_NN`（=5，NNAPI；neuron/src/llm/mnn_runtime.rs 的 `MNN_BACKEND_ROWS` 把它记成 npu）⇒ ⇒ 但**产物里没有 NNAPI/NPU 后端**（构建缓存实测 `MNN_NNAPI:BOOL=OFF` ＋ `MNN_QNN:BOOL=OFF` ⇒ ⇒ 产物里 `QnnInterface` / `NPUBackend` / `libnnapi.so` 计数全为 **0**）⇒ ⇒ 这一档**不可能**跑在 NPU 上。⚠️ **设备侧另有一道门**：这台机的 DSP 节点 `/dev/adsprpc-smd` 权限是 `crw-rw-r--`（只有属主可写）⇒ ⇒ shell / app 域都开不了 DSP 节点 ⇒ ⇒ 就算把 NNAPI 编进来，QNN transport 也会在 `deviceCreate` 那一层失败（矩阵记的 transport 4000 → deviceCreate 14001）。",
+      "accel_kind": "on",
+      "availability": {
+        "reason": "加速档不成立（回落 CPU）⇒ 下面的数字是 CPU 的读数，不能当这一档的读数：这一档请求的是 `MNN_FORWARD_NN`（=5，NNAPI；neuron/src/llm/mnn_runtime.rs 的 `MNN_BACKEND_ROWS` 把它记成 npu）⇒ ⇒ 但**产物里没有 NNAPI/NPU 后端**（构建缓存实测 `MNN_NNAPI:BOOL=OFF` ＋ `MNN_QNN:BOOL=OFF` ⇒ ⇒ 产物里 `QnnInterface` / `NPUBackend` / `libnnapi.so` 计数全为 **0**）⇒ ⇒ 这一档**不可能**跑在 NPU 上。⚠️ **设备侧另有一道门**：这台机的 DSP 节点 `/dev/adsprpc-smd` 权限是 `crw-rw-r--`（只有属主可写）⇒ ⇒ shell / app 域都开不了 DSP 节点 ⇒ ⇒ 就算把 NNAPI 编进来，QNN transport 也会在 `deviceCreate` 那一层失败（矩阵记的 transport 4000 → deviceCreate 14001）。",
+        "status": "partial"
+      },
+      "backend": "mnn",
+      "capability": "llm",
+      "channel": "mobile-android",
+      "correctness": {
+        "detail": "命中期望：42",
+        "expect_contains": "42",
+        "text": "42",
+        "total_ms": null,
+        "ttft_ms": null,
+        "verdict": "pass"
+      },
+      "id": "android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=npu",
+      "matrix_status": "needs-device-weights",
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 886083584,
+        "peak_rss_bytes": 1133195264,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "model": "qwen2.5-1.5b",
+      "notes": [
+        "注意：/v1/test/pin 读回的 effective.device 报的是**请求的**档位，不是引擎实际用的设备 ⇒ 读回面本身看不到这种回落。",
+        "server log 尾部：downloaded llm model=\"qwen2.5-0.5b\" engine=candle device=Cpu dtype=f32 bytes=1976195648 | 策略：设备：没有可用的加速设备 ⇒ 走 CPU；dtype：用户没要求（`NEURON_LLM_DTYPE` 没设）⇒ ⇒ 起始按运行时的默认 f32 算 ⇒ ⇒ 装不下时会**无损降**到 bf16（见降级段）；引擎：safetensors ＋ 架构 qwen2 在 candle 腿的覆盖里 ⇒ candle\r\n[neuron] auto-register failed for \"qwen3-0.6b\": neuron_error: InsufficientResources: model=qwen3-0.6b, required=3006600656, available=2190516876 | 策略：\r\n"
+      ],
+      "pin_readback": {
+        "accel_pins": {
+          "mnn-device": "npu"
+        },
+        "agrees": false,
+        "backend_pins": {
+          "llm": "mnn"
+        },
+        "object": "test_pin",
+        "why": null
+      },
+      "platform": "android",
+      "speed": {
+        "completion_tokens_median": 64.0,
+        "decode_ms_median": 1861.0,
+        "reps": [
+          {
+            "answer_excerpt": "大语言模型（Large Language Models）是一种人工智能技术，它能生成人类语言的任何部分，从简单的词语到复杂的故事和文章。这些模型使用大量的数据进行训练，学习语言的结构和模式，然后可以用来生成新的、高质量的文本。它们在自然语言处理领域有广泛应用，",
+            "completion_tokens": 64,
+            "decode_ms": 0,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": null,
+            "total_ms": 1667,
+            "ttft_ms": 1667
+          },
+          {
+            "answer_excerpt": "大语言模型（Large Language Model）是一种人工智能技术，它能够理解人类语言，并能够生成人类语言的文本。大语言模型通过学习大量的文本数据，能够理解和生成各种语言，包括语言的结构、语法和词汇。它们可以应用于许多领域，如机器翻译、内容生成、智能助手",
+            "completion_tokens": 64,
+            "decode_ms": 0,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": null,
+            "total_ms": 1895,
+            "ttft_ms": 1895
+          },
+          {
+            "answer_excerpt": "大语言模型是一种人工智能技术，它通过深度学习和自然语言处理能力，能够理解和生成人类语言的文本。这些模型能够处理各种语言，从简单的句子到复杂的文档，甚至是诗歌和散文。它们可以用于文本生成、翻译、摘要、摘要等任务，也可以用于生成故事、诗歌",
+            "completion_tokens": 64,
+            "decode_ms": 0,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": null,
+            "total_ms": 1861,
+            "ttft_ms": 1861
+          }
+        ],
+        "tokens_per_s_median": null,
+        "tokens_per_s_samples": [],
+        "total_ms_median": null,
+        "ttft_ms_median": 1861.0,
+        "ttft_ms_samples": [
+          1667.0,
+          1895.0,
+          1861.0
+        ]
+      },
+      "telemetry": {
+        "baseline": {
+          "ac_powered": false,
+          "battery_level_percent": 79,
+          "cpu_busy_percent": null,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 412446720,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 9164,
+          "other_process_load": 10,
+          "rss_kb": 9164,
+          "thermal_zone_mc": 49100,
+          "unmeasured": [
+            "热区温度：9 个 zone 读不了（设备侧报 Invalid argument）⇒ 最高温取自**读得到的那部分** zone",
+            "功耗（瞬时电流）：未测到 —— 设备 fuelgauge 没有 current_now（只有 device/fg_data/online/power/subsystem/type/uevent/wakeup84）",
+            "本进程显存：未测到 —— 进程不在 dumpsys gpu 的 Proc 列表里（这一格没有 GPU 分配）"
+          ],
+          "usb_powered": true
+        },
+        "load": {
+          "ac_powered": false,
+          "battery_level_percent": 79,
+          "cpu_busy_percent": null,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 412438528,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 1106636,
+          "other_process_load": 10,
+          "rss_kb": 865316,
+          "thermal_zone_mc": 67400,
+          "unmeasured": [
+            "热区温度：9 个 zone 读不了（设备侧报 Invalid argument）⇒ 最高温取自**读得到的那部分** zone",
+            "功耗（瞬时电流）：未测到 —— 设备 fuelgauge 没有 current_now（只有 device/fg_data/online/power/subsystem/type/uevent/wakeup84）",
+            "本进程显存：未测到 —— 进程不在 dumpsys gpu 的 Proc 列表里（这一格没有 GPU 分配）"
+          ],
+          "usb_powered": true
+        }
+      },
+      "vram": {
+        "global_total_bytes": null,
+        "measured": true,
+        "proc_bytes": 0,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      }
+    },
+    {
+      "accel": "mnn-device=opencl",
+      "accel_effective": false,
+      "accel_env": "NEURON_MNN_DEVICE=opencl",
+      "accel_fallback_reason": "OpenCL 后端**压根没编进来** ⇒ ⇒ 回落 CPU：构建缓存实测 `MNN_OPENCL:BOOL=OFF`（neuron 的 `mnn-rs` feature 里也没有 `opencl`）⇒ ⇒ 连 MNN 归档 `libmnn.a` 里 `registerOpenCLRuntimeCreator` / `OpenCLBackend` / `clCreateContext` 的计数都是 **0**（⇒ ⇒ 不是「链接丢了」，是「没编」）。⚠️ **额外一层**：MNN 的 LLM 引擎对 `type==3` 会把线程数改写成 `numThread |= 64 | 512`（mnn-src/transformers/llm/engine/src/llm.cpp:242-246）⇒ ⇒ 回落 CPU 之后跑的是**≈576 线程**的 CPU 后端 ⇒ ⇒ 这一档比 CPU 档**慢一个量级**（读数不是「GPU 慢」，是「CPU 档被改了线程数」）。",
+      "accel_kind": "on",
+      "availability": {
+        "reason": "加速档不成立（回落 CPU）⇒ 下面的数字是 CPU 的读数，不能当这一档的读数：OpenCL 后端**压根没编进来** ⇒ ⇒ 回落 CPU：构建缓存实测 `MNN_OPENCL:BOOL=OFF`（neuron 的 `mnn-rs` feature 里也没有 `opencl`）⇒ ⇒ 连 MNN 归档 `libmnn.a` 里 `registerOpenCLRuntimeCreator` / `OpenCLBackend` / `clCreateContext` 的计数都是 **0**（⇒ ⇒ 不是「链接丢了」，是「没编」）。⚠️ **额外一层**：MNN 的 LLM 引擎对 `type==3` 会把线程数改写成 `numThread |= 64 | 512`（mnn-src/transformers/llm/engine/src/llm.cpp:242-246）⇒ ⇒ 回落 CPU 之后跑的是**≈576 线程**的 CPU 后端 ⇒ ⇒ 这一档比 CPU 档**慢一个量级**（读数不是「GPU 慢」，是「CPU 档被改了线程数」）。",
+        "status": "partial"
+      },
+      "backend": "mnn",
+      "capability": "llm",
+      "channel": "mobile-android",
+      "correctness": {
+        "detail": "命中期望：42",
+        "expect_contains": "42",
+        "text": "42",
+        "total_ms": null,
+        "ttft_ms": null,
+        "verdict": "pass"
+      },
+      "id": "android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=opencl",
+      "matrix_status": "needs-device-weights",
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 885321728,
+        "peak_rss_bytes": 1133518848,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "model": "qwen2.5-1.5b",
+      "notes": [
+        "注意：/v1/test/pin 读回的 effective.device 报的是**请求的**档位，不是引擎实际用的设备 ⇒ 读回面本身看不到这种回落。",
+        "server log 尾部：downloaded llm model=\"qwen2.5-0.5b\" engine=candle device=Cpu dtype=f32 bytes=1976195648 | 策略：设备：没有可用的加速设备 ⇒ 走 CPU；dtype：用户没要求（`NEURON_LLM_DTYPE` 没设）⇒ ⇒ 起始按运行时的默认 f32 算 ⇒ ⇒ 装不下时会**无损降**到 bf16（见降级段）；引擎：safetensors ＋ 架构 qwen2 在 candle 腿的覆盖里 ⇒ candle\r\n[neuron] auto-register failed for \"qwen3-0.6b\": neuron_error: InsufficientResources: model=qwen3-0.6b, required=3006600656, available=2190516876 | 策略：\r\n"
+      ],
+      "pin_readback": {
+        "accel_pins": {
+          "mnn-device": "opencl"
+        },
+        "agrees": false,
+        "backend_pins": {
+          "llm": "mnn"
+        },
+        "object": "test_pin",
+        "why": null
+      },
+      "platform": "android",
+      "speed": {
+        "completion_tokens_median": 64.0,
+        "decode_ms_median": 6885.0,
+        "reps": [
+          {
+            "answer_excerpt": "大语言模型，也称为大型语言模型，是指那些拥有海量数据并能够学习和生成人类语言的模型。它们通常包括预训练模型，如BERT和GPT系列，这些模型通过大量的文本数据进行训练，以提高其理解和生成人类语言的准确性和流畅性。大语言模型",
+            "completion_tokens": 64,
+            "decode_ms": 0,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": null,
+            "total_ms": 5353,
+            "ttft_ms": 5353
+          },
+          {
+            "answer_excerpt": "大语言模型（Large Language Model，LLM）是一种人工智能系统，它能够理解和生成人类语言。这些模型通常使用大量的语言数据来学习语言模式和结构，然后使用这些知识来进行文本生成、语言翻译、文本分类等任务。它们可以用于许多领域，如自然语言处理、信息",
+            "completion_tokens": 64,
+            "decode_ms": 0,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": null,
+            "total_ms": 6885,
+            "ttft_ms": 6885
+          },
+          {
+            "answer_excerpt": "大语言模型是一种人工智能技术，它能够理解和生成人类语言的文本。它通过深度学习和自然语言处理技术，可以从大量语言数据中学习，从而提高语言理解和生成的准确性。大语言模型可以应用于许多领域，如机器翻译、智能客服、文本摘要、语言生成、语言理解和",
+            "completion_tokens": 64,
+            "decode_ms": 0,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": null,
+            "total_ms": 7398,
+            "ttft_ms": 7398
+          }
+        ],
+        "tokens_per_s_median": null,
+        "tokens_per_s_samples": [],
+        "total_ms_median": null,
+        "ttft_ms_median": 6885.0,
+        "ttft_ms_samples": [
+          5353.0,
+          6885.0,
+          7398.0
+        ]
+      },
+      "telemetry": {
+        "baseline": {
+          "ac_powered": false,
+          "battery_level_percent": 79,
+          "cpu_busy_percent": null,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 420794368,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 9052,
+          "other_process_load": 10,
+          "rss_kb": 9052,
+          "thermal_zone_mc": 52700,
+          "unmeasured": [
+            "热区温度：9 个 zone 读不了（设备侧报 Invalid argument）⇒ 最高温取自**读得到的那部分** zone",
+            "功耗（瞬时电流）：未测到 —— 设备 fuelgauge 没有 current_now（只有 device/fg_data/online/power/subsystem/type/uevent/wakeup84）",
+            "本进程显存：未测到 —— 进程不在 dumpsys gpu 的 Proc 列表里（这一格没有 GPU 分配）"
+          ],
+          "usb_powered": true
+        },
+        "load": {
+          "ac_powered": false,
+          "battery_level_percent": 79,
+          "cpu_busy_percent": null,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 412413952,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 1106952,
+          "other_process_load": 10,
+          "rss_kb": 864572,
+          "thermal_zone_mc": 58600,
+          "unmeasured": [
+            "热区温度：9 个 zone 读不了（设备侧报 Invalid argument）⇒ 最高温取自**读得到的那部分** zone",
+            "功耗（瞬时电流）：未测到 —— 设备 fuelgauge 没有 current_now（只有 device/fg_data/online/power/subsystem/type/uevent/wakeup84）",
+            "本进程显存：未测到 —— 进程不在 dumpsys gpu 的 Proc 列表里（这一格没有 GPU 分配）"
+          ],
+          "usb_powered": true
+        }
+      },
+      "vram": {
+        "global_total_bytes": null,
+        "measured": true,
+        "proc_bytes": 0,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      }
+    },
+    {
+      "accel": "mnn-device=vulkan",
+      "accel_effective": false,
+      "accel_env": "NEURON_MNN_DEVICE=vulkan",
+      "accel_fallback_reason": "MNN 的 Vulkan 后端**在产物里不存在** ⇒ ⇒ 回落 CPU（MNN 运行时自述：`Can't Find type=7 backend, use 0 instead`，logcat tag `MNNJNI`）。根因＝**静态库按需拉取**：Vulkan 后端靠**文件作用域静态初始化器**自注册（mnn-src/source/backend/vulkan/runtime/VulkanRuntime.cpp:291 的 `MNNInsertExtraRuntimeCreator(MNN_FORWARD_VULKAN, …)`）⇒ ⇒ 没人引用那个目标文件 ⇒ ⇒ 链接器不把它拉进产物 ⇒ ⇒ 产物里 `vkCreateInstance` / `VulkanBackend` 计数为 **0**（同一份 MNN 归档 `libmnn.a` 里是 **6** / **714**）⇒ ⇒ 产物的 `NEEDED` 里也没有 `libvulkan.so`。⚠️ 构建缓存实测 `MNN_VULKAN:BOOL=ON` ⇒ ⇒ **不是没编，是链接期丢的**。",
+      "accel_kind": "on",
+      "availability": {
+        "reason": "加速档不成立（回落 CPU）⇒ 下面的数字是 CPU 的读数，不能当这一档的读数：MNN 的 Vulkan 后端**在产物里不存在** ⇒ ⇒ 回落 CPU（MNN 运行时自述：`Can't Find type=7 backend, use 0 instead`，logcat tag `MNNJNI`）。根因＝**静态库按需拉取**：Vulkan 后端靠**文件作用域静态初始化器**自注册（mnn-src/source/backend/vulkan/runtime/VulkanRuntime.cpp:291 的 `MNNInsertExtraRuntimeCreator(MNN_FORWARD_VULKAN, …)`）⇒ ⇒ 没人引用那个目标文件 ⇒ ⇒ 链接器不把它拉进产物 ⇒ ⇒ 产物里 `vkCreateInstance` / `VulkanBackend` 计数为 **0**（同一份 MNN 归档 `libmnn.a` 里是 **6** / **714**）⇒ ⇒ 产物的 `NEEDED` 里也没有 `libvulkan.so`。⚠️ 构建缓存实测 `MNN_VULKAN:BOOL=ON` ⇒ ⇒ **不是没编，是链接期丢的**。",
+        "status": "partial"
+      },
+      "backend": "mnn",
+      "capability": "llm",
+      "channel": "mobile-android",
+      "correctness": {
+        "detail": "命中期望：42",
+        "expect_contains": "42",
+        "text": "42",
+        "total_ms": null,
+        "ttft_ms": null,
+        "verdict": "pass"
+      },
+      "id": "android:mobile-android:qwen2.5-1.5b@mnn/mnn-device=vulkan",
+      "matrix_status": "needs-device-weights",
+      "memory": {
+        "baseline_rss_bytes": null,
+        "load_rss_bytes": 885985280,
+        "peak_rss_bytes": 1133514752,
+        "source": "/proc/<pid>/status 的 VmRSS / VmHWM（VmHWM 是内核记的峰值）"
+      },
+      "model": "qwen2.5-1.5b",
+      "notes": [
+        "注意：/v1/test/pin 读回的 effective.device 报的是**请求的**档位，不是引擎实际用的设备 ⇒ 读回面本身看不到这种回落。",
+        "server log 尾部：downloaded llm model=\"qwen2.5-0.5b\" engine=candle device=Cpu dtype=f32 bytes=1976195648 | 策略：设备：没有可用的加速设备 ⇒ 走 CPU；dtype：用户没要求（`NEURON_LLM_DTYPE` 没设）⇒ ⇒ 起始按运行时的默认 f32 算 ⇒ ⇒ 装不下时会**无损降**到 bf16（见降级段）；引擎：safetensors ＋ 架构 qwen2 在 candle 腿的覆盖里 ⇒ candle\r\n[neuron] auto-register failed for \"qwen3-0.6b\": neuron_error: InsufficientResources: model=qwen3-0.6b, required=3006600656, available=2190516876 | 策略：\r\n"
+      ],
+      "pin_readback": {
+        "accel_pins": {
+          "mnn-device": "vulkan"
+        },
+        "agrees": false,
+        "backend_pins": {
+          "llm": "mnn"
+        },
+        "object": "test_pin",
+        "why": null
+      },
+      "platform": "android",
+      "speed": {
+        "completion_tokens_median": 64.0,
+        "decode_ms_median": 2110.0,
+        "reps": [
+          {
+            "answer_excerpt": "大语言模型是一种人工智能技术，它能够理解自然语言，包括人类的口语和书面交流。这些模型能够生成文本，回答问题，翻译语言，以及在许多其他领域提供支持。它们是通过大量数据的学习来提高语言理解和生成的性能，从而实现更复杂的任务，如机器翻译",
+            "completion_tokens": 64,
+            "decode_ms": 0,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": null,
+            "total_ms": 1983,
+            "ttft_ms": 1983
+          },
+          {
+            "answer_excerpt": "大语言模型，也称为大型语言模型，是一种人工智能系统，它能够理解和生成人类语言的文本。这些模型通过深度学习和自然语言处理技术，可以从大量语言数据中学习，从而能够理解和生成各种语言，包括文本、语音和图像。大语言模型在语言理解和生成、机器",
+            "completion_tokens": 64,
+            "decode_ms": 0,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": null,
+            "total_ms": 2110,
+            "ttft_ms": 2110
+          },
+          {
+            "answer_excerpt": "大语言模型（Large Language Model），也被称为预训练模型（Pretrained Model），是一种通过大量数据进行训练的模型。这些模型在训练过程中学习到的语言表示和模式，然后在特定的任务或任务域中，通过微调（fine-tuning）来适应和改进。大语言模型",
+            "completion_tokens": 64,
+            "decode_ms": 0,
+            "error": null,
+            "ok": true,
+            "task_id": "llm-throughput-chinese",
+            "tokens_per_s": null,
+            "total_ms": 2335,
+            "ttft_ms": 2335
+          }
+        ],
+        "tokens_per_s_median": null,
+        "tokens_per_s_samples": [],
+        "total_ms_median": null,
+        "ttft_ms_median": 2110.0,
+        "ttft_ms_samples": [
+          1983.0,
+          2110.0,
+          2335.0
+        ]
+      },
+      "telemetry": {
+        "baseline": {
+          "ac_powered": false,
+          "battery_level_percent": 79,
+          "cpu_busy_percent": null,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 412413952,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 8840,
+          "other_process_load": 10,
+          "rss_kb": 8840,
+          "thermal_zone_mc": 51500,
+          "unmeasured": [
+            "热区温度：9 个 zone 读不了（设备侧报 Invalid argument）⇒ 最高温取自**读得到的那部分** zone",
+            "功耗（瞬时电流）：未测到 —— 设备 fuelgauge 没有 current_now（只有 device/fg_data/online/power/subsystem/type/uevent/wakeup84）",
+            "本进程显存：未测到 —— 进程不在 dumpsys gpu 的 Proc 列表里（这一格没有 GPU 分配）"
+          ],
+          "usb_powered": true
+        },
+        "load": {
+          "ac_powered": false,
+          "battery_level_percent": 79,
+          "cpu_busy_percent": null,
+          "gpu_busy_percent": 0.0,
+          "gpu_mem_global_bytes": 420769792,
+          "gpu_mem_proc_bytes": null,
+          "hwm_kb": 1106948,
+          "other_process_load": 10,
+          "rss_kb": 865220,
+          "thermal_zone_mc": 62200,
+          "unmeasured": [
+            "热区温度：9 个 zone 读不了（设备侧报 Invalid argument）⇒ 最高温取自**读得到的那部分** zone",
+            "功耗（瞬时电流）：未测到 —— 设备 fuelgauge 没有 current_now（只有 device/fg_data/online/power/subsystem/type/uevent/wakeup84）",
+            "本进程显存：未测到 —— 进程不在 dumpsys gpu 的 Proc 列表里（这一格没有 GPU 分配）"
+          ],
+          "usb_powered": true
+        }
+      },
+      "vram": {
+        "global_total_bytes": null,
+        "measured": true,
+        "proc_bytes": 0,
+        "reason": "这一格没有 GPU 分配 ⇒ 进程不在 dumpsys gpu 的 Proc 列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**，不是估算）"
+      }
+    }
+  ],
+  "schema": "shadow.neuron-android-report/1",
+  "source": {
+    "cells_jsonl": "cells.jsonl",
+    "neuron_commit": "5712b1665c69c1e33302ebeabbe0f73915c9cc95",
+    "run_id": "20261208-mnn-rerun-v7",
+    "run_json": "run.json",
+    "schema_version": "shadow.neuron-android-data/1",
+    "shadow_commit": "23a4631a3822d2a4aac6b93786f55759a23aa032"
+  },
+  "summary": {
+    "available": 1,
+    "not_measured": 0,
+    "partial": 3,
+    "total_rows": 4,
+    "unavailable": 0
+  },
+  "windows": null
+}

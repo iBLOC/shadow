@@ -1,0 +1,397 @@
+{
+  "schema": "shadow.neuron-android-report/1",
+  "generated_at": "2026-12-07T14:44:25Z",
+  "mode": "dry-run",
+  "suite_name": "neuron-android-e2e",
+  "matrix_source": {
+    "path": "benchmark/suites/neuron-android-bench-local.json",
+    "schema": "shadow.neuron-android-matrix/1",
+    "generated_at": "2026-12-07T10:18:44.024Z",
+    "generator": "benchmark/tools/neuron-android-cells.mjs（本轮子矩阵：llamacpp 腿 ＋ 量化阶梯 ＋ 新增模型 ＋ 回落/预算实验档）",
+    "total_cells": 13,
+    "android_cells": 13
+  },
+  "device": {
+    "serial": "adb-RFCW70FK31W-0kuJYy._adb-tls-connect._tcp",
+    "model": "SM-F946U",
+    "codename": "q5q",
+    "soc": "Qualcomm SM8550 (kalama)",
+    "android": "15",
+    "abi": "arm64-v8a",
+    "accel_libraries": [
+      "libSNPE.so",
+      "libSnpeCpu.so",
+      "libSnpeGpu.so",
+      "libSnpeHtpV73Stub.so",
+      "libqnnengine.so",
+      "libsnap_qnn.so",
+      "libsnpe_dsp_domains_v3.so",
+      "libsnpe_wrapper.so",
+      "libsnpemw.so"
+    ],
+    "notes": [
+      "QNN/SNPE 运行时库在 /vendor/lib64/ 在位；/vendor/lib64/qnn/ 目录不存在（三星自有封装 libsnap_qnn.so 不导出标准 QNN API）。",
+      "libSnpeHtpV73Stub.so 对应 Hexagon V73 HTP（骁龙 8 Gen 2 的 HTP 代际）。",
+      "⚠️ 库在位 ≠ 加速可用：已实测 /dev/adsprpc-smd 权限位为 crw-rw-r--（owner 才可写）⇒ 普通 app 与 shell 域都开不了 DSP 节点 ⇒ QNN transport 失败（error 4000 → deviceCreate 14001）⇒ 随后 segfault。证据：host:bench-tools/android-bench-results/REPORT.md",
+      "⚠️ **neuron 侧今天没有任何后端暴露 QNN/HTP 开关** —— 加速开关只有 NEURON_DEVICE / NEURON_LLM_DTYPE / NEURON_MISTRALRS_ISQ / NEURON_USE_FLASH_ATTN 四个（见本文件 accel_knobs）⇒ ⇒ 「QNN 这一格」在 neuron 口径下是**未测到 + 缺什么**，不是宿主侧能补的旁路。"
+    ]
+  },
+  "host": {
+    "model_root": "C:\\Users\\87462\\.neuron\\models",
+    "adb_path": "C:\\Users\\87462\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe",
+    "device_work_dir": "/data/local/tmp/neuron-bench",
+    "device_neuron_bin": "neuron_server",
+    "resolved_serial": "adb-RFCW70FK31W-0kuJYy._adb-tls-connect._tcp"
+  },
+  "protocol": {
+    "correctness_prompt": "只回答一个数字，不要解释：17 + 25 等于几？",
+    "correctness_expect": "42",
+    "throughput_prompt": "请用中文写一段大约 150 字的话，介绍大语言模型是什么。",
+    "max_tokens": 64,
+    "temperature": 0.0,
+    "warmup": 1,
+    "reps": 3,
+    "ttft_definition": "请求发出 → **第一个内容 token** 到达（流式面）",
+    "throughput_definition": "权威 token 数（非流式 usage.completion_tokens）÷ 解码时长（首个 token → 末个 token）",
+    "memory_definition": "/proc/<pid>/status 的 VmRSS（常驻）与 VmHWM（峰值）",
+    "vram_definition": "dumpsys gpu 的 per-proc 行；进程不在列表里 ⇒ 该进程 GPU 内存＝0（**实测的 0**）",
+    "power_definition": "**未测到** —— 设备 fuelgauge 没有 current_now（只有 device/fg_data/online/power/subsystem/type/uevent/wakeup84）",
+    "correctness_definition": "固定数字题 ⇒ 期望输出含期望串；**出了字 ≠ 出了人话** ⇒ 分「通过／可运行但结果不符／失败／出错」"
+  },
+  "summary": {
+    "total_cells": 13,
+    "usable": 0,
+    "usable_but_wrong": 0,
+    "partial": 0,
+    "unusable": 0,
+    "not_measured": 13
+  },
+  "cells": [
+    {
+      "cell_id": "android:mobile-android:qwen2.5-0.5b-q4_k_m@llamacpp/device=cpu",
+      "model": "qwen2.5-0.5b-q4_k_m",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "accel": "device=cpu",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "outcome": "not-measured",
+      "reason": {
+        "kind": "dry-run",
+        "detail": "dry-run：只展开计划，未连设备"
+      },
+      "matrix_status": "wired",
+      "matrix_status_reason": "Q4_K_M（general.file_type=15）｜同一枚 qwen2.5-0.5b-instruct 的量化阶梯",
+      "accel_effective": null,
+      "accel_fallback_reason": null,
+      "pin_readback": null,
+      "samples": [],
+      "correctness": null,
+      "telemetry": null,
+      "notes": [
+        "计划：env=[(\"NEURON_MODEL_DIRS\", \"/data/local/tmp/neuron-bench/models\"), (\"NEURON_HOST\", \"127.0.0.1\"), (\"NEURON_TEST_BACKEND\", \"llm=llamacpp\"), (\"NEURON_TEST_ACCEL\", \"device=cpu\"), (\"NEURON_DEVICE\", \"cpu\")]；模型目录=/data/local/tmp/neuron-bench/models/llm/qwen2.5-0.5b-q4_k_m"
+      ],
+      "weight": null
+    },
+    {
+      "cell_id": "android:mobile-android:qwen2.5-0.5b-q4_0@llamacpp/device=cpu",
+      "model": "qwen2.5-0.5b-q4_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "accel": "device=cpu",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "outcome": "not-measured",
+      "reason": {
+        "kind": "dry-run",
+        "detail": "dry-run：只展开计划，未连设备"
+      },
+      "matrix_status": "wired",
+      "matrix_status_reason": "Q4_0（general.file_type=2）｜同一枚 qwen2.5-0.5b-instruct 的量化阶梯",
+      "accel_effective": null,
+      "accel_fallback_reason": null,
+      "pin_readback": null,
+      "samples": [],
+      "correctness": null,
+      "telemetry": null,
+      "notes": [
+        "计划：env=[(\"NEURON_MODEL_DIRS\", \"/data/local/tmp/neuron-bench/models\"), (\"NEURON_HOST\", \"127.0.0.1\"), (\"NEURON_TEST_BACKEND\", \"llm=llamacpp\"), (\"NEURON_TEST_ACCEL\", \"device=cpu\"), (\"NEURON_DEVICE\", \"cpu\")]；模型目录=/data/local/tmp/neuron-bench/models/llm/qwen2.5-0.5b-q4_0"
+      ],
+      "weight": null
+    },
+    {
+      "cell_id": "android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=cpu",
+      "model": "qwen2.5-0.5b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "accel": "device=cpu",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "outcome": "not-measured",
+      "reason": {
+        "kind": "dry-run",
+        "detail": "dry-run：只展开计划，未连设备"
+      },
+      "matrix_status": "wired",
+      "matrix_status_reason": "Q8_0（general.file_type=7）｜同一枚 qwen2.5-0.5b-instruct 的量化阶梯",
+      "accel_effective": null,
+      "accel_fallback_reason": null,
+      "pin_readback": null,
+      "samples": [],
+      "correctness": null,
+      "telemetry": null,
+      "notes": [
+        "计划：env=[(\"NEURON_MODEL_DIRS\", \"/data/local/tmp/neuron-bench/models\"), (\"NEURON_HOST\", \"127.0.0.1\"), (\"NEURON_TEST_BACKEND\", \"llm=llamacpp\"), (\"NEURON_TEST_ACCEL\", \"device=cpu\"), (\"NEURON_DEVICE\", \"cpu\")]；模型目录=/data/local/tmp/neuron-bench/models/llm/qwen2.5-0.5b-q8_0"
+      ],
+      "weight": null
+    },
+    {
+      "cell_id": "android:mobile-android:qwen2.5-1.5b-q4_k_m@llamacpp/device=cpu",
+      "model": "qwen2.5-1.5b-q4_k_m",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "accel": "device=cpu",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "outcome": "not-measured",
+      "reason": {
+        "kind": "dry-run",
+        "detail": "dry-run：只展开计划，未连设备"
+      },
+      "matrix_status": "wired",
+      "matrix_status_reason": "Q4_K_M（general.file_type=15）",
+      "accel_effective": null,
+      "accel_fallback_reason": null,
+      "pin_readback": null,
+      "samples": [],
+      "correctness": null,
+      "telemetry": null,
+      "notes": [
+        "计划：env=[(\"NEURON_MODEL_DIRS\", \"/data/local/tmp/neuron-bench/models\"), (\"NEURON_HOST\", \"127.0.0.1\"), (\"NEURON_TEST_BACKEND\", \"llm=llamacpp\"), (\"NEURON_TEST_ACCEL\", \"device=cpu\"), (\"NEURON_DEVICE\", \"cpu\")]；模型目录=/data/local/tmp/neuron-bench/models/llm/qwen2.5-1.5b-q4_k_m"
+      ],
+      "weight": null
+    },
+    {
+      "cell_id": "android:mobile-android:qwen3-0.6b-q8_0@llamacpp/device=cpu",
+      "model": "qwen3-0.6b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "accel": "device=cpu",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "outcome": "not-measured",
+      "reason": {
+        "kind": "dry-run",
+        "detail": "dry-run：只展开计划，未连设备"
+      },
+      "matrix_status": "wired",
+      "matrix_status_reason": "Q8_0（general.file_type=7，general.architecture=qwen3）｜与 candle 腿的 qwen3-0.6b 同一枚模型",
+      "accel_effective": null,
+      "accel_fallback_reason": null,
+      "pin_readback": null,
+      "samples": [],
+      "correctness": null,
+      "telemetry": null,
+      "notes": [
+        "计划：env=[(\"NEURON_MODEL_DIRS\", \"/data/local/tmp/neuron-bench/models\"), (\"NEURON_HOST\", \"127.0.0.1\"), (\"NEURON_TEST_BACKEND\", \"llm=llamacpp\"), (\"NEURON_TEST_ACCEL\", \"device=cpu\"), (\"NEURON_DEVICE\", \"cpu\")]；模型目录=/data/local/tmp/neuron-bench/models/llm/qwen3-0.6b-q8_0"
+      ],
+      "weight": null
+    },
+    {
+      "cell_id": "android:mobile-android:qwen3-0.6b-bf16@llamacpp/device=cpu",
+      "model": "qwen3-0.6b-bf16",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "accel": "device=cpu",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "outcome": "not-measured",
+      "reason": {
+        "kind": "dry-run",
+        "detail": "dry-run：只展开计划，未连设备"
+      },
+      "matrix_status": "wired",
+      "matrix_status_reason": "BF16（general.architecture=qwen3）｜与 candle 腿的 qwen3-0.6b 同一枚模型",
+      "accel_effective": null,
+      "accel_fallback_reason": null,
+      "pin_readback": null,
+      "samples": [],
+      "correctness": null,
+      "telemetry": null,
+      "notes": [
+        "计划：env=[(\"NEURON_MODEL_DIRS\", \"/data/local/tmp/neuron-bench/models\"), (\"NEURON_HOST\", \"127.0.0.1\"), (\"NEURON_TEST_BACKEND\", \"llm=llamacpp\"), (\"NEURON_TEST_ACCEL\", \"device=cpu\"), (\"NEURON_DEVICE\", \"cpu\")]；模型目录=/data/local/tmp/neuron-bench/models/llm/qwen3-0.6b-bf16"
+      ],
+      "weight": null
+    },
+    {
+      "cell_id": "android:mobile-android:qwen3.5-4b-q8_0@llamacpp/device=cpu",
+      "model": "qwen3.5-4b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "accel": "device=cpu",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "outcome": "not-measured",
+      "reason": {
+        "kind": "dry-run",
+        "detail": "dry-run：只展开计划，未连设备"
+      },
+      "matrix_status": "wired",
+      "matrix_status_reason": "Q8_0（general.architecture=qwen35）｜新增模型：neuron 的 candle 腿不接 Qwen3.5 ⇒ 只有 llama.cpp 腿能跑",
+      "accel_effective": null,
+      "accel_fallback_reason": null,
+      "pin_readback": null,
+      "samples": [],
+      "correctness": null,
+      "telemetry": null,
+      "notes": [
+        "计划：env=[(\"NEURON_MODEL_DIRS\", \"/data/local/tmp/neuron-bench/models\"), (\"NEURON_HOST\", \"127.0.0.1\"), (\"NEURON_TEST_BACKEND\", \"llm=llamacpp\"), (\"NEURON_TEST_ACCEL\", \"device=cpu\"), (\"NEURON_DEVICE\", \"cpu\")]；模型目录=/data/local/tmp/neuron-bench/models/llm/qwen3.5-4b-q8_0"
+      ],
+      "weight": null
+    },
+    {
+      "cell_id": "android:mobile-android:minicpm5-2b@llamacpp/device=cpu",
+      "model": "minicpm5-2b",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "accel": "device=cpu",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "outcome": "not-measured",
+      "reason": {
+        "kind": "dry-run",
+        "detail": "dry-run：只展开计划，未连设备"
+      },
+      "matrix_status": "wired",
+      "matrix_status_reason": "F16（general.file_type=1）｜**默认调度器预算下这一格会被 400 model_too_large 挡住**（估算 13.1 GB > 预算 9.35 GB）",
+      "accel_effective": null,
+      "accel_fallback_reason": null,
+      "pin_readback": null,
+      "samples": [],
+      "correctness": null,
+      "telemetry": null,
+      "notes": [
+        "计划：env=[(\"NEURON_MODEL_DIRS\", \"/data/local/tmp/neuron-bench/models\"), (\"NEURON_HOST\", \"127.0.0.1\"), (\"NEURON_TEST_BACKEND\", \"llm=llamacpp\"), (\"NEURON_TEST_ACCEL\", \"device=cpu\"), (\"NEURON_DEVICE\", \"cpu\")]；模型目录=/data/local/tmp/neuron-bench/models/llm/minicpm5-2b"
+      ],
+      "weight": null
+    },
+    {
+      "cell_id": "android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu",
+      "model": "minicpm5-2b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "accel": "device=cpu",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "outcome": "not-measured",
+      "reason": {
+        "kind": "dry-run",
+        "detail": "dry-run：只展开计划，未连设备"
+      },
+      "matrix_status": "wired",
+      "matrix_status_reason": "Q8_0（general.file_type=7）｜同上：默认预算被挡",
+      "accel_effective": null,
+      "accel_fallback_reason": null,
+      "pin_readback": null,
+      "samples": [],
+      "correctness": null,
+      "telemetry": null,
+      "notes": [
+        "计划：env=[(\"NEURON_MODEL_DIRS\", \"/data/local/tmp/neuron-bench/models\"), (\"NEURON_HOST\", \"127.0.0.1\"), (\"NEURON_TEST_BACKEND\", \"llm=llamacpp\"), (\"NEURON_TEST_ACCEL\", \"device=cpu\"), (\"NEURON_DEVICE\", \"cpu\")]；模型目录=/data/local/tmp/neuron-bench/models/llm/minicpm5-2b-q8_0"
+      ],
+      "weight": null
+    },
+    {
+      "cell_id": "android:mobile-android:minicpm5-2b-q8_0@llamacpp/device=cpu/budget=13000MB",
+      "model": "minicpm5-2b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "accel": "device=cpu",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "outcome": "not-measured",
+      "reason": {
+        "kind": "dry-run",
+        "detail": "dry-run：只展开计划，未连设备"
+      },
+      "matrix_status": "wired",
+      "matrix_status_reason": "实验档: 把调度器预算抬到 13000 MB (NEURON_SCHEDULER_BUDGET_MB) => 用来分辨真正挡住这一格的是估算(调度器按参数量估, 不看 GGUF 量化档) 还是机器(真装不下)",
+      "accel_effective": null,
+      "accel_fallback_reason": null,
+      "pin_readback": null,
+      "samples": [],
+      "correctness": null,
+      "telemetry": null,
+      "notes": [
+        "计划：env=[(\"NEURON_MODEL_DIRS\", \"/data/local/tmp/neuron-bench/models\"), (\"NEURON_HOST\", \"127.0.0.1\"), (\"NEURON_TEST_BACKEND\", \"llm=llamacpp\"), (\"NEURON_TEST_ACCEL\", \"device=cpu\"), (\"NEURON_DEVICE\", \"cpu\"), (\"NEURON_SCHEDULER_BUDGET_MB\", \"13000\")]；模型目录=/data/local/tmp/neuron-bench/models/llm/minicpm5-2b-q8_0"
+      ],
+      "weight": null
+    },
+    {
+      "cell_id": "android:mobile-android:qwen2.5-0.5b-q8_0@llamacpp/device=vulkan",
+      "model": "qwen2.5-0.5b-q8_0",
+      "capability": "llm",
+      "backend": "llamacpp",
+      "accel": "device=vulkan",
+      "accel_env": "NEURON_DEVICE=vulkan",
+      "outcome": "not-measured",
+      "reason": {
+        "kind": "dry-run",
+        "detail": "dry-run：只展开计划，未连设备"
+      },
+      "matrix_status": "wired",
+      "matrix_status_reason": "**产物里没有 Vulkan 后端**（neuron 的 Cargo.toml 没有 llamacpp 的 vulkan feature）⇒ ⇒ 这一格是**回落证据**：pin 读回 vulkan，但数字其实是 CPU 的 ⇒ ⇒ 与同一枚模型的 device=cpu 那一格逐字对照",
+      "accel_effective": null,
+      "accel_fallback_reason": null,
+      "pin_readback": null,
+      "samples": [],
+      "correctness": null,
+      "telemetry": null,
+      "notes": [
+        "计划：env=[(\"NEURON_MODEL_DIRS\", \"/data/local/tmp/neuron-bench/models\"), (\"NEURON_HOST\", \"127.0.0.1\"), (\"NEURON_TEST_BACKEND\", \"llm=llamacpp\"), (\"NEURON_TEST_ACCEL\", \"device=vulkan\"), (\"NEURON_DEVICE\", \"vulkan\")]；模型目录=/data/local/tmp/neuron-bench/models/llm/qwen2.5-0.5b-q8_0"
+      ],
+      "weight": null
+    },
+    {
+      "cell_id": "android:mobile-android:qwen3-0.6b@candle/device=cpu",
+      "model": "qwen3-0.6b",
+      "capability": "llm",
+      "backend": "candle",
+      "accel": "device=cpu",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "outcome": "not-measured",
+      "reason": {
+        "kind": "dry-run",
+        "detail": "dry-run：只展开计划，未连设备"
+      },
+      "matrix_status": "wired",
+      "matrix_status_reason": "candle 腿（safetensors）的新增模型｜⚠️ Qwen3 是**思考型**模型：64 token 的上限会先被 <think> 吃掉 ⇒ 正确性那一格要看输出里有没有落到答案",
+      "accel_effective": null,
+      "accel_fallback_reason": null,
+      "pin_readback": null,
+      "samples": [],
+      "correctness": null,
+      "telemetry": null,
+      "notes": [
+        "计划：env=[(\"NEURON_MODEL_DIRS\", \"/data/local/tmp/neuron-bench/models\"), (\"NEURON_HOST\", \"127.0.0.1\"), (\"NEURON_TEST_BACKEND\", \"llm=candle\"), (\"NEURON_TEST_ACCEL\", \"device=cpu\"), (\"NEURON_DEVICE\", \"cpu\")]；模型目录=/data/local/tmp/neuron-bench/models/llm/qwen3-0.6b"
+      ],
+      "weight": null
+    },
+    {
+      "cell_id": "android:mobile-android:qwen2.5-0.5b@candle/device=cpu",
+      "model": "qwen2.5-0.5b",
+      "capability": "llm",
+      "backend": "candle",
+      "accel": "device=cpu",
+      "accel_env": "NEURON_DEVICE=cpu",
+      "outcome": "not-measured",
+      "reason": {
+        "kind": "dry-run",
+        "detail": "dry-run：只展开计划，未连设备"
+      },
+      "matrix_status": "wired",
+      "matrix_status_reason": "既有 candle 腿模型，本轮**同批次**重跑（与新增的 qwen3-0.6b 同批次对照）",
+      "accel_effective": null,
+      "accel_fallback_reason": null,
+      "pin_readback": null,
+      "samples": [],
+      "correctness": null,
+      "telemetry": null,
+      "notes": [
+        "计划：env=[(\"NEURON_MODEL_DIRS\", \"/data/local/tmp/neuron-bench/models\"), (\"NEURON_HOST\", \"127.0.0.1\"), (\"NEURON_TEST_BACKEND\", \"llm=candle\"), (\"NEURON_TEST_ACCEL\", \"device=cpu\"), (\"NEURON_DEVICE\", \"cpu\")]；模型目录=/data/local/tmp/neuron-bench/models/llm/qwen2.5-0.5b"
+      ],
+      "weight": null
+    }
+  ],
+  "notes": []
+}

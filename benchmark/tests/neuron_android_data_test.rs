@@ -505,3 +505,66 @@ fn a_cell_whose_dtype_matches_its_weight_artifact_is_not_a_problem() {
     let problems = check_data_coherence(&m, &cells);
     assert!(problems.is_empty(), "不该有问题：{:?}", problems);
 }
+// ===== 判据 11：schema 的值空间必须与后端目录对得上（不许手抄） =====
+
+#[test]
+fn schema_value_spaces_match_the_backend_catalog() {
+    // ⚠️ schema 里的 `backend` / `accel` 枚举**不许手抄** —— 它们必须与
+    //    同一仓 `neuron-android-backends.json` 的 `backends[].id` ＋ 各后端
+    //    `accel_switches` 的并集逐字相等 ⇒ ⇒ 否则会漂：枚举漏一枚后端 ⇒ ⇒
+    //    那枚后端的格会被数据闸判红，而判红的真因是「schema 旧了」。
+    let schema_raw = std::fs::read_to_string(repo_root().join(SCHEMA_REL_PATH)).unwrap();
+    let schema: serde_json::Value = serde_json::from_str(&schema_raw).expect("schema 是合法 JSON");
+    let backends_raw = std::fs::read_to_string(
+        repo_root()
+            .join("benchmark")
+            .join("suites")
+            .join("neuron-android-backends.json"),
+    )
+    .unwrap();
+    let backends: serde_json::Value =
+        serde_json::from_str(&backends_raw).expect("后端目录是合法 JSON");
+
+    let props = &schema["$defs"]["cell_record"]["properties"];
+
+    let mut schema_backends: Vec<String> = props["backend"]["enum"]
+        .as_array()
+        .expect("backend 必须声明 enum（闭集）")
+        .iter()
+        .map(|v| v.as_str().unwrap().to_string())
+        .collect();
+    let mut dir_backends: Vec<String> = backends["backends"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b["id"].as_str().unwrap().to_string())
+        .collect();
+    schema_backends.sort();
+    dir_backends.sort();
+    assert_eq!(
+        schema_backends, dir_backends,
+        "schema 的 backend 枚举必须与后端目录的 id 集合逐字相等"
+    );
+
+    let mut dir_accels: Vec<String> = Vec::new();
+    for b in backends["backends"].as_array().unwrap() {
+        for a in b["accel_switches"].as_array().unwrap() {
+            let s = a.as_str().unwrap().to_string();
+            if !dir_accels.contains(&s) {
+                dir_accels.push(s);
+            }
+        }
+    }
+    dir_accels.sort();
+    let mut schema_accels: Vec<String> = props["accel"]["enum"]
+        .as_array()
+        .expect("accel 必须声明 enum（闭集）")
+        .iter()
+        .map(|v| v.as_str().unwrap().to_string())
+        .collect();
+    schema_accels.sort();
+    assert_eq!(
+        schema_accels, dir_accels,
+        "schema 的 accel 枚举必须与后端目录里各后端加速开关的并集逐字相等"
+    );
+}

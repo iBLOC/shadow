@@ -425,7 +425,8 @@
         },
         "model": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "模型 id（**带量化后缀**，如 `qwen2.5-0.5b-q4_k_m`）—— ⚠️ **刻意不声明 enum**：模型集合随每次跑测增长（登记面 × 量化档），声明闭集只会把「多测了一枚」误判成「数据错了」。"
         },
         "capability": {
           "type": "string",
@@ -433,7 +434,25 @@
         },
         "backend": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "neuron 自己暴露的后端（`engine_impl`）—— **值空间是闭的**：与同一仓 `benchmark/suites/neuron-android-backends.json` 的 `backends[].id` 一一对应（⇒ ⇒ 有判据对账，不靠手抄对齐）。⚠️ 有了这个闭集，**llamacpp / mnn 这类后端永远是候选值** ⇒ ⇒ 某次快照里没出现，读作「本次 absent」，而不是从值空间里消失。",
+          "enum": [
+            "burn",
+            "candle",
+            "gemma2",
+            "jina",
+            "litert",
+            "llamacpp",
+            "mage_vl",
+            "mistralrs",
+            "mnn",
+            "moss-image",
+            "mxbai",
+            "ort",
+            "paddle-ocr",
+            "sherpa",
+            "tract"
+          ]
         },
         "backend_family": {
           "type": [
@@ -443,7 +462,24 @@
         },
         "accel": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "neuron 自己的加速开关（**值空间是闭的**）：与 `neuron-android-backends.json` 里各后端 `accel_switches` 的并集一一对应（⇒ ⇒ 有判据对账）。",
+          "enum": [
+            "device=cpu",
+            "device=cuda",
+            "device=vulkan",
+            "dtype=bf16",
+            "dtype=f16",
+            "dtype=f32",
+            "flash-attn=on",
+            "isq=none",
+            "isq=q4_0",
+            "isq=q8_0",
+            "mnn-device=cpu",
+            "mnn-device=npu",
+            "mnn-device=opencl",
+            "mnn-device=vulkan"
+          ]
         },
         "accel_kind": {
           "type": [
@@ -462,14 +498,15 @@
             "string",
             "null"
           ],
-          "description": "**扁平可枚举**的量化维度（第二任务按它筛）。"
+          "description": "**扁平可枚举**的量化维度（第二任务按它筛）。⚠️ **值空间是闭的，但闭在一张权威表上**：GGUF 的 `general.file_type`（llama.cpp 的编号 ⇒ bench 侧 `neuron_android_weight.rs::gguf_file_type_name` 那张表）＋ MNN 腿的 `int{bit}`（位宽由图 JSON 报）⇒ ⇒ 用 pattern 钉住，不手抄枚举。认不出的落 null（**不猜**）。",
+          "pattern": "^(f32|f16|bf16|q4_0|q4_1|q8_0|q5_0|q5_1|q2_k|q3_k_s|q3_k_m|q3_k_l|q4_k_s|q4_k_m|q5_k_s|q5_k_m|q6_k|iq2_xxs|iq2_xs|q2_k_s|iq3_xs|iq3_xxs|iq1_s|iq4_nl|iq3_s|iq3_m|iq2_s|iq2_m|iq4_xs|iq1_m|tq1_0|tq2_0|mxfp4_moe|nvfp4|q1_0|q2_0|int[0-9]+)$"
         },
         "dtype": {
           "type": [
             "string",
             "null"
           ],
-          "description": "**扁平可枚举**的 dtype 维度（与 quantization 分栏）。"
+          "description": "**扁平可枚举**的 dtype 维度（与 quantization 分栏）。⚠️ **值空间是开的** —— 它逐字取权重件自己说的（safetensors 的 `config.json` 里 `torch_dtype` 原文；MNN 的 `llm_config.json` 里 `tie_embeddings.alpha_dtype` 小写）⇒ ⇒ **刻意不声明 enum**：上游加一个新 dtype 是**上游的事**，把它判红是错判。认不出的落 null，不猜。"
         },
         "availability": {
           "$ref": "#/$defs/availability"

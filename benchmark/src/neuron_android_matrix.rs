@@ -1635,8 +1635,27 @@ pub fn static_status(
             available.push(f.clone());
         }
     }
+    // ⚠️ **加速档（后端 × 档位）可以额外声明** —— 这是**第三维**，加速开关目录
+    //    本身是全局的（`device=vulkan` 对 candle 是有效档位），所以「这个后端
+    //    有没有这一档」必须由**后端目录**说了算：
+    //    · `requires_feature`：这一档额外要哪个 Cargo 特性（CUDA 那一档要
+    //      `llamacpp-cuda`）⇒ ⇒ 它进「渠道缺 feature」的清单。
+    //    · `unavailable_on`：这一档在哪些平台上**结构性不成立**（llama.cpp 的
+    //      Vulkan 档在 Android 上不存在）⇒ ⇒ 该平台上这一格不是「缺权重」，
+    //      而是「这一档压根没有」。
+    let tier = backend.get("accel_tiers").and_then(|t| t.get(accel_id));
+
     let backend_features = backend.str_list("neuron_features");
-    let missing: Vec<String> = backend_features
+    let mut required: Vec<String> = backend_features.clone();
+    if let Some(f) = tier
+        .and_then(|t| t.get("requires_feature"))
+        .and_then(Json::as_str)
+    {
+        if !required.iter().any(|x| x == f) {
+            required.push(f.to_string());
+        }
+    }
+    let missing: Vec<String> = required
         .iter()
         .filter(|f| !available.contains(f))
         .cloned()
@@ -1653,6 +1672,29 @@ pub fn static_status(
             product_channel_ready: None,
             bench_only_features: None,
         };
+    }
+
+    // 这一档在**本平台**结构性不成立 ⇒ ⇒ 不许落到「缺权重」那一支
+    // （那一支会让人以为「权重到位就能跑」—— 而这一档压根不存在）。
+    if let Some(t) = tier {
+        if let Some(list) = t.get("unavailable_on").and_then(Json::as_array) {
+            if list.iter().any(|p| p.as_str() == Some(platform_id)) {
+                let status = t
+                    .get("status")
+                    .and_then(Json::as_str)
+                    .unwrap_or("not-on-android");
+                let reason = t
+                    .get("reason")
+                    .and_then(Json::as_str)
+                    .unwrap_or("该加速档在本平台结构性不成立（后端 × 档位 × 平台）");
+                return StaticStatus {
+                    status: status.to_string(),
+                    reason: reason.to_string(),
+                    product_channel_ready: None,
+                    bench_only_features: None,
+                };
+            }
+        }
     }
 
     let backend_id = backend.get("id").and_then(Json::as_str).unwrap_or("");

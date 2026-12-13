@@ -623,6 +623,63 @@ fn static_status_decision_table_is_pinned_in_order() {
     assert_eq!(st.status, "not-on-android");
     assert_eq!(st.reason, "FA 内核是 CUDA-only");
 
+    // ⓸bis：加速档**额外要一个 feature**（后端 × 档位）⇒ ⇒ 它进「渠道缺
+    //    feature」的清单（而不是只报后端自己那一个）。
+    let channel_with_llamacpp = synth(
+        r#"{"id":"mobile-android","neuron_features":["candle","litert","llamacpp"],"gpu_backend":null}"#,
+    );
+    let tiered = synth(
+        r#"{"id":"llamacpp","wiring_derived":"wired","neuron_features":["llamacpp"],"accel_tiers":{"device=cuda":{"requires_feature":"llamacpp-cuda"}}}"#,
+    );
+    let st = static_status(
+        &tiered,
+        "device=cuda",
+        &knobs,
+        &channel_desktop,
+        "windows",
+        "m",
+        "llm",
+        &no_weights,
+    );
+    assert_eq!(st.status, "not-in-channel");
+    assert_eq!(
+        st.reason,
+        "渠道 desktop-cpu 不含 neuron feature：llamacpp, llamacpp-cuda（要跑这一格得先出带这些 feature 的构建）"
+    );
+
+    // ⓸ter：加速档在**本平台**结构性不成立（后端 × 档位 × 平台）⇒ ⇒ 判
+    //    「这一档压根没有」，**不是**「缺权重」（那一支会让人以为权重到位就能跑）。
+    let tier_unavailable = synth(
+        r#"{"id":"llamacpp","wiring_derived":"wired","neuron_features":["llamacpp"],"accel_tiers":{"device=vulkan":{"unavailable_on":["android"],"status":"not-on-android","reason":"产物里没有 Vulkan 后端"}}}"#,
+    );
+    let st = static_status(
+        &tier_unavailable,
+        "device=vulkan",
+        &knobs,
+        &channel_with_llamacpp,
+        "android",
+        "m",
+        "llm",
+        &no_weights,
+    );
+    assert_eq!(st.status, "not-on-android");
+    assert_eq!(st.reason, "产物里没有 Vulkan 后端");
+    // ⚠️ 同一档在**别的平台**不触发这一支（那不是结构性不成立）。
+    let st = static_status(
+        &tier_unavailable,
+        "device=vulkan",
+        &knobs,
+        &channel_with_llamacpp,
+        "windows",
+        "m",
+        "llm",
+        &no_weights,
+    );
+    assert_ne!(
+        st.status, "not-on-android",
+        "只有声明了的平台才判这一档结构性不成立"
+    );
+
     // ⓹ windows：看本机模型库。
     let st = static_status(
         &candle,

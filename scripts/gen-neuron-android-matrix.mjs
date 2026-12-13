@@ -211,6 +211,32 @@ function renderDoc(matrix) {
     );
   }
   L.push('');
+  // ---- 实测过的 runtime-only 权重件（**不在登记面**）----
+  // ⚠️ 这一段回答「llama.cpp 那条腿**实测过哪些**权重件」—— 那条腿是
+  //    **按文件枚举**的（盘上有什么 GGUF 就能加载什么）⇒ ⇒ 实测跑过的件
+  //    **不在** supported.rs 的登记面里 ⇒ ⇒ 上面那些格子里看不到它们。
+  const weightItems = [];
+  for (const b of matrix.backends || []) {
+    for (const it of b.weight_items || []) weightItems.push(Object.assign({ backend: b.id }, it));
+  }
+  if (weightItems.length) {
+    L.push('## 实测过的 runtime-only 权重件（**不在登记面**）');
+    L.push('');
+    L.push('> ⚠️ 上面那些格是**按 ' + T + 'SupportedModel' + T + ' 登记的模型**推出来的；');
+    L.push('> 而 llama.cpp 那条腿是**按文件枚举**的 ⇒ ⇒ 真机跑过的 GGUF 权重件');
+    L.push('> **不在登记面里** ⇒ ⇒ 它们不会出现在上面的格子里 ⇒ ⇒ 这一段单独列。');
+    L.push('> 逐格读数与正确性判定在那一轮快照里（见「出处」列的 run 目录，仓内已跟踪）。');
+    L.push('');
+    L.push('| 后端 | 权重件 | 量化档 | 出处（那一轮快照） |');
+    L.push('|---|---|---|---|');
+    for (const it of weightItems) {
+      L.push(
+        '| ' + T + it.backend + T + ' | ' + T + it.id + T + ' | ' + T + (it.quantization || '—') + T + ' | ' +
+          T + (it.run || '—') + T + ' |'
+      );
+    }
+    L.push('');
+  }
   return L.join('\n');
 }
 
