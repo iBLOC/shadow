@@ -78,7 +78,7 @@ The split is **not** mechanical code movement — three of the four lobes need t
 1. `git mv telencephalon/src/visual_qa/* occipital-lobe/crates/occipital-lobe-server/src/`
 2. `git mv telencephalon/src/lobes/visual_qa.rs occipital-lobe/crates/occipital-lobe-agent/src/lib.rs` (rename)
 3. Update imports across telencephalon (path deps → workspace deps)
-4. Cut a v0.1.0 release of occipital-lobe; update telencephalon's Cargo.toml to depend on it
+4. Cut a v0.0.1 release of occipital-lobe; update telencephalon's Cargo.toml to depend on it
 
 ### 1.3 顶叶 (Parietal) → `iBLOC/parietal-lobe`
 

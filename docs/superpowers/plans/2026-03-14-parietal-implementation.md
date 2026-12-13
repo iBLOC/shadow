@@ -98,7 +98,7 @@ git commit -m "chore: add monorepo基础配置"
 ```json
 {
   "name": "@parietal/frontend",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -129,7 +129,7 @@ git commit -m "chore: add monorepo基础配置"
 ```toml
 [package]
 name = "parietal-backend"
-version = "0.1.0"
+version = "0.0.1"
 edition = "2021"
 
 [dependencies]

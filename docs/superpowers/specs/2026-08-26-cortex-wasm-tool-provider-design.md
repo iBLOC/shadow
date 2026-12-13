@@ -148,7 +148,7 @@ pub async fn register_wasm_tools(
 [package]
 name = "echo_tool"
 edition = "2024"
-version = "0.1.0"
+version = "0.0.1"
 
 [lib]
 crate-type = ["cdylib"]

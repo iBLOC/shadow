@@ -276,7 +276,7 @@ String appVersionInfo() {
 /// ## 形状
 ///
 ///     === Shadow Mobile Issue Report ===
-///     App: 1.0.0 (1) · android
+///     App: 0.0.1 (1) · android
 ///     Generated: 2026-12-05T22:40:00.000
 ///     Issues: 7 (errors 3 / warnings 4)
 ///
