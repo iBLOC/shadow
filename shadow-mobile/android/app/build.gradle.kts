@@ -19,30 +19,44 @@ plugins {
 // ══════════════════════════════════════════════════════════════════════════
 
 /**
- * **versionCode 地板** —— 严格递增。
+ * **构建地板** —— 本分支的 versionCode **不能低于**它。
  *
- * ⚠️ 已装的包是 **1**（debug 签名）⇒ ⇒ `adb install -r` 要求新包
- * **更高** ⇒ ⇒ 1 ⇒ 1 会被拒（INSTALL_FAILED_VERSION_DOWNGRADE）。
- * ⚠️ **每次发版都要把这个数往上抬** —— 它是「装得上」的那一格。
+ * ⚠️ **它是「构建期」的那道**：写在 `defaultConfig` 的 `require(...)` 里
+ *    ⇒ ⇒ 版本位被改小 ⇒ ⇒ **连 debug 包都编不出来**。
+ * ⚠️ **它不能高于本分支自己的 versionCode** ⇒ ⇒ 否则这条断言会**自己咬自己**
+ *    （构建期就红 ⇒ ⇒ 连 debug 包都出不来）。
+ *
+ * ⚠️ **为什么这里是 1**：本分支携带 **versionCode = 1**（家族第一个**正式**
+ *    发布）⇒ ⇒ 地板必须 **≤ 1** ⇒ ⇒ 地板自身不会把这一版咬死。
  */
-val minVersionCode = 2
+val minVersionCode = 1
 
 /**
- * **已发布版本** —— 设备上现装的包（**实测读数**，2026-12-13）：
- * versionCode=**2** / versionName=**0.0.1** / 证书 **`CN=Android Debug`**。
+ * **已正式发布的版本** —— 「发布地板」的基数。
  *
- * ⚠️ 它是「**发布地板**」的基数 —— 不是猜的，是从设备上读回来的。
+ * ⚠️ **口径（2026-12-13 用户裁决）**：**「已发布」只数正式签名的发布**。
+ *    设备上那个 debug 签名的 `0.0.1+2`（实测：versionCode=2 /
+ *    versionName=0.0.1 / 证书 `CN=Android Debug`）**从未作为正式发布发出去过**
+ *    ⇒ ⇒ **不计入** ⇒ ⇒ 家族第一个正式发布从 **0** 起算
+ *    ⇒ ⇒ 首个正式包携带 **versionCode = 1**（与版本名 `0.0.1` 起步一一对应）。
+ *
+ * ⚠️ **为什么这一格是 0 而不是 2**：「发布地板」要回答的是
+ *    「下一个**正式发布**版的 versionCode 至少是多少」
+ *    ⇒ ⇒ 基数必须是**正式发出去过的最大 versionCode**
+ *    ⇒ ⇒ 而那一个（debug 签名的 2）**没发出去过**。
  */
-val publishedVersionCode = 2
+val publishedVersionCode = 0
 
 /**
- * **发布地板** —— 必须**严格大于**已发布版本 ⇒ ⇒ **3**。
+ * **发布地板** —— 必须**严格大于**已正式发布的版本 ⇒ ⇒ **1**。
  *
- * ⚠️ **构建地板 ≠ 发布地板**：
- *   · `minVersionCode = 2` ⇒ ⇒ **本分支能构建**（断言在 defaultConfig）；
- *   · `minReleaseVersionCode = 3` ⇒ ⇒ **本分支不可发版**（断言在下面那道
- *     「发布地板」里，只在**真的要出 release 包**时才触发）。
- * ⇒ ⇒ 下一版 release **必须**先把 versionCode 抬到 **≥ 3**。
+ * ⚠️ **构建地板 ≤ 发布地板**：
+ *   · `minVersionCode = 1` ⇒ ⇒ **本分支能构建**（断言在 defaultConfig）；
+ *   · `minReleaseVersionCode = 1` ⇒ ⇒ 本分支的 versionCode=1 **刚好达标**
+ *     （断言在下面那道「发布地板」里，只在**真的要出 release 包**时才触发）。
+ * ⇒ ⇒ **这一版发出去之后** `publishedVersionCode` 才变成 **1**
+ *   ⇒ ⇒ 下一版的发布地板才是 **2**（versionCode 硬约束：
+ *   **≥ 已正式发布过的最大 versionCode + 1**）。
  */
 val minReleaseVersionCode = publishedVersionCode + 1
 
@@ -74,12 +88,34 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+/**
+ * **签名材料的取值** —— **环境变量优先**，properties 文件次之。
+ *
+ * ⚠️ **为什么要环境变量这一条**（2026-12-13，正式签名那一刀）：
+ *   CI 里的 keystore 来自 **secret** ⇒ ⇒ 口令**不能落成文件**
+ *   ⇒ ⇒ 只能用环境变量传进来。
+ *   本机则可用**仓外**（且被 .gitignore 挡住）的 properties 文件。
+ *
+ * ⚠️ **优先级：环境变量 > properties 文件** ⇒ ⇒ CI 的 secret 不会被
+ *   本机上的一份旧 properties 文件悄悄盖住。
+ *
+ * ⚠️ **四项缺一不可** —— 少任何一项 ⇒ ⇒ `hasReleaseKeystore=false`
+ *   ⇒ ⇒ release 构建**抛错**（**不回退 debug 签名**）。
+ */
+val releaseStoreFile = (System.getenv("SHADOW_KEYSTORE_FILE")
+    ?: keystoreProperties.getProperty("storeFile"))?.takeIf { it.isNotBlank() }
+val releaseStorePassword = (System.getenv("SHADOW_KEYSTORE_PASSWORD")
+    ?: keystoreProperties.getProperty("storePassword"))?.takeIf { it.isNotBlank() }
+val releaseKeyAlias = (System.getenv("SHADOW_KEY_ALIAS")
+    ?: keystoreProperties.getProperty("keyAlias"))?.takeIf { it.isNotBlank() }
+val releaseKeyPassword = (System.getenv("SHADOW_KEY_PASSWORD")
+    ?: keystoreProperties.getProperty("keyPassword"))?.takeIf { it.isNotBlank() }
+
 /** **正式签名材料齐了吗** —— 四项缺一不可。 */
-val hasReleaseKeystore = keystorePropertiesFile.exists()
-    && !keystoreProperties.getProperty("storeFile").isNullOrBlank()
-    && !keystoreProperties.getProperty("storePassword").isNullOrBlank()
-    && !keystoreProperties.getProperty("keyAlias").isNullOrBlank()
-    && !keystoreProperties.getProperty("keyPassword").isNullOrBlank()
+val hasReleaseKeystore = releaseStoreFile != null
+    && releaseStorePassword != null
+    && releaseKeyAlias != null
+    && releaseKeyPassword != null
 
 /**
  * **显式放行「debug 签名的 release 包」** —— 只给本机自测用。
@@ -216,10 +252,10 @@ android {
     signingConfigs {
         if (hasReleaseKeystore) {
             create("release") {
-                storeFile = file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword")
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
