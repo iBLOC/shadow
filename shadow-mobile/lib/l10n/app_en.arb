@@ -2125,5 +2125,165 @@
     "placeholders": {
       "reason": { "type": "String" }
     }
-  }
+  },
+    "legacyImportTitle": "Legacy data import",
+    "legacyImportDesc": "Bring the old com.ibloc.debug package’s call records, recordings and voiceprints into this app.",
+    "legacyImportNoBundle": "No migration bundle found",
+    "legacyImportDetected": "Bundle found: {records} call records · {recordings} recordings · {voiceprints} voiceprints",
+    "@legacyImportDetected": {
+      "placeholders": {
+        "records": {
+          "type": "int"
+        },
+        "recordings": {
+          "type": "int"
+        },
+        "voiceprints": {
+          "type": "int"
+        }
+      }
+    },
+    "legacyImportBundleHint": "Source: {package} ({version})",
+    "@legacyImportBundleHint": {
+      "placeholders": {
+        "package": {
+          "type": "String"
+        },
+        "version": {
+          "type": "String"
+        }
+      }
+    },
+    "legacyImportAction": "Import into this app",
+    "legacyImportActionDesc": "Copies the bundle into this app’s private storage. The old package is only read, never modified.",
+    "legacyImportRunning": "Importing…",
+    "legacyImportDone": "Imported {records} records · {recordings} recordings · {voiceprints} voiceprints\nReport: {path}",
+    "@legacyImportDone": {
+      "placeholders": {
+        "records": {
+          "type": "int"
+        },
+        "recordings": {
+          "type": "int"
+        },
+        "voiceprints": {
+          "type": "int"
+        },
+        "path": {
+          "type": "String"
+        }
+      }
+    },
+    "legacyImportClose": "Got it",
+    "legacyImportFailed": "Import failed: {reason}",
+    "@legacyImportFailed": {
+      "placeholders": {
+        "reason": {
+          "type": "String"
+        }
+      }
+    },
+    "legacyImportArchived": "Archived: {records} records · {recordings} recordings",
+    "@legacyImportArchived": {
+      "placeholders": {
+        "records": {
+          "type": "int"
+        },
+        "recordings": {
+          "type": "int"
+        }
+      }
+    },
+    "legacyImportArchivePath": "Archive: {path}",
+    "@legacyImportArchivePath": {
+      "placeholders": {
+        "path": {
+          "type": "String"
+        }
+      }
+    },
+    "legacyArchiveTitle": "Legacy data",
+    "legacyArchiveEmpty": "No legacy data imported yet",
+    "legacyArchiveRecordLine": "{time} · {direction} · {transcript} · {recordings} recordings",
+    "@legacyArchiveRecordLine": {
+      "placeholders": {
+        "time": {
+          "type": "String"
+        },
+        "direction": {
+          "type": "String"
+        },
+        "transcript": {
+          "type": "String"
+        },
+        "recordings": {
+          "type": "int"
+        }
+      }
+    },
+    "legacyArchiveNoTranscript": "(no transcript)",
+    "legacyArchiveFieldNumber": "Number: {number}",
+    "@legacyArchiveFieldNumber": {
+      "placeholders": {
+        "number": {
+          "type": "String"
+        }
+      }
+    },
+    "legacyArchiveFieldTime": "Time: {time}",
+    "@legacyArchiveFieldTime": {
+      "placeholders": {
+        "time": {
+          "type": "String"
+        }
+      }
+    },
+    "legacyArchiveFieldDirection": "Direction: {direction}",
+    "@legacyArchiveFieldDirection": {
+      "placeholders": {
+        "direction": {
+          "type": "String"
+        }
+      }
+    },
+    "legacyArchiveFieldStatus": "Status: {status}",
+    "@legacyArchiveFieldStatus": {
+      "placeholders": {
+        "status": {
+          "type": "String"
+        }
+      }
+    },
+    "legacyArchiveFieldRecordings": "Recordings: {count}",
+    "@legacyArchiveFieldRecordings": {
+      "placeholders": {
+        "count": {
+          "type": "int"
+        }
+      }
+    },
+    "legacyArchiveFieldVerdict": "Verdict: {category} (risk {score}) — {reason}",
+    "@legacyArchiveFieldVerdict": {
+      "placeholders": {
+        "category": {
+          "type": "String"
+        },
+        "score": {
+          "type": "int"
+        },
+        "reason": {
+          "type": "String"
+        }
+      }
+    },
+    "legacyArchiveVerdictPlaceholder": "This verdict was a placeholder in the old package, not a real verdict.",
+    "legacyArchiveFieldTranscript": "Transcript",
+    "legacyImportArchiveDamaged": "Archive is incomplete: {reason}",
+    "@legacyImportArchiveDamaged": {
+      "placeholders": {
+        "reason": {
+          "type": "String"
+        }
+      }
+    }
 }

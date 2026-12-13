@@ -2021,5 +2021,165 @@
     "placeholders": {
       "reason": { "type": "String" }
     }
-  }
+  },
+    "legacyImportTitle": "旧版数据迁移",
+    "legacyImportDesc": "把旧包 com.ibloc.debug 的通话记录、录音与声纹搬进本包。",
+    "legacyImportNoBundle": "没有检测到迁移包",
+    "legacyImportDetected": "检测到迁移包：{records} 条通话记录 · {recordings} 段录音 · {voiceprints} 条声纹",
+    "@legacyImportDetected": {
+      "placeholders": {
+        "records": {
+          "type": "int"
+        },
+        "recordings": {
+          "type": "int"
+        },
+        "voiceprints": {
+          "type": "int"
+        }
+      }
+    },
+    "legacyImportBundleHint": "来源：{package}（{version}）",
+    "@legacyImportBundleHint": {
+      "placeholders": {
+        "package": {
+          "type": "String"
+        },
+        "version": {
+          "type": "String"
+        }
+      }
+    },
+    "legacyImportAction": "导入到本机",
+    "legacyImportActionDesc": "把迁移包复制进本包的私有目录；旧包只读，绝不改动。",
+    "legacyImportRunning": "正在导入…",
+    "legacyImportDone": "已导入 {records} 条记录 · {recordings} 段录音 · {voiceprints} 条声纹\n报告：{path}",
+    "@legacyImportDone": {
+      "placeholders": {
+        "records": {
+          "type": "int"
+        },
+        "recordings": {
+          "type": "int"
+        },
+        "voiceprints": {
+          "type": "int"
+        },
+        "path": {
+          "type": "String"
+        }
+      }
+    },
+    "legacyImportClose": "知道了",
+    "legacyImportFailed": "导入失败：{reason}",
+    "@legacyImportFailed": {
+      "placeholders": {
+        "reason": {
+          "type": "String"
+        }
+      }
+    },
+    "legacyImportArchived": "已归档：{records} 条记录 · {recordings} 段录音",
+    "@legacyImportArchived": {
+      "placeholders": {
+        "records": {
+          "type": "int"
+        },
+        "recordings": {
+          "type": "int"
+        }
+      }
+    },
+    "legacyImportArchivePath": "归档位置：{path}",
+    "@legacyImportArchivePath": {
+      "placeholders": {
+        "path": {
+          "type": "String"
+        }
+      }
+    },
+    "legacyArchiveTitle": "旧版数据",
+    "legacyArchiveEmpty": "还没有导入过旧版数据",
+    "legacyArchiveRecordLine": "{time} · {direction} · {transcript} · {recordings} 段录音",
+    "@legacyArchiveRecordLine": {
+      "placeholders": {
+        "time": {
+          "type": "String"
+        },
+        "direction": {
+          "type": "String"
+        },
+        "transcript": {
+          "type": "String"
+        },
+        "recordings": {
+          "type": "int"
+        }
+      }
+    },
+    "legacyArchiveNoTranscript": "（无转写）",
+    "legacyArchiveFieldNumber": "号码：{number}",
+    "@legacyArchiveFieldNumber": {
+      "placeholders": {
+        "number": {
+          "type": "String"
+        }
+      }
+    },
+    "legacyArchiveFieldTime": "时间：{time}",
+    "@legacyArchiveFieldTime": {
+      "placeholders": {
+        "time": {
+          "type": "String"
+        }
+      }
+    },
+    "legacyArchiveFieldDirection": "方向：{direction}",
+    "@legacyArchiveFieldDirection": {
+      "placeholders": {
+        "direction": {
+          "type": "String"
+        }
+      }
+    },
+    "legacyArchiveFieldStatus": "状态：{status}",
+    "@legacyArchiveFieldStatus": {
+      "placeholders": {
+        "status": {
+          "type": "String"
+        }
+      }
+    },
+    "legacyArchiveFieldRecordings": "录音：{count} 段",
+    "@legacyArchiveFieldRecordings": {
+      "placeholders": {
+        "count": {
+          "type": "int"
+        }
+      }
+    },
+    "legacyArchiveFieldVerdict": "判定：{category}（风险 {score}）· {reason}",
+    "@legacyArchiveFieldVerdict": {
+      "placeholders": {
+        "category": {
+          "type": "String"
+        },
+        "score": {
+          "type": "int"
+        },
+        "reason": {
+          "type": "String"
+        }
+      }
+    },
+    "legacyArchiveVerdictPlaceholder": "这条判定在旧包里是占位（“正在分析...”），不是真判定。",
+    "legacyArchiveFieldTranscript": "转写",
+    "legacyImportArchiveDamaged": "归档不完整：{reason}",
+    "@legacyImportArchiveDamaged": {
+      "placeholders": {
+        "reason": {
+          "type": "String"
+        }
+      }
+    }
 }

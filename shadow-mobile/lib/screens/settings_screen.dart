@@ -18,6 +18,7 @@ import '../widgets/settings/astryx_controls.dart';
 import '../widgets/settings/appearance_section.dart';
 import '../widgets/settings/background_run_settings_group.dart';
 import '../widgets/settings/capability_grants_section.dart';
+import '../widgets/settings/legacy_import_section.dart';
 import '../widgets/settings/memory_storage_section.dart';
 import '../widgets/settings/memory_retention_section.dart';
 import '../widgets/settings/memory_reset_section.dart';
@@ -299,6 +300,25 @@ class SettingsScreen extends ConsumerWidget {
                   description: l10n.settingsGroupCapabilitiesDesc,
                   children: const [
                     SettingsBlock(children: [CapabilityGrantsSection()]),
+                  ],
+                ),
+              ],
+            ),
+
+            // ── ⑥ 旧版数据迁移 ─────────────────────────────────────
+            //
+            // ⚠️ **旧包（com.ibloc.debug）的本地数据搬进本包** —— 这一格是
+            // **手动**触发的，不在首启自动做 ⇒ ⇒ 首启（建身份密钥、建会话
+            // 存储）与迁移**分成两拍** ⇒ ⇒ 「导进去的东西会不会被首启冲掉」
+            // 这件事**结构上就没有**。
+            _Section(
+              children: [
+                SettingsGroup(
+                  title: l10n.legacyImportTitle,
+                  icon: Icons.download_for_offline_outlined,
+                  description: l10n.legacyImportDesc,
+                  children: const [
+                    LegacyImportSection(),
                   ],
                 ),
               ],

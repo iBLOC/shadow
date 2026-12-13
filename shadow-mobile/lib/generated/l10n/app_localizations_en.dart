@@ -3815,4 +3815,123 @@ class AppLocalizationsEn extends AppLocalizations {
   String voiceprintFailed(String reason) {
     return 'Failed: $reason';
   }
+
+  @override
+  String get legacyImportTitle => 'Legacy data import';
+
+  @override
+  String get legacyImportDesc =>
+      'Bring the old com.ibloc.debug package’s call records, recordings and voiceprints into this app.';
+
+  @override
+  String get legacyImportNoBundle => 'No migration bundle found';
+
+  @override
+  String legacyImportDetected(int records, int recordings, int voiceprints) {
+    return 'Bundle found: $records call records · $recordings recordings · $voiceprints voiceprints';
+  }
+
+  @override
+  String legacyImportBundleHint(String package, String version) {
+    return 'Source: $package ($version)';
+  }
+
+  @override
+  String get legacyImportAction => 'Import into this app';
+
+  @override
+  String get legacyImportActionDesc =>
+      'Copies the bundle into this app’s private storage. The old package is only read, never modified.';
+
+  @override
+  String get legacyImportRunning => 'Importing…';
+
+  @override
+  String legacyImportDone(
+    int records,
+    int recordings,
+    int voiceprints,
+    String path,
+  ) {
+    return 'Imported $records records · $recordings recordings · $voiceprints voiceprints\nReport: $path';
+  }
+
+  @override
+  String get legacyImportClose => 'Got it';
+
+  @override
+  String legacyImportFailed(String reason) {
+    return 'Import failed: $reason';
+  }
+
+  @override
+  String legacyImportArchived(int records, int recordings) {
+    return 'Archived: $records records · $recordings recordings';
+  }
+
+  @override
+  String legacyImportArchivePath(String path) {
+    return 'Archive: $path';
+  }
+
+  @override
+  String get legacyArchiveTitle => 'Legacy data';
+
+  @override
+  String get legacyArchiveEmpty => 'No legacy data imported yet';
+
+  @override
+  String legacyArchiveRecordLine(
+    String time,
+    String direction,
+    String transcript,
+    int recordings,
+  ) {
+    return '$time · $direction · $transcript · $recordings recordings';
+  }
+
+  @override
+  String get legacyArchiveNoTranscript => '(no transcript)';
+
+  @override
+  String legacyArchiveFieldNumber(String number) {
+    return 'Number: $number';
+  }
+
+  @override
+  String legacyArchiveFieldTime(String time) {
+    return 'Time: $time';
+  }
+
+  @override
+  String legacyArchiveFieldDirection(String direction) {
+    return 'Direction: $direction';
+  }
+
+  @override
+  String legacyArchiveFieldStatus(String status) {
+    return 'Status: $status';
+  }
+
+  @override
+  String legacyArchiveFieldRecordings(int count) {
+    return 'Recordings: $count';
+  }
+
+  @override
+  String legacyArchiveFieldVerdict(String category, int score, String reason) {
+    return 'Verdict: $category (risk $score) — $reason';
+  }
+
+  @override
+  String get legacyArchiveVerdictPlaceholder =>
+      'This verdict was a placeholder in the old package, not a real verdict.';
+
+  @override
+  String get legacyArchiveFieldTranscript => 'Transcript';
+
+  @override
+  String legacyImportArchiveDamaged(String reason) {
+    return 'Archive is incomplete: $reason';
+  }
 }
