@@ -1,0 +1,180 @@
+name: Family Version Align
+
+# ⚠️ **它守的是什么** —— 家族各仓的**版本位** ＋ **v0.0.1 标签**
+#   （家族版本规范 §2／§3／§5／§6.3 登记的那道缺口）。
+#
+#   ⚠️ **为什么单独成文件**（与 unwired-gates.yml／capability-wording-cross-repo.yml 同理）：
+#      ci.yml 是**共享文件**（并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ 接线面**零共享**。
+#
+#   ⚠️ **家族根怎么算**：actions/checkout 把 shadow 检到 `$GITHUB_WORKSPACE/shadow`，
+#      兄弟仓检到 `$GITHUB_WORKSPACE/<仓名>` ⇒ ⇒ 闸的「家族根 ＝ shadow 仓根的上一级」
+#      正好就是 `$GITHUB_WORKSPACE` ✔（闸里那条定位规则就是按这个形状写的）。
+#
+#   ⚠️ **浅克隆**：actions/checkout 默认 depth 1 ⇒ ⇒ **不取标签** ⇒ ⇒ 那一格「标签在不在」
+#      会**判不了**（不是「没有标签」）⇒ ⇒ 所以下面先把标签取下来。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  family-version-align:
+    name: Family Version Align
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # ⚠️ 兄弟仓是**私有仓** ⇒ ⇒ 默认 GITHUB_TOKEN 检不出来 ⇒ ⇒ 走 IBLOC_TOKEN。
+      # ⚠️ secrets 不能直接用在 step 的 `if:` 里（平台限制）⇒ ⇒ 映射到作业级 env。
+      IBLOC_TOKEN: ${{ secrets.IBLOC_TOKEN }}
+    steps:
+      # ⚠️ 判读落盘路径（**仓外**）—— 落在仓根会污染被测面（顶层对账闸会当场判红）。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ token 缺失**不硬失败** ⇒ ⇒ 闸自己报「判不了」（退出码 2）
+      #    ⇒ ⇒ 「读不到」既不伪装成「有问题」，也不伪装成「绿」。
+      - name: Require cross-repo token
+        run: |
+          if [ -z "$IBLOC_TOKEN" ]; then
+            echo "::warning::secrets.IBLOC_TOKEN is not configured ⇒ ⇒ 家族各仓检不出来 ⇒ ⇒ 闸报「判不了」（退出码 2）⇒ ⇒ 那一格没验成。"
+          else
+            echo "IBLOC_TOKEN 在位 ⇒ ⇒ 家族各仓能真判。"
+          fi
+
+      - name: Checkout neuron（neuron）
+        if: ${{ env.IBLOC_TOKEN != '' }}
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/neuron
+          path: neuron
+          token: ${{ env.IBLOC_TOKEN }}
+
+      - name: Checkout synapse（synapse）
+        if: ${{ env.IBLOC_TOKEN != '' }}
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/synapse
+          path: synapse
+          token: ${{ env.IBLOC_TOKEN }}
+
+      - name: Checkout encephalon（端脑仓（大脑仓））
+        if: ${{ env.IBLOC_TOKEN != '' }}
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/encephalon
+          path: encephalon
+          token: ${{ env.IBLOC_TOKEN }}
+
+      - name: Checkout ziti-rust（v2 线路层那个仓）
+        if: ${{ env.IBLOC_TOKEN != '' }}
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/ziti-rust
+          path: ziti-rust
+          token: ${{ env.IBLOC_TOKEN }}
+
+      - name: Checkout hippocampus（海马体）
+        if: ${{ env.IBLOC_TOKEN != '' }}
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/hippocampus
+          path: hippocampus
+          token: ${{ env.IBLOC_TOKEN }}
+
+      - name: Checkout diencephalon（间脑）
+        if: ${{ env.IBLOC_TOKEN != '' }}
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/diencephalon
+          path: diencephalon
+          token: ${{ env.IBLOC_TOKEN }}
+
+      - name: Checkout prefrontal（前额叶）
+        if: ${{ env.IBLOC_TOKEN != '' }}
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/prefrontal
+          path: prefrontal
+          token: ${{ env.IBLOC_TOKEN }}
+
+      - name: Checkout occipital（枕叶）
+        if: ${{ env.IBLOC_TOKEN != '' }}
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/occipital
+          path: occipital
+          token: ${{ env.IBLOC_TOKEN }}
+
+      - name: Checkout parietal（顶叶）
+        if: ${{ env.IBLOC_TOKEN != '' }}
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/parietal
+          path: parietal
+          token: ${{ env.IBLOC_TOKEN }}
+
+      - name: Checkout temporal（颞叶）
+        if: ${{ env.IBLOC_TOKEN != '' }}
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/temporal
+          path: temporal
+          token: ${{ env.IBLOC_TOKEN }}
+
+      - name: Checkout amygdala（杏仁核）
+        if: ${{ env.IBLOC_TOKEN != '' }}
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/amygdala
+          path: amygdala
+          token: ${{ env.IBLOC_TOKEN }}
+
+      - name: Checkout hengjian（恒剑）
+        if: ${{ env.IBLOC_TOKEN != '' }}
+        uses: actions/checkout@v7
+        with:
+          repository: iBLOC/hengjian
+          path: hengjian
+          token: ${{ env.IBLOC_TOKEN }}
+      # ⚠️ **把标签与默认分支的 refs 也取下来** ——
+      #    ① actions/checkout 默认 depth 1 ⇒ ⇒ 不取标签；
+      #    ② PR 检出里只有 merge ref ⇒ ⇒ 没有 refs/heads/<默认分支>。
+      #    ⚠️ 凭据在 .git/config 里（actions/checkout 留的）⇒ ⇒ 命令行里**不出现 token**。
+      - name: 取各仓的标签与默认分支 refs
+        run: |
+          for d in shadow neuron synapse encephalon ziti-rust hippocampus diencephalon prefrontal occipital parietal temporal amygdala hengjian; do
+            [ -d "$d/.git" ] || continue
+            git -C "$d" fetch --no-tags --depth 1 origin '+refs/heads/*:refs/remotes/origin/*' || echo "::warning::$d 的分支 refs 没取下来。"
+            git -C "$d" fetch --tags --depth 1 origin || echo "::warning::$d 的标签没取下来。"
+            git -C "$d" remote set-head origin --auto || true
+          done
+
+      # ⚠️ **两步都要跑** —— 判据自检（证明这道闸**真的会红**）＋ 真判。
+      # ⚠️ 真判走 run-gate-once（不 --strict）⇒ ⇒ 「判不了」（退出码 2）**不当红**。
+      - name: 家族版本位对账（真判）
+        run: node scripts/run-gate-once.mjs scripts/check-family-version-align.mjs
+
+      - name: 家族版本位对账（自检）
+        run: node scripts/check-family-version-align.mjs --self-test
+
+      # ⚠️ 收尾：把这一盏灯「绿得有多真」写出来（真判 N ｜ 判不了 K ｜ 红 M）。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report

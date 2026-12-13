@@ -266,7 +266,9 @@ neuron `1829b7f` 与 synapse `9149c7d` 落的那天主线还没长出后来的�
   ⇒ ⇒ **crates.io 那一条退出判据链**（它只是备查项，§7）。
 - **人**：§4 表是**唯一事实源** ⇒ ⇒ 谁改了版本位，谁负责回来改这张表。
 
-### 6.3 ⚠️ 缺口（登记为待办，本刀不建）
+### 6.3 ✅ 缺口已补（2026-12-13 晚：已建 `scripts/check-family-version-align.mjs`）
+
+（销账记录见本节末的 **§6.3.1**）
 
 **今天没有任何一道闸做「家族各仓版本位互相对账」。** ⇒ ⇒ 一个仓偷偷把版本号改成 0.2.0，
 没有任何东西会红 ⇒ ⇒ §2 的「同步」纪律**只靠人记**。
@@ -284,6 +286,36 @@ neuron `1829b7f` 与 synapse `9149c7d` 落的那天主线还没长出后来的�
 
 ⚠️ 这道闸**跨仓** ⇒ ⇒ 得像 `scripts/check-legacy-residue-all.mjs` 那样处理
 「兄弟仓不在位 ⇒ 判不了（退出码 2）而不是判红」。
+
+---
+
+#### ✅ 销账（2026-12-13 23:0x）：那道闸已经建出来了
+
+**落点**：`scripts/check-family-version-align.mjs`（分支 `feat/family-version-align-gate-20261213`）。
+
+**它判什么（与上面 7 条的对应）**：
+
+| §6.3 的那一条 | 闸里对应的那一格 | 读哪里 |
+|---|---|---|
+| ① 每个仓的 version 位 | B 段 | Rust 仓根 `Cargo.toml` ＋ **workspace 成员包**（含 `version.workspace = true` 继承 ＋ `members = ["crates/*"]` 通配）；**§4.1 里那两个不是 workspace 成员的家族包**（`synapse/templates/agent` 的 my-agent、`prefrontal/agents/github_search` 的 github-search-agent）⇒ ⇒ 闸里**显式点名**；shadow 桌面端 `tauri.conf.json`／`src-tauri/Cargo.toml`／`package.json`；移动端 `pubspec.yaml` 的 versionName |
+| ② 与「主线实读」比对 | B 段 | ⚠️ **不读 §4 的快照** ⇒ ⇒ 逐仓**实读**默认分支 HEAD 上的清单 ⇒ ⇒ §4 过期了不会让闸说谎（**表是账，闸是尺**） |
+| ③ 「待归一」还写着旧号 ⇒ ⇒ 判红 | B 段 | 版本位 ≠ `0.0.1` ⇒ ⇒ 判红（§2 口径） |
+| ④ 第三方谱系不许被归一 | E 段 | 例外仓 `lance-graph`：**任何一个**包的版本位变成 `0.0.1` ⇒ ⇒ 判红 |
+| ⑤ 桌面端三处一致 | B 段 | 三处版本位必须互相一致 |
+| ⑥ 版本位 ↔ GitHub 标签 | D 段 | `git for-each-ref refs/tags/v0.0.1` ⇒ ⇒ **存在 ＋ annotated ＋ peeled ＝ 默认分支 HEAD ＋ 已推上 origin** |
+| ⑦ crates.io 占用名单 | — | ⚠️ **本闸不判**（§7 已降级为备录）⇒ ⇒ **这一条仍然没有闸**（将来真要上 crates.io 时再拍板） |
+
+**另外补了三条 §6.3 没写的**：
+· **清单不许过期**（A 段）：家族根下每个顶层目录都得有归属（纳入／例外）⇒ ⇒ 新仓长出来 ⇒ ⇒ 判红；
+· **工作树 ↔ 默认分支一致**（B 段）：版本位改了没提交 ⇒ ⇒ 判红；
+· **「release 版不得删除用户数据」有没有闸覆盖**（F 段）：`scripts/check-desktop-installer-data-safety.mjs`
+  不在位／碰不到那几处 ⇒ ⇒ 判红（**缺口登记**，不许假装有）。
+
+⚠️ **例外仓清单（12 个，闸里显式写明为什么）**：mcp-wasm（大脑功能，不建仓不推远端不切标签）／
+mirage（数字人线未合主线）／lance-graph（第三方谱系）／agent-memory-benchmark／resonance／
+ibloc-hr-agent／ibloc-hr-tools（第三方与工具仓）／hippo-base／hippo-iso／synapse-wip（linked worktree，
+同一仓不重复计）／bench-tools／synapse-wt-android-tls-20261213（不是 git 仓）。
+⇒ ⇒ **例外不是免检**：每条都带一个**可核的前提**（前提变了 ⇒ ⇒ 判红）。
 
 ---
 
