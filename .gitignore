@@ -28,6 +28,7 @@ Cargo.lock
 *.apk
 *.aab
 .gradle/
+.kotlin/
 *.jar
 # ⚠️ gradle wrapper 的 jar **要入库**（v2.9 销债）—— CI 的 mobile-test 跑
 #    `./gradlew :app:testDebugUnitTest`，wrapper 不入库它永远 exit 127。
@@ -42,6 +43,12 @@ Cargo.lock
 #    docs/superpowers/architecture/2026-12-13-release-data-safety.md
 key.properties
 *.keystore.properties
+# ⚠️ **正式签名的口令文件**（2026-12-13）—— storePassword / keyPassword
+#    ⇒ ⇒ 绝对不入 git。本机的正式材料放在**仓外**
+#    （C:\Users\87462\.ibloc-signing\），CI 走 secret + 环境变量。
+*.jks.pass
+*.pass
+shadow-release.properties
 
 # iOS
 *.ipa
