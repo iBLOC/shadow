@@ -63,14 +63,28 @@ const DOC = 'docs/superpowers/architecture/2026-12-13-release-data-safety.md';
 /**
  * **设备实测读数**（2026-12-13，从真机取回）—— 设备上现装的包。
  *
- * ⚠️ 它是「发布地板」的基数 ⇒ ⇒ **不许**改成猜的数。
+ * ⚠️ **口径（2026-12-13 用户裁决）**：**「已发布」只数正式签名的发布**。
+ *    设备上那个 debug 签名的 `0.0.1+2` **从未作为正式发布发出去过**
+ *    ⇒ ⇒ **不计入** ⇒ ⇒ 家族第一个正式发布从 **0** 起算
+ *    ⇒ ⇒ 首个正式包携带 **versionCode = 1**。
+ *
+ * ⚠️ **为什么这一格是 0 而不是 2**：「发布地板」要回答的是
+ *    「下一个**正式发布**版的 versionCode 至少是多少」
+ *    ⇒ ⇒ 基数必须是**正式发出去过的最大 versionCode**
+ *    ⇒ ⇒ 而那一个（debug 签名的 2）**没发出去过**。
  */
-const PUBLISHED_VERSION_CODE = 2;
+const PUBLISHED_VERSION_CODE = 0;
 const PUBLISHED_VERSION_NAME = '0.0.1';
 const PUBLISHED_CERT_CN = 'CN=Android Debug';
 
-/** **另一支的版本位** —— build/release-0.0.1-20261213 那一支改成的值。 */
-const SIBLING_VERSION = '0.0.1+2';
+/**
+ * **本分支的版本位** —— 首个**正式**发布：版本名 `0.0.1` ↔ versionCode `1`。
+ *
+ * ⚠️ **版本名与 versionCode 起步一一对应**（0.0.1 ↔ 1）⇒ ⇒ 此后两者都递增。
+ * ⚠️ **versionCode 的硬约束是「≥ 已正式发布过的最大 versionCode + 1」**
+ *    ⇒ ⇒ 这一版发出去后，`publishedVersionCode` 才变成 1、下一版地板才是 2。
+ */
+const SIBLING_VERSION = '0.0.1+1';
 
 /**
  * **过度承诺的主体** —— 这句话出现时，**必须**在同一行里说明它是过度承诺。
@@ -283,9 +297,18 @@ if (pubspec === null) {
   if (m) {
     pubVc = Number(m[2]);
     judge(m[1] + '+' + m[2] === SIBLING_VERSION,
-      '版本位与 build/release-0.0.1-20261213 那一支**逐字相同**（' + SIBLING_VERSION + '）⇒ ⇒ 合并不冲突',
-      '版本位与那一支**不一致**（现在是 ' + m[1] + '+' + m[2] + '，那一支是 ' + SIBLING_VERSION +
+      '版本位与本分支的正式发布口径**逐字相同**（' + SIBLING_VERSION + '）⇒ ⇒ 合并不冲突',
+      '版本位与本分支的正式发布口径**不一致**（现在是 ' + m[1] + '+' + m[2] + '，口径是 ' + SIBLING_VERSION +
         '）⇒ ⇒ 两边改的是**同一行**⇒ ⇒ 合并必文本冲突。');
+    // ⚠️ **版本位必须满足发布地板**（2026-12-13 新增）——
+    //    硬约束：**versionCode ≥ 已正式发布过的最大 versionCode + 1**。
+    //    ⚠️ 这一条**独立于**「逐字相同」那一条 ⇒ ⇒ 就算有人把版本位改小了，
+    //    闸也**照样红** ⇒ ⇒ 「忘了抬版本 ⇒ ⇒ 发出去的包装不上」那一族被挡住。
+    const floorForVersion = PUBLISHED_VERSION_CODE + 1;
+    judge(pubVc >= floorForVersion,
+      '版本位满足发布地板（versionCode=' + pubVc + ' ≥ 已正式发布 ' + PUBLISHED_VERSION_CODE + ' ＋ 1）',
+      '版本位 **低于**发布地板（versionCode=' + pubVc + ' < ' + floorForVersion +
+        '）⇒ ⇒ 这一版不满足「≥ 已正式发布过的最大 versionCode + 1」⇒ ⇒ 发不出去。');
   }
 }
 
@@ -322,9 +345,18 @@ if (gradle === null) {
     '发布地板 ＝ 已发布版本 ＋ 1（minReleaseVersionCode=' + minReleaseVc + '）',
     '发布地板没有写成「已发布 ＋ 1」⇒ ⇒ 下一版的 versionCode 下限算不准。');
 
-  judge(minVc !== null && minReleaseVc !== null && minVc < minReleaseVc,
-    '两个地板是**分开的**（构建地板 ' + minVc + ' < 发布地板 ' + minReleaseVc + '）',
-    '构建地板与发布地板**重合**了（' + minVc + ' vs ' + minReleaseVc + '）⇒ ⇒ 「能构建」被当成了「能发版」。');
+  // ⚠️ **口径（2026-12-13 用户裁决后订正）**：两个地板的关系是
+  //    **「构建地板 ≤ 发布地板」**，**不是**「必须严格小于」。
+  //    ⇒ ⇒ 理由：**家族第一个正式发布是 versionCode=1**
+  //    ⇒ ⇒ 两个地板在这一版**必然相等**（都是 1）
+  //    ⇒ ⇒ 「严格小于」那条断言在首个正式版上**永远红** ⇒ ⇒ 那是**假红**。
+  //    ⚠️ 真正要挡的是**倒挂**：构建地板高于发布地板 ⇒ ⇒ 那说明
+  //    「能构建」的门比「能发版」的门还高 ⇒ ⇒ 口径写反了。
+  judge(minVc !== null && minReleaseVc !== null && minVc <= minReleaseVc,
+    '两个地板没有倒挂（构建地板 ' + minVc + ' ≤ 发布地板 ' + minReleaseVc +
+      '）⇒ ⇒ 「能构建」的门不高于「能发版」的门',
+    '构建地板**高于**发布地板（' + minVc + ' > ' + minReleaseVc +
+      '）⇒ ⇒ 口径写反了（「能构建」的门比「能发版」的门还高）。');
 
   judge(/flutter\.versionCode\s*<\s*minReleaseVersionCode/.test(gateBlock) && /throw GradleException/.test(gateBlock),
     '发布地板的 versionCode 断言**可执行**（出 release 包时 throw）',
@@ -514,8 +546,8 @@ function makeFixture(root) {
     '    id("com.android.application")',
     '}',
     '',
-    'val minVersionCode = 2',
-    'val publishedVersionCode = 2',
+    'val minVersionCode = 1',
+    'val publishedVersionCode = 0',
     'val minReleaseVersionCode = publishedVersionCode + 1',
     '',
     'val keystorePropertiesFile = project.file(',
@@ -623,8 +655,18 @@ function selfTest() {
     const floorRoot = makeFixture(join(dir, 'floor'));
     const gp = join(floorRoot, GRADLE);
     writeFileSync(gp, readFileSync(gp, 'utf8').replace(
-      'val publishedVersionCode = 2', 'val publishedVersionCode = 9'), 'utf8');
+      'val publishedVersionCode = 0', 'val publishedVersionCode = 9'), 'utf8');
     cases.push({ name: '发布地板的基数被改 ⇒ 退出码 1', root: floorRoot, want: 1 });
+
+    // ⚠️ **新加一例（2026-12-13）**：版本位被改小 ⇒ ⇒ 也必须红。
+    //    理由：**发布地板的基数被改成 0 之后**，若版本位仍停在 0（< 1）
+    //    ⇒ ⇒ 那一版就**不满足**「≥ 已正式发布过的最大 versionCode + 1」
+    //    ⇒ ⇒ 这正是「忘了抬版本 ⇒ ⇒ 发出去的包装不上」那一族。
+    const lowVcRoot = makeFixture(join(dir, 'lowvc'));
+    writeFileSync(join(lowVcRoot, PUBSPEC),
+      readFileSync(join(lowVcRoot, PUBSPEC), 'utf8').replace(
+        'version: ' + SIBLING_VERSION, 'version: 0.0.1+0'), 'utf8');
+    cases.push({ name: '版本位低于发布地板 ⇒ 退出码 1', root: lowVcRoot, want: 1 });
 
     cases.push({ name: '输入不在位 ⇒ 退出码 2（判不了）', root: join(dir, 'nope'), want: 2 });
 

@@ -202,14 +202,34 @@ Rust 侧命令：`data_root_migrate(legacy_root)`（`shadow-desktop/src-tauri/sr
 | 安装时间 | `firstInstallTime=2026-12-07` |
 
 ⚠️ **「已装的包是 versionCode 1」是旧读数**（第一版写它时设备上还是 1）
-⇒ ⇒ 现在设备上是 **2** ⇒ ⇒ 下一版 release 的 versionCode **必须 ≥ 3**。
+⇒ ⇒ 现在设备上是 **2**。
 
-**versionName 必须与 `build/release-0.0.1-20261213` 那一支逐字相同**
+**两条版本位口径（2026-12-13 用户裁决）**
 
-* 那一支把 master 的 `1.0.0+1` 改成 **`0.0.1+2`**（只改这一行）；
-* 本刀也改成 **`0.0.1+2`** ⇒ ⇒ 两边**改成了同一个值** ⇒ ⇒ git 三方合并
-  **不冲突**；
-* ⚠️ **上一版写的「本刀不碰 versionName ⇒ ⇒ 两边不撞」是错的** ⇒ ⇒ 两边
+**① 版本名与 versionCode 起步一一对应（0.0.1 ↔ 1），此后两者都递增。**
+
+* 家族第一个**正式**发布是 **0.0.1** ⇒ ⇒ 它的 versionCode 就是 **1**；
+* 这**不是**「从设备上那个 2 往上加」⇒ ⇒ 那一支另说（见下）。
+
+**② debug 签名的包**不占发布地板** —— 硬约束是：
+
+> **versionCode ≥ 已正式发布过的最大 versionCode + 1**
+
+* 设备上那个 debug 签名的 `0.0.1+2` **从未作为正式发布发出去过**
+  ⇒ ⇒ **不计入**「已发布」⇒ ⇒ 基数是 **0** ⇒ ⇒ 首个正式包的 versionCode
+  **= 1**；
+* **这一版发出去之后**，`publishedVersionCode` 才变成 **1**
+  ⇒ ⇒ **下一版**的发布地板才是 **2**（versionCode 必须 ≥ 2）。
+
+⚠️ **换签名这一轮为什么会连带清掉设备端数据**：正式签名 ≠ debug 签名 ⇒ ⇒
+`adb install -r` 必然 **`INSTALL_FAILED_UPDATE_INCOMPATIBLE`** ⇒ ⇒ 必须先
+卸载 ⇒ ⇒ 卸载清掉 `/data/data/com.ibloc.shadow` ⇒ ⇒ 设备端记忆／身份／密钥
+一次性清空（这一轮用户明确接受：仍在开发阶段）。
+
+**versionName 必须与本分支的正式发布口径逐字相同**
+
+* 本分支把 `version:` 改成 **`0.0.1+1`**（只改这一行）；
+* ⚠️ **「上一版写的『本刀不碰 versionName ⇒ ⇒ 两边不撞』是错的** ⇒ ⇒ 两边
   改的是**同一行**⇒ ⇒ 必然是**文本冲突** ⇒ ⇒ 治法＝**改成同一个值**，
   不是「躲开那一行」。
 
@@ -217,11 +237,14 @@ Rust 侧命令：`data_root_migrate(legacy_root)`（`shadow-desktop/src-tauri/sr
 
 | 地板 | 值 | 拦什么 | 在哪判 |
 |---|---|---|---|
-| **构建地板** `minVersionCode` | **2** | 版本位被改小 ⇒ ⇒ 连 debug 包都编不出来 | `defaultConfig` 里的 `require(...)`（**配置期**） |
-| **发布地板** `minReleaseVersionCode` | **3**（＝已发布的 2 ＋ 1） | **发出版** | 「发布地板」那两道硬断言（**只在真的要出 release 包时**触发） |
+| **构建地板** `minVersionCode` | **1** | 版本位被改小 ⇒ ⇒ 连 debug 包都编不出来 | `defaultConfig` 里的 `require(...)`（**配置期**） |
+| **发布地板** `minReleaseVersionCode` | **1**（＝已正式发布 0 ＋ 1） | **发出版** | 「发布地板」那两道硬断言（**只在真的要出 release 包时**触发） |
 
-⇒ ⇒ **本分支的 versionCode = 2** ⇒ ⇒ **release 构建会红** ⇒ ⇒
-**本分支不可发版** ⇒ ⇒ 下一刀**必须**先把 versionCode 抬到 **≥ 3**。
+⇒ ⇒ **本分支的 versionCode = 1** ⇒ ⇒ **两地板都达标** ⇒ ⇒ **这一版可发版**。
+
+⚠️ **构建地板不能高于本分支自己的 versionCode** ⇒ ⇒ 否则那条断言会**自己咬
+自己**（构建期就红 ⇒ ⇒ 连 debug 包都出不来）⇒ ⇒ 两个地板是**分开的两个概念**：
+构建地板管「能不能编」，发布地板管「能不能发」。
 
 ⚠️ **这两道断言是「真会咬人」的**（2026-12-13 **实测**，不是纸面）：
 
@@ -264,46 +287,39 @@ Rust 侧命令：`data_root_migrate(legacy_root)`（`shadow-desktop/src-tauri/sr
 「等以后再换正式签名」这条路**已经欠着一次丢失** ⇒ ⇒ 处置顺序见 **§5.4**
 （**先搬数据（或明确接受丢失），再发第一个正式包**）。
 
-**生成命令（用户本人执行；本刀不生成、不猜密码）**
+**⚠️ 本节已于 2026-12-13 实做**（正式签名那一刀）—— 下面是**实况**，
+不再是「待用户执行」的命令模板。**
 
-```powershell
-# ① 生成 keystore（口令由用户自己定，本仓不记录）
-keytool -genkeypair -v -keystore shadow-mobile/android/app/shadow-release.jks -alias shadow -keyalg RSA -keysize 4096 -validity 10000
+**实况：材料已生成，且**落在仓外**
 
-# ② 写 key.properties（**不入 git**，仓根 .gitignore 已收）
-#    storePassword / keyPassword 是**用户自己设的口令**
-@"
-storeFile=shadow-release.jks
-storePassword=<你的口令>
-keyAlias=shadow
-keyPassword=<你的口令>
-"@ | Set-Content -Encoding utf8 shadow-mobile/android/app/key.properties
+| 项 | 位置 |
+|---|---|
+| keystore 本体 | `C:\Users\87462\.ibloc-signing\shadow-release.jks`（RSA 4096／有效期 10950 天＝30 年／alias=`shadow-release`） |
+| 口令文件 | `C:\Users\87462\.ibloc-signing\shadow-release.jks.pass` |
+| 路径与口令（properties） | `C:\Users\87462\.ibloc-signing\shadow-release.properties` |
 
-# ③ 保管：keystore 本体 + 口令 ⇒ 放**不进 git 的**位置
-#    （密码管理器 / 离线备份；**至少两份**，异地一份）
-```
+⚠️ **为什么落仓外而不是 `shadow-mobile/android/app/`** —— 仓外目录
+**不在任何 git 仓内** ⇒ ⇒ 「误提交」这条路**结构上**就不存在
+（仓根 `.gitignore` 的 `*.jks`／`key.properties`／`*.jks.pass`／`*.pass`
+是**第二道**护栏，不是唯一一道）。
 
-**位置约定**
+**接线：两条取值路径（环境变量优先）**
 
-* `shadow-mobile/android/app/key.properties` —— 路径与口令（已 gitignore）；
-* `shadow-mobile/android/app/shadow-release.jks` —— keystore 本体（**与 key.properties 同目录** ⇒ ⇒ `storeFile=shadow-release.jks` 才是对的；已 gitignore：`*.jks`／`*.keystore`）；
-* 正式包**必须**用 release keystore；debug 包只留本机开发用。
+`build.gradle.kts` 里 `hasReleaseKeystore` 现在按这个顺序取值：
 
-**CI 怎么用**（**待用户授权后并入 `.github/workflows/release.yml`**）
+1. **环境变量**（CI 走这条；口令**不落任何文件**）：
+   `SHADOW_KEYSTORE_FILE`／`SHADOW_KEYSTORE_PASSWORD`／`SHADOW_KEY_ALIAS`／`SHADOW_KEY_PASSWORD`；
+2. **properties 文件**（本机走这条）：`shadow-mobile/android/app/key.properties`
+   （默认位置；也可用 `-PshadowKeyProperties=<路径>` 或环境变量
+   `SHADOW_KEY_PROPERTIES` 指到别处）。
 
-```yaml
-- name: 解出正式签名材料
-  shell: bash
-  env:
-    KEYSTORE_B64: ${{ secrets.SHADOW_RELEASE_KEYSTORE_B64 }}
-    KEYSTORE_PASSWORD: ${{ secrets.SHADOW_RELEASE_KEYSTORE_PASSWORD }}
-  run: |
-    echo "$KEYSTORE_B64" | base64 -d > shadow-mobile/android/app/shadow-release.jks
-    printf 'storeFile=shadow-release.jks\nstorePassword=%s\nkeyAlias=shadow\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > shadow-mobile/android/app/key.properties
+⇒ ⇒ **四项缺一不可** ⇒ ⇒ 缺一项 ⇒ ⇒ `hasReleaseKeystore=false` ⇒ ⇒
+**release 构建抛错**（**不回退 debug 签名**）。
 
-- name: 出正式包（versionCode 已被断言卡住）
-  run: flutter build apk --release
-```
+⚠️ **CI 片段以补丁文本交付**（见交回件 `release-signing-ci-snippet.patch.txt`）
+—— **本轮不改 `.github/workflows/release.yml`**（是否合入等用户另行拍板）；
+建议的 secret 名：**`ANDROID_KEYSTORE_B64`／`ANDROID_KEY_ALIAS`／
+`ANDROID_KEY_PASSWORD`**（片段里**不含任何密钥材料**）。
 
 ⚠️ **没有 keystore ⇒ release 构建直接失败**（`build.gradle.kts` 里
 `throw GradleException`）⇒ ⇒ **不会**悄悄回退成 debug 签名 ⇒ ⇒ 不会
