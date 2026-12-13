@@ -166,6 +166,9 @@ import {
   withRestoredLock,
 } from './lib/neuron-invariant-scan.mjs';
 import { loadedSiblingRepos, lobeReposLoadedBy } from './lib/brain-loaded-repos.mjs';
+// ⚠️ **位置视图从共享词法库来**（2026-12-08）—— 判据要问「这个字样**在不在代码位**」
+//    ⇒ ⇒ 而「代码位」这件事**只有一份实现** ⇒ ⇒ 别在闸里再抄一份扫描器。
+import { codeMask, makeLineIndex, rustCodeMask } from './lib/strip-comments.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const IBLOC = join(ROOT, '..');
@@ -1461,30 +1464,53 @@ export function judgeForeignRuntimeCode(codeMap, isOwner = () => false) {
  * ⚠️ **豁免**：benchmark 下的 tests 目录 ＋ 名字以 _test.rs 结尾的文件（断言它不存在
  *    的地方允许提到这些名字）＋ **注释里**的提及不算（与 N19 同一口径）。
  */
-const HARNESS_DIRECT_TOKENS = [
+/**
+ * N20 的证据**分两类** —— 判据必须分开，否则「文案里的宏」会被当成「harness 直连后端」。
+ *
+ * ⚠️ **为什么必须分两类**（2026-12-08 实测撞到）——
+ *   benchmark 的**回落表**里有一整段**描述性文案**（`benchmark/src/neuron_android.rs`
+ *   的 `ACCEL_FALLBACK`）⇒ ⇒ 里面写着构建缓存实测值 `MNN_OPENCL:BOOL=OFF` /
+ *   `MNN_NNAPI:BOOL=OFF` ⇒ ⇒ 而那两条在**字符串字面量**里 ⇒ ⇒ 旧判据只剥注释、
+ *   **不剥字符串** ⇒ ⇒ 把「文案里的宏」判成「harness 直连后端」⇒ ⇒ 闸红 ⇒ ⇒
+ *   而那不是违规 ⇒ ⇒ ⇒ **假红** ⇒ ⇒ 闸变成噪音 ⇒ ⇒ 没人看 ⇒ ⇒ 闸等于没有。
+ *   ⇒ ⇒ 而 N20 的**意图一个字都不许改**：harness 只许走 neuron 的对外接口（HTTP 面）
+ *   ⇒ ⇒ 不许自己直连 / 链接 MNN / LiteRT / llama.cpp。
+ *
+ * · **身份 / 编译宏类**（`MNN::` / `MNN_*` / `MNN_VULKAN` / `MNN_LLM_*` / `llama_*` /
+ *   `ggml_*` / `OrtSession` / `mnn_rs` …）⇒ ⇒ **只按代码判**：剥注释之后**再剥字符串
+ *   字面量** ⇒ ⇒ 文案里的宏**不算**（那只是描述，不是调用）。
+ * · **库名 / 加载类**（`libMNN*.so` / `libonnxruntime*` / Maven 坐标 / `dlopen(` /
+ *   `dlsym(` / `extern "C"`）⇒ ⇒ **连字符串字面量一起算** ⇒ ⇒ 因为要抓的违规形态
+ *   **本来就长在字符串里**（`dlopen("libMNN.so")`）⇒ ⇒ 剥了它就等于把违规一起剥掉。
+ */
+const HARNESS_DIRECT_IDENTITY_TOKENS = [
   // MNN
   { re: /\bMNN::/, what: 'MNN 的 C++ 符号（MNN::…）' },
   { re: /\bMNN_LLM_[A-Za-z0-9_]+/, what: 'MNN-LLM 的 C API（MNN_LLM_*）' },
+  { re: /\bMNN_VULKAN\b|\bMNN_OPENCL\b|\bMNN_NNAPI\b/, what: 'MNN 的后端编译宏' },
+  { re: /\bMNN_[A-Za-z0-9_]+/, what: 'MNN 的 C API / 符号（MNN_*）' },
   { re: /\bMNNExpress\b/, what: 'MNNExpress' },
   { re: /\bmmcv::|\bmnn_rs::|\bmnn_rs\b/, what: 'MNN 的 Rust 绑定（mnn_rs）' },
-  { re: /\blibMNN[A-Za-z0-9_]*\.so\b/i, what: 'MNN 的原生库（libMNN*.so）' },
-  { re: /\bMNN_VULKAN\b|\bMNN_OPENCL\b|\bMNN_NNAPI\b/, what: 'MNN 的后端编译宏' },
   // LiteRT / TFLite
   { re: /\blitertlm\b/i, what: 'LiteRT-LM' },
-  { re: /\blibtensorflowlite[A-Za-z0-9_]*\.so\b/i, what: 'LiteRT / TFLite 的原生库' },
-  { re: /\bliblitert[A-Za-z0-9_]*\.so\b/i, what: 'LiteRT 的原生库' },
   { re: /\btensorflow-lite\b/i, what: 'TFLite' },
-  { re: /\bcom\.google\.ai\.edge\.(?:litertlm|litert)\b/i, what: 'LiteRT 的 Maven 坐标' },
   // llama.cpp
   { re: /\bllama_model_load\b/, what: 'llama.cpp 的 C API（llama_model_load）' },
   { re: /\bllama_decode\b/, what: 'llama.cpp 的 C API（llama_decode）' },
   { re: /\bllama_backend_init\b/, what: 'llama.cpp 的 C API（llama_backend_init）' },
   { re: /\bggml_[A-Za-z0-9_]+\s*\(/, what: 'ggml 的 C API 调用' },
   { re: /\bllama_cpp\b|\bllama_cpp_ffi\b/, what: 'llama.cpp 的 Rust 绑定（llama-cpp）' },
-  { re: /\blibllama\.so\b|\blibggml\.so\b/i, what: 'llama.cpp 的原生库' },
   // ORT（neuron 里有 ORT 腿 ⇒ ⇒ harness 也不许自己拉起一套）
   { re: /\bOrtEnvironment\b|\bOrtSession\b/, what: 'ONNX Runtime 的 API' },
+];
+
+const HARNESS_DIRECT_LIB_TOKENS = [
+  { re: /\blibMNN[A-Za-z0-9_]*\.so\b/i, what: 'MNN 的原生库（libMNN*.so）' },
+  { re: /\blibtensorflowlite[A-Za-z0-9_]*\.so\b/i, what: 'LiteRT / TFLite 的原生库' },
+  { re: /\bliblitert[A-Za-z0-9_]*\.so\b/i, what: 'LiteRT 的原生库' },
+  { re: /\blibllama\.so\b|\blibggml\.so\b/i, what: 'llama.cpp 的原生库' },
   { re: /\blibonnxruntime/i, what: 'ONNX Runtime 的原生库' },
+  { re: /\bcom\.google\.ai\.edge\.(?:litertlm|litert)\b/i, what: 'LiteRT 的 Maven 坐标' },
 ];
 
 const HARNESS_DIRECT_SHAPES = [
@@ -1514,7 +1540,11 @@ function collectHarnessCode() {
     if (!existsSync(dir)) continue;
     for (const f of walk(dir, exts)) {
       const rel = join('benchmark', sub, relative(dir, f)).replace(/\\/g, '/');
-      code.set(rel, codeLines(readFileSync(f, 'utf8')));
+      // ⚠️ **交原文，不交「剔掉注释行」的那一份**（2026-12-08）—— 旧版用 `codeLines`
+      //    剔掉整行注释 ⇒ ⇒ **行号全错位**（实测：真实第 703 行被报成第 493 行）
+      //    ⇒ ⇒ 读的人按报出的行号去看会看到**别的东西** ⇒ ⇒ 判红看着像胡判。
+      //    ⇒ ⇒ 现在交原文 ⇒ ⇒ 行号由「位置视图」自己算 ⇒ ⇒ 与原文件**逐字对齐**。
+      code.set(rel, readFileSync(f, 'utf8'));
     }
   }
   return code;
@@ -1531,22 +1561,74 @@ export function judgeHarnessDirectBackend(codeMap) {
   for (const [file, raw] of codeMap || []) {
     // ⚠️ 测试里提到这些名字往往是在**断言它不存在** ⇒ ⇒ 不算违规。
     if (file.includes('/tests/') || /_tests?\.rs$/.test(file)) continue;
-    const lines = stripCodeComments(raw).split(/\r?\n/);
+    const src = String(raw || '');
+    if (!src.trim()) continue;
+    // ⚠️ **按语言选位置视图**（2026-12-08）—— Rust 用 Rust 那份（raw string /
+    //    生命周期 / 可嵌套块注释）⇒ ⇒ JS 用 JS 那份（模板字符串 / 正则字面量）
+    //    ⇒ ⇒ 判据要问的是「这个词**在不在代码位**」⇒ ⇒ 不能只问「文本里有没有它」。
+    const mask = /\.rs$/i.test(file) ? rustCodeMask(src) : codeMask(src);
+    const lineOf = makeLineIndex(src);
+
+    // ⚠️ **命中落在「位置」上** —— 同一个字样在代码位与在字符串位是**两件事**。
+    const hitsIn = (re, regions) => {
+      const rx = new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g');
+      const out = [];
+      let m;
+      while ((m = rx.exec(src)) !== null) {
+        const kind = mask[m.index];
+        if (kind && regions.includes(kind)) out.push(lineOf(m.index));
+        if (m[0].length === 0) rx.lastIndex += 1;
+      }
+      return out;
+    };
+
+    /** 行 ⇒ 这一行上的四类证据（ident ＝ 代码位的身份；idStr ＝ 字符串位的身份）。 */
+    const byLine = new Map();
+    const put = (line, bucket, what) => {
+      if (!byLine.has(line)) byLine.set(line, { ident: [], lib: [], shape: [], idStr: [] });
+      byLine.get(line)[bucket].push(what);
+    };
+    for (const t of HARNESS_DIRECT_IDENTITY_TOKENS) {
+      for (const l of hitsIn(t.re, ['code'])) put(l, 'ident', t.what);
+      for (const l of hitsIn(t.re, ['string'])) put(l, 'idStr', t.what);
+    }
+    for (const t of HARNESS_DIRECT_LIB_TOKENS) {
+      for (const l of hitsIn(t.re, ['code', 'string'])) put(l, 'lib', t.what);
+    }
+    for (const t of HARNESS_DIRECT_SHAPES) {
+      for (const l of hitsIn(t.re, ['code', 'string'])) put(l, 'shape', t.what);
+    }
+
     // ⚠️ **按文件报一条**（不是按行）⇒ ⇒ 一个文件里两处命中只算一条 ⇒ ⇒
     //    闸的读数是「几个文件违规」而不是「几行违规」⇒ ⇒ 数字才有意义。
     const hits = [];
-    lines.forEach((line, idx) => {
-      const hit = HARNESS_DIRECT_TOKENS.find((t) => t.re.test(line));
-      if (!hit) return;
-      const shape = HARNESS_DIRECT_SHAPES.find((s) => s.re.test(line));
-      hits.push({ what: hit.what, shape: shape ? shape.what : null, line: idx + 1 });
-    });
+    const shapes = new Set();
+    for (const line of [...byLine.keys()].sort((a, b) => a - b)) {
+      const bucket = byLine.get(line);
+      for (const s of bucket.shape) shapes.add(s);
+      // ⚠️ **字符串里的身份**只有在**同一行还有「直接加载 / 绑定」形状**时才算证据
+      //    ⇒ ⇒ `dlsym(h, "MNN_Transformer_create")` 照样红 ⇒ ⇒ 而
+      //    `"MNN_OPENCL:BOOL=OFF"` 这种**纯文案**（没跟加载形状同行）**不红**。
+      const what =
+        bucket.ident[0] ||
+        bucket.lib[0] ||
+        (bucket.shape.length && bucket.idStr.length ? bucket.idStr[0] : null);
+      if (!what) continue;
+      hits.push({ what, shape: bucket.shape[0] || null, line });
+    }
     if (!hits.length) continue;
     const first = hits[0];
+    // ⚠️ **形状可能在别的行**（`extern "C" {` 那块与里面的符号**分行**）⇒ ⇒
+    //    说「同一行」会说假 ⇒ ⇒ 落到文件级时说「同一文件」⇒ ⇒ 说的是真话。
+    const shapeNote = first.shape
+      ? ' ＋ 同一行上还有「直接加载 / 绑定」形状（' + first.shape + '）'
+      : (shapes.size
+          ? ' ＋ 同一文件里还有「直接加载 / 绑定」形状（' + [...shapes].join('、') + '）'
+          : '');
     const why =
       'benchmark harness 里出现了**别的推理运行时**的身份（' + first.what +
       (hits.length > 1 ? ' 等 ' + hits.length + ' 处' : '') + '，第 ' + first.line + ' 行起）' +
-      (first.shape ? ' ＋ 同一行上还有「直接加载 / 绑定」形状（' + first.shape + '）' : '') +
+      shapeNote +
       ' ⇒ ⇒ 推理后端一律在 neuron 内实现 ⇒ ⇒ harness 只许走 neuron 的对外接口' +
       '（HTTP 面），**不许**自己直连 / 链接 MNN / LiteRT / llama.cpp' +
       ' ⇒ ⇒ 否则 benchmark 测的不是 neuron 的能力，而是 harness 自己的旁路';
@@ -2128,6 +2210,19 @@ const FIXTURE_LOCKLESS = join(ROOT, 'scripts', 'cargo-tree-lockless.fixture.txt'
 const FIXTURE_OFFLINE_COLD = join(ROOT, 'scripts', 'cargo-tree-offline-cold.fixture.txt');
 const fixtureLockless = () => readFileSync(FIXTURE_LOCKLESS, 'utf8');
 const fixtureOfflineCold = () => readFileSync(FIXTURE_OFFLINE_COLD, 'utf8');
+
+// ── N20 的**变异夹具**（2026-12-08）—— 四个样本**躺在仓里** ⇒ ⇒ 判据的承重可见 ──
+//
+// ⚠️ **为什么是文件而不是内联字符串**：判据改了 ⇒ ⇒ 「不误伤文案」与「还抓得住
+//    违规」这两件事**都要有证据** ⇒ ⇒ 而证据必须是**真的文件**（人能看、别的工具能
+//    读）⇒ ⇒ 而不是自检里的一段字面量。
+// ⚠️ **落点**：仓根 `fixtures/n20-harness-direct/` ⇒ ⇒ **不在** N20 的 harness 扫描面
+//    （benchmark/src ＋ benchmark/tools）里 ⇒ ⇒ 也**不在** cargo 的编译面里 ⇒ ⇒
+//    样本自己不会变成「harness 直连后端」的真违规 ⇒ ⇒ 正负样本**不失真**。
+//    ⇒ ⇒ 而且「它们不在扫描面里」这件事**有自检钉着**（见自检里那一条覆盖面用例）。
+const N20_FIXTURE_DIR = join(ROOT, 'fixtures', 'n20-harness-direct');
+const n20FixturePath = (name) => 'fixtures/n20-harness-direct/' + name;
+const n20FixtureText = (name) => readFileSync(join(N20_FIXTURE_DIR, name), 'utf8');
 
 /** 把 feature 集压成可比对的形状（Map ⇒ 排序后的数组）。 */
 const featureDigest = (pkgFeatures) =>
@@ -3369,6 +3464,88 @@ function selfTest() {
           harnessCode: new Map(),
         }),
     },
+    // ── N20 变异夹具：**正二反二**（四个文件都在仓里 ⇒ ⇒ 判据的承重看得见） ──
+    // ⚠️ **为什么这一组不可省**：判据改了 ⇒ ⇒ 「不误伤文案」与「还抓得住违规」这两件事
+    //    **都要有证据** ⇒ ⇒ 而证据就是这四个文件 ⇒ ⇒ 判据哪天退回去，这组当场红。
+    {
+      name: 'N20 变异夹具：反样本①（只在**注释**里提 MNN）⇒ 不红',
+      id: 'N20',
+      want: 0,
+      run: () =>
+        evaluate({
+          code: new Map(baseCode),
+          manifests: new Map(baseManifests),
+          harnessCode: new Map([
+            [
+              n20FixturePath('negative_comment_only.rs'),
+              n20FixtureText('negative_comment_only.rs'),
+            ],
+          ]),
+        }),
+    },
+    {
+      name: 'N20 变异夹具：反样本②（只在**字符串字面量**里写 "MNN_OPENCL:BOOL=OFF"）⇒ 不红',
+      id: 'N20',
+      want: 0,
+      run: () =>
+        evaluate({
+          code: new Map(baseCode),
+          manifests: new Map(baseManifests),
+          harnessCode: new Map([
+            [
+              n20FixturePath('negative_string_literal.rs'),
+              n20FixtureText('negative_string_literal.rs'),
+            ],
+          ]),
+        }),
+    },
+    {
+      name: 'N20 变异夹具：正样本①（dlopen("libMNN.so")）⇒ 红',
+      id: 'N20',
+      want: 1,
+      run: () =>
+        evaluate({
+          code: new Map(baseCode),
+          manifests: new Map(baseManifests),
+          harnessCode: new Map([
+            [
+              n20FixturePath('positive_dlopen.rs'),
+              n20FixtureText('positive_dlopen.rs'),
+            ],
+          ]),
+        }),
+    },
+    {
+      name: 'N20 变异夹具：正样本②（extern "C" 形式的 MNN 绑定）⇒ 红',
+      id: 'N20',
+      want: 1,
+      run: () =>
+        evaluate({
+          code: new Map(baseCode),
+          manifests: new Map(baseManifests),
+          harnessCode: new Map([
+            [
+              n20FixturePath('positive_extern_c.rs'),
+              n20FixtureText('positive_extern_c.rs'),
+            ],
+          ]),
+        }),
+    },
+    {
+      name: 'N20 覆盖面：变异夹具**不在** harness 扫描面里 ⇒ 不红（谁把扫描面扩到 fixtures/ 这条就红）',
+      id: 'N20',
+      want: 0,
+      run: () => {
+        const leaked = [...collectHarnessCode().keys()].filter((k) => k.includes('n20-harness-direct'));
+        return leaked.map((k) => ({
+          id: 'N20',
+          file: k,
+          why:
+            '变异夹具被扫进 harness 扫描面了 ⇒ ⇒ 夹具自己会变成「harness 直连后端」的真违规' +
+            ' ⇒ ⇒ 正负样本都失真 ⇒ ⇒ 这一组夹具就白放了',
+        }));
+      },
+    },
     // ── N19：别的推理运行时（MNN / LiteRT / TFLite）不许出现在宿主侧 ──────
     // ⚠️ **为什么这一层要有自检**：N19 的两层判定都是「结构事实」⇒ ⇒
     //    ⇒ 判据自己必须能被**造出来**（不然就是恒绿的自检）。
@@ -3743,6 +3920,10 @@ if (process.argv.includes('--self-test')) {
   console.log('neuron 归属校验 —— 全局唯一 neuron，由大脑直接管理');
   console.log('─'.repeat(72));
   console.log(`  · 扫代码 ${code.size} 个文件 / 清单 ${manifests.size} 个仓`);
+  // ⚠️ **N20 的覆盖面也要是读数**（2026-12-08）—— harness 扫了**哪几个目录／几个
+  //    文件**必须看得见 ⇒ ⇒ 否则「样本落在扫描面之外」这件事**没法核对** ⇒ ⇒
+  //    而那正是「正负样本不会自己变成违规」的前提。
+  console.log(`  · N20 harness 扫描面：benchmark/src ＋ benchmark/tools ⇒ ${harnessCode.size} 个文件`);
   // ⚠️ **覆盖面必须是读数** ⇒ ⇒ 「没扫到」与「扫到且没问题」长得一模一样
   // ⇒ ⇒ 而那正是假绿最常见的形态。⇒ ⇒ 尤其 CI 上检出的是**子集**（实测
   // ⇒ ⇒ 闸的 job 只检出 7 个兄弟仓，本机有 15 个）⇒ ⇒ 差异必须看得见。

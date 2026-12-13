@@ -321,16 +321,51 @@ fn power_unmeasured_without_reason_is_caught() {
     assert!(problems.iter().any(|p| p.detail.contains("功耗")), "{:?}", problems);
 }
 
-// ===== 判据 5：llamacpp 的 vulkan 回落必须被钉住（假绿来源） =====
+// ===== 判据 5：llamacpp 的 vulkan 档在 Android 上「压根不成立」⇒ ⇒ 不许记成回落 =====
 
 #[test]
-fn llamacpp_vulkan_falls_back_and_is_not_reported_as_effective() {
-    // ⚠️ **真机撞出来的假绿**：Rust 侧的回落表只有 candle@device=vulkan 一条 ⇒
-    // llamacpp@device=vulkan 会被报成「真生效」⇒ ⇒ 拿 CPU 的数字冒充 Vulkan。
+fn llamacpp_vulkan_is_not_a_fallback_but_a_not_on_android_cell() {
+    // ⚠️ **口径在 2026-12-08 改判**：llama.cpp 的 Vulkan 后端**压根没编进产物**
+    //    （实测：strings 查不到 `vkCreateInstance` / `ggml_vk` ⇒ llama.cpp 自己
+    //    读回 `supports_gpu_offload=false`）⇒ ⇒ 那一档**不是**「跑出了但回落 CPU」
+    //    ⇒ ⇒ 它是「这一档在 Android 上不成立」⇒ ⇒ **不进回落表**
+    //    ⇒ ⇒ 也不许拿 CPU 的数字冒充 Vulkan（那叫**失败长得像成功**）。
     let why = accel_fallback("llamacpp", "device=vulkan");
-    assert!(why.is_some(), "llamacpp@device=vulkan 必须落在回落表里");
-    let why = why.unwrap();
-    assert!(why.contains("llamacpp") || why.contains("llama.cpp"), "原因要指到源码坐标：{why}");
+    assert!(
+        why.is_none(),
+        "llamacpp@device=vulkan 那一档在 Android 上压根不成立 ⇒ ⇒ 不许留在回落表里：{why:?}"
+    );
+    // 而矩阵里 android × llamacpp × device=vulkan 那一格必须判「在 Android 不成立」。
+    let path = repo_root()
+        .join("benchmark")
+        .join("suites")
+        .join("neuron-android-matrix.json");
+    if !path.exists() {
+        eprintln!("matrix missing, skipping: {}", path.display());
+        return;
+    }
+    let text = std::fs::read_to_string(&path).expect("matrix read");
+    let value: serde_json::Value = serde_json::from_str(&text).expect("matrix json");
+    let cells = value["cells"].as_array().expect("cells array");
+    let targets: Vec<&serde_json::Value> = cells
+        .iter()
+        .filter(|c| {
+            c["platform"].as_str() == Some("android")
+                && c["backend"].as_str() == Some("llamacpp")
+                && c["accel"].as_str() == Some("device=vulkan")
+        })
+        .collect();
+    assert!(
+        !targets.is_empty(),
+        "矩阵里应当有 android × llamacpp × device=vulkan 那一格（否则这条判据是空跑）"
+    );
+    for c in targets {
+        assert_eq!(
+            c["status"].as_str(),
+            Some("not-on-android"),
+            "llamacpp 的 vulkan 档在 Android 上不成立 ⇒ ⇒ 这一格必须判 not-on-android：{c}"
+        );
+    }
 }
 
 // ===== 判据 6：写盘与读回（run.json ＋ cells.jsonl） =====
@@ -378,22 +413,52 @@ fn schema_file_exists_and_version_matches_the_code() {
     let v: serde_json::Value = serde_json::from_str(&raw).expect("schema 是合法 JSON");
     assert_eq!(
         v.get("$id").and_then(|x| x.as_str()),
-        Some("https://shadow.local/schemas/neuron-android-data/1"),
+        Some("https://shadow.local/schemas/neuron-android-data/2"),
         "schema 的 $id 与版本对不上"
     );
     let defs = v.get("$defs").expect("$defs");
-    for key in ["run_manifest", "cell_record", "measurement", "weight_artifact", "availability"] {
+    for key in [
+        "run_manifest",
+        "cell_record",
+        "measurement",
+        "weight_artifact",
+        "availability",
+        "evidence_artifact",
+    ] {
         assert!(defs.get(key).is_some(), "schema 少了 $defs/{}", key);
     }
-    // ⚠️ schema 里的 schema_version 常量必须与代码一致（**不然**闸按 schema 判、
+    // ⚠️ schema 里的 schema_version 允许的版本必须与代码一致（**不然**闸按 schema 判、
     //    数据按代码写 ⇒ 两边永远对不上）。
-    let cell = defs.get("cell_record").unwrap();
-    let sv = cell
-        .get("properties")
-        .and_then(|p| p.get("schema_version"))
-        .and_then(|p| p.get("const"))
-        .and_then(|c| c.as_str());
-    assert_eq!(sv, Some(DATA_SCHEMA_VERSION), "schema 里的 schema_version 与代码不一致");
+    //    ⚠️ 这里从 `const` 改成了 `enum`：**升版不许把已提交的旧快照判死**
+    //    ⇒ ⇒ v1 与 v2 都合法 ⇒ ⇒ 但**证据面的义务按版本加严**（Rust 侧那道闸）。
+    for key in ["run_manifest", "cell_record"] {
+        let sv = defs
+            .get(key)
+            .unwrap()
+            .get("properties")
+            .and_then(|p| p.get("schema_version"))
+            .and_then(|p| p.get("enum"))
+            .and_then(|e| e.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str())
+                    .map(|s| s.to_string())
+                    .collect::<Vec<_>>()
+            })
+            .expect("schema_version 必须是 enum（两个已知版本）");
+        assert!(
+            sv.contains(&DATA_SCHEMA_VERSION.to_string()),
+            "{} 的 schema_version 不许漏掉当前版本 {}",
+            key,
+            DATA_SCHEMA_VERSION
+        );
+        assert!(
+            sv.contains(&DATA_SCHEMA_VERSION_V1.to_string()),
+            "{} 的 schema_version 不许漏掉旧版本 {}（升版不许把旧快照判死）",
+            key,
+            DATA_SCHEMA_VERSION_V1
+        );
+    }
 }
 
 // ===== 判据 10：权重件与格子不许两处说法不一致 =====

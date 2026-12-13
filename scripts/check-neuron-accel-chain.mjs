@@ -41,17 +41,18 @@
  * ⇒ ⇒ **不许拿声明层冒充解析层**（与 N18 同一条纪律）。
  *
  * # 退出码
- *   0 = 全绿；1 = 有红条（含「判不了」—— 判不了不是绿）。
+ *   0 = 全绿；1 = 有红条（**真有问题**）；2 = **判不了**（源没读全 —— 兄弟仓不在场／布局不对）。
+ *   ⚠️ 「判不了」**既不是绿也不是红** ⇒ ⇒ 仓不在场时退出码 **2** ⇒ ⇒ **绝不**当成通过。
  */
-import { existsSync, readFileSync, readdirSync, mkdtempSync, mkdirSync, copyFileSync, writeFileSync, rmSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { existsSync, readFileSync, readdirSync, mkdtempSync, mkdirSync, copyFileSync, writeFileSync, rmSync, cpSync, symlinkSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
+import { familyCandidates, pickFamily, desktopPlan, samePath, accelFamilySelfTest } from './lib/accel-family.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const IBLOC = join(ROOT, '..');
+const ROOT = join(dirname(SELF), '..');
 
 const GPU = ['cuda', 'flash-attn'];
 
@@ -65,44 +66,247 @@ const REPOS = {
   desktop: { dir: 'shadow-desktop', manifest: 'src-tauri/Cargo.toml', crate: 'shadow-desktop' },
 };
 
-function repoRoot(name) {
-  const outside = join(IBLOC, name);
-  if (existsSync(outside)) return outside;
-  const inside = join(ROOT, name);
-  if (existsSync(inside)) return inside;
-  return null;
+// ---- 兄弟仓定位（家族根） ----
+//
+// ⚠️ **「仓根的上一级」这条老口径在**工作树布局**下会指到错的那棵树**
+//   ⇒ ⇒ 工作树旁边正好躺着 **.worktrees/neuron**（兄弟会话留下的**副本**）
+//   ⇒ ⇒ 拿它推导 ⇒ ⇒ 判红的是「**树选错了**」，不是「产物坏了」⇒ ⇒ 两者必须分开说。
+//   ⇒ ⇒ 真锚＝影子仓**主检出**（工作树与主检出共用同一条 git common dir）
+//      ⇒ ⇒ 三种布局（主检出／CI／工作树）指向**同一个**家族根。
+// ⚠️ **这一格不许再手写仓名清单** ⇒ ⇒ 手写的那份会与 REPOS 漂。
+//   （2026-12-13 并线实测：改名那一刀（端脑改名清零）把 REPOS 里的旧名删了，
+//    而手写清单还留着旧名 ⇒ ⇒ 取 REPOS[旧名] 得到 undefined ⇒ ⇒ 闸在**取数**
+//    那一格崩（TypeError）⇒ ⇒ 连「判不了（退出码 2）」都报不出来 —— 崩 ≠ 判不了）
+//   ⇒ ⇒ 清单**从 REPOS 派生** ⇒ ⇒ 改名／新增仓都不会再漂。
+const SIBLING_KEYS = Object.keys(REPOS).filter((k) => k !== 'desktop');
+
+/** git 的 common dir（主检出的 .git 那一层）—— 工作树与主检出**同一条**。 */
+function gitCommonDir() {
+  const run = (args) => {
+    const res = spawnSync('git', ['-C', ROOT].concat(args), {
+      encoding: 'utf8',
+      timeout: 30000,
+    });
+    if (res.status !== 0) return null;
+    const t = (res.stdout || '').trim();
+    return t || null;
+  };
+  const abs = run(['rev-parse', '--path-format=absolute', '--git-common-dir']);
+  if (abs) return resolve(ROOT, abs);
+  const rel = run(['rev-parse', '--git-common-dir']);
+  return rel ? resolve(ROOT, rel) : null;
 }
 
-/** 用 cargo 自己看到的 feature 表（不是文本匹配）。读不出来 ⇒ null（判不了）。 */
-function cargoView(key) {
-  const spec = REPOS[key];
-  const root = repoRoot(spec.dir);
-  if (!root) return null;
-  const manifest = join(root, spec.manifest);
-  if (!existsSync(manifest)) return null;
+const GIT_COMMON = gitCommonDir();
+/** 影子仓的**主检出**目录（不是工作树）—— 家族根的锚。 */
+const SHADOW_CHECKOUT = GIT_COMMON ? dirname(GIT_COMMON) : ROOT;
+
+/** cargo 报错的第一行有用信息（判不了时要**具体**）。 */
+function cargoFirstError(stderr) {
+  const lines = String(stderr || '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  return (lines.find((l) => l.startsWith('error')) || lines[0] || '（cargo 没说话）').slice(0, 240);
+}
+
+/** 用 cargo 自己看到的 feature 表（不是文本匹配）。读不出来 ⇒ { ok:false, reason }。 */
+function cargoViewAt(manifestPath, crate) {
   const res = spawnSync(
     'cargo',
-    ['metadata', '--offline', '--no-deps', '--format-version', '1', '--manifest-path', manifest],
+    ['metadata', '--offline', '--no-deps', '--format-version', '1', '--manifest-path', manifestPath],
     {
       encoding: 'utf8',
       timeout: 180000,
       env: { ...process.env, CARGO_TERM_COLOR: 'never' },
     },
   );
-  if (res.status !== 0 || !res.stdout) return null;
+  if (res.status !== 0 || !res.stdout) {
+    return { ok: false, reason: 'cargo 读不动（exit ' + res.status + '）：' + cargoFirstError(res.stderr) };
+  }
   let meta;
   try {
     meta = JSON.parse(res.stdout);
   } catch {
-    return null;
+    return { ok: false, reason: 'cargo 的输出不是 JSON' };
   }
-  const pkg = meta.packages.find((p) => p.name === spec.crate) ?? meta.packages[0];
-  if (!pkg) return null;
-  return { name: pkg.name, features: pkg.features || {}, deps: pkg.dependencies || [] };
+  const pkg = meta.packages.find((p) => p.name === crate) ?? meta.packages[0];
+  if (!pkg) return { ok: false, reason: '清单里没有 ' + crate + ' 这个包' };
+  return { ok: true, view: { name: pkg.name, features: pkg.features || {}, deps: pkg.dependencies || [] } };
 }
 
+/**
+ * 家族根候选的探针。
+ *
+ * ⚠ **准入门槛＝「至少一个判据源仓的清单文件在」**——
+ *   ⇒ ⇒ **自检的假树**（只摆了一份 neuron 清单）也过得了；
+ *   ⇒ ⇒ 真家族根上某个仓**清单读不动**时，也**不**把整棵树换掉。
+ * ⚠ **清单在但 cargo 读不动** ⇒ ⇒ **不否决**候选（真家族根也可能有断口的仓）
+ *   ⇒ ⇒ 逐个记下原因 ⇒ ⇒ 那一条判**不了**（退出码 2），既不是红也不是绿。
+ * ⚠ 一个清单都不在 ⇒ ⇒ 这个候选**出局**（它压根不是能判的家族根）。
+ *   ⚠️ **「哪棵树」由候选**顺序**决定，不由探针决定** ⇒ ⇒ 顺序的锚是
+ *      **影子仓主检出**（见 scripts/lib/accel-family.mjs）⇒ ⇒ 不会选到
+ *      工作树旁边那份**副本**。
+ */
+function probeCandidate(candidate) {
+  const files = [];
+  const readable = [];
+  const broken = [];
+  for (const key of SIBLING_KEYS) {
+    const spec = REPOS[key];
+    const manifest = join(candidate, spec.dir, spec.manifest);
+    if (!existsSync(manifest)) continue;
+    files.push(key);
+    const r = cargoViewAt(manifest, spec.crate);
+    if (r.ok) readable.push(key);
+    else broken.push(key + '：' + r.reason);
+  }
+  if (!files.length) {
+    return { ok: false, detail: '三个判据源仓的清单一个都不在 ⇒ ⇒ 这不是能判的家族根' };
+  }
+  return {
+    ok: true,
+    detail:
+      '清单在：' + files.join('、') +
+      '；cargo 读得动：' + (readable.join('、') || '无') +
+      (broken.length ? '；读不动：' + broken.join('；') : ''),
+  };
+}
+
+/** 家族根定位（逐个候选**真跑 cargo**验；每个候选都留下「为什么不行」）。 */
+const FAMILY = pickFamily(
+  familyCandidates({ root: ROOT, shadowCheckout: SHADOW_CHECKOUT }),
+  probeCandidate,
+);
+
+/** 定位失败时**具体**说清试过哪些路径、每个为什么不行。 */
+function familyAttemptsText() {
+  if (!FAMILY.attempts.length) return '一个候选都没有';
+  return FAMILY.attempts
+    .map((a) => a.path + '（' + a.why + '）⇒ ' + (a.ok ? '可用' : a.detail))
+    .join(' ｜ ');
+}
+
+// ---- 桌面端清单：相对 path 依赖要求「仓们同层」 ----
+//
+// ⚠️ 桌面端清单在**影子仓内**（shadow-desktop/src-tauri），它的 path 依赖写的是
+//   「../../../<兄弟仓>」⇒ ⇒ 只在**影子仓主检出**位于家族根下一层时才成立
+//   ⇒ ⇒ **工作树布局下那份清单天然读不动** ⇒ ⇒ 造一个**家族根镜像**
+//   （把 src-tauri 拷进临时目录 ＋ 家族成员做 junction）⇒ ⇒ 相对依赖解析得到。
+const MIRROR_TMP = [];
+
+/** 造家族根镜像：临时目录里摆成「影子仓在家族根下一层」的形状。 */
+function buildFamilyMirror(familyRoot) {
+  const base = mkdtempSync(join(tmpdir(), 'accel-family-'));
+  MIRROR_TMP.push(base);
+  const srcTauri = join(ROOT, 'shadow-desktop', 'src-tauri');
+  const dstTauri = join(base, 'shadow', 'shadow-desktop', 'src-tauri');
+  mkdirSync(join(base, 'shadow', 'shadow-desktop'), { recursive: true });
+  cpSync(srcTauri, dstTauri, {
+    recursive: true,
+    filter: (p) => !/(^|[\\/])target([\\/]|$)/.test(p),
+  });
+  // 家族成员做 junction ⇒ ⇒「../../../<名字>」解析得到 ⇒ ⇒ **不碰**真仓一个字节。
+  let ents = [];
+  try {
+    ents = readdirSync(familyRoot, { withFileTypes: true });
+  } catch {
+    ents = [];
+  }
+  for (const e of ents) {
+    if (!e.isDirectory()) continue;
+    if (samePath(join(familyRoot, e.name), SHADOW_CHECKOUT)) continue;
+    if (!existsSync(join(familyRoot, e.name, 'Cargo.toml'))) continue;
+    try {
+      symlinkSync(join(familyRoot, e.name), join(base, e.name), 'junction');
+    } catch {
+      // 造不出就跳过 ⇒ ⇒ 让 cargo 自己报缺哪个（判据不许替它猜）。
+    }
+  }
+  return join(base, 'shadow', 'shadow-desktop', 'src-tauri', 'Cargo.toml');
+}
+
+/** 镜像清理（**先拆 junction 再删目录** ⇒ ⇒ 不许伤到真身）。 */
+function cleanupMirrors() {
+  for (const base of MIRROR_TMP) {
+    try {
+      for (const e of readdirSync(base, { withFileTypes: true })) {
+        if (!e.isSymbolicLink()) continue;
+        try {
+          rmSync(join(base, e.name), { force: true });
+        } catch {
+          // 拆不掉就留给下面整目录删兜底。
+        }
+      }
+    } catch {
+      // 目录都没了 ⇒ ⇒ 不用清。
+    }
+    try {
+      rmSync(base, { recursive: true, force: true });
+    } catch {
+      // 临时目录残留不致命（不该发生）。
+    }
+  }
+}
+process.on('exit', cleanupMirrors);
+
+/** 桌面端清单的落点 ＋ 它读不读得动。 */
+const DESKTOP = (() => {
+  const plan = desktopPlan({ root: ROOT, familyRoot: FAMILY.ok ? FAMILY.path : null });
+  if (plan === 'native') {
+    const manifestPath = join(ROOT, 'shadow-desktop', 'src-tauri', 'Cargo.toml');
+    const r = cargoViewAt(manifestPath, REPOS.desktop.crate);
+    return { mode: 'native', manifestPath, ok: r.ok, view: r.view || null, reason: r.reason || '' };
+  }
+  if (plan === 'mirror') {
+    let manifestPath = null;
+    const srcManifest = join(ROOT, 'shadow-desktop', 'src-tauri', 'Cargo.toml');
+    if (!existsSync(srcManifest)) {
+      return { mode: 'mirror', manifestPath: null, ok: false, view: null, reason: '桌面端清单不在（' + srcManifest + '）' };
+    }
+    try {
+      manifestPath = buildFamilyMirror(FAMILY.path);
+    } catch (e) {
+      return { mode: 'mirror', manifestPath: null, ok: false, view: null, reason: '造不出家族根镜像：' + String((e && e.message) || e) };
+    }
+    const r = cargoViewAt(manifestPath, REPOS.desktop.crate);
+    return { mode: 'mirror', manifestPath, ok: r.ok, view: r.view || null, reason: r.reason || '' };
+  }
+  return {
+    mode: 'unavailable',
+    manifestPath: null,
+    ok: false,
+    view: null,
+    reason: '家族根没定位到 ⇒ ⇒ 桌面端清单的相对 path 依赖无从解析',
+  };
+})();
+
+/** 某个仓的根目录：兄弟仓在**家族根**下（不是「仓根的上一级」）；桌面端在本仓内。 */
+function repoRoot(name) {
+  if (name === REPOS.desktop.dir) return join(ROOT, REPOS.desktop.dir);
+  if (!FAMILY.ok) return null;
+  return join(FAMILY.path, name);
+}
+
+/** 各仓的 feature 表（声明层）。读不出来 ⇒ null（**判不了**，不是绿）。 */
 const views = {};
-for (const key of Object.keys(REPOS)) views[key] = cargoView(key);
+const repoReasons = {};
+for (const key of SIBLING_KEYS) {
+  if (!FAMILY.ok) {
+    repoReasons[key] = '家族根定位失败（' + familyAttemptsText() + '）';
+    continue;
+  }
+  const manifest = join(FAMILY.path, REPOS[key].dir, REPOS[key].manifest);
+  if (!existsSync(manifest)) {
+    repoReasons[key] = '清单不在（' + manifest + '）⇒ ⇒ 那个仓不在场 ⇒ ⇒ 判不了';
+    continue;
+  }
+  const r = cargoViewAt(manifest, REPOS[key].crate);
+  views[key] = r.ok ? r.view : null;
+  if (!r.ok) repoReasons[key] = r.reason;
+}
+if (!DESKTOP.ok) repoReasons.desktop = DESKTOP.reason;
+views.desktop = DESKTOP.view;
 
 const results = [];
 function check(id, desc, fn) {
@@ -121,7 +325,7 @@ function check(id, desc, fn) {
 function need(key) {
   const v = views[key];
   if (!v) {
-    throw new Error('判不了：cargo 读不到 ' + REPOS[key].dir + ' 的 manifest');
+    throw new Error('判不了：cargo 读不到 ' + REPOS[key].dir + ' 的 manifest（' + (repoReasons[key] || '未知原因') + '）');
   }
   return v;
 }
@@ -359,7 +563,8 @@ const CI_CHECKOUT_REPOS = [
 const OWNER_CRATES = new Set(['encephalon', 'encephalon']);
 
 function manifestsOf(repoName) {
-  const root = join(IBLOC, repoName);
+  if (!FAMILY.ok) return null;
+  const root = join(FAMILY.path, repoName);
   if (!existsSync(root)) return null;
   const out = [];
   const collect = (dir, depth) => {
@@ -398,6 +603,9 @@ function cargoMetaDeps(manifestPath) {
 }
 
 check('G13', 'neuron 的依赖边**只许**从持有方来（端脑／大脑）', () => {
+  if (!FAMILY.ok) {
+    return { ok: false, cannot: true, detail: '判不了：兄弟仓家族根定位失败（' + familyAttemptsText() + '）' };
+  }
   const bad = [];
   const uncovered = [];
   for (const repo of CI_CHECKOUT_REPOS) {
@@ -405,7 +613,7 @@ check('G13', 'neuron 的依赖边**只许**从持有方来（端脑／大脑）'
     if (!manifests) { uncovered.push(repo); continue; }
     for (const m of manifests) {
       const pkgs = cargoMetaDeps(m);
-      if (!pkgs) { uncovered.push(repo + '（读不到 ' + m.replace(IBLOC + '\\', '') + '）'); continue; }
+      if (!pkgs) { uncovered.push(repo + '（读不到 ' + m.replace(FAMILY.path + '\\', '') + '）'); continue; }
       for (const p of pkgs) {
         if (p.deps.length && !OWNER_CRATES.has(p.name)) {
           bad.push(
@@ -1716,6 +1924,10 @@ function runG26SelfTest() {
       copyFileSync(join(neuronRoot, 'Cargo.toml'), join(fake, 'neuron', 'Cargo.toml'));
       copyFileSync(join(telRoot, 'src', 'neuron_embed.rs'), join(fake, 'encephalon', 'src', 'neuron_embed.rs'));
       copyFileSync(SELF, join(fake, 'scripts', 'check-neuron-accel-chain.mjs'));
+      // ⚠ 闸脚本**自己也要带着它的本地 import** ⇒ ⇒ 否则副本闸 import 崩掉
+      //   ⇒ ⇒ 吐不出 G26 那行 ⇒ ⇒ 自检会误判成「判据有问题」（2026-12-08 实测）。
+      mkdirSync(join(fake, 'scripts', 'lib'), { recursive: true });
+      copyFileSync(join(dirname(SELF), 'lib', 'accel-family.mjs'), join(fake, 'scripts', 'lib', 'accel-family.mjs'));
       return fake;
     };
     const runGate = (fake) => {
@@ -2470,6 +2682,9 @@ function runG30SelfTest() {
   return passed === cases.length ? 0 : 1;
 }
 if (process.argv.includes('--self-test')) {
+  const familySelf = accelFamilySelfTest();
+  console.log(familySelf.out);
+  console.log('accel-family 自检：' + (familySelf.total - familySelf.fails) + '/' + familySelf.total);
   const g23Code = runSelfTest();
   const g24Code = runG24SelfTest();
   const g25Code = runG25SelfTest();
@@ -2479,11 +2694,26 @@ if (process.argv.includes('--self-test')) {
   const g29Code = runG29SelfTest();
   const g30Code = runG30SelfTest();
   process.exit(
-    g23Code === 0 && g24Code === 0 && g25Code === 0 && g26Code === 0 && g27Code === 0 && g28Code === 0 && g29Code === 0 && g30Code === 0 ? 0 : 1,
+    g23Code === 0 && g24Code === 0 && g25Code === 0 && g26Code === 0 && g27Code === 0 && g28Code === 0 && g29Code === 0 && g30Code === 0 && familySelf.fails === 0 ? 0 : 1,
   );
 }
 
 // ---- 输出 ----
+console.log('—— 兄弟仓定位 ——');
+console.log('  影子仓主检出 = ' + SHADOW_CHECKOUT);
+console.log('  家族根 = ' + (FAMILY.ok ? FAMILY.path : '（**定位失败** ⇒ ⇒ 判不了，退出码 2）'));
+for (const a of FAMILY.attempts) {
+  console.log('  · 候选 ' + a.path + '（' + a.why + '）⇒ ' + (a.ok ? '可用' : a.detail));
+}
+console.log(
+  '  桌面端清单 = ' +
+    (DESKTOP.mode === 'native'
+      ? '原生 ' + DESKTOP.manifestPath
+      : DESKTOP.mode === 'mirror'
+        ? '家族根镜像 ' + DESKTOP.manifestPath
+        : '拿不到（' + DESKTOP.reason + '）'),
+);
+console.log('');
 let failed = 0;
 for (const r of results) {
   console.log((r.ok ? '[PASS] ' : '[FAIL] ') + r.id + '  ' + r.desc);

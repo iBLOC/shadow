@@ -45,7 +45,7 @@
 | `burn`（VoxCPM 腿） | voxcpm-0.5b / voxcpm-1.5 / voxcpm2 | voxcpm | ✅（移动端渠道已带） |
 | `mxbai` / `jina` | mxbai-rerank-base-v2 / jina-reranker-base-v2 | candle | ❌ 同上 |
 | `gemma2` | embeddinggemma-2 | candle | ❌ 同上 |
-| `mage_vl` | microsoft/Mage-VL | mage_vl | ❌ 同上 |
+| `candle` 里的 **`mage_vl`**（**模型族实现**，**不是**独立执行后端） | microsoft/Mage-VL | candle（neuron 侧**没有** `mage_vl` 这个 Cargo feature ⇒ 那一族随 `candle` 编译） | ❌ 同上（且还要钉 `NEURON_LLM_RUNTIME=mage_vl` ＋ `MAGE_VL_SHARD_DIR` 下的两片分片） |
 | `paddle-ocr` | ppocrv5-mobile / ppocrv5-server / ppocrv6-medium | ocr | ❌ 同上 |
 | `moss-image` | moss-image | moss-image | ❌ 同上 |
 

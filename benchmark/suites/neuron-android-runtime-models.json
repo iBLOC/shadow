@@ -1,0 +1,134 @@
+{
+  "schema": "shadow.neuron-android-runtime-models/1",
+  "note": "「**实测权重件**」登记面 —— 真机上跑出读数、但**不在 neuron 登记面**（`src/models/supported.rs`）的那些 GGUF 权重件。\n⚠️ **为什么它们不在 neuron 的登记面**：neuron 的登记面是**模型级**的（一枚 id 一枚模型）；而这些是**同一枚模型的另一个量化档**（qwen2.5-0.5b 的 q4_k_m / q4_0 / q8_0）⇒ ⇒ 把它们登记成「模型」会在 neuron's `/v1/models` 里造出几枚**假模型** ⇒ ⇒ 正确的登记层是**权重件**那一层（数据层的 `weight` 字段就是它）。\n⚠️ **矩阵里怎么表达**：矩阵的格子形状是「模型 × 后端 × 加速档」（**没有**权重维度）⇒ ⇒ 这一层在矩阵里长成**另一类模型行**（`registration` ＝ `runtime-only`）⇒ ⇒ 那一档才有格子、才跑得出读数 ⇒ ⇒ 否则真机跑出来的那几行在矩阵里**没有对应的格子**（`matrix_cell_id` 悬空 ⇒ ⇒ 表里对不上账）。\n⚠️ **只挂能吃它的后端**：GGUF 只有 llama.cpp 那一族能读 ⇒ ⇒ `engine_impl` ＝ `llamacpp` ⇒ ⇒ 这一层不会长到 candle / mistralrs 那一族身上。",
+  "models": [
+    {
+      "id": "qwen2.5-0.5b-q4_k_m",
+      "capability": "llm",
+      "engine_impl": "llamacpp",
+      "families": [
+        "qwen2"
+      ],
+      "quantization": "q4_k_m",
+      "dtype": null,
+      "reason": "⚠️ **实测权重件**：主机现成的 GGUF（qwen2.5-0.5b 的 Q4_K_M 档）⇒ ⇒ 不在 neuron 登记面 ⇒ ⇒ 真机上 llama.cpp 腿实际跑的是这一档。",
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q4_k_m)"
+      ]
+    },
+    {
+      "id": "qwen2.5-0.5b-q4_0",
+      "capability": "llm",
+      "engine_impl": "llamacpp",
+      "families": [
+        "qwen2"
+      ],
+      "quantization": "q4_0",
+      "dtype": null,
+      "reason": "⚠️ **实测权重件**：主机现成的 GGUF（qwen2.5-0.5b 的 Q4_0 档）⇒ ⇒ 不在 neuron 登记面 ⇒ ⇒ 真机上 llama.cpp 腿实际跑的是这一档。",
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q4_0)"
+      ]
+    },
+    {
+      "id": "qwen2.5-0.5b-q8_0",
+      "capability": "llm",
+      "engine_impl": "llamacpp",
+      "families": [
+        "qwen2"
+      ],
+      "quantization": "q8_0",
+      "dtype": null,
+      "reason": "⚠️ **实测权重件**：主机现成的 GGUF（qwen2.5-0.5b 的 Q8_0 档）⇒ ⇒ 不在 neuron 登记面 ⇒ ⇒ 真机上 llama.cpp 腿实际跑的是这一档。",
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-0.5b-q8_0)"
+      ]
+    },
+    {
+      "id": "qwen2.5-1.5b-q4_k_m",
+      "capability": "llm",
+      "engine_impl": "llamacpp",
+      "families": [
+        "qwen2"
+      ],
+      "quantization": "q4_k_m",
+      "dtype": null,
+      "reason": "⚠️ **实测权重件**：主机现成的 GGUF（qwen2.5-1.5b 的 Q4_K_M 档）⇒ ⇒ 不在 neuron 登记面 ⇒ ⇒ 真机上 llama.cpp 腿实际跑的是这一档。",
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen2.5-1.5b-q4_k_m)"
+      ]
+    },
+    {
+      "id": "qwen3-0.6b-q8_0",
+      "capability": "llm",
+      "engine_impl": "llamacpp",
+      "families": [
+        "qwen3"
+      ],
+      "quantization": "q8_0",
+      "dtype": null,
+      "reason": "⚠️ **实测权重件**：主机现成的 GGUF（qwen3-0.6b 的 Q8_0 档）⇒ ⇒ 不在 neuron 登记面 ⇒ ⇒ 真机上 llama.cpp 腿实际跑的是这一档。",
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3-0.6b-q8_0)"
+      ]
+    },
+    {
+      "id": "qwen3-0.6b-bf16",
+      "capability": "llm",
+      "engine_impl": "llamacpp",
+      "families": [
+        "qwen3"
+      ],
+      "quantization": "bf16",
+      "dtype": null,
+      "reason": "⚠️ **实测权重件**：主机现成的 GGUF（qwen3-0.6b 的 BF16 档）⇒ ⇒ 不在 neuron 登记面 ⇒ ⇒ 真机上 llama.cpp 腿实际跑的是这一档。",
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3-0.6b-bf16)"
+      ]
+    },
+    {
+      "id": "qwen3.5-4b-q8_0",
+      "capability": "llm",
+      "engine_impl": "llamacpp",
+      "families": [
+        "qwen3_5"
+      ],
+      "quantization": "q8_0",
+      "dtype": null,
+      "reason": "⚠️ **实测权重件**：主机现成的 GGUF（qwen3.5-4b 的 Q8_0 档）⇒ ⇒ 不在 neuron 登记面（登记面里那枚是 `Qwen/Qwen3.5-4B`，走 mistralrs）⇒ ⇒ 真机上 llama.cpp 腿实际跑的是这一档。",
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(qwen3.5-4b-q8_0)"
+      ]
+    },
+    {
+      "id": "minicpm5-2b-q8_0",
+      "capability": "llm",
+      "engine_impl": "llamacpp",
+      "families": [
+        "llama",
+        "minicpm5"
+      ],
+      "quantization": "q8_0",
+      "dtype": null,
+      "reason": "⚠️ **实测权重件**：主机现成的 GGUF（minicpm5-2b 的 Q8_0 档）⇒ ⇒ 不在 neuron 登记面 ⇒ ⇒ 真机上 llama.cpp 腿实际跑的是这一档。",
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(minicpm5-2b-q8_0)"
+      ]
+    },
+    {
+      "id": "minicpm5-2b",
+      "capability": "llm",
+      "engine_impl": "llamacpp",
+      "families": [
+        "llama",
+        "minicpm5"
+      ],
+      "quantization": "f16",
+      "dtype": null,
+      "reason": "⚠️ **实测权重件**：主机现成的 GGUF（minicpm5-2b 的 F16 档）⇒ ⇒ **与登记面里那枚同 id、但不是同一族权重**（登记面那枚是 candle 的 safetensors）⇒ ⇒ 两枚分属**不同后端轴** ⇒ ⇒ 格子 id 不撞（后端在 id 里）。",
+      "source": [
+        "neuron:docs/benchmarks/data/android/20261207-rust-rerun-v6/cells.jsonl@(minicpm5-2b)"
+      ]
+    }
+  ]
+}

@@ -478,6 +478,102 @@ export function codeMask(src) {
 }
 
 /**
+ * **Rust 视角**的位置视图 —— 逐字符标出「代码 / 注释 / 字符串」。
+ *
+ * ⚠️ **为什么 JS 那份（`codeMask`）不能直接用**（2026-12-08 实测撞到）——
+ *   ① `codeMask` 按 **JS** 的词法写：`'` 一律当字符串引号 ⇒ ⇒ 而 Rust 的 `'` 是
+ *      **生命周期**（`&'a str`）⇒ ⇒ 生命周期后面那一片代码会被标成「字符串」
+ *      ⇒ ⇒ 判据在那一段里**什么都看不见** ⇒ ⇒ **假绿**。
+ *   ② `codeMask` **不认 Rust 的 raw string**（`r#"…"#`）⇒ ⇒ 它的引号**不配对**
+ *      ⇒ ⇒ 从第一个 `"` 一路吞到下一个 `"` ⇒ ⇒ **后面所有引号全部错位**
+ *      ⇒ ⇒ 后面整片代码被当成字符串 ⇒ ⇒ 同上。
+ *   ⇒ ⇒ 所以 Rust 那一族**必须有自己的位置视图**（本函数）。
+ *
+ * Rust 与 JS 的差别（本份逐条对上）：
+ *   · 块注释**可嵌套**（JS 不可）；
+ *   · **raw string**（`r"…"` / `r#"…"#` / `br"…"` / `br#"…"#`）引号**不配对**；
+ *   · **字节串**（`b"…"`）；
+ *   · `'` 要分开认：**字符字面量**（`'x'` / `'\n'`）是字符串位，**生命周期**
+ *     （`&'a str`）是代码位。
+ *
+ * @param {string} src 源码
+ * @returns {string[]} 每格一个记号：'code' / 'comment' / 'string'
+ */
+export function rustCodeMask(src) {
+  const text = String(src || '');
+  const n = text.length;
+  const mask = new Array(n).fill('code');
+  const mark = (from, to, kind) => {
+    for (let k = from; k < to && k < n; k++) mask[k] = kind;
+  };
+  let i = 0;
+  while (i < n) {
+    const ch = text[i];
+    const next = i + 1 < n ? text[i + 1] : undefined;
+    if (ch === '/' && next === '/') {
+      let j = i;
+      while (j < n && text[j] !== '\n') { mask[j] = 'comment'; j += 1; }
+      i = j;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      // ⚠️ **Rust 的块注释可嵌套** ⇒ ⇒ 深度计数。
+      let depth = 1;
+      mask[i] = 'comment'; mask[i + 1] = 'comment';
+      let j = i + 2;
+      while (j < n && depth > 0) {
+        if (text[j] === '/' && text[j + 1] === '*') {
+          depth += 1; mask[j] = 'comment'; mask[j + 1] = 'comment'; j += 2; continue;
+        }
+        if (text[j] === '*' && text[j + 1] === '/') {
+          depth -= 1; mask[j] = 'comment'; mask[j + 1] = 'comment'; j += 2; continue;
+        }
+        mask[j] = 'comment'; j += 1;
+      }
+      i = j;
+      continue;
+    }
+    // ⚠️ **raw string 要先认**（它的引号不配对 ⇒ ⇒ 认错就整片错位）。
+    if (ch === 'r' || (ch === 'b' && next === 'r')) {
+      const rAt = ch === 'r' ? i : i + 1;
+      const prev = rAt > 0 ? text[rAt - 1] : undefined;
+      const prevOk =
+        rAt === 0 ||
+        !/[A-Za-z0-9_]/.test(prev) ||
+        // `br"…"` —— `b` 不算标识符字符 ⇒ ⇒ 允许。
+        (prev === 'b' && (rAt === 1 || !/[A-Za-z0-9_]/.test(text[rAt - 2])));
+      if (prevOk) {
+        const end = rawStringEnd(text, rAt);
+        if (end >= 0) { mark(i, end, 'string'); i = end; continue; }
+      }
+    }
+    if (ch === '"' || (ch === 'b' && next === '"')) {
+      const qAt = ch === 'b' ? i + 1 : i;
+      const end = skipString(text, qAt);
+      mark(i, end, 'string');
+      i = end;
+      continue;
+    }
+    if (ch === "'") {
+      // ⚠️ **字符字面量 vs 生命周期** —— 只有**真的像字面量**才算字符串位。
+      const isChar =
+        (next !== undefined && text[i + 2] === "'") ||
+        (next === '\\' && text[i + 2] !== undefined);
+      if (isChar) {
+        const end = skipCharOrLifetime(text, i);
+        mark(i, end, 'string');
+        i = end;
+        continue;
+      }
+      i += 1; // 生命周期 ⇒ 代码位
+      continue;
+    }
+    i += 1;
+  }
+  return mask;
+}
+
+/**
  * 这里**能不能**是一个正则字面量（`/` 是除号还是正则的开头 ⇒ ⇒ JS 的老歧义）。
  *
  * ⚠️ 判法（保守）：看**前一个有效记号** ——

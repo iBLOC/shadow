@@ -34,11 +34,30 @@
 //! `sources` / `notes` 等独立字段，**不混进可枚举维度**。
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::path::Path;
 
 /// 本层产物的 schema 版本（**改字段语义就必须 bump** ⇒ 文档页据此判兼容性）。
-pub const DATA_SCHEMA_VERSION: &str = "shadow.neuron-android-data/1";
+///
+/// ⚠️ **v2 的变更**：run.json 多了一份**原始证据清单**（`evidence`），
+///    每格记录多了一份**证据引用**（`evidence_refs`）
+///    ⇒ ⇒ 数据与原始设备侧行能**互相指认**（下游数值指得到原文，原文指得到是哪一格）。
+pub const DATA_SCHEMA_VERSION: &str = "shadow.neuron-android-data/2";
+
+/// **v1**（没有证据面）—— 仓里已提交的旧快照都是它 ⇒ ⇒ 判据不许把它们判死。
+pub const DATA_SCHEMA_VERSION_V1: &str = "shadow.neuron-android-data/1";
+
+/// 本层认识的全部版本。
+///
+/// ⚠️ **按版本加严，不是按版本放宽**：v1 本来就没有证据面 ⇒ ⇒ 那一格不适用；
+///    其它版本（v2 及以后）⇒ ⇒ 证据面的义务**一律**生效。
+pub const KNOWN_DATA_SCHEMA_VERSIONS: &[&str] = &[DATA_SCHEMA_VERSION_V1, DATA_SCHEMA_VERSION];
+
+/// 这一份数据有没有**证据面**（v1 没有）。
+pub fn has_evidence_face(schema_version: &str) -> bool {
+    schema_version != DATA_SCHEMA_VERSION_V1
+}
 
 /// schema 文件的仓内路径（闸与文档页都按这个位置找）。
 pub const SCHEMA_REL_PATH: &str = "benchmark/suites/neuron-android-schema.json";
@@ -142,6 +161,44 @@ impl WeightArtifact {
         format!("{}-{}-{}", quant, sha, self.total_bytes)
     }
 }
+// ---------------------------------------------------------------------------
+// 原始设备侧证据
+// ---------------------------------------------------------------------------
+
+/// 一件**原始设备侧证据**的登记项。
+///
+/// ⚠️ **这一层是「原样」的**：`path` 指的那个文件里装的是**设备侧原文**
+///    （逐字节）⇒ ⇒ 下游数值（显存字节数、CPU 忙碌率…）可以被复核，
+///    而复核者**拿得到原文**。
+/// ⚠️ 数字字段（`bytes` / `sha256`）是**对原文的描述**，不是**加工后的读数**
+///    ⇒ ⇒ 它们与解析口径无关。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EvidenceArtifact {
+    /// 稳定 id（`{kind}:{path}`）—— run 内唯一。
+    pub id: String,
+    /// 种类（扁平可枚举：`dumpsys_gpu` / `proc_stat` / `kgsl_gpubusy` …）。
+    pub kind: String,
+    /// 相位标签（`baseline` / `load` / `load-window` …）。
+    pub label: String,
+    /// 哪一格采的（`None` ⇒ 整轮级别）。
+    ///
+    /// ⚠️ 采集那一刻拿得到的是**矩阵格 id**（权重件身份要等跑完扫权重才有）
+    ///    ⇒ ⇒ 它对得上 cells 记录里的 `matrix_cell_id`（也兼容稳定 cell id）。
+    #[serde(default)]
+    pub cell_id: Option<String>,
+    /// **相对 run.json 所在目录**的路径（正斜杠）。
+    pub path: String,
+    /// 原文的字节数。
+    pub bytes: u64,
+    /// 原文的 sha256（十六进制、小写）—— 钉住「没被改写过」。
+    pub sha256: String,
+    /// 采集时刻（UTC ISO 8601）。
+    pub captured_at: String,
+    /// 备注。
+    #[serde(default)]
+    pub note: Option<String>,
+}
+
 // ---------------------------------------------------------------------------
 // 指标读数
 // ---------------------------------------------------------------------------
@@ -415,6 +472,12 @@ pub struct CellRecord {
     pub notes: Vec<String>,
     /// 测量时间（UTC ISO 8601）。
     pub measured_at: String,
+    /// 这一格引用的**原始证据 id**（v2 起）—— 与 manifest 的 `evidence` 对得上。
+    ///
+    /// ⚠️ 为什么是 id 而不是整份证据：**事实只有一份** ⇒ ⇒ 证据的路径与时刻
+    ///    记在 manifest 里 ⇒ ⇒ 这里只指认 ⇒ ⇒ 两处不会各写一份而互相打架。
+    #[serde(default)]
+    pub evidence_refs: Vec<String>,
 }
 
 impl CellRecord {
@@ -464,6 +527,7 @@ impl CellRecord {
             sources: Vec::new(),
             notes: Vec::new(),
             measured_at: measured_at.to_string(),
+            evidence_refs: Vec::new(),
         }
     }
 
@@ -686,6 +750,12 @@ pub struct RunManifest {
     pub matrix: MatrixSource,
     /// 本次覆盖的 cell id 清单。
     pub cell_ids: Vec<String>,
+    /// **原始设备侧证据清单**（v2 起）—— 每件证据的相对路径 ＋ 采集时刻 ＋ 字节数 ＋ sha256。
+    ///
+    /// ⚠️ `path` **相对 run.json 所在目录** ⇒ ⇒ 整个 run 目录被拷走
+    ///    （进 neuron 仓的快照）后，路径**照样指得到**。
+    #[serde(default)]
+    pub evidence: Vec<EvidenceArtifact>,
     /// 汇总。
     pub counts: Counts,
     /// 这份数据**没有**证明什么。
@@ -753,6 +823,7 @@ impl RunManifest {
             neuron,
             matrix,
             cell_ids: Vec::new(),
+            evidence: Vec::new(),
             counts: Counts::default(),
             limitations: Vec::new(),
             notes: Vec::new(),
@@ -1069,6 +1140,199 @@ pub fn check_data_coherence(manifest: &RunManifest, cells: &[CellRecord]) -> Vec
                     ),
                 });
             }
+        }
+    }
+    problems
+}
+
+// ---------------------------------------------------------------------------
+// 证据面（v2 起）
+// ---------------------------------------------------------------------------
+
+/// 证据面的口径检查 —— 「数据 ⇄ 证据互相指认」这一层。
+///
+/// ⚠️ **只对有证据面的版本生效**（v1 本来就没有这一面 ⇒ ⇒ 不适用）；
+///    其它版本（v2 及以后）⇒ ⇒ 义务**一律**生效
+///    ⇒ ⇒ 这是**按版本加严**，不是按版本放宽。
+///
+/// 钉住的是：
+///
+/// 1. 证据 id 不许重复；
+/// 2. `path` 必须是**相对 run 目录**的路径（不许绝对路径、不许 `..` 跳出目录）；
+/// 3. 给了 run 目录 ⇒ ⇒ 文件**必须存在**、字节数与 sha256 **必须对得上**
+///    ⇒ ⇒ 原文没被改写过（这一条把「已落盘」与「落的是原文」分开）；
+/// 4. 每格引用的证据 id **必须**在 manifest 的清单里（不许悬空引用）；
+/// 5. 报了 CPU 忙碌率 / 显存 / GPU 忙碌率的格子 **必须**引用对应的原始出处
+///    ⇒ ⇒ 「数值有出处」是判据，不是备注；
+/// 6. 证据登记的格子 **必须**在 cells.jsonl 里存在。
+pub fn check_evidence_coherence(
+    manifest: &RunManifest,
+    cells: &[CellRecord],
+    run_dir: Option<&Path>,
+) -> Vec<DataProblem> {
+    let mut problems = Vec::new();
+    if !has_evidence_face(&manifest.schema_version) {
+        // v1：本来就没有证据面 ⇒ ⇒ 这一层不适用（**不是**判它有证据却没落）。
+        return problems;
+    }
+    // ---- ① 证据 id 不许重复 ----
+    let mut ids: Vec<&str> = Vec::new();
+    for a in &manifest.evidence {
+        if ids.contains(&a.id.as_str()) {
+            problems.push(DataProblem {
+                cell_id: String::new(),
+                detail: format!("重复的证据 id：{}", a.id),
+            });
+        }
+        ids.push(a.id.as_str());
+    }
+    // ---- ② 路径必须是相对 run 目录的 ----
+    for a in &manifest.evidence {
+        let norm = a.path.replace('\\', "/");
+        let absolute = norm.starts_with('/') || norm.contains(':');
+        let escapes = norm.split('/').any(|seg| seg == "..");
+        if absolute || escapes {
+            problems.push(DataProblem {
+                cell_id: String::new(),
+                detail: format!(
+                    "证据 {} 的路径必须相对 run 目录（不许绝对路径、不许 ..）：{}",
+                    a.id, a.path
+                ),
+            });
+        }
+    }
+    // ---- ③ 文件必须存在，且字节数 / sha256 对得上 ----
+    if let Some(dir) = run_dir {
+        for a in &manifest.evidence {
+            let abs = dir.join(a.path.replace('/', &std::path::MAIN_SEPARATOR.to_string()));
+            let Ok(data) = std::fs::read(&abs) else {
+                problems.push(DataProblem {
+                    cell_id: String::new(),
+                    detail: format!("证据 {} 的文件不存在：{}", a.id, a.path),
+                });
+                continue;
+            };
+            if data.len() as u64 != a.bytes {
+                problems.push(DataProblem {
+                    cell_id: String::new(),
+                    detail: format!(
+                        "证据 {} 的字节数对不上：清单记 {}，文件实际 {}",
+                        a.id,
+                        a.bytes,
+                        data.len()
+                    ),
+                });
+            }
+            let mut h = Sha256::new();
+            h.update(&data);
+            let sha = h.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>();
+            if sha != a.sha256 {
+                problems.push(DataProblem {
+                    cell_id: String::new(),
+                    detail: format!(
+                        "证据 {} 的 sha256 对不上（原文被改写过？）：清单 {}，文件 {}",
+                        a.id, a.sha256, sha
+                    ),
+                });
+            }
+        }
+    }
+    // ---- ④ device 模式的 run 必须带证据清单 ----
+    if manifest.mode == "device" && manifest.evidence.is_empty() {
+        problems.push(DataProblem {
+            cell_id: String::new(),
+            detail: "device 模式的 run 必须带原始证据清单（否则下游数值没有出处）".to_string(),
+        });
+    }
+    // ---- ⑤ 每格的引用不许悬空；数值必须能指到出处 ----
+    for cell in cells {
+        for r in &cell.evidence_refs {
+            if !ids.contains(&r.as_str()) {
+                problems.push(DataProblem {
+                    cell_id: cell.cell_id.clone(),
+                    detail: format!("引用了不存在的证据 id：{r}"),
+                });
+            }
+        }
+        let Some(m) = &cell.measurement else {
+            continue;
+        };
+        let kinds: Vec<&str> = cell
+            .evidence_refs
+            .iter()
+            .filter_map(|r| manifest.evidence.iter().find(|a| &a.id == r))
+            .map(|a| a.kind.as_str())
+            .collect();
+        // ⚠️ **出处按平台各自的口径**（同一条规矩，两个平台各自的证据种类）：
+        //    Android 侧 ＝ /proc/stat、dumpsys gpu、kgsl gpubusy；
+        //    Windows 侧 ＝ GetSystemTimes、nvidia-smi。
+        //    ⇒ ⇒ **不是放宽**（Windows 的数字照样必须指得到原文）⇒ ⇒ 是把
+        //    同一道规矩按平台写清楚 —— 否则用 Android 的那一套去卡 Windows
+        //    的数据 ⇒ ⇒ 判据自己不成立。
+        let platform = cell.platform.as_str();
+        let required_kinds = |metric: &str| -> &'static [&'static str] {
+            match platform {
+                "windows" => match metric {
+                    "cpu_busy" => &["windows_system_times"],
+                    "vram" | "gpu_busy" => &["nvidia_smi"],
+                    _ => &[],
+                },
+                _ => match metric {
+                    "cpu_busy" => &["proc_stat"],
+                    "vram" => &["dumpsys_gpu"],
+                    "gpu_busy" => &["kgsl_gpubusy"],
+                    _ => &[],
+                },
+            }
+        };
+        let has_source = |metric: &str| -> bool {
+            required_kinds(metric).iter().any(|k| kinds.contains(k))
+        };
+        if m.cpu_busy_percent.is_some() && !has_source("cpu_busy") {
+            problems.push(DataProblem {
+                cell_id: cell.cell_id.clone(),
+                detail: format!(
+                    "报了设备 CPU 忙碌率却没有引用 {} 的原始快照（数值没有出处）",
+                    required_kinds("cpu_busy").join("／")
+                ),
+            });
+        }
+        if m.vram_measured && !has_source("vram") {
+            problems.push(DataProblem {
+                cell_id: cell.cell_id.clone(),
+                detail: format!(
+                    "报了显存却没有引用 {} 的原始输出（数值没有出处）",
+                    required_kinds("vram").join("／")
+                ),
+            });
+        }
+        if m.gpu_busy_percent.map(|p| p > 0.0).unwrap_or(false) && !has_source("gpu_busy") {
+            problems.push(DataProblem {
+                cell_id: cell.cell_id.clone(),
+                detail: format!(
+                    "报了 GPU 忙碌率却没有引用 {} 的采样序列（数值没有出处）",
+                    required_kinds("gpu_busy").join("／")
+                ),
+            });
+        }
+    }
+    // ---- ⑥ 证据登记的格子必须存在 ----
+    //    ⚠️ 采集那一刻拿得到的是**矩阵格 id**（权重件身份要等跑完扫权重才有）
+    //    ⇒ ⇒ 允许两种口径：**矩阵格 id**（cells 的 matrix_cell_id）
+    //    或**稳定 cell id**（带权重件后缀的那一份）。
+    for a in &manifest.evidence {
+        if let Some(cid) = &a.cell_id
+            && !cells
+                .iter()
+                .any(|c| &c.cell_id == cid || c.matrix_cell_id.as_deref() == Some(cid.as_str()))
+        {
+            problems.push(DataProblem {
+                cell_id: String::new(),
+                detail: format!(
+                    "证据 {} 登记的格子 {} 不在 cells.jsonl 里（指认对不上）",
+                    a.id, cid
+                ),
+            });
         }
     }
     problems

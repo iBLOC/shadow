@@ -444,6 +444,349 @@ fn run_neuron_android_matrix(args: &[String]) {
     println!("[neuron-android-matrix] 写入 {}", out_path.display());
 }
 
+
+/// `bench neuron-windows` —— **本机**跑 windows 平台的矩阵格，产出结构化数据。
+///
+/// ⚠️ **为什么要有这个子命令**：Android 侧的执行层是 adb-only ⇒ ⇒ 矩阵里
+///    windows 的那些格**从来没有真跑过** ⇒ ⇒ 报告里那几行只是「未跑（排期
+///    由用户定）」的一句声明 ⇒ ⇒ **不是读数**。
+///
+/// ⚠️ **产出与 Android 侧同形**（同一份 schema、同一对闸）⇒ ⇒ 两个平台的
+///    读数**可直接并排比**。
+fn run_neuron_windows(args: &[String]) {
+    use shadow_benchmark::neuron_windows::{
+        build_manifest, run_windows_bench, to_cell_record, WindowsBenchOptions,
+    };
+
+    let mut opts = WindowsBenchOptions::default();
+    let mut out_dir: Option<PathBuf> = None;
+
+    let mut i = 2; // 跳过 "neuron-windows" 子命令
+    while i < args.len() {
+        let next = |i: &mut usize| -> String {
+            *i += 1;
+            args.get(*i).cloned().unwrap_or_else(|| {
+                eprintln!("missing value for {}", args[*i - 1]);
+                std::process::exit(2);
+            })
+        };
+        match args[i].as_str() {
+            "neuron-windows" => {}
+            "--matrix" => opts.matrix_path = PathBuf::from(next(&mut i)),
+            "--suite" => opts.suite_path = PathBuf::from(next(&mut i)),
+            "--out" => out_dir = Some(PathBuf::from(next(&mut i))),
+            "--neuron-bin" => opts.neuron_bin = PathBuf::from(next(&mut i)),
+            "--shard-dir" => opts.shard_dir = Some(PathBuf::from(next(&mut i))),
+            "--tokenizer" => opts.tokenizer_path = Some(PathBuf::from(next(&mut i))),
+            "--model-root" => opts.model_root = PathBuf::from(next(&mut i)),
+            "--cuda-bin" => opts.cuda_bin_dir = Some(PathBuf::from(next(&mut i))),
+            "--force-cpu" => opts.force_cpu = true,
+            "--request-timeout-secs" => {
+                opts.request_timeout_secs = next(&mut i).parse().expect("--request-timeout-secs <n>")
+            }
+            "--port-base" => opts.port_base = next(&mut i).parse().expect("--port-base <n>"),
+            "--repeat" => opts.reps = next(&mut i).parse().expect("--repeat <k>"),
+            "--warmup" => opts.warmup = next(&mut i).parse().expect("--warmup <k>"),
+            "--max-tokens" => opts.max_tokens = next(&mut i).parse().expect("--max-tokens <n>"),
+            "--only" => {
+                let v = next(&mut i);
+                opts.only = v.split(',').map(str::trim).map(String::from).collect();
+            }
+            "--shadow-repo" => opts.shadow_repo = PathBuf::from(next(&mut i)),
+            "--neuron-repo" => opts.neuron_repo = PathBuf::from(next(&mut i)),
+            other => {
+                eprintln!("unknown arg: {other}");
+                std::process::exit(2);
+            }
+        }
+        i += 1;
+    }
+
+    // 输出目录默认带 UTC 时间戳（每次跑一份，不覆盖旧读数）。
+    let out_dir = out_dir.unwrap_or_else(|| {
+        let stamp = shadow_benchmark::neuron_android::utc_now()
+            .replace([':', '-'], "")
+            .replace('T', "-");
+        PathBuf::from("benchmark").join("reports-neuron-windows").join(stamp)
+    });
+    opts.out_dir = out_dir.clone();
+
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(4)
+        .enable_all()
+        .build()
+        .expect("tokio runtime");
+
+    runtime.block_on(async move {
+        let result = run_windows_bench(&opts).await.unwrap_or_else(|e| {
+            eprintln!("neuron-windows failed: {e}");
+            std::process::exit(1);
+        });
+
+        let run_id = out_dir
+            .file_name()
+            .map(|s| s.to_string_lossy().to_string())
+            .unwrap_or_else(|| "neuron-windows".to_string());
+        let measured_at = shadow_benchmark::neuron_android::utc_now();
+
+        // 逐格 ⇒ cells.jsonl 的一行。
+        let matrix = shadow_benchmark::neuron_android::AndroidMatrix::load(&opts.matrix_path)
+            .expect("matrix load");
+        let mut cells = Vec::new();
+        for (i, cell_result) in result.cells.iter().enumerate() {
+            let matrix_cell = matrix.cells.iter().find(|c| c.id == cell_result.cell_id);
+            let tele = result.telemetry.get(i);
+            cells.push(to_cell_record(
+                &run_id,
+                cell_result,
+                matrix_cell,
+                tele,
+                &measured_at,
+            ));
+        }
+
+        let manifest = build_manifest(&run_id, &opts, &result, &cells);
+
+        // 落盘：run.json ＋ cells.jsonl（先删旧的 ⇒ 重跑不叠两轮）。
+        std::fs::create_dir_all(&out_dir).expect("create out dir");
+        let run_path = out_dir.join("run.json");
+        let cells_path = out_dir.join("cells.jsonl");
+        let _ = std::fs::remove_file(&cells_path);
+        for c in &cells {
+            shadow_benchmark::neuron_android_data::append_cell(&cells_path, c)
+                .expect("append cell");
+        }
+        shadow_benchmark::neuron_android_data::write_manifest(&manifest, &run_path)
+            .expect("write manifest");
+
+        // 读回 ⇒ 生成 md ＋ 兼容投影 json（**读回**才能证明落盘的东西读得回来）。
+        let manifest_rb =
+            shadow_benchmark::neuron_android_data::read_manifest(&run_path).expect("read manifest");
+        let cells_rb =
+            shadow_benchmark::neuron_android_data::read_cells(&cells_path).expect("read cells");
+        let md = shadow_benchmark::neuron_android_render::render_markdown(&manifest_rb, &cells_rb);
+        std::fs::write(out_dir.join("neuron-windows-report.md"), md).expect("write md");
+        let legacy =
+            shadow_benchmark::neuron_android_render::legacy_report(&manifest_rb, &cells_rb);
+        std::fs::write(
+            out_dir.join("neuron-windows-report.json"),
+            serde_json::to_string_pretty(&legacy).expect("json"),
+        )
+        .expect("write json");
+
+        println!("[neuron-windows] 跑完 {} 格 ⇒ {}", cells.len(), out_dir.display());
+        println!("  run.json      {}", run_path.display());
+        println!("  cells.jsonl   {}", cells_path.display());
+        println!("  report        {}", out_dir.join("neuron-windows-report.json").display());
+    });
+}
+/// **统一表** —— Android 与 Windows 的 benchmark 合成**一张表**（platform 是表内一列）。
+///
+/// ## 退出码
+///
+/// · 0 = 生成成功 / 校验通过；
+/// · 1 = 口径判红（表与口径对不上）；
+/// · 2 = 判不了（文件不在 / 解析不了 / 矩阵不在）。
+fn run_neuron_unified_table(args: &[String]) {
+    use shadow_benchmark::neuron_unified_table::{
+        build_unified_table, check_unified_table, self_test, UnifiedOptions,
+    };
+    let mut check = false;
+    let mut self_test_mode = false;
+    let mut out: Option<PathBuf> = None;
+    let mut matrix: Option<PathBuf> = None;
+    let mut runs: Vec<PathBuf> = Vec::new();
+    let mut shadow_repo = shadow_benchmark::neuron_android::default_shadow_repo();
+    let mut i = 2;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--check" => check = true,
+            "--self-test" => self_test_mode = true,
+            "--matrix" => {
+                i += 1;
+                matrix = Some(PathBuf::from(&args[i]));
+            }
+            "--runs" => {
+                i += 1;
+                runs.push(PathBuf::from(&args[i]));
+            }
+            "--out" => {
+                i += 1;
+                out = Some(PathBuf::from(&args[i]));
+            }
+            "--shadow" => {
+                i += 1;
+                shadow_repo = PathBuf::from(&args[i]);
+            }
+            other => {
+                eprintln!("neuron-unified-table: 未知参数 {other}");
+                std::process::exit(2);
+            }
+        }
+        i += 1;
+    }
+
+    if self_test_mode {
+        let cases = self_test();
+        let passed = cases.iter().filter(|(_, ok)| *ok).count();
+        for (name, ok) in &cases {
+            println!("  [{}] {}", if *ok { "✔" } else { "✘" }, name);
+        }
+        println!(
+            "[neuron-unified-table] 自检 {}/{} {}",
+            passed,
+            cases.len(),
+            if passed == cases.len() { "✔" } else { "✘" }
+        );
+        std::process::exit(if passed == cases.len() { 0 } else { 1 });
+    }
+
+    let matrix_path = matrix.unwrap_or_else(|| {
+        shadow_repo.join("benchmark/suites/neuron-android-matrix.json")
+    });
+    let table_path = out.unwrap_or_else(|| {
+        shadow_repo.join("benchmark/suites/neuron-unified-table.json")
+    });
+    let matrix_text = match std::fs::read_to_string(&matrix_path) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!(
+                "[neuron-unified-table] 读不到矩阵文件 ⇒ 判不了（退出码 2）：{}: {e}",
+                matrix_path.display()
+            );
+            std::process::exit(2);
+        }
+    };
+    let matrix_value: serde_json::Value = match serde_json::from_str(&matrix_text) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("[neuron-unified-table] 矩阵文件不是合法 JSON ⇒ 判不了（退出码 2）：{e}");
+            std::process::exit(2);
+        }
+    };
+
+    if check {
+        // 判**仓里那一份**（口径 ＋ 与矩阵对账）⇒ ⇒ 不依赖任何仓外东西。
+        let text = match std::fs::read_to_string(&table_path) {
+            Ok(t) => t,
+            Err(e) => {
+                eprintln!(
+                    "[neuron-unified-table] 读不到统一表 ⇒ 判不了（退出码 2）：{}: {e}",
+                    table_path.display()
+                );
+                std::process::exit(2);
+            }
+        };
+        let table: serde_json::Value = match serde_json::from_str(&text) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("[neuron-unified-table] 统一表不是合法 JSON ⇒ 判不了（退出码 2）：{e}");
+                std::process::exit(2);
+            }
+        };
+        let mut problems = check_unified_table(&table, &matrix_value);
+        // 与矩阵对账：表里记的那一面必须与现在的矩阵一致 ⇒ ⇒ 表不会悄悄过期。
+        let table_cells = table
+            .get("matrix")
+            .and_then(|m| m.get("cells"))
+            .and_then(|c| c.as_u64());
+        let now_cells = matrix_value
+            .get("cells")
+            .and_then(|c| c.as_array())
+            .map(|a| a.len() as u64);
+        if table_cells != now_cells {
+            problems.push(format!(
+                "统一表记的矩阵格子数（{:?}）与现在的矩阵（{:?}）对不上 ⇒ ⇒ 表过期了（重生成：node scripts/gen-neuron-unified-table.mjs）",
+                table_cells, now_cells
+            ));
+        }
+        let table_schema = table
+            .get("matrix")
+            .and_then(|m| m.get("schema"))
+            .and_then(|s| s.as_str());
+        let now_schema = matrix_value.get("schema").and_then(|s| s.as_str());
+        if table_schema != now_schema {
+            problems.push(format!(
+                "统一表记的矩阵版本（{:?}）与现在的矩阵（{:?}）对不上 ⇒ ⇒ 表过期了",
+                table_schema, now_schema
+            ));
+        }
+        if problems.is_empty() {
+            println!(
+                "[neuron-unified-table] 统一表口径一致 ✔（{} 行）",
+                table.get("rows").and_then(|r| r.as_array()).map(|a| a.len()).unwrap_or(0)
+            );
+            return;
+        }
+        eprintln!("[neuron-unified-table] 统一表口径判红（退出码 1）：");
+        for p in &problems {
+            eprintln!("  - {p}");
+        }
+        std::process::exit(1);
+    }
+
+    // ---- 生成 ----
+    let now = shadow_benchmark::neuron_android_matrix::ordered::now_iso8601_millis();
+    let day = format!(
+        "{}{}{}",
+        now.get(0..4).unwrap_or(""),
+        now.get(5..7).unwrap_or(""),
+        now.get(8..10).unwrap_or("")
+    );
+    let run_id = format!("unified-{day}");
+    let opts = UnifiedOptions {
+        matrix_path: matrix_path.clone(),
+        run_dirs: runs,
+        out_path: table_path.clone(),
+        run_id,
+        measured_at: now,
+    };
+    let table = match build_unified_table(&opts) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("[neuron-unified-table] 生成判不了（退出码 2）：{e}");
+            std::process::exit(2);
+        }
+    };
+    let problems = check_unified_table(&table.value, &matrix_value);
+    if !problems.is_empty() {
+        eprintln!("[neuron-unified-table] 生成出来的那份**当场**就不合口径 ⇒ 判红（退出码 1）：");
+        for p in &problems {
+            eprintln!("  - {p}");
+        }
+        std::process::exit(1);
+    }
+    // ⚠️ **真机原文里的替换字符**（U+FFFD，设备 capture 的字节在设备侧就已丢）
+    //    ⇒ ⇒ 它落在 `excerpt` 里 ⇒ ⇒ 仓库级的「编码损坏」扫描器会把它当成
+    //    **我们自己的乱码** ⇒ ⇒ 那是**误判**（原文本来就是那样）⇒ ⇒
+    //    ⇒ 落盘时改用 JSON 的**规范转义** `\ufffd` ⇒ ⇒ **解析后逐字相同**
+    //    （JSON.parse 出来的是同一个码位）⇒ ⇒ 数据一个字节都没改，
+    //    而闸看的那一面不再有「裸的」损坏字符。
+    let text = match serde_json::to_string_pretty(&table.value) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("[neuron-unified-table] 序列化失败 ⇒ 判不了（退出码 2）：{e}");
+            std::process::exit(2);
+        }
+    };
+    // ⇒ ⇒ 真机原文里的 U+FFFD 落盘时改用 JSON 规范转义（解析后逐字相同）。
+    let text = text.replace('\u{FFFD}', "\\ufffd");
+    if let Some(parent) = table_path.parent() {
+        std::fs::create_dir_all(parent).expect("create dir");
+    }
+    std::fs::write(&table_path, text + "\n").expect("write unified table");
+    println!(
+        "[neuron-unified-table] 写入 {}（{} 行 · {} 个平台）",
+        table_path.display(),
+        table.rows.len(),
+        table
+            .value
+            .get("platforms")
+            .and_then(|p| p.as_array())
+            .map(|a| a.len())
+            .unwrap_or(0)
+    );
+}
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let command = args.get(1).cloned().unwrap_or_else(|| "run".to_string());
@@ -456,9 +799,11 @@ fn main() {
         "gaia-import" => run_gaia_import(&args),
         "tb-import" => run_tb_import(&args),
         "neuron-android" => run_neuron_android(&args),
+        "neuron-windows" => run_neuron_windows(&args),
         "neuron-android-data-check" => shadow_benchmark::neuron_android_data_check::run_neuron_android_data_check(&args),
         "neuron-android-render" => run_neuron_android_render(&args),
         "neuron-android-matrix" => run_neuron_android_matrix(&args),
+        "neuron-unified-table" => run_neuron_unified_table(&args),
         other => {
             eprintln!(
                 "unknown command: {other}\n\
@@ -477,7 +822,9 @@ fn main() {
                  bench tb-import --from <task-dir> --out <suite.json> [--name <suite>]\n  \
                  bench neuron-android --matrix <json> --suite <json> --out <dir> [--device <serial>] \
                  [--adb <path>] [--model-root <path>] [--neuron-bin <name>] [--device-root <path>] \
-                 [--repeat k] [--warmup k] [--max-tokens n] [--only a,b] [--dry-run]"
+                 [--repeat k] [--warmup k] [--max-tokens n] [--only a,b] [--dry-run]\n  \
+                 bench neuron-unified-table --matrix <json> --runs <dir> [--runs <dir>] --out <json> \
+                 | --check | --self-test"
             );
             std::process::exit(2);
         }

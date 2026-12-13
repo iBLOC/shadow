@@ -81,6 +81,9 @@ const HOST = resolve(REPO, '..'); // 同级目录：bench-tools / neuron 都在�
 const MATRIX_PATH = join(REPO, 'benchmark', 'suites', 'neuron-android-matrix.json');
 const MATRIX_DOC_PATH = join(REPO, 'benchmark', 'docs', 'neuron-android-matrix.md');
 const BACKENDS_PATH = join(REPO, 'benchmark', 'suites', 'neuron-android-backends.json');
+// ⚠️ **「实测权重件」登记面**（C 段）—— 与后端目录**同目录**。
+const RUNTIME_MODELS_PATH = join(REPO, 'benchmark', 'suites', 'neuron-android-runtime-models.json');
+
 const CHANGES_PATH = join(REPO, 'benchmark', 'suites', 'neuron-change-manifest.json');
 const CHANNELS_PATH = join(REPO, 'scripts', 'neuron-channels.json');
 
@@ -152,12 +155,62 @@ function parseSupportedModels(src) {
         ? families[1].split(',').map((s) => s.trim().replace(/^"|"$/g, '')).filter(Boolean)
         : [],
       source: 'neuron:src/models/supported.rs@(id: "' + id[1] + '")',
+      // ⚠️ **两类登记要显式分开**（C 段）：`registry` ＝ neuron 登记面里那一枚；
+      //    `runtime-only` ＝ **实测权重件**（真机上跑出读数、但不在登记面）。
+      registration: 'registry',
     });
   }
   return out;
 }
 
+/**
+ * 解析「**实测权重件**」登记面（C 段）。
+ *
+ * ⚠️ **为什么单独一份登记面**（而不是登记进 neuron 的 supported.rs）：
+ *    neuron 侧的登记面是**模型级**的（一枚 id 一枚模型）；而这一层是**同一枚模型的
+ *    另一个量化档**（qwen2.5-0.5b 的 q4_k_m / q4_0 / q8_0）⇒ ⇒ 登记成「模型」
+ *    ⇒ ⇒ `/v1/models` 里会多出几枚**假模型** ⇒ ⇒ 正确的登记层是**权重件**那一层
+ *    ⇒ ⇒ 但矩阵的格子形状里**没有**权重维度 ⇒ ⇒ 于是这一层在矩阵里长成
+ *    **另一类模型行**（`registration` ＝ `runtime-only`）⇒ ⇒ 那一档才有格子、
+ *    才跑得出读数 ⇒ ⇒ 否则真机跑出来的那几行在矩阵里**没有对应的格子**
+ *    （`matrix_cell_id` 悬空 ⇒ ⇒ 表里对不上账）。
+ */
+function parseRuntimeModels(src) {
+  const models = [];
+  const problems = [];
+  let doc;
+  try {
+    doc = JSON.parse(src);
+  } catch (e) {
+    return { models, problems: ['「实测权重件」登记面解析失败：' + e.message] };
+  }
+  for (const entry of (doc && doc.models) || []) {
+    const id = entry.id || '';
+    const capability = entry.capability || '';
+    const engineImpl = entry.engine_impl || '';
+    if (!id || !capability || !engineImpl) {
+      problems.push('「实测权重件」登记面里有一条缺字段（id / capability / engine_impl）：' + id);
+      continue;
+    }
+    models.push({
+      model: {
+        variant: id,
+        id,
+        capability,
+        engine_impl: engineImpl,
+        families: entry.families || [],
+        source: (entry.source && entry.source[0]) || '',
+        registration: 'runtime-only',
+      },
+      note: entry.reason || '',
+      citations: entry.source || [],
+    });
+  }
+  return { models, problems };
+}
+
 function parseCapabilityEngines(src) {
+
   const out = {};
   const re = /Capability::(\w+)\s*=>\s*&\[([\s\S]*?)\n\s{12}\],/g;
   let m;
@@ -242,6 +295,59 @@ function hasRegistryLiteral(text, id) {
   const e = escapeRe(id);
   return new RegExp('id:\\s*"' + e + '"').test(text) ||
     new RegExp('engine_impl:\\s*"' + e + '"').test(text);
+}
+
+/**
+ * 分派面里某个选择器分支的**位置**（`Some("x") =>` 或 `"x" =>`）。
+ */
+function dispatchArmPosition(text, selector) {
+  const needle = 'Some("' + selector + '")';
+  let from = 0;
+  for (;;) {
+    const p = text.indexOf(needle, from);
+    if (p < 0) break;
+    const after = text.slice(p + needle.length);
+    if (after.replace(/^[ \t\r\n\v\f]*/, '').startsWith('=>')) return p;
+    from = p + needle.length;
+  }
+  const quoted = '"' + selector + '"';
+  from = 0;
+  for (;;) {
+    const p = text.indexOf(quoted, from);
+    if (p < 0) break;
+    const after = text.slice(p + quoted.length);
+    if (after.replace(/^[ \t\r\n\v\f]*/, '').startsWith('=>')) return p;
+    from = p + quoted.length;
+  }
+  return null;
+}
+
+/**
+ * 分派面里某个选择器分支**上面**的 `#[cfg(feature = "X")]` 门（**自下而上**收集）。
+ *
+ * ⚠️ **为什么承重**：neuron 的分派分支**可能被 feature 门挡着**
+ *    （例如 `#[cfg(feature = "candle")] Some("mage_vl") => {`）⇒ ⇒ 那条分支
+ *    **在没带那个 feature 的构建里压根不存在**⇒ ⇒ 钉它等于钉了个**没人认的值**
+ *    ⇒ ⇒ 而 `/v1/test/pin` 的读回是**请求的**那一档⇒ ⇒ 读回**照样对得上**
+ *    ⇒ ⇒ **假绿**⇒ ⇒ 这一格必须知道它要哪个 feature。
+ */
+function dispatchBranchCfgFeatures(text, selector) {
+  const at = dispatchArmPosition(text, selector);
+  if (at === null) return null;
+  const lines = text.slice(0, at).split('\n');
+  const feats = [];
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const t = lines[i].trim();
+    if (!t) continue;
+    if (t.startsWith('#[cfg(')) {
+      const m = /feature = "([^"]+)"/.exec(t);
+      if (m) feats.push(m[1]);
+      continue;
+    }
+    break;
+  }
+  feats.reverse();
+  return feats;
 }
 
 /**
@@ -435,16 +541,36 @@ function staticStatus({ backend, accel, channel, platform, model }) {
       reason: 'LiteRT-LM 的运行时产物今天只有 Windows 版，Android 侧没有可跑产物',
     };
   }
+  // ⓷' **后端级「这一档在本平台**不成立**」** —— 逐条登记在后端目录的
+  //    `not_on_platform_accels` 里（**目录说了算**，生成器不猜）。
+  //
+  // ⚠️ **为什么与「回落」要分开**：产物里**根本没有那个后端**（例如 llama.cpp 的
+  //    Vulkan 后端压根没编进去 ⇒ 产物里查不到 `vkCreateInstance` /`ggml_vk`）
+  //    ⇒ ⇒ 那一格**不是**「跑出了但回落 CPU」⇒ ⇒ 它是「这一档在 Android 上不成立」
+  //    ⇒ ⇒ 记成回落 ⇒ ⇒ **失败长得像成功**（表里会多出一行 CPU 数字冒充 GPU 档）。
+  for (const entry of backend.not_on_platform_accels || []) {
+    if (entry.accel === accel && entry.platform === platform.id) {
+      return {
+        status: 'not-on-android',
+        reason: entry.reason || '该加速档在本平台不成立',
+      };
+    }
+  }
   const knob = KNOB_CACHE.get(accel);
   if (knob && knob.android_available === false && platform.id === 'android') {
     return { status: 'not-on-android', reason: knob.android_reason || '该加速开关在本平台不可用' };
   }
   if (platform.id === 'windows') {
+    // ⚠️ **格子级的实情（model_notes）在这里也要带** —— 否则「模型族实现变体」那一族
+    //    （例如 Mage-VL：它的分片**不在** `~/.neuron/models/<能力槽>/<模型 id>`
+    //    那个布局里）在 windows 侧只剩一句**指错方向**的「本机模型库里没有这枚权重」。
+    const suffix = note ? '｜' + note : '';
     return hostHasModel(model.capability, model.id)
-      ? { status: 'ready', reason: '本机模型库里就有这枚权重' }
+      ? { status: 'ready', reason: '本机模型库里就有这枚权重' + suffix }
       : {
           status: 'needs-assets',
-          reason: '本机模型库里没有这枚权重（~/.neuron/models/' + model.capability + '/' + model.id + '）',
+          reason:
+            '本机模型库里没有这枚权重（~/.neuron/models/' + model.capability + '/' + model.id + '）' + suffix,
         };
   }
   return {
@@ -461,8 +587,75 @@ function staticStatus({ backend, accel, channel, platform, model }) {
   };
 }
 
-function buildCells(models, capEngines, modelIdsFor, backends, channels) {
-  const neuronsById = new Map(models.map((m) => [m.id, m]));
+/**
+ * 后端目录里的「**模型族实现变体**」（`engine_impl_variants`）。
+ *
+ * ⚠️ **「变体」不是「后端」**：它是某个后端引擎**内部**的一支实现 ⇒ ⇒ 落在那个后端的
+ * 轴上，但**保留自己的加速档口径与分派目标**（钉错了 ⇒ ⇒ 跑到通用腿 ⇒ ⇒ 假读数）。
+ * 例：`mage_vl` 是 **candle 引擎**里的 Mage-VL 实现（neuron 侧
+ * `NEURON_LLM_RUNTIME=mage_vl` 选的是 candle 引擎内部的那一支，**不是**换一个后端；
+ * 那一族随 `candle` 这个 Cargo feature 编译 ⇒ ⇒ **没有** `mage_vl` 这个 feature）。
+ */
+function parseEngineImplVariants(backend) {
+  const out = [];
+  const specs = backend.engine_impl_variants;
+  if (!specs || typeof specs !== 'object') return out;
+  for (const implId of Object.keys(specs)) {
+    const s = specs[implId] || {};
+    out.push([
+      implId,
+      {
+        label: s.label || '',
+        dispatch: s.dispatch || '',
+        runtime_env: s.runtime_env || '',
+        neuron_features: s.neuron_features || [],
+        accel_rule: s.accel_rule || '',
+        status_note: s.status_note || '',
+        source: s.source || [],
+      },
+    ]);
+  }
+  return out;
+}
+
+/** `engine_impl` ⇒ **后端轴上的条目 id**（**归位规则**）。 */
+function axisBackendOf(backendsList, variants, engineImpl) {
+  if (backendsList.some((b) => b.id === engineImpl)) return engineImpl;
+  const hit = variants.find(([implId]) => implId === engineImpl);
+  return hit ? hit[1] : null;
+}
+
+/** `engine_impl` ⇒ 后端轴 id 的**归位表**。 */
+function buildAxisMap(models, modelIdsFor, backendsList, variants) {
+  const map = new Map();
+  const ids = [...models.map((m) => m.engine_impl), ...modelIdsFor.map((r) => r.engine)];
+  for (const id of ids) {
+    if (!map.has(id)) {
+      const axis = axisBackendOf(backendsList, variants, id);
+      if (axis) map.set(id, axis);
+    }
+  }
+  return map;
+}
+
+/** 变体索引里找「这个 engine_impl 在这个后端上的变体」。 */
+function findVariant(variants, engineImpl, hostBackend) {
+  const hit = variants.find(([implId, host]) => implId === engineImpl && host === hostBackend);
+  return hit ? hit[2] : null;
+}
+
+function buildCells(models, capEngines, modelIdsFor, backends, channels, variants, runtimeNotes) {
+  // ⚠️ **键是「(模型 id, 后端轴 id)」** —— 不是光模型 id：同一个 id 可能落在
+  //    **两条不同的后端轴**上（登记面那枚 `minicpm5-2b` 走 candle；实测权重件
+  //    那一枚 `minicpm5-2b` 是 GGUF，走 llama.cpp）⇒ ⇒ 只按 id 索引 ⇒ ⇒ 后者
+  //    会把前者的引擎实现/能力槽顶掉 ⇒ ⇒ 那一格的 `neuron_engine_impl` 就是错的
+  //    ⇒ ⇒ **假读数**。
+  const neuronsByKey = new Map();
+  // ⚠️ **id 兜底那张表保留着**：neuron 自己那份 `model_ids_for()` 会把**同一枚模型**
+  //    配到**另一个后端**上（例如 `minicpm5-1b` 在 supported.rs 里是 candle，
+  //    但 neuron 的矩阵说 mistralrs 也能服务它）⇒ ⇒ 那一格的模型信息按 id 拿
+  //    ⇒ ⇒ 与既有行为一致（不许顺手改口径）。
+  const neuronsById = new Map();
   const pairs = new Map();
   const addPair = (modelId, backendId, source) => {
     const key = modelId + '|' + backendId;
@@ -470,20 +663,71 @@ function buildCells(models, capEngines, modelIdsFor, backends, channels) {
     const p = pairs.get(key);
     if (source && !p.sources.includes(source)) p.sources.push(source);
   };
-  for (const m of models) addPair(m.id, m.engine_impl, m.source);
-  for (const row of modelIdsFor) addPair(row.model, row.engine, row.source);
+  // ⚠️ **归位**：模型自己的 `engine_impl` 可能是某个后端的**模型族实现变体**
+  //    （例如 `mage_vl` ⇒ 落在 `candle` 那条轴上）⇒ ⇒ 格子形态是
+  //    「模型 × 后端 × 加速档」，不是「模型 × 实现 × 档」。
+  const axisMap = buildAxisMap(models, modelIdsFor, backends.backends, variants);
+  for (const m of models) {
+    const axis = axisMap.get(m.engine_impl) || m.engine_impl;
+    neuronsByKey.set(m.id + '|' + axis, m);
+    if (!neuronsById.has(m.id)) neuronsById.set(m.id, m);
+  }
+  for (const m of models) addPair(m.id, axisMap.get(m.engine_impl) || m.engine_impl, m.source);
+  for (const row of modelIdsFor) addPair(row.model, axisMap.get(row.engine) || row.engine, row.source);
 
   const cells = [];
   for (const platform of PLATFORMS) {
     const platformChannels = channels.channels.filter((c) => platform.channels.includes(c.id));
     for (const channel of platformChannels) {
       for (const pair of pairs.values()) {
-        const model = neuronsById.get(pair.model);
+        const model = neuronsByKey.get(pair.model + '|' + pair.backend) || neuronsById.get(pair.model);
         const backend = backends.backends.find((b) => b.id === pair.backend);
         if (!backend || !model) continue;
-        for (const accel of backend.accel_switches) {
+        // ⚠️ **变体那一族的加速档另有口径** —— 它**不读** NEURON_DEVICE
+        //    （设备是运行时自选）⇒ ⇒ 那一档按**渠道的设备档**记
+        //    （CUDA 渠道 ⇒ device=cuda；其余 ⇒ device=cpu）⇒ ⇒ 每格恰好一档。
+        const variant = findVariant(variants, model.engine_impl, pair.backend);
+        const accelList =
+          variant && variant.accel_rule === 'channel-device'
+            ? ['device=' + (channel.gpu_backend || 'cpu')]
+            : backend.accel_switches || [];
+        for (const accel of accelList) {
           if (!accelApplies(accel, channel, platform)) continue;
-          const st = staticStatus({ backend, accel, channel, platform, model });
+          // ⚠️ **变体那一族的实情**（status_note）挂进这一格后端条目的
+          //    `model_notes[模型 id]` ⇒ ⇒ `staticStatus` 的**每一支**都会带上。
+          let backendForCell = backend;
+          // ⚠️ **「实测权重件」那一枚的实情**（不在 neuron 登记面）⇒ ⇒
+          //    挂进这一格后端条目的 `model_notes[模型 id]` ⇒ ⇒ 每一支
+          //    status 都会带上它 ⇒ ⇒ 格子里查得到「这一枚是实测才发现的」
+          //    ⇒ ⇒ 不会把「实测」读成「登记支持」。
+          const runtimeNote = runtimeNotes ? runtimeNotes.get(pair.model + '|' + pair.backend) : null;
+          if (runtimeNote && !((backendForCell.model_notes || {})[model.id])) {
+            backendForCell = Object.assign({}, backendForCell, {
+              model_notes: Object.assign({}, backendForCell.model_notes || {}, {
+                [model.id]: runtimeNote,
+              }),
+            });
+          }
+          if (variant) {
+            if (variant.status_note && !((backendForCell.model_notes || {})[model.id])) {
+              backendForCell = Object.assign({}, backendForCell, {
+                model_notes: Object.assign({}, backendForCell.model_notes || {}, {
+                  [model.id]: variant.status_note,
+                }),
+              });
+            }
+            // ⚠️ **变体那一族要哪个 feature**，由**它自己那条分支上面的门**说了算
+            //    （neuron: `#[cfg(feature = "candle")] Some("mage_vl") => {`）
+            //    ⇒ ⇒ 渠道必须带那些 feature ⇒ ⇒ 缺了就判「不在渠道里」。
+            if ((variant.neuron_features || []).length) {
+              backendForCell = Object.assign({}, backendForCell, {
+                neuron_features: variant.neuron_features.slice(),
+              });
+            }
+          }
+          // 这一格要钉的 neuron **分派目标**（⚠️ 与后端轴**不是**一回事）。
+          const dispatch = variant && variant.dispatch ? variant.dispatch : pair.backend;
+          const st = staticStatus({ backend: backendForCell, accel, channel, platform, model });
           const knobSpec = KNOB_CACHE.get(accel) || {};
           cells.push({
             id: platform.id + ':' + channel.id + ':' + pair.model + '@' + pair.backend + '/' + accel,
@@ -499,11 +743,20 @@ function buildCells(models, capEngines, modelIdsFor, backends, channels) {
             accel_env: knobSpec.env || null,
             runtime_env: runtimeEnvFor(model.capability),
             neuron_engine_impl: model.engine_impl,
+            // ⚠️ **这一格钉在哪个 neuron 分派目标上** —— 通常 == backend；但
+            //    「模型族实现变体」那一格**不是**（后端轴是 candle，实现是 mage_vl）
+            //    ⇒ ⇒ 钉成 candle 会跑到**通用腿**上。
+            neuron_dispatch: dispatch,
             status: st.status,
             status_reason: st.reason,
             product_channel_ready: st.product_channel_ready !== false,
             bench_only_features: st.bench_only_features || [],
-            source: pair.sources.concat(backend.source),
+            // ⚠️ **变体那一族还要带上变体自己的出处** —— 否则这一格的出处里
+            //    只剩宿主后端那几条 ⇒ ⇒ 「为什么这枚模型落在 candle 那条轴上」
+            //    （即「它是 candle 引擎里的 Mage-VL 实现」）在格子里**查不到**。
+            source: pair.sources
+              .concat(backend.source)
+              .concat(variant ? variant.source : []),
           });
         }
       }
@@ -689,6 +942,38 @@ function main() {
     }
   }
 
+  // ---- 「**实测权重件**」那一层（C 段）----
+  //
+  // ⚠️ **它在另一个文件里**（`neuron-android-runtime-models.json`，与后端目录同目录）
+  //    ⇒ ⇒ **不是**从 neuron 源码解析的（neuron 源码里**没有**它们 —— 那正是这一层
+  //    存在的理由）⇒ ⇒ 出处指向**真机实测快照**（neuron 仓里提交的那份 run）。
+  const runtimeModels = [];
+  if (existsSync(RUNTIME_MODELS_PATH)) {
+    const parsed = parseRuntimeModels(readText(RUNTIME_MODELS_PATH));
+    problems.push(...parsed.problems);
+    runtimeModels.push(...parsed.models);
+    for (const rm of runtimeModels) {
+      problems.push(...verifyAllCitations(rm.citations, neuronDir, '实测权重件 ' + rm.model.id));
+      if (!backends.backends.some((b) => b.id === rm.model.engine_impl)) {
+        problems.push('实测权重件 ' + rm.model.id + ' 的 engine_impl ' + rm.model.engine_impl + ' 不在后端目录里');
+      }
+      if (models.some((m) => m.id === rm.model.id && m.engine_impl === rm.model.engine_impl)) {
+        problems.push('实测权重件 ' + rm.model.id + ' 与登记面里那一枚撞了（同一个 id ＋ 同一个后端）⇒ ⇒ 两枚格子会撞');
+      }
+    }
+  }
+
+  // ---- 模型族实现变体（engine_impl ⇒ 宿主后端） ----
+  //
+  // ⚠️ **「变体」不是「后端」**：它是某个后端引擎**内部**的一支实现 ⇒ ⇒ 落在那个
+  // 后端的轴上，但**保留自己的加速档口径与分派目标**（钉错了 ⇒ ⇒ 跑到通用腿 ⇒ ⇒ 假读数）。
+  const variants = [];
+  for (const b of backends.backends) {
+    for (const [implId, v] of parseEngineImplVariants(b)) {
+      variants.push([implId, b.id, v]);
+    }
+  }
+
   for (const b of backends.backends) {
     problems.push(...verifyAllCitations(b.source, neuronDir, 'backend ' + b.id));
   }
@@ -716,9 +1001,67 @@ function main() {
       problems.push('backend ' + b.id + ' 不是 neuron 源码里的任何一个后端（engine_impl）');
     }
   }
+  // ---- 模型族实现变体对账 ----
+  for (const [implId, host, v] of variants) {
+    if (!neuronEngineIds.has(implId)) {
+      problems.push('变体 ' + implId + ' 不是 neuron 源码里的任何一个 engine_impl');
+    }
+    if (v.dispatch && !neuronEngineIds.has(v.dispatch)) {
+      problems.push(
+        '变体 ' + implId + ' 的分派目标 ' + v.dispatch + ' 不是 neuron 源码里的任何一个 engine_impl'
+      );
+    }
+    if (!backends.backends.some((b) => b.id === host)) {
+      problems.push('变体 ' + implId + ' 的宿主后端 ' + host + ' 不在后端目录里');
+    }
+    // ⚠️ **分派目标必须是 neuron 分派面里真的有的选择器分支** ⇒ ⇒ 否则钉它
+    //    等于钉了个**没人认的值** ⇒ ⇒ 而 `/v1/test/pin` 的读回是**请求的**
+    //    那一档（不是引擎实际用的那一档）⇒ ⇒ 读回**照样对得上** ⇒ ⇒ **假绿**。
+    if (v.dispatch && !hasSelectorLiteral(dispatchText, v.dispatch)) {
+      problems.push(
+        '变体 ' + implId + ' 的分派目标 ' + v.dispatch +
+          ' 在 neuron 的分派面里没有选择器分支 ⇒ ⇒ 钉它等于钉了个没人认的值'
+      );
+    }
+    // ⚠️ **分支上面那几道 feature 门**必须与目录里声明的 `neuron_features`
+    //    **是同一个集合** ⇒ ⇒ 渠道缺了那个 feature ⇒ ⇒ 那一格**根本不存在**。
+    if (v.dispatch) {
+      const gates = dispatchBranchCfgFeatures(dispatchText, v.dispatch);
+      if (gates) {
+        const a = gates.slice().sort();
+        const b = (v.neuron_features || []).slice().sort();
+        if (a.join(',') !== b.join(',')) {
+          problems.push(
+            '变体 ' + implId + ' 的分派目标 ' + v.dispatch + ' 在源码里的 feature 门是 [' +
+              gates.join(', ') + ']，目录里声明的是 [' + (v.neuron_features || []).join(', ') +
+              '] ⇒ ⇒ 两者必须是同一个集合'
+          );
+        }
+      }
+    }
+    problems.push(...verifyAllCitations(v.source, neuronDir, '变体 ' + implId));
+  }
+  // `channel-device` 口径：矩阵覆盖到的每一个渠道都要能落出一个**已定义**的加速档。
+  for (const platform of PLATFORMS) {
+    for (const channel of channels.channels) {
+      if (!platform.channels.includes(channel.id)) continue;
+      const accelId = 'device=' + (channel.gpu_backend || 'cpu');
+      for (const [implId, , v] of variants) {
+        if (v.accel_rule === 'channel-device' && !knobs.has(accelId)) {
+          problems.push(
+            '变体 ' + implId + ' 在渠道 ' + channel.id + ' 上要落的加速档 ' + accelId + ' 没有定义'
+          );
+        }
+      }
+    }
+  }
   // neuron 的每一个 engine_impl，都必须在这张目录里有对应条目（不许漏）。
+  //
+  // ⚠️ 「在目录里」有两种形态：① 自己就是后端轴上的一条；② 是某个后端的
+  //    **模型族实现变体**（例如 `mage_vl` ⇒ candle 那一族里的 Mage-VL 实现）
+  //    ⇒ ⇒ 两种都算「在目录里」⇒ ⇒ 两者都不是才是真缺口。
   for (const m of models) {
-    if (!backends.backends.some((b) => b.id === m.engine_impl)) {
+    if (!axisBackendOf(backends.backends, variants, m.engine_impl)) {
       problems.push('neuron 的后端 ' + m.engine_impl + '（模型 ' + m.id + '）不在 Android 后端目录里');
     }
   }
@@ -775,10 +1118,24 @@ function main() {
     const p = pairs.get(key);
     if (source && !p.sources.includes(source)) p.sources.push(source);
   };
-  for (const m of models) addPair(m.id, m.engine_impl, m.source);
-  for (const row of modelIdsFor) addPair(row.model, row.engine, row.source);
+  const axisMap = buildAxisMap(models, modelIdsFor, backends.backends, variants);
+  for (const m of models) addPair(m.id, axisMap.get(m.engine_impl) || m.engine_impl, m.source);
+  for (const row of modelIdsFor) addPair(row.model, axisMap.get(row.engine) || row.engine, row.source);
 
-  const cells = buildCells(models, capEngines, modelIdsFor, backends, channels);
+  // ⚠️ **「实测权重件」那一层并进模型轴**（C 段）⇒ ⇒ 顺序是「先登记、后实测」
+  //    ⇒ ⇒ 模型轴的顺序也把两类分开 ⇒ ⇒ 读者一眼能看出哪几枚是实测才发现的。
+  const registryModelCount = models.length;
+  const runtimeNotes = new Map();
+  for (const rm of runtimeModels) {
+    models.push(rm.model);
+    // ⚠️ **键是「(模型 id, 后端轴 id)」** —— 不是光 id：登记面那枚 `minicpm5-2b`
+    //    与实测权重件那一枚**同 id** ⇒ ⇒ 只按 id 挂实情 ⇒ ⇒ 登记面那几格也会
+    //    挂上「这一枚是实测权重件」⇒ ⇒ **说错话**。
+    const axis = axisBackendOf(backends.backends, variants, rm.model.engine_impl) || rm.model.engine_impl;
+    runtimeNotes.set(rm.model.id + '|' + axis, rm.note);
+  }
+
+  const cells = buildCells(models, capEngines, modelIdsFor, backends, channels, variants, runtimeNotes);
   cells.sort((a, b) =>
     a.model === b.model
       ? a.backend === b.backend
@@ -788,7 +1145,7 @@ function main() {
   );
 
   const matrix = {
-    schema: 'shadow.neuron-android-matrix/1',
+    schema: 'shadow.neuron-android-matrix/2',
     generated_at: new Date().toISOString(),
     generator: 'scripts/gen-neuron-android-matrix.mjs',
     neuron_dir: neuronDir,
@@ -809,6 +1166,7 @@ function main() {
       { id: 'S5', path: 'neuron:src/server/state.rs', what: '按能力槽选运行时的那一段（' + T + 'NEURON_LLM_RUNTIME' + T + ' / ' + T + 'NEURON_ASR_RUNTIME' + T + ' / … ⇒ 后端固定入口的落点）' },
       { id: 'S6', path: 'shadow:scripts/neuron-channels.json', what: '渠道表 —— 移动端渠道（mobile-android）带哪些 neuron feature ⇒ 哪些格子今天就编得出来' },
       { id: 'S7', path: 'shadow:benchmark/suites/neuron-android-backends.json', what: 'Android 后端/加速目录（每条出处都回源核对过）' },
+      { id: 'S8', path: 'shadow:benchmark/suites/neuron-android-runtime-models.json', what: '「**实测权重件**」登记面（C 段）—— 真机上跑出读数、但**不在 neuron 登记面**的那些 GGUF 权重件（出处指向真机实测快照）' },
     ],
     accel_knobs: accelKnobs,
     neuron_changes: changes,
@@ -819,6 +1177,8 @@ function main() {
     cells,
     stats: {
       models: models.length,
+      registry_models: registryModelCount,
+      runtime_only_models: runtimeModels.length,
       model_backend_pairs: new Set(cells.map((c) => c.model + '|' + c.backend)).size,
       cells: cells.length,
       ready: cells.filter((c) => c.status === 'ready').length,
@@ -832,11 +1192,33 @@ function main() {
       console.error('[neuron-android-matrix] 仓里没有矩阵文件 ⇒ 判红（退出码 1）');
       process.exit(1);
     }
-    // ⚠️ 归一化两处**不该判红**的噪声：① 生成时间戳；② 出处里的**行号**
-    // （neuron 挪一行代码不该让矩阵判成过期 ⇒ ⇒ 行号在引用形式里只作导航）。
+    // ⚠️ 归一化四处**不该判红**的噪声：① 生成时间戳；② 出处里的**行号**
+    // （neuron 挪一行代码不该让矩阵判成过期 ⇒ ⇒ 行号在引用形式里只作导航）；
+    // ③ **行尾**（CRLF ↔ LF）；④ **本机绝对路径**（`neuron_dir`）。
+    //
+    // ⚠️ **③ 是承重面，不是装饰** —— 本仓 `core.autocrlf=true`
+    // ⇒ ⇒ 仓里所有 blob 都是 LF，但**工作树**在 Windows 上检出成 **CRLF**
+    // ⇒ ⇒ 而本对照物比的是**原始文本**（不是解析后的 JSON）⇒ ⇒ 不归一行尾：
+    //   · Windows 工作树（CRLF）比自己的推导（LF）⇒ ⇒ **恒红**（假红）；
+    //   · Rust 侧比的是**解析后的 JSON** ⇒ ⇒ 行尾无关 ⇒ ⇒ 恒绿。
+    // ⇒ ⇒ 两道闸的结论就此分叉 ⇒ ⇒ 判据
+    //   `the_check_verdict_matches_the_node_reference` 当场红（「Rust=0 Node=1」）⇒ ⇒
+    //   **「闸的结论一致」这一格要求两边对**同一份内容**给出同一结论** ⇒ ⇒ 行尾必须先归一。
+    //    （与 `scripts/lib/eol.mjs` 同一套口径：**生成物一律 LF 落盘，比对时归一行尾**。）
+    //
+    // ⚠️ **④ 同样承重，而且比 ③ 更深一层** —— `neuron_dir` 是**本机绝对路径**
+    // （哪棵 neuron 树被推导了）⇒ ⇒ 两侧定位到**不同的树**时（显式参数／`NEURON_DIR`／
+    // 同级目录／兜底路径，四条候选里命中哪条取决于**本机长什么样**）
+    // ⇒ ⇒ 两边写出来的 `neuron_dir` 字段**逐字不同** ⇒ ⇒ 逐字比当场红。
+    // 而 Rust 侧的 `normalize()` **把 `neuron_dir` 这个键整个删掉**再比
+    // ⇒ ⇒ 同一份内容 ⇒ ⇒ Rust 恒绿 ／ Node 恒红 ⇒ ⇒ **两道闸结论分叉**
+    // ⇒ ⇒ 判据当场红（「Rust=0 Node=1」）。
+    // ⇒ ⇒ 归一口径必须**与 Rust 侧同款**（删键／替值 ⇒ ⇒ 比的是「同一份内容」）。
     const strip = (s) =>
       s
+        .replace(/\r\n/g, '\n')
         .replace(/"generated_at": "[^"]*"/, '"generated_at": "<stamp>"')
+        .replace(/"neuron_dir": "[^"]*"/, '"neuron_dir": "<abs-dir>"')
         .replace(/((?:neuron|shadow|host):[^"]*?):\d+\(/g, '$1:(');
     if (strip(readText(MATRIX_PATH)) !== strip(json)) {
       console.error(

@@ -43,6 +43,25 @@
       "neuron_features": [
         "candle"
       ],
+      "engine_impl_variants": {
+        "mage_vl": {
+          "label": "candle 引擎上的 **Mage-VL 实现**（**模型族实现**，**不是**另一个执行后端）",
+          "dispatch": "mage_vl",
+          "runtime_env": "NEURON_LLM_RUNTIME=mage_vl",
+          "neuron_features": [
+            "candle"
+          ],
+          "accel_rule": "channel-device",
+          "status_note": "⚠️ 这一格跑的是 **candle 引擎上的 Mage-VL 实现**（**模型族实现**，**不是**另一个执行后端 ⇒ neuron 侧**没有** `mage_vl` 这个 Cargo feature ⇒ 那一族随 `candle` 编译）⇒ ⇒ 真正缺的不是「带某 feature 的构建」，而是三样：① **运行时实现选择** `NEURON_LLM_RUNTIME=mage_vl`（bench 侧钉 `llm=mage_vl`；钉成 `llm=candle` 会跑到**通用 candle 腿** ⇒ ⇒ 那是**假读数**）；② `MAGE_VL_SHARD_DIR` 指向含**两片** `model-0000X-of-00002.safetensors` 的目录（neuron 默认写死 `/home/ibloc/…` ⇒ 别的机器必须显式指；这一族的分片**不在** `~/.neuron/models/<能力槽>/<模型 id>` 那个布局里 ⇒ ⇒ 「本机模型库里没有」那句对它**不适用**）；③ 设备档是**运行时自选**（`resolve_device()`：`Device::new_cuda(0)` 成功 ⇒ CUDA/BF16；否则 CPU/F32）⇒ ⇒ `NEURON_DEVICE` / `NEURON_TEST_ACCEL` 对这一族**不生效** ⇒ 那一档只是**记账口径**（渠道的设备档），不是开关",
+          "source": [
+            "neuron:src/models/supported.rs@(engine_impl: \"mage_vl\")",
+            "neuron:src/server/state.rs@(Some(\"mage_vl\"))",
+            "neuron:src/lib.rs@(pub mod mage_vl;)",
+            "neuron:src/mage_vl/runtime.rs@(resolve_device)",
+            "neuron:Cargo.toml@(candle = [\"dep:candle\", \"dep:candle-nn\")"
+          ]
+        }
+      },
       "android_note": "candle 在 Android 上只有 CPU 后端（NEURON_DEVICE=vulkan 无对应 candle 设备）⇒ 「加速」那一格在 candle 上是「不可用」，不是「没测」。",
       "source": [
         "neuron:src/models/supported.rs@(engine_impl: \"candle\")",
@@ -82,6 +101,13 @@
       "neuron_features": [
         "llamacpp"
       ],
+      "not_on_platform_accels": [
+        {
+          "accel": "device=vulkan",
+          "platform": "android",
+          "reason": "⚠️ **这一档在 Android 上不成立**（不是「回落 CPU」那一格）：neuron 的 Cargo.toml 只有 `llamacpp`（:614）与 `llamacpp-cuda`（:556），**没有 vulkan 那一档** ⇒ ⇒ 产物里 strings 查不到 `vkCreateInstance` / `ggml_vk`（同一台机上带 MNN 的那份产物**能**查到）⇒ ⇒ llama.cpp 自己读回 `supports_gpu_offload=false` ⇒ ⇒ 这一档在 Android 上**根本没有 Vulkan 后端可落** ⇒ ⇒ 矩阵里这一格判「在 Android 不成立」（not-on-android）⇒ ⇒ **不许**把它记成「回落 CPU 的读数」。"
+        }
+      ],
       "source": [
         "neuron:src/models/supported.rs@(engine_impl: \"llamacpp\")",
         "neuron:src/llm/llamacpp_runtime.rs@(use_gpu)",
@@ -92,7 +118,7 @@
 "bench_features": [],
       "wiring": "wired",
       "wiring_reason": "neuron 侧**已接线**：① cargo feature `llamacpp`（Cargo.toml:614；llama-cpp-2 从源码编 llama.cpp）；② LLM 运行时 src/llm/llamacpp_runtime.rs（GGUF 直读，分片 GGUF 也认）；③ 生产分派里有 `Some(\"llamacpp\")` 分支（src/server/state.rs:199）⇒ ⇒ 这一格今天跑得起来（真机产物已编出，见 android_note）。",
-      "android_note": "⚠️ **这一版 llama.cpp 的产物里没有 GPU 后端**：neuron 的 Cargo.toml 只有 `llamacpp`（:614）与 `llamacpp-cuda`（:556），**没有** vulkan 那一档 ⇒ ⇒ llama.cpp 的产物里 strings 查不到 `vkCreateInstance` / `ggml_vk`（同一台机上带 MNN 的那份产物**能**查到）⇒ ⇒ `device=vulkan` 那一格**全层回落 CPU**（llama.cpp 自己读回 `supports_gpu_offload=false`）⇒ ⇒ **那一格只能记「回落 CPU」，不是 Vulkan 读数**。⚠️ **交叉编译的卡点是 CMake 生成器**：llama-cpp-sys-2 的 build.rs 在 Windows 上默认选 Visual Studio 生成器（MSBuild）⇒ 交叉编译到 Android 直接炸（`MSBUILD : error MSB1009: 项目文件不存在。开关:install.vcxproj`）⇒ ⇒ 必须显式 `CMAKE_GENERATOR=Ninja`；**libclang 不是前置**（绑定是预生成的，已入库）。⚠️ 设备侧还要 NDK 的 `libc++_shared.so`。",
+      "android_note": "⚠️ **这一版 llama.cpp 的产物里没有 GPU 后端**：neuron 的 Cargo.toml 只有 `llamacpp`（:614）与 `llamacpp-cuda`（:556），**没有** vulkan 那一档 ⇒ ⇒ llama.cpp 的产物里 strings 查不到 `vkCreateInstance` / `ggml_vk`（同一台机上带 MNN 的那份产物**能**查到）⇒ ⇒ `device=vulkan` 那一档在 Android 上**根本不成立**（llama.cpp 自己读回 `supports_gpu_offload=false`）⇒ ⇒ 矩阵里这一格判「在 Android 不成立」（not-on-android，见 `not_on_platform_accels`）⇒ ⇒ **不许**把它记成「回落 CPU 的读数」，也**不许**记成 Vulkan 读数。⚠️ **交叉编译的卡点是 CMake 生成器**：llama-cpp-sys-2 的 build.rs 在 Windows 上默认选 Visual Studio 生成器（MSBuild）⇒ 交叉编译到 Android 直接炸（`MSBUILD : error MSB1009: 项目文件不存在。开关:install.vcxproj`）⇒ ⇒ 必须显式 `CMAKE_GENERATOR=Ninja`；**libclang 不是前置**（绑定是预生成的，已入库）。⚠️ 设备侧还要 NDK 的 `libc++_shared.so`。",
       "model_notes": {
         "unsloth/Qwen3.8-Flash-Next-GGUF": "这一枚在**手机上装不下**：实测全仓 77 个文件 / 1,863,300,417,477 B，最小量化档 UD-IQ1_S 三片合计 66,375,142,785 B ≈ 66.4 GB ⇒ ⇒ 矩阵里这一格的结构性结论是「**权重装不下**」，不是「缺权重」。真机上 llama.cpp 腿实际跑的是主机现成的小 GGUF（minicpm5-2b 的 F16/Q8_0、qwen2.5-0.5b/1.5b 的 Q4_K_M/Q4_0/Q8_0、qwen3-0.6b 的 Q8_0/BF16、qwen3.5-4b 的 Q8_0）⇒ ⇒ 见 benchmark/reports-neuron-android/ 的本轮报告。"
       }
@@ -214,20 +240,6 @@
       ],
       "source": [
         "neuron:src/models/supported.rs@(engine_impl: \"gemma2\")"
-      ]
-    },
-    {
-      "id": "mage_vl",
-      "family": "neuron-rust",
-      "label": "neuron mage_vl 多模态腿（**不是执行后端** ⇒ ⇒ 它是 candle 引擎上的模型族 ⇒ ⇒ 需要的 feature 是 candle —— neuron 侧**没有** mage_vl 这个 Cargo 特性 ⇒ ⇒ 要求一个不存在的 feature ＝ 永远打不开的门）",
-      "accel_switches": [
-        "device=cpu"
-      ],
-      "neuron_features": [
-        "candle"
-      ],
-      "source": [
-        "neuron:src/models/supported.rs@(engine_impl: \"mage_vl\")"
       ]
     },
     {

@@ -532,6 +532,10 @@ pub enum DeriveOutcome {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DeriveStats {
     pub models: usize,
+    /// **登记面**里那一枚（neuron 的 `supported.rs`）。
+    pub registry_models: usize,
+    /// **实测权重件**那一枚（C 段：真机上跑出读数、但不在登记面）。
+    pub runtime_only_models: usize,
     pub model_backend_pairs: usize,
     pub cells: usize,
     pub ready: usize,
@@ -681,6 +685,151 @@ pub struct ModelInfo {
     pub engine_impl: String,
     pub families: Vec<String>,
     pub source: String,
+    /// **登记类别** —— `registry`（neuron 登记面 `supported.rs` 里那一枚）/
+    /// `runtime-only`（**实测权重件**：真机上跑出读数、但**不在登记面**）。
+    ///
+    /// ⚠️ **两类必须显式分开**：登记面那一枚是「打算支持的模型」，实测权重件是
+    /// 「跑出来才发现的那一档权重」⇒ ⇒ 混在一列里 ⇒ ⇒ 读者会把「实测」读成
+    /// 「登记支持」⇒ ⇒ **失败长得像成功**。
+    pub registration: String,
+    /// 量化档（**只对 runtime-only 有值**：登记面那一枚不钉量化 —— 它有多个档）。
+    pub quantization: Option<String>,
+    /// 权重 dtype（同上）。
+    pub dtype: Option<String>,
+    /// runtime-only 那一枚的实情（写进格子的 `status_reason` ⇒ ⇒ 不许留假话）。
+    pub runtime_note: Option<String>,
+}
+
+/// 后端目录里的「**模型族实现变体**」（`engine_impl_variants`）。
+///
+/// ## 它是什么
+///
+/// 某个 `engine_impl` **不是独立执行后端**，而是某个后端引擎**内部**的一支实现 ⇒ ⇒ 它落在
+/// **那个后端**的轴上，但保留自己的加速档口径与说明。
+///
+/// 例：`mage_vl` 是 **candle 引擎**里的 Mage-VL 实现（neuron 侧
+/// `NEURON_LLM_RUNTIME=mage_vl` 选的是 candle 引擎**内部**的那一支，**不是**换一个后端；
+/// 那一族随 `candle` 这个 Cargo feature 编译 ⇒ ⇒ **没有** `mage_vl` 这个 feature）。
+///
+/// ⚠️ **为什么必须把它从后端轴上摘掉**：留在轴上 ⇒ ⇒ 「渠道不含 neuron feature：mage_vl」
+/// 那类**理由是假的**（neuron 侧压根没有这个 feature，编不出来）⇒ ⇒ 失败长得像成功。
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct EngineImplVariant {
+    /// 这一支实现的说法（面向人）。
+    pub label: String,
+    /// 这一格要钉的 neuron **分派目标**（`NEURON_TEST_BACKEND=<能力槽>=<值>`）。
+    ///
+    /// ⚠️ 它**不是**后端轴上的那个 id ⇒ ⇒ 钉错 ⇒ ⇒ 跑到**通用腿**上 ⇒ ⇒ **假读数**。
+    pub dispatch: String,
+    /// 生产路径上的运行时实现选择（`NEURON_LLM_RUNTIME=mage_vl`）。
+    pub runtime_env: String,
+    /// **这一支实现要哪个 neuron feature 才编得出来**（＝它那条分派分支上面的
+    /// `#[cfg(feature = "…")]` 门）⇒ ⇒ 渠道必须带这些 feature，否则那一格不存在。
+    ///
+    /// ⚠️ 这一栏**不许手写** ⇒ ⇒ 推导会拿源码里那道门**逐条对照**（对不上 ⇒ ⇒ 判不了）。
+    pub neuron_features: Vec<String>,
+    /// 加速档口径：`channel-device` ＝ 这一族**不读** `NEURON_DEVICE`（设备是运行时自选）
+    /// ⇒ ⇒ 那一档按**渠道的设备档**记（CUDA 渠道 ⇒ `device=cuda`；其余 ⇒ `device=cpu`）。
+    /// 空 ＝ 继承宿主后端的加速档清单。
+    pub accel_rule: String,
+    /// 这一族的实情（写进 `status_reason` ⇒ ⇒ **不许留假话**）。
+    pub status_note: String,
+    pub source: Vec<String>,
+}
+
+/// 解析某个后端条目里的 `engine_impl_variants`（**保序**：变体按目录里的顺序）。
+pub fn parse_engine_impl_variants(backend: &Json) -> Vec<(String, EngineImplVariant)> {
+    let mut out: Vec<(String, EngineImplVariant)> = Vec::new();
+    let Some(Json::Obj(entries)) = backend.get("engine_impl_variants") else {
+        return out;
+    };
+    for (impl_id, spec) in entries {
+        out.push((
+            impl_id.clone(),
+            EngineImplVariant {
+                label: spec.get("label").and_then(Json::as_str).unwrap_or("").to_string(),
+                dispatch: spec.get("dispatch").and_then(Json::as_str).unwrap_or("").to_string(),
+                runtime_env: spec.get("runtime_env").and_then(Json::as_str).unwrap_or("").to_string(),
+                neuron_features: spec.str_list("neuron_features"),
+                accel_rule: spec.get("accel_rule").and_then(Json::as_str).unwrap_or("").to_string(),
+                status_note: spec.get("status_note").and_then(Json::as_str).unwrap_or("").to_string(),
+                source: spec.str_list("source"),
+            },
+        ));
+    }
+    out
+}
+
+/// 变体索引里找「这个 engine_impl 在这个后端上的变体」。
+fn find_variant<'a>(
+    variants: &'a [(String, String, EngineImplVariant)],
+    engine_impl: &str,
+    host_backend: &str,
+) -> Option<&'a EngineImplVariant> {
+    variants
+        .iter()
+        .find(|(impl_id, host, _)| impl_id == engine_impl && host == host_backend)
+        .map(|(_, _, v)| v)
+}
+
+/// `engine_impl` ⇒ **后端轴上的条目 id**（**归位规则**）。
+///
+/// ⚠️ 某实现**自己**在目录里当过后端 ⇒ 那它就是自己的后端；
+/// 否则它是某个后端的**模型族实现变体** ⇒ ⇒ 落在那个后端的轴上。
+fn axis_backend_of(
+    backends_list: &[Json],
+    variants: &[(String, String, EngineImplVariant)],
+    engine_impl: &str,
+) -> Option<String> {
+    if backends_list
+        .iter()
+        .any(|b| b.get("id").and_then(Json::as_str) == Some(engine_impl))
+    {
+        return Some(engine_impl.to_string());
+    }
+    variants
+        .iter()
+        .find(|(impl_id, _, _)| impl_id == engine_impl)
+        .map(|(_, host, _)| host.clone())
+}
+
+/// `engine_impl` ⇒ 后端轴 id 的**归位表**（模型与 model_ids_for 两边共用）。
+fn build_axis_map(
+    models: &[ModelInfo],
+    model_ids_for: &[ModelIdsForRow],
+    backends_list: &[Json],
+    variants: &[(String, String, EngineImplVariant)],
+) -> HashMap<String, String> {
+    let mut map: HashMap<String, String> = HashMap::new();
+    let mut ids: Vec<&str> = models.iter().map(|m| m.engine_impl.as_str()).collect();
+    ids.extend(model_ids_for.iter().map(|r| r.engine.as_str()));
+    for id in ids {
+        if let Some(axis) = axis_backend_of(backends_list, variants, id) {
+            map.entry(id.to_string()).or_insert(axis);
+        }
+    }
+    map
+}
+
+/// 把一条「格子级实情」挂进后端条目的 `model_notes[模型 id]`（**已有则不覆盖**）。
+fn merge_model_note(backend: &mut Json, model_id: &str, note: &str) {
+    if let Json::Obj(map) = backend {
+        match map.iter().position(|(k, _)| k == "model_notes") {
+            Some(i) => {
+                if let Json::Obj(notes) = &mut map[i].1 {
+                    if !notes.iter().any(|(k, _)| k == model_id) {
+                        notes.push((model_id.to_string(), Json::Str(note.to_string())));
+                    }
+                }
+            }
+            None => {
+                map.push((
+                    "model_notes".to_string(),
+                    Json::Obj(vec![(model_id.to_string(), Json::Str(note.to_string()))]),
+                ));
+            }
+        }
+    }
 }
 
 /// 能力槽 → 后端（`Capability::engines()` 的一条）。
@@ -769,9 +918,83 @@ pub fn parse_supported_models(src: &str) -> Vec<ModelInfo> {
             engine_impl,
             families,
             source,
+            registration: "registry".to_string(),
+            quantization: None,
+            dtype: None,
+            runtime_note: None,
         });
     }
     out
+}
+
+/// 一条「**实测权重件**」登记（来自 `neuron-android-runtime-models.json`）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RuntimeModel {
+    pub model: ModelInfo,
+    /// 出处（逐条回源核对 —— 与后端目录那一套同一口径）。
+    pub citations: Vec<String>,
+}
+
+/// 「**实测权重件**」登记面的文件名（与后端目录**同目录**）。
+pub const RUNTIME_MODELS_FILE: &str = "neuron-android-runtime-models.json";
+
+/// 解析「**实测权重件**」登记面（`neuron-android-runtime-models.json`）。
+///
+/// ⚠️ **为什么单独一份登记面**（而不是登记进 neuron 的 `supported.rs`）：
+///    neuron 侧的登记面是**模型级**的（一枚 id 一枚模型）；而这一层是**同一枚模型的
+///    另一个量化档**（qwen2.5-0.5b 的 q4_k_m / q4_0 / q8_0）⇒ ⇒ 登记成「模型」
+///    ⇒ ⇒ `/v1/models` 里会多出几枚**假模型** ⇒ ⇒ 正确的登记层是
+///    **权重件**那一层（数据层的 `weight` 字段就是它）⇒ ⇒ 但矩阵的格子形状是
+///    「模型 × 后端 × 加速档」（**没有**权重维度）⇒ ⇒ 于是这一层在矩阵里长成
+///    **另一类模型行**（`registration` ＝ `runtime-only`）⇒ ⇒ 那一档才有格子、
+///    才跑得出读数 ⇒ ⇒ 否则真机跑出来的那几行在矩阵里**没有对应的格子**
+///    （`matrix_cell_id` 悬空 ⇒ ⇒ 表里对不上账）。
+pub fn parse_runtime_models(src: &str) -> (Vec<RuntimeModel>, Vec<String>) {
+    let mut out: Vec<RuntimeModel> = Vec::new();
+    let mut problems: Vec<String> = Vec::new();
+    let value = match ordered::parse(src) {
+        Ok(v) => v,
+        Err(e) => {
+            problems.push(format!("「实测权重件」登记面解析失败：{}", e));
+            return (out, problems);
+        }
+    };
+    let Some(entries) = value.get("models").and_then(Json::as_array) else {
+        problems.push("「实测权重件」登记面里没有 models 段".to_string());
+        return (out, problems);
+    };
+    for entry in entries {
+        let id = entry.get("id").and_then(Json::as_str).unwrap_or("");
+        let capability = entry.get("capability").and_then(Json::as_str).unwrap_or("");
+        let engine_impl = entry.get("engine_impl").and_then(Json::as_str).unwrap_or("");
+        if id.is_empty() || capability.is_empty() || engine_impl.is_empty() {
+            problems.push(format!(
+                "「实测权重件」登记面里有一条缺字段（id / capability / engine_impl）：{}",
+                id
+            ));
+            continue;
+        }
+        let citations = entry.str_list("source");
+        out.push(RuntimeModel {
+            model: ModelInfo {
+                variant: id.to_string(),
+                id: id.to_string(),
+                capability: capability.to_string(),
+                engine_impl: engine_impl.to_string(),
+                families: entry.str_list("families"),
+                source: citations.first().cloned().unwrap_or_default(),
+                registration: "runtime-only".to_string(),
+                quantization: entry
+                    .get("quantization")
+                    .and_then(Json::as_str)
+                    .map(str::to_string),
+                dtype: entry.get("dtype").and_then(Json::as_str).map(str::to_string),
+                runtime_note: entry.get("reason").and_then(Json::as_str).map(str::to_string),
+            },
+            citations,
+        });
+    }
+    (out, problems)
 }
 
 /// Node 正则 `/engine:\s*EngineType::(\w+)/`。
@@ -1120,6 +1343,68 @@ pub fn has_selector_literal(text: &str, id: &str) -> bool {
     false
 }
 
+/// 分派面里某个选择器分支的**位置**（`Some("x") =>` 或 `"x" =>`）。
+fn dispatch_arm_position(text: &str, selector: &str) -> Option<usize> {
+    // ① `Some("x") =>`
+    let needle = format!("Some(\"{selector}\")");
+    let mut from = 0usize;
+    while let Some(p) = text[from..].find(&needle) {
+        let at = from + p;
+        let after = &text[at + needle.len()..];
+        let k = skip_ws(after, 0);
+        if after[k..].starts_with("=>") {
+            return Some(at);
+        }
+        from = at + needle.len();
+    }
+    // ② `"x" =>`
+    let quoted = format!("\"{selector}\"");
+    let mut from = 0usize;
+    while let Some(p) = text[from..].find(&quoted) {
+        let at = from + p;
+        let after = &text[at + quoted.len()..];
+        let k = skip_ws(after, 0);
+        if after[k..].starts_with("=>") {
+            return Some(at);
+        }
+        from = at + quoted.len();
+    }
+    None
+}
+
+/// 分派面里某个选择器分支**上面**的 `#[cfg(feature = "X")]` 门（**自下而上**收集）。
+///
+/// ⚠️ **为什么承重**：neuron 的分派分支**可能被 feature 门挡着**
+///    （例如 `#[cfg(feature = "candle")] Some("mage_vl") => {`）⇒ ⇒ 那条分支
+///    **在没带那个 feature 的构建里压根不存在** ⇒ ⇒ 钉它等于钉了个**没人认的值**
+///    ⇒ ⇒ 而 `/v1/test/pin` 的读回是**请求的**那一档（不是引擎实际用的那一档）
+///    ⇒ ⇒ 读回**照样对得上** ⇒ ⇒ **假绿** ⇒ ⇒ 这一格必须知道它要哪个 feature。
+///
+/// ⇒ ⇒ 目录里声明的 `neuron_features` 必须与源码里的门**是同一个集合**
+///    （多了少了都判不了 ⇒ ⇒ 不许手写猜）。
+pub fn dispatch_branch_cfg_features(dispatch_text: &str, selector: &str) -> Option<Vec<String>> {
+    let at = dispatch_arm_position(dispatch_text, selector)?;
+    let mut feats: Vec<String> = Vec::new();
+    for line in dispatch_text[..at].lines().rev() {
+        let t = line.trim();
+        if t.is_empty() {
+            continue;
+        }
+        if t.starts_with("#[cfg(") {
+            if let Some(p) = t.find("feature = \"") {
+                let rest = &t[p + "feature = \"".len()..];
+                if let Some(end) = rest.find('"') {
+                    feats.push(rest[..end].to_string());
+                }
+            }
+            continue;
+        }
+        break;
+    }
+    feats.reverse();
+    Some(feats)
+}
+
 /// 登记面里有没有这个引擎（`id: "x"` / `engine_impl: "x"`）。
 pub fn has_registry_literal(text: &str, id: &str) -> bool {
     contains_keyed_literal(text, "id:", id) || contains_keyed_literal(text, "engine_impl:", id)
@@ -1380,6 +1665,32 @@ pub fn static_status(
         };
     }
 
+    // ⓷' **后端级「这一档在本平台**不成立**」** —— 逐条登记在后端目录的
+    //    `not_on_platform_accels` 里（**目录说了算**，生成器不猜）。
+    //
+    // ⚠️ **为什么与「回落」要分开**：产物里**根本没有那个后端**（例如 llama.cpp 的
+    //    Vulkan 后端压根没编进去 ⇒ 产物里查不到 `vkCreateInstance` /`ggml_vk`）
+    //    ⇒ ⇒ 那一格**不是**「跑出了但回落 CPU」⇒ ⇒ 它是「这一档在 Android 上不成立」
+    //    ⇒ ⇒ 记成回落 ⇒ ⇒ **失败长得像成功**（表里会多出一行 CPU 数字冒充 GPU 档）。
+    if let Some(entries) = backend.get("not_on_platform_accels").and_then(Json::as_array) {
+        for entry in entries {
+            let entry_accel = entry.get("accel").and_then(Json::as_str).unwrap_or("");
+            let entry_platform = entry.get("platform").and_then(Json::as_str).unwrap_or("");
+            if entry_accel == accel_id && entry_platform == platform_id {
+                let reason = entry
+                    .get("reason")
+                    .and_then(Json::as_str)
+                    .unwrap_or("该加速档在本平台不成立");
+                return StaticStatus {
+                    status: "not-on-android".to_string(),
+                    reason: reason.to_string(),
+                    product_channel_ready: None,
+                    bench_only_features: None,
+                };
+            }
+        }
+    }
+
     if let Some(k) = knob {
         if k.get("android_available").and_then(Json::as_bool) == Some(false)
             && platform_id == "android"
@@ -1398,10 +1709,17 @@ pub fn static_status(
     }
 
     if platform_id == "windows" {
+        // ⚠️ **格子级的实情（model_notes）在这里也要带** —— 否则「模型族实现变体」那一族
+        //    （例如 Mage-VL：它的分片**不在** `~/.neuron/models/<能力槽>/<模型 id>`
+        //    那个布局里）在 windows 侧只剩一句**指错方向**的「本机模型库里没有这枚权重」。
+        let suffix = match &note {
+            Some(n) => format!("｜{n}"),
+            None => String::new(),
+        };
         return if host_has_model(model_capability, model_id) {
             StaticStatus {
                 status: "ready".to_string(),
-                reason: "本机模型库里就有这枚权重".to_string(),
+                reason: format!("本机模型库里就有这枚权重{suffix}"),
                 product_channel_ready: None,
                 bench_only_features: None,
             }
@@ -1409,8 +1727,8 @@ pub fn static_status(
             StaticStatus {
                 status: "needs-assets".to_string(),
                 reason: format!(
-                    "本机模型库里没有这枚权重（~/.neuron/models/{}/{}）",
-                    model_capability, model_id
+                    "本机模型库里没有这枚权重（~/.neuron/models/{}/{}）{}",
+                    model_capability, model_id, suffix
                 ),
                 product_channel_ready: None,
                 bench_only_features: None,
@@ -1519,7 +1837,11 @@ struct Pair {
 }
 
 /// 造出 `models` × `backends` 的对照表（**插入序**；models 先、modelIdsFor 后）。
-fn build_pairs(models: &[ModelInfo], model_ids_for: &[ModelIdsForRow]) -> Vec<Pair> {
+fn build_pairs(
+    models: &[ModelInfo],
+    model_ids_for: &[ModelIdsForRow],
+    axis_map: &HashMap<String, String>,
+) -> Vec<Pair> {
     let mut pairs: Vec<Pair> = Vec::new();
     let mut index: HashMap<String, usize> = HashMap::new();
     let mut add = |model: &str, backend: &str, source: &str| {
@@ -1541,11 +1863,22 @@ fn build_pairs(models: &[ModelInfo], model_ids_for: &[ModelIdsForRow]) -> Vec<Pa
             pairs[idx].sources.push(source.to_string());
         }
     };
+    // ⚠️ **归位**：模型自己的 `engine_impl` 可能是某个后端的**模型族实现变体**
+    //    （例如 `mage_vl` ⇒ 落在 `candle` 那条轴上）⇒ ⇒ 这里用的是**归位表**里的
+    //    后端轴 id ⇒ ⇒ 格子形态是「模型 × 后端 × 加速档」，不是「模型 × 实现 × 档」。
     for m in models {
-        add(&m.id, &m.engine_impl, &m.source);
+        let backend = axis_map
+            .get(&m.engine_impl)
+            .map(|s| s.as_str())
+            .unwrap_or(m.engine_impl.as_str());
+        add(&m.id, backend, &m.source);
     }
     for row in model_ids_for {
-        add(&row.model, &row.engine, &row.source);
+        let backend = axis_map
+            .get(&row.engine)
+            .map(|s| s.as_str())
+            .unwrap_or(row.engine.as_str());
+        add(&row.model, backend, &row.source);
     }
     pairs
 }
@@ -1562,10 +1895,27 @@ fn build_cells(
     backends: &Json,
     channels: &Json,
     knobs: &Json,
+    variants: &[(String, String, EngineImplVariant)],
+    axis_map: &HashMap<String, String>,
 ) -> Vec<Json> {
+    // ⚠️ **键是「(模型 id, 后端轴 id)」** —— 不是光模型 id：同一个 id 可能落在
+    //    **两条不同的后端轴**上（登记面那枚 `minicpm5-2b` 走 candle；实测权重件
+    //    那一枚 `minicpm5-2b` 是 GGUF，走 llama.cpp）⇒ ⇒ 只按 id 索引 ⇒ ⇒ 后者
+    //    会把前者的引擎实现/能力槽顶掉 ⇒ ⇒ 那一格的 `neuron_engine_impl` 就是错的
+    //    ⇒ ⇒ **假读数**。
+    let mut neurons_by_key: HashMap<(String, String), &ModelInfo> = HashMap::new();
+    // ⚠️ **id 兜底那张表保留着**：neuron 自己那份 `model_ids_for()` 会把**同一枚模型**
+    //    配到**另一个后端**上（例如 `minicpm5-1b` 在 supported.rs 里是 candle，
+    //    但 neuron 的矩阵说 mistralrs 也能服务它）⇒ ⇒ 那一格的模型信息按 id 拿
+    //    ⇒ ⇒ 与既有行为一致（不许顺手改口径）。
     let mut neurons_by_id: HashMap<&str, &ModelInfo> = HashMap::new();
     for m in models {
-        neurons_by_id.insert(m.id.as_str(), m);
+        let backend = axis_map
+            .get(&m.engine_impl)
+            .map(|s| s.as_str())
+            .unwrap_or(m.engine_impl.as_str());
+        neurons_by_key.insert((m.id.clone(), backend.to_string()), m);
+        neurons_by_id.entry(m.id.as_str()).or_insert(m);
     }
     let backend_list = backends.get("backends").and_then(Json::as_array);
     let channel_list = channels.get("channels").and_then(Json::as_array);
@@ -1581,7 +1931,10 @@ fn build_cells(
                 continue;
             }
             for pair in pairs {
-                let Some(model) = neurons_by_id.get(pair.model.as_str()) else {
+                let Some(model) = neurons_by_key
+                    .get(&(pair.model.clone(), pair.backend.clone()))
+                    .or_else(|| neurons_by_id.get(pair.model.as_str()))
+                else {
                     continue;
                 };
                 let Some(backend) = backend_list.and_then(|bl| {
@@ -1591,21 +1944,59 @@ fn build_cells(
                 }) else {
                     continue;
                 };
-                let accel_list: Vec<Json> = backend
-                    .get("accel_switches")
-                    .and_then(Json::as_array)
-                    .map(|a| a.to_vec())
-                    .unwrap_or_default();
-                for accel_v in accel_list {
-                    let Some(accel) = accel_v.as_str() else {
-                        continue;
-                    };
-                    if !accel_applies(accel, knobs, channel, platform_id) {
+                // ⚠️ **变体那一族的加速档另有口径** —— 它**不读** NEURON_DEVICE
+                //    （设备是运行时自选）⇒ ⇒ 那一档按**渠道的设备档**记
+                //    （CUDA 渠道 ⇒ device=cuda；其余 ⇒ device=cpu）⇒ ⇒ 每格恰好一档。
+                let variant = find_variant(variants, &model.engine_impl, pair.backend.as_str());
+                let accel_list: Vec<String> = match variant {
+                    Some(v) if v.accel_rule == "channel-device" => {
+                        let dev = channel
+                            .get("gpu_backend")
+                            .and_then(Json::as_str)
+                            .unwrap_or("cpu");
+                        vec![format!("device={dev}")]
+                    }
+                    _ => backend.str_list("accel_switches"),
+                };
+                for accel in accel_list {
+                    if !accel_applies(&accel, knobs, channel, platform_id) {
                         continue;
                     }
+                    // ⚠️ **变体那一族的实情**（status_note）挂进这一格后端条目的
+                    //    `model_notes[模型 id]` ⇒ ⇒ `static_status` 的**每一支**都会带上
+                    //    （**不许**只在 android 那一支带 ⇒ ⇒ windows 那一支也带）。
+                    let mut backend_for_cell = backend.clone();
+                    // ⚠️ **「实测权重件」那一枚的实情**（不在 neuron 登记面）⇒ ⇒
+                    //    挂进这一格后端条目的 `model_notes[模型 id]` ⇒ ⇒ 每一支
+                    //    status 都会带上它 ⇒ ⇒ 格子里查得到「这一枚是实测才发现的」
+                    //    ⇒ ⇒ 不会把「实测」读成「登记支持」。
+                    if let Some(note) = &model.runtime_note {
+                        merge_model_note(&mut backend_for_cell, &model.id, note);
+                    }
+                    if let Some(v) = variant {
+                        if !v.status_note.is_empty() {
+                            merge_model_note(&mut backend_for_cell, &model.id, &v.status_note);
+                        }
+                        // ⚠️ **变体那一族要哪个 feature**，由**它自己那条分支上面的门**说了算
+                        //    （neuron: `#[cfg(feature = "candle")] Some("mage_vl") => {`）
+                        //    ⇒ ⇒ 渠道必须带那些 feature ⇒ ⇒ 缺了就判「不在渠道里」。
+                        if !v.neuron_features.is_empty() {
+                            backend_for_cell.set(
+                                "neuron_features",
+                                Json::Arr(
+                                    v.neuron_features.iter().cloned().map(Json::Str).collect(),
+                                ),
+                            );
+                        }
+                    }
+                    // 这一格要钉的 neuron **分派目标**（⚠️ 与后端轴**不是**一回事）。
+                    let dispatch = match variant {
+                        Some(v) if !v.dispatch.is_empty() => v.dispatch.clone(),
+                        _ => pair.backend.clone(),
+                    };
                     let st = static_status(
-                        backend,
-                        accel,
+                        &backend_for_cell,
+                        &accel,
                         knobs,
                         channel,
                         platform_id,
@@ -1613,7 +2004,7 @@ fn build_cells(
                         &model.capability,
                         &host_has_model,
                     );
-                    let knob_spec = knobs.get(accel).cloned().unwrap_or(Json::Null);
+                    let knob_spec = knobs.get(&accel).cloned().unwrap_or(Json::Null);
                     let mut source: Vec<Json> = pair
                         .sources
                         .iter()
@@ -1621,6 +2012,14 @@ fn build_cells(
                         .collect();
                     if let Some(arr) = backend.get("source").and_then(Json::as_array) {
                         source.extend(arr.iter().cloned());
+                    }
+                    // ⚠️ **变体那一族还要带上变体自己的出处** —— 否则这一格的出处里
+                    //    只剩宿主后端那几条 ⇒ ⇒ 「为什么这枚模型落在 candle 那条轴上」
+                    //    （即「它是 candle 引擎里的 Mage-VL 实现」）在格子里**查不到**。
+                    if let Some(v) = variant {
+                        for s in &v.source {
+                            source.push(Json::Str(s.clone()));
+                        }
                     }
                     let cell = Json::Obj(vec![
                         (
@@ -1674,6 +2073,13 @@ fn build_cells(
                         (
                             "neuron_engine_impl".to_string(),
                             Json::Str(model.engine_impl.clone()),
+                        ),
+                        (
+                            // ⚠️ **这一格钉在哪个 neuron 分派目标上** —— 通常 == backend；
+                            //    但「模型族实现变体」那一格**不是**（后端轴是 candle，
+                            //    实现是 mage_vl）⇒ ⇒ 钉成 candle 会跑到**通用腿**上。
+                            "neuron_dispatch".to_string(),
+                            Json::Str(dispatch.clone()),
                         ),
                         ("status".to_string(), Json::Str(st.status.clone())),
                         ("status_reason".to_string(), Json::Str(st.reason.clone())),
@@ -1784,7 +2190,7 @@ pub fn derive_matrix_ordered(opts: &MatrixDeriveOptions) -> Result<(Json, Derive
         Err(e) => return Err(vec![e]),
     };
 
-    let models = parse_supported_models(&supported_src);
+    let mut models = parse_supported_models(&supported_src);
     let cap_engines = parse_capability_engines(&matrix_src);
     let model_ids_for = parse_model_ids_for(&matrix_src);
     let accel_knobs = parse_accel_knobs(&accel_src);
@@ -1858,6 +2264,64 @@ pub fn derive_matrix_ordered(opts: &MatrixDeriveOptions) -> Result<(Json, Derive
         }
     }
 
+    // ---- 「**实测权重件**」那一层（C 段）----
+    //
+    // ⚠️ **它在另一个文件里**（`neuron-android-runtime-models.json`，与后端目录同目录）
+    //    ⇒ ⇒ **不是**从 neuron 源码解析的（neuron 源码里**没有**它们 —— 那正是这一层
+    //    存在的理由）⇒ ⇒ 出处指向**真机实测快照**（neuron 仓里提交的那份 run）。
+    let runtime_models_path = opts
+        .backends_path
+        .parent()
+        .map(|dir| dir.join(RUNTIME_MODELS_FILE));
+    let mut runtime_models: Vec<RuntimeModel> = Vec::new();
+    if let Some(path) = runtime_models_path.as_ref()
+        && path.exists()
+    {
+        let text = match read_text(path) {
+            Ok(t) => t,
+            Err(e) => return Err(vec![e]),
+        };
+        let (parsed, probs) = parse_runtime_models(&text);
+        problems.extend(probs);
+        runtime_models = parsed;
+    }
+    for rm in &runtime_models {
+        problems.extend(verify_all_citations(
+            &rm.citations,
+            neuron_dir,
+            shadow_repo,
+            &format!("实测权重件 {}", rm.model.id),
+        ));
+        if !backends_list.iter().any(|b| {
+            b.get("id").and_then(Json::as_str) == Some(rm.model.engine_impl.as_str())
+        }) {
+            problems.push(format!(
+                "实测权重件 {} 的 engine_impl {} 不在后端目录里",
+                rm.model.id, rm.model.engine_impl
+            ));
+        }
+        if models.iter().any(|m| {
+            m.id == rm.model.id && m.engine_impl == rm.model.engine_impl
+        }) {
+            problems.push(format!(
+                "实测权重件 {} 与登记面里那一枚撞了（同一个 id ＋ 同一个后端）⇒ ⇒ 两枚格子会撞",
+                rm.model.id
+            ));
+        }
+    }
+
+    // ---- 模型族实现变体（engine_impl ⇒ 宿主后端） ----
+    //
+    // ⚠️ **「变体」不是「后端」**：它是某个后端引擎**内部**的一支实现 ⇒ ⇒ 落在那个
+    // 后端的轴上，但**保留自己的加速档口径与分派目标**（钉错了 ⇒ ⇒ 跑到通用腿 ⇒ 假读数）。
+    let mut variants: Vec<(String, String, EngineImplVariant)> = Vec::new();
+    for b in &backends_list {
+        let host = b.get("id").and_then(Json::as_str).unwrap_or("").to_string();
+        for (impl_id, v) in parse_engine_impl_variants(b) {
+            variants.push((impl_id, host.clone(), v));
+        }
+    }
+
     // ---- 出处回源核对 ----
     for b in &backends_list {
         let id = b.get("id").and_then(Json::as_str).unwrap_or("");
@@ -1916,6 +2380,86 @@ pub fn derive_matrix_ordered(opts: &MatrixDeriveOptions) -> Result<(Json, Derive
             neuron_engine_ids.push(m.engine_impl.clone());
         }
     }
+    // ---- 模型族实现变体对账 ----
+    for (impl_id, host, v) in &variants {
+        if !neuron_engine_ids.iter().any(|e| e == impl_id) {
+            problems.push(format!(
+                "变体 {} 不是 neuron 源码里的任何一个 engine_impl",
+                impl_id
+            ));
+        }
+        if !v.dispatch.is_empty() && !neuron_engine_ids.iter().any(|e| e == &v.dispatch) {
+            problems.push(format!(
+                "变体 {} 的分派目标 {} 不是 neuron 源码里的任何一个 engine_impl",
+                impl_id, v.dispatch
+            ));
+        }
+        if !backends_list
+            .iter()
+            .any(|b| b.get("id").and_then(Json::as_str) == Some(host.as_str()))
+        {
+            problems.push(format!(
+                "变体 {} 的宿主后端 {} 不在后端目录里",
+                impl_id, host
+            ));
+        }
+        // ⚠️ **分派目标必须是 neuron 分派面里真的有的选择器分支** ⇒ ⇒ 否则钉它
+        //    等于钉了个**没人认的值** ⇒ ⇒ 而 `/v1/test/pin` 的读回是**请求的**
+        //    那一档（不是引擎实际用的那一档）⇒ ⇒ 读回**照样对得上** ⇒ ⇒ **假绿**。
+        if !v.dispatch.is_empty() && !has_selector_literal(&dispatch_text, &v.dispatch) {
+            problems.push(format!(
+                "变体 {} 的分派目标 {} 在 neuron 的分派面里没有选择器分支 ⇒ ⇒ 钉它等于钉了个没人认的值",
+                impl_id, v.dispatch
+            ));
+        }
+        // ⚠️ **分支上面那几道 feature 门**必须与目录里声明的 `neuron_features`
+        //    **是同一个集合** ⇒ ⇒ 渠道缺了那个 feature ⇒ ⇒ 那一格**根本不存在**
+        //    ⇒ ⇒ 这一栏不许手写猜 ⇒ ⇒ 拿源码里那道门**逐条对照**。
+        if !v.dispatch.is_empty() {
+            if let Some(gates) = dispatch_branch_cfg_features(&dispatch_text, &v.dispatch) {
+                let mut a = gates.clone();
+                let mut b = v.neuron_features.clone();
+                a.sort();
+                b.sort();
+                if a != b {
+                    problems.push(format!(
+                        "变体 {} 的分派目标 {} 在源码里的 feature 门是 {:?}，目录里声明的是 {:?} ⇒ ⇒ 两者必须是同一个集合",
+                        impl_id, v.dispatch, gates, v.neuron_features
+                    ));
+                }
+            }
+        }
+        problems.extend(verify_all_citations(
+            &v.source,
+            neuron_dir,
+            shadow_repo,
+            &format!("变体 {}", impl_id),
+        ));
+    }
+    // `channel-device` 口径：矩阵覆盖到的每一个渠道都要能落出一个**已定义**的加速档。
+    if let Some(channel_list) = channels_json.get("channels").and_then(Json::as_array) {
+        for (_platform_id, _label, platform_channels, _host_kind) in PLATFORMS {
+            for channel in channel_list {
+                let channel_id = channel.get("id").and_then(Json::as_str).unwrap_or("");
+                if !platform_channels.contains(&channel_id) {
+                    continue;
+                }
+                let dev = channel
+                    .get("gpu_backend")
+                    .and_then(Json::as_str)
+                    .unwrap_or("cpu");
+                let accel_id = format!("device={dev}");
+                for (impl_id, _, v) in &variants {
+                    if v.accel_rule == "channel-device" && knobs.get(&accel_id).is_none() {
+                        problems.push(format!(
+                            "变体 {} 在渠道 {} 上要落的加速档 {} 没有定义",
+                            impl_id, channel_id, accel_id
+                        ));
+                    }
+                }
+            }
+        }
+    }
     for b in &backends_list {
         let id = b.get("id").and_then(Json::as_str).unwrap_or("");
         if !neuron_engine_ids.iter().any(|e| e == id) {
@@ -1926,10 +2470,10 @@ pub fn derive_matrix_ordered(opts: &MatrixDeriveOptions) -> Result<(Json, Derive
         }
     }
     for m in &models {
-        let has = backends_list.iter().any(|b| {
-            b.get("id").and_then(Json::as_str) == Some(m.engine_impl.as_str())
-        });
-        if !has {
+        // ⚠️ 「在目录里」有两种形态：① 自己就是后端轴上的一条；② 是某个后端的
+        //    **模型族实现变体**（例如 `mage_vl` ⇒ candle 那一族里的 Mage-VL 实现）
+        //    ⇒ ⇒ 两种都算「在目录里」⇒ ⇒ 两者都不是才是真缺口。
+        if axis_backend_of(&backends_list, &variants, &m.engine_impl).is_none() {
             problems.push(format!(
                 "neuron 的后端 {}（模型 {}）不在 Android 后端目录里",
                 m.engine_impl, m.id
@@ -2007,11 +2551,28 @@ pub fn derive_matrix_ordered(opts: &MatrixDeriveOptions) -> Result<(Json, Derive
     }
 
     // ---- 组矩阵 ----
-    let pairs = build_pairs(&models, &model_ids_for);
-    let cells = build_cells(&models, &pairs, &backends_json, &channels_json, &knobs);
+    // ⚠️ **「实测权重件」那一层并进模型轴**（C 段）⇒ ⇒ 顺序是「先登记、后实测」
+    //    ⇒ ⇒ 模型轴的顺序也把两类分开 ⇒ ⇒ 读者一眼能看出哪几枚是实测才发现的。
+    let registry_model_count = models.len();
+    for rm in &runtime_models {
+        models.push(rm.model.clone());
+    }
+    let axis_map = build_axis_map(&models, &model_ids_for, &backends_list, &variants);
+    let pairs = build_pairs(&models, &model_ids_for, &axis_map);
+    let cells = build_cells(
+        &models,
+        &pairs,
+        &backends_json,
+        &channels_json,
+        &knobs,
+        &variants,
+        &axis_map,
+    );
 
     let stats = DeriveStats {
         models: models.len(),
+        registry_models: registry_model_count,
+        runtime_only_models: runtime_models.len(),
         model_backend_pairs: {
             let mut set: Vec<String> = Vec::new();
             for c in &cells {
@@ -2033,7 +2594,7 @@ pub fn derive_matrix_ordered(opts: &MatrixDeriveOptions) -> Result<(Json, Derive
     let mut out: Vec<(String, Json)> = Vec::new();
     out.push((
         "schema".to_string(),
-        Json::Str("shadow.neuron-android-matrix/1".to_string()),
+        Json::Str("shadow.neuron-android-matrix/2".to_string()),
     ));
     out.push((
         "generated_at".to_string(),
@@ -2187,6 +2748,13 @@ pub fn derive_matrix_ordered(opts: &MatrixDeriveOptions) -> Result<(Json, Derive
                             Json::Arr(m.families.iter().cloned().map(Json::Str).collect()),
                         ),
                         ("source".to_string(), Json::Str(m.source.clone())),
+                        (
+                            // ⚠️ **两类登记要显式分开**（C 段）：`registry` ＝ neuron
+                            //    登记面里那一枚；`runtime-only` ＝ **实测权重件**
+                            //    （真机上跑出读数、但不在登记面）。
+                            "registration".to_string(),
+                            Json::Str(m.registration.clone()),
+                        ),
                     ])
                 })
                 .collect(),
@@ -2203,6 +2771,14 @@ pub fn derive_matrix_ordered(opts: &MatrixDeriveOptions) -> Result<(Json, Derive
         "stats".to_string(),
         Json::Obj(vec![
             ("models".to_string(), Json::num_i64(stats.models as i64)),
+            (
+                "registry_models".to_string(),
+                Json::num_i64(stats.registry_models as i64),
+            ),
+            (
+                "runtime_only_models".to_string(),
+                Json::num_i64(stats.runtime_only_models as i64),
+            ),
             (
                 "model_backend_pairs".to_string(),
                 Json::num_i64(stats.model_backend_pairs as i64),
@@ -2253,6 +2829,11 @@ fn sources_block() -> Json {
             "shadow:benchmark/suites/neuron-android-backends.json",
             "Android 后端/加速目录（每条出处都回源核对过）",
         ),
+        (
+            "S8",
+            "shadow:benchmark/suites/neuron-android-runtime-models.json",
+            "「**实测权重件**」登记面（C 段）—— 真机上跑出读数、但**不在 neuron 登记面**的那些 GGUF 权重件（出处指向真机实测快照）",
+        ),
     ];
     Json::Arr(
         rows.into_iter()
@@ -2290,9 +2871,18 @@ pub fn derive_matrix(opts: &MatrixDeriveOptions) -> DeriveOutcome {
 }
 
 /// 主入口（**保序** JSON 文本）—— `JSON.stringify(matrix, null, 2) + '\n'` 的等价物。
+///
+/// ⚠️ **末尾那个 `\n` 是承重面，不是装饰** —— Node 对照物写盘时带它（`JSON.stringify(...) + '\n'`）
+/// ⇒ ⇒ 仓里已提交的矩阵历来以 `\n` 结尾 ⇒ ⇒ 若这里少写它：
+///   · Rust 侧 `--check` 仍判**一致**（它比的是**解析后的 JSON** ⇒ ⇒ 末尾空白无关）⇒ ⇒ 绿；
+///   · Node 对照物的 `--check` 比的是**原始文本** ⇒ ⇒ 少一个 `\n` 就判**过期**（退出码 1）⇒ ⇒ 红。
+/// ⇒ ⇒ 两道闸的结论就此分叉 ⇒ ⇒ 判据
+///   `the_check_verdict_matches_the_node_reference` 当场红（「Rust=0 Node=1」）⇒ ⇒
+///   **「闸的结论一致」这一格靠的是**写盘字节**逐字相同**，不是「JSON 语义相同」。
 pub fn derive_matrix_json_text(opts: &MatrixDeriveOptions) -> Result<String, Vec<String>> {
     match derive_matrix_ordered(opts) {
-        Ok((j, _)) => Ok(j.to_pretty(2)),
+        // ⚠️ 补末尾 `\n`（与 Node 的 `JSON.stringify(matrix, null, 2) + '\n'` 逐字同形）。
+        Ok((j, _)) => Ok(j.to_pretty(2) + "\n"),
         Err(problems) => Err(problems),
     }
 }

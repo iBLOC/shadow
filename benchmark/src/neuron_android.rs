@@ -37,6 +37,9 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use crate::neuron_android_data::EvidenceArtifact;
+use crate::neuron_android_evidence::{EvidenceKind, EvidenceRecorder};
+
 // ---------------------------------------------------------------------------
 // 矩阵（benchmark/suites/neuron-android-matrix.json）—— 只读输入
 // ---------------------------------------------------------------------------
@@ -187,6 +190,13 @@ pub struct MatrixCell {
     /// neuron 侧引擎实现名（`candle` / `mistralrs` / `burn` …）。
     #[serde(default)]
     pub neuron_engine_impl: Option<String>,
+    /// 这一格要钉的 neuron **分派目标**（`NEURON_TEST_BACKEND=<能力槽>=<值>`）。
+    ///
+    /// ⚠️ 通常 == `backend`；但「**模型族实现变体**」那一格**不是**（例如 Mage-VL：
+    /// 后端轴是 `candle`，实现是 `mage_vl`）⇒ ⇒ 钉成 `candle` 会跑到**通用 candle 腿**
+    /// ⇒ ⇒ 那一格的读数是**别条腿的** ⇒ ⇒ **假读数**。
+    #[serde(default)]
+    pub neuron_dispatch: Option<String>,
     /// 生成器给的预判状态（`needs-device-weights` / `not-in-channel` / …）。
     #[serde(default)]
     pub status: Option<String>,
@@ -610,7 +620,7 @@ pub struct PinAgreement {
 pub fn pin_agrees(
     pin: Option<&PinReadback>,
     capability: &str,
-    backend: &str,
+    dispatch: &str,
     knob: &str,
     value: &str,
 ) -> PinAgreement {
@@ -635,13 +645,13 @@ pub fn pin_agrees(
         }
     }
     let b = pin.backend_pins.get(capability);
-    if b.map(|s| s.as_str()) != Some(backend) {
+    if b.map(|s| s.as_str()) != Some(dispatch) {
         return PinAgreement {
             agrees: false,
             why: Some(format!(
                 "后端 pin 读回＝{}，请求＝{}",
                 b.as_ref().map_or("（没钉）", |v| v.as_str()),
-                backend
+                dispatch
             )),
         };
     }
@@ -666,7 +676,10 @@ pub fn pin_agrees(
 // 加速档回落表（逐条钉在 neuron 源码上）
 // ---------------------------------------------------------------------------
 
-/// **后端 × 加速档 ⇒ 回落说明**。
+/// **分派目标 × 加速档 ⇒ 回落说明**（⚠️ 键的第一段是**分派目标**，不是后端轴上的 id ——
+///
+/// 回落是**执行腿**的事 ⇒ ⇒ 通用 candle 腿与 candle 引擎里的 Mage-VL 实现**不是同一条腿**
+/// ⇒ ⇒ 用后端轴查会张冠李戴）。
 ///
 /// ⚠️ **请求跑通了 ≠ 那一档真生效了**：neuron 的 candle 腿把 `Vulkan` **静默**回落成
 /// CPU（`neuron/src/llm/candle_runtime.rs:548` ⇒ `DeviceSelection::Vulkan => Ok(Device::Cpu)`，
@@ -680,14 +693,11 @@ pub const ACCEL_FALLBACK: &[(&str, &str)] = &[
         "candle@device=vulkan",
         "neuron/src/llm/candle_runtime.rs:548 —— DeviceSelection::Vulkan => Ok(Device::Cpu)（**静默回落**，连日志都没有）",
     ),
-    (
-        // ⚠️ **假绿来源（2026-12-07 真机撞出）**：Node 执行器的回落表里有这一条，
-        //    Rust 侧原本**漏了** ⇒ ⇒ 那一格会被报成「加速档真生效」⇒ ⇒ 拿 CPU 的
-        //    数字冒充 Vulkan 的数字。判据
-        //    `llamacpp_vulkan_falls_back_and_is_not_reported_as_effective` 钉住这一条。
-        "llamacpp@device=vulkan",
-        "neuron/Cargo.toml —— **没有** llamacpp 的 vulkan feature（只有 `llamacpp` 与 `llamacpp-cuda`）⇒ ⇒ llama.cpp 的产物里**没有 Vulkan 后端**（实测：strings 查不到 `vkCreateInstance` / `ggml_vk`）⇒ ⇒ 这一档**全层回落 CPU**（llama.cpp 自己读回 `supports_gpu_offload=false`）",
-    ),
+    // ⚠️ **llamacpp@device=vulkan 已从这张表里删掉（2026-12-08）**：那一档在 Android 上
+    //    **压根不成立**（产物里没有 Vulkan 后端 ⇒ 那不是「回落 CPU」，是「没有那一档」）
+    //    ⇒ ⇒ 矩阵里那一格判 `not-on-android` ⇒ ⇒ **不进回落表**
+    //    （回落表＝「跑出了但不是那一档」⇒ ⇒ 把「压根没有」塞进来 ⇒ ⇒ 会把一个
+    //    不存在的读数记成回落 ⇒ ⇒ 失败长得像成功）。
     // ⚠️ **MNN 的 opencl / npu 两档（2026-12-08 真机撞出）**：这一族**不是**「标签没生效」，
     //    而是**引擎里根本没有那个后端** ⇒ ⇒ MNN 自己把请求判成「找不到那种后端」
     //    ⇒ ⇒ 回落 CPU ⇒ ⇒ 而 `/v1/test/pin` 读回的是**请求的**档位 ⇒ ⇒ 读回面
@@ -702,6 +712,19 @@ pub const ACCEL_FALLBACK: &[(&str, &str)] = &[
         "mnn@mnn-device=opencl",
         "OpenCL 后端**压根没编进来** ⇒ ⇒ 回落 CPU：构建缓存实测 `MNN_OPENCL:BOOL=OFF`（neuron 的 `mnn-rs` feature 里也没有 `opencl`）⇒ ⇒ 连 MNN 归档 `libmnn.a` 里 `registerOpenCLRuntimeCreator` / `OpenCLBackend` / `clCreateContext` 的计数都是 **0**（⇒ ⇒ 不是「链接丢了」，是「没编」）。⚠️ **额外一层**：MNN 的 LLM 引擎对 `type==3` 会把线程数改写成 `numThread |= 64 | 512`（mnn-src/transformers/llm/engine/src/llm.cpp:242-246）⇒ ⇒ 回落 CPU 之后跑的是**≈576 线程**的 CPU 后端 ⇒ ⇒ 这一档比 CPU 档**慢一个量级**（读数不是「GPU 慢」，是「CPU 档被改了线程数」）。",
     ),
+    // ⚠️ **Mage-VL 那一族（candle 引擎里的 Mage-VL 实现）**：它的设备档**根本不是开关**
+    //    —— neuron's mage_vl/runtime.rs 的 `resolve_device()` **不读** `NEURON_DEVICE`：
+    //    `Device::new_cuda(0)` 成功 ⇒ CUDA/BF16；否则 CPU/F32 ⇒ ⇒ 矩阵里那一档是
+    //    **记账口径**（渠道的设备档），不是「拧了这个旋钮才切过去的」⇒ ⇒ 读回面看不出
+    //    ⇒ ⇒ 只能靠这张源码表认。
+    (
+        "mage_vl@device=cpu",
+        "这一族的设备是**运行时自选**（neuron/src/mage_vl/runtime.rs 的 `resolve_device()`：`Device::new_cuda(0)` 成功 ⇒ CUDA/BF16；否则 CPU/F32）⇒ ⇒ `NEURON_DEVICE` / `NEURON_TEST_ACCEL` 对这一族**不生效** ⇒ 这一档只是**记账口径**（渠道的设备档）⇒ ⇒ 真跑的是哪一档要看引擎实际用的设备，不是 pin 读回。",
+    ),
+    (
+        "mage_vl@device=cuda",
+        "同款：这一族**不读** `NEURON_DEVICE`（设备是运行时自选 —— neuron/src/mage_vl/runtime.rs 的 `resolve_device()`）⇒ ⇒ 这一档只是**记账口径**（渠道的设备档）⇒ ⇒ 真跑的是哪一档要看引擎实际用的设备，不是 pin 读回。",
+    ),
     (
         "mnn@mnn-device=npu",
         "这一档请求的是 `MNN_FORWARD_NN`（=5，NNAPI；neuron/src/llm/mnn_runtime.rs 的 `MNN_BACKEND_ROWS` 把它记成 npu）⇒ ⇒ 但**产物里没有 NNAPI/NPU 后端**（构建缓存实测 `MNN_NNAPI:BOOL=OFF` ＋ `MNN_QNN:BOOL=OFF` ⇒ ⇒ 产物里 `QnnInterface` / `NPUBackend` / `libnnapi.so` 计数全为 **0**）⇒ ⇒ 这一档**不可能**跑在 NPU 上。⚠️ **设备侧另有一道门**：这台机的 DSP 节点 `/dev/adsprpc-smd` 权限是 `crw-rw-r--`（只有属主可写）⇒ ⇒ shell / app 域都开不了 DSP 节点 ⇒ ⇒ 就算把 NNAPI 编进来，QNN transport 也会在 `deviceCreate` 那一层失败（矩阵记的 transport 4000 → deviceCreate 14001）。",
@@ -709,8 +732,8 @@ pub const ACCEL_FALLBACK: &[(&str, &str)] = &[
 ];
 
 /// 查回落表：这一格是不是「跑的不是它要跑的那一档」。
-pub fn accel_fallback(backend: &str, accel: &str) -> Option<&'static str> {
-    let key = format!("{backend}@{accel}");
+pub fn accel_fallback(dispatch: &str, accel: &str) -> Option<&'static str> {
+    let key = format!("{dispatch}@{accel}");
     ACCEL_FALLBACK
         .iter()
         .find(|(k, _)| *k == key)
@@ -749,8 +772,10 @@ pub struct CellPlan {
     pub cell_id: String,
     pub model: String,
     pub capability: String,
-    /// neuron 暴露的后端。
+    /// neuron 暴露的后端（**后端轴**上的那一条）。
     pub backend: String,
+    /// 这一格钉在哪个 neuron **分派目标**上（⚠️ 通常 == backend，但模型族实现变体不是）。
+    pub dispatch: String,
     /// 加速档（`device=cpu` / `dtype=bf16` …）。
     pub accel: String,
     /// 加速档的旋钮名（`device` / `dtype` / `isq` …）。
@@ -843,6 +868,17 @@ pub fn plan_cells(matrix: &AndroidMatrix, opts: &PlanOptions) -> Vec<CellPlan> {
                     .clone()
                     .unwrap_or_else(|| "矩阵标注：neuron 源码里没有这个后端".to_string()),
             });
+        } else if cell.status.as_deref() == Some("not-on-android") {
+            // ⚠️ **「这一档在本平台不成立」** —— 例如 llama.cpp 的 Vulkan 档：产物里
+            //    **压根没有那个后端**（不是「跑出了但回落 CPU」）⇒ ⇒ 那一格今天
+            //    **没有可跑的东西** ⇒ ⇒ 预判成不可用（AccelUnavailable），
+            //    **不许**当成「回落 CPU 的读数」。
+            precheck = Some(Reason {
+                kind: ReasonKind::AccelUnavailable,
+                detail: cell.status_reason.clone().unwrap_or_else(|| {
+                    "矩阵标注：这一档在本平台不成立（产物里没有那个后端）".to_string()
+                }),
+            });
         } else if let Some(sw) = matrix.accel_switches.get(&cell.accel)
             && sw.android_available == Some(false)
         {
@@ -862,7 +898,14 @@ pub fn plan_cells(matrix: &AndroidMatrix, opts: &PlanOptions) -> Vec<CellPlan> {
             ),
             ("NEURON_HOST".to_string(), "127.0.0.1".to_string()),
         ];
-        env.extend(pin_env(&cell.capability, &cell.backend, &cell.accel));
+        // ⚠️ **钉的是「分派目标」，不是后端轴上那个 id** —— 「模型族实现变体」那一格
+        //    （例如 Mage-VL：后端轴是 candle、实现是 mage_vl）钉成 candle ⇒ ⇒ 跑到
+        //    **通用 candle 腿** ⇒ ⇒ 那一格的读数**不是这一格的东西** ⇒ ⇒ 假读数。
+        let dispatch = cell
+            .neuron_dispatch
+            .clone()
+            .unwrap_or_else(|| cell.backend.clone());
+        env.extend(pin_env(&cell.capability, &dispatch, &cell.accel));
         // 矩阵给的加速 env 也带上（pin 压过它，但生产路径读的就是它 ⇒ 两边一致）。
         if let Some(accel_env) = &cell.accel_env
             && let Some((k, v)) = accel_env.split_once('=')
@@ -881,6 +924,7 @@ pub fn plan_cells(matrix: &AndroidMatrix, opts: &PlanOptions) -> Vec<CellPlan> {
             model: cell.model.clone(),
             capability: cell.capability.clone(),
             backend: cell.backend.clone(),
+            dispatch,
             accel: cell.accel.clone(),
             accel_knob: knob,
             accel_value: value,
@@ -1152,6 +1196,12 @@ pub struct CellResult {
     ///    模型 id 相同而权重不同，就会塌）。
     #[serde(default)]
     pub weight: Option<crate::neuron_android_data::WeightArtifact>,
+    /// 这一格引用的**原始证据 id**（v2 起）—— 与 manifest 的 `evidence` 对得上。
+    ///
+    /// ⚠️ 为什么是 id 而不是整份证据：**事实只有一份** ⇒ ⇒ 证据的路径与采集时刻
+    ///    记在 manifest 里 ⇒ ⇒ 这里只指认 ⇒ ⇒ 两处不会各写一份而互相打架。
+    #[serde(default)]
+    pub evidence_refs: Vec<String>,
 }
 
 impl CellResult {
@@ -1314,6 +1364,9 @@ pub struct AndroidBenchReport {
     pub cells: Vec<CellResult>,
     /// 报告级备注（口径声明、已知缺口）。
     pub notes: Vec<String>,
+    /// **原始设备侧证据清单**（v2 起）—— 相对路径 ＋ 采集时刻 ＋ 字节数 ＋ sha256。
+    #[serde(default)]
+    pub evidence: Vec<EvidenceArtifact>,
 }
 
 impl AndroidBenchReport {
@@ -1345,6 +1398,7 @@ impl AndroidBenchReport {
             summary: Summary::default(),
             cells: Vec::new(),
             notes: Vec::new(),
+            evidence: Vec::new(),
         }
     }
 
@@ -2506,6 +2560,11 @@ pub struct BenchRunner {
     /// 设备侧 HTTP 客户端（走 `adb forward` 后的本地端口）。
     client: reqwest::Client,
     base: String,
+    /// **原始证据登记器**（每轮一个）—— 设备侧原文原样落进 run 目录。
+    ///
+    /// ⚠️ `None` ⇒ 这一轮没有证据面（dry-run 或目录建不起来）⇒ ⇒ 数据里
+    ///    的证据清单会是空的 ⇒ ⇒ 闸会判红（device 模式不许空清单）。
+    evidence: Option<Arc<EvidenceRecorder>>,
 }
 
 impl BenchRunner {
@@ -2520,7 +2579,53 @@ impl BenchRunner {
             opts,
             client,
             base,
+            evidence: None,
         })
+    }
+
+    /// 挂上原始证据登记器（`run_bench` 用）。
+    pub fn with_evidence(mut self, evidence: Option<Arc<EvidenceRecorder>>) -> Self {
+        self.evidence = evidence;
+        self
+    }
+
+    /// 记一件**原始设备侧证据**（原文逐字节落盘）⇒ 返回它的登记项。
+    ///
+    /// ⚠️ **落盘失败不许静默**：这一层失败 ⇒ ⇒ 那一格的数据就没有出处 ⇒ ⇒
+    ///    闸会判红（device 模式必须带证据清单）⇒ ⇒ 这里只报一句，不假装成功。
+    fn record_evidence(
+        &self,
+        kind: EvidenceKind,
+        label: &str,
+        cell_id: &str,
+        raw: &str,
+    ) -> Option<EvidenceArtifact> {
+        let rec = self.evidence.as_ref()?;
+        match rec.record(kind, label, Some(cell_id), raw, &utc_now()) {
+            Ok(a) => Some(a),
+            Err(e) => {
+                eprintln!("[evidence] 落盘失败：{e}");
+                None
+            }
+        }
+    }
+
+    /// 记一件**多行**证据（每行一段原文；行分隔是宿主侧加的）。
+    fn record_evidence_lines(
+        &self,
+        kind: EvidenceKind,
+        label: &str,
+        cell_id: &str,
+        lines: &[String],
+    ) -> Option<EvidenceArtifact> {
+        let rec = self.evidence.as_ref()?;
+        match rec.record_lines(kind, label, Some(cell_id), lines, &utc_now()) {
+            Ok(a) => Some(a),
+            Err(e) => {
+                eprintln!("[evidence] 落盘失败：{e}");
+                None
+            }
+        }
     }
 
     /// 起一个设备侧 neuron 实例（**必须持住这个 adb shell 子进程**：detach 之后
@@ -2982,12 +3087,29 @@ impl BenchRunner {
         }
     }
 
+    /// 读一次设备 `/proc/stat` 的**原文**（真读；读不到 ⇒ 空串）。
+    ///
+    /// ⚠️ 这一层是「证据」：设备 CPU 忙碌率是**两次快照之差** ⇒ ⇒ 光有差值
+    ///    没有两点原文 ⇒ ⇒ 复核的人**算不出**那个差值 ⇒ ⇒ 原文必须留。
+    pub async fn read_proc_stat_raw(&self) -> String {
+        self.adb.shell_ok("cat /proc/stat").await
+    }
+
+    /// 设备 MemTotal（字节）—— **实测**（读 /proc/meminfo；读不到 ⇒ None）。
+    ///
+    /// ⚠️ 为什么要有：模型族实现那一族在设备上只能走 CPU 腿 ⇒ ⇒ 那一腿要多少
+    ///    常驻内存是「装不装得下」的唯一判据 ⇒ ⇒ 必须是**设备自己的**数
+    ///    （拿宿主机的内存冒充设备的 ⇒ 就是修饰数字）。
+    pub async fn device_meminfo_raw(&self) -> String {
+        self.adb.shell_ok("cat /proc/meminfo 2>/dev/null").await
+    }
+
     /// 读一次设备 `/proc/stat` 的 CPU 累计时间（**真读**，读不到 ⇒ `None`）。
     ///
     /// ⚠️ 这一格是「**设备自己**的 CPU 忙碌率」——宿主机的忙碌率跟这一格无关，
     /// 拿宿主机的数字冒充设备的 ⇒ 就是修饰数字。
     pub async fn read_cpu_times(&self) -> Option<CpuTimes> {
-        let raw = self.adb.shell_ok("cat /proc/stat").await;
+        let raw = self.read_proc_stat_raw().await;
         parse_proc_stat(&raw)
     }
 
@@ -3007,22 +3129,43 @@ impl BenchRunner {
         let stop2 = stop.clone();
         let handle = tokio::spawn(async move {
             let mut max: Option<f64> = None;
+            // ⚠️ **采样序列要留原文**（不只留一个最大值）⇒ ⇒ 「GPU 忙碌率 88%」
+            //    这个数才能被复核（只看百分比 ⇒ ⇒ 无从知道它是哪一次采到的）。
+            let mut samples: Vec<(u64, String)> = Vec::new();
             while !stop2.load(std::sync::atomic::Ordering::Relaxed) {
                 let raw = adb
                     .shell_ok("cat /sys/class/kgsl/kgsl-3d0/gpubusy 2>/dev/null")
                     .await;
+                let trimmed = raw.trim().to_string();
                 if let Some(p) = parse_gpu_busy_ratio(&raw) {
                     max = Some(max.map_or(p, |m: f64| m.max(p)));
                 }
+                if !trimmed.is_empty() {
+                    let unix_ms = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_millis() as u64)
+                        .unwrap_or(0);
+                    samples.push((unix_ms, trimmed));
+                }
                 tokio::time::sleep(std::time::Duration::from_millis(400)).await;
             }
-            max
+            GpuBusySamples { max, samples }
         });
         GpuBusySampler { stop, handle }
     }
 
-    async fn collect_telemetry(&self, server_bin: &str) -> DeviceTelemetry {
+    /// 采一次设备遥测（**原文同时落盘** ⇒ ⇒ 下游数值有出处）。
+    ///
+    /// ⚠️ `phase`（`baseline` / `load`）与 `cell_id` 只进**证据登记项**
+    ///    ⇒ ⇒ 遥测字段本身的解析口径一个字没改。
+    async fn collect_telemetry(
+        &self,
+        server_bin: &str,
+        phase: &str,
+        cell_id: &str,
+    ) -> (DeviceTelemetry, Vec<EvidenceArtifact>) {
         let mut t = DeviceTelemetry::default();
+        let mut evidence: Vec<EvidenceArtifact> = Vec::new();
         let pid_raw = self
             .adb
             .shell_ok(&format!("pidof {server_bin}"))
@@ -3040,6 +3183,14 @@ impl BenchRunner {
             .shell_ok("cat /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage 2>/dev/null")
             .await;
         t.gpu_busy_percent = parse_gpu_busy_percent(&gpu_busy);
+        // ⚠️ **原文落盘**（单次读数也是证据：它能解释「为什么这一格是 0」）。
+        if let Some(a) =
+            self.record_evidence(EvidenceKind::KgslGpuBusyPercentage, phase, cell_id, &gpu_busy)
+        {
+            evidence.push(a);
+        }
+        // ⚠️ 这一条**不落盘**：负载窗口内的**采样序列**才是权威的那一件（已落盘）
+        //    ⇒ ⇒ 这里只留一个单次读数供报告参考 ⇒ ⇒ 不与采样序列抢「出处」这个位置。
         let gpubusy = self
             .adb
             .shell_ok("cat /sys/class/kgsl/kgsl-3d0/gpubusy 2>/dev/null")
@@ -3051,6 +3202,11 @@ impl BenchRunner {
         }
 
         let gpu = self.adb.shell_ok("dumpsys gpu").await;
+        // ⚠️ **dumpsys gpu 的完整输出原样落盘** ⇒ ⇒ per-proc 行（`Proc <pid> total: <bytes>`）
+        //    的原文**留得住** ⇒ ⇒ 「这一格的显存是多少」可以被复核。
+        if let Some(a) = self.record_evidence(EvidenceKind::DumpsysGpu, phase, cell_id, &gpu) {
+            evidence.push(a);
+        }
         let (global, proc_bytes) = parse_gpu_mem(&gpu, pid);
         t.gpu_mem_global_bytes = global;
         t.gpu_mem_proc_bytes = proc_bytes;
@@ -3097,6 +3253,11 @@ impl BenchRunner {
 
         if let Some(pid) = pid {
             let status = self.adb.shell_ok(&format!("cat /proc/{pid}/status")).await;
+            // ⚠️ **内存读数的出处**（VmRSS / VmHWM 那一段的原文）。
+            if let Some(a) = self.record_evidence(EvidenceKind::ProcStatus, phase, cell_id, &status)
+            {
+                evidence.push(a);
+            }
             let (rss, hwm) = parse_proc_status_mem(&status);
             t.proc_rss_kb = rss;
             t.proc_hwm_kb = hwm;
@@ -3115,23 +3276,34 @@ impl BenchRunner {
                     .to_string(),
             );
         }
-        t
+        (t, evidence)
     }
 }
 
 /// 负载窗口内的 GPU 忙碌率采样器（后台轮询 kgsl `gpubusy`，取窗口内**最大**忙碌占比）。
 pub struct GpuBusySampler {
     stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    handle: tokio::task::JoinHandle<Option<f64>>,
+    handle: tokio::task::JoinHandle<GpuBusySamples>,
 }
 
 impl GpuBusySampler {
-    /// 停采样并交出窗口内的最大忙碌占比。
-    pub async fn stop(self) -> Option<f64> {
+    /// 停采样并交出窗口内的最大忙碌占比 ＋ **采样序列原文**。
+    pub async fn stop(self) -> GpuBusySamples {
         self.stop
             .store(true, std::sync::atomic::Ordering::Relaxed);
-        self.handle.await.ok().flatten()
+        self.handle
+            .await
+            .unwrap_or_else(|_| GpuBusySamples::default())
     }
+}
+
+/// 负载窗口内的 kgsl 采样结果。
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct GpuBusySamples {
+    /// 窗口内的**最大**忙碌占比（%）—— 那是这一格报出去的那个数。
+    pub max: Option<f64>,
+    /// 采样序列（unix 毫秒 ＋ 原始读数）—— **原文**留在这里，不只留一个最大值。
+    pub samples: Vec<(u64, String)>,
 }
 
 /// 流式一次测量的读数。
@@ -3191,6 +3363,7 @@ pub async fn run_cell(
         load_telemetry: None,
         notes: Vec::new(),
         weight: None,
+        evidence_refs: Vec::new(),
     };
 
     // ① 矩阵已经判死的组合（渠道带不了这个后端）—— 原样带过来，占一行。
@@ -3224,8 +3397,9 @@ pub async fn run_cell(
     }
 
     // ③ 设备上有没有这枚模型的权重。
-    if let Err(reason) = ensure_weights(runner, plan).await {
+    if let Err((reason, evidence_refs)) = ensure_weights(runner, plan).await {
         result.reason = Some(reason);
+        result.evidence_refs = evidence_refs;
         result.outcome = CellOutcome::Unusable;
         return Ok(result);
     }
@@ -3304,8 +3478,99 @@ pub fn host_model_candidates(
     out
 }
 
+/// 从 /proc/meminfo 的**原文**里解析 MemTotal（字节）。
+///
+/// ⚠️ **只认 MemTotal 那一行**（kB ⇒ × 1024）⇒ ⇒ 别的行不猜。
+pub fn parse_mem_total_bytes(raw: &str) -> Option<u64> {
+    for line in raw.lines() {
+        let Some(rest) = line.strip_prefix("MemTotal:") else {
+            continue;
+        };
+        let kb: u64 = rest.trim().trim_end_matches(" kB").trim().parse().ok()?;
+        return Some(kb * 1024);
+    }
+    None
+}
+
+/// **模型族实现**那一格在设备上的实情（权重在哪 ＋ 设备装不装得下）。
+///
+/// ⚠️ **为什么要有这一段**：「宿主模型根下没有这枚模型的权重」那句**只对标准
+///    布局成立**（能力槽/模型 id）⇒ ⇒ 而模型族实现的权重在**自己那族目录**里
+///    （neuron 用 NEURON_分派目标_SHARD_DIR 指）⇒ ⇒ 不补这一段 ⇒ ⇒ 读者会以为
+///    宿主连权重都没有 ⇒ ⇒ 而实际上宿主那枚就在那儿。
+///
+/// ⚠️ **为什么还要说「装不装得下」**：这一族在设备上**没有 CUDA** ⇒ ⇒ 只剩
+///    CPU/F32 那条腿 ⇒ ⇒ 而那条腿的常驻需求是「推过去也跑不起来」的唯一判据。
+async fn family_variant_note(runner: &BenchRunner, plan: &CellPlan) -> Option<(String, Option<String>)> {
+    if plan.dispatch == plan.backend {
+        return None;
+    }
+    let family_dir = runner.opts.model_root.join(&plan.dispatch);
+    let mut s = format!(
+        "这一格跑的是**模型族实现**（分派目标 = {dispatch}，不是后端轴上的 {backend}）⇒ ⇒ 这一族的权重**不在** 能力槽/模型 id 那个布局里（neuron 用 NEURON_{env}_SHARD_DIR 指）⇒ ⇒ 宿主那枚在 {dir}",
+        dispatch = plan.dispatch,
+        backend = plan.backend,
+        env = plan.dispatch.to_uppercase(),
+        dir = family_dir.display(),
+    );
+    // 宿主那枚权重在不在？在 ⇒ 把分片的实际大小写出来（**实测**，不是目录名自称）。
+    let mut shards: Vec<(String, u64)> = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(&family_dir) {
+        for e in rd.flatten() {
+            if let Ok(md) = e.metadata() {
+                if md.is_file() && e.file_name().to_string_lossy().ends_with(".safetensors") {
+                    shards.push((e.file_name().to_string_lossy().to_string(), md.len()));
+                }
+            }
+        }
+    }
+    if !shards.is_empty() {
+        shards.sort();
+        let total: u64 = shards.iter().map(|(_, b)| *b).sum();
+        s.push_str(&format!(
+            "（分片 {}，合计 {:.2} GB）",
+            shards
+                .iter()
+                .map(|(n, b)| format!("{n}={:.2} GB", *b as f64 / 1024.0 / 1024.0 / 1024.0))
+                .collect::<Vec<_>>()
+                .join("、"),
+            total as f64 / 1024.0 / 1024.0 / 1024.0
+        ));
+    }
+    // 这一族在设备上的腿（**按族登记**；需求数字来自 neuron 源码注释）。
+    let leg = match plan.dispatch.as_str() {
+        "mage_vl" => Some(
+            "这一族在设备上**没有 CUDA**（设备没有 NVIDIA 运行时）⇒ ⇒ 只剩 CPU/F32 那条腿 ⇒ ⇒ 而那条腿要 ~18 GB 常驻（neuron:src/mage_vl/runtime.rs 的 resolve_device() 注释：~18 GB resident for the 4B text tower — needs a 32 GB host）",
+        ),
+        _ => None,
+    };
+    let mut evidence_id = None;
+    if let Some(leg) = leg {
+        // ⚠️ **那个内存数要有出处** ⇒ ⇒ 设备 /proc/meminfo 的**原文**落盘。
+        let raw = runner.device_meminfo_raw().await;
+        if let Some(mem) = parse_mem_total_bytes(&raw) {
+            s.push_str(&format!(
+                "｜{leg} ⇒ ⇒ 而设备 MemTotal 只有 {gb:.2} GB（**实测**：/proc/meminfo，原文见证据）⇒ ⇒ 装不下 ⇒ ⇒ 这一格在设备上**不可用**（⇒ ⇒ 本轮不把那几 GB 分片推过去 —— 推过去也跑不起来）",
+                gb = mem as f64 / 1024.0 / 1024.0 / 1024.0
+            ));
+            if let Some(a) = runner.record_evidence(
+                EvidenceKind::ProcMeminfo,
+                "device",
+                &plan.cell_id,
+                &raw,
+            ) {
+                evidence_id = Some(a.id);
+            }
+        }
+    }
+    Some((s, evidence_id))
+}
+
 /// 确保设备上有这枚模型的权重（宿主有就推过去；**同一枚模型只推一次**）。
-async fn ensure_weights(runner: &BenchRunner, plan: &CellPlan) -> Result<(), Reason> {
+async fn ensure_weights(
+    runner: &BenchRunner,
+    plan: &CellPlan,
+) -> Result<Vec<String>, (Reason, Vec<String>)> {
     // 设备上已经有了 ⇒ 不用推。
     if !runner
         .adb
@@ -3314,7 +3579,7 @@ async fn ensure_weights(runner: &BenchRunner, plan: &CellPlan) -> Result<(), Rea
         .trim()
         .is_empty()
     {
-        return Ok(());
+        return Ok(Vec::new());
     }
     // 宿主有 ⇒ 推过去。
     let candidates = host_model_candidates(
@@ -3324,18 +3589,30 @@ async fn ensure_weights(runner: &BenchRunner, plan: &CellPlan) -> Result<(), Rea
         &plan.backend,
     );
     let Some(src) = candidates.iter().find(|p| p.is_dir()).cloned() else {
-        return Err(Reason {
-            kind: ReasonKind::WeightsMissing,
-            detail: format!(
-                "宿主模型根 {} 下没有这枚模型的权重（试过 {}）",
-                runner.opts.model_root.display(),
-                candidates
-                    .iter()
-                    .map(|p| p.display().to_string())
-                    .collect::<Vec<_>>()
-                    .join("、")
-            ),
-        });
+        let mut detail = format!(
+            "宿主模型根 {} 下没有这枚模型的权重（试过 {}）",
+            runner.opts.model_root.display(),
+            candidates
+                .iter()
+                .map(|p| p.display().to_string())
+                .collect::<Vec<_>>()
+                .join("、")
+        );
+        let mut evidence_refs = Vec::new();
+        if let Some((note, evid)) = family_variant_note(runner, plan).await {
+            detail.push('｜');
+            detail.push_str(&note);
+            if let Some(id) = evid {
+                evidence_refs.push(id);
+            }
+        }
+        return Err((
+            Reason {
+                kind: ReasonKind::WeightsMissing,
+                detail,
+            },
+            evidence_refs,
+        ));
     };
     // 设备侧父目录先建好（模型 id 带斜杠 ⇒ 父目录是多级的）。
     let dest_parent = plan
@@ -3352,12 +3629,15 @@ async fn ensure_weights(runner: &BenchRunner, plan: &CellPlan) -> Result<(), Rea
         .await
         .is_ok();
     if !pushed {
-        return Err(Reason {
-            kind: ReasonKind::WeightsMissing,
-            detail: format!("权重推不到设备（{src_str} → {}）", plan.device_model_dir),
-        });
+        return Err((
+            Reason {
+                kind: ReasonKind::WeightsMissing,
+                detail: format!("权重推不到设备（{src_str} → {}）", plan.device_model_dir),
+            },
+            Vec::new(),
+        ));
     }
-    Ok(())
+    Ok(Vec::new())
 }
 
 /// neuron 已经起来 ⇒ 跑测量。
@@ -3401,7 +3681,7 @@ async fn run_cell_with_neuron(
     let agree = pin_agrees(
         parsed_pin.as_ref(),
         &plan.capability,
-        &plan.backend,
+        &plan.dispatch,
         &plan.accel_knob,
         &plan.accel_value,
     );
@@ -3418,7 +3698,9 @@ async fn run_cell_with_neuron(
 
     // ⑥b 这一档**真的生效了吗**（pin 读回只说明「请求被钉住了」，
     // 不说明「引擎真用了那一档」——回落只能靠源码表认）。
-    let fallback = accel_fallback(&plan.backend, &plan.accel);
+    // ⚠️ **回落表按「分派目标」查** —— 回落是**执行腿**的事（通用 candle 腿与
+    //    candle 引擎里的 Mage-VL 实现**不是同一条腿**）⇒ ⇒ 用后端轴查会张冠李戴。
+    let fallback = accel_fallback(&plan.dispatch, &plan.accel);
     match fallback {
         Some(why) => {
             result.accel_effective = Some(false);
@@ -3431,11 +3713,27 @@ async fn run_cell_with_neuron(
         None => result.accel_effective = Some(true),
     }
 
-    // ⑦ 基线遥测（跑之前）。
-    let baseline = runner.collect_telemetry(&runner.opts.device_bin_for(&plan.backend)).await;
+    // ⑦ 基线遥测（跑之前）—— **原文同时落盘**（证据）。
+    let (baseline, mut evidence) = runner
+        .collect_telemetry(
+            &runner.opts.device_bin_for(&plan.backend),
+            "baseline",
+            &plan.cell_id,
+        )
+        .await;
     // ⚠️ **设备自己的** CPU 忙碌率：跑之前取一次 `/proc/stat`，跑完再取一次 ⇒ ⇒
     // 两点之差才是「这一次测量期间设备有多忙」⇒ ⇒ 这正是「噪声与基线」那一段要的东西。
-    let cpu_before = runner.read_cpu_times().await;
+    // ⚠️ **两次快照的原文都落盘** ⇒ ⇒ 那个差值可以被**重新算一遍**。
+    let cpu_before_raw = runner.read_proc_stat_raw().await;
+    let cpu_before = parse_proc_stat(&cpu_before_raw);
+    if let Some(a) = runner.record_evidence(
+        EvidenceKind::ProcStat,
+        "baseline",
+        &plan.cell_id,
+        &cpu_before_raw,
+    ) {
+        evidence.push(a);
+    }
     // ①a 负载窗口里的 GPU 忙碌率采样（**跑测期间**轮询 kgsl ⇒ ⇒ 跑完再读是假读数）。
     let gpu_busy_sampler = runner.start_gpu_busy_sampler().await;
 
@@ -3524,22 +3822,63 @@ async fn run_cell_with_neuron(
         !cs.ok && !cn.ok,
     ));
 
-    // ⑪a 收采样器：窗口内的最大忙碌占比（**跑测期间**的读数）。
+    // ⑪a 收采样器：窗口内的最大忙碌占比（**跑测期间**的读数）＋ **采样序列原文**。
     let gpu_busy_window = gpu_busy_sampler.stop().await;
 
-    // ⑪ 负载遥测（跑之后）。
-    let load = runner.collect_telemetry(&runner.opts.device_bin_for(&plan.backend)).await;
-    let cpu_after = runner.read_cpu_times().await;
+    // ⑪ 负载遥测（跑之后）—— 原文同时落盘。
+    let (load, load_evidence) = runner
+        .collect_telemetry(
+            &runner.opts.device_bin_for(&plan.backend),
+            "load",
+            &plan.cell_id,
+        )
+        .await;
+    evidence.extend(load_evidence);
+    let cpu_after_raw = runner.read_proc_stat_raw().await;
+    let cpu_after = parse_proc_stat(&cpu_after_raw);
+    if let Some(a) =
+        runner.record_evidence(EvidenceKind::ProcStat, "load", &plan.cell_id, &cpu_after_raw)
+    {
+        evidence.push(a);
+    }
     let mut merged = merge_telemetry(baseline.clone(), load.clone());
     // ⚠️ **负载窗口内的最大忙碌占比优先**：单次读数是跑完之后取的
     //    （GPU 已经空闲）⇒ ⇒ 那个 0 是假读数 ⇒ ⇒ 一个真在 GPU 上跑的格会被读成
     //    「GPU 忙碌率 0」。
-    if let Some(p) = gpu_busy_window {
+    if let Some(p) = gpu_busy_window.max {
         merged.gpu_busy_percent = Some(p);
         result.notes.push(format!(
             "GPU 忙碌率：负载窗口内 kgsl `gpubusy` 的**最大**忙碌占比 {:.1}%（单次读数是跑完之后取的 ⇒ ⇒ GPU 已空闲 ⇒ ⇒ 那个 0 是假读数）",
             p
         ));
+    }
+    // ⚠️ **采样序列原样落盘**（每行一个采样）⇒ ⇒ 「GPU 忙碌率 {:.1}%」这个数
+    //    可以被**复核**（而不只是剩一个百分比）。
+    if !gpu_busy_window.samples.is_empty() {
+        let raw_lines: Vec<String> = gpu_busy_window
+            .samples
+            .iter()
+            .map(|(_, raw)| raw.clone())
+            .collect();
+        if let Some(a) = runner.record_evidence_lines(
+            EvidenceKind::KgslGpubusy,
+            "load-window",
+            &plan.cell_id,
+            &raw_lines,
+        ) {
+            evidence.push(a);
+        }
+        // ⚠️ 时刻对照**单独成件** ⇒ ⇒ 「原文」与「宿主侧加的时间戳」不混在一个文件里。
+        let timeline =
+            crate::neuron_android_evidence::render_timeline(&gpu_busy_window.samples);
+        if let Some(a) = runner.record_evidence(
+            EvidenceKind::KgslGpubusyTimeline,
+            "load-window",
+            &plan.cell_id,
+            &timeline,
+        ) {
+            evidence.push(a);
+        }
     }
     // 两点 `/proc/stat` 之差 ⇒ 设备 CPU 忙碌率（读不到就保持 None，不编）。
     merged.cpu_busy_percent = match (cpu_before, cpu_after) {
@@ -3550,6 +3889,8 @@ async fn run_cell_with_neuron(
     result.baseline_telemetry = Some(baseline);
     result.load_telemetry = Some(load);
     result.telemetry = Some(merged);
+    // ⚠️ **这一格引用了哪几件证据** ⇒ ⇒ 数据 ⇄ 证据互相指认（格子 → 原文）。
+    result.evidence_refs = evidence.iter().map(|a| a.id.clone()).collect();
 
     // ⑫ 结论：**答案不对 ≠ 不可用**。
     let verdict = result
@@ -3810,6 +4151,7 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
                     plan.env, plan.device_model_dir
                 )],
                 weight: None,
+        evidence_refs: Vec::new(),
             };
             if let Some(pc) = &plan.precheck {
                 result.reason = Some(pc.clone());
@@ -3871,6 +4213,7 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
                 load_telemetry: None,
                 notes: Vec::new(),
                 weight: None,
+        evidence_refs: Vec::new(),
             });
         }
         report.finalize();
@@ -3908,6 +4251,7 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
                 load_telemetry: None,
                 notes: Vec::new(),
                 weight: None,
+        evidence_refs: Vec::new(),
             });
         }
         report.finalize();
@@ -3916,7 +4260,17 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
 
     // 端口转发（adb 守护进程重启 ⇒ 转发全丢 ⇒ 每格都补一次）。
     let base = format!("http://127.0.0.1:{}", opts.device_port);
-    let runner = BenchRunner::new(adb.clone(), opts.clone(), base.clone())?;
+    // ⚠️ **原始证据登记器**（每轮一个）—— 设备侧原文原样落到 run 目录里。
+    //    ⚠️ 目录建不起来 ⇒ ⇒ 这一轮没有证据面 ⇒ ⇒ 闸会判红（不许假绿）。
+    let evidence = match EvidenceRecorder::new(&opts.out_dir) {
+        Ok(r) => Some(Arc::new(r)),
+        Err(e) => {
+            eprintln!("[evidence] 证据目录建不起来：{e}");
+            None
+        }
+    };
+    let runner = BenchRunner::new(adb.clone(), opts.clone(), base.clone())?
+        .with_evidence(evidence.clone());
     for (i, plan) in plans.iter().enumerate() {
         let _ = adb.run(&[
             "forward",
@@ -3955,6 +4309,7 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
                 load_telemetry: None,
                 notes: vec!["单格异常已隔离，不影响其它格".to_string()],
                 weight: None,
+        evidence_refs: Vec::new(),
             },
         };
         report.cells.push(result);
@@ -3967,6 +4322,8 @@ pub async fn run_bench(opts: &BenchOptions) -> Result<AndroidBenchReport, String
     // ⇒ ⇒ 不一致 ⇒ ⇒「可用但结果不对」（而不是「可用」）⇒ ⇒ 防「加速档算错却报可用」。
     let parity = crate::neuron_android_parity::judge_cross_tier_parity(&report.cells);
     crate::neuron_android_parity::apply_cross_tier_parity(&mut report.cells, &parity);
+    // ⚠️ **证据清单进报告** ⇒ ⇒ bridge 把它写进 manifest 的 `evidence`。
+    report.evidence = evidence.map(|r| r.items()).unwrap_or_default();
     report.finalize();
     Ok(report)
 }

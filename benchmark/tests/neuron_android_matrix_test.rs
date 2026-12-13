@@ -128,8 +128,11 @@ fn run_reference(tag: &str) -> String {
     std::fs::read_to_string(&out).expect("对照物没写出矩阵")
 }
 
-/// 跑对照物的 `--check` ⇒ ⇒ 返回它的退出码（0 一致 / 1 过期 / 2 判不了）。
-fn run_reference_check() -> i32 {
+/// 跑对照物的 `--check` ⇒ ⇒ 返回它的退出码（0 一致 / 1 过期 / 2 判不了）＋ **它自己的输出**。
+///
+/// ⚠️ **输出也要带回来** —— 失败信息里只印两个数字 ⇒ ⇒ 读者还得自己再跑一遍
+/// ⇒ ⇒ 才知道 Node 那边到底说了什么 ⇒ ⇒ 「失败要说真话」在这一格也成立。
+fn run_reference_check() -> (i32, String) {
     let status = Command::new("node")
         .arg(reference_script())
         .arg("--check")
@@ -139,7 +142,9 @@ fn run_reference_check() -> i32 {
         Ok(s) => s,
         Err(e) => panic!("判不了 ≠ 绿：node 跑不起来 ⇒ ⇒ {e}"),
     };
-    status.status.code().unwrap_or(-1)
+    let code = status.status.code().unwrap_or(-1);
+    let stderr = String::from_utf8_lossy(&status.stderr).to_string();
+    (code, stderr)
 }
 
 /// 定位 neuron 源码目录（显式 > 环境变量 > 同级 > 默认路径）。
@@ -202,16 +207,106 @@ fn the_check_verdict_matches_the_node_reference() {
     };
     let golden = golden_value();
     let verdict = check_matrix_against(&opts_for(&neuron), &golden);
-    let node_code = run_reference_check();
-    let rust_code = match verdict {
+    let (node_code, node_stderr) = run_reference_check();
+    let rust_code = rust_exit_code(&verdict);
+    assert_eq!(
+        rust_code, node_code,
+        "{}",
+        check_verdict_mismatch_message(&verdict, node_code, &node_stderr)
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 判据 1b：失败信息**本身**也得说真话（**标签不许算反**）
+// ---------------------------------------------------------------------------
+
+/// Rust 侧判定 → 退出码（0 一致 / 1 过期 / 2 判不了）。
+fn rust_exit_code(verdict: &CheckVerdict) -> i32 {
+    match verdict {
         CheckVerdict::Match => 0,
         CheckVerdict::Stale { .. } => 1,
         CheckVerdict::Indeterminate { .. } => 2,
-    };
-    assert_eq!(
-        rust_code, node_code,
-        "\"--check\" 闸的结论与对照物不一致 ⇒ ⇒ 既有闸语义退化了：Rust={} Node={}（{:?}）",
-        rust_code, node_code, verdict
+    }
+}
+
+/// Rust 侧判定 → **人话**（⇒ ⇒ 失败信息里不许出现只属于一边的词）。
+fn rust_verdict_label(verdict: &CheckVerdict) -> String {
+    match verdict {
+        CheckVerdict::Match => "一致".to_string(),
+        CheckVerdict::Stale { detail } => format!("过期：{detail}"),
+        CheckVerdict::Indeterminate { detail } => format!("判不了：{detail}"),
+    }
+}
+
+/// Node 侧只有退出码 ⇒ ⇒ 按仓里既有的退出码语义翻。
+fn node_verdict_label(code: i32) -> String {
+    match code {
+        0 => "一致".to_string(),
+        1 => "过期".to_string(),
+        2 => "判不了".to_string(),
+        other => format!("未知退出码 {other}"),
+    }
+}
+
+/// **失败信息本体** —— 单独抽成函数 ⇒ ⇒ 「文案本身」可被下面的判据覆盖。
+///
+/// ⚠️ 旧文案把 **Rust 侧**的判定用 `{:?}` 印在末尾 ⇒ ⇒ 「Rust=0 Node=1（Match）」
+/// ⇒ ⇒ 那个「（Match）」读起来像**整体结论** ⇒ ⇒ **标签算反了** ⇒ ⇒ 会误导下一个
+/// 看到红的人（两边明明不一致，却印着 Match）⇒ ⇒ 现在两边**各自点名** ＋ 显式写
+/// 「两边结论不同」。
+fn check_verdict_mismatch_message(
+    verdict: &CheckVerdict,
+    node_code: i32,
+    node_stderr: &str,
+) -> String {
+    let mut lines: Vec<String> = Vec::new();
+    lines.push(
+        "\"--check\" 闸的结论与对照物不一致 ⇒ ⇒ 既有闸语义退化了：".to_string(),
+    );
+    lines.push(format!(
+        "  Rust 侧＝{}（退出码 {}）",
+        rust_verdict_label(verdict),
+        rust_exit_code(verdict)
+    ));
+    lines.push(format!(
+        "  Node 侧＝{}（退出码 {}）",
+        node_verdict_label(node_code),
+        node_code
+    ));
+    lines.push(
+        "  ⇒ ⇒ **两边结论不同** ⇒ ⇒ 别把其中一边当成「整体结论」。".to_string(),
+    );
+    lines.push("  Node 侧自己的输出：".to_string());
+    lines.push(node_stderr.trim().to_string());
+    lines.join("\n")
+}
+
+#[test]
+fn the_check_verdict_mismatch_message_names_both_sides() {
+    let msg = check_verdict_mismatch_message(
+        &CheckVerdict::Match,
+        1,
+        "[neuron-android-matrix] 判红（退出码 1）",
+    );
+    assert!(
+        msg.contains("Rust 侧＝一致"),
+        "失败信息必须点名 Rust 侧：{msg}"
+    );
+    assert!(
+        msg.contains("Node 侧＝过期"),
+        "失败信息必须点名 Node 侧：{msg}"
+    );
+    assert!(
+        msg.contains("两边结论不同"),
+        "失败信息必须说清两边结论不同：{msg}"
+    );
+    assert!(
+        !msg.contains("（Match）"),
+        "失败信息不许把一边的判定印成整体结论（旧文案就是这个坑）：{msg}"
+    );
+    assert!(
+        msg.contains("[neuron-android-matrix] 判红（退出码 1）"),
+        "Node 侧自己的输出必须带进失败信息：{msg}"
     );
 }
 
@@ -475,6 +570,42 @@ fn static_status_decision_table_is_pinned_in_order() {
         "LiteRT-LM 的运行时产物今天只有 Windows 版，Android 侧没有可跑产物"
     );
 
+    // ⓷' 后端级「这一档在本平台**不成立**」（目录的 `not_on_platform_accels`）。
+    //
+    // ⚠️ **它与 ⓸ 的区别**：⓸ 是「这个加速开关在本平台没开」，⓷' 是
+    //    「**产物里根本没有那个后端**」⇒ ⇒ 那一格**不是**「跑出了但回落 CPU」
+    //    ⇒ ⇒ 判「在 Android 不成立」（not-on-android）⇒ ⇒ 不许记回落读数。
+    let channel_llamacpp = synth(
+        r#"{"id":"mobile-android","neuron_features":["candle","litert","llamacpp"],"gpu_backend":null}"#,
+    );
+    let llamacpp = synth(
+        r#"{"id":"llamacpp","wiring_derived":"wired","neuron_features":["llamacpp"],"not_on_platform_accels":[{"accel":"device=vulkan","platform":"android","reason":"产物里没有 Vulkan 后端 ⇒ 这一档在 Android 上不成立"}]}"#,
+    );
+    let st = static_status(
+        &llamacpp,
+        "device=vulkan",
+        &knobs,
+        &channel_llamacpp,
+        "android",
+        "m",
+        "llm",
+        &no_weights,
+    );
+    assert_eq!(st.status, "not-on-android");
+    assert_eq!(st.reason, "产物里没有 Vulkan 后端 ⇒ 这一档在 Android 上不成立");
+    // 同一个后端的**别的档位不受影响**（只有登记的那一档不成立）。
+    let st = static_status(
+        &llamacpp,
+        "device=cpu",
+        &knobs,
+        &channel_llamacpp,
+        "android",
+        "m",
+        "llm",
+        &no_weights,
+    );
+    assert_eq!(st.status, "needs-device-weights");
+
     // ⓸ 开关在本平台不可用。
     let candle = synth(
         r#"{"id":"candle","wiring_derived":"wired","neuron_features":["candle"]}"#,
@@ -635,4 +766,273 @@ fn neuron_dir_is_located_by_the_documented_order() {
         Some(bogus.as_path()),
         "顺延的结果不许是不命中的那个目录"
     );
+}
+
+// ---------------------------------------------------------------------------
+// 判据 8：模型族实现变体（Mage-VL 那一族）
+// ---------------------------------------------------------------------------
+
+/// 后端轴上**不许**再有 `mage_vl` 这一条 —— 它是 **candle 引擎里的 Mage-VL 实现**
+/// （neuron 侧 `NEURON_LLM_RUNTIME=mage_vl` 选的是 candle 引擎内部的那一支，**不是**
+/// 换一个后端；那一族随 `candle` 这个 Cargo feature 编译 ⇒ ⇒ **没有** `mage_vl`
+/// 这个 feature）⇒ ⇒ 留在轴上 ⇒ ⇒ 「渠道不含 neuron feature：mage_vl」那句**是假的**
+/// （那个 feature 永远编不出来）⇒ ⇒ 失败长得像成功。
+#[test]
+fn mage_vl_is_a_candle_hosted_model_family_not_a_backend_axis_entry() {
+    // ① 后端目录里没有 mage_vl 这一条。
+    let catalog =
+        ordered::parse(&std::fs::read_to_string(backends_path()).unwrap()).expect("目录解析");
+    let backends = catalog
+        .get("backends")
+        .and_then(|v| v.as_array())
+        .expect("目录里有 backends 数组");
+    assert!(
+        !backends
+            .iter()
+            .any(|b| b.get("id").and_then(|v| v.as_str()) == Some("mage_vl")),
+        "后端轴上不许再有 mage_vl 这一条（它是 candle 引擎里的**模型族实现**，不是独立执行后端）"
+    );
+
+    // ② 它是 candle 那一族的**变体**，且写明了自己真正的门槛。
+    let candle = backends
+        .iter()
+        .find(|b| b.get("id").and_then(|v| v.as_str()) == Some("candle"))
+        .expect("candle 后端条目");
+    let variant = candle
+        .get("engine_impl_variants")
+        .and_then(|v| v.get("mage_vl"))
+        .expect("candle 条目里必须有 engine_impl_variants.mage_vl");
+    assert_eq!(
+        variant.get("dispatch").and_then(|v| v.as_str()),
+        Some("mage_vl"),
+        "变体必须写明自己的分派目标（钉成 candle ⇒ ⇒ 跑到通用腿 ⇒ ⇒ 假读数）"
+    );
+    let note = variant
+        .get("status_note")
+        .and_then(|v| v.as_str())
+        .expect("变体必须写清这一族的实情");
+    assert!(
+        note.contains("NEURON_LLM_RUNTIME=mage_vl"),
+        "变体的说明必须点出真正的门槛（运行时实现选择）：{note}"
+    );
+
+    // ③ 矩阵产物里：格子是「模型=mage-vl × 后端=candle × 加速档」，分派目标是 mage_vl。
+    let golden = golden_value();
+    let cells = golden
+        .get("cells")
+        .and_then(|v| v.as_array())
+        .expect("矩阵里有 cells 数组");
+    let mage_cells: Vec<&serde_json::Value> = cells
+        .iter()
+        .filter(|c| c.get("model").and_then(|v| v.as_str()) == Some("microsoft/Mage-VL"))
+        .collect();
+    assert!(!mage_cells.is_empty(), "矩阵里必须有 Mage-VL 的格子");
+    for c in &mage_cells {
+        assert_eq!(
+            c.get("backend").and_then(|v| v.as_str()),
+            Some("candle"),
+            "Mage-VL 的格子必须落在 candle 那条后端轴上：{}",
+            c.get("id").and_then(|v| v.as_str()).unwrap_or("")
+        );
+        assert_eq!(
+            c.get("neuron_dispatch").and_then(|v| v.as_str()),
+            Some("mage_vl"),
+            "Mage-VL 的格子必须钉 mage_vl 那一支实现"
+        );
+        let reason = c.get("status_reason").and_then(|v| v.as_str()).unwrap_or("");
+        assert!(
+            !reason.contains("不含 neuron feature：mage_vl"),
+            "status_reason 不许再写那个**假的** feature 理由（neuron 侧没有 mage_vl 这个 feature）：{reason}"
+        );
+        assert!(
+            reason.contains("NEURON_LLM_RUNTIME=mage_vl"),
+            "status_reason 必须写真实的门槛（运行时实现选择）：{reason}"
+        );
+        assert!(
+            reason.contains("MAGE_VL_SHARD_DIR"),
+            "status_reason 必须写真实的门槛（分片目录）：{reason}"
+        );
+    }
+
+    // ④ 矩阵里**没有任何**一格的后端轴是 mage_vl。
+    assert!(
+        cells
+            .iter()
+            .all(|c| c.get("backend").and_then(|v| v.as_str()) != Some("mage_vl")),
+        "矩阵里不许还有后端轴＝mage_vl 的格子"
+    );
+    // ⑤ 那些格**不是**「不在渠道里」⇒ ⇒ 渠道真的带着那条分支要的 feature
+    //    （neuron: `#[cfg(feature = "candle")] Some("mage_vl") =>` ⇒ ⇒ 没带 candle
+    //    的构建里那条分支**压根不存在**⇒ ⇒ 钉它等于钉了个没人认的值）。
+    for c in &mage_cells {
+        assert_ne!(
+            c.get("status").and_then(|v| v.as_str()),
+            Some("not-in-channel"),
+            "Mage-VL 的格子不许判「不在渠道里」（渠道必须带 candle —— 那条分支要它）：{}",
+            c.get("id").and_then(|v| v.as_str()).unwrap_or("")
+        );
+    }
+}
+
+/// **分派目标必须是 neuron 分派面里真有的那条分支** —— 钉它才有意义。
+///
+/// ⚠️ 这条判据读的是 **neuron 源码**（不是仓里的目录）⇒ ⇒ 它证明的是
+/// 「`llm=mage_vl` 这个 pin 值，neuron 的分派面**真的会分派**」⇒ ⇒ 顺带把
+/// 「那条分支要哪个 feature」也钉住（目录里那一栏不许手写猜）。
+#[test]
+fn the_variant_dispatch_target_is_a_real_neuron_dispatch_branch_with_the_declared_gates() {
+    let Some(neuron) = neuron_dir() else {
+        panic!("判不了 ≠ 绿：本机没有 neuron 源码");
+    };
+    let mut dispatch_text = String::new();
+    for f in ["src/server/state.rs", "src/capabilities/catalog.rs"] {
+        dispatch_text.push_str(&std::fs::read_to_string(neuron.join(f)).unwrap());
+    }
+    assert!(
+        has_selector_literal(&dispatch_text, "mage_vl"),
+        "neuron 的分派面里必须有 mage_vl 那条选择器分支（钉它才有意义）"
+    );
+    let gates = dispatch_branch_cfg_features(&dispatch_text, "mage_vl")
+        .expect("mage_vl 的分派分支必须找得到");
+    assert_eq!(
+        gates,
+        vec!["candle".to_string()],
+        "mage_vl 那条分支上面的 feature 门必须与目录里声明的一致"
+    );
+}
+
+/// 改目录里的变体（只改变体那一段）⇒ ⇒ 落一个临时目录的目录文件。
+fn catalog_with_variant_patched(tag: &str, patch: impl Fn(&mut Json)) -> PathBuf {
+    let dir = temp_dir(tag);
+    let path = dir.join("neuron-android-backends.json");
+    let mut doc = ordered::parse(&std::fs::read_to_string(backends_path()).unwrap()).unwrap();
+    let backends = doc
+        .get("backends")
+        .and_then(|v| v.as_array())
+        .expect("目录里有 backends 数组")
+        .to_vec();
+    let mut new_backends = Vec::new();
+    for b in backends {
+        let mut b = b.clone();
+        if b.get("id").and_then(|v| v.as_str()) == Some("candle") {
+            let mut variants = b
+                .get("engine_impl_variants")
+                .cloned()
+                .unwrap_or(Json::Obj(Vec::new()));
+            let mut mage = variants
+                .get("mage_vl")
+                .cloned()
+                .unwrap_or(Json::Obj(Vec::new()));
+            patch(&mut mage);
+            variants.set("mage_vl", mage);
+            b.set("engine_impl_variants", variants);
+        }
+        new_backends.push(b);
+    }
+    doc.set("backends", Json::Arr(new_backends));
+    std::fs::write(&path, doc.to_pretty(2)).unwrap();
+    path
+}
+
+/// **负控 ①**：分派目标写成 neuron 分派面里**没有**分支的值
+/// ⇒ ⇒ 推导必须**判不了**（不许产出一个「钉了个没人认的值」的格子 —— 那种格子
+/// 会让 pin 读回照样对得上 ⇒ ⇒ **假绿**）。
+#[test]
+fn a_variant_dispatching_to_a_value_with_no_dispatch_branch_makes_the_derivation_indeterminate() {
+    let Some(neuron) = neuron_dir() else {
+        panic!("判不了 ≠ 绿：本机没有 neuron 源码");
+    };
+    let bad = catalog_with_variant_patched("no-dispatch-branch", |v| {
+        v.set("dispatch", Json::Str("never-a-dispatch-branch".to_string()));
+    });
+    let mut opts = opts_for(&neuron);
+    opts.backends_path = bad;
+    match derive_matrix(&opts) {
+        DeriveOutcome::Indeterminate { problems } => {
+            assert!(
+                problems
+                    .iter()
+                    .any(|p| p.contains("没有选择器分支")),
+                "判不了的原因必须指出分派目标在分派面里没有分支：\n  - {}",
+                problems.join("\n  - ")
+            );
+        }
+        DeriveOutcome::Ok { .. } => {
+            panic!("分派目标是没人认的值却推出矩阵了 ⇒ ⇒ 闸漏了（那一格会假绿）")
+        }
+    }
+}
+
+/// **负控 ②**：目录里声明的 feature 与源码里那道门**不一致**
+/// ⇒ ⇒ 推导必须**判不了**（那一栏不许手写猜 ⇒ ⇒ 必须与源码逐条对账）。
+#[test]
+fn a_variant_whose_declared_features_disagree_with_the_source_gates_makes_the_derivation_indeterminate() {
+    let Some(neuron) = neuron_dir() else {
+        panic!("判不了 ≠ 绿：本机没有 neuron 源码");
+    };
+    let bad = catalog_with_variant_patched("wrong-gates", |v| {
+        v.set(
+            "neuron_features",
+            Json::Arr(vec![Json::Str("litert".to_string())]),
+        );
+    });
+    let mut opts = opts_for(&neuron);
+    opts.backends_path = bad;
+    match derive_matrix(&opts) {
+        DeriveOutcome::Indeterminate { problems } => {
+            assert!(
+                problems.iter().any(|p| p.contains("必须是同一个集合")),
+                "判不了的原因必须指出声明的 feature 与源码里的门不一致：\n  - {}",
+                problems.join("\n  - ")
+            );
+        }
+        DeriveOutcome::Ok { .. } => {
+            panic!("声明的 feature 与源码的门不一致却推出矩阵了 ⇒ ⇒ 闸漏了")
+        }
+    }
+}
+
+/// **负控**：变体表被删掉 ⇒ ⇒ `mage_vl` 既不是后端轴上的一条、也不是任何后端的变体
+/// ⇒ ⇒ 推导必须**判不了**（退出码 2）⇒ ⇒ 不许悄悄把那枚模型丢掉（那会让矩阵少一格，
+/// 而格子数对不上这件事没人会去看）。
+#[test]
+fn an_engine_impl_that_is_neither_a_backend_nor_a_variant_makes_the_derivation_indeterminate() {
+    let Some(neuron) = neuron_dir() else {
+        panic!("判不了 ≠ 绿：本机没有 neuron 源码");
+    };
+    let dir = temp_dir("no-variant");
+    let bad = dir.join("neuron-android-backends.json");
+    let mut doc = ordered::parse(&std::fs::read_to_string(backends_path()).unwrap()).unwrap();
+    let backends = doc
+        .get("backends")
+        .and_then(|v| v.as_array())
+        .expect("目录里有 backends 数组")
+        .to_vec();
+    let mut new_backends = Vec::new();
+    for b in backends {
+        let mut b = b.clone();
+        if b.get("id").and_then(|v| v.as_str()) == Some("candle") {
+            b.set("engine_impl_variants", Json::Obj(Vec::new()));
+        }
+        new_backends.push(b);
+    }
+    doc.set("backends", Json::Arr(new_backends));
+    std::fs::write(&bad, doc.to_pretty(2)).unwrap();
+
+    let mut opts = opts_for(&neuron);
+    opts.backends_path = bad;
+    match derive_matrix(&opts) {
+        DeriveOutcome::Indeterminate { problems } => {
+            assert!(
+                problems
+                    .iter()
+                    .any(|p| p.contains("不在 Android 后端目录里")),
+                "判不了的原因必须指出那枚模型的后端既不是后端轴上的一条、也不是变体：\n  - {}",
+                problems.join("\n  - ")
+            );
+        }
+        DeriveOutcome::Ok { .. } => {
+            panic!("变体表被删了却推出矩阵了 ⇒ ⇒ 闸漏了（那枚模型被悄悄丢掉了）")
+        }
+    }
 }

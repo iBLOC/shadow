@@ -434,7 +434,10 @@ function deviceModelPath(cell) {
 /** 这一格要钉的 pin：后端钉在能力槽上，加速开关钉在旋钮上。 */
 function pinEnvFor(cell) {
   const env = {
-    NEURON_TEST_BACKEND: cell.capability + '=' + cell.backend,
+    // ⚠️ **钉的是「分派目标」，不是后端轴上那个 id** —— 「模型族实现变体」那一格
+    //    （例如 Mage-VL：后端轴是 candle、实现是 mage_vl）钉成 candle ⇒ ⇒ 跑到
+    //    **通用 candle 腿** ⇒ ⇒ 那一格的读数**不是这一格的东西** ⇒ ⇒ 假读数。
+    NEURON_TEST_BACKEND: cell.capability + '=' + (cell.neuron_dispatch || cell.backend),
   };
   const eq = cell.accel.indexOf('=');
   const knob = eq >= 0 ? cell.accel.slice(0, eq) : cell.accel;
@@ -454,8 +457,9 @@ function pinEnvFor(cell) {
 function pinAgrees(pin, cell, knob, value) {
   if (!pin || pin.error) return { agrees: false, why: '读回失败：' + (pin && pin.error) };
   const b = pin.backend_pins && pin.backend_pins[cell.capability];
-  if (b !== cell.backend) {
-    return { agrees: false, why: '后端 pin 读回＝' + b + '，请求＝' + cell.backend };
+  const want = cell.neuron_dispatch || cell.backend;
+  if (b !== want) {
+    return { agrees: false, why: '后端 pin 读回＝' + b + '，请求＝' + want };
   }
   const a = pin.accel_pins && pin.accel_pins[knob];
   if (a !== value) {
@@ -473,14 +477,20 @@ function pinAgrees(pin, cell, knob, value) {
  *冒充 Vulkan 读数（**假绿**）。
  */
 const ACCEL_FALLBACK = {
+  // ⚠️ **Mage-VL 那一族（candle 引擎里的 Mage-VL 实现）**：它的设备档**根本不是开关**
+  //    —— neuron's mage_vl/runtime.rs 的 `resolve_device()` **不读** `NEURON_DEVICE`：
+  //    `Device::new_cuda(0)` 成功 ⇒ CUDA/BF16；否则 CPU/F32 ⇒ ⇒ 矩阵里那一档是
+  //    **记账口径**（渠道的设备档），不是「拧了这个旋钮才切过去的」。
+  'mage_vl@device=cpu':
+    '这一族的设备是**运行时自选**（neuron/src/mage_vl/runtime.rs 的 `resolve_device()`：`Device::new_cuda(0)` 成功 ⇒ CUDA/BF16；否则 CPU/F32）⇒ ⇒ `NEURON_DEVICE` / `NEURON_TEST_ACCEL` 对这一族**不生效** ⇒ 这一档只是**记账口径**（渠道的设备档）⇒ ⇒ 真跑的是哪一档要看引擎实际用的设备，不是 pin 读回。',
+  'mage_vl@device=cuda':
+    '同款：这一族**不读** `NEURON_DEVICE`（设备是运行时自选 —— neuron/src/mage_vl/runtime.rs 的 `resolve_device()`）⇒ ⇒ 这一档只是**记账口径**（渠道的设备档）⇒ ⇒ 真跑的是哪一档要看引擎实际用的设备，不是 pin 读回。',
   'candle@device=vulkan':
     'neuron/src/llm/candle_runtime.rs:548 —— `DeviceSelection::Vulkan => Ok(Device::Cpu)`（**静默回落**，连日志都没有）',
-  // ⚠️ llama.cpp 腿的 Vulkan 档：**产物里根本没有 Vulkan 后端**（不是「回落」，是「压根没编进来」）。
-  //   证据（实测）：aarch64-linux-android 产物（--features candle,llamacpp）里 strings 查不到
-  //   `vkCreateInstance` / `ggml_vk` / `ggml_backend_vk`；同一台机上带 MNN 的那份产物**能**查到
-  //   `vkCreateInstance`（MNN 的 Vulkan 后端在）⇒ ⇒ 两份产物可直接对照。
-  'llamacpp@device=vulkan':
-    'neuron 的 Cargo.toml 里**没有** llamacpp 的 vulkan feature（Cargo.toml:614 `llamacpp`、:556 `llamacpp-cuda` ⇒ **没有** vulkan 那一档）⇒ ⇒ llama.cpp 的产物里**没有 Vulkan 后端**（实测：strings 查不到 `vkCreateInstance` / `ggml_vk`）⇒ ⇒ 这一档**全层回落 CPU**（llama.cpp 自己读回 `supports_gpu_offload=false`）',
+  // ⚠️ **llamacpp@device=vulkan 已从这张表里删掉（2026-12-08）**：那一档在 Android 上
+  //    **压根不成立**（产物里没有 Vulkan 后端 ⇒ 那不是「回落 CPU」，是「没有那一档」）
+  //    ⇒ ⇒ 矩阵里那一格判 `not-on-android` ⇒ ⇒ **不进回落表**（回落表＝「跑出了但
+  //    不是那一档」⇒ ⇒ 把「压根没有」塞进来 ⇒ ⇒ 会把一个不存在的读数记成回落）。
 };
 
 /**
@@ -493,7 +503,7 @@ const ACCEL_FALLBACK = {
  * ⇒ ⇒ 混成一句「渠道带不了这个后端」＝ 把「接线没做」说成「渠道没带」⇒ ⇒ 读的人
  * 会去改渠道表，而真病在 runtime。
  */
-const MATRIX_DEAD = new Set(['not-in-channel', 'not-wired', 'not-in-neuron']);
+const MATRIX_DEAD = new Set(['not-in-channel', 'not-wired', 'not-in-neuron', 'not-on-android']);
 
 function matrixDeadReason(cell) {
   if (cell.status_reason) return cell.status_reason;
@@ -575,7 +585,9 @@ async function runCell(cell) {
     rec.availability = { status: 'available', reason: null };
 
     // ④b 这一档**真的生效了吗**（pin 读回只说明「请求被钉住了」，不说明「引擎真用了那一档」）。
-    const fb = ACCEL_FALLBACK[cell.backend + '@' + cell.accel];
+    // ⚠️ **回落表按「分派目标」查** —— 回落是**执行腿**的事（通用 candle 腿与
+    //    candle 引擎里的 Mage-VL 实现**不是同一条腿**）⇒ ⇒ 用后端轴查会张冠李戴。
+    const fb = ACCEL_FALLBACK[(cell.neuron_dispatch || cell.backend) + '@' + cell.accel];
     if (fb) {
       rec.accel_effective = false;
       rec.accel_fallback_reason = fb;
