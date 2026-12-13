@@ -209,7 +209,7 @@ git commit -m "feat(cortex): WasmToolProvider impl Spec #4 Tool (Spec #5 core)"
 # cortex/tests/fixtures/wasm/echo_tool/Cargo.toml
 [package]
 name = "echo_tool"
-version = "0.1.0"
+version = "0.0.1"
 edition = "2024"
 
 [lib]
