@@ -87,7 +87,7 @@
         <p class="card-tag ok">已具备</p>
         <h3>大脑默认只听本机回环</h3>
         <p>
-          桌面端把「大脑那张面」绑在 <code>127.0.0.1:60080</code>；独立服务器<strong>默认也只听回环</strong>，
+          桌面端把「大脑那张面」绑在 <code>127.0.0.1:0</code>（端口 0 ＝ 由系统当场分配一个空闲端口）；独立服务器<strong>默认也只听回环</strong>,
           想让别的机器连上必须自己显式 <code>--bind</code> —— 暴露面不是一个默认状态。
         </p>
         <p class="card-en">The brain face binds to loopback by default; exposing it is an explicit act.</p>
@@ -327,7 +327,7 @@
         </div>
       </div>
 
-      <p class="arch-arrow" aria-hidden="true">↓ 本机回环 127.0.0.1:60080 · 默认只听回环</p>
+      <p class="arch-arrow" aria-hidden="true">↓ 本机回环 127.0.0.1:0（端口随机）· 默认只听回环</p>
 
       <div class="arch-layer">
         <p class="arch-layer-label">大脑 / Encephalon <span>间脑 ＋ ACP 总线 ＋ 端脑 ＋ 单一推理实例</span></p>
@@ -612,8 +612,8 @@
       <tbody>
         <tr data-evidence="local-loopback">
           <td>大脑默认只听本机回环</td>
-          <td>shadow · <code>b8668251</code> ＋ encephalon · <code>befc606</code></td>
-          <td><code>shadow-desktop/src-tauri/src/telencephalon_http.rs</code>（<code>DEFAULT_ADDR</code> ＝ 127.0.0.1:60080）＋ <code>src/bin/encephalon-server.rs</code>（<code>--bind</code> 不给就只听回环）</td>
+          <td>shadow · <code>d305bbf7</code> ＋ encephalon · <code>befc606</code></td>
+          <td><code>shadow-desktop/src-tauri/src/encephalon_http.rs:81</code>（<code>BIND_ADDR</code> ＝ 127.0.0.1:0 —— 端口 0 ＝ 由系统当场分配）＋ <code>src/bin/encephalon-server.rs</code>（<code>--bind</code> 不给就只听回环）</td>
         </tr>
         <tr data-evidence="local-inference">
           <td>推理跑在本机引擎上</td>
@@ -747,8 +747,8 @@
         </tr>
         <tr data-evidence="brain-address">
           <td>「大脑地址」可配可持久化</td>
-          <td>shadow · <code>b8668251</code></td>
-          <td><code>shadow-desktop/src/stores/telencephalonStore.ts:90</code>（<code>setBaseUrl</code> ＋ <code>onRehydrateStorage</code>）＋ <code>shadow-mobile/lib/providers/telencephalon_provider.dart:275</code></td>
+          <td>shadow · <code>d4456745</code></td>
+          <td><code>shadow-desktop/src/stores/encephalonStore.ts:90</code>（<code>setBaseUrl</code> ＋ <code>onRehydrateStorage</code>）＋ <code>shadow-mobile/lib/providers/encephalon_provider.dart:275</code></td>
         </tr>
         <tr data-evidence="memory-layer-surface">
           <td>记忆层真的被用上（模型会用检索到的事实）</td>
