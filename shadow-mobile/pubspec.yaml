@@ -220,3 +220,29 @@ hooks:
       source:
         linux: system
         default: sqlite3
+# ⚠️ **上面那个 `version:` 行的说明（2026-12-13 复核后重写）**
+#
+#    ⚠️ **这一段故意放在文件末尾** —— 它讲的是**第 4 行**那个 `version:` 行；
+#    而**紧挨着**那一行写注释 ⇒ ⇒ 会与 `build/release-0.0.1-20261213` 那一支
+#    的改动**落进同一个 diff hunk** ⇒ ⇒ 合并**必冲突**（`git merge-file` 实测：
+#    冲突标记就落在那一段注释上）⇒ ⇒ 治法＝**把说明挪远**。
+#
+# ❶ **versionName = 0.0.1** —— 与那一支**逐字相同**（那一支把 master 的
+#    `1.0.0+1` 改成 `0.0.1+2`）⇒ ⇒ 那一行两边**改成了同一个值**
+#    ⇒ ⇒ **那一行本身合并不冲突**（实测：冲突块只覆盖注释，`version:` 行在
+#    冲突块之外）⇒ ⇒ 挪走注释后 ⇒ ⇒ **整个 pubspec 合并不冲突**。
+#    ⚠️ 上一版写的是「本刀不碰 versionName ⇒ ⇒ 两边不撞」⇒ ⇒ **那句话是错的**：
+#    两边改的是**同一行**⇒ ⇒ 必然是**文本冲突**（`git merge-file` 实测）。
+# ❷ **versionCode = 2** —— 设备上现装的包**实测**是 versionCode=2 /
+#    versionName=0.0.1 / 证书 `CN=Android Debug`。
+#    **两个地板**（都在 `android/app/build.gradle.kts` 里**写成断言**）：
+#    · **构建地板** `minVersionCode = 2` ⇒ ⇒ 本分支**能构建**；
+#    · **发布地板** `minReleaseVersionCode = 3`（＝已发布的 2 ＋ 1）
+#      ⇒ ⇒ **本分支不可发版**（release 构建会红）⇒ ⇒ 下一版 release
+#      **必须**先把 versionCode 抬到 **≥ 3**（规则见设计文档 §5.1）。
+# ❸ **换签名的真相** —— 现装包是 **debug 证书** ⇒ ⇒ 首个**正式签名**包
+#    `adb install -r` **必失败**（`INSTALL_FAILED_UPDATE_INCOMPATIBLE`）
+#    ⇒ ⇒ 只能**先卸载** ⇒ ⇒ `/data/data/com.ibloc.shadow` 被清
+#    ⇒ ⇒ **记忆／身份／密钥全丢一次** ⇒ ⇒ 发第一个正式包**之前**：
+#    **先**把不可重建的东西搬出设备（`s3://`／`oss://` **今天就支持**；
+#    SAF 用户可见副本**仍缺**）**或明确接受这次丢失**。

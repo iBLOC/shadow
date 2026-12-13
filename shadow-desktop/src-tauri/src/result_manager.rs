@@ -83,7 +83,10 @@ impl ResultManager {
     /// Construct with the default base directory (`<home>/.shadow/results/`).
     /// The directory is created lazily on first `init()` call.
     pub fn with_default_base_dir() -> Result<Self, ResultManagerError> {
-        let base = match_dir()?.join(".shadow").join("results");
+        // ⚠️ 2026-12-13：落点从 `~/.shadow/results/` 改成**数据根**下的
+        // `results/`（release 档＝`%APPDATA%\shadow\results`）⇒ ⇒
+        // 用户成果**不再住在 home 目录的隐形角落** ⇒ ⇒ 备份与清理只看一处。
+        let base = crate::data_root::resolve_all().results_dir;
         Ok(Self::new(base))
     }
 
@@ -388,12 +391,19 @@ mod tests {
     }
 
     #[test]
-    fn with_default_base_dir_uses_home_dot_shadow_results() {
+    fn with_default_base_dir_uses_the_data_root() {
+        // ⚠️ 2026-12-13：默认落点从 `~/.shadow/results` 改成**数据根**下的
+        // `results/`（release 档＝`%APPDATA%\shadow\results`）⇒ ⇒ 用户
+        // 成果不再住在 home 目录的隐形角落。
         let m = ResultManager::with_default_base_dir().unwrap();
         let s = m.base_dir().to_string_lossy().replace('\\', "/");
         assert!(
-            s.ends_with(".shadow/results"),
-            "base_dir should end with .shadow/results, got {s}"
+            s.ends_with("shadow/results"),
+            "base_dir should end with shadow/results, got {s}"
+        );
+        assert!(
+            m.base_dir().is_absolute(),
+            "base_dir must be absolute, got {s}"
         );
     }
 }

@@ -55,6 +55,7 @@
         "type": "downloadBootstrapper"
       },
       "nsis": {
+        "installMode": "currentUser",
         "languages": [
           "SimpChinese",
           "English"
@@ -62,8 +63,8 @@
         "customLanguageFiles": {
           "SimpChinese": "nsis/SimpChinese.nsh"
         },
-        "displayLanguageSelector": false
-      }
+        "displayLanguageSelector": false,
+        "installerHooks": "./installer-hooks.nsh"      }
     }
   },
   "plugins": {

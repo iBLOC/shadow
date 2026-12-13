@@ -9,12 +9,15 @@ const LOG_FILE_PREFIX: &str = "shadow";
 /// 保留天数
 const MAX_LOG_DAYS: usize = 7;
 
-/// 获取 Shadow 数据目录（可执行文件所在目录）
+/// **Shadow 数据目录** —— **数据根**（不再是「可执行文件所在目录」）。
+///
+/// ⚠️ 2026-12-13（用户逐字：「后续打包的 release 版本不会删除用户的数据
+///    就可以了」）：旧实现把日志写在 **exe 同目录** ⇒ ⇒ 那是**安装目录**
+/// ⇒ ⇒ 升级时**整个安装目录被替换** ⇒ ⇒ 日志随升级消失（实测：
+/// `%LOCALAPPDATA%\Shadow Desktop\logs\` 里躺着 3 MB 的老日志）。
+/// ⇒ ⇒ 现在日志在**数据根**（release 档＝`%APPDATA%\shadow\logs`）。
 fn shadow_data_dir() -> PathBuf {
-    std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|d| d.to_path_buf()))
-        .unwrap_or_else(|| PathBuf::from("."))
+    crate::data_root::root()
 }
 
 /// 获取日志目录路径
