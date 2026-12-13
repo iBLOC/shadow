@@ -429,7 +429,7 @@ function selfTest() {
     console.error('❌ 自检失败：' + failed + ' 条');
     process.exit(1);
   }
-  console.log('✅ 自检通过');
+  console.log('✅ 自检通过（' + cases.length + '/' + cases.length + ' 例）');
 }
 
 if (process.argv.includes('--self-test')) {

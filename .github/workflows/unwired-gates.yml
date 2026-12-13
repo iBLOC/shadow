@@ -310,6 +310,29 @@ jobs:
       - name: tool-interception
         run: node scripts/run-gate-once.mjs scripts/check-tool-interception.mjs
 
+      # ⚠️ **安装器数据保全闸**（2026-12-13 接线）—— 钉的是「升级不删数据／卸载默认保留／
+      #    移动端 versionCode 双地板」那一族 ⇒ ⇒ 它读的是**仓内**文件（tauri.conf.json／
+      #    installer-hooks.nsh／build.gradle.kts／pubspec.yaml／设计文档）
+      #    ⇒ ⇒ 不依赖兄弟仓 ⇒ ⇒ CI 上必真判（不是「判不了」）。
+      # ⚠️ D3（接进 CI 的闸，自检必须印**可数读数** N/N ⇒ ⇒ 读数才可比）
+      - name: desktop-installer-data-safety
+        run: node scripts/run-gate-once.mjs scripts/check-desktop-installer-data-safety.mjs
+      - name: desktop-installer-data-safety (self-test)
+        run: node scripts/check-desktop-installer-data-safety.mjs --self-test
+      # ⚠️ **引擎自报生效档闸**（2026-12-13 接线）—— 钉的是「生效档只当读数不当门／
+      #    三态不许塌／每处 /health 带口径」那一族 ⇒ ⇒ 读的是**仓内**代码 ＋ 端点表
+      #    ⇒ ⇒ 不依赖兄弟仓 ⇒ ⇒ CI 上必真判。
+      - name: engine-readiness-tier
+        run: node scripts/run-gate-once.mjs scripts/check-engine-readiness-tier.mjs
+      - name: engine-readiness-tier (self-test)
+        run: node scripts/check-engine-readiness-tier.mjs --self-test
+      # ⚠️ **大脑仓裸 HOME 回落闸**（2026-12-13 接线）—— 跨仓（判据源在端脑仓）
+      #    ⇒ ⇒ 端脑仓在 token 在位时已检出（encephalon/）⇒ ⇒ 真判；
+      #    ⇒ ⇒ token 缺失 ⇒ ⇒ 闸自己报「判不了」（退出码 2）⇒ ⇒ 不阻断、不当绿。
+      - name: brain-home-fallback
+        run: node scripts/run-gate-once.mjs scripts/check-brain-home-fallback.mjs
+      - name: brain-home-fallback (self-test)
+        run: node scripts/check-brain-home-fallback.mjs --self-test
       # ⚠️⚠️ **收尾：把这一轮「绿得有多真」写出来** —— 2026-11-11 真 CI 实测
       #    （run 42717285106）：「Unwired Gates」＝ **success**，而那 15 道闸里
       #    **8 道是「判不了」**（跨仓闸：兄弟仓没检出 ⇒ ⇒ 读不到判据源）
