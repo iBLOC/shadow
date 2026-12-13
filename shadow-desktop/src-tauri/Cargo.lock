@@ -5707,7 +5707,7 @@ checksum = "abd57806937c9cc163efc8ea3910e00a62e2aeb0b8119f1793a978088f8f6b04"
 
 [[package]]
 name = "diencephalon"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -6308,7 +6308,7 @@ checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
 
 [[package]]
 name = "encephalon"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -6320,6 +6320,7 @@ dependencies = [
  "dashmap 6.2.1",
  "datafusion",
  "diencephalon",
+ "dirs 5.0.1",
  "futures",
  "futures-util",
  "geo-country",
@@ -7492,7 +7493,7 @@ dependencies = [
 
 [[package]]
 name = "geo-country"
-version = "0.1.0"
+version = "0.0.1"
 
 [[package]]
 name = "geo-traits"
@@ -8353,7 +8354,7 @@ dependencies = [
 
 [[package]]
 name = "hippocampus-core"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -8380,7 +8381,7 @@ dependencies = [
 
 [[package]]
 name = "hippocampus-server"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "anyhow",
  "axum 0.8.9",
@@ -8403,7 +8404,7 @@ dependencies = [
 
 [[package]]
 name = "hippocampus-storage"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "anyhow",
  "arrow-array",
@@ -12036,7 +12037,7 @@ dependencies = [
 
 [[package]]
 name = "neuron"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "async-stream",
  "async-trait",
@@ -14520,7 +14521,7 @@ checksum = "925383efa346730478fb4838dbe9137d2a47675ad789c546d150a6e1dd4ab31c"
 
 [[package]]
 name = "prefrontal-core"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -18273,7 +18274,7 @@ dependencies = [
 
 [[package]]
 name = "synapse"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "a2a-client-lf",
  "a2a-lf",
@@ -18330,15 +18331,15 @@ dependencies = [
 
 [[package]]
 name = "synapse-languages"
-version = "0.1.0"
+version = "0.0.1"
 
 [[package]]
 name = "synapse-modalities"
-version = "0.1.0"
+version = "0.0.1"
 
 [[package]]
 name = "synapse-privacy"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "parking_lot",
  "regex",
@@ -24161,7 +24162,7 @@ dependencies = [
 
 [[package]]
 name = "ziti-v2"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "reqwest 0.13.5",
  "rustls 0.23.46",

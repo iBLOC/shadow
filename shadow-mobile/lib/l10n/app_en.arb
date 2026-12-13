@@ -2286,4 +2286,53 @@
         }
       }
     }
+,
+  "lanSharedTitle": "LAN brain sharing",
+  "lanSharedDesc": "Share your brain with whitelisted devices on the same network.",
+  "lanSharedEnable": "Allow LAN sharing",
+  "lanSharedEnableHint": "Off by default. When on, only whitelisted devices can use your brain.",
+  "lanSharedCurrent": "Current network",
+  "lanSharedCurrentWifi": "Wi-Fi: {ssid}",
+  "@lanSharedCurrentWifi": {
+    "placeholders": {
+      "ssid": {
+        "type": "String"
+      }
+    }
+  },
+  "lanSharedCurrentCidr": "Subnet: {cidr}",
+  "@lanSharedCurrentCidr": {
+    "placeholders": {
+      "cidr": {
+        "type": "String"
+      }
+    }
+  },
+  "lanSharedCurrentKind": "Network type: {kind}",
+  "@lanSharedCurrentKind": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "lanSharedIdentityUnknown": "Current network unavailable (the system has not reported it yet)",
+  "lanSharedDegraded": "Degraded",
+  "lanSharedNoSsid": "Wi-Fi name unavailable => judging by subnet only",
+  "lanSharedNoCidr": "Current subnet unavailable => sharing paused",
+  "lanSharedCellular": "On cellular => LAN sharing does not apply",
+  "lanSharedPeers": "Nearby brain devices",
+  "lanSharedNoPeers": "No nearby brain devices found yet.",
+  "lanSharedAdd": "Add to whitelist",
+  "lanSharedEntries": "Whitelisted devices",
+  "lanSharedEmpty": "No whitelisted devices yet.",
+  "lanSharedRemove": "Remove",
+  "lanSharedEntryDims": "Requires: {dims}",
+  "@lanSharedEntryDims": {
+    "placeholders": {
+      "dims": {
+        "type": "String"
+      }
+    }
+  }
 }

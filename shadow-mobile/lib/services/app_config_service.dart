@@ -59,6 +59,15 @@ class AppConfigService {
   // 「实际监听到哪」是运行态，由大脑说了算，不许拿配置冒充。
   int _debugLanPort = 0;
 
+  // 「局域网大脑共享」—— 白名单表 ＋ 开关（**默认关**）。
+  //
+  // ⚠️ **一份 JSON，一个槽**（`lanShared` = `{"enabled": bool,
+  //    "entries": [...]}`）⇒ ⇒ 形状与大脑仓 Rust 那一侧**逐字同形**
+  //    （见 `lan_shared.dart`）。
+  // ⚠️ **默认关** ⇒ ⇒ 键缺失 / 文件坏了 ⇒ ⇒ 一律当作关（fail-closed：
+  //    共享面开着会把大脑敞给局域网 ⇒ ⇒ 读不到配置不许当成开）。
+  Map<String, dynamic>? _lanShared;
+
   // 外观偏好（个人助理的外观是用户自己的）
   int? _accentColorValue;
   double? _glassIntensity;
@@ -182,6 +191,19 @@ class AppConfigService {
   /// 调试口要的端口（0 = 随机）。
   int get debugLanPort => _debugLanPort;
 
+  /// 「局域网大脑共享」开着吗？**默认关**（键缺失 / 读不到 ⇒ 关）。
+  bool get lanSharedEnabled => _lanShared?['enabled'] == true;
+
+  /// 白名单条目（**防御性副本** —— 调用方改了不影响仓库）。
+  List<Map<String, dynamic>> get lanSharedEntries {
+    final raw = _lanShared?['entries'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
   /// 用户选的主题色（ARGB int）— null 表示用默认中性色。
   int? get accentColorValue => _accentColorValue;
 
@@ -239,6 +261,11 @@ class AppConfigService {
         // ⚠️ 调试口：**默认关 ⇒ 只在开时落盘**（同一套「只写非默认」）。
         if (_debugLanEnabled) 'debugLanEnabled': true,
         if (_debugLanPort > 0) 'debugLanPort': _debugLanPort,
+        // ⚠️ 局域网共享：**默认关 ⇒ 只在「开着或表非空」时落盘**
+        //    （同一套「只写非默认」的规矩）。
+        if (_lanShared != null &&
+            (_lanShared!['enabled'] == true || lanSharedEntries.isNotEmpty))
+          'lanShared': _lanShared,
         if (_accentColorValue != null) 'accentColor': _accentColorValue,
         if (_glassIntensity != null) 'glassIntensity': _glassIntensity,
         if (_surfaceOverrideValue != null)
@@ -422,6 +449,12 @@ class AppConfigService {
     final dbgPort = config['debugLanPort'];
     _debugLanPort =
         (dbgPort is int && dbgPort > 0 && dbgPort <= 65535) ? dbgPort : 0;
+    // ⚠️ 局域网共享：**只有显式 true 才算开**（键缺失 / 值异常 ⇒ ⇒
+    //    回默认关 —— 共享面不该被一份坏文件悄悄打开）。
+    final lanShared = config['lanShared'];
+    _lanShared = lanShared is Map
+        ? Map<String, dynamic>.from(lanShared)
+        : null;
     _accentColorValue = config['accentColor'] as int?;
     _glassIntensity = (config['glassIntensity'] as num?)?.toDouble();
     _surfaceOverrideValue = config['surfaceOverride'] as int?;
@@ -444,6 +477,8 @@ class AppConfigService {
     _backgroundKeepAlive = true;
     _debugLanEnabled = false;
     _debugLanPort = 0;
+    // ⚠️ 读不到 ⇒ ⇒ 局域网共享回默认**关**（授权不放宽）。
+    _lanShared = null;
     _accentColorValue = null;
     _glassIntensity = null;
     _surfaceOverrideValue = null;
@@ -534,6 +569,19 @@ class AppConfigService {
   Future<void> setDebugLan({required bool enabled, int port = 0}) async {
     _debugLanEnabled = enabled;
     _debugLanPort = (port > 0 && port <= 65535) ? port : 0;
+    await _saveConfig();
+  }
+
+  /// 记下「局域网大脑共享」的开关与白名单表（持久）。
+  ///
+  /// ⚠️ **落盘 ≠ 生效** —— 共享面由原生大脑起停 ⇒ ⇒ 改了要重启大脑
+  ///    （与 [setDebugLan] 同一套口径）。
+  /// ⚠️ **默认关** —— 关的时候不写空壳（配置文件里不留默认）。
+  Future<void> setLanShared({
+    required bool enabled,
+    required List<Map<String, dynamic>> entries,
+  }) async {
+    _lanShared = {'enabled': enabled, 'entries': entries};
     await _saveConfig();
   }
 

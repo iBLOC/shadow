@@ -2182,4 +2182,53 @@
         }
       }
     }
+,
+  "lanSharedTitle": "局域网大脑共享",
+  "lanSharedDesc": "把你的大脑共享给同一网络里的白名单设备。",
+  "lanSharedEnable": "允许局域网共享",
+  "lanSharedEnableHint": "默认关闭。打开后，只有白名单里的设备能用你的大脑。",
+  "lanSharedCurrent": "当前网络",
+  "lanSharedCurrentWifi": "Wi-Fi：{ssid}",
+  "@lanSharedCurrentWifi": {
+    "placeholders": {
+      "ssid": {
+        "type": "String"
+      }
+    }
+  },
+  "lanSharedCurrentCidr": "网段：{cidr}",
+  "@lanSharedCurrentCidr": {
+    "placeholders": {
+      "cidr": {
+        "type": "String"
+      }
+    }
+  },
+  "lanSharedCurrentKind": "网络类型：{kind}",
+  "@lanSharedCurrentKind": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "lanSharedIdentityUnknown": "读不到当前网络（系统还没报上来）",
+  "lanSharedDegraded": "降级说明",
+  "lanSharedNoSsid": "读不到 Wi-Fi 名称 ⇒ 只能按网段判定",
+  "lanSharedNoCidr": "读不到当前网段 ⇒ 共享已暂停",
+  "lanSharedCellular": "当前是蜂窝网络 ⇒ 局域网共享不适用",
+  "lanSharedPeers": "附近的大脑设备",
+  "lanSharedNoPeers": "还没发现到附近的大脑设备。",
+  "lanSharedAdd": "加入白名单",
+  "lanSharedEntries": "白名单设备",
+  "lanSharedEmpty": "还没有白名单设备。",
+  "lanSharedRemove": "移除",
+  "lanSharedEntryDims": "要求：{dims}",
+  "@lanSharedEntryDims": {
+    "placeholders": {
+      "dims": {
+        "type": "String"
+      }
+    }
+  }
 }

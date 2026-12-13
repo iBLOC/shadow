@@ -19,7 +19,9 @@
  * ## 十条
  *
  *   N1  桌面脑面**只绑回环**，且端口是**系统当场分配**的（常量 ＝ 回环 ＋ **端口 0**；**宽绑整条摘掉**）
- *   N2  桌面**不自报**（serve 里没有 advertise_brain；mdns.rs 没有那一族）
+ *   N2  桌面**默认**不自报（**2026-12-13 再翻锚**：自报只发生在用户显式开启共享
+ *       之后）—— 脑面上不许挂自报；mdns.rs 里若出现自报 ⇒ 必须有「默认关」的守卫
+ *       ＋ 共享面那一族在位
  *   N3  ⚠️ **共鸣那条 browse 还在**（`browse_services` / `RESONANCE_SERVICE_TYPE`
  *       —— 防止「删自报」顺手把共享发现路径一起删了）
  *   N4  桌面**配置面整条不在**（Rust 配置模块、TS 配置、卡片三个文件查无；
@@ -34,6 +36,9 @@
  *       `off` / 读不到 / 加载中 ⇒ 不画）
  *   N9  移动端发现页**自己再门一次**（深链进来也不给扫、不给手动添加）
  *   N10 桌面发现页**同样门控**
+ *   N11 共享面**独立** ＋ **默认关**（**只在共享面已落地时判**）
+ *   N12 共享面的宽绑必须带 `bind-exposure:` 标记（既有宽绑纪律）
+ *   N13 自报 TXT **不含凭据**（既有 check-secret-plaintext.mjs 的纪律）
  *
  * ## 用法
  *
@@ -43,7 +48,7 @@
  * 退出码：**0 绿 / 1 红 / 2 判不了**（源没读全 ⇒ ≠ 没问题）。
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -51,7 +56,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 10;
+export const RULE_COUNT = 13;
 
 /**
  * 退场的那个服务类型 —— 只当**负向锚**用（判「查无」）。
@@ -128,6 +133,8 @@ export function evaluate(sources) {
   const mobileEmbeddedCode = stripComments(mobileEmbedded);
   const mobileSettings = sources.mobileSettings || '';
   const mobileDiscovery = sources.mobileDiscovery || '';
+  // ⚠️ **共享面那一族是可选源** —— 不存在 ⇒ N11／N12 不适用（不是判绿）。
+  const deskLan = sources.deskLan || '';
 
   // N1 —— 桌面脑面只绑回环，且端口是**系统当场分配**的（宽绑整条摘掉）
   {
@@ -156,15 +163,36 @@ export function evaluate(sources) {
     }
   }
 
-  // N2 —— 桌面不自报
+  // N2 —— 桌面**默认**不自报（**2026-12-13 再翻锚**）
+  //
+  // ⚠️ **为什么又翻一次**：用户新裁定（2026-12-13，逐字）允许「白名单设备 ＋
+  //    白名单网段 ＋ 白名单 SSID」三维同时满足就共享 ⇒ ⇒ 「桌面**永远**不许自报」
+  //    这条锚**过期了** ⇒ ⇒ 锚要按新裁定翻（不然新写的发现面把闸跑红，而红的意思
+  //    会被误读成「用户裁定的删除被回退」）。
+  //
+  // ⇒ ⇒ **翻成什么**：**「默认不许自报；自报只发生在用户显式开启共享之后」**
+  //    —— 纪律没变（默认关），变的只是「能不能有这个能力」。
   {
-    if (hits(desktopHttpCode, 'advertise_brain(') > 0) {
+    // ① 脑面（那张回环的面）上**不许**挂自报 —— 共享面另起监听 ⇒ 自报不归脑面管。
+    if (hits(desktopHttpCode, 'advertise_brain') > 0) {
       add('N2', 'shadow-desktop/src-tauri/src/encephalon_http.rs',
-        'serve 里又有自报调用 ⇒ ⇒ 把「这台机器上有个脑面」广播回局域网');
+        '脑面上又挂了自报 ⇒ ⇒ 共享面另起监听，自报不归脑面管');
     }
-    if (hits(desktopMdnsCode, 'advertise_brain') > 0 || hits(desktopMdnsCode, 'BRAIN_SERVICE_TYPE') > 0) {
-      add('N2', 'shadow-desktop/src-tauri/src/mdns.rs',
-        'mdns.rs 里又有大脑自报那一族 ⇒ ⇒ 那一族随局域网发现一起退场');
+    // ② mdns.rs 里若出现大脑自报那一族 ⇒ 必须有「默认关 ＋ 显式开启才自报」的守卫，
+    //    且共享面那一族必须在位（不许只剩一个自报函数、没有闸）。
+    const hasAdvertise =
+      hits(desktopMdnsCode, 'advertise_brain') > 0 || hits(desktopMdnsCode, 'BRAIN_SERVICE_TYPE') > 0;
+    if (hasAdvertise) {
+      if (!deskLan) {
+        add('N2', 'shadow-desktop/src-tauri/src/lan_shared/',
+          'mdns.rs 里有大脑自报 ⇒ ⇒ 但共享面那一族（src/lan_shared/）不在位 ⇒ ⇒ 自报没有闸');
+      } else {
+        const guard = ['sharing_enabled', 'sharingEnabled', 'lan_shared_set_enabled', 'lanShared'];
+        if (!guard.some((g) => hits(deskLan, g) > 0)) {
+          add('N2', 'shadow-desktop/src-tauri/src/lan_shared/',
+            '自报那一族在位，但找不到「默认关 ＋ 显式开启才自报」的守卫 ⇒ ⇒ 它会在用户没开共享时也在广播');
+        }
+      }
     }
   }
 
@@ -280,6 +308,50 @@ export function evaluate(sources) {
     }
   }
 
+  // N11 —— 共享面**独立** ＋ **默认关**（2026-12-13 新增）
+  //
+  // ⚠️ **只在共享面已落地时判** —— 还没落地 ⇒ 这三条**不适用**（不是「判绿」）。
+  //    但只要 mdns.rs 出现了自报，N2 就会要求共享面在位 ⇒ ⇒ 不会出现
+  //    「只剩一个自报函数、闸被顺手删了」那个洞。
+  if (deskLan) {
+    if (hits(deskLan, 'SharedFaceHandle') === 0 && hits(deskLan, 'start_shared_face') === 0 &&
+        hits(deskLan, 'shared_face') === 0) {
+      add('N11', 'shadow-desktop/src-tauri/src/lan_shared/',
+        '共享面没有自己的监听/句柄 ⇒ ⇒ 它可能只是脑面那张面的第二个路由（⇒ 脑面就不是只听回环了）');
+    }
+    const off = /enabled\s*[:=]\s*false/.test(deskLan) ||
+      /sharing_enabled/.test(deskLan) || /sharingEnabled/.test(deskLan);
+    if (!off) {
+      add('N11', 'shadow-desktop/src-tauri/src/lan_shared/',
+        '共享面没有「默认关」的写法 ⇒ ⇒ 用户没显式开启也会在局域网里出现');
+    }
+  }
+
+  // N12 —— 共享面的宽绑必须带既有逃生阀标记（2026-12-13 新增）
+  if (deskLan) {
+    const lines = deskLan.split(NL);
+    for (let i = 0; i < lines.length; i++) {
+      if (/0\.0\.0\.0|Ipv4Addr::UNSPECIFIED/.test(lines[i])) {
+        const prev = i > 0 ? lines[i - 1] : '';
+        if (lines[i].indexOf('bind-exposure:') < 0 && prev.indexOf('bind-exposure:') < 0) {
+          add('N12', 'shadow-desktop/src-tauri/src/lan_shared/',
+            '共享面的宽绑没有 bind-exposure: 标记 ⇒ ⇒ 仓内宽绑闸会红（宽绑必须是**显式**决定）');
+        }
+      }
+    }
+  }
+
+  // N13 —— 自报 TXT **不含凭据**（2026-12-13 新增）
+  {
+    const head = desktopMdnsCode.slice(0, 8000).toLowerCase();
+    for (const w of ['admin_token', 'pair_secret', 'shared_key']) {
+      if (head.indexOf(w) >= 0) {
+        add('N13', 'shadow-desktop/src-tauri/src/mdns.rs',
+          '自报那一段里出现了 ' + w + ' ⇒ ⇒ 广播面不漏秘密（既有 check-secret-plaintext.mjs 的纪律）');
+      }
+    }
+  }
+
   return findings;
 }
 
@@ -306,6 +378,29 @@ const MUST_NOT_EXIST = [
   { key: 'mobileGroupExists', rel: 'shadow-mobile/lib/widgets/settings/lan_brain_settings_group.dart' },
 ];
 
+/** 递归收一个目录下的文件，拼成一段（读不到 ⇒ 空串）。 */
+function readDirAll(dir, exts) {
+  if (!existsSync(dir)) return '';
+  const out = [];
+  const walk = (d) => {
+    let entries;
+    try {
+      entries = readdirSync(d, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      const p = join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.isFile() && (!exts || exts.some((x) => e.name.endsWith(x)))) {
+        out.push(readFileSync(p, 'utf8'));
+      }
+    }
+  };
+  walk(dir);
+  return out.sort().join(NL);
+}
+
 function readSources() {
   const sources = {};
   const missing = [];
@@ -320,6 +415,9 @@ function readSources() {
   for (const spec of MUST_NOT_EXIST) {
     sources[spec.key] = existsSync(join(REPO_ROOT, spec.rel));
   }
+  // ⚠️ **共享面那一族是「可选源」** —— 它还没落地时 N11／N12 **不适用**
+  //    （不是「判绿」，是「不适用」）；但只要 mdns.rs 出现了自报，N2 就会要求它在位。
+  sources.deskLan = readDirAll(join(REPO_ROOT, 'shadow-desktop', 'src-tauri', 'src', 'lan_shared'), ['.rs']);
   return { sources, missing };
 }
 
@@ -404,6 +502,13 @@ export function goodFixtures() {
       '    final allowed = zitiAsync.maybeWhen(data: (c) => c.mode != ZitiMode.off, orElse: () => false);',
       '    Text(l10n.discoveryRequiresZiti),',
       '      floatingActionButton: allowed ? FloatingActionButton(onPressed: _add) : null,',
+    ].join(NL),
+    deskLan: [
+      'pub struct SharedFaceHandle { pub addr: SocketAddr }',
+      'pub fn start_shared_face() -> Result<SharedFaceHandle, String> {',
+      '    let l = TcpListener::bind(("0.0.0.0", 0)).await?; // bind-exposure: 共享面按设计暴露到局域网',
+      '}',
+      'let sharing_enabled: bool = false;',
     ].join(NL),
     lanConfigRsExists: false,
     lanConfigTsExists: false,
@@ -503,6 +608,31 @@ function selfTest() {
       rule: 'N9',
     },
     {
+      name: 'M-N2b 自报在位但没有「默认关」的守卫',
+      key: 'desktopMdns',
+      text: good.desktopMdns + NL + 'pub async fn advertise_brain(port: u16) -> Result<(), String> { Ok(()) }',
+      patch: (s) => { s.deskLan = ''; },
+      rule: 'N2',
+    },
+    {
+      name: 'M-N11 共享面没有「默认关」的写法',
+      key: 'deskLan',
+      text: good.deskLan.replace('let sharing_enabled: bool = false;', 'let flag_on: bool = true;'),
+      rule: 'N11',
+    },
+    {
+      name: 'M-N12 共享面的宽绑没有 bind-exposure: 标记',
+      key: 'deskLan',
+      text: good.deskLan.replace(' // bind-exposure: 共享面按设计暴露到局域网', ''),
+      rule: 'N12',
+    },
+    {
+      name: 'M-N13 自报 TXT 里带上了凭据',
+      key: 'desktopMdns',
+      text: good.desktopMdns + NL + 'fn txt() { ("admin_token", "x") }',
+      rule: 'N13',
+    },
+    {
       name: 'M-N10 桌面发现页的门控被摘了',
       key: 'desktopDiscovery',
       text: good.desktopDiscovery
@@ -525,7 +655,9 @@ function selfTest() {
   let failed = 0;
   const total = mutations.length;
   for (const m of mutations) {
-    const sources = { ...good, [m.key]: m.text };
+    const sources = { ...good };
+    if (m.key) sources[m.key] = m.text;
+    if (m.patch) m.patch(sources);
     const findings = evaluate(sources);
     const rules = new Set(findings.map((f) => f.rule));
     const only = rules.size === 1 && rules.has(m.rule);

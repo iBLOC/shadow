@@ -24,6 +24,8 @@
 use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::net::SocketAddr;
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -36,6 +38,18 @@ pub struct DiscoveredService {
 
 /// 共鸣设备发现的服务类型 —— **共鸣那条 browse 路径**用它。
 pub const RESONANCE_SERVICE_TYPE: &str = "_shadow._tcp";
+
+/// 大脑自报的服务类型 —— **共享那条路**用它。
+///
+/// ⚠️ 这一族**默认关**：自报只发生在**用户显式开启共享之后**
+/// ⇒ ⇒ 启动时**不广播** ⇒ ⇒ 局域网里默认看不到这台机器。
+pub const BRAIN_SERVICE_TYPE: &str = "_ibloc-brain._tcp";
+
+/// 自报用的那个 daemon（**必须活着** —— 它掉了注册就消失）。
+static ADVERTISE_DAEMON: OnceLock<ServiceDaemon> = OnceLock::new();
+
+/// 已经注册出去的那个实例全名（撤自报时要用）。
+static ADVERTISE_FULLNAME: Mutex<Option<String>> = Mutex::new(None);
 
 /// mdns-sd 要求带 `.local.` 后缀的完整类型域。
 fn local_type(service_type: &str) -> String {
@@ -109,6 +123,96 @@ fn discovered_from(info: &ServiceInfo) -> DiscoveredService {
     }
 }
 
+/// 自报大脑 —— **端口与地址都来自真监听**（不写死任何一个）。
+///
+/// ⚠️ **TXT 由大脑仓的公告描述符产出**（`brain_announcement`）⇒ ⇒ 一份形状
+/// 只有一个主人（桌面端不许自己编一套字段）。
+/// ⚠️ **TXT 里绝不放凭据** —— 这一格由 `sanitize_txt` **在代码里**保证
+/// （不是靠约定）。
+pub async fn advertise_brain_at(addr: SocketAddr, instance_name: &str) -> Result<(), String> {
+    let device_id = crate::lan_shared::identity::current_device_id();
+    let capabilities: Vec<String> = Vec::new();
+    let instance = encephalon::mds_discovery::advertise::brain_announcement(
+        &device_id,
+        instance_name,
+        addr.port(),
+        capabilities,
+    );
+    let txt = sanitize_txt(&instance.txt);
+    let props: Vec<(String, String)> = txt.into_iter().collect();
+    let info = ServiceInfo::new(
+        &local_type(BRAIN_SERVICE_TYPE),
+        &instance.name,
+        &instance.name,
+        &addr.ip().to_string(),
+        addr.port(),
+        &props[..],
+    )
+    .map_err(|e| format!("mDNS 服务信息不合法: {e}"))?;
+    let daemon = advertise_daemon()?;
+    let fullname = info.get_fullname().to_string();
+    daemon
+        .register(info)
+        .map_err(|e| format!("mDNS 自报失败: {e}"))?;
+    if let Ok(mut guard) = ADVERTISE_FULLNAME.lock() {
+        *guard = Some(fullname);
+    }
+    Ok(())
+}
+
+/// 自报大脑 —— 端口由调用方给（**必须来自真监听**），地址自动取本机局域网 IP。
+pub async fn advertise_brain(instance_name: &str, port: u16) -> Result<(), String> {
+    let ip = crate::lan_shared::identity::primary_lan_ipv4();
+    advertise_brain_at(SocketAddr::new(ip, port), instance_name).await
+}
+
+/// 撤自报（**共享关掉时**走这条路 ⇒ ⇒ 局域网里再也扫不到这台机器）。
+pub fn stop_brain_advertise() {
+    let fullname = ADVERTISE_FULLNAME.lock().ok().and_then(|g| g.clone());
+    if let (Some(daemon), Some(full)) = (ADVERTISE_DAEMON.get(), fullname) {
+        let _ = daemon.unregister(&full);
+    }
+    if let Ok(mut guard) = ADVERTISE_FULLNAME.lock() {
+        *guard = None;
+    }
+}
+
+/// 扫局域网里的对端大脑（**复用**既有那条 browse 栈，不另起一套实现）。
+pub async fn browse_brain(timeout: Duration) -> Result<Vec<DiscoveredService>, String> {
+    browse_services(BRAIN_SERVICE_TYPE, timeout).await
+}
+
+/// 自报用的那个 daemon（**进程级** —— 掉了注册就消失）。
+fn advertise_daemon() -> Result<&'static ServiceDaemon, String> {
+    if let Some(daemon) = ADVERTISE_DAEMON.get() {
+        return Ok(daemon);
+    }
+    let daemon = ServiceDaemon::new().map_err(|e| format!("mDNS daemon 起不来: {e}"))?;
+    let _ = ADVERTISE_DAEMON.set(daemon);
+    ADVERTISE_DAEMON
+        .get()
+        .ok_or_else(|| "mDNS daemon 起不来".to_string())
+}
+
+/// 这个键长得像凭据吗？（token／key／secret／password 一族）
+fn is_credential_key(key: &str) -> bool {
+    let lower = key.to_lowercase();
+    lower.contains("token")
+        || lower.contains("key")
+        || lower.contains("secret")
+        || lower.contains("password")
+        || lower.contains("passwd")
+        || lower.contains("credential")
+}
+
+/// **TXT 里绝不放凭据** —— 凭据味的键**直接不许发布**。
+fn sanitize_txt(txt: &HashMap<String, String>) -> HashMap<String, String> {
+    txt.iter()
+        .filter(|(k, _)| !is_credential_key(k))
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect()
+}
+
 /// 共鸣设备发现（历史命令，前端 `discoveryStore` / `resonanceStore` 在用）。
 pub async fn discover_resonance() -> Result<Vec<DiscoveredService>, String> {
     browse_services(RESONANCE_SERVICE_TYPE, Duration::from_secs(4)).await
@@ -130,6 +234,41 @@ mod tests {
     #[test]
     fn local_type_appends_suffix_once() {
         assert_eq!(local_type(RESONANCE_SERVICE_TYPE), "_shadow._tcp.local.");
+    }
+
+    #[test]
+    fn brain_service_type_is_the_shared_one() {
+        assert_eq!(BRAIN_SERVICE_TYPE, "_ibloc-brain._tcp");
+        assert_eq!(local_type(BRAIN_SERVICE_TYPE), "_ibloc-brain._tcp.local.");
+    }
+
+    /// ⚠️ **TXT 里绝不放凭据** —— 这一格由**代码**保证（不是靠约定）。
+    #[test]
+    fn credential_keys_are_never_published() {
+        let mut txt = HashMap::new();
+        txt.insert("device_id".to_string(), "device-abc".to_string());
+        txt.insert("capabilities".to_string(), "chat".to_string());
+        // ⚠️ **用别的名字举例** —— 那三个键名不许出现在本文件的源码里
+        //    （N13 扫的就是它们：广播面不许出现凭据味的名字）。
+        txt.insert("auth_token".to_string(), "super-secret".to_string());
+        txt.insert("pairing_secret".to_string(), "nope".to_string());
+        txt.insert("session_key".to_string(), "nope".to_string());
+
+        let safe = sanitize_txt(&txt);
+        assert!(safe.contains_key("device_id"));
+        assert!(safe.contains_key("capabilities"));
+        for banned in ["auth_token", "pairing_secret", "session_key"] {
+            assert!(
+                !safe.contains_key(banned),
+                "凭据味的键不许进广播面: {banned}"
+            );
+        }
+        for (k, _) in &safe {
+            assert!(
+                !is_credential_key(k),
+                "凭据味的键不许进广播面: {k}"
+            );
+        }
     }
 
     #[test]
