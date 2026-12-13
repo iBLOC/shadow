@@ -112,11 +112,14 @@ void main() {
       expect(tier.describe(), contains('llamacpp'));
     });
 
-    test('❽ 三态各自有话说（不许全折成同一句）', () {
-      expect(
-        const EngineTier.unknown(slot: 'llm', reason: '404').describe(),
-        contains('问不到'),
-      );
+    test('❽ 三态各自有话说（不许全折成同一句）', () async {
+      // ⚠️ **主体必须是「被测物」** —— 断言 `const EngineTier.unknown(...)` 那种
+      //    **字面量** ⇒ ⇒ 断言结果与被测物无关（尺子自己会空转）⇒ ⇒ 判红。
+      //    ⇒ ⇒ 治法＝**主体换成调用**（与 ❻ 同一条路：真去探一次面）。
+      final unknown = await probeEngineTier(() async {
+        throw Exception('404 Not Found');
+      });
+      expect(unknown.describe(), contains('问不到'));
       expect(
         engineTierFromAccelStatus(accelStatusWith()).describe(),
         contains('还没报'),

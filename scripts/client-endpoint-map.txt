@@ -48,11 +48,11 @@ shadow-desktop/src/lib/prefrontalClient.ts GET /api/conversations differs enceph
 shadow-desktop/src/lib/encephalonClient.ts GET /api/encephalon/status aligned encephalon GET /api/encephalon/status
 shadow-desktop/src/lib/encephalonClient.ts GET /.well-known/agent.json aligned encephalon GET /.well-known/agent.json
 # ⚠️ 「引擎自报生效档」那一面（2026-12-13 生效档那一刀）——
-#   这条路由在 neuron 的 feat/accel-single-package-20261213 分支上（0ee235e），
-#   **还没合进 neuron main** ⇒ ⇒ 按今天的端脑面记 missing（不谎报「有」）。
-#   ⇒ ⇒ 端脑把 neuron 的路由并在自己的根上 ⇒ ⇒ 客户端打脑面就行。
-#   ⇒ ⇒ 神经侧合进 main 之后，这两行要改成 outer（否则端点表闸会说「表说谎了」）。
-shadow-desktop/src/lib/encephalonClient.ts GET /v1/accel/status missing none - -
+#   这条路由**已经在 neuron main 上**（neuron/src/server/mod.rs 的 `/v1/accel/status`）
+#   ⇒ ⇒ 端脑把 neuron 的路由并在自己的根上 ⇒ ⇒ 客户端打脑面就行
+#   ⇒ ⇒ ⇒ ⇒ **记 outer**（不是 missing）—— 端点表闸会核「表说谎了」：
+#   ⇒ ⇒ ⇒ ⇒ 表说「没有」而端脑/neuron 真的有 ⇒ ⇒ 判红（那是**闸在正常工作**）。
+shadow-desktop/src/lib/encephalonClient.ts GET /v1/accel/status outer neuron GET /v1/accel/status
 shadow-desktop/src/lib/encephalonClient.ts GET /shadow/v1/identity aligned encephalon GET /shadow/v1/identity
 shadow-desktop/src/lib/encephalonClient.ts GET /shadow/v1/agents aligned encephalon GET /shadow/v1/agents
 shadow-desktop/src/lib/encephalonClient.ts GET /shadow/v1/agents/{param} aligned encephalon GET /shadow/v1/agents/{name}
@@ -376,5 +376,5 @@ shadow-mobile/lib/services/benchmark/device_benchmark.dart POST /v1/audio/speech
 shadow-desktop/src/lib/encephalonClient.ts POST /shadow/v1/geo/country aligned encephalon POST /shadow/v1/geo/country
 shadow-mobile/lib/services/encephalon/encephalon_client.dart POST /shadow/v1/geo/country aligned encephalon POST /shadow/v1/geo/country
 # ⚠️ 「引擎自报生效档」那一面（2026-12-13 生效档那一刀）——
-#   与桌面端同一条路由；neuron 还没合进 main ⇒ ⇒ 记 missing（不谎报「有」）。
-shadow-mobile/lib/services/encephalon/encephalon_client.dart GET /v1/accel/status missing none - -
+#   与桌面端同一条路由；neuron main 已有 ⇒ ⇒ 记 outer（不谎报「有」，也不谎报「没有」）。
+shadow-mobile/lib/services/encephalon/encephalon_client.dart GET /v1/accel/status outer neuron GET /v1/accel/status
