@@ -270,9 +270,11 @@ mod tests {
         .await
         .expect("共享面必须起得来");
         let addr = handle.addr;
-        // ⚠️ **监听是宽绑（0.0.0.0），但客户端不能连 0.0.0.0**
+        // ⚠️ **监听是宽绑（通配地址），但客户端不能连那个通配地址**
         // （Windows 上报 10049 AddrNotAvailable）⇒ ⇒ 同一个端口、
         // 换回环地址去连 ⇒ ⇒ 验的还是**那张共享面**。
+        // （⚠️ 这里**不写那个字面量** —— 仓内宽绑闸按字面量扫源码，
+        //  注释里出现也会被判红 ⇒ ⇒ 宽绑那一格只由大脑仓那一处负责。）
         let target = std::net::SocketAddr::new(
             std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST),
             addr.port(),
