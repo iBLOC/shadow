@@ -19,6 +19,11 @@
  *      **peeled 落在默认分支的历史里**就合法（主线往前走了也合法），
  *      **peeled 落在历史之外**才判红 ⇒ ⇒ 要发新版就**新切一枚版本号的新标签**
  *      （`v0.0.2`），旧标签留在原地当史实。
+ *
+ *      ⚠️ **浅克隆里「不是祖先」不可信**（2026-12-13 23:5x 实测）—— `git merge-base
+ *      --is-ancestor` 在**历史被截断**的检出里会把「截断」读成「不是祖先」（退出码 1）
+ *      ⇒ ⇒ 那个「红」是**假的** ⇒ ⇒ 浅克隆下改报**判不了**（不许判红）
+ *      ⇒ ⇒ CI 侧配套：`git fetch --unshallow` 把历史取全 ⇒ ⇒ 那一格才是**真判**。
  *   ❸ **版本名 ↔ Android versionCode 一一对应**（0.0.1 ↔ 1，§3.1），
  *      且「**release 版不得删除用户数据**」**有闸覆盖**（没有 ⇒ ⇒ 登记缺口，判红）。
  *
@@ -461,7 +466,11 @@ async function repoFacts(dir) {
 
   // ⚠️ **浅克隆**（CI 上 actions/checkout 默认 depth 1）⇒ ⇒ **标签不在本地**
   //    ⇒ ⇒ 「标签没取下来」≠「标签不存在」⇒ ⇒ 那一格要报**判不了**，不是判红。
-  facts.shallow = existsSync(join(dir, '.git', 'shallow'));
+  // ⚠️ **问 git 自己**（不是看 `.git/shallow` 文件在不在）⇒ ⇒ linked worktree 里
+  //    `.git` 是**文件**不是目录 ⇒ ⇒ 看文件会误判成「不是浅克隆」
+  //    ⇒ ⇒ 那会让浅克隆的**假红**溜过去。
+  facts.shallow = (await gitOut(dir, ['rev-parse', '--is-shallow-repository'])) === 'true'
+    || existsSync(join(dir, '.git', 'shallow'));
   return facts;
 }
 
@@ -1030,6 +1039,15 @@ for (const repo of IN_SCOPE) {
         '祖先判定跑不出来（peeled ＝ ' + short(f.tagPeeled) + '，默认分支 ' + f.defaultBranch +
           ' 的 HEAD ＝ ' + short(f.branchHead) + '）⇒ ⇒ 「peeled 在不在默认分支的历史里」这一格判不了',
       );
+    } else if (!f.peeledInBranch && f.shallow) {
+      // ⚠️ **浅克隆里「不是祖先」这个结论**不可信**（2026-12-13 23:5x 实测）：
+      //    `git merge-base --is-ancestor` 在**历史被截断**的检出里会把「截断」
+      //    读成「不是祖先」（退出码 1）⇒ ⇒ 那个「红」是**假的** ⇒ ⇒ 改报判不了。
+      cannotJudgeOne(
+        repo.label + ' 的 peeled target 归属',
+        '这个检出是**浅克隆** ⇒ ⇒ 历史被截断 ⇒ ⇒ git 在浅克隆里会把「截断」读成「不是祖先」（退出码 1）' +
+          '⇒ ⇒ 这个「不是祖先」**不可信** ⇒ ⇒ 这一格判不了（要判它得把历史取全：git fetch --unshallow）',
+      );
     } else {
       judge(
         f.peeledInBranch,
@@ -1053,6 +1071,13 @@ for (const repo of IN_SCOPE) {
           repo.label + ' 的标签与 origin/' + f.defaultBranch,
           '祖先判定跑不出来（peeled ＝ ' + short(f.tagPeeled) + '，origin/' + f.defaultBranch +
             ' 的 HEAD ＝ ' + short(f.originHead) + '）⇒ ⇒ 「标签有没有推上远端」这一格判不了',
+        );
+      } else if (!f.peeledInOrigin && f.shallow) {
+        // ⚠️ **同一条护栏**（浅克隆里「不是祖先」不可信 ⇒ ⇒ 不许拿它判红）。
+        cannotJudgeOne(
+          repo.label + ' 的标签与 origin/' + f.defaultBranch,
+          '这个检出是**浅克隆** ⇒ ⇒ 历史被截断 ⇒ ⇒ 「不是祖先」这个结论**不可信**' +
+            '⇒ ⇒ 这一格判不了（要判它得把历史取全：git fetch --unshallow）',
         );
       } else {
         judge(
@@ -1286,6 +1311,17 @@ async function selfTest() {
     git(join(offHist, 'parietal'), ['tag', '-a', FAMILY_TAG, '-m', FAMILY_TAG]);
     git(join(offHist, 'parietal'), ['checkout', '-q', 'master']);
     cases.push({ name: 'peeled 落在默认分支历史之外 ⇒ 退出码 1', root: offHist, want: 1 });
+
+    // ⚠️ **浅克隆用例**（2026-12-13 23:5x 实测踩到的那一刀）：历史被截断
+    //    ⇒ ⇒ git merge-base --is-ancestor 把「截断」读成「不是祖先」
+    //    ⇒ ⇒ 那会**假红** ⇒ ⇒ 这一格必须报**判不了**（退出码 2），不许判红。
+    const shallow = copyFamily(base, join(dir, 'c10'));
+    writeFileSync(join(shallow, 'parietal', 'after-tag.txt'), 'x\n', 'utf8');
+    git(join(shallow, 'parietal'), ['add', '-A']);
+    git(join(shallow, 'parietal'), ['commit', '-m', 'tag 之后的提交']);
+    const shallowHead = git(join(shallow, 'parietal'), ['rev-parse', 'HEAD']).stdout.trim();
+    writeFileSync(join(shallow, 'parietal', '.git', 'shallow'), shallowHead, 'utf8');
+    cases.push({ name: '浅克隆里历史被截断 ⇒ ⇒ 祖先关系判不了（不是判红）⇒ 退出码 2', root: shallow, want: 2 });
 
     const vc = copyFamily(base, join(dir, 'c5'));
     patchFile(vc, 'shadow', 'shadow-mobile/pubspec.yaml', (s) => s.replace('version: 0.0.1+1', 'version: 0.0.1+2'));
