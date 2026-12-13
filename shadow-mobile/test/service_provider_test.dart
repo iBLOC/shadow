@@ -19,7 +19,10 @@ void main() {
       expect(service.displayName, 'Test Service');
       expect(service.host, 'localhost');
       expect(service.port, 8080);
-      expect(service.path, '/health');
+      // ⚠️ 默认路由 ＝ **实际探的那条**（2026-12-13 订正：以前默认标的是
+      // `/health`，而探针打的是 `/.well-known/agent.json` ⇒ 界面写着的那条路
+      // 不是真探的那条）。
+      expect(service.path, '/.well-known/agent.json');
       expect(service.status, ServiceStatus.unknown);
     });
 
@@ -43,7 +46,7 @@ void main() {
         port: 3000,
       );
 
-      expect(service.url, 'http://example.com:3000/health');
+      expect(service.url, 'http://example.com:3000/.well-known/agent.json');
     });
   });
 

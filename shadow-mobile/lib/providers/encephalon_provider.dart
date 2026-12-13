@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/app_config_service.dart';
 import '../services/encephalon/encephalon_client.dart';
+import '../services/encephalon/engine_tier_probe.dart';
 
 enum EncephalonStatus { stopped, starting, running, unreachable, error }
 
@@ -12,6 +13,20 @@ class EncephalonState {
   final List<LobeInfo> lobes;
   final DateTime? lastCheck;
   final String? error;
+
+  /// **引擎自报生效档**（按槽，默认 llm）—— 「模型已就绪／可以服务」
+  /// 的**唯一**判据来源。
+  ///
+  /// ⚠️ **`/health` 不算就绪**（2026-12-13 实测：`/health` 答 healthy 时
+  /// 权重**还没加载**）⇒ ⇒ 「面通」≠「模型可服务」。
+  ///
+  /// ⚠️ **三态不许塌成两态**：`effective`（引擎自报了）／
+  /// `notReported`（面答了但没报）／`unknown`（**问不到** ⇒ 不许说
+  /// 「起不来」）。
+  ///
+  /// ⚠️ **不是阻塞门** —— 引擎自报只在**运行时真正起来**之后才有值
+  /// ⇒ ⇒ 拿它当启动闸会**自锁** ⇒ ⇒ 它只是**读数**，不参与 `status`。
+  final EngineTier engineTier;
 
   /// **记忆面**（`/hippocampus/*`）该打哪台端脑 —— **null = 跟着
   /// [connection] 走**（= 用户配的那台）。
@@ -52,6 +67,8 @@ class EncephalonState {
     this.lobes = const [],
     this.lastCheck,
     this.error,
+    // ⚠️ 初值是「**问不到**」⇒ ⇒ 不是「不可用」（没探过 ≠ 起不来）。
+    this.engineTier = const EngineTier.unknown(slot: 'llm'),
     this.memorySurfaceUrl,
     this.memorySurfaceKey,
     this.memorySurfaceAdminToken,
@@ -81,6 +98,7 @@ class EncephalonState {
     List<LobeInfo>? lobes,
     DateTime? lastCheck,
     String? error,
+    EngineTier? engineTier,
     bool clearError = false,
     String? memorySurfaceUrl,
     String? memorySurfaceKey,
@@ -96,6 +114,7 @@ class EncephalonState {
       lobes: lobes ?? this.lobes,
       lastCheck: lastCheck ?? this.lastCheck,
       error: clearError ? null : (error ?? this.error),
+      engineTier: engineTier ?? this.engineTier,
       memorySurfaceUrl: clearMemorySurface
           ? null
           : (memorySurfaceUrl ?? this.memorySurfaceUrl),
@@ -321,6 +340,17 @@ class EncephalonNotifier extends StateNotifier<EncephalonState> {
         lastCheck: DateTime.now(),
       );
     }
+
+    // ⚠️ **引擎自报生效档** —— 独立探，**不参与**上面的 status 判定。
+    //
+    // ⚠️ **为什么必须独立**：引擎自报那一栏是**运行时注册表**里写的
+    // ⇒ ⇒ 引擎真正跑起来之后才有值 ⇒ ⇒ 拿它当启动闸会**自锁**
+    // ⇒ ⇒ 这一格只是**读数**（界面拿它说「引擎自报生效在 X 档」）。
+    //
+    // ⚠️ **探针自己兜住失败** ⇒ ⇒ 问不到 ⇒ ⇒ `unknown`（**不谎报就绪**）
+    // ⇒ ⇒ 不许在这里抛、也不许把它折成「不可用」。
+    final tier = await probeEngineTier(() => _client.accelStatus());
+    state = state.copyWith(engineTier: tier);
   }
 
   Future<void> refreshLobes() async {

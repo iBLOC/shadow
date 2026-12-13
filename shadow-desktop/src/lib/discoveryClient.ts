@@ -75,6 +75,16 @@ export class DiscoveryClient {
     await this.request('/api/discovery/broadcast', { method: 'POST' });
   }
 
+  /**
+   * 探测某个对端**通不通**（可达性）—— ⚠️ **不是**「模型已就绪」。
+   *
+   * ⚠️ `/health` 答 healthy **不代表权重已加载**（2026-12-13 实测：
+   * 答 healthy 时权重还没装进去）⇒ ⇒ 「面通」≠「模型可服务」
+   * ⇒ ⇒ 这一发的结果只许说「那个口上有人应答」，**不许**说「可以服务」。
+   *
+   * ⇒ ⇒ 「模型已就绪／可以服务」只认**引擎自报的生效档**
+   * （`/v1/accel/status` 的 `engine_effective` 栏，**按槽**）。
+   */
   async testConnection(host: string, port: number): Promise<boolean> {
     try {
       const response = await fetch(`http://${host}:${port}/health`, {

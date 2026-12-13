@@ -1328,6 +1328,16 @@ class EncephalonClient {
   /// Probe encephalon: GET /.well-known/agent.json
   Future<Map<String, dynamic>> health() => _get('/.well-known/agent.json');
 
+  /// **引擎自报生效档**那一面 —— neuron 的 `/v1/accel/status`。
+  ///
+  /// ⚠️ 脑面把 neuron 的路由**并在自己的根上** ⇒ ⇒ 打脑面就行，
+  /// 不必（也不该）直连 neuron。
+  ///
+  /// ⚠️ **这一面答 404 ⇒ ⇒ 引擎还没合进那个分支** ⇒ ⇒ 调用方必须
+  /// 当作「**问不到**」（不猜、不谎报），**不许**当成「不可用」。
+  Future<Map<String, dynamic>> accelStatus() => _get('/v1/accel/status');
+
+
   /// List registered lobes (returns encephalon id + agent list)
   Future<AgentsResponse> listAgents() async {
     final json = await _get('/shadow/v1/agents');

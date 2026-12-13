@@ -4,6 +4,7 @@ import { encephalonClient, type LobeInfo, type FlowMeta } from '../lib/encephalo
 import { buildTimeEncephalonUrl } from '../lib/endpointDefaults';
 import { isUserConfiguredUrl, resolveBrainBaseUrl } from '../lib/brainEndpoint';
 import { isUsableBrainAddr } from '../lib/runtimeBrainAddr';
+import { probeEngineTier, unknownEngineTier, type EngineTier } from '../lib/engineTierProbe';
 
 export type EncephalonStatus = 'stopped' | 'starting' | 'running' | 'stopping' | 'unreachable' | 'error';
 
@@ -40,6 +41,22 @@ interface EncephalonState {
   lastCheck: Date | null;
   error: string | null;
   supervisor: EncephalonSupervisorInfo;
+
+  /**
+   * **引擎自报生效档**（按槽，默认 llm）—— 「模型已就绪／可以服务」
+   * 的**唯一**判据来源。
+   *
+   * ⚠️ **`/health` 不算就绪**（2026-12-13 实测：`/health` 答 healthy 时
+   * 权重**还没加载**）⇒ ⇒ 「面通」≠「模型可服务」。
+   *
+   * ⚠️ **三态不许塌成两态**：`effective`（引擎自报了）／
+   * `notReported`（面答了但没报）／`unknown`（**问不到** ⇒ 不许说
+   * 「起不来」）。
+   *
+   * ⚠️ **不是阻塞门** —— 引擎自报只在**运行时真正起来**之后才有值
+   * ⇒ ⇒ 拿它当启动闸会**自锁** ⇒ ⇒ 它只是**读数**，不参与 `status`。
+   */
+  engineTier: EngineTier;
 
   setBaseUrl: (url: string) => void;
   setApiKey: (key: string) => void;
@@ -114,6 +131,8 @@ export const useEncephalonStore = create<EncephalonState>()(
       lastCheck: null,
       error: null,
       supervisor: { enabled: true, restartCount: 0 },
+      // ⚠️ 初值是「**问不到**」⇒ ⇒ 不是「不可用」（没探过 ≠ 起不来）。
+      engineTier: unknownEngineTier(),
 
       setBaseUrl: (url) => {
         encephalonClient.setBaseUrl(url);
@@ -161,6 +180,17 @@ export const useEncephalonStore = create<EncephalonState>()(
             lastCheck: new Date(),
           });
         }
+        // ⚠️ **引擎自报生效档** —— 独立探，**不参与**上面的 status 判定。
+        //
+        // ⚠️ **为什么必须独立**：引擎自报那一栏是**运行时注册表**里写的
+        // ⇒ ⇒ 引擎真正跑起来之后才有值 ⇒ ⇒ 拿它当启动闸会**自锁**
+        // ⇒ ⇒ 这一格只是**读数**（界面拿它说「引擎自报生效在 X 档」）。
+        //
+        // ⚠️ **探针自己兜住失败** ⇒ ⇒ 问不到 ⇒ ⇒ `unknown`（**不谎报就绪**）
+        // ⇒ ⇒ 不许在这里抛、也不许把它折成「不可用」。
+        const tier = await probeEngineTier(() => encephalonClient.accelStatus());
+        set({ engineTier: tier });
+
         // Probe the in-process encephalon (Tauri-only; on the web
         // build the invoke returns null and we keep the previous
         // value). Replaces the legacy sidecar status call —

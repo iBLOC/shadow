@@ -23,7 +23,7 @@ class ServiceInfo {
     required this.displayName,
     required this.host,
     required this.port,
-    this.path = '/health',
+    this.path = '/.well-known/agent.json',
     this.status = ServiceStatus.unknown,
     this.latencyMs,
     this.error,
@@ -35,6 +35,15 @@ class ServiceInfo {
 
 /// 服务状态 —— 反映**这台设备真实的拓扑**，只报真的会跑的东西。
 ///
+/// ⚠️ **这一格是「面通不通」（服务可达性）—— 不是「模型已就绪」**
+/// （2026-12-13 口径订正）：
+/// · `/health` 答 healthy **不代表权重已加载**（实测：答 healthy 时
+///   进程工作集 15 MB、loader 日志 0 行；模型要到第一条请求才装进去）
+///   ⇒ ⇒ 「面通」≠「模型可服务」；
+/// · ⇒ ⇒ 「模型已就绪／可以服务」只认**引擎自报的生效档**
+///   （`/v1/accel/status` 的 `engine_effective` 栏，**按槽**）
+///   ⇒ ⇒ 引擎档位那一格见 `EngineTier`（**不归这一格管**）。
+///
 /// ⚠️ **病史（2026-11-01 真机修复）**：这里探的曾是写死的**桌面拓扑
 /// 三件套** —— `localhost:8080`（Resonance）/ `localhost:60080`（桌面
 /// sidecar 端脑）/ `localhost:8081`（本地海马体）。手机上**一个都不存在**：
@@ -44,8 +53,15 @@ class ServiceInfo {
 /// 「探针指错门」：判据在动（`Connection refused` 是真的），语义是错的。
 ///
 /// 现在只有一行：**嵌入式端脑**，探它**真实的**端脑面端口上的
-/// `/health` —— 免鉴权（真机实测 200；`/health` 在端脑面
-/// 上是 404，别用）。
+/// `/.well-known/agent.json` —— 免鉴权（真机实测 200）。
+///
+/// ⚠️ **这一行显示的路由 ＝ 实际探的路由**（2026-12-13 订正：
+/// 以前这一行标的是 `/health`，而探针打的是 `/.well-known/agent.json`
+/// ⇒ ⇒ 界面上写着的那条路**不是**真探的那条 ⇒ ⇒ 口径不许骗人）。
+///
+/// ⚠️ **这一格是「面通不通」，不是「模型已就绪」** —— 答 healthy 只说明
+/// 「那个口上有人应答」；**模型可服务**要看引擎自报的生效档
+/// （`EngineTier`），不看这一格。
 class ServiceNotifier extends StateNotifier<List<ServiceInfo>> {
   final http.Client _client;
   final int? Function() _agentPortResolver;
@@ -74,7 +90,7 @@ class ServiceNotifier extends StateNotifier<List<ServiceInfo>> {
         displayName: 'Encephalon',
         host: '127.0.0.1',
         port: port ?? 0,
-        path: '/health',
+        path: '/.well-known/agent.json',
         status: status ?? ServiceStatus.unknown,
         latencyMs: latencyMs,
         error: error,

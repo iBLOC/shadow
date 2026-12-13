@@ -74,7 +74,7 @@ final mockServiceInfos = [
     displayName: 'Encephalon',
     host: '127.0.0.1',
     port: 40771,
-    path: '/health',
+    path: '/.well-known/agent.json',
     status: ServiceStatus.healthy,
   ),
 ];

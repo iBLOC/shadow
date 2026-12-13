@@ -463,6 +463,17 @@ export class PrefrontalClient {
     return response.json();
   }
 
+  /**
+   * **服务可达性**探测（面通不通）—— ⚠️ **不是**「模型已就绪」。
+   *
+   * ⚠️ `/health` 答 healthy **不代表权重已加载**（2026-12-13 实测：
+   * 答 healthy 时进程工作集 15 MB、loader 日志 0 行；模型要到第一条
+   * `/v1/embeddings` 才装进去，工作集升到 2127 MB）⇒ ⇒ 「面通」≠
+   * 「模型可服务」≠「已就绪」⇒ ⇒ 拿这一发的结果当「已就绪」＝失败长得像成功。
+   *
+   * ⇒ ⇒ 「模型已就绪／可以服务」只认**引擎自报的生效档**
+   * （`/v1/accel/status` 的 `engine_effective` 栏，**按槽**）。
+   */
   async healthCheck(): Promise<boolean> {
     try {
       await this.request<{ status: string }>('/health');
