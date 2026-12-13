@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/services/legacy_migration/legacy_import_service.dart';
 
@@ -29,7 +30,7 @@ void main() {
     expect(
       await bundle.exists(),
       isTrue,
-      reason: '迁移包不在：' + bundlePath,
+      reason: '迁移包不在：$bundlePath',
     );
 
     final tmp = await Directory.systemTemp.createTemp('legacy-e2e');
@@ -53,11 +54,11 @@ void main() {
 
     // 逐件：**源侧 ＝ 落地侧 ＝ PC 侧清单**
     for (final a in res.artifacts) {
-      expect(a['match'], isTrue, reason: '拷贝对不上：' + a['path'].toString());
+      expect(a['match'], isTrue, reason: '拷贝对不上：${a['path']}');
       expect(
         a['match_manifest'],
         isTrue,
-        reason: '与 PC 清单对不上：' + a['path'].toString(),
+        reason: '与 PC 清单对不上：${a['path']}',
       );
     }
     // 两个数据文件也要逐字
@@ -65,7 +66,7 @@ void main() {
       expect(
         d['match_manifest'],
         isTrue,
-        reason: '数据文件对不上：' + d['path'].toString(),
+        reason: '数据文件对不上：${d['path']}',
       );
     }
 
@@ -81,19 +82,19 @@ void main() {
     expect((back['artifacts'] as List).length, res.artifacts.length);
 
     // ── 真实读数 ──
-    print('=== 真实迁移包端到端读数 ===');
-    print('bundle_id=' + manifest.bundleId);
-    print('记录 ' + res.recordsImported.toString() +
-        ' 条 · 录音 ' + res.recordingsImported.toString() +
-        ' 段 · 声纹 ' + res.voiceprintsImported.toString() + ' 段');
-    print('录音字节 ' + res.recordingBytes.toString());
-    print('逐件对齐 ' + res.artifacts.length.toString() +
-        '/' + res.artifacts.length.toString());
-    print('数据文件对齐 ' + res.dataFiles.length.toString() +
-        '/' + res.dataFiles.length.toString());
-    print('归档完整性 intact=' + integrity.intact.toString() +
-        ' 记录 ' + integrity.recordsOnDisk.toString() +
-        ' 媒体 ' + integrity.mediaOnDisk.toString());
+    debugPrint('=== 真实迁移包端到端读数 ===');
+    debugPrint('bundle_id=${manifest.bundleId}');
+    debugPrint(
+      '记录 ${res.recordsImported} 条 · 录音 ${res.recordingsImported} 段 · '
+      '声纹 ${res.voiceprintsImported} 段',
+    );
+    debugPrint('录音字节 ${res.recordingBytes}');
+    debugPrint('逐件对齐 ${res.artifacts.length}/${res.artifacts.length}');
+    debugPrint('数据文件对齐 ${res.dataFiles.length}/${res.dataFiles.length}');
+    debugPrint(
+      '归档完整性 intact=${integrity.intact} 记录 ${integrity.recordsOnDisk} '
+      '媒体 ${integrity.mediaOnDisk}',
+    );
 
     await tmp.delete(recursive: true);
   });
