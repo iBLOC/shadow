@@ -166,6 +166,42 @@
   "longConversationThinking": "Thinking...",
   "longConversationHeard": "Listening to you...",
   "longConversationVideo": "Video conversation",
+  "companionMode": "Companion mode",
+  "companionModeEnd": "End companion mode",
+  "companionModeIdle": "I am listening - speak, and I will reply",
+  "companionModePaused": "Listening paused - tap the mic to resume",
+  "companionModeStarting": "Opening the microphone...",
+  "companionModeBusy": "Working on it...",
+  "companionModePause": "Pause listening",
+  "companionModeResume": "Resume listening",
+  "companionModeTurns": "Turn {count}",
+  "@companionModeTurns": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "companionModeMicStartFailed": "The microphone did not start (permission? device in use?)",
+  "companionModeMicResumeFailed": "The microphone did not reopen (permission? device in use?)",
+  "companionModeVadFailed": "The VAD surface is not reachable: {reason}",
+  "@companionModeVadFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "companionModeUtteranceFailed": "That turn did not go through (transcription failed? no reply?)",
+  "companionModeBrainFailed": "The brain failed to start - companion mode cannot reach it ({reason})",
+  "@companionModeBrainFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "companionModeBrainStopped": "The brain was stopped - start it again so companion mode can reach it",
   "takePhoto": "Take photo",
   "retry": "Retry",
   "manage": "Manage",

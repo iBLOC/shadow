@@ -459,6 +459,57 @@ class AppLocalizationsZh extends AppLocalizations {
   String get longConversationVideo => '视频对话';
 
   @override
+  String get companionMode => '陪伴模式';
+
+  @override
+  String get companionModeEnd => '结束陪伴模式';
+
+  @override
+  String get companionModeIdle => '我在听 —— 你说完我就回';
+
+  @override
+  String get companionModePaused => '聆听已暂停 —— 点大钮继续';
+
+  @override
+  String get companionModeStarting => '正在打开麦克风...';
+
+  @override
+  String get companionModeBusy => '正在处理...';
+
+  @override
+  String get companionModePause => '暂停聆听';
+
+  @override
+  String get companionModeResume => '继续聆听';
+
+  @override
+  String companionModeTurns(int count) {
+    return '第 $count 轮';
+  }
+
+  @override
+  String get companionModeMicStartFailed => '麦克风没开起来（权限？设备占用？）';
+
+  @override
+  String get companionModeMicResumeFailed => '麦克风没再开起来（权限？设备占用？）';
+
+  @override
+  String companionModeVadFailed(String reason) {
+    return 'VAD 那一面打不通：$reason';
+  }
+
+  @override
+  String get companionModeUtteranceFailed => '这一句没送出去（转写没成？大脑没回？）';
+
+  @override
+  String companionModeBrainFailed(String reason) {
+    return '大脑没能起来 —— 陪伴模式接不上（$reason）';
+  }
+
+  @override
+  String get companionModeBrainStopped => '大脑被停掉了 —— 先把大脑开起来，陪伴模式才能接上';
+
+  @override
   String get takePhoto => '拍照';
 
   @override

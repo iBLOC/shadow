@@ -10,6 +10,7 @@ import 'package:shadow_mobile/providers/theme_provider.dart';
 import 'package:shadow_mobile/screens/chat_screen.dart';
 import 'package:shadow_mobile/widgets/chat_bubble.dart';
 import 'package:shadow_mobile/widgets/chat/avatar_face.dart';
+import 'package:shadow_mobile/widgets/chat/companion_mode_entry.dart';
 
 import 'test_helper.dart';
 
@@ -83,11 +84,17 @@ void main() {
       // ⇒ ⇒ 设置改从「能力」→「系统」那一档进（「清当前会话」那一格也搬去了
       // 那里）⇒ ⇒ 摘它**不丢能力**（那条由 management_hub_screen_test 钉着）。
       expect(find.byIcon(Icons.settings), findsNothing);
-      expect(find.byIcon(Icons.phone), findsOneWidget);
+      // ⚠️ **2026-12-13**：那枚**电话图标**换成了**头像图标**（用户逐字：
+      // 「用头像图标代替右上角的电话图标作为陪伴模式的logo」）⇒ ⇒ 电话图标
+      // ⇒ ⇒ **不许**再出现 ⇒ ⇒ 陪伴模式入口**得在位**。
+      expect(find.byIcon(Icons.phone), findsNothing);
+      expect(find.byKey(CompanionModeEntry.entryKey), findsOneWidget);
       // ⚠️ 2026-12-09：2026-11-24 摘掉齿轮后**留下的那一格**现在**不再空着**
       // ⇒ ⇒ 是「影」的那张脸（2D 静态图那一档；VRM 是数字人屏幕那一档）。
       // ⇒ ⇒ 断言钉住**两件事**：那一格**真的有脸** ＋ 它的资产路径**逐字**是
       // ⇒ ⇒ 投影产物 `assets/brand/shadow-avatar.png` ⇒ ⇒ 改了投影路径就红。
+      // ⇒ ⇒ **2026-12-13 起这一格就是陪伴模式入口那一枚** ⇒ ⇒ AppBar 上
+      // ⇒ ⇒ **只剩一枚脸**（不许两枚脸并排）。
       expect(find.byType(AvatarFace), findsOneWidget);
       final faceImage = tester.widget<Image>(
         find.descendant(

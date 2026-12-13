@@ -327,4 +327,64 @@ void main() {
       expect(notifier.state.turns, 0);
     });
   });
+
+  group('大脑没在服务那一格（纯函数）', () {
+    test('大脑起来了 ⇒ ⇒ 不出声（失败不许提前发生）', () {
+      expect(
+        companionBrainDown(
+          brainFailed: false,
+          brainStopped: false,
+          brainStoppedByUser: false,
+        ),
+        CompanionBrainDown.none,
+      );
+    });
+
+    test('大脑没能起来 ⇒ ⇒ 那一格是「failed」（带原因）', () {
+      expect(
+        companionBrainDown(
+          brainFailed: true,
+          brainStopped: false,
+          brainStoppedByUser: false,
+        ),
+        CompanionBrainDown.failed,
+      );
+    });
+
+    test('⚠️ **「停了」有两种** ⇒ ⇒ 光看 stopped **不许**说「被停掉了」', () {
+      // ⚠️ stopped **也是初始态**（App 刚起来、大脑还没拉起来）⇒ ⇒
+      // ⇒ ⇒ 那一格若只看它 ⇒ ⇒ 一进陪伴就说「大脑被停掉了」⇒ ⇒ 那是撒谎。
+      expect(
+        companionBrainDown(
+          brainFailed: false,
+          brainStopped: true,
+          brainStoppedByUser: false,
+        ),
+        CompanionBrainDown.none,
+        reason: '还没起来 ≠ 用户喊停过',
+      );
+    });
+
+    test('用户喊停过 ⇒ ⇒ 那一格是「stoppedByUser」（要用户自己去开）', () {
+      expect(
+        companionBrainDown(
+          brainFailed: false,
+          brainStopped: true,
+          brainStoppedByUser: true,
+        ),
+        CompanionBrainDown.stoppedByUser,
+      );
+    });
+
+    test('启动失败**优先于**「喊停过」（失败那一档带原因，更具体）', () {
+      expect(
+        companionBrainDown(
+          brainFailed: true,
+          brainStopped: true,
+          brainStoppedByUser: true,
+        ),
+        CompanionBrainDown.failed,
+      );
+    });
+  });
 }

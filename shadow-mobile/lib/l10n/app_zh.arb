@@ -159,6 +159,42 @@
   "longConversationThinking": "正在思考...",
   "longConversationHeard": "听到你说话...",
   "longConversationVideo": "视频对话",
+  "companionMode": "陪伴模式",
+  "companionModeEnd": "结束陪伴模式",
+  "companionModeIdle": "我在听 —— 你说完我就回",
+  "companionModePaused": "聆听已暂停 —— 点大钮继续",
+  "companionModeStarting": "正在打开麦克风...",
+  "companionModeBusy": "正在处理...",
+  "companionModePause": "暂停聆听",
+  "companionModeResume": "继续聆听",
+  "companionModeTurns": "第 {count} 轮",
+  "@companionModeTurns": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "companionModeMicStartFailed": "麦克风没开起来（权限？设备占用？）",
+  "companionModeMicResumeFailed": "麦克风没再开起来（权限？设备占用？）",
+  "companionModeVadFailed": "VAD 那一面打不通：{reason}",
+  "@companionModeVadFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "companionModeUtteranceFailed": "这一句没送出去（转写没成？大脑没回？）",
+  "companionModeBrainFailed": "大脑没能起来 —— 陪伴模式接不上（{reason}）",
+  "@companionModeBrainFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "companionModeBrainStopped": "大脑被停掉了 —— 先把大脑开起来，陪伴模式才能接上",
   "takePhoto": "拍照",
   "retry": "重试",
   "manage": "管理",

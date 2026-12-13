@@ -12,6 +12,7 @@ import 'package:shadow_mobile/providers/service_provider.dart';
 import 'package:shadow_mobile/providers/theme_provider.dart';
 import 'package:shadow_mobile/screens/chat_screen.dart';
 import 'package:shadow_mobile/widgets/chat/chat_input_attachments.dart';
+import 'package:shadow_mobile/widgets/chat/companion_mode_entry.dart';
 import 'package:shadow_mobile/widgets/chat/long_conversation_bar.dart';
 import 'package:shadow_mobile/widgets/chat/unified_input_bar.dart';
 import 'package:shadow_mobile/widgets/chat_bubble.dart';
@@ -26,7 +27,11 @@ import 'test_helper.dart';
 ///
 /// ⚠️ 这一族钉的是**四件事**，缺一件就白做：
 /// ❶ **入口收口** —— 形态条上**没有**「语音对话」那一格了 ⇒ ⇒ 语音只剩
-///    AppBar 那枚电话图标。
+///    AppBar 那枚入口。
+///    ⚠️ **2026-12-13**：那一枚从**电话图标**换成了**头像图标**（用户逐字：
+///    「用头像图标代替右上角的电话图标作为陪伴模式的logo」）⇒ ⇒ 判据按
+///    ⇒ ⇒ `CompanionModeEntry.entryKey` 定位（它不再是 `Icon` ⇒ ⇒ 按图标
+///    ⇒ ⇒ 找它是找不着的）。
 /// ❷ **替换输入框** —— 长对话态下**打字那条输入框不在**了 ⇒ ⇒ 换成长对话条。
 /// ❸ **保留对话内容** —— 消息流**还在** ⇒ ⇒ agent 点名的面（图片／图表／a2ui）
 ///    继续长在它们被点名的那句话下面 ⇒ ⇒ **另开一页就会把它们留在上一页**。
@@ -125,7 +130,7 @@ void main() {
   }
 
   group('长对话模式：入口收口 ＋ 替换输入框 ＋ 保留对话内容', () {
-    testWidgets('点 AppBar 那枚电话图标 ⇒ ⇒ 输入框**被替换**，消息流**还在**', (
+    testWidgets('点 AppBar 那枚陪伴模式入口 ⇒ ⇒ 输入框**被替换**，消息流**还在**', (
       WidgetTester tester,
     ) async {
       final probe = _ProbeChatNotifier();
@@ -141,7 +146,7 @@ void main() {
       expect(find.byType(MessageBubble), findsWidgets);
       expect(find.text('之前那一轮还在'), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.phone));
+      await tester.tap(find.byKey(CompanionModeEntry.entryKey));
       await tester.pumpAndSettle();
 
       // ❷ **替换输入框** —— 打字那条**没了**，长对话条**来了**。
@@ -154,17 +159,17 @@ void main() {
       expect(find.text(l10n.tapToTypeHoldToTalk), findsNothing);
     });
 
-    testWidgets('再点一次那枚电话图标 ⇒ ⇒ 换回打字输入框（对话内容仍在）', (
+    testWidgets('再点一次那枚陪伴模式入口 ⇒ ⇒ 换回打字输入框（对话内容仍在）', (
       WidgetTester tester,
     ) async {
       final probe = _ProbeChatNotifier();
       await pumpChat(tester, probe: probe);
 
-      await tester.tap(find.byIcon(Icons.phone));
+      await tester.tap(find.byKey(CompanionModeEntry.entryKey));
       await tester.pumpAndSettle();
       expect(find.byType(LongConversationBar), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.phone));
+      await tester.tap(find.byKey(CompanionModeEntry.entryKey));
       await tester.pumpAndSettle();
 
       expect(find.byType(LongConversationBar), findsNothing);
@@ -180,13 +185,16 @@ void main() {
       await pumpChat(tester, probe: probe);
       final l10n = l10nOf(tester);
 
-      await tester.tap(find.byIcon(Icons.phone));
+      await tester.tap(find.byKey(CompanionModeEntry.entryKey));
       await tester.pumpAndSettle();
 
       // ⚠️ **进长对话 ⇒ ⇒ 麦克风自己开了** ⇒ ⇒ 这才是「陪伴」
       // ⇒ ⇒ （旧行为是「点一下才录」⇒ ⇒ 那是语音输入，不是陪伴）。
       expect(probe.startCalls, 1);
-      expect(find.text(l10n.longConversationRecording), findsOneWidget);
+      // ⚠️ **陪伴口径**（2026-12-13）—— 陪伴态里麦克风**常开** ⇒ ⇒
+      // ⇒ ⇒ 不再是「正在录音...」（那描述的是**点一下才录**的语音输入）
+      // ⇒ ⇒ 而是「我在听 —— 你说完我就回」。
+      expect(find.text(l10n.companionModeIdle), findsOneWidget);
 
       // ⚠️ **大钮此刻显示的是「停」方块**（旧行为同形：录着的时候大钮就是方块）
       // ⇒ ⇒ 判据得按**屏上真源**点 ⇒ ⇒ 不许按想当然去点麦克风图标
@@ -211,7 +219,7 @@ void main() {
       final probe = _ProbeChatNotifier();
       await pumpChat(tester, probe: probe);
 
-      await tester.tap(find.byIcon(Icons.phone));
+      await tester.tap(find.byKey(CompanionModeEntry.entryKey));
       await tester.pumpAndSettle();
       expect(find.byType(LongConversationBar), findsOneWidget);
 
@@ -231,10 +239,12 @@ void main() {
       await pumpChat(tester, probe: probe);
 
       final l10n = l10nOf(tester);
-      // ⚠️ 「语音对话」那一格**不许**出现（只剩电话图标那一个入口）。
+      // ⚠️ 「语音对话」那一格**不许**出现（只剩 AppBar 那一个入口）。
       expect(find.text(l10n.surfaceVoice), findsNothing);
-      // ⚠️ 电话图标**得在** —— 它是语音的**唯一**入口。
-      expect(find.byIcon(Icons.phone), findsOneWidget);
+      // ⚠️ 入口**得在** —— 它是语音／陪伴的**唯一**入口。
+      expect(find.byKey(CompanionModeEntry.entryKey), findsOneWidget);
+      // ⚠️ **电话图标不许再出现** —— 2026-12-13 用户逐字换成了头像图标。
+      expect(find.byIcon(Icons.phone), findsNothing);
     });
   });
 
@@ -245,7 +255,7 @@ void main() {
       final probe = _ProbeChatNotifier();
       await pumpChat(tester, probe: probe);
 
-      await tester.tap(find.byIcon(Icons.phone));
+      await tester.tap(find.byKey(CompanionModeEntry.entryKey));
       await tester.pumpAndSettle();
 
       final l10n = l10nOf(tester);
@@ -264,7 +274,7 @@ void main() {
       final probe = _ProbeChatNotifier();
       await pumpChat(tester, probe: probe);
 
-      await tester.tap(find.byIcon(Icons.phone));
+      await tester.tap(find.byKey(CompanionModeEntry.entryKey));
       await tester.pumpAndSettle();
 
       // ⚠️ **视频入口在**（开摄像头出流 ⇒ ⇒ 端脑看得见 ⇒ ⇒ 与打字那条
@@ -278,7 +288,7 @@ void main() {
       final probe = _ProbeChatNotifier();
       await pumpChat(tester, probe: probe);
 
-      await tester.tap(find.byIcon(Icons.phone));
+      await tester.tap(find.byKey(CompanionModeEntry.entryKey));
       await tester.pumpAndSettle();
       expect(probe.startCalls, 1);
 

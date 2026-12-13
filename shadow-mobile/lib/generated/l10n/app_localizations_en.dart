@@ -476,6 +476,61 @@ class AppLocalizationsEn extends AppLocalizations {
   String get longConversationVideo => 'Video conversation';
 
   @override
+  String get companionMode => 'Companion mode';
+
+  @override
+  String get companionModeEnd => 'End companion mode';
+
+  @override
+  String get companionModeIdle => 'I am listening - speak, and I will reply';
+
+  @override
+  String get companionModePaused => 'Listening paused - tap the mic to resume';
+
+  @override
+  String get companionModeStarting => 'Opening the microphone...';
+
+  @override
+  String get companionModeBusy => 'Working on it...';
+
+  @override
+  String get companionModePause => 'Pause listening';
+
+  @override
+  String get companionModeResume => 'Resume listening';
+
+  @override
+  String companionModeTurns(int count) {
+    return 'Turn $count';
+  }
+
+  @override
+  String get companionModeMicStartFailed =>
+      'The microphone did not start (permission? device in use?)';
+
+  @override
+  String get companionModeMicResumeFailed =>
+      'The microphone did not reopen (permission? device in use?)';
+
+  @override
+  String companionModeVadFailed(String reason) {
+    return 'The VAD surface is not reachable: $reason';
+  }
+
+  @override
+  String get companionModeUtteranceFailed =>
+      'That turn did not go through (transcription failed? no reply?)';
+
+  @override
+  String companionModeBrainFailed(String reason) {
+    return 'The brain failed to start - companion mode cannot reach it ($reason)';
+  }
+
+  @override
+  String get companionModeBrainStopped =>
+      'The brain was stopped - start it again so companion mode can reach it';
+
+  @override
   String get takePhoto => 'Take photo';
 
   @override
