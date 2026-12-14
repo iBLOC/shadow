@@ -1,6 +1,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- 局域网大脑共享（2026-12-13）—— 读 Wi-Fi 名字用的**邻近设备**权限。
+         ⚠️ Android 13（API 33）及以上读 Wi-Fi 名字**只要这一条** ⇒ ⇒ 那一档
+         **不碰定位权限**（仓内既有立场在 13+ 上逐字成立）。 -->
+    <uses-permission android:name="android.permission.ACCESS_NEARBY_WIFI_DEVICES"/>
+    <!-- ⚠️ **有界的例外**（2026-12-13，用户裁定）：Android 12（API 32）及以下
+         读 Wi-Fi 名字在**平台层面必须**有位置权限 ⇒ ⇒ 这里只把位置权限限到
+         ≤12（maxSdkVersion=32 ⇒ ⇒ Android 13+ 的设备**永远拿不到**它）。
+         ⚠️ **用户拒绝 ⇒ 降级**（不放行、不崩、不偷偷放宽）：SSID 读不到
+         （ssid = null）⇒ ⇒ 白名单条目只要求「设备 + 网段」⇒ ⇒ **按网段判定**。
+         ⚠️ 那条声明**必须写在一行里**（权限名与版本上限同行）—— 仓内的闸读的是
+         「第一行出现那条权限名的行」，拆成两行会读不到版本上限。 -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
 
     <!-- 设备能力（2026-11-03）—— 日历 / 联系人 / 短信 / 相册。

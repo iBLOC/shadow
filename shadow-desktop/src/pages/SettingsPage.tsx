@@ -48,6 +48,7 @@ import { IdentityPanel } from '../components/business/IdentityPanel';
 import { UpdateChecker } from '../components/business/UpdateChecker';
 import { VideoSourcesCard } from '../components/business/VideoSourcesCard';
 import { ZitiClientCard } from '../components/settings/ZitiClientCard';
+import { LanSharedCard } from '../components/settings/LanSharedCard';
 import { BackgroundRunCard } from '../components/settings/BackgroundRunCard';
 // ⚠️ **设置页只有一张卡皮** —— 共享组件（2026-12-04 从页内私有抽出来的）。
 import { SettingsCard, SettingRow } from '../components/settings/SettingsCard';
@@ -457,6 +458,9 @@ function ServiceAndAgentsSection() {
 
       {/* 「切到远端大脑」的开关（零信任客户端模式，重启后生效） */}
       <ZitiClientCard />
+
+      {/* 局域网大脑共享（第 0 刀地基）：默认关；白名单三维（设备 × 网段 × SSID） */}
+      <LanSharedCard />
 
       {/* v2.9 — 后台常驻：开机自启开关（托盘常驻是既有行为，这里补齐自启） */}
       <BackgroundRunCard />

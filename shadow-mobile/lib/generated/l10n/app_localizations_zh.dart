@@ -3838,4 +3838,72 @@ class AppLocalizationsZh extends AppLocalizations {
   String legacyImportArchiveDamaged(String reason) {
     return '归档不完整：$reason';
   }
+
+  @override
+  String get lanSharedTitle => '局域网大脑共享';
+
+  @override
+  String get lanSharedDesc => '把你的大脑共享给同一网络里的白名单设备。';
+
+  @override
+  String get lanSharedEnable => '允许局域网共享';
+
+  @override
+  String get lanSharedEnableHint => '默认关闭。打开后，只有白名单里的设备能用你的大脑。';
+
+  @override
+  String get lanSharedCurrent => '当前网络';
+
+  @override
+  String lanSharedCurrentWifi(String ssid) {
+    return 'Wi-Fi：$ssid';
+  }
+
+  @override
+  String lanSharedCurrentCidr(String cidr) {
+    return '网段：$cidr';
+  }
+
+  @override
+  String lanSharedCurrentKind(String kind) {
+    return '网络类型：$kind';
+  }
+
+  @override
+  String get lanSharedIdentityUnknown => '读不到当前网络（系统还没报上来）';
+
+  @override
+  String get lanSharedDegraded => '降级说明';
+
+  @override
+  String get lanSharedNoSsid => '读不到 Wi-Fi 名称 ⇒ 只能按网段判定';
+
+  @override
+  String get lanSharedNoCidr => '读不到当前网段 ⇒ 共享已暂停';
+
+  @override
+  String get lanSharedCellular => '当前是蜂窝网络 ⇒ 局域网共享不适用';
+
+  @override
+  String get lanSharedPeers => '附近的大脑设备';
+
+  @override
+  String get lanSharedNoPeers => '还没发现到附近的大脑设备。';
+
+  @override
+  String get lanSharedAdd => '加入白名单';
+
+  @override
+  String get lanSharedEntries => '白名单设备';
+
+  @override
+  String get lanSharedEmpty => '还没有白名单设备。';
+
+  @override
+  String get lanSharedRemove => '移除';
+
+  @override
+  String lanSharedEntryDims(String dims) {
+    return '要求：$dims';
+  }
 }

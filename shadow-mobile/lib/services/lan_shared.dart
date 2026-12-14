@@ -1,0 +1,513 @@
+/// 局域网大脑共享 —— **白名单三维（设备 × 网段 × SSID）** 的移动端那一半。
+///
+/// ## 这一份是什么
+///
+/// 「白名单三维」是共享授权的**唯一真相源**（大脑仓 Rust 那一侧是同一个形状）
+/// ⇒ ⇒ **三维同时满足才放行**，任一维不满足即不共享。
+/// 本文件是那份形状在 Dart 侧的**镜像**：同一组字段、同一套判定语义。
+///
+/// ## 判定式（与 Rust 侧逐字同形）
+///
+/// ```
+/// 放行  ⟺  ∃ 条目 e ∈ 表，e.enabled
+///        ∧ e.peer_device_id == 本次请求的对端 device_id
+///        ∧ (cidr ∈ e.require ⇒ 当前网段拿得到 ∧ 当前网段 ∈ e.cidr)
+///        ∧ (ssid  ∈ e.require ⇒ 当前 SSID 拿得到 ∧ 当前 SSID == e.ssid)
+/// 否则  ⇒  拒绝（并给出为什么）
+/// ```
+///
+/// 三条边界：
+///
+/// ❶ **合取** —— 三维同时满足才放行。
+/// ❷ **默认拒绝** —— 表空 / 对端没条目 / 条目停用 / 维度读不到 ⇒ 一律拒绝。
+/// ❸ **fail-closed** —— 条目 `require` 里列的维度**当前读不到** ⇒ 拒绝
+///    （不是「跳过这一维」—— 跳过等于把白名单变成筛子）。
+///
+/// ## 降级的**唯一合法形态**
+///
+/// 「读不到 SSID ⇒ 只能按网段判定」**只允许**发生在**条目自己声明了不要求
+/// SSID** 的场合 ⇒ ⇒ 也就是 [suggest] 生成条目时，`require` 只写**当前实际
+/// 拿得到的维度** ⇒ ⇒ **降级被记在条目上**，看得见、可查、可改。
+///
+/// ## 自动化（用户不懂网络基础 ⇒ 不许让他手输网段）
+///
+/// [suggest] 按「当前拿得到哪几维」生成条目 ⇒ ⇒ **一键**加入，零输入。
+library;
+
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+
+import 'app_config_service.dart';
+
+/// 一条白名单条目 —— **一份授权**，不是一把钥匙（里面不许有凭据）。
+class LanSharedEntry {
+  /// 条目号（配对时生成）。
+  final String id;
+
+  /// **白名单设备**这一维：对端的 device_id（机器标识，不是用户标识）。
+  final String peerDeviceId;
+
+  /// **白名单网段**这一维（null = 这一维不参与判定）。
+  final String? cidr;
+
+  /// **白名单 Wi-Fi**这一维（null = 这一维不参与判定）。
+  final String? ssid;
+
+  /// 这条**要求哪几维** —— 取值只有 `device` / `cidr` / `ssid` 三枚。
+  final List<String> require;
+
+  /// 条目是否启用。
+  final bool enabled;
+
+  /// 人读标签（可空）。
+  final String? note;
+
+  const LanSharedEntry({
+    required this.id,
+    required this.peerDeviceId,
+    this.cidr,
+    this.ssid,
+    this.require = const ['device'],
+    this.enabled = true,
+    this.note,
+  });
+
+  /// 从 JSON 读一条（**宽容**：缺列就当没有，不许抛）。
+  factory LanSharedEntry.fromJson(Map<String, dynamic> json) {
+    final req = (json['require'] as List?) ?? const ['device'];
+    return LanSharedEntry(
+      id: (json['id'] as String?) ?? '',
+      peerDeviceId: (json['peer_device_id'] as String?) ?? '',
+      cidr: json['cidr'] as String?,
+      ssid: json['ssid'] as String?,
+      require: req.map((e) => e.toString()).toList(),
+      enabled: json['enabled'] is bool ? json['enabled'] as bool : true,
+      note: json['note'] as String?,
+    );
+  }
+
+  /// 写成 JSON —— **字段名与 Rust 侧逐字同形**。
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'peer_device_id': peerDeviceId,
+        'cidr': cidr,
+        'ssid': ssid,
+        'require': require,
+        'enabled': enabled,
+        'note': note,
+      };
+
+  /// 这条要求「设备」这一维吗？
+  bool get requiresDevice => require.contains(dimDevice);
+
+  /// 这条要求「网段」这一维吗？
+  bool get requiresCidr => require.contains(dimCidr);
+
+  /// 这条要求「SSID」这一维吗？
+  bool get requiresSsid => require.contains(dimSsid);
+}
+
+/// 三枚维度词 —— **两端必须逐字同形**。
+const String dimDevice = 'device';
+const String dimCidr = 'cidr';
+const String dimSsid = 'ssid';
+
+/// 当前网络身份 —— 共享判定的输入。
+class LanNetworkIdentity {
+  /// 当前 Wi-Fi 名字（**读不到就是 null** —— 不许猜、不许编）。
+  final String? ssid;
+
+  /// 当前网段（CIDR，如 `192.168.1.0/24`；读不到 / 蜂窝 / VPN ⇒ null）。
+  final String? cidr;
+
+  /// 传输类型：`wifi` / `ethernet` / `cellular` / `vpn` / `unknown`。
+  final String kind;
+
+  /// 本机 device_id（**只有端脑知道**；读不到 ⇒ null）。
+  final String? deviceId;
+
+  const LanNetworkIdentity({
+    this.ssid,
+    this.cidr,
+    this.kind = 'unknown',
+    this.deviceId,
+  });
+
+  factory LanNetworkIdentity.fromJson(Map<String, dynamic> json) {
+    return LanNetworkIdentity(
+      ssid: json['ssid'] as String?,
+      cidr: json['cidr'] as String?,
+      kind: (json['kind'] as String?) ?? 'unknown',
+      deviceId: json['device_id'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'ssid': ssid,
+        'cidr': cidr,
+        'kind': kind,
+        'device_id': deviceId,
+      };
+
+  /// 这一维「拿得到」吗？（null / 空串 ⇒ 拿不到）
+  bool get hasSsid => ssid != null && ssid!.isNotEmpty;
+
+  /// 这一维「拿得到」吗？
+  bool get hasCidr => cidr != null && cidr!.isNotEmpty;
+}
+
+/// 判定结果 —— **放行 / 拒绝 ＋ 为什么**。
+class LanDecision {
+  /// 放行了吗？
+  final bool allowed;
+
+  /// 为什么（拒绝时是原因码；放行时是 `allowed`）。
+  final String reason;
+
+  /// 放行的是哪一条（放行时才有）。
+  final String? entryId;
+
+  const LanDecision(this.allowed, this.reason, [this.entryId]);
+
+  /// 拒绝 —— 表是空的 / 对端没条目。
+  static const LanDecision noEntry = LanDecision(false, 'no_entry');
+
+  /// 拒绝 —— 这一维读不到（fail-closed）。
+  static const LanDecision identityUnavailable =
+      LanDecision(false, 'identity_unavailable');
+
+  /// 拒绝 —— 条目被停用。
+  static const LanDecision entryDisabled = LanDecision(false, 'entry_disabled');
+}
+
+/// 白名单表 —— **一份 JSON**（形状与 Rust 侧逐字同形）。
+class LanSharedTable {
+  final List<LanSharedEntry> entries;
+
+  const LanSharedTable({this.entries = const []});
+
+  factory LanSharedTable.fromJson(Map<String, dynamic> json) {
+    final raw = (json['entries'] as List?) ?? const [];
+    return LanSharedTable(
+      entries: raw
+          .whereType<Map>()
+          .map((e) => LanSharedEntry.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'entries': entries.map((e) => e.toJson()).toList(),
+      };
+
+  /// 表是空的？—— **空表 ⇒ 一律拒绝**。
+  bool get isEmpty => entries.isEmpty;
+}
+
+/// 局域网共享服务 —— 白名单表的**读 / 写 / 判定**，加上**当前网络身份**的采集。
+///
+/// ## 共享面的开关：本地状态 ＋ 原生状态
+///
+/// 共享面**由内嵌原生大脑提供** ⇒ ⇒ Dart 侧**管 / 读**它 ⇒ ⇒ 走**既有那条**
+/// 通道（`com.ibloc.shadow/encephalon_runtime`），方法名 `lanShared`。
+///
+/// ⚠️ **原生那一格可能还没落地** ⇒ ⇒ 调用失败**不许崩、不许假装成功**
+/// ⇒ ⇒ 本地这一份（AppConfigService 的槽）仍然是**真的**（界面能显示开关
+/// 开着、条目在不在）⇒ ⇒ 等原生那一格落地，两边对上即可。
+class LanSharedService {
+  LanSharedService._internal();
+
+  static final LanSharedService _instance = LanSharedService._internal();
+
+  /// 单例。
+  static LanSharedService get instance => _instance;
+
+  /// **既有那条**通道（不新起第二条 —— 仓内纪律：一个职责一条通道）。
+  static const MethodChannel _channel =
+      MethodChannel('com.ibloc.shadow/encephalon_runtime');
+
+  AppConfigService get _config => AppConfigService();
+
+  // ── 白名单表（本地槽） ────────────────────────────────────────────────
+
+  /// 当前白名单表。
+  LanSharedTable get table {
+    final raw = _config.lanSharedEntries;
+    return LanSharedTable(
+      entries: raw.map(LanSharedEntry.fromJson).toList(),
+    );
+  }
+
+  /// 共享开关开着吗？—— **默认关**（fail-closed：读不到配置 ⇒ 关）。
+  bool get enabled => _config.lanSharedEnabled;
+
+  /// 把表落盘。
+  Future<void> saveTable(LanSharedTable table) async {
+    await _config.setLanShared(
+      enabled: enabled,
+      entries: table.entries.map((e) => e.toJson()).toList(),
+    );
+  }
+
+  /// 加一条（**一键**：条目由 [suggest] 自动生成，用户零输入）。
+  Future<LanSharedEntry> addEntry(LanSharedEntry entry) async {
+    final current = table.entries.toList();
+    // 同一条对端**只留一条**（重复的会让「加了没生效」变成玄学）。
+    current.removeWhere((e) => e.peerDeviceId == entry.peerDeviceId);
+    current.add(entry);
+    await saveTable(LanSharedTable(entries: current));
+    return entry;
+  }
+
+  /// 删一条（**用户显式撤销**这一格；换网**不走**这里）。
+  Future<void> deleteEntry(String entryId) async {
+    final current = table.entries.where((e) => e.id != entryId).toList();
+    await saveTable(LanSharedTable(entries: current));
+  }
+
+  /// 开关落盘（**默认关** ⇒ 只在开时写）。
+  Future<void> setEnabled(bool value) async {
+    await _config.setLanShared(
+      enabled: value,
+      entries: _config.lanSharedEntries,
+    );
+    // 共享面**由原生大脑提供** ⇒ ⇒ 同步告诉它一份（原生那一格还没落地时
+    // ⇒ ⇒ 失败**如实吞掉**，不假装成功、也不崩）。
+    try {
+      await _native('setEnabled', {'enabled': value});
+    } on PlatformException {
+      // ⚠️ 原生那一格还没落地 ⇒ ⇒ 本地状态已经是真的 ⇒ ⇒ 不打扰用户。
+    } on MissingPluginException {
+      // ⚠️ 同上。
+    }
+  }
+
+  // ── 网络身份 ───────────────────────────────────────────────────────────
+
+  /// 当前网络身份（SSID / 网段 / 传输类型 / device_id）。
+  ///
+  /// ⚠️ **device_id 只有端脑知道** ⇒ ⇒ 原生那一格给 null ⇒ ⇒ 这一格由
+  /// [deviceIdResolver]（界面侧拿脑面的 `/shadow/v1/identity` 补）⇒ ⇒
+  /// **不需要新增 JNI 符号**。
+  Future<LanNetworkIdentity> identity({
+    Future<String?> Function()? deviceIdResolver,
+  }) async {
+    Map<String, dynamic>? raw;
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'networkIdentity',
+      );
+      if (res != null) raw = Map<String, dynamic>.from(res);
+    } on PlatformException {
+      raw = null;
+    } on MissingPluginException {
+      raw = null;
+    }
+    final base = LanNetworkIdentity.fromJson(raw ?? const {});
+    String? deviceId = base.deviceId;
+    if (deviceId == null && deviceIdResolver != null) {
+      try {
+        deviceId = await deviceIdResolver();
+      } catch (_) {
+        deviceId = null;
+      }
+    }
+    return LanNetworkIdentity(
+      ssid: base.ssid,
+      cidr: base.cidr,
+      kind: base.kind,
+      deviceId: deviceId,
+    );
+  }
+
+  // ── 判定 ───────────────────────────────────────────────────────────────
+
+  /// **判定**：这台对端能不能共享。
+  ///
+  /// 语义见文件头的判定式（**合取 ＋ 默认拒绝 ＋ 缺维 fail-closed**）。
+  LanDecision decide(String peerDeviceId, LanNetworkIdentity identity) =>
+      decideWithTable(table, peerDeviceId, identity);
+
+  /// **判定（纯函数）** —— 表是入参 ⇒ ⇒ 单测不必碰配置文件。
+  ///
+  /// ⚠️ 语义见文件头的判定式（**合取 ＋ 默认拒绝 ＋ 缺维 fail-closed**）。
+  static LanDecision decideWithTable(
+    LanSharedTable table,
+    String peerDeviceId,
+    LanNetworkIdentity identity,
+  ) {
+    final entries = table.entries;
+    // ⚠️ **空表 ⇒ 拒绝**（默认拒绝的第一格）。
+    if (entries.isEmpty) return LanDecision.noEntry;
+
+    for (final entry in entries) {
+      // 停用的条目**不参与**判定（但它也不是「对端没条目」⇒ ⇒ 最后统一回
+      // no_entry，不谎报别的原因）。
+      if (!entry.enabled) continue;
+      // **设备**这一维：机器标识**精确**匹配。
+      if (entry.peerDeviceId != peerDeviceId) continue;
+      // **网段**这一维：拿不到 ⇒ 拒绝（fail-closed）。
+      if (entry.requiresCidr) {
+        final current = identity.cidr;
+        if (current == null) return LanDecision.identityUnavailable;
+        final allowed = entry.cidr;
+        if (allowed == null) return LanDecision.identityUnavailable;
+        if (!cidrContains(allowed, current)) {
+          continue;
+        }
+      }
+      // **SSID** 这一维：拿不到 ⇒ 拒绝（fail-closed）。
+      if (entry.requiresSsid) {
+        final current = identity.ssid;
+        if (current == null) return LanDecision.identityUnavailable;
+        final allowed = entry.ssid;
+        if (allowed == null) return LanDecision.identityUnavailable;
+        if (current != allowed) {
+          continue;
+        }
+      }
+      return LanDecision(true, 'allowed', entry.id);
+    }
+    // 对端没有可用条目 ⇒ 拒绝。
+    return LanDecision.noEntry;
+  }
+
+  /// **自动建议**：按「当前**实际拿得到**哪几维」生成条目 ⇒ ⇒ 一键、零输入。
+  ///
+  /// ⚠️ **降级被记在条目上**（`require`）⇒ ⇒ 判定函数本身永远 fail-closed。
+  LanSharedEntry suggest(String peerDeviceId, LanNetworkIdentity identity) =>
+      suggestFor(peerDeviceId, identity, table.entries);
+
+  /// **自动建议（纯函数）** —— 按「当前**实际拿得到**哪几维」生成条目。
+  static LanSharedEntry suggestFor(
+    String peerDeviceId,
+    LanNetworkIdentity identity,
+    List<LanSharedEntry> existing,
+  ) {
+    final require = <String>[dimDevice];
+    if (identity.cidr != null) require.add(dimCidr);
+    if (identity.ssid != null) require.add(dimSsid);
+    return LanSharedEntry(
+      id: nextEntryId(existing),
+      peerDeviceId: peerDeviceId,
+      cidr: identity.cidr,
+      ssid: identity.ssid,
+      require: require,
+      enabled: true,
+    );
+  }
+
+  /// 下一个条目号（`p-0001` 那种**人读**的号）。
+  static String nextEntryId(List<LanSharedEntry> entries) {
+    var max = 0;
+    for (final e in entries) {
+      final m = RegExp(r'^p-(\d+)$').firstMatch(e.id);
+      if (m == null) continue;
+      final n = int.tryParse(m.group(1) ?? '') ?? 0;
+      if (n > max) max = n;
+    }
+    return 'p-${(max + 1).toString().padLeft(4, '0')}';
+  }
+
+  // ── 原生那一格（共享面） ───────────────────────────────────────────────
+
+  /// 调原生共享面 —— **方法名与载荷形状**（Rust 侧要照这个实现）。
+  ///
+  /// * 通道：`com.ibloc.shadow/encephalon_runtime`（**既有那条**）
+  /// * 方法：`lanShared`
+  /// * 载荷：`{"op": "<操作>", ...}`
+  ///   · `status`        → `{"enabled": bool, "port": int?, "peers": [...]}`
+  ///   · `setEnabled`    → 入参 `{"enabled": bool}` ⇒ `{"enabled": bool}`
+  ///   · `list`          → `{"entries": [ ...条目... ]}`
+  ///   · `addCurrentPeer` → 入参 `{"peerDeviceId": String}` ⇒ 同 `list`
+  ///   · `remove`        → 入参 `{"entryId": String}` ⇒ 同 `list`
+  ///   · `browse`        → 入参 `{"timeoutMs": int}` ⇒ `{"peers": [...]}`
+  Future<Map<String, dynamic>> _native(
+    String op, [
+    Map<String, dynamic> args = const {},
+  ]) async {
+    final payload = <String, dynamic>{'op': op, ...args};
+    final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+      'lanShared',
+      payload,
+    );
+    if (res == null) return const {};
+    return Map<String, dynamic>.from(res);
+  }
+
+  /// 原生共享面的状态（**原生还没落地 ⇒ 返回 null**，界面据此说「待接上」）。
+  Future<Map<String, dynamic>?> nativeStatus() async {
+    try {
+      return await _native('status');
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  /// 原生那一格自报的对端（mDNS browse 复用既有那条栈）。
+  Future<List<Map<String, dynamic>>> nativePeers({
+    int timeoutMs = 3000,
+  }) async {
+    try {
+      final res = await _native('browse', {'timeoutMs': timeoutMs});
+      final raw = (res['peers'] as List?) ?? const [];
+      return raw
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    } on PlatformException {
+      return const [];
+    } on MissingPluginException {
+      return const [];
+    }
+  }
+}
+
+/// **网段包含**判定 —— **掩码比较**（前缀相同 ⇒ 同网段）。
+///
+/// ⚠️ 只认 IPv4（`a.b.c.d/len`）⇒ ⇒ 解析不出来就返回 false（**不放行**）。
+bool cidrContains(String network, String address) {
+  final net = _parseCidr(network);
+  final addr = _parseCidr(address);
+  if (net == null) return false;
+  if (addr == null) return false;
+  final mask = net.prefix == 0 ? 0 : (0xFFFFFFFF << (32 - net.prefix)) & 0xFFFFFFFF;
+  return (net.address & mask) == (addr.address & mask);
+}
+
+/// 解析 `a.b.c.d/len` ⇒ (地址整数, 前缀长度)；解析不出来 ⇒ null。
+({int address, int prefix})? _parseCidr(String raw) {
+  final parts = raw.trim().split('/');
+  if (parts.length != 2) return null;
+  final octets = parts[0].split('.');
+  if (octets.length != 4) return null;
+  var value = 0;
+  for (final o in octets) {
+    final n = int.tryParse(o);
+    if (n == null) return null;
+    if (n < 0 || n > 255) return null;
+    value = (value << 8) | n;
+  }
+  final prefix = int.tryParse(parts[1]);
+  if (prefix == null) return null;
+  if (prefix < 0 || prefix > 32) return null;
+  return (address: value, prefix: prefix);
+}
+
+/// 把一张表写成 JSON 字符串（落盘 / 传给原生那一格）。
+String encodeLanSharedTable(LanSharedTable table) =>
+    jsonEncode(table.toJson());
+
+/// 从 JSON 字符串读一张表（**读坏了 ⇒ 空表 ⇒ 一律拒绝**）。
+LanSharedTable decodeLanSharedTable(String raw) {
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) return const LanSharedTable();
+    return LanSharedTable.fromJson(Map<String, dynamic>.from(decoded));
+  } catch (_) {
+    return const LanSharedTable();
+  }
+}

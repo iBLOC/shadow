@@ -280,6 +280,18 @@ jobs:
       #    「两端发现页都受零信任门控」＋「共鸣那条 browse 还在（防顺手删）」。
       - name: lan-discovery
         run: node scripts/run-gate-once.mjs scripts/check-lan-discovery.mjs
+      # ⚠️ **局域网共享授权闸（白名单三维）**（2026-12-13 接线）—— 钉的是
+      #    「三维合取（设备 × 网段 × SSID）／默认拒绝／缺维 fail-closed／
+      #    共享面独立且默认关／Android 权限例外有界／不新增第三方依赖／
+      #    设计稿口径」那一族（30 条判据）。
+      # ⚠️ 它是**跨仓闸**（判据源在端脑仓的 src/lan_shared/）⇒ ⇒ 端脑仓在这个
+      #    workflow 里已经 checkout（encephalon/）⇒ ⇒ token 在位时**真判**；
+      #    token 缺失 ⇒ ⇒ 闸自报「判不了」（退出码 2）⇒ ⇒ 不阻断、不当绿。
+      - name: lan-shared-auth
+        run: node scripts/run-gate-once.mjs scripts/check-lan-shared-auth.mjs
+      # ⚠️ D3（接进 CI 的闸，自检必须印**可数读数** N/N ⇒ ⇒ 读数才可比）
+      - name: lan-shared-auth (self-test)
+        run: node scripts/check-lan-shared-auth.mjs --self-test
       # ⚠️ **「共鸣只有网页版」**（用户裁定 2026-11-20）—— 两端 App 里**不许**
       #    再有共鸣这个面：真源／路由／文件／任务板侧栏／文案词表五处。
       # ⚠️ 全部在**本仓目录树**内 ⇒ ⇒ 不需要检出兄弟仓 ⇒ ⇒ CI 上必真判。

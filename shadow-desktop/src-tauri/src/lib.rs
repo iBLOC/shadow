@@ -21,6 +21,9 @@ mod external_tools;
 mod feishu_mcp;
 mod global_keys;
 mod inline_preview;
+/// **局域网大脑共享**（第 0 刀地基）—— 白名单三维 ＋ 独立共享面 ＋ 自报
+/// （**默认关**）。⚠️ 脑面**不动** —— 它仍然只绑回环 ＋ 端口 0。
+pub mod lan_shared;
 mod logger;
 mod mdns;
 mod model_store;
@@ -512,6 +515,15 @@ pub fn run() {
             toggle_window_visibility,
             discover_resonance,
             resolve_resonance,
+            // ── 局域网大脑共享（第 0 刀地基）────────────────────────────
+            // ⚠️ **默认关**：共享面与自报只在用户显式开启之后才在位。
+            lan_shared_status,
+            lan_shared_set_enabled,
+            lan_shared_identity,
+            lan_shared_list,
+            lan_shared_add_current_peer,
+            lan_shared_remove,
+            lan_shared_browse,
             encephalon_status,
             ws_connect,
             ws_send,
@@ -869,6 +881,57 @@ fn desktop_identity_dir() -> Result<std::path::PathBuf, String> {
     dirs::config_dir()
         .map(|d| d.join("shadow").join("identity"))
         .ok_or_else(|| "no config directory on this machine".to_string())
+}
+
+// ── 局域网大脑共享（第 0 刀地基）──────────────────────────────────────────
+//
+// ⚠️ **默认关** —— 共享面与自报都**只在用户显式开启之后**才在位
+// ⇒ ⇒ 桌面端启动时**不广播**、**不开**共享面。
+// ⚠️ **脑面一个字都不许动** —— 它仍然只绑回环 ＋ 端口 0（判据 B1 钉着）。
+
+/// 局域网大脑共享 —— 状态（给设置页那一格）。
+#[tauri::command]
+async fn lan_shared_status() -> serde_json::Value {
+    lan_shared::status_json().await
+}
+
+/// 局域网大脑共享 —— 开关（**默认 false**；开 ⇒ 起共享面 ＋ 开始自报）。
+#[tauri::command]
+async fn lan_shared_set_enabled(enabled: bool) -> Result<serde_json::Value, String> {
+    lan_shared::set_enabled(enabled).await
+}
+
+/// 局域网大脑共享 —— 当前网络身份（**只读展示**；读不到的维是 null）。
+#[tauri::command]
+async fn lan_shared_identity() -> serde_json::Value {
+    lan_shared::identity_json()
+}
+
+/// 局域网大脑共享 —— 白名单条目列表。
+#[tauri::command]
+async fn lan_shared_list() -> serde_json::Value {
+    lan_shared::list_json()
+}
+
+/// 局域网大脑共享 —— 「把当前对端加入白名单」（**一键**；用户不手输网段）。
+#[tauri::command]
+async fn lan_shared_add_current_peer(
+    peer_device_id: String,
+    peer_name: Option<String>,
+) -> Result<serde_json::Value, String> {
+    lan_shared::add_current_peer(peer_device_id, peer_name)
+}
+
+/// 局域网大脑共享 —— 删一条白名单条目（**用户显式点的**那一条）。
+#[tauri::command]
+async fn lan_shared_remove(entry_id: String) -> Result<serde_json::Value, String> {
+    lan_shared::remove_entry(entry_id)
+}
+
+/// 局域网大脑共享 —— 扫局域网里的对端大脑。
+#[tauri::command]
+async fn lan_shared_browse(timeout_ms: u64) -> Result<serde_json::Value, String> {
+    lan_shared::browse_peers(timeout_ms).await
 }
 
 /// 导出账号 —— 拿去另一台设备导入。

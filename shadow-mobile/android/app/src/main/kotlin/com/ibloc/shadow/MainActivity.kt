@@ -25,6 +25,7 @@ import com.ibloc.shadow.provision.BleProvisioningService
 import com.ibloc.shadow.audio.UsbAudioRouter
 import java.io.File
 import com.ibloc.shadow.device.DeviceDataBridge
+import com.ibloc.shadow.lan.NetworkIdentityBridge
 import com.ibloc.shadow.media.MediaActionsBridge
 import com.ibloc.shadow.intent.IntentActionBridge
 import java.util.concurrent.ConcurrentHashMap
@@ -857,6 +858,20 @@ class MainActivity : FlutterActivity() {
                     // neuron 的 remote 引擎只认环境变量，而 Android App 进程的
                     // 环境变量由 zygote 决定、宿主注入不了 —— 所以这条通道是
                     // 「手机上跑一个云端模型」唯一的入口。
+                    // 「局域网大脑共享」—— 当前网络身份（SSID / 网段 / 传输类型）。
+                    //
+                    // ⚠️ **走这条既有通道，不新起第二条**（仓内纪律：一个职责一条通道）
+                    //    ⇒ ⇒ 这一格是**纯 Android 事实**（不碰端脑 ⇒ ⇒ 不需要新的
+                    //    JNI 符号 ⇒ ⇒ Rust 那一侧不用动）。
+                    //
+                    // ⚠️ **device_id 那一格给 null** —— 设备身份只有端脑有
+                    //    （`/shadow/v1/identity`）⇒ ⇒ Dart 侧补（同一把钥匙、同一份真相）。
+                    "networkIdentity" -> {
+                        result.success(
+                            NetworkIdentityBridge(applicationContext).identity(this)
+                        )
+                    }
+
                     "setLlmProvider" -> {
                         val baseUrl = call.argument<String>("baseUrl") ?: ""
                         val apiKey = call.argument<String>("apiKey") ?: ""

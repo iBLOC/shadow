@@ -3989,4 +3989,76 @@ class AppLocalizationsEn extends AppLocalizations {
   String legacyImportArchiveDamaged(String reason) {
     return 'Archive is incomplete: $reason';
   }
+
+  @override
+  String get lanSharedTitle => 'LAN brain sharing';
+
+  @override
+  String get lanSharedDesc =>
+      'Share your brain with whitelisted devices on the same network.';
+
+  @override
+  String get lanSharedEnable => 'Allow LAN sharing';
+
+  @override
+  String get lanSharedEnableHint =>
+      'Off by default. When on, only whitelisted devices can use your brain.';
+
+  @override
+  String get lanSharedCurrent => 'Current network';
+
+  @override
+  String lanSharedCurrentWifi(String ssid) {
+    return 'Wi-Fi: $ssid';
+  }
+
+  @override
+  String lanSharedCurrentCidr(String cidr) {
+    return 'Subnet: $cidr';
+  }
+
+  @override
+  String lanSharedCurrentKind(String kind) {
+    return 'Network type: $kind';
+  }
+
+  @override
+  String get lanSharedIdentityUnknown =>
+      'Current network unavailable (the system has not reported it yet)';
+
+  @override
+  String get lanSharedDegraded => 'Degraded';
+
+  @override
+  String get lanSharedNoSsid =>
+      'Wi-Fi name unavailable => judging by subnet only';
+
+  @override
+  String get lanSharedNoCidr => 'Current subnet unavailable => sharing paused';
+
+  @override
+  String get lanSharedCellular => 'On cellular => LAN sharing does not apply';
+
+  @override
+  String get lanSharedPeers => 'Nearby brain devices';
+
+  @override
+  String get lanSharedNoPeers => 'No nearby brain devices found yet.';
+
+  @override
+  String get lanSharedAdd => 'Add to whitelist';
+
+  @override
+  String get lanSharedEntries => 'Whitelisted devices';
+
+  @override
+  String get lanSharedEmpty => 'No whitelisted devices yet.';
+
+  @override
+  String get lanSharedRemove => 'Remove';
+
+  @override
+  String lanSharedEntryDims(String dims) {
+    return 'Requires: $dims';
+  }
 }

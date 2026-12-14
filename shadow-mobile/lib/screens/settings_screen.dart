@@ -18,6 +18,7 @@ import '../widgets/settings/astryx_controls.dart';
 import '../widgets/settings/appearance_section.dart';
 import '../widgets/settings/background_run_settings_group.dart';
 import '../widgets/settings/capability_grants_section.dart';
+import '../widgets/settings/lan_shared_settings_group.dart';
 import '../widgets/settings/legacy_import_section.dart';
 import '../widgets/settings/memory_storage_section.dart';
 import '../widgets/settings/memory_retention_section.dart';
@@ -262,6 +263,24 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
 
+            // ── ③½ 局域网大脑共享 ───────────────────────────────
+            //
+            // ⚠️ **白名单三维（设备 × 网段 × SSID）** —— 用户裁定（2026-12-13）：
+            // 「不使用零信任网络，亦可以允许设备选择白名单设备 和白名单 网段
+            //   wifi网络下 可以看白名单SSID」⇒ ⇒ 这一组**默认关**、**一键**配对、
+            // **没有网段输入框**（用户可能不了解网络基础 ⇒ ⇒ 尽可能自动化）。
+            _Section(
+              children: [
+                SettingsGroup(
+                  title: l10n.lanSharedTitle,
+                  icon: Icons.lan_outlined,
+                  description: l10n.lanSharedDesc,
+                  children: const [
+                    SettingsBlock(children: [LanSharedSettingsGroup()]),
+                  ],
+                ),
+              ],
+            ),
             // ── ④ 记忆 ───────────────────────────────────────────
             //
             // ⚠️ 真相源是端脑配置中心（`hippocampus` 段 / `memory` 段），不是

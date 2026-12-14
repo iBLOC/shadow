@@ -7094,6 +7094,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Archive is incomplete: {reason}'**
   String legacyImportArchiveDamaged(String reason);
+
+  /// No description provided for @lanSharedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN brain sharing'**
+  String get lanSharedTitle;
+
+  /// No description provided for @lanSharedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Share your brain with whitelisted devices on the same network.'**
+  String get lanSharedDesc;
+
+  /// No description provided for @lanSharedEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow LAN sharing'**
+  String get lanSharedEnable;
+
+  /// No description provided for @lanSharedEnableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Off by default. When on, only whitelisted devices can use your brain.'**
+  String get lanSharedEnableHint;
+
+  /// No description provided for @lanSharedCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current network'**
+  String get lanSharedCurrent;
+
+  /// No description provided for @lanSharedCurrentWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi: {ssid}'**
+  String lanSharedCurrentWifi(String ssid);
+
+  /// No description provided for @lanSharedCurrentCidr.
+  ///
+  /// In en, this message translates to:
+  /// **'Subnet: {cidr}'**
+  String lanSharedCurrentCidr(String cidr);
+
+  /// No description provided for @lanSharedCurrentKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Network type: {kind}'**
+  String lanSharedCurrentKind(String kind);
+
+  /// No description provided for @lanSharedIdentityUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Current network unavailable (the system has not reported it yet)'**
+  String get lanSharedIdentityUnknown;
+
+  /// No description provided for @lanSharedDegraded.
+  ///
+  /// In en, this message translates to:
+  /// **'Degraded'**
+  String get lanSharedDegraded;
+
+  /// No description provided for @lanSharedNoSsid.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi name unavailable => judging by subnet only'**
+  String get lanSharedNoSsid;
+
+  /// No description provided for @lanSharedNoCidr.
+  ///
+  /// In en, this message translates to:
+  /// **'Current subnet unavailable => sharing paused'**
+  String get lanSharedNoCidr;
+
+  /// No description provided for @lanSharedCellular.
+  ///
+  /// In en, this message translates to:
+  /// **'On cellular => LAN sharing does not apply'**
+  String get lanSharedCellular;
+
+  /// No description provided for @lanSharedPeers.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearby brain devices'**
+  String get lanSharedPeers;
+
+  /// No description provided for @lanSharedNoPeers.
+  ///
+  /// In en, this message translates to:
+  /// **'No nearby brain devices found yet.'**
+  String get lanSharedNoPeers;
+
+  /// No description provided for @lanSharedAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to whitelist'**
+  String get lanSharedAdd;
+
+  /// No description provided for @lanSharedEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'Whitelisted devices'**
+  String get lanSharedEntries;
+
+  /// No description provided for @lanSharedEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No whitelisted devices yet.'**
+  String get lanSharedEmpty;
+
+  /// No description provided for @lanSharedRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get lanSharedRemove;
+
+  /// No description provided for @lanSharedEntryDims.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires: {dims}'**
+  String lanSharedEntryDims(String dims);
 }
 
 class _AppLocalizationsDelegate
