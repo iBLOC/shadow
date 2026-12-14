@@ -39,6 +39,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import 'app_config_service.dart';
+import 'lan_shared_pairing.dart';
 
 /// 一条白名单条目 —— **一份授权**，不是一把钥匙（里面不许有凭据）。
 class LanSharedEntry {
@@ -251,36 +252,41 @@ class LanSharedService {
   }
 
   /// 加一条（**一键**：条目由 [suggest] 自动生成，用户零输入）。
+  ///
+  /// ⚠️ **原生那一格是持有者**（Kotlin 侧落盘）⇒ ⇒ 这一格调原生 op ⇒ ⇒
+  /// 原生失败**如实抛出去**（不许静默吞掉 ⇒ ⇒ 失败不许长得像成功）。
   Future<LanSharedEntry> addEntry(LanSharedEntry entry) async {
-    final current = table.entries.toList();
-    // 同一条对端**只留一条**（重复的会让「加了没生效」变成玄学）。
-    current.removeWhere((e) => e.peerDeviceId == entry.peerDeviceId);
-    current.add(entry);
-    await saveTable(LanSharedTable(entries: current));
+    final res = await _op('addCurrentPeer', <String, dynamic>{
+      'peerDeviceId': entry.peerDeviceId,
+      'peerName': entry.note,
+    });
+    final entries = _entriesOf(res);
+    await _mirrorTable(entries);
+    for (final item in entries) {
+      if (item.peerDeviceId == entry.peerDeviceId) return item;
+    }
     return entry;
   }
 
   /// 删一条（**用户显式撤销**这一格；换网**不走**这里）。
   Future<void> deleteEntry(String entryId) async {
-    final current = table.entries.where((e) => e.id != entryId).toList();
-    await saveTable(LanSharedTable(entries: current));
+    final res = await _op('remove', <String, dynamic>{'entryId': entryId});
+    await _mirrorTable(_entriesOf(res));
   }
 
-  /// 开关落盘（**默认关** ⇒ 只在开时写）。
-  Future<void> setEnabled(bool value) async {
+  /// 开关（**默认关**）—— **原生那一格是持有者**。
+  ///
+  /// ⚠️ **失败不许长得像成功**（第 0 刀那处「静默吞掉」正是那一跳断掉的元凶）
+  /// ⇒ ⇒ 原生报错 ⇒ ⇒ 原样抛出去（界面说真话）。
+  Future<void> setEnabled(bool value, {String? deviceId}) async {
+    await _op('setEnabled', <String, dynamic>{
+      'enabled': value,
+      if (deviceId != null) 'deviceId': deviceId,
+    });
     await _config.setLanShared(
       enabled: value,
       entries: _config.lanSharedEntries,
     );
-    // 共享面**由原生大脑提供** ⇒ ⇒ 同步告诉它一份（原生那一格还没落地时
-    // ⇒ ⇒ 失败**如实吞掉**，不假装成功、也不崩）。
-    try {
-      await _native('setEnabled', {'enabled': value});
-    } on PlatformException {
-      // ⚠️ 原生那一格还没落地 ⇒ ⇒ 本地状态已经是真的 ⇒ ⇒ 不打扰用户。
-    } on MissingPluginException {
-      // ⚠️ 同上。
-    }
   }
 
   // ── 网络身份 ───────────────────────────────────────────────────────────
@@ -464,11 +470,230 @@ class LanSharedService {
       return const [];
     }
   }
+
+  // ── 第 1 刀：配对面 ＋ 消费面（契约 §6.2 的 op 名单） ──────────────────
+
+  /// **调原生那一格**（**失败一律抛 LanSharedException** ⇒ ⇒ 不许静默吞掉）。
+  Future<Map<String, dynamic>> _op(
+    String op, [
+    Map<String, dynamic> args = const {},
+  ]) async {
+    try {
+      return await _native(op, args);
+    } on PlatformException catch (e) {
+      throw LanSharedException(e.code, e.message ?? '这一格失败了');
+    } on MissingPluginException {
+      throw const LanSharedException(
+        'NATIVE_UNAVAILABLE',
+        '这一格还没接上原生（端脑那一版还没有）',
+      );
+    }
+  }
+
+  /// 白名单表（**原生那一份**）—— 原生侧是唯一的持有者。
+  Future<LanSharedTable> loadTable() async {
+    final res = await _op('list');
+    return LanSharedTable(entries: _entriesOf(res));
+  }
+
+  /// 共享面状态（原生那一份：开关 / 端口 / 本机地址 / 白名单对端）。
+  Future<Map<String, dynamic>> sharedStatus() => _op('status');
+
+  /// 发起配对（生成一次性码，**本地**，不发网络）。
+  Future<Map<String, dynamic>> pairBegin({int? ttlSeconds, String? deviceId}) {
+    return _op('pairBegin', <String, dynamic>{
+      if (ttlSeconds != null) 'ttlSeconds': ttlSeconds,
+      if (deviceId != null) 'deviceId': deviceId,
+    });
+  }
+
+  /// 待确认的认领（**本机这一侧**）。
+  Future<List<LanPairClaim>> pairClaims() async {
+    final res = await _op('pairClaims');
+    final raw = res['claims'] as List? ?? const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => LanPairClaim.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  /// 人工确认 ＋ 能力勾选（**这是「谁能用我的大脑」的唯一人工闸**）。
+  Future<void> pairDecide(
+    String claimId,
+    String decision,
+    LanGrants grants,
+  ) async {
+    await _op('pairDecide', <String, dynamic>{
+      'claimId': claimId,
+      'decision': decision,
+      'grants': grants.toJson(),
+    });
+  }
+
+  /// 已建立的配对（**授权表** —— 不含凭据）。
+  Future<List<LanPairGrant>> pairList() async {
+    final res = await _op('pairList');
+    final raw = res['grants'] as List? ?? const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => LanPairGrant.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  /// 吊销一把配对（**立即生效**，不等 TTL）。
+  Future<void> pairRevoke(String pairId) async {
+    await _op('pairRevoke', <String, dynamic>{'pairId': pairId});
+  }
+
+  /// **消费侧**：拿码去对端认领（认领 ⇒ 轮询 ⇒ 取票 ⇒ **原生侧落盘**）。
+  Future<Map<String, dynamic>> pairClaim({
+    required String host,
+    required int port,
+    required String code,
+    required String deviceId,
+    String? deviceName,
+    List<String> requested = const <String>[],
+  }) {
+    return _op('pairClaim', <String, dynamic>{
+      'host': host,
+      'port': port,
+      'code': code,
+      'deviceId': deviceId,
+      if (deviceName != null) 'deviceName': deviceName,
+      'requested': requested,
+    });
+  }
+
+  /// 本机存着的对端票据（**不含那把密钥** —— 密钥在 Keystore 里）。
+  Future<List<LanPairTicket>> pairTicketList() async {
+    final res = await _op('pairTicketList');
+    final raw = res['tickets'] as List? ?? const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => LanPairTicket.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  /// 忘掉本机这一边的票据（**连密钥一起删**）。
+  Future<void> pairTicketDelete(String pairId) async {
+    await _op('pairTicketDelete', <String, dynamic>{'pairId': pairId});
+  }
+
+  /// 本机落的审计（**只读、只读本机自己落的**）。
+  Future<List<LanAuditRecord>> pairAudit({int limit = 100}) async {
+    final res = await _op('pairAudit', <String, dynamic>{'limit': limit});
+    final raw = res['records'] as List? ?? const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => LanAuditRecord.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  /// **消费侧请求客户端** —— 带每配对密钥、签名串、时间窗与 nonce 调对端。
+  ///
+  /// ⚠️ 签名那一格住在**原生侧**（Kotlin 那一份）⇒ ⇒ Dart 侧**不重复实现**
+  /// 签名（一份实现 —— 契约 §6.1 的那条纪律）。
+  /// **query** 与 **timestamp** —— 契约 §3.5 的签名字符串里那两段。
+  ///
+  /// ⚠️ **query 必须进签名**（否则「改 query 不改 body」就能绕过）⇒ ⇒ 传下去
+  ///   ⇒ ⇒ 原生那一格把 query 算进签名串 ＋ 算进请求 URL（两边逐字一致）。
+  /// ⚠️ **timestamp 是请求发起的那一刻**（不是复用旧的）⇒ ⇒ 原生那一格
+  ///   会拿它对 120 秒窗口（契约 §3.6）判一次，落在窗外就说真话。
+  Future<LanInferResult> peerInfer({
+    required String peerDeviceId,
+    required String capability,
+    required Map<String, dynamic> body,
+    Map<String, List<String>>? query,
+    int? timestamp,
+  }) async {
+    final res = await _op('peerInfer', <String, dynamic>{
+      'peerDeviceId': peerDeviceId,
+      'capability': capability,
+      'body': body,
+      'query': ?query,
+      'timestamp': ?timestamp,
+    });
+    final raw = res['result'];
+    if (raw is Map) {
+      return LanInferResult.fromJson(Map<String, dynamic>.from(raw));
+    }
+    final reason = (res['reason'] as String?) ?? 'peer_denied';
+    throw LanSharedException(
+      reason,
+      lanReasonText(reason, (res['error'] as String?) ?? '对端拒绝了这次调用'),
+    );
+  }
+
+  /// 把原生那份白名单表解析成条目。
+  List<LanSharedEntry> _entriesOf(Map<String, dynamic> res) {
+    final raw = res['entries'] as List? ?? const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => LanSharedEntry.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  /// 把原生那份表**镜像**回本地配置（**配置导出那一格要看得见**）。
+  Future<void> _mirrorTable(List<LanSharedEntry> entries) async {
+    await _config.setLanShared(
+      enabled: enabled,
+      entries: entries.map((e) => e.toJson()).toList(),
+    );
+  }
+}
+
+/// 局域网共享那一族的**失败**（**带机器代号 ＋ 中文原因**）。
+///
+/// ⚠️ 契约 §4.4 的两格形状 ⇒ ⇒ 界面能分清「哪一格失败、为什么」。
+class LanSharedException implements Exception {
+  /// 机器代号（契约 §4.4 那些 reason）。
+  final String code;
+
+  /// 中文原因（**人看的那一格**）。
+  final String message;
+
+  const LanSharedException(this.code, this.message);
+
+  @override
+  String toString() => 'LanSharedException(' + code + '): ' + message;
 }
 
 /// **网段包含**判定 —— **掩码比较**（前缀相同 ⇒ 同网段）。
 ///
 /// ⚠️ 只认 IPv4（`a.b.c.d/len`）⇒ ⇒ 解析不出来就返回 false（**不放行**）。
+
+/// **对端拒绝的原因 ⇒ 人能读的一句话**（契约 §4.4 的两格形状）。
+///
+/// ⚠️ **不许让用户看到裸 403** ⇒ ⇒ 已知 reason 一律映射成中文
+/// （`identity_unavailable` 那几枚是契约 §4.4 A 组里的既有码）；
+/// 未知 reason 才退回对端给的那句 error。
+String lanReasonText(String reason, String fallback) {
+  switch (reason) {
+    case 'identity_unavailable':
+      return '对方读不到当前网络身份（读不到 Wi-Fi 名称或网段）';
+    case 'capability_not_granted':
+      return '这项能力没有授权给对端';
+    case 'capability_unavailable':
+      return '对方此刻不服务这项能力';
+    case 'timestamp_out_of_window':
+      return '双方时钟差太大（超过 120 秒）';
+    case 'replayed_nonce':
+      return '这个请求被当成重放拒绝了（请重试）';
+    case 'pair_revoked':
+      return '这一把配对已被撤销';
+    case 'pair_expired':
+      return '这一把配对已过期';
+    case 'pair_not_found':
+      return '对方没有这一把配对';
+    case 'no_entry':
+    case 'cidr_mismatch':
+    case 'ssid_mismatch':
+      return '当前网络不在共享白名单';
+    default:
+      return fallback;
+  }
+}
+
 bool cidrContains(String network, String address) {
   final net = _parseCidr(network);
   final addr = _parseCidr(address);

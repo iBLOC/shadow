@@ -4061,4 +4061,112 @@ class AppLocalizationsEn extends AppLocalizations {
   String lanSharedEntryDims(String dims) {
     return 'Requires: $dims';
   }
+
+  @override
+  String get lanPairTitle => 'LAN pairing';
+
+  @override
+  String get lanPairTitleHint =>
+      'Start a pairing, enter a code, approve or refuse, check status, revoke.';
+
+  @override
+  String get lanPairProviderTitle => 'I provide (peers connect to me)';
+
+  @override
+  String get lanPairConsumerTitle => 'I consume (I connect to a peer)';
+
+  @override
+  String get lanPairAddress => 'This device address';
+
+  @override
+  String get lanPairBegin => 'Generate a pairing code';
+
+  @override
+  String get lanPairCodeHint =>
+      'Give this code to the peer in person (out of band)';
+
+  @override
+  String get lanPairCode => 'Pairing code';
+
+  @override
+  String get lanPairClaims => 'Pending requests';
+
+  @override
+  String get lanPairNoPending => 'No pending requests';
+
+  @override
+  String get lanPairCapabilities => 'What to share';
+
+  @override
+  String get lanPairTierInference => 'Model inference';
+
+  @override
+  String get lanPairTierFiles => 'Model file distribution';
+
+  @override
+  String get lanPairTierMemory => 'Memory area';
+
+  @override
+  String get lanPairTierAgents => 'Per-agent';
+
+  @override
+  String get lanPairTierPending => 'Not available in this cut (blade 3)';
+
+  @override
+  String get lanPairMemoryReadOnly => 'Memory is read-only in v1';
+
+  @override
+  String get lanPairApprove => 'Approve';
+
+  @override
+  String get lanPairDeny => 'Refuse';
+
+  @override
+  String get lanPairGrants => 'Established pairings';
+
+  @override
+  String get lanPairEmptyGrants => 'No pairings yet';
+
+  @override
+  String get lanPairHost => 'Peer address';
+
+  @override
+  String get lanPairPort => 'Port';
+
+  @override
+  String get lanPairChoosePeer => 'Pick a peer';
+
+  @override
+  String get lanPairEnterCode => 'Enter pairing code';
+
+  @override
+  String get lanPairClaim => 'Connect';
+
+  @override
+  String get lanPairTickets => 'Connected peers';
+
+  @override
+  String get lanPairNoTickets => 'No connected peers yet';
+
+  @override
+  String get lanPairAudit => 'Audit log';
+
+  @override
+  String get lanPairNoAudit => 'No audit records yet';
+
+  @override
+  String lanPairClaimState(String state) {
+    return 'Status: $state';
+  }
+
+  @override
+  String get lanPairReserved => 'Not available in this release (reserved)';
+
+  @override
+  String get lanPairIdentityUnavailable =>
+      'Current network identity unavailable';
+
+  @override
+  String get lanPairIdentityUnavailableHint =>
+      'The Wi-Fi name cannot be read (Android 12 and below need the location permission) => peers whose whitelist entry requires the Wi-Fi name cannot connect; make the entry subnet-only instead.';
 }

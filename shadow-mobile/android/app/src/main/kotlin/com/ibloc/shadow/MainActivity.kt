@@ -25,6 +25,7 @@ import com.ibloc.shadow.provision.BleProvisioningService
 import com.ibloc.shadow.audio.UsbAudioRouter
 import java.io.File
 import com.ibloc.shadow.device.DeviceDataBridge
+import com.ibloc.shadow.lan.LanSharedBridge
 import com.ibloc.shadow.lan.NetworkIdentityBridge
 import com.ibloc.shadow.media.MediaActionsBridge
 import com.ibloc.shadow.intent.IntentActionBridge
@@ -79,6 +80,9 @@ class MainActivity : FlutterActivity() {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     
     private var nsdManager: NsdManager? = null
+
+    /// 「局域网大脑共享」那一跳的桥（第 1 刀）—— **惰性建** ⇒ ⇒ 不拖冷启。
+    private var lanSharedBridge: LanSharedBridge? = null
     private val discoveredServices = ConcurrentHashMap<String, NsdServiceInfo>()
     
     private var ttsManager: TtsManager? = null
@@ -695,6 +699,43 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    /// 「局域网大脑共享」那一跳的桥（**惰性建** ⇒ ⇒ 不拖冷启）。
+    private fun lanSharedBridge(): LanSharedBridge {
+        val existing = lanSharedBridge
+        if (existing != null) return existing
+        val created = LanSharedBridge(
+            applicationContext,
+            NetworkIdentityBridge(applicationContext),
+        ) { serviceType, timeoutMs -> browseMdnsBlocking(serviceType, timeoutMs) }
+        lanSharedBridge = created
+        return created
+    }
+
+    /// 扫局域网（**复用既有那条 mDNS 栈** ⇒ ⇒ 不另起一套 DNS-SD 实现）。
+    ///
+    /// ⚠️ 这条跑在**后台线程**上（共享面那一跳不许占主线程）⇒ ⇒ 用闩锁等它回来。
+    private fun browseMdnsBlocking(serviceType: String, timeoutMs: Int): List<Map<String, Any?>> {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val holder = arrayOfNulls<List<Map<String, Any>>>(1)
+        discoverMdnsServices(serviceType, timeoutMs, object : MethodChannel.Result {
+            override fun success(value: Any?) {
+                @Suppress("UNCHECKED_CAST")
+                holder[0] = value as? List<Map<String, Any>> ?: emptyList()
+                latch.countDown()
+            }
+
+            override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
+                latch.countDown()
+            }
+
+            override fun notImplemented() {
+                latch.countDown()
+            }
+        })
+        latch.await(timeoutMs.toLong() + 2000L, java.util.concurrent.TimeUnit.MILLISECONDS)
+        return holder[0] ?: emptyList()
+    }
+
     private fun discoverMdnsServices(serviceType: String, timeout: Int, result: MethodChannel.Result) {
         val manager = nsdManager
         if (manager == null) {
@@ -866,6 +907,16 @@ class MainActivity : FlutterActivity() {
                     //
                     // ⚠️ **device_id 那一格给 null** —— 设备身份只有端脑有
                     //    （`/shadow/v1/identity`）⇒ ⇒ Dart 侧补（同一把钥匙、同一份真相）。
+                    // 「局域网大脑共享」（第 1 刀）—— **配对面 + 消费面**。
+                    //
+                    // ⚠️ **走这条既有通道，不新起第二条**（仓内纪律：一个职责一条通道）
+                    //    ⇒ ⇒ 方法名 `lanShared`，**op 在载荷里**（契约 §6.2 那张名单）。
+                    //    ⇒ ⇒ 第 0 刀断掉的那一跳（Kotlin 侧零分支 ⇒ 一调就
+                    //    MissingPluginException ⇒ 而 Dart 侧把失败静默吞掉）**在这一格补上**。
+                    "lanShared" -> {
+                        lanSharedBridge().handle(call, result)
+                    }
+
                     "networkIdentity" -> {
                         result.success(
                             NetworkIdentityBridge(applicationContext).identity(this)

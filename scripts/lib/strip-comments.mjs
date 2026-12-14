@@ -98,7 +98,7 @@ function copyTemplate(src, start, emit) {
  *   `nested` = 块注释可嵌套（Rust）；`rust` = 按 Rust 的词法规则处理引号。
  * @returns {string} 注释被抹成空格后的代码（长度与行数不变）
  */
-export function stripComments(src, { nested, rust }) {
+export function stripComments(src, { nested, rust, mobile }) {
   let out = '';
   let i = 0;
   const n = src.length;
@@ -148,6 +148,19 @@ export function stripComments(src, { nested, rust }) {
         continue;
       }
     }
+    if (mobile && ch === '"' && src[i + 1] === '"' && src[i + 2] === '"') {
+      // ⚠️ **三引号字符串**（Dart 的 '''…''' ＝ 多行字符串；Kotlin 的 """…""" ＝ 原生字符串）
+      //    ⇒ ⇒ 里面的 // 不是注释 ⇒ ⇒ 整段原样拷走。
+      out += '"""';
+      i += 3;
+      while (i < n) {
+        if (src[i] === '\\') { out += src.slice(i, i + 2); i += 2; continue; }
+        if (src[i] === '"' && src[i + 1] === '"' && src[i + 2] === '"') { out += '"""'; i += 3; break; }
+        out += src[i] === '\n' ? '\n' : src[i];
+        i++;
+      }
+      continue;
+    }
     if (ch === '"') {
       // 字符串字面量：原样保留，但**跳过**里面的注释符号
       out += ch;
@@ -176,6 +189,18 @@ export function stripComments(src, { nested, rust }) {
       // 内容原样保留（`copyTemplate`）；`${…}` 插值里是代码 ⇒ 注释照旧剥。
       // ⚠️ `rust` 时反引号不是字符串记号 ⇒ 不进这一站（Rust 行为逐字不变）。
       i = copyTemplate(src, i, (s) => { out += s; });
+      continue;
+    }
+    if (mobile && ch === "'" && src[i + 1] === "'" && src[i + 2] === "'") {
+      // ⚠️ Dart 的 '''…'''（多行字符串）⇒ ⇒ 里面的 // 不是注释。
+      out += "'''";
+      i += 3;
+      while (i < n) {
+        if (src[i] === '\\') { out += src.slice(i, i + 2); i += 2; continue; }
+        if (src[i] === "'" && src[i + 1] === "'" && src[i + 2] === "'") { out += "'''"; i += 3; break; }
+        out += src[i] === '\n' ? '\n' : src[i];
+        i++;
+      }
       continue;
     }
     if (ch === "'") {

@@ -2266,5 +2266,46 @@
         "type": "String"
       }
     }
-  }
+  },
+  "lanPairTitle": "局域网配对",
+  "lanPairTitleHint": "发起配对、输入配对码、确认或拒绝、查看状态、吊销。",
+  "lanPairProviderTitle": "我提供（对端来连我）",
+  "lanPairConsumerTitle": "我消费（我去连对端）",
+  "lanPairAddress": "本机地址",
+  "lanPairBegin": "生成配对码",
+  "lanPairCodeHint": "把这枚码当面给对端（带外走，不进网络）",
+  "lanPairCode": "配对码",
+  "lanPairClaims": "待确认的连接",
+  "lanPairNoPending": "还没有待确认的连接",
+  "lanPairCapabilities": "给什么能力",
+  "lanPairTierInference": "模型推理",
+  "lanPairTierFiles": "模型文件分发",
+  "lanPairTierMemory": "记忆区",
+  "lanPairTierAgents": "逐个 agent",
+  "lanPairTierPending": "这一刀还没通（第 3 刀）",
+  "lanPairMemoryReadOnly": "记忆区 v1 只给读",
+  "lanPairApprove": "允许",
+  "lanPairDeny": "拒绝",
+  "lanPairGrants": "已建立的配对",
+  "lanPairEmptyGrants": "还没有建立的配对",
+  "lanPairHost": "对端地址",
+  "lanPairPort": "端口",
+  "lanPairChoosePeer": "选一个对端",
+  "lanPairEnterCode": "输入配对码",
+  "lanPairClaim": "发起连接",
+  "lanPairTickets": "已连接的对端",
+  "lanPairNoTickets": "还没有连上的对端",
+  "lanPairAudit": "审计记录",
+  "lanPairNoAudit": "还没有审计记录",
+  "lanPairClaimState": "状态：{state}",
+  "@lanPairClaimState": {
+    "placeholders": {
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "lanPairReserved": "本刀还没通（留位）",
+  "lanPairIdentityUnavailable": "当前网络身份不可用",
+  "lanPairIdentityUnavailableHint": "读不到 Wi-Fi 名称（Android 12 及以下需要位置权限）⇒ 白名单里含 Wi-Fi 名称的对端连不上；可把条目改成只按网段判定。"
 }
