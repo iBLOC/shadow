@@ -26,21 +26,19 @@
  *
  * ## 覆盖面与分工（**判据对象在哪一仓 ⇒ ⇒ 那一仓的闸负责它**）
  *
- * ⚠️ **契约 §8 那 55 条不是「一把闸读完」** ⇒ ⇒ 按「判据对象所在仓」分：
+ * ⚠️ **契约 id 空间（E1–E12／F1–F9／G1–G4）由 shadow 仓那把闸执行** ⇒ ⇒ 按「判据对象在哪一仓」分：
  *
- * | 契约判据 | 判据对象 | 归属闸 | 本闸这一侧的 id |
+ * | 判据族 | 判据对象 | 归属闸 | id |
  * |---|---|---|---|
  * | A1–A8／B1–B6／C1–C9／D1–D7（30 条） | **跨仓同形**（大脑仓 ＋ 桌面端 ＋ 移动端三处必须逐字同形） | **本闸** | 同名 |
- * | 契约 §8 的 **25 条新判据** ＝ **E1–E12（12）＋ F1–F9（9）＋ G1–G4（4）** | —— | —— | —— |
- * | 其中 **E＋F（21 条）** | 大脑仓 `src/lan_shared/**` ＋ `src/mds_discovery/advertise.rs` | **大脑仓闸** `scripts/check-lan-shared-inference.mjs`（**提交态 `4079a3d` 那边 `RULE_COUNT = 22`**：E1–E12 ＋ F1–F9 ＋ G5 ⇒ ⇒ **在飞未提交的工作树已改成 27**（E1–E12 ＋ F1–F9 ＋ X1–X6）⇒ ⇒ **两表不同步 ⇒ ⇒ 登记在父仓台账，待它落定后同步**） | 本闸**不重复**那 21 条 |
- * | 其中 **G1–G4（4 条）** | 桌面 `src-tauri/src/lib.rs` ＋ `src/lib/lanSharedClient.ts` ＋ 移动端 Dart／Kotlin | **本闸** | `MG1`（＝G1）／`MG2`／`MG3`／`MG4` |
- * | 本闸的 **M 族 18 条** | 移动端 Kotlin／Dart ＋ 桌面 TS | **本闸** | ＝ 契约 E／F／G 那些主张在**移动端／桌面那一侧**的可验证形状（镜像）⇒ ⇒ **不声明覆盖契约那 25 条** |
+ * | 契约 §8 的 **25 条新判据** ＝ **E1–E12（12）＋ F1–F9（9）＋ G1–G4（4）** | 大脑仓侧（E＋F 21 条）＋本仓两端调用面（G1–G4） | **shadow 仓那把闸**（契约 id 版：`--brain` 跨仓读大脑仓源判 E＋F，G1–G4 本仓判） | E／F／G |
+ * | 本闸的 **M 族 18 条** | 移动端 Kotlin／Dart ＋ 桌面 TS | **本闸** | ME／MF／MG／MS／MC（**全带 `M` 前缀 ⇒ ⇒ 与契约 id 不冲突**） |
  *
- * ⇒ ⇒ **本闸 `RULE_COUNT = 53`**；大脑仓闸 **提交态 `4079a3d` 的 `RULE_COUNT = 22`**（它自己那一份）⇒ ⇒
- * ⇒ ⇒ **两闸的 id 不重叠**（本闸移动端那一族一律带 `M` 前缀）⇒ ⇒
- * ⇒ ⇒ 「两条闸各持半套又互相声称达标」这件事**在 id 上就堵死**了。
- * ⇒ ⇒ ⚠️ 契约 §8.1 的分工表要同步这一份（契约工作树只读 ⇒ ⇒ 先登记在父仓
- * ⇒ ⇒ AGENTS.md 本条 ＋ 本文件这一段 ⇒ ⇒ 回写契约那一刀待 Bunny 拍板）。
+ * ⇒ ⇒ **本闸 `RULE_COUNT = 53`**（这一支这一把）⇒ ⇒ **本闸不声称「覆盖契约那 25 条」**
+ * ⇒ ⇒ ⇒ 它声称的是：**M 族 ＝ 移动端／桌面客户端面镜像覆盖**；契约 id 空间由 shadow 仓那把闸执行。
+ * ⇒ ⇒ **大脑仓闸** `scripts/check-lan-shared-inference.mjs` **改用自有命名空间**（在飞工作树＝`X1–X6`）
+ * ⇒ ⇒ ⇒ **不再占契约 id** ⇒ ⇒ ⇒ 两把闸的 id 集**不重叠** ⇒ ⇒ 「两条闸各持半套又互相声称达标」这件事**在 id 上就堵死**了。
+ * ⇒ ⇒ ⚠️ **两条支改的是同一个文件** ⇒ ⇒ 合线时那把闸要**合成一把**（契约 id 集 ＋ M 族 ＋ 两边的变异／探针）⇒ ⇒ **条数要重数** ⇒ ⇒ 详见父仓 AGENTS.md 本条 ④❸。
  *
  * ## 读哪些源
  *
@@ -1747,7 +1745,7 @@ function goodSources() {
   s.dartLan += NL + "String lanReasonText(String reason, String fallback) { if (reason == 'identity_unavailable') { return '对方读不到当前网络身份'; } return fallback; }";
   s.arbZh = '{"lanPairClaimState": "状态：{state}", "lanPairIdentityUnavailable": "当前网络身份不可用"}';
   s.arbEn = '{"lanPairClaimState": "Status: {state}", "lanPairIdentityUnavailable": "Current network identity unavailable"}';
-  s.gateSelf = '覆盖面与分工 大脑仓闸 scripts/check-lan-shared-inference.mjs RULE_COUNT = 25';
+  s.gateSelf = '覆盖面与分工 大脑仓闸 scripts/check-lan-shared-inference.mjs RULE_COUNT = 53';
   // ⚠️ **代码视图**（判据吃的是视图 ⇒ ⇒ 这里必须一起算出来）。
   s.kotlinLanCode = stripMobile(s.kotlinLan);
   s.dartPairingCode = stripMobile(s.dartPairing);
