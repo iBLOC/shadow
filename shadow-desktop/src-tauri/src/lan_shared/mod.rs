@@ -22,11 +22,20 @@
 //! ⇒ ⇒ 桌面端启动时**不广播**、**不开**共享面 ⇒ ⇒ 局域网里看不到这台机器
 //! ⇒ ⇒ 只有用户**显式开启**之后，共享面才起来、自报才开始。
 
+pub mod audit;
+pub mod bridge;
+pub mod capability;
+pub mod client;
+pub mod credential;
 pub mod face;
 pub mod identity;
 pub mod net_probe;
+pub mod pairing;
 pub mod table;
+pub mod tickets;
 
+pub use encephalon::lan_shared::AuditRecord;
+pub use capability::route_table;
 pub use face::{SharedFaceManager, SharedFaceSnapshot};
 pub use identity::{
     NetworkIdentitySnapshot, SharedFaceIdentityProvider, WindowsNetworkIdentityProvider,
@@ -170,7 +179,7 @@ fn stop_shared_face() {
 }
 
 /// mDNS 实例名（**这台机器**在那张局域网里的名字）。
-fn instance_name() -> String {
+pub fn instance_name() -> String {
     let id = identity_provider().device_id();
     let short: String = id.chars().take(8).collect();
     if short.is_empty() {
@@ -194,9 +203,13 @@ pub async fn browse_peers(timeout_ms: u64) -> Result<serde_json::Value, String> 
                 .get("device_id")
                 .cloned()
                 .or_else(|| s.txt_records.get("deviceId").cloned());
+            // ⚠️ **能力摘要在 TXT 里的键是 `caps`**（契约 §6.3 ④ ＋ 大脑仓
+            //    `advertise.rs` 的 `txt.insert("caps", ...)`）⇒ ⇒ 先读它，
+            //    再退回旧键名（老版本自报过的那一个）。
             let capabilities = s
                 .txt_records
-                .get("capabilities")
+                .get("caps")
+                .or_else(|| s.txt_records.get("capabilities"))
                 .map(|raw| {
                     raw.split(',')
                         .map(|c| c.trim().to_string())
@@ -213,17 +226,126 @@ pub async fn browse_peers(timeout_ms: u64) -> Result<serde_json::Value, String> 
             })
         })
         .collect();
+    // ⚠️ **地址簿**（本端自用）—— ⇒ ⇒ 消费侧才知道该往哪个地址发请求。
+    //    顺带把 mDNS 自报的能力摘要**过滤**一遍：没有路由的那一档不许出现。
+    let store = tickets::ConsumerStore::from_data_root();
+    for peer in &peers {
+        let Some(device_id) = peer.get("device_id").and_then(|v| v.as_str()) else {
+            continue;
+        };
+        let _ = store.remember_peer(&tickets::PeerAddress {
+            device_id: device_id.to_string(),
+            name: peer.get("name").and_then(|v| v.as_str()).map(|s| s.to_string()),
+            host: peer.get("host").and_then(|v| v.as_str()).unwrap_or_default().to_string(),
+            port: peer.get("port").and_then(|v| v.as_u64()).unwrap_or(0) as u16,
+        });
+    }
     Ok(serde_json::Value::Array(peers))
+}
+
+// ── 第 1 刀：配对 ＋ 能力项授权 ＋ 消费侧请求客户端 ──────────────────────
+//
+// ⚠️ **命令名与 JSON 键名逐字照契约 §6.1／§6.3** ⇒ ⇒ 前端那一份
+//    （`lanSharedClient.ts`）与桌面端这一份**不许各写一套**。
+//
+// ⚠️ **契约 §6.1 只列了 6 条**，本端多出 3 条（`lan_shared_pair_claim`／
+//    `lan_shared_audit_list`／`lan_shared_capabilities`）—— 理由见交付报告：
+//   ❶ §2.3 步 2 与 §2.5 步 4 是**消费侧**的动作，§6.1 的清单里**没有**对应的
+//      入口 ⇒ ⇒ 桌面端要当使用方，就**必须**有一条「认领并等票据」的命令。
+//   ❷ §5.3 要求「提供一个只读查询」⇒ ⇒ 本端给的是 `lan_shared_audit_list`。
+//   ❸ §4.2 要求能力词表**与大脑仓同源** ⇒ ⇒ 本端给的是
+//      `lan_shared_capabilities`（界面从它拿词表，不在前端硬编码）。
+
+/// **生成一次性码**（契约 §2.2）—— 本地生成，**不发网络**。
+pub fn pair_begin(ttl_seconds: Option<u64>) -> Result<serde_json::Value, String> {
+    Ok(pairing::pair_begin(ttl_seconds))
+}
+
+/// **本机待确认的认领**（契约 §2.4）。
+pub fn pair_claims() -> Result<serde_json::Value, String> {
+    Ok(pairing::pending_claims())
+}
+
+/// **人工确认 ＋ 能力勾选**（契约 §2.4）。
+///
+/// ⚠️ `decision` **只允许** `"approve"` 或 `"deny"`；`approve` 时
+/// `grants` **必填**（缺 ⇒ Err，**不许默认全开**）。
+pub fn pair_decide(
+    claim_id: String,
+    decision: String,
+    grants: Option<serde_json::Value>,
+) -> Result<(), String> {
+    let parsed: Option<pairing::Grants> = match grants {
+        Some(v) => Some(serde_json::from_value(v).map_err(|e| format!("能力项形状不对: {e}"))?),
+        None => None,
+    };
+    pairing::decide(&claim_id, &decision, parsed)
+}
+
+/// **已建立的配对**（提供方那一侧的授权表，契约 §6.3 ⑥）。
+pub fn pair_list() -> Result<serde_json::Value, String> {
+    Ok(pairing::list_grants())
+}
+
+/// **吊销一把配对**（契约 §3.3）—— **立即生效**。
+pub fn pair_revoke(pair_id: String) -> Result<(), String> {
+    pairing::revoke(&pair_id)
+}
+
+/// **消费侧：认领并等票据**（契约 §2.3 步 2 ＋ §2.5 步 4）。
+pub async fn pair_claim(
+    peer_device_id: String,
+    code: String,
+) -> Result<serde_json::Value, String> {
+    let store = tickets::ConsumerStore::from_data_root();
+    let peer = store
+        .peer_address(&peer_device_id)
+        .ok_or_else(|| format!("找不到那台对端的地址（{peer_device_id}）⇒ ⇒ 先扫一次局域网"))?;
+    // ⚠️ **requested 带上本端支持的能力词** ⇒ ⇒ A 侧看得见「对方要什么」
+    //    （契约 §2.3：requested 只是请求，不是授权）。
+    let requested = capability::servable_words();
+    let outcome = client::claim_pair(&store, &peer, &code, requested).await?;
+    serde_json::to_value(outcome).map_err(|e| format!("序列化失败: {e}"))
+}
+
+/// **消费侧：调用对端的共享推理**（契约 §6.4）—— **带五枚头 ＋ 签名串**。
+pub async fn peer_infer(
+    peer_device_id: String,
+    capability: String,
+    body: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    let store = tickets::ConsumerStore::from_data_root();
+    client::peer_infer(&store, &peer_device_id, &capability, &body).await
+}
+
+/// **审计的只读查询**（契约 §5.3）—— 只返回本机自己落的、不含凭据的行。
+pub fn audit_list(limit: u64) -> Result<serde_json::Value, String> {
+    let rows = audit::recent(limit.clamp(1, 1000) as usize);
+    serde_json::to_value(rows).map_err(|e| format!("序列化失败: {e}"))
+}
+
+/// **能力项词表 ＋ 路由映射**（契约 §4.2）—— 界面从这一份取，**不在前端硬编码**。
+pub fn capabilities() -> Result<serde_json::Value, String> {
+    Ok(serde_json::json!({
+        "capabilities": capability::route_table(),
+        // ⚠️ **「本机真能服务」的那一份** ⇒ ⇒ 界面按它收敛可勾选集合。
+        "served": capability::servable_words(),
+        "memory_modes": capability::MEMORY_MODES_V1,
+        "routes": {
+            "infer": capability::SHARED_ROUTE_INFER,
+            "pair_claim": capability::SHARED_ROUTE_PAIR_CLAIM,
+            "pair_claim_poll": capability::SHARED_ROUTE_PAIR_CLAIM_POLL,
+        },
+    }))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use encephalon::lan_shared::AuthTable;
 
     /// 共享面那一族的地基路由（**大脑仓那一侧提供**）。
     const SHARED_STATUS_PATH: &str = "/lan/status";
-    /// 对端 device.id 放在这个头里（**大脑仓那一侧读**）。
-    const PEER_DEVICE_HEADER: &str = "x-shadow-device-id";
 
     #[test]
     fn the_brain_face_is_still_loopback_and_port_zero() {
@@ -244,12 +366,92 @@ mod tests {
         );
     }
 
-    /// **白名单满足 ⇒ 放行** ＋ **白名单不满足 ⇒ 拒绝**（真跑）。
+    /// **建一把已批准的配对**（走大脑仓那台状态机）⇒ ⇒ 拿到 (pair_id, 密钥)。
+    fn approved_pair(
+        pairs: &encephalon::lan_shared::PairStore,
+        device_id: &str,
+    ) -> (String, String) {
+        use encephalon::lan_shared::Grants;
+        let begin = pairs.pair_begin(None);
+        let claim = pairs
+            .claim(
+                &begin.code,
+                device_id,
+                Some("peer".to_string()),
+                vec!["llm".to_string()],
+            )
+            .expect("认领必须成功");
+        pairs
+            .decide(&claim.claim_id, "approve", Some(Grants::with_inference(&["llm"])))
+            .expect("批准必须成功");
+        // ⚠️ **不碰 `claim_status`** —— 大脑仓那一侧在飞面改了它的签名
+        //    （加了「认领凭据」那一参）⇒ ⇒ 本端改走**两版都在**的那两处
+        //    （`list()` 授权表 ＋ `tickets()` 票据）⇒ ⇒ 跨仓签名漂移打不断本端。
+        let pair_id = pairs
+            .list()
+            .into_iter()
+            .find(|g| g.peer_device_id == device_id)
+            .map(|g| g.pair_id)
+            .expect("批准后授权表里必须有这一行");
+        let ticket = pairs
+            .tickets()
+            .into_iter()
+            .find(|t| t.pair_id == pair_id)
+            .expect("批准后必须有票据");
+        (ticket.pair_id, ticket.pair_secret)
+    }
+
+    /// **造一枚带签名的请求头**（契约 §3.4 五枚头 ＋ §3.5 九段签名）。
     ///
-    /// ⚠️ 这两条走的是**产品那条路**：真起一张共享面、真发一个请求。
+    /// ⚠️ **签名由桌面端的凭据层造**（转调大脑仓那一份）⇒ ⇒ 这一条同时证明
+    ///    「桌面端签的凭据 ⇒ 大脑仓的闸认」（契约 §6.1「一处实现」）。
+    fn credential_headers(
+        method: &str,
+        path: &str,
+        body: &[u8],
+        pair: &(String, String),
+        device_id: &str,
+    ) -> reqwest::header::HeaderMap {
+        let timestamp = credential::now_unix().to_string();
+        let nonce = credential::generate_nonce();
+        let canonical = credential::canonical_string(
+            method,
+            path,
+            "",
+            &credential::body_sha256_hex(body),
+            &timestamp,
+            &nonce,
+            &pair.0,
+            device_id,
+        );
+        let signature =
+            credential::sign_request(&pair.1, &canonical).expect("有密钥 ⇒ 签得出");
+        let mut headers = reqwest::header::HeaderMap::new();
+        let fields = [
+            (credential::HEADER_DEVICE_ID, device_id.to_string()),
+            (credential::HEADER_PAIR_ID, pair.0.clone()),
+            (credential::HEADER_TIMESTAMP, timestamp),
+            (credential::HEADER_NONCE, nonce),
+            (credential::HEADER_PAIR_SIG, signature),
+        ];
+        for (name, value) in fields {
+            headers.insert(
+                reqwest::header::HeaderName::from_bytes(name.as_bytes()).expect("头名合法"),
+                reqwest::header::HeaderValue::from_str(&value).expect("头值合法"),
+            );
+        }
+        headers
+    }
+
+    /// **白名单满足 ⇒ 放行** ＋ **白名单不满足 ⇒ 拒绝**（真跑，真凭据）。
+    ///
+    /// ⚠️ **第 1 刀的口径变了**：门＝身份 ＋ **凭据** ＋ 白名单三维
+    ///    ⇒ ⇒ 只带一枚设备头**不再放行**（那是第 0 刀的口径）。
+    /// ⇒ ⇒ 这一条必须**带真签名**走一遍 ⇒ ⇒ 顺带证明
+    ///    「桌面端签的凭据 ⇒ 大脑仓那一侧的闸认」。
     #[tokio::test]
     async fn whitelist_satisfied_is_allowed_and_unknown_peer_is_denied() {
-        use encephalon::lan_shared::AuthTable;
+        use encephalon::lan_shared::{AuditLog, NonceCache, PairStore, SecretStore};
 
         // 对端身份＝本机的网络身份（SSID／网段拿不到就只按 device 维判）。
         let identity = identity_provider()
@@ -263,9 +465,22 @@ mod tests {
             .entries
             .push(table.suggest_entry("peer-allowed", &identity));
 
-        let handle = encephalon::lan_shared::start_shared_face(
-            table,
-            std::sync::Arc::new(SharedFaceIdentityProvider::new(identity_provider())),
+        let provider: std::sync::Arc<dyn encephalon::lan_shared::NetworkIdentityProvider> =
+            std::sync::Arc::new(SharedFaceIdentityProvider::new(identity_provider()));
+        // ⚠️ **内存件** ⇒ ⇒ 不碰真实用户目录（本仓纪律：单测不写真实用户目录）。
+        let pairs = std::sync::Arc::new(PairStore::new(
+            provider.clone(),
+            std::sync::Arc::new(SecretStore::in_memory()),
+        ));
+        let handle = encephalon::lan_shared::start_shared_face_with(
+            encephalon::lan_shared::SharedFaceDeps {
+                table,
+                provider: provider.clone(),
+                pairs: pairs.clone(),
+                nonces: std::sync::Arc::new(NonceCache::in_memory()),
+                audit: std::sync::Arc::new(AuditLog::in_memory()),
+                inference: None,
+            },
         )
         .await
         .expect("共享面必须起得来");
@@ -282,10 +497,21 @@ mod tests {
         let url = format!("http://{target}{SHARED_STATUS_PATH}");
         let client = reqwest::Client::new();
 
+        // ⚠️ **两把配对都验签通过** ⇒ ⇒ 第二条红在**白名单**那一维
+        //    （不是凭据那一维 ⇒ ⇒ 断的是白名单，不是签名）。
+        let allowed = approved_pair(&pairs, "peer-allowed");
+        let unknown = approved_pair(&pairs, "peer-unknown");
+
         // ① 白名单满足 ⇒ **200**。
         let ok = client
             .get(&url)
-            .header(PEER_DEVICE_HEADER, "peer-allowed")
+            .headers(credential_headers(
+                "GET",
+                SHARED_STATUS_PATH,
+                b"",
+                &allowed,
+                "peer-allowed",
+            ))
             .send()
             .await
             .expect("请求必须发得出去");
@@ -294,7 +520,13 @@ mod tests {
         // ② 白名单不满足（对端没进白名单）⇒ **403 ＋ 中文原因**。
         let denied = client
             .get(&url)
-            .header(PEER_DEVICE_HEADER, "peer-unknown")
+            .headers(credential_headers(
+                "GET",
+                SHARED_STATUS_PATH,
+                b"",
+                &unknown,
+                "peer-unknown",
+            ))
             .send()
             .await
             .expect("请求必须发得出去");
@@ -320,5 +552,112 @@ mod tests {
             "拒绝必须说清为什么（中文原因）: {body}"
         );
         assert_eq!(code, "no_entry", "机器代号也要在: {body}");
+    }
+
+    /// **接缝那一格**：桌面端经 **A 侧 API** 批准 ⇒ ⇒ 对端**立刻**轮询取到票。
+    ///
+    /// ⚠️ **这一条就是原来断掉的那一跳** —— 上一刀桌面端自己落一套
+    ///    `lan-shared-claims.json`、大脑把认领放进程内存 ⇒ ⇒ A 侧批准了、
+    ///    B 侧看不见 ⇒ ⇒ 端到端跑不起来（而两边都「看起来正常」）。
+    /// ⇒ ⇒ 现在**两侧共用同一个 `PairStore`** ⇒ ⇒ 这一条必须绿。
+    #[tokio::test]
+    async fn the_desktop_api_approves_and_the_peer_polls_the_ticket_back() {
+        use crate::lan_shared::bridge::Wiring;
+        use encephalon::lan_shared::Grants;
+
+        let provider: std::sync::Arc<dyn encephalon::lan_shared::NetworkIdentityProvider> =
+            std::sync::Arc::new(SharedFaceIdentityProvider::new(identity_provider()));
+        // ⚠️ **内存接线** ⇒ ⇒ 面与 API 共用同一组对象，但**不碰真实用户目录**。
+        let wiring = Wiring::in_memory(provider.clone());
+        let handle = encephalon::lan_shared::start_shared_face_with(
+            wiring.deps(AuthTable::default(), provider),
+        )
+        .await
+        .expect("共享面必须起得来");
+        let api = wiring.api();
+        let base = format!("http://127.0.0.1:{}", handle.addr.port());
+        let client = reqwest::Client::new();
+
+        // ① 桌面端经 **A 侧 API** 签发配对码（TTL 钳制在大脑仓那一处）。
+        let begin = api.pair_begin(Some(60));
+        assert_eq!(begin.code.len(), 6);
+
+        // ② 对端认领（**真 HTTP**，走共享面）。
+        let claimed: serde_json::Value = client
+            .post(format!("{base}/lan/pair/claim"))
+            .json(&serde_json::json!({
+                "code": begin.code,
+                "device_id": "peer-b",
+                "device_name": "shadow-peer",
+                "requested": ["llm"],
+            }))
+            .send()
+            .await
+            .expect("认领请求必须发得出去")
+            .json()
+            .await
+            .expect("认领必须回 JSON");
+        let claim_id = claimed["claim_id"]
+            .as_str()
+            .expect("必须给 claim_id")
+            .to_string();
+        assert_eq!(claimed["state"], "pending");
+
+        // ③ 桌面端在 **A 侧 API** 上看到这条待确认（**同一份状态**）。
+        let pending = api.pending_claims();
+        assert_eq!(pending.len(), 1, "A 侧 API 与面共用同一份状态");
+        assert_eq!(pending[0].claim_id, claim_id);
+
+        // ④ 决策只允许 approve／deny；approve 必须带能力勾选。
+        assert!(
+            api.pair_decide(&claim_id, "approve", None).is_err(),
+            "approve 不带 grants ⇒ 必须拒绝（不许默认全开）"
+        );
+        assert!(
+            api.pair_decide(&claim_id, "maybe", Some(Grants::with_inference(&["llm"]))).is_err(),
+            "决策值只允许 approve／deny"
+        );
+
+        // ⑤ 批准（带能力勾选）。
+        let grant = api
+            .pair_decide(&claim_id, "approve", Some(Grants::with_inference(&["llm"])))
+            .expect("批准必须成功");
+        assert_eq!(grant.state, "active");
+
+        // ⑥ 对端轮询 ⇒ ⇒ **立刻**拿到票（**这一跳就是接缝**）。
+        //
+        // ⚠️ **认领凭据**（**对端发了就出示，没发就不带**）⇒ ⇒ 两版对端都通：
+        //    契约 §2.3 那一版响应里没有这一格 ⇒ ⇒ 不带（照样给票）；
+        //    大脑仓在飞面那一版发了 ⇒ ⇒ 必须带（它只凭这个才给票）。
+        let claim_secret = claimed["claim_secret"].as_str().map(|s| s.to_string());
+        let mut poll_request = client.get(format!("{base}/lan/pair/claim/{claim_id}"));
+        if let Some(secret) = claim_secret.as_deref() {
+            poll_request = poll_request.header(crate::lan_shared::client::HEADER_CLAIM_SECRET, secret);
+        }
+        let poll: serde_json::Value = poll_request
+            .send()
+            .await
+            .expect("轮询必须发得出去")
+            .json()
+            .await
+            .expect("轮询必须回 JSON");
+        assert_eq!(poll["state"], "granted", "批准 ⇒ 对端立刻拿到票");
+        assert_eq!(poll["ticket"]["pair_id"], grant.pair_id);
+        // ⚠️ **契约 §2.5：票据里记的是 A 自己的 device.id**（不是认领方 B 的）。
+        assert_eq!(
+            poll["ticket"]["grants"]["inference"]["capabilities"][0],
+            "llm",
+            "能力勾选必须进票据"
+        );
+
+        // ⑦ 吊销 ⇒ ⇒ **立即生效**（授权表那一行立刻变成吊销态）。
+        api.pair_revoke(&grant.pair_id).expect("吊销必须成功");
+        let rows = api.grants_list();
+        let row = rows
+            .iter()
+            .find(|g| g.pair_id == grant.pair_id)
+            .expect("那一行还在");
+        assert!(row.revoked_at.is_some(), "吊销必须立刻落进授权表");
+        assert_eq!(row.state, "revoked");
     }
 }

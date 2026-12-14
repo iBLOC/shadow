@@ -524,6 +524,16 @@ pub fn run() {
             lan_shared_add_current_peer,
             lan_shared_remove,
             lan_shared_browse,
+            // ── 局域网大脑共享（第 1 刀）───────────────────────────────
+            lan_shared_pair_begin,
+            lan_shared_pair_claims,
+            lan_shared_pair_decide,
+            lan_shared_pair_list,
+            lan_shared_pair_revoke,
+            lan_shared_pair_claim,
+            lan_shared_peer_infer,
+            lan_shared_audit_list,
+            lan_shared_capabilities,
             encephalon_status,
             ws_connect,
             ws_send,
@@ -932,6 +942,79 @@ async fn lan_shared_remove(entry_id: String) -> Result<serde_json::Value, String
 #[tauri::command]
 async fn lan_shared_browse(timeout_ms: u64) -> Result<serde_json::Value, String> {
     lan_shared::browse_peers(timeout_ms).await
+}
+
+// ── 局域网大脑共享（第 1 刀：配对 ＋ 能力项授权 ＋ 消费侧）────────────
+//
+// ⚠️ **命令名与契约 §6.1 逐字一致** ⇒ ⇒ 前端那一份
+//    （`lanSharedClient.ts`）不许另起名字。
+// ⚠️ 契约 §6.1 只列了 6 条，本端多出 3 条（`lan_shared_pair_claim`／
+//    `lan_shared_audit_list`／`lan_shared_capabilities`）—— 理由见
+//    `lan_shared/mod.rs` 里那段注释（消费侧入口 ＋ 审计只读查询 ＋ 能力词表同源）。
+
+/// 局域网大脑共享 —— 生成一次性配对码（本地生成，**不发网络**）。
+#[tauri::command]
+fn lan_shared_pair_begin(ttl_seconds: Option<u64>) -> Result<serde_json::Value, String> {
+    lan_shared::pair_begin(ttl_seconds)
+}
+
+/// 局域网大脑共享 —— 本机待确认的认领。
+#[tauri::command]
+fn lan_shared_pair_claims() -> Result<serde_json::Value, String> {
+    lan_shared::pair_claims()
+}
+
+/// 局域网大脑共享 —— 人工确认 ＋ 能力勾选。
+#[tauri::command]
+fn lan_shared_pair_decide(
+    claim_id: String,
+    decision: String,
+    grants: Option<serde_json::Value>,
+) -> Result<(), String> {
+    lan_shared::pair_decide(claim_id, decision, grants)
+}
+
+/// 局域网大脑共享 —— 已建立的配对（授权表）。
+#[tauri::command]
+fn lan_shared_pair_list() -> Result<serde_json::Value, String> {
+    lan_shared::pair_list()
+}
+
+/// 局域网大脑共享 —— 吊销一把配对（**立即生效**）。
+#[tauri::command]
+fn lan_shared_pair_revoke(pair_id: String) -> Result<(), String> {
+    lan_shared::pair_revoke(pair_id)
+}
+
+/// 局域网大脑共享 —— 消费侧：认领并等票据。
+#[tauri::command]
+async fn lan_shared_pair_claim(
+    peer_device_id: String,
+    code: String,
+) -> Result<serde_json::Value, String> {
+    lan_shared::pair_claim(peer_device_id, code).await
+}
+
+/// 局域网大脑共享 —— 消费侧：调用对端的共享推理（**带五枚头 ＋ 签名串**）。
+#[tauri::command]
+async fn lan_shared_peer_infer(
+    peer_device_id: String,
+    capability: String,
+    body: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    lan_shared::peer_infer(peer_device_id, capability, body).await
+}
+
+/// 局域网大脑共享 —— 审计的只读查询。
+#[tauri::command]
+fn lan_shared_audit_list(limit: u64) -> Result<serde_json::Value, String> {
+    lan_shared::audit_list(limit)
+}
+
+/// 局域网大脑共享 —— 能力项词表 ＋ 路由映射（**与大脑仓同源**）。
+#[tauri::command]
+fn lan_shared_capabilities() -> Result<serde_json::Value, String> {
+    lan_shared::capabilities()
 }
 
 /// 导出账号 —— 拿去另一台设备导入。

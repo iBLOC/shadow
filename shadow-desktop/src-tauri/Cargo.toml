@@ -157,6 +157,14 @@ dirs = "5"
 # （离线构建是本仓纪律，cargo 缓存里已有 0.6.1）。
 mdns-sd = "0.6"
 
+# 局域网共享凭据（契约 §3.5）—— SHA-256 摘要 ＋ HMAC-SHA256 签名。
+# ⚠️ 版本与**大脑仓那一侧对齐**（sha2 0.10 / hmac 0.12）⇒ ⇒ 两端算出来的
+# 签名逐字相同（这是「一处实现」的必要条件）。
+# ⚠️ 这三枚**不进任何日志**（密钥／HMAC 一律不打）。
+sha2 = "0.10"
+hmac = "0.12"
+hex = "0.4"
+
 # HTTP client
 reqwest = { version = "0.12", features = ["json"] }
 
@@ -175,7 +183,7 @@ reqwest = { version = "0.12", features = ["json"] }
 # ⚠️ 2026-12-12（端脑并入大脑仓）：**端脑那一层没了** ⇒ ⇒ 桌面端只依赖
 # **大脑仓一个** ⇒ ⇒ 端脑 crate 的 path 依赖与它的 feature 转发一并消失。
 # ⇒ ⇒ 这条 path 指回大脑仓主检出（并入落地后即 ../../../encephalon）。
-encephalon = { path = "../../../encephalon", default-features = false, features = [
+encephalon = { path = "../../../../../.wt-encephalon-lan-shared-inference-20261214", default-features = false, features = [
     "agent-runtime",
 # 进程内海马体（2026-11-05 改成**向大脑显式要**）—— 桌面端挂海马体 HTTP 面
 # 与存储根路径 ⇒ ⇒ 大脑的 `hippocampus` feature 会转发
@@ -236,7 +244,10 @@ async-trait = "0.1"
 # synapse (transitive via encephalon → encephalon, but we use
 # `synapse::mcp::*` types directly in feishu_mcp/mod.rs) — pull
 # directly so the import resolves.
-synapse = { path = "../../../synapse" }
+# ⚠️ **路径必须与大脑仓那一侧同源** —— 大脑仓用的是 `../synapse`（即
+# `C:/Projects/iBLOC/synapse`）⇒ ⇒ 若这里走 `.worktrees/synapse` 那个 Junction
+# ⇒ ⇒ cargo 认成**两个不同的包** ⇒ ⇒ 锁文件写不下去（package collision）。
+synapse = { path = "../../../../../synapse" }
 # Embedded inference comes from the embedded encephalon
 # (encephalon::Embedded::boot) — encephalon owns the single neuron
 # instance; shadow has no direct neuron dependency.

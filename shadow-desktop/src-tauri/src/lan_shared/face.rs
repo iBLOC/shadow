@@ -95,7 +95,12 @@ impl SharedFaceManager {
         provider: std::sync::Arc<dyn NetworkIdentityProvider>,
         instance_name: &str,
     ) -> Result<SocketAddr, String> {
-        let handle = encephalon::lan_shared::start_shared_face(table, provider)
+        // ⚠️ **必须用 `start_shared_face_with`（落盘版依赖）** —— `start_shared_face`
+        //    走的是 `SharedFaceDeps::minimal` ⇒ ⇒ 配对状态在**内存**里 ⇒ ⇒
+        //    界面批准了、对端轮询看不见 ⇒ ⇒ 端到端跑不起来。
+        //    ⇒ ⇒ 这里注入的是 `bridge::shared_deps` ⇒ ⇒ **同一份 `PairStore`**。
+        let deps = super::bridge::shared_deps(table, provider);
+        let handle = encephalon::lan_shared::start_shared_face_with(deps)
             .await
             .map_err(|e| format!("共享面起不来: {e}"))?;
         // ⚠️ **地址取自真监听**（端口是系统分配的）⇒ ⇒ 界面拿到的是「实际那个」。
