@@ -32,13 +32,17 @@
  * |---|---|---|---|
  * | A1–A8／B1–B6／C1–C9／D1–D7（30 条） | **跨仓同形**（大脑仓 ＋ 桌面端 ＋ 移动端三处必须逐字同形） | **本闸** | 同名 |
  * | 契约 §8 的 **25 条新判据** ＝ **E1–E12（12）＋ F1–F9（9）＋ G1–G4（4）** | 大脑仓侧（E＋F 21 条）＋本仓两端调用面（G1–G4） | **shadow 仓那把闸**（契约 id 版：`--brain` 跨仓读大脑仓源判 E＋F，G1–G4 本仓判） | E／F／G |
- * | 本闸的 **M 族 18 条** | 移动端 Kotlin／Dart ＋ 桌面 TS | **本闸** | ME／MF／MG／MS／MC（**全带 `M` 前缀 ⇒ ⇒ 与契约 id 不冲突**） |
+ * | 本闸的 **M 组 18 条** | 移动端 Kotlin／Dart ＋ 桌面 TS | **本闸** | **ME 9**（ME4–ME9／ME11–ME13）＋ **MF 5**（MF1／MF3／MF6／MF7／MF9）＋ **MS 4**（MS1／MS4／MS8／MS9）—— **这几枚 id 不占契约 id** |
+ * | 本闸的 **G 组 4 条** | 桌面 `src-tauri/src/lib.rs` ＋ `src/lib/lanSharedClient.ts` ＋ 移动端 Dart／Kotlin | **本闸** | **MG1–MG4** —— ⚠️ **MG1 带 `contract:'G1'`** ⇒ ⇒ 它是契约 G1 在客户端那一面的**镜像**（且比 G1 更严）⇒ ⇒ **id 不撞、覆盖对象有重叠 ⇒ ⇒ 合线时要拍板** |
+ * | 本闸的 **X 组 1 条** | 闸自己（覆盖面声明在不在位） | **本闸** | **MC1** |
  *
  * ⇒ ⇒ **本闸 `RULE_COUNT = 53`**（这一支这一把）⇒ ⇒ **本闸不声称「覆盖契约那 25 条」**
  * ⇒ ⇒ ⇒ 它声称的是：**M 族 ＝ 移动端／桌面客户端面镜像覆盖**；契约 id 空间由 shadow 仓那把闸执行。
- * ⇒ ⇒ **大脑仓闸** `scripts/check-lan-shared-inference.mjs` **改用自有命名空间**（在飞工作树＝`X1–X6`）
+ * ⇒ ⇒ ⚠️ **大脑仓闸** `scripts/check-lan-shared-inference.mjs` **目前还占着 E／F 的 id**（提交 `20345ca` 那边
+ *    `RULE_COUNT = 27` ＝ E1–E12 ＋ F1–F9 ＋ X1–X6）⇒ ⇒ 「不再占契约 id」**待服务端那笔改完**（已发回）
+ * ⇒ ⇒ ⇒ **本条不写成既成事实** ⇒ ⇒ ⇒ 父仓台账 ④❸ 同步记着这一格。
  * ⇒ ⇒ ⇒ **不再占契约 id** ⇒ ⇒ ⇒ 两把闸的 id 集**不重叠** ⇒ ⇒ 「两条闸各持半套又互相声称达标」这件事**在 id 上就堵死**了。
- * ⇒ ⇒ ⚠️ **两条支改的是同一个文件** ⇒ ⇒ 合线时那把闸要**合成一把**（契约 id 集 ＋ M 族 ＋ 两边的变异／探针）⇒ ⇒ **条数要重数** ⇒ ⇒ 详见父仓 AGENTS.md 本条 ④❸。
+ * ⇒ ⇒ ⚠️ **两条支改的是同一个文件** ⇒ ⇒ 合线时那把闸要**合成一把**（契约 id 集 ＋ M 组 ＋ G 组 ＋ 两边的变异／探针）⇒ ⇒ **条数要重数** ⇒ ⇒ 详见父仓 AGENTS.md 本条 ④❸。
  *
  * ## 读哪些源
  *
@@ -259,6 +263,7 @@ export const RULES = [
     what: '白名单条目在两端都是同一组字段（设备 × 网段 × SSID）',
     file: '大脑仓 src/lan_shared/auth.rs + 移动端 lan_shared.dart',
     check(s) {
+      /*RULE-ALIVE:A1*/
       const bad = [];
       for (const [label, src] of [['大脑仓', s.brainAuth], ['移动端', s.dartLan]]) {
         for (const field of ['peer_device_id', 'cidr', 'ssid', 'require', 'enabled']) {
@@ -274,6 +279,7 @@ export const RULES = [
     what: 'require 的取值只有 device / cidr / ssid 三枚',
     file: '大脑仓 src/lan_shared/identity.rs + 移动端 lan_shared.dart',
     check(s) {
+      /*RULE-ALIVE:A2*/
       const bad = [];
       for (const [label, src] of [['大脑仓', s.brainIdentity], ['移动端', s.dartLan]]) {
         for (const d of DIMENSIONS) {
@@ -289,6 +295,7 @@ export const RULES = [
     what: '判定是合取：三维的判定都在同一处，且没有「任一维过就放行」的短路',
     file: '大脑仓 src/lan_shared/auth.rs + 移动端 lan_shared.dart',
     check(s) {
+      /*RULE-ALIVE:A3*/
       const bad = [];
       for (const [label, src] of [['大脑仓', s.brainAuth], ['移动端', s.dartLan]]) {
         if (hits(src, 'peer_device_id') === 0 || hits(src, 'cidr') === 0 || hits(src, 'ssid') === 0) {
@@ -318,6 +325,7 @@ export const RULES = [
     what: '默认拒绝：空表 / 未知对端 / 停用条目 ⇒ 一律拒绝',
     file: '大脑仓 src/lan_shared/auth.rs + 移动端 lan_shared.dart',
     check(s) {
+      /*RULE-ALIVE:A4*/
       const bad = [];
       for (const [label, src] of [['大脑仓', s.brainAuth], ['移动端', s.dartLan]]) {
         const emptyMark = hits(src, 'is_empty') > 0 || hits(src, '.isEmpty') > 0 ||
@@ -335,6 +343,7 @@ export const RULES = [
     what: '读不到的维度 ⇒ 拒绝（fail-closed），不是放行',
     file: '大脑仓 src/lan_shared/auth.rs + 移动端 lan_shared.dart',
     check(s) {
+      /*RULE-ALIVE:A5*/
       const bad = [];
       for (const [label, src] of [['大脑仓', s.brainAuth], ['移动端', s.dartLan]]) {
         const mark = hits(src, 'IdentityUnavailable') > 0 || hits(src, 'identity_unavailable') > 0 ||
@@ -350,6 +359,7 @@ export const RULES = [
     what: '自动建议只按实际拿得到的维度生成 require（不硬编码三维）',
     file: '大脑仓 src/lan_shared/auth.rs + 移动端 lan_shared.dart',
     check(s) {
+      /*RULE-ALIVE:A6*/
       const bad = [];
       if (hits(s.brainAuth, 'ssid.is_some()') === 0) {
         bad.push('大脑仓的自动建议没有按「SSID 拿得到吗」来决定要不要 SSID 这一维');
@@ -366,6 +376,7 @@ export const RULES = [
     what: '白名单条目里不含凭据（表是授权，不是钥匙）',
     file: '大脑仓 src/lan_shared/auth.rs + 移动端 lan_shared.dart',
     check(s) {
+      /*RULE-ALIVE:A7*/
       const bad = [];
       for (const [label, src] of [['大脑仓', s.brainAuth], ['移动端', s.dartLan]]) {
         const head = src.slice(0, 4000).toLowerCase();
@@ -382,6 +393,7 @@ export const RULES = [
     what: '两端的白名单表是同一份 JSON 形状（字段名逐字一致）',
     file: '大脑仓 src/lan_shared/auth.rs + 移动端 lan_shared.dart',
     check(s) {
+      /*RULE-ALIVE:A8*/
       const bad = [];
       for (const field of ['entries', 'peer_device_id', 'cidr', 'ssid', 'require', 'enabled']) {
         const inRust = hits(s.brainAuth, field) > 0 || hits(s.brainIdentity, field) > 0;
@@ -402,6 +414,7 @@ export const RULES = [
     what: '脑面仍然只绑回环 + 端口 0（共享面不许顶掉它）',
     file: 'shadow-desktop/src-tauri/src/encephalon_http.rs',
     check(s) {
+      /*RULE-ALIVE:B1*/
       const bad = [];
       const lines = String(s.deskHttp || '').split(NL);
       const line = lines.find((l) => l.indexOf('pub const BIND_ADDR') >= 0) ||
@@ -421,6 +434,7 @@ export const RULES = [
     what: '共享面另起监听、另拿端口（不是脑面那张面的第二个路由）',
     file: '桌面端 src/lan_shared/face.rs + 大脑仓 src/lan_shared/face.rs',
     check(s) {
+      /*RULE-ALIVE:B2*/
       const bad = [];
       const src = s.deskLanFace + NL + s.brainFace;
       if (hits(src, 'start_shared_face') === 0 && hits(src, 'SharedFaceHandle') === 0) {
@@ -438,6 +452,7 @@ export const RULES = [
     what: '共享面的路由不许并进 build_brain_face（两面向导不许互相污染）',
     file: '大脑仓 src/surface.rs',
     check(s) {
+      /*RULE-ALIVE:B3*/
       const bad = [];
       const body = String(s.brainSurface || '');
       const seg = (body.split('build_brain_face')[1] || '').split(/pub fn |fn /)[0];
@@ -453,6 +468,7 @@ export const RULES = [
     what: '共享面的宽绑必须带既有逃生阀标记 bind-exposure:（仓内纪律）',
     file: '桌面端 src/lan_shared/face.rs + 大脑仓 src/lan_shared/face.rs',
     check(s) {
+      /*RULE-ALIVE:B4*/
       const bad = [];
       for (const [label, src] of [['桌面宿主', s.deskLanFace], ['大脑仓', s.brainFace]]) {
         // ⚠️ **测试模块不进产物** ⇒ ⇒ 测试里的 "0.0.0.0" 字面量不是「源码默认值」
@@ -479,6 +495,7 @@ export const RULES = [
     what: '共享默认关：默认值为 false',
     file: '桌面端 src/lan_shared/** + 移动端 lan_shared.dart',
     check(s) {
+      /*RULE-ALIVE:B5*/
       const bad = [];
       const off = hits(s.deskLan, 'enabled: false') > 0 || hits(s.deskLan, '= false') > 0 ||
         hits(s.deskLan, 'Default for') > 0;
@@ -493,6 +510,7 @@ export const RULES = [
     what: '两端都能启停且显式可见（桌面端有卡片、移动端有开关、桌面端有命令）',
     file: '桌面端 LanSharedCard.tsx + 移动端设置页 + lanSharedClient.ts',
     check(s) {
+      /*RULE-ALIVE:B6*/
       const bad = [];
       if (hits(s.tsCard, 'lan_shared') === 0 && hits(s.tsCard, 'lanShared') === 0) {
         bad.push('桌面端没有共享设置的卡片');
@@ -514,6 +532,7 @@ export const RULES = [
     what: '身份三件套在位：device.id / SSID / 网段（三处实现都要有）',
     file: '大脑仓 identity.rs + 桌面端 lan_shared/identity.rs + 移动端 lan_shared.dart',
     check(s) {
+      /*RULE-ALIVE:C1*/
       const bad = [];
       for (const [label, src] of [
         ['大脑仓', s.brainIdentity],
@@ -533,6 +552,7 @@ export const RULES = [
     what: '桌面端自动识别 SSID 与网段（用户不许手输）',
     file: 'shadow-desktop/src-tauri/src/lan_shared/identity.rs',
     check(s) {
+      /*RULE-ALIVE:C2*/
       const bad = [];
       if (hits(s.deskLanIdentity, 'netsh') === 0) bad.push('桌面端没有用 netsh 取 SSID ⇒ 那一维读不到');
       if (hits(s.deskLanIdentity, 'Get-NetIPAddress') === 0 && hits(s.deskLanIdentity, 'ConvertTo-Json') === 0) {
@@ -547,6 +567,7 @@ export const RULES = [
     what: 'Android 权限例外有界：邻近 Wi-Fi 无条件；位置权限只到 API 32',
     file: 'shadow-mobile/android/app/src/main/AndroidManifest.xml',
     check(s) {
+      /*RULE-ALIVE:C3*/
       const bad = [];
       const mf = String(s.manifest || '');
       if (hits(mf, 'ACCESS_NEARBY_WIFI_DEVICES') === 0) {
@@ -569,6 +590,7 @@ export const RULES = [
     what: '移动端拒绝位置权限 ⇒ 降级成按网段判定（不是放行，也不是崩）',
     file: 'shadow-mobile/android/app/src/main/kotlin/** + 移动端 lan_shared.dart',
     check(s) {
+      /*RULE-ALIVE:C4*/
       const bad = [];
       const kt = String(s.kotlin || '');
       if (hits(kt, 'ACCESS_NEARBY_WIFI_DEVICES') === 0 && hits(kt, 'ACCESS_FINE_LOCATION') === 0) {
@@ -587,6 +609,7 @@ export const RULES = [
     what: 'mDNS TXT 不含凭据（广播面不漏秘密）',
     file: 'shadow-desktop/src-tauri/src/mdns.rs + 大脑仓 src/mds_discovery/advertise.rs',
     check(s) {
+      /*RULE-ALIVE:C5*/
       const bad = [];
       for (const [label, src] of [['桌面宿主', s.deskMdns], ['大脑仓', s.brainMdnsAdvertise]]) {
         const head = String(src || '').slice(0, 6000).toLowerCase();
@@ -603,6 +626,7 @@ export const RULES = [
     what: '自报的端口来自真监听，不是常量',
     file: 'shadow-desktop/src-tauri/src/lan_shared/**',
     check(s) {
+      /*RULE-ALIVE:C6*/
       const bad = [];
       if (hits(s.deskLan, 'advertise') === 0) bad.push('桌面宿主没有自报的那一格');
       if (hits(s.deskLan, 'local_addr') === 0 && hits(s.deskLan, '.port()') === 0) {
@@ -617,6 +641,7 @@ export const RULES = [
     what: '自报默认关：只有开关为真时才自报',
     file: 'shadow-desktop/src-tauri/src/lan_shared/**',
     check(s) {
+      /*RULE-ALIVE:C7*/
       const bad = [];
       const src = String(s.deskLan || '');
       if (hits(src, 'enabled') === 0) bad.push('桌面宿主的自报路径上没有「开关」这一格');
@@ -636,6 +661,7 @@ export const RULES = [
     what: '共享走 mDNS 那条路复用既有栈（不许新起一个 DNS-SD 实现）',
     file: 'shadow-desktop/src-tauri/Cargo.toml + src/mdns.rs',
     check(s) {
+      /*RULE-ALIVE:C8*/
       const bad = [];
       if (hits(s.deskCargo, 'mdns-sd') === 0) bad.push('桌面端的 mDNS 依赖不见了 ⇒ 那条栈被换掉了');
       if (hits(s.deskMdns, 'mdns_sd') === 0) bad.push('src/mdns.rs 不用 mdns_sd 了 ⇒ 另起了一套实现');
@@ -648,6 +674,7 @@ export const RULES = [
     what: '不新增第三方依赖（mDNS / 网段判定不许引新 crate）',
     file: '桌面端 Cargo.toml + 大脑仓 Cargo.toml',
     check(s) {
+      /*RULE-ALIVE:C9*/
       const bad = [];
       const suspects = ['mdns', 'dns-sd', 'zeroconf', 'if-addrs', 'network-interface', 'ipnetwork', 'ipnet', 'dns_sd'];
       for (const [label, src] of [
@@ -669,6 +696,7 @@ export const RULES = [
     what: '设计稿把三维白名单写成唯一真相源（设备 × 网段 × SSID）',
     file: 'docs/superpowers/architecture/2026-12-1*-lan-*.md',
     check(s) {
+      /*RULE-ALIVE:D1*/
       const bad = [];
       const doc = s.docMain + NL + s.docNew;
       if (hits(doc, '唯一真相源') === 0) bad.push('设计稿里没有「唯一真相源」这句锚');
@@ -684,6 +712,7 @@ export const RULES = [
     what: '设计稿写明换网语义＝冻结 + 自动恢复',
     file: 'docs/superpowers/architecture/2026-12-1*-lan-*.md',
     check(s) {
+      /*RULE-ALIVE:D2*/
       const bad = [];
       const doc = s.docMain + NL + s.docNew;
       if (hits(doc, '冻结') === 0) bad.push('设计稿里没有「冻结」这一格');
@@ -697,6 +726,7 @@ export const RULES = [
     what: '设计稿写明自动化 / 开箱即用（自动识别、自动建议、一键加入）',
     file: 'docs/superpowers/architecture/2026-12-1*-lan-*.md',
     check(s) {
+      /*RULE-ALIVE:D3*/
       const bad = [];
       const doc = s.docMain + NL + s.docNew;
       if (hits(doc, '开箱即用') === 0) bad.push('设计稿里没有「开箱即用」这一格');
@@ -711,6 +741,7 @@ export const RULES = [
     what: '设计稿写明 Android 权限例外（范围、影响面、拒绝后的降级路径）',
     file: 'docs/superpowers/architecture/2026-12-1*-lan-*.md',
     check(s) {
+      /*RULE-ALIVE:D4*/
       const bad = [];
       const doc = s.docMain + NL + s.docNew;
       if (hits(doc, 'ACCESS_NEARBY_WIFI_DEVICES') === 0) bad.push('设计稿里没有写邻近 Wi-Fi 权限这一档');
@@ -728,6 +759,7 @@ export const RULES = [
     what: '设计稿写明闸的重锚口径（哪些 MUST_NOT 保留、哪些放行、哪些改成默认关）',
     file: 'docs/superpowers/architecture/2026-12-1*-lan-*.md',
     check(s) {
+      /*RULE-ALIVE:D5*/
       const bad = [];
       const doc = s.docMain + NL + s.docNew;
       if (hits(doc, '重锚') === 0) bad.push('设计稿里没有「重锚」这一格');
@@ -741,6 +773,7 @@ export const RULES = [
     what: '设计稿写明落地页口径（规划中的不许写成已支持）',
     file: 'docs/superpowers/architecture/2026-12-1*-lan-*.md',
     check(s) {
+      /*RULE-ALIVE:D6*/
       const bad = [];
       const doc = s.docMain + NL + s.docNew;
       if (hits(doc, '规划中') === 0) bad.push('设计稿里没有「规划中」这一档');
@@ -754,6 +787,7 @@ export const RULES = [
     what: '换网不许删条目（授权冻结，不是立即撤销）',
     file: '大脑仓 src/lan_shared/auth.rs + 移动端 lan_shared.dart',
     check(s) {
+      /*RULE-ALIVE:D7*/
       const bad = [];
       // ⚠️ **「撤销」不许被「换网」触发** ⇒ ⇒ 判据看的是**同一条**里
       //    「撤销 ＋ 网络维度」同时出现（换了网就撤 ⇒ 那就是违反裁定）；
@@ -791,6 +825,7 @@ export const RULES = [
     what: '配对码一次性 ＋ TTL 不许超过 120 秒（移动端本地状态机）',
     file: 'shadow-mobile android/.../lan/LanSharedBridge.kt',
     check(s) {
+      /*RULE-ALIVE:ME4*/
       const bad = [];
       const src = String(s.kotlinLanCode);
       if (hits(src, 'PAIR_CODE_TTL_SECONDS = 120L') === 0) {
@@ -814,6 +849,7 @@ export const RULES = [
     what: '请求头五枚齐全（device-id / pair-id / timestamp / nonce / pair-sig）',
     file: 'shadow-mobile android/.../lan/LanSharedSigner.kt',
     check(s) {
+      /*RULE-ALIVE:ME5*/
       const bad = [];
       const src = String(s.kotlinLanCode);
       for (const header of [
@@ -835,6 +871,7 @@ export const RULES = [
     what: '签名字符串含 body 摘要（改了 body 签名必变）',
     file: 'shadow-mobile android/.../lan/LanSharedSigner.kt',
     check(s) {
+      /*RULE-ALIVE:ME6*/
       const bad = [];
       const src = String(s.kotlinLanCode);
       if (hits(src, 'bodySha256') === 0) bad.push('移动端的签名字符串里没有 body 摘要');
@@ -849,6 +886,7 @@ export const RULES = [
     what: '签名字符串含 query（改 query 不改 body 不能绕过）',
     file: 'shadow-mobile android/.../lan/LanSharedSigner.kt',
     check(s) {
+      /*RULE-ALIVE:ME7*/
       const bad = [];
       const src = String(s.kotlinLanCode);
       if (hits(src, 'fun canonicalQuery(') === 0) bad.push('移动端没有 canonical_query 那一格');
@@ -869,6 +907,7 @@ export const RULES = [
     what: '签名字符串是九段、按固定顺序、LF 连接、末尾不加 LF（契约 §3.5）',
     file: 'shadow-mobile android/.../lan/LanSharedSigner.kt',
     check(s) {
+      /*RULE-ALIVE:ME8*/
       const bad = [];
       const code = String(s.kotlinLanCode);
       const body = functionBody(code, 'fun canonicalString(');
@@ -937,6 +976,7 @@ export const RULES = [
     what: '时间窗有界（|now - timestamp| <= 120 秒）',
     file: 'shadow-mobile android/.../lan/LanSharedSigner.kt',
     check(s) {
+      /*RULE-ALIVE:ME9*/
       const bad = [];
       const src = String(s.kotlinLanCode);
       // ① 值必须逐字是 120（不是「有个常量」）。
@@ -960,6 +1000,7 @@ export const RULES = [
     what: '密钥为空 ⇒ 走拒绝分支并返回错误（判据锚在**判定点**上，不是「那个字面量还在」）',
     file: 'shadow-mobile android/.../lan/LanSharedBridge.kt',
     check(s) {
+      /*RULE-ALIVE:ME11*/
       const bad = [];
       const code = String(s.kotlinLanCode);
       // ⚠️ **钉在「签名那一跳」里**（peerInfer）—— 全仓第一个提到密钥的 if
@@ -998,6 +1039,7 @@ export const RULES = [
     what: '密钥不进日志（共享那一族不许把密钥/HMAC/票据全文打出来）',
     file: 'shadow-mobile android/.../lan/** + shadow-mobile/lib/**',
     check(s) {
+      /*RULE-ALIVE:ME12*/
       const bad = [];
       const lines = String(s.kotlinLanCode).split(NL).concat(String(s.dartPairingCode).split(NL));
       for (const line of lines) {
@@ -1029,6 +1071,7 @@ export const RULES = [
     what: '共享面只挂 /lan/*（不许把共享推理做成对外通用推理 API）',
     file: 'shadow-mobile android/.../lan/LanSharedPairingSurface.kt',
     check(s) {
+      /*RULE-ALIVE:MF1*/
       const bad = [];
       // ⚠️ **只扫代码**（去注释）—— 注释里提到 /shadow/v1/identity 那一格
       //    是「端脑的身份从哪儿取」，**不是**共享面挂了那条路由。
@@ -1048,6 +1091,7 @@ export const RULES = [
     what: '能力词表与大脑仓 Capability::ALL 同源（11 枚）＋ video_gen 不暴露',
     file: 'shadow-mobile/lib/services/lan_shared_pairing.dart',
     check(s) {
+      /*RULE-ALIVE:MF3*/
       const bad = [];
       const src = String(s.dartPairingCode);
       const words = [
@@ -1070,6 +1114,7 @@ export const RULES = [
     what: '记忆 v1 只给读（授权表里的记忆模式只允许 read）',
     file: 'shadow-mobile/lib/services/lan_shared_pairing.dart',
     check(s) {
+      /*RULE-ALIVE:MF6*/
       const bad = [];
       const src = String(s.dartPairingCode);
       if (hits(src, "memoryModes.where((m) => m == 'read')") === 0) {
@@ -1086,6 +1131,7 @@ export const RULES = [
     what: '审计字段齐（at / actor / action / capability / result / reason / network / pair_id / request_id）',
     file: 'shadow-mobile android/.../lan/LanSharedBridge.kt',
     check(s) {
+      /*RULE-ALIVE:MF7*/
       const bad = [];
       const src = String(s.kotlinLanCode);
       for (const field of [
@@ -1103,6 +1149,7 @@ export const RULES = [
     what: '审计里不许有凭据（secret / 签名 / 明文码）',
     file: 'shadow-mobile android/.../lan/LanSharedBridge.kt',
     check(s) {
+      /*RULE-ALIVE:MF9*/
       const bad = [];
       const src = String(s.kotlinLanCode);
       const start = src.indexOf('private fun audit(');
@@ -1131,6 +1178,7 @@ export const RULES = [
     what: '移动端 lanShared 的 op 名单两端一致（Dart 侧清单 ＝ Kotlin 侧分支）',
     file: 'shadow-mobile lib/services/lan_shared.dart + android/.../lan/LanSharedBridge.kt',
     check(s) {
+      /*RULE-ALIVE:MG2*/
       const bad = [];
       const kotlinOps = new Set();
       const whenAt = String(s.kotlinLan).indexOf('when (op)');
@@ -1170,6 +1218,7 @@ export const RULES = [
     what: '两端共用的 JSON 键名逐字一致（授权表 / 认领 / 票据 / 审计）',
     file: 'shadow-mobile lib/** + android/.../lan/**',
     check(s) {
+      /*RULE-ALIVE:MG3*/
       const bad = [];
       const dart = String(s.dartLanCode) + NL + String(s.dartPairingCode);
       const kotlin = String(s.kotlinLanCode);
@@ -1190,6 +1239,7 @@ export const RULES = [
     what: '移动端有配对入口 UI（能发起、能输码、能确认、能吊销）',
     file: 'shadow-mobile/lib/widgets/settings/lan_shared_settings_group.dart + lib/screens/lan_shared_pairing_screen.dart',
     check(s) {
+      /*RULE-ALIVE:MG4*/
       const bad = [];
       const screen = String(s.dartPairingCode);
       if (hits(screen, 'LanSharedPairingScreen') === 0) {
@@ -1210,6 +1260,7 @@ export const RULES = [
     what: '桌面 Tauri 命令名两端一致（**双向**：前端 invoke 的每个串后端都要有；后端的共享面命令前端也要调得到）',
     file: 'shadow-desktop/src-tauri/src/lib.rs ＋ src/lib/lanSharedClient.ts',
     check(s) {
+      /*RULE-ALIVE:MG1*/
       const bad = [];
       const ts = String(s.tsClient);
       const rust = String(s.deskLib);
@@ -1250,6 +1301,7 @@ export const RULES = [
     what: '移动端只请求「真的通了」的能力词（契约 §4.2 第 1 行只有 llm 落地）',
     file: 'shadow-mobile/lib/services/lan_shared_pairing.dart ＋ lib/screens/lan_shared_pairing_screen.dart',
     check(s) {
+      /*RULE-ALIVE:MS1*/
       const bad = [];
       const code = String(s.dartPairingCode);
       const at = code.indexOf('lanRoutableCapabilities');
@@ -1290,6 +1342,7 @@ export const RULES = [
     what: 'peerInfer 真接上 query（签名里那一段不是写死的空串）＋ 时间窗真判',
     file: 'shadow-mobile/android/.../lan/LanSharedBridge.kt',
     check(s) {
+      /*RULE-ALIVE:MS4*/
       const bad = [];
       const body = functionBody(String(s.kotlinLanCode), 'private fun peerInfer(');
       if (!body) {
@@ -1320,6 +1373,7 @@ export const RULES = [
     what: '认领状态要显示在界面上（解析了却看不见 ⇒ 等于没有）',
     file: 'shadow-mobile/lib/screens/lan_shared_pairing_screen.dart ＋ lib/l10n/*.arb',
     check(s) {
+      /*RULE-ALIVE:MS8*/
       const bad = [];
       const screen = String(s.dartPairingCode);
       if (hits(screen, 'lanPairClaimState') === 0) {
@@ -1342,6 +1396,7 @@ export const RULES = [
     what: '「读不到网络身份」要给一句人话（不许只看到裸 403）',
     file: 'shadow-mobile/lib/services/lan_shared.dart ＋ lib/screens/lan_shared_pairing_screen.dart ＋ lib/l10n/*.arb',
     check(s) {
+      /*RULE-ALIVE:MS9*/
       const bad = [];
       const dart = String(s.dartLanCode) + NL + String(s.dartPairingCode);
       if (hits(dart, 'lanReasonText') === 0) {
@@ -1368,6 +1423,7 @@ export const RULES = [
     what: '本闸自己写清覆盖面与分工（判据对象在哪一仓，就由哪一道闸负责）',
     file: 'scripts/check-lan-shared-auth.mjs（头部的覆盖面声明）',
     check(s) {
+      /*RULE-ALIVE:MC1*/
       const bad = [];
       const self = String(s.gateSelf);
       for (const mark of ['覆盖面与分工', '大脑仓闸', 'scripts/check-lan-shared-inference.mjs', 'RULE_COUNT']) {
@@ -1384,6 +1440,7 @@ export const RULES = [
     what: 'nonce 是 16 字节随机（hex 32 位）且真的进了签名与请求头（契约 §3.4／§3.5）',
     file: 'shadow-mobile android/.../lan/LanSharedSigner.kt ＋ LanSharedBridge.kt',
     check(s) {
+      /*RULE-ALIVE:ME13*/
       const bad = [];
       const code = String(s.kotlinLanCode);
       // ① 字节数常量必须逐字是 16（契约 §3.4：32 位十六进制 ＝ 16 字节）。
@@ -1931,51 +1988,97 @@ function probes() {
   return out;
 }
 
-function selfTest() {
+/**
+ * **判据体存活核对** —— 每条判据的**判定函数体里**必须带着**它自己那枚**标记。
+ *
+ * ⚠️ **为什么需要这一格** —— 复核方实测：把某条判据体换成 `const bad = []; if (true) return [];`
+ * ⇒ ⇒ **普通跑照样 EXIT=0 并打印全绿**（只有 `--self-test` 才 EXIT=1）
+ * ⇒ ⇒ 那正是「**失败长得像成功**」⇒ ⇒ 判据失能时闸还在放行。
+ *
+ * ⇒ ⇒ **标记必须落在「那条判据自己的函数体里」** ⇒ ⇒ 别的判据的标记顶不上
+ *    （整体复制一份标记到文件头也判红）⇒ ⇒ 判据体被掏空 ⇒ ⇒ 标记随体一起没了。
+ *
+ * ⚠️ **这一格只挡「掏空」** —— 「把判据改弱但还留着标记」它挡不住 ⇒ ⇒
+ *    那种由**变异用例并入普通路径**那一档兜底（见 `runBattery`）⇒ ⇒ 两档一起上。
+ */
+export function aliveMarkerFindings() {
+  const src = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+  const bad = [];
+  for (const rule of RULES) {
+    const marker = '/*RULE-ALIVE:' + rule.id + '*/';
+    const idAt = src.indexOf("id: '" + rule.id + "'");
+    if (idAt < 0) {
+      bad.push({ rule: rule.id, detail: '闸自己的源里找不到这条判据的 id ⇒ ⇒ 判据体被掏空/挪走了' });
+      continue;
+    }
+    const checkAt = src.indexOf('check(', idAt);
+    const brace = checkAt < 0 ? -1 : src.indexOf('{', checkAt);
+    const body = brace < 0 ? '' : blockBody(src, brace);
+    if (!body.includes(marker)) {
+      bad.push({ rule: rule.id, detail: '判据的判定函数体里没有它自己的存活标记（' + marker + '）⇒ ⇒ 判据体被掏空了' });
+    }
+  }
+  return bad;
+}
+
+/**
+ * **判据自检的电池** —— 基线 ＋ 每条判据的变异 ＋ 对抗式探针 ＋ 元检查 ＋ 存活标记核对。
+ *
+ * ⚠️ **普通跑也要跑这一档** —— 复核方实测：判据体被掏空时**普通跑仍 EXIT=0**
+ * ⇒ ⇒ 变异用例只挂在 `--self-test` 上 ⇒ ⇒ 闸在 CI 的普通路径上会放行 ⇒ ⇒
+ * 「**失败长得像成功**」⇒ ⇒ 现在**普通跑也跑这一档**（安静模式：只在红时出声）。
+ */
+function runBattery(opts = {}) {
+  const verbose = opts.verbose !== false;
   let failed = 0;
   let total = 0;
-  const check = (name, ok) => {
+  const failures = [];
+  const check = (name, ok, detail) => {
     total++;
-    if (!ok) failed++;
-    console.log('  ' + (ok ? '✅' : '❌') + ' ' + name);
+    if (!ok) { failed++; failures.push({ name, detail: detail || '' }); }
+    if (verbose) console.log('  ' + (ok ? '✅' : '❌') + ' ' + name);
   };
 
-  console.log('判据自检（基线 + 变异）：');
+  const alive = aliveMarkerFindings();
+  check('每条判据的判定体都带着自己的存活标记（' + (RULES.length - alive.length) + '/' + RULES.length + '）',
+    alive.length === 0, alive.map((b) => b.rule + ' ' + b.detail).join('；'));
 
   const good = goodSources();
   const baseFindings = evaluate(good);
-  check('基线源零红（' + baseFindings.length + ' 条红）', baseFindings.length === 0);
-  for (const f of baseFindings) console.log('     ↳ ' + f.rule + ' ' + f.detail);
+  check('基线源零红（' + baseFindings.length + ' 条红）', baseFindings.length === 0,
+    baseFindings.map((f) => f.rule + ' ' + f.detail).join('；'));
 
   const muts = mutations();
   for (const m of muts) {
     const findings = evaluate(m.sources);
     const hit = findings.some((f) => f.rule === m.rule);
-    check('变异「' + m.why + '」⇒ 判据 ' + m.rule + ' 判红', hit);
-    if (!hit) {
-      for (const f of findings) console.log('     ↳ 实红的是 ' + f.rule + '：' + f.detail);
-    }
+    check('变异「' + m.why + '」⇒ 判据 ' + m.rule + ' 判红', hit,
+      hit ? '' : '实红的是：' + findings.map((f) => f.rule).join('、'));
   }
 
-  console.log('');
-  console.log('对抗式探针（合成坏源 ⇒ ⇒ 证明判据骗不过一句注释）：');
-  const pr = probes();
-  for (const p of pr) {
-    check('探针「' + p.name + '」⇒ ' + p.rule + ' ' + (p.expect === 'red' ? '判红' : '不红'), p.ok);
-    if (!p.ok) {
-      console.log('     ↳ 实况：' + (p.red ? '判红了' : '没判红') + '（期望 ' + p.expect + '）' + (p.detail ? '｜' + p.detail : ''));
-    }
+  if (verbose) {
+    console.log('');
+    console.log('对抗式探针（合成坏源 ⇒ ⇒ 证明判据骗不过一句注释）：');
+  }
+  for (const p of probes()) {
+    check('探针「' + p.name + '」⇒ ' + p.rule + ' ' + (p.expect === 'red' ? '判红' : '不红'), p.ok,
+      p.ok ? '' : '实况：' + (p.red ? '判红了' : '没判红'));
   }
 
   check('每条判据都有变异用例（' + muts.length + '/' + RULE_COUNT + '）', muts.length === RULE_COUNT);
   check('判据条数与 RULE_COUNT 一致（' + RULES.length + '）', RULES.length === RULE_COUNT);
 
-  console.log('判据自检：' + (total - failed) + '/' + total + ' 条通过');
-  console.log(failed ? '❌ 自检有 ' + failed + ' 条红' : '✅ 自检全过');
-  process.exit(failed ? 1 : 0);
+  return { total, failed, failures };
 }
 
-// ---------------------------------------------------------------------------
+function selfTest() {
+  console.log('判据自检（基线 + 变异）：');
+  const r = runBattery({ verbose: true });
+  console.log('');
+  console.log('判据自检：' + (r.total - r.failed) + '/' + r.total + ' 条通过');
+  console.log(r.failed ? '❌ 自检有 ' + r.failed + ' 条红' : '✅ 自检全过');
+  process.exit(r.failed ? 1 : 0);
+}
 // 主流程
 // ---------------------------------------------------------------------------
 
@@ -2005,6 +2108,16 @@ function main() {
     selfTest();
     return;
   }
+
+  // ⚠️ **第一格：判据体存活** —— 判据体被掏空 ⇒ ⇒ 闸自己失能 ⇒ ⇒ 判红
+  //    （不是「判不了」，更不是「绿」⇒ ⇒ 失败长得像成功，绝不许放行）。
+  const aliveBad = aliveMarkerFindings();
+  if (aliveBad.length > 0) {
+    console.error('❌ 判据体被掏空（' + aliveBad.length + ' 条判据缺自己的存活标记）—— 闸已失能 ⇒ ⇒ 判红：');
+    for (const b of aliveBad) console.error('  ' + b.rule + '  ⇒ ' + b.detail);
+    process.exit(1);
+  }
+
   const sources = collect(opts.brain);
   const missing = CRITICAL.filter(([k]) => !sources[k] || String(sources[k]).trim() === '');
   if (missing.length > 0) {
@@ -2024,21 +2137,37 @@ function main() {
   const groupCounts = {};
   for (const rule of RULES) groupCounts[rule.group] = (groupCounts[rule.group] || 0) + 1;
   console.log('判据条数：' + RULES.length + '（' + Object.keys(groupCounts).sort().map((g) => g + ' 组 ' + groupCounts[g]).join(' ／ ') + '）');
-  if (findings.length === 0) {
+
+  // ⚠️ **第二格：普通路径也跑判据自检那一档** —— 判据被改弱（不只是被掏空）
+  //    ⇒ ⇒ 它的变异用例要判红却没红 ⇒ ⇒ 判红（不许放行）。
+  const battery = runBattery({ verbose: false });
+
+  if (findings.length === 0 && battery.failed === 0) {
     console.log('');
     console.log('✔ 三维白名单的三维都在位、默认拒绝、缺维 fail-closed、共享面独立且默认关、');
     console.log('  自报只带非凭据信息、设计稿口径与实现对齐。');
     console.log('✔ 移动端这一侧：配对码一次性 ＋ 五枚头 ＋ 九段签名（LF／无尾 LF）＋ 时间窗 120 秒');
     console.log('  ＋ 密钥为空即拒 ＋ 凭据不进日志 ＋ 能力只请求真通了的那枚 ＋ query 真进签名');
     console.log('  ＋ 认领状态显示 ＋ 身份不可用给得出人话；桌面命令名两端一致；两闸分工写在闸头。');
+    console.log('✔ 判据自检 ' + (battery.total - battery.failed) + '/' + battery.total +
+      '（含每条判据的变异 ＋ 对抗式探针 ＋ 存活标记核对）—— 判据体没被掏空、也没被改弱。');
     process.exit(0);
   }
   console.log('');
-  console.error('❌ ' + findings.length + ' 条判据红（' +
-    Object.keys(groups).sort().map((g) => g + ' 组 ' + groups[g]).join(' ／ ') + '）：');
-  for (const f of findings) {
-    console.error('  ' + f.rule + '  ' + f.file);
-    console.error('     ↳ ' + f.detail);
+  if (findings.length > 0) {
+    console.error('❌ ' + findings.length + ' 条判据红（' +
+      Object.keys(groups).sort().map((g) => g + ' 组 ' + groups[g]).join(' ／ ') + '）：');
+    for (const f of findings) {
+      console.error('  ' + f.rule + '  ' + f.file);
+      console.error('     ↳ ' + f.detail);
+    }
+  }
+  if (battery.failed > 0) {
+    console.error('❌ 判据自检 ' + battery.failed + ' 条红（普通跑也跑这一档 ⇒ ⇒ 判据失能时闸不许放行）：');
+    for (const f of battery.failures) {
+      console.error('  ' + f.name);
+      if (f.detail) console.error('     ↳ ' + f.detail);
+    }
   }
   process.exit(1);
 }
