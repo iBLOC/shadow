@@ -7394,6 +7394,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No audit records yet'**
   String get lanPairNoAudit;
+
+  /// No description provided for @lanPairClaimState.
+  ///
+  /// In en, this message translates to:
+  /// **'Status: {state}'**
+  String lanPairClaimState(String state);
+
+  /// No description provided for @lanPairReserved.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available in this release (reserved)'**
+  String get lanPairReserved;
+
+  /// No description provided for @lanPairIdentityUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Current network identity unavailable'**
+  String get lanPairIdentityUnavailable;
+
+  /// No description provided for @lanPairIdentityUnavailableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The Wi-Fi name cannot be read (Android 12 and below need the location permission) => peers whose whitelist entry requires the Wi-Fi name cannot connect; make the entry subnet-only instead.'**
+  String get lanPairIdentityUnavailableHint;
 }
 
 class _AppLocalizationsDelegate

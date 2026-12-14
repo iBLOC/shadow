@@ -2296,5 +2296,16 @@
   "lanPairTickets": "已连接的对端",
   "lanPairNoTickets": "还没有连上的对端",
   "lanPairAudit": "审计记录",
-  "lanPairNoAudit": "还没有审计记录"
+  "lanPairNoAudit": "还没有审计记录",
+  "lanPairClaimState": "状态：{state}",
+  "@lanPairClaimState": {
+    "placeholders": {
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "lanPairReserved": "本刀还没通（留位）",
+  "lanPairIdentityUnavailable": "当前网络身份不可用",
+  "lanPairIdentityUnavailableHint": "读不到 Wi-Fi 名称（Android 12 及以下需要位置权限）⇒ 白名单里含 Wi-Fi 名称的对端连不上；可把条目改成只按网段判定。"
 }

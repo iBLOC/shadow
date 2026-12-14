@@ -3996,4 +3996,19 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lanPairNoAudit => '还没有审计记录';
+
+  @override
+  String lanPairClaimState(String state) {
+    return '状态：$state';
+  }
+
+  @override
+  String get lanPairReserved => '本刀还没通（留位）';
+
+  @override
+  String get lanPairIdentityUnavailable => '当前网络身份不可用';
+
+  @override
+  String get lanPairIdentityUnavailableHint =>
+      '读不到 Wi-Fi 名称（Android 12 及以下需要位置权限）⇒ 白名单里含 Wi-Fi 名称的对端连不上；可把条目改成只按网段判定。';
 }

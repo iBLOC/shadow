@@ -4153,4 +4153,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lanPairNoAudit => 'No audit records yet';
+
+  @override
+  String lanPairClaimState(String state) {
+    return 'Status: $state';
+  }
+
+  @override
+  String get lanPairReserved => 'Not available in this release (reserved)';
+
+  @override
+  String get lanPairIdentityUnavailable =>
+      'Current network identity unavailable';
+
+  @override
+  String get lanPairIdentityUnavailableHint =>
+      'The Wi-Fi name cannot be read (Android 12 and below need the location permission) => peers whose whitelist entry requires the Wi-Fi name cannot connect; make the entry subnet-only instead.';
 }

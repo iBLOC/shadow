@@ -635,6 +635,10 @@ class LanSharedBridge(
         val peerDeviceId = call.argument<String>("peerDeviceId") ?: ""
         val capability = call.argument<String>("capability") ?: ""
         val bodyArg = call.argument<Map<*, *>>("body")
+        // ⚠️ **query 与 timestamp 是签名字符串里那两段**（契约 §3.5 ＋ §3.6）
+        //    ⇒ ⇒ 调用方给不给都给：不给就现算（空 query ⇒ 空串那一段）。
+        val queryArg = call.argument<Map<*, *>>("query")
+        val timestampArg = call.argument<Number>("timestamp")
         if (peerDeviceId.isEmpty() || capability.isEmpty() || bodyArg == null) {
             result.error("BAD_REQUEST", "请求体格式不对", null)
             return
@@ -674,12 +678,27 @@ class LanSharedBridge(
                     return@execute
                 }
                 val bytes = payload.toString().toByteArray(Charsets.UTF_8)
-                val timestamp = System.currentTimeMillis() / 1000L
+                // ⚠️ **时间戳是请求发起那一刻的**（调用方给的，没给就现算）⇒ ⇒
+                //    契约 §3.6 那一格：签出去的时间戳必须落在 120 秒窗口内 ⇒ ⇒
+                //    本地先判一次 —— 落在窗外就说真话，不发出去换一个远端 403。
+                val nowSec = System.currentTimeMillis() / 1000L
+                val timestamp = timestampArg?.toLong() ?: nowSec
+                if (!LanSharedSigner.isWithinWindow(timestamp, nowSec)) {
+                    val out = JSONObject()
+                    out.put("reason", "timestamp_out_of_window")
+                    out.put("error", "本机时钟与请求时间差太大（超过 120 秒），请重新发起")
+                    reply(result) { out }
+                    return@execute
+                }
+                // ⚠️ **query 必须进签名**（契约 §3.5 第 ③ 条）⇒ ⇒ 同一份 query
+                //    既进签名串、也进请求 URL ⇒ ⇒ 两边逐字一致 ⇒ ⇒ 对端算出来
+                //    的那份也一样（否则「改 query 不改 body」就能绕过）。
+                val query = LanSharedSigner.canonicalQuery(queryPairs(queryArg))
                 val nonce = LanSharedSigner.newNonce()
                 val canonical = LanSharedSigner.canonicalString(
                     method = "POST",
                     path = PEER_INFER_PATH,
-                    query = "",
+                    query = query,
                     bodySha256 = LanSharedSigner.bodySha256(bytes),
                     timestamp = timestamp,
                     nonce = nonce,
@@ -694,9 +713,11 @@ class LanSharedBridge(
                     LanSharedSigner.HEADER_NONCE to nonce,
                     LanSharedSigner.HEADER_PAIR_SIG to signature,
                 )
+                val querySuffix = if (query.isEmpty()) "" else "?" + query
+                val url = baseUrl(host, port) + PEER_INFER_PATH + querySuffix
                 val response = httpJson(
                     "POST",
-                    baseUrl(host, port) + PEER_INFER_PATH,
+                    url,
                     payload,
                     headers,
                     bytes,
@@ -931,6 +952,27 @@ class LanSharedBridge(
         scope.put("cidr", JSONObject.NULL)
         scope.put("ssid", JSONObject.NULL)
         return scope
+    }
+
+    /**
+     * 调用方给的 query ⇒ ⇒ **规范形状**（键 ⇒ 值列表）。
+     *
+     * ⚠️ 值允许是字符串或字符串列表（多值 query 的形状）⇒ ⇒ 都收进列表里。
+     */
+    private fun queryPairs(raw: Map<*, *>?): Map<String, List<String>> {
+        if (raw == null) return emptyMap()
+        val out = LinkedHashMap<String, List<String>>()
+        for (entry in raw) {
+            val name = entry.key?.toString() ?: continue
+            val values = when (val value = entry.value) {
+                is List<*> -> value.mapNotNull { it?.toString() }
+                is String -> listOf(value)
+                null -> listOf("")
+                else -> listOf(value.toString())
+            }
+            out[name] = values
+        }
+        return out
     }
 
     /** 认领限流（每对端 device.id 每分钟 10 次）。 */

@@ -45,6 +45,12 @@ class _LanSharedPairingScreenState
   /// 最近几格审计。
   List<LanAuditRecord> _audit = <LanAuditRecord>[];
 
+  /// 本机当前网络身份（读不到就是 null ⇒ ⇒ 界面说「读不到」）。
+  LanNetworkIdentity? _identity;
+
+  /// 本机白名单条目（原生那一份）—— 用来判「条目要了 ssid 而本机读不到」。
+  List<LanSharedEntry> _entries = <LanSharedEntry>[];
+
   /// 刚生成的那枚码（只在屏幕上，不落日志）。
   String? _code;
   String? _codeExpiresAt;
@@ -101,6 +107,14 @@ class _LanSharedPairingScreenState
       final grants = await service.pairList();
       final tickets = await service.pairTicketList();
       final audit = await service.pairAudit(limit: 20);
+      final identity = await service.identity();
+      List<LanSharedEntry> entries = <LanSharedEntry>[];
+      try {
+        entries = (await service.loadTable()).entries;
+      } on LanSharedException {
+        // ⚠️ 读不到就是读不到 ⇒ ⇒ 不假装有（那一格就不提 ssid 维的事）。
+        entries = <LanSharedEntry>[];
+      }
       if (!mounted) return;
       setState(() {
         _status = status;
@@ -108,6 +122,8 @@ class _LanSharedPairingScreenState
         _grants = grants;
         _tickets = tickets;
         _audit = audit;
+        _identity = identity;
+        _entries = entries;
       });
     } on LanSharedException catch (e) {
       if (!mounted) return;
@@ -308,6 +324,9 @@ class _LanSharedPairingScreenState
             ],
           },
         },
+        // ⚠️ 时间戳是**发起这一刻**的（不复用旧的）⇒ ⇒ 原生那一格会拿它
+        // 对 120 秒窗口判一次（契约 §3.6）⇒ ⇒ 落在窗外就说真话，不发出去。
+        timestamp: DateTime.now().millisecondsSinceEpoch ~/ 1000,
       );
       if (!mounted) return;
       setState(() {
@@ -390,6 +409,13 @@ class _LanSharedPairingScreenState
                   _code! + '（' + (_codeExpiresAt ?? '') + ' 前有效）',
                 ),
               ),
+            ),
+          if (_identityHint() != null)
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.warning_amber),
+              title: Text(l10nOf(context).lanPairIdentityUnavailable),
+              subtitle: Text(l10nOf(context).lanPairIdentityUnavailableHint),
             ),
           _section(l10n.lanPairClaims),
           if (_claims.isEmpty) ListTile(title: Text(l10n.lanPairNoPending)),
@@ -508,6 +534,8 @@ class _LanSharedPairingScreenState
           children: <Widget>[
             Text(claim.peerName.isEmpty ? claim.peerDeviceId : claim.peerName),
             Text(claim.peerDeviceId),
+            // ⚠️ 状态是**解析了却看不见**的那一格 ⇒ ⇒ 显示出来（不许只存在数据里）。
+            Text(l10nOf(context).lanPairClaimState(claim.state)),
             if (claim.requested.isNotEmpty) Text('想用：' + claim.requested.join(', ')),
             const Divider(),
             Text(l10nOf(context).lanPairCapabilities),
@@ -565,6 +593,15 @@ class _LanSharedPairingScreenState
                   }
                 : null,
           ),
+        // 留位的那几枚 ⇒ ⇒ 只标「留位」并锁上（不许勾 ⇒ 不许过授）。
+        for (final capability in lanReservedCapabilities)
+          ListTile(
+            dense: true,
+            title: Text(capability),
+            subtitle: Text(l10n.lanPairReserved),
+            trailing: const Icon(Icons.lock_outline),
+            enabled: false,
+          ),
       ],
     );
   }
@@ -594,6 +631,20 @@ class _LanSharedPairingScreenState
         trailing: const Icon(Icons.lock_outline),
         enabled: false,
       );
+
+  /// **本机这一格的身份不可用**（≤12 且用户拒绝位置权限 ⇒ 读不到 Wi-Fi 名称）。
+  ///
+  /// ⚠️ 白名单条目里若含 ssid 维 ⇒ ⇒ 对方认领时会被 `identity_unavailable` 挡住
+  /// ⇒ ⇒ **保持 fail-closed**（契约 §7 不变量 5）⇒ ⇒ 但**界面要说真话**：
+  /// 不许让用户只看到一个裸 403。
+  String? _identityHint() {
+    final identity = _identity;
+    if (identity == null) return null;
+    if (identity.hasSsid) return null;
+    final needsSsid = _entries.any((e) => e.require.contains('ssid'));
+    if (!needsSsid) return null;
+    return l10nOf(context).lanPairIdentityUnavailable;
+  }
 
   /// 取本地化文案（**中文与英文都从 arb 来**）。
   AppLocalizations l10nOf(BuildContext context) => AppLocalizations.of(context)!;

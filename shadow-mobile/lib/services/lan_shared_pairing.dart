@@ -26,12 +26,18 @@ const List<String> lanCapabilityWords = <String>[
   'translation',
 ];
 
-/// 共享面**真的提供**的能力（video_gen 那一档没有那条路 ⇒ ⇒ **不暴露**）。
+/// 共享面**本刀真的提供**的能力（契约 §4.2 的能力摘要 ＝ served_capabilities()）。
 ///
-/// ⚠️ 契约 §4.2 明写：能力摘要来自 served_capabilities()，不是 as_route()
-/// ⇒ ⇒ video_gen **不许**列进摘要 ⇒ ⇒ 界面也**不许**给它打勾。
-const List<String> lanExposedCapabilities = <String>[
-  'llm',
+/// ⚠️ 契约 §4.2 明写：能力摘要来自 served_capabilities()，**不是** as_route()
+/// ⇒ ⇒ 摘要里只有**真正落地**的那几枚 ⇒ ⇒ 第 1 刀**只有 `llm`** 落地
+/// （其余九枚是「留位」，`video_gen` 是「不暴露」）
+/// ⇒ ⇒ 授权表里写上没落地的那几枚 ＝ **过授**（授权了、路由调不动）。
+const List<String> lanExposedCapabilities = <String>['llm'];
+
+/// **留位**的那些能力词（契约 §4.2 表里第 2–9 行 ＋ 第 11 行）。
+///
+/// ⚠️ **有路由 ≠ 本刀通了** ⇒ ⇒ 界面只标「留位」并锁上（不许勾、不许写进授权表）。
+const List<String> lanReservedCapabilities = <String>[
   'asr',
   'tts',
   'vad',
@@ -60,8 +66,11 @@ const Map<String, String> lanCapabilityRoutes = <String, String>{
   'translation': '/lan/infer',
 };
 
-/// 这一刀**真的通了**的能力词（路由存在 ⇒ ⇒ 勾了就能调）。
-const List<String> lanRoutableCapabilities = <String>['llm', 'embedding'];
+/// 这一刀**真的通了**的能力词（路由存在 ＋ 本刀落地 ⇒ ⇒ 勾了就能调）。
+///
+/// ⚠️ **只留 `llm`**（契约 §4.2 第 1 行唯一「✅ 落地」那一行）⇒ ⇒
+/// 认领请求里的 `requested` 也跟着这一枚走（不许请求没落地的那几枚）。
+const List<String> lanRoutableCapabilities = <String>['llm'];
 
 /// **授权表**（契约 §6.3 ⑦）—— 四个键一个不少。
 class LanGrants {

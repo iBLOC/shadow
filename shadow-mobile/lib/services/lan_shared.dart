@@ -593,23 +593,34 @@ class LanSharedService {
   ///
   /// ⚠️ 签名那一格住在**原生侧**（Kotlin 那一份）⇒ ⇒ Dart 侧**不重复实现**
   /// 签名（一份实现 —— 契约 §6.1 的那条纪律）。
+  /// **query** 与 **timestamp** —— 契约 §3.5 的签名字符串里那两段。
+  ///
+  /// ⚠️ **query 必须进签名**（否则「改 query 不改 body」就能绕过）⇒ ⇒ 传下去
+  ///   ⇒ ⇒ 原生那一格把 query 算进签名串 ＋ 算进请求 URL（两边逐字一致）。
+  /// ⚠️ **timestamp 是请求发起的那一刻**（不是复用旧的）⇒ ⇒ 原生那一格
+  ///   会拿它对 120 秒窗口（契约 §3.6）判一次，落在窗外就说真话。
   Future<LanInferResult> peerInfer({
     required String peerDeviceId,
     required String capability,
     required Map<String, dynamic> body,
+    Map<String, List<String>>? query,
+    int? timestamp,
   }) async {
     final res = await _op('peerInfer', <String, dynamic>{
       'peerDeviceId': peerDeviceId,
       'capability': capability,
       'body': body,
+      'query': ?query,
+      'timestamp': ?timestamp,
     });
     final raw = res['result'];
     if (raw is Map) {
       return LanInferResult.fromJson(Map<String, dynamic>.from(raw));
     }
+    final reason = (res['reason'] as String?) ?? 'peer_denied';
     throw LanSharedException(
-      (res['reason'] as String?) ?? 'peer_denied',
-      (res['error'] as String?) ?? '对端拒绝了这次调用',
+      reason,
+      lanReasonText(reason, (res['error'] as String?) ?? '对端拒绝了这次调用'),
     );
   }
 
@@ -650,6 +661,39 @@ class LanSharedException implements Exception {
 /// **网段包含**判定 —— **掩码比较**（前缀相同 ⇒ 同网段）。
 ///
 /// ⚠️ 只认 IPv4（`a.b.c.d/len`）⇒ ⇒ 解析不出来就返回 false（**不放行**）。
+
+/// **对端拒绝的原因 ⇒ 人能读的一句话**（契约 §4.4 的两格形状）。
+///
+/// ⚠️ **不许让用户看到裸 403** ⇒ ⇒ 已知 reason 一律映射成中文
+/// （`identity_unavailable` 那几枚是契约 §4.4 A 组里的既有码）；
+/// 未知 reason 才退回对端给的那句 error。
+String lanReasonText(String reason, String fallback) {
+  switch (reason) {
+    case 'identity_unavailable':
+      return '对方读不到当前网络身份（读不到 Wi-Fi 名称或网段）';
+    case 'capability_not_granted':
+      return '这项能力没有授权给对端';
+    case 'capability_unavailable':
+      return '对方此刻不服务这项能力';
+    case 'timestamp_out_of_window':
+      return '双方时钟差太大（超过 120 秒）';
+    case 'replayed_nonce':
+      return '这个请求被当成重放拒绝了（请重试）';
+    case 'pair_revoked':
+      return '这一把配对已被撤销';
+    case 'pair_expired':
+      return '这一把配对已过期';
+    case 'pair_not_found':
+      return '对方没有这一把配对';
+    case 'no_entry':
+    case 'cidr_mismatch':
+    case 'ssid_mismatch':
+      return '当前网络不在共享白名单';
+    default:
+      return fallback;
+  }
+}
+
 bool cidrContains(String network, String address) {
   final net = _parseCidr(network);
   final addr = _parseCidr(address);

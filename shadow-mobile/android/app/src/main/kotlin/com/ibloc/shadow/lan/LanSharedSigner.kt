@@ -74,6 +74,19 @@ object LanSharedSigner {
     /** 配对密钥的十六进制长度（64 位 = 32 字节）。 */
     const val SECRET_HEX_LENGTH = 64
 
+    /**
+     * **时间窗判定**（契约 §3.6）—— `|now - timestamp| <= 120 秒`。
+     *
+     * ⚠️ **窗口的判定权在验证方**（大脑仓 `credential.rs` 的 `within_window`）⇒ ⇒
+     *    移动端这一侧**不判对端的窗口** ⇒ ⇒ 这一格判的是「**我们自己签出去的
+     *    那个时间戳**是不是还新鲜」⇒ ⇒ 设备时钟跳变、或请求在队列里放了太久时，
+     *    **本地就说真话**（不签、不发），而不是发出去换一个远端 403。
+     */
+    fun isWithinWindow(timestampSec: Long, nowSec: Long): Boolean {
+        val skew = if (nowSec >= timestampSec) nowSec - timestampSec else timestampSec - nowSec
+        return skew <= TIMESTAMP_WINDOW_SECONDS
+    }
+
     /** 段与段之间的分隔符（LF = 0x0A）。 */
     private const val LF = "\n"
 
