@@ -1,0 +1,29 @@
+# shadow-desktop/src-tauri/.cargo/config.toml
+#
+# ⚠️⚠️ **sherpa-onnx-sys 的构建脚本默认要去 GitHub 下载预编译库**（2026-12-14 出包一刀实测）
+#
+# 读 sherpa-onnx-sys 1.13.8 的 build.rs 逐字：
+#   * 链接模式由 cargo feature 决定（本仓走 vendored 副本的 `shared` 档）；
+#   * 库目录来自 `SHERPA_ONNX_LIB_DIR` ⇒ ⇒ **没设**就 `download_prebuilt_libs()`
+#     ⇒ ⇒ 去 github.com/k2-fsa/sherpa-onnx/releases 下载 tar.bz2
+#   ⇒ ⇒ ⇒ **本仓是离线构建纪律**（且 GitHub 通道不通）⇒ ⇒ 那一步必红：
+#     `Network Error: ... os error 10060` ⇒ ⇒ ⇒ 整个出包死在**编译期**，不是安装期。
+#
+# ⇒ ⇒ 那份库**就在仓里**：`src-tauri/resources/bin/`（由 `scripts/fetch-bundled-models.mjs`
+#    拉取并按 sha256 校验 ⇒ ⇒ 发行机构建前必先跑它）⇒ ⇒ 里面有
+#    sherpa-onnx-c-api.dll／sherpa-onnx-cxx-api.dll／onnxruntime.dll／
+#    onnxruntime_providers_shared.dll —— 正是 build.rs 要 copy 到 exe 旁边的那四件。
+#
+# ⇒ ⇒ 所以：**相对路径指过去**（cargo 的 `[env]` + `relative = true`
+#    ⇒ ⇒ 相对**本文件所在目录**）⇒ ⇒ 「在哪个工作树发起，就指向那棵工作树自己的
+#    resources/bin」⇒ ⇒ 换机器、换工作树都不用改。
+#
+# ⚠️ **这一条是「让 master 自己能出包」的一环** —— 不设它 ⇒ ⇒ 任何离线机器上
+#    `pnpm tauri build --bundles nsis` 都会死在 sherpa-onnx-sys ⇒ ⇒ 而那一格
+#    恰恰是「去 GitHub 下载」⇒ ⇒ 与本仓的离线纪律直接冲突。
+#
+# ⚠️ **resources/bin 不在位 ⇒ ⇒ 构建脚本会明确报**
+#    `SHERPA_ONNX_LIB_DIR does not exist or is not a directory` ⇒ ⇒
+#    这是**故意**的：比「悄悄去 GitHub 下载」更早、更响地告诉发行机「先跑拉取器」。
+[env]
+SHERPA_ONNX_LIB_DIR = { value = "resources/bin", relative = true }

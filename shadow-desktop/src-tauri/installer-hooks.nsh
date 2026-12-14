@@ -25,7 +25,7 @@
 !macro NSIS_HOOK_POSTINSTALL
   SetShellVarContext current
   CreateDirectory "$APPDATA\shadow"
-  FileOpen $0 "$SHADOW_DATA_NOTICE"
+  FileOpen $0 "$SHADOW_DATA_NOTICE" w
   FileWriteUTF16LE $0 "Shadow Desktop 的用户数据（记忆／身份／密钥／供应商配置）保存在：$APPDATA\shadow\"
   FileWriteUTF16LE $0 "$\r$\n"
   FileWriteUTF16LE $0 "· 升级安装不会删除这个目录里的东西。"
@@ -52,7 +52,7 @@
   ${AndIf} $UpdateMode != 1
     MessageBox MB_YESNO|MB_ICONQUESTION "是否一并删除 Shadow 的用户数据？$\r$\n$\r$\n$APPDATA\shadow\$\r$\n$\r$\n选择「否」将保留它（推荐：记忆、身份与密钥都在里面）。" IDYES shadow_delete_userdata IDNO shadow_keep_userdata
     shadow_delete_userdata:
-      FileOpen $0 "$SHADOW_DELETE_FLAG"
+      FileOpen $0 "$SHADOW_DELETE_FLAG" w
       FileWrite $0 "delete"
       FileClose $0
       Goto shadow_userdata_decided
