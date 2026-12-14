@@ -3906,4 +3906,94 @@ class AppLocalizationsZh extends AppLocalizations {
   String lanSharedEntryDims(String dims) {
     return '要求：$dims';
   }
+
+  @override
+  String get lanPairTitle => '局域网配对';
+
+  @override
+  String get lanPairTitleHint => '发起配对、输入配对码、确认或拒绝、查看状态、吊销。';
+
+  @override
+  String get lanPairProviderTitle => '我提供（对端来连我）';
+
+  @override
+  String get lanPairConsumerTitle => '我消费（我去连对端）';
+
+  @override
+  String get lanPairAddress => '本机地址';
+
+  @override
+  String get lanPairBegin => '生成配对码';
+
+  @override
+  String get lanPairCodeHint => '把这枚码当面给对端（带外走，不进网络）';
+
+  @override
+  String get lanPairCode => '配对码';
+
+  @override
+  String get lanPairClaims => '待确认的连接';
+
+  @override
+  String get lanPairNoPending => '还没有待确认的连接';
+
+  @override
+  String get lanPairCapabilities => '给什么能力';
+
+  @override
+  String get lanPairTierInference => '模型推理';
+
+  @override
+  String get lanPairTierFiles => '模型文件分发';
+
+  @override
+  String get lanPairTierMemory => '记忆区';
+
+  @override
+  String get lanPairTierAgents => '逐个 agent';
+
+  @override
+  String get lanPairTierPending => '这一刀还没通（第 3 刀）';
+
+  @override
+  String get lanPairMemoryReadOnly => '记忆区 v1 只给读';
+
+  @override
+  String get lanPairApprove => '允许';
+
+  @override
+  String get lanPairDeny => '拒绝';
+
+  @override
+  String get lanPairGrants => '已建立的配对';
+
+  @override
+  String get lanPairEmptyGrants => '还没有建立的配对';
+
+  @override
+  String get lanPairHost => '对端地址';
+
+  @override
+  String get lanPairPort => '端口';
+
+  @override
+  String get lanPairChoosePeer => '选一个对端';
+
+  @override
+  String get lanPairEnterCode => '输入配对码';
+
+  @override
+  String get lanPairClaim => '发起连接';
+
+  @override
+  String get lanPairTickets => '已连接的对端';
+
+  @override
+  String get lanPairNoTickets => '还没有连上的对端';
+
+  @override
+  String get lanPairAudit => '审计记录';
+
+  @override
+  String get lanPairNoAudit => '还没有审计记录';
 }

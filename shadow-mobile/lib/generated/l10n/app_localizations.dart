@@ -7214,6 +7214,186 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Requires: {dims}'**
   String lanSharedEntryDims(String dims);
+
+  /// No description provided for @lanPairTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN pairing'**
+  String get lanPairTitle;
+
+  /// No description provided for @lanPairTitleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Start a pairing, enter a code, approve or refuse, check status, revoke.'**
+  String get lanPairTitleHint;
+
+  /// No description provided for @lanPairProviderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'I provide (peers connect to me)'**
+  String get lanPairProviderTitle;
+
+  /// No description provided for @lanPairConsumerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'I consume (I connect to a peer)'**
+  String get lanPairConsumerTitle;
+
+  /// No description provided for @lanPairAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'This device address'**
+  String get lanPairAddress;
+
+  /// No description provided for @lanPairBegin.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate a pairing code'**
+  String get lanPairBegin;
+
+  /// No description provided for @lanPairCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Give this code to the peer in person (out of band)'**
+  String get lanPairCodeHint;
+
+  /// No description provided for @lanPairCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing code'**
+  String get lanPairCode;
+
+  /// No description provided for @lanPairClaims.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending requests'**
+  String get lanPairClaims;
+
+  /// No description provided for @lanPairNoPending.
+  ///
+  /// In en, this message translates to:
+  /// **'No pending requests'**
+  String get lanPairNoPending;
+
+  /// No description provided for @lanPairCapabilities.
+  ///
+  /// In en, this message translates to:
+  /// **'What to share'**
+  String get lanPairCapabilities;
+
+  /// No description provided for @lanPairTierInference.
+  ///
+  /// In en, this message translates to:
+  /// **'Model inference'**
+  String get lanPairTierInference;
+
+  /// No description provided for @lanPairTierFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Model file distribution'**
+  String get lanPairTierFiles;
+
+  /// No description provided for @lanPairTierMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory area'**
+  String get lanPairTierMemory;
+
+  /// No description provided for @lanPairTierAgents.
+  ///
+  /// In en, this message translates to:
+  /// **'Per-agent'**
+  String get lanPairTierAgents;
+
+  /// No description provided for @lanPairTierPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available in this cut (blade 3)'**
+  String get lanPairTierPending;
+
+  /// No description provided for @lanPairMemoryReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory is read-only in v1'**
+  String get lanPairMemoryReadOnly;
+
+  /// No description provided for @lanPairApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get lanPairApprove;
+
+  /// No description provided for @lanPairDeny.
+  ///
+  /// In en, this message translates to:
+  /// **'Refuse'**
+  String get lanPairDeny;
+
+  /// No description provided for @lanPairGrants.
+  ///
+  /// In en, this message translates to:
+  /// **'Established pairings'**
+  String get lanPairGrants;
+
+  /// No description provided for @lanPairEmptyGrants.
+  ///
+  /// In en, this message translates to:
+  /// **'No pairings yet'**
+  String get lanPairEmptyGrants;
+
+  /// No description provided for @lanPairHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Peer address'**
+  String get lanPairHost;
+
+  /// No description provided for @lanPairPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Port'**
+  String get lanPairPort;
+
+  /// No description provided for @lanPairChoosePeer.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a peer'**
+  String get lanPairChoosePeer;
+
+  /// No description provided for @lanPairEnterCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter pairing code'**
+  String get lanPairEnterCode;
+
+  /// No description provided for @lanPairClaim.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get lanPairClaim;
+
+  /// No description provided for @lanPairTickets.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected peers'**
+  String get lanPairTickets;
+
+  /// No description provided for @lanPairNoTickets.
+  ///
+  /// In en, this message translates to:
+  /// **'No connected peers yet'**
+  String get lanPairNoTickets;
+
+  /// No description provided for @lanPairAudit.
+  ///
+  /// In en, this message translates to:
+  /// **'Audit log'**
+  String get lanPairAudit;
+
+  /// No description provided for @lanPairNoAudit.
+  ///
+  /// In en, this message translates to:
+  /// **'No audit records yet'**
+  String get lanPairNoAudit;
 }
 
 class _AppLocalizationsDelegate

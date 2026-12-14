@@ -2370,5 +2370,35 @@
         "type": "String"
       }
     }
-  }
+  },
+  "lanPairTitle": "LAN pairing",
+  "lanPairTitleHint": "Start a pairing, enter a code, approve or refuse, check status, revoke.",
+  "lanPairProviderTitle": "I provide (peers connect to me)",
+  "lanPairConsumerTitle": "I consume (I connect to a peer)",
+  "lanPairAddress": "This device address",
+  "lanPairBegin": "Generate a pairing code",
+  "lanPairCodeHint": "Give this code to the peer in person (out of band)",
+  "lanPairCode": "Pairing code",
+  "lanPairClaims": "Pending requests",
+  "lanPairNoPending": "No pending requests",
+  "lanPairCapabilities": "What to share",
+  "lanPairTierInference": "Model inference",
+  "lanPairTierFiles": "Model file distribution",
+  "lanPairTierMemory": "Memory area",
+  "lanPairTierAgents": "Per-agent",
+  "lanPairTierPending": "Not available in this cut (blade 3)",
+  "lanPairMemoryReadOnly": "Memory is read-only in v1",
+  "lanPairApprove": "Approve",
+  "lanPairDeny": "Refuse",
+  "lanPairGrants": "Established pairings",
+  "lanPairEmptyGrants": "No pairings yet",
+  "lanPairHost": "Peer address",
+  "lanPairPort": "Port",
+  "lanPairChoosePeer": "Pick a peer",
+  "lanPairEnterCode": "Enter pairing code",
+  "lanPairClaim": "Connect",
+  "lanPairTickets": "Connected peers",
+  "lanPairNoTickets": "No connected peers yet",
+  "lanPairAudit": "Audit log",
+  "lanPairNoAudit": "No audit records yet"
 }
