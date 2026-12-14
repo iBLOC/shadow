@@ -55,6 +55,26 @@ class TtsManager(private val context: Context) : TextToSpeech.OnInitListener {
     private val _isSpeaking = MutableStateFlow(false)
     val isSpeaking: StateFlow<Boolean> = _isSpeaking
 
+    /**
+     * **在途那一轮的结束回调** —— 只留**最新**那一轮。
+     *
+     * ⚠️ **为什么要有这一格** —— 「这一轮结束了没有」是**两端同一契约**
+     * （桌面端 `ttsService.speak()` 等到轮末才返回）⇒ ⇒ 原生必须**在轮末才
+     * resolve** 通道调用 ⇒ ⇒ 否则 Dart 侧分不出「播完了」与「播到一半被用户
+     * 语音输入掐断了」⇒ ⇒ 「被打断」那一格就永远报不出来（失败长得像成功）。
+     */
+    private var pendingEnd: ((Boolean) -> Unit)? = null
+
+    /**
+     * **了结这一轮** —— 只了结一次（true ＝ 播完；false ＝ 被打断或出错）。
+     */
+    private fun finishRound(ok: Boolean) {
+        val cb = pendingEnd
+        pendingEnd = null
+        if (cb == null) return
+        runCatching { cb.invoke(ok) }
+    }
+
     init {
         tts = TextToSpeech(context, this)
     }
@@ -96,16 +116,20 @@ class TtsManager(private val context: Context) : TextToSpeech.OnInitListener {
 
             override fun onDone(utteranceId: String?) {
                 _isSpeaking.value = false
+                // ⚠️ **轮末 ⇒ 了结这一轮**（播完了 ⇒ true）。
+                finishRound(true)
             }
 
             override fun onError(utteranceId: String?) {
                 _isSpeaking.value = false
                 AppLog.e("TtsManager", "onError: utteranceId=$utteranceId")
+                finishRound(false)
             }
 
             override fun onError(utteranceId: String?, errorCode: Int) {
                 _isSpeaking.value = false
                 AppLog.e("TtsManager", "onError: utteranceId=$utteranceId, errorCode=$errorCode")
+                finishRound(false)
             }
         })
         pendingText?.let { speak(it); pendingText = null }
@@ -164,15 +188,28 @@ class TtsManager(private val context: Context) : TextToSpeech.OnInitListener {
         return TtsEngineRetry.distinctPackages(resolved.map { it.serviceInfo?.packageName })
     }
 
-    fun speak(text: String, lang: String = "zh-CN") {
+    /**
+     * **用系统 TTS 出声** —— [onEnd] 在**轮末**回调（播完 true ／ 被打断或
+     * 出错 false）⇒ ⇒ 与 [playAudioBytes] 同一形状 ⇒ ⇒ Dart 侧一条路。
+     */
+    fun speak(text: String, lang: String = "zh-CN", onEnd: ((Boolean) -> Unit)? = null) {
+        // ⚠️ **上一轮还没了结 ⇒ ⇒ 先了结它**（新一轮接管了 ⇒ ⇒ 那一轮算被掐断）
+        // ⇒ ⇒ 否则 Dart 那边会永远等在那一轮上（界面停在「正在朗读」）。
+        finishRound(false)
+        // ⚠️ **只登记有回调的那一次** —— 没有回调的调用（例如引擎刚起来时把
+        // 排队那句放出来）不许把在途那一轮的回调擦掉。
+        if (onEnd != null) pendingEnd = onEnd
         AppLog.d("TtsManager", "speak called: text length=${text.length}, isInitialized=$isInitialized")
         if (text.isBlank()) {
             AppLog.w("TtsManager", "speak: text is blank")
+            finishRound(false)
             return
         }
         if (!isInitialized) {
             AppLog.w("TtsManager", "speak: not initialized, queueing text")
             pendingText = text
+            // ⚠️ **这一轮现在不会响** ⇒ ⇒ 别让 Dart 那边永远等「轮末」。
+            finishRound(false)
             return
         }
 
@@ -195,9 +232,14 @@ class TtsManager(private val context: Context) : TextToSpeech.OnInitListener {
      *
      * @return 真的开始播了没有（false ⇒ 调用方要如实报「没播出来」）。
      */
-    fun playAudioBytes(bytes: ByteArray): Boolean {
+    fun playAudioBytes(bytes: ByteArray, onEnd: ((Boolean) -> Unit)? = null): Boolean {
+        // ⚠️ **上一轮还没了结 ⇒ ⇒ 先了结它**（新一轮接管了 ⇒ ⇒ 那一轮算被掐断）。
+        finishRound(false)
+        // ⚠️ **只登记有回调的那一次** —— 不许擦掉在途那一轮的回调。
+        if (onEnd != null) pendingEnd = onEnd
         if (bytes.isEmpty()) {
             AppLog.w("TtsManager", "playAudioBytes: empty bytes")
+            finishRound(false)
             return false
         }
         var file: File? = null
@@ -224,6 +266,8 @@ class TtsManager(private val context: Context) : TextToSpeech.OnInitListener {
             }
             mp.setOnCompletionListener {
                 _isSpeaking.value = false
+                // ⚠️ **轮末 ⇒ 了结这一轮**（播完了 ⇒ true）。
+                finishRound(true)
                 // ⚠️ **stop() 可能已经 release 过它了** ⇒ ⇒ 二次 release 要
                 // 兜住（不兜 ⇒ IllegalStateException ⇒ ⇒ 崩在主线程上）。
                 runCatching { it.release() }
@@ -235,6 +279,7 @@ class TtsManager(private val context: Context) : TextToSpeech.OnInitListener {
             }
             mp.setOnErrorListener { player, what, extra ->
                 _isSpeaking.value = false
+                finishRound(false)
                 AppLog.e("TtsManager", "playAudioBytes: MediaPlayer error what=$what extra=$extra")
                 runCatching { player.release() }
                 synchronized(this@TtsManager) {
@@ -252,6 +297,7 @@ class TtsManager(private val context: Context) : TextToSpeech.OnInitListener {
         } catch (e: Exception) {
             AppLog.e("TtsManager", "playAudioBytes failed: $e")
             runCatching { file?.delete() }
+            finishRound(false)
             false
         }
     }
@@ -259,6 +305,9 @@ class TtsManager(private val context: Context) : TextToSpeech.OnInitListener {
     fun stop() {
         // ⚠️ **这一行是取证点** —— 真机 logcat 里要能看见「原生这一格真的停了」。
         AppLog.d("TtsManager", "stop: 打断朗读")
+        // ⚠️ **先了结这一轮**（打断 ⇒ 这一轮「没播完」）⇒ ⇒ 别让 Dart 那边
+        // 永远等在「轮末」上（界面会停在「正在朗读」⇒ ⇒ 而声音早就没了）。
+        finishRound(false)
         tts?.stop()
         synchronized(this@TtsManager) {
             runCatching { mediaPlayer?.stop() }
@@ -269,6 +318,8 @@ class TtsManager(private val context: Context) : TextToSpeech.OnInitListener {
     }
 
     fun release() {
+        // ⚠️ **在途那一轮也要了结**（管理器都没了 ⇒ ⇒ 那一轮永远不会结束）。
+        finishRound(false)
         tts?.stop()
         tts?.shutdown()
         tts = null

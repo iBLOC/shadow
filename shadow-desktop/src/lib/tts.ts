@@ -73,6 +73,21 @@ export interface TtsSpeakResult {
   /** 因为**设备静音**而跳过 —— **一次合成请求都没发**（省 TTS 算力）。 */
   skippedMuted: boolean;
   /**
+   * **被打断**（用户开始语音输入 ⇒ ⇒ 主动掐掉的那一记朗读）。
+   *
+   * ⚠️ **既不是失败，也不是静音跳过** —— 用户**自己**要说话 ⇒ ⇒ 那一刀
+   * 是**他要的** ⇒ ⇒ 不许当成故障（弹红条＝把「按我说的做」说成「出错了」）
+   * ⇒ ⇒ 但它**必须有自己的名字**（不许与「静音跳过」混成一件事 —— 那是
+   * 两种不同的原因，混了界面就会说错理由）。
+   *
+   * ⚠️ **两种时机都算打断**：① **合成在途**（还没出声就被掐 ⇒ 那一轮
+   * 永远不会响）② **播放中**（播到一半被掐 ⇒ 声音断在半句）。
+   *
+   * ⚠️ **与移动端同形** —— 移动端 `TtsSpeakResult.interrupted`
+   * （`shadow-mobile/lib/tts_engine.dart`）⇒ ⇒ 两端同一契约。
+   */
+  interrupted: boolean;
+  /**
    * ⚠️⚠️ **降级出声的原话**（2026-12-05「选了 A、跑了 B」那一刀）——
    * 配置的语音模型本机跑不动（`model_too_large`／`InsufficientResources`
    * 两族）⇒ 回退 Web Speech **出声了** ⇒ 必须把真因带出去（界面据此
@@ -106,7 +121,29 @@ let currentUtterance: SpeechSynthesisUtterance | null = null;
  * 调用方（朗读按钮）会永远停在「正在朗读」⇒ ⇒ 而声音早就没了
  * ⇒ ⇒ **界面在骗人**（「失败长得像成功」那一族）。
  */
-let settleCurrentPlayback: ((spoke: boolean) => void) | null = null;
+let settleCurrentPlayback: ((outcome: PlaybackOutcome) => void) | null = null;
+
+/**
+ * **一轮播放的结局** —— 播完／被打断／出错。
+ *
+ * ⚠️ **为什么要有这一格** —— 打断**不是**「没出声」（那是故障的读法）⇒ ⇒
+ * 它**必须**与「播完」分开 ⇒ ⇒ 否则界面分不出「用户按我说的做了」与
+ * 「朗读坏了」⇒ ⇒ 那是「失败长得像成功」那一族。
+ */
+export interface PlaybackOutcome {
+  /** 真的播完了吗。 */
+  spoke: boolean;
+  /** 是被用户语音输入掐断的吗。 */
+  interrupted: boolean;
+}
+
+/**
+ * **在途的朗读轮数** —— 「这一轮还没结束」的那几轮。
+ *
+ * ⚠️ **与移动端同形** —— 移动端 `TtsEngine.isBusy`
+ * （`shadow-mobile/lib/tts_engine.dart`）⇒ ⇒ 两端同一契约。
+ */
+let activeRounds = 0;
 
 /**
  * **打断计数（epoch）** —— 「用户开始语音输入 ⇒ ⇒ 掐掉朗读」这一刀。
@@ -239,6 +276,15 @@ export const ttsService = {
     // ⚠️ **epoch 加一** ⇒ ⇒ **在途的合成**回来以后不许播 ⇒ ⇒ 否则这一刀
     // 只在「恰好已经在播」的时候才生效 ⇒ ⇒ 看起来时灵时不灵。
     playbackEpoch++;
+    // ⚠️ **先把正在等的那一次了结掉（标成「被打断」）** —— 顺序**不许反**：
+    // `speechSynthesis.cancel()` 会**同步**派发 `onerror` ⇒ ⇒ 那一次就会先
+    // 落定成「没出声（像故障）」⇒ ⇒ 打断就被说成了出错（「失败长得像成功」）。
+    //
+    // ⚠️ **把正在等的那一次播放了结掉** —— 不许让调用方永远挂在那个
+    // promise 上（按钮会停在「正在朗读」⇒ ⇒ 而声音早就没了）。
+    if (settleCurrentPlayback) {
+      settleCurrentPlayback({ spoke: false, interrupted: true });
+    }
     if (currentAudio) {
       currentAudio.pause();
       currentAudio.src = '';
@@ -248,15 +294,26 @@ export const ttsService = {
       window.speechSynthesis.cancel();
       currentUtterance = null;
     }
-    // ⚠️ **把正在等的那一次播放了结掉** —— 不许让调用方永远挂在那个
-    // promise 上（按钮会停在「正在朗读」⇒ ⇒ 而声音早就没了）。
-    if (settleCurrentPlayback) settleCurrentPlayback(false);
   },
 
   isPlaying(): boolean {
     if (currentAudio !== null && !currentAudio.paused) return true;
     if (isWebSpeechAvailable() && window.speechSynthesis.speaking) return true;
     return false;
+  },
+
+  /**
+   * **这一轮朗读还占着吗**（在途合成 ∪ 在途播放）。
+   *
+   * ⚠️ **与移动端同形** —— 移动端 `TtsEngine.isBusy`
+   * （`shadow-mobile/lib/tts_engine.dart`）⇒ ⇒ 两端同一契约。
+   *
+   * ⚠️ **为什么要有这一格** —— 「等朗读结束」必须等**整轮**（含在途合成）
+   * ⇒ ⇒ 只看「此刻在不在播」会漏掉「还在合成」那一段 ⇒ ⇒ 开麦提前 ⇒ ⇒
+   * 录进 agent 自己的朗读 ⇒ ⇒ 用户的话被吞掉。
+   */
+  isBusy(): boolean {
+    return activeRounds > 0;
   },
 
   /**
@@ -270,8 +327,25 @@ export const ttsService = {
    * 仅用于对话界面朗读。
    */
   async speak(text: string, options: TtsOptions = {}): Promise<TtsSpeakResult> {
+    // ⚠️ **在途计数** —— 这一轮从现在起「占着」（合成 ∪ 播放）⇒ ⇒
+    // `isBusy()` 那一格才判得出「这一轮**真的**结束了没有」⇒ ⇒ 否则
+    // 「还在合成」那一段会被漏掉 ⇒ ⇒ 开麦提前 ⇒ ⇒ 录进 agent 自己的
+    // 朗读 ⇒ ⇒ 用户的话被吞掉。
+    activeRounds++;
+    try {
+      return await this.speakRound(text, options);
+    } finally {
+      activeRounds--;
+    }
+  },
+
+  /**
+   * **一轮朗读的本体** —— 外层 [speak] 负责在途计数 ⇒ ⇒ 这里是纯粹的
+   * 「合成 → 播放 → 报结局」。
+   */
+  async speakRound(text: string, options: TtsOptions = {}): Promise<TtsSpeakResult> {
     if (!this.isEnabled() || !text.trim()) {
-      return { spoke: false, skippedMuted: false };
+      return { spoke: false, skippedMuted: false, interrupted: false };
     }
 
     // ⚠️ **本轮的身份** —— 「这一轮朗读」与「用户开始说话」用**同一枚
@@ -298,7 +372,7 @@ export const ttsService = {
         console.warn(
           '[tts] device output is muted — read-aloud skipped (no synthesis request sent).',
         );
-        return { spoke: false, skippedMuted: true };
+        return { spoke: false, skippedMuted: true, interrupted: false };
       }
     }
 
@@ -326,10 +400,16 @@ export const ttsService = {
       // ⚠️ **合成这一段路上用户开口了** ⇒ ⇒ 这一轮**不许再出声** ——
       // 只停「正在播的」不够（那一刻压根还没播）⇒ ⇒ 与移动端同一策略。
       if (epoch !== playbackEpoch) {
-        return { spoke: false, skippedMuted: false };
+        // ⚠️ **被打断**（不是「没出声」）—— 用户开始语音输入 ⇒ ⇒ 那一刀
+        // 是他要的 ⇒ ⇒ 不许报成故障。
+        return { spoke: false, skippedMuted: false, interrupted: true };
       }
-      const played = await this.playOpenAiAudio(url);
-      return { spoke: played, skippedMuted: false };
+      const outcome = await this.playOpenAiAudio(url);
+      return {
+        spoke: outcome.spoke,
+        skippedMuted: false,
+        interrupted: outcome.interrupted,
+      };
     } catch (openaiErr) {
       // 降级两族（2026-12-05 收口）：❶ 没配模型（老族——系统语音本来就是
       // 合法默认）；❷ **配了但本机跑不动**（`model_too_large`／
@@ -365,7 +445,10 @@ export const ttsService = {
     // ⚠️ **已经被打断的那一轮 ⇒ 连兜底腿都不许出声**（用户正在说话 ⇒ ⇒
     // 这时候出声就是回声 ⇒ ⇒ 用户的话被吞掉）。
     if (epoch !== playbackEpoch) {
-      return { spoke: false, skippedMuted: false };
+      // ⚠️ **已经被打断的那一轮 ⇒ 连兜底腿都不许出声**（用户正在说话 ⇒ ⇒
+      // 这时候出声就是回声 ⇒ ⇒ 用户的话被吞掉）⇒ ⇒ 而且这一格是**被打断**
+      // （不是「没出声」）⇒ ⇒ 界面不许把它说成故障。
+      return { spoke: false, skippedMuted: false, interrupted: true };
     }
 
     if (!isWebSpeechAvailable()) {
@@ -374,51 +457,59 @@ export const ttsService = {
         text.slice(0, 32),
         '...)',
       );
-      return { spoke: false, skippedMuted: false };
+      return { spoke: false, skippedMuted: false, interrupted: false };
     }
 
     // ⚠️ **说真话**：兜底腿**没播完**（被掐掉／出错了）⇒ ⇒ 不许回
     // 「spoke: true」—— 那一说会让界面以为声音已经放完了。
-    const spoke = await this.playWebSpeech(text, opts.lang);
-    return downgradedReason
-      ? { spoke, skippedMuted: false, downgradedReason }
-      : { spoke, skippedMuted: false };
+    const outcome = await this.playWebSpeech(text, opts.lang);
+    return {
+      spoke: outcome.spoke,
+      skippedMuted: false,
+      interrupted: outcome.interrupted,
+      ...(downgradedReason ? { downgradedReason } : {}),
+    };
   },
 
-  playOpenAiAudio(url: string): Promise<boolean> {
+  playOpenAiAudio(url: string): Promise<PlaybackOutcome> {
     this.stop();
 
-    return new Promise<boolean>((resolve) => {
+    return new Promise<PlaybackOutcome>((resolve) => {
       const audio = new Audio(url);
       // ⚠️ **一次播放只落定一次** ⇒ ⇒ 打断（stop）与自然播完抢同一个
       // promise 时，先到的那个说了算，后到的那个不许再改口。
-      const settle = (spoke: boolean) => {
+      //
+      // ⚠️ **打断那一记落定成「被打断」**（不是「没出声」）⇒ ⇒ 界面
+      // 分得出「用户按我说的做了」与「朗读坏了」。
+      const settle = (outcome: PlaybackOutcome) => {
         if (settleCurrentPlayback === settle) settleCurrentPlayback = null;
-        resolve(spoke);
+        resolve(outcome);
       };
       settleCurrentPlayback = settle;
       audio.onended = () => {
         if (currentAudio === audio) currentAudio = null;
-        settle(true);
+        settle({ spoke: true, interrupted: false });
       };
       audio.onerror = () => {
         if (currentAudio === audio) currentAudio = null;
-        settle(false);
+        settle({ spoke: false, interrupted: false });
       };
       currentAudio = audio;
       audio.play().catch(() => {
         if (currentAudio === audio) currentAudio = null;
-        settle(false);
+        settle({ spoke: false, interrupted: false });
       });
     });
   },
 
-  playWebSpeech(text: string, lang: string): Promise<boolean> {
-    if (!isWebSpeechAvailable()) return Promise.resolve(false);
+  playWebSpeech(text: string, lang: string): Promise<PlaybackOutcome> {
+    if (!isWebSpeechAvailable()) {
+      return Promise.resolve({ spoke: false, interrupted: false });
+    }
 
     window.speechSynthesis.cancel();
 
-    return new Promise<boolean>((resolve) => {
+    return new Promise<PlaybackOutcome>((resolve) => {
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = lang;
       const voice = pickWebSpeechVoice(lang);
@@ -428,29 +519,32 @@ export const ttsService = {
       let safetyTimeout: number | undefined;
       // ⚠️ **播完了（onend）与出错了（onerror）不是一回事** ⇒ ⇒ 结果要分开
       // 报出去（否则「没播出来」会被当成「播了」⇒ ⇒ 失败长得像成功）。
-      const finalize = (spoke: boolean) => {
+      const finalize = (outcome: PlaybackOutcome) => {
         if (resolved) return;
         resolved = true;
         if (safetyTimeout !== undefined) window.clearTimeout(safetyTimeout);
         if (currentUtterance === utterance) currentUtterance = null;
         if (settleCurrentPlayback === finalize) settleCurrentPlayback = null;
-        resolve(spoke);
+        resolve(outcome);
       };
       // ⚠️ **登记成「正在等的那一次播放」** ⇒ ⇒ 打断（stop）能把它了结
       // （否则调用方永远等在这儿 ⇒ ⇒ 界面永远停在「正在朗读」）。
       settleCurrentPlayback = finalize;
 
-      utterance.onend = () => finalize(true);
-      utterance.onerror = () => finalize(false);
+      utterance.onend = () => finalize({ spoke: true, interrupted: false });
+      utterance.onerror = () => finalize({ spoke: false, interrupted: false });
       // Some browsers (Chrome) stop firing events after ~15s; guard with a timeout.
-      safetyTimeout = window.setTimeout(() => finalize(false), Math.max(text.length * 80, 30_000));
+      safetyTimeout = window.setTimeout(
+        () => finalize({ spoke: false, interrupted: false }),
+        Math.max(text.length * 80, 30_000),
+      );
 
       currentUtterance = utterance;
       try {
         window.speechSynthesis.speak(utterance);
       } catch (e) {
         console.warn('[tts] speechSynthesis.speak threw:', e);
-        finalize(false);
+        finalize({ spoke: false, interrupted: false });
       }
     });
   },

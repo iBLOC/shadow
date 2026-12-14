@@ -147,6 +147,28 @@ describe('MessageSpeakButton — 朗读按钮与服务接缝', () => {
     });
   });
 
+  it('被打断 ⇒ speak 回 interrupted ⇒ 界面**看得见**「已打断」', async () => {
+    // ⚠️ **「被打断」既不是故障、也不是「静音跳过」** ⇒ ⇒ 它**必须有自己的
+    // 名字** ⇒ ⇒ 界面不许把它说成「朗读坏了」（那是「失败长得像成功」）。
+    (ttsService.speak as ReturnType<typeof vi.fn>).mockResolvedValue({
+      spoke: false,
+      skippedMuted: false,
+      interrupted: true,
+    });
+
+    render(<MessageSpeakButton text="任何文本" />);
+    fireEvent.click(screen.getByTestId('message-speak'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('message-speak-interrupted')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('message-speak-interrupted').textContent).toBe(
+      'conversation.speakInterrupted',
+    );
+    // ⚠️ **负控**：被打断**不是**静音跳过 ⇒ ⇒ 那枚「已跳过」不许出现。
+    expect(screen.queryByTestId('message-speak-skipped')).toBeNull();
+  });
+
   it('设备静音 ⇒ speak 回 skippedMuted ⇒ 界面**看得见**「已跳过」', async () => {
     (ttsService.speak as ReturnType<typeof vi.fn>).mockResolvedValue({
       spoke: false,

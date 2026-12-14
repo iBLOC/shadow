@@ -121,6 +121,10 @@ describe('ttsService — 打断那一格', () => {
     const result = await pending;
     expect(result.spoke).toBe(false);
     expect(result.skippedMuted).toBe(false);
+    // ⚠️ **「被打断」必须有自己的名字** —— 不许与「静音跳过」「没出声」
+    // 混成一件事（混了界面就会说错理由）⇒ ⇒ 与移动端同形
+    // （移动端 `TtsSpeakResult.interrupted`）。
+    expect(result.interrupted).toBe(true);
   });
 
   it('❸ 负控：没打断 ⇒ 那次播放照旧在等（打断机制不许误伤正常朗读）', async () => {
@@ -139,6 +143,27 @@ describe('ttsService — 打断那一格', () => {
     audio.finish();
     const result = await pending;
     expect(result.spoke).toBe(true);
+    // ⚠️ **负控**：没被打断 ⇒ 不许自称「被打断」（那一格是给界面说理由用的）。
+    expect(result.interrupted).toBe(false);
+  });
+
+  it('❻ **「这一轮忙」那一格**（与移动端 `TtsEngine.isBusy` 同形）', async () => {
+    // ⚠️ **为什么要有这一格** —— 「等朗读结束」必须等**整轮**（含在途合成）
+    // ⇒ ⇒ 只看「此刻在不在播」会漏掉「还在合成」那一段 ⇒ ⇒ 开麦提前 ⇒ ⇒
+    // 录进 agent 自己的朗读 ⇒ ⇒ 用户的话被吞掉。
+    const { ttsService } = await import('../tts');
+
+    expect(ttsService.isBusy()).toBe(false);
+
+    const pending = ttsService.speak('在途那一轮');
+    const audio = await waitForAudio();
+    // ⚠️ **这一轮还没结束** ⇒ ⇒ 「忙」为真。
+    expect(ttsService.isBusy()).toBe(true);
+
+    audio.finish();
+    await pending;
+    // ⚠️ **那一轮结束了** ⇒ ⇒ 「忙」为假。
+    expect(ttsService.isBusy()).toBe(false);
   });
 
   it('❺ 在途的合成被打断 ⇒ 这一轮不许再出声（承重）', async () => {
@@ -167,6 +192,8 @@ describe('ttsService — 打断那一格', () => {
     ).toHaveLength(0);
     const result = await pending;
     expect(result.spoke).toBe(false);
+    // ⚠️ **在途被打断也是「被打断」** —— 不是「没出声」。
+    expect(result.interrupted).toBe(true);
   });
 
   it('❹ 打断**上一轮** ⇒ 不许误伤下一轮（打断不是永久闸）', async () => {

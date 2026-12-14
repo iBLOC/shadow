@@ -252,6 +252,19 @@ class TtsEngine {
   /// **打断的理由**（原话，不重包）⇒ ⇒ 界面能说清「为什么没读完」。
   static const String _bargeInReason = '用户开始语音输入 ⇒ 已打断朗读';
 
+  /// **在途的朗读轮数** —— 「这一轮还没结束」的那几轮。
+  ///
+  /// ⚠️ **与桌面端同形** —— 桌面端 `ttsService.isBusy()`
+  /// （`shadow-desktop/src/lib/tts.ts`）⇒ ⇒ 两端同一契约。
+  int _activeRounds = 0;
+
+  /// **这一轮朗读还占着吗**（在途合成 ∪ 在途播放）。
+  ///
+  /// ⚠️ **为什么要有这一格** —— 「等朗读结束」必须等**整轮**（含在途合成）
+  /// ⇒ ⇒ 只看「此刻在不在播」（原生 `isSpeaking`）会漏掉「还在合成」那一段
+  /// ⇒ ⇒ 麦克风提前开 ⇒ ⇒ 录进 agent 自己的朗读 ⇒ ⇒ 用户的话被吞掉。
+  bool get isBusy => _activeRounds > 0;
+
   /// HTTP client —— **测试可注入**（Rust 腿的「大脑这条腿说不了 ⇒ 回退」判据
   /// 要能真实打到 400/连接失败，而不是靠真机）。形状照
   /// `EncephalonClient({http.Client? client})`。
@@ -616,6 +629,35 @@ class TtsEngine {
     bool reportSkip = true,
     bool force = false,
   }) async {
+    // ⚠️ **在途计数** —— 这一轮从现在起「占着」（合成 ∪ 播放）⇒ ⇒
+    // `isBusy` 那一格才判得出「这一轮**真的**结束了没有」⇒ ⇒ 否则
+    // 「还在合成」那一段会被漏掉 ⇒ ⇒ 开麦提前 ⇒ ⇒ 录进 agent 自己的
+    // 朗读 ⇒ ⇒ 用户的话被吞掉。
+    _activeRounds++;
+    try {
+      return await _speakRound(
+        text,
+        lang: lang,
+        allowFallback: allowFallback,
+        lobe: lobe,
+        reportSkip: reportSkip,
+        force: force,
+      );
+    } finally {
+      _activeRounds--;
+    }
+  }
+
+  /// **一轮朗读的本体** —— 外层 [speak] 负责在途计数 ⇒ ⇒ 这里是纯粹的
+  /// 「合成 → 播放 → 报结局」。
+  Future<TtsSpeakResult> _speakRound(
+    String text, {
+    required String lang,
+    required bool allowFallback,
+    String? lobe,
+    required bool reportSkip,
+    required bool force,
+  }) async {
     if (text.isEmpty) return const TtsSpeakResult.spoke();
 
     // ⚠️ **语种是「从字节读出来的事实」**（判据见 lib/tts_language.dart）。
@@ -787,6 +829,11 @@ class TtsEngine {
       return const TtsSpeakResult.interruptedByUser(_bargeInReason);
     }
     final played = await _playAudioBytes(response.bodyBytes);
+    // ⚠️ **这一轮在播的时候被用户语音输入掐断了** ⇒ ⇒ 报「被打断」，
+    // 不许报「没播出来」（那是故障的读法）⇒ ⇒ 也不是「成功」（声音断了）。
+    if (_interrupted(epoch)) {
+      return const TtsSpeakResult.interruptedByUser(_bargeInReason);
+    }
     if (!played) {
       final reason = '端脑合成成功，但音频没播出来';
       reportFailure(reason, kind: TtsFailureKind.engineFailed);
@@ -838,10 +885,17 @@ class TtsEngine {
     try {
       // ⚠️ **locale**（原生只认 zh-CN／en-US）⇒ ⇒ 英文文本要用**英语的嗓子**
       // ⇒ ⇒ 否则这一条腿会用中文嗓子念英文（另一种胡话）。
-      await _channel.invokeMethod<bool>('speak', {
-        'text': text,
-        'lang': lang.androidLocale,
-      });
+      await _awaitRoundEnd(
+        _channel.invokeMethod<bool>('speak', {
+          'text': text,
+          'lang': lang.androidLocale,
+        }),
+      );
+      // ⚠️ **这一轮在播的时候被用户语音输入掐断了** ⇒ ⇒ 报「被打断」，
+      // 不许报「出声了」（声音断了）⇒ ⇒ 也不许报「失败」（那是故障的读法）。
+      if (_interrupted(epoch)) {
+        return const TtsSpeakResult.interruptedByUser(_bargeInReason);
+      }
       // ⚠️ **出声了，但不是配置的那个引擎说的** ⇒ ⇒ 降级要有名字
       // （2026-12-05）—— 不进失败流（有声音，不是故障），进降级流。
       if (upstreamFailure != null) _reportDowngrade(upstreamFailure);
@@ -958,6 +1012,10 @@ class TtsEngine {
         return const TtsSpeakResult.interruptedByUser(_bargeInReason);
       }
       final played = await _playAudioBytes(audioBytes);
+      // ⚠️ **这一轮在播的时候被用户语音输入掐断了** ⇒ ⇒ 报「被打断」。
+      if (_interrupted(epoch)) {
+        return const TtsSpeakResult.interruptedByUser(_bargeInReason);
+      }
       if (!played) {
         final reason = '本地大脑合成成功，但音频没播出来';
         reportFailure(reason, kind: TtsFailureKind.engineFailed);
@@ -1001,6 +1059,42 @@ class TtsEngine {
     }
   }
 
+  /// **等这一轮真的结束** —— 原生在轮末才 resolve ⇒ ⇒ 这里只补一个**上限**。
+  ///
+  /// ⚠️ **为什么要有上限** —— 原生那一格要是没回调（引擎卡住／音频焦点被
+  /// 抢／系统 TTS 静默失败）⇒ ⇒ 这个 future 永不着落 ⇒ ⇒ 界面永远停在
+  /// 「正在朗读」⇒ ⇒ 「失败长得像成功」。⇒ ⇒ 超时按「已出声但没等到结束」
+  /// 处理（音频已经交给播放器了 ⇒ 那一格不许说成「没播出来」）。
+  static const Duration _roundEndTimeout = Duration(seconds: 60);
+
+  Future<bool> _awaitRoundEnd(Future<bool?> pending) async {
+    final completer = Completer<bool>();
+    var timedOut = false;
+    final timer = Timer(_roundEndTimeout, () {
+      timedOut = true;
+      if (!completer.isCompleted) completer.complete(true);
+    });
+    unawaited(
+      pending.then<void>(
+        (v) {
+          timer.cancel();
+          if (!completer.isCompleted) completer.complete(v ?? false);
+        },
+        onError: (Object e) {
+          timer.cancel();
+          if (!completer.isCompleted) completer.complete(false);
+        },
+      ),
+    );
+    final result = await completer.future;
+    if (timedOut) {
+      debugPrint(
+        '[TtsEngine] 轮末回调超时（${_roundEndTimeout.inSeconds}s）⇒ ⇒ 这一格判不了（按「已出声」处理）',
+      );
+    }
+    return result;
+  }
+
   /// **真播放** —— 把音频字节交给**原生**（`MediaPlayer`）。
   ///
   /// ⚠️ 以前这一格**只 debugPrint**（「Playing N bytes」）⇒ ⇒ 音频取到了
@@ -1011,9 +1105,13 @@ class TtsEngine {
   Future<bool> _playAudioBytes(List<int> audioBytes) async {
     if (audioBytes.isEmpty) return false;
     try {
-      final ok = await _channel.invokeMethod<bool>('playAudio', {
-        'bytes': base64Encode(audioBytes),
-      });
+      // ⚠️ **等这一轮真的结束** —— 原生在轮末才 resolve（播完 true ／
+      // 被打断或出错 false）⇒ ⇒ 这一格才判得出「播放中被掐断」。
+      final ok = await _awaitRoundEnd(
+        _channel.invokeMethod<bool>('playAudio', {
+          'bytes': base64Encode(audioBytes),
+        }),
+      );
       if (ok != true) {
         debugPrint('TtsEngine._playAudioBytes: 原生播放没成功');
         return false;
@@ -1059,6 +1157,10 @@ class TtsEngine {
           return const TtsSpeakResult.interruptedByUser(_bargeInReason);
         }
         final played = await _playAudioBytes(bytes);
+        // ⚠️ **这一轮在播的时候被用户语音输入掐断了** ⇒ ⇒ 报「被打断」。
+        if (_interrupted(epoch)) {
+          return const TtsSpeakResult.interruptedByUser(_bargeInReason);
+        }
         if (!played) {
           const reason = '外部 TTS 回了音频，但没播出来';
           reportFailure(reason, kind: TtsFailureKind.engineFailed);
@@ -1073,6 +1175,10 @@ class TtsEngine {
           return const TtsSpeakResult.interruptedByUser(_bargeInReason);
         }
         final played = await _playAudioBytes(base64Decode(audioBase64));
+        // ⚠️ **这一轮在播的时候被用户语音输入掐断了** ⇒ ⇒ 报「被打断」。
+        if (_interrupted(epoch)) {
+          return const TtsSpeakResult.interruptedByUser(_bargeInReason);
+        }
         if (!played) {
           const reason = '外部 TTS 回了音频，但没播出来';
           reportFailure(reason, kind: TtsFailureKind.engineFailed);

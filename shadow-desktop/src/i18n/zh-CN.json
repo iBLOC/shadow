@@ -353,6 +353,7 @@
     "speak": "朗读",
     "stopSpeaking": "停止朗读",
     "speakSkippedMuted": "设备已静音，已跳过朗读",
+    "speakInterrupted": "已打断朗读（你开始说话了）",
     "speakAnyway": "仍要朗读",
     "speakDowngraded": "配置的语音模型本机跑不动，已改用系统语音：{{reason}}"
   },

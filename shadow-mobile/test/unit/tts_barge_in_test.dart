@@ -265,6 +265,75 @@ void main() {
     expect(tts.speakCalls, 1, reason: '文字那条路照常自动朗读');
   });
 
+  test('❽ 播放中被掐断 ⇒ 这一轮报「被打断」（不许报「出声了」）', () async {
+    // ⚠️ **这一格是承重的** —— 原生现在**在轮末才 resolve**（播完 true ／
+    // 被打断或出错 false）⇒ ⇒ 「播到一半被用户语音输入掐断」这一格才判得
+    // 出来 ⇒ ⇒ 不许报成「出声了」（声音断了）⇒ ⇒ 也不许报成「失败」
+    // （那是故障的读法，而这一刀是**用户自己要它停的**）。
+    //
+    // ⚠️ **与桌面端同形** —— 桌面端 `TtsSpeakResult.interrupted`
+    // （`shadow-desktop/src/lib/tts.ts`）⇒ ⇒ 两端同一契约。
+    final gate = Completer<bool>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      nativeCalls.add(call);
+      if (call.method == 'isInitialized') return true;
+      // ⚠️ **轮末才回话** —— 这一格模拟「原生等到播完／被打断才 resolve」。
+      if (call.method == 'playAudio') return gate.future;
+      return null;
+    });
+
+    final engine = TtsEngine(
+      httpClient: MockClient((req) async => audioBytes()),
+    );
+
+    final speakFuture = engine.speak('你好');
+    await pumpEventQueue();
+
+    // ⚠️ **用户开始语音输入** ⇒ ⇒ 打断 ⇒ ⇒ 原生那一轮以「没播完」收场。
+    await engine.stop();
+    gate.complete(false);
+
+    final result = await speakFuture;
+    expect(result.spoke, isFalse, reason: '声音断了 ⇒ 不许说「出声了」');
+    expect(result.interrupted, isTrue, reason: '这一格必须叫「被打断」');
+    expect(result.skipped, isFalse);
+    // ⚠️ **打断不是故障** ⇒ ⇒ 不许进失败流（弹红条＝把「按我说的做」说成
+    // 「出错了」）。
+    expect(TtsEngine.lastFailure, isNull);
+  });
+
+  test('❾ 「这一轮忙」那一格（与桌面端 `ttsService.isBusy()` 同形）', () async {
+    // ⚠️ **为什么要有这一格** —— 「等朗读结束」必须等**整轮**（含在途合成）
+    // ⇒ ⇒ 只看「此刻在不在播」会漏掉「还在合成」那一段 ⇒ ⇒ 麦克风提前开
+    // ⇒ ⇒ 录进 agent 自己的朗读 ⇒ ⇒ 用户的话被吞掉。
+    final gate = Completer<bool>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      nativeCalls.add(call);
+      if (call.method == 'isInitialized') return true;
+      if (call.method == 'playAudio') return gate.future;
+      return null;
+    });
+
+    final engine = TtsEngine(
+      httpClient: MockClient((req) async => audioBytes()),
+    );
+
+    expect(engine.isBusy, isFalse, reason: '还没开始 ⇒ 不忙');
+    final speakFuture = engine.speak('你好');
+    await pumpEventQueue();
+    expect(
+      engine.isBusy,
+      isTrue,
+      reason: '这一轮还在途（合成 ∪ 播放）⇒ ⇒ 「忙」为真',
+    );
+
+    gate.complete(true);
+    await speakFuture;
+    expect(engine.isBusy, isFalse, reason: '那一轮结束了 ⇒ ⇒ 「忙」为假');
+  });
+
   test('❼ 麦克风权限没给 ⇒ 不打断朗读（没开麦就不该白掐）', () async {
     final events = <String>[];
     final tts = CountingTtsEngine(events: events);

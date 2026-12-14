@@ -44,6 +44,14 @@ export function MessageSpeakButton({ text }: { text: string }) {
   const [speaking, setSpeaking] = useState(false);
   const [skippedMuted, setSkippedMuted] = useState(false);
   /**
+   * **被打断**（用户开始语音输入 ⇒ ⇒ 那一记朗读被主动掐掉）。
+   *
+   * ⚠️ **与移动端同形** —— 移动端 `TtsSpeakResult.interrupted`
+   * ⇒ ⇒ 「被打断」既不是故障、也不是「静音跳过」⇒ ⇒ 它**必须有自己的
+   * 名字**（混进「没出声」里 ⇒ ⇒ 界面会把「按我说的做」说成「出错了」）。
+   */
+  const [interrupted, setInterrupted] = useState(false);
+  /**
    * ⚠️⚠️ **降级出声的原话**（2026-12-05「选了 A、跑了 B」那一刀）——
    * 配置的语音模型本机跑不动（`model_too_large`／`InsufficientResources`）
    * ⇒ Web Speech 兜底**出声了** ⇒ 必须说清是谁在说、为什么（不许静默
@@ -66,6 +74,7 @@ export function MessageSpeakButton({ text }: { text: string }) {
     }
     setSpeaking(true);
     setSkippedMuted(false);
+    setInterrupted(false);
     setDowngradedReason(null);
     try {
       // ⚠️ lang 只影响 Web Speech 兜底腿的音色选择 ⇒ ⇒ 按**内容**判语种
@@ -76,6 +85,11 @@ export function MessageSpeakButton({ text }: { text: string }) {
       // 不许静默。
       if (result?.skippedMuted && mounted.current) {
         setSkippedMuted(true);
+      }
+      // ⚠️ **被打断要看得见** —— 与「静音跳过」同一形状（不弹红条）⇒ ⇒
+      // 用户知道「它停是因为我开口了」⇒ ⇒ 而不是「它坏了」。
+      if (result?.interrupted && mounted.current) {
+        setInterrupted(true);
       }
       // ⚠️⚠️ **降级要有名字**（与移动端同一教义）—— 出声了但不是配置的
       // 那个引擎说的 ⇒ 挂那一行小字（不打断阅读，跟静音提示同一形状）。
@@ -148,6 +162,15 @@ export function MessageSpeakButton({ text }: { text: string }) {
           >
             {t('conversation.speakAnyway')}
           </button>
+        </span>
+      )}
+      {interrupted && (
+        <span
+          role="status"
+          data-testid="message-speak-interrupted"
+          className="text-[10px] text-muted-foreground"
+        >
+          {t('conversation.speakInterrupted')}
         </span>
       )}
       {downgradedReason && (
