@@ -7,9 +7,9 @@ import 'package:json_schema_builder/json_schema_builder.dart';
 const String basicCatalogId =
     'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json';
 
-/// 本仓自建目录 id —— **逐字与端脑一致**。
+/// 本仓自建目录 id —— **逐字与大脑一致**。
 ///
-/// ⚠️ 端脑在每个自定义组件上写 `catalogId` 指它
+/// ⚠️ 大脑在每个自定义组件上写 `catalogId` 指它
 /// （`encephalon/src/a2a/a2ui_v1.rs` 的 `SHADOW_CATALOG_ID`）
 /// ⇒ ⇒ 两端必须**一字不差** ⇒ 改一边就要改另一边。
 const String shadowCatalogId =
@@ -25,7 +25,7 @@ const String shadowCatalogId =
 /// ⚠️ **目录键有两种写法，官方 SDK 0.8.0 起都认** —— 新写法
 ///    **`@catalogId`**（v1.0 的 mixin 键；官方文档与
 ///    `ComponentModel.toJson()` 现在吐这个）与旧写法**裸**
-///    `catalogId`（官方仍**双读**）⇒ ⇒ 端脑 `a2ui_v1.rs` 现在写的
+///    `catalogId`（官方仍**双读**）⇒ ⇒ 大脑 `a2ui_v1.rs` 现在写的
 ///    是**裸**那个 ⇒ ⇒ **两端不用同时改** ⇒ ⇒ 本仓这一份的 id 保持
 ///    **逐字一致**（改一边就要改另一边）。
 ///    ⚠️ 两种写法**不许同时**写在一个组件上 ⇒ ⇒ 官方会拒
@@ -54,7 +54,7 @@ final ComponentImplementation taskCardComponent = ComponentImplementation(
       'description': <String, Object?>{'type': 'string'},
       'status': <String, Object?>{
         'type': 'string',
-        // ⚠️ **五档** —— 端脑会把 `cancelled` / `overdue` 也发过来
+        // ⚠️ **五档** —— 大脑会把 `cancelled` / `overdue` 也发过来
         // （`encephalon/src/a2a/a2ui_v1.rs` 的 `task_status_label`）
         // ⇒ ⇒ 枚举少一档 ⇒ 官方 SDK 的校验会**拒掉这条消息**
         // ⇒ ⇒ 界面「什么都没有」⇒ 失败长得像成功。
@@ -169,7 +169,7 @@ final ComponentImplementation agentStatusIndicatorComponent =
       'thinking' => (Colors.purple, Icons.psychology),
       'executing' => (Colors.blue, Icons.play_arrow),
       'error' => (Colors.red, Icons.error_outline),
-      // ⚠️ **「我们不知道」不是「没事」** —— 端脑从没探活过的叶区
+      // ⚠️ **「我们不知道」不是「没事」** —— 大脑从没探活过的叶区
       // （占位记录）就是这一档 ⇒ 灰 ＋ 问号，不是绿灯。
       _ => (Colors.grey, Icons.help_outline),
     };

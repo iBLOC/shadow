@@ -50,19 +50,19 @@ import type { OpenAiTool, ToolParameters } from './encephalonClient';
 /**
  * **客户端工具** —— 在**用户这台设备上**执行的那一半。
  *
- * 端脑的 `tool_call` SSE 事件带着工具名和参数。工具分两种：
- * - **端脑本地工具**（`encephalon::tools`）：改端脑自己的状态；
+ * 大脑的 `tool_call` SSE 事件带着工具名和参数。工具分两种：
+ * - **大脑本地工具**（`encephalon::tools`）：改大脑自己的状态；
  * - **客户端工具**（本文件）：改**用户眼前这台设备**的状态 —— 主题色、
  *   明暗、窗口、剪贴板、通知。
  *
- * 客户端执行完把结果回传端脑（`encephalonClient.reportToolResult`），
- * 端脑再把结果喂回模型 —— 这一整条闭环就是「模型自己让客户端换主题」。
+ * 客户端执行完把结果回传大脑（`encephalonClient.reportToolResult`），
+ * 大脑再把结果喂回模型 —— 这一整条闭环就是「模型自己让客户端换主题」。
  *
  * 与移动端的关系：两端各有一份注册表，因为**能做什么由设备决定**
  * —— 手机没有窗口可最小化，桌面端没有麦克风权限可申请。
  */
 export interface ClientTool {
-  /** 工具名 —— 端脑点名用的那一个。 */
+  /** 工具名 —— 大脑点名用的那一个。 */
   name: string;
 
   /** 一句话说明这个工具干什么（显示在卡片上）。 */
@@ -94,7 +94,7 @@ export interface ClientTool {
   parameters?: ToolParameters;
 
   /**
-   * 真正干活的地方。**抛异常 = 执行失败**（错误会回传给端脑，
+   * 真正干活的地方。**抛异常 = 执行失败**（错误会回传给大脑，
    * 这样模型知道自己这条路走不通，而不是卡在等结果上）。
    */
   execute(
@@ -144,7 +144,7 @@ export class ClientToolRegistry {
  *
  * ⚠️ **产物引用（`artifacts`）跟着 report 一起过去**（2026-11-20 资料库
  * 那一刀）：只有 id／mime／名字的引用清单（几十字节），**没有 base64**
- * ⇒ ⇒ 端脑把它逐字落进 `[tool_result]` 轮文本 ⇒ ⇒ 重开会话时客户端
+ * ⇒ ⇒ 大脑把它逐字落进 `[tool_result]` 轮文本 ⇒ ⇒ 重开会话时客户端
  * 据此按引用取回字节。**与移动端 `pickReportPayload` 同一处规则**。
  *
  * ⚠️ 没有 `report` 的工具**原样回传**（别把别人的结果改形状）。
@@ -228,7 +228,7 @@ function bytesToBase64(bytes: Uint8Array): string {
 export interface GeneratedImageAttachment {
   /** data URL（`data:image/png;base64,…`）—— 直接给 `<img src>` 用。 */
   url: string;
-  /** `"WxH"`（端脑回的实际尺寸；拿不到就空串）。 */
+  /** `"WxH"`（大脑回的实际尺寸；拿不到就空串）。 */
   size: string;
 }
 
@@ -343,8 +343,8 @@ export function videoAttachmentOf(result: unknown): GeneratedVideoAttachment | n
 }
 
 /**
- * 端脑 `tool_call.args` 的线上形态有**两种**，必须都认：
- * - **字符串**（JSON 文本）—— 端脑的 `EncephalonStreamEvent::ToolCall`
+ * 大脑 `tool_call.args` 的线上形态有**两种**，必须都认：
+ * - **字符串**（JSON 文本）—— 大脑的 `EncephalonStreamEvent::ToolCall`
  *   里 `args: String`，serde 序列化出来就是一段 JSON 文本；
  * - **对象** —— 有些路径传的是已经拆好的 map。
  *
@@ -393,7 +393,7 @@ export function parseHexColor(raw: unknown): string | null {
 /**
  * 把注册表导成 OpenAI 的 `tools` 数组 —— **发给模型的那一份**。
  *
- * 端脑把它透传给 LLM；模型决定调某个工具时，端脑再把 `tool_call` 事件
+ * 大脑把它透传给 LLM；模型决定调某个工具时，大脑再把 `tool_call` 事件
  * 发回这台设备 ⇒ 这就是「模型自己让客户端换主题」的**起点**。
  *
  * ⚠️ **两端（桌面端 / 移动端）的同名工具必须导出同样的内容** ⇒ 不然同一个
@@ -423,9 +423,9 @@ export function toOpenAiTools(registry: ClientToolRegistry): OpenAiTool[] {
  *
  * ## 为什么走「客户端工具」这条路，而不是另开一个 MCP 面
  *
- * 端脑早就有一条**闭环**：桌面端把 `toOpenAiTools(desktopClientTools)`
- * 交给模型 ⇒ 模型点名 ⇒ 端脑发 `tool_call` SSE ⇒ **这台设备执行**
- * ⇒ 结果回传端脑喂回模型（见 `aiSdkEncephalonTransport.ts` 与
+ * 大脑早就有一条**闭环**：桌面端把 `toOpenAiTools(desktopClientTools)`
+ * 交给模型 ⇒ 模型点名 ⇒ 大脑发 `tool_call` SSE ⇒ **这台设备执行**
+ * ⇒ 结果回传大脑喂回模型（见 `aiSdkEncephalonTransport.ts` 与
  * `ConversationPage` 的 `runClientToolCall`）⇒ ⇒
  * ⇒ ⇒ 所以 computer-use 只要**注册进这张表**，agent 立刻就调得到
  * ⇒ ⇒ **不必**新造一个 MCP server ＋ 一套注册流程。
@@ -589,9 +589,9 @@ async function runCuRead<T>(
 }
 
 /**
- * **出图是枕叶的活**（端脑的叶区占位记录里，枕叶管「视觉处理」）。
+ * **出图是枕叶的活**（大脑的叶区占位记录里，枕叶管「视觉处理」）。
  *
- * ⚠️ 端脑**没有**「会话 → 叶区」那张映射 ⇒ ⇒ 叶区只能由调用方直说；
+ * ⚠️ 大脑**没有**「会话 → 叶区」那张映射 ⇒ ⇒ 叶区只能由调用方直说；
  * 不说 ⇒ 用户配的枕叶 `image_gen` 覆盖永远不生效（「存得进去、用不了」）。
  */
 const IMAGE_LOBE = 'occipital';
@@ -634,7 +634,7 @@ async function archiveVideoIfNeeded(
   const url = video['url'];
   if (typeof url !== 'string' || url === '') return result;
   try {
-    // ⚠️ **先下载、后归档** —— CDN 链接有时效（端脑 videos.rs 文档原话）。
+    // ⚠️ **先下载、后归档** —— CDN 链接有时效（大脑 videos.rs 文档原话）。
     // 云上游的 CDN 通常不给跨域头 ⇒ 浏览器侧 fetch 可能被 CORS 拦下
     // ⇒ 那一格**如实**进 archiveErrorText（资料库里没有这条视频，
     // 聊天里的链接还能用一会儿 —— 用户得知道重开取不回）。
@@ -691,8 +691,8 @@ function videoToolResult(
 }
 
 /**
- * **记账**工具的固定词表 —— 与端脑 `src/bookkeeping/mod.rs` 的
- * `DIRECTIONS` / `CATEGORIES` **逐字一致**（端脑是权威；这里只是给模型
+ * **记账**工具的固定词表 —— 与大脑 `src/bookkeeping/mod.rs` 的
+ * `DIRECTIONS` / `CATEGORIES` **逐字一致**（大脑是权威；这里只是给模型
  * 的 JSON Schema 枚举，以及客户端拦截明显传错的参数）。
  */
 const BOOKKEEPING_DIRECTIONS = ['expense', 'income'] as const;
@@ -717,12 +717,12 @@ function bookkeepingText(value: unknown): string | undefined {
 }
 
 /**
- * 模型给的参数 → 端脑写路由的草稿。
+ * 模型给的参数 → 大脑写路由的草稿。
  *
  * ⚠️ **拿不准就抛**（不许悄悄记一笔错的）：方向/金额/日期缺了或读不出
  * ⇒ ⇒ 明确失败，模型会看到原因并去问用户。
  * ⚠️ `clientEntryId` 是**幂等键**：**同一次工具调用**（toolCallId）只生成
- * 一次、重试/重批都复用它；端脑按它落同一个本体主体（属性后写取代先写）
+ * 一次、重试/重批都复用它；大脑按它落同一个本体主体（属性后写取代先写）
  * ⇒ ⇒ 网络失败重试不会重复入账。
  */
 const bookkeepingEntryIds = new Map<string, string>();
@@ -799,7 +799,7 @@ function bookkeepingDraftFromArgs(
     occurredAt,
     ...(categoryRaw ? { category: categoryRaw } : {}),
     ...(bookkeepingText(args.note) ? { note: bookkeepingText(args.note) } : {}),
-    // 人／地点 ⇒ 本体图里的**实体**（端脑把关系类型也一并登记）。
+    // 人／地点 ⇒ 本体图里的**实体**（大脑把关系类型也一并登记）。
     ...(bookkeepingText(args.person)
       ? { person: bookkeepingText(args.person) }
       : {}),
@@ -898,7 +898,7 @@ export const desktopClientTools = new ClientToolRegistry()
   .register({
     name: 'ask_user',
     description: 'Ask the user a question and wait for their answer',
-    // 模型反问用户 —— 用户填完，答案回传端脑，模型接着说。
+    // 模型反问用户 —— 用户填完，答案回传大脑，模型接着说。
     collectsInput: true,
     parameters: {
       type: 'object',
@@ -951,13 +951,13 @@ export const desktopClientTools = new ClientToolRegistry()
         baseUrl: encephalonClient.getBaseUrl(),
         apiKey: encephalonClient.getApiKey(),
         view,
-        // ⚠️ **界面文案随用户的语言走** —— 端脑据此挑中文/英文界面
+        // ⚠️ **界面文案随用户的语言走** —— 大脑据此挑中文/英文界面
         // （真相源在服务端：`encephalon/src/a2a/a2ui_i18n.rs`）。
         locale: i18n.language,
       });
 
       // ⚠️ **判据是「画出来没有」，不是「有没有事件」** ——
-      // 端脑只回纯文本时**也有事件**（那条 text 事件）⇒
+      // 大脑只回纯文本时**也有事件**（那条 text 事件）⇒
       // 拿「事件数 > 0」当判据 ⇒ 「没画界面」会被说成「已展开」
       // ⇒ ⇒ **失败长得像成功**。
       //
@@ -967,7 +967,7 @@ export const desktopClientTools = new ClientToolRegistry()
       const words = result.texts.join(' ').trim();
 
       if (!surface || !hasRenderableContent(surface)) {
-        // ⚠️ **没画出来 ⇒ 如实说** —— 端脑这次回的是纯文本
+        // ⚠️ **没画出来 ⇒ 如实说** —— 大脑这次回的是纯文本
         // （「这里能看什么」）⇒ ⇒ 那就把**它自己的话**带给模型，
         // 别假装画出来了（界面不许说谎，工具结果也不许）。
         return {
@@ -986,7 +986,7 @@ export const desktopClientTools = new ClientToolRegistry()
         a2ui_events: result.events,
         // ⚠️⚠️ **ops 那一半（2026-11-18 这一刀）** —— 官方
         // `a2ui-middleware` v0.0.16 的 fixed schema：「backend tools return an
-        // `a2ui_operations` envelope」⇒ ⇒ 端脑在 **TOOL_CALL_RESULT** 上读它
+        // `a2ui_operations` envelope」⇒ ⇒ 大脑在 **TOOL_CALL_RESULT** 上读它
         // ⇒ ⇒ 把它 paint 成 activity ⇒ ⇒ 客户端**不必再走一次 A2A 取数**。
         //
         // ⚠️ **ops 从哪来**：`requestA2uiSurface` 已经把官方 SDK 解出来的
@@ -1288,7 +1288,7 @@ export const desktopClientTools = new ClientToolRegistry()
         typeof args.model === 'string' && args.model.trim() ? args.model.trim() : undefined;
 
       // ⚠️ **参考图**（2026-11-26，与移动端同一份形状）—— 解析成 data URL
-      // ⇒ ⇒ 端脑那一侧拿它当「按这张图生成」。
+      // ⇒ ⇒ 大脑那一侧拿它当「按这张图生成」。
       //
       // ⚠️ **解不出来 ⇒ ⇒ 明确失败** —— 不许悄悄按文生图跑。
       const reference =
@@ -1314,7 +1314,7 @@ export const desktopClientTools = new ClientToolRegistry()
         ...(size ? { size } : {}),
         ...(model ? { model } : {}),
         ...(referenceImage ? { reference_image: referenceImage } : {}),
-        // ⚠️ **出图是枕叶的活**（视觉处理那一叶）⇒ 带上叶区 ⇒ 端脑先查枕叶
+        // ⚠️ **出图是枕叶的活**（视觉处理那一叶）⇒ 带上叶区 ⇒ 大脑先查枕叶
         // 的 `image_gen` 覆盖，再回落全局分档默认。不带 ⇒ 用户配的叶区
         // 覆盖永远不生效（「存得进去、用不了」那一族）。
         lobe: IMAGE_LOBE,
@@ -1367,7 +1367,7 @@ export const desktopClientTools = new ClientToolRegistry()
         }),
         images,
         // ⚠️ **产物引用**（只有 id／mime／名字，**永无 base64**）——
-        // `pickReportPayload` 会带着它一起回传端脑 ⇒ 落进 `[tool_result]`
+        // `pickReportPayload` 会带着它一起回传大脑 ⇒ 落进 `[tool_result]`
         // 轮文本 ⇒ 客户端重开会话时据此重建这张卡。
         ...(artifacts.length > 0 ? { artifacts } : {}),
         ...(archiveErrors.length > 0 ? { archiveErrorText: archiveErrors.join('; ') } : {}),
@@ -1542,10 +1542,10 @@ export const desktopClientTools = new ClientToolRegistry()
         units: args.units,
       }),
   })
-  // ── 记账（与移动端逐字同形；端脑 `src/bookkeeping` 是权威）─────────
+  // ── 记账（与移动端逐字同形；大脑 `src/bookkeeping` 是权威）─────────
   //
   // ⚠️ **`requiresApproval: true` 是本能力的安全阀**：模型的抽取结果先落
-  // 成一张「待入账」卡，**用户点允许之后**才执行 ⇒ ⇒ 才把草稿交给端脑写进
+  // 成一张「待入账」卡，**用户点允许之后**才执行 ⇒ ⇒ 才把草稿交给大脑写进
   // 本体。没有这一格 ⇒ ⇒ 模型看错一次金额就直接记错了。
   .register({
     name: 'bookkeeping_record',

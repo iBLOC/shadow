@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
 /**
- * **端脑任务那块面板** —— 失败**按族分因**（2026-12-03）。
+ * **大脑任务那块面板** —— 失败**按族分因**（2026-12-03）。
  *
- * ⚠️ 这一面走的是**端脑方言**（`/api/encephalon/tasks`）⇒ ⇒ 它的失败体
- *   是端脑自己的 `{"error":{"code":4040,…}}` ⇒ ⇒ **数字码** ⇒ ⇒ 与海马体面
+ * ⚠️ 这一面走的是**脑面方言**（`/api/encephalon/tasks`）⇒ ⇒ 它的失败体
+ *   是大脑自己的 `{"error":{"code":4040,…}}` ⇒ ⇒ **数字码** ⇒ ⇒ 与海马体面
  *   那枚**字符串**族码是**两个码空间** ⇒ ⇒ 但**归到的族是同一族**
  *   ⇒ ⇒ 界面文案**只有一套**。
  *

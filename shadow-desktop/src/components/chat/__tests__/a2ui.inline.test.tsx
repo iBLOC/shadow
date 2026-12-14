@@ -17,7 +17,7 @@ import { BASIC_CATALOG_ID, SHADOW_CATALOG_ID } from '../../../lib/a2uiProtocol';
  * 客户端工具 `show_a2ui_surface` 让**模型在对话里**点名要界面 ⇒
  * 设备取回 surface ⇒ **画在那条消息里**（不是顶部面板、不是另一个页面）。
  *
- * ⚠️ **契约是共享 fixture**：事件字节与端脑 `POST /a2a` 发的**逐字同形**
+ * ⚠️ **契约是共享 fixture**：事件字节与大脑 `POST /a2a` 发的**逐字同形**
  * （`fixtures/a2ui/tasks_sse.txt`）⇒ ⇒ 移动端那份消费的是同一批字节。
  */
 function fixturePath(name: string): string {
@@ -45,7 +45,7 @@ function fixtureEvents(): unknown[] {
 }
 
 /**
- * 一条端脑形状的 v1.0 事件（**组件 id 用 task0** ⇒ 合法的 UAX #31 标识符
+ * 一条大脑形状的 v1.0 事件（**组件 id 用 task0** ⇒ 合法的 UAX #31 标识符
  * ⇒ 官方 SDK 才会建出面）。
  */
 function v1Events(): unknown[] {
@@ -127,7 +127,7 @@ describe('A2UI 内联在消息里', () => {
   it('共享 fixture 的事件字节 ⇒ **原样**传给界面（两端吃的是同一批字节）', () => {
     const events = fixtureEvents();
     expect(events.length).toBeGreaterThan(0);
-    // ⚠️ **形状逐字一致** —— 端脑发什么，客户端就传什么（零翻译）。
+    // ⚠️ **形状逐字一致** —— 大脑发什么，客户端就传什么（零翻译）。
     const part = (events[0] as { result: { status: { message: { parts: { kind: string }[] } } } })
       .result.status.message.parts[0];
     expect(part.kind).toBe('data');

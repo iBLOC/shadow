@@ -16,7 +16,7 @@ import {
  * ## 为什么是官方渲染器
  *
  * ⚠️ 桌面端以前**自己手写**了一套 A2UI 协议栈（v0.8 的 SSE 解码 + 组件目录 +
- * React 渲染器）⇒ ⇒ 那是「协议漂移」的温床：端脑一改措辞，桌面端就白屏。
+ * React 渲染器）⇒ ⇒ 那是「协议漂移」的温床：大脑一改措辞，桌面端就白屏。
  * ⇒ ⇒ 现在协议层是官方 SDK（@a2ui/web_core ＋ @a2ui/react 0.15.0），
  * 这一份文件只做三件 SDK 不做的事：
  *
@@ -24,7 +24,7 @@ import {
  * ❷ **Markdown**：官方基础目录的 Text 用 Markdown 渲染，而 Markdown 渲染器
  *    **由应用提供**（app 级上下文）⇒ ⇒ 这一份给全页统一的那一个；
  * ❸ **占位**：官方渲染器对**不认识的组件类型**不画（也不抛）
- *    ⇒ ⇒ 客户端自己补一个占位 ⇒ 「端脑加了新组件」不会变成「一块空白」。
+ *    ⇒ ⇒ 客户端自己补一个占位 ⇒ 「大脑加了新组件」不会变成「一块空白」。
  *
  * ## ⚠️ 自定义元素的那一行补丁
  *
@@ -59,7 +59,7 @@ ensureCustomElementStyleApi();
 
 /**
  * 官方基础目录的 Text 用 **Markdown** 渲染
- * （端脑的标题就是 `# Tasks (1)` ⇒ 靠 Markdown 的 `#` 表达标题层级）。
+ * （大脑的标题就是 `# Tasks (1)` ⇒ 靠 Markdown 的 `#` 表达标题层级）。
  *
  * ⚠️ 用的是**应用自己的** Markdown 渲染器（react-markdown ＋ remark-gfm，
  * 与对话区同一套）⇒ ⇒ 界面里的文字与聊天里的文字长得一样。
@@ -93,9 +93,9 @@ export function A2uiSurface({ surface }: A2uiSurfaceProps) {
       className="flex flex-col gap-3"
       data-testid="a2ui-surface"
       data-surface-id={surface.id}
-      // ⚠️ **「空」也是一种状态** —— 端脑把「没有内容」画成一个只有文字的
+      // ⚠️ **「空」也是一种状态** —— 大脑把「没有内容」画成一个只有文字的
       // surface ⇒ 客户端必须**分得清**「有内容」与「空」。
-      // ⚠️ 界面上两者长得一样 —— 因为**端脑自己已经在空 surface 里说了实话**
+      // ⚠️ 界面上两者长得一样 —— 因为**大脑自己已经在空 surface 里说了实话**
       // ⇒ 客户端**不再补一句**自己的概括。
       data-surface-empty={isStructurallyEmptySurface(surface) ? 'true' : 'false'}
     >

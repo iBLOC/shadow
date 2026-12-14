@@ -12,8 +12,8 @@
  *
  * ❶ **webm/opus ⇒ 16 kHz 单声道 WAV** —— 大脑 ASR **只认 RIFF/WAVE**
  *    （见 lib/audio.ts）。
- * ❷ **带上叶区** —— 端脑先查颞叶的 asr 覆盖（per-lobe 优先于全局分档默认）。
- * ❸ **走 encephalonClient** —— 端脑的路由是
+ * ❷ **带上叶区** —— 大脑先查颞叶的 asr 覆盖（per-lobe 优先于全局分档默认）。
+ * ❸ **走 encephalonClient** —— 大脑的路由是
  *    /api/encephalon/voice/transcribe（**不是** /api/cortex/*）；
  *    相对路径打的是前端自己的源，在 Tauri 里必然失败。
  */
@@ -23,7 +23,7 @@ import { AsrTranscribeError, classifyAsrFailure } from './asrFailure';
 import { EncephalonError, encephalonClient } from './encephalonClient';
 
 /**
- * ⚠️ 这里直说叶区名，**不**递会话 id：端脑**没有**「会话 → 叶区」那张映射
+ * ⚠️ 这里直说叶区名，**不**递会话 id：大脑**没有**「会话 → 叶区」那张映射
  * ⇒ ⇒ 递 conversation_id 会被静默丢掉 ⇒ ⇒ 用户配的颞叶语音模型永远不生效
  * （失败长得像成功）。语音是**颞叶**的声明技能。
  */
@@ -52,7 +52,7 @@ export async function transcribeBlobToText(
     return result.text ?? '';
   } catch (e) {
     // ⚠️ **按错误体的形状分因** —— 「这台大脑没装语音识别引擎」是**配置
-    // 缺口**，「端脑转写失败」是**服务故障** ⇒ ⇒ 两件事不许混成一句
+    // 缺口**，「大脑转写失败」是**服务故障** ⇒ ⇒ 两件事不许混成一句
     // ⇒ ⇒ 更不许把原始 JSON 整段甩给用户。
     if (e instanceof EncephalonError) {
       const { kind, status, detail } = classifyAsrFailure(e.status, e.body);

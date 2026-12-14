@@ -9,7 +9,7 @@
  *
  * ## 走哪条路
  *
- * ⇒ ⇒ 端脑 `/hippocampus/api/ontology/*`（透传到海马体）⇒ ⇒ 见
+ * ⇒ ⇒ 大脑 `/hippocampus/api/ontology/*`（透传到海马体）⇒ ⇒ 见
  * `lib/ontologyClient.ts`（门闩 ＋ 端点契约都在那儿）。
  *
  * ⚠️ **顺序**：服务端「先 load_template 再 dry-run」⇒ ⇒ 「试运行」必须

@@ -56,7 +56,7 @@ function App() {
     void (async () => {
       // 顺序是有讲究的：**先定是谁 → 再搬旧记忆 → 最后读记忆**。
       //
-      // 1. 租户由端脑说了算（`GET /shadow/v1/identity`）：有账号就是那个
+      // 1. 租户由大脑说了算（`GET /shadow/v1/identity`）：有账号就是那个
       //    人格，没账号才是 `"default"`（老部署逐字节不变）。
       // 2. 一次性迁移把 `"default"` 桶里的记忆与任务复制到人格桶。**必须
       //    在读记忆之前** —— 主题色就住在旧桶里，先读就会读不到，界面
@@ -75,7 +75,7 @@ function App() {
         console.warn('[identity] 租户迁移失败:', e);
       }
       // 「主题色也是记忆的一部分」—— 启动时把影子在海马体里记住的外观偏好
-      // 恢复回来。读不到（端脑没起 / 离线）就继续用本地那一份，不报错。
+      // 恢复回来。读不到（大脑没起 / 离线）就继续用本地那一份，不报错。
       void useThemeStore.getState().hydrateFromMemory();
     })();
   }, []);
@@ -103,14 +103,14 @@ function App() {
     };
   }, [t]);
 
-  // v2.11 — **提醒（通知）轮询** —— 端脑响了 ⇒ ⇒ 把它送到用户眼前。
+  // v2.11 — **提醒（通知）轮询** —— 大脑响了 ⇒ ⇒ 把它送到用户眼前。
   //
-  // ⚠️ 端脑以前**在生产上从不构造**调度器 ⇒ ⇒ 用户在对话里说「提前 10 分钟
+  // ⚠️ 大脑以前**在生产上从不构造**调度器 ⇒ ⇒ 用户在对话里说「提前 10 分钟
   // 提醒我」⇒ ⇒ 提醒存进任务库 ⇒ ⇒ **永远不响** ⇒ ⇒ 而每一步都成功
-  // ⇒ ⇒ 失败长得像成功。现在端脑会响了 ⇒ ⇒ 这一段是「收到」那个出口。
+  // ⇒ ⇒ 失败长得像成功。现在大脑会响了 ⇒ ⇒ 这一段是「收到」那个出口。
   //
   // ⚠️ **只有真的送出去了才确认** —— 送不出去（没系统通知权限 / 不是
-  // Tauri）⇒ ⇒ 那条提醒**留在端脑的待办里** ⇒ ⇒ 下个周期再送 ⇒ ⇒ 绝不
+  // Tauri）⇒ ⇒ 那条提醒**留在大脑的待办里** ⇒ ⇒ 下个周期再送 ⇒ ⇒ 绝不
   // 确认掉一条用户没看到的提醒（那会让提醒**静默消失**）。
   useEffect(() => {
     const stop = startReminderPoller({
@@ -153,7 +153,7 @@ function App() {
           <Route path="identity" element={<IdentityPage />} />
           <Route path="models" element={<ModelsPage />} />
           <Route path="models/download" element={<ModelDownloadPage />} />
-          {/* ⚠️ 路径 /voice 不再是「另起一间的语音页」**（那一页挂的是端脑**没有**
+          {/* ⚠️ 路径 /voice 不再是「另起一间的语音页」**（那一页挂的是大脑**没有**
               的 WebRTC 路由 ⇒ ⇒ 死的）⇒ ⇒ 现在它**就是对话页的长对话态**
               ⇒ ⇒ 与移动端同一句口径（移动端 2026-11-16 同款）⇒ ⇒ 深链进来
               ⇒ ⇒ 直接是长对话（ConversationPage 按 pathname 判定初始态）。 */}
@@ -175,7 +175,7 @@ function App() {
           <Route path="cortex-status" element={<EncephalonStatusPage />} />
           {/* ⚠️ 2026-11-27：规范路径是 `/encephalon`（旧名
               2026-09 就改名了，路径一直没跟上）—— `/cortex-status` 保留
-              为**别名**（旧深链、书签、端脑状态页的深链接都还进得来）。 */}
+              为**别名**（旧深链、书签、大脑状态页的深链接都还进得来）。 */}
           <Route path="encephalon" element={<EncephalonStatusPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="discovery" element={<DiscoveryPage />} />

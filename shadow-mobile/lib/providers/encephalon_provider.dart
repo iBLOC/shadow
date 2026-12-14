@@ -28,24 +28,24 @@ class EncephalonState {
   /// ⇒ ⇒ 拿它当启动闸会**自锁** ⇒ ⇒ 它只是**读数**，不参与 `status`。
   final EngineTier engineTier;
 
-  /// **记忆面**（`/hippocampus/*`）该打哪台端脑 —— **null = 跟着
+  /// **记忆面**（`/hippocampus/*`）该打哪台大脑 —— **null = 跟着
   /// [connection] 走**（= 用户配的那台）。
   ///
   /// ⚠️ **为什么记忆面要单独一个地址**（2026-11-17）：
-  /// - 端脑面（聊天 / 身份）归**本机内嵌端脑**（接管期间）；
+  /// - 脑面（聊天 / 身份）归**本机内嵌大脑**（接管期间）；
   /// - 记忆面归**带海马体的那台**。
-  /// ⇒ ⇒ 以前这台只能是**远端**（因为内嵌端脑**没编**海马体 ⇒ `/hippocampus/*`
+  /// ⇒ ⇒ 以前这台只能是**远端**（因为内嵌大脑**没编**海马体 ⇒ `/hippocampus/*`
   /// 直接 404）⇒ ⇒ 而**移动端没有任何 UI 能改「后端地址」** ⇒ ⇒ 记忆面
   /// 恒指**未配置**（**不再是任何固定端口** —— 桌面端那张面的端口运行时
   /// 才知道）⇒ ⇒ **手机上永远没人监听**
-  /// （内嵌端脑用每次启动都变的随机端口）⇒ ⇒ 记忆页必败。
-  /// ⇒ ⇒ `mobile-memory` 档（内嵌端脑**带**海马体）之后 ⇒ ⇒ 记忆面
-  /// **可以指本机** ⇒ ⇒ 没配远端时它指本机内嵌端脑。
+  /// （内嵌大脑用每次启动都变的随机端口）⇒ ⇒ 记忆页必败。
+  /// ⇒ ⇒ `mobile-memory` 档（内嵌大脑**带**海马体）之后 ⇒ ⇒ 记忆面
+  /// **可以指本机** ⇒ ⇒ 没配远端时它指本机内嵌大脑。
   final String? memorySurfaceUrl;
 
   /// 记忆面的门闩（跟 [memorySurfaceUrl] 配套）。
   ///
-  /// ⚠️ `/hippocampus/*` 在端脑门型表里是 `auto` 门 ⇒ ⇒ 读要 shadow key
+  /// ⚠️ `/hippocampus/*` 在大脑门型表里是 `auto` 门 ⇒ ⇒ 读要 shadow key
   /// ∪ admin token、写要 admin token ⇒ ⇒ **不带 ⇒ 401**。
   final String? memorySurfaceKey;
 
@@ -83,11 +83,11 @@ class EncephalonState {
 
   /// 记忆面**当前**该带的 admin token。
   ///
-  /// ⚠️ 优先「接管期间」那把（内嵌端脑自己的）⇒ ⇒ 否则用「配置里那把」
+  /// ⚠️ 优先「接管期间」那把（内嵌大脑自己的）⇒ ⇒ 否则用「配置里那把」
   /// （远端自己的）⇒ ⇒ **写门**（`auto` 门的非 GET 那一支）只认它。
   String? get memoryAdminToken => memorySurfaceAdminToken ?? configuredAdminToken;
 
-  /// 「配置里那个端脑」的 admin token（用户为**远端**配的那把）。
+  /// 「配置里那个大脑」的 admin token（用户为**远端**配的那把）。
   final String? configuredAdminToken;
 
   EncephalonState copyWith({
@@ -132,11 +132,11 @@ class EncephalonState {
 class EncephalonNotifier extends StateNotifier<EncephalonState> {
   final EncephalonClient _client;
 
-  /// 内嵌大脑是不是正占着端脑面（client）。
+  /// 内嵌大脑是不是正占着脑面（client）。
   ///
   /// ⚠️ **同一时刻只有一个主人** —— 这是这一轮的核心不变量：
   ///
-  /// - 内嵌大脑在跑 ⇒ **它**是端脑面的主人（client 指
+  /// - 内嵌大脑在跑 ⇒ **它**是脑面的主人（client 指
   ///   `127.0.0.1:<agentPort>`，带内嵌那把影子锁 + admin token）；
   /// - 内嵌大脑没跑 ⇒ **用户配置**是主人（client 指配置里那个地址）。
   ///
@@ -145,7 +145,7 @@ class EncephalonNotifier extends StateNotifier<EncephalonState> {
   ///
   /// ⚠️ 而**记忆面**（`PrefrontalClient`）跟的是 **state 里那个**
   /// （= 配置那个）⇒ ⇒ 它**始终**是配置说了算，跟内嵌大脑在不在跑无关
-  /// ⇒ ⚠️ **2026-12-09 订正**：原文写「内嵌端脑**没有**海马体」⇒ ⇒ **已作废**
+  /// ⇒ ⚠️ **2026-12-09 订正**：原文写「内嵌大脑**没有**海马体」⇒ ⇒ **已作废**
   /// （发行默认档 `mobile-memory` 带海马体）⇒ ⇒ 「两端读写同一份记忆」现在
   /// **不靠**这条前提成立（配了远端 ⇒ 两端都指那台；没配 ⇒ 两端都指本机）。
   bool _agentSurfaceOwned = false;
@@ -183,7 +183,7 @@ class EncephalonNotifier extends StateNotifier<EncephalonState> {
       _client.setAdminToken(token);
     }
     // ⚠️ **影子锁也要应用** —— 读门 = 影子锁 ∪ admin token ⇒ 少递一把 ⇒
-    // 那台端脑只认另一把时 ⇒ 读面 401 ⇒ 「配了、存了、重启后却不生效」。
+    // 那台大脑只认另一把时 ⇒ 读面 401 ⇒ 「配了、存了、重启后却不生效」。
     final shadowKey = cfg.encephalonShadowKey;
     if (shadowKey != null && shadowKey.isNotEmpty) {
       _client.setApiKey(shadowKey);
@@ -192,9 +192,9 @@ class EncephalonNotifier extends StateNotifier<EncephalonState> {
 
   EncephalonClient get client => _client;
 
-  /// 内嵌大脑接管端脑面 —— 期间 **client 归它管**。
+  /// 内嵌大脑接管脑面 —— 期间 **client 归它管**。
   ///
-  /// ⚠️ **先设钥匙，再改地址** —— 端脑面要 `X-Shadow-Key`；顺序反了就有一个
+  /// ⚠️ **先设钥匙，再改地址** —— 脑面要 `X-Shadow-Key`；顺序反了就有一个
   /// 「指着新地址、却还没带钥匙」的窗口 ⇒ 那个窗口里的请求会 401 ——
   /// 而 401 比 connection refused 难查得多。
   void takeOverByAgentSurface(
@@ -217,15 +217,15 @@ class EncephalonNotifier extends StateNotifier<EncephalonState> {
     // 在移动端零调用方）⇒ ⇒ 它的值恒为 `null` ⇒ ⇒ 记忆面恒指
     // **未配置**（**不再是任何固定端口** —— 桌面端那张面的端口运行时才
     // 知道）⇒ ⇒ **手机上永远没人监听**
-    // （内嵌端脑用的是**每次启动都变的随机端口**）⇒ ⇒ 记忆页必败。
+    // （内嵌大脑用的是**每次启动都变的随机端口**）⇒ ⇒ 记忆页必败。
     //
     // ⚠️ **为什么现在能指本机了**：「记忆面必须指远端」这个前提是
-    // 「内嵌端脑没有海马体」（⚠️ 那条**已作废** —— 它说的是旧默认档）⇒ ⇒ 而 `mobile-memory` 档（2026-11-17 起
+    // 「内嵌大脑没有海马体」（⚠️ 那条**已作废** —— 它说的是旧默认档）⇒ ⇒ 而 `mobile-memory` 档（2026-11-17 起
     // 是默认档）把它变成了**有** ⇒ ⇒ 本机 `/hippocampus/*` 面已挂上 ⇒ ⇒
-    // 记忆面可以（也应该）指**本机内嵌端脑**。
+    // 记忆面可以（也应该）指**本机内嵌大脑**。
     //
     // ⚠️ **配置优先**：用户配了远端 ⇒ ⇒ 仍指远端（那是显式意图）⇒ ⇒
-    // 没配 ⇒ ⇒ 指本机内嵌端脑（它带海马体）。
+    // 没配 ⇒ ⇒ 指本机内嵌大脑（它带海马体）。
     final configured = _configuredUrlOrNull;
     state = state.copyWith(
       memorySurfaceUrl: configured == null ? url : null,
@@ -235,7 +235,7 @@ class EncephalonNotifier extends StateNotifier<EncephalonState> {
     );
   }
 
-  /// 配置里那个端脑地址（**没配过 ⇒ null**）。
+  /// 配置里那个大脑地址（**没配过 ⇒ null**）。
   String? get _configuredUrlOrNull {
     final u = AppConfigService().encephalonBaseUrl;
     return (u == null || u.isEmpty) ? null : u;
@@ -257,18 +257,18 @@ class EncephalonNotifier extends StateNotifier<EncephalonState> {
     _client.setBaseUrl(
       cfg.encephalonBaseUrl ?? EncephalonClient.defaultBaseUrl,
     );
-    // ⚠️ 外部端脑用的是**它自己**那把影子锁 ⇒ 放回用户为**外部**端脑配的
+    // ⚠️ 外部大脑用的是**它自己**那把影子锁 ⇒ 放回用户为**外部**大脑配的
     // 那把（没配过 ⇒ null ⇒ **不带那个头**，绝不塞空串）。
-    // （内嵌端脑那把只对内嵌端脑有效，别带过去。）
+    // （内嵌大脑那把只对内嵌大脑有效，别带过去。）
     _client.setApiKey(cfg.encephalonShadowKey);
-    // admin token 同理 ⇒ 放回用户为**外部**端脑配的那把（没配过 ⇒ null）。
+    // admin token 同理 ⇒ 放回用户为**外部**大脑配的那把（没配过 ⇒ null）。
     _client.setAdminToken(cfg.encephalonAdminToken);
   }
 
-  /// 改「**用户配置的那个端脑**」—— 地址 + admin token + 影子锁。
+  /// 改「**用户配置的那个大脑**」—— 地址 + admin token + 影子锁。
   ///
   /// - **记忆面**（`PrefrontalClient`）跟的是 state 里这个 ⇒ 立刻生效。
-  /// - **端脑面**（client）**只在没人接管时**跟着改 ⇒ 内嵌大脑在跑的时候
+  /// - **脑面**（client）**只在没人接管时**跟着改 ⇒ 内嵌大脑在跑的时候
   ///   改它**不会**把聊天面拽走（聊天面归内嵌大脑管）。
   ///
   /// ⚠️ `token` / `shadowKey` 传 **null = 清空**（与设置页「留空即没有」
@@ -290,7 +290,7 @@ class EncephalonNotifier extends StateNotifier<EncephalonState> {
       _client.setBaseUrl(resolved);
       _client.setAdminToken(token);
       // ⚠️ 影子锁也要跟着改 —— 读门 = **影子锁 ∪ admin token** ⇒
-      // 少递一把 ⇒ 那台端脑只认另一把时 ⇒ 读面 401。
+      // 少递一把 ⇒ 那台大脑只认另一把时 ⇒ 读面 401。
       _client.setApiKey(shadowKey);
     }
   }

@@ -8,8 +8,8 @@ import type { FailureKind } from './failureKind';
 // ⚠️ 默认地址**只有一处** —— lib/platform.ts 里那个常量
 // ⇒ ⇒ 与 store 的默认值（stores/encephalonStore.ts）同源 ⇒ ⇒ 两处不许漂。
 
-// 影的基础人设。走端脑时随会话创建一起送出去（`createConversation({ system })`），
-// 端脑把它记进会话记录 —— 叶区拿得到，模型才真的按这个人设说话。
+// 影的基础人设。走大脑时随会话创建一起送出去（`createConversation({ system })`），
+// 大脑把它记进会话记录 —— 叶区拿得到，模型才真的按这个人设说话。
 const SHADOW_NEURON_SYSTEM =
   "You are Shadow (影), the user's personal AI avatar running locally. " +
   'Reply helpfully and concisely in the language the user writes in. ' +
@@ -73,7 +73,7 @@ export interface LobeInfo {
 }
 
 /**
- * 端脑答的「当前是谁」。
+ * 大脑答的「当前是谁」。
  *
  * 人（principal）、人格（persona = 记忆的隔离单元）、设备 —— 三件事
  * 分开。`identified` 为 false 表示背后**没有人**。
@@ -96,13 +96,13 @@ export interface AgentsResponse {
 }
 
 /**
- * 端脑在**轮次文本**里用的机器前缀 —— 服务端用它标记「这条轮次不是人说的」。
+ * 大脑在**轮次文本**里用的机器前缀 —— 服务端用它标记「这条轮次不是人说的」。
  *
  * 判据源（服务端）：
  * - `encephalon/src/api/shadow/conversations.rs` → `SYSTEM_TURN_PREFIX = "[system] "`
  * - `encephalon/src/api/shadow.rs` → `TOOL_RESULT_TURN_PREFIX = "[tool_result] "`
  *
- * ⚠️ **为什么客户端必须认它们**：端脑把会话的**人设**存成**第一条**轮次
+ * ⚠️ **为什么客户端必须认它们**：大脑把会话的**人设**存成**第一条**轮次
  * （role=agent + `[system] ` 前缀）⇒ 客户端若把 history 原样画成气泡，
  * 用户就会看到**自己的配置原文**被当成大脑发言顶在最上面。
  *
@@ -121,18 +121,18 @@ export interface ConversationTurn {
   role: 'user' | 'agent';
   text: string;
   /**
-   * 端脑的 `ConversationTurn` 序列化成 `at: DateTime<Utc>`，
+   * 大脑的 `ConversationTurn` 序列化成 `at: DateTime<Utc>`，
    * 所以线上字段是 **`at`**（RFC3339 字符串）—— 不是 `timestamp`。
    */
   at: string;
   /**
    * 旧的前额叶方言把时间放在 `timestamp`（毫秒整数）。
-   * ⚠️ 端脑那一条**不填**它 ⇒ 用它算时间会得到 NaN ⇒ 界面出现「Invalid Date」。
+   * ⚠️ 大脑那一条**不填**它 ⇒ 用它算时间会得到 NaN ⇒ 界面出现「Invalid Date」。
    */
   timestamp?: number;
 }
 
-/** 这条轮次是**人设**（端脑存的第一条 agent 轮次，带 `[system] ` 前缀）。 */
+/** 这条轮次是**人设**（大脑存的第一条 agent 轮次，带 `[system] ` 前缀）。 */
 export function isSystemTurn(turn: ConversationTurn): boolean {
   return turn.text.startsWith(SYSTEM_TURN_PREFIX);
 }
@@ -188,7 +188,7 @@ export interface Conversation {
   /**
    * 归档 —— **软标记**（可恢复）：会话还在，只是默认不再出现在列表里。
    *
-   * ⚠️ **可选**：端脑老数据（还没这个字段时落下的）没有这个键 ⇒ ⇒ 读不到
+   * ⚠️ **可选**：大脑老数据（还没这个字段时落下的）没有这个键 ⇒ ⇒ 读不到
    * 就当「没归档」。
    */
   archived?: boolean;
@@ -218,7 +218,7 @@ export interface ToolParameterProperty {
 /**
  * OpenAI function-calling 的工具形状 —— **发给模型的那一份**。
  *
- * 端脑把它透传给 LLM；模型决定调某个工具时，端脑再把 `tool_call` 事件
+ * 大脑把它透传给 LLM；模型决定调某个工具时，大脑再把 `tool_call` 事件
  * 发回这台设备。
  */
 export interface OpenAiTool {
@@ -239,25 +239,25 @@ export interface SendMessageRequest {
    * **谁声明什么由设备决定** —— 手机没有窗口可最小化，桌面端没有麦克风
    * 权限可申请 ⇒ 两端发的清单本来就该不一样。
    *
-   * 端脑已经认这个字段了（`SendMessageRequest.tools`）⇒ 它把清单连同
+   * 大脑已经认这个字段了（`SendMessageRequest.tools`）⇒ 它把清单连同
    * JSON Schema 一起透传给叶区 ⇒ 模型看得见 `set_theme` 要吃一个 `color`。
    */
   tools?: OpenAiTool[];
   /**
-   * 要不要端脑**等**这台设备的工具结果、并在**同一回合**里接着说？
+   * 要不要大脑**等**这台设备的工具结果、并在**同一回合**里接着说？
    *
-   * 端脑点名让设备干活（换主题之类）之后，设备干完把结果回传 —— 那是
-   * **另一个** HTTP 请求。端脑若在同一条 SSE 上等这个回传，就能把结果
+   * 大脑点名让设备干活（换主题之类）之后，设备干完把结果回传 —— 那是
+   * **另一个** HTTP 请求。大脑若在同一条 SSE 上等这个回传，就能把结果
    * 喂回模型，让模型接着说「主题已经换成靛蓝了」⇒ 用户看到的是**一个**
    * 回合，而不是一张沉默的卡片。
    *
-   * 端脑最多等 60 秒；设备不回答 ⇒ 端脑把这次工具调用当成**失败**，模型
+   * 大脑最多等 60 秒；设备不回答 ⇒ 大脑把这次工具调用当成**失败**，模型
    * 据此告诉用户设备没回应（回合照样收尾，不会吊着）。
    *
-   * 老端脑不认识这个字段（serde 忽略未知字段 ⇒ 无害）。
+   * 旧版大脑不认识这个字段（serde 忽略未知字段 ⇒ 无害）。
    *
    * ⚠️ 名字是 **snake_case**：这个对象被原样 `JSON.stringify` 发出去，
-   * 端脑那边认的就是 `await_tool_result`（与 `conversation_id` /
+   * 大脑那边认的就是 `await_tool_result`（与 `conversation_id` /
    * `tool_call_id` 同一条规矩）。
    */
   await_tool_result?: boolean;
@@ -272,9 +272,9 @@ export interface SendMessageResponse {
 }
 
 /**
- * **取消那一轮**的答话（端脑 `POST /shadow/v1/conversations/{id}/ag-ui:cancel`）。
+ * **取消那一轮**的答话（大脑 `POST /shadow/v1/conversations/{id}/ag-ui:cancel`）。
  *
- * ⚠️ **裸体**（端脑这一面没有 `{success,data}` 信封）。
+ * ⚠️ **裸体**（大脑这一面没有 `{success,data}` 信封）。
  */
 export interface CancelAguiTurnResult {
   /** 有没有真的取消掉一轮。 */
@@ -308,7 +308,7 @@ export interface GeoEvidence {
   detail: string;
 }
 
-/** 国家归属判定 —— 响应体（端脑这一面是**裸体**，没有信封）。 */
+/** 国家归属判定 —— 响应体（大脑这一面是**裸体**，没有信封）。 */
 export interface GeoCountryResponse {
   /** 判没判出来 —— `false` ⇒ ⇒ 调用方**必须**说「判不了」。 */
   determined: boolean;
@@ -326,7 +326,7 @@ export interface GeoCountryResponse {
   distance_to_border_km: number | null;
   /** 数据集版本 —— 调用方知道自己在跟哪一份数据说话。 */
   dataset_version: string;
-  /** 是否**离线可得** —— 这一族判定**永远是 true**（数据编译进端脑产物）。 */
+  /** 是否**离线可得** —— 这一族判定**永远是 true**（数据编译进大脑产物）。 */
   offline: boolean;
   /** 数据来源与许可（公共领域 ⇒ ⇒ 无署名义务，但我们仍然署名）。 */
   attribution?: string;
@@ -406,7 +406,7 @@ export interface FlowMeta {
 }
 
 /**
- * **一种节点配置字段的描述**（端脑导出 ⇒ ⇒ 客户端照着画）。
+ * **一种节点配置字段的描述**（大脑导出 ⇒ ⇒ 客户端照着画）。
  *
  * ⚠️ **ty 是服务端说的那个词**：string／number／bool／json／list／enum。
  */
@@ -419,12 +419,12 @@ export interface FlowParamSpec {
 }
 
 /**
- * **一种节点的描述**（kind 名逐字等于端脑线上那个 tag）。
+ * **一种节点的描述**（kind 名逐字等于大脑线上那个 tag）。
  *
  * ⚠️ **「在册」≠「可达」**（2026-11-27 第四刀）：
- *   · **在册**＝ 端脑的 wire schema 收（老图仍要能反序列化）；
+ *   · **在册**＝ 大脑的 wire schema 收（老图仍要能反序列化）；
  *   · **可达**＝ 生产上**真能编出来**。
- *   ⇒ ⇒ 端脑把退役的 kind **仍留在目录里**（只是 available 为假）
+ *   ⇒ ⇒ 大脑把退役的 kind **仍留在目录里**（只是 available 为假）
  *   ⇒ ⇒ 客户端**只画可达的**（画出来必定跑得了）。
  */
 export interface FlowKindSpec {
@@ -441,7 +441,7 @@ export interface FlowKindSpec {
  *   桌面端那页画布（WorkflowStudioPage）抄的是 parietal 那一族
  *   （source／transform／agent／sink／rule）⇒ ⇒ 与服务端那 16 种
  *   **零重叠**⇒ ⇒ 用户画的图服务端根本不认 ⇒ ⇒ 作者面那一格是空的。
- *   ⇒ ⇒ 现在：清单由**端脑**导出 ⇒ ⇒ 客户端只读。
+ *   ⇒ ⇒ 现在：清单由**大脑**导出 ⇒ ⇒ 客户端只读。
  */
 export interface FlowSchema {
   schema_version: string
@@ -491,7 +491,7 @@ export interface FlowRunResult {
   status: 'completed' | 'paused' | 'cancelled';
   outputs: Record<string, unknown> | null;
   /**
-   * ⚠️ 字段名**逐字**是端脑那一族（`requestedInput`，camelCase）⇒ ⇒
+   * ⚠️ 字段名**逐字**是大脑那一族（`requestedInput`，camelCase）⇒ ⇒
    * ADK 2.0 的 `Event` 就叫这个名字（旧的 snake_case 是**旧 wire 名**
    * ⇒ ⇒ 官方消费者读不到）。
    */
@@ -517,7 +517,7 @@ export interface FlowRunResult {
 /**
  * **说人话的失败** —— 界面直接显示这句，**不带**内部类名前缀。
  *
- * ⚠️ 2026-11-24：端脑（**线上那个二进制**）对**已删除的 flow** 回
+ * ⚠️ 2026-11-24：大脑（**线上那个二进制**）对**已删除的 flow** 回
  *   **200 + {status:completed, outputs:null}** ⇒ ⇒ 客户端若不自己把关
  *   ⇒ ⇒ `parseFlowRunResult` 会把「认不出的 status」**回落成 completed**
  *   ⇒ ⇒ 界面显示「跑完了（没有产出）」⇒ ⇒ **假成功**（失败长得像成功）。
@@ -537,12 +537,12 @@ export class FlowNotFoundError extends Error {
 }
 
 /**
- * 端脑那枚**机器码**（数字）—— 从错误体里解出来。
+ * 大脑那枚**机器码**（数字）—— 从错误体里解出来。
  *
- * ⚠️ **形状**（端脑的规范错误体）：`{"error":{"code":4040,"message":"…","details":{…}}}`。
+ * ⚠️ **形状**（大脑的规范错误体）：`{"error":{"code":4040,"message":"…","details":{…}}}`。
  * ⚠️ **解不出就返回 `undefined`** ⇒ ⇒ **不许编**一枚 ⇒ ⇒
- *    「没有机器码」与「机器码是 0」是**两件事**（端脑的码从 4000 起）。
- * ⚠️ **旧形状也认**：`{"error":"<纯文本>"}`（老端脑）⇒ ⇒ 解不出 ⇒ ⇒ `undefined`
+ *    「没有机器码」与「机器码是 0」是**两件事**（大脑的码从 4000 起）。
+ * ⚠️ **旧形状也认**：`{"error":"<纯文本>"}`（旧版大脑）⇒ ⇒ 解不出 ⇒ ⇒ `undefined`
  * ⇒ ⇒ 那不是失败，是「这台大脑还没升级」。
  * ⚠️ **码不是文案** —— 文案会改，码是契约 ⇒ ⇒ 调用方**按码分支**。
  */
@@ -563,12 +563,12 @@ export function parseEncephalonErrorCode(body: string): number | undefined {
 }
 
 /**
- * 端脑那枚**数字码** ⇒ 界面那一**族**。
+ * 大脑那枚**数字码** ⇒ 界面那一**族**。
  *
  * ⚠️ **这张表与海马体面那张是两套码、两张表** ⇒ ⇒ 但**归到的族是同一族**
  *    ⇒ ⇒ 界面文案**只有一套**（`FailureKind`）。
  *
- * ⚠️ **族码来源**（端脑自己的族映，2026-12-02 那一刀定的）：
+ * ⚠️ **族码来源**（大脑自己的族映，2026-12-02 那一刀定的）：
  *    `not_found`／`blob_not_found` ⇒ 4040、`invalid_input` ⇒ 4000、
  *    `already_exists` ⇒ 4090、`config_error` ⇒ 5030、其余 ⇒ 5000。
  *
@@ -596,7 +596,7 @@ export function encephalonFailureKind(code?: number | null): FailureKind | null 
 }
 
 /**
- * **端脑回的错**（带状态码 ＋ 错误体）。
+ * **大脑回的错**（带状态码 ＋ 错误体）。
  *
  * ⚠️ **为什么要单独一类**：语音输入那条腿要按**错误体的形状**分因
  * （「这台大脑没装引擎」vs「那枚还没注册」vs「真失败」）
@@ -609,12 +609,12 @@ export function encephalonFailureKind(code?: number | null): FailureKind | null 
  */
 export class EncephalonError extends Error {
   readonly status: number;
-  /** 端脑回的**错误体**原文（判因的证据）。 */
+  /** 大脑回的**错误体**原文（判因的证据）。 */
   readonly body: string;
   /**
-   * 端脑那枚**机器码**（数字）—— 调用方**按码分支**，不读文案。
+   * 大脑那枚**机器码**（数字）—— 调用方**按码分支**，不读文案。
    *
-   * ⚠️ 解不出 ⇒ ⇒ `undefined`（**不编码**）⇒ ⇒ 老端脑／非 JSON 体都走这一支。
+   * ⚠️ 解不出 ⇒ ⇒ `undefined`（**不编码**）⇒ ⇒ 旧版大脑／非 JSON 体都走这一支。
    */
   readonly code: number | undefined;
   constructor(status: number, body: string, message: string) {
@@ -652,17 +652,17 @@ export function parseFlowRunResult(raw: unknown): FlowRunResult {
  * `lobe_defaults` ⇒ ⇒ 客户端读**两处**：能力目录读这里、当前默认值读
  * 大脑面（[BrainModelDefaults]）⇒ ⇒ 各读各的那一半。
  *
- * ⚠️ 键是**能力词**（llm / asr / tts / rerank / embedding …）⇒ ⇒ 端脑的
+ * ⚠️ 键是**能力词**（llm / asr / tts / rerank / embedding …）⇒ ⇒ 大脑的
  * `Capability` 词表是单一真源 ⇒ ⇒ 界面照它渲染选择器。
  */
 export interface CapabilityDefaultsView {
   capabilities: string[];
 
   /**
-   * **按引擎 id 解析**的能力词（asr / tts）—— 端脑说了算。
+   * **按引擎 id 解析**的能力词（asr / tts）—— 大脑说了算。
    *
    * ⚠️ 客户端**不许自己造**这张表 ⇒ ⇒ 也不许拿目录面（能下载的权重清单）
-   * 去填这几档 ⇒ ⇒ 那套 id 端脑解析不到 ⇒ ⇒ **存得进去、用不了**。
+   * 去填这几档 ⇒ ⇒ 那套 id 大脑解析不到 ⇒ ⇒ **存得进去、用不了**。
    */
   engine_resolved?: string[];
 
@@ -674,22 +674,22 @@ export interface CapabilityDefaultsView {
   registered?: Record<string, string[]>;
 
   /**
-   * **端脑此刻服务的那几档**（能力词）。
+   * **大脑此刻服务的那几档**（能力词）。
    *
-   * ⚠️ 「词表里有」与「端脑服务」是**两句话**：`video_gen`（第 10 档）在
-   * 词表里，但端脑 → neuron 整条链**没有视频生成端点** ⇒ ⇒ 客户端据此把
+   * ⚠️ 「词表里有」与「大脑服务」是**两句话**：`video_gen`（第 10 档）在
+   * 词表里，但大脑 → neuron 整条链**没有视频生成端点** ⇒ ⇒ 客户端据此把
    * 那一档标成「此刻用不了」。
    *
-   * ⚠️ **老端脑没这个字段** ⇒ ⇒ 客户端退回产品事实（见
+   * ⚠️ **旧版大脑没这个字段** ⇒ ⇒ 客户端退回产品事实（见
    * `capabilityDefaults.ts` 的 [TELEENCEPHALON_UNSERVED_TIERS]）。
    */
   served?: string[];
 
   /**
-   * **支持逐叶区覆盖的那几档**（能力词）—— 端脑说了算（`per_lobe_capable`）。
+   * **支持逐叶区覆盖的那几档**（能力词）—— 大脑说了算（`per_lobe_capable`）。
    *
    * ⚠️ 与 `engine_resolved` **两句话**：那一列说「怎么解析」，这一列说
-   * 「界面给不给这一档的逐叶区下拉」。**老端脑没这个字段** ⇒ ⇒ 客户端
+   * 「界面给不给这一档的逐叶区下拉」。**旧版大脑没这个字段** ⇒ ⇒ 客户端
    * 退回旧口径（`engine_resolved`），与移动端 `lobe_model_slots.dart`
    * 同一规则（两端不许各造一份名单）。
    */
@@ -702,18 +702,18 @@ export interface CapabilityDefaultsView {
    * 说「**全局默认**这一格有没有人读」⇒ ⇒ 客户端据此决定**给不给全局
    * 下拉**（视频生成与翻译那两档就靠它才进得了界面）。
    *
-   * ⚠️ **翻译那一档在这一列里、却不在端脑自己的端点里** —— 服务它的是
-   * **颞叶进程** ⇒ ⇒ 「端脑服务」与「全局默认有人读」**确实是两句话**。
+   * ⚠️ **翻译那一档在这一列里、却不在大脑自己的端点里** —— 服务它的是
+   * **颞叶进程** ⇒ ⇒ 「大脑服务」与「全局默认有人读」**确实是两句话**。
    *
-   * ⚠️ **老端脑没这个字段** ⇒ ⇒ 缺席（客户端退回旧口径）。
+   * ⚠️ **旧版大脑没这个字段** ⇒ ⇒ 缺席（客户端退回旧口径）。
    */
   global_default_consumed?: string[];
 
   /**
-   * **「模型 id → 内置音色」目录**（2026-11-21 音色刀）—— 端脑经 synapse
+   * **「模型 id → 内置音色」目录**（2026-11-21 音色刀）—— 大脑经 synapse
    * 出厂音色表（每枚 id 都有探针出处）解析供应商的有效模型清单。
    * **没有清单的模型不在表里** ⇒ ⇒ 界面如实说「没有内置音色清单」，
-   * 不画空下拉。老端脑没这个字段 ⇒ 缺席。
+   * 不画空下拉。旧版大脑没这个字段 ⇒ 缺席。
    */
   voices?: Record<string, string[]>;
 }
@@ -722,11 +722,11 @@ export interface CapabilityDefaultsView {
  * **大脑面那份默认模型配置**（2026-11-20）—— 全局分档默认 ＋ 逐叶区自定义。
  *
  * ⚠️ **默认模型的唯一真源在大脑面**（`/model/defaults`）—— 用户原话：
- * 「所有的默认模型都在大脑配置所有的种类；端脑如果保留，也只是单纯继承
- * 叶区的自定义配置，最好也存储在大脑这一层」⇒ ⇒ 端脑面那条
+ * 「所有的默认模型都在大脑配置所有的种类；大脑如果保留，也只是单纯继承
+ * 叶区的自定义配置，最好也存储在大脑这一层」⇒ ⇒ 脑面那条
  * capability-defaults 只说「大脑有哪些档」，**不说「用哪个模型」**。
  *
- * ⚠️ **形状与端脑那份一致**（`defaults` / `lobe_defaults`）—— 迁移期两端
+ * ⚠️ **形状与大脑那份一致**（`defaults` / `lobe_defaults`）—— 迁移期两端
  * 并存 ⇒ ⇒ 同一份载荷形状 ⇒ ⇒ 客户端只改**地址**不改形状。
  */
 export interface BrainModelDefaults {
@@ -736,7 +736,7 @@ export interface BrainModelDefaults {
   /**
    * **逐叶区的分档覆盖**（叶区 → 能力词 → 模型 id）。
    *
-   * 端脑的解析链：显式 `model` → **叶区覆盖** → 全局分档默认 → 第一个
+   * 大脑的解析链：显式 `model` → **叶区覆盖** → 全局分档默认 → 第一个
    * 注册的引擎。不在表里＝该叶区该档**跟随全局**（与 llm 的
    * `lobe_models` 同一约定：只装显式覆盖）。
    *
@@ -747,7 +747,7 @@ export interface BrainModelDefaults {
 
   /**
    * **TTS 音色**（2026-11-21 音色刀）—— 用户选的那枚 voice id；
-   * 缺席/null = 没选（voice 面回落族默认）。真源在大脑面，端脑只继承。
+   * 缺席/null = 没选（voice 面回落族默认）。真源在大脑面，大脑只继承。
    */
   tts_voice?: string | null;
 }
@@ -755,11 +755,11 @@ export interface BrainModelDefaults {
 /**
  * `POST /api/encephalon/lobes/models` 的一条**远端 llm 引擎注册**。
  *
- * ⚠️ **不带 `api_key`** —— 端脑按 `id` 从自己的供应商目录解析 key
+ * ⚠️ **不带 `api_key`** —— 大脑按 `id` 从自己的供应商目录解析 key
  * （供应商材料不出大脑；与移动端 `buildModelRoutingPayload` 同一约定）。
  */
 export interface LobeModelProviderRegistration {
-  /** 供应商 id（端脑据此解析 key）。 */
+  /** 供应商 id（大脑据此解析 key）。 */
   id: string;
   base_url: string;
   /** 路由键＝供应商目录的模型 id（`default_model` 认的也是它）。 */
@@ -781,7 +781,7 @@ export interface LobeModelsView {
   /** 各叶区此刻生效的模型（含跟随全局解析后的值）。 */
   applied: Record<string, string | null>;
   overrides: Record<string, string | null>;
-  /** 表里出现但端脑不认识的叶区名。 */
+  /** 表里出现但大脑不认识的叶区名。 */
   unknown: string[];
   /** 注册成功的远端引擎数。 */
   registered: number;
@@ -811,8 +811,8 @@ export interface LobeManifestSummary {
 }
 
 /**
- * 端脑槽位表里的一档 —— ⚠️ **线上键叫 `type`**（`CapabilityRequirement.capability`
- * 带 `#[serde(rename = "type")]`，自端脑 74f0969 起如此；端脑集成测
+ * 大脑槽位表里的一档 —— ⚠️ **线上键叫 `type`**（`CapabilityRequirement.capability`
+ * 带 `#[serde(rename = "type")]`，自大脑 74f0969 起如此；大脑集成测
  * `tests/lobe_model_slots.rs` 读的就是 `s["type"]`）。移动端曾按 `capability`
  * 读 ⇒ 真机每档空词、测试照绿（夹具同错）⇒ 桌面直接按线上形状落笔。
  */
@@ -829,10 +829,10 @@ export interface LobeModelSlotWire {
    * （能力档 → 形态档）；这一格说的是「**这一档自己**空着 ⇒ 用全局那一枚」
    * （同一档的另一处设置）⇒ ⇒ 两件事各管各的。
    *
-   * ⚠️ **端脑是唯一真源**（`CapabilityRequirement.global_default`）⇒ ⇒
+   * ⚠️ **大脑是唯一真源**（`CapabilityRequirement.global_default`）⇒ ⇒
    * 客户端**不许**自己猜「这一格空着会怎样」。
    *
-   * ⚠️ **老端脑没这个字段** ⇒ ⇒ 缺席（客户端退回旧口径）。
+   * ⚠️ **旧版大脑没这个字段** ⇒ ⇒ 缺席（客户端退回旧口径）。
    */
   global_default?: boolean;
 }
@@ -917,10 +917,10 @@ export interface ModelInfo {
   name: string;
   model_id: string;
   is_default: boolean;
-  /** ⚠️ 首词 = **有效能力**（端脑五档判据算出的），其余是上游原词。 */
+  /** ⚠️ 首词 = **有效能力**（大脑五档判据算出的），其余是上游原词。 */
   capabilities: string[];
   /**
-   * **输入模态**（`text` / `image` / `audio` / `video` / `pdf`）—— 端脑读面
+   * **输入模态**（`text` / `image` / `audio` / `video` / `pdf`）—— 大脑读面
    * 算出来的（上游 → 出厂清单 → 兜底 `text`）。
    */
   input_modalities?: string[];
@@ -928,16 +928,16 @@ export interface ModelInfo {
   input_modalities_source?: string;
   supports_vision: boolean;
   /**
-   * **模型形态**（`llm` / `vlm` / `slm` / `vslm`）—— 端脑算的那一列
+   * **模型形态**（`llm` / `vlm` / `slm` / `vslm`）—— 大脑算的那一列
    * （由输入模态推出来；单一真源在 synapse 的 `providers::model_class`）。
    *
-   * ⚠️ **线上真有这么一列**（端脑 `ModelInfo.model_class`）⇒ ⇒ 客户端**不许**
+   * ⚠️ **线上真有这么一列**（大脑 `ModelInfo.model_class`）⇒ ⇒ 客户端**不许**
    * 自己再推一遍（推两遍 ⇒ ⇒ 两份真相 ⇒ ⇒ 必漂）。
    *
-   * ⚠️ **为什么这一列必须在这个类型里声明**（2026-11-23）：端脑线上发的是
+   * ⚠️ **为什么这一列必须在这个类型里声明**（2026-11-23）：大脑线上发的是
    * `model_class`，而本类型**以前没声明它** ⇒ ⇒ 夹具写不出真实形状 ⇒ ⇒
    * 「枕叶那一档列不列得出本机那两枚 VL」这一格**没法判**（失败长得像成功）
-   * ⇒ ⇒ **形状不许只存在一份**（端脑 Rust ＋ 桌面 TS 各记各的 ⇒ ⇒ 必漂）。
+   * ⇒ ⇒ **形状不许只存在一份**（大脑 Rust ＋ 桌面 TS 各记各的 ⇒ ⇒ 必漂）。
    */
   model_class?: string;
   supports_function_calling: boolean;
@@ -945,7 +945,7 @@ export interface ModelInfo {
    * 这条模型的能力**从哪来**（`user` / `upstream` / `catalog` /
    * `inferred` / `default`）。
    *
-   * ⚠️ 端脑读面算的五档判据结果 —— 只给最终词、不说来源 ⇒ ⇒「上游真
+   * ⚠️ 大脑读面算的五档判据结果 —— 只给最终词、不说来源 ⇒ ⇒「上游真
    * 给的」与「我们猜的」在界面上长得一样 ⇒ ⇒ 猜错了没人发现。
    */
   capability_source?: string;
@@ -953,9 +953,9 @@ export interface ModelInfo {
 
 /** `GET/PUT /models/capability-overrides` 的响应。 */
 export interface CapabilityOverridesView {
-  /** `model_id` → 端脑词表里的能力词。 */
+  /** `model_id` → 大脑词表里的能力词。 */
   overrides: Record<string, string>;
-  /** 合法词表（端脑 `Capability::ALL` 下发 ⇒ 客户端不自己造词）。 */
+  /** 合法词表（大脑 `Capability::ALL` 下发 ⇒ 客户端不自己造词）。 */
   capabilities: string[];
 }
 
@@ -1089,9 +1089,9 @@ export interface HippocampusMemory {
 export interface HippocampusStats {
   memory_count: number;
   /**
-   * **`memory_count` 到顶了**（端脑那张预览面按上限计数，不是全库计数服务）。
+   * **`memory_count` 到顶了**（大脑那张预览面按上限计数，不是全库计数服务）。
    *
-   * ⚠️ 旧端脑没有这一格 ⇒ ⇒ 缺省按「没到顶」读；界面上到顶时显示成「N+」
+   * ⚠️ 旧版大脑没有这一格 ⇒ ⇒ 缺省按「没到顶」读；界面上到顶时显示成「N+」
    * —— 宁可说「至少这么多」，也不许把「数不到」说成「就这么少」。
    */
   memory_count_capped?: boolean;
@@ -1121,10 +1121,10 @@ export interface GraphNode {
 }
 
 /**
- * 端脑 `GET /api/encephalon/neuron/preview/models` 的**真实形状**。
+ * 大脑 `GET /api/encephalon/neuron/preview/models` 的**真实形状**。
  *
- * ⚠️⚠️ **这里以前声明的是 `quantization`**（2026-11-11 实测取证）⇒ ⇒ 而端脑
- * 从来不发这个字段 ⇒ ⇒ 端脑发的是 **`engine`**（运行时实现，如 `Candle` /
+ * ⚠️⚠️ **这里以前声明的是 `quantization`**（2026-11-11 实测取证）⇒ ⇒ 而大脑
+ * 从来不发这个字段 ⇒ ⇒ 大脑发的是 **`engine`**（运行时实现，如 `Candle` /
  * `MistralRs` / `Burn` / `Tract` / `Sherpa`）⇒ ⇒ 那枚显示「量化」的 Badge
  * **永远渲染不出来**（`m.quantization` 恒为 `undefined`）⇒ ⇒ 界面少显示一个字段。
  *
@@ -1135,7 +1135,7 @@ export interface GraphNode {
 export interface NeuronModelSummary {
   capability: string;
   model_id: string;
-  /** 运行时实现（端脑 `impl_id` 的 Debug 形式，如 `Candle` / `MistralRs`）。 */
+  /** 运行时实现（大脑 `impl_id` 的 Debug 形式，如 `Candle` / `MistralRs`）。 */
   engine: string;
 }
 
@@ -1165,7 +1165,7 @@ export interface NeuronCatalogEntry {
   default_repo?: string;
   /**
    * **落点**（大脑自报：这条模型下载后会落在哪个目录）—— 注册时
-   * **原样递给端脑**（`pathOrRepo`）⇒ ⇒ 运行时才知道去哪儿找权重。
+   * **原样递给大脑**（`pathOrRepo`）⇒ ⇒ 运行时才知道去哪儿找权重。
    *
    * ⚠️ 真机读数（2026-11-25）：`asr/whisper-base` 那条的 `path` 逐字是
    * `/data/user/0/com.ibloc.shadow/files/models/asr/whisper-base`。
@@ -1215,7 +1215,7 @@ export function neuronCatalogOnDisk(entry: {
  * `a/b`，按**第一个**斜杠拆）。
  *
  * ⚠️ 与移动端 `NeuronCatalogEntry.modelId` **逐字同源** ⇒ ⇒ 两端下发链
- * 点名的 id 是同一个 ⇒ ⇒ 「界面显示的」与「端脑解析的」不会分叉。
+ * 点名的 id 是同一个 ⇒ ⇒ 「界面显示的」与「大脑解析的」不会分叉。
  */
 export function neuronModelId(id: string): string {
   const s = (id ?? '').trim();
@@ -1229,7 +1229,7 @@ export function neuronModelId(id: string): string {
  *
  * ⚠️ **为什么要有这一层**（2026-12-04 用户逐字，移动端先补，桌面端
  * 2026-12-06 补齐）：asr/tts 那两档的目录面本地条目**被挡在候选外**
- * （端脑按 id 解析 ⇒ 内置目录那套 id 要**注册**了才解析得到）⇒ ⇒
+ * （大脑按 id 解析 ⇒ 内置目录那套 id 要**注册**了才解析得到）⇒ ⇒
  * 「已注册面」在产品里是**空的**（没人设 `NEURON_TTS_RUNTIME`）⇒ ⇒
  * 「下载完就能选」落空 ⇒ ⇒ 用户装了 42 MB 的 `vits-zh-aishell3` 却在下拉
  * 里看不见它。
@@ -1302,19 +1302,19 @@ export interface SubsystemTokenResponse {
 }
 
 /**
- * **图片生成请求** —— 与端脑门面（`POST /api/encephalon/images/generations`）
+ * **图片生成请求** —— 与大脑门面（`POST /api/encephalon/images/generations`）
  * 同形（OpenAI Images 近似族 + neuron 扩展）。
  *
  * ⚠️ neuron 扩展字段（negative_prompt / steps / …）是**可选**：显式给了才
- * 往云上游转发（不把本地默认值强塞给不认识的供应商）；本地分支端脑自己补
+ * 往云上游转发（不把本地默认值强塞给不认识的供应商）；本地分支大脑自己补
  * 默认（1024×1024 / 50 步 / CFG 3.0）。
  */
 export interface GenerateImageRequest {
   prompt: string;
-  /** 模型 id 覆盖；不给 ⇒ `image_gen` 分档默认（云端或本地端脑自己分流）。 */
+  /** 模型 id 覆盖；不给 ⇒ `image_gen` 分档默认（云端或本地大脑自己分流）。 */
   model?: string;
   /**
-   * **哪个叶区在用**（如 `occipital` —— 视觉那一叶）⇒ ⇒ 端脑先查该叶区的
+   * **哪个叶区在用**（如 `occipital` —— 视觉那一叶）⇒ ⇒ 大脑先查该叶区的
    * `image_gen` 覆盖，再回落全局分档默认。不传 ＝ 走全局。
    */
   lobe?: string;
@@ -1335,7 +1335,7 @@ export interface GenerateImageDatum {
   b64_json: string;
   /** `"WxH"`（实际出图的尺寸）。 */
   size: string;
-  /** 实际用的种子（请求没给 ⇒ 端脑采的）。 */
+  /** 实际用的种子（请求没给 ⇒ 大脑采的）。 */
   seed: number;
 }
 
@@ -1345,11 +1345,11 @@ export interface GenerateImageResponse {
 }
 
 /**
- * **视频生成请求** —— 与端脑门面（`POST /api/encephalon/videos/generations`）同形。
+ * **视频生成请求** —— 与大脑门面（`POST /api/encephalon/videos/generations`）同形。
  *
- * ⚠️ 官方那套是**两步**（创建 ⇒ 查询）⇒ ⇒ 端脑也是两张路由 ⇒ ⇒ 这里也是
- * 两个方法（`generateVideo` / `queryVideo`）⇒ ⇒ 客户端轮询端脑、端脑轮询
- * 供应商（**端脑不落状态** ⇒ ⇒ 零新增存储）。
+ * ⚠️ 官方那套是**两步**（创建 ⇒ 查询）⇒ ⇒ 大脑也是两张路由 ⇒ ⇒ 这里也是
+ * 两个方法（`generateVideo` / `queryVideo`）⇒ ⇒ 客户端轮询大脑、大脑轮询
+ * 供应商（**大脑不落状态** ⇒ ⇒ 零新增存储）。
  */
 export interface GenerateVideoRequest {
   /** 提示词（必填）。 */
@@ -1372,7 +1372,7 @@ export interface GenerateVideoRequest {
 export interface GenerateVideoResponse {
   task_id: string;
   status: string;
-  /** 端脑**实际用的**模型 id（查询时要拿它回去定位供应商）。 */
+  /** 大脑**实际用的**模型 id（查询时要拿它回去定位供应商）。 */
   model: string;
 }
 
@@ -1391,7 +1391,7 @@ export interface VideoTaskResponse {
   ratio?: string;
 }
 
-/** **记账**：入账草稿（客户端工具 → 端脑写路由）。 */
+/** **记账**：入账草稿（客户端工具 → 大脑写路由）。 */
 export interface BookkeepingEntryDraft {
   /** 幂等键（客户端生成 UUID）—— 重试落在同一个本体主体上。 */
   clientEntryId: string;
@@ -1468,9 +1468,9 @@ export interface ConfigEntry {
 
 /** 一个配置段（读回来带「何时生效」）。 */
 /**
- * **完全重置所有记忆**的回包（端脑 `memory_reset::ResetOutcome`）。
+ * **完全重置所有记忆**的回包（大脑 `memory_reset::ResetOutcome`）。
  *
- * ⚠️ **字段是蛇形**（端脑那边是 `serde::Serialize` 默认的 snake_case）⇒ ⇒
+ * ⚠️ **字段是蛇形**（大脑那边是 `serde::Serialize` 默认的 snake_case）⇒ ⇒
  *   客户端不许自己改成驼峰 ⇒ ⇒ 两端读的是同一份形状。
  * ⚠️ **两个数都要有**（删掉的／没删掉的）⇒ ⇒ 「清掉了」与「清不掉」在
  *   界面上**长得不一样**（失败要说真话）。
@@ -1564,15 +1564,15 @@ export class Encephalon412Error extends Error {
 }
 
 /**
- * 一条提醒 —— 端脑的**通知收件箱**里的一条。
+ * 一条提醒 —— 大脑的**通知收件箱**里的一条。
  *
- * ⚠️ 形状与端脑 `lobes::notification_inbox::Notification` 对齐
- * （`notification_type` 是端脑的枚举字面量，不是随便编的字符串）。
+ * ⚠️ 形状与大脑 `lobes::notification_inbox::Notification` 对齐
+ * （`notification_type` 是大脑的枚举字面量，不是随便编的字符串）。
  */
 export interface ReminderNotification {
   /** 通知自己的编号（拿它去 ack）。 */
   id: string;
-  /** 任务号 —— 端脑分配的事实。 */
+  /** 任务号 —— 大脑分配的事实。 */
   task_id: string;
   task_title: string;
   notification_type: 'Reminder' | 'Overdue' | 'NeedsConfirmation';
@@ -1585,19 +1585,19 @@ export class EncephalonClient {
   private baseUrl: string;
   private apiKey?: string;
 
-  // ---- 通信链路：大脑 → 端脑 → 叶区 ----------------------------------
+  // ---- 通信链路：大脑 → 大脑 → 叶区 ----------------------------------
   //
-  // 桌面对话**不再**直连 neuron。端脑的 HTTP 面由 sidecar 挂在
+  // 桌面对话**不再**直连 neuron。大脑的 HTTP 面由 sidecar 挂在
   // 回环上**系统分配**的那个口（`src-tauri/src/encephalon_http.rs` 的
   // `BIND_ADDR` ＝ 端口 0），形状与独立运行的
-  // 端脑完全一致：会话 / agent 走 `/shadow/v1/*`，叶区是端脑进程内的
+  // 大脑完全一致：会话 / agent 走 `/shadow/v1/*`，叶区是大脑进程内的
   // native lobe（temporal / prefrontal / parietal）。
   //
   // ⚠️ **端口运行时才知道** ⇒ ⇒ 本类的地址来自 `lib/brainEndpoint.ts` 的
   // ⇒ ⇒ 统一解析（用户配置 > 构建期 VITE > 运行时实际端口 > 兜底）。
   //
   // 直连 neuron 的老路（`streamMessageNeuron` + `neuron_infer`）已经删掉 ——
-  // 那条路绕过端脑和叶区，意图路由、工具、flow 全都不在链路上，
+  // 那条路绕过大脑和叶区，意图路由、工具、flow 全都不在链路上，
   // 桌面端因此永远收不到 `tool_call` 事件。
 
   constructor(config: Partial<EncephalonConfig> = {}) {
@@ -1612,11 +1612,11 @@ export class EncephalonClient {
   }
 
   /**
-   * 设置端脑的 shadow key（`X-Shadow-Key`）。
+   * 设置大脑的 shadow key（`X-Shadow-Key`）。
    *
    * ⚠️ **必须和 store 同步** —— `setBaseUrl` 一直有同步，`setApiKey` 之前只改了
    * store ⇒ client 永远拿不到 key ⇒ 所有走 `request()` 的请求**都不带** header
-   * ⇒ 一旦端脑配了 `shadow.api_key`（非开发模式），客户端全量 401。
+   * ⇒ 一旦大脑配了 `shadow.api_key`（非开发模式），客户端全量 401。
    */
   setApiKey(apiKey: string): void {
     this.apiKey = apiKey || undefined;
@@ -1661,7 +1661,7 @@ export class EncephalonClient {
       // ⚠️ **读面的全部钥匙**（影子锁 ∪ admin token）—— 一条规则、一处实现。
       //
       // admin 面那把钥匙的来历（sidecar 生成并持久化 ⇒ 前端问它要
-      // `getAdminToken()`；端脑原来的「`dev-admin-key` 认任何人」后门），
+      // `getAdminToken()`；大脑原来的「`dev-admin-key` 认任何人」后门），
       // 以及两条不许省的纪律（**空串会把门骗开** / **空白值在 JS 里是 truthy**），
       // 见 `lib/readDoorHeaders.ts`。
       ...(await this.readHeaders()),
@@ -1670,7 +1670,7 @@ export class EncephalonClient {
     if (!resp.ok) {
       const text = await resp.text().catch(() => '');
       // ⚠️ **带状态码与错误体**（不是只有一句 message）⇒ ⇒ 语音那条腿要按
-      // **体的形状**分因（「没装引擎」≠「端脑转写失败」）。
+      // **体的形状**分因（「没装引擎」≠「大脑转写失败」）。
       // ⚠️ message 的**形状与旧版逐字相同** ⇒ ⇒ 既有判定不受影响。
       throw new EncephalonError(
         resp.status,
@@ -1684,12 +1684,12 @@ export class EncephalonClient {
 
   async health(): Promise<{ status: string; addr: string }> {
     if (isTauri()) {
-      // 探**端脑**而不是 neuron —— 连通性指示器要反映的是
-      // 「大脑 → 端脑 → 叶区」这条链。端脑的 status 端点同时回报
+      // 探**大脑**而不是 neuron —— 连通性指示器要反映的是
+      // 「大脑 → 大脑 → 叶区」这条链。大脑的 status 端点同时回报
       // neuron 是否可达（`neuron_reachable`）和可用模型数。
       const r = await fetch(`${this.baseUrl}/api/encephalon/status`, {
         // ⚠️ 读门 = **影子锁 ∪ admin token** ⇒ 两把都递
-        // （哪把拿不到就不带那个头 ⇒ 端脑回 401 并说清原因）。
+        // （哪把拿不到就不带那个头 ⇒ 大脑回 401 并说清原因）。
         headers: await this.readHeaders(),
       });
       if (!r.ok) throw new Error(`encephalon health ${r.status}: ${r.statusText}`);
@@ -1717,7 +1717,7 @@ export class EncephalonClient {
   /**
    * 当前是谁 —— 人 / 人格 / 设备。
    *
-   * 端脑答的是「这台机器（或这次请求）属于谁」。`identified` 为 false
+   * 大脑答的是「这台机器（或这次请求）属于谁」。`identified` 为 false
    * 表示背后没有人（机器还没账号、请求也没带凭证）。
    */
   async getIdentity(): Promise<EncephalonIdentity> {
@@ -1765,7 +1765,7 @@ export class EncephalonClient {
    *
    * ⚠️ **写门（admin token）**：归档/删除改状态、删数据 ⇒ ⇒ 不在读门后面
    * （判据源 `encephalon/src/api/door_policy.txt`）⇒ ⇒ 拿不到 admin
-   * token 就没有这把钥匙 ⇒ 端脑回 401 并说清原因（不是静默失败）。
+   * token 就没有这把钥匙 ⇒ 大脑回 401 并说清原因（不是静默失败）。
    */
   async archiveConversation(id: string): Promise<Conversation> {
     return this.request(`/shadow/v1/conversations/${encodeURIComponent(id)}/archive`, {
@@ -1804,19 +1804,19 @@ export class EncephalonClient {
   /**
    * **停止正在跑的那一轮** —— `POST /shadow/v1/conversations/{id}/ag-ui:cancel`。
    *
-   * ⚠️ **为什么必须有这一跳**：端脑这一侧**原本没有「取消」这个动作**
+   * ⚠️ **为什么必须有这一跳**：大脑这一侧**原本没有「取消」这个动作**
    * ⇒ ⇒ 客户端能做的只是「断开 SSE」⇒ ⇒ 服务端**不知道**用户按了停止
    * ⇒ ⇒ 那次推理照跑、结果被丢弃 ⇒ ⇒ 「停止」在用户那边像是停了、
    * 在服务端却**没停**。
    *
-   * ⇒ ⇒ 这一跳让端脑**真的取消**那一轮（**在飞的那次 LLM 请求被 drop**）
+   * ⇒ ⇒ 这一跳让大脑**真的取消**那一轮（**在飞的那次 LLM 请求被 drop**）
    * ⇒ ⇒ 并且**把被取消的那一轮落库** ⇒ ⇒ **模型下一轮看得见用户问过什么**
    * ⇒ ⇒ 「打断」才真是插话，而不是换题。
    *
-   * ⚠️ **端脑这一面没有信封**（`{success,data}` 那套是 prefrontal 的方言）
+   * ⚠️ **大脑这一面没有信封**（`{success,data}` 那套是 prefrontal 的方言）
    * ⇒ ⇒ 答的是**裸体** ⇒ ⇒ 这里**不许**去读 `env.success`。
    *
-   * ⚠️ **「没有在跑的轮」不是错** ⇒ ⇒ 端脑答 `cancelled: false` ⇒ ⇒
+   * ⚠️ **「没有在跑的轮」不是错** ⇒ ⇒ 大脑答 `cancelled: false` ⇒ ⇒
    * 客户端**不要**把它当故障弹红框（「我按了停止，它说没有在跑」不是错）。
    */
   async cancelAguiTurn(conversationId: string): Promise<CancelAguiTurnResult> {
@@ -1832,7 +1832,7 @@ export class EncephalonClient {
    * ⚠️ **坐标优先**：给了坐标就是**强信号**；`timezone`／`locale` 只是**兜底**
    * ⇒ ⇒ 兜底出来的结果 `confidence` 一定是 `low`，且 `evidence` 里会写明依据。
    * ⚠️ **`determined: false` ⇒ 必须说「判不了」** —— 不许拿界面语言冒充国家。
-   * ⚠️ 这一族判定**离线可做**（边界表编译进端脑产物 ⇒ ⇒ 零网络）。
+   * ⚠️ 这一族判定**离线可做**（边界表编译进大脑产物 ⇒ ⇒ 零网络）。
    */
   async detectCountry(req: GeoCountryRequest): Promise<GeoCountryResponse> {
     return this.request('/shadow/v1/geo/country', {
@@ -1845,9 +1845,9 @@ export class EncephalonClient {
     conversationId: string,
     req: SendMessageRequest,
   ): AsyncGenerator<StreamEvent> {
-    // ⚠️⚠️ **这条 SSE 路由在 shadow 门后面** ⇒ 端脑的读门 =
+    // ⚠️⚠️ **这条 SSE 路由在 shadow 门后面** ⇒ 大脑的读门 =
     // **shadow ∪ admin**（security::api_key::verify_read_credential）
-    // ⇒ ⇒ 两把都递（哪把拿不到就不带那个头 ⇒ 端脑会 401 并说清原因）。
+    // ⇒ ⇒ 两把都递（哪把拿不到就不带那个头 ⇒ 大脑会 401 并说清原因）。
     // ⇒ ⇒ 只递 admin 的话，桌面端**递不出 shadow key**时对话流全 401
     // （**门掐断主人** —— 自己把自己的大脑锁在外面）。
     const headers: Record<string, string> = {
@@ -1933,7 +1933,7 @@ export class EncephalonClient {
   }
 
   /**
-   * 把**本机真实跑出来的**工具轨迹喂给端脑的「思维定式」闭环
+   * 把**本机真实跑出来的**工具轨迹喂给大脑的「思维定式」闭环
    * （POST /api/flows/traces/ingest）—— learner 会把成功轨迹蒸馏成
    * flow 草稿（人工 promote/reject 后成为可复用的思维定式）。
    * ⚠️ 失败轨迹也照喂（轨迹行里 `ok: false`）—— 意图检索要能
@@ -2010,7 +2010,7 @@ export class EncephalonClient {
     opts: { sessionId?: string } = {},
   ): Promise<FlowRunResult> {
     // ⚠️ **发 run 前先确认这条 flow 还在**（2026-11-24，与移动端**同构**）。
-    //   为什么必须：端脑对**已删除的 flow** 回 **200 + completed + outputs=null**
+    //   为什么必须：大脑对**已删除的 flow** 回 **200 + completed + outputs=null**
     //   ⇒ ⇒ 这里**没有异常可抛** ⇒ ⇒ `parseFlowRunResult` 把它当成功
     //   ⇒ ⇒ 界面显示「跑完了（没有产出）」⇒ ⇒ **假成功**。
     // ⇒ ⇒ 这一格只能由客户端把关 ⇒ ⇒ 查不到就**明确说出来**。
@@ -2129,8 +2129,8 @@ export class EncephalonClient {
     /**
      * **这个 agent 需要哪几类模型**（llm / asr / tts …）。
      *
-     * ⚠️ 词表是端脑的 `Capability`（**单一真源**）⇒ ⇒ 不认识的词会被
-     * 端脑**整个拒绝**（不会一半生效、一半被丢掉）⇒ ⇒ 界面照那份词表
+     * ⚠️ 词表是大脑的 `Capability`（**单一真源**）⇒ ⇒ 不认识的词会被
+     * 大脑**整个拒绝**（不会一半生效、一半被丢掉）⇒ ⇒ 界面照那份词表
      * 渲染选择器，不许自己另造一套词。
      */
     required_capabilities?: string[];
@@ -2202,16 +2202,16 @@ export class EncephalonClient {
     return this.request<ModelProvider[]>('/models/providers');
   }
   /**
-   * **读「这台大脑的 asr 档现在指向谁」** —— 一层封装（端脑的
+   * **读「这台大脑的 asr 档现在指向谁」** —— 一层封装（大脑的
    * `provider_for_model` 那套分流）。
    *
    * ⚠️ **读两处** —— 缺一格就会判错：
    * ① **大脑面** `/model/defaults` ⇒ asr 档当前指着的 id
-   *    （默认模型的唯一真源在大脑面 —— 端脑面那条 capability-defaults
+   *    （默认模型的唯一真源在大脑面 —— 脑面那条 capability-defaults
    *    **已下线** ⇒ ⇒ 打它会 404）；
-   * ② **端脑面** `/models/providers` ⇒ 哪些 id 属于**云供应商**
+   * ② **脑面** `/models/providers` ⇒ 哪些 id 属于**云供应商**
    *    （`provider_type !== 'neuron'`）⇒ ⇒ 云腿只会命中这些
-   *    （端脑的 `provider_for_model` 只在云供应商里找 —— 内置条目不在
+   *    （大脑的 `provider_for_model` 只在云供应商里找 —— 内置条目不在
    *    存储里 ⇒ ⇒ 天然不会命中）；
    * ③ **读不到就回落** —— 任一格读失败 ⇒ ⇒ 返回 `null` ⇒ ⇒ 调用方
    *    走「本地模型」那个出口（那一格**永远存在**）⇒ ⇒ 不许因此说
@@ -2227,7 +2227,7 @@ export class EncephalonClient {
         this.listProviders(),
       ]);
       const tierModelId = (defaults?.defaults?.[ASR_CAPABILITY] ?? '').trim();
-      // ⚠️ **云 id 的口径 = 端脑那套分流**（`provider_for_model` 只在云
+      // ⚠️ **云 id 的口径 = 大脑那套分流**（`provider_for_model` 只在云
       // 供应商里找）⇒ ⇒ 内置 neuron 目录的本地 id 不算云。
       const cloudModelIds: string[] = [];
       for (const p of providers ?? []) {
@@ -2353,17 +2353,17 @@ export class EncephalonClient {
 
   // Voice methods
   /**
-   * **大脑 ASR** —— `model` 不给就用端脑那档（asr）的**分档默认**。
+   * **大脑 ASR** —— `model` 不给就用大脑那档（asr）的**分档默认**。
    *
-   * ⚠️ 端脑现在**真的按 id 选引擎**（以前这个字段收下就丢 ⇒ ⇒ 实际跑的
+   * ⚠️ 大脑现在**真的按 id 选引擎**（以前这个字段收下就丢 ⇒ ⇒ 实际跑的
    * 永远是「第一个注册的引擎」）⇒ ⇒ 给了不存在的 id 会**明确报错**，
    * 不会静默换一个引擎。
    *
-   * ⚠️ **`lobe` 决定「用哪个叶区的语音模型」**：端脑的解析链是
+   * ⚠️ **`lobe` 决定「用哪个叶区的语音模型」**：大脑的解析链是
    * 显式 `model` → **该叶区的 asr 覆盖** → 全局分档默认 → 第一个注册的
    * 引擎。不传 ＝ 走全局（旧行为）。
    *
-   * ⚠️ **不是 `conversation_id`**（2026-11-13 订正）：端脑**没有**
+   * ⚠️ **不是 `conversation_id`**（2026-11-13 订正）：大脑**没有**
    * 「会话 → 叶区」这张映射 ⇒ ⇒ 发 `conversation_id` 只会被 serde
    * 静默丢掉 ⇒ ⇒ 看着像配了、其实没生效（失败长得像成功）。调用方
    * 是**哪个叶区的耳朵**，就直说哪个叶区。
@@ -2388,11 +2388,11 @@ export class EncephalonClient {
   }
 
   /**
-   * **大脑 TTS** —— `model` 不给就用端脑那档（tts）的**分档默认**。
+   * **大脑 TTS** —— `model` 不给就用大脑那档（tts）的**分档默认**。
    *
    * `lobe` 语义同 {@link transcribeAudio}（叶区覆盖优先于全局）。
    *
-   * ⚠️ **voice 不给就不递**（2026-11-21 音色刀）—— 端脑 voice 面的解析序
+   * ⚠️ **voice 不给就不递**（2026-11-21 音色刀）—— 大脑 voice 面的解析序
    * 是「显式 voice → 大脑面继承的 tts_voice → 族默认」⇒ ⇒ 这里写死一枚
    * （旧版默认 'alloy'）会把用户在能力页选的音色**整个吞掉**
    * （失败长得像成功：界面说选了，出声还是默认那枚）。
@@ -2419,7 +2419,7 @@ export class EncephalonClient {
     });
 
     if (!response.ok) {
-      // ⚠️ **带出端脑原话**（错误体是 {error:{code,message}}）——
+      // ⚠️ **带出大脑原话**（错误体是 {error:{code,message}}）——
       // 只报 statusText 的话，上层「模型没注册 ⇒ 降级 Web Speech」的
       // 判定认不出它（失败长得像成功）。
       const detail = await response.text().catch(() => '');
@@ -2432,7 +2432,7 @@ export class EncephalonClient {
   }
 
   /**
-   * **图片生成**（`image_gen` 档的门面）—— 云供应商的模型走**端脑代理**
+   * **图片生成**（`image_gen` 档的门面）—— 云供应商的模型走**大脑代理**
    * （key 不出大脑），本地模型走**内嵌 neuron 的 imagegen 注册表**；
    * `model` 不给就用 `image_gen` 分档默认。
    *
@@ -2462,7 +2462,7 @@ export class EncephalonClient {
   }
 
   /**
-   * **视频生成**（`video_gen` 档的门面）—— 云供应商的模型走**端脑代理**
+   * **视频生成**（`video_gen` 档的门面）—— 云供应商的模型走**大脑代理**
    * （key 不出大脑）；`model` 不给就用 `video_gen` 分档默认。
    *
    * ⚠️ 官方那套是**两步** ⇒ ⇒ 这里只是**第一步**（创建）⇒ ⇒ 产物要再调
@@ -2488,8 +2488,8 @@ export class EncephalonClient {
   /**
    * **查回一个视频任务**（第二步）。
    *
-   * ⚠️ **`model` 是必带的** —— 端脑**不落状态** ⇒ ⇒ 要靠它找回「哪个供应
-   * 商」⇒ ⇒ 少了它端脑会**响亮报错**（它不会瞎问一家 ⇒ ⇒ 那会问到别人
+   * ⚠️ **`model` 是必带的** —— 大脑**不落状态** ⇒ ⇒ 要靠它找回「哪个供应
+   * 商」⇒ ⇒ 少了它大脑会**响亮报错**（它不会瞎问一家 ⇒ ⇒ 那会问到别人
    * 的任务上去）。
    */
   async queryVideo(taskId: string, model: string): Promise<VideoTaskResponse> {
@@ -2503,7 +2503,7 @@ export class EncephalonClient {
    *
    * ⚠️ 只有用户在本机点了「允许」才会走到这里（客户端工具
    * `bookkeeping_record` 声明了 `requiresApproval`）—— 这一层不替用户
-   * 做决定，只把校验过的草稿交给端脑写进**本体**。
+   * 做决定，只把校验过的草稿交给大脑写进**本体**。
    */
   async createBookkeepingEntry(
     draft: BookkeepingEntryDraft,
@@ -2517,7 +2517,7 @@ export class EncephalonClient {
   /**
    * **账目读面**（`GET /shadow/v1/bookkeeping/entries`，读门）。
    *
-   * 端脑从本体三元组**派生**（不建第二份存储）：按月过滤、按币种分组。
+   * 大脑从本体三元组**派生**（不建第二份存储）：按月过滤、按币种分组。
    * `month` 缺省 ⇒ 当前月；`direction` 缺省 ⇒ 收支都要。
    */
   async listBookkeepingEntries(
@@ -2537,7 +2537,7 @@ export class EncephalonClient {
   /**
    * **删除**一笔账（`DELETE /shadow/v1/bookkeeping/entries/{id}`，写门）。
    *
-   * ⚠️ **软撤**（不是硬删）：端脑写一格 `bookkeeping_deleted` ⇒ ⇒ 这一笔
+   * ⚠️ **软撤**（不是硬删）：大脑写一格 `bookkeeping_deleted` ⇒ ⇒ 这一笔
    * 进**回收站**（读面 `?deleted=1`）⇒ ⇒ **删错了能捞回来**。
    * 彻底抹掉走 {@link purgeBookkeepingEntry}（不可恢复）。
    */
@@ -2594,14 +2594,14 @@ export class EncephalonClient {
    * **迁到大脑面**（`/model/defaults`）⇒ ⇒ 这一面只说「有哪些档」⇒ ⇒
    * **两件事分居两面**，客户端读两处，各读各的那一半。
    *
-   * ⚠️ 键是**能力词**（llm / asr / tts / rerank / embedding …）⇒ ⇒ 端脑的
+   * ⚠️ 键是**能力词**（llm / asr / tts / rerank / embedding …）⇒ ⇒ 大脑的
    * `Capability` 词表是单一真源 ⇒ ⇒ 界面照它渲染选择器。
    */
   async getCapabilityDefaults(): Promise<CapabilityDefaultsView> {
     // ⚠️ **显式类型参数**（`this.request<CapabilityDefaultsView>(…)`）——
     // ⇒ ⇒ 契约清单的抓取脚本认的是 `request<T>(` 这个形状 ⇒ ⇒ 写成
     // `this.request(` 就**抓不到** ⇒ ⇒ 这个端点就**不在清单里** ⇒ ⇒
-    // 端点漂移（端脑哪天少这条路由）永远抓不到。
+    // 端点漂移（大脑哪天少这条路由）永远抓不到。
     return this.request<CapabilityDefaultsView>(
       '/api/encephalon/lobes/capability-catalog',
     );
@@ -2611,7 +2611,7 @@ export class EncephalonClient {
    * **读大脑面那份默认模型配置** —— 全局分档默认 ＋ 逐叶区自定义。
    *
    * ⚠️ **默认模型的唯一真源在大脑面**（`/model/defaults`）—— 用户原话：
-   * 「所有的默认模型都在大脑配置所有的种类」⇒ ⇒ 这一面**替代**端脑面那条
+   * 「所有的默认模型都在大脑配置所有的种类」⇒ ⇒ 这一面**替代**脑面那条
    * capability-defaults（那条已下线）⇒ ⇒ 客户端读它。
    */
   async getBrainModelDefaults(): Promise<BrainModelDefaults> {
@@ -2657,14 +2657,14 @@ export class EncephalonClient {
   /**
    * 写**分档默认模型** —— **转发大脑面**。
    *
-   * ⚠️⚠️ **它现在打的是大脑面那条路由**（2026-11-20）—— 端脑面那份
+   * ⚠️⚠️ **它现在打的是大脑面那条路由**（2026-11-20）—— 脑面那份
    * capability-defaults **下线**了（「所有的默认模型都在大脑配置所有的种类」
-   * —— 用户裁决）⇒ ⇒ 端脑那份存储的身份变成「**继承来的值**」⇒ ⇒
-   * 客户端**只**写大脑面 ⇒ ⇒ 大脑面写完**继承**给端脑 ⇒ ⇒ 端脑读到的
+   * —— 用户裁决）⇒ ⇒ 大脑那份存储的身份变成「**继承来的值**」⇒ ⇒
+   * 客户端**只**写大脑面 ⇒ ⇒ 大脑面写完**继承**给大脑 ⇒ ⇒ 大脑读到的
    * 就是那份。
    *
    * ⚠️ **为什么保留这个方法名** —— 调用方（模型页）认的是「设置分档默认」
-   * 这个**动作**⇒ ⇒ 动作没变，只是**落点**从端脑挪到了大脑面。
+   * 这个**动作**⇒ ⇒ 动作没变，只是**落点**从大脑挪到了大脑面。
    */
   async setCapabilityDefaults(
     defaults: Record<string, string>,
@@ -2678,7 +2678,7 @@ export class EncephalonClient {
    * 把云供应商模型**注册成 neuron 的远端 llm 引擎**＋设**全局默认**；
    * per-lobe 覆盖整份替换（不在表里＝跟随全局）。
    *
-   * ⚠️ **key 不出大脑**：请求体只递供应商 `id`（端脑按 id 从自己的供应商
+   * ⚠️ **key 不出大脑**：请求体只递供应商 `id`（大脑按 id 从自己的供应商
    * 目录解析 key —— 与移动端 `buildModelRoutingPayload` 同一约定）。
    * ⚠️ **`default_model` 三态**：字段不出现＝不动；`null`＝回落本地；
    * 串＝该模型。`lobe_models` 只装显式覆盖（「跟随全局」不进表）。
@@ -2698,7 +2698,7 @@ export class EncephalonClient {
   }
 
   /**
-   * **模型能力的人工覆盖**（`model_id` → 端脑词表里的词）—— 用户最终
+   * **模型能力的人工覆盖**（`model_id` → 大脑词表里的词）—— 用户最终
    * 裁决，压过上游标注与自动判定。
    *
    * ⚠️ 按 `model_id` **全局**：同一模型在多家供应商下改一次全生效（能力
@@ -2741,7 +2741,7 @@ export class EncephalonClient {
     return this.request<LobeRoutingView>('/api/encephalon/lobes/routing');
   }
 
-  /** **原生叶区清单**（名字 ＋ 描述）—— 端脑注册了哪些就显示哪些。 */
+  /** **原生叶区清单**（名字 ＋ 描述）—— 大脑注册了哪些就显示哪些。 */
   async getLobeManifests(): Promise<LobeManifestSummary[]> {
     const body = await this.request<{ lobes?: LobeManifestSummary[] }>(
       '/api/encephalon/lobes/manifest',
@@ -2754,7 +2754,7 @@ export class EncephalonClient {
    *
    * ⚠️ **叶区列表的真源是这张表**，不是注册叶区清单 —— 海马体**不是**
    * 注册叶区（没有 native lobe 实现），它的「向量 / 重排」两档却全靠这张
-   * 表被界面看见（2026-11-21；端脑 2026-11-20 就加了行，两端页面当时
+   * 表被界面看见（2026-11-21；大脑 2026-11-20 就加了行，两端页面当时
    * 都按注册叶区遍历 ⇒ 那张卡根本没渲染 ⇒ 用户原话「rerank embedding
    * 等等都无法被选择」）。
    */
@@ -2771,9 +2771,9 @@ export class EncephalonClient {
   }
 
   /**
-   * 新建一条端脑任务。
+   * 新建一条大脑任务。
    *
-   * ⚠️ **线上形状是蛇形**（端脑 `CreateTaskRequest` 收 `due_time`）⇒ ⇒
+   * ⚠️ **线上形状是蛇形**（大脑 `CreateTaskRequest` 收 `due_time`）⇒ ⇒
    * 以前这里把入参**整个**发出去 ⇒ ⇒ serde **静默丢掉** `dueTime` 那个键
    * ⇒ ⇒ 建出来的任务**永远没有截止时间**（移动端发的是 `due_time` ✔）。
    * ⇒ ⇒ 这一刀按**线上形状显式拼**请求体（不照抄入参）。
@@ -2797,11 +2797,11 @@ export class EncephalonClient {
   }
 
   /**
-   * 确认（或拒绝）一条端脑任务。
+   * 确认（或拒绝）一条大脑任务。
    *
-   * ⚠️ **请求体里带上 `task_id`**（对齐移动端）—— 端脑**两样都收**：
+   * ⚠️ **请求体里带上 `task_id`**（对齐移动端）—— 大脑**两样都收**：
    * **路径里那个才是规范来源**（处理器会用它覆盖请求体那个）⇒ ⇒ 不带也认
-   * （端脑侧那条 `#[serde(default)]` 就是为这件事加的）。
+   * （大脑侧那条 `#[serde(default)]` 就是为这件事加的）。
    */
   async confirmTask(taskId: string, confirmed: boolean, modifications?: any): Promise<any> {
     return this.request<any>(`/api/encephalon/tasks/${taskId}/confirm`, {
@@ -2811,11 +2811,11 @@ export class EncephalonClient {
   }
 
   /**
-   * **改**一条端脑任务（标题／状态／优先级／截止时间）。
+   * **改**一条大脑任务（标题／状态／优先级／截止时间）。
    *
    * ⚠️ **只改给了的字段**（没给的字段服务端不动）⇒ ⇒ 与移动端同一语义。
    * ⚠️ **线上形状是蛇形**：入参用 `dueTime`（客户端口径），
-   * **发出去**是 `due_time`（端脑 `TaskUpdateBody` 认的那个）。
+   * **发出去**是 `due_time`（大脑 `TaskUpdateBody` 认的那个）。
    */
   async updateTask(
     taskId: string,
@@ -2837,7 +2837,7 @@ export class EncephalonClient {
     );
   }
 
-  /** 删掉一条端脑任务（端脑回 **204**）。 */
+  /** 删掉一条大脑任务（大脑回 **204**）。 */
   async deleteTask(taskId: string): Promise<void> {
     await this.request<void>(
       `/api/encephalon/tasks/${encodeURIComponent(taskId)}`,
@@ -2846,7 +2846,7 @@ export class EncephalonClient {
   }
 
   /**
-   * 未确认的提醒 —— 端脑的**通知收件箱**（客户端轮询的就是它）。
+   * 未确认的提醒 —— 大脑的**通知收件箱**（客户端轮询的就是它）。
    *
    * ⚠️ **读门**（影子锁 ∪ admin token）—— `request()` 已经把两把都带上。
    */
@@ -3000,7 +3000,7 @@ export class EncephalonClient {
      *
      * ⚠️ **写门（admin token）** —— 这一格会删数据 ⇒ ⇒ 不在读门后面
      * （判据源 `encephalon/src/api/door_policy.txt`）。
-     * ⚠️ **口令逐字** —— 端脑那边只认「完全重置」／「RESET ALL」⇒ ⇒
+     * ⚠️ **口令逐字** —— 大脑那边只认「完全重置」／「RESET ALL」⇒ ⇒
      *   客户端**不许**自己兜底塞一个 ⇒ ⇒ 界面上没打对 ⇒ ⇒ 就是打不出去。
      */
     resetAllMemories: async (confirm: string): Promise<MemoryResetOutcome> => {
@@ -3133,18 +3133,18 @@ export class EncephalonClient {
       ),
 
     /**
-     * **注册一枚能力模型**（端脑的注册面
+     * **注册一枚能力模型**（大脑的注册面
      * `POST /api/encephalon/neuron/admin/model`）—— **写门** ⇒ ⇒ 带
      * admin 钥匙（`request()` 已经带上了）。
      *
-     * ⚠️ **字段名是 camelCase**（端脑的 `ModelRegistration` 是
+     * ⚠️ **字段名是 camelCase**（大脑的 `ModelRegistration` 是
      * `#[serde(rename_all = "camelCase")]`）⇒ ⇒ snake_case 会被 serde
      * 挡在 **400「missing field modelId」** ⇒ ⇒ **那一格会探不成**
      * （尺子没对着被测物）。
      *
      * ⚠️ **引擎名不许猜**：目录条目自带 `engine_impl`（大脑自报的真
      * AsrImpl 名）⇒ ⇒ 真机读数：`candle`／`whisper` ⇒ ⇒ **200**；
-     * `sherpa`／`tract` 那一族在这个 build 里没编进去 ⇒ ⇒ 端脑回
+     * `sherpa`／`tract` 那一族在这个 build 里没编进去 ⇒ ⇒ 大脑回
      * **500「Invalid ASR engine: unknown AsrImpl: X」** ⇒ ⇒ **失败要
      * 带出去**（不许换个引擎名糊过去）。
      *
@@ -3176,7 +3176,7 @@ export class EncephalonClient {
     // Tauri command with an HTTP admin endpoint.
     //
     // ⚠️ **这里不再有 `?? 'dev-admin-key'`** —— 那个字面量打进前端产物 ⇒
-    // 它从来就不是秘密；而端脑那边曾经有一条「expected 恰好是它 ⇒ **认任何
+    // 它从来就不是秘密；而大脑那边曾经有一条「expected 恰好是它 ⇒ **认任何
     // 人**」的后门 ⇒ ⇒ 等于「谁都能进 admin 面」。
     //
     // ⇒ 钥匙由 `request()` 统一带上（它问 sidecar 要：生成 + 持久化的那把）。

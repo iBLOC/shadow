@@ -125,7 +125,7 @@ class LanNetworkIdentity {
   /// 传输类型：`wifi` / `ethernet` / `cellular` / `vpn` / `unknown`。
   final String kind;
 
-  /// 本机 device_id（**只有端脑知道**；读不到 ⇒ null）。
+  /// 本机 device_id（**只有大脑知道**；读不到 ⇒ null）。
   final String? deviceId;
 
   const LanNetworkIdentity({
@@ -293,7 +293,7 @@ class LanSharedService {
 
   /// 当前网络身份（SSID / 网段 / 传输类型 / device_id）。
   ///
-  /// ⚠️ **device_id 只有端脑知道** ⇒ ⇒ 原生那一格给 null ⇒ ⇒ 这一格由
+  /// ⚠️ **device_id 只有大脑知道** ⇒ ⇒ 原生那一格给 null ⇒ ⇒ 这一格由
   /// [deviceIdResolver]（界面侧拿脑面的 `/shadow/v1/identity` 补）⇒ ⇒
   /// **不需要新增 JNI 符号**。
   Future<LanNetworkIdentity> identity({

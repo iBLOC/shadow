@@ -7,7 +7,7 @@ import '../generated/l10n/app_localizations.dart';
 ///    **一份枚举** ⇒ ⇒ 三四个面**不会各说各的**。
 ///
 /// ⚠️⚠️ **两套码空间 ⇒ ⇒ 同一个族** —— 海马体面给的是**字符串族码**
-///    （`not_found` 那种）⇒ ⇒ 端脑面给的是**数字码**（4040 那种）
+///    （`not_found` 那种）⇒ ⇒ 脑面给的是**数字码**（4040 那种）
 ///    ⇒ ⇒ 两套码**各有一张「码 ⇒ 族」映射表**（跨语言没法共享一份源码）
 ///    ⇒ ⇒ 但**归到的族是同一族** ⇒ ⇒ 界面文案**只有一套**
 ///    ⇒ ⇒ 通形:**码空间可以多，族不该多**。
@@ -75,7 +75,7 @@ String? failureKindLabel(AppLocalizations l10n, FailureKind? kind) {
 ///
 /// neuron 的那一格回的是 **404 ＋
 /// `{"error":{"type":"no_engine_for_model","message":"no engine
-/// registered for model '…'"}}`**，而 `"code": null` ⇒ 端脑的**数字码**
+/// registered for model '…'"}}`**，而 `"code": null` ⇒ 大脑的**数字码**
 /// 取不到 ⇒ 走不了「码 ⇒ 族」那张表 ⇒ 这一条**只能认字面**。
 ///
 /// 它经两条路落进聊天的错误文本（形状都认）：

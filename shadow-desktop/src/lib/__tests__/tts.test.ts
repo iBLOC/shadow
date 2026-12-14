@@ -11,7 +11,7 @@ const mockProbeDeviceAudio = vi.hoisted(() =>
   vi.fn(async () => ({ muted: false, known: false })),
 );
 
-// ⚠️ **主路径走端脑 voice 门面**（2026-11-21 订正）—— 旧版打 neuron 的
+// ⚠️ **主路径走大脑 voice 门面**（2026-11-21 订正）—— 旧版打 neuron 的
 // `/v1/audio/speech`（本地引擎-only）⇒ 配置的 tts 默认/云腿/音色继承整条
 // 被绕过。替身跟着换面（签名：text, voice?, model?, lobe?）。
 vi.mock('../encephalonClient', () => ({
@@ -113,8 +113,8 @@ describe('ttsService — Web Speech fallback', () => {
     expect(mockSpeechSynthesis.speak).not.toHaveBeenCalled();
   });
 
-  // ⚠️ **走门面、不写死**（2026-11-21 音色刀）—— 主路径打端脑 voice 门面
-  // （与移动端同一条），model/voice **不递**（让端脑按「分档默认 → 继承的
+  // ⚠️ **走门面、不写死**（2026-11-21 音色刀）—— 主路径打大脑 voice 门面
+  // （与移动端同一条），model/voice **不递**（让大脑按「分档默认 → 继承的
   // tts_voice → 族默认」解析）；lobe='temporal'（朗读是颞叶技能，带上它
   // 叶区级 tts 覆盖才生效）。旧版写死 'tts-1'/'alloy' 各自误伤过一族。
   it('⚠️ 主路径走 voice 门面：不写死 model/voice，带 temporal 叶区', async () => {
@@ -406,7 +406,7 @@ describe('ttsService — playback control', () => {
     // 兜底照走（Web Speech 出声）。
     await new Promise((r) => setTimeout(r, 20));
     expect(mockSpeechSynthesis.speak).toHaveBeenCalledOnce();
-    // ⚠️ **降级要有名字**——带的是端脑人话原话（不是整坨 JSON）。
+    // ⚠️ **降级要有名字**——带的是大脑人话原话（不是整坨 JSON）。
     expect(result.downgradedReason).toBeDefined();
     expect(result.downgradedReason).toContain('本机内存装不下');
     expect(result.downgradedReason).not.toContain('"error"');

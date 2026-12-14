@@ -113,7 +113,7 @@ class _TtsSettingsGroupState extends State<TtsSettingsGroup> {
                   Text(_engineLabel(l10n, value)),
               options: [
                 // ⚠️ **「大脑」排第一** —— 它是**默认腿**：用哪个模型由
-                // **能力页那张表**决定（端脑自己按分档默认解析）。
+                // **能力页那张表**决定（大脑自己按分档默认解析）。
                 ShadOption(
                   value: TtsEngineType.brain,
                   child: Text(_engineLabel(l10n, TtsEngineType.brain)),

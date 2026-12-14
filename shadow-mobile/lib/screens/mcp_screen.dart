@@ -11,9 +11,9 @@ import '../generated/l10n/app_localizations.dart';
 /// MCP 页的状态 —— ⚠️ **三态**：「读不到」与「真的没有」必须分开。
 ///
 /// 旧版这一页写的是**本地 SQLite 死表**（`mcp_servers`）：界面上
-/// 「添加成功」，端脑从来不知道 —— 典型的「失败长得像成功」。
+/// 「添加成功」，大脑从来不知道 —— 典型的「失败长得像成功」。
 /// ⇒ 现在与桌面端**同一套接口、同一份数据**：清单、添加、启停、删除
-/// 全走端脑 admin 面（`encephalon_client.dart` 里那批早已落链的
+/// 全走大脑 admin 面（`encephalon_client.dart` 里那批早已落链的
 /// 方法；`createMcpServer` 本刀补上了 http transport 形状）。
 class MCPState {
   final List<Map<String, dynamic>> servers;
@@ -60,7 +60,7 @@ class MCPNotifier extends StateNotifier<MCPState> {
   }
 
   /// 添加一台 http MCP（ha-mcp 就是这个形状）。返回 null = 成功，
-  /// 否则是**端脑原话**（调用方拿去显示，不许静默）。
+  /// 否则是**大脑原话**（调用方拿去显示，不许静默）。
   Future<String?> addHttpServer({
     required String name,
     required String url,
@@ -85,7 +85,7 @@ class MCPNotifier extends StateNotifier<MCPState> {
     }
   }
 
-  /// 开关 = 启动/停止（端脑的真相在 `state` 字段上，不是本地布尔）。
+  /// 开关 = 启动/停止（大脑的真相在 `state` 字段上，不是本地布尔）。
   Future<String?> toggle(Map<String, dynamic> server) async {
     final id = server['id'] as String? ?? '';
     final running = server['state'] == 'running';
@@ -288,14 +288,14 @@ class _ServerCard extends ConsumerWidget {
                 ),
               ),
               Switch(
-                // ⚠️ 开关值取自**端脑的 state**（running），不是本地布尔。
+                // ⚠️ 开关值取自**大脑的 state**（running），不是本地布尔。
                 value: running,
                 onChanged: (value) async {
                   final error = await ref
                       .read(mcpNotifierProvider.notifier)
                       .toggle(server);
                   // 成功不响（start 是同步跑完握手的，清单已刷新成真相）；
-                  // 失败必须出声 —— 端脑原话直接进 SnackBar。
+                  // 失败必须出声 —— 大脑原话直接进 SnackBar。
                   if (error != null && context.mounted) {
                     ScaffoldMessenger.of(context).removeCurrentSnackBar();
                     ErrorReporter.notify(
@@ -309,7 +309,7 @@ class _ServerCard extends ConsumerWidget {
               ),
             ],
           ),
-          // 启动失败的原因要**看得见**（端脑那半的 last_error 是唯一真相）。
+          // 启动失败的原因要**看得见**（大脑那半的 last_error 是唯一真相）。
           if (!running && lastError != null && lastError.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -383,7 +383,7 @@ class _ServerCard extends ConsumerWidget {
 /// ha-mcp、两条提示文案），字段全部可改；URL 不猜（secret URL 每台
 /// 实例唯一），空 URL 不许提交（不盲发）。
 class _AddServerDialog extends StatefulWidget {
-  /// 返回 null = 成功；否则是端脑原话（界面显示，不许静默）。
+  /// 返回 null = 成功；否则是大脑原话（界面显示，不许静默）。
   final Future<String?> Function(
     String name,
     String url,

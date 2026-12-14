@@ -8,9 +8,9 @@ import { OpenUiProgramStream, openUiTurnInstruction } from '../program';
 import { OpenUiSurface } from '../../../components/chat/OpenUiSurface';
 
 /**
- * 端脑形状的 AG-UI 线缆（**逐字**对着端脑 `src/api/shadow/agui.rs`）。
+ * 大脑形状的 AG-UI 线缆（**逐字**对着大脑 `src/api/shadow/agui.rs`）。
  *
- * ⚠️ 端脑**只发 `data:`**（不带 event 名）⇒ ⇒ 一帧一行 ⇒ ⇒ 桌面端的
+ * ⚠️ 大脑**只发 `data:`**（不带 event 名）⇒ ⇒ 一帧一行 ⇒ ⇒ 桌面端的
  * `parseSseDataLines` 按行取。
  */
 function aguiFrames(deltas: string[]): string[] {
@@ -103,7 +103,7 @@ describe('ag-ui:stream ⇒ ⇒ OpenUI Lang 面', () => {
     expect(screen.getByTestId('openui-task-card')).toBeTruthy();
     expect(screen.getByText('Ship the release')).toBeTruthy();
 
-    // 请求走的是**端脑那条路径**。
+    // 请求走的是**大脑那条路径**。
     expect(calls[0].url).toContain('/shadow/v1/conversations/conv-1/ag-ui:stream');
   });
 

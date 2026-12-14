@@ -20,8 +20,8 @@
  *
  * ## 地址
  *
- * 桌面端**不跑独立的海马体进程** —— 海马体嵌在端脑里（`/hippocampus`）
- * ⇒ ⇒ 正确地址是 `{端脑}/hippocampus/api/...`（不是 localhost:8081）。
+ * 桌面端**不跑独立的海马体进程** —— 海马体嵌在大脑里（`/hippocampus`）
+ * ⇒ ⇒ 正确地址是 `{大脑}/hippocampus/api/...`（不是 localhost:8081）。
  *
  * ## 契约陷阱（都对着 `hippocampus-server/src/handlers_documents.rs` 核过）
  *
@@ -245,12 +245,12 @@ export function toResourceDocument(raw: WireDocument): ResourceDocument {
 /**
  * 资源管理客户端（桌面端）。
  *
- * 租户**只有一个出处** —— 身份 store（`GET /shadow/v1/identity` 问端脑
+ * 租户**只有一个出处** —— 身份 store（`GET /shadow/v1/identity` 问大脑
  * 「你是谁」⇒ 人格就是租户）⇒ ⇒ 桌面与手机用同一个账号时算出的**同一个
  * 人格** ⇒ ⇒ 同一份资源 ⇒ ⇒ 不需要另设一条注入通道。
  */
 export class DocumentsClient {
-  /** 端脑地址 —— 优先用运行时配置的，兜底用默认的端脑端口。 */
+  /** 大脑地址 —— 优先用运行时配置的，兜底用默认的大脑端口。 */
   private getBaseUrl(): string {
     return (
       useEncephalonStore.getState().connection.baseUrl || prefrontalUrl()

@@ -14,7 +14,7 @@ vi.mock('../platform', () => ({
 vi.mock('../encephalonClient', () => ({
   encephalonClient: { setBaseUrl: vi.fn() },
   // ⚠️ 2026-12-03：client 现在**还要** `parseEncephalonErrorCode`
-  //   （端脑那枚数字码）⇒ ⇒ mock 少给这个导出 ⇒ ⇒ **整个模块 import 就炸**
+  //   （大脑那枚数字码）⇒ ⇒ mock 少给这个导出 ⇒ ⇒ **整个模块 import 就炸**
   //   ⇒ ⇒ 那一整个文件的判据全红 ⇒ ⇒ 通形:**mock 要跟上 client 的依赖**。
   parseEncephalonErrorCode: (body: string): number | undefined => {
     try {

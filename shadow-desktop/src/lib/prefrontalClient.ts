@@ -240,23 +240,23 @@ export interface ApiEnvelope<T> {
 }
 
 /**
- * 解开响应 —— **端脑的裸体**与**旧方言的信封**两种都认。
+ * 解开响应 —— **大脑的裸体**与**旧方言的信封**两种都认。
  *
  * ## 为什么两种都要认
  *
  * 这个 client 说的是 **prefrontal 独立仓**时代的方言（`{success,data}` 信封）
- * ⇒ ⇒ 而它今天打的是**端脑**（`lib/platform.ts` 自己写着：`prefrontalUrl()`
- * 其实是端脑的地址）⇒ ⇒ 端脑那边**一律返裸体**
+ * ⇒ ⇒ 而它今天打的是**大脑**（`lib/platform.ts` 自己写着：`prefrontalUrl()`
+ * 其实是大脑的地址）⇒ ⇒ 大脑那边**一律返裸体**
  * ⇒ ⇒ 只认信封 ⇒ ⇒ `env.success` 是 `undefined` ⇒ ⇒ **每一发都抛错**
  * ⇒ ⇒ 「路径对得上、方法对得上」**不等于**「解析得通」。
  *
- * ⚠️ 判别依据是**「顶层对象有没有 success 字段」** ⇒ ⇒ 端脑的
+ * ⚠️ 判别依据是**「顶层对象有没有 success 字段」** ⇒ ⇒ 大脑的
  * `LlmConfigureResponse` 也有 `success`（那是**业务字段**）⇒ ⇒ 所以判别时
  * 只看**顶层对象**，不看数组。
  *
- * ⚠️ 端脑这一面**压根没有信封**（机器可判 ⇒ `scripts/check-client-dialect.mjs`
+ * ⚠️ 大脑这一面**压根没有信封**（机器可判 ⇒ `scripts/check-client-dialect.mjs`
  * ⇒ `scripts/lib/response-shape.mjs`）⇒ ⇒ 这个 helper 是**迁移期**的过渡，
- * 不是「端脑有两套形状」的证据。
+ * 不是「大脑有两套形状」的证据。
  */
 export function unwrapEnvelope<T>(body: unknown, failMessage: string): T {
   if (body && typeof body === 'object' && !Array.isArray(body) && 'success' in (body as Record<string, unknown>)) {
@@ -306,7 +306,7 @@ import { adminHeaders } from './adminToken';
  *
  * ⚠️ **两个码空间各管一面**（2026-12-03）——
  *   · `code`：**海马体面**那枚**字符串**族码（`{"code":"not_found"}`）；
- *   · `numericCode`：**端脑**那枚**数字码**（`{"error":{"code":4040}}`）。
+ *   · `numericCode`：**大脑**那枚**数字码**（`{"error":{"code":4040}}`）。
  * ⇒ ⇒ 一个 client 同时打两张面 ⇒ ⇒ **不许互相冒充**。
  *
  * ⚠️ `message` 的形状与旧版**逐字相同** ⇒ ⇒ 既有那些「认 message 里那个串」
@@ -318,7 +318,7 @@ export class PrefrontalRequestError extends Error {
   readonly body: string;
   /** 海马体面那枚**机器码**（字符串族）—— 解不出 ⇒ ⇒ `undefined`。 */
   readonly code: string | undefined;
-  /** 端脑那枚**机器码**（数字）—— 解不出 ⇒ ⇒ `undefined`。 */
+  /** 大脑那枚**机器码**（数字）—— 解不出 ⇒ ⇒ `undefined`。 */
   readonly numericCode: number | undefined;
   constructor(status: number, body: string, message: string) {
     super(message);
@@ -340,7 +340,7 @@ export class PrefrontalClient {
    * ⚠️ 构造时**不再**改写全局 store。
    * ⇒ ⇒ 病根：以前构造函数调 store.setBaseUrl(url)
    * ⇒ ⇒ 而模块加载时 new PrefrontalClient(prefrontalUrl()) 传进去的是**默认值**
-   * ⇒ ⇒ ⇒ **每次应用启动都把用户配的端脑地址抹回默认**（而且写回 localStorage）
+   * ⇒ ⇒ ⇒ **每次应用启动都把用户配的大脑地址抹回默认**（而且写回 localStorage）
    * ⇒ ⇒ ⇒ 同一刻 store.setBaseUrl 还把 encephalonClient 的地址也改了
    * ⇒ ⇒ ⇒ 两个客户端一起被打回本地（用户配的是远程大脑时 ⇒ 连不上自己的脑）。
    */
@@ -385,7 +385,7 @@ export class PrefrontalClient {
       return await adminHeaders();
     } catch {
       // ⚠️ **拿不到就不带那个头** —— 读钥匙本身出错（sidecar 没起来 / 老版本
-      // 没有那个命令）⇒ ⇒ 照样把请求发出去 ⇒ ⇒ 端脑回 401 并说清原因
+      // 没有那个命令）⇒ ⇒ 照样把请求发出去 ⇒ ⇒ 大脑回 401 并说清原因
       // ⇒ ⇒ 比「因为读不到钥匙就不发请求」好（后者会把网络问题说成别的）。
       return {};
     }
@@ -405,7 +405,7 @@ export class PrefrontalClient {
         headers: {
           ...this.headers,
           ...options.headers,
-          // ⚠️ **端脑的门**：读门 = 影子锁 ∪ admin token；写门 = admin token
+          // ⚠️ **大脑的门**：读门 = 影子锁 ∪ admin token；写门 = admin token
           // ⇒ ⇒ **门认哪几把，客户端就递哪几把**（判据源
           // `encephalon/src/api/door_policy.txt` ⇒ 实现
           // `security/api_key.rs::verify_read_credential`）。
@@ -776,7 +776,7 @@ export class PrefrontalClient {
     return this.request<unknown[]>('/api/conversations');
   }
 
-  // 记忆相关的读写走 `lib/hippocampusClient.ts`（端脑的 `/hippocampus/api/*`），
+  // 记忆相关的读写走 `lib/hippocampusClient.ts`（大脑的 `/hippocampus/api/*`），
   // 这里**不再**提供 `listMemories` —— 它打的是 `/api/memory/search`，而海马体
   // 没有这个端点（搜索是 `POST /api/search`），而且它从来没有调用方。
 

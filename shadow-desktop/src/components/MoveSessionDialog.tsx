@@ -52,7 +52,7 @@ export function MoveSessionDialog({
         setPeers(reachable);
       })
       .catch((e) => {
-        // ⚠️ **读不到 ≠ 没有** —— 而且端脑这一面**根本没有** peer 列表路由
+        // ⚠️ **读不到 ≠ 没有** —— 而且大脑这一面**根本没有** peer 列表路由
         // ⇒ ⇒ 以前是把裸的 "Error: HTTP 404: Not Found" 甩给用户
         // ⇒ ⇒ 现在：状态里放**原始原因**（不带多余的 "Error:" 前缀），
         // ⇒ ⇒ 由渲染处补一句「读不到节点列表」的上下文。

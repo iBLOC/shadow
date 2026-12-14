@@ -7,9 +7,9 @@
  * ## 为什么要有这个文件
  *
  * ⚠️ 以前这两发**递的钥匙不一样**：列表递 **shadow ∪ admin**，探针**只递 admin**
- * ⇒ ⇒ 在「客户端手里只有 shadow key」的形态上（独立端脑服务器 + 那台机器
+ * ⇒ ⇒ 在「客户端手里只有 shadow key」的形态上（独立大脑服务器 + 那台机器
  * 配了 shadow key + 桌面 sidecar 那把 admin token 对不上）
- * ⇒ ⇒ **列表读得到、探针读不到** ⇒ ⇒ 设置页列着供应商、判定却说「问不到端脑」
+ * ⇒ ⇒ **列表读得到、探针读不到** ⇒ ⇒ 设置页列着供应商、判定却说「问不到大脑」
  * ⇒ ⇒ ⇒ **同一个客户端、同一张面，两处给出互相矛盾的说法**。
  *
  * ⚠️ 而这种矛盾**单测很难发现** —— 两条路各自都绿 ⇒ ⇒ 只能**把它们放在
@@ -46,13 +46,13 @@ import { encephalonClient } from '../encephalonClient';
 import { probeCloudProviders } from '../modelConfigProbe';
 
 /**
- * 那道门 —— **照端脑读门的形状实现**（shadow ∪ admin）。
+ * 那道门 —— **照大脑读门的形状实现**（shadow ∪ admin）。
  *
- * ⚠️ 端脑那边：`security::api_key::verify_read_credential` ⇒ 读门 =
+ * ⚠️ 大脑那边：`security::api_key::verify_read_credential` ⇒ 读门 =
  * **shadow ∪ admin** ⇒ ⇒ **有任意一把就放行**，一把都没有 ⇒ 401。
  *
  * ⇒ ⇒ 所以这个 stub 既是「服务端」也是「判据」⇒ ⇒ 两发在它面前的表现
- * ⇒ ⇒ 就是它们在真端脑面前的表现。
+ * ⇒ ⇒ 就是它们在真脑面前的表现。
  */
 function doorFetch() {
   return vi.fn(async (input: unknown, init?: RequestInit) => {
@@ -108,7 +108,7 @@ afterEach(() => {
 describe('读面：列表与探针必须在同一道门前表现一致', () => {
   it('① **只有 shadow key**（没有 admin token）⇒ 两发都过得去', async () => {
     // ⚠️⚠️ 这一条钉的就是**曾经坏掉的那个形态**：
-    // 端脑的 admin 面 fail-closed ⇒ 客户端那把 admin token 对不上
+    // 大脑的 admin 面 fail-closed ⇒ 客户端那把 admin token 对不上
     // ⇒ ⇒ 读面只剩 shadow 那把 ⇒ ⇒ 以前：**列表读得到、探针读不到**。
     encephalonClient.setApiKey('sk-only');
     const fetchMock = doorFetch();

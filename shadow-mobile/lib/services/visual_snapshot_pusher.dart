@@ -5,20 +5,20 @@ import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
 
-/// **把摄像头最新一帧推进端脑**（2026-11-18 这一刀）。
+/// **把摄像头最新一帧推进大脑**（2026-11-18 这一刀）。
 ///
 /// ## 为什么是这一格
 ///
-/// 端脑那一侧已经就位：`POST /api/encephalon/visual-qa/snapshot`
+/// 大脑那一侧已经就位：`POST /api/encephalon/visual-qa/snapshot`
 /// （**admin 门** ＋ **latest-wins** 槽）＋ 视觉问答那一档会**取那一帧**
 /// 装进 A2A 的 Data part ⇒ ⇒ 枕叶的 skill 从 parts 里解出帧。
 ///
-/// ⇒ ⇒ 缺的就是**这一半**：**有人把帧推进去** ⇒ ⇒ 没有它，端脑那边
+/// ⇒ ⇒ 缺的就是**这一半**：**有人把帧推进去** ⇒ ⇒ 没有它，大脑那边
 /// 的槽**永远是空的** ⇒ ⇒ 问答只能说「还没收到任何帧」。
 ///
 /// ## ⚠️ 节奏由**生产端**决定
 ///
-/// 端脑的 `VisualQA` 是**一次性**问答（「摄像头**现在**看到了什么」）
+/// 大脑的 `VisualQA` 是**一次性**问答（「摄像头**现在**看到了什么」）
 /// ⇒ ⇒ 没有任务号 ⇒ ⇒ 这里**按自己的节拍**推（默认 1 Hz）⇒ ⇒ 问答那一刻
 /// 取到的就是「现在」⇒ ⇒ 上一帧没有保留价值。
 class VisualSnapshotPusher {
@@ -28,7 +28,7 @@ class VisualSnapshotPusher {
   /// 1 Hz 会持续耗电 ⇒ ⇒ 调用方要能停（[stop]）。
   static const Duration defaultInterval = Duration(seconds: 1);
 
-  /// 端脑那个面（**admin 门**）。
+  /// 大脑那个面（**admin 门**）。
   static const String endpoint = '/api/encephalon/visual-qa/snapshot';
 
   final Future<Uint8List> Function() _grabFrame;
@@ -117,7 +117,7 @@ class VisualSnapshotPusher {
 /// 从 [CameraController] 取一帧**字节**。
 ///
 /// ⚠️ **为什么不是「文件路径」**：相机插件的 `takePicture()` 给的是**文件**
-/// ⇒ ⇒ 那个文件对端脑**没有用**（端脑要的是**字节** ⇒ ⇒ base64）⇒ ⇒
+/// ⇒ ⇒ 那个文件对大脑**没有用**（大脑要的是**字节** ⇒ ⇒ base64）⇒ ⇒
 /// 这一步把文件**读成字节**。
 ///
 /// ⚠️ **相机没初始化 ⇒ ⇒ 抛**（不是返空帧）⇒ ⇒ 推帧器会记下失败

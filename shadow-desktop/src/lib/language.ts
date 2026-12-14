@@ -191,7 +191,7 @@ export function resolveTextLanguage(text: string, hint?: string | null): TextLan
 /**
  * **输出语言指令** —— 与家族级 crate 的 `reply_instruction` **逐字一致**。
  *
- * ⚠️ 跨仓闸钉住这一格 ⇒ ⇒ 端脑云腿（Rust）与客户端（Dart／TS）
+ * ⚠️ 跨仓闸钉住这一格 ⇒ ⇒ 大脑云腿（Rust）与客户端（Dart／TS）
  * **不许各写各的一句** ⇒ ⇒ 两句不一样 ⇒ ⇒ 两端行为不一样。
  */
 export const REPLY_INSTRUCTIONS: Record<string, string> = {

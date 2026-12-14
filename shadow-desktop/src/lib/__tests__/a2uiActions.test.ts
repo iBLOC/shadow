@@ -5,7 +5,7 @@ import { BASIC_CATALOG_ID, surfaceFromMessages } from '../a2uiProtocol';
 /**
  * ⚠️ **面里的按钮要有出口**（2026-12-01）。
  *
- * 端脑的 `shadow.configure-vision` 卡片带一个「去设置」按钮
+ * 大脑的 `shadow.configure-vision` 卡片带一个「去设置」按钮
  * （官方基础目录的 `Button` ＋ `action.event.name = openModelSettings`）。
  * 官方 SDK 把点击解成 `ActionPayload`，**只**从创建 processor 时给的
  * handler 出去 ⇒ ⇒ 不接 ⇒ 按钮看得见、点了没反应（假按钮）。

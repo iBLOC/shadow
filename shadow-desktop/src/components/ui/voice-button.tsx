@@ -98,7 +98,7 @@ export function VoiceButton({ onTranscription, onError, disabled, className }: V
         onError?.(t('voice.noSpeechDetected'));
       }
     } catch (error) {
-      // ⚠️ **归因过的那句**（「这台大脑没装语音识别引擎」≠「端脑转写失败」）
+      // ⚠️ **归因过的那句**（「这台大脑没装语音识别引擎」≠「大脑转写失败」）
       // ⇒ ⇒ 界面要看到**能指路的**那句话，不许甩原始 JSON。
       const kind = error instanceof AsrTranscribeError ? error.kind : undefined;
       const message =

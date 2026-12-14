@@ -39,18 +39,18 @@ const STATUS_VARIANT: Record<EncephalonTaskStatus, BadgeVariant> = {
 };
 
 /**
- * **端脑任务**分区 —— 对话里建的那些任务。
+ * **大脑任务**分区 —— 对话里建的那些任务。
  *
  * ⚠️ **为什么桌面以前看不见它们**：桌面那块「海马体任务」分区打的是
  * `/hippocampus/api/tasks` ⇒ ⇒ 那是**另一份数据**（agent 运行记录）
- * ⇒ ⇒ 对话里建的任务落在端脑的 `TaskStore` 里 ⇒ ⇒ **两边永远对不上**。
- * ⇒ ⇒ 现在桌面板上**单开这一块**，直读端脑那张面（`/api/encephalon/tasks`）
+ * ⇒ ⇒ 对话里建的任务落在大脑的 `TaskStore` 里 ⇒ ⇒ **两边永远对不上**。
+ * ⇒ ⇒ 现在桌面板上**单开这一块**，直读大脑那张面（`/api/encephalon/tasks`）
  * ⇒ ⇒ 与移动端**同一份数据、同一套字面量**。
  *
  * ✅ **现在能「读 ＋ 确认 ＋ 改 ＋ 删」**：改标题／优先级／截止时间与删除
- * ⇒ ⇒ 走的是端脑**已经有的**那两面（`POST /api/encephalon/tasks/{id}/update`
+ * ⇒ ⇒ 走的是大脑**已经有的**那两面（`POST /api/encephalon/tasks/{id}/update`
  * 与 `DELETE /api/encephalon/tasks/{id}`）⇒ ⇒ 与移动端**同一套端点**。
- * ⚠️ 上一刀「只做读＋确认」是因为桌面的端脑客户端**没有**那两个方法 ⇒ ⇒
+ * ⚠️ 上一刀「只做读＋确认」是因为桌面的大脑客户端**没有**那两个方法 ⇒ ⇒
  * 而补它们要同时动「客户端端点对照表」⇒ ⇒ 那张表当时正被并行会话在飞改
  * ⇒ ⇒ 那一刀**主动降级**；⇒ ⇒ 现在那张表空出来了 ⇒ ⇒ 这一刀把它补齐。
  */
@@ -111,7 +111,7 @@ export function EncephalonTaskSection() {
       await updateTask(task.id, {
         title: draftTitle.trim() || task.title,
         priority: draftPriority,
-        // ⚠️ 本地裸值 ⇒ ⇒ 换成 **RFC3339（UTC）**再发 ⇒ ⇒ 端脑的
+        // ⚠️ 本地裸值 ⇒ ⇒ 换成 **RFC3339（UTC）**再发 ⇒ ⇒ 大脑的
         // `parse_due_time` 认得（它认 ISO8601 与中文相对时间）。
         dueTime: draftDue ? new Date(draftDue).toISOString() : undefined,
       });
@@ -332,7 +332,7 @@ export function EncephalonTaskSection() {
   );
 }
 
-/** 端脑存的是 **UTC 瞬间** ⇒ ⇒ 显示按**本地钟点**还原（跟移动端同一口径）。 */
+/** 大脑存的是 **UTC 瞬间** ⇒ ⇒ 显示按**本地钟点**还原（跟移动端同一口径）。 */
 function formatDue(dueTime: string): string {
   const date = new Date(dueTime);
   if (Number.isNaN(date.getTime())) return dueTime;

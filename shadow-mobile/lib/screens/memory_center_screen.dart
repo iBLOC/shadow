@@ -33,9 +33,9 @@ enum MemoryCenterTab { manage, library, graph, experience }
 ///
 /// ① **资料库** —— 生成产物的归档（复用 LibraryScreen 那一页，**不重写**
 ///    一份 ⇒ ⇒ 两处永远说同一件事）；
-/// ② **本体图谱** —— 海马体的本体图（端脑代理），**默认中心节点是影自己**
+/// ② **本体图谱** —— 海马体的本体图（大脑代理），**默认中心节点是影自己**
 ///    ⇒ ⇒ 点别的节点可以改中心；
-/// ③ **任务经验** —— ADK2.0 的**成功**／**失败**工作流经验（端脑的执行轨迹面）
+/// ③ **任务经验** —— ADK2.0 的**成功**／**失败**工作流经验（大脑的执行轨迹面）
 /// ⇒ ⇒ 成功/失败按质量分分档，**没有分＝未知**（第三种状态，不塞进任何一边）。
 class MemoryCenterScreen extends ConsumerStatefulWidget {
   const MemoryCenterScreen({super.key, this.initialTab = MemoryCenterTab.library});
@@ -415,7 +415,7 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
                 const SizedBox(height: 4),
                 // ⚠️ **中心显示名字，不显示节点 id**（2026-11-30；2026-12-04
                 // 改口径）—— 中心是**自己**（缺省解析）⇒ 显示**用户教过的
-                // 姓名**（端脑注入；没教过显示「我」），不再贴助手的名字
+                // 姓名**（大脑注入；没教过显示「我」），不再贴助手的名字
                 // 「影」——中心是 user:{租户}＝用户实体，不是影。用户点开
                 // 别的节点看邻域时，显示那一枚**给人看的名字**。节点 id
                 // （`ontology:entity:user:xxx`）是命名空间，用户不需要知道。
@@ -674,5 +674,5 @@ class _MemoryCenterScreenState extends ConsumerState<MemoryCenterScreen> {
 
 /// **放射状的本体图** —— 中心是「影自己」，四周是它连着的那些节点。
 ///
-/// ⚠️ **只画一跳** —— 端脑给的就是一跳邻域 ⇒ ⇒ 图上不会出现「其实
+/// ⚠️ **只画一跳** —— 大脑给的就是一跳邻域 ⇒ ⇒ 图上不会出现「其实
 /// 不认识」的节点 ⇒ ⇒ 界面说的与机器给的是同一份。

@@ -3,13 +3,13 @@
  *
  * ## 这一族在钉什么
  *
- * ⚠️ 端脑对「这台大脑一个 ASR 引擎都没注册」回的是 **503** ＋
+ * ⚠️ 大脑对「这台大脑一个 ASR 引擎都没注册」回的是 **503** ＋
  * `NoRegisteredModel: register at least one ASR model`
  * ⇒ ⇒ 旧版桌面端把**原始 JSON 整段**甩给用户
  * ⇒ ⇒ 一个**配置缺口**长成了**服务故障**
  * ⇒ ⇒ 用户会去查网络／端口／钥匙 ⇒ ⇒ 真因在「这台大脑还没装语音识别引擎」。
  *
- * ⚠️ **判据靠字形，不靠状态码** —— 端脑对「没装引擎」回 503、
+ * ⚠️ **判据靠字形，不靠状态码** —— 大脑对「没装引擎」回 503、
  * 对「配了但那枚还没注册」也回 503、对「显式 id 不认识」回 400
  * ⇒ ⇒ 状态码**分不开**这三族 ⇒ ⇒ 必须按体里的形状判。
  *
@@ -31,7 +31,7 @@ import {
 
 const mockTranscribeAudio = vi.hoisted(() => vi.fn());
 
-/** **端脑回的错**的替身（带 status ＋ body —— 判因的证据）。 */
+/** **大脑回的错**的替身（带 status ＋ body —— 判因的证据）。 */
 const { MockEncephalonError } = vi.hoisted(() => {
   class MockEncephalonError extends Error {
     status: number;
@@ -60,7 +60,7 @@ vi.mock('../audio', () => ({
   bytesToBase64: () => 'AQID',
 }));
 
-/** 端脑的三种真实回包（照抄端脑 src/api/voice.rs）。 */
+/** 大脑的三种真实回包（照抄大脑 src/api/voice.rs）。 */
 const BODY_NO_ENGINE = JSON.stringify({
   error: {
     code: 5002,
@@ -179,7 +179,7 @@ describe('归因 ⇒ 界面那句话', () => {
 
     const text = asrFailureText(err, t);
     expect(text).toBe('voice.asr.noEngineRegistered|503');
-    // ⚠️ **端脑原话不许进界面**（用户逐字：「这个提示太丑了」）⇒ ⇒
+    // ⚠️ **大脑原话不许进界面**（用户逐字：「这个提示太丑了」）⇒ ⇒
     // ⇒ 证据只进控制台。
     expect(text).not.toContain('BODY');
   });

@@ -14,20 +14,20 @@ import {
 import { A2uiToolSurface } from '../../components/chat/A2uiToolSurface';
 
 /**
- * **真端脑的字节** —— 这份 fixture **不是手写的**。
+ * **真大脑的字节** —— 这份 fixture **不是手写的**。
  *
  * ## 它从哪儿来
  *
- * 2026-11-02 从**活着的**端脑上打下来的（POST http://127.0.0.1:60080/a2a，
+ * 2026-11-02 从**活着的**大脑上打下来的（POST http://127.0.0.1:60080/a2a，
  * 请求体 {"metadata":{"a2ui":{"view":"tasks"}}}）⇒ ⇒ 所以它证明的是
- * 「客户端的解析路径与**活着的端脑**对得上」，而不只是「与 fixture 对得上」。
+ * 「客户端的解析路径与**活着的大脑**对得上」，而不只是「与 fixture 对得上」。
  *
- * ⚠️ **为什么它是「空看板」**：端脑上**一个任务都没有** ⇒ 于是它产出的是
+ * ⚠️ **为什么它是「空看板」**：大脑上**一个任务都没有** ⇒ 于是它产出的是
  * root(Column) + title(Text) + empty(Text) ⇒ ⇒ **没有 TaskCard**。
  * ⚠️ 之前那份 fixture（tasks_sse.txt）是**有内容**的那一半
  * ⇒ ⇒ 两份合起来才覆盖「有 / 没有」两种形状。
  *
- * ⚠️ **这一份判据钉的是「官方 SDK 真的吃懂了端脑的字节」** ——
+ * ⚠️ **这一份判据钉的是「官方 SDK 真的吃懂了大脑的字节」** ——
  * 协议层已经不是桌面端自己写的了（@a2ui/web_core 0.15.0）。
  */
 function fixturePath(name: string): string {
@@ -57,7 +57,7 @@ describe('真端脑的字节（活端脑打下来的，不是手写的）', () =
   const emptyEvents = eventsOf('tasks_sse_empty.txt');
 
   it('信封与 parts 形状 ⇒ 与另一份 fixture **逐字同形**', () => {
-    // ⚠️ **为什么比形状**：端脑换了实现（甚至换了版本）⇒ 信封可能变
+    // ⚠️ **为什么比形状**：大脑换了实现（甚至换了版本）⇒ 信封可能变
     // ⇒ ⇒ 而客户端的解析路径**必须**跟着变 ⇒ ⇒ 所以「同形」是跨版本的契约。
     const withContent = eventsOf('tasks_sse.txt');
     const shapeOf = (event: unknown) => {
@@ -92,8 +92,8 @@ describe('真端脑的字节（活端脑打下来的，不是手写的）', () =
   it('**结构上是空的**（没有 TaskCard ⇒ 「没有内容」在结构上可判）', () => {
     expect(isStructurallyEmptySurface(buildSurfaceFromEvents(emptyEvents))).toBe(true);
     // ⚠️ **对照**：有内容的那一份 ⇒ **不是**空的。
-    // ⚠️ 这里用**自己造**的一条（组件 id 用合法的 task0）⇒ 不受端脑那一份
-    // fixture 的 id 形状影响（端脑那份若还没改成合法 id，官方 SDK 会拒它）。
+    // ⚠️ 这里用**自己造**的一条（组件 id 用合法的 task0）⇒ 不受大脑那一份
+    // fixture 的 id 形状影响（大脑那份若还没改成合法 id，官方 SDK 会拒它）。
     const withContent: unknown[] = [
       {
         result: {

@@ -35,7 +35,7 @@ import '../models/lobe_labels.dart';
 ///
 /// ⚠️ **没有族 ⇒ ⇒ 只有原文**（老句子一字不改 ⇒ ⇒ 零破坏面）⇒ ⇒
 ///   「没有机器码」与「不认识那一族」是**两件事**。
-/// ⚠️ 端脑那枚**数字码** ⇒ ⇒ 「没配」「没有」「不成立」「重了」「坏了」
+/// ⚠️ 大脑那枚**数字码** ⇒ ⇒ 「没配」「没有」「不成立」「重了」「坏了」
 ///   在这一格**分得开**（2026-12-03）。
 /// ⚠️ **「没有模型可跑」那一族**（`failureMeansNoModel` ⇒ 认字面，不是码）
 ///   ⇒ ⇒ 原文下面**多一行「去下载模型」**——
@@ -157,7 +157,7 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
     final head = title ?? l10n.conversationNewSession;
     if (agent == null || agent.isEmpty) return head;
     // 叶区名走**用户语言**（与列表页同一条规矩：`lobeDisplayName`）。
-    // ⚠️ 以前这里逐字贴端脑的机器名 ⇒ ⇒ 同一件事在列表页叫「颞叶」、
+    // ⚠️ 以前这里逐字贴大脑的机器名 ⇒ ⇒ 同一件事在列表页叫「颞叶」、
     // 在对话页顶上叫 `temporal` ⇒ ⇒ 一处两名（2026-11-26 真机复拍逮到）。
     final lobe = lobeDisplayName(l10n, agent);
     return '$head · $lobe';
@@ -241,7 +241,7 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
           ),
         // 当前是**哪条会话**。
         //
-        // ⚠️ 端脑的会话**没有标题字段** ⇒ 标题是客户端**派生**的 ⇒ ⇒
+        // ⚠️ 大脑的会话**没有标题字段** ⇒ 标题是客户端**派生**的 ⇒ ⇒
         // 多会话里唯一的身份线索就是它 ⇒ ⇒ 不显示它 ⇒ 用户根本不知道
         // 自己在哪条会话里 ⇒ ⇒ 「消息落到哪条会话」成了一件**用户猜**的事。
         //
@@ -990,7 +990,7 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
         }
       case MessageAction.undo:
         // ⚠️ **正在生成的那一条 ⇒ ⇒ 这一项是「停止生成」** ⇒ ⇒ 真的停掉
-        // 这一轮（端脑取消 ＋ 本地断流）⇒ ⇒ 钮上的字＝它会做的事。
+        // 这一轮（大脑取消 ＋ 本地断流）⇒ ⇒ 钮上的字＝它会做的事。
         if (isGenerating) {
           await notifier.stopCurrentTurn();
         } else {

@@ -28,7 +28,7 @@ export interface LLMModel {
   capabilities?: string[];
   context_length: number | null;
   /**
-   * **输入模态**（`text` / `image` / `audio` / `video` / `pdf`）—— 端脑读面
+   * **输入模态**（`text` / `image` / `audio` / `video` / `pdf`）—— 大脑读面
    * 算出来的（上游 → 出厂清单 → 兜底 `text`）。
    */
   input_modalities?: string[];

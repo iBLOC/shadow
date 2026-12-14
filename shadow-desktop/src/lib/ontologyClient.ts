@@ -10,7 +10,7 @@
  * ## 走哪条路
  *
  * ⚠️ 客户端**不直连海马体**：海马体在零信任网络里（手机上甚至不在本机）⇒ ⇒
- * 这一面经**端脑**透传：`{端脑}/hippocampus/api/ontology/...`
+ * 这一面经**大脑**透传：`{大脑}/hippocampus/api/ontology/...`
  * （判据源 `encephalon/src/api/door.rs` ⇒ `/hippocampus/*` 全路径透传；
  * 门型 `/hippocampus/*` ＝ `auto` ⇒ 读认影子锁 ∪ admin token、写只认 admin token）
  * ⇒ ⇒ 与 `lib/hippocampusClient.ts` 用**同一套**门闩（`readDoorHeaders`）
@@ -167,7 +167,7 @@ export interface PackageIngestOutcome {
 }
 
 /**
- * 端脑「数据任务」那条路由的回包 —— 叶区 skill 的回执（结构化）。
+ * 大脑「数据任务」那条路由的回包 —— 叶区 skill 的回执（结构化）。
  *
  * ⚠️ 只推断时**只有 `package` 有值**（其余字段是空的）⇒ ⇒ 客户端靠它回填。
  */
@@ -239,7 +239,7 @@ export class OntologyClient {
     return (this.tenantId ?? '').trim();
   }
 
-  /** 端脑地址 —— 优先用运行时配置的，兜底用默认的端脑端口。 */
+  /** 大脑地址 —— 优先用运行时配置的，兜底用默认的大脑端口。 */
   private getBaseUrl(): string {
     return (
       useEncephalonStore.getState().connection.baseUrl ||
@@ -264,7 +264,7 @@ export class OntologyClient {
   }
 
   /**
-   * 一次请求 —— **两条路共用**（本体面走 `/hippocampus` 透传；端脑自己的面
+   * 一次请求 —— **两条路共用**（本体面走 `/hippocampus` 透传；大脑自己的面
    * 不带那个前缀 ⇒ ⇒ 别拿 `/hippocampus` 去打 `/api/encephalon/*` ⇒ ⇒ 404）。
    */
   private async send<T>(
@@ -317,7 +317,7 @@ export class OntologyClient {
     return this.send<T>(`${this.getBaseUrl()}/hippocampus${endpoint}`, init);
   }
 
-  /** 端脑自己的面 —— **不带** `/hippocampus` 前缀。 */
+  /** 大脑自己的面 —— **不带** `/hippocampus` 前缀。 */
   private async requestEncephalon<T>(
     endpoint: string,
     init: { method?: string; body?: unknown } = {}
@@ -363,7 +363,7 @@ export class OntologyClient {
   /**
    * **从一份表格推断本体** —— 拿回**可回填的模板包**（**不落库**）。
    *
-   * ⇒ 走端脑的**专用入口** `{端脑}/api/encephalon/data/task` ⇒ ⇒ 端脑把
+   * ⇒ 走大脑的**专用入口** `{大脑}/api/encephalon/data/task` ⇒ ⇒ 大脑把
    * 附件**原样**交给顶叶的 `ingest_spreadsheet` ⇒ ⇒ 顶叶解包、采样、**调
    * 前额叶推断** ⇒ ⇒ 回一份模板包（骨架 ＋ 每张表的映射 ＋ 口径）。
    *
@@ -456,7 +456,7 @@ export class OntologyClient {
   }
 
   /**
-   * **SQL 查询面**（`POST /api/ontology/{tenant}/query`，经端脑透传）——
+   * **SQL 查询面**（`POST /api/ontology/{tenant}/query`，经大脑透传）——
    * 对**本租户**的三元组表跑任意 SQL（隔离是结构性的：只有这一张表）。
    *
    * 表的列（与海马体 `triples_to_batch` 逐字一致）：`subject` ／

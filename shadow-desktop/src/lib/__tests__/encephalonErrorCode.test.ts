@@ -6,9 +6,9 @@ import {
 } from '../encephalonClient';
 
 /**
- * **端脑那枚机器码活到客户端** —— 判据。
+ * **大脑那枚机器码活到客户端** —— 判据。
  *
- * ⚠️ 2026-12-02：端脑的错误体统一成自己的规范形状
+ * ⚠️ 2026-12-02：大脑的错误体统一成自己的规范形状
  *    （`{"error":{code,message,details,hint}}`）⇒ ⇒ 客户端**按码分支**，
  *    不读文案 ⇒ ⇒ 这一条钉的是「码真的到了调用方手里」。
  *
@@ -16,7 +16,7 @@ import {
  *    「没有机器码」与「机器码是 0」是**两件事**。
  */
 
-/** 端脑的规范错误体（**真形状**，不是编的）。 */
+/** 大脑的规范错误体（**真形状**，不是编的）。 */
 const NEW_SHAPE = JSON.stringify({
   error: {
     code: 4040,
@@ -25,7 +25,7 @@ const NEW_SHAPE = JSON.stringify({
   },
 });
 
-/** 老端脑的纯文本错误体 ⇒ ⇒ **解不出码**。 */
+/** 旧版大脑的纯文本错误体 ⇒ ⇒ **解不出码**。 */
 const OLD_SHAPE = JSON.stringify({ error: 'hippocampus backend not configured' });
 
 describe('端脑的机器码：客户端这一跳不许把它压成文案', () => {

@@ -10,7 +10,7 @@
  * 「audio does not look like WAV (missing RIFF/WAVE header)」⇒ ⇒
  * **语音按钮在今天是不通的**（好在报的是**真错**，不是假成功）。
  *
- * 端脑侧不提供转换（neuron 的多格式解码只有 MP3／FLAC／OGG-Vorbis，
+ * 大脑侧不提供转换（neuron 的多格式解码只有 MP3／FLAC／OGG-Vorbis，
  * **没有 webm/opus**）⇒ ⇒ 转换发生在**录音的那一侧** ⇒ ⇒ 桌面端
  * （WebView 里有 WebAudio，Chromium 原生能解 opus）⇒ ⇒ 移动端若接语音，
  * 走 Flutter 的 `AudioEncoder.pcm16WAV` 直接产 WAV，同一条路。

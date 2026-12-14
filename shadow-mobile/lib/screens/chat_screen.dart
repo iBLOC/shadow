@@ -134,8 +134,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     });
 
 
-    // ⚠️ **不再把 PCM 块实时推给 WS** —— 端脑侧**没有**
-    // `/api/sessions/{id}/audio` 那条路由（端脑的语音面只有**请求-应答**的
+    // ⚠️ **不再把 PCM 块实时推给 WS** —— 大脑侧**没有**
+    // `/api/sessions/{id}/audio` 那条路由（大脑的语音面只有**请求-应答**的
     // `voice/transcribe` / `voice/synthesize`）⇒ ⇒ 推过去是**死流量**，
     // 而转写改走松手时的**一次性请求**（见 `_stopRecordingAndSend`）。
     ref.listen<ConversationState>(conversationModeProvider, (previous, next) {
@@ -155,7 +155,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     //
     // ⇒ ⇒ 现在**只有一条**：AG-UI 承载的 A2UI 面，**内联在对话消息里**
     // （`local_chat_view.dart` 的 `A2uiSurfacesBlock`）⇒ ⇒ 一个页面。
-    // ⇒ ⇒ 能力**零损失**：面板能给的只有 `tasks`／`agents` 两个视图，而端脑
+    // ⇒ ⇒ 能力**零损失**：面板能给的只有 `tasks`／`agents` 两个视图，而大脑
     // 在 AG-UI 路里对**同样两个视图**用**同一套** `a2ui::render_view` 产出
     // （`encephalon/src/api/shadow/agui.rs`），且**关键词兜底**同样生效
     // （「我的任务」⇒ tasks）⇒ ⇒ 用户在**对话框**里说一句就出面
@@ -387,7 +387,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _promptController.clear();
 
     if (hasAttachments) {
-      // 端脑链路**只处理纯文本** ⇒ 带附件会明确报错（错误横幅说清楚原因）。
+      // 大脑链路**只处理纯文本** ⇒ 带附件会明确报错（错误横幅说清楚原因）。
       // 以前这里是「静默清掉附件、只发文字」—— 用户以为图发出去了，
       // 其实那张图根本没进对话。
       ref
@@ -407,12 +407,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   /// 不转写、不发送、但**必须把录音器关掉**（否则麦克风一直占着 ⇒ ⇒ 下
   /// 一段录不进去、用户也听不到自己说话）。
   ///
-  /// ⚠️ 正常松手 ⇒ ⇒ 录到的 PCM **不当附件**挂上去 —— 端脑链路只收纯
+  /// ⚠️ 正常松手 ⇒ ⇒ 录到的 PCM **不当附件**挂上去 —— 大脑链路只收纯
   /// 文本，挂上去只会白报一条「附件不可用」横幅 ⇒ ⇒ 改走**一次性转写**：
-  /// 端脑 `voice/transcribe` ⇒ ⇒ **模型由能力页那张「语音识别」档决定**。
+  /// 大脑 `voice/transcribe` ⇒ ⇒ **模型由能力页那张「语音识别」档决定**。
   ///
   /// ⚠️ **这里没有「实时流」**：原来那条 WS 音频腿（`/api/sessions/{id}/audio`）
-  /// **端脑侧压根没有这条路由** ⇒ ⇒ 以前推过去的音频块是**死流量**。
+  /// **大脑侧压根没有这条路由** ⇒ ⇒ 以前推过去的音频块是**死流量**。
   Future<void> _finishRecording(bool cancel) async {
     if (cancel) {
       await ref.read(chatProvider.notifier).cancelAudioRecording();

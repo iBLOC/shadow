@@ -1,25 +1,25 @@
 // @vitest-environment node
 /**
- * AG-UI —— **客户端这一侧**对着一个活的端脑跑一遍。
+ * AG-UI —— **客户端这一侧**对着一个活的大脑跑一遍。
  *
  * ## 为什么要有这个文件
  *
  * `aguiClient.test.ts` 喂的是**录下来的字节** ⇒ ⇒ 它证明「协议解析对不对」
  * ⇒ ⇒ 证明**不了**：
  *
- *   ① 端脑**真的**在 `ag-ui:stream` 上吐那几帧（不是我们以为的形状）；
+ *   ① 大脑**真的**在 `ag-ui:stream` 上吐那几帧（不是我们以为的形状）；
  *   ② **我们自己的客户端代码**（`AguiClient` 发请求 ＋ SSE 解析 ＋ 归约 ＋
- *      `AguiDriver` 收口）真的能对着**活的**端脑跑完一轮；
+ *      `AguiDriver` 收口）真的能对着**活的**大脑跑完一轮；
  *   ③ 真模型真的回话了 ⇒ ⇒ 这一跳不是拿 fixture 冒充的。
  *
  * ⚠️ 与 `a2ui.live.test.tsx` 是**同一族**：没设环境变量就整组跳过 ⇒ ⇒ 常规
- * `vitest run` 不受影响（不许让「端脑没起」变成一条红）。
+ * `vitest run` 不受影响（不许让「大脑没起」变成一条红）。
  *
  * ## 请求面**照生产那一版**
  *
  * ⚠️ 这一条是刻意的：生产是 `runAguiTurn`（`lib/agui/conversationTurn.ts`）
  * ⇒ ⇒ 它发的是 `{ messages, tools? }` ⇒ ⇒ **不带 `threadId`／`runId`**
- * （端脑那一路认的是**路径里**的会话 id，body 里的 `threadId` 只是规范字段）
+ * （大脑那一路认的是**路径里**的会话 id，body 里的 `threadId` 只是规范字段）
  * ⇒ ⇒ 内容也用生产那个构造函数（`buildAguiUserParts` ⇒ `ContentPart[]`）
  * ⇒ ⇒ 这一条判据跑的**就是生产发的那个形状** ⇒ ⇒ 形状错了这里就红。
  *
@@ -32,10 +32,10 @@
  * pnpm vitest run src/lib/agui/__tests__/agui.live.test.ts
  * ```
  *
- * ⚠️ 端脑**不必**跑在本机 —— `scripts/prove-agui-live-client.ps1`
- * 会把**手机里那台端脑**（App 内嵌的运行时）用 `adb forward` 转到本机某个口。
+ * ⚠️ 大脑**不必**跑在本机 —— `scripts/prove-agui-live-client.ps1`
+ * 会把**手机里那台大脑**（App 内嵌的运行时）用 `adb forward` 转到本机某个口。
  * ⇒ ⇒ 那个口**由转发那一步决定**（手机里的脑面端口是**随机的**）
- * ⇒ ⇒ **别用 60080** —— 本机那个口上坐着**另一张真的端脑面**。
+ * ⇒ ⇒ **别用 60080** —— 本机那个口上坐着**另一张真的脑面**。
  */
 import { describe, it, expect } from 'vitest';
 
@@ -49,7 +49,7 @@ const LIVE_ADMIN = process.env.AGUI_LIVE_ADMIN_TOKEN;
 
 const live = Boolean(LIVE_URL && LIVE_KEY && LIVE_ADMIN);
 
-/** 同一句 prompt ⇒ ⇒ 真端脑那一路的读数可比（也够短，不至于把真模型拖超时）。 */
+/** 同一句 prompt ⇒ ⇒ 真大脑那一路的读数可比（也够短，不至于把真模型拖超时）。 */
 const PROMPT = '请只回两个字：收到';
 
 function base(): string {
@@ -102,7 +102,7 @@ describe.skipIf(!live)('AG-UI — 对着活的端脑（live）', () => {
             : '';
         }
       }
-      // ⚠️ **逐字断言**：真机上量到的那一串就是这五个（端脑侧探针量过）
+      // ⚠️ **逐字断言**：真机上量到的那一串就是这五个（大脑侧探针量过）
       // ⇒ ⇒ 多一帧少一帧都红 ⇒ ⇒ 「我们以为的形状」与「真形状」分不开。
       expect(types).toEqual([
         'RUN_STARTED',
@@ -132,7 +132,7 @@ describe.skipIf(!live)('AG-UI — 对着活的端脑（live）', () => {
         if (ev.kind === 'text') text += ev.delta ?? '';
       }
       // ⚠️ **收口那一格才是承重的**：没有 RUN_FINISHED ⇒ driver 会抛 ⇒ ⇒
-      // 这里能跑到最后 ⇒ ⇒ 真端脑那一路**真的**收口了。
+      // 这里能跑到最后 ⇒ ⇒ 真大脑那一路**真的**收口了。
       expect(kinds[kinds.length - 1]).toBe('finished');
       expect(kinds.filter((k) => k === 'text').length).toBeGreaterThan(0);
       expect(text.trim().length).toBeGreaterThan(0);

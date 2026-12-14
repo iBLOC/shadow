@@ -102,8 +102,8 @@ class SessionTransferService {
     // 以前这里是**凭空造**的 `localhost:60080` ⇒ ⇒ 那是一个**假 peer**
     // （那个口上也许什么都没有）⇒ ⇒ 探测它必然失败 ⇒ ⇒ 失败长得像成功。
     //
-    // ⇒ ⇒ 现在从**端脑 client 实际在用的地址**取（内嵌端脑接管期间就是
-    // 那台**随机端口**的端脑面；没接管就是用户配的那个）⇒ ⇒ 配了才有，
+    // ⇒ ⇒ 现在从**大脑 client 实际在用的地址**取（内嵌大脑接管期间就是
+    // 那台**随机端口**的脑面；没接管就是用户配的那个）⇒ ⇒ 配了才有，
     // 没配**就没有这一枚**（**不许**兜底任何端口）。
     final localAddr = hostPortOfUrl(_encephalon?.baseUrl) ??
         hostPortOfUrl(_localUrl);

@@ -19,10 +19,10 @@ const String _kFollowGlobal = '__follow_global__';
 /// （`brainModelSourceProvider`）、同一条下发链（`applyLobeOverride`），
 /// 两处改的是同一件事，就不许有两份实现各算各的。
 ///
-/// ⚠️ 只管**对话模型**这一类：端脑的 per-lobe 覆盖（路由负载的
-/// `lobe_models`）只有这一维；语音等分档默认端脑只给了全局。
+/// ⚠️ 只管**对话模型**这一类：大脑的 per-lobe 覆盖（路由负载的
+/// `lobe_models`）只有这一维；语音等分档默认大脑只给了全局。
 class LobeModelOverrideRow extends ConsumerWidget {
-  /// 叶区名（端脑登记表里的名字 —— 路由负载 `lobe_models` 的键）。
+  /// 叶区名（大脑登记表里的名字 —— 路由负载 `lobe_models` 的键）。
   final String lobe;
 
   /// 行首标题（null = 不画 —— 宿主自己已经画了叶区是谁）。
@@ -33,7 +33,7 @@ class LobeModelOverrideRow extends ConsumerWidget {
 
   /// 只列**能看图**的候选（大脑目录里 `capability == 'vision'` 那一类）。
   ///
-  /// ⚠️ 端脑的槽位表说这一叶区的对话模型 `input` 里带 `image`
+  /// ⚠️ 大脑的槽位表说这一叶区的对话模型 `input` 里带 `image`
   /// ⇒ ⇒ 它的对话模型**必须能看图** ⇒ ⇒ 给一个纯文本模型当选项
   /// ＝ 给一个**必然失败**的选项（失败长得像成功）。
   ///
@@ -232,7 +232,7 @@ class LobeModelOverrideRow extends ConsumerWidget {
                   ? const BrainModelSource.auto()
                   : BrainModelSource.parse(value);
               // ⚠️⚠️ **本地那一枚：先确保它在 neuron 注册表里真的在**
-              // （注册面 = 端脑 neuron/admin/model）⇒ ⇒ 不然存得进去、
+              // （注册面 = 大脑 neuron/admin/model）⇒ ⇒ 不然存得进去、
               // 请求必败、界面却说「已应用」（失败长得像成功）⇒ ⇒ 与
               // 全局默认那一行**同一套**注册。
               final localId = source.localModel;

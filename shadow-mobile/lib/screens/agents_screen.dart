@@ -13,15 +13,15 @@ import '../widgets/brain/lobe_model_slots.dart';
 // 只留**入口**（同一个设置不许摆两处 ⇒ ⇒ 两份实现必然漂）。
 import '../widgets/brain/default_model_card.dart';
 import '../widgets/glass_card.dart';
-// ⚠️ **叶区 / agent 的显示名**（2026-11-22）—— 端脑那边只有英文原名 ⇒ ⇒
+// ⚠️ **叶区 / agent 的显示名**（2026-11-22）—— 大脑那边只有英文原名 ⇒ ⇒
 // 界面顶着英文名 ⇒ ⇒ 用户原话：「各个agent都是英语名称 这个需要i18n支持」。
 import '../widgets/models/lobe_labels.dart';
 import '../widgets/empty_state.dart';
 import '../theme/app_colors.dart';
 
 final agentRepositoryProvider = Provider<IAgentRepository>((ref) {
-  // ⚠️ 真相源是**端脑面**（叶区登记表）⇒ ⇒ 地址跟着端脑走（内嵌大脑、远端
-  // 端脑都自动对）⇒ ⇒ 不再走前额叶方言（那条路端脑**没有** ⇒ 404 ⇒
+  // ⚠️ 真相源是**脑面**（叶区登记表）⇒ ⇒ 地址跟着大脑走（内嵌大脑、远端
+  // 大脑都自动对）⇒ ⇒ 不再走前额叶方言（那条路大脑**没有** ⇒ 404 ⇒
   // 列表永远是空的 ⇒ 失败长得像成功）。
   final client = ref.watch(encephalonClientProvider);
   return RepositoryFactory.createAgentRepository(client);
@@ -84,14 +84,14 @@ class AgentsNotifier extends StateNotifier<AgentsState> {
 /// 叶区 Agents 页 —— **唯一的 agent 面**。
 ///
 /// 这里收口两件原本分裂的事：
-/// - agent 是谁、什么状态（本页列表，直读端脑登记表）；
-/// - 这个叶区用哪个模型（**按端脑的槽位表**逐叶区渲染 —— 这个叶区需要
-///   对话模型就出对话行、需要语音就出语音行、端脑**不消费**的那几档只给
+/// - agent 是谁、什么状态（本页列表，直读大脑登记表）；
+/// - 这个叶区用哪个模型（**按大脑的槽位表**逐叶区渲染 —— 这个叶区需要
+///   对话模型就出对话行、需要语音就出语音行、大脑**不消费**的那几档只给
 ///   一句状态说明，**绝不给下拉**）。
 ///
 /// ⚠️ 旧的「Settings」假对话框已删：它展示原始 settings 键值对、
 /// 「保存」只是把**没改过**的 map 原样写回（写了个寂寞）；
-/// 恒灰的启停开关也删了 —— 端脑没有「启停叶区」这张面，
+/// 恒灰的启停开关也删了 —— 大脑没有「启停叶区」这张面，
 /// 删掉比灰着诚实。
 class AgentsScreen extends ConsumerWidget {
   const AgentsScreen({super.key});
@@ -129,7 +129,7 @@ class AgentsScreen extends ConsumerWidget {
     List<AgentSettings> agents,
   ) {
     // ⚠️ **槽位表里声明、却不在 agent 清单里的叶区也要有卡**（2026-11-21）——
-    // 海马体不是注册叶区（没有 native lobe 实现），端脑槽位表却为它声明了
+    // 海马体不是注册叶区（没有 native lobe 实现），大脑槽位表却为它声明了
     // 「向量 / 重排」两档；只按 agent 清单遍历 ⇒ ⇒ 那张卡根本不渲染 ⇒ ⇒
     // 用户原话「rerank embedding 模型等等都无法被选择」。叶区列表的真源
     // 是这张表（与桌面 LobeModelMatrixCard 同一口径）。
@@ -198,12 +198,12 @@ class _SlotOnlyLobeCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            // ⚠️ **显示名走 i18n**（2026-11-22）—— 端脑给的是英文原名 ⇒ ⇒
+            // ⚠️ **显示名走 i18n**（2026-11-22）—— 大脑给的是英文原名 ⇒ ⇒
             // 界面顶着英文名 ⇒ ⇒ 「各个agent都是英语名称」。
             lobeDisplayName(l10n, spec.name),
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          // ⚠️ **机器原名也留着**（2026-11-22）—— 译名做标题、端脑登记表里
+          // ⚠️ **机器原名也留着**（2026-11-22）—— 译名做标题、大脑登记表里
           // 的真名做副行 ⇒ ⇒ 用户能抄那个键进 API ⇒ ⇒ 排查时对得上机器。
           if (rawName != null) ...[
             const SizedBox(height: 2),
@@ -304,7 +304,7 @@ class _AgentCard extends ConsumerWidget {
                         ],
                       ],
                     ),
-                    // ⚠️ **机器原名也留着**（2026-11-22）—— 译名做标题、端脑
+                    // ⚠️ **机器原名也留着**（2026-11-22）—— 译名做标题、大脑
                     // 登记表里的真名做副行 ⇒ ⇒ 用户能抄那个键进 API ⇒ ⇒ 排查
                     // 时对得上机器。显示名 ＝ 原名时（认不出的名字）不重复摆。
                     if (rawName != null) ...[
@@ -395,12 +395,12 @@ class _AgentCard extends ConsumerWidget {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
-            // ⚠️ **模型槽位按端脑给的表逐叶区渲染**
+            // ⚠️ **模型槽位按大脑给的表逐叶区渲染**
             // （`GET /api/encephalon/lobes/model-slots`）⇒ ⇒ 这一叶区
             // **自己**需要哪几档就出现哪几档（前额叶底下不会再冒出「语音
             // 识别 / 语音合成」—— 那正是拿全局 `engine_resolved` 硬套
             // 出来的根因）。
-            // ⚠️ 读不到槽位表 ⇒ ⇒ 显示端脑的原话（**不**画成「这个叶区
+            // ⚠️ 读不到槽位表 ⇒ ⇒ 显示大脑的原话（**不**画成「这个叶区
             // 不需要任何模型」—— 那是两件不一样的事）。
             LobeModelSlots(lobe: agent.id),
           ],

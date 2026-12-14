@@ -9,10 +9,10 @@ import '../widgets/glass_card.dart';
 import '../theme/app_colors.dart';
 import '../generated/l10n/app_localizations.dart';
 
-/// ⚠️ **这一族改指端脑了**（2026-12-03 路由归属那一刀）—— 它原来打的是
-///    **前额叶方言**（`/api/soul/*`）⇒ ⇒ 端脑**压根没有**那条路由 ⇒ ⇒
-///    这一跳**必然 404** ⇒ ⇒ 失败长得像成功 ⇒ ⇒ 现在打**端脑方言**
-///    （`/api/encephalon/soul/*`）⇒ ⇒ 手机只认端脑那一个地址。
+/// ⚠️ **这一族改指大脑了**（2026-12-03 路由归属那一刀）—— 它原来打的是
+///    **前额叶方言**（`/api/soul/*`）⇒ ⇒ 大脑**压根没有**那条路由 ⇒ ⇒
+///    这一跳**必然 404** ⇒ ⇒ 失败长得像成功 ⇒ ⇒ 现在打**脑面方言**
+///    （`/api/encephalon/soul/*`）⇒ ⇒ 手机只认大脑那一个地址。
 final soulServiceProvider = Provider<SoulService>((ref) {
   final client = ref.watch(encephalonClientProvider);
   return SoulService(client: client);
@@ -56,13 +56,13 @@ class _SoulScreenState extends ConsumerState<SoulScreen> {
   /// ⇒ ⇒ 编辑框**空白** ⇒ ⇒ 用户以为人格被清空了 ⇒ ⇒ **失败长得像成功**。
   /// ⇒ ⇒ 现在失败**说真话**（原因在这一格，不在空白里）。
   ///
-  /// ⚠️ **这一跳现在有族可归了**（2026-12-03 路由归属那一刀）—— 端脑挂载
-  ///    这一面以后，失败体是端脑自己的 `{"error":{"code":4040,…}}`
+  /// ⚠️ **这一跳现在有族可归了**（2026-12-03 路由归属那一刀）—— 大脑挂载
+  ///    这一面以后，失败体是大脑自己的 `{"error":{"code":4040,…}}`
   ///    ⇒ ⇒ **有数字码** ⇒ ⇒ 「这一格没有」「没配」「不成立」「坏了」
   ///    在人格面上**分得开**（以前这一面**归不了族**）。
   String? _loadError;
 
-  /// 那次失败的**机器码**（端脑那枚**数字码**）—— 解不出 ⇒ ⇒ `null`。
+  /// 那次失败的**机器码**（大脑那枚**数字码**）—— 解不出 ⇒ ⇒ `null`。
   int? _loadErrorCode;
 
   @override

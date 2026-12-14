@@ -6,12 +6,12 @@
  *
  * ①「有没有配好模型」这一发判定**决定用户会不会被踢回设置向导**，而它的输入有两半：
  *
- * * **云**（`/models/providers`）⇒ 在**端脑面**上 ⇒ 端脑正把它放到
+ * * **云**（`/models/providers`）⇒ 在**脑面**上 ⇒ 大脑正把它放到
  *   **admin 门**后面 ⇒ **没配 token ⇒ 401** ⇒ 而 **web 部署没有 sidecar
  *   ⇒ 没有 admin token ⇒ 「问不到」是常态**；
- * * **本地**（`/v1/models`）⇒ 在 **neuron 面**上 ⇒ **不在端脑面**。
+ * * **本地**（`/v1/models`）⇒ 在 **neuron 面**上 ⇒ **不在脑面**。
  *
- * ⚠️⚠️ 以前这两处都打**端脑面** ⇒ ⇒ 恒 404 ⇒ ⇒ 「配没配好」**完全**取决于
+ * ⚠️⚠️ 以前这两处都打**脑面** ⇒ ⇒ 恒 404 ⇒ ⇒ 「配没配好」**完全**取决于
  * 云那半 ⇒ ⇒ 而云那半一 401 ⇒ ⇒ **必然**把用户踢回向导 ⇒ ⇒
  * **用户明明配好了，却被说成「没配模型」** —— 那是「失败长得像成功」。
  *
@@ -23,7 +23,7 @@
  *
  * ⇒ ⇒ 现在这扇门：**每一跳探活自带上界**（挂住只算「这一跳没问着」）
  * ⇒ ⇒ **没有自动放行**（用户逐字要的是「**直到大脑启动**」）
- * ⇒ ⇒ **有权威失败信号就画「起不来」**（端脑面 conflict/failed ＋ 系统原话）
+ * ⇒ ⇒ **有权威失败信号就画「起不来」**（脑面 conflict/failed ＋ 系统原话）
  * ⇒ ⇒ **过了逃生窗口给一个「不等了，进入」**（用户**自己**决定）。
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -54,8 +54,8 @@ vi.mock('../../lib/adminToken', () => ({
   __resetAdminTokenCache: () => {},
 }));
 
-// ⚠️⚠️ 端脑面的 base 取自 **client**（用户可配的地址）—— 这一发与
-// 「列表」必须打**同一台**端脑。
+// ⚠️⚠️ 脑面的 base 取自 **client**（用户可配的地址）—— 这一发与
+// 「列表」必须打**同一台**大脑。
 vi.mock('../../lib/encephalonClient', () => ({
   encephalonClient: {
     getBaseUrl: () => 'http://encephalon.test',
@@ -68,7 +68,7 @@ vi.mock('../../lib/encephalonClient', () => ({
 
 // ⚠️ **大脑就绪门要探活**（2026-11-23）。
 //
-// ⚠️⚠️ **不装替身会怎样**：真 store 的 `refreshStatus` 会去**打真端脑**
+// ⚠️⚠️ **不装替身会怎样**：真 store 的 `refreshStatus` 会去**打真大脑**
 // ⇒ ⇒ 测试环境里那叫「连不上」⇒ ⇒ 门一直挡着 ⇒ ⇒ 下面那些
 // 「配没配好模型」的判据**永远等不到 child** ⇒ ⇒ 全红（而那不是缺陷，
 // 是我没给替身 ⇒ ⇒ **失败长得像实现坏了**）。
@@ -95,7 +95,7 @@ type Reply = { status: number; body?: unknown; throws?: string };
 /**
  * **大脑探活**的形态 —— 门的第一发（⇒ ⇒ **不是**模型那几发）。
  *
- * ⚠️ 为什么单独一档 —— 以前「端脑没起」是用「第一发 fetch 抛错」来演的
+ * ⚠️ 为什么单独一档 —— 以前「大脑没起」是用「第一发 fetch 抛错」来演的
  * ⇒ ⇒ 现在第一发是**大脑探活** ⇒ ⇒ 那个替身会**顺带**把门也关掉
  * ⇒ ⇒ 「模型那几发问不到」那一格就测不到了 ⇒ ⇒ 必须分开。
  */
@@ -116,7 +116,7 @@ const brain = vi.hoisted(() => ({
  * ⇒ ⇒ 断言⑤（云问不到 + 本地有模型 ⇒ 不踢）在**base 打错**时**照样绿**
  * ⇒ ⇒ 断言没有分辨力（这是反向验证当场抓到的）。
  * ⇒ ⇒ 现在：`neuron.test` 的 `/v1/models` 回 200，`encephalon.test` 的**同一条
- * 路由**回 404 —— **端脑面上确实没有它**。
+ * 路由**回 404 —— **脑面上确实没有它**。
  */
 let replies: Array<[string, Reply]> = [];
 
@@ -232,7 +232,7 @@ describe('AppInitializer —— 「有没有配好模型」', () => {
     const urls = fetchMock.mock.calls.map((c) => String(c[0]));
     expect(urls.some((u) => u.startsWith('http://encephalon.test/v1/models'))).toBe(true);
     expect(urls.some((u) => u.startsWith('http://neuron.test'))).toBe(false);
-    // ⚠️ 云那半打的是**端脑面**（providers 面在端脑上）。
+    // ⚠️ 云那半打的是**脑面**（providers 面在大脑上）。
     expect(urls.some((u) => u.startsWith('http://encephalon.test/models/providers'))).toBe(true);
   });
 

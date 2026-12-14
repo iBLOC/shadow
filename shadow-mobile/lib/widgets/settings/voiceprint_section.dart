@@ -11,13 +11,13 @@ import '../../services/voiceprint_client.dart';
 /// ## 与谁对齐
 ///
 /// - **判定在海马体**（`identify_in`，0.82 确认／0.70 候选两档，灰区不猜）
-///   —— 端脑只搬运，声纹向量**不回客户端**（生物特征不外传）。
+///   —— 大脑只搬运，声纹向量**不回客户端**（生物特征不外传）。
 /// - **人 = 账号 principal**（`identityProvider`）—— 「同人 ⇒ 主人」那一格
 ///   是一次字符串比较，这里递的就是它；没建身份 ⇒ 登记钮**不许亮**。
 ///
 /// ## 失败要说真话
 ///
-/// 端脑的原话照贴（模型没编那一档／权重找不到／仓储没配置，三种处置完全
+/// 大脑的原话照贴（模型没编那一档／权重找不到／仓储没配置，三种处置完全
 /// 不同）—— 不许把「没接」画成「没匹配」。
 class VoiceprintSection extends ConsumerStatefulWidget {
   const VoiceprintSection({super.key, this.client, this.recorder});

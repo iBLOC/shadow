@@ -18,7 +18,7 @@ class NoticeAction {
 /// ⚠️ **根组件 id 必须是 root** —— createSurface 隐式造一个 Surface 容器，
 /// child 指向 root。
 /// ⚠️ **只许用基础目录里的组件** —— 自建目录那两块（TaskCard /
-/// AgentStatusIndicator）是给端脑的业务组件用的 ⇒ ⇒ 通知这一格不碰它们。
+/// AgentStatusIndicator）是给大脑的业务组件用的 ⇒ ⇒ 通知这一格不碰它们。
 List<Map<String, Object?>> buildNoticeSurface({
   required String surfaceId,
   required List<String> lines,

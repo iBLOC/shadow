@@ -31,7 +31,7 @@ import {
  *
  * * **大脑那张面**（`encephalonClient.getBaseUrl()`）⇒ 两发都在它上面：
  *   `/models/providers`（云供应商）＋ `/v1/models`（本地模型 —— neuron's
- *   route table 被端脑挂在**根**上，由端脑转发）。
+ *   route table 被大脑挂在**根**上，由大脑转发）。
  *
  * ⚠️⚠️ **旧代码把本地模型那一发打到了另一个后端**（neuron 自己的端口）
  * ⇒ ⇒ 用户改了大脑地址 ⇒ ⇒ 两发打两台 ⇒ ⇒ 「列表读到了、探针说问不到」
@@ -52,7 +52,7 @@ const MODEL_SETUP_PATHS = ['/models', '/models/download', '/providers', '/setup'
  *
  * 桌面端的内嵌大脑**是在 Rust 里 spawn 出来的**
  * （`src-tauri/src/lib.rs`：`tauri::async_runtime::spawn(async move {
- * encephalon_http::serve(...).await; })`）⇒ ⇒ **端脑面还没绑定端口时，
+ * encephalon_http::serve(...).await; })`）⇒ ⇒ **脑面还没绑定端口时，
  * 前端已经在发请求了** ⇒ ⇒ 第一发探活必然落空 ⇒ ⇒ 只探一次 ⇒ ⇒ 判成
  * 「连不上」⇒ ⇒ 页面全在报错。
  *
@@ -72,7 +72,7 @@ const MODEL_SETUP_PATHS = ['/models', '/models/download', '/providers', '/setup'
  * * **每一跳探活自带上界**（`lib/brainProbe.ts`）⇒ ⇒ 挂住只算
  *   「这一跳没问着」⇒ ⇒ **循环不冻**；
  * * **没有自动放行** ⇒ ⇒ 只有「大脑真的答了」才放行；
- * * **有权威失败信号就画「起不来」**（端脑面 conflict/failed ＋ 系统原话）；
+ * * **有权威失败信号就画「起不来」**（脑面 conflict/failed ＋ 系统原话）；
  * * **过了逃生窗口给一个「不等了，进入」** ⇒ ⇒ 用户**自己**决定要不要
  *   带着「大脑还没好」进去 ⇒ ⇒ 替代「到点就放行」那个**替用户做的决定**。
  */
@@ -88,7 +88,7 @@ const BRAIN_PROBE_INTERVAL_MS = 1_000;
 const BRAIN_ESCAPE_AFTER_MS = 30_000;
 
 /**
- * 读端脑面状态 —— **带界**。
+ * 读脑面状态 —— **带界**。
  *
  * ⚠️ 为什么也要带界 —— 它是一次 Tauri IPC ⇒ ⇒ 它挂住的话，
  * `Promise.all` 整个冻住 ⇒ ⇒ 循环停摆 ⇒ ⇒ 门永远转圈
@@ -113,10 +113,10 @@ interface AppInitializerProps {
  * ⚠️ **为什么不能只有「有 / 没有」两态** —— 因为「**问不到**」既不是「有」
  * 也不是「没有」：
  *
- * * `/models/providers` 在端脑那边**被放到了 admin 门后面** ⇒ **没配 token
+ * * `/models/providers` 在大脑那边**被放到了 admin 门后面** ⇒ **没配 token
  *   ⇒ 401** ⇒ 而 **web 部署没有 sidecar ⇒ 没有 admin token ⇒ 问不到**是
  *   **常态**，不是异常；
- * * 探测失败 / 端脑没起 / 网关 5xx ⇒ 也是「问不到」。
+ * * 探测失败 / 大脑没起 / 网关 5xx ⇒ 也是「问不到」。
  *
  * ⇒ ⇒ 以前「问不到」被折成「**没有**」⇒ ⇒ `hasCloud=false` ⇒ ⇒
  * ⇒ `if (!configured) navigate('/onboarding')` ⇒ ⇒ **用户明明配好了，
@@ -171,14 +171,14 @@ async function hasConfiguredModelsTauri(): Promise<ModelConfigState> {
 }
 
 /**
- * Web build: probe the deployed encephalon (端脑面) for cloud providers and the
+ * Web build: probe the deployed encephalon (脑面) for cloud providers and the
  * neuron surface for local models.
  *
- * ⚠️ **两张面，两个 base** —— `/models/providers` 在**端脑面**，
- * `/v1/models` 在**neuron 面** ⇒ 以前两发都打端脑面 ⇒ 本地那发恒 404。
+ * ⚠️ **两张面，两个 base** —— `/models/providers` 在**脑面**，
+ * `/v1/models` 在**neuron 面** ⇒ 以前两发都打脑面 ⇒ 本地那发恒 404。
  */
 async function hasConfiguredModelsWeb(): Promise<ModelConfigState> {
-  // ⚠️ `/models/providers` 在端脑那边**被放到了 admin 门后面** ⇒ 这一发
+  // ⚠️ `/models/providers` 在大脑那边**被放到了 admin 门后面** ⇒ 这一发
   // 必须带钥匙 ⇒ 拿不到钥匙 ⇒ 401 ⇒ ⇒ 而 401 是「**问不到**」，
   // 不是「没配」（见上面 `ModelConfigState` 的说明）。
   const [cloud, local] = await Promise.all([
@@ -219,7 +219,7 @@ export function AppInitializer({ children }: AppInitializerProps) {
 
     const waitForBrain = async () => {
       while (!cancelled) {
-        // ⚠️⚠️ **先读端脑面状态，再探活** —— 端口是**系统当场分配**的
+        // ⚠️⚠️ **先读脑面状态，再探活** —— 端口是**系统当场分配**的
         // ⇒ ⇒ 前端**编译期不知道**那个口 ⇒ ⇒ 它只能从 Rust 侧问出来
         // ⇒ ⇒ ⇒ 不先问 ⇒ ⇒ 探活打的是「还没绑上」的地址 ⇒ ⇒ 白问一轮。
         const face = await readBrainFaceBounded();
@@ -259,7 +259,7 @@ export function AppInitializer({ children }: AppInitializerProps) {
   useEffect(() => {
     // ⚠️ **启动即探活** —— 全仓原来只有 SettingsPage 一个调用点：
     // 用户不开设置页，status 就永远停在初始 'stopped' ⇒ 侧栏画「未连接」、
-    // MCP 页画「请先启动端脑内核」，而大脑明明在跑（ hippocampus 面能
+    // MCP 页画「请先启动大脑内核」，而大脑明明在跑（ hippocampus 面能
     // 200 就是证明）。探活失败会如实落 'unreachable'，不吞。
     // 每次路由变化顺路刷一次（一发 HTTP，换全应用的新鲜状态）。
     void useEncephalonStore.getState().refreshStatus();
@@ -306,7 +306,7 @@ export function AppInitializer({ children }: AppInitializerProps) {
         const state = await (isTauri() ? hasConfiguredModelsTauri() : hasConfiguredModelsWeb());
         // ⚠️ **只有「确认没配」才把用户踢去向导。**
         //
-        // ⚠️ `unknown` = **问不到**（端脑那扇门关着 / 端脑没起 / 网络不通）
+        // ⚠️ `unknown` = **问不到**（大脑那扇门关着 / 大脑没起 / 网络不通）
         // ⇒ ⇒ **不能**当成「用户没配模型」⇒ ⇒ 不踢（宁可让用户自己逛，
         // 也别把「问不到」说成「没配好」—— 那是「失败长得像成功」）。
         // ⚠️ **2026-12-13（用户定）：不再把用户踢去 `/onboarding`** ⇒ ⇒

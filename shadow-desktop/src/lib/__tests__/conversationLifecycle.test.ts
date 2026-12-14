@@ -2,8 +2,8 @@
  * 会话的「归档 / 删除」两个状态 —— 桌面端这一半的**顺序**测试。
  *
  * ⚠️ 这组钉的是**顺序**，不是形状（形状由 encephalonConversationLifecycle
- * 那组钉）：**先动端脑、后动本地** ⇒ ⇒ 端脑拒绝时**本地那份原样不动**
- * ⇒ ⇒ 界面不会说「归档好了」而端脑那边根本没这回事（失败长得像成功）。
+ * 那组钉）：**先动大脑、后动本地** ⇒ ⇒ 大脑拒绝时**本地那份原样不动**
+ * ⇒ ⇒ 界面不会说「归档好了」而大脑那边根本没这回事（失败长得像成功）。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Conversation } from '../../types';
@@ -67,7 +67,7 @@ describe('conversation lifecycle — archive / delete', () => {
   });
 
   it('archives locally when there is no encephalon session at all', async () => {
-    // 还没发过消息的本地草稿 ⇒ 端脑那边根本没有这份会话 ⇒ 只动本地。
+    // 还没发过消息的本地草稿 ⇒ 大脑那边根本没有这份会话 ⇒ 只动本地。
     const { useConversationStore } = await import('../../stores/conversationStore');
     useConversationStore.getState().addConversation(conversation());
 
@@ -108,7 +108,7 @@ describe('conversation lifecycle — archive / delete', () => {
   });
 
   it('keeps the local entry when the encephalon refuses the delete', async () => {
-    // ⚠️ 不许「本地删了、端脑里还留着」⇒ ⇒ 那种**看不见的孤儿**没人能重试。
+    // ⚠️ 不许「本地删了、大脑里还留着」⇒ ⇒ 那种**看不见的孤儿**没人能重试。
     const { useConversationStore } = await import('../../stores/conversationStore');
     useConversationStore.getState().addConversation(conversation({ sessionId: 'sess-1' }));
     deleteConversation.mockRejectedValue(new Error('encephalon 401: door admin'));

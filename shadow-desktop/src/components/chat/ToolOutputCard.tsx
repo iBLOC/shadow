@@ -64,7 +64,7 @@ export function ToolOutputCard({
           <StateBadge state={state} />
         </div>
 
-        {/* ⚠️ **空参数不画**：叶区本地工具的结果**没有**参数（端脑的
+        {/* ⚠️ **空参数不画**：叶区本地工具的结果**没有**参数（大脑的
             ToolResult 事件不带 args）⇒ ⇒ 画一个 "{}" 出来只是噪音
             ⇒ ⇒ 用户看到的是一坨协议字节。 */}
         {!compact && input && Object.keys(input).length > 0 && (

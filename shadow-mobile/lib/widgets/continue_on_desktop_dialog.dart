@@ -156,8 +156,8 @@ class ContinueDesktopNotifier extends StateNotifier<ContinueDesktopState> {
 final sessionTransferServiceProvider = Provider<SessionTransferService>((ref) {
   final encephalon = ref.watch(encephalonClientProvider);
   // ⚠️ export 说的是 **prefrontal 方言**（`/api/sessions/*`）—— 嵌入式
-  // 端脑面上**没有**这条路由（真机实测 404，2026-11-01）⇒ 地址必须跟
-  // 「**配置里那个端脑**」走（与记忆面同一事实源），**不能**写死任何
+  // 脑面上**没有**这条路由（真机实测 404，2026-11-01）⇒ 地址必须跟
+  // 「**配置里那个大脑**」走（与记忆面同一事实源），**不能**写死任何
   // 端口（桌面端那张面的端口**运行时才知道**，且**那一刀已在同一分支提交**（3f4f30f7，**未推远端**））。
   // 没配 ⇒ ⇒ 就是**未配置** ⇒ ⇒ export 会**明确报错**（不许兜底）。
   // `state.connection` 在内嵌大脑接管期间仍指配置值 —— 正是这里要的。

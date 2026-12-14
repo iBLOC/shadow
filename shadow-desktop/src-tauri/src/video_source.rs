@@ -9,9 +9,9 @@
 //! video-source shape). The Rust side writes each source directly into
 //! the in-process `encephalon::diencephalon::Thalamus` (no ETag dance, no HTTP).
 //!
-//! ⚠️ **camelCase**：与端脑的 `video_sources` DTO、桌面端的 TS 类型
+//! ⚠️ **camelCase**：与大脑的 `video_sources` DTO、桌面端的 TS 类型
 //!    `EncephalonVideoSourcesSnapshot` **说同一种话**。
-//!    历史上端脑那边漏过一次 `rename_all` ⇒ 客户端 PUT 被静默 422 ⇒
+//!    历史上大脑那边漏过一次 `rename_all` ⇒ 客户端 PUT 被静默 422 ⇒
 //!    而客户端是 `.catch(() => {})` ⇒ **失败长得像成功**。
 //!
 //! ⚠️ 这四个 Tauri command（`enumerate_uvc` / `probe_capabilities` /

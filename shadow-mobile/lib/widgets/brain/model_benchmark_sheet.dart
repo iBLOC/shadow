@@ -1,7 +1,7 @@
-/// ⚠️ **只剩端脑档**（2026-12-07）：宿主侧 MNN 直连链整条退役
+/// ⚠️ **只剩大脑档**（2026-12-07）：宿主侧 MNN 直连链整条退役
 ///（Kotlin/JNI 桥、随包 libMNN*.so、Dart 的 MnnRuntime、以及这一屏里
-/// 原来那条「MNN 档」）⇒ ⇒ 本机评估**只走 neuron**：盘上有什么问端脑，
-/// 再走端脑真发一次，测「这台设备上它多快」。
+/// 原来那条「MNN 档」）⇒ ⇒ 本机评估**只走 neuron**：盘上有什么问大脑，
+/// 再走大脑真发一次，测「这台设备上它多快」。
 ///
 /// ⇒ ⇒ 逐后端 × 加速开关的测量**不在这里** —— 那条归 benchmark
 ///（走 neuron 的「强制指定后端」入口，见 benchmark/tools/neuron-android-cells.mjs），
@@ -203,7 +203,7 @@ class _ModelBenchmarkSheetState extends ConsumerState<ModelBenchmarkSheet> {
       _current = null;
     });
     try {
-      // ❶ **端脑档**（主力）：盘上有什么、能不能跑、多快。
+      // ❶ **大脑档**（主力）：盘上有什么、能不能跑、多快。
       final brainProfile = await _buildRunner().buildProfile();
       if (!mounted) return;
       // ⚠️ **先出结果** —— 主路跑完就把结果画出来（MNN 档慢/挂都不许按住它）。

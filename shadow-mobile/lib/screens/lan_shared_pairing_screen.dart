@@ -88,7 +88,7 @@ class _LanSharedPairingScreenState
     super.dispose();
   }
 
-  /// 本机 device_id（只有端脑知道 => 读不到就是空）。
+  /// 本机 device_id（只有大脑知道 => 读不到就是空）。
   Future<String?> _deviceId() async {
     try {
       final identity = await ref.read(encephalonClientProvider).getIdentity();

@@ -13,7 +13,7 @@ import '../widgets/task_detail_dialog.dart';
 import '../widgets/responsive.dart';
 import '../generated/l10n/app_localizations.dart';
 
-/// 任务看板的数据源是**端脑**（temporal lobe 的 `TaskStore`）。
+/// 任务看板的数据源是**大脑**（temporal lobe 的 `TaskStore`）。
 ///
 /// ⚠️ 这里以前走的是 `PrefrontalClient.getTasks()` —— 前额叶方言的
 /// `/hippocampus/api/tasks`。那条路在手机上**必然失败**，两个原因叠在
@@ -23,11 +23,11 @@ import '../generated/l10n/app_localizations.dart';
 ///    监听）；
 /// 2. ⚠️ **2026-12-09 订正**：原文写「移动端**不编本地海马体**」⇒ ⇒ **已作废**
 ///    （发行默认档 `mobile-memory` 带海马体 ⇒ ⇒ `/hippocampus/*` 那张面挂着）。
-///    真正让那条路失败的是**地址**（第 1 条）与**端点归属**：`tasks` 属端脑面的
+///    真正让那条路失败的是**地址**（第 1 条）与**端点归属**：`tasks` 属脑面的
 ///    `/api/encephalon/tasks`，不在海马体那张面上。
 ///
-/// 现在改走端脑方言（`/api/encephalon/tasks`）—— 与嵌入式大脑是
-/// 同一套端脑、同一份任务存储。
+/// 现在改走脑面方言（`/api/encephalon/tasks`）—— 与嵌入式大脑是
+/// 同一套大脑、同一份任务存储。
 final tasksNotifierProvider = StateNotifierProvider<TasksNotifier, TasksState>((
   ref,
 ) {
@@ -36,7 +36,7 @@ final tasksNotifierProvider = StateNotifierProvider<TasksNotifier, TasksState>((
 
 /// 看板列 id（UI 侧）。
 ///
-/// 端脑的任务状态只有 5 个（`Pending` / `InProgress` / `Completed` /
+/// 大脑的任务状态只有 5 个（`Pending` / `InProgress` / `Completed` /
 /// `Cancelled` / `Overdue`），看板是 6 列 —— 多出来的两列由 Pending 与
 /// Overdue 承载。
 class TaskBoardColumn {
@@ -50,16 +50,16 @@ class TaskBoardColumn {
   static const cancelled = 'cancelled';
 }
 
-/// 端脑 `TaskStatus` → 看板列 id。
+/// 大脑 `TaskStatus` → 看板列 id。
 ///
 /// ⚠️ Pending 拆两列：**未确认** → 「待规划」(backlog)、**已确认** →
-/// 「待办」(todo)。端脑只有 5 个状态、看板有 6 列 —— 「待办」没有对应的
+/// 「待办」(todo)。大脑只有 5 个状态、看板有 6 列 —— 「待办」没有对应的
 /// 服务端状态，以前恒回 backlog ⇒ 这一列**永远是空的**。在只能「看」的
 /// 看板上那只是浪费一列；有了**长按拖拽**之后就不行了：拖进「待办」⇒
 /// 服务端存的是 Pending ⇒ boardColumnOf 恒回 backlog ⇒ 卡片当场弹回
 /// 「待规划」⇒ 「放下了但没到那里」—— 失败长得像成功。
 /// 拆分依据用 `confirmed`（卡片上本来就有「待确认」提示，确认过的任务
-/// 端脑才会调度 ⇒ 它就是「待办」）。
+/// 大脑才会调度 ⇒ 它就是「待办」）。
 String boardColumnOf(String encephalonStatus, {bool confirmed = false}) {
   switch (encephalonStatus) {
     case 'InProgress':
@@ -69,7 +69,7 @@ String boardColumnOf(String encephalonStatus, {bool confirmed = false}) {
     case 'Cancelled':
       return TaskBoardColumn.cancelled;
     case 'Overdue':
-      // 端脑没有 Failed 状态 —— 「逾期」是它唯一的「有问题」状态。
+      // 大脑没有 Failed 状态 —— 「逾期」是它唯一的「有问题」状态。
       return TaskBoardColumn.failed;
     default:
       // Pending（含未知值）：确认过的进「待办」，没确认的留在「待规划」。
@@ -99,8 +99,8 @@ String localizedColumnTitle(AppLocalizations l10n, String columnId) {
   }
 }
 
-/// 端脑状态 serde 变体名 → 本地化文案。编辑弹窗的状态下拉框用
-///（下拉框的 value 仍是变体名 —— 发给端脑的还是它认得的形状）。
+/// 大脑状态 serde 变体名 → 本地化文案。编辑弹窗的状态下拉框用
+///（下拉框的 value 仍是变体名 —— 发给大脑的还是它认得的形状）。
 String localizedServerStatus(AppLocalizations l10n, String serverStatus) {
   switch (serverStatus) {
     case EncephalonTaskStatus.inProgress:
@@ -132,7 +132,7 @@ String localizedPriority(AppLocalizations l10n, String priority) {
   }
 }
 
-/// 看板列 id → 端脑 `TaskStatus`（写回服务端时用）。
+/// 看板列 id → 大脑 `TaskStatus`（写回服务端时用）。
 ///
 /// ⚠️ 发给服务端的是 serde 的**变体名**（PascalCase）—— 发小写会被
 /// serde 直接拒掉（400）。
@@ -141,7 +141,7 @@ String serverStatusOf(String uiStatus) {
     case 'in-progress':
     case 'in_progress':
     case 'inprogress':
-    // ⚠️ 端脑 serde 变体名（'InProgress'）也要认得 —— 编辑弹窗的下拉框
+    // ⚠️ 大脑 serde 变体名（'InProgress'）也要认得 —— 编辑弹窗的下拉框
     // 存的就是变体名，直接传进来。只认带连字符的写法时，把任务改成
     // 「进行中」会被这里的 default 吞成 Pending ⇒ 请求 200、下拉框显示
     // 你选的那项、库里存的却是另一个状态 —— 失败长得像成功。
@@ -167,7 +167,7 @@ class TasksState {
   final bool isLoading;
   final String? error;
 
-  /// ⚠️ **端脑那枚机器码**（数字，2026-12-02）—— 给机器看的那一枚。
+  /// ⚠️ **大脑那枚机器码**（数字，2026-12-02）—— 给机器看的那一枚。
   ///
   /// ⚠️ **并列字段**（不替换 `error`）⇒ ⇒ 既有读法全不受影响 ⇒ ⇒ 零破坏面。
   /// ⚠️ 解不出 ⇒ ⇒ `null`（**不编码**）⇒ ⇒ 「没有机器码」与「机器码是 0」是两件事。
@@ -207,10 +207,10 @@ enum TaskStatus { pending, todo, inProgress, done }
 
 /// 看板上一条任务。
 ///
-/// 数据来自端脑的 `TaskStore`，**不是**海马体的 `TaskRecord` —— 所以：
-/// - 没有「子步骤」：那是海马体 `TaskRecord.steps` 的概念。端脑这边对应
+/// 数据来自大脑的 `TaskStore`，**不是**海马体的 `TaskRecord` —— 所以：
+/// - 没有「子步骤」：那是海马体 `TaskRecord.steps` 的概念。大脑这边对应
 ///   的是**确认点**（`confirmation_points`）与**截止时间**（`due_time`）；
-/// - 描述与标题端脑**真的存得住**（海马体那边存不住，upsert 会丢弃）。
+/// - 描述与标题大脑**真的存得住**（海马体那边存不住，upsert 会丢弃）。
 class TaskInfo {
   final String id;
   final String title;
@@ -225,13 +225,13 @@ class TaskInfo {
   final DateTime createdAt;
   final DateTime? completedAt;
 
-  /// 截止时间。端脑据此排程。
+  /// 截止时间。大脑据此排程。
   final DateTime? dueTime;
 
   /// 用户是否确认过这条任务（只有确认过的任务才会被调度）。
   final bool confirmed;
 
-  /// 端脑生成的确认点。
+  /// 大脑生成的确认点。
   final List<String> confirmationPoints;
 
   TaskInfo({
@@ -273,7 +273,7 @@ class TaskInfo {
   }
 }
 
-/// **端脑那枚码**（数字）—— **只从错误对象上取**（不许从文案里猜）⇒ ⇒
+/// **大脑那枚码**（数字）—— **只从错误对象上取**（不许从文案里猜）⇒ ⇒
 /// 换个文案就失效那一族，不会发生在这一刀。
 ///
 /// ⚠️ 非那一类异常 ⇒ ⇒ `null`（**不编**）—— 「解不出」与「机器码是 0」
@@ -306,10 +306,10 @@ class TasksNotifier extends StateNotifier<TasksState> {
     }
   }
 
-  /// 端脑任务 → 看板任务。
+  /// 大脑任务 → 看板任务。
   TaskInfo _toTaskInfo(EncephalonTask t) => TaskInfo(
     id: t.id,
-    // 端脑的 title 是必填的，但老数据可能是空串 —— 退回 id，
+    // 大脑的 title 是必填的，但老数据可能是空串 —— 退回 id，
     // 免得列表里出现空标题。
     title: t.title.trim().isEmpty ? t.id : t.title,
     status: boardColumnOf(t.status, confirmed: t.confirmed),
@@ -317,7 +317,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
     description: t.description,
     tags: t.tags,
     createdAt: t.createdAt ?? DateTime.now(),
-    // 端脑没有 completed_at 列 —— 完成时间用最后更新时间近似。
+    // 大脑没有 completed_at 列 —— 完成时间用最后更新时间近似。
     completedAt: t.status == EncephalonTaskStatus.completed
         ? t.updatedAt
         : null,
@@ -328,7 +328,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
 
   /// 重新拉一次任务并就地更新列表。
   ///
-  /// 端脑**没有**「按 id 取单条」的 HTTP 端点（`/api/encephalon/tasks/{id}`
+  /// 大脑**没有**「按 id 取单条」的 HTTP 端点（`/api/encephalon/tasks/{id}`
   /// 只挂了 DELETE）⇒ 只能重拉全量，再从里面挑出这条。
   Future<void> reloadTask(String taskId) async {
     try {
@@ -358,7 +358,7 @@ class TasksNotifier extends StateNotifier<TasksState> {
   ///
   /// 改任务 —— 标题 / 状态 / 优先级 / 截止时间。
   ///
-  /// ⚠️ 端脑面 `POST /api/encephalon/tasks/{id}/update`（2026-11-09 新增）
+  /// ⚠️ 脑面 `POST /api/encephalon/tasks/{id}/update`（2026-11-09 新增）
   /// ⇒ ⇒ 以前这里**只能改状态** ⇒ ⇒ 「对话里能改标题、界面上改不了」
   /// ⇒ ⇒ 两张面不齐 ⇒ ⇒ 今天补上。
   ///
@@ -392,10 +392,10 @@ class TasksNotifier extends StateNotifier<TasksState> {
     }
   }
 
-  /// 确认一条任务（端脑的核心动作）。
+  /// 确认一条任务（大脑的核心动作）。
   ///
   /// **只有 `Pending` 的任务能确认** —— 服务端在别的状态上会回 400
-  /// （`only Pending tasks are confirmable`）。确认之后端脑才会调度它。
+  /// （`only Pending tasks are confirmable`）。确认之后大脑才会调度它。
   Future<void> confirmTask(String taskId) async {
     try {
       final updated = await _client.confirmTask(taskId, confirmed: true);
@@ -428,14 +428,14 @@ class TasksNotifier extends StateNotifier<TasksState> {
     }
   }
 
-  /// 新建端脑任务。
+  /// 新建大脑任务。
   ///
-  /// 任务 id 由端脑自己分配（`task-1` / `task-2` ...），标题与优先级
-  /// 走端脑的正式字段 —— 不再需要像海马体那样把标题塞进 `payload`。
+  /// 任务 id 由大脑自己分配（`task-1` / `task-2` ...），标题与优先级
+  /// 走大脑的正式字段 —— 不再需要像海马体那样把标题塞进 `payload`。
   /// [dueTime] 是自由文本（ISO8601 或「明天下午3点」这类中文相对时间），
-  /// 端脑解析不了会回 400。
+  /// 大脑解析不了会回 400。
   ///
-  /// [column] 是**从哪一列加的**。端脑新建出来的任务一律是 `Pending`，
+  /// [column] 是**从哪一列加的**。大脑新建出来的任务一律是 `Pending`，
   /// 所以在别的列上加任务时，建完再把状态挪过去 —— 否则点了「已完成」
   /// 那列的「+」，任务却落到「待规划」里。
   Future<void> createTask(
@@ -540,7 +540,7 @@ class TaskBoardScreen extends ConsumerWidget {
         title: AppLocalizations.of(context)!.taskStatusDone,
         color: AppColors.success,
       ),
-      // 端脑的 TaskStatus 里的「逾期」与「已取消」也要有列 ——
+      // 大脑的 TaskStatus 里的「逾期」与「已取消」也要有列 ——
       // 少了这两列，这些任务在看板上就完全看不见了。
       _ColumnConfig(
         id: TaskBoardColumn.failed,
@@ -605,7 +605,7 @@ class TaskBoardScreen extends ConsumerWidget {
     );
   }
 
-  /// 长按拖拽落列 —— 把任务挪到另一列（= 改端脑任务状态）。
+  /// 长按拖拽落列 —— 把任务挪到另一列（= 改大脑任务状态）。
   ///
   /// 原列放下 ＝ no-op（任务状态没变，不发请求）。
   /// 成功后 notifier 会拿服务端返回的任务就地替换 —— 卡片落在哪由
@@ -743,7 +743,7 @@ class _KanbanColumn extends StatelessWidget {
   final VoidCallback onAddTask;
   final ValueChanged<TaskInfo> onTaskTap;
 
-  /// 长按拖拽落列 —— 把卡片挪进本列（＝ 改端脑任务状态）。
+  /// 长按拖拽落列 —— 把卡片挪进本列（＝ 改大脑任务状态）。
   /// 「原列放下算不算 no-op」由页面侧的 _moveTask 判，这里不重复判。
   final void Function(TaskInfo task, String targetColumnId) onMoveTask;
 
@@ -884,7 +884,7 @@ class _TaskCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       // 长按（默认 kLongPressTimeout ≈ 500ms，平台标准 long-press 时长）
-      // 起拖 —— 拖到别的列松手 ＝ 改端脑任务状态。轻点仍是打开详情：
+      // 起拖 —— 拖到别的列松手 ＝ 改大脑任务状态。轻点仍是打开详情：
       // tap 识别器与拖拽识别器在同一个手势竞技场里，快速点按 tap 赢、
       // 按住不动 long-press 赢，两种意图互不干扰。
       child: LongPressDraggable<TaskInfo>(

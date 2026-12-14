@@ -11,8 +11,8 @@
  *
  * ## 数据从哪来
  *
- * - **能力词表 ＋ 当前默认值** ⇒ ⇒ 端脑（`GET
- *   /api/encephalon/lobes/capability-defaults`）⇒ ⇒ 端脑是单一真源，
+ * - **能力词表 ＋ 当前默认值** ⇒ ⇒ 大脑（`GET
+ *   /api/encephalon/lobes/capability-defaults`）⇒ ⇒ 大脑是单一真源，
  *   客户端不自己造词。
  * - **候选模型** ⇒ ⇒ 大脑供应商目录里每条模型的 `capability` 标注 ⇒ ⇒
  *   与「这条模型是什么类型」是同一份数据 ⇒ ⇒ 界面不会自相矛盾。
@@ -21,8 +21,8 @@
 /** 某一档能力下的一条候选模型。 */
 export interface CapabilityModelCandidate {
   /**
-   * **上游模型 id** —— 端脑按 id 选引擎（`asr_registry.runtime_for(id)`）
-   * ⇒ ⇒ 这里必须存**端脑认的那个 id**，不是显示名。
+   * **上游模型 id** —— 大脑按 id 选引擎（`asr_registry.runtime_for(id)`）
+   * ⇒ ⇒ 这里必须存**大脑认的那个 id**，不是显示名。
    */
   id: string;
 
@@ -33,7 +33,7 @@ export interface CapabilityModelCandidate {
    * 这条候选来自**云供应商**（OpenAI 兼容的 HTTP 面）还是**内置 neuron
    * 目录**（本地权重，`provider_type === 'neuron'`）。
    *
-   * ⚠️ 为什么分：asr/tts 档并目录面 id 时，**只有云供应商的 id 端脑真的
+   * ⚠️ 为什么分：asr/tts 档并目录面 id 时，**只有云供应商的 id 大脑真的
    * 解析得到**（先查云供应商模型表 ⇒ 代理云端）；内置目录的本地 id
    * （`whisper-base` 那套）要**注册**了才能用 ⇒ ⇒ 并进来就是「存得进去、
    * 用不了」（2026-11-09 实测根因——别让它回来）。
@@ -41,27 +41,27 @@ export interface CapabilityModelCandidate {
   cloud: boolean;
 
   /**
-   * **盘上真的有吗**（端脑那一条 `available`）—— **只对本地那一半**
-   * 有意义（云模型不在本机跑 ⇒ 端脑那边恒 true）。
+   * **盘上真的有吗**（大脑那一条 `available`）—— **只对本地那一半**
+   * 有意义（云模型不在本机跑 ⇒ 大脑那边恒 true）。
    *
-   * ⚠️ **false ＝ 目录里有、还没下载** ⇒ ⇒ 选了也跑不起来（端脑按 id 去
+   * ⚠️ **false ＝ 目录里有、还没下载** ⇒ ⇒ 选了也跑不起来（大脑按 id 去
    * 引擎注册表找 ⇒ 没下载就没注册 ⇒ `ModelNotRegistered`）⇒ ⇒ **不许进
    * 下拉**（2026-12-06 用户逐字：「生成图片的模型我没有下载 mossimage
    * 但是还是能选是为什么」）。
    *
-   * ⚠️ **undefined ＝ 端脑没给这字段**（老端脑）⇒ ⇒ 照旧可选 —— 「判不了」
+   * ⚠️ **undefined ＝ 大脑没给这字段**（旧版大脑）⇒ ⇒ 照旧可选 —— 「判不了」
    * 不许被当成「没有」。
    */
   available?: boolean;
 
   /**
-   * **模型形态**（llm / vlm / slm / vslm）—— 端脑算的那一列。
+   * **模型形态**（llm / vlm / slm / vslm）—— 大脑算的那一列。
    *
-   * ⚠️ 没有它 ＝ **端脑还没给**（旧端脑）⇒ ⇒ 退回「模态 → 能力档」那一层。
+   * ⚠️ 没有它 ＝ **大脑还没给**（旧版大脑）⇒ ⇒ 退回「模态 → 能力档」那一层。
    */
   modelClass?: string;
 
-  /** **输入模态**（旧端脑只有形态、没有模态时用这一层）。 */
+  /** **输入模态**（旧版大脑只有形态、没有模态时用这一层）。 */
   inputModalities: string[];
 }
 
@@ -77,7 +77,7 @@ export interface CatalogModelEntry {
   model_id?: string;
   name?: string;
   /**
-   * **盘上真的有吗**（端脑那一列）—— 内置 neuron 目录的条目才有意义。
+   * **盘上真的有吗**（大脑那一列）—— 内置 neuron 目录的条目才有意义。
    *
    * ⚠️ 没这个字段 ＝ **不知道** ⇒ ⇒ 按「可用」处理（「判不了」不许当成
    * 「没有」）。
@@ -88,7 +88,7 @@ export interface CatalogModelEntry {
   capabilities?: string[];
   /**
    * **输入模态**（`text` / `image` / `audio` / `video` / `pdf`）——
-   * 端脑读面算出来的（上游 → 出厂清单 → 兜底 `text`）。
+   * 大脑读面算出来的（上游 → 出厂清单 → 兜底 `text`）。
    *
    * ⚠️ **「能不能看图」判的是它**（不是能力档）—— 官方文档里逐字写着全模态
    * 的那一族（MiMo v2.6 …）能力档**全**是 `llm` ⇒ ⇒ 只看能力档 ⇒ ⇒ 它们
@@ -96,7 +96,7 @@ export interface CatalogModelEntry {
    */
   input_modalities?: string[];
   /**
-   * **模型形态**（llm / vlm / slm / vslm）—— **端脑算的**（单一真源在
+   * **模型形态**（llm / vlm / slm / vslm）—— **大脑算的**（单一真源在
    * synapse 的 `providers::model_class` ⇒ ⇒ 由输入模态推出来）。
    *
    * ⚠️ 客户端**不许**自己再推一遍（推两遍 ⇒ ⇒ 两份真相 ⇒ ⇒ 必漂）。
@@ -137,7 +137,7 @@ export function modelIdOf(model: CatalogModelEntry): string {
  *
  * ⚠️ **没有能力标注的模型不进任何一档**（不猜）—— 一个看不懂的词下面挂
  * 一堆模型，比没有这一行更糟。
- * ⚠️ **空 id 不进候选** —— 端脑按 id 选引擎 ⇒ ⇒ 空 id 必失败 ⇒ ⇒ 界面
+ * ⚠️ **空 id 不进候选** —— 大脑按 id 选引擎 ⇒ ⇒ 空 id 必失败 ⇒ ⇒ 界面
  * 不能给用户一个「选了必失败」的选项。
  * ⚠️ **同一个 id 在两个供应商下 ⇒ 只留一条**。
  */
@@ -147,7 +147,7 @@ export function capabilityCandidatesByCapability(
   const out: Record<string, CapabilityModelCandidate[]> = {};
   for (const p of providers ?? []) {
     // ⚠️ 内置 neuron 目录（`provider_type === 'neuron'`）的 id 是**本地
-    // 权重**（要注册了才能用），云供应商的 id 端脑能按 id 代理 ⇒ 分开记。
+    // 权重**（要注册了才能用），云供应商的 id 大脑能按 id 代理 ⇒ 分开记。
     const cloud = (p.provider_type ?? '').trim().toLowerCase() !== 'neuron';
     for (const m of p.models ?? []) {
       const cap = firstCapabilityOf(m);
@@ -163,7 +163,7 @@ export function capabilityCandidatesByCapability(
         label: providerName ? `${providerName} · ${modelName}` : modelName,
         cloud,
         // ⚠️ **盘上真的有吗** —— 内置目录那一条带的是 neuron's
-        // `available`（端脑从 `catalog_models_from_state` 原样搬的）
+        // `available`（大脑从 `catalog_models_from_state` 原样搬的）
         // ⇒ ⇒ 不带上它 ⇒ ⇒ 没下载的权重照样进下拉（2026-12-06 那一刀）。
         available: typeof m.available === 'boolean' ? m.available : undefined,
         // ⚠️ **形态与模态都带上**（2026-11-23）—— 「能不能看图」判的是
@@ -182,12 +182,12 @@ export function capabilityCandidatesByCapability(
 }
 
 /**
- * 构造「要下发给端脑的那一份」分档默认。
+ * 构造「要下发给大脑的那一份」分档默认。
  *
- * ⚠️ 端脑那一面是**整份替换** ⇒ ⇒ 基线必须是「本地副本 ∪ 端脑当前值」
+ * ⚠️ 大脑那一面是**整份替换** ⇒ ⇒ 基线必须是「本地副本 ∪ 大脑当前值」
  * ⇒ ⇒ 只拿一份去发 ⇒ ⇒ 会把**另一边**已有的档位抹掉。
  *
- * ⚠️ 改的那一档：空值 ⇒ ⇒ **删掉这一档**（不是「配成空串」—— 空串在端脑
+ * ⚠️ 改的那一档：空值 ⇒ ⇒ **删掉这一档**（不是「配成空串」—— 空串在大脑
  * 那边会被 400 拒掉）。
  */
 export function mergeCapabilityDefaultsForPush(
@@ -214,24 +214,24 @@ export function mergeCapabilityDefaultsForPush(
  *   `catalog_models_from_state`）⇒ ⇒ asr 的 id 形如 `whisper-base` /
  *   `whisper-tiny` / `sensevoice-small`，tts 形如 `voxcpm2` /
  *   `voxcpm-0.5b`；
- * · 端脑**真的解析引擎**时用的是**已注册面**（`asr_registry.runtime_for(id)`
+ * · 大脑**真的解析引擎**时用的是**已注册面**（`asr_registry.runtime_for(id)`
  *   ⇒ ⇒ 精确匹配 `RegisteredAsr.model_id`）⇒ ⇒ id 来自部署的注册动作
  *   （env 开关 / `config.registrations` / 运行期注册）⇒ ⇒ 形如
  *   `whisper-model` / `sensevoice-small` / `voxcpm-model` / `voxcpm2`。
  *
  * ⇒ ⇒ 两套**只有 `sensevoice-small` 与 `voxcpm2` 恰好同名** ⇒ ⇒ 用户从
- * 目录面挑一个 `whisper-base` ⇒ ⇒ 端脑按那个 id **永远解析不到** ⇒ ⇒
+ * 目录面挑一个 `whisper-base` ⇒ ⇒ 大脑按那个 id **永远解析不到** ⇒ ⇒
  * **存得进去、用不了**（失败长得像成功）。
  *
- * ⇒ ⇒ 所以：**哪几档按引擎 id 解析**（端脑说了算：`engine_resolved`）、
- * **那些档此刻注册了哪些 id**（端脑说了算：`registered`）—— 客户端照它
+ * ⇒ ⇒ 所以：**哪几档按引擎 id 解析**（大脑说了算：`engine_resolved`）、
+ * **那些档此刻注册了哪些 id**（大脑说了算：`registered`）—— 客户端照它
  * 渲染，**不许**拿目录面冒充「此刻能用」。
  * ──────────────────────────────────────────────────────────────────────────── */
 
-/** 端脑说的「哪几档按引擎 id 解析」＋「那些档此刻注册了哪些 id」。 */
+/** 大脑说的「哪几档按引擎 id 解析」＋「那些档此刻注册了哪些 id」。 */
 export interface EngineResolvedInfo {
   /**
-   * **按引擎 id 解析**的能力词（如 `asr` / `tts`）—— 端脑说了算。
+   * **按引擎 id 解析**的能力词（如 `asr` / `tts`）—— 大脑说了算。
    *
    * ⚠️ **不在这个表里的档 ⇒ 不按引擎 id 解析**（走供应商路由）⇒ ⇒ 那一档
    * 的候选仍然是目录面那套 id（那是它该用的命名空间）。
@@ -246,31 +246,31 @@ export interface EngineResolvedInfo {
   registered: Record<string, string[]>;
 
   /**
-   * **端脑此刻服务的那几档**（能力词）—— 端脑说了算（`served`）。
+   * **大脑此刻服务的那几档**（能力词）—— 大脑说了算（`served`）。
    *
-   * ⚠️ 「词表里有」与「端脑服务」是**两句话**：端脑明说**不服务**的档
+   * ⚠️ 「词表里有」与「大脑服务」是**两句话**：大脑明说**不服务**的档
    * （比如 `vad`）客户端要能说清「这一档现在调不了」⇒ ⇒ 否则给用户一个
    * 必然失败的选项（**存得进去、用不了**）。
    *
-   * ⚠️⚠️ **`video_gen` 现在是端脑服务的那一档**（2026-11-17，端脑自己有
-   * 视频门面）⇒ ⇒ 新端脑的 `served` 里有它 ⇒ ⇒ 客户端据此放行。
+   * ⚠️⚠️ **`video_gen` 现在是大脑服务的那一档**（2026-11-17，大脑自己有
+   * 视频门面）⇒ ⇒ 新版大脑的 `served` 里有它 ⇒ ⇒ 客户端据此放行。
    *
-   * ⚠️ **空/缺失 ＝ 老端脑没这个字段** ⇒ ⇒ 退回产品事实
+   * ⚠️ **空/缺失 ＝ 旧版大脑没这个字段** ⇒ ⇒ 退回产品事实
    * （[TELEENCEPHALON_UNSERVED_TIERS]），**不许**当成「全都服务」。
    */
   served?: string[];
 
   /**
-   * 「**全局默认有人读**」的那几档（端脑 `global_default_consumed`）—— 端脑说了算。
+   * 「**全局默认有人读**」的那几档（大脑 `global_default_consumed`）—— 大脑说了算。
    *
-   * ⚠️ **老端脑没这个字段** ⇒ ⇒ 缺席（客户端退回旧口径：`engineResolved`）。
+   * ⚠️ **旧版大脑没这个字段** ⇒ ⇒ 缺席（客户端退回旧口径：`engineResolved`）。
    */
   globalDefaultConsumed?: string[];
 }
 
 /** 下拉框里的一条可选项。 */
 export interface CapabilityCandidateOption {
-  /** 端脑认的那个 id。 */
+  /** 大脑认的那个 id。 */
   id: string;
 
   /** 显示名。 */
@@ -283,17 +283,17 @@ export interface CapabilityCandidateOption {
    * ⇒ ⇒ 对**不按引擎 id 解析**的档 ⇒ ⇒ 恒为 `true`（那一档的可用性不由
    * 注册表决定 ⇒ ⇒ 不许在这里说「不可用」—— 那是另一套说法）。
    *
-   * ⚠️ **除非端脑不服务这一档**（2026-11-16）—— 「词表里有」与「端脑
-   * 服务」是两句话 ⇒ ⇒ 端脑明说不服务的档 ⇒ ⇒ 那一档的候选一律
+   * ⚠️ **除非大脑不服务这一档**（2026-11-16）—— 「词表里有」与「大脑
+   * 服务」是两句话 ⇒ ⇒ 大脑明说不服务的档 ⇒ ⇒ 那一档的候选一律
    * `false`（不许给用户一个必然失败的选项）。
    */
   usableNow: boolean;
 
   /**
-   * **模型形态**（llm / vlm / slm / vslm）—— 端脑算的那一列。
+   * **模型形态**（llm / vlm / slm / vslm）—— 大脑算的那一列。
    *
    * ⚠️ 「能不能看图」的权威（见 [isVisionCapableOption]）—— 没有它
-   * （旧端脑）⇒ ⇒ 退回模态 / 能力档那一层。
+   * （旧版大脑）⇒ ⇒ 退回模态 / 能力档那一层。
    */
   modelClass?: string;
 
@@ -302,9 +302,9 @@ export interface CapabilityCandidateOption {
 }
 
 /**
- * **按引擎 id 解析、但目录面的 id 端脑也解析得到**的那几档。
+ * **按引擎 id 解析、但目录面的 id 大脑也解析得到**的那几档。
  *
- * ⚠️ 三档全收（2026-11-14，小米 MiMo 那刀后）—— 端脑的分流现在是「先查
+ * ⚠️ 三档全收（2026-11-14，小米 MiMo 那刀后）—— 大脑的分流现在是「先查
  * **云供应商模型表** ⇒ 命中就代理云端；否则才进本地引擎注册表」：
  * · `image_gen`：`api/images.rs` 一直有云腿 ⇒ 目录面里标了 `image_gen` 的
  *   云模型 id 在那一档**真的能用**；
@@ -322,17 +322,17 @@ export interface CapabilityCandidateOption {
  * **必须一模一样**（两端纯模块同源，改一边就改另一边）。
  */
 /**
- * **端脑整条链没有服务路径的那几档**（产品事实，不随端脑版本变）。
+ * **大脑整条链没有服务路径的那几档**（产品事实，不随大脑版本变）。
  *
- * ⚠️ `video_gen`：**老**端脑没有视频门面（官方那套是**两步**：创建 ⇒
- * 查询，不是一次 POST）⇒ ⇒ 老端脑那一档的候选一律标「此刻用不了」。
+ * ⚠️ `video_gen`：**老**大脑没有视频门面（官方那套是**两步**：创建 ⇒
+ * 查询，不是一次 POST）⇒ ⇒ 旧版大脑那一档的候选一律标「此刻用不了」。
  *
- * ⚠️⚠️ **新端脑（2026-11-17 起）自己有门面**（端脑代理官方那两步）⇒ ⇒
- * 它的 `served` 里**有** `video_gen` ⇒ ⇒ **以端脑为准** ⇒ ⇒ 这一档
+ * ⚠️⚠️ **新版大脑（2026-11-17 起）自己有门面**（大脑代理官方那两步）⇒ ⇒
+ * 它的 `served` 里**有** `video_gen` ⇒ ⇒ **以大脑为准** ⇒ ⇒ 这一档
  * 自动放行。
  *
- * ⚠️ **只当兜底** —— 端脑若下发了 `served`（哪几档它真服务），以端脑
- * 为准（那是单一真源）⇒ ⇒ 端脑加门面，这一档自动放行（**不需要改这里**）。
+ * ⚠️ **只当兜底** —— 大脑若下发了 `served`（哪几档它真服务），以大脑
+ * 为准（那是单一真源）⇒ ⇒ 大脑加门面，这一档自动放行（**不需要改这里**）。
  *
  * ⚠️ 与移动端 `brain_model_source_provider.dart` 的
  * `encephalonUnservedTiers` **必须一模一样**（两端纯模块同源）。
@@ -342,11 +342,11 @@ export const TELEENCEPHALON_UNSERVED_TIERS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * 端脑此刻服务这一档吗。
+ * 大脑此刻服务这一档吗。
  *
- * ⚠️ 判据的顺序：**端脑说的为准**（`served`）→ ⇒ 没有才退回产品事实
- * （[TELEENCEPHALON_UNSERVED_TIERS]）⇒ ⇒ 老端脑不会让 `video_gen`
- * 变成「可用」，新端脑会（它有门面了）⇒ ⇒ **两端不用各改一次**。
+ * ⚠️ 判据的顺序：**大脑说的为准**（`served`）→ ⇒ 没有才退回产品事实
+ * （[TELEENCEPHALON_UNSERVED_TIERS]）⇒ ⇒ 旧版大脑不会让 `video_gen`
+ * 变成「可用」，新版大脑会（它有门面了）⇒ ⇒ **两端不用各改一次**。
  */
 export function isServedCapability(cap: string, info?: EngineResolvedInfo): boolean {
   const served = info?.served;
@@ -355,15 +355,15 @@ export function isServedCapability(cap: string, info?: EngineResolvedInfo): bool
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
- * 「**全局默认有人读**」—— 端脑那份清单（2026-11-23 桌面端补上这一格）
+ * 「**全局默认有人读**」—— 大脑那份清单（2026-11-23 桌面端补上这一格）
  *
- * ⚠️ **判据是端脑说的「全局默认有人读」那份清单**（`global_default_consumed`）
- * ⇒ ⇒ 端脑加一个读者，客户端自动跟着变（端脑那一份是**单一真源**）。
+ * ⚠️ **判据是大脑说的「全局默认有人读」那份清单**（`global_default_consumed`）
+ * ⇒ ⇒ 大脑加一个读者，客户端自动跟着变（大脑那一份是**单一真源**）。
  *
  * ⚠️ **三档来源，逐级回退**（与移动端 `brain_model_source_provider.dart` 的
  * `_globalDefaultReaders` **逐字同源** —— 两端不许各造一份口径）：
- * - 端脑说了（哪怕是**空列表**）⇒ ⇒ **以它为准**（空列表＝「一档都没人读」）；
- * - 端脑**没说**（老端脑没这个字段）⇒ ⇒ 退回 `engine_resolved`；
+ * - 大脑说了（哪怕是**空列表**）⇒ ⇒ **以它为准**（空列表＝「一档都没人读」）；
+ * - 大脑**没说**（旧版大脑没这个字段）⇒ ⇒ 退回 `engine_resolved`；
  * - 连 `engine_resolved` 都是空 ⇒ ⇒ **不替它判**（全部候选档）。
  *
  * ⚠️ **为什么不能拿 `engine_resolved` 当唯一判据** —— 那一列说的是「这一档
@@ -376,7 +376,7 @@ export function isServedCapability(cap: string, info?: EngineResolvedInfo): bool
 /**
  * 「全局默认有人读」那份清单 —— 三档来源，逐级回退。
  *
- * ⚠️ **端脑说了（哪怕是空列表）⇒ ⇒ 以它为准**。
+ * ⚠️ **大脑说了（哪怕是空列表）⇒ ⇒ 以它为准**。
  */
 export function globalDefaultReaders(
   globalDefaultConsumed: string[] | undefined,
@@ -391,10 +391,10 @@ export function globalDefaultReaders(
 }
 
 /**
- * 某一档的**全局默认**端脑真的有人读吗。
+ * 某一档的**全局默认**大脑真的有人读吗。
  *
- * ⚠️ **判据只有端脑那一份清单** —— 客户端不许自己造名单（名单漂移 ＝ 界面
- * 说「跟全局」而端脑压根不读 ⇒ ⇒ **失败长得像成功**）。
+ * ⚠️ **判据只有大脑那一份清单** —— 客户端不许自己造名单（名单漂移 ＝ 界面
+ * 说「跟全局」而大脑压根不读 ⇒ ⇒ **失败长得像成功**）。
  */
 export function tierHasGlobalDefaultReader(
   capability: string,
@@ -413,16 +413,16 @@ export function tierHasGlobalDefaultReader(
  * 「**对话**」那一档的能力词 —— 与移动端 `chatCapability` **同一个拼法**。
  *
  * ⚠️ **它被排除在「分档默认」那两张表之外** —— 对话档的全局默认走**路由面**
- * （`default_model`）⇒ ⇒ 两个面各管各的（端脑那份名单里也**没有**它）。
+ * （`default_model`）⇒ ⇒ 两个面各管各的（大脑那份名单里也**没有**它）。
  */
 export const CHAT_CAPABILITY = 'llm';
 
 /**
- * 分档默认里**端脑真的会读**的那几档（不含对话档）。
+ * 分档默认里**大脑真的会读**的那几档（不含对话档）。
  *
  * ⚠️ 与移动端 `consumedCapabilityTiers` **逐字同源** —— 两端不许各造一份。
  *
- * ⚠️ **顺序跟端脑的词表走**（客户端不自己排序）。
+ * ⚠️ **顺序跟大脑的词表走**（客户端不自己排序）。
  */
 export function consumedCapabilityTiers(
   capabilities: string[] | undefined,
@@ -440,11 +440,11 @@ export function consumedCapabilityTiers(
 }
 
 /**
- * 分档默认里**端脑不读**的那几档（要拿去告诉用户「这几类暂时没得选」）。
+ * 分档默认里**大脑不读**的那几档（要拿去告诉用户「这几类暂时没得选」）。
  *
  * ⚠️ 与 [consumedCapabilityTiers] **互补**：词表 − 对话档 − 有读者的档。
  *
- * ⚠️ **端脑没说哪几档有读者**（新字段缺席 ＋ 旧字段也是空）⇒ ⇒ **空列表**
+ * ⚠️ **大脑没说哪几档有读者**（新字段缺席 ＋ 旧字段也是空）⇒ ⇒ **空列表**
  * （**不许编一句「这几类没人读」**）。
  */
 export function unconsumedCapabilityTiers(
@@ -469,7 +469,7 @@ export function unconsumedCapabilityTiers(
 }
 
 /**
- * ⚠️ **`video_gen` 在列**（2026-11-21）—— 端脑 `api/videos.rs` 的门面走
+ * ⚠️ **`video_gen` 在列**（2026-11-21）—— 大脑 `api/videos.rs` 的门面走
  * 「先查云供应商模型表 ⇒ 命中代理云端」这同一条分流（与 images/voice 逐字
  * 同形）⇒ ⇒ 目录面标了 `video_gen` 的云模型 id 真的能用；不在列时能力页
  * 连那一行都凑不齐（用户原话：「视频模型……无法被选择」）。
@@ -485,7 +485,7 @@ export const CATALOG_RESOLVED_TIERS: ReadonlySet<string> = new Set([
  * [CATALOG_RESOLVED_TIERS] 之中，目录面**只并「云供应商」条目**的那几档。
  *
  * ⚠️ `asr` / `tts` 在列：内置 neuron 目录的本地 id（`whisper-base` /
- * `voxcpm2` 那套）端脑按 id **解析不到**（那是另一套命名空间——已注册面
+ * `voxcpm2` 那套）大脑按 id **解析不到**（那是另一套命名空间——已注册面
  * 才算数）⇒ ⇒ 并进来就是「存得进去、用不了」（2026-11-09 实测根因）。
  * 云供应商的 id（小米 MiMo 的 `mimo-v2.5-tts`）走云端代理 ⇒ 真的能用。
  * ⚠️ `image_gen` **不在**：内置目录的 imagegen 条目（`moss-image`）在
@@ -506,10 +506,10 @@ export const CLOUD_ONLY_UNION_TIERS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * 每档的**可选项** —— 端脑说哪几档按引擎 id 解析，就按哪套命名空间取。
+ * 每档的**可选项** —— 大脑说哪几档按引擎 id 解析，就按哪套命名空间取。
  *
  * ⚠️ **按引擎 id 解析的档 ⇒ 候选取「已注册面」**（不是目录面）—— 目录面
- * 里的 id 端脑解析不到 ⇒ ⇒ 列出来就是「选了必然失败」⇒ ⇒ 那是另一种
+ * 里的 id 大脑解析不到 ⇒ ⇒ 列出来就是「选了必然失败」⇒ ⇒ 那是另一种
  * 撒谎（**失败长得像成功**的界面面）。
  * ⚠️ **不按引擎 id 解析的档 ⇒ 候选取目录面**（原样，不许被这一刀改掉）。
  * ⚠️ 已注册的 id 若同时在目录面里 ⇒ ⇒ **显示名用目录面那份**（同一个 id
@@ -527,7 +527,7 @@ export function capabilityOptionsByCapability(
      * `localOnDiskIdsByCapability` **逐字同源**。
      *
      * ⚠️ **为什么要有这一层**（2026-12-06 那一刀查出来的）：asr/tts 档的
-     * 目录面本地条目被 [CLOUD_ONLY_UNION_TIERS] 挡掉（端脑按 id 解析 ⇒
+     * 目录面本地条目被 [CLOUD_ONLY_UNION_TIERS] 挡掉（大脑按 id 解析 ⇒
      * 内置目录那套 id 要**注册**了才解析得到）⇒ ⇒ 「已注册面」在产品里
      * 是**空的**（没人设 `NEURON_TTS_RUNTIME`）⇒ ⇒ **下载完的本地模型
      * 一格都进不去** ⇒ ⇒ 用户装了 42 MB 的 `vits-zh-aishell3` 却在下拉
@@ -535,7 +535,7 @@ export function capabilityOptionsByCapability(
      * ⇒ ⇒ 两端不同形）。
      *
      * ⚠️ **判据是「盘上有」**（neuron 目录面 `/v1/models` 的
-     * `available` ＋ 体量）⇒ ⇒ 端脑的懒注册让「盘上有 ⇒ 消费时解析
+     * `available` ＋ 体量）⇒ ⇒ 大脑的懒注册让「盘上有 ⇒ 消费时解析
      * 得到」成立 ⇒ ⇒ 这一层与移动端同一把尺。
      */
     localOnDisk?: Record<string, string[]>;
@@ -545,7 +545,7 @@ export function capabilityOptionsByCapability(
   const registered = info?.registered ?? {};
   const localOnDisk = opts?.localOnDisk ?? {};
   // ⚠️ **注册面 = engine_resolved ∪ `registered` 的键**（2026-11-21）——
-  // 端脑只为 `REGISTRY_BACKED` 那几档下发键 ⇒ ⇒ 键本身就是「这一档有
+  // 大脑只为 `REGISTRY_BACKED` 那几档下发键 ⇒ ⇒ 键本身就是「这一档有
   // 注册表」的声明。旧口径只认 engine_resolved（asr / tts / image_gen）
   // ⇒ ⇒ embedding / rerank 的候选永远合成不出来 ⇒ ⇒ 海马体两档
   // 「契约通了、候选没通」（用户原话：「rerank embedding 模型等等都
@@ -554,24 +554,24 @@ export function capabilityOptionsByCapability(
   const out: Record<string, CapabilityCandidateOption[]> = {};
 
   /**
-   * **这条候选此刻可不可选** —— 判据是端脑那一列 `available`（盘上真有吗）。
+   * **这条候选此刻可不可选** —— 判据是大脑那一列 `available`（盘上真有吗）。
    *
-   * ⚠️ **只管本地那一半**（内置 neuron 目录）—— 云模型不在本机跑 ⇒ 端脑
+   * ⚠️ **只管本地那一半**（内置 neuron 目录）—— 云模型不在本机跑 ⇒ 大脑
    * 那边恒 true ⇒ ⇒ 这一格对云条目**永远放行**。
-   * ⚠️ **undefined ＝ 端脑没给这字段** ⇒ ⇒ **放行**（「判不了」不许被当成
+   * ⚠️ **undefined ＝ 大脑没给这字段** ⇒ ⇒ **放行**（「判不了」不许被当成
    * 「没有」）。
    *
    * ⚠️⚠️ **2026-12-06 用户逐字**：「生成图片的模型我没有下载 mossimage
    * 但是还是能选」⇒ ⇒ 根因就是**这一格没有** ⇒ ⇒ 目录面里「还没下载」的
-   * 本地权重被整档并进下拉 ⇒ ⇒ 选它 ⇒ ⇒ 出图时端脑按 id 去引擎注册表找
+   * 本地权重被整档并进下拉 ⇒ ⇒ 选它 ⇒ ⇒ 出图时大脑按 id 去引擎注册表找
    * ⇒ ⇒ 没下载就没注册 ⇒ ⇒ `ModelNotRegistered`（**存得进去、用不了**）。
    */
   const selectable = (c: CapabilityModelCandidate): boolean =>
     c.cloud || c.available !== false;
 
   for (const [cap, list] of Object.entries(catalog ?? {})) {
-    // ⚠️ **端脑不服务这一档 ⇒ 一律标「此刻用不了」**（2026-11-16）——
-    // 「词表里有」≠「端脑能调」⇒ ⇒ 否则给用户一个必然失败的选项
+    // ⚠️ **大脑不服务这一档 ⇒ 一律标「此刻用不了」**（2026-11-16）——
+    // 「词表里有」≠「大脑能调」⇒ ⇒ 否则给用户一个必然失败的选项
     // （**存得进去、用不了**）。
     const served = isServedCapability(cap, info);
     if (!registeredFace.has(cap)) {
@@ -601,7 +601,7 @@ export function capabilityOptionsByCapability(
       const seen = new Set(options.map((o) => o.id));
       for (const c of list ?? []) {
         if (seen.has(c.id)) continue;
-        // ⚠️ asr/tts 只并**云供应商**条目 —— 内置目录的本地 id 端脑解析
+        // ⚠️ asr/tts 只并**云供应商**条目 —— 内置目录的本地 id 大脑解析
         // 不到（[CLOUD_ONLY_UNION_TIERS]）。image_gen 整档并（原状）。
         if (CLOUD_ONLY_UNION_TIERS.has(cap) && !c.cloud) continue;
         // ⚠️ **没下载的本地权重不许进下拉**（2026-12-06 那一刀）—— 云条目
@@ -646,7 +646,7 @@ export function capabilityOptionsByCapability(
   // ⇒ ⇒ 候选必须取**目录面里 `llm` 那一档**（对话模型那批）⇒ ⇒ 这是
   // **说得出理由**的映射，不是「找不到就随便塞」。
   //
-  // ⚠️ **端脑自己没有翻译端点** —— 服务它的是**颞叶进程** ⇒ ⇒ 端脑的
+  // ⚠️ **大脑自己没有翻译端点** —— 服务它的是**颞叶进程** ⇒ ⇒ 大脑的
   // `served` 里有它（2026-11-22）⇒ ⇒ 候选**可用**（不许标成「此刻用不了」
   // ⇒ ⇒ 那会让用户以为翻译模型选不了＝失败长得像成功）。
   const chatCandidates = catalog?.llm ?? [];
@@ -691,8 +691,8 @@ export function capabilityOptionsByCapability(
 /**
  * **这一条候选「能不能看图」** —— 枕叶那一档的候选口径。
  *
- * ⚠️ **判据的顺序**（2026-11-23）：**形态**（端脑算的，单一真源在 synapse）
- * → ⇒ **模态**（旧端脑没给形态时）→ ⇒ **能力档**（再旧一档的端脑）。
+ * ⚠️ **判据的顺序**（2026-11-23）：**形态**（大脑算的，单一真源在 synapse）
+ * → ⇒ **模态**（旧版大脑没给形态时）→ ⇒ **能力档**（再旧一档的大脑）。
  *
  * ⚠️ **为什么不能只看能力档**（用户原话）：官方文档里逐字写着全模态的那
  * 一族（MiMo v2.6 / Gemini / Qwen-Omni …）能力档**全是 `llm`** ⇒ ⇒ 只看
@@ -707,7 +707,7 @@ export function isVisionCapableOption(option: {
   const shape = (option?.modelClass ?? '').trim().toLowerCase();
   if (shape === 'vlm' || shape === 'vslm') return true;
   if (shape === 'llm' || shape === 'slm') return false;
-  // ⚠️ **形态不知道 ⇒ 看模态**（旧端脑）。
+  // ⚠️ **形态不知道 ⇒ 看模态**（旧版大脑）。
   const modalities = option?.inputModalities ?? [];
   return modalities.some((m) => m === 'image' || m === 'video');
 }
@@ -716,13 +716,13 @@ export function isVisionCapableOption(option: {
  * **当前默认值里，此刻用不了的那几档**（要拿去提醒用户）。
  *
  * ⚠️ 只对**按引擎 id 解析**的档说「用不了」—— 那一档的 id 必须已注册，
- * 否则端脑一调用就报「按那个 id 找不到」⇒ ⇒ **存得进去、用不了**。
+ * 否则大脑一调用就报「按那个 id 找不到」⇒ ⇒ **存得进去、用不了**。
  * ⚠️ **不按引擎 id 解析的档不在这里说**（那是供应商路由的事 ⇒ ⇒ 客户端
- * 没有依据判断 ⇒ ⇒ 不许编）—— **除非端脑明说它不服务那一档**
- * （`served`，2026-11-16 加的 `video_gen` 就是这一格：词表里有、端脑
+ * 没有依据判断 ⇒ ⇒ 不许编）—— **除非大脑明说它不服务那一档**
+ * （`served`，2026-11-16 加的 `video_gen` 就是这一格：词表里有、大脑
  * 整条链没有服务路径 ⇒ ⇒ 这一格**有依据**）。
  * ⚠️ **别把「能用」报成「用不了」**：[CATALOG_RESOLVED_TIERS] 那几档的
- * 目录面 id 端脑也解析得到（走云端代理）⇒ 传了 [catalog] 就一并放行。
+ * 目录面 id 大脑也解析得到（走云端代理）⇒ 传了 [catalog] 就一并放行。
  */
 export function unusableCapabilityDefaults(
   defaults: Record<string, string>,
@@ -739,8 +739,8 @@ export function unusableCapabilityDefaults(
   for (const [cap, modelId] of Object.entries(defaults ?? {})) {
     const id = (modelId ?? '').trim();
     if (!id) continue;
-    // ⚠️ **端脑不服务这一档** ⇒ ⇒ 配了也跑不起来（不论它是不是按引擎 id
-    // 解析的档）⇒ ⇒ 要报出来（这一格**有依据**：端脑自己说的）。
+    // ⚠️ **大脑不服务这一档** ⇒ ⇒ 配了也跑不起来（不论它是不是按引擎 id
+    // 解析的档）⇒ ⇒ 要报出来（这一格**有依据**：大脑自己说的）。
     if (!isServedCapability(cap, info)) {
       out.push({ capability: cap, modelId: id });
       continue;
@@ -754,7 +754,7 @@ export function unusableCapabilityDefaults(
         (c) =>
           c.id === id &&
           // ⚠️ asr/tts 的目录面放行只对**云供应商**的 id 成立（内置目录的
-          // 本地 id 端脑解析不到 ⇒ 照旧要报）。
+          // 本地 id 大脑解析不到 ⇒ 照旧要报）。
           (!CLOUD_ONLY_UNION_TIERS.has(cap) || c.cloud),
       )
     ) {
@@ -797,13 +797,13 @@ export interface SnapshotWriteResult {
 /**
  * 写 durable 副本。
  *
- * ⚠️ **返回「存没存住」，不许静默吞掉** —— 端脑那份是权威、本地这份只是
+ * ⚠️ **返回「存没存住」，不许静默吞掉** —— 大脑那份是权威、本地这份只是
  * 「重启后重下发」的缓存 ⇒ ⇒ 写进不去**不等于**这次设置没生效 ⇒ ⇒ 但界面
  * **必须说真话**（「已下发到大脑，但本地副本没存住 ⇒ 重启后这一档会回到
  * 默认」）⇒ ⇒ 否则用户以为「持久了」，重启一次设置全丢 ⇒ ⇒ **失败长得像
  * 成功**。
  *
- * ⚠️ **不抛错** —— 端脑那边已经写成功了 ⇒ ⇒ 抛错会把「**已经生效**」说
+ * ⚠️ **不抛错** —— 大脑那边已经写成功了 ⇒ ⇒ 抛错会把「**已经生效**」说
  * 成「全失败」⇒ ⇒ 调用方会重试（白重发一遍）⇒ ⇒ 那是另一种撒谎。
  */
 export function writeCapabilityDefaultsSnapshot(

@@ -14,7 +14,7 @@ import { desktopNav } from '../../navigation/nav.g';
  *
  * 用户逐字：「现在的模式不再需要 webrtc 了吧 都是 http 了」⇒ ⇒ 桌面端那条
  * **另起一间的语音页**（VoicePage.tsx，整页挂在 companionModeStore 上 ⇒ ⇒
- * 走 WebRTC 的 `/api/sessions/{id}/ws` ⇒ ⇒ **端脑没有这条路由** ⇒ ⇒ 死的）
+ * 走 WebRTC 的 `/api/sessions/{id}/ws` ⇒ ⇒ **大脑没有这条路由** ⇒ ⇒ 死的）
  * 整条拆掉 ⇒ ⇒ `/voice` **不再是另一个页面**，而是**对话页的长对话态**
  * ⇒ ⇒ 与移动端 2026-11-16 同款（那一刀删的是不记记忆的 VoiceConversationScreen）。
  *

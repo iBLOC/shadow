@@ -5,14 +5,14 @@
  *
  * ## 为什么要有这一刀
  *
- * ⚠️ 端脑对「这台大脑一个 ASR 引擎都没注册」回的是 **503** ＋
+ * ⚠️ 大脑对「这台大脑一个 ASR 引擎都没注册」回的是 **503** ＋
  * `NoRegisteredModel: register at least one ASR model`
  * ⇒ ⇒ 旧版桌面端把**原始 JSON 整段**甩给用户
  * （`encephalon 503: {"error":{"code":5002,...}}`）
  * ⇒ ⇒ 一个**配置缺口**长成了**服务故障**
  * ⇒ ⇒ 用户会去查网络／端口／钥匙 ⇒ ⇒ 真因在「这台大脑还没装语音识别引擎」。
  *
- * ⚠️ **判据靠错误体的字形，不靠状态码** —— 端脑对「没装引擎」回 503、
+ * ⚠️ **判据靠错误体的字形，不靠状态码** —— 大脑对「没装引擎」回 503、
  * 对「配了但那枚还没注册」也回 503、对「显式 id 不认识」回 400
  * ⇒ ⇒ 状态码**分不开**这三族 ⇒ ⇒ 必须按体里的形状判。
  */
@@ -23,19 +23,19 @@ export type AsrFailureKind =
   | 'modelNotRegistered'
   | 'failed';
 
-/** **归因 ＋ 端脑原话**（原话是证据，不许被重包掉）。 */
+/** **归因 ＋ 大脑原话**（原话是证据，不许被重包掉）。 */
 export interface AsrFailure {
   kind: AsrFailureKind;
-  /** 端脑回的**状态码**（带着走：界面那句话要写「HTTP 几」）。 */
+  /** 大脑回的**状态码**（带着走：界面那句话要写「HTTP 几」）。 */
   status: number;
-  /** 端脑的**原话**（截断到 `DETAIL_LIMIT`）。 */
+  /** 大脑的**原话**（截断到 `DETAIL_LIMIT`）。 */
   detail: string;
 }
 
-/** 端脑原话的**上限**（太长的体只留前面这一段）。 */
+/** 大脑原话的**上限**（太长的体只留前面这一段）。 */
 const DETAIL_LIMIT = 160;
 
-/** 把端脑的体压成**一行**（日志/横幅里不许糊一整段换行）。 */
+/** 把大脑的体压成**一行**（日志/横幅里不许糊一整段换行）。 */
 function excerpt(body: string): string {
   const oneLine = body.replace(/\s+/g, ' ').trim();
   return oneLine.length <= DETAIL_LIMIT
@@ -44,7 +44,7 @@ function excerpt(body: string): string {
 }
 
 /**
- * **纯函数**：把端脑的失败回包归成三类。
+ * **纯函数**：把大脑的失败回包归成三类。
  *
  * ⚠️ **判据字形与移动端那份逐字同源**
  * （`shadow-mobile/lib/asr_engine.dart` 的 `classifyAsrFailure`）
@@ -105,7 +105,7 @@ export function asrFailureText(failure: AsrTranscribeError, t: unknown): string 
     key: string,
     opts?: Record<string, unknown>,
   ) => string;
-  // ⚠️ **端脑原话不进界面**（用户逐字：「这个提示太丑了」）⇒ ⇒ 它只进
+  // ⚠️ **大脑原话不进界面**（用户逐字：「这个提示太丑了」）⇒ ⇒ 它只进
   // 控制台 ⇒ ⇒ 证据不丢，界面干净。
   console.warn(
     `[asr] ${failure.kind} (HTTP ${failure.status}): ${failure.detail}`,

@@ -29,7 +29,7 @@ function formatBytes(bytes: number): string {
  * 两样）。与移动端 NeuronDownloadSheet **同一数据源** ⇒ 两端看到的目录一致。
  *
  * ⚠️ 与 GGUF 那张卡（`modelDownloadService`，浏览器 IndexedDB 那条路）是
- * **两套互不相干的下载**：这边走端脑的 `/v1/models/pull`（**服务端**拉权重
+ * **两套互不相干的下载**：这边走大脑的 `/v1/models/pull`（**服务端**拉权重
  * 进 `$NEURON_MODEL_DIRS`）⇒ 多文件的 candle 仓库（如 moss-image ~27GB）
  * 也装得下；GGUF 那套装不下 ⇒ 不许混用。
  */
@@ -193,7 +193,7 @@ export function entryForPullJob(
 }
 
 /**
- * **下载完的 ASR 模型 ⇒ ⇒ 自动注册**（真机读数：端脑的注册面
+ * **下载完的 ASR 模型 ⇒ ⇒ 自动注册**（真机读数：大脑的注册面
  * `POST /api/encephalon/neuron/admin/model` ⇒
  * `engine=candle|whisper` ⇒ ⇒ **200**；`sherpa`／`tract` 那一族
  * ⇒ ⇒ **500「Invalid ASR engine」**）。
@@ -258,7 +258,7 @@ export function NeuronCatalogSection() {
       setJobs(next);
       jobsRef.current = next;
       // ⚠️ **下载成功 ⇒ ⇒ 自动注册那枚引擎** —— 「添加自持模型」这条出口
-      // 自己把注册接上（用户不用知道「注册」这一手）；真机读数：端脑的
+      // 自己把注册接上（用户不用知道「注册」这一手）；真机读数：大脑的
       // 注册面 ⇒ ⇒ `engine=candle|whisper` ⇒ ⇒ **200**（真进 neuron's
       // ASR registry ⇒ ⇒ 转写错误从「没装引擎」前进到「引擎找不到权重」
       // 那一层）。

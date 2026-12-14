@@ -78,7 +78,7 @@ class _TaskDetailDialogState extends ConsumerState<TaskDetailDialog>
     }
   }
 
-  /// 确认任务（端脑的核心动作）。
+  /// 确认任务（大脑的核心动作）。
   Future<void> _confirm() async {
     try {
       await ref.read(tasksNotifierProvider.notifier).confirmTask(widget.task.id);
@@ -283,9 +283,9 @@ class _TaskDetailDialogState extends ConsumerState<TaskDetailDialog>
     );
   }
 
-  /// 确认点 —— 端脑在创建任务时生成的一组「需要确认的事」。
+  /// 确认点 —— 大脑在创建任务时生成的一组「需要确认的事」。
   ///
-  /// 端脑任务**没有子步骤**（那是海马体 `TaskRecord.steps` 的概念），
+  /// 大脑任务**没有子步骤**（那是海马体 `TaskRecord.steps` 的概念），
   /// 对应的就是这一组确认点。
   Widget _buildConfirmationPoints(List<String> points) {
     final l10n = AppLocalizations.of(context)!;
@@ -338,7 +338,7 @@ class _TaskDetailDialogState extends ConsumerState<TaskDetailDialog>
             onPressed: _delete,
           ),
           const SizedBox(width: 8),
-          // 「确认」是端脑任务的核心动作 —— 只有确认过的任务才会被调度。
+          // 「确认」是大脑任务的核心动作 —— 只有确认过的任务才会被调度。
           // 服务端只允许确认 `Pending` 的任务，别的状态会回 400 ⇒ 按钮
           // 只在「待确认」时露出来。
           if (task.status == TaskBoardColumn.backlog && !task.confirmed) ...[
@@ -480,7 +480,7 @@ class _InfoRow extends StatelessWidget {
   }
 }
 
-/// 确认点 —— 端脑在创建任务时生成的一组「需要确认的事」。
+/// 确认点 —— 大脑在创建任务时生成的一组「需要确认的事」。
 class _ConfirmationPointRow extends StatelessWidget {
   final int index;
   final String text;

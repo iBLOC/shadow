@@ -63,8 +63,38 @@ import { fileURLToPath } from 'node:url';
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PAGE = join(REPO, 'landing', 'index.html');
 
+/**
+ * **P12 架构图不许把已废除的那层画成一层** —— 端脑这一层已于 2026-12-12
+ * 废除并并入大脑仓 ⇒ ⇒ 落地页的架构图里**不许**再有一层叫「端脑」。
+ *
+ * ⚠️ **判据锚在「那一层的标题」上**（第一个 span 之前的部分）⇒ ⇒
+ *   「大脑」那一层的**括注**里提到端脑（那是措辞 ⇒ ⇒ 归 B3 文案批次）
+ *   **不算**「把已废除的那层画成一层」⇒ ⇒ 两件事不混在一起。
+ */
+export const ARCH_LAYER_LABEL_RE = /<p class="arch-layer-label"[^>]*>([\s\S]*?)<\/p>/g;
+
+/** 架构图那一层的标题（第一个 span 之前的部分 ⇒ ⇒ 去掉标签、trim）。 */
+export function archLayerTitle(labelHtml) {
+  const m = String(labelHtml || '').match(/<span[^>]*>/);
+  const cut = m ? String(labelHtml).slice(0, m.index) : String(labelHtml);
+  return cut.replace(/<[^>]+>/g, '').trim();
+}
+
+/**
+ * **P12 的豁免表** —— 标题**逐字相等**才放行 ⇒ ⇒ 新加的一层照样判红。
+ * ⚠️ **到期条件**：B3 用户可见文案批次完成后删掉这条 ⇒ ⇒ 那一格自己会红。
+ */
+export const ARCH_LAYER_EXEMPTIONS = [
+  {
+    id: 'endbrain-layer-pending-b3',
+    title: '端脑 / Telencephalon',
+    why: '端脑这一层已于 2026-12-12 废除并入大脑仓 ⇒ ⇒ 这一行是落地页的用户可见文案 ⇒ ⇒ 归 B3 文案批次',
+    until: 'B3 用户可见文案批次完成后删掉这条豁免',
+  },
+];
+
 /** 判据族数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 11;
+export const RULE_COUNT = 12;
 
 /**
  * **P1 禁语清单** —— 逐字不许出现。
@@ -352,6 +382,17 @@ export function judge(html, claims = COMMITABLE_CLAIMS) {
     }
   }
 
+  // P12 架构图那一层：不许再把已废除的「端脑」画成一层
+  counts['p12:arch-layers'] = 0;
+  for (const m of html.matchAll(ARCH_LAYER_LABEL_RE)) {
+    counts['p12:arch-layers'] += 1;
+    const title = archLayerTitle(m[1]);
+    if (!/端脑|Telencephalon/i.test(title)) continue;
+    const exempt = ARCH_LAYER_EXEMPTIONS.find((e) => e.title === title);
+    if (exempt) continue;
+    violations.push({ rule: 'P12', kind: 'retired-arch-layer', label: title });
+  }
+
   return { violations, counts };
 }
 
@@ -460,6 +501,20 @@ export function selfTest() {
       .replace(/<tr data-evidence="flow-learner">[\s\S]*?<\/tr>\n?/, '');
     const v = judge(html).violations;
     return v.some((x) => x.rule === 'P11') && !v.some((x) => x.rule === 'P3' || x.rule === 'P9' || x.rule === 'P10');
+  });
+
+  // ⚠️ **P12 的三条** —— 「端脑」不许再被画成架构图的一层。
+  add('负控 P12：架构图里有一层叫「端脑」⇒ 判红', () => {
+    const html = clean.replace('</body>', '<p class="arch-layer-label">端脑 / Telencephalon v2</p></body>');
+    return judge(html).violations.some((v) => v.rule === 'P12');
+  });
+  add('正控 P12：豁免表登记的那一层 ⇒ 不判红', () => {
+    const html = clean.replace('</body>', '<p class="arch-layer-label">' + ARCH_LAYER_EXEMPTIONS[0].title + '</p></body>');
+    return !judge(html).violations.some((v) => v.rule === 'P12');
+  });
+  add('正控 P12：架构图里没有「端脑」⇒ 不判红', () => {
+    const html = clean.replace('</body>', '<p class="arch-layer-label">大脑 / Encephalon</p></body>');
+    return !judge(html).violations.some((v) => v.rule === 'P12');
   });
 
   let passed = 0;

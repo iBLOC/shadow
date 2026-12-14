@@ -148,11 +148,11 @@ class _ModelManagementScreenState extends ConsumerState<ModelManagementScreen> {
         elevation: 0,
         title: Text(l10n.modelsLocal),
         actions: <Widget>[
-          // 本机模型评估（**端脑档**）—— 盘上有什么问端脑，再走端脑真发一次，
+          // 本机模型评估（**大脑档**）—— 盘上有什么问大脑，再走大脑真发一次，
           // 测「这台设备上它多快」⇒ ⇒ 画像喂 recommend-model.mjs。
           //
           // ⚠️ 2026-12-07：这一枚**曾经**还并着「MNN 档」（宿主自拼
-          // 「模型 × 后端」矩阵）⇒ ⇒ 宿主侧 MNN 直连链整条退役后，**只留端脑档**
+          // 「模型 × 后端」矩阵）⇒ ⇒ 宿主侧 MNN 直连链整条退役后，**只留大脑档**
           // ⇒ ⇒ 逐后端 × 加速开关的测量归 benchmark 那条线（走 neuron 的 pin 入口）。
           IconButton(
             icon: const Icon(Icons.speed),
@@ -583,7 +583,7 @@ class _ErrorView extends ConsumerWidget {
 ///   - `isLitertReady` **恒为假** ⇒ 那根条**永远**显示「引擎未运行」；
 ///   - `currentAgent` / `ChatMode` 这两个字段本身都不存在了。
 ///
-/// 现在显示的是**真正在跑的那个东西** —— 嵌入式大脑（端脑面 + 推理）。
+/// 现在显示的是**真正在跑的那个东西** —— 嵌入式大脑（脑面 + 推理）。
 /// 它是移动端唯一的推理来源，状态条得说实话。
 class _BrainStatusBar extends ConsumerWidget {
   const _BrainStatusBar();

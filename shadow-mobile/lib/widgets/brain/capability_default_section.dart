@@ -13,27 +13,27 @@ import '../models/capability_labels.dart';
 /// ## 为什么要有这一段
 ///
 /// ⚠️ 以前「默认模型」只有**一个**槽（文本）⇒ ⇒ 「语音识别用哪个模型」
-/// 「语音合成用哪个模型」这件事**界面上没人管** ⇒ ⇒ 端脑只能拿「第一个
+/// 「语音合成用哪个模型」这件事**界面上没人管** ⇒ ⇒ 大脑只能拿「第一个
 /// 注册的引擎」⇒ ⇒ 用户选的语音模型**根本没人用**（失败长得像成功）。
 ///
-/// 现在每一类能力各有一个默认模型（端脑的 `Capability` 词表是单一真源）
-/// ⇒ ⇒ 界面照端脑给的词表渲染，不自己造词。
+/// 现在每一类能力各有一个默认模型（大脑的 `Capability` 词表是单一真源）
+/// ⇒ ⇒ 界面照大脑给的词表渲染，不自己造词。
 ///
 /// ## 只给「选了真有用」的档
 ///
-/// ⚠️ 端脑词表里**不是每一档都有读者**（见 [consumedCapabilityTiers]）：
+/// ⚠️ 大脑词表里**不是每一档都有读者**（见 [consumedCapabilityTiers]）：
 /// - 对话档（llm）走路由面 ⇒ ⇒ 在卡片顶上那一行，**不在这里**（以前这里
 ///   也画了一行「文本」⇒ ⇒ 同一页两个文本模型入口、只有一个生效）；
-/// - 端脑不读的档（向量 / 重排 / …）⇒ ⇒ 不给下拉，只说一句「暂时没得选」。
+/// - 大脑不读的档（向量 / 重排 / …）⇒ ⇒ 不给下拉，只说一句「暂时没得选」。
 ///
 /// ## 写路径
 ///
-/// ⚠️ **先下发端脑、成功了才落本地** —— 反过来做的话，端脑拒了（比如那个
+/// ⚠️ **先下发大脑、成功了才落本地** —— 反过来做的话，大脑拒了（比如那个
 /// 模型 id 没注册）而本地已经记下 ⇒ ⇒ 界面显示「已设置」⇒ ⇒ 实际没生效
 /// ⇒ ⇒ 失败长得像成功。
 ///
-/// ⚠️ 下发的是**整份**（端脑那一面是整份替换）⇒ ⇒ 所以要把本地副本与
-/// 端脑当前值**合并**后再发，否则会把端脑那边已有的档位抹掉。
+/// ⚠️ 下发的是**整份**（大脑那一面是整份替换）⇒ ⇒ 所以要把本地副本与
+/// 大脑当前值**合并**后再发，否则会把大脑那边已有的档位抹掉。
 class CapabilityDefaultSection extends ConsumerWidget {
   const CapabilityDefaultSection({super.key});
 
@@ -52,10 +52,10 @@ class CapabilityDefaultSection extends ConsumerWidget {
         padding: EdgeInsets.all(12),
         child: Center(child: CircularProgressIndicator()),
       ),
-      // 读不到端脑 ⇒ 说真话（端脑没起 / 钥匙不对 / 地址不对），
+      // 读不到大脑 ⇒ 说真话（大脑没起 / 钥匙不对 / 地址不对），
       // 不画成「没有这一档」。
       //
-      // ⚠️ **直接显示端脑的原话**（不套一层「错误详情」模板）⇒ ⇒
+      // ⚠️ **直接显示大脑的原话**（不套一层「错误详情」模板）⇒ ⇒
       // 排查时能看到**它到底说了什么**（404 / 403 / 连接失败）。
       error: (_, e) => Text(
         e.toString(),
@@ -74,9 +74,9 @@ class CapabilityDefaultSection extends ConsumerWidget {
             style: Theme.of(context).textTheme.bodySmall,
           );
         }
-        // ⚠️ **判据是端脑说的「全局默认有人读」那份清单**（2026-11-22）——
+        // ⚠️ **判据是大脑说的「全局默认有人读」那份清单**（2026-11-22）——
         // ⇒ ⇒ 视频生成与翻译那两档**真的有下拉**了（用户原话：「全局视频
-        // 模型 翻译模型 也需要支持配置」）⇒ ⇒ 而它们**确实有人读**（端脑的
+        // 模型 翻译模型 也需要支持配置」）⇒ ⇒ 而它们**确实有人读**（大脑的
         // videos 门面 ＋ 颞叶的翻译档）⇒ ⇒ 不是「给了个没人用的下拉」。
         final tiers = consumedCapabilityTiers(
           view.capabilities,
@@ -107,10 +107,10 @@ class CapabilityDefaultSection extends ConsumerWidget {
           served: view.served,
         );
         // ⚠️ **「用不了」有两种原因**（2026-11-16）—— 分开说，不许混成一句：
-        // ① 端脑**不服务**这一档（词表里有、背后没有调用入口 ⇒ 视频那一档）；
-        // ② 端脑服务这一档、但那个模型 id **还没注册**。
+        // ① 大脑**不服务**这一档（词表里有、背后没有调用入口 ⇒ 视频那一档）；
+        // ② 大脑服务这一档、但那个模型 id **还没注册**。
         // ⇒ ⇒ 混成一句 ⇒ 用户以为「注册一下引擎就好了」⇒ ⇒ 对视频那一档来说
-        // 那是不可能的（端脑整条链没有视频生成端点）。
+        // 那是不可能的（大脑整条链没有视频生成端点）。
         final unserved = unusable
             .where((u) => !isServedCapability(u.capability, view.served))
             .toList();
@@ -155,9 +155,9 @@ class CapabilityDefaultSection extends ConsumerWidget {
             for (final cap in tiers)
               _CapabilityRow(
                 capability: cap,
-                // ⚠️ 端脑是**当前值的真源**；端脑刚重启（运行态槽清空）
+                // ⚠️ 大脑是**当前值的真源**；大脑刚重启（运行态槽清空）
                 // 而本地还留着 durable 副本时 ⇒ ⇒ 显示本地的值，
-                // 但**不假装它已经在端脑生效**（下发在保存时做）。
+                // 但**不假装它已经在大脑生效**（下发在保存时做）。
                 current: defaults[cap] ?? local[cap],
                 candidates: candidates[cap] ?? const [],
               ),
@@ -170,7 +170,7 @@ class CapabilityDefaultSection extends ConsumerWidget {
               voicesByModel: view.voices,
               currentVoice: defaultsAsync.valueOrNull?.ttsVoice,
             ),
-            // ⚠️ 端脑不读的档 ⇒ ⇒ **说出来**，不是悄悄藏掉（用户会找
+            // ⚠️ 大脑不读的档 ⇒ ⇒ **说出来**，不是悄悄藏掉（用户会找
             // 「向量模型去哪了」）⇒ ⇒ 也不给下拉（选了没人用）。
             if (notRead.isNotEmpty)
               Text(
@@ -251,13 +251,13 @@ class _CapabilityRow extends ConsumerWidget {
     );
   }
 
-  /// 下发这一档 —— **先端脑、后本地**。
+  /// 下发这一档 —— **先大脑、后本地**。
   Future<void> _apply(BuildContext context, WidgetRef ref, String? id) async {
     final l10n = AppLocalizations.of(context)!;
     final client = ref.read(encephalonClientProvider);
     final messenger = ScaffoldMessenger.of(context);
 
-    // ⚠️ 整份替换 ⇒ ⇒ 基线 = 本地副本 ∪ 端脑当前值（别把另一边的抹掉）。
+    // ⚠️ 整份替换 ⇒ ⇒ 基线 = 本地副本 ∪ 大脑当前值（别把另一边的抹掉）。
     final local = ref.read(brainModelSourceProvider).capabilityDefaults;
     // ⚠️ **基线取大脑面那份**（默认模型的唯一真源）—— 不是能力目录那份。
     final view = ref.read(brainModelDefaultsProvider).valueOrNull;
@@ -271,7 +271,7 @@ class _CapabilityRow extends ConsumerWidget {
 
     try {
       await client.setCapabilityDefaults(next);
-      // ⚠️ 端脑收下了才落本地（顺序反了就会出现「界面说已设置、实际没有」）。
+      // ⚠️ 大脑收下了才落本地（顺序反了就会出现「界面说已设置、实际没有」）。
       final persisted = await ref
           .read(brainModelSourceProvider.notifier)
           .setCapabilityDefault(capability, trimmed.isEmpty ? null : trimmed);
@@ -284,14 +284,14 @@ class _CapabilityRow extends ConsumerWidget {
           content: Text(
             persisted
                 ? l10n.encephalonModelSourceApplied
-                // ⚠️ **本地副本没存住 ⇒ 要说清** —— 端脑那份已经是权威了，
+                // ⚠️ **本地副本没存住 ⇒ 要说清** —— 大脑那份已经是权威了，
                 // 但「重启后这一档会回到默认」必须让用户知道。
                 : l10n.capabilityDefaultsAppliedButNotCached,
           ),
         ),
       );
     } catch (e) {
-      // ⚠️ **说真话**：把端脑的原话带出来（它会说清是「键不认识」还是
+      // ⚠️ **说真话**：把大脑的原话带出来（它会说清是「键不认识」还是
       // 「模型没注册」）⇒ ⇒ 不许只弹一句「失败」。
       if (!context.mounted) return;
       ErrorReporter.notifyMessenger(
@@ -308,7 +308,7 @@ class _CapabilityRow extends ConsumerWidget {
 ///
 /// ⚠️ 音色**不是**能力档（不进 defaults 那张表）⇒ ⇒ 写大脑面的第三格
 /// `tts_voice`（三态：这里永远「出现」——选空串＝显式 null＝清空回落
-/// 族默认；选一枚＝替换）。端脑 voice 面继承这一格 ⇒ ⇒ 合成时不必每次递。
+/// 族默认；选一枚＝替换）。大脑 voice 面继承这一格 ⇒ ⇒ 合成时不必每次递。
 ///
 /// ⚠️ **没有清单不画空下拉**（选了没人用＝失败长得像成功）⇒ ⇒ 一句状态话。
 /// ⚠️ **换了 tts 模型、现音色不在新清单** ⇒ ⇒ 明说 ＋ 保留显示（不静默

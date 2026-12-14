@@ -1,7 +1,7 @@
 /**
- * AG-UI 1.0 的 wire 形状 —— **只认端脑真发的那几种**。
+ * AG-UI 1.0 的 wire 形状 —— **只认大脑真发的那几种**。
  *
- * ⚠️ 形状逐字对着端脑 `src/api/shadow/agui.rs` 的翻译表 ⇒ ⇒ 改那边就要改这边
+ * ⚠️ 形状逐字对着大脑 `src/api/shadow/agui.rs` 的翻译表 ⇒ ⇒ 改那边就要改这边
  * （跨端对账的两份：桌面端这里 ＋ 移动端 `lib/agui/agui_events.dart`）。
  *
  * ⚠️ **官方没有 React 组件包**（`@ag-ui/react` / `ag-ui` 在 npm 上 404）⇒ ⇒ 这一层
@@ -16,7 +16,7 @@ export interface AguiRunStarted {
   threadId: string;
   runId: string;
   timestamp?: number;
-  /** 1.0 producer 必须声明的协议版本（端脑填 `"1.0"`）。 */
+  /** 1.0 producer 必须声明的协议版本（大脑填 `"1.0"`）。 */
   protocolVersion?: string;
 }
 
@@ -109,9 +109,9 @@ export interface AguiActivityRecord {
   replace?: boolean;
 }
 
-/** 端脑发的 CUSTOM 名字（**逐字**对着端脑 `agui.rs` 里那四处 `custom(...)` 调用）。 */
+/** 大脑发的 CUSTOM 名字（**逐字**对着大脑 `agui.rs` 里那四处 `custom(...)` 调用）。 */
 export const AGUI_CUSTOM_NAMES = {
-  /** lobe 本地工具的结果（**不是** AG-UI 的 TOOL_CALL_RESULT —— 端脑刻意不发那个）。 */
+  /** lobe 本地工具的结果（**不是** AG-UI 的 TOOL_CALL_RESULT —— 大脑刻意不发那个）。 */
   toolResult: 'encephalon_tool_result',
   step: 'step',
   route: 'route',
@@ -146,7 +146,7 @@ export type AguiKnownEvent =
 
 export type AguiEvent = AguiKnownEvent | AguiUnknownEvent;
 
-/** 认得的事件类型（**逐字**对着端脑 `agui.rs` 的翻译表）。 */
+/** 认得的事件类型（**逐字**对着大脑 `agui.rs` 的翻译表）。 */
 export const AGUI_KNOWN_EVENT_TYPES = [
   'RUN_STARTED',
   'TEXT_MESSAGE_START',
@@ -161,13 +161,13 @@ export const AGUI_KNOWN_EVENT_TYPES = [
   'CUSTOM',
 ] as const;
 
-// ---- 请求面（端脑 `RunAgentInputLite`）------------------------------------
+// ---- 请求面（大脑 `RunAgentInputLite`）------------------------------------
 
 /**
  * 多模态 part 的 `source` —— AG-UI 规范形状。
  *
- * ⚠️ `data` = **内联 base64**（规范要求 `mimeType`）⇒ ⇒ 端脑直接收，不下载。
- * ⚠️ `url` = 规范允许 HTTP(S) **或 data URL** ⇒ ⇒ 但端脑**不去拉远程 URL**
+ * ⚠️ `data` = **内联 base64**（规范要求 `mimeType`）⇒ ⇒ 大脑直接收，不下载。
+ * ⚠️ `url` = 规范允许 HTTP(S) **或 data URL** ⇒ ⇒ 但大脑**不去拉远程 URL**
  * ⇒ ⇒ 远程 URL 会**响亮地拒**（400，说清「请内联」）⇒ ⇒ 客户端**必须内联字节**。
  */
 export interface AguiSource {
@@ -187,7 +187,7 @@ export interface AguiBinaryPart {
   /**
    * 客户端事实（可选）—— 目前放 `artifactId`（资料库引用）与 `filename`。
    *
-   * ⚠️ 端脑**不靠它读字节**（字节在 `source.value` 里）；它只把
+   * ⚠️ 大脑**不靠它读字节**（字节在 `source.value` 里）；它只把
    * `metadata.artifactId` 落进会话轮 ⇒ ⇒ 重开时客户端按引用重画。
    */
   metadata?: Record<string, unknown>;
@@ -198,13 +198,13 @@ export type AguiContentPart = AguiTextPart | AguiBinaryPart;
 export interface AguiMessage {
   role: 'user' | 'assistant' | 'tool';
   content: string | AguiContentPart[];
-  /** 工具结果消息要带它 —— 端脑按它把结果配回那次调用（缺了就认不出是哪一次）。 */
+  /** 工具结果消息要带它 —— 大脑按它把结果配回那次调用（缺了就认不出是哪一次）。 */
   toolCallId?: string;
   /**
-   * 工具**失败**的原因 —— 端脑那边「`error` 在场 ⇒ ⇒ 状态就是 failed」。
+   * 工具**失败**的原因 —— 大脑那边「`error` 在场 ⇒ ⇒ 状态就是 failed」。
    *
    * ⚠️ 失败**不许**长得像成功 ⇒ ⇒ 工具失败必须把这个字段带上，
-   * 不能只把失败原因塞进 `content`（那样端脑会当成成功的结果）。
+   * 不能只把失败原因塞进 `content`（那样大脑会当成成功的结果）。
    */
   error?: string;
 }

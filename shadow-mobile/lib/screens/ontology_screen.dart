@@ -10,9 +10,9 @@ import '../services/error_reporter.dart';
 import '../services/ontology_client.dart';
 import '../services/prefrontal_client.dart';
 
-/// 本体客户端 —— 跟记忆面**同一个端脑地址、同一套门闩**。
+/// 本体客户端 —— 跟记忆面**同一个大脑地址、同一套门闩**。
 ///
-/// ⚠️ 为什么每次都**现读**地址与钥匙：端脑起来之后宿主会把影子锁递进来
+/// ⚠️ 为什么每次都**现读**地址与钥匙：大脑起来之后宿主会把影子锁递进来
 /// ⇒ ⇒ 存一份拷贝 ⇒ ⇒ 用的是**旧钥匙** ⇒ ⇒ 401 ⇒ ⇒ 失败长得像成功。
 final ontologyClientProvider = Provider<OntologyClient>((ref) {
   return OntologyClient(endpoint: ref.watch(prefrontalClientProvider));
@@ -742,7 +742,7 @@ final ontologyNotifierProvider =
 ///
 /// ## 走哪条路
 ///
-/// ⇒ ⇒ 端脑 `/hippocampus/api/ontology/*`（透传到海马体）⇒ ⇒ 见
+/// ⇒ ⇒ 大脑 `/hippocampus/api/ontology/*`（透传到海马体）⇒ ⇒ 见
 /// `services/ontology_client.dart`（门闩 ＋ 端点契约都在那儿）。
 class OntologyScreen extends ConsumerWidget {
   const OntologyScreen({super.key});

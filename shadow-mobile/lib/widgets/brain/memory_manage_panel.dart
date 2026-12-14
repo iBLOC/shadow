@@ -132,7 +132,7 @@ class _MemoryManagePanelState extends ConsumerState<MemoryManagePanel> {
     }
   }
 
-  /// 搜索（**防抖** —— 一次按键一次请求会把端脑打满）。
+  /// 搜索（**防抖** —— 一次按键一次请求会把大脑打满）。
   void _onQueryChanged(String value) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 350), () {

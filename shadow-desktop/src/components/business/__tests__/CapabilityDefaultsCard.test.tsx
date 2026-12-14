@@ -19,29 +19,29 @@ afterEach(() => {
 
 // ⚠️ 全局 setup 把 `react-i18next` 的 `t` 做成**键透传** ⇒ 断言里用的是键名。
 
-// ⚠️ **十一档**（2026-11-17 视频第 10 档 ＋ 翻译那一档）—— 端脑词表
-// 11 档了 ⇒ ⇒ 假数据必须跟端脑**同一份** ⇒ ⇒ 否则这张卡在测一个**不存在的端脑**。
+// ⚠️ **十一档**（2026-11-17 视频第 10 档 ＋ 翻译那一档）—— 大脑词表
+// 11 档了 ⇒ ⇒ 假数据必须跟大脑**同一份** ⇒ ⇒ 否则这张卡在测一个**不存在的大脑**。
 const ELEVEN_CAPS = ['llm', 'asr', 'tts', 'vad', 'rerank', 'embedding', 'vision', 'forecast', 'image_gen', 'video_gen', 'translation'];
 
 /**
- * ⚠️ **端脑说「全局默认有人读」的那几档**（2026-11-22 起端脑 capability-catalog
+ * ⚠️ **大脑说「全局默认有人读」的那几档**（2026-11-22 起大脑 capability-catalog
  * 一直带着这一列）⇒ ⇒ **单一真源** ⇒ ⇒ 客户端据此决定**给不给那一档下拉**。
  *
- * ⚠️ **这就是端脑在真机上发的那一份**（设备 SM-F946U 实测：asr／tts／image_gen／
+ * ⚠️ **这就是大脑在真机上发的那一份**（设备 SM-F946U 实测：asr／tts／image_gen／
  * video_gen／translation／rerank／embedding —— **七档**）⇒ ⇒ 夹具抄线上。
  */
 const GLOBAL_DEFAULT_CONSUMED = ['asr', 'tts', 'image_gen', 'video_gen', 'translation', 'rerank', 'embedding'];
 
 /**
- * 端脑**服务**的那几档（`served`）—— 端脑说了算。
+ * 大脑**服务**的那几档（`served`）—— 大脑说了算。
  *
- * ⚠️ **不含** `vad` / `video_gen`（词表里有、端脑整条链没有服务路径）
+ * ⚠️ **不含** `vad` / `video_gen`（词表里有、大脑整条链没有服务路径）
  * ⇒ ⇒ 那两档的候选必须标成「此刻用不了」。
  */
 const SERVED_CAPS = ['llm', 'asr', 'tts', 'rerank', 'embedding', 'vision', 'forecast', 'image_gen'];
 
 /**
- * ⚠️⚠️ **两处 mock 分开**（2026-11-20）—— 能力目录在**端脑**面、当前默认
+ * ⚠️⚠️ **两处 mock 分开**（2026-11-20）—— 能力目录在**大脑**面、当前默认
  * 值在**大脑面**（用户裁决：「所有的默认模型都在大脑配置所有的种类」）⇒ ⇒
  * 混成一处 mock ⇒ ⇒ 测不出「客户端读错面」这一族（失败长得像成功）。
  */
@@ -51,9 +51,9 @@ function defaultsView(voices?: Record<string, string[]>): CapabilityDefaultsView
     engine_resolved: ['asr', 'tts', 'image_gen'],
     registered: { asr: [], tts: [], image_gen: [] },
     served: SERVED_CAPS,
-    // ⚠️ **端脑那份「全局默认有人读」的名单**（线上一直带着这一列）。
+    // ⚠️ **大脑那份「全局默认有人读」的名单**（线上一直带着这一列）。
     global_default_consumed: GLOBAL_DEFAULT_CONSUMED,
-    // ⚠️ **音色清单**（2026-11-23 MiMo 族补上）—— 端脑 capability-catalog
+    // ⚠️ **音色清单**（2026-11-23 MiMo 族补上）—— 大脑 capability-catalog
     // 的 `voices`（模型 id → 内置音色清单）⇒ ⇒ 音色下拉的候选**全靠它**。
     ...(voices ? { voices } : {}),
   };
@@ -82,7 +82,7 @@ const cloudProvider: ModelProvider = {
       name: 'qwen3.8-max',
       model_id: 'qwen3.8-max',
       is_default: true,
-      // ⚠️ 端脑读面已把上游的 `chat` 归一到 `llm`（`normalize_word`）⇒ ⇒
+      // ⚠️ 大脑读面已把上游的 `chat` 归一到 `llm`（`normalize_word`）⇒ ⇒
       // 客户端拿到的是词表内的词，不再需要 chat→llm 别名。
       capabilities: ['llm', 'tools'],
       supports_vision: false,
@@ -110,7 +110,7 @@ const builtinProvider: ModelProvider = {
 };
 
 /**
- * 视频模型那一条（2026-11-17）—— 端脑词表里有 `video_gen` 档、供应商目录里
+ * 视频模型那一条（2026-11-17）—— 大脑词表里有 `video_gen` 档、供应商目录里
  * 也有这条模型 ⇒ ⇒ 那一档**有候选** ⇒ ⇒ 才能测「候选被标成不可用」。
  */
 const videoProvider: ModelProvider = {
@@ -174,8 +174,8 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     expect(values).toContain('qwenai-qwen38-max'); // 云模型（capability=chat）进文本模型档
     expect(values).toContain('minicpm5-1b'); // 内置（capability=llm）照旧
 
-    // ⚠️ **有下拉的行数＝「端脑说有人读的那几档」＋ 对话档**（2026-11-23）——
-    // 端脑说**没人读**的那三档（vad／vision／forecast）**不给下拉**（选了没人用
+    // ⚠️ **有下拉的行数＝「大脑说有人读的那几档」＋ 对话档**（2026-11-23）——
+    // 大脑说**没人读**的那三档（vad／vision／forecast）**不给下拉**（选了没人用
     // ＝ 失败长得像成功）⇒ ⇒ 11 档 − 3 档 ＋ 对话档 ＝ 8 个 select。
     expect(document.querySelectorAll('select')).toHaveLength(8);
   });
@@ -198,7 +198,7 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     mockBackend();
     render(<CapabilityDefaultsCard />);
 
-    // ⚠️ **端脑说没人读的那三档**（vad／vision／forecast）⇒ ⇒ 那一行**不许
+    // ⚠️ **大脑说没人读的那三档**（vad／vision／forecast）⇒ ⇒ 那一行**不许
     // 存在**（给了个没人用的下拉 ＝ 失败长得像成功）⇒ ⇒ 行数由 select 数钉住
     // （11 档 − 3 档 ＋ 对话档 ＝ 8，见上一条用例）。
     await screen.findByText(LLM_ROW_LABEL);
@@ -211,7 +211,7 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     mockBackend();
     render(<CapabilityDefaultsCard />);
 
-    // ⚠️ **海马体那两档**（2026-11-23 产品刀）⇒ ⇒ 端脑把它们加进「有人读」名单
+    // ⚠️ **海马体那两档**（2026-11-23 产品刀）⇒ ⇒ 大脑把它们加进「有人读」名单
     // ⇒ ⇒ 界面**必须给下拉**（用户原话：「rerank embedding 模型等等都无法被
     // 选择」）⇒ ⇒ 这一格不许因为「清单变了」就把下拉收掉。
     const embRow = await findRowSelect('向量模型');
@@ -233,7 +233,7 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     mockBackend();
     render(<CapabilityDefaultsCard />);
 
-    // 视频那一档：端脑整条链没有视频生成端点 ⇒ ⇒ 端脑的 `served` 里没有它
+    // 视频那一档：大脑整条链没有视频生成端点 ⇒ ⇒ 大脑的 `served` 里没有它
     // ⇒ ⇒ 它的候选必须**不可选**（不许给用户一个必然失败的选项）。
     const videoSelect = await findRowSelect('视频生成');
     const videoOptions = [...videoSelect.options].filter((o) => o.value !== '');
@@ -246,7 +246,7 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
       expect(o.textContent).toContain('capabilityDefaults.optionUnserved');
     }
 
-    // 负控：端脑**服务**的那档照旧可选（不许一刀切全禁）。
+    // 负控：大脑**服务**的那档照旧可选（不许一刀切全禁）。
     const llmSelect = await findRowSelect(LLM_ROW_LABEL);
     const llmOptions = [...llmSelect.options].filter((o) => o.value !== '');
     expect(llmOptions.length).toBeGreaterThan(0);
@@ -287,7 +287,7 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     const pushed = setLobeModels.mock.calls[0][0];
     expect(JSON.stringify(pushed)).not.toContain('api_key');
     expect(encephalonClient.setCapabilityDefaults).toHaveBeenCalledTimes(1);
-    // 本地副本照常落（先端脑后本地的「本地」半边）。
+    // 本地副本照常落（先大脑后本地的「本地」半边）。
     expect(globalThis.localStorage.getItem(CAPABILITY_DEFAULTS_STORAGE_KEY)).toContain('qwenai-qwen38-max');
   });
 

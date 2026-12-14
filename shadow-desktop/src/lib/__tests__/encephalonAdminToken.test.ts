@@ -1,18 +1,18 @@
 /**
  * 桌面端的 admin 请求**必须真的带上那把钥匙**。
  *
- * ⚠️ 端脑原来有一条后门：`verify_admin_token` 里
+ * ⚠️ 大脑原来有一条后门：`verify_admin_token` 里
  * `if expected == "dev-admin-key" { return Ok(()); }` ⇒ expected 恰好是那个
  * **源码里的字面量**时，**连请求头都不看**就放行 ⇒ 而桌面端递进去的
  * expected **恰好就是**它 ⇒ ⇒ 桌面端的 admin 面**任何请求都过**
- * ⇒ 再叠加端脑面的 `CorsLayer::permissive()` ⇒ ⇒ **浏览器里任意一个网站**
+ * ⇒ 再叠加脑面的 `CorsLayer::permissive()` ⇒ ⇒ **浏览器里任意一个网站**
  * 都能往用户的大脑里插一个它自己写的叶区。
  *
  * ⇒ 这一组钉两件事：
  * ① **带上了**（有钥匙 ⇒ `X-Admin-Token` 在请求头上）；
  * ② **没有就不带**（⚠️ 不塞占位值 —— 空的 `X-Admin-Token` 在旧实现里与
  *    空串 `ct_eq` 相等 ⇒ **等于带对了** ⇒ 手机上整个 admin 面就是这么
- *    开着的 ⇒ 宁可不带，端脑回 401 且说人话）。
+ *    开着的 ⇒ 宁可不带，大脑回 401 且说人话）。
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';

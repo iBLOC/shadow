@@ -73,7 +73,7 @@ interface EncephalonState {
 }
 
 /**
- * 端脑地址的**默认值** —— 构建期可用 VITE_PREFRONTAL_URL 指过来
+ * 大脑地址的**默认值** —— 构建期可用 VITE_PREFRONTAL_URL 指过来
  * （web 形态没有 sidecar ⇒ 只能靠它指到真脑）。
  *
  * ⚠️ **真相源只有这一处** —— connection.baseUrl 是「用户可配、持久化、重启后复原」的那个
@@ -87,7 +87,7 @@ interface EncephalonState {
 const DEFAULT_BASE_URL = resolveBrainBaseUrl({ buildTimeUrl: buildTimeEncephalonUrl() });
 
 // ⚠️ **持久化键改名** —— 旧键名 `shadow-cortex-store` 是**历史拼写**，
-// 但它是**存储键**（不是概念）⇒ ⇒ 直接改名会让用户已配置的端脑地址 /
+// 但它是**存储键**（不是概念）⇒ ⇒ 直接改名会让用户已配置的大脑地址 /
 // 影子锁**静默丢失**（失败长得像成功）⇒ ⇒ 这里读旧键、搬一次、再用新键。
 const STORE_KEY = 'shadow-encephalon-store';
 const LEGACY_STORE_KEY = 'shadow-cortex-store';
@@ -157,7 +157,7 @@ export const useEncephalonStore = create<EncephalonState>()(
       setApiKey: (apiKey) => {
         // ⚠️ **必须同步给 client** —— 否则 store 里有 key、client 里没有
         // ⇒ 所有走 `encephalonClient.request()` 的请求都不带 `X-Shadow-Key`
-        // ⇒ 端脑一旦开了 `shadow.api_key`（非开发模式），客户端全量 401。
+        // ⇒ 大脑一旦开了 `shadow.api_key`（非开发模式），客户端全量 401。
         // （`setBaseUrl` 一直有同步，`setApiKey` 之前漏了。）
         encephalonClient.setApiKey(apiKey);
         set((state) => ({ connection: { ...state.connection, apiKey } }));

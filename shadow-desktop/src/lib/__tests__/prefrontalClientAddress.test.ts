@@ -1,12 +1,12 @@
 /**
- * 桌面端**端脑地址的真相源** —— 「地址被抹掉」这一族。
+ * 桌面端**大脑地址的真相源** —— 「地址被抹掉」这一族。
  *
  * ## 为什么要有这个文件
  *
  * `lib/prefrontalClient.ts` 在**模块加载时**就 `new PrefrontalClient(prefrontalUrl())`
  * ⇒ ⇒ 而 `PrefrontalClient` 的构造函数当时会调 `store.setBaseUrl(url)`
  * ⇒ ⇒ `prefrontalUrl()` 是**默认值**（http://localhost:60080）
- * ⇒ ⇒ **每次应用启动**（模块加载那一刻）⇒ 用户在设置里配的端脑地址
+ * ⇒ ⇒ **每次应用启动**（模块加载那一刻）⇒ 用户在设置里配的大脑地址
  * `http://192.168.x.x:60080` 就被**抹回默认**，**并且写回 localStorage**
  * ⇒ ⇒ ① 用户配的地址**永久丢失**（持久化层被默认值覆盖）；
  * ⇒ ⇒ ② 同一刻 `store.setBaseUrl` 也把 `encephalonClient` 的地址改成默认值
@@ -27,7 +27,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const USER_BRAIN = 'http://192.168.1.50:60080';
 const STORE_KEY = 'shadow-encephalon-store';
 
-/** 端脑的一条**裸体**响应（端脑一律返裸体，不带 {success,data} 信封）。 */
+/** 大脑的一条**裸体**响应（大脑一律返裸体，不带 {success,data} 信封）。 */
 function okBody(body: unknown) {
   return {
     ok: true,

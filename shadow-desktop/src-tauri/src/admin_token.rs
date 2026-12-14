@@ -2,14 +2,14 @@
 //!
 //! ## 为什么要换掉那个常量
 //!
-//! 端脑原来有一条后门：`verify_admin_token` 里
+//! 大脑原来有一条后门：`verify_admin_token` 里
 //! `if expected == "dev-admin-key" { return Ok(()); }` ⇒ expected 恰好是那个
 //! **源码里的字面量**时，**连请求头都不看**就放行（`encephalon/
 //! src/security/api_key.rs`，2026-10-31 删掉）。
 //!
 //! ⚠️ 而桌面端递进去的 expected **恰好就是** `dev-admin-key`（旧的
 //! `desktop_admin_token()` 的默认值）⇒ ⇒ **桌面端的 admin 面任何请求都过**
-//! ⇒ 再叠加端脑面的 `CorsLayer::permissive()`（任意 origin 可跨域、并且
+//! ⇒ 再叠加脑面的 `CorsLayer::permissive()`（任意 origin 可跨域、并且
 //! **能读到响应**）⇒ ⇒ **浏览器里任意一个网站**都能：
 //!
 //! * 往用户的大脑里**插一个它自己写的叶区**
@@ -18,7 +18,7 @@
 //! * **读走**用户的云端 LLM 密钥（`GET /models/providers` 回吐明文 —— 那条
 //!   2026-10-31 一并改成掩码了）。
 //!
-//! ⇒ 端脑不再认任何人 ⇒ 桌面端于是**必须自己递一把真钥匙** ⇒ 就是这一档。
+//! ⇒ 大脑不再认任何人 ⇒ 桌面端于是**必须自己递一把真钥匙** ⇒ 就是这一档。
 //!
 //! ## 这把钥匙从哪来
 //!
@@ -27,7 +27,7 @@
 //! * 环境变量（`ENCEPHALON_ADMIN_KEY` / 旧的 `CORTEX_ADMIN_KEY`）最高
 //!   ⇒ 运维显式指定时以它为准；
 //! * 持久化文件（`<配置目录>/shadow/admin.key`）⇒ 每次启动读到**同一把**
-//!   ⇒ 端脑重启后钥匙不变（前端不用重新配）；
+//!   ⇒ 大脑重启后钥匙不变（前端不用重新配）；
 //! * 都没有 ⇒ **生成一把新的**（32 字节随机 ⇒ hex 64 字符）并写盘。
 //!
 //! ⚠️ **绝不打日志**：只报长度与前 6 位（取证脚本同款规矩）。
@@ -45,7 +45,7 @@ const ENV_KEYS: [&str; 3] = ["ENCEPHALON_ADMIN_KEY", "TELENCEPHALON_ADMIN_KEY", 
 const TOKEN_BYTES: usize = 32;
 
 /// 进程内只解析一次 —— ⚠️ **必须**：sidecar 与前端命令要拿到**同一把**，
-/// 否则前端带的那把端脑不认（⇒ 桌面端的 agent 管理全 401）。
+/// 否则前端带的那把大脑不认（⇒ 桌面端的 agent 管理全 401）。
 static TOKEN: OnceLock<String> = OnceLock::new();
 
 /// 这台机器的 admin token（进程内唯一）。
@@ -188,7 +188,7 @@ mod tests {
 
     #[test]
     fn an_empty_value_is_not_a_token() {
-        // ⚠️ 空串是「没配」，不是「配了一把空的」—— 这一条与端脑侧
+        // ⚠️ 空串是「没配」，不是「配了一把空的」—— 这一条与大脑侧
         // 「空 expected ⇒ fail-closed」是同一条语义。
         assert_eq!(choose(Some("  ".to_string()), None), None);
         assert_eq!(choose(None, Some(String::new())), None);

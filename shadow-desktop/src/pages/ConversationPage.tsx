@@ -111,7 +111,7 @@ interface StagedImage {
 
 /** 一次等用户点头 / 补输入的客户端工具调用。 */
 interface PendingClientTool {
-  /** 端脑侧的会话 id（回传结果要用）。 */
+  /** 大脑侧的会话 id（回传结果要用）。 */
   encephalonConversationId: string;
   /** 本地会话 id（卡片在 store 里的位置）。 */
   localConversationId: string;
@@ -188,10 +188,10 @@ export function ConversationPage() {
     setTurnState(next);
   }, []);
   // 本轮工具轨迹（「历史工具记录喂思维定式」）—— ref 不触发渲染，
-  // 轮末 finally 里一次性喂给端脑。
+  // 轮末 finally 里一次性喂给大脑。
   const turnToolTrajectory = useRef<ToolTrajectoryStep[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  // ⚠️ 归档箱开关：默认**只列没归档的**（与端脑那侧默认列表同一口径）。
+  // ⚠️ 归档箱开关：默认**只列没归档的**（与大脑那侧默认列表同一口径）。
   const [showArchived, setShowArchived] = useState(false);
   // ⚠️ 动作失败时的**原话**（不说真话 = 界面骗人）。
   const [lifecycleError, setLifecycleError] = useState<string | null>(null);
@@ -222,7 +222,7 @@ export function ConversationPage() {
       setLifecycleError(message);
       setLifecycleErrorKind(message === null ? null : (kind ?? null));
       // ⚠️ **配置缺口那一族 ⇒ ⇒ 读一次「这台大脑的 asr 档指向谁」** ——
-      // ⇒ ⇒ 出口才说得清「还差哪一格」（端脑的云腿要先解析出一个 id ⇒
+      // ⇒ ⇒ 出口才说得清「还差哪一格」（大脑的云腿要先解析出一个 id ⇒
       // ⇒ asr 档没指 ⇒ 加完供应商还是 `NoRegisteredModel`）。
       // ⚠️ **读不到 ⇒ ⇒ 回落 `null`** ⇒ ⇒ 横幅给「两个出口都指向那两页」
       // ⇒ ⇒ 判不了 ≠ 没有。
@@ -267,10 +267,10 @@ export function ConversationPage() {
   // ⚠️ **深链 /voice ⇒ ⇒ 直接进长对话态** —— 与移动端**同一句口径**
   // （移动端 2026-11-16 就把独立语音页删了，/voice 只表示「进对话页的语音
   // 输入态」）⇒ ⇒ 桌面端这一刀**同构** ⇒ ⇒ 语音**能力**没删，删的是那个
-  // **另起一间的旧页面**（那一页挂的是**端脑没有的** WebRTC 路由 ⇒ ⇒ 死的）。
+  // **另起一间的旧页面**（那一页挂的是**大脑没有的** WebRTC 路由 ⇒ ⇒ 死的）。
   const location = useLocation();
   const navigate = useNavigate();
-  // ⚠️ **A2UI 面里的按钮出口**（2026-12-01）—— 端脑的
+  // ⚠️ **A2UI 面里的按钮出口**（2026-12-01）—— 大脑的
   // `shadow.configure-vision` 卡片带一个「去设置」按钮；不接这一格
   // ⇒ ⇒ 按钮看得见、点了没反应（假按钮）。
   //
@@ -313,7 +313,7 @@ export function ConversationPage() {
   //
   // ⚠️ **为什么是「下一轮」而不是「这一轮」**：开关在**发送之前**按下
   // ⇒ ⇒ 官方提示词随**那一轮的用户内容**一起发出去（AG-UI 请求面**没有**
-  // system 字段 ⇒ ⇒ 端脑的系统提示在**会话创建**时固定 ⇒ ⇒ 只能走
+  // system 字段 ⇒ ⇒ 大脑的系统提示在**会话创建**时固定 ⇒ ⇒ 只能走
   // 「用户轮附加」这一条路）⇒ ⇒ 已经发出去的那一轮**改不了**。
   //
   // ⚠️ **默认关**：开着会把官方提示词塞进用户那一轮 ⇒ ⇒ 那一轮的
@@ -535,7 +535,7 @@ export function ConversationPage() {
   };
 
   // ⚠️ **拍照**（长对话那一面的附件入口之一）⇒ ⇒ 抓一帧 ⇒ ⇒ 变成图片附件
-  // ⇒ ⇒ 与「相册」**同一份**暂存结构 ⇒ ⇒ 端脑收到的是**真的画面**。
+  // ⇒ ⇒ 与「相册」**同一份**暂存结构 ⇒ ⇒ 大脑收到的是**真的画面**。
   const capturePhoto = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: true });
@@ -559,7 +559,7 @@ export function ConversationPage() {
   };
 
   // ⚠️ **视频对话**（桌面端）⇒ ⇒ 摄像头**定期采帧** ⇒ ⇒ 每帧变成一张图片
-  // 附件 ⇒ ⇒ 随这一轮一起送上去 ⇒ ⇒ ⇒ **端脑零改动**（它收到的是图片）。
+  // 附件 ⇒ ⇒ 随这一轮一起送上去 ⇒ ⇒ ⇒ **大脑零改动**（它收到的是图片）。
   const toggleVideo = async () => {
     if (videoSamplerRef.current?.running) {
       videoSamplerRef.current.stop();
@@ -608,15 +608,15 @@ export function ConversationPage() {
     }
   };
 
-  // ---- 客户端工具（端脑让这台设备干的活）--------------------------------
+  // ---- 客户端工具（大脑让这台设备干的活）--------------------------------
   //
-  // 端脑**带**调用 id（`tool_call_id`）时直接用端脑那个；
-  // 端脑没带（老端脑）时自己合成一个兜底 —— 用**单调递增**的
+  // 大脑**带**调用 id（`tool_call_id`）时直接用大脑那个；
+  // 大脑没带（旧版大脑）时自己合成一个兜底 —— 用**单调递增**的
   // 序号而不是随机串：同一段对话里序号唯一就够，而且卡片顺序稳定
   // （随机串会让卡片看起来乱跳）。
   const toolCallSeq = useRef(0);
   const pendingToolCalls = useRef(new Map<string, PendingClientTool>());
-  // AG-UI 那一路：工具结果**随下一次请求带回去** ⇒ ⇒ 端脑**不等**设备
+  // AG-UI 那一路：工具结果**随下一次请求带回去** ⇒ ⇒ 大脑**不等**设备
   // ⇒ ⇒ 设备这边必须一定交出去 ⇒ ⇒ 结算闸守着这件事。
   const aguiToolGate = useRef(new ToolOutcomeGate());
 
@@ -637,9 +637,9 @@ export function ConversationPage() {
     });
   };
 
-  /** 把工具执行结果**结算**给端脑（AG-UI 那一路）。
+  /** 把工具执行结果**结算**给大脑（AG-UI 那一路）。
    *
-   *  ⚠️ AG-UI 的工具结果**不**走 `/tool-results` 旁路 ⇒ ⇒ 端脑**不等**设备
+   *  ⚠️ AG-UI 的工具结果**不**走 `/tool-results` 旁路 ⇒ ⇒ 大脑**不等**设备
    *  ⇒ ⇒ 结果随**下一次请求**带回去 ⇒ ⇒ 这里只是把结局交还 driver。
    *  ⚠️ 结算**不许抛**：工具在本地已经做完了，用户看到的结果是真的
    *  ⇒ ⇒ 失败也要交（交一条带 error 的失败结果）⇒ ⇒ 模型不会干等。
@@ -654,7 +654,7 @@ export function ConversationPage() {
     // ⚠️ **只第一次有效**（用户点了两次「批准」？）⇒ ⇒ 不许再喂模型一次。
     aguiToolGate.current.settle(pending.call.id, outcome);
   };
-  /** 执行一个客户端工具，然后把结果回传端脑。 */
+  /** 执行一个客户端工具，然后把结果回传大脑。 */
   const runClientToolCall = async (
     pending: PendingClientTool,
     input?: Record<string, unknown>,
@@ -694,7 +694,7 @@ export function ConversationPage() {
     // ⚠️ **历史工具记录**：执行完成即入本轮轨迹（成功失败都记 ——
     // learner 蒸馏成功的成 flow 草稿；意图检索靠它避开失败路径）。
     turnToolTrajectory.current.push(trajectoryStep(call.name, ok));
-    // ⚠️ **回给端脑的只有 `report` 那一句** —— 组件树是**给界面**的，
+    // ⚠️ **回给大脑的只有 `report` 那一句** —— 组件树是**给界面**的，
     // 原样喂回模型 ⇒ 模型上下文被一堆 JSON 淹了。
     // AG-UI：结果随**下一次请求**带回去 ⇒ ⇒ 这里只结算，不走旁路。
     settleToolOutcome(pending, ok, result, errorText);
@@ -745,7 +745,7 @@ export function ConversationPage() {
     // 资源页都看得见；记账的**证据图**也用它（随工具上下文下发）。
     // ⚠️ 归档失败**不挡发送**（只记日志）—— 「没归档」不许长得像「没发出去」。
     const artifactIds: string[] = [];
-    // 第 i 张图 → 归档后的引用（AG-UI part 的 metadata 用它；端脑落进会话轮）。
+    // 第 i 张图 → 归档后的引用（AG-UI part 的 metadata 用它；大脑落进会话轮）。
     const artifactIdByImage = new Map<number, string>();
     for (const [index, img] of stagedImagesSnapshot.entries()) {
       try {
@@ -851,8 +851,8 @@ export function ConversationPage() {
         try {
           if (!conversationId || attempt > 0) {
             const newConv = await encephalonClient.createConversation({
-              // 人设随会话创建送进端脑（`composeSystemPrompt` 把
-              // `/no_think` 基线和人设拼在一起）。端脑把它记进会话记录，
+              // 人设随会话创建送进大脑（`composeSystemPrompt` 把
+              // `/no_think` 基线和人设拼在一起）。大脑把它记进会话记录，
               // 链路上每个叶区都拿得到 —— 直连 neuron 的老路已经没有了。
               system: composeSystemPrompt(systemPrompt),
             });
@@ -879,7 +879,7 @@ export function ConversationPage() {
           // ⇒ ⇒ 先抓成 const（否则回调里又变回 `string | undefined`）。
           const convId = conversationId;
           const aguiClient = new AguiClient({
-            // ⚠️ 端脑可能换端口 ⇒ ⇒ **每次发请求前读一次**（不缓存）。
+            // ⚠️ 大脑可能换端口 ⇒ ⇒ **每次发请求前读一次**（不缓存）。
             baseUrl: encephalonClient.getBaseUrl(),
             readHeaders: () => encephalonClient.readHeaders(),
           });
@@ -887,11 +887,11 @@ export function ConversationPage() {
             aguiClient,
             {
               conversationId: convId,
-              // ⚠️ 图片**内联**（端脑不去拉远程 URL）⇒ ⇒ 客户端必须带字节。
+              // ⚠️ 图片**内联**（大脑不去拉远程 URL）⇒ ⇒ 客户端必须带字节。
               // ⚠️ **排队的那一条与直发的那一条同形**（内容在按发送时就定好了）
               // ⇒ ⇒ 「排队」不会把附件弄丢。
               // ⚠️ **OpenUI 模式** ⇒ ⇒ 官方提示词随**这一轮的用户内容**
-              // 一起发出去（AG-UI 请求面没有 system 字段 ⇒ ⇒ 端脑的系统
+              // 一起发出去（AG-UI 请求面没有 system 字段 ⇒ ⇒ 大脑的系统
               // 提示在会话创建时固定 ⇒ ⇒ 只能走「用户轮附加」）。
               // ⚠️ **提示词放在最前面** ⇒ ⇒ 用户真正问的那句在最后 ⇒ ⇒
               // 模型最后读到的是**用户的问题**。
@@ -901,7 +901,7 @@ export function ConversationPage() {
                     ...message.content,
                   ]
                 : message.content,
-              // **这台设备能跑的工具**告诉模型 —— 端脑透传给 LLM，
+              // **这台设备能跑的工具**告诉模型 —— 大脑透传给 LLM，
               // 模型才知道 `set_theme` 要吃一个 `color`。
               tools: toAguiTools(desktopClientTools),
             },
@@ -926,9 +926,9 @@ export function ConversationPage() {
                 }
               },
               onToolCall: async (call) => {
-                // 端脑让**这台设备**干活（换主题之类）。
+                // 大脑让**这台设备**干活（换主题之类）。
                 //
-                // ⚠️ AG-UI 那一路：**结果随下一次请求带回去** ⇒ ⇒ 端脑**不等**
+                // ⚠️ AG-UI 那一路：**结果随下一次请求带回去** ⇒ ⇒ 大脑**不等**
                 // 设备 ⇒ ⇒ 这里必须**一定**交出结局（成功/失败都交）。
                 const tool = desktopClientTools.lookup(call.toolCallName);
                 const callId =
@@ -941,7 +941,7 @@ export function ConversationPage() {
                   args: parseToolArgs(call.args),
                   status: 'pending',
                   // ⚠️ AG-UI 没有 `/tool-results` 旁路 ⇒ ⇒ 结果是**随下一轮**
-                  // 带回去的 ⇒ ⇒ 卡片不能写「已回传端脑」。
+                  // 带回去的 ⇒ ⇒ 卡片不能写「已回传大脑」。
                   delivery: 'inline',
                 };
                 addMessage(convLocalId, {
@@ -959,7 +959,7 @@ export function ConversationPage() {
                 pendingToolCalls.current.set(callId, pending);
                 const settled = aguiToolGate.current.open(callId);
                 if (!tool) {
-                  // 端脑点了一个这台设备不会的活。**明确失败并交回** ——
+                  // 大脑点了一个这台设备不会的活。**明确失败并交回** ——
                   // 闷着不吭声的话，模型会一直等一个永远不来的结果。
                   patchToolCall(convLocalId, callId, {
                     status: 'failed',
@@ -1174,15 +1174,15 @@ export function ConversationPage() {
    * ⚠️ **顺序是关键**：**先叫服务端停**（服务端要**落库** ⇒ ⇒ 模型下一轮
    * 才看得见用户问过什么）**再断本地流**。
    *
-   * ⚠️ **为什么不能先断本地流**：断了 ⇒ ⇒ 连接关掉 ⇒ ⇒ 端脑那一侧的驱动
+   * ⚠️ **为什么不能先断本地流**：断了 ⇒ ⇒ 连接关掉 ⇒ ⇒ 大脑那一侧的驱动
    * **被 drop** ⇒ ⇒ 它的取消令牌**没人处理** ⇒ ⇒ **不落库** ⇒ ⇒
    * 「停止」在用户那边成了，服务端那边那一轮**从对话里消失了**。
    *
-   * ⚠️ **端脑取消成功 ⇒ ⇒ 那一轮自己会收口**（`RUN_FINISHED` 带
+   * ⚠️ **大脑取消成功 ⇒ ⇒ 那一轮自己会收口**（`RUN_FINISHED` 带
    * `outcome: cancelled`）⇒ ⇒ 本地**不必**再断流 ⇒ ⇒ 界面收到那一帧
    * 就知道「这一轮被停了」。
    *
-   * ⚠️ **兜底**：端脑没响应（网络断了／它正忙）⇒ ⇒ 本地 abort
+   * ⚠️ **兜底**：大脑没响应（网络断了／它正忙）⇒ ⇒ 本地 abort
    * ⇒ ⇒ 界面**立刻**停下来（不能吊死用户）。
    */
   const stopActiveTurn = async () => {
@@ -1193,7 +1193,7 @@ export function ConversationPage() {
       try {
         await encephalonClient.cancelAguiTurn(convId);
       } catch {
-        // ⚠️ **端脑没响应不是「用户按错了」** ⇒ ⇒ 不弹红框（那会把
+        // ⚠️ **大脑没响应不是「用户按错了」** ⇒ ⇒ 不弹红框（那会把
         // 「我按了停止」说成「它坏了」）⇒ ⇒ 走下面的本地兜底。
       }
     }
@@ -1246,7 +1246,7 @@ export function ConversationPage() {
     applyTurnState(setSendMode(turnStateRef.current, mode));
   };
 
-  /** 归档 / 取消归档 —— 端脑先动，本地后动（详见 lib/conversationLifecycle.ts）。 */
+  /** 归档 / 取消归档 —— 大脑先动，本地后动（详见 lib/conversationLifecycle.ts）。 */
   const handleArchive = async (conv: Conversation, archived: boolean) => {
     showLifecycleError(null);
     const outcome = await setConversationArchived(conv.id, archived);
@@ -1265,7 +1265,7 @@ export function ConversationPage() {
     }
   };
 
-  // ⚠️ 归档箱：默认**只列没归档的** ⇒ ⇒ 与端脑那侧的默认列表同一口径
+  // ⚠️ 归档箱：默认**只列没归档的** ⇒ ⇒ 与大脑那侧的默认列表同一口径
   // （两端都把「归档过的」藏起来，用户得显式去翻归档箱才看得到）。
   const filteredConversations = conversations.filter(
     (c) =>
@@ -1915,7 +1915,7 @@ export function ConversationPage() {
                  *
                  * ⚠️ **等待回复时那个钮是「停止」** ⇒ ⇒ 不是把钮禁了
                  * ⇒ ⇒ 用户想停**停得掉**（以前**整条路都停不掉**）。
-                 * ⚠️ **「正在取消…」那一格也要有话说** ⇒ ⇒ 取消要等端脑
+                 * ⚠️ **「正在取消…」那一格也要有话说** ⇒ ⇒ 取消要等大脑
                  * 收口并落库（几百毫秒）⇒ ⇒ 不说 ⇒ ⇒ 看起来像「按了没反应」。
                  */}
                 {turnState.phase === 'running' ? (

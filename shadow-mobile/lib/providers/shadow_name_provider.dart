@@ -47,13 +47,13 @@ class ShadowNameNotifier extends StateNotifier<String?> {
 }
 
 /// **自我节点显示什么名字** —— 图中心那个人形是 `user:{租户}`＝**用户**
-/// 实体 ⇒ ⇒ 该显示**用户教过的姓名**（端脑把它注入了节点的
-/// `properties.name`，见端脑 `self_display_name`）；还没教过姓名 ⇒ ⇒
+/// 实体 ⇒ ⇒ 该显示**用户教过的姓名**（大脑把它注入了节点的
+/// `properties.name`，见大脑 `self_display_name`）；还没教过姓名 ⇒ ⇒
 /// 显示「我」。
 ///
 /// ⚠️ **不再贴「影」**（2026-12-04）：影是**助手**的名字——把助手名字
 /// 贴在用户实体上就是真机图谱混乱的另一半；那一格走本函数。
-/// ⚠️ 旧端脑没注入教名时 `properties.name` 是机器口径那串（`user:{租户}`，
+/// ⚠️ 旧版大脑没注入教名时 `properties.name` 是机器口径那串（`user:{租户}`，
 /// 带「:」）⇒ ⇒ **带冒号的一律不当人名**（如实显示「我」，不显示 id 串）。
 String selfNodeDisplayName(MemoryGraphNode node) {
   final taught = (node.properties['name'] as String?)?.trim();

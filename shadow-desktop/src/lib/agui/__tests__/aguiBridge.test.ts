@@ -5,7 +5,7 @@ import { ClientToolRegistry, desktopClientTools } from '../../clientTools';
 
 /**
  * 形状转换层的判据 —— 钉的是**协议形状**：
- * · 工具是**扁平**的（不套 `function`）—— 端脑自己再包一次；
+ * · 工具是**扁平**的（不套 `function`）—— 大脑自己再包一次；
  * · data URL 形状不对 ⇒ ⇒ **响亮地拒**（不静默丢图）；
  * · 失败 ⇒ ⇒ **必须带 error**。
  */
@@ -65,7 +65,7 @@ describe('buildAguiUserParts', () => {
     ).toThrow(/base64 data URL/);
   });
 
-  /// ⚠️ 归档后的资料库引用**跟着 part 走**（2026-12-01）—— 端脑只把它
+  /// ⚠️ 归档后的资料库引用**跟着 part 走**（2026-12-01）—— 大脑只把它
   /// 落进会话轮，重开时客户端按引用重画；没有引用时**不加空 metadata**。
   it('归档后的 artifactId 进 part 的 metadata', () => {
     const parts = buildAguiUserParts(
@@ -102,7 +102,7 @@ describe('toToolOutcome', () => {
   // ⚠️⚠️ **官方 fixed schema 的信封**（2026-11-18 这一刀）——
   //
   // 官方 `@ag-ui/a2ui-middleware` v0.0.16 写的是「backend tools return an
-  // `a2ui_operations` envelope」⇒ ⇒ 端脑在 **TOOL_CALL_RESULT** 上读它
+  // `a2ui_operations` envelope」⇒ ⇒ 大脑在 **TOOL_CALL_RESULT** 上读它
   // ⇒ ⇒ 把它 paint 成 activity ⇒ ⇒ 客户端**不必再走一次 A2A 取数**。
   it('带 A2UI 面 ⇒ ⇒ 回传里带官方信封 `a2ui_operations`', () => {
     const o = toToolOutcome(true, {
@@ -117,7 +117,7 @@ describe('toToolOutcome', () => {
     const m = JSON.parse(o.content) as Record<string, unknown>;
     expect(Array.isArray(m.a2ui_operations)).toBe(true);
     expect((m.a2ui_operations as unknown[]).length).toBe(1);
-    // ⚠️ **report 那一句还在** ⇒ ⇒ 端脑剥掉信封后模型仍看得见它。
+    // ⚠️ **report 那一句还在** ⇒ ⇒ 大脑剥掉信封后模型仍看得见它。
     expect(m.report).toBe('任务板已画出');
   });
 

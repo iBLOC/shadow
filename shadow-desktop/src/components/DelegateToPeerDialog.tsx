@@ -61,7 +61,7 @@ export function DelegateToPeerDialog({ open, onClose, prefillUrl }: DelegateDial
       .catch((e) => {
         // ⚠️ **读不到 ≠ 没有** —— 以前这里 .catch(() => setPeers([]))
         // ⇒ ⇒ 把「列表读失败」伪装成「一个 peer 都没有」
-        // ⇒ ⇒ 而端脑这一面**根本没有** peer 列表路由 ⇒ ⇒ 界面天天说谎。
+        // ⇒ ⇒ 而大脑这一面**根本没有** peer 列表路由 ⇒ ⇒ 界面天天说谎。
         // ⇒ ⇒ 现在说「读不到」并把原因带出来（失败不能长得像成功）。
         setPeers([]);
         setErrorContext('list');

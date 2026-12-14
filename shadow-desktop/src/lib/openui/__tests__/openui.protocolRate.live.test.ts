@@ -4,15 +4,15 @@
  *
  * ## 这一族测的是哪一段
  *
- * ⚠️ **测的是「桌面端这一段」**：模型产出的 OpenUI Lang 程序 ⇒ ⇒ 端脑形状的
+ * ⚠️ **测的是「桌面端这一段」**：模型产出的 OpenUI Lang 程序 ⇒ ⇒ 大脑形状的
  * AG-UI SSE 线缆 ⇒ ⇒ **桌面端真链路**（AguiClient → driver → runAguiTurn →
  * 官方流式解析器）⇒ ⇒ 组件树。
  *
- * ⚠️ **为什么中间那段是本机 SSE 服务**：这台机器上的端脑**没有可用 LLM**
- * （/v1/models 每一枚都 supported:false）⇒ ⇒ 端脑发不出「模型产的」AG-UI 帧
- * ⇒ ⇒ 本机服务**替端脑**做两件事：① 调模型；② 把模型的增量**翻成端脑形状
- * 的 AG-UI 帧**（帧形状逐字对着端脑 src/api/shadow/agui.rs）
- * ⇒ ⇒ **模型是真的、线缆是端脑形状的、客户端是生产那一份**。
+ * ⚠️ **为什么中间那段是本机 SSE 服务**：这台机器上的大脑**没有可用 LLM**
+ * （/v1/models 每一枚都 supported:false）⇒ ⇒ 大脑发不出「模型产的」AG-UI 帧
+ * ⇒ ⇒ 本机服务**替大脑**做两件事：① 调模型；② 把模型的增量**翻成大脑形状
+ * 的 AG-UI 帧**（帧形状逐字对着大脑 src/api/shadow/agui.rs）
+ * ⇒ ⇒ **模型是真的、线缆是大脑形状的、客户端是生产那一份**。
  *
  * ## 请求面 = 生产那一版
  *
@@ -69,7 +69,7 @@ const ASKS: string[] = [
   '列一个任务：更新依赖版本，低优先级',
 ];
 
-/** 端脑那个系统提示词的**基线**（桌面端 composeSystemPrompt 的那一族）。 */
+/** 大脑那个系统提示词的**基线**（桌面端 composeSystemPrompt 的那一族）。 */
 const BASELINE_SYSTEM = 'You are the shadow assistant.';
 
 interface ProviderConfig {
@@ -95,7 +95,7 @@ function readProvider(): ProviderConfig | null {
   }
 }
 
-/** 端脑形状的 AG-UI 帧（**逐字**对着端脑 src/api/shadow/agui.rs）。 */
+/** 大脑形状的 AG-UI 帧（**逐字**对着大脑 src/api/shadow/agui.rs）。 */
 function frame(event: Record<string, unknown>): string {
   return 'data:' + JSON.stringify(event) + '\n\n';
 }
@@ -144,7 +144,7 @@ describe.skipIf(!LIVE)('OpenUI Lang 协议产线率 ＋ 流式首帧（真模型
     expect(provider, 'providers.json 里没有可用的云供应商 ⇒ ⇒ 测不了').not.toBeNull();
     const cfg = provider!;
 
-    // ⚠️ **本机 SSE 服务**：替端脑调模型 ＋ 把模型的增量**翻成端脑形状的帧**。
+    // ⚠️ **本机 SSE 服务**：替大脑调模型 ＋ 把模型的增量**翻成大脑形状的帧**。
     const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
       const body = await readBody(req);
       let userText = '';

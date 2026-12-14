@@ -9,12 +9,12 @@ import { useEncephalonStore } from '../stores/encephalonStore';
  *
  * ## 海马体在哪
  *
- * 桌面端**不跑独立的海马体进程**：海马体是嵌在端脑里的 —— `encephalon` 的
- * default features 含 `hippocampus`（`encephalon/Cargo.toml`），端脑把它
+ * 桌面端**不跑独立的海马体进程**：海马体是嵌在大脑里的 —— `encephalon` 的
+ * default features 含 `hippocampus`（`encephalon/Cargo.toml`），大脑把它
  * 挂在 `/hippocampus` 下（`encephalon/src/api/mod.rs:160`
  * `outer.nest("/hippocampus", h)`）。
  *
- * 所以正确地址是 **`{端脑}/hippocampus/api/...`**，不是 `localhost:8081`。
+ * 所以正确地址是 **`{大脑}/hippocampus/api/...`**，不是 `localhost:8081`。
  * （移动端：它的 `libencephalon.so` 用 `--no-default-features
  * --features mobile-memory` 编 —— ⚠️ **2026-12-09 订正**：发行默认档带海马体，所以那张面也在；原文说手机编不出来的那条**已作废**。）
  *
@@ -35,14 +35,14 @@ import { useEncephalonStore } from '../stores/encephalonStore';
 /**
  * **海马体面的失败** —— 带状态码 ＋ 错误体 ＋ **机器码**。
  *
- * ⚠️ **码是字符串族**（海马体自己的码空间）⇒ ⇒ 与端脑面的**数字码**是两套
+ * ⚠️ **码是字符串族**（海马体自己的码空间）⇒ ⇒ 与脑面的**数字码**是两套
  * ⇒ ⇒ 各走各的解析 ⇒ ⇒ **不许互相冒充**。
  * ⚠️ `message` 的形状与旧版**逐字相同**（`HTTP {status}: {statusText}{body}`）
  * ⇒ ⇒ 既有那些「认 message 里那个串」的判定**不受影响**。
  */
 export class HippocampusRequestError extends Error {
   readonly status: number;
-  /** 端脑回的**错误体**原文（判因的证据）。 */
+  /** 大脑回的**错误体**原文（判因的证据）。 */
   readonly body: string;
   /** 海马体那枚**机器码**（字符串族）—— 解不出 ⇒ ⇒ `undefined`（**不编码**）。 */
   readonly code: string | undefined;
@@ -128,7 +128,7 @@ export class HippocampusClient {
     this.tenantId = tenantId;
   }
 
-  /** 端脑地址 —— 优先用运行时配置的，兜底用默认的端脑端口。 */
+  /** 大脑地址 —— 优先用运行时配置的，兜底用默认的大脑端口。 */
   private getBaseUrl(): string {
     return (
       useEncephalonStore.getState().connection.baseUrl || prefrontalUrl()

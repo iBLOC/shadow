@@ -7,11 +7,11 @@ function readString(v: unknown): string | null {
 }
 
 /**
- * SSE 的 `data:` 载荷 —— 端脑只发 `data:`（**不带 event 名**）⇒ ⇒ 读 data JSON
- * 里的 `type` 判事件（端脑 `agui.rs` 模块头逐字记着这一条）。
+ * SSE 的 `data:` 载荷 —— 大脑只发 `data:`（**不带 event 名**）⇒ ⇒ 读 data JSON
+ * 里的 `type` 判事件（大脑 `agui.rs` 模块头逐字记着这一条）。
  *
  * ⚠️ **为什么按行取而不是按空行取**：SSE 规范里 `data:` 可以多行、空行收尾；
- * 但端脑发的**每一帧就是一行 data**（axum 的 `Sse` 逐事件写一行）⇒ ⇒ 按行取
+ * 但大脑发的**每一帧就是一行 data**（axum 的 `Sse` 逐事件写一行）⇒ ⇒ 按行取
  * 既够用又与移动端那份**同一口径** ⇒ ⇒ 两端的 SSE 解析不会各写各的。
  *
  * @param buffer 已经收到的文本（可能以半行结尾）
@@ -65,22 +65,22 @@ export interface AguiTurnState {
   messages: AguiMessageSegment[];
   /** 工具调用（一次 = 一个 toolCallId）。 */
   toolCalls: AguiToolCallState[];
-  /** 失败时端脑的原话（**不改写**）。 */
+  /** 失败时大脑的原话（**不改写**）。 */
   error: string | null;
   /** 1.0 的收口结果（缺省即 success ⇒ ⇒ 没有这一项时是 null）。 */
   outcome: string | null;
   /** 不认识的事件类型（规范：忽略，但**出声**）。 */
   unknownEventTypes: string[];
-  /** 端脑发的 CUSTOM（工具结果／step／route／handoff）—— **原样收着，不丢**。 */
+  /** 大脑发的 CUSTOM（工具结果／step／route／handoff）—— **原样收着，不丢**。 */
   customs: AguiCustomRecord[];
   /**
-   * 端脑发的 **activity**（官方 `ACTIVITY_SNAPSHOT`）—— **原样收着，不丢**。
+   * 大脑发的 **activity**（官方 `ACTIVITY_SNAPSHOT`）—— **原样收着，不丢**。
    *
    * ⚠️ 不许吞掉：**AG-UI 承载的 A2UI 面就在这里** ⇒ ⇒ 吞掉＝那块面
    * 静默消失＝用户看到「什么都没画」却不报错 ⇒ ⇒ 失败长得像成功。
    */
   activities: AguiActivityRecord[];
-  /** 端脑自己的收口状态（`RUN_FINISHED.metadata.encephalonState`）—— 原样带出。 */
+  /** 大脑自己的收口状态（`RUN_FINISHED.metadata.encephalonState`）—— 原样带出。 */
   endState: string | null;
 }
 
@@ -240,7 +240,7 @@ export function reduceAguiEvent(state: AguiTurnState, event: AguiEvent): AguiTur
   }
 }
 
-/** 端脑发的那种工具结果（**lobe 本地工具**，走 CUSTOM 而不是 TOOL_CALL_RESULT）。 */
+/** 大脑发的那种工具结果（**lobe 本地工具**，走 CUSTOM 而不是 TOOL_CALL_RESULT）。 */
 export interface AguiToolResultRecord {
   agent: string;
   name: string;
@@ -249,9 +249,9 @@ export interface AguiToolResultRecord {
 }
 
 /**
- * 从 CUSTOM 里挑出工具结果 —— **只挑端脑真发的那种名字**（不猜、不编）。
+ * 从 CUSTOM 里挑出工具结果 —— **只挑大脑真发的那种名字**（不猜、不编）。
  *
- * ⚠️ 端脑**刻意不发** AG-UI 的 `TOOL_CALL_RESULT`（那要客户端把结果回传上去，
+ * ⚠️ 大脑**刻意不发** AG-UI 的 `TOOL_CALL_RESULT`（那要客户端把结果回传上去，
  * 与影仓「结果直接落在会话里」的架构不合）⇒ ⇒ 工具结果只走 CUSTOM 这一条路。
  */
 export function aguiToolResults(state: AguiTurnState): AguiToolResultRecord[] {

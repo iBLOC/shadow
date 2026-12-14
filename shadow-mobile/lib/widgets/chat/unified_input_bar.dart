@@ -365,7 +365,7 @@ class _UnifiedInputBarState extends State<UnifiedInputBar> {
     _hideRecordingOverlay();
     widget.onFinishRecording(abandon);
     // ⚠️ 右滑切相机 ⇒ ⇒ 这段录音**丢掉**（`abandon` 已经是真）⇒ ⇒ 然后开摄像头。
-    // ⚠️ 顺序不许反 —— 先把录音收干净（别让端脑收到一段没人要的音频），
+    // ⚠️ 顺序不许反 —— 先把录音收干净（别让大脑收到一段没人要的音频），
     // 再切到相机。
     if (action == _ReleaseAction.camera) {
       widget.onCapturePhoto?.call();
@@ -669,7 +669,7 @@ class _UnifiedInputBarState extends State<UnifiedInputBar> {
     // ⇒ 图标变灰）⇒ ⇒ 那一格是**空的**⇒ ⇒ 停止钮放进去 ⇒ ⇒ **位置不动**
     // （用户不用重新找）⇒ ⇒ 而且命中区够大（44×44）。
     //
-    // ⚠️ **「正在取消…」那一格也要有话说** ⇒ ⇒ 取消要等端脑收口并落库
+    // ⚠️ **「正在取消…」那一格也要有话说** ⇒ ⇒ 取消要等大脑收口并落库
     // （几百毫秒）⇒ ⇒ 不说 ⇒ ⇒ 看起来像「按了没反应」。
     if (widget.isLoading) {
       return Tooltip(

@@ -262,7 +262,7 @@ TextLanguage? parseTextLanguageHint(String? hint) {
 /// **输出语言指令** —— 与家族级 crate 的 `reply_instruction` **逐字一致**。
 ///
 /// ⚠️ **跨仓闸钉住这一格**（scripts/check-language-vocabulary-cross-repo.mjs）
-/// ⇒ ⇒ 端脑云腿那条（Rust）与客户端这一份（Dart）**不许各写各的一句**
+/// ⇒ ⇒ 大脑云腿那条（Rust）与客户端这一份（Dart）**不许各写各的一句**
 /// ⇒ ⇒ 两句不一样 ⇒ ⇒ 两端行为不一样 ⇒ ⇒ **失败长得像成功**。
 const Map<String, String> kReplyInstructions = {
   'zh': '请用中文回答。',

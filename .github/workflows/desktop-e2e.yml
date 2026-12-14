@@ -407,9 +407,15 @@ jobs:
         env:
           # ⚠️ **回环上的测试凭据**，不是产品密钥 ⇒ ⇒ 只活在这一步里。
           ENCEPHALON_ADMIN_KEY: e2e-loopback-admin-key
-          # ⚠️ 兼容：兄弟叶区仓（amygdala/occipital/parietal/temporal）仍在读旧拼法。
+          # ⚠️⚠️ **旧拼法是承重的，不许删** —— 兄弟叶区仓（amygdala/occipital/
+          #    parietal/temporal）的 `model_slot.rs` 里 `ADMIN_KEY_ENV` **至今**
+          #    就是 `TELENCEPHALON_ADMIN_KEY` 这个字面量 ⇒ ⇒ 删掉这一行
+          #    ⇒ ⇒ 那四个仓拿不到钥匙 ⇒ ⇒ 是「迁完才能删」，不是「忘了删」。
           TELENCEPHALON_ADMIN_KEY: e2e-loopback-admin-key
           ENCEPHALON_SHADOW_KEY: e2e-loopback-shadow-key
+          # ⚠️ 旧拼法**当前全族无读者**（实测：没有任何仓读 `TELENCEPHALON_SHADOW_KEY`）
+          #    ⇒ ⇒ 这一行是**兼容冗余** ⇒ ⇒ 留着代价为零；真要删
+          #    ⇒ ⇒ 等大脑仓那套旧名回退链一起退役。
           TELENCEPHALON_SHADOW_KEY: e2e-loopback-shadow-key
           SHADOW_TEST_ADMIN_TOKEN: e2e-loopback-admin-key
           SHADOW_TEST_SHADOW_KEY: e2e-loopback-shadow-key
@@ -611,11 +617,20 @@ jobs:
         env:
           # ⚠️ **回环上的测试凭据**，不是产品密钥 ⇒ ⇒ 只活在这一步里。
           ENCEPHALON_ADMIN_KEY: live-loopback-admin-key
-          # ⚠️ 兼容：兄弟叶区仓（amygdala/occipital/parietal/temporal）仍在读旧拼法。
+          # ⚠️⚠️ **旧拼法是承重的，不许删** —— 兄弟叶区仓（amygdala/occipital/
+          #    parietal/temporal）的 `model_slot.rs` 里 `ADMIN_KEY_ENV` **至今**
+          #    就是 `TELENCEPHALON_ADMIN_KEY` 这个字面量 ⇒ ⇒ 删掉这一行
+          #    ⇒ ⇒ 那四个仓拿不到钥匙 ⇒ ⇒ 是「迁完才能删」，不是「忘了删」。
           TELENCEPHALON_ADMIN_KEY: live-loopback-admin-key
           ENCEPHALON_SHADOW_KEY: live-loopback-shadow-key
+          # ⚠️ 旧拼法**当前全族无读者**（实测：没有任何仓读 `TELENCEPHALON_SHADOW_KEY`）
+          #    ⇒ ⇒ 这一行是**兼容冗余** ⇒ ⇒ 留着代价为零；真要删
+          #    ⇒ ⇒ 等大脑仓那套旧名回退链一起退役。
           TELENCEPHALON_SHADOW_KEY: live-loopback-shadow-key
           ENCEPHALON_TASKS_FILE: ${{ runner.temp }}/live-notif-tasks-desktop.json
+          # ⚠️ 旧拼法是**大脑仓的回退项**（`task_store.rs` 读 `ENCEPHALON_TASKS_FILE`，
+          #    旧名 `TELENCEPHALON_TASKS_FILE` 仍被接受）⇒ ⇒ 新名已配 ⇒ ⇒
+          #    这一行是**兼容冗余** ⇒ ⇒ 留着代价为零。
           TELENCEPHALON_TASKS_FILE: ${{ runner.temp }}/live-notif-tasks-desktop.json
           SHADOW_LIVE_ENCEPHALON: '1'
           SHADOW_LIVE_ADMIN_TOKEN: live-loopback-admin-key
@@ -683,11 +698,20 @@ jobs:
         if: always()
         env:
           ENCEPHALON_ADMIN_KEY: live-loopback-admin-key
-          # ⚠️ 兼容：兄弟叶区仓（amygdala/occipital/parietal/temporal）仍在读旧拼法。
+          # ⚠️⚠️ **旧拼法是承重的，不许删** —— 兄弟叶区仓（amygdala/occipital/
+          #    parietal/temporal）的 `model_slot.rs` 里 `ADMIN_KEY_ENV` **至今**
+          #    就是 `TELENCEPHALON_ADMIN_KEY` 这个字面量 ⇒ ⇒ 删掉这一行
+          #    ⇒ ⇒ 那四个仓拿不到钥匙 ⇒ ⇒ 是「迁完才能删」，不是「忘了删」。
           TELENCEPHALON_ADMIN_KEY: live-loopback-admin-key
           ENCEPHALON_SHADOW_KEY: live-loopback-shadow-key
+          # ⚠️ 旧拼法**当前全族无读者**（实测：没有任何仓读 `TELENCEPHALON_SHADOW_KEY`）
+          #    ⇒ ⇒ 这一行是**兼容冗余** ⇒ ⇒ 留着代价为零；真要删
+          #    ⇒ ⇒ 等大脑仓那套旧名回退链一起退役。
           TELENCEPHALON_SHADOW_KEY: live-loopback-shadow-key
           ENCEPHALON_TASKS_FILE: ${{ runner.temp }}/live-notif-tasks-mobile.json
+          # ⚠️ 旧拼法是**大脑仓的回退项**（`task_store.rs` 读 `ENCEPHALON_TASKS_FILE`，
+          #    旧名 `TELENCEPHALON_TASKS_FILE` 仍被接受）⇒ ⇒ 新名已配 ⇒ ⇒
+          #    这一行是**兼容冗余** ⇒ ⇒ 留着代价为零。
           TELENCEPHALON_TASKS_FILE: ${{ runner.temp }}/live-notif-tasks-mobile.json
           SHADOW_LIVE_ENCEPHALON: '1'
           SHADOW_LIVE_ADMIN_TOKEN: live-loopback-admin-key

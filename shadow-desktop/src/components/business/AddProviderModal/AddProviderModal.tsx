@@ -11,7 +11,7 @@ import {
 import type { AddProviderModalProps, ProviderFormData } from './types';
 
 /**
- * 端脑回的错 ⇒ **界面这一句人话**。
+ * 大脑回的错 ⇒ **界面这一句人话**。
  *
  * ⚠️ **为什么要自己判**：大脑给的是**机器码**（4090 = 「重了」）⇒ ⇒ 界面
  * 应当按码归族 ⇒ ⇒ 文案走**词表**（两端同一套）⇒ ⇒ 不把服务端那句原文
@@ -42,8 +42,8 @@ export function AddProviderModal({
   defaultApiBase = {},
 }: AddProviderModalProps) {
   const { t } = useTranslation();
-  // ⚠️ **不要写死 `localhost:<某个口>`** —— 端脑地址在设置里可改（`setBaseUrl`），
-  // ⇒ ⇒ 而桌面端脑面的端口是**系统当场分配**的 ⇒ ⇒ 这里只能读 store。
+  // ⚠️ **不要写死 `localhost:<某个口>`** —— 大脑地址在设置里可改（`setBaseUrl`），
+  // ⇒ ⇒ 而桌面脑面的端口是**系统当场分配**的 ⇒ ⇒ 这里只能读 store。
   // 写死会让「新增提供商」与其它所有页面**行为分叉**：用户改完地址，
   // 这里还在往老地址发请求 ⇒ 报「连接失败」，而用户明明改对了。
   const baseUrl = useEncephalonStore((s) => s.connection.baseUrl);
@@ -94,7 +94,7 @@ export function AddProviderModal({
         const response = await fetch(`${baseUrl}/models/providers`, {
           method: 'POST',
           // ⚠️ **必须带 `X-Admin-Token`** —— 「新增供应商」是**写路由**
-          // （端脑的 providers 面：写路由在 admin 门后面，没配 token ⇒
+          // （大脑的 providers 面：写路由在 admin 门后面，没配 token ⇒
           // fail-closed 401 ⇒ 这个按钮会直接失败，而且报的是「新增失败」，
           // 不会告诉用户「少了一把钥匙」）。
           headers: { 'Content-Type': 'application/json', ...(await adminHeaders()) },

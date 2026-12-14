@@ -10,7 +10,7 @@
  * ## 两条不许省的纪律
  *
  * ⚠️ **读不到 ≠ 没有**（承 MemoryPage 那一格）—— 海马体没挂、门没开、
- * 端脑不在线 ⇒ ⇒ 那是**读失败**，不是「这里空空的」⇒ ⇒ 两者**不许同屏**
+ * 大脑不在线 ⇒ ⇒ 那是**读失败**，不是「这里空空的」⇒ ⇒ 两者**不许同屏**
  * （同屏 ⇒ ⇒ 用户分不清「这台大脑没挂」与「这里确实没有」）。
  *
  * ⚠️ **删除的回包有三件事实** —— 索引行删了没、字节删了没、字节为什么没删。
@@ -144,7 +144,7 @@ export function ResourcesPage() {
     setLoading(true);
     setLoadError(null);
     try {
-      // ⚠️ 租户由端脑说了算 ⇒ ⇒ 先问「你是谁」再读（并发调用共享同一次请求）。
+      // ⚠️ 租户由大脑说了算 ⇒ ⇒ 先问「你是谁」再读（并发调用共享同一次请求）。
       await useIdentityStore.getState().resolve();
       const list = await documentsClient.list({ limit: 100 });
       setDocuments(list);

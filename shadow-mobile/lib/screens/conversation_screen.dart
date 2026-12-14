@@ -28,7 +28,7 @@ class ConversationsState {
   final bool isLoading;
   final String? error;
 
-  /// ⚠️ **端脑那枚机器码**（数字，2026-12-03）—— 给机器看的那一枚。
+  /// ⚠️ **大脑那枚机器码**（数字，2026-12-03）—— 给机器看的那一枚。
   ///
   /// ⚠️ **并列字段**（不替换 `error`）⇒ ⇒ 既有读法全不受影响 ⇒ ⇒ 零破坏面。
   /// ⚠️ 解不出 ⇒ ⇒ `null`（**不编码**）⇒ ⇒ 「没有机器码」与「机器码是 0」是两件事。
@@ -80,7 +80,7 @@ class _CopyWithOmit {
 
 const _omit = _CopyWithOmit();
 
-/// **端脑那枚码**（数字）—— **只从错误对象上取**（不许从文案里猜）⇒ ⇒
+/// **大脑那枚码**（数字）—— **只从错误对象上取**（不许从文案里猜）⇒ ⇒
 /// 换个文案就失效那一族，不会发生在这一刀。
 ///
 /// ⚠️ 非那一类异常 ⇒ ⇒ `null`（**不编**）—— 「解不出」与「机器码是 0」
@@ -95,7 +95,7 @@ class ConversationInfo {
   final DateTime updatedAt;
   final int messageCount;
 
-  /// 叶区名（端脑的 `agent`）。
+  /// 叶区名（大脑的 `agent`）。
   ///
   /// ⚠️ 它以前**就是标题** ⇒ 同一个叶区的所有会话长得一模一样 ⇒
   /// 现在标题让位给「用户第一句话」了 ⇒ ⇒ 叶区名**挪到副标签**，
@@ -117,7 +117,7 @@ class ConversationInfo {
 }
 
 class ConversationsNotifier extends StateNotifier<ConversationsState> {
-  /// 端脑 client —— 会话列表走端脑方言 `/shadow/v1/conversations`，
+  /// 大脑 client —— 会话列表走脑面方言 `/shadow/v1/conversations`，
   /// 跟对话本身是同一份数据。
   final EncephalonClient _client;
 
@@ -153,7 +153,7 @@ class ConversationsNotifier extends StateNotifier<ConversationsState> {
                 agent: c.agent,
                 createdAt: c.createdAt,
                 updatedAt: c.updatedAt,
-                // ⚠️ **人设那条不算消息** —— 端脑把它存成会话的**第一条**轮次
+                // ⚠️ **人设那条不算消息** —— 大脑把它存成会话的**第一条**轮次
                 // ⇒ ⇒ 对话页**不画**它（它是配置，不是对话）⇒ ⇒ 列表里的
                 // 条数也要跟对话页**一致** ⇒ ⇒ 否则用户数出来对不上。
                 messageCount: c.history
@@ -201,7 +201,7 @@ class ConversationsNotifier extends StateNotifier<ConversationsState> {
 
   /// **批量**物理删除（多选）—— 逐条发端点，**没删成的留下并说真话**。
   ///
-  /// ⚠️ 端脑只有单条 `DELETE` 端点 ⇒ ⇒ 批量就是**逐条**发 ⇒ ⇒ 于是
+  /// ⚠️ 大脑只有单条 `DELETE` 端点 ⇒ ⇒ 批量就是**逐条**发 ⇒ ⇒ 于是
   /// 「删成几条」与「哪几条没删成」是**两格**：中途某条失败**不许**
   /// 让后面的不删，也**不许**把整批说成全删了（失败长得像成功）
   /// ⇒ ⇒ 回执把成功数、失败 id、第一句原话**全部带回去**给界面说。
@@ -242,7 +242,7 @@ class ConversationBatchDeleteResult {
   /// 没删成的会话 id（界面把它们**留在选中集**里 ⇒ 用户可以直接重试）。
   final List<String> failedIds;
 
-  /// 第一条失败的原话（端脑回的状态码 ＋ 正文，或连接错误）。
+  /// 第一条失败的原话（大脑回的状态码 ＋ 正文，或连接错误）。
   final String? firstError;
 
   const ConversationBatchDeleteResult({
@@ -256,13 +256,13 @@ class ConversationBatchDeleteResult {
 
 /// 会话标题 = **用户自己说过的第一句话**。
 ///
-/// ⚠️ 为什么以前不是这样：端脑的 `Conversation` **没有标题字段**
+/// ⚠️ 为什么以前不是这样：大脑的 `Conversation` **没有标题字段**
 /// （只有 `id` / `agent` / `created_at` / `updated_at` / `history`）
 /// ⇒ 列表里能拿到的只有叶区名（`agent`）⇒ ⇒ **同一个叶区的所有会话
 /// 在列表里长得一模一样** ⇒ ⇒ 用户根本分不出哪条是哪条
 /// ⇒ ⇒ 「管理多个会话」这件事在**视觉上**就不成立。
 ///
-/// 端脑的 `ConversationView` **带着完整 history** ⇒ ⇒ 标题可以**零成本**
+/// 大脑的 `ConversationView` **带着完整 history** ⇒ ⇒ 标题可以**零成本**
 /// 从第一条 `user` 轮次里取（**不用**额外请求）。
 ///
 /// ⚠️ 派生的**规则只有一份**（`lib/utils/conversation_title.dart`）——
@@ -345,7 +345,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     super.dispose();
   }
 
-  /// **退回**到这一页 ⇒ ⇒ 它又被露出来了 ⇒ ⇒ 端脑那边可能已经变了
+  /// **退回**到这一页 ⇒ ⇒ 它又被露出来了 ⇒ ⇒ 大脑那边可能已经变了
   /// ⇒ ⇒ 数据会**陈旧** ⇒ ⇒ 重拉。
   ///
   /// ⚠️ 为什么 `initState` 不够：列表页是**从对话页 push 上去**的
@@ -370,7 +370,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     });
   }
   /// ⚠️ **进入即刷新** —— 会话列表是「**最近会话**」⇒ ⇒ 它得反映**此刻**
-  /// 端脑那边的情况 ⇒ ⇒ 消息数、按 `updated_at` 的排序都得是新的。
+  /// 大脑那边的情况 ⇒ ⇒ 消息数、按 `updated_at` 的排序都得是新的。
   ///
   /// ⚠️ 以前是**陈旧的**：拉取在 notifier 的**构造函数**里 ⇒ ⇒ 只在第一次
   /// 进列表时发生 ⇒ ⇒ 聊完天回到列表，排序还停在旧位置 ⇒ ⇒ 刚聊过的那条
@@ -592,8 +592,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
 
   /// 跑一个会改状态的动作 —— **失败要说真话**。
   ///
-  /// ⚠️ 归档 / 取回 / 删除都在端脑的**写门**后面（admin token）⇒ ⇒
-  /// 没钥匙时端脑回 401 ⇒ ⇒ 静默吞掉 = 用户以为归档了、实际没归档
+  /// ⚠️ 归档 / 取回 / 删除都在大脑的**写门**后面（admin token）⇒ ⇒
+  /// 没钥匙时大脑回 401 ⇒ ⇒ 静默吞掉 = 用户以为归档了、实际没归档
   /// ⇒ ⇒ **失败长得像成功**。
   Future<void> _runAction(
     BuildContext context,
@@ -666,7 +666,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
   ///
   /// ⚠️ **部分失败要说真话**：回执里没删成的 id **留在选中集**
   /// ⇒ 标题退回「已选 M 项」（M＝没删成的那些）⇒ 用户能直接重试；
-  /// 失败原话（端脑回的状态码＋正文）逐字上屏 —— 静默吞掉
+  /// 失败原话（大脑回的状态码＋正文）逐字上屏 —— 静默吞掉
   /// ＝ 用户以为全删了 ⇒ **失败长得像成功**。
   Future<void> _confirmBatchDelete(
     BuildContext context,
@@ -723,9 +723,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
     });
   }
 
-  /// 「新对话」⇒ **真的**开一条端脑会话并切过去。
+  /// 「新对话」⇒ **真的**开一条大脑会话并切过去。
   ///
-  /// ⚠️ 以前这里弹一个对话框，里面有个**标题输入框** ⇒ 但端脑的会话
+  /// ⚠️ 以前这里弹一个对话框，里面有个**标题输入框** ⇒ 但大脑的会话
   /// **没有标题字段**（`Conversation` 只有 id / agent / created_at /
   /// updated_at / history）⇒ 那个输入框**无处可存**
   /// ⇒ 而「创建」按钮只是 `Navigator.pop`
@@ -738,10 +738,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen>
         .read(chatProvider.notifier)
         .startNewConversation();
     if (!created || !context.mounted) return;
-    // ⚠️ **不重拉列表** —— 草稿**还没进端脑** ⇒ ⇒ 端脑那边**什么都没变**
+    // ⚠️ **不重拉列表** —— 草稿**还没进大脑** ⇒ ⇒ 大脑那边**什么都没变**
     // ⇒ ⇒ 重拉是一次**全量列表拉取**（每条会话带着**完整 history**）⇒ ⇒
     // 纯浪费；而且它会让「列表里立刻多出一条空会话」变得**看得见**⇒ ⇒
-    // 而那正是要消除的垃圾（端脑**没有删会话的端点** ⇒ ⇒ 空会话一旦建了
+    // 而那正是要消除的垃圾（大脑**没有删会话的端点** ⇒ ⇒ 空会话一旦建了
     // 就**永久留着**）。
     context.go(AppRoutes.chat);
   }
@@ -844,10 +844,10 @@ class _ConversationCard extends StatelessWidget {
               ],
             ),
           ),
-          // ⚠️ 端脑现在**有**这三个端点了（2026-11-02）：
+          // ⚠️ 大脑现在**有**这三个端点了（2026-11-02）：
           // `POST /shadow/v1/conversations/{id}/archive` /
           // `.../unarchive` / `DELETE /shadow/v1/conversations/{id}`
-          // ⇒ ⇒ 以前那条「端脑没有删除会话的端点 ⇒ 按钮必然 404 ⇒
+          // ⇒ ⇒ 以前那条「大脑没有删除会话的端点 ⇒ 按钮必然 404 ⇒
           // 不如不留」的注释已经过期 ⇒ ⇒ 那个洞现在补上了。
           // ⚠️ 多选模式下「⋯」**收起来** —— 单条动作（归档／单删）与
           // 批量语义混在一张卡上 ⇒ 用户分不清这一下点的是哪一层的意思。
@@ -926,7 +926,7 @@ class _ConversationCard extends StatelessWidget {
 ///
 /// ⚠️ 为什么不能拿「空态」顶替：
 /// - 空态说的是「**真的没有**会话」⇒ 用户该去新建一条；
-/// - 读失败说的是「**问不到**」⇒ 用户该去看端脑 / 配钥匙。
+/// - 读失败说的是「**问不到**」⇒ 用户该去看大脑 / 配钥匙。
 ///
 /// 把失败画成「暂无会话」⇒ 用户以为自己的会话没了 ⇒
 /// **失败长得像成功** —— 而且它**不报错**，没人会发现。
@@ -936,7 +936,7 @@ class _ConversationCard extends StatelessWidget {
 /// ⇒ ⇒ A2UI 的面现在**内联在对话消息里**，这个坑**不再有承载面**）。
 /// 同一个病，两处。
 class _ConversationLoadError extends StatelessWidget {
-  /// 真实原因（端脑回的状态码 + 正文，或连接错误）。
+  /// 真实原因（大脑回的状态码 + 正文，或连接错误）。
   final String error;
 
   /// ⚠️ **族文案**（有码时才有）—— `null` ⇒ ⇒ **没有码 ⇒ ⇒ 没有族**

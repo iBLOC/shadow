@@ -11,7 +11,7 @@
  * ⇒ ⇒ 候选**内嵌在 SDP 里** ⇒ ⇒ 对端不必另收 candidate 帧 ⇒ ⇒ 颞叶那一侧
  * ⇒ ⇒ 的 answer 也是这么产的 ⇒ ⇒ **双向都不 trickle**。
  *
- * ⚠️ **信令面** —— 端脑的真实路由是
+ * ⚠️ **信令面** —— 大脑的真实路由是
  * ⇒ ⇒ `GET /api/webrtc/{modality}/sessions/{sessionId}/ws`
  * ⇒ ⇒ （**不是** `/api/sessions/{id}/ws` —— 2026-11-23 那条腿就是接错了
  * ⇒ ⇒ 那个地址才被判死的）。
@@ -26,7 +26,7 @@ export type PeerState =
   | 'closed'
   | 'error';
 
-/** 端脑的 `SignalingMessage`（`#[serde(tag = "type")]`）那一族。 */
+/** 大脑的 `SignalingMessage`（`#[serde(tag = "type")]`）那一族。 */
 export interface SignalingFrame {
   type: 'offer' | 'answer' | 'ice_candidate' | 'connected' | 'disconnected' | 'error';
   session_id?: string;
@@ -51,7 +51,7 @@ export interface SocketLike {
 }
 
 export interface WebRtcPeerOptions {
-  /** 端脑基地址（`http://…` 或 `https://…`）⇒ ⇒ ws 地址由它推。 */
+  /** 大脑基地址（`http://…` 或 `https://…`）⇒ ⇒ ws 地址由它推。 */
   baseUrl: string;
   /** 会话 id —— **多设备同会话**时，各设备用**同一个**。 */
   sessionId: string;
@@ -74,7 +74,7 @@ export interface WebRtcPeerEvents {
 
 const DEFAULT_GATHERING_TIMEOUT_MS = 5000;
 
-/** 端脑的 WebRTC 信令地址。 */
+/** 大脑的 WebRTC 信令地址。 */
 export function signalingUrl(baseUrl: string, sessionId: string, modality: PeerModality): string {
   const wsBase = baseUrl.replace(/^http/, 'ws').replace(/\/$/, '');
   return `${wsBase}/api/webrtc/${modality}/sessions/${encodeURIComponent(sessionId)}/ws`;
@@ -148,13 +148,13 @@ export class WebRtcPeer {
     this.events.onLog?.(line);
   }
 
-  /** 端脑那条 WebSocket 地址（多设备同会话 ⇒ **同一个 sessionId**）。 */
+  /** 大脑那条 WebSocket 地址（多设备同会话 ⇒ **同一个 sessionId**）。 */
   get url(): string {
     return signalingUrl(this.opts.baseUrl, this.opts.sessionId, this.opts.modality ?? 'voice');
   }
 
   /**
-   * 起一条标准 PeerConnection，并把 **offer**（含全部 ICE 候选）发给端脑。
+   * 起一条标准 PeerConnection，并把 **offer**（含全部 ICE 候选）发给大脑。
    *
    * ⇒ ⇒ 返回时 **offer 已经发出**（不是「开始建」）。
    */
@@ -186,7 +186,7 @@ export class WebRtcPeer {
       if (this.state !== 'error') this.setState('closed');
     };
     socket.onopen = () => {
-      // ⚠️ **offer 帧的形状与端脑的 `SignalingMessage::Offer` 逐字对齐**
+      // ⚠️ **offer 帧的形状与大脑的 `SignalingMessage::Offer` 逐字对齐**
       // ⚠️ ⇒ ⇒ `session_id` 与 `modality` **必填** ⇒ ⇒ 缺一个就 serde 失败。
       socket.send(
         JSON.stringify({
@@ -235,7 +235,7 @@ export class WebRtcPeer {
         return;
       }
       case 'connected':
-        // ⚠️ 端脑先发 `connected`（它已经把 offer 转给叶区了）⇒ ⇒ 媒体可能
+        // ⚠️ 大脑先发 `connected`（它已经把 offer 转给叶区了）⇒ ⇒ 媒体可能
         // ⚠️ ⇒ ⇒ 还没到 ⇒ ⇒ **别在这里宣布连上** ⇒ ⇒ 连上以 answer 落地为准。
         this.log(`端脑已接单，目标叶区：${frame.target_lobe ?? '(未给)'}`);
         return;

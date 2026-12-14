@@ -5,12 +5,12 @@ import '../../l10n/current_l10n.dart';
 
 /// 后台常驻服务 —— Android 前台服务保活的 Dart 侧薄封装。
 ///
-/// 客户端要求「支持后台运行」：端脑（libencephalon.so，含 neuron）都活在
+/// 客户端要求「支持后台运行」：大脑（libencephalon.so，含 neuron）都活在
 /// App 进程里，一切后台/息屏进程就可能被系统掐掉。前台服务 + 常驻通知是
 /// Android 的标准保活契约（Android 14+ 必须带 dataSync 类型，manifest 已配对）。
 ///
 /// 本类只管**生命周期**（起/停/状态/权限），不持有任何业务 ——
-/// 它保活的是**整个进程**，进程活着，端脑、引擎、BLE、USB 音频就都活着。
+/// 它保活的是**整个进程**，进程活着，大脑、引擎、BLE、USB 音频就都活着。
 class BackgroundRunService {
   static final Logger _log = Logger('BackgroundRunService');
 
@@ -247,7 +247,7 @@ void backgroundTaskCallback() {
 
 /// 常驻期间的空转 handler。
 ///
-/// ⚠️ **这里不做端脑健康检查**：TaskHandler 跑在独立的背景 isolate 里，
+/// ⚠️ **这里不做大脑健康检查**：TaskHandler 跑在独立的背景 isolate 里，
 /// 而 MethodChannel 的 handler 注册在主 isolate 的 messenger 上 ——
 /// 背景 isolate 里调 `EncephalonMobileService` 的通道只会拿到
 /// notImplemented。保活的意义在「进程活着」，进程活着这件事由

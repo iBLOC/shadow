@@ -19,33 +19,33 @@ import '../models/capability_labels.dart';
 ///
 /// ## 为什么是这几档
 ///
-/// 端脑按**引擎 id** 解析的档（`engine_resolved`：asr / tts / image_gen）
+/// 大脑按**引擎 id** 解析的档（`engine_resolved`：asr / tts / image_gen）
 /// 都有 per-lobe 消费点：voice 面（asr / tts）与 images 面（image_gen）都
 /// 认请求体的 `lobe`，并在全局分档默认**之前**查这一格。`llm` 不在这一层
-/// （它走 `lobe_models` 路由）。列表**由端脑下发**，客户端不自己列举。
+/// （它走 `lobe_models` 路由）。列表**由大脑下发**，客户端不自己列举。
 ///
 /// ⚠️ **谁递 `lobe`**：调用方自己说 —— 语音＝颞叶（`temporal`，它的声明
-/// 技能就是 asr/tts）、出图＝枕叶（`occipital`，视觉处理）。端脑**没有**
+/// 技能就是 asr/tts）、出图＝枕叶（`occipital`，视觉处理）。大脑**没有**
 /// 「会话 → 叶区」那张映射 ⇒ ⇒ 递会话 id 会被静默丢掉（失败长得像成功）。
 ///
 /// ## 候选取哪一面
 ///
-/// ⚠️ **取「已注册面」**（`capabilityOptionsProvider`，端脑用
-/// `registered` 说的）—— 引擎档的默认值必须是端脑**按 id 解析得到**的
+/// ⚠️ **取「已注册面」**（`capabilityOptionsProvider`，大脑用
+/// `registered` 说的）—— 引擎档的默认值必须是大脑**按 id 解析得到**的
 /// 那个 id，不是目录面（能下载的权重清单）那套命名空间。两套只有少数
 /// 恰好同名 ⇒ 拿目录面去填 ⇒ **存得进去、用不了**。
 ///
 /// ⚠️ **三套命名空间**（见 `capabilityOptionsByCapability`）：
 /// - `asr` / `tts` / `image_gen` —— 已注册面（原状）；
-/// - `vision` / `forecast` —— **也是已注册面**（端脑把这两档
-///   已注册的 id 下发到 `registered`）⇒ ⇒ 目录面那套 id 端脑解析不到；
+/// - `vision` / `forecast` —— **也是已注册面**（大脑把这两档
+///   已注册的 id 下发到 `registered`）⇒ ⇒ 目录面那套 id 大脑解析不到；
 /// - `translation` —— **对话模型那批**（翻译模型就是一枚对话模型，
 ///   颞叶拿它打 `/v1/chat/completions`）—— 显式映射，不是随手塞。
 class LobeCapabilityRow extends ConsumerWidget {
-  /// 叶区名（端脑登记表里的名字 —— 路由负载的键）。
+  /// 叶区名（大脑登记表里的名字 —— 路由负载的键）。
   final String lobe;
 
-  /// 能力词（端脑词表里的 `asr` / `tts`）。
+  /// 能力词（大脑词表里的 `asr` / `tts`）。
   final String capability;
 
   const LobeCapabilityRow({
@@ -129,7 +129,7 @@ class LobeCapabilityRow extends ConsumerWidget {
                 ),
                 Text(
                   // 「当前生效」说得出来：覆盖在就用覆盖，否则说全局那份
-                  // （全局也没配 ⇒ 「不指定」⇒ 端脑按第一个注册的引擎）。
+                  // （全局也没配 ⇒ 「不指定」⇒ 大脑按第一个注册的引擎）。
                   value.isNotEmpty
                       ? l10n.brainLobeCapabilityCurrent(value)
                       : (effectiveGlobal.isNotEmpty

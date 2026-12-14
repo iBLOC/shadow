@@ -76,7 +76,7 @@ struct AppState {
     ///
     /// 它只做一件事：**钉住生命周期** —— `Arc<Embedded>` 是 neuron 监听
     /// （`:8085`）、thalamus 与 ACP 总线的持有者，放掉它就等于把推理
-    /// 后端一起关掉。客户端**不能**直接用它推理：那条路绕过端脑和叶区，
+    /// 后端一起关掉。客户端**不能**直接用它推理：那条路绕过大脑和叶区，
     /// 桌面端因此收不到 `tool_call`（见 `encephalon_http.rs`）。
     #[allow(dead_code)]
     embedded_stack: Arc<encephalon::Embedded>,
@@ -222,21 +222,21 @@ pub fn run() {
     // encephalon's *external* agent protocol only.
     // ⚠️ **脑面地址随 `BuildOptions` 进去**（不再有「boot 前写进程环境」那一格）——
     //
-    // 海马体是端脑 boot 时建的那**一份** ⇒ ⇒ 它要本地推理就指**大脑那张面**
+    // 海马体是大脑 boot 时建的那**一份** ⇒ ⇒ 它要本地推理就指**大脑那张面**
     // （用户 2026-11-08：「所有的本地推理任务都应该由大脑中的 neuron 提供」）
-    // ⇒ ⇒ 桌面端只做一件事：把**脑面地址**告诉端脑
+    // ⇒ ⇒ 桌面端只做一件事：把**脑面地址**告诉大脑
     // ⇒ ⇒ 桌面端自己**不**起第二个运行时，也**不**直接依赖 neuron crate。
     //
-    // ⚠️ **钥匙不在这一格** —— 端脑手里那把 admin token 就是它（同一个
+    // ⚠️ **钥匙不在这一格** —— 大脑手里那把 admin token 就是它（同一个
     // `desktop_admin_token()`）⇒ ⇒ 秘密只活在**进程堆里**，不落进程环境。
 
     let stack = tauri::async_runtime::block_on(encephalon::Embedded::boot(
         // ⚠️ **不再有 :8085**（2026-11-03）—— neuron 改成 **router-only**
         // （它不再自己监听一个口）⇒ ⇒ 桌面的推理面由**统一入口**挂在
-        // **脑面**（回环上系统分配的那个口）上 ⇒ ⇒ 流量是 大脑 → 端脑 → 叶区，与移动端一致。
+        // **脑面**（回环上系统分配的那个口）上 ⇒ ⇒ 流量是 大脑 → 大脑 → 叶区，与移动端一致。
         encephalon::EmbeddedConfig {
             // 桌面端**从不**在这里注册云端 LLM 上游 —— 桌面走的是
-            // `/model/default` 那条 HTTP 面（端脑侧的 lobe 路由），
+            // `/model/default` 那条 HTTP 面（大脑侧的 lobe 路由），
             // 不是把引擎塞进 neuron's 派发表。
             //
             // ⚠️ **不再有 `neuron_port`**（2026-11-03）—— neuron 改成了
@@ -258,13 +258,13 @@ pub fn run() {
     // 编不过，E0599）⇒ ⇒ 推理面由**统一入口**挂在脑面上。
     tracing::info!("encephalon embedded; the neuron face is mounted on the brain face");
 
-    // 把端脑挂成 HTTP 面 —— Tauri 构建里端脑是嵌在进程内的、
+    // 把大脑挂成 HTTP 面 —— Tauri 构建里大脑是嵌在进程内的、
     // **没有起 HTTP 面**（`Embedded::boot()` 只起了 neuron 的 listener），
-    // 前端够不到端脑，桌面对话就只能直连 neuron（绕过端脑和叶区）。
+    // 前端够不到大脑，桌面对话就只能直连 neuron（绕过大脑和叶区）。
     //
-    // 这一段把「端脑 + neuron（根）+ 海马体（/hippocampus）」合成一台
-    // 形状与独立端脑完全一致的服务，桌面的通信因此真正走
-    // 大脑 → 端脑 → 叶区。见 `encephalon_http.rs`。
+    // 这一段把「大脑 + neuron（根）+ 海马体（/hippocampus）」合成一台
+    // 形状与独立大脑完全一致的服务，桌面的通信因此真正走
+    // 大脑 → 大脑 → 叶区。见 `encephalon_http.rs`。
     // The desktop settings page can point the hippocampus at another
     // directory (config.json -> hippocampus_data_dir). The encephalon
     // builds its hippocampus state at **boot**, so reading it once here
@@ -302,7 +302,7 @@ pub fn run() {
                 Ok(()) => (Some(root), HippocampusBoot::Default),
                 Err(reason) => {
                     // ⚠️ 便携目录不可写（比如装在 Program Files）⇒ ⇒ 退回平台
-                    // 默认，并把原因说出来 —— 交给端脑一个不可写的根会 panic。
+                    // 默认，并把原因说出来 —— 交给大脑一个不可写的根会 panic。
                     tracing::error!(
                         concat!(
                             "default hippocampus root {} is unusable ({}); ",
@@ -403,7 +403,7 @@ pub fn run() {
             FeishuMcp::new(ops)
         }),
         recording_store: Arc::new(recording::RecordingStore::new()),
-        // Provider management (端脑): presets need only an API key; model
+        // Provider management (大脑): presets need only an API key; model
         // lists are fetched per provider and refreshed every 10 min.
         provider_manager: Arc::new(provider_manager::new_manager()),
         embedded_stack: embedded_stack.clone(),
@@ -496,7 +496,7 @@ pub fn run() {
             restart_app,
             hide_window,
             minimize_window,
-            // 这台机器的 admin token（端脑面认它）—— 前端要拿它去带
+            // 这台机器的 admin token（脑面认它）—— 前端要拿它去带
             // `X-Admin-Token`。⚠️ 别把它打进日志。
             admin_token::get_admin_token,
             // **设备是不是静音了**（媒体音量 0 / 端点被 mute）—— 三态，
@@ -883,10 +883,10 @@ fn decrypt_value(encrypted: String, passphrase: String) -> Result<String, String
     crypto::decrypt_value(&encrypted, &passphrase)
 }
 
-/// 账号身份目录 —— 与端脑用的是**同一个**目录。
+/// 账号身份目录 —— 与大脑用的是**同一个**目录。
 ///
-/// 端脑在 `encephalon_http.rs` 里把自己的身份目录指到这里，所以桌面读到
-/// 的账号和端脑手上的账号是同一个。
+/// 大脑在 `encephalon_http.rs` 里把自己的身份目录指到这里，所以桌面读到
+/// 的账号和大脑手上的账号是同一个。
 fn desktop_identity_dir() -> Result<std::path::PathBuf, String> {
     dirs::config_dir()
         .map(|d| d.join("shadow").join("identity"))
@@ -1022,7 +1022,7 @@ fn lan_shared_capabilities() -> Result<serde_json::Value, String> {
 /// ⚠️ **这串东西就是身份本身。** 账号密钥派生出 principal 与默认人格
 /// ⇒  whoever 持有它，**就是**那个人（记忆也归那个人）。
 ///
-/// 导出**不经过端脑的 HTTP 面** —— 那张面在 loopback 上，能连上它就
+/// 导出**不经过大脑的 HTTP 面** —— 那张面在 loopback 上，能连上它就
 /// 意味着「本机任意进程」，把账号密钥放到那儿等于把身份发出去。
 #[tauri::command]
 fn identity_export() -> Result<String, String> {
@@ -1034,8 +1034,8 @@ fn identity_export() -> Result<String, String> {
 
 /// 导入账号 —— 这台设备从此是导出方的那个人。
 ///
-/// **交给端脑去做**（`POST /shadow/v1/identity`），因为端脑才是那个
-/// 持有身份状态的人：它写文件、换掉进程级身份，端脑立刻就知道自己
+/// **交给大脑去做**（`POST /shadow/v1/identity`），因为大脑才是那个
+/// 持有身份状态的人：它写文件、换掉进程级身份，大脑立刻就知道自己
 /// 是谁了 —— 不用重启大脑。桌面这边不重复写一遍，免得两份身份各说各话。
 ///
 /// ⚠️ `shadowKey` 不是可选的装饰：身份端点挂在 shadow 面上，**跟着

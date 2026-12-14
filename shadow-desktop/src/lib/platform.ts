@@ -49,17 +49,17 @@ export const detectPlatform = (): Platform => {
 };
 
 /**
- * 端脑（encephalon）的地址 —— 桌面端**唯一**的后端。
+ * 大脑（encephalon）的地址 —— 桌面端**唯一**的后端。
  *
  * ⚠️ 这个函数叫 prefrontalUrl，但它**不是**「前额叶服务」的地址 ——
- * 端脑把前额叶**内嵌**成自己的一张面（/api/encephalon/prefrontal/*），
+ * 大脑把前额叶**内嵌**成自己的一张面（/api/encephalon/prefrontal/*），
  * 而 lib/prefrontalClient.ts 说的是 **prefrontal 独立仓**时代的方言
- * （裸 /api/* + {success,data} 信封）⇒ ⇒ 它今天打的是端脑，但**路径与
+ * （裸 /api/* + {success,data} 信封）⇒ ⇒ 它今天打的是大脑，但**路径与
  * 响应形状都对不上** ⇒ ⇒ 逐条对照见 scripts/client-endpoint-map.txt
  * （node scripts/check-client-endpoint-map.mjs 盯着那张表不许过期）。
  *
  * - 默认 **http://127.0.0.1:0**（**端口 0** ＝「还没分配」⇒ ⇒ **不可连**）
- *   —— 2026-12-10 随机端口那一刀：Tauri 形态下那张端脑面绑的是
+ *   —— 2026-12-10 随机端口那一刀：Tauri 形态下那张脑面绑的是
  *   `127.0.0.1:0` ⇒ ⇒ 那个口由**系统当场分配** ⇒ ⇒ 真实地址由 **Rust 侧**
  *   交过来（`get_brain_face_status` 的 `addr`）⇒ ⇒ 这里解出来的**只有**
  *   「用户自己配的 > 构建期 VITE > 运行时实际端口」这三档（`lib/brainEndpoint.ts`）。
@@ -85,9 +85,9 @@ export const prefrontalUrl = (): string =>
  * ⚠️⚠️ **2026-11-02 删掉**（用户拍板：「**坚持嵌入式，所有的入口都在大脑，
  * 由大脑负责路由和分发**」）：
  *
- * * **它本来就不必要** —— neuron's route table 已经被端脑挂在**根**上
+ * * **它本来就不必要** —— neuron's route table 已经被大脑挂在**根**上
  *   （`encephalon/src/api/mod.rs` 的 `build_full_app` ⇒
- *   `outer.merge(neuron_router)`）⇒ ⇒ 端脑那张面**自己就有**
+ *   `outer.merge(neuron_router)`）⇒ ⇒ 大脑那张面**自己就有**
  *   `/v1/models` / `/v1/models/pull` ⇒ ⇒ 客户端只要**一个**地址就够。
  * * **它是一条绕过大脑的入口** —— 直连 neuron ⇒ ⇒ 大脑**不知道** ⇒ ⇒
  *   「谁在读模型列表 / 谁在删模型 / 谁在拉模型」在大脑那一侧**不可见**。
@@ -112,7 +112,7 @@ export const features = {
   desktopOnlyPages: isTauri() ? [] as string[] : ['setup', 'models'],
   // ⚠️ **webrtc / webRtcPeerConnection 两个能力位删掉了**（2026-11-23）——
   // ⇒ ⇒ 客户端那条 WebRTC 腿**整条拆了**（陪伴模式面板 ＋ 独立语音页 ＋
-  // webrtcCompanion ＋ companionModeStore）⇒ ⇒ 那条路走的是端脑**没有**的
+  // webrtcCompanion ＋ companionModeStore）⇒ ⇒ 那条路走的是大脑**没有**的
   // `/api/sessions/{id}/ws` ⇒ ⇒ **死的** ⇒ ⇒ ⇒ 桌面端现在的语音是**HTTP
   // 闭环**（客户端录一段 → voice/transcribe → AG-UI HTTP 送出去）⇒ ⇒
   // ⇒ ⇒ 「这个平台支不支持 WebRTC」**不再是客户端的能力** ⇒ ⇒ 能力位不许留。

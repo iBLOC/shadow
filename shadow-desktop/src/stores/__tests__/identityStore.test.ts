@@ -20,10 +20,10 @@ afterEach(() => {
  *
  * 这一档钉的是**语义**，不是形状：
  *
- * - 端脑说「背后有人」⇒ 租户就是那个人格（记忆读写都落在那个桶）；
- * - 端脑说「背后没人」⇒ 退回 `"default"`（老部署逐字节不变）；
- * - 端脑连不上 ⇒ **不**标记 resolved —— 端脑起来之后会自动切过去；
- * - 并发的调用方共享同一次请求，不重复打端脑。
+ * - 大脑说「背后有人」⇒ 租户就是那个人格（记忆读写都落在那个桶）；
+ * - 大脑说「背后没人」⇒ 退回 `"default"`（老部署逐字节不变）；
+ * - 大脑连不上 ⇒ **不**标记 resolved —— 大脑起来之后会自动切过去；
+ * - 并发的调用方共享同一次请求，不重复打大脑。
  */
 
 const mockFetch = vi.fn();
@@ -204,7 +204,7 @@ describe('identityStore', () => {
 
     expect(useIdentityStore.getState().tenantId).toBe('default');
     expect(useIdentityStore.getState().error).toContain('503');
-    // 顺带确认：不是「静默当成已解析」—— 端脑起来后还要再试。
+    // 顺带确认：不是「静默当成已解析」—— 大脑起来后还要再试。
     expect(useIdentityStore.getState().resolved).toBe(false);
   });
 });

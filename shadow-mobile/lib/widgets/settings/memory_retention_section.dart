@@ -6,7 +6,7 @@ import '../../providers/encephalon_provider.dart';
 
 /// **记忆保留**设置 —— 「多久之后自动忘记」。
 ///
-/// ⚠️ **真相源是端脑的配置中心**（`memory` 段 / `retention_days`），不是 App
+/// ⚠️ **真相源是大脑的配置中心**（`memory` 段 / `retention_days`），不是 App
 /// 本地配置 ⇒ ⇒ 桌面端同一张卡片写的是同一份东西 ⇒ ⇒ 两端不会各说一套。
 ///
 /// ⚠️ **两层语义，界面上必须分开说**（否则用户以为「保存了就等于删了」）：
@@ -14,7 +14,7 @@ import '../../providers/encephalon_provider.dart';
 ///   2. **下一轮清扫**：那些行**从盘上删掉**（默认一小时一轮）。
 ///
 /// ⚠️ **留空 ＝ 永不自动忘记** —— 那是**从前的行为**（不给已经在用的用户添
-/// 行为变化）；端脑那边对 0／负数／非法值也一律回落「永不过期」。
+/// 行为变化）；大脑那边对 0／负数／非法值也一律回落「永不过期」。
 class MemoryRetentionSection extends ConsumerStatefulWidget {
   const MemoryRetentionSection({super.key});
 
@@ -87,7 +87,7 @@ class _MemoryRetentionSectionState
     }
   }
 
-  /// ⚠️ **非法输入就地拒绝**（不许「写下去再说」）—— 端脑会回落永不过期，但
+  /// ⚠️ **非法输入就地拒绝**（不许「写下去再说」）—— 大脑会回落永不过期，但
   /// 让用户以为「设了 3 天」而其实没设，比直接说「填错了」糟。
   String? _validate(AppLocalizations l10n) {
     final raw = _days.text.trim();

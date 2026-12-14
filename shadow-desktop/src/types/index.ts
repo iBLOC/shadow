@@ -221,7 +221,7 @@ export interface Message {
    * 这一轮由 **AG-UI 承载**画出来的 A2UI 面（官方 `ACTIVITY_SNAPSHOT`）。
    *
    * ⚠️ 载荷是**官方 activity 的 content**（A2UI v1.0 的 ops 数组）⇒ ⇒
-   * 零翻译 ⇒ ⇒ 端脑不合规就是官方 SDK 拒（客户端如实报出来）。
+   * 零翻译 ⇒ ⇒ 大脑不合规就是官方 SDK 拒（客户端如实报出来）。
    */
   a2ui_surface?: A2uiSurfaceMessage;
   /**
@@ -296,14 +296,14 @@ export interface ToolCallMessage {
    */
   reported?: boolean;
   /**
-   * 结果**怎么**回到端脑。
+   * 结果**怎么**回到大脑。
    *
    * ⚠️ `'endpoint'` = 走 `/tool-results` 旁路（legacy 路）；
    * `'inline'` = **随下一次请求**带回去（AG-UI 路）⇒ ⇒ 卡片上的措辞
-   * **不许**写「已回传端脑」—— 那句话在 inline 这一路上**是假的**
+   * **不许**写「已回传大脑」—— 那句话在 inline 这一路上**是假的**
    * ⇒ ⇒ 「说谎的界面」和「失败长得像成功」是同一族病。
    *
-   * ⚠️ `'local'` = **叶区自己**跑的工具（端脑内部执行，比如 `web_fetch`）
+   * ⚠️ `'local'` = **叶区自己**跑的工具（大脑内部执行，比如 `web_fetch`）
    * ⇒ ⇒ 结果**已经在这一轮**被模型用掉了 ⇒ ⇒ **不是**「随下一轮带回去」
    * ⇒ ⇒ 卡片上的措辞必须说「这一轮已生效」。
    */

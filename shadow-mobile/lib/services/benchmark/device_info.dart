@@ -3,7 +3,7 @@
 /// ## 为什么抽出来
 ///
 /// 画像（`shadow.device-model-profile/1`）有两个生产者：
-/// · **端脑档**（`device_benchmark.dart`）—— 评估端脑真跑得起来的模型；
+/// · **大脑档**（`device_benchmark.dart`）—— 评估大脑真跑得起来的模型；
 /// · **MNN 档**（`mnn_runtime.dart` 的评估器）—— 评估 MNN 格式模型。
 ///
 /// ⇒ ⇒ 两边读的是**同一批系统属性**（`getprop`）⇒ ⇒ 同一套口径就该

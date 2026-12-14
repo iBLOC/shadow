@@ -20,7 +20,7 @@ describe('SubsystemPanel · 记忆数那一格', () => {
     setStats({ memory_count: 42, graph_node_count: 7, pending_consolidations: 0 });
     render(<SubsystemPanel />);
 
-    // ⚠️ 这一格是该缺陷的靶子：端脑那张预览面曾经用 `limit=0` 计数 ⇒ ⇒
+    // ⚠️ 这一格是该缺陷的靶子：大脑那张预览面曾经用 `limit=0` 计数 ⇒ ⇒
     //    存了记忆也回 0 ⇒ ⇒ 面板忠实地显示 0（「没有记忆」是假的）。
     //    ⇒ ⇒ 断言**只看这一格**：真值在，就说明它没被换成一个 0。
     //    （不许用 `queryByText('0')` 兜：面板上别处本来就有合法的 0。）

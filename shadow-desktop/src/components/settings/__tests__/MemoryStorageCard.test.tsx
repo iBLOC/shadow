@@ -299,7 +299,7 @@ describe('MemoryStorageCard（换存储 ⇒ 自动迁移）', () => {
     await userEvent.click(screen.getByRole('button', { name: /settings\.memoryStorage\.save/ }));
 
     await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
-    // ⚠️ **空 uri ＝「跟随默认」**（端脑：搬到默认根去搬、配置写回空 ⇒ 之后
+    // ⚠️ **空 uri ＝「跟随默认」**（大脑：搬到默认根去搬、配置写回空 ⇒ 之后
     // 宿主默认变了它跟着变）。写成绝对路径 ⇒ 「默认」退化成「当时那次的路径」。
     expect(start.mock.calls[0][0].uri).toBe('');
   });

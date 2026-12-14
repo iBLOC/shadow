@@ -6,8 +6,8 @@
  * 桌面端那扇门**有四个态**，不是两个：
  *
  * · `ready` ⇒ 大脑答了 ⇒ 放行；
- * · `starting` ⇒ **问不到** ⇒ 还在启动（端脑刚起来那十几秒就是这个）；
- * · `failed` ⇒ **有权威的失败**（端脑面自己报 conflict/failed，或者
+ * · `starting` ⇒ **问不到** ⇒ 还在启动（大脑刚起来那十几秒就是这个）；
+ * · `failed` ⇒ **有权威的失败**（脑面自己报 conflict/failed，或者
  *   服务端答了 5xx）；
  * · `unauthorized` ⇒ **大脑起来了，只是没给钥匙**（401/403）。
  *
@@ -49,7 +49,7 @@ describe('门的判定 —— 四态', () => {
   it('④ 端脑面自己说 **conflict** ⇒ **failed** ＋ 系统原话', () => {
     const f = face('conflict', 'Only one usage of each socket address is normally permitted. (os error 10048)');
     const inputs = { probe: http401, face: f };
-    // ⚠️ 端脑面那条**优先** ⇒ ⇒ 即使探活回的是 401（我们在跟别人的脑说话）。
+    // ⚠️ 脑面那条**优先** ⇒ ⇒ 即使探活回的是 401（我们在跟别人的脑说话）。
     expect(brainStartupPhaseOf(inputs)).toBe('failed');
     expect(brainStartupMessageOf(inputs)).toContain('os error 10048');
   });

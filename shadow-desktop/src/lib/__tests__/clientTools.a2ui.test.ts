@@ -26,12 +26,12 @@ const i18n = ensureI18n();
  *
  * ## 为什么钉它
  *
- * 端脑把客户端声明的 `tools` 交给模型（`SendMessageRequest.tools`），
- * 模型决定调用时端脑发 `tool_call`，**设备执行**，结果回传端脑喂回模型
+ * 大脑把客户端声明的 `tools` 交给模型（`SendMessageRequest.tools`），
+ * 模型决定调用时大脑发 `tool_call`，**设备执行**，结果回传大脑喂回模型
  * ⇒ ⇒ 这条路一通，「对话中激活 Agent2UI」就不需要改协议。
  *
  * ⚠️ **契约**：执行结果 = `{ report, a2ui_events }` ⇒
- * `a2ui_events` 是端脑 `POST /a2a` 发的**同一批事件**
+ * `a2ui_events` 是大脑 `POST /a2a` 发的**同一批事件**
  * （fixture `fixtures/a2ui/tasks_sse.txt`）⇒ ⇒ 移动端消费的是同一份字节。
  *
  * ⚠️ **`report` 用户看得见**（结果卡片会渲染它）⇒ ⇒ 它必须走真 i18n
@@ -71,11 +71,11 @@ function mobileArbPath(name: string): string {
 const SSE_FIXTURE = readFileSync(fixturePath('tasks_sse.txt'), 'utf8');
 
 /**
- * 一条端脑形状的 **v1.0** 字节（组件 id 用合法的 §task0§ ⇒ 官方 SDK 建得出面）。
+ * 一条大脑形状的 **v1.0** 字节（组件 id 用合法的 §task0§ ⇒ 官方 SDK 建得出面）。
  *
- * ⚠️ 为什么不用共享 fixture 那一份：端脑那一份的组件 id 若还没改成合法的
+ * ⚠️ 为什么不用共享 fixture 那一份：大脑那一份的组件 id 若还没改成合法的
  * UAX #31 标识符 ⇒ 官方 SDK 会**整条拒掉** ⇒ ⇒ 「画出来了没有」这一格就
- * 变成了「端脑的 id 合不合法」⇒ ⇒ 那一格由 §a2ui.test.tsx§ 的负控钉。
+ * 变成了「大脑的 id 合不合法」⇒ ⇒ 那一格由 §a2ui.test.tsx§ 的负控钉。
  */
 const V1_SSE =
   'data: {"result":{"kind":"task-status-update","status":{"state":"completed","message":{"kind":"message","role":"agent","parts":[{"kind":"data","data":{"version":"1.0","createSurface":{"surfaceId":"shadow.tasks","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json","components":[{"id":"root","component":"Column","children":["title","task0"]},{"id":"title","component":"Text","text":"# Tasks (1)"},{"id":"task0","component":"TaskCard","@catalogId":"https://raw.githubusercontent.com/iBLOC/shadow/main/a2ui/catalogs/v1/catalog.json","title":"写周报","description":"本周进展汇总","status":"in_progress","priority":"high"}]}}}]}},"final":true}}\n\n';
@@ -103,7 +103,7 @@ function fixtureEvents(): unknown[] {
 }
 
 /**
- * 端脑**只回纯文本**的那一发（没有 surfaceUpdate / beginRendering）。
+ * 大脑**只回纯文本**的那一发（没有 surfaceUpdate / beginRendering）。
  *
  * ⚠️ 为什么要单独造：**有事件 ≠ 画出来了** —— 这一发**有事件**
  * （那条 text 事件）⇒ ⇒ 拿「事件数 > 0」当判据就会把「没画界面」
@@ -112,7 +112,7 @@ function fixtureEvents(): unknown[] {
 const TEXT_ONLY_SSE =
   'data: {"result":{"kind":"task-status-update","taskId":"t1","contextId":"c1","status":{"state":"completed","message":{"kind":"message","messageId":"m1","role":"agent","parts":[{"kind":"text","text":"这里能看什么"}]}},"final":true}}\n\n';
 
-/** 端脑**什么都没说**的那一发（连文本都没有）。 */
+/** 大脑**什么都没说**的那一发（连文本都没有）。 */
 const SILENT_SSE = '';
 
 /** 一个能流式读的假响应（与 `a2ui.test.tsx` 同形状）。 */
@@ -189,7 +189,7 @@ describe('客户端工具 show_a2ui_surface', () => {
 
     // ⚠️ **有事件 ≠ 画出来了** ⇒ 这里事件是空的（没画就没有界面）。
     expect(result.a2ui_events).toEqual([]);
-    // ⚠️ **端脑自己的话要带出去**（模型得知道它到底说了什么）。
+    // ⚠️ **大脑自己的话要带出去**（模型得知道它到底说了什么）。
     expect(result.report).toContain('这里能看什么');
     expect(result.report).toContain('没有画界面');
     expect(result.report).not.toContain('已展开');
@@ -219,9 +219,9 @@ describe('客户端工具 show_a2ui_surface', () => {
     expect(i18n.t('a2ui.surfaceDrawn', { label: i18n.t('a2ui.labelAgents') })).toBe(
       zh.a2uiSurfaceReportAgents,
     );
-    // 没画出来（端脑没说话）
+    // 没画出来（大脑没说话）
     expect(i18n.t('a2ui.surfaceNotDrawnSilent')).toBe(zh.a2uiSurfaceReportNoSurface);
-    // 没画出来（端脑说了话）
+    // 没画出来（大脑说了话）
     expect(i18n.t('a2ui.surfaceNotDrawn', { words: 'W' })).toBe(
       String(zh.a2uiSurfaceReportNoSurfaceSaid).replace('{words}', 'W'),
     );

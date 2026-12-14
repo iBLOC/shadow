@@ -39,7 +39,7 @@ import {
 } from '../lib/globalKeysClient';
 import { encephalonClient, type ScanResult, type InstalledWasmList, type AgentSearchResponse, type McpAgentBinding, type McpServerRecord, type ModelProvider } from '../lib/encephalonClient';
 import { type ProviderListState } from '../lib/modelConfigProbe';
-// ⚠️ **叶区 / agent 的显示名**（2026-11-22）—— 端脑那边只有英文原名 ⇒ ⇒
+// ⚠️ **叶区 / agent 的显示名**（2026-11-22）—— 大脑那边只有英文原名 ⇒ ⇒
 // 界面顶着英文名 ⇒ ⇒ 用户原话：「各个agent都是英语名称 这个需要i18n支持」。
 import { lobeDisplayName, lobeRawName } from '../lib/lobeLabels';
 import { AgentCapabilityPicker } from '../components/business/AgentCapabilityPicker';
@@ -240,7 +240,7 @@ function ServiceAndAgentsSection() {
   // ⚠️ **「读不到」不是「没有」** ⇒ ⇒ 供应商列表读失败时**不许**把它
   // ⇒ ⇒ 显示成空 ⇒ ⇒（以前 `catch { setProviders([]) }` ⇒ ⇒ 界面说
   // ⇒ ⇒ 「一个供应商都没有」⇒ ⇒ 用户于是去**重复配置已经配好的东西**
-  // ⇒ ⇒ 而真正的原因（门关着 / 端脑没起）**一个字都没人告诉他**）。
+  // ⇒ ⇒ 而真正的原因（门关着 / 大脑没起）**一个字都没人告诉他**）。
   const [providersState, setProvidersState] = useState<ProviderListState>('ready');
 
   const fetchProviders = useCallback(async () => {
@@ -465,7 +465,7 @@ function ServiceAndAgentsSection() {
       {/* v2.9 — 后台常驻：开机自启开关（托盘常驻是既有行为，这里补齐自启） */}
       <BackgroundRunCard />
 
-      {/* 端脑 supervisor（崩溃自动重启） */}
+      {/* 大脑 supervisor（崩溃自动重启） */}
       <SettingsCard
         icon={<Shield size={16} />}
         title={t('services.supervisor')}
@@ -944,7 +944,7 @@ function InternalAgentCard({
   providers?: import('../lib/encephalonClient').ModelProvider[];
   // ⚠️ **「读不到」不是「没有」** ⇒ ⇒ 供应商列表读失败时 ⇒ ⇒ 这个下拉
   // ⇒ ⇒ 不许只剩下「不设默认模型」一个选项（那等于在告诉用户「你没模型」）
-  // ⇒ ⇒ 而真正的原因（门关着 / 端脑没起）一个字都没人告诉他。
+  // ⇒ ⇒ 而真正的原因（门关着 / 大脑没起）一个字都没人告诉他。
   providersUnreadable?: boolean;
 }) {
   const { t } = useTranslation();
@@ -964,11 +964,11 @@ function InternalAgentCard({
       }
       title={
         <>
-          {/* ⚠️ **显示名走 i18n**（2026-11-22）—— 端脑给的是英文原名 ⇒ ⇒
+          {/* ⚠️ **显示名走 i18n**（2026-11-22）—— 大脑给的是英文原名 ⇒ ⇒
               界面顶着英文名 ⇒ ⇒ 「各个agent都是英语名称」。认不出的名字
               **原样显示**（那是它自己的名字，不许吞）。 */}
           <span className="block">{lobeDisplayName(t, lobe.agent_card.name)}</span>
-          {/* ⚠️ **机器原名也留着**（2026-11-22）—— 译名做标题、端脑登记表的
+          {/* ⚠️ **机器原名也留着**（2026-11-22）—— 译名做标题、大脑登记表的
               真名做副行 ⇒ ⇒ 用户能抄那个键进 API ⇒ ⇒ 排查时对得上机器。
               显示名 ＝ 原名时（认不出的名字）**不重复**摆。 */}
           {lobeRawName(t, lobe.agent_card.name) && (
@@ -1131,7 +1131,7 @@ function CreateCustomAgentModal({
   const [name, setName] = useState('');
   const [systemPrompt, setSystemPrompt] = useState('');
   const [skills, setSkills] = useState('');
-  // ⚠️ **agent 注册时要声明「需要哪些模型能力」** —— 不声明 ⇒ ⇒ 端脑只能
+  // ⚠️ **agent 注册时要声明「需要哪些模型能力」** —— 不声明 ⇒ ⇒ 大脑只能
   // 「有什么给什么」⇒ ⇒ 一个只要语音识别的 agent 也可能被塞一个对话模型
   // ⇒ ⇒ **配了但没人用**。
   const [requiredCapabilities, setRequiredCapabilities] = useState<string[]>([]);
@@ -1169,7 +1169,7 @@ function CreateCustomAgentModal({
         description: description.trim() || undefined,
         skills: skillList,
         // ⚠️ **空 ⇒ 不声明**（不是空数组）——「没声明」与「声明了零项」在
-        // 端脑那边是两件不同的事。
+        // 大脑那边是两件不同的事。
         required_capabilities: serializeRequiredCapabilities(
           requiredCapabilities,
         ),
@@ -1242,7 +1242,7 @@ function CreateCustomAgentModal({
             className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
           />
         </div>
-        {/* ⚠️ **「需要哪些模型能力」** —— 注册时声明，端脑按严格词表校验。 */}
+        {/* ⚠️ **「需要哪些模型能力」** —— 注册时声明，大脑按严格词表校验。 */}
         <AgentCapabilityPicker
           value={requiredCapabilities}
           onChange={setRequiredCapabilities}
@@ -1944,7 +1944,7 @@ export function ShortcutsSection() {
 function DataSection() {
   return (
     <div>
-      {/* ⚠️ **记忆存储的真相源已经搬到端脑配置中心**（2026-11-12）——
+      {/* ⚠️ **记忆存储的真相源已经搬到大脑配置中心**（2026-11-12）——
           这里渲染的是能配「本地 / S3 / OSS」的新卡片。旧的
           `HippocampusStorageCard`（Tauri 命令 get/set_hippocampus_storage，
           只支持本地目录）**不再渲染**：两个入口各说一套就是两个真相源。
@@ -1952,7 +1952,7 @@ function DataSection() {
       <MemoryStorageCard />
 
       {/* ⚠️ **「多久遗忘」是另一格，不是存储的附属**（2026-12-02）——
-          存储说「落在哪」，保留期说「留多久」；真相源都在端脑配置中心
+          存储说「落在哪」，保留期说「留多久」；真相源都在大脑配置中心
           （`memory` / `retention_days`），但**两个段**。 */}
       <MemoryRetentionCard />
 

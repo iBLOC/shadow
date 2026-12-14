@@ -17,7 +17,7 @@ import '../generated/l10n/app_localizations.dart';
 
 /// 供应商页的状态 —— ⚠️ **「读不到」与「真的没有」必须分开**。
 ///
-/// ⚠️ 旧实现只有两态（loading / 「有就画列表、没就画空态」）⇒ ⇒ 端脑回
+/// ⚠️ 旧实现只有两态（loading / 「有就画列表、没就画空态」）⇒ ⇒ 大脑回
 /// 404 / 401 时 `error` 被记下、列表为空 ⇒ 界面画成「还没有供应商」⇒ ⇒
 /// **失败长得像成功**（用户去查自己的 key，而真因是「没连上大脑」）。
 ///
@@ -66,11 +66,11 @@ class ProvidersState {
 
 /// 供应商数据源 —— ⚠️ **大脑是唯一提供方**（2026-11-02 的架构决定）。
 ///
-/// ⚠️ 旧实现打的是**前额叶方言** `/api/providers` ⇒ ⇒ 端脑**不提供**那条
+/// ⚠️ 旧实现打的是**前额叶方言** `/api/providers` ⇒ ⇒ 大脑**不提供**那条
 /// 路由（实测：`GET /api/providers` ⇒ 404，而 `GET /models/providers`
 /// ⇒ 200）⇒ ⇒ 界面永远画成「还没有供应商」。
 ///
-/// ⇒ 现在打**端脑方言**：清单、预设目录、增删改，全是**大脑那一份** ⇒ ⇒
+/// ⇒ 现在打**脑面方言**：清单、预设目录、增删改，全是**大脑那一份** ⇒ ⇒
 /// 与桌面端**同一套接口、同一份数据**。
 class ProvidersNotifier extends StateNotifier<ProvidersState> {
   final EncephalonClient _client;
@@ -515,7 +515,7 @@ class _ProviderCard extends ConsumerWidget {
               ).textTheme.bodySmall?.copyWith(color: AppColors.error),
             ),
           ],
-          // ⚠️ **来源要标出来**（2026-11-16）—— 端脑在「上游压根没有「模型
+          // ⚠️ **来源要标出来**（2026-11-16）—— 大脑在「上游压根没有「模型
           // 列表」这个接口」时会顶上**按官方文档预设的清单**⇒ ⇒ 界面必须说清
           // 这份**不是实时拉的**（不许「失败长得像成功」）。
           // ⚠️ **输入模态的来源也要说**（2026-11-16）—— 只给最终模态、
@@ -1176,7 +1176,7 @@ class _AddProviderSheetState extends ConsumerState<_AddProviderSheet> {
       return await action();
     } on EncephalonException catch (e) {
       if (!mounted) return null;
-      // ⚠️ **4090 = 「重了」那一族**（端脑的族映：already_exists ⇒ 4090）
+      // ⚠️ **4090 = 「重了」那一族**（大脑的族映：already_exists ⇒ 4090）
       // ⇒ ⇒ 走**词表**（界面的语言说了算）⇒ ⇒ 不把服务端那句中文原文糊上来。
       if (e.status == 409 || e.code == 4090) {
         _toast(l10n.providersAlreadyExists);
@@ -1257,8 +1257,8 @@ class _AddProviderSheetState extends ConsumerState<_AddProviderSheet> {
   }
 }
 
-/// ⚠️ **只吃文本就别显示**（2026-11-16）—— 那是**兜底默认值**（端脑读面
-/// ⚠️ **只吃文本就别显示**（2026-11-16）—— 那是**兜底默认值**（端脑读面
+/// ⚠️ **只吃文本就别显示**（2026-11-16）—— 那是**兜底默认值**（大脑读面
+/// ⚠️ **只吃文本就别显示**（2026-11-16）—— 那是**兜底默认值**（大脑读面
 /// 三档判据的最后一档）⇒ ⇒ 每条都写出来全是噪音 ⇒ ⇒ 只在「不止文本」时显示。
 bool _showModalities(List<String> modalities) =>
     modalities.isNotEmpty &&

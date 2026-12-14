@@ -36,7 +36,7 @@ class BackgroundRunState {
 }
 
 /// 后台常驻 Notifier —— 开关的**唯一写入口**（设置页、
-/// 通知上的「停止」按钮、端脑启动成功的自动拉起，都汇到这一层）。
+/// 通知上的「停止」按钮、大脑启动成功的自动拉起，都汇到这一层）。
 class BackgroundRunNotifier extends StateNotifier<BackgroundRunState> {
   static final _log = Logger('BackgroundRunNotifier');
 
@@ -94,7 +94,7 @@ class BackgroundRunNotifier extends StateNotifier<BackgroundRunState> {
     await refresh();
   }
 
-  /// 「端脑启动成功」那边的自动拉起入口：只有**开着**才拉。
+  /// 「大脑启动成功」那边的自动拉起入口：只有**开着**才拉。
   ///
   /// ⚠️ 失败不抛 —— 保活是增强，不能因为它把大脑启动流程拖红。
   Future<void> ensureRunningIfEnabled() async {

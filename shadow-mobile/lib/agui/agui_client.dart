@@ -16,7 +16,7 @@ import 'agui_events.dart';
 ///
 /// ⇒ ⇒ 所以中止器**不靠外层的取消** ⇒ ⇒ 它直接挂住**最里层**那个
 /// HTTP 响应体的订阅 ⇒ ⇒ 取消 ⇒ ⇒ **订阅被取消**（连接关闭 ⇒ ⇒
-/// 端脑那一侧看见断连）＋ **门被关上**（`await for` 那一格立刻结束）。
+/// 大脑那一侧看见断连）＋ **门被关上**（`await for` 那一格立刻结束）。
 class AguiCancelToken {
   final List<void Function()> _onCancel = <void Function()>[];
   bool _cancelled = false;
@@ -47,7 +47,7 @@ class AguiCancelToken {
   }
 }
 
-/// AG-UI 的适配端点（端脑 `ag-ui:stream`）。
+/// AG-UI 的适配端点（大脑 `ag-ui:stream`）。
 String aguiStreamPath(String conversationId) {
   return '/shadow/v1/conversations/${Uri.encodeComponent(conversationId)}/ag-ui:stream';
 }
@@ -63,7 +63,7 @@ class AguiInlineFile {
   /// 文件名（可选 —— AG-UI 的 part 里没有这一位 ⇒ ⇒ 我们放进 metadata）。
   final String? filename;
 
-  /// 资料库引用（可选 —— 端脑只把它落进会话轮，重开时客户端按引用重画）。
+  /// 资料库引用（可选 —— 大脑只把它落进会话轮，重开时客户端按引用重画）。
   final String? artifactId;
 
   const AguiInlineFile({
@@ -76,7 +76,7 @@ class AguiInlineFile {
 
 /// 用户这一轮的内容（文本 ＋ 内联附件）—— **AG-UI 规范形状**。
 ///
-/// ⚠️ **为什么只给内联、不给远程 URL**：端脑**不去拉远程 URL**（不开 SSRF 那个面）
+/// ⚠️ **为什么只给内联、不给远程 URL**：大脑**不去拉远程 URL**（不开 SSRF 那个面）
 /// ⇒ ⇒ 远程 URL 会被**响亮地拒**（400）⇒ ⇒ 客户端**必须内联字节** ⇒ ⇒ 这一层
 /// 只提供「内联」这一种入口 ⇒ ⇒ 调用方**没有**偷偷发远程 URL 的机会。
 List<Map<String, dynamic>> buildAguiUserContent(
@@ -103,7 +103,7 @@ List<Map<String, dynamic>> buildAguiUserContent(
         'value': f.base64,
         'mimeType': f.mediaType,
       },
-      // ⚠️ 资料库引用随 part 走（端脑只把它落进会话轮，不用它读字节）。
+      // ⚠️ 资料库引用随 part 走（大脑只把它落进会话轮，不用它读字节）。
       if (f.artifactId != null || f.filename != null)
         'metadata': <String, dynamic>{
           if (f.artifactId != null) 'artifactId': f.artifactId,
@@ -117,7 +117,7 @@ List<Map<String, dynamic>> buildAguiUserContent(
 /// 读门那一面要带的**全部**钥匙（**一条规则、一处实现**）。
 ///
 /// ⚠️ **拿不到就不带那个头** —— 绝不塞空串：空串与空串相等 ⇒ ⇒ 等于把门骗开
-/// （端脑 `security/api_key.rs::verify_read_credential`）。
+/// （大脑 `security/api_key.rs::verify_read_credential`）。
 Map<String, String> shadowReadHeaders({
   String? apiKey,
   String? adminToken,
@@ -140,10 +140,10 @@ class SseParseResult {
   const SseParseResult({required this.payloads, required this.rest});
 }
 
-/// SSE 的 `data:` 载荷 —— 端脑只发 `data:`（**不带 event 名**）⇒ ⇒ 读 data
+/// SSE 的 `data:` 载荷 —— 大脑只发 `data:`（**不带 event 名**）⇒ ⇒ 读 data
 /// JSON 里的 `type` 判事件。
 ///
-/// ⚠️ **为什么按行取而不是按空行取**：端脑发的**每一帧就是一行 data**
+/// ⚠️ **为什么按行取而不是按空行取**：大脑发的**每一帧就是一行 data**
 /// ⇒ ⇒ 按行取既够用又与桌面端那份**同一口径** ⇒ ⇒ 两端的 SSE 解析不会各写各的。
 ///
 /// @param buffer 已经收到的文本（可能以半行结尾）
@@ -167,11 +167,11 @@ SseParseResult parseSseDataLines(String buffer) {
 /// AG-UI 那一路的客户端 —— **薄绑定**（协议形状用官方的，依赖不引入官方的）。
 ///
 /// ⚠️ **失败不许长得像成功**：
-/// · 非 2xx ⇒ ⇒ 抛，且**带上端脑的原话**（例如「请把字节内联成 data source」）
+/// · 非 2xx ⇒ ⇒ 抛，且**带上大脑的原话**（例如「请把字节内联成 data source」）
 ///   ⇒ ⇒ 用户能看懂自己错在哪，而不是「ag-ui 400」；
 /// · 流里的坏 JSON ⇒ ⇒ 抛（不静默跳过事件）⇒ ⇒ 「回复少了一段」不会无迹可寻。
 class AguiClient {
-  /// 端脑的基址（与既有 transport 同一个）。
+  /// 大脑的基址（与既有 transport 同一个）。
   final String baseUrl;
 
   /// 读门头（影子锁 ∪ admin token）—— 与既有 transport 同一条纪律。
@@ -190,7 +190,7 @@ class AguiClient {
   /// 跑一轮（POST ＋ SSE）⇒ ⇒ 逐个事件吐出来。
   ///
   /// ⚠️ **`cancel`＝中止器** ⇒ ⇒ 取消它 ⇒ ⇒ **这一发真的断了**
-  /// （订阅被取消 ⇒ ⇒ 连接关闭 ⇒ ⇒ 端脑那一侧看见断连）⇒ ⇒ 见
+  /// （订阅被取消 ⇒ ⇒ 连接关闭 ⇒ ⇒ 大脑那一侧看见断连）⇒ ⇒ 见
   /// [`AguiCancelToken`] 那段「为什么需要它」。
   Stream<AguiEvent> streamTurn(
     String conversationId,

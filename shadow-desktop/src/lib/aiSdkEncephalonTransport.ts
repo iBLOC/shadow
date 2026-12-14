@@ -71,7 +71,7 @@ export function translateEvent(event: StreamEvent): EncephalonWireChunk[] {
       return [{ type: 'text-delta', textDelta: event.delta ?? '' }];
 
     case 'tool_call': {
-      // ⚠️ `args` 线上可能是 JSON **文本**（端脑的 `ToolCall.args` 是
+      // ⚠️ `args` 线上可能是 JSON **文本**（大脑的 `ToolCall.args` 是
       // `String`），也可能是已经拆好的对象 ⇒ 两种都要归一成对象。
       // 直接用 `event.args` 的话：JSON 文本会被**双重编码**
       // （`inputTextDelta` 变成 `"\"{...}\""`），而 `tool-input-available`
@@ -200,14 +200,14 @@ export function createEncephalonChatTransport(options: EncephalonChatTransportOp
       const stream = encephalonClient.streamMessage(conversationId, {
         text,
         agent,
-        // **这台设备能跑的工具**告诉模型 —— 端脑透传给 LLM，模型才知道
+        // **这台设备能跑的工具**告诉模型 —— 大脑透传给 LLM，模型才知道
         // `set_theme` 要吃一个 `color`。
         //
         // ⚠️ 这条路今天**零消费方**（`useEncephalonChat` 不被引用），
         // 但它一旦被接上，工具清单必须**和 `ConversationPage` 那条路一致**
         // —— 否则「同一个模型、走两条路、模型看得见的工具不一样」。
         tools: toOpenAiTools(desktopClientTools),
-        // 同上：等设备回传 ⇒ 端脑在同一条流上接着说。
+        // 同上：等设备回传 ⇒ 大脑在同一条流上接着说。
         await_tool_result: true,
       });
 

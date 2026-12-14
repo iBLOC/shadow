@@ -18,7 +18,7 @@ enum ConversationMode { message, conversation }
 /// ⇒ ⇒ 不许一份事实写两处。
 ///
 /// ⚠️ `listening` / `recording` / `speaking` 三个值目前**没有活写者**
-/// ⇒ ⇒ 它们是给那条**死掉的 WS 音频腿**留的位置（端脑侧压根没有
+/// ⇒ ⇒ 它们是给那条**死掉的 WS 音频腿**留的位置（大脑侧压根没有
 /// `/api/sessions/{id}/audio` 那条路由）⇒ ⇒ 留着不碍事，但**不许**拿它们
 /// 当「界面现在是什么态」的判据。
 enum VoiceState { idle, listening, recording, processing, speaking }
@@ -116,10 +116,10 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
   final VideoFrameCollector _videoCollector;
   final PrefrontalClient _prefrontalClient;
   /// **宿主推帧那一半**（2026-11-18 这一刀）：视频在出流时，把**最新一帧**
-  /// 推进端脑的快照槽 ⇒ ⇒ 「摄像头**现在**看到了什么」那一档才有帧可问。
+  /// 推进大脑的快照槽 ⇒ ⇒ 「摄像头**现在**看到了什么」那一档才有帧可问。
   ///
   /// ⚠️ **可注入**（同采集器那一路的规矩）⇒ ⇒ 单测能塞一个假的进来 ⇒ ⇒
-  /// 不用真的连相机、也不用真的打端脑。
+  /// 不用真的连相机、也不用真的打大脑。
   final VisualSnapshotPusher? _snapshotPusher;
   String? _sessionId;
   final String? _baseUrl;
@@ -228,7 +228,7 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
           // ⚠️ **推帧器不在这儿启**（2026-11-18 这一刀改的）—— 它跟着
           // 「**视频开没开**」走（见 `toggleCamera`）⇒ ⇒ 因为**文字聊天**
           // 里也能问「摄像头现在看到了什么」⇒ ⇒ 那条路上**没有 VAD** ⇒ ⇒
-          // 只在出流时推 ⇒ ⇒ 文字路径上端脑的槽**永远是空的**。
+          // 只在出流时推 ⇒ ⇒ 文字路径上大脑的槽**永远是空的**。
           state = state.copyWith(videoState: VideoState.streaming);
         }
       } else if (vadState == 'idle') {
@@ -273,8 +273,8 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
 
   /// **进对话态** —— 按住说话的那一格。
   ///
-  /// ⚠️ **不再拿 WS 当必经条件** —— 端脑侧**没有**
-  /// `/api/sessions/{id}/audio` 这条路由（端脑的语音面只有**请求-应答**的
+  /// ⚠️ **不再拿 WS 当必经条件** —— 大脑侧**没有**
+  /// `/api/sessions/{id}/audio` 这条路由（大脑的语音面只有**请求-应答**的
   /// `voice/transcribe` / `voice/synthesize`）⇒ ⇒ 真机上 WS 必然连不上。
   ///
   /// 真机实测 2026-11-15 23:02（点「语音对话」时逐字）：
@@ -283,7 +283,7 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
   /// ⇒ ⇒ 以前这里一失败就 `return` ⇒ ⇒ **对话态根本进不去** ⇒ ⇒ 语音输入
   /// 整条腿是死的。
   ///
-  /// ⇒ ⇒ 语音输入改走「录一段 → **一次性转写**」（`AsrEngine` ⇒ 端脑
+  /// ⇒ ⇒ 语音输入改走「录一段 → **一次性转写**」（`AsrEngine` ⇒ 大脑
   /// `voice/transcribe`）⇒ ⇒ 进对话态**不再依赖**任何 WS/session。
   Future<void> startConversationMode() async {
     if (state.videoState != VideoState.off) {
@@ -334,7 +334,7 @@ class ConversationModeNotifier extends StateNotifier<ConversationState> {
         // ⚠️⚠️ **视频一开就推帧**（这一刀改的关键一处）—— 推帧器跟着
         // 「**视频开没开**」走，**不跟 VAD 出流走** ⇒ ⇒ 因为**文字聊天**
         // 里也能问「摄像头**现在**看到了什么」⇒ ⇒ 那条路上**没有 VAD**
-        // ⇒ ⇒ 只在出流时推 ⇒ ⇒ 端脑的槽**永远是空的** ⇒ ⇒ 视觉问答
+        // ⇒ ⇒ 只在出流时推 ⇒ ⇒ 大脑的槽**永远是空的** ⇒ ⇒ 视觉问答
         // 在文字路径上仍然答不了。
         _snapshotPusher?.start();
         state = state.copyWith(
@@ -426,11 +426,11 @@ final videoCollectorProvider = Provider<VideoFrameCollector>((ref) {
 
 final conversationModeProvider =
     StateNotifierProvider<ConversationModeNotifier, ConversationState>((ref) {
-      // ⚠️ **推帧器**（2026-11-18 这一刀）—— 宿主把**最新一帧**推进端脑的
+      // ⚠️ **推帧器**（2026-11-18 这一刀）—— 宿主把**最新一帧**推进大脑的
       // 快照槽 ⇒ ⇒ 视觉问答那一档才有帧可问。
       //
-      // ⚠️ **端脑那个 client**（不是 prefrontal 那个）⇒ ⇒ 因为那个面在
-      // **端脑**上，而且是 **admin 门**（端脑 client 才带 `X-Admin-Token`）。
+      // ⚠️ **大脑那个 client**（不是 prefrontal 那个）⇒ ⇒ 因为那个面在
+      // **大脑**上，而且是 **admin 门**（大脑 client 才带 `X-Admin-Token`）。
       final encephalonClient = ref.watch(encephalonClientProvider);
       final collector = ref.watch(videoCollectorProvider);
       final pusher = VisualSnapshotPusher(

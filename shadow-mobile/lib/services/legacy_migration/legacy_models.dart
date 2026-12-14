@@ -8,7 +8,7 @@ import 'dart:convert';
 /// （SQLite 表 `call_records`／`verdicts`／`speaker_identities` ＋ 898 段
 /// mp3 录音 ＋ 1 段声纹登记音频）；而新包是**个人助理**——它的本地持久化是
 /// `shadow.db`（agent_settings／skills／mcp_servers／app_settings／
-/// model_metadata）＋ 端脑的**会话存储**（`<filesDir>/shadow/conversations.json`）。
+/// model_metadata）＋ 大脑的**会话存储**（`<filesDir>/shadow/conversations.json`）。
 ///
 /// ⇒ ⇒ **两边没有任何一张表是同一张** ⇒ ⇒ 直接搬文件 ⇒ ⇒ 新包读不到
 /// ⇒ ⇒ 「搬过去了」与「搬过去就能用」是两件事。
@@ -432,7 +432,7 @@ class LegacyImportReport {
 /// * 导入**不是**首启自动做的（是设置页里用户点一下）⇒ ⇒ 导入**永远发生在
 ///   首启之后** ⇒ ⇒ 与「首启建身份密钥／建会话存储」**没有先后竞争**。
 /// * 归档落在**本包私有目录**下的一份**独立目录**（`legacy_archive/`）⇒ ⇒
-///   与端脑的会话存储、`shadow.db` **互不相干** ⇒ ⇒ 首启动它们时
+///   与大脑的会话存储、`shadow.db` **互不相干** ⇒ ⇒ 首启动它们时
 ///   **碰不到**归档。
 /// * 这一格负责**证明**「归档没被动过」⇒ ⇒ 谁动了它，界面上立刻红。
 class LegacyArchiveIntegrity {

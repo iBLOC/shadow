@@ -13,7 +13,7 @@ import 'hippocampus/hippocampus_error_code.dart';
 /// 这是**兜底**租户 —— 「背后没有人」时读写的就是这一桶（海马体自己
 /// 省略租户时也回落 `"default"`）。
 ///
-/// 正常路径上租户由**端脑报出的身份**决定（`providers/identity_provider.dart`）：
+/// 正常路径上租户由**大脑报出的身份**决定（`providers/identity_provider.dart`）：
 /// 有账号就是账号的人格（`persona-xxx`），两端（桌面 / 手机）用同一个
 /// 账号时算出**同一个人格** ⇒ 同一份记忆。
 const String defaultTaskTenantId = 'default';
@@ -23,23 +23,23 @@ const String defaultTaskTenantId = 'default';
 /// Task, memory, and session endpoints are served by the embedded
 /// hippocampus at /hippocampus/*.
 ///
-/// **方言警告（2026-10-28）**：这个类说的是**前额叶方言**，不是端脑
+/// **方言警告（2026-10-28）**：这个类说的是**前额叶方言**，不是大脑
 /// 方言 —— 路径是 `/api/sessions`、`/api/agents`、`/api/skills`、
 /// `/api/providers`、`/api/soul/*`、`/api/mcp/servers`、
-/// `/hippocampus/api/*`。而嵌入式大脑挂起来的那条面（端脑的
-/// `cortex_router`）说的是**端脑方言**：`/shadow/v1/*`、
+/// `/hippocampus/api/*`。而嵌入式大脑挂起来的那条面（大脑的
+/// `cortex_router`）说的是**脑面方言**：`/shadow/v1/*`、
 /// `/api/encephalon/*`、`/models/providers`。
 ///
 /// 两者**没有交集**。所以「改嵌大脑」之后，这个 client **不能**指向
-/// 嵌入式大脑的端脑面 —— 那样只会把「连接被拒」换成「404」。
-/// 已经迁到端脑方言的调用见 `EncephalonClient`。
+/// 嵌入式大脑的脑面 —— 那样只会把「连接被拒」换成「404」。
+/// 已经迁到脑面方言的调用见 `EncephalonClient`。
 ///
 /// 仍然留在这里的那些（soul / tasks / memory / providers / skills /
-/// mcp / agents 列表页）在端脑里**没有对应概念**，需要单独决定由
+/// mcp / agents 列表页）在大脑里**没有对应概念**，需要单独决定由
 /// 零信任网络里的哪个服务提供（记忆按用户的要求走网络上的
 /// hippocampus，不在移动端本地）。
 class PrefrontalClient {
-  /// 端脑的默认地址 —— **空（「还没配」）**。
+  /// 大脑的默认地址 —— **空（「还没配」）**。
   ///
   /// ⚠️ **这里没有默认端口**（2026-12-10，桌面端随机端口那一刀）：桌面端
   /// 那张面（桌面脑面）的端口**运行时才知道**（Rust 侧绑 `127.0.0.1:0`，
@@ -52,9 +52,9 @@ class PrefrontalClient {
   /// 字符串、也就不会漂。
   static const String defaultBaseUrl = unconfiguredEndpoint;
 
-  /// 端脑地址。
+  /// 大脑地址。
   ///
-  /// ⚠️ **可变**（以前是 `final`）—— 因为它要跟着**用户配置的那个端脑**
+  /// ⚠️ **可变**（以前是 `final`）—— 因为它要跟着**用户配置的那个大脑**
   /// 走（见 `prefrontalClientProvider`）。⚠️ 但**实例**不能重建 ⇒ 重建
   /// 会把租户重置回 `default` ⇒ 记忆页就会读到**另一个桶**
   /// （失败长得像成功）⇒ ⇒ 改地址走 `setBaseUrl`，不换实例。
@@ -63,7 +63,7 @@ class PrefrontalClient {
 
   /// 海马体租户 —— 记忆与任务都按它分区。
   ///
-  /// 以前这里是写死的 `'default'`。现在它由**端脑报出的身份**决定
+  /// 以前这里是写死的 `'default'`。现在它由**大脑报出的身份**决定
   /// （`providers/identity_provider.dart` 问 `GET /shadow/v1/identity`），
   /// 兜底才是 `'default'`（老部署逐字节不变）。
   String _tenantId = defaultTaskTenantId;
@@ -82,24 +82,24 @@ class PrefrontalClient {
     : baseUrl = baseUrl ?? defaultBaseUrl,
       _client = client ?? http.Client();
 
-  /// 换端脑地址 —— **只换地址，不换实例**（租户要留着）。
+  /// 换大脑地址 —— **只换地址，不换实例**（租户要留着）。
   void setBaseUrl(String url) {
     baseUrl = url;
   }
 
-  /// 门闩 —— `X-Shadow-Key`（客户端 ↔ 自己端脑那扇门）。
+  /// 门闩 —— `X-Shadow-Key`（客户端 ↔ 自己大脑那扇门）。
   ///
-  /// ⚠️ **为什么记忆面现在也需要它**（2026-11-17）：端脑的门型表把
+  /// ⚠️ **为什么记忆面现在也需要它**（2026-11-17）：大脑的门型表把
   /// `/hippocampus/*` 归成 `auto` 门 ⇒ ⇒ 读（`/api/memory`、`/api/search`）
   /// 落**读门**（shadow key ∪ admin token）、写落**写门**（admin token）
-  /// ⇒ ⇒ 而**内嵌端脑的 shadow key 一定非空**（宿主 `ensure_secret` 生成
-  /// `<filesDir>/shadow.key` 并递进端脑）⇒ ⇒ **不带这把钥匙 ⇒ 401**。
+  /// ⇒ ⇒ 而**内嵌大脑的 shadow key 一定非空**（宿主 `ensure_secret` 生成
+  /// `<filesDir>/shadow.key` 并递进大脑）⇒ ⇒ **不带这把钥匙 ⇒ 401**。
   ///
   /// ⇒ ⇒ 后果：手机端带上本机海马体（`mobile-memory` 档）之后，记忆面若
   /// 仍不带钥匙 ⇒ ⇒ **海马体建好了、路由挂上了、客户端却被门挡在外面**
   /// ⇒ ⇒ 记忆页还是「读不到」（失败长得像成功）。
   ///
-  /// ⚠️ 远端端脑用的是**它自己**那把 ⇒ ⇒ 这里只带**本机内嵌端脑**那把
+  /// ⚠️ 远端大脑用的是**它自己**那把 ⇒ ⇒ 这里只带**本机内嵌大脑**那把
   /// ⇒ ⇒ 地址指向远端时，带的是远端自己的 key（由 `AppConfigService` 决定，
   /// 见 `prefrontalClientProvider`）。
   String? _shadowKey;
@@ -107,7 +107,7 @@ class PrefrontalClient {
   /// 当前带的门闩（诊断用；**不要**打进日志 —— 它是秘密）。
   String? get shadowKey => _shadowKey;
 
-  /// 换门闩 —— 内嵌端脑起来后由 `_pointClientsAtAgentSurface` 递进来。
+  /// 换门闩 —— 内嵌大脑起来后由 `_pointClientsAtAgentSurface` 递进来。
   void setShadowKey(String? key) {
     _shadowKey = (key == null || key.isEmpty) ? null : key;
   }
@@ -219,14 +219,14 @@ class PrefrontalClient {
   // ⚠️ **前额叶方言的这一族已经删掉了**（2026-11-03）。
   //
   // `/api/providers`、`/api/skills`、`/api/agents` 这一族是**旧方言** ——
-  // 端脑**没有**这些路由（旧路径在端脑那边一律 **404**）⇒ ⇒ 界面把它画成
+  // 大脑**没有**这些路由（旧路径在大脑那边一律 **404**）⇒ ⇒ 界面把它画成
   // 「一个都没有」⇒ ⇒ **失败长得像成功**。
   //
-  // ⇒ 现在的真相源（端脑面）：
+  // ⇒ 现在的真相源（脑面）：
   // - 供应商 ⇒ `GET /models/providers`（`EncephalonClient.listProviders`）
   // - 叶区/agent ⇒ `GET /shadow/v1/agents`（`listAgents`）
   // - MCP ⇒ `GET /api/encephalon/mcp/servers`（`listMcpServers`）
-  // - 技能 ⇒ 端脑**没有**「技能登记表」这张面 ⇒ 那个数**未定义**（不是 0）
+  // - 技能 ⇒ 大脑**没有**「技能登记表」这张面 ⇒ 那个数**未定义**（不是 0）
 
   // ============ Task APIs ============
 
@@ -381,7 +381,7 @@ class PrefrontalClient {
   /// ⇒ ⇒ 而「空查询」（或很弱的查询）的得分**本来就低于 0.3** ⇒ ⇒
   /// ⇒ **结果被整条滤掉** ⇒ ⇒ 界面上「一条记忆都没有」⇒ ⇒
   /// ⇒ **失败长得像成功**（明明有记忆，页面上是空的）。
-  /// ⇒ ⇒ 端脑那条记忆叶区也是显式给 `0.0` 的（同一口径）。
+  /// ⇒ ⇒ 大脑那条记忆叶区也是显式给 `0.0` 的（同一口径）。
   Future<List<MemoryResponse>> searchMemory(
     String query, {
     int limit = 20,
@@ -467,9 +467,9 @@ class PrefrontalClient {
   // ============ Conversation APIs ============
 
   // ⚠️ **人格（soul）那一族已从这里摘掉**（2026-12-03 路由归属那一刀）——
-  //    这一族原来住在**前额叶仓**（`/api/soul/*`）⇒ ⇒ 端脑**压根没有**那条
+  //    这一族原来住在**前额叶仓**（`/api/soul/*`）⇒ ⇒ 大脑**压根没有**那条
   //    路由 ⇒ ⇒ 手机这一跳**必然 404** ⇒ ⇒ 失败长得像成功。
-  //    ⇒ ⇒ 现在端脑挂载（`/api/encephalon/soul/*`）⇒ ⇒ 客户端走**端脑
+  //    ⇒ ⇒ 现在大脑挂载（`/api/encephalon/soul/*`）⇒ ⇒ 客户端走**大脑
   //    方言**（见 `encephalon/encephalon_client.dart` 的那一族）。
   //    ⇒ ⇒ 留在这里的那些方法**只会**再打一次 404 ⇒ ⇒ 摘掉（不是「留着备用」）。
 
@@ -1062,7 +1062,7 @@ class AddMCPServerRequest {
   };
 }
 
-/// ⚠️ **人格（soul）那两个模型搬走了**（2026-12-03）—— 它们跟着端脑方言
+/// ⚠️ **人格（soul）那两个模型搬走了**（2026-12-03）—— 它们跟着脑面方言
 ///    一起搬进 `encephalon/encephalon_client.dart`（那里是它们**唯一**
 ///    的用法）⇒ ⇒ 这里**不留副本**（副本＝两份实现 ⇒ ⇒ 漂了没人知道）。
 
@@ -1081,16 +1081,16 @@ class PrefrontalApiException implements Exception {
   ///    是**两件事** ⇒ ⇒ **不许编**一枚。
   late final String? code = parseHippocampusErrorCode(body ?? '');
 
-  /// 端脑那枚**数字码**（并列字段，2026-12-03）—— 这一跳打的是**端脑**
-  /// （`memoryBaseUrl`）⇒ ⇒ 端脑自己回的错是
-  /// `{"error":{"code":4040,…}}` ⇒ ⇒ **数字码**（端脑自己的码空间）。
+  /// 大脑那枚**数字码**（并列字段，2026-12-03）—— 这一跳打的是**大脑**
+  /// （`memoryBaseUrl`）⇒ ⇒ 大脑自己回的错是
+  /// `{"error":{"code":4040,…}}` ⇒ ⇒ **数字码**（大脑自己的码空间）。
   ///
   /// ⚠️ **与 [code] 是两个码空间** —— [code] 是**海马体面**那枚**字符串**族码
-  ///    ⇒ ⇒ 两个字段**各管一面** ⇒ ⇒ **不许互相冒充**（把端脑的数字码塞进
+  ///    ⇒ ⇒ 两个字段**各管一面** ⇒ ⇒ **不许互相冒充**（把大脑的数字码塞进
   ///    [code] ⇒ ⇒ 「没配」会被说成「没有」⇒ ⇒ 界面说错因）。
   ///
   /// ⚠️ 解不出 ⇒ ⇒ `null`（**不编码**）⇒ ⇒ 「没有机器码」与「机器码是 0」
-  ///    是**两件事**（端脑的码从 4000 起）。
+  ///    是**两件事**（大脑的码从 4000 起）。
   late final int? numericCode = parseEncephalonErrorCode(body ?? '');
 
   PrefrontalApiException(this.message, {this.status, this.body});
@@ -1105,7 +1105,7 @@ class PrefrontalApiException implements Exception {
 ///    ⇒ ⇒ **不重复实现**归类（改一边、另一边还在 ⇒ ⇒ 尺子失灵）。
 ///
 /// ⚠️ **面自己的码空间优先** —— 海马体面回了字符串族码 ⇒ ⇒ 就是它说了算
-///    ⇒ ⇒ 端脑那枚数字码**不冒充**它。
+///    ⇒ ⇒ 大脑那枚数字码**不冒充**它。
 FailureKind? prefrontalFailureKindOf(Object e) {
   if (e is PrefrontalApiException) {
     return hippocampusFailureKind(e.code) ??
@@ -1178,7 +1178,7 @@ class HubState {
 
   /// 流程计数**读不到**的原因 —— 注意它**不是**「流程数是 0」。
   ///
-  /// ⚠️ **「读不到」不等于「0 条」** —— 端脑没起来、地址指着没人听的端口、
+  /// ⚠️ **「读不到」不等于「0 条」** —— 大脑没起来、地址指着没人听的端口、
   /// 钥匙不对，三种情况都会让这个数取不到。把它说成 0 就是**失败长得像
   /// 成功**（用户会以为「我一条流程都没有」）。非空 ⇒ UI 显示「未知」，
   /// 不显示一个看起来很像真的数字。
@@ -1262,7 +1262,7 @@ class HubNotifier extends StateNotifier<HubState> {
   // 数文档（`searchMemory('')`），那一卡退场 ⇒ 字段跟着退场（留着＝死功 ＋
   // 「构造就得起一个真 client」的负担）。
   //
-  /// 流程走端脑（encephalon）—— 它是端脑面才有的能力。
+  /// 流程走大脑（encephalon）—— 它是脑面才有的能力。
   final EncephalonClient _encephalonClient;
 
   HubNotifier({EncephalonClient? encephalonClient})
@@ -1273,7 +1273,7 @@ class HubNotifier extends StateNotifier<HubState> {
 
   /// 取一个计数 —— 取不到就**把原因记下来**，绝不用 0 冒充。
   ///
-  /// ⚠️ 「读不到」≠「0 条」：端脑没起来 / 地址指着没人听的端口 / 钥匙不对，
+  /// ⚠️ 「读不到」≠「0 条」：大脑没起来 / 地址指着没人听的端口 / 钥匙不对，
   /// 三种情况都会让这个数取不到 ⇒ ⇒ 把它说成 0 就是**失败长得像成功**。
   Future<_Count> _count(Future<int> Function() f) async {
     try {
@@ -1290,10 +1290,10 @@ class HubNotifier extends StateNotifier<HubState> {
     // `Future.wait([...])` ⇒ ⇒ 其中任何一条失败，整个 wait 抛掉 ⇒ ⇒
     // **五张卡的数一个都拿不到** ⇒ ⇒ 管理中枢**整体是哑的**。
     //
-    // ⚠️ 而那几条里有**几条**是**旧方言**（端脑**没有**这些路由 ⇒ 一律 404）：
+    // ⚠️ 而那几条里有**几条**是**旧方言**（大脑**没有**这些路由 ⇒ 一律 404）：
     // `/api/providers`、`/api/skills`、`/api/agents`、`/api/mcp/servers`。
     //
-    // 现在：端脑面取（`/models/providers`、`/shadow/v1/agents`、
+    // 现在：脑面取（`/models/providers`、`/shadow/v1/agents`、
     // `/api/encephalon/mcp/servers`）⇒ ⇒ 读不到的那**一项**显示「未知」，
     // 其余照常显示。
     // ⚠️ **记忆计数那条已摘**（2026-11-28）—— 「记忆」卡退场 ⇒ 没人消费这个数
@@ -1316,9 +1316,9 @@ class HubNotifier extends StateNotifier<HubState> {
     final flows = results[3];
     final localModels = results[4];
 
-    // ⚠️ 技能数**未定义**（不是 0）：端脑**没有**「技能登记表」这张面 ——
+    // ⚠️ 技能数**未定义**（不是 0）：大脑**没有**「技能登记表」这张面 ——
     // `skills` 只是叶区上的**标签**（`GET /shadow/v1/agents` 里每个叶区带一串）
-    // ⇒ ⇒ 「有多少个技能」这个问题在端脑那边**没有答案** ⇒ ⇒ 显示「未知」。
+    // ⇒ ⇒ 「有多少个技能」这个问题在大脑那边**没有答案** ⇒ ⇒ 显示「未知」。
     const skills = _Count(0, '端脑没有「技能登记表」这张面（skills 只是叶区上的标签）');
 
     state = state.copyWith(
@@ -1341,21 +1341,21 @@ class HubNotifier extends StateNotifier<HubState> {
 
 // ============ Provider ============
 
-/// **共享**的那个 prefrontal client —— 端脑地址跟着用户配置走，但**实例
+/// **共享**的那个 prefrontal client —— 大脑地址跟着用户配置走，但**实例
 /// 不换**。
 ///
 /// ⚠️ 为什么不每次 `Provider` 重建一个新实例：实例上有**租户**
-/// （`setTenantId` 设的，由端脑报出的身份决定）⇒ 重建 ⇒ 租户被重置回
+/// （`setTenantId` 设的，由大脑报出的身份决定）⇒ 重建 ⇒ 租户被重置回
 /// `default` ⇒ 记忆页读到**另一个桶** ⇒ **失败长得像成功**。
 ///
 /// ⇒ 所以：地址用 `setBaseUrl` 改，实例一直留着。
 final sharedPrefrontalClient = PrefrontalClient();
 
 final prefrontalClientProvider = Provider<PrefrontalClient>((ref) {
-  // ⚠️ 记忆/任务/人格这些面打的是**带海马体的那台端脑** ——
-  // ⚠️ **2026-12-09 订正**：原文写「嵌入式端脑**不带**海马体」⇒ ⇒ **已作废**
-  // （**已作废**：它说 `/hippocampus/*` 直接 404、跟着端脑面走只会打到一台「没有海马体」
-  // 的端脑）⇒ ⇒ 发行默认档 `mobile-memory` 带海马体 ⇒ ⇒ 本机
+  // ⚠️ 记忆/任务/人格这些面打的是**带海马体的那台大脑** ——
+  // ⚠️ **2026-12-09 订正**：原文写「嵌入式大脑**不带**海马体」⇒ ⇒ **已作废**
+  // （**已作废**：它说 `/hippocampus/*` 直接 404、跟着脑面走只会打到一台「没有海马体」
+  // 的大脑）⇒ ⇒ 发行默认档 `mobile-memory` 带海马体 ⇒ ⇒ 本机
   // 那张面挂着 ⇒ ⇒ 今天缺的是**钥匙**（读门：影子锁 ∪ admin token；写门：只认
   // admin token），地址由配置决定。
   //
@@ -1364,21 +1364,21 @@ final prefrontalClientProvider = Provider<PrefrontalClient>((ref) {
   // 在用的那个：内嵌大脑启动时会把 client 指向本机端口
   // （`_pointClientsAtAgentSurface`），但**它改的是 client、不是 state**。
   //
-  // ⇒ 终态：「**端脑面 = 本机内嵌那台**」＋「**记忆面 = 配的那台，没配就本机那台**」
-  // —— 两张面**不必**是不同端脑了（只有多设备共享同一份记忆时才需要分开）。
+  // ⇒ 终态：「**脑面 = 本机内嵌那台**」＋「**记忆面 = 配的那台，没配就本机那台**」
+  // —— 两张面**不必**是不同大脑了（只有多设备共享同一份记忆时才需要分开）。
   //
   // ⚠️⚠️ **这条注释在 2026-11-17 作废** —— 海马体那张面**现在在门后面**。
   // 旧说法（2026-10-31）：「`/hippocampus` 是 `build_full_app` 里**外层**
-  // `nest` 的 ⇒ 与端脑 router **并列** merge ⇒ ⇒ 门（当时挂在 `shadow::router_with_store`
+  // `nest` 的 ⇒ 与大脑 router **并列** merge ⇒ ⇒ 门（当时挂在 `shadow::router_with_store`
   // **内部**）管不到它 ⇒ ⇒ 不需要钥匙」。
-  // ⇒ ⇒ **今非昔比**：端脑的门型表（`encephalon/src/api/door_policy.txt`）
+  // ⇒ ⇒ **今非昔比**：大脑的门型表（`encephalon/src/api/door_policy.txt`）
   // 有一条 `/hippocampus/*  *  auto` ⇒ ⇒ 读落**读门**（shadow key ∪ admin
   // token）、写落**写门**（admin token）⇒ ⇒ **要钥匙**。
-  // ⚠️ 而**内嵌端脑的 shadow key 一定非空**（宿主 `ensure_secret` 生成
-  // `<filesDir>/shadow.key` 并递进端脑）⇒ ⇒ **不带钥匙 ⇒ 401** ⇒ ⇒
+  // ⚠️ 而**内嵌大脑的 shadow key 一定非空**（宿主 `ensure_secret` 生成
+  // `<filesDir>/shadow.key` 并递进大脑）⇒ ⇒ **不带钥匙 ⇒ 401** ⇒ ⇒
   // 「本机海马体建好了、路由挂上了、客户端却被门挡在外面」⇒ ⇒ 记忆页
   // 还是「读不到」（失败长得像成功）。
-  // ⇒ ⇒ 所以下面要**把内嵌端脑那把门闩递给记忆面**。
+  // ⇒ ⇒ 所以下面要**把内嵌大脑那把门闩递给记忆面**。
   //
   // ⚠️ 别和 `hippocampus_public::router` 混：那是**另一组**路由
   // （`/api/encephalon/hippocampus/*`），跟本 client 打的
@@ -1389,9 +1389,9 @@ final prefrontalClientProvider = Provider<PrefrontalClient>((ref) {
   // ⚠️ **记忆面打哪台**（2026-11-17）—— 不再直接读 `connection.baseUrl`：
   // 那个是「用户配的」⇒ ⇒ 移动端**没有任何 UI 能改它** ⇒ ⇒ 恒为**未配置**
   // （**不再是任何固定端口** —— 桌面端那张面的端口运行时才知道）
-  // ⇒ ⇒ **手机上永远没人监听**（内嵌端脑用随机端口）⇒ ⇒ 记忆页必败。
+  // ⇒ ⇒ **手机上永远没人监听**（内嵌大脑用随机端口）⇒ ⇒ 记忆页必败。
   // ⇒ ⇒ 改读 `memoryBaseUrl`：配置了远端 ⇒ 指远端；没配 ⇒ 指**本机
-  // 内嵌端脑**（`mobile-memory` 档下它**带海马体** ⇒ 本机记忆在它那儿）。
+  // 内嵌大脑**（`mobile-memory` 档下它**带海马体** ⇒ 本机记忆在它那儿）。
   final baseUrl = ref.watch(
     encephalonProvider.select((s) => s.memoryBaseUrl),
   );
@@ -1401,8 +1401,8 @@ final prefrontalClientProvider = Provider<PrefrontalClient>((ref) {
   // ⚠️ **门闩跟着地址一起给**（2026-11-17）—— `/hippocampus/*` 是 `auto` 门
   // ⇒ ⇒ 读面要 shadow key ⇒ ⇒ 记忆面不带 ⇒ 401。
   //
-  // ⚠️ **哪一把**：地址指**本机内嵌端脑** ⇒ 用**内嵌那把**（宿主生成）；
-  // 地址指**远端端脑** ⇒ 用**远端自己那把**（用户配的）⇒ ⇒ 两者不能混。
+  // ⚠️ **哪一把**：地址指**本机内嵌大脑** ⇒ 用**内嵌那把**（宿主生成）；
+  // 地址指**远端大脑** ⇒ 用**远端自己那把**（用户配的）⇒ ⇒ 两者不能混。
   // ⇒ ⇒ 这里取「配置里那把」，内嵌那把由 `_pointClientsAtAgentSurface`
   // 在接管时递进来（它知道地址换了）。
   final shadowKey = ref.watch(
@@ -1411,7 +1411,7 @@ final prefrontalClientProvider = Provider<PrefrontalClient>((ref) {
   sharedPrefrontalClient.setShadowKey(shadowKey);
   // ⚠️ admin token 也跟着（写门只认它 ⇒ ⇒ 写操作要它）—— 与桌面对齐
   // （`readDoorHeaders` 带的是**两组**）。
-  // ⚠️ 取 `memoryAdminToken`：**接管期间**它是**内嵌端脑那把**（本机海马体
+  // ⚠️ 取 `memoryAdminToken`：**接管期间**它是**内嵌大脑那把**（本机海马体
   // 的写门认它）⇒ ⇒ 没接管时是**配置里那把**（远端自己的）。
   final adminToken = ref.watch(
     encephalonProvider.select((s) => s.memoryAdminToken),
@@ -1422,20 +1422,20 @@ final prefrontalClientProvider = Provider<PrefrontalClient>((ref) {
 
 /// Provider for management hub state
 final hubNotifierProvider = StateNotifierProvider<HubNotifier, HubState>((ref) {
-  // ⚠️ 流程计数走的是**端脑面** ⇒ 必须用**共享那个**端脑 client。
+  // ⚠️ 流程计数走的是**脑面** ⇒ 必须用**共享那个**大脑 client。
   //
   // 自己 new 一个会同时坏两处：
-  // ① **没带 `X-Shadow-Key`** ⇒ 端脑面上锁之后这里直接 401；
-  // ② **地址指着外部端脑**（**没配时就是「未配置」，不再是任何固定端口**）
-  //    ⇒ 手机上根本没人在监听那个地址（嵌入式端脑跑在 App 进程内、端口
+  // ① **没带 `X-Shadow-Key`** ⇒ 脑面上锁之后这里直接 401；
+  // ② **地址指着外部大脑**（**没配时就是「未配置」，不再是任何固定端口**）
+  //    ⇒ 手机上根本没人在监听那个地址（嵌入式大脑跑在 App 进程内、端口
   //    每次启动都变；桌面端那张面的端口也是运行时才分配的）。
   //
   // 两个毛病叠在一起 ⇒ 流程数**恒为 0**，而 0 又被 `catch` 吞掉 ⇒
   // 「0 条流程」看起来像「真的没有流程」—— 失败长得像成功。
   //
   // 共享那个 client 由 `EncephalonMobileNotifier._pointClientsAtAgentSurface()`
-  // 负责**先递钥匙、再改地址** ⇒ 嵌入式端脑起来之后它就是对的，
-  // 而且端脑面整体上锁之后这条请求**依然通**（它带着钥匙）。
+  // 负责**先递钥匙、再改地址** ⇒ 嵌入式大脑起来之后它就是对的，
+  // 而且脑面整体上锁之后这条请求**依然通**（它带着钥匙）。
   return HubNotifier(
     encephalonClient: ref.watch(encephalonClientProvider),
   );

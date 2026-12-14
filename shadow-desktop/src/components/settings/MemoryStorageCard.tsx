@@ -18,8 +18,8 @@ import { StorageMigrationDialog } from './StorageMigrationDialog';
 /**
  * **记忆存储**设置 —— 记忆体（海马体 / Lance 数据集）落在哪里。
  *
- * ⚠️ **真相源是端脑的配置中心**（`hippocampus` 段），不是 Tauri 的
- * config.json：端脑的优先级是「控制面 → 宿主目录 → 环境 → 默认」
+ * ⚠️ **真相源是大脑的配置中心**（`hippocampus` 段），不是 Tauri 的
+ * config.json：大脑的优先级是「控制面 → 宿主目录 → 环境 → 默认」
  * （`encephalon/src/boot.rs`），所以记忆下落这件事**只有一个主人**。
  *
  * ⚠️ **支持集由 Lance 的 feature 决定**，不是「对象存储有什么」：
@@ -218,7 +218,7 @@ export function MemoryStorageCard() {
   /**
    * **迁移的目标**（本地档留空时 ＝「跟随默认」）。
    *
-   * ⚠️ **空串不是「没有目标」**（2026-11-15 真机那一格）：端脑把**空 uri**
+   * ⚠️ **空串不是「没有目标」**（2026-11-15 真机那一格）：大脑把**空 uri**
    * 解释成「搬到宿主默认根去搬、但配置写回空串」⇒ ⇒ 「跟随默认」是一个
    * **持久状态**（宿主默认变了它跟着变）⇒ ⇒ 而不是「把当时那次的默认路径
    * 写死」—— 那样「默认位置」就变成只能看、不能选回去的东西。
@@ -228,7 +228,7 @@ export function MemoryStorageCard() {
   const effectiveUri = useCallback((): string => {
     const loc = location.trim();
     if (loc) return loc;
-    // 本地档留空 ⇒ 「跟随默认」（端脑知道自己的默认根是哪个：桌面端是
+    // 本地档留空 ⇒ 「跟随默认」（大脑知道自己的默认根是哪个：桌面端是
     // 「可执行二进制同目录」，手机上在 App 私有目录里）。
     return backend === 'local' ? '' : '';
   }, [location, backend]);
@@ -312,7 +312,7 @@ export function MemoryStorageCard() {
       const needsMigration = !!currentUri && !sameRoot(currentUri, targetConcrete);
       if (needsMigration) {
         const target: StorageMigrationTarget = {
-          // ⚠️ 空串 ＝「跟随默认」（端脑搬去默认根、配置写回空 ⇒ 持久跟随）
+          // ⚠️ 空串 ＝「跟随默认」（大脑搬去默认根、配置写回空 ⇒ 持久跟随）
           uri: targetUri,
           ...(backend === 'local' ? {} : { endpoint: endpoint.trim() }),
           ...(backend === 's3' ? { region: region.trim() } : {}),

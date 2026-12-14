@@ -278,7 +278,7 @@ class NeuronPullNotifier extends StateNotifier<NeuronPullState> {
     }
   }
 
-  /// **下载完的 ASR 模型 ⇒ 自动注册**（端脑注册面 `engine=candle|whisper`
+  /// **下载完的 ASR 模型 ⇒ 自动注册**（大脑注册面 `engine=candle|whisper`
   /// ⇒ 200；`sherpa`／`tract` 那一族 ⇒ 500「Invalid ASR engine」）。
   ///
   /// ⚠️ **引擎名不猜**：用目录条目自带的 `engine_impl`（大脑自报的真

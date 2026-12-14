@@ -11,25 +11,25 @@ import 'encephalon_provider.dart';
 ///
 /// ## 为什么要有这一层
 ///
-/// 客户端以前把海马体租户写死成 `'default'`。但端脑不是这么回事：
-/// 端脑写记忆走 `hippo_store::hippo_auth()` —— **凭证优先，没有凭证就
+/// 客户端以前把海马体租户写死成 `'default'`。但大脑不是这么回事：
+/// 大脑写记忆走 `hippo_store::hippo_auth()` —— **凭证优先，没有凭证就
 /// 回退本机账号**，租户 = 账号的默认人格 `persona-<hex16>`；只有既没有
 /// 账号也没有凭证时才回退 `"default"`。
 ///
-/// ⇒ 客户端写 `'default'`、端脑写 `persona-xxx` ⇒ **两边不在同一个桶
-/// 里**。桌面端存的主题色，端脑读不到。
+/// ⇒ 客户端写 `'default'`、大脑写 `persona-xxx` ⇒ **两边不在同一个桶
+/// 里**。桌面端存的主题色，大脑读不到。
 ///
 /// ## 这一档的形状
 ///
-/// 租户**只由端脑说了算**：问端脑「你是谁」（`GET /shadow/v1/identity`），
-/// 端脑答的人格就是租户。于是：
+/// 租户**只由大脑说了算**：问大脑「你是谁」（`GET /shadow/v1/identity`），
+/// 大脑答的人格就是租户。于是：
 ///
 /// - 桌面与手机用**同一个账号**时，两端算出**同一个人格** ⇒ 同一份记忆；
-/// - 端脑没起来 / 没有账号 ⇒ 回退 `"default"`，**老部署逐字节不变**。
+/// - 大脑没起来 / 没有账号 ⇒ 回退 `"default"`，**老部署逐字节不变**。
 ///
 /// ## 身份 ≠ 授权
 ///
-/// 这里的「谁」只是**请求属性**：凭证带着主体，请求到达即确定。端脑不验签，
+/// 这里的「谁」只是**请求属性**：凭证带着主体，请求到达即确定。大脑不验签，
 /// 它读到的 `sub` 只是提示（真校验在海马体那边）。所以这里**不做**「每回合
 /// 问一次身份」那种设计 —— 授权判定必须确定性、可复现。
 class IdentityState {
@@ -88,8 +88,8 @@ class IdentityState {
 
 /// 身份解析的默认超时。
 ///
-/// ⚠️ **必须有上界**：端脑的 fetch **没有超时**（没用 AbortController）⇒
-/// 端脑的地址指到一个不回话的地方时，请求会永远挂着。
+/// ⚠️ **必须有上界**：大脑的 fetch **没有超时**（没用 AbortController）⇒
+/// 大脑的地址指到一个不回话的地方时，请求会永远挂着。
 const Duration identityTimeout = Duration(seconds: 15);
 
 /// 身份解析 + 租户落地。
@@ -113,16 +113,16 @@ class IdentityNotifier extends StateNotifier<IdentityState> {
     this._service,
   ]) : super(const IdentityState());
 
-  /// 问端脑「你是谁」，并把结果落到海马体租户上。
+  /// 问大脑「你是谁」，并把结果落到海马体租户上。
   ///
-  /// - 并发的调用方**共享同一次**请求，不重复打端脑；
+  /// - 并发的调用方**共享同一次**请求，不重复打大脑；
   /// - 已经解析成功过就直接返回（除非 `force`）；
-  /// - 端脑连不上 ⇒ 保持兜底租户，**不**标记 resolved（下次还会再试）；
-  /// - 端脑**挂着不回** ⇒ 超时后按失败处理（见 [timeout]）—— 端脑的
+  /// - 大脑连不上 ⇒ 保持兜底租户，**不**标记 resolved（下次还会再试）；
+  /// - 大脑**挂着不回** ⇒ 超时后按失败处理（见 [timeout]）—— 大脑的
   ///   fetch 没有超时（没用 AbortController）⇒ 不兜一层的话，这次调用会
   ///   永远挂着。
   ///
-  /// ⚠️ 端脑 client 自带**就绪门**（`EncephalonMobileNotifier` 装的）⇒
+  /// ⚠️ 大脑 client 自带**就绪门**（`EncephalonMobileNotifier` 装的）⇒
   /// 大脑还没起来时，这次调用会**等它起来**，而不是直接失败。
   Future<String> resolve({bool force = false, Duration? timeout}) async {
     if (!force && state.resolved) {
@@ -145,7 +145,7 @@ class IdentityNotifier extends StateNotifier<IdentityState> {
   /// ## 为什么不能只跑一次
   ///
   /// 冷启动时嵌入式大脑要**十几秒**才起得来（抽 Flutter 资源 + 加载
-  /// 150MB 的 `.so` + boot 端脑面），而单次解析有 [identityTimeout]
+  /// 150MB 的 `.so` + boot 脑面），而单次解析有 [identityTimeout]
   /// （15 秒）的上界 ⇒ **第一次大概率超时**。
   ///
   /// ⚠️ 而 [resolve] 失败时**故意不**标记 resolved —— 注释写着「下次还会
@@ -166,7 +166,7 @@ class IdentityNotifier extends StateNotifier<IdentityState> {
     var tenant = state.tenantId;
     for (var attempt = 1; attempt <= attempts; attempt++) {
       tenant = await resolve(timeout: timeout);
-      // 端脑答了 ⇒ 收工（哪怕它答的是「背后没有人」—— 那也是**答案**）。
+      // 大脑答了 ⇒ 收工（哪怕它答的是「背后没有人」—— 那也是**答案**）。
       if (state.resolved) return tenant;
       if (attempt < attempts) {
         await Future<void>.delayed(pause);
@@ -203,8 +203,8 @@ class IdentityNotifier extends StateNotifier<IdentityState> {
 
       return tenant;
     } catch (e) {
-      // 端脑没起来 ⇒ 保持当前租户（多半是兜底桶），并且**不**标记
-      // resolved —— 下次调用还会再试，端脑起来后自动切过去。
+      // 大脑没起来 ⇒ 保持当前租户（多半是兜底桶），并且**不**标记
+      // resolved —— 下次调用还会再试，大脑起来后自动切过去。
       state = state.copyWith(error: e.toString(), resolved: false);
       return state.tenantId;
     }
@@ -227,7 +227,7 @@ class IdentityNotifier extends StateNotifier<IdentityState> {
   /// ⚠️ **这串东西就是身份本身。** 持有它的人**就是**那个人 ⇒ 另一台
   /// 设备导入之后，两端是**同一个人**、写进**同一份记忆**。
   ///
-  /// 导出**不走端脑的 HTTP 面**（那张面在 loopback 上 ⇒ 能连上就意味着
+  /// 导出**不走大脑的 HTTP 面**（那张面在 loopback 上 ⇒ 能连上就意味着
   /// 「本机任意进程」）⇒ 走宿主的 JNI 通道。
   ///
   /// 失败返回 null（`.so` 没加载、大脑没起来、身份目录读不出来）。
@@ -247,16 +247,16 @@ class IdentityNotifier extends StateNotifier<IdentityState> {
 
   /// 导入一个账号 —— 这台设备从此是导出方的那个人。
   ///
-  /// 交给**端脑**去做（`POST /shadow/v1/identity`）：端脑才是那个持有
+  /// 交给**大脑**去做（`POST /shadow/v1/identity`）：大脑才是那个持有
   /// 身份状态的人 —— 它写文件、换掉进程级身份 ⇒ **立即生效**，不用重启
   /// 大脑。
   ///
-  /// ⚠️ 导入之后**必须重新解析身份**：租户是端脑说了算的，导入换了人
+  /// ⚠️ 导入之后**必须重新解析身份**：租户是大脑说了算的，导入换了人
   /// ⇒ 人格变了 ⇒ 租户也得跟着变。不重解析的话，这一轮还写在旧桶里。
   Future<String?> importAccount(String code) async {
     try {
       await _encephalon.importAccount(code);
-      // 强制重问端脑 —— 「我不再 resolved」是错的（端脑确实答了），
+      // 强制重问大脑 —— 「我不再 resolved」是错的（大脑确实答了），
       // 直接用新答案覆盖。
       await _resolveOnce(identityTimeout);
       return state.tenantId;    } catch (e) {
