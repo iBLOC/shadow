@@ -49,6 +49,8 @@
  *
  *   · **管**：每个自家仓的**根包 ＋ workspace 成员包** ＋ 下面那张**显式额外包**表
  *     （§4.1 里那些**不是 workspace 成员**的家族包）＋ shadow 桌面端三处 ＋ 移动端 pubspec。
+ *   · **多 manifest 形态的仓**（resonance：**仓根没有 manifest**）⇒ ⇒
+ *     用 `IN_SCOPE` 里那个条目**逐个点名**要读哪几份 manifest ⇒ ⇒ 读数照样实读；
  *   · **不管（且是设计如此）**：shadow 仓里的**私件**
  *     （`benchmark/Cargo.toml`、`bench-helper-apk/tools/onnx-probe/Cargo.toml`、
  *     `shadow-desktop/e2e-tests/package.json` —— §4.1 行 7／8 明写「不在发布口径内」）；
@@ -92,7 +94,7 @@ const FAMILY_TAG = 'v0.0.1';
 const START_VERSION_CODE = 1;
 
 /**
- * **自家仓清单（13 个）** —— 家族版本口径管到的全部仓。
+ * **自家仓清单（14 个）** —— 家族版本口径管到的全部仓。
  *
  * ⚠️ **这里放的是「仓」不是「读数」** ⇒ ⇒ 版本号、标签对象名、commit sha
  *    **一个字都不许写在这里** ⇒ ⇒ 全部实读。
@@ -111,6 +113,22 @@ const IN_SCOPE = [
   { dir: 'temporal', label: '颞叶 temporal', kind: 'rust' },
   { dir: 'amygdala', label: '杏仁核 amygdala', kind: 'rust' },
   { dir: 'hengjian', label: '恒剑 hengjian', kind: 'rust' },
+  {
+    dir: 'resonance',
+    label: 'resonance（引擎＋服务端＋桌面端＋前端）',
+    kind: 'multi-manifest',
+    // ⚠ **resonance 仓根没有 manifest**（根目录零 Cargo.toml／零 package.json）
+    //    ⇒ ⇒ 「根包 ＋ workspace 成员包」那一档**够不着它** ⇒ ⇒ **六处逐个点名**。
+    // ⚠ **写死的是路径**（不是读数）⇒ ⇒ 版本位照样实读。
+    manifests: [
+      { path: 'engine/Cargo.toml', label: '引擎 crate（resonance-engine）', type: 'cargo' },
+      { path: 'server/Cargo.toml', label: '服务端 crate（server）', type: 'cargo' },
+      { path: 'resonance-desktop/src-tauri/Cargo.toml', label: '桌面端 Rust 包（resonance-desktop）', type: 'cargo' },
+      { path: 'resonance-desktop/src-tauri/tauri.conf.json', label: '桌面端 Tauri 应用版本（tauri.conf.json）', type: 'json' },
+      { path: 'resonance-desktop/package.json', label: '桌面端 npm 包（resonance-desktop）', type: 'json' },
+      { path: 'web/package.json', label: '前端 npm 包（@resonance/frontend）', type: 'json' },
+    ],
+  },
 ];
 
 /**
@@ -142,18 +160,13 @@ const EXCEPTIONS = [
     expect: 'no-tag',
   },
   {
-    dir: 'resonance',
-    reason: '第三方／工具仓 —— 不在家族发布口径内',
-    expect: 'no-tag',
-  },
-  {
     dir: 'ibloc-hr-agent',
     reason: '工具仓（HR 线）—— 不在家族发布口径内',
     expect: 'no-tag',
   },
   {
     dir: 'ibloc-hr-tools',
-    reason: '工具仓（HR 线）—— 不在家族发布口径内',
+    reason: '工具仓（HR 线）—— ⚠ **origin 指向 `gitee.com`，不是 GitHub 地址** ⇒ ⇒ 「家族分发走 GitHub 地址」这格**对它不成立**',
     expect: 'no-tag',
   },
   {
@@ -772,6 +785,47 @@ async function readShadowVersions(repoDir, ref) {
   return out;
 }
 
+/**
+ * **多 manifest 形态的仓的版本位**（resonance：**仓根没有 manifest** ⇒ ⇒
+ * 「根包 ＋ workspace 成员包」那一档够不着它 ⇒ ⇒ 逐个点名要读哪几份）。
+ *
+ * ⚠️ **写死的是路径**（不是读数）⇒ ⇒ 版本号照样实读。
+ * ⚠️ **每一份都点名了类型**（`cargo` 读 `[package].version`／`json` 读 `version` 字段）
+ *    ⇒ ⇒ 桌面端 tauri.conf.json 那种「不是 Cargo 也不是 npm」的形状也读得到。
+ */
+async function readMultiManifestVersions(repoDir, ref, manifests) {
+  const out = { packages: [], notes: [], missing: null, mobile: null, gradle: null };
+  if (!manifests || !manifests.length) {
+    out.missing = '(清单为空)';
+    return out;
+  }
+  const batch = await catFileBatch(repoDir, ref, manifests.map((m) => m.path));
+  for (const m of manifests) {
+    const text = batch.get(m.path);
+    if (text === null || text === undefined) {
+      out.missing = m.path;
+      continue;
+    }
+    let version = null;
+    if (m.type === 'json') {
+      try {
+        version = JSON.parse(text).version || null;
+      } catch (e) {
+        out.notes.push(m.path + ' 解析不了：' + e.message);
+      }
+    } else {
+      version = cargoVersionOf(text).version;
+    }
+    out.packages.push({
+      path: m.path,
+      label: m.label,
+      version: version,
+      raw: version,
+    });
+  }
+  return out;
+}
+
 /** **工作树里那个文件的版本位**（用于「工作树 ↔ 默认分支」那一格）。 */
 function workTreeVersion(familyRoot, repoDirName, entry) {
   const p = join(familyRoot, repoDirName, entry.path.split('/').join(sep));
@@ -856,7 +910,9 @@ const collected = await Promise.all(entries.map(async (repo) => {
   }
   const versions = repo.kind === 'shadow'
     ? await readShadowVersions(dir, facts.branchRef)
-    : await readRustVersions(dir, facts.branchRef, repo.dir);
+    : repo.kind === 'multi-manifest'
+      ? await readMultiManifestVersions(dir, facts.branchRef, repo.manifests)
+      : await readRustVersions(dir, facts.branchRef, repo.dir);
   if (versions.missing) {
     return { repo, dir, facts, versions, problem: versions.missing + ' 读不到（默认分支 ' + facts.defaultBranch + '）' };
   }
@@ -1330,6 +1386,12 @@ async function selfTest() {
     writeFileSync(join(shallow, 'parietal', '.git', 'shallow'), shallowHead, 'utf8');
     cases.push({ name: '浅克隆里历史被截断 ⇒ ⇒ 祖先关系判不了（不是判红）⇒ 退出码 2', root: shallow, want: 2 });
 
+    // ⚠️ **多 manifest 形态的仓（resonance）也要有牙** —— 改它的版本位 ⇒ ⇒ 判红
+    const res = copyFamily(base, join(dir, 'c11'));
+    patchFile(res, 'resonance', 'engine/Cargo.toml', (s) => s.replace('version = "0.0.1"', 'version = "0.2.0"'));
+    gitCommitAll(res, 'resonance');
+    cases.push({ name: 'resonance（多 manifest 形态）的版本位被改成 0.2.0 ⇒ 退出码 1', root: res, want: 1 });
+
     const vc = copyFamily(base, join(dir, 'c5'));
     patchFile(vc, 'shadow', 'shadow-mobile/pubspec.yaml', (s) => s.replace('version: 0.0.1+1', 'version: 0.0.1+2'));
     gitCommitAll(vc, 'shadow');
@@ -1489,6 +1551,7 @@ async function makeFixture(root) {
     const dir = join(fam, repo.dir);
     mkdirSync(dir, { recursive: true });
     if (repo.dir === 'shadow') writeShadowFixture(dir);
+    else if (repo.kind === 'multi-manifest') writeMultiManifestFixture(dir, repo.manifests);
     else writeRustFixture(dir, repo.dir);
     gitInit(dir);
     gitCommitAll(fam, repo.dir);
@@ -1607,6 +1670,21 @@ function writeRustFixture(dir, name) {
   }
   writeFileDeep(join(dir, 'Cargo.toml'),
     '[package]\nname = "' + name + '"\nversion = "0.0.1"\nedition = "2021"\n\n[dependencies]\n');
+}
+
+/**
+ * **多 manifest 形态的仓的夹具** —— 按 `IN_SCOPE` 里那份清单**逐个点名**造文件。
+ * ⚠️ 造不出那几份 ⇒ ⇒ 闸在夹具上会**判不了**（退出码 2）⇒ ⇒ 自检会假红。
+ */
+function writeMultiManifestFixture(dir, manifests) {
+  for (const m of manifests) {
+    const p = join(dir, m.path.split('/').join(sep));
+    if (m.type === 'json') {
+      writeFileDeep(p, JSON.stringify({ name: 'fixture-pkg', version: '0.0.1' }, null, 2));
+    } else {
+      writeFileDeep(p, '[package]\nname = "fixture-pkg"\nversion = "0.0.1"\nedition = "2021"\n');
+    }
+  }
 }
 
 /** **shadow 仓的夹具**（桌面端三处 ＋ 移动端 pubspec ＋ 两格地板 ＋ 数据安全闸）。 */

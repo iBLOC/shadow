@@ -4,7 +4,7 @@
 >
 > 信封：epoch=2026-12-13 | authority=measured | scope=family | status=active | supersedes=none
 > 分支：`feat/version-0.0.1-20261213`（基线 `71616322`）｜工作树：`C:\Projects\iBLOC\shadow\.worktrees\version-0.0.1-20261213`
-> 实读日期：**2026-12-13**（§4 的每个版本号、§7 的每个包名，都是这一天**逐个文件／逐个 API 查**出来的，不是从旧文档抄的）＋ **2026-12-14 补正**（§4.1／§4.2 的版本位与落点、§5.1／§5.2 的标签面、§6.3 的例外理由、§8.2／§8.3❷、§9.4 —— 逐条实读，标注处均写明日期）。
+> 实读日期：**2026-12-13**（§4 的每个版本号、§7 的每个包名，都是这一天**逐个文件／逐个 API 查**出来的，不是从旧文档抄的）＋ **2026-12-14 补正**（§4.1／§4.2 的版本位与落点、§5.1／§5.2 的标签面、§6.3 的例外理由、§8.2／§8.3❷、§9.4 —— 逐条实读，标注处均写明日期）＋ **2026-12-14 再补正**（**resonance 归一**：§4.1／§4.2、§5.2、§6.3、§7.7、§9.4 —— 用户 2026-12-14 定「也按0.0.1」＋ 逐条实读）。
 
 > **这份文档的地位**：**后面所有发版的依据**。
 > §2（版本名口径）／§3（两个版本位与两格地板）从今天起生效；
@@ -153,16 +153,27 @@
 | 27 | mcp-wasm | `mcp-wasm/Cargo.toml` L3 | **`0.0.1`** | ✅ **已归一（本地 main）** —— 归一 commit `7761b76` **已合 main**（祖先判定 exit=0）｜⚠ **例外仓**：remote 计数 **0**、tag 数 **0**（不建远端仓／不推远端／不切标签 ⇒ §6.3） |
 | 28 | ziti-v2 | `ziti-rust/crates/ziti-v2/Cargo.toml` L3 | `0.0.1` | ✅ **已归一（2026-12-14 实读）** —— ⚠ **版本位在成员 crate，不在根 manifest**：根 `Cargo.toml` 是**纯虚拟 workspace**（**无 `[package]` 节** ⇒ 根根本没有版本位）⇒ ⇒ 判「自家仓」不能只看根目录有没有 `[package]`；本包 `publish = false`（L15）＋ crates.io 404 ⇒ ⇒ 归一 commit `a226757`（**已合 master**）＋ synapse lock 同步 commit `94f715d`（**已合 master**）⇒ §8.3❷ |
 | 29 | lance-graph | `lance-graph/crates/lance-graph/Cargo.toml` L3 | `0.5.4` | ⚫ **第三方谱系**（随上游 lance 14 走）⇒ 不参与家族版本口径 |
+| 30 | resonance（引擎 crate） | `resonance/engine/Cargo.toml` L3 | **`0.0.1`** | ✅ **已归一（2026-12-14 实读）** —— 归一 commit `64580f4` **已合 master**（合并 commit `ed9f38b`，祖先判定 `--is-ancestor` exit=0）｜⚠ **仓根无 manifest**（零 Cargo.toml／零 package.json）⇒ ⇒ **六处版本位逐个点名**（§4.1 末的「三层写法」表） |
+| 31 | resonance（服务端 crate） | `resonance/server/Cargo.toml` L3 | **`0.0.1`** | ✅ 已归一（同上）｜⚠ **crate 包名 `server` 与 crates.io 第三方重名** ⇒ ⇒ §7.7 那条**前置提示**（**当前不阻塞**：家族走 GitHub 地址 ＋ tag 分发，§5） |
+| 32 | resonance 桌面端（Rust 包） | `resonance/resonance-desktop/src-tauri/Cargo.toml` L3 | **`0.0.1`** | ✅ 已归一（同上） |
+| 33 | resonance 桌面端（Tauri 应用版本） | `resonance/resonance-desktop/src-tauri/tauri.conf.json` L4 | **`0.0.1`** | ✅ 已归一（同上） |
+| 34 | resonance 桌面端（npm 包） | `resonance/resonance-desktop/package.json` L4 | **`0.0.1`** | ✅ 已归一（同上）｜⚠ **private: true**（不发布）⇒ ⇒ npm 上**不存在**（实读 404） |
+| 35 | resonance 前端（npm 包） | `resonance/web/package.json` L3 | **`0.0.1`** | ✅ 已归一（同上）｜⚠ **private: true**（不发布）⇒ ⇒ npm 上**不存在**（实读 404） |
 
-⚠️ **版本位不在根 manifest 的两层写法（2026-12-14 实读）** —— 判「自家仓」**不能只看根目录**：
+⚠️ **版本位不在根 manifest 的三层写法（2026-12-14 实读）** —— 判「自家仓」**不能只看根目录**：
 
 | 仓 | 根 manifest 的形态 | 版本位实际在哪 |
 |---|---|---|
 | `ziti-rust` | 根 `Cargo.toml` **只有 `[workspace]`**（纯虚拟 manifest，**无 `[package]` 节**）⇒ ⇒ 根**根本没有版本位** | **`crates/ziti-v2/Cargo.toml` L3**（成员 crate） |
 | `shadow` | 仓根**根本没有 manifest**（根目录零 `*.toml`、零承载版本位的 `package.json`） | 桌面端 **`shadow-desktop/src-tauri/tauri.conf.json` L4**（＋ `shadow-desktop/src-tauri/Cargo.toml` L3／`shadow-desktop/package.json` L4）＋ 移动端 **`shadow-mobile/pubspec.yaml` L4** |
+| `resonance` | 仓根**根本没有 manifest**（**比 shadow 还多一层**：它连「一份根 Cargo.toml」都没有 ⇒ ⇒ **不是 cargo workspace**，三个 crate 各自独立） | **六处**逐个点名：`engine/Cargo.toml` L3／`server/Cargo.toml` L3／`resonance-desktop/src-tauri/Cargo.toml` L3／`resonance-desktop/src-tauri/tauri.conf.json` L4／`resonance-desktop/package.json` L4／`web/package.json` L3 |
 
 ⇒ ⇒ **按 GitHub 地址取依赖时，版本号写在「实际承载版本位的那份 manifest」里**（§5）
 ⇒ ⇒ **不是**写在根目录那份 ⇒ ⇒ 判自家仓／判版本位，都要**按仓 ＋ 版本位字段**定位（§10 纪律 3）。
+
+⚠️ **第三层写法的通形（2026-12-14 实读）** —— **仓根连一份 Cargo.toml 都没有**时，
+「根包 ＋ workspace 成员包」那一套**够不着它**（resonance 三个 crate 各自独立、连 workspace 都不是）
+⇒ ⇒ 只能**逐个点名**要读哪几份 manifest（闸里 `IN_SCOPE` 那个条目就是这么写的）⇒ ⇒ **读数照样实读**。
 
 ⚠️ **两个「同名但不是两个仓」**：
 
@@ -191,6 +202,7 @@
 | mcp-wasm | `7761b76` | **已合 main**（祖先判定 exit=0） | main 上 `0.0.1` | ✅ **已归一**（⚠ **例外仓**：不推远端／不切标签 ⇒ §6.3） |
 | ziti-rust | `a226757` | **已合 master**（祖先判定 exit=0） | 根**无版本位**（纯虚拟 workspace）；`crates/ziti-v2` L3 = `0.0.1` | ✅ **已归一**（synapse lock 同步 commit `94f715d` 亦**已合 master**；§8.3❷） |
 | mirage | — | 不需要 | 主线就是 `0.0.1` | ✅ 已归一 |
+| **resonance** | `64580f4`（分支 `feat/version-0.0.1-20261214`） | **已合 master**（合并 commit **`ed9f38b`**，**已推 origin**） | master 上**六处**版本位**全 ＝ `0.0.1`**（§4.1 行 30–35） | ✅ **已归一** —— 改动面：**11 文件 12 增 12 删**（六处版本位 ＋ 三份 `Cargo.lock` ＋ `web/package-lock.json` ＋ `resonance-desktop/src/App.tsx` 的 `serverVersion` 字段）｜✅ **已切第一枚 annotated 标签 `v0.0.1`**（标签对象 `a59afc1`，peeled ＝ `ed9f38b`，`merge-base --is-ancestor` exit=0，已推远端、`ls-remote` 回读两行一致）｜⚠ **crate 包名 `server` 与 crates.io 第三方重名** ⇒ ⇒ §7.7 前置提示（**当前不阻塞**）｜⚠ **`coze-studio/` 第三方子树本刀零改动**（9939 个跟踪文件，**非 submodule**） |
 
 ⇒ ⇒ **叶区族那一族 = 9 个仓 ＋ 10 个工作树** —— `hippo-base` 与 `hippo-iso` 是 **hippocampus 仓的两个 worktree**
 （同 remote、同 git dir）⇒ ⇒ 由 **`feat/version-0.0.1-20261213-hippo-base`** 这一条分支覆盖；
@@ -260,11 +272,13 @@ shadow 的版本位在 **`shadow-desktop/src-tauri/tauri.conf.json` L4** ＋ **`
   ⇒ ⇒ 合一次主线、发一次版，标签就必然不再是 HEAD ⇒ ⇒ 要发新版就**新切一枚版本号的新标签**
   （`v0.0.2`），旧标签留在原地当史实。
 
-⚠ **当前实读（2026-12-14，取代 2026-12-13 那条「tag 数全是 0」）**：
-**13 个家族仓的 `refs/tags/v0.0.1` 全部存在、全部 annotated、本地与远端的 tag 对象 ＋ peeled target 逐字一致**
+⚠ **当前实读（2026-12-14 再补正，取代 2026-12-13 那条「tag 数全是 0」与 2026-12-14 早上那条「13 枚」）**：
+**14 个家族仓的 `refs/tags/v0.0.1` 全部存在、全部 annotated、本地与远端的 tag 对象 ＋ peeled target 逐字一致**
 ⇒ ⇒ **一个 `v0.0.1` 标签都没打**这条**已过期**；
 shadow 仓旧的 `v0.1.0`（本地与远端**各是不同对象**）**两端已删**；
-⇒ ⇒ **全家族标签总数 15 枚** ＝ 13 枚 `v0.0.1` ＋ 2 枚**非版本标签**（见下）。
+⇒ ⇒ **全家族标签总数 16 枚** ＝ **14 枚 `v0.0.1`** ＋ 2 枚**非版本标签**（见下）。
+⚠ **第 14 枚是 resonance**（2026-12-14 实读）：标签对象 `a59afc1`／peeled ＝ `ed9f38b`
+⇒ ⇒ **`ls-remote` 回读两行一致**（tag 对象行 ＋ peeled 行）⇒ ⇒ 已推上远端。
 ⇒ ⇒ 标签仍是**发版那一刀**的动作（§8.5），本规范只钉住「版本位 ↔ 标签」这个对应关系。
 
 ⚠ **两枚「不是版本标签」的标签（2026-12-14 实读）** —— 判「残留版本标签」看**形状**（名字是不是版本号三段式），**不看它叫不叫「标签」**：
@@ -353,13 +367,12 @@ shadow 仓旧的 `v0.1.0`（本地与远端**各是不同对象**）**两端已�
 · **「release 版不得删除用户数据」有没有闸覆盖**（F 段）：`scripts/check-desktop-installer-data-safety.mjs`
   不在位／碰不到那几处 ⇒ ⇒ 判红（**缺口登记**，不许假装有）。
 
-⚠️ **例外仓清单（12 个，闸里显式写明为什么）**：mcp-wasm（大脑功能，不建仓不推远端不切标签）／
+⚠️ **例外仓清单（11 个，闸里显式写明为什么）**：mcp-wasm（大脑功能，不建仓不推远端不切标签）／
 mirage（数字人线未合主线）／lance-graph（第三方谱系）／
 agent-memory-benchmark（第三方／基准工具仓 —— ⚠ **2026-12-14 实测纠正**：本地 main `3fb68f87`
 **落后**远端 `origin/main` `5a6d0f0a` **4 笔**（`git rev-list --left-right --count main...origin/main`
 ⇒ ⇒ **`0  4`** ＋ `git merge-base --is-ancestor main origin/main` exit=**0** ⇒ ⇒ 本地是远端的**祖先**）
 ⇒ ⇒ **要跟上得 pull，不是 push**）／
-resonance（第三方与工具仓 —— ⚠ **仓内含 `coze-studio/` 第三方子树** ⇒ ⇒ 版本位**保留 0.1.0**，见 §9.4）／
 ibloc-hr-agent（第三方与工具仓 —— ⚠ **remote 计数 0（无 origin）**）／
 ibloc-hr-tools（第三方与工具仓 —— ⚠ **origin 指向 `gitee.com`，不是 GitHub 地址** ⇒ ⇒
 「家族分发走 GitHub 地址」这格**对它不成立**）／
@@ -368,9 +381,15 @@ synapse-wt-android-tls-20261213（不是 git 仓）。
 ⇒ ⇒ **例外不是免检**：每条都带一个**可核的前提**（前提变了 ⇒ ⇒ 判红）。
 ⇒ ⇒ **「有 origin」与「origin 是 GitHub 地址」是两格** —— ibloc-hr-tools **有** origin，但那是 gitee
 ⇒ ⇒ 例外理由必须**写「origin 是 gitee」**，不能只写「工具仓」。
-⚠️ **一处欠账（2026-12-14 实读）** —— 闸脚本 `scripts/check-family-version-align.mjs` 的 `EXCEPTIONS`
-**理由串还是旧短版**（`resonance` 写「第三方／工具仓」、`ibloc-hr-tools` 写「工具仓（HR 线）」）
-⇒ ⇒ 本规范这一层已写清，**闸里那一层还没跟上** ⇒ ⇒ **属代码改动，本刀只改文档 ⇒ ⇒ 欠账**。
+✅ **那处欠账已销（2026-12-14 再补正）** —— 闸脚本 `scripts/check-family-version-align.mjs` 的 `EXCEPTIONS`
+**理由串已跟上**：`ibloc-hr-tools` 写成「⚠ **origin 指向 `gitee.com`，不是 GitHub 地址** ⇒ ⇒
+「家族分发走 GitHub 地址」这格**对它不成立**」（**证据**进去了，不是只写「工具仓」）；
+⇒ ⇒ 而 **`resonance` 已不在例外名单里** ⇒ ⇒ 它**归一完毕**（§4.1 行 30–35／§4.2 落点表）
+⇒ ⇒ **闸真正覆盖它**：`IN_SCOPE` 里有它（**六处版本位逐个点名** ＋ 工作树 ↔ 默认分支一致
+＋ `v0.0.1` 标签在位／annotated／peeled 落在 master 与 origin/master 的历史里／origin 指向 GitHub 地址）。
+⚠️ **为什么 resonance 必须逐个点名而不是按 workspace 成员遍历** —— 它**仓根连一份 Cargo.toml 都没有**
+（三个 crate 各自独立、连 workspace 都不是）⇒ ⇒ 「根包 ＋ workspace 成员包」那一档**够不着它**
+⇒ ⇒ 闸里给它单开了一条 `multi-manifest` 读取路径（**写死路径、不写读数**）⇒ ⇒ §4.1「三层写法」表。
 
 ---
 
@@ -451,10 +470,37 @@ synapse-wt-android-tls-20261213（不是 git 仓）。
 3. **将来若要上 crates.io**（单独拍板再开工）：那四个包要改名（改对外 crate 名 ＋ 依赖坐标 ⇒ ⇒
    波及各仓 `Cargo.toml`、`Cargo.lock`、文档、publish 脚本、已发布下游的升级指引）
    ⇒ ⇒ **属独立一刀**；§7.3 那 34 个 cargo 包 ＋ 2 个 npm 包那时可直接用。
+   ⚠️ **另有一枚**（resonance 带进来的）：**crate 包名 `server`** —— 详见 **§7.7**。
 
 4. **改名那一刀要裁决的**（等用户拍板才开工，本刀不猜）：
    新名字怎么取（建议带家族前缀避免再撞）、旧名要不要留转发、要不要先用 token 在 crates.io 占位、
    已发布下游的升级指引怎么写。
+
+### 7.7 ⚠ 前置提示：crate 包名 `server` 与 crates.io 第三方重名（**当前不阻塞**）
+
+> **用户 2026-12-14 定**：「也按0.0.1」⇒ ⇒ resonance 纳入归一 ⇒ ⇒ 这一条**跟着进来**了。
+> **它是一条前置提示，不是阻断门** ⇒ ⇒ 理由见下。
+
+| 项 | 实读（2026-12-14） | 出处 |
+|---|---|---|
+| **我们这枚包名** | `server`（**resonance 仓** `server/Cargo.toml` L2 `name = "server"`） | `resonance/server/Cargo.toml` L2 |
+| **crates.io 上同名的是谁** | **第三方 `reu/server`**（`repository` ＝ `https://github.com/reu/server`，描述 "Local directory server"） | `GET https://crates.io/api/v1/crates/server` ＋ `.../owners`（owner login ＝ `reu`） |
+| **它有几版** | **只有 0.0.0 一版**（`num_versions` ＝ 1，`max_version` ＝ `0.0.0`，创建于 2025-02-09） | 同上 |
+| **我们发过吗** | **没有** ⇒ ⇒ 「已发布不得降版本号」的**保留格 ＝ 0** | crates.io 上 `server` 的 owner **不是**我们 |
+| 自家另两枚 crate | `resonance-engine` → **crates.io 404（不存在）**；`resonance-desktop` → **crates.io 404（不存在）** | `GET .../crates/resonance-engine`／`.../crates/resonance-desktop` |
+| 自家两枚 npm 包 | `resonance-desktop` → **npm 404**；`@resonance/frontend` → **npm 404**（且仓内两个 `package.json` 都是 `private: true`） | `GET https://registry.npmjs.org/resonance-desktop`／`.../@resonance%2Ffrontend` |
+
+⇒ ⇒ **为什么它现在不阻塞**：家族首发**走 GitHub 地址 ＋ tag 分发**（§5）⇒ ⇒ **不占 crates.io 的名字**
+⇒ ⇒ 消费方按 `{ git = "https://github.com/iBLOC/resonance", tag = "v0.0.1" }` 取到的是**我们那一版**
+⇒ ⇒ **与 crates.io 上那枚 `reu/server` 无关**（连名字都不参与解析）⇒ ⇒ **归一 0.0.1 不受它约束**。
+
+⚠️ **但它是「将来若要上 crates.io」时的第一块绊脚石** ⇒ ⇒ 那时（单独拍板再开工）：
+`server` 这枚**必须先改名**（对外 crate 名 ＋ 依赖坐标 ⇒ ⇒ 波及 `Cargo.toml`／`Cargo.lock`／
+文档／publish 脚本）⇒ ⇒ **属独立一刀**，与 §8.3❶ 那四个包名**同一刀一起做更省事**。
+
+⚠️ **纪律**：**「没被占」不等于「可以占」** ⇒ ⇒ 这枚名字**将来要用**的话，得走 crates.io 的占位流程
+（需要 token）⇒ ⇒ **不要**在归一这一刀里去碰它 ⇒ ⇒ 本刀**只登记、不动手**。
+
 ## 8. 本仓现状与下一刀待执行项
 
 ### 8.1 第一组：正式签名那一支**已合进 master**（§3.4）
@@ -539,7 +585,8 @@ synapse-wt-android-tls-20261213（不是 git 仓）。
 - ✅ §7.1 的「前额叶族那一刀的实读」**已落地**（那一刀 `mvs_163bea2e11624d28b113129c3949093b`）
   ⇒ ⇒ 叶区族各包名的读数**现在是两处独立读数一致**（本刀 ＋ 那一刀）⇒ ⇒ §7.1 的出处格已改。
 - **新加一格（§5）**：发版那一刀要**给各仓打 `v0.0.1` 标签** —— ⚠ **2026-12-13 那条读数「13 个家族仓的 tag 数全是 0」已过期**
-  （2026-12-14 实读：**13 枚 `v0.0.1` 全部存在、全部 annotated、已推 origin**，见 §5.2）
+  （2026-12-14 实读：**14 枚 `v0.0.1` 全部存在、全部 annotated、已推 origin**，见 §5.2；**第 14 枚是 resonance**，
+  2026-12-14 再补正）
   ⇒ ⇒ 标签仍是**发版那一刀**的动作；本规范只钉住「版本位 0.0.1 ↔ 标签 v0.0.1」这个对应关系。
 
 ---
@@ -609,12 +656,13 @@ synapse-wt-android-tls-20261213（不是 git 仓）。
 | `agent-surface.json` L4 | `"version": "1.0.0"` | 这是**能力清单自身**的 schema 版本，不是家族产品版本位 ⇒ ⇒ 把它折成产品版本＝**两件事折成一格**（§3 的纪律） |
 | `benchmark/Cargo.toml` L3 | `0.1.0` | 仓内**测量件**，本仓不发布它 ⇒ 不在发布口径内（§4.1 第 7 行） |
 | `bench-helper-apk/tools/onnx-probe/Cargo.toml` L3 | `0.1.0` | 仓内**探针件**，同上（§4.1 第 8 行） |
-| resonance `engine/Cargo.toml` L3 | `0.1.0` | **例外仓**（第三方与工具仓 —— 仓内含 `coze-studio/` 第三方子树）⇒ ⇒ **显式保留 0.1.0**，不归一到 0.0.1（§6.3） |
-| resonance `server/Cargo.toml` L3 | `0.1.0` | 同上 |
-| resonance `resonance-desktop/src-tauri/Cargo.toml` L3 | `0.1.0` | 同上 |
-| resonance `resonance-desktop/src-tauri/tauri.conf.json` L4 | `0.1.0` | 同上 |
-| resonance `resonance-desktop/package.json` L4 | `0.1.0` | 同上 |
-| resonance `web/package.json` L3 | `0.1.0` | 同上 |
+| resonance `engine/Cargo.toml` L3 | **`0.0.1`** | ✅ **已归一**（2026-12-14）⇒ ⇒ **不再是例外**（§4.1 行 30／§4.2 落点表） |
+| resonance `server/Cargo.toml` L3 | **`0.0.1`** | ✅ 已归一（同上）｜⚠ **crate 包名 `server` 与 crates.io 第三方重名** ⇒ ⇒ §7.7 前置提示（**当前不阻塞**） |
+| resonance `resonance-desktop/src-tauri/Cargo.toml` L3 | **`0.0.1`** | ✅ 已归一（同上） |
+| resonance `resonance-desktop/src-tauri/tauri.conf.json` L4 | **`0.0.1`** | ✅ 已归一（同上） |
+| resonance `resonance-desktop/package.json` L4 | **`0.0.1`** | ✅ 已归一（同上）｜⚠ private: true（不发布） |
+| resonance `web/package.json` L3 | **`0.0.1`** | ✅ 已归一（同上）｜⚠ private: true（不发布） |
+| resonance `coze-studio/`（第三方子树，**9939 个跟踪文件**） | `0.1.0`（**版本位实测：2 个 `package.json`**；另有 144 个文件**含该字样**但不是版本位） | ⚫ **第三方子树**（**非 submodule**）⇒ ⇒ **不在家族版本口径内** ⇒ ⇒ **本刀零改动** ⇒ ⇒ 它的版本号**不归我们改**，也不登记成「家族旧版本号」 |
 | `.github/workflows/release.yml` L35／L937 | `e.g. v0.1.0`／举例注释 | CI **活配置**（归 CI 那一刀）＋ 那是**举例**不是口径位 |
 | `ARCHITECTURE.md` L138 | 两边都 path 依赖同一个 `../neuron`（`0.1.0`） | **主线的实读真值**（neuron 主线**刚刚**才合到 0.0.1 ⇒ ⇒ 这一行现在**已经过期**，合并后要改）＋ 该文件与 `keep/wip-shadow-main-20261212` 同文件 ⇒ 有冲突风险 |
 | `shadow-desktop/src/pages/MCPPage.tsx` L330 等四处 | 见 §8.4 | **代码**（本刀不动代码） |
