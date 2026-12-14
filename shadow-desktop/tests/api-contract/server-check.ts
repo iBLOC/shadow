@@ -14,12 +14,34 @@
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
-import { encephalonServerUrl } from '../support/encephalon-endpoint';
+import {
+  encephalonServerUrlIsExplicit,
+  requireStandaloneServerUrl,
+} from '../support/encephalon-endpoint';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-// ⚠️ **单一真源**（2026-12-10）：地址**不在这里抄一份** ⇒ ⇒ 抄一份 = 第二个真源。
-export const API_BASE_URL = encephalonServerUrl();
+/**
+ * 地址是不是**显式给**的 —— 没给 ⇒ ⇒ 这一族**不许蒙端口**。
+ *
+ * ⚠️ **为什么这一族不许回落 60080**（2026-12-14 实测）：这一族是**契约闸**
+ * ⇒ ⇒ 它要说「端点漂没漂」⇒ ⇒ 蒙一个口 ⇒ ⇒ 可能打到**别人**的脑面
+ * ⇒ ⇒ 而「打到了别人的脑面」与「没打到」**长得一模一样**（都表现为
+ * 「没有读数」）⇒ ⇒ ⇒ 「契约一条没测」被伪装成「服务器没开」
+ * ⇒ ⇒ ⇒ **失败长得像成功**。
+ * ⇒ ⇒ 所以：**没显式给地址 ⇒ ⇒ 判「不可达」并说清原因**（而不是去打 60080）。
+ */
+export const ADDRESS_EXPLICIT = encephalonServerUrlIsExplicit();
+
+/**
+ * 探针要打的地址 —— **必须显式给**（独立端脑 server 形态）。
+ *
+ * ⚠️ 没给 ⇒ ⇒ 这里**不是一个能打的地址** ⇒ ⇒ 而是一句「这一族没测」的自白
+ * ⇒ ⇒ 探针**不会**拿它去发请求（见 `checkServerReachable`）。
+ */
+export const API_BASE_URL = ADDRESS_EXPLICIT
+  ? requireStandaloneServerUrl()
+  : '（没给地址 ⇒ 这一族没测 ⇒ 跑 scripts/run-api-contract-live.mjs）';
 /**
  * 这台端脑的 admin token —— **只从环境变量来**。
  *
@@ -67,6 +89,22 @@ export async function checkServerReachable(
 ): Promise<Reachability> {
   const cached = cache.get(baseUrl);
   if (cached) return cached;
+
+  // ⚠️⚠️ **没显式给地址 ⇒ ⇒ 判「不可达」**（2026-12-14）—— 绝不回落一个
+  //   写死的口去打 ⇒ ⇒ 那个口上可能坐着**别人**的脑面 ⇒ ⇒ 「打到了别的脑面」
+  //   与「没打到」长得一模一样 ⇒ ⇒ ⇒ 「契约没测」被伪装成「服务器没开」。
+  //   ⇒ ⇒ 这里**说真话**：没地址 ⇒ 这一族一条没测。
+  if (!ADDRESS_EXPLICIT) {
+    const result: Reachability = {
+      reachable: false,
+      status: null,
+      reason:
+        'SHADOW_ENCEPHALON_URL 没设 ⇒ ⇒ 这一族不许蒙端口 ⇒ ⇒ 契约**一条没测**' +
+        '（跑 shadow-desktop/scripts/run-api-contract-live.mjs 让它自己起一台脑面）',
+    };
+    cache.set(baseUrl, result);
+    return result;
+  }
 
   // ⚠️⚠️ **探针打的是 `/healthz`，不是 `/health`**（2026-11-09 真机实测）：
   //   · `/health` 在**读门之后** ⇒ ⇒ 端脑的门 fail-closed ⇒ ⇒ **403**
@@ -135,7 +173,8 @@ export function reportAndGuard(
   const summary =
     `encephalon not reachable on ${API_BASE_URL} (${reach.reason ?? 'no status'}); ` +
     `skipping ${ctx.describeName}. ` +
-    `Start encephalon or set SHADOW_ENCEPHALON_URL before re-running; ` +
+    `⚠️ 跳过**不等于**契约通过（0 条断言跑了）⇒ ⇒ 要真的跑：` +
+    `pnpm test:api:live（自己起一台脑面并把地址喂进来）; ` +
     `use RUN_API_TESTS=force-fail to escalate to a hard failure.`;
   if (IS_STRICT) {
     console.error(`\n[api-contract] STRICT mode: ${summary}\n`);

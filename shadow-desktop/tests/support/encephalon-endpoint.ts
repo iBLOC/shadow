@@ -13,8 +13,21 @@
  *
  * | 面 | 谁在用 | 地址从哪来 | 默认 |
  * |---|---|---|---|
- * | **独立端脑 server**（`encephalon-server` 子进程，端口由 `--port` 给出） | e2e-ui 族、api-contract 族 | `SHADOW_ENCEPHALON_URL` | `http://127.0.0.1:60080` |
+ * | **独立端脑 server**（`encephalon-server` 子进程，端口由 `--port` 给出） | e2e-ui 族 | `SHADOW_ENCEPHALON_URL` | `http://127.0.0.1:60080`（**只属于这个形态**，见下方） |
+ * | **独立端脑 server**（同上） | **api-contract 族** | `SHADOW_ENCEPHALON_URL`（**必须显式给**） | **无默认** ⇒ 没配就报错（`requireStandaloneServerUrl`） |
  * | **桌面端进程内那张脑面**（随机端口） | tauri-e2e 族、wdio 族 | `SHADOW_ENCEPHALON_URL`（**必须显式给**） | **无默认** ⇒ 没配就报错 |
+ *
+ * ⚠️ **60080 那个默认值只属于「独立端脑 server」形态，且**在那个形态下**真的成立**
+ *   ——它成立的条件是「**那台 server 真的跑在那个口上**」⇒ ⇒ 而**谁**跑、**哪个口**
+ *   是**运行方**才知道的事实 ⇒ ⇒ 于是：
+ *
+ * · **e2e-ui 族**用它当回落 ⇒ ⇒ 因为那一族自己会起 server、且**默认口就是 60080**
+ *   （`global-setup.ts` 从这个地址解析端口再喂给 `--port`）⇒ ⇒ 那个口上坐的
+ *   **就是自己起的那个** ⇒ ⇒ 默认成立。
+ * · **api-contract 族不用它** ⇒ ⇒ 那一族是**契约闸**（它要说「端点漂没漂」）
+ *   ⇒ ⇒ 蒙一个口 ⇒ ⇒ 可能打到**别人**的脑面 ⇒ ⇒ 「打到了别的脑面」长得像
+ *   「契约成立」⇒ ⇒ **失败长得像成功** ⇒ ⇒ 所以那一族**必须显式给地址**
+ *   ⇒ ⇒ 没配就**报错**（说真话），而不是回落一个口去撞运气。
  *
  * ⚠️ 独立 server 的默认口**必须固定** —— 那个子进程是自己起自己的
  * （`--port`），端口由**它自己**从地址里解析 ⇒ ⇒ 「端口 0」在这里
@@ -51,6 +64,43 @@ export function encephalonServerPort(): string {
     // 地址不是 URL ⇒ ⇒ 落回默认地址的端口
   }
   return new URL(ENCEPHALON_SERVER_DEFAULT_URL).port;
+}
+
+/**
+ * 地址是不是**显式给**的 —— **没给 ⇒ 这一族不许蒙端口**。
+ *
+ * ⚠️ **为什么要有这一问**（2026-12-14 实测）：api-contract 族原先回落 60080
+ * ⇒ ⇒ 而本机那个口上常常坐着**另一张真的端脑面** ⇒ ⇒ 「探针打到了别人的脑面」
+ * 与「探针打空了」长得**一模一样**（都表现为「没有读数」）⇒ ⇒ ⇒
+ * 「契约一条没测」被伪装成「服务器没开」⇒ ⇒ ⇒ **失败长得像成功**。
+ * ⇒ ⇒ 所以那一族改成：**地址必须显式给**；没给 ⇒ ⇒ 判「不可达」并说清原因
+ * ⇒ ⇒ **绝不**去打一个猜的口。
+ */
+export function encephalonServerUrlIsExplicit(): boolean {
+  return (process.env.SHADOW_ENCEPHALON_URL ?? '').trim().length > 0;
+}
+
+/**
+ * 独立端脑 server 形态的地址 —— **必须显式给出**（不许蒙端口）。
+ *
+ * ⚠️ 这一族（api-contract）打的是**独立端脑 server**那张面 ⇒ ⇒ 它的端口
+ * 由**它自己**的 `--port` 给出 ⇒ ⇒ 「哪个口」是**运行方**才知道的事实
+ * ⇒ ⇒ 没配 ⇒ ⇒ **报错**（说真话），而不是回落 60080 去撞运气。
+ *
+ * ⚠️ 怎么给：跑 `shadow-desktop/scripts/run-api-contract-live.mjs`
+ *   （它自己起一台 server 并把地址喂进来）⇒ ⇒ 或者调用方自己起、
+ *   然后 `SHADOW_ENCEPHALON_URL=http://127.0.0.1:<端口>`。
+ */
+export function requireStandaloneServerUrl(): string {
+  const url = (process.env.SHADOW_ENCEPHALON_URL ?? '').trim();
+  if (url.length === 0) {
+    throw new Error(
+      'SHADOW_ENCEPHALON_URL 没设 ⇒ ⇒ 不知道独立端脑 server 在哪个口 ⇒ ⇒ ' +
+        '蒙端口 = 与**陌生的大脑**对话 ⇒ ⇒ 这一族**必须显式给地址**' +
+        '（跑 shadow-desktop/scripts/run-api-contract-live.mjs，它会自己起一台并把地址喂进来）',
+    );
+  }
+  return url.replace(/\/$/, '');
 }
 
 /**

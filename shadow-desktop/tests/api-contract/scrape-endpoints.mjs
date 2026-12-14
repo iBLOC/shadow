@@ -103,6 +103,21 @@ const endpoints = Array.from(seen.values()).sort(
   (a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method),
 );
 
+/**
+ * 独立端脑 server 形态的**口径地址**（**只属于那个形态**）—— 真源在
+ * `tests/support/encephalon-endpoint.ts`（尺子逐字对账它）。
+ *
+ * ⚠️⚠️ **它**不是**探针地址**（2026-12-14）—— 探针地址由**运行方**给
+ * （`SHADOW_ENCEPHALON_URL`）⇒ ⇒ 那一族**必须显式给地址**
+ * （`requireStandaloneServerUrl`）⇒ ⇒ 于是这个写死的口**只**回答
+ * 「这一族打的是**哪张面**」⇒ ⇒ 而「**这一次**的地址从哪来」单独记在
+ * `addressSource` 里 ⇒ ⇒ 「探针地址来源」从此**在产物里看得见**。
+ */
+const STANDALONE_SERVER_DEFAULT_URL = 'http://127.0.0.1:60080';
+
+/** 这一次跑**显式给**的地址（没给 ⇒ 空串 ⇒ 那一族会判「没测」）。 */
+const explicitUrl = (process.env.SHADOW_ENCEPHALON_URL ?? '').trim();
+
 const output = {
   version: 1,
   scrapedAt: new Date().toISOString(),
@@ -110,7 +125,17 @@ const output = {
   //    但 `.mjs` **读不了 `.ts`**（node 的类型剥离不在 CI 的保证里）⇒ ⇒
   //    这里留一份**记录用**的副本 ⇒ ⇒ 尺子 `tests/lib/encephalonEndpointSource.test.ts`
   //    **逐字对账**它与真源一致 ⇒ ⇒ 漂移即红（不许两份悄悄分叉）。
-  baseUrl: process.env.SHADOW_ENCEPHALON_URL || 'http://127.0.0.1:60080',
+  //
+  // ⚠️ **2026-12-14 那一刀**：这一族从「回落一个写死的口」改成
+  //    「**必须显式给地址**」⇒ ⇒ 下面这两个字段把「面」与「地址来源」分开记
+  //    ⇒ ⇒ 谁再想把 60080 当探针地址，尺子会看见 `addressSource` 说「没给」。
+  form: 'standalone-encephalon-server',
+  baseUrl: STANDALONE_SERVER_DEFAULT_URL,
+  // ⚠️ **这里记的是「规则」，不是「这一次读到了什么」** ⇒ ⇒ 产物**跨跑稳定**
+  //   （否则「活跑那次」与「没给地址那次」会把同一个文件写成两个样子
+  //   ⇒ ⇒ 而那正是「**哪个是真相**」被搞糊的形状）⇒ ⇒ 这一次到底打了哪个口
+  //   ⇒ ⇒ 打在**控制台**与**台架的读数**里（那儿才是活的地方）。
+  addressRule: 'SHADOW_ENCEPHALON_URL（必须显式给；没给 ⇒ 这一族判「没测」）',
   endpointCount: endpoints.length,
   endpoints,
 };
@@ -121,3 +146,10 @@ if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
 writeFileSync(outPath, JSON.stringify(output, null, 2) + '\n', 'utf8');
 
 console.log(`[scrape-endpoints] wrote ${endpoints.length} endpoints to ${outPath}`);
+console.log(
+  `[scrape-endpoints] 面 = ${output.form} ｜ 口径地址 = ${output.baseUrl} ｜ ` +
+    `这次的地址来源 = ` +
+    (explicitUrl.length > 0
+      ? `SHADOW_ENCEPHALON_URL（${explicitUrl}）`
+      : 'standalone-server-default（未显式给 ⇒ 这一族会判「没测」）'),
+);

@@ -607,6 +607,22 @@ jobs:
           which nvcc || (echo "::error::nvcc is not on PATH after installing the CUDA toolkit"; exit 1)
           nvcc --version
 
+      # ⚠️⚠️ **契约台架** —— 出包那一步（`beforeBuildCommand` ⇒ `pnpm test:api:live`）
+      #    要**一张真的脑面**才能跑断言 ⇒ ⇒ 而这个 job **已经**把 encephalon
+      #    等仓检出来了 ⇒ ⇒ 这里把「独立端脑 server」编出来 ⇒ ⇒ 契约闸才不是
+      #    「71 条全 skip」那个假象（跑过但没测）。
+      - name: Build the 独立大脑 server（契约台架）
+        working-directory: encephalon
+        run: cargo build --manifest-path Cargo.toml --bin encephalon-server
+
+      # ⚠️ **显式跑一遍**（读数在日志里看得见）—— 打包那一步里**还会**再跑一次
+      #    （`beforeBuildCommand`）⇒ ⇒ 这里先跑是为了**看得见**，不是多跑一遍。
+      #    ⚠️ 端脑地址由 `run-api-contract-live.mjs` **自己**起、自己给
+      #    （`--port` 挑一个空闲回环口）⇒ ⇒ 不会撞上机器上别人的脑面。
+      - name: 契约闸（活的脑面 · 断言真的跑）
+        working-directory: shadow/shadow-desktop
+        run: pnpm test:api:live
+
       - name: Decide the release channel (渠道表决定的档位)
         run: node shadow/scripts/release-desktop.mjs --dry-run
 
