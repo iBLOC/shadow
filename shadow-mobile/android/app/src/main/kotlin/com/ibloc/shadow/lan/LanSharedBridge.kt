@@ -50,7 +50,7 @@ class LanSharedBridge(
     private val context: Context,
     private val identityBridge: NetworkIdentityBridge,
     private val browsePeers: (String, Int) -> List<Map<String, Any?>>,
-) {
+) : LanSharedPairingSurface.Host {
 
     companion object {
         private const val TAG = "LanSharedBridge"
@@ -88,7 +88,7 @@ class LanSharedBridge(
     private val surface = LanSharedPairingSurface()
 
     /** 认领限流计数（每对端 device.id 一分钟一次窗口）。 */
-    private val claimRate = ConcurrentHashMap<String, IntArray>()
+    private val claimRate = ConcurrentHashMap<String, LongArray>()
 
     // -----------------------------------------------------------------------
     // 通道入口
@@ -197,14 +197,14 @@ class LanSharedBridge(
             return
         }
         val peerName = call.argument<String>("peerName")
-        val current = identityBridge.identity(null)
+        val current = currentIdentity()
         val table = store.loadTable()
         val entries = table.optJSONArray("entries") ?: JSONArray()
         val entry = JSONObject()
         entry.put("id", nextEntryId(entries))
         entry.put("peer_device_id", peerDeviceId)
-        entry.put("cidr", current.optString("cidr", "").ifEmpty { JSONObject.NULL })
-        entry.put("ssid", current.optString("ssid", "").ifEmpty { JSONObject.NULL })
+        entry.put("cidr", current.optString("cidr", "").takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
+        entry.put("ssid", current.optString("ssid", "").takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
         val require = JSONArray()
         require.put("device")
         if (!current.optString("cidr", "").isEmpty()) require.put("cidr")
@@ -847,7 +847,15 @@ class LanSharedBridge(
         return LanSharedPairingSurface.PairResponse(200, out)
     }
 
-    override fun currentIdentity(): JSONObject = identityBridge.identity(null)
+    override fun currentIdentity(): JSONObject {
+        val raw = identityBridge.identity(null)
+        val out = JSONObject()
+        for (key in raw.keys) {
+            val value = raw[key]
+            out.put(key, value ?: JSONObject.NULL)
+        }
+        return out
+    }
 
     // -----------------------------------------------------------------------
     // 内部：判定 + 工具
@@ -875,7 +883,7 @@ class LanSharedBridge(
         if (!matched.optBoolean("enabled", true)) {
             return errorResponse(403, "entry_disabled", "共享白名单条目已停用，共享已暂停")
         }
-        val current = identityBridge.identity(null)
+        val current = currentIdentity()
         val require = matched.optJSONArray("require") ?: JSONArray()
         for (index in 0 until require.length()) {
             val dim = require.optString(index, "")
@@ -914,8 +922,8 @@ class LanSharedBridge(
             }
             val scope = JSONObject()
             scope.put("mode", "device+cidr+ssid")
-            scope.put("cidr", item.optString("cidr", "").ifEmpty { JSONObject.NULL })
-            scope.put("ssid", item.optString("ssid", "").ifEmpty { JSONObject.NULL })
+            scope.put("cidr", item.optString("cidr", "").takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
+            scope.put("ssid", item.optString("ssid", "").takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
             return scope
         }
         val scope = JSONObject()
@@ -928,7 +936,7 @@ class LanSharedBridge(
     /** 认领限流（每对端 device.id 每分钟 10 次）。 */
     private fun allowClaim(peerDeviceId: String): Boolean {
         val now = System.currentTimeMillis()
-        val window = claimRate.getOrPut(peerDeviceId) { IntArray(2) }
+        val window = claimRate.getOrPut(peerDeviceId) { LongArray(2) }
         synchronized(window) {
             if (now - window[0] > 60_000L) {
                 window[0] = now
@@ -1056,11 +1064,11 @@ class LanSharedBridge(
         requestId: String? = null,
         model: String? = null,
     ) {
-        val current = identityBridge.identity(null)
+        val current = currentIdentity()
         val network = JSONObject()
         network.put("kind", current.optString("kind", "unknown"))
-        network.put("ssid", current.optString("ssid", "").ifEmpty { JSONObject.NULL })
-        network.put("cidr", current.optString("cidr", "").ifEmpty { JSONObject.NULL })
+        network.put("ssid", current.optString("ssid", "").takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
+        network.put("cidr", current.optString("cidr", "").takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
         network.put("ssid_present", !current.optString("ssid", "").isEmpty())
         val record = JSONObject()
         record.put("at", isoOf(System.currentTimeMillis()))
