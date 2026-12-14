@@ -27,7 +27,7 @@
  *   node scripts/check-endbrain-residue.mjs --root=<某个仓根> --family-root=<家族根>
  */
 
-import { runGate, evaluate, REPO_ROOT } from './lib/endbrain-residue.mjs';
+import { runGate, evaluate, parseRepoRoots, REPO_ROOT } from './lib/endbrain-residue.mjs';
 import { RULE_COUNT } from './lib/endbrain-residue-registry.mjs';
 
 const line = '='.repeat(72);
@@ -169,6 +169,21 @@ export function selfTest() {
     return !has(r, 'hardcoded-port');
   });
 
+  add('正控：仓根覆盖解析成 {仓名: 路径}', () => {
+    const r = parseRepoRoots('{"synapse":"C:/tmp/synapse","neuron":"C:/tmp/neuron"}');
+    return !!r && r.synapse === 'C:/tmp/synapse' && r.neuron === 'C:/tmp/neuron';
+  });
+
+  add('负控：仓根覆盖 JSON 坏了 ⇒ ⇒ 抛错（不静默读成「干净」）', () => {
+    let threw = false;
+    try {
+      parseRepoRoots('{oops');
+    } catch (e) {
+      threw = true;
+    }
+    return threw;
+  });
+
   let passed = 0;
   const failed = [];
   for (const c of cases) {
@@ -184,12 +199,18 @@ export function selfTest() {
   return { passed, total: cases.length, failed, cases };
 }
 
-/** 解析 --root= / --family-root=。 */
+/**
+ * 解析 --root= / --family-root= / --repo-roots=。
+ *
+ * ⚠️ **--repo-roots=** 是 `{仓名: 路径}` 的 JSON ⇒ ⇒ 让闸能对着
+ *   「**将要合进去的那份内容**」读数 ⇒ ⇒ 合线**之前**就能证明合线后是绿的。
+ */
 export function parseArgs(argv) {
-  const opts = { root: REPO_ROOT, familyRoot: '' };
+  const opts = { root: REPO_ROOT, familyRoot: '', repoRoots: '' };
   for (const a of argv) {
     if (a.startsWith('--root=')) opts.root = a.slice('--root='.length);
     else if (a.startsWith('--family-root=')) opts.familyRoot = a.slice('--family-root='.length);
+    else if (a.startsWith('--repo-roots=')) opts.repoRoots = a.slice('--repo-roots='.length);
   }
   return opts;
 }
@@ -207,12 +228,24 @@ function main() {
   }
 
   const opts = parseArgs(process.argv.slice(2));
-  const res = runGate(opts);
+  let res;
+  try {
+    res = runGate({
+      root: opts.root,
+      familyRoot: opts.familyRoot,
+      repoRoots: parseRepoRoots(opts.repoRoots || process.env.ENDBRAIN_REPO_ROOTS || ''),
+    });
+  } catch (e) {
+    // ⚠️ **不许把「读不到」读成「干净」** ⇒ ⇒ 退出码 2（判不了）
+    console.error('❌ 判不了：' + (e && e.message ? e.message : String(e)));
+    process.exit(2);
+  }
 
   console.log(line);
   console.log('端脑残留闸 —— 「端脑」二字现在有闸在盯了');
   console.log(line);
   console.log('▶ 扫描面：' + res.repos.join(' / ') + ' ｜ 源文件 ' + res.files + ' 个');
+  console.log('▶ 仓根：' + res.roots.join(' ｜ '));
   console.log('▶ 判据族：R1 中文标识符 / R2 telencephalon / R3 硬编码端口 / R4 落地页架构图（在 check-landing-claims.mjs 的 P12）');
 
   if (res.violations.length) {

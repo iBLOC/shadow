@@ -18,8 +18,8 @@
 import { writeFileSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveRepos, walkFiles, maskFor } from '../lib/endbrain-residue.mjs';
-import { CODE_FACES } from '../lib/endbrain-residue-registry.mjs';
+import { resolveRepos, walkFiles, maskFor, parseRepoRoots } from '../lib/endbrain-residue.mjs';
+import { CODE_FACES, R1_COMMENT_LEDGER_EXPIRED } from '../lib/endbrain-residue-registry.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..', '..');
@@ -32,7 +32,14 @@ function whyFor(rel) {
   return 'live';
 }
 
-const repos = resolveRepos(ROOT, process.env.ENDBRAIN_FAMILY_ROOT || null);
+// ⚠️ **ENDBRAIN_REPO_ROOTS** 允许对着「在飞的工作树」重生成 ⇒ ⇒
+//   登记表描述的是**将要合进去的那份内容** ⇒ ⇒ 与合线次序**无关**。
+const overrides = parseRepoRoots(process.env.ENDBRAIN_REPO_ROOTS || '');
+const { repos, missing } = resolveRepos(ROOT, process.env.ENDBRAIN_FAMILY_ROOT || null, overrides);
+for (const m of missing) {
+  console.error('⚠️ 指定的仓根不存在：' + m.repo + ' ⇒ ⇒ 这一仓的台账这轮没重生成');
+}
+console.log('📍 仓根：' + Array.from(repos.entries()).map(([k, v]) => k + '=' + v).join(' ｜ '));
 const strLedger = {};
 const cmLedger = {};
 let strTotal = 0;
@@ -65,11 +72,11 @@ for (const face of CODE_FACES) {
         if (k === 'string') nStr += 1;
         else if (k === 'comment' && rules.includes('R1')) nCm += 1;
       }
-      if (nStr > 0) {
+      if (nStr > 0 && rules.includes('R1')) {
         strLedger[rel] = { n: nStr, why: whyFor(f.rel) };
         strTotal += nStr;
       }
-      if (nCm > 0) {
+      if (nCm > 0 && !R1_COMMENT_LEDGER_EXPIRED) {
         cmLedger[rel] = { n: nCm };
         cmTotal += nCm;
       }
@@ -105,12 +112,13 @@ L.push(' * ⚠️ 一部分是**测试用例名** ⇒ ⇒ 改了会让测试名�
 L.push(' *   ⇒ ⇒ 盘点文档 §8.4 列成「必须留」。');
 L.push(' * ⚠️ **到期条件**：until ＝ B3 用户可见文案批次完成后撤掉这一档 ⇒ ⇒ 那时它自己会红。');
 L.push(' *');
-L.push(' * ### 二、注释位登记（R1_COMMENT_LEDGER）');
-L.push(' * 注释里的「端脑」是**B1 批次的活清单**（口径措辞 ⇒ ⇒ 零运行影响）。');
-L.push(' * ⚠️ **这一档是临时的**：盘点文档 §8.3 写着「B1 完成后 B0 的豁免表可以收窄」');
-L.push(' *   ⇒ ⇒ B1 把注释清干净 ⇒ ⇒ **这一档就该被删掉**');
-L.push(' *   ⇒ ⇒ 删掉之后注释位自动变成**零容忍**（只剩「史证词形」放行）。');
-L.push(' * ⚠️ **到期条件**：until ＝ B1 机械改批次完成后删掉这一档。');
+L.push(' * ### 二、注释位登记（R1_COMMENT_LEDGER）—— **已到期 · 整档作废**');
+L.push(' * ⚠️ **B1 批次已于 2026-12-15 完成**（四个仓的注释口径全部改完）');
+L.push(' *   ⇒ ⇒ 盘点文档 §8.3 说的「B1 完成后这一档就该被删掉」⇒ ⇒ 到期了');
+L.push(' *   ⇒ ⇒ **注释位零容忍**：只许**史证词形**放行（端脑仓／端脑时代／旧版本路径／');
+L.push(' *   两个分类名），其余一切 ⇒ ⇒ 一律判红。');
+L.push(' * ⚠️ **这一本恒为空**（生成器不再写它）—— 判据在 lib/endbrain-residue.mjs，');
+L.push(' *   到期开关在 lib/endbrain-residue-registry.mjs 的 R1_COMMENT_LEDGER_EXPIRED。');
 L.push(' *');
 L.push(' * ## 齿在哪');
 L.push(' * ⚠️ 实际命中数 **超过**登记数 ⇒ ⇒ **判红** ⇒ ⇒ 新残留不许悄悄长出来。');

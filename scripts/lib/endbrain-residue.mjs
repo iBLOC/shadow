@@ -35,6 +35,7 @@ import {
   R1_HISTORY_FORMS,
   R1_STRING_LEDGER,
   R1_COMMENT_LEDGER,
+  R1_COMMENT_LEDGER_EXPIRED,
   GATE_NEGATIVE_FIXTURES,
   R2_EXEMPTIONS,
   R3_EXEMPTIONS,
@@ -218,7 +219,9 @@ export function evaluate(input) {
   const cnComment = cn.filter((o) => o.pos === 'comment');
   const cmKey = repo + ':' + rel;
   const cmReg = commentLedger[cmKey];
-  const commentAllowed = !!cmReg && cnComment.length <= cmReg.n;
+  // ⚠️ **登记档到期 ⇒ ⇒ 注释位零容忍**（B1 已把口径改完 ⇒ ⇒ 只许史证词形）
+  const commentAllowed =
+    !R1_COMMENT_LEDGER_EXPIRED && !!cmReg && cnComment.length <= cmReg.n;
   for (const o of cn) {
     if (o.pos === 'code') {
       violations.push({
@@ -230,23 +233,37 @@ export function evaluate(input) {
         text: text.slice(Math.max(0, o.index - 30), o.index + 30).replace(/\n/g, ' '),
         why: '「端脑」出现在代码位（剥注释后的标识符位）⇒ ⇒ 运行时代码里不许再有它',
       });
-    } else if (o.pos === 'comment') {
-      const win = text.slice(Math.max(0, o.index - 18), o.index + 18);
-      const hist = R1_HISTORY_FORMS.some((re) => re.test(win));
-      // ⚠️ **登记档**（B1 批次的活清单）：这一档在 B1 清完注释后就要**删掉**
-      //   ⇒ ⇒ 删掉之后注释位自动变成**零容忍**（只剩史证词形放行）。
-      if (!hist && !commentAllowed) {
-        violations.push({
-          rule: 'R1',
-          kind: 'cn-comment',
-          repo,
-          rel,
-          line: lineOf(text, o.index),
-          text: text.slice(Math.max(0, o.index - 40), o.index + 40).replace(/\n/g, ' '),
-          why: '注释里的「端脑」不是史证词形 ⇒ ⇒ 口径要改成「大脑」／「脑面」（B1 批次）',
-        });
-      }
     }
+  }
+  // ⚠️ **注释位按文件聚合成一条**（不是一个命中一条）⇒ ⇒ 一千处残留时
+  //   输出仍然是**可读的一屏** ⇒ ⇒ 而「红不红」的判据一个字都没变
+  //   （仍然是「非史证词形的命中 > 登记数 ⇒ ⇒ 红」）。
+  const badComments = [];
+  for (const o of cnComment) {
+    const win = text.slice(Math.max(0, o.index - 18), o.index + 18);
+    const hist = R1_HISTORY_FORMS.some((re) => re.test(win));
+    if (!hist) badComments.push(o);
+  }
+  if (badComments.length > 0 && !commentAllowed) {
+    const first = badComments[0];
+    violations.push({
+      rule: 'R1',
+      kind: 'cn-comment',
+      repo,
+      rel,
+      line: lineOf(text, first.index),
+      count: badComments.length,
+      allowed: cmReg ? cmReg.n : 0,
+      text: text.slice(Math.max(0, first.index - 40), first.index + 40).replace(/\n/g, ' '),
+      why:
+        '注释里的「端脑」不是史证词形 ⇒ ⇒ 口径要改成「大脑」／「脑面」（B1 批次）' +
+        (R1_COMMENT_LEDGER_EXPIRED
+          ? '（注释位**零容忍** ⇒ ⇒ 这一处要么是**新残留**，要么是**那一仓的 B1 改动还没合进来**）'
+          : cmReg
+            ? '（登记 ' + cmReg.n + ' 处，实际 ' + cnComment.length +
+              ' 处 ⇒ ⇒ 这一仓的 B1 改动还没合进来，或者登记表该重生成）'
+            : '（这一档**没登记** ⇒ ⇒ 新残留不许悄悄长出来）'),
+    });
   }
   const cnString = cn.filter((o) => o.pos === 'string');
   const key = repo + ':' + rel;
@@ -351,13 +368,63 @@ export function evaluate(input) {
 }
 
 /**
+ * **解析「仓根覆盖」** —— `{仓名: 路径}` 的 JSON。
+ *
+ * ⚠️ **为什么要有这一格**：闸默认读**磁盘上那个检出**（主检出）
+ *   ⇒ ⇒ 「在飞的工作树」里的改动**它看不见** ⇒ ⇒ 合线前的读数永远是旧的
+ *   ⇒ ⇒ 「合线后会不会绿」这件事**没法提前证明**。
+ * ⇒ ⇒ 显式指定仓根 ⇒ ⇒ 就能对着**将要合进去的那份内容**跑一遍
+ *   ⇒ ⇒ 合线**之前**就拿到读数。
+ * ⚠️ **不许静默**：JSON 坏了 / 路径不存在 ⇒ ⇒ 抛错或判「判不了」
+ *   ⇒ ⇒ 绝不把「读不到」读成「干净」。
+ */
+export function parseRepoRoots(json) {
+  if (!json || !String(json).trim()) return null;
+  let obj;
+  try {
+    obj = JSON.parse(json);
+  } catch (e) {
+    throw new Error('仓根覆盖不是合法 JSON ⇒ ⇒ 判不了（不是「干净」）：' + json);
+  }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+    throw new Error('仓根覆盖必须是一个 {仓名: 路径} 对象 ⇒ ⇒ 判不了');
+  }
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (typeof v !== 'string' || !v.trim()) {
+      throw new Error('仓根覆盖的 "' + k + '" 不是路径 ⇒ ⇒ 判不了');
+    }
+    out[k] = v.trim();
+  }
+  return out;
+}
+
+/**
  * **找受管仓** —— 本仓 + 兄弟仓。
  *
  * ⚠️ **两个位置都要认**（家族纪律）：本地＝兄弟目录；CI＝仓根之下。
  * ⚠️ **本仓（shadow）永远用 root 自己** ⇒ ⇒ 不会去判另一个检出。
  */
-export function resolveRepos(root, familyRoot) {
+export function resolveRepos(root, familyRoot, overrides) {
   const map = new Map();
+  const missing = [];
+  const claimed = new Set();
+  // ⚠️ **显式指定的仓根优先**（--repo-roots / ENDBRAIN_REPO_ROOTS）
+  //   ⇒ ⇒ 「在飞的工作树」也能被读到 ⇒ ⇒ 合线前就能证明「合线后是绿的」
+  //   ⇒ ⇒ 而且**不会**误读「还留在盘上的旧检出」把结论说错。
+  // ⚠️ **本仓（shadow）永远用 root 自己** ⇒ ⇒ 不许被覆盖。
+  if (overrides) {
+    for (const [name, p] of Object.entries(overrides)) {
+      if (name === 'shadow') continue;
+      if (!p) continue;
+      claimed.add(name);
+      if (!existsSync(p)) {
+        missing.push({ repo: name, path: p });
+        continue;
+      }
+      map.set(name, resolve(p));
+    }
+  }
   map.set('shadow', root);
   const roots = [];
   if (familyRoot) roots.push(familyRoot);
@@ -373,6 +440,10 @@ export function resolveRepos(root, familyRoot) {
     for (const e of ents) {
       if (!e.isDirectory()) continue;
       if (e.name === 'shadow') continue; // ← 本仓自己 ⇒ 扫 root
+      // ⚠️ **被显式指定的仓不许被自动发现顶替**（2026-12-15 变异复测撞到）
+      //   ⇒ ⇒ 指定的路径不存在时**不许**静默回落去读「还留在盘上的旧检出」
+      //   ⇒ ⇒ 那会把「读不到」读成「读到了别的」⇒ ⇒ 结论说错。
+      if (claimed.has(e.name)) continue;
       const p = join(r, e.name);
       const gitPath = join(p, '.git');
       if (!existsSync(gitPath)) continue;
@@ -386,7 +457,7 @@ export function resolveRepos(root, familyRoot) {
       if (!map.has(e.name)) map.set(e.name, p);
     }
   }
-  return map;
+  return { repos: map, missing };
 }
 
 /**
@@ -397,11 +468,18 @@ export function runGate(options) {
   const opts = options || {};
   const root = opts.root || REPO_ROOT;
   const familyRoot = opts.familyRoot || process.env.ENDBRAIN_FAMILY_ROOT || '';
-  const repos = resolveRepos(root, familyRoot || null);
+  const overrides = opts.repoRoots || parseRepoRoots(process.env.ENDBRAIN_REPO_ROOTS || '');
+  const { repos, missing } = resolveRepos(root, familyRoot || null, overrides);
 
   const violations = [];
   const notes = [];
   const cannotJudge = [];
+  for (const m of missing) {
+    cannotJudge.push({
+      repo: m.repo,
+      why: '**指定的仓根不存在**（' + m.path + '）⇒ ⇒ 判不了（≠ 没问题）',
+    });
+  }
   const scannedRepos = [];
   let files = 0;
 
@@ -450,6 +528,7 @@ export function runGate(options) {
     cannotJudge,
     files,
     repos: scannedRepos,
+    roots: Array.from(repos.entries()).map(([k, v]) => k + '=' + v),
     ruleCount: RULE_COUNT,
     failedRules: Object.keys(byRule).length,
     byRule,
