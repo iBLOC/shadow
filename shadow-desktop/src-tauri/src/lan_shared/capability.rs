@@ -43,12 +43,23 @@ pub fn shared_route(word: &str) -> Option<&'static str> {
     }
 }
 
-/// **可对外服务的能力词**（＝ 有路由的那些 ⇒ ⇒ `video_gen` 不在其中）。
-pub fn servable_words() -> Vec<String> {
+/// **有路由映射的那些能力词**（＝ 词表去掉没有内部路由的那几枚 ⇒ ⇒ `video_gen` 不在其中）。
+///
+/// ⚠️ **「有路」≠「本机服务」** ⇒ ⇒ 界面**不许**拿这一份当可勾选清单。
+pub fn routable_words() -> Vec<String> {
     all_words()
         .into_iter()
         .filter(|w| shared_route(w).is_some())
         .collect()
+}
+
+/// **本机此刻真能服务的能力词** —— **可勾选集合的唯一真相源**（契约 §4.2）。
+///
+/// ⚠️ **不许拿「有路由」当「可服务」** ⇒ ⇒ 那样界面会让用户勾上**调用必失败**
+///    的能力（503 capability_unavailable）⇒ ⇒ 这一列以**大脑仓那一侧**为准
+///    （本刀只有 `llm` 真能服务）。
+pub fn servable_words() -> Vec<String> {
+    super::pairing::served_capabilities()
 }
 
 /// **能力词 → 共享面路由**的那张表（界面要逐项显示它）。
@@ -61,7 +72,9 @@ pub fn route_table() -> Vec<serde_json::Value> {
             serde_json::json!({
                 "word": word,
                 "route": route,
-                "served": route.is_some(),
+                // ⚠️ **served ＝「本机真能服务」**（不是「有路由」）⇒ ⇒
+                //    界面按它过滤 ⇒ ⇒ 用户勾不上调用必失败的能力。
+                "served": servable_words().iter().any(|w| w == &word),
             })
         })
         .collect()
@@ -103,15 +116,35 @@ mod tests {
     #[test]
     fn video_gen_has_no_route_and_is_not_exposed() {
         assert_eq!(shared_route("video_gen"), None);
-        assert!(!servable_words().iter().any(|w| w == "video_gen"));
+        assert!(!routable_words().iter().any(|w| w == "video_gen"));
         // ⚠️ 拼写不许自造 —— `image_gen` 不是 `imagegen`。
-        assert!(servable_words().iter().any(|w| w == "image_gen"));
-        assert!(!servable_words().iter().any(|w| w == "imagegen"));
+        assert!(routable_words().iter().any(|w| w == "image_gen"));
+        assert!(!routable_words().iter().any(|w| w == "imagegen"));
+    }
+
+    /// **「可服务」≠「有路」** —— 可勾选集合以**大脑仓真服务能力**为准。
+    ///
+    /// ⚠️ 本刀只有 `llm` 真能服务 ⇒ ⇒ 其余九枚**不许**出现在可勾选清单里
+    ///    （否则界面说能调、调用必 503）。
+    #[test]
+    fn the_servable_list_is_narrower_than_the_routable_one() {
+        let served = servable_words();
+        assert_eq!(served, vec!["llm".to_string()], "本刀真能服务的只有 llm");
+        assert!(routable_words().len() > served.len(), "「有路」比「可服务」多");
+        for word in &served {
+            assert!(shared_route(&word).is_some(), "能服务的必有路：{word}");
+        }
+        // ⚠️ 界面上每一项的 served 标记必须与这份清单一致。
+        for item in route_table() {
+            let word = item.get("word").and_then(|v| v.as_str()).unwrap_or_default();
+            let marked = item.get("served").and_then(|v| v.as_bool()).unwrap_or(false);
+            assert_eq!(marked, served.iter().any(|w| w == word), "{word} 的 served 标记错了");
+        }
     }
 
     #[test]
     fn every_inference_capability_lands_on_the_one_shared_route() {
-        for word in servable_words() {
+        for word in routable_words() {
             assert_eq!(
                 shared_route(&word),
                 Some(SHARED_ROUTE_INFER),

@@ -39,7 +39,8 @@ use std::time::Duration;
 use serde_json::{json, Value};
 
 use super::credential;
-use super::pairing::{PairingStore, PeerAddress, Ticket};
+use super::pairing::Ticket;
+use super::tickets::{ConsumerStore, ConsumerTicket, PeerAddress};
 
 /// **同一个码最多试几次**（契约 §2.6）。
 pub const CODE_ATTEMPTS: usize = 5;
@@ -119,7 +120,7 @@ pub struct ClaimOutcome {
 
 /// **认领并等票据**（契约 §2.3 步 2 ＋ §2.5 步 4）。
 pub async fn claim_pair(
-    store: &PairingStore,
+    store: &ConsumerStore,
     peer: &PeerAddress,
     code: &str,
     requested: Vec<String>,
@@ -217,15 +218,26 @@ pub async fn claim_pair(
                     payload.get("ticket").cloned().unwrap_or(Value::Null),
                 )
                 .map_err(|e| format!("票据读不懂: {e}"))?;
-                // ⚠️ **票据里有凭据** ⇒ ⇒ 只落 pairs.key（授权表里**不含凭据**）。
-                store.store_ticket(&ticket)?;
+                // ⚠️ **票据里有凭据** ⇒ ⇒ 只落**消费侧私有的票据簿**
+                //    （授权表里**不含凭据**）⇒ ⇒ 落点与 brainside 那一侧**分开**。
+                store.put_ticket(ConsumerTicket {
+                    pair_id: ticket.pair_id.clone(),
+                    pair_secret: ticket.pair_secret.clone(),
+                    // ⚠️ **A 的 device.id**（契约 §2.5／L218）⇒ ⇒ 消费侧拿它寻址。
+                    peer_device_id: ticket.peer_device_id.clone(),
+                    peer_instance_name: ticket.peer_instance_name.clone(),
+                    grants: ticket.grants.clone(),
+                    issued_at: ticket.issued_at.clone(),
+                    expires_at: ticket.expires_at.clone(),
+                    network_scope: ticket.network_scope.clone(),
+                })?;
                 return Ok(ClaimOutcome {
                     claim_id,
                     state,
                     expires_at: ticket.expires_at.clone(),
                     reason: None,
                     peer_device_id: Some(ticket.peer_device_id.clone()),
-                    peer_instance_name: Some(ticket.peer_instance_name.clone()),
+                    peer_instance_name: ticket.peer_instance_name.clone(),
                     pair_id: Some(ticket.pair_id.clone()),
                     grants: Some(ticket.grants.clone()),
                 });
@@ -269,7 +281,7 @@ pub async fn claim_pair(
 
 /// **调用对端的共享推理**（契约 §6.4）—— **带五枚头 ＋ 签名串**。
 pub async fn peer_infer(
-    store: &PairingStore,
+    store: &ConsumerStore,
     peer_device_id: &str,
     capability: &str,
     body: &Value,
@@ -351,18 +363,9 @@ pub async fn peer_infer(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lan_shared::audit::AuditNetwork;
 
-    fn store(dir: &std::path::Path) -> PairingStore {
-        PairingStore::with_network(
-            dir.to_path_buf(),
-            AuditNetwork {
-                kind: "wifi".to_string(),
-                ssid: Some("HomeWiFi".to_string()),
-                cidr: Some("192.168.1.0/24".to_string()),
-                ssid_present: true,
-            },
-        )
+    fn store(dir: &std::path::Path) -> ConsumerStore {
+        ConsumerStore::with_root(dir.to_path_buf())
     }
 
     #[test]
