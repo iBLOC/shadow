@@ -1,3 +1,56 @@
+**Updated**: 2026-12-15 (㯒 **「脑仓那盏闸的断链补法 —— 而这一刀真正的收获:**「**『判不了』与『干净』必须分开，而『副本存在但不被比』和『副本不存在』长得一模一样 ⇒ ⇒ 闸要么能判红，要么不能；不许装成能判**」** —— 用户逐字（「端脑都清理了怎么还判断端脑还在不在跑 还有什么没有清理端脑这个概念」）＋ 承上一刀（2026-12-15《端脑远端仓内容吸收核对报告》§4.1「断链」＋ §6 判词「不能删·先补再删」），本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-15 | authority=measured | scope=project | source=用户逐字（「端脑都清理了怎么还判断端脑还在不在跑 还有什么没有清理端脑这个概念」）＋ 承上一刀（吸收核对报告 §4.1 断链） | 改动=**父仓 shadow**〔**改** `scripts/check-legacy-residue-all.mjs`（判据 ④：**旧名副本也逐字节比** ＋ 比前**归一行尾** ＋ 新增 `SHADOW_SIBLING_REPOS` 路径覆盖口）＋ **改** `scripts/lib/legacy-residue.mjs`（**只改注释**：声明单一真源）＋ **改** `AGENTS.md`（本条）〕 ＋ **大脑仓 encephalon**〔**新** `scripts/lib/cortex-residue.mjs`（引擎副本 ＋ 与父仓那份**逐字节相同**：SHA-256 `acfd844d4881882a4c953ed9a31d944df76d8641b870755971ed289d3053cd83`）＋ **改** `scripts/check-legacy-residue.mjs`（**指向本仓引擎** ＋ **排除引擎自身** ＋ **豁免数据对齐**）＋ **改** `.github/workflows/ci.yml`（**只改注释**：引擎现在住在本仓）〕 —— **本刀只动这两仓**：未改任何版本号、未改 API 契约、**未动脑仓 `src/` 一行**（产品代码零改动）、未推任何远端、未合 master | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— ❶ **引擎副本进脑仓** —— `scripts/lib/cortex-residue.mjs`（28,182 B）＝父仓 `scripts/lib/legacy-residue.mjs` 的**逐字节副本**（**旧名保留** ⇒ 薄壳路径不用改）⇒ ⇒ 「两仓那份引擎内容一致」这条要求**由构造满足**（不是靠约定，是靠哈希）。
+　❷ **薄壳改指向** —— `ENGINE` 由 `join(HERE,'..','..','encephalon',…)`（**依赖「仓目录恰好叫 encephalon」**，且解析出来**就是脑仓自己**）改成 `join(ROOT,'scripts','lib','cortex-residue.mjs')` ⇒ ⇒ **按仓根定位** ⇒ ⇒ 与目录名无关 ⇒ ⇒ CI 的 checkout 目录名再变也不指错。
+　❸ **引擎自身进排除名单** —— `excludeFiles` 加 `cortex-residue.mjs` ⇒ ⇒ 判据本体满是旧词 ⇒ ⇒ 不排除则闸会**把自己判红** ⇒ ⇒ 那不是「有残留」，是「没法判」。
+　❹ **豁免数据对齐（不是判据改松）** —— 脑仓薄壳原先 **4 条**（改名潮**之前**写的），而家族在跨仓注册表里**早就为脑仓写好了 14 条**（父仓 `scripts/lib/legacy-registry.mjs` 的 `TELEPHALON_ALLOWED`）⇒ ⇒ 两份不一致**从来没人看见**（这闸**从未跑起来**）⇒ ⇒ 本刀对齐到家族已定的那份 ＋ **剔掉两条脑仓没有的**（`cortex →`／`Cerebral Cortex` —— 那是**端脑克隆那份 README** 的史证；登记在本仓 ⇒ ⇒ 触发「豁免条目已腐烂」EXIT=2 ⇒ ⇒ 剔掉＝**更严**，不是放宽）。
+　❺ **跨仓闸判据 ④ 收紧** —— **旧名副本现在也逐字节比**（原写法：旧名存在 ⇒ 只打印注记、**不比对、不阻断** ⇒ ⇒ 「存在但不被比」⇒ ⇒ 漂了没人知道 ⇒ ⇒ **断链那次就是这么漏过去的**）＋ 比之前**归一行尾**（仓里 blob 全 LF；Windows 工作树 core.autocrlf 检出成 CRLF ⇒ ⇒ 直接比字节＝**平台相关**）＋ 新增 `SHADOW_SIBLING_REPOS`（让这道闸能**指着隔离工作树**判 —— 家族纪律是「改动只落工作树」，闸不对着工作树跑就**没法被验**）。
+
+② **⚠️ 真撞** —— ❶ **「引擎在兄弟仓」这句话本身是错的** —— 原路径从脑仓自己的 `scripts/` 出发 ⇒ ⇒ 解析到**脑仓自己**（CI 里 checkout 目录恰好也叫 `encephalon` ⇒ ⇒ **看着像**「在兄弟仓」）⇒ ⇒ 引擎**从来没进过脑仓**（脑仓全历史 `git log --all --raw` 搜 `lib/cortex-residue` ⇒ **0 命中**）⇒ ⇒ 断链不是「路径指错」，是**文件从来没搬过来**。
+　❷ **「豁免表对齐」≠「判据改松」** —— 判据本体（`/cortex/i` ＋ 「契约／史证」两分法）**一个字未动**；`history` 类条目**只在注释／文档行**豁免 ⇒ ⇒ 出现在**代码行照样判红**（实测：探针把 `cortex_lobes` 放进**代码行** ⇒ ⇒ 照样被报出；同一 token 放**注释行** ⇒ ⇒ 豁免）⇒ ⇒ 引擎自带的第 ⑤ 条自检（history 上下文限定生效）**5/5 全绿**。
+　❸ **弱化判据不会变成假绿，而是变成「判不了」** —— 把副本里的 `CORTEX_RE` 从 `/cortex/i` 改成 `/cortexx/i` ⇒ ⇒ 脑仓闸**自己先炸**：「豁免条目已腐烂」⇒ ⇒ **EXIT=2** ⇒ ⇒ 而跨仓闸**同时**判红（「内容不同」）⇒ ⇒ **EXIT=1** ⇒ ⇒ 两个方向都堵住 ⇒ ⇒ 「把判据改松来跑绿」这条路**在引擎层就被堵**。
+　❹ **闸自己也不知道自己缺了引擎** —— 原写法只把「兄弟仓不在」当环境问题（⇒ 退出码 2）⇒ ⇒ 而脑仓那份引擎**压根不在本仓** ⇒ ⇒ 「环境问题」这个描述**掩盖了事实缺口** ⇒ ⇒ 现在路径**按仓根定位** ⇒ ⇒ 缺文件就是缺文件（仍是 2，但**指向本仓**）⇒ ⇒ 看得见。
+
+③ **⚠️ 读数与权威等级** —— ❶ **闸级✔（脑仓那盏闸：EXIT=2 ⇒ 真判词）** —— 改动前：`node scripts/check-legacy-residue.mjs`（脑仓工作树）⇒ ⇒ **EXIT=2**「✗ 判不了：找不到共用引擎」；改动后 ⇒ ⇒ **EXIT=1**「✗ 残留 2 处」＋ 逐条 file:line（`src/config/mod.rs:79`／`:80`）⇒ ⇒ **判词从「判不了」变成「有残留」** ⇒ ⇒ `--self-test` ⇒ ⇒ **5/5 全绿（EXIT=0）**。
+　❷ **闸级✔（跨仓闸判据 ④：盲区 ⇒ 能判）** —— 改动前（未修改的闸 ＋ 脑仓主检出）⇒ ⇒ 「· encephalon 仓里没有这份引擎 ⇒ ⇒ 它不跑这道闸（不判）」＋「本轮没有做同名比对的副本 ⇒ 这一格没判到」⇒ ⇒ **盲区**；改动后（`SHADOW_SIBLING_REPOS=encephalon=<脑仓工作树>`）⇒ ⇒ 「✓ 内容相同（行尾归一后 19,526 字符 / 磁盘 28,182 字节）」⇒ ⇒ **EXIT=0** ⇒ ⇒ **变异复测**（副本判据改坏）⇒ ⇒ 「✗ 与本仓**内容不同**（行尾归一后：19,526 vs 19,527 字符）⇒ ⇒ 判据会漂 ⇒ ⇒ 阻断」⇒ ⇒ **EXIT=1** ⇒ ⇒ 还原后两仓那份 **SHA-256 同值**。
+　❸ **行为锚定复测✔（不是查字面量存在性）** —— 探针（临时落 `src/zz_residue_probe.rs`，测完即删 ＋ 复核 `git status` 空）⇒ ⇒ ① 裸 token 在**代码行** ⇒ ⇒ **判红**；② **史证** token 在**代码行** ⇒ ⇒ **判红**（history 只在注释行豁免 ⇒ ⇒ 没被改松）；③ 同一史证 token 在**注释行** ⇒ ⇒ **豁免**；④ 弱化判据 ⇒ ⇒ 脑仓闸 **EXIT=2** ＋ 跨仓闸 **EXIT=1**。
+　❹ **⚠️ 权威边界** —— 本条全部读数是**主机级**（未推远端、未合 master）⇒ ⇒ **CI 侧未实跑**（GitHub 通道不通）⇒ ⇒ 脑仓 `ci.yml:597-631` 那个 `legacy-residue` job **今天就是红的**（EXIT=2）⇒ ⇒ 合线后会变成**因那 2 处真残留而红**（EXIT=1）⇒ ⇒ 不许说「CI 上它绿了」。
+
+④ **⚠️ 仍然欠着的** —— ❶ **P1 脑仓自身那 2 处真残留** —— `src/config/mod.rs:79` `let cortex = format!("CORTEX_{}", suffix);`／`:80` `return env_var(current, &[&legacy, &cortex]);` ⇒ ⇒ 改个变量名即可（**2 行 · 产品代码**）⇒ ⇒ **本刀不动** ⇒ ⇒ 那一格现在**红**。
+　❷ **P1 出包与合线** —— 父仓分支 `feat/residue-engine-parity-20261215`；脑仓分支 `feat/residue-engine-copy-20261215` ⇒ ⇒ **未合 master、未推任何远端** ⇒ ⇒ 合并由 Bunny 在核对通过后执行 ⇒ ⇒ **合线顺序**：脑仓先（引擎副本先落地）＋ 父仓后（判据 ④ 收紧）—— 顺序反了 ⇒ ⇒ 父仓闸会先看到「脑仓没有引擎」⇒ ⇒ 那一格是「不判」（不阻断）⇒ ⇒ 不会红，但**也判不到**。
+　❸ **P2 「引擎副本缺失」本身还没有闸** —— 现在脑仓那份**在** ⇒ ⇒ 判据 ④ 比得上 ⇒ ⇒ 但哪天它又被删了 ⇒ ⇒ 跨仓闸仍打印「仓里没有这份引擎 ⇒ 不判」⇒ ⇒ **盲区复现** ⇒ ⇒ 要不要把「SELF_OWNED 的仓必须带着引擎副本」也变成**阻断项**，留给下一刀拍板。
+　❹ **P2 脑仓 CI 的 job 仍有既有的重复 checkout** —— `ci.yml:598-606` 与 `:611-620` 把本仓 checkout 了两遍（第一遍还是无 token 的）⇒ ⇒ 本刀**只改注释**、不动 job 结构 ⇒ ⇒ 那是另一笔。
+　❺ **P3 「端脑残留盘点」（U+3BCA）不受影响** —— 本刀**没有**动任何产品代码 ⇒ ⇒ 那条盘点结论（运行时代码里旧标识符为零）**仍然成立**。
+
+⑤ **⚠️ 圈码：本条占 U+3BD2（㯒）** —— 官方口径（父仓 `scripts/check-ledger-codepoint-take.mjs --verify`，**落笔前**那一遍才作数，2026-12-15）⇒ ⇒ `LEDGER_FAMILY_ROOT=C:\Projects\iBLOC` 显式指家族根 ＋ Depth 7 ＋ 181 本 AGENTS.md ＋ 本仓三面 ⇒ ⇒ 本条占位：**字形命中 0 ／ 码位串命中 0 ⇒ CLEAN（真空闲）**；同一遍的**负控**是已占的 U+3BCA（㯊）⇒ ⇒ 字形命中 10 ／ 码位串命中 5 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 取号纪律：候选窗口内**逐枚双查**，取**最高**的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）｜⚠️ 本条与 U+3BD0（㯐，同日另一条）**互不相同** ✔
+
+**Updated**: 2026-12-15 (㯐 **「`backfill_pg_to_hippo.py` 的归属判词 —— 而这一刀真正的收获:**「**『PG 还是不是活的存储面』这件事，答案不在仓里写着『PG』的地方，在『谁还在拨号』的地方**」** —— 用户逐字（「端脑都清理了怎么还判断端脑还在不在跑 还有什么没有清理端脑这个概念」）＋ 承上一刀（吸收核对报告 §1.6 D-4 唯一实质缺口 ＋ §6 判词「不能删·先补再删」），本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-15 | authority=measured | scope=project | source=用户逐字（「端脑都清理了怎么还判断端脑还在不在跑 还有什么没有清理端脑这个概念」）＋ 承上一刀（吸收核对报告 §1.6 D-4） | 改动=**父仓 shadow**〔**改** `AGENTS.md`（本条）〕 —— **本刀只动父仓的账本**：**大脑仓一个字未改**（脚本**不搬**进去）、未推任何远端、未合 master、未动远端端脑仓的 ref／归档状态 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** —— ❶ **先取证：PG 在脑仓里已经不是受支持的存储面** —— ① `Cargo.toml`：**零** postgres／diesel／sqlx 依赖（锁文件里的 `sqlx` 是 `prefrontal-core` 的**传递**依赖）② `src/`：`PgPool`／sqlx **零命中**，PG 字样全是注释与 `#[deprecated]` 空壳 ③ **运行路径**：`src/boot.rs:460-463` 读 `DATABASE_URL`（回落 `config.encephalon.storage.neon_url`）⇒ ⇒ 但**只当「空／非空」开关**（`database_url.is_empty()` 决定 in-memory 还是海马体）⇒ ⇒ **从不拨号** ④ **配置残迹**：`src/config/schema.rs:114-118` 的 `StorageConfig { neon_url, pool_max_conn, … }` 还在、`config.example.yaml:57-58` 把它接到 `${DATABASE_URL}` ⇒ ⇒ 但 `pool_max_conn` **零消费** ⑤ **家族面**：`hippocampus/Cargo.toml:73` 与 `hippocampus-storage/Cargo.toml:24` 明写「**Database - removed postgres dependencies (Lance only)**」⇒ ⇒ `HIPPOCAMPUS_DB` 现在只有 lance／memory ⑥ **prefrontal** 仍带 `sqlx`（`Cargo.toml:63`）、`src/persistence/neon.rs:64-65` 按 `DATABASE_URL` 选 PG 会话存储 ⇒ ⇒ 但**大脑从不碰它**（`src/` 里 `SessionStorage`／`persistence::`／`neon::` **零命中**）⇒ ⇒ **PG 对大脑运行时不可达**。
+　❷ **判词：② 死重 ⇒ 不搬进大脑仓** —— 脚本的**读侧**要 PG（`psycopg`）⇒ ⇒ 而家族里**没有任何部署面还在跑 PG** ⇒ ⇒ 「旧部署」＝「还跑着 2026-10 前那套端脑」的部署 ⇒ ⇒ 它的运行时代码**已被废除并入大脑仓** ⇒ ⇒ 脚本在这套栈里**没有可服务的对象** ⇒ ⇒ **搬进去＝给一个不受支持的存储面留一份「官方脚本」⇒ ⇒ 那会让「PG 还受支持」这句话重新变成假的** ⇒ ⇒ 判为死重。
+　❸ **写侧其实还活着（所以「不能删」的理由不成立）** —— 脚本的目的地契约**今天仍在**：海马体 `POST /api/memory`（`hippocampus-server/src/lib.rs:871`；请求体 `AddMemoryRequest { uri, content, dimension, tenant_id }` ⇒ camelCase `tenantId`，`handlers.rs:209-213`）＋ `PUT /api/blobs/{*key}`（`lib.rs:1038`／`handlers.rs:1587`）⇒ ⇒ 脚本写法**与现役契约对得上** ⇒ ⇒ 换句话说：**它不是「接口过时」，是「源侧已经没人了」**。
+　❹ **已知代价（明确登记，不装作没有）** —— **「旧 PG 部署的数据不再有搬迁路径」**：那些**从未跑过 B 扫（2026-10）**的部署，其 PG 里的六张表（`telencephalon_agents`／`telencephalon_mcp_servers`／`telencephalon_mcp_agent_bindings`／`telencephalon_wasm_binaries`／`telencephalon_trust_store`／`telencephalon_video_sources`）⇒ ⇒ **今天没有任何脚本能把它们搬进海马体** ⇒ ⇒ 那些机器升级后会「**看起来正常、实际丢数据**」⇒ ⇒ 这条代价**接受**（判死重的直接后果）。
+　❺ **可反悔的余地（事实，不是承诺）** —— 远端端脑仓**今天已归档未删**（`isArchived: true`、13 refs 完好）＋ 本机 bundle `C:\Projects\iBLOC\encephalon\.local\telencephalon-all-refs-20261212.bundle`（6,441,386 B／34 refs）⇒ ⇒ 脚本**本体目前仍可取** ⇒ ⇒ 真要恢复迁移路径，**材料与写侧契约都还在** ⇒ ⇒ 但**远端仓删掉之后就没有分发渠道了** ⇒ ⇒ 这一格由 Bunny 拍板。
+
+② **⚠️ 真撞** —— ❶ **「PG 不在 `Cargo.toml` 里」不等于「PG 不受支持」** —— 先得排除「经由兄弟仓**间接可达**」这一族：prefrontal 带着 sqlx-postgres ⇒ ⇒ 若大脑能选它的 PG 会话存储 ⇒ ⇒ 结论就要翻 ⇒ ⇒ 实测**大脑从不引用它**（零命中）⇒ ⇒ 才敢下判词。
+　❷ **「配置项还在」看着像「支持面还在」** —— `DATABASE_URL` **今天仍被读** ⇒ ⇒ 实读 `boot.rs:460-463` 才知道它只值一个**布尔** ⇒ ⇒ 「还读着」≠「还连着」⇒ ⇒ 这一格最容易被误判成「还支持」。
+　❸ **脚本头自带警告**「written without a live PG + hippo pair to test against」（2026-10-08）⇒ ⇒ 它**从来没被实测过** ⇒ ⇒ 就算搬进大脑仓，它也是**一条没人验过的迁移路径** ⇒ ⇒ 那不叫「给旧部署留一条路」，叫「留一份看着像保障的文档」。
+
+③ **⚠️ 读数与权威等级** —— ❶ **取证级✔（逐条可复现）** —— 上列 ①～⑥ 每一环都有 file:line（`Cargo.toml`／`src/boot.rs:460-463`／`src/config/schema.rs:114-118`／`config.example.yaml:57-58`／`hippocampus/Cargo.toml:73`／`hippocampus-storage/Cargo.toml:24`／`prefrontal/Cargo.toml:63`／`prefrontal/src/persistence/neon.rs:64-65`）⇒ ⇒ 写侧契约另有 `hippocampus-server/src/lib.rs:871,1038`／`handlers.rs:209-213,1587`。
+　❷ **⚠️ 未测到＋原因** —— **脚本对着真实 PG ＋ 海马体跑一遍**：本机**没有**那样的配对环境 ⇒ ⇒ 未测到（脚本本身也从未被测过）⇒ ⇒ 因此本条只做**归属判词**，不承诺它的运行时行为。
+　❸ **权威边界** —— 全部为**主机级**读数；未推远端、未合 master；**未动远端端脑仓**（只 `gh api` 读）。
+
+④ **⚠️ 仍然欠着的** —— ❶ **P1 远端端脑仓的删与不删** —— 本条把唯一那条实质缺口**销账**（判死重 ＋ 代价已登记）＋ U+3BD2 那条把断链**补上** ⇒ ⇒ **判词：可以删**（两处阻断都已了结）⇒ ⇒ 但**删除是外部动作**（Bunny 执行）⇒ ⇒ 本刀**不动**远端 ref、**不删**、**不 unarchive**。
+　❷ **P2 若 Bunny 改判「保留迁移路径」** —— 那就是「①」路线：脚本搬进脑仓 `scripts/`，前置条件＝（a）一台**仍持有**那六张表的 PG（`pip install 'psycopg[binary]' requests`）／（b）一个**现役**海马体（`POST /api/memory` ＋ `PUT /api/blobs/{*key}`）／（c）验证＝先 `--dry-run` 数行数、再跑一遍核对 uri 命中 ⇒ ⇒ 但**那等于承认 PG 仍受支持** ⇒ ⇒ 与本条判词**互斥** ⇒ ⇒ **要改判，先改判词**。
+　❸ **P2 脑仓侧那 2 处残留**（见 U+3BD2 的 ④❶）⇒ ⇒ 本条不重复记。
+　❹ **P3 端脑残留盘点（U+3BCA）** —— 本刀**没有**动任何产品代码 ⇒ ⇒ 那条盘点结论**仍然成立**。
+
+⑤ **⚠️ 圈码：本条占 U+3BD0（㯐）** —— 与 U+3BD2 **同一遍**里双查（`--verify U+3BD2` ＋ `--verify U+3BD0`）⇒ ⇒ 本条：**字形命中 0 ／ 码位串命中 0 ⇒ CLEAN（真空闲）**；负控 U+3BCA（㯊）字形命中 10 ／ 码位串命中 5 ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜⚠️ 两本（同为父仓账本）**码位互不相同** ✔｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）
+
 **Updated**: 2026-12-14 (㯄 **「api-contract 真跑 · 出包那一步不许再「跑过但没测」—— 而这一刀真正的收获:**「**『71 条全 skip 的绿灯』＝ 契约一条没测，而根**不在**「判据太松」，在「探针打空」⇒ ⇒ 修法不是把判据改松，是把**地址与钥匙**接对**」** —— 用户逐字（「完成局域网分享功能之后打包我来测试一下」）＋ 承上一刀（NSIS 出包 U+3BC2 ＋ 它那条「71 条全部 skip」的如实记录），本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-14 | authority=measured | scope=project | source=用户逐字（「完成局域网分享功能之后打包我来测试一下」）＋ 承上一刀（U+3BC2）＋ 上游大脑仓 `state.rs`（**只读引用**） | 改动=**父仓 shadow**〔**新** `shadow-desktop/scripts/run-api-contract-live.mjs`（活跑台架）＋ **改** `shadow-desktop/tests/support/encephalon-endpoint.ts`（**显式地址**的两枚新入口 ＋ 60080 的适用范围）＋ **改** `shadow-desktop/tests/api-contract/server-check.ts`（**不再回落 60080**）＋ **改** `shadow-desktop/tests/api-contract/scrape-endpoints.mjs`（记「面」＋「地址规则」）＋ **改** `shadow-desktop/tests/api-contract/endpoints.json`（重生成）＋ **改** `shadow-desktop/package.json`（新 `test:api:live`）＋ **改** `shadow-desktop/src-tauri/tauri.conf.json`（`beforeBuildCommand` 改成**活跑**）＋ **改** `.github/workflows/release.yml`（desktop job 配台架）＋ **改** `AGENTS.md`（本条）〕 —— **本刀只动 shadow 仓**：未改任何版本号、**未动大脑仓任何文件**（只读）、未推任何远端、未合 master | 读数=见 ③ | status=active | supersedes=none

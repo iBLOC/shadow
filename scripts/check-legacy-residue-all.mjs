@@ -43,9 +43,13 @@
  */
 
 import { fileURLToPath } from 'node:url';
-import { dirname, join, relative, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { runGate, runSelfTest, listTextFiles } from './lib/legacy-residue.mjs';
+// ⚠️ 2026-12-15：判据 ④ 要**逐字节**比两份引擎 ⇒ ⇒ 必须**行尾归一**
+//    （仓里 blob 全 LF；Windows 工作树 core.autocrlf 检出成 CRLF ⇒ ⇒
+//    直接比字节 = 平台相关 ⇒ ⇒ 本地红 CI 绿，或反过来 ⇒ ⇒ 那不是判据是运气）。
+import { normalizeEol } from './lib/eol.mjs';
 import {
   REGISTRY,
   RETIRED_REPOS,
@@ -88,15 +92,44 @@ const searchRoots = repoSearchRoots(SHADOW_ROOT);
 const repos = discoverRepos(searchRoots, SHADOW_ROOT);
 const found = new Map(repos.map((r) => [r.name, r.path]));
 
+// ⚠️ 2026-12-15：**兄弟仓可以在隔离工作树里** —— 家族的纪律是「改动只落隔离工作树」
+//    ⇒ ⇒ 判据 ④ 必须能**指着工作树**判 ⇒ ⇒ 否则这道闸只能对着主检出跑
+//    ⇒ ⇒ 它自己在工作树里没法被验（而工作树里的引擎正是本刀要验的那一份）。
+//    ⇒ 环境变量：SHADOW_SIBLING_REPOS="名字=路径;名字=路径"（分号分隔，Windows 路径带盘符）。
+//    ⚠️ **只影响「在哪儿找」**，不影响「判什么」⇒ ⇒ 判据语义一字未改。
+for (const pair of (process.env.SHADOW_SIBLING_REPOS || '').split(';')) {
+  const s = pair.trim();
+  if (!s) continue;
+  const idx = s.lastIndexOf('=');
+  if (idx <= 0) {
+    console.error('  ⚠️ SHADOW_SIBLING_REPOS 有一条写坏了（要「名字=路径」）：' + s);
+    continue;
+  }
+  const nm = s.slice(0, idx).trim();
+  const pth = resolve(s.slice(idx + 1).trim());
+  if (!nm || !pth) continue;
+  found.set(nm, pth);
+  const hit = repos.find((r) => r.name === nm);
+  if (hit) {
+    hit.path = pth;
+    hit.override = true;
+  } else {
+    repos.push({ name: nm, path: pth, override: true });
+  }
+}
+repos.sort((a, b) => a.name.localeCompare(b.name));
+
 console.log('');
 console.log('▶ 自动发现的仓（所有带 .git 目录的一层子目录）');
 for (const r of searchRoots) console.log('  扫描位置：' + r);
 for (const r of repos) {
-  const own = SELF_OWNED.has(r.name)
-    ? '（自有闸）'
-    : (RETIRED_REPOS[r.name]
-        ? '（已退役 · 不判）'
-        : (REGISTRY[r.name] ? '（本表管）' : '（⚠️ 未登记）'));
+  const own = r.override
+    ? '（**路径覆盖** · SHADOW_SIBLING_REPOS）'
+    : (SELF_OWNED.has(r.name)
+        ? '（自有闸）'
+        : (RETIRED_REPOS[r.name]
+            ? '（已退役 · 不判）'
+            : (REGISTRY[r.name] ? '（本表管）' : '（⚠️ 未登记）')));
   console.log('  · ' + r.name.padEnd(24) + own);
 }
 
@@ -179,14 +212,18 @@ let ciSelfOwned = [];
   }
 }
 
-// ── 判据 ④：引擎副本一致性（同名两份必须字节相同）──────────────────
-// ⚠️ 这份引擎在 shadow 与端脑仓**各有一份**（独立 git 仓 ⇒ 只能复制）。
+// ── 判据 ④：引擎副本一致性（两份必须**内容一致**）────────────────────
+// ⚠️ 这份引擎在 shadow 与脑仓**各有一份**（独立 git 仓 ⇒ 没法 import 同一份
+//    ⇒ ⇒ 只能复制 ⇒ ⇒ 复制品的一致性只能靠**闸**来守）。
 //    2026-11-06 改名刀：本仓那份改姓 scripts/lib/legacy-residue.mjs；
-//    encephalon 的副本保持旧名 scripts/lib/cortex-residue.mjs（本刀不动
-//    那个独立仓）⇒ ⇒ 新名对得上的才做字节比对；新名对不上但旧名存在的 ⇒
-//    打印注记（不比对、不阻断）⇒ ⇒ **下次改判据时必须人工同步 encephalon**。
-//    ⚠️ 之前**没有任何闸判这件事**（引擎注释里写的「副本一致性门」并不存在）
-//    ⇒ ⇒ 两份漂了没人知道 ⇒ ⇒ 两个仓各判各的。
+//    脑仓那份保持旧名 scripts/lib/cortex-residue.mjs。
+//    ⚠️ 2026-12-15 改法：**旧名也照样比** —— 原写法是「旧名存在 ⇒ 只打印注记、
+//    不比对、不阻断」⇒ ⇒ 脑仓那份引擎「存在但不被比」⇒ ⇒ 两仓漂了没人知道
+//    ⇒ ⇒ 2026-12-15 那次断链（脑仓引擎压根不在 ⇒ 闸 EXIT=2「判不了」）
+//    就是这么漏过去的 ⇒ ⇒ 现在：**名字是旧名，内容照样逐字节比** ⇒ ⇒ 漂了判红。
+//    ⚠️ 比之前**归一行尾**（行尾无关）—— 仓里 blob 全 LF，Windows 工作树
+//    core.autocrlf 检出成 CRLF ⇒ ⇒ 直接比字节 = 平台相关（本地红 / CI 绿）
+//    ⇒ ⇒ 那不是判据，是运气 ⇒ ⇒ 只归一行尾，内容差异仍然判漂移。
 let cannotJudge = 0;
 const parityGaps = [];
 let parityChecked = 0;
@@ -197,6 +234,8 @@ let parityChecked = 0;
   const mine = join(SHADOW_ROOT, ENGINE_REL);
   let mineBuf = null;
   try { mineBuf = readFileSync(mine); } catch { /* 本仓那份读不到 */ }
+  // ⚠️ **本仓那份（单一真源）归一行尾后的文本** —— 比对时用它 ⇒ ⇒ 平台无关。
+  const mineText = mineBuf ? normalizeEol(mineBuf.toString('utf8')) : '';
   console.log('');
   console.log('▶ 判据 ④：引擎副本一致性（shadow 的 scripts/lib/legacy-residue.mjs ↔ 各兄弟仓同名副本）');
   if (!mineBuf) {
@@ -224,20 +263,24 @@ let parityChecked = 0;
         console.log('  · ' + name.padEnd(24) + '仓里没有这份引擎 ⇒ ⇒ 它不跑这道闸（不判）');
         continue;
       }
+      // ⚠️ **行尾归一后的副本文本** —— 必须在**回退读完**之后算（否则拿到的是空串）。
+      const otherText = normalizeEol(other.toString('utf8'));
       if (otherIsOldName) {
-        console.log('  · ' + name.padEnd(24) + '仍是改名前的旧名副本 scripts/lib/cortex-residue.mjs（' + other.length + ' 字节）⇒ 未随 2026-11-06 改名刀改姓 ⇒ 只打印注记、不做字节比对 ⇒ 下次改判据必须人工同步该仓');
-        continue;
+        // ⚠️ 2026-12-15：**旧名副本现在也要比** —— 原写法只打印注记（不比对、不阻断）
+        //    ⇒ ⇒ 「存在但不被比」⇒ ⇒ 漂了没人知道 ⇒ ⇒ 断链那次就是这么漏过去的。
+        console.log('  · ' + name.padEnd(24) + '持改名前的旧名副本 scripts/lib/cortex-residue.mjs ⇒ 名字是旧名，**内容照样逐字节比**');
       }
       parityChecked++;
-      if (other.equals(mineBuf)) {
-        console.log('  ✓ ' + name.padEnd(24) + '字节相同（' + other.length + ' 字节）');
+      // ⚠️ **行尾归一后再比** ⇒ ⇒ 平台无关；内容差异仍然判漂移。
+      if (otherText === mineText) {
+        console.log('  ✓ ' + name.padEnd(24) + '内容相同（行尾归一后 ' + mineText.length + ' 字符 / 磁盘 ' + other.length + ' 字节）');
       } else {
-        console.error('  ✗ ' + name.padEnd(24) + '与本仓**字节不同** ⇒ ⇒ 两个仓各判各的（判据会漂）');
+        console.error('  ✗ ' + name.padEnd(24) + '与本仓**内容不同**（行尾归一后：' + mineText.length + ' vs ' + otherText.length + ' 字符）⇒ ⇒ 两个仓各判各的（判据会漂）⇒ ⇒ **阻断**');
         parityGaps.push(name);
       }
     }
     if (parityChecked === 0) {
-      console.log('  · 本轮没有做同名比对的副本（兄弟仓未检出 / 或仍持改名前的旧名副本 ⇒ 已逐仓打印注记）⇒ ⇒ 这一格没判到');
+      console.log('  · 本轮没有可比对的副本（兄弟仓未检出 ⇒ 已逐仓打印「未检出」）⇒ ⇒ 这一格没判到');
     }
   }
 }
