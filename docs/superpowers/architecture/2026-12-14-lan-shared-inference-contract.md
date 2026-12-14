@@ -6,13 +6,15 @@
 >
 > **本文只写契约，不写实现** ⇒ ⇒ 第 1 刀按本文实现；实现**偏离本文**即为实现有错，不是本文有错。
 >
-> **盘面基准（提交树面，2026-12-14 实读）**：shadow 父仓 `6abe90a5`（master）｜encephalon `b1a52a7`（分支 `feat/lan-shared-face-20261213`，**未合主线**）｜
-> 本仓第 0 刀合入提交 `6abe90a5`（桌面端共享面、mDNS 与白名单闸）＋ `322002b8`（第 0 刀文档 ＋ 台账）。
+> **盘面基准（提交树面，2026-12-14 12:1x 实读）**：shadow 父仓 `6abe90a5`（master，本分支基点）｜encephalon `0b1a79c`（master，第 0 刀已合主线）。
 >
-> ⚠️ **本文引用的第 0 刀代码有两处不在 master 上**：大脑仓 `src/lan_shared/**` 与 `src/mds_discovery/advertise.rs`
-> ⇒ ⇒ 读这些文件:行时请按**大脑仓分支 `feat/lan-shared-face-20261213` @ `b1a52a7`** 的树读；
-> shadow 仓那一侧的落点（`shadow-desktop/src-tauri/src/lan_shared/**`、`shadow-mobile/**`、两份设计稿、`scripts/check-lan-shared-auth.mjs`）
-> **已在 master `6abe90a5` 上**，可直接按行读。
+> ✅ **两仓的第 0 刀代码现在都在 master 上** ⇒ ⇒ **本文引用的每一个文件:行，两边都能直接按行读**：
+> 大脑仓 `src/lan_shared/**`、`src/mds_discovery/advertise.rs`（master `0b1a79c`）；
+> shadow `shadow-desktop/src-tauri/src/lan_shared/**`、`shadow-mobile/**`、两份设计稿、`scripts/check-lan-shared-auth.mjs`（master `6abe90a5`）。
+>
+> ⚠️ **记账订正（2026-12-14 实读）**：第 0 刀专章文档 `2026-12-13-lan-shared-auth-foundation.md` 的**创建提交是 `6abe90a5`**
+> （那一笔同时新建了闸脚本 `scripts/check-lan-shared-auth.mjs` 952 行 ＋ 该专章文档）；
+> `322002b8` 只是**后续补记**（补落点／读数／教训 ＋ 台账条目 U+3B84），**不是**创建提交。
 
 ---
 
@@ -84,10 +86,10 @@ A 侧（提供方）                          B 侧（使用方）
 [S3 granted] ─── 下发票据（pair_id + 那把密钥）──▶ [S4 paired]
    │                                              │ 落盘票据与密钥
    │                                              ▼
-[S5 paired]（可吊销）                        [S5 paired]
+[S5 paired(A)]（A 侧视角，可吊销）          [S4 paired]（B 侧视角，可吊销）
 ```
 
-**七态**（每个态都有**唯一**出口，不留「待定」）：
+**八态**（每个态都有**唯一**出口，不留「待定」；`S4` ＝ **B 侧视角**、`S5` ＝ **A 侧视角**，是同一个配对关系的两面）：
 
 | 态 | 含义 | 谁持有 | 出口 |
 |---|---|---|---|
@@ -96,7 +98,7 @@ A 侧（提供方）                          B 侧（使用方）
 | `S2 claimed` | B 已认领，**等 A 的人工确认** | A 持有 `claim_id` | A 批准 → `S3`；A 拒绝 → `S6`；超时 → `S0` |
 | `S3 granted` | 已批准，票据已生成待下发 | A | 票据被取走 → `S5`；超时 → `S0`（并作废那把密钥） |
 | `S4 paired` | B 已持有票据与密钥 | A ＋ B | 显式吊销 → `S7` |
-| `S5 paired(A)` | 同上，A 侧视角 | A | — |
+| `S5 paired(A)` | 同上，**A 侧视角**（A 也持有票据与密钥） | A | 显式吊销 → `S7` |
 | `S6 denied` | A 拒绝 | A | 立即 → `S0`（**不留下可用凭据**） |
 | `S7 revoked` | 已吊销 | A ＋ B | 终态；吊销后**立即生效**，不等到 TTL |
 
@@ -112,10 +114,10 @@ lan_shared_pair_begin(ttl_seconds: Option<u64>) -> Result<PairBegin, String>
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `ttl_seconds` | `u64?`（入参） | **默认 120**（契约常量 `PAIR_CODE_TTL_SECONDS = 120`）；调用方可传更小，**不许传大于 120** ⇒ ⇒ 大于 120 一律夹到 120（不许延长） |
+| `ttl_seconds` | `u64?`（入参） | **默认 120**（契约常量 `PAIR_CODE_TTL_SECONDS = 120`）⇒ ⇒ **钳制语义（写死，不许两种读法并存）**：入参 **< 1** ⇒ ⇒ 取 **1**；入参 **> 120** ⇒ ⇒ **夹到 120**（**不许延长**）⇒ ⇒ 实际生效值 ＝ `min(max(入参, 1), 120)` |
 | `code` | `String`（返回） | **6 位十进制数字**（`"482913"`），零填充到 6 位 |
 | `expires_at` | `String` | RFC3339 UTC（`"2026-12-14T03:44:00Z"`） |
-| `ttl_seconds` | `u64`（返回） | 实际生效的 TTL（**必是 120 或更小**） |
+| `ttl_seconds` | `u64`（返回） | **实际生效值** ＝ `min(max(入参, 1), 120)` ⇒ ⇒ **必落在 1..=120**；入参 > 120 时这一格返回 **120**（调用方据此知道「没有延长」） |
 
 ⚠️ **码只在带外走**（屏幕／二维码）⇒ ⇒ **不进 mDNS**（§7 不变量 3）⇒ ⇒ **A 不需要暴露「生成码」的路由** ⇒ ⇒ 减少一条能被扫到的面。
 
@@ -206,7 +208,7 @@ GET /lan/pair/claim/{claim_id}
 
 | 键 | 类型 | 说明 |
 |---|---|---|
-| `pair_id` | `String` | 形如 `p-0001`（**与白名单条目 id 同一命名空间**，但**是另一个池** —— §4.1 ①） |
+| `pair_id` | `String` | 形如 `p-0001`（**独立命名空间 ＝ 配对池**；**不与**白名单条目 `entries[].id` 共用，也不与它同形 —— §4.1 ①） |
 | `pair_secret` | `String` | **那把密钥**，64 位小写十六进制（32 字节）⇒ ⇒ §3.2 |
 | `peer_device_id` | `String` | **A 的** device.id（B 侧记下来，用于签名的 `peer_device_id` 段） |
 | `peer_instance_name` | `String` | A 的实例名（人读） |
@@ -348,19 +350,26 @@ x-shadow-pair-sig = lowercase_hex( HMAC-SHA256( key = pair_secret 的 32 字节�
 **验签顺序（固定，判错先到先报）**：
 
 ```text
-1. 五枚头缺任何一枚            ⇒ 401 credential_missing
-2. pair_id 查不到              ⇒ 403 pair_not_found
-3. 该 pair 已吊销              ⇒ 403 pair_revoked
-4. 该 pair 已过期              ⇒ 403 pair_expired
-5. |now - timestamp| > 120s    ⇒ 403 timestamp_out_of_window
-6. nonce 已见过（同 pair_id）   ⇒ 403 replayed_nonce
-7. HMAC 不等（常数时间比较）   ⇒ 401 credential_invalid
-8. 头里的 device_id ≠ 表里的    ⇒ 403 peer_mismatch
-9. 白名单三维不成立             ⇒ 403 （沿用第 0 刀那六枚码，§4.4）
+【入口闸（共享面全局 middleware）：第 ①–⑨ 步】
+ 1. 五枚头缺任何一枚            ⇒ 401 credential_missing
+ 2. pair_id 查不到              ⇒ 403 pair_not_found
+ 3. 该 pair 已吊销              ⇒ 403 pair_revoked
+ 4. 该 pair 已过期              ⇒ 403 pair_expired
+ 5. |now - timestamp| > 120s    ⇒ 403 timestamp_out_of_window
+ 6. nonce 已见过（同 pair_id）   ⇒ 403 replayed_nonce
+ 7. HMAC 不等（常数时间比较）   ⇒ 401 credential_invalid
+ 8. 头里的 device_id ≠ 授权表里的 ⇒ 403 pair_device_mismatch
+ 9. 白名单三维不成立             ⇒ 403 （沿用第 0 刀那六枚码，§4.4）
+
+【能力闸（POST /lan/infer 的 handler 内部）：第 ⑩ 步】
 10. 能力项未授权                ⇒ 403 capability_not_granted
 ```
 
+⚠️ **第 ⑩ 步不在入口闸里** —— 入口闸**不认识能力项**（能力词在**请求体**里，入口那一刻读不到）⇒ ⇒ 第 ⑩ 步属**能力闸**（§4.3）⇒ ⇒ **入口闸＝第 ①–⑨ 步，能力闸＝第 ⑩ 步**，两处不许混。
+
 ⚠️ **第 7 步用常数时间比较**（仓内既有：大脑仓 `src/api/shadow_auth.rs:69-72` `constant_time_eq`）⇒ ⇒ 别让「猜签名」的人从响应时间读出前缀长度。
+
+⚠️ **第 8 步的码是 `pair_device_mismatch`，不是 `peer_mismatch`** —— 后者是**白名单层**的码（对端不在白名单条目里，第 0 刀既有，`auth.rs:171`）⇒ ⇒ **两码不可合并**（§4.4）。
 
 ### 3.6 防重放：时间窗 ＋ nonce 去重缓存
 
@@ -386,7 +395,7 @@ x-shadow-pair-sig = lowercase_hex( HMAC-SHA256( key = pair_secret 的 32 字节�
 
 ```json
 {
-  "id": "p-0001",
+  "id": "wl-3f2a91c4d0b7e5a8",
   "peer_device_id": "device-3f2a91c4d0b7e5a8",
   "cidr": "192.168.1.0/24",
   "ssid": "HomeWiFi",
@@ -396,8 +405,8 @@ x-shadow-pair-sig = lowercase_hex( HMAC-SHA256( key = pair_secret 的 32 字节�
 }
 ```
 
-⚠️ **它与票据里的 `pair_id` 是两个池**：`entries[].id` ＝ 白名单条目 id（`wl-<device_id>` 或 `p-0004` 这类）；`pair_id` ＝ 配对 id（`p-0001`）
-⇒ ⇒ **两者命名空间独立**，闸必须能分辨 ⇒ ⇒ §8 E1/F3 专门盯这一格。
+⚠️ **它与票据里的 `pair_id` 是两个池，形状也不同形**：`entries[].id` ＝ 白名单条目 id（**`wl-<device_id>` 形** —— 大脑仓 `suggest_entry` 就是这么生成的，`auth.rs:345`）；`pair_id` ＝ 配对 id（**`p-<4 位数字>` 形**）
+⇒ ⇒ **两者命名空间独立、字面形状也不同形** ⇒ ⇒ 闸必须能分辨 ⇒ ⇒ §8 **E1** 专门盯这一格（负控：把 `pair_id` 改成复用 `entries[].id`）。
 
 **② 授权表条目（第 1 刀新增）**：
 
@@ -449,8 +458,8 @@ x-shadow-pair-sig = lowercase_hex( HMAC-SHA256( key = pair_secret 的 32 字节�
 **第 1 刀落地的路由清单（共享面上）**：
 
 ```text
-GET  /lan/status          （第 0 刀既有，brain face.rs:127）
-GET  /lan/peers           （第 0 刀既有，brain face.rs:129）
+GET  /lan/status          （第 0 刀既有，大脑仓 `face.rs:130`）
+GET  /lan/peers           （第 0 刀既有，大脑仓 `face.rs:131`）
 POST /lan/pair/claim      （新）
 GET  /lan/pair/claim/{claim_id}  （新）
 POST /lan/infer           （新，**唯一的能力路由**）
@@ -465,7 +474,7 @@ POST /lan/infer           （新，**唯一的能力路由**）
 | 问题 | 答案 | 理由 |
 |---|---|---|
 | **未授权能力在哪一层判掉？** | **能力路由的 handler 内部**（`POST /lan/infer` 里），**不是**在「请求进共享面时」 | 请求进共享面时**还不知道要哪项能力** —— 能力词在**请求体**的 `capability` 字段里 ⇒ ⇒ 入口闸那一刻读不到 |
-| **那入口闸判什么？** | 身份 ＋ 凭据 ＋ 白名单三维（§3.5 的十步） | 入口闸**不认识能力项**（第 0 刀那道门就是纯身份门，大脑仓 `face.rs:65-86`） |
+| **那入口闸判什么？** | 身份 ＋ 凭据 ＋ 白名单三维（§3.5 的**第 ①–⑨ 步**） | 入口闸**不认识能力项**（第 0 刀那道门就是纯身份门，大脑仓 `face.rs:65-86`）⇒ ⇒ **第 ⑩ 步（能力项）在能力闸**，不在入口闸 |
 | **能力闸判什么？** | **授权表里这对端的 `grants.inference.capabilities` 是否包含请求的 `capability`** | ⇒ ⇒ **不许信请求体说「我就是这一档」就算** ⇒ ⇒ 判据是**表** |
 | **能力路由注册时判？** | **不判** | 注册时只知道「有哪些路由」，不知道「谁调」 ⇒ ⇒ 注册时判 = 把授权表读进路由表 ⇒ ⇒ **做不到，也不该做** |
 | **推理内部转发时，要不要再过一次门？** | **要** —— 但**过的是 A 自己的 owner 门**，用 **A 自己的内部凭据**，**不是** B 的配对密钥 | 主稿 §5.2.2 明写「配对密钥绝不能当 admin 用：它只过共享闸，不递到 owner 门那一层」⇒ ⇒ **B 的密钥绝不越过共享面** |
@@ -486,6 +495,8 @@ POST /lan/infer           （新，**唯一的能力路由**）
 | 403 | `ssid_mismatch` | 当前网络不在共享白名单 |
 | 403 | `identity_unavailable` | 读不到当前网络身份（`ssid`／`cidr`／其它） |
 
+⚠️ **`peer_mismatch` 与 `pair_device_mismatch` 是两件事，不许合并**：前者＝**白名单层**（对端不在白名单条目里，第 0 刀既有码，来源 `auth.rs:171`）；后者＝**凭据层**（请求头里的 device.id 与这把配对**绑定的对端**不是同一台）。
+
 **B. 第 1 刀新增（**一律带独立前缀域，不与既有六枚同义**）**：
 
 | HTTP | `reason` | 中文 `error` | 判定层 |
@@ -500,14 +511,18 @@ POST /lan/infer           （新，**唯一的能力路由**）
 | 403 | `pair_expired` | 这把配对已过期 | 验签层 |
 | 403 | `timestamp_out_of_window` | 请求时间戳超出允许窗口 | 验签层 |
 | 403 | `replayed_nonce` | 检测到重放请求 | 验签层 |
+| 403 | `pair_device_mismatch` | 这把配对绑定的对端不是请求头里这台设备 | 验签层 |
 | 403 | `capability_not_granted` | 这项能力没有授权给对端 | 能力闸 |
 | 403 | `memory_read_only` | 记忆区 v1 只给读 | 能力闸（第 2 刀预留） |
-| 403 | `owner_denied` | 对方拒绝了这次配对 | 配对 |
+| 200※ | `owner_denied` | 对方拒绝了这次配对 | 配对（**只在轮询响应体里出现**，见 §2.6） |
+| 200※ | `claim_expired` | 这次认领已过期 | 配对（**只在轮询响应体里出现**，见 §2.6） |
 | 404 | `claim_not_found` | 认领不存在 | 配对 |
 | 409 | `code_used` | 配对码已被使用 | 配对 |
 | 410 | `code_expired` | 配对码已过期 | 配对 |
 | 429 | `too_many_claims` | 尝试过于频繁，请稍后再试 | 配对 |
 | 503 | `capability_unavailable` | 本机此刻不服务这项能力 | handler |
+
+⚠️ **带 ※ 的两个 reason 不是 HTTP 错误码** —— 它们**只出现在轮询响应体里**：`GET /lan/pair/claim/{claim_id}` 对「被拒绝／已过期」一律回 **HTTP 200** ＋ `state` 字段（`denied`／`expired`）＋ `reason` ⇒ ⇒ **§2.6 那张表的 200 口径为准** ⇒ ⇒ 其余行才是「HTTP 状态码 ＝ 那一行第一列」的错误码。
 
 ⚠️ **响应体形状全仓统一**：`{"error": "<中文>", "reason": "<机器代号>"}` ⇒ ⇒
 **第 0 刀已定**（大脑仓 `face.rs:50-63`）⇒ ⇒ 第 1 刀**复用** ⇒ ⇒ **一处定义、两处用**（桌面端单测 `lan_shared/mod.rs:306-322` 已断言这两格）。
@@ -518,7 +533,7 @@ POST /lan/infer           （新，**唯一的能力路由**）
 
 ### 5.1 字段（第 0 刀那张表的**扩展**，不是替换）
 
-第 0 刀的 §2.4 已有六格（actor／at／network／capability／action／result）⇒ ⇒ **第 1 刀在这六格之外加三格**：
+第 0 刀的 §2.4 已有六格（actor／at／network／capability／action／result）⇒ ⇒ **第 1 刀在这六格之外加四格**（`reason`／`pair_id`／`request_id`／`model`）⇒ ⇒ **本刀共十格**：
 
 | 字段 | 类型 | 本刀落点 |
 |---|---|---|
@@ -527,7 +542,7 @@ POST /lan/infer           （新，**唯一的能力路由**）
 | `action` | `String` | `"pair_claim"`／`"pair_decide"`／`"pair_revoke"`／`"infer"` |
 | `capability` | `String?` | 这次用到的能力词；`"pair_*"` 那些为 `null` |
 | `result` | `String` | `"allowed"`／`"denied"` |
-| `reason` | `String?` | 拒绝时给 `reason` 码（§4.4） |
+| **`reason`** | `String?` | **新增** ⇒ ⇒ 拒绝时给 `reason` 码（§4.4） |
 | `network` | `Object` | `{"kind":"wifi","ssid":"HomeWiFi","cidr":"192.168.1.0/24","ssid_present":true}` —— **拿不到的维写「读不到」**，不写空串冒充「无」（第 0 刀既有口径） |
 | **`pair_id`** | `String?` | **新增** ⇒ ⇒ 审计能追到「哪一把配对」 |
 | **`request_id`** | `String?` | **新增** ⇒ ⇒ 与 `/lan/infer` 响应的 `request_id` 逐字相同 ⇒ ⇒ 能从审计追到响应 |
@@ -726,51 +741,63 @@ POST /lan/infer           （新，**唯一的能力路由**）
 
 | 项 | 现状 | 本刀处置 |
 |---|---|---|
-| 既有闸 | `scripts/check-lan-shared-auth.mjs`，`RULE_COUNT = 30`（第 66 行），四组：A 三维(8)／B 独立面(6)／C 身份与自报(9)／D 口径(7)；`--self-test` 33/33 | **扩组，不新起闸** ⇒ ⇒ 新增 **E 组（配对与凭据，12 条）** ＋ **F 组（能力与审计，9 条）** ＋ **G 组（两端调用面，4 条）** ⇒ ⇒ `RULE_COUNT` 30 → **55** |
+| 既有闸 | `scripts/check-lan-shared-auth.mjs`，`RULE_COUNT = 30`（第 60 行），四组：A 三维(8)／B 独立面(6)／C 身份与自报(9)／D 口径(7)；`--self-test` 33/33 | **扩组，不新起闸** ⇒ ⇒ 新增 **E 组（配对与凭据，12 条）** ＋ **F 组（能力与审计，9 条）** ＋ **G 组（两端调用面，4 条）** ⇒ ⇒ `RULE_COUNT` 30 → **55** |
 | 判据对象形状 | `{ id, group, what, file, check(sources) ⇒ 失败原因数组 }`（第 130-131 行）⇒ ⇒ **纯函数** ⇒ ⇒ 自检能喂合成夹具 ⇒ ⇒ 自检不会恒绿 | 新判据**沿用同一形状** ⇒ ⇒ 自检按同一套路加变异用例 |
 | 退出码 | **0 绿 / 1 红 / 2 判不了**（源没读全 ⇒ ≠ 没问题） | 不变 |
 
-⚠️ **「判不了」这一档必须留** ⇒ ⇒ 第 1 刀要新读**大脑仓**的三份新文件 ⇒ ⇒ 读不到 ⇒ ⇒ **EXIT=2**，不是 EXIT=0。
+⚠️ **「判不了」这一档必须留** ⇒ ⇒ 第 1 刀要**新收 6 个源键** ⇒ ⇒ 读不到任一个 ⇒ ⇒ **EXIT=2**，不是 EXIT=0：
+
+| 源键 | 文件 | 性质 | 谁写／为什么是它 |
+|---|---|---|---|
+| `brainPairing` | 大脑仓 `src/lan_shared/pairing.rs` | **新写** | 配对状态机（一次性码、认领、人工确认、票据）—— E1／E3／E4 的落点 |
+| `brainGrants` | 大脑仓 `src/lan_shared/grants.rs` | **新写** | 授权表形状 ＋ 能力判定 ＋ 审计行构造 —— F2／F3／F6／F7／F9 的落点 |
+| `brainCredential` | 大脑仓 `src/lan_shared/credential.rs` | **新写** | 签名字符串、验签十步、nonce 缓存 —— E5–E12／F8 的落点 |
+| `brainManifest` | 大脑仓 `src/lobes/manifest.rs` | **既有**（第 0 刀之前就在，master `0b1a79c`） | 能力词表与路由映射的**唯一真相源**（`Capability::ALL`，`:92-106`；`as_route()`，`:49-71`）—— **F2／F3 的对照源** |
+| `brainShadowAuth` | 大脑仓 `src/api/shadow_auth.rs` | **既有**（master `0b1a79c`） | 「空密钥 ⇒ 放行」那个形状的**反面对照源**（`:50-51`）—— E11 靠它区分「影子锁那一处（就是放行）」与「共享面那一处（不许放行）」 |
+| `docContract` | `docs/superpowers/architecture/2026-12-14-lan-shared-inference-contract.md` | **本文** | D 组口径判据的读法来源（本文即契约本体） |
+
+⇒ ⇒ **这 6 个源键必须进 `collect()` 的 `CRITICAL` 名单** ⇒ ⇒ 缺任一个 ⇒ ⇒ **EXIT=2**（不是 0）。
+⇒ ⇒ ⚠️ **既有闸的 `collect()`（`:652-681`）目前没有 `brainManifest`**（只有 `brainAuth`／`brainIdentity`／`brainFace`／`brainSurface`／`brainMdnsAdvertise`／`brainConfig`／`brainCargo`）⇒ ⇒ **不补它，F2／F3 就永远判不到「能力词表到底比没比过」** ⇒ ⇒ 那就是「EXIT=0 掩盖了没比过」⇒ ⇒ **本刀必须补**。
 
 ### 8.2 E 组：配对与凭据（12 条）
 
-| id | 钉什么 | **正控（现状）** | **负控（改什么 ⇒ 判红）** |
-|---|---|---|---|
-| **E1** | `pair_id` 与白名单条目 `id` 是**两个池**，代码里能分辨 | 两处命名**分开** | 把 `pair_id` 改成复用 `entries[].id` ⇒ ⇒ **E1 红**，EXIT=1 |
-| **E2** | 配对码**不进 mDNS**：TXT 键集合里不许有 `code`／`pair_code`／`otp`／`pin` | TXT 只有四个键 | 往 `advertise.rs` 的 TXT 里 `insert("pair_code", ...)` ⇒ ⇒ **E2 红** |
-| **E3** | 配对**必须有人工确认**：存在「决策」入口，且**没有**「码对了自动通过」的形状 | 有 `pair_decide` | 把 `pair_decide` 改成无条件自动 approve ⇒ ⇒ **E3 红** |
-| **E4** | 配对码**一次性** ＋ **TTL ≤ 120s** | 有「用掉即废」标记 ＋ TTL 常量 120 | 把 TTL 常量改成 600 ⇒ ⇒ **E4 红** |
-| **E5** | 请求头**五枚齐全**：device-id／pair-id／timestamp／nonce／pair-sig | 五枚都在 | 删掉 nonce 头 ⇒ ⇒ **E5 红** |
-| **E6** | 签名字符串**含 body 摘要**（body 改了签名必变） | 串里有 body_sha256 | 从签名字符串里去掉 body 摘要段 ⇒ ⇒ **E6 红** |
-| **E7** | 签名字符串**含 query** | 串里有 canonical_query | 去掉 query 段 ⇒ ⇒ **E7 红** |
-| **E8** | 签名字符串**按固定顺序 9 段**（v1／method／path／query／body／ts／nonce／pair_id／device_id） | 顺序固定 | 把 timestamp 段与 nonce 段**对调** ⇒ ⇒ **E8 红** |
-| **E9** | 时间窗**有界**（≤120s） | 有窗口常量 | 把窗口改成 3600 ⇒ ⇒ **E9 红** |
-| **E10** | nonce 去重缓存**存在** ＋ **按 (pair_id, nonce) 记** | 有 `NonceCache` | 把 nonce 检查整段删掉 ⇒ ⇒ **E10 红** |
-| **E11** | **密钥为空 ⇒ 拒绝**（不继承影子锁「空即放行」） | 共享面那一处是 fail-closed | 在共享面那一族加一句「空密钥 ⇒ 放行」⇒ ⇒ **E11 红** |
-| **E12** | 密钥**不进日志**：共享面那一族不许把密钥/HMAC/票据全文打出来 | 无泄露形状 | 加一行 `println!("{secret}")` ⇒ ⇒ **E12 红** |
+| id | 钉什么 | **判据对象（扫哪个文件／源键）** | **正控（现状）** | **负控（改什么 ⇒ 判红）** |
+|---|---|---|---|---|
+| **E1** | `pair_id` 与白名单条目 `id` 是**两个池**、**不同形** | `brainGrants`（授权表的 `pair_id` 字段）＋ `brainPairing`（票据里的 `pair_id`） | 两处**分开且不同形**（`p-0001` vs `wl-<device_id>`） | 把 `pair_id` 改成复用 `entries[].id` ⇒ ⇒ **E1 红**，EXIT=1 |
+| **E2** | 配对码**不进 mDNS**：TXT 键集合里不许有 `code`／`pair_code`／`otp`／`pin` | `brainMdnsAdvertise`（大脑仓 TXT 构造）＋ `deskMdns`（桌面 `sanitize_txt`） | TXT 只有四个键 | 往 `advertise.rs` 的 TXT 里 `insert("pair_code", ...)` ⇒ ⇒ **E2 红** |
+| **E3** | 配对**必须有人工确认**：存在「决策」入口，且**没有**「码对了自动通过」的形状 | `brainPairing`（决策入口）＋ `deskLan`（桌面 `lan_shared/pairing.rs`） | 有 `pair_decide` 决策入口 | 把 `pair_decide` 改成「码对了自动 approve」⇒ ⇒ **E3 红** |
+| **E4** | 配对码**一次性** ＋ **TTL ≤ 120s** | `brainPairing`（TTL 常量 ＋ 「用掉即废」标记） | TTL 常量 120 ＋ 「用掉即废」 | 把 TTL 常量改成 600 ⇒ ⇒ **E4 红** |
+| **E5** | 请求头**五枚齐全**：device-id／pair-id／timestamp／nonce／pair-sig | `brainCredential`（五枚头常量 ＋ 读取处） | 五枚都在 | 从头常量里删掉 nonce 那一枚 ⇒ ⇒ **E5 红** |
+| **E6** | 签名字符串**含 body 摘要**（body 改了签名必变） | `brainCredential`（签名字符串构造） | 串里有 body_sha256 | 从签名字符串里去掉 body 摘要段 ⇒ ⇒ **E6 红** |
+| **E7** | 签名字符串**含 query** | `brainCredential`（签名字符串构造） | 串里有 canonical_query | 去掉 query 段 ⇒ ⇒ **E7 红** |
+| **E8** | 签名字符串**按固定顺序 9 段**（v1／method／path／query／body／ts／nonce／pair_id／device_id） | `brainCredential`（九段拼接顺序） | 顺序固定 | 把 timestamp 段与 nonce 段**对调** ⇒ ⇒ **E8 红** |
+| **E9** | 时间窗**有界**（≤120s） | `brainCredential`（窗口常量 ＋ 比较处） | 有窗口常量 120 | 把窗口改成 3600 ⇒ ⇒ **E9 红** |
+| **E10** | nonce 去重缓存**存在** ＋ **按 (pair_id, nonce) 记** ＋ **落盘跨重启不丢** | `brainCredential`（`NonceCache` ＋ 启动恢复处） | 有 `NonceCache` ＋ 启动时从盘上恢复 | 把 nonce 检查整段删掉 ⇒ ⇒ **E10 红** |
+| **E11** | **密钥为空 ⇒ 拒绝**（不继承影子锁「空即放行」） | `brainCredential` ＋ `brainFace` ＋ `deskLan`（共享面那一族）＋ `brainShadowAuth`（**反面对照源**） | 共享面那一族是 fail-closed | 在共享面那一族加一句「空密钥 ⇒ 放行」⇒ ⇒ **E11 红** |
+| **E12** | 密钥**不进日志**：共享面那一族不许把密钥/HMAC/票据全文打出来 | `brainCredential` ＋ `brainGrants` ＋ `deskLan`（日志语句） | 无泄露形状 | 加一行 `println!("{secret}")` ⇒ ⇒ **E12 红** |
 
 ### 8.3 F 组：能力与审计（9 条）
 
-| id | 钉什么 | **正控** | **负控（改什么 ⇒ 判红）** |
-|---|---|---|---|
-| **F1** | 共享面**只挂 `/lan/*`**：共享面那一族源码里**不许**出现 `/v1/`、`/hippocampus/`、`/shadow/v1/` | 只有 `/lan/*` | 给共享面 `route("/v1/chat/completions", ...)` ⇒ ⇒ **F1 红**（**这一条就是「不得做成对外通用推理 API」的牙齿**） |
-| **F2** | 能力词表与大脑仓 `Capability::ALL` **同源**：11 枚，`image_gen`／`video_gen` **拼写一致** | 11 枚拼写一致 | 把 `image_gen` 写成 `imagegen` ⇒ ⇒ **F2 红** |
-| **F3** | 每项能力都有**路由映射**，且 `video_gen` **不暴露**（无路由 ⇒ 不列） | 映射表齐 | 把 `video_gen` 列进能力摘要 ⇒ ⇒ **F3 红** |
-| **F4** | 未授权能力 ⇒ **403** ＋ `capability_not_granted`（不是 404、不是 200 空结果） | 403 + 该码 | 改成 404 ⇒ ⇒ **F4 红** |
-| **F5** | 能力判定**在能力路由上**，**不在**共享面入口 | 能力闸在 `/lan/infer` 里 | 把能力判定删掉（只留身份门）⇒ ⇒ **F5 红** |
-| **F6** | 记忆 v1 **只给读**：`grants.memory.modes` 只允许 `read` | 只允许 read | 加进 `write` ⇒ ⇒ **F6 红** |
-| **F7** | 审计字段齐：actor／at／capability／action／result／**pair_id**／**request_id**／network | 八格齐 | 删掉 `pair_id` ⇒ ⇒ **F7 红** |
-| **F8** | 审计**落在提供方**（写入点在**验签/判定那一侧**） | A 侧写 | 把审计写入挪到客户端侧 ⇒ ⇒ **F8 红** |
-| **F9** | 审计里**不许有凭据**（secret／sig／明文码） | 无 | 把 `pair_secret` 写进审计行 ⇒ ⇒ **F9 红** |
+| id | 钉什么 | **判据对象（扫哪个文件／源键）** | **正控** | **负控（改什么 ⇒ 判红）** |
+|---|---|---|---|---|
+| **F1** | 共享面**不得对外注册** `/v1/`、`/hippocampus/`、`/shadow/v1/` 路由（**LAN 面上不许出现这些路径**）⇒ ⇒ §4.3 那条**内部转发**（A 进程内、用 A 自己的内部凭据）**不算违规** | `brainFace` ＋ `brainPairing` ⇒ ⇒ **只扫路由注册处**（`.route("…")` 的字面量），**不扫进程内调用处** | 共享面只注册 `/lan/*` | 给共享面 `route("/v1/chat/completions", ...)`（**外部注册**）⇒ ⇒ **F1 红**（**这一条就是「不得做成对外通用推理 API」的牙齿**） |
+| **F2** | 能力词表与大脑仓 `Capability::ALL` **同源**：11 枚，`image_gen`／`video_gen` **拼写一致** | `brainManifest`（**对照源**）＋ `brainGrants`（第 1 刀那侧的能力词表） | 11 枚拼写一致 | 把第 1 刀那侧写成 `imagegen` ⇒ ⇒ **F2 红** |
+| **F3** | 每项能力都有**路由映射**，且 `video_gen` **不暴露**（无路由 ⇒ 不列） | `brainManifest`（`as_route()`，`video_gen` 为空串）＋ `brainGrants`（能力摘要生成处） | 映射表齐；`video_gen` 不在摘要里 | 把 `video_gen` 列进能力摘要 ⇒ ⇒ **F3 红** |
+| **F4** | 未授权能力 ⇒ **403** ＋ `capability_not_granted`（不是 404、不是 200 空结果） | `brainGrants`（能力闸的返回码）＋ `brainFace` | 403 + 该码 | 把返回码改成 404 ⇒ ⇒ **F4 红** |
+| **F5** | 能力判定**在能力路由上**，**不在**共享面入口 | `brainGrants`（能力闸所在函数）＋ `brainFace`（共享面全局 middleware 里**不许**出现能力判定） | 能力闸在 `/lan/infer` 里 | 把能力判定挪进共享面全局 middleware ⇒ ⇒ **F5 红** |
+| **F6** | 记忆 v1 **只给读**：`grants.memory.modes` 的**取值域**只允许 `read` ⇒ ⇒ ⚠️ **本刀只钉「形状域」（定义层），不钉实现**（记忆区是第 2 刀，本刀没有那一档的实现） | `brainGrants`（授权表形状定义里的 `memory.modes` 取值域） | 取值域只允许 `read` | 把取值域放开成含 `write` ⇒ ⇒ **F6 红** |
+| **F7** | 审计字段齐（**十格**）：actor／at／network／capability／action／result／**reason**／**pair_id**／**request_id**／**model** | `brainGrants`（审计行构造处）＋ `brainCredential` | 十格齐 | 审计行里删掉 `pair_id` ⇒ ⇒ **F7 红** |
+| **F8** | 审计**落在提供方**（写入点在**验签/判定那一侧**） | `brainCredential`（审计写入点所在模块）＋ `brainFace` ⇒ ⇒ 判「写入点在**大脑仓**这一侧，不在客户端侧」 | A 侧写 | 把审计写入挪到客户端侧（桌面 `lan_shared/`）⇒ ⇒ **F8 红** |
+| **F9** | 审计里**不许有凭据**（secret／sig／明文码） | `brainGrants` ＋ `brainCredential`（审计行的字段集合） | 无 | 把 `pair_secret` 写进审计行 ⇒ ⇒ **F9 红** |
 
 ### 8.4 G 组：两端调用面（4 条）
 
-| id | 钉什么 | **正控** | **负控（改什么 ⇒ 判红）** |
-|---|---|---|---|
-| **G1** | 桌面 Tauri 命令名**后端 ＝ 前端**（`#[tauri::command]` 的函数名 ＝ TS 里的 `invoke()` 串） | 7 条齐 | 把前端一个 invoke 串改错一个字符 ⇒ ⇒ **G1 红** |
-| **G2** | 移动端 `lanShared` 的 **op 名单两端一致**（Dart 侧清单 ＝ Kotlin 侧 `when` 分支） | 12 个 op 两边齐 | 在 Dart 侧加一个 op 而 Kotlin 不接 ⇒ ⇒ **G2 红**（**这一条直接堵住缺口 ⑥**） |
-| **G3** | 两端共用 JSON **键名逐字一致**（白名单条目 / 身份 / 授权表 / 推断请求响应） | 逐字一致 | 把 Dart 侧的 `peer_device_id` 写成 `peerDeviceId` ⇒ ⇒ **G3 红** |
-| **G4** | 移动端**有配对入口 UI**（能发起、能输入码、能确认） | 有入口组件 | 删掉配对入口组件 ⇒ ⇒ **G4 红**（**堵住缺口 ⑦**） |
+| id | 钉什么 | **判据对象（扫哪个文件／源键）** | **正控** | **负控（改什么 ⇒ 判红）** |
+|---|---|---|---|---|
+| **G1** | 桌面 Tauri 命令名**后端 ＝ 前端**（`#[tauri::command]` 的函数名 ＝ TS 里的 `invoke()` 串） | `deskLib`（`#[tauri::command]` 的函数名）＋ `tsClient`（`invoke()` 串） | 7 条齐 | 把前端一个 invoke 串改错一个字符 ⇒ ⇒ **G1 红** |
+| **G2** | 移动端 `lanShared` 的 **op 名单两端一致**（Dart 侧清单 ＝ Kotlin 侧 `when` 分支） | `dartLan`（Dart 侧 op 清单）＋ `kotlin`（Kotlin `when` 分支） | 12 个 op 两边齐 | 在 Dart 侧加一个 op 而 Kotlin 不接 ⇒ ⇒ **G2 红**（**这一条直接堵住缺口 ⑥**） |
+| **G3** | 两端共用 JSON **键名逐字一致**（白名单条目 / 身份 / 授权表 / 推断请求响应） | `dartLan` ＋ `tsClient` ＋ `brainGrants`（键名三处一致） | 逐字一致 | 把 Dart 侧的 `peer_device_id` 写成 `peerDeviceId` ⇒ ⇒ **G3 红** |
+| **G4** | 移动端**有配对入口 UI**（能发起、能输入码、能确认） | `dartLan`（`lib/widgets/settings/` 下的配对入口组件）＋ `mobileSettings`（设置页挂载点） | 有入口组件**且已挂载** | 删掉配对入口组件 ⇒ ⇒ **G4 红**（**堵住缺口 ⑦**） |
 
 ### 8.5 正控/负控用例清单（**「什么改动 ⇒ 哪个退出码」**）
 
@@ -779,27 +806,38 @@ POST /lan/infer           （新，**唯一的能力路由**）
 | 用例 | 命令 | 期望 |
 |---|---|---|
 | **P1** 基线全绿 | `node scripts/check-lan-shared-auth.mjs --brain <大脑仓工作树>` | **EXIT=0**，**55 条**判据全过 |
-| **P2** 闸的自检 | `node scripts/check-lan-shared-auth.mjs --self-test --brain <...>` | **EXIT=0**，**55 + 2 条变异用例全过**（每个新判据一条变异） |
+| **P2** 闸的自检 | `node scripts/check-lan-shared-auth.mjs --self-test --brain <...>` | **EXIT=0**，**58 条全过** ⇒ ⇒ 算术：**55 条判据各一条变异 ＋ 1 条基线 ＋ 2 条元检查**〔判据条数与 `RULE_COUNT` 一致、变异覆盖每一条〕＝ **55 + 1 + 2 = 58**（既有 30 条时同式 ＝ 30 + 1 + 2 = 33） |
 | **P3** 大脑仓读不到 ⇒ 判不了 | 把 `--brain` 指向一个没有 `src/lan_shared/` 的目录 | **EXIT=2**（不是 0） |
 
 **负控（N）** —— 每一条都是**改一处 ⇒ 跑闸 ⇒ 还原**：
 
-| # | 改动 | 期望 |
-|---|---|---|
-| N1 | 签名字符串里去掉 body 摘要段 | **EXIT=1**，判据点名 **E6** |
-| N2 | 签名字符串里去掉 query 段 | **EXIT=1**，点名 **E7** |
-| N3 | 时间窗从 120 改成 3600 | **EXIT=1**，点名 **E9** |
-| N4 | nonce 去重整段删掉 | **EXIT=1**，点名 **E10** |
-| N5 | 共享面挂上 `/v1/chat/completions` | **EXIT=1**，点名 **F1** |
-| N6 | 能力未授权改成 404 | **EXIT=1**，点名 **F4** |
-| N7 | 能力判定从 `/lan/infer` 里删掉 | **EXIT=1**，点名 **F5** |
-| N8 | `grants.memory.modes` 加进 `write` | **EXIT=1**，点名 **F6** |
-| N9 | 审计行里加进 `pair_secret` | **EXIT=1**，点名 **F9** |
-| N10 | Kotlin 侧删掉 `"lanShared"` 分支 | **EXIT=1**，点名 **G2** |
-| N11 | Dart 侧 `peer_device_id` 改成 `peerDeviceId` | **EXIT=1**，点名 **G3** |
-| N12 | 共享面那一族加一句「空密钥 ⇒ 放行」 | **EXIT=1**，点名 **E11** |
-| N13 | TXT 里插进 `pair_code` | **EXIT=1**，点名 **E2** |
-| N14 | 配对码 TTL 改成 600 | **EXIT=1**，点名 **E4** |
+| # | 对应判据 | 改动 | 期望 |
+|---|---|---|---|
+| N1 | **E1** | 把 `pair_id` 改成复用白名单条目的 `entries[].id` | **EXIT=1**，判据点名 **E1** |
+| N2 | **E2** | 往大脑仓 TXT 里 `insert("pair_code", ...)` | **EXIT=1**，点名 **E2** |
+| N3 | **E3** | 把 `pair_decide` 改成「码对了自动 approve」 | **EXIT=1**，点名 **E3** |
+| N4 | **E4** | 把配对码 TTL 常量从 120 改成 600 | **EXIT=1**，点名 **E4** |
+| N5 | **E5** | 从请求头常量里删掉 nonce 那一枚 | **EXIT=1**，点名 **E5** |
+| N6 | **E6** | 签名字符串里去掉 body 摘要段 | **EXIT=1**，点名 **E6** |
+| N7 | **E7** | 签名字符串里去掉 query 段 | **EXIT=1**，点名 **E7** |
+| N8 | **E8** | 把 timestamp 段与 nonce 段**对调** | **EXIT=1**，点名 **E8** |
+| N9 | **E9** | 把时间窗从 120 改成 3600 | **EXIT=1**，点名 **E9** |
+| N10 | **E10** | 把 nonce 去重整段删掉 | **EXIT=1**，点名 **E10** |
+| N11 | **E11** | 在共享面那一族加一句「空密钥 ⇒ 放行」 | **EXIT=1**，点名 **E11** |
+| N12 | **E12** | 加一行 `println!("{secret}")` | **EXIT=1**，点名 **E12** |
+| N13 | **F1** | 给共享面**注册**一条 `/v1/chat/completions` 路由（**外部注册**）⇒ ⇒ ⚠️ **把 §4.3 的内部转发改成路由注册才红；内部转发本身不判红** | **EXIT=1**，点名 **F1** |
+| N14 | **F2** | 把第 1 刀那侧的能力词写成 `imagegen` | **EXIT=1**，点名 **F2** |
+| N15 | **F3** | 把 `video_gen` 列进能力摘要 | **EXIT=1**，点名 **F3** |
+| N16 | **F4** | 把未授权能力的返回码从 403 改成 404 | **EXIT=1**，点名 **F4** |
+| N17 | **F5** | 把能力判定挪进共享面全局 middleware | **EXIT=1**，点名 **F5** |
+| N18 | **F6** | 把 `grants.memory.modes` 的取值域放开成含 `write` | **EXIT=1**，点名 **F6** |
+| N19 | **F7** | 审计行里删掉 `pair_id` | **EXIT=1**，点名 **F7** |
+| N20 | **F8** | 把审计写入挪到客户端侧（桌面 `lan_shared/`） | **EXIT=1**，点名 **F8** |
+| N21 | **F9** | 审计行里加进 `pair_secret` | **EXIT=1**，点名 **F9** |
+| N22 | **G1** | 把前端一个 invoke 串改错一个字符 | **EXIT=1**，点名 **G1** |
+| N23 | **G2** | Kotlin 侧删掉 `"lanShared"` 分支 | **EXIT=1**，点名 **G2** |
+| N24 | **G3** | Dart 侧 `peer_device_id` 改成 `peerDeviceId` | **EXIT=1**，点名 **G3** |
+| N25 | **G4** | 删掉移动端配对入口组件 | **EXIT=1**，点名 **G4** |
 
 ⚠️ **每条负控必须「点名」那条规则**（不是只说「红了」）⇒ ⇒ 与既有闸的做法一致（既有 A3 就会把具体句子推出来）⇒ ⇒ **失败长得像成功**这一族要堵死。
 
@@ -821,12 +859,15 @@ POST /lan/infer           （新，**唯一的能力路由**）
 |---|---|---|
 | 2026-12-11 主稿 | §2.1／§2.4／§5.2.2「**不新造一张面**，共享闸挂在**已有 router 的最外层**（先共享闸、后既有门）」 | ⚠️ **被第 0 刀取代**（2026-12-13 专章 §6 定「**独立 LAN 面**，脑面只听回环」）⇒ ⇒ 本刀**沿用独立面**、**不改脑面路由表** ⇒ ⇒ 主稿那一格**不再适用** ⇒ ⇒ 主稿里已加一行指向本文并注明取代关系 |
 | 2026-12-11 主稿 | §2.5「请求头 `X-Shadow-Pair: <pair_id>:<hmac>`（**一枚头**）」 | ⚠️ **本刀取代**：拆成**五枚头**（§3.4）⇒ ⇒ 理由：一枚头塞不下 body 摘要＋query＋时间戳＋nonce 的**逐项判定与逐项错误码** ⇒ ⇒ 签名输入必须**逐段可核对**（§3.5） |
-| 2026-12-11 主稿 | §2.3 配对六步 | **本刀细化为七态**（加「认领已受理」与「票据已下发」两态）⇒ ⇒ **语义一致**，粒度更细 |
+| 2026-12-11 主稿 | §2.3 配对六步 | **本刀细化为八态**（在主稿六步之上补「认领已受理」`S2` 与「票据已下发待取」`S3` 两态）⇒ ⇒ **语义一致**，粒度更细 |
 | 2026-12-11 主稿 | §2.4 的 `grants` 形状（`inference`/`files`/`memory`/`agents`） | **逐字沿用**（§4.1 ③）⇒ ⇒ **一份形状两处用** |
+| 2026-12-11 主稿 | §2.4 第 241 行「`pair_secret` 与 `grants` **同级**放在同一份授权里」 | ⚠️ **本刀取代**：**授权表不含凭据** ⇒ ⇒ `grants` 与 `pair_secret` **分文件、不同权限**（授权表 `lan-shared-grants.json` 可备份可审计；密钥 `lan-shared-pairs.key` Unix 0600）⇒ ⇒ 理由：**「审计能读授权、审计读不到密钥」**（§3.2） |
+| 2026-12-11 主稿 | §2.4 第 234 行 `network_scope` 形状 `{"mode":"ssid+bbsid","values":[…]}` | ⚠️ **本刀取代**：改成 `{"mode":"device+cidr+ssid","cidr":…,"ssid":…}`（§2.5）⇒ ⇒ 理由：绑定的是**三维里的哪几维** ＋ **那几维的值** ⇒ ⇒ 主稿那一格里的 `bbsid`（BSSID）**本刀不引入**（白名单三维是 设备×网段×SSID，**不含 BSSID**） |
+| 2026-12-11 主稿 | §2.5 第 268 行「**换网络 ⇒ 密钥自动失效**」 | ⚠️ **本刀取代**：换成「**授权条目不删、密钥不换**；离开白名单网络即**不共享**（授权**冻结**），回到白名单网络**自动恢复**」（§3.3、§7 不变量 5）⇒ ⇒ 依据＝用户 2026-12-13 23:1x 定的口径（**冻结而非立即撤销**）⇒ ⇒ 主稿那一格**不再适用** |
 | 2026-12-11 主稿 | §5.2.2「配对密钥绝不能当 admin 用」 | **沿用并加严**（§4.3：转发时**显式带 A 的内部凭据**） |
 | 2026-12-11 主稿 | §5.3.2 记忆 `owner_id`／`visibility` 字段设计 | **本刀不实现**（第 2 刀）⇒ ⇒ 但**授权表形状**先留位（`grants.memory`） |
-| 2026-12-13 第 0 刀专章 | 三维判定式、错误码六枚、独立面、默认关、自动化、权限例外、闸重锚口径 | **全部沿用，一个字不改** ⇒ ⇒ 本刀**只在其上**加「凭据」与「能力」两层 |
-| 2026-12-13 第 0 刀专章 | §2.4「审计**只落记录**，不建消费界面 ⇒ ⇒『审计可查』是第 1 刀的事」 | 本刀**兑现这一格**：落记录 ＋ 提供只读查询（§5.3）⇒ ⇒ **界面仍留给第 2 刀** |
+| 2026-12-13 第 0 刀专章 | 三维判定式、错误码六枚、独立面、默认关、自动化、权限例外、闸重锚口径 | **全部沿用，一个字不改** ⇒ ⇒ **只有 §2.4 那张审计表是「沿用 ＋ 扩展」**：六格 → **十格**（新增 `reason`／`pair_id`／`request_id`／`model`，§5.1）⇒ ⇒ 其余各表一字不改 ⇒ ⇒ 本刀**只在其上**加「凭据」与「能力」两层 |
+| 2026-12-13 第 0 刀专章 | §2.4「审计**只落记录**，不建消费界面 ⇒ ⇒『审计可查』是第 1 刀的事」 | 本刀**兑现这一格**：落记录 ＋ 提供只读查询（§5.3）⇒ ⇒ **界面仍留给第 2 刀** ⇒ ⇒ ⚠️ **但字段表本身被扩展了**（六格 → 十格，见上一行）⇒ ⇒ 「只落记录」那一层口径**不变** |
 
 ⚠️ **一处必须说清的口径变化**：第 0 刀专章 §2.1 把「白名单三维」称为「共享授权的**唯一真相源**」
 ⇒ ⇒ **本刀补一句**：**三维是环境条件；身份由每配对一把密钥承担**（§3.1、§7 不变量 1）⇒ ⇒
@@ -852,7 +893,7 @@ POST /lan/infer           （新，**唯一的能力路由**）
 
 ## 11. 本文的自检清单（**发布前逐条核对**）
 
-- [ ] 配对七态每态都有唯一出口（§2.1）
+- [ ] 配对**八态**每态都有唯一出口（§2.1）
 - [ ] 每一步的请求/响应字段、超时、失败码、重试策略都写死了（§2.2-§2.6）
 - [ ] 签名字符串**逐字节**给出（9 段、LF 连接、无尾 LF、body 空体常量）（§3.5）
 - [ ] 时间窗与 nonce 去重缓存**放在哪一层**写死了（§3.6）
