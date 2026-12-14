@@ -31,11 +31,12 @@
  * | 契约判据 | 判据对象 | 归属闸 | 本闸这一侧的 id |
  * |---|---|---|---|
  * | A1–A8／B1–B6／C1–C9／D1–D7（30 条） | **跨仓同形**（大脑仓 ＋ 桌面端 ＋ 移动端三处必须逐字同形） | **本闸** | 同名 |
- * | E1–E12／F1–F9／G5（22 条） | 大脑仓 `src/lan_shared/**` ＋ `src/mds_discovery/advertise.rs` | **大脑仓闸** `scripts/check-lan-shared-inference.mjs`（那边 `RULE_COUNT = 22`） | 本闸用 `M` 前缀的移动端镜像（ME4／ME5／…／MF9） |
- * | G1 | 桌面 `src-tauri/src/lib.rs` ＋ `src/lib/lanSharedClient.ts` | **本闸** | `MG1` |
- * | G2／G3／G4 | 移动端 Dart ＋ Kotlin | **本闸** | `MG2`／`MG3`／`MG4` |
+ * | 契约 §8 的 **25 条新判据** ＝ **E1–E12（12）＋ F1–F9（9）＋ G1–G4（4）** | —— | —— | —— |
+ * | 其中 **E＋F（21 条）** | 大脑仓 `src/lan_shared/**` ＋ `src/mds_discovery/advertise.rs` | **大脑仓闸** `scripts/check-lan-shared-inference.mjs`（**提交态 `4079a3d` 那边 `RULE_COUNT = 22`**：E1–E12 ＋ F1–F9 ＋ G5 ⇒ ⇒ **在飞未提交的工作树已改成 27**（E1–E12 ＋ F1–F9 ＋ X1–X6）⇒ ⇒ **两表不同步 ⇒ ⇒ 登记在父仓台账，待它落定后同步**） | 本闸**不重复**那 21 条 |
+ * | 其中 **G1–G4（4 条）** | 桌面 `src-tauri/src/lib.rs` ＋ `src/lib/lanSharedClient.ts` ＋ 移动端 Dart／Kotlin | **本闸** | `MG1`（＝G1）／`MG2`／`MG3`／`MG4` |
+ * | 本闸的 **M 族 18 条** | 移动端 Kotlin／Dart ＋ 桌面 TS | **本闸** | ＝ 契约 E／F／G 那些主张在**移动端／桌面那一侧**的可验证形状（镜像）⇒ ⇒ **不声明覆盖契约那 25 条** |
  *
- * ⇒ ⇒ **本闸 `RULE_COUNT = 52`**；大脑仓闸 `RULE_COUNT = 22`（它自己那一份）⇒ ⇒
+ * ⇒ ⇒ **本闸 `RULE_COUNT = 53`**；大脑仓闸 **提交态 `4079a3d` 的 `RULE_COUNT = 22`**（它自己那一份）⇒ ⇒
  * ⇒ ⇒ **两闸的 id 不重叠**（本闸移动端那一族一律带 `M` 前缀）⇒ ⇒
  * ⇒ ⇒ 「两条闸各持半套又互相声称达标」这件事**在 id 上就堵死**了。
  * ⇒ ⇒ ⚠️ 契约 §8.1 的分工表要同步这一份（契约工作树只读 ⇒ ⇒ 先登记在父仓
@@ -74,7 +75,7 @@ const REPO = resolve(HERE, '..');
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 52;
+export const RULE_COUNT = 53;
 
 /** 三维的三个词元 —— **两端必须逐字同形**。 */
 export const DIMENSIONS = ['device', 'cidr', 'ssid'];
@@ -161,6 +162,40 @@ export function splitTopLevel(src) {
   }
   if (cur.trim() !== '') out.push(cur);
   return out;
+}
+
+/** 取一段 `{` 起的块（配对 `}`）；读不到 ⇒ 空串。 */
+export function blockBody(code, openBrace) {
+  let depth = 0;
+  for (let i = openBrace; i < code.length; i++) {
+    if (code[i] === '{') depth++;
+    else if (code[i] === '}') {
+      depth--;
+      if (depth === 0) return code.slice(openBrace + 1, i);
+    }
+  }
+  return '';
+}
+
+/**
+ * **找「某个判定点」的 if 分支** —— 条件里出现 subject 就算命中 ⇒ ⇒
+ * 返回 `{ condition, body }` ⇒ ⇒ 判据 thereby 钉**分支本身**（条件 ＋ 分支体），
+ * 而不是「那个字面量还在不在」。
+ */
+export function ifBranchFor(code, subject) {
+  const re = /if\s*\(/g;
+  let m;
+  while ((m = re.exec(code)) !== null) {
+    const open = m.index + m[0].length - 1;
+    const close = matchParen(code, open);
+    if (close < 0) continue;
+    const condition = code.slice(open + 1, close);
+    if (!subject.test(condition)) continue;
+    const brace = code.indexOf('{', close);
+    if (brace < 0) continue;
+    return { condition, body: blockBody(code, brace), at: m.index };
+  }
+  return null;
 }
 
 /** 读一个文件（读不到 ⇒ 空串；调用方自己判「判不了」）。 */
@@ -924,16 +959,37 @@ export const RULES = [
   {
     id: 'ME11',
     group: 'M',
-    what: '密钥为空 ⇒ 一律拒绝（fail-closed，不许「空即放行」）',
+    what: '密钥为空 ⇒ 走拒绝分支并返回错误（判据锚在**判定点**上，不是「那个字面量还在」）',
     file: 'shadow-mobile android/.../lan/LanSharedBridge.kt',
     check(s) {
       const bad = [];
-      const src = String(s.kotlinLanCode);
-      if (hits(src, 'CREDENTIAL_MISSING') === 0) {
-        bad.push('移动端没有「缺凭据」那个拒绝路径');
+      const code = String(s.kotlinLanCode);
+      // ⚠️ **钉在「签名那一跳」里**（peerInfer）—— 全仓第一个提到密钥的 if
+      //    可能是「Keystore 存不进去」那一格 ⇒ ⇒ 找错地方就等于没判。
+      const infer = functionBody(code, 'private fun peerInfer(');
+      if (!infer) {
+        bad.push('读不到移动端的 peerInfer');
+        return bad;
       }
-      if (hits(src, 'secret.isNullOrEmpty()') === 0) {
-        bad.push('移动端没有「密钥为空 ⇒ 拒绝」那一格');
+      const branch = ifBranchFor(infer, /secret/);
+      if (!branch) {
+        bad.push('读不到移动端那个「密钥为空 ⇒ 拒绝」的判定点（条件里连密钥都没有了）');
+        return bad;
+      }
+      // ① 条件必须**同时**覆盖 null 与空串（`secret == null` 会放行空串 ⇒ 那是回归）。
+      if (!/isNullOrEmpty|isNullOrBlank/.test(branch.condition)) {
+        bad.push('空密钥的判定没有同时覆盖 null 与空串（`secret == null` 放行了空串）');
+      }
+      // ② 条件不许被写成恒假／恒真。
+      if (/\bfalse\b|\btrue\b/.test(branch.condition)) {
+        bad.push('空密钥的判定条件被写成了恒假／恒真 ⇒ ⇒ 那一格判不到');
+      }
+      // ③ 分支体必须真的拒（返回错误／抛错）而且带机器代号。
+      if (!/result\.error\(|throw /.test(branch.body)) {
+        bad.push('空密钥的判定点没有返回错误／抛错 ⇒ ⇒ 那一格放行了');
+      }
+      if (!/CREDENTIAL_MISSING/.test(branch.body)) {
+        bad.push('空密钥的拒绝没有带机器代号（契约 §8 E11 的 CREDENTIAL_MISSING）');
       }
       return bad;
     },
@@ -1153,7 +1209,7 @@ export const RULES = [
     id: 'MG1',
     group: 'G',
     contract: 'G1',
-    what: '桌面 Tauri 命令名后端＝前端（前端 invoke 的每一个串，后端都要有那个命令）',
+    what: '桌面 Tauri 命令名两端一致（**双向**：前端 invoke 的每个串后端都要有；后端的共享面命令前端也要调得到）',
     file: 'shadow-desktop/src-tauri/src/lib.rs ＋ src/lib/lanSharedClient.ts',
     check(s) {
       const bad = [];
@@ -1167,9 +1223,24 @@ export const RULES = [
         bad.push('桌面前端一个 invoke 都没读到');
         return bad;
       }
+      // ① 正向：前端 invoke 的每一串，后端都要有那个命令。
       for (const name of invokes) {
         if (rust.indexOf('fn ' + name + '(') < 0) {
           bad.push('前端 invoke 了 ' + name + '，后端没有这个命令 ⇒ ⇒ 桌面那一跳会 MissingCommand');
+        }
+      }
+      // ② 反向：后端的**共享面命令族**（`lan_shared_*`），前端都要调得到。
+      const backendShared = [];
+      const rustPattern = /fn (lan_shared_[A-Za-z0-9_]+)\s*\(/g;
+      let r;
+      while ((r = rustPattern.exec(rust)) !== null) backendShared.push(r[1]);
+      if (backendShared.length === 0) {
+        bad.push('后端一个共享面命令都没读到');
+        return bad;
+      }
+      for (const name of backendShared) {
+        if (invokes.indexOf(name) < 0) {
+          bad.push('后端有 ' + name + ' 这条命令，前端调不到 ⇒ ⇒ 那一条是死的');
         }
       }
       return bad;
@@ -1306,6 +1377,52 @@ export const RULES = [
           bad.push('闸的头部没有写清「' + mark + '」这一格');
         }
       }
+      return bad;
+    },
+  },
+  {
+    id: 'ME13',
+    group: 'M',
+    what: 'nonce 是 16 字节随机（hex 32 位）且真的进了签名与请求头（契约 §3.4／§3.5）',
+    file: 'shadow-mobile android/.../lan/LanSharedSigner.kt ＋ LanSharedBridge.kt',
+    check(s) {
+      const bad = [];
+      const code = String(s.kotlinLanCode);
+      // ① 字节数常量必须逐字是 16（契约 §3.4：32 位十六进制 ＝ 16 字节）。
+      if (hits(code, 'NONCE_BYTES = 16') === 0) {
+        bad.push('nonce 的字节数常量不是 16（16 字节 ⇒ 32 位十六进制）');
+      }
+      // ② 十六进制长度常量必须逐字是 32。
+      if (hits(code, 'NONCE_HEX_LENGTH = 32') === 0) {
+        bad.push('nonce 的十六进制长度常量不是 32');
+      }
+      // ③ newNonce 必须**走那枚常量**（写死字面量 ⇒ 改短看得见）。
+      const nonceFn = functionBody(code, 'fun newNonce(');
+      if (!nonceFn) {
+        bad.push('读不到移动端那个 nonce 的生成');
+        return bad;
+      }
+      if (!/randomBytes\(\s*NONCE_BYTES\s*\)/.test(nonceFn)) {
+        bad.push('nonce 没有走「16 字节」那枚常量（写死字面量 ⇒ 改短看得见）');
+      }
+      // ④ 长度必须被真的断言（常量是活引用，不是只在名字上合规）。
+      if (!/NONCE_HEX_LENGTH/.test(nonceFn)) {
+        bad.push('nonce 的十六进制长度常量没被真的用上 ⇒ ⇒ 「只在名字上合规」');
+      }
+      // ⑤ 随机源必须是真的随机（不是计数器、不是固定种子）。
+      if (!/SecureRandom/.test(code)) bad.push('nonce 的随机源不是 SecureRandom');
+      if (!/nextBytes\(/.test(code)) bad.push('nonce 没有真的取随机字节');
+      // ⑥ nonce 必须真的进签名与请求头（peerInfer 那一跳）。
+      const infer = functionBody(code, 'private fun peerInfer(');
+      if (!infer) {
+        bad.push('读不到移动端的 peerInfer');
+        return bad;
+      }
+      if (!/val nonce = LanSharedSigner\.newNonce\(\)/.test(infer)) {
+        bad.push('peerInfer 没有现取一枚 nonce（复用旧 nonce ⇒ 对端会判重放）');
+      }
+      if (!/nonce = nonce/.test(infer)) bad.push('peerInfer 签名时没有把 nonce 填进去');
+      if (!/HEADER_NONCE to nonce/.test(infer)) bad.push('peerInfer 没有把 nonce 放进请求头');
       return bad;
     },
   },
@@ -1603,11 +1720,20 @@ function goodSources() {
     '#[tauri::command]' + NL + 'fn lan_shared_set_enabled(enabled: bool) -> Result<serde_json::Value, String> { Ok(serde_json::json!({})) }';
   s.kotlinLan += NL + [
     'private const val LF = "\\n"',
+    'const val NONCE_BYTES = 16',
+    'const val NONCE_HEX_LENGTH = 32',
+    'private val random = SecureRandom()',
+    'private fun randomBytes(count: Int): ByteArray = ByteArray(count).also { random.nextBytes(it) }',
+    'fun newNonce(): String { val hex = randomBytes(NONCE_BYTES).toHex(); require(hex.length == NONCE_HEX_LENGTH) { "nonce 长度不对" }; return hex }',
     'fun canonicalQueryCaller(query: Map<String, List<String>>): String { return canonicalQuery(query) }',
     'fun windowCheck(timestamp: Long, now: Long): Boolean { return abs(now - timestamp) <= TIMESTAMP_WINDOW_SECONDS }',
     'private fun peerInfer(call: MethodCall, result: MethodChannel.Result) {',
+    '  val secret = store.getSecret(pairId)',
+    '  if (secret.isNullOrEmpty()) { result.error("CREDENTIAL_MISSING", "这一对没有密钥", null); return }',
     '  val query = LanSharedSigner.canonicalQuery(queryPairs(queryArg))',
+    '  val nonce = LanSharedSigner.newNonce()',
     '  val canonical = LanSharedSigner.canonicalString(method = "POST", path = PEER_INFER_PATH, query = query, bodySha256 = body, timestamp = timestamp, nonce = nonce, pairId = pairId, peerDeviceId = deviceId)',
+    '  val headers = mapOf(LanSharedSigner.HEADER_NONCE to nonce)',
     '  val querySuffix = if (query.isEmpty()) "" else "?" + query',
     '  if (!LanSharedSigner.isWithinWindow(timestamp, nowSec)) { result.error("TIMESTAMP_OUT_OF_WINDOW", "这一格", null) }',
     '}',
@@ -1621,7 +1747,7 @@ function goodSources() {
   s.dartLan += NL + "String lanReasonText(String reason, String fallback) { if (reason == 'identity_unavailable') { return '对方读不到当前网络身份'; } return fallback; }";
   s.arbZh = '{"lanPairClaimState": "状态：{state}", "lanPairIdentityUnavailable": "当前网络身份不可用"}';
   s.arbEn = '{"lanPairClaimState": "Status: {state}", "lanPairIdentityUnavailable": "Current network identity unavailable"}';
-  s.gateSelf = '覆盖面与分工 大脑仓闸 scripts/check-lan-shared-inference.mjs RULE_COUNT = 52';
+  s.gateSelf = '覆盖面与分工 大脑仓闸 scripts/check-lan-shared-inference.mjs RULE_COUNT = 25';
   // ⚠️ **代码视图**（判据吃的是视图 ⇒ ⇒ 这里必须一起算出来）。
   s.kotlinLanCode = stripMobile(s.kotlinLan);
   s.dartPairingCode = stripMobile(s.dartPairing);
@@ -1672,7 +1798,7 @@ function mutations() {
   mut('ME7', (s) => { s.kotlinLan = s.kotlinLan.split('canonicalQuery').join('noQueryAtAll'); return s; }, '签名串里去掉 query');
   mut('ME8', (s) => { s.kotlinLan = s.kotlinLan.split('bodySha256,' + NL + '      timestamp.toString(),').join('timestamp.toString(),' + NL + '      bodySha256,'); return s; }, '签名串两段对调');
   mut('ME9', (s) => { s.kotlinLan = s.kotlinLan.split('TIMESTAMP_WINDOW_SECONDS = 120L').join('TIMESTAMP_WINDOW_SECONDS = 3600L'); return s; }, '时间窗改成 3600 秒');
-  mut('ME11', (s) => { s.kotlinLan = s.kotlinLan.split('CREDENTIAL_MISSING').join('CREDENTIAL_WHATEVER'); return s; }, '没有「密钥为空 ⇒ 拒绝」那一格');
+  mut('ME11', (s) => { s.kotlinLan = s.kotlinLan.split('if (secret.isNullOrEmpty())').join('if (false)'); return s; }, '空密钥的判定被写成恒假（放行）');
   mut('ME12', (s) => { s.kotlinLan = s.kotlinLan + NL + 'Log.w(TAG, "secret " + secret)'; return s; }, '把密钥打进日志');
   mut('MF1', (s) => { s.kotlinLan = s.kotlinLan.split('/lan/pair/claim').join('/v1/chat/completions'); return s; }, '共享面挂上 /v1/*');
   mut('MF3', (s) => { s.dartPairing = s.dartPairing.split("'image_gen'").join("'imagegen'"); return s; }, '能力词拼错');
@@ -1688,6 +1814,7 @@ function mutations() {
   mut('MS8', (s) => { s.dartPairing = s.dartPairing.split('claim.state').join('claim.peerName'); return s; }, '认领状态解析了却不见于界面');
   mut('MS9', (s) => { s.dartPairing = s.dartPairing.split('lanPairIdentityUnavailable').join('lanPairIdentityGone'); return s; }, '界面没有「当前网络身份不可用」那一格');
   mut('MC1', (s) => { s.gateSelf = '什么都没有'; return s; }, '闸自己没写覆盖面与分工');
+  mut('ME13', (s) => { s.kotlinLan = s.kotlinLan.split('NONCE_BYTES = 16').join('NONCE_BYTES = 8'); return s; }, 'nonce 取 8 字节（hex 16 位）');
   return muts;
 }
 
@@ -1771,6 +1898,38 @@ function probes() {
       '// l10n.lanPairIdentityUnavailable';
     return s;
   }, 'red', 'MS9');
+  probe('nonce 改成取 8 字节', (s) => {
+    s.kotlinLan = s.kotlinLan.split('NONCE_BYTES = 16').join('NONCE_BYTES = 8');
+    return s;
+  }, 'red', 'ME13');
+  probe('nonce 绕过常量直接写 8', (s) => {
+    s.kotlinLan = s.kotlinLan.split('randomBytes(NONCE_BYTES)').join('randomBytes(8)');
+    return s;
+  }, 'red', 'ME13');
+  probe('nonce 的十六进制长度常量改成 16', (s) => {
+    s.kotlinLan = s.kotlinLan.split('NONCE_HEX_LENGTH = 32').join('NONCE_HEX_LENGTH = 16');
+    return s;
+  }, 'red', 'ME13');
+  probe('空密钥的判定写成恒假', (s) => {
+    s.kotlinLan = s.kotlinLan.split('if (secret.isNullOrEmpty())').join('if (false)');
+    return s;
+  }, 'red', 'ME11');
+  probe('空密钥的判定加了恒假合取', (s) => {
+    s.kotlinLan = s.kotlinLan.split('if (secret.isNullOrEmpty())').join('if (secret.isNullOrEmpty() && false)');
+    return s;
+  }, 'red', 'ME11');
+  probe('空密钥的判定只判 null（空串会漏过去）', (s) => {
+    s.kotlinLan = s.kotlinLan.split('if (secret.isNullOrEmpty())').join('if (secret == null)');
+    return s;
+  }, 'red', 'ME11');
+  probe('前端少调一条 invoke', (s) => {
+    s.tsClient = s.tsClient.split('lan_shared_set_enabled').join('lan_shared_set_enabledX');
+    return s;
+  }, 'red', 'MG1');
+  probe('后端多一条共享面命令（前端调不到）', (s) => {
+    s.deskLib = s.deskLib + NL + '#[tauri::command]' + NL + 'fn lan_shared_extra() -> serde_json::Value { serde_json::json!({}) }';
+    return s;
+  }, 'red', 'MG1');
   return out;
 }
 

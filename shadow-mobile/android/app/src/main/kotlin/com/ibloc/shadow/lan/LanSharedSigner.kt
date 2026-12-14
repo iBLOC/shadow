@@ -68,7 +68,10 @@ object LanSharedSigner {
     const val EMPTY_BODY_SHA256 =
         "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
-    /** nonce 的十六进制长度（32 位 = 16 字节）。 */
+    /** nonce 的字节数（16 字节 ⇒ 32 位小写十六进制；契约 §3.4）。 */
+    const val NONCE_BYTES = 16
+
+    /** nonce 的十六进制长度（32 位 ＝ 16 字节）。 */
     const val NONCE_HEX_LENGTH = 32
 
     /** 配对密钥的十六进制长度（64 位 = 32 字节）。 */
@@ -96,8 +99,18 @@ object LanSharedSigner {
 
     private val random = SecureRandom()
 
-    /** 一枚新 nonce（16 字节 ⇒ 32 位小写十六进制）。 */
-    fun newNonce(): String = randomBytes(16).toHex()
+    /**
+     * 一枚新 nonce（16 字节 ⇒ 32 位小写十六进制）。
+     *
+     * ⚠️ **长度是断言出来的，不是「约定」** —— 字节数走 `NONCE_BYTES` 那枚常量，
+     * 长度走 `NONCE_HEX_LENGTH` ⇒ ⇒ 哪一头被改短，**这里当场就炸**
+     * （对端那侧也会以 401／403 拒签 ⇒ ⇒ 两头都看得见）。
+     */
+    fun newNonce(): String {
+        val hex = randomBytes(NONCE_BYTES).toHex()
+        require(hex.length == NONCE_HEX_LENGTH) { "nonce 长度不对" }
+        return hex
+    }
 
     /** 一枚新配对密钥（32 字节 ⇒ 64 位小写十六进制）。 */
     fun newSecret(): String = randomBytes(32).toHex()
