@@ -131,7 +131,10 @@ fn discovered_from(info: &ServiceInfo) -> DiscoveredService {
 /// （不是靠约定）。
 pub async fn advertise_brain_at(addr: SocketAddr, instance_name: &str) -> Result<(), String> {
     let device_id = crate::lan_shared::identity::current_device_id();
-    let capabilities: Vec<String> = Vec::new();
+    // ⚠️ **大脑仓那一侧 `brain_announcement` 的能力形参是 `&[&str]`**
+    // （2026-12-14 第 0 刀合入大脑仓 master 后就是这个形状）⇒ ⇒ 这里给**空切片**
+    // （第 0 刀：共享面不带任何能力）。
+    let capabilities: &[&str] = &[];
     let instance = encephalon::mds_discovery::advertise::brain_announcement(
         &device_id,
         instance_name,
@@ -163,7 +166,8 @@ pub async fn advertise_brain_at(addr: SocketAddr, instance_name: &str) -> Result
 /// 自报大脑 —— 端口由调用方给（**必须来自真监听**），地址自动取本机局域网 IP。
 pub async fn advertise_brain(instance_name: &str, port: u16) -> Result<(), String> {
     let ip = crate::lan_shared::identity::primary_lan_ipv4();
-    advertise_brain_at(SocketAddr::new(ip, port), instance_name).await
+    // ⚠️ **SocketAddr::new 收的是 IpAddr**（不是 Ipv4Addr）⇒ ⇒ 显式包一层 V4。
+    advertise_brain_at(SocketAddr::new(std::net::IpAddr::V4(ip), port), instance_name).await
 }
 
 /// 撤自报（**共享关掉时**走这条路 ⇒ ⇒ 局域网里再也扫不到这台机器）。

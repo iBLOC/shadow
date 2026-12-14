@@ -22,11 +22,18 @@
 //! ⇒ ⇒ 桌面端启动时**不广播**、**不开**共享面 ⇒ ⇒ 局域网里看不到这台机器
 //! ⇒ ⇒ 只有用户**显式开启**之后，共享面才起来、自报才开始。
 
+pub mod audit;
+pub mod capability;
+pub mod client;
+pub mod credential;
 pub mod face;
 pub mod identity;
 pub mod net_probe;
+pub mod pairing;
 pub mod table;
 
+pub use audit::{AuditNetwork, AuditRow};
+pub use capability::route_table;
 pub use face::{SharedFaceManager, SharedFaceSnapshot};
 pub use identity::{
     NetworkIdentitySnapshot, SharedFaceIdentityProvider, WindowsNetworkIdentityProvider,
@@ -170,7 +177,7 @@ fn stop_shared_face() {
 }
 
 /// mDNS 实例名（**这台机器**在那张局域网里的名字）。
-fn instance_name() -> String {
+pub fn instance_name() -> String {
     let id = identity_provider().device_id();
     let short: String = id.chars().take(8).collect();
     if short.is_empty() {
@@ -194,9 +201,13 @@ pub async fn browse_peers(timeout_ms: u64) -> Result<serde_json::Value, String> 
                 .get("device_id")
                 .cloned()
                 .or_else(|| s.txt_records.get("deviceId").cloned());
+            // ⚠️ **能力摘要在 TXT 里的键是 `caps`**（契约 §6.3 ④ ＋ 大脑仓
+            //    `advertise.rs` 的 `txt.insert("caps", ...)`）⇒ ⇒ 先读它，
+            //    再退回旧键名（老版本自报过的那一个）。
             let capabilities = s
                 .txt_records
-                .get("capabilities")
+                .get("caps")
+                .or_else(|| s.txt_records.get("capabilities"))
                 .map(|raw| {
                     raw.split(',')
                         .map(|c| c.trim().to_string())
@@ -213,7 +224,121 @@ pub async fn browse_peers(timeout_ms: u64) -> Result<serde_json::Value, String> 
             })
         })
         .collect();
+    // ⚠️ **地址簿**（本端自用）—— ⇒ ⇒ 消费侧才知道该往哪个地址发请求。
+    //    顺带把 mDNS 自报的能力摘要**过滤**一遍：没有路由的那一档不许出现。
+    let store = pairing::PairingStore::from_data_root();
+    for peer in &peers {
+        let Some(device_id) = peer.get("device_id").and_then(|v| v.as_str()) else {
+            continue;
+        };
+        let _ = store.remember_peer(&pairing::PeerAddress {
+            device_id: device_id.to_string(),
+            name: peer.get("name").and_then(|v| v.as_str()).map(|s| s.to_string()),
+            host: peer.get("host").and_then(|v| v.as_str()).unwrap_or_default().to_string(),
+            port: peer.get("port").and_then(|v| v.as_u64()).unwrap_or(0) as u16,
+        });
+    }
     Ok(serde_json::Value::Array(peers))
+}
+
+// ── 第 1 刀：配对 ＋ 能力项授权 ＋ 消费侧请求客户端 ──────────────────────
+//
+// ⚠️ **命令名与 JSON 键名逐字照契约 §6.1／§6.3** ⇒ ⇒ 前端那一份
+//    （`lanSharedClient.ts`）与桌面端这一份**不许各写一套**。
+//
+// ⚠️ **契约 §6.1 只列了 6 条**，本端多出 3 条（`lan_shared_pair_claim`／
+//    `lan_shared_audit_list`／`lan_shared_capabilities`）—— 理由见交付报告：
+//   ❶ §2.3 步 2 与 §2.5 步 4 是**消费侧**的动作，§6.1 的清单里**没有**对应的
+//      入口 ⇒ ⇒ 桌面端要当使用方，就**必须**有一条「认领并等票据」的命令。
+//   ❷ §5.3 要求「提供一个只读查询」⇒ ⇒ 本端给的是 `lan_shared_audit_list`。
+//   ❸ §4.2 要求能力词表**与大脑仓同源** ⇒ ⇒ 本端给的是
+//      `lan_shared_capabilities`（界面从它拿词表，不在前端硬编码）。
+
+/// **生成一次性码**（契约 §2.2）—— 本地生成，**不发网络**。
+pub fn pair_begin(ttl_seconds: Option<u64>) -> Result<serde_json::Value, String> {
+    let store = pairing::PairingStore::from_data_root();
+    let begin = store.issue_code(ttl_seconds)?;
+    serde_json::to_value(begin).map_err(|e| format!("序列化失败: {e}"))
+}
+
+/// **本机待确认的认领**（契约 §2.4）。
+pub fn pair_claims() -> Result<serde_json::Value, String> {
+    let store = pairing::PairingStore::from_data_root();
+    let claims = store.list_claims()?;
+    serde_json::to_value(claims).map_err(|e| format!("序列化失败: {e}"))
+}
+
+/// **人工确认 ＋ 能力勾选**（契约 §2.4）。
+///
+/// ⚠️ `decision` **只允许** `"approve"` 或 `"deny"`；`approve` 时
+/// `grants` **必填**（缺 ⇒ Err，**不许默认全开**）。
+pub fn pair_decide(
+    claim_id: String,
+    decision: String,
+    grants: Option<serde_json::Value>,
+) -> Result<(), String> {
+    let parsed: Option<pairing::Grants> = match grants {
+        Some(v) => Some(serde_json::from_value(v).map_err(|e| format!("能力项形状不对: {e}"))?),
+        None => None,
+    };
+    let store = pairing::PairingStore::from_data_root();
+    store.decide(&claim_id, &decision, parsed)
+}
+
+/// **已建立的配对**（提供方那一侧的授权表，契约 §6.3 ⑥）。
+pub fn pair_list() -> Result<serde_json::Value, String> {
+    let store = pairing::PairingStore::from_data_root();
+    let grants = store.list_grants()?;
+    serde_json::to_value(grants).map_err(|e| format!("序列化失败: {e}"))
+}
+
+/// **吊销一把配对**（契约 §3.3）—— **立即生效**。
+pub fn pair_revoke(pair_id: String) -> Result<(), String> {
+    let store = pairing::PairingStore::from_data_root();
+    store.revoke(&pair_id)
+}
+
+/// **消费侧：认领并等票据**（契约 §2.3 步 2 ＋ §2.5 步 4）。
+pub async fn pair_claim(
+    peer_device_id: String,
+    code: String,
+) -> Result<serde_json::Value, String> {
+    let store = pairing::PairingStore::from_data_root();
+    let peer = store
+        .peer_address(&peer_device_id)
+        .ok_or_else(|| format!("找不到那台对端的地址（{peer_device_id}）⇒ ⇒ 先扫一次局域网"))?;
+    let outcome = client::claim_pair(&store, &peer, &code, Vec::new()).await?;
+    serde_json::to_value(outcome).map_err(|e| format!("序列化失败: {e}"))
+}
+
+/// **消费侧：调用对端的共享推理**（契约 §6.4）—— **带五枚头 ＋ 签名串**。
+pub async fn peer_infer(
+    peer_device_id: String,
+    capability: String,
+    body: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    let store = pairing::PairingStore::from_data_root();
+    client::peer_infer(&store, &peer_device_id, &capability, &body).await
+}
+
+/// **审计的只读查询**（契约 §5.3）—— 只返回本机自己落的、不含凭据的行。
+pub fn audit_list(limit: u64) -> Result<serde_json::Value, String> {
+    let store = pairing::PairingStore::from_data_root();
+    let rows = audit::read(store.root(), limit.clamp(1, 1000) as usize)?;
+    serde_json::to_value(rows).map_err(|e| format!("序列化失败: {e}"))
+}
+
+/// **能力项词表 ＋ 路由映射**（契约 §4.2）—— 界面从这一份取，**不在前端硬编码**。
+pub fn capabilities() -> Result<serde_json::Value, String> {
+    Ok(serde_json::json!({
+        "capabilities": capability::route_table(),
+        "memory_modes": capability::MEMORY_MODES_V1,
+        "routes": {
+            "infer": capability::SHARED_ROUTE_INFER,
+            "pair_claim": capability::SHARED_ROUTE_PAIR_CLAIM,
+            "pair_claim_poll": capability::SHARED_ROUTE_PAIR_CLAIM_POLL,
+        },
+    }))
 }
 
 #[cfg(test)]

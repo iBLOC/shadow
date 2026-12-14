@@ -56,11 +56,27 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '..');
 const NL = String.fromCharCode(10);
 
-/** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 30;
+/** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。
+ *
+ * ⚠️ **2026-12-14（第 1 刀）**：30 → **55**（新增 **E 组 12 条 ＋ F 组 9 条 ＋
+ * G 组 4 条**，逐条照契约 §8.2／§8.3／§8.4）。
+ * ⇒ ⇒ **第 0 刀那 30 条一条不许删**（契约 §8.5：「判据是『从红变绿且判据变多』，
+ * 不是『把红判成绿』」）。
+ */
+export const RULE_COUNT = 55;
 
 /** 三维的三个词元 —— **两端必须逐字同形**。 */
 export const DIMENSIONS = ['device', 'cidr', 'ssid'];
+
+/** **只判代码**（剥注释 ＋ 剥 `#[cfg(test)]` 那一段）。
+ *
+ * ⚠️ **为什么连测试段一起剥**：测试里**故意**写着 `"write"`（断言「记忆 v1
+ * 只给读」会拒它）⇒ ⇒ 判据若把测试段算进去 ⇒ ⇒ 每一条都红 ⇒ ⇒
+ * 判据钉的是**出厂代码的行为**，不是测试里那些**反例**。
+ */
+export function codeOnly(src) {
+  return stripTestModules(stripAll(src));
+}
 
 /** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则 ⇒ ⇒ 不用怕反斜杠被吃）。 */
 function hits(src, needle) {
@@ -640,6 +656,511 @@ export const RULES = [
       return bad;
     },
   },
+  // ── E 组：配对与凭据（12 条，契约 §8.2）────────────────────────────
+  {
+    id: 'E1',
+    group: 'E',
+    what: 'pair_id 与白名单条目 id 是两个池（取号时避开白名单那一池）',
+    file: '桌面端 src-tauri/src/lan_shared/pairing.rs',
+    side: 'desktop',
+    check(s) {
+      const bad = [];
+      const src = s.deskPairing || '';
+      if (hits(src, 'pair_id') === 0) bad.push('桌面端没有 pair_id 这个概念 ⇒ ⇒ 两池不分');
+      if (hits(src, 'next_pair_id') === 0) bad.push('桌面端没有「取 pair_id」的那一处 ⇒ ⇒ 两池可能撞号');
+      if (hits(src, 'table.entries') === 0 && hits(src, 'e.id') === 0) {
+        bad.push('桌面端取 pair_id 时没有避开白名单那一池 ⇒ ⇒ pair_id 可能与白名单条目 id 撞号');
+      }
+      return bad;
+    },
+  },
+  {
+    id: 'E2',
+    group: 'E',
+    what: '配对码不进 mDNS（TXT 里不许有码／密钥；配对那一族不许碰自报）',
+    file: '桌面端 mdns.rs ＋ 桌面端 lan_shared/pairing.rs ＋ 大脑仓 advertise.rs',
+    side: 'both',
+    check(s) {
+      const bad = [];
+      const mdns = codeOnly(s.deskMdns || '');
+      for (const w of ['pair_code', 'paircode', 'pairing_code']) {
+        if (hits(mdns, w) > 0) bad.push('桌面端 mDNS 那一族出现了 ' + w + ' ⇒ ⇒ 配对码会进广播面');
+      }
+      const pairing = codeOnly(s.deskPairing || '');
+      if (hits(pairing, 'advertise') > 0) bad.push('配对那一族碰了自报 ⇒ ⇒ 码可能被广播出去');
+      if (hits(s.brainMdnsAdvertise || '', 'pair_code') > 0) {
+        bad.push('大脑仓的公告描述符里出现了 pair_code ⇒ ⇒ 码会进广播面');
+      }
+      return bad;
+    },
+  },
+  {
+    id: 'E3',
+    group: 'E',
+    what: '配对必须有人工确认：有「决策」入口，且 decision 只允许 approve / deny',
+    file: '桌面端 src-tauri/src/lan_shared/pairing.rs',
+    side: 'desktop',
+    check(s) {
+      const bad = [];
+      const src = codeOnly(s.deskPairing || '');
+      if (hits(src, 'fn decide') === 0) bad.push('桌面端没有「决策」那一处 ⇒ ⇒ 可能没有人工确认');
+      if (hits(src, '"approve"') === 0) bad.push('决策里没有 approve 这一支');
+      if (hits(src, '"deny"') === 0) bad.push('决策里没有 deny 这一支');
+      if (hits(src, '"deny" => false') === 0) bad.push('deny 那一支不是拒绝 ⇒ ⇒ 拒绝可能被当成批准');
+      if (hits(src, 'other') === 0) bad.push('决策没有「其它值一律 Err」那一支 ⇒ ⇒ 乱值可能被静默当成批准');
+      return bad;
+    },
+  },
+  {
+    id: 'E4',
+    group: 'E',
+    what: '配对码一次性 ＋ TTL ≤ 120s（不许延长）',
+    file: '桌面端 credential.rs ＋ pairing.rs',
+    side: 'both',
+    check(s) {
+      const bad = [];
+      if (hits(s.deskCredential || '', 'PAIR_CODE_TTL_SECONDS: u64 = 120') === 0) {
+        bad.push('配对码 TTL 不是 120（契约 §2.2：默认 120 秒）');
+      }
+      const pairing = codeOnly(s.deskPairing || '');
+      if (hits(pairing, '.min(PAIR_CODE_TTL_SECONDS)') === 0) {
+        bad.push('TTL 没有被夹到 120（契约 §2.2：大�� 120 一律夹到 120，不许延长）');
+      }
+      if (hits(pairing, '.used = true') === 0) {
+        bad.push('没有「用掉即废」的标记 ⇒ ⇒ 一条码可能被用两次');
+      }
+      return bad;
+    },
+  },
+  {
+    id: 'E5',
+    group: 'E',
+    what: '请求头五枚齐全（device-id／pair-id／timestamp／nonce／pair-sig）',
+    file: '桌面端 credential.rs ＋ client.rs',
+    side: 'both',
+    check(s) {
+      const bad = [];
+      const cred = s.deskCredential || '';
+      const headers = [
+        'x-shadow-device-id',
+        'x-shadow-pair-id',
+        'x-shadow-timestamp',
+        'x-shadow-nonce',
+        'x-shadow-pair-sig',
+      ];
+      for (const h of headers) {
+        if (hits(cred, h) === 0) bad.push('桌面端没有这一枚头：' + h);
+      }
+      const client = codeOnly(s.deskClient || '');
+      for (const h of headers) {
+        if (hits(client, h) === 0 && hits(cred, h) === 0) bad.push('这一枚头两头都没有：' + h);
+      }
+      return bad;
+    },
+  },
+  {
+    id: 'E6',
+    group: 'E',
+    what: '签名字符串含 body 摘要（body 改了签名必变）',
+    file: '桌面端 credential.rs',
+    side: 'both',
+    check(s) {
+      const bad = [];
+      const cred = s.deskCredential || '';
+      if (hits(cred, 'body_sha256_hex') === 0) bad.push('签名输入里没有 body 摘要');
+      if (hits(cred, 'push_str(body_sha256_hex)') === 0) {
+        bad.push('签名字符串没有把 body 摘要段放进去 ⇒ ⇒ 改 body 签名不变');
+      }
+      return bad;
+    },
+  },
+  {
+    id: 'E7',
+    group: 'E',
+    what: '签名字符串含 query（否则「改 query 不改 body」就能绕过）',
+    file: '桌面端 credential.rs',
+    side: 'both',
+    check(s) {
+      const bad = [];
+      const cred = s.deskCredential || '';
+      if (hits(cred, 'canonical_query') === 0) bad.push('没有 canonical_query 那一档');
+      if (hits(cred, 'push_str(&canonical_query(query))') === 0) {
+        bad.push('签名字符串没有把 query 段放进去 ⇒ ⇒ 改 query 签名不变');
+      }
+      return bad;
+    },
+  },
+  {
+    id: 'E8',
+    group: 'E',
+    what: '签名字符串按固定顺序九段（v1／method／path／query／body／ts／nonce／pair_id／device_id）',
+    file: '桌面端 credential.rs',
+    side: 'both',
+    check(s) {
+      const bad = [];
+      const cred = s.deskCredential || '';
+      const segs = [
+        'SIGNATURE_VERSION',
+        '&method.to_uppercase()',
+        'push_str(path)',
+        '&canonical_query(query)',
+        'push_str(body_sha256_hex)',
+        'push_str(timestamp)',
+        'push_str(nonce)',
+        'push_str(pair_id)',
+        'push_str(peer_device_id)',
+      ];
+      let last = -1;
+      for (const seg of segs) {
+        const idx = cred.indexOf(seg);
+        if (idx < 0) {
+          bad.push('签名字符串少了这一段：' + seg);
+          continue;
+        }
+        if (idx < last) bad.push('签名字符串的段序不对（' + seg + ' 跑到了前面）');
+        last = idx;
+      }
+      return bad;
+    },
+  },
+  {
+    id: 'E9',
+    group: 'E',
+    what: '时间窗有界（≤120s）',
+    file: '桌面端 credential.rs',
+    side: 'both',
+    check(s) {
+      const bad = [];
+      const cred = s.deskCredential || '';
+      if (hits(cred, 'TIMESTAMP_WINDOW_SECONDS: u64 = 120') === 0) {
+        bad.push('时间窗不是 120 秒（契约 §3.6：|now - timestamp| ≤ 120）');
+      }
+      if (hits(cred, 'within_window') === 0) bad.push('没有时间窗判定那一格');
+      return bad;
+    },
+  },
+  {
+    id: 'E10',
+    group: 'E',
+    what: 'nonce：去重缓存按 (pair_id, nonce) 记（本端那侧是 16 字节／32 位十六进制）',
+    file: '桌面端 credential.rs ＋ client.rs ＋ 大脑仓 credential.rs',
+    side: 'both',
+    check(s) {
+      const bad = [];
+      const cred = s.deskCredential || '';
+      if (hits(cred, 'NONCE_BYTES: usize = 16') === 0) bad.push('本端 nonce 不是 16 字节（契约 §3.4）');
+      if (hits(cred, 'generate_nonce') === 0) bad.push('本端没有生成 nonce 的那一处');
+      if (hits(codeOnly(s.deskClient || ''), 'HEADER_NONCE') === 0) {
+        bad.push('消费侧没有把 nonce 放进请求头');
+      }
+      const brain = s.brainCredential || '';
+      if (brain) {
+        if (hits(brain, 'NonceCache') === 0 && hits(brain, 'nonce') === 0) {
+          bad.push('大脑仓那一侧没有 nonce 去重缓存');
+        }
+        if (hits(brain, 'pair_id') === 0 || hits(brain, 'nonce') === 0) {
+          bad.push('大脑仓那一侧的 nonce 去重键不是 (pair_id, nonce)');
+        }
+      }
+      return bad;
+    },
+  },
+  {
+    id: 'E11',
+    group: 'E',
+    what: '配对密钥为空 ⇒ 一律拒绝（不继承影子锁的「空即放行」）',
+    file: '桌面端 credential.rs',
+    side: 'both',
+    check(s) {
+      const bad = [];
+      const cred = codeOnly(s.deskCredential || '');
+      if (!/is_empty\(\)\s*\{[^}]*Err/.test(cred)) {
+        bad.push('签名那一处没有「密钥为空 ⇒ Err」⇒ ⇒ 空密钥可能被放行');
+      }
+      if (hits(cred, 'fail-closed') === 0) bad.push('没有「fail-closed」那一格 ⇒ ⇒ 空密钥语义没写死');
+      return bad;
+    },
+  },
+  {
+    id: 'E12',
+    group: 'E',
+    what: '密钥／HMAC／nonce 不进日志',
+    file: '桌面端 credential.rs ＋ pairing.rs ＋ client.rs ＋ audit.rs',
+    side: 'both',
+    check(s) {
+      const bad = [];
+      const pairs = [
+        ['credential', s.deskCredential],
+        ['pairing', s.deskPairing],
+        ['client', s.deskClient],
+        ['audit', s.deskAudit],
+      ];
+      for (const [label, src] of pairs) {
+        for (const line of String(src || '').split(NL)) {
+          if (!/(println!|tracing::(info|warn|error|debug)!)/.test(line)) continue;
+          if (/(pair_secret|signature|secret|nonce)/.test(line)) {
+            bad.push('桌面端 ' + label + ' 有一行把凭据打进了日志：' + line.trim());
+            break;
+          }
+        }
+      }
+      return bad;
+    },
+  },
+
+  // ── F 组：能力与审计（9 条，契约 §8.3）────────────────────────────────
+  {
+    id: 'F1',
+    group: 'F',
+    what: '共享面只挂 /lan/*（不许出现 /v1/、/hippocampus/、/shadow/v1/）',
+    file: '桌面端 src-tauri/src/lan_shared/ ＋ 大脑仓 src/lan_shared/face.rs',
+    side: 'both',
+    check(s) {
+      const bad = [];
+      const banned = ['/v1/', '/hippocampus/', '/shadow/v1/'];
+      const desk = codeOnly(s.deskLan || '');
+      for (const p of banned) {
+        if (hits(desk, p) > 0) bad.push('桌面端共享面那一族出现了 ' + p + ' ⇒ ⇒ 共享面不许挂那些路由');
+      }
+      const brain = codeOnly(s.brainFace || '');
+      for (const p of banned) {
+        if (hits(brain, p) > 0) bad.push('大脑仓的共享面出现了 ' + p + ' ⇒ ⇒ 共享面不许挂那些路由');
+      }
+      return bad;
+    },
+  },
+  {
+    id: 'F2',
+    group: 'F',
+    what: '能力词表与大脑仓 Capability::ALL 同源（image_gen／video_gen 拼写一致）',
+    file: '桌面端 src-tauri/src/lan_shared/capability.rs',
+    side: 'desktop',
+    check(s) {
+      const bad = [];
+      const cap = s.deskCapability || '';
+      if (hits(cap, 'Capability::ALL') === 0) {
+        bad.push('桌面端没有直接用大脑仓的 Capability::ALL ⇒ ⇒ 词表会漂');
+      }
+      if (hits(cap, 'image_gen') === 0) bad.push('词表里没有 image_gen（拼写不许自造）');
+      if (hits(cap, 'video_gen') === 0) bad.push('词表里没有 video_gen（拼写不许自造）');
+      return bad;
+    },
+  },
+  {
+    id: 'F3',
+    group: 'F',
+    what: '每项能力都有路由映射，且 video_gen 不暴露（没有路由 ⇒ 不列）',
+    file: '桌面端 src-tauri/src/lan_shared/capability.rs',
+    side: 'desktop',
+    check(s) {
+      const bad = [];
+      const cap = s.deskCapability || '';
+      if (hits(cap, 'shared_route') === 0) bad.push('没有「能力词 → 共享面路由」那一档');
+      if (!/VideoGen\s*\)?\s*=>\s*None/.test(cap)) {
+        bad.push('video_gen 那一档没有标成「没有路由」⇒ ⇒ 会被列进能力摘要');
+      }
+      if (hits(cap, 'SHARED_ROUTE_INFER: &str = "/lan/infer"') === 0) {
+        bad.push('共享面推理路由不是 /lan/infer（契约 §4.2）');
+      }
+      return bad;
+    },
+  },
+  {
+    id: 'F4',
+    group: 'F',
+    what: '未授权能力 ⇒ 403 ＋ capability_not_granted（本端那一侧：把对端的 reason 读回来）',
+    file: '桌面端 client.rs ＋ 大脑仓 credential.rs',
+    side: 'both',
+    check(s) {
+      const bad = [];
+      const client = s.deskClient || '';
+      if (hits(client, 'PeerError') === 0) bad.push('消费侧没有把对端的错误读回来');
+      if (hits(client, 'reason') === 0) bad.push('消费侧没有读 reason 那一格');
+      const brain = s.brainCredential || '';
+      if (brain) {
+        if (hits(brain, 'capability_not_granted') === 0) {
+          bad.push('大脑仓那一侧没有 capability_not_granted 这一枚');
+        }
+        if (!/FORBIDDEN|403/.test(brain)) bad.push('大脑仓那一侧的能力闸没有 403 那一档');
+      }
+      return bad;
+    },
+  },
+  {
+    id: 'F5',
+    group: 'F',
+    what: '能力判定在能力路由上（不在共享面入口）',
+    file: '大脑仓 src/lan_shared/credential.rs',
+    side: 'brain',
+    check(s) {
+      const bad = [];
+      const brain = s.brainCredential || '';
+      if (!brain) return bad; // ⇒ ⇒ 大脑仓那一侧还没落地 ⇒ ⇒ 走「判不了」清单
+      if (hits(brain, '/lan/infer') === 0) bad.push('大脑仓那一侧没有 /lan/infer 这条能力路由');
+      if (hits(brain, 'capability_not_granted') === 0) {
+        bad.push('大脑仓那一侧的能力路由里没有 capability_not_granted ⇒ ⇒ 能力闸没挂在路由上');
+      }
+      return bad;
+    },
+  },
+  {
+    id: 'F6',
+    group: 'F',
+    what: '记忆 v1 只给读：grants.memory.modes 只允许 read',
+    file: '桌面端 src-tauri/src/lan_shared/pairing.rs',
+    side: 'both',
+    check(s) {
+      const bad = [];
+      const pairing = s.deskPairing || '';
+      if (hits(pairing, 'mode != "read"') === 0) {
+        bad.push('桌面端没有「记忆模式只允许 read」的判定 ⇒ ⇒ 记忆区可能被授权写');
+      }
+      if (hits(codeOnly(pairing), '"write"') > 0) {
+        bad.push('记忆模式里出现了 write ⇒ ⇒ 记忆 v1 只给读（契约 §7 不变量 4）');
+      }
+      return bad;
+    },
+  },
+  {
+    id: 'F7',
+    group: 'F',
+    what: '审计字段齐：actor／at／capability／action／result／pair_id／request_id／network',
+    file: '桌面端 src-tauri/src/lan_shared/audit.rs',
+    side: 'both',
+    check(s) {
+      const bad = [];
+      const auditSrc = s.deskAudit || '';
+      for (const f of ['at', 'actor', 'action', 'capability', 'result', 'reason', 'network', 'pair_id', 'request_id', 'model']) {
+        if (hits(auditSrc, f) === 0) bad.push('审计行里缺这一格：' + f);
+      }
+      return bad;
+    },
+  },
+  {
+    id: 'F8',
+    group: 'F',
+    what: '审计落在提供方（写入点在判定那一侧；消费侧不落）',
+    file: '桌面端 src-tauri/src/lan_shared/pairing.rs ＋ client.rs',
+    side: 'both',
+    check(s) {
+      const bad = [];
+      const pairing = s.deskPairing || '';
+      if (hits(pairing, '"pair_decide"') === 0) bad.push('桌面端没有在决策那一侧写审计');
+      if (hits(pairing, '"pair_revoke"') === 0) bad.push('桌面端没有在吊销那一侧写审计');
+      if (hits(codeOnly(s.deskClient || ''), 'audit::append') > 0) {
+        bad.push('消费侧也写了审计 ⇒ ⇒ 两台机器各有一份（契约 §5.2：只有 A 落）');
+      }
+      return bad;
+    },
+  },
+  {
+    id: 'F9',
+    group: 'F',
+    what: '审计里不许有凭据（secret／sig／明文码）',
+    file: '桌面端 src-tauri/src/lan_shared/audit.rs',
+    side: 'both',
+    check(s) {
+      const bad = [];
+      const auditSrc = s.deskAudit || '';
+      for (const w of ['pair_secret', 'x-shadow-pair-sig']) {
+        if (hits(auditSrc, w) === 0) bad.push('审计那一族没有把 ' + w + ' 列进「不许出现」的清单');
+      }
+      if (hits(auditSrc, 'FORBIDDEN_IN_AUDIT') === 0) bad.push('审计没有兜底过滤 ⇒ ⇒ 坏行会被读出去');
+      return bad;
+    },
+  },
+
+  // ── G 组：两端调用面（4 条，契约 §8.4）────────────────────────────────
+  {
+    id: 'G1',
+    group: 'G',
+    what: '桌面 Tauri 命令名后端 ＝ 前端 invoke 串',
+    file: '桌面端 src-tauri/src/lib.rs ＋ src/lib/lanSharedClient.ts',
+    side: 'desktop',
+    check(s) {
+      const bad = [];
+      const cmds = [
+        'lan_shared_pair_begin',
+        'lan_shared_pair_claims',
+        'lan_shared_pair_decide',
+        'lan_shared_pair_list',
+        'lan_shared_pair_revoke',
+        'lan_shared_pair_claim',
+        'lan_shared_peer_infer',
+        'lan_shared_audit_list',
+        'lan_shared_capabilities',
+      ];
+      for (const c of cmds) {
+        if (hits(s.deskLib || '', c) === 0) bad.push('后端没有这一条命令：' + c);
+        if (hits(s.tsClient || '', c) === 0) bad.push('前端没有调这一条命令：' + c);
+      }
+      return bad;
+    },
+  },
+  {
+    id: 'G2',
+    group: 'G',
+    what: '移动端 lanShared 的 op 名单两端一致（Dart 侧清单 ＝ Kotlin 侧分支）',
+    file: '移动端 lan_shared.dart ＋ MainActivity.kt',
+    side: 'mobile',
+    check(s) {
+      const bad = [];
+      const dart = s.dartLan || '';
+      const kotlin = s.kotlin || '';
+      const ops = ['pairBegin', 'pairClaims', 'pairDecide', 'pairList', 'pairRevoke', 'peerInfer'];
+      const present = ops.filter((o) => hits(dart, o) > 0);
+      if (present.length === 0) return bad; // ⇒ ⇒ 移动端那一侧还没落地 ⇒ ⇒ 走「判不了」清单
+      for (const o of present) {
+        if (hits(kotlin, o) === 0) bad.push('Kotlin 侧没有接这个 op：' + o);
+      }
+      return bad;
+    },
+  },
+  {
+    id: 'G3',
+    group: 'G',
+    what: '两端共用 JSON 键名逐字一致（授权表／认领／票据／推断请求响应）',
+    file: '桌面端 lanSharedClient.ts ＋ 桌面端 lan_shared/*.rs',
+    side: 'both',
+    check(s) {
+      const bad = [];
+      const tsKeys = [
+        'peer_device_id', 'peer_name', 'pair_id', 'claim_id', 'code_masked', 'requested',
+        'issued_at', 'expires_at', 'revoked_at', 'grants', 'inference', 'capabilities',
+        'model_ids', 'zones', 'modes', 'names', 'request_id', 'latency_ms', 'served_by',
+      ];
+      const ts = s.tsClient || '';
+      for (const k of tsKeys) {
+        if (hits(ts, k) === 0) bad.push('前端没有这个键：' + k);
+      }
+      const rustKeys = [
+        'peer_device_id', 'peer_name', 'pair_id', 'claim_id', 'code_masked', 'requested',
+        'issued_at', 'expires_at', 'revoked_at', 'inference', 'capabilities',
+        'model_ids', 'zones', 'modes', 'names', 'request_id',
+      ];
+      const rust = (s.deskPairing || '') + (s.deskAudit || '') + (s.deskClient || '');
+      for (const k of rustKeys) {
+        if (hits(rust, k) === 0) bad.push('桌面端后端没有这个键：' + k);
+      }
+      return bad;
+    },
+  },
+  {
+    id: 'G4',
+    group: 'G',
+    what: '移动端有配对入口 UI（能发起、能输入码、能确认）',
+    file: '移动端设置页 ＋ lan_shared.dart',
+    side: 'mobile',
+    check(s) {
+      const bad = [];
+      const mobile = (s.mobileSettings || '') + (s.dartLan || '');
+      if (hits(mobile, 'LanSharedPairing') === 0) {
+        return bad; // ⇒ ⇒ 移动端那一侧还没落地 ⇒ ⇒ 走「判不了」清单
+      }
+      if (hits(mobile, 'pairCode') === 0) bad.push('移动端有配对入口组件，但里面没有「配对码」那一格');
+      return bad;
+    },
+  },
 ];
 
 
@@ -667,6 +1188,16 @@ export function collect(brainRoot) {
   s.deskLanFace = s.deskLan;
   s.deskLanIdentity = s.deskLan;
   s.deskCargo = readIfExists(join(REPO, 'shadow-desktop', 'src-tauri', 'Cargo.toml'));
+  // ── 第 1 刀（配对 ＋ 凭据 ＋ 能力 ＋ 审计）新增的源 ──────────────────
+  s.deskCredential = readIfExists(join(deskSrc, 'lan_shared', 'credential.rs'));
+  s.deskPairing = readIfExists(join(deskSrc, 'lan_shared', 'pairing.rs'));
+  s.deskAudit = readIfExists(join(deskSrc, 'lan_shared', 'audit.rs'));
+  s.deskClient = readIfExists(join(deskSrc, 'lan_shared', 'client.rs'));
+  s.deskCapability = readIfExists(join(deskSrc, 'lan_shared', 'capability.rs'));
+  // ⚠️ **大脑仓那一侧的第 1 刀文件**（服务端是**并行**的一笔任务）⇒ ⇒
+  // **读得到就一起判；读不到 ⇒ ⇒ 那几条的「大脑仓那一侧」进「判不了」清单**
+  // （不是「判绿」也不是「判红」）。
+  s.brainCredential = readIfExists(join(brainSrc, 'lan_shared', 'credential.rs'));
   s.tsClient = readIfExists(join(REPO, 'shadow-desktop', 'src', 'lib', 'lanSharedClient.ts'));
   s.tsCard = readDirAll(join(REPO, 'shadow-desktop', 'src', 'components', 'settings'), ['.tsx']);
   s.i18nZh = readIfExists(join(REPO, 'shadow-desktop', 'src', 'i18n', 'zh-CN.json'));
@@ -688,11 +1219,38 @@ const CRITICAL = [
   ['deskHttp', 'shadow-desktop/src-tauri/src/encephalon_http.rs'],
   ['deskMdns', 'shadow-desktop/src-tauri/src/mdns.rs'],
   ['deskLan', 'shadow-desktop/src-tauri/src/lan_shared/'],
+  ['deskCredential', '桌面端 src-tauri/src/lan_shared/credential.rs'],
+  ['deskPairing', '桌面端 src-tauri/src/lan_shared/pairing.rs'],
+  ['deskAudit', '桌面端 src-tauri/src/lan_shared/audit.rs'],
+  ['deskClient', '桌面端 src-tauri/src/lan_shared/client.rs'],
+  ['deskCapability', '桌面端 src-tauri/src/lan_shared/capability.rs'],
   ['dartLan', 'shadow-mobile/lib/（含 lan_shared.dart）'],
   ['manifest', 'shadow-mobile/android/app/src/main/AndroidManifest.xml'],
   ['docMain', '设计稿主稿'],
   ['docNew', '设计稿第 0 刀专章'],
 ];
+
+/** **判不了的一侧** —— 哪些判据的「另一半」还没落地。
+ *
+ * ⚠️ **这是「判不了」，不是「判绿」**（契约 §8.1：源没读全 ⇒ ≠ 没问题）。
+ * ⇒ ⇒ 大脑仓的第 1 刀文件（服务端那一笔**并行**任务）与移动端那一侧
+ * 落地之后，同一批判据会自动**把两端都判一遍**。
+ */
+export function pendingRules(sources) {
+  const out = [];
+  const brainReady = String(sources.brainCredential || '').trim() !== '';
+  const mobileReady = String(sources.dartLan || '').indexOf('pairBegin') >= 0;
+  for (const rule of RULES) {
+    const side = rule.side || 'desktop';
+    if ((side === 'both' || side === 'brain') && !brainReady) {
+      out.push(rule.id + '（大脑仓那一侧的 src/lan_shared/credential.rs 还没落地 ⇒ ⇒ 只判了桌面端这一侧）');
+    }
+    if (side === 'mobile' && !mobileReady) {
+      out.push(rule.id + '（移动端那一侧的第 1 刀 op 还没落地 ⇒ ⇒ 只判了桌面端这一侧）');
+    }
+  }
+  return out;
+}
 
 /** 纯函数：各源 ⇒ ⇒ 结论。零 I/O ⇒ ⇒ 自检喂合成夹具 ⇒ ⇒ 自检不会恒绿。 */
 export function evaluate(sources) {
@@ -756,7 +1314,16 @@ function goodSources() {
   s.brainCargo = '[dependencies]' + NL + 'serde = "1"' + NL;
   s.deskHttp = 'pub const BIND_ADDR: SocketAddr = SocketAddr::new(Ipv4Addr::LOCALHOST.into(), 0);';
   s.deskMdns = 'use mdns_sd::{ServiceDaemon, ServiceEvent, ServiceInfo};' + NL + 'pub const BRAIN_SERVICE_TYPE: &str = "_ibloc-brain._tcp";';
-  s.deskLib = 'mod lan_shared;';
+  s.deskLib = 'mod lan_shared;' + NL +
+    '#[tauri::command] fn lan_shared_pair_begin(ttl_seconds: Option<u64>) -> Result<serde_json::Value, String> { }' + NL +
+    '#[tauri::command] fn lan_shared_pair_claims() -> Result<serde_json::Value, String> { }' + NL +
+    '#[tauri::command] fn lan_shared_pair_decide(claim_id: String, decision: String, grants: Option<serde_json::Value>) -> Result<(), String> { }' + NL +
+    '#[tauri::command] fn lan_shared_pair_list() -> Result<serde_json::Value, String> { }' + NL +
+    '#[tauri::command] fn lan_shared_pair_revoke(pair_id: String) -> Result<(), String> { }' + NL +
+    '#[tauri::command] async fn lan_shared_pair_claim(peer_device_id: String, code: String) -> Result<serde_json::Value, String> { }' + NL +
+    '#[tauri::command] async fn lan_shared_peer_infer(peer_device_id: String, capability: String, body: serde_json::Value) -> Result<serde_json::Value, String> { }' + NL +
+    '#[tauri::command] fn lan_shared_audit_list(limit: u64) -> Result<serde_json::Value, String> { }' + NL +
+    '#[tauri::command] fn lan_shared_capabilities() -> Result<serde_json::Value, String> { }';
   s.deskLan = [
     'pub struct SharedFaceHandle { pub addr: SocketAddr }',
     'pub fn start(...) { let addr = listener.local_addr().unwrap(); if !sharing_enabled() { return; } advertise_brain(port); }',
@@ -770,7 +1337,20 @@ function goodSources() {
   ].join(NL);
   s.deskCargo = '[dependencies]' + NL + 'mdns-sd = "0.11"' + NL;
   s.tsClient = 'export async function lanSharedStatus() { return invoke("lan_shared_status"); }' + NL +
-    'export async function lanSharedSetEnabled(e: boolean) { return invoke("lan_shared_set_enabled", { enabled: e }); }';
+    'export async function lanSharedSetEnabled(e: boolean) { return invoke("lan_shared_set_enabled", { enabled: e }); }' + NL +
+    'export async function lanSharedPairBegin(ttlSeconds?: number) { return invoke("lan_shared_pair_begin", { ttlSeconds }); }' + NL +
+    'export async function lanSharedPairClaims() { return invoke("lan_shared_pair_claims"); }' + NL +
+    'export async function lanSharedPairDecide(claimId: string, decision: string, grants?: LanSharedGrants) { return invoke("lan_shared_pair_decide", { claimId, decision, grants }); }' + NL +
+    'export async function lanSharedPairList() { return invoke("lan_shared_pair_list"); }' + NL +
+    'export async function lanSharedPairRevoke(pairId: string) { return invoke("lan_shared_pair_revoke", { pairId }); }' + NL +
+    'export async function lanSharedPairClaim(peerDeviceId: string, code: string) { return invoke("lan_shared_pair_claim", { peerDeviceId, code }); }' + NL +
+    'export async function lanSharedPeerInfer(peerDeviceId: string, capability: string, body: object) { return invoke("lan_shared_peer_infer", { peerDeviceId, capability, body }); }' + NL +
+    'export async function lanSharedAuditList(limit: number) { return invoke("lan_shared_audit_list", { limit }); }' + NL +
+    'export async function lanSharedCapabilities() { return invoke("lan_shared_capabilities"); }' + NL +
+    'export interface LanSharedGrants { inference: { capabilities: string[] }; files: { model_ids: string[] }; memory: { zones: string[]; modes: string[] }; agents: { names: string[] }; }' + NL +
+    'export interface LanPairClaim { claim_id: string; code_masked: string; peer_device_id: string; peer_name: string | null; requested: string[]; state: string; created_at: string; expires_at: string; }' + NL +
+    'export interface LanPairGrant { pair_id: string; peer_device_id: string; peer_instance_name: string | null; grants: LanSharedGrants; issued_at: string; expires_at: string; revoked_at: string | null; state: string; }' + NL +
+    'export interface LanInferResult { request_id: string; capability: string; model: string; output: { text: string; finish_reason: string }; usage: { prompt_tokens: number }; latency_ms: number; served_by: string; }';
   s.tsCard = 'export function LanSharedCard() { return <div onClick={() => lanSharedSetEnabled(true)}>lan_shared</div>; }';
   s.i18nZh = '{ "settings": { "lanShared": "局域网大脑共享" } }';
   s.i18nEn = '{ "settings": { "lanShared": "LAN brain sharing" } }';
@@ -807,6 +1387,83 @@ function goodSources() {
   ].join(NL);
   s.docMain = '白名单三维：唯一真相源（设备 device × 网段 cidr × Wi-Fi ssid）。换网语义：冻结 + 自动恢复。自动化与开箱即用：一键加入、自动识别、自动建议。';
   s.docNew = '权限例外：Android 13+ 用 ACCESS_NEARBY_WIFI_DEVICES；≤12（API 32）需要 ACCESS_FINE_LOCATION，maxSdkVersion=32。拒绝 ⇒ 降级为按网段判定。闸的重锚口径：MUST_NOT 保留哪些、放行哪些、默认关哪些。落地页口径：第 1/2/3 刀仍是规划中。';
+  s.deskCredential = [
+    'pub const HEADER_DEVICE_ID: &str = "x-shadow-device-id";',
+    'pub const HEADER_PAIR_ID: &str = "x-shadow-pair-id";',
+    'pub const HEADER_TIMESTAMP: &str = "x-shadow-timestamp";',
+    'pub const HEADER_NONCE: &str = "x-shadow-nonce";',
+    'pub const HEADER_PAIR_SIG: &str = "x-shadow-pair-sig";',
+    'pub const SIGNATURE_VERSION: &str = "v1";',
+    'pub const PAIR_CODE_TTL_SECONDS: u64 = 120;',
+    'pub const TIMESTAMP_WINDOW_SECONDS: u64 = 120;',
+    'pub const NONCE_BYTES: usize = 16;',
+    'pub fn canonical_query(query: &str) -> String { query.to_string() }',
+    'pub fn body_sha256_hex(body: &[u8]) -> String { hex::encode(body) }',
+    'pub fn canonical_string(method: &str, path: &str, query: &str, body_sha256_hex: &str, timestamp: &str, nonce: &str, pair_id: &str, peer_device_id: &str) -> String {',
+    '  let mut canonical = String::new();',
+    '  canonical.push_str(SIGNATURE_VERSION);',
+    '  canonical.push_str(&method.to_uppercase());',
+    '  canonical.push_str(path);',
+    '  canonical.push_str(&canonical_query(query));',
+    '  canonical.push_str(body_sha256_hex);',
+    '  canonical.push_str(timestamp);',
+    '  canonical.push_str(nonce);',
+    '  canonical.push_str(pair_id);',
+    '  canonical.push_str(peer_device_id);',
+    '  canonical',
+    '}',
+    'pub fn sign_request(pair_secret_hex: &str, canonical: &str) -> Result<String, String> {',
+    '  let trimmed = pair_secret_hex.trim();',
+    '  if trimmed.is_empty() { return Err("配对密钥为空 ⇒ 一律拒绝（fail-closed）".to_string()); }',
+    '  Ok(hex::encode(canonical.as_bytes()))',
+    '}',
+    'pub fn generate_nonce() -> String { hex::encode([0u8; 16]) }',
+    'pub fn within_window(timestamp: u64, now: u64) -> bool { true }',
+  ].join(NL);
+  s.deskPairing = [
+    'pub fn decide(&self, claim_id: &str, decision: &str, grants: Option<Grants>) -> Result<(), String> {',
+    '  match decision {',
+    '    "approve" => true,',
+    '    "deny" => false,',
+    '    other => return Err(format!("decision 只允许 approve 或 deny（收到的是 {other}）")),',
+    '  }',
+    '  let ttl = ttl_seconds.unwrap_or(PAIR_CODE_TTL_SECONDS).min(PAIR_CODE_TTL_SECONDS);',
+    '  if record.used { return Err("配对码已被使用".to_string()); }',
+    '  record.used = true;',
+    '  let table = super::table::SharingStore::new(self.root.clone()).load_table();',
+    '  for e in table.entries { used.insert(e.id); }',
+    '  fn next_pair_id(&self) -> Result<String, String> { Ok("p-0001".to_string()) }',
+    '  audit::append(&self.root, &AuditRow::new(actor, "pair_decide", None, "allowed", None, network, Some(pair_id), None, None));',
+    '  audit::append(&self.root, &AuditRow::new(actor, "pair_revoke", None, "allowed", None, network, Some(pair_id), None, None));',
+    '  if mode != "read" { return Err("记忆区 v1 只给读".to_string()); }',
+    '  pub peer_device_id: String, pub peer_name: Option<String>, pub pair_id: String, pub claim_id: String,',
+    '  pub code_masked: String, pub requested: Vec<String>, pub issued_at: String, pub expires_at: String,',
+    '  pub revoked_at: Option<String>, pub inference: InferenceGrant, pub capabilities: Vec<String>,',
+    '  pub model_ids: Vec<String>, pub zones: Vec<String>, pub modes: Vec<String>, pub names: Vec<String>,',
+  ].join(NL);
+  s.deskAudit = [
+    'pub struct AuditRow { pub at: String, pub actor: String, pub action: String, pub capability: Option<String>, pub result: String, pub reason: Option<String>, pub network: AuditNetwork, pub pair_id: Option<String>, pub request_id: Option<String>, pub model: Option<String> }',
+    'const FORBIDDEN_IN_AUDIT: [&str; 5] = ["pair_secret", "pair_sig", "x-shadow-pair-sig", "admin_token", "private_key"];',
+    'pub fn append(root: &Path, row: &AuditRow) -> Result<(), String> { Ok(()) }',
+  ].join(NL);
+  s.deskClient = [
+    'pub struct PeerError { pub status: u16, pub reason: String, pub message: String }',
+    'fn from_body(status: u16, body: &Value) -> Self { let reason = body.get("reason").and_then(|v| v.as_str()).unwrap_or("unknown").to_string(); Self { status, reason, message: String::new() } }',
+    'let req = client.post(url).header(credential::HEADER_NONCE, &nonce).header(credential::HEADER_PAIR_SIG, &signature).send().await;',
+  ].join(NL);
+  s.deskCapability = [
+    'pub const SHARED_ROUTE_INFER: &str = "/lan/infer";',
+    'pub fn all_words() -> Vec<String> { Capability::ALL.iter().map(|c| c.as_str().to_string()).collect() }',
+    "pub fn shared_route(word: &str) -> Option<&'static str> { match Capability::parse(word) { Some(Capability::VideoGen) => None, Some(_) => Some(SHARED_ROUTE_INFER), None => None } }",
+    '// 词是 image_gen / video_gen（拼写不许自造）',
+  ].join(NL);
+  s.brainCredential = [
+    'pub struct NonceCache { map: HashMap<(String, String), u64> }',
+    'pub const PAIR_ID: &str = "p-0001";',
+    'pub fn canonical_string(method: &str, path: &str, query: &str, body_sha256_hex: &str, timestamp: &str, nonce: &str, pair_id: &str, peer_device_id: &str) -> String { body_sha256_hex.to_string() }',
+    'pub async fn infer_handler() { let reason = "capability_not_granted"; let status = 403; }',
+    'pub fn routes() -> Router { Router::new().route("/lan/infer", post(infer_handler)) }',
+  ].join(NL);
   return s;
 }
 
@@ -846,8 +1503,34 @@ function mutations() {
   mut('D5', (s) => { for (const k of ['docMain', 'docNew']) s[k] = s[k].replace('重锚', ''); return s; }, '设计稿没有写闸的重锚口径');
   mut('D6', (s) => { for (const k of ['docMain', 'docNew']) s[k] = s[k].replace('规划中', '').replace('落地页', ''); return s; }, '设计稿没有写落地页口径');
   mut('D7', (s) => { s.brainAuth = s.brainAuth + NL + 'fn revoke_on_leave() { self.entries.clear(); }'; return s; }, '离开网络即撤销');
+  mut('E1', (s) => { s.deskPairing = s.deskPairing.split('table.entries').join('entries').split('e.id').join('the_id'); return s; }, '取 pair_id 时不再避开白名单那一池');
+  mut('E2', (s) => { s.deskMdns = s.deskMdns + NL + 'fn txt() { txt.insert("pair_code", code); }'; return s; }, '配对码进了 mDNS 的 TXT');
+  mut('E3', (s) => { s.deskPairing = s.deskPairing.replace('"deny" => false,', '"deny" => true,'); return s; }, '决策里的 deny 那一支没了');
+  mut('E4', (s) => { s.deskCredential = s.deskCredential.replace('PAIR_CODE_TTL_SECONDS: u64 = 120', 'PAIR_CODE_TTL_SECONDS: u64 = 600'); return s; }, '配对码 TTL 改成 600');
+  mut('E5', (s) => { s.deskCredential = s.deskCredential.split('x-shadow-nonce').join('x-shadow-nonc'); return s; }, '少了一枚头');
+  mut('E6', (s) => { s.deskCredential = s.deskCredential.replace('  canonical.push_str(body_sha256_hex);' + NL, ''); return s; }, '签名字符串去掉了 body 摘要段');
+  mut('E7', (s) => { s.deskCredential = s.deskCredential.replace('  canonical.push_str(&canonical_query(query));' + NL, ''); return s; }, '签名字符串去掉了 query 段');
+  mut('E8', (s) => { s.deskCredential = s.deskCredential.replace('  canonical.push_str(timestamp);' + NL + '  canonical.push_str(nonce);', '  canonical.push_str(nonce);' + NL + '  canonical.push_str(timestamp);'); return s; }, 'timestamp 段与 nonce 段对调');
+  mut('E9', (s) => { s.deskCredential = s.deskCredential.replace('TIMESTAMP_WINDOW_SECONDS: u64 = 120', 'TIMESTAMP_WINDOW_SECONDS: u64 = 3600'); return s; }, '时间窗改成 3600');
+  mut('E10', (s) => { s.deskCredential = s.deskCredential.replace('pub fn generate_nonce() -> String { hex::encode([0u8; 16]) }', 'pub fn make_nonce() -> String { hex::encode([0u8; 16]) }'); return s; }, 'nonce 生成那一处没了');
+  mut('E11', (s) => { s.deskCredential = s.deskCredential.replace('if trimmed.is_empty() { return Err("配对密钥为空 ⇒ 一律拒绝（fail-closed）".to_string()); }', 'if false { return Err("配对密钥为空 ⇒ 一律拒绝（fail-closed）".to_string()); }'); return s; }, '空密钥不再被拒');
+  mut('E12', (s) => { s.deskCredential = s.deskCredential + NL + 'fn leak() { println!("{pair_secret}"); }'; return s; }, '把密钥打进了日志');
+  mut('F1', (s) => { s.deskLan = s.deskLan + NL + 'pub fn routes() -> Router { Router::new().route("/v1/chat/completions", post(chat)) }'; return s; }, '共享面挂上了 /v1/ 路由');
+  mut('F2', (s) => { s.deskCapability = s.deskCapability.replace('Capability::ALL', 'ALL_CAPABILITIES'); return s; }, '能力词表不再同源');
+  mut('F3', (s) => { s.deskCapability = s.deskCapability.replace('Some(Capability::VideoGen) => None', 'Some(Capability::VideoGen) => Some(SHARED_ROUTE_INFER)'); return s; }, 'video_gen 被列进了能力摘要');
+  mut('F4', (s) => { s.deskClient = s.deskClient.split('reason').join('why'); return s; }, '消费侧不读 reason 那一格');
+  mut('F5', (s) => { s.brainCredential = s.brainCredential.split('capability_not_granted').join('nope'); return s; }, '能力闸没挂在能力路由上');
+  mut('F6', (s) => { s.deskPairing = s.deskPairing.replace('mode != "read"', 'mode != "write"'); return s; }, '记忆模式放行了 write');
+  mut('F7', (s) => { s.deskAudit = s.deskAudit.split('pair_id').join('pairid'); return s; }, '审计行里少了 pair_id');
+  mut('F8', (s) => { s.deskClient = s.deskClient + NL + 'audit::append(&self.root, &row);'; return s; }, '消费侧也落了审计');
+  mut('F9', (s) => { s.deskAudit = s.deskAudit.split('"pair_secret", ').join(''); return s; }, '审计的兜底清单里少了 pair_secret');
+  mut('G1', (s) => { s.tsClient = s.tsClient.split('lan_shared_pair_revoke').join('lan_shared_pair_revoqe'); return s; }, '前端 invoke 串写错了一个字符');
+  mut('G2', (s) => { s.dartLan = s.dartLan + NL + 'case "pairBegin":'; return s; }, 'Dart 侧多了一个 op 而 Kotlin 没接');
+  mut('G3', (s) => { s.tsClient = s.tsClient.split('peer_device_id').join('peerDeviceId'); return s; }, '两端的键名不同形');
+  mut('G4', (s) => { s.mobileSettings = s.mobileSettings + NL + 'LanSharedPairing(),'; return s; }, '移动端配对入口组件里没有配对码那一格');
   return muts;
 }
+
 
 function selfTest() {
   let failed = 0;
@@ -932,7 +1615,19 @@ function main() {
   console.log('判据条数：' + RULES.length + '（A 三维 ' + RULES.filter((r) => r.group === 'A').length +
     ' ／ B 独立面 ' + RULES.filter((r) => r.group === 'B').length +
     ' ／ C 身份与自报 ' + RULES.filter((r) => r.group === 'C').length +
-    ' ／ D 口径 ' + RULES.filter((r) => r.group === 'D').length + '）');
+    ' ／ D 口径 ' + RULES.filter((r) => r.group === 'D').length +
+    ' ／ E 配对与凭据 ' + RULES.filter((r) => r.group === 'E').length +
+    ' ／ F 能力与审计 ' + RULES.filter((r) => r.group === 'F').length +
+    ' ／ G 两端调用面 ' + RULES.filter((r) => r.group === 'G').length + '）');
+  // ⚠️ **判不了的一侧**（不是「判绿」也不是「判红」）——
+  //    大脑仓的第 1 刀文件（服务端那一笔并行任务）与移动端那一侧
+  //    还没落地 ⇒ ⇒ 这几条只判了**桌面端这一侧** ⇒ ⇒ 如实说出来。
+  const pending = pendingRules(sources);
+  if (pending.length > 0) {
+    console.log('');
+    console.log('⚠️ 判不了的一侧（' + pending.length + ' 条 · 只判了本刀这一侧 ⇒ ≠ 两端都绿）：');
+    for (const p of pending) console.log('   · ' + p);
+  }
   if (findings.length === 0) {
     console.log('');
     console.log('✔ 三维白名单的三维都在位、默认拒绝、缺维 fail-closed、共享面独立且默认关、');
