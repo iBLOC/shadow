@@ -260,6 +260,35 @@ export function fnBody(src, name) {
   return text.slice(open + 1, close);
 }
 
+/**
+ * **恒假／恒真守卫的块**（`if false { … }` 那一族）⇒ ⇒ 里面的动作**永不发生**。
+ *
+ * ⚠ **为什么要它**：把真写的那一处挪进 `if false { … }` ⇒ ⇒ 字面量全都还在
+ *    ⇒ ⇒ 「字面量存在性」那一族判据会放行 ⇒ ⇒ **行为被写坏仍绿**。
+ */
+function constantGuardedSpans(body) {
+  const spans = [];
+  const re = /\bif\s+(!?(?:true|false))\s*\{/g;
+  let m;
+  while ((m = re.exec(body)) !== null) {
+    const open = body.indexOf('{', m.index);
+    if (open < 0) continue;
+    const close = matchDelim(body, open);
+    if (close < 0) continue;
+    spans.push([open + 1, close]);
+  }
+  return spans;
+}
+
+/** 把恒假守卫的块**挖空**（返回「只算真会跑的那部分」）。 */
+function livePart(body) {
+  let out = body;
+  for (const [a, b] of constantGuardedSpans(body)) {
+    out = out.slice(0, a) + ' '.repeat(b - a) + out.slice(b);
+  }
+  return out;
+}
+
 /** 取结构体的字段名（pub 名字:）⇒ ⇒ **锚到字段集合**。 */
 export function structFields(src, name) {
   const text = String(src || '');
@@ -1245,12 +1274,24 @@ export const RULES = [
       } else if (!/contains_key|\.contains\s*\(|\.get\s*\(/.test(seen)) {
         bad.push('「见过吗」那一处没有真的查那张表 ⇒ ⇒ 重放检查被掏空了');
       }
-      // ⚠ **记**：那一处必须**真的写进那张表** —— 掏空它 ⇒ 记了就等于没记。
+      // ⚠ **记**：那一处必须**真的把 key 写进那张表** —— 掏空它 ⇒ 记了就等于没记。
+      //    ⚠️ **不许再用宽松正则**（`entries.insert|.insert(|push_back|.push(` 那一族）⇒ ⇒
+      //    「`push_back` 只剩在死分支里」也会被放行 ⇒ ⇒ **只认 `entries.insert(` 这一处调用**，
+      //    且**不许它躲在恒假守卫里**（`if false { … }` ⇒ ⇒ 里面永不发生）。
       const insert = fnBody(brain, 'insert');
       if (!insert) {
         bad.push('没有「记下这个 nonce」那一处 ⇒ ⇒ 记了就等于没记');
-      } else if (!/entries\s*\.\s*insert|\.insert\s*\(|push_back|\.push\s*\(/.test(insert)) {
-        bad.push('「记下这个 nonce」那一处没有真的写进那张表 ⇒ ⇒ 重放防护失效');
+      } else {
+        const live = livePart(insert);
+        if (!/entries\s*\.\s*insert\s*\(/.test(live)) {
+          bad.push('「记下这个 nonce」那一处没有真的写进那张表 ⇒ ⇒ 重放防护失效');
+        }
+        // ⚠ **落盘**：必须是**调用**，不是「那个名字在文件里」——
+        //    把调用换成 `let _ = (pair_id, nonce, expires_at);` 那一族
+        //    ⇒ ⇒ 字面量还在、落盘没了 ⇒ ⇒ 跨重启就不记了。
+        if (!/append_to_disk\s*\(/.test(live)) {
+          bad.push('「记下这个 nonce」那一处没有真的落盘（append_to_disk 只是名字、不是调用）⇒ ⇒ 重启后防重放能力归零');
+        }
       }
       // ⚠ **启动恢复处**：打开缓存那一处必须调 restore（契约 §8.2 E10 的落点）。
       const open = fnBody(brain, 'open');
@@ -2185,7 +2226,14 @@ function goodSources() {
     'impl NonceCache {',
     '  pub fn open(path: PathBuf) -> NonceCache { let cache = NonceCache { inner: Mutex::new(NonceInner::default()) }; cache.restore(); cache }',
     '  pub fn seen(&self, pair_id: &str, nonce: &str, now_ms: i64) -> bool { let guard = self.inner.lock().unwrap(); guard.entries.contains_key(&(pair_id.to_string(), nonce.to_string())) }',
-    '  pub fn insert(&self, pair_id: &str, nonce: &str, now_ms: i64) { let key = (pair_id.to_string(), nonce.to_string()); let mut guard = self.inner.lock().unwrap(); guard.entries.insert(key, now_ms); self.append_to_disk(pair_id, nonce, now_ms); }',
+    '  pub fn insert(&self, pair_id: &str, nonce: &str, now_ms: i64) {',
+    '    let key = (pair_id.to_string(), nonce.to_string());',
+    '    let mut guard = self.inner.lock().unwrap();',
+    '    if guard.entries.insert(key.clone(), now_ms).is_none() {',
+    '      guard.order.push_back(key);',
+    '    }',
+    '    self.append_to_disk(pair_id, nonce, now_ms);',
+    '  }',
     '  fn append_to_disk(&self, pair_id: &str, nonce: &str, expires_at_ms: i64) { }',
     '  fn restore(&self) { let raw = std::fs::read_to_string(path).unwrap_or_default(); for line in raw.lines() { let key = (pair_id.to_string(), nonce.to_string()); } }',
     '}',
@@ -2611,14 +2659,17 @@ function mutations() {
     s.brainCredential = echo(s.brainCredential.replace('CREDENTIAL_WINDOW_SECONDS: i64 = 120', 'CREDENTIAL_WINDOW_SECONDS: i64 = 3600'), 'CREDENTIAL_WINDOW_SECONDS: i64 = 120');
     return s;
   }, '时间窗改成 3600');
+  // ⚠️ **这一条变异按「真盘源形态」做**（大脑仓那一侧就是这么写的）⇒ ⇒
+  //    把「真的把 nonce 写进去重表」那一段掏空成恒假守卫 ⇒ ⇒ **半掏空也必须判红**
+  //    （整段删掉那种形态更容易被抓住 ⇒ ⇒ 拿更难的这一族当回归）。
   mut('E10', (s) => {
     s.brainCredential = echo(
-      s.brainCredential
-        .replace('guard.entries.contains_key(&(pair_id.to_string(), nonce.to_string()))', 'false')
-        .replace('guard.entries.insert(key, now_ms);', ''),
-      '（这里本来有「见过吗就挡住」与「记住这个 nonce」两段）');
+      s.brainCredential.replace(
+        'if guard.entries.insert(key.clone(), now_ms).is_none() {',
+        'if false {'),
+      '（这里本来有「把 nonce 真的写进去重表」那一段）');
     return s;
-  }, 'nonce 去重整段被掏空（重放防护失效）');
+  }, 'nonce 写进去重表那一处被掏空（重放防护失效）');
   mut('E11', (s) => {
     s.brainCredential = echo(s.brainCredential.replace('if trimmed.is_empty() { return None; }', 'if false { return None; }'), 'if trimmed.is_empty() { return None; }');
     return s;
