@@ -25,6 +25,18 @@
  *   node scripts/check-endbrain-residue.mjs
  *   node scripts/check-endbrain-residue.mjs --self-test
  *   node scripts/check-endbrain-residue.mjs --root=<某个仓根> --family-root=<家族根>
+ *   node scripts/check-endbrain-residue.mjs --repo-roots=<JSON>
+ *
+ * ⚠️ **--repo-roots= 的值是一个 JSON 对象** `{仓名: 路径}`（**不是**路径列表，
+ *   **不是**逗号分隔的字符串）⇒ ⇒ 例：
+ *   `--repo-roots={"synapse":"C:/.../eb-b1-synapse-20261215","neuron":"C:/.../eb-b1-neuron-20261215"}`
+ *   （等价的 env：`ENDBRAIN_REPO_ROOTS=<同一个 JSON>`）
+ * ⚠️ **`shadow` 键被忽略**：本仓永远取 `--root`（闸住在哪个仓就判哪个仓）
+ *   ⇒ ⇒ 想读**shadow 工作树**的内容 ⇒ ⇒ **必须从那个工作树里跑**
+ *   （`cd <工作树> && node scripts/check-endbrain-residue.mjs`）
+ *   ⇒ ⇒ 否则读到的还是你脚下这个检出 ⇒ ⇒ 结论会说错。
+ * ⚠️ **指定了却不存在 ⇒ ⇒ 判「判不了」（退出码 2）** ⇒ ⇒ **不许**静默回落去读
+ *   「还留在盘上的旧检出」⇒ ⇒ 把「读不到」读成「读到了别的」。
  */
 
 import { runGate, evaluate, parseRepoRoots, REPO_ROOT } from './lib/endbrain-residue.mjs';
@@ -182,6 +194,129 @@ export function selfTest() {
       threw = true;
     }
     return threw;
+  });
+
+  // ⚠️ **文件锚自检**（2026-12-15 补）：下面这批正控，每条钉住**一条豁免的文件锚**
+  //   ⇒ ⇒ 谁把那条豁免的 `files` 锚改坏（指到别的文件／删掉／改名）
+  //   ⇒ ⇒ **自检立刻红**（不是只有主跑才红）。
+  //   ⚠️ **为什么补**：此前只有 R2 的兼容层**位置锚**有兜底 ⇒ ⇒ R2／R3 的**文件锚**
+  //   全靠主跑才红 ⇒ ⇒ 自检那一格是**空的**（2026-12-15 独立复核撞到）。
+
+  add('正控 R2：A2A wire 前缀（client.rs）⇒ 不判红', () => {
+    const r = evaluate({
+      repo: 'synapse',
+      rel: 'src/a2a/client.rs',
+      text: 'pub const TELENCEPHALON_META_PREFIX: &str = "__telencephalon_meta_v1__";\n',
+    });
+    return !has(r, 'telencephalon');
+  });
+
+  add('正控 R2：活路由前缀（synapse 的叶区注册）⇒ 不判红', () => {
+    const r = evaluate({
+      repo: 'synapse',
+      rel: 'src/lobe/encephalon_registration.rs',
+      text: 'pub const LOBE_PREFIX: &str = "/telencephalon/lobes/";\n',
+    });
+    return !has(r, 'telencephalon');
+  });
+
+  add('正控 R2：ziti 测试模块里的旧前缀路由 ⇒ 不判红', () => {
+    const r = evaluate({
+      repo: 'synapse',
+      rel: 'src/transport/ziti/live_tests.rs',
+      text: 'pub const STATUS: &str = "/api/telencephalon/status/";\n',
+    });
+    return !has(r, 'telencephalon');
+  });
+
+  add('正控 R2：退役仓登记项（legacy-registry.mjs）⇒ 不判红', () => {
+    const r = evaluate({
+      repo: 'shadow',
+      rel: 'scripts/lib/legacy-registry.mjs',
+      text: 'export const RETIRED_REPOS = { telencephalon: { archived: true } };\n',
+    });
+    return !has(r, 'telencephalon');
+  });
+
+  add('正控 R2：退役仓登记项里的死数据（telencephalon-verify）⇒ 不判红', () => {
+    const r = evaluate({
+      repo: 'shadow',
+      rel: 'scripts/lib/legacy-registry.mjs',
+      text: "const LEGACY = 'telencephalon-verify';\n",
+    });
+    return !has(r, 'telencephalon');
+  });
+
+  add('正控 R2：退役目录名登记（check-neuron-ownership.mjs）⇒ 不判红', () => {
+    const r = evaluate({
+      repo: 'shadow',
+      rel: 'scripts/check-neuron-ownership.mjs',
+      text: "const RETIRED = 'telencephalon-verify';\n",
+    });
+    return !has(r, 'telencephalon');
+  });
+
+  add('正控 R2：自检夹具里的探针失败理由（accel-family.mjs）⇒ 不判红', () => {
+    const r = evaluate({
+      repo: 'shadow',
+      rel: 'scripts/lib/accel-family.mjs',
+      text: 'const why = "缺 telencephalon";\n',
+    });
+    return !has(r, 'telencephalon');
+  });
+
+  add('正控 R3：用户没配过地址的判别（brainEndpoint.ts）⇒ 不判红', () => {
+    const r = evaluate({
+      repo: 'shadow',
+      rel: 'shadow-desktop/src/lib/brainEndpoint.ts',
+      text: "return raw !== 'http://127.0.0.1:60080';\n",
+    });
+    return !has(r, 'hardcoded-port');
+  });
+
+  add('正控 R3：A2A 技能路由的兜底地址 ⇒ 不判红', () => {
+    const r = evaluate({
+      repo: 'encephalon',
+      rel: 'src/a2a/skill_router.rs',
+      text: 'let u = "http://localhost:60080".to_string();\n',
+    });
+    return !has(r, 'hardcoded-port');
+  });
+
+  add('正控 R3：系统状态面的兜底地址 ⇒ 不判红', () => {
+    const r = evaluate({
+      repo: 'encephalon',
+      rel: 'src/api/system_status.rs',
+      text: 'let u = "http://localhost:60080".to_string();\n',
+    });
+    return !has(r, 'hardcoded-port');
+  });
+
+  add('正控 R3：叶区侧的兜底地址 ⇒ 不判红', () => {
+    const r = evaluate({
+      repo: 'encephalon',
+      rel: 'src/lobes/mod.rs',
+      text: 'let u = "http://localhost:60080".into();\n',
+    });
+    return !has(r, 'hardcoded-port');
+  });
+
+  add('正控 R3：决策存储侧的兜底地址 ⇒ 不判红', () => {
+    const r = evaluate({
+      repo: 'synapse',
+      rel: 'src/decision/store.rs',
+      text: 'let u = "http://127.0.0.1:60080".into();\n',
+    });
+    return !has(r, 'hardcoded-port');
+  });
+
+  add('正控 R3：海马体地址链的兜底 ⇒ 不判红', () => {
+    const r = evaluate({
+      repo: 'synapse',
+      rel: 'src/hippo_target.rs',
+      text: 'let base = "http://localhost:60080";\n',
+    });
+    return !has(r, 'hardcoded-port');
   });
 
   let passed = 0;

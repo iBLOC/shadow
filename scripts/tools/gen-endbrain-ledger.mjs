@@ -13,6 +13,11 @@
  *     scripts/lib/endbrain-residue-registry.mjs 里 ⇒ ⇒ 改豁免要去改那儿。）
  *
  * 用法：node scripts/tools/gen-endbrain-ledger.mjs
+ *
+ * ⚠️ **ENDBRAIN_REPO_ROOTS 的值是一个 JSON 对象** `{仓名: 路径}`（**不是**路径列表）
+ *   例：`ENDBRAIN_REPO_ROOTS='{"synapse":"C:/.../eb-b1-synapse-20261215"}'`
+ *   ⚠️ **`shadow` 键被忽略**（本仓永远取 ROOT ＝ 闸所在的那个仓）
+ *   ⇒ ⇒ 想对着 shadow 工作树重生成 ⇒ ⇒ **从那个工作树里跑**。
  */
 
 import { writeFileSync, readFileSync } from 'node:fs';
