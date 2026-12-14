@@ -1,0 +1,147 @@
+#!/usr/bin/env node
+/**
+ * 端脑残留闸 —— **登记台账的生成器**（重生成工具）
+ * ============================================================================
+ *
+ * ## 纪律
+ * ⚠️ **台账是「事实的投影」** ⇒ ⇒ 它的唯一合法来源是**闸自己那一套走面逻辑**
+ *   （scripts/lib/endbrain-residue.mjs 的 walkFiles + CODE_FACES）
+ *   ⇒ ⇒ 这里**直接 import 闸的引擎** ⇒ ⇒ 两边永远看到同一批文件
+ *   ⇒ ⇒ 「台账与闸看到的不一样」这种漂移**不可能发生**。
+ * ⚠️ **重生成只允许把计数调到实际值** ⇒ ⇒ 不许趁重生成偷偷加豁免。
+ *   （豁免的「为什么留 / 什么时候撤」写在
+ *     scripts/lib/endbrain-residue-registry.mjs 里 ⇒ ⇒ 改豁免要去改那儿。）
+ *
+ * 用法：node scripts/tools/gen-endbrain-ledger.mjs
+ */
+
+import { writeFileSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { resolveRepos, walkFiles, maskFor } from '../lib/endbrain-residue.mjs';
+import { CODE_FACES } from '../lib/endbrain-residue-registry.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(HERE, '..', '..');
+const OUT = resolve(HERE, '..', 'lib', 'endbrain-residue-ledger.mjs');
+
+/** why 三档：文案面 / 测试用例名 / 运行期文案。 */
+function whyFor(rel) {
+  if (/[\\/]i18n[\\/]/.test(rel) || /[\\/]l10n[\\/]/.test(rel)) return 'b3';
+  if (/[\\/]__tests__[\\/]/.test(rel) || /\.(test|spec)\./.test(rel)) return 'test';
+  return 'live';
+}
+
+const repos = resolveRepos(ROOT, process.env.ENDBRAIN_FAMILY_ROOT || null);
+const strLedger = {};
+const cmLedger = {};
+let strTotal = 0;
+let cmTotal = 0;
+
+for (const face of CODE_FACES) {
+  const repoRoot = repos.get(face.repo);
+  if (!repoRoot) {
+    console.error('⚠️ 受管仓没检出：' + face.repo + ' ⇒ ⇒ 这一仓的台账这轮没重生成');
+    continue;
+  }
+  const rules = face.rules || ['R1', 'R2', 'R3'];
+  for (const p of face.paths) {
+    const list = [];
+    walkFiles(repoRoot, p, list);
+    for (const f of list) {
+      const rel = face.repo + ':' + f.rel;
+      let src;
+      try {
+        src = readFileSync(f.abs, 'utf8');
+      } catch {
+        continue;
+      }
+      const mask = maskFor(f.rel)(src);
+      let nStr = 0;
+      let nCm = 0;
+      for (let i = 0; i + 1 < src.length; i++) {
+        if (src[i] !== '端' || src[i + 1] !== '脑') continue;
+        const k = mask[i] || 'code';
+        if (k === 'string') nStr += 1;
+        else if (k === 'comment' && rules.includes('R1')) nCm += 1;
+      }
+      if (nStr > 0) {
+        strLedger[rel] = { n: nStr, why: whyFor(f.rel) };
+        strTotal += nStr;
+      }
+      if (nCm > 0) {
+        cmLedger[rel] = { n: nCm };
+        cmTotal += nCm;
+      }
+    }
+  }
+}
+
+function block(obj) {
+  const keys = Object.keys(obj).sort();
+  const out = [];
+  for (const k of keys) out.push("  '" + k + "': { n: " + obj[k].n + ", why: '" + obj[k].why + "' },");
+  return out.join('\n');
+}
+function blockCm(obj) {
+  const keys = Object.keys(obj).sort();
+  const out = [];
+  for (const k of keys) out.push("  '" + k + "': { n: " + obj[k].n + " },");
+  return out.join('\n');
+}
+
+const L = [];
+L.push('/**');
+L.push(' * 端脑残留闸 —— **R1 登记台账**（数据）');
+L.push(' * ============================================================================');
+L.push(' *');
+L.push(' * ## 两本登记，各是什么');
+L.push(' *');
+L.push(' * ### 一、字符串位登记（R1_STRING_LEDGER）');
+L.push(' * 字符串字面量里的「端脑」**单独一档**：本闸**放行并登记**。');
+L.push(' * ⚠️ 一部分是**用户看得见的文案**（i18n / l10n）⇒ ⇒ 那是**产品措辞**');
+L.push(' *   （盘点文档 §8.2 的 B3 批次）⇒ ⇒ 不由本闸改。');
+L.push(' * ⚠️ 一部分是**测试用例名** ⇒ ⇒ 改了会让测试名与台账/报告脱钩');
+L.push(' *   ⇒ ⇒ 盘点文档 §8.4 列成「必须留」。');
+L.push(' * ⚠️ **到期条件**：until ＝ B3 用户可见文案批次完成后撤掉这一档 ⇒ ⇒ 那时它自己会红。');
+L.push(' *');
+L.push(' * ### 二、注释位登记（R1_COMMENT_LEDGER）');
+L.push(' * 注释里的「端脑」是**B1 批次的活清单**（口径措辞 ⇒ ⇒ 零运行影响）。');
+L.push(' * ⚠️ **这一档是临时的**：盘点文档 §8.3 写着「B1 完成后 B0 的豁免表可以收窄」');
+L.push(' *   ⇒ ⇒ B1 把注释清干净 ⇒ ⇒ **这一档就该被删掉**');
+L.push(' *   ⇒ ⇒ 删掉之后注释位自动变成**零容忍**（只剩「史证词形」放行）。');
+L.push(' * ⚠️ **到期条件**：until ＝ B1 机械改批次完成后删掉这一档。');
+L.push(' *');
+L.push(' * ## 齿在哪');
+L.push(' * ⚠️ 实际命中数 **超过**登记数 ⇒ ⇒ **判红** ⇒ ⇒ 新残留不许悄悄长出来。');
+L.push(' * ⚠️ 实际命中数 **少于**登记数 ⇒ ⇒ 打印「可收窄」（不是红）。');
+L.push(' *');
+L.push(' * ## why 三档（字符串位用）');
+L.push(' *   b3   用户可见文案（i18n / l10n）⇒ ⇒ 归 B3 批次');
+L.push(' *   test 测试用例名 ⇒ ⇒ §8.4 必须留');
+L.push(' *   live 运行期文案 / 内部标记');
+L.push(' *');
+L.push(' * ⚠️ **本文件是数据，不是判据** ⇒ ⇒ 判据在 ./endbrain-residue.mjs。');
+L.push(' * ⚠️ **本文件由 scripts/tools/gen-endbrain-ledger.mjs 重生成**');
+L.push(' *   （重生成只允许**把计数调到实际值**；不许趁重生成偷偷加豁免）。');
+L.push(' */');
+L.push('');
+L.push('export const R1_STRING_LEDGER = {');
+L.push(block(strLedger));
+L.push('};');
+L.push('');
+L.push('export const R1_COMMENT_LEDGER = {');
+L.push(blockCm(cmLedger));
+L.push('};');
+L.push('');
+L.push('/** 登记总处数（读数用 ⇒ ⇒ 不许手写一个会漂的数）。 */');
+L.push('export const R1_STRING_LEDGER_TOTAL = ' + strTotal + ';');
+L.push('export const R1_STRING_LEDGER_FILES = ' + Object.keys(strLedger).length + ';');
+L.push('export const R1_COMMENT_LEDGER_TOTAL = ' + cmTotal + ';');
+L.push('export const R1_COMMENT_LEDGER_FILES = ' + Object.keys(cmLedger).length + ';');
+L.push('');
+writeFileSync(OUT, L.join('\n'), 'utf8');
+console.log(
+  '✅ 台账已重生成：字符串位 ' + Object.keys(strLedger).length + ' 文件 / ' + strTotal +
+  ' 处 ｜ 注释位 ' + Object.keys(cmLedger).length + ' 文件 / ' + cmTotal + ' 处'
+);

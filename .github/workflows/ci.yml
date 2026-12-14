@@ -1055,6 +1055,17 @@ jobs:
       - name: Cross-repo Legacy residue check (self-test)
         run: node scripts/check-legacy-residue-all.mjs --self-test
 
+      # ⚠️ 2026-12-15：**「端脑」二字现在有闸在盯了**（盘点文档 §8.2 的 B0 批次）。
+      #    这道闸判**六个代码面**（shadow 桌面/移动 ＋ 兄弟仓三仓）⇒ ⇒ 它要读
+      #    **兄弟仓** ⇒ ⇒ 必须放在这个「检出整套仓」的 job 里
+      #    （放进只 checkout 本仓的 job ⇒ ⇒ 兄弟仓没检出 ⇒ ⇒ 退出码 2「判不了」）。
+      #    ⚠️ 退出码 2 在这里**阻断**（--strict）⇒ ⇒ 「没检出」不会被读成「干净」。
+      - name: Endbrain residue check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-endbrain-residue.mjs
+
+      - name: Endbrain residue check (self-test)
+        run: node scripts/check-endbrain-residue.mjs --self-test
+
       # ⚠️ 2026-11-05：v2 线路规格闸接进 CI —— 它要 **synapse ＋ ziti-rust**
       #    两个仓同时在位（v2 的**实现**住在 ziti-rust/crates/ziti-v2 ⇒ ⇒ 真网
       #    实证住在 synapse/src/transport/ziti）⇒ ⇒ 正好这个 job 已经把两者
