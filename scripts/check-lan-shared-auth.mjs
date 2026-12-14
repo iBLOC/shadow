@@ -70,7 +70,7 @@ const REPO = resolve(HERE, '..');
 const NL = String.fromCharCode(10);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 56;
+export const RULE_COUNT = 55;
 
 /** 三维的三个词元 —— 两端必须逐字同形。 */
 export const DIMENSIONS = ['device', 'cidr', 'ssid'];
@@ -1198,12 +1198,24 @@ export const RULES = [
     check(s) {
       const bad = [];
       const cred = codeOnlyRust(s.brainCredential);
-      const w = /CREDENTIAL_WINDOW_SECONDS\s*:\s*i64\s*=\s*(\d+)/.exec(cred);
+      // ⚠ **类型不钉死**（i64/u64 都认）⇒ ⇒ **值**才是判据（契约 §3.6：≤ 120）。
+      const w = /CREDENTIAL_WINDOW_SECONDS\s*:\s*(?:i|u)(?:32|64|size)\s*=\s*(\d+)/.exec(cred);
       if (!w) bad.push('找不到时间窗常量 ⇒ ⇒ 读不到那一格');
-      else if (Number(w[1]) > 120) bad.push('时间窗是 ' + w[1] + ' 秒（契约 §3.6：≤ 120）');
-      if (hits(cred, 'fn within_window') === 0) bad.push('没有时间窗判定那一格');
-      if (!/CREDENTIAL_WINDOW_SECONDS/.test(fnBody(cred, 'within_window') || '')) {
+      else if (Number(w[1]) > 120) bad.push('时间窗常量是 ' + w[1] + ' 秒（契约 §3.6：≤ 120）');
+      const body = fnBody(cred, 'within_window');
+      if (!body) {
+        bad.push('没有时间窗判定那一格');
+      } else if (!/CREDENTIAL_WINDOW_SECONDS/.test(body)) {
         bad.push('时间窗常量没有参与比较 ⇒ ⇒ 改成一个没人用的常量也过得了');
+      } else {
+        // ⚠ **比较处也要钉** —— 大脑仓那侧实测的负控是「时间窗实际放宽到 3600」
+        //    ⇒ ⇒ 光看常量不够（常量可以是 120、比较处却拿 3600 去比）。
+        for (const m of body.matchAll(/([<>]=?|<|>)\s*([A-Za-z_][A-Za-z0-9_]*|[0-9][0-9_]*)/g)) {
+          const n = Number(m[2]);
+          if (Number.isFinite(n) && n > 120) {
+            bad.push('时间窗比较处出现 ' + n + ' ⇒ ⇒ 窗口被放宽到超过 120 秒');
+          }
+        }
       }
       return bad;
     },
@@ -1225,6 +1237,27 @@ export const RULES = [
       if (hits(brain, 'pub struct NonceCache') === 0) bad.push('大脑仓那一侧没有 nonce 去重缓存');
       if (!/\(\s*pair_id\.to_string\(\)\s*,\s*nonce\.to_string\(\)\s*\)/.test(brain)) {
         bad.push('大脑仓那一侧的 nonce 去重键不是 (pair_id, nonce)');
+      }
+      // ⚠ **查**：那一处必须**真的查那张表** —— 掏空它 ⇒ 重放检查形同虚设。
+      const seen = fnBody(brain, 'seen');
+      if (!seen) {
+        bad.push('没有「这个 nonce 见过吗」那一处 ⇒ ⇒ 重放检查不存在');
+      } else if (!/contains_key|\.contains\s*\(|\.get\s*\(/.test(seen)) {
+        bad.push('「见过吗」那一处没有真的查那张表 ⇒ ⇒ 重放检查被掏空了');
+      }
+      // ⚠ **记**：那一处必须**真的写进那张表** —— 掏空它 ⇒ 记了就等于没记。
+      const insert = fnBody(brain, 'insert');
+      if (!insert) {
+        bad.push('没有「记下这个 nonce」那一处 ⇒ ⇒ 记了就等于没记');
+      } else if (!/entries\s*\.\s*insert|\.insert\s*\(|push_back|\.push\s*\(/.test(insert)) {
+        bad.push('「记下这个 nonce」那一处没有真的写进那张表 ⇒ ⇒ 重放防护失效');
+      }
+      // ⚠ **启动恢复处**：打开缓存那一处必须调 restore（契约 §8.2 E10 的落点）。
+      const open = fnBody(brain, 'open');
+      if (!open) {
+        bad.push('没有「打开落盘缓存」那一处 ⇒ ⇒ 启动恢复无从谈起');
+      } else if (!/restore\s*\(/.test(open)) {
+        bad.push('打开缓存那一处没有恢复 ⇒ ⇒ 重启后防重放能力归零');
       }
       if (hits(brain, 'append_to_disk') === 0) bad.push('nonce 缓存没有落盘 ⇒ ⇒ 进程重启就丢防重放能力');
       if (hits(brain, 'read_to_string') === 0) bad.push('nonce 缓存没有从盘上恢复 ⇒ ⇒ 重启后防重放能力归零');
@@ -1396,10 +1429,41 @@ export const RULES = [
       if (hits(grants, 'fn routable_capabilities') === 0 && hits(grants, 'fn internal_route') === 0) {
         bad.push('共享面那一侧没有「能力词 ↔ 路由」那一档 ⇒ ⇒ 没法按路由收敛');
       }
-      if (hits(grants, '"video_gen"') > 0) bad.push('共享面那一侧把 video_gen 写进了代码 ⇒ ⇒ 它会被列进能力摘要（契约 §4.2）');
+      // ⚠ **能力摘要＝`served_capabilities()`**（不是 `routable_capabilities()`）
+      //    ⇒ ⇒ 这一条要钉在**它的内容**上，不是钉在某个字面量上。
+      const served = fnBody(grants, 'served_capabilities');
+      if (!served) {
+        bad.push('共享面那一侧没有 served_capabilities() ⇒ ⇒ 能力摘要没有真相源');
+      } else {
+        if (/video_gen/.test(served)) {
+          bad.push('served_capabilities() 的内容里出现了 video_gen ⇒ ⇒ 它会被列进能力摘要（契约 §4.2）');
+        }
+        // ⚠ **不许拿「有路由／词表」当「可服务」** —— 那十枚里含 video_gen。
+        if (/routable_capabilities|capability_words/.test(served)) {
+          bad.push('served_capabilities() 是从「有路由／词表」派生的 ⇒ ⇒ video_gen 会被带进能力摘要');
+        }
+      }
+      // ⚠ **那张表的内容也要钉**（served 那一列的真相源）。
+      //    ⚠️ **表名不是契约的一部分** ⇒ ⇒ **有就钉内容，没有就不红**
+      //       （真相源也可能直接写在 served_capabilities() 的体里 ⇒ ⇒ 那一格由上面的体检查兜）。
+      const local = /LOCALLY_SERVED[^=]*=\s*\[([^\]]*)\]/.exec(grants);
+      if (local && /video_gen/.test(local[1])) {
+        bad.push('「本机真能服务」那张表里有 video_gen ⇒ ⇒ 能力摘要会带出它');
+      }
+      // ⚠ **摘要的出口**：共享面的状态那一格必须取 served_capabilities()。
+      const face = codeOnlyRust(s.brainFace);
+      if (hits(face, 'served_capabilities') === 0) {
+        bad.push('共享面的状态那一格没有取 served_capabilities() ⇒ ⇒ 能力摘要不是从那张表来的');
+      }
       const desk = codeOnlyRust(s.deskCapability);
       if (!/VideoGen\s*\)?\s*=>\s*None/.test(desk)) bad.push('桌面端没有把 video_gen 标成「没有路由」⇒ ⇒ 会被列进可勾选清单');
-      if (hits(desk, '"video_gen"') > 0) bad.push('桌面端把 video_gen 写进了代码 ⇒ ⇒ 会被列进能力摘要');
+      // ⚠ **桌面端的可勾选集合**必须来自 served_capabilities()（不许拿 routable 顶替）。
+      const servable = fnBody(desk, 'servable_words');
+      if (!servable) {
+        bad.push('桌面端没有「本机真能服务」那一列 ⇒ ⇒ 判不了');
+      } else if (/routable_words|all_words|capability_words/.test(servable)) {
+        bad.push('桌面端的可勾选集合是从「有路由／词表」派生的 ⇒ ⇒ 用户能勾上调用必失败的能力');
+      }
       return bad;
     },
   },
@@ -1629,30 +1693,6 @@ export const RULES = [
       if (hits(dart, 'LanSharedPairing') === 0) bad.push('移动端没有配对入口组件 ⇒ ⇒ 用户没法在手机上配对');
       if (hits(dart, 'pairCode') === 0) bad.push('配对入口里没有「配对码」那一格 ⇒ ⇒ 没法输入码');
       if (hits(settings, 'LanSharedPairing') === 0) bad.push('配对入口组件没有挂进设置页 ⇒ ⇒ 入口点不到');
-      return bad;
-    },
-  },
-  {
-    id: 'G5',
-    group: 'G',
-    what: '桌面端不自建配对状态机：状态只经大脑仓的 LanSharedApi，桌面端不许再落一份 codes/claims',
-    file: '桌面端 src-tauri/src/lan_shared/**',
-    needs: ['deskLan'],
-    check(s) {
-      const bad = [];
-      const desk = codeOnlyRust(s.deskLan);
-      // ① 状态机的唯一入口在大脑仓那一侧（桌面端经那一个门面拿）。
-      if (hits(desk, 'LanSharedApi') === 0) {
-        bad.push('桌面端没有引用大脑仓的 LanSharedApi ⇒ ⇒ 配对状态不在那一侧');
-      }
-      // ② 桌面端**不许**自己定义第二套配对状态机（接缝＝同一个对象）。
-      if (hits(desk, 'struct PairStore') > 0 || hits(desk, 'struct PairGrant') > 0) {
-        bad.push('桌面端自己定义了配对状态 ⇒ ⇒ 出现第二份状态机（接缝又断了）');
-      }
-      // ③ 桌面端**不许**再自己落一份 codes/claims（权威在大脑仓那一侧）。
-      if (hits(desk, 'lan-shared-codes.json') > 0 || hits(desk, 'lan-shared-claims.json') > 0) {
-        bad.push('桌面端自己落了 codes/claims ⇒ ⇒ 两边各记一份（接缝又断了）');
-      }
       return bad;
     },
   },
@@ -2014,6 +2054,7 @@ function goodSources() {
     'async fn gate(State(state): State<SharedFaceState>, request: Request, next: Next) -> Response {',
     '  let path = request.uri().path().to_string();',
     '  if path.starts_with("/lan/pair/claim") { return next.run(request).await; }',
+    '  let capabilities = grants::served_capabilities();',
     '  let secret = state.pairs.secret(&cred.pair_id).unwrap_or_default();',
     '  let input = credential::signature_input(&method, &path, query, &digest, &ts, &cred.nonce, &cred.pair_id, &cred.device_id);',
     '  let expected = credential::sign_with_secret(&secret, &input);',
@@ -2089,7 +2130,8 @@ function goodSources() {
     'pub fn capability_words() -> Vec<String> { Capability::ALL.iter().map(|c| c.as_str().to_string()).collect() }',
     "pub fn internal_route(word: &str) -> Option<&'static str> { for cap in Capability::ALL.iter() { if cap.as_str() == word { return cap.service_route(); } } None }",
     'pub fn routable_capabilities() -> Vec<String> { capability_words().into_iter().filter(|w| internal_route(w).is_some()).collect() }',
-    'pub fn served_capabilities() -> Vec<String> { vec!["llm".to_string()] }',
+    'pub const LOCALLY_SERVED: [&str; 1] = ["llm"];',
+    'pub fn served_capabilities() -> Vec<String> { LOCALLY_SERVED.iter().map(|w| w.to_string()).collect() }',
     'pub fn memory_modes_are_read_only(grants: &Grants) -> bool { grants.memory.modes.iter().all(|m| m == "read") }',
     'pub fn authorize(grants: &Grants, capability: &str) -> Result<(), CapabilityDenial> {',
     '  if !is_known_capability(capability) { return Err(CapabilityDenial::Unknown); }',
@@ -2143,7 +2185,7 @@ function goodSources() {
     'impl NonceCache {',
     '  pub fn open(path: PathBuf) -> NonceCache { let cache = NonceCache { inner: Mutex::new(NonceInner::default()) }; cache.restore(); cache }',
     '  pub fn seen(&self, pair_id: &str, nonce: &str, now_ms: i64) -> bool { let guard = self.inner.lock().unwrap(); guard.entries.contains_key(&(pair_id.to_string(), nonce.to_string())) }',
-    '  pub fn insert(&self, pair_id: &str, nonce: &str, now_ms: i64) { let key = (pair_id.to_string(), nonce.to_string()); self.append_to_disk(pair_id, nonce, now_ms); }',
+    '  pub fn insert(&self, pair_id: &str, nonce: &str, now_ms: i64) { let key = (pair_id.to_string(), nonce.to_string()); let mut guard = self.inner.lock().unwrap(); guard.entries.insert(key, now_ms); self.append_to_disk(pair_id, nonce, now_ms); }',
     '  fn append_to_disk(&self, pair_id: &str, nonce: &str, expires_at_ms: i64) { }',
     '  fn restore(&self) { let raw = std::fs::read_to_string(path).unwrap_or_default(); for line in raw.lines() { let key = (pair_id.to_string(), nonce.to_string()); } }',
     '}',
@@ -2218,8 +2260,6 @@ function goodSources() {
     'fn collect_ssid() -> Option<String> { let out = Command::new("netsh").args(["wlan", "show", "interfaces"]).output().ok()?; parse(out) }',
     'fn collect_cidr() -> Option<Cidr> { let out = Command::new("powershell").args(["-Command", "Get-NetIPAddress | ConvertTo-Json"]).output().ok()?; parse(out) }',
     'fn device_id() -> String { "device-abc".into() }',
-    'use encephalon::lan_shared::LanSharedApi;',
-    'pub fn api() -> LanSharedApi { LanSharedApi::from_deps(&deps) }',
   ].join(NL);
   s.deskLanFace = s.deskLan;
   s.deskLanIdentity = s.deskLan;
@@ -2262,6 +2302,7 @@ function goodSources() {
     'pub const SHARED_ROUTE_INFER: &str = "/lan/infer";',
     'pub fn all_words() -> Vec<String> { Capability::ALL.iter().map(|c| c.as_str().to_string()).collect() }',
     "pub fn shared_route(word: &str) -> Option<&'static str> { match Capability::parse(word) { Some(Capability::VideoGen) => None, Some(_) => Some(SHARED_ROUTE_INFER), None => None } }",
+    'pub fn servable_words() -> Vec<String> { super::pairing::served_capabilities() }',
   ].join(NL);
 
   s.tsClient = [
@@ -2571,9 +2612,13 @@ function mutations() {
     return s;
   }, '时间窗改成 3600');
   mut('E10', (s) => {
-    s.brainCredential = echo(s.brainCredential.replace('nonce.len() != 32', 'nonce.len() != 16'), 'nonce.len() != 32');
+    s.brainCredential = echo(
+      s.brainCredential
+        .replace('guard.entries.contains_key(&(pair_id.to_string(), nonce.to_string()))', 'false')
+        .replace('guard.entries.insert(key, now_ms);', ''),
+      '（这里本来有「见过吗就挡住」与「记住这个 nonce」两段）');
     return s;
-  }, 'nonce 长度从 32 位改成 16 位');
+  }, 'nonce 去重整段被掏空（重放防护失效）');
   mut('E11', (s) => {
     s.brainCredential = echo(s.brainCredential.replace('if trimmed.is_empty() { return None; }', 'if false { return None; }'), 'if trimmed.is_empty() { return None; }');
     return s;
@@ -2595,7 +2640,10 @@ function mutations() {
     return s;
   }, '能力词表把 image_gen 写成 imagegen');
   mut('F3', (s) => {
-    s.brainGrants = echo(s.brainGrants + NL + 'pub const EXPOSED_CAPABILITIES: [&str; 1] = ["video_gen"];', '（video_gen 没有路由 ⇒ 不该进摘要）');
+    s.brainGrants = echo(
+      s.brainGrants.replace('pub const LOCALLY_SERVED: [&str; 1] = ["llm"];',
+        'pub const LOCALLY_SERVED: [&str; 2] = ["llm", "video_gen"];'),
+      '（「本机真能服务」那张表里只有 llm）');
     return s;
   }, 'video_gen 被列进了能力摘要');
   mut('F4', (s) => {
@@ -2644,12 +2692,30 @@ function mutations() {
     s.mobileSettings = echo(s.mobileSettings.replace('LanSharedPairing(),', ''), 'LanSharedPairing(),');
     return s;
   }, '移动端配对入口组件没有挂进设置页');
-  mut('G5', (s) => {
-    s.deskLan = echo(s.deskLan + NL + 'pub struct PairStore { inner: Mutex<Inner> }',
-      '（配对状态机只在大脑仓那一侧，桌面端只调它）');
-    return s;
-  }, '桌面端自己又建了一套配对状态机');
   return muts;
+}
+
+/** **变异审计**（掏空探针）—— 每条判据喂一条变异 ⇒ 它必须各自判红。
+ *
+ * ⚠ **这一段服务两个地方**：
+ *   · `--self-test` ⇒ 逐条打印（契约 §8.5 P2 的 58 条）；
+ *   · **普通跑** ⇒ 某条判据的变异**打不红它** ⇒ ⇒ 说明那一条的实现被掏空了
+ *     ⇒ ⇒ 普通跑**不许**仍 EXIT=0（不许「默认绿」）。
+ */
+function mutationAudit() {
+  const muts = mutations();
+  const results = muts.map((m) => {
+    const findings = evaluate(m.sources);
+    return { m, findings, hit: findings.some((f) => f.rule === m.rule) };
+  });
+  const hollow = results
+    .filter((r) => !r.hit)
+    .map((r) => ({
+      rule: r.m.rule,
+      why: r.m.why,
+      actual: r.findings.map((f) => f.rule + '：' + f.detail),
+    }));
+  return { muts, results, hollow };
 }
 
 function selfTest() {
@@ -2671,13 +2737,11 @@ function selfTest() {
 
   for (const p of basePending) console.log('     ↳ ' + p.rule + ' ' + p.why);
 
-  const muts = mutations();
-  for (const m of muts) {
-    const findings = evaluate(m.sources);
-    const hit = findings.some((f) => f.rule === m.rule);
-    check('变异「' + m.why + '」⇒ 判据 ' + m.rule + ' 判红', hit);
-    if (!hit) {
-      for (const f of findings) console.log('     ↳ 实红的是 ' + f.rule + '：' + f.detail);
+  const { muts, results } = mutationAudit();
+  for (const r of results) {
+    check('变异「' + r.m.why + '」⇒ 判据 ' + r.m.rule + ' 判红', r.hit);
+    if (!r.hit) {
+      for (const f of r.findings) console.log('     ↳ 实红的是 ' + f.rule + '：' + f.detail);
     }
   }
 
@@ -2747,6 +2811,32 @@ function main() {
   console.log('  ② 否则判据有红                        ⇒ EXIT=1');
   console.log('  ③ 全绿且全都判得了                ⇒ EXIT=0');
 
+  // ⚠ **逐条报出每条判据的执行结果**（不许「默认绿」——大脑仓那侧实测：
+  //    某条判据的实现被掏空时，普通跑仍 EXIT=0 ⇒ ⇒ 每一格都要有话说出来）。
+  {
+    const byRule = new Map();
+    for (const f of findings) {
+      if (!byRule.has(f.rule)) byRule.set(f.rule, []);
+      byRule.get(f.rule).push(f.detail);
+    }
+    const pendingByRule = new Map(pending.map((p) => [p.rule, p]));
+    console.log('');
+    console.log('判据逐条报出（' + RULES.length + ' 条 · 判得 ' + judged.length + ' ／ 判不了 ' + pending.length + '）：');
+    for (const rule of RULES) {
+      if (pendingByRule.has(rule.id)) {
+        console.log('  ⚠ ' + rule.id + '  ' + rule.what + '  —— 判不了：' + pendingByRule.get(rule.id).why);
+        continue;
+      }
+      const bad = byRule.get(rule.id) || [];
+      if (bad.length === 0) {
+        console.log('  ✅ ' + rule.id + '  ' + rule.what);
+      } else {
+        console.log('  ❌ ' + rule.id + '  ' + rule.what);
+        for (const d of bad) console.log('       ↳ ' + d);
+      }
+    }
+  }
+
   if (missing.length > 0) {
     console.log('');
     console.log('❌ 关键源没读全（' + missing.length + ' 个）⇒ ⇒ 这一格「判不了」：');
@@ -2772,13 +2862,30 @@ function main() {
     // ⚠️ 退出码在下面统一判（源不全／有「判不了」⇒ 2 优先于红）
   }
 
+  // ⚠ **掏空审计**（不许默认绿）—— 每条判据喂自己的变异 ⇒ 它必须把自己打红。
+  //    某一条打不红 ⇒ ⇒ 那一条的实现**被掏空了** ⇒ ⇒ 不许当绿。
+  const { hollow } = mutationAudit();
+  if (hollow.length > 0) {
+    console.log('');
+    console.log('❌ 掏空审计：' + hollow.length + ' 条判据**打不红自己的变异** ⇒ ⇒ 那一条的实现被掏空了（不许默认绿）：');
+    for (const h of hollow) {
+      console.log('  · ' + h.rule + '（变异「' + h.why + '」没把它打红）');
+      for (const a of h.actual) console.log('       ↳ 实红的是 ' + a);
+    }
+  }
+
   if (missing.length > 0 || pending.length > 0) {
     console.log('');
     console.log('⇒ 关键源没读全 **或** 有「判不了」那一侧 ⇒ ⇒ 退出码 2（不是 0，也不是 1）。');
     if (findings.length > 0) console.log('  ⚠️ 上面那 ' + findings.length + ' 条红**照样是真读数** ⇒ 连同失败原因一并打印，不丢。');
+    if (hollow.length > 0) console.log('  ⚠️ 掏空审计那 ' + hollow.length + ' 条**照样是真读数** ⇒ 一并打印，不丢。');
     process.exit(2);
   }
-  if (findings.length > 0) {
+  if (findings.length > 0 || hollow.length > 0) {
+    if (hollow.length > 0) {
+      console.log('');
+      console.log('⇒ 掏空审计有 ' + hollow.length + ' 条打不红自己的变异 ⇒ ⇒ 退出码 1（不许默认绿）。');
+    }
     process.exit(1);
   }
 

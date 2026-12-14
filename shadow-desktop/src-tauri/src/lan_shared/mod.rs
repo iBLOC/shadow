@@ -384,9 +384,19 @@ mod tests {
         pairs
             .decide(&claim.claim_id, "approve", Some(Grants::with_inference(&["llm"])))
             .expect("批准必须成功");
+        // ⚠️ **不碰 `claim_status`** —— 大脑仓那一侧在飞面改了它的签名
+        //    （加了「认领凭据」那一参）⇒ ⇒ 本端改走**两版都在**的那两处
+        //    （`list()` 授权表 ＋ `tickets()` 票据）⇒ ⇒ 跨仓签名漂移打不断本端。
+        let pair_id = pairs
+            .list()
+            .into_iter()
+            .find(|g| g.peer_device_id == device_id)
+            .map(|g| g.pair_id)
+            .expect("批准后授权表里必须有这一行");
         let ticket = pairs
-            .claim_status(&claim.claim_id)
-            .ticket
+            .tickets()
+            .into_iter()
+            .find(|t| t.pair_id == pair_id)
             .expect("批准后必须有票据");
         (ticket.pair_id, ticket.pair_secret)
     }
@@ -615,8 +625,16 @@ mod tests {
         assert_eq!(grant.state, "active");
 
         // ⑥ 对端轮询 ⇒ ⇒ **立刻**拿到票（**这一跳就是接缝**）。
-        let poll: serde_json::Value = client
-            .get(format!("{base}/lan/pair/claim/{claim_id}"))
+        //
+        // ⚠️ **认领凭据**（**对端发了就出示，没发就不带**）⇒ ⇒ 两版对端都通：
+        //    契约 §2.3 那一版响应里没有这一格 ⇒ ⇒ 不带（照样给票）；
+        //    大脑仓在飞面那一版发了 ⇒ ⇒ 必须带（它只凭这个才给票）。
+        let claim_secret = claimed["claim_secret"].as_str().map(|s| s.to_string());
+        let mut poll_request = client.get(format!("{base}/lan/pair/claim/{claim_id}"));
+        if let Some(secret) = claim_secret.as_deref() {
+            poll_request = poll_request.header(crate::lan_shared::client::HEADER_CLAIM_SECRET, secret);
+        }
+        let poll: serde_json::Value = poll_request
             .send()
             .await
             .expect("轮询必须发得出去")

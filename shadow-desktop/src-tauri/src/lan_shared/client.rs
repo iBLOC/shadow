@@ -55,6 +55,14 @@ pub const DEFAULT_POLL_AFTER_MS: u64 = 1500;
 /// **轮询的总时长上限**（契约 §2.6 —— 与码 TTL 同长）。
 pub const POLL_BUDGET_SECONDS: u64 = 120;
 
+/// **取票前置条件那一枚头**（`x-shadow-claim-secret`）。
+///
+/// ⚠️ **契约 §2.5 那条轮询路由没写这枚头** —— 但大脑仓那一侧的**在飞面**把它加上了
+///    （取票必须出示**对端持有的那把认领凭据** ⇒ ⇒ 只凭 claim_id 一律不给票）⇒ ⇒
+///    ⇒ **本端两版都能跑**：**对端发了认领凭据 ⇒ ⇒ 带上；没发 ⇒ ⇒ 不带**
+///    ⇒ ⇒ 契约那一版（§2.3 响应里没有 `claim_secret`）照样通。
+pub const HEADER_CLAIM_SECRET: &str = "x-shadow-claim-secret";
+
 /// **对端共享面的基址**。
 pub fn base_url(peer: &PeerAddress) -> String {
     format!("http://{}:{}", peer.host, peer.port)
@@ -116,6 +124,30 @@ pub struct ClaimOutcome {
     pub pair_id: Option<String>,
     /// 对端勾给我们的能力。
     pub grants: Option<super::pairing::Grants>,
+}
+
+/// **认领响应里那把「认领凭据」**（**有就收着，没有就没有** —— 不自己编）。
+///
+/// ⚠️ **契约 §2.3 的响应形状里没有这一格** ⇒ ⇒ 契约那一版对端 ⇒ ⇒ `None`
+///    ⇒ ⇒ 轮询时就不带那枚头；大脑仓在飞面那一版会发 ⇒ ⇒ 带上 ⇒ ⇒ 两版都通。
+fn claim_secret_of(body: &Value) -> Option<String> {
+    body.get("claim_secret")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string())
+}
+
+/// **轮询请求**（带不带认领凭据 ⇒ ⇒ 取决于对端有没有发）。
+fn poll_request(
+    client: &reqwest::Client,
+    url: &str,
+    claim_secret: Option<&str>,
+) -> reqwest::RequestBuilder {
+    let mut request = client.get(url);
+    if let Some(secret) = claim_secret {
+        request = request.header(HEADER_CLAIM_SECRET, secret);
+    }
+    request
 }
 
 /// **认领并等票据**（契约 §2.3 步 2 ＋ §2.5 步 4）。
@@ -188,6 +220,8 @@ pub async fn claim_pair(
         .get("poll_after_ms")
         .and_then(|v| v.as_u64())
         .unwrap_or(DEFAULT_POLL_AFTER_MS);
+    // ⚠️ **认领凭据**（对端发了就收着）⇒ ⇒ 轮询时出示 ⇒ ⇒ 那一版对端才给票。
+    let claim_secret = claim_secret_of(&claimed);
 
     // ── 轮询票据（契约 §2.5；总时长 ≤ 120s）───────────────────────
     let poll_url = format!("{}/lan/pair/claim/{}", base_url(peer), claim_id);
@@ -196,8 +230,7 @@ pub async fn claim_pair(
         if std::time::Instant::now() >= deadline {
             return Err("对方没有确认（轮询超过 120 秒）".to_string());
         }
-        let response = client
-            .get(&poll_url)
+        let response = poll_request(&client, &poll_url, claim_secret.as_deref())
             .send()
             .await
             .map_err(|e| format!("连不上对端（{}）", e))?;
@@ -271,6 +304,16 @@ pub async fn claim_pair(
                     pair_id: None,
                     grants: None,
                 })
+            }
+            // ⚠️ **unknown 是终态**（契约 §2.5／§2.6：认领不存在 ⇒ ⇒ 不给票）
+            //    ⇒ ⇒ 不许空转到 120 秒超时 ⇒ ⇒ 把机器代号带出来。
+            "unknown" => {
+                let reason = payload
+                    .get("reason")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("claim_not_found")
+                    .to_string();
+                return Err(format!("对端不认这次认领（{reason}）⇒ ⇒ 重新走一次配对"));
             }
             _ => {
                 tokio::time::sleep(Duration::from_millis(poll_after_ms)).await;
@@ -396,6 +439,52 @@ mod tests {
         assert_eq!(NETWORK_BACKOFF_SECONDS, [1, 2, 4]);
         assert_eq!(DEFAULT_POLL_AFTER_MS, 1500);
         assert_eq!(POLL_BUDGET_SECONDS, 120);
+    }
+
+    /// **认领凭据：对方给了就带，没给就不带**（两版对端都通）。
+    ///
+    /// ⚠️ **契约 §2.3 的认领响应里没有 `claim_secret`** ⇒ ⇒ 契约那一版 ⇒ ⇒ 不带；
+    ///    大脑仓在飞面那一版发了 ⇒ ⇒ 带上（它要凭这个才给票）⇒ ⇒ 本端**不编造**。
+    #[test]
+    fn the_claim_secret_is_only_sent_when_the_peer_gave_one() {
+        let contract_shape = json!({
+            "claim_id": "pc-0001",
+            "state": "pending",
+            "expires_at": "2026-12-14T03:44:00Z",
+            "poll_after_ms": 1500,
+        });
+        assert_eq!(claim_secret_of(&contract_shape), None, "契约那一版没有这一格");
+        let hardened_shape = json!({
+            "claim_id": "pc-0001",
+            "state": "pending",
+            "expires_at": "2026-12-14T03:44:00Z",
+            "poll_after_ms": 1500,
+            "claim_secret": "8f14e45fceea167a5a36dedd4bea2543",
+        });
+        assert_eq!(
+            claim_secret_of(&hardened_shape),
+            Some("8f14e45fceea167a5a36dedd4bea2543".to_string())
+        );
+
+        let client = reqwest::Client::new();
+        let url = "http://127.0.0.1:1/lan/pair/claim/pc-0001";
+        let with = poll_request(&client, url, Some("8f14e45fceea167a5a36dedd4bea2543"))
+            .build()
+            .expect("请求建得起来");
+        assert_eq!(
+            with.headers()
+                .get(HEADER_CLAIM_SECRET)
+                .and_then(|v| v.to_str().ok()),
+            Some("8f14e45fceea167a5a36dedd4bea2543"),
+            "对端给了认领凭据 ⇒ ⇒ 轮询必须出示"
+        );
+        let without = poll_request(&client, url, None)
+            .build()
+            .expect("请求建得起来");
+        assert!(
+            without.headers().get(HEADER_CLAIM_SECRET).is_none(),
+            "对端没给认领凭据 ⇒ ⇒ 不许自己编一枚"
+        );
     }
 
     #[test]

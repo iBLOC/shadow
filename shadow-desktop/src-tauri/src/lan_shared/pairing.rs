@@ -40,7 +40,23 @@ pub fn pair_begin(ttl_seconds: Option<u64>) -> Value {
 /// `POST /lan/pair/claim` 进来的那一刻，这里立刻看得到。
 pub fn pending_claims() -> Value {
     let claims = bridge::api().pending_claims();
-    serde_json::to_value(claims).unwrap_or(Value::Array(Vec::new()))
+    // ⚠️ **认领凭据不许进界面载荷** —— 大脑仓那一侧的 `PairClaim` 可能带
+    //    `claim_secret`（取票前置条件 ⇒ ⇒ 只该发给认领方 B）⇒ ⇒ 这里**剥掉**
+    //    ⇒ ⇒ 界面载荷里永远只有打码的码（契约 §2.4）。
+    Value::Array(
+        claims
+            .into_iter()
+            .map(|claim| strip_claim_secret(serde_json::to_value(claim).unwrap_or(Value::Null)))
+            .collect(),
+    )
+}
+
+/// **剥掉认领凭据**（**没有那一格时是空操作** ⇒ ⇒ 两版对端都通）。
+fn strip_claim_secret(mut value: Value) -> Value {
+    if let Some(object) = value.as_object_mut() {
+        object.remove("claim_secret");
+    }
+    value
 }
 
 /// **人工确认 ＋ 能力勾选**（契约 §2.4）。
@@ -137,6 +153,28 @@ mod tests {
     fn revoking_an_unknown_pair_reports_pair_not_found() {
         let err = revoke("p-9999").unwrap_err();
         assert!(err.contains("pair_not_found"), "{err}");
+    }
+
+    /// **认领凭据不许进界面载荷**（它只该发给认领方 B）。
+    #[test]
+    fn the_claim_secret_never_reaches_the_ui_payload() {
+        use serde_json::json;
+        let raw = json!({
+            "claim_id": "pc-0001",
+            "code_masked": "482***",
+            "peer_device_id": "device-3f2a91c4d0b7e5a8",
+            "claim_secret": "8f14e45fceea167a5a36dedd4bea2543",
+        });
+        let stripped = strip_claim_secret(raw);
+        assert!(
+            stripped.get("claim_secret").is_none(),
+            "认领凭据不许进界面载荷（它只发给认领方）"
+        );
+        assert_eq!(
+            stripped.get("code_masked").and_then(|v| v.as_str()),
+            Some("482***"),
+            "打码的码必须还在"
+        );
     }
 
     /// **码是打码的**（不漏明文）。
