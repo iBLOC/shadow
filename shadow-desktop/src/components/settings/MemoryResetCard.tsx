@@ -31,7 +31,7 @@ import { useMemoryStore } from '../../stores/memoryStore';
  *
  * ## 为什么**服务端也要认口令**
  *
- * 界面这一格是「让人不容易误触」；端脑（`encephalon/src/memory_reset.rs`）
+ * 界面这一格是「让人不容易误触」；大脑（`encephalon/src/memory_reset.rs`）
  * 与海马体（`hippocampus-server/src/handlers_wipe.rs`）是「让一个写坏的
  * 客户端**也**清不掉」⇒ ⇒ 两道都留着才叫「确认」。
  *
@@ -41,10 +41,10 @@ import { useMemoryStore } from '../../stores/memoryStore';
  *   没删掉」必须照实说，不许在有失败时显示「已全部清空」。
  */
 
-/** 中文确认口令 —— 与端脑 `memory_reset::CONFIRM_PHRASE_ZH` **逐字**相同。 */
+/** 中文确认口令 —— 与大脑 `memory_reset::CONFIRM_PHRASE_ZH` **逐字**相同。 */
 export const RESET_CONFIRM_PHRASE_ZH = '完全重置';
 
-/** 英文确认口令 —— 与端脑 `memory_reset::CONFIRM_PHRASE_EN` **逐字**相同。 */
+/** 英文确认口令 —— 与大脑 `memory_reset::CONFIRM_PHRASE_EN` **逐字**相同。 */
 export const RESET_CONFIRM_PHRASE_EN = 'RESET ALL';
 
 /** **两句话都认** —— 「完全重置」与「RESET ALL」。 */

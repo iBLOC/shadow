@@ -82,7 +82,7 @@ class AppRoutes {
   static const String voice = '/voice';
   static const String liveStream = '/livestream';
   static const String customerService = '/customer-service';
-  // ⚠️ 2026-11-03：**Group 入口已下线** —— 端脑没有 group 概念
+  // ⚠️ 2026-11-03：**Group 入口已下线** —— 大脑没有 group 概念
   // （`/api/group/*` 一律 404）⇒ ⇒ 代码留档在 `screens/group_screen.dart`
   // ＋ `services/group_service.dart` ⇒ ⇒ 要恢复 revert 本次提交即可。
   static const String flows = '/flows';
@@ -96,7 +96,7 @@ class AppRoutes {
   /// 任务经验）。
   static const String memory = '/memory';
 
-  /// 旧「端脑 / 身份」路径 —— 规范路径是 `/encephalon` 与 `/identity`。
+  /// 旧「大脑 / 身份」路径 —— 规范路径是 `/encephalon` 与 `/identity`。
   static const String settingsEncephalon = '/settings/encephalon';
   static const String settingsIdentity = '/settings/identity';
 }
@@ -408,20 +408,20 @@ final GoRouter appRouter = GoRouter(
     // 语音形态 —— **合并进常规对话页**（2026-11-11）。
     //
     // 以前这里是一个独立页面（VoiceConversationScreen：flutter_ai_toolkit
-    // 的 LlmChatView ＋ 进程内 BrainLlmProvider）⇒ 它的对话**不进端脑的
+    // 的 LlmChatView ＋ 进程内 BrainLlmProvider）⇒ 它的对话**不进大脑的
     // 会话记录** ⇒ 语音里说过的话在会话列表/记忆里找不到。
     //
     // 现在语音只是**输入模式**：/voice 渲染的就是对话页本体（同一个
-    // 消息列表、同一条端脑链路），进来时把输入切到语音态
+    // 消息列表、同一条大脑链路），进来时把输入切到语音态
     // （conversation mode：音频块走 WS 实时流 ⇒ 服务端 ASR 的转写文本
-    // 走 generateResponse ⇒ 每一句都落端脑会话记录 ⇒ 记忆找得到）。
+    // 走 generateResponse ⇒ 每一句都落大脑会话记录 ⇒ 记忆找得到）。
     //
     // ⚠️ provider 改动必须发生在 build 期之外（pageBuilder 在 build 里
     // 跑，见 build_phase_guard.dart 顶上的注释；2026-11-01 真机实证过）。
     //
     // ⚠️ 2026-11-16：独立语音页（VoiceConversationScreen）**已删**
     // （用户诉求逐字：「移动端语音对话页面已经没什么意义先删除吧」）
-    // ⇒ ⇒ 删掉的是那份**不记记忆**的死文件（它的推理不进端脑会话，
+    // ⇒ ⇒ 删掉的是那份**不记记忆**的死文件（它的推理不进大脑会话，
     // ⇒ ⇒ 说过的话在会话列表里找不到）⇒ ⇒ /voice 这条路现在只表示
     // ⇒ ⇒ 「进对话页的语音输入态」—— 语音**能力**没删，删的是那个
     // ⇒ ⇒ 另起一间的旧页面。
@@ -459,7 +459,7 @@ final GoRouter appRouter = GoRouter(
           _fadePage(state, _wrapInShell(state, const CustomerServiceScreen())),
     ),
     // ⚠️ 2026-11-03：Group 路由已下线（理由见 `AppRoutes` 处的说明）——
-    // 端脑没有 group 概念 ⇒ ⇒ 不再挂这条会打 404 的路。
+    // 大脑没有 group 概念 ⇒ ⇒ 不再挂这条会打 404 的路。
     // Flows
     GoRoute(
       path: AppRoutes.flows,
@@ -481,7 +481,7 @@ final GoRouter appRouter = GoRouter(
       pageBuilder: (context, state) =>
           _fadePage(state, _wrapInShell(state, const LogsPage())),
     ),
-    // ⚠️ 2026-11-27：`/resources`（资料库）、`/encephalon`（端脑）、
+    // ⚠️ 2026-11-27：`/resources`（资料库）、`/encephalon`（大脑）、
     // `/identity`（身份）三条**规范路径**已经在上面的「规范能力路由」那一组
     // 里注册过 ⇒ ⇒ 这里**不再重复**（GoRouter 里同一路径注册两次是错）。
   ],

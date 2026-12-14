@@ -16,7 +16,7 @@
  *
  * ## 真机出处
  *
- * 2026-11-23 三星 SM-F946U 上那颗端脑实测：
+ * 2026-11-23 三星 SM-F946U 上那颗大脑实测：
  * `GET /api/encephalon/status` 回 **200**，body 是
  * `{neuron_reachable:false, actual_models_count:0, available_models:[]}`
  * ⇒ ⇒ 与这一条断言的形状**逐字一致**。

@@ -15,11 +15,11 @@ import 'image_action_sheet.dart';
 
 /// 一次**客户端工具调用**的卡片。
 ///
-/// 端脑让这台设备干活时（换主题之类），对话流里会出现这张卡片：
+/// 大脑让这台设备干活时（换主题之类），对话流里会出现这张卡片：
 /// 工具名 + 参数 + 执行状态 + 结果。
 ///
-/// 「本地执行成功」和「结果已回传端脑」是**两件事**，卡片分开显示 ——
-/// 本地换好了主题但端脑那头没收到，模型还在等，用户得知道这件事。
+/// 「本地执行成功」和「结果已回传大脑」是**两件事**，卡片分开显示 ——
+/// 本地换好了主题但大脑那头没收到，模型还在等，用户得知道这件事。
 ///
 /// ⚠️ **授权那两颗按钮走 l10n**（2026-11-03 设备能力授权）——
 /// 它们是「每次询问」档位下用户**唯一**的授权入口 ⇒ ⇒ 硬编码英文
@@ -49,7 +49,7 @@ class ToolCallCard extends ConsumerWidget {
         ? (call.result as Map)['archiveErrorText']
         : null;
     // ⚠️ **叶区自己跑的工具的结果原文**（2026-11-23 界面那一格）——
-    // 端脑那边给的**原样内容**（抓回来的页／摘要…）⇒ ⇒ 用户该看见它
+    // 大脑那边给的**原样内容**（抓回来的页／摘要…）⇒ ⇒ 用户该看见它
     // ⇒ ⇒ 不许只剩一个「成功了」的空壳。
     final String? lobePreview =
         call.delivery == ToolCallDelivery.local
@@ -229,7 +229,7 @@ class ToolCallCard extends ConsumerWidget {
                 children: [
                   FilledButton(
                     // ⚠️ **缺必填 ⇒ 允许按钮按灰**（记账）—— 不许让用户批准
-                    // 一张注定失败的账；端脑那边还会再校验一次。
+                    // 一张注定失败的账；大脑那边还会再校验一次。
                     onPressed:
                         call.name == 'bookkeeping_record' &&
                             bookkeepingMissingFields(call.args).isNotEmpty
@@ -261,10 +261,10 @@ class ToolCallCard extends ConsumerWidget {
     );
   }
 
-  /// 底部那行小字：耗时 + 「结果有没有回传端脑」。
+  /// 底部那行小字：耗时 + 「结果有没有回传大脑」。
   ///
   /// ⚠️ **叶区自己跑的工具**（2026-11-23 界面那一格）—— 结果**这一轮**
-  /// 已经被模型用掉了 ⇒ ⇒ **不存在**「还没回传端脑」这一格 ⇒ ⇒ 那两句
+  /// 已经被模型用掉了 ⇒ ⇒ **不存在**「还没回传大脑」这一格 ⇒ ⇒ 那两句
   /// 在这一路上**都是假话** ⇒ ⇒ 说真话（与桌面端逐字同源）。
   String? get _footerText {
     if (call.status == ToolCallStatus.succeeded) {

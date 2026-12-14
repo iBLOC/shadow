@@ -6,16 +6,16 @@
  * 移动端那扇门有三个态（`brain_startup_gate.dart`）⇒ ⇒ 桌面端照着搬
  * ⇒ ⇒ 但桌面端**多一种可能**：**大脑起来了，只是没给钥匙**（401/403）。
  *
- * ⚠️ 那不是「起不来」 ⇒ ⇒ 端脑面**活着**（是它在回 401）⇒ ⇒
+ * ⚠️ 那不是「起不来」 ⇒ ⇒ 脑面**活着**（是它在回 401）⇒ ⇒
  * 说「大脑起不来」是**骗人** ⇒ ⇒ 而且「重试」对它**没用**
  * （钥匙不对，重试一万次还是 401）⇒ ⇒ 它得单独一态。
  *
  * ⚠️ 而「问不到」（连接被拒）**又不能**说成「起不来」⇒ ⇒
- * 端脑刚起来的那十几秒里，它就是「问不到」⇒ ⇒ 那一格叫「还在启动」。
+ * 大脑刚起来的那十几秒里，它就是「问不到」⇒ ⇒ 那一格叫「还在启动」。
  *
- * ## 一条规则：先看**原生端脑面**自己报的那条
+ * ## 一条规则：先看**原生脑面**自己报的那条
  *
- * ⚠️ 原生形态下端脑面**自己**知道它起没起来
+ * ⚠️ 原生形态下脑面**自己**知道它起没起来
  * （`lib/brainFace.ts` → `get_brain_face_status`）⇒ ⇒
  * `conflict`（端口被别人占着）/ `failed`（绑定失败）**带系统原话**
  * ⇒ ⇒ 那是最具体的一条真话 ⇒ ⇒ **优先于**探活推出来的那条。
@@ -26,9 +26,9 @@ import type { BrainProbeResult } from './brainProbe';
 export type BrainStartupPhase =
   /** 就绪 ⇒ ⇒ 放行。 */
   | 'ready'
-  /** 还在启动（问不到 / 端脑面还在 starting）⇒ ⇒ 转圈。 */
+  /** 还在启动（问不到 / 脑面还在 starting）⇒ ⇒ 转圈。 */
   | 'starting'
-  /** 起不来（有**权威**失败：端脑面报 conflict/failed，或服务端答了 5xx）。 */
+  /** 起不来（有**权威**失败：脑面报 conflict/failed，或服务端答了 5xx）。 */
   | 'failed'
   /** 大脑起来了，但没拿到访问钥匙（401/403）。 */
   | 'unauthorized';
@@ -36,18 +36,18 @@ export type BrainStartupPhase =
 export interface BrainStartupInputs {
   /** 最后一跳探活的结果。 */
   probe: BrainProbeResult;
-  /** 原生端脑面状态（**web 形态是 null** —— 那边没有端脑面可问）。 */
+  /** 原生脑面状态（**web 形态是 null** —— 那边没有脑面可问）。 */
   face: BrainFaceStatus | null;
 }
 
-/** 端脑面自己说了「起不来」？（conflict / failed）⇒ ⇒ 最具体的一条真话。 */
+/** 脑面自己说了「起不来」？（conflict / failed）⇒ ⇒ 最具体的一条真话。 */
 function faceFailure(face: BrainFaceStatus | null): boolean {
   return face?.state === 'conflict' || face?.state === 'failed';
 }
 
 export function brainStartupPhaseOf(inputs: BrainStartupInputs): BrainStartupPhase {
   if (inputs.probe.ok) return 'ready';
-  // ⚠️ 端脑面自己报的失败**优先** ⇒ ⇒ 端口被别人占着这件事，
+  // ⚠️ 脑面自己报的失败**优先** ⇒ ⇒ 端口被别人占着这件事，
   // 探活只会说「401」（我们在跟别人的脑说话）⇒ ⇒ 那条更不具体。
   if (faceFailure(inputs.face)) return 'failed';
   if (inputs.probe.kind === 'http') {
@@ -63,7 +63,7 @@ export function brainStartupPhaseOf(inputs: BrainStartupInputs): BrainStartupPha
 /**
  * 这一态的**原话** —— 出错时**不许**换成一句自己编的文案。
  *
- * ⚠️ 顺序同上：端脑面自己报的那条（系统错误原文）优先。
+ * ⚠️ 顺序同上：脑面自己报的那条（系统错误原文）优先。
  */
 export function brainStartupMessageOf(inputs: BrainStartupInputs): string | null {
   if (inputs.probe.ok) return null;

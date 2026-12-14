@@ -11,16 +11,16 @@ import 'a2ui_surface_events.dart';
 import 'shadow_catalog.dart';
 import 'shadow_key_sse_transport.dart';
 
-/// 端脑连上了吗？
+/// 大脑连上了吗？
 enum ConnectionStatus { disconnected, connecting, connected, error }
 
 /// A2UI 的客户端服务 —— **官方协议栈 ＋ 自己写的传输**。
 ///
 /// ## 它做什么
 ///
-/// ❶ 把端脑吐的 **A2UI v1.0** 消息喂进官方 `MessageProcessor`
+/// ❶ 把大脑吐的 **A2UI v1.0** 消息喂进官方 `MessageProcessor`
 ///    ⇒ ⇒ surface 才**存在**（不喂 ⇒ 界面是空白 ⇒ 失败长得像成功）。
-/// ❷ 把「端脑的原话」与「端脑为什么失败」**送到界面上**
+/// ❷ 把「大脑的原话」与「大脑为什么失败」**送到界面上**
 ///    （以前这两样只进日志 ⇒ 手机上彻底消失）。
 /// ❸ 维护 surface 名单（新增/删除都要**发一个新的 List** ——
 ///    `List == List` 是引用比较 ⇒ 发同一个对象 ⇒ 监听者可能不刷新）。
@@ -46,10 +46,10 @@ class A2uiAgentService {
   /// 这一条广播流就是它的出口；界面层按 `name` 决定去哪儿。
   final _actionController = StreamController<A2uiRendererAction>.broadcast();
 
-  /// 端脑的原话 —— 它这次没有画界面，而是回了一段话。
+  /// 大脑的原话 —— 它这次没有画界面，而是回了一段话。
   String? _lastTextReply;
 
-  /// 端脑这次**为什么失败**（401 / 网络 / 版本没对上）。
+  /// 大脑这次**为什么失败**（401 / 网络 / 版本没对上）。
   String? _lastError;
 
   ConnectionStatus _connectionStatus = ConnectionStatus.disconnected;
@@ -109,7 +109,7 @@ class A2uiAgentService {
       _processor.model.onError.subscribe((Object error) {
         _logger.warning('A2UI 协议层报错：$error');
         // ⚠️ **协议层的错也必须说给界面听** —— 只进日志 ⇒ ⇒ 界面上是
-        //    「已连接，但端脑这次没给出界面」⇒ ⇒ **失败长得像成功**。
+        //    「已连接，但大脑这次没给出界面」⇒ ⇒ **失败长得像成功**。
         //    （官方 SDK 的校验错只走 onError 这一个出口 ⇒ ⇒ 这里不接，
         //    那一格就永远是静的。）
         _reportFailure('A2UI 协议层拒收了这条消息：$error');
@@ -163,15 +163,15 @@ class A2uiAgentService {
   }
 
   /// 把上一轮的结果清掉 —— 否则上一轮的原话 / 失败原因会留在界面上
-  /// ⇒ 让人以为这一轮端脑又说了那句话 / 又失败了一次。
+  /// ⇒ 让人以为这一轮大脑又说了那句话 / 又失败了一次。
   void _resetRound() {
     _lastTextReply = null;
     _emit(_textReplyController, null);
     _lastError = null;
     _emit(_errorReasonController, null);
     // ⚠️ **上一轮的 surface 也要清掉** —— 一次请求 = 一次回答。
-    // 否则端脑这次回**纯文本**时，界面还在渲染**上一轮**的 surface
-    // ⇒ ⇒ 端脑的原话又被**盖住**了。
+    // 否则大脑这次回**纯文本**时，界面还在渲染**上一轮**的 surface
+    // ⇒ ⇒ 大脑的原话又被**盖住**了。
     _clearSurfaces();
   }
 
@@ -285,7 +285,7 @@ class A2uiAgentService {
   /// 把一批 **AG-UI 承载的 ops** 喂进 processor —— surface 才存在。
   ///
   /// ⚠️ 这是**官方 activity 的 content**（A2UI v1.0 消息数组）⇒ ⇒
-  /// **零翻译** ⇒ ⇒ 端脑不合规就是官方 SDK 拒 ⇒ ⇒ 界面如实不画。
+  /// **零翻译** ⇒ ⇒ 大脑不合规就是官方 SDK 拒 ⇒ ⇒ 界面如实不画。
   ///
   /// ⚠️ **上一轮的面要先删** —— 官方 SDK 不许同一个面被重复 create
   /// ⇒ ⇒ 否则这一轮的 createSurface 会被拒 ⇒ ⇒ 那一轮「没有界面」
@@ -298,14 +298,14 @@ class A2uiAgentService {
 
   /// 「我要看哪个视图」的那次请求体。
   ///
-  /// ⚠️ **与桌面端同一处形状** ⇒ ⇒ 两端问端脑的方式一样。
+  /// ⚠️ **与桌面端同一处形状** ⇒ ⇒ 两端问大脑的方式一样。
   ///
   /// ⚠️ 视图名**同时**写在两处（`metadata.a2ui.view` 与
-  /// `parts[].text` 的 `a2ui:<view>`）—— 端脑两处都认。
+  /// `parts[].text` 的 `a2ui:<view>`）—— 大脑两处都认。
   ///
   /// ⚠️ **能力协商对象必须带** —— `a2uiRendererCapabilities["1.0"]`
   /// 是官方规范里「渲染器报自己支持哪些版本/目录」的那一格
-  /// ⇒ ⇒ 端脑按它决定吐 v1.0。
+  /// ⇒ ⇒ 大脑按它决定吐 v1.0。
   Map<String, Object?> _requestBody({String? view, String? text}) {
     final metadata = <String, Object?>{
       'a2uiRendererCapabilities': <String, Object?>{

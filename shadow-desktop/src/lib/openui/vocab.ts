@@ -13,7 +13,7 @@
  * （`__tests__/openui.catalog.test.ts`）。
  */
 
-/** TaskCard.status 的五档 —— **逐字**对着端脑 task_status_label 会发的那五档。 */
+/** TaskCard.status 的五档 —— **逐字**对着大脑 task_status_label 会发的那五档。 */
 export const OPENUI_TASK_STATUS_VALUES = [
   'pending',
   'in_progress',
@@ -22,7 +22,7 @@ export const OPENUI_TASK_STATUS_VALUES = [
   'overdue',
 ] as const;
 
-/** TaskCard.priority 的三档（端脑把 Urgent 归到 high）。 */
+/** TaskCard.priority 的三档（大脑把 Urgent 归到 high）。 */
 export const OPENUI_TASK_PRIORITY_VALUES = ['low', 'medium', 'high'] as const;
 
 /** AgentStatusIndicator.status 的五档。 */

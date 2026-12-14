@@ -11,16 +11,16 @@
  *
  * ⚠️ v1.0 的解析、目录解析、数据绑定、组件树求解**全部**交给官方 SDK
  * （@a2ui/web_core 0.15.0 ＋ @a2ui/react 0.15.0）⇒ ⇒ 桌面端**原样**把
- * 端脑的字节交给它 ⇒ ⇒ **零协议翻译**（没有键名改写、没有载荷重排、没有
- * 组件 id 修补）⇒ ⇒ 端脑说什么，客户端就喂什么。
+ * 大脑的字节交给它 ⇒ ⇒ **零协议翻译**（没有键名改写、没有载荷重排、没有
+ * 组件 id 修补）⇒ ⇒ 大脑说什么，客户端就喂什么。
  *
- * ## ⚠️ 端脑那侧必须守的两条（v1.0 的硬规矩）
+ * ## ⚠️ 大脑那侧必须守的两条（v1.0 的硬规矩）
  *
  * ❶ **组件 id 必须是合法 UAX #31 标识符**（官方 TS 与 Dart SDK 同规则：
  *    @a2ui/web_core 的 PayloadValidator.enforceIdentifiers；
  *    a2ui_core/lib/src/validation/validator.dart 的 _checkComponentHeader）
  *    ⇒ **连字符不合法**（task-0 ⇒ 整条消息被拒 ⇒ 界面上一个面都没有）。
- *    ⇒ ⇒ 端脑要发 task0 / agent0 这种形状。
+ *    ⇒ ⇒ 大脑要发 task0 / agent0 这种形状。
  *    ⇒ ⇒ 桌面端**不**替它改（改了就成「协议翻译层」了）⇒ ⇒ 不合规就是
  *    **一条明确的错误**（面板会把它报出来），不是一块空白。
  *
@@ -55,7 +55,7 @@ export const A2UI_PROTOCOL_VERSION = '1.0';
 export const BASIC_CATALOG_ID =
   'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json';
 
-/** 本仓自建目录 id —— 两个业务组件归它（**逐字与端脑一致**）。 */
+/** 本仓自建目录 id —— 两个业务组件归它（**逐字与大脑一致**）。 */
 export const SHADOW_CATALOG_ID =
   'https://raw.githubusercontent.com/iBLOC/shadow/main/a2ui/catalogs/v1/catalog.json';
 
@@ -65,7 +65,7 @@ export const A2UI_SUPPORTED_CATALOG_IDS: readonly string[] = [
   SHADOW_CATALOG_ID,
 ];
 
-/** 端脑当前能渲染的视图。 */
+/** 大脑当前能渲染的视图。 */
 export type A2uiView = 'tasks' | 'agents';
 
 /** 一条 surface（官方 SDK 的模型）。 */
@@ -81,7 +81,7 @@ export type A2uiMessage = Record<string, unknown>;
 /**
  * TaskCard.status 的五档。
  *
- * ⚠️ **五档，不是三档** —— 端脑的 task_status_label 会把 cancelled 与
+ * ⚠️ **五档，不是三档** —— 大脑的 task_status_label 会把 cancelled 与
  * overdue 也发过来（encephalon/src/a2a/a2ui_v1.rs）。
  * ⇒ ⇒ 官方 SDK 按目录 schema 校验消息 ⇒ **枚举少一档 ⇒ 整条消息被拒**
  * ⇒ ⇒ 界面「什么都没有」⇒ 失败长得像成功。
@@ -94,7 +94,7 @@ export const TASK_STATUS_VALUES = [
   'overdue',
 ] as const;
 
-/** TaskCard.priority 的三档（端脑把 Urgent 归到 high）。 */
+/** TaskCard.priority 的三档（大脑把 Urgent 归到 high）。 */
 export const TASK_PRIORITY_VALUES = ['low', 'medium', 'high'] as const;
 
 /** AgentStatusIndicator.status 的五档。 */
@@ -154,7 +154,7 @@ const AGENT_STATUS_STYLE: Record<string, string> = {
   thinking: 'bg-brand/10 text-[hsl(var(--warning))]',
   executing: 'bg-brand/10 text-brand',
   error: 'bg-destructive/10 text-destructive',
-  // ⚠️ **「我们不知道」不是「没事」** —— 端脑从没探活过的叶区（占位记录）就是这一档。
+  // ⚠️ **「我们不知道」不是「没事」** —— 大脑从没探活过的叶区（占位记录）就是这一档。
   unknown: 'bg-muted text-muted-foreground border border-dashed border-muted-foreground',
 };
 
@@ -293,7 +293,7 @@ export const A2UI_CATALOGS: Catalog<ReactCatalogComponent, any>[] = [basicCatalo
  * ⚠️ 语义：data: 开头的行 ⇒ 累积（一个事件可以有多行 data）；
  * : 开头的行 ⇒ 注释 / keepalive，**忽略**；
  * **空行** ⇒ 事件边界；其他行 ⇒ 忽略。
- * ⚠️ 空白行按 trim() === '' 判边界（端脑发 \n\n，CRLF 环境很常见）。
+ * ⚠️ 空白行按 trim() === '' 判边界（大脑发 \n\n，CRLF 环境很常见）。
  */
 export class SseDecoder {
   private buffer = '';
@@ -395,7 +395,7 @@ function messageParts(json: unknown): MessagePart[] {
  * ⚠️ 路径是 result.status.message.parts[] 里 kind === "data" 的那些 part。
  * ⚠️ **外面那层 result 不能省** —— 少了它整个事件会被**静默丢弃**。
  *
- * ⚠️ 官方 v1.0 要求 parts[].data 是**对象**；端脑若发字符串
+ * ⚠️ 官方 v1.0 要求 parts[].data 是**对象**；大脑若发字符串
  * ⇒ ⇒ **不能静默跳过**（那会让界面「什么都没有」且不报错）
  * ⇒ ⇒ 这里尽力解析，并**报出来**。
  */
@@ -431,7 +431,7 @@ export function isA2uiMessage(value: unknown): value is A2uiMessage {
 /**
  * 从一个 A2A 事件里挖出**纯文本**回复。
  *
- * ⚠️ 端脑在「这次请求没有可渲染的视图」时会回一段纯文本
+ * ⚠️ 大脑在「这次请求没有可渲染的视图」时会回一段纯文本
  * ⇒ ⇒ 桌面端得把它显示出来 —— 否则用户看到的是一个**空面板**，
  * 分不清是「没数据」还是「出错了」。
  */
@@ -520,10 +520,10 @@ export function buildRendererCapabilities(
  *
  * ## 判据：除 Column / Text 之外没有别的组件
  *
- * 端脑把「没有内容」画成一个**只有文字的 surface**
+ * 大脑把「没有内容」画成一个**只有文字的 surface**
  * ⇒ 「有没有内容」这件事**在结构上就是可判的**。
  *
- * ⚠️ **规则反过来写**（除布局与文字之外的都是内容）⇒ 端脑加一种新组件时，
+ * ⚠️ **规则反过来写**（除布局与文字之外的都是内容）⇒ 大脑加一种新组件时，
  * 客户端**不会**把一张有内容的界面说成空的。
  */
 export function isStructurallyEmptySurface(surface: A2uiSurface | null | undefined): boolean {
@@ -546,7 +546,7 @@ export function hasRenderableContent(surface: A2uiSurface | null | undefined): b
  * 面里**客户端不认识**的组件。
  *
  * ⚠️ 官方 SDK 对未知类型**不画**（也不抛）⇒ ⇒ 客户端自己补一个占位
- * ⇒ ⇒ 「端脑加了新组件」不会变成「用户看到一块空白」。
+ * ⇒ ⇒ 「大脑加了新组件」不会变成「用户看到一块空白」。
  */
 export function unknownComponentsOf(
   surface: A2uiSurface | null | undefined,
@@ -593,7 +593,7 @@ export function buildA2uiSurface(events: readonly unknown[]): {
  * 把 v1.0 消息**原样**喂给官方处理器 ⇒ 第一块 surface。
  *
  * ⚠️ **零翻译**：不碰目录键、不碰载荷形状、不碰组件 id
- * ⇒ ⇒ 端脑不合规 ⇒ 就是官方 SDK 拒 ⇒ 客户端**如实报出来**。
+ * ⇒ ⇒ 大脑不合规 ⇒ 就是官方 SDK 拒 ⇒ 客户端**如实报出来**。
  */
 export function surfaceFromMessages(
   messages: readonly A2uiMessage[],
@@ -618,7 +618,7 @@ export function surfaceFromMessages(
  * 这个 id 合不合法（UAX #31）—— **判据用**，不是翻译。
  *
  * ⚠️ 官方 SDK 对 v1.0 目录**强制**这条（TS 与 Dart 同规则）
- * ⇒ ⇒ 端脑发的 id 不合法 ⇒ **整条消息被拒** ⇒ ⇒ 界面上一个面都没有。
+ * ⇒ ⇒ 大脑发的 id 不合法 ⇒ **整条消息被拒** ⇒ ⇒ 界面上一个面都没有。
  */
 export function isValidComponentId(id: string): boolean {
   return isValidUax31Identifier(id);

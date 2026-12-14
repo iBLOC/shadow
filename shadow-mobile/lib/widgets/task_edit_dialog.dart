@@ -6,7 +6,7 @@ import '../services/error_reporter.dart';
 
 /// 任务编辑弹窗。
 ///
-/// 端脑的任务**不是所有字段都能改**，这个弹窗只开放它真能持久化的：
+/// 大脑的任务**不是所有字段都能改**，这个弹窗只开放它真能持久化的：
 /// - **标题 / 状态 / 优先级 / 截止时间** → `POST /api/encephalon/tasks/{id}/update`
 ///   （2026-11-09 新增 ⇒ ⇒ 以前只能改状态 ⇒ ⇒ 「对话里能改标题、界面上
 ///   改不了」那张面今天补上 ⇒ ⇒ 且**服务端与对话面同一个落库函数**）；
@@ -14,7 +14,7 @@ import '../services/error_reporter.dart';
 ///
 /// （以前这个弹窗开放的是「状态 + 标签」，那是海马体方言的形状 ——
 /// 海马体的 `TaskRecord` 没有 title / description / priority 列，upsert
-/// 会直接丢弃它们。端脑这边换成了「真的存得住」的那一组字段。）
+/// 会直接丢弃它们。大脑这边换成了「真的存得住」的那一组字段。）
 class TaskEditDialog extends ConsumerStatefulWidget {
   final TaskInfo task;
   const TaskEditDialog({super.key, required this.task});
@@ -31,7 +31,7 @@ class _TaskEditDialogState extends ConsumerState<TaskEditDialog> {
   bool _isSubmitting = false;
   String? _errorMessage;
 
-  /// 端脑 `TaskStatus` 的线上取值（serde 变体名，PascalCase）。
+  /// 大脑 `TaskStatus` 的线上取值（serde 变体名，PascalCase）。
   ///
   /// 发小写会被 serde 直接拒掉（400）。
   static const _statuses = [
@@ -46,12 +46,12 @@ class _TaskEditDialogState extends ConsumerState<TaskEditDialog> {
   void initState() {
     super.initState();
     // 看板用的是 UI 列 id（backlog / in-progress / done ...），
-    // 下拉框列的是端脑的状态，先换算再作为初值，否则 Dropdown 会因为
+    // 下拉框列的是大脑的状态，先换算再作为初值，否则 Dropdown 会因为
     // 找不到匹配的 item 直接断言失败。
     _status = serverStatusOf(widget.task.status);
     _title = widget.task.title;
     _titleController.text = _title;
-    // 端脑回的是 serde 变体名（`High`），下拉框列的是小写（`high`）
+    // 大脑回的是 serde 变体名（`High`），下拉框列的是小写（`high`）
     // ⇒ ⇒ 先换算，否则 Dropdown 会因为找不到匹配的 item 断言失败。
     _priority = widget.task.priority.toLowerCase();
   }
@@ -68,7 +68,7 @@ class _TaskEditDialogState extends ConsumerState<TaskEditDialog> {
       _errorMessage = null;
     });
     try {
-      // ⚠️ **一次请求改多个字段** ⇒ ⇒ 端脑那边「先全部解析、后动库」
+      // ⚠️ **一次请求改多个字段** ⇒ ⇒ 大脑那边「先全部解析、后动库」
       // ⇒ ⇒ 有一个字段认不得 ⇒ ⇒ **一个字节都不改**（不是半改）。
       await ref.read(tasksNotifierProvider.notifier).updateTask(
             widget.task.id,
@@ -141,7 +141,7 @@ class _TaskEditDialogState extends ConsumerState<TaskEditDialog> {
                   .map(
                     (s) => DropdownMenuItem(
                       value: s,
-                      // 显示本地化文案，value 仍是端脑认得的 serde 变体名。
+                      // 显示本地化文案，value 仍是大脑认得的 serde 变体名。
                       child: Text(localizedServerStatus(l10n, s)),
                     ),
                   )

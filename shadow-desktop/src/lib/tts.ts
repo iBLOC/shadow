@@ -6,11 +6,11 @@ import { probeDeviceAudio } from './deviceAudio';
  *
  * 架构 (synapse-first + multi-engine fallback):
  *
- * 1. **主路径** — OpenAI 兼容 `/v1/audio/speech` (端脑 → neuron TTS 模型)
+ * 1. **主路径** — OpenAI 兼容 `/v1/audio/speech` (大脑 → neuron TTS 模型)
  * 2. **Fallback 路径 (兜底)** — W3C Web Speech API (`window.speechSynthesis`)
  *    仅当 temporal lobe (Agent) 未配置 TTS 模型时启用:
- *    - 端脑 返回 `STRUCT_ERROR|5030|...` (LLM_NOT_REGISTERED)
- *    - 端脑 返回 404 (TTS capability not registered)
+ *    - 大脑 返回 `STRUCT_ERROR|5030|...` (LLM_NOT_REGISTERED)
+ *    - 大脑 返回 404 (TTS capability not registered)
  *    - 检测到 STRUCT_ERROR 字符串
  *    其他错误 (网络失败、超时、401/500) 不降级，保留上层错误处理逻辑。
  *
@@ -20,7 +20,7 @@ import { probeDeviceAudio } from './deviceAudio';
  * 返回内容。
  *
  * ⚠️ 2026-11-23：**陪伴模式 (WebRTC / Companion Mode) 那一块整个拆了**
- * ⇒ ⇒ 那一页挂的是端脑**没有**的 `/api/sessions/{id}/ws` ⇒ ⇒ 死的 ⇒ ⇒
+ * ⇒ ⇒ 那一页挂的是大脑**没有**的 `/api/sessions/{id}/ws` ⇒ ⇒ 死的 ⇒ ⇒
  * ⇒ ⇒ 桌面端的语音现在是 **HTTP 闭环**（客户端录一段 → voice/transcribe →
  * ⇒ ⇒ AG-UI 送出去）⇒ ⇒ ⇒ **朗读这一套服务现在覆盖全部语音面**。
  *
@@ -29,13 +29,13 @@ import { probeDeviceAudio } from './deviceAudio';
 
 export interface TtsOptions {
   /**
-   * Voice id —— **不给就不递**（2026-11-21 音色刀）：端脑 voice 面按
+   * Voice id —— **不给就不递**（2026-11-21 音色刀）：大脑 voice 面按
    * 「显式 → 大脑面继承的 tts_voice → 族默认」解析 ⇒ ⇒ 写死 'alloy'
    * 会把用户在能力页选的音色整个吞掉。
    */
   voice?: string;
   /**
-   * TTS model —— **不给就不递**：端脑按 tts 档的分档默认（→ 叶区覆盖）
+   * TTS model —— **不给就不递**：大脑按 tts 档的分档默认（→ 叶区覆盖）
    * 解析。旧版写死 'tts-1' ⇒ 本地注册表永远没有它 ⇒ 每次都降级
    * Web Speech（「tts-1 默认误伤」那一族）。
    */
@@ -47,7 +47,7 @@ export interface TtsOptions {
   lang?: string;
   /**
    * 启用 Web Speech API fallback (默认 true)。仅当 temporal lobe agent
-   * 没有配置 TTS 模型时 (端脑返回 5030/404) 自动降级。
+   * 没有配置 TTS 模型时 (大脑返回 5030/404) 自动降级。
    * 设为 false 可以强制只在主路径播放。
    */
   allowFallback?: boolean;
@@ -83,7 +83,7 @@ export interface TtsSpeakResult {
 }
 
 const DEFAULT_OPTIONS: Required<TtsOptions> = {
-  // ⚠️ **空 = 不递**（2026-11-21）—— 模型与音色都让端脑按配置解析
+  // ⚠️ **空 = 不递**（2026-11-21）—— 模型与音色都让大脑按配置解析
   // （分档默认 → 继承的 tts_voice → 族默认）。写死任何一枚都是替用户
   // 做主（旧版 'tts-1'/'alloy' 两枚默认各自误伤过一族）。
   voice: '',
@@ -147,13 +147,13 @@ function pickWebSpeechVoice(lang: string): SpeechSynthesisVoice | null {
  * 是否因为 "temporal lobe 没配置 TTS 模型" 而失败 — 这种情况下应降级到
  * Web Speech API。判定规则:
  * - HTTP 404: TTS 能力未注册
- * - HTTP 503: 服务不可用 (端脑 LLM 未配置也走 503)
+ * - HTTP 503: 服务不可用 (大脑 LLM 未配置也走 503)
  * - 错误消息包含 STRUCT_ERROR|5030| 或 NoRegisteredModel
  */
 function isModelNotRegisteredError(err: unknown): boolean {
   if (!(err instanceof Error)) return false;
   const msg = err.message;
-  // STRUCT_ERROR 字符串前缀 — 端脑的统一错误格式
+  // STRUCT_ERROR 字符串前缀 — 大脑的统一错误格式
   if (msg.includes('STRUCT_ERROR|5030|')) return true;
   if (msg.includes('STRUCT_ERROR|5020|')) return true;
   if (msg.includes('STRUCT_ERROR|5031|')) return true;
@@ -172,7 +172,7 @@ function isModelNotRegisteredError(err: unknown): boolean {
  * 动」刀）—— neuron 的内存账本真拒的两族：
  * - llm 调度器排队拒：`model_too_large`（`needs ~13.1 GB … exceeds the
  *   scheduler memory budget …`）；
- * - TTS/ASR 注册/加载拒：`InsufficientResources`（端脑已人话化成
+ * - TTS/ASR 注册/加载拒：`InsufficientResources`（大脑已人话化成
  *   「本机内存装不下这个模型…」）。
  *
  * ⚠️ **这一族与「没配模型」不同**（降级的**名字**也不同）：没配 ⇒ 系统
@@ -190,8 +190,8 @@ function isModelTooLargeError(err: unknown): boolean {
 }
 
 /**
- * **端脑回包里的「人话」错误消息**（`{"error":{"message":…}}`）—— 解不开
- * ⇒ null（调用方回落原样摘录）。端脑那一面把 neuron 的
+ * **大脑回包里的「人话」错误消息**（`{"error":{"message":…}}`）—— 解不开
+ * ⇒ null（调用方回落原样摘录）。大脑那一面把 neuron 的
  * `InsufficientResources` 已人话化 ⇒ 通知要的是那一句，不是整坨 JSON。
  */
 function humanizedErrorMessage(err: unknown): string | null {
@@ -306,14 +306,14 @@ export const ttsService = {
       const key = cacheKey(text, opts);
       let url = audioCache.get(key);
       if (!url) {
-        // ⚠️ **走端脑 voice 门面**（2026-11-21 订正）—— 旧版打的是
+        // ⚠️ **走大脑 voice 门面**（2026-11-21 订正）—— 旧版打的是
         // neuron 的 `/v1/audio/speech`（**本地引擎-only**）⇒ ⇒ 配置的
         // tts 默认模型、云腿、音色继承**整条被绕过**（失败长得像成功：
         // 界面配了云 TTS，出声却永远走 Web Speech 降级）。
         // 门面与移动端 tts_engine 同一条：显式 → 叶区覆盖 → 分档默认；
         // 音色：显式 → 大脑面继承 → 族默认。
         // ⚠️ lobe='temporal' —— 朗读是颞叶的 conversation 技能，带上它
-        // 叶区级 tts 覆盖才生效（端脑没有「会话→叶区」映射，不递就丢）。
+        // 叶区级 tts 覆盖才生效（大脑没有「会话→叶区」映射，不递就丢）。
         const blob = await encephalonClient.synthesizeSpeech(
           text,
           opts.voice || undefined,
@@ -346,7 +346,7 @@ export const ttsService = {
         throw openaiErr;
       }
       if (isTooLarge) {
-        // ⚠️ **降级要有名字** —— 原话（端脑已人话化）带出去，界面挂
+        // ⚠️ **降级要有名字** —— 原话（大脑已人话化）带出去，界面挂
         // 「已改用系统语音」那一行；console 留真因（取证）。
         downgradedReason =
           humanizedErrorMessage(openaiErr) ??

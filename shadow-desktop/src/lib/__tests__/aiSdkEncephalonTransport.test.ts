@@ -50,7 +50,7 @@ describe('encephalon StreamEvent → AI SDK wire chunks', () => {
   });
 
   it('normalizes args that arrive as JSON **text** (the wire shape)', () => {
-    // ⚠️ 端脑的 `ToolCall.args` 是 `String` ⇒ 线上 `args` 是一段 JSON 文本，
+    // ⚠️ 大脑的 `ToolCall.args` 是 `String` ⇒ 线上 `args` 是一段 JSON 文本，
     // 不是对象。直接用 `event.args` 的话：`input` 会是一段**字符串**
     // （工具拿到的参数全是空的），`inputTextDelta` 还会**双重编码**。
     const chunks = translateEvent({

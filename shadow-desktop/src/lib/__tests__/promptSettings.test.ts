@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// 桌面的对话**一律**走端脑（Tauri 与 Web 同一条链路）：会话创建 +
+// 桌面的对话**一律**走大脑（Tauri 与 Web 同一条链路）：会话创建 +
 // `/shadow/v1/conversations/{id}/messages:stream`。
-// 人设提示词随会话创建送出去，端脑记进会话记录。
+// 人设提示词随会话创建送出去，大脑记进会话记录。
 //
 // 这些用例同时是「不许退回直连 neuron」的反向验证：Tauri 环境下
-// 断言请求打的是端脑的路径，且 `neuron_infer` 一次都没被调用。
+// 断言请求打的是大脑的路径，且 `neuron_infer` 一次都没被调用。
 const { invokeMock } = vi.hoisted(() => ({ invokeMock: vi.fn() }));
 
 vi.mock('@tauri-apps/api/core', () => ({
@@ -152,7 +152,7 @@ describe('system prompt wiring', () => {
       expect(url).not.toContain('/v1/chat/completions');
       // ⚠️⚠️ **允许一次「取凭据」的 invoke** —— SSE 这条路由在 shadow 门后面，
       // 而桌面端**递不出 shadow key**（宿主没生成过那把钥匙）⇒ ⇒ 它得问宿主
-      // 要 admin token（`get_admin_token`）⇒ ⇒ 否则端脑一把门关上，对话就 401。
+      // 要 admin token（`get_admin_token`）⇒ ⇒ 否则大脑一把门关上，对话就 401。
       //
       // ⇒ 断言钉的是「**对话不许走 Tauri 命令**」（不许有别的 invoke），
       // **不是**「一次 invoke 都不许有」—— 那是**机制**，不是**意图**。

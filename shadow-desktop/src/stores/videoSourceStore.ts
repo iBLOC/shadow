@@ -28,11 +28,11 @@ interface VideoSourceState {
 }
 
 /**
- * 把本地目录**推**给端脑。
+ * 把本地目录**推**给大脑。
  *
  * ⚠️ **失败不许被吞** —— 以前这里是 `.catch(() => {})` ⇒ ⇒ PUT 失败（401 / 422 / 网络）
  * ⇒ ⇒ 界面**照样**说「已同步」（`VideoSourcesCard` 的徽章看的就是 `sync === 'idle'`）
- * ⇒ ⇒ **失败长得像成功**（界面与端脑说的不是一回事）⇒ ⇒ 现在把 Promise **交回去**
+ * ⇒ ⇒ **失败长得像成功**（界面与大脑说的不是一回事）⇒ ⇒ 现在把 Promise **交回去**
  * ⇒ ⇒ 由调用方按成败把 `sync` 置成 `'stale'` ⇒ ⇒ 徽章变「未同步」。
  */
 async function pushToEncephalon(
@@ -48,19 +48,19 @@ async function pushToEncephalon(
     // 之后就是 `encephalonVersion`）⇒ ⇒ 以前这里发的是 `cortexVersion`
     // ⇒ ⇒ 服务端反序列化**整个 `device` 块失败** ⇒ ⇒ 整个 PUT bodies 被拒
     // （422）⇒ ⇒ 而**当时**下面的 `.catch(() => {})` 把错误吞了 ⇒ ⇒ **失败长得像成功**
-    // （界面说「已与端脑同步」，其实一条都没写进去）⇒ ⇒ **那个吞异常的写法已经删掉**：
+    // （界面说「已与大脑同步」，其实一条都没写进去）⇒ ⇒ **那个吞异常的写法已经删掉**：
     // ⇒ ⇒ 现在 PUT 失败会把 `sync` 置成 `'stale'` ⇒ ⇒ 徽章如实说「未同步」。
     device: { platform: 'web', hostname: location?.hostname ?? 'browser', encephalonVersion: 'unknown' },
   };
   // ⚠️ **UI 仍然乐观**（本地目录先变），但**成败必须回到 store** ⇒ ⇒
-  // ⇒ 不许在这里吞错误（吞掉＝界面说「已同步」而端脑一条都没收到）。
+  // ⇒ 不许在这里吞错误（吞掉＝界面说「已同步」而大脑一条都没收到）。
   await encephalonClient.putVideoSources(snapshot, '*');
 }
 
 /**
- * 推给端脑，并把**成败**写回 `sync`。
+ * 推给大脑，并把**成败**写回 `sync`。
  *
- * ⚠️ **失败 ⇒ ⇒ `sync = 'stale'`**（本地有、端脑没有）⇒ ⇒ `VideoSourcesCard`
+ * ⚠️ **失败 ⇒ ⇒ `sync = 'stale'`**（本地有、大脑没有）⇒ ⇒ `VideoSourcesCard`
  * 的徽章从「已同步」变成「未同步」⇒ ⇒ **界面不再说谎**；成功 ⇒ ⇒ `'idle'` ＋ 时间戳。
  */
 function pushAndReport(

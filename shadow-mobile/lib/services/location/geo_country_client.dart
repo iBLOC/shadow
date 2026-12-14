@@ -2,7 +2,7 @@ import 'dart:ui' show PlatformDispatcher;
 
 import '../encephalon/encephalon_client.dart';
 
-/// 一次判定的**依据**（端脑答的形状，逐字段落下来）。
+/// 一次判定的**依据**（大脑答的形状，逐字段落下来）。
 class GeoEvidence {
   /// `coordinate`（坐标）／`timezone`（时区）／`locale`（区域码）。
   final String source;
@@ -51,7 +51,7 @@ class GeoCountryResult {
   /// 数据来源与许可（公共领域 ⇒ ⇒ 无署名义务，但我们仍然署名）。
   final String attribution;
 
-  /// 是否**离线可得**（这一族判定永远是 true：边界表编译进端脑产物）。
+  /// 是否**离线可得**（这一族判定永远是 true：边界表编译进大脑产物）。
   final bool offline;
 
   const GeoCountryResult({
@@ -98,7 +98,7 @@ class GeoCountryResult {
 
 /// 判定这一跳失败 —— **带真因**。
 ///
-/// ⚠️ **不许静默降级**：问端脑失败就是失败 ⇒ ⇒ 调用方拿到的是「问不到」，
+/// ⚠️ **不许静默降级**：问大脑失败就是失败 ⇒ ⇒ 调用方拿到的是「问不到」，
 /// 而不是「判定为空」⇒ ⇒ 否则界面会把「没问成」画成「没判定出来」。
 class GeoCountryException implements Exception {
   final String message;
@@ -112,13 +112,13 @@ class GeoCountryException implements Exception {
 
 /// **国家归属** —— 移动端这一侧的取数口。
 ///
-/// ⚠️ **为什么走端脑**：边界表编译进**端脑产物**（数据集与判定算子都在大脑侧）
+/// ⚠️ **为什么走大脑**：边界表编译进**大脑产物**（数据集与判定算子都在大脑侧）
 /// ⇒ ⇒ 移动端**不内置**那份表 ⇒ ⇒ 也不许在 Dart 侧另写一份判定 ⇒ ⇒
-/// 移动端只**问端脑**。
+/// 移动端只**问大脑**。
 class GeoCountryClient {
   final EncephalonClient _client;
 
-  /// ⚠️ 默认用**全局那一个**端脑客户端（`defaultEncephalonClient`）
+  /// ⚠️ 默认用**全局那一个**大脑客户端（`defaultEncephalonClient`）
   /// ⇒ ⇒ 注入是为了单测与多实例场景，不是为了另起一条链路。
   GeoCountryClient([EncephalonClient? client])
     : _client = client ?? defaultEncephalonClient;
@@ -144,10 +144,10 @@ class GeoCountryClient {
   String? deviceRegion() => PlatformDispatcher.instance.locale.countryCode;
 
   /// **弱信号**：只用设备的**格式区域**（locale 的区域码）⇒ ⇒ **零权限**、
-  /// **零定位**、**不联网**（除了问端脑这一跳）。
+  /// **零定位**、**不联网**（除了问大脑这一跳）。
   ///
   /// ⚠️ 这一格的结果**一定是 `low`** —— 区域码是「界面／格式用哪个国家」，
-  /// **不是**「人在哪个国家」⇒ ⇒ 端脑的依据里会写明这一点 ⇒ ⇒ 不许把它
+  /// **不是**「人在哪个国家」⇒ ⇒ 大脑的依据里会写明这一点 ⇒ ⇒ 不许把它
   /// 当成「用户在 X 国」对外说。
   Future<GeoCountryResult> countryForDeviceLocale() async {
     final region = deviceRegion();
@@ -163,7 +163,7 @@ class GeoCountryClient {
   /// **弱信号**：只用 **IANA 时区名**（如 `Asia/Shanghai`）⇒ ⇒ **零权限**。
   ///
   /// ⚠️ 时区**也是弱信号** —— 一个时区跨多个国家（`America/Chicago`）⇒ ⇒
-  /// 端脑只会在**该时区唯一对应一国**时给出结论，且置信度**低**。
+  /// 大脑只会在**该时区唯一对应一国**时给出结论，且置信度**低**。
   Future<GeoCountryResult> countryForTimeZone(String timeZone) async {
     if (timeZone.isEmpty) {
       throw const GeoCountryException('时区名为空 ⇒ ⇒ 判不了');

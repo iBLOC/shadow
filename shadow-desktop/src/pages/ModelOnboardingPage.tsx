@@ -13,10 +13,10 @@ import { Button } from '../components/ui/button';
 /**
  * ⚠️ **两张面，两个 base —— 现在由 lib/modelConfigProbe.ts 自己拥有。**
  *
- * * **端脑面** ⇒ /models/providers（云供应商）；
+ * * **脑面** ⇒ /models/providers（云供应商）；
  * * **neuron 面** ⇒ /v1/models（**本地**模型）。
  *
- * ⚠️⚠️ 以前两发都打端脑面 ⇒ ⇒ 端脑面上**没有** /v1/models ⇒ ⇒ 恒 404
+ * ⚠️⚠️ 以前两发都打脑面 ⇒ ⇒ 脑面上**没有** /v1/models ⇒ ⇒ 恒 404
  * ⇒ ⇒ hasLocal **一直**是 false ⇒ ⇒ ⇒ **本地明明装了模型的用户，
  * 也会被这一页说成「没配模型」**（失败长得像成功）。
  *
@@ -42,7 +42,7 @@ export function ModelOnboardingPage() {
 
   useEffect(() => {
     const check = async () => {
-      // ⚠️ `/models/providers` 在端脑那边**正在被放到 admin 门后面**
+      // ⚠️ `/models/providers` 在大脑那边**正在被放到 admin 门后面**
       // ⇒ 这一发**必须带钥匙**，否则 ⇒ 401 ⇒ ⇒ **问不到** ⇒ ⇒
       // ⇒ ⇒ **不能**当成「没配」（否则用户明明配好了却被说成没配）
       // ⇒ ⇒ ⇒ 为什么用专门模块：判定逻辑**不在这里写** ⇒ ⇒ 在
@@ -60,7 +60,7 @@ export function ModelOnboardingPage() {
   useEffect(() => {
     // ⚠️ **只有「确认配好了」才放人走**（`configured`）。
     // ⚠️ `unknown`（问不到）⇒ **不放也不拒** ⇒ ⇒ 这一页会如实说
-    // ⇒ ⇒ 「问不到端脑的模型配置」，而不是断言「你没配模型」。
+    // ⇒ ⇒ 「问不到大脑的模型配置」，而不是断言「你没配模型」。
     if (!result.isChecking && result.state === 'configured') {
       navigate('/', { replace: true });
     }
@@ -82,10 +82,10 @@ export function ModelOnboardingPage() {
   }
 
   // ⚠️⚠️ **「问不到」不是「没配」** ⇒ ⇒ 这一页**必须说真话**：
-  // ⇒ ⇒ 门关着（401）/ 端脑没起 ⇒ ⇒ **都不是「你没配模型」**
+  // ⇒ ⇒ 门关着（401）/ 大脑没起 ⇒ ⇒ **都不是「你没配模型」**
   // ⇒ ⇒ ⇒ 所以这里显示的是「问不到」，不是「配置你的第一个模型」。
   // ⇒ ⇒ ⇒ 否则用户会去**重复配置已经配好的东西** ⇒ ⇒ 而真正的原因
-  // ⇒ ⇒ ⇒ （门关着 / 端脑没起）**一个字都没人告诉他**。
+  // ⇒ ⇒ ⇒ （门关着 / 大脑没起）**一个字都没人告诉他**。
   if (result.state === 'unknown') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background p-6">

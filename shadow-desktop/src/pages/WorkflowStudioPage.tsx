@@ -1,6 +1,6 @@
 // 顶叶 Workflow Studio — 工作流编排画布。
 //
-// ⚠️ **canonical 是端脑**（2026-11-27 这一刀）：节点种类与参数**由端脑导出**
+// ⚠️ **canonical 是大脑**（2026-11-27 这一刀）：节点种类与参数**由大脑导出**
 //   （GET /api/flows/schema）⇒ ⇒ 客户端**不许**另抄一份 kind 清单。
 //
 //   ⚠️ **以前这页抄错了**（这一刀撞出来的事实）：它抄的是 **parietal 那一族**
@@ -13,8 +13,8 @@
 // 设计哲学（与拒 qiankun 同源）：
 // - 零第三方画布依赖（不用 reactflow/dagre，~150KB）——自研
 //   pointer-event 拖拽 + SVG 连线，v1 够用且完全可控。
-// - **真相源只有一处**：kind 与参数从端脑读 ⇒ ⇒ 端脑加一种节点，这里自动多一个按钮。
-// - localStorage 只当**草稿缓存**（离线也能改）⇒ ⇒ 真图存在端脑（POST /api/flows）。
+// - **真相源只有一处**：kind 与参数从大脑读 ⇒ ⇒ 大脑加一种节点，这里自动多一个按钮。
+// - localStorage 只当**草稿缓存**（离线也能改）⇒ ⇒ 真图存在大脑（POST /api/flows）。
 // - 连线规则：单向；环会在存之前被客户端 DFS 拦下。
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -35,7 +35,7 @@ import {
 
 interface EditorNode {
   id: string
-  /** **canonical 的 kind 名**（端脑给的，逐字照抄）。 */
+  /** **canonical 的 kind 名**（大脑给的，逐字照抄）。 */
   kind: string
   x: number
   y: number
@@ -65,7 +65,7 @@ interface EditorEdge {
 const NODE_W = 176
 const NODE_H = 64
 
-/** 节点卡片的颜色 —— 按 kind 名散列（**不按一份硬编码表** ⇒ ⇒ 端脑加一种节点也有颜色）。 */
+/** 节点卡片的颜色 —— 按 kind 名散列（**不按一份硬编码表** ⇒ ⇒ 大脑加一种节点也有颜色）。 */
 const KIND_PALETTE = [
   'border-blue-500/60 bg-blue-500/10',
   'border-amber-500/60 bg-amber-500/10',
@@ -93,8 +93,8 @@ function newFlowId(): string {
 }
 
 /**
- * 一种节点**新建时**的默认配置（照着端脑给的目录填）。
- * ⚠️ **可选的数字不许预填 0** —— 端脑那侧 `timeout_ms: Option<u64>`，
+ * 一种节点**新建时**的默认配置（照着大脑给的目录填）。
+ * ⚠️ **可选的数字不许预填 0** —— 大脑那侧 `timeout_ms: Option<u64>`，
  *   「键缺席」与「键存在且为 0」是**两格**（⟪build.rs⟫ 把 0 读成 `Some(0)`
  *   ⇒ ⇒ 每次派发**立即超时**）⇒ ⇒ 「用户没填」被说成「用户填了 0」就是
  *   失败长得像成功 ⇒ ⇒ 可选数字**留空**；必填才填 0 让键存在。
@@ -151,7 +151,7 @@ function asText(value: unknown): string {
  */
 function fromText(ty: string, text: string): unknown {
   if (ty === 'number') {
-    // ⚠️ **留空 = 没填 ≠ 0** —— 「键缺席」与「键存在且为 0」在端脑那侧是
+    // ⚠️ **留空 = 没填 ≠ 0** —— 「键缺席」与「键存在且为 0」在大脑那侧是
     //   两格（⟪build.rs⟫ 把 0 读成 `Some(0)` ⇒ ⇒ 立即超时）⇒ ⇒ 清空字段
     //   必须回到「没填」，而不是静默存成 0。
     if (text.trim() === '') return undefined
@@ -408,7 +408,7 @@ export function WorkflowStudioPage() {
   const canvasRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<{ id: string; dx: number; dy: number } | null>(null)
 
-  // ── canonical：节点目录（端脑给的） ──────────────────────────────────
+  // ── canonical：节点目录（大脑给的） ──────────────────────────────────
   const [schema, setSchema] = useState<FlowSchema | null>(null)
   const [schemaError, setSchemaError] = useState<string | null>(null)
   const [droppedKinds, setDroppedKinds] = useState<string[]>([])
@@ -439,7 +439,7 @@ export function WorkflowStudioPage() {
   const draftLoaded = useRef<string | null>(null)
 
   useEffect(() => {
-    // ⚠️ **等目录到位再开草稿** ⇒ ⇒ 否则分不清哪些 kind 端脑还认
+    // ⚠️ **等目录到位再开草稿** ⇒ ⇒ 否则分不清哪些 kind 大脑还认
     //   （老草稿里可能有 parietal 那一族 ⇒ ⇒ 服务端不认）。
     if (!schema) return
     if (draftLoaded.current === storageKey) return
@@ -450,7 +450,7 @@ export function WorkflowStudioPage() {
         const data = JSON.parse(raw)
         // ⚠️ **两族分开**（2026-11-27 第四刀）：
         //   · 「端脑不认」＝ 目录里**压根没有**这一种（老画布抄的那一族）；
-        //   · 「端脑已退役」＝ 目录里**有**，但 available 为假（端脑**有意**
+        //   · 「端脑已退役」＝ 目录里**有**，但 available 为假（大脑**有意**
         //     不提供它 ⇒ ⇒ 画出来必定编不出来）。
         //   ⇒ ⇒ 两者都丢，但**说法必须不一样**（否则用户以为是自己写错了图）。
         const known = new Set(schema.kinds.map((k) => k.kind))
@@ -652,13 +652,13 @@ export function WorkflowStudioPage() {
     [nodes, edges],
   )
 
-  // ── 存到端脑 / 跑一次 ─────────────────────────────────────────────
+  // ── 存到大脑 / 跑一次 ─────────────────────────────────────────────
   // ⚠️ **id 只生成一次**（一次草稿＝一张图 ⇒ ⇒ 重画不动它的身份）。
   const [flowId] = useState<string>(() => newFlowId())
   const [busy, setBusy] = useState(false)
   const [runResult, setRunResult] = useState<string | null>(null)
 
-  /** 存到端脑 —— **真的 POST /api/flows**（作者面不许只存 localStorage）。 */
+  /** 存到大脑 —— **真的 POST /api/flows**（作者面不许只存 localStorage）。 */
   const saveToBrain = useCallback(async (): Promise<boolean> => {
     if (!schema) {
       setError(t('workflowStudio.needSchema'))
@@ -778,10 +778,10 @@ export function WorkflowStudioPage() {
             placeholder={t('workflowStudio.namePlaceholder')}
             data-testid="workflow-name"
           />
-          {/* ⚠️ **只画「可达」的**（2026-11-27 第四刀）—— 端脑把退役的 kind
+          {/* ⚠️ **只画「可达」的**（2026-11-27 第四刀）—— 大脑把退役的 kind
               仍留在目录里（老图仍要能反序列化）⇒ ⇒ 那一格 available 为假
               ⇒ ⇒ 画出来必定编不出来 ⇒ ⇒ 不给按钮。
-              ⚠️ 「缺这一格」当作可达（老端脑没这一格 ⇒ ⇒ 不能因为服务端
+              ⚠️ 「缺这一格」当作可达（旧版大脑没这一格 ⇒ ⇒ 不能因为服务端
               没升级就把整块画布清空）。 */}
           {schema?.kinds.filter((k) => k.available !== false).map((k) => (
             <Button

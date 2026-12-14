@@ -11,7 +11,7 @@ import '../encephalon/encephalon_client.dart';
 /// 落地，开关没人拨过）⇒ 2026-11-07 刀三摘除：工厂现在只有真实存在
 /// 的那几条路。真要加第二种后端，到时再引入配置点（别留空壳）。
 class RepositoryFactory {
-  /// 叶区（agent）的仓储 —— 真相源是**端脑面**（不是前额叶方言）。
+  /// 叶区（agent）的仓储 —— 真相源是**脑面**（不是前额叶方言）。
   static IAgentRepository createAgentRepository(EncephalonClient client) {
     return EncephalonAgentRepository(client: client);
   }

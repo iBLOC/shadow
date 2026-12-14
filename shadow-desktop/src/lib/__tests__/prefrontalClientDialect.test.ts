@@ -1,9 +1,9 @@
 /**
- * 桌面端 `prefrontalClient` 的**方言** —— 「端脑返裸体」这一层的判据。
+ * 桌面端 `prefrontalClient` 的**方言** —— 「大脑返裸体」这一层的判据。
  *
  * ⚠️ 这个 client 说的是 **prefrontal 独立仓**时代的方言（`{success,data}` 信封），
- * 而它今天打的是**端脑**（`lib/platform.ts` 自己写着：`prefrontalUrl()` 其实是
- * 端脑的地址）⇒ ⇒ 端脑那边**一律返裸体**
+ * 而它今天打的是**大脑**（`lib/platform.ts` 自己写着：`prefrontalUrl()` 其实是
+ * 大脑的地址）⇒ ⇒ 大脑那边**一律返裸体**
  * ⇒ ⇒ 只认信封 ⇒ ⇒ `env.success` 是 `undefined` ⇒ ⇒ **每一发都抛错**。
  *
  * ⇒ ⇒ 这里钉两件事：
@@ -42,7 +42,7 @@ vi.mock('../../stores/encephalonStore', () => ({
   },
 }));
 
-/** 端脑的一条**裸体**响应。 */
+/** 大脑的一条**裸体**响应。 */
 function okBody(body: unknown) {
   return {
     ok: true,

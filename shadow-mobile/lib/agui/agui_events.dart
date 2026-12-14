@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import '../services/error_reporter.dart';
 
-/// AG-UI 1.0 的 wire 形状 —— **只认端脑真发的那几种**。
+/// AG-UI 1.0 的 wire 形状 —— **只认大脑真发的那几种**。
 ///
-/// ⚠️ 形状逐字对着端脑 `src/api/shadow/agui.rs` 的翻译表 ⇒ ⇒ 改那边就要改这边
+/// ⚠️ 形状逐字对着大脑 `src/api/shadow/agui.rs` 的翻译表 ⇒ ⇒ 改那边就要改这边
 /// （跨端对账的两份：移动端这里 ＋ 桌面端 `src/lib/agui/types.ts`）⇒ ⇒ 两端
 /// 的「同一份协议」是**两份实现、同一份逐字口径**。
 ///
@@ -15,18 +15,18 @@ import '../services/error_reporter.dart';
 /// `// skip malformed`（**静默跳过**）⇒ ⇒ 这一层**刻意不学它** —— AG-UI 路
 /// 的帧是协议帧，掉一帧就是「回复少了一段」，必须响亮。
 
-/// 端脑发的 CUSTOM 名字（**逐字**对着端脑 `agui.rs` 里那四处 `custom(...)` 调用）。
+/// 大脑发的 CUSTOM 名字（**逐字**对着大脑 `agui.rs` 里那四处 `custom(...)` 调用）。
 class AguiCustomNames {
   const AguiCustomNames._();
 
-  /// lobe 本地工具的结果（**不是** AG-UI 的 TOOL_CALL_RESULT —— 端脑刻意不发那个）。
+  /// lobe 本地工具的结果（**不是** AG-UI 的 TOOL_CALL_RESULT —— 大脑刻意不发那个）。
   static const String toolResult = 'encephalon_tool_result';
   static const String step = 'step';
   static const String route = 'route';
   static const String handoff = 'handoff';
 }
 
-/// 我们真认的那几种（**逐字**对着端脑 `agui.rs` 的翻译表）。
+/// 我们真认的那几种（**逐字**对着大脑 `agui.rs` 的翻译表）。
 const List<String> aguiKnownEventTypes = <String>[
   'RUN_STARTED',
   'TEXT_MESSAGE_START',
@@ -192,7 +192,7 @@ class AguiToolCallState {
   }
 }
 
-/// 端脑发的 CUSTOM（**原样**：不解释、不改写）。
+/// 大脑发的 CUSTOM（**原样**：不解释、不改写）。
 class AguiCustomRecord {
   final String name;
   final Object? value;
@@ -200,7 +200,7 @@ class AguiCustomRecord {
   const AguiCustomRecord({required this.name, required this.value});
 }
 
-/// 端脑发的那种工具结果（**lobe 本地工具**，走 CUSTOM 而不是 TOOL_CALL_RESULT）。
+/// 大脑发的那种工具结果（**lobe 本地工具**，走 CUSTOM 而不是 TOOL_CALL_RESULT）。
 class AguiToolResultRecord {
   final String agent;
   final String name;
@@ -230,7 +230,7 @@ class AguiTurnState {
   /// 工具调用（一次 = 一个 toolCallId）。
   final List<AguiToolCallState> toolCalls;
 
-  /// 失败时端脑的原话（**不改写**）。
+  /// 失败时大脑的原话（**不改写**）。
   final String? error;
 
   /// 1.0 的收口结果（缺省即 success ⇒ ⇒ 没有这一项时是 null）。
@@ -239,10 +239,10 @@ class AguiTurnState {
   /// 不认识的事件类型（规范：忽略，但**出声**）。
   final List<String> unknownEventTypes;
 
-  /// 端脑发的 CUSTOM（工具结果／step／route／handoff）—— **原样收着，不丢**。
+  /// 大脑发的 CUSTOM（工具结果／step／route／handoff）—— **原样收着，不丢**。
   final List<AguiCustomRecord> customs;
 
-  /// 端脑自己的收口状态（`RUN_FINISHED.metadata.encephalonState`）—— 原样带出。
+  /// 大脑自己的收口状态（`RUN_FINISHED.metadata.encephalonState`）—— 原样带出。
   final String? endState;
 
   const AguiTurnState({
@@ -438,9 +438,9 @@ AguiTurnState reduceAguiEvent(AguiTurnState state, AguiEvent event) {
   }
 }
 
-/// 从 CUSTOM 里挑出工具结果 —— **只挑端脑真发的那种名字**（不猜、不编）。
+/// 从 CUSTOM 里挑出工具结果 —— **只挑大脑真发的那种名字**（不猜、不编）。
 ///
-/// ⚠️ 端脑**刻意不发** AG-UI 的 `TOOL_CALL_RESULT`（那要客户端把结果回传上去，
+/// ⚠️ 大脑**刻意不发** AG-UI 的 `TOOL_CALL_RESULT`（那要客户端把结果回传上去，
 /// 与影仓「结果直接落在会话里」的架构不合）⇒ ⇒ 工具结果只走 CUSTOM 这一条路。
 List<AguiToolResultRecord> aguiToolResults(AguiTurnState state) {
   final List<AguiToolResultRecord> out = <AguiToolResultRecord>[];

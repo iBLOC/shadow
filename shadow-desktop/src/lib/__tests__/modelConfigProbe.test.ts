@@ -17,7 +17,7 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
-// ⚠️ 两张面：端脑面（云供应商）/ neuron 面（本地模型）。
+// ⚠️ 两张面：脑面（云供应商）/ neuron 面（本地模型）。
 vi.mock('../platform', () => ({
   // ⚠️⚠️ **故意与 client 的地址不同** —— platform 的 `prefrontalUrl()` 是
   // 「**兜底**的那个地址」（端口 0 ⇒ **不可连**），而这一发现在打的是
@@ -41,7 +41,7 @@ const shadowKeyState = vi.hoisted(() => ({ key: undefined as string | undefined 
 vi.mock('../encephalonClient', () => ({
   encephalonClient: {
     getApiKey: () => shadowKeyState.key,
-    // ⚠️ **地址也取自 client**（这一发与「列表」必须打**同一台**端脑）⇒ ⇒
+    // ⚠️ **地址也取自 client**（这一发与「列表」必须打**同一台**大脑）⇒ ⇒
     // ⚠️ 这里给一个**与 platform 的写死值不同**的地址 ⇒ ⇒ 断言才咬得住。
     getBaseUrl: () => 'http://encephalon.test',
     // ⚠️ **本地那发现在走 readHeaders()**（2026-11-03 门罩整张面 ⇒
@@ -152,7 +152,7 @@ describe('probeCloudProviders —— 「问不到」与「确认空」必须分�
   });
 
   it('⑥ 200 但 body **不是数组** ⇒ known:false（形状不对 ⇒ 不许说「确认空」）', async () => {
-    // ⚠️ 端脑回的是 Json<Vec<ProviderView>>（数组）⇒ ⇒ 拿到别的形状
+    // ⚠️ 大脑回的是 Json<Vec<ProviderView>>（数组）⇒ ⇒ 拿到别的形状
     // ⇒ ⇒ 说明这一发**没问对**（代理的 HTML 错误页 / 版本不匹配）
     // ⇒ ⇒ 归「问不到」⇒ ⇒ 旧写法会把它当成「确认空」⇒ ⇒ 会踢人。
     stubFetch([
@@ -197,7 +197,7 @@ describe('probeCloudProviders —— 读面的凭据集合必须与门形一致�
 
   it('① 有 shadow key ⇒ **两把都递**（admin + shadow）', async () => {
     // ⚠️⚠️ 这一条钉的是**同一个病**：以前这一发**只递 admin**
-    // ⇒ ⇒ 在「独立端脑服务器 + 那台机器配了 shadow key」那个形态上
+    // ⇒ ⇒ 在「独立大脑服务器 + 那台机器配了 shadow key」那个形态上
     // ⇒ ⇒ 读面只剩 shadow 那把 ⇒ ⇒ **列表读得到、探针读不到**
     // ⇒ ⇒ ⇒ 同一个客户端、同一张面，两处给出互相矛盾的说法。
     shadowKeyState.key = 'shadow-key-123';
@@ -275,7 +275,7 @@ describe('probeLocalModels —— 本地那半走大脑那张面', () => {
 
 describe('一张面，一个 base —— 两发必须打同一台端脑', () => {
   it('① 本地那发与云那发打的是**同一个地址**', async () => {
-    // ⚠️⚠️ 这一条钉的是「**一张面**」：两发必须落在同一台端脑 ⇒ ⇒
+    // ⚠️⚠️ 这一条钉的是「**一张面**」：两发必须落在同一台大脑 ⇒ ⇒
     // ⇒ ⇒ 用户改了大脑地址时两发一起改 ⇒ ⇒ 不会「一半新、一半旧」。
     const fetchMock = stubFetch([
       ['/models/providers', { status: 200, body: [] }],
@@ -287,7 +287,7 @@ describe('一张面，一个 base —— 两发必须打同一台端脑', () => 
     expect(urls.length).toBe(2);
     expect(urls[0]).toBe('http://encephalon.test/models/providers');
     expect(urls[1]).toBe('http://encephalon.test/v1/models?engine=llm');
-    // ⇒ ⇒ 两发**同一个 host** ⇒ ⇒ 不是「两台端脑」。
+    // ⇒ ⇒ 两发**同一个 host** ⇒ ⇒ 不是「两台大脑」。
     expect(new Set(urls.map((u) => new URL(u).host)).size).toBe(1);
   });
 

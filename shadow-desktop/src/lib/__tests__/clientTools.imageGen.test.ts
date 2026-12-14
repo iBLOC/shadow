@@ -66,7 +66,7 @@ describe('generate_image（图片生成客户端工具）', () => {
     expect(props.model.type).toBe('string');
     expect(tool.parameters?.required).toEqual(['prompt']);
 
-    // ⚠️ 发给模型的 tools 数组里必须真的有它（toOpenAiTools 是端脑点名的起点）。
+    // ⚠️ 发给模型的 tools 数组里必须真的有它（toOpenAiTools 是大脑点名的起点）。
     const openai = toOpenAiTools(desktopClientTools).find((t) => t.function.name === 'generate_image');
     expect(openai).toBeTruthy();
     const schema = openai!.function.parameters as { required?: string[] };
@@ -86,7 +86,7 @@ describe('generate_image（图片生成客户端工具）', () => {
       images: { b64: string; size: string; mime: string }[];
     };
 
-    // ⚠️ 调的是**端脑门面**（不是绕过去直连供应商/直连 neuron）。
+    // ⚠️ 调的是**大脑门面**（不是绕过去直连供应商/直连 neuron）。
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spy.mock.calls[0][0]).toMatchObject({ prompt: 'a teal eclipse' });
 

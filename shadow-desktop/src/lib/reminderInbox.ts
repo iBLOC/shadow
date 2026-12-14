@@ -1,18 +1,18 @@
 /**
- * 提醒收件箱 —— 桌面端把端脑的提醒**送到用户眼前**的那一段。
+ * 提醒收件箱 —— 桌面端把大脑的提醒**送到用户眼前**的那一段。
  *
  * ## 为什么需要它（2026-11-09 真机取证）
  *
- * 端脑以前**在生产上从不构造**调度器 ⇒ ⇒ 用户在对话里说「提前 10 分钟
- * 提醒我」⇒ ⇒ 端脑把提醒**存进任务库**⇒ ⇒ **永远不响** ⇒ ⇒ 而每一步都
+ * 大脑以前**在生产上从不构造**调度器 ⇒ ⇒ 用户在对话里说「提前 10 分钟
+ * 提醒我」⇒ ⇒ 大脑把提醒**存进任务库**⇒ ⇒ **永远不响** ⇒ ⇒ 而每一步都
  * 成功 ⇒ ⇒ **失败长得像成功**。
  *
- * 现在端脑会响了 ⇒ ⇒ 但**响了没人收到**是同一种失败 ⇒ ⇒ 这一段就是
+ * 现在大脑会响了 ⇒ ⇒ 但**响了没人收到**是同一种失败 ⇒ ⇒ 这一段就是
  * 「收到」那个出口：**轮询 → 送到眼前 → 确认**。
  *
  * ## 为什么是轮询
  *
- * 端脑的 SSE 面是**按对话**的（`/shadow/v1/conversations/{id}/messages:stream`）
+ * 大脑的 SSE 面是**按对话**的（`/shadow/v1/conversations/{id}/messages:stream`）
  * ⇒ ⇒ 那不是广播面 ⇒ ⇒ 「提醒 → 用户眼前」要另开一条通道 ⇒ ⇒ 轮询是
  * 最省事的一条，而且在息屏 / 后台 / 断网恢复之后都成立。
  *
@@ -26,7 +26,7 @@
 import type { ReminderNotification } from './encephalonClient';
 
 export interface ReminderSource {
-  /** 未确认的提醒（端脑的收件箱）。 */
+  /** 未确认的提醒（大脑的收件箱）。 */
   listNotifications(): Promise<ReminderNotification[]>;
   /** 确认（= 「已经送到用户眼前了」）。 */
   ackNotifications(ids: string[]): Promise<void>;
@@ -37,7 +37,7 @@ export interface ReminderPollerOptions {
   /**
    * 真的送到用户眼前了吗？
    *
-   * ⚠️ 返回 `false` ⇒ ⇒ **不确认** ⇒ ⇒ 那条提醒留在端脑的待办里，
+   * ⚠️ 返回 `false` ⇒ ⇒ **不确认** ⇒ ⇒ 那条提醒留在大脑的待办里，
    * 下一个周期再送一次（直到送出去为止）。
    */
   deliver: (n: ReminderNotification) => Promise<boolean> | boolean;
@@ -47,7 +47,7 @@ export interface ReminderPollerOptions {
 }
 
 /**
- * 轮询端脑的提醒 ⇒ ⇒ 逐条送到用户眼前 ⇒ ⇒ 送出去了才确认。
+ * 轮询大脑的提醒 ⇒ ⇒ 逐条送到用户眼前 ⇒ ⇒ 送出去了才确认。
  *
  * @returns 停掉轮询的函数（组件卸载时调用）。
  */

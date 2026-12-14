@@ -7,7 +7,7 @@
  *  **确定性比聪明重要**（同一句话两次必须得到同一个键；
  *  签名错了顶多分组不准，不会错动作）。 */
 
-/** 一条轨迹行 —— 端脑 ingest 端点吃的形状（{tool, ok, at}）。 */
+/** 一条轨迹行 —— 大脑 ingest 端点吃的形状（{tool, ok, at}）。 */
 export interface ToolTrajectoryStep {
   tool: string;
   ok: boolean;

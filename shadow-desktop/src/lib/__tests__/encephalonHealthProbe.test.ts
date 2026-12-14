@@ -15,10 +15,10 @@
  *
  * ## 真机出处
  *
- * 2026-11-23 三星 SM-F946U 上那颗端脑**同时**服务这两条路（实测都 200）：
+ * 2026-11-23 三星 SM-F946U 上那颗大脑**同时**服务这两条路（实测都 200）：
  * `/.well-known/agent.json` 回身份，`/api/encephalon/status` 回
  * `{neuron_reachable:false, actual_models_count:0, available_models:[]}`。
- * ⇒ ⇒ **端脑活着 ≠ 探活路径相同** ⇒ ⇒ 钉住「分支选哪条路」这件事有真机物证。
+ * ⇒ ⇒ **大脑活着 ≠ 探活路径相同** ⇒ ⇒ 钉住「分支选哪条路」这件事有真机物证。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

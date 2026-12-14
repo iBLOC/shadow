@@ -1,14 +1,14 @@
 /**
- * 桌面端对端脑的「归档 / 删除」两个状态 —— 契约测试。
+ * 桌面端对大脑的「归档 / 删除」两个状态 —— 契约测试。
  *
  * ⚠️ 这组钉的是**请求形状**：打哪条路由、带哪把钥匙、默认列不列归档的。
- * 服务端的真行为由端脑那边的**真 HTTP 复验**负责（encephalon 仓
+ * 服务端的真行为由大脑那边的**真 HTTP 复验**负责（encephalon 仓
  * `src/api/shadow/http_tests.rs`：真的 TCP 监听 + 真的 HTTP 客户端）
  * ⇒ ⇒ 两边各钉自己那一半，谁也不替谁吹。
  *
- * ⚠️ 为什么「写门」那两条必须钉：归档/删除**改状态、删数据** ⇒ ⇒ 端脑把
+ * ⚠️ 为什么「写门」那两条必须钉：归档/删除**改状态、删数据** ⇒ ⇒ 大脑把
  * 它们放在**写门（admin token）**后面，而不是读门（影子锁 ∪ admin）
- * ⇒ ⇒ 桌面端递错钥匙 ⇒ 端脑 401 ⇒ ⇒ 界面必须把这句话说出来。
+ * ⇒ ⇒ 桌面端递错钥匙 ⇒ 大脑 401 ⇒ ⇒ 界面必须把这句话说出来。
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -92,7 +92,7 @@ describe('desktop client — conversation archive / delete', () => {
   });
 
   it('carries NO admin token when there is none — the door will say why', async () => {
-    // ⚠️ 宁可不带（端脑回 401 并说清原因）⇒ ⇒ 也不塞一个空的
+    // ⚠️ 宁可不带（大脑回 401 并说清原因）⇒ ⇒ 也不塞一个空的
     // （空串与空串 ct_eq 相等 ⇒ 等于把门骗开）。
     getAdminTokenMock.mockResolvedValue(undefined);
     await client.archiveConversation('c1');

@@ -13,9 +13,9 @@ vi.mock('../../../../lib/tauriSafe', () => ({
  * 「当前是谁」这一块的行为测试。
  *
  * 钉的是**语义**：
- * - 显示的是端脑报出来的身份（人 / 人格 / 设备）与**有效租户**；
+ * - 显示的是大脑报出来的身份（人 / 人格 / 设备）与**有效租户**；
  * - 导出走 **Tauri 命令**（账号密钥不上网络面）；
- * - 导入之后**强制重问端脑** —— 换了人 ⇒ 人格变了 ⇒ 租户也得跟着变；
+ * - 导入之后**强制重问大脑** —— 换了人 ⇒ 人格变了 ⇒ 租户也得跟着变；
  * - 导出失败要**说话**，不能静默。
  *
  * ⚠️ i18n 在测试里返回**键本身**（见 `tests/setup.ts` 的 mock）⇒ 断言
@@ -40,7 +40,7 @@ describe('IdentityPanel', () => {
 
     expect(screen.getByText('principal:alice')).toBeTruthy();
     expect(screen.getByText('device-1')).toBeTruthy();
-    // 人格与租户是**同一个字符串**（端脑报出的人格就是记忆的桶）⇒
+    // 人格与租户是**同一个字符串**（大脑报出的人格就是记忆的桶）⇒
     // 它出现两次（一次在「人格」行，一次在「记忆桶」行）。
     expect(screen.getAllByText('persona-ada')).toHaveLength(2);
   });

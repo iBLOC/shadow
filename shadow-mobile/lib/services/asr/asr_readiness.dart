@@ -5,7 +5,7 @@
 /// ⚠️ 上一刀把「两个出口」补齐了（添加云供应商 / 下载本地模型）⇒ ⇒ 但
 /// **「添加云供应商」那个出口只走了一半**：
 ///
-/// · 真机读数（2026-11-25，mock OpenAI 兼容上游）：端脑的 voice 面
+/// · 真机读数（2026-11-25，mock OpenAI 兼容上游）：大脑的 voice 面
 ///   **有云腿**（`api/voice.rs` 的 `effective_voice_model` ⇒
 ///   `provider_for_model` ⇒ 代理云端）⇒ ⇒ **云 ASR 是真的**。
 /// · 但云腿要**先解析出一个 id**（显式 model → 叶区覆盖 → **全局 asr 档**）
@@ -29,12 +29,12 @@
 /// ⇒ ⇒ 两端不许各说各话。
 library;
 
-/// **能力档**（端脑的 `Capability` 词表）。
+/// **能力档**（大脑的 `Capability` 词表）。
 const String asrCapability = 'asr';
 
 /// **这台大脑的 asr 档现在是什么状态**。
 enum AsrTierState {
-  /// **指着一枚云模型** —— 云腿会命中它（端脑先查云供应商模型表）。
+  /// **指着一枚云模型** —— 云腿会命中它（大脑先查云供应商模型表）。
   cloud,
 
   /// **指着一枚本地引擎** —— 要那枚引擎**已注册**才跑得起来。
@@ -71,7 +71,7 @@ class AsrReadiness {
 /// ⚠️ **云模型怎么认** —— 靠**供应商目录**里那枚 id 属于**云供应商**
 /// ⇒ ⇒ 内置 neuron 目录的本地 id（`whisper-base` 那一套）**不算**云。
 ///
-/// ⚠️ **这是「端脑那套分流」的同一判据** —— 端脑的
+/// ⚠️ **这是「大脑那套分流」的同一判据** —— 大脑的
 /// `provider_for_model` 只在**云供应商**里找（内置条目不在存储里）⇒ ⇒
 /// 客户端必须用**同一个口径**判 ⇒ ⇒ 不许自己另造一套。
 AsrTierState asrTierStateOf(String? modelId, List<String> cloudModelIds) {

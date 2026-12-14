@@ -4,7 +4,7 @@ import { ProvidersPage } from '../ProvidersPage';
 import { encephalonClient } from '../../lib/encephalonClient';
 
 /**
- * ⚠️ **模型清单的来源**（2026-11-16）—— 端脑在「上游压根没有「模型列表」
+ * ⚠️ **模型清单的来源**（2026-11-16）—— 大脑在「上游压根没有「模型列表」
  * 这个接口」时会顶上**按官方文档预设的清单** ⇒ ⇒ 界面必须说清那份
  * **不是实时拉的** ⇒ ⇒ 否则「失败长得像成功」。
  */

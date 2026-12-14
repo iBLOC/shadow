@@ -34,7 +34,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** 一条成功的工具调用（形状与端脑下发的同构）。 */
+/** 一条成功的工具调用（形状与大脑下发的同构）。 */
 function videoCall(result: unknown): ToolCallMessage {
   return {
     id: 'c1',

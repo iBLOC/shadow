@@ -4,8 +4,8 @@
  *
  * ## 这一格为什么之前没人钉
  *
- * ⚠️ 端脑那侧第三刀钉死了「真 HTTP ＋ 真 SSE ⇒ 流里真有一条 activity」
- * ⇒ ⇒ 但那格量的是「**端脑真的吐了面**」
+ * ⚠️ 大脑那侧第三刀钉死了「真 HTTP ＋ 真 SSE ⇒ 流里真有一条 activity」
+ * ⇒ ⇒ 但那格量的是「**大脑真的吐了面**」
  * ⇒ ⇒ **不是**「客户端画出来了」⇒ ⇒ 客户端这一跳一直是空的：
  * · `aguiA2uiActivity.test.ts` ⇒ 只到「ops 非空」（**没有 DOM**）；
  * · `a2ui.inline.test.tsx` ⇒ 走的是**客户端工具结果**那条路（A2A 形状），
@@ -56,7 +56,7 @@ const contract = JSON.parse(
   ),
 ) as AguiEvent & { content: unknown[] };
 
-/** 生产那个 SSE 帧形状（`data:` 一行一帧，端脑只发 `data:`）。 */
+/** 生产那个 SSE 帧形状（`data:` 一行一帧，大脑只发 `data:`）。 */
 function frame(event: unknown): string {
   return 'data:' + JSON.stringify(event) + '\n\n';
 }
@@ -90,7 +90,7 @@ function makeClient(chunks: string[]) {
   });
 }
 
-/** 端脑那圈帧：run 开始 → 面 → 收口。 */
+/** 大脑那圈帧：run 开始 → 面 → 收口。 */
 function brainFrames(): string[] {
   return [
     frame({

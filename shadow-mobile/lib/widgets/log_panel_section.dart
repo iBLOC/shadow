@@ -331,7 +331,7 @@ class _LogEntryTile extends StatelessWidget {
           const SizedBox(width: 4),
           // 真实 tag（logcat 的 tag / 后端流的 target），不是写死的源类型 ——
           // logcat 名单现在覆盖 EncephalonRuntime / flutter / MainActivity，
-          // 一律标成「MNN」会把端脑的启动日志冒名成推理引擎的。
+          // 一律标成「MNN」会把大脑的启动日志冒名成推理引擎的。
           Text(
             '[${log.tag.isNotEmpty ? log.tag : log.source.name}]',
             style: theme.textTheme.small.copyWith(

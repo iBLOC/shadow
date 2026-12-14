@@ -4,7 +4,7 @@ import type { Task } from '../../lib/prefrontalClient';
 import { useTaskBoardDataStore } from '../taskBoardDataStore';
 
 /**
- * 看板的租户不再写死 —— 由身份 store 决定（端脑说你是谁，就是哪个桶）。
+ * 看板的租户不再写死 —— 由身份 store 决定（大脑说你是谁，就是哪个桶）。
  * 这里把身份 store 换成可控的假身，断言「看板跟着身份走」。
  */
 const { identityMock } = vi.hoisted(() => ({

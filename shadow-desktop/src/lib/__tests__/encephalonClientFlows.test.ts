@@ -6,7 +6,7 @@ type Call = { url: string; method: string };
 describe('EncephalonClient：run 的存在性校验（不许假成功）', () => {
   const calls: Call[] = [];
   // ⚠️ 用**状态码**而不是布尔 ⇒ ⇒ 负控要卡在「真因所在的那一格」：
-  //   404 ⇒ flow 不存在；500 ⇒ 端脑自己坏了 ⇒ ⇒ **不许**谎报成「不存在」。
+  //   404 ⇒ flow 不存在；500 ⇒ 大脑自己坏了 ⇒ ⇒ **不许**谎报成「不存在」。
   let getStatus = 200;
 
   beforeEach(() => {
@@ -65,7 +65,7 @@ describe('EncephalonClient：run 的存在性校验（不许假成功）', () =>
 
   it('存在性校验收到 500 ⇒ 原样抛（**不许**谎报成「flow 不存在」）', async () => {
     // ⚠️ **只有 404 才说明「这条 flow 没了」** ⇒ ⇒ 500 是**别的事**
-    //   （端脑自己崩了）⇒ ⇒ 原样抛出去 ⇒ ⇒ **不许**谎报成「flow 不存在」
+    //   （大脑自己崩了）⇒ ⇒ 原样抛出去 ⇒ ⇒ **不许**谎报成「flow 不存在」
     //   —— 谎报会把真因盖掉 ⇒ ⇒ 用户会去删一条**还在**的 flow。
     getStatus = 500;
     const c = new EncephalonClient({ baseUrl: 'http://127.0.0.1:60080' });

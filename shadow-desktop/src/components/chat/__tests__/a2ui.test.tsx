@@ -27,12 +27,12 @@ import { A2uiSurface } from '../A2uiSurface';
  * 桌面端是 A2UI 跨端契约的**第三个消费者**。
  *
  * 契约住在 `shadow/fixtures/a2ui/` 里：
- *   - `tasks_sse.txt`      —— 端脑吐的 SSE 字节（**v1.0**）；
+ *   - `tasks_sse.txt`      —— 大脑吐的 SSE 字节（**v1.0**）；
  *   - `tasks_surface.json` —— 那些字节携带的标准组件树。
  *
  * 移动端重放**同一份字节** ⇒ ⇒ 两端吃的是同一份东西。
  *
- * ⚠️ **这一份判据钉的是「官方 SDK 真的吃懂了端脑的字节」** ——
+ * ⚠️ **这一份判据钉的是「官方 SDK 真的吃懂了大脑的字节」** ——
  * 协议层已经不是桌面端自己写的了（@a2ui/web_core 0.15.0）。
  */
 function fixturePath(name: string): string {
@@ -108,7 +108,7 @@ function a2aEvent(message: A2uiMessage): unknown {
 }
 
 /**
- * 一条端脑形状的 v1.0 任务面板消息。
+ * 一条大脑形状的 v1.0 任务面板消息。
  *
  * ⚠️ **组件 id 用 task0 这种形状** —— v1.0 的组件 id 必须是合法 UAX #31
  * 标识符（官方 TS 与 Dart SDK 同规则）⇒ **连字符不合法**
@@ -135,7 +135,7 @@ function tasksMessage(
         {
           id,
           component: 'TaskCard',
-          // ⚠️ 端脑写的就是官方 v1.0 的键名（**带 @**）⇒ 客户端原样透传。
+          // ⚠️ 大脑写的就是官方 v1.0 的键名（**带 @**）⇒ 客户端原样透传。
           //
           // ⚠️ 官方 v1.0 的组件级目录键是 `@catalogId`（带 @）——
           //    官方 a2ui_core 0.10.0 的 `ComponentCommon` schema 里就是
@@ -152,12 +152,12 @@ function tasksMessage(
   };
 }
 
-/** 一条端脑形状的 v1.0 消息（**SSE 字节**，可直接当响应体）。 */
+/** 一条大脑形状的 v1.0 消息（**SSE 字节**，可直接当响应体）。 */
 function tasksSse(message: A2uiMessage = tasksMessage()): string {
   return `data: ${JSON.stringify(a2aEvent(message))}\n\n`;
 }
 
-/** fixture 里的组件 id（用来核对端脑那一侧有没有守 UAX #31）。 */
+/** fixture 里的组件 id（用来核对大脑那一侧有没有守 UAX #31）。 */
 function fixtureComponentIds(): string[] {
   const messages = extractA2uiMessages(fixtureEvents()[0]);
   const section = messages[0]?.createSurface as
@@ -186,10 +186,10 @@ describe('A2UI 协议 — 桌面端（官方 SDK）', () => {
   });
 
   it('**端脑发的就是 @catalogId，客户端原样交给官方 SDK**（客户端不做协议翻译）', () => {
-    // ⚠️ 官方 v1.0 的组件目录键是 `@catalogId`（**带 @**）⇒ 端脑发的就是它
+    // ⚠️ 官方 v1.0 的组件目录键是 `@catalogId`（**带 @**）⇒ 大脑发的就是它
     // ⇒ ⇒ 客户端**一个字都不改** ⇒ ⇒ 目录解析由官方 SDK 做。
     //
-    // ⚠️ 这条判据原来断言「端脑发的就是 catalogId（**无 @**）」——
+    // ⚠️ 这条判据原来断言「大脑发的就是 catalogId（**无 @**）」——
     //    **理由已被上游改掉**（旧理由说 `@` 只是 `@path`/`@call` 的
     //    保留指令前缀，官方只读无 @ 的那个）⇒ ⇒ **按新行为重写**。
     const messages = extractA2uiMessages(fixtureEvents()[0]);
@@ -208,9 +208,9 @@ describe('A2UI 协议 — 桌面端（官方 SDK）', () => {
   });
 
   it('**共享 fixture 的字节 ⇒ 官方 SDK 的判决与它的 UAX #31 规则一致**', () => {
-    // ⚠️ 这一条钉的是「共享契约」：端脑发的字节 ⇒ 官方 SDK 按**它自己的规则**
+    // ⚠️ 这一条钉的是「共享契约」：大脑发的字节 ⇒ 官方 SDK 按**它自己的规则**
     // 判决（组件 id 不合法 ⇒ 整条消息被拒 ⇒ 界面上一个面都没有）。
-    // ⚠️ 桌面端**不**替端脑改 id（那才是协议翻译层）。
+    // ⚠️ 桌面端**不**替大脑改 id（那才是协议翻译层）。
     const ids = fixtureComponentIds();
     expect(ids.length).toBeGreaterThan(0);
     const conforming = ids.every(isValidComponentId);
@@ -259,7 +259,7 @@ describe('A2UI 协议 — 桌面端（官方 SDK）', () => {
     const withContent = buildSurfaceFromEvents([a2aEvent(tasksMessage())]);
     expect(isStructurallyEmptySurface(withContent)).toBe(false);
 
-    // ⚠️ 端脑把「没有任务」画成**只有文字**的面 ⇒ 「空」在结构上可判。
+    // ⚠️ 大脑把「没有任务」画成**只有文字**的面 ⇒ 「空」在结构上可判。
     const empty: A2uiMessage = {
       version: '1.0',
       createSurface: {
@@ -289,7 +289,7 @@ describe('A2UI 协议 — 桌面端（官方 SDK）', () => {
 
     const surface = buildSurfaceFromEvents([a2aEvent(message)]);
     expect(surface).not.toBeNull();
-    // ⚠️ 界面**还在**（不是「什么都没有」）⇒ 端脑加了新组件不会白屏。
+    // ⚠️ 界面**还在**（不是「什么都没有」）⇒ 大脑加了新组件不会白屏。
     expect(surface?.componentsModel.get('task0')).toBeTruthy();
     expect(unknownComponentsOf(surface)).toEqual([{ id: 'future', type: 'Timeline' }]);
   });
@@ -316,7 +316,7 @@ describe('A2UI 客户端 — 桌面端', () => {
 
     const headers = calls[0].init.headers as Record<string, string>;
     expect(headers['X-Shadow-Key']).toBe('the-real-key');
-    // ⚠️ **扩展 URI 自带版本** ⇒ 不带它端脑会退回 v0.8 那套。
+    // ⚠️ **扩展 URI 自带版本** ⇒ 不带它大脑会退回 v0.8 那套。
     expect(headers['X-A2A-Extensions']).toBe(A2UI_EXTENSION_URI);
     expect(A2UI_EXTENSION_URI).toBe('https://a2ui.org/a2a-extension/a2ui/v1.0');
 
@@ -326,7 +326,7 @@ describe('A2UI 客户端 — 桌面端', () => {
     // of the user's wording.
     expect(body.params.message.metadata.a2ui.view).toBe('tasks');
 
-    // ⚠️ **能力协商**：没有它，端脑不知道客户端支持 v1.0 的哪些目录。
+    // ⚠️ **能力协商**：没有它，大脑不知道客户端支持 v1.0 的哪些目录。
     const capabilities = body.params.message.metadata.a2uiRendererCapabilities;
     expect(capabilities['1.0'].supportedCatalogIds).toEqual([
       BASIC_CATALOG_ID,
@@ -474,7 +474,7 @@ describe('A2UI — 面板摘除后保留的断言（挂共享渲染器，不再�
     await waitFor(() => expect(screen.getByTestId('a2ui-surface')).toBeInTheDocument());
     // ⚠️ **空**这件事在 DOM 上是**可判的**（不靠眼力）。
     expect(screen.getByTestId('a2ui-surface')).toHaveAttribute('data-surface-empty', 'true');
-    // 端脑**自己**在空 surface 里说了实话 ⇒ 客户端**不再补一句**概括。
+    // 大脑**自己**在空 surface 里说了实话 ⇒ 客户端**不再补一句**概括。
     expect(await screen.findByText('Tasks (0)')).toBeInTheDocument();
     expect(screen.getByText('No tasks yet.')).toBeInTheDocument();
     expect(screen.queryByText('common.noData')).not.toBeInTheDocument();

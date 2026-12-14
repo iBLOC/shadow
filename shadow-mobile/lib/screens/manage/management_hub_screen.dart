@@ -74,15 +74,15 @@ class ManagementHubScreen extends ConsumerWidget {
 
   /// 刷新 hub 计数 ＋ 默认模型卡的目录（直读大脑，失败在卡片里说真话）。
   ///
-  /// ⚠️ **叶区模型槽位表也一起刷** —— 它是端脑给的（逐叶区：哪个叶区要哪
-  /// 几档模型）⇒ ⇒ 端脑改了叶区职责，这一格必须跟着重读，否则代理页
+  /// ⚠️ **叶区模型槽位表也一起刷** —— 它是大脑给的（逐叶区：哪个叶区要哪
+  /// 几档模型）⇒ ⇒ 大脑改了叶区职责，这一格必须跟着重读，否则代理页
   /// 显示的是旧的槽位。
   Future<void> _refreshAll(BuildContext context, WidgetRef ref) async {
     await ref.read(hubNotifierProvider.notifier).loadAllCounts();
     ref.invalidate(brainProviderOptionsProvider);
     ref.invalidate(lobeModelSlotsProvider);
     // ⚠️ **分档候选也一起刷**（2026-12-03）—— 分档默认下拉与叶区能力行
-    // 的候选取 `capabilityOptionsProvider`（目录面 ＋ 端脑已注册面合成）
+    // 的候选取 `capabilityOptionsProvider`（目录面 ＋ 大脑已注册面合成）
     // ⇒ ⇒ 刚加完供应商／新注册了引擎，点刷新却不作废它 ⇒ ⇒ 那两面
     // 还是旧候选（失败长得像成功：列表里找不到刚加的东西）。
     ref.invalidate(capabilityOptionsProvider);
@@ -182,7 +182,7 @@ class ManagementHubScreen extends ConsumerWidget {
       _ManagementCard(
         icon: Icons.business,
         title: l10n.providers,
-        // ⚠️ **「读不到」不能显示成「0」** —— 端脑没起来 / 钥匙不对 /
+        // ⚠️ **「读不到」不能显示成「0」** —— 大脑没起来 / 钥匙不对 /
         // 地址不对，三种情况都会让这个数取不到 ⇒ ⇒ 显示「未知」。
         subtitle: hubState.isLoading
             ? '...'
@@ -207,7 +207,7 @@ class ManagementHubScreen extends ConsumerWidget {
       _ManagementCard(
         icon: Icons.integration_instructions,
         title: l10n.mcp,
-        // ⚠️ **「读不到」不能显示成「0」** —— 端脑没起来 / 钥匙不对 /
+        // ⚠️ **「读不到」不能显示成「0」** —— 大脑没起来 / 钥匙不对 /
         // 地址不对，三种情况都会让这个数取不到 ⇒ ⇒ 显示「未知」。
         subtitle: hubState.isLoading
             ? '...'
@@ -219,7 +219,7 @@ class ManagementHubScreen extends ConsumerWidget {
       _ManagementCard(
         icon: Icons.psychology,
         title: l10n.skills,
-        // ⚠️ **「读不到」不能显示成「0」** —— 端脑没起来 / 钥匙不对 /
+        // ⚠️ **「读不到」不能显示成「0」** —— 大脑没起来 / 钥匙不对 /
         // 地址不对，三种情况都会让这个数取不到 ⇒ ⇒ 显示「未知」。
         subtitle: hubState.isLoading
             ? '...'
@@ -232,7 +232,7 @@ class ManagementHubScreen extends ConsumerWidget {
         icon: Icons.account_tree,
         title: navLabel(l10n, 'surface.flows'),
         // ⚠️ 「读不到」**不能**显示成「0 flows」—— 那看起来像
-        // 「真的没有流程」。端脑没起来 / 钥匙不对 / 地址不对，
+        // 「真的没有流程」。大脑没起来 / 钥匙不对 / 地址不对，
         // 三种情况都会让这个数取不到 ⇒ 显示「未知」。
         subtitle: hubState.isLoading
             ? '...'
@@ -255,7 +255,7 @@ class ManagementHubScreen extends ConsumerWidget {
       _ManagementCard(
         icon: Icons.smart_toy,
         title: l10n.agents,
-        // ⚠️ **「读不到」不能显示成「0」** —— 端脑没起来 / 钥匙不对 /
+        // ⚠️ **「读不到」不能显示成「0」** —— 大脑没起来 / 钥匙不对 /
         // 地址不对，三种情况都会让这个数取不到 ⇒ ⇒ 显示「未知」。
         subtitle: hubState.isLoading
             ? '...'

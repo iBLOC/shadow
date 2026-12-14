@@ -192,7 +192,7 @@ class MemoryNotifier extends StateNotifier<MemoryState> {
     loadMemories();
   }
 
-  /// **资源行不是记忆**（2026-12-05）—— 端脑自己的书签（MCP 服务器／技能／
+  /// **资源行不是记忆**（2026-12-05）—— 大脑自己的书签（MCP 服务器／技能／
   /// wasm 元数据）也住在海马体里（`dimension=resources`）⇒ ⇒ 读面不筛 ⇒
   /// 「完全重置」后它们还在列表里 ⇒ ⇒ 用户看着「记忆没清空」—— 那是
   /// 书签，不是记忆。重置那一格**刻意不删** resources（删了＝大脑装不起来）

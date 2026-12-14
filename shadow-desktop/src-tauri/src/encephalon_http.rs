@@ -1,26 +1,26 @@
-//! 端脑 HTTP 面 —— 桌面端的通信必须走 大脑 → 端脑 → 叶区。
+//! 大脑 HTTP 面 —— 桌面端的通信必须走 大脑 → 大脑 → 叶区。
 //!
 //! ## 为什么需要它
 //!
-//! Tauri 构建里端脑是**进程内嵌**的（`encephalon::Embedded::boot()`），
+//! Tauri 构建里大脑是**进程内嵌**的（`encephalon::Embedded::boot()`），
 //! 而 `Embedded::boot()` 只起了 neuron（**router-only**，它不再自己监听
-//! 一个口）—— 端脑的 HTTP 面根本没起。前端够不到端脑，于是桌面对话只能直连 neuron 的
+//! 一个口）—— 大脑的 HTTP 面根本没起。前端够不到大脑，于是桌面对话只能直连 neuron 的
 //! `/v1/chat/completions`（`encephalonClient.ts` 的 `streamMessageNeuron`）。
 //!
-//! 那条路**绕过了端脑和叶区**：意图路由、工具、flow、人格注入全都不在
+//! 那条路**绕过了大脑和叶区**：意图路由、工具、flow、人格注入全都不在
 //! 链路上，桌面端因此**永远收不到 `tool_call` 事件** —— 这正是
 //! 「影子给客户端换主题」在桌面端不成立的根因。
 //!
-//! 这里补上那一段：把端脑的 HTTP 面挂到**回环上由系统分配的端口**
+//! 这里补上那一段：把大脑的 HTTP 面挂到**回环上由系统分配的端口**
 //!
 //! ## 挂载形状
 //!
-//! 和独立运行的端脑**完全一致**（`encephalon::api::build_full_app`）：
+//! 和独立运行的大脑**完全一致**（`encephalon::api::build_full_app`）：
 //!
 //! ```text
 //! 127.0.0.1:<系统分配的端口>
-//!   ├── /shadow/v1/*            端脑的 shadow API（会话 / agent）
-//!   ├── /api/encephalon/*    端脑的管理面（状态 / provider / agent）
+//!   ├── /shadow/v1/*            大脑的 shadow API（会话 / agent）
+//!   ├── /api/encephalon/*    大脑的管理面（状态 / provider / agent）
 //!   ├── /hippocampus/api/*      海马体（长时记忆）
 //!   └── /v1/chat/completions    neuron 的 OpenAI 兼容面（挂在根）
 //! ```
@@ -45,7 +45,7 @@
 //!
 //! ⚠️ **router-only 形态**：neuron 不再自己监听一个口 ⇒ ⇒ 它没有
 //! `neuron_addr` ⇒ ⇒ 叶区指向的是**大脑这张面自己**（`/v1/chat/completions`
-//! 挂在脑面的根上）⇒ ⇒ 那一跳是**主人门**（端脑的叶区带进程内内部凭据）。
+//! 挂在脑面的根上）⇒ ⇒ 那一跳是**主人门**（大脑的叶区带进程内内部凭据）。
 //!
 //! ## 海马体只有一份
 //!
@@ -53,7 +53,7 @@
 //! `encephalon::boot::build_hippocampus_router` 从**同一个**状态挂出来
 //! ⇒ ⇒ 两份 Lance 指向同一份存储会互相抢锁 ⇒ ⇒ 只留一份。
 //!
-//! 端脑侧的 `hippocampus` feature 在桌面端是**开着的** —— 但**不是**桌面端
+//! 大脑侧的 `hippocampus` feature 在桌面端是**开着的** —— 但**不是**桌面端
 //! 自己写 `features = ["hippocampus"]`（那条边 2026-11-05 已删）⇒ ⇒ 现在是
 //! `Cargo.toml` 里**大脑**的 `features` 显式列了 `"hippocampus"` ⇒ ⇒ 由大脑
 //! 转发 `hippocampus` + `dep:hippocampus-server` ⇒ ⇒ 否则没有
@@ -69,7 +69,7 @@ use crate::brain_face::{self, BrainFaceHandle};
 /// 脑面**要绑的地址** —— **端口 0 ＝ 由系统当场分配一个空闲端口**。
 ///
 /// ⚠️ **为什么不再写死 60080**（2026-12-10 随机端口那一刀）：
-/// 本机实测 **60080 上坐着一台真的端脑面**（`live_tool_card_server.exe`）
+/// 本机实测 **60080 上坐着一台真的脑面**（`live_tool_card_server.exe`）
 /// ⇒ ⇒ 写死 60080 的桌面端与它**正面撞口** ⇒ ⇒ 随机化是**必需**的，
 /// 不是「更优雅」而已。
 ///
@@ -123,24 +123,24 @@ pub fn bind_addr() -> SocketAddr {
     addr
 }
 
-/// 端脑的 shadow API 前缀（会话 / agent）—— 前端 `encephalonClient.ts`
+/// 大脑的 shadow API 前缀（会话 / agent）—— 前端 `encephalonClient.ts`
 /// 的 `createConversation` / `streamMessage` 打的就是这里。
 pub const SHADOW_API_PREFIX: &str = "/shadow/v1";
 
-/// 海马体在端脑面上的前缀 —— 和端脑自己的挂法一致
+/// 海马体在脑面上的前缀 —— 和大脑自己的挂法一致
 /// （`encephalon/src/api/mod.rs`：`outer.nest("/hippocampus", h)`）。
 pub const HIPPOCAMPUS_PREFIX: &str = "/hippocampus";
 
-/// 端脑面被占时，多久重试一次 —— 占着那个口的进程一走，桌面端就接管。
+/// 脑面被占时，多久重试一次 —— 占着那个口的进程一走，桌面端就接管。
 const BIND_RETRY_SECS: u64 = 3;
 
-/// 桌面端递给端脑的 admin token。
+/// 桌面端递给大脑的 admin token。
 ///
 /// ⚠️ **2026-10-31：这不再是那个常量了。**
 ///
-/// 旧的实现是「环境变量 ⇒ 缺省 `dev-admin-key`」⇒ 而端脑那边恰好有一条
+/// 旧的实现是「环境变量 ⇒ 缺省 `dev-admin-key`」⇒ 而大脑那边恰好有一条
 /// 「`expected == "dev-admin-key"` ⇒ **认任何人**」的后门（已删）⇒ ⇒
-/// 桌面端的 admin 面**任何请求都过** ⇒ 叠加端脑面的
+/// 桌面端的 admin 面**任何请求都过** ⇒ 叠加脑面的
 /// `CorsLayer::permissive()` ⇒ **任意网站**都能插 agent、读走 LLM 密钥。
 ///
 /// ⇒ 现在这把钥匙由 [`crate::admin_token`] 负责：**环境变量 → 持久化文件
@@ -152,7 +152,7 @@ fn desktop_admin_token() -> String {
 /// 脑面给海马体的**地址** —— 「本地推理只由大脑中的 neuron 提供」
 /// 这条在桌面端的落点。
 ///
-/// ⚠️ **为什么必须由宿主注入**：海马体是**端脑**在 boot 时建的那一份
+/// ⚠️ **为什么必须由宿主注入**：海马体是**大脑**在 boot 时建的那一份
 /// ⇒ ⇒ 它自己**不知道**脑面在哪 ⇒ ⇒ 只有宿主知道脑面地址（**运行时**那个 —— 端口是系统当场分配的）。
 ///
 /// ⚠️ **地址为什么带 `/v1`**：neuron 的 OpenAI 兼容面被 merge 在脑面**根**上
@@ -163,7 +163,7 @@ fn desktop_admin_token() -> String {
 /// ⇒ ⇒ 桌面端**不再**把 admin token 写进**进程环境**（`HIPPOCAMPUS_BRAIN_TOKEN`）
 /// ⇒ ⇒ 那条通道会把凭据摊给同用户进程 / 子进程 / 崩溃转储 / 日志采集
 /// ⇒ ⇒ 明文密钥落盘闸盯的就是那一格；
-/// ⇒ ⇒ 钥匙改由**端脑自己那把 admin token** 出（端脑手里本来就是同一把）
+/// ⇒ ⇒ 钥匙改由**大脑自己那把 admin token** 出（大脑手里本来就是同一把）
 /// ⇒ ⇒ 秘密只活在**进程堆里**。
 /// ⚠️⚠️ **零参的那一版已经删掉**（2026-12-10 随机端口那一刀）：端口由系统
 /// ⇒ ⇒ 当场分配 ⇒ ⇒ 编译期**不存在**「脑面地址」这个常量 ⇒ ⇒ 而零参函数
@@ -174,7 +174,7 @@ fn desktop_admin_token() -> String {
 /// 脑面地址 —— **按真在监听的那个地址算**（2026-11-09）。
 ///
 /// ⚠️ **为什么不再用常量**：此前海马体拿到的地址是**猜的**（一个固定端口）
-/// ⇒ ⇒ 而那只是「桌面端**打算**用哪个口」⇒ ⇒ 端脑 boot 时那个口上坐的
+/// ⇒ ⇒ 而那只是「桌面端**打算**用哪个口」⇒ ⇒ 大脑 boot 时那个口上坐的
 ///    **未必是它** ⇒ ⇒ 详见 `serve` 里「顺序是这一刀的全部」那段。
 /// ⇒ ⇒ 现在地址取自**我们自己占住的那个 listener** ⇒ ⇒ 那个地址上坐的
 ///    **只可能是我们自己** ⇒ ⇒ 海马体不可能打进**陌生的大脑**。
@@ -188,11 +188,11 @@ pub fn brain_face_base_for(addr: SocketAddr) -> String {
 /// / `HIPPOCAMPUS_BRAIN_TOKEN`）⇒ ⇒ 凭据落在进程环境里 ⇒ ⇒ 同用户进程 / 子进程 /
 /// 崩溃转储 / 日志采集都会把它带走 ⇒ ⇒ **明文密钥落盘闸红的就是那一格**。
 ///
-/// ⚠️ **现在**：桌面端只把**地址**递进端脑的 `BuildOptions::brain_face_base`
-/// ⇒ ⇒ **钥匙由端脑自己那把 admin token 出**（端脑手里本来就是同一把 ——
+/// ⚠️ **现在**：桌面端只把**地址**递进大脑的 `BuildOptions::brain_face_base`
+/// ⇒ ⇒ **钥匙由大脑自己那把 admin token 出**（大脑手里本来就是同一把 ——
 /// `BuildOptions::admin_token` 已经是它了）⇒ ⇒ 秘密只活在**进程堆里**。
 ///
-/// ⚠️ **为什么地址仍由宿主给**：端脑**不知道**自己的面挂在哪个**宿主端口**上
+/// ⚠️ **为什么地址仍由宿主给**：大脑**不知道**自己的面挂在哪个**宿主端口**上
 /// （桌面端是**运行时**那个口）⇒ ⇒ 那是宿主的事实 ⇒ ⇒ 与 `control_plane` / `identity_dir`
 /// 同一套路：**引导参数从初始化方法进来**。
 ///
@@ -201,10 +201,10 @@ pub fn brain_face_base_for(addr: SocketAddr) -> String {
 /// boot 期就拿到了它 ⇒ ⇒ **时序天然对**（此前那版「boot 前写 env、
 /// boot 期读 env」是**两处**，中间任何一次 `remove_var` 都会掐断它）。
 
-/// 起端脑的 HTTP 面。
+/// 起大脑的 HTTP 面。
 ///
-/// 端脑 + neuron（根）+ 海马体（`/hippocampus`）三张面合成一台服务，
-/// 形状与独立运行的端脑**完全一致**。
+/// 大脑 + neuron（根）+ 海马体（`/hippocampus`）三张面合成一台服务，
+/// 形状与独立运行的大脑**完全一致**。
 pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face: BrainFaceHandle) {
     // ⚠️ **客户端模式**（2026-11-03）—— 这台机器**不拿这张面提供大脑**，
     // 而是经零信任网访问**别的**设备上的大脑 ⇒ ⇒ 那个口上坐的是
@@ -230,28 +230,28 @@ pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face:
         }
     }
 
-    // ⚠️⚠️⚠️ **顺序是这一刀的全部**：**先占住脑面那个口，再建端脑**
-    // （2026-11-09 真机实测 + 用户拍板「端脑延迟放行」）。
+    // ⚠️⚠️⚠️ **顺序是这一刀的全部**：**先占住脑面那个口，再建大脑**
+    // （2026-11-09 真机实测 + 用户拍板「大脑延迟放行」）。
     //
-    // ⇒ ⇒ **为什么**：端脑 boot 期就把脑面**地址**递给了海马体 ⇒ ⇒ 海马体
+    // ⇒ ⇒ **为什么**：大脑 boot 期就把脑面**地址**递给了海马体 ⇒ ⇒ 海马体
     //    的本地推理/嵌入请求打的是那个地址 ⇒ ⇒ 而此前 **bind 发生在
     //    build_face 之后** ⇒ ⇒ **boot 到 bind 之间**那段时间里那个口上
-    //    坐的可能是**占着它的陌生进程**（独立端脑服务器 / 上一轮的残留）
+    //    坐的可能是**占着它的陌生进程**（独立大脑服务器 / 上一轮的残留）
     //    ⇒ ⇒ 海马体的记忆与推理就落进了**陌生的大脑**（身份、记忆、叶区
     //    全不是他的）⇒ ⇒ 而**界面上看不出任何异常**（请求成功 ⇒ 只是
     //    回了一个**别人的**答案）⇒ ⇒ **失败长得像成功**。
     //
-    // ⇒ ⇒ 现在：**端口先被我占住** ⇒ ⇒ 端脑 boot 时那个地址上坐的
+    // ⇒ ⇒ 现在：**端口先被我占住** ⇒ ⇒ 大脑 boot 时那个地址上坐的
     //    **只可能是我自己** ⇒ ⇒ 「延迟放行」＝「绑定成功前，地址不交出去」。
     //
-    // ⚠️ **绑不上 ⇒ ⇒ 端脑不 boot ⇒ ⇒ 地址不递出去**（不是「递一个
+    // ⚠️ **绑不上 ⇒ ⇒ 大脑不 boot ⇒ ⇒ 地址不递出去**（不是「递一个
     //    可能被别人占的地址」）⇒ ⇒ 那一格海马体**还不存在** ⇒ ⇒ 它的
     //    推理请求会**诚实地失败**（而不是悄悄打进别人的大脑）
     //    ⇒ ⇒ 界面上的 `brain_face` 状态同时会说真话（conflict ＋ 原因）。
     // ⚠️ `bind_until_owned` **不返回 Err** —— 端口被别人占着时它**无限重试**
-    // ⇒ ⇒ 这一行在端口没被占着之前**不会**返回 ⇒ ⇒ **端脑也就不会
+    // ⇒ ⇒ 这一行在端口没被占着之前**不会**返回 ⇒ ⇒ **大脑也就不会
     //    在端口被别人占着的时候 boot** ⇒ ⇒ 「延迟放行」就落在这**一行**上
-    //    ⇒ ⇒ 绑不上 ⇒ **地址不递出去**（海马体连端脑都还没建出来）
+    //    ⇒ ⇒ 绑不上 ⇒ **地址不递出去**（海马体连大脑都还没建出来）
     //    ⇒ ⇒ 而不是「递一个可能被别人占的地址」。
     //
     // ⇒ ⇒ 状态由 `bind_until_owned` **自己**写（conflict ＋ 真实原因）
@@ -261,7 +261,7 @@ pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face:
     //    它，也连不上它（暴露面闸 `check-bind-exposure.mjs` 钉死的纪律）。
     //    门策略照旧（读门 shadow∪admin、写门 admin）——「门锁上了」不因绑面变化而变。
     // ⚠️ **端口 0** ⇒ ⇒ 由系统当场分配 ⇒ ⇒ 那个口上坐的**只可能是我们自己**
-    //    （本机 60080 上坐着**另一台真的端脑面** ⇒ ⇒ 写死就是正面撞车）。
+    //    （本机 60080 上坐着**另一台真的脑面** ⇒ ⇒ 写死就是正面撞车）。
     // ⚠️ **默认端口 0（随机）** ⇒ ⇒ 夹具可用 `SHADOW_ENCEPHALON_BIND_PORT` 钉住
     //    ⇒ ⇒ 但产品路径**永远是随机** ⇒ ⇒ 两次启动两个口 ⇒ ⇒ 撞不上别人的脑面。
     let bind_target = bind_addr();
@@ -294,7 +294,7 @@ pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face:
     };
 
     // ⚠️ **写回真实地址 ＋ 把叶区指过来**（统一入口的 `note_bound`）——
-    // ⇒ 端脑的**自环回**（前额叶转发 / 记忆查询 / agent 清单）打的是
+    // ⇒ 大脑的**自环回**（前额叶转发 / 记忆查询 / agent 清单）打的是
     // `bind.http` ⇒ ⇒ 不写回就是打到一个**没人监听**的端口 ⇒ ⇒
     // connection refused ⇒ ⇒ **而且不报错**。
     //
@@ -308,7 +308,7 @@ pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face:
     );
 
     // ⚠️ **双面挂载**（2026-11-03）—— 见 `encephalon::ziti` 的模块文档。
-    // ⇒ ⇒ 回环 TCP 面留着（端脑自环回 + 前端 + SSE/WS），另起一张零信任面
+    // ⇒ ⇒ 回环 TCP 面留着（大脑自环回 + 前端 + SSE/WS），另起一张零信任面
     // ⇒ ⇒ 没配 `ZITI_HOST_IDENTITY` ⇒ **不起** ⇒ ⇒ 桌面端行为与今天**一模一样**。
     //
     // ⚠️ **状态要被看见** —— 「这张面起没起」此前**只有一行日志**
@@ -368,9 +368,9 @@ async fn serve_client_proxy(face: &BrainFaceHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// 组装端脑的 HTTP 面。
+/// 组装大脑的 HTTP 面。
 ///
-/// `neuron` 挂在**根**上，和端脑自己的 `build_full_app` 一个形状 ——
+/// `neuron` 挂在**根**上，和大脑自己的 `build_full_app` 一个形状 ——
 /// 前端和叶区看到的路径完全一致。
 /// 组装「大脑那张面」。
 ///
@@ -383,7 +383,7 @@ async fn build_face(
     hippocampus_data_dir: Option<String>,
     bound_addr: SocketAddr,
 ) -> Result<encephalon::surface::BrainFace, String> {
-    // 端脑自己的 AppState（配置 / lobe 存储 / flow / 会话存储 / 海马体接线）。
+    // 大脑自己的 AppState（配置 / lobe 存储 / flow / 会话存储 / 海马体接线）。
     // neuron 传**同一个**嵌入实例 —— 进程内只有一份推理运行时。
     //
     // `identity_dir` 指向**账号身份目录**：账号密钥派生 principal 与
@@ -393,7 +393,7 @@ async fn build_face(
     // ⚠️ 2026-12-13：桌面端**显式接管**大脑要用的落点（不再让大脑自己回落）。
     let paths = crate::data_root::resolve_all();
     let options = encephalon::boot::BuildOptions {
-        // ⚠️ **flow 目录以前是坏的** —— 端脑回落 `std::env::var("HOME")` ⇒ ⇒
+        // ⚠️ **flow 目录以前是坏的** —— 大脑回落 `std::env::var("HOME")` ⇒ ⇒
         // Windows 上没有 HOME ⇒ ⇒ 退成 "." ⇒ ⇒ **相对进程工作目录** ⇒ ⇒
         // 实测落在**安装目录**（物证：`%LOCALAPPDATA%\Shadow Desktop\.local\
         // share\shadow\flows`）⇒ ⇒ 升级即丢。现在显式指到**数据根**。
@@ -408,7 +408,7 @@ async fn build_face(
         //
         // * 桌面端仓里**没有任何 `config.toml`**（glob 零命中）；
         // * **也没有任何代码**去设 `ENCEPHALON_CONFIG` / `CORTEX_CONFIG`
-        //   ⇒ 而端脑**只**从那个环境变量读配置 ⇒ ⇒ `shadow.api_key` 取默认
+        //   ⇒ 而大脑**只**从那个环境变量读配置 ⇒ ⇒ `shadow.api_key` 取默认
         //   **空串**；
         // * 空串 ⇒ `require_shadow_key` **放行一切** ⇒ ⇒
         //   **`/shadow/v1/*` 与 `POST /a2a` 在桌面默认安装上一直是敞开的**
@@ -418,12 +418,12 @@ async fn build_face(
         // ⇒⇒⇒ 现在把**宿主这把 admin token** 同时当 shadow key 递进去：
         //
         // * **为什么复用 admin token**：这台桌面端**只有一把宿主钥匙**
-        //   （`admin_token.rs` 生成并持久化）⇒ 而端脑的**读门 =
+        //   （`admin_token.rs` 生成并持久化）⇒ 而大脑的**读门 =
         //   shadow ∪ admin** ⇒ ⇒ **递什么值都不改变「谁能进」** ⇒ ⇒
         //   **不为它另造一把没人递的钥匙**。
         // * **admin 那一支是 fail-closed**（没配 admin token ⇒ 不放行）。
         // * ⚠️ 桌面前端的 `X-Shadow-Key` **仍然递不出来** ⇒ ⇒ 它走的是
-        //   **admin 那一支** ⇒ ⇒ 端脑侧与前端侧**必须同时**改，否则桌面端会
+        //   **admin 那一支** ⇒ ⇒ 大脑侧与前端侧**必须同时**改，否则桌面端会
         //   **把自己锁在外面**（门掐断主人）。
         shadow_api_key: Some(desktop_admin_token()),
         // 海马体（本地长期记忆）的存储根 —— **None = 桌面端仍走环境变量**
@@ -436,19 +436,19 @@ async fn build_face(
         hippocampus_data_dir,
         // 会话存储文件：None = 桌面走海马体（Lance）。
         conversation_store_file: None,
-        // ⚠️ **脑面地址** —— 告诉端脑「进程内那份海马体的本地推理指这儿」。
+        // ⚠️ **脑面地址** —— 告诉大脑「进程内那份海马体的本地推理指这儿」。
         //
         // ⚠️⚠️ **这里只有地址，没有钥匙**（2026-11-09 实测后改的形状）：
         // ⇒ ⇒ 桌面端**不再**把 admin token 写进**进程环境**
         //    （`HIPPOCAMPUS_BRAIN_TOKEN`）⇒ ⇒ 那条通道会把凭据摊给同用户进程 /
         //    子进程 / 崩溃转储 / 日志采集 ⇒ ⇒ **明文密钥落盘闸红的就是那一格**；
-        // ⇒ ⇒ 钥匙改由**端脑自己那把 admin token** 出（端脑手里本来就是同一把
+        // ⇒ ⇒ 钥匙改由**大脑自己那把 admin token** 出（大脑手里本来就是同一把
         //    —— 下面那个 `admin_token` 字段就是它）⇒ ⇒ 秘密只活在**进程堆里**。
         //
-        // ⚠️ **为什么地址仍由宿主给**：端脑**不知道**自己的面挂在哪个**宿主端口**
+        // ⚠️ **为什么地址仍由宿主给**：大脑**不知道**自己的面挂在哪个**宿主端口**
         // 上（这里是**运行时**那个口）⇒ ⇒ 那是宿主的事实。
         brain_face_base: Some(brain_face_base_for(bound_addr)),
-        // 桌面端**显式**声明 admin token —— 端脑**不再**替宿主发明一把
+        // 桌面端**显式**声明 admin token —— 大脑**不再**替宿主发明一把
         // 开发用的钥匙了。
         //
         // ⚠️ 环境变量优先（`ENCEPHALON_ADMIN_KEY` / 旧的
@@ -457,7 +457,7 @@ async fn build_face(
         // ⚠️ **本地控制面**（配置中心）—— 记忆存储的设置写在这里，**不是**
         // 写在 Tauri 自己的 config.json 里（2026-11-12）。
         //
-        // 为什么要给：端脑的配置中心**只从 `BuildOptions::control_plane`
+        // 为什么要给：大脑的配置中心**只从 `BuildOptions::control_plane`
         // 进来**，没有环境变量兜底 ⇒ 宿主不递 ⇒ 它一直是 `disabled`
         // ⇒ 「记忆存储」设置页写了也读不回来（读面答 503「控制面未连接」）。
         //
@@ -509,8 +509,8 @@ async fn build_face(
     // ⚠️ **门罩住「合并后」的最外层** ⇒ ⇒ neuron 面与 /hippocampus 面**也在**
     // 门型表管辖内 ⇒ ⇒ 它们不再是「同机任何进程都能直连」的后门。
     //
-    // ⚠️ **海马体路由由端脑挂**（`encephalon::boot::build_hippocampus_router`）
-    // ⇒ ⇒ 桌面端**不再**自己摸 `hippocampus_server` ⇒ ⇒ 也就不会与端脑
+    // ⚠️ **海马体路由由大脑挂**（`encephalon::boot::build_hippocampus_router`）
+    // ⇒ ⇒ 桌面端**不再**自己摸 `hippocampus_server` ⇒ ⇒ 也就不会与大脑
     // 各挂一份形状不同的面。
     //
     // ⚠️ **叶区的 LLM 端点**由 `note_bound` 在**监听之后**指过去 ⇒ ⇒
@@ -568,7 +568,7 @@ fn desktop_control_plane(
 /// 会话存储的**兜底文件**（只在该次运行**没有 Lance** 时生效）。
 ///
 /// 与配置中心同目录（`config_dir/shadow/`）；拿不到配置目录 ⇒ `None`
-/// （端脑会退回纯内存并**大声报错**：历史重启即失 —— 宁可说出来，
+/// （大脑会退回纯内存并**大声报错**：历史重启即失 —— 宁可说出来，
 /// 也不假装持久）。
 fn desktop_conversations_fallback(root: Option<std::path::PathBuf>) -> Option<String> {
     let dir = root?;
@@ -623,7 +623,7 @@ mod tests {
 
     #[test]
     fn conversations_fallback_is_none_without_a_config_dir() {
-        // 没有目录 ⇒ None（端脑会把「纯内存 + 历史会丢」打进 error 日志），
+        // 没有目录 ⇒ None（大脑会把「纯内存 + 历史会丢」打进 error 日志），
         // ⚠️ 不是编一个相对路径 —— 相对路径会落到不可预期的 cwd。
         assert!(desktop_conversations_fallback(None).is_none());
     }
@@ -672,12 +672,12 @@ mod tests {
         );
     }
 
-    /// ⚠️ **端口是 0**（2026-12-10 随机端口那一刀）—— 桌面端脑面绑
+    /// ⚠️ **端口是 0**（2026-12-10 随机端口那一刀）—— 桌面脑面绑
     /// `127.0.0.1:0` ⇒ ⇒ **端口由系统当场分配** ⇒ ⇒ 每一次启动拿到的口
     /// 都**不一样** ⇒ ⇒ 那个口上坐的**只可能是我们自己**。
     ///
     /// ⚠️ **为什么必须是 0 而不是「挑一个别的固定口」**：本机实测 60080 上
-    /// 坐着一台**真的端脑面** ⇒ ⇒ 写死 60080 就是**正面撞车** ⇒ ⇒ 换成一个
+    /// 坐着一台**真的脑面** ⇒ ⇒ 写死 60080 就是**正面撞车** ⇒ ⇒ 换成一个
     /// 别的固定口也只是把撞车概率推后 ⇒ ⇒ **系统分配**才是唯一没有「猜」的
     /// 做法（那个口上坐的只可能是我们自己）。
     ///
@@ -732,7 +732,7 @@ mod tests {
     /// ⇒ ⇒ 「本地推理只由大脑中的 neuron 提供」这条在桌面端落不了地。
     ///
     /// ⚠️⚠️ **这里只钉地址，不钉钥匙** —— 钥匙**不再**由桌面端经进程环境递
-    /// ⇒ ⇒ 改由**端脑自己那把 admin token** 出（端脑手里本来就是同一把）
+    /// ⇒ ⇒ 改由**大脑自己那把 admin token** 出（大脑手里本来就是同一把）
     /// ⇒ ⇒ 秘密只活在**进程堆里**（同用户进程 / 子进程 / 崩溃转储都读不到）。
     #[test]
     fn the_hippocampus_endpoint_is_the_brain_face() {
@@ -772,9 +772,9 @@ mod tests {
     }
 
     /// ⚠️⚠️ **海马体的脑面地址必须来自「真在监听的那个 listener」**
-    /// （2026-11-09 真机取证 + 用户拍板「端脑延迟放行」）。
+    /// （2026-11-09 真机取证 + 用户拍板「大脑延迟放行」）。
     ///
-    /// ⇒ ⇒ **为什么**：端脑 boot 期就把脑面**地址**递给了海马体 ⇒ ⇒ 海马体
+    /// ⇒ ⇒ **为什么**：大脑 boot 期就把脑面**地址**递给了海马体 ⇒ ⇒ 海马体
     ///    的本地推理/嵌入请求打的就是那个地址 ⇒ ⇒ 若那地址是**猜的**
     ///    （一个固定端口）⇒ ⇒ boot 到 bind 之间那段时间里它上头坐的
     ///    **可能是陌生进程** ⇒ ⇒ 记忆与推理落进**陌生的大脑** ⇒ ⇒

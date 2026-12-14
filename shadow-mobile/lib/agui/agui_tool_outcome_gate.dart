@@ -1,10 +1,10 @@
 import 'dart:async';
 
-/// 设备工具交回端脑的结果（**失败不许长得像成功**）。
+/// 设备工具交回大脑的结果（**失败不许长得像成功**）。
 ///
 /// ⚠️ **与 `services/client_tools` 那个 `ClientToolOutcome` 是两样东西**：
 /// 那个是「设备本地执行完的结果」（ok／result／errorText），这个是「**要交给
-/// 端脑的那一句**」（ok／content／error?）⇒ ⇒ 两者之间由 `agui_bridge.dart`
+/// 大脑的那一句**」（ok／content／error?）⇒ ⇒ 两者之间由 `agui_bridge.dart`
 /// 的 `toToolOutcome` 转（与桌面端 `bridge.ts` 同一处规则）。
 class AguiToolOutcome {
   final bool ok;
@@ -32,13 +32,13 @@ AguiToolOutcome failedOutcome(String reason) {
 
 /// 结算闸 —— **一次调用只兑现一次**。
 ///
-/// ⚠️ **为什么需要它**：AG-UI 的工具闭环是「**下一次请求**带回去」⇒ ⇒ 端脑在
+/// ⚠️ **为什么需要它**：AG-UI 的工具闭环是「**下一次请求**带回去」⇒ ⇒ 大脑在
 /// AG-UI 这一路**不等**设备 ⇒ ⇒ 设备这边**必须一定**把结果交出去（成功或失败）
 /// ⇒ ⇒ 否则模型永远等一个不来的结果 ⇒ ⇒ 那正是「失败长得像成功」。
 ///
 /// ⚠️ **兑现的两种结局**：
 /// · 成功 ⇒ ⇒ 内容给模型；
-/// · 失败 ⇒ ⇒ **必须带 error**（端脑那边「error 在场 ⇒ 状态就是 failed」）
+/// · 失败 ⇒ ⇒ **必须带 error**（大脑那边「error 在场 ⇒ 状态就是 failed」）
 ///   ⇒ ⇒ 不能只把失败原因塞进 content。
 ///
 /// ⚠️ **「只第一次有效」不是洁癖**：用户点两次「批准」／工具既失败又超时 ⇒ ⇒

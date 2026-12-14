@@ -12,7 +12,7 @@ import { pullPercent } from '../../../lib/pullPercent';
 
 // ⚠️ **一张面，一个地址**（2026-11-02 起）——
 // 本地模型（`/v1/models*`）由**大脑那张面**转发（neuron's route table
-// 挂在端脑面的根上）⇒ ⇒ 客户端**不需要**知道 neuron's 端口。
+// 挂在脑面的根上）⇒ ⇒ 客户端**不需要**知道 neuron's 端口。
 //
 // ⚠️ **base 在「函数里」求值** —— 用户改了大脑地址（store 的
 // `connection.baseUrl`）⇒ ⇒ 这一页必须跟着改 ⇒ ⇒ 模块级常量在 import

@@ -1,7 +1,7 @@
 /**
  * 分档候选面 —— **两套命名空间的并集**（本地注册表 ＋ 云供应商目录）。
  *
- * ⚠️ 哪几档要并：端脑的分流是「解析出的 id 先查**云供应商模型表** ⇒ 命中
+ * ⚠️ 哪几档要并：大脑的分流是「解析出的 id 先查**云供应商模型表** ⇒ 命中
  * 就代理云端；否则才进本地引擎注册表」⇒ ⇒ 目录面里标了那一档的云模型 id
  * **真的能用**：
  * · `image_gen`：`api/images.rs` 一直有云腿；
@@ -125,13 +125,13 @@ describe('isVisionCapableOption —— 「能不能看图」判的是**形态**�
   });
 
   it('⚠️ 形态缺席（老端脑）⇒ 才看模态；形态与模态矛盾时**形态说了算**', () => {
-    // 老端脑只给模态 ⇒ ⇒ 模态里有 image ⇒ 能看图。
+    // 旧版大脑只给模态 ⇒ ⇒ 模态里有 image ⇒ 能看图。
     expect(isVisionCapableOption({ inputModalities: ['text', 'image'] })).toBe(true);
     expect(isVisionCapableOption({ inputModalities: ['text'] })).toBe(false);
-    // ⚠️ **端脑说它是 vlm ⇒ 就是 vlm**（哪怕模态那一列空着）⇒ ⇒ 客户端
+    // ⚠️ **大脑说它是 vlm ⇒ 就是 vlm**（哪怕模态那一列空着）⇒ ⇒ 客户端
     // **不许**自己再推一遍（推两遍 ⇒ ⇒ 两份真相 ⇒ ⇒ 必漂）。
     expect(isVisionCapableOption({ modelClass: 'vlm', inputModalities: [] })).toBe(true);
-    // ⚠️ 形态与模态**矛盾**时（端脑由模态推形态 ⇒ ⇒ 线上不会发生）⇒ ⇒
+    // ⚠️ 形态与模态**矛盾**时（大脑由模态推形态 ⇒ ⇒ 线上不会发生）⇒ ⇒
     // **形态优先**（判据顺序钉死）—— 不许在这儿按模态把它翻过来。
     expect(
       isVisionCapableOption({ modelClass: 'llm', inputModalities: ['text', 'image'] }),
@@ -169,7 +169,7 @@ describe('capabilityOptionsByCapability —— 已注册面 ∪ 目录面（三�
   });
 
   it('放行名单是四档（asr/tts/image_gen/video_gen —— 改名单要连移动端一起改）', () => {
-    // ⚠️ **video_gen 入列**（2026-11-21）：端脑 `videos.rs` 的门面走云供应商表
+    // ⚠️ **video_gen 入列**（2026-11-21）：大脑 `videos.rs` 的门面走云供应商表
     // （与 images/voice 同形）⇒ 目录面标了 video_gen 的云 id **真的能用**；
     // 不在列 ⇒ 能力页视频档候选永远空（用户原话「视频模型无法被选择」）。
     expect([...CATALOG_RESOLVED_TIERS].sort()).toEqual([
@@ -229,11 +229,11 @@ describe('unusableCapabilityDefaults —— 别把「能用」报成「用不了
 });
 
 /**
- * ⚠️ **第 10 档 `video_gen`**（2026-11-16）—— 「词表里有」与「端脑服务」
+ * ⚠️ **第 10 档 `video_gen`**（2026-11-16）—— 「词表里有」与「大脑服务」
  * 是**两句话**。
  *
- * ⚠️ 端脑 → neuron **整条链没有视频生成端点**（官方那套是「创建 ⇒ 轮询
- * ⇒ 取文件」三步）⇒ ⇒ 这一档在词表里、端脑**不服务** ⇒ ⇒ 客户端必须
+ * ⚠️ 大脑 → neuron **整条链没有视频生成端点**（官方那套是「创建 ⇒ 轮询
+ * ⇒ 取文件」三步）⇒ ⇒ 这一档在词表里、大脑**不服务** ⇒ ⇒ 客户端必须
  * 说清「这一档现在调不了」⇒ ⇒ 否则给用户一个必然失败的选项
  * （**存得进去、用不了**）。
  */
@@ -303,14 +303,14 @@ describe('第 10 档 video_gen —— 「词表里有」≠「端脑服务」', 
 });
 
 /**
- * 「**全局默认有人读**」那两个纯函数 —— 端脑那份清单是**单一真源**。
+ * 「**全局默认有人读**」那两个纯函数 —— 大脑那份清单是**单一真源**。
  *
  * ⚠️ **与移动端 `brain_model_source_provider.dart` 的
  * `consumedCapabilityTiers`／`unconsumedCapabilityTiers` 逐字同源** ——
- * 两端不许各造一份口径（漂了就是「界面说跟全局、端脑压根不读」）。
+ * 两端不许各造一份口径（漂了就是「界面说跟全局、大脑压根不读」）。
  */
 describe('全局默认有人读（端脑那份清单）', () => {
-  // ⚠️ **端脑词表十一档**（线上形状）。
+  // ⚠️ **大脑词表十一档**（线上形状）。
   const CAPS = [
     'llm',
     'asr',
@@ -340,7 +340,7 @@ describe('全局默认有人读（端脑那份清单）', () => {
       'video_gen',
       'translation',
     ]);
-    // ⚠️ **对话档不在其中** —— 端脑那份名单里本来就没有它（它走路由面）。
+    // ⚠️ **对话档不在其中** —— 大脑那份名单里本来就没有它（它走路由面）。
     expect(consumed).not.toContain('llm');
   });
 
@@ -349,11 +349,11 @@ describe('全局默认有人读（端脑那份清单）', () => {
       'asr',
       'tts',
     ]);
-    // ⚠️ **端脑没说、旧的也没说** ⇒ ⇒ 全部候选档（不猜谁有人读）。
+    // ⚠️ **大脑没说、旧的也没说** ⇒ ⇒ 全部候选档（不猜谁有人读）。
     expect(consumedCapabilityTiers(CAPS, undefined, [])).toEqual(
       CAPS.filter((c) => c !== 'llm'),
     );
-    // ⚠️ **「没人读」那一列**：端脑没说 ⇒ ⇒ **空列表**（不许编一句「这几类没人读」）。
+    // ⚠️ **「没人读」那一列**：大脑没说 ⇒ ⇒ **空列表**（不许编一句「这几类没人读」）。
     expect(unconsumedCapabilityTiers(CAPS, undefined, [])).toEqual([]);
   });
 
@@ -372,7 +372,7 @@ describe('全局默认有人读（端脑那份清单）', () => {
       'video_gen',
       'translation',
     ]);
-    // ⚠️ **端脑说「没人读」的那几档** ⇒ ⇒ 界面**不许**给它们下拉
+    // ⚠️ **大脑说「没人读」的那几档** ⇒ ⇒ 界面**不许**给它们下拉
     // （给了个没人用的下拉 ＝ 失败长得像成功）。
     expect(unconsumedCapabilityTiers(CAPS, [], ['asr'])).toContain('embedding');
   });
@@ -383,10 +383,10 @@ describe('全局默认有人读（端脑那份清单）', () => {
  * 但是还是能选是为什么」⇒ ⇒ 根因：**目录面里「还没下载」的本地权重被整档
  * 并进下拉**（`image_gen` 在 `CATALOG_RESOLVED_TIERS` 里、而**不在**
  * `CLOUD_ONLY_UNION_TIERS` 里 ⇒ ⇒ 内置目录那半**整档并**）⇒ ⇒ 选它 ⇒ ⇒
- * 出图时端脑按 id 去引擎注册表找 ⇒ ⇒ 没下载就没注册 ⇒ ⇒
+ * 出图时大脑按 id 去引擎注册表找 ⇒ ⇒ 没下载就没注册 ⇒ ⇒
  * `ModelNotRegistered`（**存得进去、用不了**）。
  *
- * ⚠️ **判据是端脑那一列 `available`（盘上真的有吗）** ⇒ ⇒ 客户端只搬运。
+ * ⚠️ **判据是大脑那一列 `available`（盘上真的有吗）** ⇒ ⇒ 客户端只搬运。
  * ⚠️ 与移动端 `brain_model_source_provider.dart` 的同一格**逐字同源**。
  */
 describe('本地候选：没下载的权重不许进下拉（2026-12-06 那一刀）', () => {
@@ -485,7 +485,7 @@ describe('本地候选：没下载的权重不许进下拉（2026-12-06 那一�
 
 describe('capabilityOptionsByCapability —— **盘上有的本地模型**也并进来（2026-12-06）', () => {
   // ⚠️ **为什么要有这一格**（这一刀查出来的缺口）：asr/tts 那两档的目录面
-  // 本地条目被 [CLOUD_ONLY_UNION_TIERS] 挡掉（端脑按 id 解析 ⇒ 内置目录
+  // 本地条目被 [CLOUD_ONLY_UNION_TIERS] 挡掉（大脑按 id 解析 ⇒ 内置目录
   // 那套 id 要**注册**了才解析得到）⇒ ⇒ 产品里「已注册面」是**空的**
   // （没人设 `NEURON_TTS_RUNTIME`）⇒ ⇒ **下载完的本地模型一格都进不去**
   // ⇒ ⇒ 用户装了 42 MB 的 `vits-zh-aishell3` 却在下拉里看不见它。

@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../asr_engine.dart';
 
-/// **登记结果** —— 「这个人现在有几条声纹」由端脑回（一人多声纹）。
+/// **登记结果** —— 「这个人现在有几条声纹」由大脑回（一人多声纹）。
 class VoiceprintEnrollResult {
   /// 挂到了谁名下（= 传进去的 principal）。
   final String personId;
@@ -24,7 +24,7 @@ class VoiceprintEnrollResult {
   });
 }
 
-/// **识别结果** —— 与端脑 `SpeakerIdentifyResponse` 同形状。
+/// **识别结果** —— 与大脑 `SpeakerIdentifyResponse` 同形状。
 ///
 /// ⚠️ **四态各有各的话**：确认命中（≥0.82）／灰区候选（0.70–0.82，
 /// `matched` 但 `!confirmed`）／没匹配（都是 false）／这一格失败（抛
@@ -37,7 +37,7 @@ class VoiceprintIdentifyResult {
   final double similarity;
   final int dim;
 
-  /// 这一格是怎么来的／为什么没成 —— 端脑原话（空串＝一切正常）。
+  /// 这一格是怎么来的／为什么没成 —— 大脑原话（空串＝一切正常）。
   final String reason;
 
   const VoiceprintIdentifyResult({
@@ -55,7 +55,7 @@ class VoiceprintIdentifyResult {
   bool isSelf(String principal) => personId == principal;
 }
 
-/// **失败** —— 带**端脑原话**（界面照实说，不重包装饰）。
+/// **失败** —— 带**大脑原话**（界面照实说，不重包装饰）。
 class VoiceprintException implements Exception {
   final String message;
 
@@ -68,7 +68,7 @@ class VoiceprintException implements Exception {
   String toString() => message;
 }
 
-/// **声纹客户端** —— 走端脑 voice 门面的声纹腿（与转写同一张门、同一把钥匙）。
+/// **声纹客户端** —— 走大脑 voice 门面的声纹腿（与转写同一张门、同一把钥匙）。
 ///
 /// ## 为什么不进 `encephalon_client.dart`
 ///
@@ -81,7 +81,7 @@ class VoiceprintClient {
 
   final http.Client _http;
 
-  /// **端脑面**的基址（端口现读 ⇒ 大脑重启自动跟 —— 与转写同一格）。
+  /// **脑面**的基址（端口现读 ⇒ 大脑重启自动跟 —— 与转写同一格）。
   String get _brainBaseUrl =>
       'http://127.0.0.1:${AsrEngine.runtimeAgentPort?.call() ?? 0}';
 
@@ -151,7 +151,7 @@ class VoiceprintClient {
     );
   }
 
-  /// 端脑失败体是 `{"error":{"code":…,"message":…}}` ⇒ 摘那句**原话**；
+  /// 大脑失败体是 `{"error":{"code":…,"message":…}}` ⇒ 摘那句**原话**；
   /// 不是这个形状（老脑／代理剥了体）⇒ 回落一句带状态码的实话。
   static String _errorMessage(String body, {required String fallback}) {
     try {

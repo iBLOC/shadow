@@ -10,7 +10,7 @@ import 'vad_self_test.dart';
 /// ## 它做什么
 ///
 /// ⚠️ 宿主（Kotlin）在 [`AsrSelfTestHost`] 收到自测意图 ⇒ ⇒ 调
-/// `runSelfTest` ⇒ ⇒ 这里**跑一次真实那一跳**（录麦 → pcmToWav → 端脑）
+/// `runSelfTest` ⇒ ⇒ 这里**跑一次真实那一跳**（录麦 → pcmToWav → 大脑）
 /// ⇒ ⇒ 并把**证据**打进 logcat。
 ///
 /// ## 为什么用 `print`

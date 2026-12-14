@@ -11,8 +11,8 @@ import type { ConfigEntry } from '../../lib/encephalonClient';
 /**
  * **记忆保留**设置 —— 「多久之后自动忘记」。
  *
- * ⚠️ **真相源是端脑的配置中心**（`memory` 段 / `retention_days`），不是本地
- * 配置：端脑在**遗忘清扫**与**召回面**两处都读这一格
+ * ⚠️ **真相源是大脑的配置中心**（`memory` 段 / `retention_days`），不是本地
+ * 配置：大脑在**遗忘清扫**与**召回面**两处都读这一格
  * （`encephalon/src/memory_policy.rs`）⇒ ⇒ 「多久遗忘」只有一个主人。
  *
  * ⚠️ **两层语义，界面上必须分开说**（否则用户以为「保存了就等于删了」）：
@@ -21,7 +21,7 @@ import type { ConfigEntry } from '../../lib/encephalonClient';
  *
  * ⚠️ **留空 ＝ 永不自动忘记**（0 或缺省都是这个意思）—— 这是**从前的行为**
  * ⇒ ⇒ 不给已经在用的用户添行为变化；一个写坏的值也**不会**把记忆全忘掉
- * （端脑那边对 0／负数／非法值一律回落「永不过期」）。
+ * （大脑那边对 0／负数／非法值一律回落「永不过期」）。
  */
 
 const SECTION = 'memory';
@@ -66,7 +66,7 @@ export function MemoryRetentionCard() {
     void load();
   }, [load]);
 
-  /** ⚠️ **非法输入就地拒绝**（不许「写下去再说」）—— 端脑那边会回落永不过期，
+  /** ⚠️ **非法输入就地拒绝**（不许「写下去再说」）—— 大脑那边会回落永不过期，
    *  但界面上让用户以为「设了 3 天」而其实没设，比直接说「填错了」糟。 */
   const validate = (): string | null => {
     const raw = days.trim();

@@ -9,19 +9,19 @@ import 'agui_events.dart';
 
 /// AG-UI 那一路的**设备工具判定** —— 纯函数（判据钉在这一层）。
 ///
-/// ⚠️ **为什么单独抽一层**：端脑在 AG-UI 这一路**只负责点名**
+/// ⚠️ **为什么单独抽一层**：大脑在 AG-UI 这一路**只负责点名**
 /// （工具名 ＋ 参数 JSON）⇒ ⇒ 「这台设备能不能干」「参数对不对」
 /// 「有没有被权限声明骗过」这几格判定**必须**有地方住 ⇒ ⇒ 住在
 /// provider 里 ⇒ ⇒ 就没法单测 ⇒ ⇒ 这一层把它收成纯函数。
 ///
 /// ⚠️ **失败不许长得像成功**：每一处判不下去都给出**原因**
-/// ⇒ ⇒ 那个原因会作为 AG-UI 的 `error` 字段回传 ⇒ ⇒ 端脑那边
+/// ⇒ ⇒ 那个原因会作为 AG-UI 的 `error` 字段回传 ⇒ ⇒ 大脑那边
 /// 「error 在场 ⇒ 状态就是 failed」⇒ ⇒ 模型能看见失败并改口径。
 class AguiToolDecision {
   /// **能不能执行** —— false ⇒ ⇒ 失败原因在 [error]（**必须非空**）。
   final bool ok;
 
-  /// 失败原因（端脑那边「error 在场 ⇒ 状态就是 failed」）。
+  /// 失败原因（大脑那边「error 在场 ⇒ 状态就是 failed」）。
   final String? error;
 
   /// 查到的工具（[ok] 为 true 时非空）。
@@ -40,7 +40,7 @@ class AguiToolDecision {
         args = const <String, dynamic>{};
 }
 
-/// 端脑点名的这一次调用**能不能在这台设备上跑**。
+/// 大脑点名的这一次调用**能不能在这台设备上跑**。
 ///
 /// ⚠️ **五道闸，顺序与 legacy 路逐条同口径**（legacy 在
 /// `chat_provider.dart` 的 `_handleToolCall` 里）：
@@ -67,7 +67,7 @@ AguiToolDecision decideAguiToolCall({
   }
   final ClientTool? tool = registry.lookup(name);
   if (tool == null) {
-    // ⚠️ 端脑点了一个这台设备不会的活 ⇒ ⇒ **明确失败** ⇒ ⇒ 模型不会
+    // ⚠️ 大脑点了一个这台设备不会的活 ⇒ ⇒ **明确失败** ⇒ ⇒ 模型不会
     // 永远等一个不来的结果。
     ErrorReporter.report(
       tag: 'agui_device_tool',
@@ -132,7 +132,7 @@ AguiToolDecision decideAguiToolCall({
 /// ⚠️ **键名不一样，这一格是接缝**：legacy 载荷是
 /// `{media_type, data, filename?}`（**`media_type` 是下划线**）
 /// ⇒ ⇒ AG-UI 的 part 要 `{source:{type:'data', value, mimeType}}`
-/// ⇒ ⇒ **`mimeType` 是驼峰** ⇒ ⇒ 照抄键名 ⇒ ⇒ 端脑那侧按错类型处理
+/// ⇒ ⇒ **`mimeType` 是驼峰** ⇒ ⇒ 照抄键名 ⇒ ⇒ 大脑那侧按错类型处理
 /// ⇒ ⇒ （把 PDF 当纯文本解 ⇒ ⇒ 乱码 ⇒ ⇒ 模型读到乱码）⇒ ⇒
 /// **失败长得像成功**。
 ///

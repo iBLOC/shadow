@@ -15,7 +15,7 @@ class AgentSettings {
   final Map<String, dynamic>? settings;
   final String? soul;
 
-  /// 叶区种类（端脑登记表自报：`native` ／ prompt agent）。
+  /// 叶区种类（大脑登记表自报：`native` ／ prompt agent）。
   ///
   /// ⚠️ 模型覆盖（`POST /api/encephalon/lobes/models` 的 lobe_models）
   /// 按**原生叶区名**路由 ⇒ ⇒ 界面只给原生叶区出「模型覆盖」下拉，
@@ -40,16 +40,16 @@ class AgentSettings {
   /// 是否原生叶区（能吃模型路由的那类）。
   bool get isNativeLobe => kind == 'native';
 
-  /// 从**端脑的叶区记录**建一个 agent 设置。
+  /// 从**大脑的叶区记录**建一个 agent 设置。
   ///
   /// ⚠️ 判据源：`encephalon/src/api/shadow.rs` → `lobe_to_json`
-  /// （端脑 `/shadow/v1/agents` 的每一项）。
+  /// （大脑 `/shadow/v1/agents` 的每一项）。
   factory AgentSettings.fromLobe(LobeInfo lobe, {String? defaultAgent}) {
     final config = lobe.config;
     final model =
         (config['model_name'] as String?) ?? (config['model'] as String?) ?? '';
     return AgentSettings(
-      // ⚠️ 端脑以**名字**为键 ⇒ ⇒ id 就是名字（不是另编一个 uuid）。
+      // ⚠️ 大脑以**名字**为键 ⇒ ⇒ id 就是名字（不是另编一个 uuid）。
       id: lobe.name,
       name: lobe.name,
       description: lobe.agentCard.description.isEmpty
@@ -57,7 +57,7 @@ class AgentSettings {
           : lobe.agentCard.description,
       model: model,
       skills: lobe.skills,
-      // ⚠️ MCP 绑定**不在**端脑的叶区记录里 ⇒ ⇒ 这里**不填**。
+      // ⚠️ MCP 绑定**不在**大脑的叶区记录里 ⇒ ⇒ 这里**不填**。
       // 「没填」是「这张面没给」⇒ ⇒ 界面那排芯片干脆不画（不画 ≠ 说 0）。
       mcpServers: const [],
       isEnabled: lobe.enabled,

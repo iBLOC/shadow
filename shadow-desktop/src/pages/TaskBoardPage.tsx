@@ -314,7 +314,7 @@ export function TaskBoardPage() {
 
       <HippocampusTaskSection />
 
-      {/* ⚠️ **端脑任务** —— 对话里建的那些，桌面上第一次能看见它们。 */}
+      {/* ⚠️ **大脑任务** —— 对话里建的那些，桌面上第一次能看见它们。 */}
       <EncephalonTaskSection />
     </div>
   );

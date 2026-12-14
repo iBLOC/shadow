@@ -2,7 +2,7 @@ import '../../generated/l10n/app_localizations.dart';
 
 /// 能力标注的用户语言（文本 / 视觉 / 语音识别 / 语音合成 / …）。
 ///
-/// ⚠️ 端脑目录的 capability 取值域：llm / asr / tts / embedding /
+/// ⚠️ 大脑目录的 capability 取值域：llm / asr / tts / embedding /
 /// vision / rerank / ocr —— 认不出的原样显示（不吞）。
 ///
 /// ⚠️ 独立成文件：模型管理页与自持模型表单**都用它** —— 放在任何一边
@@ -21,7 +21,7 @@ String catalogCapabilityLabel(AppLocalizations l10n, String? capability) {
     case 'tts':
       return l10n.capTts;
     case 'vad':
-      // ⚠️ **语音活动检测那一档**（2026-12-07）—— 端脑的能力词表里**已经有
+      // ⚠️ **语音活动检测那一档**（2026-12-07）—— 大脑的能力词表里**已经有
       // `vad`**（那一刀把它并进了 `served` ＋ `registered`）⇒ ⇒ 目录面会**列出**
       // 这一档 ⇒ ⇒ 而这一格没有文案 ⇒ ⇒ 模型页那一行显示的是**生词 `vad`**
       // （default 分支原样显示——「不吞」是对的，但**没有词就是没有词**）
@@ -35,14 +35,14 @@ String catalogCapabilityLabel(AppLocalizations l10n, String? capability) {
       return l10n.capOcr;
     case 'forecast':
       // ⚠️ **顶叶那一档** —— 时序预测（用户原话：「顶叶支持 llm 和时序
-      // 模型」）。端脑的槽位表把它叫 `forecast`。
+      // 模型」）。大脑的槽位表把它叫 `forecast`。
       return l10n.capForecast;
     case 'translation':
       // ⚠️ **颞叶那一档** —— 翻译模型（用户原话：「颞叶需要 asr tts llm
-      // 翻译模型」）。端脑的槽位表把它叫 `translation`。
+      // 翻译模型」）。大脑的槽位表把它叫 `translation`。
       return l10n.capTranslation;
     case 'image_gen':
-      // ⚠️ **词是 `image_gen`（带下划线）** —— 端脑词表与 synapse 云端目录
+      // ⚠️ **词是 `image_gen`（带下划线）** —— 大脑词表与 synapse 云端目录
       // 同一拼法；写错一个字母这行就「认不出」了（default 会原样显示）。
       return l10n.capImageGen;
     case 'video_gen':

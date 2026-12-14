@@ -3,7 +3,7 @@
  *
  * ⚠️ **这是「引擎名不猜」那一族的判据** —— 真机读数：目录条目的
  * `engine` 是**族**（`asr`），`engine_impl` 才是**实现名**（`candle`）⇒ ⇒
- * 拿 `engine` 去注册 ⇒ ⇒ 端脑回 **500「Invalid ASR engine: unknown
+ * 拿 `engine` 去注册 ⇒ ⇒ 大脑回 **500「Invalid ASR engine: unknown
  * AsrImpl: asr」** ⇒ ⇒ 自动注册**静悄悄失败** ⇒ ⇒ 用户下载完了、
  * 界面显示成功、转写还是不通（失败长得像成功）。
  *

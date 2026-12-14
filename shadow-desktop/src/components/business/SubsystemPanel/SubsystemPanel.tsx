@@ -11,7 +11,7 @@ import { SettingsCard, SettingRow } from '../../settings/SettingsCard';
 function ThalamusPanel() {
   const { t } = useTranslation();
   const store = useSubsystemStore();
-  // ⚠️ **形状闸（最后一道防线）** —— 端脑答歪了 ⇒ ⇒ 客户端会交出 `undefined`
+  // ⚠️ **形状闸（最后一道防线）** —— 大脑答歪了 ⇒ ⇒ 客户端会交出 `undefined`
   //   ⇒ ⇒ `sensors.length` ⇒ ⇒ **整页崩**（React 树被卸载）⇒ ⇒ 而
   //   TypeScript 对此**一声不吭** ⇒ ⇒ 这一格不许直接信。
   const sensors = Array.isArray(store.thalamusSensors) ? store.thalamusSensors : [];
@@ -58,8 +58,8 @@ function HippocampusPanel() {
     <SettingsCard title={t('subsystem.hippocampus.title')} icon={<RefreshCw size={16} />}>
       <div className="grid grid-cols-3 gap-4 mb-4">
         <div className="text-center">
-          {/* ⚠️ **到顶时显示 `N+`**（端脑那张预览面按上限计数）—— 宁可说
-              「至少这么多」，也不许把「数不到」说成「就这么少」。旧端脑没有
+          {/* ⚠️ **到顶时显示 `N+`**（大脑那张预览面按上限计数）—— 宁可说
+              「至少这么多」，也不许把「数不到」说成「就这么少」。旧版大脑没有
               `memory_count_capped` 这一格 ⇒ 缺省当「没到顶」读。 */}
           <div className="text-2xl font-bold">
             {stats == null
@@ -121,9 +121,9 @@ function HippocampusPanel() {
 function NeuronPanel() {
   const { t } = useTranslation();
   const store = useSubsystemStore();
-  // ⚠️ **不许在这里手写 `as Array<{...}>`** —— 那份手写类型与端脑**没有任何
-  //   约束关系** ⇒ ⇒ 端脑发 `engine`、这里写 `quantization` ⇒ ⇒ **谁都不
-  //   报错** ⇒ ⇒ 那枚 Badge **永远不显示**。⇒ ⇒ store 那一格已经是端脑
+  // ⚠️ **不许在这里手写 `as Array<{...}>`** —— 那份手写类型与大脑**没有任何
+  //   约束关系** ⇒ ⇒ 大脑发 `engine`、这里写 `quantization` ⇒ ⇒ **谁都不
+  //   报错** ⇒ ⇒ 那枚 Badge **永远不显示**。⇒ ⇒ store 那一格已经是大脑
   //   那一侧的真类型 ⇒ ⇒ 这里**直接用** ⇒ ⇒ 漂移 ⇒ ⇒ **类型闸就响**。
   // ⚠️ **同上** —— 「已加载模型」那一格也不许直接信。
   //   （这一格以前**永远渲染不出来**，现在它渲染出来了 ⇒ ⇒ 也就到了

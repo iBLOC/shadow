@@ -1,4 +1,4 @@
-// AG-UI 的**请求面** —— 端脑 `RunAgentInputLite` 那一半。
+// AG-UI 的**请求面** —— 大脑 `RunAgentInputLite` 那一半。
 //
 // ⚠️ **事件那半在 `agui_events.dart`**（这一份只放请求面）⇒ ⇒ 两份合起来
 // 才是一份完整协议 ⇒ ⇒ 与桌面端 `src/lib/agui/types.ts` 逐字对账。
@@ -18,13 +18,13 @@ class AguiMessage {
   /// 文本（String）或多模态 part 列表（`List<Map<String, dynamic>>`）。
   final Object content;
 
-  /// 工具结果消息要带它 —— 端脑按它把结果配回那次调用（缺了就认不出是哪一次）。
+  /// 工具结果消息要带它 —— 大脑按它把结果配回那次调用（缺了就认不出是哪一次）。
   final String? toolCallId;
 
-  /// 工具**失败**的原因 —— 端脑那边「error 在场 ⇒ 状态就是 failed」。
+  /// 工具**失败**的原因 —— 大脑那边「error 在场 ⇒ 状态就是 failed」。
   ///
   /// ⚠️ 失败**不许**长得像成功 ⇒ ⇒ 工具失败必须把这个字段带上，不能只把失败
-  /// 原因塞进 `content`（那样端脑会当成成功的结果）。
+  /// 原因塞进 `content`（那样大脑会当成成功的结果）。
   final String? error;
 
   const AguiMessage({
@@ -46,7 +46,7 @@ class AguiMessage {
 
 /// AG-UI 的工具（**扁平**：`{name, description?, parameters?}` —— **不套 function**）。
 ///
-/// ⚠️ 端脑自己再包成 OpenAI 形状（端脑那一侧有判据钉着）⇒ ⇒ 两端各包一次是
+/// ⚠️ 大脑自己再包成 OpenAI 形状（大脑那一侧有判据钉着）⇒ ⇒ 两端各包一次是
 /// **两处真相** ⇒ ⇒ 客户端这一处**不许**包。
 class AguiTool {
   final String name;

@@ -17,13 +17,13 @@ import '../capabilities/intent_ops.dart';
 import '../weather/weather_client.dart';
 /// **客户端工具** —— 在**用户这台设备上**执行的那一半。
 ///
-/// 端脑的 `tool_call` SSE 事件带着工具名和参数。工具分两种：
-/// - **端脑本地工具**（`encephalon::tools`）：改端脑自己的状态；
+/// 大脑的 `tool_call` SSE 事件带着工具名和参数。工具分两种：
+/// - **大脑本地工具**（`encephalon::tools`）：改大脑自己的状态；
 /// - **客户端工具**（本文件）：改**用户眼前这台设备**的状态 —— 主题色、
 ///   明暗、窗口、剪贴板、通知。
 ///
-/// 客户端执行完把结果回传端脑（`EncephalonClient.reportToolResult`），
-/// 端脑再把结果喂回模型 —— 这一整条闭环就是「模型自己让客户端换主题」。
+/// 客户端执行完把结果回传大脑（`EncephalonClient.reportToolResult`），
+/// 大脑再把结果喂回模型 —— 这一整条闭环就是「模型自己让客户端换主题」。
 ///
 /// 与桌面端的关系：两端各有一份注册表，因为**能做什么由设备决定**
 /// —— 手机没有窗口可最小化，桌面端没有麦克风权限可申请。
@@ -64,7 +64,7 @@ class ClientTool {
   /// ⇒ ⇒ `dart analyze` 报 `undefined_named_parameter`。
   final Capability? capability;
 
-  /// 真正干活的地方。**抛异常 = 执行失败**（错误会回传给端脑，
+  /// 真正干活的地方。**抛异常 = 执行失败**（错误会回传给大脑，
   /// 这样模型知道自己这条路走不通，而不是卡在等结果上）。
   final Future<Object?> Function(Map<String, dynamic> args) execute;
 
@@ -136,14 +136,14 @@ enum ToolCallStatus {
   /// 执行成功。
   succeeded,
 
-  /// 执行失败 —— 工具抛异常、或者端脑不认这个工具。
+  /// 执行失败 —— 工具抛异常、或者大脑不认这个工具。
   failed,
 }
 
 /// 这一次的结果**是谁交付**的。
 ///
 /// ⚠️ **为什么多这一档**（2026-11-23 界面那一格）：叶区**自己**跑的工具
-/// ⇒ ⇒ 结果**这一轮**已经被模型用掉了 ⇒ ⇒ **不存在**「还没回传端脑」
+/// ⇒ ⇒ 结果**这一轮**已经被模型用掉了 ⇒ ⇒ **不存在**「还没回传大脑」
 /// 这一格 ⇒ ⇒ 卡片上那两句「reported／NOT reported to encephalon」
 /// 在这一路上**都是假话** ⇒ ⇒ 所以要有第三档 [ToolCallDelivery.local]。
 ///
@@ -153,14 +153,14 @@ enum ToolCallDelivery {
   /// 客户端跑完、结果**随下一次请求**带回去（老那一路）。
   inline,
 
-  /// **端脑自己**跑的工具 ⇒ ⇒ 结果**这一轮**已经被模型用掉了。
+  /// **大脑自己**跑的工具 ⇒ ⇒ 结果**这一轮**已经被模型用掉了。
   local,
 }
 
 /// 一次工具调用的完整记录 —— 对话流里那张卡片的数据源。
 class ToolCallModel {
-  /// 调用 id。端脑**带** id 时用端脑那个（`tool_call_id`），
-  /// 端脑没带（老端脑）时客户端自己合成一个 ——
+  /// 调用 id。大脑**带** id 时用大脑那个（`tool_call_id`），
+  /// 大脑没带（旧版大脑）时客户端自己合成一个 ——
   /// 这样「结果回传」和「卡片」才能对上号。
   final String id;
 
@@ -209,19 +209,19 @@ class ToolCallModel {
   /// ⇒ ⇒ 只有 `surfaceUpdate` 的那些**不进来** ⇒ ⇒ 不画半成品。
   final List<String> a2uiSurfaceIds;
 
-  /// 结果**有没有成功回传给端脑**。
+  /// 结果**有没有成功回传给大脑**。
   ///
-  /// 这是两件事：工具在本地跑成了 ≠ 端脑知道了。两端要分开显示，
-  /// 否则「本地换了主题、端脑那头模型还在等」会被看成成功。
+  /// 这是两件事：工具在本地跑成了 ≠ 大脑知道了。两端要分开显示，
+  /// 否则「本地换了主题、大脑那头模型还在等」会被看成成功。
   final bool reported;
 
-  /// 回传失败的原因（工具本身成功，但结果没送回端脑）。
+  /// 回传失败的原因（工具本身成功，但结果没送回大脑）。
   final String? reportErrorText;
 
   /// 结果**是谁交付**的（**可空** ⇒ ⇒ null ＝ 老那一路：靠 [reported] 那一格说）。
   ///
   /// ⚠️ **为什么多这一档**（2026-11-23 界面那一格）：叶区**自己**跑的工具
-  /// ⇒ ⇒ 结果**这一轮**已经被模型用掉了 ⇒ ⇒ **不存在**「还没回传端脑」
+  /// ⇒ ⇒ 结果**这一轮**已经被模型用掉了 ⇒ ⇒ **不存在**「还没回传大脑」
   /// 这一格 ⇒ ⇒ 卡片上那两句「reported／NOT reported to encephalon」
   /// 在这一路上**都是假话** ⇒ ⇒ 所以要有第三档 [ToolCallDelivery.local]。
   final ToolCallDelivery? delivery;
@@ -290,8 +290,8 @@ class ClientToolRegistry {
   Iterable<String> get names => _tools.keys;
 }
 
-/// 端脑 `tool_call.args` 的线上形态有**两种**，必须都认：
-/// - **字符串**（JSON 文本）—— 端脑的 `EncephalonStreamEvent::ToolCall`
+/// 大脑 `tool_call.args` 的线上形态有**两种**，必须都认：
+/// - **字符串**（JSON 文本）—— 大脑的 `EncephalonStreamEvent::ToolCall`
 ///   里 `args: String`，serde 序列化出来就是一段 JSON 文本；
 /// - **对象** —— 有些路径传的是已经拆好的 map。
 ///
@@ -319,7 +319,7 @@ Map<String, dynamic> parseToolArgs(Object? raw) {
 
 /// 把注册表导成 OpenAI 的 `tools` 数组 —— **发给模型的那一份**。
 ///
-/// 端脑把它透传给 LLM；模型决定调某个工具时，端脑再把 `tool_call` 事件
+/// 大脑把它透传给 LLM；模型决定调某个工具时，大脑再把 `tool_call` 事件
 /// 发回这台设备 ⇒ 这就是「模型自己让客户端换主题」的**起点**。
 ///
 /// ⚠️ **两端（手机 / 桌面）的同名工具必须导出同样的内容** ⇒ 不然同一个模型
@@ -403,7 +403,7 @@ Set<String> unsupportedCapabilityToolNames(
 
 /// 取 surface 的**原始事件** —— 注入进来的。
 ///
-/// ⚠️ **为什么注入**：工具这一层不该自己去碰端脑的地址 / 钥匙
+/// ⚠️ **为什么注入**：工具这一层不该自己去碰大脑的地址 / 钥匙
 /// ⇒ ⇒ 真相源是 [A2uiAgentService]（它已经在用既有传输与凭据）
 /// ⇒ ⇒ 单测里换成喂 fixture 的假 fetcher 就行。
 typedef A2uiSurfaceEventFetcher =
@@ -416,7 +416,7 @@ typedef A2uiSurfaceEventFetcher =
 ///
 /// ⚠️ **产物引用（`artifacts`）跟着 report 一起过去**（2026-11-20 资料库
 /// 那一刀）：那是一份**只有 id／mime／名字的引用清单**（几十字节），
-/// **没有 base64** ⇒ ⇒ 端脑把它逐字落进 `[tool_result]` 轮文本 ⇒ ⇒
+/// **没有 base64** ⇒ ⇒ 大脑把它逐字落进 `[tool_result]` 轮文本 ⇒ ⇒
 /// 重开会话时客户端从轮文本把引用解析回来、按引用取回字节重画图片卡。
 /// ——没有这一步，「聊天里生成的图重开就没了」修不了。
 ///
@@ -467,7 +467,7 @@ List<Map<String, Object?>> artifactRefsOf(Object? result) {
 /// **产物归档器** —— 生成的东西进资料库（文档面 `kind=artifact`）。
 ///
 /// ⚠️ **注入的是纯运输那一半**（DocumentsClient 的 upload）—— 工具这一层
-/// 不该自己去碰端脑的地址／钥匙（与 `generateImage` 同一条家法）。
+/// 不该自己去碰大脑的地址／钥匙（与 `generateImage` 同一条家法）。
 /// 单测里可以塞假实现（或干脆不传 ⇒ 不归档 ⇒ 界面照旧能看，只是
 /// 资料库里没有、重开会话取不回 —— 如实，不装）。
 typedef ArchiveImageFn =
@@ -490,9 +490,9 @@ typedef ArchiveVideoFromUrlFn =
       String? source,
     });
 
-/// **重开会话时**从端脑落账的 `[tool_result]` 轮文本里解析工具回传。
+/// **重开会话时**从大脑落账的 `[tool_result]` 轮文本里解析工具回传。
 ///
-/// 端脑的落账形状（`shadow.rs` `format_tool_result`）：
+/// 大脑的落账形状（`shadow.rs` `format_tool_result`）：
 /// `[tool_result] {name} → ok|failed: {payload}` —— payload 是客户端
 /// 回传的 `result` Value 原样序列化（对象 ⇒ 紧凑 JSON；字符串 ⇒ 原文）。
 ///
@@ -529,7 +529,7 @@ typedef ArchiveVideoFromUrlFn =
 /// **重开会话时**把带产物引用的 `[tool_result]` 轮**重建成工具卡**。
 ///
 /// 生成图片那条链的重开修复：生成时客户端把图归档进资料库、回传载荷带上
-/// `artifacts` 引用 ⇒ 端脑逐字落进轮文本 ⇒ 这里把轮文本解析回来、
+/// `artifacts` 引用 ⇒ 大脑逐字落进轮文本 ⇒ 这里把轮文本解析回来、
 /// 重建出一张**按引用取字节**的工具卡（字节从资料库取回，不在历史里）。
 ///
 /// 返回 null = 这条轮没有可重建的东西（老轮次、没有产物引用的回传）⇒
@@ -787,7 +787,7 @@ ClientToolRegistry buildMobileClientTools({
   // ⚠️ **冲正那一半**（2026-12-01）—— **可空**：不接 ⇒ 工具**响亮失败**
   // （「没接线」绝不长得像「已更正」）。
   //
-  // ⚠️ 注入的是**纯运输**：传 (原笔 id, 冲正草稿) ⇒ ⇒ 端脑那边是
+  // ⚠️ 注入的是**纯运输**：传 (原笔 id, 冲正草稿) ⇒ ⇒ 大脑那边是
   // `POST /shadow/v1/bookkeeping/entries/{id}/reverse`。
   //
   // ⚠️ **产品语义（与 UI 那条路逐字同形）**：更正 ＝ **冲正原笔**（写反向
@@ -977,9 +977,9 @@ ClientToolRegistry buildMobileClientTools({
         final view = args['view'] == 'agents' ? 'agents' : 'tasks';
         final events = await fetchSurfaceEvents(view);
         // ⚠️ **契约**：`{report, a2ui_events}` ——
-        // `a2ui_events` 是端脑 `POST /a2a` 发的**同一批事件**
+        // `a2ui_events` 是大脑 `POST /a2a` 发的**同一批事件**
         // （逐字同形）⇒ ⇒ 两端吃的是同一份字节；
-        // `report` 是给模型看的那**一句** ⇒ ⇒ 回传端脑时**只带它**
+        // `report` 是给模型看的那**一句** ⇒ ⇒ 回传大脑时**只带它**
         // （见 [pickReportPayload]）⇒ ⇒ 模型上下文里没有组件树。
         return <String, dynamic>{
           // ⚠️ **走真的 l10n** —— 这句话**用户也看得见**
@@ -994,7 +994,7 @@ ClientToolRegistry buildMobileClientTools({
           'a2ui_events': events,
           // ⚠️⚠️ **ops 那一半（2026-11-18 这一刀）** —— 官方
           // `a2ui-middleware` v0.0.16 的 fixed schema：「backend tools return
-          // an `a2ui_operations` envelope」⇒ ⇒ 端脑在 **TOOL_CALL_RESULT**
+          // an `a2ui_operations` envelope」⇒ ⇒ 大脑在 **TOOL_CALL_RESULT**
           // 上读它 ⇒ ⇒ 把它 paint 成 activity ⇒ ⇒ 客户端**不必再走一次
           // A2A 取数**。
           //
@@ -1710,7 +1710,7 @@ ClientToolRegistry buildMobileClientTools({
         final model = (args['model'] as String?)?.trim();
 
         // ⚠️ **参考图**（2026-11-26）—— 模型给的那一串 ⇒ ⇒ 解析成**字节**
-        // ⇒ ⇒ 拼成 data URL 随请求走 ⇒ ⇒ 端脑那一侧拿它当「按这张图生成」。
+        // ⇒ ⇒ 拼成 data URL 随请求走 ⇒ ⇒ 大脑那一侧拿它当「按这张图生成」。
         //
         // ⚠️ **解不出来 ⇒ ⇒ 明确失败** —— 不许悄悄按文生图跑（那会让用户
         // 以为「按参考图生成的」，其实生成的是另一张图）。
@@ -1735,7 +1735,7 @@ ClientToolRegistry buildMobileClientTools({
           if (size != null && size.isNotEmpty) 'size': size,
           if (model != null && model.isNotEmpty) 'model': model,
           if (referenceImage != null) 'reference_image': referenceImage,
-          // ⚠️ **出图是枕叶的活**（视觉处理那一叶）⇒ 带上叶区 ⇒ 端脑先查
+          // ⚠️ **出图是枕叶的活**（视觉处理那一叶）⇒ 带上叶区 ⇒ 大脑先查
           // 枕叶的 `image_gen` 覆盖，再回落全局分档默认。不带 ⇒ 用户配的
           // 叶区覆盖永远不生效（「存得进去、用不了」那一族）。
           'lobe': 'occipital',
@@ -1747,7 +1747,7 @@ ClientToolRegistry buildMobileClientTools({
             <String, dynamic>{
               'b64': d['b64_json'],
               'size': d['size'] ?? '',
-              // 端脑本地腿产 PNG；云上游 b64_json 也按 png 给界面标。
+              // 大脑本地腿产 PNG；云上游 b64_json 也按 png 给界面标。
               'mime': 'image/png',
             },
         ];
@@ -1803,7 +1803,7 @@ ClientToolRegistry buildMobileClientTools({
           'report': l10n().clientToolsImageGenerated(images.length, firstSize),
           'images': images,
           // ⚠️ **产物引用**（只有 id／mime／名字，**永无 base64**）——
-          // `pickReportPayload` 会带着它一起回传端脑 ⇒ 落进 `[tool_result]`
+          // `pickReportPayload` 会带着它一起回传大脑 ⇒ 落进 `[tool_result]`
           // 轮文本 ⇒ 重开会话时客户端据此重建这张卡。
           if (artifacts.isNotEmpty) 'artifacts': artifacts,
           if (archiveErrors.isNotEmpty)
@@ -1989,10 +1989,10 @@ ClientToolRegistry buildMobileClientTools({
             units: args['units'],
           ),
     ),
-    // ── 记账（与桌面端逐字同形；端脑 `src/bookkeeping` 是权威）─────────
+    // ── 记账（与桌面端逐字同形；大脑 `src/bookkeeping` 是权威）─────────
     //
     // ⚠️ **`requiresApproval: true` 是本能力的安全阀**：模型的抽取结果先落
-    // 成一张「待入账」卡，**用户点允许之后**才执行 ⇒ ⇒ 才把草稿交给端脑写进
+    // 成一张「待入账」卡，**用户点允许之后**才执行 ⇒ ⇒ 才把草稿交给大脑写进
     // 本体。没有这一格 ⇒ ⇒ 模型看错一次金额就直接记错了。
     ClientTool(
       name: 'bookkeeping_record',
@@ -2376,8 +2376,8 @@ Color? _parseColor(Object? raw) {
 
 // ── 记账 ─────────────────────────────────────────────────────────────
 //
-// ⚠️ 固定词表与端脑 `src/bookkeeping/mod.rs` 的 `DIRECTIONS` / `CATEGORIES`
-// **逐字一致**（端脑是权威；这里只是给模型的枚举 ＋ 客户端拦截明显传错的
+// ⚠️ 固定词表与大脑 `src/bookkeeping/mod.rs` 的 `DIRECTIONS` / `CATEGORIES`
+// **逐字一致**（大脑是权威；这里只是给模型的枚举 ＋ 客户端拦截明显传错的
 // 参数）。**模型看错一次金额就记错账** ⇒ ⇒ 参数读不出来一律明确失败。
 
 const List<String> _bookkeepingDirections = <String>['expense', 'income'];
@@ -2414,7 +2414,7 @@ String _bookkeepingUuidV4() {
 }
 
 /// 同一次工具调用（toolCallId）只生成一次 `clientEntryId`、重试/重批复用
-/// ⇒ ⇒ 端脑按同一个本体主体落账（属性后写取代先写）⇒ ⇒ 网络失败重试
+/// ⇒ ⇒ 大脑按同一个本体主体落账（属性后写取代先写）⇒ ⇒ 网络失败重试
 /// **不会重复入账**。
 final Map<String, String> _bookkeepingEntryIds = <String, String>{};
 
@@ -2457,7 +2457,7 @@ Future<Object?> _executeBookkeepingRecord(
   };
 }
 
-/// 模型给的参数 → 端脑写路由的草稿。
+/// 模型给的参数 → 大脑写路由的草稿。
 ///
 /// ⚠️ **拿不准就抛**（不许悄悄记一笔错的）：方向/金额/日期缺了或读不出
 /// ⇒ ⇒ 模型会看到原因并去问用户。
@@ -2526,7 +2526,7 @@ Map<String, dynamic> _bookkeepingDraftFromArgs(
     'occurredAt': occurredAt,
     if (categoryRaw != null) 'category': categoryRaw,
     if (note != null) 'note': note,
-    // 人／地点 ⇒ 本体图里的**实体**（端脑把关系类型也一并登记）。
+    // 人／地点 ⇒ 本体图里的**实体**（大脑把关系类型也一并登记）。
     if (person != null) 'person': person,
     if (place != null) 'place': place,
     // 证据图：当轮那张订单/收据截图归档后的 artifactId（由客户端带，

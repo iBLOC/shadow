@@ -6,7 +6,7 @@ import type { AguiToolCallState } from './protocol';
 import type { AguiClient } from './client';
 import type { AguiMessage, AguiRunRequest } from './types';
 
-/** 端脑点名让**这台设备**干的一次活（**参数已拼齐**）。 */
+/** 大脑点名让**这台设备**干的一次活（**参数已拼齐**）。 */
 export interface AguiToolCall {
   toolCallId: string;
   toolCallName: string;
@@ -46,7 +46,7 @@ export interface AguiDriverOptions {
   /**
    * 设备本地工具的执行入口。
    *
-   * ⚠️ **没有它也能跑**：端脑点了名而这台设备干不了 ⇒ ⇒ driver 自己合成一条
+   * ⚠️ **没有它也能跑**：大脑点了名而这台设备干不了 ⇒ ⇒ driver 自己合成一条
    * **失败**的工具结果回传 ⇒ ⇒ 模型不会干等一个永远不来的结果（与 legacy
    * 路「unsupported tool → 回传失败」同一口径）。
    */
@@ -70,15 +70,15 @@ function toToolCall(call: AguiToolCallState): AguiToolCall {
  * AG-UI 的**一轮对话驱动** —— 把协议层变成「客户端真的能跑的一轮」。
  *
  * ⚠️ **AG-UI 的工具闭环是「下一次请求带回去」**（不是 legacy 路的
- * `/tool-results` 旁路）：端脑在 AG-UI 这一路**不等**设备回传 ⇒ ⇒ 客户端
+ * `/tool-results` 旁路）：大脑在 AG-UI 这一路**不等**设备回传 ⇒ ⇒ 客户端
  * 跑完工具后，必须**重发**这一轮（`messages[]` 末尾追加 tool 消息）⇒ ⇒
- * 端脑把它当**续轮**喂回模型 ⇒ ⇒ 模型这一轮就能接着说「换好了」。
+ * 大脑把它当**续轮**喂回模型 ⇒ ⇒ 模型这一轮就能接着说「换好了」。
  *
  * ⚠️ **失败不许长得像成功**：
- * · 工具失败 ⇒ ⇒ 回传的 tool 消息**必须带 `error`**（端脑那边「error 在场
+ * · 工具失败 ⇒ ⇒ 回传的 tool 消息**必须带 `error`**（大脑那边「error 在场
  *   ⇒ 状态就是 failed」）⇒ ⇒ 不能只把失败原因塞进 content；
  * · 流没跑完就断（没有 RUN_FINISHED）⇒ ⇒ **抛**，不许当成「跑完了」；
- * · RUN_ERROR ⇒ ⇒ 抛，且**带上端脑的原话**。
+ * · RUN_ERROR ⇒ ⇒ 抛，且**带上大脑的原话**。
  */
 export class AguiDriver {
   private readonly client: AguiClient;
@@ -187,7 +187,7 @@ export class AguiDriver {
         };
         return;
       }
-      // ⇒ ⇒ 工具结果随**下一次请求**带回去（端脑那边就是「续轮」）。
+      // ⇒ ⇒ 工具结果随**下一次请求**带回去（大脑那边就是「续轮」）。
       for (const r of toolResults) sent.messages.push(r);
     }
   }

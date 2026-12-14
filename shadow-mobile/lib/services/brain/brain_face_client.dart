@@ -6,8 +6,8 @@ import 'package:http/http.dart' as http;
 
 import '../prefrontal_client.dart';
 
-/// **大脑那张面** —— neuron's OpenAI 兼容面，被 merge 在**端脑的根**上
-/// ⇒ ⇒ 地址就是「端脑的地址 ＋ `/v1`」。
+/// **大脑那张面** —— neuron's OpenAI 兼容面，被 merge 在**大脑的根**上
+/// ⇒ ⇒ 地址就是「大脑的地址 ＋ `/v1`」。
 ///
 /// ## 它管的是哪一格
 ///
@@ -38,7 +38,7 @@ import '../prefrontal_client.dart';
 /// embedding 5／imagegen 1／llm 17／rerank 3／tts 2／vision 7），**运行时
 /// 注册的模型一个都不在里面** ⇒ ⇒ **靠目录找 OCR ⇒ ⇒ 永远找不到**
 /// ⇒ ⇒ 所以 OCR 那一支必须**探针式**：目录里有就用目录里的，**没有也照样
-/// 打一次**（`model: ''` ⇒ 端脑用「注册表里的第一枚 OCR」）⇒ ⇒ 501
+/// 打一次**（`model: ''` ⇒ 大脑用「注册表里的第一枚 OCR」）⇒ ⇒ 501
 /// （NotImplemented）＝「这台大脑没有 OCR」⇒ ⇒ 退到下一段。
 ///
 /// ⇒ ⇒ **通形：目录是「上游有什么」，注册表是「这台机器装了什么」——
@@ -52,7 +52,7 @@ class BrainFaceClient {
   /// ⚠️ **异常不许被吞掉**：异常（网络错、解析错）与「这台大脑没有这个模型」
   /// 是**两件不同的事** ⇒ ⇒ 合得说「没抽到」可以，**合得说「没装」不可以**。
   ///
-  /// ⇒ ⇒ 形状：`http:<状态码>` （端脑说不行）／`exception`（请求自身崩了）／
+  /// ⇒ ⇒ 形状：`http:<状态码>` （大脑说不行）／`exception`（请求自身崩了）／
   /// `null`（还没发过任何请求）。
   String? _lastFailure;
 
@@ -60,7 +60,7 @@ class BrainFaceClient {
     : _endpoint = endpoint,
       _client = client ?? http.Client();
 
-  /// 脑面的 base —— 「端脑的地址 ＋ `/v1`」。
+  /// 脑面的 base —— 「大脑的地址 ＋ `/v1`」。
   String get base => '${_endpoint.baseUrl}/v1';
 
   Map<String, String> _headers({String? contentType}) => <String, String>{
@@ -139,7 +139,7 @@ class BrainFaceClient {
     // ---- ❶ OCR —— **探针式**（不是「目录式」）--------------------------
     //
     // ⚠️ **不许只看目录**（见类头那条「目录只列目录」）⇒ ⇒ 目录里**没有**
-    // OCR 也**照样打一次**（`model: ''` ⇒ 端脑用「注册表里的第一枚 OCR」）
+    // OCR 也**照样打一次**（`model: ''` ⇒ 大脑用「注册表里的第一枚 OCR」）
     // ⇒ ⇒ 501 ＝「这台大脑没有 OCR」⇒ ⇒ 退到下一段（图像理解）。
     //
     // ⚠️ 候选顺序：目录里那几枚（若有）先试 ⇒ ⇒ 最后试「默认」那一枚 ⇒ ⇒

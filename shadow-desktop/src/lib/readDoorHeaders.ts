@@ -9,7 +9,7 @@
  * ⇒ 判据实现 `security/api_key.rs::verify_read_credential`）。
  *
  * ⇒ 以前**读面**只递 `X-Admin-Token`（`adminHeaders()`）⇒ ⇒ 在「客户端手里
- * 只有影子锁」的形态上（独立端脑服务器 + 那台机器配了 shadow key + 桌面
+ * 只有影子锁」的形态上（独立大脑服务器 + 那台机器配了 shadow key + 桌面
  * sidecar 那把 admin token 对不上）⇒ ⇒ 读面 **401** ⇒ ⇒ 而同一张面的另一发
  * （走 `encephalonClient.request()`）**读得到** ⇒ ⇒ ⇒ 「列表读得到、
  * 状态页读不到」—— 同一个客户端、同一张面，两处互相矛盾。
@@ -36,7 +36,7 @@ import { getAdminToken } from './adminToken';
 /**
  * 读面的全部钥匙 —— 影子锁 ∪ admin token（**各一把，有就带**）。
  *
- * @param shadowKey 端脑面的影子锁（`X-Shadow-Key`）—— 空 / undefined ⇒ 不带。
+ * @param shadowKey 脑面的影子锁（`X-Shadow-Key`）—— 空 / undefined ⇒ 不带。
  */
 export async function readDoorHeaders(
   shadowKey?: string,

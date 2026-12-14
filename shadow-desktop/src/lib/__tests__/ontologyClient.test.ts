@@ -15,8 +15,8 @@ import { beforeEach, describe, expect, it, vi, afterEach } from 'vitest';
  * - `POST /api/ontology/{tenant}/templates/{id}/ingest` body `{ tables }`
  *   ⇒ `PackageIngestOutcome`（**这一发会真的写事实** ⇒ ⇒ 界面必须两段式确认**）
  *
- * ⚠️ 这一面走**端脑透传** ⇒ ⇒ URL 前缀是 `/hippocampus` ⇒ ⇒ 拼错前缀 ⇒ ⇒
- * 端脑回 404 ⇒ ⇒ 看起来像「本体面没实现」。
+ * ⚠️ 这一面走**大脑透传** ⇒ ⇒ URL 前缀是 `/hippocampus` ⇒ ⇒ 拼错前缀 ⇒ ⇒
+ * 大脑回 404 ⇒ ⇒ 看起来像「本体面没实现」。
  */
 const mockFetch = vi.fn();
 
@@ -187,7 +187,7 @@ describe('ontologyClient', () => {
 
     const [url, init] = mockFetch.mock.calls[0];
     expect(url).toContain('/api/encephalon/data/task');
-    // ⚠️ `/hippocampus` 是**海马体**那一面的前缀 ⇒ ⇒ 打端脑自己的面带上它
+    // ⚠️ `/hippocampus` 是**海马体**那一面的前缀 ⇒ ⇒ 打大脑自己的面带上它
     // ⇒ ⇒ 404 ⇒ ⇒ 看着像「这条路没实现」。
     expect(url).not.toContain('/hippocampus');
     expect(init.method).toBe('POST');

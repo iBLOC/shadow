@@ -12,7 +12,7 @@ import {
 } from '../encephalonClient';
 
 /**
- * 端脑把会话的**人设**存成**第一条**轮次（role=agent + [system] 前缀），
+ * 大脑把会话的**人设**存成**第一条**轮次（role=agent + [system] 前缀），
  * 工具结果存成 [tool_result] 前缀的轮次。
  *
  * ⚠️ 这些用例钉的是**客户端自己的口径**（前缀常量 + 判别 + 剥壳）；

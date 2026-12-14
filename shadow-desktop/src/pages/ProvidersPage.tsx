@@ -62,7 +62,7 @@ interface ModelSummary {
    */
   capability_source?: string;
   /**
-   * **输入模态**（`text` / `image` / `audio` / `video` / `pdf`）—— 端脑读面
+   * **输入模态**（`text` / `image` / `audio` / `video` / `pdf`）—— 大脑读面
    * 算的（上游 → 出厂清单 → 兜底 `text`）。
    *
    * ⚠️ 空 ＝ **不知道** ⇒ ⇒ 界面不画徽章（不骗人）。
@@ -108,7 +108,7 @@ interface ProviderEntry {
    * `'preset'`（按**官方文档**预设的兜底清单）/ undefined（还没拉过）。
    *
    * ⚠️ 有的上游**压根没有**「模型列表」这个接口（Google 的 OpenAI 兼容面
-   * ⇒ 404；百度千帆 ⇒ 302）⇒ ⇒ 那时端脑会顶上「按官方文档预设的清单」
+   * ⇒ 404；百度千帆 ⇒ 302）⇒ ⇒ 那时大脑会顶上「按官方文档预设的清单」
    * ⇒ ⇒ 界面**必须说清这份不是实时拉的**（不许「失败长得像成功」）。
    */
   models_source?: string;
@@ -273,7 +273,7 @@ export function ProvidersPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // ---- 模型类型（人工覆盖）----
-  // ⚠️ 词表从**端脑**下发（`Capability::ALL` 单一真源）⇒ 客户端不自己造词。
+  // ⚠️ 词表从**大脑**下发（`Capability::ALL` 单一真源）⇒ 客户端不自己造词。
   const [capWords, setCapWords] = useState<string[]>([
     'llm',
     'asr',
@@ -284,7 +284,7 @@ export function ProvidersPage() {
     'vision',
     'forecast',
     'image_gen',
-    // ⚠️ **第 10 档**（2026-11-16）—— 视频生成有自己的桶了（端脑下发后
+    // ⚠️ **第 10 档**（2026-11-16）—— 视频生成有自己的桶了（大脑下发后
     // 会被覆盖；这一份只是**首屏兜底**）。
     'video_gen',
   ]);
@@ -389,7 +389,7 @@ export function ProvidersPage() {
       const view = await encephalonClient.listCapabilityOverrides();
       if (view.capabilities?.length) setCapWords(view.capabilities);
     } catch (e) {
-      // 保留内置的 9 档兜底（端脑词表就是这 9 档）—— 但**要出声**：
+      // 保留内置的 9 档兜底（大脑词表就是这 9 档）—— 但**要出声**：
       // 静默吞掉＝「词表读不到」没人知道（失败长得像成功）。
       console.warn('capability vocabulary read failed (用内置 9 档兜底):', e);
     }
@@ -399,7 +399,7 @@ export function ProvidersPage() {
    * 改一条模型的类型（写人工覆盖 ⇒ **立刻重读**，让来源徽章同步翻新）。
    *
    * ⚠️ `null` = 清掉覆盖（回到自动判定）。
-   * ⚠️ **失败要说真话**：端脑会拒未知词/未连接，把原话带出来。
+   * ⚠️ **失败要说真话**：大脑会拒未知词/未连接，把原话带出来。
    */
   const changeModelType = useCallback(
     async (modelId: string, word: string | null) => {
@@ -1224,7 +1224,7 @@ export function ProvidersPage() {
                         </span>
                       </div>
                     )}
-                    {/* ⚠️ **来源要标出来**（2026-11-16）—— 端脑在「上游压根
+                    {/* ⚠️ **来源要标出来**（2026-11-16）—— 大脑在「上游压根
                         没有模型列表这个接口」时会顶上**按官方文档预设的清单**
                         ⇒ ⇒ 界面必须说清这份**不是实时拉的** ⇒ ⇒ 否则
                         「失败长得像成功」。 */}

@@ -16,9 +16,9 @@ import type { ClientToolOutcome } from './toolOutcomeGate';
 export interface ConversationTurnSink {
   /** 文本增量（**逐字**）＋ 累积文本（界面自己拼气泡）。 */
   onTextDelta(delta: string, accumulated: string): void;
-  /** 端脑点了名 ⇒ ⇒ 界面执行设备工具 ⇒ ⇒ **交回结局**（成功/失败都要交）。 */
+  /** 大脑点了名 ⇒ ⇒ 界面执行设备工具 ⇒ ⇒ **交回结局**（成功/失败都要交）。 */
   onToolCall(call: AguiToolCall): Promise<ClientToolOutcome>;
-  /** 设备工具失败（**已经**交回端脑了，这里只是让界面标出来）。 */
+  /** 设备工具失败（**已经**交回大脑了，这里只是让界面标出来）。 */
   onToolFailed(call: AguiToolCall, error: string): void;
   /** lobe 那边自己跑的工具结果（走 CUSTOM）。 */
   onToolResult(name: string, result: unknown): void;
@@ -52,7 +52,7 @@ export interface ConversationTurnResult {
 /**
  * 跑一轮（AG-UI）。
  *
- * ⚠️ **失败不许长得像成功**：RUN_ERROR ⇒ ⇒ 抛，且**带上端脑的原话**；
+ * ⚠️ **失败不许长得像成功**：RUN_ERROR ⇒ ⇒ 抛，且**带上大脑的原话**；
  * 流没跑完就断 ⇒ ⇒ 抛（driver 那一层兜着）⇒ ⇒ 界面不会把半截回复当成完成。
  */
 export async function runAguiTurn(

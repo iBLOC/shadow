@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 /// mDNS 扫到的一台服务。
 ///
 /// ⚠️ **局域网大脑那一族已退场**（2026-12-04 用户裁定：局域网发现很不安全，
-/// 整条删除）⇒ ⇒ 这里不再有「扫到一台大脑 ⇒ 变出端脑地址」那一格
+/// 整条删除）⇒ ⇒ 这里不再有「扫到一台大脑 ⇒ 变出大脑地址」那一格
 /// （`brainServiceType` / `brainBaseUrl` / `role` 连同选择器一起摘掉）；
 /// 剩下的只有**设备发现**（`_shadow._tcp`）那一条，且只在零信任开启时可用。
 class DiscoveredService {

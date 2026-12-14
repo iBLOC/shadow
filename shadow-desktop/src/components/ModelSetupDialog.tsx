@@ -73,7 +73,7 @@ const PROVIDERS: Array<{
 
 // ⚠️ **`onConfigured` 仍在 props 里，但这一格解构它**（2026-11-22）：
 //   成功那一支被删（不可达）⇒ ⇒ 它**暂时没人叫**⇒ ⇒ 但**契约先留着**
-//   （调用方不用改）⇒ ⇒ 等端脑真接上「配置 LLM」那个接口、
+//   （调用方不用改）⇒ ⇒ 等大脑真接上「配置 LLM」那个接口、
 //   成功那一支重写时**重新解构它**即可。
 export function ModelSetupDialog({ open, onClose, userMessage }: ModelSetupDialogProps) {
   const { t } = useTranslation();
@@ -109,7 +109,7 @@ export function ModelSetupDialog({ open, onClose, userMessage }: ModelSetupDialo
     try {
       // ⚠️ **该能力尚未实现** —— Rust 侧**没有** `cortex_configure_llm`
       // 这个 Tauri 命令（`src-tauri/src/lib.rs` 的 `invoke_handler!` 里
-      // 压根没注册）⇒ ⇒ 以前那次 invoke 是**死调用**；端脑也**没有**
+      // 压根没注册）⇒ ⇒ 以前那次 invoke 是**死调用**；大脑也**没有**
       // `/api/encephalon/admin/llm` 这个接口 ⇒ ⇒ 这里**不假装保存成功**
       // （失败长得像成功 ⇒ 用户白等一轮才发现没配成）⇒ ⇒ 如实说「尚未实现」。
       //
@@ -121,7 +121,7 @@ export function ModelSetupDialog({ open, onClose, userMessage }: ModelSetupDialo
       //   **不可达**（eslint 10 的 `no-unreachable` 逮到）⇒ ⇒ 而它写的还是
       //   那个**已不生效**的落点 `~/.shadow/cortex/llm-config.json`
       //   （Rust 侧没有读它的地方）⇒ ⇒ 留着它＝**界面里一份够不着的成功态**
-      //   ⇒ ⇒ 等端脑真接上 `/api/encephalon/admin/llm` 之后，
+      //   ⇒ ⇒ 等大脑真接上 `/api/encephalon/admin/llm` 之后，
       //   **重新写这一支**（成功 ⇒ `setStep('success')` ＋ 收口），别把它当遗产继承。
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

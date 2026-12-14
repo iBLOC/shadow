@@ -1,14 +1,14 @@
 /**
  * 语音面的 **per-lobe** 契约（桌面端）：
  *
- * 端脑的 `select_asr` / `select_tts` 的解析链是
+ * 大脑的 `select_asr` / `select_tts` 的解析链是
  * **显式 model → 叶区覆盖（请求体的 `lobe`）→ 全局分档默认 → 第一个注册的引擎**。
  *
  * ⚠️ **叶区是请求体里的 `lobe`，不是 `conversation_id`**（2026-11-13 订正）：
- * 端脑**没有**「会话 → 叶区」那张映射 ⇒ ⇒ 递 `conversation_id` 会被 serde
+ * 大脑**没有**「会话 → 叶区」那张映射 ⇒ ⇒ 递 `conversation_id` 会被 serde
  * 静默丢掉 ⇒ ⇒ 用户配的叶区语音模型永远不生效（失败长得像成功）。
  *
- * ⚠️ 这里钉的是**请求体形状**（字段名与服务端 serde 一致）；「端脑真的按它
+ * ⚠️ 这里钉的是**请求体形状**（字段名与服务端 serde 一致）；「大脑真的按它
  * 解析叶区」由 encephalon 的 `capability_defaults_and_agent_declaration`
  * 集成判据钉（`a_lobe_scoped_asr_default_wins_...`）。
  */

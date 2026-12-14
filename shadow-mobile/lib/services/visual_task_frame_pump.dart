@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-/// **端脑那边的一个视觉监控任务**（手机这一侧的最小投影）。
+/// **大脑那边的一个视觉监控任务**（手机这一侧的最小投影）。
 ///
-/// ⚠️ **字段名逐字照**端脑 `src/visual_task/store.rs` 的 `VisualTask`
+/// ⚠️ **字段名逐字照**大脑 `src/visual_task/store.rs` 的 `VisualTask`
 /// ⇒ ⇒ `id` / `status` / `frame_source_url` ⇒ ⇒ 解析不出来就**老实说解析
 /// 不出来** ⇒ ⇒ 不许拿默认值糊过去。
 class VisualTaskRef {
@@ -18,7 +18,7 @@ class VisualTaskRef {
     required this.frameSourceUrl,
   });
 
-  /// 从端脑那一行 JSON 投影成这一格（**字段名逐字**）。
+  /// 从大脑那一行 JSON 投影成这一格（**字段名逐字**）。
   ///
   /// ⚠️ **id 缺失 ⇒ ⇒ 返回 null**（那一行不是任务 ⇒ ⇒ 调用方丢掉它）
   /// ⇒ ⇒ 不许拿空串顶替（空串会变成一条「推给空 id 的帧」）。
@@ -34,12 +34,12 @@ class VisualTaskRef {
     );
   }
 
-  /// **还在跑吗** —— ⚠️ 端脑 `VisualTaskStatus` **没有** `rename_all`
+  /// **还在跑吗** —— ⚠️ 大脑 `VisualTaskStatus` **没有** `rename_all`
   /// ⇒ ⇒ 字面量就是 `Running` / `Stopped` / `Failed`（**不是** `running`）。
   bool get isRunning => status == 'Running';
 
   /// **手机能喂吗** —— ⚠️ **只有 `local://` 有投递地址**
-  /// （端脑 `src/visual_task/frame_sources.rs` 的 `local_delivery_id`
+  /// （大脑 `src/visual_task/frame_sources.rs` 的 `local_delivery_id`
   /// ⇒ ⇒ `http://` / `rtsp://` / `a2a://` / `zenoh://` **都没有**）
   /// ⇒ ⇒ 喂了也是 409「no push target」⇒ ⇒ **不喂**。
   bool get isFeedable =>
@@ -107,11 +107,11 @@ class CameraOpenOutcome {
 ///
 /// ## 这一格补的是哪一块
 ///
-/// 端脑那边（上一刀）已经有了：agent 铸 `local://<uuid>` 活源 ⇒ ⇒ 服务端
+/// 大脑那边（上一刀）已经有了：agent 铸 `local://<uuid>` 活源 ⇒ ⇒ 服务端
 /// 按 **task id** 收帧 ⇒ ⇒ 客户端**只认 task id**（投递地址不泄漏成契约）。
 ///
 /// ⇒ ⇒ 缺的就是**这一半**：**有人按 task id 把帧送过去** ⇒ ⇒ 没有它，
-/// 端脑那边的槽**永远是空的** ⇒ ⇒ 「盯着前面的车」那一档**永远没有画面**。
+/// 大脑那边的槽**永远是空的** ⇒ ⇒ 「盯着前面的车」那一档**永远没有画面**。
 ///
 /// ## 三条规矩（这一族的教训）
 ///
@@ -122,7 +122,7 @@ class CameraOpenOutcome {
 /// ❸ **一个任务推失败不牵连别的** —— 但**必须记账**（[failedCount]／
 ///    [lastError]）⇒ ⇒ 不许静默。
 class VisualTaskFramePump {
-  /// **列任务**（端脑那张公开面）。
+  /// **列任务**（大脑那张公开面）。
   final Future<List<VisualTaskRef>> Function() listTasks;
 
   /// **取一帧字节**（相机没开 ⇒ ⇒ 抛 ⇒ ⇒ 这一拍记失败）。
@@ -140,7 +140,7 @@ class VisualTaskFramePump {
   /// **把相机还回去**（没活干时）。
   final Future<void> Function() releaseCamera;
 
-  /// **有活时的节拍**（默认 1 Hz —— 端脑那边 `MAX_FRAMES_PER_TASK` 也是
+  /// **有活时的节拍**（默认 1 Hz —— 大脑那边 `MAX_FRAMES_PER_TASK` 也是
   /// 按 1 Hz 估的 24 小时 ⇒ ⇒ 两边同一个节拍 ⇒ ⇒ 帧不会攒）。
   final Duration activeInterval;
 
@@ -229,7 +229,7 @@ class VisualTaskFramePump {
 
   /// **跑一拍**（判据直接调它 ⇒ ⇒ 不用等定时器 ⇒ ⇒ 读数不靠等）。
   Future<VisualTaskPumpTick> tick() async {
-    // ❶ **列任务** —— 任务 id 怎么送达手机：**轮询端脑那张公开面**
+    // ❶ **列任务** —— 任务 id 怎么送达手机：**轮询大脑那张公开面**
     // ⇒ ⇒ **不解析 agent 的散文回复**（那是给眼睛看的，不是给机器用的）。
     List<VisualTaskRef> tasks;
     try {
@@ -322,7 +322,7 @@ class VisualTaskFramePump {
       );
     }
 
-    // ⚠️ **body 形状逐字照**端脑 `VisualSnapshotFrame`
+    // ⚠️ **body 形状逐字照**大脑 `VisualSnapshotFrame`
     // ⇒ ⇒ `camera_id` / `format` / `data_b64` / `captured_at`。
     final Map<String, dynamic> body = <String, dynamic>{
       'camera_id': cameraId,

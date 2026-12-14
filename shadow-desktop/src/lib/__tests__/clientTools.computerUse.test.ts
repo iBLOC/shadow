@@ -7,8 +7,8 @@ import { desktopClientTools, toOpenAiTools } from '../clientTools'
  *
  * ## 为什么钉它
  *
- * 端脑把桌面端声明的 `tools` 交给模型 ⇒ 模型点名 ⇒ 端脑发 `tool_call`
- * ⇒ **这台设备执行** ⇒ 结果回传端脑喂回模型 ⇒ ⇒
+ * 大脑把桌面端声明的 `tools` 交给模型 ⇒ 模型点名 ⇒ 大脑发 `tool_call`
+ * ⇒ **这台设备执行** ⇒ 结果回传大脑喂回模型 ⇒ ⇒
  * ⇒ 所以 computer-use 一旦注册进 `desktopClientTools`，**agent 立刻就调得到**
  * ⇒ ⇒ 而「回执带不带投递判定」决定了模型**敢不敢重试** ⇒ ⇒
  * ⇒ 这一层必须钉住。

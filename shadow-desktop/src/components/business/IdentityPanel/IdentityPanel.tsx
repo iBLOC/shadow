@@ -12,7 +12,7 @@ import { useEncephalonStore } from '../../../stores/encephalonStore';
  *
  * ## 这一块在干什么
  *
- * 端脑持有**账号级身份**：账号密钥派生出 principal（人）与默认人格
+ * 大脑持有**账号级身份**：账号密钥派生出 principal（人）与默认人格
  * （记忆的隔离单元）⇒ 两台设备导入同一个账号之后，它们是**同一个人**、
  * 写进**同一份记忆**。
  *
@@ -26,7 +26,7 @@ import { useEncephalonStore } from '../../../stores/encephalonStore';
  * 账号密钥像密码管理器的恢复码：**持有它的人就是那个人**（记忆也归
  * 那个人）。所以：
  *
- * - 导出**不走端脑的 HTTP 面** —— 那张面在 loopback 上，能连上它就
+ * - 导出**不走大脑的 HTTP 面** —— 那张面在 loopback 上，能连上它就
  *   意味着「本机任意进程」，把账号密钥放到那儿等于把身份发出去 ⇒
  *   走 Tauri 命令（进程内，不上线）；
  * - 导出的码**默认不显示**，要用户点了才亮出来 —— 它不该出现在截屏、
@@ -74,7 +74,7 @@ export function IdentityPanel() {
       setMessage(t('identity.importFailed'));
       return;
     }
-    // 导入换了人 ⇒ 人格变了 ⇒ 租户也得跟着变 ⇒ **强制重问端脑**。
+    // 导入换了人 ⇒ 人格变了 ⇒ 租户也得跟着变 ⇒ **强制重问大脑**。
     await resolve({ force: true });
     setImportCode('');
     setExportedCode(null);

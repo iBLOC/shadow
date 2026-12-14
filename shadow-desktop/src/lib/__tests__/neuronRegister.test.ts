@@ -1,7 +1,7 @@
 /**
- * **端脑的注册面**（`POST /api/encephalon/neuron/admin/model`）—— 请求形状。
+ * **大脑的注册面**（`POST /api/encephalon/neuron/admin/model`）—— 请求形状。
  *
- * ⚠️ **字段名是 camelCase**（端脑的 `ModelRegistration` 是
+ * ⚠️ **字段名是 camelCase**（大脑的 `ModelRegistration` 是
  * `#[serde(rename_all = "camelCase")]`）⇒ ⇒ snake_case 会被 serde 挡在
  * **400「missing field modelId」** ⇒ ⇒ **那一格会探不成**（尺子没对着
  * 被测物）⇒ ⇒ 这一族钉的是**发出去的体逐字长什么样**。
@@ -15,7 +15,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// ⚠️ **admin 钥匙要 mock** —— 端脑的注册面是**写门** ⇒ ⇒ 拿不到钥匙时
+// ⚠️ **admin 钥匙要 mock** —— 大脑的注册面是**写门** ⇒ ⇒ 拿不到钥匙时
 // **故意不带那个头**（空串会把门骗开）⇒ ⇒ 不 mock 就断言不到那个头
 // ⇒ ⇒ 「带 admin 钥匙」那一格就测不到。
 vi.mock('../adminToken', () => ({
@@ -57,16 +57,16 @@ describe('neuron 注册面 —— 请求形状', () => {
     );
     expect(init.method).toBe('POST');
     const body = JSON.parse(init.body as string);
-    // ⚠️ **写门 ⇒ ⇒ admin 钥匙必须带上**（端脑的注册面在 admin 门后面 ⇒ ⇒
-    // 没带 ⇒ ⇒ 端脑回 401 ⇒ ⇒ 客户端报的是「注册失败」而真因是「少钥匙」）。
+    // ⚠️ **写门 ⇒ ⇒ admin 钥匙必须带上**（大脑的注册面在 admin 门后面 ⇒ ⇒
+    // 没带 ⇒ ⇒ 大脑回 401 ⇒ ⇒ 客户端报的是「注册失败」而真因是「少钥匙」）。
     const headers = (init.headers ?? {}) as Record<string, string>;
     expect(headers['X-Admin-Token']).toBe('the-real-admin-key');
-    // ⚠️ **camelCase**（不是 snake_case）—— 端脑的 serde 只认这一套。
+    // ⚠️ **camelCase**（不是 snake_case）—— 大脑的 serde 只认这一套。
     expect(body.capability).toBe('asr');
     expect(body.modelId).toBe('whisper-base');
     expect(body.engine).toBe('candle');
     expect(body.pathOrRepo).toBe('/data/user/0/x/files/models/asr/whisper-base');
-    // ⚠️ **不许出现 snake_case 的那一份**（端脑会当「多出来的字段」）。
+    // ⚠️ **不许出现 snake_case 的那一份**（大脑会当「多出来的字段」）。
     expect('model_id' in body).toBe(false);
     expect('path_or_repo' in body).toBe(false);
   });

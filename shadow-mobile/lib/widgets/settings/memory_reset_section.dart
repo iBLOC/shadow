@@ -7,10 +7,10 @@ import '../../providers/encephalon_provider.dart';
 import '../../screens/memory_screen.dart' show memoryNotifierProvider;
 import '../../services/prefrontal_client.dart';
 
-/// 中文确认口令 —— 与端脑 `memory_reset::CONFIRM_PHRASE_ZH` **逐字**相同。
+/// 中文确认口令 —— 与大脑 `memory_reset::CONFIRM_PHRASE_ZH` **逐字**相同。
 const String resetConfirmPhraseZh = '完全重置';
 
-/// 英文确认口令 —— 与端脑 `memory_reset::CONFIRM_PHRASE_EN` **逐字**相同。
+/// 英文确认口令 —— 与大脑 `memory_reset::CONFIRM_PHRASE_EN` **逐字**相同。
 const String resetConfirmPhraseEn = 'RESET ALL';
 
 /// **两句都认** —— 用户逐字要的是「打字『完全重置』确认」⇒ 这一句在
@@ -58,7 +58,7 @@ bool isWipeConfirmed(String typed) {
 /// ## 每一格都要**打字确认**
 ///
 /// 与旧的那一格同一把尺：打字确认是**定义**，不是装饰。服务端也各认各的
-/// 口令（海马体三个 wipe 端点认「完全删除」；端脑记忆重置认「完全重置」
+/// 口令（海马体三个 wipe 端点认「完全删除」；大脑记忆重置认「完全重置」
 /// 与「完全删除」两对）——写坏的客户端也清不掉。
 ///
 /// ## 失败要说真话

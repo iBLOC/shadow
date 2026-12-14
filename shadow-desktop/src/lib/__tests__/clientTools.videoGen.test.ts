@@ -90,7 +90,7 @@ describe('generate_video（视频生成客户端工具）', () => {
       video: { url?: string; status?: string; task_id?: string; model?: string };
     };
 
-    // ⚠️ 调的是**端脑门面**（两步：创建 ⇒ 查询）。
+    // ⚠️ 调的是**大脑门面**（两步：创建 ⇒ 查询）。
     expect(create).toHaveBeenCalledTimes(1);
     expect(create.mock.calls[0][0]).toMatchObject({ prompt: 'a boy shooting hoops' });
     expect(query).toHaveBeenCalledTimes(1);
@@ -108,7 +108,7 @@ describe('generate_video（视频生成客户端工具）', () => {
     const create = vi.spyOn(encephalonClient, 'generateVideo').mockResolvedValue({
       task_id: 't1',
       status: 'queued',
-      // ⚠️ 端脑按 `video_gen` 分档默认挑了另一个模型 ⇒ ⇒ 工具必须用它
+      // ⚠️ 大脑按 `video_gen` 分档默认挑了另一个模型 ⇒ ⇒ 工具必须用它
       // 去查（查错供应商 ⇒ ⇒ 查到别人的任务上去）。
       model: 'MiniMax-H3-Highspeed',
     });

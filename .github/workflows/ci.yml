@@ -914,6 +914,9 @@ jobs:
       #      · ibloc-hr-agent      —— 没有 origin（纯本地仓）；
       #      · ibloc-hr-tools      —— origin 指向 gitee.com；
       #      · telencephalon-verify —— origin 指向 iBLOC/encephalon（它是端脑的 clone）。
+      #        ⚠️ **端脑仓已于 2026-12-12 废除并退役**（源码并入大脑仓）⇒ ⇒
+      #        这份 clone **已不在盘上** ⇒ ⇒ 这一行是**死数据**（盘点文档 §9 ❸）
+      #        ⇒ ⇒ 留着无害 ⇒ ⇒ 待销账时连同 legacy-registry.mjs 的登记一起删。
       #    ⇒ 无 token 时的 404 **不能当判据**（私有仓也是 404）⇒ 必须认证后查。
       #
       # ⚠️ encephalon **不在这里**：它自己仓里有自己的残留闸 job

@@ -31,13 +31,13 @@ interface EncephalonLogs {
 
 export function EncephalonStatusPage() {
   const { t } = useTranslation();
-  // ⚠️ **不要写死 `localhost:<某个口>`** —— 端脑地址在设置里可改（`setBaseUrl`），
+  // ⚠️ **不要写死 `localhost:<某个口>`** —— 大脑地址在设置里可改（`setBaseUrl`），
   // 写死会让这一页与其它所有页面**行为分叉**：用户改完地址，这页还打老地址。
-  // ⚠️ 但也别把「端口会变」当理由 —— 桌面端脑面的端口是**系统当场分配**的
+  // ⚠️ 但也别把「端口会变」当理由 —— 桌面脑面的端口是**系统当场分配**的
   // （`src-tauri/src/encephalon_http.rs` 的 `BIND_ADDR` ＝ 端口 0），
   // ⇒ ⇒ 这一页读的是 store 里**当前生效**的那个地址（由 Rust 侧报上来）。
   const baseUrl = useEncephalonStore((s) => s.connection.baseUrl);
-  // ⚠️ **影子锁（X-Shadow-Key）** —— 端脑开了 shadow.api_key 时，读门要它。
+  // ⚠️ **影子锁（X-Shadow-Key）** —— 大脑开了 shadow.api_key 时，读门要它。
   // web 形态**没有 Tauri** ⇒ ⇒ 拿不到 admin.key 文件里的那把 ⇒ ⇒ 只能在这里配。
   const apiKey = useEncephalonStore((s) => s.connection.apiKey);
   const [status, setStatus] = useState<EncephalonStatus | null>(null);
@@ -46,10 +46,10 @@ export function EncephalonStatusPage() {
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'status' | 'logs'>('status');
 
-  // ⚠️ **端脑地址是用户可配的那一个** —— 真相源是 store 的 connection.baseUrl，
+  // ⚠️ **大脑地址是用户可配的那一个** —— 真相源是 store 的 connection.baseUrl，
   // 这一页只**读**它（页面自己那份 state 只是「正在编辑的草稿」）。
   // ⚠️ 以前**没有任何地方能改它**（setBaseUrl 在 src/ 里零调用方）⇒ ⇒ 用户配不了地址
-  // ⇒ ⇒ 而这一页那句「端脑地址在设置里可改」是**说谎**的 ⇒ ⇒ 现在这里就是那个「设置」。
+  // ⇒ ⇒ 而这一页那句「大脑地址在设置里可改」是**说谎**的 ⇒ ⇒ 现在这里就是那个「设置」。
   const [baseUrlDraft, setBaseUrlDraft] = useState(baseUrl);
   const [apiKeyDraft, setApiKeyDraft] = useState(apiKey);
   const [showApiKey, setShowApiKey] = useState(false);
@@ -68,7 +68,7 @@ export function EncephalonStatusPage() {
   }, [apiKey]);
 
   const handleSaveApiKey = () => {
-    // ⚠️ **空串是合法的** —— 那表示「撤掉这把钥匙」（端脑没开门时不需要）。
+    // ⚠️ **空串是合法的** —— 那表示「撤掉这把钥匙」（大脑没开门时不需要）。
     // ⇒ ⇒ 但**空白**（纯空格）不许写进去 ⇒ ⇒ 它既不是钥匙、看着又像配过了。
     const trimmed = apiKeyDraft.trim();
     useEncephalonStore.getState().setApiKey(trimmed);
@@ -223,7 +223,7 @@ export function EncephalonStatusPage() {
         </Card>
       )}
 
-      {/* ⚠️ 端脑地址 —— 「配地址」的真入口（以前**没有** ⇒ ⇒ 用户配不了）。
+      {/* ⚠️ 大脑地址 —— 「配地址」的真入口（以前**没有** ⇒ ⇒ 用户配不了）。
           放在错误卡片**上面** ⇒ ⇒ 「连不上」时地址就在手边 ⇒ ⇒ 改完立刻重试。 */}
       <Card>
         <CardContent className="p-4 space-y-3">
@@ -250,7 +250,7 @@ export function EncephalonStatusPage() {
               {t('common.save', '保存')}
             </Button>
           </div>
-          {/* ⚠️ 影子锁 —— 读门的钥匙。**没有它**，端脑一开门，读面就 401
+          {/* ⚠️ 影子锁 —— 读门的钥匙。**没有它**，大脑一开门，读面就 401
               ⇒ ⇒ 而 web 形态**没有别的地方**能配它 ⇒ ⇒ 「门掐断主人」。 */}
           <div className="flex gap-2">
             <Input

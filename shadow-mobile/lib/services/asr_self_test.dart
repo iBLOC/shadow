@@ -15,7 +15,7 @@ import 'package:path_provider/path_provider.dart';
 import '../asr_engine.dart';
 import 'pcm_audio_recorder.dart';
 
-/// **真机自测入口（debug-only）** —— 「手机录音 → 端脑 → neuron → 文本」那一跳。
+/// **真机自测入口（debug-only）** —— 「手机录音 → 大脑 → neuron → 文本」那一跳。
 ///
 /// ## 它为什么存在
 ///
@@ -24,7 +24,7 @@ import 'pcm_audio_recorder.dart';
 /// ⇒ ⇒ 而上一刀的读数是**独立探针**（AAudio）⇒ ⇒ **App 自己那条路**仍未量。
 ///
 /// ⇒ ⇒ 这里做一个**只进 debug 产物**的自测入口：App 起来 ⇒ ⇒ 自动
-/// **录一段真实麦克风** ⇒ ⇒ 走**App 自己的** `pcmToWav` ⇒ ⇒ 打端脑
+/// **录一段真实麦克风** ⇒ ⇒ 走**App 自己的** `pcmToWav` ⇒ ⇒ 打大脑
 /// `voice/transcribe` ⇒ ⇒ 打出**可 grep 的证据日志**。
 ///
 /// ## 它量的是「App 那一跳」，不是「换一个 App 重跑一遍」
@@ -32,7 +32,7 @@ import 'pcm_audio_recorder.dart';
 /// ⚠️ 走的是**同一套** `PcmAudioRecorder`（Dart）⇒ ⇒ Kotlin
 /// `PcmAudioRecorder.kt`（**AudioRecord**）⇒ ⇒ PCM ⇒ ⇒
 /// `AsrEngine.pcmToWav`（**44 字节头**）⇒ ⇒ base64 ⇒ ⇒
-/// `POST /api/encephalon/voice/transcribe` ⇒ ⇒ 端脑 ⇒ ⇒ neuron。
+/// `POST /api/encephalon/voice/transcribe` ⇒ ⇒ 大脑 ⇒ ⇒ neuron。
 /// ⇒ ⇒ **一处都不换** ⇒ ⇒ 量的就是 App 自己的那一跳。
 ///
 /// ## 为什么用 `print` 而不是 `debugPrint`
@@ -52,7 +52,7 @@ import 'pcm_audio_recorder.dart';
 ///
 /// ## `model`（显式选腿）与 `label`（这一轮叫什么）
 ///
-/// ⚠️ 端脑那一面 `TranscribeRequest.model` **是按 id 选引擎**的 ⇒ ⇒
+/// ⚠️ 大脑那一面 `TranscribeRequest.model` **是按 id 选引擎**的 ⇒ ⇒
 /// 给了 `qwen3-asr-0.6b` 就走 **llama.cpp 那条腿**（Qwen3-ASR）
 /// ⇒ ⇒ 「与上游 transformers 逐字对照」才有可能成立
 /// ⇒ ⇒ 不给就走默认那条（sherpa／SenseVoice）。
@@ -65,7 +65,7 @@ class AsrSelfTest {
   /// 意图 action —— 与宿主侧 `MainActivity` 一致。
   static const String action = 'com.ibloc.shadow.action.SELF_TEST_ASR';
 
-  /// **端脑面端口**（现读）—— 0 ⇒ ⇒ 大脑还没起来。
+  /// **脑面端口**（现读）—— 0 ⇒ ⇒ 大脑还没起来。
   static int get port => AsrEngine.runtimeAgentPort?.call() ?? 0;
 
   /// 录多少秒。
@@ -110,7 +110,7 @@ class AsrSelfTest {
     // ---- 声源（可选）—— 让麦克风录到**已知内容**的语音 ----
     //
     // ⚠️ **为什么需要**：真机上房间里**没有人说话** ⇒ ⇒ 麦克风录到的是
-    //   静音／底噪 ⇒ ⇒ 端脑会回 **200 ＋ 非空文本**（「嗯。」）⇒ ⇒
+    //   静音／底噪 ⇒ ⇒ 大脑会回 **200 ＋ 非空文本**（「嗯。」）⇒ ⇒
     //   ⇒ ⇒ **失败长得像成功** ⇒ ⇒ 要与上游**逐字对照**就必须有真语音。
     await _playSource(play, leg);
     final started = await recorder.startRecording();
@@ -148,7 +148,7 @@ class AsrSelfTest {
       print('$tag[$leg]: ✖ WAV 落盘失败：$e');
     }
 
-    // ---- 打端脑那一条路由（**请求体形状与 App 逐字同形**）----
+    // ---- 打大脑那一条路由（**请求体形状与 App 逐字同形**）----
     final body = <String, dynamic>{'audio': base64Encode(wav)};
     final modelId = (model ?? '').trim();
     if (modelId.isNotEmpty) {
@@ -159,7 +159,7 @@ class AsrSelfTest {
     }
     // ⚠️⚠️ **Content-Type 必须自己带**（2026-12-08 真机实测踩到）——
     //   `doorHeaders()` 只给**钥匙**（X-Admin-Token／X-Shadow-Key）⇒ ⇒ **不含**
-    //   `Content-Type` ⇒ ⇒ 端脑那道门直接回 **415**
+    //   `Content-Type` ⇒ ⇒ 大脑那道门直接回 **415**
     //   （`Expected request with Content-Type: application/json`）
     //   ⇒ ⇒ App 自己那条路（`AsrEngine._postBytes`）是**显式**带了这个头的
     //   ⇒ ⇒ 这里必须**跟它逐字同形** ⇒ ⇒ 不然量的是「我少带了一个头」。
@@ -191,7 +191,7 @@ class AsrSelfTest {
       final dur = data['duration_secs'];
       print('$tag[$leg]: ✅ 转写=$text');
       print('$tag[$leg]: ✅ duration_secs=$dur');
-      // ⚠️ **时长守恒那一格**：录了多少秒，端脑说多少秒 ⇒ ⇒ 字节没被改。
+      // ⚠️ **时长守恒那一格**：录了多少秒，大脑说多少秒 ⇒ ⇒ 字节没被改。
       final recorded = pcm.length / 2 / 16000;
       print('$tag[$leg]: 录音时长=${recorded.toStringAsFixed(3)}s 端脑报=$dur');
       if (wavPath != null) {

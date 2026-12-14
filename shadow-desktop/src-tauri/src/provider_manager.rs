@@ -1,10 +1,10 @@
 //! Provider management commands — **薄代理到大脑那张面**。
 //!
 //! ⚠️ **2026-11-02 的架构决定**：云端供应商/本地模型/agent/mcp 等等**都由
-//! 大脑（端脑）直接提供接口，两端保持一致** ⇒ ⇒ 本模块**不再自己持有
-//! 一份注册表** ⇒ ⇒ 一切都转发给端脑的 `/models/providers`。
+//! 大脑（大脑）直接提供接口，两端保持一致** ⇒ ⇒ 本模块**不再自己持有
+//! 一份注册表** ⇒ ⇒ 一切都转发给大脑的 `/models/providers`。
 //!
-//! ⚠️ **为什么必须换**（本轮量到的事实）：端脑推理**只认**它自己那份
+//! ⚠️ **为什么必须换**（本轮量到的事实）：大脑推理**只认**它自己那份
 //! （`encephalon/src/lobes/mod.rs:798` → `api/providers.rs:338`）⇒ ⇒
 //! 桌面端原来管的 `~/.shadow/providers.json` **大脑根本不读** ⇒ ⇒
 //! 「桌面端配好的供应商对推理零影响」—— 这一族能力以前**看着能用、其实
@@ -48,7 +48,7 @@ pub(crate) fn brain_base() -> Result<String, String> {
 
 /// 大脑面的 admin 钥匙（**一把** ⇒ 读门与写门都开）。
 ///
-/// ⚠️ 端脑的门型：读门 = shadow ∪ admin，写门 = admin ⇒ ⇒ 递 admin 一把
+/// ⚠️ 大脑的门型：读门 = shadow ∪ admin，写门 = admin ⇒ ⇒ 递 admin 一把
 /// 就够 ⇒ ⇒ 绝不塞空串（空串与空串相等 ⇒ 等于把门骗开）。
 pub(crate) fn brain_headers() -> HeaderMap {
     let mut headers = HeaderMap::new();
@@ -266,7 +266,7 @@ pub(crate) fn entry_from_brain(raw: &Value) -> Result<ProviderEntry, String> {
                     // ⇒ ⇒ 起来」的模型当成能用的 ⇒ ⇒ 「失败长得像成功」。
                     available: m.get("available").and_then(|v| v.as_bool()),
                     // ⚠️ **这条能力从哪来**（user / upstream / catalog /
-                    // inferred / default）—— 端脑读面算的五档判据结果。
+                    // inferred / default）—— 大脑读面算的五档判据结果。
                     // 不透传 ⇒ ⇒ 界面分不清「上游给的」与「我们猜的」⇒ ⇒
                     // 猜错了用户也发现不了（「失败长得像成功」）。
                     capability_source: m
@@ -274,7 +274,7 @@ pub(crate) fn entry_from_brain(raw: &Value) -> Result<ProviderEntry, String> {
                         .and_then(|v| v.as_str())
                         .map(str::to_string),
                     // ⚠️ **输入模态**（text / image / audio / video / pdf）——
-                    // 端脑读面算的（上游 → 出厂清单 → 兜底 text）⇒ ⇒ 不透传
+                    // 大脑读面算的（上游 → 出厂清单 → 兜底 text）⇒ ⇒ 不透传
                     // ⇒ ⇒ 界面上「这条吃什么」看不见 ⇒ ⇒ 用户只能猜。
                     input_modalities: m
                         .get("input_modalities")
@@ -291,7 +291,7 @@ pub(crate) fn entry_from_brain(raw: &Value) -> Result<ProviderEntry, String> {
                         .get("input_modalities_source")
                         .and_then(|v| v.as_str())
                         .map(str::to_string),
-                    // ⚠️ **这条条目从哪来**（upstream / preset）—— 端脑读面合并
+                    // ⚠️ **这条条目从哪来**（upstream / preset）—— 大脑读面合并
                     // 时标的 ⇒ ⇒ 不透传 ⇒ ⇒ 界面分不出「上游列的」与「按官方
                     // 文档补的」⇒ ⇒ 来源标签说谎。
                     model_source: m
@@ -514,7 +514,7 @@ pub async fn provider_add_custom(
 
 /// ⚠️⚠️ **建完供应商 ⇒ ⇒ 立刻拉一次模型清单**（2026-12-03「加完选不到」那一刀）——
 ///
-/// ⚠️ **为什么这一格是承重的**：端脑那边**新建**的条目 `models` 是**空的**
+/// ⚠️ **为什么这一格是承重的**：大脑那边**新建**的条目 `models` 是**空的**
 /// （`models: req.models.unwrap_or_default()`）⇒ ⇒ 而「**全局默认模型**」那个
 /// 下拉的候选**只**从 `models[]` 合成（桌面端 `capabilityDefaults.ts` 的
 /// `capabilityCandidatesByCapability`）⇒ ⇒ **不拉 ⇒ ⇒ 新供应商一条候选都

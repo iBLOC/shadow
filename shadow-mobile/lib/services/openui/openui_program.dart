@@ -91,7 +91,7 @@ String openUiSystemPrompt({String? preamble}) {
 
 /// 把官方提示词**附在用户那一轮后面**。
 ///
-/// ⚠️ 移动端走 AG-UI 那条路 ⇒ ⇒ 请求体里**没有** system 字段（端脑的系统提示
+/// ⚠️ 移动端走 AG-UI 那条路 ⇒ ⇒ 请求体里**没有** system 字段（大脑的系统提示
 /// 在**会话创建**时固定）⇒ ⇒ 官方提示只能走「用户轮附加」这一条路。
 String openUiTurnInstruction({String? preamble}) => <String>[
   '',

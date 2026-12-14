@@ -6,9 +6,9 @@ import 'package:logging/logging.dart';
 
 final _log = Logger('ReminderInbox');
 
-/// 一条提醒 —— 端脑的通知收件箱里的一条。
+/// 一条提醒 —— 大脑的通知收件箱里的一条。
 ///
-/// ⚠️ 形状与端脑 `lobes::notification_inbox::Notification` 对齐。
+/// ⚠️ 形状与大脑 `lobes::notification_inbox::Notification` 对齐。
 class ReminderNotification {
   const ReminderNotification({
     required this.id,
@@ -34,7 +34,7 @@ class ReminderNotification {
 
   /// 通知自己的编号（拿它去 ack）。
   final String id;
-  /// 任务号 —— 端脑分配的事实。
+  /// 任务号 —— 大脑分配的事实。
   final String taskId;
   final String taskTitle;
   /// `Reminder` / `Overdue` / `NeedsConfirmation`。
@@ -43,21 +43,21 @@ class ReminderNotification {
   final DateTime? dueTime;
 }
 
-/// 提醒收件箱 —— 轮询端脑的提醒 ⇒ ⇒ 送到用户眼前 ⇒ ⇒ **送出去了才确认**。
+/// 提醒收件箱 —— 轮询大脑的提醒 ⇒ ⇒ 送到用户眼前 ⇒ ⇒ **送出去了才确认**。
 ///
 /// ## 为什么需要它（2026-11-09 真机取证）
 ///
-/// 端脑以前**在生产上从不构造**调度器 ⇒ ⇒ 用户在对话里说「提前 10 分钟
-/// 提醒我」⇒ ⇒ 端脑把提醒**存进任务库**⇒ ⇒ **永远不响** ⇒ ⇒ 而每一步都
+/// 大脑以前**在生产上从不构造**调度器 ⇒ ⇒ 用户在对话里说「提前 10 分钟
+/// 提醒我」⇒ ⇒ 大脑把提醒**存进任务库**⇒ ⇒ **永远不响** ⇒ ⇒ 而每一步都
 /// 成功 ⇒ ⇒ **失败长得像成功**。
 ///
-/// 现在端脑会响了 ⇒ ⇒ 但**响了没人收到**是同一种失败 ⇒ ⇒ 这一段就是
+/// 现在大脑会响了 ⇒ ⇒ 但**响了没人收到**是同一种失败 ⇒ ⇒ 这一段就是
 /// 「收到」那个出口。
 ///
 /// ## ⚠️ 一条不许省的纪律
 ///
 /// **只有真的送出去了才确认** —— 送不出去（常驻服务没开）⇒ ⇒ 提醒**留在
-/// 端脑的待办里**⇒ ⇒ 下个周期再送 ⇒ ⇒ 绝不「确认掉一条用户没看到的提醒」
+/// 大脑的待办里**⇒ ⇒ 下个周期再送 ⇒ ⇒ 绝不「确认掉一条用户没看到的提醒」
 /// ⇒ ⇒ 那会让提醒**静默消失**＝失败长得像成功。
 class ReminderInbox {
   ReminderInbox({
@@ -69,7 +69,7 @@ class ReminderInbox {
     http.Client? httpClient,
   }) : _http = httpClient ?? http.Client();
 
-  /// 端脑地址 —— **每次都问一遍**（嵌入式大脑起来后地址会变）。
+  /// 大脑地址 —— **每次都问一遍**（嵌入式大脑起来后地址会变）。
   final String Function() baseUrl;
   /// 影子锁（`X-Shadow-Key`）。
   final String? Function() shadowKey;
@@ -114,7 +114,7 @@ class ReminderInbox {
         _log.warning('提醒送达失败: $e');
       }
       if (!delivered) {
-        // ⚠️ **送不出去就不确认** ⇒ ⇒ 提醒留在端脑的待办里。
+        // ⚠️ **送不出去就不确认** ⇒ ⇒ 提醒留在大脑的待办里。
         _log.info('提醒 ${n.id} 没能送到用户眼前 —— 它留在待办里');
         continue;
       }
@@ -128,7 +128,7 @@ class ReminderInbox {
 
   /// 读门的**全部**钥匙 —— 影子锁 ∪ admin token（**拿不到就不带**）。
   ///
-  /// ⚠️ 绝不塞空串：空串会把门骗开（端脑的 `ct_eq` 口径）。
+  /// ⚠️ 绝不塞空串：空串会把门骗开（大脑的 `ct_eq` 口径）。
   Map<String, String> headers() {
     final h = <String, String>{};
     final shadow = shadowKey()?.trim();

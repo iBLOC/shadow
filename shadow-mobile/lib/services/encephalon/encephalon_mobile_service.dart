@@ -43,16 +43,16 @@ class EncephalonMobileService {
 
   int? _agentPort;
 
-  /// 端脑面（`/shadow/v1/*`）那道门的钥匙。
+  /// 脑面（`/shadow/v1/*`）那道门的钥匙。
   ///
-  /// **null** = 端脑面是**敞开**的（开发模式；Kotlin 侧没给钥匙 —— 例如
-  /// 跑的是旧 `.so`）。**有值** = 端脑要求每个请求带 `X-Shadow-Key`，
+  /// **null** = 脑面是**敞开**的（开发模式；Kotlin 侧没给钥匙 —— 例如
+  /// 跑的是旧 `.so`）。**有值** = 大脑要求每个请求带 `X-Shadow-Key`，
   /// 客户端必须带上它，否则连自己的大脑都打不动。
   String? _shadowKey;
 
   /// admin 面（「谁能改这台大脑的配置」）的那把 token。
   ///
-  /// **null** = 端脑没拿到 token ⇒ 端脑回落到环境变量/配置文件；都没有 ⇒
+  /// **null** = 大脑没拿到 token ⇒ 大脑回落到环境变量/配置文件；都没有 ⇒
   /// **admin 面关着**（fail-closed）。**有值** = admin 请求必须带
   /// `X-Admin-Token`，客户端必须带上它 —— 否则 App 自己的 MCP / agent 管理
   /// 功能就是 401。
@@ -65,16 +65,16 @@ class EncephalonMobileService {
   /// neuron HTTP 面（OpenAI 兼容）的端口。没在跑是 null。
   int? get port => _port;
 
-  /// 端脑 HTTP 面（shadow API + A2A gateway + agent 管理）的端口。
+  /// 大脑 HTTP 面（shadow API + A2A gateway + agent 管理）的端口。
   ///
   /// 移动端「改嵌大脑」之后，App 的会话 / agent / MCP / skills 就走这条面
-  /// —— 同一套端脑跑在 App 进程里，不再依赖外部 encephalon 进程。
+  /// —— 同一套大脑跑在 App 进程里，不再依赖外部 encephalon 进程。
   ///
   /// null = 大脑没在跑；0 = 大脑在跑但这条面没起来（此时 App 仍可用
-  /// neuron 面做推理，agent 面只能退回外部端脑）。
+  /// neuron 面做推理，agent 面只能退回外部大脑）。
   int? get agentPort => _agentPort;
 
-  /// 端脑面的钥匙（见 [_shadowKey]）。**不要把它打进日志。**
+  /// 脑面的钥匙（见 [_shadowKey]）。**不要把它打进日志。**
   String? get shadowKey => _shadowKey;
 
   /// admin 面的 token（见 [_adminToken]）。**不要把它打进日志。**
@@ -175,7 +175,7 @@ class EncephalonMobileService {
   /// [preferredPort] 是 neuron HTTP 面的期望端口；null / 0 表示随机分配。
   ///
   /// [dataDir] 是 App 的私有目录（Android 上是 `context.filesDir`）：
-  /// 端脑的 flow（工作流）存储要写在那里 —— Android 没有 `$HOME`，
+  /// 大脑的 flow（工作流）存储要写在那里 —— Android 没有 `$HOME`，
   /// 进程工作目录是 `/`（不可写），不给目录 flow 就写不进去。
   Future<bool> start({int? preferredPort, String? dataDir}) async {
     if (_isRunning) {
@@ -200,12 +200,12 @@ class EncephalonMobileService {
 
       _port = result['port'] as int?;
       _agentPort = result['agentPort'] as int?;
-      // 端脑面那道门的钥匙 —— Kotlin 侧生成、同时也递给了端脑。
+      // 脑面那道门的钥匙 —— Kotlin 侧生成、同时也递给了大脑。
       //
-      // ⚠️ **绝不把它打进日志**（它是门闩）。客户端要靠它给每个端脑请求
-      // 带 `X-Shadow-Key` —— 没有它，端脑面会把 App 自己挡在外面。
+      // ⚠️ **绝不把它打进日志**（它是门闩）。客户端要靠它给每个大脑请求
+      // 带 `X-Shadow-Key` —— 没有它，脑面会把 App 自己挡在外面。
       _shadowKey = result['shadowKey'] as String?;
-      // admin 面那把 token —— 同样由 Kotlin 侧生成、同时也递给了端脑。
+      // admin 面那把 token —— 同样由 Kotlin 侧生成、同时也递给了大脑。
       //
       // ⚠️ **绝不把它打进日志**（它是凭据）。客户端要靠它给 admin 请求带
       // `X-Admin-Token` —— 没有它，App 自己的 MCP / agent 管理就是 401。
@@ -322,7 +322,7 @@ class EncephalonMobileService {
   /// ⇒ 持有它的人**就是**那个人（记忆也归那个人）。它像密码管理器的
   /// 恢复码，有一样的后果。
   ///
-  /// 导出**不走端脑的 HTTP 面** —— 那张面在 loopback 上，能连上它就
+  /// 导出**不走大脑的 HTTP 面** —— 那张面在 loopback 上，能连上它就
   /// 意味着「本机任意进程」，把账号密钥放到那儿等于把身份发出去。
   /// 所以它走宿主自己的通道：MethodChannel → JNI → Rust。
   ///

@@ -1,4 +1,4 @@
-/// **本机模型评估（端脑档）** —— 评估**这台设备上真的跑得起来的模型**。
+/// **本机模型评估（大脑档）** —— 评估**这台设备上真的跑得起来的模型**。
 ///
 /// ## 为什么不是「扫本地目录 ＋ MNN 引擎」那一套（2026-12-06 这一刀）
 ///
@@ -6,23 +6,23 @@
 /// 在真机上**永远返回「本机还没有可评估的模型」** ⇒ ⇒ 用户点「本机模型评估」
 /// 什么都不会发生。病根是**三处**（每一处单独都够致命）：
 ///
-/// ❶ **盘上布局对不上**。端脑把模型放在
+/// ❶ **盘上布局对不上**。大脑把模型放在
 /// {files}/models/{engine}/{model}（真机读数：
 /// /data/user/0/com.ibloc.shadow/files/models/tts/voxcpm-0.5b）⇒ ⇒ 而旧
 /// 评估器把 {files}/models 的**一级子目录**当成「模型」⇒ ⇒ 它看到的是
 /// llm/、tts/、asr/ 这些**引擎目录**⇒ ⇒ 一枚模型都列不出来。
 ///
 /// ❷ **格式判据对不上**。旧评估器只认 **MNN 格式**（config.json ＋
-/// llm.mnn）⇒ ⇒ 端脑下载的是 **safetensors / onnx / mpk** ⇒ ⇒ 就算
+/// llm.mnn）⇒ ⇒ 大脑下载的是 **safetensors / onnx / mpk** ⇒ ⇒ 就算
 /// 扫到目录也过不了它那一关。
 ///
-/// ❸ **引擎对不上**。App 的真实推理栈是**端脑（neuron）**：candle / ort /
+/// ❸ **引擎对不上**。App 的真实推理栈是**大脑（neuron）**：candle / ort /
 /// mistralrs ⇒ ⇒ 而旧评估器测的是 **MNN-LLM**（libllm.so）⇒ ⇒ 即便
 /// 前两关过了，测出来的也不是「本机跑这个模型有多快」。
 ///
 /// ⇒ ⇒ 所以这一档**不再自己猜盘上布局、不再自己猜格式、不再挑引擎**：
-/// **盘上有什么，问端脑**（目录面是端脑自报的部署真相）⇒ ⇒ **能不能跑、
-/// 多快，走端脑真发一次**（同 ASR / TTS 那两条腿的形状）⇒ ⇒ 失败照实。
+/// **盘上有什么，问大脑**（目录面是大脑自报的部署真相）⇒ ⇒ **能不能跑、
+/// 多快，走大脑真发一次**（同 ASR / TTS 那两条腿的形状）⇒ ⇒ 失败照实。
 ///
 /// ## 产出的东西
 ///
@@ -44,7 +44,7 @@ import '../output_judge.dart';
 import '../encephalon/encephalon_client.dart';
 import 'device_info.dart';
 
-/// 「这一档跑不起来」—— 端脑没起来 / 端口未知。
+/// 「这一档跑不起来」—— 大脑没起来 / 端口未知。
 class DeviceBenchmarkUnavailable implements Exception {
   DeviceBenchmarkUnavailable(this.reason);
 
@@ -70,7 +70,7 @@ class BenchRun {
     this.detail,
   });
 
-  /// 引擎档 —— **端脑自报的那一档**（candle / ort / mistralrs…）。
+  /// 引擎档 —— **大脑自报的那一档**（candle / ort / mistralrs…）。
   final String backend;
 
   final bool ok;
@@ -90,7 +90,7 @@ class BenchRun {
   /// 这一档跑了多久（毫秒）。
   final double? elapsedMs;
 
-  /// 失败原话（端脑/引擎说的那句，不许包成笼统失败）。
+  /// 失败原话（大脑/引擎说的那句，不许包成笼统失败）。
   final String? error;
 
   /// 补充说明（跑成了什么：回复几个字、向量几维、音频几字节…）。
@@ -108,7 +108,7 @@ class BenchRun {
       };
 }
 
-/// **端脑档**评估器。
+/// **大脑档**评估器。
 ///
 /// ⚠️ **依赖全部注入**（端口 / 门钥匙 / 目录来源 / http 客户端）⇒ ⇒ 单测
 /// 不需要设备，也不需要真脑。
@@ -132,7 +132,7 @@ class DeviceBenchmarkRunner {
   /// **门钥匙**（现读 ⇒ 大脑重启换钥匙自动跟）。
   final Map<String, String> Function() doorHeaders;
 
-  /// **盘上有什么**（端脑目录面 —— 部署真相由端脑自报）。
+  /// **盘上有什么**（大脑目录面 —— 部署真相由大脑自报）。
   final Future<List<NeuronCatalogEntry>> Function() catalogLoader;
 
   /// 计时那一轮要几个 token（够测速度，又不至于跑太久）。
@@ -218,7 +218,7 @@ class DeviceBenchmarkRunner {
 
   /// 这一枚模型该记成什么格式。
   ///
-  /// ⚠️ **按盘上文件判**（端脑目录回包没有格式字段）⇒ ⇒ 判不出来就写
+  /// ⚠️ **按盘上文件判**（大脑目录回包没有格式字段）⇒ ⇒ 判不出来就写
   /// unknown —— **不许猜**（猜错的那一格会被推荐脚本当成事实）。
   static String formatOf(NeuronCatalogEntry entry) {
     final path = entry.path;
@@ -545,7 +545,7 @@ class DeviceBenchmarkRunner {
 }
 
 
-/// **把多档画像合成一份**（端脑档 ＋ MNN 档）。
+/// **把多档画像合成一份**（大脑档 ＋ MNN 档）。
 ///
 /// ⚠️ **同一枚模型出现在两档里 ⇒ 合并它那一行**（runs 拼起来），不生成两行
 /// —— 推荐脚本按 id 看模型，重复行会变成「同一枚模型推荐两次」。

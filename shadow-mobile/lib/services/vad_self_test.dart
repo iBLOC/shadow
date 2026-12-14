@@ -29,7 +29,7 @@ import 'pcm_audio_recorder.dart';
 ///
 /// ## 它与 [AsrSelfTest] 的分工
 ///
-/// ⚠️ [AsrSelfTest] 量的是「录音 → 端脑 → neuron → **文本**」那一跳
+/// ⚠️ [AsrSelfTest] 量的是「录音 → 大脑 → neuron → **文本**」那一跳
 /// ⇒ ⇒ 这一份量的是「**同一段音频** → neuron → **区间**」⇒ ⇒ 两份共用
 /// **同一个录麦与同一个 WAV 封装**（⇒ ⇒ 字节逐字同源）。
 ///

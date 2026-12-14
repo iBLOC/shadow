@@ -248,7 +248,7 @@ class _OntologyGraphViewState extends State<OntologyGraphView> {
   /// **自己**那个节点 —— 一个图标 ＋ 名字。
   ///
   /// ⚠️ 不显示节点 id、不显示设备名：那是**实现细节**。名字显示**用户
-  /// 教过的姓名**（端脑注入；2026-12-04 起），没教过显示「我」——中心是
+  /// 教过的姓名**（大脑注入；2026-12-04 起），没教过显示「我」——中心是
   /// user:{租户}＝**用户**实体，不再贴助手的名字「影」。
   Widget _selfWidget(MemoryGraphNode data) {
     final theme = Theme.of(context);

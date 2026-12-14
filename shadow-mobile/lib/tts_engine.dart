@@ -13,9 +13,9 @@ import 'package:http/http.dart' as http;
 ///
 /// ⚠️ **默认档不再是「写死大脑」**（2026-12-04 用户裁定：「如果不配置模型
 /// 默认渲初始化 Android 内置 tts」）⇒ ⇒ **没配语音合成模型 ⇒ ⇒ 默认走
-/// Android 内置那条腿并把它初始化起来**；**配了 ⇒ ⇒ 仍走端脑那条腿**
+/// Android 内置那条腿并把它初始化起来**；**配了 ⇒ ⇒ 仍走大脑那条腿**
 /// （能力页那张表才是「用哪个模型」的真相源：用户在能力页选了
-/// mimo-v2.5-tts，那这条腿就让**端脑**去合成 —— 端脑自己按分档默认解析
+/// mimo-v2.5-tts，那这条腿就让**大脑**去合成 —— 大脑自己按分档默认解析
 /// 模型：显式 → 叶区覆盖 → 全局默认，见 encephalon/src/api/voice.rs 的
 /// effective_voice_model）。
 /// ⇒ ⇒ 之前默认是 androidBuiltIn ⇒ ⇒ **能力页设的默认模型对「Agent 回复
@@ -23,7 +23,7 @@ import 'package:http/http.dart' as http;
 /// 「失败长得像成功」）—— 那一条**仍然成立**，只是它现在由「有没有配
 /// 模型」决定，而不是由「默认档写死哪条腿」决定。
 enum TtsEngineType {
-  /// **端脑 voice 面** —— 跟随能力页的「语音合成」默认模型。
+  /// **大脑 voice 面** —— 跟随能力页的「语音合成」默认模型。
   brain('brain'),
   androidBuiltIn('android'),
   rust('rust'),
@@ -154,10 +154,10 @@ class DeviceAudioState {
 class TtsEngine {
   static const _channel = MethodChannel('com.ibloc.shadow/tts');
 
-  /// **端脑面**（`/api/encephalon/voice/synthesize`）的端口 —— 与
+  /// **脑面**（`/api/encephalon/voice/synthesize`）的端口 —— 与
   /// **neuron 面**（`/v1/audio/speech`）**不是同一个**。
   ///
-  /// ⚠️ 端脑绑**随机端口**（每次冷启都变）⇒ ⇒ 钩子每次调用**现读**。
+  /// ⚠️ 大脑绑**随机端口**（每次冷启都变）⇒ ⇒ 钩子每次调用**现读**。
   static int? Function()? runtimeAgentPort;
 
   /// **neuron 面**的端口 —— Rust TTS（本地 neuron 的 `/v1/audio/speech`）。
@@ -167,16 +167,16 @@ class TtsEngine {
   /// **随机端口**，那个固定口上没人监听 ⇒ 设置页选 Rust 引擎点「试听」
   /// 永远 connection refused。实测（MIX4，2026-11-01）：`/v1/audio/speech`
   /// 挂在 **neuron 面**（`EncephalonMobileService.port`，GET 405 = 路由在，
-  /// 要 POST），不是端脑面（agentPort）。
+  /// 要 POST），不是脑面（agentPort）。
   static int? Function()? runtimeNeuronPort;
 
   /// **嵌入式大脑自己的 admin token**（写门的凭据）。
   ///
   /// ⚠️ **它与 `AppConfigService` 里那一把不是同一把** —— 配置里那把是
-  /// 用户在设置页填的**外部**端脑的 token；而嵌入式大脑在 native 侧**自己
+  /// 用户在设置页填的**外部**大脑的 token；而嵌入式大脑在 native 侧**自己
   /// 生成**了一对钥匙（门闩 shadow key ＋ 凭据 admin token）⇒ ⇒ 读配置
   /// 读到的多半是**空** ⇒ ⇒ 打写门就是 **401**（真机实测 2026-11-15：
-  /// `端脑合成失败（HTTP 401）… door_closed … door: admin`）⇒ ⇒ 所以要
+  /// `大脑合成失败（HTTP 401）… door_closed … door: admin`）⇒ ⇒ 所以要
   /// 现读**大脑自己那把**（钩子每次调用现读 ⇒ 大脑重启换钥匙自动跟）。
   static String? Function()? runtimeAdminToken;
 
@@ -186,9 +186,9 @@ class TtsEngine {
   static String get _rustTtsUrl =>
       'http://127.0.0.1:${runtimeNeuronPort?.call() ?? 0}/v1/audio/speech';
 
-  /// **端脑面**的基址 —— 能力页的「语音合成」默认模型由**端脑**解析。
+  /// **脑面**的基址 —— 能力页的「语音合成」默认模型由**大脑**解析。
   ///
-  /// ⚠️ 端脑绑**随机端口**（每次冷启都变）⇒ ⇒ 现读钩子。
+  /// ⚠️ 大脑绑**随机端口**（每次冷启都变）⇒ ⇒ 现读钩子。
   static String get _brainBaseUrl =>
       'http://127.0.0.1:${runtimeAgentPort?.call() ?? 0}';
 
@@ -224,7 +224,7 @@ class TtsEngine {
     final shadow = cfg.encephalonShadowKey?.trim();
     if (shadow != null && shadow.isNotEmpty) h['X-Shadow-Key'] = shadow;
     // ⚠️ **优先用嵌入式大脑自己那把 admin token**（钩子现读）⇒ ⇒ 没挂钩子
-    // 才回落配置里那把（外部端脑的）。两把都不是就**不带这个头** ——
+    // 才回落配置里那把（外部大脑的）。两把都不是就**不带这个头** ——
     // 绝不塞空串（空串会把门骗开）。
     final admin = (runtimeAdminToken?.call() ?? cfg.encephalonAdminToken)?.trim();
     if (admin != null && admin.isNotEmpty) h['X-Admin-Token'] = admin;
@@ -329,9 +329,9 @@ class TtsEngine {
     if (!_downgrades.isClosed) _downgrades.add(reason);
   }
 
-  /// **端脑回包里的「人话」错误消息**（`{"error":{"message":…}}`）——
+  /// **大脑回包里的「人话」错误消息**（`{"error":{"message":…}}`）——
   /// 解不开 ⇒ **null**（不是空串：null＝「没解析出来」⇒ 调用方回落原样
-  /// 摘录；空串会把原话顶没了）。端脑那一面把 neuron 的
+  /// 摘录；空串会把原话顶没了）。大脑那一面把 neuron 的
   /// `InsufficientResources` 已经人话化过（「本机内存装不下这个模型…」）
   /// ⇒ ⇒ 横幅/降级通知要的是**这一句**，不是整坨 JSON。
   static String? _errorMessageOf(String body) {
@@ -455,7 +455,7 @@ class TtsEngine {
 
   /// **这台大脑有没有配语音合成模型** —— **宿主维护的当前值**（同步读）。
   ///
-  /// ⚠️ **不许在出声路径上等大脑** —— 那一格要读大脑（端脑的 client 自带
+  /// ⚠️ **不许在出声路径上等大脑** —— 那一格要读大脑（大脑的 client 自带
   /// 就绪门 ⇒ ⇒ 大脑没起来时那次读会**等它起来**）⇒ ⇒ 若把它放进
   /// [speak] 的路径 ⇒ ⇒ **每一声都要等大脑** ⇒ ⇒ 那就是「出声卡住」。
   /// ⇒ ⇒ 值由**宿主**推过来（provider 监听器）⇒ ⇒ 引擎这一格是同步的。
@@ -466,10 +466,10 @@ class TtsEngine {
   /// 「如果不配置模型默认渲初始化 Android 内置 tts」。
   ///
   /// ⚠️ **判据是「有没有配模型」，不是「默认档写死哪条」** ⇒ ⇒
-  /// ❶ **配了语音合成模型 ⇒ ⇒ 走端脑腿**（能力页那张表才是「用哪个模型」
+  /// ❶ **配了语音合成模型 ⇒ ⇒ 走大脑腿**（能力页那张表才是「用哪个模型」
   ///    的真相源 ⇒ ⇒ 那一格不能被这次裁定吃掉）。
   /// ❷ **没配 ⇒ ⇒ 走 Android 内置腿**（并把它初始化起来）。
-  /// ❸ **判不了（null）⇒ ⇒ 不猜** ⇒ ⇒ 保持端脑腿 ⇒ ⇒ 那条腿失败时
+  /// ❸ **判不了（null）⇒ ⇒ 不猜** ⇒ ⇒ 保持大脑腿 ⇒ ⇒ 那条腿失败时
   ///    **回退到内置腿**（既有机制）⇒ ⇒ 结局与 ❷ 一样，只是多走一次
   ///    失败的往返。
   TtsEngineType _resolveDefaultLeg() {
@@ -492,7 +492,7 @@ class TtsEngine {
       );
     } else {
       // ⚠️ **没配引擎 ⇒ ⇒ 按「有没有配模型」决定默认腿**（2026-12-04
-      // 裁定）⇒ ⇒ 配了 ⇒ 端脑腿；没配 ⇒ Android 内置腿。
+      // 裁定）⇒ ⇒ 配了 ⇒ 大脑腿；没配 ⇒ Android 内置腿。
       _engineType = _resolveDefaultLeg();
     }
     _externalUrl = cfg.ttsExternalUrl ?? '';
@@ -504,10 +504,10 @@ class TtsEngine {
   /// ⚠️ **不许等第一次出声才初始化** ⇒ ⇒ 那一次会迟到（设备上没有内置
   /// 引擎时探针要 2.5 秒）⇒ ⇒ 用户只看到「没出声」。
   /// ⚠️ **读不到「配没配模型」时（大脑没起来）⇒ ⇒ 内置那条腿也先准备好**
-  /// —— 端脑腿失败时的回退路径**就是它** ⇒ ⇒ 提前初始化省掉那 2.5 秒。
+  /// —— 大脑腿失败时的回退路径**就是它** ⇒ ⇒ 提前初始化省掉那 2.5 秒。
   Future<bool> warmUp() async {
     await _loadPersistedConfig();
-    // ⚠️ **判不了 ⇒ ⇒ 内置那条腿也先准备好** —— 端脑腿失败时的回退路径
+    // ⚠️ **判不了 ⇒ ⇒ 内置那条腿也先准备好** —— 大脑腿失败时的回退路径
     // **就是它** ⇒ ⇒ 提前初始化省掉那 2.5 秒。
     if (_engineType == TtsEngineType.androidBuiltIn) return initialize();
     if (hasConfiguredTtsModel == null) return initialize();
@@ -571,7 +571,7 @@ class TtsEngine {
   Future<bool> isEngineReady() async {
     switch (_engineType) {
       case TtsEngineType.brain:
-        // 端脑面在不在（端口现读 ⇒ 大脑重启自动跟）。
+        // 脑面在不在（端口现读 ⇒ 大脑重启自动跟）。
         return (runtimeAgentPort?.call() ?? 0) > 0;
       case TtsEngineType.rust:
         return (runtimeNeuronPort?.call() ?? 0) > 0;
@@ -602,7 +602,7 @@ class TtsEngine {
   /// ⇒ ⇒ 替他省算力就是替他做主 ⇒ ⇒ 他点了就该出声。
   ///
   /// [lang] **兜底语种提示**（不是命令）—— ⚠️ 以前这一格**只**喂给
-  /// Android 腿与外部腿 ⇒ ⇒ 端脑／neuron 那两条本地腿**把 lang 直接丢掉**
+  /// Android 腿与外部腿 ⇒ ⇒ 大脑／neuron 那两条本地腿**把 lang 直接丢掉**
   /// ⇒ ⇒ 英文文本被喂进纯中文族 ⇒ ⇒ **胡话**（而且回 200 ＋ 非空音频
   /// ⇒ ⇒ **失败长得像成功**）。
   /// ⇒ ⇒ 现在**三条腿都带语种**：① **检测优先、提示兜底**（与服务器同一
@@ -657,7 +657,7 @@ class TtsEngine {
     // ⚠️ **先读回持久化的引擎选择**（每一条腿都要）——
     //   ❶ 用户在设置页**选过**的那条腿必须真的被用（不读配置 ⇒ ⇒
     //      「选过 Rust 却被 brain 腿接管」⇒ ⇒ 「配了等于没配」）；
-    //   ❷ 端脑腿**不探原生 TTS** ⇒ ⇒ 它不经过 `initialize()` ⇒ ⇒
+    //   ❷ 大脑腿**不探原生 TTS** ⇒ ⇒ 它不经过 `initialize()` ⇒ ⇒
     //      不在这里读配置，**钥匙（admin token）也拿不到** ⇒ ⇒ 401。
     await _loadPersistedConfig();
 
@@ -694,10 +694,10 @@ class TtsEngine {
     }
   }
 
-  /// **端脑腿** —— 让**端脑**按能力页的「语音合成」默认模型合成。
+  /// **大脑腿** —— 让**大脑**按能力页的「语音合成」默认模型合成。
   ///
-  /// ⚠️ **为什么必须走端脑**：能力页那张表（`defaults.tts`）的真相源在
-  /// **端脑**（`capability-defaults`）⇒ ⇒ 端脑的 `voice/synthesize` 会
+  /// ⚠️ **为什么必须走大脑**：能力页那张表（`defaults.tts`）的真相源在
+  /// **大脑**（`capability-defaults`）⇒ ⇒ 大脑的 `voice/synthesize` 会
   /// 按「显式 → 叶区覆盖 → 全局默认」解析模型 id（`effective_voice_model`）
   /// ⇒ ⇒ **客户端不必（也不该）自己猜该用哪个模型**。
   ///
@@ -730,21 +730,21 @@ class TtsEngine {
 
     final http.Response response;
     try {
-      // ⚠️ **不带 model** ⇒ ⇒ 端脑自己按分档默认解析（= 能力页那一档）。
+      // ⚠️ **不带 model** ⇒ ⇒ 大脑自己按分档默认解析（= 能力页那一档）。
       // ⚠️ **路径写成字面量** ⇒ ⇒ 端点图闸的扫描器认得这条调用点
       // （`DART_CALLS` 里登记了 `_postBytes` 这一族）⇒ ⇒ 新调用点**在闸的
-      // 监视下** ⇒ ⇒ 表里那一行会被核「客户端打的是不是端脑真有的那条路由」。
+      // 监视下** ⇒ ⇒ 表里那一行会被核「客户端打的是不是大脑真有的那条路由」。
       response = await _postBytes(
         '/api/encephalon/voice/synthesize',
         {
           'text': text,
           // ⚠️⚠️ **语种**（2026-12-08 真撞出来的真缺陷）—— 这一条以前
-          // **只递 text** ⇒ ⇒ 端脑那层**没有语种** ⇒ ⇒ 英文文本被喂进
+          // **只递 text** ⇒ ⇒ 大脑那层**没有语种** ⇒ ⇒ 英文文本被喂进
           // 纯中文族 ⇒ ⇒ **胡话**（回 200 ＋ 非空音频 ⇒ ⇒ 失败长得像成功）
           // ⇒ ⇒ 现在**带上语种**（服务器检测优先、提示兜底 ⇒ ⇒ 传错也不会
           // 造成胡话）。
           'language': lang.hintTag,
-          // ⚠️ **叶区**（可选）—— 端脑的解析顺序是「显式 → **叶区覆盖** →
+          // ⚠️ **叶区**（可选）—— 大脑的解析顺序是「显式 → **叶区覆盖** →
           // 全局默认」⇒ ⇒ 带了它，叶区级的那档 TTS 覆盖才生效
           // （不带 ⇒ ⇒ 只走全局默认那一档）。
           if (lobe != null && lobe.isNotEmpty) 'lobe': lobe,
@@ -766,7 +766,7 @@ class TtsEngine {
     }
 
     if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
-      // ⚠️ **人话优先**（2026-12-05）—— 端脑把 neuron 的
+      // ⚠️ **人话优先**（2026-12-05）—— 大脑把 neuron 的
       // `InsufficientResources` 已经人话化过（「本机内存装不下这个模型…」）
       // ⇒ ⇒ 横幅/降级通知带**这一句**；解不开才回落原样摘录。
       final detail =

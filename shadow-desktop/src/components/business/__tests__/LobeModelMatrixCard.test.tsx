@@ -2,8 +2,8 @@
  * 「叶区 × 类型」矩阵卡 —— 两条写路径各归各的面。
  *
  * 判据：
- * - **行 = 端脑槽位表里这一叶区声明的档位**（`GET /lobes/model-slots`，
- *   ⚠️ 线上键叫 `type`——端脑 `CapabilityRequirement` 带 serde rename；
+ * - **行 = 大脑槽位表里这一叶区声明的档位**（`GET /lobes/model-slots`，
+ *   ⚠️ 线上键叫 `type`——大脑 `CapabilityRequirement` 带 serde rename；
  *   夹具必须抄线上，不许抄愿望——2026-11-21 大小写案同一课）；
  * - **引擎档（asr / tts …）** ⇒ `setCapabilityDefaults(defaults,
  *   lobe_defaults)`（分档面），整份合并、只装显式覆盖；
@@ -67,9 +67,9 @@ const lobes: LobeModelSlotSpec[] = [
     name: 'hippocampus',
     description: 'Long-term memory: vector retrieval + rerank',
     slots: [
-      // ⚠️ **端脑槽位表线上就长这样**（2026-11-23 产品刀）—— `required: false`
+      // ⚠️ **大脑槽位表线上就长这样**（2026-11-23 产品刀）—— `required: false`
       // ＋ `global_default: true`（**这一格空着 ⇒ 用全局那一枚**）⇒ ⇒ 夹具
-      // 必须抄**线上**（抄愿望 ＝ 测一个不存在的端脑）。
+      // 必须抄**线上**（抄愿望 ＝ 测一个不存在的大脑）。
       { type: 'embedding', required: false, global_default: true },
       { type: 'rerank', required: false, global_default: true },
     ],
@@ -77,9 +77,9 @@ const lobes: LobeModelSlotSpec[] = [
   {
     // ⚠️ **枕叶**（2026-11-23 真机逐字抄：`GET /lobes/model-slots`）——
     // 这一叶区的**对话槽带 `image`** ⇒ ⇒ 桌面端那一格只列**能看图**的候选
-    // （用户原话「llm 不能兼容成 vlm」）⇒ ⇒ 端脑槽位表的 `input` 那一列
+    // （用户原话「llm 不能兼容成 vlm」）⇒ ⇒ 大脑槽位表的 `input` 那一列
     // **就是这一格的开关** ⇒ ⇒ 夹具必须抄**线上**（抄愿望 ＝ 测一个不存在的
-    // 端脑 ⇒ ⇒ 这一格会恒绿 ⇒ ⇒ 形态对不对都看不出来）。
+    // 大脑 ⇒ ⇒ 这一格会恒绿 ⇒ ⇒ 形态对不对都看不出来）。
     name: 'occipital',
     description: 'Vision: image/video understanding + generation + object detection',
     slots: [
@@ -92,8 +92,8 @@ const lobes: LobeModelSlotSpec[] = [
 ];
 
 /**
- * ⚠️ **老端脑的槽位线上没有 `global_default` 这一格**（那是 2026-11-23 产品刀
- * 才加的）⇒ ⇒ 老端脑的夹具不许带它（**夹具抄线上，不抄愿望**）。
+ * ⚠️ **旧版大脑的槽位线上没有 `global_default` 这一格**（那是 2026-11-23 产品刀
+ * 才加的）⇒ ⇒ 旧版大脑的夹具不许带它（**夹具抄线上，不抄愿望**）。
  */
 const legacyLobes: LobeModelSlotSpec[] = [
   {
@@ -108,7 +108,7 @@ const legacyLobes: LobeModelSlotSpec[] = [
 ];
 
 /**
- * ⚠️⚠️ **两处 mock 分开**（2026-11-20）—— 能力目录在**端脑**面、当前默认
+ * ⚠️⚠️ **两处 mock 分开**（2026-11-20）—— 能力目录在**大脑**面、当前默认
  * 值在**大脑面**（用户裁决：「所有的默认模型都在大脑配置所有的种类」）⇒ ⇒
  * 混成一处 mock ⇒ ⇒ 测不出「客户端读错面」这一族（失败长得像成功）。
  */
@@ -133,7 +133,7 @@ const capsView: CapabilityDefaultsView = {
     rerank: [],
   },
   served: ['llm', 'asr', 'tts', 'image_gen', 'embedding', 'rerank', 'video_gen', 'forecast', 'vision', 'translation'],
-  // ⚠️ **端脑 capability-catalog 线上带着这一列**（2026-11-22 起）⇒ ⇒ 端脑
+  // ⚠️ **大脑 capability-catalog 线上带着这一列**（2026-11-22 起）⇒ ⇒ 大脑
   // 说「全局默认**有人读**」的那几档（海马体那两档是 2026-11-23 加进去的）。
   global_default_consumed: [
     'asr',
@@ -162,7 +162,7 @@ const cloudProvider: ModelProvider = {
       name: 'qwen3.8-max',
       model_id: 'qwen3.8-max',
       is_default: true,
-      // ⚠️ 端脑读面已把上游的 `chat` 归一到 `llm`（`normalize_word`）⇒ 客户端
+      // ⚠️ 大脑读面已把上游的 `chat` 归一到 `llm`（`normalize_word`）⇒ 客户端
       // 拿到的是词表内的词 ⇒ 矩阵卡不再自己合并 chat 桶（与 㔢 同一决定）。
       capabilities: ['llm'],
       supports_vision: false,
@@ -186,14 +186,14 @@ const cloudProvider: ModelProvider = {
  * ⚠️ **本机内置目录（neuron）** —— 逐字抄**真机**的
  * `GET /models/providers`（2026-11-23，SM-F946U）⇒ ⇒ 形状不许自造。
  *
- * ⚠️ **为什么它必须在夹具里**：端脑读面把内置条目**合成进** `list_providers`
+ * ⚠️ **为什么它必须在夹具里**：大脑读面把内置条目**合成进** `list_providers`
  * ⇒ ⇒ 桌面端那一份候选里**真的有**本机模型 ⇒ ⇒ 「形态修对了 ⇒ ⇒ 枕叶那一档
  * 列得出本机那两枚 VL」这一格**只有带上它才判得到**（不带 ⇒ ⇒ 候选里压根
  * 没有本机模型 ⇒ ⇒ 这一格**恒绿**——形态对不对都看不出来）。
  *
- * ⚠️ **`available` 那一格**（端脑说权重在不在机器上）—— 真机上是
+ * ⚠️ **`available` 那一格**（大脑说权重在不在机器上）—— 真机上是
  * `false`（权重没下）⇒ ⇒ 那是**设备配置缺口**，不是这一格判的事：客户端按
- * 端脑给的**形态**筛候选，不自己判「能不能跑」（两端都不读那一列 ⇒ ⇒
+ * 大脑给的**形态**筛候选，不自己判「能不能跑」（两端都不读那一列 ⇒ ⇒
  * 不是漂移，是**共同的欠账**）。
  */
 const builtinNeuronProvider: ModelProvider = {
@@ -422,7 +422,7 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
   });
 
   it('⚠️ 删掉**最后一格** ⇒ 下发的必须是「空表」而不是省略这个字段', async () => {
-    // 端脑那一面「缺席＝不动／出现＝整份替换（空表＝清空）」是三态
+    // 大脑那一面「缺席＝不动／出现＝整份替换（空表＝清空）」是三态
     // （真机 2026-11-13 逮到：以前空表与缺席同貌 ⇒ 清空被静默吞掉）。
     // ⇒ 客户端这边必须**把空表发出去**，省略字段就等于「什么都不改」。
     mockBackend({
@@ -468,7 +468,7 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
     const req = setLobe.mock.calls[0][0];
     expect(req.providers).toEqual([]);
     expect(req.lobe_models).toEqual({ parietal: 'qwenai-qwen38-max' });
-    // ⚠️ 不给 default_model ⇒ 端脑不动全局默认（三态：字段不出现＝不动）。
+    // ⚠️ 不给 default_model ⇒ 大脑不动全局默认（三态：字段不出现＝不动）。
     expect('default_model' in req).toBe(false);
     expect(setCaps).not.toHaveBeenCalled();
   });
@@ -523,7 +523,7 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
     render(<LobeModelMatrixCard />);
 
     const embSel = await selectOf('hippocampus', 'embedding');
-    // ⚠️ **端脑逐格声明**（槽位线上 `global_default: true`）⇒ ⇒ 空选项说的
+    // ⚠️ **大脑逐格声明**（槽位线上 `global_default: true`）⇒ ⇒ 空选项说的
     // 是「用全局那一枚」⇒ ⇒ **不是**那句泛泛的「跟随全局」。
     expect([...embSel.options][0].textContent).toContain(
       'lobeModelMatrix.slotUsesGlobalDefault',
@@ -581,13 +581,13 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
   });
 
   it('⚠️ 枕叶那一档：形态 vlm 的**本机** VL 模型列得出来（形态这一格真的通了）', async () => {
-    // ⚠️ **端脑读面把内置 neuron 目录合成进 `list_providers`** ⇒ ⇒ 这一格
+    // ⚠️ **大脑读面把内置 neuron 目录合成进 `list_providers`** ⇒ ⇒ 这一格
     // 只有把本机目录放进夹具才判得到（不带 ⇒ ⇒ 候选里压根没有本机模型
     // ⇒ ⇒ 这一格**恒绿** —— 形态对不对都看不出来）。
     mockBackend({ providers: [cloudProvider, builtinNeuronProvider] });
     render(<LobeModelMatrixCard />);
 
-    // 枕叶的对话槽带 `image`（端脑槽位表逐字）⇒ ⇒ 这一格只列能看图的。
+    // 枕叶的对话槽带 `image`（大脑槽位表逐字）⇒ ⇒ 这一格只列能看图的。
     const llmSel = await selectOf('occipital', '文本模型');
     const ids = [...llmSel.options].map((o) => o.value);
     expect(ids).toContain('microsoft/Mage-VL');

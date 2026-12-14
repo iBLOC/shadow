@@ -1,7 +1,7 @@
 import { parseAguiEvent, parseSseDataLines } from './protocol';
 import type { AguiContentPart, AguiEvent, AguiRunRequest } from './types';
 
-/** AG-UI 的适配端点（端脑 `ag-ui:stream`）。 */
+/** AG-UI 的适配端点（大脑 `ag-ui:stream`）。 */
 export function aguiStreamPath(conversationId: string): string {
   return '/shadow/v1/conversations/' + encodeURIComponent(conversationId) + '/ag-ui:stream';
 }
@@ -14,14 +14,14 @@ export interface AguiInlineFile {
   base64: string;
   /** 文件名（可选 —— AG-UI 的 part 里没有这一位 ⇒ ⇒ 我们放进 metadata）。 */
   filename?: string;
-  /** 资料库引用（可选 —— 端脑只落进会话轮，重开时客户端按引用重画）。 */
+  /** 资料库引用（可选 —— 大脑只落进会话轮，重开时客户端按引用重画）。 */
   artifactId?: string;
 }
 
 /**
  * 用户这一轮的内容（文本 ＋ 内联附件）—— **AG-UI 规范形状**。
  *
- * ⚠️ **为什么只给内联、不给远程 URL**：端脑**不去拉远程 URL**（不开 SSRF 那个面）
+ * ⚠️ **为什么只给内联、不给远程 URL**：大脑**不去拉远程 URL**（不开 SSRF 那个面）
  * ⇒ ⇒ 远程 URL 会被**响亮地拒**（400）⇒ ⇒ 客户端**必须内联字节** ⇒ ⇒ 这一层
  * 只提供「内联」这一种入口 ⇒ ⇒ 调用方**没有**偷偷发远程 URL 的机会。
  *
@@ -43,7 +43,7 @@ export function buildAguiUserContent(
     parts.push({
       type: kind,
       source: { type: 'data', value: f.base64, mimeType: f.mediaType },
-      // ⚠️ 资料库引用随 part 走（端脑只把它落进会话轮，不用它读字节）。
+      // ⚠️ 资料库引用随 part 走（大脑只把它落进会话轮，不用它读字节）。
       ...(f.artifactId || f.filename
         ? {
             metadata: {
@@ -58,7 +58,7 @@ export function buildAguiUserContent(
 }
 
 export interface AguiClientOptions {
-  /** 端脑的基址（与既有 transport 同一个）。 */
+  /** 大脑的基址（与既有 transport 同一个）。 */
   baseUrl: string;
   /** 读门头（影子锁 ∪ admin token）—— 与既有 transport 同一条纪律。 */
   readHeaders: () => Promise<Record<string, string>>;
@@ -70,7 +70,7 @@ export interface AguiClientOptions {
  * AG-UI 那一路的客户端 —— **薄绑定**（协议形状用官方的，依赖不引入官方的）。
  *
  * ⚠️ **失败不许长得像成功**：
- * - 非 2xx ⇒ ⇒ 抛，且**带上端脑的原话**（例如「请把字节内联成 data source」）
+ * - 非 2xx ⇒ ⇒ 抛，且**带上大脑的原话**（例如「请把字节内联成 data source」）
  *   ⇒ ⇒ 用户能看懂自己错在哪，而不是「ag-ui 400」；
  * - 流里的坏 JSON ⇒ ⇒ 抛（不静默跳过事件）⇒ ⇒ 「回复少了一段」不会无迹可寻。
  */

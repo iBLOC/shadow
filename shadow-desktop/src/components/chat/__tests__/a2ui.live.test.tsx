@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 /**
- * A2UI —— **对着一个活的端脑**跑一遍。
+ * A2UI —— **对着一个活的大脑**跑一遍。
  *
  * ## 为什么要有这个文件
  *
  * `a2ui.test.tsx` 喂的是**录下来的字节**（`fixtures/a2ui/tasks_sse.txt`）。
  * 录下来的字节只能证明「协议解析对不对」⇒ **证明不了**：
  *
- *   ① 端脑**真的**在 `POST /a2a` 上吐这个形状（不是我们以为的形状）；
- *   ② 端脑的 `/a2a` **真的**在 shadow key 后面（不是「应该」在）；
- *   ③ 端脑按渲染器声明的能力**协商出版本**（v1.0）；
- *   ④ agents 视图与 401 门在**活的**端脑上成立。
+ *   ① 大脑**真的**在 `POST /a2a` 上吐这个形状（不是我们以为的形状）；
+ *   ② 大脑的 `/a2a` **真的**在 shadow key 后面（不是「应该」在）；
+ *   ③ 大脑按渲染器声明的能力**协商出版本**（v1.0）；
+ *   ④ agents 视图与 401 门在**活的**大脑上成立。
  *   （⚠️ 2026-11-18 面板摘除 ⇒ 「活的字节画成 DOM」那一格随面板退场 ——
  *   内联承载那一格的活体证据欠着，记台账。）
  *
@@ -19,7 +19,7 @@
  *
  * ## 怎么跑
  *
- * 先起一台端脑（`encephalon::api::build_full_app` 那张面，**带 shadow key**），
+ * 先起一台大脑（`encephalon::api::build_full_app` 那张面，**带 shadow key**），
  * 然后：
  *
  * ```powershell
@@ -30,7 +30,7 @@
  * ```
  *
  * ⚠️ **没设这些环境变量就整组跳过** ⇒ 常规 `vitest run` 不受影响
- * （不许让「端脑没起」变成一条红）。
+ * （不许让「大脑没起」变成一条红）。
  */
 import { describe, it, expect } from 'vitest';
 
@@ -70,7 +70,7 @@ describe.skipIf(!live)('A2UI — 对着活的端脑（live）', () => {
       view: 'tasks',
     });
 
-    // ⚠️ 协议层没有报过错 ⇒ 端脑发的东西是我们**认识**的形状
+    // ⚠️ 协议层没有报过错 ⇒ 大脑发的东西是我们**认识**的形状
     expect(result.errors).toEqual([]);
 
     // v1.0：一条 createSurface ⇒ 一块可渲染的 surface
@@ -81,7 +81,7 @@ describe.skipIf(!live)('A2UI — 对着活的端脑（live）', () => {
 
     // ⚠️ 画出来的是**活的数据**，不是录下来的字节
     //
-    // ⚠️ 而且**不能**按位置取第一张卡：端脑的排序是
+    // ⚠️ 而且**不能**按位置取第一张卡：大脑的排序是
     // （状态 → 优先级 → **标题字典序**）(`encephalon/src/a2a/a2ui.rs`
     // → `render_tasks` / `status_rank`) ⇒ 第一张卡**不是**最新的那条
     // ⇒ 断言必须按**标题**找，不能按下标找。
@@ -92,7 +92,7 @@ describe.skipIf(!live)('A2UI — 对着活的端脑（live）', () => {
   });
 
   it('agents 视图也是活的（端脑自己的叶区就在那儿）', async () => {
-    // ⚠️ 端脑启动时**自己**注册原生叶区（temporal / parietal / occipital /
+    // ⚠️ 大脑启动时**自己**注册原生叶区（temporal / parietal / occipital /
     // memory / prefrontal —— `encephalon/src/api/lobe_register.rs` 的模块注释）
     // ⇒ 不需要外部注册就能验到第二个视图、第四种组件（`AgentStatusIndicator`）。
     const result = await requestA2uiSurface({

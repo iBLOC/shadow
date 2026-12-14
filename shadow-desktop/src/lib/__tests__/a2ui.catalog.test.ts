@@ -16,11 +16,11 @@ import {
 /**
  * **发布出去**的那份目录契约（父仓 `a2ui/catalogs/v1/catalog.json`）。
  *
- * ⚠️ 它是本仓**发布**出去的那份目录契约（端脑在每个业务组件上写 `@catalogId` 指它）
+ * ⚠️ 它是本仓**发布**出去的那份目录契约（大脑在每个业务组件上写 `@catalogId` 指它）
  * ⇒ ⇒ 而两个客户端各自在**代码里**注册了同一份目录
  * （桌面端 `a2uiProtocol.ts`、移动端 `shadow_catalog.dart`）
  * ⇒ ⇒ **三份必须逐字一致**，否则「发布出去的契约」在骗人，
- * 而外部消费者按它渲染 ⇒ ⇒ 端脑发来的一个枚举值被拒 ⇒ ⇒ **界面什么都没有**。
+ * 而外部消费者按它渲染 ⇒ ⇒ 大脑发来的一个枚举值被拒 ⇒ ⇒ **界面什么都没有**。
  */
 function publishedCatalogPath(): string {
   let dir = dirname(fileURLToPath(import.meta.url));
@@ -45,7 +45,7 @@ const published = JSON.parse(readFileSync(publishedCatalogPath(), 'utf8')) as {
   components: Record<string, PublishedComponent>;
 };
 
-/** 端脑真字节里的**每一个组件**。 */
+/** 大脑真字节里的**每一个组件**。 */
 function componentsOfRealBytes(): Record<string, unknown>[] {
   let dir = dirname(fileURLToPath(import.meta.url));
   let fixture = '';

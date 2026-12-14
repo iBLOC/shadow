@@ -4,7 +4,7 @@ import '../services/error_reporter.dart';
 
 /// 叶区**自己**跑的工具结果 —— 载荷的**唯一**解释器。
 ///
-/// ⚠️ **为什么要有这一份**：端脑的 AG-UI 面把「lobe 本地工具的结果」发成
+/// ⚠️ **为什么要有这一份**：大脑的 AG-UI 面把「lobe 本地工具的结果」发成
 /// `CUSTOM(name=encephalon_tool_result)`，而它的 `value.result` 是**一串
 /// JSON**：
 ///   成功 ⇒ `{"ok":true,"output":…}`
@@ -14,14 +14,14 @@ import '../services/error_reporter.dart';
 /// ⚠️ **形状不认识 ⇒ 判失败**（不许当成功）：`ok` 字段不在 ⇒ ⇒ 这份结果
 /// 我们**读不懂** ⇒ ⇒ 说它成功就是**赌** ⇒ ⇒ 那正是「失败长得像成功」。
 ///
-/// ⚠️ **这一份是跨端契约**：端脑 `agent_loop.rs` 产出的形状改了，
+/// ⚠️ **这一份是跨端契约**：大脑 `agent_loop.rs` 产出的形状改了，
 /// 这里必须跟着改 ⇒ ⇒ 两端（桌面端 `src/lib/agui/lobeToolResult.ts` ／
 /// 移动端这一份）**逐字**对齐同一份口径。
 class LobeToolResult {
   /// 工具成功了吗？
   final bool ok;
 
-  /// 成功时的输出（端脑给的那一份，原样，不解释、不改写）。
+  /// 成功时的输出（大脑给的那一份，原样，不解释、不改写）。
   final Object? output;
 
   /// 失败时的原因（**响亮**：不许空着）。
@@ -33,9 +33,9 @@ class LobeToolResult {
 /// 认不出形状时用的那一句（**出声**，不静默）。
 const String kUnrecognizedResultShape = 'unrecognized tool result shape';
 
-/// 把端脑给的那份载荷解析成「成功／失败 ＋ 内容」。
+/// 把大脑给的那份载荷解析成「成功／失败 ＋ 内容」。
 ///
-/// ⚠️ 载荷可能是**字符串**（端脑发的是一串 JSON）⇒ ⇒ 也可能已经是对象
+/// ⚠️ 载荷可能是**字符串**（大脑发的是一串 JSON）⇒ ⇒ 也可能已经是对象
 /// ⇒ ⇒ 两种都认 ⇒ ⇒ 但**只认一种形状**（带 `ok` 的那个）。
 LobeToolResult parseLobeToolResult(Object? raw) {
   final Map<String, dynamic>? payload = _toPayload(raw);
@@ -99,7 +99,7 @@ Map<String, dynamic>? _asRecord(Object? value) {
 }
 
 
-/// 结果**原文**的一段预览（端脑那边给的原样内容）。
+/// 结果**原文**的一段预览（大脑那边给的原样内容）。
 ///
 /// ⚠️ **为什么要有它**：叶区自己跑的工具（抓回来的页／摘要…）**结果就是
 /// 内容本身** ⇒ ⇒ 卡片上只剩一个「成功了」的空壳 ⇒ ⇒ 用户**看不见**模型
@@ -121,7 +121,7 @@ String? _previewText(Object? output) {
   if (output == null) return null;
   if (output is String) return output;
   if (output is Map) {
-    // ⚠️ **端脑那族工具的输出信封**（web_fetch／web_read…）：
+    // ⚠️ **大脑那族工具的输出信封**（web_fetch／web_read…）：
     // `{"content":[{"type":"text","text":"…"}],"isError":false}`
     final Object? content = output['content'];
     if (content is List) {

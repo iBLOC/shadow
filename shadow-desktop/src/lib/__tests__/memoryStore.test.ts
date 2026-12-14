@@ -18,8 +18,8 @@ afterEach(() => {
 /**
  * memoryStore 的行为测试。
  *
- * store 本身不含地址 —— 读写全部经由 `lib/hippocampusClient.ts` 打到端脑
- * 里嵌着的海马体（`{端脑}/hippocampus/api/*`）。所以这里 mock 掉 `fetch`，
+ * store 本身不含地址 —— 读写全部经由 `lib/hippocampusClient.ts` 打到大脑
+ * 里嵌着的海马体（`{大脑}/hippocampus/api/*`）。所以这里 mock 掉 `fetch`，
  * 断言的是「store 真的走了海马体端点」以及「失败时状态是干净的」。
  */
 

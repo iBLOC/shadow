@@ -53,7 +53,7 @@ export function HippocampusTaskSection() {
   const [editingTask, setEditingTask] = useState<Task | null>(null);
 
   // ⚠️ **失败按族分因**（2026-12-03）—— 海马体面那枚**字符串**族码
-  //   ⇒ ⇒ 与端脑面那枚数字码**两个码空间**，但**归到的族是同一族**
+  //   ⇒ ⇒ 与脑面那枚数字码**两个码空间**，但**归到的族是同一族**
   //   ⇒ ⇒ 界面文案**只有一套**。
   // ⚠️ **没有族 ⇒ ⇒ 老句子一字不改**（零破坏面）。
   const failureLabel = failureKindLabel(

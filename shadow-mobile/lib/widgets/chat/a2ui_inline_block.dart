@@ -20,7 +20,7 @@ import '../../services/client_tools/client_tool_registry.dart';
 ///
 /// ## 它为什么在这儿
 ///
-/// 端脑的 A2UI 产出面 `POST /a2a` **只**按固定视图（`tasks` / `agents`）
+/// 大脑的 A2UI 产出面 `POST /a2a` **只**按固定视图（`tasks` / `agents`）
 /// 渲染 ⇒ ⇒ 它**进不了对话**（不读对话上下文、不进模型）。
 ///
 /// 而「**模型在对话里点名要界面**」这条路是通的 —— 客户端工具

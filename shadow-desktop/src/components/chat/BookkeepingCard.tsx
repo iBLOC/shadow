@@ -48,7 +48,7 @@ function amountOf(args: Record<string, unknown>): number | null {
   return Number.isFinite(raw) && raw > 0 ? raw : null;
 }
 
-/** 缺哪几格 —— 与端脑 `Validated::new` 的必填三格同一口径。 */
+/** 缺哪几格 —— 与大脑 `Validated::new` 的必填三格同一口径。 */
 function missingFields(args: Record<string, unknown>): string[] {
   const missing: string[] = [];
   const direction = argText(args, 'direction')?.toLowerCase();
@@ -60,7 +60,7 @@ function missingFields(args: Record<string, unknown>): string[] {
   return missing;
 }
 
-/** 成功回执里的账目 id（端脑回的是 `{ entry: { id } }`）。 */
+/** 成功回执里的账目 id（大脑回的是 `{ entry: { id } }`）。 */
 function committedEntryId(result: unknown): string | undefined {
   if (!result || typeof result !== 'object' || Array.isArray(result)) return undefined;
   const entry = (result as { entry?: unknown }).entry;

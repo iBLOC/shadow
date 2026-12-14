@@ -69,7 +69,7 @@ export function A2uiToolSurface({ events }: { events: readonly unknown[] }) {
  * **AG-UI 承载的那块面**（官方 `ACTIVITY_SNAPSHOT` 的 content）。
  *
  * ⚠️ 载荷已经是**官方 ops 数组**（A2UI v1.0 消息）⇒ ⇒ **零翻译**
- * ⇒ ⇒ 端脑不合规就是官方 SDK 拒 ⇒ ⇒ 这里**如实不画**（不画一个假的空面板）。
+ * ⇒ ⇒ 大脑不合规就是官方 SDK 拒 ⇒ ⇒ 这里**如实不画**（不画一个假的空面板）。
  */
 export function A2uiOpsSurface({
   messages,

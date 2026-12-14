@@ -61,7 +61,7 @@ describe('MemoryRetentionCard（记忆保留）', () => {
     await userEvent.click(screen.getByRole('button', { name: /settings.memoryRetention.save/i }));
 
     await waitFor(() => expect(put).toHaveBeenCalled());
-    // ⚠️ 端脑那一格解析数字与数字串都认 ⇒ 但**写面**必须给数字（形状一致）。
+    // ⚠️ 大脑那一格解析数字与数字串都认 ⇒ 但**写面**必须给数字（形状一致）。
     expect(put).toHaveBeenCalledWith('memory', 'retention_days', 30);
     expect(screen.getByText('settings.memoryRetention.saved')).toBeInTheDocument();
   });
@@ -79,7 +79,7 @@ describe('MemoryRetentionCard（记忆保留）', () => {
     await userEvent.click(screen.getByRole('button', { name: /settings.memoryRetention.save/i }));
 
     await waitFor(() => expect(del).toHaveBeenCalledWith('memory', 'retention_days'));
-    // ⚠️ **不许**改成 PUT 0 —— 0 在端脑那边也解释成「永不过期」，但盘上多一条
+    // ⚠️ **不许**改成 PUT 0 —— 0 在大脑那边也解释成「永不过期」，但盘上多一条
     // 没意义的行 ⇒ ⇒ 「没配」与「配成 0」不该是同一格。
     expect(put).not.toHaveBeenCalled();
   });

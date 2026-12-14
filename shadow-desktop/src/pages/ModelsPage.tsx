@@ -30,7 +30,7 @@ import { pullPercent } from '../lib/pullPercent';
 //   * `NEURON_BASE` = `neuronUrl()`   —— **neuron 自己的端口**（本地模型）。
 //
 // ⇒ ⇒ 现在**只有一个**：大脑那张面。本地模型那一半也走大脑 —— neuron's
-// route table 被端脑挂在**根**上 ⇒ ⇒ `/v1/models` 在大脑面上本来就有
+// route table 被大脑挂在**根**上 ⇒ ⇒ `/v1/models` 在大脑面上本来就有
 // ⇒ ⇒ 用户拍板：「**坚持嵌入式，所有的入口都在大脑，由大脑负责路由和分发**」。
 //
 // ⚠️ **base 在「函数里」求值**，不在模块加载时 —— 用户改了大脑地址
@@ -303,9 +303,9 @@ function CloudProvidersTab({
   const loadProviders = useCallback(async () => {
     try {
       // ⚠️ **必须带 `X-Admin-Token`** —— `/models/providers` 这张面管着用户的
-      // 云端 LLM 密钥、而且能**改这台大脑的上游指向** ⇒ 端脑正在把它放到
+      // 云端 LLM 密钥、而且能**改这台大脑的上游指向** ⇒ 大脑正在把它放到
       // admin 门后面（**没配 token ⇒ fail-closed**）。
-      // ⇒ 拿不到钥匙时**就不带那个头**（端脑回 401，说人话）——
+      // ⇒ 拿不到钥匙时**就不带那个头**（大脑回 401，说人话）——
       // 绝不塞一个空值头（空串与空串 `ct_eq` 相等 ⇒ 等于带对了）。
       const BRAIN_BASE = encephalonClient.getBaseUrl();
       const response = await fetch(`${BRAIN_BASE}/models/providers`, {

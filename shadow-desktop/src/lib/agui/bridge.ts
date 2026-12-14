@@ -17,7 +17,7 @@ import { failedOutcome } from './toolOutcomeGate';
  * 设备工具清单 ⇒ ⇒ AG-UI 的**扁平**形状。
  *
  * ⚠️ AG-UI 的工具是 `{name, description?, parameters?}`（**不套 function**）
- * ⇒ ⇒ 端脑自己再包成 OpenAI 形状（端脑那一侧有判据钉着）⇒ ⇒ 两端各包一次是
+ * ⇒ ⇒ 大脑自己再包成 OpenAI 形状（大脑那一侧有判据钉着）⇒ ⇒ 两端各包一次是
  * **两处真相** ⇒ ⇒ 客户端这一处**不许**包。
  */
 export function toAguiTools(registry: ClientToolRegistry): AguiTool[] {
@@ -42,7 +42,7 @@ const DATA_URL = /^data:([a-z0-9.+-]+\/[a-z0-9.+-]+);base64,([a-z0-9+/=\s]*)$/i;
 /**
  * data URL ⇒ ⇒ （MIME ＋ base64）。
  *
- * ⚠️ **形状不对 ⇒ 响亮地拒**（端脑那侧也是响亮地拒）⇒ ⇒ **不许**静默丢图
+ * ⚠️ **形状不对 ⇒ 响亮地拒**（大脑那侧也是响亮地拒）⇒ ⇒ **不许**静默丢图
  * ⇒ ⇒ 丢了图用户只看到「它没看我发的东西」。
  */
 export function parseDataUrl(dataUrl: string): AguiInlineFile {
@@ -54,7 +54,7 @@ export function parseDataUrl(dataUrl: string): AguiInlineFile {
 /**
  * 这一轮的用户内容（文本 ＋ **内联**图片）—— AG-UI 规范形状。
  *
- * ⚠️ **只给内联、不给远程 URL**：端脑**不去拉**远程 URL ⇒ ⇒ 客户端必须内联字节
+ * ⚠️ **只给内联、不给远程 URL**：大脑**不去拉**远程 URL ⇒ ⇒ 客户端必须内联字节
  * ⇒ ⇒ 这一层只提供「内联」这一种入口。
  */
 export function buildAguiUserParts(
@@ -71,7 +71,7 @@ export function buildAguiUserParts(
 }
 
 /**
- * 设备工具跑完 ⇒ ⇒ 交回端脑的那一句。
+ * 设备工具跑完 ⇒ ⇒ 交回大脑的那一句。
  *
  * ⚠️ **只把 `report` 那一句交出去**（组件树是给界面的）⇒ ⇒ 与 legacy 路
  * 同一条规则（`pickReportPayload`）⇒ ⇒ 两端模型看到的形状一致。
@@ -79,17 +79,17 @@ export function buildAguiUserParts(
  *
  * ⚠️⚠️ **官方 fixed schema 的信封**（2026-11-18 这一刀）：官方
  * `a2ui-middleware` v0.0.16 写的是「**backend tools** return an
- * `a2ui_operations` envelope」⇒ ⇒ 端脑在 **TOOL_CALL_RESULT** 上读它
+ * `a2ui_operations` envelope」⇒ ⇒ 大脑在 **TOOL_CALL_RESULT** 上读它
  * ⇒ ⇒ 把它 paint 成 activity ⇒ ⇒ 我们没有那个 TS 中间件 ⇒ ⇒ 这一段
  * 就是它在**客户端这一侧**的等价物。
  *
  * ⇒ ⇒ 结果里带 A2UI 面 ⇒ ⇒ **回传时把官方信封一起带上**
- * （`{"a2ui_operations":[ …ops… ]}`）⇒ ⇒ 端脑画得出面 ⇒ ⇒ 客户端
+ * （`{"a2ui_operations":[ …ops… ]}`）⇒ ⇒ 大脑画得出面 ⇒ ⇒ 客户端
  * **不必再走一次 A2A 取数**。
  *
- * ⚠️ **模型看不到信封**：端脑落账给模型时**剥掉**它（那边有判据钉着）
+ * ⚠️ **模型看不到信封**：大脑落账给模型时**剥掉**它（那边有判据钉着）
  * ⇒ ⇒ 两端「组件树不进模型上下文」这条规则**继续成立**。
- * ⚠️ **与移动端 `lib/agui/agui_bridge.dart` 逐字对等**（同口径 ⇒ 端脑改一处，
+ * ⚠️ **与移动端 `lib/agui/agui_bridge.dart` 逐字对等**（同口径 ⇒ 大脑改一处，
  *   两端都要改，且**改漏了会当场红**）。
  */
 export function toToolOutcome(
@@ -113,12 +113,12 @@ export function toToolOutcome(
  * 把**官方 fixed schema 的信封**加进要回传的那份（面 ⇒ 信封）。
  *
  * ⚠️ **官方形状**（`@ag-ui/a2ui-middleware` v0.0.16 的 `A2UI_OPERATIONS_KEY`
- * ＋ `Oe()`）：`{"a2ui_operations": [ …ops… ]}` ⇒ ⇒ 端脑按同一个键解。
+ * ＋ `Oe()`）：`{"a2ui_operations": [ …ops… ]}` ⇒ ⇒ 大脑按同一个键解。
  *
  * ⚠️ **ops 从哪来**：工具结果里的 `a2ui_operations`（**桌面端那条**由
  * `requestA2uiSurface` 直接给出 —— 那是官方 SDK 解出来的 A2UI v1.0 消息）
  * ⇒ ⇒ **移动端那条**是从 `a2ui_events` 经同一套口径转出来的
- * ⇒ ⇒ 两端**信封形状逐字一致**，端脑只认**一个**键。
+ * ⇒ ⇒ 两端**信封形状逐字一致**，大脑只认**一个**键。
  *
  * ⚠️ **没有面就原样返回** ⇒ ⇒ 普通工具的结果**一字不改**。
  * ⚠️ **与移动端逐字对等**（`shadow-mobile/lib/agui/agui_bridge.dart` 的

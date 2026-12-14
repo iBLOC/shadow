@@ -25,10 +25,10 @@ import { transcribeBlobToText } from '@/lib/voiceTranscribe';
  *
  * ⇒ ⇒ **附件照常能传**（桌面端既有能力＝图片：相册 ＋ 拍照 ⇒ ⇒ 同一份回调
  * ⇒ ⇒ 一份实现）。
- * ⇒ ⇒ **视频对话照常能开**（开摄像头出流 ⇒ ⇒ 端脑看得见）。
+ * ⇒ ⇒ **视频对话照常能开**（开摄像头出流 ⇒ ⇒ 大脑看得见）。
  * ⇒ ⇒ **不需要输入文本**（这一格换成大麦克风）⇒ ⇒ 但**别的什么都不少**。
  *
- * ## 端点：**客户端 VAD**（大脑是通用 AG-UI 服务 ⇒ ⇒ 端脑零改动）
+ * ## 端点：**客户端 VAD**（大脑是通用 AG-UI 服务 ⇒ ⇒ 大脑零改动）
  *
  * ⚠️ 真振幅从**WebAudio 的 RMS**来 ⇒ ⇒ 客户端判「说完」⇒ ⇒ **说完自动停**
  * ⇒ ⇒ 不需要用户手动点停。
@@ -146,7 +146,7 @@ export function LongConversationBar({
         onError?.(message);
       }
     } catch (e) {
-      // ⚠️ **归因过的那句**（「这台大脑没装语音识别引擎」≠「端脑转写失败」）
+      // ⚠️ **归因过的那句**（「这台大脑没装语音识别引擎」≠「大脑转写失败」）
       // ⇒ ⇒ 界面要看到**能指路的**那句话，不许甩原始 JSON。
       const kind = e instanceof AsrTranscribeError ? e.kind : undefined;
       const message =
@@ -303,7 +303,7 @@ export function LongConversationBar({
         {error ?? phaseLabel}
       </div>
 
-      {/* ⚠️ **视频对话** —— 开摄像头出流 ⇒ ⇒ 端脑看得见 ⇒ ⇒ 与打字那条
+      {/* ⚠️ **视频对话** —— 开摄像头出流 ⇒ ⇒ 大脑看得见 ⇒ ⇒ 与打字那条
        * **同一个能力** ⇒ ⇒ 一份实现。 */}
       <button
         type="button"

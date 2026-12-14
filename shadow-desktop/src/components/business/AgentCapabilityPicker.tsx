@@ -12,13 +12,13 @@ import {
  *
  * ## 词表从哪来
  *
- * ⚠️ **端脑是单一真源**（`GET /api/encephalon/lobes/capability-defaults`
- * 把合法能力词一起回来）⇒ ⇒ 端脑加了新能力，这里自动多一项；客户端**不
- * 自己造词**（端脑那边是**严格词表**：不认识的词**整个拒绝**）。
+ * ⚠️ **大脑是单一真源**（`GET /api/encephalon/lobes/capability-defaults`
+ * 把合法能力词一起回来）⇒ ⇒ 大脑加了新能力，这里自动多一项；客户端**不
+ * 自己造词**（大脑那边是**严格词表**：不认识的词**整个拒绝**）。
  *
  * ## 为什么要有这一项
  *
- * ⚠️ agent 不声明 ⇒ ⇒ 端脑只能「有什么给什么」⇒ ⇒ 一个只要语音识别的
+ * ⚠️ agent 不声明 ⇒ ⇒ 大脑只能「有什么给什么」⇒ ⇒ 一个只要语音识别的
  * agent 也可能被塞一个对话模型 ⇒ ⇒ **配了但没人用**。
  */
 export function AgentCapabilityPicker({
@@ -40,7 +40,7 @@ export function AgentCapabilityPicker({
         if (cancelled) return;
         setCapabilities(view.capabilities ?? []);
       } catch (e) {
-        // ⚠️ 读不到词表 ⇒ 说真话（端脑没起 / 钥匙不对）⇒ ⇒ 不画成
+        // ⚠️ 读不到词表 ⇒ 说真话（大脑没起 / 钥匙不对）⇒ ⇒ 不画成
         // 「没有能力可选」。
         if (!cancelled) setError(e instanceof Error ? e.message : String(e));
       }

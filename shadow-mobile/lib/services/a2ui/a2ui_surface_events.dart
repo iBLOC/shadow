@@ -19,7 +19,7 @@ bool isA2uiLegacyMessage(Object? value) {
 
 /// 事件里的 message parts（`result.status.message.parts`）。
 ///
-/// ⚠️ 路径是端脑那一侧的形状（`encephalon/src/api/a2ui_gateway.rs`）
+/// ⚠️ 路径是大脑那一侧的形状（`encephalon/src/api/a2ui_gateway.rs`）
 /// ⇒ ⇒ 与桌面端同一处路径。
 List<Object?> _partsOf(Map<String, Object?> event) {
   final result = event['result'];
@@ -39,7 +39,7 @@ List<Map<String, Object?>> a2uiPayloadsFromEvent(Map<String, Object?> event) {
   for (final part in _partsOf(event)) {
     if (part is! Map) continue;
     // ⚠️ **只有 `kind == "data"` 的 part 才带载荷** —— 纯文本 part
-    // （端脑「这里能看什么」那段）不带。
+    // （大脑「这里能看什么」那段）不带。
     if (part['kind'] != 'data') continue;
     final data = part['data'];
     if (data is! Map) continue;
@@ -80,7 +80,7 @@ List<Map<String, Object?>> a2uiLegacyMessagesFromEvents(
 ///    ⇒ ⇒ 官方 SDK 的提取器**只认 Map** ⇒ ⇒ **整条消息被跳过**
 ///    ⇒ ⇒ 界面上「什么都没有」⇒ ⇒ **失败长得像成功**。
 /// ⇒ ⇒ 桌面端那一侧**已经**会响亮报（`a2uiProtocol.ts` 的 `extractA2uiMessages`
-///    会 push 一条 warning：「端脑把 A2UI 载荷发成了 JSON 字符串（官方 v1.0 要求是对象）」）
+///    会 push 一条 warning：「大脑把 A2UI 载荷发成了 JSON 字符串（官方 v1.0 要求是对象）」）
 ///    ⇒ ⇒ 本仓也必须报 ⇒ ⇒ **两端一致**：都拒收，但都**说真话**。
 bool hasStringA2uiPayload(List<Map<String, Object?>> events) {
   for (final event in events) {
@@ -93,7 +93,7 @@ bool hasStringA2uiPayload(List<Map<String, Object?>> events) {
   return false;
 }
 
-/// 端脑在「这次请求没有可渲染的视图」时会回一段纯文本
+/// 大脑在「这次请求没有可渲染的视图」时会回一段纯文本
 /// （`a2ui_gateway.rs` 的 `text_reply` ⇒ `parts[].kind === "text"`）
 /// ⇒ 那段话**要带给模型**（不然模型以为界面出来了，其实没有）。
 List<String> a2uiTextPartsFromEvents(List<Map<String, Object?>> events) {
@@ -112,7 +112,7 @@ List<String> a2uiTextPartsFromEvents(List<Map<String, Object?>> events) {
 /// 这一批事件里**画得出来**的 surface id（v1.0：`createSurface.surfaceId`）。
 ///
 /// ⚠️ **结构规则** —— 只认「有 `createSurface`」这件事，
-/// 不认「认识哪些组件名」⇒ ⇒ 端脑加了新组件也不会被误判成空。
+/// 不认「认识哪些组件名」⇒ ⇒ 大脑加了新组件也不会被误判成空。
 List<String> a2uiRenderableSurfaceIdsFromEvents(
   List<Map<String, Object?>> events,
 ) {
@@ -133,7 +133,7 @@ List<String> a2uiRenderableSurfaceIdsFromEvents(
 /// ⚠️ **模型不该看到整棵组件树** —— 组件树那一半走 `a2ui_events`
 /// （给界面），这一句走 `report`（给模型）。
 ///
-/// ⚠️ **没画出来就要说没画出来** —— 端脑这次回纯文本（它没画界面）
+/// ⚠️ **没画出来就要说没画出来** —— 大脑这次回纯文本（它没画界面）
 /// ⇒ ⇒ 那就把**它自己的话**带给模型 ⇒ ⇒ 别假装画出来了。
 String a2uiSurfaceReport({
   required String view,

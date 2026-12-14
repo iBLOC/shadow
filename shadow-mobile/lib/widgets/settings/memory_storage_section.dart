@@ -10,9 +10,9 @@ import 'storage_migration_dialog.dart';
 ///
 /// ## 真相源
 ///
-/// 端脑的**配置中心**（`hippocampus` 段），写入走
+/// 大脑的**配置中心**（`hippocampus` 段），写入走
 /// `/api/encephalon/config/hippocampus/*`。优先级：
-/// **配置中心 → 宿主目录 → 环境 → 平台默认**（端脑 boot 里那一格）。
+/// **配置中心 → 宿主目录 → 环境 → 平台默认**（大脑 boot 里那一格）。
 ///
 /// ## 支持集由 Lance 的构建特性决定（不是「对象存储有什么」）
 ///
@@ -144,14 +144,14 @@ class _MemoryStorageSectionState extends ConsumerState<MemoryStorageSection> {
 
   /// **迁移的目标**（本地档留空时 ＝「跟随默认」）。
   ///
-  /// ⚠️ **空串不是「没有目标」**（2026-11-15 真机那一格）：端脑把**空 uri**
+  /// ⚠️ **空串不是「没有目标」**（2026-11-15 真机那一格）：大脑把**空 uri**
   /// 解释成「搬到宿主默认根去搬、但配置写回空串」⇒ ⇒ 「跟随默认」是一个
   /// **持久状态**（宿主默认变了它跟着变），而不是「把当时那次的默认路径
   /// 写死」—— 那样「默认位置」就变成只能看、不能选回去的东西。
   String _effectiveUri() {
     final loc = _location.text.trim();
     if (loc.isNotEmpty) return loc;
-    // 本地档留空 ⇒ 「跟随默认」（端脑知道自己的默认根是哪个）。
+    // 本地档留空 ⇒ 「跟随默认」（大脑知道自己的默认根是哪个）。
     return '';
   }
 

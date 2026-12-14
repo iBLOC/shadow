@@ -225,7 +225,7 @@ describe('platform', () => {
       vi.stubEnv('VITE_PREFRONTAL_URL', '');
       vi.resetModules();
       const { prefrontalUrl } = await import('../platform');
-      // ⚠️ 这条以前是 it.skip（断言 8082）—— 契约早就改成端脑了，
+      // ⚠️ 这条以前是 it.skip（断言 8082）—— 契约早就改成大脑了，
       // 而断言被**跳过** ⇒ ⇒ 没人发现 ⇒ ⇒ 现在钉**真实**契约。
       // ⚠️ **端口 0**（2026-12-10 随机端口那一刀）：端口是
       // ⇒ ⇒ 系统当场分配的 ⇒ ⇒ 编译期**没有**那个端口 ⇒ ⇒ 默认值只能是

@@ -25,9 +25,9 @@ class AsrResult {
 
 /// **转写失败的归因** —— 「没配」与「坏了」必须分开说。
 ///
-/// ⚠️ 为什么：**端脑那边「这台大脑一个 ASR 引擎都没注册」回的是 503
+/// ⚠️ 为什么：**大脑那边「这台大脑一个 ASR 引擎都没注册」回的是 503
 /// ＋ `NoRegisteredModel: register at least one ASR model`**
-/// ⇒ ⇒ 旧版一律包成「端脑转写失败（HTTP 503）」⇒ ⇒ 一个**配置缺口**
+/// ⇒ ⇒ 旧版一律包成「大脑转写失败（HTTP 503）」⇒ ⇒ 一个**配置缺口**
 /// 被报成了**服务故障** ⇒ ⇒ 用户会去查网络／端口／钥匙 ⇒ ⇒ 真因在
 /// 「这台大脑还没装语音识别引擎」。
 enum AsrFailureKind {
@@ -41,7 +41,7 @@ enum AsrFailureKind {
   failed,
 }
 
-/// **一次转写失败的归因**（kind ＋ 人话 ＋ **端脑原话**）。
+/// **一次转写失败的归因**（kind ＋ 人话 ＋ **大脑原话**）。
 class AsrFailure {
   /// 归因。
   final AsrFailureKind kind;
@@ -49,15 +49,15 @@ class AsrFailure {
   /// **界面那句话**（干净 ⇒ ⇒ 不带 JSON ⇒ ⇒ 用户读得懂）。
   final String reason;
 
-  /// **端脑原话**（证据 ⇒ ⇒ **只进日志**，不进界面）。
+  /// **大脑原话**（证据 ⇒ ⇒ **只进日志**，不进界面）。
   final String detail;
 
   const AsrFailure(this.kind, this.reason, this.detail);
 }
 
-/// **纯函数**：把端脑的失败回包归成三类。
+/// **纯函数**：把大脑的失败回包归成三类。
 ///
-/// ⚠️ **判据靠错误体的字形，不靠状态码**：端脑对「没装引擎」回 **503**、
+/// ⚠️ **判据靠错误体的字形，不靠状态码**：大脑对「没装引擎」回 **503**、
 /// 对「配了但那枚还没注册」也回 **503**、对「显式 id 不认识」回 **400**
 /// ⇒ ⇒ 状态码**分不开**这三族 ⇒ ⇒ 必须按体里的形状判。
 ///
@@ -65,7 +65,7 @@ class AsrFailure {
 /// （`shadow-desktop/src/lib/asrFailure.ts` 的 `classifyAsrFailure`）
 /// ⇒ ⇒ 两端不许各说各话。
 ///
-/// ⚠️ **原话不重包**：端脑说了哪一档／哪一枚（`capability default 'asr' ->
+/// ⚠️ **原话不重包**：大脑说了哪一档／哪一枚（`capability default 'asr' ->
 /// xxx`／`lobe 'temporal' override -> xxx`）**是证据** ⇒ ⇒ 留在 reason 里。
 AsrFailure classifyAsrFailure({required int status, required String body}) {
   final detail = AsrEngine._excerpt(body);
@@ -91,29 +91,29 @@ AsrFailure classifyAsrFailure({required int status, required String body}) {
   );
 }
 
-/// **语音输入** —— 录一段 → 端脑转写 → 文本。
+/// **语音输入** —— 录一段 → 大脑转写 → 文本。
 ///
 /// ## 为什么是「一次性」而不是「实时流」
 ///
 /// ⚠️ 客户端原来那条实时腿（AudioWsService ⇒ WS
 /// `/api/sessions/{id}/audio`，发 `audio_start`/`audio_chunk`，收
-/// `vad_state`/`transcription`）—— **端脑侧压根没有这条路由**（端脑的
+/// `vad_state`/`transcription`）—— **大脑侧压根没有这条路由**（大脑的
 /// 语音面只有**请求-应答**的 `voice/transcribe` 与 `voice/synthesize`）
 /// ⇒ ⇒ 真机上 WS 必然连不上 ⇒ ⇒ 以前「点语音对话」直接报
 /// `Failed to connect to audio service` ⇒ ⇒ **对话态根本进不去**。
 ///
-/// ⇒ ⇒ 现在走**端脑既有**的那一面（`POST /api/encephalon/voice/transcribe`）
+/// ⇒ ⇒ 现在走**大脑既有**的那一面（`POST /api/encephalon/voice/transcribe`）
 /// —— 与 TTS 那条腿**完全同形**。
 ///
 /// ## 用哪个模型
 ///
-/// ⚠️ **请求体不带 model** ⇒ ⇒ 端脑自己按「显式 → 叶区覆盖 → 全局默认」
+/// ⚠️ **请求体不带 model** ⇒ ⇒ 大脑自己按「显式 → 叶区覆盖 → 全局默认」
 /// 解析 ⇒ ⇒ **能力页那张「语音识别」档说了算** ⇒ ⇒ 客户端不猜模型。
 class AsrEngine {
-  /// **端脑面**的端口（钩子现读）—— 大脑每次冷启端口都变。
+  /// **脑面**的端口（钩子现读）—— 大脑每次冷启端口都变。
   static int? Function()? runtimeAgentPort;
 
-  /// **端脑面**的 admin token（钩子现读）—— 这一面是**写门**。
+  /// **脑面**的 admin token（钩子现读）—— 这一面是**写门**。
   static String? Function()? runtimeAdminToken;
 
   static final StreamController<String> _failures =
@@ -132,7 +132,7 @@ class AsrEngine {
   static AsrFailureKind? _lastFailureKind;
   static AsrFailureKind? get lastFailureKind => _lastFailureKind;
 
-  /// **最近那一次的端脑原话**（证据 ⇒ ⇒ **不进界面**，进这里 ＋ 日志）。
+  /// **最近那一次的大脑原话**（证据 ⇒ ⇒ **不进界面**，进这里 ＋ 日志）。
   ///
   /// ⚠️ 为什么单开一格：界面那句话**干净**（用户逐字：「太丑了」）
   /// ⇒ ⇒ 原话不许糊在横幅上 ⇒ ⇒ 但**证据不许丢** ⇒ ⇒ 它住在这一格
@@ -152,7 +152,7 @@ class AsrEngine {
   ///
   /// ⚠️ [kind] ＝ 归因 ⇒ ⇒ 横幅据此决定**要不要给快捷入口**
   /// （「没装引擎」该给「去添加模型」，「没录到声音」不该给）。
-  /// ⚠️ [detail] ＝ **端脑原话** ⇒ ⇒ **只进日志，不进界面**
+  /// ⚠️ [detail] ＝ **大脑原话** ⇒ ⇒ **只进日志，不进界面**
   /// ⇒ ⇒ 界面那句话不许糊一坨 JSON（那是给人看的，不是给人读原话的）。
   static void reportFailure(
     String reason, {
@@ -190,14 +190,14 @@ class AsrEngine {
   final http.Client _http;
   AsrEngine({http.Client? httpClient}) : _http = httpClient ?? http.Client();
 
-  /// **端脑面**的基址（端口现读 ⇒ 大脑重启自动跟）。
+  /// **脑面**的基址（端口现读 ⇒ 大脑重启自动跟）。
   String get _brainBaseUrl =>
       'http://127.0.0.1:${runtimeAgentPort?.call() ?? 0}';
 
   /// 这一张面要带的**全部**钥匙。
   ///
   /// ⚠️ **优先用嵌入式大脑自己那把 admin token**（钩子现读）⇒ ⇒ 没挂钩子
-  /// 才回落配置里那把（外部端脑的）。两把都不是就**不带这个头** —— 绝不塞
+  /// 才回落配置里那把（外部大脑的）。两把都不是就**不带这个头** —— 绝不塞
   /// 空串（空串会把门骗开）。
   ///
   /// **公有**（2026-12-04）：声纹卡（`voiceprint_client.dart`）与转写走
@@ -215,7 +215,7 @@ class AsrEngine {
 
   /// **PCM（16k / 单声道 / 16bit）→ WAV**（补 44 字节 RIFF 头）。
   ///
-  /// ⚠️ **为什么要补**：端脑的 ASR 腿把音频当**文件**转上去（MiMo 那条云腿
+  /// ⚠️ **为什么要补**：大脑的 ASR 腿把音频当**文件**转上去（MiMo 那条云腿
   /// 要的是 `data:audio/wav;base64,` ⇒ ⇒ 裸 PCM 上游不认 ⇒ ⇒ 必须自己
   /// 装上 WAV 头。
   static Uint8List pcmToWav(
@@ -257,7 +257,7 @@ class AsrEngine {
 
   /// **转写** —— 一段 PCM ⇒ 一段文字。
   ///
-  /// [lobe] 带了 ⇒ 端脑先查**那个叶区**的分档覆盖，再回落全局默认。
+  /// [lobe] 带了 ⇒ 大脑先查**那个叶区**的分档覆盖，再回落全局默认。
   Future<AsrResult> transcribe(Uint8List pcm, {String? lobe}) async {
     if (pcm.isEmpty) {
       const reason = '没录到声音';
@@ -274,7 +274,7 @@ class AsrEngine {
 
     final wav = pcmToWav(pcm);
     final body = <String, dynamic>{
-      // ⚠️ **不带 model** ⇒ ⇒ 端脑按能力页那张「语音识别」档解析。
+      // ⚠️ **不带 model** ⇒ ⇒ 大脑按能力页那张「语音识别」档解析。
       'audio': base64Encode(wav),
     };
     if (lobe != null && lobe.isNotEmpty) body['lobe'] = lobe;
@@ -293,8 +293,8 @@ class AsrEngine {
     }
 
     if (response.statusCode != 200) {
-      // ⚠️ **分因**（不是一律「端脑转写失败」）—— 「这台大脑没装语音识别
-      // 引擎」是**配置缺口**，不是端脑坏了 ⇒ ⇒ 两句话说不同的事。
+      // ⚠️ **分因**（不是一律「大脑转写失败」）—— 「这台大脑没装语音识别
+      // 引擎」是**配置缺口**，不是大脑坏了 ⇒ ⇒ 两句话说不同的事。
       final failure =
           classifyAsrFailure(status: response.statusCode, body: response.body);
       _reportFailure(failure.reason, kind: failure.kind, detail: failure.detail);

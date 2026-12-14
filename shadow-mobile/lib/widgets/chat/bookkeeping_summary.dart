@@ -148,7 +148,7 @@ class _DirectionChip extends StatelessWidget {
   }
 }
 
-/// 缺哪几格 —— 与端脑 `Validated::new` 的必填三格同一口径。
+/// 缺哪几格 —— 与大脑 `Validated::new` 的必填三格同一口径。
 ///
 /// ⚠️ 父卡片用它在**批准之前**把按钮按灰 ⇒ ⇒ 不许批准一张注定失败的账。
 Set<String> bookkeepingMissingFields(Map<String, dynamic> args) {
@@ -164,7 +164,7 @@ Set<String> bookkeepingMissingFields(Map<String, dynamic> args) {
   return missing;
 }
 
-/// 分类 id → 人话（固定词表，与端脑 `CATEGORIES` 一致）。
+/// 分类 id → 人话（固定词表，与大脑 `CATEGORIES` 一致）。
 String bookkeepingCategoryLabel(AppLocalizations l10n, String? category) {
   switch (category) {
     case 'food':

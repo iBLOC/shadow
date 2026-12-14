@@ -121,7 +121,7 @@ CompanionBrainDown companionBrainDown({
 /// ⇒ ⇒ 这一份的承重判据是「**这一轮走完之后，麦克风自己又开了**」
 /// ⇒ ⇒ ⇒ **多轮**那一格（`turns`）是它的真源。
 ///
-/// ## 为什么端点判定交给**端脑那档 VAD**
+/// ## 为什么端点判定交给**大脑那档 VAD**
 ///
 /// ⇒ ⇒ 见 `services/companion_vad.dart` 的口径（真图，不是客户端启发式）。
 ///

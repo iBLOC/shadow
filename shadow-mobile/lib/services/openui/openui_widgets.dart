@@ -119,7 +119,7 @@ Widget buildOpenUiAgentStatusIndicator(BuildContext context, OpenUiNode node) {
     'thinking' => (AppTokens.statusWarning, Icons.psychology),
     'executing' => (scheme.primary, Icons.play_arrow),
     'error' => (AppTokens.statusError, Icons.error_outline),
-    // ⚠️ **「我们不知道」不是「没事」** —— 端脑从没探活过的叶区就是这一档
+    // ⚠️ **「我们不知道」不是「没事」** —— 大脑从没探活过的叶区就是这一档
     // ⇒ 灰 ＋ 问号，不是绿灯。
     _ => (scheme.outline, Icons.help_outline),
   };

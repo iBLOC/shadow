@@ -50,7 +50,7 @@ abstract class CompanionVadProbe {
 /// ⚠️ 客户端那套是**启发式**（滚动低分位 ＋ 相对阈值）⇒ ⇒ 噪声大时误切、
 /// 轻声时切不出 ⇒ ⇒ 「这句话说完没有」判错 ⇒ ⇒ **整条陪伴回路跟着错**
 /// （切早了 ⇒ ⇒ 说的话被拦腰砍断；切晚了 ⇒ ⇒ 下一句被并进上一句）。
-/// ⇒ ⇒ 而端脑那档是**真图**（silero-vad）⇒ ⇒ 判据是**引擎输出**，
+/// ⇒ ⇒ 而大脑那档是**真图**（silero-vad）⇒ ⇒ 判据是**引擎输出**，
 /// ⇒ ⇒ 不是**我们猜的**。
 ///
 /// ## 它打的是哪张面
@@ -64,7 +64,7 @@ class CompanionVadClient implements CompanionVadProbe {
 
   final http.Client _http;
 
-  /// **端脑面的端口**（现读 ⇒ 大脑重启自动跟）。
+  /// **脑面的端口**（现读 ⇒ 大脑重启自动跟）。
   final int Function() port;
 
   /// **admin token**（现读）。

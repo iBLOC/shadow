@@ -79,7 +79,7 @@ class _LanSharedSettingsGroupState extends ConsumerState<LanSharedSettingsGroup>
     });
   }
 
-  /// 本机 device_id —— 只有端脑知道（/shadow/v1/identity）=> 读不到就是 null。
+  /// 本机 device_id —— 只有大脑知道（/shadow/v1/identity）=> 读不到就是 null。
   Future<String?> _deviceId() async {
     try {
       final identity = await ref.read(encephalonClientProvider).getIdentity();

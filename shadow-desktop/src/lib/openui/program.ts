@@ -84,8 +84,8 @@ export function openUiSystemPrompt(preamble?: string): string {
 
 /**
  * 把官方提示词**附在用户那一轮后面** —— AG-UI 请求面**没有** system 字段
- * （端脑的系统提示在**会话创建**时固定）⇒ ⇒ 官方提示只能走「用户轮附加」
- * 这一条路 ⇒ ⇒ 这是**桌面端这一段**的形状，不是端脑的形状。
+ * （大脑的系统提示在**会话创建**时固定）⇒ ⇒ 官方提示只能走「用户轮附加」
+ * 这一条路 ⇒ ⇒ 这是**桌面端这一段**的形状，不是大脑的形状。
  */
 export function openUiTurnInstruction(preamble?: string): string {
   return [

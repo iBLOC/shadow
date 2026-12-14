@@ -26,7 +26,7 @@ import 'local_model_registration.dart';
 /// - **对话模型**（[_ChatModelRow]）—— 本地权重或某个云端；写路由面
 ///   （`applyModelSource` ⇒ 落盘 + 下发大脑，不重启生效）；
 /// - **语音识别 / 语音合成 / 图片生成 …**（[CapabilityDefaultSection]）——
-///   端脑真的会读的那几档，写分档默认面。
+///   大脑真的会读的那几档，写分档默认面。
 ///
 /// ⚠️ **叶区段不在这里** —— 它在「代理」页（`agents_screen.dart`）⇒ ⇒
 /// 「每个叶区用哪个模型」这件事**只有一处**能改。两处各算各的 ⇒ ⇒ 用户
@@ -276,7 +276,7 @@ class _ChatModelRow extends ConsumerWidget {
             if (value == null) return;
             final source = BrainModelSource.parse(value);
             // ⚠️ **本地那一枚：先确保它在 neuron 注册表里真的在**
-            // （注册面 = 端脑 `POST /api/encephalon/neuron/admin/model`）
+            // （注册面 = 大脑 `POST /api/encephalon/neuron/admin/model`）
             // ⇒ ⇒ 选完就能用，不必等重启（启动扫描只覆盖开机时就在盘上的
             // 那批 ⇒ ⇒ 这一次下载的那枚不在里面 ⇒ ⇒ 注册面是唯一即时
             // 通路）。**注册失败要说真话**（不静默换一枚）。
@@ -346,10 +346,10 @@ class _ChatModelRow extends ConsumerWidget {
 /// **看不了图/视频**时，带图的那一问自动换这一档发（读者＝发送面
 /// `BrainLlmProvider.visionModelOverride`，见 customer_service_screen）。
 ///
-/// ⚠️ 存储落在**大脑面分档默认表**的 `vision` 键（端脑词表有 vision，
-/// 但分档区不渲染它 —— 那张区按「端脑自己读的档」画；这一档的读者是
+/// ⚠️ 存储落在**大脑面分档默认表**的 `vision` 键（大脑词表有 vision，
+/// 但分档区不渲染它 —— 那张区按「大脑自己读的档」画；这一档的读者是
 /// **客户端发送面** ⇒ 在这张卡里自己渲染，不是「存了没人读」）。
-/// 写路径与分档区**同一格**：先端脑、后本地，整份替换 ⇒ 先合并基线。
+/// 写路径与分档区**同一格**：先大脑、后本地，整份替换 ⇒ 先合并基线。
 ///
 /// ⚠️ 候选 = 对话候选里**能看图**的那部分（同一份目录、同一把尺子），
 /// 按上游模型 id 去重 —— 这一格存的是**模型 id**，两家挂同一枚模型时
@@ -460,7 +460,7 @@ class _VisionModelRow extends ConsumerWidget {
   }
 
   /// 下发视觉档 —— 与分档区 `_CapabilityRow._apply` 同一条路：
-  /// **先端脑、后本地**，整份替换 ⇒ 先合并基线（别把别的档抹掉）。
+  /// **先大脑、后本地**，整份替换 ⇒ 先合并基线（别把别的档抹掉）。
   Future<void> _apply(BuildContext context, WidgetRef ref, String? id) async {
     final l10n = AppLocalizations.of(context)!;
     final client = ref.read(encephalonClientProvider);
@@ -478,7 +478,7 @@ class _VisionModelRow extends ConsumerWidget {
 
     try {
       await client.setCapabilityDefaults(next);
-      // ⚠️ 端脑收下了才落本地（顺序反了＝界面说已设置、实际没有）。
+      // ⚠️ 大脑收下了才落本地（顺序反了＝界面说已设置、实际没有）。
       final persisted = await ref
           .read(brainModelSourceProvider.notifier)
           .setCapabilityDefault('vision', trimmed.isEmpty ? null : trimmed);
@@ -495,7 +495,7 @@ class _VisionModelRow extends ConsumerWidget {
         ),
       );
     } catch (e) {
-      // 说真话：把端脑的原话带出来（键不认识 / 模型没注册，它会说清）。
+      // 说真话：把大脑的原话带出来（键不认识 / 模型没注册，它会说清）。
       if (!context.mounted) return;
       messenger.showSnackBar(
         SnackBar(

@@ -19,9 +19,9 @@ import 'legacy_models.dart';
 /// * **落点**＝**本包的私有目录**（`getApplicationDocumentsDirectory()` 下的
 ///   `legacy_archive/`）⇒ ⇒ 数据归本包所有 ⇒ ⇒ 卸载前一直在。
 ///
-/// ## 为什么不走端脑的会话导入面
+/// ## 为什么不走大脑的会话导入面
 ///
-/// 端脑**有** `POST /shadow/v1/conversations/{id}/import`（见
+/// 大脑**有** `POST /shadow/v1/conversations/{id}/import`（见
 /// `encephalon/src/api/shadow.rs`）——但它**装不下这批数据**：
 ///
 /// * 会话存储有硬上限 `CONVERSATION_CAP = 1024`，而 `prune_oldest` **只在
@@ -34,7 +34,7 @@ import 'legacy_models.dart';
 ///   ⇒ ⇒ 没有「写进记忆」这条路可走。
 ///
 /// ⇒ ⇒ 所以这批数据落到**本包自己的归档**（文件 ＋ JSONL）⇒ ⇒ **只读、可数、
-/// 可逐项核对**，且**不会**碰到端脑那条有上限的路。
+/// 可逐项核对**，且**不会**碰到大脑那条有上限的路。
 class LegacyImportService {
   /// 迁移包在**外部目录**里的目录名（PC 侧按这个名字推）。
   static const String bundleDirName = 'legacy-import';

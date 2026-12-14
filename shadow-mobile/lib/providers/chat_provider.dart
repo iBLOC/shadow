@@ -63,7 +63,7 @@ String intentSignatureOf(String? input) {
 /// 每条助手回复的**客户端侧** token 读数（与桌面端 `src/lib/tokenStats.ts`
 /// 同一条口径 —— 两端数字必须能对上）。
 ///
-/// ⚠️ 端脑的流**不回传 usage**（客户端 `StreamEvent` 与服务端 SSE 形状里
+/// ⚠️ 大脑的流**不回传 usage**（客户端 `StreamEvent` 与服务端 SSE 形状里
 /// 都没有这个字段）⇒ 总量只能**估算**：CJK 字形在 BPE 下约 1 token/字，
 /// 拉丁文本平均约 4 字符/token。
 class MessageTokenStats {
@@ -139,12 +139,12 @@ class ChatMessageModel {
 
   /// 这条消息其实是**一张工具调用卡片**（不是文字气泡）。
   ///
-  /// 端脑让客户端干活时（换主题之类），对话流里插入一条 `role=assistant`
+  /// 大脑让客户端干活时（换主题之类），对话流里插入一条 `role=assistant`
   /// 但 `content` 为空、带着 [toolCall] 的消息 —— UI 渲染成卡片。
   final ToolCallModel? toolCall;
 
   /// 这条消息**落进对话流**的时刻（卡片下方显示 HH:mm）。
-  /// 客户端现发时是落笔那一刻；从服务端历史切进来时是端脑记的那份。
+  /// 客户端现发时是落笔那一刻；从服务端历史切进来时是大脑记的那份。
   final DateTime? createdAt;
 
   /// 助手回复的 token 读数。⚠️ 只有**经这条链路流式生成**的回复才有 ——
@@ -164,7 +164,7 @@ class ChatMessageModel {
 
   /// 这条消息里**画出来的那块 A2UI 面**（surface id 列表）。
   ///
-  /// ⚠️ **AG-UI 承载**的那条路：端脑在 AG-UI 流里发官方
+  /// ⚠️ **AG-UI 承载**的那条路：大脑在 AG-UI 流里发官方
   /// `ACTIVITY_SNAPSHOT` ⇒ ⇒ ops 喂进 processor ⇒ ⇒ surface 才存在
   /// ⇒ ⇒ 这里才有 id ⇒ ⇒ 界面才画得出（没有 id ⇒ 界面上什么都没有）。
   final List<String> a2uiSurfaceIds;
@@ -182,7 +182,7 @@ class ChatMessageModel {
   ///
   /// ⚠️ 归档发生在**发出去那一刻** ⇒ ⇒ 「所有聊天图片都归档」；这一格让
   /// 当前会话里的气泡能按引用画（字节不在消息里）。⚠️ 从服务端历史重建
-  /// 的旧轮**没有**这一格（端脑的会话轮只存文本）⇒ ⇒ 那一格仍欠（见台账）。
+  /// 的旧轮**没有**这一格（大脑的会话轮只存文本）⇒ ⇒ 那一格仍欠（见台账）。
   final List<String> artifactIds;
 
   ChatMessageModel(
@@ -273,8 +273,8 @@ enum ChatStateL10nKey {
   /// 失败是连接形状**才落这一档；大脑在跑时的失败照旧报原文。
   errorBrainNotReady,
 
-  /// **会话没建起来**（2026-12-03）—— 端脑那一步（`POST /shadow/v1/conversations`）
-  ///   失败 ⇒ ⇒ 界面**按族分因**（端脑那枚**数字码**）⇒ ⇒ 「没配」「不成立」
+  /// **会话没建起来**（2026-12-03）—— 大脑那一步（`POST /shadow/v1/conversations`）
+  ///   失败 ⇒ ⇒ 界面**按族分因**（大脑那枚**数字码**）⇒ ⇒ 「没配」「不成立」
   ///   「重了」「坏了」在聊天这一格**分得开**。
   ///
   /// ⚠️ **以前这一格只有单元级读数** —— `ConversationModeNotifier.connect()`
@@ -284,11 +284,11 @@ enum ChatStateL10nKey {
   errorSessionCreateFailed,
 }
 
-/// 那次失败的**机器码**（端脑那枚**数字码**）—— **只从错误对象上取**。
+/// 那次失败的**机器码**（大脑那枚**数字码**）—— **只从错误对象上取**。
 ///
 /// ⚠️ **不从文案里猜** ⇒ ⇒ 换个文案就失效那一族，不会发生在这一刀。
 /// ⚠️ 非那一类异常 ⇒ ⇒ `null`（**不编**）—— 「解不出」与「机器码是 0」
-///   是**两件事**（端脑的码从 4000 起）。
+///   是**两件事**（大脑的码从 4000 起）。
 int? chatErrorCodeOf(Object e) =>
     e is EncephalonException ? e.code : null;
 
@@ -305,11 +305,11 @@ class ChatState {
   final ChatStateL10nKey? errorMessageL10nKey;
   final String? errorMessageArg;
 
-  /// 那次失败的**机器码**（端脑那枚**数字码**）—— 界面**按族分因**用。
+  /// 那次失败的**机器码**（大脑那枚**数字码**）—— 界面**按族分因**用。
   ///
   /// ⚠️ **并列字段**（不替换 `errorMessage`）⇒ ⇒ 既有读法全不受影响。
   /// ⚠️ 解不出 ⇒ ⇒ `null`（**不编码**）⇒ ⇒ 「没有机器码」与「机器码是 0」
-  ///   是**两件事**（端脑的码从 4000 起）。
+  ///   是**两件事**（大脑的码从 4000 起）。
   final int? errorCode;
   final bool isRecordingAudio;
   final List<MultimodalInput> attachments;
@@ -326,11 +326,11 @@ class ChatState {
   final String streamingText;
   final String? sessionId;
 
-  /// 当前会话的**叶区名**（端脑的 ~agent~）。
+  /// 当前会话的**叶区名**（大脑的 ~agent~）。
   ///
   /// ⚠️ 它只是**副标签** —— 会话的「身份」是标题（从
   /// ~messages~ 派生，见 ~lib/utils/conversation_title.dart~），
-  /// 端脑那份数据里**没有标题字段**。
+  /// 大脑那份数据里**没有标题字段**。
   final String? activeConversationAgent;
 
   /// **切会话失败**时记下打不开的是**哪一条**（会话 id）。
@@ -403,7 +403,7 @@ class ChatState {
 
   /// 能不能发消息。
   ///
-  /// 移动端**只有端脑一条链路**（`/shadow/v1/*` → 嵌入式大脑 → 端脑 → 叶区），
+  /// 移动端**只有大脑一条链路**（`/shadow/v1/*` → 嵌入式大脑 → 大脑 → 叶区），
   /// 本地 LiteRT 已下线 ⇒ 没有任何「本地引擎就绪」的前置条件。
   ///
   /// ⚠️ 这里**曾经**是 `isInitialized || isLitertReady || mode == ChatMode.off`
@@ -432,7 +432,7 @@ class ChatState {
     bool? isRecordingAudio,
     List<MultimodalInput>? attachments,
     String? streamingText,
-    // ⚠️ 用哨兵才能把它**置空** —— 「草稿会话」（还没在端脑建）就是
+    // ⚠️ 用哨兵才能把它**置空** —— 「草稿会话」（还没在大脑建）就是
     // 「没有 session id」⇒ ⇒ 而 `sessionId ?? this.sessionId` 永远清不掉。
     Object? sessionId = _omit,
     Object? activeConversationAgent = _omit,
@@ -513,12 +513,12 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   final TtsEngine _ttsEngine;
 
-  /// 端脑 client —— 对话走**端脑方言**（`/shadow/v1/conversations`），
+  /// 大脑 client —— 对话走**脑面方言**（`/shadow/v1/conversations`），
   /// 与桌面端同一条链路，也正是嵌入式大脑挂起来的那条面。
   ///
   /// 之前这里用的是 `PrefrontalClient`（前额叶方言：
   /// `/api/sessions` + `/hippocampus/api/sessions`）—— 那条路在
-  /// 「改嵌大脑」之后不存在了：端脑面是 `/shadow/v1/*`。
+  /// 「改嵌大脑」之后不存在了：脑面是 `/shadow/v1/*`。
   final EncephalonClient _encephalonClient;
   /// **多模态输入管理器** —— **可注入**（判据能塞一个假的进来 ⇒ ⇒ 不用
   /// 真去碰麦克风权限／录音那一族平台通道 ⇒ ⇒ 那一格才测得到）。
@@ -532,16 +532,16 @@ class ChatNotifier extends StateNotifier<ChatState> {
   })?
   _archiveChatImage;
 
-  /// 人设提示词 —— 随**会话创建**送进端脑（`createConversation({ system })`）。
+  /// 人设提示词 —— 随**会话创建**送进大脑（`createConversation({ system })`）。
   ///
-  /// 端脑把它记进会话记录并转发给叶区，模型才真的按这个人设说话。
+  /// 大脑把它记进会话记录并转发给叶区，模型才真的按这个人设说话。
   /// 用函数而不是值：提示词设置页改了人设之后，**下一个**会话就用新的，
   /// 而不必重建整个 ChatNotifier（那会把当前对话冲掉）。
   final String? Function() _systemPromptProvider;
 
-  /// 客户端工具注册表 —— 端脑让**这台设备**干的活（换主题之类）。
+  /// 客户端工具注册表 —— 大脑让**这台设备**干的活（换主题之类）。
   ///
-  /// 与端脑本地工具的分工：端脑本地工具改端脑自己的状态，客户端工具
+  /// 与大脑本地工具的分工：大脑本地工具改大脑自己的状态，客户端工具
   /// 改**用户眼前这台设备**的状态。
   final ClientToolRegistry _clientTools;
 
@@ -561,7 +561,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   /// **AG-UI 那一路的审批等号**（调用 id → 等结果的 Completer）。
   ///
-  /// ⚠️ AG-UI 路端脑**不等**设备 ⇒ ⇒ 工具结果要**随下一次请求**带回去
+  /// ⚠️ AG-UI 路大脑**不等**设备 ⇒ ⇒ 工具结果要**随下一次请求**带回去
   /// ⇒ ⇒ driver 会 `await` 这一格 ⇒ ⇒ 用户点「允许」之前就挂在这儿。
   final Map<String, Completer<AguiToolOutcome>> _aguiApprovals = {};
 
@@ -570,11 +570,11 @@ class ChatNotifier extends StateNotifier<ChatState> {
   /// ⚠️ **只创建一次** ⇒ ⇒ 每轮复用同一个 ⇒ ⇒ 不泄漏连接
   /// （而 `AguiClient` 自己默认**每轮新建**一个 ⇒ ⇒ 用久了连接越挂越多）。
   ///
-  /// ⚠️ 判据注入一个**假**的 ⇒ ⇒ 真端脑那一格不必起 ⇒ ⇒ 判据跑得快、跑得稳。
+  /// ⚠️ 判据注入一个**假**的 ⇒ ⇒ 真大脑那一格不必起 ⇒ ⇒ 判据跑得快、跑得稳。
   final http.Client _aguiHttp;
 
   /// **这一轮的中止器** —— 「停止」按下去 ⇒ ⇒ 取消它 ⇒ ⇒ 这一发**真的断了**
-  /// （订阅被取消 ⇒ ⇒ 连接关闭 ⇒ ⇒ 端脑那一侧看见断连）。
+  /// （订阅被取消 ⇒ ⇒ 连接关闭 ⇒ ⇒ 大脑那一侧看见断连）。
   ///
   /// ⚠️ **为什么不用外层的 `subscription.cancel()`**：Dart 的 `async*`
   /// 取消**只在下一个 `yield` 处生效** ⇒ ⇒ 而那一层卡在 `await for`
@@ -582,7 +582,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
   /// 永远断不了 ⇒ ⇒ 「停止」按了没反应。（实测过的坑，见
   /// `lib/agui/agui_client.dart` 里 [`AguiCancelToken`] 那段说明。）
   ///
-  /// ⚠️ **这是兜底**：真正的「停」是**端脑那一侧**的取消令牌
+  /// ⚠️ **这是兜底**：真正的「停」是**大脑那一侧**的取消令牌
   /// （`POST /shadow/v1/conversations/{id}/ag-ui:cancel`）⇒ ⇒ 那一跳
   /// 会**真的取消在飞的那次推理**并**落库**⇒ ⇒ 这一个只管「界面立刻
   /// 停下来」。
@@ -599,7 +599,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   /// **这一轮是不是被用户按停的**。
   ///
-  /// ⚠️ **两个来源都算**：① 用户按了「停止」（本地那一下）⇒ ⇒ ② 端脑回的
+  /// ⚠️ **两个来源都算**：① 用户按了「停止」（本地那一下）⇒ ⇒ ② 大脑回的
   /// `RUN_FINISHED { outcome: cancelled }`（服务端确认）⇒ ⇒
   /// **任一为真 ⇒ 这一轮就是「被停的」** ⇒ ⇒ 半截回复**标出来**。
   bool _stoppedThisTurn = false;
@@ -629,7 +629,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   /// **本轮的工具轨迹**（「历史工具记录存思维定式」的数据入口）——
   /// 每次客户端工具执行完成记一行；轮末（成功/出错都算）一次性
-  /// POST 给端脑的 traces/ingest（learner 从这里蒸馏 flow 草稿）。
+  /// POST 给大脑的 traces/ingest（learner 从这里蒸馏 flow 草稿）。
   final List<Map<String, dynamic>> _turnToolTrajectory = <Map<String, dynamic>>[];
 
   /// 本轮的用户指令 —— ingest 的 user_input 与 intent_signature 素材。
@@ -637,13 +637,13 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   /// 客户端合成调用 id 用的计数器。
   ///
-  /// 端脑**会带**调用 id（`tool_call_id`，端脑生成的 uuid）⇒ 这个计数器
-  /// 只是**兜底**：端脑没带（老端脑）时客户端自己造一个。
+  /// 大脑**会带**调用 id（`tool_call_id`，大脑生成的 uuid）⇒ 这个计数器
+  /// 只是**兜底**：大脑没带（旧版大脑）时客户端自己造一个。
   /// 用**单调递增**的序号而不是随机串：同一次会话里序号唯一就够，
   /// 而且卡片按 id 排序时是稳定的（随机串会让卡片顺序看起来乱跳）。
   int _toolCallCounter = 0;
 
-  /// 端脑侧的会话 id（`/shadow/v1/conversations/{id}`）。
+  /// 大脑侧的会话 id（`/shadow/v1/conversations/{id}`）。
   String? _currentSessionId;
 
   ChatNotifier(
@@ -801,8 +801,8 @@ class ChatNotifier extends StateNotifier<ChatState> {
   ///
   /// ⚠️ [keepAttachment] ＝ 语音对话态传 **false**：音频块在对话态下已经
   /// 实时走 WS 流（服务端 ASR），本地这份 PCM 文件不该再当附件挂上去
-  /// （端脑链路只收纯文本 ⇒ 挂上去必报「附件不可用」）。文本态默认 true。
-  /// ⚠️ **返回录到的那份** —— 语音对话态要拿它去**转写**（端脑
+  /// （大脑链路只收纯文本 ⇒ 挂上去必报「附件不可用」）。文本态默认 true。
+  /// ⚠️ **返回录到的那份** —— 语音对话态要拿它去**转写**（大脑
   /// `voice/transcribe`）⇒ ⇒ 以前返回 `void` ⇒ ⇒ 调用方拿不到音频。
   Future<MultimodalInput?> stopAudioRecording({bool keepAttachment = true}) async {
     final input = await _multimodalManager.stopAudioRecording();
@@ -849,17 +849,17 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   /// **停止正在跑的那一轮** —— 用户按「停止」。
   ///
-  /// ⚠️ **顺序是关键**：**先叫端脑停**（端脑要**落库** ⇒ ⇒ 模型下一轮
+  /// ⚠️ **顺序是关键**：**先叫大脑停**（大脑要**落库** ⇒ ⇒ 模型下一轮
   /// 才看得见用户问过什么）**再断本地流**。
   ///
-  /// ⚠️ **为什么不能先断本地流**：断了 ⇒ ⇒ 连接关掉 ⇒ ⇒ 端脑那一侧的驱动
+  /// ⚠️ **为什么不能先断本地流**：断了 ⇒ ⇒ 连接关掉 ⇒ ⇒ 大脑那一侧的驱动
   /// **被 drop** ⇒ ⇒ 它的取消令牌**没人处理** ⇒ ⇒ **不落库** ⇒ ⇒
   /// 「停止」在用户那边成了，服务端那边那一轮**从对话里消失了**。
   ///
-  /// ⚠️ **端脑取消成功 ⇒ ⇒ 那一轮自己会收口**（流结束）⇒ ⇒ 本地**不必**
+  /// ⚠️ **大脑取消成功 ⇒ ⇒ 那一轮自己会收口**（流结束）⇒ ⇒ 本地**不必**
   /// 再断流 ⇒ ⇒ 界面收到流结束就知道「这一轮被停了」。
   ///
-  /// ⚠️ **兜底**：端脑没响应（网络断了／它正忙）⇒ ⇒ 本地取消订阅
+  /// ⚠️ **兜底**：大脑没响应（网络断了／它正忙）⇒ ⇒ 本地取消订阅
   /// ⇒ ⇒ 界面**立刻**停下来（不能吊死用户）。
   Future<void> stopCurrentTurn() async {
     if (!state.isLoading) return;
@@ -870,7 +870,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
       try {
         await _encephalonClient.cancelAguiTurn(sessionId);
       } catch (_) {
-        // ⚠️ **端脑没响应不是「用户按错了」** ⇒ ⇒ 不弹红框（那会把
+        // ⚠️ **大脑没响应不是「用户按错了」** ⇒ ⇒ 不弹红框（那会把
         // 「我按了停止」说成「它坏了」）⇒ ⇒ 走下面的本地兜底。
       }
     }
@@ -970,8 +970,8 @@ class ChatNotifier extends StateNotifier<ChatState> {
     // 那两个条件说的都是**本地** LiteRT 引擎 ⇒ 没装本地模型的设备上
     // **一条消息都发不出去**（函数直接返回，什么都不发生）。
     //
-    // 现在本地 LiteRT 已下线，移动端**只有端脑一条链路** ——
-    // 「所有通信都要走 大脑 → 端脑 → 叶区」这条规则在移动端也成立。
+    // 现在本地 LiteRT 已下线，移动端**只有大脑一条链路** ——
+    // 「所有通信都要走 大脑 → 大脑 → 叶区」这条规则在移动端也成立。
     //
     // ⚠️ **「用户新说的话」** ⇒ ⇒ 带上前面积压的那条引用
     // ⇒ ⇒ 重试那条路**不走这里**（它自己调 [_sendToEncephalon]）
@@ -1052,8 +1052,8 @@ class ChatNotifier extends StateNotifier<ChatState> {
   /// 带附件的发送。
   ///
   /// ⚠️ **附件现在能真发了**（2026-11-16 这一刀，从「只有图片」扩到**全
-  /// 类型**）：端脑那条链路（`/shadow/v1/conversations`）加了 `attachments`
-  /// 字段 ⇒ ⇒ 文件被读成 base64 随消息发出去 ⇒ ⇒ 端脑按 MIME **分档** ⇒ ⇒
+  /// 类型**）：大脑那条链路（`/shadow/v1/conversations`）加了 `attachments`
+  /// 字段 ⇒ ⇒ 文件被读成 base64 随消息发出去 ⇒ ⇒ 大脑按 MIME **分档** ⇒ ⇒
   /// 变成模型认得的那种形状 ⇒ ⇒ **模型真的能读那份文件**。
   ///
   /// ⚠️ **分档的依据是**扩展名／MIME**，**不是**「用户是从哪儿选的」⇒ ⇒
@@ -1134,7 +1134,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
       _lastSentImageArtifactIds = archivedByPath.values.toList(growable: false);
     }
     // ⚠️ **引用随附件载荷走**（2026-12-01）—— AG-UI 的 part metadata 带上
-    // 「这张图在资料库里的 id」⇒ ⇒ 端脑落进会话轮 ⇒ ⇒ 重开时按引用重画。
+    // 「这张图在资料库里的 id」⇒ ⇒ 大脑落进会话轮 ⇒ ⇒ 重开时按引用重画。
     for (var i = 0; i < attachments.length; i++) {
       final path = attachments[i].path;
       if (path == null || path.isEmpty || i >= payloads.length) continue;
@@ -1148,7 +1148,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     //
     // ⚠️ **为什么**（2026-11-26 用户逐字：「图片已经发送出去了但是还在
     // 输入框里没有被删除」）：清空那一行原来挂在 `await _submit(...)`
-    // **之后** ⇒ ⇒ 而 `_submit` 里那一跳是**整轮对话**（端脑流式回完
+    // **之后** ⇒ ⇒ 而 `_submit` 里那一跳是**整轮对话**（大脑流式回完
     // 才返回）⇒ ⇒ 那张图会在输入框里**挂到这一轮说完**（几十秒）⇒ ⇒
     // 用户看着就是「图明明发出去了，输入框里还留着它」⇒ ⇒ **失败长得
     // 像成功**。
@@ -1211,10 +1211,10 @@ class ChatNotifier extends StateNotifier<ChatState> {
     );
   }
 
-  /// 真正把一条消息送进「大脑 → 端脑 → 叶区」。
+  /// 真正把一条消息送进「大脑 → 大脑 → 叶区」。
   ///
-  /// 移动端**只有这一条路**（端脑方言 `/shadow/v1/conversations`）。
-  /// 本地 LiteRT 已下线 ⇒ 这里**没有**第二条路：端脑不通就是不通，
+  /// 移动端**只有这一条路**（脑面方言 `/shadow/v1/conversations`）。
+  /// 本地 LiteRT 已下线 ⇒ 这里**没有**第二条路：大脑不通就是不通，
   /// **直接把错误抛给用户**，不要静默回退 ——
   /// 静默回退的年代，本地引擎其实**从来没起来过**（`_getModelPath()`
   /// 给的是文件路径，Kotlin 那边要的是目录），用户看到的只是一条
@@ -1265,7 +1265,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     // **不动**那个待引用的引用 ⇒ ⇒ 否则用户的话压根没发出去、引用却
     // 没了 ⇒ ⇒ 那就是「失败长得像成功」。
     //
-    // ⚠️ 拼完的这句话**同时**是：界面上那条气泡的正文 ＋ 发给端脑的那句
+    // ⚠️ 拼完的这句话**同时**是：界面上那条气泡的正文 ＋ 发给大脑的那句
     // ⇒ ⇒ 用户看到的与模型收到的**同一个字符串** ⇒ ⇒ 不会分叉。
     final String outgoing = attachPendingQuote ? _consumePendingQuote(prompt) : prompt;
     _turnUserInput = outgoing;
@@ -1292,7 +1292,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     final StringBuffer buffer = StringBuffer();
 
     try {
-      // 端脑（嵌入式大脑）侧的会话 —— `/shadow/v1/conversations`。
+      // 大脑（嵌入式大脑）侧的会话 —— `/shadow/v1/conversations`。
       //
       // 与桌面端同一条链路：桌面端的 `ConversationPage.tsx` 也是
       // `createConversation` + `streamMessage`，人设提示词走
@@ -1304,8 +1304,8 @@ class ChatNotifier extends StateNotifier<ChatState> {
         sessionId = existing;
       } else {
         // ⚠️ **建会话失败要说清是「建会话」这一步**（2026-12-03）——
-        //   这一跳走端脑方言（`POST /shadow/v1/conversations`）⇒ ⇒ 失败体是
-        //   端脑自己的 `{"error":{"code":4040,…}}` ⇒ ⇒ **有数字码** ⇒ ⇒
+        //   这一跳走脑面方言（`POST /shadow/v1/conversations`）⇒ ⇒ 失败体是
+        //   大脑自己的 `{"error":{"code":4040,…}}` ⇒ ⇒ **有数字码** ⇒ ⇒
         //   界面**按族分因**（「没配」「不成立」「重了」「坏了」分得开）。
         try {
           final created = await _encephalonClient.createConversation(
@@ -1335,7 +1335,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
       // 这一轮有没有发生工具调用。
       //
-      // 端脑让客户端干完活之后**可能不再说话**（这一轮就只有一次工具
+      // 大脑让客户端干完活之后**可能不再说话**（这一轮就只有一次工具
       // 调用）—— 那时候「空回复」不是错误，工具卡片本身就是回复。
       var toolCallSeen = false;
 
@@ -1346,11 +1346,11 @@ class ChatNotifier extends StateNotifier<ChatState> {
       final List<String> a2uiSurfaceIds = <String>[];
 
       // ⚠️ **AG-UI 那一路**（与桌面端同一条路：桌面 `ConversationPage.tsx`
-      // 也是 AG-UI）⇒ ⇒ 端脑**不等**设备 ⇒ ⇒ 工具结果**随下一次请求**带回去。
+      // 也是 AG-UI）⇒ ⇒ 大脑**不等**设备 ⇒ ⇒ 工具结果**随下一次请求**带回去。
       //
       // ⚠️ **请求面要整份带**（tools／threadId／runId）⇒ ⇒ 只发 messages
       // ⇒ ⇒ 模型**不知道这台设备会什么** ⇒ ⇒ 设备工具静默失灵。
-      // ⚠️ **这一轮发给端脑的内容**（文本 ＋ 内联附件）—— 与桌面端**同一条**
+      // ⚠️ **这一轮发给大脑的内容**（文本 ＋ 内联附件）—— 与桌面端**同一条**
       // AG-UI 请求面。
       final List<Map<String, dynamic>> userContent =
           prebuiltContent ??
@@ -1362,7 +1362,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
       // 用户那句**前面**（与桌面端 `ConversationPage.tsx` 那一格**同款**）
       // ⇒ ⇒ 开着的时候模型回的是**一段程序** ⇒ ⇒ 那一轮画成面。
       //
-      // ⚠️ **末尾那个换行不是装饰** —— 端脑 `content_text` 把多个 text part
+      // ⚠️ **末尾那个换行不是装饰** —— 大脑 `content_text` 把多个 text part
       // **直接拼起来**（`join("")`）⇒ ⇒ 不给换行 ⇒ ⇒ 用户那句会**粘在**
       // 提示词最后一行后面 ⇒ ⇒ 模型读到的是一句被粘住的话。
       final List<Map<String, dynamic>> requestContent = state.openUiMode
@@ -1379,13 +1379,13 @@ class ChatNotifier extends StateNotifier<ChatState> {
         messages: <AguiMessage>[
           AguiMessage(
             role: 'user',
-            // ⚠️ **内联**附件（base64）⇒ ⇒ 端脑不去拉远程 URL。
+            // ⚠️ **内联**附件（base64）⇒ ⇒ 大脑不去拉远程 URL。
             //
             // ⚠️ **发出去的是 `outgoing`**（带引用那一版）⇒ ⇒ 不是
             // `prompt` ⇒ ⇒ 模型看到的与界面上那条气泡**是同一句**
             // ⇒ ⇒ 引用**真的**到了模型那里（不然就是「界面上引用了、
             // 模型压根不知道」）。
-            // ⚠️ **内联**附件（base64）⇒ ⇒ 端脑不去拉远程 URL。
+            // ⚠️ **内联**附件（base64）⇒ ⇒ 大脑不去拉远程 URL。
             //
             // ⚠️ **发出去的是 `outgoing`**（带引用那一版）⇒ ⇒ 不是
             // `prompt` ⇒ ⇒ 模型看到的与界面上那条气泡**是同一句**
@@ -1405,7 +1405,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
       // ⚠️ **这一轮的中止器** ⇒ ⇒ 「停止」按下去 ⇒ ⇒ 取消它 ⇒ ⇒
       // **这一发真的断了**（最里层那个 HTTP 响应体的订阅被取消 ⇒ ⇒
-      // 连接关闭 ⇒ ⇒ 端脑那一侧看见断连）⇒ ⇒ 见
+      // 连接关闭 ⇒ ⇒ 大脑那一侧看见断连）⇒ ⇒ 见
       // `lib/agui/agui_client.dart` 里 [`AguiCancelToken`] 那段说明。
       final AguiCancelToken turnCancel = AguiCancelToken();
       _activeTurnCancel = turnCancel;
@@ -1427,7 +1427,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
             state = state.copyWith(streamingText: buffer.toString());
             break;
           case 'tool_call':
-            // 端脑让**这台设备**干活（换主题之类）。
+            // 大脑让**这台设备**干活（换主题之类）。
             // AG-UI 路里 driver 会 await 我们的执行器 ⇒ ⇒ 结果**随下一次
             // 请求**带回去（不走 legacy 的 /tool-results 旁路）。
             toolCallSeen = true;
@@ -1467,9 +1467,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
             a2uiSurfaceIds.addAll(service.surfaceIds);
             break;
           case 'tool_result':
-            // ⚠️ **叶区自己跑的工具结果**（端脑
+            // ⚠️ **叶区自己跑的工具结果**（大脑
             // `CUSTOM(name=encephalon_tool_result)`）⇒ ⇒ 结果**这一轮**
-            // 已经被模型用掉了 ⇒ ⇒ **不存在**「还没回传端脑」这一格
+            // 已经被模型用掉了 ⇒ ⇒ **不存在**「还没回传大脑」这一格
             // ⇒ ⇒ 卡片上**不许**说「NOT reported to encephalon」（假话）。
             //
             // ⚠️ **这一族以前整族掉在 default 分支里**（只记一条日志）
@@ -1485,7 +1485,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
             final String rawId = event.toolCallId ?? '';
             _upsertToolCall(
               ToolCallModel(
-                // ⚠️ **序号兜底**：端脑给 id 时带上它，没给时自己造
+                // ⚠️ **序号兜底**：大脑给 id 时带上它，没给时自己造
                 // ⇒ ⇒ 一轮里两次同名工具**不会**互相覆盖（卡片按 id 认人）。
                 id: 'lobe-$lobeName${rawId.isEmpty ? '' : '-$rawId'}-${_toolCallCounter++}',
                 name: lobeName,
@@ -1502,7 +1502,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
           case 'finished':
             // 收口事件（RUN_FINISHED）⇒ ⇒ 这一轮结束了。
             //
-            // ⚠️ **接住 `outcome`** —— 端脑说「这一轮被取消了」⇒ ⇒ 那是
+            // ⚠️ **接住 `outcome`** —— 大脑说「这一轮被取消了」⇒ ⇒ 那是
             // **服务端对「停止」的确认** ⇒ ⇒ 这一轮**不是跑完了**⇒ ⇒
             // 半截回复要**标出来**（界面不许说它跑完了）。
             //
@@ -1568,7 +1568,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
         streamingText: '',
       );
       if (response.isNotEmpty) {
-        // ⚠️ **带叶区** ⇒ ⇒ 端脑按「显式 → 叶区覆盖 → 全局默认」解析
+        // ⚠️ **带叶区** ⇒ ⇒ 大脑按「显式 → 叶区覆盖 → 全局默认」解析
         // （叶区级那一档 TTS 覆盖才生效）。
         //
         // ⚠️ **reportSkip: false** —— 自动朗读是**后台行为**（每轮都会来
@@ -1654,7 +1654,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
         return;
       }
       // ⚠️ **失败要说清是「哪一步」**（2026-12-03）—— 「建会话」这一步
-      //   失败 ⇒ ⇒ 界面**按族分因**（端脑那枚数字码）⇒ ⇒ 「没配」「不成立」
+      //   失败 ⇒ ⇒ 界面**按族分因**（大脑那枚数字码）⇒ ⇒ 「没配」「不成立」
       //   「重了」「坏了」在聊天这一格**分得开**。
       //
       // ⚠️⚠️ **但只有「有码」才归因**（2026-12-03 撞出来的）—— 连接形状的
@@ -1674,7 +1674,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
             ? ChatStateL10nKey.errorSessionCreateFailed
             : ChatStateL10nKey.errorGeneric,
         errorMessageArg: e.toString(),
-        // ⚠️ **码留住**（端脑那枚数字码）⇒ ⇒ 界面**按族分因**不必从文案里猜。
+        // ⚠️ **码留住**（大脑那枚数字码）⇒ ⇒ 界面**按族分因**不必从文案里猜。
         errorCode: failureCode,
         messages: [
           ...state.messages,
@@ -1712,7 +1712,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     );
   }
 
-  /// 切到**已有的**端脑会话，并把它的历史装进当前对话流。
+  /// 切到**已有的**大脑会话，并把它的历史装进当前对话流。
   ///
   /// ⚠️ 为什么以前切不了：移动端只有**一条**会话（`_currentSessionId`）
   /// ⇒ 会话列表页点开任何一条历史会话，**看到的还是当前那条**
@@ -1721,7 +1721,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
   /// 路由**压根没读**（⇒ 带过去就丢了）。
   ///
   /// 现在：`_currentSessionId` 指向它 + 历史消息填进 `messages`
-  /// ⇒ 下一条消息**续在它上面**（端脑那边也是同一个会话 id）。
+  /// ⇒ 下一条消息**续在它上面**（大脑那边也是同一个会话 id）。
   Future<bool> switchTo(String sessionId) async {
     if (sessionId.isEmpty) return false;
     try {
@@ -1737,7 +1737,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
         activeConversationAgent: conversation.agent,
         // 切成功了 ⇒ 上一次的失败**作废** ⇒ 闸门打开。
         failedSwitchSessionId: null,
-        // ⚠️ **人设轮次不画成气泡** —— 端脑把会话的**人设**存成第一条轮次
+        // ⚠️ **人设轮次不画成气泡** —— 大脑把会话的**人设**存成第一条轮次
         // （`role=agent` + `[system] ` 前缀）⇒ 它是**配置**，不是对话 ⇒
         // 原样画出来 ⇒ 用户看到自己的配置原文被当成大脑发言顶在最上面。
         // 口径与服务端一致：`history_of()` 喂模型时也**只跳人设**。
@@ -1773,26 +1773,26 @@ class ChatNotifier extends StateNotifier<ChatState> {
     }
   }
 
-  /// 开一条**新的**会话 —— **草稿**：先只在客户端存在，**真有话说**了才在端脑建。
+  /// 开一条**新的**会话 —— **草稿**：先只在客户端存在，**真有话说**了才在大脑建。
   ///
-  /// ⚠️ 为什么不能「点了就建」（2026-11-01 实测端脑的路由表）：
-  /// 端脑的 shadow API **没有删会话的端点**（`encephalon/src/api/shadow.rs`
+  /// ⚠️ 为什么不能「点了就建」（2026-11-01 实测大脑的路由表）：
+  /// 大脑的 shadow API **没有删会话的端点**（`encephalon/src/api/shadow.rs`
   /// 的路由表只有 list / create / get / messages / messages:stream /
   /// tool-results / import ⇒ **没有 DELETE**）⇒ ⇒ 每点一次「新对话」就往
-  /// 端脑塞一条**空**会话 ⇒ ⇒ 而空会话会**落盘**（`FilePersistence` 写
+  /// 大脑塞一条**空**会话 ⇒ ⇒ 而空会话会**落盘**（`FilePersistence` 写
   /// `conversations.json` ⇒ 活过 App 重启）⇒ ⇒ 用户点完「新对话」又返回，
   /// 那条空会话就**永久留在列表里**，而且**删不掉** ⇒ ⇒ 列表被自己的
   /// 垃圾填满 ⇒ ⇒ 「管理多个会话」被「新对话」这个按钮堵住。
   ///
-  /// ✅ 现在：**草稿**只在客户端存在 ⇒ 第一条消息发出时才在端脑建
+  /// ✅ 现在：**草稿**只在客户端存在 ⇒ 第一条消息发出时才在大脑建
   /// （走 `_sendToEncephalon` 里**已有**的「没有当前会话 ⇒ 先建一条」
-  /// 那条路 ⇒ 人设照旧带上）⇒ ⇒ 点「新对话」又返回 ⇒ 端脑**什么都没多**。
+  /// 那条路 ⇒ 人设照旧带上）⇒ ⇒ 点「新对话」又返回 ⇒ 大脑**什么都没多**。
   ///
   /// ⚠️ 顺带：草稿**还没有**服务端会话 ⇒ ⇒ 对话页那行「当前会话」不画
   /// （`sessionId == null`）—— 没有会话可指 ⇒ 等第一条消息把它建出来，
   /// 那行自己会出现 ⇒ ⇒ 那时标题 = 用户自己说的第一句话。
   Future<bool> startNewConversation() async {
-    // ⚠️ **不在端脑建会话** —— 见上面那段「为什么」。
+    // ⚠️ **不在大脑建会话** —— 见上面那段「为什么」。
     _currentSessionId = null;
     state = state.copyWith(
       // 草稿**还没有**服务端会话 ⇒ ⇒ 这两样要**清空**（不是沿用上一条）。
@@ -1815,7 +1815,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     return true;
   }
 
-  /// 端脑的轮次角色 → 客户端的气泡角色。
+  /// 大脑的轮次角色 → 客户端的气泡角色。
   ///
   /// ⚠️ 线上是 `TurnRole` 的小写名：**`user` / `agent`**
   /// —— **不是** `assistant` ⇒ 只认 `assistant` 的话，
@@ -1860,9 +1860,9 @@ class ChatNotifier extends StateNotifier<ChatState> {
     );
   }
 
-  // ---- 客户端工具（端脑让这台设备干的活）-------------------------------
+  // ---- 客户端工具（大脑让这台设备干的活）-------------------------------
 
-  /// **AG-UI 那一路的 driver** —— 真端脑 ＋ 真门头。
+  /// **AG-UI 那一路的 driver** —— 真大脑 ＋ 真门头。
   ///
   /// ⚠️ **门头现取**（baseUrl／apiKey／adminToken 都是 getter）⇒ ⇒
   /// 用户改了地址或钥匙，**下一轮**就用新的 ⇒ ⇒ 不用重建 ChatNotifier。
@@ -1886,14 +1886,14 @@ class ChatNotifier extends StateNotifier<ChatState> {
   ///
   /// ⚠️ 与 legacy 路的区别只有**一处**：结果怎么回传。
   /// · legacy 路 ⇒ 走 /tool-results 旁路（_reportToolResult）；
-  /// · AG-UI 路 ⇒ 端脑**不等** ⇒ ⇒ 结果**随下一次请求**带回去 ⇒ ⇒
+  /// · AG-UI 路 ⇒ 大脑**不等** ⇒ ⇒ 结果**随下一次请求**带回去 ⇒ ⇒
   ///   这里**只执行**，回传由 driver 交给它（它自己拼进下一次请求）。
   ///
   /// ⚠️ **失败不许长得像成功**：判不下去 ⇒ ⇒ 卡片写明原因 ＋ 回传带 error。
   Future<AguiToolOutcome> _executeAguiTool(AguiToolCall call) async {
-    // ⚠️ **调用 id** —— 端脑 AG-UI 路**一定**带（toolCallId）⇒ ⇒ 用它
+    // ⚠️ **调用 id** —— 大脑 AG-UI 路**一定**带（toolCallId）⇒ ⇒ 用它
     // ⇒ ⇒ 卡片与「随下一次请求带回去」的那条 tool 消息**对得上号**。
-    // 万一端脑没带 ⇒ ⇒ 自己兜一个（与 legacy 路同一处兜底口径）。
+    // 万一大脑没带 ⇒ ⇒ 自己兜一个（与 legacy 路同一处兜底口径）。
     final String callId = call.toolCallId.isEmpty
         ? 'agui-tool-${_toolCallCounter++}-${call.toolCallName}'
         : call.toolCallId;
@@ -1913,7 +1913,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
         ),
       );
       // ⚠️ **失败也是「已回传」** —— 这条失败结果**随下一次请求**带回去
-      // ⇒ ⇒ 端脑那边立刻就知道「这个活干不了」⇒ ⇒ 卡片不许停在「还没
+      // ⇒ ⇒ 大脑那边立刻就知道「这个活干不了」⇒ ⇒ 卡片不许停在「还没
       // 回传」⇒ ⇒ 那是**界面在说谎**。
       _markAguiToolReported(callId);
       return AguiToolOutcome(ok: false, content: '', error: decision.error);
@@ -1921,7 +1921,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     final ClientTool tool = decision.tool!;
     final Map<String, dynamic> args = decision.args;
 
-    // ⚠️ **先把卡片挂上** ⇒ ⇒ 用户立刻看见「端脑要干这个活」
+    // ⚠️ **先把卡片挂上** ⇒ ⇒ 用户立刻看见「大脑要干这个活」
     // ⇒ ⇒ （legacy 路也是先挂卡片再执行 ⇒ ⇒ 同一口径
     // ⇒ ⇒ 卡片不会凭空出现，也不会晚半拍才冒出来）。
     final ToolCallModel model = ToolCallModel(
@@ -1957,14 +1957,14 @@ class ChatNotifier extends StateNotifier<ChatState> {
       args: args,
       reportToEncephalon: false,
     );
-    // ⚠️ **「结果已交回端脑」要如实标出来** —— AG-UI 路是「随**下一次请求**
+    // ⚠️ **「结果已交回大脑」要如实标出来** —— AG-UI 路是「随**下一次请求**
     // 带回去」⇒ ⇒ 那**也是**回传 ⇒ ⇒ 卡片上「已回传」那一格该亮
-    // ⇒ ⇒ 不亮 ⇒ ⇒ 用户以为端脑那头还没收到（其实早就收到了）。
+    // ⇒ ⇒ 不亮 ⇒ ⇒ 用户以为大脑那头还没收到（其实早就收到了）。
     _markAguiToolReported(callId);
     return toToolOutcome(ok, result, errorText);
   }
 
-  /// 把那张工具卡片标成「结果已交回端脑」。
+  /// 把那张工具卡片标成「结果已交回大脑」。
   void _markAguiToolReported(String callId) {
     final ToolCallModel? current = _toolCallById(callId);
     if (current == null) return;
@@ -2033,13 +2033,13 @@ class ChatNotifier extends StateNotifier<ChatState> {
         });
   }
 
-  /// 执行一个客户端工具，然后把结果回传端脑。
+  /// 执行一个客户端工具，然后把结果回传大脑。
   Future<(bool, Object?, String?)> _runToolCall({
     required String sessionId,
     required String callId,
     required ClientTool tool,
     required Map<String, dynamic> args,
-    // ⚠️ **回传要不要走 legacy 旁路** —— AG-UI 路端脑**不等** ⇒ ⇒ 结果
+    // ⚠️ **回传要不要走 legacy 旁路** —— AG-UI 路大脑**不等** ⇒ ⇒ 结果
     // **随下一次请求**带回去 ⇒ ⇒ 那条路**不许**再 POST 一次。
     bool reportToEncephalon = true,
   }) async {
@@ -2123,10 +2123,10 @@ class ChatNotifier extends StateNotifier<ChatState> {
     return (ok, result, errorText);
   }
 
-  /// 把执行结果回传端脑。
+  /// 把执行结果回传大脑。
   ///
   /// 回传失败**不能**把整条对话带崩 —— 工具在本地已经做完了，
-  /// 用户看到的结果是真的；只是端脑那头模型还在等。这两件事
+  /// 用户看到的结果是真的；只是大脑那头模型还在等。这两件事
   /// 在卡片上分开显示（[ToolCallModel.reported] /
   /// [ToolCallModel.reportErrorText]）。
   Future<void> _reportToolResult(
@@ -2157,7 +2157,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     }
   }
 
-  /// 用户点了「允许」—— 执行这个工具并把结果回传端脑。
+  /// 用户点了「允许」—— 执行这个工具并把结果回传大脑。
   Future<void> approveToolCall(String callId) async {
     final pending = _pendingToolCalls.remove(callId);
     if (pending == null) return;
@@ -2192,7 +2192,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
     );
   }
 
-  /// 用户点了「拒绝」—— 把拒绝本身回传端脑，
+  /// 用户点了「拒绝」—— 把拒绝本身回传大脑，
   /// 模型才知道这条路走不通（而不是干等着）。
   Future<void> denyToolCall(String callId) async {
     final pending = _pendingToolCalls.remove(callId);
@@ -2344,7 +2344,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
   ///   留一条「孤儿回复」会让人以为回复凭空悬着。
   /// - **助手 / 系统消息** ⇒ 只拿掉这一条。
   ///
-  /// ⚠️ 端脑 shadow API 没有「删一条轮次」的端点 ⇒ 服务端那份记录动不了
+  /// ⚠️ 大脑 shadow API 没有「删一条轮次」的端点 ⇒ 服务端那份记录动不了
   /// ⇒ 撤销是**当前视图**的动作：切走再切回来，服务端历史原样回来。
   /// 这是**说出来的**限制，不是静默 —— 别把「视图撤了」当成「服务端撤了」。
   // ---- 引用（长按气泡 ⇒ ⇒ 引用到输入框）--------------------------------
@@ -2464,7 +2464,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
   ///
   /// 也**不**销毁多模态管理器：它的 `dispose()` 会把录音器关掉，
   /// 而这个管理器是被复用的 —— 销毁一次之后语音录制就永久失灵了。
-  /// 会话 id 一并清掉，下一条消息在端脑侧开一个**新会话**。
+  /// 会话 id 一并清掉，下一条消息在大脑侧开一个**新会话**。
   Future<void> reset() async {
     _currentSessionId = null;
     state = const ChatState();
@@ -2557,7 +2557,7 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
           '用户给你起的名字是「$name」。自我介绍、自称、被问到「你是谁」时都用这个名字，'
           '不要自称「影」或「AI 助手」。';
     },
-    // 客户端工具 —— 端脑让**这台设备**干的活。
+    // 客户端工具 —— 大脑让**这台设备**干的活。
     //
     // A2UI 那个 service —— **注进去**（`ChatNotifier` 是 `StateNotifier`，
     // 它**没有 `ref`** ⇒ ⇒ 那一格只能注入 ⇒ ⇒ 2026-11-17 修的编译缺口）。
@@ -2641,7 +2641,7 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
                   extension: extension,
                 ),
           ),
-      // ⚠️ **取 surface 走既有那条 A2UI 通道** —— 端脑面的地址 / 影子锁 /
+      // ⚠️ **取 surface 走既有那条 A2UI 通道** —— 脑面的地址 / 影子锁 /
       // admin token / 语言**已经**在那个 transport 里配好了
       // ⇒ ⇒ 这里不另写一套 HTTP。
       //
@@ -2696,7 +2696,7 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
       // 本体图中心立刻跟着变；`read` 不 `watch`（换名字不该冲掉对话）。
       setShadowName: (name) => ref.read(shadowNameProvider.notifier).setName(name),
       // 天气工具的取数那一半 —— **直连公开数据源**（免 Key、免注册）
-      // ⇒ ⇒ 不需要端脑路由、不需要地址、不需要 admin token
+      // ⇒ ⇒ 不需要大脑路由、不需要地址、不需要 admin token
       // ⇒ ⇒ 也因此**不用 `read` 不 `watch` 的那套讲究**（它压根不看 provider）。
       weatherClient: WeatherClient(),
       // ⚠️ **资料库的归档那一半**（2026-11-20）—— 生成的产物**当场**上传
@@ -2775,7 +2775,7 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
       archiveVideoFromUrl:
           ({required String url, required String taskId,
               required String model, String? text, String? source}) async {
-        // ⚠️ **先下载、后归档** —— 上游 CDN 的链接**有时效**（端脑的
+        // ⚠️ **先下载、后归档** —— 上游 CDN 的链接**有时效**（大脑的
         // `videos.rs` 文档原话）⇒ 过期就永远取不回 ⇒ 字节必须现在拿。
         final mp4 = await http.get(Uri.parse(url));
         if (mp4.statusCode < 200 || mp4.statusCode >= 300) {

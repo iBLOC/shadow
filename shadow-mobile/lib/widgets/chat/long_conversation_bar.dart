@@ -25,7 +25,7 @@ import 'chat_input_attachments.dart';
 /// ## 它**不是**「另一个模式」—— 是**同一个对话的另一种输入面**
 ///
 /// ⇒ ⇒ **附件照常能传**（相册／文件／拍照 ⇒ ⇒ 同一套回调 ⇒ ⇒ 一份实现）。
-/// ⇒ ⇒ **视频对话照常能开**（开摄像头出流 ⇒ ⇒ 端脑看得见 ⇒ ⇒ 消息流上方
+/// ⇒ ⇒ **视频对话照常能开**（开摄像头出流 ⇒ ⇒ 大脑看得见 ⇒ ⇒ 消息流上方
 /// 那块视频预览**照旧**）。
 /// ⇒ ⇒ **不需要输入文本**（这一格换成大麦克风）⇒ ⇒ 但**别的什么都不少**。
 ///
@@ -43,7 +43,7 @@ import 'chat_input_attachments.dart';
 /// ⇒ ⇒ 那段播放期间「在等回答」**已经是假** ⇒ ⇒ 麦克风在朗读途中**照样可点**
 /// ⇒ ⇒ 打断（barge-in）才做得到。
 ///
-/// ## 端点：**客户端 VAD**（大脑是通用 AG-UI 服务 ⇒ ⇒ 端脑零改动）
+/// ## 端点：**客户端 VAD**（大脑是通用 AG-UI 服务 ⇒ ⇒ 大脑零改动）
 ///
 /// ⚠️ 真振幅从**原生 RMS**来（录制循环就地算）⇒ ⇒ 客户端判「说完」⇒ ⇒
 /// **说完自动停** ⇒ ⇒ 不需要用户手动点停。
@@ -75,7 +75,7 @@ class LongConversationBar extends ConsumerStatefulWidget {
 class _LongConversationBarState extends ConsumerState<LongConversationBar> {
   /// **陪伴回路**（麦克风常开 ⇒ ⇒ VAD 切句 ⇒ ⇒ 交出去 ⇒ ⇒ 自动续听）。
   ///
-  /// ⚠️ **端点判定归它** —— 客户端那套振幅启发式**退役**（真 VAD 在端脑那档）
+  /// ⚠️ **端点判定归它** —— 客户端那套振幅启发式**退役**（真 VAD 在大脑那档）
   /// ⇒ ⇒ 「这句话说完没有」不再是我们猜的 ⇒ ⇒ 一份实现。
   late final CompanionLoopNotifier _loop;
 
@@ -129,7 +129,7 @@ class _LongConversationBarState extends ConsumerState<LongConversationBar> {
     ref.read(conversationModeProvider.notifier).startMessageMode();
   }
 
-  /// **切换视频对话**（开／关摄像头出流）⇒ ⇒ 端脑**看得见**。
+  /// **切换视频对话**（开／关摄像头出流）⇒ ⇒ 大脑**看得见**。
   Future<void> _onToggleVideo() async {
     await ref.read(conversationModeProvider.notifier).toggleCamera();
   }
@@ -140,7 +140,7 @@ class _LongConversationBarState extends ConsumerState<LongConversationBar> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    // ⚠️ **陪伴回路的阶段面** —— 端点判定归**端脑那档真 VAD** ⇒ ⇒ 界面不许
+    // ⚠️ **陪伴回路的阶段面** —— 端点判定归**大脑那档真 VAD** ⇒ ⇒ 界面不许
     // 自己演「说到哪儿了」⇒ ⇒ 这一格是**唯一**的真源。
     final loop = ref.watch(companionLoopProvider);
     // ⚠️ **麦克风那一格用回路的阶段**（唯一真源）—— 不再 watch
@@ -324,7 +324,7 @@ class _LongConversationBarState extends ConsumerState<LongConversationBar> {
                         ],
                       ),
               ),
-              // ⚠️ **视频对话** —— 开摄像头出流 ⇒ ⇒ 端脑看得见 ⇒ ⇒ 与打字那条
+              // ⚠️ **视频对话** —— 开摄像头出流 ⇒ ⇒ 大脑看得见 ⇒ ⇒ 与打字那条
               // **同一个能力**（同一份 toggleCamera）⇒ ⇒ 一份实现。
               IconButton(
                 onPressed: _onToggleVideo,

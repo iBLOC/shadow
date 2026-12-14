@@ -70,7 +70,7 @@ describe('ProvidersPage（输入模态 ＋ 来源）', () => {
     expect(badge).toBeInTheDocument();
     expect(badge.closest('[title]')?.getAttribute('title')).toContain('models.inputModalitiesSource');
     expect(badge.closest('[title]')?.getAttribute('title')).toContain('models.inputModalitiesSourceCatalog');
-    // ⚠️ 替身承重：页面**确实**向端脑要了能力词表（不是「装上就算数」）。
+    // ⚠️ 替身承重：页面**确实**向大脑要了能力词表（不是「装上就算数」）。
     expect(capSpy).toHaveBeenCalled();
   });
 
