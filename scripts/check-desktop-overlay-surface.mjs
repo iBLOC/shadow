@@ -16,6 +16,8 @@
  * ## 五族判据（判据本体在 lib/desktop-overlay-surface.mjs）
  *   R1 阴影令牌化 —— boxShadow 覆盖表盖住 Tailwind v4 内建刻度的**全部档**，
  *      每档都指向 var(--shadow-elevation-*)；源码里不许散写 rgba 与 px
+ *      ⚠️ 刻度口径＝**实装的 tailwindcss/theme.css**（读得到就以它为准）⇒ ⇒ 注册表
+ *      那份手抄的名单只是镜像 ⇒ ⇒ 抄漏一档 ⇒ ⇒ 闸当场红（2026-12-15 独立复核补的那一格）
  *   R2 滚动条双写 —— 标准属性（scrollbar-width / scrollbar-color）与 WebKit
  *      私有伪元素必须同时在；取值全部来自 --scrollbar-* 令牌；明暗两套滑块色
  *      必须**不同**
@@ -111,6 +113,7 @@ function main() {
   console.log(line);
   console.log('▶ 扫描面：' + res.files + ' 个文件（' + res.sources + ' 个 ts/tsx ＋ CSS）｜ 仓根 ' + res.root);
   console.log('▶ 判据族：R1 阴影令牌化 / R2 滚动条双写 / R3 浮层走原语 / R4 孤儿浮层 / R5 单一真相源');
+  console.log('▶ 内建阴影刻度：' + (res.builtinScale ? res.builtinScale.join('／') : '（读不到）') + ' ｜ 来源：' + res.builtinScaleSource);
 
   if (res.violations.length) {
     console.log('');
