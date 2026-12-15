@@ -1,27 +1,27 @@
 #!/usr/bin/env node
 /**
- * 「**本机模型评估（端脑档）**」这条链的接缝闸（2026-12-06）。
+ * 「**本机模型评估（大脑档）**」这条链的接缝闸（2026-12-06）。
  *
  * ## 为什么这道闸存在（这一族的病根）
  *
  * ⚠️ 旧评估器（services/mnn/mnn_runtime.dart 的 MnnModelEvaluator）在真机上
  * **永远返回「本机还没有可评估的模型」** ⇒ ⇒ 用户点「本机模型评估」什么都不会
  * 发生。病根三处：① 盘上布局是 {files}/models/{engine}/{model}，而旧评估器把
- * 一级子目录当模型；② 旧评估器只认 MNN 格式（config.json + llm.mnn），端脑
+ * 一级子目录当模型；② 旧评估器只认 MNN 格式（config.json + llm.mnn），大脑
  * 下载的是 safetensors / onnx / mpk；③ 旧评估器测的是 MNN-LLM，而 App 的真实
- * 推理栈是**端脑（neuron）**。
+ * 推理栈是**大脑（neuron）**。
  *
  * ⇒ ⇒ 这一族最贵的失败形态是「**静默退回旧路**」：界面照旧有按钮、点下去也
  * 「跑了」，但列不出模型 / 报不出速度 ⇒ ⇒ 用户看到的还是「没有功能」。
  *
  * ## 这一条链有 **六段**，少一段就出假数字
  *
- * ❶ **端脑档必须存在且被界面调用**（不许界面只跑 MNN 档）。
- * ❷ **不许自己决定模型根目录**（盘上有什么问端脑；自己扫目录 = 退回旧路）。
+ * ❶ **大脑档必须存在且被界面调用**（不许界面只跑 MNN 档）。
+ * ❷ **不许自己决定模型根目录**（盘上有什么问大脑；自己扫目录 = 退回旧路）。
  * ❸ **速度只用引擎自报的 token 数**（usage.completion_tokens）⇒ ⇒ **不许**
  *    拿字符数除四折一个（那是「看起来像样但不是真的」的速度）。
  * ❹ **没自报 token 数就没有速度**（留空，不是猜一个）。
- * ❺ **失败照实**（端脑的原话带出去；不许把 HTTP 错误换成空结果）。
+ * ❺ **失败照实**（大脑的原话带出去；不许把 HTTP 错误换成空结果）。
  * ❻ **只测盘上真有的**（目录里有、还没下载的那几枚不占一格）。
  *
  * ## 用法
@@ -72,13 +72,13 @@ export function judge(s) {
   const add = (id, file, why) => out.push({ id, file, why });
 
   if (!s.runner || !s.sheet) {
-    add('N1', RUNNER_REL, '端脑档评估器（或那张 sheet）不在仓里 ⇒ ⇒ 这一族没有任何实现');
+    add('N1', RUNNER_REL, '大脑档评估器（或那张 sheet）不在仓里 ⇒ ⇒ 这一族没有任何实现');
     return out;
   }
 
-  // ❶ 端脑档必须被界面调用。
+  // ❶ 大脑档必须被界面调用。
   if (hits(s.sheet, 'DeviceBenchmarkRunner') === 0) {
-    add('N1', SHEET_REL, '界面没有调端脑档评估器 ⇒ ⇒ 按钮点下去还是旧路（永远「没有可评估的模型」）');
+    add('N1', SHEET_REL, '界面没有调大脑档评估器 ⇒ ⇒ 按钮点下去还是旧路（永远「没有可评估的模型」）');
   }
 
   // ❷ 不许自己决定模型根目录。
@@ -86,7 +86,7 @@ export function judge(s) {
     add('N2', RUNNER_REL, '评估器自己拼模型根目录 ⇒ ⇒ 盘上布局一旦不是那一套 ⇒ ⇒ 一枚模型都列不出来（退回旧路的形状）');
   }
   if (hits(s.runner, 'catalogLoader') === 0) {
-    add('N2', RUNNER_REL, '评估器不问端脑目录面 ⇒ ⇒ 盘上有什么没人说了算');
+    add('N2', RUNNER_REL, '评估器不问大脑目录面 ⇒ ⇒ 盘上有什么没人说了算');
   }
 
   // ❸ 速度只用引擎自报的 token 数。
@@ -99,7 +99,7 @@ export function judge(s) {
 
   // ❹ 没自报 token 数就没有速度。
   if (hits(s.runner, 'completionTokens') === 0) {
-    add('N4', RUNNER_REL, '没有「端脑没报 token 数就不记速度」那一格 ⇒ ⇒ 无 usage 时也会编一个速度出来');
+    add('N4', RUNNER_REL, '没有「大脑没报 token 数就不记速度」那一格 ⇒ ⇒ 无 usage 时也会编一个速度出来');
   }
 
   // ❺ 失败照实。
@@ -168,10 +168,10 @@ function main(argv) {
   }
   const findings = judge({ runner, sheet, test: readIn(TEST_REL) });
   if (findings.length === 0) {
-    console.log('✔ 本机模型评估（端脑档）：' + RULE_COUNT + ' 条判据全绿');
+    console.log('✔ 本机模型评估（大脑档）：' + RULE_COUNT + ' 条判据全绿');
     process.exit(0);
   }
-  console.error('❌ 本机模型评估（端脑档）：' + findings.length + ' 条判据红');
+  console.error('❌ 本机模型评估（大脑档）：' + findings.length + ' 条判据红');
   for (const f of findings) {
     console.error('   · ' + f.id + '  ' + f.file + '  ' + f.why);
   }

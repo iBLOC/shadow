@@ -2,7 +2,7 @@
   "note": "渠道表 —— neuron 的 feature 集由「渠道」决定，渠道由大脑实现；消费者不许直接引用 neuron。",
   "discipline": [
     "neuron 的依赖边只许从持有方来（大脑 encephalon —— 端脑已并入大脑仓 ⇒ ⇒ 持有方只剩这一个）—— 消费者（桌面端／移动端／叶区）一律不许有。",
-    "渠道 ⇒ 大脑的档 ⇒ 端脑的档 ⇒ neuron 的档：逐跳转发，**每一跳都必须显式写**。",
+    "渠道 ⇒ 大脑的档 ⇒ neuron 的档：逐跳转发，**每一跳都必须显式写**。",
     "默认档不带 GPU（构建期要 nvcc）—— 「能编」比「快」更要紧。",
     "渠道 ⇒ 该渠道带哪些**内置权重**（bundled_models）⇒ ⇒ 与 scripts/neuron-bundled-models.json 对账（闸 G17）。",
     "**「零配置」= 权重真在包里** —— 光有 feature 不算 ⇒ ⇒ bundled_models 少一项就是没零配置。",
@@ -328,7 +328,7 @@
       "bundled_models": [
         "campplus"
       ],
-      "note": "✅ **MNN 的 LLM 腿与 llama.cpp 腿都进了这一档的产品链**（2026-12-07）：端脑（encephalon）的 manifest 加了 `mnn` / `llamacpp` 两档转发（→ `neuron/mnn` / `neuron/llamacpp`）⇒ ⇒ 大脑（encephalon）同一跳转发 ⇒ ⇒ **并进 `mobile-base`**（发行脚本只传 `mobile-memory` ⇒ ⇒档位不在 profile 里 ＝ 那条腿**根本没编** ⇒ ⇒ 「出厂档」在**产物**上才成立）⇒ ⇒ App 里那份 libencephalon.so 从今天起**带**这两条腿（此前只有 **bench 侧的独立 neuron 实例**带 ⇒ ⇒产品链那一跳从未转发过 ⇒ ⇒ 渠道表那一栏**不许**写它们 ⇒ ⇒ 闸 G15 逐跳对账）。⚠️ **MNN 的 C++ 静态编进 .so** ⇒ ⇒ APK 里**没有** libMNN*.so（闸 N19 的产物层）⇒ ⇒ 宿主只许走neuron 的对外接口（架构硬约束）。⚠️ **mnn-vulkan 不进产品链**（仍是 bench 侧那一档）：① MNN 的 Vulkan 后端在 Z Fold 5 上**三档都回落 CPU**（vulkan/opencl/npu 三档都没有 GPU 占用）⇒ ⇒那条加速路径**没有一格真跑在 GPU 上的读数** ⇒ ⇒ 未证实的路不进出厂链；② 它要 NDK API 24（libvulkan.so 的桩库只在 API 24+）⇒ ⇒ 会抬高整个 App 的 minSdk（产品级的决定，不是加一个 feature的事）；③ 体积。⚠️ **构建期前置条件变了**（见 release.requires）：llama.cpp 要 cmake ＋ C++ 工具链（Windows 上要 `CMAKE_GENERATOR=Ninja`：默认的 MSBuild 生成器会炸）＋ Android 上要`libc++_shared.so`（APK 的 jniLibs 已带）；MNN 要它的 C++ 源码（`MNN_SOURCE_PATH`）＋ cmake ＋ ninja⇒ ⇒ **缺前置条件就编不过这一档**（`missing_requirement_behavior` ＝ fail-the-build ⇒ ⇒ 不许静默编出一个没有这两条腿的 .so）。",
+      "note": "✅ **MNN 的 LLM 腿与 llama.cpp 腿都进了这一档的产品链**（2026-12-07）：大脑（encephalon）的 manifest 加了 `mnn` / `llamacpp` 两档转发（→ `neuron/mnn` / `neuron/llamacpp`）⇒ ⇒ 大脑（encephalon）同一跳转发 ⇒ ⇒ **并进 `mobile-base`**（发行脚本只传 `mobile-memory` ⇒ ⇒档位不在 profile 里 ＝ 那条腿**根本没编** ⇒ ⇒ 「出厂档」在**产物**上才成立）⇒ ⇒ App 里那份 libencephalon.so 从今天起**带**这两条腿（此前只有 **bench 侧的独立 neuron 实例**带 ⇒ ⇒产品链那一跳从未转发过 ⇒ ⇒ 渠道表那一栏**不许**写它们 ⇒ ⇒ 闸 G15 逐跳对账）。⚠️ **MNN 的 C++ 静态编进 .so** ⇒ ⇒ APK 里**没有** libMNN*.so（闸 N19 的产物层）⇒ ⇒ 宿主只许走neuron 的对外接口（架构硬约束）。⚠️ **mnn-vulkan 不进产品链**（仍是 bench 侧那一档）：① MNN 的 Vulkan 后端在 Z Fold 5 上**三档都回落 CPU**（vulkan/opencl/npu 三档都没有 GPU 占用）⇒ ⇒那条加速路径**没有一格真跑在 GPU 上的读数** ⇒ ⇒ 未证实的路不进出厂链；② 它要 NDK API 24（libvulkan.so 的桩库只在 API 24+）⇒ ⇒ 会抬高整个 App 的 minSdk（产品级的决定，不是加一个 feature的事）；③ 体积。⚠️ **构建期前置条件变了**（见 release.requires）：llama.cpp 要 cmake ＋ C++ 工具链（Windows 上要 `CMAKE_GENERATOR=Ninja`：默认的 MSBuild 生成器会炸）＋ Android 上要`libc++_shared.so`（APK 的 jniLibs 已带）；MNN 要它的 C++ 源码（`MNN_SOURCE_PATH`）＋ cmake ＋ ninja⇒ ⇒ **缺前置条件就编不过这一档**（`missing_requirement_behavior` ＝ fail-the-build ⇒ ⇒ 不许静默编出一个没有这两条腿的 .so）。",
       "platforms": [
         "android"
       ],
@@ -383,7 +383,7 @@
         "tract"
       ],
       "bundled_models": [],
-      "note": "独立形态：代理运行时 ＋ 端脑 ＋ 海马体，无 DMN 规则、无零信任面。⚠ **人脸能力这一档还没进独立服务器**：它的打包路径与桌面端不同（没有 Tauri 的 resources）⇒ ⇒ 那一格**没接上**。⚠⚠️ **2026-11-26：这一档今天**不是出厂档** —— `release.yml` 里**零命中**（没有任何 job 产出这个产物）⇒ ⇒ 它**没有发行路径** ⇒ ⇒ ⇒ 所以「它要不要含声纹」这个问题**今天没有落点**（声明一个没有产物的东西 = 假的）⇒ ⇒ ⇒ 「先有发行路径，再谈声纹」⇒ ⇒ 声纹那条腿是**纯 Rust**（tract）＋ 权重落在 exe 同级 `models/` ⇒ ⇒ ⇒ 发行路径一旦存在，**零改动**就能带上它。",
+      "note": "独立形态：代理运行时 ＋ 大脑 ＋ 海马体，无 DMN 规则、无零信任面。⚠ **人脸能力这一档还没进独立服务器**：它的打包路径与桌面端不同（没有 Tauri 的 resources）⇒ ⇒ 那一格**没接上**。⚠⚠️ **2026-11-26：这一档今天**不是出厂档** —— `release.yml` 里**零命中**（没有任何 job 产出这个产物）⇒ ⇒ 它**没有发行路径** ⇒ ⇒ ⇒ 所以「它要不要含声纹」这个问题**今天没有落点**（声明一个没有产物的东西 = 假的）⇒ ⇒ ⇒ 「先有发行路径，再谈声纹」⇒ ⇒ 声纹那条腿是**纯 Rust**（tract）＋ 权重落在 exe 同级 `models/` ⇒ ⇒ ⇒ 发行路径一旦存在，**零改动**就能带上它。",
       "platforms": [
         "windows",
         "linux",

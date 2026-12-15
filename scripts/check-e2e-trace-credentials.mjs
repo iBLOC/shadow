@@ -1,24 +1,24 @@
 #!/usr/bin/env node
 /**
- * 「E2E trace 里的凭据取证」判定闸 —— 端脑那扇门在 CI 上到底**有没有**收到凭据。
+ * 「E2E trace 里的凭据取证」判定闸 —— 大脑那扇门在 CI 上到底**有没有**收到凭据。
  * ============================================================================
  *
  * ## 守什么
  *
  * Playwright 的 trace（`0-trace.network`）逐行记着每个请求的**方法 ＋ URL ＋
  * 状态码 ＋ 请求头** ⇒ ⇒ 它是**请求级取证通道** ⇒ ⇒ 「门有没有收到凭据」
- * **不必**等端脑加请求级日志就能判。
+ * **不必**等大脑加请求级日志就能判。
  *
- * · **R1（形状）**：打向端脑**凭据面**（`/shadow/v1/*` ＋ `/api/encephalon/*`）
+ * · **R1（形状）**：打向大脑**凭据面**（`/shadow/v1/*` ＋ `/api/encephalon/*`）
  *   的请求**必须带** `x-admin-token` 或 `x-shadow-key` ⇒ ⇒ 不带 ⇒ ⇒ 红；
  * · **R2（门）**：那些请求**被答 401** ⇒ ⇒ 红。
  *
  * ## 为什么值得有这道闸（2026-11-05 真机实测）
  *
  * · 真实事故：仓里那份 `playwright.config.ts` 把两个凭据头 **spread 到 `use` 的
- *   顶层** ⇒ ⇒ Playwright **既不报错也不告警** ⇒ ⇒ **一个头都发不出去** ⇒ ⇒ 端脑
+ *   顶层** ⇒ ⇒ Playwright **既不报错也不告警** ⇒ ⇒ **一个头都发不出去** ⇒ ⇒ 大脑
  *   一律 401 ⇒ ⇒ CI 上那批红**长得像**鉴权失败，其实是**配置形状错了**；
- * · 代价：那一轮**所有**打向端脑的请求全是 401（trace 实测 **53 条**）⇒ ⇒ 每一
+ * · 代价：那一轮**所有**打向大脑的请求全是 401（trace 实测 **53 条**）⇒ ⇒ 每一
  *   条红都是它的下游 ⇒ ⇒ 各自的真根因**一个都没被走到**；
  * · ⇒ ⇒ 这道闸把「门有没有收到凭据」变成**会红的读数** ⇒ ⇒ 下一次同类形状
  *   漂移**当场变红**，不必再靠人解析 trace 才发现。
@@ -165,7 +165,7 @@ if (arg === '--self-test') { process.exit(selfTest() ? 0 : 1); }
  * ⇒ ⇒ 「没跑过」被说成「跑过了」。⇒ ⇒ 所以：**没给 ⇒ ⇒ 退出码 2**。
  *
  * ⇒ ⇒ 两处来源：`--brain-host <host:port>`（可多次）＋ 环境变量
- * `SHADOW_E2E_ENDBRAIN_URL`（CI 里那台**独立**端脑 server 的地址）。
+ * `SHADOW_E2E_ENDBRAIN_URL`（CI 里那台**独立**大脑 server 的地址）。
  */
 function brainHostsFromArgs(argv) {
   const out = [];
@@ -210,11 +210,11 @@ if (r.considered === 0) {
   process.exit(2);
 }
 if (r.violations.length === 0) {
-  console.log(`✅ 零违规（端脑凭据面请求 ${r.considered} 条：带凭据 ${r.credentialed} 条、无凭据 ${r.missing} 条、401 ${r.unauthorized} 条；扫了 ${r.files} 个 trace 文件）`);
+  console.log(`✅ 零违规（大脑凭据面请求 ${r.considered} 条：带凭据 ${r.credentialed} 条、无凭据 ${r.missing} 条、401 ${r.unauthorized} 条；扫了 ${r.files} 个 trace 文件）`);
   process.exit(0);
 }
 for (const v of r.violations) {
   console.log(`❌ [${v.kind}] ${v.row.method} ${v.row.path} → ${v.row.status}：${v.message}`);
 }
-console.log(`⚠️ 端脑凭据面请求 ${r.considered} 条：带凭据 ${r.credentialed} 条、**无凭据 ${r.missing} 条**、**401 ${r.unauthorized} 条**（扫了 ${r.files} 个 trace 文件）`);
+console.log(`⚠️ 大脑凭据面请求 ${r.considered} 条：带凭据 ${r.credentialed} 条、**无凭据 ${r.missing} 条**、**401 ${r.unauthorized} 条**（扫了 ${r.files} 个 trace 文件）`);
 process.exit(1);

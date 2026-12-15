@@ -5,7 +5,7 @@
  * ## 为什么要有这把闸
  *
  * 兄弟会话提了一个问题：「A2UI 形态要不要也补一行『当前会话』？」，
- * 并给了一句前提：「语义一样：那一形态下会话也是端脑那条」。
+ * 并给了一句前提：「语义一样：那一形态下会话也是大脑那条」。
  *
  * ⚠️⚠️ **那句前提与代码不符**，而这一格若照它做，会**破掉移动端自己立的不变量**：
  * 「界面显示的这条会话 == 消息会落进去的那条」
@@ -15,11 +15,11 @@
  *
  * | 环节 | 事实 | 证据 |
  * |---|---|---|
- * | 端脑 `POST /a2a` | **不落会话** —— 每次请求新造 `task_id` + `context_id`，从不碰 `ConversationStore` | `encephalon/src/api/a2ui_gateway.rs:68-69`（两个 `Uuid::new_v4()`）、`:85`（只读 `state.task_store`）、`:89`（只读 `state.lobe_cache`） |
+ * | 大脑 `POST /a2a` | **不落会话** —— 每次请求新造 `task_id` + `context_id`，从不碰 `ConversationStore` | `encephalon/src/api/a2ui_gateway.rs:68-69`（两个 `Uuid::new_v4()`）、`:85`（只读 `state.task_store`）、`:89`（只读 `state.lobe_cache`） |
  * | 客户端 A2UI 发送 | **不经 `chatProvider`** —— 独立形态的输入条直接 `service.sendMessage(text)` | ⚠️ **2026-11-18：移动端那条独立形态已下线** ⇒ ⇒ 本闸的移动端那一条**退场**（桌面端那块独立面板仍在 ⇒ ⇒ 它的腿继续有效） |
  * | 两端 A2UI 界面 | **都不显示会话身份** —— 桌面 `A2uiPanel.tsx` 里 `conversation|session|title` 命中 **0** 次 | 本闸自己量 |
  *
- * ⇒ ⇒ **A2UI 形态是一条「不记会话」的形态**（每一次请求对端脑都是新的
+ * ⇒ ⇒ **A2UI 形态是一条「不记会话」的形态**（每一次请求对大脑都是新的
  * `context_id`，没有「上一条会话」这回事）。
  *
  * ## ⚠️ 2026-11-18：**移动端那条腿退场**（形态没了 ⇒ ⇒ 判据的对象也没了）
@@ -37,7 +37,7 @@
  * `deriveConversationTitle`）⇒ ⇒ 那条纪律**仍被机器钉着**。
  *
  * ⚠️ **桌面端那条腿仍在**（`A2uiPanel.tsx` 还是一块**独立**的 A2A 面板）⇒ ⇒
- * 「端脑 `/a2a` 不落会话 ⇒ ⇒ 客户端不许说会话身份」对它**继续有效**。
+ * 「大脑 `/a2a` 不落会话 ⇒ ⇒ 客户端不许说会话身份」对它**继续有效**。
  *
  * ## 所以那一行**不该补**
  *
@@ -52,7 +52,7 @@
  * ② **客户端**：A2UI 视图**不引用**会话身份（`active-conversation` / `sessionId` /
  *    `deriveConversationTitle` …）⇒ ⇒ 「不说会话身份」。
  * ③ **两端一致**：①「不落」⇔ ②「不说」⇒ ⇒ 通过。
- *    ⚠️ **反了就是红** —— 哪天端脑给 `/a2a` 加上会话落盘，客户端就**必须**开始说
+ *    ⚠️ **反了就是红** —— 哪天大脑给 `/a2a` 加上会话落盘，客户端就**必须**开始说
  *    会话身份（否则用户不知道消息落在哪条）⇒ ⇒ 这一刀必须能**双向**报红。
  *
  * ⚠️ **不许静默跳过**：服务端源码读不出来 ⇒ ⇒ **判不了** ⇒ 退出码 **2**（不许当绿）。
@@ -60,7 +60,7 @@
  * ## ⚠️ **这把闸不进 CI**（理由要写清，否则下个会话会踩）
  *
  * 它的**真值源在端脑仓**（`encephalon`）⇒ ⇒ 而 CI 的 `desktop-build` job
- * 只 checkout **本仓** ⇒ ⇒ 在 CI 里端脑源码**读不出来** ⇒ ⇒ 闸会**判不了**
+ * 只 checkout **本仓** ⇒ ⇒ 在 CI 里大脑源码**读不出来** ⇒ ⇒ 闸会**判不了**
  * ⇒ ⇒ 退出码 2 ⇒ ⇒ **CI 会红**，而那条红是「环境缺料」，**不是**「口径漂了」
  * ⇒ ⇒ ⇒ **别把它加进 CI**（与 `check-conversation-prefix.mjs` 同理 —— 它也没进）。
  * ⇒ ⇒ 本地跑：`node scripts/check-a2ui-session-identity.mjs --source C:\\Projects\\iBLOC\\encephalon`。
@@ -109,7 +109,7 @@ const SERVER_SESSION_MARKERS = [
  *
  * ⚠️ 客户端工具画的内联面（两端都有）**取数**仍走 A2A —— 但它**长在消息流里**、
  * 不另说会话身份 ⇒ ⇒ 不是「独立的 A2UI 形态」⇒ ⇒ 不在本闸的宇宙里
- * （它的取数归位＝端脑给工具结果挂 a2ui_operations，是端脑侧下一刀）。
+ * （它的取数归位＝大脑给工具结果挂 a2ui_operations，是大脑侧下一刀）。
  */
 export const CLIENTS = [
 ];
@@ -166,7 +166,7 @@ export function evaluate(server, clients) {
     if (server.persists && mentions.length === 0) {
       problems.push({
         fatal: false,
-        message: c.label + '：端脑的 /a2a 现在**落会话**了，但客户端**从不显示会话身份**'
+        message: c.label + '：大脑的 /a2a 现在**落会话**了，但客户端**从不显示会话身份**'
           + ' ⇒ 用户不知道消息落在哪条 ⇒ 要么两端一起改，要么闸改成别的一致性。',
       });
     }
@@ -174,7 +174,7 @@ export function evaluate(server, clients) {
     if (!server.persists && mentions.length > 0) {
       problems.push({
         fatal: false,
-        message: c.label + '：端脑的 /a2a **不落会话**，但客户端显示会话身份（'
+        message: c.label + '：大脑的 /a2a **不落会话**，但客户端显示会话身份（'
           + mentions.join(', ') + '）⇒ ⇒ 那一行显示的会话**不是**消息会落进去的那条'
           + ' ⇒ ⇒ 界面说谎 ⇒ ⇒ 不许补。',
       });
@@ -198,7 +198,7 @@ function parseArgs(argv) {
     if (argv[i] === '--source') opts.source = resolve(argv[++i]);
     else if (argv[i] === '--self-test') opts.selfTest = true;
     else if (argv[i] === '-h' || argv[i] === '--help') {
-      console.log('用法: node scripts/check-a2ui-session-identity.mjs [--source <端脑>] [--self-test]');
+      console.log('用法: node scripts/check-a2ui-session-identity.mjs [--source <大脑>] [--self-test]');
       process.exit(0);
     } else {
       console.error('不认识的参数: ' + argv[i]);

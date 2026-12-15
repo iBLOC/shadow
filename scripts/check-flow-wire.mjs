@@ -11,7 +11,7 @@
  *     ／失败（非 2xx ＋ JSON 错误面）；
  *   · **暂停带官方那枚 `interruptId`**（resume 要配的就是它 ⇒ ⇒ 载荷不许
  *     在途中丢 —— 父仓 U+37F9 条②③那格深课）；
- *   · **失败面走端脑规范形状** `{"error":{code,message,details?}}`
+ *   · **失败面走大脑规范形状** `{"error":{code,message,details?}}`
  *     （以前是 Rust Debug 纯文本 ⇒ ⇒ 客户端只能把那一串原样显示）；
  *   · **两端同一条路** `POST /api/flows/{id}/run`（桌面端以前打的是
  *     `/api/flows/by-name/{name}/invoke` ⇒ ⇒ **服务端没有那条路由**

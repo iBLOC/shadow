@@ -1,4 +1,4 @@
-﻿# 真机探针：**llm（文本）这一档**的分档默认，端脑到底在哪儿消费。
+﻿# 真机探针：**llm（文本）这一档**的分档默认，大脑到底在哪儿消费。
 #
 # ## 为什么问这一格
 #   `PUT /lobes/capability-defaults` 能写 llm 档 ⇒ 但源码里 `capability_default(..)`

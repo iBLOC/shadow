@@ -12,7 +12,7 @@
  * ① `encephalon/src/security/api_key.rs` 的
  *    `if expected == "dev-admin-key" { return Ok(()); }`
  *    ⇒ expected 是那个值时，**连请求头都不看**就放行。
- * ② 桌面端 / 独立端脑服务器的凭据默认值**恰恰就是 `"dev-admin-key"`**
+ * ② 桌面端 / 独立大脑服务器的凭据默认值**恰恰就是 `"dev-admin-key"`**
  *    ⇒ 默认安装走的是 ① 那条万能分支，不是「没配 ⇒ fail-closed」那一支。
  *
  * ⇒ 实测：`X-Admin-Token: 随便什么` ⇒ **200**；**完全不带头** ⇒ 也是 **200**。
@@ -76,7 +76,7 @@ function printHelp() {
       '用法: node scripts/check-auth-backdoors.mjs [选项]',
       '',
       '  --source <dir>   端脑仓根目录（默认 <repo>/../encephalon）',
-      '  --brain <dir>    大脑仓根目录（默认 <repo>/../encephalon）—— 独立端脑服务器在它那儿',
+      '  --brain <dir>    大脑仓根目录（默认 <repo>/../encephalon）—— 独立大脑服务器在它那儿',
       '  --desktop <dir>  桌面端仓根目录（默认 <repo>/shadow-desktop）',
       '  --mobile <dir>   移动端仓根目录（默认 <repo>/shadow-mobile）',
       '  --allow <lit>    豁免一个凭据字面量（可重复；理由请写进代码注释）',
@@ -334,7 +334,7 @@ function judgeCoverage(scannedByTarget) {
  * 判据自检 —— **喂合成夹具**，不碰文件系统 ⇒ ⇒ 不需要三个兄弟仓在位。
  *
  * ⚠️ 为什么不能「跑一次正常检查」充数（2026-11-11 实测）：
- *    这道闸扫的是**端脑 / 大脑 / 桌面端 / 移动端**四个仓 ⇒ ⇒ 真跑需要它们在位
+ *    这道闸扫的是**大脑 / 桌面端 / 移动端**四个仓 ⇒ ⇒ 真跑需要它们在位
  * ⇒ ⇒ 本机没有 ⇒ ⇒ 自检退出 2 ⇒ ⇒ 纪律闸读成「**闸自己坏了**」
  * ⇒ ⇒ 而「环境缺」与「闸坏了」必须分开 ⇒ ⇒ 于是自检只喂夹具。
  */
@@ -445,7 +445,7 @@ function selfTest() {
   });
 
   add('孪生：读到了文件 ⇒ ⇒ 判得了', () => {
-    return judgeCoverage([{ name: '端脑', scanned: 3 }]).verdict === 'ok';
+    return judgeCoverage([{ name: '大脑', scanned: 3 }]).verdict === 'ok';
   });
 
   let bad = 0;
@@ -559,7 +559,7 @@ function main() {
   }
 
   const targets = [
-    { name: '端脑', root: opts.source, lang: 'rust' },
+    { name: '大脑', root: opts.source, lang: 'rust' },
     { name: '大脑', root: opts.brain, lang: 'rust' },
     { name: '桌面端', root: opts.desktop, lang: 'ts' },
     { name: '移动端', root: opts.mobile, lang: 'ts' },

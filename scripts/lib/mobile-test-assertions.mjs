@@ -504,8 +504,8 @@ export const lineOf = (code, idx) => code.slice(0, Math.max(0, idx)).split('\n')
  *   实测全仓 26 处这一族**全部**在 `integration_test/` ⇒ ⇒ 而 CI 的 `flutter test`
  *   （`.github/workflows/ci.yml`）**只跑 `test/`** ⇒ ⇒ `integration_test/` **不被执行**
  *   ⇒ ⇒ 判红 = 红一个 CI 从不执行的用例 ⇒ ⇒ **假红**（判据恒红 ⇒ ⇒ 尺子坏了）。
- *   ⇒ ⇒ 它们是**有意的环境守卫**（端脑不可达就跳过）⇒ ⇒ 但必须**逐条点名登记**，
- *   因为真机跑这一族时端脑一挂 ⇒ ⇒ 这 26 条会**静默全绿**（失败长得像成功）。
+ *   ⇒ ⇒ 它们是**有意的环境守卫**（大脑不可达就跳过）⇒ ⇒ 但必须**逐条点名登记**，
+ *   因为真机跑这一族时大脑一挂 ⇒ ⇒ 这 26 条会**静默全绿**（失败长得像成功）。
  *
  * @returns {Array<{start:number,end:number,cond:string,line:number}>}
  */

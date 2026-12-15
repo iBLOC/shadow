@@ -1,11 +1,11 @@
 ﻿<#
 .SYNOPSIS
-    L4 真模型演练：真端脑 ＋ 真模型 ＋ 真引擎 ⇒ ⇒ **证明**模型自己会去调 web_fetch。
+    L4 真模型演练：真大脑 ＋ 真模型 ＋ 真引擎 ⇒ ⇒ **证明**模型自己会去调 web_fetch。
 
 .DESCRIPTION
     链路（本脚本逐段点亮）：
       ① 引擎（obscura 外进程，摘要核过、真打一次取页探针）
-      → ② 端脑（真的 HTTP 面、真的工具注册表、真的配置面）
+      → ② 大脑（真的 HTTP 面、真的工具注册表、真的配置面）
       → ③ 叶区（把 web_fetch 交给模型）
       → ④ 真模型（云供应商，走 OpenAI 兼容面）
       → ⑤ 工具结果回到模型 ⇒ ⇒ 模型用**抓回来的原文**回答。
@@ -16,7 +16,7 @@
        ⇒ ⇒ 本脚本抓 `httpbin.org/uuid`（每次一个**新的** v4 UUID）⇒ ⇒
        模型答对的 UUID **只可能**来自那一次真抓取 ⇒ ⇒ 它就是**证据**。
 
-    ⚠️ **负控（差分证明）**：另起一台**没有 web 能力**的端脑（配置里没有
+    ⚠️ **负控（差分证明）**：另起一台**没有 web 能力**的大脑（配置里没有
        `web` 节、进程里也没有引擎端点）⇒ ⇒ 同一句 prompt、同一台模型
        ⇒ ⇒ **拿不到 UUID** ⇒ ⇒ 「正控有 UUID、负控没有」= 模型不是背的。
 
@@ -58,7 +58,7 @@ function Write-Good([string]$Text) { Write-Host $Text -ForegroundColor Green }
 function Write-Bad([string]$Text) { Write-Host $Text -ForegroundColor Yellow }
 
 function Resolve-BrainExe {
-    # ⚠️⚠️ **只钉一次**（2026-11-23 真撞）—— 第二台端脑启动时又钉一遍 ⇒ ⇒
+    # ⚠️⚠️ **只钉一次**（2026-11-23 真撞）—— 第二台大脑启动时又钉一遍 ⇒ ⇒
     #    `Copy-Item` 要**覆盖正在运行**的那份 exe ⇒ ⇒ Windows 报
     #    「另一个进程正在使用此文件」⇒ ⇒ 负控那台**起不来** ⇒ ⇒
     #    ⇒ 「正控过了、负控没跑」＝**读数只到一半**（差分证明那一半永远跑不到）。
@@ -68,7 +68,7 @@ function Resolve-BrainExe {
     }
     # ⚠️ **共享工作树里 target 里的产物是「共享产物」** ⇒ ⇒ 兄弟会话重编就会
     #    **覆盖**它 ⇒ ⇒ 一次真机读数可能悄悄跑在**别人的代码**上
-    #    （实测：兄弟重编后端脑 exe 的时间戳回到前一晚 ⇒ ⇒ 路由少了 ⇒ ⇒ 404）。
+    #    （实测：兄弟重编后大脑 exe 的时间戳回到前一晚 ⇒ ⇒ 路由少了 ⇒ ⇒ 404）。
     # ⇒ ⇒ 所以：**复制一份到台架**（只跑那一份）＋ **记下 sha256** ⇒ ⇒
     #    读数必须能说清「跑的是哪一个二进制」。
     $pinned = Join-Path $ProofDir 'brain-host.exe'
@@ -88,13 +88,13 @@ function Resolve-BrainExe {
             if (Test-Path -LiteralPath $c) { $src = (Resolve-Path -LiteralPath $c).Path; break }
         }
         if (-not $src) {
-            throw ("找不到端脑宿主二进制（试过：" + ($candidates -join '; ') + "）。编法：cargo build --manifest-path <iBLOC>\encephalon\Cargo.toml --bin encephalon-server --no-default-features --features 'encephalon'")
+            throw ("找不到大脑宿主二进制（试过：" + ($candidates -join '; ') + "）。编法：cargo build --manifest-path <iBLOC>\encephalon\Cargo.toml --bin encephalon-server --no-default-features --features 'encephalon'")
         }
         Copy-Item -LiteralPath $src -Destination $pinned -Force
     }
     $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $pinned).Hash
     [System.IO.File]::WriteAllText((Join-Path $ProofDir 'brain-host.sha256'), $sha, (New-Object System.Text.UTF8Encoding($false)))
-    Write-Step ("端脑宿主已**钉住**：" + $pinned)
+    Write-Step ("大脑宿主已**钉住**：" + $pinned)
     Write-Step ("钉住那一份的 sha256：" + $sha)
     $script:PinnedBrainExe = $pinned
     return $pinned
@@ -235,7 +235,7 @@ function Start-Engine {
 function Start-Brain {
     param([int]$BindPort, [string]$ConfigName, [string]$Suffix, [bool]$WithWeb)
     $exe = Resolve-BrainExe
-    Write-Step ("端脑宿主（$Suffix）：" + $exe)
+    Write-Step ("大脑宿主（$Suffix）：" + $exe)
     $env:ENCEPHALON_ADMIN_KEY = (Get-Content -LiteralPath (Join-Path $ProofDir 'admin.key') -Raw).Trim()
     $env:ENCEPHALON_SHADOW_KEY = (Get-Content -LiteralPath (Join-Path $ProofDir 'shadow.key') -Raw).Trim()
     $env:ENCEPHALON_CONFIG = Join-Path $ProofDir $ConfigName
@@ -261,12 +261,12 @@ function Start-Brain {
         Start-Sleep -Seconds 2
         try {
             $h = Invoke-WebRequest "http://127.0.0.1:$BindPort/healthz" -TimeoutSec 5
-            Write-Step ("端脑就绪（$Suffix）：" + $h.StatusCode)
+            Write-Step ("大脑就绪（$Suffix）：" + $h.StatusCode)
             return $proc
         }
         catch { }
     }
-    throw ("端脑没就绪（" + $Suffix + "，看 brain" + $Suffix + ".err.log）。")
+    throw ("大脑没就绪（" + $Suffix + "，看 brain" + $Suffix + ".err.log）。")
 }
 
 function Invoke-Brain {
@@ -289,20 +289,20 @@ function Stop-BrainByPidFile {
     if (-not (Test-Path -LiteralPath $PidFile)) { return }
     $brainPid = [int](Get-Content -LiteralPath $PidFile -Raw).Trim()
     $p = Get-Process -Id $brainPid -ErrorAction SilentlyContinue
-    if ($p) { Stop-Process -Id $brainPid -Force -ErrorAction SilentlyContinue; Write-Step ("已停端脑（pid=" + $brainPid + "）") }
+    if ($p) { Stop-Process -Id $brainPid -Force -ErrorAction SilentlyContinue; Write-Step ("已停大脑（pid=" + $brainPid + "）") }
     Remove-Item -LiteralPath $PidFile -Force -ErrorAction SilentlyContinue
 }
 
 function Stop-BrainOnPort {
     # ⚠️ **端口归属才是真身**：实测 Start-Process 回的 pid 与**真正监听**的
     #    进程**不是同一个**（宿主会再起一个子进程去 serve）⇒ ⇒ 只按 pid
-    #    文件杀 ⇒ ⇒ 端脑**漏停**（占着端口 ⇒ ⇒ 下一次跑直接撞端口）。
+    #    文件杀 ⇒ ⇒ 大脑**漏停**（占着端口 ⇒ ⇒ 下一次跑直接撞端口）。
     param([int]$BindPort)
     $conn = Get-NetTCPConnection -State Listen -LocalPort $BindPort -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($conn) {
         $owner = $conn.OwningProcess
         Stop-Process -Id $owner -Force -ErrorAction SilentlyContinue
-        Write-Step ("已停端脑（端口 " + $BindPort + " 上的 pid=" + $owner + "）")
+        Write-Step ("已停大脑（端口 " + $BindPort + " 上的 pid=" + $owner + "）")
     }
 }
 
@@ -324,7 +324,7 @@ function Invoke-AguiTurn {
         tools = @()
     }
     $resp = Invoke-Brain -Method 'POST' -Path "/shadow/v1/conversations/$ConvId/ag-ui:stream" -Body $req -BindPort $BindPort
-    # ⚠️ **真字节落盘**：这一格（真端脑吐的帧）要喂给客户端的活体判据
+    # ⚠️ **真字节落盘**：这一格（真大脑吐的帧）要喂给客户端的活体判据
     #    ⇒ ⇒ 落的是**原样**的 SSE 文本，一行都不改。
     if ($DumpPath) {
         [System.IO.File]::WriteAllText($DumpPath, [string]$resp.Content, (New-Object System.Text.UTF8Encoding($false)))
@@ -355,8 +355,8 @@ $control = $null
 try {
     $brain = Start-Brain -BindPort $Port -ConfigName 'config.yaml' -Suffix 'main' -WithWeb $true
 
-    # ⚠️⚠️ **端脑面那条 `capability-defaults` 已于 2026-11-20 下线**（默认模型的
-    #    唯一真源是大脑面 `/model/defaults`，端脑只**继承**）⇒ ⇒ 打那条路由＝**404**
+    # ⚠️⚠️ **脑面那条 `capability-defaults` 已于 2026-11-20 下线**（默认模型的
+    #    唯一真源是大脑面 `/model/defaults`，大脑只**继承**）⇒ ⇒ 打那条路由＝**404**
     #    ⇒ ⇒ 「配置写不进去、而且不报错」（失败长得像成功）⇒ ⇒ 这里打**大脑面**。
     #    （取证：端脑仓 `src/api/lobe_manifest.rs` 里那条判据
     #    `the_capability_defaults_route_does_not_come_back` **钉死**它必须 404。）
@@ -405,8 +405,8 @@ try {
     Write-Step ('正控：工具事件 ' + $posTool.Count + ' 条，ok=' + $posToolOk + '，模型答案里的 uuid=' + $posUuid + '，工具载荷里的 uuid=' + $posToolUuid)
     Write-Host ('正控模型文本：' + $posText.Substring(0, [Math]::Min(600, $posText.Length)))
 
-    # ---- 负控：另一台**没有 web 能力**的端脑 ⇒ ⇒ 同一句 prompt ----
-    Write-Step '负控：起一台**没有 web 能力**的端脑（差分证明）…'
+    # ---- 负控：另一台**没有 web 能力**的大脑 ⇒ ⇒ 同一句 prompt ----
+    Write-Step '负控：起一台**没有 web 能力**的大脑（差分证明）…'
     $control = Start-Brain -BindPort $ControlPort -ConfigName 'config.noweb.yaml' -Suffix 'ctl' -WithWeb $false
     $r = Invoke-Brain -Method 'PUT' -Path '/model/defaults' -Body @{ defaults = @{ llm = $Model }; lobe_defaults = @{} } -BindPort $ControlPort
     $regCtl = @{
@@ -430,7 +430,7 @@ try {
     $okControl = ($ctlUuid -eq '')
     if ($okProtocol) { Write-Good '✅ 协议面：工具结果出了声（web_fetch，ok=true）' } else { Write-Bad '⚠️ 协议面：没有工具结果事件 ⇒ ⇒ 工具没跑或没出声' }
     if ($okContent) { Write-Good ('✅ 内容面：模型答案里的 uuid 与工具抓回来的那个**逐字一致**（' + $posUuid + '）') } else { Write-Bad '⚠️ 内容面：模型答案与工具载荷对不上（正控 uuid=' + $posUuid + '／工具 uuid=' + $posToolUuid + '）' }
-    if ($okControl) { Write-Good '✅ 负控：没有 web 能力的端脑拿不到 uuid ⇒ ⇒ 正控那个 uuid 是**取来的**，不是背的' } else { Write-Bad ('⚠️ 负控：没有工具的端脑也答出了 uuid（' + $ctlUuid + '）⇒ ⇒ 这一轮**不能**当证据') }
+    if ($okControl) { Write-Good '✅ 负控：没有 web 能力的大脑拿不到 uuid ⇒ ⇒ 正控那个 uuid 是**取来的**，不是背的' } else { Write-Bad ('⚠️ 负控：没有工具的大脑也答出了 uuid（' + $ctlUuid + '）⇒ ⇒ 这一轮**不能**当证据') }
     if ($okProtocol -and $okContent -and $okControl) {
         Write-Good '✅✅ L4 真模型那一格：亮了（协议面 + 内容面 + 负控三条全过）'
         exit 0
@@ -441,7 +441,7 @@ try {
 finally {
     if (-not $KeepBrain) {
         # ⚠️ 停的必须是 Start-Brain **真正写下的**那几个 pid 文件
-        #    （brainmain.pid／brainctl.pid）⇒ ⇒ 名字对不上 ⇒ ⇒ 端脑会漏停。
+        #    （brainmain.pid／brainctl.pid）⇒ ⇒ 名字对不上 ⇒ ⇒ 大脑会漏停。
         foreach ($pf in @('brainmain.pid', 'brainctl.pid', 'brain.pid')) {
             Stop-BrainByPidFile -PidFile (Join-Path $ProofDir $pf)
         }

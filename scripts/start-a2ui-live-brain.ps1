@@ -1,17 +1,17 @@
-﻿# 起一台**只绑 loopback** 的端脑，专供桌面端 A2UI 的活体联调用。
+﻿# 起一台**只绑 loopback** 的大脑，专供桌面端 A2UI 的活体联调用。
 #
 # ## 为什么要有这个脚本
 #
 # `shadow-desktop/src/components/chat/__tests__/a2ui.live.test.tsx` 是**活体**联调：
-# 它要一个**真的**端脑在 `POST /a2a` 上吐 surface ⇒ 光有录下来的字节
+# 它要一个**真的**大脑在 `POST /a2a` 上吐 surface ⇒ 光有录下来的字节
 # （`fixtures/a2ui/tasks_sse.txt`）验不了两件事：
-#   ① 端脑**真的**在吐这个形状（不是我们以为的形状）；
+#   ① 大脑**真的**在吐这个形状（不是我们以为的形状）；
 #   ② `/a2a` **真的**在 shadow key 后面（不是「应该」在）。
 #
 # ## ⚠️⚠️ 关于「监听地址」：独立宿主**不读** config 的 `bind.http`
 #
-# 端脑 YAML 里那句 `encephalon.bind.http` 说的是「**端脑面**在哪」，
-# 不是「**这台服务器**暴露到哪」⇒ 混在一起的话，一份端脑配置就能悄悄把
+# 大脑 YAML 里那句 `encephalon.bind.http` 说的是「**脑面**在哪」，
+# 不是「**这台服务器**暴露到哪」⇒ 混在一起的话，一份大脑配置就能悄悄把
 # 整台 agent 放到局域网上 ⇒ 两条线各管各的。
 #
 # ⇒ 暴露面由**宿主**决定：
@@ -20,9 +20,9 @@
 # - **旧版**：`C:\Projects\iBLOC\encephalon\src\a2a_server.rs:207` 把地址
 #   **写死**成 `TcpListener::bind(("0.0.0.0", port))` ⇒ config 对它无效。
 #
-# ⚠️ **为什么这件事有后果**：端脑面**还有约 30 张 router 敞开**
+# ⚠️ **为什么这件事有后果**：脑面**还有约 30 张 router 敞开**
 # （见 `docs/superpowers/architecture/2026-10-31-agent-surface-endpoint-lock-matrix.md`）
-# ⇒ 一台绑在 `0.0.0.0` 的端脑 = **把那些不拿凭据就能进的端点放到局域网上**。
+# ⇒ 一台绑在 `0.0.0.0` 的大脑 = **把那些不拿凭据就能进的端点放到局域网上**。
 #
 # ⇒ 所以本脚本**起完之后会报出实际监听地址**；若不是回环 ⇒ **响亮地提醒**，
 #   并要求验完就停（`-Stop`）。**不要相信配置、只相信实际监听地址**。
@@ -41,7 +41,7 @@
 # ## 怎么用
 #
 # ```powershell
-# # 1) 编出宿主端脑（端脑 + 海马体合成的那张面）
+# # 1) 编出宿主大脑（大脑仓 ＋ 海马体合成的那张面）
 # cd C:\Projects\iBLOC\encephalon
 # $env:PROTOC = 'C:\Users\87462\bin\protoc.exe'
 # cargo build --bin encephalon-server --no-default-features --features "encephalon hippocampus" -j 1
@@ -65,7 +65,7 @@
 # ⚠️ **没设那三个环境变量 ⇒ 整组跳过**（不是失败）⇒ 常规 `vitest run` 不受影响。
 param(
   [string]$Exe = '',
-  # ⚠️ **默认端口不是 60080** —— 60080 是**桌面端自己**的端脑面
+  # ⚠️ **默认端口不是 60080** —— 60080 是**桌面端自己**的脑面
   # （`shadow-desktop/src-tauri/src/encephalon_http.rs:63`）⇒ ⇒ 台架去抢它
   # ⇒ ⇒ **桌面端的大脑当场缺席** ⇒ ⇒ 前端改连**这台台架脑** ⇒ ⇒ 用户的对话
   # 跑进了**陌生的大脑**（2026-11-02 那次真事故就是这个形状）。
@@ -83,7 +83,7 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 if ($Stop) {
   # ⚠️ **只停这个脚本自己起的那一个** —— 绝不按端口乱杀。
   #   旧实现是「端口上在听的统统杀」⇒ ⇒ 那正好可能是**用户的桌面端**
-  #   （它的端脑面就在 :60080）⇒ ⇒ 一句 -Stop 会**杀掉桌面端**。
+  #   （它的脑面就在 :60080）⇒ ⇒ 一句 -Stop 会**杀掉桌面端**。
   $pidFile = Join-Path $ProofDir 'server.pid'
   if (-not (Test-Path $pidFile)) {
     Write-Output "没有本脚本起过的实例记录（$pidFile）—— 什么都不停。"
@@ -116,7 +116,7 @@ if (-not $Exe) {
   $Exe = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
 }
 if (-not $Exe -or -not (Test-Path $Exe)) {
-  throw "找不到端脑二进制。编法：cargo build --bin encephalon-server --no-default-features --features `"encephalon hippocampus`" -j 1（产物在 target\debug\）"
+  throw "找不到大脑二进制。编法：cargo build --bin encephalon-server --no-default-features --features `"encephalon hippocampus`" -j 1（产物在 target\debug\）"
 }
 
 # ⚠️ **端口上已经有东西 ⇒ 报出是谁，然后拒绝起** —— 不抢、不杀。
@@ -236,7 +236,7 @@ if ($listen) {
   Write-Output "实际监听：$addrs"
   if ($listen | Where-Object { $_.LocalAddress -ne '127.0.0.1' -and $_.LocalAddress -ne '::1' }) {
     Write-Output ''
-    Write-Output '⚠️⚠️ **这台在局域网里是可达的** —— 端脑面还有约 30 张 router 敞开'
+    Write-Output '⚠️⚠️ **这台在局域网里是可达的** —— 脑面还有约 30 张 router 敞开'
     Write-Output '   （旧版宿主把监听地址写死成 0.0.0.0 ⇒ config 的 bind.http 对它无效；'
     Write-Output '     新版默认回环，要暴露必须显式 `--bind 0.0.0.0` / `ENCEPHALON_BIND=0.0.0.0`）'
     Write-Output '   ⇒ **验完立刻停**：'

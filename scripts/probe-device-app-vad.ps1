@@ -96,8 +96,8 @@ for ($i = 0; $i -lt 40; $i++) {
   if ($m -and $m.ToString() -match 'port (\d+)') { $port = [int]$Matches[1]; break }
   Start-Sleep -Seconds 2
 }
-if ($port -le 0) { Die '端脑面端口没起来（logcat 里没有 Encephalon started on port）⇒ ⇒ 这一格判不了' }
-Write-Host "端脑面 : $port" -ForegroundColor Cyan
+if ($port -le 0) { Die '脑面端口没起来（logcat 里没有 Encephalon started on port）⇒ ⇒ 这一格判不了' }
+Write-Host "脑面 : $port" -ForegroundColor Cyan
 Start-Sleep -Seconds 12
 
 # ⚠️ **启动阶段的日志要留住** —— 「Dart 侧已接上自测通道」那一行是 **App 起来时**

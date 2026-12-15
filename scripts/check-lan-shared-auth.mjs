@@ -2331,7 +2331,7 @@ export const RULES = [
       /*RULE-ALIVE:MF1*/
       const bad = [];
       // ⚠️ **只扫代码**（去注释）—— 注释里提到 /shadow/v1/identity 那一格
-      //    是「端脑的身份从哪儿取」，**不是**共享面挂了那条路由。
+      //    是「大脑的身份从哪儿取」，**不是**共享面挂了那条路由。
       const src = stripMobile(String(s.kotlinLan));
       for (const leak of ['/v1/chat', '/v1/embeddings', '/hippocampus/', '/shadow/v1/']) {
         if (hits(src, leak) > 0) bad.push('移动端共享面里出现了 ' + leak + ' ⇒ 不是 /lan/* 那一族');

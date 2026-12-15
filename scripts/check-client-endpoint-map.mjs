@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * 客户端调用点 ↔ 端脑路由 **对照表**的完整性闸。
+ * 客户端调用点 ↔ 大脑路由 **对照表**的完整性闸。
  *
  * ## 为什么要有这个闸
  *
- * 端脑面上有 126 条路由；桌面端那个 PrefrontalClient 有 29 个调用点
+ * 脑面上有 126 条路由；桌面端那个 PrefrontalClient 有 29 个调用点
  * （2026-11-01 实测）。两边**从来没有人对过账** ⇒ ⇒ 客户端打
- * /api/agents（端脑上是 /api/encephalon/agents）这种事
+ * /api/agents（大脑上是 /api/encephalon/agents）这种事
  * ⇒ **没有任何机器会报错** ⇒ ⇒ 用户看到的是「功能坏了」。
  *
  * ⚠️ 这不是假设 —— 2026-11-01 实测：同一个客户端里，
@@ -16,7 +16,7 @@
  * ## 比什么
  *
  * - **客户端侧**：解析桌面端客户端文件里**真的**在发的请求（路径 + 方法）。
- * - **服务端侧**：端脑**实际合并进 router** 的那批路由（surfaceRoutes）
+ * - **服务端侧**：大脑**实际合并进 router** 的那批路由（surfaceRoutes）
  *   ＋ 两张 outer 面（neuron 在根、hippocampus nest 在 /hippocampus）。
  * - **表侧**：scripts/client-endpoint-map.txt。
  *
@@ -24,7 +24,7 @@
  *
  * - **客户端有调用点、表里没登记** ⇒ 退出码 1（新调用点漏登记）。
  * - **表里有过期行**（客户端已经不打它了）⇒ 退出码 1（表不许过期）。
- * - **表里说服务端有、但服务端实际没有** ⇒ 退出码 1（端脑改了路由 ⇒ 表过期）。
+ * - **表里说服务端有、但服务端实际没有** ⇒ 退出码 1（大脑改了路由 ⇒ 表过期）。
  * - **表里标 missing、但服务端其实有同路径的路由** ⇒ 退出码 1（表说谎了）。
  * - **表里标 missing 且服务端确实没有** ⇒ 只报告，不失败。
  *   ⚠️ 2026-11-29（另刀）：这一格**分家** —— 「调用点存在」≠「调用点可达」：
@@ -154,7 +154,7 @@ function parseArgs(argv) {
     else if (argv[i] === '--dump') opts.dump = argv[++i];
     else if (argv[i] === '--discover') opts.discover = true;
     else if (argv[i] === '-h' || argv[i] === '--help') {
-      console.log('用法: node scripts/check-client-endpoint-map.mjs [--source <端脑>] [--neuron <neuron 仓>] [--hippocampus <海马体仓>] [--self-test] [--dump <客户端文件>]');
+      console.log('用法: node scripts/check-client-endpoint-map.mjs [--source <大脑>] [--neuron <neuron 仓>] [--hippocampus <海马体仓>] [--self-test] [--dump <客户端文件>]');
       process.exit(0);
     } else {
       console.error('不认识的参数: ' + argv[i]);
@@ -408,7 +408,7 @@ function rustScanSource(text) {
 
 /** Rust 的**生产与测试住在同一个文件**里（`#[cfg(test)] mod tests { … }`）
  *  ⇒ path-based 的 isTestClientFile 对 Rust 失效 ⇒ 测试区要按**区间**判。
- *  ⚠️ 不判这一格 ⇒ 测试区里打「假端脑」（裸 TcpListener）的调用点会被数成
+ *  ⚠️ 不判这一格 ⇒ 测试区里打「假大脑」（裸 TcpListener）的调用点会被数成
  *  「生产调用方」⇒ 死链自称「有人在用」（与「名字出现 ≠ 有人调用」同族）。 */
 function rustTestRanges(text, mask) {
   const ranges = [];
@@ -445,7 +445,7 @@ const RUST_BRAIN_HELPERS = {
   brain_delete: 'DELETE',
 };
 
-/** 宿主腿的 base 是不是**大脑面**（端脑 60080）？
+/** 宿主腿的 base 是不是**大脑面**（大脑 60080）？
  *  ⚠️ 判据钉在「base 表达式」那一格，不钉整行 —— `format!("http://{}/session", inst.port)`
  *  也是回环地址，但那是**另一个本地进程**（opencode），不是大脑。 */
 function rustBaseIsBrain(baseArg) {
@@ -513,7 +513,7 @@ function extractRustCallSites(text, external) {
     const close = matchParenBalanced(text, open, mask);
     if (close < 0) continue;
     if (inTest(m.index)) {
-      if (external) external.push('Rust ' + m[1] + '(…) 在 #[cfg(test)] 区（打的是**假端脑**，不进三面账）');
+      if (external) external.push('Rust ' + m[1] + '(…) 在 #[cfg(test)] 区（打的是**假大脑**，不进三面账）');
       continue;
     }
     const baseEnd = firstTopLevelComma(text, open + 1, close, mask);
@@ -554,7 +554,7 @@ function extractRustCallSites(text, external) {
     const close = matchParenBalanced(text, open, mask);
     if (close < 0) continue;
     if (inTest(m.index)) {
-      if (external) external.push('Rust ' + m[1] + '.' + m[2] + '(...) 在 #[cfg(test)] 区（打的是假端脑，不进三面账）');
+      if (external) external.push('Rust ' + m[1] + '.' + m[2] + '(...) 在 #[cfg(test)] 区（打的是假大脑，不进三面账）');
       continue;
     }
     const argEnd = firstTopLevelComma(text, open + 1, close, mask);
@@ -689,7 +689,7 @@ const DART_CALLS = [
   // 而它压根没看见过它们）。
   { name: 'request', method: null },
   { name: 'requestList', method: null },
-  // ⚠️ 2026-11-15：**回二进制**的那一族（`_postBytes`）—— 端脑的
+  // ⚠️ 2026-11-15：**回二进制**的那一族（`_postBytes`）—— 大脑的
   // `voice/synthesize` 回的是 `audio/mpeg` 字节（不能走会 jsonDecode 的
   // 那条）⇒ ⇒ 它是**真的在发**的形态 ⇒ ⇒ 不认它 ⇒ ⇒ 那条调用点**永远
   // 漏报**（闸说「客户端的每个调用点都在表里」，而它压根没看见过它）。
@@ -700,7 +700,7 @@ const DART_CALLS = [
   // ⇒ ⇒ 同族：`{ name: '_getBytes', method: 'GET' }`。
   // ⇒ ⇒ 不认它 ⇒ ⇒ 那条调用点**永远漏报**（与 `_postBytes` 同一条教训）。
   { name: '_getBytes', method: 'GET' },
-  // ⚠️ 2026-11-29：裸 `_http.*` 那一族 —— 移动端端脑客户端有一串
+  // ⚠️ 2026-11-29：裸 `_http.*` 那一族 —— 移动端大脑客户端有一串
   // `_http.get(url, headers: _headers())` 直接发（不走 json 包装）
   // ⇒ ⇒ 不认它们 ⇒ ⇒ 那 7 条调用点**永远漏报**。
   // ⚠️ 2026-11-29（另刀）：`_http.send(req)` 的盲点收在**构造那一格** ——
@@ -1863,12 +1863,12 @@ function setOf(routes) {
 }
 
 function buildUniverses(opts) {
-  // ⚠️ **端脑源码不在位 ⇒ ⇒ 判不了（退出码 2），不是「没有问题」**
+  // ⚠️ **大脑源码不在位 ⇒ ⇒ 判不了（退出码 2），不是「没有问题」**
   //    （2026-11-11 真 CI 实测：兄弟仓没检出时，下面那行**抛 ENOENT 崩掉**
   //    ⇒ ⇒ 崩溃的退出码是 1 ⇒ ⇒ CI 当成「有问题」⇒ ⇒ **「读不到」被写成了「有问题」**。
   //    ⇒ ⇒ 这一格该说的是「我没验成」，不是「我验过了，没问题」。）
   if (!existsSync(join(opts.source, 'src', 'api', 'mod.rs'))) {
-    console.error('判不了：端脑源码不在位（' + opts.source + '）⇒ ⇒ 这一格**没验成**，不是「没问题」。');
+    console.error('判不了：大脑源码不在位（' + opts.source + '）⇒ ⇒ 这一格**没验成**，不是「没问题」。');
     console.error('   ⇒ ⇒ CI 上需要检出兄弟仓（iBLOC/encephalon）—— 见 .github/workflows/unwired-gates.yml');
     process.exit(2);
   }
@@ -1956,7 +1956,7 @@ function selfTest() {
   check('Dart：查询串去掉', dartSites.every((s) => s.path.indexOf('?') < 0));
 
   // ⚠️ 2026-11-03：钉住「**PATCH** 也抽得出」——
-  // 端脑的「改单个叶区配置」走的是 PATCH
+  // 大脑的「改单个叶区配置」走的是 PATCH
   // （`PATCH /api/encephalon/agents/{name}/config`）
   // ⇒ ⇒ 抽取器不认 PATCH ⇒ ⇒ 那个调用点**凭空消失**
   // ⇒ ⇒ 表看起来像「客户端没改」⇒ ⇒ 闸说「全对」而其实**看不见它**。
@@ -2023,7 +2023,7 @@ function selfTest() {
   check('TS 包裹：包裹体里的 fetch 不造伪调用点', !wrapSites.some((s) => s.path === '/hippocampus/{param}'));
   check('TS 包裹：不凭空造调用点（恰好三条）', wrapSites.length === 3);
 
-  // ⚠️ 2026-11-29：钉住「裸 `_http.*` 也抽得出」——移动端端脑客户端直接
+  // ⚠️ 2026-11-29：钉住「裸 `_http.*` 也抽得出」——移动端大脑客户端直接
   // `_http.get(url, headers: …)` 发（不走 json 包装）；`_http.send(req)`
   // （整 Request 先组装好）认不了 ⇒ ⇒ 钉住「不凭空造」。
   const rawDartSnippet = [
@@ -2147,7 +2147,7 @@ function selfTest() {
   check('TS 查询尾巴：拼接不造出带 query 的假路径', querySites.some((s) => s.path === '/api/tasks') && !querySites.some((s) => s.path.indexOf('?') >= 0));
 
   // ⚠️ 2026-11-29（另刀）：**可达**这一格 —— 桌面端确有「这一发打的是外部域」的调用点
-  //（下载镜像 huggingface.co／天气 API）。它们不在端脑／海马体／neuron 三面账内，
+  //（下载镜像 huggingface.co／天气 API）。它们不在大脑／海马体／neuron 三面账内，
   // ⇒ ⇒ 造一条假登记比看不见更坏；判据＝**如实报告**，不登记、不阻断。
   const extSnippet = [
     "const MIRROR = 'https://hf-mirror.com';",
@@ -2343,7 +2343,7 @@ function selfTest() {
     rustSites.filter((s) => s.path === '/models/providers/{param}').length === 2);
   check('Rust：HashMap 的 `map.get("key")` 不是请求（接收者必须是真客户端）',
     rustSites.every((s) => s.path.startsWith('/models')) && !rustSites.some((s) => s.path === 'key'));
-  check('Rust：#[cfg(test)] 区里的假端脑调用不进分母（测试区按区间判，isTestClientFile 对 Rust 失效）',
+  check('Rust：#[cfg(test)] 区里的假大脑调用不进分母（测试区按区间判，isTestClientFile 对 Rust 失效）',
     rustExt.some((e) => e.indexOf('#[cfg(test)]') >= 0) && !rustSites.some((s) => s.path === '/shadow/v1/identity'));
 
   // 「找**第一个**同名绑定」会把后一次 GET 记成前一条路径 ⇒ 表里登记一条
@@ -2564,7 +2564,7 @@ if (opts.selfTest) {
 
   const universes = buildUniverses(opts);
   if (universes.encephalon.size === 0) {
-    console.error('在 ' + opts.source + ' 里解析出 0 条端脑路由 —— 解析器坏了，不是「全对」。');
+    console.error('在 ' + opts.source + ' 里解析出 0 条大脑路由 —— 解析器坏了，不是「全对」。');
     process.exit(2);
   }
 
@@ -2673,7 +2673,7 @@ if (opts.selfTest) {
   console.log('对照表：' + MAP_PATH);
   console.log('  ' + rows.length + ' 条登记 · ' + byStatus.aligned + ' aligned / ' + byStatus.outer + ' outer / ' + byStatus.differs + ' differs / ' + byStatus.missing + ' missing');
   console.log('客户端侧：' + files.length + ' 个文件 · ' + totalSites + ' 个调用点');
-  console.log('服务端侧：端脑面 ' + universes.encephalon.size + ' 条（含大脑注册 ' + (universes.brain ? universes.brain.size : 0) + ' 条） · hippocampus ' + universes.hippocampus.size + ' 条 · neuron ' + universes.neuron.size + ' 条');
+  console.log('服务端侧：脑面 ' + universes.encephalon.size + ' 条（含大脑注册 ' + (universes.brain ? universes.brain.size : 0) + ' 条） · hippocampus ' + universes.hippocampus.size + ' 条 · neuron ' + universes.neuron.size + ' 条');
   // ⚠️ 2026-11-29（另刀）：「端脑面」不等于「端脑仓」——**大脑（encephalon）自己**
   // 也注册路由（/model/defaults 等），只解析端脑仓 ⇒ 那几条调用点被判 missing
   // ⇒ ⇒ 假缺口。大脑仓不在位时**自喊**，不装绿（与「判不了要自喊」同族）。
@@ -2685,7 +2685,7 @@ if (opts.selfTest) {
   if (unregistered.length) { console.log(''); console.log('❌ 客户端有调用点、但表里没登记：'); for (const p of unregistered) console.log('  ' + p); problems.push('unregistered'); }
   if (stale.length) { console.log(''); console.log('❌ 表里的行客户端已经不打它了（表不许过期）：'); for (const p of stale) console.log('  ' + p); problems.push('stale'); }
   if (wrongServer.length) { console.log(''); console.log('❌ 表里说服务端有、但服务端实际没有：'); for (const p of wrongServer) console.log('  ' + p); problems.push('wrong-server'); }
-  if (lying.length) { console.log(''); console.log('❌ 表说「端脑没有」、但端脑其实有同路径的路由（表说谎了）：'); for (const p of lying) console.log('  ' + p); problems.push('lying'); }
+  if (lying.length) { console.log(''); console.log('❌ 表说「大脑没有」、但大脑其实有同路径的路由（表说谎了）：'); for (const p of lying) console.log('  ' + p); problems.push('lying'); }
   if (gapLive.length || gapDead.length || gapTestOnly.length || gapUnknown.length) {
     console.log('');
     console.log('⚠️ ' + (gapLive.length + gapDead.length + gapTestOnly.length + gapUnknown.length) +
@@ -2716,7 +2716,7 @@ if (opts.selfTest) {
     }
   }
   // ⚠️ 2026-11-29（另刀）：「外部域那一发」必须**说出来**，不能静默 ——
-  // 不登记是对的（三面账只记端脑／海马体／neuron），但「不登记」与「不报告」
+  // 不登记是对的（三面账只记大脑／海马体／neuron），但「不登记」与「不报告」
   // 在日志里长得一模一样 ⇒ ⇒ 尺子的视野边界要写在读数里（与「判不了要自喊」同族）。
   if (externalSites.length) {
     console.log('');

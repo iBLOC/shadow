@@ -1,16 +1,16 @@
 /**
- * 端脑「实际路由表」的抽取 —— 一处实现，多处调用。
+ * 大脑「实际路由表」的抽取 —— 一处实现，多处调用。
  *
  * ## 为什么抽出来
  *
- * 「端脑面上有哪些路由」这个事实**只有一个出处**：解析端脑**真正 merge 进
+ * 「脑面上有哪些路由」这个事实**只有一个出处**：解析大脑**真正 merge 进
  * router** 的那批 .rs 文件（src/api/mod.rs 里 .merge(x::router…) 那一串）
  * ＋ src/flow/api/ 下的文件。
  *
  * ⚠️ **不是** src/api 下的全部文件 —— 有一批模块压根没被 merge（它们的
  * 路由不存在）⇒ 拿它们当「漏了」是假阳性。
  *
- * ⚠️ **解析必须跨行**：端脑里不少写法是
+ * ⚠️ **解析必须跨行**：大脑里不少写法是
  *
  *     .route(
  *         "/api/encephalon/providers",
@@ -22,8 +22,8 @@
  *
  * ## 谁在用
  *
- * - scripts/check-door-policy.mjs —— 门型表完整性（端脑路由 ↔ 门型表）
- * - scripts/check-client-endpoint-map.mjs —— 客户端调用点 ↔ 端脑路由
+ * - scripts/check-door-policy.mjs —— 门型表完整性（大脑路由 ↔ 门型表）
+ * - scripts/check-client-endpoint-map.mjs —— 客户端调用点 ↔ 大脑路由
  *
  * ⚠️ scripts/check-endpoint-matrix.mjs **故意不共用**：它抽的是 src/api 下的
  * **全部** .rs（判定表要覆盖 host 端才有的路由）⇒ 谓词不同 ⇒ 强行合并会把
@@ -70,7 +70,7 @@ export function routesInText(text, file = '<memory>') {
     // ⚠️ 若从路径字符串末尾开始，链式写法（get(h).post(h2)）的**第二个方法**
     // ⚠️ 会落在 span 之外 ⇒ ⇒ 那条路由只被记成 GET ⇒ ⇒ 它的 POST 变体
     // ⚠️ 在门型表里没人查 ⇒ ⇒ 「新增路由默认关」在链式写法上是**漏的**。
-    // （2026-11-01 实测：海马体 /api/tasks 的 POST 因此消失；端脑路由数
+    // （2026-11-01 实测：海马体 /api/tasks 的 POST 因此消失；大脑路由数
     //   126 是**少算**的。）
     let i = m.index + '.route'.length;
     let depth = 0;
@@ -96,7 +96,7 @@ export function routesInText(text, file = '<memory>') {
   return out;
 }
 
-/** 端脑面上**实际存在**的路由（路径 + 方法 + 出处文件）。 */
+/** 脑面上**实际存在**的路由（路径 + 方法 + 出处文件）。 */
 export function surfaceRoutes(sourceRoot) {
   const out = [];
   for (const mod of mergedModules(sourceRoot)) {

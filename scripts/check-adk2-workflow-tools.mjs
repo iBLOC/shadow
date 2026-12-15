@@ -13,22 +13,22 @@
  * 那天的答案：**❶ 引擎侧基本到位，节点侧只装配了三分之一；❷ 一个都没转化。**
  *
  * ⚠️ 2026-11-26 实施 **P0①**（工具进工作流）之后：**❷ 变了** ——
- *   「tool」节点现在走端脑自己的工具注册表
+ *   「tool」节点现在走大脑自己的工具注册表
  *   （同一批 provider ＋ 同一道策略门）⇒ ⇒ 两个世界合上了第一格。
  *   这一刀把尺子也一起更新了（**债销了 ⇒ ⇒ 基线变 ⇒ ⇒ 判据不许再让它回去**）。
  *
  * ## 十二条阻断不变量（今天绿 ⇒ ⇒ 以后必须一直绿）
  *
- *   B1 端脑 flow 的编译面**必须**是 ADK 2.0 引擎
+ *   B1 大脑 flow 的编译面**必须**是 ADK 2.0 引擎
  *      （synapse::adk::workflow::engine），且**不许**退回旧 BSP 图引擎
  *      （compose::graph / compose::runnable）。
  *   B2 synapse 引擎**必须**保留 ToolNode
  *      —— ADK 2.0「工具即节点」那一族的**承载体**（删了 ⇒ ⇒ 那一族没有落点）。
- *   B3 端脑 flow schema **必须**保留 tool 节点种类
+ *   B3 大脑 flow schema **必须**保留 tool 节点种类
  *      —— 那一格**不许悄悄删**（删了 ⇒ ⇒ 欠账从视野里消失）。
- *   B4 端脑工具注册表**必须**保留可枚举入口 list_all
+ *   B4 大脑工具注册表**必须**保留可枚举入口 list_all
  *      —— 「工具清单」的**单一真相源**（没了 ⇒ ⇒ 没人说得清有哪些工具）。
- *   B5 **tool 节点必须经端脑工具注册表派发**（2026-11-26 新加）
+ *   B5 **tool 节点必须经大脑工具注册表派发**（2026-11-26 新加）
  *      —— 老那条 MCP 适配器（自称 kind=tool、直接 HTTP 回去）就是一条
  *      **绕开注册表、也绕开策略门**的旁门 ⇒ ⇒ 它不许复活。
  *   B6 **配置不许住在 payload 里**（2026-11-26 第二刀新加）
@@ -37,7 +37,7 @@
  *      ⇒ ⇒ 不许再从「上一格递下来的那个 JSON」里按名字抠
  *      ⇒ ⇒ 否则「图上写的」与「跑出来的」可以是两个东西。
  *   B7 **canonical 住在服务端**（2026-11-27 第三刀新加）
- *      —— 节点种类的清单由端脑导出（GET /api/flows/schema）
+ *      —— 节点种类的清单由大脑导出（GET /api/flows/schema）
  *      ⇒ ⇒ 客户端不许另抄一份 ⇒ ⇒ 真相源只有一处。
  *   B8 **kind 名只有一套口径**（2026-11-27 第三刀新加）
  *      —— 线上那个 tag（serde 认的）== as_str 说的
@@ -54,7 +54,7 @@
  *      ⇒ ⇒ 工具链那条路**同口径**（不许「带不带工具」决定上限生不生效）。
  *   B11 **对面那一格不许停在「送到」**（2026-11-27 第五刀新加）
  *      —— 远端叶区那一侧必须有**一个**读法（wire 层 ＋ 技能层）
- *      ⇒ ⇒ 否则端脑送过去了、对面读不到 ⇒ ⇒ 那一格是「送到」不是「生效」。
+ *      ⇒ ⇒ 否则大脑送过去了、对面读不到 ⇒ ⇒ 那一格是「送到」不是「生效」。
  *   B12 **对面那一格必须真进对面的 LLM 请求体**（2026-11-27 第六刀新加）
  *      —— 「读得到」与「真消费」分成**两格**：wire 有读法 ≠ 对面用得上
  *      ⇒ ⇒ A2A 入口用唯一读法（synapse::a2a::protocol）取出上限
@@ -77,17 +77,17 @@
  *   F4 桌面端 Studio 的节点种类集合（今天 5 种）
  *   F5 ADK 2.0 ToolNode 的构造点（今天 **0** ⇒ ⇒ 没人造它）
  *   F6 UnknownTool 的构造点（**下限 1** ⇒ ⇒ 债已销，不许回退）
- *   F7 flow 面对端脑工具注册表的引用（**下限 1** ⇒ ⇒ 债已销，不许回退）
+ *   F7 flow 面对大脑工具注册表的引用（**下限 1** ⇒ ⇒ 债已销，不许回退）
  *   F8 **带配置节点的参数逐格生效**（2026-11-26 第二刀新加）
  *      —— 每一格参数都必须真的被读到（params.<字段>）
  *      ⇒ ⇒ 「声明了但没人读」那一族不许悄悄回来。
  *      ⚠️ llm 那一族由 **F2** 量 ⇒ ⇒ 本条管另外七种。
  *   F9 **客户端只画「可达」的**（2026-11-27 第四刀新加）
  *      —— 目录说了「可达」⇒ ⇒ 客户端就得**照着画可达的**
- *      ⇒ ⇒ 不画可达的 ＝ 用户画不出端脑支持的那种
+ *      ⇒ ⇒ 不画可达的 ＝ 用户画不出大脑支持的那种
  *      ⇒ ⇒ 画了不可达的 ＝ 用户画出一个必定编不出来的东西
  *   F10 **数字链不许把三值压成两值：「没填」≠「填 0」**（2026-11-29 㤢⑲ 新加）
- *      —— 端脑那侧 ⟪timeout_ms: Option<u64>⟫ 是**三值**（缺席/0/其它）
+ *      —— 大脑那侧 ⟪timeout_ms: Option<u64>⟫ 是**三值**（缺席/0/其它）
  *      ⇒ ⇒ 0 是合法值不是哨兵（⟪build.rs⟫ 把 JSON 0 读成 Some(0) ⇒ ⇒ 立即超时）
  *      ⇒ ⇒ 可选数字**不许预填**；空串 ⇒ 「没填」；清空 ⇒ **删键**
  *      ⇒ ⇒ ⟪out[name]=undefined⟫ 键仍存在 ⇒ ⇒ 服务端仍读到「那一格存在」
@@ -157,7 +157,7 @@ export const BASELINE = {
   /** llm 节点声明了、但适配器**没读**的参数（**下限 0** ⇒ ⇒ 债已销）。 */
   llmDropped: [],
   // ⚠️ **桌面端 Studio 的 kind 清单不再钉在这里**（2026-11-27 第三刀）：
-  //   那一格改成**从端脑读**（GET /api/flows/schema）⇒ ⇒ 客户端不再有清单
+  //   那一格改成**从大脑读**（GET /api/flows/schema）⇒ ⇒ 客户端不再有清单
   //   ⇒ ⇒ 这里钉它就是钉一份**已经不存在的东西** ⇒ ⇒ 删掉（改由 F4 的负控盯）。
   /** 内置工具面的四个名字（缺一个就是工具面缩水了）。 */
   toolFaces: ['mcp:', 'wasm:', 'web_fetch', 'web_read'],
@@ -480,10 +480,10 @@ export function evaluate(sources) {
     }
   }
 
-  // ── B5：tool 节点必须经端脑工具注册表派发（不许有旁门）──────────────
+  // ── B5：tool 节点必须经大脑工具注册表派发（不许有旁门）──────────────
   //
   // ⚠️ **这一条是 2026-11-26 新加的**：老那条 MCP 适配器自称 kind=tool，
-  //   却直接 HTTP 回端脑调 MCP 服务器 ⇒ ⇒ **绕开了注册表**
+  //   却直接 HTTP 回大脑调 MCP 服务器 ⇒ ⇒ **绕开了注册表**
   //   ⇒ ⇒ 也**绕开了那道策略门**（user_only／destructive 两格）。
   //   现在 tool 节点走注册表 ⇒ ⇒ 那一族仍然可达，但**多了门**。
   const adapterKinds = parseAdapterKinds(adapters);
@@ -551,11 +551,11 @@ export function evaluate(sources) {
     //   ⇒ ⇒ 一个叫 schema_catalog_removed 的函数照样骗过它 ⇒ ⇒ 钉带括号的。
     if (hits(telCatalog, 'pub fn schema_catalog()') === 0) {
       add('B7', 'encephalon/src/flow/schema/catalog.rs',
-        '端脑**没有**导出节点目录（schema_catalog）⇒ ⇒ 客户端只能自己抄 ⇒ ⇒ 真相源裂成两半');
+        '大脑**没有**导出节点目录（schema_catalog）⇒ ⇒ 客户端只能自己抄 ⇒ ⇒ 真相源裂成两半');
     }
     if (hits(telFlowApi, '/api/flows/schema') === 0) {
       add('B7', 'encephalon/src/flow/api/mod.rs',
-        '端脑**没有**那条目录路由（GET /api/flows/schema）⇒ ⇒ 客户端取不到权威清单');
+        '大脑**没有**那条目录路由（GET /api/flows/schema）⇒ ⇒ 客户端取不到权威清单');
     }
     // ⚠️ **目录是手写的**（Rust 没有反射）⇒ ⇒ 它的防漂判据不许被删
     if (hits(telCatalog, 'every_kind_matches_the_real_serde_shape') === 0
@@ -615,7 +615,7 @@ export function evaluate(sources) {
   // ── B9：目录不许承诺它做不到的事（2026-11-27 第四刀新加）────────────
   //
   // ⚠️ **为什么单列一条**：第三刀让客户端**照着目录画** ⇒ ⇒ 目录里那一种
-  //   画出来必定跑不了（plugin：端脑没有插件面 ⇒ ⇒ 整个生态查无承载体）
+  //   画出来必定跑不了（plugin：大脑没有插件面 ⇒ ⇒ 整个生态查无承载体）
   //   ⇒ ⇒ 「照着画」＝「照着画一个跑不了的东西」。
   //   ⇒ ⇒ 「在册」（wire schema 收）与「可达」（真能跑）必须分成**两格**。
   //
@@ -681,13 +681,13 @@ export function evaluate(sources) {
     // ❷ 那一格必须**真被读**，而且读的是**唯一读法**（钉到调用点，不是定义）。
     //
     // ⚠️ **词元收紧到「对面那一份」的完全限定路径**（2026-12-03 第十一刀）：
-    //   原来只钉 `extract_max_tokens(&message)` ⇒ ⇒ 端脑**自抄**一份同名
+    //   原来只钉 `extract_max_tokens(&message)` ⇒ ⇒ 大脑**自抄**一份同名
     //   函数照样命中 ⇒ ⇒ 这道闸反过来**钉死了那份复制**
     //   ⇒ ⇒ 现在钉的是「用的是唯一读法」那一步。
     if (hits(telLobesCode, 'synapse::a2a::protocol::extract_max_tokens(&message)') === 0) {
       add('B10', 'encephalon/src/lobes/mod.rs',
         '上限那一格**没人读**，或读的不是**唯一读法**'
-          + '（端脑必须调 synapse::a2a::protocol::extract_max_tokens）'
+          + '（大脑必须调 synapse::a2a::protocol::extract_max_tokens）'
           + '⇒ ⇒ 自抄一份 ⇒ ⇒ 两份口径迟早漂 ⇒ ⇒ 那一格停在「声明」');
     }
     // ❸ 工具链那条路**同口径**（否则「带不带工具」决定上限生不生效）。
@@ -705,12 +705,12 @@ export function evaluate(sources) {
   // ── B11：对面那一格不许停在「送到」（2026-11-27 第五刀新加）─────────
   //
   // ⚠️ **这一条量的是「对面读得到」，**不是**「对面生效」**
-  //   ⇒ ⇒ 对面用不用是**对面部署**的事（承载体在部署仓，不在端脑这一刀）
+  //   ⇒ ⇒ 对面用不用是**对面部署**的事（承载体在部署仓，不在大脑这一刀）
   //   ⇒ ⇒ 不许把这一条说成「远端形态已生效」。
   {
     if (hits(synA2aServer, 'pub fn extract_max_tokens(body: &Value)') === 0) {
       add('B11', 'synapse/src/lobe/a2a_server.rs',
-        '对面**没有**读这一格的办法（extract_max_tokens）⇒ ⇒ 端脑送过去了、对面读不到'
+        '对面**没有**读这一格的办法（extract_max_tokens）⇒ ⇒ 大脑送过去了、对面读不到'
           + ' ⇒ ⇒ 那一格停在「送到」');
     }
     if (hits(synStatelessSkill, 'fn max_tokens(&self) -> Option<u32>') === 0) {
@@ -836,9 +836,9 @@ export function evaluate(sources) {
     }
     // ⓫ **不许自抄读法**：四仓整棵 src 树里不许出现 protocol 那一份（唯一读法在 synapse）。
     //
-    // ⚠️ **端脑那棵树原来漏了**（2026-12-03 第十一刀）：扫面只有
-    //   temporal／parietal／occipital ⇒ ⇒ 端脑**自抄**一份上限读法
-    //   **没人量** ⇒ ⇒ 盲区（而端脑恰恰就是自抄过的那一棵）。
+    // ⚠️ **大脑那棵树原来漏了**（2026-12-03 第十一刀）：扫面只有
+    //   temporal／parietal／occipital ⇒ ⇒ 大脑**自抄**一份上限读法
+    //   **没人量** ⇒ ⇒ 盲区（而大脑恰恰就是自抄过的那一棵）。
     //
     // ⚠️ **词元钉到「定义那一步」**（不是调用点）⇒ ⇒ 限定路径的调用
     //   （`synapse::a2a::protocol::extract_max_tokens(&message)`）
@@ -879,11 +879,11 @@ export function evaluate(sources) {
     }
   }
 
-  // ── F4：作者面与端脑**同源**（2026-11-27 第三刀改写）────────────────
+  // ── F4：作者面与大脑**同源**（2026-11-27 第三刀改写）────────────────
   //
   // ⚠️ **这一条原来是「快照」**：Studio 的 kind 集合 == 5 种 parietal
   //   ⇒ ⇒ 那一格钉的是「桌面端抄了一份错的清单」这个**缺陷**
-  //   ⇒ ⇒ 第三刀把 canonical 端脑 ⇒ ⇒ 客户端**不再有清单**
+  //   ⇒ ⇒ 第三刀把 canonical 大脑 ⇒ ⇒ 客户端**不再有清单**
   //   ⇒ ⇒ 快照位删掉 ⇒ ⇒ 改成三条**正控** ＋ 一条**负控**。
   {
     const studioCode = stripComments(desktopStudio);
@@ -891,11 +891,11 @@ export function evaluate(sources) {
     //   ⇒ ⇒ 一个叫 getFlowSchemaX 的方法照样骗过它 ⇒ ⇒ 钉「对象.方法(」这一段。
     if (hits(studioCode, 'encephalonClient.getFlowSchema(') === 0) {
       add('F4', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
-        'Studio **没有**从端脑取节点目录（encephalonClient.getFlowSchema）⇒ ⇒ 客户端又自己抄了一份 ⇒ ⇒ 真相源裂成两半');
+        'Studio **没有**从大脑取节点目录（encephalonClient.getFlowSchema）⇒ ⇒ 客户端又自己抄了一份 ⇒ ⇒ 真相源裂成两半');
     }
     if (hits(studioCode, 'encephalonClient.createFlow(') === 0) {
       add('F4', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
-        'Studio **没有**把图存到端脑（encephalonClient.createFlow ⇒ POST /api/flows）⇒ ⇒ 作者面只落 localStorage ⇒ ⇒ 真图从来没进过端脑');
+        'Studio **没有**把图存到大脑（encephalonClient.createFlow ⇒ POST /api/flows）⇒ ⇒ 作者面只落 localStorage ⇒ ⇒ 真图从来没进过大脑');
     }
     if (hits(studioCode, 'encephalonClient.runFlow(') === 0) {
       add('F4', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
@@ -949,14 +949,14 @@ export function evaluate(sources) {
     }
   }
 
-  // ── F7：flow 面对端脑工具注册表的引用（**下限 1**）────────────────
+  // ── F7：flow 面对大脑工具注册表的引用（**下限 1**）────────────────
   //
   // ⚠️ 同上：债销了（tool 节点走注册表）⇒ ⇒ 从「快照 0」翻成「下限 1」。
   {
     const refs = countTree(telFlowTree, 'ToolRegistry') + countTree(telFlowTree, 'tool_registry');
     if (refs < 1) {
       add('F7', 'encephalon/src/flow/',
-        'flow 面**不再**引用端脑工具注册表（refs=' + refs + '，下限 1）'
+        'flow 面**不再**引用大脑工具注册表（refs=' + refs + '，下限 1）'
         + '⇒ ⇒ 工具面又跟工作流面分家了（两个世界）');
     }
   }
@@ -992,7 +992,7 @@ export function evaluate(sources) {
   // ── F9：客户端**只画可达的**那一族（2026-11-27 第四刀新加）──────────
   //
   // ⚠️ **为什么单列一条**：目录说了「可达」⇒ ⇒ 客户端得**照着画**
-  //   ⇒ ⇒ 不画可达的 ＝ 用户画不出端脑支持的那种；
+  //   ⇒ ⇒ 不画可达的 ＝ 用户画不出大脑支持的那种；
   //   ⇒ ⇒ 画了不可达的 ＝ 用户画出一个**必定编不出来**的东西。
   {
     const studioCode = stripComments(desktopStudio);
@@ -1000,7 +1000,7 @@ export function evaluate(sources) {
     //   （类型声明里也有这个词）⇒ ⇒ 钉**比较表达式**本身。
     if (hits(studioCode, 'available !== false') === 0) {
       add('F9', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
-        'Studio **没有**按「可达」过滤节点种类 ⇒ ⇒ 要么画不出端脑支持的那种，要么画出端脑已经退役的那种');
+        'Studio **没有**按「可达」过滤节点种类 ⇒ ⇒ 要么画不出大脑支持的那种，要么画出大脑已经退役的那种');
     }
     // ⚠️ **词元要钉到「那个接口」那一步**（2026-11-27 真跑自曝）：整份文件里
     //   搜 'available: boolean' ⇒ ⇒ **另一个接口**（模型目录）也有同名字段
@@ -1009,13 +1009,13 @@ export function evaluate(sources) {
     const kindSpec = segmentBetween(desktopClient, 'export interface FlowKindSpec', '\n}');
     if (hits(kindSpec, 'available: boolean') === 0) {
       add('F9', 'shadow-desktop/src/lib/encephalonClient.ts',
-        '客户端的 FlowKindSpec **没有**「可达」那一格 ⇒ ⇒ 客户端看不见端脑的判断');
+        '客户端的 FlowKindSpec **没有**「可达」那一格 ⇒ ⇒ 客户端看不见大脑的判断');
     }
   }
 
   // ── F10：数字链「没填」≠「填 0」（2026-11-29 㤢⑲ 新加）──────────────
   //
-  // ⚠️ **为什么单列一条**：端脑那侧 ⟪timeout_ms: Option<u64>⟫ 是**三值**
+  // ⚠️ **为什么单列一条**：大脑那侧 ⟪timeout_ms: Option<u64>⟫ 是**三值**
   //   （缺席/0/其它）⇒ ⇒ 0 是**合法值**不是哨兵
   //   （⟪build.rs⟫ 的 ⟪.and_then(|v| v.as_u64())⟫ 把 JSON 里的 0 读成 Some(0)
   //   ⇒ ⇒ 每次派发**立即超时**，而图上「存成功了」——失败长得像成功）。
@@ -1026,7 +1026,7 @@ export function evaluate(sources) {
     // ❶ 可选数字**不预填** —— 只有必填才填 0 让键存在。
     if (hits(studioCode, 'if (p.required) out[p.name] = 0') === 0) {
       add('F10', 'shadow-desktop/src/pages/WorkflowStudioPage.tsx',
-        'Studio **把可选数字预填成 0** ⇒ ⇒ 「没填」被说成「填了 0」 ⇒ ⇒ 端脑读 Some(0) ⇒ ⇒ 立即超时');
+        'Studio **把可选数字预填成 0** ⇒ ⇒ 「没填」被说成「填了 0」 ⇒ ⇒ 大脑读 Some(0) ⇒ ⇒ 立即超时');
     }
     // ❷ 空串 ⇒ 「没填」那一格（undefined），不是 0。
     if (hits(studioCode, "if (text.trim() === '') return undefined") === 0) {
@@ -1244,7 +1244,7 @@ export function readSources() {
   sources.parietalTree = collectTree(join(repoBase('parietal'), 'src'));
   sources.occipitalTree = collectTree(join(repoBase('occipital'), 'src'));
   if (Object.keys(sources.synTree).length === 0) missing.push('synapse/src/（零引用判定需要整棵树）');
-  // ⚠️ **端脑那棵树也是零引用判据的扫面**（2026-12-03 第十一刀）⇒ ⇒
+  // ⚠️ **大脑那棵树也是零引用判据的扫面**（2026-12-03 第十一刀）⇒ ⇒
   //   它读不到 ⇒ ⇒ 那条判据**恒绿** ⇒ ⇒ 必须自己说「判不了」（退出码 2）。
   if (Object.keys(sources.telTree).length === 0) missing.push('encephalon/src/（零引用判定需要整棵树）');
   if (Object.keys(sources.telFlowTree).length === 0) missing.push('encephalon/src/flow/（零引用判定需要整棵树）');
@@ -1268,7 +1268,7 @@ export function retiredFixture(kinds) {
   //   退役名单解析成空 ⇒ ⇒ 干净夹具假红）。
   const lines = ['pub const RETIRED_KINDS: &[(&str, &str)] = &[('];
   for (const k of kinds) lines.push('    "' + k + '",');
-  lines.push('    "端脑没有插件面 ⇒ 整个生态查无此承载体 ⇒ 这一种明确退役",');
+  lines.push('    "大脑没有插件面 ⇒ 整个生态查无此承载体 ⇒ 这一种明确退役",');
   lines.push(')];');
   return lines.join(NL);
 }
@@ -1434,8 +1434,8 @@ export function goodFixtures() {
     '//! 墓碑 —— 这个适配器被 adapter/tool.rs 取代了。',
     '//! 它以前自称 kind="tool"，却直接 HTTP 回去 ⇒ ⇒ 绕开注册表与策略门。',
   ].join(NL);
-  // ⚠️ **端脑 lobes 那份夹具**（2026-12-03 第十一刀）——「与真文件同形状」：
-  //   端脑**不再**自抄一份上限读法 ⇒ ⇒ 调用点用**完全限定路径**
+  // ⚠️ **大脑 lobes 那份夹具**（2026-12-03 第十一刀）——「与真文件同形状」：
+  //   大脑**不再**自抄一份上限读法 ⇒ ⇒ 调用点用**完全限定路径**
   //   ⇒ ⇒ 闸的 B10 ❷ 钉的就是那一步。
   const telLobesFixture = [
     'pub(crate) async fn call_llm_with_token(',
@@ -1601,13 +1601,13 @@ export function goodFixtures() {
     synTree: { 'adk/workflow/node.rs': 'pub struct ToolNode {}' },
     telTree: {
       'flow/adapter/tool.rs': 'Err(FlowValidationError::UnknownTool { tool_name: name })',
-      // ⚠️ **端脑那棵树里也有 lobes 那个文件**（2026-12-03 第十一刀）
+      // ⚠️ **大脑那棵树里也有 lobes 那个文件**（2026-12-03 第十一刀）
       //   ⇒ ⇒ 「自抄一份」这种坏法**可能落在那里** ⇒ ⇒ 夹具要同形状。
       'lobes/mod.rs': telLobesFixture,
     },
     telFlowTree: { 'adapter/tool.rs': 'use crate::tools::ToolRegistry;' },
     telAdapters: adapters,
-    // ⚠️ **canonical 形态**：kind 清单**不在客户端** ⇒ ⇒ 客户端只读端脑那份。
+    // ⚠️ **canonical 形态**：kind 清单**不在客户端** ⇒ ⇒ 客户端只读大脑那份。
     desktopStudio: [
       'const schema = await encephalonClient.getFlowSchema();',
       'await encephalonClient.createFlow(def);',
@@ -1817,7 +1817,7 @@ export function selfTest() {
       rule: 'B6',
     },
     {
-      name: 'M-B7a 端脑不再导出节点目录',
+      name: 'M-B7a 大脑不再导出节点目录',
       key: 'telCatalog',
       text: good.telCatalog.replace('pub fn schema_catalog', 'pub fn schema_catalog_removed'),
       rule: 'B7',
@@ -1878,7 +1878,7 @@ export function selfTest() {
       rule: 'B10',
     },
     {
-      name: 'M-B10d 端脑不走唯一读法（自己那份 / 别的路径）',
+      name: 'M-B10d 大脑不走唯一读法（自己那份 / 别的路径）',
       key: 'telLobes',
       text: good.telLobes.replace(
         'synapse::a2a::protocol::extract_max_tokens(&message)',
@@ -1989,13 +1989,13 @@ export function selfTest() {
       rule: 'F3',
     },
     {
-      name: 'M-F4a Studio 不从端脑取目录了',
+      name: 'M-F4a Studio 不从大脑取目录了',
       key: 'desktopStudio',
       text: good.desktopStudio.replace('getFlowSchema', 'getFlowSchemaX'),
       rule: 'F4',
     },
     {
-      name: 'M-F4b Studio 不把图存到端脑了',
+      name: 'M-F4b Studio 不把图存到大脑了',
       key: 'desktopStudio',
       text: good.desktopStudio.replace('createFlow', 'createFlowX'),
       rule: 'F4',
@@ -2035,7 +2035,7 @@ export function selfTest() {
       rule: 'F6',
     },
     {
-      name: 'M-F7 flow 面不再引用端脑工具注册表',
+      name: 'M-F7 flow 面不再引用大脑工具注册表',
       key: 'telFlowTree',
       text: { 'adapter/tool.rs': 'use crate::flow::runtime;' },
       rule: 'F7',
@@ -2272,7 +2272,7 @@ export function selfTest() {
       rule: 'B13',
     },
     {
-      name: 'M-B13m 端脑又自抄了一份上限读法（它恰恰是自抄过的那一棵）',
+      name: 'M-B13m 大脑又自抄了一份上限读法（它恰恰是自抄过的那一棵）',
       key: 'telTree',
       text: {
         ...(good.telTree || {}),

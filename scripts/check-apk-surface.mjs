@@ -12,7 +12,7 @@
  *
  * ⚠️ 2026-10-31 真机上两份都撞到了：装上去的 APK **是用
  * `--target=integration_test/…` 编的测试壳** ⇒ 启动后**纯白屏**；
- * 而它 arm64 里那份 `.so` 缺 `nativeSetAdminToken` ⇒ admin token 送不到端脑
+ * 而它 arm64 里那份 `.so` 缺 `nativeSetAdminToken` ⇒ admin token 送不到大脑
  * ⇒ 手机上的 admin 面**仍然是敞开的**（而 App 完全正常、零报错）。
  *
  * ⇒ **装机之前**应当能一眼看出这两件事。
@@ -22,8 +22,8 @@
  *   1. **入口是不是正牌 App**：`assets/flutter_assets/kernel_blob.bin` 里
  *      若含 `IntegrationTestWidgetsFlutterBinding` / `package:integration_test`
  *      ⇒ 这是**集成测试壳** ⇒ **当 App 手动启动会白屏**（入口在等测试驱动）。
- *      ⚠️ 但**测试壳在测试驱动下是能起端脑的**（测试入口不走 `main.dart`，
- *      直接走 MethodChannel）⇒ ⇒ 端脑面的真机复验**在测试壳上成立**。
+ *      ⚠️ 但**测试壳在测试驱动下是能起大脑的**（测试入口不走 `main.dart`，
+ *      直接走 MethodChannel）⇒ ⇒ 脑面的真机复验**在测试壳上成立**。
  *      ⇒ 所以「是不是测试壳」不是缺陷，「**把测试壳当 App 装**」才是 ⇒
  *      ⇒ 用 `--expect test-shell` 显式声明用途 ⇒ 那就不判它错。
  *      ⚠️ release APK 没有 `kernel_blob.bin` ⇒ 判不了 ⇒ 报 warning 并说清怎么查。
@@ -40,7 +40,7 @@
  *      ⚠️ 找不到 strip 工具 ⇒ ⇒ **判不了**（warn），**绝不是绿**。
  *   5. **半成品 ABI**：APK **宣称支持**的那些 ABI（= APK 里**所有** ABI 目录）
  *      必须**每一个**都有 `libencephalon.so` ⇒ ⇒ 否则那个 ABI **装得上、
- *      端脑面却整个消失**（Kotlin 把 `UnsatisfiedLinkError` catch 掉 ⇒ ⇒
+ *      脑面却整个消失**（Kotlin 把 `UnsatisfiedLinkError` catch 掉 ⇒ ⇒
  *      **失败长得像成功**）。
  *      ⚠️ **枚举源＝「APK 里所有 ABI 目录」，不是「哪些 ABI 有
  *      `libencephalon.so`」** ⇒ ⇒ 后者会让这一族**永远隐形**（2026-11-11 实测）。
@@ -408,7 +408,7 @@ function runSelfTest() {
     return r.verdict === 'warn' && r.reason === 'no-strip-tool';
   });
 
-  add('ABI 覆盖：宣称 ⊆ 目录 ⊆ 端脑运行时在位 ⇒ ⇒ 绿', () => {
+  add('ABI 覆盖：宣称 ⊆ 目录 ⊆ 大脑运行时在位 ⇒ ⇒ 绿', () => {
     const r = judgeAbiCoverage({
       declaredAbis: ['arm64-v8a'],
       dirAbis: ['arm64-v8a'],
@@ -426,7 +426,7 @@ function runSelfTest() {
     return r.verdict === 'fail' && r.reason === 'declared-without-dir' && r.withoutDir[0] === 'x86_64';
   });
 
-  add('孪生：目录在、端脑运行时**不在** ⇒ ⇒ 红（**装得上、端脑面消失 = 失败长得像成功**）', () => {
+  add('孪生：目录在、大脑运行时**不在** ⇒ ⇒ 红（**装得上、脑面消失 = 失败长得像成功**）', () => {
     const r = judgeAbiCoverage({
       declaredAbis: ['arm64-v8a', 'x86_64'],
       dirAbis: ['arm64-v8a', 'x86_64'],
@@ -439,7 +439,7 @@ function runSelfTest() {
     );
   });
 
-  add('孪生：端脑运行时这一格**读不到**（没编）⇒ ⇒ 判不了（**不是红**：缺输入 ≠ 有问题）', () => {
+  add('孪生：大脑运行时这一格**读不到**（没编）⇒ ⇒ 判不了（**不是红**：缺输入 ≠ 有问题）', () => {
     const r = judgeAbiCoverage({
       declaredAbis: ['arm64-v8a'],
       dirAbis: ['arm64-v8a'],
@@ -490,10 +490,10 @@ const APK = picked && typeof picked === 'object' && picked.path ? picked.path : 
  * ⚠️ 这两种用法**不是一回事**（2026-10-31 真机上分别验过）：
  *   - **测试壳 + 测试驱动**（`flutter test integration_test/…` 或
  *     `flutter run --target=integration_test/…`）⇒ 测试入口**不走 `main.dart`**，
- *     直接走 MethodChannel 起端脑 ⇒ **端脑照样起来、钥匙照样递进去**
- *     ⇒ 端脑面的真机复验**在测试壳上是成立的**；
+ *     直接走 MethodChannel 起大脑 ⇒ **大脑照样起来、钥匙照样递进去**
+ *     ⇒ 脑面的真机复验**在测试壳上是成立的**；
  *   - **测试壳 + 手动启动**（`am start` / 装给用户当 App 用）⇒ 入口在**等测试
- *     驱动** ⇒ 没有驱动 ⇒ **`main()` 根本没跑到起端脑那一步** ⇒ **纯白屏**。
+ *     驱动** ⇒ 没有驱动 ⇒ **`main()` 根本没跑到起大脑那一步** ⇒ **纯白屏**。
  *
  * ⇒ 所以「是不是测试壳」本身**不是缺陷**；缺陷是「**把测试壳当 App 装**」。
  * ⇒ 用 `--expect test-shell` 显式声明用途 ⇒ 那就不判它错。
@@ -733,13 +733,13 @@ const abiOf = (entry) => {
  *
  * ⚠️ **枚举源必须是「宣称」，不能是「已经对了的」**（2026-11-11 真机实测）：
  *   旧版只枚举「哪些 ABI 目录里有 `libencephalon.so`」⇒ ⇒ **半成品 ABI
- *   永远不进那个列表**⇒ ⇒ ⇒ 而「宣称支持、端脑运行时却不在」那一族
- *   （**装得上、端脑面整个消失** ⇒ ⇒ **失败长得像成功**）**于是永远隐形**
+ *   永远不进那个列表**⇒ ⇒ ⇒ 而「宣称支持、大脑运行时却不在」那一族
+ *   （**装得上、脑面整个消失** ⇒ ⇒ **失败长得像成功**）**于是永远隐形**
  *   ⇒ ⇒ 判据的枚举源被它自己要抓的那个洞喂饱了。
  */
 const apkAllAbis = [...new Set(entries.map(abiOf).filter(Boolean))].sort();
 
-/** APK 里带了 `libencephalon.so` 的那些 ABI（端脑运行时**在位**的那几个）。 */
+/** APK 里带了 `libencephalon.so` 的那些 ABI（大脑运行时**在位**的那几个）。 */
 const apkAbis = [
   ...new Set(entries.filter((e) => e.endsWith(`/${SO_NAME}`)).map(abiOf).filter(Boolean)),
 ].sort();
@@ -778,7 +778,7 @@ try {
   } else if (entry.verdict === 'fail') {
     fail(
       '这个 APK 是**集成测试壳**（`IntegrationTestWidgetsFlutterBinding` / `package:integration_test` 在里面）\n' +
-        '    ⇒ **当 App 装会纯白屏**：入口在等测试驱动，`main()` 根本没跑到起端脑那一步。\n' +
+        '    ⇒ **当 App 装会纯白屏**：入口在等测试驱动，`main()` 根本没跑到起大脑那一步。\n' +
         '    ⇒ 修法：重新构建并指定正牌入口 ⇒ flutter build apk --debug --target=lib/main.dart\n' +
         '      （或直接 flutter run —— 它默认就是 lib/main.dart）。\n' +
         '    ⇒ 若这份**就是要当集成测试壳用**，加 `--expect test-shell` 显式声明用途即可。',
@@ -787,7 +787,7 @@ try {
     pass(
       '这是**集成测试壳**，而本次声明的用途就是 `--expect test-shell` ⇒ 不判错。\n' +
         '      ⇒ ⚠️ 它**只能**配 `flutter test integration_test/…`（或 `flutter run --target=integration_test/…`）用；\n' +
-        '        **手动 am start / 装给用户当 App 用 ⇒ 纯白屏**（入口在等测试驱动，main() 没跑到起端脑）。',
+        '        **手动 am start / 装给用户当 App 用 ⇒ 纯白屏**（入口在等测试驱动，main() 没跑到起大脑）。',
     );
   } else {
     pass(`正牌入口（kernel blob 里有 package:shadow_mobile/main.dart）`);
@@ -816,13 +816,13 @@ try {
 
   if (apkAbis.length === 0) {
     fail(
-      `APK 里**一个** ${SO_NAME} 都没有（lib/ 下只有插件自带的库）⇒ 端脑根本没进包 ⇒ 装了也不能用。\n` +
+      `APK 里**一个** ${SO_NAME} 都没有（lib/ 下只有插件自带的库）⇒ 大脑根本没进包 ⇒ 装了也不能用。\n` +
         `    ⇒ 修法：把编好的 .so 放进 shadow-mobile/android/app/src/main/jniLibs/<abi>/ 再重打 APK。`,
     );
   }
 
-  // ⚠️ **半成品 ABI** —— 「宣称支持、端脑运行时却不在」这一族
-  //    （2026-11-11 真机实测：x86_64 设备**装得上**、端脑面**整个消失** ⇒ ⇒
+  // ⚠️ **半成品 ABI** —— 「宣称支持、大脑运行时却不在」这一族
+  //    （2026-11-11 真机实测：x86_64 设备**装得上**、脑面**整个消失** ⇒ ⇒
   //    **失败长得像成功** ⇒ ⇒ 而旧判据因为**枚举源错**，这一族**永远隐形**）。
   //    ⇒ 判据与配置面那道闸**共用同一份实现**（scripts/lib/abi-coverage.mjs）
   //    ⇒ ⇒ 两个闸不会在同一族上分叉。
@@ -862,7 +862,7 @@ try {
         fail(
           `ABI ${abi}：APK 里这份 ${SO_NAME} 缺 ${missing.length} 个 JNI 符号：${missing.join(', ')}\n` +
             `    ⇒ **装到手机上就是这份** ⇒ Kotlin 会把 UnsatisfiedLinkError catch 掉 ⇒ 相关功能**静默失效**\n` +
-            `      （端脑面上锁失效 = 同设备任意 App 能换掉「这台机器是谁」）。\n` +
+            `      （脑面上锁失效 = 同设备任意 App 能换掉「这台机器是谁」）。\n` +
             `    ⇒ 修法：重编 .so（encephalon/scripts/build-android.ps1）→ **重打 APK** → 再查一遍。`,
         );
       } else {

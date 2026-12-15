@@ -10,20 +10,20 @@
  * ⇒ ⇒ **没配就逐字等于今天**。
  *
  * ⚠️ 为什么要有闸：这一刀最容易变成「**失败长得像成功**」的是**那一格**：
- *   · 颞叶配了翻译模型，翻译请求也发到了端脑，回包也 200 ——
+ *   · 颞叶配了翻译模型，翻译请求也发到了大脑，回包也 200 ——
  *   · 但**服务那枚请求的模型，未必是翻译模型**。
- * ⇒ ⇒ 「用了翻译模型」这句话的**承重墙不在颞叶这一格**，而在端脑的
+ * ⇒ ⇒ 「用了翻译模型」这句话的**承重墙不在颞叶这一格**，而在大脑的
  * 「**点名必须点名**」契约（点名一个不存在的模型 ⇒ 404，**不拿别的模型**
- * **顶上**）⇒ ⇒ 端脑哪天把回落改回去，颞叶这一格就变成一句空话
- * ⇒ ⇒ **F7 必须跨仓钉住端脑那一格**。
+ * **顶上**）⇒ ⇒ 大脑哪天把回落改回去，颞叶这一格就变成一句空话
+ * ⇒ ⇒ **F7 必须跨仓钉住大脑那一格**。
  *
  * ## 十条
  *
  *   F1 配置面：翻译模型是**可选**的 ＋ 空白归一（没设 / 设成空白 ⇒ 没有）
  *   F2 判定面：「这是不是一个翻译任务」必须**可判**（中英文两族关键词）
- *   F3 执行面：配了 ⇒ 颞叶**自己**打端脑 `/v1/chat/completions`，
+ *   F3 执行面：配了 ⇒ 颞叶**自己**打大脑 `/v1/chat/completions`，
  *      且请求里的 `model` 就是**那枚翻译模型**
- *   F4 **空 ⇒ 普通模型**：没有翻译模型时**不许碰端脑**（早退分支里不许有
+ *   F4 **空 ⇒ 普通模型**：没有翻译模型时**不许碰大脑**（早退分支里不许有
  *      翻译调用）⇒ ⇒ 「没配」不是「悄悄做了一次翻译」
  *   F5 记账面：载荷必须写明**这次用了哪个模型**（`model_used` /
  *      `model_confirmed` / `performed` / `path`）⇒ ⇒ 「是不是翻译模型做的」
@@ -31,7 +31,7 @@
  *   F6 不静默回落（颞叶这一格）：失败 ⇒ **报错**；而且客户端的 model 是
  *      `String`（**不是 `Option`**）⇒ ⇒ 「失败时改用空 model」在**类型上**
  *      就不存在
- *   F7 **承重墙（端脑那一格）**：端脑点名一个不存在的模型 ⇒ **报错**
+ *   F7 **承重墙（大脑那一格）**：大脑点名一个不存在的模型 ⇒ **报错**
  *      （`NoEngineForModel`）⇒ ⇒ 颞叶的「不静默回落」才成立
  *   F8 守卫面：那条端到端测试**不许被删**（删了 ⇒ 判红，不是「判不了」）
  *   F9 启动面：颞叶的二进制必须**起得来**（全局订阅器只能有一个主人 ＋
@@ -140,7 +140,7 @@ export function evaluate(sources) {
     if (missing.length) add('F2', 'temporal/src/translation.rs', missing.join('；'));
   }
 
-  // F3 执行面 —— 配了 ⇒ 颞叶**自己**打端脑，点的就是那枚模型
+  // F3 执行面 —— 配了 ⇒ 颞叶**自己**打大脑，点的就是那枚模型
   {
     const missing = [
       ...requireAll(ttCode, ['pub struct TranslationClient', '/v1/chat/completions'])
@@ -161,7 +161,7 @@ export function evaluate(sources) {
     if (missing.length) add('F3', 'temporal/src/translation.rs', missing.join('；'));
   }
 
-  // F4 **空 ⇒ 普通模型** —— 没有翻译模型时**不许碰端脑**
+  // F4 **空 ⇒ 普通模型** —— 没有翻译模型时**不许碰大脑**
   {
     const branch = section(ttCode, 'let Some(client) = client else {', NL + '    };');
     const problems = [];
@@ -172,7 +172,7 @@ export function evaluate(sources) {
         problems.push('早退分支必须写明这一格走「default-model」（普通模型链路）');
       }
       if (hits(branch, 'translate(') > 0) {
-        problems.push('早退分支里不许调翻译（没配翻译模型时**不该**碰端脑）');
+        problems.push('早退分支里不许调翻译（没配翻译模型时**不该**碰大脑）');
       }
     }
     if (problems.length) add('F4', 'temporal/src/translation.rs', problems.join('；'));
@@ -199,7 +199,7 @@ export function evaluate(sources) {
     } else if (hits(clientStruct, 'model: String,') > 0) {
       // **旧形状**：客户端直接持有那枚模型 ⇒ ⇒ 那是 String ✔
     } else {
-      // ⚠️ **新形状**（2026-11-19 真撞）：翻译模型是**槽位**（env ＞ 端脑
+      // ⚠️ **新形状**（2026-11-19 真撞）：翻译模型是**槽位**（env ＞ 大脑
       // ＞ 未选）⇒ ⇒ 客户端**不再**持有 `model: String` 那一格 ⇒ ⇒
       // 判据不许再钉「字段是 String」⇒ ⇒ 改钉**契约**：**最终发出的
       // model 必须是从 Option 里解出来的 String**（解不出 ⇒ **报错**，
@@ -215,15 +215,15 @@ export function evaluate(sources) {
       }
     }
     if (!errBranch) {
-      problems.push('找不到「端脑没答成功」的那个分支');
+      problems.push('找不到「大脑没答成功」的那个分支');
     } else {
       if (hits(errBranch, 'return Err(') === 0) problems.push('端脑没答成功时必须 return Err（不许悄悄当成功）');
-      if (hits(errBranch, 'status') === 0) problems.push('错误里必须带端脑的状态码（要能分辨「模型不存在」与「网络断了」）');
+      if (hits(errBranch, 'status') === 0) problems.push('错误里必须带大脑的状态码（要能分辨「模型不存在」与「网络断了」）');
     }
     if (problems.length) add('F6', 'temporal/src/translation.rs', problems.join('；'));
   }
 
-  // F7 **承重墙（端脑那一格）** —— 点名了不存在的模型 ⇒ 报错，不回落
+  // F7 **承重墙（大脑那一格）** —— 点名了不存在的模型 ⇒ 报错，不回落
   //
   // ⚠️ **按段切开**：整份 dispatch.rs 里有**两处** `NoEngineForModel`
   // （调度器那条 `resolve_llm_target` ＋ 旧路径那条 `resolve_engine_legacy`）
@@ -241,13 +241,13 @@ export function evaluate(sources) {
     );
     const problems = [];
     if (!targetFn) {
-      problems.push('端脑的 dispatch.rs 里找不到 `resolve_llm_target`（调度器那条路径）');
+      problems.push('大脑的 dispatch.rs 里找不到 `resolve_llm_target`（调度器那条路径）');
     } else if (!namedBranch) {
-      problems.push('端脑的 `resolve_llm_target` 里找不到「点名了不存在的模型」那个分支');
+      problems.push('大脑的 `resolve_llm_target` 里找不到「点名了不存在的模型」那个分支');
     } else {
       for (const t of ['return Err(', 'NoEngineForModel']) {
         if (hits(namedBranch, t) === 0) {
-          problems.push('端脑「点名了不存在的模型 ⇒ 报错」那一支缺 ' + t + '（颞叶的「不静默回落」建立在这一格上）');
+          problems.push('大脑「点名了不存在的模型 ⇒ 报错」那一支缺 ' + t + '（颞叶的「不静默回落」建立在这一格上）');
         }
       }
     }
@@ -410,7 +410,7 @@ function selfTest() {
     { rule: 'F2', label: 'F2（中文那一族关键词没了）', mutate: (s) => {
       s.temporalTranslation = s.temporalTranslation.replace('"翻译"', '"译"');
     } },
-    { rule: 'F3', label: 'F3（不再打端脑的 chat 面）', mutate: (s) => {
+    { rule: 'F3', label: 'F3（不再打大脑的 chat 面）', mutate: (s) => {
       s.temporalTranslation = s.temporalTranslation.replace('/v1/chat/completions', '/v1/other');
     } },
     { rule: 'F4', label: 'F4（没配翻译模型时也偷偷翻译了一次）', mutate: (s) => {
@@ -432,7 +432,7 @@ function selfTest() {
         '.unwrap_or_default()',
       );
     } },
-    { rule: 'F7', label: 'F7（端脑那一格：点名不存在的模型不再报错）', mutate: (s) => {
+    { rule: 'F7', label: 'F7（大脑那一格：点名不存在的模型不再报错）', mutate: (s) => {
       s.neuronDispatch = s.neuronDispatch.replace(
         '        return Err(ApiError::NoEngineForModel(requested.to_string()));',
         '        return Ok("some-other-model".to_string());'

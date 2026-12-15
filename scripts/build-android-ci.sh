@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# CI 用的 Android 端脑运行时构建（**可移植** ⇒ ⇒ Linux / macOS runner 上真跑得起来）。
+# CI 用的 Android 大脑运行时构建（**可移植** ⇒ ⇒ Linux / macOS runner 上真跑得起来）。
 #
 # # 为什么 CI 需要**自己**编这一份 .so
 #
 # ⚠️ `libencephalon.so` **不入 git**（.gitignore:72）⇒ ⇒ checkout 拿不到
-# ⇒ ⇒ 发出去的 APK **没有端脑运行时** ⇒ ⇒ Kotlin 把 UnsatisfiedLinkError
+# ⇒ ⇒ 发出去的 APK **没有大脑运行时** ⇒ ⇒ Kotlin 把 UnsatisfiedLinkError
 #    **catch 掉** ⇒ ⇒ App 起得来、但**没有脑** ⇒ ⇒ 失败长得像成功。
 #
 # ⚠️ **为什么不调兄弟仓那个 build-android.ps1**（2026-11-22 实测）：
@@ -134,10 +134,10 @@ fi
 
 # ---- sherpa-onnx 的 Android 原生库（sherpa TTS 兜底档）------------------
 # ⚠️ **sherpa-onnx-sys 在 Android／iOS 强制共享链接**（build.rs 的
-# `resolve_link_mode`：android/ios ⇒ shared）⇒ ⇒ 端脑的 .so 会
+# `resolve_link_mode`：android/ios ⇒ shared）⇒ ⇒ 大脑的 .so 会
 # DT_NEEDED **libsherpa-onnx-c-api.so** ⇒ ⇒ 而那份 .so 自己又
 # NEEDED **libonnxruntime.so**（实测：llvm-readelf -d）⇒ ⇒
-# ⇒ ⇒ **两件都必须进 APK 的 jniLibs** ⇒ ⇒ 缺一件 ⇒ ⇒ dlopen 端脑直接
+# ⇒ ⇒ **两件都必须进 APK 的 jniLibs** ⇒ ⇒ 缺一件 ⇒ ⇒ dlopen 大脑直接
 # 失败 ⇒ ⇒ Kotlin 把 UnsatisfiedLinkError catch 掉 ⇒ ⇒ **App 起得来、
 # 但没有脑** ⇒ ⇒ 失败长得像成功。
 #
@@ -169,21 +169,21 @@ else
 fi
 
 if [ "$SHERPA_LINKED" = 1 ] || [ -d "$SHERPA_SRC" ]; then
-  [ -d "$SHERPA_SRC" ] || die "端脑的 .so 链接了 libsherpa-onnx-c-api.so ⇒ ⇒ 但 $SHERPA_SRC 不在 ⇒ ⇒ sherpa-onnx-sys 没把预编译库解到这儿 ⇒ ⇒ **这两个 .so 不进 APK ⇒ ⇒ dlopen 端脑直接失败 ⇒ ⇒ App 起不来（失败长得像成功）**"
+  [ -d "$SHERPA_SRC" ] || die "大脑的 .so 链接了 libsherpa-onnx-c-api.so ⇒ ⇒ 但 $SHERPA_SRC 不在 ⇒ ⇒ sherpa-onnx-sys 没把预编译库解到这儿 ⇒ ⇒ **这两个 .so 不进 APK ⇒ ⇒ dlopen 大脑直接失败 ⇒ ⇒ App 起不来（失败长得像成功）**"
   for so in libsherpa-onnx-c-api.so libonnxruntime.so; do
     [ -f "$SHERPA_SRC/$so" ] || die "$SHERPA_SRC/$so 不在 ⇒ ⇒ 这两件必须**一起**进 APK（c-api 自己也 NEEDED onnxruntime）⇒ ⇒ 缺一个就 dlopen 失败"
     cp "$SHERPA_SRC/$so" "$DEST_DIR/$so"
   done
   echo "sherpa .so: copied from $SHERPA_SRC"
 else
-  echo "::warning::端脑的 .so 没有链接 libsherpa-onnx-c-api.so ⇒ ⇒ 这一档没编 sherpa ⇒ ⇒ 不拷 sherpa 的 .so（若渠道表声明了 sherpa ⇒ ⇒ 那是表与产物不一致 ⇒ ⇒ 闸会红）"
+  echo "::warning::大脑的 .so 没有链接 libsherpa-onnx-c-api.so ⇒ ⇒ 这一档没编 sherpa ⇒ ⇒ 不拷 sherpa 的 .so（若渠道表声明了 sherpa ⇒ ⇒ 那是表与产物不一致 ⇒ ⇒ 闸会红）"
 fi
 
 # ---- 出厂核验：这份 .so 真的有海马体、真的有 JNI 符号吗？------------------
 # ⚠️ 两族「静默失败」：
 #   ① **海马体没编进去** ⇒ ⇒ 记忆面 404 ⇒ ⇒ 而 APK 看着正常；
 #   ② **JNI 符号少一个** ⇒ ⇒ Kotlin 把 UnsatisfiedLinkError catch 掉 ⇒ ⇒
-#      端脑面**上锁静默失效** ⇒ ⇒ 同一台设备上别的 App 都能改「这台机器是谁」。
+#      脑面**上锁静默失效** ⇒ ⇒ 同一台设备上别的 App 都能改「这台机器是谁」。
 # ⇒ ⇒ 两族都在**这里**当场判死，不让错的二进制流进 APK。
 for needle in hippocampus_server hippocampus-storage lance-core; do
   if ! grep -q "$needle" "$DEST"; then

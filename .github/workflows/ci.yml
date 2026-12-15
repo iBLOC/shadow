@@ -59,7 +59,7 @@ jobs:
 
   brain-gates:
     name: Brain gates (跨仓闸)
-    # ⚠️ 2026-11-05：**重型的那一半搬走了** —— 端脑 server 的冷编（实测 13 分 39 秒）
+    # ⚠️ 2026-11-05：**重型的那一半搬走了** —— 大脑 server 的冷编（实测 13 分 39 秒）
     #   ＋ Playwright 现在在**独立的 workflow**（desktop-e2e.yml）里 ⇒ ⇒ 因为主
     #   workflow 的 `cancel-in-progress: true` 会把那个长 job 砍在半路 ⇒ ⇒
     #   「Run Playwright E2E」这一步从来没跑过（连续 5 个 run 全部 cancelled）。
@@ -98,10 +98,10 @@ jobs:
         with:
           workspaces: ${{ steps.stack.outputs.workspaces }}
 
-      # 「外部工具的模型配置」接线闸 —— 桌面端 ⇄ 端脑 ⇄ 界面 三处对齐。
+      # 「外部工具的模型配置」接线闸 —— 桌面端 ⇄ 大脑 ⇄ 界面 三处对齐。
       # ⚠️ 它不只盯「有没有接上」，而是**材料纪律**：明文密钥会不会漏到界面 /
       #    漏进错误串（进而进日志）/ 被写进 OAuth 令牌槽。
-      # ⚠️⚠️ **必须在本 job** ⇒ ⇒ 它要读**兄弟仓**（端脑的 providers 源码）
+      # ⚠️⚠️ **必须在本 job** ⇒ ⇒ 它要读**兄弟仓**（大脑的 providers 源码）
       #    ⇒ ⇒ 只 checkout 本仓的 job 里源读不到 ⇒ ⇒ 闸按「退出码 2」阻断。
       - name: External tools wiring check
         run: node shadow/scripts/run-gate-once.mjs --strict shadow/scripts/check-external-tools.mjs
@@ -131,7 +131,7 @@ jobs:
         run: node shadow/scripts/check-ziti-face.mjs --self-test
 
       # Android 记忆面闸 —— 「**档位不该决定功能可用性**」这一刀的门面。
-      # ⚠️ 它判**端脑**（encephalon）与**大脑**（encephalon）两个兄弟仓 ⇒ ⇒
+      # ⚠️ 它判**大脑**（encephalon）这一个兄弟仓 ⇒ ⇒
       #    必须在本 job（本 job 已 checkout 整套兄弟仓）⇒ ⇒ 布局 A（`../<name>`）
       #    正好命中 ⇒ ⇒ 不落「判不了」。
       # ⚠️ 它守的是**一个删掉的东西**（Android 平台闸 ＋ 构建档位开关）⇒ ⇒ 删漏了
@@ -159,8 +159,8 @@ jobs:
         run: node shadow/scripts/check-ontology-network.mjs --self-test
 
       # 记账闸 —— 「订单截图 → VLM → 用户确认 → 本体账目」这一刀的门面。
-      # ⚠️ 它判**端脑 ＋ 两端客户端 ＋ 父仓入口** ⇒ ⇒ 必须在本 job（已 checkout
-      #    端脑）⇒ ⇒ 布局 A/B 都命中 ⇒ ⇒ 不落「判不了」。
+      # ⚠️ 它判**大脑 ＋ 两端客户端 ＋ 父仓入口** ⇒ ⇒ 必须在本 job（已 checkout
+      #    大脑）⇒ ⇒ 布局 A/B 都命中 ⇒ ⇒ 不落「判不了」。
       # ⚠️ 八条判据里 K2（确认才写）/ K6（写序＝提交语义）是**安全阀** ——
       #    摘掉它们编译照样过 ⇒ ⇒ 唯一的证据是**形状**。
       - name: Bookkeeping gate check
@@ -170,8 +170,8 @@ jobs:
         run: node shadow/scripts/check-bookkeeping.mjs --self-test
 
       # 说话人事实闸 —— 「这一轮是谁说的」能不能活到重开。
-      # ⚠️ 它判**海马体 ＋ 端脑** ⇒ ⇒ 必须在本 job（本 job 已 checkout 整套
-      #    兄弟仓，海马体与端脑都在清单里）⇒ ⇒ 布局 A/B 都命中 ⇒ ⇒ 不落「判不了」。
+      # ⚠️ 它判**海马体 ＋ 大脑** ⇒ ⇒ 必须在本 job（本 job 已 checkout 整套
+      #    兄弟仓，海马体与大脑都在清单里）⇒ ⇒ 布局 A/B 都命中 ⇒ ⇒ 不落「判不了」。
       # ⚠️ 十二条判据里 S3（演进失败说真话）/ S9（写失败不许长得像成功）/
       #    S10（整个 handler 面零裸 String）/ S11（失败路径的判据不许退化）/
       #    S12（「没有」不许被压成「坏了」）是**安全阀** —— 摘掉它们编译照样过
@@ -196,8 +196,8 @@ jobs:
         run: node shadow/scripts/check-error-code-parity.mjs --self-test
 
       # 读面租户闸 —— 「读错了桶」不许长得像「没有记忆」。
-      # ⚠️ 它判 **端脑**（`src/api/hippocampus_public.rs` ＋ `src/hippo_store.rs`
-      #    ＋ 那条行为级 e2e）⇒ ⇒ 必须在本 job（本 job 已 checkout 端脑）。
+      # ⚠️ 它判 **大脑**（`src/api/hippocampus_public.rs` ＋ `src/hippo_store.rs`
+      #    ＋ 那条行为级 e2e）⇒ ⇒ 必须在本 job（本 job 已 checkout 大脑）。
       # ⚠️ 四条判据里 T2（读面不写死租户字面量）是这次真缺陷的靶子：五处写死
       #    `"default"` ⇒ ⇒ 挂了设备身份的机器上「写进去的看不见」（数据在
       #    persona 桶、读面盯着另一个桶）⇒ ⇒ 编译得过、跑得起来、界面不报错
@@ -209,8 +209,8 @@ jobs:
         run: node shadow/scripts/check-tenant-source.mjs --self-test
 
       # 遗忘窗口闸 —— 「用户配置多久遗忘」能不能真的生效。
-      # ⚠️ 它判 **端脑**（`src/memory_policy.rs` ＋ 召回面 ＋ 列表面 ＋ boot 接线
-      #    ＋ 记忆行的年龄）⇒ ⇒ 必须在本 job（本 job 已 checkout 端脑）。
+      # ⚠️ 它判 **大脑**（`src/memory_policy.rs` ＋ 召回面 ＋ 列表面 ＋ boot 接线
+      #    ＋ 记忆行的年龄）⇒ ⇒ 必须在本 job（本 job 已 checkout 大脑）。
       # ⚠️ 六条里 M3（召回面按窗口筛）／M4（列表面按窗口筛）／M5（超期的**真删**
       #    ＋ boot 当场接线）是**安全阀** —— 摘掉它们编译照样过 ⇒ ⇒ 唯一的证据
       #    是**形状**；M6 是它的行为级见证（不许只剩形状）。
@@ -221,12 +221,12 @@ jobs:
         run: node shadow/scripts/check-memory-retention.mjs --self-test
 
       # 完全重置闸 —— 「设置里打字确认才触发」那个**核按钮**。
-      # ⚠️ 它判 **端脑**（`src/memory_reset.rs` ＋ 路由 ＋ 门型表 ＋ 行为级
+      # ⚠️ 它判 **大脑**（`src/memory_reset.rs` ＋ 路由 ＋ 门型表 ＋ 行为级
       #    e2e）＋ **两端客户端**（设置面／打字确认／失败说真话／词表）
-      #    ⇒ ⇒ 必须在本 job（本 job 已 checkout 端脑）。
+      #    ⇒ ⇒ 必须在本 job（本 job 已 checkout 大脑）。
       # ⚠️ R1（**真删**）／R4（admin 写门）／R7（**打字确认**）／R10（路径逐字
       #    一致）是安全阀 ⇒ ⇒ 摘掉它们编译照样过 ⇒ ⇒ 唯一的证据是**形状**；
-      #    R5 是它的行为级见证（端脑那条 e2e：写一条 ⇒ 重置 ⇒ 数得到 0）。
+      #    R5 是它的行为级见证（大脑那条 e2e：写一条 ⇒ 重置 ⇒ 数得到 0）。
       - name: Memory reset surface gate check
         run: node shadow/scripts/run-gate-once.mjs shadow/scripts/check-memory-reset-surface.mjs
 
@@ -234,8 +234,8 @@ jobs:
         run: node shadow/scripts/check-memory-reset-surface.mjs --self-test
 
       # 本地模型下载闸 —— 「**手机上真的能把模型下下来、下下来就能用**」这一刀的门面。
-      # ⚠️ 它判 **neuron ＋ 端脑 ＋ 大脑宿主 ＋ 两端客户端**（neuron / encephalon /
-      #    encephalon / shadow-mobile / shadow-desktop）⇒ ⇒ 必须在本 job（本 job 已
+      # ⚠️ 它判 **neuron ＋ 大脑 ＋ 两端客户端**（neuron / encephalon /
+      #    shadow-mobile / shadow-desktop）⇒ ⇒ 必须在本 job（本 job 已
       #    checkout 整套兄弟仓）⇒ ⇒ 布局 A/B 都命中 ⇒ ⇒ 不落「判不了」。
       # ⚠️ 七条里两条是**负控**（ModelScope 源不许回潮 one-shot ＋ puller 失败路径
       #    不许删目录）⇒ ⇒ 断点续传与「失败保现场」这两条纪律不许被悄悄拆掉。
@@ -247,7 +247,7 @@ jobs:
         run: node shadow/scripts/check-neuron-model-download.mjs --self-test
 
       # 叶区直发闸 —— 「**简单一次 ⇒ 直连；长程/定时 ⇒ 前额叶**」这一刀的门面。
-      # ⚠️ 它判**前额叶 ＋ 端脑**（prefrontal / encephalon）⇒ ⇒ 必须在本 job
+      # ⚠️ 它判**前额叶 ＋ 大脑**（prefrontal / encephalon）⇒ ⇒ 必须在本 job
       #    （本 job 已 checkout 整套兄弟仓）⇒ ⇒ 布局 A/B 都命中 ⇒ ⇒ 不落「判不了」。
       # ⚠️ 它守的是**「直发 seam 这一面」**（出站身份 ＋ 定时任务打到叶区 ＋
       #    dispatch_to_skill 不许分叉复制）⇒ ⇒ 摘掉它编译照样过 ⇒ ⇒ 唯一的
@@ -287,9 +287,9 @@ jobs:
       #     **没配就逐字等于今天**（不许变成「悄悄做了一次翻译」）。
       #   · 配了 ⇒ 颞叶**自己**用那枚模型完成翻译 ⇒ ⇒ 载荷必须写明
       #     **这次用的是哪个模型**（`model_used` / `model_confirmed`）。
-      # ⚠️ **F7 钉的是端脑那一格**：颞叶的「不静默回落」建立在端脑的
+      # ⚠️ **F7 钉的是大脑那一格**：颞叶的「不静默回落」建立在大脑的
       #   「**点名必须点名**」契约上（点名一个不存在的模型 ⇒ 404，
-      #   **不拿别的模型顶上**）⇒ ⇒ 端脑哪天把回落改回去，颞叶这一格
+      #   **不拿别的模型顶上**）⇒ ⇒ 大脑哪天把回落改回去，颞叶这一格
       #   就变成一句空话 ⇒ ⇒ 必须**跨仓**钉住。
       # ⚠️ F8 守的是**那条端到端守卫不许被删**（删了 ⇒ 判红，不是「判不了」）。
       # ⚠️ F9 守的是「**颞叶的二进制必须起得来**」（全局 tracing 订阅器
@@ -303,12 +303,12 @@ jobs:
 
       # ── 叶区模型槽位闸 ───────────────────────────────────────────────────
       # ⚠️ 这一刀钉的是「**每个叶区需要使用的模型都是不同的**」：
-      #   · 端脑下发一张「叶区 × 模型槽位」表（**单一真源**）⇒ ⇒ 前额叶只有
+      #   · 大脑下发一张「叶区 × 模型槽位」表（**单一真源**）⇒ ⇒ 前额叶只有
       #     llm、顶叶 llm＋时序、颞叶 asr＋tts＋llm＋翻译、枕叶 vlm＋纯视觉
       #     ⇒ ⇒ 客户端**不许**再按全局能力档给每个叶区铺一遍（那正是
       #     「**前额叶底下冒出语音识别**」那一族的根因）。
       #   · 「翻译 / 时序 / 纯视觉」三档是**非必选**，**空着时由对话模型顶上**
-      #     （用户原话：「不选的时候默认由 llm 完成处理」）⇒ ⇒ 这一格在端脑
+      #     （用户原话：「不选的时候默认由 llm 完成处理」）⇒ ⇒ 这一格在大脑
       #     是**可判的常量表** ⇒ ⇒ 客户端不许自己另造一份名单（名单漂移 =
       #     「界面说由 LLM 顶上、实际没人顶」＝失败长得像成功）。
       # ⚠️ 用**默认**口径（不带 `--strict`）：「判不了」显眼但不阻断。
@@ -454,7 +454,7 @@ jobs:
       # A2UI 的面**只有一条承载**：**AG-UI**（官方 `ACTIVITY_SNAPSHOT`）⇒ ⇒
       # 面**内联在对话消息里** ⇒ ⇒ 同一个页面里**不再住着两条协议**。
       # ⚠️ 判据**单仓可判**（只读移动端自己）⇒ ⇒ **不依赖兄弟仓** ⇒ ⇒
-      # **能进 CI**（与 `check-agui-a2ui-wire.mjs` 分工：那边钉端脑侧与 wire
+      # **能进 CI**（与 `check-agui-a2ui-wire.mjs` 分工：那边钉大脑侧与 wire
       # 形状、**跨仓不进 CI**；这边钉客户端这一侧、**CI 里有分母**）。
       # ⚠️ 八条里五条是**负控**（独立面板〔**两代命名**〕／面板开关／面板输入条／
       # 面板那族类名／内联面另说会话都不许复活）⇒ ⇒ 摘掉的东西**不许悄悄长回来**。
@@ -503,10 +503,10 @@ jobs:
       #   下一条要能排队或打断／队列里的也能推入打断」⇒ ⇒ 两端**曾经一件都不成立**
       #   （移动端「撤销」是写死的空操作；两端都没有停止钮；等待期整个输入条被禁）。
       # ⚠️ 判据**钉两端同口径**（停止钮／两种模式且默认排队／队列可推入打断／
-      #   「已停止」标记／两端都真的叫端脑取消／**停止的顺序**：先叫端脑、再断本地）
-      #   ⇒ ⇒ 并**判端脑那条路由在不在**（不在 ⇒ ⇒ 两端那一跳 404 ⇒ ⇒
+      #   「已停止」标记／两端都真的叫大脑取消／**停止的顺序**：先叫大脑、再断本地）
+      #   ⇒ ⇒ 并**判大脑那条路由在不在**（不在 ⇒ ⇒ 两端那一跳 404 ⇒ ⇒
       #   「停止」只停在客户端 ⇒ ⇒ 失败长得像成功）。
-      # ⚠️ **端脑不在 ⇒ ⇒ 退出码 2（判不了）**，不是绿。
+      # ⚠️ **大脑不在 ⇒ ⇒ 退出码 2（判不了）**，不是绿。
       - name: Chat turn control check
         run: node scripts/run-gate-once.mjs --strict scripts/check-chat-turn-control.mjs
 
@@ -514,7 +514,7 @@ jobs:
         run: node scripts/check-chat-turn-control.mjs --self-test
 
       # 两端供应商面**逐项对齐**闸 —— 「供应商都是大脑提供的」这句话的守门人。
-      # ⚠️ 桌面端与移动端打的是**同一张端脑表** ⇒ ⇒ 两端必须发**同一组字段**、
+      # ⚠️ 桌面端与移动端打的是**同一张大脑表** ⇒ ⇒ 两端必须发**同一组字段**、
       # 打**同一组端点** ⇒ ⇒ 而「少发一个字段」的后果是**静默降级**：大脑对
       # 「没给接口标准」的兜底是 OpenAI ⇒ ⇒ 手机上加的自定义供应商一律 openai
       # ⇒ ⇒ 加 Claude 协议的端点必坏、而界面看不出异常（失败长得像成功）。
@@ -540,7 +540,7 @@ jobs:
 
       # JNI 面：Kotlin ↔ 宿主直测的 Java 替身 + jniLibs 里那份 .so 的符号。
       # ⚠️ 装错 .so ⇒ Kotlin 把 UnsatisfiedLinkError catch 掉 ⇒
-      # 「端脑面上锁」**静默失效**（同设备任意 App 能换掉「这台机器是谁」）。
+      # 「脑面上锁」**静默失效**（同设备任意 App 能换掉「这台机器是谁」）。
       # 干净 checkout 没有 .so（它被 gitignore）⇒ 只报提示、不阻断。
       - name: JNI surface check
         run: node scripts/run-gate-once.mjs scripts/check-jni-surface.mjs
@@ -553,7 +553,7 @@ jobs:
       - name: APK surface check
         run: node scripts/run-gate-once.mjs scripts/check-apk-surface.mjs
 
-      # 通信链路：所有通信都要走 大脑 → 端脑 → 叶区。客户端直连推理
+      # 通信链路：所有通信都要走 大脑 → 叶区。客户端直连推理
       # （neuron_infer / /v1/chat/completions）或本地直连编排器 = 意图
       # 路由、工具、flow、人格注入全都不在链路上 —— 桌面端真实发生过
       # （isTauri() 分支让对话直连 neuron，于是永远收不到 tool_call）。
@@ -575,10 +575,10 @@ jobs:
         if: always()
         run: node scripts/check-neuron-ownership.mjs --self-test
 
-      # 「E2E 凭据头形状」闸 —— 端脑那几扇门在 CI 上是不是**真的**拿到了凭据。
+      # 「E2E 凭据头形状」闸 —— 大脑那几扇门在 CI 上是不是**真的**拿到了凭据。
       # ⚠️ 这个形状错了**不会报错**：把两个头 spread 到 `use` 的顶层 ⇒ ⇒
       #    Playwright **既不报错也不告警**（测试照样 pass）⇒ ⇒ 一个头都发不出去
-      #    ⇒ ⇒ 端脑那扇门一律 401 ⇒ ⇒ 那批红**长得像**鉴权失败，其实是形状错了。
+      #    ⇒ ⇒ 大脑那扇门一律 401 ⇒ ⇒ 那批红**长得像**鉴权失败，其实是形状错了。
       - name: E2E credential shape check
         if: always()
         run: node scripts/run-gate-once.mjs --strict scripts/check-e2e-credential-shape.mjs
@@ -663,9 +663,9 @@ jobs:
         run: node scripts/check-preference-revocation.mjs --self-test
 
       # ── 死环境变量闸 ──────────────────────────────────────────
-      # ⚠️ 2026-11-05 实测：CI 的 e2e step 设了两个环境变量指向端脑二进制，
+      # ⚠️ 2026-11-05 实测：CI 的 e2e step 设了两个环境变量指向大脑二进制，
       #    但读取端在改名链里**已经换成了新名字** ⇒ ⇒ 那两个变量**一个读者都没有**
-      #    ⇒ ⇒ CI 里的端脑二进制 override **从未生效** ⇒ ⇒ 而失败长得像成功
+      #    ⇒ ⇒ CI 里的大脑二进制 override **从未生效** ⇒ ⇒ 而失败长得像成功
       #    （e2e 静默 skip ⇒ 绿灯但什么都没测）。
       # ⇒ ⇒ 这道闸盯「设了没人读」与「改名链漂移」两族 —— 它们是
       #    **词级残留闸抓不到的一族**（新名字里没有旧产品名那个词）。
@@ -944,7 +944,7 @@ jobs:
       #    （它的闸还要 import 端脑仓里的引擎副本）。
       # ⚠️ 2026-11-05：encephalon **现在要检出** —— 跨仓闸的**判据 ④**
       #    （引擎副本一致性）要比对引擎副本（shadow 侧今名 legacy-residue.mjs、
-      #    端脑侧仍叫 cortex-residue.mjs）
+      #    大脑侧仍叫 cortex-residue.mjs）
       #    ⇒ ⇒ 不检出 ⇒ ⇒ 那一格在 CI 上是空的（绿灯但什么都没查）。
       - name: Checkout agent-memory-benchmark
         uses: actions/checkout@v7
@@ -1078,7 +1078,7 @@ jobs:
       - name: Cross-repo Legacy residue check (self-test)
         run: node scripts/check-legacy-residue-all.mjs --self-test
 
-      # ⚠️ 2026-12-15：**「端脑」二字现在有闸在盯了**（盘点文档 §8.2 的 B0 批次）。
+      # ⚠️ 2026-12-15：**「大脑」二字现在有闸在盯了**（盘点文档 §8.2 的 B0 批次）。
       #    这道闸判**六个代码面**（shadow 桌面/移动 ＋ 兄弟仓三仓）⇒ ⇒ 它要读
       #    **兄弟仓** ⇒ ⇒ 必须放在这个「检出整套仓」的 job 里
       #    （放进只 checkout 本仓的 job ⇒ ⇒ 兄弟仓没检出 ⇒ ⇒ 退出码 2「判不了」）。

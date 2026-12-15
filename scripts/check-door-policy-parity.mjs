@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
- * 跨语言一致性闸 —— **JS 镜像 vs 端脑 Rust 权威**
+ * 跨语言一致性闸 —— **JS 镜像 vs 大脑 Rust 权威**
  *
  * ## 为什么要有这个闸
  *
- * 端脑的门型判定住在 **Rust**（`src/api/door.rs`：`PolicyEntry::parse` /
+ * 大脑的门型判定住在 **Rust**（`src/api/door.rs`：`PolicyEntry::parse` /
  * `matches_path` / `more_specific` / `resolve`）⇒ ⇒ 那是**权威**。
  * 而本仓的闸要能在**不编 Rust** 的前提下回答「这条路由归哪扇门」
  * ⇒ ⇒ 所以有一份 **JS 镜像**（`scripts/lib/door-policy.mjs`）。
  *
- * ⚠️⚠️ **两份实现迟早会漂** ⇒ ⇒ 而漂了之后端脑的闸会**判错门型**
+ * ⚠️⚠️ **两份实现迟早会漂** ⇒ ⇒ 而漂了之后大脑的闸会**判错门型**
  * （可能把一条**该关的路由**报成「已覆盖」⇒ 「新增路由默认关」这条规矩就废了）。
  * ⇒ ⇒ **各写一份不是问题，「没人判它俩一不一致」才是问题。**
  *
@@ -303,7 +303,7 @@ function main() {
 
   const rustText = readFileSync(doorRs, 'utf8');
   const { cases, calls, missed } = extractCases(rustText);
-  console.log('跨语言一致性 —— JS 镜像 vs 端脑 Rust 权威');
+  console.log('跨语言一致性 —— JS 镜像 vs 大脑 Rust 权威');
   console.log('  权威：' + doorRs + '（mod tests 的用例表）');
   console.log('  镜像：scripts/lib/door-policy.mjs');
   console.log('  表  ：' + policyTxt + '（' + entries.length + ' 条规则）');
@@ -340,7 +340,7 @@ function main() {
   console.log('  规格用例 ' + SPEC_CASES.length + ' 条 ⇒ 一致 ' + (SPEC_CASES.length - spec.mismatches.length) + ' / 不一致 ' + spec.mismatches.length);
   if (mismatches.length > 0 || spec.mismatches.length > 0) {
     console.log('');
-    console.log('❌ JS 镜像与 Rust 权威对不上 ⇒ ⇒ 端脑的闸可能判错门型 ⇒ ⇒ 改镜像，别改权威。');
+    console.log('❌ JS 镜像与 Rust 权威对不上 ⇒ ⇒ 大脑的闸可能判错门型 ⇒ ⇒ 改镜像，别改权威。');
     process.exit(1);
   }
   console.log('');

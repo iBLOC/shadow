@@ -113,7 +113,7 @@ runs:
         token: ${{ inputs.token }}
 
     # ⚠️ 2026-11-05：synapse 的 OpenZiti **v2** 线路层抽到了 iBLOC/ziti-rust 的
-    # **第二个 crate**（ziti-v2）⇒ ⇒ 而端脑的 synapse 依赖**无条件**开着 ziti
+    # **第二个 crate**（ziti-v2）⇒ ⇒ 而大脑的 synapse 依赖**无条件**开着 ziti
     # ⇒ ⇒ ⇒ 任何**解析依赖图**的动作（cargo fmt / check / test / clippy / doc）
     # ⇒ ⇒ ⇒ 都需要这个兄弟仓在位（path 依赖 ../ziti-rust/crates/ziti-v2）
     # ⇒ ⇒ 漏掉它 ⇒ ⇒ cargo 直接报 manifest 读不到 ⇒ ⇒ 闸判不了。
@@ -131,7 +131,7 @@ runs:
     #   ⇒ ⇒ ⇒ 闸在 CI 上**只发现 10 个仓** ⇒ ⇒ ⇒ 它们若自己起了 neuron
     #   ⇒ ⇒ ⇒ CI **不红** ⇒ ⇒ ⇒ 那是一盏「没查却绿」的灯（**假绿**）。
     #   ⇒ ⇒ ⇒ 实测（隔离工作区复刻 CI 布局）：发现仓 **10** vs 本机 **18**。
-    #   ⇒ ⇒ ⇒ 端脑**没装载**这四个（不在叶区面里）⇒ ⇒ ⇒ 但它们是**消费者**
+    #   ⇒ ⇒ ⇒ 大脑**没装载**这四个（不在叶区面里）⇒ ⇒ ⇒ 但它们是**消费者**
     #   ⇒ ⇒ ⇒ ⇒ N13（不许有 neuron 依赖边）**该判它们** ⇒ ⇒ ⇒ 所以必须检出。
     #   ⚠️ **清单只有这一份** ⇒ ⇒ 三个 workflow（ci.yml／desktop-e2e.yml／
     #   ⇒ ⇒ desktop-rust.yml）共用它 ⇒ ⇒ ⇒ 改一处三处受益 ⇒ ⇒ ⇒ 不会漂。
@@ -163,7 +163,7 @@ runs:
         path: lance-graph
         token: ${{ inputs.token }}
 
-    # 端脑 server 的构建链同样要私有 git 依赖的凭据（ziti-sdk）。
+    # 大脑 server 的构建链同样要私有 git 依赖的凭据（ziti-sdk）。
     - name: Prepare Rust credentials
       shell: bash
       env:

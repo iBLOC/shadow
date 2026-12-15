@@ -26,14 +26,14 @@
  *
  * ## 七条
  *
- *   G1 端脑 `src/boot.rs`：档位开关字段 **零命中**（代码层；注释不算）
- *   G2 端脑 `src/boot.rs`：平台闸的计算 `let local_on_android` 与用法
+ *   G1 大脑 `src/boot.rs`：档位开关字段 **零命中**（代码层；注释不算）
+ *   G2 大脑 `src/boot.rs`：平台闸的计算 `let local_on_android` 与用法
  *      `|| local_on_android` **零命中**（代码层）
- *   G3 端脑 `src/boot.rs`：`memory_off` **逐字**是 `invalid_scheme.is_some()`
+ *   G3 大脑 `src/boot.rs`：`memory_off` **逐字**是 `invalid_scheme.is_some()`
  *      —— 不许偷偷加第二个条件（那＝平台闸换了个名字加回来）
- *   G4 端脑 `src/boot.rs`：**scheme 闸仍在位** ⇒ ⚠️ **负控**：这一刀只准拆
+ *   G4 大脑 `src/boot.rs`：**scheme 闸仍在位** ⇒ ⚠️ **负控**：这一刀只准拆
  *      平台闸，不准把「存储目标不支持」那道真错护栏一起拆了
- *   G5 端脑 `src/boot.rs`：平台闸那段整块文案 **零命中**
+ *   G5 大脑 `src/boot.rs`：平台闸那段整块文案 **零命中**
  *   G6 大脑 `src/mobile/mod.rs`：宿主那一侧的档位开关赋值 **零命中**（代码层）
  *   G7 大脑 `Cargo.toml`：`[patch.crates-io]` 里 **object_store 指着 vendored
  *      那份** ⇒ 「Android 上无条件放行」这件事的**构建事实**兜底
@@ -137,7 +137,7 @@ export function evaluate(sources) {
   const g6 = hits(mobCode, 'hippocampus_local_on_android');
   if (g6 !== 0) {
     add('G6', 'encephalon/src/mobile/mod.rs',
-      '宿主那一侧还在给档位开关赋值（' + g6 + ' 处）⇒ ⇒ 端脑删了开关，宿主还在传 ⇒ ⇒ 两边对不上');
+      '宿主那一侧还在给档位开关赋值（' + g6 + ' 处）⇒ ⇒ 大脑删了开关，宿主还在传 ⇒ ⇒ 两边对不上');
   }
 
   // G7 —— 构建事实：vendored 硬链接退路补丁在位
@@ -380,7 +380,7 @@ function main() {
   const findings = evaluate(out);
   if (findings.length === 0) {
     console.log('✔ Android 记忆面闸：' + RULE_COUNT + '/' + RULE_COUNT + ' 绿');
-    console.log('  · 端脑：平台闸与档位开关都不在了；memory_off 只剩「存储目标不支持」那一支');
+    console.log('  · 大脑：平台闸与档位开关都不在了；memory_off 只剩「存储目标不支持」那一支');
     console.log('  · 大脑：宿主不再传档位开关；vendored 硬链接退路补丁在位');
     process.exit(0);
   }

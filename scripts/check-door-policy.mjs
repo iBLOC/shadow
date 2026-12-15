@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * 门型表的完整性闸 —— 「端脑面新增路由默认关」的守卫。
+ * 门型表的完整性闸 —— 「脑面新增路由默认关」的守卫。
  *
  * ## 为什么要有这个闸
  *
- * 端脑面（encephalon/src/api/mod.rs 合并出来的那张面）现在有
+ * 脑面（encephalon/src/api/mod.rs 合并出来的那张面）现在有
  * **一层门**（src/api/door.rs）+ **一张机器可读的门型表**
  * （src/api/door_policy.txt）。
  *
@@ -17,7 +17,7 @@
  *
  * ## 比什么
  *
- * - **源码侧**：解析端脑**实际合并进 router** 的那批文件 —— 不是
+ * - **源码侧**：解析大脑**实际合并进 router** 的那批文件 —— 不是
  *   src/api 下的全部文件（有一批模块压根没被 merge ⇒ 它们的路由不存在
  *   ⇒ 拿它们当「漏了」是假阳性）。
  * - **表侧**：解析 door_policy.txt。
@@ -38,7 +38,7 @@ import { existsSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mergedModules, routesIn, routesInText, surfaceRoutes } from './lib/encephalon-routes.mjs';
-// ⚠️ **门型的解析与判定只有一处** —— JS 这份是**镜像**（权威在端脑的
+// ⚠️ **门型的解析与判定只有一处** —— JS 这份是**镜像**（权威在大脑的
 // `src/api/door.rs`）⇒ ⇒ 镜像与权威还对不对得上，由
 // `scripts/check-door-policy-parity.mjs` 拿 **Rust 自己的用例表**逐条判。
 import { parsePolicy, parsePolicyText, resolveDoor } from './lib/door-policy.mjs';
@@ -178,7 +178,7 @@ if (opts.selfTest) {
     counts[d.door] = (counts[d.door] || 0) + 1;
     if (d.door === 'closed') uncovered.push(r);
   }
-  console.log('端脑面（合并后的 router）：' + routes.length + ' 条路由');
+  console.log('脑面（合并后的 router）：' + routes.length + ' 条路由');
   console.log('门型表：' + policyPath);
   console.log('  解析出 ' + entries.length + ' 条规则');
   const order = ['open', 'read', 'admin', 'owner', 'closed'];

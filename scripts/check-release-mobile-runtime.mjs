@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * 发布链 · 移动端端脑运行时闸 —— 抓「这一步在 runner 上根本跑不起来」那一族。
+ * 发布链 · 移动端大脑运行时闸 —— 抓「这一步在 runner 上根本跑不起来」那一族。
  *
  * ## 病（2026-11-22 实测）
  *
  * 这一族失败**长得像成功**：发布链**绿灯**、APK **出包**了 ⇒ ⇒ 而装到手机上
- * **没有端脑运行时**（`.so` 不入 git ⇒ CI 不编就没人编）⇒ ⇒ Kotlin 把
+ * **没有大脑运行时**（`.so` 不入 git ⇒ CI 不编就没人编）⇒ ⇒ Kotlin 把
  * `UnsatisfiedLinkError` **catch 掉** ⇒ ⇒ App 起得来、但**没有脑**。
  *
  * 而「编 .so」那一步一旦接上去，又会撞上**三处**独立的、**只有 runner 上
@@ -148,7 +148,7 @@ export function judge({ yml, script }) {
   const add = (id, file, why) => bad.push({ id, file, why });
   const job = mobileJob(yml);
   if (!job) {
-    add('M1', '.github/workflows/release.yml', '找不到「Build the brain runtime」那一步 ⇒ ⇒ 移动端那个 job 不编 .so ⇒ ⇒ 发出去的 APK 没有端脑运行时');
+    add('M1', '.github/workflows/release.yml', '找不到「Build the brain runtime」那一步 ⇒ ⇒ 移动端那个 job 不编 .so ⇒ ⇒ 发出去的 APK 没有大脑运行时');
     return bad;
   }
   const steps = job.steps;
@@ -157,7 +157,7 @@ export function judge({ yml, script }) {
   // ── M1 移动端那个 job 必须自己编 .so ──────────────────────────────
   const build = find((s) => s.body.includes('build-android-ci.sh'));
   if (!build) {
-    add('M1', '.github/workflows/release.yml', '移动端那个 job 没有调 scripts/build-android-ci.sh ⇒ ⇒ .so（不入 git）没人编 ⇒ ⇒ APK 里没有端脑运行时');
+    add('M1', '.github/workflows/release.yml', '移动端那个 job 没有调 scripts/build-android-ci.sh ⇒ ⇒ .so（不入 git）没人编 ⇒ ⇒ APK 里没有大脑运行时');
   }
 
   // ── M2 NDK 必须在编 .so 之前（**顺序**判据）────────────────────────
@@ -324,12 +324,12 @@ function check() {
   const script = existsSync(BUILD_SCRIPT) ? readFileSync(BUILD_SCRIPT, 'utf8') : null;
   const bad = judge({ yml, script });
   if (bad.length === 0) {
-    console.log('✅ 发布链 · 移动端端脑运行时：' + RULE_COUNT + ' 条判据全绿');
+    console.log('✅ 发布链 · 移动端大脑运行时：' + RULE_COUNT + ' 条判据全绿');
     console.log('   （.so 由 CI 自己编 ✔｜NDK 在编 .so 之前 ✔｜没有 shell/语法错配 ✔');
     console.log('   ｜海马体那道闸在上传之前 ✔｜脚本自带出厂核验 ✔｜脚本可移植 ✔）');
     process.exit(0);
   }
-  console.error('❌ 发布链 · 移动端端脑运行时：' + bad.length + ' 条红');
+  console.error('❌ 发布链 · 移动端大脑运行时：' + bad.length + ' 条红');
   for (const b of bad) {
     console.error('   [' + b.id + '] ' + b.file);
     console.error('      ⇒ ' + b.why);

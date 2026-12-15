@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 「E2E 凭据头形状」判定闸 —— 端脑那几扇门在 CI 上是不是**真的**拿到了凭据。
+ * 「E2E 凭据头形状」判定闸 —— 大脑那几扇门在 CI 上是不是**真的**拿到了凭据。
  * ============================================================================
  *
  * ## 守什么
@@ -12,7 +12,7 @@
  *
  * · 仓里那个形状把两个头 **spread 到 `use` 的顶层** ⇒ ⇒ Playwright **不认这个
  *   use 选项** ⇒ ⇒ **既不报错也不告警**（测试照样 pass）⇒ ⇒ **一个头都发不出去**
- *   ⇒ ⇒ 端脑那扇门一律 401 ⇒ ⇒ CI 上那批红**长得像**鉴权失败，其实是**形状错了**。
+ *   ⇒ ⇒ 大脑那扇门一律 401 ⇒ ⇒ CI 上那批红**长得像**鉴权失败，其实是**形状错了**。
  * · 而 workflow 的注释当时写着「客户端（`playwright.config.ts` 的 `extraHTTPHeaders`）」
  *   ⇒ ⇒ **注释描述的是意图，代码里那个形状从来没落地** ⇒ ⇒ 「文档说的形状」又一次
  *   与「代码里的形状」对不上。
@@ -56,7 +56,7 @@ export function checkSource(source) {
   const out = [];
   for (const i of v.issues) {
     if (i.kind === 'outside-extraHTTPHeaders') {
-      out.push(`❌ [outside-extraHTTPHeaders] 第 ${i.line} 行：凭据头 \`${i.header}\` 不在 \`extraHTTPHeaders\` 块里 ⇒ ⇒ Playwright 会**静默忽略**它（头发不出去 ⇒ ⇒ 端脑那扇门 401）`);
+      out.push(`❌ [outside-extraHTTPHeaders] 第 ${i.line} 行：凭据头 \`${i.header}\` 不在 \`extraHTTPHeaders\` 块里 ⇒ ⇒ Playwright 会**静默忽略**它（头发不出去 ⇒ ⇒ 大脑那扇门 401）`);
     } else if (i.kind === 'missing-extraHTTPHeaders') {
       out.push(`❌ [missing-extraHTTPHeaders] 第 ${i.line} 行：有凭据头，却**没有** \`extraHTTPHeaders\` 块 ⇒ ⇒ 那些头一个都发不出去`);
     } else {
@@ -111,7 +111,7 @@ function selfTest() {
   const commented = [
     'export default defineConfig({',
     '  use: {',
-    '    // 端脑只认 x-admin-token 与 x-shadow-key 两个头名',
+    '    // 大脑只认 x-admin-token 与 x-shadow-key 两个头名',
     '    extraHTTPHeaders: {',
     hdr('x-admin-token'),
     hdr('x-shadow-key'),

@@ -30,7 +30,7 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $utf8NoBom = New-Object Text.UTF8Encoding($false)
 function Say($m) { [Console]::WriteLine($m) }
 
-# ---- 1. 端脑面端口：先复用活着的，必要时才重启 ---------------------------
+# ---- 1. 脑面端口：先复用活着的，必要时才重启 ---------------------------
 function Get-AppPid {
   return (adb -s $Serial shell pidof $Package 2>$null | Out-String).Trim()
 }
@@ -62,13 +62,13 @@ if (-not $agentPort) {
   $agentPort = Restart-Brain
 }
 if (-not $agentPort) {
-  Say '!! 没读到端脑面端口 ⇒ 什么都没探到'
+  Say '!! 没读到脑面端口 ⇒ 什么都没探到'
   exit 2
 }
 $localPort = 42000 + (Get-Random -Minimum 0 -Maximum 2000)
 adb -s $Serial forward "tcp:$localPort" "tcp:$agentPort" | Out-Null
 $base = "http://127.0.0.1:$localPort"
-Say ("端脑面端口：" + $agentPort + " ⇒ " + $base)
+Say ("脑面端口：" + $agentPort + " ⇒ " + $base)
 
 # ---- 2. 取钥匙（**不打印**）-------------------------------------------------
 $shadowKey = (adb -s $Serial shell "run-as $Package cat files/shadow.key" 2>$null | Out-String).Trim()

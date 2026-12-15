@@ -1,4 +1,4 @@
-﻿# 真机探针：**AG-UI 那一路在真端脑上真通**（手机里那台端脑 ＋ 真模型）。
+﻿# 真机探针：**AG-UI 那一路在真大脑上真通**（手机里那台大脑 ＋ 真模型）。
 #
 # ## 它回答哪几格
 #   ① **门在那儿**：不带钥匙 ⇒ 401（`encephalon_door_closed`）⇒ ⇒ 不带钥匙那一格是**对照**
@@ -18,14 +18,14 @@
 #   · 记「状态码 ＋ 帧数 ＋ 事件类型序列 ＋ 文本前 120 字」
 #   · ⚠️ **真模型耗时波动很大**（实测 3 秒 ～ 162 秒）⇒ ⇒ 超时给到 300 秒
 #
-# ## ⚠️ 这一格**花钱**：它会**真调一次模型**（真端脑真跑一轮）
+# ## ⚠️ 这一格**花钱**：它会**真调一次模型**（真大脑真跑一轮）
 #
 # ## 退出码
 #   0 全部探完且已清理 / 1 有探针没跑成 / 2 什么都没探到（App 没跑、端口找不到、钥匙读不到）
 param(
   [string]$Serial = 'ee6b4832',
   [string]$Package = 'com.ibloc.shadow',
-  # ⚠️ 空 ＝ 自动发现（把设备上所有 LISTEN 端口当候选，挨个用读门认端脑）
+  # ⚠️ 空 ＝ 自动发现（把设备上所有 LISTEN 端口当候选，挨个用读门认大脑）
   [string]$DevicePort = '',
   [string]$Prompt = '请只回两个字：收到'
 )
@@ -46,12 +46,12 @@ if (-not $appPid) {
 }
 Say ('App 在跑（pid ' + $appPid + '）⇒ 复用，不重启')
 
-# ② 端脑端口（自动发现）
+# ② 大脑端口（自动发现）
 # ⚠️⚠️ **2026-11-18 改：先问 logcat，扫 `/proc/net/tcp` 降级为兜底** ——
 #   原来的实现是「扫出所有 LISTEN 端口当候选 ⇒ 挨个 forward ＋ 挨个探」。
 #   那在 **USB 设备**上能过，在 **WiFi adb 设备**上**一条都探不到**：
 #   实测（SM-F946U）—— ① `adb forward` 在 TLS 传输下**同时只能稳定维持一条**，
-#   建到第 2 条起**全部转发一起失效**（连唯一正确的那个端脑端口也超时）；
+#   建到第 2 条起**全部转发一起失效**（连唯一正确的那个大脑端口也超时）；
 #   ② 而每次 forward 要等一次 WiFi 往返 ⇒ 探针的 4 秒超时**不够**。
 #   ⇒ ⇒ **端口本来就是 logcat 里写着的那句**（`EncephalonRuntime.*agent surface:`，
 #   仓里另外 15 个 prove 脚本**全都**用这个形状）⇒ ⇒ 直接问它，别猜。
@@ -60,14 +60,14 @@ $candidates = @()
 if ($DevicePort) {
   $candidates = @([int]$DevicePort)
 } else {
-  # ②-1 **首选**：logcat 里端脑自报的端口（端口每次启动随机分配 ⇒ 只有它知道）
+  # ②-1 **首选**：logcat 里大脑自报的端口（端口每次启动随机分配 ⇒ 只有它知道）
   #     ⚠️ 本脚本**不重启 App** ⇒ ⇒ 用 `logcat -d` 读**已有**缓冲区，不清空。
   $line = adb -s $Serial logcat -d -v time 2>$null |
           Select-String -Pattern 'EncephalonRuntime.*agent surface:\s*(\d+)' |
           Select-Object -Last 1
   if ($line -and $line.Matches[0].Groups[1].Value) {
     $candidates = @([int]$line.Matches[0].Groups[1].Value)
-    Say ('logcat 自报端脑端口：' + $candidates[0])
+    Say ('logcat 自报大脑端口：' + $candidates[0])
   } else {
     # ②-2 **兜底**：扫 `/proc/net/tcp`（⚠️ 不按 uid 过滤 —— 它的 uid 列不是最后一列）
     $status = (adb -s $Serial shell cat ("/proc/" + $appPid + "/status") 2>$null | Out-String)
@@ -92,7 +92,7 @@ $adminToken = Read-DeviceSecret 'files/admin.key'
 if (-not $shadowKey -or -not $adminToken) { Say '读不到钥匙 ⇒ 什么都没探到'; exit 2 }
 Say ('两把钥匙到手（长度 ' + $shadowKey.Length + '/' + $adminToken.Length + '，不打印）')
 
-# ④ 挨个端口认端脑（读门：带 shadow key 打 /shadow/v1/agents）
+# ④ 挨个端口认大脑（读门：带 shadow key 打 /shadow/v1/agents）
 # ⚠️ **同时只留一条转发**：WiFi adb 下第 2 条起会互相拖死 ⇒ ⇒ 每次探完立刻移除。
 # ⚠️ **超时给到 20 秒**：原来 4 秒是在 USB 上量的；WiFi 往返要时间。
 $brainPort = 0
@@ -105,11 +105,11 @@ foreach ($p in $candidates) {
   adb -s $Serial forward ("tcp:" + $local) ("tcp:" + $p) 2>$null | Out-Null
   try {
     $probe = Invoke-WebRequest -Uri ("http://127.0.0.1:" + $local + "/shadow/v1/agents") -Headers @{ 'X-Shadow-Key' = $shadowKey } -TimeoutSec 20 -UseBasicParsing
-    if ($probe.StatusCode -eq 200) { Say ('端脑认出来了：设备端口 ' + $p + '（本机 ' + $local + '）'); $brainPort = $p; $localPortUsed = $local; break }
+    if ($probe.StatusCode -eq 200) { Say ('大脑认出来了：设备端口 ' + $p + '（本机 ' + $local + '）'); $brainPort = $p; $localPortUsed = $local; break }
   } catch { }
   adb -s $Serial forward --remove ("tcp:" + $local) 2>$null | Out-Null
 }
-if (-not $brainPort) { Say '候选端口里没有端脑 ⇒ 什么都没探到'; exit 2 }
+if (-not $brainPort) { Say '候选端口里没有大脑 ⇒ 什么都没探到'; exit 2 }
 $base = 'http://127.0.0.1:' + $localPortUsed
 
 # ⑤ 不带钥匙那一格是**对照**（证明门真在）

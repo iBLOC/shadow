@@ -10,7 +10,7 @@
  *   · **可写的落点**：Android 进程没有 `$HOME`、工作目录是 `/` ⇒ neuron 默认
  *     模型库 `~/.neuron/models` 在手机上是 `/.neuron/models` ⇒ 下载必死在
  *     建目录那一步。宿主从 `nativeStart` 的 `data_dir` 派生 `<data_dir>/models`
- *     ⇒ 端脑用 `with_model_dirs`（**整体替换**，`Registry::root()` 取第一个）
+ *     ⇒ 大脑用 `with_model_dirs`（**整体替换**，`Registry::root()` 取第一个）
  *     交给 neuron —— 不为路径另开 JNI 通道（宿主只交「哪个目录可写」）。
  *   · **国内可达的源**：目录里同一个模型有多份仓库时，合并后 **ModelScope 排
  *     第一**（`default_repo` 跟着指魔搭）⇒ 客户端拿 `default_repo` 发起 pull
@@ -61,7 +61,7 @@
  *      ⇒ 变异只打掉一份 ⇒ 另一份把断言喂饱）
  *   N4 **负控**：puller 失败分支不许删目录（`remove_dir_all` 零命中——
  *      注释不算）
- *   N5 模型目录接线：`with_model_dirs`（整体替换）＋ 端脑带目录入口 ＋
+ *   N5 模型目录接线：`with_model_dirs`（整体替换）＋ 大脑带目录入口 ＋
  *      encephalon 传 `data_dir` 派生 ＋ **桌面端显式 `model_dir: None`**
  *      （桌面沿用 `$HOME`，不挪窝）
  *   N6 懒注册：`try_register_downloaded` ＋ runtime_for miss 路径先试它
@@ -280,7 +280,7 @@ export function evaluate(sources) {
     ]);
     if (missingTele.length > 0) {
       add('N5', 'encephalon/src/neuron_embed.rs',
-        '端脑的带目录入口不在了（缺：' + missingTele.join('、') + '）⇒ ⇒ 手机上模型库落回不可写的 /.neuron/models');
+        '大脑的带目录入口不在了（缺：' + missingTele.join('、') + '）⇒ ⇒ 手机上模型库落回不可写的 /.neuron/models');
     }
     const missingEnc = requireAll(encEmbedded, [
       'pub model_dir: Option<std::path::PathBuf>',
@@ -288,7 +288,7 @@ export function evaluate(sources) {
     ]);
     if (missingEnc.length > 0) {
       add('N5', 'encephalon/src/embedded.rs',
-        '宿主不再把模型目录递给端脑（缺：' + missingEnc.join('、') + '）');
+        '宿主不再把模型目录递给大脑（缺：' + missingEnc.join('、') + '）');
     }
     const missingMobile = requireAll(encMobile, [
       'model_dir: data_dir.map(',

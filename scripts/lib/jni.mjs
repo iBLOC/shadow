@@ -147,7 +147,7 @@ export function readElfInfo(soPath) {
 /**
  * Rust 侧导出的 JNI 方法名（去掉固定前缀）。
  * 符号清单的来源是 `encephalon/src/mobile/jni.rs`（**不是手抄的常量**）⇒
- * 端脑新增入口时这里自动跟着变。
+ * 大脑新增入口时这里自动跟着变。
  */
 export function rustExportedMethods(src) {
   const out = new Set();

@@ -68,7 +68,7 @@ if (-not $Serial) {
 }
 Say "设备：$Serial"
 
-# ── 1. 起 App，并从 logcat 里读端脑面端口 ─────────────────────────
+# ── 1. 起 App，并从 logcat 里读脑面端口 ─────────────────────────
 #
 # ⚠️ **端口每次启动随机分配** ⇒ 必须**起完再读**。
 # ⚠️ 且必须**先 force-stop 再起**（App 已经在跑时 `am start` 不会产生新的
@@ -90,10 +90,10 @@ for ($i = 0; $i -lt 45; $i++) {
   }
 }
 if (-not $agentPort) {
-  Say '⚠️ 没从 logcat 里读到端脑面端口 ⇒ **什么都没探到**（App 起来了吗？）'
+  Say '⚠️ 没从 logcat 里读到脑面端口 ⇒ **什么都没探到**（App 起来了吗？）'
   exit 2
 }
-Say "端脑面端口：$agentPort"
+Say "脑面端口：$agentPort"
 
 # ── 2. 把设备上的那个端口映射到本机 ─────────────────────────────
 $localPort = 40000 + (Get-Random -Minimum 0 -Maximum 2000)

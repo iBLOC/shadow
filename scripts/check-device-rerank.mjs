@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// 真机 rerank 承重判据：直打端脑 `/v1/rerank`（不经 UI）⇒ ⇒ 验三件事：
-//   ❶ 端脑**不许**说 `NoRegisteredModel`（加载面没修好）
+// 真机 rerank 承重判据：直打大脑 `/v1/rerank`（不经 UI）⇒ ⇒ 验三件事：
+//   ❶ 大脑**不许**说 `NoRegisteredModel`（加载面没修好）
 //   ❷ **排序对**（相关文档排第一）
 //   ❸ **分数量级对**（相关 ≳ 0.9 ／ 弱相关 ∈ (0.3, 0.95) ／ 无关 ≲ 0.01）
 //   ❹ **逐值对得上上游**（同一份权重、transformers fp32 的读数，容差 5e-3）
@@ -8,7 +8,7 @@
 // 用法：
 //   node scripts/check-device-rerank.mjs --serial ee6b4832
 //
-// 退出码：0＝量到了且对得上；1＝量到了但对不上；2＝判不了（设备/端脑/权重不在）。
+// 退出码：0＝量到了且对得上；1＝量到了但对不上；2＝判不了（设备/大脑/权重不在）。
 //
 // ⚠️ **为什么不经 UI**：UI 那条路要等「开始评估」跑完（4 分钟上限）⇒ ⇒ 手机上加载
 // 2.25 GB 权重要更久 ⇒ ⇒ 那个上限先到 ⇒ ⇒ 判红在「等太久」而不是「rerank 行不行」。
@@ -58,7 +58,7 @@ try {
 }
 if (!shadowKey || !adminToken) die2('凭据为空 ⇒ 这一格判不了');
 
-// ── ❷ 端脑端口（从 logcat 读「Encephalon started on port N」）──────────────
+// ── ❷ 大脑端口（从 logcat 读「Encephalon started on port N」）──────────────
 let port = PORT_ARG;
 if (!port) {
   let log = '';
@@ -68,7 +68,7 @@ if (!port) {
     die2('读 logcat 失败：' + String(e.message).slice(0, 200));
   }
   const hits = [...log.matchAll(/Encephalon started on port (\d+)/g)];
-  if (!hits.length) die2('logcat 里没有「Encephalon started on port N」⇒ 端脑没起来');
+  if (!hits.length) die2('logcat 里没有「Encephalon started on port N」⇒ 大脑没起来');
   port = hits[hits.length - 1][1];
 }
 console.log('[device-rerank] serial=' + SERIAL + ' port=' + port);
@@ -125,7 +125,7 @@ for (const c of CASES) {
   console.log('[device-rerank] ' + c.name + ' ms=' + ms + ' body=' + raw.slice(0, 700));
 
   if (raw.includes('NoRegisteredModel')) {
-    problems.push(c.name + '：端脑仍然说 NoRegisteredModel ⇒ ⇒ 加载面没修好');
+    problems.push(c.name + '：大脑仍然说 NoRegisteredModel ⇒ ⇒ 加载面没修好');
     continue;
   }
   let parsed;

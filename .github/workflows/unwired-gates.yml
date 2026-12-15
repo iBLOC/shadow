@@ -148,16 +148,16 @@ jobs:
         run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
       - name: a2ui-session-identity
         run: node scripts/run-gate-once.mjs scripts/check-a2ui-session-identity.mjs
-      # ⚠️ **AG-UI ／ A2UI 的 wire 形状闸**（跨仓：父仓 ＋ 端脑 ＋ 桌面端 ＋ 移动端）。
+      # ⚠️ **AG-UI ／ A2UI 的 wire 形状闸**（跨仓：父仓 ＋ 大脑 ＋ 桌面端 ＋ 移动端）。
       # ⚠️ 2026-11-18 接线：它之前**没接进任何 workflow** ⇒ ⇒ 「有闸但没人跑」那一族
       #    ⇒ ⇒ 而它同一天加了 **V 组（上游词表对齐，@ag-ui/core@1.0.5）**
       #    ⇒ ⇒ 「判据加了却没人跑」⇒ ⇒ 接进来（端脑仓在这个 workflow 里**已经 checkout**
       #    ⇒ ⇒ 跨仓那一面读得到 ⇒ ⇒ 真判不是「判不了」）。
-      # ⚠️ token 缺失 ⇒ ⇒ 端脑没检出 ⇒ ⇒ 闸自己报「判不了」（退出码 2）⇒ ⇒
+      # ⚠️ token 缺失 ⇒ ⇒ 大脑没检出 ⇒ ⇒ 闸自己报「判不了」（退出码 2）⇒ ⇒
       #    被 run-gate-once 转成「显眼但不阻断」⇒ ⇒ 不会因**无关原因**让 CI 变红。
       - name: agui-a2ui-wire
         run: node scripts/run-gate-once.mjs scripts/check-agui-a2ui-wire.mjs
-      # ⚠️ **ADK 2.0 的官方名词对齐闸**（跨仓：synapse ＋ 端脑）。
+      # ⚠️ **ADK 2.0 的官方名词对齐闸**（跨仓：synapse ＋ 大脑）。
       # ⚠️ 2026-11-18 接线：它钉的是「我们的 ADK 2.0 名字**逐字**在官方词表里」
       #    ⇒ ⇒ 真相源是仓内快照（scripts/refresh-adk2-upstream-vocab.mjs 的产物）
       #    ⇒ ⇒ **不依赖网络** ⇒ ⇒ CI 上必真判（不是「判不了」）。
@@ -165,7 +165,7 @@ jobs:
       #    跨仓那一面读得到 ⇒ ⇒ 两道接点（端口／事件面）都判得到。
       - name: adk2-official-names
         run: node scripts/run-gate-once.mjs scripts/check-adk2-official-names.mjs
-      # ⚠️ **ADK 2.0 工作流 × 工具面闸**（跨仓：synapse ＋ 端脑 ＋ 桌面端 ＋ prefrontal ＋ 叶区三仓）。
+      # ⚠️ **ADK 2.0 工作流 × 工具面闸**（跨仓：synapse ＋ 大脑 ＋ 桌面端 ＋ prefrontal ＋ 叶区三仓）。
       # ⚠️ 2026-11-26 接线：它钉的是「**工具是不是工作流的一部分**」那一族
       #    ⇒ ⇒ 四条阻断不变量（编译面必须是 ADK 2.0 引擎／引擎保留 ToolNode／
       #    schema 保留 tool 节点／工具注册表保留可枚举入口）
@@ -185,13 +185,13 @@ jobs:
       - name: auth-backdoors
         run: node scripts/run-gate-once.mjs scripts/check-auth-backdoors.mjs
       # ⚠️ **资料库闸**（2026-11-20）—— 钉的是「**聊天里生成的产物归档进资料库、
-      #   重开会话还能看见**」那条链（跨仓：移动端 ＋ 桌面端 ＋ 端脑）。
+      #   重开会话还能看见**」那条链（跨仓：移动端 ＋ 桌面端 ＋ 大脑）。
       # ⚠️ 为什么它链式地量：这条链最容易断成「**每段各自绿、整条不通**」
-      #   —— 归档了，但回传载荷没带引用 ⇒ ⇒ 端脑落账的轮文本里没有 id
+      #   —— 归档了，但回传载荷没带引用 ⇒ ⇒ 大脑落账的轮文本里没有 id
       #   ⇒ ⇒ 重开时解析不出引用 ⇒ ⇒ 图片又只剩一句 report 文本
       #   —— 而且**没有任何一处报错**（失败长得像成功那一族）。
-      # ⚠️ F7 守的是**端脑那条「回传 result 逐字落账」的测试不许被删**
-      #   （CI 不跑端脑的 cargo test ⇒ ⇒ 这道静态闸是它唯一的守门人）。
+      # ⚠️ F7 守的是**大脑那条「回传 result 逐字落账」的测试不许被删**
+      #   （CI 不跑大脑的 cargo test ⇒ ⇒ 这道静态闸是它唯一的守门人）。
       - name: artifact-library
         run: node scripts/run-gate-once.mjs scripts/check-artifact-library.mjs
       - name: artifact-library (self-test)
@@ -200,7 +200,7 @@ jobs:
       - name: bind-exposure
         run: node scripts/run-gate-once.mjs scripts/check-bind-exposure.mjs
       # ⚠️⚠️ **默认模型归大脑面**（2026-11-20）—— 「所有的默认模型都在大脑配置
-      #    所有的种类」（用户裁决）⇒ ⇒ 大脑面是唯一真源、端脑面那条配置路由
+      #    所有的种类」（用户裁决）⇒ ⇒ 大脑面是唯一真源、脑面那条配置路由
       #    **下线**、能力目录**另起一条** ⇒ ⇒ 这道闸钉那三条＋两档放开＋
       #    海马体槽位＋门禁＋装配位置 ⇒ ⇒ 缺一条就红。
       - name: brain-model-defaults
@@ -220,7 +220,7 @@ jobs:
       - name: tts-voice-surface (self-test)
         run: node scripts/check-tts-voice-surface.mjs --self-test
 
-      # ⚠️ 客户端与端脑的「话怎么说」对不对得上
+      # ⚠️ 客户端与大脑的「话怎么说」对不对得上
       - name: client-dialect
         run: node scripts/run-gate-once.mjs scripts/check-client-dialect.mjs
       # ⚠️ **记忆层真的被用上**（2026-11-23 真机取证那一刀）——
@@ -231,7 +231,7 @@ jobs:
         run: node scripts/run-gate-once.mjs scripts/check-memory-layer-surface.mjs
       - name: memory-layer-surface (self-test)
         run: node scripts/check-memory-layer-surface.mjs --self-test
-      # ⚠️ 客户端调用点 ↔ 端脑路由表
+      # ⚠️ 客户端调用点 ↔ 大脑路由表
       - name: client-endpoint-map
         run: node scripts/run-gate-once.mjs scripts/check-client-endpoint-map.mjs
       # ⚠️ 两端发给模型的客户端工具必须一致
@@ -249,24 +249,24 @@ jobs:
       - name: cors-allowlist
         run: node scripts/run-gate-once.mjs scripts/check-cors-allowlist.mjs
       # ⚠️ 提交树面：死环境变量 / 改名漂移
-      # ⚠️ 端脑路由矩阵
+      # ⚠️ 大脑路由矩阵
       - name: endpoint-matrix
         run: node scripts/run-gate-once.mjs scripts/check-endpoint-matrix.mjs
       # ⚠️ **flow 线形状**（2026-11-19 P3 接线：落地即接，不留「有闸没人跑」）。
       #    钉：服务端 run 回结构化 outcome、暂停带**官方那枚 interruptId**
       #    （不许现编 UUID）、两端读同一个形状、by-name/invoke 零命中、
       #    run 调用点带 admin 凭据、失败面走 ApiError。
-      # ⚠️ **CI 次序约束**（承父仓 U+37F9 条⑧③那条教训）：这道闸读**端脑的
+      # ⚠️ **CI 次序约束**（承父仓 U+37F9 条⑧③那条教训）：这道闸读**大脑的
       #    源码** ⇒ ⇒ CI 上读的是端脑仓 **HEAD** ⇒ ⇒ **端脑那一侧必须先推**、
       #    父仓后推 ⇒ ⇒ 否则 CI 红而真因是「次序」不是「形状」。
-      # ⚠️ 端脑在这个 workflow 里**已经 checkout** ⇒ ⇒ 跨仓那一面读得到。
+      # ⚠️ 大脑在这个 workflow 里**已经 checkout** ⇒ ⇒ 跨仓那一面读得到。
       - name: flow-wire
         run: node scripts/run-gate-once.mjs scripts/check-flow-wire.mjs
       # ⚠️⚠️ **「闪念胶囊」M1（2026-11-20）**—— 用户裁定「这个功能是纯对话
       #    中完成的，页面中不要加这个入口」＋「前额叶负责任务规划」⇒ ⇒ 想法
       #    捕捉/查询两档、海马体 idea 行（uri 前缀分家，dimension 是白名单）、
       #    **两端零页面入口**（路由行/词表键/文件三把尺子）。
-      # ⚠️ 端脑那份判据源在兄弟仓 ⇒ ⇒ 本 workflow 已 checkout 端脑 ⇒ ⇒ CI 上
+      # ⚠️ 大脑那份判据源在兄弟仓 ⇒ ⇒ 本 workflow 已 checkout 大脑 ⇒ ⇒ CI 上
       #    真判；两端 App 的负控在本仓树内 ⇒ ⇒ 同样真判。
       - name: idea-capsule
         run: node scripts/run-gate-once.mjs scripts/check-idea-capsule.mjs

@@ -1,12 +1,12 @@
 name: Desktop E2E
 
 # ⚠️⚠️ **这个 workflow 单独成文件，是因为它跑不完**（2026-11-05 真机实测）：
-#   「Desktop E2E」那个 job 要**冷编端脑 server 全链**（candle / datafusion /
+#   「Desktop E2E」那个 job 要**冷编大脑 server 全链**（candle / datafusion /
 #   lance / wasmtime）⇒ ⇒ 实测 **13 分 39 秒**（run 42013193864 的
-#   「Build the 端脑 server」一步）⇒ ⇒ 而 CI 主 workflow 的 concurrency 是
+#   「Build the 大脑 server」一步）⇒ ⇒ 而 CI 主 workflow 的 concurrency 是
 #   `cancel-in-progress: true` ⇒ ⇒ **每次 push 都把它砍掉** ⇒ ⇒ ⇒
 #   「Run Playwright E2E」这一步**从来没跑过**（2026-11-05 连续 5 个 run
-#   全部 cancelled 在编端脑那一半）。
+#   全部 cancelled 在编大脑那一半）。
 #   ⇒ ⇒ 修法：**长任务不进 push 流水线** ⇒ ⇒ 它有自己的 workflow、自己的并发
 #   组、`cancel-in-progress: false` ⇒ ⇒ 没人能取消它 ⇒ ⇒ 它能跑完。
 #
@@ -35,13 +35,13 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  # ⚠️⚠️ **端脑地址的唯一真源**（2026-11-11 刀 Q）——
+  # ⚠️⚠️ **大脑地址的唯一真源**（2026-11-11 刀 Q）——
   #   ⇒ ⇒ 此前这个地址在 workflow 里**根本没出现过** ⇒ ⇒ 两边各拿各的默认：
   #   · 前端 bundle —— web 形态没有 sidecar ⇒ ⇒ 靠**构建期**地址
   #     （VITE_PREFRONTAL_URL）⇒ ⇒ CI 不传 ⇒ ⇒ 落回产品里的
   #     DEFAULT_ENCEPHALON_URL ＝ http://127.0.0.1:0（**端口 0** ＝
   #     还没分配 ⇒ ⇒ **不可连**）
-  #   · 端脑 child —— global-setup 从 SHADOW_ENCEPHALON_URL 取端口
+  #   · 大脑 child —— global-setup 从 SHADOW_ENCEPHALON_URL 取端口
   #     ⇒ ⇒ 没配 ⇒ ⇒ 落回**另一个**默认（同一个文件里的 60080）
   #   ⇒ ⇒ 「能跑通」靠的是**两个各自独立的默认值恰好相等** ⇒ ⇒ **是巧合，
   #   不是接线** ⇒ ⇒ 一旦其中一边改了 ⇒ ⇒ E2E 连不上，而**红在 spec 里**
@@ -52,7 +52,7 @@ env:
   #   IPv6 优先的机器上 localhost 先解析成 ::1 ⇒ ⇒ 打到没人听的地址。
   #   ⚠️ **2026-12-10 随机端口那一刀之后，这一格的口径变了** —— 产品那张
   #   脑面的口是**运行时**才有的（桌面端绑 `127.0.0.1:0`）⇒ ⇒ 编译期**不存在**
-  #   那个端口 ⇒ ⇒ CI 这里这台是**独立**端脑 server（**夹具**，不是产品的
+  #   那个端口 ⇒ ⇒ CI 这里这台是**独立**大脑 server（**夹具**，不是产品的
   #   脑面）⇒ ⇒ 它的口**由 CI 显式给** ⇒ ⇒ **不再**依赖「与产品默认值
   #   恰好相等」那个巧合 ⇒ ⇒ 接线判据改成「两半边引**同一个**真源」＋
   #   「产品默认**必须是端口 0**」（不许写死）⇒ ⇒ 见
@@ -61,7 +61,7 @@ env:
 
 jobs:
   desktop-e2e:
-    name: Desktop E2E (Playwright + 端脑)
+    name: Desktop E2E (Playwright + 大脑)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -72,7 +72,7 @@ jobs:
       #    **同一把**（1.100.1）。
       #    ⚠️（2026-11-15：那一格原来在 `ci.yml` 的 `prefrontal-rust` job 里 ⇒ ⇒
       #    连同整栈 Rust 编译一起搬去了 `release.yml` 的「打 tag 时防线」。）
-      #    ⇒ ⇒ 为什么两处必须一致：这个 workflow 也编 **Rust**（端脑
+      #    ⇒ ⇒ 为什么两处必须一致：这个 workflow 也编 **Rust**（大脑
       #    server，`cargo build --bin encephalon-server`）⇒ ⇒ 它也用同一套 path 依赖
       #    （prefrontal / synapse / hippocampus / neuron）⇒ ⇒ 两个 job 用不同版本编
       #    同一套依赖，就会出现「**这里编过、那里编不过**」的
@@ -170,9 +170,9 @@ jobs:
       - name: Neuron ownership check
         run: node shadow/scripts/run-gate-once.mjs --strict shadow/scripts/check-neuron-ownership.mjs
 
-      # One process, one port: neuron's OpenAI face at the root, the 端脑
+      # One process, one port: neuron's OpenAI face at the root, the 大脑
       # face (/shadow/v1/*, /api/encephalon/*), 海马体 at /hippocampus.
-      - name: Build the 端脑 server
+      - name: Build the 大脑 server
         working-directory: encephalon
         run: cargo build --manifest-path Cargo.toml --bin encephalon-server
 
@@ -189,7 +189,7 @@ jobs:
       #    「/settings」的 load 事件 180 秒都没等到 ⇒ ⇒ 页面全白 ⇒ ⇒ 页面类断言必红。
       - name: Build the web bundle for E2E
         working-directory: shadow/shadow-desktop
-        # ⚠️ **端脑地址要烘进 bundle**（刀 Q）—— web 形态没有 sidecar ⇒ ⇒
+        # ⚠️ **大脑地址要烘进 bundle**（刀 Q）—— web 形态没有 sidecar ⇒ ⇒
         #   前端只能靠**构建期**地址（endpointDefaults.ts 的
         #   VITE_PREFRONTAL_URL）⇒ ⇒ **不传** ⇒ ⇒ bundle 里就是产品的
         #   兜底 `http://127.0.0.1:0`（**端口 0** ＝ 不可连 ⇒ ⇒ 探活必然
@@ -231,13 +231,13 @@ jobs:
           echo "::notice::产物里实际出现的回环地址："
           grep -R -o -E 'http://127\.0\.0\.1:[0-9]{2,5}' .probe-dist/ 2>/dev/null | sort -u | head -10
           exit 1
-      - name: Run Playwright E2E against the 端脑 server
+      - name: Run Playwright E2E against the 大脑 server
         working-directory: shadow/shadow-desktop
         env:
           SHADOW_ENCEPHALON_BIN: ${{ github.workspace }}/encephalon/target/debug/encephalon-server
           SHADOW_ENCEPHALON_CWD: ${{ github.workspace }}/encephalon
           SHADOW_FULL_STACK: '1'
-          # ⚠️ 端脑在 CI 上是**冷启动**（datafusion / lance / wasmtime 初始化）
+          # ⚠️ 大脑在 CI 上是**冷启动**（datafusion / lance / wasmtime 初始化）
           #    ⇒ ⇒ 本地那个 15 秒的时限在这儿不够 ⇒ ⇒ 而「不够」和「崩了」
           #    在 stdio: ignore 下长得一模一样 ⇒ ⇒ 这里给 120 秒。
           SHADOW_ENCEPHALON_START_TIMEOUT_MS: '120000'
@@ -245,14 +245,14 @@ jobs:
           SHADOW_E2E_SERVER_CMD: pnpm preview:web
           SHADOW_E2E_SERVER_URL: http://127.0.0.1:4173
           SHADOW_E2E_BASE_URL: http://127.0.0.1:4173
-          # ⚠️ **admin 钥匙：端脑的 admin 面 fail-closed**（2026-11-05 真机实测）
+          # ⚠️ **admin 钥匙：大脑的 admin 面 fail-closed**（2026-11-05 真机实测）
           #    —— 独立 server 的 admin 钥匙**默认是空** ⇒ ⇒ 配一把才开得了。
           # ⇒ ⇒ 这把钥匙**同一个值**喂两端：服务端（global-setup 转成
           #    `ENCEPHALON_ADMIN_KEY`）＋ 客户端（`playwright.config.ts` 的
           #    `extraHTTPHeaders`）⇒ ⇒ 头名与钥匙**只有一处** ⇒ ⇒ 不会漂。
           # ⇒ ⇒ 这是**回环上的测试凭据**，不是产品密钥。
           SHADOW_E2E_ADMIN_KEY: e2e-loopback-admin-key
-          # ⚠️ **端脑地址（刀 Q）** —— global-setup 从**它**取端口
+          # ⚠️ **大脑地址（刀 Q）** —— global-setup 从**它**取端口
           #   （encephalonPort()）⇒ ⇒ child 起在哪由这一行决定
           #   ⇒ ⇒ 与 bundle 那半边**同一个真源**。
           SHADOW_ENCEPHALON_URL: ${{ env.SHADOW_E2E_ENCEPHALON_URL }}
@@ -370,15 +370,15 @@ jobs:
           path: shadow/shadow-desktop/test-results
           retention-days: 7
 
-      # ⚠️⚠️ **端脑的服务端日志必须进产物** —— 2026-11-05 真机实测：
+      # ⚠️⚠️ **大脑的服务端日志必须进产物** —— 2026-11-05 真机实测：
       #    日志原本写在 `TEST_DATA_DIR/encephalon-server.log` ⇒ ⇒ 而
       #    `global-teardown.ts` 会 `rmSync(TEST_DATA_DIR, {recursive:true})`
       #    ⇒ ⇒ **日志在上传之前就被删掉了** ⇒ ⇒ artifact 里只有各条 spec 的
-      #    error-context.md，**没有服务端日志** ⇒ ⇒ ⇒ 「端脑为什么那样答」
+      #    error-context.md，**没有服务端日志** ⇒ ⇒ ⇒ 「大脑为什么那样答」
       #    在 CI 上**判不了**。
       # ⇒ ⇒ 修法两处：日志写到 `TEST_DATA_DIR` **之外**（teardown 删不到它）
       #    ＋ 这里的 path 跟着改（CI 上是 /tmp/shadow-e2e-logs/）。
-      - name: Upload the 端脑 server log on failure
+      - name: Upload the 大脑 server log on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -386,23 +386,23 @@ jobs:
           path: /tmp/shadow-e2e-logs/encephalon-server.log
           retention-days: 7
           # ⚠️ **不许再静默** —— 2026-11-05 真机实测：这里原本写的是 `ignore`
-          #    ⇒ ⇒ 「什么都没传」被判成**绿** ⇒ ⇒ 「端脑为什么那样答」在 CI 上
+          #    ⇒ ⇒ 「什么都没传」被判成**绿** ⇒ ⇒ 「大脑为什么那样答」在 CI 上
           #    **判不了**却看不出来 ⇒ ⇒ 正是「**有防线 ≠ 防线生效**」。
           # ⇒ ⇒ 改成 `error` ⇒ ⇒ 日志路径再漂一次就**当场变红**（而不是又一次静默绿）。
           if-no-files-found: error
 
-      # ⚠️⚠️ **API 契约套件（真端脑 → 桌面端依赖的每一个端点都必须答）** —— 2026-11-09 新增。
+      # ⚠️⚠️ **API 契约套件（真大脑 → 桌面端依赖的每一个端点都必须答）** —— 2026-11-09 新增。
       #   · ⚠️⚠️ **这道套件在 CI 上从来没有跑过** —— 没有任何 workflow 调它
       #     ⇒ ⇒ 「它有 50 个用例」是**假象**；而且它原来的 **404 白名单是全局的**
-      #     ⇒ ⇒ 端脑缺路由时它照样绿 ⇒ ⇒ 端点漂移永远抓不到。
+      #     ⇒ ⇒ 大脑缺路由时它照样绿 ⇒ ⇒ 端点漂移永远抓不到。
       #   · ⇒ ⇒ 现在三处一起修：① **404 只对带 `{id}` 占位符的路径放行**；
-      #     ② 递**读门钥匙**（影子锁 ∪ admin token —— 门形真源＝端脑 door_policy.txt）；
+      #     ② 递**读门钥匙**（影子锁 ∪ admin token —— 门形真源＝大脑 door_policy.txt）；
       #     ③ **核读数**：必须出现「N passed」，且**不许有 skipped**。
-      #   · ⚠️ 为什么放这个 workflow 而不是每次 push：它要**编端脑**（冷编几十分钟）
+      #   · ⚠️ 为什么放这个 workflow 而不是每次 push：它要**编大脑**（冷编几十分钟）
       #     ⇒ ⇒ 而 `ci.yml` 是共享文件（并行会话在飞）⇒ ⇒ **独立成文件会重复冷编**
-      #     ⇒ ⇒ 这里复用这个 workflow 已经编好的端脑二进制 ⇒ ⇒ 频率＝夜间/手动
+      #     ⇒ ⇒ 这里复用这个 workflow 已经编好的大脑二进制 ⇒ ⇒ 频率＝夜间/手动
       #     （**不是每次 push** ⇒ ⇒ 台账里记着这一格的真实频率）。
-      - name: API contract suite (real 端脑 → every client endpoint must answer)
+      - name: API contract suite (real 大脑 → every client endpoint must answer)
         working-directory: shadow/shadow-desktop
         env:
           # ⚠️ **回环上的测试凭据**，不是产品密钥 ⇒ ⇒ 只活在这一步里。
@@ -420,7 +420,7 @@ jobs:
           SHADOW_TEST_ADMIN_TOKEN: e2e-loopback-admin-key
           SHADOW_TEST_SHADOW_KEY: e2e-loopback-shadow-key
           SHADOW_ENCEPHALON_URL: http://127.0.0.1:60194
-          # ⚠️ **端脑不在 ⇒ 硬失败** —— 端脑起不来 ⇒ ⇒ 契约套件会**整份 skip**
+          # ⚠️ **大脑不在 ⇒ 硬失败** —— 大脑起不来 ⇒ ⇒ 契约套件会**整份 skip**
           #   ⇒ ⇒ vitest 对整份跳过退出 **0** ⇒ ⇒ 「没跑过」被伪装成「绿」。
           #   ⇒ ⇒ 这里强制 fail-closed ⇒ ⇒ 那一格只可能红、不可能假绿。
           RUN_API_TESTS: force-fail
@@ -433,7 +433,7 @@ jobs:
           SRVLOG="$RUNNER_TEMP/api-contract-server.log"
           OUT="$RUNNER_TEMP/api-contract.txt"
           if [ ! -x "$BIN" ]; then
-            echo "::error::端脑二进制不在：$BIN —— 「Build the 端脑 server」那一步应该已经红了（那才是真因）"
+            echo "::error::大脑二进制不在：$BIN —— 「Build the 大脑 server」那一步应该已经红了（那才是真因）"
             exit 1
           fi
           ( cd "$GITHUB_WORKSPACE/encephalon" && exec "$BIN" --port 60194 --bind 127.0.0.1 ) > "$SRVLOG" 2>&1 &
@@ -445,12 +445,12 @@ jobs:
             sleep 1
           done
           if [ "$READY" != "1" ]; then
-            echo "::error::端脑没起来（180 秒）—— 真跑级判据**不许**因此被跳过"
+            echo "::error::大脑没起来（180 秒）—— 真跑级判据**不许**因此被跳过"
             tail -n 60 "$SRVLOG" || true
             exit 1
           fi
           # ⚠️⚠️ **这段曾经写的是「只跑『契约存在性』那一族」—— 那是临时的，现在不是了**
-          #   · 2026-11-09 的真端脑实测暴露：整族跑 ⇒ ⇒ `schemas` 的 5 条 **401**
+          #   · 2026-11-09 的真大脑实测暴露：整族跑 ⇒ ⇒ `schemas` 的 5 条 **401**
           #     （形状探针**默认不带**读门钥匙 ⇒ ⇒ 「没测到」被写成「形状不对」）
           #     ＋ `/health` 的 **403**（它在**读门后** ⇒ ⇒ 公开健康面是 `/healthz`）
           #     ＋ `a2ui-live` 的 3 条 **401**（`/a2a` 在影子锁后）
@@ -461,7 +461,7 @@ jobs:
           #   · ⇒ ⇒ 「只跑存在性族」这条旧约束**已作废** ⇒ ⇒ 留着它就是
           #     **「欠项理由」变成假事实**（未覆盖清单会自己腐烂 —— 真源见台账）。
           # ⚠️ **跑整族**（2026-11-09 晚）：三支都在 —— **contract**（端点存在性）
-          #   ＋ **schemas**（形状）＋ **a2ui-live**（活端脑字节）⇒ ⇒ 另两支的
+          #   ＋ **schemas**（形状）＋ **a2ui-live**（活大脑字节）⇒ ⇒ 另两支的
           #   **凭据面**已在 U+346D 条收口（探针默认递读门钥匙 ＋ A2UI 注入影子锁
           #   ＋「门/下游没就绪」改成**诚实跳过**而不是 throw）。
           # ⚠️ **按语义判，不按版式钉** —— 用 **JSON 报告**读数 ⇒ ⇒ 不依赖 vitest
@@ -476,9 +476,9 @@ jobs:
           #   根本没留下** ⇒ ⇒ 「红得莫名其妙」＝最贵的失败（人只能自己去猜）。
           #   ⇒ ⇒ 现在**先**解析 JSON 报告（**无条件**跑）⇒ ⇒ 把 failed / skipped 的
           #   **名字逐条**打出来（连失败消息的前几行）⇒ ⇒ 诊断就在眼前 ⇒ ⇒ 再判退出码。
-          #   ⚠️ 顺带把「版本差」这类红当场说清：端脑来自**兄弟仓 master**，
+          #   ⚠️ 顺带把「版本差」这类红当场说清：大脑来自**兄弟仓 master**，
           #   而端点清单在**本仓** ⇒ ⇒ 两个仓节奏不同 ⇒ ⇒ 清单里的新端点在
-          #   那台端脑上**还不存在** ⇒ ⇒ 404 ⇒ ⇒ 红的正是那一条（名字会点名）。
+          #   那台大脑上**还不存在** ⇒ ⇒ 404 ⇒ ⇒ 红的正是那一条（名字会点名）。
           READ_STATUS=0
           node -e '
             const fs = require("fs");
@@ -538,10 +538,10 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       # ⚠️⚠️ **trace 就是请求级取证通道** —— Playwright 的 trace 逐行记着每个请求的
-      #    方法 ＋ URL ＋ 状态码 ＋ **请求头** ⇒ ⇒ 「端脑那扇门到底**有没有**收到凭据」
-      #    **不必**等端脑加请求级日志就能判 ⇒ ⇒ 这道闸把它变成**会红的读数**。
+      #    方法 ＋ URL ＋ 状态码 ＋ **请求头** ⇒ ⇒ 「大脑那扇门到底**有没有**收到凭据」
+      #    **不必**等大脑加请求级日志就能判 ⇒ ⇒ 这道闸把它变成**会红的读数**。
       #    ⇒ ⇒ 真实事故：仓里那份 config 把两个头 spread 到 `use` 的顶层 ⇒ ⇒ Playwright
-      #    **静默忽略** ⇒ ⇒ 那一轮打向端脑的请求**一条都没带凭据**、**全部 401** ⇒ ⇒
+      #    **静默忽略** ⇒ ⇒ 那一轮打向大脑的请求**一条都没带凭据**、**全部 401** ⇒ ⇒
       #    每一条红都是它的下游 ⇒ ⇒ 这道闸就是为了让下一次**当场变红**。
       # ⚠️ `if: always()` ⇒ ⇒ Playwright 红了它照样跑 ⇒ ⇒ 它的读数就是**诊断**：
       #    「凭据到位了（绿）⇒ ⇒ 剩下的红是别的」／「连凭据都没发出去（红）」。
@@ -600,19 +600,19 @@ jobs:
         if: always()
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
 
-      # ⚠️⚠️ **真跑级判据在这里有读数** —— 「真端脑 → 真客户端 → 真 ack」
+      # ⚠️⚠️ **真跑级判据在这里有读数** —— 「真大脑 → 真客户端 → 真 ack」
       #    那一段的两份判据**默认是跳过的**（`SHADOW_LIVE_ENCEPHALON` 不等于 `1`
       #    就整份跳过）⇒ ⇒ 别的 workflow 跑它们 ⇒ ⇒ **跳过也算绿** ⇒ ⇒
       #    线上形状漂移了**没人知道** ⇒ ⇒ ⇒ **判据会腐烂**。
-      # ⇒ ⇒ 这里给它们一个**真端脑**（上面刚编出来的那个）⇒ ⇒ 并**断言它们
+      # ⇒ ⇒ 这里给它们一个**真大脑**（上面刚编出来的那个）⇒ ⇒ 并**断言它们
       #    真的跑了**（读数里必须有「5 passed」／「All tests passed」）⇒ ⇒
       #    「被跳过」在这里判**红**。
       # ⚠️ **为什么要多这一句断言**：vitest／flutter 对**整份跳过**都退出 0
-      #    ⇒ ⇒ 端脑没起来／环境变量名写错 ⇒ ⇒ 都是「skipped」＋ **绿的 step**
+      #    ⇒ ⇒ 大脑没起来／环境变量名写错 ⇒ ⇒ 都是「skipped」＋ **绿的 step**
       #    ⇒ ⇒ 正是「失败长得像成功」⇒ ⇒ 这里用 grep 把「跳过」判成红。
       # ⚠️ **两端拆成两步** ⇒ ⇒ 各自**独立读数** ⇒ ⇒ 移动端那条红**不会遮住**
       #    桌面端那条的绿 ⇒ ⇒ 「各有各的读数」才看得出是谁坏了。
-      - name: Live notification contract — desktop (real 端脑 → 真客户端 → 真 ack)
+      - name: Live notification contract — desktop (real 大脑 → 真客户端 → 真 ack)
         if: always()
         env:
           # ⚠️ **回环上的测试凭据**，不是产品密钥 ⇒ ⇒ 只活在这一步里。
@@ -648,13 +648,13 @@ jobs:
           SRVLOG="$RUNNER_TEMP/live-notif-server.log"
           OUT="$RUNNER_TEMP/live-notif-vitest.txt"
           if [ ! -x "$BIN" ]; then
-            echo "::error::端脑二进制不在：$BIN —— 上一步「Build the 端脑 server」应该已经红了（那才是真因）"
+            echo "::error::大脑二进制不在：$BIN —— 上一步「Build the 大脑 server」应该已经红了（那才是真因）"
             exit 1
           fi
           ( cd "$GITHUB_WORKSPACE/encephalon" && exec "$BIN" --port 60192 --bind 127.0.0.1 ) > "$SRVLOG" 2>&1 &
           SRV=$!
           trap 'kill "$SRV" 2>/dev/null || true' EXIT
-          # ⚠️ 端脑在 CI 上是**冷启动**（datafusion / lance / wasmtime）⇒ ⇒
+          # ⚠️ 大脑在 CI 上是**冷启动**（datafusion / lance / wasmtime）⇒ ⇒
           #    本地那个 15 秒的时限在这儿不够（Playwright 那步给的是 120 秒）
           #    ⇒ ⇒ 这里给 180 秒 ⇒ ⇒ **不许**因为「还没起来」就去跑判据
           #    （那会变成「跳过」＝「绿」）。
@@ -664,7 +664,7 @@ jobs:
             sleep 1
           done
           if [ "$READY" != "1" ]; then
-            echo "::error::端脑没起来（180 秒）—— 真跑级判据**不许**因此被跳过"
+            echo "::error::大脑没起来（180 秒）—— 真跑级判据**不许**因此被跳过"
             tail -n 60 "$SRVLOG" || true
             exit 1
           fi
@@ -683,18 +683,18 @@ jobs:
             exit 1
           fi
           if ! grep -qE 'Tests[[:space:]]+5 passed' "$OUT.plain"; then
-            echo "::error::桌面端真跑级判据**没有真的跑**（读数里没有「5 passed」）—— 端脑没起来、或环境变量名写错了 ⇒ ⇒ 绝不能把它当成绿"
+            echo "::error::桌面端真跑级判据**没有真的跑**（读数里没有「5 passed」）—— 大脑没起来、或环境变量名写错了 ⇒ ⇒ 绝不能把它当成绿"
             exit 1
           fi
-          echo "✅ 桌面端真跑级判据**真的跑了**（Tests 5 passed）—— 通知面的线上形状在真端脑上对得上"
+          echo "✅ 桌面端真跑级判据**真的跑了**（Tests 5 passed）—— 通知面的线上形状在真大脑上对得上"
 
       # ⚠️ **移动端那条** —— ⚠️⚠️ **它现在在 CI 上是红的，而红在 CI 环境侧**：
       #    `package:sqlite3` 拉到的 `libsqlite3.x64.linux.so` 哈希与期望值不符
       #    ⇒ ⇒ `flutter test` 在 **native asset 构建阶段**就红 ⇒ ⇒ 连测试都
-      #    **没开始** ⇒ ⇒ 与端脑、与判据都无关（台账 U+3441 条已登记这笔环境债）。
+      #    **没开始** ⇒ ⇒ 与大脑、与判据都无关（台账 U+3441 条已登记这笔环境债）。
       # ⇒ ⇒ 但这一步**照样留着、照样硬判** ⇒ ⇒ 一是它一好就绿（那是环境修好的
       #    **信号**），二是它红的时候**明写**了红在哪儿 ⇒ ⇒ 不许把它静默掉。
-      - name: Live notification contract — mobile (real 端脑 → 真客户端 → 真 ack)
+      - name: Live notification contract — mobile (real 大脑 → 真客户端 → 真 ack)
         if: always()
         env:
           ENCEPHALON_ADMIN_KEY: live-loopback-admin-key
@@ -739,7 +739,7 @@ jobs:
           SRVLOG="$RUNNER_TEMP/live-notif-server-mobile.log"
           MOUT="$RUNNER_TEMP/live-notif-flutter.txt"
           if [ ! -x "$BIN" ]; then
-            echo "::error::端脑二进制不在：$BIN —— 「Build the 端脑 server」那一步应该已经红了（那才是真因）"
+            echo "::error::大脑二进制不在：$BIN —— 「Build the 大脑 server」那一步应该已经红了（那才是真因）"
             exit 1
           fi
           ( cd "$GITHUB_WORKSPACE/encephalon" && exec "$BIN" --port 60193 --bind 127.0.0.1 ) > "$SRVLOG" 2>&1 &
@@ -751,7 +751,7 @@ jobs:
             sleep 1
           done
           if [ "$READY" != "1" ]; then
-            echo "::error::端脑没起来（180 秒）—— 真跑级判据**不许**因此被跳过"
+            echo "::error::大脑没起来（180 秒）—— 真跑级判据**不许**因此被跳过"
             tail -n 60 "$SRVLOG" || true
             exit 1
           fi
@@ -776,12 +776,12 @@ jobs:
             echo "::error::移动端真跑级判据**没有真的跑**（读数里没有「4 passed」）—— 整份跳过也是退出 0 ⇒ ⇒ 绝不能把它当成绿"
             exit 1
           fi
-          echo "✅ 移动端真跑级判据**真的跑了**（All tests passed）—— 通知面的线上形状在真端脑上对得上"
+          echo "✅ 移动端真跑级判据**真的跑了**（All tests passed）—— 通知面的线上形状在真大脑上对得上"
 
-      # ⚠️ **端脑的日志必须进产物** —— 判红时「端脑为什么那样答」判不了
+      # ⚠️ **大脑的日志必须进产物** —— 判红时「大脑为什么那样答」判不了
       #    ⇒ ⇒ 那条红就只是一条红 ⇒ ⇒ `if-no-files-found: error` ⇒ ⇒
       #    日志路径再漂一次就**当场变红**（而不是又一次静默绿）。
-      - name: Upload the live-notification 端脑 log on failure
+      - name: Upload the live-notification 大脑 log on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:

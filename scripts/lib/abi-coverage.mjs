@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * ABI 覆盖判据 —— 「宣称支持」与「端脑运行时在位」之间的差集。
+ * ABI 覆盖判据 —— 「宣称支持」与「大脑运行时在位」之间的差集。
  * ============================================================================
  *
  * ## 为什么要有这个（2026-11-11 真机实测逼出来的）
@@ -14,9 +14,9 @@
  * ⇒ ⇒ 而产物级那一读数更要紧：现行 app-debug.apk 逐字声明
  * native-code: 'arm64-v8a' 'x86_64' ⇒ ⇒ **x86_64 设备装得上**，
  * 但 APK 的 lib/x86_64/ 里**没有 libencephalon.so**
- * （只有引擎/插件/CMake 带来的 9 个库）⇒ ⇒ **端脑面在那个 ABI 上整个消失**
+ * （只有引擎/插件/CMake 带来的 9 个库）⇒ ⇒ **脑面在那个 ABI 上整个消失**
  * ⇒ ⇒ 而 Kotlin 侧把 UnsatisfiedLinkError catch 掉只打一行日志
- * ⇒ ⇒ ⇒ **失败长得像成功**（App 正常起来、零报错、端脑面静默缺席）。
+ * ⇒ ⇒ ⇒ **失败长得像成功**（App 正常起来、零报错、脑面静默缺席）。
  *
  * ⚠️ **而两道产物闸当时全绿** —— 因为它们的 ABI 枚举源是
  * 「**哪些 ABI 目录里有 libencephalon.so**」⇒ ⇒ **半成品 ABI
@@ -39,7 +39,7 @@
  *   - **宣称（declared）** —— 构建配置（Gradle supportedAbis）或
  *     产物（APK 的 lib/<abi>/ 目录）说「我支持这个 ABI」。
  *   - **目录（dirs）** —— 实际存在的 ABI 目录。
- *   - **在位（brain）** —— 端脑运行时（libencephalon.so）真的在那个 ABI 里。
+ *   - **在位（brain）** —— 大脑运行时（libencephalon.so）真的在那个 ABI 里。
  *
  * ⇒ ⇒ **宣称 ⊆ 目录 ⊆ 在位** ⇒ ⇒ 任何一档差集都是「半成品 ABI」。
  */
@@ -53,7 +53,7 @@ export function parseGradleSupportedAbis(text) {
 }
 
 /**
- * 判据 —— 宣称支持的 ABI，端脑运行时必须在位。
+ * 判据 —— 宣称支持的 ABI，大脑运行时必须在位。
  *
  * @param {{declaredAbis: string[], dirAbis: string[], brainAbis: string[]|null}} input
  *        brainAbis === null ⇒ **端脑运行时这一格读不到**（本地没编）
@@ -96,29 +96,29 @@ export function judgeAbiCoverage({ declaredAbis, dirAbis, brainAbis }) {
       message:
         `宣称支持 ${withoutDir.join(', ')}，但那个 ABI **连目录都没有** ⇒ ⇒ ` +
         `它要么在产物里被漏掉（声明与产物不符），要么以「只有引擎/插件的库、` +
-        `没有端脑运行时」的半成品形态进包 ⇒ ⇒ **装得上、端脑面却整个消失** ` +
+        `没有大脑运行时」的半成品形态进包 ⇒ ⇒ **装得上、脑面却整个消失** ` +
         `⇒ ⇒ **失败长得像成功**。\n` +
-        `    ⇒ 修法二选一：① 把那个 ABI 的端脑运行时编出来并放进它自己的目录` +
+        `    ⇒ 修法二选一：① 把那个 ABI 的大脑运行时编出来并放进它自己的目录` +
         `（源码面是 jniLibs/<abi>/，连带同目录的随包库）；\n` +
         `      ② **别宣称支持它** —— 从构建配置的 supportedAbis 里去掉 ⇒ ⇒ ` +
         `那个 ABI 直接 INSTALL_FAILED_NO_MATCHING_ABIS（**失败长得像失败**）。`,
     };
   }
 
-  // ---- 端脑运行时这一格读不到 ⇒ ⇒ 判不了，不是红 ----
+  // ---- 大脑运行时这一格读不到 ⇒ ⇒ 判不了，不是红 ----
   if (brainAbis === null || brainAbis === undefined) {
     return {
       ...base,
       verdict: 'cannot-judge',
       reason: 'brain-not-built',
       message:
-        `端脑运行时这一格 **读不到**（本机没编出 libencephalon.so）⇒ ⇒ ` +
+        `大脑运行时这一格 **读不到**（本机没编出 libencephalon.so）⇒ ⇒ ` +
         `这一格 **判不了**（不是「没问题」）。\n` +
         `    ⇒ 宣称与 ABI 目录的对应关系已核过；运行时在位与否要等编完再判。`,
     };
   }
 
-  // ---- 档二：目录在、端脑运行时不在 ----
+  // ---- 档二：目录在、大脑运行时不在 ----
   const brain = new Set(brainAbis);
   const withoutBrain = declared.filter((a) => !brain.has(a));
   if (withoutBrain.length) {
@@ -128,8 +128,8 @@ export function judgeAbiCoverage({ declaredAbis, dirAbis, brainAbis }) {
       reason: 'declared-without-brain',
       withoutBrain,
       message:
-        `宣称支持 ${withoutBrain.join(', ')}，但那个 ABI 里 **没有**端脑运行时` +
-        `（libencephalon.so）⇒ ⇒ **装得上、端脑面却整个消失** ⇒ ⇒ ` +
+        `宣称支持 ${withoutBrain.join(', ')}，但那个 ABI 里 **没有**大脑运行时` +
+        `（libencephalon.so）⇒ ⇒ **装得上、脑面却整个消失** ⇒ ⇒ ` +
         `**失败长得像成功**。\n` +
         `（连带同目录的随包库）；\n` +
         `（连带同目录的随包库）；\n` +
@@ -144,6 +144,6 @@ export function judgeAbiCoverage({ declaredAbis, dirAbis, brainAbis }) {
     reason: 'all-declared-have-brain',
     message:
       `宣称支持的 ${declared.length} 个 ABI` +
-      `（${declared.join(', ') || '—'}）端脑运行时全部在位`,
+      `（${declared.join(', ') || '—'}）大脑运行时全部在位`,
   };
 }

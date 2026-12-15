@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * flow 轨迹真相探针 —— 「端脑把一次真跑记成了什么」这一刀的可复跑仪器
+ * flow 轨迹真相探针 —— 「大脑把一次真跑记成了什么」这一刀的可复跑仪器
  * ============================================================================
  *
  * ## 它钉什么
  *
- * 2026-11-24 真机取证（手机 → 端脑 → 真轨迹那一族）拿到的三格**判决**：
+ * 2026-11-24 真机取证（手机 → 大脑 → 真轨迹那一族）拿到的三格**判决**：
  *
- *   · `user_input` **有字** ⇒ ⇒ 端脑 `run` 把送进去的 inputs **原样**记成
- *     一个 JSON 字符串（`describe_inputs`）⇒ ⇒ 「端脑吞输入」那一格**已被
+ *   · `user_input` **有字** ⇒ ⇒ 大脑 `run` 把送进去的 inputs **原样**记成
+ *     一个 JSON 字符串（`describe_inputs`）⇒ ⇒ 「大脑吞输入」那一格**已被
  *     推翻**（历史那几行 NULL 是**那几次跑本来就没带 inputs**）；
  *   · **flow 名字零命中** ⇒ ⇒ 轨迹行里**只有** `flow_id`（uuid）⇒ ⇒
  *     「这次跑的是哪条 flow」这件事**在轨迹行里查不到** ⇒ ⇒ 欠账；
@@ -36,7 +36,7 @@
  *      `scripts/lib/state-surface-registry.mjs` 的 KNOWN_DEBT 里登记
  *      （那本表**在兄弟在飞面** ⇒ ⇒ 本刀不碰 ⇒ ⇒ 只报告）；
  *   R2 `/api/flows/{id}/executions` **不按 flow_id 过滤**（回的是全部）
- *      ⇒ ⇒ 端脑行为 ⇒ ⇒ 只报告。
+ *      ⇒ ⇒ 大脑行为 ⇒ ⇒ 只报告。
  *
  * ## 用法
  *
@@ -44,7 +44,7 @@
  *   node scripts/probe-flow-trace-truth.mjs --device <serial> --port 45669
  *   node scripts/probe-flow-trace-truth.mjs --self-test      # 判据自检（N/N）
  *
- * 退出码：**0 绿 / 1 红 / 2 判不了**（设备不在／端脑不通 ⇒ ≠ 没问题）。
+ * 退出码：**0 绿 / 1 红 / 2 判不了**（设备不在／大脑不通 ⇒ ≠ 没问题）。
  *
  * ⚠️ **钥匙只进内存**：脚本把 `files/shadow.key` / `files/admin.key` 读进
  * 变量就完了 ⇒ ⇒ **不打印、不落盘、不写进报告** ⇒ ⇒ 报告里只有
@@ -96,10 +96,10 @@ function readDoorKey(device, relPath) {
   return v.length > 0 ? v : null;
 }
 
-// ── 端脑 HTTP ───────────────────────────────────────────────────────────────
+// ── 大脑 HTTP ───────────────────────────────────────────────────────────────
 
 /**
- * 一次端脑请求 —— ⚠️ **用 node:http 而不是 fetch**。
+ * 一次大脑请求 —— ⚠️ **用 node:http 而不是 fetch**。
  *
  * ⚠️ 为什么：`fetch`（undici）默认**keep-alive** ⇒ ⇒ 脚本退出时 socket 还挂着
  * ⇒ ⇒ `process.exit()` 撞 libuv 的 `UV_HANDLE_CLOSING` 断言（真机实跑读数：
@@ -138,7 +138,7 @@ function call(port, path, { method = 'GET', shadowKey = null, adminToken = null,
 
 /**
  * @param {object} p
- * @param {object|null} p.flow         端脑列出的那条 flow（{id,name,…}）
+ * @param {object|null} p.flow         大脑列出的那条 flow（{id,name,…}）
  * @param {object} p.inputs             送进去的 inputs
  * @param {object|null} p.runJson       run 回包
  * @param {string[]} p.beforeIds        跑之前的轨迹行 id
@@ -146,7 +146,7 @@ function call(port, path, { method = 'GET', shadowKey = null, adminToken = null,
  * @returns {{checks: {id:string,ok:boolean,note:string}[], reports: {id:string,note:string}[]}}
  */
 /**
- * **端脑的 `describe_inputs` 口径**（`encephalon/src/flow/tracer/inputs.rs`）——
+ * **大脑的 `describe_inputs` 口径**（`encephalon/src/flow/tracer/inputs.rs`）——
  * 探针**照抄**它 ⇒ ⇒ 否则会把「一种合法形状」当成唯一形状 ⇒ ⇒ 真机必红。
  *
  * · 字符串 ⇒ ⇒ 原样；对象 ⇒ ⇒ **单键取那个值** ／ **多键压成一行 JSON**（空 ⇒ 没有）；
@@ -196,26 +196,26 @@ export function judge({ flow, inputs, runJson, beforeIds, after }) {
     note: `新增轨迹行 ${added.length} 行（期望 ≥2：每节点一行）`,
   });
 
-  // T4 —— user_input **逐字等于端脑口径的归一化值**
+  // T4 —— user_input **逐字等于大脑口径的归一化值**
   //   （⚠️ 口径抄 `encephalon/src/flow/tracer/inputs.rs::describe_inputs`：
   //    单键对象 ⇒ 取那个值 ／ 多键对象 ⇒ 压一行 JSON ⇒ ⇒ **两种都是合法形状**
   //    ⇒ ⇒ 判据不许把其中一种当唯一 ⇒ ⇒ 否则真机必红 —— 这一刀真撞过：
-  //    探针送单键 inputs ⇒ 端脑记的是**裸值** ⇒ ⇒ 旧判据（要求能 JSON.parse）红。）
+  //    探针送单键 inputs ⇒ 大脑记的是**裸值** ⇒ ⇒ 旧判据（要求能 JSON.parse）红。）
   const expected = normalizeInputs(inputs);
   const uiRows = added.filter((r) => typeof r.user_input === 'string' && r.user_input.length > 0);
   let t4ok = added.length > 0 && uiRows.length === added.length;
   let t4note = `新增行里带 user_input 的 ${uiRows.length}/${added.length} 行`;
   if (expected === null) {
     t4ok = false;
-    t4note = `送出的 inputs 按端脑口径是「没有」⇒ ⇒ 期望 user_input 为空`;
+    t4note = `送出的 inputs 按大脑口径是「没有」⇒ ⇒ 期望 user_input 为空`;
   } else if (uiRows.length > 0) {
     const first = uiRows[0];
     const allMatch = uiRows.every((r) => r.user_input === expected);
     const shape = expected.trim().startsWith('{') ? '多键 JSON 形状' : '单键裸值形状';
     t4ok = t4ok && allMatch;
     t4note = allMatch
-      ? `user_input 逐字等于端脑口径的归一化值（${shape}，${uiRows.length}/${added.length} 行）；回显原文 = ${first.user_input}`
-      : `user_input 与端脑口径的归一化值不一致：期望 ${expected} ／ 实得 ${first.user_input.slice(0, 80)}`;
+      ? `user_input 逐字等于大脑口径的归一化值（${shape}，${uiRows.length}/${added.length} 行）；回显原文 = ${first.user_input}`
+      : `user_input 与大脑口径的归一化值不一致：期望 ${expected} ／ 实得 ${first.user_input.slice(0, 80)}`;
   }
   checks.push({ id: 'T4', ok: t4ok, note: t4note });
 
@@ -403,7 +403,7 @@ async function probe() {
   try {
     flows = await call(port, '/api/flows', { shadowKey });
   } catch (e) {
-    console.error(`✘ 判不了：端脑读面不通（${e?.message ?? e}）`);
+    console.error(`✘ 判不了：大脑读面不通（${e?.message ?? e}）`);
     return 2;
   }
   if (flows.status !== 200 || !Array.isArray(flows.json)) {
@@ -411,9 +411,9 @@ async function probe() {
     return 2;
   }
   const list = flows.json.map((e) => (e && e.flow ? e.flow : e)).filter((e) => e && e.id);
-  console.log(`· 端脑注册了 ${list.length} 条 flow`);
+  console.log(`· 大脑注册了 ${list.length} 条 flow`);
   if (list.length === 0) {
-    console.error('✘ 判不了：端脑没注册任何 flow（探针没法跑）');
+    console.error('✘ 判不了：大脑没注册任何 flow（探针没法跑）');
     return 2;
   }
   const flow = wantFlow ? list.find((f) => f.name === wantFlow) ?? list[0] : list[0];

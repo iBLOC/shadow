@@ -1,16 +1,16 @@
-﻿# 端到端：**桌面端客户端**对着**活的**端脑跑一轮 AG-UI（活体联调）。
+﻿# 端到端：**桌面端客户端**对着**活的**大脑跑一轮 AG-UI（活体联调）。
 #
 # ## 它回答哪几格
 #   ① **客户端那一侧真的能跑**：影仓自己的 `AguiClient`（发请求 ＋ SSE 解析 ＋
-#      归约）＋ `AguiDriver`（收口）对着**活的**端脑跑完一轮 ⇒ ⇒ 这一跳不是
-#      手写 fetch 冒充的 ⇒ ⇒ **客户端代码本身**被真端脑验过
-#   ② **真端脑真的吐那 5 帧**（`RUN_STARTED → TEXT_MESSAGE_START →
+#      归约）＋ `AguiDriver`（收口）对着**活的**大脑跑完一轮 ⇒ ⇒ 这一跳不是
+#      手写 fetch 冒充的 ⇒ ⇒ **客户端代码本身**被真大脑验过
+#   ② **真大脑真的吐那 5 帧**（`RUN_STARTED → TEXT_MESSAGE_START →
 #      TEXT_MESSAGE_CONTENT → TEXT_MESSAGE_END → RUN_FINISHED`）
 #   ③ **真模型真的回话了**（文本非空）
 #
-# ## ⚠️ 为什么端脑**不必**跑在本机
-# 手机 App 里**内嵌**端脑运行时 ⇒ ⇒ 本脚本用 `adb forward` 把**设备里**那台
-# 端脑转到本机 60080 ⇒ ⇒ 桌面端连 `http://127.0.0.1:60080` ⇒ ⇒ 不用编译端脑。
+# ## ⚠️ 为什么大脑**不必**跑在本机
+# 手机 App 里**内嵌**大脑运行时 ⇒ ⇒ 本脚本用 `adb forward` 把**设备里**那台
+# 大脑转到本机 60080 ⇒ ⇒ 桌面端连 `http://127.0.0.1:60080` ⇒ ⇒ 不用编译大脑。
 #
 # ## ⚠️ 判据纪律
 #   · **两把钥匙只写进程环境变量、不打印**（shadow key ＋ admin token）
@@ -19,7 +19,7 @@
 #   · 记「退出码 ＋ 帧序列 ＋ 文本非空」
 #
 # ## 退出码
-#   0 活体联调全绿 / 1 判据没跑成或跑红了 / 2 什么都没探到（App 起不来、端脑找不到、钥匙读不到）
+#   0 活体联调全绿 / 1 判据没跑成或跑红了 / 2 什么都没探到（App 起不来、大脑找不到、钥匙读不到）
 param(
   # ⚠️ **留空 ＝ 自动认**（已授权的那台）⇒ ⇒ 换机后不必改脚本
   #    （上一版把旧机号写死 ⇒ ⇒ 设备一换就必失效）
@@ -67,7 +67,7 @@ if (-not $appPid) {
 if (-not $appPid) { Say 'App 起不来 ⇒ 什么都没探到'; exit 2 }
 Say ('App 在跑（pid ' + $appPid + '）')
 
-# ② 端脑端口（**先问 logcat** ⇒ ⇒ 扫 /proc/net/tcp 只当兜底）
+# ② 大脑端口（**先问 logcat** ⇒ ⇒ 扫 /proc/net/tcp 只当兜底）
 # ⚠️⚠️ **2026-11-18 改（与 prove-agui-on-device.ps1 同款修法）** ——
 #   原实现是「扫所有 LISTEN 端口 ⇒ 挨个 forward ＋ 挨个探」。
 #   那在 **USB 设备**上能过，在 **WiFi adb 设备**上**一条都探不到**：
@@ -82,7 +82,7 @@ $line = adb -s $Serial logcat -d -v time 2>$null |
         Select-Object -Last 1
 if ($line -and $line.Matches[0].Groups[1].Value) {
   $candidates = @([int]$line.Matches[0].Groups[1].Value)
-  Say ('logcat 自报端脑端口：' + $candidates[0])
+  Say ('logcat 自报大脑端口：' + $candidates[0])
 } else {
   # 兜底：扫 `/proc/net/tcp`（⚠️ 不按 uid 过滤 —— 它的 uid 列不是最后一列）
   $tcp = (adb -s $Serial shell 'cat /proc/net/tcp /proc/net/tcp6 2>/dev/null' 2>$null | Out-String)
@@ -102,7 +102,7 @@ $adminToken = (adb -s $Serial shell run-as $Package cat files/admin.key 2>$null 
 if (-not $shadowKey -or -not $adminToken) { Say '读不到钥匙 ⇒ 什么都没探到'; exit 2 }
 Say ('两把钥匙到手（长度 ' + $shadowKey.Length + '/' + $adminToken.Length + '，不打印）')
 
-# ④ 挨个端口认端脑（读门：带 shadow key 打 /shadow/v1/agents）
+# ④ 挨个端口认大脑（读门：带 shadow key 打 /shadow/v1/agents）
 # ⚠️ **同时只留一条转发**（WiFi adb 下第 2 条起会互相拖死）⇒ ⇒ 探完立刻移除。
 # ⚠️ **超时 20 秒**（原来 4 秒是 USB 上量的；WiFi 往返要时间）。
 $brainPort = 0
@@ -112,18 +112,18 @@ foreach ($p in $candidates) {
   adb -s $Serial forward ("tcp:" + $local) ("tcp:" + $p) 2>$null | Out-Null
   try {
     $probe = Invoke-WebRequest -Uri ("http://127.0.0.1:" + $local + "/shadow/v1/agents") -Headers @{ 'X-Shadow-Key' = $shadowKey } -TimeoutSec 20 -UseBasicParsing
-    if ($probe.StatusCode -eq 200) { Say ('端脑认出来了：设备端口 ' + $p); $brainPort = $p; break }
+    if ($probe.StatusCode -eq 200) { Say ('大脑认出来了：设备端口 ' + $p); $brainPort = $p; break }
   } catch { }
   adb -s $Serial forward --remove ("tcp:" + $local) 2>$null | Out-Null
 }
-if (-not $brainPort) { Say '候选端口里没有端脑 ⇒ 什么都没探到'; exit 2 }
+if (-not $brainPort) { Say '候选端口里没有大脑 ⇒ 什么都没探到'; exit 2 }
 
-# ⑤ 把设备里那台端脑转到本机 ⇒ ⇒ 桌面端连 http://127.0.0.1:<LocalPort>
+# ⑤ 把设备里那台大脑转到本机 ⇒ ⇒ 桌面端连 http://127.0.0.1:<LocalPort>
 adb -s $Serial forward ("tcp:" + $LocalPort) ("tcp:" + $brainPort) 2>$null | Out-Null
 $env:AGUI_LIVE_URL = ("http://127.0.0.1:" + $LocalPort)
 $env:AGUI_LIVE_KEY = $shadowKey
 $env:AGUI_LIVE_ADMIN_TOKEN = $adminToken
-Say ('已把设备端脑 ' + $brainPort + ' 转到本机 ' + $LocalPort)
+Say ('已把设备大脑 ' + $brainPort + ' 转到本机 ' + $LocalPort)
 
 # ⑥ 跑桌面端活体联调判据
 Push-Location (Join-Path (Split-Path -Parent $PSScriptRoot) 'shadow-desktop')
@@ -134,5 +134,5 @@ adb -s $Serial forward --remove ("tcp:" + $LocalPort) 2>$null | Out-Null
 
 Say ('活体联调判据退出码 ' + $code)
 if ($code -ne 0) { exit 1 }
-Say '桌面端客户端 ⇄ 活端脑：AG-UI 那一路真跑通了 ✔'
+Say '桌面端客户端 ⇄ 活大脑：AG-UI 那一路真跑通了 ✔'
 exit 0

@@ -1,11 +1,11 @@
 ﻿<#
 .SYNOPSIS
-    起 obscura 浏览器引擎（MCP over HTTP），并把端脑那一侧的接线打出来。
+    起 obscura 浏览器引擎（MCP over HTTP），并把大脑那一侧的接线打出来。
 
 .DESCRIPTION
     「web 能力面」在真环境里点得亮，是六步：
       ① 装（下载官方发行包）→ ② 核（官方 sha256）→ ③ 起（本脚本）
-      → ④ 探（能取页）→ ⑤ 配（端脑）→ ⑥ 升／愈（换版本不用改代码 ＋ 崩溃自愈）
+      → ④ 探（能取页）→ ⑤ 配（大脑）→ ⑥ 升／愈（换版本不用改代码 ＋ 崩溃自愈）
 
     ⚠️ **不核摘要就不许起** —— 「跑的是不是官方那一份」是**分发链**的事，
        不是代码的事 ⇒ ⇒ 本脚本默认**拒绝**启动未核过的二进制
@@ -288,7 +288,7 @@ catch {
 }
 
 Write-Host ''
-Write-Host '端脑那一侧这样配（**二选一**）：' -ForegroundColor Green
+Write-Host '大脑那一侧这样配（**二选一**）：' -ForegroundColor Green
 Write-Host '  环境变量：'
 Write-Host "    `$env:ENCEPHALON_WEB_ENGINE_URL = '$endpoint'"
 Write-Host '  配置文件（encephalon.web.engine_url）：'

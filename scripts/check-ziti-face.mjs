@@ -8,7 +8,7 @@
  *
  * | 面 | 承载 | 给谁 |
  * |---|---|---|
- * | 回环 TCP | 127.0.0.1 | 本机自用（端脑自环回）、桌面端前端、SSE / WebSocket |
+ * | 回环 TCP | 127.0.0.1 | 本机自用（大脑自环回）、桌面端前端、SSE / WebSocket |
  * | 零信任 | OpenZiti dark service | 局域网外的设备 |
  *
  * ⇒ ⇒ 零信任面用的是**同一张 router、同一扇门** ⇒ ⇒ 它不是「另一套接口」。
@@ -25,7 +25,7 @@
  *   3. ★ **能力对账** —— 零信任面能扛哪些协议，取决于**承载实现**：
  *      - **服务端**开没开 `.with_upgrades()`（WebSocket 升级）
  *      - **客户端**有没有不缓冲的读取 API（SSE / 分块响应）
- *      ⇒ ⇒ 端脑的每个流式 / 升级端点，**按它需要的能力**对账：
+ *      ⇒ ⇒ 大脑的每个流式 / 升级端点，**按它需要的能力**对账：
  *      能力**缺** ⇒ ⇒ 它**必须**被列进「不支持清单」（否则它会挂到超时）；
  *      能力**在** ⇒ ⇒ 它**必须不在**清单里（否则清单已过期，在骗人）。
  *      ⇒ ⇒ **双向**才守得住 —— 只查一边就会出现「清单过期还说不可用」。
@@ -54,7 +54,7 @@
  *      接缝** ＋ loopback 上真跑的那条测试。
  *  10. ★ **海马体远端必须有承载级运行时实证** —— 场景四「备用机用主力机的
  *      海马体」是分布式计算的地基 ⇒ ⇒ 四环都要在：规则住在**共享 crate**、
- *      端脑客户端**真的**走它、移动端有**显式**入口、有一条 loopback 上
+ *      大脑客户端**真的**走它、移动端有**显式**入口、有一条 loopback 上
  *      真跑的测试。
  *  11. ★ **叶区放置必须有承载级运行时实证** —— 「关掉本地叶区、用受信设备
  *      的同名叶区顶上」⇒ ⇒ 「dispatch 逻辑一行不用改」这件事，只有**真跑过
@@ -109,7 +109,7 @@ function walk(dir, exts, out = []) {
  * 从一段 Rust 源码里抽出「路由路径 + 处理函数名」。
  *
  * ⚠️ **只能看见 `.route("…", handler(…))` 这种写法** —— `.nest(` 挂进去的
- * 子路由看不见 ⇒ ⇒ 这条规则是**下界**（漏检可能发生）⇒ ⇒ 端脑加流式端点时
+ * 子路由看不见 ⇒ ⇒ 这条规则是**下界**（漏检可能发生）⇒ ⇒ 大脑加流式端点时
  * **仍然要手工看一眼** `ziti.rs` 的清单。
  */
 export function extractRoutes(content) {
@@ -124,7 +124,7 @@ export function extractRoutes(content) {
  * 这条路由是不是「流式 / 升级」端点。
  *
  * ⚠️ 判据是**形状**（路径带 `:stream` / 以 `/ws` 结尾，处理函数名带
- * `stream` / `_ws`）⇒ ⇒ 不是靠人肉清单 ⇒ ⇒ 端脑改了名字也不会漏。
+ * `stream` / `_ws`）⇒ ⇒ 不是靠人肉清单 ⇒ ⇒ 大脑改了名字也不会漏。
  */
 export function isStreamingRoute(r) {
   if (/:stream/.test(r.path)) return true;
@@ -203,7 +203,7 @@ export function patternMatches(pattern, path) {
 /**
  * 这条路由需要哪种**承载能力**。
  *
- * ⚠️ 判据是**形状**（不是人肉清单）⇒ ⇒ 端脑改了名字也不会漏。
+ * ⚠️ 判据是**形状**（不是人肉清单）⇒ ⇒ 大脑改了名字也不会漏。
  *
  * - `websocket-upgrade` —— 路径以 `/ws` 结尾，**或**处理函数名是
  *   `*ws*`（`ws_handler`）⇒ ⇒ ⚠️ 注意 `/api/trace/stream` 的处理函数
@@ -234,11 +234,11 @@ export function readCapabilities(darkServiceSrc, httpClientSrc) {
 }
 
 /**
- * 能力对账 —— 端脑的流式端点 vs 承载能力 vs 不支持清单。
+ * 能力对账 —— 大脑的流式端点 vs 承载能力 vs 不支持清单。
  *
  * - `missing`：能力**缺**却没被列进清单 ⇒ ⇒ **阻断**（它会挂到超时）。
  * - `stale`：能力**在**却还被列着 ⇒ ⇒ **阻断**（清单过期，在骗人）。
- * - `ghosts`：清单里有端脑路由表**根本不存在**的路径 ⇒ ⇒ 只警告。
+ * - `ghosts`：清单里有大脑路由表**根本不存在**的路径 ⇒ ⇒ 只警告。
  */
 export function auditCapabilities(routes, unsupported, caps) {
   const streaming = routes.filter((r) => classifyCapability(r) !== null);
@@ -304,7 +304,7 @@ export function spawnUsesGuard(content) {
 export function mentionsZitiSpawn(content) {
   // ⚠️ **两种起面的形状**（2026-11-05）——
   // ① 直接 spawn：`spawn_if_configured` / `spawn_with` / `serve`；
-  // ② **造句柄 + start**：生产形态（独立端脑服务器）要把句柄塞进
+  // ② **造句柄 + start**：生产形态（独立大脑服务器）要把句柄塞进
   //    `/healthz` 那个状态 ⇒ ⇒ 所以它是「先造句柄、后起面」。
   //
   // ⇒ ⇒ 只认「造了句柄」**不够** —— 那可能是个从没被 `start` 的句柄
@@ -399,7 +399,7 @@ export function auditClientEvidence(parts) {
  * 本机」⇒ ⇒ 记忆不一致**长得像成功**。
  *
  * ⇒ ⇒ 四环：① 规则住在**共享 crate**（一份优先级，谁也不许自己抄）
- * ② 端脑的客户端**真的**走那条规则 ③ 移动端有**显式**入口（Android 设不了
+ * ② 大脑的客户端**真的**走那条规则 ③ 移动端有**显式**入口（Android 设不了
  * 环境变量）④ 有一条在 loopback 上真跑的测试。
  */
 export function auditHippocampusRemote(parts) {
@@ -457,7 +457,7 @@ function main() {
     process.exit(2);
   }
   if (!existsSync(TELENCEPH)) {
-    console.error('✗ 读不到兄弟仓 encephalon ⇒ 无法核对端脑的流式端点（不是通过）');
+    console.error('✗ 读不到兄弟仓 encephalon ⇒ 无法核对大脑的流式端点（不是通过）');
     process.exit(2);
   }
   if (!existsSync(SYNAPSE)) {
@@ -494,7 +494,7 @@ function main() {
     });
   }
 
-  // ── 规则 3：能力对账（端脑的流式端点 ↔ 承载能力 ↔ 不支持清单）─────────
+  // ── 规则 3：能力对账（大脑的流式端点 ↔ 承载能力 ↔ 不支持清单）─────────
   const unsupported = extractUnsupported(zitiContent);
   if (unsupported === null) {
     findings.push({
@@ -515,7 +515,7 @@ function main() {
         rule: 'R3',
         where: rel(F.zitiRs),
         what:
-          '端脑的 **' + m.path + '**（处理函数 ' + m.handler + '）需要「' + m.cap +
+          '大脑的 **' + m.path + '**（处理函数 ' + m.handler + '）需要「' + m.cap +
           '」能力，而承载实现**没有** ⇒ ⇒ 它没被列进不支持清单 ⇒ ⇒ 它会在零信任面上挂到超时',
         why: '客户端会以为「网络慢」⇒ ⇒ 真相是「这条端点根本不支持」',
       });
@@ -525,7 +525,7 @@ function main() {
         rule: 'R3',
         where: rel(F.zitiRs),
         what:
-          '端脑的 **' + s.path + '** 需要「' + s.cap + '」能力，而承载实现**已经有了** ⇒ ⇒ 它**不该**再被列进不支持清单',
+          '大脑的 **' + s.path + '** 需要「' + s.cap + '」能力，而承载实现**已经有了** ⇒ ⇒ 它**不该**再被列进不支持清单',
         why: '清单已过期 ⇒ ⇒ 501 会**误伤**一条其实能用的端点',
       });
     }
@@ -533,7 +533,7 @@ function main() {
       warnings.push({
         rule: 'R3',
         where: rel(F.zitiRs),
-        what: '清单里的 **' + g + '** 在端脑路由表里找不到 ⇒ ⇒ 清单可能已腐化（端脑改了路由？）',
+        what: '清单里的 **' + g + '** 在大脑路由表里找不到 ⇒ ⇒ 清单可能已腐化（大脑改了路由？）',
       });
     }
   }
@@ -565,7 +565,7 @@ function main() {
         findings.push({
           rule: 'R6',
           where: rel(F.zitiRs),
-          what: '替代路径 **' + f.fallback + '** 在端脑路由表里**不存在** ⇒ ⇒ 501 指了条死路',
+          what: '替代路径 **' + f.fallback + '** 在大脑路由表里**不存在** ⇒ ⇒ 501 指了条死路',
           why: '远端调用方拿到这个提示还是过不去',
         });
       }
@@ -688,8 +688,8 @@ function main() {
     testSrc: readIfExists(join(TELENCEPH, 'tests', 'hippo_remote_placement.rs')),
   });
   const hippoWhy = {
-    'shared-rule': '「海马体在哪儿」这条规则**不在共享 crate** ⇒ ⇒ 端脑 / 前额叶 / 桌面端 / 移动端会各抄一份 ⇒ ⇒ 迟早跑偏',
-    'client-uses-rule': '端脑的 hippo 客户端**没有**走那条统一规则 ⇒ ⇒ 显式覆盖对它无效 ⇒ ⇒ 「远端海马体」形同虚设',
+    'shared-rule': '「海马体在哪儿」这条规则**不在共享 crate** ⇒ ⇒ 大脑 / 前额叶 / 桌面端 / 移动端会各抄一份 ⇒ ⇒ 迟早跑偏',
+    'client-uses-rule': '大脑的 hippo 客户端**没有**走那条统一规则 ⇒ ⇒ 显式覆盖对它无效 ⇒ ⇒ 「远端海马体」形同虚设',
     'mobile-entry': '移动端**没有**显式的海马体地址入口 ⇒ ⇒ Android 设不了环境变量 ⇒ ⇒ 手机**只能**用本机海马体 ⇒ ⇒ 场景四做不到',
     'runtime-evidence': '海马体远端**没有**承载级运行时实证 ⇒ ⇒ 只有编译级证据 ⇒ ⇒ 「备用机的记忆静悄悄地写进本机」长得像成功',
   };
@@ -773,7 +773,7 @@ if (process.argv.includes('--self-test')) {
   const capsAll = { serverUpgrade: true, clientStream: true };
   const capsNone = { serverUpgrade: false, clientStream: false };
 
-  check('端脑的流式端点被全部认出（4 条）', auditCapabilities(routes, [], capsAll).streaming.length === 4);
+  check('大脑的流式端点被全部认出（4 条）', auditCapabilities(routes, [], capsAll).streaming.length === 4);
   check('普通端点不算流式', classifyCapability({ path: '/shadow/v1/conversations/{id}/messages', handler: 'send_message' }) === null);
   check('能力齐 ⇒ 清单可以为空', auditCapabilities(routes, [], capsAll).missing.length === 0 && auditCapabilities(routes, [], capsAll).stale.length === 0);
   check('能力齐却还列着 ⇒ 判过期（反控）', auditCapabilities(routes, fullList, capsAll).stale.length === 4);
@@ -783,7 +783,7 @@ if (process.argv.includes('--self-test')) {
   check('/a2a ⇒ 判 SSE', classifyCapability({ path: '/a2a', handler: 'a2ui_message_stream' }) === 'sse-streaming');
   check('段级匹配：* 只吃一段', patternMatches('/a2a', '/a2a') && !patternMatches('/a2a', '/a2a/tasks/send'));
   check('段级匹配：{id} 对 *', patternMatches('/shadow/v1/conversations/*/messages:stream', '/shadow/v1/conversations/{id}/messages:stream'));
-  check('清单里有端脑不存在的路径 ⇒ 只警告不阻断', auditCapabilities(routes, [...fullList, '/api/gone'], capsNone).ghosts.length === 1);
+  check('清单里有大脑不存在的路径 ⇒ 只警告不阻断', auditCapabilities(routes, [...fullList, '/api/gone'], capsNone).ghosts.length === 1);
   check('能力探测：开了 with_upgrades ⇒ 认得', readCapabilities('conn.with_upgrades().await', '').serverUpgrade === true);
   check('能力探测：没开 ⇒ 认得（反控）', readCapabilities('serve_connection(io, service).await', '').serverUpgrade === false);
   check('能力探测：客户端流式 API 在 ⇒ 认得', readCapabilities('', 'pub async fn request_over_stream<S>(').clientStream === true);

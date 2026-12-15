@@ -56,11 +56,11 @@ if (-not $agentPort) {
   Say '大脑没在跑 ⇒ 起它（-S --activity-clear-task）'
   $agentPort = Restart-Brain
 }
-if (-not $agentPort) { Say '!! 没读到端脑面端口 ⇒ 什么都没探到'; exit 2 }
+if (-not $agentPort) { Say '!! 没读到脑面端口 ⇒ 什么都没探到'; exit 2 }
 $localPort = 46000 + (Get-Random -Minimum 0 -Maximum 2000)
 adb -s $Serial forward ("tcp:$localPort") ("tcp:$agentPort") | Out-Null
 $base = "http://127.0.0.1:$localPort"
-Say ('端脑面端口：' + $agentPort + ' ⇒ ' + $base)
+Say ('脑面端口：' + $agentPort + ' ⇒ ' + $base)
 
 $shadowKey = (adb -s $Serial shell "run-as $Package cat files/shadow.key" 2>$null | Out-String).Trim()
 $adminToken = (adb -s $Serial shell "run-as $Package cat files/admin.key" 2>$null | Out-String).Trim()
@@ -167,7 +167,7 @@ $core2 = ($r8.Status -eq 503) -and $r8.Body.Contains('capability default') -and 
 #    我以为「已注册的 id ⇒ 解析成功 ⇒ 不会出现默认分支的错码」⇒ ⇒ 读数 False。
 #    真读数是：默认分支的错码是 5003（**它不分错因**）⇒ ⇒ 引擎自己的加载失败
 #    也走 5003 ⇒ ⇒ 正确判据是「消息里带默认档那个 id ＋ 没有 ModelNotRegistered」
-#    ⇒ ⇒ 即「端脑**拿着默认档给的 id 真的找到了那个引擎、并去加载它**」。
+#    ⇒ ⇒ 即「大脑**拿着默认档给的 id 真的找到了那个引擎、并去加载它**」。
 $core3 = ($r5.Status -eq 503) -and $r5.Body.Contains('capability default') -and $r5.Body.Contains($asrKnown) -and (-not $r5.Body.Contains('ModelNotRegistered'))
 $core4 = ($r6.Status -eq 400) -and $r6.Body.Contains('probe-nonexistent-explicit-xyz')
 $ctl1 = (-not $r3.Body.Contains('capability default'))

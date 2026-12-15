@@ -1,5 +1,5 @@
 ﻿param(
-  # ⚠️ **端口默认不是 60080** —— 那是桌面端自己那台端脑 ⇒ ⇒ 台架去抢它 ⇒ ⇒
+  # ⚠️ **端口默认不是 60080** —— 那是桌面端自己那台大脑 ⇒ ⇒ 台架去抢它 ⇒ ⇒
   # ⇒ ⇒ 桌面端的大脑当场缺席 ⇒ ⇒ 用户的对话跑进陌生的大脑（2026-11-02 那次真事故）。
   [int]$Port = 60091,
   [string]$ProofDir = 'C:\Projects\iBLOC\encephalon\target\a2ui-proof',
@@ -30,7 +30,7 @@ try {
   Write-Output ('⚠️ 钉模型失败（这一格仍可跑，只是回合的快慢不定）：' + $_.Exception.Message)
 }
 
-# ❷ 跑**桌面端那条活体判据**（真端脑 ⇒ 真客户端 ⇒ 真 DOM）。
+# ❷ 跑**桌面端那条活体判据**（真大脑 ⇒ 真客户端 ⇒ 真 DOM）。
 $env:AGUI_LIVE_URL         = $base
 $env:AGUI_LIVE_KEY         = $shadowKey
 $env:AGUI_LIVE_ADMIN_TOKEN = $adminKey

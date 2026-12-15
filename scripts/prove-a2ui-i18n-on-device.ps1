@@ -3,7 +3,7 @@
 # ## 这条脚本补的是什么洞
 #
 # 2026-11-01 的台账（`shadow-mobile/AGENTS.md` ㋁ 条⑥）写着：「手机上还看不到中文
-# 界面」—— 端脑侧与客户端侧**都已验**，**真机未验**，因为设备上那份 `.so` 与 APK
+# 界面」—— 大脑侧与客户端侧**都已验**，**真机未验**，因为设备上那份 `.so` 与 APK
 # 都是旧的 ⇒ ⇒ 前提不满足 ⇒ ⇒ 那一格当时**判不了**。
 #
 # ⇒ 现在前提满足了：`.so` 重编过（中文字面量在二进制里，sha256 63D3E61C…）、
@@ -11,7 +11,7 @@
 #
 # ## 它证明三件事（每件事都有**反证**）
 #
-# 1. **端脑认 `Accept-Language`**：同一个 `/a2a`、同一把钥匙、同一份 body
+# 1. **大脑认 `Accept-Language`**：同一个 `/a2a`、同一把钥匙、同一份 body
 #    ⇒ ⇒ **只换这一个头** ⇒ ⇒ 英文给 `Tasks (`、中文给 `任务（`
 #    ⇒ ⇒ 两次读数**互为反证**（不是「碰巧是中文」）。
 # 2. **手机端送对了那个头**：App 按**系统语言**送（zh-CN ⇒ `zh`）
@@ -22,7 +22,7 @@
 # ## 手法
 #
 # - 开 App 自带无障碍服务 ⇒ Flutter 建语义树 ⇒ 结尾还原。
-# - 端脑端口从 logcat 取 ⇒ `adb forward`（端口每次启动随机分配）。
+# - 大脑端口从 logcat 取 ⇒ `adb forward`（端口每次启动随机分配）。
 # - 钥匙**只进 HTTP 头，绝不打印**。
 # - 建一条**本次运行独有**的任务 ⇒ 看板非空 ⇒ 断言钉在**标题**上；
 #   收尾用 `DELETE /api/encephalon/tasks/{id}` 把它删掉 ⇒ 不留垃圾。
@@ -147,7 +147,7 @@ function Probe($method, $path, $headers, $body) {
 }
 
 Say ''
-Say '(0) 启动 App ⇒ 取端脑面端口 ⇒ 取钥匙'
+Say '(0) 启动 App ⇒ 取脑面端口 ⇒ 取钥匙'
 adb -s $Serial shell am force-stop $Package | Out-Null
 Start-Sleep -Seconds 2
 adb -s $Serial logcat -c
@@ -161,14 +161,14 @@ for ($i = 0; $i -lt 60; $i++) {
   if ($line -and $line.Matches[0].Groups[1].Value) { $agentPort = [int]$line.Matches[0].Groups[1].Value; break }
 }
 if (-not $agentPort) {
-  Say '没读到端脑面端口 ⇒ 什么都没探到。'
+  Say '没读到脑面端口 ⇒ 什么都没探到。'
   Restore-A11y
   exit 2
 }
 $localPort = 40000 + (Get-Random -Minimum 0 -Maximum 2000)
 adb -s $Serial forward ('tcp:' + $localPort) ('tcp:' + $agentPort) | Out-Null
 $script:base = 'http://127.0.0.1:' + $localPort
-Say ('   端脑面端口：' + $agentPort + ' ⇒ ' + $script:base)
+Say ('   脑面端口：' + $agentPort + ' ⇒ ' + $script:base)
 
 $shadowKey = (adb -s $Serial shell ('run-as ' + $Package + ' cat files/shadow.key') 2>$null | Out-String).Trim()
 $adminToken = (adb -s $Serial shell ('run-as ' + $Package + ' cat files/admin.key') 2>$null | Out-String).Trim()
@@ -213,7 +213,7 @@ Say ('   任务 id：' + $(if ($taskId) { $taskId } else { '（没拿到 ⇒ 收
 
 # ── (2) 同一个请求、只换 `Accept-Language` ⇒ 两组读数互为反证 ─────────────
 Say ''
-Say '(2) 端脑认不认 `Accept-Language`（同一把钥匙、同一份 body，只换这一个头）'
+Say '(2) 大脑认不认 `Accept-Language`（同一把钥匙、同一份 body，只换这一个头）'
 $a2aBody = @{
   jsonrpc = '2.0'
   id = 'probe-' + [guid]::NewGuid().ToString('N')

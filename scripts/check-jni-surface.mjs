@@ -9,8 +9,8 @@
  *   - `shadow-mobile/android/app/src/main/jniLibs/arm64-v8a/libencephalon.so`
  *     被换成了一份**旧构建**（少三个 JNI 符号）。
  *   - Kotlin 侧 `setShadowApiKey()` 把 `UnsatisfiedLinkError` **catch 掉
- *     并只打一行日志** ⇒ 端脑照常起来、但**没设上钥匙**。
- *   - ⇒ 手机上的端脑面**上锁静默失效**：同一台设备上任何别的 App 都能
+ *     并只打一行日志** ⇒ 大脑照常起来、但**没设上钥匙**。
+ *   - ⇒ 手机上的脑面**上锁静默失效**：同一台设备上任何别的 App 都能
  *     `POST /shadow/v1/identity` **换掉「这台机器是谁」**（记忆改写进
  *     另一个人格，旧人格的记忆「看起来消失了」），而且**不报任何错**。
  *
@@ -25,9 +25,9 @@
  *      少声明一个 ⇒ 那个入口**没人验**（不是「测试红」，是「根本没有测试」）。
  *   2. **配置面：宣称支持的 ABI ↔ `jniLibs` 里真有的 ABI**：构建配置
  *      （`build.gradle.kts` 的 `supportedAbis`）宣称的每个 ABI，必须**有那个
- *      ABI 目录**，且**那个目录里真的有端脑运行时**。
+ *      ABI 目录**，且**那个目录里真的有大脑运行时**。
  *      ⚠️ **枚举源＝「配置宣称的」＋「真有的目录」，不是「已经有 `.so` 的」**
- *      ⇒ ⇒ 否则「宣称支持、运行时却不在」那一族（**装得上、端脑面消失**
+ *      ⇒ ⇒ 否则「宣称支持、运行时却不在」那一族（**装得上、脑面消失**
  *      ＝ **失败长得像成功**）永远隐形（2026-11-11 真机实测）。
  *   3. **打包进 APK 的每一份 `.so`**（**逐个 ABI**，不是只看 arm64-v8a）：
  *      - 它必须真的含有全部 JNI 符号；
@@ -286,7 +286,7 @@ function runSelfTest() {
       wantText: 'x86_64',
     },
     {
-      name: 'ABI 目录都在、但端脑运行时**一个都没编** ⇒ 退出码 2（判不了，**不是绿**）',
+      name: 'ABI 目录都在、但大脑运行时**一个都没编** ⇒ 退出码 2（判不了，**不是绿**）',
       ...mkCase('c6', { abis: ['arm64-v8a', 'x86_64'], dirs: ['arm64-v8a', 'x86_64'] }),
       want: 2,
       wantText: '判不了',
@@ -397,7 +397,7 @@ const jniLibsRoot = join(ROOT, JNI_LIBS_DIR);
 // ---------------------------------------------------------------------------
 console.log('');
 console.log('▶ 2. 构建配置宣称支持的 ABI ↔ jniLibs 里真有的 ABI（配置面）');
-console.log('  · 判据：宣称 ⊆ 目录 ⊆ 端脑运行时在位（**共用** scripts/lib/abi-coverage.mjs）');
+console.log('  · 判据：宣称 ⊆ 目录 ⊆ 大脑运行时在位（**共用** scripts/lib/abi-coverage.mjs）');
 console.log('  · ⚠️ 枚举源＝「配置宣称的」＋「真有的目录」，**不是**「已经有 .so 的」');
 
 const GRADLE = 'shadow-mobile/android/app/build.gradle.kts';
@@ -413,7 +413,7 @@ if (!existsSync(gradlePath)) {
     warn(`${GRADLE} 里读不出 supportedAbis —— 这一格**判不了**。`);
   } else {
     const dirAbis = existsSync(jniLibsRoot) ? realAbiDirs(jniLibsRoot) : null;
-    // ⚠️ **端脑运行时这一格**：一个都没编 ⇒ 「读不到」⇒ ⇒ 判不了；
+    // ⚠️ **大脑运行时这一格**：一个都没编 ⇒ 「读不到」⇒ ⇒ 判不了；
     //    编了一部分 ⇒ ⇒ 那一档能判 ⇒ ⇒ 逐个点名。
     const builtAbis = (dirAbis || []).filter((a) => existsSync(join(jniLibsRoot, a, SO_NAME)));
     const abiCov = judgeAbiCoverage({
@@ -424,7 +424,7 @@ if (!existsSync(gradlePath)) {
     if (abiCov.verdict === 'fail') {
       fail(abiCov.message);
     } else if (abiCov.verdict === 'cannot-judge') {
-      cannotJudge.push('端脑运行时这一格读不到（本机没编出 libencephalon.so）');
+      cannotJudge.push('大脑运行时这一格读不到（本机没编出 libencephalon.so）');
       warn(abiCov.message);
     } else {
       pass(abiCov.message);
@@ -497,7 +497,7 @@ if (!existsSync(rustPath)) {
           `ABI ${abi}：这份 ${SO_NAME} 缺 ${missing.length} 个 JNI 符号：${missing.join(', ')}\n` +
             `    ⇒ 它不是当前源码编译出来的（多半是拷了旧的/别的 worktree 的产物）。\n` +
             `    ⇒ 装上去的话，Kotlin 会把 UnsatisfiedLinkError catch 掉 ⇒ 相关功能**静默失效**\n` +
-            `      （端脑面上锁失效 = 同设备任意 App 能换掉「这台机器是谁」）。\n` +
+            `      （脑面上锁失效 = 同设备任意 App 能换掉「这台机器是谁」）。\n` +
             `    ⇒ 修法：跑 encephalon/scripts/build-android.ps1 -Target <该 ABI 的 rust target> 重编。`,
         );
       } else {

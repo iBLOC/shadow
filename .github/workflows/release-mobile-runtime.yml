@@ -2,7 +2,7 @@ name: Release Mobile Runtime
 
 # ⚠️ **它守的是什么** —— 2026-11-22 实测（iBLOC/shadow）：
 #   `libencephalon.so` **不入 git**（.gitignore:72）⇒ ⇒ checkout 拿不到
-#   ⇒ ⇒ 发出去的 APK **没有端脑运行时** ⇒ ⇒ Kotlin 把 UnsatisfiedLinkError
+#   ⇒ ⇒ 发出去的 APK **没有大脑运行时** ⇒ ⇒ Kotlin 把 UnsatisfiedLinkError
 #   **catch 掉** ⇒ ⇒ App 起得来、但**没有脑** ⇒ ⇒ **失败长得像成功**。
 #
 #   而「编 .so」那一步一旦接上去，又会撞上**三处**独立的、**只有 runner 上
@@ -44,7 +44,7 @@ jobs:
           node-version: '24'
 
       # ⚠️ **两步都要跑** —— 判据自检（证明这道闸**真的会红**）＋ 真面校验。
-      - name: 发布链 · 移动端端脑运行时（真面）
+      - name: 发布链 · 移动端大脑运行时（真面）
         run: |
           set +e
           node scripts/run-gate-once.mjs --strict scripts/check-release-mobile-runtime.mjs
@@ -52,7 +52,7 @@ jobs:
           set -e
           exit "$code"
 
-      - name: 发布链 · 移动端端脑运行时（自检）
+      - name: 发布链 · 移动端大脑运行时（自检）
         run: node scripts/check-release-mobile-runtime.mjs --self-test
 
       # ⚠️ 收尾：把这一盏灯「绿得有多真」写出来 —— 带分母的读数

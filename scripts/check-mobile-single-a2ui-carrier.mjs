@@ -18,9 +18,9 @@
  * ## 为什么「摘掉重复的第二条路」不丢能力
  *
  * ① 面板能给的只有 `tasks`／`agents` 两个视图；
- * ② 端脑在 **AG-UI** 路里对**同样两个视图**用**同一套** `a2ui::render_view`
+ * ② 大脑在 **AG-UI** 路里对**同样两个视图**用**同一套** `a2ui::render_view`
  *    产出面 ⇒ ⇒ 两边**逐字同形**（`check-agui-a2ui-wire.mjs` 的 W6 钉着）；
- * ③ 端脑的**关键词兜底**同样生效（`resolve_view`：「任务」⇒ tasks）
+ * ③ 大脑的**关键词兜底**同样生效（`resolve_view`：「任务」⇒ tasks）
  *    ⇒ ⇒ 用户在**对话框**里说一句「我的任务」就出面
  *    ⇒ ⇒ 而且**这一条记会话**（面板那条不记）。
  *
@@ -163,7 +163,7 @@ export function evaluate(sources) {
   // M5 —— **正控**：AG-UI 内联那条**三跳**都还在
   if (hits(chatProvider, "case 'a2ui_surface':") === 0) {
     add('M5', 'shadow-mobile/lib/providers/chat_provider.dart',
-      '对话链路里没有接 AG-UI 的 a2ui_surface 事件 ⇒ ⇒ 端脑 paint 的面进不了界面');
+      '对话链路里没有接 AG-UI 的 a2ui_surface 事件 ⇒ ⇒ 大脑 paint 的面进不了界面');
   }
   if (hits(localChatView, 'A2uiSurfacesBlock(') === 0) {
     add('M5', 'shadow-mobile/lib/widgets/chat/local_chat_view.dart',
@@ -176,16 +176,16 @@ export function evaluate(sources) {
 
   // M6 —— **客户端认得那条官方事件**
   //
-  // ⚠️ **为什么是客户端这一格**：端脑「能不能出面」那件事**不是**客户端的
+  // ⚠️ **为什么是客户端这一格**：大脑「能不能出面」那件事**不是**客户端的
   // 职责 ⇒ ⇒ 它归 `check-agui-a2ui-wire.mjs`（W6／W8，**跨仓**、本机跑）。
-  // ⇒ ⇒ 而这一条钉的是**客户端这一侧必须认得那条事件**：不认 ⇒ ⇒ 端脑
+  // ⇒ ⇒ 而这一条钉的是**客户端这一侧必须认得那条事件**：不认 ⇒ ⇒ 大脑
   // 画的面**静默消失** ⇒ ⇒ 失败长得像成功。
   //
   // ⚠️ 与 `check-agui-a2ui-wire.mjs` 的 W4 **不重复**：那道闸**跨仓** ⇒ ⇒
   // **不进 CI**（真值源在兄弟仓）⇒ ⇒ 本条是「**CI 里有分母的那一份**」。
   if (hits(mobileEvents, "'ACTIVITY_SNAPSHOT'") === 0) {
     add('M6', 'shadow-mobile/lib/agui/agui_events.dart',
-      '客户端的已知事件类型里没有 ACTIVITY_SNAPSHOT ⇒ ⇒ 端脑 paint 的面会被当成「不认识」⇒ ⇒ 面静默消失');
+      '客户端的已知事件类型里没有 ACTIVITY_SNAPSHOT ⇒ ⇒ 大脑 paint 的面会被当成「不认识」⇒ ⇒ 面静默消失');
   }
 
   // M7 —— 内联面**不许自己另说会话身份**
@@ -195,7 +195,7 @@ export function evaluate(sources) {
   // ⇒ ⇒ 但它**不许自己另说**一条会话 id ⇒ ⇒ 那会是「界面说谎」——
   // 用户看到的会话不是消息会落进去的那条（同族：㋠ 条治的那个病）。
   //
-  // ⚠️ 与 `check-a2ui-session-identity.mjs` **分工**：那边管**端脑 `/a2a`**
+  // ⚠️ 与 `check-a2ui-session-identity.mjs` **分工**：那边管**大脑 `/a2a`**
   // 「落不落会话」与**仍存在的 A2A 形态**（桌面端）⇒ ⇒ 这边管**内联块**。
   for (const m of ['sessionId', 'activeConversationAgent', 'deriveConversationTitle']) {
     if (hits(mobileInline, m) > 0) {

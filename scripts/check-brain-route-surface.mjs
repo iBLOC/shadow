@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 /**
- * 端脑 **HTTP 路由面**的产物级一致性守卫。
+ * 大脑 **HTTP 路由面**的产物级一致性守卫。
  *
  * ## 为什么要有这个
  *
  * ⚠️ **2026-11-11 真产物取证**（本机实测，iBLOC/shadow）：
  *
- *   - 端脑源码（兄弟仓 encephalon，src/api/lobe_manifest.rs）**有**
+ *   - 大脑源码（兄弟仓 encephalon，src/api/lobe_manifest.rs）**有**
  *     「GET/PUT /api/encephalon/lobes/capability-defaults」；
  *   - 手机里那份 NDK 内嵌大脑
  *     （shadow-mobile/android/app/src/main/jniLibs/arm64-v8a/libencephalon.so，
  *     **11-06 16:06** 构建）**没有**这条路由 ——
  *     字节扫描：**capability-defaults ⇒ 0 次**，而同一份里的
  *     「lobes/capabilities ⇒ 1 次」（⇒ ⇒ 扫描方法本身有效，不是扫不出来）；
- *   - ⇒ ⇒ **端脑源码里有 ≠ 你编出来的大脑里有** ⇒ ⇒ 真机上「按能力分档的
+ *   - ⇒ ⇒ **大脑源码里有 ≠ 你编出来的大脑里有** ⇒ ⇒ 真机上「按能力分档的
  *     默认模型」整块 404（界面只显示一条原始错误）⇒ ⇒ **失败长得像成功**。
  *
  * ⚠️ **既有那道闸盖不住这一族**：
@@ -24,21 +24,21 @@
  *
  * ## 它查什么（三段都要是真的）
  *
- *   1. **客户端依赖**（从代码里**提取**，不手抄）—— 移动端 Dart 里对端脑的
+ *   1. **客户端依赖**（从代码里**提取**，不手抄）—— 移动端 Dart 里对大脑的
  *      路径字面量（注释里的、中文散文里的**不算**）。
- *   2. **端脑源码面**（归因的真相面）—— 兄弟仓 ../encephalon/src/api 下
+ *   2. **大脑源码面**（归因的真相面）—— 兄弟仓 ../encephalon/src/api 下
  *      全部 .rs 里 .route("…") 的声明。
  *   3. **产物面**（**被测物**）—— jniLibs 下**逐 ABI** 的 libencephalon.so。
  *
  * ## 判红条件（按**破坏形态**列）
  *
- *   **客户端依赖 ∧ 端脑源码有 ∧ 产物里查不到那条完整字面量**
- *   ⇒ ⇒ 「端脑确实有这条路由，但你编出来的大脑里没有」
+ *   **客户端依赖 ∧ 大脑源码有 ∧ 产物里查不到那条完整字面量**
+ *   ⇒ ⇒ 「大脑确实有这条路由，但你编出来的大脑里没有」
  *   ⇒ ⇒ 真机上这条功能**根本不存在**（404）⇒ ⇒ 界面只会显示一条原始错误
  *   ⇒ ⇒ **失败长得像成功**。
  *
- * ⚠️ **端脑源码缺失 ⇒ 只报不判红**：没有归因的真相面，就分不清
- *   「端脑从来没有这条路由（客户端错了）」与「你编出来的大脑旧了」。
+ * ⚠️ **大脑源码缺失 ⇒ 只报不判红**：没有归因的真相面，就分不清
+ *   「大脑从来没有这条路由（客户端错了）」与「你编出来的大脑旧了」。
  * ⚠️ **产物缺失 ⇒ 只报不判红**：干净 checkout 没有 .so（它被 gitignore）
  *   ⇒ ⇒ 判红就是「构造出来的红」。
  *
@@ -47,10 +47,10 @@
  *   node scripts/check-brain-route-surface.mjs             查本机的产物
  *   node scripts/check-brain-route-surface.mjs --self-test  判据自检（造夹具）
  *   node scripts/check-brain-route-surface.mjs --artifacts <dir>   指定产物目录
- *   node scripts/check-brain-route-surface.mjs --server-dir <dir>  指定端脑源码目录
+ *   node scripts/check-brain-route-surface.mjs --server-dir <dir>  指定大脑源码目录
  *   node scripts/check-brain-route-surface.mjs --client-dir <dir>  指定客户端源码目录
  *
- * 退出码 0 = 通过；1 = 有阻断问题；**2 = 判不了**（缺端脑源码或缺产物
+ * 退出码 0 = 通过；1 = 有阻断问题；**2 = 判不了**（缺大脑源码或缺产物
  * ⇒ ⇒ 拿「构造出来的零」冒充验证是不行的 ⇒ ⇒ 所以另给一个码）。
  */
 
@@ -67,11 +67,11 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** 移动端 Dart 源码根 —— 客户端依赖从这儿提取。 */
 const MOBILE_LIB = join(ROOT, 'shadow-mobile', 'lib');
 
-/** 端脑源码（兄弟仓）—— 归因的真相面。 */
+/** 大脑源码（兄弟仓）—— 归因的真相面。 */
 const SIBLING_TEL = join(sibling(ROOT, 'encephalon'), 'src', 'api');
 
 /**
- * **本体面住在这个文件里** —— 海马体仓的 router（端脑只负责把它 nest 进去）。
+ * **本体面住在这个文件里** —— 海马体仓的 router（大脑只负责把它 nest 进去）。
  *
  * ⚠️ **为什么必须单独列**：本体面那 12 条路由**不在**端脑仓的 src/api 里
  * ⇒ ⇒ 只扫端脑仓 ⇒ ⇒ 客户端那 5 条 `/hippocampus/api/ontology/…`
@@ -80,7 +80,7 @@ const SIBLING_TEL = join(sibling(ROOT, 'encephalon'), 'src', 'api');
  */
 const SIBLING_HIPPO_LIB = join(sibling(ROOT, 'hippocampus'), 'hippocampus-server', 'src', 'lib.rs');
 
-/** nest 前缀的出处 —— 端脑把海马体那张脸 nest 在哪，客户端就得打在哪。 */
+/** nest 前缀的出处 —— 大脑把海马体那张脸 nest 在哪，客户端就得打在哪。 */
 const SIBLING_TEL_API_MOD = join(sibling(ROOT, 'encephalon'), 'src', 'api', 'mod.rs');
 
 /** 手机里那份 NDK 内嵌大脑 —— **被测物**。 */
@@ -91,10 +91,10 @@ const SO_NAME = 'libencephalon.so';
 const SIBLING_TEL_SRC = join(sibling(ROOT, 'encephalon'), 'src');
 
 /**
- * **那张脸挂着的路由** —— 装配清单在端脑 `api/mod.rs` 的 `build_unlocked` 里。
+ * **那张脸挂着的路由** —— 装配清单在大脑 `api/mod.rs` 的 `build_unlocked` 里。
  *
  * ⚠️ **为什么是「装配清单」而不是「整仓扫 `.route()`」**（2026-11-22 这一刀）：
- *   整仓扫描那张表里**混着没挂到任何面上的路由**（实测：端脑 `thalamus::router`
+ *   整仓扫描那张表里**混着没挂到任何面上的路由**（实测：大脑 `thalamus::router`
  *   那三条 `/api/encephalon/thalamus/{sensors,push,query}` **写了但零调用点**）
  *   ⇒ ⇒ 「产物里缺 N 条」分不清「产物真落后」与「本来就该没有」⇒ ⇒ **信号被稀释**。
  */
@@ -102,12 +102,12 @@ const FACE_ENTRY_MODULE = 'api';
 const FACE_ENTRY_FN = 'build_unlocked';
 
 /**
- * **构建 profile ⇒ 端脑那边开着的 feature**。
+ * **构建 profile ⇒ 大脑那边开着的 feature**。
  *
  * ⚠️ **推导自 `encephalon/Cargo.toml` 的 features**（不是猜的）：
  *   · `mobile-base` ⇒ `encephalon/flow`；`mobile` ⇒ `＋turso`；
  *   · `mobile-memory` ⇒ `＋hippocampus`（`hippocampus`）。
- *   ⚠️ `hippocampus` 关掉 ⇒ 端脑那张面**没有**海马体那几组路由。
+ *   ⚠️ `hippocampus` 关掉 ⇒ 大脑那张面**没有**海马体那几组路由。
  */
 const PROFILE_FEATURES = {
   'mobile-memory': ['flow', 'turso', 'hippocampus'],
@@ -146,10 +146,10 @@ export function readBuildProfile(buildScript) {
 }
 
 /**
- * **这张脸挂了哪几层** —— 面 = 端脑那张 + 海马体 nest（FaceContent::Full 才有）。
+ * **这张脸挂了哪几层** —— 面 = 大脑那张 + 海马体 nest（FaceContent::Full 才有）。
  *
- * ⚠️ **为什么 nest 要单列**：端脑把海马体整块 nest 在 `/hippocampus` ⇒ ⇒
- *   那层**不在**端脑自己的 `.route()` 里 ⇒ ⇒ 不单列 ⇒ ⇒ 客户端那几条本体面
+ * ⚠️ **为什么 nest 要单列**：大脑把海马体整块 nest 在 `/hippocampus` ⇒ ⇒
+ *   那层**不在**大脑自己的 `.route()` 里 ⇒ ⇒ 不单列 ⇒ ⇒ 客户端那几条本体面
  *   路由**归不了因**（实测：手机端那 4 条 `/hippocampus/api/ontology/…`）。
  */
 export const FACE_CONTENT = {
@@ -310,10 +310,10 @@ export function joinAdjacentDartLiterals(lines) {
 }
 
 /**
- * 从**代码文本**里提取客户端对端脑的路由依赖。
+ * 从**代码文本**里提取客户端对大脑的路由依赖。
  *
  * ⚠️ **注释行不算**（// /// * /*）—— 注释里写「这条路由是……」不是依赖。
- * ⚠️ **中文散文里的路径不算** —— 「端脑没有『删除叶区』这张面（DELETE
+ * ⚠️ **中文散文里的路径不算** —— 「大脑没有『删除叶区』这张面（DELETE
  *   /api/encephalon/agents/$id 不存在）」是一句话，不是路由。
  */
 export function extractClientRoutesFromText(text, site = '<内存>', opts = {}) {
@@ -336,8 +336,8 @@ export function extractClientRoutesFromText(text, site = '<内存>', opts = {}) 
     //   先拼后跳 ⇒ ⇒ 注释里那个反引号包着的 `/hippocampus/api/ontology/…`
     //   会变成**假依赖** ⇒ ⇒ 真缺口被洗绿）。
     {
-      // ⚠️ **两类面**：端脑自己的（/api/encephalon/）＋ **透传面**
-      //    （端脑把海马体整块 nest 在 /hippocampus 下 ⇒ ⇒ 那些也是端脑的路径）。
+      // ⚠️ **两类面**：大脑自己的（/api/encephalon/）＋ **透传面**
+      //    （大脑把海马体整块 nest 在 /hippocampus 下 ⇒ ⇒ 那些也是大脑的路径）。
       //    ⇒ ⇒ 只认第一类 ⇒ ⇒ **本体面整片从这道闸的视野里消失**（实测：移动端
       //    那 5 条 `/hippocampus/api/ontology/…` 一条都没进依赖集）。
       let path = null;
@@ -385,7 +385,7 @@ export function extractClientRoutesFromText(text, site = '<内存>', opts = {}) 
 }
 
 /**
- * 从端脑源码**文本**里提取 .route("…") 声明。
+ * 从大脑源码**文本**里提取 .route("…") 声明。
  *
  * ⚠️ 只认 .route( 形态 —— 注释里提到的路径不算声明。
  */
@@ -411,7 +411,7 @@ export function extractServerRoutesFromText(text, site = '<内存>') {
 }
 
 /**
- * 从端脑的 api/mod.rs 读出** nest 前缀**（它把海马体那张脸挂在哪）。
+ * 从大脑的 api/mod.rs 读出** nest 前缀**（它把海马体那张脸挂在哪）。
  *
  * ⚠️ **为什么必须从源码读**：那是个**前缀** ⇒ ⇒ 客户端那几段前缀要靠它
  * ⇒ ⇒ 硬编码一份就是「三处各写一遍」⇒ ⇒ 任一处漂移就 404。
@@ -551,7 +551,7 @@ export function makeArtifactJudge(buf, declaredLiterals) {
  * 核心判据（纯函数 ⇒ 自检直接喂内存夹具）。
  *
  * @param client  客户端依赖（Map<skeleton, rec>）
- * @param server  端脑源码声明（Map<skeleton, rec>）
+ * @param server  大脑源码声明（Map<skeleton, rec>）
  * @param has     (literal) => boolean —— 产物里有没有这段字节
  */
 export function findRouteGaps({ client, server, mounted, has }) {
@@ -560,7 +560,7 @@ export function findRouteGaps({ client, server, mounted, has }) {
   const unmounted = [];
   let matched = 0;
   // ⚠️ **真相面**：给了 mounted（这张面真的挂着的）就以它为准；没给
-  //   （自检的旧夹具）⇒ ⇒ 退回「端脑源码声明」那张表（原样保留，零回归）。
+  //   （自检的旧夹具）⇒ ⇒ 退回「大脑源码声明」那张表（原样保留，零回归）。
   const truth = mounted || server;
   for (const [skel, c] of client) {
     const s = server.get(skel);
@@ -568,13 +568,13 @@ export function findRouteGaps({ client, server, mounted, has }) {
     if (!m) {
       if (s && mounted) {
         // ⚠️⚠️ **「声明」≠「挂上」**（2026-11-22 这一刀）——
-        //   端脑**写了**这条路由 ≠ ⇒ **这张脸挂了**它 ⇒ ⇒ 真机上就是 404
+        //   大脑**写了**这条路由 ≠ ⇒ **这张脸挂了**它 ⇒ ⇒ 真机上就是 404
         //   ⇒ ⇒ **失败长得像成功** ⇒ ⇒ 旧判据（只看源码里有没有这个字符串）
         //   ⇒ ⇒ **结构性查不到**这一族 ⇒ ⇒ 这一格必须自己判红。
         unmounted.push({ skeleton: skel, client: c, server: s });
         continue;
       }
-      unresolved.push({ skeleton: skel, client: c, why: '端脑源码里没有同骨架的声明' });
+      unresolved.push({ skeleton: skel, client: c, why: '大脑源码里没有同骨架的声明' });
       continue;
     }
     // ⚠️ 真相面里的**完整字面量**才是产物里该有的那段字节。
@@ -585,7 +585,7 @@ export function findRouteGaps({ client, server, mounted, has }) {
       unresolved.push({
         skeleton: skel,
         client: c,
-        why: '端脑源码里是嵌套子路径（拼不出完整字面量）',
+        why: '大脑源码里是嵌套子路径（拼不出完整字面量）',
       });
       continue;
     }
@@ -596,7 +596,7 @@ export function findRouteGaps({ client, server, mounted, has }) {
     }
     missing.push({ skeleton: skel, literal, client: c, server: s });
   }
-  // ⚠️ **本体面「归不了因」＝ 端脑/海马体源码里没有这条路由**
+  // ⚠️ **本体面「归不了因」＝ 大脑/海马体源码里没有这条路由**
   //    ⇒ ⇒ 客户端在调、源码里没有 ⇒ ⇒ 真机上 404 ⇒ ⇒ **该红**（不是「只报」）。
   //    ⚠️ 只针对**本体面**这一族 ⇒ ⇒ 其余面「归不了因只报不红」的纪律不变。
   const ontologyUnresolved = unresolved.filter(
@@ -636,7 +636,7 @@ export function collectClientRoutes(dir = MOBILE_LIB, opts = {}) {
 }
 
 /**
- * 自检夹具：造一棵**假的端脑 src 树**（面清单重建要读文件 ⇒ ⇒ 得有文件）。
+ * 自检夹具：造一棵**假的大脑 src 树**（面清单重建要读文件 ⇒ ⇒ 得有文件）。
  *
  * ⚠️ 落在系统临时目录 ⇒ ⇒ 不进仓、不留痕。
  */
@@ -671,7 +671,7 @@ export function skeletonMapOf(literalMap) {
   return out;
 }
 
-/** 端脑源码声明（兄弟仓）。 */
+/** 大脑源码声明（兄弟仓）。 */
 export function collectServerRoutes(dir = SIBLING_TEL) {
   const out = new Map();
   if (!existsSync(dir)) return out;
@@ -737,15 +737,15 @@ function main(argv) {
   const artifactsDir = args.artifacts ? resolve(args.artifacts) : JNI_LIBS;
 
   console.log(line);
-  console.log('端脑 HTTP 路由面 —— 产物级一致性校验');
+  console.log('大脑 HTTP 路由面 —— 产物级一致性校验');
   console.log(line);
 
   const client = collectClientRoutes(clientDir, { wide: true });
   const server = collectServerRoutes(serverDir);
   const artifacts = collectArtifacts(artifactsDir);
 
-  // ⚠️⚠️ **那张脸**（2026-11-22 这一刀）—— 真相面不是「端脑整仓声明」，
-  //   而是「**这张脸真的挂着的**」⇒ ⇒ 端脑面（装配清单重建）＋ nest 层。
+  // ⚠️⚠️ **那张脸**（2026-11-22 这一刀）—— 真相面不是「大脑整仓声明」，
+  //   而是「**这张脸真的挂着的**」⇒ ⇒ 脑面（装配清单重建）＋ nest 层。
   //   ⚠️ **profile 从打包脚本的默认值读**（不是写死）⇒ ⇒ 判据与被测物同构。
   const profile = args.profile ? args.profile : readBuildProfile(BUILD_SCRIPT);
   const profileFeatures = PROFILE_FEATURES[profile] || PROFILE_FEATURES[DEFAULT_PROFILE];
@@ -759,7 +759,7 @@ function main(argv) {
   });
   const mounted = skeletonMapOf(face.mounted);
 
-  // ⚠️ **本体面住海马体仓**（端脑只负责把它 nest 进去）⇒ ⇒ 归因面要加它。
+  // ⚠️ **本体面住海马体仓**（大脑只负责把它 nest 进去）⇒ ⇒ 归因面要加它。
   //    ⚠️ 骨架带 **nest 前缀**（客户端打的是拼好之后的完整路径）⇒ ⇒
   //    而**字面量保持内层**（产物里就是内层那截字节 ⇒ ⇒ 前缀是运行时拼的）。
   const nestPrefix = existsSync(SIBLING_TEL_API_MOD)
@@ -788,24 +788,24 @@ function main(argv) {
 
   const haveServer = existsSync(serverDir);
   console.log('客户端依赖（' + relative(ROOT, clientDir) + ' 里提取）: ' + client.size + ' 条');
-  console.log('端脑源码声明（' + relative(ROOT, serverDir) + '）: ' + (haveServer ? server.size + ' 条' : '**不在**'));
+  console.log('大脑源码声明（' + relative(ROOT, serverDir) + '）: ' + (haveServer ? server.size + ' 条' : '**不在**'));
   console.log('那张脸挂着的路由（装配清单重建）: ' + mounted.size + ' 条　profile=' + profile +
-    '　face=' + faceContentName + '（端脑面 ' + face.mounted.size + ' 条 ＋ nest 层 ' +
+    '　face=' + faceContentName + '（脑面 ' + face.mounted.size + ' 条 ＋ nest 层 ' +
     (faceContent.hippocampusNest ? '有' : '无') + '）');
-  // ⚠️ **「声明了但这张面没挂」** —— 端脑**写了**却没人挂 ⇒ ⇒ 客户端一旦依赖
-  //   就是 404 ⇒ ⇒ 旧判据把它算成「端脑有」⇒ ⇒ 「产物缺 N 条」被稀释。
+  // ⚠️ **「声明了但这张面没挂」** —— 大脑**写了**却没人挂 ⇒ ⇒ 客户端一旦依赖
+  //   就是 404 ⇒ ⇒ 旧判据把它算成「大脑有」⇒ ⇒ 「产物缺 N 条」被稀释。
   const deadRoutes = [];
   for (const [skel, rec] of server) {
     if (mounted.has(skel)) continue;
     deadRoutes.push({ skeleton: skel, sites: rec.sites, literals: [...rec.literals] });
   }
-  console.log('端脑源码里写了、**这张面没挂**（死路由/别的面）: ' + deadRoutes.length + ' 条');
+  console.log('大脑源码里写了、**这张面没挂**（死路由/别的面）: ' + deadRoutes.length + ' 条');
   for (const d of deadRoutes) {
     console.log('  · ' + d.skeleton + '　← ' + d.sites.slice(0, 2).join(', '));
   }
 
-  // ⚠️ **跨面**（2026-11-22 这一刀）—— 客户端在调、端脑那张面**没有**、
-  //   **别的仓那张面有** ⇒ ⇒ 客户端打的是端脑 ⇒ ⇒ 真机必然 404 ⇒ ⇒ 「失败长得像成功」。
+  // ⚠️ **跨面**（2026-11-22 这一刀）—— 客户端在调、大脑那张面**没有**、
+  //   **别的仓那张面有** ⇒ ⇒ 客户端打的是大脑 ⇒ ⇒ 真机必然 404 ⇒ ⇒ 「失败长得像成功」。
   //   ⚠️ 这一族**只报不红**（缺哪张面 ⇒ ⇒ 判红就是「构造出来的红」）⇒ ⇒ 但**必须
   //   指名道姓**（归哪个仓那张面）⇒ ⇒ 「查不到归因」那一族才**分得开**「归因得到」
   //   与「压根没有这条路由」。
@@ -831,13 +831,13 @@ function main(argv) {
   console.log('跨仓面索引（谁拥有哪条路由）: ' + cross.index.size + ' 条（' +
     crossPresent.length + ' 个仓在场: ' +
     crossPresent.map((f) => f.label + ' ' + f.count).join('，') + '）');
-  console.log('**跨面**（归别的仓那张面、而客户端打的是端脑 ⇒ ⇒ 真机 404）: ' +
+  console.log('**跨面**（归别的仓那张面、而客户端打的是大脑 ⇒ ⇒ 真机 404）: ' +
     crossFaceHits.length + ' 条');
   for (const h of crossFaceHits) {
     console.log('  · ' + h.skeleton + '　← ' + h.owner.label + ' 那张面（' +
       h.owner.sites.slice(0, 1).join(', ') + '）');
     console.log('      客户端: ' + h.client.sites.slice(0, 2).join(', '));
-    console.log('      ⇒ ⇒ 端脑**从来没**这条路由 ⇒ ⇒ 手机只配一个地址（端脑）' +
+    console.log('      ⇒ ⇒ 大脑**从来没**这条路由 ⇒ ⇒ 手机只配一个地址（大脑）' +
       '⇒ ⇒ 真机必然 404 ⇒ ⇒ 「失败长得像成功」。');
   }
   console.log('产物（' + relative(ROOT, artifactsDir) + ' 逐 ABI）: ' + artifacts.length + ' 份');
@@ -848,12 +848,12 @@ function main(argv) {
 
   let failed = 0;
 
-  // ⚠️ **判不了 ≠ 通过** —— 没有端脑源码就归不了因（分不清「端脑从来没有这条
+  // ⚠️ **判不了 ≠ 通过** —— 没有大脑源码就归不了因（分不清「大脑从来没有这条
   //   路由」与「你编出来的大脑旧了」）；没有产物就没得比。
   //   ⇒ ⇒ 两种都缺 ⇒ **退出码 2** ⇒ 绝不拿「构造出来的零」冒充验证。
   if (!haveServer || artifacts.length === 0) {
     if (!haveServer) {
-      console.log('  ! 端脑源码不在 ⇒ **无法归因**（分不清「端脑从来没有这条」' +
+      console.log('  ! 大脑源码不在 ⇒ **无法归因**（分不清「大脑从来没有这条」' +
         '与「你编出来的大脑旧了」）⇒ ⇒ 修法：把 ../encephalon 放回同级目录。');
     }
     if (artifacts.length === 0) {
@@ -903,9 +903,9 @@ function main(argv) {
     console.log('  产物形态: ' + judge.layout + '　判据口径: ' + LAYOUT_CALIBER[judge.layout]);
     console.log('  从字节里重建的路由表: ' + judge.tableSize + ' 行（源码声明 ' +
     declaredLiterals.length + ' 条）');
-    console.log('  端脑源码里有、产物里也有: ' + matched + ' 条');
-    console.log('  端脑源码里有、**产物里没有**: ' + missing.length + ' 条');
-    console.log('  端脑源码里有、**这张面没挂**（⇒ 真机上 404）: ' + unmounted.length + ' 条');
+    console.log('  大脑源码里有、产物里也有: ' + matched + ' 条');
+    console.log('  大脑源码里有、**产物里没有**: ' + missing.length + ' 条');
+    console.log('  大脑源码里有、**这张面没挂**（⇒ 真机上 404）: ' + unmounted.length + ' 条');
     // ⚠️ **另一个方向**：这张面**挂着**、产物里**没有** ⇒ ⇒ 产物真落后。
     const faceAbsent = [];
     for (const [, rec] of mounted) {
@@ -924,7 +924,7 @@ function main(argv) {
     if (unresolved.length > 30) console.log('    … 还有 ' + (unresolved.length - 30) + ' 条');
     for (const m of missing) {
       console.error('  ✗ ' + m.skeleton);
-      console.error('      端脑源码: ' + [...m.server.sites].join(', ') +
+      console.error('      大脑源码: ' + [...m.server.sites].join(', ') +
         '   字面量: ' + m.literal);
       console.error('      客户端: ' + [...m.client.sites].join(', '));
       console.error('      ⇒ 这条功能在真机上**根本不存在**（404）⇒ ⇒ 界面只会显示' +
@@ -933,15 +933,15 @@ function main(argv) {
     }
     for (const u of unmounted) {
       console.error('  ✗ ' + u.skeleton);
-      console.error('      端脑源码里**写了**这条路由，但**这张脸没挂它** ⇒ ⇒ 真机上 404');
+      console.error('      大脑源码里**写了**这条路由，但**这张脸没挂它** ⇒ ⇒ 真机上 404');
       console.error('      声明处: ' + [...u.server.sites].slice(0, 3).join(', '));
       console.error('      客户端: ' + [...u.client.sites].join(', '));
-      console.error('      ⇒ ⇒ 「端脑有这条路由」是个**假事实** ⇒ ⇒ 失败长得像成功。');
+      console.error('      ⇒ ⇒ 「大脑有这条路由」是个**假事实** ⇒ ⇒ 失败长得像成功。');
       console.error('      ⇒ 修法：把那个 router merge 进这张脸（api/mod.rs 的装配清单）。');
     }
     for (const u of ontologyUnresolved) {
       console.error('  ✗ ' + u.skeleton);
-      console.error('      ' + u.why + ' ⇒ ⇒ 客户端在调这条**本体路由**，端脑/海马体源码里却没有');
+      console.error('      ' + u.why + ' ⇒ ⇒ 客户端在调这条**本体路由**，大脑/海马体源码里却没有');
       console.error('      客户端: ' + [...u.client.sites].join(', '));
       console.error('      ⇒ ⇒ 真机上整块 404 ⇒ ⇒ **失败长得像成功**。');
     }
@@ -950,10 +950,10 @@ function main(argv) {
 
   console.log('');
   if (failed > 0) {
-    console.error('✗ 端脑路由面校验未通过（' + failed + ' 条阻断）。');
+    console.error('✗ 大脑路由面校验未通过（' + failed + ' 条阻断）。');
     return 1;
   }
-  console.log('✓ 端脑路由面校验通过。');
+  console.log('✓ 大脑路由面校验通过。');
   return 0;
 }
 
@@ -987,7 +987,7 @@ function selfTest() {
 
   check('③ 中文散文里的路径**不算**依赖', () => {
     const c = extractClientRoutesFromText(
-      "const msg = '端脑没有这张面（DELETE /api/encephalon/agents/$id 不存在）';",
+      "const msg = '大脑没有这张面（DELETE /api/encephalon/agents/$id 不存在）';",
     );
     if (c.size !== 0) throw new Error('散文被算成依赖了：' + c.size);
   });
@@ -998,7 +998,7 @@ function selfTest() {
     if (a !== b) throw new Error('骨架不一致：' + a + ' vs ' + b);
   });
 
-  check('⑤ 端脑源码有、产物没有 ⇒ **恰好 1 红**', () => {
+  check('⑤ 大脑源码有、产物没有 ⇒ **恰好 1 红**', () => {
     const c = extractClientRoutesFromText(CLIENT);
     const s = extractServerRoutesFromText(SERVER);
     const g = findRouteGaps({ client: c, server: s, has: () => false });
@@ -1020,7 +1020,7 @@ function selfTest() {
     if (g.matched !== 1) throw new Error('期望命中 1 条，实际 ' + g.matched);
   });
 
-  check('⑦ 端脑源码里没有 ⇒ **不判红**（只列未归因）', () => {
+  check('⑦ 大脑源码里没有 ⇒ **不判红**（只列未归因）', () => {
     const c = extractClientRoutesFromText(CLIENT);
     const s = extractServerRoutesFromText('');
     const g = findRouteGaps({ client: c, server: s, has: () => false });
@@ -1143,7 +1143,7 @@ function selfTest() {
     }
   });
   // ⚠️ **「面」这一维度**（2026-11-22 这一刀）——
-  //   真相面不再是「端脑整仓声明」，而是「**这张脸真的挂着的**」⇒ ⇒
+  //   真相面不再是「大脑整仓声明」，而是「**这张脸真的挂着的**」⇒ ⇒
   //   旧判据（只看源码里有没有这个字符串）**结构性查不到**「声明了但没挂」
   //   那一族 ⇒ ⇒ 这一组用例就是**那颗新牙**的自证。
 
@@ -1345,7 +1345,7 @@ function selfTest() {
 
   let bad = 0;
   console.log(line);
-  console.log('判据自检 —— 端脑路由面闸');
+  console.log('判据自检 —— 大脑路由面闸');
   console.log(line);
   for (const c of cases) {
     if (c.ok) console.log('  ✓ ' + c.name);

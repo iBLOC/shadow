@@ -1,7 +1,7 @@
 /**
  * 兄弟仓定位 —— **两种布局都要认**（2026-11-11 真 CI 实测：run 42718647744）
  *
- * ⚠️ **为什么需要它**：本仓至少 10 道闸的判据源在**兄弟仓**（端脑 / 大脑 /
+ * ⚠️ **为什么需要它**：本仓至少 10 道闸的判据源在**兄弟仓**（大脑 /
  *   海马体 / neuron）⇒ ⇒ 而「兄弟仓在哪儿」有**两种布局**：
  *   · A（本机）：兄弟仓在 shadow 仓**之外** —— `../encephalon`
  *   · B（CI）：兄弟仓被 checkout 到 shadow 仓**根之下** —— `encephalon/`
@@ -130,7 +130,7 @@ function selfTest() {
   check('siblingRoot：仓外只有目录、**没有那个仓** ⇒ ⇒ 取仓根（**这一条就是 CI 那格**）', siblingRoot(R, only(resolve(R, '..'))) === R);
   check('siblingRoot：仓外什么都没有 ⇒ ⇒ 取仓根', siblingRoot(R, only()) === R);
 
-  // ⑨ 多仓互不干扰（端脑在仓内 ⇒ ⇒ 海马体在仓外，各取各的）
+  // ⑨ 多仓互不干扰（大脑在仓内 ⇒ ⇒ 海马体在仓外，各取各的）
   const H_OUT = resolve(R, '..', 'hippocampus');
   check('多仓 ⇒ ⇒ 各自独立命中', sibling(R, 'encephalon', only(IN)) === IN && sibling(R, 'hippocampus', only(H_OUT)) === H_OUT);
 

@@ -90,10 +90,10 @@ for ($i = 0; $i -lt 40; $i++) {
   if ($m -and $m.ToString() -match 'port (\d+)') { $port = [int]$Matches[1]; break }
   Start-Sleep -Seconds 2
 }
-if ($port -le 0) { Die '端脑面端口没起来 ⇒ ⇒ 这一格判不了' }
-Write-Host "端脑面 : $port" -ForegroundColor Cyan
+if ($port -le 0) { Die '脑面端口没起来 ⇒ ⇒ 这一格判不了' }
+Write-Host "脑面 : $port" -ForegroundColor Cyan
 
-# ⚠️⚠️ **必须等 Dart 侧把自测通道接上** —— 端脑端口起来**不等于**通道能收
+# ⚠️⚠️ **必须等 Dart 侧把自测通道接上** —— 大脑端口起来**不等于**通道能收
 # ⚠️ 意图（Flutter 引擎起得更晚）⇒ ⇒ 早触发 ⇒ ⇒ **意图发出去没人接** ⇒ ⇒
 # ⚠️ 那一轮「静默失聪」⇒ ⇒ 探针只能等到超时（真撞：2026-12-08）。
 $attached = $false

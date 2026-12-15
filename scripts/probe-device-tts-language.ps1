@@ -9,7 +9,7 @@
 #     · **负控：纯中文族 ＋ 英文 ⇒ ⇒ 400 ＋「cannot speak」**（响亮拒绝）
 #     · **不点名模型 ⇒ ⇒ 按语种路由**（英文不许被喂进纯中文族）
 #     · **中文 ⇒ ⇒ 老行为不变**（默认腿还是那一枚）
-#     · **端脑面（App 真正走的那条路）⇒ ⇒ 英文也有声音**
+#     · **脑面（App 真正走的那条路）⇒ ⇒ 英文也有声音**
 #     · **权重走产品链**（`/v1/models/pull` ⇒ ⇒ 盘上那枚双语图）
 #
 # ## 出口码
@@ -229,9 +229,9 @@ if (-not $SkipEncephalonLeg) {
   $code5 = Post-Endpoint '/api/encephalon/voice/synthesize' $body5 $wav5
   $m5 = Measure-Wav $wav5
   Write-Host ("status=$code5 " + $(if ($m5) { "bytes=$($m5.bytes) peak=$($m5.peak) rms=$([Math]::Round($m5.rms,1))" } else { 'body=<不是 WAV>' }))
-  if ($code5 -ne '200') { Bad "端脑面英文不是 200（是 $code5）⇒ ⇒ 红" }
-  elseif (-not $m5 -or $m5.peak -lt 100) { Bad '端脑面那一段不是真声音 ⇒ ⇒ 红' }
-  else { Write-Host '✔ 端脑面英文 ⇒ ⇒ 真有声' -ForegroundColor Green }
+  if ($code5 -ne '200') { Bad "脑面英文不是 200（是 $code5）⇒ ⇒ 红" }
+  elseif (-not $m5 -or $m5.peak -lt 100) { Bad '脑面那一段不是真声音 ⇒ ⇒ 红' }
+  else { Write-Host '✔ 脑面英文 ⇒ ⇒ 真有声' -ForegroundColor Green }
 }
 
 Write-Host ''

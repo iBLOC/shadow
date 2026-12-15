@@ -8,7 +8,7 @@
  * 这一条能力的危险不在「读不出金额」，而在**看起来记上了、其实没记**（或反过来，
  * 用户还没点头就已经写进去了）。所以判据量的是整条链：
  *
- *   K1 **只有一处存储**：写走本体 `teach`、读走本体 `triples`，端脑里没有
+ *   K1 **只有一处存储**：写走本体 `teach`、读走本体 `triples`，大脑里没有
  *      第二份账单表（失败长得像成功那一族）。
  *   K2 **确认才写**：两端 `bookkeeping_record.requiresApproval === true`；
  *      playbook 明确写「用户点确认才会写入」。
@@ -36,8 +36,8 @@
  *      账目草稿带 `evidenceArtifactId`（有图可点开）。
  *   K13 **枕叶有「读这张图」那一面，且 VLM 可换**：`image_understanding`
  *      技能注册在枕叶、`NeuronVisionClient` 的 chat 模型能按请求换
- *      （端脑递下来的那枚生效值）；否则「枕叶没配 VLM」这一格永远说不清。
- *   K14 **三段分派在端脑**：模型吃图 ⇒ 直送；不吃 ⇒ 读
+ *      （大脑递下来的那枚生效值）；否则「枕叶没配 VLM」这一格永远说不清。
+ *   K14 **三段分派在大脑**：模型吃图 ⇒ 直送；不吃 ⇒ 读
  *      `lobe_models["occipital"]`，配了就走枕叶、没配就走卡片 —— 分派
  *      与真正发请求用的是**同一份模型解析序**。
  *   K15 **图没读到就不猜**：图从请求体里拿掉、系统提示词写「没有读取」、
@@ -45,7 +45,7 @@
  *   K16 **卡片与提示词真的送达**：`EncephalonStreamEvent::A2ui` 经
  *      driver 到 AG-UI 的 `ACTIVITY_SNAPSHOT`；`TurnPrompt.vision` 真的
  *      拼进 system 消息（写了不接 ⇒ 失败长得像成功）。
- *   K17 **按钮不是假按钮**：卡片的 `openModelSettings` 在端脑 / 桌面 /
+ *   K17 **按钮不是假按钮**：卡片的 `openModelSettings` 在大脑 / 桌面 /
  *      移动三处**逐字一致**（只改一端 ⇒ 画得出来、按下去没人管）。
  *   K18 **会话轮存图片引用**：用户轮的 `artifact_ids` 落盘（同一格事实信封）、
  *      AG-UI part 带 `metadata.artifactId`、移动端按引用重画（重开不走丢）。
@@ -180,7 +180,7 @@ export function readSources() {
     mobileCard: readText(
       join(REPO_ROOT, 'shadow-mobile', 'lib', 'widgets', 'chat', 'tool_call_card.dart'),
     ),
-    // A2UI 面里的按钮出口（K17）—— 动作名三处逐字一致（端脑卡片 /
+    // A2UI 面里的按钮出口（K17）—— 动作名三处逐字一致（大脑卡片 /
     // 桌面 handler / 移动 handler）。
     mobileA2uiInline: readText(
       join(REPO_ROOT, 'shadow-mobile', 'lib', 'widgets', 'chat', 'a2ui_inline_block.dart'),
@@ -526,7 +526,7 @@ export function evaluate(s) {
         'K9',
         'retract/reverse',
         !apiRoutes
-          ? '端脑没有 DELETE /{id} 与 POST /{id}/reverse 两条路由'
+          ? '大脑没有 DELETE /{id} 与 POST /{id}/reverse 两条路由'
           : !brainOps
             ? '撤回/冲正的领域函数缺失（或冲正没有指回原笔）'
             : !hardDelete
@@ -636,13 +636,13 @@ export function evaluate(s) {
         'K13',
         'occipital',
         !skillOk
-          ? '枕叶没有注册 image_understanding 技能（端脑无处读图）'
+          ? '枕叶没有注册 image_understanding 技能（大脑无处读图）'
           : '枕叶的 VLM id 不能按请求换（界面选了 A、跑的仍是 B）',
       );
     }
   }
 
-  // ── K14 三段分派在端脑（吃图 ⇒ 直送；不吃 ⇒ 枕叶；没配 ⇒ 卡片）────
+  // ── K14 三段分派在大脑（吃图 ⇒ 直送；不吃 ⇒ 枕叶；没配 ⇒ 卡片）────
   {
     // ⚠️ **只钉 `occipital_vlm_model` 那一段里的读法** —— 全局 `.get("occipital")`
     // 现在还有第二处（`occipital_understanding_ready` 读注册记录）⇒ ⇒ 全局词元
@@ -721,7 +721,7 @@ export function evaluate(s) {
 
   // ── K17 A2UI 动作名三处逐字一致（按钮不是假按钮）───────────────────
   {
-    // 端脑卡片里的动作名 / 桌面 handler / 移动 handler —— 三处**同一个字**。
+    // 大脑卡片里的动作名 / 桌面 handler / 移动 handler —— 三处**同一个字**。
     // ⚠️ 只在一端改名 ⇒ 按钮画得出来、按下去没人管 ⇒ **假按钮**。
     const action = 'openModelSettings';
     const cardOk = s.brainA2ui.includes(`"name": "${action}"`);
@@ -759,7 +759,7 @@ export function evaluate(s) {
         'K18',
         'turn artifacts',
         !brainOk
-          ? '端脑没有把这一轮的图片引用落进会话轮（重开就丢图）'
+          ? '大脑没有把这一轮的图片引用落进会话轮（重开就丢图）'
           : !desktopOk
             ? '桌面端 AG-UI part 没带 artifactId'
             : '移动端没读/没按引用重画（旧轮图片看不见）',

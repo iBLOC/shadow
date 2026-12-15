@@ -152,7 +152,7 @@ const ANCHORS = [
     repo: 'encephalon',
     file: 'src/api/well_known_router.rs',
     must: 'resolve_public_http',
-    why: '端脑 card 的公布地址必须走共享解析器（不许写死端口）',
+    why: '大脑 card 的公布地址必须走共享解析器（不许写死端口）',
   },
   {
     repo: 'encephalon',
@@ -915,7 +915,7 @@ function main() {
     process.exit(2);
   }
 
-  // 防假绿（叶区那一档）：端脑面读到了，不代表叶区读到了 ⇒ 分开算。
+  // 防假绿（叶区那一档）：脑面读到了，不代表叶区读到了 ⇒ 分开算。
   if (opts.lobes && lobeScanned === 0) {
     console.error('❌ 显式要了 --lobes，却一个叶区文件都没读到 ⇒ 那一档闸门自己坏了');
     for (const m of missing) console.error('   缺失: ' + m);

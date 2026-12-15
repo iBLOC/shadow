@@ -1,11 +1,11 @@
 name: APK Voiceprint Surface
 
 # ⚠️ **它守的是什么** —— 2026-11-26 实测（iBLOC/shadow）：
-#   端脑运行时 `libencephalon.so` 的**编译档位**决定它带不带**声纹那条腿**
+#   大脑运行时 `libencephalon.so` 的**编译档位**决定它带不带**声纹那条腿**
 #   （`mobile-memory` 档**经 `mobile-base`** 蕴含 `speaker-embedding` ⇒ ⇒ 才编）
 #   ⇒ ⇒ 而 `check-apk-surface.mjs` 是**一致性闸**（入口／JNI 符号／`DT_NEEDED`／
 #   「APK 里那份 ↔ `jniLibs` 那份逐字节相同」）⇒ ⇒ **两份都是旧的时它照样绿**
-#   ⇒ ⇒ 装到手机上，**声纹整个不存在**（端脑照常起来 ⇒ ⇒ **失败长得像成功**）。
+#   ⇒ ⇒ 装到手机上，**声纹整个不存在**（大脑照常起来 ⇒ ⇒ **失败长得像成功**）。
 #
 # ⚠⚠️ **为什么不能用「`speaker-embedding`」当判据** —— 实测：
 #   旧 `.so`（**没有**声纹腿）里 `speaker-embedding` **命中 2 处**（那是档名／能力表

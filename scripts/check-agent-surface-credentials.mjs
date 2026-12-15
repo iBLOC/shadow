@@ -5,7 +5,7 @@
  * ## 它补的是什么洞
  *
  * 判定表（docs/superpowers/architecture/2026-10-31-agent-surface-endpoint-lock-matrix.md）
- * 把端脑面的路由按 A/B/C/D 分了级；A/B 类 = **本机面**（同机任意进程能打 ⇒ 要锁），
+ * 把脑面的路由按 A/B/C/D 分了级；A/B 类 = **本机面**（同机任意进程能打 ⇒ 要锁），
  * C/D 类 = 跨机协议（本机秘密锁不了 ⇒ 要另一种机制）。
  *
  * ⇒ 「要锁」这张表说了；⇒ **「锁了会不会自锁」这张表说不清** ——
@@ -30,13 +30,13 @@
  * |---|---|---|
  * | ① 桌面·Tauri（本机 sidecar） | never（无 setter、无输入入口） | always（sidecar 生成并持久化） |
  * | ② 桌面·web（浏览器，无 sidecar） | never | optional（用户放 localStorage） |
- * | ③ 移动·内嵌端脑 | always（宿主自动生成） | always |
+ * | ③ 移动·内嵌大脑 | always（宿主自动生成） | always |
  *
  * - **绿**：带的钥匙在该形态下**恒有** ⇒ 上锁后照样通。
  * - **条件绿（⚠️）**：带的钥匙**用户能配、但可能没配** ⇒ 配了就通。
  * - **红**：**什么都不带**，或带的钥匙**配不出来**（never）⇒ 上锁后必 401。
  *
- * ⚠️ **移动端 ⇄ 外部端脑不算形态** —— 那是**跨机**（判定表 D 类）⇒ 不在
+ * ⚠️ **移动端 ⇄ 外部大脑不算形态** —— 那是**跨机**（判定表 D 类）⇒ 不在
  * 「本机面上锁」的提问范围里 ⇒ ⇒ 别混进来（混进来会算出一个不存在的洞）。
  *
  * ## ⚠️ 它怎么认出「这一发带没带凭据」
@@ -385,7 +385,7 @@ function stripKotlinComments(text) {
 }
 
 /**
- * 三种**形态** —— 端脑是同一台，但**客户端拿钥匙的条件不同**。
+ * 三种**形态** —— 大脑是同一台，但**客户端拿钥匙的条件不同**。
  *
  * ⚠️ 为什么必须有形态：门认 shadow **或** admin ⇒ ⇒ 「这一发带没带凭据」
  * **不足以**回答「会不会 401」⇒ ⇒ 还得知道「那把钥匙用户拿不拿得到」。
@@ -434,7 +434,7 @@ function computeForms(files) {
   const forms = [
     {
       no: '①',
-      title: '桌面端 · Tauri（本机 sidecar 端脑）',
+      title: '桌面端 · Tauri（本机 sidecar 大脑）',
       client: 'desktop',
       reach: {
         shadow: dShadow.reach,
@@ -466,7 +466,7 @@ function computeForms(files) {
     },
     {
       no: '③',
-      title: '移动端 · 内嵌端脑',
+      title: '移动端 · 内嵌大脑',
       client: 'mobile',
       reach: {
         shadow: m.shadow.reach,
@@ -625,7 +625,7 @@ function run() {
   console.log('  A/B 类路由 ' + a.rows.length + ' 条；客户端源文件 ' + a.files + ' 个（测试文件不算调用点）');
   console.log('  调用点 ' + a.findings.length + ' 个（其中 ' + (a.findings.length - inScope.length) + ' 个在**已经有门的面**上 ⇒ 不在这次提问范围里）');
   console.log('  共享封装能力（读实现）：桌面 request() ⇒ admin=' + (a.dw ? a.dw.admin : '?') + ' / shadow=' + (a.dw ? a.dw.shadow : '?') + '；移动端 _headers() ⇒ shadow=' + (a.mw ? a.mw.shadow : '?'));
-  console.log('  ⇒ **按形态分别定案**（同一台端脑，客户端拿钥匙的条件不同）');
+  console.log('  ⇒ **按形态分别定案**（同一台大脑，客户端拿钥匙的条件不同）');
   console.log('');
 
   if (inScope.length === 0) {
@@ -799,7 +799,7 @@ function selfTest() {
     'val adminToken = HostSecrets.read(filesDir, HostSecrets.ADMIN_TOKEN_FILE);',
     'pub const SHADOW_KEY_FILE: &str = "shadow.key"; pub const ADMIN_TOKEN_FILE: &str = "admin.key"; pub fn ensure_secret(data_dir: &Path, name: &str)',
   );
-  check('可达性：内嵌端脑两把钥匙都恒有', mReach.shadow.reach === ALWAYS && mReach.admin.reach === ALWAYS);
+  check('可达性：内嵌大脑两把钥匙都恒有', mReach.shadow.reach === ALWAYS && mReach.admin.reach === ALWAYS);
   // 负控：链路三格缺任何一格 ⇒ admin 掉成 optional（不许恒有）
   const mNoHandBack = mobileEmbeddedReach(
     '_agentSurfaceOwned = true; _client.setApiKey(shadowKey); _client.setAdminToken(adminToken);',

@@ -5,7 +5,7 @@
  *
  * 「这段代码里，有没有把**密钥材料**写进一个**持久化**的地方？」
  *
- * ⚠️⚠️ **不是「有没有提到密钥」** —— 端脑每天都在**读**密钥
+ * ⚠️⚠️ **不是「有没有提到密钥」** —— 大脑每天都在**读**密钥
  * （`provider.api_key.clone()` 去打上游）⇒ ⇒ 那是**必须的** ⇒ ⇒ 判红就是坑人。
  * ⇒ ⇒ 本探测器只认**「写」**：写进文件 / 写进数据库 / 写进浏览器存储 / 写进 KV。
  *
@@ -75,7 +75,7 @@ export const SECRET_REF_RE =
 /**
  * **密钥仓库**（`Secrets` / `SecretStore`）—— 它装的是**引用**，不是材料。
  *
- * ⚠️⚠️ **为什么必须豁免**（2026-11-03 实测）：端脑的配置中心把凭据
+ * ⚠️⚠️ **为什么必须豁免**（2026-11-03 实测）：大脑的配置中心把凭据
  * **密封**成引用再入库 ⇒ ⇒ 写库那个值的来路是「`self.secrets`（仓库）」
  * ⇒ ⇒ 名字级判定会看到 "secret" ⇒ ⇒ **判红** ⇒ ⇒ 但库里存的是
  * ⇒ ⇒ **引用** ⇒ ⇒ ⇒ **假红** ⇒ ⇒ 而假红比漏报更坑（闸会被当噪音关掉）。
@@ -122,7 +122,7 @@ export const SINKS = [
   { kind: 'kv', langs: ['kotlin'], re: /\bputString\s*\(/g, valueArg: 1 },
   // ---- 三个「不是落盘、但同样会把密钥摊开」的面 ------------------
   // ⚠️ **进程环境变量** —— Linux 的 `/proc/<pid>/environ`、子进程继承、
-  //    崩溃转储都读得到 ⇒ ⇒ 端脑今天就在往 `OPENAI_API_KEY` 里塞真 key。
+  //    崩溃转储都读得到 ⇒ ⇒ 大脑今天就在往 `OPENAI_API_KEY` 里塞真 key。
   { kind: 'process-env', langs: ['rust'], re: new RegExp('\\bset_var\\s*\\(\\s*"' + ENV_NAME_SRC + '"\\s*,\\s*', 'g'), valueFrom: 'afterMatch' },
   { kind: 'process-env', langs: ['rust'], re: new RegExp('\\bpush\\s*\\(\\s*\\(\\s*"' + ENV_NAME_SRC + '"\\s*\\.into\\(\\)\\s*,\\s*', 'g'), valueFrom: 'afterMatch' },
   { kind: 'process-env', langs: ['rust'], re: new RegExp('\\.envs?\\s*\\(\\s*"' + ENV_NAME_SRC + '"\\s*,\\s*', 'g'), valueFrom: 'afterMatch' },
@@ -142,7 +142,7 @@ export const SINKS = [
   //
   // ⚠️⚠️ **判据只认 TXT 记录，不认 HTTP 头**（2026-11-03 实测踩出来的）：
   //    「把凭据放进发往**已知对端**的 HTTP 头」是**正常的鉴权写法**
-  //    （端脑的 test_harness、前额叶打 Anthropic 上游都这样）⇒ ⇒
+  //    （大脑的 test_harness、前额叶打 Anthropic 上游都这样）⇒ ⇒
   //    若一并判红 ⇒ ⇒ **每个客户端都会变成红** ⇒ ⇒ ⇒ **闸被当噪音关掉**
   //    ⇒ ⇒ **那比漏报更坑**（这是本闸的第一纪律）。
   //    ⇒ ⇒ 所以「跨机传播」只抓**广播容器**（TXT 记录）——
@@ -675,7 +675,7 @@ function traceValue(text, ctx, fn, depth, visited, chain = []) {
     //    ⇒ 而它若真的带密钥字段 ⇒ ⇒ **类型规则**会抓（字段闭包）⇒ ⇒ 不漏。
     if (/^[A-Z]/.test(ident) && /[a-z]/.test(ident)) continue;
     // ⚠️⚠️ **密钥仓库本身不是材料**（2026-11-03）—— 它装的是**引用**。
-    // ⇒ ⇒ 不豁免 ⇒ ⇒ 端脑配置中心那条「密封后入库」会被判成明文落盘
+    // ⇒ ⇒ 不豁免 ⇒ ⇒ 大脑配置中心那条「密封后入库」会被判成明文落盘
     // ⇒ ⇒ ⇒ **假红** ⇒ ⇒ 而假红比漏报更坑（闸会被当噪音关掉）。
     if (SECRET_STORE_RE.test(ident)) continue;
     chain.push(`名字 ${ident}`);
@@ -692,7 +692,7 @@ function traceValue(text, ctx, fn, depth, visited, chain = []) {
     const ident = identAt(text, nm.index);
     if (ident && exempt(ident)) continue;
     // ⚠️⚠️ **密钥仓库本身不是材料**（2026-11-03）—— 见 `SECRET_STORE_RE`。
-    // ⇒ ⇒ 「`secrets`（仓库）」不该判红 ⇒ ⇒ 否则端脑那条「密封后入库」
+    // ⇒ ⇒ 「`secrets`（仓库）」不该判红 ⇒ ⇒ 否则大脑那条「密封后入库」
     // ⇒ ⇒ ⇒ 变成**假红** ⇒ ⇒ 而假红比漏报更坑。
     if (ident && SECRET_STORE_RE.test(ident)) continue;
     chain.push(`名字 ${nm[0].trim()}`);
@@ -715,7 +715,7 @@ function traceValue(text, ctx, fn, depth, visited, chain = []) {
       const field = ctx.findField(t.name, fn);
       if (field) {
         // ⚠️⚠️ **密钥仓库本身不是材料**（2026-11-03）—— 它装的是**引用**。
-        // ⇒ ⇒ 「`self.secrets`（仓库）」不该判红 ⇒ ⇒ 否则端脑那条
+        // ⇒ ⇒ 「`self.secrets`（仓库）」不该判红 ⇒ ⇒ 否则大脑那条
         // ⇒ ⇒ 「密封后入库」会变成**假红** ⇒ ⇒ 而假红比漏报更坑。
         if (SECRET_STORE_RE.test(field.name)) continue;
         if (SECRET_NAME_RE.test(field.name)) {

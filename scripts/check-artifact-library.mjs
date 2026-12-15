@@ -10,7 +10,7 @@
  * 取回字节重画。整条链最容易断成「**每段各自绿、整条不通**」：
  *
  *   · 生成时归档了（文档面有那条），
- *   · 但回传载荷没带引用 ⇒ 端脑落账的轮文本里没有 id
+ *   · 但回传载荷没带引用 ⇒ 大脑落账的轮文本里没有 id
  *   · ⇒ 重开会话时客户端解析不出引用 ⇒ 图片又只剩一句 report 文本
  *   · —— 而且没有任何一处报错（失败长得像成功那一族）。
  *
@@ -30,9 +30,9 @@
  *      字节的工具卡（没有引用 ⇒ null，照旧画文本泡 —— 不硬画）
  *   F6 文档面契约：上传是**裸字节**（不是 JSON）、删除回 snake_case
  *      三件事实、资料库只收 `kind=artifact`
- *   F7 **承重墙（端脑那一格）**：端脑把回传的 `result` Value **逐字**落进
+ *   F7 **承重墙（大脑那一格）**：大脑把回传的 `result` Value **逐字**落进
  *      `[tool_result]` 轮文本的那条测试不许被删（整条链压在它上面）
- *   F8 端脑 blob 默认注入：内嵌形态下没有 `BLOB_BACKEND` ⇒ Fs
+ *   F8 大脑 blob 默认注入：内嵌形态下没有 `BLOB_BACKEND` ⇒ Fs
  *      `<dataDir>/blobs`（否则手机上文档面整条 503，归档是死的）
  *   F9 **桌面端那一半（渲染）**：桌面端按 `artifactId` 从资料库取回字节重画
  *      （孪生：`artifactImageRefsOf` ＋ `ArtifactImageTile` ＋ 卡片真的挂上）
@@ -223,7 +223,7 @@ export function evaluate(sources) {
     const need = [
       ['parseToolResultTurnText', '轮文本解析那一半没了'],
       ['restoredToolCallFromTurnText', '轮文本重建工具卡那一半没了'],
-      ["'[tool_result] '", '解析不认端脑落账的协议前缀'],
+      ["'[tool_result] '", '解析不认大脑落账的协议前缀'],
       ['artifactImageRefsOf', '卡片按引用的图片抽取没了'],
     ];
     for (const [token, why] of need) {
@@ -393,7 +393,7 @@ export function evaluate(sources) {
       problems.push('移动端删除回包不认 snake_case 三件事实（行删了没／字节删了没／为什么）');
     }
     if (hits(mobDocs, '/hippocampus/api/documents') === 0) {
-      problems.push('移动端文档面没走端脑透传的 /hippocampus/api/documents');
+      problems.push('移动端文档面没走大脑透传的 /hippocampus/api/documents');
     }
     // ⚠️ **口径变了**（2026-11-27 并发那笔 `3a515ecd`）：资料库页从
     // 「只列产物」改成「**全列**，但每行**带着自己的 kind**」（产物 / 文件）
@@ -408,11 +408,11 @@ export function evaluate(sources) {
     if (problems.length) add('F6', '文档面契约（两端）', problems.join('；'));
   }
 
-  // ---- F7 承重墙：端脑逐字落账的测试不许被删 ----
+  // ---- F7 承重墙：大脑逐字落账的测试不许被删 ----
   {
     const problems = [];
     if (!sources.brainToolResultsTest) {
-      problems.push('端脑的 tool-results 契约测试文件整个没了（整条链的落账承重墙）');
+      problems.push('大脑的 tool-results 契约测试文件整个没了（整条链的落账承重墙）');
     } else if (hits(brainTest, 'post_tool_result_persists_the_artifact_refs_verbatim') === 0) {
       problems.push('「回传 result 逐字落账」那条测试没了（客户端重开重建全压在它上面）');
     } else if (hits(brainTest, 'doc-artifact-1') === 0 || hits(brainTest, 'artifacts') === 0) {
@@ -421,19 +421,19 @@ export function evaluate(sources) {
     if (problems.length) add('F7', 'encephalon/tests/shadow_tool_results.rs', problems.join('；'));
   }
 
-  // ---- F8 端脑 blob 默认注入 ----
+  // ---- F8 大脑 blob 默认注入 ----
   {
     const problems = [];
     const seg = section(brainBoot, 'blob_override', 'if memory_off');
     if (!seg) {
-      problems.push('端脑 boot 里找不到 blob 默认注入那一格');
+      problems.push('大脑 boot 里找不到 blob 默认注入那一格');
     } else {
       if (hits(seg, 'BlobConfig::Fs') === 0) problems.push('默认注入不是 Fs 落点');
       if (hits(seg, 'BLOB_BACKEND') === 0) problems.push('没有先问 BLOB_BACKEND（运维显式配置必须赢过默认）');
       if (hits(seg, 'blobs') === 0) problems.push('落点不带 blobs 目录名');
     }
     // ⚠️ **「谁赢」那条规则必须只有一处**（跨仓：海马体那边）。
-    // ⇒ ⇒ 端脑给落点 ＋ 环境变量给落点 ＝ **两个来源** ⇒ ⇒ 谁赢要写在
+    // ⇒ ⇒ 大脑给落点 ＋ 环境变量给落点 ＝ **两个来源** ⇒ ⇒ 谁赢要写在
     //     **一个**地方 ⇒ ⇒ 否则两处各写一遍「显式赢过默认」⇒ ⇒ 漂了没人知道。
     // ⚠️ 这一条**必须跨仓量**：端脑仓里的 `include_str!` 用的是相对本仓的
     //     路径 ⇒ ⇒ CI 上（兄弟仓 checkout 到别处）解析不到 ⇒ ⇒ 钉不住。
@@ -670,7 +670,7 @@ function selfTest() {
     } },
     { rule: 'F6', label: 'F6（上传把字节 JSON 了）', mutate: (s) => {
       s.mobileDocuments = s.mobileDocuments.replace('body: bytes,', 'body: jsonEncode(bytes),');
-    } },    { rule: 'F7', label: 'F7（端脑逐字落账测试被删）', mutate: (s) => {
+    } },    { rule: 'F7', label: 'F7（大脑逐字落账测试被删）', mutate: (s) => {
       s.brainToolResultsTest = '';
     } },
     { rule: 'F8', label: 'F8（blob 默认注入没了）', mutate: (s) => {

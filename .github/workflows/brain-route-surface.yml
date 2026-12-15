@@ -1,7 +1,7 @@
 name: Brain Route Surface
 
 # ⚠️ **它守的是什么** —— 2026-11-11 实测（iBLOC/shadow）：
-#   端脑**源码**里明明有「GET/PUT /api/encephalon/lobes/capability-defaults」
+#   大脑**源码**里明明有「GET/PUT /api/encephalon/lobes/capability-defaults」
 #   （兄弟仓 encephalon 的 src/api/lobe_manifest.rs）⇒ ⇒ 而手机里那份
 #   NDK 内嵌大脑（jniLibs/arm64-v8a/libencephalon.so）**没有**那条路由
 #   ⇒ ⇒ 真机上「按能力分档的默认模型」整块 404 ⇒ ⇒ 界面只显示一条原始错误
@@ -44,21 +44,21 @@ jobs:
           node-version: '24'
 
       # ⚠️ **两步都要跑** —— 判据自检（证明这道闸**真的会红**）＋ 产物级校验。
-      - name: 端脑路由面（产物级）
+      - name: 大脑路由面（产物级）
         run: |
           set +e
           node scripts/run-gate-once.mjs --strict scripts/check-brain-route-surface.mjs
           code=$?
           set -e
-          # ⚠️ 退出码 2 =「判不了」（CI 上没有 .so，也没有兄弟仓端脑）
+          # ⚠️ 退出码 2 =「判不了」（CI 上没有 .so，也没有兄弟仓大脑）
           # ⇒ ⇒ **显式说判不了**，不许把 2 当绿（那是构造出来的零）。
           if [ "$code" = "2" ]; then
-            echo "::warning::端脑路由面这一格在 CI 上判不了（没有 .so 产物 / 端脑源码）"
+            echo "::warning::大脑路由面这一格在 CI 上判不了（没有 .so 产物 / 大脑源码）"
             exit 0
           fi
           exit "$code"
 
-      - name: 端脑路由面（自检）
+      - name: 大脑路由面（自检）
         run: node scripts/check-brain-route-surface.mjs --self-test
       # ⚠️ 收尾：把这一盏灯「绿得有多真」写出来 —— 这一盏灯里**所有**真跑的闸
       #    都落了判读 ⇒ ⇒ 这里汇总成**带分母的读数**（真判 N ｜ 判不了 K ｜ 红 M）

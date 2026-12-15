@@ -18,17 +18,17 @@
  * ## 为什么「摘掉重复的第二条路」不丢能力
  *
  * ① 面板能给的只有 `tasks`／`agents` 两个视图；
- * ② 端脑在 **AG-UI** 路里对**同样两个视图**用**同一套** `a2ui::render_view`
+ * ② 大脑在 **AG-UI** 路里对**同样两个视图**用**同一套** `a2ui::render_view`
  *    产出面 ⇒ ⇒ 两边**逐字同形**（`check-agui-a2ui-wire.mjs` 的 W6 钉着）；
- * ③ 端脑的**关键词兜底**同样生效（`resolve_view`：「任务」⇒ tasks）
+ * ③ 大脑的**关键词兜底**同样生效（`resolve_view`：「任务」⇒ tasks）
  *    ⇒ ⇒ 用户在**对话框**里说一句「我的任务」就出面
  *    ⇒ ⇒ 而且**这一条记会话**（面板那条不记）。
  *
  * ## 边界（不扩刀）
  *
  * 客户端工具 `show_a2ui_surface` 的**取数**仍走 A2A（`clientTools.ts` →
- * `requestA2uiSurface`）—— 与移动端 `fetchSurfaceEvents` 同一笔债（端脑给
- * 工具结果挂 `a2ui_operations` 是端脑侧下一刀，两端共用）⇒ ⇒ 本刀不碰 ⇒ ⇒
+ * `requestA2uiSurface`）—— 与移动端 `fetchSurfaceEvents` 同一笔债（大脑给
+ * 工具结果挂 `a2ui_operations` 是大脑侧下一刀，两端共用）⇒ ⇒ 本刀不碰 ⇒ ⇒
  * `a2uiClient.ts` **保留** ⇒ ⇒ wire 闸 W7（桌面 `/a2a` 仍在）继续成立。
  *
  * ## 用法
@@ -195,7 +195,7 @@ export function evaluate(sources) {
   if (hits(driver, "case 'ACTIVITY_SNAPSHOT':") === 0
     || hits(driver, "kind: 'a2ui_surface'") === 0) {
     add('M5', 'shadow-desktop/src/lib/agui/driver.ts',
-      'AG-UI 驱动里没有 ACTIVITY_SNAPSHOT 那一档 ⇒ ⇒ 端脑 paint 的面进不了界面');
+      'AG-UI 驱动里没有 ACTIVITY_SNAPSHOT 那一档 ⇒ ⇒ 大脑 paint 的面进不了界面');
   }
   if (hits(conversationPage, 'A2uiOpsSurface') === 0
     || hits(conversationPage, 'msg.a2ui_surface.messages') === 0) {
@@ -211,7 +211,7 @@ export function evaluate(sources) {
   const knownBlock = bracketBlockAfter(types, 'AGUI_KNOWN_EVENT_TYPES');
   if (!knownBlock || hits(knownBlock, AGUI_SNAPSHOT_LITERAL) === 0) {
     add('M6', 'shadow-desktop/src/lib/agui/types.ts',
-      '客户端的已知事件类型里没有 ACTIVITY_SNAPSHOT ⇒ ⇒ 端脑 paint 的面会被当成「不认识」⇒ ⇒ 面静默消失');
+      '客户端的已知事件类型里没有 ACTIVITY_SNAPSHOT ⇒ ⇒ 大脑 paint 的面会被当成「不认识」⇒ ⇒ 面静默消失');
   }
 
   // M7 —— 内联面**不许自己另说会话身份**
@@ -220,7 +220,7 @@ export function evaluate(sources) {
   // 会话身份（AG-UI 请求打的是 `/conversations/{id}/ag-ui:stream`）⇒ ⇒ 允许。
   // ⇒ ⇒ 但它**不许自己另说**一条会话 id ⇒ ⇒ 那会是「界面说谎」。
   //
-  // ⚠️ 与 `check-a2ui-session-identity.mjs` **分工**：那边管**端脑 `/a2a`**
+  // ⚠️ 与 `check-a2ui-session-identity.mjs` **分工**：那边管**大脑 `/a2a`**
   // 「落不落会话」与**仍存在的独立 A2A 形态** ⇒ ⇒ 本刀摘掉桌面那块 ⇒ ⇒
   // 那边 `CLIENTS` 已空 ⇒ ⇒ 这边管**内联块**（移动端闸 M7 同理）。
   for (const m of ['sessionId', 'activeConversationAgent', 'deriveConversationTitle']) {

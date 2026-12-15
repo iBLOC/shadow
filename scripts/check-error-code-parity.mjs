@@ -12,7 +12,7 @@
  *        （`hippocampusFailureKind`）
  *      · 移动端：`shadow-mobile/lib/services/hippocampus/hippocampus_error_code.dart`
  *        （`hippocampusFailureKind`）
- *   ❷ **端脑面**（**数字码**）
+ *   ❷ **脑面**（**数字码**）
  *      · 桌面端：`shadow-desktop/src/lib/encephalonClient.ts`
  *        （`encephalonFailureKind`）
  *      · 移动端：`shadow-mobile/lib/services/encephalon/encephalon_client.dart`
@@ -34,9 +34,9 @@
  *   R1 桌面端**海马体**那张表读得出来、且**非空**。
  *   R2 移动端**海马体**那张表读得出来、且**非空**。
  *   R3 两张**海马体**表**逐字一致**。
- *   R4 桌面端**端脑数字码**那张表读得出来、且**非空**。
- *   R5 移动端**端脑数字码**那张表读得出来、且**非空**。
- *   R6 两张**端脑数字码**表**逐字一致**。
+ *   R4 桌面端**大脑数字码**那张表读得出来、且**非空**。
+ *   R5 移动端**大脑数字码**那张表读得出来、且**非空**。
+ *   R6 两张**大脑数字码**表**逐字一致**。
  *
  * ⚠️ **只比映射，不比文案** —— 文案是**界面**的事（两端本来就不一样：
  *    桌面端 `memory.failure.*` ／ 移动端 `failureKind*`）⇒ ⇒
@@ -77,7 +77,7 @@ const TABLES = [
   },
   {
     key: 'teli',
-    title: '端脑数字码（数字）',
+    title: '大脑数字码（数字）',
     fn: 'encephalonFailureKind',
     desk: join(REPO, 'shadow-desktop', 'src', 'lib', 'encephalonClient.ts'),
     mob: join(REPO, 'shadow-mobile', 'lib', 'services', 'encephalon', 'encephalon_client.dart'),

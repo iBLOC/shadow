@@ -1,7 +1,7 @@
-name: Device Benchmark Contract (本机模型评估 · 端脑档契约闸)
+name: Device Benchmark Contract (本机模型评估 · 大脑档契约闸)
 
 # ⚠️ **它守的是什么** —— 移动端「本机模型评估」那一族的**接缝**：
-#   评估必须走**端脑真实推理路径**（问端脑盘上有什么 → 走端脑真发一次），
+#   评估必须走**大脑真实推理路径**（问大脑盘上有什么 → 走大脑真发一次），
 #   而不是「自己扫本地目录 + 只认 MNN 格式」那一套旧路。
 #
 # ⚠️ **为什么要单独一盏灯** —— 旧评估器在真机上**永远**返回「本机还没有可
@@ -49,7 +49,7 @@ jobs:
         run: node scripts/check-device-benchmark.mjs --self-test
 
       # ⚠️ 必须走判读通道（run-gate-once）—— 否则 gate-tally 判红（gate-step-not-tallied）。
-      - name: "Check: device benchmark contract (评估必须走端脑真路径)"
+      - name: "Check: device benchmark contract (评估必须走大脑真路径)"
         if: always()
         run: node scripts/run-gate-once.mjs --strict scripts/check-device-benchmark.mjs
 

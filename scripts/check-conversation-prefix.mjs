@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * 端脑会话内容口径 ↔ 客户端处理 ⇒ 一致性闸。
+ * 大脑会话内容口径 ↔ 客户端处理 ⇒ 一致性闸。
  *
  * ## 为什么要有这个闸
  *
- * 端脑把会话的**人设**存成**第一条**轮次（role=agent + [system] 前缀），
+ * 大脑把会话的**人设**存成**第一条**轮次（role=agent + [system] 前缀），
  * 工具结果存成 [tool_result] 前缀的轮次 ⇒ ⇒ 前缀**藏在 text 里**。
  *
  * ⇒ ⇒ 客户端若不认这两个前缀 ⇒ 会把**用户自己的配置原文**
@@ -103,10 +103,10 @@ function evaluate(serverPrefixes, client) {
     }
     const cval = parseConstValue(client.text, cname);
     if (cval === null) {
-      problems.push(client.label + ' 没有声明 ' + cname + ' ⇒ 认不出端脑的「' + sp.name + '」');
+      problems.push(client.label + ' 没有声明 ' + cname + ' ⇒ 认不出大脑的「' + sp.name + '」');
     } else if (cval !== sp.value) {
       problems.push(client.label + ' 的 ' + cname + ' 是 ' + JSON.stringify(cval)
-        + '，端脑是 ' + JSON.stringify(sp.value) + ' ⇒ 协议漂了');
+        + '，大脑是 ' + JSON.stringify(sp.value) + ' ⇒ 协议漂了');
     }
   });
   for (const h of client.handlers) {
@@ -123,7 +123,7 @@ function parseArgs(argv) {
     if (argv[i] === '--source') opts.source = resolve(argv[++i]);
     else if (argv[i] === '--self-test') opts.selfTest = true;
     else if (argv[i] === '-h' || argv[i] === '--help') {
-      console.log('用法: node scripts/check-conversation-prefix.mjs [--source <端脑>] [--self-test]');
+      console.log('用法: node scripts/check-conversation-prefix.mjs [--source <大脑>] [--self-test]');
       process.exit(0);
     } else {
       console.error('不认识的参数: ' + argv[i]);
@@ -221,6 +221,6 @@ if (opts.selfTest) {
   }
   console.log('❌ 会话内容口径不一致：');
   for (const p of problems) console.log('  ' + p);
-  console.log('⇒ ⇒ 改客户端（或端脑），别让前缀漂了。');
+  console.log('⇒ ⇒ 改客户端（或大脑），别让前缀漂了。');
   process.exit(1);
 }

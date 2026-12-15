@@ -103,7 +103,7 @@ export const KNOWN_DEBT = [
     file: 'src/lib/a2uiClient.ts',
     kind: 'R2',
     why: '读**错误响应体**失败 ⇒ 当空字符串（错误信息会少一段，但**错误照样抛出**）⇒ ⇒ 不是伪装成成功。',
-    when: '端脑的错误响应体约定稳定后（能保证非空）可以改成原文透出。',
+    when: '大脑的错误响应体约定稳定后（能保证非空）可以改成原文透出。',
   },
   {
     repo: 'shadow-desktop',
@@ -163,7 +163,7 @@ export const KNOWN_DEBT = [
     file: 'src/lib/hippocampusClient.ts',
     kind: 'R5',
     why: '读错误响应体失败**不是致命** ⇒ ⇒ 错误照样抛出（只是少了响应体那一段）。',
-    when: '端脑的错误响应体约定稳定后。',
+    when: '大脑的错误响应体约定稳定后。',
   },
   {
     repo: 'shadow-desktop',
@@ -173,14 +173,14 @@ export const KNOWN_DEBT = [
     //    ⇒ ⇒ 「错误响应体读不出来」⇒ ⇒ 只少了响应体那一段 ⇒ ⇒ **错误照样抛出**
     //    ⇒ ⇒ 不是伪装成成功 ⇒ ⇒ 登记进来，别让它隐形。
     why: '本体面把 fetch 抽成共用 `send()` 时带进来的：读**错误响应体**失败 ⇒ ⇒ 错误信息少一段 ⇒ ⇒ **错误照样抛出**（HTTP 状态码与文案都在）⇒ ⇒ 不是伪装成成功。',
-    when: '端脑的错误响应体约定稳定后（能保证非空）复核。',
+    when: '大脑的错误响应体约定稳定后（能保证非空）复核。',
   },
   {
     repo: 'shadow-desktop',
     file: 'src/lib/httpInterceptor.ts',
     kind: 'R5',
     why: '响应体不是 JSON / 不是我们的错误格式 ⇒ ⇒ 当作「非 API 错误」⇒ ⇒ 后面照常按普通错误处理 ⇒ ⇒ 不是伪装成功。',
-    when: '端脑的错误响应体约定稳定后。',
+    when: '大脑的错误响应体约定稳定后。',
   },
   {
     repo: 'shadow-desktop',
@@ -194,14 +194,14 @@ export const KNOWN_DEBT = [
     file: 'src/lib/prefrontalClient.ts',
     kind: 'R5',
     why: '同款：读错误响应体失败不致命 ⇒ ⇒ 错误照样抛出。',
-    when: '端脑的错误响应体约定稳定后。',
+    when: '大脑的错误响应体约定稳定后。',
   },
   {
     repo: 'shadow-desktop',
     file: 'src/lib/encephalonClient.ts',
     kind: 'R5',
     why: '解析坏条目 ⇒ ⇒ 跳过那一条（其余照常）⇒ ⇒ 不是把整次读取说成成功。',
-    when: '端脑响应格式稳定后。',
+    when: '大脑响应格式稳定后。',
   },
   {
     repo: 'shadow-desktop',
@@ -287,7 +287,7 @@ export const KNOWN_DEBT = [
     file: 'lib/services/encephalon/encephalon_client.dart',
     kind: 'D1',
     why: '❶ 就绪门自己抛错不该把请求一起带崩（照常发出去、按原语义失败）；❷ SSE 里**单条**坏 JSON 跳过（其余照常）⇒ ⇒ 合法回落。',
-    when: '端脑协议稳定后。',
+    when: '大脑协议稳定后。',
   },
   {
     repo: 'shadow-desktop',
@@ -338,7 +338,7 @@ export const KNOWN_DEBT = [
     why:
       '读 `getprop` 失败 ⇒ ⇒ 设备字段留 `unknown` 占位 ⇒ ⇒ **画像仍然可用**（schema 只要求这些键存在），' +
       '而「一份设备字段 unknown 的画像」远好过「一份缺 device 的画像」（后者连推荐脚本都读不了）⇒ ⇒ 不是把失败说成成功。',
-    when: '端脑侧改成「读不到设备信息就不出画像」时复核。',
+    when: '大脑侧改成「读不到设备信息就不出画像」时复核。',
   },
     {
     repo: 'shadow-mobile',
@@ -384,7 +384,7 @@ export const KNOWN_DEBT = [
     file: 'lib/providers/chat_provider.dart',
     kind: 'D1',
     why:
-      '三处**都是合法回落**：① 停止那一轮时端脑没响应 ⇒ ⇒ 不弹红框（那会把「我按了停止」说成「它坏了」）' +
+      '三处**都是合法回落**：① 停止那一轮时大脑没响应 ⇒ ⇒ 不弹红框（那会把「我按了停止」说成「它坏了」）' +
       '⇒ ⇒ 走**本地兜底**（这一发本地断掉）；② 归档时抽文本失败 ⇒ ⇒ 抽文本不是归档（归档继续）；' +
       '③ 换向量失败 ⇒ ⇒ 那一行**仍然是**上传时算的那个向量（不是没有）⇒ ⇒ 不许在这里报错。',
     when: '这三处改成「失败要出声／要报错」时复核。',

@@ -8,13 +8,13 @@
  * feature 能到达 `neuron/cuda`／`neuron/flash-attn`** 时才成立。
  *
  * 实测（2026-11-25，出厂图）：
- *   桌面端 → 大脑（encephalon）→ 端脑（encephalon）→ neuron
+ *   桌面端 → 大脑（encephalon）→ neuron
  * 整条链**止于 `candle`**（CPU）⇒ ⇒ **GPU 与 FA 那两条路在出厂二进制里
  * 根本不存在** —— 不是「慢」，是「没有」⇒ ⇒ 「neuron 支持 GPU」这句产品话
  * **从来没在产品里成立过**（源码里有、编译不进产品）。
  *
  * # 规则
- *   G1～G4  FA 那一档必须**逐跳**转发到 neuron（桌面 → 大脑 → 端脑 → neuron）。
+ *   G1～G4  FA 那一档必须**逐跳**转发到 neuron（桌面 → 大脑 → neuron）。
  *   G5～G7  CUDA 那一档必须**逐跳**转发到 neuron。
  *   G8     **每跳的 FA 都必须蕴含 CUDA** —— FA2 的内核是 CUDA-only ⇒ ⇒
  *          「开了 FA 却没开 CUDA」＝ 编得过、跑不起来。
@@ -354,7 +354,7 @@ function featureOf(key, name) {
 // ---- 渠道表（机器可读；**唯一**的真相） ----
 //
 // 「neuron 打包」的正解不是给 neuron 加包装脚本，而是**大脑按渠道产出不同产物**
-// ⇒ ⇒ 渠道 ⇒ 大脑的档 ⇒ 端脑的档 ⇒ neuron 的档，逐跳转发。
+// ⇒ ⇒ 渠道 ⇒ 大脑的档 ⇒ neuron 的档，逐跳转发。
 // ⇒ ⇒ 本表把「渠道 ⇒ 档 ⇒ neuron's feature」写成**机器可读**的一份 ⇒ ⇒
 // 闸拿它跟各仓 manifest **对账** ⇒ ⇒ 表与代码不许各说各的。
 const CHANNEL_TABLE = join(ROOT, 'scripts', 'neuron-channels.json');
@@ -602,7 +602,7 @@ function cargoMetaDeps(manifestPath) {
   }
 }
 
-check('G13', 'neuron 的依赖边**只许**从持有方来（端脑／大脑）', () => {
+check('G13', 'neuron 的依赖边**只许**从持有方来（大脑）', () => {
   if (!FAMILY.ok) {
     return { ok: false, cannot: true, detail: '判不了：兄弟仓家族根定位失败（' + familyAttemptsText() + '）' };
   }
@@ -1038,7 +1038,7 @@ function pathDepSiblings(manifestPath) {
   if (!existsSync(manifestPath)) return null;
   const txt = readFileSync(manifestPath, 'utf8');
   const set = new Set();
-  // ⚠ **注释整行剥掉** —— 端脑的清单里有一行注释写着
+  // ⚠ **注释整行剥掉** —— 大脑的清单里有一行注释写着
   //   「Replaces `geniculate = { path = "../geniculate" }`」（早已不存在的旧依赖）
   //   ⇒ ⇒ 不剥注释就会把两个**早就没有的**兄弟仓当成真依赖 ⇒ ⇒ 闸会红在假账上。
   const lines = txt.split(/\r?\n/).filter((l) => !/^\s*#/.test(l));
@@ -1563,10 +1563,10 @@ check(
       }
       const embed = join(repoRoot('encephalon') || '', 'src', 'neuron_embed.rs');
       if (!existsSync(embed)) {
-        bad.push('读不到端脑的 neuron_embed.rs ⇒ ⇒ 判不了');
+        bad.push('读不到大脑的 neuron_embed.rs ⇒ ⇒ 判不了');
       } else if (!/NEURON_MODELS_DIR/.test(readFileSync(embed, 'utf8'))) {
         bad.push(
-          '端脑没有把 models 目录指给 neuron（NEURON_MODELS_DIR）⇒ ⇒ 权重躺在 filesDir 里没人看',
+          '大脑没有把 models 目录指给 neuron（NEURON_MODELS_DIR）⇒ ⇒ 权重躺在 filesDir 里没人看',
         );
       }
     }
@@ -1746,13 +1746,13 @@ check(
   },
 );
 
-// ---- G30：Android 打包必须把 sherpa 的原生库拷进 APK（否则端脑 dlopen 失败）----
+// ---- G30：Android 打包必须把 sherpa 的原生库拷进 APK（否则大脑 dlopen 失败）----
 //
 // ⚠ **为什么单独一条**（2026-12-06 实测）：`sherpa-onnx-sys` 在 Android／iOS
 //   **强制共享链接**（build.rs 的 `resolve_link_mode`：android/ios ⇒ shared）
-//   ⇒ ⇒ 端脑的 `.so` 会 DT_NEEDED **libsherpa-onnx-c-api.so** ⇒ ⇒ 而那份
+//   ⇒ ⇒ 大脑的 `.so` 会 DT_NEEDED **libsherpa-onnx-c-api.so** ⇒ ⇒ 而那份
 //   `.so` 自己又 NEEDED **libonnxruntime.so**（实测：llvm-readelf -d）⇒ ⇒
-//   ⇒ ⇒ **两件都必须进 APK 的 jniLibs** ⇒ ⇒ 缺一件 ⇒ ⇒ dlopen 端脑直接失败
+//   ⇒ ⇒ **两件都必须进 APK 的 jniLibs** ⇒ ⇒ 缺一件 ⇒ ⇒ dlopen 大脑直接失败
 //   ⇒ ⇒ Kotlin 把 UnsatisfiedLinkError catch 掉 ⇒ ⇒ **App 起得来、但没有脑**
 //   ⇒ ⇒ 失败长得像成功。
 //
@@ -1764,7 +1764,7 @@ check(
 //   只改一份 ⇒ ⇒ 本地编的包与 CI 编的包不一样 ⇒ ⇒ 「两条路径同形」才成立。
 check(
   'G30',
-  '渠道声明 sherpa ⇒ ⇒ **两个 Android 打包脚本都必须把 sherpa 的原生库拷进 APK**（sherpa-onnx-sys 在 Android 强制共享链接 ⇒ ⇒ 缺 libsherpa-onnx-c-api.so ／ libonnxruntime.so ⇒ ⇒ dlopen 端脑失败 ⇒ ⇒ App 起得来但没有脑）',
+  '渠道声明 sherpa ⇒ ⇒ **两个 Android 打包脚本都必须把 sherpa 的原生库拷进 APK**（sherpa-onnx-sys 在 Android 强制共享链接 ⇒ ⇒ 缺 libsherpa-onnx-c-api.so ／ libonnxruntime.so ⇒ ⇒ dlopen 大脑失败 ⇒ ⇒ App 起得来但没有脑）',
   () => {
     if (!channelTable || !Array.isArray(channelTable.channels)) {
       return { ok: false, detail: '读不到渠道表 ⇒ ⇒ 判不了' };
@@ -1794,7 +1794,7 @@ check(
           if (!text.includes(needle)) {
             bad.push(
               ch.id + '：' + src + ' 里没有「' + needle + '」⇒ ⇒ 那一件不会进 APK' +
-                ' ⇒ ⇒ dlopen 端脑会失败 ⇒ ⇒ App 起得来但没有脑（失败长得像成功）',
+                ' ⇒ ⇒ dlopen 大脑会失败 ⇒ ⇒ App 起得来但没有脑（失败长得像成功）',
             );
           }
         }
@@ -1872,7 +1872,7 @@ function g26SelfTestCases() {
       },
     },
     {
-      label: '端脑没有把 models 目录指给 neuron',
+      label: '大脑没有把 models 目录指给 neuron',
       expect: 'NEURON_MODELS_DIR',
       apply: (dir) => {
         const p = join(dir, 'encephalon', 'src', 'neuron_embed.rs');
@@ -2626,7 +2626,7 @@ function runG30SelfTest() {
   for (const s of scripts) base[s] = g29ReadSource(s);
   const cases = [
     {
-      label: 'CI 打包脚本不拷 sherpa 的 C API 库（真事故：APK 缺那一件 ⇒ ⇒ dlopen 端脑失败）',
+      label: 'CI 打包脚本不拷 sherpa 的 C API 库（真事故：APK 缺那一件 ⇒ ⇒ dlopen 大脑失败）',
       expect: 'libsherpa-onnx-c-api.so',
       mutate: (srcs) => {
         srcs['scripts/build-android-ci.sh'] = srcs['scripts/build-android-ci.sh'].replaceAll(

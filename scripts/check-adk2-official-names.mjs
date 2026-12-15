@@ -30,7 +30,7 @@
  *   N6 `RequestInput` 的 wire 字段集合 == 官方那四个
  *   N7 `routes` 是**字符串**数组（官方 `[]string`）
  *   N8 配置字段名对齐官方（`retry_config` / `backoff_factor` …）
- *   N9 **负控**：端脑不许再写旧的 wire 名（`"node_info"` 那种字面量）
+ *   N9 **负控**：大脑不许再写旧的 wire 名（`"node_info"` 那种字面量）
  *   N10 路由家族**逐字官方**（`Route`／`StringRoute`／`IntRoute`／`BoolRoute`／
  *        `MultiRoute` ＋ `Default` 哨兵；旧名 `RouteValue`／`RouteMatcher` 不许回来）
  *   N11 匹配按官方那枚**字符串**（官方 `matchRoute` = `slices.Contains(event.Routes, …)`）
@@ -39,7 +39,7 @@
  *        **必须在我们的事件上出现** ⇒ ⇒ 缺席＝官方消费者读到零值
  *   N14 官方 `EventActions` 的两个 delta 字段**必须出场**（哪怕空对象）⇒ ⇒ 缺席＝整条事件被带走
  *   N15 官方那族「时间／UUID provider 可注入」⇒ 名词逐字 ＋ 事件构造走 provider
- *   N16 端脑宿主补的事件走**同一个**平台 ＋ 平台真到引擎
+ *   N16 大脑宿主补的事件走**同一个**平台 ＋ 平台真到引擎
  *   N17 **旧引擎不许回来**（P4a 刀，2026-11-20）：`compose::graph`／`tool_node`／
  *        `chain`／`node`／`state`／`checkpoint` 那一族 ＋ `adk::multiagent` 那一族
  *        ＋ `GraphReActAgent`／`agent::react` —— 已随新引擎整体退休 ⇒ ⇒ 任何一个
@@ -539,12 +539,12 @@ export function evaluate(input) {
     }
   }
 
-  // ── N9 负控：端脑不许再写旧的 wire 名 ──
+  // ── N9 负控：大脑不许再写旧的 wire 名 ──
   const tele = stripRustComments(teleSrc || '');
   for (const legacy of LEGACY_WIRE_NAMES) {
     const literal = '"' + legacy + '"';
     if (tele.includes(literal)) {
-      add('N9', '端脑里还写着旧的 wire 名 ' + literal + ' ⇒ ⇒ 官方消费者读不到');
+      add('N9', '大脑里还写着旧的 wire 名 ' + literal + ' ⇒ ⇒ 官方消费者读不到');
     }
   }
 
@@ -716,12 +716,12 @@ export function evaluate(input) {
   }
 
 
-  // ── N16 端脑的 flow 事件面必须走**同一个**平台 ──
-  // ⚠️ **这一族的承重墙在端脑自己补的事件上**：node-start／flow-end／flow-error
-  //   是**端脑**产的（不是引擎产的）⇒ ⇒ 它们以前走 `Event::new`（默认档＝
+  // ── N16 大脑的 flow 事件面必须走**同一个**平台 ──
+  // ⚠️ **这一族的承重墙在大脑自己补的事件上**：node-start／flow-end／flow-error
+  //   是**大脑**产的（不是引擎产的）⇒ ⇒ 它们以前走 `Event::new`（默认档＝
   //   墙钟＋随机 UUID）⇒ ⇒ 即便引擎接上了 provider，事件流里仍有**随机 id 与
   //   墙钟**⇒ ⇒ 「重放可复现」是假的。
-  // ⚠️ **判据只认代码**（`stripRustComments`）：端脑的注释里**确实**写着
+  // ⚠️ **判据只认代码**（`stripRustComments`）：大脑的注释里**确实**写着
   //   `Event::new(` ⇒ ⇒ 不剥注释，尺子会被**注释**顶缸（同一族：尺子被
   //   邻居满足）。
   const flowHostFiles = [
@@ -731,31 +731,31 @@ export function evaluate(input) {
   for (const [label, raw] of flowHostFiles) {
     const src = stripRustComments(raw || '');
     if (!src) {
-      add('N16', '读不到端脑的 `' + label + '` ⇒ ⇒ 判不了宿主事件那一格');
+      add('N16', '读不到大脑的 `' + label + '` ⇒ ⇒ 判不了宿主事件那一格');
       continue;
     }
     // ❶ 默认档构造器**不许**出现（它＝写死的墙钟＋随机 UUID）。
     if (src.includes('Event::new(')) {
-      add('N16', '端脑 `' + label + '` 里还有 `Event::new(` ⇒ ⇒ 宿主事件绕开了平台 ⇒ ⇒ id／时间写死 ⇒ ⇒ 重放对不上');
+      add('N16', '大脑 `' + label + '` 里还有 `Event::new(` ⇒ ⇒ 宿主事件绕开了平台 ⇒ ⇒ id／时间写死 ⇒ ⇒ 重放对不上');
     }
     // ❷ 每个 `Event::new_with(` 调用点都必须**拿平台**（不许就地 new 一个
     //   默认档 ⇒ ⇒ 那还是写死的）。
     const calls = extractCallArgs(src, 'Event::new_with');
     if (!calls.length) {
-      add('N16', '端脑 `' + label + '` 里没有 `Event::new_with(` ⇒ ⇒ 宿主事件不走平台');
+      add('N16', '大脑 `' + label + '` 里没有 `Event::new_with(` ⇒ ⇒ 宿主事件不走平台');
     }
     for (const args of calls) {
       if (!args.includes('.platform')) {
-        add('N16', '端脑 `' + label + '` 有一个 `Event::new_with(` **没有**拿平台（参数：`' + args.trim().slice(0, 60) + '`）⇒ ⇒ 它用的是写死的默认档');
+        add('N16', '大脑 `' + label + '` 有一个 `Event::new_with(` **没有**拿平台（参数：`' + args.trim().slice(0, 60) + '`）⇒ ⇒ 它用的是写死的默认档');
       }
     }
   }
   // ❸ 平台必须**同时到引擎** ⇒ ⇒ 引擎发的事件与宿主补的事件同一套来源。
   const buildSrc = stripRustComments(teleFlowRuntimeBuild || '');
   if (!buildSrc) {
-    add('N16', '读不到端脑的 `flow/runtime/build.rs` ⇒ ⇒ 判不了平台有没有到引擎');
+    add('N16', '读不到大脑的 `flow/runtime/build.rs` ⇒ ⇒ 判不了平台有没有到引擎');
   } else if (!/with_platform\s*\(/.test(buildSrc)) {
-    add('N16', '端脑 `flow/runtime/build.rs` 没有 `with_platform(` ⇒ ⇒ 平台**没到引擎** ⇒ ⇒ 引擎发的事件与宿主补的事件分属两套来源');
+    add('N16', '大脑 `flow/runtime/build.rs` 没有 `with_platform(` ⇒ ⇒ 平台**没到引擎** ⇒ ⇒ 引擎发的事件与宿主补的事件分属两套来源');
   }
 
   // ── N17 旧引擎不许回来（P4a 刀，2026-11-20）────────────────────────────
@@ -816,7 +816,7 @@ export function readInput(repoRoot = REPO_ROOT) {
   // ⚠️ **`platform.rs` 缺了要判红，不是判不了** ⇒ ⇒ 它是**实现**文件（不是夹具）
   //   ⇒ ⇒ 缺了 ⇒ ⇒ 「官方那族名词没有家」⇒ ⇒ 归 N15 判。
   const synPlatformPath = join(syn, 'src', 'adk', 'workflow', 'platform.rs');
-  // ⚠️ **端脑那三个 flow 运行时文件也是「实现」文件** ⇒ ⇒ 缺了要**判红**
+  // ⚠️ **大脑那三个 flow 运行时文件也是「实现」文件** ⇒ ⇒ 缺了要**判红**
   //   （归 N16），不是判不了 ⇒ ⇒ 否则「守卫被删掉」会落在「判不了」那一档
   //   ⇒ ⇒ 而「判不了」＝显眼但不阻断 ⇒ ⇒ 没人拦。
   const teleFlowRuntimeModPath = join(tel, 'src', 'flow', 'runtime', 'mod.rs');
@@ -1031,11 +1031,11 @@ function selfTest() {
     '    }',
     '}',
   ].join(NL);
-  // ⚠️ **N16 的夹具** —— 端脑 flow 事件面的**宿主事件**必须走平台。
+  // ⚠️ **N16 的夹具** —— 大脑 flow 事件面的**宿主事件**必须走平台。
   //   ⚠️ **故意在注释里留一句 `Event::new(`** ⇒ ⇒ 判据**只认代码**
   //   ⇒ ⇒ 这一条夹具本身就是「负控的负控」：注释不许顶缸。
   const goodFlowRuntimeMod = [
-    '//! 端脑 flow 运行时。',
+    '//! 大脑 flow 运行时。',
     'use synapse::adk::workflow::event::{Event, NodeInfo};',
     '',
     'fn emit_flow_end(obs: &Observer) {',
@@ -1061,7 +1061,7 @@ function selfTest() {
     '    workflow.with_platform(observer.map(|o| o.platform.clone()).unwrap_or_default());',
     '}',
   ].join(NL);
-  const goodTele = ['// 端脑', 'let x = "nodeInfo";', 'let y = event.node_info.path;'].join(NL);
+  const goodTele = ['// 大脑', 'let x = "nodeInfo";', 'let y = event.node_info.path;'].join(NL);
 
   const snapshot = {
     repo: 'google/adk-go',
@@ -1185,7 +1185,7 @@ function selfTest() {
     ['N8', 'backoff_factor 退回自造的名字', mutate((c) => {
       c.synapseNode = c.synapseNode.replace('pub backoff_factor: f64,', 'pub backoff_multiplier: f64,');
     })],
-    ['N9', '端脑又写起旧的 wire 名', mutate((c) => {
+    ['N9', '大脑又写起旧的 wire 名', mutate((c) => {
       c.teleSrc = c.teleSrc + NL + 'let legacy = "node_info";';
     })],
     ['N10', '兜底哨兵的名字不是官方的 Default', mutate((c) => {
@@ -1246,7 +1246,7 @@ function selfTest() {
         ''
       );
     })],
-    // ⚠️ **N16 的坏法**：端脑**宿主补**的事件绕开平台 ＋ 平台没到引擎。
+    // ⚠️ **N16 的坏法**：大脑**宿主补**的事件绕开平台 ＋ 平台没到引擎。
     ['N16', '宿主事件退回 Event::new（绕开平台）', mutate((c) => {
       c.teleFlowRuntimeMod = c.teleFlowRuntimeMod.replace(
         '..Event::new_with(&obs.platform, obs.execution_id.0.to_string(), "flow")',

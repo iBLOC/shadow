@@ -5,9 +5,9 @@
 # ## 它量的是什么
 #
 #   **手机产品面那一份陪伴回路**在真机上能不能**连着转**：
-#     · 端脑面（手机内嵌大脑）起来没有
+#     · 脑面（手机内嵌大脑）起来没有
 #     · 麦克风开起来没有
-#     · **端脑那档真 VAD** 切没切出区间（⇒ ⇒ 不是客户端振幅启发式）
+#     · **大脑那档真 VAD** 切没切出区间（⇒ ⇒ 不是客户端振幅启发式）
 #     · 交出去之后 **麦克风自己又开了** ⇒ ⇒ 第二轮照样转起来
 #
 #   ⚠️ **承重的是「两轮」** —— 一轮不算陪伴（那是发一条）⇒ ⇒ 目标轮数可调。
@@ -100,8 +100,8 @@ for ($i = 0; $i -lt 40; $i++) {
   if ($m -and $m.ToString() -match 'port (\d+)') { $port = [int]$Matches[1]; break }
   Start-Sleep -Seconds 2
 }
-if ($port -le 0) { Die '端脑面端口没起来（logcat 里没有 Encephalon started on port）⇒ ⇒ 这一格判不了' }
-Write-Host "端脑面 : $port" -ForegroundColor Cyan
+if ($port -le 0) { Die '脑面端口没起来（logcat 里没有 Encephalon started on port）⇒ ⇒ 这一格判不了' }
+Write-Host "脑面 : $port" -ForegroundColor Cyan
 Start-Sleep -Seconds 12
 
 # ⚠️ **启动阶段的日志要留住** —— 「Dart 侧已接上自测通道」那一行是 App 起来时打的
@@ -136,12 +136,12 @@ if (-not ($raw | Where-Object { $_ -match '自测已受理' })) {
 
 Write-Host ''
 Write-Host '=== ❸ 端脑面 ＋ 开麦 ===' -ForegroundColor Cyan
-$pm = $raw | Where-Object { $_ -match '端脑面 port=(\d+)' } | Select-Object -Last 1
-if (-not $pm) { Bad '自测没报端脑面端口 ⇒ ⇒ 红' }
+$pm = $raw | Where-Object { $_ -match '脑面 port=(\d+)' } | Select-Object -Last 1
+if (-not $pm) { Bad '自测没报脑面端口 ⇒ ⇒ 红' }
 else {
-  if ($pm -match '端脑面 port=(\d+)') {
+  if ($pm -match '脑面 port=(\d+)') {
     $selfPort = [int]$Matches[1]
-    if ($selfPort -gt 0) { Ok ("自测看见的端脑面端口 = $selfPort") } else { Bad '自测看见的端脑面端口是 0 ⇒ ⇒ 红' }
+    if ($selfPort -gt 0) { Ok ("自测看见的脑面端口 = $selfPort") } else { Bad '自测看见的脑面端口是 0 ⇒ ⇒ 红' }
   }
 }
 $mic = $raw | Where-Object { $_ -match '开麦 ⇒ ⇒ (true|false)' } | Select-Object -Last 1

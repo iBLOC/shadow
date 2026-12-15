@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * 通信链路守门员 —— 「所有通信都要走 大脑 → 端脑 → 叶区」
+ * 通信链路守门员 —— 「所有通信都要走 大脑 → 叶区」
  *
  * 桌面端和移动端是同一个 agent 的两个终端，它们**不是**推理后端的客户端：
- * 推理由端脑（encephalon）里的叶区发起，叶区再调 neuron。客户端只跟
- * 端脑说话。
+ * 推理由大脑（encephalon）里的叶区发起，叶区再调 neuron。客户端只跟
+ * 大脑说话。
  *
  * 这条链路一旦被绕过，后果不是「少个功能」，而是**整块能力静默失效**：
  * 意图路由、工具调用（`tool_call`）、flow、人格注入全都不在链路上。
@@ -15,10 +15,10 @@
  * 所以这里把这条规则**写成可执行的检查**，而不是写进文档里靠自觉：
  *
  *   1. 桌面端客户端不得直连推理（`neuron_infer` / `/v1/chat/completions`）。
- *   2. 桌面端客户端不得有绕过端脑会话 API 的平台分支。
- *   3. 桌面端 sidecar 必须把**端脑的 HTTP 面**挂起来（不是只挂海马体）。
+ *   2. 桌面端客户端不得有绕过大脑会话 API 的平台分支。
+ *   3. 桌面端 sidecar 必须把**大脑的 HTTP 面**挂起来（不是只挂海马体）。
  *   4. 桌面端 sidecar 不得再暴露直连推理的 Tauri 命令。
- *   5. 移动端对话必须走 `EncephalonClient`（端脑方言）。
+ *   5. 移动端对话必须走 `EncephalonClient`（大脑方言）。
  *   6. 移动端不得保留本地直连推理的对话编排器。
  *   7. 客户端**不许知道 neuron's 地址**（只有一个入口：大脑那张面）。
  *   8. 「一张面」必须真的只有一张（本地模型那一半走大脑）。
@@ -157,7 +157,7 @@ function isTestFile(file) {
  *
  * `openaiClient.ts` 是**云端供应商 / 语音**客户端（TTS、转写、模型列表），
  * 打的是用户自己配的 OpenAI 兼容端点。agent 的对话链路走的是
- * `encephalonClient` → 端脑，两者不是一回事。
+ * `encephalonClient` → 大脑，两者不是一回事。
  */
 const ALLOWLIST = new Set(['shadow-desktop/src/lib/openaiClient.ts']);
 
@@ -220,33 +220,33 @@ function requireRule(id, why, needFiles, needIn, mustNotIn = []) {
 //
 // `neuron_infer` 是那条直连推理的 Tauri 命令，已经从 sidecar 拆掉了；
 // `/v1/chat/completions` 是 neuron 的 OpenAI 兼容面 —— 客户端碰它就等于
-// 绕过了端脑和叶区。
+// 绕过了大脑和叶区。
 rule(
   'desktop-no-direct-inference',
-  '桌面端客户端直连了推理（neuron_infer / /v1/chat/completions）—— 绕过端脑和叶区',
+  '桌面端客户端直连了推理（neuron_infer / /v1/chat/completions）—— 绕过大脑和叶区',
   (file, text) =>
     file.startsWith('shadow-desktop/src/') &&
     (text.includes('neuron_infer') || text.includes('/v1/chat/completions')),
 );
 
-// ── 2. 桌面端客户端不得有绕过端脑会话 API 的平台分支 ──────────────────────
+// ── 2. 桌面端客户端不得有绕过大脑会话 API 的平台分支 ──────────────────────
 //
 // 老路的名字：`newLocalConversation`（本地桩会话）+ `streamMessageNeuron`
 // （直连 neuron 的流）。它们都曾经挂在 `isTauri()` 后面。
 rule(
   'desktop-no-cortex-bypass',
-  '桌面端又出现了绕过端脑会话 API 的旁路（本地桩 / 直连 neuron 的流）',
+  '桌面端又出现了绕过大脑会话 API 的旁路（本地桩 / 直连 neuron 的流）',
   (file, text) =>
     file === 'shadow-desktop/src/lib/encephalonClient.ts' &&
     (text.includes('newLocalConversation') || text.includes('streamMessageNeuron')),
 );
 
-// ── 3. 桌面端 sidecar 必须挂起端脑的 HTTP 面 ──────────────────────────────
+// ── 3. 桌面端 sidecar 必须挂起大脑的 HTTP 面 ──────────────────────────────
 //
-// 只挂海马体是不够的：那样桌面对话仍然够不到端脑。
+// 只挂海马体是不够的：那样桌面对话仍然够不到大脑。
 requireRule(
   'desktop-sidecar-mounts-cortex',
-  '桌面端没有把端脑的 HTTP 面挂起来',
+  '桌面端没有把大脑的 HTTP 面挂起来',
   ['shadow-desktop/src-tauri/src/encephalon_http.rs'],
   [
     {
@@ -268,14 +268,14 @@ rule(
     file.startsWith('shadow-desktop/src-tauri/src/') && text.includes('neuron_infer'),
 );
 
-// ── 5. 移动端对话必须走端脑 ───────────────────────────────────────────────
+// ── 5. 移动端对话必须走大脑 ───────────────────────────────────────────────
 //
-// 端脑方言 = `/shadow/v1/conversations`。移动端此前把对话挂在
+// 大脑方言 = `/shadow/v1/conversations`。移动端此前把对话挂在
 // `PrefrontalClient`（前额叶方言 `/api/sessions`）上，改嵌大脑之后那条路
 // 根本不存在了。
 requireRule(
   'mobile-chat-through-cortex',
-  '移动端对话没有走端脑（EncephalonClient / /shadow/v1/conversations）',
+  '移动端对话没有走大脑（EncephalonClient / /shadow/v1/conversations）',
   [],
   [
     {
@@ -287,12 +287,12 @@ requireRule(
       // （`ag-ui:stream`）⇒ ⇒ 那条流叫 `streamTurn` ⇒ ⇒ 探测器要是还
       // 只认 legacy 的 `streamMessage(` ⇒ ⇒ 换线那天它会**当场红**
       // ⇒ ⇒ 而那条红**不是**真问题 ⇒ ⇒ 尺子钝了没人知道 ⇒ ⇒ 现在钉
-      // **当前生产那一路**（AG-UI）⇒ ⇒ 端脑改路径，这里会当场红。
+      // **当前生产那一路**（AG-UI）⇒ ⇒ 大脑改路径，这里会当场红。
       file: 'shadow-mobile/lib/providers/chat_provider.dart',
       pattern: /streamTurn\(/,
     },
     {
-      // ⚠️ AG-UI 那一路的**端点** —— 钉住「真的打的是端脑那张面」。
+      // ⚠️ AG-UI 那一路的**端点** —— 钉住「真的打的是大脑那张面」。
       file: 'shadow-mobile/lib/agui/agui_client.dart',
       pattern: /\/shadow\/v1\/conversations.*ag-ui:stream/,
     },
@@ -305,12 +305,12 @@ requireRule(
 
 // ── 6. 移动端不得保留本地直连推理的对话编排器 ────────────────────────────
 //
-// `MainAgentNotifier` 是端脑之前的旧编排器：它直接拿 `ModelEngine`
-// （本地 MNN）跑推理，绕过端脑和叶区。它一旦被重新接上，移动端就会
+// `MainAgentNotifier` 是大脑之前的旧编排器：它直接拿 `ModelEngine`
+// （本地 MNN）跑推理，绕过大脑和叶区。它一旦被重新接上，移动端就会
 // 静默退回旧链路。
 rule(
   'mobile-no-local-llm-orchestrator',
-  '移动端还留着本地直连推理的对话编排器（MainAgentNotifier）—— 可以绕过端脑',
+  '移动端还留着本地直连推理的对话编排器（MainAgentNotifier）—— 可以绕过大脑',
   (file, text) => file.startsWith('shadow-mobile/lib/') && text.includes('MainAgentNotifier'),
 );
 
@@ -467,7 +467,7 @@ if (process.argv.includes('--self-test')) {
       want: true,
     },
     {
-      name: '宿主又自己拼端脑面 ⇒ 判红',
+      name: '宿主又自己拼脑面 ⇒ 判红',
       got: BRAIN_FACE_ENTRY.test(
         codeLines('let app = encephalon::api::build_full_app(s, c, n, h);'),
       ),
@@ -495,7 +495,7 @@ if (process.argv.includes('--self-test')) {
 // ── 报告 ──────────────────────────────────────────────────────────────────
 
 console.log('─'.repeat(72));
-console.log('通信链路校验 —— 大脑 → 端脑 → 叶区');
+console.log('通信链路校验 —— 大脑 → 叶区');
 console.log('─'.repeat(72));
 console.log(`  · 扫描文件 ${files.length} 个`);
 
@@ -536,8 +536,8 @@ if (cannotJudge.length > 0) {
   process.exit(2);
 }
 
-console.log('  · 桌面端：sidecar 挂端脑面，客户端无直连推理');
-console.log('  · 移动端：对话走端脑，无本地直连编排器');
+console.log('  · 桌面端：sidecar 挂脑面，客户端无直连推理');
+console.log('  · 移动端：对话走大脑，无本地直连编排器');
 console.log('─'.repeat(72));
 console.log('阻断 0 项');
 process.exit(0);

@@ -10,7 +10,7 @@
  *   · `expect(url).toBeTruthy()` ⇒ ⇒ URL 永远是**非空字符串** ⇒ ⇒ 恒真；
  *   · `expect(text).toBeTruthy()`（`text` = 整页 body 文本）⇒ ⇒ 任何**渲染出来的**
  *     页面都有文字 —— 包括「404 Not Found」「Internal Server Error」那种
- *     ⇒ ⇒ **端脑整个坏了它照样绿**；
+ *     ⇒ ⇒ **大脑整个坏了它照样绿**；
  *   · `if (await input.isExisting()) { …断言… }` ⇒ ⇒ 元素不存在 ⇒ ⇒ **零断言通过**。
  *
  * ⇒ ⇒ 这三种在真跑时都表现为「**PASS**」⇒ ⇒ 而**什么都没被证明**。

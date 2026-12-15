@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 端脑面（agent surface）**实测**探针 —— 「哪些端点不拿凭据就能进」
+ * 脑面（agent surface）**实测**探针 —— 「哪些端点不拿凭据就能进」
  *
  * ## 为什么要有这个探针
  *
@@ -11,7 +11,7 @@
  * 1. **它说「锁上了」不算数** —— 锁是不是真的生效，只有**打一发**才知道。
  *    这张表下一步要做的事（把锁从 `/shadow/v1/*` 提到整张面）**必须有一个
  *    验收仪器**，否则「锁上了」就只是「代码里写了 `.layer(...)`」。
- * 2. **端点集合会变** —— 端脑今天 127 条路由，明天加一条就多一条。
+ * 2. **端点集合会变** —— 大脑今天 127 条路由，明天加一条就多一条。
  *    所以这个探针**直接读那张表**（`docs/superpowers/architecture/…`）⇒
  *    表改了，探针自动跟着变；**不另抄一份端点清单**（另抄一份就会过期）。
  *
@@ -97,7 +97,7 @@ function printHelp() {
     [
       '用法: node scripts/probe-agent-surface.mjs [选项]',
       '',
-      '  --base <url>     端脑面的地址（**必填** —— 脑面的端口是**运行时**才有的 ⇒ ⇒ 不许有默认）',
+      '  --base <url>     脑面的地址（**必填** —— 脑面的端口是**运行时**才有的 ⇒ ⇒ 不许有默认）',
       '  --key <key>      额外跑一轮「带 X-Shadow-Key」',
       '  --admin <token>  额外跑一轮「带 X-Admin-Token」',
       '  --json           输出 JSON',
@@ -538,7 +538,7 @@ async function runSelfTest() {
   {
     // `127.0.0.1:1` —— 几乎肯定没有服务在听 ⇒ 每一发都连不上。
     // ⚠️ 这条钉的是「**目标不可达时不能报「0 条开着」**」——
-    //    端脑没起 / 端口写错 / 设备离线 ⇒ 全都长这样 ⇒ ⇒
+    //    大脑没起 / 端口写错 / 设备离线 ⇒ 全都长这样 ⇒ ⇒
     //    修之前这一跑会退出 **0**（看着像「这张面没洞」）⇒ ⇒ 恒绿的自检最坏。
     const child = spawnSync(
       process.execPath,
@@ -633,7 +633,7 @@ async function main() {
   // ⚠️⚠️ **第四种病（本轮抓到的，而且是最像「通过」的一种）**：
   // **目标根本连不上** ⇒ 每一发都是 `ERROR` ⇒ 「不拿凭据就能进」数出来是 **0 条**
   // ⇒ ⇒ 报告读起来像「这张面干干净净」⇒ ⇒ 而真相是「**探针什么都没探到**」
-  // ⇒ ⇒ ⇒ 端脑没起 / 端口错了 / 设备离线 ⇒ **全都长这样**。
+  // ⇒ ⇒ ⇒ 大脑没起 / 端口错了 / 设备离线 ⇒ **全都长这样**。
   // ⇒ ⇒ 所以：**一条都没探到 ⇒ 什么都不知道 ⇒ 退出码 2**（「不知道」≠「没问题」）。
   const probed = results.filter((r) => r.verdict !== 'SKIP');
   if (probed.length > 0 && errored.length === probed.length) {
@@ -641,7 +641,7 @@ async function main() {
     console.error(
       `  ⚠️⚠️⚠️ **一条都没探到**（${errored.length}/${probed.length} 发全部连不上：${errored[0]?.note ?? ''}）`,
     );
-    console.error('     ⇒ 目标不可达（端脑没起 / 端口不对 / 设备离线）⇒');
+    console.error('     ⇒ 目标不可达（大脑没起 / 端口不对 / 设备离线）⇒');
     console.error('     ⇒ **「不拿凭据就能进 0 条」不是「这张面没洞」，是「我什么都没探到」**');
     console.error('     ⇒ 「不知道」≠「没问题」⇒ 退出码 2。');
     await exitWith(2);
@@ -675,7 +675,7 @@ async function main() {
       ),
     );
   } else {
-    console.log(`端脑面实测探针 —— ${opts.base}`);
+    console.log(`脑面实测探针 —— ${opts.base}`);
     console.log(`判定表读到 ${rows.length} 行；不拿凭据就敲：\n`);
     const byClass = { A: [], B: [], C: [], D: [] };
     for (const r of results) byClass[r.cls]?.push(r);

@@ -25,8 +25,8 @@
  *      `hippo_auth().tenant`（凭据／本机账号的 persona）—— **不许**硬编码
  *      `"default"`（那是 U+380F「读 default 写 persona」的**镜像**：记忆写进
  *      persona、思维定式发进 default ⇒ 前额叶按 persona 拉时一条也拉不到）。
- *      双保险：端脑 `learner/mod.rs` 里 `publish` 的 body 用 `self.tenant_id`
- *      （端脑单测钉着），boot 侧钉「构造时真的从 auth 取」。
+ *      双保险：大脑 `learner/mod.rs` 里 `publish` 的 body 用 `self.tenant_id`
+ *      （大脑单测钉着），boot 侧钉「构造时真的从 auth 取」。
  *   L3 **LLM 自调用走自调用地址**：daemon 的 LLM 地址来自
  *      `self_call_base_url()`（回环自调用），凭据带 admin token ——
  *      不许打到外网、不许裸奔。

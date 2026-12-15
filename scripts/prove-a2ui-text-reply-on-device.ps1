@@ -1,28 +1,28 @@
-﻿# 真机证明：**端脑的原话真的上屏了**（移动端 A2UI「空 / 失败」三态的真机那一截）。
+﻿# 真机证明：**大脑的原话真的上屏了**（移动端 A2UI「空 / 失败」三态的真机那一截）。
 #
 # ## 这条脚本补的是什么洞
 #
-# 到 2026-11-01 之前，「端脑说了话」这件事只在**录下来的字节**里被证明过：
+# 到 2026-11-01 之前，「大脑说了话」这件事只在**录下来的字节**里被证明过：
 #
-# - 端脑侧：Rust 单测 ⇒ `views_hint` 那段纯文本确实会被发出来；
+# - 大脑侧：Rust 单测 ⇒ `views_hint` 那段纯文本确实会被发出来；
 # - 移动端：`test/widget/a2ui_answer_states_test.dart` ⇒ 真起一个本地 HTTP
-#   服务回放端脑的字节，断言那句话进了界面拿得到的流。
+#   服务回放大脑的字节，断言那句话进了界面拿得到的流。
 #
 # ⇒ **真机上那一截是空的** —— 而真机一开跑就逮到：
-# **状态栏已经变绿（「已连接到 Shadow A2A 服务器」⇒ 端脑确实回话了），
-# 可内容区只有一个永远转圈的圈** ⇒ 端脑的原话**上不了屏**。
+# **状态栏已经变绿（「已连接到 Shadow A2A 服务器」⇒ 大脑确实回话了），
+# 可内容区只有一个永远转圈的圈** ⇒ 大脑的原话**上不了屏**。
 # 根因：`surfaceIdsProvider`（StreamProvider）永远停在 `loading`。
 #
 # ## 这条脚本做什么
 #
-# 1. 起 App ⇒ 从 logcat 读出**端脑面的真实端口**（每次启动随机分配）；
+# 1. 起 App ⇒ 从 logcat 读出**脑面的真实端口**（每次启动随机分配）；
 # 2. `adb forward` 映射到本机；
 # 3. **不带钥匙**打 `/a2a` ⇒ 必须 **401**（证明门在，而且是在这台设备上）；
 # 4. 带钥匙打 `/a2a`，发一条**不会命中任何视图**的话（`hello`）
-#    ⇒ 端脑的 `resolve_view` 返回 `None` ⇒ 回**纯文本**（`views_hint`）
+#    ⇒ 大脑的 `resolve_view` 返回 `None` ⇒ 回**纯文本**（`views_hint`）
 #    ⇒ ⇒ **服务端说的那句话**从这里取（**真相源**）；
 # 5. 驱动界面（进「组件」⇒ 发同一条话）⇒ 截图
-#    ⇒ ⇒ 断言「**屏幕中央有端脑那句话的文字**」且「**没在转圈**」。
+#    ⇒ ⇒ 断言「**屏幕中央有大脑那句话的文字**」且「**没在转圈**」。
 #
 # ## ⚠️ 为什么判据是「像素」而不是「读屏」
 #
@@ -30,7 +30,7 @@
 # 默认**不暴露**给 uiautomator（要有一个无障碍服务在跑才会建）
 # ⇒ dump 回来的是一棵**全空**的树 ⇒ ⇒ 拿它判「屏幕上有没有那句话」
 # **一定判不出**（它只会一直说「没有」）。
-# ⇒ ⇒ 改判**像素**：端脑的原话是**深色正文**，而「还在转圈」是**绿色弧线**
+# ⇒ ⇒ 改判**像素**：大脑的原话是**深色正文**，而「还在转圈」是**绿色弧线**
 # ⇒ ⇒ 两个判据互补：中央有深色文字 ⇒ 原话上屏了；中央只有绿色弧 ⇒ 还在转圈。
 #
 # ## ⚠️ 坐标是本机（小米 2106118C / 1080x2400）实测的
@@ -47,8 +47,8 @@ param(
   [string]$TapInput = '480,2050',
   # ⚠️ **发送键** —— **键盘弹起之后**的位置（键盘会把输入条顶上去）。
   [string]$TapSend = '979,1389',
-  # 发给端脑的那句话 —— ⚠️ **必须不命中任何视图**
-  # （端脑的关键词兜底认「任务 / 待办 / task / todo / 智能体 / 叶区 / agent」）
+  # 发给大脑的那句话 —— ⚠️ **必须不命中任何视图**
+  # （大脑的关键词兜底认「任务 / 待办 / task / todo / 智能体 / 叶区 / agent」）
   # ⇒ 命中了就会画 surface ⇒ 走不到「纯文本」那条路。
   [string]$Message = 'hello',
   [switch]$SkipUi
@@ -71,7 +71,7 @@ if (-not $Serial) {
 }
 Say "设备：$Serial"
 
-# ── 1. 起 App，并从 logcat 里读端脑面端口 ─────────────────────────
+# ── 1. 起 App，并从 logcat 里读脑面端口 ─────────────────────────
 # ⚠️ 端口每次启动随机分配 ⇒ 必须**起完再读**。
 # ⚠️ 必须**先 force-stop** —— App 已在跑时 `am start` 不会重启它
 #    ⇒ 没有新的「Encephalon started」那行 ⇒ 端口永远读不到。
@@ -91,8 +91,8 @@ for ($i = 0; $i -lt 40; $i++) {
     break
   }
 }
-if (-not $agentPort) { throw '没从 logcat 里读到端脑面端口 —— App 起来了吗？' }
-Say "端脑面端口：$agentPort"
+if (-not $agentPort) { throw '没从 logcat 里读到脑面端口 —— App 起来了吗？' }
+Say "脑面端口：$agentPort"
 
 # ── 2. 映射到本机 ───────────────────────────────────────────────
 $localPort = 41000 + (Get-Random -Minimum 0 -Maximum 2000)
@@ -131,7 +131,7 @@ $noKey = Invoke-WebRequest "$base/a2a" -Method POST `
   -Body $streamBody -TimeoutSec 15 -SkipHttpErrorCheck
 Say "探针 A（无钥匙）⇒ HTTP $($noKey.StatusCode)"
 
-# ── 5. 探针 B：**带对的那把钥匙** ⇒ 200 + 端脑的那句纯文本 ───────
+# ── 5. 探针 B：**带对的那把钥匙** ⇒ 200 + 大脑的那句纯文本 ───────
 $withKey = Invoke-WebRequest "$base/a2a" -Method POST `
   -Headers @{
     'Content-Type'     = 'application/json'
@@ -144,12 +144,12 @@ Say "探针 B（对钥匙）⇒ HTTP $($withKey.StatusCode)  content-type=$($wit
 
 $sse = [string]$withKey.Content
 
-# 取端脑那句**纯文本**。
+# 取大脑那句**纯文本**。
 #
 # ⚠️ **不要用正则去抠 JSON 里的 "text"** —— 踩过：正则捕获的是**引号内**的内容
 # ⇒ 重建 JSON 时把引号丢了 ⇒ `ConvertFrom-Json` 报
 # 「Unexpected character encountered while parsing value: T」⇒ **静默**（catch 吞了）
-# ⇒ 看起来像「端脑没回话」。
+# ⇒ 看起来像「大脑没回话」。
 # ⇒ ⇒ 走**结构化**：整条 `data:` 行 `ConvertFrom-Json`，再取
 # `result.status.message.parts` 里 `kind = 'text'` 的那段。
 $brainText = ''
@@ -163,8 +163,8 @@ foreach ($line in ($sse -split '\r?\n')) {
     if ($p.kind -eq 'text' -and $p.text) { $brainText = [string]$p.text }
   }
 }
-if (-not $brainText) { throw 'SSE 里没解析出端脑的纯文本 —— 端脑这次画界面了？' }
-Say "端脑的原话（服务端）：$brainText"
+if (-not $brainText) { throw 'SSE 里没解析出大脑的纯文本 —— 大脑这次画界面了？' }
+Say "大脑的原话（服务端）：$brainText"
 
 # ── 6. 驱动界面 ⇒ 截图 ⇒ 像素级判读 ────────────────────────────
 $screenHasWords = $false
@@ -194,7 +194,7 @@ if (-not $SkipUi) {
 
   # ── 像素判读 ──────────────────────────────────────────────────
   # ⚠️ 判据（**互补**的两个）：
-  #   ① 中央有**深色**像素 ⇒ 那就是端脑原话的正文 ⇒ 原话上屏了；
+  #   ① 中央有**深色**像素 ⇒ 那就是大脑原话的正文 ⇒ 原话上屏了；
   #   ② 中央有**绿色**像素 ⇒ 那是「还在转圈」的弧线 ⇒ 原话**没**上屏。
   # ⚠️ 只看**中央那一块**（避开顶部状态栏 —— 它本来就是绿的）。
   Add-Type -AssemblyName System.Drawing
@@ -227,10 +227,10 @@ $checks = [ordered]@{
   '无钥匙 ⇒ 401'                 = ($noKey.StatusCode -eq 401)
   '对钥匙 ⇒ 200'                 = ($withKey.StatusCode -eq 200)
   '响应是 SSE'                   = ($withKey.Headers['content-type'] -match 'text/event-stream')
-  '端脑这次回的是纯文本'          = ($brainText.Length -gt 0)
-  '端脑的原话提到了 A2UI'        = ($brainText -match 'A2UI')
-  '端脑的原话没被画成 surface'    = ($sse -notmatch 'surfaceUpdate')
-  '屏幕上有端脑的那句话'          = $screenHasWords
+  '大脑这次回的是纯文本'          = ($brainText.Length -gt 0)
+  '大脑的原话提到了 A2UI'        = ($brainText -match 'A2UI')
+  '大脑的原话没被画成 surface'    = ($sse -notmatch 'surfaceUpdate')
+  '屏幕上有大脑的那句话'          = $screenHasWords
   '屏幕没在转圈'                  = (-not $screenStillSpinning)
 }
 $failed = @($checks.GetEnumerator() | Where-Object { -not $_.Value })
@@ -244,5 +244,5 @@ adb -s $Serial forward --remove "tcp:$localPort" 2>$null | Out-Null
 
 if ($failed.Count -gt 0) { exit 1 }
 Say ''
-Say '=> 真机上，端脑的原话上屏了。'
+Say '=> 真机上，大脑的原话上屏了。'
 exit 0

@@ -72,7 +72,7 @@ const ENDPOINT_MAP = 'scripts/client-endpoint-map.txt';
 const HEALTH_CALL_SITES = [
   { file: 'shadow-desktop/src/lib/prefrontalClient.ts', what: '桌面端前额叶面的服务可达性' },
   { file: 'shadow-desktop/src/lib/discoveryClient.ts', what: '发现面：某个对端通不通' },
-  { file: 'shadow-mobile/integration_test/encephalon_test_endpoint.dart', what: '真机探活（独立端脑 server）' },
+  { file: 'shadow-mobile/integration_test/encephalon_test_endpoint.dart', what: '真机探活（独立大脑 server）' },
 ];
 
 /**
@@ -533,7 +533,7 @@ function makeFixture(root) {
   ].join('\n'));
 
   w('shadow-mobile/integration_test/encephalon_test_endpoint.dart', [
-    '/// ⚠️ **探活探的是 /health** —— 独立端脑 server 的健康面挂在根。',
+    '/// ⚠️ **探活探的是 /health** —— 独立大脑 server 的健康面挂在根。',
     '/// ⚠️ **探两条路由，先 /healthz 再回落 /health**',
     'Future<bool> probe() async { for (final p in [\'/healthz\', \'/health\']) {} return true; }',
   ].join('\n'));

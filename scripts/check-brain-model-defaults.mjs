@@ -8,17 +8,17 @@
  * 用户原话（2026-11-20，三次裁决收敛后的形状）：
  *   ❶「rerank 和 emmbind 模型我可能拼写错了也需要被选择海马体需要使用」
  *     ⇒ ⇒ **rerank 与 embedding 两档要能被选择**，且**海马体**要用它们。
- *   ❷「这些默认模型槽位应该在大脑面而不是端脑面」
- *   ❸「所有的默认模型都在大脑配置所有的种类；端脑如果保留也只是单纯继承
+ *   ❷「这些默认模型槽位应该在大脑面而不是脑面」
+ *   ❸「所有的默认模型都在大脑配置所有的种类；大脑如果保留也只是单纯继承
  *      叶区的自定义配置，最好也存储在大脑这一层」
- *   ❹（裁决四）「端脑那条路由里**混着两件事**」⇒ ⇒ 默认模型配置迁大脑面、
+ *   ❹（裁决四）「大脑那条路由里**混着两件事**」⇒ ⇒ 默认模型配置迁大脑面、
  *      大脑的**能力目录**（词表 / served / per_lobe_capable / registered）
- *      留端脑**另起一条路由**。
+ *      留大脑**另起一条路由**。
  *
  * ⚠️ 为什么这道闸存在（四条，每一条都对应一个**真的会发生**的失败）：
  *   ❶ **两处都能配 ⇒ 「谁说了算」没定** ⇒ ⇒ 两端各配一半、互相覆盖 ⇒ ⇒
  *     「我明明配了，怎么不生效」（失败长得像成功）。
- *   ❷ **端脑面那条路由混着两件事** ⇒ ⇒ 客户端要么读到「有哪些档」却拿不到
+ *   ❷ **脑面那条路由混着两件事** ⇒ ⇒ 客户端要么读到「有哪些档」却拿不到
  *     「当前值」，要么拿到「当前值」却不知道有哪些档 ⇒ ⇒ **两件事各归各处**。
  *   ❸ **路由挂错宿主入口** ⇒ ⇒ 桌面端 / 手机端打 404 而独立服务器正常 ⇒ ⇒
  *     「配置写不进去」且**界面不报错**（失败长得像成功）。
@@ -28,17 +28,17 @@
  * ## 十五条（下面列的是主体面；判据总数以代码里的 RULE_COUNT 为准）
  *
  *   F1 真源面：大脑面必须真的有那份配置模块（`model_defaults`）＋ 那条路由。
- *   F2 下线面：端脑面那条 `capability-defaults` **不许回来**（配置面已迁走）。
- *   F3 目录面：端脑必须另起一条 `capability-catalog`（能力目录那一半）。
- *   F4 继承面：大脑面写完必须**真的**下发到端脑（继承不是口号）。
- *   F5 校验面：大脑面那份必须**照抄端脑那把尺**（能力词严格 / 空值拒 /
- *      未知叶区拒 / llm 不收）⇒ ⇒ 否则大脑面比端脑**宽松**。
+ *   F2 下线面：脑面那条 `capability-defaults` **不许回来**（配置面已迁走）。
+ *   F3 目录面：大脑必须另起一条 `capability-catalog`（能力目录那一半）。
+ *   F4 继承面：大脑面写完必须**真的**下发到大脑（继承不是口号）。
+ *   F5 校验面：大脑面那份必须**照抄大脑那把尺**（能力词严格 / 空值拒 /
+ *      未知叶区拒 / llm 不收）⇒ ⇒ 否则大脑面比大脑**宽松**。
  *   F6 两档面：rerank 与 embedding 必须在 `PER_LOBE_CAPABLE` ＋ `REGISTRY_BACKED`
  *      里（海马体那两档要能被选择 ⇒ ⇒ 候选 id 各走自己的注册表）。
  *   F7 槽位面：槽位表必须有**海马体**条目（embedding ＋ rerank 两档，**必选**、
  *      **无回落** —— 对话模型给不出向量）。
- *   F8 客户端面：两端必须**读大脑面**那份默认模型、**读端脑**那份能力目录 ⇒ ⇒
- *      不许再读写端脑那条已下线的路由。
+ *   F8 客户端面：两端必须**读大脑面**那份默认模型、**读大脑**那份能力目录 ⇒ ⇒
+ *      不许再读写大脑那条已下线的路由。
  *   F9 门禁面：大脑面那条新路由必须在门型表里开口（GET 读门 / PUT admin 门）
  *      ⇒ ⇒ 「新增路由默认关着」那条纪律对它成立。
  *   F10 装配面：那条路由必须挂在**大脑那张面**的统一入口（三宿主共用）⇒ ⇒
@@ -46,9 +46,9 @@
  *   F11 线形面：那份载荷必须是**平铺两张表**（`defaults` / `lobe_defaults`）
  *      ⇒ ⇒ 嵌套两层 ⇒ ⇒ serde **静默丢字段** ⇒ ⇒ 「写进去了、界面说改好了、
  *      其实存的是空的」（失败长得像成功）⇒ ⇒ 两端客户端与大脑面**同形**。
- *   F15 VAD 面：端脑那一档必须**真服务**它（`neuron_available_capabilities`
+ *   F15 VAD 面：大脑那一档必须**真服务**它（`neuron_available_capabilities`
  *      里有 `vad` ＋ `REGISTRY_BACKED` 里有 `vad` ＋ 候选 id 走
- *      `vad_registry.list_registered()`）⇒ ⇒ 否则「词表有、端脑不服务」
+ *      `vad_registry.list_registered()`）⇒ ⇒ 否则「词表有、大脑不服务」
  *      那一族又回来了（客户端把它标成用不了，而它其实能用）。
  *
  * ## 用法
@@ -208,7 +208,7 @@ export function evaluate(sources) {
     if (missing2.length) add('F1', 'encephalon/src/model_defaults.rs', '缺 ' + missing2.join(' / '));
   }
 
-  // ── F2 下线面（端脑那条配置路由不许回来）────────────────────────────
+  // ── F2 下线面（大脑那条配置路由不许回来）────────────────────────────
   // ⚠️ **只判「路由装配处」** —— 源码里**别处**提到那条路径是**正常的**：
   // ❶ 文档注释（说「它下线了」）⇒ ⇒ 剥注释后已消失；
   // ❷ **那条 404 判据本身**（`the_capability_defaults_route_does_not_come_back`）
@@ -217,7 +217,7 @@ export function evaluate(sources) {
   {
     const routeAssembly = section(telLobeApi, 'pub fn router(state: AppState)', 'async fn get_manifest_list');
     if (hits(routeAssembly, 'capability-defaults') > 0) {
-      add('F2', 'encephalon/src/api/lobe_manifest.rs', '端脑面那条 capability-defaults 路由**不许回来**（配置面已迁大脑面）');
+      add('F2', 'encephalon/src/api/lobe_manifest.rs', '脑面那条 capability-defaults 路由**不许回来**（配置面已迁大脑面）');
     }
     if (hits(routeAssembly, 'put_capability_defaults') > 0) {
       add('F2', 'encephalon/src/api/lobe_manifest.rs', 'PUT handler 不许回来');
@@ -262,7 +262,7 @@ export function evaluate(sources) {
     }
   }
 
-  // ── F5 校验面（大脑面不许比端脑宽松）────────────────────────────────
+  // ── F5 校验面（大脑面不许比大脑宽松）────────────────────────────────
   {
     const missing = requireAll(encDefaults, [
       'Capability::parse',
@@ -310,7 +310,7 @@ export function evaluate(sources) {
     }
   }
 
-  // ── F8 客户端面（读大脑面那份、读端脑那份目录）────────────────────────
+  // ── F8 客户端面（读大脑面那份、读大脑那份目录）────────────────────────
   {
     const missing = requireAll(mobClient, [
       '/model/defaults',
@@ -322,12 +322,12 @@ export function evaluate(sources) {
       '/api/encephalon/lobes/capability-catalog',
     ]);
     if (missing2.length) add('F8', 'shadow-desktop/src/lib/encephalonClient.ts', '缺 ' + missing2.join(' / '));
-    // ⚠️ **两端都不许再打端脑那条已下线的路由**。
+    // ⚠️ **两端都不许再打大脑那条已下线的路由**。
     if (hits(mobClient, '/api/encephalon/lobes/capability-defaults') > 0) {
-      add('F8', 'shadow-mobile/…/encephalon_client.dart', '不许再读写端脑那条 capability-defaults');
+      add('F8', 'shadow-mobile/…/encephalon_client.dart', '不许再读写大脑那条 capability-defaults');
     }
     if (hits(deskClient, '/api/encephalon/lobes/capability-defaults') > 0) {
-      add('F8', 'shadow-desktop/src/lib/encephalonClient.ts', '不许再读写端脑那条 capability-defaults');
+      add('F8', 'shadow-desktop/src/lib/encephalonClient.ts', '不许再读写大脑那条 capability-defaults');
     }
     // ⚠️ **移动端不许把默认值与能力目录混成一处读** —— 混了 ⇒ 读到空表。
     const missing3 = requireAll(mobProvider, ['BrainModelDefaultsView']);
@@ -464,24 +464,24 @@ export function evaluate(sources) {
     }
   }
 
-  // ── F15 VAD 面（端脑真服务那一档 ＋ 候选 id 走它自己的注册表）────────────
+  // ── F15 VAD 面（大脑真服务那一档 ＋ 候选 id 走它自己的注册表）────────────
   //
   // ⚠️ **为什么这一条必须存在**（2026-12-07）：neuron 那一侧**真的**有
   // `/v1/audio/vad` ＋ `vad_registry`（Silero VAD ⇒ ⇒ 1.8 MB 权重）⇒ ⇒
-  // 端脑的能力词表里那一档从「**词表有、端脑不服务**」变成「**端脑真服务**」
+  // 大脑的能力词表里那一档从「**词表有、大脑不服务**」变成「**大脑真服务**」
   // ⇒ ⇒ 三件事必须**同时**钉住（少一件 ⇒ ⇒ 客户端那一档就是废的）：
   //   ❶ `neuron_available_capabilities()` 里有 `Capability::Vad`
-  //      ⇒ ⇒ 否则端脑对外说「这一档用不了」⇒ ⇒ 客户端把它标成不可用
+  //      ⇒ ⇒ 否则大脑对外说「这一档用不了」⇒ ⇒ 客户端把它标成不可用
   //      （失败长得像成功）。
   //   ❷ `REGISTRY_BACKED` 里有 `Capability::Vad`
-  //      ⇒ ⇒ 否则客户端那一档**连下拉都没有**（端脑明明能服务它）。
+  //      ⇒ ⇒ 否则客户端那一档**连下拉都没有**（大脑明明能服务它）。
   //   ❸ `registered_engine_ids` 走 `vad_registry.list_registered()`
-  //      ⇒ ⇒ 候选 id 必须取自**端脑解析得到的那套命名空间**（目录面那套
-  //      端脑解析不到 ⇒ ⇒ 存得进去、用不了）。
+  //      ⇒ ⇒ 候选 id 必须取自**大脑解析得到的那套命名空间**（目录面那套
+  //      大脑解析不到 ⇒ ⇒ 存得进去、用不了）。
   {
     const neuronAvail = structBlock(telManifest, 'pub fn neuron_available_capabilities');
     if (hits(neuronAvail, 'Capability::Vad') === 0) {
-      add('F15', 'encephalon/src/lobes/manifest.rs', 'neuron_available_capabilities 里没有 vad（端脑对外会说这一档用不了）');
+      add('F15', 'encephalon/src/lobes/manifest.rs', 'neuron_available_capabilities 里没有 vad（大脑对外会说这一档用不了）');
     }
     const regBacked = section(telManifest, 'REGISTRY_BACKED', 'fn as_str(');
     if (hits(regBacked, 'Capability::Vad') === 0) {
@@ -533,7 +533,7 @@ function collect() {
   return { tel, enc, sources };
 }
 
-/** 端脑那条 lobe API 的夹具正文（自检与变异共用 ⇒ ⇒ 形状一处）。 */
+/** 大脑那条 lobe API 的夹具正文（自检与变异共用 ⇒ ⇒ 形状一处）。 */
 export function fixtureTelLobeApi() {
   return [
     'pub fn router(state: AppState) -> Router {',
@@ -587,7 +587,7 @@ export function fixture(over = {}) {
       '    Capability::Embedding,',
       '];',
       'pub fn per_lobe_capable(&self) -> bool { true }',
-      // ⚠️ **VAD 那一档**（F15 的夹具）—— neuron 那条路真的服务它 ⇒ ⇒ 端脑
+      // ⚠️ **VAD 那一档**（F15 的夹具）—— neuron 那条路真的服务它 ⇒ ⇒ 大脑
       // 对外也得说「服务」⇒ ⇒ 少这一行 ⇒ ⇒ F15 立刻红。
       'pub fn neuron_available_capabilities() -> HashSet<Capability> { let mut set = HashSet::new(); set.insert(Capability::Vad); set }',
       'pub const REGISTRY_BACKED: [Capability; 7] = [',

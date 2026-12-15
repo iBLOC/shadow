@@ -36,7 +36,7 @@
  *   O11 表格导入面：**agent 从表头 ＋ 前几行建本体**，再写全量数据
  *      （顶叶解析 ＋ 采样 ＋ 回调前额叶推断 ＋ 先试运行后写入）
  *      ⇒ ⇒ 场景差异仍在**数据**里（推断出来的那份模板包）
- *   O12 线上接线面：端脑的 **JSON-RPC 信封** ⇄ 叶区的 **A2A 入口**
+ *   O12 线上接线面：大脑的 **JSON-RPC 信封** ⇄ 叶区的 **A2A 入口**
  *      （两种报文形状 ＋ 身份注入 ＋ 附件字节上线 ＋ 数据类 ⇒ 顶叶）
  *   O13 客户端界面面：**两端各有一屏「新建本体」** ＋ 端点契约 ＋ 门闩
  *      （结构化表单 ＋ 保存入库 ＋ 试运行 ＋ 列表）
@@ -367,7 +367,7 @@ export function evaluate(sources) {
     }
   }
 
-  // O11 —— 表格导入面：**agent 建本体**的那一刀（顶叶 ＋ 前额叶 ＋ 端脑 ＋ 客户端）
+  // O11 —— 表格导入面：**agent 建本体**的那一刀（顶叶 ＋ 前额叶 ＋ 大脑 ＋ 客户端）
   //
   // ⚠️ 这一条钉的是**形状**，不是「跑通了」⇒ ⇒ 形状钉住 ⇒ ⇒ 「采样建本体
   //    ＋ 再写数据」这条口径就不会悄悄退化成「按固定模板写」。
@@ -434,7 +434,7 @@ export function evaluate(sources) {
         '；海马体接线缺：' + missingClient.join('、') +
         '；推断端点缺：' + missingInfer.join('、') +
         '；路由缺：' + missingRoute.join('、') +
-        '；端脑表格档缺：' + missingTel.join('、') +
+        '；大脑表格档缺：' + missingTel.join('、') +
         '；客户端表格档缺：' + missingMobile.join('、') +
         '；试运行在写入之前：' + (ordered ? '是' : '否') +
         '；建本体只取表头 ＋ 前几行：' + (sampled ? '是' : '否') +
@@ -443,7 +443,7 @@ export function evaluate(sources) {
     }
   }
 
-  // O12 —— 线上接线面：**端脑的 JSON-RPC 信封 ⇄ 叶区的 A2A 入口**
+  // O12 —— 线上接线面：**大脑的 JSON-RPC 信封 ⇄ 叶区的 A2A 入口**
   //
   // ⚠️ 这一条钉的是**接线**（谁发什么、谁收什么、附件字节在不在、数据类
   //    归谁）⇒ ⇒ 形状钉住 ⇒ ⇒ 「一份表格能真的走到顶叶」这条口径就不会
@@ -478,7 +478,7 @@ export function evaluate(sources) {
       '"parts"',
     ]);
     // ⚠️ **负控**：接线面是**通用**的 ⇒ ⇒ 场景词不许进实现段。
-    // ⚠️ **逐文件**切 `#[cfg(test)]` ⇒ ⇒ 端脑那个文件里的「客户」在
+    // ⚠️ **逐文件**切 `#[cfg(test)]` ⇒ ⇒ 大脑那个文件里的「客户」在
     //    **测试段** ⇒ ⇒ 不误伤。
     const wiring = [
       stripComments(synapseLeafEntry.split('#[cfg(test)]')[0]),
@@ -494,8 +494,8 @@ export function evaluate(sources) {
     ) {
       add('O12', 'synapse/src/lobe/a2a_server.rs ＋ encephalon/src/a2a/client.rs',
         '线上接线面不在了（叶区入口缺：' + missingLeaf.join('、') +
-        '；端脑客户端缺：' + missingClient.join('、') +
-        '；端脑数据类路由缺：' + missingTel.join('、') +
+        '；大脑客户端缺：' + missingClient.join('、') +
+        '；大脑数据类路由缺：' + missingTel.join('、') +
         '；顶叶取附件缺：' + missingSkill.join('、') +
         '；场景词：' + leaked.join('、') +
         '）⇒ ⇒ 「一份表格能真的走到顶叶」这条口径破了');
@@ -679,7 +679,7 @@ export function evaluate(sources) {
         ' ＋ shadow-mobile/lib/{services/ontology_client.dart,screens/ontology_screen.dart}',
         '无模板包摄取面不在了（导入面缺：' + missingSkill.join('、') +
         '；海马体内联接线缺：' + missingClient.join('、') +
-        '；端脑透传缺：' + missingTel.join('、') +
+        '；大脑透传缺：' + missingTel.join('、') +
         '；桌面客户端缺：' + missingDeskClient.join('、') +
         '；桌面那一屏缺：' + missingDeskPage.join('、') +
         '；移动客户端缺：' + missingMobileClient.join('、') +
@@ -698,7 +698,7 @@ export function evaluate(sources) {
   //
   //    ❶ **地址**：顶叶回调前额叶的**默认地址**必须与前额叶**默认监听的
   //       那个端口**一致 ⇒ ⇒ 以前顶叶默认打 **:8082** ⇒ ⇒ 而 8082 是
-  //       **端脑 a2a_server** 的端口（开发机上撞车）⇒ ⇒ 那一跳**打到了
+  //       **大脑 a2a_server** 的端口（开发机上撞车）⇒ ⇒ 那一跳**打到了
   //       另一个服务** ⇒ ⇒ 报错说的是「前额叶不可达」，真因是「**地址指
   //       错了**」⇒ ⇒ **失败长得像成功**。
   //
@@ -768,7 +768,7 @@ export function evaluate(sources) {
     const docWrong = docPorts.filter((p) => p !== codePort);
     // ⚠️⚠️ **负控**：知识库**不许**把 8082 说成**自己的**监听端口。
     //    ⚠️ **不能**写成「文档里不许出现 8082」⇒ ⇒ 那会**误伤**：
-    //    知识库**要能解释病史**（那个端口属于端脑 a2a_server）⇒ ⇒
+    //    知识库**要能解释病史**（那个端口属于大脑 a2a_server）⇒ ⇒
     //    真正的判据是「**有没有哪一行把 8082 说成自己的**」⇒ ⇒
     //    判**端口声明行**（上面那两行）里有没有 8082 ⇒ ⇒ 病史照说不误伤。
     const docClaims8082 = docPortLines.some((line) => /port\s*8082/.test(line));
@@ -777,7 +777,7 @@ export function evaluate(sources) {
         'prefrontal/AGENTS.md ＋ prefrontal/src/main.rs',
         '前额叶的知识库与代码对不上（代码默认端口：' + (codePort || '（没读出来）') +
         '；知识库写的端口：' + (docPorts.join('、') || '（没写）') +
-        '；知识库把 8082 说成自己的端口：' + (docClaims8082 ? '是（⇒ ⇒ 那是端脑 a2a_server 的端口，⇒ ⇒ 说假话）' : '否') +
+        '；知识库把 8082 说成自己的端口：' + (docClaims8082 ? '是（⇒ ⇒ 那是大脑 a2a_server 的端口，⇒ ⇒ 说假话）' : '否') +
         '）⇒ ⇒ **文档说假话会变成代码的病**' +
         '（顶叶就是照着这份过期文档写错了默认地址）⇒ ⇒ 两边必须逐字一致');
     }
@@ -829,12 +829,12 @@ export function evaluate(sources) {
     }
   }
 
-  // O18 —— 端脑挂出的那张 `/hippocampus` 面**必须**由 build_router_unit 挂出
+  // O18 —— 大脑挂出的那张 `/hippocampus` 面**必须**由 build_router_unit 挂出
   //
-  //    ⚠️ **为什么这一条是本刀撞出来的**：端脑自己**不碰** hippocampus_server
+  //    ⚠️ **为什么这一条是本刀撞出来的**：大脑自己**不碰** hippocampus_server
   //    ⇒ ⇒ 它是拿 `encephalon::boot::build_hippocampus_router` 挂那张脸
   //    ⇒ ⇒ 那张脸**含不含本体面**，全看这个函数调的是谁。
-  //    ⇒ ⇒ 而这一段**没有任何闸在看** ⇒ ⇒ 端脑改成自己拼一张 router
+  //    ⇒ ⇒ 而这一段**没有任何闸在看** ⇒ ⇒ 大脑改成自己拼一张 router
   //    （少挂本体面）⇒ ⇒ 闸**全绿** ⇒ ⇒ 真机上「新建本体」整块 404。
   //    ⚠️ 负控：**不许**自己 `Router::new()` 拼一张小脸 —— 那正是当年
   //    「三个宿主各挂出形状不同的 /hippocampus 面」的病根。
@@ -851,22 +851,22 @@ export function evaluate(sources) {
     if (start < 0 || !usesUnit || handRolled) {
       add('O18',
         'encephalon/src/boot.rs',
-        '端脑挂出的那张 /hippocampus 面**不是**由海马体自己的 router 挂的' +
+        '大脑挂出的那张 /hippocampus 面**不是**由海马体自己的 router 挂的' +
         '（找到 build_hippocampus_router：' + (start >= 0 ? '是' : '否') +
         '；段内调 build_router_unit：' + (usesUnit ? '是' : '否') +
         '；段内自己 Router::new() 拼脸：' + (handRolled ? '是（⇒ ⇒ 那张脸是自己拼的，形状不由海马体决定）' : '否') +
         '）⇒ ⇒ **本体面在不在那张脸上，全看这一段**' +
-        '（端脑自己拼 ⇒ ⇒ 海马体那 12 条本体路由可以整片缺席 ⇒ ⇒ 真机上「新建本体」整块 404 ⇒ ⇒ 失败长得像成功）');
+        '（大脑自己拼 ⇒ ⇒ 海马体那 12 条本体路由可以整片缺席 ⇒ ⇒ 真机上「新建本体」整块 404 ⇒ ⇒ 失败长得像成功）');
     }
   }
 
-  // O19 —— **三段前缀必须逐字拼得上**（客户端 ＝ 端脑 nest ＋ 海马体路由）
+  // O19 —— **三段前缀必须逐字拼得上**（客户端 ＝ 大脑 nest ＋ 海马体路由）
   //
-  //    ⚠️ **为什么这一条字节扫描抓不到**：端脑把海马体那张脸 nest 在
+  //    ⚠️ **为什么这一条字节扫描抓不到**：大脑把海马体那张脸 nest 在
   //    `/hippocampus` 下（`encephalon/src/api/mod.rs`）⇒ ⇒ 那是**运行时**
   //    拼的 ⇒ ⇒ 产物（`.so`）里只有**内层**那截字面量 ⇒ ⇒ **改 nest 前缀
   //    二进制一个字都不变** ⇒ ⇒ 产物级那道闸永远看不出来 ⇒ ⇒ 只能判**源码面**。
-  //    ⚠️ 而同一段前缀**在三处各硬编码一份**（端脑 nest ＋ 桌面 client ＋
+  //    ⚠️ 而同一段前缀**在三处各硬编码一份**（大脑 nest ＋ 桌面 client ＋
   //    移动 client）⇒ ⇒ 任一处漂移 ⇒ ⇒ 另两处立刻 404 ⇒ ⇒ 而零道闸在看
   //    它们是否一致 ⇒ ⇒ 这一条就是那张网。
   {
@@ -914,7 +914,7 @@ export function evaluate(sources) {
       add('O19',
         'encephalon/src/api/mod.rs ＋ hippocampus-server/src/lib.rs ＋ shadow-desktop/src/lib/ontologyClient.ts ＋ shadow-mobile/lib/services/ontology_client.dart',
         '本体面那三段前缀**拼不上**（客户端会 404，而**字节扫描抓不到**）' +
-        '；端脑 nest 前缀：' + (nestPrefix || '（没读出来）') +
+        '；大脑 nest 前缀：' + (nestPrefix || '（没读出来）') +
         '；海马体内层路由前缀：' + (routePrefix || '（没读出来）') +
         '；拼起来应是：' + (expectPrefix || '（读不出来）') +
         '；移动端前缀：' + (mobilePrefix || '（没读出来）') + '（一致：' + (mobileOk ? '是' : '否') + '）' +
@@ -956,7 +956,7 @@ const CROSS_SOURCE_FILES = {
   // ⚠️⚠️ **每个文件一个 key** —— 不是「一个仓一个 key」。
   //
   // ⚠️ 为什么（真撞出来的）：负控要判**每个文件各自的实现段** ⇒ ⇒ 而
-  //    `#[cfg(test)]` 的位置**因文件而异**（端脑那个文件里它在**中部**
+  //    `#[cfg(test)]` 的位置**因文件而异**（大脑那个文件里它在**中部**
   //    ⇒ ⇒ 后面大半都是测试）⇒ ⇒ 拼成一个串再切 ⇒ ⇒ 只会切掉**第一个**
   //    文件的那一处 ⇒ ⇒ 后面的文件**整段**都还在 ⇒ ⇒ 尺子钝了。
   //    ⇒ ⇒ 一个文件一个 key ⇒ ⇒ 逐个文件切 ⇒ ⇒ 谁也不会被牵连。
@@ -1346,7 +1346,7 @@ function selfTest() {
         'pair_table_with_mapping(table, &other_package)',
       );
     } },
-    { rule: 'O14', label: 'O14（端脑那一路不认 defaultMap 了）', mutate: (s) => { s.encephalonDataTask = s.encephalonDataTask.replace('meta.insert("defaultMap".to_string(), json!(v));', ''); } },
+    { rule: 'O14', label: 'O14（大脑那一路不认 defaultMap 了）', mutate: (s) => { s.encephalonDataTask = s.encephalonDataTask.replace('meta.insert("defaultMap".to_string(), json!(v));', ''); } },
     { rule: 'O14', label: 'O14（场景词漏进了内联接线面）', mutate: (s) => { s.parietalClient = s.parietalClient.replace('pub async fn ingest_table(', 'pub async fn ingest_table() { const 订单: u8 = 0;'); } },
     { rule: 'O14', label: 'O14（两段式确认不见了）', mutate: (s) => { s.desktopOntologyPage = s.desktopOntologyPage.replace('setDirectArmed(true);' + NL, ''); } },
     { rule: 'O15', label: 'O15（顶叶默认端口又指回 8082）', mutate: (s) => {
@@ -1377,7 +1377,7 @@ function selfTest() {
       //    否则 ⇒ ⇒ 变异**根本没生效** ⇒ ⇒ 判据当然不红。
       s.prefrontalAgents = s.prefrontalAgents.replace('(port 18083', '(port 8082');
     } },
-    { rule: 'O18', label: 'O18（端脑自己拼了一张缺本体面的脸）', mutate: (s) => {
+    { rule: 'O18', label: 'O18（大脑自己拼了一张缺本体面的脸）', mutate: (s) => {
       // ⚠️ 改成**自己拼**一张 router ⇒ ⇒ 那张脸含不含本体面就不由海马体决定了
       //    ⇒ ⇒ 形状要与夹具**同形**（夹具那一行**逐字**是这个）。
       s.encephalonBoot = s.encephalonBoot.replace(
@@ -1385,7 +1385,7 @@ function selfTest() {
         'state.map(hippocampus_server::build_router_mini)'
       );
     } },
-    { rule: 'O19', label: 'O19（端脑把 nest 前缀改了 ⇒ ⇒ 客户端那几段拼不上）', mutate: (s) => {
+    { rule: 'O19', label: 'O19（大脑把 nest 前缀改了 ⇒ ⇒ 客户端那几段拼不上）', mutate: (s) => {
       // ⚠️ **nest 是运行时拼的** ⇒ ⇒ 二进制一个字都不变 ⇒ ⇒ 字节扫描抓不到
       //    ⇒ ⇒ 只能判源码面 ⇒ ⇒ 这一刀就是那张网。
       s.encephalonApiMod = s.encephalonApiMod.replace(

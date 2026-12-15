@@ -1,12 +1,12 @@
 name: APK Hippocampus Surface
 
 # ⚠️ **它守的是什么** —— 2026-11-22 实测（iBLOC/shadow）：
-#   端脑运行时 `libencephalon.so` 的**编译档位**决定它带不带海马体
+#   大脑运行时 `libencephalon.so` 的**编译档位**决定它带不带海马体
 #   （`mobile` 档**不编** hippocampus，`mobile-memory` 档才编）⇒ ⇒ 而
 #   `check-apk-surface.mjs` 是**一致性闸**（入口／JNI 符号／`DT_NEEDED`／
 #   「APK 里那份 ↔ jniLibs 那份逐字节相同」）⇒ ⇒ **两份都是旧的时它照样绿**
 #   ⇒ ⇒ 当年那个**没有海马体**的 APK 就是**带着绿灯**发出去的 ⇒ ⇒
-#   ⇒ 装到手机上，记忆面**整个不存在**（端脑照常起来 ⇒ ⇒ **失败长得像成功**）。
+#   ⇒ 装到手机上，记忆面**整个不存在**（大脑照常起来 ⇒ ⇒ **失败长得像成功**）。
 #
 # ⚠️⚠️ **为什么不能用「`/hippocampus` 路由路径」当判据** —— 实测：
 #   旧 `.so`（**没有**海马体）里 `/hippocampus` 命中 **15** 处（那是**门型表里的

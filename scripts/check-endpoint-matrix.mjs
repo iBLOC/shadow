@@ -431,7 +431,7 @@ function selfTest() {
     '`GET /api/encephalon/agents` 这一行的方法写在反引号里。',
   ].join('\n');
 
-  // —— 源码侧：尺子自己要分得清「夹具」与「产品」（不依赖端脑源码在位）——
+  // —— 源码侧：尺子自己要分得清「夹具」与「产品」（不依赖大脑源码在位）——
   const SRC = [
     'let app = Router::new()',
     '    .route("/api/real/surface", get(list));',
@@ -505,7 +505,7 @@ function coveredByToken(p, token) {
 
 const opts = parseArgs(process.argv.slice(2));
 
-// 自检先行：解析器坏了就别谈覆盖率了（而且自检**不需要**端脑源码在位）。
+// 自检先行：解析器坏了就别谈覆盖率了（而且自检**不需要**大脑源码在位）。
 if (opts.selfTest) {
   process.exit(selfTest() ? 0 : 1);
 }
@@ -514,7 +514,7 @@ let routes;
 try {
   routes = routesInSource(opts.source);
 } catch (e) {
-  console.error(`读端脑源码失败（${opts.source}）：${e?.message ?? e}`);
+  console.error(`读大脑源码失败（${opts.source}）：${e?.message ?? e}`);
   console.error('用 --source 指一下 encephalon 仓的路径。');
   process.exit(2);
 }

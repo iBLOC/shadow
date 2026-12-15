@@ -75,13 +75,13 @@ export const RUNTIME_READERS = [
   'ZEPHYR_BASE', 'WEST_USER_DATA',
 ];
 
-/** 读者是**兄弟仓的进程**（端脑 / 大脑 / 海马体 / neuron）—— 本仓不读它们。 */
+/** 读者是**兄弟仓的进程**（大脑 / 海马体 / neuron）—— 本仓不读它们。 */
 export const SIBLING_PROCESS_READERS = [
   'NEURON_PORT', 'NEURON_DEFAULT_SOURCE',
   'ENCEPHALON_URL', 'ENCEPHALON_ADMIN_KEY', 'ENCEPHALON_PUBLIC_URL',
   'TELE_PORT', 'TELE_SKIP_NEURON',
-  // 端脑 boot.rs:235 读 ENCEPHALON_CONFIG（另有一个旧名兼容）
-  // ⇒ ⇒ 桌面端 tauri-e2e 造的 encephalon.yaml 就靠它被端脑读到
+  // 大脑 boot.rs:235 读 ENCEPHALON_CONFIG（另有一个旧名兼容）
+  // ⇒ ⇒ 桌面端 tauri-e2e 造的 encephalon.yaml 就靠它被大脑读到
   // ⇒ ⇒ **这是 2026-11-05 修掉的那条改名链漏改的落点**。
   'ENCEPHALON_CONFIG',
   // ⚠️ 旧名的兼容别名（桌面端 admin_token.rs / logger.rs 读它们）**不登记**：
@@ -117,14 +117,14 @@ export const LOCAL_TEST_READERS = [
 /**
  * ── 存量债（2026-11-05 实测后登记）──────────────────────────────
  *
- * ⚠️ 这些是**旧架构时代**的环境变量名（叶区各有自己的 host ⇒ 端脑统一后
+ * ⚠️ 这些是**旧架构时代**的环境变量名（叶区各有自己的 host ⇒ 大脑统一后
  *    它们失去了读者）⇒ ⇒ 登记为**真契约**（给兄弟仓 / 宿主用）或**待清理**。
  *
  * ⚠️ 登记 ≠ 认可。AGENTS.md:1624 已经明写：
  *   「旧的 RESONANCE_HOST / PREFRONTAL_HOST / HIPPOCAMPUS_HOST / PREFRONTAL_MODE
  *    / SHADOW_ID / MTLS_*_PATH 在 shadow 代码里**没有任何消费方**」
  *   ⇒ ⇒ 本闸**实测印证**了那条记载（不是抄的）。
- * ⇒ ⇒ 什么时候修：等这些变量的最后读者（端脑 / synapse / 宿主）也摘掉。
+ * ⇒ ⇒ 什么时候修：等这些变量的最后读者（大脑 / synapse / 宿主）也摘掉。
  */
 export const LEGACY_LEAF_HOSTS = [
   'HIPPOCAMPUS_HOST',
@@ -147,7 +147,7 @@ export const ALLOWED = [
   })),
   ...SIBLING_PROCESS_READERS.map((name) => ({
     name,
-    reason: '**读者是兄弟仓的进程**（端脑 / 大脑 / 海马体 / neuron）'
+    reason: '**读者是兄弟仓的进程**（大脑 / 海马体 / neuron）'
       + '=> => 本仓不读它 => => 改它要改兄弟仓 => => 跨仓契约。',
   })),
   ...HOST_READERS.map((name) => ({
@@ -166,9 +166,9 @@ export const ALLOWED = [
     name,
     kind: 'legacy',
     reason:
-      '**旧架构时代的叶区主机名**（端脑统一前每个叶区各有自己的 host）'
+      '**旧架构时代的叶区主机名**（大脑统一前每个叶区各有自己的 host）'
       + '=> => 本仓已无读者（AGENTS.md:1624 明写「没有任何消费方」）'
-      + '=> => 但端脑 / synapse / 桌面端**还在读它的新名字**（HIPPOCAMPUS_HOST'
+      + '=> => 但大脑 / synapse / 桌面端**还在读它的新名字**（HIPPOCAMPUS_HOST'
       + ' 仍是 synapse 的 hippo_target 优先级之一）'
       + '=> => **存量债**：等最后一位读者摘掉它再删。',
   })),
@@ -178,7 +178,7 @@ export const ALLOWED = [
     reason:
       '**模型仓库令牌**（HF_TOKEN / MODELSCOPE_TOKEN）—— 文档（AGENTS.md）让用户 export，'
       + '但本仓代码里**没有读者**（桌面端只在 HfTokenSettings.tsx 的**注释**里提到它会被'
-      + '转发给端脑 ⇒ => 真正的读者在**端脑那个仓**里）'
-      + '=> => **存量债**：等端脑侧确认了转发链再决定去留。',
+      + '转发给大脑 ⇒ => 真正的读者在**大脑那个仓**里）'
+      + '=> => **存量债**：等大脑侧确认了转发链再决定去留。',
   })),
 ];

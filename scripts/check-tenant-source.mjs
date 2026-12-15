@@ -5,7 +5,7 @@
  *
  * ## 它钉什么
  *
- * 2026-12-01 取证：端脑 `src/api/hippocampus_public.rs` 里**五处**写死
+ * 2026-12-01 取证：大脑 `src/api/hippocampus_public.rs` 里**五处**写死
  * `let tenant = "default"`，而本体／记忆的**写**走 `crate::hippo_store`
  * （它用 `hippo_auth()` —— 挂了设备身份的机器上是 **persona 租户**）
  * ⇒ ⇒ 有身份的机器上「写进去的看不见」：图是空的、统计是 0、按 id 查是

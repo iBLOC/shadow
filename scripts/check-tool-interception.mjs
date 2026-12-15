@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * 工具调用拦截点的完整性闸 —— 「端脑的第二道闸不许被悄悄拆掉」的守卫。
+ * 工具调用拦截点的完整性闸 —— 「大脑的第二道闸不许被悄悄拆掉」的守卫。
  *
  * ## 为什么要有这个闸
  *
- * 端脑有一张很扎实的**门型表**（encephalon/src/api/door_policy.txt）⇒ ⇒
+ * 大脑有一张很扎实的**门型表**（encephalon/src/api/door_policy.txt）⇒ ⇒
  * 它管的是 **HTTP 路由**：谁能把请求送进这扇门。
  *
  * ⚠️ 但它**管不到工具调用**：一次通过了
@@ -21,7 +21,7 @@
  *
  * 1. **接缝不许被拆** —— `ToolRegistry::dispatch` 里必须还有
  *    `intercept::gate()` 的调用。拆了 ⇒ 所有工具调用回到「裸奔」。
- * 2. **未挂 gate 的能力调用点不许变多** —— 枚举端脑里所有「能力调用点」，
+ * 2. **未挂 gate 的能力调用点不许变多** —— 枚举大脑里所有「能力调用点」，
  *    每一个都必须**被罩住**（经过 dispatch，或附近就有 gate 调用），
  *    否则它必须落在**下面的已知缺口清单**里。
  *    ⇒ ⇒ 新增一个能力调用点却忘了挂 gate ⇒ **闸红**。
@@ -104,7 +104,7 @@ const KNOWN_GAPS = [
   },
   {
     file: 'src/a2a/client.rs',
-    why: '端脑的 A2A 客户端直接发 JSON-RPC tasks/send，绕过 ToolRegistry',
+    why: '大脑的 A2A 客户端直接发 JSON-RPC tasks/send，绕过 ToolRegistry',
     when: 'P1（把 gate 挂到出站 A2A 汇聚点）',
   },
 ];
@@ -112,15 +112,15 @@ const KNOWN_GAPS = [
 /**
  * **搬走了的缺口** —— 实现搬家 ⇒ 缺口跟着搬家，**不是缺口没了**。
  *
- * ⚠️ 这一族是「活账」的第二格：清单会过期（实现搬走 ⇒ 端脑那一格不再是缺口 ⇒
+ * ⚠️ 这一族是「活账」的第二格：清单会过期（实现搬走 ⇒ 大脑那一格不再是缺口 ⇒
  * 闸报的是「清单已过期」，**不是**「缺口回来了」）⇒ ⇒ 但**过期不等于还清** ——
  * 缺口可能搬到了**别的仓**（家族级 crate）⇒ ⇒ 搬走的那一格必须**记下来、说清
  * 搬到哪儿** ⇒ ⇒ 否则「从清单里删掉一条」就等于「把债从账上抹掉」。
  *
  * ❶ `src/api/webrtc_route.rs` —— WebRTC 转发的那一发。
- *    端脑这一侧**不再自己拼** tasks/send 地址 ⇒ 改调家族级
+ *    大脑这一侧**不再自己拼** tasks/send 地址 ⇒ 改调家族级
  *    `synapse::a2a::webrtc::a2a_tasks_send_endpoint(lobe_url)`
- *    ⇒ ⇒ **端脑这一格不再是缺口**（闸红的是「清单过期」不是「缺口回来了」）。
+ *    ⇒ ⇒ **大脑这一格不再是缺口**（闸红的是「清单过期」不是「缺口回来了」）。
  *    ⇒ ⇒ 但**出站那一跳搬到了 synapse 家族 crate**（`src/a2a/webrtc.rs`：地址拼装
  *    ＋ JSON-RPC `tasks/send` 请求体）⇒ ⇒ **缺口跟着搬家，仍没有被 ToolRegistry
  *    罩住** ⇒ ⇒ 这一格是**家族 crate 的债** ⇒ ⇒ 等「把 gate 挂到出站 A2A 汇聚点」
@@ -130,7 +130,7 @@ const MOVED_GAPS = [
   {
     from: 'src/api/webrtc_route.rs',
     to: 'synapse/src/a2a/webrtc.rs :: a2a_tasks_send_endpoint（家族 crate）',
-    why: '端脑不再自己拼 tasks/send 地址 ⇒ 端脑这一格不再是缺口；出站那一跳搬到家族级 ⇒ 缺口跟着搬家，没被罩住',
+    why: '大脑不再自己拼 tasks/send 地址 ⇒ 大脑这一格不再是缺口；出站那一跳搬到家族级 ⇒ 缺口跟着搬家，没被罩住',
     when: 'P1（把 gate 挂到出站 A2A 汇聚点 —— 家族 crate 那一侧）',
   },
 ];
@@ -348,7 +348,7 @@ function functionBody(lines, start) {
  * 检查 1：dispatch 里的接缝不许被拆。
  *
  * ⚠️ **接缝可以「挪一层」但不许消失**（2026-11-26 订正）：
- *   端脑那条工具面把「面与主体」拆开了 ⇒ ⇒ dispatch 变成**委托**
+ *   大脑那条工具面把「面与主体」拆开了 ⇒ ⇒ dispatch 变成**委托**
  *   dispatch_as ⇒ ⇒ 门住在 dispatch_as 那一层
  *   ⇒ ⇒ 「dispatch 的函数体里没有 gate()」**不等于**接缝被拆
  *   ⇒ ⇒ 量的是「门还在不在那条路上」，不是「门住在哪个函数体里」
@@ -451,7 +451,7 @@ function runGate(sourceRoot) {
   }
   const srcRoot = join(sourceRoot, 'src');
   if (!existsSync(srcRoot)) {
-    return { fatal: '端脑源码不存在: ' + srcRoot };
+    return { fatal: '大脑源码不存在: ' + srcRoot };
   }
   const toolsMod = join(srcRoot, 'tools', 'mod.rs');
   const intercept = join(srcRoot, 'tools', 'intercept.rs');

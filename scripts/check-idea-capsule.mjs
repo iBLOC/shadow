@@ -22,7 +22,7 @@
  *
  * ## 十六条
  *
- *   C1 **契约面**：端脑意图清单（`INTENT_SYSTEM_PROMPT`）有 `idea_capture`／
+ *   C1 **契约面**：大脑意图清单（`INTENT_SYSTEM_PROMPT`）有 `idea_capture`／
  *      `idea_query` 两行 ＋「照抄、不评价」纪律词；解析两臂存在且载荷**必填**。
  *   C2 **落地面**：分发段真转发（`store_idea`/`query_ideas`）；落地臂真写
  *      海马体一行且失败**如实报错**。
@@ -591,7 +591,7 @@ export function goodFixtures() {
       '    "你是意图分类器。\\n",',
       '    "  \\"idea_capture\\" —— 用户随口说想法。字段：content（想法原文，照抄用户的话，不要改写、不要评价）。\\n",',
       '    "  \\"idea_query\\" —— 用户想看自己有哪些想法。字段：query（可空）。\\n",',
-      '    "  \\"idea_confirm\\" —— 用户在回应一条想法提议。字段：confirmed(bool)，proposal_id(知道就填：从上下文认提议号；不知道就留空，端脑会自己取)。\\n",',
+      '    "  \\"idea_confirm\\" —— 用户在回应一条想法提议。字段：confirmed(bool)，proposal_id(知道就填：从上下文认提议号；不知道就留空，大脑会自己取)。\\n",',
       '    "  \\"agent_query\\" —— 查智能体。字段：query。\\n",',
       ');',
       '',
@@ -1072,7 +1072,7 @@ function selfTest() {
       name: 'M-C10 清单删掉 idea_confirm 行 ⇒ 「做吧」永远出不了 chat 臂',
       key: 'intentSrc',
       text: good.intentSrc
-        .replace('    "  \\"idea_confirm\\" —— 用户在回应一条想法提议。字段：confirmed(bool)，proposal_id(知道就填：从上下文认提议号；不知道就留空，端脑会自己取)。\\n",\n', '')
+        .replace('    "  \\"idea_confirm\\" —— 用户在回应一条想法提议。字段：confirmed(bool)，proposal_id(知道就填：从上下文认提议号；不知道就留空，大脑会自己取)。\\n",\n', '')
         .replace(
           [
             '        "idea_confirm" => Ok(Intent::IdeaConfirm(IdeaConfirmation {',

@@ -351,7 +351,7 @@ function main() {
     }
     console.log('· 用例级早退守卫读数：' + census.guards.length + ' 条用例' +
       '（**不判红** ⇒ ⇒ 它们全在 integration_test/ ⇒ ⇒ CI 的 flutter test 根本不跑 ⇒ ⇒ 判红即假红；' +
-      '⇒ ⇒ 但真机跑这一族时端脑一挂 ⇒ ⇒ 它们会**静默全绿** ⇒ ⇒ 真机读数必须单独核端脑在跑）');
+      '⇒ ⇒ 但真机跑这一族时大脑一挂 ⇒ ⇒ 它们会**静默全绿** ⇒ ⇒ 真机读数必须单独核大脑在跑）');
     console.log('· 条件化三层读数：恒进 ' + (census.conditional.filter((c) => c.kind === 'always-taken').length) +
       ' ｜ 另有无条件承重 ' + (census.conditional.filter((c) => c.kind === 'some-conditional').length) +
       ' ｜ 真·假绿 ' + (census.conditional.filter((c) => c.kind === 'false-green').length) +

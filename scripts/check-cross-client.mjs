@@ -19,13 +19,13 @@
  *   2. `check-client-tools.mjs`  —— 两端发给模型的 `tools` 必须一样
  *   3. `check-jni-surface.mjs`   —— JNI 面：Kotlin ↔ 宿主直测的 Java 替身，
  *                                  以及 `jniLibs/` 里那份 `.so` 真的有全部符号
- *                                  （⚠️ 装错 `.so` 会让「端脑面上锁」**静默失效**）
+ *                                  （⚠️ 装错 `.so` 会让「脑面上锁」**静默失效**）
  *   4. `check-apk-surface.mjs`   —— **APK 产物级**：入口是不是正牌 App
  *                                  （不是集成测试壳）+ **真正装进手机那份** `.so`
  *                                  的符号 / 运行时依赖 / 与 `jniLibs` 是否同一份
  *                                  （⚠️ `jniLibs` 对了但 **APK 是旧的** ⇒ 一样是坑）
- *   5. `check-brain-route-surface.mjs` —— **端脑 HTTP 路由面**（产物级）：客户端
- *                                  依赖的端脑路由，端脑源码里有、你编出来的大脑里
+ *   5. `check-brain-route-surface.mjs` —— **大脑 HTTP 路由面**（产物级）：客户端
+ *                                  依赖的大脑路由，大脑源码里有、你编出来的大脑里
  *                                  有没有（⚠️ 符号全对但路由少了一堆 ⇒ 一样是坑）
  *
  * 用法：
@@ -63,7 +63,7 @@ const DEFAULT_GUARDS = [
   },
   {
     script: 'scripts/check-brain-route-surface.mjs',
-    what: '端脑 HTTP 路由面（产物级）：客户端依赖 ∧ 端脑源码有 ∧ 产物里有没有',
+    what: '大脑 HTTP 路由面（产物级）：客户端依赖 ∧ 大脑源码有 ∧ 产物里有没有',
   },
 ];
 

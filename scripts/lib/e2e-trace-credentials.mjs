@@ -5,21 +5,21 @@
  * ## 守什么
  *
  * Playwright 的 trace（`0-trace.network`）逐行记着每个请求的**方法 ＋ URL ＋
- * 状态码 ＋ 请求头** ⇒ ⇒ 它是**请求级取证通道** ⇒ ⇒ 于是「端脑那扇门到底
- * 有没有收到凭据」**不必**等端脑加请求级日志就能判。
+ * 状态码 ＋ 请求头** ⇒ ⇒ 它是**请求级取证通道** ⇒ ⇒ 于是「大脑那扇门到底
+ * 有没有收到凭据」**不必**等大脑加请求级日志就能判。
  *
  * ## 两条判据
  *
- * · **R1（形状）**：打向端脑**凭据面**（`/shadow/v1/*` ＋ `/api/encephalon/*`）
+ * · **R1（形状）**：打向大脑**凭据面**（`/shadow/v1/*` ＋ `/api/encephalon/*`）
  *   的请求**必须带** `x-admin-token` 或 `x-shadow-key` ⇒ ⇒ 不带 ⇒ ⇒ 红
- *   （那正是「头压根没发出去」的形状 ⇒ ⇒ 端脑一律 401）。
- * · **R2（门）**：打向端脑凭据面的请求**被答 401** ⇒ ⇒ 红（门把请求关了）。
+ *   （那正是「头压根没发出去」的形状 ⇒ ⇒ 大脑一律 401）。
+ * · **R2（门）**：打向大脑凭据面的请求**被答 401** ⇒ ⇒ 红（门把请求关了）。
  *
  * ## 为什么限定「凭据面」那两个前缀
  *
- * · 端脑的门只管那两面（读门认 shadow key 或 admin token，写门认 admin token）；
+ * · 大脑的门只管那两面（读门认 shadow key 或 admin token，写门认 admin token）；
  * · 而 `/models/providers` 这类路径在 E2E 里可能被 `page.route` **mock** 成 401
- *   （`three-state-providers.spec.ts`）⇒ ⇒ 那不是端脑答的 ⇒ ⇒ 不许算进来。
+ *   （`three-state-providers.spec.ts`）⇒ ⇒ 那不是大脑答的 ⇒ ⇒ 不许算进来。
  */
 
 export const CREDENTIAL_HEADERS = ['x-admin-token', 'x-shadow-key'];
@@ -69,7 +69,7 @@ export function hasCredential(headers) {
 
 /**
  * @param {string} text `0-trace.network` 的全文（JSONL，每行一个 snapshot）
- * @param {{brainHosts?: string[]}} opts `brainHosts` ＝ 端脑的 host:port 集合
+ * @param {{brainHosts?: string[]}} opts `brainHosts` ＝ 大脑的 host:port 集合
  * @returns {{total:number, considered:number, credentialed:number, missing:number, unauthorized:number, rows:Array<object>}}
  */
 export function judgeNetworkText(text, opts = {}) {
@@ -109,10 +109,10 @@ export function violationsOf(judged) {
   const out = [];
   for (const r of judged.rows) {
     if (!r.credentialed) {
-      out.push({ kind: 'missing-credential', row: r, message: '打向端脑凭据面的请求**没有带** `x-admin-token` / `x-shadow-key` ⇒ ⇒ 端脑会答 401（门把请求关了）' });
+      out.push({ kind: 'missing-credential', row: r, message: '打向大脑凭据面的请求**没有带** `x-admin-token` / `x-shadow-key` ⇒ ⇒ 大脑会答 401（门把请求关了）' });
     }
     if (r.status === 401) {
-      out.push({ kind: 'unauthorized', row: r, message: '打向端脑凭据面的请求被答 **401** ⇒ ⇒ 那扇门把请求关了' });
+      out.push({ kind: 'unauthorized', row: r, message: '打向大脑凭据面的请求被答 **401** ⇒ ⇒ 那扇门把请求关了' });
     }
   }
   return out;

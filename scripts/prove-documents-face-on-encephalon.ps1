@@ -1,18 +1,18 @@
-﻿# 真端脑里的**文档面**（资源管理）—— 那条 URL 在**真端脑**上通不通、字节是不是逐字回来。
+﻿# 真大脑里的**文档面**（资源管理）—— 那条 URL 在**真大脑**上通不通、字节是不是逐字回来。
 #
 # ## 为什么要有它
-# 端脑**源码**里有那条路由 ≠ **编出来的那台端脑**里有 ≠ **那台端脑带着海马体面**
-# ≠ **那台端脑的海马体是新的** ⇒ ⇒ 四层都可能缺一环 ⇒ ⇒ 而桌面端的客户端
-# **打的就是端脑**（{端脑}/hippocampus/api/...，不是 localhost:8081）
-# ⇒ ⇒ 「桌面端能不能用」这件事**只能**在真端脑上验。
+# 大脑**源码**里有那条路由 ≠ **编出来的那台大脑**里有 ≠ **那台大脑带着海马体面**
+# ≠ **那台大脑的海马体是新的** ⇒ ⇒ 四层都可能缺一环 ⇒ ⇒ 而桌面端的客户端
+# **打的就是大脑**（{大脑}/hippocampus/api/...，不是 localhost:8081）
+# ⇒ ⇒ 「桌面端能不能用」这件事**只能**在真大脑上验。
 #
-# ⚠️ **上一刀的读数只到「真海马体 ＋ 十几行代理」那一档** ⇒ ⇒ 代理把端脑那一层
+# ⚠️ **上一刀的读数只到「真海马体 ＋ 十几行代理」那一档** ⇒ ⇒ 代理把大脑那一层
 # （nest ＋ 门 ＋ 租户校验）**整个绕过去了** ⇒ ⇒ 「门会不会把这条 URL 掐断」
 # 这件事**从来没被检验过** ⇒ ⇒ 失败会长得像成功。
 #
 # ## ⚠️ 判据为什么用**差分**而不是「空体 404」
-# 端脑的门是 route_layer 罩在 router **外面** ⇒ ⇒ **没匹配到路由的路径压根不进门**
-# （实测：端脑没带海马体面时 /hippocampus/api/documents 回的是**空体 404**，
+# 大脑的门是 route_layer 罩在 router **外面** ⇒ ⇒ **没匹配到路由的路径压根不进门**
+# （实测：大脑没带海马体面时 /hippocampus/api/documents 回的是**空体 404**，
 # 不是 401）⇒ ⇒ 「404」**既可能是**「门关着」，**也可能是**「路由没挂」
 # ⇒ ⇒ 写死 404 就是**假绿**的温床。
 # ⇒ ⇒ 改成差分三件套：
@@ -36,11 +36,11 @@
 # （只报字符长度）⇒ ⇒ 读到 401 ⇒ ⇒ **门关着** ⇒ ⇒ 退出码 3（缺凭据，**不**是「面不存在」）。
 #
 # ## -SelfTest（判据自己也要被审）
-# 起一个**本地假端脑**（纯 PowerShell，无外部依赖）⇒ ⇒ 把五种形状喂进去：
+# 起一个**本地假大脑**（纯 PowerShell，无外部依赖）⇒ ⇒ 把五种形状喂进去：
 #   形状 1「文档面在」               ⇒ ⇒ 退出码 **0**
 #   形状 2「海马体在、文档面不在」   ⇒ ⇒ 退出码 **1**
 #   形状 3「整张海马体面没挂」       ⇒ ⇒ 退出码 **2**（正控失效 ⇒ 尺子瞎了）
-#   形状 4「假端脑撒谎（负控也回 200）」⇒ ⇒ 退出码 **2**（尺子瞎了）
+#   形状 4「假大脑撒谎（负控也回 200）」⇒ ⇒ 退出码 **2**（尺子瞎了）
 #   形状 5「下载的字节是坏的」       ⇒ ⇒ 退出码 **1**（字节那一格有牙）
 # ⇒ ⇒ 这五道是**判据自己的变异** —— 不跑它们，这把尺的退出码只是「看起来对」。
 #
@@ -120,7 +120,7 @@ function ReadJson($file) {
 # ---- 主判定：跑一遍探针 ⇒ 返回退出码 ----------------------------------------
 function Invoke-DocumentsProbe($base) {
   $base = $base.TrimEnd('/')
-  Say ('端脑面：' + $base)
+  Say ('脑面：' + $base)
   if ($script:adminToken) { Say ('钥匙：admin token（' + $script:adminToken.Length + ' 字符，不打印）') }
   if ($script:shadowKey) { Say ('钥匙：shadow key（' + $script:shadowKey.Length + ' 字符，不打印）') }
   if (-not $script:adminToken -and -not $script:shadowKey) {
@@ -142,23 +142,23 @@ function Invoke-DocumentsProbe($base) {
     return 3
   }
   if ($health.Status -eq 200 -and $health.BodyLen -gt 0) {
-    Say ('  · 端脑自报：' + ($health.Body -replace '\s+', ' '))
+    Say ('  · 大脑自报：' + ($health.Body -replace '\s+', ' '))
   }
 
   $negSig = Sig $neg
   $posSig = Sig $pos
   Say ('  · 负控签名 = ' + $negSig + ' ｜ 正控签名 = ' + $posSig + ' ｜ 正题签名 = ' + (Sig $sub))
   if ($posSig -eq $negSig) {
-    Say '  ✗ 正控失效：正控（海马体面应存在的 /api/memory）与负控**同形**⇒ ⇒ 这台端脑没带海马体面（或根本不是端脑面）⇒ ⇒ 本次读数不可信'
+    Say '  ✗ 正控失效：正控（海马体面应存在的 /api/memory）与负控**同形**⇒ ⇒ 这台大脑没带海马体面（或根本不是脑面）⇒ ⇒ 本次读数不可信'
     return 2
   }
   Say '  ✓ 正控成立：正控与负控**不同形**⇒ ⇒ 这把尺分辨得出「在不在」'
 
   if ((Sig $sub) -eq $negSig) {
-    Say '  ✗ 正题与负控同形 ⇒ ⇒ 文档面**没挂**进这台端脑'
+    Say '  ✗ 正题与负控同形 ⇒ ⇒ 文档面**没挂**进这台大脑'
     return 1
   }
-  Say '  ✓ 正题与负控**不同形**⇒ ⇒ 文档面**在**这台端脑里'
+  Say '  ✓ 正题与负控**不同形**⇒ ⇒ 文档面**在**这台大脑里'
 
   if ($script:skipBytes) {
     Say '  · 已跳过字节那一格（-SkipBytes）⇒ ⇒ 本次只证明「面在」'
@@ -260,11 +260,11 @@ function Invoke-DocumentsProbe($base) {
     return 1
   }
   Say '  ✓ 删除后取不到（404）'
-  Say '✓ 文档面在这台端脑里，且裸字节往返逐字一致'
+  Say '✓ 文档面在这台大脑里，且裸字节往返逐字一致'
   return 0
 }
 
-# ---- 自测：假端脑（纯 PowerShell，无外部依赖）-------------------------------
+# ---- 自测：假大脑（纯 PowerShell，无外部依赖）-------------------------------
 $fakeScript = @'
 param([int]$Port = 0, [string]$Shape = 'documents')
 $ErrorActionPreference = 'Continue'
@@ -273,8 +273,8 @@ $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Lo
 $listener.Start()
 $store = @{}
 # ⚠️ 文档名也要存 —— 真面的改名会**落库**（handlers_documents.rs:572 重新索引）
-# ⇒ ⇒ 假端脑必须同形状：改名后列表里得看得到新名字 ⇒ ⇒ 否则「落库」那一格
-# 在自测里恒绿（假端脑压根不存名）⇒ ⇒ 尺子自己骗自己。
+# ⇒ ⇒ 假大脑必须同形状：改名后列表里得看得到新名字 ⇒ ⇒ 否则「落库」那一格
+# 在自测里恒绿（假大脑压根不存名）⇒ ⇒ 尺子自己骗自己。
 $names = @{}
 
 function Read-Request($stream) {
@@ -285,7 +285,7 @@ function Read-Request($stream) {
   $contentLength = 0
   while ($true) {
     # ⚠️ 内容读够了就**立刻**收手 —— 否则 GET（没有 body）会在等第一个字节时**死等**
-    # ⇒ ⇒ 假端脑不答 ⇒ ⇒ 每一发探针都要等满 curl 的超时 ⇒ ⇒ 自测拖死。
+    # ⇒ ⇒ 假大脑不答 ⇒ ⇒ 每一发探针都要等满 curl 的超时 ⇒ ⇒ 自测拖死。
     if ($state -eq 'body' -and $ms.Length -ge $contentLength) { break }
     if ($stream.Read($buf, 0, 1) -le 0) { break }
     $b = $buf[0]
@@ -375,7 +375,7 @@ while ($true) {
           Send-Response $stream '404 Not Found' '' 'text/plain'
         }
       } elseif ($m -eq 'PATCH') {
-        # ⚠️ 真服务器的 PATCH 契约要 JSON 体 ⇒ ⇒ 假端脑必须**同形状**：
+        # ⚠️ 真服务器的 PATCH 契约要 JSON 体 ⇒ ⇒ 假大脑必须**同形状**：
         # 读体里的 name ⇒ 回包照抄 ⇒ 并把它落到列表里（真面会重新索引）。
         $newName = ''
         try { $j = ([System.Text.Encoding]::UTF8.GetString($req.Body)) | ConvertFrom-Json; if ($j.name) { $newName = [string]$j.name } } catch { }
@@ -437,7 +437,7 @@ if ($SelfTest) {
     @{ Shape = 'documents'; Expect = 0; Why = '文档面在 → 字节逐字一致' },
     @{ Shape = 'nodocuments'; Expect = 1; Why = '海马体在、文档面不在 → 与负控同形' },
     @{ Shape = 'nohippocampus'; Expect = 2; Why = '整张海马体面没挂 → 正控失效 → 尺子瞎了' },
-    @{ Shape = 'lying'; Expect = 2; Why = '假端脑撒谎（负控也回 200）→ 尺子瞎了' },
+    @{ Shape = 'lying'; Expect = 2; Why = '假大脑撒谎（负控也回 200）→ 尺子瞎了' },
     @{ Shape = 'corrupt'; Expect = 1; Why = '下载的字节是坏的 → 字节那一格有牙' }
   )
   $fails = 0
@@ -445,7 +445,7 @@ if ($SelfTest) {
     Say ('--- 形状 ' + $c.Shape + '（期望退出码 ' + $c.Expect + '）---')
     $fake = Start-FakeBrain $c.Shape $OutDir
     if (-not $fake.Ready) {
-      Say ('  ✗ 假端脑没起来（端口 ' + $fake.Port + '）')
+      Say ('  ✗ 假大脑没起来（端口 ' + $fake.Port + '）')
       $fails = $fails + 1
       continue
     }
@@ -464,7 +464,7 @@ if ($SelfTest) {
 }
 
 if (-not $BaseUrl) {
-  Say '!! 给一个 -BaseUrl（真端脑面，比如 http://127.0.0.1:60080）⇒ ⇒ 不然不知道探哪里'
+  Say '!! 给一个 -BaseUrl（真脑面，比如 http://127.0.0.1:60080）⇒ ⇒ 不然不知道探哪里'
   exit 2
 }
 exit (Invoke-DocumentsProbe $BaseUrl)

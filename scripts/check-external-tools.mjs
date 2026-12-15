@@ -4,7 +4,7 @@
  *
  * ## 为什么要有这道闸
  *
- * 这条能力横跨三个仓：桌面端 Rust（读本机文件）、端脑（供应商表的真相）、
+ * 这条能力横跨三个仓：桌面端 Rust（读本机文件）、大脑（供应商表的真相）、
  * 桌面端界面（入口）。⇒ ⇒ **三处任何一处漂了，用户看到的就是「按钮在那儿
  * 但点了没反应」** ⇒ ⇒ 而这种失败**长得像成功** ⇒ ⇒ 必须有闸。
  *
@@ -212,25 +212,25 @@ export function judge(sources) {
 
   // ── ⑤ 大脑侧：材料出口三条纪律 ＋ 读面仍然只给掩码 ──
   const hasReveal = brain.includes('/models/providers/{id}/reveal');
-  need(hasReveal, '端脑：没有 /models/providers/{id}/reveal 路由');
+  need(hasReveal, '大脑：没有 /models/providers/{id}/reveal 路由');
   if (hasReveal) {
     const route = around(brain, '/models/providers/{id}/reveal', 200);
-    need(route.includes('admin_door'), '端脑：reveal 路由没挂 admin 门 ⇒ ⇒ 材料出口是敞开的');
+    need(route.includes('admin_door'), '大脑：reveal 路由没挂 admin 门 ⇒ ⇒ 材料出口是敞开的');
   }
   const handler = extractBlock(brain, 'async fn reveal_provider_key');
   if (handler === null) {
-    need(false, '端脑：没有 reveal_provider_key 这个处理函数');
+    need(false, '大脑：没有 reveal_provider_key 这个处理函数');
   } else {
     need(
       handler.includes('tracing::warn!'),
-      '端脑：材料出口没有审计日志 ⇒ ⇒ 谁取走了明文没人知道'
+      '大脑：材料出口没有审计日志 ⇒ ⇒ 谁取走了明文没人知道'
     );
   }
   need(
     brain.includes('the_reveal_route_hands_out_the_key_to_the_admin_only'),
-    '端脑：没有「材料出口只给 admin / 读面仍然掩码」那条测试 ⇒ ⇒ 这条纪律没人守'
+    '大脑：没有「材料出口只给 admin / 读面仍然掩码」那条测试 ⇒ ⇒ 这条纪律没人守'
   );
-  // ⚠️ **判据跟着实现走**（2026-12-03）—— 端脑实际用的形状是
+  // ⚠️ **判据跟着实现走**（2026-12-03）—— 大脑实际用的形状是
   //   `ProviderView::from_provider(p, &overrides)`（**带 overrides** ⇒ ⇒
   //   `From<&ModelProvider>` 那条路**塞不下 overrides** ⇒ ⇒ 死认一种形状
   //   ⇒ ⇒ 把「读面永远掩码」这条**真的纪律**判成红 ⇒ ⇒ **假红**。
@@ -240,11 +240,11 @@ export function judge(sources) {
     extractBlock(brain, 'impl From<&ModelProvider> for ProviderView') ??
     extractBlock(brain, 'fn from_provider(');
   if (viewImpl === null) {
-    need(false, '端脑：没有 ProviderView 的读视图构造（From 实现或 from_provider）⇒ ⇒ 读面的掩码没法定死');
+    need(false, '大脑：没有 ProviderView 的读视图构造（From 实现或 from_provider）⇒ ⇒ 读面的掩码没法定死');
   } else {
     need(
       viewImpl.includes('MASKED_API_KEY'),
-      '端脑：读视图没有把 api_key 掩码 ⇒ ⇒ 常规读面会带出明文（导入那一路的普通通道也会把材料带进错误串）'
+      '大脑：读视图没有把 api_key 掩码 ⇒ ⇒ 常规读面会带出明文（导入那一路的普通通道也会把材料带进错误串）'
     );
   }
 
@@ -486,7 +486,7 @@ export function selfTest() {
 
   D(
     '退化⑪：reveal 路由没了 ⇒ ⇒ 恰好红这一条',
-    ['端脑：没有 /models/providers/{id}/reveal 路由'],
+    ['大脑：没有 /models/providers/{id}/reveal 路由'],
     (s) => {
       s.brain = rep(s.brain, '/models/providers/{id}/reveal', '/models/providers/{id}/unreveal');
     }
@@ -494,7 +494,7 @@ export function selfTest() {
 
   D(
     '退化⑫：reveal 挂到读门 ⇒ ⇒ 恰好红这一条',
-    ['端脑：reveal 路由没挂 admin 门 ⇒ ⇒ 材料出口是敞开的'],
+    ['大脑：reveal 路由没挂 admin 门 ⇒ ⇒ 材料出口是敞开的'],
     (s) => {
       s.brain = rep(
         s.brain,
@@ -506,7 +506,7 @@ export function selfTest() {
 
   D(
     '退化⑬：材料出口没有审计 ⇒ ⇒ 恰好红这一条',
-    ['端脑：材料出口没有审计日志 ⇒ ⇒ 谁取走了明文没人知道'],
+    ['大脑：材料出口没有审计日志 ⇒ ⇒ 谁取走了明文没人知道'],
     (s) => {
       const h = extractBlock(s.brain, 'async fn reveal_provider_key');
       if (h) s.brain = rep(s.brain, h, rep(h, 'tracing::warn!(', 'tracing::info!('));
@@ -515,7 +515,7 @@ export function selfTest() {
 
   D(
     '退化⑭：那条「只给 admin」测试没了 ⇒ ⇒ 恰好红这一条',
-    ['端脑：没有「材料出口只给 admin / 读面仍然掩码」那条测试 ⇒ ⇒ 这条纪律没人守'],
+    ['大脑：没有「材料出口只给 admin / 读面仍然掩码」那条测试 ⇒ ⇒ 这条纪律没人守'],
     (s) => {
       s.brain = rep(
         s.brain,
@@ -527,7 +527,7 @@ export function selfTest() {
 
   D(
     '退化⑮：读面不掩码了 ⇒ ⇒ 恰好红这一条',
-    ['端脑：读视图没有把 api_key 掩码 ⇒ ⇒ 常规读面会带出明文（导入那一路的普通通道也会把材料带进错误串）'],
+    ['大脑：读视图没有把 api_key 掩码 ⇒ ⇒ 常规读面会带出明文（导入那一路的普通通道也会把材料带进错误串）'],
     (s) => {
       s.brain = rep(
         s.brain,

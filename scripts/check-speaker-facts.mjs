@@ -6,20 +6,20 @@
  * ## 它钉什么
  *
  * 这一格能力的危险不是「读不出说话人」，而是**事实静默丢了、而失败长得像成功**：
- * 端脑递过来的事实被吞成 None，或老库没有那一列而读面假装「有一个空的」。
- * 所以判据量整条线（端脑写端 → HTTP wire → core → Lance 列 → 读面派生）：
+ * 大脑递过来的事实被吞成 None，或老库没有那一列而读面假装「有一个空的」。
+ * 所以判据量整条线（大脑写端 → HTTP wire → core → Lance 列 → 读面派生）：
  *
  *   S1 **只有一处存储**：事实落 Lance messages 表的 speaker 列；读面派生回事实；
- *      端脑不另建第二份历史表。
+ *      大脑不另建第二份历史表。
  *   S2 **演进接在首次打开**：老表缺列 ⇒ 首开补一列全 null（官方 AllNulls API），
  *      补列在 open_or_create 里，不是调用方自觉。
  *   S3 **演进失败说真话**：补列失败 ⇒ Err ⇒ connect 失败；撞乐观锁 ⇒ 重开确认
  *      列在即算成功，列不在 ⇒ 原错抛出（不静默降级）。
  *   S4 **写端不许吞事实**：序列化失败是写错误（Result + 问号），不是 None。
  *   S5 **两扇门都带事实**：非流式收口与流式终局都走 maybe_spoken_by。
- *   S6 **两端 wire 同形**：海马体与端脑的 add_message 都是 Option<String>；
+ *   S6 **两端 wire 同形**：海马体与大脑的 add_message 都是 Option<String>；
  *      没有事实时不给线上添 null 噪音（缺席是事实，不是空壳）。
- *   S7 **判据真跑**：存储层 3 条 ＋ HTTP→Lance 真链路 3 条 ＋ wire 1 条 ＋ 端脑 4 条。
+ *   S7 **判据真跑**：存储层 3 条 ＋ HTTP→Lance 真链路 3 条 ＋ wire 1 条 ＋ 大脑 4 条。
  *   S8 **读端不静默挂全链**：坏 JSON ⇒ None ＋ warn；列缺席 ⇒ 说真话（Err）。
  *   S9 **写失败不许长得像成功**（消息面 ＋ `handlers.rs` 整个面）：错误类型是
  *      `(StatusCode, String)`，core 的 NotFound ⇒ 404；这一面零裸 `String`。
@@ -30,13 +30,13 @@
  *   S12 **「没有」不许被压成「坏了」**：core 里 blob 的 `NotFound` 要保住
  *      （不许压成 `Storage`）⇒ ⇒ 「blob 没有」在 server 面才是 404 而不是 500。
  *   S13 **失败必须带机器码**：core 的错误族有稳定码表（ErrorCode）⇒ server
- *      面回 `{"code","message"}` 的 JSON ⇒ ⇒ 端脑按码分派（调用方**不读文案**）。
+ *      面回 `{"code","message"}` 的 JSON ⇒ ⇒ 大脑按码分派（调用方**不读文案**）。
  *   S14 **关系这一族真的落盘**：复用现有图数据集（nodes／edges）⇒ ⇒ 端点
  *      统一成**实体 id** ⇒ ⇒ 存储层不再是 deferred 桩 ⇒ ⇒ 同一实例接线。
- *   S15 **端脑这一跳不许把机器码压成文案**：端脑的 hippocampus 面用端脑
+ *   S15 **大脑这一跳不许把机器码压成文案**：大脑的 hippocampus 面用大脑
  *      自己的规范错误体 ⇒ ⇒ 海马体那枚精确码放进 details.upstream_code
  *      ⇒ ⇒ 粗判看 code、细判看 upstream_code（调用方不读文案）。
- *   S16 **客户端这一跳也不许把机器码压成文案**：两端客户端把端脑那枚
+ *   S16 **客户端这一跳也不许把机器码压成文案**：两端客户端把大脑那枚
  *      数字码解出来挂在错误对象上 ⇒ ⇒ **真正会分支的那一端**按码分支。
  *   S17 **记忆中心这一跳：失败要按族分因**：海马体面（字符串族码）⇒ ⇒
  *      客户端解出族码 ⇒ ⇒ store 留住它 ⇒ ⇒ 界面**按族**说人话。
@@ -135,7 +135,7 @@ const STATUS_OF_RUNTIME_TEST = 'fn every_error_family_maps_to_its_own_face';
 const STATUS_OF_IMPORT = 'use crate::handlers::status_of;';
 // S11：失败路径的判据（负控）—— 名字在位 ＋ 钉住状态码 ＋ 旧形状零处。
 const OLD_200_TEST_NAME = 'graph_get_node_missing_returns_200_with_error_body';
-// S13：机器码面（**定义侧**）—— core 的族表、server 的错误体、端脑的分派。
+// S13：机器码面（**定义侧**）—— core 的族表、server 的错误体、大脑的分派。
 const ERROR_CODE_ENUM = 'pub enum ErrorCode {';
 const ERROR_CODE_AS_STR = "pub fn as_str(&self) -> &'static str {";
 const ERROR_CODE_FN = 'pub fn code(&self) -> ErrorCode {';
@@ -149,10 +149,10 @@ const BRAIN_REMOTE_VARIANT = 'Remote {';
 const BRAIN_REMOTE_CODE = 'code: String,';
 const BRAIN_REMOTE_CODE_FN = 'fn remote_code(body: &str) -> Option<(String, String)> {';
 const BRAIN_REMOTE_USE = 'EncephalonError::Remote {';
-// S13 里顺带钉住端脑的关系面契约（hippo_store.rs 归这一条 ⇒ ⇒ 不另开同文件规则）。
+// S13 里顺带钉住大脑的关系面契约（hippo_store.rs 归这一条 ⇒ ⇒ 不另开同文件规则）。
 const BRAIN_RELATION_CONTRACT = '两端点是**实体 id**';
 const BRAIN_RELATION_NOT_FOUND = '404 `entity_not_found`';
-// S14：关系落盘面（映射契约 ＋ 存储层 ＋ 接线 ＋ 端脑取证注释）。
+// S14：关系落盘面（映射契约 ＋ 存储层 ＋ 接线 ＋ 大脑取证注释）。
 const ENTITY_NODE_PREFIX = 'pub const ENTITY_NODE_PREFIX: &str = "entity:";';
 const ENTITY_NODE_ID_FN = 'pub fn entity_node_id(entity_id: &str) -> String {';
 const RELATION_TO_EDGE_FN = 'pub fn relation_to_edge(relation: &Relation) -> GraphEdge {';
@@ -178,9 +178,9 @@ const HANDLER_API_ERROR_TAIL = ', ApiError> {';
 // ❸：判据不许退回「断言一个谎」那版。
 const OLD_FAKE_SUCCESS_TEST = 'relation_add_does_not_fake_success';
 const RELATION_ROUNDTRIP_TEST = 'relation_add_roundtrip';
-// S15：端脑的 hippocampus 面（**端脑自己的规范形状** ＋ 机器码穿过去）。
-// ⚠️ 两个码空间：端脑的码是**数字**（4000/4040/…），海马体的是**字符串**
-//    （not_found／empty_entity_id…）⇒ ⇒ 两边**不能互相冒充** ⇒ ⇒ 端脑
+// S15：大脑的 hippocampus 面（**大脑自己的规范形状** ＋ 机器码穿过去）。
+// ⚠️ 两个码空间：大脑的码是**数字**（4000/4040/…），海马体的是**字符串**
+//    （not_found／empty_entity_id…）⇒ ⇒ 两边**不能互相冒充** ⇒ ⇒ 大脑
 //    按**族**映一张表（只此一份），精确的那枚放进 details.upstream_code。
 const BRAIN_FROM_HIPPO_FN = 'pub fn from_hippocampus(e: &hippocampus_core::Error) -> (StatusCode, Json<Value>) {';
 const BRAIN_FAMILY_NOT_FOUND = '"not_found" | "blob_not_found" =>';
@@ -204,10 +204,10 @@ const MOB_PARSE_FN = 'int? parseEncephalonErrorCode(String body) {';
 const MOB_CODE_FIELD = 'final int? code;';
 const MOB_CODE_ASSIGN = ": code = parseEncephalonErrorCode(body ?? '');";
 const MOB_TEST_PARSE = 'expect(parseEncephalonErrorCode(newShape), 4040);';
-// S19：移动端**任务面**按族分因（这一面走的是**端脑面**，⇒ ⇒ **数字码**）。
+// S19：移动端**任务面**按族分因（这一面走的是**脑面**，⇒ ⇒ **数字码**）。
 //
-// ⚠️ 这一刀的由来（2026-12-02）：任务看板走的是端脑方言
-//    （`/api/encephalon/tasks`）⇒ ⇒ 它的失败体是端脑自己的
+// ⚠️ 这一刀的由来（2026-12-02）：任务看板走的是大脑方言
+//    （`/api/encephalon/tasks`）⇒ ⇒ 它的失败体是大脑自己的
 //    `{"error":{"code":4040,…}}` ⇒ ⇒ **数字码** ⇒ ⇒ 与海马体面那一族
 //    是**两个码空间** ⇒ ⇒ 但**归到的族是同一族** ⇒ ⇒ 界面文案**只有一套**。
 const MOB_TELI_KIND_FN = 'FailureKind? encephalonFailureKind(int? code) {';
@@ -223,7 +223,7 @@ const MOB_STATUS_INLINE = 'status: r.statusCode);';
 const MOB_STATUS_MULTI = 'status: r.statusCode,';
 const MOB_BODY_INLINE = 'body: r.body);';
 const MOB_BODY_MULTI = 'body: r.body,';
-// S17：记忆中心这一跳（**海马体面**：字符串族码，不是端脑面的数字码）。
+// S17：记忆中心这一跳（**海马体面**：字符串族码，不是脑面的数字码）。
 const HIPPO_PARSE_FN = 'export function parseHippocampusErrorCode(body: string): string | undefined {';
 const HIPPO_KIND_FN = 'export function hippocampusFailureKind(code?: string | null): FailureKind | null {';
 const HIPPO_ERROR_CLASS = 'export class HippocampusRequestError extends Error {';
@@ -281,8 +281,8 @@ const MOB_HIPPO_TEST_PARSE = "expect(parseHippocampusErrorCode(newShape), 'not_f
 const MOB_TEST_WIDGET = "find.textContaining('set up for this face')";
 // S20（2026-12-03 第八刀）：移动端**会话面**按族分因 ＋ **失败不许被吞**。
 //
-// ⚠️ 这一格的由来：会话列表走的是**端脑面**（`/shadow/v1/conversations`）
-//    ⇒ ⇒ 失败体是端脑自己的 `{"error":{"code":4040,…}}` ⇒ ⇒ **数字码**
+// ⚠️ 这一格的由来：会话列表走的是**脑面**（`/shadow/v1/conversations`）
+//    ⇒ ⇒ 失败体是大脑自己的 `{"error":{"code":4040,…}}` ⇒ ⇒ **数字码**
 //    ⇒ ⇒ 与记忆面那一族的**字符串码**是两个码空间 ⇒ ⇒ 但**归到的族是同一族**
 //    ⇒ ⇒ 界面文案**只有一套**（通用层）。
 //
@@ -299,7 +299,7 @@ const MOB_CONV_LABEL_CALL = 'encephalonFailureKind(convState.errorCode),';
 const MOB_CONV_TEST_LABEL = "expect(find.textContaining('set up for this face')";
 // ⚠️ **锚点带分隔符** ⇒ ⇒ 「`return [];` 是 `return [];` 的一部分」这种空操作变异
 //    蒙混过关不了（第七刀踩过：锚点是替换串的前缀 ⇒ ⇒ 变异成空操作）。
-// ⚠️ 2026-12-03（第九刀，路由归属）：**人格这一族搬到端脑** ⇒ ⇒ 这一跳
+// ⚠️ 2026-12-03（第九刀，路由归属）：**人格这一族搬到大脑** ⇒ ⇒ 这一跳
 //    的锚点从 `prefrontal_client.dart` 搬到 `encephalon_client.dart`
 //    ⇒ ⇒ 锚点跟着搬家（读法仍是「失败往上抛」，不许被吞成空列表）。
 const MOB_SOUL_HISTORY_FN = 'Future<List<SoulVersionResponse>> getSoulHistory(String agentId) async {';
@@ -310,10 +310,10 @@ const MOB_SESSION_CODE_PICK = 'errorCode: _sessionErrorCodeOf(e),';
 const MOB_SESSION_TEST = "expect(notifier.state.errorCode, 'config_error');";
 const MOB_SOUL_TEST = "expect(find.textContaining('Failed to load history'), findsOneWidget);";
 // S21（2026-12-03 第九刀）：上一刀列的四个 P2 欠账项**一次收掉** ——
-//   ❶ 人格面**路由归属**（端脑挂载 `/api/encephalon/soul/*`）
+//   ❶ 人格面**路由归属**（大脑挂载 `/api/encephalon/soul/*`）
 //   ❷ 会话创建失败**走可打到的路径**（`chat_provider.createConversation`）
 //   ❸ 桌面端**任务面按族说人话**（两枚码 ＋ 族⇒文案共用层一份）
-//   ❹ 移动端异常**两枚码**（海马体字符串码 ＋ 端脑数字码）
+//   ❹ 移动端异常**两枚码**（海马体字符串码 ＋ 大脑数字码）
 const BRAIN_SOUL_ROUTE = '"/api/encephalon/soul/{agentId}"';
 const BRAIN_SOUL_HISTORY_ROUTE = '"/api/encephalon/soul/{agentId}/history"';
 const BRAIN_SOUL_MERGE = 'soul::router(state.clone())';
@@ -517,7 +517,7 @@ export function evaluate(s) {
   }
   if (hits(s.brainConversations, 'Field::new("speaker"') > 0) {
     fail('S1', 'encephalon/src/api/shadow/conversations.rs',
-      '端脑自建了一份 speaker 列 ⇒ 两处存储，读面会漂');
+      '大脑自建了一份 speaker 列 ⇒ 两处存储，读面会漂');
   }
 
   // ── S2 演进接在首次打开 ──────────────────────────────────────────────────
@@ -576,7 +576,7 @@ export function evaluate(s) {
   }
   if (hits(s.brainSessions, READ_PASS) < 2) {
     fail('S6', 'encephalon/src/api/sessions.rs',
-      '端脑 sessions 面两端（请求/响应）没有同形的 speaker 格');
+      '大脑 sessions 面两端（请求/响应）没有同形的 speaker 格');
   }
   // ⚠️ ❸ 关系的端点统一成**实体 id**（业务键字符串）—— 不是记忆行的 uuid。
   //    （types.rs 归 S6 ⇒ ⇒ 这一格归在这一条，不另开同文件规则。）
@@ -605,7 +605,7 @@ export function evaluate(s) {
   for (const name of BRAIN_TESTS) {
     if (!s.brainConversations.includes(name)) {
       fail('S7', 'encephalon/src/api/shadow/conversations.rs',
-        '端脑判据「' + name + '」不在位');
+        '大脑判据「' + name + '」不在位');
     }
   }
 
@@ -756,13 +756,13 @@ export function evaluate(s) {
       'blob 的「没有」被压成 Storage 了 ⇒ ⇒ 「blob 没有」在 server 面只能映成 500 ⇒ ⇒ 「没有」与「坏了」同形');
   }
 
-  // ── S13 失败必须带机器码（core ＋ server ＋ 端脑） ────────────────────────
+  // ── S13 失败必须带机器码（core ＋ server ＋ 大脑） ────────────────────────
   // ⚠️ 这一格的由来（2026-12-01）：以前失败是**纯文本** ⇒ ⇒ 调用方要看
   //    「**具体**为什么失败」只能去**读文案** ⇒ ⇒ 文案一改 ⇒ ⇒ 调用方的
   //    判断就断了 ⇒ ⇒ 「同一个失败，两处写了不同的码」这件事**没有机器能发现**。
   // ⇒ ⇒ 现在每一个失败都带两样东西：code（**契约**）＋ message（给人看）。
   // ⚠️ **每个文件只有一个主人**（core 的错误模块、server 的错误体模块、
-  //    端脑的错误模块与 store —— 别处不碰它们）。
+  //    大脑的错误模块与 store —— 别处不碰它们）。
   const s13 = [];
   if (hits(s.hippoError, ERROR_CODE_ENUM) !== 1 ||
       hits(s.hippoError, ERROR_CODE_AS_STR) !== 1 ||
@@ -781,16 +781,16 @@ export function evaluate(s) {
   }
   if (hits(s.brainError, BRAIN_REMOTE_VARIANT) !== 1 ||
       hits(s.brainError, BRAIN_REMOTE_CODE) !== 1) {
-    s13.push('端脑没有带机器码的错误变体（Remote）');
+    s13.push('大脑没有带机器码的错误变体（Remote）');
   }
   if (hits(s.brainStore, BRAIN_REMOTE_CODE_FN) !== 1 ||
       hits(s.brainStore, BRAIN_REMOTE_USE) !== 1) {
-    s13.push('端脑没有按 code 分派远端失败（check_status 不认机器码）');
+    s13.push('大脑没有按 code 分派远端失败（check_status 不认机器码）');
   }
-  // ⚠️ 端脑的关系面契约（hippo_store.rs 归这一条 ⇒ ⇒ 不另开同文件规则）。
+  // ⚠️ 大脑的关系面契约（hippo_store.rs 归这一条 ⇒ ⇒ 不另开同文件规则）。
   if (!s.brainStore.includes(BRAIN_RELATION_CONTRACT) ||
       !s.brainStore.includes(BRAIN_RELATION_NOT_FOUND)) {
-    s13.push('端脑的关系面契约还没订正成「实体 id ＋ 404 entity_not_found」');
+    s13.push('大脑的关系面契约还没订正成「实体 id ＋ 404 entity_not_found」');
   }
   if (s13.length > 0) {
     fail('S13', 'hippocampus-core/src/error.rs ｜ hippocampus-server/src/api_error.rs ｜ encephalon/src/error.rs ｜ encephalon/src/hippo_store.rs',
@@ -831,56 +831,56 @@ export function evaluate(s) {
     s14.push('server 没把**同一个**图后端实例挂进存储层 ⇒ ⇒ 写面与读面不是一份数据集');
   }
   if (!s.brainScout.includes(BRAIN_SCOUT_CONTRACT)) {
-    s14.push('端脑扫描器的取证注释还没订正（还在说端点是记忆行 uuid）');
+    s14.push('大脑扫描器的取证注释还没订正（还在说端点是记忆行 uuid）');
   }
   if (s14.length > 0) {
     fail('S14', 'hippocampus-core/src/graph/entity.rs ｜ hippocampus-storage/src/lance/storage.rs ｜ hippocampus-server/src/lib.rs ｜ encephalon/src/lobes/idea_scout.rs',
       s14.join('；') + ' ⇒ ⇒ 关系这一族写不进去 ⇒ ⇒ 「写失败」长得像「写成功」');
   }
 
-  // ── S15 端脑这一跳不许把机器码压成文案 ──────────────────────────────────
-  // ⚠️ 这一格的由来（2026-12-02）：海马体那面已经有机器码了 ⇒ ⇒ 但端脑这一跳
+  // ── S15 大脑这一跳不许把机器码压成文案 ──────────────────────────────────
+  // ⚠️ 这一格的由来（2026-12-02）：海马体那面已经有机器码了 ⇒ ⇒ 但大脑这一跳
   //    把失败压成了 `format!("storage error: {}", e)` ⇒ ⇒ 机器码在**同一层**就
   //    退化成文案 ⇒ ⇒ 真正会分支的那一端（桌面／移动端）拿不到码。
-  // ⇒ ⇒ 端脑这一面改用端脑自己的 `ApiError`（规范形状）⇒ ⇒ 并把海马体那枚
+  // ⇒ ⇒ 大脑这一面改用大脑自己的 `ApiError`（规范形状）⇒ ⇒ 并把海马体那枚
   //    **精确**码放进 `details.upstream_code` ⇒ ⇒ 粗判看 code、细判看 upstream_code。
   // ⚠️ **每个文件只有一个主人**（这两个文件在本闸别处无主人 ⇒ ⇒ 不与别的规则撞）。
   const s15 = [];
   if (hits(s.brainApiError, BRAIN_FROM_HIPPO_FN) !== 1) {
-    s15.push('端脑没有把海马体的失败映成自己的规范错误体（from_hippocampus 不在位）');
+    s15.push('大脑没有把海马体的失败映成自己的规范错误体（from_hippocampus 不在位）');
   }
   if (hits(s.brainApiError, BRAIN_FAMILY_NOT_FOUND) !== 1 ||
       hits(s.brainApiError, BRAIN_FAMILY_INVALID) !== 1 ||
       hits(s.brainApiError, BRAIN_FAMILY_EXISTS) !== 1 ||
       hits(s.brainApiError, BRAIN_FAMILY_CONFIG) !== 1) {
-    s15.push('族映射表不完整 ⇒ ⇒ 「没有」「坏了」「重复了」在端脑面会同形');
+    s15.push('族映射表不完整 ⇒ ⇒ 「没有」「坏了」「重复了」在脑面会同形');
   }
   if (hits(s.brainApiError, BRAIN_UPSTREAM_CODE) !== 1) {
     s15.push('精确的上游机器码没放进 details.upstream_code ⇒ ⇒ 细判只能去读文案');
   }
   if (!s.brainApiError.includes(BRAIN_MACHINE_CODE_TEST) ||
       !s.brainApiError.includes(BRAIN_STORAGE_CODE_TEST)) {
-    s15.push('端脑这一族没有判据 ⇒ ⇒ 「码真的穿过去了」只有形状、没有证据');
+    s15.push('大脑这一族没有判据 ⇒ ⇒ 「码真的穿过去了」只有形状、没有证据');
   }
   if (hits(s.brainHippocampusPublic, BRAIN_FROM_HIPPO_USE) < 3) {
     s15.push('hippocampus 面用 from_hippocampus 的地方不到 3 处（记忆行／节点／节点列表）');
   }
   if (hits(s.brainHippocampusPublic, BRAIN_PLAIN_ERROR_BODY) !== 0) {
-    s15.push('hippocampus 面还有纯文本错误体 ⇒ ⇒ 端脑这一族的形状不统一');
+    s15.push('hippocampus 面还有纯文本错误体 ⇒ ⇒ 大脑这一族的形状不统一');
   }
   if (hits(s.brainHippocampusPublic, BRAIN_STORAGE_ERROR_TEXT) !== 0 ||
       hits(s.brainHippocampusPublic, BRAIN_GRAPH_ERROR_TEXT) !== 0) {
     s15.push('hippocampus 面还在把上游失败 format! 成文案 ⇒ ⇒ 机器码在这一跳丢了');
   }
   if (hits(s.brainHippocampusPublic, BRAIN_OLD_HINT_FIELD) !== 0) {
-    s15.push('hippocampus 面还在用旧的手写 hint 字段（_hint）⇒ ⇒ 不是端脑的规范形状');
+    s15.push('hippocampus 面还在用旧的手写 hint 字段（_hint）⇒ ⇒ 不是大脑的规范形状');
   }
   if (s15.length > 0) {
     fail('S15', 'encephalon/src/api/error.rs ｜ encephalon/src/api/hippocampus_public.rs',
-      s15.join('；') + ' ⇒ ⇒ 机器码在端脑这一跳被压成文案 ⇒ ⇒ 调用方只能读文案');
+      s15.join('；') + ' ⇒ ⇒ 机器码在大脑这一跳被压成文案 ⇒ ⇒ 调用方只能读文案');
   }
   // ── S16 客户端这一跳也不许把机器码压成文案 ──────────────────────────────
-  // ⚠️ 这一格的由来（2026-12-02）：端脑那一族已经带机器码了 ⇒ ⇒ 但**两端
+  // ⚠️ 这一格的由来（2026-12-02）：大脑那一族已经带机器码了 ⇒ ⇒ 但**两端
   //    客户端**失败时只抛**原始 body 文本** ⇒ ⇒ 调用方要判断「具体为什么」
   //    只能去**读文案** ⇒ ⇒ 码到不了**真正会分支的那一端**（桌面／移动端）
   //    ⇒ ⇒ 这一刀让两端把码解出来挂在错误对象上。
@@ -889,7 +889,7 @@ export function evaluate(s) {
   // ⚠️ **每个文件只有一个主人**（这两个客户端文件在本闸别处无主人）。
   const s16 = [];
   if (hits(s.deskClient, DESK_PARSE_FN) !== 1) {
-    s16.push('桌面端没有把端脑的机器码解出来（parseEncephalonErrorCode 不在位）');
+    s16.push('桌面端没有把大脑的机器码解出来（parseEncephalonErrorCode 不在位）');
   }
   if (hits(s.deskClient, DESK_CODE_ASSIGN) !== 1) {
     s16.push('桌面端的错误对象没有从错误体派生那枚码 ⇒ ⇒ 调用方拿不到码');
@@ -900,7 +900,7 @@ export function evaluate(s) {
   }
   if (hits(s.mobClient, MOB_PARSE_FN) !== 1 ||
       hits(s.mobClient, MOB_CODE_FIELD) !== 1) {
-    s16.push('移动端没有把端脑的机器码解出来（解析函数／码字段不在位）');
+    s16.push('移动端没有把大脑的机器码解出来（解析函数／码字段不在位）');
   }
   if (hits(s.mobClient, MOB_CODE_ASSIGN) !== 1) {
     s16.push('移动端的错误对象没有从错误体派生那枚码');
@@ -925,8 +925,8 @@ export function evaluate(s) {
   }
   // ── S17 记忆中心这一跳：失败要按族分因 ──────────────────────────────────
   // ⚠️ 这一格的由来（2026-12-02）：桌面端的记忆中心走的是**海马体面**
-  //    （`{端脑}/hippocampus/api/*`）⇒ ⇒ 它的失败体是**顶层**的
-  //    `{"code":"<字符串族码>"}` ⇒ ⇒ 与端脑面的 `{"error":{"code":<数字>}}`
+  //    （`{大脑}/hippocampus/api/*`）⇒ ⇒ 它的失败体是**顶层**的
+  //    `{"code":"<字符串族码>"}` ⇒ ⇒ 与脑面的 `{"error":{"code":<数字>}}`
   //    是**两套码空间** ⇒ ⇒ 客户端得能解**这一套**。
   // ⇒ ⇒ 而码解出来还不够 ⇒ ⇒ store 必须**留住**它 ⇒ ⇒ 界面才能**按族**说人话
   //    （今天「存储面没起」「这一格没有」「请求不成立」「重了」「坏了」
@@ -1071,15 +1071,15 @@ export function evaluate(s) {
     fail('S18', 'shadow-mobile/lib/services/hippocampus/hippocampus_error_code.dart ｜ shadow-mobile/lib/services/prefrontal_client.dart ｜ shadow-mobile/lib/screens/memory_screen.dart ｜ shadow-mobile/lib/widgets/brain/memory_rows_panel.dart',
       s18.join('；') + ' ⇒ ⇒ 手机上的失败仍是同一句话 ⇒ ⇒ 两端对不齐');
   }
-  // ── S19 移动端任务面：这一面走**端脑面** ⇒ ⇒ **数字码** ⇒ ⇒ 也要按族 ─────
-  // ⚠️ 任务看板打的是 `/api/encephalon/tasks`（端脑方言）⇒ ⇒ 失败体是
-  //    端脑自己的 `{"error":{"code":4040,…}}` ⇒ ⇒ **数字码**
+  // ── S19 移动端任务面：这一面走**脑面** ⇒ ⇒ **数字码** ⇒ ⇒ 也要按族 ─────
+  // ⚠️ 任务看板打的是 `/api/encephalon/tasks`（大脑方言）⇒ ⇒ 失败体是
+  //    大脑自己的 `{"error":{"code":4040,…}}` ⇒ ⇒ **数字码**
   //    ⇒ ⇒ 与海马体面那一族**是两个码空间**
   //    ⇒ ⇒ 但**归到的族是同一族** ⇒ ⇒ 界面文案**只有一套**（通用层）。
   // ⚠️ **每个文件只有一个主人**（这几个文件在本闸别处无主人）。
   const s19 = [];
   if (hits(s.mobEncephalonClient, MOB_TELI_KIND_FN) !== 1) {
-    s19.push('移动端没有把端脑那枚数字码归类（encephalonFailureKind 不在位）');
+    s19.push('移动端没有把大脑那枚数字码归类（encephalonFailureKind 不在位）');
   }
   if (hits(s.mobEncephalonClient, MOB_TELI_KIND_NO_CODE) !== 1) {
     s19.push('移动端没有「没有码 ⇒ ⇒ 没有族」那道守卫（数字码那一族）');
@@ -1101,7 +1101,7 @@ export function evaluate(s) {
       s19.join('；') + ' ⇒ ⇒ 任务面失败仍是同一句话 ⇒ ⇒ 「没配」与「没有」分不开');
   }
   // ── S20 移动端会话面：按族分因 ＋ **失败不许被吞** ────────────────────────
-  // ⚠️ **这一面走端脑方言**（`/shadow/v1/conversations`）⇒ ⇒ 失败体是端脑
+  // ⚠️ **这一面走大脑方言**（`/shadow/v1/conversations`）⇒ ⇒ 失败体是大脑
   //    自己的 `{"error":{"code":4040,…}}` ⇒ ⇒ **数字码** ⇒ ⇒ 与记忆面那一
   //    族的**字符串码**是两个码空间 ⇒ ⇒ 但**归到的族是同一族** ⇒ ⇒ 界面
   //    文案**只有一套**（通用层 `failureKindLabel`）。
@@ -1153,41 +1153,41 @@ export function evaluate(s) {
   }
 
   // ── S21 第九刀：四个 P2 欠账项一次收掉 ──────────────────────────────────
-  // ❶ **人格面路由归属** —— `/api/soul/*` 原先只住在**前额叶仓** ⇒ ⇒ 端脑
+  // ❶ **人格面路由归属** —— `/api/soul/*` 原先只住在**前额叶仓** ⇒ ⇒ 大脑
   //    压根没有 ⇒ ⇒ 手机人格面**必然 404** ⇒ ⇒ 这一面**归不了族**。
-  //    这一刀**端脑挂载**（`/api/encephalon/soul/*`）＋ 移动端**改指**
+  //    这一刀**大脑挂载**（`/api/encephalon/soul/*`）＋ 移动端**改指**
   //    ⇒ ⇒ 这一跳**到得了** ⇒ ⇒ 人格面**终于有族可归**（4040 ⇒ notFound）。
   // ❷ **会话创建失败走可打到的路径** —— `ConversationModeNotifier.connect()`
   //    移动端**零调用点** ⇒ ⇒ 那一格永远走不到 ⇒ ⇒ 改挂在**真在跑**的
   //    `chat_provider.createConversation` 上 ⇒ ⇒ 界面**按族说人话**。
-  // ❸ **桌面端任务面按族说人话** —— 任务看板两个分区（端脑数字码 ＋ 海马体
+  // ❸ **桌面端任务面按族说人话** —— 任务看板两个分区（大脑数字码 ＋ 海马体
   //    字符串码）⇒ ⇒ **两枚码都留住** ⇒ ⇒ 族⇒文案走**共用层**一份。
   // ❹ **移动端异常两枚码** —— `PrefrontalApiException` 原先只有一个字符串
-  //    `code` ⇒ ⇒ 端脑数字码**取不到** ⇒ ⇒ 加**并列**字段 `numericCode`。
+  //    `code` ⇒ ⇒ 大脑数字码**取不到** ⇒ ⇒ 加**并列**字段 `numericCode`。
   //
   // ⚠️ **每个文件只有一个主人**（这几个文件在本闸别处无主人）。
   const s21 = [];
-  // ❶ 路由归属：端脑挂载这一面 ＋ 移动端改指 ＋ 前额叶死链摘掉
+  // ❶ 路由归属：大脑挂载这一面 ＋ 移动端改指 ＋ 前额叶死链摘掉
   if (hits(s.brainSoulApi, BRAIN_SOUL_ROUTE) < 1) {
-    s21.push('端脑没有挂载人格面（/api/encephalon/soul/{agentId} 不在位）⇒ ⇒ 手机人格面必然 404');
+    s21.push('大脑没有挂载人格面（/api/encephalon/soul/{agentId} 不在位）⇒ ⇒ 手机人格面必然 404');
   }
   if (hits(s.brainSoulApi, BRAIN_SOUL_HISTORY_ROUTE) < 1) {
-    s21.push('端脑的人格面没有版本流水那一跳（/history 不在位）⇒ ⇒ 界面「暂无历史」那一格没来源');
+    s21.push('大脑的人格面没有版本流水那一跳（/history 不在位）⇒ ⇒ 界面「暂无历史」那一格没来源');
   }
   if (hits(s.brainApiMod, BRAIN_SOUL_MERGE) !== 1) {
-    s21.push('端脑的人格路由没有挂进 router（soul::router 不在位）⇒ ⇒ 挂了文件也到不了');
+    s21.push('大脑的人格路由没有挂进 router（soul::router 不在位）⇒ ⇒ 挂了文件也到不了');
   }
   if (hits(s.brainDoorPolicy, BRAIN_SOUL_DOOR) < 1) {
     s21.push('门型表没有开人格面（/api/encephalon/soul/* 不在位）⇒ ⇒ 这一跳过不了门');
   }
   if (hits(s.mobEncephalonClient, MOB_SOUL_ENDPOINT) < 1) {
-    s21.push('移动端的人格面没有改指端脑方言（/api/encephalon/soul/ 不在位）');
+    s21.push('移动端的人格面没有改指大脑方言（/api/encephalon/soul/ 不在位）');
   }
   if (hits(s.mobPrefrontal, MOB_PREFRONTAL_SOUL_LEGACY) > 0) {
     s21.push('前额叶方言的人格路径还留着（/api/soul/*）⇒ ⇒ 死链还在 ⇒ ⇒ 手机那一跳仍然 404');
   }
   if (hits(s.mobSoulScreen, MOB_SOUL_CLIENT_PROVIDER) < 1) {
-    s21.push('人格面没有改指端脑（encephalonClientProvider 不在位）⇒ ⇒ 那一跳还在打旧方言');
+    s21.push('人格面没有改指大脑（encephalonClientProvider 不在位）⇒ ⇒ 那一跳还在打旧方言');
   }
   if (hits(s.mobSoulScreen, MOB_SOUL_KIND_CALL) < 1) {
     s21.push('人格面没有按族分因（encephalonFailureKind(_loadErrorCode) 不在位）⇒ ⇒ 这一面仍然归不了族');
@@ -1207,17 +1207,17 @@ export function evaluate(s) {
   }
   // ❹ 移动端那枚异常的两枚码
   if (hits(s.mobPrefrontal, MOB_PREFRONTAL_NUMERIC) !== 1) {
-    s21.push('移动端那枚异常没有端脑数字码（numericCode 不在位）⇒ ⇒ 端脑面的失败归不了族');
+    s21.push('移动端那枚异常没有大脑数字码（numericCode 不在位）⇒ ⇒ 脑面的失败归不了族');
   }
   // ❸ 桌面端任务面：两枚码 ＋ 共用层 ＋ 两份词表
   if (hits(s.deskTaskStore, DESK_TASK_HIPPO_CODE) !== 1) {
     s21.push('桌面端任务面没有留住海马体那枚字符串码');
   }
   if (hits(s.deskTaskStore, DESK_TASK_ENCEPHALON_CODE) !== 1) {
-    s21.push('桌面端任务面没有留住端脑那枚数字码');
+    s21.push('桌面端任务面没有留住大脑那枚数字码');
   }
   if (hits(s.deskEncephalonTask, DESK_KIND_LABEL_CALL) < 1) {
-    s21.push('桌面端任务面（端脑分区）没有走共用层（failureKindLabel 不在位）');
+    s21.push('桌面端任务面（大脑分区）没有走共用层（failureKindLabel 不在位）');
   }
   if (hits(s.deskHippoTask, DESK_KIND_LABEL_CALL) < 1) {
     s21.push('桌面端任务面（海马体分区）没有走共用层（failureKindLabel 不在位）');
@@ -1245,7 +1245,7 @@ export function evaluate(s) {
   }
   // 对照表登记（改指那一跳得在表里钉住）
   if (!s.endpointMap.includes(MAP_SOUL_ROW)) {
-    s21.push('对照表里没有端脑人格面的登记 ⇒ ⇒ 改指那一跳没人钉');
+    s21.push('对照表里没有大脑人格面的登记 ⇒ ⇒ 改指那一跳没人钉');
   }
   if (s21.length > 0) {
     fail('S21', 'encephalon/src/api/soul.rs ｜ encephalon/src/api/mod.rs ｜ encephalon/src/api/door_policy.txt ｜ shadow-mobile/lib/services/encephalon/encephalon_client.dart ｜ shadow-mobile/lib/providers/chat_provider.dart ｜ shadow-mobile/lib/services/prefrontal_client.dart ｜ shadow-desktop/src/stores/taskBoardDataStore.ts ｜ shadow-desktop/src/i18n/zh-CN.json ｜ shadow-desktop/src/i18n/en-US.json',
@@ -1522,7 +1522,7 @@ function selfTest() {
     },
     {
       rule: 'S13',
-      label: 'S13（端脑不按机器码分派远端失败）',
+      label: 'S13（大脑不按机器码分派远端失败）',
       mutate: (s) => {
         s.brainStore = s.brainStore
           .split(BRAIN_REMOTE_USE)
@@ -1585,7 +1585,7 @@ function selfTest() {
     },
     {
       rule: 'S15',
-      label: 'S15（端脑没有把海马体的失败映成规范错误体）',
+      label: 'S15（大脑没有把海马体的失败映成规范错误体）',
       mutate: (s) => {
         s.brainApiError = s.brainApiError
           .split(BRAIN_FROM_HIPPO_FN)
@@ -1603,7 +1603,7 @@ function selfTest() {
     },
     {
       rule: 'S15',
-      label: 'S15（端脑这一族的判据被删／改名）',
+      label: 'S15（大脑这一族的判据被删／改名）',
       mutate: (s) => {
         s.brainApiError = s.brainApiError
           .split(BRAIN_MACHINE_CODE_TEST)
@@ -1612,7 +1612,7 @@ function selfTest() {
     },
     {
       rule: 'S15',
-      label: 'S15（hippocampus 面把上游失败压回文案 ⇒ ⇒ 机器码在端脑这一跳丢了）',
+      label: 'S15（hippocampus 面把上游失败压回文案 ⇒ ⇒ 机器码在大脑这一跳丢了）',
       mutate: (s) => {
         s.brainHippocampusPublic = s.brainHippocampusPublic
           .split(BRAIN_FROM_HIPPO_USE)
@@ -1794,7 +1794,7 @@ function selfTest() {
     },
     {
       rule: 'S19',
-      label: 'S19（移动端没有把端脑数字码归类）',
+      label: 'S19（移动端没有把大脑数字码归类）',
       mutate: (s) => {
         s.mobEncephalonClient = s.mobEncephalonClient
           .split(MOB_TELI_KIND_FN)
@@ -1893,7 +1893,7 @@ function selfTest() {
     },
     {
       rule: 'S21',
-      label: 'S21（端脑没有挂载人格面）',
+      label: 'S21（大脑没有挂载人格面）',
       mutate: (s) => {
         s.brainSoulApi = s.brainSoulApi
           .split(BRAIN_SOUL_ROUTE)
@@ -1902,7 +1902,7 @@ function selfTest() {
     },
     {
       rule: 'S21',
-      label: 'S21（端脑的人格面没有版本流水那一跳）',
+      label: 'S21（大脑的人格面没有版本流水那一跳）',
       mutate: (s) => {
         s.brainSoulApi = s.brainSoulApi
           .split(BRAIN_SOUL_HISTORY_ROUTE)
@@ -1929,7 +1929,7 @@ function selfTest() {
     },
     {
       rule: 'S21',
-      label: 'S21（移动端的人格面没有改指端脑方言）',
+      label: 'S21（移动端的人格面没有改指大脑方言）',
       mutate: (s) => {
         s.mobEncephalonClient = s.mobEncephalonClient
           .split(MOB_SOUL_ENDPOINT)
@@ -1947,7 +1947,7 @@ function selfTest() {
     },
     {
       rule: 'S21',
-      label: 'S21（人格面没有改指端脑 ⇒ ⇒ 那一跳还在打旧方言）',
+      label: 'S21（人格面没有改指大脑 ⇒ ⇒ 那一跳还在打旧方言）',
       mutate: (s) => {
         s.mobSoulScreen = s.mobSoulScreen
           .split(MOB_SOUL_CLIENT_PROVIDER)
@@ -2001,7 +2001,7 @@ function selfTest() {
     },
     {
       rule: 'S21',
-      label: 'S21（移动端那枚异常没有端脑数字码）',
+      label: 'S21（移动端那枚异常没有大脑数字码）',
       mutate: (s) => {
         s.mobPrefrontal = s.mobPrefrontal
           .split(MOB_PREFRONTAL_NUMERIC)
@@ -2019,7 +2019,7 @@ function selfTest() {
     },
     {
       rule: 'S21',
-      label: 'S21（桌面端任务面没有留住端脑那枚数字码）',
+      label: 'S21（桌面端任务面没有留住大脑那枚数字码）',
       mutate: (s) => {
         s.deskTaskStore = s.deskTaskStore
           .split(DESK_TASK_ENCEPHALON_CODE)
@@ -2028,7 +2028,7 @@ function selfTest() {
     },
     {
       rule: 'S21',
-      label: 'S21（桌面端端脑任务分区没走共用层）',
+      label: 'S21（桌面端大脑任务分区没走共用层）',
       mutate: (s) => {
         s.deskEncephalonTask = s.deskEncephalonTask
           .split(DESK_KIND_LABEL_CALL)
@@ -2064,7 +2064,7 @@ function selfTest() {
     },
     {
       rule: 'S21',
-      label: 'S21（对照表里没有端脑人格面的登记）',
+      label: 'S21（对照表里没有大脑人格面的登记）',
       mutate: (s) => {
         s.endpointMap = s.endpointMap
           .split(MAP_SOUL_ROW)

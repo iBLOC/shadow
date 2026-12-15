@@ -4,13 +4,13 @@
  *
  * ## 守什么
  *
- * 端脑那几扇门要凭据（`x-admin-token` / `x-shadow-key`）⇒ ⇒ Playwright 这边
+ * 大脑那几扇门要凭据（`x-admin-token` / `x-shadow-key`）⇒ ⇒ Playwright 这边
  * 必须把头**注入到每一个请求上** ⇒ ⇒ 而唯一一处注入点是 `use.extraHTTPHeaders`。
  *
  * ⚠️ **那个形状错了不会报错** —— 2026-11-05 真机实测：把
  * `{ 'x-admin-token': …, 'x-shadow-key': … }` 直接 spread 到 `use` 的**顶层**
  * ⇒ ⇒ Playwright **既不报错也不告警**（它不认这个 use 选项）⇒ ⇒ 测试照样 pass
- * ⇒ ⇒ 而**一个头都发不出去** ⇒ ⇒ 端脑那扇门一律 401 ⇒ ⇒ CI 上那批红
+ * ⇒ ⇒ 而**一个头都发不出去** ⇒ ⇒ 大脑那扇门一律 401 ⇒ ⇒ CI 上那批红
  * 「长得像」鉴权失败，其实是**配置形状写错了**。
  *
  * ⇒ ⇒ 所以判据是**形状**的：凭据头字面量**只允许**出现在 `extraHTTPHeaders`

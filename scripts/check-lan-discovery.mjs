@@ -151,7 +151,7 @@ export function evaluate(sources) {
         '默认地址常量不再是**回环** ⇒ ⇒ 「随手起一台桌面端」＝ 把脑面放到局域网上');
     } else if (!/, 0\)/.test(defaultLine)) {
       add('N1', 'shadow-desktop/src-tauri/src/encephalon_http.rs',
-        '默认地址常量不再是**端口 0** ⇒ ⇒ 一个写死的端口必然有概率落在**别人的**脑面上（本机实测 60080 上就坐着一台真的端脑面）⇒ ⇒ 随机化是**必需**的');
+        '默认地址常量不再是**端口 0** ⇒ ⇒ 一个写死的端口必然有概率落在**别人的**脑面上（本机实测 60080 上就坐着一台真的脑面）⇒ ⇒ 随机化是**必需**的');
     }
     if (hits(desktopHttpCode, 'Ipv4Addr::UNSPECIFIED') > 0) {
       add('N1', 'shadow-desktop/src-tauri/src/encephalon_http.rs',
@@ -235,7 +235,7 @@ export function evaluate(sources) {
     for (const banned of ['brainServiceType', 'brainBaseUrl', "'role'"]) {
       if (hits(mobileMdnsCode, banned) > 0) {
         add('N5', 'shadow-mobile/lib/services/mdns_discovery.dart',
-          'mdns 里还有 "' + banned + '" ⇒ ⇒ 「扫到一台大脑 ⇒ 变出端脑地址」那一格已退场');
+          'mdns 里还有 "' + banned + '" ⇒ ⇒ 「扫到一台大脑 ⇒ 变出大脑地址」那一格已退场');
       }
     }
     if (hits(mobileSettings, 'LanBrainSettingsGroup') > 0) {

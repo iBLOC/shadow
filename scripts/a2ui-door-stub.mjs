@@ -1,20 +1,20 @@
 #!/usr/bin/env node
-// 宿主端的「有门的端脑」桩 —— 只复刻端脑 `POST /a2a` 那道门的行为。
+// 宿主端的「有门的大脑」桩 —— 只复刻大脑 `POST /a2a` 那道门的行为。
 //
 // # 为什么需要它
 //
 // 真机上要验「**失败态说真话**」，最干净的一种失败是 **401**
-// （端脑那道 `require_shadow_key` 门：请求必须带 `X-Shadow-Key`）。
+// （大脑那道 `require_shadow_key` 门：请求必须带 `X-Shadow-Key`）。
 //
-// ⚠️ **为什么不能用真端脑来造这个 401**：
-// 手机上内嵌端脑的那把钥匙，宿主是**同一份**同时递给「端脑」与「客户端」的
+// ⚠️ **为什么不能用真大脑来造这个 401**：
+// 手机上内嵌大脑的那把钥匙，宿主是**同一份**同时递给「大脑」与「客户端」的
 // （`MainActivity.kt:771` 一个 `shadowKey` 值 ⇒ `setShadowApiKey` + 返回给 Dart）
-// ⇒ ⇒ **内嵌端脑在结构上不可能对自家 App 回 401**（那是同一把钥匙）。
-// ⇒ 而「外部端脑」要 401 的话 ⇒ 移动端**没有为它配 shadow key 的入口**
-//    （既有缺口）⇒ App 发出去的请求**不带钥匙** ⇒ 外部端脑回 401。
+// ⇒ ⇒ **内嵌大脑在结构上不可能对自家 App 回 401**（那是同一把钥匙）。
+// ⇒ 而「外部大脑」要 401 的话 ⇒ 移动端**没有为它配 shadow key 的入口**
+//    （既有缺口）⇒ App 发出去的请求**不带钥匙** ⇒ 外部大脑回 401。
 //
-// ⇒ 所以本桩扮演的就是「**那台配了钥匙的外部端脑**」：
-//    - 请求带对钥匙 ⇒ 200 + SSE（端脑那句纯文本，形状与真端脑一致）；
+// ⇒ 所以本桩扮演的就是「**那台配了钥匙的外部大脑**」：
+//    - 请求带对钥匙 ⇒ 200 + SSE（大脑那句纯文本，形状与真大脑一致）；
 //    - 请求不带/带错钥匙 ⇒ **401 且响应体为空**
 //      （与 `encephalon/src/api/shadow_auth.rs` 的中间件一致：
 //       它 `Err(StatusCode::UNAUTHORIZED)` ⇒ axum 给的就是空体 401）。
@@ -37,9 +37,9 @@ const port = parseInt(arg('port', '41234'), 10);
 const logPath = arg('log', '');
 const expected = process.env.A2UI_STUB_KEY ?? '';
 
-/** 端脑那句纯文本（`a2ui::available_views_hint` 的中文版）。 */
+/** 大脑那句纯文本（`a2ui::available_views_hint` 的中文版）。 */
 const TEXT_REPLY =
-  '这个端点把端脑的状态画成 A2UI 界面。可以试：tasks（任务看板）、agents（叶区列表）。';
+  '这个端点把大脑的状态画成 A2UI 界面。可以试：tasks（任务看板）、agents（叶区列表）。';
 
 const uuid = () =>
   globalThis.crypto?.randomUUID?.() ??
@@ -49,7 +49,7 @@ const uuid = () =>
     return v.toString(16);
   });
 
-/** 真端脑的 SSE 形状（对照 `fixtures/a2ui/tasks_sse.txt`）。 */
+/** 真大脑的 SSE 形状（对照 `fixtures/a2ui/tasks_sse.txt`）。 */
 function sseTextReply() {
   const evt = {
     result: {
@@ -115,7 +115,7 @@ function finish(req, res, hasKey, keyMatched, body) {
       });
       res.end(sseTextReply());
     } else {
-      // ⚠️ 与端脑那道门一致：**401 + 空体**。
+      // ⚠️ 与大脑那道门一致：**401 + 空体**。
       status = 401;
       res.writeHead(401, { 'Content-Length': '0' });
       res.end();

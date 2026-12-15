@@ -11,28 +11,28 @@
  *   · singleton 是 `new EncephalonClient()` ⇒ **实参为空** ⇒ `this.apiKey` 恒 `undefined`；
  *   ⇒ ⇒ 桌面端**从来没有**发出过 `X-Shadow-Key`。
  * ⇒ ⇒ 而闸把那一处判成「⚠️ 只带 shadow（用户没配就 401）」⇒ ⇒ **那是说小了**：
- * ⇒ ⇒ 用户**配不出来**（没有输入入口）⇒ ⇒ 端脑一配 `shadow.api_key` ⇒ **必 401**
+ * ⇒ ⇒ 用户**配不出来**（没有输入入口）⇒ ⇒ 大脑一配 `shadow.api_key` ⇒ **必 401**
  * ⇒ ⇒ 该判**红**。⇒ ⇒ 「上锁的代价」被报小了 ⇒ ⇒ 拍板材料是错的。
  *
  * ⇒ ⇒ 所以闸要多问一句：「**这把钥匙，用户拿得到吗？**」
  * ⇒ ⇒ 三档：`always`（恒有）/ `optional`（能配、但可能没配）/ `never`（配不出来）。
  *
- * ## 三种形态（端脑是同一台，但**客户端拿钥匙的条件不同**）
+ * ## 三种形态（大脑是同一台，但**客户端拿钥匙的条件不同**）
  *
  * | 形态 | 客户端 | shadow key | admin token |
  * |---|---|---|---|
  * | 桌面·Tauri | Tauri + 本机 sidecar | never | always（sidecar 生成并持久化） |
  * | 桌面·web | 浏览器（**没有 sidecar**） | never | optional（用户自己放 localStorage） |
- * | 移动·内嵌 | App + 内嵌端脑 | always（宿主 `ShadowKey.getOrCreate`） | always |
+ * | 移动·内嵌 | App + 内嵌大脑 | always（宿主 `ShadowKey.getOrCreate`） | always |
  *
- * ⚠️ **移动端 ⇄ 外部端脑不算形态** —— 那是**跨机**（判定表 D 类）⇒
- * 不在「本机面上锁」的提问范围里 ⇒ ⇒ 且移动端对外部端脑**明确不带**内嵌那把钥匙
+ * ⚠️ **移动端 ⇄ 外部大脑不算形态** —— 那是**跨机**（判定表 D 类）⇒
+ * 不在「本机面上锁」的提问范围里 ⇒ ⇒ 且移动端对外部大脑**明确不带**内嵌那把钥匙
  * （`encephalon_provider.dart`：`_client.setApiKey(null)`）⇒ 那是**另一种机制**
  * （每台远端一份凭据）⇒ ⇒ **别混进来**（混进来会把代价算成一个不存在的洞）。
  *
  * ## ⚠️ 为什么移动·内嵌的 shadow 是 `always`（哪怕 `.so` 是旧的）
  *
- * 旧 `.so` 时宿主拿不到钥匙 ⇒ 客户端**不带**头 ⇒ **但那台端脑自己也没配 key**
+ * 旧 `.so` 时宿主拿不到钥匙 ⇒ 客户端**不带**头 ⇒ **但那台大脑自己也没配 key**
  * ⇒ ⇒ 它的读门是**敞开**的（`verify_shadow_token`：expected 为空 ⇒ 放行）
  * ⇒ ⇒ 请求照样通。⇒ ⇒ 两种情形都通 ⇒ ⇒ `always`。
  *
@@ -69,7 +69,7 @@ export function desktopShadowReach(clientText, uiTexts) {
     how = '有 setter、也有用户输入入口 ⇒ 用户能配（没配就没有）';
   } else if (hasSetter && !uiEntry) {
     reach = NEVER;
-    how = '**有 setter，但没有用户输入入口** ⇒ 用户配不出来 ⇒ 端脑一配 key 就断';
+    how = '**有 setter，但没有用户输入入口** ⇒ 用户配不出来 ⇒ 大脑一配 key 就断';
   } else {
     reach = NEVER;
     how = 'client 上**连 setter 都没有** ⇒ 这把钥匙发不出去';
@@ -99,7 +99,7 @@ export function desktopAdminReach(adminTokenText, form) {
 }
 
 /**
- * 移动端（内嵌端脑）：两把钥匙拿得到吗？
+ * 移动端（内嵌大脑）：两把钥匙拿得到吗？
  *
  * ⚠️ **生成面在大脑，不在宿主**（2026-11-12 `0cc3489b` 退回「包装」）——
  * 大脑 `encephalon/src/mobile/host.rs` 的 `ensure_secret` 在 start 里
@@ -130,7 +130,7 @@ export function mobileEmbeddedReach(providerText, kotlinText, brainHostText) {
     /HostSecrets\.read/.test(kotlinText) && /ADMIN_TOKEN_FILE/.test(kotlinText);
 
   const shadow = embeddedWired
-    ? { reach: ALWAYS, how: '大脑读或生成（`ensure_secret`）＋宿主读回（`HostSecrets`）⇒ 恒有；旧 `.so` 时端脑自己也没配 key ⇒ 门是敞的 ⇒ 也通' }
+    ? { reach: ALWAYS, how: '大脑读或生成（`ensure_secret`）＋宿主读回（`HostSecrets`）⇒ 恒有；旧 `.so` 时大脑自己也没配 key ⇒ 门是敞的 ⇒ 也通' }
     : { reach: OPTIONAL, how: '内嵌分支的接线**读不到** ⇒ 不能保证恒有' };
   const admin = embeddedWired && brainMints && hostHandsBack
     ? { reach: ALWAYS, how: '大脑读或生成（`ensure_secret` ＋ `ADMIN_TOKEN_FILE`）＋宿主读回（`HostSecrets.read`）＋client 接线 ⇒ 恒有' }

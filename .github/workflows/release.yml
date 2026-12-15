@@ -246,7 +246,7 @@ jobs:
         working-directory: synapse
         run: cargo clippy --manifest-path Cargo.toml --all-targets
 
-      # ⚠️⚠️ **neuron 必须保持「candle-free 可编译」** ⇒ ⇒ 端脑
+      # ⚠️⚠️ **neuron 必须保持「candle-free 可编译」** ⇒ ⇒ 大脑
       #    (encephalon) 与桌面端都用 `default-features = false` 消费它
       #    ⇒ ⇒ 谁把 candle 依赖漏回非可选，这里当场红。
       - name: Neuron candle-free check (router-only consumers)
@@ -609,7 +609,7 @@ jobs:
 
       # ⚠️⚠️ **契约台架** —— 出包那一步（`beforeBuildCommand` ⇒ `pnpm test:api:live`）
       #    要**一张真的脑面**才能跑断言 ⇒ ⇒ 而这个 job **已经**把 encephalon
-      #    等仓检出来了 ⇒ ⇒ 这里把「独立端脑 server」编出来 ⇒ ⇒ 契约闸才不是
+      #    等仓检出来了 ⇒ ⇒ 这里把「独立大脑 server」编出来 ⇒ ⇒ 契约闸才不是
       #    「71 条全 skip」那个假象（跑过但没测）。
       - name: Build the 独立大脑 server（契约台架）
         working-directory: encephalon
@@ -617,7 +617,7 @@ jobs:
 
       # ⚠️ **显式跑一遍**（读数在日志里看得见）—— 打包那一步里**还会**再跑一次
       #    （`beforeBuildCommand`）⇒ ⇒ 这里先跑是为了**看得见**，不是多跑一遍。
-      #    ⚠️ 端脑地址由 `run-api-contract-live.mjs` **自己**起、自己给
+      #    ⚠️ 大脑地址由 `run-api-contract-live.mjs` **自己**起、自己给
       #    （`--port` 挑一个空闲回环口）⇒ ⇒ 不会撞上机器上别人的脑面。
       - name: 契约闸（活的脑面 · 断言真的跑）
         working-directory: shadow/shadow-desktop
@@ -664,19 +664,19 @@ jobs:
         with:
           path: shadow
 
-      # ── 端脑运行时（libencephalon.so）─────────────────────────────────
+      # ── 大脑运行时（libencephalon.so）─────────────────────────────────
       # ⚠️ **为什么这一步以前不存在**（2026-11-17 补）：
       #
       # - `libencephalon.so` **被 .gitignore 排除**（.gitignore:72）⇒ ⇒ CI 的
       #   `actions/checkout` **拿不到它**；
-      # - 而它就是**端脑本体**（端脑面 / A2A / 推理面 / 海马体面都长在它里面）
+      # - 而它就是**大脑本体**（脑面 / A2A / 推理面 / 海马体面都长在它里面）
       #   ⇒ ⇒ **APK 里没有它 ⇒ 装了也不能用**；
       # - 而 Kotlin 侧把 `UnsatisfiedLinkError` **catch 掉** ⇒ ⇒ **失败长得像
       #   成功**（App 起来了、聊天面整个不在、零报错）。
       #
       # ⇒ ⇒ 所以发布链必须**自己编**那份 `.so`（交叉编译 aarch64-linux-android）。
       #
-      # ⚠️ **档位 = mobile-memory**：海马体是**功能必需** ⇒ ⇒ 端脑在手机上**带**
+      # ⚠️ **档位 = mobile-memory**：海马体是**功能必需** ⇒ ⇒ 大脑在手机上**带**
       # 海马体 ⇒ ⇒ `/hippocampus/*` 面随 state 挂上来 ⇒ ⇒ 记忆/任务落在本机。
       #
       # ⚠️ **兄弟仓钉死 commit**（与 desktop job 同一份清单）⇒ ⇒ 同一个 tag 两次
@@ -794,7 +794,7 @@ jobs:
           sdkmanager --list_installed 2>/dev/null | grep -E "ndk;|platform-tools" || true
 
       # ⚠️⚠️ **这一份 .so 必须由 CI 自己编**（`libencephalon.so` **不入 git**）
-      #   ⇒ ⇒ checkout 拿不到 ⇒ ⇒ 发出去的 APK **没有端脑运行时**
+      #   ⇒ ⇒ checkout 拿不到 ⇒ ⇒ 发出去的 APK **没有大脑运行时**
       #   ⇒ ⇒ Kotlin 把 UnsatisfiedLinkError **catch 掉** ⇒ ⇒ App 起得来、
       #   但**没有脑** ⇒ ⇒ **失败长得像成功**。
       #
@@ -870,7 +870,7 @@ jobs:
         #    "Conflicting configuration : 'arm64-v8a,x86_64' in ndk abiFilters
         #    cannot be present when splits abi filters are set"。
         #    而本 app 的 Gradle **自己**钉了 abiFilters（arm64-v8a，
-        #    排掉 armeabi-v7a 与 x86_64 —— 后者是因为端脑运行时只入库存了
+        #    排掉 armeabi-v7a 与 x86_64 —— 后者是因为大脑运行时只入库存了
         #    arm64-v8a 一份，见 shadow-mobile/android/app/build.gradle.kts）
         #    ⇒ ⇒ 不拆包反而**正是它的本意**：
         #    出一个含那个 ABI 的通用 APK。

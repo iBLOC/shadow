@@ -1,5 +1,5 @@
 import { stripComments, matchBrace, matchDelim, skipString, skipCharOrLifetime, makeLineIndex } from './strip-comments.mjs';
-// ⚠️⚠️ **路由→门这一跳走镜像**（`lib/door-policy.mjs`）—— 权威在端脑的
+// ⚠️⚠️ **路由→门这一跳走镜像**（`lib/door-policy.mjs`）—— 权威在大脑的
 // `src/api/door.rs` ＋ `src/api/door_policy.txt`，而镜像本身由
 // `check-door-policy-parity.mjs` 机器对账。
 // ⇒ 闸里**再写一把匹配器** ⇒ ⇒ 「哪条路由归哪扇门」就有两份答案
@@ -320,7 +320,7 @@ export function canPassDoor(code, callText, accepts) {
   if (clientCanHold.length === 0) {
     return {
       ok: false,
-      how: '这道门只认端脑进程内的内部凭据 ⇒ 客户端根本过不了（也不该过）',
+      how: '这道门只认大脑进程内的内部凭据 ⇒ 客户端根本过不了（也不该过）',
     };
   }
   const tried = [];
@@ -350,7 +350,7 @@ export function canPassDoor(code, callText, accepts) {
  *    跟「没问题」长得像（桶不同，但读者一眼看不出）⇒ 「尺子看不见」比「尺子判红」更危险。
  *
  * ⚠️⚠️ **「别的面」这一格必须有桶**：云端 provider（huggingface.co）、
- * peer 机器上的另一台端脑、局域网探活……这些**没有**我们的门 ⇒
+ * peer 机器上的另一台大脑、局域网探活……这些**没有**我们的门 ⇒
  * 若把它们的路径喂进门表，`/v1/* * auto` 那一行会把**别的进程**的调用
  * 也纳进分母 ⇒ ⇒ **假红**（人家那台机器根本没有这道门）。
  * ⇒ 归面发生在判门**之前** ⇒ 「先归面，再判门」的顺序就是牙。
@@ -1783,9 +1783,9 @@ export function scanRustHost(sources, entries) {
         const pattern = rustPathPattern(pathArg);
         const attachText = helper.attaches.map((a) => a.via).join(',') || '无';
         if (p.ranges.some(([a, b]) => m.index >= a && m.index <= b)) {
-          // ⚠️ 测试区里的调用点**不在分母**（它们打的是假端脑），
+          // ⚠️ 测试区里的调用点**不在分母**（它们打的是假大脑），
           // 但照实记录 —— 「分母 17」这个数要有出处。
-          test.push({ rel: p.rel, line, route: helper.chain.method + ' ' + (pattern || '(路径认不出)'), via: attachText, why: '测试区（假端脑）⇒ 不在分母' });
+          test.push({ rel: p.rel, line, route: helper.chain.method + ' ' + (pattern || '(路径认不出)'), via: attachText, why: '测试区（假大脑）⇒ 不在分母' });
           continue;
         }
         // ⚠️ **先归面，再判门**：权威门表里有 `/v1/* * auto` 这样的行，
@@ -1835,7 +1835,7 @@ export function scanRustHost(sources, entries) {
       const line = p.lineOf(fn.start);
       const attachText = attaches.map((a) => a.via).join(',') || '无';
       if (p.ranges.some(([a, b]) => fn.start >= a && fn.start <= b)) {
-        test.push({ rel: p.rel, line, route: chain.method + ' ' + (pattern || '?'), via: attachText, why: '测试区（假端脑）⇒ 不在分母' });
+        test.push({ rel: p.rel, line, route: chain.method + ' ' + (pattern || '?'), via: attachText, why: '测试区（假大脑）⇒ 不在分母' });
         continue;
       }
       const face = rustBaseFace(urlExpr);
@@ -2469,7 +2469,7 @@ export function dartPathOf(expr) {
 /**
  * 「先归面，再判门」 —— Dart 版。
  * 写死**非回环 host** ⇒ 别的面（天气 API／CDN／第三方进程）⇒ 不进分母；
- * 否则这一发打的是**大脑面**（内嵌端脑或局域网上的另一台大脑 —— 同一张面、
+ * 否则这一发打的是**大脑面**（内嵌大脑或局域网上的另一台大脑 —— 同一张面、
  * 同一套门）。
  */
 export function dartFace(expr) {

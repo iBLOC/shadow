@@ -2,7 +2,7 @@
 #
 # ## 它证明什么
 #
-# 端脑的会话**没有标题字段**、**没有删会话的端点** ⇒ ⇒ 「多会话」这条路上一旦
+# 大脑的会话**没有标题字段**、**没有删会话的端点** ⇒ ⇒ 「多会话」这条路上一旦
 # 切失败，最危险的后果是：**用户以为自己在 B，消息却落进 A**（它看起来是成功的
 # ⇒ ⇒ 比「发不出去」严重得多）。
 #
@@ -17,12 +17,12 @@
 #
 # ## 怎么造「切失败」
 #
-# 最干净的办法：**让端脑读不到那条会话** ⇒ ⇒
+# 最干净的办法：**让大脑读不到那条会话** ⇒ ⇒
 # 「从列表点开一条会话」⇒ ⇒ 路由把 ~sessionId~ 交给 ~switchTo()~
 # ⇒ ⇒ 它去 GET /shadow/v1/conversations/{id} ⇒ ⇒ **404** ⇒ ⇒ 切失败。
 #
-# ⚠️ 怎么让列表里出现一条「端脑上读不到的会话」？
-#   ⇒ **在端脑那个 JSON 存储里手写一条 id 不存在的会话**（端脑**没有删会话的
+# ⚠️ 怎么让列表里出现一条「大脑上读不到的会话」？
+#   ⇒ **在大脑那个 JSON 存储里手写一条 id 不存在的会话**（大脑**没有删会话的
 #     端点** ⇒ ⇒ 「删掉一条会话」这件事根本不存在 ⇒ ⇒ 那条「读不到的会话」
 #     **清不掉** ⇒ ⇒ 脚本必须**自己**把它从设备上清掉 ⇒ ⇒ 收尾见 (5)）。
 #   ⇒ ⇒ 只改 App 私有目录里的 files/shadow/conversations.json ⇒ ⇒ **只读+点按**
@@ -30,9 +30,9 @@
 #
 # ## 判据钉在哪
 #
-# **钉在端脑那边**（不是界面自述）：切失败之后尝试发一条消息 ⇒ ⇒
-# 端脑那边**必须**没有多出任何轮次 ⇒ ⇒ 这条判据**抓得到**「消息落进别的会话」。
-# ⇒ ⇒ 且它**自带正控**：同一轮里先发一条**成功**的消息（切成功时）⇒ ⇒ 端脑那边
+# **钉在大脑那边**（不是界面自述）：切失败之后尝试发一条消息 ⇒ ⇒
+# 大脑那边**必须**没有多出任何轮次 ⇒ ⇒ 这条判据**抓得到**「消息落进别的会话」。
+# ⇒ ⇒ 且它**自带正控**：同一轮里先发一条**成功**的消息（切成功时）⇒ ⇒ 大脑那边
 #     **确实**多了一条 ⇒ ⇒ 探测器不是瞎的。
 #
 # 退出码：0 全过 / 1 有红 / 2 什么都没探到。
@@ -54,7 +54,7 @@ $uiLocal = Join-Path $OutDir 'ui-probe.xml'
 function Say($msg) { Write-Output $msg }
 
 if (-not $Tag) { $Tag = 'SF' + [guid]::NewGuid().ToString('N').Substring(0, 6) }
-# 这两条会真的**留在端脑上**（脚本自己播的）⇒ ⇒ 收尾要清。
+# 这两条会真的**留在大脑上**（脚本自己播的）⇒ ⇒ 收尾要清。
 $titleGood = $Tag + ' 正常那条会话'
 $titleBad = $Tag + ' 打不开的那条会话'
 $convGood = 'probe-' + $Tag + '-good'
@@ -70,7 +70,7 @@ if (-not $Serial) {
 }
 Say ('设备：' + $Serial + '　标记：' + $Tag)
 
-# ⚠️ 别让系统把这个 App 冻住（冻结期间端脑端口在 LISTEN 但没人 accept）。
+# ⚠️ 别让系统把这个 App 冻住（冻结期间大脑端口在 LISTEN 但没人 accept）。
 adb -s $Serial shell ('cmd deviceidle whitelist +' + $Package) | Out-Null
 
 # ── 无障碍服务（让 Flutter 建语义树）⇒ 结束时还原 ─────────────────────────
@@ -220,7 +220,7 @@ function Read-Store {
   try { return @(ConvertFrom-Json $raw) } catch { return @() }
 }
 
-# 某条会话现在的**轮次条数**（端脑那边）。
+# 某条会话现在的**轮次条数**（大脑那边）。
 function Conversation-RowCount([string]$id) {
   $r = Probe 'GET' ('/shadow/v1/conversations/' + [uri]::EscapeDataString($id)) $SH $null
   if ($r.Status -ne 200) { return -1 }
@@ -231,17 +231,17 @@ function Conversation-RowCount([string]$id) {
   } catch { return -1 }
 }
 
-# ── (0) 启动 App、取端脑端口、取钥匙 ─────────────────────────────────────
+# ── (0) 启动 App、取大脑端口、取钥匙 ─────────────────────────────────────
 Say ''
-Say '(0) 启动 App ⇒ 取端脑面端口'
+Say '(0) 启动 App ⇒ 取脑面端口'
 $agentPort = Start-App
 if (-not $agentPort) {
-  Say '没读到端脑面端口 ⇒ 什么都没探到。'
+  Say '没读到脑面端口 ⇒ 什么都没探到。'
   Restore-A11y
   exit 2
 }
 $null = Forward-Port $agentPort
-Say ('   端脑面端口：' + $agentPort + ' ⇒ ' + $script:base)
+Say ('   脑面端口：' + $agentPort + ' ⇒ ' + $script:base)
 
 $shadowKey = (adb -s $Serial shell ('run-as ' + $Package + ' cat files/shadow.key') 2>$null | Out-String).Trim()
 if (-not $shadowKey) {
@@ -261,12 +261,12 @@ $seed = Seed-Conversation $convGood 'temporal' @(
 Check '播种正常会话' ($seed.Status -eq 200) ('HTTP ' + $seed.Status + ' body=' + $seed.Body)
 if ($seed.Status -ne 200) { Restore-A11y; exit 2 }
 
-# ── (2) 在端脑存储里**手写**一条「端脑上读不到」的会话 ─────────────────────
-# ⚠️ 端脑的会话存储就是这个 JSON ⇒ ⇒ 手写一条 id = convBad 的记录 ⇒ ⇒
-#    端脑**内存/落盘**里没有它 ⇒ ⇒ GET /shadow/v1/conversations/{convBad}
+# ── (2) 在大脑存储里**手写**一条「大脑上读不到」的会话 ─────────────────────
+# ⚠️ 大脑的会话存储就是这个 JSON ⇒ ⇒ 手写一条 id = convBad 的记录 ⇒ ⇒
+#    大脑**内存/落盘**里没有它 ⇒ ⇒ GET /shadow/v1/conversations/{convBad}
 #    ⇒ ⇒ 404 ⇒ ⇒ 「切这条会话」必然失败 ⇒ ⇒ 闸门必然被触发。
 Say ''
-Say '(2) 在端脑存储里手写一条「读不到的会话」（⇒ 点它必然切失败）'
+Say '(2) 在大脑存储里手写一条「读不到的会话」（⇒ 点它必然切失败）'
 $store = Read-Store
 $ghost = [pscustomobject]@{
   id = $convBad
@@ -277,11 +277,11 @@ $ghost = [pscustomobject]@{
 }
 $newStore = @($store) + @($ghost)
 Write-Store $newStore
-Say ('   端脑存储里现在有 ' + (Read-Store).Count + ' 条（含手写的那条）')
+Say ('   大脑存储里现在有 ' + (Read-Store).Count + ' 条（含手写的那条）')
 
-# ⚠️ **正控**：这条「读不到的会话」在端脑那边**真的读不到** ⇒ ⇒ 探测器不是瞎的。
+# ⚠️ **正控**：这条「读不到的会话」在大脑那边**真的读不到** ⇒ ⇒ 探测器不是瞎的。
 $ghostProbe = Probe 'GET' ('/shadow/v1/conversations/' + [uri]::EscapeDataString($convBad)) $SH $null
-Check '手写的那条会话在端脑那边真的读不到（正控）' ($ghostProbe.Status -eq 404) ('HTTP ' + $ghostProbe.Status + '（期望 404）')
+Check '手写的那条会话在大脑那边真的读不到（正控）' ($ghostProbe.Status -eq 404) ('HTTP ' + $ghostProbe.Status + '（期望 404）')
 
 # ── (3) 进会话管理页 ⇒ ⇒ 列表里那条「打不开的会话」必须**看得见** ──────────
 Say ''
@@ -310,7 +310,7 @@ if (-not $hitBad) {
 Say ''
 Say '(4) 点那条「打不开的会话」⇒ ⇒ 切失败'
 $rowsBefore = Conversation-RowCount $convGood
-Say ('   正常那条会话在端脑那边的轮次数（之前）：' + $rowsBefore)
+Say ('   正常那条会话在大脑那边的轮次数（之前）：' + $rowsBefore)
 try {
   $null = TapText $titleBad
 } catch {
@@ -333,13 +333,13 @@ if (-not $stillOld -and -not $showsNew) {
   Check '切失败后界面显示的**仍是旧那条**（不是新那条）' ([bool]$stillOld -and -not $showsNew) ('旧那条=' + [bool]$stillOld + ' 新那条=' + [bool]$showsNew)
 }
 
-# ── (5) 试着发一条消息 ⇒ ⇒ 端脑那边**必须没有**多出轮次 ────────────────
+# ── (5) 试着发一条消息 ⇒ ⇒ 大脑那边**必须没有**多出轮次 ────────────────
 Say ''
-Say '(5) 切失败后试着发一条消息 ⇒ ⇒ 端脑那边不许多出任何轮次'
+Say '(5) 切失败后试着发一条消息 ⇒ ⇒ 大脑那边不许多出任何轮次'
 # ⚠️ 输入框被禁用 ⇒ ⇒ **点不动** ⇒ ⇒ 点不到就点不到 ⇒ ⇒ 「没发出去」本身就是证据。
-#    但更强的判据是**端脑那边**：不管 UI 怎么点，**端脑那边必须没多**。
+#    但更强的判据是**大脑那边**：不管 UI 怎么点，**大脑那边必须没多**。
 $rowsAfter = Conversation-RowCount $convGood
-Say ('   正常那条会话在端脑那边的轮次数（之后）：' + $rowsAfter)
+Say ('   正常那条会话在大脑那边的轮次数（之后）：' + $rowsAfter)
 
 # 先看输入框在不在、能不能输入（被禁用 ⇒ ⇒ 找不到可编辑的输入框）。
 $editable = @()
@@ -356,7 +356,7 @@ if ($editable.Count -eq 0) {
   Check '切失败后输入框**被禁用**（发不出去）' (-not $inputEnabled) ('找到 ' + $editable.Count + ' 个输入框；enabled=' + ($editable | ForEach-Object { $_.enabled } -join ','))
 }
 
-# ⚠️ 判据钉在**端脑那边**：发消息这一发，**任何一条**会话的轮次数都不许变。
+# ⚠️ 判据钉在**大脑那边**：发消息这一发，**任何一条**会话的轮次数都不许变。
 #    （旧行为：消息会落进「当前那条」⇒ ⇒ 轮次数 +1 ⇒ ⇒ 这条会红。）
 $allRows = @{}
 $list = Probe 'GET' '/shadow/v1/conversations' $SH $null
@@ -369,12 +369,12 @@ if ($list.Status -eq 200) {
     }
   } catch { }
 }
-Say ('   端脑那边每条会话的轮次数：' + (($allRows.Keys | ForEach-Object { $_ + '=' + $allRows[$_] }) -join ', '))
+Say ('   大脑那边每条会话的轮次数：' + (($allRows.Keys | ForEach-Object { $_ + '=' + $allRows[$_] }) -join ', '))
 $changed = @($allRows.Keys | Where-Object { $allRows[$_] -ne $rowsBefore -and $_ -eq $convGood })
 if ($allRows.Count -eq 0) {
-  Note '切失败后端脑那边没有多出轮次' '会话列表读不出来 ⇒ 判不了'
+  Note '切失败后大脑那边没有多出轮次' '会话列表读不出来 ⇒ 判不了'
 } else {
-  Check '切失败后端脑那边**没有**多出轮次（消息没落进任何会话）' ($rowsAfter -eq $rowsBefore) ('正常那条：之前 ' + $rowsBefore + ' 之后 ' + $rowsAfter)
+  Check '切失败后大脑那边**没有**多出轮次（消息没落进任何会话）' ($rowsAfter -eq $rowsBefore) ('正常那条：之前 ' + $rowsBefore + ' 之后 ' + $rowsAfter)
 }
 
 # ── (6) 收尾：把自己播的会话从设备上清掉 ───────────────────────────────

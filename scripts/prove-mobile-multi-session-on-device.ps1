@@ -4,15 +4,15 @@
 #   1. 同一个叶区上的两条会话，在列表里**长得不一样** —— 标题取「用户自己说的
 #      第一句话」，不是叶区名（叶区名挪到副标签了）。
 #      ⇒ 旧行为：两条都显示叶区名 ⇒ ⇒ **分不出哪条是哪条**。
-#   2. 消息数**不含**端脑存的那条「人设」轮次（它存成第一条 agent 轮次）。
+#   2. 消息数**不含**大脑存的那条「人设」轮次（它存成第一条 agent 轮次）。
 #   3. 点开一条会话 ⇒ 对话页顶部那行「当前会话」显示的**就是那一条**
 #      ⇒ ⇒ 切会话真的切了（旧行为：看到的还是当前那条）。
 #   4. 从对话页**退回**列表 ⇒ 列表**重新拉过** ⇒ 新建的会话立刻出现、且排在最前。
 #      ⇒ ⇒ 这条量的是「列表不会停在旧值」。
 #      ⇒ ⇒ 排序判据是「**UI 顺序 == 服务端顺序**」（拿服务端给的顺序当基准，
 #         不猜「谁该最前」）⇒ ⇒ 顺带量到服务端自己是不是真按 updated_at 倒序。
-#   5. 点「新对话」⇒ ⇒ 端脑那边**不多**一条会话（草稿不造垃圾）—— 端脑**没有删
-#      会话的端点** ⇒ ⇒ 「新对话」若在端脑建一条空会话 ⇒ ⇒ 空会话还**落盘**
+#   5. 点「新对话」⇒ ⇒ 大脑那边**不多**一条会话（草稿不造垃圾）—— 大脑**没有删
+#      会话的端点** ⇒ ⇒ 「新对话」若在大脑建一条空会话 ⇒ ⇒ 空会话还**落盘**
 #      ⇒ ⇒ **永久留在列表里、删不掉** ⇒ ⇒ 列表被自己的垃圾填满。
 #
 # ⚠️ 为什么用「导入会话」端点播种：POST /shadow/v1/conversations/{id}/import
@@ -23,7 +23,7 @@
 #    ⚠️ 定位到的坐标要**拆成两个参数**传给 input tap —— 写成 '540,1800'
 #    会被 PowerShell 去掉逗号 ⇒ ⇒ 5401800 ⇒ 点到屏幕外 ⇒ **不报错、什么也没发生**。
 #
-# ⚠️ 收尾：脚本会**把自己播的会话从设备上清掉** —— 端脑**没有删会话的端点**
+# ⚠️ 收尾：脚本会**把自己播的会话从设备上清掉** —— 大脑**没有删会话的端点**
 #    ⇒ ⇒ 只能改 App 私有目录里那个 conversations.json ⇒ ⇒ 停 App 之后重写它。
 #
 # 退出码：0 全过 / 1 有红 / 2 什么都没探到。
@@ -62,7 +62,7 @@ if (-not $Serial) {
 }
 Say ('设备：' + $Serial + '　标记：' + $Tag)
 
-# ⚠️ 别让系统把这个 App 冻住（冻结期间端脑端口在 LISTEN 但没人 accept）。
+# ⚠️ 别让系统把这个 App 冻住（冻结期间大脑端口在 LISTEN 但没人 accept）。
 adb -s $Serial shell ('cmd deviceidle whitelist +' + $Package) | Out-Null
 
 # ── 无障碍服务（让 Flutter 建语义树）⇒ 结束时还原 ─────────────────────────
@@ -85,7 +85,7 @@ function Start-App {
   adb -s $Serial shell am force-stop $Package | Out-Null
   Start-Sleep -Seconds 2
   adb -s $Serial logcat -c
-  # ⚠️ 屏幕必须醒着：锁屏时 MIUI 会冻结后台进程 ⇒ 端脑端口在但没人 accept。
+  # ⚠️ 屏幕必须醒着：锁屏时 MIUI 会冻结后台进程 ⇒ 大脑端口在但没人 accept。
   adb -s $Serial shell input keyevent KEYCODE_WAKEUP | Out-Null
   adb -s $Serial shell am start -n ($Package + '/' + $Activity) | Out-Null
   for ($i = 0; $i -lt 60; $i++) {
@@ -264,12 +264,12 @@ function FindNumberNear([string]$titleText) {
   return $best
 }
 
-# ── (0) 启动 App、取端脑端口、取钥匙 ─────────────────────────────────────
+# ── (0) 启动 App、取大脑端口、取钥匙 ─────────────────────────────────────
 Say ''
-Say '(0) 启动 App ⇒ 取端脑面端口'
+Say '(0) 启动 App ⇒ 取脑面端口'
 $agentPort = Start-App
 if (-not $agentPort) {
-  Say '没读到端脑面端口 ⇒ 什么都没探到。'
+  Say '没读到脑面端口 ⇒ 什么都没探到。'
   if ($a11yBefore) {
     adb -s $Serial shell settings put secure enabled_accessibility_services $a11yBefore | Out-Null
   } else {
@@ -278,7 +278,7 @@ if (-not $agentPort) {
   exit 2
 }
 $null = Forward-Port $agentPort
-Say ('   端脑面端口：' + $agentPort + ' ⇒ ' + $script:base)
+Say ('   脑面端口：' + $agentPort + ' ⇒ ' + $script:base)
 
 $shadowKey = (adb -s $Serial shell ('run-as ' + $Package + ' cat files/shadow.key') 2>$null | Out-String).Trim()
 if (-not $shadowKey) {
@@ -288,7 +288,7 @@ if (-not $shadowKey) {
 $SH = @('X-Shadow-Key: ' + $shadowKey)
 
 $list = Probe 'GET' '/shadow/v1/conversations' $SH $null
-Check '端脑会话面可读' ($list.Status -eq 200) ('HTTP ' + $list.Status)
+Check '大脑会话面可读' ($list.Status -eq 200) ('HTTP ' + $list.Status)
 if ($list.Status -ne 200) { exit 2 }
 
 # ── (1) 播种两条同叶区、但第一句话不同的会话 ────────────────────────────
@@ -360,7 +360,7 @@ Say '(6) 建一条新会话 ⇒ 退回列表 ⇒ 它必须立刻出现（列表�
 $seedC = Seed-Conversation $convC 'temporal' @(
   @{ role = 'user'; text = $titleC; timestamp = $now }
 )
-Check '在端脑上建会话 C' ($seedC.Status -eq 200) ('HTTP ' + $seedC.Status)
+Check '在大脑上建会话 C' ($seedC.Status -eq 200) ('HTTP ' + $seedC.Status)
 try {
   $null = TapText '返回'
 } catch {
@@ -421,11 +421,11 @@ if ($serverOk) {
   Note '我们这三条里最新的一条排在最前' '服务端顺序读不出来 ⇒ 判不了'
 }
 
-# ── (7) 点「新对话」⇒ ⇒ 端脑那边**不许**多一条会话（草稿不造垃圾）──────────
+# ── (7) 点「新对话」⇒ ⇒ 大脑那边**不许**多一条会话（草稿不造垃圾）──────────
 Say ''
-Say '(7) 点「新对话」⇒ ⇒ 端脑那边不许多一条会话（草稿不造垃圾）'
-# ⚠️ 判据钉在**端脑那边**（不是界面）：前后各 GET 一次会话列表 ⇒ ⇒ 比 **id 集合**
-#    是否**逐字相同** ⇒ ⇒ 「点新对话 ⇒ 端脑多了一条空会话」这种失败**抓得到**。
+Say '(7) 点「新对话」⇒ ⇒ 大脑那边不许多一条会话（草稿不造垃圾）'
+# ⚠️ 判据钉在**大脑那边**（不是界面）：前后各 GET 一次会话列表 ⇒ ⇒ 比 **id 集合**
+#    是否**逐字相同** ⇒ ⇒ 「点新对话 ⇒ 大脑多了一条空会话」这种失败**抓得到**。
 #    ⇒ ⇒ 且这份列表响应里**看得见**我们播的 A/B/C ⇒ ⇒ 探测器**不是瞎的**（正控自带）。
 $script:extraIds = @()
 $idsBefore = @()
@@ -435,10 +435,10 @@ if ($before.Status -eq 200) {
     foreach ($c in @(ConvertFrom-Json $before.Body)) { $idsBefore += [string]$c.id }
   } catch { }
 }
-Say ('   点之前端脑那边有 ' + $idsBefore.Count + ' 条')
+Say ('   点之前大脑那边有 ' + $idsBefore.Count + ' 条')
 $newChat = FindByText '新对话'
 if (-not $newChat) {
-  Note '点「新对话」⇒ 端脑那边不多一条会话' '语义树里找不到「新对话」按钮 ⇒ 判不了'
+  Note '点「新对话」⇒ 大脑那边不多一条会话' '语义树里找不到「新对话」按钮 ⇒ 判不了'
 } else {
   Say ('  ▸ 点「新对话」@ ' + $newChat.X + ',' + $newChat.Y)
   adb -s $Serial shell input tap $newChat.X $newChat.Y | Out-Null
@@ -451,10 +451,10 @@ if (-not $newChat) {
     } catch { }
   }
   $added = @($idsAfter | Where-Object { $idsBefore -notcontains $_ })
-  Say ('   点之后端脑那边有 ' + $idsAfter.Count + ' 条；新增：' + $(if ($added.Count) { $added -join ', ' } else { '（无）' }))
-  Check '点「新对话」⇒ 端脑那边**没有**多一条会话（草稿不造垃圾）' ($added.Count -eq 0) ('端脑那边多出了：' + ($added -join ', '))
+  Say ('   点之后大脑那边有 ' + $idsAfter.Count + ' 条；新增：' + $(if ($added.Count) { $added -join ', ' } else { '（无）' }))
+  Check '点「新对话」⇒ 大脑那边**没有**多一条会话（草稿不造垃圾）' ($added.Count -eq 0) ('大脑那边多出了：' + ($added -join ', '))
   # ⚠️ 收尾要用上：万一**旧行为**多建了一条 ⇒ ⇒ 它**不在** $mine 里 ⇒ ⇒ 得一起删掉，
-  #    否则**留在共享设备上**（端脑又没有删会话的端点 ⇒ ⇒ 删不掉）。
+  #    否则**留在共享设备上**（大脑又没有删会话的端点 ⇒ ⇒ 删不掉）。
   $script:extraIds = $added
 }
 

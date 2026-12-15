@@ -74,7 +74,7 @@ const REPO = resolve(HERE, '..');
  */
 export const KNOWN_DEBT = [
   // ✅ **已销账（2026-12-03）**：`src/api/providers.rs` 那条 `file`
-  //    ⇒ ⇒ 端脑把供应商表落盘那份改成「**引用式**」（盘上只留引用，
+  //    ⇒ ⇒ 大脑把供应商表落盘那份改成「**引用式**」（盘上只留引用，
   //    读面只给掩码 `MASKED_API_KEY`，落盘**不再有明文**）⇒ ⇒ 命中归零
   //    ⇒ ⇒ ⇒ **这条债真的还掉了**（不是「探测器报得少了」⇒ ⇒ 实测
   //    `api_key: p.api_key.as_ref().map(|_| MASKED_API_KEY.to_string())`
@@ -83,9 +83,9 @@ export const KNOWN_DEBT = [
   //    盘上只留引用 ⇒ ⇒ 正是当初写这条债时定的治法 ⇒ ⇒ 债按原计划还掉了。
   //    ⇒ ⇒ （下面 `src/config_center/store.rs` 那条**仍是真的** ⇒ ⇒ 不许顺手动它。）
   // ✅ **已销账（2026-11-03）**：`src/api/llm_configure.rs` 那条 `file`
-  //    ⇒ ⇒ 端脑把落盘那份改成「**不含任何材料**的记录」（材料进密钥仓库，
+  //    ⇒ ⇒ 大脑把落盘那份改成「**不含任何材料**的记录」（材料进密钥仓库，
   //    盘上只留一个引用）⇒ ⇒ 命中归零 ⇒ ⇒ ⇒ **这条债真的还掉了**
-  //    ⇒ ⇒ （不是「探测器报得少了」⇒ ⇒ 端脑那条 `file` 命中确实没了）。
+  //    ⇒ ⇒ （不是「探测器报得少了」⇒ ⇒ 大脑那条 `file` 命中确实没了）。
   //    ⇒ ⇒ 顺带发现：那份文件**从来没有人读**（全工作区 grep 过）⇒ ⇒
   //    ⇒ ⇒ 里面的明文一直是**纯粹的泄漏** ⇒ ⇒ 现在那份记录只剩「配置成什么样」。
   {
@@ -227,8 +227,8 @@ export const KNOWN_DEBT = [
     onStale: '⚠️ 这条是**真债**（admin token ＋ shadow key 明文落进 app 私有目录的 JSON）⇒ ⇒ 它登记为**盲区**只表示「探测器追不到」，**不表示债还了** ⇒ ⇒ 若它变 stale（探测器追不到）⇒ ⇒ 请**读源码**确认 `_saveConfig()` 里那两行明文写盘还在不在 ⇒ ⇒ 只有「搬进钥匙环」或「只落引用」才算还 ⇒ ⇒ **不许**因为「闸不再报它」就当它不存在（那正是「把形状改成看不见」）',
   },
   // ---- synapse（2026-11-03 补进覆盖面）-------------------------------
-  // ⚠️⚠️ **为什么补它**：端脑的 `Cargo.toml` 里是 `synapse = { path = "../synapse" }`
-  // ⇒ ⇒ **它被编译进端脑** ⇒ ⇒ 而闸只扫 `encephalon/src` ⇒ ⇒
+  // ⚠️⚠️ **为什么补它**：大脑的 `Cargo.toml` 里是 `synapse = { path = "../synapse" }`
+  // ⇒ ⇒ **它被编译进大脑** ⇒ ⇒ 而闸只扫 `encephalon/src` ⇒ ⇒
   // ⇒ ⇒ **它那两套 provider 存储**（明文 / 加密）**一个都看不见** ⇒ ⇒
   // ⇒ ⇒ 这跟「库仓 ≠ 宿主仓」是**同一个病**：**编译进去的仓也要扫**。
   {
@@ -237,7 +237,7 @@ export const KNOWN_DEBT = [
     kind: 'file',
     count: 1,
     why: '**明文**那套 FileStore 把整份 ProviderConfig（含 api_key）写盘',
-    when: 'P2（改成引用式 / 或者干脆删掉这套明文存储）—— ⚠️ 2026-11-03 实测：端脑今天用 `ProviderManager::builder()` ⇒ ⇒ 默认是 **InMemoryStore** ⇒ ⇒ **这条今天没有活路径**；但它是**公开 API**，谁调谁中招',
+    when: 'P2（改成引用式 / 或者干脆删掉这套明文存储）—— ⚠️ 2026-11-03 实测：大脑今天用 `ProviderManager::builder()` ⇒ ⇒ 默认是 **InMemoryStore** ⇒ ⇒ **这条今天没有活路径**；但它是**公开 API**，谁调谁中招',
   },
   {
     repo: 'synapse',
@@ -273,13 +273,13 @@ export const KNOWN_DEBT = [
 /**
  * 扫描的根。
  *
- * ⚠️⚠️ **「端脑」不止一个仓**（2026-11-03 补）：端脑在 2026-10 的重构后
+ * ⚠️⚠️ **「大脑」不止一个仓**（2026-11-03 补）：大脑在 2026-10 的重构后
  * 变成了 **pure library**（`dc53fcb refactor: pure library — standalone binary
  * removed, boot moves to encephalon`）⇒ ⇒ **真正把它跑起来的是 `encephalon`**
  * （那里 spawn 了广播循环、递了 admin token）⇒ ⇒ 只扫 `encephalon/src`
  * ＝ **只扫了库，没扫宿主** ⇒ ⇒ 宿主里的落盘点一个都看不见。
  *
- * ⇒ ⇒ 现在扫 **5 个仓**：端脑库 + 端脑宿主 + 前额叶 + 桌面端 + 移动端。
+ * ⇒ ⇒ 现在扫 **5 个仓**：大脑库 + 大脑宿主 + 前额叶 + 桌面端 + 移动端。
  * ⚠️ 这三个新仓在 2026-11-03 加入时实测**零命中** ⇒ ⇒ 覆盖面扩大而**不引入假红**。
  */
 export function scanRoots(sourceArg, extraRoots = []) {
@@ -302,7 +302,7 @@ export function scanRoots(sourceArg, extraRoots = []) {
     { repo: 'encephalon', root: encephalon, sub: 'src' },
     // ⚠️ 前额叶：叶区侧的那一半（它自己也有存储面）。
     { repo: 'prefrontal', root: sibling('prefrontal'), sub: 'src' },
-    // ⚠️⚠️ **synapse 是被编译进端脑的那一个**（`synapse = { path = "../synapse" }`）
+    // ⚠️⚠️ **synapse 是被编译进大脑的那一个**（`synapse = { path = "../synapse" }`）
     //    ⇒ ⇒ 它那两套 provider 存储（明文 / 加密）也必须进覆盖面
     //    ⇒ ⇒ 否则「编译进去的仓」就是**扫不到的洞**。
     { repo: 'synapse', root: sibling('synapse'), sub: 'src' },

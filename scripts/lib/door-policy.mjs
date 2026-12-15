@@ -1,5 +1,5 @@
 /**
- * ⚠️⚠️ **门型的「JS 镜像」—— 权威在端脑的 `src/api/door.rs`**
+ * ⚠️⚠️ **门型的「JS 镜像」—— 权威在大脑的 `src/api/door.rs`**
  *
  * 这个文件是 Rust 那份实现的**逐条镜像**（解析 / 路径匹配 / 谁更具体 / 怎么派生）：
  * `src/api/door.rs` 的 `PolicyEntry::parse` / `matches_path` /
@@ -13,7 +13,7 @@
  *
  * ⇒ ⇒ **两边各写一份是刻意的**（一份运行、份判）⇒ ⇒ 但**一致性必须机器判**。
  *
- * ⚠️ **改这份镜像之前先想清楚**：改坏了 ⇒ ⇒ 端脑的闸（check-door-policy.mjs）
+ * ⚠️ **改这份镜像之前先想清楚**：改坏了 ⇒ ⇒ 大脑的闸（check-door-policy.mjs）
  * 与跨语言一致性闸**一起红** ⇒ ⇒ 那正是它们该做的。
  */
 
@@ -76,7 +76,7 @@ export function matchesPath(e, segs) {
   return e.segments.every((p, i) => p === '*' || p === segs[i]);
 }
 
-/** 与端脑 src/api/door.rs 的 more_specific **逐条对齐**。 */
+/** 与大脑 src/api/door.rs 的 more_specific **逐条对齐**。 */
 export function moreSpecific(c, cur) {
   const cl = c.segments.filter((s) => s !== '*').length;
   const rl = cur.segments.filter((s) => s !== '*').length;

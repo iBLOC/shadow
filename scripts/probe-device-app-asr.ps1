@@ -7,17 +7,17 @@
 #   **App 自己那条路**（不是独立探针）：
 #   Kotlin `PcmAudioRecorder.kt`（**AudioRecord**）→ PCM 16 kHz／单声道／PCM16
 #   → Dart `AsrEngine.pcmToWav`（**44 字节 RIFF 头**）→ base64
-#   → `POST /api/encephalon/voice/transcribe` → **端脑** → **neuron** → 文本
+#   → `POST /api/encephalon/voice/transcribe` → **大脑** → **neuron** → 文本
 #
 #   ⇒ ⇒ 与上一刀的 AAudio 独立探针**不是同一条** ⇒ ⇒ 这一格补的是
 #   「**App 自己那条代码路径**」到底通不通。
 #
 # ## 四段（每一段都留证据）
 #
-#   A **App 那一跳（默认腿）** —— 不带 model ⇒ ⇒ 走端脑自己选的那条腿。
+#   A **App 那一跳（默认腿）** —— 不带 model ⇒ ⇒ 走大脑自己选的那条腿。
 #   B **App 那一跳（显式 llamacpp 腿）** —— `--es model qwen3-asr-0.6b`。
 #   C **同一段音频、两个引擎** —— 从设备拉回那段 WAV ⇒ ⇒ 主机上打两次
-#     端脑（一次 sherpa 腿、一次 llamacpp 腿）⇒ ⇒ 录的是「引擎的差别」。
+#     大脑（一次 sherpa 腿、一次 llamacpp 腿）⇒ ⇒ 录的是「引擎的差别」。
 #   D **与上游 transformers 逐字对照** —— 同一段 WAV ⇒ ⇒ 主机上游 oracle
 #     （Qwen3-ASR-0.6B）⇒ ⇒ 与真机 llamacpp 腿**词级逐字**比。
 #
@@ -52,7 +52,7 @@ param(
   [switch]$SkipHostLegs,
   [switch]$Strict,
   # ⚠️ **不放声源** ⇒ ⇒ 那一轮录的是环境音（真机上房间里没人说话 ⇒ ⇒ 录到静音）
-  # ⇒ ⇒ 用来做**负控**（端脑仍回 200 ＋ 非空文本 ⇒ ⇒ 「有文本」不是成功判据）。
+  # ⇒ ⇒ 用来做**负控**（大脑仍回 200 ＋ 非空文本 ⇒ ⇒ 「有文本」不是成功判据）。
   [switch]$NoPlay
 )
 
@@ -173,12 +173,12 @@ function Compare-Words([string]$a, [string]$b) {
 }
 
 # ============================================================================
-# 前提：**扬声器得是响的**（不然录到的是静音 ⇒ ⇒ 端脑仍回 200 ＋ 非空文本）
+# 前提：**扬声器得是响的**（不然录到的是静音 ⇒ ⇒ 大脑仍回 200 ＋ 非空文本）
 # ============================================================================
 # ⚠️ **为什么这一段必须自带**（2026-12-08 实测踩到）：
 #   真机上设备开着**扰音**（`zen_mode=1`）⇒ ⇒ `dumpsys audio` 里
 #   `STREAM_MUSIC: Muted: true` ⇒ ⇒ **扬声器根本没出声** ⇒ ⇒ 麦克风录到的
-#   是静音 ⇒ ⇒ 而端脑照样回 **200 ＋ 非空文本**（「嗯。」）⇒ ⇒
+#   是静音 ⇒ ⇒ 而大脑照样回 **200 ＋ 非空文本**（「嗯。」）⇒ ⇒
 #   ⇒ ⇒ **失败长得像成功** ⇒ ⇒ 不检查这一格，脚本会「绿着交一份静音读数」。
 #   ⇒ ⇒ 这里**自己查、自己开、并如实说改了设备的什么**。
 $audioState = (& adb -s $Device shell dumpsys audio 2>$null) -join "`n"
@@ -212,8 +212,8 @@ for ($i = 0; $i -lt 30; $i++) {
   if ($m -and $m.ToString() -match 'port (\d+)') { $port = [int]$Matches[1]; break };
   Start-Sleep -Seconds 2;
 }
-if ($port -le 0) { Fail '端脑面端口没起来（logcat 里没有 Encephalon started on port）⇒ ⇒ 这一格判不了' };
-Write-Host "端脑面 : $port" -ForegroundColor Cyan;
+if ($port -le 0) { Fail '脑面端口没起来（logcat 里没有 Encephalon started on port）⇒ ⇒ 这一格判不了' };
+Write-Host "脑面 : $port" -ForegroundColor Cyan;
 Start-Sleep -Seconds 12;
 
 # ============================================================================
@@ -233,7 +233,7 @@ if (-not $legA.ok -and -not $legB.ok) {
 }
 
 # ============================================================================
-# C 段 —— 同一段音频、两个引擎（主机侧打端脑）
+# C 段 —— 同一段音频、两个引擎（主机侧打大脑）
 # ============================================================================
 $sameAudio = '';
 if ($legB.ok -and $legB.wav) { $sameAudio = Pull-Wav $legB.wav };

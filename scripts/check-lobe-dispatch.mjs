@@ -13,7 +13,7 @@
  *   · **定时任务可以指到叶区**：`ScheduledTask.target_peer`（＋ `skill` /
  *     `user_id`）⇒ runner 真发 A2A；`RepeatSpec::EverySeconds` ＋ 自适应
  *     节拍（有秒级任务时 runner 收紧到 1s）⇒ 监控类节拍有了落点；
- *   · **端脑直发 seam**：`dispatch_to_skill`（按 skill 找叶区 ＋ 两处改写
+ *   · **大脑直发 seam**：`dispatch_to_skill`（按 skill 找叶区 ＋ 两处改写
  *     ＋ 真发）—— 「数据类 ⇒ 顶叶」与「视觉一次性 ⇒ 枕叶」都是它上面的
  *     薄皮 ⇒ ⇒ 不许复制路由。
  *
@@ -27,7 +27,7 @@
  *   L2 定时任务面：target_peer/skill/user_id ＋ EverySeconds ＋ 入库 ＋ 秒级判定
  *   L3 runner 面：秒级节拍 ＋ peer 分支 ＋ 真发 `delegate_to_peer_with`
  *   L4 创建时就说真话：永不触发的 spec 当场拒（不许「静默永不跑」）
- *   L5 端脑 seam：一个 `dispatch_to_skill` ＋ 两个薄皮（数据类/视觉）
+ *   L5 大脑 seam：一个 `dispatch_to_skill` ＋ 两个薄皮（数据类/视觉）
  *   L6 **负控**：直发面里**不许写死叶区地址**（按注册表找，不许写死端口）
  *   L7 **负控**：「感知叶区不做主」契约**还在**（perception.rs 的那句）
  *   L8 **负控**：VisualQA 的「路由还没接上」告示牌**退场**（不许倒退回去）
@@ -184,7 +184,7 @@ export function evaluate(sources) {
     }
   }
 
-  // L5 —— 端脑 seam（一条 seam ＋ 两个薄皮，不许复制路由）
+  // L5 —— 大脑 seam（一条 seam ＋ 两个薄皮，不许复制路由）
   {
     const missing = requireAll(telLobes, [
       'async fn dispatch_to_skill(',
@@ -270,7 +270,7 @@ export function evaluate(sources) {
 
   // L10 —— 帧的线上契约（Data part 上线 ＋ 枕叶从 parts 解）
   {
-    // ❶ 端脑客户端：Data part 必须**上线**（以前落到 `_ => None` 被丢掉）。
+    // ❶ 大脑客户端：Data part 必须**上线**（以前落到 `_ => None` 被丢掉）。
     //
     // ⚠️⚠️ **为什么不能只判词元「Data part 那几行在不在」**（自检逮到的
     //    「尺子自己钝了」）：变异把 Data 臂改成 `=> None`、后面再补一段
@@ -320,13 +320,13 @@ export function evaluate(sources) {
     ]);
     if (missingParts.length > 0) {
       add('L10', 'occipital/src/main.rs',
-        '枕叶不会从 parts 里解帧（缺：' + missingParts.join('、') + '）⇒ ⇒ 端脑真发来的那种形状解不出来 ⇒ ⇒ 枕叶永远报「bad frame payload」');
+        '枕叶不会从 parts 里解帧（缺：' + missingParts.join('、') + '）⇒ ⇒ 大脑真发来的那种形状解不出来 ⇒ ⇒ 枕叶永远报「bad frame payload」');
     }
   }
 
   // L11 —— 客户端工具面的信封（官方 fixed schema）
   {
-    // ❶ 端脑：回传里的面要画成 activity（接线）＋ 信封不许进模型上下文。
+    // ❶ 大脑：回传里的面要画成 activity（接线）＋ 信封不许进模型上下文。
     const aguiImpl = stripComments(telAgui.split('#[cfg(test)]')[0]);
     const missingTel = requireAll(telAgui, [
       'fn a2ui_activity_from_tool_result(',
@@ -335,9 +335,9 @@ export function evaluate(sources) {
     ]);
     if (missingTel.length > 0) {
       add('L11', 'encephalon/src/api/shadow/agui.rs',
-        '端脑这一侧不在了（缺：' + missingTel.join('、') + '）⇒ ⇒ 客户端回传里的面画不出来（官方 fixed schema 的解码与剥离）');
+        '大脑这一侧不在了（缺：' + missingTel.join('、') + '）⇒ ⇒ 客户端回传里的面画不出来（官方 fixed schema 的解码与剥离）');
     }
-    // ⚠️ **接线那一格要钉「动作」不是「词元」**（端脑那条判据被真变异
+    // ⚠️ **接线那一格要钉「动作」不是「词元」**（大脑那条判据被真变异
     //    逮到过两次：钉「解码调用」被同名臂骗过；钉「push」被别处同形
     //    骗过）⇒ ⇒ 这里钉**解码与 push 挨着**。
     const decodeNeedle = 'a2ui_activity_from_tool_result(&tr.content)';
@@ -376,14 +376,14 @@ export function evaluate(sources) {
       const missing = requireAll(face.src, ['pickReportPayload']);
       if (missing.length > 0) {
         add('L11', face.name,
-          '客户端这一侧不在了（缺：' + missing.join('、') + '）⇒ ⇒ 客户端工具画的面**回传不到端脑** ⇒ ⇒ 端脑画不出面 ⇒ ⇒ 客户端只好再走一次 A2A 取数');
+          '客户端这一侧不在了（缺：' + missing.join('、') + '）⇒ ⇒ 客户端工具画的面**回传不到大脑** ⇒ ⇒ 大脑画不出面 ⇒ ⇒ 客户端只好再走一次 A2A 取数');
       }
       if (!ENVELOPE_ASSIGN.test(face.src)) {
         add('L11', face.name,
-          '客户端没有把官方信封**按那个键**装上（缺 `out[\'a2ui_operations\'] = …`）⇒ ⇒ 端脑按官方键解不到 ⇒ ⇒ 面静默消失');
+          '客户端没有把官方信封**按那个键**装上（缺 `out[\'a2ui_operations\'] = …`）⇒ ⇒ 大脑按官方键解不到 ⇒ ⇒ 面静默消失');
       }
     }
-    // ❸ **两端同一个键**（不许一个用 events 一个用 ops ⇒ ⇒ 端脑解出来
+    // ❸ **两端同一个键**（不许一个用 events 一个用 ops ⇒ ⇒ 大脑解出来
     //    的东西会不一样）⇒ ⇒ 两端都得**直接给 ops**。
     //
     // ⚠️ 同样**不判裸词**（子串那一族）⇒ ⇒ 钉「带引号的键 ＋ 冒号」。
@@ -391,15 +391,15 @@ export function evaluate(sources) {
     const desktopOps = /a2ui_operations:/.test(desktopClientTools);
     if (!mobileOps) {
       add('L11', 'shadow-mobile/lib/agui/agui_bridge.dart',
-        '移动端没有直接给官方信封里的 ops ⇒ ⇒ 两端同一个键含义不同 ⇒ ⇒ 端脑解出来的组件可能不一样');
+        '移动端没有直接给官方信封里的 ops ⇒ ⇒ 两端同一个键含义不同 ⇒ ⇒ 大脑解出来的组件可能不一样');
     }
     if (!desktopOps) {
       add('L11', 'shadow-desktop/src/lib/agui/bridge.ts',
-        '桌面端没有直接给官方信封里的 ops ⇒ ⇒ 两端同一个键含义不同 ⇒ ⇒ 端脑解出来的组件可能不一样');
+        '桌面端没有直接给官方信封里的 ops ⇒ ⇒ 两端同一个键含义不同 ⇒ ⇒ 大脑解出来的组件可能不一样');
     }
   }
 
-  // L12 —— 宿主推帧那一面（端脑有槽 ⇒ ⇒ 得有人推）
+  // L12 —— 宿主推帧那一面（大脑有槽 ⇒ ⇒ 得有人推）
   {
     // ❶ 推帧器存在 ＋ 真的**按官方形状**推（字段名逐字）。
     const missingPusher = requireAll(mobilePusher, [
@@ -411,23 +411,23 @@ export function evaluate(sources) {
     ]);
     if (missingPusher.length > 0) {
       add('L12', 'shadow-mobile/lib/services/visual_snapshot_pusher.dart',
-        '宿主推帧那一面不在了（缺：' + missingPusher.join('、') + '）⇒ ⇒ 端脑那个槽**永远是空的** ⇒ ⇒ 视觉问答只能说「还没收到任何帧」');
+        '宿主推帧那一面不在了（缺：' + missingPusher.join('、') + '）⇒ ⇒ 大脑那个槽**永远是空的** ⇒ ⇒ 视觉问答只能说「还没收到任何帧」');
     }
-    // ❷ **推的是端脑那个 admin 面**（不是 prefrontal 那个）。
+    // ❷ **推的是大脑那个 admin 面**（不是 prefrontal 那个）。
     const missingPush = requireAll(mobileTelClient, [
       'pushVisualSnapshot',
       "'/api/encephalon/visual-qa/snapshot'",
     ]);
     if (missingPush.length > 0) {
       add('L12', 'shadow-mobile/lib/services/encephalon/encephalon_client.dart',
-        '推帧那个面没接上（缺：' + missingPush.join('、') + '）⇒ ⇒ 推帧要么打到别处、要么打不出去 ⇒ ⇒ 端脑的槽还是空的');
+        '推帧那个面没接上（缺：' + missingPush.join('、') + '）⇒ ⇒ 推帧要么打到别处、要么打不出去 ⇒ ⇒ 大脑的槽还是空的');
     }
     // ❸ **接线那一格**（钉动作，不钉存在）—— 推帧器造了却**没人启** ⇒ ⇒
     //    单测照样全绿 ⇒ ⇒ **面静默消失** ⇒ ⇒ 钉「开视频起推帧 ＋ 关视频停推帧」。
     //
     // ⚠️⚠️ **启停必须跟着「视频开关」走，不跟 VAD 出流走**（2026-11-18
     // 这一刀改的）：**文字聊天**里也能问「摄像头**现在**看到了什么」⇒ ⇒
-    // 那条路上**没有 VAD** ⇒ ⇒ 只在出流时推 ⇒ ⇒ 文字路径上端脑的槽
+    // 那条路上**没有 VAD** ⇒ ⇒ 只在出流时推 ⇒ ⇒ 文字路径上大脑的槽
     // **永远是空的** ⇒ ⇒ 视觉问答在文字路径上仍然答不了 ⇒ ⇒ 所以
     // **VAD 那两处不许再启停推帧**。
     const mobileProvider = sources.mobileConversationProvider || '';
@@ -435,7 +435,7 @@ export function evaluate(sources) {
     const stops = mobileProvider.split('_snapshotPusher?.stop()').length - 1;
     if (starts < 1) {
       add('L12', 'shadow-mobile/lib/providers/conversation_mode_provider.dart',
-        '开视频时**没有启动推帧** ⇒ ⇒ 推帧器造了却没人用 ⇒ ⇒ 端脑的槽永远是空的');
+        '开视频时**没有启动推帧** ⇒ ⇒ 推帧器造了却没人用 ⇒ ⇒ 大脑的槽永远是空的');
     }
     if (stops < 1) {
       add('L12', 'shadow-mobile/lib/providers/conversation_mode_provider.dart',
@@ -467,13 +467,13 @@ export function evaluate(sources) {
       if (vadCalls > 0) {
         add('L12', 'shadow-mobile/lib/providers/conversation_mode_provider.dart',
           'VAD 出流那两处**还在启停推帧**（实测 ' + vadCalls + ' 处）⇒ ⇒ '
-          + '文字聊天里问「摄像头现在看到了什么」时端脑的槽永远是空的（推帧要跟**视频开关**走）');
+          + '文字聊天里问「摄像头现在看到了什么」时大脑的槽永远是空的（推帧要跟**视频开关**走）');
       }
     }
-    // ❹ **负控**：端脑那一侧的面不许被摘掉（宿主推了、端脑没面 ⇒ 一样空）。
+    // ❹ **负控**：大脑那一侧的面不许被摘掉（宿主推了、大脑没面 ⇒ 一样空）。
     if (hits(telSnapshotFace, '/api/encephalon/visual-qa/snapshot') === 0) {
       add('L12', 'encephalon/src/api/visual_snapshot.rs',
-        '端脑那个面不在了 ⇒ ⇒ 宿主推的帧**推不到地方** ⇒ ⇒ 推帧那一整族白做');
+        '大脑那个面不在了 ⇒ ⇒ 宿主推的帧**推不到地方** ⇒ ⇒ 推帧那一整族白做');
     }
   }
 
@@ -724,7 +724,7 @@ function selfTest() {
     { rule: 'L10', label: 'L10（Data part 没上线）', mutate: (s) => { s.telA2AClient = s.telA2AClient.replace('MessagePart::Data { data } => Some(serde_json::json!({', 'MessagePart::Data { data } => None,' + NL + '                #[allow(unreachable_patterns)] MessagePart::Data { data } => Some(serde_json::json!({'); } },
     { rule: 'L10', label: 'L10（通配臂把 Data 吃掉）', mutate: (s) => { s.telA2AClient = s.telA2AClient.replace('                    "data": data,', '                    "data": data,' + NL + '                })),' + NL + '                _ => None,' + NL + '                #[allow(unreachable_patterns)] MessagePart::Data { data } => Some(serde_json::json!({'); } },
     { rule: 'L10', label: 'L10（枕叶不会解 parts）', mutate: (s) => { s.occipitalMain = s.occipitalMain.replace('extra.get("parts")', 'extra.get("partz")'); } },
-    { rule: 'L11', label: 'L11（端脑剥信封没了）', mutate: (s) => { s.telAgui = s.telAgui.replace('fn strip_a2ui_envelope(', 'fn strip_nothing('); } },
+    { rule: 'L11', label: 'L11（大脑剥信封没了）', mutate: (s) => { s.telAgui = s.telAgui.replace('fn strip_a2ui_envelope(', 'fn strip_nothing('); } },
     { rule: 'L11', label: 'L11（回传里的面没被推出去）', mutate: (s) => { s.telAgui = s.telAgui.replace('            pending_a2ui.push(activity);', '            let _ = activity;'); } },
     { rule: 'L11', label: 'L11（移动端不给 ops）', mutate: (s) => { s.mobileToolRegistry = s.mobileToolRegistry.replace("'a2ui_operations': a2uiV1MessagesFromEvents(events),", ''); s.mobileBridge = s.mobileBridge.replace("out['a2ui_operations'] = ops;", ''); } },
     { rule: 'L12', label: 'L12（推帧器没了）', mutate: (s) => { s.mobilePusher = s.mobilePusher.replace('class VisualSnapshotPusher {', 'class SomethingElse {'); } },

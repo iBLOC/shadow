@@ -4,12 +4,12 @@
  *
  * ## 为什么需要它（2026-10-31）
  *
- * 端脑把 `/models/providers*` 放到了**门**后面（`encephalon` 的
+ * 大脑把 `/models/providers*` 放到了**门**后面（`encephalon` 的
  * `providers::router_with_admin` ⇒ **没配 token ⇒ fail-closed 401**）。
  *
  * ⚠️ 2026-10-31 起这张面是**三道门**（读=shadow∪admin / 写=admin /
  * 主人=进程内内部凭据∪admin），不是「一道门罩整张表」—— 理由是
- * **门不能掐断主人**（端脑自己经回环打云端代理 ⇒ 整表罩 admin 门 ⇒
+ * **门不能掐断主人**（大脑自己经回环打云端代理 ⇒ 整表罩 admin 门 ⇒
  * 主人被自己的门挡住，而那个 401 还会被说成「用户的云 key 坏了」）。
  *
  * ⇒ 但**客户端那一侧的要求没变**：打这张面的请求**一律带 admin token**
@@ -81,7 +81,7 @@ import { stripComments, makeLineIndex } from './lib/strip-comments.mjs';
 // 比漏报更坑：会让人去改**已经改对**的代码 ⇒ ⇒ 引入新 bug。
 import { canPassDoor, scanRustHost, scanDartLeg, urlLiteralOf, classifyFace, literalHostOf, paramCallFace } from './lib/credentials.mjs';
 // ⚠️⚠️ **分母搬家**：路由→门这一跳**只经** `lib/door-policy.mjs` 的镜像
-// （与端脑 `src/api/door.rs` 逐条对齐，由 check-door-policy-parity 判住）。
+// （与大脑 `src/api/door.rs` 逐条对齐，由 check-door-policy-parity 判住）。
 // 本文件里**不许再写一把第二尺子** ⇒ ⇒ 抄一次漂一次 ⇒ 漂了出假红。
 import { parsePolicyText, doorOfCall } from './lib/door-policy.mjs';
 
@@ -112,7 +112,7 @@ let TAURI_SRC = join(REPO, 'shadow-desktop', 'src-tauri', 'src');
 let MOBILE_SRC = join(REPO, 'shadow-mobile', 'lib');
 
 // ⚠️ **头名 / 取钥匙的入口 / 「这一发带没带凭据」** —— 一律从
-// `scripts/lib/credentials.mjs` 来（端脑的 admin token 头 = `X-Admin-Token`；
+// `scripts/lib/credentials.mjs` 来（大脑的 admin token 头 = `X-Admin-Token`；
 // 客户端取那把钥匙的入口 = `adminHeaders`；shadow key 头 = `X-Shadow-Key`，
 // 而桌面端把它叫 `apiKey` ⇒ 判据里两个名字都得认，否则「带了 shadow key
 // 的读请求」会被误报成红）。
@@ -387,7 +387,7 @@ function firstArg(callText) {
  *
  * 真现场：`shadow-desktop/src/lib/endpointDefaults.ts` 里
  * `DEFAULT_ENCEPHALON_URL = 'http://127.0.0.1:60080'` ——
- * 桌面端默认打的那台端脑 ⇒ 「这一发的 host 等于它」才算「打大脑面」。
+ * 桌面端默认打的那台大脑 ⇒ 「这一发的 host 等于它」才算「打大脑面」。
  *
  * ⚠️⚠️ 读不到／那一格不在 ⇒ **throw** ⇒ 退出码 2（「闸崩」不许与「闸判红」
  * 逐字同形 —— 与 Dart 腿同一口径）。不许猜一个默认地址：猜 ⇒ 假绿。
@@ -438,7 +438,7 @@ function judgeCall(code, callText, entries, brain, ctx, isUnifiedClient) {
       if (pf.lit) {
         lit = pf.lit;
       } else if (pf.face === 'other') {
-        return { bucket: 'other', route: '(别的面) ' + urlText.slice(0, 40), how: pf.why + ' ⇒ 不受端脑门表管' };
+        return { bucket: 'other', route: '(别的面) ' + urlText.slice(0, 40), how: pf.why + ' ⇒ 不受大脑门表管' };
       } else if (pf.face === 'brain') {
         return { bucket: 'unknown', route: '(路径认不出)', why: `面追到大脑（形参 ⟪${bare[1]}⟫ 经调用点实参）⇒ 路径是运行时值 ⇒ 静态判不了路由` };
       } else if (pf.why) {
@@ -460,7 +460,7 @@ function judgeCall(code, callText, entries, brain, ctx, isUnifiedClient) {
     return { bucket: 'unknown', route: '(面认不出) ' + urlText.slice(0, 40), why: face.why };
   }
   if (face.face === 'other') {
-    return { bucket: 'other', route: '(别的面) ' + urlText.slice(0, 40), how: face.why + ' ⇒ 不受端脑门表管' };
+    return { bucket: 'other', route: '(别的面) ' + urlText.slice(0, 40), how: face.why + ' ⇒ 不受大脑门表管' };
   }
 
   // ② 判门
@@ -688,27 +688,27 @@ const SELF_TEST_PRELUDE =
 
 const SELF_TEST_CASES = [
   {
-    name: '端脑面 GET + 直接带 adminHeaders() ⇒ 绿（admin 能开读门）',
+    name: '脑面 GET + 直接带 adminHeaders() ⇒ 绿（admin 能开读门）',
     code: "const API_BASE = prefrontalUrl();\nawait fetch(`${API_BASE}/models/providers`, { headers: await adminHeaders() });",
     want: 'green',
   },
   {
-    name: '端脑面 GET + 只带 shadow key ⇒ 绿（读门认 shadow）',
+    name: '脑面 GET + 只带 shadow key ⇒ 绿（读门认 shadow）',
     code: "const API_BASE = prefrontalUrl();\nawait fetch(`${API_BASE}/models/providers`, { headers: { 'X-Shadow-Key': key } });",
     want: 'green',
   },
   {
-    name: '端脑面 GET + 根本没带 headers ⇒ 红',
+    name: '脑面 GET + 根本没带 headers ⇒ 红',
     code: "const API_BASE = prefrontalUrl();\nawait fetch(`${API_BASE}/models/providers`);",
     want: 'red',
   },
   {
-    name: '端脑面 POST（同一路径！）+ 只带 shadow key ⇒ 红（写门只认 admin）',
+    name: '脑面 POST（同一路径！）+ 只带 shadow key ⇒ 红（写门只认 admin）',
     code: "const API_BASE = prefrontalUrl();\nawait fetch(`${API_BASE}/models/providers`, { method: 'POST', headers: { 'X-Shadow-Key': key } });",
     want: 'red',
   },
   {
-    name: '端脑面 POST + 带 adminHeaders() ⇒ 绿',
+    name: '脑面 POST + 带 adminHeaders() ⇒ 绿',
     code: "const API_BASE = prefrontalUrl();\nawait fetch(`${API_BASE}/models/providers`, { method: 'POST', headers: await adminHeaders() });",
     want: 'green',
   },
@@ -728,7 +728,7 @@ const SELF_TEST_CASES = [
     want: 'red',
   },
   {
-    name: '端脑面 + 带的是别的头 ⇒ 红',
+    name: '脑面 + 带的是别的头 ⇒ 红',
     code: "const API_BASE = prefrontalUrl();\nawait fetch(`${API_BASE}/models/providers`, { headers: { 'Content-Type': 'application/json' } });",
     want: 'red',
   },
@@ -750,7 +750,7 @@ const SELF_TEST_CASES = [
     want: 'other',
   },
   {
-    name: '端脑面 + 路由在插值里（/models/{provider}/{model}）⇒ 红',
+    name: '脑面 + 路由在插值里（/models/{provider}/{model}）⇒ 红',
     code: "const baseUrl = useEncephalonStore((s) => s.connection.baseUrl);\nawait fetch(`${baseUrl}/models/foo/bar`, { method: 'DELETE' });",
     want: 'red',
   },
@@ -765,7 +765,7 @@ const SELF_TEST_CASES = [
     want: 'green',
   },
   {
-    name: '端脑面 + base 来自 client（encephalonClient.getBaseUrl()）⇒ 绿（闸认得这个形状）',
+    name: '脑面 + base 来自 client（encephalonClient.getBaseUrl()）⇒ 绿（闸认得这个形状）',
     code: "const API_BASE = encephalonClient.getBaseUrl();\nawait fetch(\`\${API_BASE}/models/providers\`, { headers: await adminHeaders() });",
     want: 'green',
   },
@@ -883,7 +883,7 @@ const SELF_TEST_CASES = [
     want: 'other',
   },
   {
-    name: '⚠️ 盲区⑤的 peer 支（订正）：局域网那台**别的机器**上的端脑 ⇒ **同一张面、同一套门** ⇒ 照样判（写死 peer host 不是「看不见」的理由）',
+    name: '⚠️ 盲区⑤的 peer 支（订正）：局域网那台**别的机器**上的大脑 ⇒ **同一张面、同一套门** ⇒ 照样判（写死 peer host 不是「看不见」的理由）',
     code: "await fetch('http://10.0.0.9:60080/models/providers', { method: 'POST' });",
     want: 'red',
   },
@@ -1097,7 +1097,7 @@ const RUST_SELF_TEST_CASES = [
     ],
   },
   {
-    name: 'R11 `#[cfg(test)]` 里的调用点 ⇒ 不在分母（假端脑）',
+    name: 'R11 `#[cfg(test)]` 里的调用点 ⇒ 不在分母（假大脑）',
     want: 'test',
     files: [
       'fn brain_headers() -> HeaderMap {\n' +
@@ -1819,7 +1819,7 @@ Future<void> captureAudio() async {
 
 Future<void> probe() async {
   final unkeyed = await http.get(Uri.parse('$kBase/shadow/v1/identity'));
-  expect(unkeyed.statusCode, anyOf(401, 403), reason: '端脑面要求 shadow key ⇒ 不带 key 必须被拒');
+  expect(unkeyed.statusCode, anyOf(401, 403), reason: '脑面要求 shadow key ⇒ 不带 key 必须被拒');
 }`],
     want: 'negative',
   },
@@ -2086,7 +2086,7 @@ function summarize(wiring, desktop, rust, dart = { red: [], unknown: [], conditi
   if (other > 0) {
     lines.push({
       level: 'ok',
-      text: `◍ ${other} 处打的是**别的进程／内联字节**（外部 provider／别的端口／data: URI）⇒ 不归端脑门表管；照实列出，不算绿也不算红。`,
+      text: `◍ ${other} 处打的是**别的进程／内联字节**（外部 provider／别的端口／data: URI）⇒ 不归大脑门表管；照实列出，不算绿也不算红。`,
     });
   }
   // ⚠️ **「条件递」是第三种读数**：钥匙挂在条件里 ⇒ 拿不到钥匙的那一发不带凭据。
@@ -2362,7 +2362,7 @@ function main() {
   for (const u of desktop.unlisted) {
     console.log(`  ○ ${u.rel}:${u.line}  ${u.route}  — ${u.why}`);
   }
-  // 「别的面」也不是红：那一发打的是**别的进程／内联字节**，端脑门表管不到它。
+  // 「别的面」也不是红：那一发打的是**别的进程／内联字节**，大脑门表管不到它。
   // 把它单列，读分母的人才分得清「我看不见」与「它本来不归这道门」（盲区⑤的病根）。
   for (const o of desktop.other) {
     console.log(`  ◍ ${o.rel}:${o.line}  ${o.route}  — ${o.how}`);
@@ -2374,7 +2374,7 @@ function main() {
     `    绿 ${dart.green.length} / 红 ${dart.red.length} / 条件递 ${dart.conditional.length} / 判不了 ${dart.unknown.length} / 别的面 ${dart.other.length} / 未进门型表 ${dart.unlisted.length} / 负控 ${dart.negative.length}`,
   );
   // ⚠️ **分母口径自己要说出来** —— 默认只扫 `shadow-mobile/lib`（产品腿）。
-  // `test/`／`integration_test/` 里的每一发**也**打真端脑面（真机跑时），
+  // `test/`／`integration_test/` 里的每一发**也**打真脑面（真机跑时），
   // 只是不是产品代码 ⇒ 这一族在默认口径里**不被判** ⇒ 照实说，
   // 不是「没有这一族」（通形:**尺子看不见的时候要说「我没看」，
   // 而不是沉默** —— 与「判不了」自报同一族）。

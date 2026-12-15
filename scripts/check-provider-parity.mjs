@@ -5,14 +5,14 @@
  * ## 它盯的是什么
  *
  * 桌面端与移动端**都**把供应商交给大脑（桌面端的 provider_manager.rs
- * 只是一个 HTTP 代理 ⇒ 真相在端脑那一张表）⇒ ⇒ 两端**必须打同一组端点、
+ * 只是一个 HTTP 代理 ⇒ 真相在大脑那一张表）⇒ ⇒ 两端**必须打同一组端点、
  * 发同一组字段**。
  *
  * ⚠️ 这条线**已经漂过一次**（实测 2026-11-04）：
  * 桌面端 provider_add_custom 带 provider_type（用户能选 OpenAI / Claude
- * 标准），而移动端 addProvider **不带** ⇒ ⇒ 端脑对「没给标准」的兜底是
+ * 标准），而移动端 addProvider **不带** ⇒ ⇒ 大脑对「没给标准」的兜底是
  * OpenAi ⇒ ⇒ **手机上加的自定义供应商一律是 openai 标准** ⇒ ⇒ 加一个
- * Claude 协议的端点 ⇒ ⇒ 端脑按 OpenAI 格式发 ⇒ ⇒ 400/401 ⇒ ⇒ 而读回来的
+ * Claude 协议的端点 ⇒ ⇒ 大脑按 OpenAI 格式发 ⇒ ⇒ 400/401 ⇒ ⇒ 而读回来的
  * api_standard 也是 "openai" ⇒ ⇒ **界面看不出异常** ⇒ ⇒ **失败长得像成功**。
  *
  * 同一次漂移还带走了三样：
@@ -187,7 +187,7 @@ export function judge(sources) {
   need(mUpd !== null, '移动端：找不到 updateProvider（判据源变了 ⇒ ⇒ 闸必须红）');
   need(
     mAdd !== null && /body\['provider_type'\]\s*=\s*providerType/.test(mAdd),
-    '移动端 addProvider 没带 provider_type ⇒ ⇒ 端脑一律当 openai（加 Claude 端点必坏而界面无感）',
+    '移动端 addProvider 没带 provider_type ⇒ ⇒ 大脑一律当 openai（加 Claude 端点必坏而界面无感）',
   );
   need(
     mUpd !== null && /body\['provider_type'\]\s*=\s*providerType/.test(mUpd),

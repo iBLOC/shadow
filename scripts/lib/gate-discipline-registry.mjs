@@ -52,7 +52,7 @@ export const NOT_WIRED_INTO_CI = {
     '（纯文本闸、两个布局都判得了 ⇒ ⇒ 本地闸 EXIT=0 ＋ self-test 50/50 后推）⇒ ⇒ 已从本清单销账' +
     '⇒ ⇒ ⚠️ door-policy / door-policy-parity 已于 2026-11-09 接进**独立** workflow' +
     '（.github/workflows/door-policy.yml ⇒ ⇒ 不碰共享的 ci.yml ⇒ ⇒ 接线面零共享）' +
-    '（纯文本闸 ⇒ ⇒ 检出端脑就能判 ⇒ ⇒ 两道闸都认**两种布局**（仓外/仓内）' +
+    '（纯文本闸 ⇒ ⇒ 检出大脑就能判 ⇒ ⇒ 两道闸都认**两种布局**（仓外/仓内）' +
     '⇒ ⇒ 只认一种 ⇒ ⇒ CI 上「读不到判据源」⇒ ⇒ 退出码 2 ⇒ ⇒ 恒红' +
     '⇒ ⇒ 本地 EXIT=0 ＋ self-test 11/11 与 14/14）⇒ ⇒ 已从本清单销账' +
     '⇒ ⇒ ⚠️ secret-plaintext 已于 2026-11-09 接进**独立** workflow' +

@@ -13,12 +13,12 @@
  * ❶ **出厂音色表**（synapse `providers/voices.rs`）—— 每一枚 id 都有探针
  *    出处（真钥匙实测；拿不准的不写）⇒ ⇒ 表不见了 ⇒ 两端下拉**空着**而
  *    界面不报错（失败长得像成功）。
- * ❷ **能力目录的 `voices`**（端脑 `api/lobe_manifest.rs` ＋
+ * ❷ **能力目录的 `voices`**（大脑 `api/lobe_manifest.rs` ＋
  *    `api/providers.rs::voice_catalog`）—— 两端下拉的**候选来源**。
  * ❸ **大脑面第三格 `tts_voice`**（`model_defaults.rs`：值 ＋ 补丁 ＋ 合并）
  *    —— 默认模型的唯一真源在大脑面 ⇒ ⇒ 音色也归它。
  * ❹ **下发**（`surface.rs::inherit_defaults_to_encephalon` ⇒
- *    `set_tts_voice`）—— 端脑只继承，不自己存。
+ *    `set_tts_voice`）—— 大脑只继承，不自己存。
  * ❺ **消费**（`api/voice.rs` 的解析序：显式 body.voice → 继承 → 族默认）
  *    —— 缺这一段 ⇒ 下发了也不生效。
  * ❻ **两端客户端**（写第三格 ＋ 读当前值 ＋ 音色下拉在场）。
@@ -156,7 +156,7 @@ export function evaluate(sources) {
     }
   }
 
-  // ── V4 下发面（端脑继承缓存）─────────────────────────────────────────
+  // ── V4 下发面（大脑继承缓存）─────────────────────────────────────────
   {
     const missing = requireAll(telCache, [
       'pub async fn set_tts_voice',

@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 /**
- * **端脑实际装载的兄弟仓** —— 「叶区身份」的真相来源。
+ * **大脑实际装载的兄弟仓** —— 「叶区身份」的真相来源。
  *
  * ⚠️⚠️ **为什么不能手写叶区名单**（2026-11-11 实测打脸）：
  *   闸里原来有一份手写的 `LEAF_REPOS`（六仓：prefrontal／diencephalon／
- *   temporal／occipital／parietal／amygdala）⇒ ⇒ 逐条核端脑的 Cargo.toml
- *   ⇒ ⇒ **真被端脑装载的叶区只有两个**（prefrontal＝`prefrontal-core`、
+ *   temporal／occipital／parietal／amygdala）⇒ ⇒ 逐条核大脑的 Cargo.toml
+ *   ⇒ ⇒ **真被大脑装载的叶区只有两个**（prefrontal＝`prefrontal-core`、
  *   diencephalon）⇒ ⇒ 而名单里的 temporal／occipital／parietal／amygdala
- *   **端脑根本没有依赖行**（它们是仓，但没被大脑装上）⇒ ⇒ ⇒ 名单既**漏**
+ *   **大脑根本没有依赖行**（它们是仓，但没被大脑装上）⇒ ⇒ ⇒ 名单既**漏**
  *   （将来新增的叶区不在名单里 ⇒ ⇒ 解析层不覆盖）又**多**（判了四个
  *   根本没被装载的仓 ⇒ ⇒ 白花解析时间，还让人以为「盖住了」）。
  *
- * ⚠️ **真相来源 = 端脑 Cargo.toml 的 path 依赖** ⇒ ⇒ 「谁被大脑装上」是
- * **结构事实**，不是人的记忆 ⇒ ⇒ 新增一个叶区仓 ⇒ ⇒ 只要端脑在 Cargo.toml
+ * ⚠️ **真相来源 = 大脑 Cargo.toml 的 path 依赖** ⇒ ⇒ 「谁被大脑装上」是
+ * **结构事实**，不是人的记忆 ⇒ ⇒ 新增一个叶区仓 ⇒ ⇒ 只要大脑在 Cargo.toml
  * 里加了 path 依赖 ⇒ ⇒ 它**自动进面** ⇒ ⇒ 不用改名单。
  *
  * ⚠️ **「叶区」与「消费者」是两个不同的概念**（闸里 N10/N11/N12 与 N13 分列）：
@@ -31,7 +31,7 @@
  * ⇒ 「被大脑装上」= 走本地 checkout 的那条边 ⇒ ⇒ CI 上兄弟仓被 checkout
  * ⇒ ⇒ 才有意义 ⇒ ⇒ crates.io 上的同名 crate **不是**兄弟仓。
  *
- * ⚠️ **认 `package = "…"` 重命名** ⇒ ⇒ 端脑写的是
+ * ⚠️ **认 `package = "…"` 重命名** ⇒ ⇒ 大脑写的是
  *   `prefrontal = { package = "prefrontal-core", path = "../prefrontal" }`
  * ⇒ ⇒ **仓名**由 path 决定（`../prefrontal` ⇒ `prefrontal`）⇒ ⇒ 而
  *   `package` 是**crate 名**（`prefrontal-core`）⇒ ⇒ ⇒ 两者不是一回事
@@ -76,9 +76,9 @@ export function loadedSiblingRepos(manifestText) {
  * ⚠️ **排除项必须写清楚**（否则会把「装在大脑里的那份 neuron」当成叶区
  * ⇒ ⇒ 然后判它不许有 neuron 依赖边 ⇒ ⇒ **假红**）：
  *   · `neuron` —— 实现方（大脑内嵌的那一个 neuron 就是它）
- *   · `encephalon` / `encephalon` —— 大脑自己
+ *   · `encephalon` —— 大脑自己
  *
- * @param {string} brainManifestText 大脑（端脑）的 Cargo.toml 全文
+ * @param {string} brainManifestText 大脑仓的 Cargo.toml 全文
  * @param {string[]} exclude 排除的仓名
  * @returns {string[]} 被装上的兄弟仓名（排除后，升序）
  */
@@ -97,7 +97,7 @@ if (process.argv[1] && process.argv[1].endsWith('brain-loaded-repos.mjs')) {
     else { fail++; console.log('  [FAIL] ' + name + ' ' + detail); }
   };
 
-  // ❶ 真实端脑 manifest 的形状（截取，不依赖兄弟仓在位）。
+  // ❶ 真实大脑 manifest 的形状（截取，不依赖兄弟仓在位）。
   const REAL = [
     '[workspace.dependencies]',
     'tokio = { version = "1", features = ["macros", "rt-multi-thread"] }',
@@ -130,7 +130,7 @@ if (process.argv[1] && process.argv[1].endsWith('brain-loaded-repos.mjs')) {
   check('排除项（neuron/encephalon/encephalon）⇒ ⇒ 不在叶区面里',
     !lobes.includes('neuron') && !lobes.includes('encephalon') && !lobes.includes('encephalon'),
     lobes.join(','));
-  check('叶区面 = 端脑真装上的那些（synapse/prefrontal/hippocampus/diencephalon）',
+  check('叶区面 = 大脑真装上的那些（synapse/prefrontal/hippocampus/diencephalon）',
     ['synapse', 'prefrontal', 'hippocampus', 'diencephalon'].every((r) => lobes.includes(r)),
     lobes.join(','));
 

@@ -74,14 +74,14 @@ function Probe($method, $path, $headers, $body) {
 
 $agentPort = Start-App
 if (-not $agentPort) {
-  Say "没读到端脑面端口 ⇒ 什么都没探到。"
+  Say "没读到脑面端口 ⇒ 什么都没探到。"
   exit 2
 }
 $localPort = 40000 + (Get-Random -Minimum 0 -Maximum 2000)
 $localPort2 = 0
 adb -s $Serial forward "tcp:$localPort" "tcp:$agentPort" | Out-Null
 $script:base = "http://127.0.0.1:$localPort"
-Say "端脑面端口：$agentPort ⇒ $script:base"
+Say "脑面端口：$agentPort ⇒ $script:base"
 
 $shadowKey = (adb -s $Serial shell "run-as $Package cat files/shadow.key" 2>$null | Out-String).Trim()
 $adminToken = (adb -s $Serial shell "run-as $Package cat files/admin.key" 2>$null | Out-String).Trim()

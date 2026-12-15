@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * APK 产物级**声纹**闸 —— 判「装进手机」的那份端脑运行时**带没带声纹那条腿**。
+ * APK 产物级**声纹**闸 —— 判「装进手机」的那份大脑运行时**带没带声纹那条腿**。
  *
  * ## 为什么要有这一格（2026-11-26 实测）
  *
@@ -131,7 +131,7 @@ function judgeCounts(counts, label, sizeBytes) {
     ok(`${label}：声纹那条腿在${sizeBytes ? '（' + sizeBytes.toLocaleString() + ' B）' : ''}｜ 判别符 ${v.present.map((p) => `\`${p}\` ${counts[p]}`).join('、')}`);
   } else {
     fail(`${label}：**声纹那条腿不在**${sizeBytes ? '（' + sizeBytes.toLocaleString() + ' B）' : ''}｜ 缺 ${v.missing.map((m) => `\`${m}\``).join('、')}` +
-      ` ⇒ ⇒ 这份 APK 装上去，**声纹整个不存在**（端脑照常起来 ⇒ ⇒ **失败长得像成功**）`);
+      ` ⇒ ⇒ 这份 APK 装上去，**声纹整个不存在**（大脑照常起来 ⇒ ⇒ **失败长得像成功**）`);
   }
   console.log(`    ⓘ 假判据（**不能当判据**）：${decoy}`);
   return v;
@@ -178,7 +178,7 @@ function judgeSoInApk(apkPath) {
       return;
     }
     if (!has) {
-      fail(`ABI ${abi}：APK 里**没有** ${SO_NAME} ⇒ ⇒ 端脑整个不在（装上去就是个壳 ⇒ ⇒ 失败长得像成功）`);
+      fail(`ABI ${abi}：APK 里**没有** ${SO_NAME} ⇒ ⇒ 大脑整个不在（装上去就是个壳 ⇒ ⇒ 失败长得像成功）`);
       continue;
     }
     let buf;
@@ -269,7 +269,7 @@ if (process.argv.includes('--drill')) { runDrill(); }
 
 const line = '═'.repeat(72);
 console.log(line);
-console.log('APK 产物级**声纹**闸 —— 端脑运行时**带没带声纹那条腿**');
+console.log('APK 产物级**声纹**闸 —— 大脑运行时**带没带声纹那条腿**');
 console.log(line);
 
 const weight = manifestWeight();

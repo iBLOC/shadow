@@ -19,42 +19,42 @@
  *   ❷ **「非必选」的含义会漂** ⇒ ⇒ 「空着由对话模型顶上」这句话若只写在
  *     注释里 ⇒ ⇒ 客户端与叶区各按各的理解做 ⇒ ⇒ 界面说「由 LLM 顶上」
  *     而叶区根本不会顶 ＝ **失败长得像成功**。
- *   ❸ **两份说法** ⇒ ⇒ 端脑的 manifest 面与槽位表若各写一份 ⇒ ⇒ 漂。
+ *   ❸ **两份说法** ⇒ ⇒ 大脑的 manifest 面与槽位表若各写一份 ⇒ ⇒ 漂。
  *
  * ## 十条
  *
- *   F1 词表面：端脑的**能力词表**里必须有「翻译」这一档（翻译模型要有词
+ *   F1 词表面：大脑的**能力词表**里必须有「翻译」这一档（翻译模型要有词
  *      才能被点名）—— 且它在 `ALL` 里。
  *   F2 契约面：「翻译 / 时序 / 纯视觉」是**非必选 ＋ 空了由对话模型顶上**的
- *      那三档 ⇒ ⇒ 端脑里必须是**一张可判的常量表**（三档逐字都在）。
- *   F3 槽位面：端脑的**槽位表**必须覆盖**四个**叶区（前额叶 / 顶叶 /
- *      颞叶 / 枕叶）—— 枕叶即使端脑没有内嵌实现也必须在表里。
- *   F4 单一真源（端脑内嵌叶区）：端脑三个内嵌叶区的
+ *      那三档 ⇒ ⇒ 大脑里必须是**一张可判的常量表**（三档逐字都在）。
+ *   F3 槽位面：大脑的**槽位表**必须覆盖**四个**叶区（前额叶 / 顶叶 /
+ *      颞叶 / 枕叶）—— 枕叶即使大脑没有内嵌实现也必须在表里。
+ *   F4 单一真源（大脑内嵌叶区）：大脑三个内嵌叶区的
  *      `LobeManifest.capabilities` 必须**由槽位表生成** ⇒ ⇒ 不许手写第二份。
- *   F5 下发面：端脑必须真的下发那张表（一条只读端点 ＋ 处理器）。
- *   F6 守卫面：端脑那条**真 HTTP** 判据不许被删（删了 ⇒ 判红，不是「判不了」）。
- *   F7 客户端面：移动端必须**直读端脑那张表**（不许自己造一份名单）。
+ *   F5 下发面：大脑必须真的下发那张表（一条只读端点 ＋ 处理器）。
+ *   F6 守卫面：大脑那条**真 HTTP** 判据不许被删（删了 ⇒ 判红，不是「判不了」）。
+ *   F7 客户端面：移动端必须**直读大脑那张表**（不许自己造一份名单）。
  *   F8 合并面：移动端**只有一处**模型编辑面 —— 能力 tab 首卡不再持叶区段；
  *      且旧的「按全局能力档给每个叶区铺一遍」那种形状不许回来。
  *   F9 枕叶面：纯视觉识别模型是**可空槽位**，**空 ⇒ 由 VLM 顶上**。
  *   F10 顶叶面：时序模型是**可空槽位**，**空 ⇒ 由对话模型顶上**。
- *   F11 读者清单面：端脑必须说清**哪几档的逐叶区覆盖有人读**
+ *   F11 读者清单面：大脑必须说清**哪几档的逐叶区覆盖有人读**
  *      （`per_lobe_capable` 六档：asr / tts / image_gen / forecast /
  *      vision / translation，**不含 llm**）⇒ ⇒ 客户端据此决定给不给下拉。
- *   F12 已注册面：端脑「某一档此刻已注册哪些引擎 id」那一格必须**接上
+ *   F12 已注册面：大脑「某一档此刻已注册哪些引擎 id」那一格必须**接上
  *      neuron 的 vision_registry / chronos2_registry** ⇒ ⇒ 否则那两档
  *      的下拉是空的（拿目录面那套 id 去填 = 存得进去、用不了）。
  *   F13 槽位模块面：三叶区各有一份**同形**的槽位解析器（路由面 / TTL 30
  *      秒 / 缓存上限 16 格 / 两级 env 名 / admin 头 / 本叶区那一格）。
- *   F14 优先级面：**env ＞ 端脑 ＞ 未选**（按语义切段量 ⇒ env 必须先判）。
- *   F15 如实记账面：读端脑失败**不是「没配」** ⇒ ⇒ 来源与读面四态都要在
+ *   F14 优先级面：**env ＞ 大脑 ＞ 未选**（按语义切段量 ⇒ env 必须先判）。
+ *   F15 如实记账面：读大脑失败**不是「没配」** ⇒ ⇒ 来源与读面四态都要在
  *      载荷里说得出（`server_error` 那一格不许没）。
  *   F16 载荷面：三叶区的载荷里都带 `model_slot` 那一格。
- *   F17 客户端面：移动端按端脑那份清单给下拉，且**候选取对 id 命名空间**
+ *   F17 客户端面：移动端按大脑那份清单给下拉，且**候选取对 id 命名空间**
  *      （vision / forecast 取已注册面；translation 显式映射到对话模型那批）。
  *   F18 方向面：**「vlm 可以向下兼容成 llm，但 llm 不能兼容成 vlm」**（用户
  *      原话，2026-11-20）—— 纯视觉那一档的回落目标**必须**是「能看图的
- *      那一类」（`vlm`），**不许**是纯文本对话模型（`llm`）⇒ ⇒ 端脑
+ *      那一类」（`vlm`），**不许**是纯文本对话模型（`llm`）⇒ ⇒ 大脑
  *      槽位表 ＋ 形态词表 ＋ 移动端那一句用户语言三处都要对得上。
  *
  * ## 用法
@@ -76,7 +76,7 @@ const NL = String.fromCharCode(10);
 const MOBILE_ROOT = join(REPO_ROOT, 'shadow-mobile');
 
 /**
- * 三叶区 × 那一档 —— 端脑 routing 面里的键（叶区名, 能力词）。
+ * 三叶区 × 那一档 —— 大脑 routing 面里的键（叶区名, 能力词）。
  */
 const LOBE_SLOTS = [
   ['temporal', 'translation'],
@@ -129,7 +129,7 @@ function requireAll(src, tokens) {
  * 就是这么钝的）：移动端有个文档注释里**写着「斜杠 + 星号」这个字面量**
  * ⇒ ⇒ 块注释的正则从那儿一路找到**下一个块注释结束符** ⇒ ⇒ 跨**文件**
  * 吞掉了 **1,028,750 个字符**（⇒ ⇒ 客户端代码里那条端点 URL 被一起吃掉
- * ⇒ ⇒ 闸报「移动端没有直读端脑那张表」而其实**有**）。
+ * ⇒ ⇒ 闸报「移动端没有直读大脑那张表」而其实**有**）。
  * ⇒ ⇒ **通形：剥注释的正则会被「注释里提到注释符本身」骗过去**
  * ⇒ ⇒ 两道修法：① **逐文件剥**（不许跨文件）② **Dart 只剥行注释**
  * （Dart 的块注释在业务代码里几乎不用 ⇒ ⇒ 不剥它更安全）。
@@ -260,10 +260,10 @@ export function evaluate(sources) {
     const missing = requireAll(telManifest, [
       'Capability::Translation',
       'Capability::Translation => "translation"',
-    ]).map((t) => '端脑的能力词表缺 ' + t);
+    ]).map((t) => '大脑的能力词表缺 ' + t);
     const allBlock = section(telManifest, 'pub const ALL: [Capability;', '];');
     if (!allBlock) {
-      missing.push('端脑的能力词表里找不到 `ALL` 那张表');
+      missing.push('大脑的能力词表里找不到 `ALL` 那张表');
     } else if (hits(allBlock, 'Capability::Translation,') === 0) {
       missing.push('「翻译」不在能力词表的 `ALL` 里（词表有、ALL 没有 ⇒ 词表漂移）');
     }
@@ -278,7 +278,7 @@ export function evaluate(sources) {
     // `OPTIONAL_LLM_FALLBACK`（只列档位）改成 `OPTIONAL_TIERS`
     // （档位 ＋ 顶上者形态**两列**）⇒ ⇒ 判据钉**新名**（钉旧名会误判红）。
     if (hits(telManifest, 'pub const OPTIONAL_TIERS') === 0) {
-      missing.push('端脑没有「非必选 ⇒ 由合格形态顶上」那张常量表');
+      missing.push('大脑没有「非必选 ⇒ 由合格形态顶上」那张常量表');
     } else {
       const block = section(
         telManifest,
@@ -310,7 +310,7 @@ export function evaluate(sources) {
       'pub fn lobe_model_slots',
     );
     if (!block) {
-      missing.push('端脑找不到那张槽位表（`all_lobe_model_slots`）');
+      missing.push('大脑找不到那张槽位表（`all_lobe_model_slots`）');
     } else {
       for (const lobe of ['prefrontal', 'parietal', 'temporal', 'occipital']) {
         if (hits(block, '"' + lobe + '"') === 0) {
@@ -321,29 +321,29 @@ export function evaluate(sources) {
     if (missing.length) add('F3', 'encephalon/src/lobes/model_slots.rs', missing.join('；'));
   }
 
-  // F4 单一真源 —— 端脑三个内嵌叶区的 manifest 由槽位表生成
+  // F4 单一真源 —— 大脑三个内嵌叶区的 manifest 由槽位表生成
   {
     const missing = [];
     for (const lobe of ['temporal', 'prefrontal', 'parietal']) {
       if (hits(telMod, 'model_slots::lobe_model_slots("' + lobe + '")') === 0) {
-        missing.push('端脑的 ' + lobe + ' manifest 没有从槽位表生成');
+        missing.push('大脑的 ' + lobe + ' manifest 没有从槽位表生成');
       }
     }
     if (hits(telMod, 'manifest::CapabilityRequirement') > 0) {
       missing.push(
-        '端脑内嵌叶区不许再手写 `CapabilityRequirement`（那会变成第二份说法）',
+        '大脑内嵌叶区不许再手写 `CapabilityRequirement`（那会变成第二份说法）',
       );
     }
     if (missing.length) add('F4', 'encephalon/src/lobes/mod.rs', missing.join('；'));
   }
 
-  // F5 下发面 —— 端脑真的把那张表发出去
+  // F5 下发面 —— 大脑真的把那张表发出去
   {
     const missing = [];
     // ⚠️ **带引号的整串** —— 判据只做子串包含 ⇒ ⇒ 只做「加后缀改名」的话
     // 子串还在 ⇒ ⇒ 尺子没咬到（本刀真撞过四道这样的无效变异）。
     if (hits(telApi, '"/api/encephalon/lobes/model-slots"') === 0) {
-      missing.push('端脑没有下发槽位表的那条端点');
+      missing.push('大脑没有下发槽位表的那条端点');
     }
     if (hits(telApi, 'all_lobe_model_slots()') === 0) {
       missing.push('那条端点没有真的把槽位表发出去（只挂了一条空路由）');
@@ -351,7 +351,7 @@ export function evaluate(sources) {
     if (missing.length) add('F5', 'encephalon/src/api/lobe_manifest.rs', missing.join('；'));
   }
 
-  // F6 守卫面 —— 端脑那条真 HTTP 判据不许被删
+  // F6 守卫面 —— 大脑那条真 HTTP 判据不许被删
   {
     // ⚠️ **判据名随判据内容走** —— 2026-11-20 那刀把「三档都由对话模型顶」
     // 改成「三档按**模态规则**分目标（视觉 ⇒ vlm）」⇒ ⇒ 那条真 HTTP 判据
@@ -364,20 +364,20 @@ export function evaluate(sources) {
       'the_manifest_face_and_the_slot_table_agree_verbatim',
     ]).map(
       (t) =>
-        '端脑那条真 HTTP 判据缺 ' +
+        '大脑那条真 HTTP 判据缺 ' +
         t +
         '（守卫被删了 ⇒ ⇒ 必须判红，不是「判不了」）',
     );
     if (missing.length) add('F6', 'encephalon/tests/lobe_model_slots.rs', missing.join('；'));
   }
 
-  // F7 客户端面 —— 移动端直读端脑那张表
+  // F7 客户端面 —— 移动端直读大脑那张表
   {
     const missing = [];
     if (!anyHas(mobileAll, '/api/encephalon/lobes/model-slots')) {
       missing.push(
-        '移动端没有直读端脑那张槽位表（客户端自己造一份名单 = 漂移 = ' +
-          '界面画一套、端脑心里另一套）',
+        '移动端没有直读大脑那张槽位表（客户端自己造一份名单 = 漂移 = ' +
+          '界面画一套、大脑心里另一套）',
       );
     }
     if (missing.length) add('F7', 'shadow-mobile/lib', missing.join('；'));
@@ -398,7 +398,7 @@ export function evaluate(sources) {
       );
     }
     if (!anyHas(mobileAll, 'lobeModelSlotsProvider')) {
-      missing.push('移动端没有把端脑那张槽位表接进状态层（叶区页渲染什么槽位就没了依据）');
+      missing.push('移动端没有把大脑那张槽位表接进状态层（叶区页渲染什么槽位就没了依据）');
     }
     if (missing.length) add('F8', 'shadow-mobile/lib', missing.join('；'));
   }
@@ -438,17 +438,17 @@ export function evaluate(sources) {
 
   // ── 本刀的第二段（F11-F17）：「界面上选 ⇒ 叶区真的用得上」 ──────────
 
-  // F11 读者清单面 —— 端脑说**哪几档的逐叶区覆盖有人读**
+  // F11 读者清单面 —— 大脑说**哪几档的逐叶区覆盖有人读**
   {
     const missing = [];
     if (hits(telManifest, 'pub const PER_LOBE_CAPABLE') === 0) {
       missing.push(
-        '端脑没有「哪几档支持逐叶区覆盖」那张表（客户端没有依据判断该不该给下拉）',
+        '大脑没有「哪几档支持逐叶区覆盖」那张表（客户端没有依据判断该不该给下拉）',
       );
     } else {
       const block = section(telManifest, 'pub const PER_LOBE_CAPABLE', '];');
       if (!block) {
-        missing.push('端脑那张表找不到它的表体');
+        missing.push('大脑那张表找不到它的表体');
       } else {
         for (const c of [
           'Capability::Asr',
@@ -470,12 +470,12 @@ export function evaluate(sources) {
       }
     }
     if (hits(telApi, 'per_lobe_capable') === 0) {
-      missing.push('端脑没有把那张表下发（字段名必须是 per_lobe_capable）');
+      missing.push('大脑没有把那张表下发（字段名必须是 per_lobe_capable）');
     }
     if (missing.length) add('F11', 'encephalon/src', missing.join('；'));
   }
 
-  // F12 已注册面 —— 纯视觉与时序那两档的候选取**端脑解析得到的那套 id**
+  // F12 已注册面 —— 纯视觉与时序那两档的候选取**大脑解析得到的那套 id**
   {
     const missing = [];
     const block = section(
@@ -484,7 +484,7 @@ export function evaluate(sources) {
       'async fn capability_defaults_view',
     );
     if (!block) {
-      missing.push('端脑找不到「某一档此刻已注册哪些引擎 id」那个函数');
+      missing.push('大脑找不到「某一档此刻已注册哪些引擎 id」那个函数');
     } else {
       if (
         hits(block, 'Capability::Vision') === 0 ||
@@ -492,7 +492,7 @@ export function evaluate(sources) {
         hits(block, 'list_registered') === 0
       ) {
         missing.push(
-          '端脑没有把「纯视觉」那一档接到 neuron 的 vision_registry（候选取不到 id ⇒ ⇒ 下拉是空的）',
+          '大脑没有把「纯视觉」那一档接到 neuron 的 vision_registry（候选取不到 id ⇒ ⇒ 下拉是空的）',
         );
       }
       // ⚠️ 按**语义切段**：只量 Forecast 那一臂 —— 整个 block 里
@@ -511,7 +511,7 @@ export function evaluate(sources) {
         (fcArm.indexOf('model_id') < 0 && fcArm.indexOf('list_registered') < 0)
       ) {
         missing.push(
-          '端脑没有把「时序」那一档接到 neuron 的 chronos2_registry（候选取不到 id ⇒ ⇒ 下拉是空的）',
+          '大脑没有把「时序」那一档接到 neuron 的 chronos2_registry（候选取不到 id ⇒ ⇒ 下拉是空的）',
         );
       }
     }
@@ -525,7 +525,7 @@ export function evaluate(sources) {
       const files = sources[repo + 'Src'] || [];
       const mod = pickFile(files, 'pub struct ModelSlotResolver');
       if (!mod) {
-        missing.push(repo + ' 没有那份槽位解析器（env ＞ 端脑 ＞ 未选）');
+        missing.push(repo + ' 没有那份槽位解析器（env ＞ 大脑 ＞ 未选）');
         continue;
       }
       for (const token of [
@@ -542,18 +542,18 @@ export function evaluate(sources) {
           missing.push(repo + ' 那份槽位解析器缺 ' + token + '（三仓必须同形）');
         }
       }
-      // ⚠️ 本叶区那一格（端脑 routing 面里的键）—— **整个仓**里查，
+      // ⚠️ 本叶区那一格（大脑 routing 面里的键）—— **整个仓**里查，
       // 不许钉死它住在哪个文件（改名不判红）。
       for (const token of ['"' + repo + '"', '"' + cap + '"']) {
         if (!anyHas(files, token)) {
-          missing.push(repo + ' 那个仓里没有 ' + token + ' 这一格（读端脑时取不到 ⇒ ⇒ 界面选的那枚送不到叶区）');
+          missing.push(repo + ' 那个仓里没有 ' + token + ' 这一格（读大脑时取不到 ⇒ ⇒ 界面选的那枚送不到叶区）');
         }
       }
     }
     if (missing.length) add('F13', 'temporal/parietal/occipital/src', missing.join('；'));
   }
 
-  // F14 优先级面 —— env ＞ 端脑 ＞ 未选（**按语义切段**量，不裸搜）
+  // F14 优先级面 —— env ＞ 大脑 ＞ 未选（**按语义切段**量，不裸搜）
   {
     const missing = [];
     for (const repo of LOBE_SLOTS.map((r) => r[0])) {
@@ -570,17 +570,17 @@ export function evaluate(sources) {
       if (envAt < 0) {
         missing.push(repo + ' 的 resolve 里没有 env 那一支（本地强制这一层没了）');
       } else if (fetchAt < 0) {
-        missing.push(repo + ' 的 resolve 里没有去读端脑那一支');
+        missing.push(repo + ' 的 resolve 里没有去读大脑那一支');
       } else if (envAt > fetchAt) {
         missing.push(
-          repo + ' 的 resolve 里 **env 不是先判的那一支**（优先级反了：端脑会盖过本地强制）',
+          repo + ' 的 resolve 里 **env 不是先判的那一支**（优先级反了：大脑会盖过本地强制）',
         );
       }
     }
     if (missing.length) add('F14', 'temporal/parietal/occipital/src', missing.join('；'));
   }
 
-  // F15 如实记账面 —— 读端脑失败**不是「没配」**
+  // F15 如实记账面 —— 读大脑失败**不是「没配」**
   {
     const missing = [];
     for (const repo of LOBE_SLOTS.map((r) => r[0])) {
@@ -645,15 +645,15 @@ export function evaluate(sources) {
     if (missing.length) add('F16', 'temporal/parietal/occipital/src', missing.join('；'));
   }
 
-  // F17 客户端面 —— 移动端按端脑那份清单给下拉，且候选取对 id 命名空间
+  // F17 客户端面 —— 移动端按大脑那份清单给下拉，且候选取对 id 命名空间
   {
     const missing = [];
     if (!anyHas(mobileAll, 'perLobeCapable')) {
-      missing.push('移动端没有解析端脑那份「哪几档支持逐叶区覆盖」的清单');
+      missing.push('移动端没有解析大脑那份「哪几档支持逐叶区覆盖」的清单');
     }
     if (!anyHas(mobileAll, 'List<String>? perLobeCapable')) {
       missing.push(
-        '移动端那份清单不是**可空**的（null ＝ 端脑没说 ≠ 空列表 ＝ 一档都不支持）',
+        '移动端那份清单不是**可空**的（null ＝ 大脑没说 ≠ 空列表 ＝ 一档都不支持）',
       );
     }
     if (!anyHas(mobileAll, 'tierOffersPerLobeDropdown')) {
@@ -664,7 +664,7 @@ export function evaluate(sources) {
     }
     if (!anyHas(mobileAll, "'vision', 'forecast'")) {
       missing.push(
-        '纯视觉与时序那两档的候选没有取「已注册面」⇒ ⇒ 会给出端脑解析不到的 id',
+        '纯视觉与时序那两档的候选没有取「已注册面」⇒ ⇒ 会给出大脑解析不到的 id',
       );
     }
     if (!anyHas(mobileAll, 'out[translationCapability]')) {
@@ -682,9 +682,9 @@ export function evaluate(sources) {
   // 让它顶视觉请求＝**失败长得像成功**（界面说「顶上」，运行时报错）。
   //
   // ⚠️ **三处都要对得上**（缺一处 ⇒ ⇒ 有一处会说错话）：
-  //   ❶ 端脑**槽位表**：纯视觉那档的 `fallback` 必须是 `ModelClass::Vlm`
+  //   ❶ 大脑**槽位表**：纯视觉那档的 `fallback` 必须是 `ModelClass::Vlm`
   //      —— **不许**是 `ModelClass::Llm`（按语义切段量 ⇒ 不许被邻居顶缸）。
-  //   ❷ 端脑**形态词表**：四档形态（llm / vlm / slm / vslm）逐字都在 ⇒ ⇒
+  //   ❷ 大脑**形态词表**：四档形态（llm / vlm / slm / vslm）逐字都在 ⇒ ⇒
   //      「谁能顶谁」有**一份可判的词表**，不靠各人嘴说。
   //   ❸ 移动端**用户语言**：形态标签那一族（modelClassLlm / modelClassVlm /
   //      modelClassSlm / modelClassVslm）逐字都在 ⇒ ⇒ 界面上「视觉那一档
@@ -692,7 +692,7 @@ export function evaluate(sources) {
   {
     const missing = [];
 
-    // ── ❶ 端脑槽位面：纯视觉那档的回落目标 ──
+    // ── ❶ 大脑槽位面：纯视觉那档的回落目标 ──
     // ⚠️ **按语义切段**（不许裸搜整个文件）：取「纯视觉那一档」到下一个
     // `CapabilityRequirement` / `},` 为止的那一段 ⇒ ⇒ 邻档（翻译 / 时序
     // 的 `ModelClass::Llm`）**顶不了缸**。
@@ -704,7 +704,7 @@ export function evaluate(sources) {
         ? slotsSrc.slice(visionStart, visionStart + 600)
         : '';
     if (visionStart < 0) {
-      missing.push('端脑的槽位表里没有「纯视觉」那一档 ⇒ ⇒ 方向无处可判');
+      missing.push('大脑的槽位表里没有「纯视觉」那一档 ⇒ ⇒ 方向无处可判');
     } else {
       if (!hasIn(visionSeg, 'fallback: Some(ModelClass::Vlm)')) {
         missing.push(
@@ -720,11 +720,11 @@ export function evaluate(sources) {
       }
     }
 
-    // ── ❷ 端脑形态词表：四档逐字 ──
+    // ── ❷ 大脑形态词表：四档逐字 ──
     for (const word of ['llm', 'vlm', 'slm', 'vslm']) {
       if (!hasIn(telManifest, `ModelClass::${word[0].toUpperCase()}${word.slice(1)} => "${word}"`)) {
         missing.push(
-          `端脑的模型形态词表里没有「${word}」那一档 ⇒ ⇒ 「谁能顶谁」没有一份可判的名单`,
+          `大脑的模型形态词表里没有「${word}」那一档 ⇒ ⇒ 「谁能顶谁」没有一份可判的名单`,
         );
       }
     }
@@ -732,7 +732,7 @@ export function evaluate(sources) {
     // 只是句口号（不可算）⇒ ⇒ 判据钉住那张模态集。
     if (!hasIn(telManifest, 'pub fn accepts_all')) {
       missing.push(
-        '端脑的形态词表没有「接得住哪些模态」那一列（accepts_all）' +
+        '大脑的形态词表没有「接得住哪些模态」那一列（accepts_all）' +
           '⇒ ⇒ 「vlm 可以向下兼容成 llm」这句话**不可算**',
       );
     }
@@ -1054,7 +1054,7 @@ function selfTest() {
         '',
       );
     } },
-    { rule: 'F4', label: 'F4（端脑内嵌叶区又手写了第二份）', mutate: (s) => {
+    { rule: 'F4', label: 'F4（大脑内嵌叶区又手写了第二份）', mutate: (s) => {
       s.telMod = s.telMod.replace(
         'capabilities: model_slots::lobe_model_slots("parietal").map(|s| s.slots).unwrap_or_default(),',
         'capabilities: vec![manifest::CapabilityRequirement { capability: manifest::Capability::Llm, required: true, fallback: None, input: vec![], output: vec![] }],',
@@ -1069,7 +1069,7 @@ function selfTest() {
         'that_guard_was_deleted',
       );
     } },
-    { rule: 'F7', label: 'F7（移动端不再直读端脑那张表）', mutate: (s) => {
+    { rule: 'F7', label: 'F7（移动端不再直读大脑那张表）', mutate: (s) => {
       s.mobileAll = s.mobileAll.map((f) =>
         f.split('/api/encephalon/lobes/model-slots').join('/api/encephalon/lobes/hardcoded'),
       );
@@ -1087,13 +1087,13 @@ function selfTest() {
         f.split('/v1/chat/completions').join('/v1/other'),
       );
     } },
-    { rule: 'F11', label: 'F11（端脑那张「哪几档支持逐叶区覆盖」的表少了「纯视觉」）', mutate: (s) => {
+    { rule: 'F11', label: 'F11（大脑那张「哪几档支持逐叶区覆盖」的表少了「纯视觉」）', mutate: (s) => {
       s.telManifest = s.telManifest.replace(
         '        Capability::Vision,' + NL + '        Capability::Translation,' + NL + '    ];',
         '        Capability::Translation,' + NL + '    ];',
       );
     } },
-    { rule: 'F12', label: 'F12（端脑没有把「纯视觉」接到 neuron 的 vision_registry）', mutate: (s) => {
+    { rule: 'F12', label: 'F12（大脑没有把「纯视觉」接到 neuron 的 vision_registry）', mutate: (s) => {
       s.telApi = s.telApi.replace(
         'Capability::Vision => neuron_state.vision_registry.list_registered(),',
         'Capability::Vision => Vec::new(),',
@@ -1104,7 +1104,7 @@ function selfTest() {
         f.split('"x-admin-token"').join('"x-token"'),
       );
     } },
-    { rule: 'F14', label: 'F14（颞叶的优先级反了：端脑先判、env 后判）', mutate: (s) => {
+    { rule: 'F14', label: 'F14（颞叶的优先级反了：大脑先判、env 后判）', mutate: (s) => {
       s.temporalSrc = s.temporalSrc.map((f) =>
         f.replace(
           '    if let Some(model) = &self.env_model {' + NL +

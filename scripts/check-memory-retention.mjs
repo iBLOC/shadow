@@ -21,7 +21,7 @@
  *   M5 **真删**：「忘了」不是「不召回但还躺在盘上」⇒ ⇒ 超期的行**从存储里删掉**；
  *      而清扫任务**在 boot 当场接线**（learner daemon 的教训：写了没 spawn ＝
  *      生产零影响）。
- *   M6 **行为级见证在位**：端脑那两条判据（过窗口的不再被想起／没有时间戳的
+ *   M6 **行为级见证在位**：大脑那两条判据（过窗口的不再被想起／没有时间戳的
  *      仍然被想起）不许被删。
  *
  * ## 用法
@@ -181,14 +181,14 @@ export function evaluate(sources) {
     }
   }
 
-  // 顺带：行上得带着年龄（端脑得能算出一行有多老）
+  // 顺带：行上得带着年龄（大脑得能算出一行有多老）
   // ⚠️ **切段 ＋ 钉字段声明**：裸搜 `created_at` 会被**文档散文**喂饱（那个
   //   结构的注释里就写着这四个字）⇒ ⇒ 去掉字段照样绿 ⇒ ⇒ 尺子自己失明。
   {
     const memoryResponse = segmentBetween(store, 'pub(crate) struct MemoryResponse', '/// POST /api/search');
     if (!memoryResponse.includes('created_at:')) {
       add('M1', 'encephalon/src/hippo_store.rs',
-        '记忆行上**没有年龄**（MemoryResponse 没反序列化 created_at）⇒ ⇒ 端脑算不出' +
+        '记忆行上**没有年龄**（MemoryResponse 没反序列化 created_at）⇒ ⇒ 大脑算不出' +
         '哪一行过期 ⇒ ⇒ 窗口那一格没有依据');
     }
   }

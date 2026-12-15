@@ -22,7 +22,7 @@
 #
 # ## 为什么用 Kotlin 侧那行日志
 #
-# 端脑自己的 `_log.info`（package:logging）**不进 logcat** ⇒ ⇒ 守卫判据只能用
+# 大脑自己的 `_log.info`（package:logging）**不进 logcat** ⇒ ⇒ 守卫判据只能用
 # Kotlin 侧那行：`✅ Encephalon started on port …` / `Encephalon stopped, result: …`
 #（`EncephalonRuntime.kt:326-329` / `:352`）⇒ ⇒ **不靠猜**。
 #

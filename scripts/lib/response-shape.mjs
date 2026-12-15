@@ -1,25 +1,25 @@
 /**
- * 响应形状判据 —— 「客户端这一发期望什么形状」×「端脑这一面返什么形状」。
+ * 响应形状判据 —— 「客户端这一发期望什么形状」×「大脑这一面返什么形状」。
  *
  * ## 这份判据解决的是什么坑
  *
- * 桌面端有**两个** client 打**同一台端脑**（`lib/platform.ts` 自己写着：
- * `prefrontalUrl()` 其实是端脑的地址）：
- *   - `lib/encephalonClient.ts` —— **端脑方言**：裸体；
+ * 桌面端有**两个** client 打**同一台大脑**（`lib/platform.ts` 自己写着：
+ * `prefrontalUrl()` 其实是大脑的地址）：
+ *   - `lib/encephalonClient.ts` —— **大脑方言**：裸体；
  *   - `lib/prefrontalClient.ts`    —— **prefrontal 独立仓方言**：`{success,data}` 信封。
  * ⇒ ⇒ 「路径对得上、方法对得上」**不等于**「响应形状对得上」
  * ⇒ ⇒ 而路径对不上的那些**先 404** ⇒ ⇒ 形状问题被路由错误**盖住**了
  * ⇒ ⇒ 只有「路径与方法都对得上」的那些，形状才真正决定成败。
  *
- * ## 为什么判据是**单向**的（客户端 → 端脑）
+ * ## 为什么判据是**单向**的（客户端 → 大脑）
  *
- * 端脑这一面**压根没有信封**（机器可判：`encephalonEnvelopePremise()`
+ * 大脑这一面**压根没有信封**（机器可判：`encephalonEnvelopePremise()`
  * ⇒ src 下没有任何 struct 同时带 `success` 与 `data`，也没有手写的
  * `json!({ "success": …, "data": … })`）⇒ ⇒ 所以
- * 「客户端硬要信封 ＋ 打的确实是端脑面上真实存在的那条路由」⇒ ⇒ **必炸**
+ * 「客户端硬要信封 ＋ 打的确实是脑面上真实存在的那条路由」⇒ ⇒ **必炸**
  * （`env.success` 是 undefined ⇒ 抛错）⇒ ⇒ 那是真缺陷 ⇒ ⇒ 红。
  *
- * ⚠️ **保守方向**：宁可漏报，不误报 —— 前提（端脑面有没有信封）判错时
+ * ⚠️ **保守方向**：宁可漏报，不误报 —— 前提（脑面有没有信封）判错时
  * 一律往「有信封」偏 ⇒ ⇒ 因为「红」比漏报**更坑**（会让人去改已经改对的
  * 代码 ⇒ ⇒ 引入新 bug）。
  *
@@ -262,7 +262,7 @@ export function aggregateSites(sites) {
   return [...byKey.values()];
 }
 
-// ── 端脑侧：这一面到底有没有信封（**判据的前提**）─────────────────────────
+// ── 大脑侧：这一面到底有没有信封（**判据的前提**）─────────────────────────
 
 export function walkRs(dir, out = []) {
   if (!existsSync(dir)) return out;
@@ -286,7 +286,7 @@ export function balanced(text, open) {
 }
 
 /**
- * 端脑这一面**有没有 `{success,data}` 信封** —— 判据的**前提**。
+ * 大脑这一面**有没有 `{success,data}` 信封** —— 判据的**前提**。
  *
  * ⚠️ **判错的方向是保守的**：判成「有信封」⇒ ⇒ 少红（漏报）⇒ ⇒ 可接受；
  * 判成「无信封」而其实有 ⇒ ⇒ **假红** ⇒ ⇒ 会让人去改已经改对的代码。
@@ -302,7 +302,7 @@ export function envelopePremiseInTexts(items) {
       const body = balanced(t, m.index + m[0].length - 1);
       if (!body) continue;
       // ⚠️ **不能要求字段在行首** —— 单行写完的 struct（`struct E { success: bool, data: String }`）
-      //    会认不出来 ⇒ ⇒ 可能把「端脑面有信封」误判成「没有」⇒ ⇒ **假红风险**。
+      //    会认不出来 ⇒ ⇒ 可能把「脑面有信封」误判成「没有」⇒ ⇒ **假红风险**。
       const hasSuccess = /\bsuccess\s*:/.test(body) || /rename\s*=\s*"success"/.test(body);
       const hasData = /\bdata\s*:/.test(body) || /rename\s*=\s*"data"/.test(body);
       if (hasSuccess && hasData) envelopes.push({ kind: 'struct', name: m[1], file: f });
@@ -317,7 +317,7 @@ export function envelopePremiseInTexts(items) {
   return { hasEnvelope: envelopes.length > 0, envelopes: envelopes };
 }
 
-/** 端脑源码树上的前提（`items` = [{file, text}]）。 */
+/** 大脑源码树上的前提（`items` = [{file, text}]）。 */
 export function encephalonEnvelopePremise(sourceRoot) {
   const files = walkRs(join(sourceRoot, 'src'));
   const items = files.map((f) => ({

@@ -19,14 +19,14 @@
  * 把「不确定 → 询问用户」写成了硬规则 ⇒ ⇒ 那一段的权重压过了提示词末尾那块
  * 光秃秃的事实 ⇒ ⇒ **「失败长得像成功」**：界面正常、回答正常、只是**没有记忆**。
  *
- * ⇒ ⇒ 所以承重的那一格在**大脑**（端脑的记忆层自带用法说明）⇒ ⇒ 两端受益；
+ * ⇒ ⇒ 所以承重的那一格在**大脑**（大脑的记忆层自带用法说明）⇒ ⇒ 两端受益；
  * 两端 persona 各自也提一句（**双保险**，且语义上本来也该有）。
  *
  * ## 五段
  *
- * ❶ **端脑面** —— 记忆块**自带用法**（`compose_system_prompt` 用上
+ * ❶ **脑面** —— 记忆块**自带用法**（`compose_system_prompt` 用上
  *    `MEMORY_BLOCK_HINT`，且那段文字里说清「以这一段为准」）。
- * ❷ **端脑判据面** —— 那两条单测在（自带用法 ＋ 空记忆逐字不变）。
+ * ❷ **大脑判据面** —— 那两条单测在（自带用法 ＋ 空记忆逐字不变）。
  * ❸ **移动端 persona** —— 提 `[相关记忆]` 且说「以…为准」。
  * ❹ **桌面端 persona** —— 同上（`SHADOW_NEURON_SYSTEM`）。
  * ❺ **两端口径不许自相矛盾** —— persona 里那条「不确定 → 询问用户」必须
@@ -117,7 +117,7 @@ export function evaluate(sources) {
   const mobPrompt = stripComments(sources.mobPrompt || '');
   const deskClient = stripComments(sources.deskClient || '');
 
-  // ── M1 端脑面：记忆块自带用法 ────────────────────────────────────────
+  // ── M1 脑面：记忆块自带用法 ────────────────────────────────────────
   {
     const missing = requireAll(telLobes, [
       'MEMORY_BLOCK_HINT',
@@ -135,7 +135,7 @@ export function evaluate(sources) {
     }
   }
 
-  // ── M2 端脑判据面：那两条单测在 ──────────────────────────────────────
+  // ── M2 大脑判据面：那两条单测在 ──────────────────────────────────────
   {
     const missing = requireAll(telLobes, [
       'fn the_memory_layer_tells_the_model_how_to_use_it',

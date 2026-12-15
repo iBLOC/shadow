@@ -14,24 +14,24 @@
  * · 两端**都没有**队列 ⇒ ⇒ 「排队」与「打断」两族语义不存在。
  *
  * ⇒ ⇒ 这一道闸钉**两端同口径**的那一套：停止按钮、两种模式（默认排队）、
- * 队列可推入打断、停止后自动发队首、**两端都真的叫端脑取消**（不是只断
- * 本地流）、以及**停止的顺序**（先叫端脑、再断本地）。
+ * 队列可推入打断、停止后自动发队首、**两端都真的叫大脑取消**（不是只断
+ * 本地流）、以及**停止的顺序**（先叫大脑、再断本地）。
  *
  * ## 为什么还要钉**顺序**（T10）
  *
- * ⚠️ 「先断本地流、再叫端脑取消」⇒ ⇒ 端脑那一侧的驱动**被 drop**
+ * ⚠️ 「先断本地流、再叫大脑取消」⇒ ⇒ 大脑那一侧的驱动**被 drop**
  * ⇒ ⇒ 它的取消令牌**没人处理** ⇒ ⇒ **不落库** ⇒ ⇒ 「停止」在用户那边
  * 成了，服务端那边那一轮**从对话里消失了** ⇒ ⇒ **失败长得像成功**。
  *
  * ⇒ ⇒ 顺序不是风格问题 ⇒ ⇒ 它是**这一族能不能成立**的前提 ⇒ ⇒ 机器判。
  *
- * ## 为什么**判端脑那条路由**（T5）
+ * ## 为什么**判大脑那条路由**（T5）
  *
- * 两端都调 `POST /shadow/v1/conversations/{id}/ag-ui:cancel` ⇒ ⇒ 若端脑
+ * 两端都调 `POST /shadow/v1/conversations/{id}/ag-ui:cancel` ⇒ ⇒ 若大脑
  * **没有**这条路由 ⇒ ⇒ 两端那一跳**404** ⇒ ⇒ 「停止」在客户端看着生效
  * 了（本地断了），在服务端却**什么都没停** ⇒ ⇒ 「失败长得像成功」。
  *
- * ⚠️ **端脑不在 ⇒ ⇒ 退出码 2（判不了）**，不是绿（纪律 D5）。
+ * ⚠️ **大脑不在 ⇒ ⇒ 退出码 2（判不了）**，不是绿（纪律 D5）。
  *
  * ## 用法
  *
@@ -54,7 +54,7 @@ const REPO_ROOT = resolve(HERE, '..');
 export const RULE_COUNT = 10;
 
 /**
- * 判据要读的那几份源（**两端各一份 ＋ 端脑一份**）。
+ * 判据要读的那几份源（**两端各一份 ＋ 大脑一份**）。
  *
  * ⚠️ **为什么把「读了什么」也列出来**：自检要喂**合成夹具**（不碰真盘）
  * ⇒ ⇒ 判据本身必须是**纯函数**（只吃这些字符串）⇒ ⇒ 「尺子自己坏了」
@@ -70,10 +70,10 @@ export const SOURCES = {
   mobileView: 'shadow-mobile/lib/widgets/chat/local_chat_view.dart',
 };
 
-/** 端脑那份（**兄弟仓**）—— 路由表在 `src/api/shadow.rs`。 */
+/** 大脑那份（**兄弟仓**）—— 路由表在 `src/api/shadow.rs`。 */
 export const ENCEPHALON_ROUTE_FILE = 'src/api/shadow.rs';
 
-/** 端脑那条路由的**路径**（两端调的就是它）。 */
+/** 大脑那条路由的**路径**（两端调的就是它）。 */
 export const CANCEL_ROUTE = '/shadow/v1/conversations/{id}/ag-ui:cancel';
 
 /** 取一段函数的正文（从 `name` 那行到下一个同缩进的 `};`）。 */
@@ -112,7 +112,7 @@ export function modeNames(src) {
 /**
  * 判定（**纯函数** ⇒ 自检能逐条钉住它）。
  *
- * @param files  源文本（键见 {@link SOURCES}）＋ `encephalonRoutes`（端脑路由表）
+ * @param files  源文本（键见 {@link SOURCES}）＋ `encephalonRoutes`（大脑路由表）
  * @returns     发现的问题（每条 `{rule, detail}`）
  */
 export function judge(files) {
@@ -158,17 +158,17 @@ export function judge(files) {
     }
   }
 
-  // ---- T4 两端都真的叫端脑取消 --------------------------------------
+  // ---- T4 两端都真的叫大脑取消 --------------------------------------
   if (!desktopClient.includes('ag-ui:cancel')) {
-    add('T4', '桌面端没有调端脑的取消端点（ag-ui:cancel）⇒ ⇒ 停止只停在客户端');
+    add('T4', '桌面端没有调大脑的取消端点（ag-ui:cancel）⇒ ⇒ 停止只停在客户端');
   }
   if (!mobileClient.includes('ag-ui:cancel')) {
-    add('T4', '移动端没有调端脑的取消端点（ag-ui:cancel）⇒ ⇒ 停止只停在客户端');
+    add('T4', '移动端没有调大脑的取消端点（ag-ui:cancel）⇒ ⇒ 停止只停在客户端');
   }
 
-  // ---- T5 端脑真的有那条路由 ----------------------------------------
+  // ---- T5 大脑真的有那条路由 ----------------------------------------
   if (!encephalonRoutes.includes('ag-ui:cancel')) {
-    add('T5', '端脑没有那条取消路由（' + CANCEL_ROUTE + '）⇒ ⇒ 两端那一跳 404');
+    add('T5', '大脑没有那条取消路由（' + CANCEL_ROUTE + '）⇒ ⇒ 两端那一跳 404');
   }
 
   // ---- T6 两端的模式枚举**逐字同形** --------------------------------
@@ -207,14 +207,14 @@ export function judge(files) {
     add('T9', '移动端没有接「队列项 → 立即发送」（推入打断不存在）');
   }
 
-  // ---- T10 停止的**顺序**：先叫端脑、再断本地 -------------------------
+  // ---- T10 停止的**顺序**：先叫大脑、再断本地 -------------------------
   const desktopStop = functionBody(desktopPage, 'const stopActiveTurn');
   const desktopCancelAt = desktopStop.indexOf('cancelAguiTurn');
   const desktopAbortAt = desktopStop.indexOf('.abort()');
   if (desktopCancelAt < 0 || desktopAbortAt < 0) {
-    add('T10', '桌面端的停止没有同时做「叫端脑取消」与「断本地流」两件事');
+    add('T10', '桌面端的停止没有同时做「叫大脑取消」与「断本地流」两件事');
   } else if (desktopCancelAt > desktopAbortAt) {
-    add('T10', '桌面端**先断了本地流才叫端脑取消** ⇒ ⇒ 端脑那一轮不会被落库 ⇒ ⇒ 「停止」像是生效了、对话里却少了一轮');
+    add('T10', '桌面端**先断了本地流才叫大脑取消** ⇒ ⇒ 大脑那一轮不会被落库 ⇒ ⇒ 「停止」像是生效了、对话里却少了一轮');
   }
 
   const mobileStop = functionBody(
@@ -224,9 +224,9 @@ export function judge(files) {
   const mobileCancelAt = mobileStop.indexOf('cancelAguiTurn');
   const mobileAbortAt = mobileStop.indexOf('_activeTurnCancel?.cancel()');
   if (mobileCancelAt < 0 || mobileAbortAt < 0) {
-    add('T10', '移动端的停止没有同时做「叫端脑取消」与「断本地流」两件事');
+    add('T10', '移动端的停止没有同时做「叫大脑取消」与「断本地流」两件事');
   } else if (mobileCancelAt > mobileAbortAt) {
-    add('T10', '移动端**先断了本地流才叫端脑取消** ⇒ ⇒ 端脑那一轮不会被落库 ⇒ ⇒ 「停止」像是生效了、对话里却少了一轮');
+    add('T10', '移动端**先断了本地流才叫大脑取消** ⇒ ⇒ 大脑那一轮不会被落库 ⇒ ⇒ 「停止」像是生效了、对话里却少了一轮');
   }
 
   return findings;
@@ -315,20 +315,20 @@ function selfTest() {
     ['T2', '移动端的停止钮没了', mutate(good, (c) => { c.mobileBar = 'nothing here'; })],
     ['T3', '移动端的默认模式改成「打断」', mutate(good, (c) => { c.mobileTurn = c.mobileTurn.replace('ChatSendMode.queue', 'ChatSendMode.interrupt'); })],
     ['T3', '桌面端少了一种模式', mutate(good, (c) => { c.desktopTurn = "export type ChatSendMode = 'queue';"; })],
-    ['T4', '桌面端不叫端脑取消了', mutate(good, (c) => { c.desktopClient = c.desktopClient.replace('ag-ui:cancel', 'ag-ui:stop'); })],
-    ['T5', '端脑没有那条路由', mutate(good, (c) => { c.encephalonRoutes = '"/shadow/v1/conversations/{id}/ag-ui:stream",'; })],
+    ['T4', '桌面端不叫大脑取消了', mutate(good, (c) => { c.desktopClient = c.desktopClient.replace('ag-ui:cancel', 'ag-ui:stop'); })],
+    ['T5', '大脑没有那条路由', mutate(good, (c) => { c.encephalonRoutes = '"/shadow/v1/conversations/{id}/ag-ui:stream",'; })],
     ['T6', '两端的模式枚举不一致（移动端把 interrupt 改名成 steer）', mutate(good, (c) => { c.mobileTurn = c.mobileTurn.replace('interrupt', 'steer'); })],
     ['T6', '两端的模式枚举抽不出名字（桌面的类型定义被删了）', mutate(good, (c) => { c.desktopTurn = "export type ChatSendMode = 'queue' | 'interrupt';"; c.desktopTurn = c.desktopTurn.replace('ChatSendMode =', 'Other ='); })],
     ['T7', '移动端的长按菜单还是只会写「撤销」', mutate(good, (c) => { c.mobileView = c.mobileView.replace('chatStopGenerating', 'messageActionUndo'); c.mobileView = c.mobileView.replace('isGenerating', 'isOld'); })],
     ['T8', '桌面端没有「已停止」标记', mutate(good, (c) => { c.desktopPage = c.desktopPage.replace('conversation.stopped', 'x'); })],
     ['T9', '移动端没接「立即发送」', mutate(good, (c) => { c.mobileView = c.mobileView.replace('promoteQueued', 'sendIt'); })],
-    ['T10', '桌面端先断本地流才叫端脑', mutate(good, (c) => {
+    ['T10', '桌面端先断本地流才叫大脑', mutate(good, (c) => {
       c.desktopPage = c.desktopPage.replace(
         "  await encephalonClient.cancelAguiTurn(convId);\n  turnAbortRef.current?.abort();",
         "  turnAbortRef.current?.abort();\n  await encephalonClient.cancelAguiTurn(convId);",
       );
     })],
-    ['T10', '移动端先断本地流才叫端脑', mutate(good, (c) => {
+    ['T10', '移动端先断本地流才叫大脑', mutate(good, (c) => {
       c.mobileProvider = c.mobileProvider.replace(
         "  await _encephalonClient.cancelAguiTurn(sessionId);\n  _activeTurnCancel?.cancel();",
         "  _activeTurnCancel?.cancel();\n  await _encephalonClient.cancelAguiTurn(sessionId);",

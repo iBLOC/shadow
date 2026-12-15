@@ -7,11 +7,11 @@
 # 而 **Android 的 SELinux 不允许 App 在自己的数据目录里建硬链接**（AOSP：
 # `allow appdomain app_data_file:file rw_file_perms`，那个宏里**没有** `link`）
 # => => 2026-11-01 真机实测 `avc: denied { link } ... app=com.ibloc.shadow`
-# => => Lance 连不上 => => 端脑 panic => => **App 整个起不来**。
+# => => Lance 连不上 => => 大脑 panic => => **App 整个起不来**。
 # => => 所以移动端走**文件版**会话存储（App 私有目录里的一个 JSON）。
 #
 # 它量三件事（全是**真存储**上的读数，不是 App 界面上的自称）：
-#   1. 建会话 => 端脑回 id；
+#   1. 建会话 => 大脑回 id；
 #   2. 设备 App 私有目录里真的有那个会话文件（落盘了）；
 #   3. **杀掉 App 再起来** => 那个会话还在（这才是这条线要证明的东西）。
 #
@@ -46,8 +46,8 @@ if (-not $Serial) {
 }
 Say ('设备：' + $Serial)
 
-# ⚠️ 别让系统把这个 App 冻住（见 Start-App 里的说明）：冻结期间端脑的
-# 端口在 LISTEN 但没人 accept，读数会伪装成「端脑没起来」。
+# ⚠️ 别让系统把这个 App 冻住（见 Start-App 里的说明）：冻结期间大脑的
+# 端口在 LISTEN 但没人 accept，读数会伪装成「大脑没起来」。
 adb -s $Serial shell ('cmd deviceidle whitelist +' + $Package) | Out-Null
 
 function Start-App {
@@ -55,9 +55,9 @@ function Start-App {
   Start-Sleep -Seconds 2
   adb -s $Serial logcat -c
   # ⚠️⚠️ **屏幕必须醒着**。锁屏（甚至 AOD）时 MIUI 会把后台进程**冻结**
-  # ⇒ ⇒ 端脑的端口还在 LISTEN，但**没人 accept** ⇒ ⇒ 读数是 000
-  # （连不上）⇒ ⇒ 看着像「端脑没起来」，其实是被冻住了 —— 2026-11-01
-  # 当场踩到：端脑日志明明写着 "Encephalon started on port 40349"，
+  # ⇒ ⇒ 大脑的端口还在 LISTEN，但**没人 accept** ⇒ ⇒ 读数是 000
+  # （连不上）⇒ ⇒ 看着像「大脑没起来」，其实是被冻住了 —— 2026-11-01
+  # 当场踩到：大脑日志明明写着 "Encephalon started on port 40349"，
   # 而 curl 一直超时，直到把 App 拉回前台才 200。
   adb -s $Serial shell input keyevent KEYCODE_WAKEUP | Out-Null
   adb -s $Serial shell am start -n ($Package + '/' + $Activity) | Out-Null
@@ -105,14 +105,14 @@ function Forward-Port([int]$agentPort) {
   return $localPort
 }
 
-# ---- 启动端脑 --------------------------------------------------------------
+# ---- 启动大脑 --------------------------------------------------------------
 $agentPort = Start-App
 if (-not $agentPort) {
-  Say '没读到端脑面端口 => 什么都没探到。'
+  Say '没读到脑面端口 => 什么都没探到。'
   exit 2
 }
 $null = Forward-Port $agentPort
-Say ('端脑面端口：' + $agentPort + ' => ' + $script:base)
+Say ('脑面端口：' + $agentPort + ' => ' + $script:base)
 
 $shadowKey = (adb -s $Serial shell ('run-as ' + $Package + ' cat files/shadow.key') 2>$null | Out-String).Trim()
 if (-not $shadowKey) {
@@ -131,7 +131,7 @@ $convId = ''
 if ($created.Status -eq 200) {
   try { $convId = (ConvertFrom-Json $created.Body).id } catch { $convId = '' }
 }
-Check '端脑能建会话' ($created.Status -eq 200 -and [bool]$convId) ('HTTP ' + $created.Status + ' body=' + $created.Body)
+Check '大脑能建会话' ($created.Status -eq 200 -and [bool]$convId) ('HTTP ' + $created.Status + ' body=' + $created.Body)
 if (-not $convId) {
   Say '拿不到会话 id => 后面无从谈起。'
   exit 2
@@ -154,12 +154,12 @@ Say '(3) 杀掉 App 再起来 => 会话还在吗'
 if (-not $SkipRestart) {
   $agentPort2 = Start-App
   if (-not $agentPort2) {
-    Say '重启后没读到端脑面端口 => 端脑没起来。'
-    Check '重启后端脑起来' $false '读不到端口'
+    Say '重启后没读到脑面端口 => 大脑没起来。'
+    Check '重启后大脑起来' $false '读不到端口'
   } else {
-    Say ('   重启后端脑面端口：' + $agentPort2)
+    Say ('   重启后脑面端口：' + $agentPort2)
     $null = Forward-Port $agentPort2
-    Check '重启后端脑起来' $true ''
+    Check '重启后大脑起来' $true ''
     $after = Probe 'GET' '/shadow/v1/conversations' $SH $null
     $found = ($after.Body -like ('*' + $convId + '*'))
     Check '重启后那个会话还在' ($after.Status -eq 200 -and $found) ('HTTP ' + $after.Status + '；body 里找不到 ' + $convId + ' => 会话随重启消失了')

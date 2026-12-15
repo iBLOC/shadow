@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /**
- * 「E2E 的端脑地址」接线闸（2026-11-11 · 刀 Q）。
+ * 「E2E 的大脑地址」接线闸（2026-11-11 · 刀 Q）。
  *
  * ## 为什么要有这道闸
  *
- * Desktop E2E 那条 job 里，端脑地址**从来没在 workflow 里出现过** ⇒ ⇒ 于是
+ * Desktop E2E 那条 job 里，大脑地址**从来没在 workflow 里出现过** ⇒ ⇒ 于是
  * 两边各自去拿**自己的默认值**：
  *
  *   · 前端 bundle —— web 形态没有 sidecar ⇒ ⇒ 靠**构建期**地址
  *     （`src/lib/endpointDefaults.ts` 的 `VITE_PREFRONTAL_URL`）
  *     ⇒ ⇒ CI 不传 ⇒ ⇒ 落回产品里的 `DEFAULT_ENCEPHALON_URL`
  *     ＝ `http://127.0.0.1:0`（**端口 0** ＝ 还没分配 ⇒ ⇒ **不可连**）；
- *   · 端脑 child 进程 —— `tests/e2e-ui/global-setup.ts` 从
+ *   · 大脑 child 进程 —— `tests/e2e-ui/global-setup.ts` 从
  *     **单一真源**（`tests/support/encephalon-endpoint.ts`）取地址，
  *     那个真源再从 `SHADOW_ENCEPHALON_URL` 取端口，没配才落回
  *     那**一个**默认（`http://127.0.0.1:60080`）。
@@ -28,10 +28,10 @@
  * ⇒ ⇒ ⇒ 「CI 的口 == 产品默认的口」这条**恒真**了（产品默认是 0）⇒ ⇒
  * ⇒ ⇒ 没有分辨力 ⇒ ⇒ 所以**判据换钉**：产品默认**必须是端口 0**（不许
  * 写死），而 CI 的真源 ⇒ ⇒ 必须是**一个具体端口**（那是 CI 自己起的那台
- * ⇒ ⇒ **独立**端脑 server ⇒ ⇒ 夹具，**不是**产品的脑面）⇒ ⇒ 接线由
+ * ⇒ ⇒ **独立**大脑 server ⇒ ⇒ 夹具，**不是**产品的脑面）⇒ ⇒ 接线由
  * ⇒ ⇒ 「两半边引同一个真源」来钉（②③）。
  *
- * ⚠️ 这道闸**不是**判「端脑在不在」 ⇒ ⇒ 它判的是**接线形状**：地址**必须**
+ * ⚠️ 这道闸**不是**判「大脑在不在」 ⇒ ⇒ 它判的是**接线形状**：地址**必须**
  * 由**一个真源**声明、**两处引用**、**构建后当场核对**。
  *
  * ## 判据为什么几乎不用正则
@@ -67,7 +67,7 @@ export const BUNDLE_ENV = 'VITE_PREFRONTAL_URL';
 export const CHILD_ENV = 'SHADOW_ENCEPHALON_URL';
 
 /**
- * 端脑地址的**单一真源**（桌面测试族）—— 取址逻辑搬到这里之后，
+ * 大脑地址的**单一真源**（桌面测试族）—— 取址逻辑搬到这里之后，
  * 那一族里曾经有**六份**各自抄写的 60080 ⇒ ⇒ 抄一份 = 第二个真源。
  */
 export const ENDPOINT_SOURCE_FILE = 'shadow-desktop/tests/support/encephalon-endpoint.ts';
@@ -100,7 +100,7 @@ export function findSourceValue(workflowText) {
   return null;
 }
 
-/** 抠出产品硬编码的默认端脑地址（`endpointDefaults.ts` 里那一条）。 */
+/** 抠出产品硬编码的默认大脑地址（`endpointDefaults.ts` 里那一条）。 */
 export function findProductDefault(text) {
   const m = text.match(/DEFAULT_ENCEPHALON_URL\s*=\s*'([^']+)'/);
   return m ? m[1] : null;
@@ -131,7 +131,7 @@ export function judge(sources) {
   // ① 真源必须显式声明，且必须是回环 IPv4。
   const value = findSourceValue(workflow);
   if (value === null) {
-    v.push('workflow 里没有 ' + SOURCE + ' ⇒ ⇒ 端脑地址**没有真源** ⇒ ⇒ 两边各拿各的默认 ⇒ ⇒ 靠巧合');
+    v.push('workflow 里没有 ' + SOURCE + ' ⇒ ⇒ 大脑地址**没有真源** ⇒ ⇒ 两边各拿各的默认 ⇒ ⇒ 靠巧合');
   } else if (!URL_RE.test(value)) {
     v.push(SOURCE + ' 的值不是「http://127.0.0.1:<端口>」⇒ ⇒ 实际是「' + value + '」⇒ ⇒ localhost 在 IPv6 优先的机器上先解析成 ::1 ⇒ ⇒ 打到没人听的地址');
   }
@@ -143,7 +143,7 @@ export function judge(sources) {
 
   // ③ child 那半边必须引用真源。
   if (!workflow.includes(REF_CHILD)) {
-    v.push('workflow 里没有「' + REF_CHILD + '」⇒ ⇒ 端脑 child 进程那半边没接真源 ⇒ ⇒ child 起在哪个口由 global-setup 的默认说了算');
+    v.push('workflow 里没有「' + REF_CHILD + '」⇒ ⇒ 大脑 child 进程那半边没接真源 ⇒ ⇒ child 起在哪个口由 global-setup 的默认说了算');
   }
 
   // ④ 必须有一个**探针构建**步骤：它用一枚**不同于真源**的探针地址再编一次
@@ -191,7 +191,7 @@ export function judge(sources) {
     v.push(ENDPOINT_SOURCE_FILE + ' 里没有「new URL(」⇒ ⇒ 端口不是从那个地址解析出来的 ⇒ ⇒ 地址与端口可能对不上');
   }
 
-  // ⑦ 产品硬编码的默认端脑地址**必须是端口 0**（系统当场分配）——
+  // ⑦ 产品硬编码的默认大脑地址**必须是端口 0**（系统当场分配）——
   //    ⚠️ 2026-12-10 随机端口那一刀：桌面端那张面绑 `127.0.0.1:0` ⇒ ⇒
   //    端口**运行时**才知道 ⇒ ⇒ 编译期**不存在**那个端口 ⇒ ⇒ 产品里
   //    **不许**再有「写死 60080」那种默认 —— 那个口上坐着的是**别人的**
@@ -203,15 +203,15 @@ export function judge(sources) {
   } else {
     const pm = productDefault.match(URL_RE);
     if (!pm) {
-      v.push('产品默认端脑地址「' + productDefault + '」不是「http://127.0.0.1:<端口>」⇒ ⇒ 这一格判不了它是不是写死的端口');
+      v.push('产品默认大脑地址「' + productDefault + '」不是「http://127.0.0.1:<端口>」⇒ ⇒ 这一格判不了它是不是写死的端口');
     } else if (pm[1] !== '0') {
       v.push(
-        '产品默认端脑地址「' + productDefault + '」是**写死的端口** ⇒ ⇒ 一个写死的端口必然有概率落在**别人的**脑面上 ⇒ ⇒ 产品默认必须是端口 0（系统当场分配）'
+        '产品默认大脑地址「' + productDefault + '」是**写死的端口** ⇒ ⇒ 一个写死的端口必然有概率落在**别人的**脑面上 ⇒ ⇒ 产品默认必须是端口 0（系统当场分配）'
       );
     }
   }
 
-  // ⑦b 真源是**夹具端口**（CI 自己起的那台**独立**端脑 server）⇒ ⇒ 必须
+  // ⑦b 真源是**夹具端口**（CI 自己起的那台**独立**大脑 server）⇒ ⇒ 必须
   //     给一个**具体**端口 ⇒ ⇒ 「端口 0」是**不可连**的地址 ⇒ ⇒ 起来也没人
   //     打得到 ⇒ ⇒ 必红。
   //     ⚠️ **不再**拿「与产品默认同口」当判据 —— 产品默认现在是 0 ⇒ ⇒ 那条
@@ -219,7 +219,7 @@ export function judge(sources) {
   if (value && URL_RE.test(value)) {
     const m = value.match(URL_RE);
     if (m[1] === '0') {
-      v.push('真源 ' + SOURCE + ' 的端口是 0 ⇒ ⇒ 那是**不可连**的地址 ⇒ ⇒ 夹具那台端脑起来之后没人打得到 ⇒ ⇒ 真源必须给一个**具体**端口');
+      v.push('真源 ' + SOURCE + ' 的端口是 0 ⇒ ⇒ 那是**不可连**的地址 ⇒ ⇒ 夹具那台大脑起来之后没人打得到 ⇒ ⇒ 真源必须给一个**具体**端口');
     }
   }
 
@@ -347,9 +347,9 @@ function main(argv) {
   if (argv.includes('--json')) {
     console.log(JSON.stringify({ filesRead: Object.keys(FILES).length, violations: v }, null, 2));
   } else {
-    console.log('E2E 端脑地址接线闸：读 ' + Object.keys(FILES).length + ' 份源（真源 = ' + SOURCE + '）');
+    console.log('E2E 大脑地址接线闸：读 ' + Object.keys(FILES).length + ' 份源（真源 = ' + SOURCE + '）');
     if (v.length === 0) {
-      console.log('✓ 零违规 —— 端脑地址由**一个真源**声明、**两处引用**、**构建后当场核对**');
+      console.log('✓ 零违规 —— 大脑地址由**一个真源**声明、**两处引用**、**构建后当场核对**');
     } else {
       console.log('✘ ' + v.length + ' 处违规：');
       for (const x of v) console.log('   - ' + x);

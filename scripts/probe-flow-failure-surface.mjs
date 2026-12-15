@@ -2,16 +2,16 @@
 /**
  * 失败面探针 (2026-11-24) —— 「失败长得像成功」那一族的真机读数。
  *
- * 同一个操作（点某条 flow 跑一下）在端脑不同状态下有**三个结局**，
+ * 同一个操作（点某条 flow 跑一下）在大脑不同状态下有**三个结局**，
  * 而界面长得几乎一样：
- *   1. 端脑有同名 flow            => 跑对，界面「运行完成」。
- *   2. 端脑没有同名、但还有别的 flow => 静默跑别的，界面**也**是「运行完成」，
- *      零提示、零错误 —— 只有端脑轨迹里 flow_id != 用户点的那条才看得出来。
- *   3. 端脑一条 flow 都没有        => 抛 flow not found，界面 SnackBar「Run failed: …」，
- *      约 4 秒后无影无踪，而端脑轨迹**零增长** ⇒ ⇒ 事后连查都查不到。
+ *   1. 大脑有同名 flow            => 跑对，界面「运行完成」。
+ *   2. 大脑没有同名、但还有别的 flow => 静默跑别的，界面**也**是「运行完成」，
+ *      零提示、零错误 —— 只有大脑轨迹里 flow_id != 用户点的那条才看得出来。
+ *   3. 大脑一条 flow 都没有        => 抛 flow not found，界面 SnackBar「Run failed: …」，
+ *      约 4 秒后无影无踪，而大脑轨迹**零增长** ⇒ ⇒ 事后连查都查不到。
  *
  * 机制链（每一环都钉到源码）：
- *   - 端脑 GET /api/flows?name=X **忽略 name 参数**（实测 ?name=zzz_no_such 仍回全量）
+ *   - 大脑 GET /api/flows?name=X **忽略 name 参数**（实测 ?name=zzz_no_such 仍回全量）
  *     ⇒ 客户端拿到的是**全量**列表，不是过滤后的。
  *   - 客户端 _resolveFlowIdByName：firstWhere((f) => f.name == name, orElse: () => flows.first)
  *     ⇒ 名字不在就**静默取第一条**。
@@ -20,7 +20,7 @@
  * 判据（真机行为级）：
  *   F1 失败提示**出现过**（逐字文本）。
  *   F2 失败提示**会消失**（出现之后仍有样本取不到它）。
- *   F3 端脑轨迹**零增长**（失败那一侧不留痕）。
+ *   F3 大脑轨迹**零增长**（失败那一侧不留痕）。
  *   S1 静默面：界面显示「运行完成」且**没有任何失败提示**。
  *   S2 静默面：新增轨迹行的 flow_id **!= 用户点的那条**。
  *
@@ -29,7 +29,7 @@
  *   node scripts/probe-flow-failure-surface.mjs --device <adb-serial> [--port <port>]
  *        [--report artifacts/ia-verify/flow-failure-surface-report.json]
  *
- * 本探针会**临时删掉端脑上的 flow**（为了制造失败面/静默面两个局面）
+ * 本探针会**临时删掉大脑上的 flow**（为了制造失败面/静默面两个局面）
  *   ⇒ ⇒ 删前逐条备份到设备本地 /data/local/tmp/，finally 里**必定复原**
  *   ⇒ ⇒ 幂等：开机先复原（上一次崩了也能救回来）。
  * 钥匙只进内存（X-Shadow-Key / X-Admin-Token）⇒ ⇒ **绝不落报告、绝不落账本**。
@@ -155,7 +155,7 @@ function selfTest() {
   const j1 = judgeFailure(okFail, 23, 23);
   cases.push({ name: 'F1 提示出现过', got: j1.F1_failed_shown, want: true });
   cases.push({ name: 'F2 提示会消失', got: j1.F2_failed_disappears, want: true });
-  cases.push({ name: 'F3 端脑零痕迹', got: j1.F3_zero_trace_growth, want: true });
+  cases.push({ name: 'F3 大脑零痕迹', got: j1.F3_zero_trace_growth, want: true });
   const neverGone = [okFail[0], okFail[1], { t_ms: 3600, failed: true, failed_text: 'x', completed: false }];
   cases.push({ name: 'F2 负控（一直不消失 ⇒ 红）', got: judgeFailure(neverGone, 1, 1).F2_failed_disappears, want: false });
   cases.push({ name: 'F3 负控（轨迹增长 ⇒ 红）', got: judgeFailure(okFail, 23, 25).F3_zero_trace_growth, want: false });
@@ -188,13 +188,13 @@ async function runDevice(dev, portHint, reportPath) {
   }
   const brain = await findBrainPort(dev, rk, portHint);
   if (!brain) {
-    console.error('✘ 判不了：找不到端脑面（扫了所有 127.0.0.1 监听端口都没有 /api/flows）');
+    console.error('✘ 判不了：找不到脑面（扫了所有 127.0.0.1 监听端口都没有 /api/flows）');
     return 2;
   }
-  console.log('· 端脑面：设备端口 ' + brain.devicePort + ' ／ 主机转发 ' + brain.hostPort);
+  console.log('· 脑面：设备端口 ' + brain.devicePort + ' ／ 主机转发 ' + brain.hostPort);
   const port = brain.hostPort;
 
-  // ---- 幂等复原：上一次崩了也能把端脑上的 flow 找回来 ----
+  // ---- 幂等复原：上一次崩了也能把大脑上的 flow 找回来 ----
   const known = shSafe(dev, 'ls ' + TMP + '/shadow_fs_backup_*.json 2>/dev/null').trim().split(/\s+/).filter(Boolean);
   for (const f of known) {
     const code = restoreFlow(dev, brain.devicePort, admin, f);
@@ -203,12 +203,12 @@ async function runDevice(dev, portHint, reportPath) {
 
   const metas = await flowMetas(port, rk);
   if (metas.length < 1) {
-    console.error('✘ 判不了：端脑上一条 flow 都没有（先让端脑注册 flow）');
+    console.error('✘ 判不了：大脑上一条 flow 都没有（先让大脑注册 flow）');
     return 2;
   }
-  console.log('· 端脑上的 flow：' + metas.map((m) => m.name).join(', '));
+  console.log('· 大脑上的 flow：' + metas.map((m) => m.name).join(', '));
 
-  // ---- App 先进 flows 屏（列表是**进屏时的快照**，之后端脑变了界面不会变） ----
+  // ---- App 先进 flows 屏（列表是**进屏时的快照**，之后大脑变了界面不会变） ----
   dismissStaleDialog(dev);
   if (!openFlowsScreen(dev)) {
     console.error('✘ 判不了：进不去 flows 屏（界面结构变了？）');
@@ -252,7 +252,7 @@ async function runDevice(dev, portHint, reportPath) {
     console.log('· 已复原，进入静默面');
     const rowsS0 = (await traceRows(port, rk)).length;
     const delCode = delFlow(dev, brain.devicePort, admin, target.id);
-    console.log('· 删除 ' + target.name + ' => ' + delCode + '（端脑上还有别的 flow）');
+    console.log('· 删除 ' + target.name + ' => ' + delCode + '（大脑上还有别的 flow）');
     if (!tapFlowRow(dev, target.name)) { console.error('✘ 判不了：界面上找不到那条 flow'); return 2; }
     if (!tapRun(dev)) { console.error('✘ 判不了：找不到 Run 按钮'); return 2; }
     const samplesS = sampleTimeline(dev, 3);
@@ -276,7 +276,7 @@ async function runDevice(dev, portHint, reportPath) {
     }
     const after = await flowMetas(port, rk);
     report.restored_flows = after.map((m) => m.name);
-    console.log('· 端脑上的 flow（复原后）：' + after.map((m) => m.name).join(', '));
+    console.log('· 大脑上的 flow（复原后）：' + after.map((m) => m.name).join(', '));
     if (reportPath) {
       try {
         fs.mkdirSync(path.dirname(reportPath), { recursive: true });

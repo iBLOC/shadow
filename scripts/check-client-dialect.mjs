@@ -1,27 +1,27 @@
 /**
- * 客户端方言闸 —— 「客户端期望的响应形状」×「端脑这一面的实际形状」。
+ * 客户端方言闸 —— 「客户端期望的响应形状」×「大脑这一面的实际形状」。
  *
  * ## 它盯的是什么
  *
- * 桌面端有**两个** client 打**同一台端脑**（`lib/platform.ts` 自己写着：
- * `prefrontalUrl()` 其实是端脑的地址）：
- *   - `lib/encephalonClient.ts` —— **端脑方言**：裸体；
+ * 桌面端有**两个** client 打**同一台大脑**（`lib/platform.ts` 自己写着：
+ * `prefrontalUrl()` 其实是大脑的地址）：
+ *   - `lib/encephalonClient.ts` —— **大脑方言**：裸体；
  *   - `lib/prefrontalClient.ts`    —— **prefrontal 独立仓方言**：`{success,data}` 信封。
  * ⇒ ⇒ 「路径对得上、方法对得上」**不等于**「响应形状对得上」。
  *
- * 端脑这一面**压根没有信封**（机器可判的前提 ⇒ `scripts/lib/response-shape.mjs`）
- * ⇒ ⇒ 所以「客户端硬要信封 ＋ 打的确实是端脑面上真实存在的那条路由」⇒ ⇒ **必炸**
+ * 大脑这一面**压根没有信封**（机器可判的前提 ⇒ `scripts/lib/response-shape.mjs`）
+ * ⇒ ⇒ 所以「客户端硬要信封 ＋ 打的确实是脑面上真实存在的那条路由」⇒ ⇒ **必炸**
  * （`env.success` 是 undefined ⇒ 抛错）⇒ ⇒ 那是真缺陷 ⇒ ⇒ 红。
  *
  * ## 退出码
  *
- *   0 —— 没有「硬要信封却打端脑真实路由」的调用点
+ *   0 —— 没有「硬要信封却打大脑真实路由」的调用点
  *   1 —— 有（**真缺陷**：客户端解析必炸）
- *   2 —— **判不了**（端脑源码不在 ⇒ 前提算不出来 ⇒ 宁可不判，也不猜）
+ *   2 —— **判不了**（大脑源码不在 ⇒ 前提算不出来 ⇒ 宁可不判，也不猜）
  *
  * ## 两条纪律
  *
- * ⚠️ **保守方向**：宁可漏报，不误报 —— 前提（端脑面有没有信封）判错 ⇒ ⇒ 假红
+ * ⚠️ **保守方向**：宁可漏报，不误报 —— 前提（脑面有没有信封）判错 ⇒ ⇒ 假红
  * ⇒ ⇒ 而「红」比漏报更坑（会让人去改已经改对的代码 ⇒ ⇒ 引入新 bug）。
  * ⚠️ **路径先于形状**：路径对不上 ⇒ ⇒ **先 404** ⇒ ⇒ 形状轮不到 ⇒ ⇒ 那些
  * 只**报告**（它们归对照表管：missing / outer）。
@@ -66,8 +66,8 @@ function walk(dir, out, keep) {
  * 判定（**纯函数** ⇒ 自检能逐条钉住它）。
  *
  * @param sites       客户端「每一发期望什么形状」
- * @param routes      端脑面上真实存在的路由（路径 + 方法）
- * @param hasEnvelope 端脑这一面有没有 `{success,data}` 信封（**前提**）
+ * @param routes      脑面上真实存在的路由（路径 + 方法）
+ * @param hasEnvelope 大脑这一面有没有 `{success,data}` 信封（**前提**）
  */
 export function judge(sites, routes, hasEnvelope) {
   const reds = [];
@@ -76,11 +76,11 @@ export function judge(sites, routes, hasEnvelope) {
     if (!s.strict || s.tolerant) continue;
     const hit = routes.find((r) => r.method === s.method && samePath(r.path, s.path));
     if (!hit) {
-      reports.push({ ...s, why: '端脑没有这条路由 ⇒ 先 404 ⇒ 形状轮不到（归对照表管）' });
+      reports.push({ ...s, why: '大脑没有这条路由 ⇒ 先 404 ⇒ 形状轮不到（归对照表管）' });
       continue;
     }
     if (hasEnvelope) {
-      reports.push({ ...s, why: '端脑面有信封 ⇒ 这一发解析得通' });
+      reports.push({ ...s, why: '脑面有信封 ⇒ 这一发解析得通' });
       continue;
     }
     reds.push({ ...s, serverPath: hit.path });
@@ -119,7 +119,7 @@ function main(argv) {
   if (opts.dump) return dumpOne(opts.dump);
 
   if (!existsSync(join(opts.source, 'src'))) {
-    console.error('判不了：端脑源码不在 ' + opts.source + '（用 --source 指定）');
+    console.error('判不了：大脑源码不在 ' + opts.source + '（用 --source 指定）');
     return 2;
   }
 
@@ -134,9 +134,9 @@ function main(argv) {
 
   const verdict = judge(sites, routes, premise.hasEnvelope);
 
-  console.log('客户端方言闸 —— 「客户端期望的响应形状」×「端脑这一面的实际形状」');
-  console.log('  端脑路由 ' + routes.length + ' 条 · 客户端调用点 ' + sites.length + ' 个');
-  console.log('  前提：端脑这一面' + (premise.hasEnvelope
+  console.log('客户端方言闸 —— 「客户端期望的响应形状」×「大脑这一面的实际形状」');
+  console.log('  大脑路由 ' + routes.length + ' 条 · 客户端调用点 ' + sites.length + ' 个');
+  console.log('  前提：大脑这一面' + (premise.hasEnvelope
     ? '**有** `{success,data}` 信封 ⇒ 客户端要信封不算错'
     : '**没有** `{success,data}` 信封 ⇒ 客户端硬要信封 ⇒ 必炸'));
   if (premise.hasEnvelope) {
@@ -147,7 +147,7 @@ function main(argv) {
   console.log('  ⇒ 红 ' + verdict.reds.length + ' / 报告 ' + verdict.reports.length);
   for (const r of verdict.reds) {
     console.log('  🔴 ' + r.file + ':' + r.line + '  ' + r.method + ' ' + r.path +
-      '  —— 端脑的 ' + r.serverPath + ' 返裸体，而这一发硬要信封 ⇒ 解析必炸');
+      '  —— 大脑的 ' + r.serverPath + ' 返裸体，而这一发硬要信封 ⇒ 解析必炸');
   }
   for (const r of verdict.reports) {
     console.log('  ⚪ ' + r.file + ':' + r.line + '  ' + r.method + ' ' + r.path + '  —— ' + r.why);
@@ -210,10 +210,10 @@ function selfTest() {
     { path: '/api/sessions/{session_id}', method: 'GET' },
   ];
   const strictSite = { method: 'GET', path: '/api/sessions', strict: true, tolerant: false };
-  ok('判定：硬要信封 + 打的是端脑真实路由 + 端脑无信封 ⇒ 红',
+  ok('判定：硬要信封 + 打的是大脑真实路由 + 大脑无信封 ⇒ 红',
     judge([strictSite], routes, false).reds.length === 1);
-  ok('判定：端脑面有信封 ⇒ 只报告', judge([strictSite], routes, true).reds.length === 0);
-  ok('判定：端脑没这条路由 ⇒ 只报告（404 先发生）',
+  ok('判定：脑面有信封 ⇒ 只报告', judge([strictSite], routes, true).reds.length === 0);
+  ok('判定：大脑没这条路由 ⇒ 只报告（404 先发生）',
     judge([{ method: 'GET', path: '/api/soul/{param}', strict: true, tolerant: false }], routes, false).reds.length === 0);
   ok('判定：两种都认 ⇒ 不红',
     judge([{ method: 'GET', path: '/api/sessions', strict: true, tolerant: true }], routes, false).reds.length === 0);

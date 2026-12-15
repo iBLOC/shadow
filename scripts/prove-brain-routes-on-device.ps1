@@ -2,12 +2,12 @@
 #
 # ## 为什么要有它
 #
-# 端脑**源码**里有某条路由 ⇒ ≠ **你编出来的那份大脑**里有 ⇒ ⇒ 真机上那条功能
+# 大脑**源码**里有某条路由 ⇒ ≠ **你编出来的那份大脑**里有 ⇒ ⇒ 真机上那条功能
 # **根本不存在（404）** ⇒ ⇒ 界面只会显示一条原始错误 ⇒ ⇒ **失败长得像成功**。
 #
 # `scripts/check-brain-route-surface.mjs` 是**产物级**（扫二进制字节）⇒ ⇒ 它能
 # 判「编出来的那份有没有」⇒ ⇒ 但它**不问「手机现在跑的是不是那份」** ⇒ ⇒
-# 这一支是**真机级**：把 app 拉起来，从 logcat 取端脑面端口，adb forward 到本机，
+# 这一支是**真机级**：把 app 拉起来，从 logcat 取脑面端口，adb forward 到本机，
 # 直接打那几条路由。
 #
 # ## 判据（对着真实客户端与门策略，不猜）
@@ -21,7 +21,7 @@
 #
 # axum 里 **404 有两种**：
 #   · **路由不存在** ⇒ 404 且**响应体为空**（体长 0）
-#   · **路由在、资源没有** ⇒ 404 且**带 JSON 体**（端脑自己的错误体）
+#   · **路由在、资源没有** ⇒ 404 且**带 JSON 体**（大脑自己的错误体）
 # ⇒ ⇒ 所以读数必须记「状态码 ＋ **体长** ＋ 体首 200 字」。
 #
 # 退出码：0 全部存在 / 1 有路由不存在 / 2 什么都没探到（端口没起来、钥匙读不到）。
@@ -38,7 +38,7 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 function Say($m) { Write-Output $m }
 
-# ---- 1. 起 app，从 logcat 取端脑面端口 -------------------------------------
+# ---- 1. 起 app，从 logcat 取脑面端口 -------------------------------------
 # ⚠️ 端口**每次启动随机分配** ⇒ ⇒ 只能问 logcat（`EncephalonRuntime.*agent surface:`）。
 adb -s $Serial shell am force-stop $Package | Out-Null
 Start-Sleep -Seconds 2
@@ -56,7 +56,7 @@ for ($i = 0; $i -lt 60; $i++) {
   }
 }
 if (-not $agentPort) {
-  Say '!! 没读到端脑面端口 ⇒ 什么都没探到'
+  Say '!! 没读到脑面端口 ⇒ 什么都没探到'
   adb -s $Serial logcat -d -v time 2>$null |
     Select-String -Pattern 'EncephalonRuntime|Encephalon' | Select-Object -Last 25
   exit 2
@@ -64,7 +64,7 @@ if (-not $agentPort) {
 $localPort = 41000 + (Get-Random -Minimum 0 -Maximum 2000)
 adb -s $Serial forward "tcp:$localPort" "tcp:$agentPort" | Out-Null
 $base = "http://127.0.0.1:$localPort"
-Say "端脑面端口：$agentPort ⇒ $base"
+Say "脑面端口：$agentPort ⇒ $base"
 
 # ---- 2. 取钥匙（**不打印**）-------------------------------------------------
 $shadowKey = (adb -s $Serial shell "run-as $Package cat files/shadow.key" 2>$null | Out-String).Trim()

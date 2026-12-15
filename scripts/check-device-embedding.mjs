@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 真机向量化承重判据：直打设备上的 neuron（`/v1/embeddings`）⇒ ⇒ 验五件事：
-//   ❶ **端脑起得来**（不许 panic）—— 旧写法在异步上下文里 `Handle::block_on`
+//   ❶ **大脑起得来**（不许 panic）—— 旧写法在异步上下文里 `Handle::block_on`
 //      ⇒ ⇒ 一注册模型就在 boot 时崩（真机逐字：`Cannot start a runtime from
 //      within a runtime`）。
 //   ❷ **加载面找得到注册面那份目录** —— 盘上有权重就加载得到，不许再要
@@ -74,10 +74,10 @@ function die1(msg) {
   process.exit(1);
 }
 
-// ── ❶ 起端脑（设备上的独立 neuron 实例）────────────────────────────────────
+// ── ❶ 起大脑（设备上的独立 neuron 实例）────────────────────────────────────
 const LOG = '/data/local/tmp/emb-probe/check-server.log';
 adb(['shell', 'mkdir -p /data/local/tmp/emb-probe']);
-// ⚠️ **只杀自己那枚**（按二进制的名字）⇒ ⇒ 不误伤同一台机上别的会话的端脑。
+// ⚠️ **只杀自己那枚**（按二进制的名字）⇒ ⇒ 不误伤同一台机上别的会话的大脑。
 adbTry(['shell', 'killall ' + BIN.split('/').pop()]);
 adb([
   'shell',
@@ -94,10 +94,10 @@ adb([
 const boot = adbTry(['shell', 'cat ' + LOG]);
 console.log('[device-embedding] boot log:\n' + boot.slice(0, 800));
 if (/panicked at|Cannot start a runtime from within a runtime/.test(boot)) {
-  die1('端脑在启动时 panic（加载面/注册面之外的那一格：启动即崩）');
+  die1('大脑在启动时 panic（加载面/注册面之外的那一格：启动即崩）');
 }
 if (!/NEURON_SERVER_READY/.test(boot)) {
-  die2('端脑没起来（log 里没有 NEURON_SERVER_READY）');
+  die2('大脑没起来（log 里没有 NEURON_SERVER_READY）');
 }
 
 // ── 请求体推到设备（避开 shell 引号地狱）────────────────────────────────────
@@ -137,7 +137,7 @@ for (const [modelId, golden] of Object.entries(GOLDEN.models)) {
   }
   if (parsed.error) {
     problems.push(
-      modelId + '：端脑报错（原话）：' + JSON.stringify(parsed.error).slice(0, 400)
+      modelId + '：大脑报错（原话）：' + JSON.stringify(parsed.error).slice(0, 400)
     );
     continue;
   }

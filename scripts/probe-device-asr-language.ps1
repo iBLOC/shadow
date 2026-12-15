@@ -8,14 +8,14 @@
 #     · **英文音频 ＋ language=en ⇒ ⇒ 转写走通**（新链路没把 ASR 弄坏）
 #     · **英文音频 ＋ 不给 language ⇒ ⇒ 老行为逐字不变**（老路径没被改窄）
 #     · **英文音频 ＋ language=zh ⇒ ⇒ 能力表放行**（sensevoice 会中文）
-#     · **端脑面（App 真正走的那条路）⇒ ⇒ 带 language 也走通**
+#     · **脑面（App 真正走的那条路）⇒ ⇒ 带 language 也走通**
 #
 # ## ⚠️ 那一格**判不了**（必须如实记）
 #
 #   「**点名的族不会听这一种语种 ⇒ ⇒ 400**」这一格需要设备上装着一枚
 #   **纯中文 ASR 族**（paraformer-zh 那一族）⇒ ⇒ 设备上没有、仓里的下载
 #   清单里也没有 ⇒ ⇒ **真机这一格判不了** ⇒ ⇒ 它只有**主机级**读数
-#   （neuron 的纯逻辑判据 ＋ 端脑编译通过）。
+#   （neuron 的纯逻辑判据 ＋ 大脑编译通过）。
 #
 # ## 出口码
 #
@@ -198,11 +198,11 @@ if (-not $SkipEncephalonLeg) {
   $t4 = Text-Of $o4
   Write-Host ("status={0} text={1}" -f $c4, $t4)
   if ($c4 -eq '200' -and $t4 -match '[A-Za-z]{3,}') {
-    Write-Host '✔ 端脑面 ⇒ ⇒ 带 language 也能转写'
+    Write-Host '✔ 脑面 ⇒ ⇒ 带 language 也能转写'
   } elseif ($c4 -eq '503') {
-    Write-Host '⚠ 端脑面 503（云腿截胡／那一面判不了）⇒ ⇒ 如实记「判不了」' -ForegroundColor Yellow
+    Write-Host '⚠ 脑面 503（云腿截胡／那一面判不了）⇒ ⇒ 如实记「判不了」' -ForegroundColor Yellow
   } else {
-    Bad "端脑面没走通（status=$c4）"
+    Bad "脑面没走通（status=$c4）"
   }
 }
 

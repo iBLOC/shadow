@@ -12,26 +12,26 @@
 #
 # ## 失败怎么注入（真机上没有别的办法）
 #
-# ① 「列表刷新失败 ⇒ 列表被**错误页**顶掉」⇒ ⇒ 把端脑停掉之后用户就**点不到**
+# ① 「列表刷新失败 ⇒ 列表被**错误页**顶掉」⇒ ⇒ 把大脑停掉之后用户就**点不到**
 #    那条会话了 ⇒ ⇒ 注入不进去；
-# ② 端脑**没有删会话的端点**、会话存储是**内存里的**（load_from_db 只在开机时
+# ② 大脑**没有删会话的端点**、会话存储是**内存里的**（load_from_db 只在开机时
 #    跑一次）⇒ ⇒ 没法造出「列表里有、而服务端取不到」；
 # ③ 手机**没有 root** ⇒ ⇒ 不能用 iptables 打断请求。
 #
-# ⇒ 所以端脑那一侧由一台**宿主端替身**（scripts/switch-failure-stub.mjs）扮演：
-#    App 切到「外部端脑」形态（配置里写地址 + 用户喊停 ⇒ 不自动起内嵌大脑）
+# ⇒ 所以大脑那一侧由一台**宿主端替身**（scripts/switch-failure-stub.mjs）扮演：
+#    App 切到「外部大脑」形态（配置里写地址 + 用户喊停 ⇒ 不自动起内嵌大脑）
 #    ⇒ ⇒ 客户端指着 `127.0.0.1:<port>` ⇒ ⇒ adb reverse 把它接到宿主那台替身
 #    ⇒ ⇒ 替身给列表、给 A、**给 B 回 404**。
-#    ⇒ ⇒ 那个 404 的**响应体是从真端脑抓的原样**（真端脑对不存在会话的响应）
+#    ⇒ ⇒ 那个 404 的**响应体是从真大脑抓的原样**（真大脑对不存在会话的响应）
 #    ⇒ ⇒ 客户端看到的与「服务端真的找不到这条会话」**一模一样**。
 #
-# ⚠️ **为什么不能用「真端脑 + 代理转发」**：真端脑在手机上**跑在 App 进程里**
-#    ⇒ ⇒ App 一旦切到「外部端脑」形态，内嵌大脑就**不启动** ⇒ ⇒ 真端脑不在跑
+# ⚠️ **为什么不能用「真大脑 + 代理转发」**：真大脑在手机上**跑在 App 进程里**
+#    ⇒ ⇒ App 一旦切到「外部大脑」形态，内嵌大脑就**不启动** ⇒ ⇒ 真大脑不在跑
 #    ⇒ ⇒ 代理转发给一个**死端口** ⇒ ⇒ 列表拉不到（2026-11-01 真机实测踩到）。
 #
 # ⇒ ⇒ 被验的是**客户端这一侧**：路由 → **真实 HTTP client** → **真 404**
 #    ⇒ ⇒ 闸门 ⇒ ⇒ **真实控件树** ⇒ ⇒ 真机屏幕；
-#    端脑那一侧由端脑自己的用例表覆盖。
+#    大脑那一侧由大脑自己的用例表覆盖。
 #
 # ## 读数（每段都有**正控**）
 #
@@ -50,8 +50,8 @@
 # ## 收尾：把设备复原
 #
 # 替身会话只在宿主上 ⇒ ⇒ 设备上**不留数据**；
-# 但代理期间写进 app_flutter/app_config.json 的「外部端脑地址」要**原样还原**
-# ⇒ ⇒ 否则下一台脚本会撞上一个「指着 127.0.0.1:4599x 的端脑」。
+# 但代理期间写进 app_flutter/app_config.json 的「外部大脑地址」要**原样还原**
+# ⇒ ⇒ 否则下一台脚本会撞上一个「指着 127.0.0.1:4599x 的大脑」。
 #
 # 退出码：0 全过 / 1 有红 / 2 什么都没探到。
 param(
@@ -225,7 +225,7 @@ function AllText {
   return $s
 }
 
-# ── HTTP 探针（直连设备上的真端脑，经 adb forward）─────────────────────────
+# ── HTTP 探针（直连设备上的真大脑，经 adb forward）─────────────────────────
 function Probe($method, $path, $headers, $body) {
   $outFile = Join-Path $OutDir 'probe-out.txt'
   $a = @('-s', '-o', $outFile, '-w', '%{http_code}', '-X', $method, '--max-time', '25')
@@ -318,19 +318,19 @@ function Write-StubConfig([string[]]$failIds) {
 }
 
 try {
-  # ── (0) 先在**真端脑**上抓两样东西：404 的形状 + 会话视图的形状 ────────
+  # ── (0) 先在**真大脑**上抓两样东西：404 的形状 + 会话视图的形状 ────────
   Say ''
-  Say '(0) 启动 App ⇒ 从**真端脑**抓 404 形状与会话视图形状'
+  Say '(0) 启动 App ⇒ 从**真大脑**抓 404 形状与会话视图形状'
   adb -s $Serial shell ('cmd deviceidle whitelist +' + $Package) | Out-Null
   $agentPort = Start-App
   if (-not $agentPort) {
-    Say '没读到端脑面端口 ⇒ 什么都没探到。'
+    Say '没读到脑面端口 ⇒ 什么都没探到。'
     exit 2
   }
   $localPort = 41500 + (Get-Random -Minimum 0 -Maximum 500)
   adb -s $Serial forward ('tcp:' + $localPort) ('tcp:' + $agentPort) | Out-Null
   $script:base = 'http://127.0.0.1:' + $localPort
-  Say ('   端脑面端口：' + $agentPort + ' ⇒ 宿主 ' + $script:base)
+  Say ('   脑面端口：' + $agentPort + ' ⇒ 宿主 ' + $script:base)
 
   $shadowKey = (adb -s $Serial shell ('run-as ' + $Package + ' cat files/shadow.key') 2>$null | Out-String).Trim()
   if (-not $shadowKey) {
@@ -340,18 +340,18 @@ try {
   $SH = @('X-Shadow-Key: ' + $shadowKey)
 
   $list = Probe 'GET' '/shadow/v1/conversations' $SH $null
-  Check '端脑会话面可读' ($list.Status -eq 200) ('HTTP ' + $list.Status)
+  Check '大脑会话面可读' ($list.Status -eq 200) ('HTTP ' + $list.Status)
   if ($list.Status -ne 200) { exit 2 }
 
   $bogus = Probe 'GET' '/shadow/v1/conversations/no-such-conversation-xyz' $SH $null
-  Say ('   真端脑的 404 形状：HTTP ' + $bogus.Status + ' body=' + $bogus.Body)
+  Say ('   真大脑的 404 形状：HTTP ' + $bogus.Status + ' body=' + $bogus.Body)
   if ($bogus.Status -ne 404 -or -not $bogus.Body) {
-    Say '拿不到真端脑的 404 形状 ⇒ 注入会用假形状 ⇒ 什么都不探到。'
+    Say '拿不到真大脑的 404 形状 ⇒ 注入会用假形状 ⇒ 什么都不探到。'
     exit 2
   }
   $script:notFoundBody = $bogus.Body
 
-  # 真端脑的一条真会话视图 ⇒ ⇒ 拿它当替身那条会话的**模板**（形状逐字对齐）。
+  # 真大脑的一条真会话视图 ⇒ ⇒ 拿它当替身那条会话的**模板**（形状逐字对齐）。
   $template = $null
   $arr = @()
   try { $arr = @(ConvertFrom-Json $list.Body) } catch { }
@@ -368,12 +368,12 @@ try {
           updated_at = [string]$tpl.updated_at
           history = @($tpl.history)
         }
-        Say ('   真端脑的会话视图模板：id=' + $template.id + ' agent=' + $template.agent + ' created_at=' + $template.created_at)
+        Say ('   真大脑的会话视图模板：id=' + $template.id + ' agent=' + $template.agent + ' created_at=' + $template.created_at)
       } catch { }
     }
   }
   if (-not $template) {
-    Say '拿不到真端脑的会话视图模板 ⇒ 什么都不探到。'
+    Say '拿不到真大脑的会话视图模板 ⇒ 什么都不探到。'
     exit 2
   }
 
@@ -382,9 +382,9 @@ try {
   $script:convJsonA = '{"id":"' + $script:convA + '","agent":"temporal","created_at":"' + $isoA + '","updated_at":"' + $isoA + '","history":[{"role":"user","text":"' + $titleA + '","at":"' + $isoA + '"}]}'
   $script:convJsonB = '{"id":"' + $script:convB + '","agent":"temporal","created_at":"' + $isoB + '","updated_at":"' + $isoB + '","history":[{"role":"user","text":"' + $titleB + '","at":"' + $isoB + '"}]}'
 
-  # ── (1) 把 App 切到「外部端脑」形态 ⇒ 客户端指向宿主那台替身 ────────────
+  # ── (1) 把 App 切到「外部大脑」形态 ⇒ 客户端指向宿主那台替身 ────────────
   Say ''
-  Say '(1) 把 App 切到「外部端脑」形态（配置里写地址 + 用户喊停 ⇒ 不自动起内嵌大脑）'
+  Say '(1) 把 App 切到「外部大脑」形态（配置里写地址 + 用户喊停 ⇒ 不自动起内嵌大脑）'
   $origRaw = (adb -s $Serial shell ('run-as ' + $Package + ' cat app_flutter/app_config.json') 2>$null | Out-String).Trim()
   if (-not $origRaw) {
     Say '读不到 app_config.json ⇒ 什么都没探到。'
@@ -402,7 +402,7 @@ try {
   [IO.File]::WriteAllText($cfgLocal, $newJson, (New-Object Text.UTF8Encoding($false)))
   Get-Content $cfgLocal -Raw | adb -s $Serial shell ('run-as ' + $Package + " sh -c 'cat > app_flutter/app_config.json'") | Out-Null
   $backRaw = (adb -s $Serial shell ('run-as ' + $Package + ' cat app_flutter/app_config.json') 2>$null | Out-String).Trim()
-  Check '配置写成「外部端脑地址 + 喊停」' ($backRaw.Contains('encephalonBaseUrl') -and $backRaw.Contains('brainStoppedByUser')) ('写回的是：' + $backRaw)
+  Check '配置写成「外部大脑地址 + 喊停」' ($backRaw.Contains('encephalonBaseUrl') -and $backRaw.Contains('brainStoppedByUser')) ('写回的是：' + $backRaw)
 
   Write-StubConfig @($script:convB)
   if (Test-Path $stubLog) { Remove-Item $stubLog -Force }

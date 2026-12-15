@@ -68,7 +68,7 @@ if (-not $Package) {
     Where-Object { $_ -like 'com.ibloc.*' }
   # ⚠️ **优先 com.ibloc.shadow**（2026-11-10 实测纠正）：仓里 applicationId 就是它
   # ⇒ ⇒ 而设备上那个 `com.ibloc.debug` 是**旧版「影」**（2026-08-03 装的，带 MNN/sherpa
-  # 模型权重，那一版**还没有端脑 so**）⇒ ⇒ 优先探 debug 会**探到旧版** ⇒ ⇒ 假红。
+  # 模型权重，那一版**还没有大脑 so**）⇒ ⇒ 优先探 debug 会**探到旧版** ⇒ ⇒ 假红。
   $Package = ($candidates | Where-Object { $_ -eq 'com.ibloc.shadow' } | Select-Object -First 1)
   if (-not $Package) { $Package = ($candidates | Where-Object { $_ -eq 'com.ibloc.debug' } | Select-Object -First 1) }
   if (-not $Package) { $Package = ($candidates | Select-Object -First 1) }
@@ -179,8 +179,8 @@ for ($i = 0; $i -lt 45; $i++) {
   $line = adb -s $Serial logcat -d -v time 2>$null | Select-String 'EncephalonRuntime.*agent surface:\s*(\d+)' | Select-Object -Last 1
   if ($line -and $line.Matches[0].Groups[1].Value) { $agentPort = [int]$line.Matches[0].Groups[1].Value; break }
 }
-if (-not $agentPort) { Write-Output '没读到端脑面端口 ⇒ 什么都没探到'; exit 2 }
-Write-Output "端脑面端口：$agentPort"
+if (-not $agentPort) { Write-Output '没读到脑面端口 ⇒ 什么都没探到'; exit 2 }
+Write-Output "脑面端口：$agentPort"
 $localPort = 40000 + (Get-Random -Minimum 0 -Maximum 2000)
 adb -s $Serial forward "tcp:$localPort" "tcp:$agentPort" | Out-Null
 $base = "http://127.0.0.1:$localPort"

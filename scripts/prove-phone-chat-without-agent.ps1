@@ -52,11 +52,11 @@ if (-not $agentPort) {
   Say '大脑没在跑 ⇒ 起它（-S --activity-clear-task）'
   $agentPort = Restart-Brain
 }
-if (-not $agentPort) { Say '!! 没读到端脑面端口 ⇒ 什么都没探到'; exit 2 }
+if (-not $agentPort) { Say '!! 没读到脑面端口 ⇒ 什么都没探到'; exit 2 }
 $localPort = 46000 + (Get-Random -Minimum 0 -Maximum 2000)
 adb -s $Serial forward ("tcp:$localPort") ("tcp:$agentPort") | Out-Null
 $base = "http://127.0.0.1:$localPort"
-Say ('端脑面端口：' + $agentPort + ' ⇒ ' + $base)
+Say ('脑面端口：' + $agentPort + ' ⇒ ' + $base)
 
 $shadowKey = (adb -s $Serial shell "run-as $Package cat files/shadow.key" 2>$null | Out-String).Trim()
 $adminToken = (adb -s $Serial shell "run-as $Package cat files/admin.key" 2>$null | Out-String).Trim()

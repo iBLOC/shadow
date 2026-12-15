@@ -24,19 +24,19 @@
  *     EventType 含 ACTIVITY_SNAPSHOT／ACTIVITY_DELTA；ActivitySnapshotEvent
  *     的字段就是上面那五个 ⇒ ⇒ 词表本身见仓内快照（下面的 V 组）。
  *
- * ⚠️ **字段数恰为 5** —— 官方 runtime 不认多字段 ⇒ ⇒ 端脑多塞一个字段
+ * ⚠️ **字段数恰为 5** —— 官方 runtime 不认多字段 ⇒ ⇒ 大脑多塞一个字段
  *   ⇒ ⇒ 官方 SDK 那一侧可能整个 activity 被拒 ⇒ ⇒ 界面上「什么都没有」
  *   ⇒ ⇒ **失败长得像成功**。
  *
  * ## 九条
  *
  *   W1 契约形状：发布的契约逐字是官方那五个字段 ＋ content 是非空的 v1.0 ops 数组
- *   W2 四份副本逐字一致（父仓 ＋ 端脑 ＋ 桌面端 ＋ 移动端）
+ *   W2 四份副本逐字一致（父仓 ＋ 大脑 ＋ 桌面端 ＋ 移动端）
  *   W3 三处字面量一致（activity 类型名 ＋ messageId 前缀）
  *   W4 两端认得 ACTIVITY_SNAPSHOT（不在「已知事件类型」里 ⇒ ⇒ 面静默消失）
- *   W5 端脑产出的 activity 字段**恰为 5 个**（不多不少）
+ *   W5 大脑产出的 activity 字段**恰为 5 个**（不多不少）
  *   W6 面只有一份：两条承载都调 a2ui::render_view（不许分叉出第二个产出函数）
- *   W7 **负控**：A2A 那条路仍在（端脑 /a2a ＋ 桌面 /a2a ＋ 移动端 message/stream）
+ *   W7 **负控**：A2A 那条路仍在（大脑 /a2a ＋ 桌面 /a2a ＋ 移动端 message/stream）
  *   W8 版本口径：AG-UI 侧固定 v1.0；A2A 侧仍按客户端声明协商（v0.8 旧路不断）
  *   W9 **AG-UI 那条路的 view 请求体必须是官方 part 形状**（`kind:"text"`）
  *      ⇒ ⇒ 否则自己的提取器认不出来 ⇒ ⇒ 那块面永远不会出现在流里
@@ -52,9 +52,9 @@
  *   V1 快照自洽：package/version/取证元数据齐 ＋ 词表非空 ＋ 每项形如大写蛇
  *   V2 桌面端「已知事件类型」⊆ 上游词表
  *   V3 移动端「已知事件类型」⊆ 上游词表
- *   V4 端脑发出的事件类型 ⊆ 上游词表（**只认大写蛇** —— 端脑那份源码里 `"type"`
+ *   V4 大脑发出的事件类型 ⊆ 上游词表（**只认大写蛇** —— 大脑那份源码里 `"type"`
  *      还有内容 part 的 "text"/"image" 与 outcome 的 "cancelled" ⇒ ⇒ 那些不是事件类型）
- *   V5 发方（端脑）必须覆盖**核心六件套**（RUN_STARTED／RUN_FINISHED／RUN_ERROR／
+ *   V5 发方（大脑）必须覆盖**核心六件套**（RUN_STARTED／RUN_FINISHED／RUN_ERROR／
  *      TEXT_MESSAGE_START／TEXT_MESSAGE_CONTENT／TEXT_MESSAGE_END）
  *
  * ⚠️ **方向是「我们 ⊆ 上游」**，不是「我们 = 上游」⇒ ⇒ 官方多出来的类型
@@ -72,11 +72,11 @@
  *
  *   I1 形状快照自洽：`fixtures/a2ui/agui_upstream_interrupt_shapes.json`
  *      （脚本产物）对死闸里钉的官方那一份（字段集／必填／判别字面量／并集）
- *   I2 端脑的暂停 outcome 是官方形状（`"type": "interrupt"` ＋ `interrupts`
+ *   I2 大脑的暂停 outcome 是官方形状（`"type": "interrupt"` ＋ `interrupts`
  *      数组 ＋ 由唯一的 `agui_interrupt` 产地构建）
- *   I3 端脑线上的 `Interrupt` 字段 ⊆ 官方八字段，且 `id`/`reason` 在场
+ *   I3 大脑线上的 `Interrupt` 字段 ⊆ 官方八字段，且 `id`/`reason` 在场
  *      （**不许发明字段**——装了就是冒充官方语义）
- *   I4 **引擎的 interruptId 逐字到线上**：端脑 a2a client 的 `Paused` 那条
+ *   I4 **引擎的 interruptId 逐字到线上**：大脑 a2a client 的 `Paused` 那条
  *      **实现链**（那条臂 ＋ 它调的具名函数）把 `request.interrupt_id` 抄进
  *      线上 id ⇒ ⇒ **不许现编 UUID**（现编的那枚对不回引擎 ⇒ ⇒ resume 没法
  *      配对；裸 `Interrupted` 的旧对端那条**兜底臂**除外——那一版没有载荷，
@@ -91,10 +91,10 @@
  *   像「能续跑」，其实配不回）。
  *
  * ⚠️⚠️ **落地次序（这一刀踩出来的真约束）**：I4／I5 判的是**兄弟仓**的源码
- *   （端脑 `src/a2a/client.rs` ＋ synapse 的总线面）⇒ ⇒ CI 上这道闸读的是
+ *   （大脑 `src/a2a/client.rs` ＋ synapse 的总线面）⇒ ⇒ CI 上这道闸读的是
  *   **各仓 HEAD**（workflow 里 checkout 的是发布分支）⇒ ⇒ **父仓这道闸落地
  *   的那一刻，兄弟仓那两处改动必须已经在 HEAD 上** ⇒ ⇒ 否则 CI 判红而真因
- *   是「次序」不是「形状」⇒ ⇒ **推链次序：synapse ＋ 端脑 先推，父仓后推**。
+ *   是「次序」不是「形状」⇒ ⇒ **推链次序：synapse ＋ 大脑 先推，父仓后推**。
  *   ⚠️ 而本地读的是**工作树**⇒ ⇒ **本地绿不代表 CI 绿**（承「闸读的是不是
  *   真正发出去的那个东西」那一族）。
  *
@@ -106,13 +106,13 @@
  * 是配对的钥匙**（官方引擎那一侧：`NodeState.ResumedInputs` ＝ *「keyed by
  * its InterruptID」*，节点侧 `ctx.ResumedInput(id)` ＝ **按 id 取**）。
  *
- *   J1 官方 `resume` 那一栏在端脑请求面**在场**（四字段逐字）—— 以前**没有**
+ *   J1 官方 `resume` 那一栏在大脑请求面**在场**（四字段逐字）—— 以前**没有**
  *      ⇒ ⇒ serde **静默忽略** ⇒ ⇒ 客户端按官方形状带来的回答**整段被丢掉**
  *   J2 「只有 resume、没有 user message」那一轮**不许**被当硬错（官方
  *      `messages` 可为空数组 ⇒ ⇒ 官方形状允许那一轮）
  *   J3 引擎必须有**按 id 配对**的续跑入口 ＋ 配不上时**专门的错**
  *   J4 `ResumeInfo`（agent 那张嘴）必须带 interrupt id
- *   J5 端脑 driver 必须**接住** `resume`（不许「收了又扔」）
+ *   J5 大脑 driver 必须**接住** `resume`（不许「收了又扔」）
  *
  * ⚠️ **这一族量的是「回答有没有配上对」** —— 形状全对而语义全错的那一支：
  *   以前 id 一路都在（引擎填了、线上报了）⇒ ⇒ 但**回答回来的那一栏根本没
@@ -120,8 +120,8 @@
  *
  * ## K 组：「用户看得见」那一格（2026-11-22 加）
  *
- * ⚠️ **为什么要有这一组**：第三刀钉死了「端脑真吐面」（真 HTTP ＋ 真 SSE）
- * ⇒ ⇒ 但那格量的是「**端脑真的吐了面**」⇒ ⇒ **不是**「客户端画出来了」
+ * ⚠️ **为什么要有这一组**：第三刀钉死了「大脑真吐面」（真 HTTP ＋ 真 SSE）
+ * ⇒ ⇒ 但那格量的是「**大脑真的吐了面**」⇒ ⇒ **不是**「客户端画出来了」
  * ⇒ ⇒ 客户端那一向一直只有**夹具级**证据 ⇒ ⇒ 「用户看得见」没人钉。
  * ⇒ ⇒ 而用户的裁决是「**agui 主要是对用户**」⇒ ⇒ 这一格才是承重的那一格。
  *
@@ -139,24 +139,24 @@
  *
  * ## L 组：活体那一格（2026-11-22 加）
  *
- * ⚠️ **为什么要有这一组**：第三刀钉「端脑真吐面」（真 HTTP ＋ 真 SSE）、
+ * ⚠️ **为什么要有这一组**：第三刀钉「大脑真吐面」（真 HTTP ＋ 真 SSE）、
  * 第四刀钉「客户端画出来」（官方 SDK ＋ DOM）⇒ ⇒ **两半之间那根线没人拉过**
- * ⇒ ⇒ 「端脑吐的面」与「客户端画的面」**从没在同一个进程里对过账**
+ * ⇒ ⇒ 「大脑吐的面」与「客户端画的面」**从没在同一个进程里对过账**
  * ⇒ ⇒ 而 `a2ui.live.test.tsx` 的头里逐字写着「内联承载那一格的活体证据欠着」。
  *
- * ⚠️ **这一族最会「失败长得像成功」**：端脑吐面那一跳若断了 ⇒ ⇒ 界面**只是
+ * ⚠️ **这一族最会「失败长得像成功」**：大脑吐面那一跳若断了 ⇒ ⇒ 界面**只是
  * 少了一块面板** ⇒ ⇒ 用户看到的是「它没给我看板」⇒ ⇒ **没有任何报错**。
  *
  *   L1 桌面端那条**活体**判据在，**且真的断言了那张任务卡画出来了**
  *      （同行肯定侧）＋ 不许降级成占位
- *   L2 它**真的打真端脑**（AGUI_LIVE_URL ＋ streamTurn）⇒ ⇒ 且**不许**拿
+ *   L2 它**真的打真大脑**（AGUI_LIVE_URL ＋ streamTurn）⇒ ⇒ 且**不许**拿
  *      假 fetch（fetchImpl）冒充一台活脑
- *   L3 它**默认跳过**（skipIf(!live)）⇒ ⇒ 「端脑没起」不许变成一条红
+ *   L3 它**默认跳过**（skipIf(!live)）⇒ ⇒ 「大脑没起」不许变成一条红
  *   L4 它**逐字对账**（读仓里那份发布的契约 ＋ toEqual）⇒ ⇒ 真产出的面
  *      与发布契约不许漂
  *
  * ⚠️ **L2 为什么钉「不许有 fetchImpl」**（否定式判据）：活体那一格的价值
- *   全在「**那台端脑是真的**」⇒ ⇒ 一旦有人塞进假 fetch ⇒ ⇒ 判据立刻变成
+ *   全在「**那台大脑是真的**」⇒ ⇒ 一旦有人塞进假 fetch ⇒ ⇒ 判据立刻变成
  *   「对着自己造的字节测自己」⇒ ⇒ **零校验力**（自造形状那一族的老毛病）
  *   ⇒ ⇒ 静态层必须把这条**钉死**。
  *
@@ -359,7 +359,7 @@ export function quotedStringsIn(block) {
 
 /**
  * 源码里 `"type": "XXX"` 的字面量 —— **只取大写蛇**。
- * ⚠️ 端脑那份源码里 `"type"` 还有别的用法（内容 part 的 "text"/"image"、
+ * ⚠️ 大脑那份源码里 `"type"` 还有别的用法（内容 part 的 "text"/"image"、
  *   outcome 的 "cancelled"）⇒ ⇒ 只认大写蛇 ⇒ ⇒ 那才是事件类型域。
  */
 export function eventTypeLiterals(src) {
@@ -573,7 +573,7 @@ export function evaluate(sources) {
     }
   }
 
-  // W3 —— 三处字面量一致（端脑 / 桌面端 / 移动端）
+  // W3 —— 三处字面量一致（大脑 / 桌面端 / 移动端）
   const impls = [
     ['encephalon/src/api/shadow/agui.rs', encephalonAgui, 'A2UI_ACTIVITY_TYPE', 'A2UI_ACTIVITY_ID_PREFIX'],
     ['shadow-desktop/src/lib/agui/a2uiActivity.ts', desktopActivity, 'A2UI_ACTIVITY_TYPE', 'A2UI_ACTIVITY_ID_PREFIX'],
@@ -604,7 +604,7 @@ export function evaluate(sources) {
       '已知事件类型里没有 ACTIVITY_SNAPSHOT ⇒ ⇒ 那条 activity 被当成「不认识」⇒ ⇒ 面静默消失');
   }
 
-  // W5 —— 端脑产出的 activity 字段**恰为 5 个**
+  // W5 —— 大脑产出的 activity 字段**恰为 5 个**
   const body = rustFnBody(encephalonAgui, 'a2ui_activity');
   if (!body) {
     add('W5', 'encephalon/src/api/shadow/agui.rs', '找不到 a2ui_activity 这个产出函数 ⇒ ⇒ 形状无处可钉');
@@ -629,7 +629,7 @@ export function evaluate(sources) {
   // W7 —— **负控**：A2A 那条路仍在（用户裁决「保留 a2a」）
   if (hits(encephalonGateway, '"/a2a"') === 0) {
     add('W7', 'encephalon/src/api/a2ui_gateway.rs',
-      '端脑的 /a2a 路由不见了 ⇒ ⇒ 「保留 a2a」那条用户裁决被悄悄删了');
+      '大脑的 /a2a 路由不见了 ⇒ ⇒ 「保留 a2a」那条用户裁决被悄悄删了');
   }
   if (hits(desktopA2uiClient, '/a2a') === 0) {
     add('W7', 'shadow-desktop/src/lib/a2uiClient.ts',
@@ -654,7 +654,7 @@ export function evaluate(sources) {
   //      ⇒ ⇒ 否则自己的提取器认不出来 ⇒ ⇒ 那块面永远不会出现在流里。
   //
   // ⚠️ **这一条是 2026-11-22 那道真链判据逮出来的**：
-  //   端脑造的那个 view 请求体里 part **没带 `kind`** ⇒ ⇒ `a2ui::extract_text`
+  //   大脑造的那个 view 请求体里 part **没带 `kind`** ⇒ ⇒ `a2ui::extract_text`
   //   只认带 kind/type 的 part ⇒ ⇒ 视图认不出来 ⇒ ⇒ **面静默消失**
   //   ⇒ ⇒ 而单元判据与静态闸**全绿** ⇒ ⇒ **失败长得像成功**。
   const viewReqAt = encephalonAgui.indexOf('let view_req');
@@ -729,7 +729,7 @@ export function evaluate(sources) {
   const clientSrc = sources.encephalonClient || '';
   const busEventSrc = sources.synapseStreamEvent || '';
   const busAgentSrc = sources.synapseWorkflowAgent || '';
-  // J 组的新源（端脑的请求面 ＋ driver ＋ synapse 的引擎面 ＋ agent 面）
+  // J 组的新源（大脑的请求面 ＋ driver ＋ synapse 的引擎面 ＋ agent 面）
   const resumeSrc = sources.encephalonResume || '';
   const driverSrc = sources.encephalonDriver || '';
   const engineSrc = sources.synapseEngine || '';
@@ -777,7 +777,7 @@ export function evaluate(sources) {
     }
   }
 
-  // I2 —— 端脑的暂停 outcome 是官方形状（挂在 RUN_FINISHED 上，不是独立事件）
+  // I2 —— 大脑的暂停 outcome 是官方形状（挂在 RUN_FINISHED 上，不是独立事件）
   if (hits(encephalonAgui, '"type": "interrupt"') === 0) {
     add('I2', 'encephalon/src/api/shadow/agui.rs',
       'RUN_FINISHED 上没有官方的 interrupt outcome ⇒ ⇒ 暂停要么被当错误（RUN_ERROR）要么被当成功（缺 outcome 即 success）');
@@ -791,7 +791,7 @@ export function evaluate(sources) {
       'Interrupt 没有唯一的产地（agui_interrupt）⇒ ⇒ 多处各编各的 ⇒ ⇒ 形状迟早漂');
   }
 
-  // I3 —— 端脑线上的 Interrupt 字段 ⊆ 官方八字段（id/reason 必须在场）
+  // I3 —— 大脑线上的 Interrupt 字段 ⊆ 官方八字段（id/reason 必须在场）
   const interruptFn = rustFnBody(encephalonAgui, 'agui_interrupt');
   if (!interruptFn) {
     add('I3', 'encephalon/src/api/shadow/agui.rs', 'agui_interrupt 函数不见了 ⇒ ⇒ 线上形状没有产地可判');
@@ -889,12 +889,12 @@ export function evaluate(sources) {
   // by its InterruptID**」*⇒ ⇒ 节点侧 `ctx.ResumedInput(req.InterruptID)`
   // ＝ **按 id 取**。
   //
-  // ⚠️ **这一族量的是「回答有没有配上对」** —— 以前：端脑**没有** `resume`
+  // ⚠️ **这一族量的是「回答有没有配上对」** —— 以前：大脑**没有** `resume`
   //   那一栏 ⇒ ⇒ serde **静默忽略** ⇒ ⇒ 客户端按官方形状带来的回答**整段
   //   被丢掉**；而引擎的 `resume()` **完全不看 id** ⇒ ⇒ 答一枚**别的**提问
   //   也会照跑 ⇒ ⇒ **「暂停长得像能续跑，其实配不回对」**。
 
-  // J1 —— 官方 `resume` 那一栏必须在端脑的请求面**在场**
+  // J1 —— 官方 `resume` 那一栏必须在大脑的请求面**在场**
   if (hits(resumeSrc, 'pub(super) resume:') === 0 && hits(resumeSrc, 'pub resume:') === 0) {
     add('J1', 'encephalon/src/api/shadow/agui.rs',
       '官方 `RunAgentInput.resume` 那一栏不在请求面里 ⇒ ⇒ serde 默认**静默忽略** ⇒ ⇒ 客户端按官方形状带来的回答**整段被丢掉**');
@@ -929,7 +929,7 @@ export function evaluate(sources) {
       '`ResumeInfo` 没有 interrupt id ⇒ ⇒ agent 那张嘴**没法说清在回答哪一次** ⇒ ⇒ 那枚 id 到不了引擎');
   }
 
-  // J5 —— **不许把 resume 静默丢掉**（端脑 driver 那侧要接住它）
+  // J5 —— **不许把 resume 静默丢掉**（大脑 driver 那侧要接住它）
   //
   // ⚠️ **判的是「那一栏（字段声明）在场」**，不是「这个词出现过」———
   //   第一版数「出现次数 > 0」⇒ ⇒ 变异删掉**字段声明**后，同一个词还在
@@ -937,14 +937,14 @@ export function evaluate(sources) {
   //   ⇒ ⇒ 这正是「判存在性」与「判那一位」的区别。
   if (hits(driverSrc, 'pub(super) resume_answers:') === 0) {
     add('J5', 'encephalon/src/api/shadow.rs',
-      '端脑 driver 没有接住 `resume` ⇒ ⇒ 那一栏被收了又扔了 ⇒ ⇒ 「收下但不生效」比「没收」更难查');
+      '大脑 driver 没有接住 `resume` ⇒ ⇒ 那一栏被收了又扔了 ⇒ ⇒ 「收下但不生效」比「没收」更难查');
   }
 
 
   // ── K 组：「用户看得见」那一格（2026-11-22 这一刀加）────────────────
   //
-  // ⚠️ **为什么要有这一组**：第三刀钉死了「端脑真吐面」（真 HTTP ＋ 真 SSE）
-  // ⇒ ⇒ 但那格量的是「**端脑真的吐了面**」⇒ ⇒ **不是**「客户端画出来了」
+  // ⚠️ **为什么要有这一组**：第三刀钉死了「大脑真吐面」（真 HTTP ＋ 真 SSE）
+  // ⇒ ⇒ 但那格量的是「**大脑真的吐了面**」⇒ ⇒ **不是**「客户端画出来了」
   // ⇒ ⇒ 客户端那一向一直只有**夹具级**证据 ⇒ ⇒ 「用户看得见」没人钉。
   // ⇒ ⇒ 而用户的裁决是「**agui 主要是对用户**」⇒ ⇒ 这一格才是承重的那一格。
   //
@@ -957,7 +957,7 @@ export function evaluate(sources) {
   // K1 —— 桌面端那条判据在，**且真的断言了 DOM**（不是只到「ops 非空」）
   if (!desktopSurfaceJudge) {
     add('K1', 'shadow-desktop/src/lib/agui/__tests__/aguiA2uiSurface.test.tsx',
-      '桌面端没有「用户看得见」那一格的判据 ⇒ ⇒ 「端脑吐了面」与「用户看见面」之间那一跳没人钉 ⇒ ⇒ 失败会长得像成功');
+      '桌面端没有「用户看得见」那一格的判据 ⇒ ⇒ 「大脑吐了面」与「用户看见面」之间那一跳没人钉 ⇒ ⇒ 失败会长得像成功');
   } else {
     if (!hasPositiveLine(desktopSurfaceJudge, 'a2ui-task-card', 'toBeTruthy')) {
       add('K1', 'shadow-desktop/src/lib/agui/__tests__/aguiA2uiSurface.test.tsx',
@@ -997,14 +997,14 @@ export function evaluate(sources) {
   }
 
 
-  // L 组 —— 活体那一格（端脑真吐面 ⇒ 真客户端 ⇒ 真 DOM）
+  // L 组 —— 活体那一格（大脑真吐面 ⇒ 真客户端 ⇒ 真 DOM）
   //
   // ⚠️ **静态层与真链层的分工**：这一组量的是「**那条活体判据还在、而且真的
   // 钉到了那一格**」⇒ ⇒ 真链那一格由它自己跑（默认跳过 ⇒ ⇒ 手动跑）
   // ⇒ ⇒ 静态闸的职责是「**别把它悄悄降级成夹具级**」。
   if (!desktopLiveJudge) {
     add('L1', 'shadow-desktop/src/lib/agui/__tests__/aguiA2uiLive.test.tsx',
-      '桌面端没有「真端脑 ⇒ 真客户端 ⇒ 真 DOM」那一格的活体判据 ⇒ ⇒ 端脑吐的面与客户端画的面从没在同一个进程里对过账 ⇒ ⇒ 「面静默消失」在真机上会长得像成功');
+      '桌面端没有「真大脑 ⇒ 真客户端 ⇒ 真 DOM」那一格的活体判据 ⇒ ⇒ 大脑吐的面与客户端画的面从没在同一个进程里对过账 ⇒ ⇒ 「面静默消失」在真机上会长得像成功');
   } else {
     if (!hasPositiveLine(desktopLiveJudge, 'a2ui-task-card', 'toBeTruthy')) {
       add('L1', 'shadow-desktop/src/lib/agui/__tests__/aguiA2uiLive.test.tsx',
@@ -1016,15 +1016,15 @@ export function evaluate(sources) {
     }
   }
 
-  // L2 —— 它**真的打真端脑**（不许拿假 fetch 冒充一台活脑）
+  // L2 —— 它**真的打真大脑**（不许拿假 fetch 冒充一台活脑）
   if (desktopLiveJudge) {
     if (!hasCodeLine(desktopLiveJudge, 'AGUI_LIVE_URL')) {
       add('L2', 'shadow-desktop/src/lib/agui/__tests__/aguiA2uiLive.test.tsx',
-        '活体判据没有读 **AGUI_LIVE_URL** ⇒ ⇒ 它打的那台端脑不是「活的」⇒ ⇒ 活体那一格名存实亡');
+        '活体判据没有读 **AGUI_LIVE_URL** ⇒ ⇒ 它打的那台大脑不是「活的」⇒ ⇒ 活体那一格名存实亡');
     }
     if (!hasCodeLine(desktopLiveJudge, 'streamTurn')) {
       add('L2', 'shadow-desktop/src/lib/agui/__tests__/aguiA2uiLive.test.tsx',
-        '活体判据没有走**真流**（streamTurn）⇒ ⇒ 它没在消费端脑真的吐出来的 SSE ⇒ ⇒ 「面到不到客户端」没被量到');
+        '活体判据没有走**真流**（streamTurn）⇒ ⇒ 它没在消费大脑真的吐出来的 SSE ⇒ ⇒ 「面到不到客户端」没被量到');
     }
     if (hasCodeLine(desktopLiveJudge, 'fetchImpl')) {
       add('L2', 'shadow-desktop/src/lib/agui/__tests__/aguiA2uiLive.test.tsx',
@@ -1032,10 +1032,10 @@ export function evaluate(sources) {
     }
   }
 
-  // L3 —— 它**默认跳过**（端脑没起 ⇒ 不许变成一条红 ⇒ ⇒ 否则会被加白 ⇒ ⇒ 那一格就永久死了）
+  // L3 —— 它**默认跳过**（大脑没起 ⇒ 不许变成一条红 ⇒ ⇒ 否则会被加白 ⇒ ⇒ 那一格就永久死了）
   if (desktopLiveJudge && !hasCodeLine(desktopLiveJudge, 'skipIf(!live)')) {
     add('L3', 'shadow-desktop/src/lib/agui/__tests__/aguiA2uiLive.test.tsx',
-      '活体判据**没有默认跳过** ⇒ ⇒ 「端脑没起」会变成一条红 ⇒ ⇒ 于是它会被加白 ⇒ ⇒ 那一格就永久死了');
+      '活体判据**没有默认跳过** ⇒ ⇒ 「大脑没起」会变成一条红 ⇒ ⇒ 于是它会被加白 ⇒ ⇒ 那一格就永久死了');
   }
 
   // L4 —— 它**逐字对账**（真产出的面 vs 仓里那份发布的契约）
@@ -1127,7 +1127,7 @@ function main() {
   if (findings.length === 0) {
     console.log('✅ AG-UI 承载 A2UI 的 wire 形状：' + passed + '/' + RULE_COUNT + ' 条判据全过');
     console.log('   · 官方五字段 ＋ 四份副本逐字一致 ＋ 三处字面量一致');
-    console.log('   · 两端认得 ACTIVITY_SNAPSHOT ＋ 端脑字段恰为 5 ＋ 面只有一份');
+    console.log('   · 两端认得 ACTIVITY_SNAPSHOT ＋ 大脑字段恰为 5 ＋ 面只有一份');
     console.log('   · 负控：A2A 那条路仍在 ＋ 版本口径（AG-UI 固定 v1.0／A2A 仍协商）');
     console.log('   · 上游词表对齐（@ag-ui/core@' + (sources.upstreamVocab.version || '?') +
       '）：三端 ⊆ 上游 ＋ 核心六件套齐');
@@ -1382,7 +1382,7 @@ function selfTest() {
     ['W2', '移动端那份副本漂了', mutate(good, (c) => { c.copies.mobile.activityType = 'a2ui-surface-v2'; })],
     ['W3', '桌面端自造了 activity 名', mutate(good, (c) => { c.desktopActivity = "export const A2UI_ACTIVITY_TYPE = 'a2ui-surface-v2';" + NL + "export const A2UI_ACTIVITY_ID_PREFIX = 'a2ui-surface-';"; })],
     ['W4', '桌面端不认这个事件类型', mutate(good, (c) => { c.desktopTypes = 'export const AGUI_KNOWN_EVENT_TYPES = [' + NL + "  'RUN_STARTED'," + NL + '] as const;'; })],
-    ['W5', '端脑多塞了一个字段', mutate(good, (c) => {
+    ['W5', '大脑多塞了一个字段', mutate(good, (c) => {
       c.encephalonAgui = c.encephalonAgui.replace('        "replace": true,', '        "replace": true,' + NL + '        "surfaceId": surface_id,');
     })],
     ['W6', 'A2A 那条路分叉了产出函数', mutate(good, (c) => {
@@ -1404,7 +1404,7 @@ function selfTest() {
     ['V3', '移动端认了上游没有的事件类型', mutate(good, (c) => {
       c.mobileEvents = c.mobileEvents.replace("  'ACTIVITY_SNAPSHOT',", "  'ACTIVITY_SNAPSHOT'," + NL + "  'PAUSE_REQUESTED',");
     })],
-    ['V4', '端脑发了上游没有的事件类型', mutate(good, (c) => {
+    ['V4', '大脑发了上游没有的事件类型', mutate(good, (c) => {
       c.encephalonAgui = c.encephalonAgui + NL + 'serde_json::json!({ "type": "PAUSE_REQUESTED" })';
     })],
     ['V5', '发方缺了核心事件类型', mutate(good, (c) => {
@@ -1443,7 +1443,7 @@ function selfTest() {
     ['J4', 'ResumeInfo 没有 interrupt id', mutate(good, (c) => {
       c.synapseAgentInfo = c.synapseAgentInfo.replace('    pub interrupt_id: Option<String>,' + NL, '');
     })],
-    ['J5', '端脑 driver 没接住 resume（收了又扔）', mutate(good, (c) => {
+    ['J5', '大脑 driver 没接住 resume（收了又扔）', mutate(good, (c) => {
       c.encephalonDriver = c.encephalonDriver.replace('    pub(super) resume_answers: Option<Vec<ResumeAnswer>>,' + NL, '');
     })],
     ['K1', '桌面端判据删了「任务卡真的画出来了」那一条', mutate(good, (c) => {
@@ -1462,13 +1462,13 @@ function selfTest() {
     ['L1', '活体判据删了「任务卡真的画出来了」那一条', mutate(good, (c) => {
       c.desktopLiveJudge = c.desktopLiveJudge.replace("await waitFor(() => expect(screen.getByTestId('a2ui-task-card')).toBeTruthy());", '');
     })],
-    ['L2', '活体判据不读活端脑的地址了（打的不再是活的）', mutate(good, (c) => {
+    ['L2', '活体判据不读活大脑的地址了（打的不再是活的）', mutate(good, (c) => {
       c.desktopLiveJudge = c.desktopLiveJudge.replace("const LIVE_URL = process.env.AGUI_LIVE_URL;", "const LIVE_URL = 'http://127.0.0.1:1';");
     })],
     ['L2', '活体判据拿假 fetch 冒充一台活脑', mutate(good, (c) => {
       c.desktopLiveJudge = c.desktopLiveJudge.replace("for await (const ev of client.streamTurn(convId, {", 'const fetchImpl = fakeFetch;' + NL + "for await (const ev of client.streamTurn(convId, {");
     })],
-    ['L3', '活体判据不默认跳过了（端脑没起就变红 ⇒ 会被加白 ⇒ 那一格就永久死了）', mutate(good, (c) => {
+    ['L3', '活体判据不默认跳过了（大脑没起就变红 ⇒ 会被加白 ⇒ 那一格就永久死了）', mutate(good, (c) => {
       c.desktopLiveJudge = c.desktopLiveJudge.replace("describe.skipIf(!live)('AG-UI 承载的那块面 ⇒ 真端脑 ⇒ 真 DOM', () => {", "describe('AG-UI 承载的那块面 ⇒ 真端脑 ⇒ 真 DOM', () => {");
     })],
     ['L4', '活体判据不逐字对账那张卡了', mutate(good, (c) => {

@@ -1,5 +1,5 @@
-﻿# 真机证明：**失败态说真话** —— 端脑回 401 时，App 必须显示**真实原因**（HTTP 401），
-# 而不是永远转圈、或把失败说成「未连接到端脑」。
+﻿# 真机证明：**失败态说真话** —— 大脑回 401 时，App 必须显示**真实原因**（HTTP 401），
+# 而不是永远转圈、或把失败说成「未连接到大脑」。
 #
 # ## 这条脚本补的是什么洞
 #
@@ -9,18 +9,18 @@
 #
 # ## 触发链（为什么非得先停掉内嵌大脑）
 #
-# * 内嵌端脑那把钥匙，宿主是**同一份**同时递给「端脑」与「客户端」的
+# * 内嵌大脑那把钥匙，宿主是**同一份**同时递给「大脑」与「客户端」的
 #   （MainActivity.kt:771）⇒ **结构上不可能**对自家 App 回 401。
-# * 所以 401 只能来自**外部**端脑：停掉内嵌大脑 ⇒ agentPort 变 null
-#   ⇒ A2UI 地址**退回外部端脑**（设备默认 http://127.0.0.1:60080）
+# * 所以 401 只能来自**外部**大脑：停掉内嵌大脑 ⇒ agentPort 变 null
+#   ⇒ A2UI 地址**退回外部大脑**（设备默认 http://127.0.0.1:60080）
 #   ⇒ 而客户端此时**没有影子锁**（releaseAgentSurface 把 apiKey 清成 null）
-#   ⇒ ⇒ 请求不带钥匙 ⇒ 门回 **401 + 空体**（与端脑 require_shadow_key 一致）。
+#   ⇒ ⇒ 请求不带钥匙 ⇒ 门回 **401 + 空体**（与大脑 require_shadow_key 一致）。
 #
 # ## ⚠️ **和大脑赛跑**（实测踩到的）
 #
 # 用户点了「停止大脑」之后，**约 20 秒后大脑自己又起来了**（logcat 实测：
 # 12:48:53.394 Encephalon stopped ⇒ 12:49:13.960 Encephalon started）。
-# ⇒ 一旦大脑回来，A2UI 地址又指回内嵌端脑 ⇒ 请求变成 200 ⇒ **验不到失败态**。
+# ⇒ 一旦大脑回来，A2UI 地址又指回内嵌大脑 ⇒ 请求变成 200 ⇒ **验不到失败态**。
 # ⇒ 所以脚本的顺序是：**先把话打好 → 再停大脑 → 立刻发**。
 #
 # ⚠️ **这条赛跑已经被产品修掉了**（移动端 `cccd646`「用户喊停必须赢」）：
@@ -340,7 +340,7 @@ $shadowKey = (adb -s $Serial shell ('run-as ' + $Package + ' cat files/shadow.ke
 if (-not $shadowKey) { throw ('读不到 files/shadow.key —— ' + $Package + ' 是 debuggable 的吗？') }
 Say ('影子锁已取到（长度 ' + $shadowKey.Length + '，**不打印**）')
 
-# ── 2. 起宿主端的「有门的端脑」桩 ─────────────────────────────────
+# ── 2. 起宿主端的「有门的大脑」桩 ─────────────────────────────────
 $stubLog = Join-Path $OutDir 'stub-requests.jsonl'
 $stubOut = Join-Path $OutDir 'stub-stdout.log'
 $stubErr = Join-Path $OutDir 'stub-stderr.log'
@@ -397,16 +397,16 @@ for ($i = 0; $i -lt 60; $i++) {
   if ($line -and $line.Matches[0].Groups[1].Value) { $agentPort = [int]$line.Matches[0].Groups[1].Value; break }
 }
 if (-not $agentPort) {
-  # ⚠️ **没起来也是一种合法前提**：agentPort 为 null ⇒ A2UI 地址**自动退回外部端脑**
+  # ⚠️ **没起来也是一种合法前提**：agentPort 为 null ⇒ A2UI 地址**自动退回外部大脑**
   #    ⇒ 请求不带钥匙地打到 60080 ⇒ 门回 401 ⇒ **这正是要验的那条路**。
-  Say '⚠️ 内嵌大脑没起来（端脑面端口读不到）⇒ agentPort 为 null ⇒ A2UI 会退回外部端脑（继续）'
+  Say '⚠️ 内嵌大脑没起来（脑面端口读不到）⇒ agentPort 为 null ⇒ A2UI 会退回外部大脑（继续）'
 } else {
-  Say ('端脑面端口：' + $agentPort + '（内嵌大脑在跑）')
+  Say ('脑面端口：' + $agentPort + '（内嵌大脑在跑）')
 }
 
 # ── 5. 先把 A2UI 页打开 + 把话打好（**这时不发**）───────────────
 if (-not $SkipUi) {
-  Say '打开「组件」页并把话打好（大脑还在跑 ⇒ 这时发会打到内嵌端脑 ⇒ 不发）'
+  Say '打开「组件」页并把话打好（大脑还在跑 ⇒ 这时发会打到内嵌大脑 ⇒ 不发）'
   if (-not (OpenA2uiPage)) { throw '进不去 Agent2UI 页' }
   TypeMessage $Message
   Shot '01-typed' | Out-Null
@@ -457,7 +457,7 @@ if (-not $SkipStopBrain -and $agentPort) {
   else { Say '⚠️ logcat 里没看到 Encephalon stopped ⇒ 大脑可能还在跑' }
 }
 
-# ── 7. 立刻回到 A2UI 页 ⇒ 发送（地址已退回外部端脑 ⇒ 401）──────
+# ── 7. 立刻回到 A2UI 页 ⇒ 发送（地址已退回外部大脑 ⇒ 401）──────
 if (-not $SkipUi) {
   Say '回「组件」页并发送（**要快**：大脑十几秒后自己回来）'
   if (-not (OpenA2uiPage -BackFirst)) { throw '回不去 Agent2UI 页' }
@@ -510,7 +510,7 @@ Say ('桩收到 /a2a：App 的请求 ' + $appHit + '（' + $appHits + ' 条，�
 
 # ── 9. 判据（机器可判）─────────────────────────────────────────
 $brainAbsent = (-not $agentPort)
-# ⚠️ **前提也要判**：停脑到发送之间，大脑要是自己回来了 ⇒ 地址又指回内嵌端脑
+# ⚠️ **前提也要判**：停脑到发送之间，大脑要是自己回来了 ⇒ 地址又指回内嵌大脑
 #    ⇒ 请求变成 200 ⇒ 失败态**验不到** ⇒ ⇒ 不钉住这一条，其余判据会「因为失败而绿」。
 # ⚠️ **从「全程抓取的文件」读，而不是 `logcat -d`** —— 缓冲区被 dump 冲掉了 ⇒
 #    前提判据读到的可能是**残缺时间线** ⇒ ⇒ 「假象」当「事实」。
@@ -587,8 +587,8 @@ $checks = [ordered]@{
   '停脑之后大脑没有自己回来'    = (-not $brainCameBack)
   '跨 isolate 也要赢（重建过 ⇒ 新 isolate 跑起来了 ⇒ 大脑仍没回来）' = $isolateWon
   '界面说真话：出现 HTTP 401'   = $saw401
-  '内嵌大脑不在跑 ⇒ 退回外部端脑' = ($brainStopped -or $brainAbsent)
-  'App 的请求打到了外部端脑'    = $appHit
+  '内嵌大脑不在跑 ⇒ 退回外部大脑' = ($brainStopped -or $brainAbsent)
+  'App 的请求打到了外部大脑'    = $appHit
   'App 的请求**没带**影子锁'    = $appHitWithoutKey
   '门回了 401'                = ($appStatus -eq 401)
   '发之前内容区几乎没有红'      = ($redBefore -ge 0 -and $redBefore -lt 100)
