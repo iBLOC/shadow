@@ -478,6 +478,26 @@ jobs:
       - name: Desktop single A2UI carrier check (self-test)
         run: node scripts/check-desktop-single-a2ui-carrier.mjs --self-test
 
+      # 桌面端浮层与滚动条闸 —— 「**菜单的阴影 ＋ 滚动条**」那一族的守门人。
+      # ⚠️ 2026-12-15 那一刀：桌面端的菜单类浮层阴影**散写**（`shadow-xl`／裸 `shadow`
+      #    落回 Tailwind v4 内建的 rgba ⇒ ⇒ 不是令牌）⇒ ⇒ 滚动条**没有标准属性**
+      #    （`scrollbar-width`／`scrollbar-color` 全缺）⇒ ⇒ 只有 4 条 WebKit 私有伪元素
+      #    ⇒ ⇒ 且滑块色写死 `hsl(var(--border))` ⇒ ⇒ 明暗两套里**都几乎看不见**
+      #    ⇒ ⇒ 这就是「阴影和滚动条问题一直没解决」的直接原因。
+      # ⚠️ 判据**单仓可判**（只读桌面端自己）⇒ ⇒ 与其它桌面端闸同形状 ⇒ ⇒ **能进 CI**。
+      # ⚠️ 五族判据：R1 阴影令牌化（全档覆盖表不许落回内建 rgba）／
+      #    R2 滚动条双写（标准属性 ＋ 私有伪元素齐全 ＋ 取值全来自令牌 ＋ 明暗两套必须不同）／
+      #    R3 浮层走原语（不许手写 `role=menu` / `fixed inset-0` 模态）／
+      #    R4 孤儿浮层（类名整仓零 CSS 定义且产品零调用的那批 ⇒ 一接上产品就红）／
+      #    R5 单一真相源（`::-webkit-scrollbar` 只许在 `styles/scrollbar.css`）。
+      # ⚠️ 判据**行为锚定**（锚到实际生效的类名／属性／组件来源，不是查字面量存在性）
+      #    ⇒ ⇒ 且 **10 条变异用例并入普通跑** ⇒ ⇒ 掏空任一判据 ⇒ 普通跑 EXIT=1。
+      - name: Desktop overlay surface check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-desktop-overlay-surface.mjs
+
+      - name: Desktop overlay surface check (self-test)
+        run: node scripts/check-desktop-overlay-surface.mjs --self-test
+
       # 「一轮对话的控制面」闸 —— **等待回复期间**两端能做什么，钉在同一份口径上。
       # ⚠️ 2026-11-26 那一刀：用户逐字提的「撤销没用／没有终止按钮／发不了下一条／
       #   下一条要能排队或打断／队列里的也能推入打断」⇒ ⇒ 两端**曾经一件都不成立**

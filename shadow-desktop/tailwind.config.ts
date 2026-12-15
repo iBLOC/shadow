@@ -69,10 +69,27 @@ const config: Config = {
       },
       // 全局统一光源方向（光源在左上，阴影一律朝右下）——
       // 两端叠在一起不打架的前提。数值来自 design-tokens.json。
+      //
+      // ⚠️⚠️ **必须覆盖全档**（2026-12-15 · 桌面端浮层阴影统一那刀）
+      // ------------------------------------------------------------------
+      // 以前只覆盖 sm / md / lg ⇒ ⇒ `shadow-xl` 与**裸** `shadow`
+      // 会落回 Tailwind v4 内建的硬编码 rgba
+      // （`0 20px 25px -5px var(--tw-shadow-color,#0000001a), …`）
+      // ⇒ ⇒ 「浮层阴影走令牌」这件事**只对一半类名成立**
+      // ⇒ ⇒ 而且产物 CSS 静态看是绿的（类在、声明在）⇒ ⇒ 只有读产物才逮得到。
+      // 现在 DEFAULT / xl / 2xl 一并钉到 --shadow-elevation-* ⇒ ⇒
+      // **任何** shadow-* 类都解析到令牌 ⇒ ⇒ 不再有「某一档偷偷漏回内建」的可能。
+      // xl / 2xl 与 lg 同值：本仓抬升刻度只有三档，顶端那档就是浮层该用的那档
+      // ⇒ ⇒ 不新造第四档，也不让某一档走内建。
       boxShadow: {
+        DEFAULT: "var(--shadow-elevation-sm)",
         sm: "var(--shadow-elevation-sm)",
         md: "var(--shadow-elevation-md)",
         lg: "var(--shadow-elevation-lg)",
+        xl: "var(--shadow-elevation-lg)",
+        "2xl": "var(--shadow-elevation-lg)",
+        "2xs": "var(--shadow-elevation-sm)",
+        xs: "var(--shadow-elevation-sm)",
         none: "none",
       },
       backdropBlur: {

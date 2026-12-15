@@ -18,3 +18,7 @@ export { EmptyState } from './empty-state';
 export { StatusBadge } from './status-badge';
 export { PriorityBadge } from './priority-badge';
 export { Modal } from './modal';
+// ⚠️ 2026-12-15：菜单类浮层原语（Radix 底座 ＋ Tailwind 类，与既有 dialog/select 同构）。
+//    阴影走 `shadow-lg` ⇒ ⇒ 解析到 var(--shadow-elevation-lg)（Tailwind boxShadow 已被覆盖成全档令牌）。
+export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuRadioItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuGroup, DropdownMenuPortal, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuRadioGroup } from './dropdown-menu';
+export { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuCheckboxItem, ContextMenuRadioItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuShortcut, ContextMenuGroup, ContextMenuPortal, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuRadioGroup } from './context-menu';
