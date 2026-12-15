@@ -1,24 +1,150 @@
 {
   "theme": "light",
   "tag": "after",
+  "baseUrl": "http://127.0.0.1:5173",
+  "expectedThumbRgb": "212,212,216",
   "steps": [
-    "after-light-1-menu.png",
-    "after-light-2-page-scroll.png",
-    "after-light-2-page-scroll.png",
-    "after-light-3-overlay-scroll.png"
+    {
+      "file": "after-light-1-menu.png",
+      "bytes": 59830,
+      "what": "新建会话菜单浮层",
+      "w": 1440,
+      "h": 900,
+      "region": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 900
+      },
+      "uniqueColors": 1428,
+      "thumbHits": 0,
+      "thumbBbox": null,
+      "topColors": [
+        "250,250,250 x910276",
+        "255,255,255 x256485",
+        "254,254,254 x14608",
+        "253,253,253 x14107",
+        "250,250,251 x8632",
+        "240,240,240 x8287"
+      ]
+    },
+    {
+      "file": "after-light-2-page-scroll.png",
+      "bytes": 184080,
+      "what": "页面滚动容器（整屏）",
+      "page": "/agents",
+      "w": 1440,
+      "h": 900,
+      "region": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 900
+      },
+      "uniqueColors": 942,
+      "thumbHits": 1447,
+      "thumbBbox": {
+        "minX": 1384,
+        "minY": 52,
+        "maxX": 1389,
+        "maxY": 848
+      },
+      "topColors": [
+        "255,255,255 x974120",
+        "254,254,254 x27526",
+        "253,253,253 x27463",
+        "243,243,244 x14764",
+        "244,244,245 x14150",
+        "242,242,243 x13212"
+      ]
+    },
+    {
+      "file": "after-light-4-scrollbar-edge.png",
+      "bytes": 6085,
+      "what": "滚动条槽位特写（从整屏图像素级裁剪，非重新渲染）",
+      "clip": {
+        "x": 1368,
+        "y": 48,
+        "width": 26,
+        "height": 420
+      },
+      "w": 26,
+      "h": 420,
+      "region": {
+        "x": 0,
+        "y": 0,
+        "w": 26,
+        "h": 420
+      },
+      "uniqueColors": 65,
+      "thumbHits": 1434,
+      "thumbBbox": {
+        "minX": 16,
+        "minY": 4,
+        "maxX": 21,
+        "maxY": 250
+      },
+      "topColors": [
+        "255,255,255 x4776",
+        "212,212,216 x1434",
+        "254,254,254 x695",
+        "251,251,251 x343",
+        "228,228,231 x284",
+        "253,253,253 x272"
+      ]
+    },
+    {
+      "file": "after-light-5-scrollbar-edge-zoom.png",
+      "bytes": 28253,
+      "what": "滚动条槽位特写的 6× nearest-neighbor 放大（每个源像素变纯色块，无插值）",
+      "source": "after-light-4-scrollbar-edge.png",
+      "zoom": 6,
+      "w": 156,
+      "h": 2520,
+      "uniqueColors": 65,
+      "thumbHits": 51624,
+      "topColors": [
+        "255,255,255 x171936",
+        "212,212,216 x51624",
+        "254,254,254 x25020",
+        "251,251,251 x12348",
+        "228,228,231 x10224",
+        "253,253,253 x9792"
+      ]
+    },
+    {
+      "file": "after-light-3-overlay-scroll.png",
+      "bytes": 45757,
+      "what": "浮层内容层（Radix 列表）",
+      "w": 1440,
+      "h": 170,
+      "region": {
+        "x": 0,
+        "y": 0,
+        "w": 1440,
+        "h": 170
+      },
+      "uniqueColors": 834,
+      "thumbHits": 258,
+      "thumbBbox": {
+        "minX": 1422,
+        "minY": 4,
+        "maxX": 1427,
+        "maxY": 165
+      },
+      "topColors": [
+        "255,255,255 x134912",
+        "254,254,254 x17110",
+        "250,250,251 x9911",
+        "244,244,245 x7268",
+        "253,253,253 x6258",
+        "252,252,252 x4570"
+      ]
+    }
   ],
-  "errors": [
-    "console: %o\n\n%s\n\n%s\n TypeError: Cannot read properties of undefined (reading 'length')\n    at ServiceAndAgentsSection (http://127.0.0.1:5173/src/pages/SettingsPage.tsx:9",
-    "console: %o\n\n%s\n\n%s\n TypeError: Cannot read properties of undefined (reading 'length')\n    at ServiceAndAgentsSection (http://127.0.0.1:5173/src/pages/SettingsPage.tsx:9",
-    "console: %o\n\n%s\n\n%s\n TypeError: Cannot read properties of undefined (reading 'length')\n    at ServiceAndAgentsSection (http://127.0.0.1:5173/src/pages/SettingsPage.tsx:9",
-    "console: %o\n\n%s\n\n%s\n TypeError: Cannot read properties of undefined (reading 'length')\n    at ServiceAndAgentsSection (http://127.0.0.1:5173/src/pages/SettingsPage.tsx:9",
-    "console: %o\n\n%s\n\n%s\n TypeError: Cannot read properties of undefined (reading 'length')\n    at ServiceAndAgentsSection (http://127.0.0.1:5173/src/pages/SettingsPage.tsx:9",
-    "console: %o\n\n%s\n\n%s\n TypeError: Cannot read properties of undefined (reading 'length')\n    at ServiceAndAgentsSection (http://127.0.0.1:5173/src/pages/SettingsPage.tsx:9",
-    "console: %o\n\n%s\n\n%s\n TypeError: Cannot read properties of undefined (reading 'length')\n    at ServiceAndAgentsSection (http://127.0.0.1:5173/src/pages/SettingsPage.tsx:9",
-    "console: %o\n\n%s\n\n%s\n TypeError: Cannot read properties of undefined (reading 'length')\n    at ServiceAndAgentsSection (http://127.0.0.1:5173/src/pages/SettingsPage.tsx:9"
-  ],
+  "notes": [],
+  "errors": [],
   "url": "http://127.0.0.1:5173/chat",
-  "rootClass": "",
   "hasNewButton": 1,
   "menu": {
     "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.05) 0px 2px 6px 0px, rgba(0, 0, 0, 0.1) 0px 24px 48px -12px",
@@ -28,174 +154,89 @@
     "zIndex": "50",
     "w": 176,
     "h": 106,
-    "portalToBody": false,
-    "inlineStyle": "outline: none; pointer-events: auto; --radix-dropdown-menu-content-transform-origin: var(--radix-popper-transform-origin); --radix-dropdown-menu-content-available-width: var(--radix-popper-available-width); --radix-dropdown-menu-content-available-height: var(--radix-popper-available-height); --radix-dropdown-menu-trigger-width: var(--radix-popper-anchor-width); --radix-dropdown-menu-trigger-height: var(--radix-popper-anchor-height);",
     "parentTag": "div",
-    "parentPos": "fixed"
+    "parentPos": "fixed",
+    "parentZ": "50",
+    "portalToBody": true
   },
-  "pages": [
+  "scrollPage": "/agents",
+  "scroller": {
+    "right": 1392,
+    "top": 48,
+    "h": 804,
+    "left": 572,
+    "clientW": 810,
+    "offsetW": 820,
+    "scrollbarWidth": "thin",
+    "scrollbarColor": "rgb(212, 212, 216) rgba(0, 0, 0, 0)",
+    "cls": "flex-1 overflow-y-auto pr-2",
+    "scrollH": 2996,
+    "clientH": 804,
+    "hitInside": true,
+    "gutterPx": 10
+  },
+  "scrollerTries": [
     {
-      "path": "/settings",
-      "scrollers": [
-        {
-          "tag": "main",
-          "cls": "flex-1 overflow-y-auto pr-2",
-          "scrollbarWidth": "thin",
-          "scrollbarColor": "rgb(212, 212, 216) rgba(0, 0, 0, 0)",
-          "scrollHeight": 2996,
-          "clientHeight": 804,
-          "overflowY": "auto"
-        }
-      ],
-      "tokenThumb": "#D4D4D8",
-      "tokenTrack": "transparent",
-      "tokenWidth": "10px",
-      "tokenRadius": "5px",
-      "elevationLg": "0 2px 6px 0 rgba(0,0,0,0.05), 0 24px 48px -12px rgba(0,0,0,0.10)",
-      "elevationMd": "0 1px 3px 0 rgba(0,0,0,0.06), 0 8px 20px -6px rgba(0,0,0,0.08)",
-      "rootScrollbarWidth": "thin",
-      "rootScrollbarColor": "rgb(212, 212, 216) rgba(0, 0, 0, 0)",
-      "combos": 0
+      "page": "/settings",
+      "attempt": 0,
+      "none": true
     },
     {
-      "path": "/logs",
-      "scrollers": [],
-      "tokenThumb": "#D4D4D8",
-      "tokenTrack": "transparent",
-      "tokenWidth": "10px",
-      "tokenRadius": "5px",
-      "elevationLg": "0 2px 6px 0 rgba(0,0,0,0.05), 0 24px 48px -12px rgba(0,0,0,0.10)",
-      "elevationMd": "0 1px 3px 0 rgba(0,0,0,0.06), 0 8px 20px -6px rgba(0,0,0,0.08)",
-      "rootScrollbarWidth": "thin",
-      "rootScrollbarColor": "rgb(212, 212, 216) rgba(0, 0, 0, 0)",
-      "combos": 1
+      "page": "/settings",
+      "attempt": 1,
+      "none": true
     },
     {
-      "path": "/logs",
-      "scrollers": [],
-      "tokenThumb": "#D4D4D8",
-      "tokenTrack": "transparent",
-      "tokenWidth": "10px",
-      "tokenRadius": "5px",
-      "elevationLg": "0 2px 6px 0 rgba(0,0,0,0.05), 0 24px 48px -12px rgba(0,0,0,0.10)",
-      "elevationMd": "0 1px 3px 0 rgba(0,0,0,0.06), 0 8px 20px -6px rgba(0,0,0,0.08)",
-      "rootScrollbarWidth": "thin",
-      "rootScrollbarColor": "rgb(212, 212, 216) rgba(0, 0, 0, 0)",
-      "combos": 1
+      "page": "/settings",
+      "attempt": 2,
+      "none": true
     },
     {
-      "path": "/logs",
-      "scrollers": [],
-      "tokenThumb": "#D4D4D8",
-      "tokenTrack": "transparent",
-      "tokenWidth": "10px",
-      "tokenRadius": "5px",
-      "elevationLg": "0 2px 6px 0 rgba(0,0,0,0.05), 0 24px 48px -12px rgba(0,0,0,0.10)",
-      "elevationMd": "0 1px 3px 0 rgba(0,0,0,0.06), 0 8px 20px -6px rgba(0,0,0,0.08)",
-      "rootScrollbarWidth": "thin",
-      "rootScrollbarColor": "rgb(212, 212, 216) rgba(0, 0, 0, 0)",
-      "combos": 1
+      "page": "/agents",
+      "attempt": 0,
+      "none": true
     },
     {
-      "path": "/memory",
-      "scrollers": [],
-      "tokenThumb": "#D4D4D8",
-      "tokenTrack": "transparent",
-      "tokenWidth": "10px",
-      "tokenRadius": "5px",
-      "elevationLg": "0 2px 6px 0 rgba(0,0,0,0.05), 0 24px 48px -12px rgba(0,0,0,0.10)",
-      "elevationMd": "0 1px 3px 0 rgba(0,0,0,0.06), 0 8px 20px -6px rgba(0,0,0,0.08)",
-      "rootScrollbarWidth": "thin",
-      "rootScrollbarColor": "rgb(212, 212, 216) rgba(0, 0, 0, 0)",
-      "combos": 1
-    },
-    {
-      "path": "/memory",
-      "scrollers": [],
-      "tokenThumb": "#D4D4D8",
-      "tokenTrack": "transparent",
-      "tokenWidth": "10px",
-      "tokenRadius": "5px",
-      "elevationLg": "0 2px 6px 0 rgba(0,0,0,0.05), 0 24px 48px -12px rgba(0,0,0,0.10)",
-      "elevationMd": "0 1px 3px 0 rgba(0,0,0,0.06), 0 8px 20px -6px rgba(0,0,0,0.08)",
-      "rootScrollbarWidth": "thin",
-      "rootScrollbarColor": "rgb(212, 212, 216) rgba(0, 0, 0, 0)",
-      "combos": 1
-    },
-    {
-      "path": "/memory",
-      "scrollers": [],
-      "tokenThumb": "#D4D4D8",
-      "tokenTrack": "transparent",
-      "tokenWidth": "10px",
-      "tokenRadius": "5px",
-      "elevationLg": "0 2px 6px 0 rgba(0,0,0,0.05), 0 24px 48px -12px rgba(0,0,0,0.10)",
-      "elevationMd": "0 1px 3px 0 rgba(0,0,0,0.06), 0 8px 20px -6px rgba(0,0,0,0.08)",
-      "rootScrollbarWidth": "thin",
-      "rootScrollbarColor": "rgb(212, 212, 216) rgba(0, 0, 0, 0)",
-      "combos": 1
-    },
-    {
-      "path": "/agents",
-      "scrollers": [],
-      "tokenThumb": "#D4D4D8",
-      "tokenTrack": "transparent",
-      "tokenWidth": "10px",
-      "tokenRadius": "5px",
-      "elevationLg": "0 2px 6px 0 rgba(0,0,0,0.05), 0 24px 48px -12px rgba(0,0,0,0.10)",
-      "elevationMd": "0 1px 3px 0 rgba(0,0,0,0.06), 0 8px 20px -6px rgba(0,0,0,0.08)",
-      "rootScrollbarWidth": "thin",
-      "rootScrollbarColor": "rgb(212, 212, 216) rgba(0, 0, 0, 0)",
-      "combos": 0
-    },
-    {
-      "path": "/agents",
-      "scrollers": [
-        {
-          "tag": "main",
-          "cls": "flex-1 overflow-y-auto pr-2",
-          "scrollbarWidth": "thin",
-          "scrollbarColor": "rgb(212, 212, 216) rgba(0, 0, 0, 0)",
-          "scrollHeight": 2888,
-          "clientHeight": 804,
-          "overflowY": "auto"
-        }
-      ],
-      "tokenThumb": "#D4D4D8",
-      "tokenTrack": "transparent",
-      "tokenWidth": "10px",
-      "tokenRadius": "5px",
-      "elevationLg": "0 2px 6px 0 rgba(0,0,0,0.05), 0 24px 48px -12px rgba(0,0,0,0.10)",
-      "elevationMd": "0 1px 3px 0 rgba(0,0,0,0.06), 0 8px 20px -6px rgba(0,0,0,0.08)",
-      "rootScrollbarWidth": "thin",
-      "rootScrollbarColor": "rgb(212, 212, 216) rgba(0, 0, 0, 0)",
-      "combos": 0
+      "page": "/agents",
+      "attempt": 1,
+      "hitInside": true
     }
   ],
-  "scrollPage": "/agents",
-  "scrollbar": {
-    "scrollers": [
-      {
-        "tag": "main",
-        "cls": "flex-1 overflow-y-auto pr-2",
-        "scrollbarWidth": "thin",
-        "scrollbarColor": "rgb(212, 212, 216) rgba(0, 0, 0, 0)",
-        "scrollHeight": 2888,
-        "clientHeight": 804,
-        "overflowY": "auto"
-      }
-    ],
-    "tokenThumb": "#D4D4D8",
-    "tokenTrack": "transparent",
-    "tokenWidth": "10px",
-    "tokenRadius": "5px",
-    "elevationLg": "0 2px 6px 0 rgba(0,0,0,0.05), 0 24px 48px -12px rgba(0,0,0,0.10)",
-    "elevationMd": "0 1px 3px 0 rgba(0,0,0,0.06), 0 8px 20px -6px rgba(0,0,0,0.08)",
-    "rootScrollbarWidth": "thin",
-    "rootScrollbarColor": "rgb(212, 212, 216) rgba(0, 0, 0, 0)",
-    "combos": 0
-  },
-  "overlayTarget": "/logs",
+  "gutterFrames": [
+    {
+      "k": 0,
+      "thumbHits": 12
+    },
+    {
+      "k": 1,
+      "thumbHits": 0
+    },
+    {
+      "k": 2,
+      "thumbHits": 0
+    },
+    {
+      "k": 3,
+      "thumbHits": 1434
+    },
+    {
+      "k": 4,
+      "thumbHits": 0
+    },
+    {
+      "k": 5,
+      "thumbHits": 0
+    },
+    {
+      "k": 6,
+      "thumbHits": 0
+    },
+    {
+      "k": 7,
+      "thumbHits": 1434
+    }
+  ],
+  "bestFrame": 3,
   "comboCount": 1,
   "overlayListbox": {
     "scrollable": false,
@@ -204,21 +245,28 @@
     "overflowY": "auto",
     "scrollbarWidth": "thin",
     "scrollbarColor": "rgb(212, 212, 216) rgba(0, 0, 0, 0)",
-    "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.06) 0px 1px 3px 0px, rgba(0, 0, 0, 0.08) 0px 8px 20px -6px"
+    "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.06) 0px 1px 3px 0px, rgba(0, 0, 0, 0.08) 0px 8px 20px -6px",
+    "right": 1161,
+    "top": 98,
+    "h": 170
   },
-  "stubbed": [
-    "http://127.0.0.1:0/.well-known/agent.json",
-    "http://127.0.0.1:5173/pwa-icon.svg",
-    "http://127.0.0.1:0/shadow/v1/identity",
-    "http://127.0.0.1:0/api/encephalon/notifications",
-    "http://127.0.0.1:5173/pwa-192.png",
-    "http://127.0.0.1:0/v1/accel/status",
-    "http://127.0.0.1:0/hippocampus/api/memory?tenantId=default&dimension=agent&limit=200",
-    "http://127.0.0.1:0/models/providers",
-    "http://127.0.0.1:0/v1/models?engine=llm",
-    "http://127.0.0.1:5173/.well-known/agent.json",
-    "http://127.0.0.1:0/api/encephalon/admin/agents/installed",
-    "http://127.0.0.1:0/shadow/v1/agents",
-    "http://127.0.0.1:0/hippocampus/api/memory?tenantId=default"
-  ]
+  "crashArtifact": "stub 脑响应触发应用内错误 toast ⇒ 其 Radix 遮罩（bg-black/80）把整页乘 0.711 压暗，且把 body.pointer-events 设成 none（吃掉全部命中测试）⇒ 截图前由 MutationObserver 持续摘除（harness 假象，非产品缺陷）",
+  "filesOnDisk": [
+    "after-light-1-menu.png",
+    "after-light-2-page-scroll.png",
+    "after-light-3-overlay-scroll.png",
+    "after-light-4-scrollbar-edge.png",
+    "after-light-5-scrollbar-edge-zoom.png"
+  ],
+  "stepFiles": [
+    "after-light-1-menu.png",
+    "after-light-2-page-scroll.png",
+    "after-light-3-overlay-scroll.png",
+    "after-light-4-scrollbar-edge.png",
+    "after-light-5-scrollbar-edge-zoom.png"
+  ],
+  "stepsMatchFiles": true,
+  "edgeThumbHits": 1434,
+  "edgeSelfProof": true,
+  "edgeSource": "从整屏截图（after-light-2-page-scroll.png）像素级裁剪，不是重新渲染 ⇒ Chromium 合成器画的滚动条层不会丢"
 }

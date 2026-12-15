@@ -48,6 +48,7 @@ import {
   DESKTOP_SRC,
   SCROLLBAR_CSS,
   TAILWIND_CONFIG,
+  TAILWIND_THEME_CSS,
   REQUIRED_SCROLLBAR_VARS,
 } from './desktop-overlay-surface-registry.mjs';
 
@@ -112,8 +113,41 @@ export function parseBoxShadowTable(text) {
   return { entries, raw: body };
 }
 
+/**
+ * **实装的** Tailwind v4 内建阴影刻度 —— 从 `tailwindcss/theme.css` 里读出来。
+ *
+ * ⚠️ 为什么必须从包里读：注册表里那份刻度表是**手抄的** ⇒ ⇒ 抄漏一档 ⇒ ⇒ 闸也跟着漏
+ *   （2026-12-15 独立复核实测：注册表少 `2xl` ⇒ ⇒ 删掉覆盖表的 `2xl` 档，闸普通跑判绿
+ *   ⇒ ⇒ 那一档漏回 Tailwind 内建 rgba 时闸放行 ⇒ ⇒ 正是本刀要杜绝的情形）
+ *   ⇒ ⇒ 权威来源＝**实装的包** ⇒ ⇒ 手抄的那份只当**镜像**，两者对不上就红。
+ * ⚠️ `--inset-shadow-*`／`--drop-shadow-*`／`--text-shadow-*` **不是** boxShadow 刻度；
+ *   `--shadow-inner` 也是另一个工具（inset）⇒ ⇒ 一律不认。
+ * @returns {string[]|null} 读不到 ⇒ null（调用方自己决定怎么判 ⇒ 不许静默当「没有更多档」）
+ */
+export function readTailwindBuiltinShadowScale(root) {
+  const text = readRel(root, TAILWIND_THEME_CSS);
+  if (!text) return null;
+  const tiers = new Set();
+  const re = /^\s*--shadow-([a-z0-9-]+)\s*:/gm;
+  let m;
+  while ((m = re.exec(text))) {
+    if (m[1] === 'inner') continue;
+    tiers.add(m[1]);
+  }
+  if (!tiers.size) return null;
+  // 裸 `shadow`（DEFAULT）在 theme.css 里没有单独的变量名 ⇒ ⇒ 手工补上这一档。
+  return ['DEFAULT', ...[...tiers].sort()];
+}
+
 /** ============================ R1 阴影令牌化 ============================ */
-export function ruleShadowTokens({ tailwindConfig, sources }) {
+/**
+ * @param {object} input
+ *   tailwindConfig —— 覆盖表原文
+ *   sources —— 被扫的源文件
+ *   builtinScale —— **实装的**内建刻度（读不到就传 null）⇒ ⇒ 权威口径
+ *   registryScale —— 注册表里手抄的那份 ⇒ ⇒ 只当**镜像**，与实装对不上要红
+ */
+export function ruleShadowTokens({ tailwindConfig, sources, builtinScale = null, registryScale = TAILWIND_BUILTIN_SHADOW_SCALE }) {
   const violations = [];
   const table = parseBoxShadowTable(tailwindConfig);
   if (!table) {
@@ -135,12 +169,25 @@ export function ruleShadowTokens({ tailwindConfig, sources }) {
       ));
     }
   }
-  for (const k of TAILWIND_BUILTIN_SHADOW_SCALE) {
+  // ⚠️ **刻度口径**：有实装的包就以**它**为准（读不到才回落注册表）⇒ ⇒ 权威来源只有一个。
+  const scale = builtinScale && builtinScale.length ? builtinScale : registryScale;
+  for (const k of scale) {
     if (!keys.includes(k)) {
       violations.push(V(
         'shadow-scale-uncovered', TAILWIND_CONFIG, 0,
         `boxShadow 覆盖表缺 ${k} 档`,
         `⇒ ⇒ Tailwind v4 内建刻度这一档没被覆盖 ⇒ ⇒ 谁写了 shadow-${k === 'DEFAULT' ? '' : k} 就会落回内建 rgba。`,
+      ));
+    }
+  }
+  // ⚠️ **注册表 vs 实装包交叉核对** —— 手抄的那份漏一档 ⇒ ⇒ 闸自己也会漏 ⇒ ⇒ 这里判红。
+  if (builtinScale && builtinScale.length) {
+    for (const k of builtinScale) {
+      if (registryScale.includes(k)) continue;
+      violations.push(V(
+        'shadow-scale-registry-stale', TAILWIND_CONFIG, 0,
+        `注册表刻度表漏了 ${k} 档`,
+        '⇒ ⇒ 内建刻度表是**手抄**的 ⇒ ⇒ 抄漏一档 ⇒ ⇒ 那一档漏回内建 rgba 时闸会放行 ⇒ ⇒ 名单必须与实装的 tailwindcss/theme.css 对齐。',
       ));
     }
   }
@@ -393,6 +440,32 @@ export const POSITIVE_CONTROLS = [
   },
   {
     rule: 'R1',
+    name: '负控 R1：注册表刻度表漏一档（与实装 Tailwind 对不上）⇒ 必须判红',
+    run: () => {
+      const r = ruleShadowTokens({
+        tailwindConfig: GOOD_TAILWIND,
+        sources: [],
+        builtinScale: ['DEFAULT', '2xs', 'xs', 'sm', 'md', 'lg', 'xl', '2xl'],
+        registryScale: ['DEFAULT', '2xs', 'xs', 'sm', 'md', 'lg', 'xl'],
+      });
+      return r.some((x) => x.kind === 'shadow-scale-registry-stale');
+    },
+  },
+  {
+    rule: 'R1',
+    name: '负控 R1：实装刻度含 2xl 而覆盖表缺 2xl ⇒ 必须判红',
+    run: () => {
+      const cfg = GOOD_TAILWIND.replace('  "2xl": "var(--shadow-elevation-lg)",', '');
+      const r = ruleShadowTokens({
+        tailwindConfig: cfg,
+        sources: [],
+        builtinScale: ['DEFAULT', '2xs', 'xs', 'sm', 'md', 'lg', 'xl', '2xl'],
+      });
+      return r.some((x) => x.kind === 'shadow-scale-uncovered' && /2xl/.test(x.text));
+    },
+  },
+  {
+    rule: 'R1',
     name: '负控 R1：某一档写死 rgba ⇒ 必须判红',
     run: () => {
       const cfg = GOOD_TAILWIND.replace('xl: "var(--shadow-elevation-lg)"', 'xl: "0 20px 25px -5px rgba(0,0,0,0.1)"');
@@ -511,6 +584,8 @@ export function runGate({ root = REPO_ROOT } = {}) {
     .map((rel) => ({ rel, text: readRel(root, rel) }));
 
   const tailwindConfig = readRel(root, TAILWIND_CONFIG);
+  // ⚠️ **权威刻度来源＝实装的 tailwindcss/theme.css** ⇒ ⇒ 读得到就以它为准（并与注册表交叉核对）。
+  const builtinScale = readTailwindBuiltinShadowScale(root);
   const scrollbarCss = readRel(root, SCROLLBAR_CSS);
   const cannotJudge = [];
   let tokensJson = null;
@@ -526,7 +601,7 @@ export function runGate({ root = REPO_ROOT } = {}) {
   }
 
   const violations = [];
-  violations.push(...ruleShadowTokens({ tailwindConfig, sources: sources.concat(cssFiles) }));
+  violations.push(...ruleShadowTokens({ tailwindConfig, sources: sources.concat(cssFiles), builtinScale }));
   violations.push(...ruleScrollbarDual({ scrollbarCss, tokensJson }));
   violations.push(...ruleOverlayPrimitive({
     sources,
@@ -550,6 +625,8 @@ export function runGate({ root = REPO_ROOT } = {}) {
     cannotJudge,
     controls,
     ruleCount: RULE_COUNT,
+    builtinScale,
+    builtinScaleSource: builtinScale ? 'shadow-desktop/node_modules/tailwindcss/theme.css（实装的包）' : '注册表（实装的包读不到 ⇒ 未做交叉核对）',
   };
 }
 
