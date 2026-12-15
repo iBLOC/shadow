@@ -65,6 +65,34 @@ export const shadowAstryxTheme = defineTheme({
     '--font-family-body': CJK_FALLBACKS,
     '--font-family-heading': CJK_FALLBACKS,
     '--font-family-code': MONO_FALLBACKS,
+
+    // ⚠️⚠️ **2026-12-16：阴影别名的落点 —— 把 astryx 的阴影命名空间接成
+    //   我们 elevation 令牌的「别名」，而不是第二套真相源。**
+    //
+    //   **问题**：astryx 的浮层（DropdownMenu / ContextMenu / Dialog / Card…）
+    //   走它**自己**的 `--shadow-low / --shadow-med / --shadow-high`
+    //   （实读：`@astryxdesign/core/dist/astryx.css` 里
+    //   `box-shadow: var(--shadow-med)` 等 8 处；
+    //   取值定义在 `@astryxdesign/theme-neutral/dist/theme.css:289-291`）
+    //   ⇒ ⇒ 那些值是 neutral 主题**写死的 oklch 阴影** ⇒ ⇒ 与本仓
+    //   「阴影一律走 `--shadow-elevation-*`（design-tokens.json 生成）」的
+    //   硬规矩**并存两套真相源** ⇒ ⇒ 改了一处另一处不动 ⇒ ⇒ 又是一刀刀补。
+    //
+    //   **修法**：在这个主题对象里把这三个 token **改写成别名** ⇒ ⇒
+    //   astryx 组件的阴影**从此由我们的 elevation 令牌算出来**
+    //   ⇒ ⇒ 真相源回到唯一一处（design-tokens.json），
+    //   而 astryx 那套命名空间降级为「**引用**」而不是「**来源**」。
+    //
+    //   **为什么放在这里**：这个主题对象是 astryx token 命名空间的**边界**
+    //   （Theme provider 把它的 token 以 `[data-astryx-theme="shadow"]`
+    //   注入）⇒ ⇒ 别名落在这一层 ⇒ ⇒ 组件层与 CSS 层都读同一份。
+    //
+    //   ⚠️ 明暗两套：`--shadow-elevation-*` 在 tokens.css 里是
+    //   `:root`（亮）与 `.dark`（暗）两份 ⇒ ⇒ 别名自动跟着明暗走
+    //   ⇒ ⇒ 不需要在这里再分两套。
+    '--shadow-low': 'var(--shadow-elevation-sm)',
+    '--shadow-med': 'var(--shadow-elevation-md)',
+    '--shadow-high': 'var(--shadow-elevation-lg)',
   },
 });
 

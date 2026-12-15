@@ -1,6 +1,6 @@
 # 架构文档索引 —— 每一份的**现状状态**
 
-> ⚠️ **这个目录里 77 个文件（75 份 `.md` ＋ 2 份非 `.md`）；表格里列的 36 份文档，只有 9 份还能当「现状」读。**
+> ⚠️ **这个目录里 77 个文件（75 份 `.md` ＋ 2 份非 `.md`）；表格里列的 37 份文档，只有 10 份还能当「现状」读。**
 > 其余 25 份是**带日期的设计稿 / 审计 / 实测快照** —— 它们记录的是**当时**的决策与现场，
 > 不是今天的代码。README 曾经把整个目录标成「现行架构文档」⇒ ⇒ 那会把人引向已被推翻的
 > 结论（最典型：桌面端那个 `:8085` 端口早就不存在了，neuron 2026-11-03 起是 router-only）。
@@ -24,6 +24,8 @@
 | [`2026-12-11-agent-browser-vs-synapse-browser.md`](2026-12-11-agent-browser-vs-synapse-browser.md) | **agent-browser 的「内置管理器」逐项取证**（Rust/Node 逐项标注 ＋ 官方来源）＋ **synapse 跨平台浏览器可行性**（自研内核 vs Rust 驱动现成内核 × 五平台）＋ 与仓内既有网页能力面的同口径对比 | ✅ 每个外部断言都挂官方仓库文件／官方文档页／CHANGELOG · 「官方自报 vs 第三方复现」分开标注（性能体积数字**全是官方自报**，第三方复现未查到）· 我们那一侧只描述**已提交**行为（文件＋行号／commit）· ⚠️ agent-browser **本机没跑过** · ⚠️ 涉及兄弟仓的落点与人日是**评估结论** |
 | [`2026-11-24-data-flow-architecture.html`](2026-11-24-data-flow-architecture.html) | 海马体记忆的数据流向：热层 ⇄ 冷层 ⇄ 本体面 ＋ 读面四通道 ＋ 多端多脑三纪律 | ✅ 图里每一格都对应仓里真实存在的表或函数（**没有一格是「计划中」**）· 读数段引用 `hippocampus/AGENTS.md` 的 U+328F／U+3290 两条 · ⚠️ 真机向量／重排／热层读数**未跑**（设备上 embedding 全 0 ＝ hash-bag 兜底） |
 | [`2026-11-25-neuron-face-builtin-packaging.md`](2026-11-25-neuron-face-builtin-packaging.md) | 人脸模型**零配置**：YuNet 检脸 ＋ MobileFaceNet 128 维嵌入，内置在 neuron ＋ 随桌面安装包走 | ✅ **权重落在 neuron（大脑）而不是枕叶**（枕叶**不在安装包里**〔APK 的 `.so` 不含枕叶〕、大脑**无**枕叶依赖、枕叶**自己不做推理** ⇒ ⇒ 「打包进安装包」只能落在 neuron）· ✅ **打包契约自建**：清单 `scripts/neuron-bundled-models.json`（逐条钉 sha256／bytes／许可／上游）＋ 拉取器 `scripts/fetch-bundled-models.mjs`（自带 ZIP 解包器，**sha256 对不上就不装**）＋ Tauri `bundle.resources` ＋ 运行时 4 种发行布局候选 · ✅ **闸 G17**（渠道 ⇒ 清单 ⇒ Tauri 映射三处对账）＋ **反向验证**（退化副本必红）· ✅ **真机检脸与 cv2 官方正控吻合到小数第 4 位**（obama score 0.946716 vs cv2 0.9469、框／关键点差 ≤0.09 px）· ✅ **真机判别力**：40 张 LFW ⇒ 最佳阈值 0.2896 ⇒ **准确率 99.23%**· ✅ **判据级 55 过 / 0 红**（一条**自己的跨平台判据先红后绿**：硬编码 POSIX 后缀 ⇒ Windows 上恒不匹配；**新 +1 条口径判据**把「cv2 用四舍五入」那个错假设钉死为假）· ⚠️ **「逐张逐位一致」是过度声称，已订正**：群像 Rust **79** vs cv2 **78** ⇒ ⇒ 差在**分数 0.30–0.43 的边缘候选** ⇒ ⇒ 归因＝**tract 与 ORT 的 ~1e-4 数值差在阈值边缘翻转**（口径本身由 OpenCV 源码 ＋ cv2 正控 ＋ ORT 复刻**三重钉死**）· ⚠️ **嵌入未与 cv2 流水线逐位对上**（余弦 0.78–0.94，归因：5 点对齐求解器不同）· ⚠️ **tract 比 onnxruntime 慢 577×**（3.3 ms vs 1900 ms）· ✅ **产品级✔（打包落点）**：**最小 Tauri 探针**（照抄同一份 `bundle.resources` 映射）⇒ ⇒ NSIS 打包器生成的 `installer.nsi` **逐字**写着 `CreateDirectory "$INSTDIR\models\face"` ＋ `File /a "/oname=models\face\yunet.onnx"` ⇒ ⇒ **权重装在 exe 同级** ⇒ ⇒ **命中 neuron 的第 1 个候选**；安装包 **5.51 MiB**（exe 约 1.1 MB ＋ 4.4 MB 权重）｜✅ **发行链已闭环**（`release-desktop.mjs` ＝ **CI 桌面发行 job 走的那个入口** ⇒ ⇒ 构建前自动拉权重 ＋ sha256 校验 ⇒ ⇒ 校验不过 ⇒ ⇒ **不构建**）｜⚠️ **desktop 本体的真构建仍没跑过** —— 堵点是**存量**的：Rust `tauri` 2.11.2 vs NPM `@tauri-apps/api` 2.12.5 ⇒ ⇒ Tauri CLI 要求 major/minor 一致 ⇒ ⇒ 直接拒绝构建（**与本刀零交集**） · ⚠️ **移动端（APK）与独立服务器渠道故意不声明** `face-embedding`（没接上 ⇒ 不许假装有） |
+
+| [`2026-12-16-astryx-component-unification.md`](2026-12-16-astryx-component-unification.md) | **桌面端组件库统一到 astryx**：逐原语处置表（astryx 有没有等价物的**实读**依据）＋ radix/shadcn/stylex **逐包**结论（已删／保留，附活引用检索读数）＋ 菜单 Radix 形状↔astryx 的适配层（子元素扫描）＋ **astryx 阴影别名**（把第二套真相源消掉的那一处改动）＋ 闸从 5 族到 7 族（R6 菜单底座＝astryx／R7 阴影别名，含变异用例） | ✅ 每个结论都挂**实读位置**（`exports` 表／`dist/*.d.ts`／`dist/*.js` 行号／jsdom 的 `HTMLDialogElement-impl.js`）· ⚠️ **保留的三个 radix 包**（dialog／alert-dialog／select）附**前置条件**（`<dialog>` polyfill／调用点改数据驱动）· ⚠️ 真机级**未跑**（未装包） |
 
 ## 🟡 结论可用，但「现状」段已过期（18 份）
 

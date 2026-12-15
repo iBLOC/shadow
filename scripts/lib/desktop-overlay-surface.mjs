@@ -50,6 +50,10 @@ import {
   TAILWIND_CONFIG,
   TAILWIND_THEME_CSS,
   REQUIRED_SCROLLBAR_VARS,
+  ASTRYX_MENU_BASE,
+  FORBIDDEN_OVERLAY_IMPORTS,
+  ASTRYX_THEME_FILE,
+  ASTRYX_SHADOW_ALIASES,
 } from './desktop-overlay-surface-registry.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -367,6 +371,87 @@ export function ruleOrphanOverlays({ sources, orphans }) {
   return violations;
 }
 
+/** ============================ R6 菜单底座＝astryx ============================ */
+/**
+ * @param {object} input
+ *   sources —— 被扫的源文件（rel + text）
+ *   base —— 行为锚点清单（每个：rel ＋ 必须出现的 import）
+ *   forbidden —— 全仓不许再出现的 import
+ *
+ * ⚠️ 为什么这一族不是「查类名」：astryx 编译成 StyleX 原子类（hash 名）
+ *   ⇒ ⇒ DOM 上没有稳定语义类名 ⇒ ⇒ 判类名是脆判据（上游改编译产物就红，
+ *   而红因跟「底座换了没」无关）⇒ ⇒ 钉**import**（那是行为锚点）。
+ */
+export function ruleASTRYXOverlayBase({ sources, base, forbidden }) {
+  const violations = [];
+  const byRel = new Map(sources.map((f) => [f.rel, f.text]));
+
+  for (const b of base) {
+    const text = byRel.get(b.rel);
+    if (text == null) {
+      violations.push(V(
+        'astryx-base-missing', b.rel, 0,
+        '读不到 ' + b.rel,
+        '⇒ ⇒ 菜单浮层的底座文件读不到 ⇒ ⇒ 底座是不是 astryx **判不了** ⇒ ⇒ 不许当干净。',
+      ));
+      continue;
+    }
+    const code = stripComments(text, {});
+    if (!code.includes(b.import)) {
+      violations.push(V(
+        'astryx-base-violated', b.rel, 0,
+        '没有 import ' + b.import,
+        '⇒ ⇒ 菜单浮层的底座不是 astryx ⇒ ⇒ 用户裁定「astryx 是默认组件库」在这一格失守。',
+      ));
+    }
+  }
+
+  for (const f of sources) {
+    const code = stripComments(f.text, {});
+    for (const bad of forbidden) {
+      const idx = code.indexOf(bad);
+      if (idx < 0) continue;
+      const line = code.slice(0, idx).split(/\r?\n/).length;
+      violations.push(V(
+        'astryx-base-regressed', f.rel, line,
+        bad,
+        '⇒ ⇒ 又把菜单浮层接回 ' + bad + ' ⇒ ⇒ 两个组件库并存 ⇒ ⇒ 撤销 2026-12-16 的裁定。',
+      ));
+    }
+  }
+  return violations;
+}
+
+/** ============================ R7 astryx 阴影别名 ============================ */
+/**
+ * astryx 的浮层读 --shadow-low/med/high ⇒ ⇒ 这三个 token 必须是
+ * **我们 elevation 令牌的别名** ⇒ ⇒ astryx 浮层的阴影才由我们的令牌算出来
+ * ⇒ ⇒ 阴影真相源仍然是**唯一一处**。
+ */
+export function ruleASTRYXShadowAlias({ themeText, aliases }) {
+  const violations = [];
+  if (themeText == null) {
+    violations.push(V(
+      'astryx-shadow-alias-unreadable', ASTRYX_THEME_FILE, 0,
+      '读不到 ' + ASTRYX_THEME_FILE,
+      '⇒ ⇒ astryx 的阴影别名读不到 ⇒ ⇒ 浮层阴影走哪套令牌**判不了** ⇒ ⇒ 不许当干净。',
+    ));
+    return violations;
+  }
+  const code = stripComments(themeText, {});
+  for (const [name, target] of aliases) {
+    // 形如  '--shadow-low': 'var(--shadow-elevation-sm)'
+    const re = new RegExp("'" + name + "'\\s*:\\s*'" + target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "'");
+    if (re.test(code)) continue;
+    violations.push(V(
+      'astryx-shadow-alias-missing', ASTRYX_THEME_FILE, 0,
+      name + ' 没有指向 ' + target,
+      '⇒ ⇒ astryx 的浮层阴影**不是**我们 elevation 令牌算出来的 ⇒ ⇒ 阴影有两套真相源。',
+    ));
+  }
+  return violations;
+}
+
 /** ============================ R5 单一真相源 ============================ */
 export function ruleSingleScrollbarSource({ cssFiles }) {
   const violations = [];
@@ -556,6 +641,41 @@ export const POSITIVE_CONTROLS = [
       return r.some((x) => x.kind === 'duplicate-scrollbar-source');
     },
   },
+  {
+    rule: 'R6',
+    name: '负控 R6：菜单底座文件里没有 astryx 的 import ⇒ 必须判红',
+    run: () => {
+      const r = ruleASTRYXOverlayBase({
+        sources: [{ rel: 'shadow-desktop/src/components/ui/dropdown-menu.tsx', text: 'import * as React from "react";' }],
+        base: [{ rel: 'shadow-desktop/src/components/ui/dropdown-menu.tsx', import: '@astryxdesign/core/DropdownMenu' }],
+        forbidden: [],
+      });
+      return r.some((x) => x.kind === 'astryx-base-violated');
+    },
+  },
+  {
+    rule: 'R6',
+    name: '负控 R6：又 import 了 @radix-ui/react-dropdown-menu ⇒ 必须判红',
+    run: () => {
+      const r = ruleASTRYXOverlayBase({
+        sources: [{ rel: 'shadow-desktop/src/pages/X.tsx', text: 'import * as D from "@radix-ui/react-dropdown-menu";' }],
+        base: [],
+        forbidden: ['@radix-ui/react-dropdown-menu'],
+      });
+      return r.some((x) => x.kind === 'astryx-base-regressed');
+    },
+  },
+  {
+    rule: 'R7',
+    name: '负控 R7：astryx 的阴影 token 没指向我们的 elevation 令牌 ⇒ 必须判红',
+    run: () => {
+      const r = ruleASTRYXShadowAlias({
+        themeText: "tokens: { '--shadow-low': '0 2px 4px rgba(0,0,0,0.2)' }",
+        aliases: [['--shadow-low', 'var(--shadow-elevation-sm)']],
+      });
+      return r.some((x) => x.kind === 'astryx-shadow-alias-missing');
+    },
+  },
 ];
 
 /** 跑一遍所有变异用例 —— 返回没被抓住的（**空数组 = 判据都活着**） */
@@ -610,6 +730,17 @@ export function runGate({ root = REPO_ROOT } = {}) {
   }));
   violations.push(...ruleOrphanOverlays({ sources, orphans: ORPHAN_OVERLAYS }));
   violations.push(...ruleSingleScrollbarSource({ cssFiles }));
+  // ⚠️ **2026-12-16**：R6（菜单底座＝astryx）＋ R7（astryx 阴影别名）
+  //   —— 菜单迁到 astryx 之后，浮层的阴影必须**仍然**由我们的令牌算出来。
+  violations.push(...ruleASTRYXOverlayBase({
+    sources,
+    base: ASTRYX_MENU_BASE,
+    forbidden: FORBIDDEN_OVERLAY_IMPORTS,
+  }));
+  violations.push(...ruleASTRYXShadowAlias({
+    themeText: readRel(root, ASTRYX_THEME_FILE),
+    aliases: ASTRYX_SHADOW_ALIASES,
+  }));
 
   // ⚠️ **变异用例并入普通跑** ⇒ ⇒ 判据被掏空时，普通路径就红。
   const controls = runPositiveControls();
