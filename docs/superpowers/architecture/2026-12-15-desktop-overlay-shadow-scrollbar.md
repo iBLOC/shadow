@@ -1,7 +1,8 @@
 # 桌面端菜单浮层的阴影与滚动条 —— 一次做对的结构性改动
 
 > 2026-12-15 ｜ 工作树 .worktrees/feat-desktop-menu-overlay-20261215 ｜ 分支 feat/desktop-menu-overlay-20261215
-> 基线＝master＝44917cac（rebase 之后）｜ 未合 master、未推远端
+> 基线＝master＝**1e1439c7**（已 rebase，零冲突）｜ 未合 master、未推远端
+> ⚠️ 2026-12-15 独立复核后的补正（闸的 2xl 失守 ＋ 两张废图）见 **⑩** 与 **§⑦.4**。
 > 用户原话：「桌面端这个菜单的阴影和滚动条问题一直没解决 已经换成最新的组件库方案了吗」
 
 ## ① 结论（一句话）
@@ -132,23 +133,37 @@ design-tokens.json:160   "scrollbar" 段（width / radius / track / light.thumb 
 
 | 族 | 判据（行为锚定，不是查字面量存在性） |
 |---|---|
-| **R1 阴影令牌化** | 覆盖表必须盖住 Tailwind v4 内建刻度**全档** ＋ 每档指向 --shadow-elevation-* ＋ 源码里不许 shadow-[…]／内联裸 boxShadow |
+| **R1 阴影令牌化** | 覆盖表必须盖住 Tailwind v4 内建刻度**全档**（DEFAULT/2xs/xs/sm/md/lg/xl/**2xl**）＋ 每档指向 --shadow-elevation-* ＋ 源码里不许 shadow-[…]／内联裸 boxShadow。⚠️ **刻度权威来源＝实装的包**（`shadow-desktop/node_modules/tailwindcss/theme.css` 的 `--shadow-<档>`）⇒ 注册表那份手抄表只当**镜像** ⇒ 两者对不上即红（`shadow-scale-registry-stale`）⇒ ⇒ **手抄漏一档不再跟着闸一起漏**（见 ⑩） |
 | **R2 滚动条双写** | 标准属性 ＋ 私有伪元素齐全 ＋ 取值全来自令牌 ＋ **明暗两套 thumb 必须不同** |
 | **R3 浮层走原语** | src/ 内不许 role="menu|menuitem|listbox|dialog" 或裸 fixed inset-0 ＋ z-50（components/ui/ 与登记名单除外） |
 | **R4 孤儿浮层** | 名单里那两个「类名整仓零 CSS 定义 ＋ 产品零调用」的组件必须**仍零产品调用点** ⇒ 一接上产品就红 ⇒ 逼着先迁到原语 |
 | **R5 单一真相源** | ::-webkit-scrollbar **只许**出现在 styles/scrollbar.css |
 
-**「掏空判据 ⇒ 普通跑必须 EXIT=1」的复现命令与读数**：
+**复现命令与读数（两条，都是普通跑，不是只靠 --self-test）**：
 
 ```powershell
+# —— 复现 A：删掉覆盖表的 2xl 档 ⇒ 必须判红（这一条曾是真失守，见 ⑩）——
+# 手法＝备份字节 → 换装 → 跑闸 → 逐字节还原（**不用** git restore / git checkout-index）
+node "<TMP>/drop2xl.cjs" "<WT>/shadow-desktop/tailwind.config.ts" "<TMP>/cfg-backup.ts" backup    # ⇒ BACKUP_OK bytes=4719
+node "<TMP>/drop2xl.cjs" "<WT>/shadow-desktop/tailwind.config.ts" "<TMP>/cfg-backup.ts" drop2xl   # ⇒ 只在 boxShadow 块内删 2xl 那一行（bytes 4719→4673）
+cd "<WT>"; node scripts/check-desktop-overlay-surface.mjs
+#   ⇒ EXIT=1：✗ 违规 1 条： [shadow-scale-uncovered] shadow-desktop/tailwind.config.ts
+#              boxShadow 覆盖表缺 2xl 档
+node "<TMP>/drop2xl.cjs" "<WT>/shadow-desktop/tailwind.config.ts" "<TMP>/cfg-backup.ts" restore  # ⇒ RESTORED identical=true bytes=4719
+cd "<WT>"; node scripts/check-desktop-overlay-surface.mjs   # ⇒ EXIT=0（还原后复绿）
+# ⚠️ 坑：`tailwind.config.ts` 里**另有一个同名 "2xl": "1400px"**（另一个刻度块）⇒ 用行级正则删会误删那一行
+#    ⇒ 脚本必须限定在 `boxShadow: { … }` 块内删。
+
+# —— 复现 B：掏空 R1（语法合法、恒真）⇒ 普通跑必须 EXIT=1 ——
 # 把闸副本拷到临时目录（不删仓内任何东西）
 Copy-Item "<WT>/scripts/check-desktop-overlay-surface.mjs" "<TMP>/"
 Copy-Item "<WT>/scripts/lib/desktop-overlay-surface.mjs" "<TMP>/lib/"
 Copy-Item "<WT>/scripts/lib/desktop-overlay-surface-registry.mjs" "<TMP>/lib/"
 Copy-Item "<WT>/scripts/lib/strip-comments.mjs" "<TMP>/lib/"
-# 掏空 R1（语法合法、恒真）
-node -e "const fs=require('fs');const p=process.argv[1];let s=fs.readFileSync(p,'utf8');const b=s;s=s.replace('export function ruleShadowTokens({ tailwindConfig, sources }) {','export function ruleShadowTokens({ tailwindConfig, sources }) { if (true) return [];');if(s===b){console.error('MUTATION_NOT_APPLIED');process.exit(9)}fs.writeFileSync(p,s);" "<TMP>/lib/desktop-overlay-surface.mjs"
-node "<TMP>/check-desktop-overlay-surface.mjs" --root="<WT>"   # ⇒ EXIT=1，报 3 条 rule-disabled
+# 掏空 R1（插在**函数体第一行**，不是参数解构里 ⇒ 否则是语法错误，不算「掏空判据」）
+node "<TMP>/hollow-r1.cjs" "<TMP>/lib/desktop-overlay-surface.mjs"   # ⇒ R1_HOLLOWED
+node "<TMP>/check-desktop-overlay-surface.mjs" --root="<WT>"
+#   ⇒ EXIT=1：5 条 [rule-disabled]（R1 的 5 条负控都没被咬住）＋ 变异用例 7/12 被抓住
 ```
 
 ⚠️ **判据被掏空后不许装成「干净」**：变异用例是**并入普通跑**的（不是只在 --self-test 里跑）⇒ ⇒
@@ -168,9 +183,10 @@ node "<TMP>/check-desktop-overlay-surface.mjs" --root="<WT>"   # ⇒ EXIT=1，�
 
 | 闸 | 读数 |
 |---|---|
-| **check-desktop-overlay-surface（新闸）普通跑** | **EXIT=0**｜5 族判据全过｜扫描面 433 个文件（429 ts/tsx ＋ CSS）｜**变异用例 10/10 被抓住** |
-| **新闸 --self-test** | **EXIT=0｜11/11** |
-| **掏空 R1 ⇒ 普通跑** | **EXIT=1**（3 条 rule-disabled） |
+| **check-desktop-overlay-surface（新闸）普通跑** | **EXIT=0**｜5 族判据全过｜扫描面 433 个文件（429 ts/tsx ＋ CSS）｜**变异用例 12/12 被抓住**｜刻度读数：DEFAULT／2xl／2xs／lg／md／sm／xl／xs（**来源＝实装的 tailwindcss/theme.css**） |
+| **新闸 --self-test** | **EXIT=0｜13/13** |
+| **删覆盖表的 2xl 档 ⇒ 普通跑** | **EXIT=1**（`shadow-scale-uncovered`：boxShadow 覆盖表缺 2xl 档）⇒ ⇒ 还原（`identical=true`）⇒ ⇒ **EXIT=0** 复绿（见 ⑥ 的复现 A） |
+| **掏空 R1 ⇒ 普通跑** | **EXIT=1**（**5 条 rule-disabled** ＋ 变异用例降到 7/12） |
 | check-endbrain-residue | EXIT=0｜判据 **6/6**｜扫 1812 个文件（rebase 到 44917cac 之后） |
 | check-landing-claims --self-test | **21/21** |
 | check-yaml-valid | 51 个 YAML 零违规 |
@@ -203,9 +219,50 @@ node "<TMP>/check-desktop-overlay-surface.mjs" --root="<WT>"   # ⇒ EXIT=1，�
 ⚠️ **一句必须说清的话**：`shadow-lg` 这一档**改前改后数值相同**（它本来就令牌化）⇒ ⇒ 真正的结构差异是 **portal/定位/关闭/焦点**；
 真正**数值变了**的是 `shadow-xl` 与**裸 `shadow`** 那两档（它们以前落回内建 rgba）。
 
-⚠️ **截图里的两个假象（非产品缺陷）**：① 桌面端 web 形态必须靠路由拦截兜住大脑请求（本机 60080 没跑）⇒ 设置页会叠一个
-「组件崩溃」框（ServiceAndAgentsSection 读 stub 的 undefined.length）⇒ **改前改后同样出现**；
-② headless Chrome 的滚动条是 overlay 式（静止不画）⇒ ⇒ 滑块那一轮改用**有头 Chrome ＋ 悬停/滚动后**截图。
+#### ⑦.4 截图证据的**两处更正**（第一刀那批图有两张是废图，已重抓）
+
+⚠️ **更正一：edge 图的 clip 传了 `undefined`** —— 第一刀的 `shot.cjs` 里 edge 截图用的 `box` 对象只有
+`{right, top, height, win}`，**没有 x/y/width/height** ⇒ ⇒ `page.screenshot({clip})` 拿到的是 undefined
+⇒ ⇒ 落盘的是 `after-light-4-scrollbar-edge.png`（247 字节、唯一色=1、纯白）与 `after-dark-4-scrollbar-edge.png`
+（26×520、令牌色计数 0）⇒ ⇒ **两张都是废图**。
+
+⚠️ **更正二：整页被「组件崩溃」toast 的 Radix 遮罩压暗** —— 桌面端 web 形态靠路由拦截兜住大脑请求
+（本机 60080 没跑）⇒ 设置页会叠一个「组件崩溃」框（ServiceAndAgentsSection 读 stub 的 undefined.length）
+⇒ ⇒ 它的遮罩是 `body > div.fixed.inset-0.z-50.bg-black/80`，**opacity 实测 0.361239** ⇒ ⇒ 整页被乘
+**0.711**（1 − 0.8×0.361）⇒ ⇒ 第一刀的整屏图里那条**已经画出来的**令牌色拇指（x=1384-1389、6px 宽）
+被压成 `44,44,49`（＝ 63,63,70 × 0.711，**逐通道吻合**）；亮色侧同理 `109,109,111`（＝ 212,212,216 × 0.514，
+opacity 0.607）⇒ ⇒ **令牌色一直是对的，只是被遮罩吃掉了精确值**。
+
+⚠️ **更正三：这个遮罩还拦截了全部命中测试** —— Radix 打开时把 `body` 的 `pointer-events` 设成 `none`
+⇒ ⇒ `document.elementFromPoint()` 在右缘 0–40px **全部**返回那个遮罩 ⇒ ⇒ 鼠标永远悬停不到滚动条槽
+⇒ ⇒ Win11 Fluent 滚动条只以低不透明度淡入 ⇒ ⇒ 抓不到 100% 不透明度的真色。
+⇒ ⇒ **摘除办法**：截图前由 MutationObserver 持续删掉 `[role="alertdialog"]` ＋ `body > div.fixed.inset-0`
+并复位 `body.pointer-events`（**harness 假象，不是产品缺陷**；改前改后同样出现）。
+
+⚠️ **更正四：edge 图不能靠 `clip` 截图拿** —— Chromium 合成器画的滚动条层**在 clip 截图里会丢**
+（实测 clip 出来的是整片纯背景）⇒ ⇒ 改成**从整屏截图里做像素级裁剪**（不重新渲染）⇒ ⇒
+edge 图与整屏图**逐像素同源**。
+
+#### ⑦.5 重抓后的真实像素读数（每张图都自带像素自证，写进 `*-report.json`）
+
+| 组 | edge 图（26×420，从整屏图裁出） | 令牌色像素命中 | 拇指主色 | 槽宽 |
+|---|---|---|---|---|
+| **after-dark** | `after-dark-4-scrollbar-edge.png` | **1426**（bbox x=16-21、y=4-249） | `63,63,70` ＝ 令牌 | 10px（`scrollbar-width: thin`） |
+| **after-light** | `after-light-4-scrollbar-edge.png` | **1434**（bbox x=16-21、y=4-250） | `212,212,216` ＝ 令牌 | 10px |
+| **before-dark** | `before-dark-4-scrollbar-edge.png` | **0** | `89,89,95`（改前 Chromium 默认拇指） | 8px（`auto`） |
+| **before-light** | `before-light-4-scrollbar-edge.png` | **0** | `168,168,172`／`167,167,171`（改前默认） | 8px（`auto`） |
+
+⇒ ⇒ **改前那一列滑块既不是令牌色、也几乎不可见**（12% 白／90% 亮度）；改后是**精确的令牌色**。
+
+⚠️ **放大图的口径**：`*-5-scrollbar-edge-zoom.png` 是同一张 edge 图的 **6× nearest-neighbor 放大**
+（每个源像素变纯色块、无插值）⇒ ⇒ 令牌色像素数＝原图 × 36（1426×36=**51336**、1434×36=**51624**，逐字吻合）。
+
+⚠️ **`*-report.json` 的 `steps` 现在与盘上文件**严格一一对应**（每组 5 张 PNG）：
+`stepsMatchFiles: true`（第一刀那两份 report 的 `steps` 重复列了 page-scroll、且漏列 edge 图 —— 已修）。
+
+⚠️ **still one 假象（非产品缺陷）**：headless Chrome 的滚动条是 overlay 式（静止不画）⇒ ⇒ 滑块那一轮用
+**有头 Chrome ＋ 悬停/滚动后**截图；且 Chromium 的 Fluent 滚动条只有**滚动/悬停的那几帧**才以全不透明度出现
+⇒ ⇒ 脚本连拍 8 帧并取「槽位里令牌色命中最多」的那一帧（实测命中分布：1426／0／0／12／0／1426／0／1426）。
 
 ## ⑧ 影响面（哪些既有面会跟着变）
 
@@ -231,3 +288,23 @@ node "<TMP>/check-desktop-overlay-surface.mjs" --root="<WT>"   # ⇒ EXIT=1，�
    ⇒ ⇒ 本刀**只登记进闸的缺口名单**（R4）⇒ ⇒ **不擅自给没人用的组件做活**；等产品真要用它们时，闸会先红。
 4. **P2 astryx 自带的滚动条规则没接管**（见 ⑧）。
 5. **P2 原生 select 的弹出层样式不可控**（系统绘制）—— 要改就得先换掉那 18 处原生选择器（**产品决策，不在本刀射程**）。
+
+## ⑩ 独立复核（2026-12-15）之后补的三处
+
+复核意见三条，逐条落地：
+
+| 复核意见 | 处置 | 证据 |
+|---|---|---|
+| **① 闸真失守**：注册表刻度表只有 7 档（漏 `2xl`）⇒ ⇒ 删掉覆盖表的 `2xl` 档，闸普通跑**判绿** | **已补**：刻度权威来源改为**实装的包**（`tailwindcss/theme.css`），注册表那份降级为**镜像**；两者对不上即红（`shadow-scale-registry-stale`）⇒ ⇒ 手抄漏一档不再跟着闸一起漏 | 对抗式复现：删 `2xl` 档 ⇒ **EXIT=1**（`shadow-scale-uncovered`）⇒ 还原（`identical=true`）⇒ **EXIT=0** 复绿；`--self-test` 13/13；变异 12/12 |
+| **② 两张截图证据无效**（`after-light-4-scrollbar-edge` 纯白、`after-dark-4-scrollbar-edge` 无令牌色）＋ report 的 `steps` 与文件对不上 | **已重抓**：四组（before/after × 明/暗）全部重出，每组 5 张 PNG；edge 图改为**从整屏图像素级裁剪**；`steps` 与盘上文件**严格一一对应**（`stepsMatchFiles: true`） | 像素自证：after-dark 令牌色命中 **1426**、after-light **1434**；before 两侧 **0**；放大图 51336／51624 ＝ 原图 ×36 |
+| **③ 必须 rebase 到 master `1e1439c7`** | **已 rebase，零冲突**（master 那笔只改 `shadow-desktop/src-tauri/Cargo.toml`，与本刀零重叠） | HEAD：`7823a88e`（文档）→ `8a591edd`（闸补正）｜基点 `1e1439c7` |
+
+⚠️ **这一轮真正学到的一件事**：**「截图里没有目标颜色」有两种完全不同的成因，而它们指向相反的结论** ——
+要么「颜色没生效」（要改代码），要么「颜色生效了但被别的东西盖住/压暗了」（要改取证方法）。
+第一刀把这两种混为一谈 ⇒ ⇒ 判成了「颜色没生效」⇒ ⇒ 差点去改一个没坏的 CSS。
+真正把它分开的是**对照实验**：在**同一个应用页面**里注入探针（纯色块 ＋ 红/绿 scrollbar-color 的滚动器）
+⇒ ⇒ 探针能画出**精确真色**（红拇指 196 像素、绿轨道 2156 像素）⇒ ⇒ **应用的颜色管线没问题**
+⇒ ⇒ 问题只能在「应用那条滚动条被什么压暗/挡住」⇒ ⇒ 再去量那层遮罩的 opacity ⇒ ⇒ 0.361 × 0.8 ＝ 0.289
+⇒ ⇒ 乘 0.711 ⇒ ⇒ 与实测的 `44,44,49` 逐通道吻合 ⇒ ⇒ **结案**。
+⇒ ⇒ **纪律**：断言「某颜色没出现」之前，先在**同一页面**里证明「这条管线能出这个颜色」；
+否则就会把**取证方法的问题**当成**产品缺陷**去修。
