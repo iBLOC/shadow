@@ -353,7 +353,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String chatSessionCreateFailed(String reason) {
-    return '会话没建起来（端脑那一步失败）：$reason';
+    return '会话没建起来（大脑那一步失败）：$reason';
   }
 
   @override
@@ -951,7 +951,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonClearFilters => '清除筛选';
 
   @override
-  String get logsEncephalonStarted => '端脑服务启动成功';
+  String get logsEncephalonStarted => '大脑服务启动成功';
 
   @override
   String get logsDbTimeoutRetry => '数据库连接超时，正在重试...';
@@ -1732,12 +1732,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String brainLobeSlotMissing(String lobe) {
-    return '端脑没给「$lobe」定义模型槽位。';
+    return '大脑没给「$lobe」定义模型槽位。';
   }
 
   @override
   String brainLobeSlotEmpty(String lobe) {
-    return '端脑给「$lobe」定义的模型槽位是空的。';
+    return '大脑给「$lobe」定义的模型槽位是空的。';
   }
 
   @override
@@ -1752,7 +1752,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String brainLobeSlotUnconsumed(String capability) {
-    return '$capability：未选（端脑暂不读这一档）';
+    return '$capability：未选（大脑暂不读这一档）';
   }
 
   @override
@@ -1984,7 +1984,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsGroupRemote => '连接与远端大脑';
 
   @override
-  String get settingsGroupRemoteDesc => '零信任角色、设备发现、端脑流程、身份与大脑运行时';
+  String get settingsGroupRemoteDesc => '零信任角色、设备发现、大脑流程、身份与大脑运行时';
 
   @override
   String get settingsGroupMemory => '记忆';
@@ -2077,10 +2077,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsAdvancedRuntimeDesc => '内存占用、服务状态与后台常驻';
 
   @override
-  String get settingsBackendAdminTokenHint => '留空则用内嵌端脑那把（外部端脑需自行填写）';
+  String get settingsBackendAdminTokenHint => '留空则用内嵌大脑那把（外部大脑需自行填写）';
 
   @override
-  String get settingsBackendShadowKeyHint => '外部端脑的影子锁（没有就留空）';
+  String get settingsBackendShadowKeyHint => '外部大脑的影子锁（没有就留空）';
 
   @override
   String get settingsDangerZone => '危险操作';

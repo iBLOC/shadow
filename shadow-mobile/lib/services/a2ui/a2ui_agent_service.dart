@@ -227,7 +227,7 @@ class A2uiAgentService {
       //    （桌面端那一侧已经这么做了 ⇒ ⇒ 两端一致：都拒收，但都说真话）。
       if (hasStringA2uiPayload(events)) {
         _reportFailure(
-          '端脑把 A2UI 载荷发成了 JSON 字符串（官方 v1.0 要求是对象）',
+          '大脑把 A2UI 载荷发成了 JSON 字符串（官方 v1.0 要求是对象）',
         );
         return;
       }

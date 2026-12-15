@@ -1,8 +1,8 @@
 # shadow-desktop
 
-Shadow 的**桌面端**：Tauri 2 + React 19 的外壳，Rust sidecar 在**同一个进程**里跑着大脑、端脑、叶区和唯一的 neuron 实例。
+Shadow 的**桌面端**：Tauri 2 + React 19 的外壳，Rust sidecar 在**同一个进程**里跑着大脑、叶区和唯一的 neuron 实例。
 
-桌面端与移动端是同一个 agent 的两个终端 —— 通信链路完全一致：**大脑 → 端脑 → 叶区**。
+桌面端与移动端是同一个 agent 的两个终端 —— 通信链路完全一致：**大脑 → 叶区**。
 
 ## ⬇️ 下载
 
@@ -31,9 +31,9 @@ pnpm dev           # 只跑前端开发服务器
 pnpm dev:web       # 纯 Web / PWA 构建的开发服务器
 ```
 
-> `pnpm tauri dev` 需要**与本仓同级**的兄弟仓目录。桌面 crate 现在**只直接 path 依赖两个**：`../encephalon` 与 `../synapse`；端脑 / 海马体 / 叶区 / neuron 由 `encephalon` **传递**引入（`../encephalon` 那条 path 依赖在**大脑仓**的 `Cargo.toml` 里）⇒ ⇒ 但 `encephalon` 自己又 path 依赖 `../neuron` 与 `../prefrontal` ⇒ ⇒ **这两个也得在同级**（少一个就编不过）。它们是**本地 path 依赖**（不是 crates.io / git）。
+> `pnpm tauri dev` 需要**与本仓同级**的兄弟仓目录。桌面 crate 现在**只直接 path 依赖两个**：`../encephalon` 与 `../synapse`；大脑 / 海马体 / 叶区 / neuron 由 `encephalon` **传递**引入（`../encephalon` 那条 path 依赖在**大脑仓**的 `Cargo.toml` 里）⇒ ⇒ 但 `encephalon` 自己又 path 依赖 `../neuron` 与 `../prefrontal` ⇒ ⇒ **这两个也得在同级**（少一个就编不过）。它们是**本地 path 依赖**（不是 crates.io / git）。
 >
-> 纯 Web 构建没有 sidecar，需要另有端脑在 `127.0.0.1:60080` 提供服务（地址可用构建期 `VITE_PREFRONTAL_URL` 覆盖 ⇒ 注意那个名字是历史遗留，它指的是**端脑**不是前额叶）。
+> 纯 Web 构建没有 sidecar，需要另有大脑在 `127.0.0.1:60080` 提供服务（地址可用构建期 `VITE_PREFRONTAL_URL` 覆盖 ⇒ 注意那个名字是历史遗留，它指的是**大脑**不是前额叶）。
 
 ## 目录
 
@@ -71,7 +71,7 @@ shadow-desktop/
 |---|---|
 | 会话（创建 / 列表 / 发消息 / 流式） | `/shadow/v1/conversations*` |
 | agent（列表 / 详情） | `/shadow/v1/agents*` |
-| 端脑状态 | `/api/encephalon/status` |
+| 大脑状态 | `/api/encephalon/status` |
 | 记忆 | `/hippocampus/api/*` |
 | **推理** | **客户端不许碰** `/v1/chat/completions` |
 

@@ -719,7 +719,7 @@ class TtsEngine {
     }
     final port = runtimeAgentPort?.call() ?? 0;
     if (port <= 0) {
-      final reason = '端脑没起来（端口未知）';
+      final reason = '大脑没起来（端口未知）';
       debugPrint('TtsEngine._speakBrain: $reason');
       if (allowFallback) {
         return _speakAndroid(text, lang, epoch: epoch, upstreamFailure: reason);
@@ -751,16 +751,16 @@ class TtsEngine {
         },
       );
     } catch (e) {
-      debugPrint('TtsEngine._speakBrain: 端脑不可达 ($e)');
+      debugPrint('TtsEngine._speakBrain: 大脑不可达 ($e)');
       if (allowFallback) {
         return _speakAndroid(
           text,
           lang,
           epoch: epoch,
-          upstreamFailure: '端脑不可达：$e',
+          upstreamFailure: '大脑不可达：$e',
         );
       }
-      final reason = '端脑不可达：$e';
+      final reason = '大脑不可达：$e';
       reportFailure(reason, kind: TtsFailureKind.engineFailed);
       return TtsSpeakResult.failed(reason);
     }
@@ -772,7 +772,7 @@ class TtsEngine {
       final detail =
           _errorMessageOf(response.body) ?? _excerpt(response.body);
       final reason =
-          '端脑合成失败（HTTP ${response.statusCode}）：$detail';
+          '大脑合成失败（HTTP ${response.statusCode}）：$detail';
       debugPrint('TtsEngine._speakBrain: $reason');
       if (allowFallback) {
         return _speakAndroid(text, lang, epoch: epoch, upstreamFailure: reason);
@@ -788,7 +788,7 @@ class TtsEngine {
     }
     final played = await _playAudioBytes(response.bodyBytes);
     if (!played) {
-      final reason = '端脑合成成功，但音频没播出来';
+      final reason = '大脑合成成功，但音频没播出来';
       reportFailure(reason, kind: TtsFailureKind.engineFailed);
       return TtsSpeakResult.failed(reason);
     }

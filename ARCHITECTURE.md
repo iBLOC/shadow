@@ -4,20 +4,20 @@
 
 ## 一句话
 
-桌面端与移动端是**同一个 agent 的两个终端**。所有通信都走 **大脑 → 端脑 → 叶区**，客户端不直接调推理。
+桌面端与移动端是**同一个 agent 的两个终端**。所有通信都走 **大脑 → 叶区**，客户端不直接调推理。
 
 ## 组件与职责
 
 | 组件 | 仓库 | 角色 |
 |---|---|---|
-| **大脑** `encephalon` | iBLOC/encephalon | 顶层封装：thalamus（间脑）+ ACP 总线 + 端脑 + **单一** neuron 运行时。桌面端 `Embedded::boot()`；移动端编译成 `libencephalon.so` 跑在 App 进程内。 |
-| **端脑** `encephalon` | iBLOC/encephalon | **agent 运行时**：会话、agent 注册表、A2A 网关、WASM host、MCP 管理、意图路由、工具调用、工作流。客户端**唯一**的对话对象。 |
-| **叶区** lobes | iBLOC/{temporal,prefrontal,parietal} | 端脑内的 native lobe。temporal = 对话 / 意图，prefrontal = 任务，parietal = 编排。 |
-| **杏仁核** `amygdala` | iBLOC/amygdala | **独立进程**的叶区：实时情绪判断。主要与 **颞叶**（对话面）和 **海马体**（情绪时间线）通信，作为 native agent 注册进端脑（`POST /encephalon/lobes/amygdala`）。判定走确定性打分器 —— **亚毫秒，不等模型**；模型精修只在判定已经回到线上之后发生。 |
+| **大脑** `encephalon` | iBLOC/encephalon | 顶层封装：thalamus（间脑）+ ACP 总线 + **agent 运行时**（会话、agent 注册表、A2A 网关、WASM host、MCP 管理、意图路由、工具调用、工作流）+ **单一** neuron 运行时。桌面端 `Embedded::boot()`；移动端编译成 `libencephalon.so` 跑在 App 进程内。 |
+| **agent 运行时**（并入大脑） | iBLOC/encephalon | ⚠️ **2026-12-12：端脑这一层已废除**，其能力（会话、agent 注册表、A2A 网关、WASM host、MCP 管理、意图路由、工具调用、工作流）**并入大脑仓**，由大脑承载 ⇒ ⇒ 不再是独立的一层。客户端**唯一**的对话对象仍是**大脑那张面**。 |
+| **叶区** lobes | iBLOC/{temporal,prefrontal,parietal} | 大脑内的 native lobe。temporal = 对话 / 意图，prefrontal = 任务，parietal = 编排。 |
+| **杏仁核** `amygdala` | iBLOC/amygdala | **独立进程**的叶区：实时情绪判断。主要与 **颞叶**（对话面）和 **海马体**（情绪时间线）通信，作为 native agent 注册进大脑（`POST /encephalon/lobes/amygdala`）。判定走确定性打分器 —— **亚毫秒，不等模型**；模型精修只在判定已经回到线上之后发生。 |
 | **推理** `neuron` | iBLOC/neuron | **唯一推理实例**，OpenAI 兼容面 `/v1/chat/completions`。**叶区**调它，客户端不调它。 |
-| **记忆** `hippocampus` | iBLOC/hippocampus | 长时记忆，挂在端脑面的 `/hippocampus/api/*` 下。 |
+| **记忆** `hippocampus` | iBLOC/hippocampus | 长时记忆，挂在大脑那张面的 `/hippocampus/api/*` 下。 |
 
-> 「叶区」不是一个独立进程：它是端脑进程内的 native lobe，由端脑持有、端脑调用。
+> 「叶区」不是一个独立进程：它是大脑进程内的 native lobe，由大脑持有、大脑调用。
 
 ## 链路
 
@@ -25,7 +25,7 @@
 
 ```text
 React 前端 (WebView)
-   │  HTTP  端脑方言
+   │  HTTP  大脑方言
    ▼
 127.0.0.1:<系统分配的端口>  大脑那张面（脑面 · 桌面 Rust 侧 encephalon_http.rs 起）
    │
@@ -35,7 +35,7 @@ React 前端 (WebView)
    └── /v1/chat/completions    neuron 的 OpenAI 兼容面（挂在脑面根；叶区也指这里）
    │
    ▼
-端脑内部：叶区 temporal / prefrontal / parietal (native lobe)
+大脑内部：叶区 temporal / prefrontal / parietal (native lobe)
    │
    ▼
 neuron（router-only，**没有自己的端口**）← 唯一推理实例，经脑面上的 /v1/* 进出
@@ -43,7 +43,7 @@ neuron（router-only，**没有自己的端口**）← 唯一推理实例，经�
 
 **装配只有一个入口**（三个宿主共用 —— 各拼各的必然漂）：
 
-- `encephalon::surface::build_brain_face(options, neuron, FaceContent)` —— **大脑那张面**的唯一组装处（`encephalon/src/surface.rs`）。面里装什么由 `FaceContent` 选：`EncephalonOnly` / `EncephalonPlusNeuron` / `Full`（桌面端与独立服务器用 `Full` ⇒ 端脑方言 ＋ 推理面 ＋ `/hippocampus`；**移动端发行默认档 `mobile-memory` 也用 `Full`** ⇒ ⇒ 同样是端脑方言 ＋ 推理面 ＋ `/hippocampus`；只有非默认的 `mobile` 档才用 `EncephalonPlusNeuron`）。⚠️ **2026-12-09 订正**：原文写「移动端默认 `EncephalonPlusNeuron` ⇒ 不挂海马体」**已作废** —— Lance 就在 `mobile-memory` 档的产物里（产物级字节扫描验过）。
+- `encephalon::surface::build_brain_face(options, neuron, FaceContent)` —— **大脑那张面**的唯一组装处（`encephalon/src/surface.rs`）。面里装什么由 `FaceContent` 选：`EncephalonOnly` / `EncephalonPlusNeuron` / `Full`（桌面端与独立服务器用 `Full` ⇒ 大脑方言 ＋ 推理面 ＋ `/hippocampus`；**移动端发行默认档 `mobile-memory` 也用 `Full`** ⇒ ⇒ 同样是大脑方言 ＋ 推理面 ＋ `/hippocampus`；只有非默认的 `mobile` 档才用 `EncephalonPlusNeuron`）。⚠️ **2026-12-09 订正**：原文写「移动端默认 `EncephalonPlusNeuron` ⇒ 不挂海马体」**已作废** —— Lance 就在 `mobile-memory` 档的产物里（产物级字节扫描验过）。
   ⚠️ **桌面端不许自己拼面** —— `scripts/check-brain-chain.mjs` 的 `single-brain-face-entrypoint` 规则会拦（三个宿主都必须走这一个入口）。
 - `shadow-desktop/src-tauri/src/lib.rs` —— `encephalon::Embedded::boot(...)`，`Embedded` 只负责**钉住生命周期**（2026-11-03 起 neuron 改成 **router-only**：不再自己监听一个口、`neuron_port` 字段已删，推理面由统一入口挂在脑面上）。
 - `shadow-desktop/src-tauri/src/encephalon_http.rs` —— **宿主起面**：`bind 127.0.0.1:0`（端口 0 ＝ 系统当场分配）＋ `axum::serve(listener, brain_face.router)`（它拿的是 `build_brain_face` 的结果，**不再**自己调 `build_app_state` / `build_full_app`）。
@@ -60,10 +60,10 @@ MainActivity (Kotlin)  ── JNI ──▶  libencephalon.so (Rust)
                                           │
                                           ├── 大脑（thalamus + ACP 总线）
                                           │     └── neuron（router-only：OpenAI 面挂在脑面上，没有第二个端口）
-                                          └── 脑面（端脑方言）  127.0.0.1:0（随机端口）
+                                          └── 脑面（大脑方言）  127.0.0.1:0（随机端口）
 ```
 
-端脑面端口由 `start_agent_surface` 绑 `127.0.0.1:0` 随机分配（端脑方言与 neuron 的 OpenAI 面**同一张面、同一个端口**——neuron 改成 router-only 后没有第二个端口了），JNI 通过 `nativeGetAgentPort` 取回；Dart 侧 `EncephalonMobileService.start()` 拿到 `{port, agentPort}`（两个值相同——字段保留兼容）后，把 `EncephalonClient` 指向 `http://127.0.0.1:$agentPort`。端脑面没起来时，client **如实报「没配」**（`notConfigured` 族）—— 端口是**运行时**才有的 ⇒ ⇒ **不许**兜底到任何固定端口：指向一个没人监听的端口只是「连不上」，而**猜**一个端口 = 与**别人的**大脑对话（界面上看不出异常）⇒ ⇒ 「没配」就真的是没配。
+脑面端口由 `start_agent_surface` 绑 `127.0.0.1:0` 随机分配（大脑方言与 neuron 的 OpenAI 面**同一张面、同一个端口**——neuron 改成 router-only 后没有第二个端口了），JNI 通过 `nativeGetAgentPort` 取回；Dart 侧 `EncephalonMobileService.start()` 拿到 `{port, agentPort}`（两个值相同——字段保留兼容）后，把 `EncephalonClient` 指向 `http://127.0.0.1:$agentPort`。脑面没起来时，client **如实报「没配」**（`notConfigured` 族）—— 端口是**运行时**才有的 ⇒ ⇒ **不许**兜底到任何固定端口：指向一个没人监听的端口只是「连不上」，而**猜**一个端口 = 与**别人的**大脑对话（界面上看不出异常）⇒ ⇒ 「没配」就真的是没配。
 
 **零信任客户端模式**（显式配置才启用）：宿主调 `setZitiClient(identity, service, …)` 后，手机**不跑自己的大脑**——本地起的是零信任代理，报给 Dart 的端口就是代理的端口 ⇒ Dart 侧零改动，对话与 agent 管理全部落到远端大脑；没配身份 ⇒ 行为与今天一模一样（本地大脑照旧）。
 
@@ -76,7 +76,7 @@ MainActivity (Kotlin)  ── JNI ──▶  libencephalon.so (Rust)
 | 流式消息 | `/shadow/v1/conversations/{id}/messages:stream` | POST（流） |
 | 会话列表 / 详情 | `/shadow/v1/conversations[/{id}]` | GET |
 | agent 列表 / 详情 | `/shadow/v1/agents[/{name}]` | GET |
-| 端脑状态（健康度） | `/api/encephalon/status` | GET |
+| 大脑状态（健康度） | `/api/encephalon/status` | GET |
 | agent 搜索 / 扫描 / 同步 | `/api/encephalon/agents/{search,scan,sync/*}` | GET / POST |
 | agent 管理（建 / 注册 / 装 WASM） | `/api/encephalon/admin/agents/*` | POST / DELETE |
 | MCP 服务器与绑定 | `/api/encephalon/{mcp,admin/mcp}/*` | GET / POST / DELETE |
@@ -95,14 +95,14 @@ MainActivity (Kotlin)  ── JNI ──▶  libencephalon.so (Rust)
 | `8081` | 外部海马体（独立 hippocampus server 自己的默认口） | **移动端不指向它** —— 手机上的海马体**挂在脑面那张面**（`/hippocampus/api/*`），而那张面的端口是**运行时**才有的 ⇒ ⇒ **不解析**到任何固定口；桌面端的海马体在进程内，不占这个端口。 |
 | `9500` | 杏仁核 amygdala | 独立进程叶区；`9501` 是它的 Prometheus。 |
 
-> ⚠️ **端口不是「端脑在听」** —— 端脑是**组件**，只提供路由与方言；`bind` 端口、`axum::serve` 的是**宿主**（桌面 Rust 侧 ／ 移动端 .so 内）。见下面的「三种运行形态」。
+ > ⚠️ **端口不是「大脑在听」** —— 大脑是**组件**，只提供路由与方言；`bind` 端口、`axum::serve` 的是**宿主**（桌面 Rust 侧 ／ 移动端 .so 内）。见下面的「三种运行形态」。
 
 ## 改代码前必读的约束
 
-1. **客户端不许直连推理。** 桌面端的 `neuron_infer` Tauri 命令已整个拆掉。绕过端脑 = 工具调用、意图路由、人格注入、工作流全部失效，而且**不会报错**。
-2. **海马体只有一份。** 桌面端 `encephalon` 的 `hippocampus` feature 是**开着的**（`src-tauri/Cargo.toml` 里显式列了 `"hippocampus"`）⇒ ⇒ 海马体状态由**端脑**在 boot 时建、路由从**同一个** state 挂出来（桌面 Rust 侧**不再自己摸** `hippocampus_server`）⇒ ⇒ 两份 Lance 指向同一存储会抢锁。
-3. **桌面端不许直接依赖 `encephalon`。** 端脑的 path 依赖在**大脑仓**里（`encephalon/Cargo.toml` → `../encephalon`）⇒ ⇒ 桌面端只 path 依赖 `encephalon`（＋ `synapse`）⇒ ⇒ 两份端脑 = 两套 `AppState` / `ConversationStore` 类型，传不过去 —— 而桌面端只需要**大脑那张面**，不需要自己拼端脑。
-4. **叶区要指向活着的那张面（大脑那张面），而且端点必须跟着 client 走。** ⚠️ 2026-11-03 起 neuron 改成 **router-only**（不再自己监听一个口、`neuron_port` 字段已删）⇒ ⇒ `stack.neuron_addr()` 那个方法**也被删了**（还在调就编不过，E0599）⇒ ⇒ 叶区一律指**大脑那张面**（它合并了 neuron 的 OpenAI 面，「neuron 与大脑同一张面」是 2026-11-02 起的架构口径）。⚠️ 但装配完仍必须用 `native_lobes.reconfigure(...)` 显式改端点：`neuron::create_router` 每次调用都**重建** `ServerState`，而 `reconfigure` 只改 `NativeLobeRegistry` 的 `runtimes`，shadow API 走的却是另一套 `inner`（`Arc<dyn NativeLobe>`）—— **宿主改完端点、client 仍读硬编码的 `http://localhost:60080`**，于是叶区发起的 LLM 调用 connection refused 而对话照样有回音（2026-10-30 真机定位到的断链，三种形态全中）。**这条已经修好**：端脑仓新增了 `LobeClient::NativeAt(lobe, config, url)`，端点随 client 传递（`encephalon/src/a2a/skill_router.rs`），注册表里的当前端点**赢**、环境变量降级为兜底。
+1. **客户端不许直连推理。** 桌面端的 `neuron_infer` Tauri 命令已整个拆掉。绕过大脑 = 工具调用、意图路由、人格注入、工作流全部失效，而且**不会报错**。
+2. **海马体只有一份。** 桌面端 `encephalon` 的 `hippocampus` feature 是**开着的**（`src-tauri/Cargo.toml` 里显式列了 `"hippocampus"`）⇒ ⇒ 海马体状态由**大脑**在 boot 时建、路由从**同一个** state 挂出来（桌面 Rust 侧**不再自己摸** `hippocampus_server`）⇒ ⇒ 两份 Lance 指向同一存储会抢锁。
+3. **桌面端不许直接依赖 `encephalon`。** 大脑的 path 依赖在**大脑仓**里（`encephalon/Cargo.toml` → `../encephalon`）⇒ ⇒ 桌面端只 path 依赖 `encephalon`（＋ `synapse`）⇒ ⇒ 两份大脑 = 两套 `AppState` / `ConversationStore` 类型，传不过去 —— 而桌面端只需要**大脑那张面**，不需要自己拼运行时。
+4. **叶区要指向活着的那张面（大脑那张面），而且端点必须跟着 client 走。** ⚠️ 2026-11-03 起 neuron 改成 **router-only**（不再自己监听一个口、`neuron_port` 字段已删）⇒ ⇒ `stack.neuron_addr()` 那个方法**也被删了**（还在调就编不过，E0599）⇒ ⇒ 叶区一律指**大脑那张面**（它合并了 neuron 的 OpenAI 面，「neuron 与大脑同一张面」是 2026-11-02 起的架构口径）。⚠️ 但装配完仍必须用 `native_lobes.reconfigure(...)` 显式改端点：`neuron::create_router` 每次调用都**重建** `ServerState`，而 `reconfigure` 只改 `NativeLobeRegistry` 的 `runtimes`，shadow API 走的却是另一套 `inner`（`Arc<dyn NativeLobe>`）—— **宿主改完端点、client 仍读硬编码的 `http://localhost:60080`**，于是叶区发起的 LLM 调用 connection refused 而对话照样有回音（2026-10-30 真机定位到的断链，三种形态全中）。**这条已经修好**：大脑仓新增了 `LobeClient::NativeAt(lobe, config, url)`，端点随 client 传递（`encephalon/src/a2a/skill_router.rs`），注册表里的当前端点**赢**、环境变量降级为兜底。
 5. **移动端不许留本地直连编排器。** `MainAgentNotifier`（直接拿 `ModelEngine` 跑 MNN）已删除——留着就可能被重新接上。
 
 ## 三种运行形态，同一条链路
@@ -113,7 +113,7 @@ MainActivity (Kotlin)  ── JNI ──▶  libencephalon.so (Rust)
 | 移动端 App（`libencephalon.so`） | 随机端口（`start_agent_surface` 绑 `127.0.0.1:0`） | 同上 | 大脑仓 `point_lobes_at_neuron`（已合并） |
 | 独立大脑（`encephalon-server`） | `:8082` | 同上 | 同上 |
 
-**为什么叶区指「大脑那张面」而不是 neuron 自己的 listener**：2026-11-03 起 neuron 改成 **router-only**（不再自己监听一个口）⇒ ⇒ 脑面里合并的那张 neuron 路由**就是**活着的那个实例（`neuron::create_router` 重建 `ServerState` 导致「不是活实例」的旧问题随之消失）。更要紧的是叶区的默认端点 `http://localhost:60080` 在移动端与独立大脑上**没有任何东西在听**（那张面分别是随机端口和 `:8082`）⇒ ⇒ 这就是 2026-10-30 那次「叶区 connection refused 而对话照样有回音」的成因 ⇒ ⇒ **今天已闭环**：端脑 boot 后会 `note_bound` 把真实地址写回，并 `point_lobes_at_neuron` 把叶区指到脑面自己。
+**为什么叶区指「大脑那张面」而不是 neuron 自己的 listener**：2026-11-03 起 neuron 改成 **router-only**（不再自己监听一个口）⇒ ⇒ 脑面里合并的那张 neuron 路由**就是**活着的那个实例（`neuron::create_router` 重建 `ServerState` 导致「不是活实例」的旧问题随之消失）。更要紧的是叶区的默认端点 `http://localhost:60080` 在移动端与独立大脑上**没有任何东西在听**（那张面分别是随机端口和 `:8082`）⇒ ⇒ 这就是 2026-10-30 那次「叶区 connection refused 而对话照样有回音」的成因 ⇒ ⇒ **今天已闭环**：大脑 boot 后会 `note_bound` 把真实地址写回，并 `point_lobes_at_neuron` 把叶区指到脑面自己。
 
 ### LLM 供给：叶区要的是一个 OpenAI 兼容端点
 
@@ -159,7 +159,7 @@ App 的云端供应商设置 → MethodChannel → JNI → EmbeddedConfig.llm_pr
 
 ### 海马体的地址规则只有一份
 
-`显式覆盖 › HIPPOCAMPUS_HOST › ${ENCEPHALON_PUBLIC_URL}/hippocampus › 本机`（`synapse/src/hippo_target.rs`）⇒ ⇒ 端脑（`hippo_store` / `hippo_mirror` / `flow::learner`）、前额叶、桌面端、移动端**全走这一条** ⇒ ⇒ 谁也不许自己抄一遍优先级。
+`显式覆盖 › HIPPOCAMPUS_HOST › ${ENCEPHALON_PUBLIC_URL}/hippocampus › 本机`（`synapse/src/hippo_target.rs`）⇒ ⇒ 大脑（`hippo_store` / `hippo_mirror` / `flow::learner`）、前额叶、桌面端、移动端**全走这一条** ⇒ ⇒ 谁也不许自己抄一遍优先级。
 
 ⚠️ **「显式覆盖」这一档存在的原因**：**Android 进程设不了环境变量** ⇒ ⇒ 移动端只能走 setter（`setHippocampusBaseUrl` / `setZitiClient` / `setZitiServer`）。
 
@@ -185,10 +185,10 @@ Lance 数据集是**单写者**；`local_s3_sync` 是**单向备份**（远端�
 ## 杏仁核（独立进程叶区）
 
 ```text
-用户 → 端脑内嵌的 temporal（影子对话真正在跑的那条路）
+用户 → 大脑内嵌的 temporal（影子对话真正在跑的那条路）
              │  A2A
              ▼
-          端脑 encephalon ──REST /emotion/observe（500ms 上限）──▶ 杏仁核 amygdala（:9500）
+          大脑 encephalon ──REST /emotion/observe（500ms 上限）──▶ 杏仁核 amygdala（:9500）
              ▲                                                                │
              │ system prompt 尾部挂一条情绪注记（ambient 信号）              │
              └──────────────────────────────────────────────────────────────┘
@@ -200,11 +200,11 @@ Lance 数据集是**单写者**；`local_s3_sync` 是**单向备份**（远端�
           只有心境真的突变时才推；推的是「持续心境」，不是「这一轮的情绪」
 ```
 
-* **⚠️ 影子对话这条路上没有颞叶仓那个独立服务** —— 端脑内嵌的 `TemporalLobe`
+* **⚠️ 影子对话这条路上没有颞叶仓那个独立服务** —— 大脑内嵌的 `TemporalLobe`
   才是影子对话真正在跑的实现（`skill_router.rs` 里 `temporal` 走进程内的
   `LobeClient::NativeAt`）。颞叶仓的 `AMYGDALA_URL` 那条路服务于它自己的
   WebRTC/直连场景。**别把两者当成同一条路。**
-* **拉（影子对话这一轮）**：端脑按注册表里 name=`amygdala` 的那条记录打
+* **拉（影子对话这一轮）**：大脑按注册表里 name=`amygdala` 的那条记录打
   `POST {url}/emotion/observe`（body `{"text":"…"}`）⇒
   `{emotion, confidence, valence, arousal, mood}` —— 确定性打分器，亚毫秒，
   **不等模型、不等海马体**。注记挂在 persona 尾部 ⇒ 落在 system message 里
@@ -212,10 +212,10 @@ Lance 数据集是**单写者**；`local_s3_sync` 是**单向备份**（远端�
   的签名一个都没改）。注记带**两层**信号：**这一句**的判定 + **持续心境**
   （`mood.dominant` / `mood.streak`）—— 语气该跟的是**心境**，不是单句。
 * **⚠️ 情绪这条路的叶区只拿注册表的「只读视图」，不是 `AppState`** —— ⚠️ **前提变了**：
-  端脑 boot 时会把 `AppState` **附给 native 叶区**（`attach_app_state`）⇒ ⇒ 调 `handle`
+  大脑 boot 时会把 `AppState` **附给 native 叶区**（`attach_app_state`）⇒ ⇒ 调 `handle`
   时 `app_state` 现在是 `Some` ⇒ ⇒ 「有 AppState 就会去起摄像头 runner」这件事对
   **别的**叶区（`VisualTask` 分支）成立 ⇒ ⇒ 而**情绪**只需要「谁注册了、在哪」⇒ ⇒
-  给它一份 `Arc<LobeCache>`（与端脑注册叶区用的是**同一份**）就够，别的什么都给不了它。
+  给它一份 `Arc<LobeCache>`（与大脑注册叶区用的是**同一份**）就够，别的什么都给不了它。
 * **推（心境突变）**：杏仁核只有心境**突变**（主标签变了，或效价移动超阈值）
   才回推颞叶的 `emotion_affect` skill，让对话调整语气。
   ⚠️ 回推 payload **必须带 `user_id`** —— synapse 的 `JsonCtx` 把它收在具名字段，
@@ -224,7 +224,7 @@ Lance 数据集是**单写者**；`local_s3_sync` 是**单向备份**（远端�
 * **记忆**：每轮判定一条（`dimension=session`，uri `emotion:event:<会话id>:<ts>`），
   每 N 轮一条心境快照（`dimension=user`，uri `emotion:profile:<用户id>:<ts>`）。
 
-⚠️ **注册路径**：`POST /encephalon/lobes/{name}`（端脑挂的是这个）。
+⚠️ **注册路径**：`POST /encephalon/lobes/{name}`（大脑挂的是这个）。
 `synapse::lobe::register_with_encephalon` **先打这个新路径**，只有它 404 才回落旧路径 `/encephalon/lobes/{name}`（`synapse/src/lobe/encephalon_registration.rs`）⇒ ⇒ temporal / occipital 的自注册**今天不会 404**。
 杏仁核**没有**用那个 helper：自己打正确路径，只有正确路径 404 时才回落旧路径。
 
@@ -238,13 +238,13 @@ Lance 数据集是**单写者**；`local_s3_sync` 是**单向备份**（远端�
 
 ### 杏仁核是「可选 agent」：注册状态就是情绪的开关
 
-**情绪在 agent 执行过程中是可选的。** 开关只有一个：**杏仁核有没有注册进端脑**。
+**情绪在 agent 执行过程中是可选的。** 开关只有一个：**杏仁核有没有注册进大脑**。
 
-* **要情绪** ⇒ 杏仁核注册进端脑（默认），它发布 per-turn 判定，agent 循环里的叶区拿得到。
+* **要情绪** ⇒ 杏仁核注册进大脑（默认），它发布 per-turn 判定，agent 循环里的叶区拿得到。
 * **不要情绪** ⇒ **不注册**（`AMYGDALA_REGISTER=0`）⇒ 杏仁核**一条判定都不发**，
-  A2A（端脑调它）与 REST（颞叶直连它）两条路都 **404**。
+  A2A（大脑调它）与 REST（颞叶直连它）两条路都 **404**。
 
-⚠️ **REST 那条路必须一起关**：颞叶是**直连**杏仁核的，绕过了端脑。
+⚠️ **REST 那条路必须一起关**：颞叶是**直连**杏仁核的，绕过了大脑。
 只关注册、留着 REST 口子的话，「不注册」就等于没说 —— 颞叶照样把情绪喂进 agent 循环。
 注册状态必须是**唯一**的开关，不能有侧门。
 
@@ -255,9 +255,9 @@ Lance 数据集是**单写者**；`local_s3_sync` 是**单向备份**（远端�
 |---|---|---|
 | 杏仁核自己 | `AMYGDALA_REGISTER=0` | 不注册、不发布判定；其余照常 |
 | 颞叶 temporal（独立服务） | `AMYGDALA_URL`（**没有默认值**，是「去哪问」而不是「要不要情绪」） | 连不上 / 超时 / 404 —— 一律 `None`，那一轮只是没有情绪信息，**对话照常** |
-| 端脑 encephalon | agent 注册表（按 name=`amygdala` 找 url） | 没注册 ⇒ 没东西可问 ⇒ 对话照常，**缺情绪不是错误**；点名一个没注册的 agent ⇒ **404**（没注册 = 不存在） |
+| 大脑 encephalon | agent 注册表（按 name=`amygdala` 找 url） | 没注册 ⇒ 没东西可问 ⇒ 对话照常，**缺情绪不是错误**；点名一个没注册的 agent ⇒ **404**（没注册 = 不存在） |
 
-端脑侧**没有任何「可选 agent」的特殊逻辑** —— 注册表就是事实来源，
+大脑侧**没有任何「可选 agent」的特殊逻辑** —— 注册表就是事实来源，
 「要不要情绪」由部署方决定，不该由路由器去猜。
 
 ## 跨端契约（可执行的守门员）

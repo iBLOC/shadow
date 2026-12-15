@@ -121,10 +121,10 @@
   "chatBrainRoutingFailed": "大脑起来了，但你选的云端模型没注册上 —— 现在发消息会失败。",
   "chatBrainRoutingFailedWithReason": "大脑起来了，但你选的云端模型没注册上 —— 现在发消息会失败（{reason}）。",
   "@chatSessionCreateFailed": {
-    "description": "会话没建起来（端脑那一步失败）—— 失败原因由 {reason} 带出",
+    "description": "会话没建起来（大脑那一步失败）—— 失败原因由 {reason} 带出",
     "placeholders": { "reason": { "type": "String" } }
   },
-  "chatSessionCreateFailed": "会话没建起来（端脑那一步失败）：{reason}",
+  "chatSessionCreateFailed": "会话没建起来（大脑那一步失败）：{reason}",
   "chatNoModelGoDownload": "去下载模型",
   "videoTapToPlay": "轻触播放视频",
   "previewFileMissing": "文件已经不在了（清缓存或换机）",
@@ -424,7 +424,7 @@
   "@discoveryGoToSettings": {},
   "commonRemove": "移除",
   "commonClearFilters": "清除筛选",
-  "logsEncephalonStarted": "端脑服务启动成功",
+  "logsEncephalonStarted": "大脑服务启动成功",
   "logsDbTimeoutRetry": "数据库连接超时，正在重试...",
   "logsHippocampusUnreachable": "无法连接到Hippocampus服务",
   "logsTitle": "系统日志",
@@ -891,7 +891,7 @@
   },
   "brainLobeSectionHint": "每个叶区默认跟随上面的对话模型，也可以单独指定；语音识别 / 语音合成还能各自再单独选一个引擎。",
   "brainLobeListEmpty": "这台大脑没有可单独指定模型的叶区。",
-  "brainLobeSlotMissing": "端脑没给「{lobe}」定义模型槽位。",
+  "brainLobeSlotMissing": "大脑没给「{lobe}」定义模型槽位。",
   "@brainLobeSlotMissing": {
     "placeholders": {
       "lobe": {
@@ -899,7 +899,7 @@
       }
     }
   },
-  "brainLobeSlotEmpty": "端脑给「{lobe}」定义的模型槽位是空的。",
+  "brainLobeSlotEmpty": "大脑给「{lobe}」定义的模型槽位是空的。",
   "@brainLobeSlotEmpty": {
     "placeholders": {
       "lobe": {
@@ -926,7 +926,7 @@
       }
     }
   },
-  "brainLobeSlotUnconsumed": "{capability}：未选（端脑暂不读这一档）",
+  "brainLobeSlotUnconsumed": "{capability}：未选（大脑暂不读这一档）",
   "@brainLobeSlotUnconsumed": {
     "placeholders": {
       "capability": {
@@ -1089,7 +1089,7 @@
   "settingsGroupAppearance": "外观",
   "settingsGroupVoice": "语音与辅助",
   "settingsGroupRemote": "连接与远端大脑",
-  "settingsGroupRemoteDesc": "零信任角色、设备发现、端脑流程、身份与大脑运行时",
+  "settingsGroupRemoteDesc": "零信任角色、设备发现、大脑流程、身份与大脑运行时",
   "settingsGroupMemory": "记忆",
   "settingsGroupMemoryDesc": "长期记忆落在哪、留多久，以及完全重置",
   "settingsGroupDiagnostics": "系统与诊断",
@@ -1120,8 +1120,8 @@
   "settingsAdvancedLogs": "日志",
   "settingsAdvancedRuntime": "运行时状态",
   "settingsAdvancedRuntimeDesc": "内存占用、服务状态与后台常驻",
-  "settingsBackendAdminTokenHint": "留空则用内嵌端脑那把（外部端脑需自行填写）",
-  "settingsBackendShadowKeyHint": "外部端脑的影子锁（没有就留空）",
+  "settingsBackendAdminTokenHint": "留空则用内嵌大脑那把（外部大脑需自行填写）",
+  "settingsBackendShadowKeyHint": "外部大脑的影子锁（没有就留空）",
   "settingsDangerZone": "危险操作",
   "settingsDangerZoneDesc": "这些操作不可撤销，请谨慎使用。",
   "resetEngineDesc": "重新初始化引擎",

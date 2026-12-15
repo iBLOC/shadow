@@ -237,14 +237,14 @@ export class WebRtcPeer {
       case 'connected':
         // ⚠️ 大脑先发 `connected`（它已经把 offer 转给叶区了）⇒ ⇒ 媒体可能
         // ⚠️ ⇒ ⇒ 还没到 ⇒ ⇒ **别在这里宣布连上** ⇒ ⇒ 连上以 answer 落地为准。
-        this.log(`端脑已接单，目标叶区：${frame.target_lobe ?? '(未给)'}`);
+        this.log(`大脑已接单，目标叶区：${frame.target_lobe ?? '(未给)'}`);
         return;
       case 'ice_candidate':
         // ⚠️ **非 trickle** ⇒ ⇒ 候选**内嵌在 SDP 里** ⇒ ⇒ 这一帧不该来。
         this.log('收到 ice_candidate 帧（本链路是非 trickle，候选应当已在 SDP 里）');
         return;
       case 'error':
-        this.setState('error', frame.message ?? `端脑报错 ${frame.code ?? '(无码)'}`);
+        this.setState('error', frame.message ?? `大脑报错 ${frame.code ?? '(无码)'}`);
         return;
       case 'disconnected':
         this.setState('closed');

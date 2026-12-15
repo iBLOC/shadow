@@ -281,7 +281,7 @@ mod tests {
         handle.set(STATE_CONFLICT, Some("boom".into()));
         let status = handle.status();
         assert_eq!(status.state, STATE_CONFLICT);
-        assert!(!status.owned, "别人的端脑 ⇒ 不是自己的大脑");
+        assert!(!status.owned, "别人的大脑 ⇒ 不是自己的大脑");
         assert_eq!(status.error.as_deref(), Some("boom"), "真实原因不许丢");
     }
 
@@ -359,7 +359,7 @@ mod tests {
         assert_ne!(
             addr_a.port(),
             addr_b.port(),
-            "两次启动必须拿到两个**不同**的口 —— 写死一个口 = 与本机那台真的端脑面撞车"
+            "两次启动必须拿到两个**不同**的口 —— 写死一个口 = 与本机那台真的脑面撞车"
         );
         assert!(
             addr_a.port() > 0 && addr_b.port() > 0,

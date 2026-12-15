@@ -50,8 +50,8 @@ export class A2uiHttpError extends Error {
   ) {
     super(
       status === 401
-        ? '端脑拒绝了这次请求（401）—— 缺少或错误的 shadow key'
-        : `端脑返回了 ${status}`,
+        ? '大脑拒绝了这次请求（401）—— 缺少或错误的 shadow key'
+        : `大脑返回了 ${status}`,
     );
     this.name = 'A2uiHttpError';
   }

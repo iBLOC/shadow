@@ -78,9 +78,9 @@ class VadSelfTest {
     print('$tag[$leg]: ==== VAD 自测开始 ====');
 
     final port = AsrEngine.runtimeAgentPort?.call() ?? 0;
-    print('$tag[$leg]: 端脑面 port=$port');
+    print('$tag[$leg]: 大脑面 port=$port');
     if (port <= 0) {
-      print('$tag[$leg]: ✖ 端脑面端口为 0 ⇒ ⇒ 嵌入式大脑还没起来');
+      print('$tag[$leg]: ✖ 大脑面端口为 0 ⇒ ⇒ 嵌入式大脑还没起来');
       return;
     }
     final token = (AsrEngine.runtimeAdminToken?.call() ?? '').trim();

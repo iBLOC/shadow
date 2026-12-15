@@ -182,7 +182,7 @@ class GeoCountryClient {
       );
     } on EncephalonException catch (e) {
       throw GeoCountryException(
-        '问端脑判定国家失败：${e.message}',
+        '问大脑判定国家失败：${e.message}',
         status: e.status,
       );
     }

@@ -138,7 +138,7 @@ export function EncephalonTaskSection() {
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-semibold text-foreground">
-            {t('tasks.encephalonTasks', '端脑任务')}
+            {t('tasks.encephalonTasks', '大脑任务')}
           </h3>
           {tasks.length > 0 && (
             <Badge variant="secondary" size="sm">
@@ -165,7 +165,7 @@ export function EncephalonTaskSection() {
           </div>
         ) : (
           <p className="mb-2 text-xs text-destructive" role="alert">
-            {t('tasks.encephalonTasksError', '读不到端脑任务：')} {error}
+            {t('tasks.encephalonTasksError', '读不到大脑任务：')} {error}
           </p>
         ))}
       {skipped > 0 && (

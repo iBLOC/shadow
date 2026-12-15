@@ -158,10 +158,10 @@ export function EncephalonStatusPage() {
         <div>
           <h1 className="text-2xl font-semibold text-foreground flex items-center gap-2">
             <Server size={20} />
-            {t('encephalonStatus.title', '端脑内部状态')}
+            {t('encephalonStatus.title', '大脑内部状态')}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {t('encephalonStatus.subtitle', '查看端脑服务、neuron 推理引擎和叶区的运行状态')}
+            {t('encephalonStatus.subtitle', '查看大脑服务、neuron 推理引擎和叶区的运行状态')}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -208,13 +208,13 @@ export function EncephalonStatusPage() {
             <AlertCircle className="text-red-500" size={20} />
             <div>
               <div className="text-sm font-medium text-foreground">
-                {t('encephalonStatus.connectionError', '无法连接到端脑')}
+                {t('encephalonStatus.connectionError', '无法连接到大脑')}
               </div>
               <div className="text-xs text-muted-foreground">{error}</div>
               <div className="text-xs text-muted-foreground mt-1">
                 {t(
                   'encephalonStatus.connectionHint',
-                  '端脑应该在 {{url}} 运行。如果未运行，请检查 Tauri 是否正确启动了端脑的 HTTP 面。',
+                  '大脑应该在 {{url}} 运行。如果未运行，请检查 Tauri 是否正确启动了大脑的 HTTP 面。',
                   { url: baseUrl }
                 )}
               </div>
@@ -230,7 +230,7 @@ export function EncephalonStatusPage() {
           <div className="flex items-center gap-2">
             <Server size={18} className="text-muted-foreground" />
             <h2 className="text-sm font-medium text-foreground">
-              {t('encephalonStatus.endpointSection', '端脑地址')}
+              {t('encephalonStatus.endpointSection', '大脑地址')}
             </h2>
           </div>
           <div className="flex gap-2">
@@ -241,7 +241,7 @@ export function EncephalonStatusPage() {
                 setEndpointSaved(false);
               }}
               placeholder="http://127.0.0.1:<端口>"
-              aria-label={t('encephalonStatus.endpointLabel', '端脑地址')}
+              aria-label={t('encephalonStatus.endpointLabel', '大脑地址')}
               data-testid="encephalon-base-url-input"
               autoComplete="off"
               spellCheck={false}

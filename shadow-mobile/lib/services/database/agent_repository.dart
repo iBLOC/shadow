@@ -89,7 +89,7 @@ class EncephalonAgentRepository implements IAgentRepository {
     // ⚠️ **大脑没有「删除叶区」这张面** ⇒ ⇒ 不去打那个不存在的路由（404 只
     // 会变成一句看不懂的话）⇒ ⇒ 直接把话说清楚：这件事大脑没做。
     throw UnsupportedError(
-      '端脑没有「删除叶区」这张面（DELETE /api/encephalon/agents/$id 不存在）'
+      '大脑没有「删除叶区」这张面（DELETE /api/encephalon/agents/$id 不存在）'
       '—— 删不掉就是删不掉，不能假装删掉了。',
     );
   }
@@ -100,7 +100,7 @@ class EncephalonAgentRepository implements IAgentRepository {
   Future<void> toggleAgent(String id) async {
     // ⚠️ 大脑也没有「启停叶区」这张面 ⇒ ⇒ 界面上那个开关是**灰的**
     // （见 agents_screen.dart）⇒ ⇒ 这里只是把话说清楚，不是被人调用的路径。
-    throw UnsupportedError('端脑没有「启停叶区」这张面（叶区的 enabled 只能随注册表写）');
+    throw UnsupportedError('大脑没有「启停叶区」这张面（叶区的 enabled 只能随注册表写）');
   }
 
   @override

@@ -116,7 +116,7 @@ export function ModelSetupDialog({ open, onClose, userMessage }: ModelSetupDialo
       // ⚠️ 旧的落点 `~/.shadow/cortex/llm-config.json` **已不生效** ——
       // `src-tauri/src/**` 里**没有任何一处**读它 ⇒ ⇒ 「下次启动会自动加载」
       // 曾经是界面在**撒谎**（说了一个不存在的落点）。
-      throw new Error('该能力尚未实现：端脑还没有「配置 LLM」的接口。');
+      throw new Error('该能力尚未实现：大脑还没有「配置 LLM」的接口。');
       // ⚠️ **成功那一支已被删**（2026-11-22）：它在 `throw` **之后** ⇒ ⇒
       //   **不可达**（eslint 10 的 `no-unreachable` 逮到）⇒ ⇒ 而它写的还是
       //   那个**已不生效**的落点 `~/.shadow/cortex/llm-config.json`
@@ -218,7 +218,7 @@ export function ModelSetupDialog({ open, onClose, userMessage }: ModelSetupDialo
               <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
                 <div className="font-medium text-foreground">{t('modelSetup.localModelTitle', '本地模型')}</div>
                 <div className="mt-1 text-xs text-muted-foreground">
-                  {t('modelSetup.localModelDesc', '点击保存后，端脑会自动从 ModelScope 下载模型权重（约 700MB），完成后即可使用。')}
+                  {t('modelSetup.localModelDesc', '点击保存后，大脑会自动从 ModelScope 下载模型权重（约 700MB），完成后即可使用。')}
                 </div>
               </div>
             )}

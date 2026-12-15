@@ -98,7 +98,7 @@
         <h3>推理跑在本机的引擎上</h3>
         <p>
           权重落地后，推理在本机的引擎里跑：llama.cpp、candle、mistral.rs、LiteRT、MNN 都在仓内。
-          没有「把话发给云端才算」这一步 —— 客户端也不直接调推理，只走端脑。
+          没有「把话发给云端才算」这一步 —— 客户端也不直接调推理，只走大脑。
         </p>
         <p class="card-en">Local inference engines — llama.cpp, candle, mistral.rs, LiteRT, MNN — all in-tree.</p>
       </article>
@@ -318,7 +318,7 @@
       哪些面由哪把钥匙管着。全部对着已提交代码核过。
     </p>
 
-    <div class="arch" role="img" aria-label="Shadow 架构图：桌面端与移动端通过本机回环连到大脑，大脑里的端脑挂着颞叶、前额叶、顶叶、枕叶与杏仁核，底座是 neuron 推理、海马体记忆与 synapse 连接层。">
+    <div class="arch" role="img" aria-label="Shadow 架构图：桌面端与移动端通过本机回环连到大脑，大脑承载的 agent 运行时装着颞叶、前额叶、顶叶、枕叶与杏仁核，底座是 neuron 推理、海马体记忆与 synapse 连接层。">
       <div class="arch-layer">
         <p class="arch-layer-label">客户端 / Clients <span>同一个 agent 的两个终端</span></p>
         <div class="arch-row">
@@ -330,13 +330,13 @@
       <p class="arch-arrow" aria-hidden="true">↓ 本机回环 127.0.0.1:0（端口随机）· 默认只听回环</p>
 
       <div class="arch-layer">
-        <p class="arch-layer-label">大脑 / Encephalon <span>间脑 ＋ ACP 总线 ＋ 端脑 ＋ 单一推理实例</span></p>
+        <p class="arch-layer-label">大脑 / Encephalon <span>间脑 ＋ ACP 总线 ＋ agent 运行时 ＋ 单一推理实例</span></p>
         <div class="arch-row">
-          <div class="arch-box arch-box-wide"><strong>大脑那张面（脑面）</strong><span>端脑方言 ＋ 推理面 ＋ 海马体路由</span></div>
+          <div class="arch-box arch-box-wide"><strong>大脑那张面（脑面）</strong><span>大脑方言 ＋ 推理面 ＋ 海马体路由</span></div>
         </div>
         <p class="arch-arrow" aria-hidden="true">↓</p>
-        <div class="arch-layer arch-layer-nested">
-          <p class="arch-layer-label">端脑 / Telencephalon <span>会话 · agent 注册表 · 意图路由 · 工具调用 · 工作流</span></p>
+        <div class="arch-row">
+          <p class="arch-layer-label">大脑承载的 agent 运行时 <span>会话 · agent 注册表 · 意图路由 · 工具调用 · 工作流</span></p>
           <div class="arch-row">
             <div class="arch-box" data-claim="lobe-runtime"><strong>颞叶 temporal</strong><span>对话与意图</span></div>
             <div class="arch-box"><strong>前额叶 prefrontal</strong><span>任务与调度</span></div>
@@ -364,28 +364,28 @@
     <div class="cards cards-tight">
       <article class="card" data-claim="lobe-runtime">
         <p class="card-tag ok">架构事实</p>
-        <h3>叶区是端脑进程内的 native lobe</h3>
+        <h3>叶区是大脑进程内的 native lobe</h3>
         <p>
           颞叶管对话与意图，前额叶管任务，顶叶管编排，枕叶管图像理解 ——
-          它们由端脑持有、端脑调用；杏仁核是<strong>独立进程</strong>的叶区，作为 native agent 注册进端脑。
+          它们由大脑持有、大脑调用；杏仁核是<strong>独立进程</strong>的叶区，作为 native agent 注册进大脑。
         </p>
-        <p class="card-en">Lobes are native to the endbrain process; the amygdala is a separate process.</p>
+        <p class="card-en">Lobes are native to the brain process; the amygdala is a separate process.</p>
       </article>
 
       <article class="card" data-claim="capability-lexicon">
         <p class="card-tag ok">架构事实</p>
-        <h3>能力词表 11 档，但「有没有路由」与「端脑服务不服务」是两句话</h3>
+        <h3>能力词表 11 档，但「有没有路由」与「大脑服务不服务」是两句话</h3>
         <p>
           对外暴露的能力是一张<strong>词表</strong>：语言、语音转写、语音合成、端点检测、重排、嵌入、
           视觉、预测、出图、视频、翻译。
           ⚠️ <strong>在推理那条路上有独立路由的是 8 档</strong>：端点检测没有；
-          <strong>视频那一档的路由是空串</strong>（走端脑<strong>自己的</strong>门面）；
+          <strong>视频那一档的路由是空串</strong>（走大脑<strong>自己的</strong>门面）；
           <strong>翻译那一档没有独立端点</strong> —— 它复用 <code>/v1/chat/completions</code>（翻译模型就是一枚对话模型）。
-          ⚠️ 而<strong>端脑对外宣称服务哪几档</strong>是另一张表：<strong>10 档</strong>（含视频与翻译，不含端点检测）——
+          ⚠️ 而<strong>大脑对外宣称服务哪几档</strong>是另一张表：<strong>10 档</strong>（含视频与翻译，不含端点检测）——
           翻译<strong>是</strong>对外服务的一档（服务它的是颞叶进程）。
           词表本身就是单一真相源。
         </p>
-        <p class="card-en">Eleven tiers; eight carry an inference-side route; the endbrain serves ten — video and translation included, vad not.</p>
+        <p class="card-en">Eleven tiers; eight carry an inference-side route; the brain serves ten — video and translation included, vad not.</p>
       </article>
 
       <article class="card" data-claim="door-policy">
@@ -647,7 +647,7 @@
         </tr>
         <tr data-evidence="retention">
           <td>保留期可配 ＋ 到期真删</td>
-          <td>shadow · <code>b8668251</code> ＋ telencephalon · <code>ef00cce</code></td>
+          <td>shadow · <code>b8668251</code> ＋ encephalon · <code>aef9858</code></td>
           <td><code>scripts/check-memory-retention.mjs</code>（8 条判据）＋ <code>src/memory_policy.rs</code>（遗忘窗口）</td>
         </tr>
         <tr data-evidence="memory-wipe">
@@ -657,7 +657,7 @@
         </tr>
         <tr data-evidence="door-policy">
           <td>门型与钥匙纪律（匹配不到即关）</td>
-          <td>telencephalon · <code>ef00cce</code></td>
+          <td>encephalon · <code>aef9858</code></td>
           <td><code>src/api/door_policy.txt</code> ＋ <code>src/api/shadow_auth.rs:44</code>（读门／写门／主人门）</td>
         </tr>
         <tr data-evidence="zero-trust">
@@ -672,7 +672,7 @@
         </tr>
         <tr data-evidence="known-gap-inject">
           <td>已知缺口：注入侧无二次过滤</td>
-          <td>telencephalon · <code>ef00cce</code> ＋ hippocampus · <code>bac063c</code></td>
+          <td>encephalon · <code>aef9858</code> ＋ hippocampus · <code>bac063c</code></td>
           <td><code>src/lobes/mod.rs</code>（注入链挂点）＋ <code>hippocampus-core/src/hybrid_rag/engine.rs:637</code>（只有检索侧那一道）</td>
         </tr>
         <tr data-evidence="known-gap-standalone">
@@ -707,7 +707,7 @@
         </tr>
         <tr data-evidence="flow-learner">
           <td>工作流从成功轨迹泛化（人工 promote）</td>
-          <td>telencephalon · <code>ef00cce</code></td>
+          <td>encephalon · <code>aef9858</code></td>
           <td><code>src/flow/learner/mod.rs</code> ＋ <code>src/flow/api/mod.rs:55</code>（<code>POST /api/flows/draft/{id}/promote</code>）</td>
         </tr>
         <tr data-evidence="known-gap-extractor">
@@ -717,13 +717,13 @@
         </tr>
         <tr data-evidence="lobe-runtime">
           <td>叶区分工（native lobe ＋ 独立进程杏仁核）</td>
-          <td>telencephalon · <code>ef00cce</code> ＋ amygdala · <code>74b74b2e</code></td>
+          <td>encephalon · <code>aef9858</code> ＋ amygdala · <code>74b74b2e</code></td>
           <td><code>src/lobes/mod.rs</code>（颞叶／顶叶／<code>forward_to_prefrontal</code>／枕叶）＋ 杏仁核 <code>README.md</code>（确定性打分，亚毫秒）</td>
         </tr>
         <tr data-evidence="capability-lexicon">
-          <td>能力词表 11 档（推理侧有路由 8 档；端脑对外服务 10 档）</td>
-          <td>telencephalon · <code>ef00cce</code></td>
-          <td><code>src/lobes/manifest.rs:92</code>（<code>pub const ALL: [Capability; 11]</code>＝11 档）＋ <code>src/lobes/manifest.rs:65</code>（<code>Capability::VideoGen =&gt; ""</code>：推理侧无路由，走端脑自有门面 <code>src/api/videos.rs:53</code>）＋ <code>src/lobes/manifest.rs:70</code>（<code>Translation =&gt; "/v1/chat/completions"</code>：无独立端点）＋ <code>src/lobes/manifest.rs:573/576/586</code>（<code>served_capabilities()</code>＝neuron 那 8 档 ＋ <strong>video_gen</strong> ＋ <strong>translation</strong> ⇒ ⇒ 端脑对外服务 <strong>10 档</strong>，端点检测不在内；测试断言 <code>:937/941</code>）＋ <code>src/api/lobe_manifest.rs:209/217</code>（对外能力表的 <code>served</code> 列取自它）＋ ⚠️ <code>src/lobes/manifest.rs:66-69</code>／<code>:222-223</code> 与 <code>src/api/lobe_manifest.rs:297</code> 三处注释是<strong>过期</strong>的（说「翻译不在 served 里」）⇒ ⇒ ⇒ 以可执行代码与断言为准</td>
+          <td>能力词表 11 档（推理侧有路由 8 档；大脑对外服务 10 档）</td>
+          <td>encephalon · <code>aef9858</code></td>
+          <td><code>src/lobes/manifest.rs:92</code>（<code>pub const ALL: [Capability; 11]</code>＝11 档）＋ <code>src/lobes/manifest.rs:65</code>（<code>Capability::VideoGen =&gt; ""</code>：推理侧无路由，走大脑自有门面 <code>src/api/videos.rs:53</code>）＋ <code>src/lobes/manifest.rs:70</code>（<code>Translation =&gt; "/v1/chat/completions"</code>：无独立端点）＋ <code>src/lobes/manifest.rs:573/576/586</code>（<code>served_capabilities()</code>＝neuron 那 8 档 ＋ <strong>video_gen</strong> ＋ <strong>translation</strong> ⇒ ⇒ 大脑对外服务 <strong>10 档</strong>，端点检测不在内；测试断言 <code>:937/941</code>）＋ <code>src/api/lobe_manifest.rs:209/217</code>（对外能力表的 <code>served</code> 列取自它）＋ ⚠️ <code>src/lobes/manifest.rs:66-69</code>／<code>:222-223</code> 与 <code>src/api/lobe_manifest.rs:297</code> 三处注释是<strong>过期</strong>的（说「翻译不在 served 里」）⇒ ⇒ ⇒ 以可执行代码与断言为准</td>
         </tr>
         <tr data-evidence="synapse-layer">
           <td>连接层（ACP／A2A／MCP／WASM）</td>

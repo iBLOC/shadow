@@ -485,7 +485,7 @@ class LanSharedService {
     } on MissingPluginException {
       throw const LanSharedException(
         'NATIVE_UNAVAILABLE',
-        '这一格还没接上原生（端脑那一版还没有）',
+        '这一格还没接上原生（大脑那一版还没有）',
       );
     }
   }

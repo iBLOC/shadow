@@ -4,7 +4,7 @@
 
 ![Shadow 的虚拟形象 —— 银发紫瞳，光只占一条边](brand/avatar/shadow-hero.jpg)
 
-**一句话**：Shadow 是跑在**用户自己设备上**的个人助理（AI 影子）—— 桌面端与移动端是**同一个 agent 的两个终端**，共享同一套大脑、同一套端脑、同一份设计语言。
+**一句话**：Shadow 是跑在**用户自己设备上**的个人助理（AI 影子）—— 桌面端与移动端是**同一个 agent 的两个终端**，共享同一套大脑、同一份设计语言。
 
 > **真相源**：`AGENTS.md`(AGENTS.md)（台账体例，持续更新）＋ `ARCHITECTURE.md`(ARCHITECTURE.md)。
 > 本 README 只做**索引与摘要** —— 长内容一律给链接，不在这里造第二份真相源。
@@ -34,25 +34,25 @@
 大脑 encephalon（进程内 ／ .so 内）
    │
    ├─ 「大脑那张面」＝ 一张 router（由大脑统一组装，三处宿主同形）
-   │    ├─ 端脑方言   /shadow/v1/*     ← 端脑 encephalon
+   │    ├─ 大脑方言   /shadow/v1/*     ← 大脑 encephalon
    │    ├─ 推理面     /v1/*            ← neuron（唯一推理实例，router-only）
-   │    └─ 记忆面     /hippocampus/*   ← 海马体（端脑 boot 时建的那份状态）
+   │    └─ 记忆面     /hippocampus/*   ← 海马体（大脑 boot 时建的那份状态）
    │
-   ├─ 端脑 encephalon ＝ **组件**：只提供路由与方言，
-   │    **自己不起 http-server**（「端脑 :60080」这种说法是错的）
-   │    └─ 叶区 temporal / prefrontal / parietal（端脑内的 native lobe）
+   ├─ 大脑 encephalon ＝ **组件**：只提供路由与方言，
+   │    **自己不起 http-server**（「大脑 :60080」这种说法是错的）
+   │    └─ 叶区 temporal / prefrontal / parietal（大脑内的 native lobe）
    │
    └─ neuron ＝ **router-only**：推理面挂在脑面根上，不再自己监听端口
 ```
 
-**那张面由宿主起，不是由端脑起。** 真正 `bind` 端口、`axum::serve` 的是**宿主**：
+**那张面由宿主起，不是由大脑起。** 真正 `bind` 端口、`axum::serve` 的是**宿主**：
 
 | 宿主 | 谁起面 | 绑在哪 | 面里有什么 |
 |---|---|---|---|
-| 桌面端 Tauri 主进程 | 桌面 Rust 侧 `encephalon_http::serve`（同进程 spawn） | `127.0.0.1:<系统分配的端口>`（端口 0 ＝ 系统当场分配；**实际端口**由 Rust 侧交给前端） | 端脑方言 ＋ 推理面 ＋ `/hippocampus` |
-| 移动端 `libencephalon.so` | .so 内的 Encephalon 启动面 | `127.0.0.1:<随机端口>`，端口经 JNI 交回宿主 | 端脑方言 ＋ 推理面 ＋ `/hippocampus`（⚠️ **2026-12-09 订正**：发行默认档是 `mobile-memory` ⇒ ⇒ **海马体在产物里**，那张面也挂着；只有非默认的 `mobile` 档才没有） |
+| 桌面端 Tauri 主进程 | 桌面 Rust 侧 `encephalon_http::serve`（同进程 spawn） | `127.0.0.1:<系统分配的端口>`（端口 0 ＝ 系统当场分配；**实际端口**由 Rust 侧交给前端） | 大脑方言 ＋ 推理面 ＋ `/hippocampus` |
+| 移动端 `libencephalon.so` | .so 内的 Encephalon 启动面 | `127.0.0.1:<随机端口>`，端口经 JNI 交回宿主 | 大脑方言 ＋ 推理面 ＋ `/hippocampus`（⚠️ **2026-12-09 订正**：发行默认档是 `mobile-memory` ⇒ ⇒ **海马体在产物里**，那张面也挂着；只有非默认的 `mobile` 档才没有） |
 
-**客户端不直接调推理。** 意图路由、工具调用（`tool_call`）、工作流、人格注入全都发生在端脑与叶区 ⇒ ⇒ 绕过它们，对话照样能回话，但 agent 的能力会**静默失效**（桌面端真实发生过：对话直连 neuron，于是永远收不到 `tool_call`）。客户端**只有一个入口** —— 大脑那张面。
+**客户端不直接调推理。** 意图路由、工具调用（`tool_call`）、工作流、人格注入全都发生在大脑与叶区 ⇒ ⇒ 绕过它们，对话照样能回话，但 agent 的能力会**静默失效**（桌面端真实发生过：对话直连 neuron，于是永远收不到 `tool_call`）。客户端**只有一个入口** —— 大脑那张面。
 
 这条规则不是口头约定：`scripts/check-brain-chain.mjs`（引入 `e0ae904a`）把它写成可执行检查并接进 CI；改造全文见 [`docs/superpowers/architecture/2026-10-29-brain-chain.md`](docs/superpowers/architecture/2026-10-29-brain-chain.md)。
 
@@ -64,8 +64,8 @@
 | 移动宿主 | [`shadow-mobile/`](shadow-mobile/) | Flutter 3.47.8 ＋ shadcn_ui；Android 进程内嵌 `libencephalon.so` | `shadow-mobile/android/app/src/main/kotlin/com/ibloc/shadow/EncephalonRuntime.kt` |
 | 边缘端 | [`shadow-esp32/`](shadow-esp32/) | Zephyr 4.4.x ＋ C 的 thin client（v0.x 概念阶段） | `shadow-esp32/README.md`（ADR-0001／0002） |
 | 大脑 encephalon | 兄弟仓 | 统一组装那张面 | encephalon `befc606` → `src/surface.rs` |
-| 端脑 encephalon | 兄弟仓 | **组件**：只贡献路由与方言；能力词表 11 档 | encephalon `aef9858` → `src/lobes/manifest.rs` |
-| 叶区 temporal／prefrontal／parietal | 兄弟仓 | 端脑内的 native lobe（对话／工具／人格注入） | encephalon `aef9858` → `src/lobes/mod.rs` |
+| agent 运行时（⚠️ **端脑这一层已于 2026-12-12 废除并并入大脑仓**） | 兄弟仓 | **组件**：只贡献路由与方言；能力词表 11 档 | encephalon `aef9858` → `src/lobes/manifest.rs` |
+| 叶区 temporal／prefrontal／parietal | 兄弟仓 | 大脑内的 native lobe（对话／工具／人格注入） | encephalon `aef9858` → `src/lobes/mod.rs` |
 | 推理运行时 neuron | 兄弟仓 | **router-only**：推理面 `/v1/*` 挂在脑面根上 | neuron `bc3b5dc` → `src/server/mod.rs` |
 | 认知库 synapse | 兄弟仓 | 认知／本体面；WASM agent 运行时 | synapse `38c90af` |
 | 记忆 hippocampus | 兄弟仓 | `/hippocampus/*`；`tenant_id` 是数据面一等列 | hippocampus `bac063c` → `hippocampus-storage/src/lance/dataset.rs` |
@@ -80,13 +80,13 @@
 | 能力 | 出处（文件 · 提交 · 关键代码位置） | 读数（2026-12-11 主机级） |
 |---|---|---|
 | ① **模型从国内镜像下载**（魔搭优先）· **断了能续** · 下完即用 · 权重按 **sha256** 对账 | 模型源优先级：neuron `bc3b5dc` → `src/models/supported.rs:66`（`SOURCE_PRIORITY = ["modelscope","hf-mirror","huggingface"]`）；续传：neuron `bc3b5dc` → `src/models/resumable.rs`（Range ＋ `.part` 游标）；对账：`scripts/neuron-bundled-models.json`（`ccff464c`，逐条钉 sha256／bytes／许可／上游）＋ `scripts/fetch-bundled-models.mjs:116-122`（对不上就删掉并以退出码 2 失败）；判据：`scripts/check-neuron-model-download.mjs`（`11a1c532`） | **15/15 绿**（N3 续传／N6 下完即用／N9–N12 源与计划） |
-| ② **大脑地址**可配、可持久（换台机器接同一套大脑由你决定） | `shadow-desktop/src/stores/encephalonStore.ts:90`（`setBaseUrl` 同步 client；改名见 `d4456745`）＋ `:185` `onRehydrateStorage`（重启复原）；设置页 `shadow-desktop/src/pages/EncephalonStatusPage.tsx`（`d4456745`） | 客户端地址面在位（端脑状态面 ＋ store 持久化） |
+| ② **大脑地址**可配、可持久（换台机器接同一套大脑由你决定） | `shadow-desktop/src/stores/encephalonStore.ts:90`（`setBaseUrl` 同步 client；改名见 `d4456745`）＋ `:185` `onRehydrateStorage`（重启复原）；设置页 `shadow-desktop/src/pages/EncephalonStatusPage.tsx`（`d4456745`） | 客户端地址面在位（大脑状态面 ＋ store 持久化） |
 | ③ 记忆**按身份分桶**、检索按租户隔离；**保留期**可配、可一键清空 | 分桶：hippocampus `bac063c` → `hippocampus-storage/src/lance/dataset.rs:75`（`tenant_id` 是不许为空的顶层列，不塞在 metadata JSON 里）；客户端把「身份」接到「租户」：`shadow-desktop/src/stores/memoryStore.ts:214`（人格 id 即租户）＋ `shadow-desktop/src/lib/hippocampusClient.ts:119`（「一个海马体、多个灵魂」）；判据：`scripts/check-tenant-source.mjs`（`49a97236`）／`scripts/check-memory-retention.mjs`（`2a8e7f00`）／`scripts/check-memory-layer-surface.mjs`（`72564cc9`） | **4/4 绿**（租户来源）＋ **8/8 绿**（保留期）＋ **5/5 绿**（记忆层） |
 | ④ **零信任**的**承载级实现**已在（客户端代理 ＋ 双面挂载） | 双面挂载：encephalon `befc606` → `src/ziti.rs`；桌面客户端代理：`shadow-desktop/src-tauri/src/encephalon_http.rs:287`（`d4456745`）；设置面：`shadow-desktop/src/components/settings/ZitiClientCard.tsx`（`ae768414`）；线路层：`ziti-rust/crates/ziti-v2`；判据：`scripts/check-ziti-face.mjs`（`54aaed48`） | ⚠️ 承载级实现已在，**网络本身未跑过**（见第 6 节） |
 
 ## 4. 怎么跑起来 / Run it
 
-**前置**：兄弟仓必须放在**与本仓同级**的目录（`../encephalon`、`../synapse`、`../hippocampus`、`../neuron`…）⇒ ⇒ 桌面端的 Rust 侧是 path 依赖（`shadow-desktop/src-tauri/Cargo.toml` 直接依赖 `encephalon` 与 `synapse`，端脑／海马体／叶区／neuron 由 `encephalon` 传递引入）⇒ ⇒ 放错位置 ⇒ ⇒ 依赖解析不到。
+**前置**：兄弟仓必须放在**与本仓同级**的目录（`../encephalon`、`../synapse`、`../hippocampus`、`../neuron`…）⇒ ⇒ 桌面端的 Rust 侧是 path 依赖（`shadow-desktop/src-tauri/Cargo.toml` 直接依赖 `encephalon` 与 `synapse`，大脑／海马体／叶区／neuron 由 `encephalon` 传递引入）⇒ ⇒ 放错位置 ⇒ ⇒ 依赖解析不到。
 
 ### 桌面端（`shadow-desktop/`）
 
@@ -105,7 +105,7 @@ pnpm build:web
 cargo check --tests --manifest-path src-tauri/Cargo.toml
 ```
 
-桌面端是**进程内**跑大脑的（不是独立 sidecar 进程）：它的 Rust 侧直接 path 依赖两个兄弟仓 —— `encephalon` 与 `synapse`；端脑 / 海马体 / 叶区 / neuron 都由 `encephalon` **传递**引入（`encephalon/Cargo.toml` 里才有 `../encephalon`）。克隆后需要把兄弟仓放在**与本仓同级**的目录（`../<repo>`），否则 path 依赖解析不到。
+桌面端是**进程内**跑大脑的（不是独立 sidecar 进程）：它的 Rust 侧直接 path 依赖两个兄弟仓 —— `encephalon` 与 `synapse`；大脑 / 海马体 / 叶区 / neuron 都由 `encephalon` **传递**引入（`encephalon/Cargo.toml` 里才有 `../encephalon`）。克隆后需要把兄弟仓放在**与本仓同级**的目录（`../<repo>`），否则 path 依赖解析不到。
 ### 移动端（`shadow-mobile/`）
 
 Flutter **3.47.8**（Dart 3.13.7，与 CI 一致）＋ JDK 17 ＋ Android SDK（compileSdk 36、NDK `30.0.14904198`、CMake `3.22.1`）。
@@ -121,7 +121,7 @@ flutter build apk --debug        # → build/app/outputs/flutter-apk/app-debug.a
 
 ### 边缘端（`shadow-esp32/`）
 
-Zephyr 4.4.x ＋ west（`west build`），板级 `esp32s3_devkitc` ⇒ ⇒ 这一端是 **thin client**，模型跑在端脑／neuron 那一侧。详见 [`shadow-esp32/README.md`](shadow-esp32/README.md)。
+Zephyr 4.4.x ＋ west（`west build`），板级 `esp32s3_devkitc` ⇒ ⇒ 这一端是 **thin client**，模型跑在大脑／neuron 那一侧。详见 [`shadow-esp32/README.md`](shadow-esp32/README.md)。
 
 ### 一键起栈（Linux）
 
@@ -165,7 +165,7 @@ node brand/gen-avatar.mjs --check
 - 两台大脑互相发现 —— 🟡 **规划中**（那条链 2026-12-04 已整条删除，闸翻成**负向锚**：`scripts/check-lan-discovery.mjs`，`a43f501e`）。
 - 配对 / 按能力项的授权 / 网络白名单 / 多人共用一台推理实例的隔离与配额 —— 🟡 **规划中**（设计稿 §2.4／§2.5／§6）。
 - 独立服务端对局域网的**入站鉴权** —— 🟡 **规划中**（现在只有一层 CORS，没有入站令牌校验）。
-- 端脑的 ACL 控制面接线、一台机器多账号 —— 🟡 **规划中**（`src/acl` 已提交但**未接线**）。
+- 大脑的 ACL 控制面接线、一台机器多账号 —— 🟡 **规划中**（`src/acl` 已提交但**未接线**）。
 - 零信任的 enrollment（发身份文件）与「不可用时显式失败」 —— 🟡 **规划中**。
 
 ### 6.3 ⚪ 未测到 ＋ 原因

@@ -267,7 +267,7 @@ class AsrEngine {
 
     final port = runtimeAgentPort?.call() ?? 0;
     if (port <= 0) {
-      const reason = '端脑没起来（端口未知）';
+      const reason = '大脑没起来（端口未知）';
       _reportFailure(reason);
       return const AsrResult.failed(reason);
     }
@@ -287,7 +287,7 @@ class AsrEngine {
     try {
       response = await _postBytes('/api/encephalon/voice/transcribe', body);
     } catch (e) {
-      final reason = '端脑不可达：$e';
+      final reason = '大脑不可达：$e';
       _reportFailure(reason);
       return AsrResult.failed(reason);
     }
@@ -305,14 +305,14 @@ class AsrEngine {
       final data = json.decode(response.body) as Map<String, dynamic>;
       final text = (data['text'] as String?)?.trim();
       if (text == null || text.isEmpty) {
-        const reason = '端脑回了空转写（没听出内容）';
+        const reason = '大脑回了空转写（没听出内容）';
         _reportFailure(reason);
         return const AsrResult.failed(reason);
       }
       debugPrint('AsrEngine.transcribe: 成功 text=$text');
       return AsrResult.ok(text);
     } catch (e) {
-      final reason = '端脑的转写回应解不开：$e';
+      final reason = '大脑的转写回应解不开：$e';
       _reportFailure(reason);
       return AsrResult.failed(reason);
     }

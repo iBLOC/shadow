@@ -33,9 +33,9 @@ class CompanionSelfTest {
     print('$tag[$leg]: ==== 陪伴回路自测开始（目标 $maxTurns 轮）====');
 
     final port = AsrEngine.runtimeAgentPort?.call() ?? 0;
-    print('$tag[$leg]: 端脑面 port=$port');
+    print('$tag[$leg]: 大脑面 port=$port');
     if (port <= 0) {
-      print('$tag[$leg]: ✖ 端脑面端口为 0 ⇒ ⇒ 嵌入式大脑还没起来 ⇒ ⇒ 判不了');
+      print('$tag[$leg]: ✖ 大脑面端口为 0 ⇒ ⇒ 嵌入式大脑还没起来 ⇒ ⇒ 判不了');
       return;
     }
     final token = (AsrEngine.runtimeAdminToken?.call() ?? '').trim();

@@ -304,7 +304,7 @@ pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face:
 
     tracing::info!(
         "encephalon http listening on http://{face_addr} \
-         (端脑 → 叶区：{SHADOW_API_PREFIX}/*, 海马体：{HIPPOCAMPUS_PREFIX}/*)"
+         (大脑 → 叶区：{SHADOW_API_PREFIX}/*, 海马体：{HIPPOCAMPUS_PREFIX}/*)"
     );
 
     // ⚠️ **双面挂载**（2026-11-03）—— 见 `encephalon::ziti` 的模块文档。

@@ -1,8 +1,8 @@
 # shadow-mobile
 
-Shadow 的**移动端**：Flutter 3.47 + shadcn_ui 的 Android 应用，App 进程里嵌着 `libencephalon.so` —— 大脑、端脑、叶区和唯一的 neuron 都在本机。
+Shadow 的**移动端**：Flutter 3.47 + shadcn_ui 的 Android 应用，App 进程里嵌着 `libencephalon.so` —— 大脑、叶区和唯一的 neuron 都在本机。
 
-移动端与桌面端是同一个 agent 的两个终端 —— 通信链路完全一致：**大脑 → 端脑 → 叶区**。
+移动端与桌面端是同一个 agent 的两个终端 —— 通信链路完全一致：**大脑 → 叶区**。
 
 ## 技术栈
 
@@ -39,7 +39,7 @@ shadow-mobile/
 │   ├── providers/             Riverpod provider（chat / flow / encephalon / ai …）
 │   ├── services/
 │   │   ├── encephalon/        嵌入式大脑（Dart 侧 MethodChannel 客户端 + provider）
-│   │   ├── encephalon/     端脑方言客户端 —— 唯一的对话入口
+│   │   ├── encephalon/     大脑方言客户端 —— 唯一的对话入口
 │   │   ├── prefrontal_client.dart  旧「前额叶方言」客户端（单个文件，见「已知边界」）
 │   │   ├── database/           sqflite 仓储
 │   │   ├── models/             数据模型
@@ -61,7 +61,7 @@ shadow-mobile/
 
 ## 通信
 
-对话**只**走端脑方言（`lib/services/encephalon/encephalon_client.dart`）：
+对话**只**走大脑方言（`lib/services/encephalon/encephalon_client.dart`）：
 
 | 场景 | 端点 |
 |---|---|
@@ -87,14 +87,14 @@ libencephalon.so（Rust）
    → 脑面（端脑方言）  127.0.0.1:0（随机端口）
 ```
 
-`start()` 返回 `{port, agentPort}`（两个值相同——neuron 改成 router-only 后只有**一个**端口）；Dart 侧随即把 `EncephalonClient` 指向 `http://127.0.0.1:$agentPort`。端脑面还没起来时，client **保持**指向「配置里那个端脑」—— 没配 ⇒ ⇒ 就是**没有地址**（**不是**任何固定端口：桌面端那张面正在改成随机端口，端口运行时才知道，而**那一刀已在同一分支提交**（3f4f30f7，**未推远端**））⇒ ⇒ 请求那一格会**明确报错**（「没配」），不会悄悄打到一个没人监听的固定口上。宿主显式调 `setZitiClient(...)` 后进入**零信任客户端模式**：本地不起大脑，那个端口上是零信任代理，一切落到远端大脑。
+`start()` 返回 `{port, agentPort}`（两个值相同——neuron 改成 router-only 后只有**一个**端口）；Dart 侧随即把 `EncephalonClient` 指向 `http://127.0.0.1:$agentPort`。脑面还没起来时，client **保持**指向「配置里那个大脑」—— 没配 ⇒ ⇒ 就是**没有地址**（**不是**任何固定端口：桌面端那张面正在改成随机端口，端口运行时才知道，而**那一刀已在同一分支提交**（3f4f30f7，**未推远端**））⇒ ⇒ 请求那一格会**明确报错**（「没配」），不会悄悄打到一个没人监听的固定口上。宿主显式调 `setZitiClient(...)` 后进入**零信任客户端模式**：本地不起大脑，那个端口上是零信任代理，一切落到远端大脑。
 
 ## 后台运行
 
-「客户端需要支持后台运行」（v2.9）：Android **前台服务**（`flutter_foreground_task ^11`）保活 App 进程 —— 端脑（`libencephalon.so`，内含 neuron 与它的推理面）、BLE、USB 音频都活在进程里，进程活着它们就都活着。
+「客户端需要支持后台运行」（v2.9）：Android **前台服务**（`flutter_foreground_task ^11`）保活 App 进程 —— 大脑（`libencephalon.so`，内含 neuron 与它的推理面）、BLE、USB 音频都活在进程里，进程活着它们就都活着。
 
 - 常驻通知「Shadow 正在后台运行」＋ 通知上的「停止」按钮；**划掉任务服务仍在**（`stopWithTask: false`，常驻语义）。
-- 开关在 设置 → 运行时 → **后台常驻**（`AppConfigService.backgroundKeepAlive`，默认开）；端脑启动成功后自动拉起（`backgroundRunProvider.ensureRunningIfEnabled`）。
+- 开关在 设置 → 运行时 → **后台常驻**（`AppConfigService.backgroundKeepAlive`，默认开）；大脑启动成功后自动拉起（`backgroundRunProvider.ensureRunningIfEnabled`）。
 - targetSdk 34+ 前台服务必须带类型：manifest 的 `foregroundServiceType="dataSync"` 与 Dart `startService(serviceTypes: [ForegroundServiceTypes.dataSync])` **两处对齐**（`node ../scripts/check-mobile-background-service.mjs` 盯着这三处不许漂）。
 - Android 13+ 通知权限与电池优化白名单在设置里逐项申请（MIUI 等厂商系统不进白名单，前台服务也保不住）。
 - ⚠️ Android 15+ 对 **dataSync** 前台服务有每 24 小时 6 小时的运行预算，超预算系统会停服务（插件的 `allowAutoRestart` 会拉回来）。真要全天候再换 `mediaPlayback` / `connectedDevice` 类型（那两档无预算）。
@@ -102,16 +102,16 @@ libencephalon.so（Rust）
 
 ## 已知边界
 
-- **`PrefrontalClient` 说的是旧方言** —— 路径是 `/api/sessions`、`/api/agents`、`/api/skills`、`/api/soul/*`、`/api/mcp/servers`、`/api/providers`、`/hippocampus/api/*`，与端脑方言**没有交集**。**仍走它**的只有四页：**灵魂 / 记忆 / 群组 / 身份**（`soul_screen` / `memory_screen` / `group_screen` / `identity_provider`）⇒ ⇒ 任务、提供商、MCP、agent 列表**已经迁到端脑方言**，技能页走**本地 sqflite**（不走它）。把 client 指向嵌入式大脑只会把「连接被拒」换成「404」，更难排查。
-- **宿主零推理后端** —— MNN 那一族（JNI 桥 `cpp/mnn_bridge.cpp` ＋ Kotlin 桥 `kotlin/.../mnn/` ＋ 随包 `libMNN*.so`）与 LiteRT（`litert/LitertEngine.kt` 与 `litertlm-android` 依赖）都已整体退役（2026-12-07）⇒ ⇒ App 里**不再有**任何推理运行时、也没有推理调用通道 ⇒ ⇒ 推理后端一律由 neuron 自己实现并暴露，对话/推理路径只有端脑一条。
+- **`PrefrontalClient` 说的是旧方言** —— 路径是 `/api/sessions`、`/api/agents`、`/api/skills`、`/api/soul/*`、`/api/mcp/servers`、`/api/providers`、`/hippocampus/api/*`，与大脑方言**没有交集**。**仍走它**的只有四页：**灵魂 / 记忆 / 群组 / 身份**（`soul_screen` / `memory_screen` / `group_screen` / `identity_provider`）⇒ ⇒ 任务、提供商、MCP、agent 列表**已经迁到大脑方言**，技能页走**本地 sqflite**（不走它）。把 client 指向嵌入式大脑只会把「连接被拒」换成「404」，更难排查。
+- **宿主零推理后端** —— MNN 那一族（JNI 桥 `cpp/mnn_bridge.cpp` ＋ Kotlin 桥 `kotlin/.../mnn/` ＋ 随包 `libMNN*.so`）与 LiteRT（`litert/LitertEngine.kt` 与 `litertlm-android` 依赖）都已整体退役（2026-12-07）⇒ ⇒ App 里**不再有**任何推理运行时、也没有推理调用通道 ⇒ ⇒ 推理后端一律由 neuron 自己实现并暴露，对话/推理路径只有大脑一条。
 - **`libencephalon.so` 不入库** —— 它是兄弟仓 `encephalon` 的交叉编译产物（Android 侧是 cdylib，Kotlin 侧 `System.loadLibrary("encephalon")`）。构建后拷进 `android/app/src/main/jniLibs/<abi>/libencephalon.so`。缺失时 App **不会崩**：加载失败被 catch，运行时优雅降级。
 - **ABI**：只出 `arm64-v8a`。
   ⚠️ **2026-11-11 订正**：此前这里写的是「`arm64-v8a` 与 `x86_64`」—— **那是错的**
-  （端脑运行时**只入库存了 `arm64-v8a` 一份**）。而 x86_64 那个 ABI 在 APK 里
-  **只有引擎/插件/CMake 的库、没有 `libencephalon.so`** ⇒ ⇒ **装得上、端脑面却
+  （大脑运行时**只入库存了 `arm64-v8a` 一份**）。而 x86_64 那个 ABI 在 APK 里
+  **只有引擎/插件/CMake 的库、没有 `libencephalon.so`** ⇒ ⇒ **装得上、脑面却
   整个消失** ⇒ ⇒ **失败长得像成功**。⇒ ⇒ 现在 x86_64 设备改走
   `INSTALL_FAILED_NO_MATCHING_ABIS`（**失败长得像失败**）。
-  ⇒ ⇒ 要恢复它，得先把 x86_64 的端脑运行时**编出来**并补齐同目录的随包库。
+  ⇒ ⇒ 要恢复它，得先把 x86_64 的大脑运行时**编出来**并补齐同目录的随包库。
 - **去 Material 未完成**：`uses-material-design: true` 仍在，设置页等已迁到 shadcn 组件，其余页面还在迁移中。
 - **OpenUI Lang 那一格：面能画，但还没接线** —— 移动端 OpenUI 走**社区的纯 Dart 移植**（`ai_sdk_openui` ＋ `open_intelligent_ui_core`，vendor 在 `third_party/`）⇒ ⇒ 官方 `@openuidev/lang-core` 是 TS 的、官方**没有** Dart 版 ⇒ ⇒ **「与官方说的是同一门语言」由对拍闸钉着**（`node ../scripts/check-openui-port-parity.mjs`，22 条用例 × 一致式／流式式）⇒ ⇒ 仍欠三格：❶ **指令没注入请求链**（`openUiTurnInstruction()` 已实现但**没接进** `chat_provider`／`encephalon_client` ⇒ ⇒ 模型还不会写 OpenUI 程序）｜❷ **提示词面没有闸**（对拍只量解析器；提示词生成器是**官方生成器的快照** ⇒ ⇒ 上游一升级必漂）｜❸ **跨端一份真相只覆盖移动端两侧**（`fixtures/openui/catalog.json` 是真相，但桌面端那条线在**另一棵工作树**、未并进 master ⇒ ⇒ 两端目前还没共用它）。⇒ ⇒ 另有一条**已知分歧**：社区 `OpenUiSession` 在没有 `root =` 时会**回退**到第一条值语句（官方报 `no-root`）⇒ ⇒ 移动端在 `openui_surface.dart` 里显式兜住（`noRoot` ⇒ 一律判「画不出来」）⇒ ⇒ 界面不会多画一张卡。
 

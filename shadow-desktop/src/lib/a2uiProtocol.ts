@@ -408,7 +408,7 @@ export function extractA2uiMessages(json: unknown, warnings?: string[]): A2uiMes
       const parsed = parseJson(data);
       if (isRecord(parsed) && isA2uiMessage(parsed)) {
         out.push(parsed);
-        warnings?.push('端脑把 A2UI 载荷发成了 JSON 字符串（官方 v1.0 要求是对象）');
+        warnings?.push('大脑把 A2UI 载荷发成了 JSON 字符串（官方 v1.0 要求是对象）');
       }
       continue;
     }

@@ -384,7 +384,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
           port: status['port'] as int?,
           agentPort: status['agentPort'] as int?,
         );
-        _log.info('检测到嵌入式大脑已在运行, 端口: ${state.port}, 端脑面: ${state.agentPort}');
+        _log.info('检测到嵌入式大脑已在运行, 端口: ${state.port}, 大脑面: ${state.agentPort}');
         _pointClientsAtAgentSurface(state.agentPort);
         // ⚠️ 接管的那颗大脑是**上一次**启动的 ⇒ 调试口开没开只有它知道。
         await _refreshDebugLanPort();
@@ -496,7 +496,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
             agentPort: agentPort,
             errorMessage: null,
           );
-          _log.info('嵌入式大脑启动成功, 端口: ${state.port}, 端脑面: ${state.agentPort}');
+          _log.info('嵌入式大脑启动成功, 端口: ${state.port}, 大脑面: ${state.agentPort}');
           _pointClientsAtAgentSurface(agentPort);
           // ⚠️ 调试口**真的**起来了吗 —— 读回真值，界面不许拿配置冒充。
           await _refreshDebugLanPort();
@@ -1131,7 +1131,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
       // 指向一个没人监听的端口比指向外部大脑更糟：所有调用都会
       // connection refused ⇒ ⇒ 改成后台轮询等就绪再接管（unawaited，
       // 失败不许拖垮主流程），一处实现覆盖全部调用点。
-      _log.warning('端脑面未启动（agentPort=$agentPort）—— 后台轮询等就绪再接管');
+      _log.warning('大脑面未启动（agentPort=$agentPort）—— 后台轮询等就绪再接管');
       _waitForAgentSurfaceAndTakeOver();
       return;
     }
@@ -1145,7 +1145,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
     // ⚠️ 钥匙为空 = client 指到了大脑但**打不开门**（HTTP 面 401）。
     // 不打断接管（指针照旧），但日志要说真话，别让 401 没名没姓。
     if (shadowKey == null || shadowKey.isEmpty) {
-      _log.warning('端脑面已指向嵌入式大脑，但 shadow key 为空 ⇒ HTTP 面将 401');
+      _log.warning('大脑面已指向嵌入式大脑，但 shadow key 为空 ⇒ HTTP 面将 401');
     }
     _ref
         .read(encephalonProvider.notifier)
@@ -1176,7 +1176,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
     // 「不配置模型默认初始化 Android 内置 tts」**根本没落到默认腿上**
     // ⇒ ⇒ 上游换了 ⇒ ⇒ 缓存一样不许跨上游幸存。
     _ref.invalidate(brainModelDefaultsProvider);
-    _log.info('端脑 client 已指向嵌入式大脑: $url（供应商目录缓存已作废）');
+    _log.info('大脑 client 已指向嵌入式大脑: $url（供应商目录缓存已作废）');
     // ⚠️ **「脑面可应答」就是这一格**（2026-12-05）—— client 指过去了、
     //   端口有了 ⇒ ⇒ 脑面能应答了 ⇒ ⇒ 就绪门在这里放行。
     //   ⇒ ⇒ 这是**唯一**的放行点（接管 / 冷启成功 / 迟到接管都走它）
@@ -1200,7 +1200,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
         await Future<void>.delayed(const Duration(seconds: 2));
         if (!mounted) return;
         if (_stoppedByUser || state.status == EncephalonMobileStatus.stopped) {
-          _log.info('等待端脑面期间大脑已停 —— 放弃接管轮询');
+          _log.info('等待大脑面期间大脑已停 —— 放弃接管轮询');
           return;
         }
         try {
@@ -1214,7 +1214,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
               agentPort: ap,
               errorMessage: null,
             );
-            _log.info('端脑面就绪: $ap（第 $i 次轮询）—— 接管端脑 client');
+            _log.info('大脑面就绪: $ap（第 $i 次轮询）—— 接管大脑 client');
             _pointClientsAtAgentSurface(ap);
             // ⚠️⚠️ **迟到的接管 ⇒ 早前的路由下发多半打在没人监听的旧指针上**
             // ⇒ 接管后必须补一发（重读目录 + 重写槽位 + 打到大脑），
@@ -1228,10 +1228,10 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
             return;
           }
         } catch (e) {
-          _log.fine('轮询端脑面就绪失败（第 $i 次）: $e');
+          _log.fine('轮询大脑面就绪失败（第 $i 次）: $e');
         }
       }
-      _log.warning('端脑面 30s 内未就绪 —— client 保持指向外部端脑（下次刷新/重启会再试）');
+      _log.warning('大脑面 30s 内未就绪 —— client 保持指向外部大脑（下次刷新/重启会再试）');
     } finally {
       _agentSurfaceWaitInFlight = false;
     }
@@ -1253,7 +1253,7 @@ class EncephalonMobileNotifier extends StateNotifier<EncephalonMobileState> {
     //   起来时，门看到「已就绪」就放行 ⇒ ⇒ 请求打到一个还没起来的面上
     //   ⇒ ⇒ connection refused（失败长得像成功）。
     _resetAgentSurfaceReady();
-    _log.info('端脑 client 已复原到配置里的端脑');
+    _log.info('大脑 client 已复原到配置里的大脑');
   }
 
   @override

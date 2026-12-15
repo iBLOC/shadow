@@ -21,8 +21,8 @@ class A2uiHttpError implements Exception {
 
   @override
   String toString() => status == 401
-      ? '端脑拒绝了这次请求（401）—— 缺少或错误的 shadow key'
-      : '端脑返回了 $status';
+      ? '大脑拒绝了这次请求（401）—— 缺少或错误的 shadow key'
+      : '大脑返回了 $status';
 }
 
 /// 脑面的 A2UI 通道 —— **自己写的一份**。

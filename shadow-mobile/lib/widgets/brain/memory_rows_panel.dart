@@ -105,7 +105,7 @@ class MemoryRowsPanel extends ConsumerWidget {
               // ⚠️ **有族码时不许再说「海马体未启用」**（只对「没配」成立）。
               label != null
                   ? l10n.failureKindReason(error)
-                  : l10n.memoryUnavailableHint('端脑', error),
+                  : l10n.memoryUnavailableHint('大脑', error),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],

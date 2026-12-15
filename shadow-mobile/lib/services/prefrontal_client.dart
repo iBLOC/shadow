@@ -1319,7 +1319,7 @@ class HubNotifier extends StateNotifier<HubState> {
     // ⚠️ 技能数**未定义**（不是 0）：大脑**没有**「技能登记表」这张面 ——
     // `skills` 只是叶区上的**标签**（`GET /shadow/v1/agents` 里每个叶区带一串）
     // ⇒ ⇒ 「有多少个技能」这个问题在大脑那边**没有答案** ⇒ ⇒ 显示「未知」。
-    const skills = _Count(0, '端脑没有「技能登记表」这张面（skills 只是叶区上的标签）');
+    const skills = _Count(0, '大脑没有「技能登记表」这张面（skills 只是叶区上的标签）');
 
     state = state.copyWith(
       providerCount: providers.value,

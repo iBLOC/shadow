@@ -85,7 +85,7 @@ class CompanionVadClient implements CompanionVadProbe {
   Future<List<CompanionSegment>> detect(Uint8List pcm) async {
     final p = port();
     if (p <= 0) {
-      throw const CompanionVadException('端脑面端口未知（大脑还没起来）');
+      throw const CompanionVadException('大脑面端口未知（大脑还没起来）');
     }
     if (pcm.isEmpty) return const [];
 

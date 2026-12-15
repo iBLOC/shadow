@@ -452,7 +452,7 @@ class MemoryScreen extends ConsumerWidget {
               // 成立 ⇒ ⇒ 有码 ⇒ ⇒ 只说「原因：<原文>」⇒ ⇒ **不说假话**。
               label != null
                   ? l10n.failureKindReason(reason)
-                  : l10n.memoryUnavailableHint('端脑', reason),
+                  : l10n.memoryUnavailableHint('大脑', reason),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
             ),

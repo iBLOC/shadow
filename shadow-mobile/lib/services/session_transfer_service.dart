@@ -122,7 +122,7 @@ class SessionTransferService {
       // ⚠️ **出声**（不许静默）—— 没配 ⇒ ⇒ 没有「本机」这一枚。
       ErrorReporter.report(
         tag: 'session_transfer_service',
-        error: '端脑面还没配 ⇒ ⇒ 「本机」那一枚没法从实际地址取出来',
+        error: '大脑面还没配 ⇒ ⇒ 「本机」那一枚没法从实际地址取出来',
       );
     }
 
@@ -151,7 +151,7 @@ class SessionTransferService {
         // encephalon unreachable — fall back to local-only discovery
         ErrorReporter.report(
           tag: 'session_transfer_service',
-          error: '端脑连不上 ⇒ ⇒ 只能发现本机这一台（会话迁移的对面没被找到）',
+          error: '大脑连不上 ⇒ ⇒ 只能发现本机这一台（会话迁移的对面没被找到）',
         );
       }
     }

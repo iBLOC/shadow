@@ -91,9 +91,9 @@ class AsrSelfTest {
     final leg = _safe(label ?? 'default');
     print('$tag[$leg]: ==== 自测开始 ====');
     final port = AsrEngine.runtimeAgentPort?.call() ?? 0;
-    print('$tag[$leg]: 端脑面 port=$port');
+    print('$tag[$leg]: 大脑面 port=$port');
     if (port <= 0) {
-      print('$tag[$leg]: ✖ 端脑面端口为 0 ⇒ ⇒ 嵌入式大脑还没起来（或不是 debug 产物）');
+      print('$tag[$leg]: ✖ 大脑面端口为 0 ⇒ ⇒ 嵌入式大脑还没起来（或不是 debug 产物）');
       return null;
     }
     final token = (AsrEngine.runtimeAdminToken?.call() ?? '').trim();
@@ -176,7 +176,7 @@ class AsrSelfTest {
         body: jsonEncode(body),
       );
     } catch (e) {
-      print('$tag[$leg]: ✖ 端脑不可达：$e');
+      print('$tag[$leg]: ✖ 大脑不可达：$e');
       return null;
     }
     print('$tag[$leg]: HTTP ${response.statusCode}');
@@ -193,7 +193,7 @@ class AsrSelfTest {
       print('$tag[$leg]: ✅ duration_secs=$dur');
       // ⚠️ **时长守恒那一格**：录了多少秒，大脑说多少秒 ⇒ ⇒ 字节没被改。
       final recorded = pcm.length / 2 / 16000;
-      print('$tag[$leg]: 录音时长=${recorded.toStringAsFixed(3)}s 端脑报=$dur');
+      print('$tag[$leg]: 录音时长=${recorded.toStringAsFixed(3)}s 大脑报=$dur');
       if (wavPath != null) {
         print('$tag[$leg]: ✅ wav=$wavPath');
       }

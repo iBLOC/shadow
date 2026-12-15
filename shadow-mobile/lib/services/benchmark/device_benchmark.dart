@@ -161,7 +161,7 @@ class DeviceBenchmarkRunner {
   Future<Map<String, dynamic>> buildProfile() async {
     final port = neuronPort() ?? 0;
     if (port <= 0) {
-      throw DeviceBenchmarkUnavailable('端脑没起来（neuron 面端口未知）');
+      throw DeviceBenchmarkUnavailable('大脑没起来（neuron 面端口未知）');
     }
 
     final catalog = await catalogLoader();
@@ -334,7 +334,7 @@ class DeviceBenchmarkRunner {
       generatedTokens: tokens,
       elapsedMs: elapsedMs,
       detail: tokens == null
-          ? '端脑没报 token 数 ⇒ 这一档不记速度'
+          ? '大脑没报 token 数 ⇒ 这一档不记速度'
           : '输出 $tokens token',
     );
   }

@@ -212,7 +212,7 @@ class EncephalonMobileService {
       _adminToken = result['adminToken'] as String?;
       _isRunning = true;
       _log.info(
-        'Encephalon 嵌入式运行时已启动, 端口: $_port, 端脑面: ${_agentPort ?? 0}'
+        'Encephalon 嵌入式运行时已启动, 端口: $_port, 大脑面: ${_agentPort ?? 0}'
         '${_shadowKey != null ? ', shadow key: 已设' : ', shadow key: 无'}'
         '${_adminToken != null ? ', admin token: 已设' : ', admin token: 无'}',
       );

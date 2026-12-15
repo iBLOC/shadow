@@ -5,7 +5,7 @@ This document describes the **web target** of the shadow-desktop frontend. The s
 ## Why
 
 - One codebase, two artifacts: desktop binary (Tauri) **and** web SPA (Vite).
-- The web version keeps everything that does not depend on the Rust side: HTTP calls to the **brain face** (端脑面), WebRTC, mDNS-aware Discovery page, OpenAI-compatible chat.
+- The web version keeps everything that does not depend on the Rust side: HTTP calls to the **brain face** (脑面), WebRTC, mDNS-aware Discovery page, OpenAI-compatible chat.
 - Native-only features (window controls, secure storage, system tray) become soft no-ops on the web via `safeInvoke()`.
 
 ## Commands
@@ -25,7 +25,7 @@ pnpm dev:web              # http://localhost:5173
 
 | Build-time env | Default | Effect |
 |---|---|---|
-| `VITE_PREFRONTAL_URL` | `http://127.0.0.1:60080` | Override the backend URL the web UI talks to. ⚠️ **名字是历史遗留** —— 它指的是**端脑/脑面**（不是「前额叶」）；没设时回落到 `127.0.0.1:60080`（桌面 sidecar 的默认口），**没有「同源」这回事**。 |
+| `VITE_PREFRONTAL_URL` | `http://127.0.0.1:60080` | Override the backend URL the web UI talks to. ⚠️ **名字是历史遗留** —— 它指的是**大脑/脑面**（不是「前额叶」）；没设时回落到 `127.0.0.1:60080`（桌面 sidecar 的默认口），**没有「同源」这回事**。 |
 
 Set it at build time:
 ```bash
@@ -74,8 +74,8 @@ server {
         try_files $uri $uri/ /index.html;
     }
 
-    # Brain-face reverse-proxy ⚠️ 端口是 **60080**（端脑面），
-    # 不是 8082 —— 8082 现在是独立端脑服务器（encephalon-server）的口，
+    # Brain-face reverse-proxy ⚠️ 端口是 **60080**（脑面），
+    # 不是 8082 —— 8082 现在是独立大脑服务器（encephalon-server）的口，
     # prefrontal 自己的默认口也已经搬到 18083。
     location /api/ {
         proxy_pass http://localhost:60080;

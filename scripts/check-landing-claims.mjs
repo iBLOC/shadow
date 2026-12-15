@@ -82,16 +82,16 @@ export function archLayerTitle(labelHtml) {
 
 /**
  * **P12 的豁免表** —— 标题**逐字相等**才放行 ⇒ ⇒ 新加的一层照样判红。
- * ⚠️ **到期条件**：B3 用户可见文案批次完成后删掉这条 ⇒ ⇒ 那一格自己会红。
+ * ⚠️ **2026-12-15：已清空** —— B3 文案批次完成 ⇒ ⇒ 到期条件已满足 ⇒ ⇒ 撤掉。
+ *   （**空表 ≠ 不判** ⇒ ⇒ 判据本体 P12 仍在 ⇒ ⇒ 画一层端脑照样红。）
  */
-export const ARCH_LAYER_EXEMPTIONS = [
-  {
-    id: 'endbrain-layer-pending-b3',
-    title: '端脑 / Telencephalon',
-    why: '端脑这一层已于 2026-12-12 废除并入大脑仓 ⇒ ⇒ 这一行是落地页的用户可见文案 ⇒ ⇒ 归 B3 文案批次',
-    until: 'B3 用户可见文案批次完成后删掉这条豁免',
-  },
-];
+export const ARCH_LAYER_EXEMPTIONS = [];
+/*
+ * ⚠️ **为什么撤** —— 原来这里登记着「端脑 / Telencephalon」那一层，
+ *   until 写的是「B3 用户可见文案批次完成后删掉这条豁免」
+ *   ⇒ ⇒ B3 做完（架构图那一层已并入大脑层 ＋ 落地页文案全清）⇒ ⇒ 这一格自己会红
+ *   ⇒ ⇒ **现在撤掉** ⇒ ⇒ 落地页再画一层「端脑」就是真的判红。
+ */
 
 /** 判据族数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
 export const RULE_COUNT = 12;
@@ -508,9 +508,10 @@ export function selfTest() {
     const html = clean.replace('</body>', '<p class="arch-layer-label">端脑 / Telencephalon v2</p></body>');
     return judge(html).violations.some((v) => v.rule === 'P12');
   });
-  add('正控 P12：豁免表登记的那一层 ⇒ 不判红', () => {
-    const html = clean.replace('</body>', '<p class="arch-layer-label">' + ARCH_LAYER_EXEMPTIONS[0].title + '</p></body>');
-    return !judge(html).violations.some((v) => v.rule === 'P12');
+  add('负控 P12：豁免表已清空 ⇒ 「端脑」层判红（原豁免到期）', () => {
+    if (ARCH_LAYER_EXEMPTIONS.length !== 0) return false;
+    const html = clean.replace('</body>', '<p class="arch-layer-label">端脑 / Telencephalon</p></body>');
+    return judge(html).violations.some((v) => v.rule === 'P12');
   });
   add('正控 P12：架构图里没有「端脑」⇒ 不判红', () => {
     const html = clean.replace('</body>', '<p class="arch-layer-label">大脑 / Encephalon</p></body>');

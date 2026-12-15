@@ -42,7 +42,7 @@ use crate::AppState;
 /// ⇒ ⇒ ⇒ 脑面还没起来时**如实报错**，不许拿任何常量顶上。
 pub(crate) fn brain_base() -> Result<String, String> {
     crate::brain_face::runtime_base_url().ok_or_else(|| {
-        "端脑那张面还没起来（还没有实际端口）—— 等它上线再试".to_string()
+        "大脑那张面还没起来（还没有实际端口）—— 等它上线再试".to_string()
     })
 }
 
