@@ -1,6 +1,6 @@
 # 架构文档索引 —— 每一份的**现状状态**
 
-> ⚠️ **这个目录里 69 个文件（67 份 `.md` ＋ 2 份非 `.md`）；表格里列的 34 份文档，只有 9 份还能当「现状」读。**
+> ⚠️ **这个目录里 77 个文件（75 份 `.md` ＋ 2 份非 `.md`）；表格里列的 36 份文档，只有 9 份还能当「现状」读。**
 > 其余 25 份是**带日期的设计稿 / 审计 / 实测快照** —— 它们记录的是**当时**的决策与现场，
 > 不是今天的代码。README 曾经把整个目录标成「现行架构文档」⇒ ⇒ 那会把人引向已被推翻的
 > 结论（最典型：桌面端那个 `:8085` 端口早就不存在了，neuron 2026-11-03 起是 router-only）。
@@ -49,7 +49,7 @@
 **同日第十七刀把第三档的「另一半」接上了**（§⑫㉁：⚠️ **「降级阶梯的第三档」＝ 专家在系统内存 ＋ **其余在加速设备**，它有**两半**，而刀 14 只做了第一半**〔`add_cpu_moe_override`〕⇒ ⇒ ⇒ **第二半在 neuron 里原本无处安放** —— 因为 neuron's `llamacpp` 档**从来没编进 llama.cpp 的 CUDA 后端**〔**声明级实测**：`cargo tree -e features` 在 `--features llamacpp,cuda` 下给 `llama-cpp-sys-2` 开出的 feature 集里**没有 `cuda`** ⇒ ⇒ `GGML_CUDA` 没开 ⇒ ⇒ build 出来的 llama.cpp **一个 GPU 后端都没有** ⇒ ⇒ ⇒ `with_n_gpu_layers(u32::MAX)` 是**空指令**〕⇒ ⇒ ⇒ **而且策略层与执行者会脱钩**：策略层说的「显存」是 **candle 测的**〔机器的事实〕，而「这条腿有没有 GPU 后端」是**执行者那个 build 的事实** ⇒ ⇒ 两个可以不一致 ⇒ ⇒ ⇒ 不一致时策略层照样说「其余在显存」而执行者没有那一侧 ⇒ ⇒ ⇒ **「显存」是假话** ⇒ ⇒ ⇒ 这一刀：① `cuda` 档转发 `llama-cpp-2?/cuda`〔**`?` 是承重的** ⇒ ⇒ 「默认档不带 GPU」不受影响；实测 `--features llamacpp` 下**仍然没有** `cuda`〕＋ ② 策略层多收一个**执行者自己报的**事实 `executor_has_gpu`〔llama.cpp 的 `supports_gpu_offload()`〕⇒ ⇒ **没有 ⇒ ⇒ 退 Host**〔不是 Unknown —— 那是「判不了」，这里是「判定了没有」〕⇒ ⇒ 且这条前提**排在「是不是 MoE」之前**〔「全在加速设备上」本身也需要有那个设备〕＋ ③ CI 新增 `llamacpp-cuda` job〔**架构钉版 86** ⇒ ⇒ 上游默认那**十个**架构是小时级 ⇒ ⇒ 而 `CMAKE_CUDA_ARCHITECTURES` 这颗旋钮**原生可用**（`llama-cpp-sys-2` 的 build.rs 把所有 `CMAKE_*` 透传给 cmake）〕⇒ ⇒ ⇒ 闸 **G27**〔接线 ＋ 前提 ＋ CI 三件事一条闸钉住〕⇒ ⇒ **27 条全绿** ＋ **反向验证✔**〔4/4 退化副本**全部变红**〕⇒ ⇒ ⚠️ **判据源必须是文件**〔用 `cargo metadata` 读 feature 表的话，退化副本**改不动它** ⇒ ⇒ ⇒ 那条退化路径就证明不了这盏灯会红〕⇒ ⇒ ⚠️ **流水线级读数仍欠**〔本轮未提交〕） |
 | [`2026-11-25-neuron-packaging-channels.md`](2026-11-25-neuron-packaging-channels.md) | **neuron 的打包 ＝ 大脑的「渠道」**（渠道表 ＋ 三条纪律 ＋ 引用纪律的实测） | ✅ **实测：neuron 只有端脑仓引用它**（CI 检出的 14 个仓里，neuron's 依赖边**只有端脑仓那一条**；叶区四仓〔diencephalon／hippocampus／prefrontal／synapse〕的依赖图里**没有 neuron**、桌面端也没有 ⇒ ⇒ 「绝对禁止」**目前守住了**）· ⚠️ 但它此前只是一句口头纪律 ⇒ ⇒ 现在**钉住了**（新闸 **G13**：持有方唯一）· ✅ **产物层**：手机 `.so`／桌面 `exe`／android `.so` ⇒ **每个渠道一个带 runtime 的产物** ⇒ ⇒ **没有第二套运行时** ⇒ ⇒ 「分渠道打不同的 so」正是现在的形状 · ✅ **渠道表唯一真相**（`scripts/neuron-channels.json`，机器可读）＋ 闸 **G15／G16** 拿它跟各仓 manifest **对账**（沿转发边算出来的 neuron 档 == 表里写的）⇒ ⇒ **表与代码不许各说各的** · ⚠️ · ✅ **同日第二刀把「发行档」接上了**（刀 11：发行链改为**按渠道表**决定档位〔新发行入口 `scripts/release-desktop.mjs`〕⇒ ⇒ Windows 发行 job 装 CUDA 工具链 ⇒ ⇒ 走 **desktop-gpu** 档；没有 nvcc ⇒ ⇒ **退 CPU 档并出声** ⇒ ⇒ 新闸 **G18／G19／G20**〔平台×后端／表↔发行／gap 逐跳核对〕＋ **G21**〔编 GPU 档的 CI job 必须**接上 CUDA 工具链 ＋ 断言 nvcc**——不许用「把 GPU 档排除掉」换绿〕⇒ ⇒ 闸 **22 条全绿**⇒ ⇒ ⚠️ **发行链本身（真发版那一次）仍没跑过** ⇒ ⇒ 产物级读数仍欠）· **仍欠**：CI 的 GPU 覆盖〔端脑仓／neuron 的 `--all-features` job〕／化石副本里的旧形态 neuron 边〔tele-iso 的 hippocampus → neuron 等〕／归属闸当前红在 N15〔别的会话在飞〕 |
 
-## 🔵 冻结的历史快照（7 份 —— 描述的是**当时**的决策，不是现状）
+## 🔵 冻结的历史快照（8 份 —— 描述的是**当时**的决策，不是现状）
 
 | 文档 | 为什么过时 |
 |---|---|
@@ -59,6 +59,7 @@
 | [`2026-09-23-shadow-desktop-uiux-audit.md`](2026-09-23-shadow-desktop-uiux-audit.md) | ❌ 审计里的缺失项几乎全补了；SSE 事件枚举名也变了 |
 | [`2026-09-23-qiankun-evaluation.md`](2026-09-23-qiankun-evaluation.md) | ⚠️ **结论仍成立**（v1 不采用 qiankun），但整份是冻结的评估快照 |
 | [`2026-09-25-doc-sync-changelog.md`](2026-09-25-doc-sync-changelog.md) | ❌ 一次性文档同步清单（`cerebellum/` 已退役，工作流栈迁进大脑 workspace） |
+| [`2026-12-15-desktop-overlay-shadow-scrollbar.md`](2026-12-15-desktop-overlay-shadow-scrollbar.md) | ✅ **当天有效**：桌面端浮层全量清单（含阴影来源／滚动条来源／文件:行）＋ 三套组件库的**实读**选型论证（Radix vs astryx vs @shadcn/react）＋ 「之前为什么没做对、这次靠什么结构性改动才一次做对」＋ 明暗两套真机读数 · ⚠️ **清单与行号会随代码漂** ⇒ ⇒ 现状以 `AGENTS.md` ＋ 新闸 `scripts/check-desktop-overlay-surface.mjs` 为准 · ⚠️ 真机截图来自 **Playwright ＋ 本机 Chrome**（内置 Browser 面板当次不可用） |
 | [`2026-09-25-shadow-desktop-test-bugfix.md`](2026-09-25-shadow-desktop-test-bugfix.md) | ❌ 一次性读数型报告（测试规模、`prefrontalUrl` 端口都变了） |
 
 ## 📐 设计稿（**尚未实现** —— 不得当「现状」读）
