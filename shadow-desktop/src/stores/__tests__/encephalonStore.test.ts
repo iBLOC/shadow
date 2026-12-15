@@ -237,4 +237,94 @@ describe('encephalonStore —— 端脑连接配置', () => {
     useEncephalonStore.getState().setRuntimeBaseUrl('http://127.0.0.1:0');
     expect(useEncephalonStore.getState().connection.baseUrl).not.toBe('http://127.0.0.1:0');
   });
+
+  it('持久化版本是 3（旧默认族被洗白那一刀）', () => {
+    const options = (
+      useEncephalonStore as unknown as {
+        persist: {
+          getOptions: () => {
+            version?: number;
+          };
+        };
+      }
+    ).persist.getOptions();
+
+    expect(options.version).toBe(3);
+  });
+
+  it('迁移：v2 持久化里的旧默认族（localhost 那种拼法）＋ userConfigured:true ⇒ ⇒ 重算 ⇒ ⇒ 地址清空', () => {
+    const options = (
+      useEncephalonStore as unknown as {
+        persist: {
+          getOptions: () => {
+            migrate?: (persisted: unknown, version: number) => unknown;
+          };
+        };
+      }
+    ).persist.getOptions();
+
+    const migrated = options.migrate!(
+      {
+        connection: {
+          baseUrl: 'http://localhost:60080',
+          apiKey: 'k',
+          userConfigured: true,
+        },
+      },
+      2,
+    ) as { connection: { baseUrl: string; apiKey: string; userConfigured: boolean } };
+
+    // ⚠️ **旧默认族 ⇒ ⇒ 不是用户配的** ⇒ ⇒ 地址一并清空 ⇒ ⇒ 运行时端口接管
+    expect(migrated.connection.userConfigured).toBe(false);
+    expect(migrated.connection.baseUrl).toBe('');
+    expect(migrated.connection.apiKey).toBe('k');
+  });
+
+  it('迁移：v2 持久化里用户**真的**配过的地址 ⇒ ⇒ **保留**（不许被重算丢掉）', () => {
+    const options = (
+      useEncephalonStore as unknown as {
+        persist: {
+          getOptions: () => {
+            migrate?: (persisted: unknown, version: number) => unknown;
+          };
+        };
+      }
+    ).persist.getOptions();
+
+    const migrated = options.migrate!(
+      {
+        connection: {
+          baseUrl: 'http://192.168.1.50:7777',
+          apiKey: '',
+          userConfigured: true,
+        },
+      },
+      2,
+    ) as { connection: { baseUrl: string; userConfigured: boolean } };
+
+    expect(migrated.connection.userConfigured).toBe(true);
+    expect(migrated.connection.baseUrl).toBe('http://192.168.1.50:7777');
+  });
+
+  it('setRuntimeBaseUrl：持久化里的旧默认族被洗白成 userConfigured:true ⇒ ⇒ 运行时端口**接管**', () => {
+    useEncephalonStore.setState({
+      connection: { baseUrl: 'http://localhost:60080', apiKey: '', userConfigured: true },
+    });
+
+    useEncephalonStore.getState().setRuntimeBaseUrl('http://127.0.0.1:54321');
+
+    // ⚠️ **旧默认族不是用户配的** ⇒ ⇒ 运行时端口**必须**接管
+    expect(useEncephalonStore.getState().connection.baseUrl).toBe('http://127.0.0.1:54321');
+    expect(useEncephalonStore.getState().connection.userConfigured).toBe(false);
+  });
+
+  it('setRuntimeBaseUrl：用户**真的**配过的地址 ⇒ ⇒ **仍然不动**（用户配的永远赢）', () => {
+    useEncephalonStore.setState({
+      connection: { baseUrl: 'http://192.168.1.50:7777', apiKey: '', userConfigured: true },
+    });
+
+    useEncephalonStore.getState().setRuntimeBaseUrl('http://127.0.0.1:54321');
+
+    expect(useEncephalonStore.getState().connection.baseUrl).toBe('http://192.168.1.50:7777');
+  });
 });
