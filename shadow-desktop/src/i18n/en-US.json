@@ -243,6 +243,7 @@
     "newAudioChat": "Voice chat",
     "newVideoChat": "Video chat",
     "newDefaultBadge": "Default",
+    "createMenu": "New chat menu",
     "newAudioTitle": "Voice session",
     "newVideoTitle": "Video session",
     "audioSessionFallback": "Voice session",

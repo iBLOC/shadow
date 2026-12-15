@@ -1,0 +1,555 @@
+/**
+ * 桌面端浮层与滚动条闸 —— 判据引擎
+ * ============================================================================
+ *
+ * ## 它补的是哪一格
+ * ⚠️ 2026-12-15 实测：「桌面端这个菜单的阴影和滚动条问题一直没解决」——
+ *   真因不是纪律松，是**没有尺子**：
+ *   · 阴影：`tailwind.config.ts` 的 boxShadow 只覆盖 sm/md/lg ⇒ ⇒ `shadow-xl`
+ *     与**裸** `shadow` 落回 Tailwind v4 内建的硬编码 rgba；
+ *   · 滚动条：App.css 里只有 4 条 `::-webkit-scrollbar*` 私有伪元素，
+ *     **没有**标准属性（scrollbar-width / scrollbar-color），
+ *     而且滑块色写死 `hsl(var(--border))` ⇒ ⇒ 暗色下 12% 白、亮色下 90% 亮度
+ *     ⇒ ⇒ 两套主题里滑块都几乎看不见。
+ * ⇒ ⇒ 这道闸把那把尺子补上：**五族判据，每族都带正控/负控，且负控并入普通跑**。
+ *
+ * ## 五族判据
+ *   R1 阴影令牌化 —— boxShadow 覆盖表**盖住 Tailwind v4 内建刻度的全部档**
+ *      ＋ 每个取值都指向 var(--shadow-elevation-*)；源码里不许散写 rgba 与 px
+ *   R2 滚动条双写 —— 标准属性（scrollbar-width / scrollbar-color）**与**
+ *      WebKit 私有伪元素必须同时在；取值全部来自 --scrollbar-* 令牌；
+ *      且明暗两套滑块色必须**不同**（相同 ⇒ 等于没分主题）
+ *   R3 浮层走原语 —— 源码里不许再出现手写浮层（role=menu/menuitem/listbox/dialog
+ *      或 fixed inset-0 + z-50）⇒ ⇒ 必须走仓内 ui/ 原语封装
+ *   R4 孤儿浮层 —— 已知缺口名单里的组件必须**仍无产品调用点**
+ *      ⇒ ⇒ 谁把它接到产品上，闸立刻红 ⇒ ⇒ 「先迁到原语，再从名单里划掉」
+ *   R5 单一真相源 —— 滚动条规则只许出现在 styles/scrollbar.css 一处
+ *
+ * ## ⚠️ **掏空判据 ⇒ 普通跑 EXIT=1**（2026-12-15 用户定的对抗式要求）
+ * 本引擎把**每族判据的变异用例并入普通路径**：普通跑除了扫真仓，
+ * 还会把每族判据各跑一次「改坏样本」
+ * ⇒ ⇒ 判据被掏空（语法合法、恒真）⇒ ⇒ 那条变异样本不会被判红
+ * ⇒ ⇒ 闸立刻红（kind=rule-disabled）⇒ ⇒ **失败不再长得像成功**。
+ *
+ * ## 退出码
+ *   0 绿 ｜ 1 红（有违规／判据失能）｜ 2 判不了（读不到 ⇒ ≠ 没问题）
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { stripComments } from './strip-comments.mjs';
+import {
+  RULE_COUNT,
+  TAILWIND_BUILTIN_SHADOW_SCALE,
+  ALLOWED_CUSTOM_OVERLAYS,
+  ORPHAN_OVERLAYS,
+  DESKTOP_SRC,
+  SCROLLBAR_CSS,
+  TAILWIND_CONFIG,
+  REQUIRED_SCROLLBAR_VARS,
+} from './desktop-overlay-surface-registry.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+export const REPO_ROOT = path.resolve(HERE, '..', '..');
+
+const V = (kind, rel, line, text, why) => ({ kind, rel, line, text, why });
+
+/** 读仓里的一段文件（相对仓根）—— 读不到返回 null（**不是**空串） */
+export function readRel(root, rel) {
+  const p = path.join(root, rel);
+  if (!fs.existsSync(p)) return null;
+  return fs.readFileSync(p, 'utf8');
+}
+
+/** 递归列目录下的文件（返回相对仓根的路径） */
+export function listFiles(root, relDir, exts) {
+  const base = path.join(root, relDir);
+  if (!fs.existsSync(base)) return [];
+  const out = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, e.name);
+      if (e.isDirectory()) walk(abs);
+      else if (!exts || exts.some((x) => e.name.endsWith(x))) {
+        out.push(path.relative(root, abs).split(path.sep).join('/'));
+      }
+    }
+  };
+  walk(base);
+  return out.sort();
+}
+
+/** CSS 只剥块注释（CSS 里 `//` 不是注释 —— url(https://…) 会被误伤） */
+export function stripCssComments(src) {
+  return src.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
+}
+
+/**
+ * 解析 `boxShadow: { … }` 覆盖表 —— 这是**实际生效的解析表**（行为锚点）。
+ * ⚠️ 不是「文件里出现了 shadow-elevation 字样」—— 那是注释，不是行为。
+ */
+export function parseBoxShadowTable(text) {
+  if (!text) return null;
+  const i = text.indexOf('boxShadow');
+  if (i < 0) return null;
+  const open = text.indexOf('{', i);
+  if (open < 0) return null;
+  let depth = 0;
+  let end = -1;
+  for (let k = open; k < text.length; k++) {
+    const ch = text[k];
+    if (ch === '{') depth++;
+    else if (ch === '}') { depth--; if (depth === 0) { end = k; break; } }
+  }
+  if (end < 0) return null;
+  const body = text.slice(open + 1, end);
+  const entries = [];
+  const re = /(['"]?)([A-Za-z0-9_-]+)\1\s*:\s*(['"])([\s\S]*?)\3/g;
+  let m;
+  while ((m = re.exec(body))) entries.push({ key: m[2], value: m[4] });
+  return { entries, raw: body };
+}
+
+/** ============================ R1 阴影令牌化 ============================ */
+export function ruleShadowTokens({ tailwindConfig, sources }) {
+  const violations = [];
+  const table = parseBoxShadowTable(tailwindConfig);
+  if (!table) {
+    violations.push(V(
+      'shadow-table-missing', TAILWIND_CONFIG, 0,
+      'boxShadow 覆盖表读不到（表不存在 / 括号不配对）',
+      '⇒ ⇒ 读不到实际生效的解析表 ⇒ ⇒ 阴影是否走令牌**判不了** ⇒ ⇒ 不许当干净。',
+    ));
+    return violations;
+  }
+  const keys = table.entries.map((e) => e.key);
+  for (const e of table.entries) {
+    if (e.key === 'none') continue;
+    if (!/var\(--shadow-elevation-/.test(e.value)) {
+      violations.push(V(
+        'shadow-not-token', TAILWIND_CONFIG, 0,
+        `boxShadow.${e.key} = ${e.value}`,
+        '⇒ ⇒ 这一档不解析到 --shadow-elevation-* ⇒ ⇒ 会落回 Tailwind 内建的硬编码 rgba。',
+      ));
+    }
+  }
+  for (const k of TAILWIND_BUILTIN_SHADOW_SCALE) {
+    if (!keys.includes(k)) {
+      violations.push(V(
+        'shadow-scale-uncovered', TAILWIND_CONFIG, 0,
+        `boxShadow 覆盖表缺 ${k} 档`,
+        `⇒ ⇒ Tailwind v4 内建刻度这一档没被覆盖 ⇒ ⇒ 谁写了 shadow-${k === 'DEFAULT' ? '' : k} 就会落回内建 rgba。`,
+      ));
+    }
+  }
+  for (const f of sources) {
+    const code = stripComments(f.text, {});
+    code.split(/\r?\n/).forEach((ln, idx) => {
+      if (/shadow-\[/.test(ln)) {
+        violations.push(V(
+          'shadow-arbitrary', f.rel, idx + 1, ln.trim(),
+          '⇒ ⇒ 任意值阴影把 rgba 与 px 散写进类名 ⇒ ⇒ 绕过令牌 ⇒ ⇒ 阴影有两套真相源。',
+        ));
+      }
+      const bm = /boxShadow\s*[:=]\s*['"`]([^'"`]*)['"`]/.exec(ln);
+      if (bm) {
+        const val = bm[1];
+        if (val !== 'none' && !/var\(--shadow-elevation-/.test(val)) {
+          violations.push(V(
+            'shadow-inline-raw', f.rel, idx + 1, ln.trim(),
+            '⇒ ⇒ 内联 boxShadow 没走令牌 ⇒ ⇒ 阴影有两套真相源。',
+          ));
+        }
+      }
+    });
+  }
+  return violations;
+}
+
+/** ============================ R2 滚动条双写 ============================ */
+/** 令牌名 → design-tokens.json scrollbar 段的键（thumb-hover → thumbHover） */
+function tokenKeyOf(cssVarName) {
+  return cssVarName.replace(/^--scrollbar-/, '').replace(/-([a-z])/g, (m, c) => c.toUpperCase());
+}
+
+function hasScrollbarToken(seg, key) {
+  if (!seg) return false;
+  if (seg[key] !== undefined) return true;
+  if (seg.light && seg.light[key] !== undefined) return true;
+  if (seg.dark && seg.dark[key] !== undefined) return true;
+  return false;
+}
+
+export function ruleScrollbarDual({ scrollbarCss, tokensJson }) {
+  const violations = [];
+  if (scrollbarCss == null) {
+    violations.push(V(
+      'scrollbar-file-missing', SCROLLBAR_CSS, 0,
+      '读不到 styles/scrollbar.css',
+      '⇒ ⇒ 滚动条规则的唯一真相源读不到 ⇒ ⇒ **判不了** ⇒ ⇒ 不许当干净。',
+    ));
+    return violations;
+  }
+  const code = stripCssComments(scrollbarCss);
+  const required = [
+    'scrollbar-width',
+    'scrollbar-color',
+    '::-webkit-scrollbar',
+    '::-webkit-scrollbar-track',
+    '::-webkit-scrollbar-thumb',
+    '::-webkit-scrollbar-corner',
+  ];
+  for (const token of required) {
+    if (!code.includes(token)) {
+      violations.push(V(
+        'scrollbar-missing-mechanism', SCROLLBAR_CSS, 0,
+        `缺 ${token}`,
+        '⇒ ⇒ 标准属性与 WebKit 私有伪元素必须**双写** ⇒ ⇒ 缺一半 ⇒ ⇒ 另一半引擎上滑块根本不在那儿（或滑块看不见）。',
+      ));
+    }
+  }
+  const used = new Set();
+  for (const m of code.matchAll(/var\((--scrollbar-[a-z-]+)\)/g)) used.add(m[1]);
+  for (const need of REQUIRED_SCROLLBAR_VARS) {
+    if (!code.includes(need)) {
+      violations.push(V(
+        'scrollbar-not-token', SCROLLBAR_CSS, 0,
+        `没用 ${need}`,
+        '⇒ ⇒ 这一项的取值**没走令牌** ⇒ ⇒ 写死在那儿 ⇒ ⇒ 明暗两套不会各自成立 ⇒ ⇒ 等于回到写死的 hsl(var(--border))。',
+      ));
+    }
+  }
+  if (used.size === 0) {
+    violations.push(V(
+      'scrollbar-not-token', SCROLLBAR_CSS, 0,
+      '一条 var(--scrollbar-*) 都没有',
+      '⇒ ⇒ 取值没走令牌 ⇒ ⇒ 明暗两套不会各自成立 ⇒ ⇒ 等于回到写死的 hsl(var(--border))。',
+    ));
+  }
+  const seg = tokensJson && tokensJson.scrollbar;
+  if (!seg) {
+    violations.push(V(
+      'scrollbar-tokens-missing', 'design-tokens.json', 0,
+      '没有 scrollbar 段',
+      '⇒ ⇒ 令牌源里没有 scrollbar 段 ⇒ ⇒ 滚动条取值无源 ⇒ ⇒ 判不了。',
+    ));
+    return violations;
+  }
+  for (const name of used) {
+    const key = tokenKeyOf(name);
+    if (!hasScrollbarToken(seg, key)) {
+      violations.push(V(
+        'scrollbar-token-unknown', 'design-tokens.json', 0,
+        `令牌 ${name} 不在 scrollbar 段里`,
+        '⇒ ⇒ CSS 引用了一个不存在于令牌源的变量 ⇒ ⇒ 取值会落空 ⇒ ⇒ 滑块回到浏览器默认。',
+      ));
+    }
+  }
+  const light = seg.light || {};
+  const dark = seg.dark || {};
+  for (const k of ['thumb', 'thumbHover']) {
+    if (!light[k]) {
+      violations.push(V(
+        'scrollbar-no-light-variant', 'design-tokens.json', 0,
+        `light.${k} 缺`,
+        '⇒ ⇒ 明暗两套必须**各自**有滑块色 ⇒ ⇒ 缺一套 ⇒ ⇒ 那一套主题里滑块看不见。',
+      ));
+    }
+    if (!dark[k]) {
+      violations.push(V(
+        'scrollbar-no-dark-variant', 'design-tokens.json', 0,
+        `dark.${k} 缺`,
+        '⇒ ⇒ 明暗两套必须**各自**有滑块色 ⇒ ⇒ 缺一套 ⇒ ⇒ 那一套主题里滑块看不见。',
+      ));
+    }
+  }
+  if (light.thumb && dark.thumb && light.thumb === dark.thumb) {
+    violations.push(V(
+      'scrollbar-same-variant', 'design-tokens.json', 0,
+      `light.thumb === dark.thumb（${light.thumb}）`,
+      '⇒ ⇒ 明暗两套滑块色相同 ⇒ ⇒ 等于没分主题 ⇒ ⇒ 「滚动条看不见」会在其中一套主题里原样复发。',
+    ));
+  }
+  return violations;
+}
+
+/** ============================ R3 浮层走原语 ============================ */
+export function ruleOverlayPrimitive({ sources, allowedRels, orphanRels }) {
+  const violations = [];
+  for (const f of sources) {
+    if (f.rel.startsWith('shadow-desktop/src/components/ui/')) continue;
+    if (allowedRels.includes(f.rel) || orphanRels.includes(f.rel)) continue;
+    const code = stripComments(f.text, {});
+    code.split(/\r?\n/).forEach((ln, idx) => {
+      const rm = /role=["'](menu|menuitem|listbox|dialog)["']/.exec(ln);
+      if (rm) {
+        violations.push(V(
+          'handwritten-overlay-role', f.rel, idx + 1, ln.trim(),
+          '⇒ ⇒ 手写浮层（role=' + rm[1] + '）⇒ ⇒ 阴影 / 定位 / 焦点各写各的 ⇒ ⇒ 请走仓内原语（ui/dropdown-menu、ui/context-menu、ui/dialog）。',
+        ));
+      }
+      if (/fixed inset-0/.test(ln) && /z-50/.test(ln)) {
+        violations.push(V(
+          'handwritten-overlay-modal', f.rel, idx + 1, ln.trim(),
+          '⇒ ⇒ 手写模态（fixed inset-0 ＋ z-50）⇒ ⇒ 请走 ui/dialog 原语（portal ＋ 遮罩 ＋ Esc ＋ 焦点管理一次到位）。',
+        ));
+      }
+    });
+  }
+  return violations;
+}
+
+/** ============================ R4 孤儿浮层 ============================ */
+export function ruleOrphanOverlays({ sources, orphans }) {
+  const violations = [];
+  for (const o of orphans) {
+    const name = path.basename(o.rel).replace(/\.[tj]sx?$/, '');
+    for (const f of sources) {
+      if (f.rel === o.rel) continue;
+      const code = stripComments(f.text, {});
+      if (!new RegExp('\\b' + name + '\\b').test(code)) continue;
+      violations.push(V(
+        'orphan-overlay-wired', f.rel, 0,
+        `引用了 ${name}（${o.rel}）`,
+        '⇒ ⇒ 名单里的孤儿浮层被接到产品上了 ⇒ ⇒ 它那套类名整仓零 CSS 定义 ⇒ ⇒ 一旦上线就是「文档流里的裸 div」⇒ ⇒ 请先迁到原语，再从名单里划掉。',
+      ));
+    }
+  }
+  return violations;
+}
+
+/** ============================ R5 单一真相源 ============================ */
+export function ruleSingleScrollbarSource({ cssFiles }) {
+  const violations = [];
+  for (const f of cssFiles) {
+    if (f.rel === SCROLLBAR_CSS) continue;
+    const code = stripCssComments(f.text);
+    const idx = code.indexOf('::-webkit-scrollbar');
+    if (idx < 0) continue;
+    const line = code.slice(0, idx).split(/\r?\n/).length;
+    violations.push(V(
+      'duplicate-scrollbar-source', f.rel, line,
+      '::-webkit-scrollbar',
+      '⇒ ⇒ 滚动条规则出现**第二处**真相源 ⇒ ⇒ 两份颜色迟早对不上 ⇒ ⇒ 唯一真相源是 ' + SCROLLBAR_CSS + '。',
+    ));
+  }
+  return violations;
+}
+
+/** ============================ 正控/负控（变异并入普通跑） ============================ */
+/**
+ * ⚠️ **这几条不是「自检专属」** —— 它们在**普通跑**里也会执行。
+ *
+ * 目的：判据被掏空（语法合法、恒真）时，闸在**普通路径**上就红。
+ * 机制：每族判据各有一份「改坏样本」⇒ ⇒ 判据恒真 ⇒ ⇒ 改坏样本不会被判红
+ *       ⇒ ⇒ 闸报 kind=rule-disabled ⇒ ⇒ EXIT=1。
+ */
+const TOKENS_FIXTURE = {
+  scrollbar: {
+    width: '10px',
+    radius: '5px',
+    track: 'transparent',
+    light: { thumb: '#D4D4D8', thumbHover: '#A1A1AA' },
+    dark: { thumb: '#3F3F46', thumbHover: '#52525B' },
+  },
+};
+
+const GOOD_TAILWIND = [
+  "boxShadow: {",
+  '  DEFAULT: "var(--shadow-elevation-sm)",',
+  '  sm: "var(--shadow-elevation-sm)",',
+  '  md: "var(--shadow-elevation-md)",',
+  '  lg: "var(--shadow-elevation-lg)",',
+  '  xl: "var(--shadow-elevation-lg)",',
+  '  "2xl": "var(--shadow-elevation-lg)",',
+  '  "2xs": "var(--shadow-elevation-sm)",',
+  '  xs: "var(--shadow-elevation-sm)",',
+  '  none: "none",',
+  "}",
+].join('\n');
+
+const GOOD_SCROLLBAR_CSS = [
+  '* {',
+  '  scrollbar-width: thin;',
+  '  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);',
+  '}',
+  '::-webkit-scrollbar { width: var(--scrollbar-width); }',
+  '::-webkit-scrollbar-track { background: var(--scrollbar-track); }',
+  '::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); }',
+  '::-webkit-scrollbar-corner { background: var(--scrollbar-track); }',
+].join('\n');
+
+export const POSITIVE_CONTROLS = [
+  {
+    rule: 'R1',
+    name: '负控 R1：boxShadow 覆盖表少一档 ⇒ 必须判红',
+    run: () => {
+      const cfg = GOOD_TAILWIND.replace('  xl: "var(--shadow-elevation-lg)",', '').replace('  "2xs": "var(--shadow-elevation-sm)",', '').replace('  xs: "var(--shadow-elevation-sm)",', '');
+      const r = ruleShadowTokens({ tailwindConfig: cfg, sources: [] });
+      return r.some((x) => x.kind === 'shadow-scale-uncovered');
+    },
+  },
+  {
+    rule: 'R1',
+    name: '负控 R1：某一档写死 rgba ⇒ 必须判红',
+    run: () => {
+      const cfg = GOOD_TAILWIND.replace('xl: "var(--shadow-elevation-lg)"', 'xl: "0 20px 25px -5px rgba(0,0,0,0.1)"');
+      const r = ruleShadowTokens({ tailwindConfig: cfg, sources: [] });
+      return r.some((x) => x.kind === 'shadow-not-token');
+    },
+  },
+  {
+    rule: 'R1',
+    name: '负控 R1：源码里散写任意值阴影 ⇒ 必须判红',
+    run: () => {
+      const r = ruleShadowTokens({
+        tailwindConfig: GOOD_TAILWIND,
+        sources: [{ rel: 'shadow-desktop/src/pages/X.tsx', text: 'const a = <div className="shadow-[0_2px_4px_rgba(0,0,0,0.3)]" />' }],
+      });
+      return r.some((x) => x.kind === 'shadow-arbitrary');
+    },
+  },
+  {
+    rule: 'R2',
+    name: '负控 R2：滚动条只剩私有伪元素（去掉标准属性）⇒ 必须判红',
+    run: () => {
+      const css = '::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-thumb { background: #888; }';
+      const r = ruleScrollbarDual({ scrollbarCss: css, tokensJson: TOKENS_FIXTURE });
+      return r.some((x) => x.kind === 'scrollbar-missing-mechanism');
+    },
+  },
+  {
+    rule: 'R2',
+    name: '负控 R2：明暗两套滑块色相同 ⇒ 必须判红',
+    run: () => {
+      const tokens = { scrollbar: { width: '10px', track: 'transparent', light: { thumb: '#888888', thumbHover: '#999999' }, dark: { thumb: '#888888', thumbHover: '#999999' } } };
+      const r = ruleScrollbarDual({ scrollbarCss: GOOD_SCROLLBAR_CSS, tokensJson: tokens });
+      return r.some((x) => x.kind === 'scrollbar-same-variant');
+    },
+  },
+  {
+    rule: 'R2',
+    name: '负控 R2：滑块色写死不接令牌 ⇒ 必须判红',
+    run: () => {
+      const css = GOOD_SCROLLBAR_CSS.replace('var(--scrollbar-thumb)', '#888888');
+      const r = ruleScrollbarDual({ scrollbarCss: css, tokensJson: TOKENS_FIXTURE });
+      return r.some((x) => x.kind === 'scrollbar-not-token');
+    },
+  },
+  {
+    rule: 'R3',
+    name: '负控 R3：手写 role=menu 浮层 ⇒ 必须判红',
+    run: () => {
+      const r = ruleOverlayPrimitive({
+        sources: [{ rel: 'shadow-desktop/src/pages/X.tsx', text: 'const a = <div role="menu" className="absolute z-50" />' }],
+        allowedRels: [],
+        orphanRels: [],
+      });
+      return r.some((x) => x.kind === 'handwritten-overlay-role');
+    },
+  },
+  {
+    rule: 'R3',
+    name: '负控 R3：手写模态（fixed inset-0 ＋ z-50）⇒ 必须判红',
+    run: () => {
+      const r = ruleOverlayPrimitive({
+        sources: [{ rel: 'shadow-desktop/src/pages/Y.tsx', text: 'const b = <div className="fixed inset-0 z-50 bg-black/70" />' }],
+        allowedRels: [],
+        orphanRels: [],
+      });
+      return r.some((x) => x.kind === 'handwritten-overlay-modal');
+    },
+  },
+  {
+    rule: 'R4',
+    name: '负控 R4：孤儿浮层被接到产品上 ⇒ 必须判红',
+    run: () => {
+      const r = ruleOrphanOverlays({
+        sources: [{ rel: 'shadow-desktop/src/pages/Z.tsx', text: 'import { MoveSessionDialog } from ../components/MoveSessionDialog;' }],
+        orphans: [{ rel: 'shadow-desktop/src/components/MoveSessionDialog.tsx' }],
+      });
+      return r.some((x) => x.kind === 'orphan-overlay-wired');
+    },
+  },
+  {
+    rule: 'R5',
+    name: '负控 R5：第二处滚动条规则 ⇒ 必须判红',
+    run: () => {
+      const r = ruleSingleScrollbarSource({
+        cssFiles: [{ rel: 'shadow-desktop/src/App.css', text: '::-webkit-scrollbar { width: 8px; }' }],
+      });
+      return r.some((x) => x.kind === 'duplicate-scrollbar-source');
+    },
+  },
+];
+
+/** 跑一遍所有变异用例 —— 返回没被抓住的（**空数组 = 判据都活着**） */
+export function runPositiveControls() {
+  const failed = [];
+  for (const c of POSITIVE_CONTROLS) {
+    let ok = false;
+    try {
+      ok = !!c.run();
+    } catch (e) {
+      ok = false;
+    }
+    if (!ok) failed.push(c.rule + ' · ' + c.name);
+  }
+  return { failed, total: POSITIVE_CONTROLS.length };
+}
+
+/** ============================ 主跑 ============================ */
+export function runGate({ root = REPO_ROOT } = {}) {
+  const rels = listFiles(root, DESKTOP_SRC, ['.ts', '.tsx', '.css']);
+  const sources = rels
+    .filter((r) => r.endsWith('.ts') || r.endsWith('.tsx'))
+    .map((rel) => ({ rel, text: readRel(root, rel) }));
+  const cssFiles = rels
+    .filter((r) => r.endsWith('.css'))
+    .map((rel) => ({ rel, text: readRel(root, rel) }));
+
+  const tailwindConfig = readRel(root, TAILWIND_CONFIG);
+  const scrollbarCss = readRel(root, SCROLLBAR_CSS);
+  const cannotJudge = [];
+  let tokensJson = null;
+  const tjText = readRel(root, 'design-tokens.json');
+  if (tjText == null) {
+    cannotJudge.push({ rel: 'design-tokens.json', why: '读不到令牌源 ⇒ 滚动条取值无源 ⇒ 判不了' });
+  } else {
+    try {
+      tokensJson = JSON.parse(tjText);
+    } catch (e) {
+      cannotJudge.push({ rel: 'design-tokens.json', why: 'JSON 解析失败 ⇒ 判不了：' + (e && e.message ? e.message : String(e)) });
+    }
+  }
+
+  const violations = [];
+  violations.push(...ruleShadowTokens({ tailwindConfig, sources: sources.concat(cssFiles) }));
+  violations.push(...ruleScrollbarDual({ scrollbarCss, tokensJson }));
+  violations.push(...ruleOverlayPrimitive({
+    sources,
+    allowedRels: ALLOWED_CUSTOM_OVERLAYS.map((x) => x.rel),
+    orphanRels: ORPHAN_OVERLAYS.map((x) => x.rel),
+  }));
+  violations.push(...ruleOrphanOverlays({ sources, orphans: ORPHAN_OVERLAYS }));
+  violations.push(...ruleSingleScrollbarSource({ cssFiles }));
+
+  // ⚠️ **变异用例并入普通跑** ⇒ ⇒ 判据被掏空时，普通路径就红。
+  const controls = runPositiveControls();
+  for (const f of controls.failed) {
+    violations.push(V('rule-disabled', 'scripts/lib/desktop-overlay-surface.mjs', 0, f, '⇒ ⇒ **判据失能**：这条变异样本没被判红 ⇒ ⇒ 判据已被掏空（恒真）⇒ ⇒ 闸不能再放行。'));
+  }
+
+  return {
+    root,
+    files: rels.length,
+    sources: sources.length,
+    violations,
+    cannotJudge,
+    controls,
+    ruleCount: RULE_COUNT,
+  };
+}
+

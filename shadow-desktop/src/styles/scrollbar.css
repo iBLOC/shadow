@@ -1,0 +1,56 @@
+/* ============================================================
+ * Shadow 桌面端滚动条 —— 全局唯一真相源
+ *
+ * ⚠️⚠️ **标准属性与 WebKit 私有伪元素必须双写**（2026-12-15）
+ * ------------------------------------------------------------------
+ * 这是两个开关，不是一套样式的两种写法：
+ *   · 标准属性（scrollbar-width / scrollbar-color）
+ *     —— Firefox 全系列、Chromium 121+、Safari 18.2+
+ *   · 私有伪元素（::-webkit-scrollbar*）
+ *     —— 旧 WebKit / 旧 Chromium，以及标准属性回退前的兜底
+ * 只写一套 ⇒ ⇒ 另一半引擎上「滑块根本不在那儿」或「滑块看不见」。
+ *
+ * ⚠️ **取值全部来自令牌**（design-tokens.json 的 scrollbar 段 ⇒ tokens.css）
+ * ⇒ ⇒ 明暗两套各有自己的滑块色 ⇒ ⇒ **不再复用 --border**：
+ *    --border 在暗色下是 12% 白、亮色下是 90% 亮度
+ *    ⇒ ⇒ 两套主题里滑块都几乎看不见 ⇒ ⇒ 这就是「滚动条一直没做对」的直接原因。
+ *
+ * ⚠️ **本文件是唯一真相源** —— App.css 里那 4 条旧规则已经删掉（它写死
+ *    `hsl(var(--border))` 且没有标准属性）⇒ ⇒ 不许再在别处写第二条。
+ * ============================================================ */
+
+@layer base {
+  /* ---- 标准属性 ----
+   * 命中每一个可滚动元素（含 Radix portal 到 body 的浮层内容层）
+   * ⇒ ⇒ 浮层内部的滚动容器与页面滚动条是同一套取值。 */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
+
+  /* ---- WebKit 私有伪元素 ---- */
+  ::-webkit-scrollbar {
+    width: var(--scrollbar-width);
+    height: var(--scrollbar-width);
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: var(--scrollbar-radius);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+  }
+
+  /* 横向 + 纵向交叉的那个角 —— 旧规则漏了它 ⇒ ⇒ 角落里会露出一条
+     与滑块不同色的硬边（旧规则用 transparent 轨道 + 硬编码 thumb 色，
+     那条硬边在两套主题里都看得见）。 */
+  ::-webkit-scrollbar-corner {
+    background: var(--scrollbar-track);
+  }
+}

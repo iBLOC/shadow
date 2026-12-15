@@ -247,6 +247,11 @@ export function buildCss(tokens) {
   L.push(`  --shadow-elevation-sm: ${tokens.shadow.light.sm};`);
   L.push(`  --shadow-elevation-md: ${tokens.shadow.light.md};`);
   L.push(`  --shadow-elevation-lg: ${tokens.shadow.light.lg};`);
+  L.push(`  --scrollbar-width: ${tokens.scrollbar.width};`);
+  L.push(`  --scrollbar-radius: ${tokens.scrollbar.radius};`);
+  L.push(`  --scrollbar-track: ${tokens.scrollbar.track};`);
+  L.push(`  --scrollbar-thumb: ${tokens.scrollbar.light.thumb};`);
+  L.push(`  --scrollbar-thumb-hover: ${tokens.scrollbar.light.thumbHover};`);
   L.push(`  --logo-ink: ${c.brand.logo.inkLight};`);
   L.push('}');
   L.push('');
@@ -280,6 +285,8 @@ export function buildCss(tokens) {
   L.push(`  --shadow-elevation-sm: ${tokens.shadow.dark.sm};`);
   L.push(`  --shadow-elevation-md: ${tokens.shadow.dark.md};`);
   L.push(`  --shadow-elevation-lg: ${tokens.shadow.dark.lg};`);
+  L.push(`  --scrollbar-thumb: ${tokens.scrollbar.dark.thumb};`);
+  L.push(`  --scrollbar-thumb-hover: ${tokens.scrollbar.dark.thumbHover};`);
   L.push(`  --ambient-glow: ${rgbaString(rgbToHex({ ...hexToRgb(accent.seed), a: 0.16 }))};`);
   L.push(`  --ambient-glow-2: ${rgbaString(rgbToHex({ ...hexToRgb(accent.seed), a: 0.08 }))};`);
   L.push(`  --logo-ink: ${c.brand.logo.inkDark};`);

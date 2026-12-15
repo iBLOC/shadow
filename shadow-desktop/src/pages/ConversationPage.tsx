@@ -45,7 +45,18 @@ import { useChatDisplayStore } from '../stores/chatDisplayStore';
 import { documentsClient } from '../lib/documentsClient';
 import { setTurnAttachmentArtifactIds } from '../lib/chatAttachmentArtifacts';
 import { ArtifactImageTile } from '../components/chat/ArtifactImageTile';
-import { Button, EmptyState } from '../components/ui';
+import {
+  Button,
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  EmptyState,
+} from '../components/ui';
 import { VoiceButton } from '../components/ui/voice-button';
 import { LongConversationBar } from '../components/chat/LongConversationBar';
 import { ConversationErrorBanner } from '../components/chat/ConversationErrorBanner';
@@ -245,11 +256,10 @@ export function ConversationPage() {
   );
   // 调试 JSON：右键消息弹出的菜单（屏幕坐标 + 是第几条消息）。
   // 右键是桌面端「长按」的等价手势 —— 触屏上的长按在这里没有可靠的事件源。
-  const [debugMenu, setDebugMenu] = useState<{
-    x: number;
-    y: number;
-    index: number;
-  } | null>(null);
+  // 调试 JSON：右键消息弹出的菜单。
+  // 右键是桌面端「长按」的等价手势 —— 触屏上的长按在这里没有可靠的事件源。
+  // ⚠️ 只留「是哪一条消息」—— 坐标、翻转、贴边全交给 Radix ContextMenu。
+  const [debugMenu, setDebugMenu] = useState<{ index: number } | null>(null);
   // 复制结果提示：**失败也要说**（静默失败＝「复制成功」的假象）。
   const [debugNotice, setDebugNotice] = useState<{
     kind: 'ok' | 'error';
@@ -257,8 +267,8 @@ export function ConversationPage() {
   } | null>(null);
   const [stagedImages, setStagedImages] = useState<StagedImage[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const [showCreateMenu, setShowCreateMenu] = useState(false);
-  const createMenuRef = useRef<HTMLDivElement | null>(null);
+  // ⚠️ showCreateMenu / createMenuRef 已删（2026-12-15）—— 新建会话菜单
+  //    改由 Radix DropdownMenu 自管开关与定位 ⇒ ⇒ 不再需要自己那份布尔状态。
   const fileInputRef = useRef<HTMLInputElement>(null);
   // ⚠️ **长对话模式** —— 它**不是**另一个模式，是**同一个对话的另一种输入面**
   // ⇒ ⇒ 消息流**一个字不动** ⇒ ⇒ agent 点名的那些面（图片／图表／a2ui）继续
@@ -358,28 +368,9 @@ export function ConversationPage() {
     };
   }, [activeConversationId, addMessage, t]);
 
-  // + 三选一弹层：点击外部 / Esc 关闭。
-  useEffect(() => {
-    if (!showCreateMenu) return;
-    const onClick = (e: MouseEvent) => {
-      if (
-        createMenuRef.current &&
-        e.target instanceof Node &&
-        !createMenuRef.current.contains(e.target)
-      ) {
-        setShowCreateMenu(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowCreateMenu(false);
-    };
-    document.addEventListener('mousedown', onClick);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onClick);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [showCreateMenu]);
+  // ⚠️ 新建会话菜单的「点击外部 / Esc 关闭」**已交给 Radix**（DropdownMenu
+  //    自带）⇒ ⇒ 这一段手写的 document 级监听连同 showCreateMenu / createMenuRef
+  //    状态一起删掉 ⇒ ⇒ 少一条真相源，也少一个「菜单关了但状态还在」的缝。
 
   // 调试 JSON 菜单：Esc / 滚动关闭（滚动后菜单坐标就失效了，留着会
   // 悬在别的内容上 ⇒ ⇒ 看起来像「点这条复制了旁边那条」）。
@@ -488,7 +479,8 @@ export function ConversationPage() {
   /** + 三选一弹层中语音/视频的回调。直接调 `recording_start` 写入后端，
    *  把返回的 bookkeeping 落到 conversation store；AI 不参与（record-only）。 */
   const handleCreateRecording = async (mode: RecordingMode) => {
-    setShowCreateMenu(false);
+    // ⚠️ 旧写法在这里 setShowCreateMenu(false)（菜单自己关）—— Radix DropdownMenu
+    //    在 onSelect 后**自动关闭** ⇒ ⇒ 这一句已删（那个状态本身也已删）。
     try {
       const s = await invoke<{
         id: string;
@@ -1291,60 +1283,56 @@ export function ConversationPage() {
               data-testid="conversation-archive-box-toggle"
             />
           </div>
-          <div className="relative" ref={createMenuRef}>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<Plus size={18} />}
-              onClick={() => setShowCreateMenu((v) => !v)}
-              aria-haspopup="menu"
-              aria-expanded={showCreateMenu}
-              data-testid="conversation-new-button"
-            />
-            {showCreateMenu && (
-              <div
-                role="menu"
-                className="absolute right-0 top-full z-20 mt-1 w-44 overflow-hidden rounded-md border border-border bg-card shadow-lg"
+          {/* ⚠️ **新建会话菜单已换成 Radix DropdownMenu**（2026-12-15）——
+              portal 到 body、碰撞检测、Esc / 点外关闭、键盘导航、焦点归还
+              全部交给组件库 ⇒ ⇒ 不再手搓「absolute ＋ z-20 ＋ 自己监听
+              document mousedown / keydown」那一套。
+              阴影：内容层 `shadow-lg` ⇒ ⇒ 解析到 var(--shadow-elevation-lg)。 */}
+          <DropdownMenu>
+            {/* ⚠️ **可访问名不许与空态那颗 CTA 同名** —— 空态那颗按钮的
+                文案就是 `conversation.newChat`（"新对话"）⇒ ⇒ 若这个菜单触发器
+                也用同一个名字 ⇒ ⇒ 界面上就有**两颗同名按钮** ⇒ ⇒ 读屏用户
+                分不清是哪一颗 ⇒ ⇒ 连 `getByRole('button', {name})` 这种
+                判据都会变成「找到多个」⇒ ⇒ 所以这里另起一个键：
+                `conversation.createMenu`（"新建对话菜单"）。*/}
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<Plus size={18} />}
+                aria-label={t('conversation.createMenu')}
+                data-testid="conversation-new-button"
+              />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem
+                onSelect={() => {
+                  handleNewConversation();
+                }}
+                data-testid="conversation-new-text"
               >
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
-                  onClick={() => {
-                    setShowCreateMenu(false);
-                    handleNewConversation();
-                  }}
-                  data-testid="conversation-new-text"
-                >
-                  <MessageSquare size={14} className="text-muted-foreground" />
-                  <span className="flex-1">{t('conversation.newTextChat')}</span>
-                  <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                    {t('conversation.newDefaultBadge', { defaultValue: '默认' })}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
-                  onClick={() => void handleCreateRecording('audio')}
-                  data-testid="conversation-new-audio"
-                >
-                  <Mic size={14} className="text-muted-foreground" />
-                  <span className="flex-1">{t('conversation.newAudioChat')}</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
-                  onClick={() => void handleCreateRecording('video')}
-                  data-testid="conversation-new-video"
-                >
-                  <Video size={14} className="text-muted-foreground" />
-                  <span className="flex-1">{t('conversation.newVideoChat')}</span>
-                </button>
-              </div>
-            )}
-          </div>
+                <MessageSquare size={14} className="text-muted-foreground" />
+                <span className="flex-1">{t('conversation.newTextChat')}</span>
+                <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                  {t('conversation.newDefaultBadge', { defaultValue: '默认' })}
+                </span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => void handleCreateRecording('audio')}
+                data-testid="conversation-new-audio"
+              >
+                <Mic size={14} className="text-muted-foreground" />
+                <span className="flex-1">{t('conversation.newAudioChat')}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => void handleCreateRecording('video')}
+                data-testid="conversation-new-video"
+              >
+                <Video size={14} className="text-muted-foreground" />
+                <span className="flex-1">{t('conversation.newVideoChat')}</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
 
         <div className="relative p-3">
@@ -1538,17 +1526,25 @@ export function ConversationPage() {
               ) : (
                 <>
                   {activeConversation.messages.map((msg, messageIndex) => (
-                    <div
+                    <ContextMenu
                       key={msg.id}
+                      open={debugMenu?.index === messageIndex}
+                      onOpenChange={(open) => {
+                        if (!open) setDebugMenu(null);
+                      }}
+                    >
+                    {/* ⚠️ 缩进刻意保持原样：这次迁移只动浮层的两条边界，
+                        消息气泡体内的每一行逐字不动 ⇒ ⇒ 评审时只看得到
+                        「浮层从哪儿开始、到哪儿结束」。 */}
+                    <ContextMenuTrigger asChild>
+                    <div
                       onContextMenu={(e) => {
                         // 右键 = 桌面端的「长按」。preventDefault 是必须的：
                         // 否则 WebView2 会盖一层系统菜单，把我们的入口挡住。
+                        // ⚠️ 菜单的定位交给 Radix（它在指针处开、用浮层碰撞检测夹边）
+                        // ⇒ ⇒ 这里只负责「记下是哪一条消息」。
                         e.preventDefault();
-                        setDebugMenu({
-                          x: e.clientX,
-                          y: e.clientY,
-                          index: messageIndex,
-                        });
+                        setDebugMenu({ index: messageIndex });
                       }}
                       className={cn(
                         'flex max-w-[80%] gap-3',
@@ -1731,6 +1727,38 @@ export function ConversationPage() {
                         </div>
                       </div>
                     </div>
+                    </ContextMenuTrigger>
+                    <ContextMenuContent>
+                      <ContextMenuItem
+                        onSelect={() =>
+                          void copyDebugJson(
+                            buildChatMessageDebugJson({
+                              conversation: activeConversation,
+                              message: msg,
+                              index: messageIndex,
+                            }),
+                          )
+                        }
+                        data-testid="conversation-copy-message-json"
+                      >
+                        <FileJson size={14} className="text-muted-foreground" />
+                        <span className="flex-1">{t('conversation.debugJson.copyMessage')}</span>
+                      </ContextMenuItem>
+                      <ContextMenuItem
+                        onSelect={() =>
+                          void copyDebugJson(
+                            buildChatConversationDebugJson({
+                              conversation: activeConversation,
+                            }),
+                          )
+                        }
+                        data-testid="conversation-copy-conversation-json"
+                      >
+                        <FileJson size={14} className="text-muted-foreground" />
+                        <span className="flex-1">{t('conversation.debugJson.copyConversation')}</span>
+                      </ContextMenuItem>
+                    </ContextMenuContent>
+                    </ContextMenu>
                   ))}
                   {isLoading && (
                     <div className="flex max-w-[80%] gap-3">
@@ -1977,64 +2005,10 @@ export function ConversationPage() {
           pending state without re-running the message render). */}
       {/* 调试 JSON —— 右键消息弹出的菜单。
           调试器（开发 agent）吃这一份：消息本身 + 第几条 + 会话上下文。
-          点背板 / Esc / 滚动都会关掉它（见上面的 effect）。 */}
-      {debugMenu && activeConversation && activeConversation.messages[debugMenu.index] && (
-        <>
-          <div
-            className="fixed inset-0 z-40"
-            onClick={() => setDebugMenu(null)}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              setDebugMenu(null);
-            }}
-            data-testid="conversation-debug-menu-backdrop"
-          />
-          <div
-            role="menu"
-            className="fixed z-50 w-60 overflow-hidden rounded-md border border-border bg-card py-1 shadow-lg"
-            style={{
-              left: Math.min(debugMenu.x, Math.max(0, window.innerWidth - 248)),
-              top: Math.min(debugMenu.y, Math.max(0, window.innerHeight - 104)),
-            }}
-            data-testid="conversation-debug-menu"
-          >
-            <button
-              type="button"
-              role="menuitem"
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
-              onClick={() =>
-                void copyDebugJson(
-                  buildChatMessageDebugJson({
-                    conversation: activeConversation,
-                    message: activeConversation.messages[debugMenu.index],
-                    index: debugMenu.index,
-                  }),
-                )
-              }
-              data-testid="conversation-copy-message-json"
-            >
-              <FileJson size={14} className="text-muted-foreground" />
-              <span className="flex-1">{t('conversation.debugJson.copyMessage')}</span>
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-muted"
-              onClick={() =>
-                void copyDebugJson(
-                  buildChatConversationDebugJson({
-                    conversation: activeConversation,
-                  }),
-                )
-              }
-              data-testid="conversation-copy-conversation-json"
-            >
-              <FileJson size={14} className="text-muted-foreground" />
-              <span className="flex-1">{t('conversation.debugJson.copyConversation')}</span>
-            </button>
-          </div>
-        </>
-      )}
+          ⚠️ **浮层本体已搬进每条消息的 Radix `ContextMenu`**（见上面的 map）：
+          定位／翻转／视口碰撞／点外关闭全部交给组件库 ⇒ ⇒ 不再手搓
+          `Math.min(x, window.innerWidth - 248)` 那套夹取，也不再需要那块
+          全屏背板。Esc / 滚动关闭仍由上面的 effect 负责（受控 open）。 */}
       {/* 复制结果 —— 成功与失败都出声（失败静默＝复制成功的假象）。 */}
       {debugNotice && (
         <div

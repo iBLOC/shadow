@@ -153,7 +153,23 @@
       "sm": "0 1px 2px 0 rgba(0,0,0,0.05)",
       "md": "0 1px 3px 0 rgba(0,0,0,0.06), 0 8px 20px -6px rgba(0,0,0,0.08)",
       "lg": "0 2px 6px 0 rgba(0,0,0,0.05), 0 24px 48px -12px rgba(0,0,0,0.10)"
-    }
+    },
+    "_note": "sm/md/lg 三档是**唯一的阴影真相源** ⇒ 桌面端 tokens.css 投影成 --shadow-elevation-* ⇒ Tailwind 的 shadow-sm/md/lg 全部改写指到它们 ⇒ 浮层阴影不再有第二套数值。"
+  },
+
+  "scrollbar": {
+    "width": "10px",
+    "radius": "5px",
+    "track": "transparent",
+    "dark": {
+      "thumb": "#3F3F46",
+      "thumbHover": "#52525B"
+    },
+    "light": {
+      "thumb": "#D4D4D8",
+      "thumbHover": "#A1A1AA"
+    },
+    "_note": "滚动条是**桌面端浏览器原生控件** ⇒ 它的两套写法（标准 scrollbar-width/scrollbar-color ＋ WebKit 私有伪元素）必须同时存在，否则 Firefox 与 Chromium 各走一半。取值按明暗分两套 —— 旧实现取 hsl(var(--border))，那个值在暗色下是 12% 白、在亮色下是 90% 亮度 ⇒ 两套主题里滑块都几乎看不见。"
   },
 
   "radius": {

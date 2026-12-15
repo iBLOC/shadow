@@ -93,24 +93,12 @@
     animation: pulse 2s ease-in-out infinite;
   }
 
-  /* ============================================
-     Scrollbar (subtle)
-     ============================================ */
-  ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    background: hsl(var(--border));
-    border-radius: 4px;
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    background: hsl(var(--muted-foreground) / 0.5);
-  }
+  /* ⚠️ **滚动条规则已搬走**（2026-12-15 · 桌面端浮层/滚动条统一那刀）
+     —— 旧规则只有 4 条 ::-webkit-scrollbar* 私有伪元素，**没有**标准属性
+        （scrollbar-width / scrollbar-color）⇒ ⇒ 非 WebKit 引擎上滑块根本不在那儿；
+        而且滑块色写死 `hsl(var(--border))` ⇒ ⇒ 暗色下 12% 白、亮色下 90% 亮度
+        ⇒ ⇒ 两套主题里滑块都几乎看不见 ⇒ ⇒ 这就是「滚动条一直没做对」的直接原因。
+     —— 新的唯一真相源：`src/styles/scrollbar.css`（标准属性 + 私有伪元素双写，
+        取值全部来自 design-tokens.json 的 scrollbar 段 ⇒ 明暗各一套）。
+     —— 这里**不许**再写第二条滚动条规则 ⇒ ⇒ 两份真相源 = 两份颜色 = 迟早对不上。 */
 }

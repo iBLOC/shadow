@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { Button, Badge, EmptyState, Loading } from '../components/ui';
+import { Button, Badge, Dialog, DialogContent, DialogHeader, DialogTitle, EmptyState, Loading } from '../components/ui';
 import { AddProviderModal } from '../components/business';
 import { CapabilityDefaultsCard } from '../components/business/CapabilityDefaultsCard';
 // ⚠️ 输入模态（2026-11-16）—— 「这条模型吃什么」＋ 来源。
@@ -1191,12 +1191,17 @@ function DownloadModelDialog({ model, onClose, onSubmit }: {
     : id;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm" onClick={onClose}>
-      <div
-        className="flex w-full max-w-md flex-col gap-4 rounded-lg border border-border bg-card p-6"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 className="text-lg font-semibold text-foreground">{t('models.downloadTitle')}</h3>
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      {/* ⚠️ **已换成 Radix Dialog**（2026-12-15 · 桌面端浮层统一那刀）——
+          自制 modal 之前是「fixed ＋ flex 居中」的两层裸 div：**没有阴影、
+          没有焦点陷阱、Esc 不关、点外不关** ⇒ ⇒ 浮层没有「浮起来」的那口气。
+          现在走仓里既有的 ui/dialog 原语 ⇒ ⇒ portal ＋ 遮罩 ＋ Esc ＋ 点外关闭
+          ＋ 焦点管理一次到位；阴影用 `shadow-lg` ⇒ ⇒ 解析到
+          var(--shadow-elevation-lg)（Tailwind boxShadow 已被覆盖成全档令牌）。 */}
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t('models.downloadTitle')}</DialogTitle>
+        </DialogHeader>
 
         <div className="rounded-md border border-border bg-muted p-3 text-sm">
           <div className="font-medium text-foreground">{model.id}</div>
@@ -1251,7 +1256,7 @@ function DownloadModelDialog({ model, onClose, onSubmit }: {
             {t('models.download')}
           </Button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

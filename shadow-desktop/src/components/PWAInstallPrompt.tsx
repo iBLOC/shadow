@@ -65,13 +65,22 @@ export function PWAInstallPrompt() {
     setShow(false);
   };
 
+  // ⚠️ **类名整仓零 CSS 定义**（2026-12-15 查实）—— `.pwa-install-prompt` /
+  //    `.pwa-install-content` / `.pwa-install-text` 这三个类名在本仓**没有任何
+  //    一条 CSS**（index.css / App.css / tailwind.config 全都没有）
+  //    ⇒ ⇒ 以前它以**文档流里的裸 div** 渲染 ⇒ ⇒ 既不浮、也没有影子。
+  //    现在直接用 Tailwind 工具类 ⇒ ⇒ 定位归仓的层序、阴影归 --shadow-elevation-lg。
   return (
-    <div className="pwa-install-prompt" role="dialog" aria-label={t('common.pwa.installTitle')}>
-      <div className="pwa-install-content">
+    <div
+      className="fixed bottom-4 right-4 z-50 w-[min(420px,92vw)] rounded-lg border border-border bg-card p-4 shadow-lg"
+      role="dialog"
+      aria-label={t('common.pwa.installTitle')}
+    >
+      <div className="flex items-center gap-3">
         <Download size={20} />
-        <div className="pwa-install-text">
+        <div className="flex flex-1 flex-col">
           <strong>{t('common.pwa.installTitle')}</strong>
-          <span>{t('common.pwa.installDesc')}</span>
+          <span className="text-sm text-muted-foreground">{t('common.pwa.installDesc')}</span>
         </div>
         <Button onClick={accept}>
           {t('common.pwa.install')}
