@@ -1,219 +1,368 @@
-import * as React from "react"
-import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
-import { Check, ChevronRight, Circle } from "lucide-react"
+import * as React from 'react';
+import {
+  DropdownMenu as AstryxDropdownMenu,
+  DropdownMenuCheckboxItem as AstryxDropdownMenuCheckboxItem,
+  DropdownMenuDivider as AstryxDropdownMenuDivider,
+  DropdownMenuGroup as AstryxDropdownMenuGroup,
+  DropdownMenuItem as AstryxDropdownMenuItem,
+  DropdownMenuRadioGroup as AstryxDropdownMenuRadioGroup,
+  DropdownMenuRadioItem as AstryxDropdownMenuRadioItem,
+  DropdownMenuSubMenu as AstryxDropdownMenuSubMenu,
+} from '@astryxdesign/core/DropdownMenu';
 
-import { cn } from "@/lib/utils"
+import { cn } from '@/lib/utils';
+import {
+  ALIGN_TO_ALIGNMENT,
+  SIDE_TO_PLACEMENT,
+  findChildByType,
+  menuRowLabel,
+  renderTriggerControl,
+} from './menu-adapter';
 
 /* ============================================================
- * Radix DropdownMenu 的本地封装
+ * 菜单浮层 —— **底座换成 astryx**（2026-12-16 用户裁定）
  *
- * ⚠️ **为什么是 Radix 而不是 astryx 的 DropdownMenu**（2026-12-15）
- * ------------------------------------------------------------------
- * · astryx 的菜单走原生 `popover="auto"` + CSS anchor positioning
- *   （`anchor-size()`）＋ StyleX 原子类 ⇒ ⇒ 阴影落在 astryx 自己的
- *   `--shadow-low/med/high` 命名空间 ⇒ ⇒ **第二套阴影真相源**；
- *   而本仓的规矩是「阴影一律走 --shadow-elevation-*」。
- * · 本仓既有浮层（dialog / select / alert-dialog）**本来就全是 Radix 底座
- *   ＋ CVA ＋ Tailwind 类** ⇒ ⇒ 补一个同构的 dropdown-menu 不是「换库」，
- *   是把仓里已有的惯例补齐。
- * · 阴影：内容层用 `shadow-lg` ⇒ ⇒ 解析到 `var(--shadow-elevation-lg)`
- *   （Tailwind boxShadow 已被本仓覆盖成全档令牌，见 tailwind.config.ts）。
- * · 滚动条：内容层用 `overflow-y-auto` ⇒ ⇒ **原生滚动容器** ⇒ ⇒ 全局
- *   滚动条规则（标准属性 + 私有伪元素，取值来自令牌）照常生效。
- *   ⚠️ 这里**不用** Radix ScrollArea —— 实读它的 viewport 会强制注入
- *   `scrollbar-width:none` + `::-webkit-scrollbar{display:none}`
- *   （@radix-ui/react-scroll-area@1.4.3 dist/index.mjs:187）
- *   ⇒ ⇒ 它把原生滚动条藏掉、自画一个 thumb ⇒ ⇒ 令牌驱动的滚动条
- *   在浮层里根本不会出现 ⇒ ⇒ 与本次要求相悖 ⇒ ⇒ 故不采用。
+ * ⚠️ **为什么换**：2026-12-15 那一刀把这两个菜单做成 **Radix 底座**，
+ *   当时的理由是「astryx 的阴影走它自己的 --shadow-low/med/high ⇒ ⇒ 第二套
+ *   真相源」。**2026-12-16 这个理由已被消掉**：
+ *   astryx 的那三个阴影 token 现在是**我们 elevation 令牌的别名**
+ *   （`src/styles/astryxTheme.ts` ⇒ `--shadow-low: var(--shadow-elevation-sm)`
+ *   等三条）⇒ ⇒ astryx 浮层的阴影**由我们的令牌算出来** ⇒ ⇒ 真相源回到唯一一处
+ *   ⇒ ⇒ astryx 的菜单原语（定位／翻转／贴边／键盘导航／焦点归还／关闭一次到位）
+ *   可以直接用上。
+ *
+ * ⚠️ **为什么仍然保 Radix 形状的 API**：仓里两个调用点
+ *   （`src/pages/ConversationPage.tsx` 的新建会话菜单 ＋ 调试 JSON 右键菜单）
+ *   用的是 Radix 形状 ⇒ ⇒ 本文件把形状**适配**到 astryx ⇒ ⇒ 调用点零改动
+ *   ⇒ ⇒ 也就**不碰**三协议那一刀正在改的文件。
+ *
+ * ⚠️ **形状适配怎么做的**：见 `./menu-adapter.tsx`（子元素扫描 ＋
+ *   `renderTrigger` 承接）。
  * ============================================================ */
 
-const DropdownMenu = DropdownMenuPrimitive.Root
+export interface DropdownMenuProps {
+  children?: React.ReactNode;
+  /** 受控开合（Radix 语义：给了就受控，不给就自己管）。 */
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Radix 的 `modal`：astryx 的菜单本来就是「点外关闭」的模态层 ⇒ 接受但不递。 */
+  modal?: boolean;
+  dir?: 'ltr' | 'rtl';
+}
 
-const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
+export function DropdownMenu({
+  children,
+  open,
+  defaultOpen,
+  onOpenChange,
+  modal: _modal,
+  dir: _dir,
+}: DropdownMenuProps) {
+  const [innerOpen, setInnerOpen] = React.useState(!!defaultOpen);
+  const isControlled = open !== undefined;
+  const isOpen = isControlled ? !!open : innerOpen;
 
-const DropdownMenuGroup = DropdownMenuPrimitive.Group
+  const handleOpenChange = React.useCallback(
+    (next: boolean) => {
+      if (!isControlled) setInnerOpen(next);
+      onOpenChange?.(next);
+    },
+    [isControlled, onOpenChange],
+  );
 
-const DropdownMenuPortal = DropdownMenuPrimitive.Portal
+  // ⚠️ **子元素扫描**：拿到 Trigger 与 Content 两个元素的 props（见 menu-adapter 的说明）。
+  const triggerEl = findChildByType(children, DropdownMenuTrigger);
+  const contentEl = findChildByType(children, DropdownMenuContent);
 
-const DropdownMenuSub = DropdownMenuPrimitive.Sub
+  const triggerProps = (triggerEl?.props ?? {}) as unknown as Record<string, unknown> & {
+    children?: React.ReactNode;
+    asChild?: boolean;
+    className?: string;
+  };
+  const contentProps = (contentEl?.props ?? {}) as unknown as Record<string, unknown> & {
+    children?: React.ReactNode;
+    className?: string;
+    align?: string;
+    side?: string;
+  };
 
-const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup
+  const alignment = ALIGN_TO_ALIGNMENT[contentProps.align ?? 'start'] ?? 'start';
+  const placement = SIDE_TO_PLACEMENT[contentProps.side ?? 'bottom'] ?? 'below';
 
-const DropdownMenuSubTrigger = React.forwardRef<
-  React.ElementRef<typeof DropdownMenuPrimitive.SubTrigger>,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubTrigger> & {
-    inset?: boolean
-  }
->(({ className, inset, children, ...props }, ref) => (
-  <DropdownMenuPrimitive.SubTrigger
-    ref={ref}
-    className={cn(
-      "flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent data-[state=open]:bg-accent",
-      inset && "pl-8",
-      className
-    )}
-    {...props}
-  >
-    {children}
-    <ChevronRight className="ml-auto h-4 w-4" />
-  </DropdownMenuPrimitive.SubTrigger>
-))
-DropdownMenuSubTrigger.displayName =
-  DropdownMenuPrimitive.SubTrigger.displayName
+  return (
+    <AstryxDropdownMenu
+      isMenuOpen={isOpen}
+      onOpenChange={handleOpenChange}
+      placement={placement}
+      alignment={alignment}
+      /**
+       * ⚠️ **最小宽度**：astryx 的菜单默认「与触发器同宽」⇒ ⇒ 触发器是个
+       * 图标钮（40px）⇒ ⇒ 菜单会被压成 40px ⇒ ⇒ 这里给一个地板
+       * （176px ＝ Tailwind 的 w-44，与调用点写的 `className="w-44"` 一致）。
+       * 调用点若给了更宽的 `w-*`，Tailwind 工具类（utilities 层）压过
+       * astryx-base ⇒ ⇒ 以调用点为准。
+       */
+      menuWidth="11rem"
+      className={contentProps.className}
+      renderTrigger={(astryxTriggerProps) =>
+        renderTriggerControl(astryxTriggerProps as unknown as Record<string, unknown>, triggerProps)
+      }
+    >
+      {contentProps.children}
+    </AstryxDropdownMenu>
+  );
+}
 
-const DropdownMenuSubContent = React.forwardRef<
-  React.ElementRef<typeof DropdownMenuPrimitive.SubContent>,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubContent>
->(({ className, ...props }, ref) => (
-  <DropdownMenuPrimitive.SubContent
-    ref={ref}
-    className={cn(
-      "z-50 min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
-      className
-    )}
-    {...props}
-  />
-))
-DropdownMenuSubContent.displayName =
-  DropdownMenuPrimitive.SubContent.displayName
+export interface DropdownMenuTriggerProps {
+  children?: React.ReactNode;
+  asChild?: boolean;
+  className?: string;
+}
 
-const DropdownMenuContent = React.forwardRef<
-  React.ElementRef<typeof DropdownMenuPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>
->(({ className, sideOffset = 4, ...props }, ref) => (
-  <DropdownMenuPrimitive.Portal>
-    <DropdownMenuPrimitive.Content
-      ref={ref}
-      sideOffset={sideOffset}
+/**
+ * 触发器 —— **由 Root 接管**（Root 从 children 里把它捞出来，交给 astryx 的
+ * `renderTrigger`）⇒ ⇒ 这个组件的本体只在「脱离 Root 单独用」时才会渲染。
+ */
+export function DropdownMenuTrigger({ children, asChild: _asChild, className }: DropdownMenuTriggerProps) {
+  return (
+    <button type="button" className={className}>
+      {children}
+    </button>
+  );
+}
+
+export interface DropdownMenuContentProps {
+  children?: React.ReactNode;
+  className?: string;
+  align?: 'start' | 'center' | 'end';
+  side?: 'top' | 'right' | 'bottom' | 'left';
+  sideOffset?: number;
+}
+
+/** 内容层 —— **由 Root 接管**（props 里的 align/side/className 交给 astryx）。 */
+export function DropdownMenuContent(_props: DropdownMenuContentProps) {
+  return null;
+}
+
+export interface DropdownMenuItemProps extends Omit<React.HTMLAttributes<HTMLElement>, 'onSelect' | 'onClick'> {
+  children?: React.ReactNode;
+  /** Radix 的选中回调（astryx 那边叫 onClick）。 */
+  onSelect?: (event: React.MouseEvent) => void;
+  disabled?: boolean;
+  inset?: boolean;
+  className?: string;
+}
+
+export const DropdownMenuItem = React.forwardRef<HTMLElement, DropdownMenuItemProps>(
+  ({ className, children, onSelect, disabled, inset, ...props }, ref) => (
+    <AstryxDropdownMenuItem
+      ref={ref as React.Ref<HTMLElement>}
+      label={menuRowLabel(children)}
+      isDisabled={disabled}
+      onClick={(event) => {
+        onSelect?.(event);
+      }}
       className={cn(
-        "z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-[8rem] overflow-y-auto overflow-x-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-[--radix-dropdown-menu-content-transform-origin]",
-        className
+        'relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors',
+        inset && 'pl-8',
+        className,
       )}
       {...props}
     />
-  </DropdownMenuPrimitive.Portal>
-))
-DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName
+  ),
+);
+DropdownMenuItem.displayName = 'DropdownMenuItem';
 
-const DropdownMenuItem = React.forwardRef<
-  React.ElementRef<typeof DropdownMenuPrimitive.Item>,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item> & {
-    inset?: boolean
-  }
->(({ className, inset, ...props }, ref) => (
-  <DropdownMenuPrimitive.Item
-    ref={ref}
-    className={cn(
-      "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-      inset && "pl-8",
-      className
-    )}
-    {...props}
-  />
-))
-DropdownMenuItem.displayName = DropdownMenuPrimitive.Item.displayName
-
-const DropdownMenuCheckboxItem = React.forwardRef<
-  React.ElementRef<typeof DropdownMenuPrimitive.CheckboxItem>,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.CheckboxItem>
->(({ className, children, checked, ...props }, ref) => (
-  <DropdownMenuPrimitive.CheckboxItem
-    ref={ref}
-    checked={checked}
-    className={cn(
-      "relative flex cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-      className
-    )}
-    {...props}
-  >
-    <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
-      <DropdownMenuPrimitive.ItemIndicator>
-        <Check className="h-4 w-4" />
-      </DropdownMenuPrimitive.ItemIndicator>
-    </span>
-    {children}
-  </DropdownMenuPrimitive.CheckboxItem>
-))
-DropdownMenuCheckboxItem.displayName =
-  DropdownMenuPrimitive.CheckboxItem.displayName
-
-const DropdownMenuRadioItem = React.forwardRef<
-  React.ElementRef<typeof DropdownMenuPrimitive.RadioItem>,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.RadioItem>
->(({ className, children, ...props }, ref) => (
-  <DropdownMenuPrimitive.RadioItem
-    ref={ref}
-    className={cn(
-      "relative flex cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
-      className
-    )}
-    {...props}
-  >
-    <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
-      <DropdownMenuPrimitive.ItemIndicator>
-        <Circle className="h-2 w-2 fill-current" />
-      </DropdownMenuPrimitive.ItemIndicator>
-    </span>
-    {children}
-  </DropdownMenuPrimitive.RadioItem>
-))
-DropdownMenuRadioItem.displayName = DropdownMenuPrimitive.RadioItem.displayName
-
-const DropdownMenuLabel = React.forwardRef<
-  React.ElementRef<typeof DropdownMenuPrimitive.Label>,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Label> & {
-    inset?: boolean
-  }
->(({ className, inset, ...props }, ref) => (
-  <DropdownMenuPrimitive.Label
-    ref={ref}
-    className={cn(
-      "px-2 py-1.5 text-sm font-semibold",
-      inset && "pl-8",
-      className
-    )}
-    {...props}
-  />
-))
-DropdownMenuLabel.displayName = DropdownMenuPrimitive.Label.displayName
-
-const DropdownMenuSeparator = React.forwardRef<
-  React.ElementRef<typeof DropdownMenuPrimitive.Separator>,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Separator>
->(({ className, ...props }, ref) => (
-  <DropdownMenuPrimitive.Separator
-    ref={ref}
-    className={cn("-mx-1 my-1 h-px bg-muted", className)}
-    {...props}
-  />
-))
-DropdownMenuSeparator.displayName = DropdownMenuPrimitive.Separator.displayName
-
-const DropdownMenuShortcut = ({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLSpanElement>) => (
-  <span
-    className={cn("ml-auto text-xs tracking-widest opacity-60", className)}
-    {...props}
-  />
-)
-DropdownMenuShortcut.displayName = "DropdownMenuShortcut"
-
-export {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuCheckboxItem,
-  DropdownMenuRadioItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuGroup,
-  DropdownMenuPortal,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuRadioGroup,
+export interface DropdownMenuCheckboxItemProps extends Omit<React.HTMLAttributes<HTMLElement>, 'onSelect' | 'onClick' | 'onChange'> {
+  children?: React.ReactNode;
+  checked?: boolean;
+  onCheckedChange?: (checked: boolean) => void;
+  onSelect?: (event: React.MouseEvent) => void;
+  disabled?: boolean;
+  className?: string;
 }
+
+export const DropdownMenuCheckboxItem = React.forwardRef<HTMLElement, DropdownMenuCheckboxItemProps>(
+  ({ className, children, checked, onCheckedChange, onSelect, disabled, ...props }, ref) => (
+    <AstryxDropdownMenuCheckboxItem
+      ref={ref as React.Ref<HTMLElement>}
+      label={menuRowLabel(children)}
+      value={!!checked}
+      onChange={(next) => {
+        onCheckedChange?.(next);
+      }}
+      onClick={(event) => {
+        onSelect?.(event);
+      }}
+      isDisabled={disabled}
+      className={cn(
+        'relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors',
+        className,
+      )}
+      {...props}
+    />
+  ),
+);
+DropdownMenuCheckboxItem.displayName = 'DropdownMenuCheckboxItem';
+
+export interface DropdownMenuRadioGroupProps {
+  children?: React.ReactNode;
+  value?: string;
+  onValueChange?: (value: string) => void;
+  /**
+   * 单选组的名字（读屏用）—— ⚠️ astryx 的 RadioGroup 把 label 列为必填
+   * ⇒ ⇒ 这里给一个可选入口；不给 ⇒ 空串（与改前「没有名字」同）。
+   */
+  label?: string;
+  className?: string;
+}
+
+export const DropdownMenuRadioGroup = React.forwardRef<HTMLDivElement, DropdownMenuRadioGroupProps>(
+  ({ className, children, value, onValueChange, label, ...props }, ref) => (
+    <AstryxDropdownMenuRadioGroup
+      ref={ref as React.Ref<HTMLDivElement>}
+      value={value}
+      label={label ?? ''}
+      onChange={(next) => {
+        onValueChange?.(next);
+      }}
+      className={className}
+      {...props}
+    >
+      {children}
+    </AstryxDropdownMenuRadioGroup>
+  ),
+);
+DropdownMenuRadioGroup.displayName = 'DropdownMenuRadioGroup';
+
+export interface DropdownMenuRadioItemProps extends Omit<React.HTMLAttributes<HTMLElement>, 'onSelect' | 'onClick'> {
+  children?: React.ReactNode;
+  value: string;
+  onSelect?: (event: React.MouseEvent) => void;
+  disabled?: boolean;
+  className?: string;
+}
+
+export const DropdownMenuRadioItem = React.forwardRef<HTMLElement, DropdownMenuRadioItemProps>(
+  ({ className, children, value, onSelect, disabled, ...props }, ref) => (
+    <AstryxDropdownMenuRadioItem
+      ref={ref as React.Ref<HTMLElement>}
+      value={value}
+      label={menuRowLabel(children)}
+      isDisabled={disabled}
+      onClick={(event) => {
+        onSelect?.(event);
+      }}
+      className={cn(
+        'relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors',
+        className,
+      )}
+      {...props}
+    />
+  ),
+);
+DropdownMenuRadioItem.displayName = 'DropdownMenuRadioItem';
+
+export interface DropdownMenuLabelProps extends React.HTMLAttributes<HTMLDivElement> {
+  children?: React.ReactNode;
+  inset?: boolean;
+  className?: string;
+}
+
+/**
+ * 分组标题 —— **astryx 没有等价物**（它的 `DropdownMenuGroup` 用 `title`
+ * 当可访问名，不是这一格）⇒ ⇒ 这一格是**纯展示** ⇒ ⇒ 直接用 div（不引任何库）。
+ */
+export const DropdownMenuLabel = React.forwardRef<HTMLDivElement, DropdownMenuLabelProps>(
+  ({ className, children, inset, ...props }, ref) => (
+    <div
+      ref={ref}
+      className={cn('px-2 py-1.5 text-sm font-semibold', inset && 'pl-8', className)}
+      {...props}
+    >
+      {children}
+    </div>
+  ),
+);
+DropdownMenuLabel.displayName = 'DropdownMenuLabel';
+
+export const DropdownMenuSeparator = React.forwardRef<
+  HTMLDivElement,
+  React.HTMLAttributes<HTMLDivElement> & { className?: string }
+>(({ className, ...props }, ref) => (
+  <AstryxDropdownMenuDivider
+    ref={ref as React.Ref<HTMLDivElement>}
+    className={cn('-mx-1 my-1 h-px bg-muted', className)}
+    {...props}
+  />
+));
+DropdownMenuSeparator.displayName = 'DropdownMenuSeparator';
+
+export const DropdownMenuShortcut = React.forwardRef<
+  HTMLSpanElement,
+  React.HTMLAttributes<HTMLSpanElement> & { className?: string }
+>(({ className, ...props }, ref) => (
+  <span ref={ref} className={cn('ml-auto text-xs tracking-widest opacity-60', className)} {...props} />
+));
+DropdownMenuShortcut.displayName = 'DropdownMenuShortcut';
+
+export const DropdownMenuGroup = React.forwardRef<
+  HTMLDivElement,
+  React.HTMLAttributes<HTMLDivElement> & { children?: React.ReactNode; className?: string }
+>(({ className, children, ...props }, ref) => (
+  <AstryxDropdownMenuGroup ref={ref as React.Ref<HTMLDivElement>} className={className} {...props}>
+    {children}
+  </AstryxDropdownMenuGroup>
+));
+DropdownMenuGroup.displayName = 'DropdownMenuGroup';
+
+/** portal —— astryx 的菜单本来就 portal 到浮层层 ⇒ ⇒ 这一格是**空壳**（不引任何库）。 */
+export function DropdownMenuPortal({ children }: { children?: React.ReactNode }) {
+  return <>{children}</>;
+}
+
+export interface DropdownMenuSubProps {
+  children?: React.ReactNode;
+}
+
+/**
+ * 子菜单 —— Radix 拆成 Sub / SubTrigger / SubContent 三件，
+ * astryx 是**一个组件**（行 ＋ 它的子行）⇒ ⇒ 这里把三件收拢：
+ * SubTrigger 的 children 当标签，SubContent 的 children 当子菜单的行。
+ */
+export function DropdownMenuSub({ children }: DropdownMenuSubProps) {
+  const triggerEl = findChildByType(children, DropdownMenuSubTrigger);
+  const contentEl = findChildByType(children, DropdownMenuSubContent);
+  const triggerProps = (triggerEl?.props ?? {}) as { children?: React.ReactNode; className?: string };
+  const contentProps = (contentEl?.props ?? {}) as { children?: React.ReactNode };
+
+  return (
+    <AstryxDropdownMenuSubMenu
+      label={menuRowLabel(triggerProps.children)}
+      className={triggerProps.className}
+    >
+      {contentProps.children}
+    </AstryxDropdownMenuSubMenu>
+  );
+}
+
+export const DropdownMenuSubTrigger = React.forwardRef<
+  HTMLDivElement,
+  React.HTMLAttributes<HTMLDivElement> & { children?: React.ReactNode; inset?: boolean; className?: string }
+>(({ className, children, inset: _inset, ...props }, ref) => (
+  <div ref={ref} className={cn('flex cursor-default select-none items-center gap-2', className)} {...props}>
+    {children}
+  </div>
+));
+DropdownMenuSubTrigger.displayName = 'DropdownMenuSubTrigger';
+
+export const DropdownMenuSubContent = React.forwardRef<
+  HTMLDivElement,
+  React.HTMLAttributes<HTMLDivElement> & { children?: React.ReactNode; className?: string }
+>(({ className, children, ...props }, ref) => (
+  <div ref={ref} className={cn('z-50 min-w-[8rem] rounded-md border bg-popover p-1', className)} {...props}>
+    {children}
+  </div>
+));
+DropdownMenuSubContent.displayName = 'DropdownMenuSubContent';
