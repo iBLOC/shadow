@@ -183,7 +183,7 @@ reqwest = { version = "0.12", features = ["json"] }
 # ⚠️ 2026-12-12（端脑并入大脑仓）：**端脑那一层没了** ⇒ ⇒ 桌面端只依赖
 # **大脑仓一个** ⇒ ⇒ 端脑 crate 的 path 依赖与它的 feature 转发一并消失。
 # ⇒ ⇒ 这条 path 指回大脑仓主检出（并入落地后即 ../../../encephalon）。
-encephalon = { path = "../../../../../.wt-encephalon-lan-shared-inference-20261214", default-features = false, features = [
+encephalon = { path = "../../../../../encephalon", default-features = false, features = [
     "agent-runtime",
 # 进程内海马体（2026-11-05 改成**向大脑显式要**）—— 桌面端挂海马体 HTTP 面
 # 与存储根路径 ⇒ ⇒ 大脑的 `hippocampus` feature 会转发
