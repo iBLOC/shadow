@@ -7,16 +7,24 @@
  * ⚠️ 2026-12-15 实测：「端脑」二字**没有任何一道闸在盯**
  *   （scripts/lib/legacy-residue.mjs:71 的判据本体是 CORTEX_RE = /cortex/i）
  *   ⇒ ⇒ 「端脑清理完了」这件事**没有任何自动化证据**。
- * ⇒ ⇒ 这道闸把那盏灯补上：**四族判据，每族都带自检与变异复测**。
+ * ⇒ ⇒ 这道闸把那盏灯补上：**六族判据，每族都带自检与变异复测**。
  *
- * ## 四族判据（判据本体在 lib/endbrain-residue.mjs）
+ * ## 六族判据（判据本体在 lib/endbrain-residue.mjs）
  *   R1  运行时代码里不许再有「端脑」标识符（代码位零容忍／注释位只许史证词形／
- *       字符串位单独一档登记 ⇒ ⇒ 用户可见文案归 B3 批次）
+ *       字符串位**按登记的那一句**判 ⇒ ⇒ 新写的一句不被旧登记放行）
  *   R2  telencephalon 只许出现在兼容层 / A2A wire 契约 / 旧环境变量回退
  *   R3  产品路径不许写死 :60080（**锚端口形态** ⇒ 毫秒常量不误红；
  *       **闸自己的负控夹具排除在扫描面外**，一处都不许动）
  *   R4  落地页不许把已废除的那层画成架构图的一层
- *       ⇒ ⇒ **落在 scripts/check-landing-claims.mjs 的 P12**（不另起一套）
+ *       ⇒ ⇒ **判据本体在 scripts/check-landing-claims.mjs 的 P12**（单一真源）
+ *       ⇒ ⇒ 本闸**直接调它** ⇒ ⇒ 真判（不是名义委托 ⇒ ⇒ 恒真那一格被堵住）
+ *   R5  **用户可见文案面**（i18n / l10n / 生成物 / 落地页）⇒ ⇒ 「端脑」**零容忍**
+ *   R6  **文档现状真相源面**（README / ARCHITECTURE / INDEX …）⇒ ⇒ 只许**史证词形**
+ *
+ * ## 两条纪律（2026-12-15 补）
+ * ⚠️ **不许静默默认绿**：普通跑里每族都要跑**行为探针**（合成坏样本）
+ *   ⇒ ⇒ 判据被掏空／改成恒真 ⇒ ⇒ 探针不红 ⇒ ⇒ **普通跑当场红**（EXIT=1）。
+ * ⚠️ **不许把「读不到」读成「干净」**：面指不到文件 ⇒ ⇒ 判不了（EXIT=2）。
  *
  * ## 退出码
  *   0 绿 ｜ 1 红（有违规）｜ 2 判不了（受管仓没检出 ⇒ ≠ 没问题）
@@ -39,7 +47,7 @@
  *   「还留在盘上的旧检出」⇒ ⇒ 把「读不到」读成「读到了别的」。
  */
 
-import { runGate, evaluate, parseRepoRoots, REPO_ROOT } from './lib/endbrain-residue.mjs';
+import { runGate, evaluate, parseRepoRoots, REPO_ROOT, RULE_PROBES } from './lib/endbrain-residue.mjs';
 import { RULE_COUNT } from './lib/endbrain-residue-registry.mjs';
 
 const line = '='.repeat(72);
@@ -265,13 +273,30 @@ export function selfTest() {
     return !has(r, 'telencephalon');
   });
 
-  add('正控 R3：用户没配过地址的判别（brainEndpoint.ts）⇒ 不判红', () => {
+  // ⚠️ **2026-12-15 换掉了这一条**（原「正控 R3：用户没配过地址的判别（brainEndpoint.ts）」）：
+  //   原件喂的是**合成文本** `raw !== 'http://127.0.0.1:60080'` ⇒ ⇒ 那正是
+  //   豁免表里 `brain-endpoint-legacy` 登记的形态 ⇒ ⇒ 豁免一撤它就会自己红
+  //   ⇒ ⇒ 那不是「测试」，那是**给豁免当挡箭牌**。
+  //   ⇒ ⇒ 现在正控喂**真实实现形状**（回环族 ＋ 裸数字常量 60080 ⇒ 没有端口形态）
+  //   ⇒ ⇒ 负控喂**把旧端口形态写回去**的样子 ⇒ ⇒ 必须判红（豁免确实撤了）。
+  add('正控 R3：brainEndpoint.ts 里不再有端口形态 :60080 ⇒ 不判红', () => {
+    const r = evaluate({
+      repo: 'shadow',
+      rel: 'shadow-desktop/src/lib/brainEndpoint.ts',
+      text:
+        "const LEGACY_DEFAULT_PORT = 60080;\n" +
+        "const LEGACY_LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);\n",
+    });
+    return !has(r, 'hardcoded-port');
+  });
+
+  add('负控 R3：brainEndpoint.ts 里写回旧端口形态 :60080 ⇒ 判红（死豁免已撤）', () => {
     const r = evaluate({
       repo: 'shadow',
       rel: 'shadow-desktop/src/lib/brainEndpoint.ts',
       text: "return raw !== 'http://127.0.0.1:60080';\n",
     });
-    return !has(r, 'hardcoded-port');
+    return has(r, 'hardcoded-port');
   });
 
   add('正控 R3：A2A 技能路由的兜底地址 ⇒ 不判红', () => {
@@ -317,6 +342,88 @@ export function selfTest() {
       text: 'let base = "http://localhost:60080";\n',
     });
     return !has(r, 'hardcoded-port');
+  });
+
+  // ── R4（落地页架构图）：真判 ⇒ 判据本体在落地页措辞闸的 P12 ────────
+  add('负控 R4：落地页把端脑画成一层 ⇒ 判红', () => {
+    const r = evaluate({
+      repo: 'shadow',
+      rel: 'landing/index.html',
+      text: '<p class="arch-layer-label">端脑 / Telencephalon</p>\n',
+      rules: ['R4'],
+    });
+    return has(r, 'retired-arch-layer');
+  });
+
+  add('正控 R4：落地页的架构图里没有端脑 ⇒ 不判红', () => {
+    const r = evaluate({
+      repo: 'shadow',
+      rel: 'landing/index.html',
+      text: '<p class="arch-layer-label">大脑 / Encephalon</p>\n',
+      rules: ['R4'],
+    });
+    return !has(r, 'retired-arch-layer');
+  });
+
+  // ── R5（用户可见文案面）：零容忍 ───────────────────────────────────
+  add('负控 R5：用户可见文案里的「端脑」⇒ 判红', () => {
+    const r = evaluate({
+      repo: 'shadow',
+      rel: 'shadow-desktop/src/i18n/probe.json',
+      text: '{"a":"端脑"}\n',
+      rules: ['R5'],
+    });
+    return has(r, 'cn-ui-copy');
+  });
+
+  add('负控 R5：用户可见文案里的 telencephalon ⇒ 判红', () => {
+    const r = evaluate({
+      repo: 'shadow',
+      rel: 'shadow-desktop/src/i18n/probe.json',
+      text: '{"a":"telencephalon"}\n',
+      rules: ['R5'],
+    });
+    return has(r, 'tel-ui-copy');
+  });
+
+  // ── R6（文档现状真相源面）：只许史证词形 ───────────────────────────
+  add('负控 R6：文档现状面里的「端脑」⇒ 判红', () => {
+    const r = evaluate({
+      repo: 'shadow',
+      rel: 'README.md',
+      text: '# 现状\n\n端脑还在跑。\n',
+      rules: ['R6'],
+    });
+    return has(r, 'cn-doc');
+  });
+
+  add('正控 R6：文档里的史证词形「端脑这一层已废除」⇒ 不判红', () => {
+    const r = evaluate({
+      repo: 'shadow',
+      rel: 'README.md',
+      text: '⚠️ 端脑这一层已废除，并入大脑仓。\n',
+      rules: ['R6'],
+    });
+    return !has(r, 'cn-doc');
+  });
+
+  add('正控：假阳性词形「桌面端脑面」⇒ 不判红（那是桌面端＋脑面）', () => {
+    const r = evaluate({
+      repo: 'shadow',
+      rel: 'benchmark/docs/probe.md',
+      text: '与桌面端脑面内嵌的 neuron 登记同一批模型\n',
+      rules: ['R6'],
+    });
+    return !has(r, 'cn-doc');
+  });
+
+  // ── 探针：普通跑里也会跑这一组（这里再钉一遍） ────────────────────
+  add('正控：六族探针全部咬得住自己的坏样本', () => {
+    for (const p of RULE_PROBES) {
+      const r = evaluate(Object.assign({}, p.input, { rules: [p.rule] }));
+      if (!r.violations.some((v) => v.rule === p.rule && v.kind === p.kind)) return false;
+    }
+    return true;
   });
 
   let passed = 0;
@@ -381,7 +488,7 @@ function main() {
   console.log(line);
   console.log('▶ 扫描面：' + res.repos.join(' / ') + ' ｜ 源文件 ' + res.files + ' 个');
   console.log('▶ 仓根：' + res.roots.join(' ｜ '));
-  console.log('▶ 判据族：R1 中文标识符 / R2 telencephalon / R3 硬编码端口 / R4 落地页架构图（在 check-landing-claims.mjs 的 P12）');
+  console.log('▶ 判据族：R1 中文标识符 / R2 telencephalon / R3 硬编码端口 / R4 落地页架构图（判据本体在 check-landing-claims.mjs 的 P12）/ R5 用户可见文案面 / R6 文档现状真相源面');
 
   if (res.violations.length) {
     console.log('');

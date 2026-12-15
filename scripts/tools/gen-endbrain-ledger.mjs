@@ -23,7 +23,9 @@
 import { writeFileSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolveRepos, walkFiles, maskFor, parseRepoRoots } from '../lib/endbrain-residue.mjs';
+// ⚠️ **命中判定与字面量切分都从闸的引擎 import** ⇒ ⇒ 台账与闸**永远看到同一批命中**
+//   ⇒ ⇒ 「假阳性词形」（移动端脑／桌面端脑）也自动跟着走 ⇒ ⇒ 两边不会漂。
+import { resolveRepos, walkFiles, maskFor, parseRepoRoots, findCnTerm, literalOf } from '../lib/endbrain-residue.mjs';
 import { CODE_FACES, R1_COMMENT_LEDGER_EXPIRED } from '../lib/endbrain-residue-registry.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -69,16 +71,22 @@ for (const face of CODE_FACES) {
         continue;
       }
       const mask = maskFor(f.rel)(src);
-      let nStr = 0;
+      // ⚠️ **登记的是「那一句原文」，不是「几个」**（2026-12-15 实测撞到）：
+      //   逐文件记个数 ⇒ ⇒ 「这个文件登记过 3 处」⇒ ⇒ 新写的**第 4 处**
+      //   （一句全新的、用户会看见的话）**不被判红** ⇒ ⇒ 尺子失明。
+      //   ⇒ ⇒ 这里登记**每一句允许的原文** ⇒ ⇒ 新句不在名单里 ⇒ ⇒ 判红。
+      const forms = new Map();
       let nCm = 0;
-      for (let i = 0; i + 1 < src.length; i++) {
-        if (src[i] !== '端' || src[i + 1] !== '脑') continue;
+      for (const i of findCnTerm(src)) {
         const k = mask[i] || 'code';
-        if (k === 'string') nStr += 1;
-        else if (k === 'comment' && rules.includes('R1')) nCm += 1;
+        if (k === 'string') {
+          const lit = literalOf(mask, src, i);
+          forms.set(lit, (forms.get(lit) || 0) + 1);
+        } else if (k === 'comment' && rules.includes('R1')) nCm += 1;
       }
+      const nStr = Array.from(forms.values()).reduce((a, b) => a + b, 0);
       if (nStr > 0 && rules.includes('R1')) {
-        strLedger[rel] = { n: nStr, why: whyFor(f.rel) };
+        strLedger[rel] = { n: nStr, forms: Array.from(forms.keys()), why: whyFor(f.rel) };
         strTotal += nStr;
       }
       if (nCm > 0 && !R1_COMMENT_LEDGER_EXPIRED) {
@@ -89,11 +97,13 @@ for (const face of CODE_FACES) {
   }
 }
 
+// ⚠️ **整块用 JSON.stringify 落盘** —— 登记的「那一句原文」里可能有引号／反斜杠／换行
+//   ⇒ ⇒ 手拼字符串 ⇒ ⇒ 一句带引号的测试名就会**把整个台账文件写坏**。
+//   ⚠️ **键按字典序排**（可重生成 ⇒ ⇒ diff 干净 ⇒ ⇒ 审得动）。
 function block(obj) {
-  const keys = Object.keys(obj).sort();
-  const out = [];
-  for (const k of keys) out.push("  '" + k + "': { n: " + obj[k].n + ", why: '" + obj[k].why + "' },");
-  return out.join('\n');
+  const sorted = {};
+  for (const k of Object.keys(obj).sort()) sorted[k] = obj[k];
+  return JSON.stringify(sorted, null, 2);
 }
 function blockCm(obj) {
   const keys = Object.keys(obj).sort();
@@ -111,6 +121,9 @@ L.push(' * ## 两本登记，各是什么');
 L.push(' *');
 L.push(' * ### 一、字符串位登记（R1_STRING_LEDGER）');
 L.push(' * 字符串字面量里的「端脑」**单独一档**：本闸**放行并登记**。');
+L.push(' * ⚠️ **登记的是「允许形态」（那一句原文），不是「几个」**（2026-12-15）：');
+L.push(' *   逐文件记个数 ⇒ ⇒ 「登记过 3 处」⇒ ⇒ 新写的**第 4 处**（一句全新的话）');
+L.push(' *   **不被判红** ⇒ ⇒ 尺子失明 ⇒ ⇒ 现在逐句登记 ⇒ ⇒ 新句不在名单里 ⇒ ⇒ 判红。');
 L.push(' * ⚠️ 一部分是**用户看得见的文案**（i18n / l10n）⇒ ⇒ 那是**产品措辞**');
 L.push(' *   （盘点文档 §8.2 的 B3 批次）⇒ ⇒ 不由本闸改。');
 L.push(' * ⚠️ 一部分是**测试用例名** ⇒ ⇒ 改了会让测试名与台账/报告脱钩');
@@ -139,9 +152,7 @@ L.push(' * ⚠️ **本文件由 scripts/tools/gen-endbrain-ledger.mjs 重生成
 L.push(' *   （重生成只允许**把计数调到实际值**；不许趁重生成偷偷加豁免）。');
 L.push(' */');
 L.push('');
-L.push('export const R1_STRING_LEDGER = {');
-L.push(block(strLedger));
-L.push('};');
+L.push('export const R1_STRING_LEDGER = ' + block(strLedger) + ';');
 L.push('');
 L.push('export const R1_COMMENT_LEDGER = {');
 L.push(blockCm(cmLedger));

@@ -14,16 +14,16 @@
 | | 旧（已退役） | 现在 |
 |---|---|---|
 | 原生库 | `libprefrontal_core_lib.so`（27.9 MB） | `libencephalon.so`（151.7 MB） |
-| 源码仓 | `iBLOC/prefrontal`（Layer-3 独立引擎，端口 18083） | `iBLOC/encephalon`（**大脑**：间脑 + 端脑 + 海马体 + ACP 总线 + 唯一 neuron） |
+| 源码仓 | `iBLOC/prefrontal`（Layer-3 独立引擎，端口 18083） | `iBLOC/encephalon`（**大脑**：agent 运行时 + 间脑 + 海马体 + ACP 总线 + 唯一 neuron） |
 | 通道 | `com.ibloc.shadow/prefrontal_runtime` | `com.ibloc.shadow/encephalon_runtime` |
 | 推理怎么走 | 进程内 mini HTTP server（axum）⇒ **绕 socket** | **进程内 adapter 管线**（不绕 socket、没有 CORS） |
-| 端脑面 | 没有 | 有（`127.0.0.1:<随机端口>`，**每次启动都变**） |
+| 脑面 | 没有 | 有（`127.0.0.1:<随机端口>`，**每次启动都变**） |
 | 管理页 | `/settings/prefrontal`（已删） | `/settings/encephalon` |
 
 ### ⚠️ 为什么旧的那套必须退役
 
 它跑的是「**只有 lobe、没有大脑**」的那代架构 ⇒ ⇒ 它**绕开了**
-「端脑 → 叶区 → neuron」这条 canonical 链路 ⇒ ⇒ 绕过去是**静默失效**：
+「大脑 → 叶区 → neuron」这条 canonical 链路 ⇒ ⇒ 绕过去是**静默失效**：
 收不到 `tool_call`、人格/记忆无处落地、对话退化成**无状态单轮**
 （详见 `docs/superpowers/architecture/2026-10-29-brain-chain.md`）。
 
@@ -44,10 +44,10 @@ MainActivity (Kotlin) ── EncephalonRuntime.kt
 libencephalon.so (Rust, cdylib)
    └─ Embedded（进程内）
         ├─ diencephalon（间脑 / 数据网关）
-        ├─ encephalon（端脑 / 智能体编排）+ ACP 总线
+        ├─ encephalon（大脑：agent 运行时 / 智能体编排）+ ACP 总线
         ├─ hippocampus（海马体）—— ⚠️ mobile profile **不编**
         │    （Lance 靠 fs::hard_link 发布，Android 的 SELinux 不允许 ⇒
-        │     端脑直接起不来 ⇒ 移动端改用**文件版**会话存储）
+        │     大脑直接起不来 ⇒ 移动端改用**文件版**会话存储）
         └─ neuron（**唯一**推理实例）
 ```
 
@@ -84,7 +84,7 @@ JIT/链接那一堆坑与体积数字）。**别在本仓抄一份** —— 那�
 ⇒ Dart 侧在 `shadow-mobile/lib/services/encephalon/encephalon_mobile_service.dart`。
 
 **三处必须一致** ⇒ 父仓的闸 `scripts/check-jni-surface.mjs` 逐字比对
-（Rust 的符号清单 vs Kotlin 的调用点 vs `.so` 里真的导出）⇒ ⇒ 端脑新增入口
+（Rust 的符号清单 vs Kotlin 的调用点 vs `.so` 里真的导出）⇒ ⇒ 大脑新增入口
 时闸自动跟着变，**不要手抄常量**。
 
 ---
@@ -133,7 +133,7 @@ lib/services/encephalon/encephalon_mobile_page.dart      ← 设置 → 嵌入�
 
 | 名字 | 是什么 |
 |---|---|
-| `lib/services/prefrontal_client.dart` | **客户端面**（记忆 / 任务 / 人格，走**带海马体**的那台端脑）—— 十几个页面在用 |
+| `lib/services/prefrontal_client.dart` | **客户端面**（记忆 / 任务 / 人格，走**带海马体**的那台大脑）—— 十几个页面在用 |
 | `PrefrontalAccessibilityService.kt` | 无障碍服务（UI 自动化） |
 | 叶区名 `prefrontal` | 四个 native 叶区之一（parietal / prefrontal / temporal / occipital） |
 

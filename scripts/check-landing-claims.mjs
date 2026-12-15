@@ -93,6 +93,28 @@ export const ARCH_LAYER_EXEMPTIONS = [];
  *   ⇒ ⇒ **现在撤掉** ⇒ ⇒ 落地页再画一层「端脑」就是真的判红。
  */
 
+/**
+ * **P12 的判据本体**（纯函数）—— 架构图里**被画成一层**的那一层。
+ *
+ * ⚠️ **为什么抽出来**（2026-12-15）：端脑残留闸的 R4 要**真判**这一族
+ *   （原来只是「名义委托」⇒ ⇒ 在残留闸里恒真 ⇒ ⇒ 改坏了也不红）
+ *   ⇒ ⇒ 判据本体必须是**单一真源** ⇒ ⇒ 抽成函数 ⇒ ⇒ 两边 import 同一份
+ *   ⇒ ⇒ 「落地页闸改了、残留闸不知道」这种漂移**不可能发生**。
+ * @param {string} html 落地页全文
+ * @returns {string[]} 被画成一层的那一层的标题（空数组＝没有）
+ */
+export function archLayerViolations(html) {
+  const out = [];
+  for (const m of String(html || '').matchAll(ARCH_LAYER_LABEL_RE)) {
+    const title = archLayerTitle(m[1]);
+    if (!/端脑|Telencephalon/i.test(title)) continue;
+    const exempt = ARCH_LAYER_EXEMPTIONS.find((e) => e.title === title);
+    if (exempt) continue;
+    out.push(title);
+  }
+  return out;
+}
+
 /** 判据族数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
 export const RULE_COUNT = 12;
 
@@ -383,14 +405,11 @@ export function judge(html, claims = COMMITABLE_CLAIMS) {
   }
 
   // P12 架构图那一层：不许再把已废除的「端脑」画成一层
+  // ⚠️ **判词本体在 archLayerViolations() 里**（端脑残留闸的 R4 也调它 ⇒ ⇒ 单一真源）
   counts['p12:arch-layers'] = 0;
-  for (const m of html.matchAll(ARCH_LAYER_LABEL_RE)) {
-    counts['p12:arch-layers'] += 1;
-    const title = archLayerTitle(m[1]);
-    if (!/端脑|Telencephalon/i.test(title)) continue;
-    const exempt = ARCH_LAYER_EXEMPTIONS.find((e) => e.title === title);
-    if (exempt) continue;
-    violations.push({ rule: 'P12', kind: 'retired-arch-layer', label: title });
+  for (const m of html.matchAll(ARCH_LAYER_LABEL_RE)) counts['p12:arch-layers'] += 1;
+  for (const label of archLayerViolations(html)) {
+    violations.push({ rule: 'P12', kind: 'retired-arch-layer', label });
   }
 
   return { violations, counts };
@@ -563,4 +582,15 @@ function main() {
   process.exit(0);
 }
 
-process.exit(main());
+// ⚠️ **不许在导入时跑闸** —— 端脑残留闸的 R4 要 **import 这份文件**（拿 P12 的判据本体）
+//   ⇒ ⇒ 若不加这道闸 ⇒ ⇒ 「import 一次 = 跑一次闸」⇒ ⇒ 残留闸跑到一半就被退出
+//   ⇒ ⇒ main() 只在「**被直接执行**」时才跑。
+const isDirectRun = (() => {
+  try {
+    return resolve(process.argv[1] || '') === resolve(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+})();
+
+if (isDirectRun) process.exit(main());

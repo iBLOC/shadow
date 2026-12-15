@@ -3,7 +3,7 @@
 > 2026-10-15 根本定位转向（用户原话："本项目的benchmark应该测试
 > 的是shadow- desktop/大脑而不是基础模型"）。**项目测的是被测物
 > 自身的能力**：shadow-desktop（用户实际操作的 UI 形态）和
-> encephalon 独立栈（端脑 + 间脑 + 海马体）作为两个被测物，在 SWE / GAIA / τ² /
+> encephalon 独立栈（agent 运行时 + 间脑 + 海马体）作为两个被测物，在 SWE / GAIA / τ² /
 > TB 4 套件上的能力画像。**基础模型**只是这两个被测物内部使用的
 > 资源（神经网络的"权重"），不作为被测单元。
 
@@ -13,7 +13,7 @@
 - **shadow-desktop**（wdio :4445 → 真实 Tauri 应用作为 agent）通过 4 套件
   反映出来的"产品化大脑"端到端能力：能调度哪些工具、能否完成
   真实任务、对话质量、记忆召回
-- **大脑独立栈**（端脑+间脑+海马体）的内部分发与外部暴露：
+- **大脑独立栈**（agent 运行时+间脑+海马体）的内部分发与外部暴露：
   - **大脑内部 = ACP**（Agent-to-Agent Client Protocol，stdio JSON-RPC）：
     - 4 个叶区（**temporal/occipital/parietal/prefrontal**——前额叶是大脑
       内 4 叶区之一，与另 3 叶区并列）相互通信
@@ -128,7 +128,7 @@ pass^k 50%），引擎→大脑服务 +2s、→桌面 UI +20s，失败为零**�
 | 被测物 | 状态 | 当前切片成绩 | 下一步 |
 |---|---|---|---|
 | **shadow-desktop**（wdio :4445）| **真跑分已落地（2026-10-26）**：`pnpm tauri dev` 起真应用（vite :1420 + wdio :4445 + 嵌入 neuron qwen3-0.6B），desktop_agent 走完整产品栈（AppInitializer → ConversationPage → 渲染 DOM 读回答） | core-smoke **6/10 (60%)** @600s 单题超时（180s 默认超时首轮只有 3/10——4 题被误杀；sql 题首轮炸出 candle shape mismatch 引擎错误，复跑消失=非确定性模型执行 bug） | 四套件全量 + 代码题超时预算 |
-| **大脑独立栈**（端脑+间脑+海马体作为 A2A server）| **真跑分已落地（2026-10-16）**：prefrontal-real（task_execution，真 LLM 工具循环）+ parietal-real（behavior.evaluate，行为评估）两个真 lobe 全链路通 | behavior-smoke 5/5 (100%)；prefrontal-llm-smoke **5/5 delta=0**（vs deepseek 直连，见下） | 扩任务集 + thalamus 流式 watcher |
+| **大脑独立栈**（agent 运行时+间脑+海马体作为 A2A server）| **真跑分已落地（2026-10-16）**：prefrontal-real（task_execution，真 LLM 工具循环）+ parietal-real（behavior.evaluate，行为评估）两个真 lobe 全链路通 | behavior-smoke 5/5 (100%)；prefrontal-llm-smoke **5/5 delta=0**（vs deepseek 直连，见下） | 扩任务集 + thalamus 流式 watcher |
 | **基础模型**（只作为被测物内部权重）| 不作被测单元 | deepseek-chat 4/5/4/2/1（4 套件切片）、kimi-k3 8/3 等（同上） | 这些是参考对照，不是 benchmark 主输出 |
 
 ### 被测物 #2 首个完整跑分（2026-10-26，core-smoke 10 题）
@@ -151,7 +151,7 @@ shadow-desktop（嵌入 qwen3-0.6B）vs 纯 API 模型同题对照：
 
 ### 第一张同模型跨被测物 delta 表（2026-10-16，prefrontal-llm-smoke 5 题）
 
-| 任务 | deepseek-chat（openai 直连）| encephalon-prefrontal-llm（端脑 gateway → prefrontal 工具循环 → deepseek）| delta |
+| 任务 | deepseek-chat（openai 直连）| encephalon-prefrontal-llm（大脑 gateway → prefrontal 工具循环 → deepseek）| delta |
 |---|---|---|---|
 | llm-arithmetic (7*8) | P | P | 0 |
 | llm-arithmetic-2 (144/12) | P | P | 0 |
@@ -187,13 +187,13 @@ prefrontal serve 注册面曾扩到 10 工具（+Shell/File×3）并测出文件
 
 | 修复点 | 旧 | 新 | 验证 |
 |---|---|---|---|
-| 端脑 client method name | `message/send` (v0.1) | `tasks/send` (v0.2) | 端脑 client.rs:145 |
-| 端脑 client message wire | `role + content: text` (v0.1) | `role + parts: [{type: "Text", text}]` (v0.2) | 端脑 client.rs:135-152 |
-| 端脑 client part type 大小写 | `type: "text"` (v0.1) | `type: "Text"` (v0.2 enum 严格匹配) | 端脑 client.rs:140 |
-| 端脑 extract_skill 路径 | 仅 `message.metadata.skill` | + 顶层 `metadata.skill` + `params.metadata.skill` | 端脑 skill_router.rs:142-163 (+ 2 个新单测) |
+| 大脑 client method name | `message/send` (v0.1) | `tasks/send` (v0.2) | 大脑 client.rs:145 |
+| 大脑 client message wire | `role + content: text` (v0.1) | `role + parts: [{type: "Text", text}]` (v0.2) | 大脑 client.rs:135-152 |
+| 大脑 client part type 大小写 | `type: "text"` (v0.1) | `type: "Text"` (v0.2 enum 严格匹配) | 大脑 client.rs:140 |
+| 大脑 extract_skill 路径 | 仅 `message.metadata.skill` | + 顶层 `metadata.skill` + `params.metadata.skill` | 大脑 skill_router.rs:142-163 (+ 2 个新单测) |
 
-**端脑 gateway → prefrontal-real 链路**（curl 实测）：
-- ✅ `POST /a2a/tasks/send` 被端脑 skill router 路由到 prefrontal-real（无 4004 skill not found）
+**大脑 gateway → prefrontal-real 链路**（curl 实测）：
+- ✅ `POST /a2a/tasks/send` 被大脑 skill router 路由到 prefrontal-real（无 4004 skill not found）
 - ✅ prefrontal a2a_handler.rs:161 接受 `tasks/send` + `handle_task` 触发（`A2A handle_task: task_id=...` 日志可见）
 - ❌ **prefrontal 内部 OpenAI provider 解码 deepseek 响应失败**：`Error: error decoding response body` ——prefrontal-core_lib 是私有 crate，shadow 工作区无源码修复路径
 
@@ -213,7 +213,7 @@ agents-tb.toml 已加注释条目（`shadow-desktop-agentic`，webdriver_url=:44
 - 18 lib 测试全绿零回归
 - 5 个归档报告（`docs/reports/2026-10-14/`）：encephalon-qwen06 core-smoke、SWE r3-v2 80%、GAIA t900 4 模型、TB glm 0/4 + ds 1/4、5 行真 trace snapshot
 - 1 个 A2A PR 草稿（`docs/integration-notes/prefrontal-llm-decode-fix-2026-10-15.md`）
-- 端脑 4 处 wire 修复 + prefrontal 真 lobe 注册 + gateway 路由链路 100% 打通
+- 大脑 4 处 wire 修复 + prefrontal 真 lobe 注册 + gateway 路由链路 100% 打通
 - encephalon 8082 + prefrontal :18082 仍在跑，可立即用作被测物调试环境
 - Vite dev :5173 200 OK（shadow-desktop 前端可达）
 
