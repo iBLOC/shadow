@@ -106,4 +106,25 @@ describe('端脑地址解析 —— 随机端口那一刀', () => {
     expect(isUserConfiguredUrl('http://192.168.1.50:7777')).toBe(true);
     expect(isUserConfiguredUrl('')).toBe(false);
   });
+
+  it('旧默认族（回环 ＋ 60080 的几种拼法）⇒ ⇒ 一律**不是**用户自己配的', () => {
+    expect(isUserConfiguredUrl('http://127.0.0.1:60080')).toBe(false);
+    expect(isUserConfiguredUrl('http://localhost:60080')).toBe(false);
+    expect(isUserConfiguredUrl('http://[::1]:60080')).toBe(false);
+    // ⚠️ **没写协议的那种拼法** —— 旧判据同样认不出它 ⇒ ⇒ 同样被洗白过
+    expect(isUserConfiguredUrl('localhost:60080')).toBe(false);
+    // ⚠️ **大写 ＋ 尾斜杠** —— 同一个旧默认族的另一种写法
+    expect(isUserConfiguredUrl('http://LOCALHOST:60080/')).toBe(false);
+  });
+
+  it('不是旧默认族的 ⇒ ⇒ 照旧算「用户自己配的」（不许连坐）', () => {
+    expect(isUserConfiguredUrl('http://192.168.1.50:7777')).toBe(true);
+    // ⚠️ **同一个回环、别的端口** ⇒ ⇒ 用户配的
+    expect(isUserConfiguredUrl('http://127.0.0.1:49307')).toBe(true);
+    expect(isUserConfiguredUrl('http://localhost:60081')).toBe(true);
+    // ⚠️ **别的机器、旧端口** ⇒ ⇒ 用户配的（不是本机旧默认族）
+    expect(isUserConfiguredUrl('http://192.168.1.50:60080')).toBe(true);
+    // ⚠️ **认不出来 ⇒ ⇒ 保守当成用户配的**（绝不因为解析失败而丢用户配置）
+    expect(isUserConfiguredUrl('http://')).toBe(true);
+  });
 });

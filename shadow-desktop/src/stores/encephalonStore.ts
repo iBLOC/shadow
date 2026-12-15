@@ -144,14 +144,22 @@ export const useEncephalonStore = create<EncephalonState>()(
       },
 
       setRuntimeBaseUrl: (url) => {
-        // ⚠️ **用户配过 ⇒ ⇒ 不动** —— 用户配的地址**永远赢**。
         // ⚠️ **端口 0 / 空 ⇒ ⇒ 不动** —— 那是「还没绑上」⇒ ⇒ 连它等于连 0 号口。
         if (!isUsableBrainAddr(url)) return;
         const state = get();
-        if (state.connection.userConfigured) return;
+        // ⚠️ **用户配过 ⇒ ⇒ 不动** —— 用户配的地址**永远赢**。
+        // ⚠️⚠️ **但判据是「这一格真的**是**用户配的」**，而不是一个可能被洗白的标记**：
+        //   旧默认族（回环 ＋ 旧端口）**从来不是**用户配的 ⇒ ⇒ 即便持久化里写着
+        //   `userConfigured: true`（旧判据认不出 `localhost` 那种拼法 ⇒ 把它洗白了）
+        //   ⇒ ⇒ 运行时端口**必须**接管 ⇒ ⇒ 否则界面永远停在「正在启动大脑…」。
+        if (state.connection.userConfigured && isUserConfiguredUrl(state.connection.baseUrl)) return;
         if (state.connection.baseUrl === url) return;
         encephalonClient.setBaseUrl(url);
-        set((s) => ({ connection: { ...s.connection, baseUrl: url } }));
+        // ⚠️ **接管了就把它标回「不是用户配的」** —— 否则落盘时又被当成用户配置
+        //   ⇒ ⇒ 下一轮启动又回到同一个死循环。
+        set((s) => ({
+          connection: { ...s.connection, baseUrl: url, userConfigured: false },
+        }));
       },
 
       setApiKey: (apiKey) => {
@@ -249,16 +257,25 @@ export const useEncephalonStore = create<EncephalonState>()(
     }),
     {
       name: STORE_KEY,
+      // ⚠️ **version 3** —— 「旧默认族被洗白」那一刀（2026-12-15）
+      //   ⇒ ⇒ v2 存下来的 `userConfigured` **可能**是错的（旧判据只认一种拼法）
+      //   ⇒ ⇒ 迁移时用**修好的判据重算** ⇒ ⇒ 命中旧默认族 ⇒ ⇒ 地址清空
+      //   ⇒ ⇒ ⇒ 运行时实际端口接管 ⇒ ⇒ **已装机的用户不用重装**就能恢复。
       // ⚠️ **version 2** —— 端口随机化那一刀（2026-12-10）
       // ⇒ ⇒ 旧持久化值里的地址是**上一轮的端口** ⇒ ⇒ 认出来 ⇒ ⇒ 换掉。
-      version: 2,
+      version: 3,
       migrate: (persisted, version) => {
-        if (version >= 2) return persisted as EncephalonState;
+        // ⚠️ **v3 已经是「判据重算过」的形态** ⇒ ⇒ 原样带回（只补齐缺的那几格）。
+        if (version >= 3) return persisted as EncephalonState;
         // ⚠️ **旧值**：connection.baseUrl 是写死 60080 的那个默认值
         // ⇒ ⇒ 那**不是**用户配的 ⇒ ⇒ userConfigured = false
         // ⇒ ⇒ ⇒ 迁移后由**运行时实际端口**接管。
         const old = persisted as { connection?: { baseUrl?: string; apiKey?: string } };
         const baseUrl = old?.connection?.baseUrl ?? '';
+        // ⚠️⚠️ **v1 / v2 ⇒ ⇒ 一律用判据重算** —— **不许沿用**持久化里那一格。
+        //   ⇒ ⇒ 那一格可能被**旧判据洗白**过（旧判据只认 `127.0.0.1` 一种拼法
+        //   ⇒ ⇒ `localhost` 那种被认成「用户配的」）⇒ ⇒ 沿用它 ⇒ ⇒
+        //   旧默认族被当成用户配置 ⇒ ⇒ 运行时端口接管不了 ⇒ ⇒ 「大脑起不来」。
         const userConfigured = isUserConfiguredUrl(baseUrl);
         return {
           connection: {
