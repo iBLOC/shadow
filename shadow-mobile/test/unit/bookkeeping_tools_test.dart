@@ -172,7 +172,7 @@ void main() {
         args,
         const ClientToolContext(toolCallId: 'call-1'),
       );
-      // 同一次调用重试/重批 ⇒ ⇒ 同一个幂等键（端脑落在同一个本体主体上）。
+      // 同一次调用重试/重批 ⇒ ⇒ 同一个幂等键（大脑落在同一个本体主体上）。
       await tool.executeWithContext!(
         args,
         const ClientToolContext(toolCallId: 'call-1'),

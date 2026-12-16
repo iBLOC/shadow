@@ -12,9 +12,9 @@ import 'package:shadow_mobile/tts_engine.dart';
 ///
 /// ⚠️ 这一族钉的是**四件事**（缺一件就白修）：
 /// ❶ **没配模型 ⇒ ⇒ 默认腿是 Android 内置**（这一格才是裁定的落点）；
-/// ❷ **配了模型 ⇒ ⇒ 仍走端脑腿**（能力页那张表才是「用哪个模型」的
+/// ❷ **配了模型 ⇒ ⇒ 仍走大脑腿**（能力页那张表才是「用哪个模型」的
 ///    真相源 ⇒ ⇒ 那一格不能被这次裁定吃掉）；
-/// ❸ **判不了（还没读到大脑）⇒ ⇒ 不猜** ⇒ ⇒ 保持端脑腿 ⇒ ⇒ 绝不把
+/// ❸ **判不了（还没读到大脑）⇒ ⇒ 不猜** ⇒ ⇒ 保持大脑腿 ⇒ ⇒ 绝不把
 ///    「没读到」当成「没配」；
 /// ❹ **用户明选的那条腿优先** ⇒ ⇒ 且**明选 brain 也必须落盘**
 ///    （默认档不再是「写死 brain」⇒ ⇒ 写盘那一格跟着翻）。
@@ -46,7 +46,7 @@ void main() {
     expect(await engine.loadEngineSelection(), TtsEngineType.androidBuiltIn);
   });
 
-  test('❷ 配了模型 ⇒ ⇒ 默认腿仍是端脑（能力页那张表才是真相源）', () async {
+  test('❷ 配了模型 ⇒ ⇒ 默认腿仍是大脑（能力页那张表才是真相源）', () async {
     TtsEngine.hasConfiguredTtsModel = true;
     final engine = TtsEngine();
     expect(await engine.loadEngineSelection(), TtsEngineType.brain);

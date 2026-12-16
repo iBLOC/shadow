@@ -13,9 +13,9 @@ vi.mock('../../src/lib/encephalonClient', () => ({
       consolidator: vi.fn().mockResolvedValue({ pending: 5, last_consolidated_id: 'uuid-123', last_run_at: '2026-01-01T00:00:00Z', last_status: 'success' }),
     },
     neuron: {
-      // ⚠️ **形状照端脑真发**（`src/neuron_embed.rs` 的 `ModelSummary`）——
+      // ⚠️ **形状照大脑真发**（`src/neuron_embed.rs` 的 `ModelSummary`）——
       //   以前这里是 `{ model_id: 'gpt-4' }`（**只有一格**）⇒ ⇒ 而 store
-      //   那一格写的是 `unknown[]` ⇒ ⇒ **两边都不受约束** ⇒ ⇒ 端脑真发的
+      //   那一格写的是 `unknown[]` ⇒ ⇒ **两边都不受约束** ⇒ ⇒ 大脑真发的
       //   `capability` / `engine` 从来没在判据里出现过 ⇒ ⇒ 漂移无人发现。
       models: vi.fn().mockResolvedValue([
         { capability: 'llm', model_id: 'gpt-4', engine: 'Candle' },
@@ -64,13 +64,13 @@ describe('subsystemStore', () => {
 
   // ⚠️⚠️ **一格失败不许把整栏清空** —— 以前这里是 Promise.all ⇒ ⇒ **任一格失败**
   //   ⇒ ⇒ 整个 set() 都不执行 ⇒ ⇒ **五格全部停在旧值** ⇒ ⇒ 界面上「已加载模型」
-  //   显示 **0**、「暂无加载的模型」⇒ ⇒ 而**端脑其实真的答了**（本机真端脑实测：
+  //   显示 **0**、「暂无加载的模型」⇒ ⇒ 而**大脑其实真的答了**（本机真的大脑实测：
   //   preview/models 回 **200** ＋ 真形状 capability=llm / model_id=qwen2.5-0.5b /
   //   engine=Candle）⇒ ⇒ ⇒ **失败长得像成功**：界面说「没有模型」，实际是**海马体
   //   那一格**回 500 ⇒ ⇒ **一处的毛病 ⇒ 另一处显示「没有」**。⇒ ⇒ 下面三条判据承重这一族。
   it('refreshAll lands the healthy cells even when one cell fails', async () => {
     const { encephalonClient } = await import('../../src/lib/encephalonClient');
-    // 海马体最近记忆那一格回 500（端脑仓在飞件的 lance schema 漂移 ⇒ ⇒ 真端脑实测过）
+    // 海马体最近记忆那一格回 500（大脑仓在飞件的 lance schema 漂移 ⇒ ⇒ 真的大脑实测过）
     vi.mocked(encephalonClient.hippocampus.recent).mockRejectedValueOnce(new Error('encephalon 500: lance scan stream: Schema error'));
 
     await useSubsystemStore.getState().refreshAll();
@@ -118,7 +118,7 @@ describe('subsystemStore', () => {
     expect(text).not.toContain('thalamus.sensors');
     expect(text).not.toContain('hippocampus.stats');
   });
-  // ⚠️⚠️ **形状闸** —— 端脑答歪了（客户端 `.then(r => r.sensors)` 那种）⇒ ⇒
+  // ⚠️⚠️ **形状闸** —— 大脑答歪了（客户端 `.then(r => r.sensors)` 那种）⇒ ⇒
   //   交回来的**不是数组** ⇒ ⇒ TypeScript **一声不吭**（`Promise<string[]>`
   //   在运行时是**一纸空文**）⇒ ⇒ 真浏览器里那一格会让面板 `undefined.length`
   //   ⇒ ⇒ **整页崩**（React 树被卸载）⇒ ⇒ ⇒ 这一条承重那族。

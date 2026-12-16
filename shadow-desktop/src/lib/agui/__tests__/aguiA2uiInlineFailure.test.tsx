@@ -13,7 +13,7 @@
  *
  * ## 实测（2026-12-16 活体台架）
  *
- * 真大脑的载荷里把组件 id 改成 `task-0`（非法 UAX #31）⇒ ⇒ 官方 SDK 整条拒
+ * 真的大脑的载荷里把组件 id 改成 `task-0`（非法 UAX #31）⇒ ⇒ 官方 SDK 整条拒
  * ⇒ ⇒ 改前：**内联面没有任何东西**，对话里只有「未收到回复」。
  * ⇒ ⇒ 改后：**界面上出现一条明确的错误**，说的是官方 SDK 的原话。
  *
@@ -31,7 +31,7 @@ import { A2uiOpsSurface } from '../../../components/chat/A2uiToolSurface';
 import { a2uiOpsFromEvent } from '../a2uiActivity';
 import type { AguiEvent } from '../types';
 
-/** 仓里那份**发布的契约**（逐字对着真大脑吐出来的那份）。 */
+/** 仓里那份**发布的契约**（逐字对着真的大脑吐出来的那份）。 */
 const contract = JSON.parse(
   readFileSync(
     resolve(process.cwd(), 'src/lib/agui/__tests__/fixtures/agui_activity_v1.json'),

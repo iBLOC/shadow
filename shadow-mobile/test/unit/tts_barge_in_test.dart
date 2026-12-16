@@ -72,7 +72,7 @@ class FakeMultimodalManager extends MultimodalInputManager {
   }
 }
 
-/// **假端脑**（只假运输层：driver／协议归约／执行器都是真的）。
+/// **假的大脑**（只假运输层：driver／协议归约／执行器都是真的）。
 class FakeClient extends EncephalonClient {
   FakeClient() : super(baseUrl: 'http://127.0.0.1:60080');
 
@@ -123,7 +123,7 @@ void main() {
     await AppConfigService().setTtsExternalUrl(null);
     await AppConfigService().setEncephalonAdminToken('admin-test-token');
 
-    // 端脑面端口（真机上每次冷启都变 ⇒ 这里钉一个假的）。
+    // 大脑面端口（真机上每次冷启都变 ⇒ 这里钉一个假的）。
     TtsEngine.runtimeAgentPort = () => 39203;
     TtsEngine.runtimeAdminToken = null;
     TtsEngine.clearFailure();

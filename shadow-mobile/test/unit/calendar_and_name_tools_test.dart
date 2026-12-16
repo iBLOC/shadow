@@ -133,7 +133,7 @@ void main() {
         '孙作振',
         reason: '中心是用户实体，显示用户教过的姓名',
       );
-      // 旧端脑没注入教名 ⇒ properties.name 是机器口径那串（带冒号）
+      // 旧大脑没注入教名 ⇒ properties.name 是机器口径那串（带冒号）
       // ⇒ ⇒ 不当人名，如实显示「我」——不贴助手的名字「影」。
       final untaught = _node(
         'ontology:entity:user:persona-3ca3219d10fa6497',

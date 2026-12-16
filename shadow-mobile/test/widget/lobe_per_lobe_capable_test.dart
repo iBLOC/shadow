@@ -19,10 +19,10 @@ import 'test_helper.dart';
 ///
 /// 这一刀把**三档非必选能力**（时序 / 纯视觉 / 翻译）从「只给状态说明」
 /// 变成**能选** —— 但「能选」这件事有**两个前提**，缺一都不许给下拉：
-/// ❶ 端脑说这一档**支持逐叶区覆盖**（`per_lobe_capable`）；
+/// ❶ 大脑说这一档**支持逐叶区覆盖**（`per_lobe_capable`）；
 /// ❷ 这一档**有候选**（下拉里至少有一个可选 id）。
 ///
-/// ⚠️ **判据只认代码** —— 注释里写着「端脑说有读者」不算数。
+/// ⚠️ **判据只认代码** —— 注释里写着「大脑说有读者」不算数。
 /// ⚠️ **一条判据一条用例** —— 真变异要能「恰好一条红」（别的判据不许跟着红）。
 void main() {
   testSetup();
@@ -71,7 +71,7 @@ void main() {
   });
 
   /// **目录面**（能下载的权重清单 / 供应商目录）——
-  /// ⚠️ 这里故意放几枚**端脑解析不到**的 id（目录面那套命名空间）。
+  /// ⚠️ 这里故意放几枚**大脑解析不到**的 id（目录面那套命名空间）。
   final catalog = <String, List<CapabilityModelCandidate>>{
     'llm': const [
       CapabilityModelCandidate(id: 'chat-a', label: 'DeepSeek · chat-a'),
@@ -94,7 +94,7 @@ void main() {
     ],
   };
 
-  /// **已注册面**（端脑按 id 真解析得到的那批）——
+  /// **已注册面**（大脑按 id 真解析得到的那批）——
   /// ⚠️ vision / forecast 各有**另一枚** ⇒ ⇒ 夹具自带「目录面有、已注册面
   /// 另有」的形状 ⇒ ⇒ 下拉里出现哪一枚，就是判据。
   const registered = <String, List<String>>{
@@ -104,7 +104,7 @@ void main() {
     'forecast': ['registered-forecast'],
   };
 
-  /// 端脑说「哪几档支持逐叶区覆盖」。
+  /// 大脑说「哪几档支持逐叶区覆盖」。
   const perLobeCapable = <String>[
     'asr',
     'tts',
@@ -114,7 +114,7 @@ void main() {
     'translation',
   ];
 
-  /// 端脑说「哪几档的默认模型是按引擎 id 到注册表解析」（**另一件事**）。
+  /// 大脑说「哪几档的默认模型是按引擎 id 到注册表解析」（**另一件事**）。
   const engineResolved = <String>['asr', 'tts'];
 
   _FakeEncephalonClient? fakeClient;
@@ -122,7 +122,7 @@ void main() {
 
   /// 装一个代理页（叶区槽位那一段）。
   ///
-  /// [withPerLobeCapable] ＝ null ⇒ ⇒ **老端脑**（没这个字段）。
+  /// [withPerLobeCapable] ＝ null ⇒ ⇒ **老大脑**（没这个字段）。
   Widget buildScreen({
     List<String>? withPerLobeCapable,
     Map<String, List<CapabilityModelCandidate>>? withCatalog,
@@ -229,7 +229,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  group('端脑说 per_lobe_capable ⇒ 那几档能选', () {
+  group('大脑说 per_lobe_capable ⇒ 那几档能选', () {
     testWidgets('❶ 顶叶时序 / 枕叶纯视觉 / 颞叶翻译**都出现下拉**', (
       tester,
     ) async {
@@ -292,7 +292,7 @@ void main() {
 
       // 已注册面那枚**在**。
       expect(find.text('registered-forecast'), findsOneWidget);
-      // ⚠️ **目录面那枚不在** —— 它端脑解析不到 ⇒ ⇒ 选它 ＝「存得进去、用不了」。
+      // ⚠️ **目录面那枚不在** —— 它大脑解析不到 ⇒ ⇒ 选它 ＝「存得进去、用不了」。
       expect(
         find.text('catalog-forecast'),
         findsNothing,
@@ -315,7 +315,7 @@ void main() {
       expect(
         find.text('catalog-vision'),
         findsNothing,
-        reason: '目录面那套 id 端脑解析不到',
+        reason: '目录面那套 id 大脑解析不到',
       );
       expect(find.text('目录 · catalog-vision'), findsNothing);
     });
@@ -341,7 +341,7 @@ void main() {
     });
   });
 
-  group('端脑没说 per_lobe_capable（老端脑）⇒ 退回旧口径', () {
+  group('大脑没说 per_lobe_capable（老大脑）⇒ 退回旧口径', () {
     testWidgets('❹ 时序 / 纯视觉 / 翻译**只给说明**；asr / tts 照旧给下拉', (
       tester,
     ) async {
@@ -352,7 +352,7 @@ void main() {
       await pumpUntil(tester, () => find.text('parietal').evaluate().isNotEmpty);
 
       final l10n = l10nOf(tester);
-      // ⚠️ **老端脑下逐叶区一格都不给**（与上一刀逐字一致）。
+      // ⚠️ **老大脑下逐叶区一格都不给**（与上一刀逐字一致）。
       expect(
         find.descendant(
           of: agentCard('parietal'),
@@ -409,7 +409,7 @@ void main() {
       );
       // ⚠️ **tts 这台大脑一个引擎都没注册**（候选为空）⇒ ⇒ 旧口径下
       // **仍然给下拉**（与上一刀逐字一致）—— 「有候选」这一条只约束
-      // 端脑**新加**的那几档。
+      // 大脑**新加**的那几档。
       expect(capRow('temporal', l10n.capTts), findsOneWidget);
       expect(capDropdown('temporal', l10n.capTts), findsOneWidget);
       // 颞叶总共三个下拉（对话 ＋ asr ＋ tts）。
@@ -423,11 +423,11 @@ void main() {
       );
     });
 
-    testWidgets('❺ 端脑说了但**那一档没候选** ⇒ 也不给下拉', (tester) async {
+    testWidgets('❺ 大脑说了但**那一档没候选** ⇒ 也不给下拉', (tester) async {
       await tester.binding.setSurfaceSize(const Size(420, 3000));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      // 端脑说有读者，但 registered 里**没有** forecast / vision、目录面
+      // 大脑说有读者，但 registered 里**没有** forecast / vision、目录面
       // 也没有 ⇒ ⇒ 候选为空 ⇒ ⇒ 空下拉（只能选「跟随全局」）＝「选了没人
       // 用」⇒ ⇒ 只给状态说明。
       await tester.pumpWidget(
@@ -468,7 +468,7 @@ void main() {
       );
     });
 
-    testWidgets('❻ 端脑说了**空列表** ⇒ 那是「说了」（不是「没说」）', (
+    testWidgets('❻ 大脑说了**空列表** ⇒ 那是「说了」（不是「没说」）', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(420, 3000));
@@ -477,8 +477,8 @@ void main() {
       await tester.pumpWidget(buildScreen(withPerLobeCapable: const []));
       await pumpUntil(tester, () => find.text('temporal').evaluate().isNotEmpty);
 
-      // ⚠️ 端脑说「一档都不支持逐叶区覆盖」⇒ ⇒ asr / tts 那一档**没有**
-      // 下拉（与老端脑那一条**不一样** —— 老端脑是「没说」⇒ 退回旧口径）。
+      // ⚠️ 大脑说「一档都不支持逐叶区覆盖」⇒ ⇒ asr / tts 那一档**没有**
+      // 下拉（与老大脑那一条**不一样** —— 老大脑是「没说」⇒ 退回旧口径）。
       expect(
         find.descendant(
           of: agentCard('temporal'),
@@ -498,14 +498,14 @@ void main() {
   });
 
   group('纯逻辑（判据只认代码）', () {
-    test('❼ CapabilityDefaultsView：per_lobe_capable 解析 ＋ 老端脑是 null', () {
+    test('❼ CapabilityDefaultsView：per_lobe_capable 解析 ＋ 老大脑是 null', () {
       final said = CapabilityDefaultsView.fromJson({
         'capabilities': ['llm', 'forecast'],
         'per_lobe_capable': ['asr', 'forecast', ' '],
       });
       expect(said.perLobeCapable, ['asr', 'forecast']);
 
-      // ⚠️ **老端脑没这个字段 ⇒ null**（≠ 空列表）—— null ＝「端脑没说」。
+      // ⚠️ **老大脑没这个字段 ⇒ null**（≠ 空列表）—— null ＝「大脑没说」。
       final old = CapabilityDefaultsView.fromJson({
         'capabilities': ['llm', 'forecast'],
       });
@@ -552,7 +552,7 @@ List<RegisteredProvider> defaultProviders() => [
       ),
     ];
 
-/// 端脑 client 的假：叶区登记表 ＋ 槽位表 ＋ 分档默认都是纯本地的。
+/// 大脑 client 的假：叶区登记表 ＋ 槽位表 ＋ 分档默认都是纯本地的。
 class _FakeEncephalonClient extends EncephalonClient {
   _FakeEncephalonClient() : super(baseUrl: 'http://127.0.0.1:1');
 
@@ -633,7 +633,7 @@ class _FakeEncephalonClient extends EncephalonClient {
   }
 }
 
-/// 端脑给的**叶区模型槽位表**（逐叶区：哪个叶区要哪几档模型）。
+/// 大脑给的**叶区模型槽位表**（逐叶区：哪个叶区要哪几档模型）。
 Map<String, dynamic> defaultSlots() => {
       'lobes': [
         {
@@ -717,7 +717,7 @@ Map<String, dynamic> defaultSlots() => {
             {
               'type': 'vision',
               'required': false,
-              // ⚠️ **顶上者是「视觉模型」**（llm 不能兼容成 vlm）⇒ ⇒ 端脑下发 `vlm`。
+              // ⚠️ **顶上者是「视觉模型」**（llm 不能兼容成 vlm）⇒ ⇒ 大脑下发 `vlm`。
               'fallback': 'vlm',
               'input': ['image'],
               'output': ['detections'],

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * 桌面端「会话失效」实验的**宿主替身端脑**。
+ * 桌面端「会话失效」实验的**宿主替身大脑**。
  *
  * ## 它扮演谁
  *
- * 桌面端（web 形态）打的是端脑的 HTTP 面：
+ * 桌面端（web 形态）打的是大脑的 HTTP 面：
  *   - `POST /shadow/v1/conversations`                    建会话
  *   - `POST /shadow/v1/conversations/{id}/messages:stream` 发消息（SSE）
  *   - `GET  /shadow/v1/identity`                          「你是谁」
@@ -12,7 +12,7 @@
  *
  * ## 为什么需要它
  *
- * 桌面端把「端脑换了实例 ⇒ 旧 sessionId 失效」这件事的处理写成
+ * 桌面端把「大脑换了实例 ⇒ 旧 sessionId 失效」这件事的处理写成
  * 「**静默重建**」（`ConversationPage.tsx` 的发送重试）：
  *   第一次流失败 → `setSessionId(id, '')` → `continue` → 建新会话 → 再发一次。
  *
@@ -23,16 +23,16 @@
  * 在不同输入下走出**不同**分支 —— 那才是有分辨力的读数：
  *
  *   --mode live        正控：会话 id **认识** ⇒ 正常回 ⇒ 不重建
- *   --mode notfound    主案：404 + 真端脑形状 ⇒ 命中「会话失效」⇒ 静默重建
+ *   --mode notfound    主案：404 + 真的大脑形状 ⇒ 命中「会话失效」⇒ 静默重建
  *   --mode other       同族更坏：500 + message 里带 'conversation' 但**根本不是会话问题**
  *                      ⇒ 松散子串照样命中 ⇒ 照样静默重建 ⇒ 上下文照样被清
  *   --mode substring   反向验证：404，但 message **不含**那五个子串
  *                      ⇒ **不**重建 ⇒ 界面出现错误提示
  *                      （把 message 改一个词，读数就翻转 ⇒ 判据有分辨力）
  *
- * ## 真端脑的 404 形状
+ * ## 真的大脑的 404 形状
  *
- * 响应体逐字取自**真端脑**对不存在会话的响应（移动端那轮抓的）：
+ * 响应体逐字取自**真的大脑**对不存在会话的响应（移动端那轮抓的）：
  *   `{"error":{"code":4040,"message":"conversation not found: <id>"}}`
  *
  * ## 历史轮数：把「服务端视角」搬进界面
@@ -43,8 +43,8 @@
  *
  * ## CORS
  *
- * web 形态的前端在 `http://127.0.0.1:<web-port>`，端脑在另一个端口 ⇒ 跨域
- * ⇒ ⇒ 真端脑那边是 `CorsLayer::permissive()` ⇒ ⇒ 替身照做（否则浏览器直接掐掉）。
+ * web 形态的前端在 `http://127.0.0.1:<web-port>`，大脑在另一个端口 ⇒ 跨域
+ * ⇒ ⇒ 真的大脑那边是 `CorsLayer::permissive()` ⇒ ⇒ 替身照做（否则浏览器直接掐掉）。
  */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -62,7 +62,7 @@ const LOG = arg('log', '');
 /** 正控里「认识」的会话 id（live 模式预置）。 */
 const LIVE_ID = arg('live-id', 'live-1');
 
-/** 真端脑对不存在会话的响应体（逐字形状）。 */
+/** 真的大脑对不存在会话的响应体（逐字形状）。 */
 function notFoundBody(id) {
   return JSON.stringify({ error: { code: 4040, message: 'conversation not found: ' + id } });
 }

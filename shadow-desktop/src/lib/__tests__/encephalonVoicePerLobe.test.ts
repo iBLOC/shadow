@@ -57,7 +57,7 @@ describe('encephalonClient voice per-lobe', () => {
     expect('lobe' in bodyOf()).toBe(false);
   });
 
-  it('⚠️ 绝不发 conversation_id（端脑没有那张映射 ⇒ 只会被静默丢掉）', async () => {
+  it('⚠️ 绝不发 conversation_id（大脑没有那张映射 ⇒ 只会被静默丢掉）', async () => {
     await client.transcribeAudio('AAAA', 'wav', 'zh', undefined, 'temporal');
     expect('conversation_id' in bodyOf()).toBe(false);
   });

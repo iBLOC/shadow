@@ -43,7 +43,7 @@ beforeEach(() => {
 });
 
 describe('BrainFaceBanner', () => {
-  it('① 端脑面被别人占着 ⇒ 必须出横幅', async () => {
+  it('① 大脑面被别人占着 ⇒ 必须出横幅', async () => {
     faceState.status = {
       state: 'conflict',
       addr: '127.0.0.1:60080',

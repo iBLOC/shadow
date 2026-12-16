@@ -13,7 +13,7 @@ void main() {
   testSetup();
 
   group('ContinueOnDesktopDialog Widget Tests', () {
-    testWidgets('没配端脑地址时：不会凭空出现一个 localhost peer（失败长得像成功）', (
+    testWidgets('没配大脑地址时：不会凭空出现一个 localhost peer（失败长得像成功）', (
       WidgetTester tester,
     ) async {
       final mockClient = MockClient((request) async {
@@ -77,7 +77,7 @@ void main() {
       expect(state.peers, isEmpty);
     });
 
-    testWidgets('配了端脑地址时：「本机」那一枚显示的是**实际地址**', (
+    testWidgets('配了大脑地址时：「本机」那一枚显示的是**实际地址**', (
       WidgetTester tester,
     ) async {
       final mockClient =

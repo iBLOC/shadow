@@ -148,12 +148,12 @@ void main() {
     /// 的形状（真机上那次是连接被拒 ⇒ 抛错；这里用挂住放大后果）。
     bool hangingCatalog = false,
     /// 目录被读的那一刻 —— 带上**那一刻 client 指向哪儿**（形状判据：
-    /// 目录读必须发生在端脑面起来、client 被指过去之后）。
+    /// 目录读必须发生在大脑面起来、client 被指过去之后）。
     void Function(String baseUrl)? onCatalogRead,
     /// 目录读**延迟**这么久才回来（复现「目录那一面慢但不是死」）。
     Duration? catalogDelay,
     /// ⚠️ **过了就绪门之后还挂着**（2026-12-05 判据 ❷ 的分辨力所在）——
-    /// 这一段形状 = 「端脑面已经可应答，但启动流程还没跑完」（路由下发
+    /// 这一段形状 = 「大脑面已经可应答，但启动流程还没跑完」（路由下发
     /// 那一发还没结束）⇒ ⇒ 门若等「流程跑完」就卡在这里 ⇒ ⇒ 门若等
     /// 「面可应答」就立刻放行。
     bool hangAfterGate = false,
@@ -184,7 +184,7 @@ void main() {
                 () => values,
               );
             }
-            // ⚠️⚠️ **这一读要过端脑 client 的就绪门**（2026-12-05）——
+            // ⚠️⚠️ **这一读要过大脑 client 的就绪门**（2026-12-05）——
             //    真机上供应商目录是**经 client** 读的（`listProviders()` ⇒
             //    `_u()` ⇒ `_awaitReady()` ⇒ 就绪门）⇒ ⇒ **启动前**那次读
             //    就是在门里等自己 ⇒ ⇒ 那就是 30 秒空白那一刀的**形状**。
@@ -212,7 +212,7 @@ void main() {
         // 跟着挂掉。
         appSettingsRepositoryProvider
             .overrideWithValue(settings ?? _FakeAppSettings()),
-        // 端脑 client 换成假的 —— 「叶区列表」和「下发路由」两条是
+        // 大脑 client 换成假的 —— 「叶区列表」和「下发路由」两条是
         // 纯本地的，测试里不该真发 HTTP。
         if (encephalonClient != null)
           encephalonClientProvider.overrideWithValue(encephalonClient),
@@ -330,11 +330,11 @@ void main() {
 
   /// 「等大脑就绪」的就绪门。
   ///
-  /// 嵌入式大脑启动要几秒，这期间端脑 client 还指着没人监听的默认端口
+  /// 嵌入式大脑启动要几秒，这期间大脑 client 还指着没人监听的默认端口
   /// ⇒ 启动期间发出的第一条消息会 connection refused。门让请求**等大脑
   /// 就绪**再发出去。
   group('EncephalonMobileNotifier 就绪门', () {
-    test('门被挂到端脑 client 上了', () async {
+    test('门被挂到大脑 client 上了', () async {
       mockChannel(running: false);
 
       final container = makeContainer();
@@ -343,7 +343,7 @@ void main() {
       expect(
         container.read(encephalonClientProvider).readinessGate,
         isNotNull,
-        reason: '端脑 client 必须有就绪门 —— 否则启动期间的消息会打到一个没人监听的端口上',
+        reason: '大脑 client 必须有就绪门 —— 否则启动期间的消息会打到一个没人监听的端口上',
       );
     });
 
@@ -655,7 +655,7 @@ void main() {
       expect(providers.length, 1);
       final entry = providers.first as Map;
       expect(entry['base_url'], 'https://api.minimax.io/v1');
-      // ⚠️ 目录是读视图 —— payload 条目**不带 api_key**（端脑按 id 解析）。
+      // ⚠️ 目录是读视图 —— payload 条目**不带 api_key**（大脑按 id 解析）。
       expect(entry['id'], 'cloud_minimax');
       expect(entry.containsKey('api_key'), isFalse);
     });
@@ -740,7 +740,7 @@ void main() {
         BrainModelSource.localSource,
       );
 
-      // 端脑面收到的是「全局默认 + 覆盖集合」：
+      // 大脑面收到的是「全局默认 + 覆盖集合」：
       // prefrontal = 强制本地（null），**其它叶区根本不在这张表里** ——
       // 塞进去就把「跟随全局」钉死了，改全局默认时它们不会跟着变。
       final sent = client.applied.last;
@@ -787,7 +787,7 @@ void main() {
 
     // ── 逐叶区分档覆盖（`lobe_defaults` 那张面）───────────────────────
     //
-    // ⚠️ 端脑那张表是**内存态**（随 App 起停）＋**整份替换**语义 ⇒ ⇒
+    // ⚠️ 大脑那张表是**内存态**（随 App 起停）＋**整份替换**语义 ⇒ ⇒
     // 这一组钉的是四件事：重启不丢、不抹对方、不盲发、清空真清。
 
     /// 预置一份已落盘的路由（模拟「用户上次在手机上配过」）。
@@ -833,7 +833,7 @@ void main() {
       );
     });
 
-    test('⚠️ 重放是「本地 ∪ 端脑」—— 桌面矩阵卡设的格子不许被本机一次重放抹掉',
+    test('⚠️ 重放是「本地 ∪ 大脑」—— 桌面矩阵卡设的格子不许被本机一次重放抹掉',
         () async {
       mockChannel(running: false);
       final client = _FakeEncephalonClient()
@@ -916,7 +916,7 @@ void main() {
       expect(
         last.containsKey('lobe_defaults'),
         isTrue,
-        reason: '省略这个字段＝告诉端脑「别动那张表」⇒ 用户的删除被静默吞掉',
+        reason: '省略这个字段＝告诉大脑「别动那张表」⇒ 用户的删除被静默吞掉',
       );
       expect(
         last['lobe_defaults'],
@@ -1132,7 +1132,7 @@ void main() {
   ///
   /// ⇒ 这一组钉三件事：
   /// ❶ **启动前不许读目录**（次序：那次读必须发生在 native start 之后）；
-  /// ❷ **就绪门等的是「端脑面可应答」**，不是「启动流程跑完」（时序）；
+  /// ❷ **就绪门等的是「大脑面可应答」**，不是「启动流程跑完」（时序）；
   /// ❸ **目录读挂住不许把启动链永久拖死**（兜底超时）。
   group('启动 30 秒空白（就绪门自等待死锁）', () {
     test('❶ 启动**前**不许读供应商目录（大脑没起来之前读它必然读不通）',
@@ -1150,19 +1150,19 @@ void main() {
       // ⚠️ **判据用「读的那一刻 client 指向哪儿」，不用毫秒时间戳** ——
       //    时间戳版是**微秒级竞态**（目录读与 native start 的回执可能落在
       //    同一个微秒里 ⇒ ⇒ 时而绿时而红 ⇒ ⇒ 假红；真踩到过）。
-      //    ⇒ ⇒ 形状判据：端脑面起来 ⇒ client 被指过去 ⇒ **那时**的读
+      //    ⇒ ⇒ 形状判据：大脑面起来 ⇒ client 被指过去 ⇒ **那时**的读
       //    才读得到真候选。
       expect(
         catalogReadBaseUrl,
         'http://127.0.0.1:41235',
-        reason: '目录读必须发生在**端脑面起来之后**（那时 client 已经指过去）'
+        reason: '目录读必须发生在**大脑面起来之后**（那时 client 已经指过去）'
             ' ⇒ ⇒ 读到的才是真候选；启动**前**那次读时 client 还指着没人监听'
             ' 的默认端口 ⇒ ⇒ 必然读不通（真机 30.02 秒空白那一刀）'
             ' ⇒ ⇒ 路由必须**起完再下发**',
       );
     });
 
-    test('❷ 就绪门等的是「端脑面可应答」，不是「启动流程跑完」', () async {
+    test('❷ 就绪门等的是「大脑面可应答」，不是「启动流程跑完」', () async {
       final gate = Completer<void>();
       mockChannel(running: false, startGate: gate);
       // ⚠️ 目录这一读**要过就绪门**（真机形状：`listProviders()` ⇒
@@ -1178,7 +1178,7 @@ void main() {
       // 启动途中发一条请求 ⇒ 它要过就绪门。
       final ready = notifier.waitUntilReady();
 
-      // native boot 完成 ⇒ 端脑面可应答 ⇒ 门必须**立刻**放行。
+      // native boot 完成 ⇒ 大脑面可应答 ⇒ 门必须**立刻**放行。
       final sw = Stopwatch()..start();
       gate.complete();
       await ready.timeout(const Duration(seconds: 10));
@@ -1214,14 +1214,14 @@ void main() {
   });
 
   /// **「大脑就绪」分级**（2026-12-06）—— 前端要看得见三层事实：
-  /// ❶ 进程起来了（native boot 返回）；❷ 端脑面可应答（client 指过去了）；
+  /// ❶ 进程起来了（native boot 返回）；❷ 大脑面可应答（client 指过去了）；
   /// ❸ 远端引擎注册上了（第一条消息才打得出去）。
   ///
   /// ⇒ ⇒ 以前这三件挤在一格里（「大脑就绪」）⇒ ⇒ 界面说就绪时其实
   /// 引擎还没注册 ⇒ ⇒ 用户撞一次「no engine registered for model 'xxx'」
   /// 才知道 ⇒ ⇒ 失败长得像成功。
   group('「大脑就绪」分级（进程起来／面可应答／引擎已注册）', () {
-    test('❶ 「端脑面可应答」那一格如实进 state（接管前 false ⇒ 接管后 true）',
+    test('❶ 「大脑面可应答」那一格如实进 state（接管前 false ⇒ 接管后 true）',
         () async {
       final gate = Completer<void>();
       mockChannel(running: false, startGate: gate);
@@ -1234,7 +1234,7 @@ void main() {
       expect(
         container.read(encephalonMobileProvider).agentSurfaceReady,
         isFalse,
-        reason: 'native boot 还没回来 ⇒ ⇒ 端脑面还接不上 ⇒ ⇒ 那一格不许先说 true'
+        reason: 'native boot 还没回来 ⇒ ⇒ 大脑面还接不上 ⇒ ⇒ 那一格不许先说 true'
             '（那就是「乐观的谎」）',
       );
 
@@ -1244,12 +1244,12 @@ void main() {
         timeout: const Duration(seconds: 20),
       );
       expect(container.read(encephalonMobileProvider).agentSurfaceReady, isTrue,
-          reason: '接管完 ⇒ ⇒ 端脑面确实可应答了 ⇒ ⇒ 那一格必须如实变 true');
+          reason: '接管完 ⇒ ⇒ 大脑面确实可应答了 ⇒ ⇒ 那一格必须如实变 true');
     });
 
     test('❷ 目录读得到 ⇒ 引擎注册上了（applied），且没有失败原因', () async {
       mockChannel(running: false);
-      // ⚠️ **端脑面要注入假的** —— 真 client 会把下发真的发到
+      // ⚠️ **大脑面要注入假的** —— 真 client 会把下发真的发到
       // `127.0.0.1:60080`（没人监听 ⇒ connection refused ⇒ 下发失败）
       // ⇒ ⇒ 那样测的就不是「注册成功」而是「下发失败」。
       final container = makeContainer(
@@ -1348,7 +1348,7 @@ void main() {
               '且要归到 unknown（预期内）⇒ ⇒ 不许变成 failed 去责备用户');
       expect(s.port, isNull,
           reason: 'copyWith 对 port 走 ?? this.x ⇒ ⇒ 传 null 清不掉 ⇒ ⇒ 必须整份重建');
-      expect(s.agentPort, isNull, reason: '同理——端脑面端口也不许留着旧值');
+      expect(s.agentPort, isNull, reason: '同理——大脑面端口也不许留着旧值');
     });
   });
 }
@@ -1391,11 +1391,11 @@ Future<void> _waitUntil(
   await Future<void>.delayed(Duration.zero);
 }
 
-/// 假的端脑 client —— 只实现「叶区列表」「下发路由」「下发分档默认」三条。
+/// 假的大脑 client —— 只实现「叶区列表」「下发路由」「下发分档默认」三条。
 ///
 /// 这几条在测试里不该走真网络（纯本地状态）。
 class _FakeEncephalonClient extends EncephalonClient {
-  /// 端脑面返回的原生叶区清单。
+  /// 大脑面返回的原生叶区清单。
   final List<String> lobes = const ['temporal', 'prefrontal', 'parietal'];
 
   /// 每次 `applyLobeModels` 收到的**整份**路由
@@ -1409,7 +1409,7 @@ class _FakeEncephalonClient extends EncephalonClient {
   ///
   /// ⚠️ 默认模型的**唯一真源是大脑面**（2026-11-20 用户裁决：「所有的默认
   /// 模型都在大脑配置所有的种类」）⇒ ⇒ 写路径的基线读的是
-  /// [getBrainModelDefaults]（`GET /model/defaults`）⇒ ⇒ **不是**端脑那条
+  /// [getBrainModelDefaults]（`GET /model/defaults`）⇒ ⇒ **不是**大脑那条
   /// 能力目录（那条路由已下线 ⇒ ⇒ 目录面不带默认值 ⇒ ⇒ 拿它当基线 = 读到
   /// 空表 ⇒ 失败长得像成功）。
   Map<String, String> serverDefaults = const {};
@@ -1452,7 +1452,7 @@ class _FakeEncephalonClient extends EncephalonClient {
 
   @override
   Future<Map<String, dynamic>> getCapabilityDefaults() async {
-    // ⚠️ **能力目录面**（端脑）—— 只有词表 / engine_resolved / registered
+    // ⚠️ **能力目录面**（大脑）—— 只有词表 / engine_resolved / registered
     // ⇒ ⇒ **不带默认值**（2026-11-20 默认模型迁大脑面）⇒ ⇒ 拿它当写路径的
     // 基线 = 读到空表（失败长得像成功）。
     return {

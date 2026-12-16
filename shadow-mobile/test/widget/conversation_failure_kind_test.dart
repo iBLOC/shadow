@@ -14,8 +14,8 @@ import 'test_helper.dart';
 
 /// **移动端会话列表面：失败要按族分因** —— 界面级判据。
 ///
-/// ⚠️ 2026-12-03：会话列表面走的是**端脑面**（`/shadow/v1/conversations`）
-///    ⇒ ⇒ 它的失败体是端脑自己的 `{"error":{"code":4040,…}}`
+/// ⚠️ 2026-12-03：会话列表面走的是**大脑面**（`/shadow/v1/conversations`）
+///    ⇒ ⇒ 它的失败体是大脑自己的 `{"error":{"code":4040,…}}`
 ///    ⇒ ⇒ **数字码**（不是海马体面那一族的字符串码）
 ///    ⇒ ⇒ 但**归到的族是同一族** ⇒ ⇒ 界面文案**只有一套**。
 void main() {
@@ -72,7 +72,7 @@ void main() {
       );
       await pumpWith(tester, client);
 
-      // ⚠️ 5030（端脑的「没配」）⇒ ⇒ 族＝notConfigured ⇒ ⇒ 说人话。
+      // ⚠️ 5030（大脑的「没配」）⇒ ⇒ 族＝notConfigured ⇒ ⇒ 说人话。
       expect(find.textContaining('set up for this face'), findsOneWidget);
       // ⚠️ **原文仍在**（说真话：原始错误不许被吃掉）。
       expect(find.textContaining('backend not configured'), findsOneWidget);

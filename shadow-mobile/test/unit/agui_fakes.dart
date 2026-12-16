@@ -12,7 +12,7 @@ class MockTts extends TtsEngine {
       const TtsSpeakResult.spoke();
 }
 
-/// 端脑的**非 AG-UI 那几个**调用（建会话／喂轨迹）。
+/// 大脑的**非 AG-UI 那几个**调用（建会话／喂轨迹）。
 ///
 /// ⚠️ AG-UI 那一面（流／工具闭环）由 [FakeAguiBrain] 假 ⇒ ⇒ 那边**只假运输层**
 /// ⇒ ⇒ driver／协议解析／provider 的执行器**全是真的**
@@ -43,7 +43,7 @@ class ToolMockClient extends EncephalonClient {
   ///
   /// ⚠️ **AG-UI 那一路不许走它** ⇒ ⇒ 结果随**下一次请求**带回去 ⇒ ⇒
   /// 这里必须**空** ⇒ ⇒ 一旦有人把 `reportToEncephalon` 打开，判据
-  /// 就红（多发一次 ⇒ 端脑那边收到两份结果 ⇒ 那是另一种「失败长得像
+  /// 就红（多发一次 ⇒ 大脑那边收到两份结果 ⇒ 那是另一种「失败长得像
   /// 成功」）。
   final List<Map<String, dynamic>> legacyReports = <Map<String, dynamic>>[];
 
@@ -80,13 +80,13 @@ class ToolMockClient extends EncephalonClient {
   }
 }
 
-/// 一台**假的端脑**（AG-UI 那一面）。
+/// 一台**假的大脑**（AG-UI 那一面）。
 ///
 /// ⚠️ **只假运输层** —— driver／SSE 解析／协议归约／provider 的执行器
 /// **全都是真的** ⇒ ⇒ 判据钉的是**生产那一路**。
 ///
 /// ⚠️ **与桌面端同口径**：桌面端假的是 `fetch`（`fetchImpl`）⇒ ⇒
-/// 两端判据假的是**同一层** ⇒ ⇒ 端脑改一处，两端都会**当场红**。
+/// 两端判据假的是**同一层** ⇒ ⇒ 大脑改一处，两端都会**当场红**。
 class FakeAguiBrain extends http.BaseClient {
   /// 每一轮请求的**请求体**（断言「工具结果随下一次请求带回去」用）。
   final List<Map<String, dynamic>> requests = <Map<String, dynamic>>[];
@@ -120,7 +120,7 @@ class FakeAguiBrain extends http.BaseClient {
   /// 「真终止」那一格的眼睛（停在界面上的不算）。
   bool streamCancelled = false;
 
-  /// **端脑的取消端点被调过几次**。
+  /// **大脑的取消端点被调过几次**。
   int cancelCalls = 0;
 
   int _round = 0;
@@ -137,7 +137,7 @@ class FakeAguiBrain extends http.BaseClient {
   /// 已经接过几轮请求（0 起）—— 断言「结果随**下一次**请求带回去」用。
   int get roundCount => _round;
 
-  /// **legacy 形状**的回传记录（老判据断言「结果回传端脑了」用）。
+  /// **legacy 形状**的回传记录（老判据断言「结果回传大脑了」用）。
   ///
   /// ⚠️ AG-UI 那一路**没有** `/tool-results` 旁路 ⇒ ⇒ 结果随**下一次请求**
   /// 带回去 ⇒ ⇒ 这里把那条 tool 消息**翻译成**老判据认识的形状
@@ -168,7 +168,7 @@ class FakeAguiBrain extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final String body = await request.finalize().bytesToString();
     requestUrls.add(request.url.toString());
-    // ⚠️ **取消端点**（端脑 `POST /shadow/v1/conversations/{id}/ag-ui:cancel`）
+    // ⚠️ **取消端点**（大脑 `POST /shadow/v1/conversations/{id}/ag-ui:cancel`）
     // ⇒ ⇒ 答「取消成功」⇒ ⇒ 「真终止」那一格才走得通。
     if (request.url.path.endsWith('/ag-ui:cancel')) {
       cancelCalls++;
@@ -217,7 +217,7 @@ class FakeAguiBrain extends http.BaseClient {
         headers: const <String, String>{'content-type': 'text/event-stream'},
       );
     }
-    // ⚠️ **非 2xx ⇒ 回一段正文** ⇒ ⇒ 端脑的原话要能被客户端看见。
+    // ⚠️ **非 2xx ⇒ 回一段正文** ⇒ ⇒ 大脑的原话要能被客户端看见。
     final String text =
         roundIndex < bodies.length ? bodies[roundIndex] : 'boom';
     return http.StreamedResponse(
@@ -378,7 +378,7 @@ String aguiSentText(Map<String, dynamic> request) {
   return '';
 }
 
-/// 一帧 AG-UI 事件（端脑只发 `data:` 行 —— **不带** event 名）。
+/// 一帧 AG-UI 事件（大脑只发 `data:` 行 —— **不带** event 名）。
 String aguiFrame(
   String type, [
   Map<String, dynamic> extra = const <String, dynamic>{},
@@ -423,7 +423,7 @@ String aguiFinished({String runId = 'r1', String threadId = 't'}) {
 
 /// **判据侧**的翻译器：legacy 的 `StreamEvent` ⇒ AG-UI 的帧。
 ///
-/// ⚠️ 为什么需要它：老判据用 `StreamEvent` 描述「端脑发了什么」
+/// ⚠️ 为什么需要它：老判据用 `StreamEvent` 描述「大脑发了什么」
 /// ⇒ ⇒ 这一层把它们翻成 AG-UI 的帧 ⇒ ⇒ 老判据的**输入**一个字不用改
 /// ⇒ ⇒ 而它钉的机制**是真的**（真 driver／真协议／真执行器）。
 ///
@@ -455,7 +455,7 @@ List<String> aguiFramesFromStreamEvents(List<StreamEvent> events) {
   return frames;
 }
 
-/// 失败（RUN_ERROR —— **带端脑的原话**，不改写）。
+/// 失败（RUN_ERROR —— **带大脑的原话**，不改写）。
 String aguiError(String message, {String runId = 'r9'}) {
   return aguiFrame('RUN_ERROR', <String, dynamic>{
     'message': message,

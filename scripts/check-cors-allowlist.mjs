@@ -77,7 +77,7 @@ function printHelp() {
     [
       '用法: node scripts/check-cors-allowlist.mjs [选项]',
       '',
-      '  --source <dir>   端脑仓根目录（默认 <repo>/../encephalon）',
+      '  --source <dir>   大脑仓根目录（默认 <repo>/../encephalon）',
       '  --brain <dir>    大脑仓根目录（默认 <repo>/../encephalon）',
       '  --desktop <dir>  桌面端仓根目录（默认 <repo>/shadow-desktop）',
       '  --json           输出 JSON',

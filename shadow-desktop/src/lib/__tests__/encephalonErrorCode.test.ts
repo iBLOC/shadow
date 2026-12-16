@@ -28,12 +28,12 @@ const NEW_SHAPE = JSON.stringify({
 /** 旧版大脑的纯文本错误体 ⇒ ⇒ **解不出码**。 */
 const OLD_SHAPE = JSON.stringify({ error: 'hippocampus backend not configured' });
 
-describe('端脑的机器码：客户端这一跳不许把它压成文案', () => {
+describe('大脑的机器码：客户端这一跳不许把它压成文案', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('新形状 ⇒ 码解得出来（4040 ＝ 端脑的「没有」）', () => {
+  it('新形状 ⇒ 码解得出来（4040 ＝ 大脑的「没有」）', () => {
     expect(parseEncephalonErrorCode(NEW_SHAPE)).toBe(4040);
   });
 
@@ -59,14 +59,14 @@ describe('端脑的机器码：客户端这一跳不许把它压成文案', () =
     expect(err.message).toBe(message);
   });
 
-  it('老端脑的回错 ⇒ 异常对象上的码是**空的**（不是 0）', () => {
+  it('老大脑的回错 ⇒ 异常对象上的码是**空的**（不是 0）', () => {
     const err = new EncephalonError(503, OLD_SHAPE, `encephalon 503: ${OLD_SHAPE}`);
     expect(err.code).toBeUndefined();
     expect(err.code).not.toBe(0);
     expect(err.status).toBe(503);
   });
 
-  it('**端到端**：记忆中心读面失败 ⇒ 调用方拿到端脑那枚码', async () => {
+  it('**端到端**：记忆中心读面失败 ⇒ 调用方拿到大脑那枚码', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response(NEW_SHAPE, { status: 404 })),

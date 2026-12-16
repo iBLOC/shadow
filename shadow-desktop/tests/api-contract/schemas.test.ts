@@ -23,11 +23,11 @@ import {
 /**
  * 探一个端点并拿它的**形状**。
  *
- * ⚠️⚠️ **默认递读门钥匙**（2026-11-09 真端脑实测）：这个探针原先**默认不带**
- * 任何凭据（只有显式传 `init.headers` 才带）⇒ ⇒ 在端脑读门 fail-closed 的
+ * ⚠️⚠️ **默认递读门钥匙**（2026-11-09 真的大脑实测）：这个探针原先**默认不带**
+ * 任何凭据（只有显式传 `init.headers` 才带）⇒ ⇒ 在大脑读门 fail-closed 的
  * 形态上 ⇒ ⇒ 那 5 条形状用例全部 **401** ⇒ ⇒ 「形状没测到」被写成
  * 「形状不对」⇒ ⇒ **判据在测错东西**。⇒ ⇒ 现在默认递**影子锁 ∪ admin token**
- * （门形真源＝端脑 `src/api/door_policy.txt`；与产品实现 `src/lib/readDoorHeaders.ts`
+ * （门形真源＝大脑 `src/api/door_policy.txt`；与产品实现 `src/lib/readDoorHeaders.ts`
  * 同一规则）⇒ ⇒ `authHeaders(false)` 就是那一套。
  *
  * ⚠️ **三种状态码不是「端点的问题」** ⇒ ⇒ **跳过并说清原因**，而不是 throw：
@@ -166,8 +166,8 @@ describe('GET /api/encephalon/hippocampus/preview/stats', () => {
 });
 
 /**
- * 端脑 `ModelSummary` 的**真实形状**（`src/neuron_embed.rs`）——
- * ⚠️⚠️ **这里以前写的是 `quantization`** ⇒ ⇒ 而端脑发的是 **`engine`**
+ * 大脑 `ModelSummary` 的**真实形状**（`src/neuron_embed.rs`）——
+ * ⚠️⚠️ **这里以前写的是 `quantization`** ⇒ ⇒ 而大脑发的是 **`engine`**
  * ⇒ ⇒ 桌面那一枚徽章因此**永不显示** ⇒ ⇒ 这一条把「真发什么」钉住。
  */
 interface NeuronModelSummary {
@@ -195,13 +195,13 @@ describe('GET /api/encephalon/neuron/preview/models', () => {
     for (const m of body.models) {
       expect(typeof m.capability).toBe('string');
       expect(typeof m.model_id).toBe('string');
-      // ⚠️ **引擎实现必须真的在** —— 桌面靠它渲染那一枚徽章 ⇒ ⇒ 端脑哪天
+      // ⚠️ **引擎实现必须真的在** —— 桌面靠它渲染那一枚徽章 ⇒ ⇒ 大脑哪天
       //   把它改名/去掉 ⇒ ⇒ **这里立刻红** ⇒ ⇒ 界面不会静默少显示一个字段。
       expect(typeof m.engine).toBe('string');
       expect(m.engine.length).toBeGreaterThan(0);
-      // ⚠️ **不许出现桌面曾经幻觉出来的那个字段** —— 它从来不是端脑的形状。
+      // ⚠️ **不许出现桌面曾经幻觉出来的那个字段** —— 它从来不是大脑的形状。
       // ⚠️ 用 in 判「这个键根本不存在」（而不是转成 Record 再取）
-      //   ⇒ ⇒ 端脑发的是 { capability, model_id, engine } ⇒ ⇒ 这个键不该在
+      //   ⇒ ⇒ 大脑发的是 { capability, model_id, engine } ⇒ ⇒ 这个键不该在
       //   ⇒ ⇒ 转成 Record<string, unknown> 会丢类型 ⇒ ⇒ 换一种写法反而更直白。
       expect('quantization' in m).toBe(false);
     }

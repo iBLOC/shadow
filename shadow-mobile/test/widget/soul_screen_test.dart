@@ -9,7 +9,7 @@ import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'test_helper.dart';
 
 class MockSoulService extends SoulService {
-  // ⚠️ **端脑 client**（2026-12-03 路由归属那一刀）—— 这一族改指端脑了。
+  // ⚠️ **大脑 client**（2026-12-03 路由归属那一刀）—— 这一族改指大脑了。
   MockSoulService() : super(client: EncephalonClient());
 
   @override

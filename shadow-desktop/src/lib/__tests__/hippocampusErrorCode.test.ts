@@ -17,7 +17,7 @@ describe('海马体那族机器码：客户端这一跳不许把它压成文案'
     expect(parseHippocampusErrorCode(body)).toBe('not_found');
   });
 
-  it('端脑面的形状解不出 ⇒ **不许冒充成海马体的码**', () => {
+  it('大脑面的形状解不出 ⇒ **不许冒充成海马体的码**', () => {
     // ⚠️ 脑面的 code 是**数字**而且嵌在 error 下 ⇒ ⇒ 这一族解不出。
     expect(parseHippocampusErrorCode(JSON.stringify({ error: { code: 4040 } }))).toBeUndefined();
   });

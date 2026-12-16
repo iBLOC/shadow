@@ -13,7 +13,7 @@ import 'package:shadow_mobile/services/a2ui/a2ui_agent_service.dart';
 
 /// **发布的契约**（官方 `ACTIVITY_SNAPSHOT` 的形状）。
 ///
-/// ⚠️ 这里读的是**仓里那一份文件** ⇒ ⇒ 端脑 / 桌面端 / 移动端三份副本
+/// ⚠️ 这里读的是**仓里那一份文件** ⇒ ⇒ 大脑 / 桌面端 / 移动端三份副本
 /// 与它逐字一致这件事，由 `scripts/check-agui-a2ui-wire.mjs` 钉着。
 final Map<String, dynamic> _contract = jsonDecode(
   File('test/support/fixtures/agui_activity_v1.json').readAsStringSync(),

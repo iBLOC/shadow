@@ -6,8 +6,8 @@ import {
   normalizeEncephalonStatus,
 } from '../../src/lib/encephalonTasks';
 
-describe('端脑任务的线上形状', () => {
-  it('把端脑的 serde 变体名原样认下来', () => {
+describe('大脑任务的线上形状', () => {
+  it('把大脑的 serde 变体名原样认下来', () => {
     const task = mapEncephalonTask({
       id: 'task-1',
       title: '和客户开会',

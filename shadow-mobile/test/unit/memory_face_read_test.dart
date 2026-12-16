@@ -120,7 +120,7 @@ void main() {
     final state = MemoryState(
       memories: [
         MemoryInfo.fromJson(_memory('m1', '我在北京', 'user')),
-        MemoryInfo.fromJson(_memory('m2', '端脑的技能', 'agent')),
+        MemoryInfo.fromJson(_memory('m2', '大脑的技能', 'agent')),
       ],
       selectedDimension: 'User',
     );

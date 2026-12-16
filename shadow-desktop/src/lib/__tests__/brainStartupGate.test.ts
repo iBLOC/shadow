@@ -46,7 +46,7 @@ describe('门的判定 —— 四态', () => {
     expect(brainStartupPhaseOf({ probe: timeout, face: null })).toBe('starting');
   });
 
-  it('④ 端脑面自己说 **conflict** ⇒ **failed** ＋ 系统原话', () => {
+  it('④ 大脑面自己说 **conflict** ⇒ **failed** ＋ 系统原话', () => {
     const f = face('conflict', 'Only one usage of each socket address is normally permitted. (os error 10048)');
     const inputs = { probe: http401, face: f };
     // ⚠️ 脑面那条**优先** ⇒ ⇒ 即使探活回的是 401（我们在跟别人的脑说话）。
@@ -54,7 +54,7 @@ describe('门的判定 —— 四态', () => {
     expect(brainStartupMessageOf(inputs)).toContain('os error 10048');
   });
 
-  it('⑤ 端脑面自己说 **failed** ⇒ **failed** ＋ 系统原话', () => {
+  it('⑤ 大脑面自己说 **failed** ⇒ **failed** ＋ 系统原话', () => {
     const f = face('failed', 'permission denied');
     const inputs = { probe: conn, face: f };
     expect(brainStartupPhaseOf(inputs)).toBe('failed');
@@ -73,7 +73,7 @@ describe('门的判定 —— 四态', () => {
     expect(brainStartupMessageOf(inputs)).toContain('401');
   });
 
-  it('⑧ 没有端脑面（web 形态）时，判定只靠探活 ⇒ 不许凭空说「起不来」', () => {
+  it('⑧ 没有大脑面（web 形态）时，判定只靠探活 ⇒ 不许凭空说「起不来」', () => {
     expect(brainStartupPhaseOf({ probe: conn, face: null })).toBe('starting');
     expect(brainStartupPhaseOf({ probe: timeout, face: null })).toBe('starting');
   });

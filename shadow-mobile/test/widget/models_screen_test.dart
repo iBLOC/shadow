@@ -76,7 +76,7 @@ void main() {
           // 设置仓储换内存版 —— 真库的读是真实文件 I/O，fake-async 里
           // 永远不会完成。
           appSettingsRepositoryProvider.overrideWithValue(_FakeAppSettings()),
-          // 端脑 client 换假的 —— 页面只打 neuron 目录 ＋ 任务面。
+          // 大脑 client 换假的 —— 页面只打 neuron 目录 ＋ 任务面。
           encephalonClientProvider.overrideWithValue(
             client ?? _FakeEncephalonClient(),
           ),
@@ -215,7 +215,7 @@ void main() {
   });
 }
 
-/// 空任务面的端脑假 client —— 本地模型页打的两张脸（neuron 目录 ＋ 任务
+/// 空任务面的大脑假 client —— 本地模型页打的两张脸（neuron 目录 ＋ 任务
 /// 面）都在这里桩死，其余**不该**被本页触到（listProviders 只为负控
 /// 存在：云模型不许出现在这页）。
 class _FakeEncephalonClient extends EncephalonClient {

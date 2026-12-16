@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 /**
- * 真浏览器里量「桌面端端脑地址的真相源」—— 收口**前后**的行为差。
+ * 真浏览器里量「桌面端大脑地址的真相源」—— 收口**前后**的行为差。
  *
  * ## 它验的是什么
  *
  * 旧行为：`lib/prefrontalClient.ts` 在**模块加载时** `new PrefrontalClient(prefrontalUrl())`
  * ⇒ ⇒ 构造函数调 `store.setBaseUrl(url)` ⇒ ⇒ 而那是**默认值**
- * ⇒ ⇒ ⇒ 每次启动都把用户在设置里配的端脑地址**抹回默认**（并写回 localStorage）
+ * ⇒ ⇒ ⇒ 每次启动都把用户在设置里配的大脑地址**抹回默认**（并写回 localStorage）
  * ⇒ ⇒ ⇒ 「地址的真相源有两处，模块加载顺序决定谁赢」。
  *
  * 新行为（本次收口）：**真相源只有一处** = store 的 `connection.baseUrl`
  * ⇒ ⇒ 构建期地址（VITE_PREFRONTAL_URL）只是**默认值** ⇒ ⇒ 用户配的地址赢。
  *
- * ## 三个断言（两台替身端脑，一台挂「构建期地址」，一台挂「用户配的地址」）
+ * ## 三个断言（两台替身大脑，一台挂「构建期地址」，一台挂「用户配的地址」）
  *
  *   ❶ 用户配了地址 ⇒ ⇒ 流量**全部**打在用户那台上 ⇒ ⇒ 构建期那台**零请求**
  *   ❷ 用户配的地址**还在** localStorage 里（没被默认值写回）
@@ -41,7 +41,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DESKTOP = path.resolve(__dirname, '..');
 const OUT_ROOT = path.resolve(DESKTOP, '..', 'artifacts', 'desktop-brain-address');
 
-// ⚠️ 端口：全部用高位口 —— **60080 常被真端脑 / 在飞的 Tauri 桌面端占着**
+// ⚠️ 端口：全部用高位口 —— **60080 常被真的大脑 / 在飞的 Tauri 桌面端占着**
 // ⇒ ⇒ 那是别人的进程 ⇒ ⇒ **不许抢、也不许杀**。
 const WEB_PORT = 5198;
 const BUILD_PORT = 46001; // 构建期地址（VITE_PREFRONTAL_URL 指的那台）
@@ -53,7 +53,7 @@ const BUILD_BRAIN = 'http://127.0.0.1:' + BUILD_PORT;
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
-/** 一台替身端脑：记下**谁**跟它说过话。 */
+/** 一台替身大脑：记下**谁**跟它说过话。 */
 function startStub(port, label) {
   const hits = [];
   const server = http.createServer((req, res) => {
@@ -108,7 +108,7 @@ async function buildWeb() {
   console.log('[build] 完成');
 }
 
-/** 开一个页面 ⇒ 等到**某台**替身端脑收到请求为止。 */
+/** 开一个页面 ⇒ 等到**某台**替身大脑收到请求为止。 */
 async function loadApp(browser, seedStoreUrl) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const errors = [];

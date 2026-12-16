@@ -29,7 +29,7 @@ NeuronCatalogEntry _entry({
   );
 }
 
-/// 假端脑 client —— 目录在手上，DELETE 记调用（盘上真没了 ⇒ 目录翻回
+/// 假的大脑 client —— 目录在手上，DELETE 记调用（盘上真没了 ⇒ 目录翻回
 /// 未下载，模拟服务端 remove_dir_all 后重读）。
 class _FakeDeleteClient extends EncephalonClient {
   _FakeDeleteClient() : super(baseUrl: 'http://127.0.0.1:1');

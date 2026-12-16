@@ -30,7 +30,7 @@ try {
   Write-Output ('⚠️ 钉模型失败（这一格仍可跑，只是回合的快慢不定）：' + $_.Exception.Message)
 }
 
-# ❷ 跑**桌面端那条活体判据**（真大脑 ⇒ 真客户端 ⇒ 真 DOM）。
+# ❷ 跑**桌面端那条活体判据**（真的大脑 ⇒ 真客户端 ⇒ 真 DOM）。
 $env:AGUI_LIVE_URL         = $base
 $env:AGUI_LIVE_KEY         = $shadowKey
 $env:AGUI_LIVE_ADMIN_TOKEN = $adminKey

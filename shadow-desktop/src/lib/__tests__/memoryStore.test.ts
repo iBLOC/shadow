@@ -91,7 +91,7 @@ describe('memoryStore', () => {
     expect(currentSessionId).toBeNull();
   });
 
-  it('不再持有自己的 apiBase —— 地址只来自端脑运行时配置', async () => {
+  it('不再持有自己的 apiBase —— 地址只来自大脑运行时配置', async () => {
     const { useMemoryStore } = await import('../../stores/memoryStore');
     expect(useMemoryStore.getState()).not.toHaveProperty('apiBase');
     expect(useMemoryStore.getState()).not.toHaveProperty('setApiBase');

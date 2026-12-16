@@ -157,7 +157,7 @@ void main() {
   });
 
 
-  testWidgets('跑失败照实：端脑的原话画在界面上', (
+  testWidgets('跑失败照实：大脑的原话画在界面上', (
     WidgetTester tester,
   ) async {
     await pumpSheet(

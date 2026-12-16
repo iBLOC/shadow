@@ -8,8 +8,8 @@ import 'package:shadow_mobile/services/client_tools/client_tool_registry.dart';
 ///
 /// ## 为什么钉它
 ///
-/// ⚠️ 官方那套视频协议是**两步**（创建 ⇒ 查询）⇒ ⇒ 端脑的门面也是两步
-/// ⇒ ⇒ 客户端工具必须**自己轮询**（端脑不落状态 ⇒ ⇒ 零新增存储）。
+/// ⚠️ 官方那套视频协议是**两步**（创建 ⇒ 查询）⇒ ⇒ 大脑的门面也是两步
+/// ⇒ ⇒ 客户端工具必须**自己轮询**（大脑不落状态 ⇒ ⇒ 零新增存储）。
 ///
 /// ⚠️ **契约**（两端逐字一致）：
 /// 执行结果 = `{ report, video }`
@@ -110,7 +110,7 @@ void main() {
         'prompt': '一个男孩在海边打篮球',
       }) as Map<String, dynamic>;
 
-      // ⚠️ 调的是**端脑门面**的运输那一半（创建 ⇒ 查询）。
+      // ⚠️ 调的是**大脑门面**的运输那一半（创建 ⇒ 查询）。
       expect(requests, hasLength(1));
       expect(requests.single['prompt'], '一个男孩在海边打篮球');
       expect(queries, hasLength(1));
@@ -125,7 +125,7 @@ void main() {
       expect(video['task_id'], '424010985738629');
     });
 
-    test('轮询用的是**端脑给回来的**模型 id（不是调用方给的那个）', () async {
+    test('轮询用的是**大脑给回来的**模型 id（不是调用方给的那个）', () async {
       final queries = <String>[];
       final registry = registryWith(
         generateImage: (_) async => <String, dynamic>{},
@@ -201,7 +201,7 @@ void main() {
       expect(queries.single, 't4');
     });
 
-    test('给了 task_id 却没给 model ⇒ 明确失败（端脑不落状态 ⇒ 少了它查不了）', () async {
+    test('给了 task_id 却没给 model ⇒ 明确失败（大脑不落状态 ⇒ 少了它查不了）', () async {
       final registry = registryWith(
         generateImage: (_) async => <String, dynamic>{},
         generateVideo: (_) async => <String, dynamic>{},
@@ -231,7 +231,7 @@ void main() {
         registry.lookup('generate_video')!.execute({'prompt': '   '}),
         throwsFormatException,
       );
-      expect(called, 0, reason: '失败发生在打端脑**之前**');
+      expect(called, 0, reason: '失败发生在打大脑**之前**');
     });
 
     test('⚠️ 没接线（没注入运输）⇒ 响亮失败（不许静默成功）', () async {

@@ -47,7 +47,7 @@ class SeedableChatNotifier extends ChatNotifier {
 /// ❺ **工具卡片的长按菜单里没有「引用」**（工具卡片的内容是空的 ⇒ ⇒
 ///    引用它没有意义 ⇒ ⇒ 那一格被裁掉）。
 ///
-/// ⚠️ **纯函数层与「真的到了端脑」那一格在别处**
+/// ⚠️ **纯函数层与「真的到了大脑」那一格在别处**
 /// （`test/unit/chat_quote_test.dart`）—— 这一层只管**接线**。
 void main() {
   testSetup();

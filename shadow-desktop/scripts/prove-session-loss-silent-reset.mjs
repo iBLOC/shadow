@@ -10,7 +10,7 @@
  * 命中且是第一次尝试 ⇒ `setSessionId(id, '')` ⇒ **静默重建** ⇒ `continue`
  * ⇒ ⇒ **第一次失败被吞掉** ⇒ ⇒ 界面一点异常都没有。
  *
- * ⇒ 端脑换了实例（旧的 sessionId 失效）⇒ 用户的话被发到一个**全新**会话
+ * ⇒ 大脑换了实例（旧的 sessionId 失效）⇒ 用户的话被发到一个**全新**会话
  * ⇒ ⇒ **模型上下文被静默清零** ⇒ ⇒ 而**界面看不出任何异常**。
  *
  * ## 为什么用 web 形态
@@ -22,7 +22,7 @@
  * ## 四种模式（同一段客户端代码，四种输入）
  *
  *   live       正控：会话 id 认识 ⇒ 正常回 ⇒ **不重建** ⇒ 模型「记得」
- *   notfound   主案：404 + 真端脑形状（`conversation not found: <id>`）⇒ 静默重建
+ *   notfound   主案：404 + 真的大脑形状（`conversation not found: <id>`）⇒ 静默重建
  *   substring  反向验证：404，但 message **不含**那五个子串 ⇒ **不**重建 ⇒ 界面报错
  *   other      同族更坏：500 + `conversation service unavailable`（**与会话无关**）
  *              ⇒ 松散子串照样命中 ⇒ 照样静默重建 ⇒ 上下文照样被清
@@ -31,7 +31,7 @@
  *
  * ## 怎么证明「上下文真的被清零」
  *
- * 替身端脑给每个会话数轮次，并在 SSE 里回报「服务端这一轮看到的历史轮数」
+ * 替身大脑给每个会话数轮次，并在 SSE 里回报「服务端这一轮看到的历史轮数」
  * ⇒ ⇒ **界面上的回复文字本身**带着服务端视角 ⇒ ⇒ 不是靠推断。
  *
  * ## 用法
@@ -45,8 +45,8 @@
  *
  * - `@playwright/test`（devDependency，已在仓库里）＋ 已下载的 Chromium
  *   ⇒ 本机跑得通；换机器要先 `npx playwright install chromium`。
- * - 端口：web preview 用 5199，替身端脑用 45995（**避开 60080** ——
- *   60080 常被真端脑 / 在飞的 Tauri 桌面端占着 ⇒ **不许抢**）。
+ * - 端口：web preview 用 5199，替身大脑用 45995（**避开 60080** ——
+ *   60080 常被真的大脑 / 在飞的 Tauri 桌面端占着 ⇒ **不许抢**）。
  */
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
@@ -66,7 +66,7 @@ function arg(name, dflt) {
 const ALL = argv.includes('--all');
 const MODES = ALL ? ['live', 'notfound', 'substring', 'other'] : [arg('mode', 'notfound')];
 const WEB_PORT = Number(arg('web-port', '5199'));
-// ⚠️ **替身端脑监听 45995**（高位口）—— 不是 60080：
+// ⚠️ **替身大脑监听 45995**（高位口）—— 不是 60080：
 // 60080 被**别人在飞的** Tauri 桌面端（`shadow-desktop.exe`）占着
 // ⇒ ⇒ 那是别人的进程 ⇒ ⇒ **不许抢、也不许杀**。
 // ⇒ 地址靠 `VITE_PREFRONTAL_URL` 指过来 —— 因为 `prefrontalUrl()` 才是
@@ -83,7 +83,7 @@ function outDir(mode) {
   return dir;
 }
 
-/** 预置到 localStorage 的会话：一条**带着旧 sessionId** 的对话（= 端脑换过实例）。 */
+/** 预置到 localStorage 的会话：一条**带着旧 sessionId** 的对话（= 大脑换过实例）。 */
 const SEED_CONVERSATION = {
   id: 'local-conv-1',
   title: '旧会话',
@@ -107,7 +107,7 @@ const SEED_CONVERSATION = {
   updatedAt: '2026-11-02T09:00:01.000Z',
 };
 
-/** 正控用「认识」的会话 id；其余模式用「失效」的旧 id（端脑不认 ⇒ 404）。 */
+/** 正控用「认识」的会话 id；其余模式用「失效」的旧 id（大脑不认 ⇒ 404）。 */
 function seedFor(mode) {
   return { ...SEED_CONVERSATION, sessionId: mode === 'live' ? 'live-1' : 'stale-session-xyz' };
 }
@@ -155,7 +155,7 @@ async function buildWeb(out) {
     {
       cwd: DESKTOP,
       // ⚠️ `prefrontalUrl()` 读的是 `import.meta.env.VITE_PREFRONTAL_URL`
-      // ⇒ ⇒ 把它指到替身端脑 ⇒ 地址来源只有一处。
+      // ⇒ ⇒ 把它指到替身大脑 ⇒ 地址来源只有一处。
       env: { ...process.env, VITE_PREFRONTAL_URL: 'http://127.0.0.1:' + STUB_PORT },
       stdio: ['ignore', 'pipe', 'pipe'],
     },
@@ -193,7 +193,7 @@ async function runMode(mode, browser) {
     console.log((ok ? '[PASS] ' : '[FAIL] ') + '[' + mode + '] ' + name + (detail ? '  —— ' + detail : ''));
   }
 
-  // ---------- 起宿主替身端脑（模式不同 ⇒ 独立进程） ----------
+  // ---------- 起宿主替身大脑（模式不同 ⇒ 独立进程） ----------
   const stub = launch(
     'stub',
     process.execPath,
@@ -210,7 +210,7 @@ async function runMode(mode, browser) {
     OUT,
   );
   if (!(await waitForHttp('http://127.0.0.1:' + STUB_PORT + '/shadow/v1/identity', 20000))) {
-    throw new Error('替身端脑没起来');
+    throw new Error('替身大脑没起来');
   }
 
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -305,7 +305,7 @@ async function runMode(mode, browser) {
     await sleep(800);
     afterText = await page.locator('body').innerText();
 
-    // ---------- 读替身端脑的记账 ----------
+    // ---------- 读替身大脑的记账 ----------
     const stubLog = fs.existsSync(STUB_LOG)
       ? fs
           .readFileSync(STUB_LOG, 'utf8')
@@ -338,7 +338,7 @@ async function runMode(mode, browser) {
     await page.screenshot({ path: path.join(OUT, 'after-send.png'), fullPage: true });
 
     console.log('---- 读数[' + mode + '] ----');
-    console.log('替身端脑记账    = creates:' + creates.length + '  streams:' + streams.length);
+    console.log('替身大脑记账    = creates:' + creates.length + '  streams:' + streams.length);
     console.log('流打到的会话    = ' + streamIds.join(', '));
     console.log('本地 sessionId  = ' + String(localState?.sessionId));
     console.log('界面报错        = ' + errorShown);
@@ -358,7 +358,7 @@ async function runMode(mode, browser) {
       check('正控：界面没有报错', !errorShown);
     } else if (mode === 'notfound') {
       check(
-        '主案：端脑 404 ⇒ 客户端**另起了一个会话**（换 id）',
+        '主案：大脑 404 ⇒ 客户端**另起了一个会话**（换 id）',
         creates.length >= 1 && lastStreamId !== 'stale-session-xyz',
         'creates=' + creates.length + ' last=' + lastStreamId,
       );

@@ -8,13 +8,13 @@ import 'package:http/testing.dart';
 import 'package:shadow_mobile/services/app_config_service.dart';
 import 'package:shadow_mobile/tts_engine.dart';
 
-/// **脑腿**（端脑 voice/synthesize ＝ 能力页那张默认模型说了算）的判据。
+/// **脑腿**（大脑 voice/synthesize ＝ 能力页那张默认模型说了算）的判据。
 ///
 /// ⚠️ 这一族钉的是 2026-11-15 真机那条链：用户在**能力页**把「语音合成」
 /// 档选成 `mimo-v2.5-tts` ⇒ ⇒ 期望「Agent 回复后出声」用那个模型。
 ///
 /// ⚠️ **修之前**：移动端 `TtsEngine` 只有 android / rust / external 三条腿
-/// ⇒ ⇒ **从不读能力分档默认、也不调端脑 voice 面** ⇒ ⇒ 能力页设的模型
+/// ⇒ ⇒ **从不读能力分档默认、也不调大脑 voice 面** ⇒ ⇒ 能力页设的模型
 /// 对出声**完全无效**；而设备上 Android 内置 TTS 又起不来
 /// （真机 MIX 4：`status=-1`）⇒ ⇒ **回复无声**，且失败只有一行
 /// debugPrint ⇒ ⇒ 「失败长得像成功」。
@@ -23,7 +23,7 @@ import 'package:shadow_mobile/tts_engine.dart';
 ///   ❶ 默认档是 **brain**（跟随能力页）⇒ ⇒ 不是 android；
 ///   ❷ 脑腿 200 带音频 ⇒ **真交给原生播**（playAudio）⇒ ⇒ 不许只
 ///      debugPrint（那一格是「取到了 ≠ 播出来了」的病）；
-///   ❸ 请求**不带 model** ⇒ ⇒ 端脑自己按分档默认解析（客户端不猜）；
+///   ❸ 请求**不带 model** ⇒ ⇒ 大脑自己按分档默认解析（客户端不猜）；
 ///   ❹ 请求带 **admin token**（这一面是写门 ⇒ 读门不够）；
 ///   ❺ 401 / 连不上 ⇒ 回退 Android 内置（老规矩：模型没设置也要有声音）；
 ///   ❻ 401 且不许回退 ⇒ **不许回退**，但**必须留痕**（失败要说真话）；
@@ -61,7 +61,7 @@ void main() {
     await AppConfigService().setTtsExternalUrl(null);
     await AppConfigService().setEncephalonAdminToken('admin-test-token');
 
-    // 端脑面端口（真机上每次冷启都变 ⇒ 这里钉一个假的）。
+    // 大脑面端口（真机上每次冷启都变 ⇒ 这里钉一个假的）。
     TtsEngine.runtimeAgentPort = () => 39203;
     TtsEngine.runtimeAdminToken = null;
   });
@@ -133,7 +133,7 @@ void main() {
     expect(spoken(), isEmpty);
   });
 
-  test('❸ 请求不带 model（端脑自己按分档默认解析）＋ ❹ 带 admin token', () async {
+  test('❸ 请求不带 model（大脑自己按分档默认解析）＋ ❹ 带 admin token', () async {
     final seen = <http.Request>[];
     final engine = TtsEngine(
       httpClient: scripted(seen, bytes: List<int>.filled(8, 1)),
@@ -229,7 +229,7 @@ void main() {
   });
 
   test('❿ 大脑自己那把 admin token（钩子）**优先于**配置里那把', () async {
-    // ⚠️ 真机上配置里那把是**空的**（那是外部端脑的 token）⇒ ⇒ 不挂钩子
+    // ⚠️ 真机上配置里那把是**空的**（那是外部大脑的 token）⇒ ⇒ 不挂钩子
     // 就是 401（真机实测 2026-11-15 22:23：door_closed / door=admin）。
     TtsEngine.runtimeAdminToken = () => 'brain-own-token';
     final seen = <http.Request>[];
@@ -243,7 +243,7 @@ void main() {
     TtsEngine.runtimeAdminToken = null;
   });
 
-  test('端脑没起来（端口 0）⇒ 回退 Android 内置', () async {
+  test('大脑没起来（端口 0）⇒ 回退 Android 内置', () async {
     TtsEngine.runtimeAgentPort = () => 0;
     final seen = <http.Request>[];
     final engine = TtsEngine(httpClient: scripted(seen));
@@ -289,7 +289,7 @@ void main() {
     // 出声了（系统语音），**不是失败**（不弹红条）。
     expect(result.spoke, isTrue);
     expect(TtsEngine.lastFailure, isNull);
-    // ⚠️ **降级通知带的是「人话原话」**（端脑已把 InsufficientResources
+    // ⚠️ **降级通知带的是「人话原话」**（大脑已把 InsufficientResources
     // 人话化 ⇒ 横幅要的是那一句，不是整坨 JSON）。
     expect(TtsEngine.lastDowngrade, isNotNull);
     expect(TtsEngine.lastDowngrade, contains('本机内存装不下'));

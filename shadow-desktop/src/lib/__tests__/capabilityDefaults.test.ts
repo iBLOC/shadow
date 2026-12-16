@@ -124,7 +124,7 @@ describe('isVisionCapableOption —— 「能不能看图」判的是**形态**�
     expect(isVisionCapableOption({ modelClass: 'slm' })).toBe(false);
   });
 
-  it('⚠️ 形态缺席（老端脑）⇒ 才看模态；形态与模态矛盾时**形态说了算**', () => {
+  it('⚠️ 形态缺席（老大脑）⇒ 才看模态；形态与模态矛盾时**形态说了算**', () => {
     // 旧版大脑只给模态 ⇒ ⇒ 模态里有 image ⇒ 能看图。
     expect(isVisionCapableOption({ inputModalities: ['text', 'image'] })).toBe(true);
     expect(isVisionCapableOption({ inputModalities: ['text'] })).toBe(false);
@@ -200,7 +200,7 @@ describe('unusableCapabilityDefaults —— 别把「能用」报成「用不了
     ).toEqual([]);
   });
 
-  it('⚠️ 内置目录的本地 id（asr/tts）照旧要报（端脑解析不到）', () => {
+  it('⚠️ 内置目录的本地 id（asr/tts）照旧要报（大脑解析不到）', () => {
     const flagged = unusableCapabilityDefaults(
       { asr: 'whisper-base', tts: 'voxcpm2' },
       info,
@@ -237,7 +237,7 @@ describe('unusableCapabilityDefaults —— 别把「能用」报成「用不了
  * 说清「这一档现在调不了」⇒ ⇒ 否则给用户一个必然失败的选项
  * （**存得进去、用不了**）。
  */
-describe('第 10 档 video_gen —— 「词表里有」≠「端脑服务」', () => {
+describe('第 10 档 video_gen —— 「词表里有」≠「大脑服务」', () => {
   const videoCatalog: Record<string, CapabilityModelCandidate[]> = {
     video_gen: [
       { id: 'MiniMax-H3', label: 'MiniMax · H3', cloud: true },
@@ -245,7 +245,7 @@ describe('第 10 档 video_gen —— 「词表里有」≠「端脑服务」', 
     ],
   };
 
-  it('端脑没给 served（老端脑）⇒ 视频那一档判为「不服务」', () => {
+  it('大脑没给 served（老大脑）⇒ 视频那一档判为「不服务」', () => {
     expect(isServedCapability('video_gen')).toBe(false);
     // 负控：别的档照旧服务（不许一刀切全灭）。
     expect(isServedCapability('image_gen')).toBe(true);
@@ -254,7 +254,7 @@ describe('第 10 档 video_gen —— 「词表里有」≠「端脑服务」', 
     expect([...TELEENCEPHALON_UNSERVED_TIERS]).toEqual(['video_gen']);
   });
 
-  it('端脑给了 served ⇒ 以端脑为准（将来端脑真加了门面就自动放行）', () => {
+  it('大脑给了 served ⇒ 以大脑为准（将来大脑真加了门面就自动放行）', () => {
     const info: EngineResolvedInfo = {
       engineResolved: [],
       registered: {},
@@ -279,7 +279,7 @@ describe('第 10 档 video_gen —— 「词表里有」≠「端脑服务」', 
     expect(out.video_gen.every((o) => o.usableNow === false)).toBe(true);
   });
 
-  it('配了视频那一档 ⇒ 要报「用不了」（端脑不服务，不是引擎没注册）', () => {
+  it('配了视频那一档 ⇒ 要报「用不了」（大脑不服务，不是引擎没注册）', () => {
     const info: EngineResolvedInfo = { engineResolved: [], registered: {} };
     const flagged = unusableCapabilityDefaults(
       { video_gen: 'MiniMax-H3' },
@@ -290,7 +290,7 @@ describe('第 10 档 video_gen —— 「词表里有」≠「端脑服务」', 
     expect(flagged[0].modelId).toBe('MiniMax-H3');
   });
 
-  it('端脑说服务了这一档 ⇒ 不再报（端脑说了算）', () => {
+  it('大脑说服务了这一档 ⇒ 不再报（大脑说了算）', () => {
     const info: EngineResolvedInfo = {
       engineResolved: [],
       registered: {},
@@ -309,7 +309,7 @@ describe('第 10 档 video_gen —— 「词表里有」≠「端脑服务」', 
  * `consumedCapabilityTiers`／`unconsumedCapabilityTiers` 逐字同源** ——
  * 两端不许各造一份口径（漂了就是「界面说跟全局、大脑压根不读」）。
  */
-describe('全局默认有人读（端脑那份清单）', () => {
+describe('全局默认有人读（大脑那份清单）', () => {
   // ⚠️ **大脑词表十一档**（线上形状）。
   const CAPS = [
     'llm',
@@ -325,7 +325,7 @@ describe('全局默认有人读（端脑那份清单）', () => {
     'translation',
   ];
 
-  it('端脑说了 ⇒ 以它为准（**对话档除外**：它的全局默认走路由面）', () => {
+  it('大脑说了 ⇒ 以它为准（**对话档除外**：它的全局默认走路由面）', () => {
     const consumed = consumedCapabilityTiers(
       CAPS,
       ['asr', 'tts', 'image_gen', 'video_gen', 'translation', 'rerank', 'embedding'],
@@ -344,7 +344,7 @@ describe('全局默认有人读（端脑那份清单）', () => {
     expect(consumed).not.toContain('llm');
   });
 
-  it('端脑没说（老端脑）⇒ 退回旧口径；连旧口径都是空 ⇒ ⇒ **不替它判**', () => {
+  it('大脑没说（老大脑）⇒ 退回旧口径；连旧口径都是空 ⇒ ⇒ **不替它判**', () => {
     expect(consumedCapabilityTiers(CAPS, undefined, ['asr', 'tts'])).toEqual([
       'asr',
       'tts',
@@ -357,7 +357,7 @@ describe('全局默认有人读（端脑那份清单）', () => {
     expect(unconsumedCapabilityTiers(CAPS, undefined, [])).toEqual([]);
   });
 
-  it('端脑说了 ⇒ 「没人读」的那几档**不在**有读者的名单里（互补）', () => {
+  it('大脑说了 ⇒ 「没人读」的那几档**不在**有读者的名单里（互补）', () => {
     expect(consumedCapabilityTiers(CAPS, ['asr', 'tts'], [])).toEqual([
       'asr',
       'tts',
@@ -432,7 +432,7 @@ describe('本地候选：没下载的权重不许进下拉（2026-12-06 那一�
     expect(out.image_gen.map((o) => o.id)).toEqual(['moss-image']);
   });
 
-  it('available 缺席（老端脑没这字段）⇒ 照旧进下拉（判不了 ≠ 没有）', () => {
+  it('available 缺席（老大脑没这字段）⇒ 照旧进下拉（判不了 ≠ 没有）', () => {
     const out = capabilityOptionsByCapability(
       {
         image_gen: [
@@ -464,7 +464,7 @@ describe('本地候选：没下载的权重不许进下拉（2026-12-06 那一�
     expect(out.image_gen.map((o) => o.id)).toEqual(['moss-image', 'cogview-4']);
   });
 
-  it('搬运判据：端脑那一列 available 真的被带进候选', () => {
+  it('搬运判据：大脑那一列 available 真的被带进候选', () => {
     const out = capabilityCandidatesByCapability([
       {
         name: '本地 neuron（内置）',

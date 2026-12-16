@@ -4,15 +4,15 @@
  * ## 这条判据盯的是什么
  *
  * CI 上「Playwright E2E」那一步**从来没跑绿过** ⇒ ⇒ 本机复现拿到第一因：
- * 端脑的**意图分类**调用要大脑回**一个 JSON 对象**
+ * 大脑的**意图分类**调用要大脑回**一个 JSON 对象**
  * （`encephalon/src/lobes/intent.rs` 的 `parse_intent_json`），
- * 而 mock 上游**固定回一句散文** ⇒ ⇒ 端脑报
+ * 而 mock 上游**固定回一句散文** ⇒ ⇒ 大脑报
  * `the brain did not return intent JSON` ⇒ ⇒ 502 ⇒ ⇒ 对话历史恒 0
  * ⇒ ⇒ `business-flow-ui.spec.ts` 的「多轮对话验证 history 累积」与
  * 「验证 prefrontal dispatch 响应」两条**同一个第一因**、一起红。
  *
  * ⇒ ⇒ 所以 mock 必须：
- * - **意图分类**那次调用 ⇒ 回 JSON（端脑要解析它）；
+ * - **意图分类**那次调用 ⇒ 回 JSON（大脑要解析它）；
  * - **其它**调用（叶区自己回答）⇒ 回散文（叶区要读它）。
  *
  * ## 为什么是「真运行级」
@@ -21,7 +21,7 @@
  * **真读响应体** ⇒ ⇒ 它盯的是**产物**（`mock-llm-server.mjs`）而不是
  * 某个内部函数 ⇒ ⇒ 产物被改坏 ⇒ ⇒ 这里就红。
  *
- * ⚠️ **端脑的意图白名单在这里独立写一遍**（不从 mock 里 import）
+ * ⚠️ **大脑的意图白名单在这里独立写一遍**（不从 mock 里 import）
  * ⇒ ⇒ 免得「mock 自己说自己的话对」⇒ ⇒ 白名单写错 ⇒ ⇒ 两边一起错 ⇒ ⇒ 判据绿。
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -37,12 +37,12 @@ const SERVER = resolve(HERE, '../e2e-ui/mock-llm-server.mjs');
 
 const REPLY = '任务已创建（mock）：hello 你好';
 
-/** 端脑意图分类器那份 system 提示词的**形状**（只需含稳定标记）。 */
+/** 大脑意图分类器那份 system 提示词的**形状**（只需含稳定标记）。 */
 const INTENT_SYSTEM = '你是一个意图分类器。只输出**一个 JSON 对象**，不要任何解释。';
 /** 叶区自己回答时那份 system 提示词（**不含**那个标记）。 */
 const LOBE_SYSTEM = 'You are the temporal lobe of Shadow, a personal AI assistant. Reply concisely.';
 
-/** 端脑契约里的意图白名单 —— 独立写一遍，不从 mock 里 import。 */
+/** 大脑契约里的意图白名单 —— 独立写一遍，不从 mock 里 import。 */
 const INTENT_KINDS = [
   'chat',
   'task_create',
@@ -55,7 +55,7 @@ const INTENT_KINDS = [
   'visual_task',
 ];
 
-/** 端脑意图分类提示词里的 `[用户这一句]` 槽。 */
+/** 大脑意图分类提示词里的 `[用户这一句]` 槽。 */
 function intentPrompt(utterance: string): string {
   return `请把下面这句话分类成意图。\n\n[用户这一句]\n${utterance}`;
 }
@@ -158,7 +158,7 @@ ${out}`);
     expect(INTENT_KINDS).toContain(parsed.intent);
   });
 
-  it('任务类的话 ⇒ task_create，且带上端脑的必填字段 title', async () => {
+  it('任务类的话 ⇒ task_create，且带上大脑的必填字段 title', async () => {
     const content = await ask(INTENT_SYSTEM, intentPrompt('帮我创建任务下午三点我要和客户开会'));
     const parsed = JSON.parse(content);
     expect(parsed.intent).toBe('task_create');

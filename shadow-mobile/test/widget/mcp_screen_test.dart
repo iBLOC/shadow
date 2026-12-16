@@ -7,7 +7,7 @@ import 'package:shadow_mobile/screens/mcp_screen.dart';
 import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'test_helper.dart';
 
-/// 端脑 admin 面的假 —— ⚠️ 替身不是摆设：每一发都记载荷/调用次数，
+/// 大脑 admin 面的假 —— ⚠️ 替身不是摆设：每一发都记载荷/调用次数，
 /// 断言读的就是这些记录（R5 同款纪律）。
 class _FakeMcpClient extends EncephalonClient {
   _FakeMcpClient() : super(baseUrl: 'http://127.0.0.1:1');
@@ -106,8 +106,8 @@ void main() {
     ),
   );
 
-  group('MCPScreen 端脑面（不再是本地死表）', () {
-    testWidgets('清单来自端脑：http 记录画出名称、URL 行、开关按 running', (
+  group('MCPScreen 大脑面（不再是本地死表）', () {
+    testWidgets('清单来自大脑：http 记录画出名称、URL 行、开关按 running', (
       WidgetTester tester,
     ) async {
       client.servers = [_record()];
@@ -187,7 +187,7 @@ void main() {
         await tester.tap(find.widgetWithText(FilledButton, l10n.commonAdd));
         await tester.pumpAndSettle();
 
-        // 恰好一发，载荷形状逐字：http transport ＋ 占位 wasm（老端脑）＋
+        // 恰好一发，载荷形状逐字：http transport ＋ 占位 wasm（老大脑）＋
         // 空 bearer ⇒ 不带 bearer 键
         expect(client.created.length, 1);
         expect(client.created[0], {
@@ -228,7 +228,7 @@ void main() {
       expect(client.created[0].containsKey('description'), isFalse);
     });
 
-    testWidgets('开关 = 端脑 start/stop，不写本地布尔', (
+    testWidgets('开关 = 大脑 start/stop，不写本地布尔', (
       WidgetTester tester,
     ) async {
       client.servers = [_record(state: 'running')];
@@ -261,7 +261,7 @@ void main() {
       expect(find.textContaining('http: status 404'), findsOneWidget);
     });
 
-    testWidgets('删除走端脑 DELETE', (WidgetTester tester) async {
+    testWidgets('删除走大脑 DELETE', (WidgetTester tester) async {
       client.servers = [_record(state: 'stopped')];
       await tester.pumpWidget(buildScreen());
       await tester.pumpAndSettle();

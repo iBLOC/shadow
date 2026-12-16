@@ -104,7 +104,7 @@ const endpoints = Array.from(seen.values()).sort(
 );
 
 /**
- * 独立端脑 server 形态的**口径地址**（**只属于那个形态**）—— 真源在
+ * 独立大脑 server 形态的**口径地址**（**只属于那个形态**）—— 真源在
  * `tests/support/encephalon-endpoint.ts`（尺子逐字对账它）。
  *
  * ⚠️⚠️ **它**不是**探针地址**（2026-12-14）—— 探针地址由**运行方**给

@@ -8,21 +8,21 @@ import 'package:shadow_mobile/services/app_config_service.dart';
 import 'package:shadow_mobile/services/prefrontal_client.dart';
 import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
-/// 「记忆面打哪台端脑」的单测。
+/// 「记忆面打哪台大脑」的单测。
 ///
 /// ⚠️ 背景（2026-10-31 真机 + 代码审读）：
 ///
-/// - **端脑面**（聊天 / 身份 / agent 管理）打的是 `EncephalonClient`
+/// - **大脑面**（聊天 / 身份 / agent 管理）打的是 `EncephalonClient`
 ///   ⇒ 内嵌大脑启动时会把**它**指向本机端口
 ///   （`EncephalonMobileNotifier._pointClientsAtAgentSurface`）
-///   ⇒ ⇒ 手机上的端脑面 = **本机内嵌那台**。
+///   ⇒ ⇒ 手机上的大脑面 = **本机内嵌那台**。
 /// - **记忆面**（记忆 / 任务 / 人格）打的是 `PrefrontalClient`
-///   ⇒ ⚠️ **2026-12-09 订正**：原文写「嵌入式端脑**不带海马体**」⇒ ⇒ **已作废**
+///   ⇒ ⚠️ **2026-12-09 订正**：原文写「嵌入式大脑**不带海马体**」⇒ ⇒ **已作废**
 ///   （它说记忆面必须打另一台；发行默认档 `mobile-memory` 带海马体 ⇒ ⇒ 本机
 ///   那张面挂着）⇒ ⇒ 记忆面**不必**打另一台。
 ///
-/// ⇒ 两张面**不必**是不同端脑：**配了** ⇒ 记忆面跟配置那台；**没配** ⇒ 跟本机内嵌那台。
-/// ⚠️ 但记忆面**仍然不能**跟着「端脑 client 实际在用的地址」走 —— 那会把
+/// ⇒ 两张面**不必**是不同大脑：**配了** ⇒ 记忆面跟配置那台；**没配** ⇒ 跟本机内嵌那台。
+/// ⚠️ 但记忆面**仍然不能**跟着「大脑 client 实际在用的地址」走 —— 那会把
 /// 「配置优先」这条语义搅掉。
 ///
 /// ⇒ 记忆面跟的是**用户配置的那个地址**（没配时才是本机内嵌那台）
@@ -33,7 +33,7 @@ void main() {
 
   late Directory tmpDir;
 
-  /// 把「存储里」的端脑地址写进配置文件（走 AppConfigService 自己的落盘
+  /// 把「存储里」的大脑地址写进配置文件（走 AppConfigService 自己的落盘
   /// 路径，不碰真机上的文件）。
   Future<void> storeEndpoint({String? baseUrl, String? adminToken}) async {
     final file = File('${tmpDir.path}/app_config.json');
@@ -97,29 +97,29 @@ void main() {
     );
   });
 
-  test('端脑面被内嵌大脑接管时：记忆面**配了远端就仍指远端**（显式意图优先）', () async {
+  test('大脑面被内嵌大脑接管时：记忆面**配了远端就仍指远端**（显式意图优先）', () async {
     await storeEndpoint(baseUrl: 'http://192.168.1.50:60080');
     final container = newContainer();
 
-    // 内嵌大脑启动 ⇒ 把**端脑 client** 指向本机端口（不改 state）。
+    // 内嵌大脑启动 ⇒ 把**大脑 client** 指向本机端口（不改 state）。
     container.read(encephalonProvider.notifier).takeOverByAgentSurface(
           'http://127.0.0.1:43210',
           shadowKey: 'shadow-key',
           adminToken: 'embedded-admin-token',
         );
 
-    // ⇒ 端脑面 = 本机内嵌那台；记忆面 = 配的那台（用户显式配的 ⇒ 优先）。
+    // ⇒ 大脑面 = 本机内嵌那台；记忆面 = 配的那台（用户显式配的 ⇒ 优先）。
     expect(container.read(encephalonClientProvider).baseUrl,
         'http://127.0.0.1:43210');
     expect(container.read(prefrontalClientProvider).baseUrl,
         'http://192.168.1.50:60080');
   });
 
-  test('**没配远端**时：记忆面指本机内嵌端脑（它带海马体）', () async {
+  test('**没配远端**时：记忆面指本机内嵌大脑（它带海马体）', () async {
     // ⚠️ 移动端**没有任何 UI 能改「后端地址」** ⇒ ⇒ 配置恒为 null ⇒ ⇒
     // 记忆面若仍指**任何固定端口** ⇒ ⇒ **手机上永远没人
-    // 监听**（内嵌端脑用每次启动都变的随机端口）⇒ ⇒ 记忆页必败。
-    // ⇒ ⇒ 没配 ⇒ 指本机内嵌端脑（`mobile-memory` 档下它**带海马体**）。
+    // 监听**（内嵌大脑用每次启动都变的随机端口）⇒ ⇒ 记忆页必败。
+    // ⇒ ⇒ 没配 ⇒ 指本机内嵌大脑（`mobile-memory` 档下它**带海马体**）。
     final container = newContainer();
 
     container.read(encephalonProvider.notifier).takeOverByAgentSurface(
@@ -167,7 +167,7 @@ void main() {
     expect(after.tenantId, 'persona-abc123', reason: '租户不许因为换地址而丢');
   });
 
-  test('存储里的 admin token 要真的递给端脑 client', () async {
+  test('存储里的 admin token 要真的递给大脑 client', () async {
     await storeEndpoint(baseUrl: 'http://192.168.1.50:60080', adminToken: 'tok-xyz');
     final container = newContainer();
 

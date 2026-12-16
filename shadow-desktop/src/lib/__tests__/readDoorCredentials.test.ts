@@ -161,7 +161,7 @@ describe('读面：列表与探针必须在同一道门前表现一致', () => {
     expect(credsOf(list.headers)).toEqual(['X-Admin-Token', 'X-Shadow-Key']);
   });
 
-  it('⑤ 两发打的是**同一个地址**（不是各打各的端脑）', async () => {
+  it('⑤ 两发打的是**同一个地址**（不是各打各的大脑）', async () => {
     // ⚠️⚠️ 这一条钉的是「**同一张面**」的**后半句**：地址。
     // ⇒ ⇒ 「列表」走 `encephalonClient.request()` ⇒ ⇒ 打的是 client 的地址
     // ⇒ ⇒ （用户可在设置里改 ⇒ 持久化 ⇒ 重启后复原）

@@ -1,6 +1,6 @@
 // **读「这台大脑的 asr 档现在指向谁」** —— 读面（云 id 的口径）。
 //
-// ⚠️ **端脑那套分流的口径**（`provider_for_model` 只在**云供应商**里找
+// ⚠️ **大脑那套分流的口径**（`provider_for_model` 只在**云供应商**里找
 // ⇒ ⇒ 内置条目压根不在存储里 ⇒ ⇒ 天然不会命中）⇒ ⇒ 客户端必须用
 // **同一个口径**判 ⇒ ⇒ 不许自己另造一套。
 //
@@ -54,7 +54,7 @@ void main() {
       final raw = await c.readAsrReadiness();
       expect(raw, isNotNull);
       expect(raw!.tierModelId, 'mock-asr-1');
-      // ⚠️ **内置目录的本地 id 不算云**（端脑的 `provider_for_model` 只在
+      // ⚠️ **内置目录的本地 id 不算云**（大脑的 `provider_for_model` 只在
       // 云供应商里找）⇒ ⇒ `whisper-base` 不许进云候选。
       expect(raw.cloudModelIds, contains('mock-asr-1'));
       expect(raw.cloudModelIds, isNot(contains('whisper-base')));
@@ -86,7 +86,7 @@ void main() {
     });
   });
     test('❹ 负控：**老脑没有 `builtin` 字段** ⇒ ⇒ 内置目录的本地 id **不许**被误判成云', () async {
-      // ⚠️ 这一条钉的是「老脑」那一格 —— 老端脑的读面**没有** `builtin`
+      // ⚠️ 这一条钉的是「老脑」那一格 —— 老大脑的读面**没有** `builtin`
       // ⇒ ⇒ 只看 `builtin` ⇒ ⇒ 默认 false ⇒ ⇒ 内置目录的本地 id
       // （`whisper-base`）会被**误判成云** ⇒ ⇒ 云腿「已接上」⇒ ⇒ 出口
       // 指向供应商页 ⇒ ⇒ 那一格（指档）永远不给 ⇒ ⇒ **半出口**又回来了。

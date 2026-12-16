@@ -19,7 +19,7 @@ import 'test_helper.dart';
 /// 客户端工具 `show_a2ui_surface` 让**模型在对话里**点名要界面 ⇒
 /// 设备取回 surface ⇒ **画在那条消息里**（不是顶部面板、不是另一个页面）。
 ///
-/// ⚠️ **契约是共享 fixture**：事件字节与端脑 `POST /a2a` 发的**逐字同形**
+/// ⚠️ **契约是共享 fixture**：事件字节与大脑 `POST /a2a` 发的**逐字同形**
 /// （`fixtures/a2ui/tasks_sse.txt`）⇒ ⇒ 桌面端那份用例消费的是同一批字节。
 class _ToolCallChatNotifier extends MockChatNotifier {
   _ToolCallChatNotifier(List<ChatMessageModel> messages) {
@@ -27,7 +27,7 @@ class _ToolCallChatNotifier extends MockChatNotifier {
   }
 }
 
-/// 一个**不发网络请求**的假端脑服务 —— 它回放**已经解析好的**那批事件。
+/// 一个**不发网络请求**的假的大脑服务 —— 它回放**已经解析好的**那批事件。
 ///
 /// ⚠️ **为什么不用真 HTTP**：`testWidgets` 跑在假异步里 ⇒ 真 socket 的
 /// 完成回调**永远等不到** ⇒ ⇒ 这里把 `fetchSurfaceEvents` 覆写成
@@ -161,7 +161,7 @@ void main() {
         a2uiAgentServiceProvider.overrideWithValue(service),
         chatProvider.overrideWith(
           (ref) => _ToolCallChatNotifier([
-            toolCallMessage(const {'report': '端脑这次没有画界面。'}, [
+            toolCallMessage(const {'report': '大脑这次没有画界面。'}, [
               'shadow.tasks',
             ]),
           ]),
@@ -174,6 +174,6 @@ void main() {
     expect(find.text('写周报'), findsNothing);
     expect(find.byType(A2uiSurface), findsNothing);
     // ⚠️ 但**如实说了没画出来** —— 不是一句空白。
-    expect(find.text('端脑这次没有画界面。'), findsOneWidget);
+    expect(find.text('大脑这次没有画界面。'), findsOneWidget);
   });
 }

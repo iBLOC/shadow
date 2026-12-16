@@ -73,8 +73,8 @@ const SIBLING_TEL = join(sibling(ROOT, 'encephalon'), 'src', 'api');
 /**
  * **本体面住在这个文件里** —— 海马体仓的 router（大脑只负责把它 nest 进去）。
  *
- * ⚠️ **为什么必须单独列**：本体面那 12 条路由**不在**端脑仓的 src/api 里
- * ⇒ ⇒ 只扫端脑仓 ⇒ ⇒ 客户端那 5 条 `/hippocampus/api/ontology/…`
+ * ⚠️ **为什么必须单独列**：本体面那 12 条路由**不在**大脑仓的 src/api 里
+ * ⇒ ⇒ 只扫大脑仓 ⇒ ⇒ 客户端那 5 条 `/hippocampus/api/ontology/…`
  * ⇒ ⇒ **一条都归不了因** ⇒ ⇒ 而「归不了因」原本**只报不判红**
  * ⇒ ⇒ ⇒ **本体面在产物里在不在，这道闸从来没管过**。
  */
@@ -87,7 +87,7 @@ const SIBLING_TEL_API_MOD = join(sibling(ROOT, 'encephalon'), 'src', 'api', 'mod
 const JNI_LIBS = join(ROOT, 'shadow-mobile', 'android', 'app', 'src', 'main', 'jniLibs');
 const SO_NAME = 'libencephalon.so';
 
-/** 端脑仓的 src 根 —— 「这张脸」的模块路径按它解析（flow 面在 src/flow/api/）。 */
+/** 大脑仓的 src 根 —— 「这张脸」的模块路径按它解析（flow 面在 src/flow/api/）。 */
 const SIBLING_TEL_SRC = join(sibling(ROOT, 'encephalon'), 'src');
 
 /**

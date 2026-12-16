@@ -447,7 +447,7 @@ function checkNamingConsistency(stripped, pairs = [
 
 function runGate(sourceRoot) {
   if (!existsSync(sourceRoot)) {
-    return { fatal: '端脑仓不存在: ' + sourceRoot };
+    return { fatal: '大脑仓不存在: ' + sourceRoot };
   }
   const srcRoot = join(sourceRoot, 'src');
   if (!existsSync(srcRoot)) {

@@ -136,7 +136,7 @@ describe('A2UI 内联在消息里', () => {
   it('没有 A2UI 事件 ⇒ 不画内联界面（普通工具结果照旧）', () => {
     render(
       <ToolCallMessageCard
-        call={callWith({ report: '端脑这次没有画界面，它说：这里能看什么。' })}
+        call={callWith({ report: '大脑这次没有画界面，它说：这里能看什么。' })}
       />,
     );
 

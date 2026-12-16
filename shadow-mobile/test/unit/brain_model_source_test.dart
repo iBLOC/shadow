@@ -7,7 +7,7 @@ import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 /// 「大脑模型来源」的解析规则（2026-11-06「大脑是唯一数据源」刀）。
 ///
 /// 数据源 = **大脑的供应商目录**（`GET /models/providers` 的读视图，
-/// 不带 key）；路由 payload 的 providers 条目**不带 api_key** —— 端脑
+/// 不带 key）；路由 payload 的 providers 条目**不带 api_key** —— 大脑
 /// 按 id 从自己的商店解析。这条规则决定大脑启动时用哪个 LLM 上游：
 /// - **本地 neuron 权重** —— 不注册远端引擎；
 /// - **云端供应商** —— 注册一条远端引擎，叶区按那个模型 id 去请求。
@@ -394,7 +394,7 @@ void main() {
     });
 
     // ⚠️ 这是**本地持久化**的形状（设置里的那份副本，开机重放用）；
-    // 下发给端脑时它走 `setCapabilityDefaults(lobeDefaults: …)`，
+    // 下发给大脑时它走 `setCapabilityDefaults(lobeDefaults: …)`，
     // 不进 `buildModelRoutingPayload`（见下面那一组）。
     group('per-lobe 分档覆盖（本地副本 lobe_defaults）', () {
       test('编码 → 解码 能原样还原（叶区 → 能力词 → 引擎 id）', () {
@@ -481,10 +481,10 @@ void main() {
     });
   });
 
-  /// 写路径的**合并基线** —— 端脑那张 `lobe_defaults` 表有**两个写者**
+  /// 写路径的**合并基线** —— 大脑那张 `lobe_defaults` 表有**两个写者**
   /// （本机分档卡 ＋ 桌面叶区矩阵卡），而 PUT 是整份替换。
   group('mergeLobeDefaultsForPush —— 整份替换面上的并集写', () {
-    test('⚠️ 基线 = 本地 ∪ 端脑：对方写的叶区必须原样带上', () {
+    test('⚠️ 基线 = 本地 ∪ 大脑：对方写的叶区必须原样带上', () {
       final next = mergeLobeDefaultsForPush(
         local: const {
           'prefrontal': {'asr': 'local-asr'},
@@ -504,7 +504,7 @@ void main() {
       );
     });
 
-    test('没动的格以端脑为准（那张表是权威），改的这一格以本地动作为准', () {
+    test('没动的格以大脑为准（那张表是权威），改的这一格以本地动作为准', () {
       final next = mergeLobeDefaultsForPush(
         local: const {
           'temporal': {'asr': 'stale-id'},
@@ -604,7 +604,7 @@ void main() {
         ),
         options: usableBrainOptions([provider()]),
       );
-      // ⚠️ 这份负载的两个读者（Rust 槽位的 `ModelRouting`、端脑的
+      // ⚠️ 这份负载的两个读者（Rust 槽位的 `ModelRouting`、大脑的
       // `lobes/models`）**都没有**那个字段 ⇒ ⇒ 塞进来会被 serde 静默丢掉
       // ⇒ ⇒ 「看起来下发了、其实没生效」。它走
       // `setCapabilityDefaults(lobeDefaults: …)`。
@@ -626,7 +626,7 @@ void main() {
       expect(
         entry.containsKey('api_key'),
         isFalse,
-        reason: '供应商材料不出大脑 —— 端脑按 id 从自己的商店解析',
+        reason: '供应商材料不出大脑 —— 大脑按 id 从自己的商店解析',
       );
     });
 
@@ -1078,7 +1078,7 @@ void main() {
       expect(
         models,
         isNot(contains('qwen3-0.6b')),
-        reason: '本地那一枚进 providers 会被端脑注册成远端引擎 ⇒ 大脑自调用',
+        reason: '本地那一枚进 providers 会被大脑注册成远端引擎 ⇒ 大脑自调用',
       );
       // ⚠️ **但 `default_model` 就是它**（叶区请求时点名那一枚）。
       expect(payload['default_model'], 'qwen3-0.6b');
@@ -1206,7 +1206,7 @@ void main() {
 
     test('⚠️ 吃文本的 TTS 不许混进对话候选 —— 即便形态（旧线上）谎报 llm', () {
       // 病根链：TTS 的输入模态是 `text`（合成吃文本，出厂清单逐字）
-      // ⇒ 端脑读面「模态优先」把它推成 `llm` 形态 ⇒ 客户端「形态优先」
+      // ⇒ 大脑读面「模态优先」把它推成 `llm` 形态 ⇒ 客户端「形态优先」
       // 放行。能力档先否决 ⇒ ⇒ 「做什么」已经排除了的，「吃什么」
       // 不许翻案（这一格同时挡住旧 `.so` 还在线上的窗口）。
       final tts = provider(
@@ -1233,7 +1233,7 @@ void main() {
       final mixed = provider(
         id: 'xiaomi-fixed',
         models: const [
-          // 端脑同一刀修过形态层 ⇒ 线上是「tts ＋ 空形态」这一形状。
+          // 大脑同一刀修过形态层 ⇒ 线上是「tts ＋ 空形态」这一形状。
           RegisteredModel(
             id: 'mimo-v2.5-tts',
             name: 'MiMo TTS',

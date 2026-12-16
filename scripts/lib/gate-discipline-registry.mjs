@@ -41,7 +41,7 @@ export const NOT_WIRED_INTO_CI = {
   reason:
     '多数要本机工具链或密钥（cargo / Flutter / Android SDK / 兄弟仓在位）' +
     '⇒ ⇒ 贸然接进 CI 只会让 CI 因**无关原因**变红 ⇒ ⇒ ' +
-    '其中 endpoint-matrix 还要端脑仓在位（端脑是自有闸 ⇒ ⇒ 跨仓 job 不检出它）',
+    '其中 endpoint-matrix 还要大脑仓在位（大脑是自有闸 ⇒ ⇒ 跨仓 job 不检出它）',
   when:
     '逐个评估工具链依赖后接：先接纯文本闸（client-tools / secret-plaintext / ' +
     'door-policy 这类几十毫秒的），再处理要工具链的 ⇒ ⇒ ' +

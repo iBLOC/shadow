@@ -326,7 +326,7 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(300)).await;
         let s = face.status();
         assert_eq!(s.state, STATE_CONFLICT, "端口被占 ⇒ 必须说 conflict");
-        assert!(!s.owned, "别人的端脑 ⇒ 不是自己的大脑");
+        assert!(!s.owned, "别人的大脑 ⇒ 不是自己的大脑");
         assert!(s.error.is_some(), "真实原因不许丢");
 
         // 占的人走了 ⇒ 桌面端接管

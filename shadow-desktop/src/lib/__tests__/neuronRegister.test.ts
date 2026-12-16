@@ -42,7 +42,7 @@ function mockFetchOk(body: unknown = { status: 'ok' }) {
 }
 
 describe('neuron 注册面 —— 请求形状', () => {
-  it('❶ POST 到端脑那条注册路由，**体逐字是 camelCase**', async () => {
+  it('❶ POST 到大脑那条注册路由，**体逐字是 camelCase**', async () => {
     const fetchMock = mockFetchOk();
     const client = new EncephalonClient({ baseUrl: 'http://brain.test' });
     await client.neuron.registerModel({

@@ -4,11 +4,11 @@ import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import 'agui_fakes.dart';
 
-/// 分多次吐 delta 的端脑 mock —— 造「真的流过」的计时窗。
+/// 分多次吐 delta 的大脑 mock —— 造「真的流过」的计时窗。
 class StreamingMockClient extends EncephalonClient {
   StreamingMockClient() : super(baseUrl: 'http://127.0.0.1:60080');
 
-  /// ⚠️ **AG-UI 那一路**：端脑那一面走 `ag-ui:stream`（POST ＋ SSE）
+  /// ⚠️ **AG-UI 那一路**：大脑那一面走 `ag-ui:stream`（POST ＋ SSE）
   /// ⇒ ⇒ 这里假的是**运输层** ⇒ ⇒ 三段文本是三帧 SSE（中间有间隔
   /// ⇒ ⇒ 「真的流过」那个计时窗才成立）。
   final FakeAguiBrain brain = FakeAguiBrain(

@@ -85,7 +85,7 @@ afterEach(() => {
 });
 
 describe('ModelOnboardingPage —— 探测打去了哪张面', () => {
-  it('① 本地模型那一发打的是 **大脑那张面**（neuron 路由由端脑转发）', async () => {
+  it('① 本地模型那一发打的是 **大脑那张面**（neuron 路由由大脑转发）', async () => {
     replies = [
       ['http://encephalon.test/models/providers', { status: 401 }],
       ['http://encephalon.test/v1/models', { status: 200, body: { data: [] } }],
@@ -118,7 +118,7 @@ describe('ModelOnboardingPage —— 探测打去了哪张面', () => {
   });
 
   // ⚠️⚠️ 下面三条是**三态**的分辨力：问不到 ≠ 没配。
-  it('④ 云那半问不到（401）⇒ 这一页说「连不上端脑」，**不是**「没配模型」', async () => {
+  it('④ 云那半问不到（401）⇒ 这一页说「连不上大脑」，**不是**「没配模型」', async () => {
     replies = [
       ['http://encephalon.test/models/providers', { status: 401 }],
       ['http://encephalon.test/v1/models', { status: 404 }],

@@ -5,13 +5,13 @@ import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import 'agui_fakes.dart';
 
-/// 先失败 N 次、之后成功的端脑 mock —— 用来造「发送失败」的状态。
+/// 先失败 N 次、之后成功的大脑 mock —— 用来造「发送失败」的状态。
 class FlakyMockClient extends EncephalonClient {
   FlakyMockClient(this.failuresLeft) : super(baseUrl: 'http://127.0.0.1:60080');
 
   int failuresLeft;
 
-  /// ⚠️ **AG-UI 那一路**：端脑那一面走 `ag-ui:stream`（POST ＋ SSE）
+  /// ⚠️ **AG-UI 那一路**：大脑那一面走 `ag-ui:stream`（POST ＋ SSE）
   /// ⇒ ⇒ 这里假的是**运输层** ⇒ ⇒ 「先失败 N 次」＝ 前 N 次回 **5xx**
   /// ⇒ ⇒ （客户端非 2xx ⇒ ⇒ 抛 ⇒ ⇒ provider 如实报错）。
   late final FakeAguiBrain brain = FakeAguiBrain(

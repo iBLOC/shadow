@@ -13,7 +13,7 @@ import { dirname, join, relative } from 'node:path';
  *
  * ⚠️ **实测（2026-11-09 取证，按本文件同口径复测）**：扫 **277** 个源文件 ⇒
  * **71** 个带内联默认的键里，**23 个两份词表都没有**
- * ⇒ ⇒ 英文界面那几行「端脑任务」「读不到端脑任务：」「影子锁」全是中文；
+ * ⇒ ⇒ 英文界面那几行「大脑任务」「读不到大脑任务：」「影子锁」全是中文；
  * 另有 **4 个键只在中文词表里** ⇒ ⇒ 英文界面会显示**裸键**
  * （`settings.common.save/cancel/edit` ＋ `settings.subsystem.common.refreshAll`）。
  *

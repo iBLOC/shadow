@@ -75,7 +75,7 @@ void main() {
 
   group('独立语音页已删（死文件不许复活）', () {
     test('voice_conversation_screen.dart 不在树里', () {
-      // 它是一份**不记记忆**的死文件（推理不进端脑会话）⇒ ⇒ 留在树里
+      // 它是一份**不记记忆**的死文件（推理不进大脑会话）⇒ ⇒ 留在树里
       // 就是给下一个人留一条「看起来能用」的入口。
       expect(
         File('lib/screens/voice_conversation_screen.dart').existsSync(),

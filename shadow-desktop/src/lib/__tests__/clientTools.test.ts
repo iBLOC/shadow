@@ -19,7 +19,7 @@ import {
  * - 颜色名乱猜 ⇒ 用户看到的主题色和模型说的完全不是一回事，而模型以为自己成功了。
  */
 describe('parseToolArgs', () => {
-  it('字符串（JSON 文本）—— 端脑 `ToolCall.args` 的线上形态', () => {
+  it('字符串（JSON 文本）—— 大脑 `ToolCall.args` 的线上形态', () => {
     expect(parseToolArgs('{"color":"#71717A"}')).toEqual({ color: '#71717A' });
   });
 

@@ -5,7 +5,7 @@ import { EncephalonStatusPage } from '../../src/pages/EncephalonStatusPage';
 import { useEncephalonStore } from '../../src/stores/encephalonStore';
 import { encephalonClient } from '../../src/lib/encephalonClient';
 
-// 读门钥匙：测试里不递（门在端脑那边，这里只验 UI 行为）。
+// 读门钥匙：测试里不递（门在大脑那边，这里只验 UI 行为）。
 vi.mock('../../src/lib/readDoorHeaders', () => ({
   readDoorHeaders: async () => ({}),
 }));
@@ -19,13 +19,13 @@ const STATUS_BODY = {
 };
 
 /**
- * 端脑地址的**真入口**。
+ * 大脑地址的**真入口**。
  *
  * ⚠️ 以前 useEncephalonStore.setBaseUrl 在 src/ 里**零调用方**
- * ⇒ ⇒ 用户配不了端脑地址 ⇒ ⇒ 而界面写着「端脑地址在设置里可改」
+ * ⇒ ⇒ 用户配不了大脑地址 ⇒ ⇒ 而界面写着「大脑地址在设置里可改」
  * ⇒ ⇒ **界面在说谎**（失败长得像成功：地址不可配，但一切看起来正常）。
  */
-describe('EncephalonStatusPage —— 端脑地址是真的能改的', () => {
+describe('EncephalonStatusPage —— 大脑地址是真的能改的', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubGlobal(
@@ -69,7 +69,7 @@ describe('EncephalonStatusPage —— 端脑地址是真的能改的', () => {
     render(<EncephalonStatusPage />);
     const input = (await screen.findByTestId('encephalon-base-url-input')) as HTMLInputElement;
 
-    fireEvent.change(input, { target: { value: '我的端脑' } });
+    fireEvent.change(input, { target: { value: '我的大脑' } });
     fireEvent.click(screen.getByTestId('encephalon-base-url-save'));
 
     await waitFor(() => {
@@ -96,7 +96,7 @@ describe('EncephalonStatusPage —— 端脑地址是真的能改的', () => {
     expect(screen.queryByTestId('encephalon-base-url-error')).not.toBeInTheDocument();
   });
 
-  // ⚠️ **影子锁** —— 端脑开了 shadow.api_key 时读门要它；web 形态没有 Tauri，
+  // ⚠️ **影子锁** —— 大脑开了 shadow.api_key 时读门要它；web 形态没有 Tauri，
   // 拿不到 admin.key ⇒ ⇒ 「没有别的地方能配」⇒ ⇒ 这里就是**唯一**的入口。
   it('渲染出影子锁输入框（默认掩码），初值＝store 里的钥匙', async () => {
     useEncephalonStore.setState({
@@ -119,12 +119,12 @@ describe('EncephalonStatusPage —— 端脑地址是真的能改的', () => {
       expect(useEncephalonStore.getState().connection.apiKey).toBe('sk-new');
     });
     // ⚠️ **client 也必须同步** —— 否则 store 里有钥匙、client 递的仍是旧的
-    // ⇒ ⇒ 端脑一开门就 401（「配了却还是被挡」＝ 失败长得像成功）。
+    // ⇒ ⇒ 大脑一开门就 401（「配了却还是被挡」＝ 失败长得像成功）。
     expect(encephalonClient.getApiKey()).toBe('sk-new');
     expect(screen.getByTestId('encephalon-api-key-saved')).toBeInTheDocument();
   });
 
-  it('撤掉钥匙（存空串）⇒ 两处都清空（端脑没开门时不需要钥匙）', async () => {
+  it('撤掉钥匙（存空串）⇒ 两处都清空（大脑没开门时不需要钥匙）', async () => {
     useEncephalonStore.setState({
       connection: { baseUrl: 'http://127.0.0.1:60080', apiKey: 'sk-old', userConfigured: true },
     });
@@ -139,7 +139,7 @@ describe('EncephalonStatusPage —— 端脑地址是真的能改的', () => {
       expect(useEncephalonStore.getState().connection.apiKey).toBe('');
     });
     // ⚠️ client 的语义：**空钥匙 ⇒ undefined**（⇒ 那个头**不递**）
-    // ⇒ ⇒ 端脑没开门时，客户端一个多余的 X-Shadow-Key 都不发。
+    // ⇒ ⇒ 大脑没开门时，客户端一个多余的 X-Shadow-Key 都不发。
     expect(encephalonClient.getApiKey()).toBeUndefined();
   });
 

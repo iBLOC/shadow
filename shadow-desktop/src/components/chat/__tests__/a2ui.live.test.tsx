@@ -59,8 +59,8 @@ async function createProbeTask(title: string): Promise<void> {
   }
 }
 
-describe.skipIf(!live)('A2UI — 对着活的端脑（live）', () => {
-  it('端脑真的在 /a2a 上吐 **v1.0 的 createSurface**', async () => {
+describe.skipIf(!live)('A2UI — 对着活的大脑（live）', () => {
+  it('大脑真的在 /a2a 上吐 **v1.0 的 createSurface**', async () => {
     const title = `活体联调任务 ${Date.now()}`;
     await createProbeTask(title);
 
@@ -91,7 +91,7 @@ describe.skipIf(!live)('A2UI — 对着活的端脑（live）', () => {
     expect(titles).toContain(title);
   });
 
-  it('agents 视图也是活的（端脑自己的叶区就在那儿）', async () => {
+  it('agents 视图也是活的（大脑自己的叶区就在那儿）', async () => {
     // ⚠️ 大脑启动时**自己**注册原生叶区（temporal / parietal / occipital /
     // memory / prefrontal —— `encephalon/src/api/lobe_register.rs` 的模块注释）
     // ⇒ 不需要外部注册就能验到第二个视图、第四种组件（`AgentStatusIndicator`）。
@@ -114,7 +114,7 @@ describe.skipIf(!live)('A2UI — 对着活的端脑（live）', () => {
     for (const name of names) expect(name).toBeTruthy();
   });
 
-  it('活的端脑把 /a2a 挡在 shadow key 后面（没钥匙 ⇒ 401）', async () => {
+  it('活的大脑把 /a2a 挡在 shadow key 后面（没钥匙 ⇒ 401）', async () => {
     // ⚠️ 这一条是**安全断言**，不是「端点存在」——
     // 录下来的字节永远验不到它（fixture 是带钥匙的请求录的）。
     await expect(

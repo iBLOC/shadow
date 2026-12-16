@@ -73,7 +73,7 @@ describe('generate_image（图片生成客户端工具）', () => {
     expect(schema.required).toEqual(['prompt']);
   });
 
-  it('执行成功：调用端脑门面，结果 = { report, images[] }，且 report ≠ 全量', async () => {
+  it('执行成功：调用大脑门面，结果 = { report, images[] }，且 report ≠ 全量', async () => {
     const spy = vi
       .spyOn(encephalonClient, 'generateImage')
       .mockResolvedValue({
@@ -119,7 +119,7 @@ describe('generate_image（图片生成客户端工具）', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it('pickReportPayload：模型只拿 report 那一句，base64 不回传端脑', () => {
+  it('pickReportPayload：模型只拿 report 那一句，base64 不回传大脑', () => {
     const full = {
       report: i18n.t('clientTools.imageGenerated', { count: 1, size: '1024x1024' }),
       images: [{ b64: 'QUJD', size: '1024x1024', mime: 'image/png' }],

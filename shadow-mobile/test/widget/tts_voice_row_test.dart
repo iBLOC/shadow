@@ -14,7 +14,7 @@ import 'test_helper.dart';
 ///
 /// ⚠️ 用户原话：「tts 模型的音色依然无法被选择，每个 tts 模型都有内置的
 /// 音色」—— 这一格钉的是：
-/// ① 音色下拉**在场**（选项来自端脑 capability-catalog 的 `voices`）；
+/// ① 音色下拉**在场**（选项来自大脑 capability-catalog 的 `voices`）；
 /// ② 选中 ⇒ 下发大脑面第三格 `tts_voice`（**三态**：值／null）；
 /// ③ **没有清单的模型不画空下拉**（只给一句状态话）——选了没人用＝失败
 /// 长得像成功。
@@ -23,7 +23,7 @@ void main() {
 
   late _FakeEncephalonClient fakeClient;
 
-  /// 端脑面（能力目录）：带音色清单。
+  /// 大脑面（能力目录）：带音色清单。
   CapabilityDefaultsView viewWithVoices(Map<String, List<String>> voices) =>
       CapabilityDefaultsView(
         capabilities: const ['llm', 'tts'],
@@ -93,7 +93,7 @@ void main() {
         key.value.startsWith('tts-voice-');
   });
 
-  testWidgets('音色下拉在场，选项来自端脑的 voices', (tester) async {
+  testWidgets('音色下拉在场，选项来自大脑的 voices', (tester) async {
     await tester.pumpWidget(buildSection());
     await tester.pumpAndSettle();
 

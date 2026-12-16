@@ -37,7 +37,7 @@ import 'test_helper.dart';
 ///    继续长在它们被点名的那句话下面 ⇒ ⇒ **另开一页就会把它们留在上一页**。
 /// ❹ **功能一点不少** —— 长对话**不是**另一个功能，只是**换了输入面** ⇒ ⇒
 ///    **附件照常能传**（＋ 入口）＋ **视频对话照常能开**（视频钮）⇒ ⇒ 端点
-///    判定归**端脑那档真 VAD**（客户端那套振幅启发式已退役）⇒ ⇒ **麦克风常开**
+///    判定归**大脑那档真 VAD**（客户端那套振幅启发式已退役）⇒ ⇒ **麦克风常开**
 ///    ⇒ ⇒ 说完自动交出去 ⇒ ⇒ **自动续听**（这才是「陪伴」，不是「发一条」）。
 class _ProbeChatNotifier extends MockChatNotifier {
   _ProbeChatNotifier() {
@@ -78,7 +78,7 @@ class _ProbeChatNotifier extends MockChatNotifier {
     stopCalls++;
     state = state.copyWith(isRecordingAudio: false);
     // ⚠️ **交不出音频** ⇒ ⇒ 走「没录到声音」那一支 ⇒ ⇒ 这一刀只验**流程**
-    // （录音真被叫起／真被收掉），**不验转写**（那要真端脑 ＋ 真 ASR 档）。
+    // （录音真被叫起／真被收掉），**不验转写**（那要真的大脑 ＋ 真 ASR 档）。
     return null;
   }
 
@@ -277,12 +277,12 @@ void main() {
       await tester.tap(find.byKey(CompanionModeEntry.entryKey));
       await tester.pumpAndSettle();
 
-      // ⚠️ **视频入口在**（开摄像头出流 ⇒ ⇒ 端脑看得见 ⇒ ⇒ 与打字那条
+      // ⚠️ **视频入口在**（开摄像头出流 ⇒ ⇒ 大脑看得见 ⇒ ⇒ 与打字那条
       // **同一个能力**）。
       expect(find.byIcon(Icons.videocam_outlined), findsOneWidget);
     });
 
-    testWidgets('❹ 端点判定归**端脑那档真 VAD** ⇒ ⇒ 振幅那一族**退役**（不许再收这一段）', (
+    testWidgets('❹ 端点判定归**大脑那档真 VAD** ⇒ ⇒ 振幅那一族**退役**（不许再收这一段）', (
       WidgetTester tester,
     ) async {
       final probe = _ProbeChatNotifier();
@@ -293,7 +293,7 @@ void main() {
       expect(probe.startCalls, 1);
 
       // ⚠️ **喂一串真振幅**（说话 ＋ 静音）⇒ ⇒ **不许**收掉这一段
-      // ⇒ ⇒ 客户端那套振幅启发式**退役**了 ⇒ ⇒ 端点只归端脑那档真 VAD
+      // ⇒ ⇒ 客户端那套振幅启发式**退役**了 ⇒ ⇒ 端点只归大脑那档真 VAD
       // ⇒ ⇒ （真 VAD 那一格的判据在 `test/unit/companion_loop_test.dart`）。
       for (var i = 0; i < 15; i++) {
         probe.emitAmplitude(0.4);

@@ -570,7 +570,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
   /// ⚠️ **只创建一次** ⇒ ⇒ 每轮复用同一个 ⇒ ⇒ 不泄漏连接
   /// （而 `AguiClient` 自己默认**每轮新建**一个 ⇒ ⇒ 用久了连接越挂越多）。
   ///
-  /// ⚠️ 判据注入一个**假**的 ⇒ ⇒ 真大脑那一格不必起 ⇒ ⇒ 判据跑得快、跑得稳。
+  /// ⚠️ 判据注入一个**假**的 ⇒ ⇒ 真的大脑那一格不必起 ⇒ ⇒ 判据跑得快、跑得稳。
   final http.Client _aguiHttp;
 
   /// **这一轮的中止器** —— 「停止」按下去 ⇒ ⇒ 取消它 ⇒ ⇒ 这一发**真的断了**
@@ -1862,7 +1862,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   // ---- 客户端工具（大脑让这台设备干的活）-------------------------------
 
-  /// **AG-UI 那一路的 driver** —— 真大脑 ＋ 真门头。
+  /// **AG-UI 那一路的 driver** —— 真的大脑 ＋ 真门头。
   ///
   /// ⚠️ **门头现取**（baseUrl／apiKey／adminToken 都是 getter）⇒ ⇒
   /// 用户改了地址或钥匙，**下一轮**就用新的 ⇒ ⇒ 不用重建 ChatNotifier。

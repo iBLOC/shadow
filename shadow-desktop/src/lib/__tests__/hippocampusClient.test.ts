@@ -207,7 +207,7 @@ describe('hippocampusClient', () => {
     ).rejects.toThrow(/400/);
   });
 
-  it('地址跟随端脑运行时配置（不是写死的 localhost:8081）', async () => {
+  it('地址跟随大脑运行时配置（不是写死的 localhost:8081）', async () => {
     mockFetch.mockResolvedValue(jsonResponse([]));
     const { hippocampusClient } = await import('../hippocampusClient');
     const { useEncephalonStore } = await import('../../stores/encephalonStore');

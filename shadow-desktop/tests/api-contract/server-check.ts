@@ -34,7 +34,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 export const ADDRESS_EXPLICIT = encephalonServerUrlIsExplicit();
 
 /**
- * 探针要打的地址 —— **必须显式给**（独立端脑 server 形态）。
+ * 探针要打的地址 —— **必须显式给**（独立大脑 server 形态）。
  *
  * ⚠️ 没给 ⇒ ⇒ 这里**不是一个能打的地址** ⇒ ⇒ 而是一句「这一族没测」的自白
  * ⇒ ⇒ 探针**不会**拿它去发请求（见 `checkServerReachable`）。
@@ -43,10 +43,10 @@ export const API_BASE_URL = ADDRESS_EXPLICIT
   ? requireStandaloneServerUrl()
   : '（没给地址 ⇒ 这一族没测 ⇒ 跑 scripts/run-api-contract-live.mjs）';
 /**
- * 这台端脑的 admin token —— **只从环境变量来**。
+ * 这台大脑的 admin token —— **只从环境变量来**。
  *
  * ⚠️ 2026-10-31：这里原先是 `?? 'dev-admin-key'` ⇒ 一个**源码里的字面量**
- * ⇒ 它不是秘密（谁都知道）⇒ 而且端脑那边曾经有一条
+ * ⇒ 它不是秘密（谁都知道）⇒ 而且大脑那边曾经有一条
  * 「`expected == "dev-admin-key"` ⇒ 认任何人」的后门 ⇒ ⇒ 默认安装下这个
  * 契约套件**不带凭据也能过**，测出来的东西等于没测。
  *
@@ -57,12 +57,12 @@ export const API_BASE_URL = ADDRESS_EXPLICIT
 export const ADMIN_TOKEN = process.env.SHADOW_TEST_ADMIN_TOKEN?.trim() || undefined;
 
 /**
- * 端脑面的**影子锁**（读门钥匙）—— 同样只从环境变量来，没有就没有。
+ * 大脑面的**影子锁**（读门钥匙）—— 同样只从环境变量来，没有就没有。
  *
  * ⚠️ **为什么需要它（2026-11-09 真机实测）**：这个套件原先**只递 admin token**
- * ⇒ ⇒ 而端脑的**读门 = 影子锁 ∪ admin token**（门形真源：端脑
+ * ⇒ ⇒ 而大脑的**读门 = 影子锁 ∪ admin token**（门形真源：大脑
  * `src/api/door_policy.txt`；判据实现 `security/api_key.rs::verify_read_credential`）
- * ⇒ ⇒ 在「端脑配了影子锁、admin token 对不上」的形态上 ⇒ ⇒ 读面 **403**
+ * ⇒ ⇒ 在「大脑配了影子锁、admin token 对不上」的形态上 ⇒ ⇒ 读面 **403**
  * ⇒ ⇒ 而 `checkServerReachable` 把 403 判成「不可达」⇒ ⇒ **整份套件被 skip**
  * ⇒ ⇒ ⇒ 「它有 50 个用例」是**假象** ⇒ ⇒ 它**从来没有过真跑读数**。
  *
@@ -107,7 +107,7 @@ export async function checkServerReachable(
   }
 
   // ⚠️⚠️ **探针打的是 `/healthz`，不是 `/health`**（2026-11-09 真机实测）：
-  //   · `/health` 在**读门之后** ⇒ ⇒ 端脑的门 fail-closed ⇒ ⇒ **403**
+  //   · `/health` 在**读门之后** ⇒ ⇒ 大脑的门 fail-closed ⇒ ⇒ **403**
   //     ⇒ ⇒ 而 403 **不在**「算可达」的集合里（2xx / 401 / 404）⇒ ⇒ 判成「不可达」
   //     ⇒ ⇒ ⇒ **整份套件被 skip** ⇒ ⇒ 「没有真跑读数」被伪装成「服务器没开」。
   //   · `/healthz` 是**公开健康面**（实测 200）⇒ ⇒ 它回答的是「这台大脑活着吗」
@@ -155,7 +155,7 @@ export const IS_STRICT =
  *  doesn't masquerade as a missing endpoint. */
 export function authHeaders(needsAdmin: boolean): Record<string, string> {
   // ⚠️⚠️ **读面也要递影子锁**（2026-11-09）—— 门形是「读门 = 影子锁 ∪ admin token」
-  // ⇒ ⇒ 只递 admin token ⇒ ⇒ 在「只配了影子锁」的端脑上读面 403 ⇒ ⇒ 整份跳过。
+  // ⇒ ⇒ 只递 admin token ⇒ ⇒ 在「只配了影子锁」的大脑上读面 403 ⇒ ⇒ 整份跳过。
   // ⇒ ⇒ 与产品实现 `src/lib/readDoorHeaders.ts` 同一规则（各有就带、空的绝不带）。
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (SHADOW_KEY) headers['X-Shadow-Key'] = SHADOW_KEY;

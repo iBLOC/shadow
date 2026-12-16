@@ -177,7 +177,7 @@ if ($c3 -eq '200') {
 
 if (-not $SkipEncephalonLeg) {
   Write-Host ''
-  Write-Host '=== ❹ 端脑面（App 真正走的那条路）＋ language ⇒ ⇒ 也走通 ==='
+  Write-Host '=== ❹ 大脑面（App 真正走的那条路）＋ language ⇒ ⇒ 也走通 ==='
   $b64 = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($EnglishWav))
   $body = @{ audio = $b64; language = 'en'; model = $Model } | ConvertTo-Json -Compress
   $o4 = Join-Path $env:TEMP 'probe-asr-tel.json'

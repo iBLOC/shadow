@@ -50,7 +50,7 @@
  *   node scripts/check-artifact-library.mjs              # 判
  *   node scripts/check-artifact-library.mjs --self-test  # 判据自检（N/N）
  *
- * 退出码：**0 绿 / 1 红 / 2 判不了**（端脑仓没 checkout ⇒ ≠ 没问题）。
+ * 退出码：**0 绿 / 1 红 / 2 判不了**（大脑仓没 checkout ⇒ ≠ 没问题）。
  */
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -435,7 +435,7 @@ export function evaluate(sources) {
     // ⚠️ **「谁赢」那条规则必须只有一处**（跨仓：海马体那边）。
     // ⇒ ⇒ 大脑给落点 ＋ 环境变量给落点 ＝ **两个来源** ⇒ ⇒ 谁赢要写在
     //     **一个**地方 ⇒ ⇒ 否则两处各写一遍「显式赢过默认」⇒ ⇒ 漂了没人知道。
-    // ⚠️ 这一条**必须跨仓量**：端脑仓里的 `include_str!` 用的是相对本仓的
+    // ⚠️ 这一条**必须跨仓量**：大脑仓里的 `include_str!` 用的是相对本仓的
     //     路径 ⇒ ⇒ CI 上（兄弟仓 checkout 到别处）解析不到 ⇒ ⇒ 钉不住。
     if (!sources.hippocampusServer) {
       problems.push('海马体那本没 checkout ⇒ ⇒ 「谁赢」那条规则没判（不是「没问题」）');

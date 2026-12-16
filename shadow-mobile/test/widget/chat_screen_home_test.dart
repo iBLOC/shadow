@@ -28,7 +28,7 @@ import 'test_helper.dart';
 /// ③ 本地模型**下载框**曾经会在进首页时弹出来。
 class _ErrorChatNotifier extends MockChatNotifier {
   _ErrorChatNotifier() {
-    state = state.copyWith(errorMessage: '端脑没起来');
+    state = state.copyWith(errorMessage: '大脑没起来');
   }
 }
 
@@ -122,7 +122,7 @@ void main() {
       // ⇒ ⇒ 现在**只有对话那一个输入框** ⇒ ⇒ 用户看到的**只有一个页面**。
       final l10n = l10nOf(tester);
       expect(find.text(l10n.tapToTypeHoldToTalk), findsOneWidget);
-      // 面板那个输入框的占位（「让端脑画界面…」）不许再出现。
+      // 面板那个输入框的占位（「让大脑画界面…」）不许再出现。
       expect(find.text(l10n.askA2ui), findsNothing);
       // 其它入口一个不少（摘面板没有误伤对话）。
       // ⚠️ 2026-11-24：齿轮也摘了（用户逐字）⇒ ⇒ 那一格留给后期的小虚拟形象。
@@ -166,7 +166,7 @@ void main() {
 
       // 横幅在。
       expect(find.byIcon(Icons.error_outline), findsOneWidget);
-      expect(find.text('端脑没起来'), findsOneWidget);
+      expect(find.text('大脑没起来'), findsOneWidget);
 
       // ⚠️ 以前这个 × 的 onPressed 是**空闭包**（注释写着
       // "This will be handled by the parent"，但父级从来没处理）
@@ -175,7 +175,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byIcon(Icons.error_outline), findsNothing);
-      expect(find.text('端脑没起来'), findsNothing);
+      expect(find.text('大脑没起来'), findsNothing);
     });
   });
 }

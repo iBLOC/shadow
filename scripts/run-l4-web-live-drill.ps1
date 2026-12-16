@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    L4 真模型演练：真大脑 ＋ 真模型 ＋ 真引擎 ⇒ ⇒ **证明**模型自己会去调 web_fetch。
+    L4 真模型演练：真的大脑 ＋ 真模型 ＋ 真引擎 ⇒ ⇒ **证明**模型自己会去调 web_fetch。
 
 .DESCRIPTION
     链路（本脚本逐段点亮）：
@@ -324,7 +324,7 @@ function Invoke-AguiTurn {
         tools = @()
     }
     $resp = Invoke-Brain -Method 'POST' -Path "/shadow/v1/conversations/$ConvId/ag-ui:stream" -Body $req -BindPort $BindPort
-    # ⚠️ **真字节落盘**：这一格（真大脑吐的帧）要喂给客户端的活体判据
+    # ⚠️ **真字节落盘**：这一格（真的大脑吐的帧）要喂给客户端的活体判据
     #    ⇒ ⇒ 落的是**原样**的 SSE 文本，一行都不改。
     if ($DumpPath) {
         [System.IO.File]::WriteAllText($DumpPath, [string]$resp.Content, (New-Object System.Text.UTF8Encoding($false)))
@@ -358,7 +358,7 @@ try {
     # ⚠️⚠️ **脑面那条 `capability-defaults` 已于 2026-11-20 下线**（默认模型的
     #    唯一真源是大脑面 `/model/defaults`，大脑只**继承**）⇒ ⇒ 打那条路由＝**404**
     #    ⇒ ⇒ 「配置写不进去、而且不报错」（失败长得像成功）⇒ ⇒ 这里打**大脑面**。
-    #    （取证：端脑仓 `src/api/lobe_manifest.rs` 里那条判据
+    #    （取证：大脑仓 `src/api/lobe_manifest.rs` 里那条判据
     #    `the_capability_defaults_route_does_not_come_back` **钉死**它必须 404。）
     $r = Invoke-Brain -Method 'PUT' -Path '/model/defaults' -Body @{ defaults = @{ llm = $Model }; lobe_defaults = @{} }
     Write-Step ("大脑面 llm 默认模型 = " + $Model + "（" + $r.StatusCode + "）")

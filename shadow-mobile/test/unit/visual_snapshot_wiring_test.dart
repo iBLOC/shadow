@@ -12,14 +12,14 @@ import 'package:shadow_mobile/services/visual_snapshot_pusher.dart';
 
 /// **宿主推帧那一格的接线**（2026-11-18 这一刀）——
 ///
-/// 端脑那一侧已经就位（快照面 ＋ latest-wins 槽 ＋ 问答取帧 ＋ Data part
+/// 大脑那一侧已经就位（快照面 ＋ latest-wins 槽 ＋ 问答取帧 ＋ Data part
 /// 上线 ＋ 枕叶解 parts）⇒ ⇒ **缺的就是这一半：有人把帧推进去**。
 ///
 /// ⚠️ **这一条钉的是「接线」**：推帧器**真的被造出来** ＋ **真的绑在
-/// 端脑那个 client 上**（不是 prefrontal 那个 —— 那个面在**端脑**上，而且
+/// 大脑那个 client 上**（不是 prefrontal 那个 —— 那个面在**大脑**上，而且
 /// 是 **admin 门**）⇒ ⇒ 不许接错对端。
 void main() {
-  test('推帧器绑的是**端脑**那个面(admin 门)—— 不是 prefrontal', () {
+  test('推帧器绑的是**大脑**那个面(admin 门)—— 不是 prefrontal', () {
     final List<http.Request> requests = <http.Request>[];
     final http.Client fake = MockClient((http.Request req) async {
       requests.add(req);
@@ -49,7 +49,7 @@ void main() {
     );
 
     expect(pusher.isPushing, isFalse);
-    // ⚠️ **那个面**（路径逐字）—— 端脑 `/api/encephalon/visual-qa/snapshot`。
+    // ⚠️ **那个面**（路径逐字）—— 大脑 `/api/encephalon/visual-qa/snapshot`。
     expect(VisualSnapshotPusher.endpoint,
         '/api/encephalon/visual-qa/snapshot');
     expect(prefrontal.baseUrl, 'http://localhost:60080');
@@ -98,7 +98,7 @@ void main() {
 
     // ⚠️⚠️ **启停必须跟着「视频开关」走，不跟 VAD 出流走**（2026-11-18
     // 这一刀改的）：**文字聊天**里也能问「摄像头**现在**看到了什么」⇒ ⇒
-    // 那条路上**没有 VAD** ⇒ ⇒ 只在出流时推 ⇒ ⇒ 文字路径上端脑的槽
+    // 那条路上**没有 VAD** ⇒ ⇒ 只在出流时推 ⇒ ⇒ 文字路径上大脑的槽
     // **永远是空的** ⇒ ⇒ 视觉问答在文字路径上仍然答不了。
     //
     // ⇒ ⇒ 判据：VAD 那个**回调函数体内**（`_vadSubscription = …listen(

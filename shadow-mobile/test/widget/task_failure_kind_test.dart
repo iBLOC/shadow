@@ -14,8 +14,8 @@ import 'test_helper.dart';
 
 /// **移动端任务面：失败要按族分因** —— 界面级判据。
 ///
-/// ⚠️ 2026-12-02：任务看板走的是**端脑面**（`/api/encephalon/tasks`）
-///    ⇒ ⇒ 它的失败体是端脑自己的 `{"error":{"code":4040,…}}`
+/// ⚠️ 2026-12-02：任务看板走的是**大脑面**（`/api/encephalon/tasks`）
+///    ⇒ ⇒ 它的失败体是大脑自己的 `{"error":{"code":4040,…}}`
 ///    ⇒ ⇒ **数字码**（不是海马体面那一族的字符串码）
 ///    ⇒ ⇒ 但**归到的族是同一族** ⇒ ⇒ 界面文案**只有一套**。
 void main() {
@@ -65,7 +65,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // ⚠️ 5030（端脑的「没配」）⇒ ⇒ 族＝notConfigured ⇒ ⇒ 说人话。
+      // ⚠️ 5030（大脑的「没配」）⇒ ⇒ 族＝notConfigured ⇒ ⇒ 说人话。
       expect(
         find.textContaining('set up for this face'),
         findsOneWidget,

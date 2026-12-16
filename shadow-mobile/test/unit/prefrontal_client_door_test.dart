@@ -14,20 +14,20 @@ import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 ///
 /// ⚠️ **为什么这道判据存在**（2026-11-17）：
 ///
-/// 端脑的门型表（`encephalon/src/api/door_policy.txt`）有一条
+/// 大脑的门型表（`encephalon/src/api/door_policy.txt`）有一条
 /// `/hippocampus/*  *  auto` ⇒ ⇒
 ///   - 读（`/api/memory`、`/api/search`）落**读门**（shadow key ∪ admin token）
 ///   - 写（upsert / DELETE）落**写门**（**只认** admin token）
 ///
-/// ⇒ ⇒ 而**内嵌端脑的 shadow key 一定非空**（宿主 `ensure_secret` 生成
-/// `<filesDir>/shadow.key` 并递进端脑）⇒ ⇒ **不带钥匙 ⇒ 401**。
+/// ⇒ ⇒ 而**内嵌大脑的 shadow key 一定非空**（宿主 `ensure_secret` 生成
+/// `<filesDir>/shadow.key` 并递进大脑）⇒ ⇒ **不带钥匙 ⇒ 401**。
 ///
 /// ⇒ ⇒ 于是手机端带上本机海马体（`mobile-memory` 档）之后，如果记忆面
 /// 仍不带钥匙 ⇒ ⇒ **海马体建好了、路由挂上了、客户端却被门挡在外面**
 /// ⇒ ⇒ 记忆页还是「读不到」—— **失败长得像成功**。
 ///
 /// ⇒ ⇒ 所以这里钉三件事：
-///   ❶ 记忆面**带**门闩（内嵌端脑那把）；
+///   ❶ 记忆面**带**门闩（内嵌大脑那把）；
 ///   ❷ 记忆面**也带** admin token（写门只认它 ⇒ 只带一把 ⇒ 写不过）；
 ///   ❸ 空值**绝不下发**（塞空串头 ⇒ 401 且看不出原因）。
 ///
@@ -39,7 +39,7 @@ void main() {
   late Directory tmpDir;
   late List<http.Request> seen;
 
-  /// 一个只记录请求头的假端脑（返回 `[]` ⇒ 海马体的「列出记忆」形状）。
+  /// 一个只记录请求头的假的大脑（返回 `[]` ⇒ 海马体的「列出记忆」形状）。
   http.Client fakeBrain() => http_testing.MockClient((req) async {
         seen.add(req);
         return http.Response('[]', 200,
@@ -121,7 +121,7 @@ void main() {
     expect(seen.first.headers['X-Admin-Token'], isNull);
   });
 
-  test('❹ 端脑面被内嵌大脑接管时：记忆面拿到的门闩是**内嵌那把**', () async {
+  test('❹ 大脑面被内嵌大脑接管时：记忆面拿到的门闩是**内嵌那把**', () async {
     final container = ProviderContainer(overrides: [
       encephalonProvider.overrideWith(
         (ref) => EncephalonNotifier(client: EncephalonClient()),
@@ -129,7 +129,7 @@ void main() {
     ]);
     addTearDown(container.dispose);
 
-    // 内嵌大脑接管 ⇒ 把**端脑 client** 指向本机端口。
+    // 内嵌大脑接管 ⇒ 把**大脑 client** 指向本机端口。
     container.read(encephalonProvider.notifier).takeOverByAgentSurface(
           'http://127.0.0.1:43210',
           shadowKey: 'embedded-shadow-key',
@@ -167,6 +167,6 @@ void main() {
     expect(client.baseUrl, 'http://192.168.1.50:60080',
         reason: '用户显式配了远端 ⇒ 记忆面仍指远端');
     expect(client.adminToken, 'external-admin-token',
-        reason: '远端端脑用自己的 admin token，不是内嵌那把');
+        reason: '远端大脑用自己的 admin token，不是内嵌那把');
   });
 }

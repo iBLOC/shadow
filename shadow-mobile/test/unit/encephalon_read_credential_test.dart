@@ -15,7 +15,7 @@ import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 /// `/shadow/v1/*` = **read** ⇒ 读门 = **影子锁 ∪ admin token**（任一把就开，
 /// 判据实现 `security/api_key.rs::verify_read_credential`）。
 ///
-/// ⇒ 客户端读面**必须递它手里有的全部钥匙** ⇒ 只递一把 ⇒ 在「那台端脑
+/// ⇒ 客户端读面**必须递它手里有的全部钥匙** ⇒ 只递一把 ⇒ 在「那台大脑
 /// 只认另一把」时 ⇒ **401** ⇒ 而界面把它画成「没有 / 连不上」
 /// ⇒ **失败长得像成功**。
 ///
@@ -131,10 +131,10 @@ void main() {
     });
   });
 
-  group('外部端脑的影子锁（入口 + 应用）', () {
+  group('外部大脑的影子锁（入口 + 应用）', () {
     late Directory tmpDir;
 
-    /// 把「存储里」的端脑配置写进配置文件（走 AppConfigService 自己的落盘
+    /// 把「存储里」的大脑配置写进配置文件（走 AppConfigService 自己的落盘
     /// 路径，不碰真机上的文件）。
     Future<void> storeConfig({
       String? baseUrl,
@@ -187,7 +187,7 @@ void main() {
       expect(container.read(encephalonClientProvider).apiKey, 'sk-ext');
     });
 
-    test('内嵌大脑放手后：端脑面用的是**外部那把**影子锁', () async {
+    test('内嵌大脑放手后：大脑面用的是**外部那把**影子锁', () async {
       await storeConfig(
         baseUrl: 'http://192.168.1.50:60080',
         shadowKey: 'sk-ext',
@@ -207,7 +207,7 @@ void main() {
       expect(
         container.read(encephalonClientProvider).apiKey,
         'sk-ext',
-        reason: '外部端脑要的是**它自己**那把 ⇒ 内嵌那把不许带过去',
+        reason: '外部大脑要的是**它自己**那把 ⇒ 内嵌那把不许带过去',
       );
     });
 
@@ -225,7 +225,7 @@ void main() {
       expect(container.read(encephalonClientProvider).apiKey, isNull);
     });
 
-    test('改配置时影子锁跟着改（没接管端脑面时）', () async {
+    test('改配置时影子锁跟着改（没接管大脑面时）', () async {
       final container = newContainer();
 
       container.read(encephalonProvider.notifier).setConfiguredEndpoint(

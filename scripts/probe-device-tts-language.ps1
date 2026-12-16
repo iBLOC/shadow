@@ -223,7 +223,7 @@ else { Write-Host '✔ 中文 ⇒ ⇒ 老行为不变' -ForegroundColor Green }
 
 if (-not $SkipEncephalonLeg) {
   Write-Host ''
-  Write-Host '=== ❻ 端脑面（App 真正走的那条路）⇒ ⇒ 英文也有声音 ===' -ForegroundColor Cyan
+  Write-Host '=== ❻ 大脑面（App 真正走的那条路）⇒ ⇒ 英文也有声音 ===' -ForegroundColor Cyan
   $wav5 = Join-Path $tmp 'en-encephalon.wav'
   $body5 = '{"text":"' + $English + '","language":"en"}'
   $code5 = Post-Endpoint '/api/encephalon/voice/synthesize' $body5 $wav5

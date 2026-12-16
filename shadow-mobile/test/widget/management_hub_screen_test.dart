@@ -133,7 +133,7 @@ void main() {
         ],
       },
     ),
-    // 三个原生叶区 ⇒ 叶区段三行（直读端脑的那张清单换成固定值）。
+    // 三个原生叶区 ⇒ 叶区段三行（直读大脑的那张清单换成固定值）。
     nativeLobesProvider.overrideWith(
       (ref) => const [
         NativeLobeInfo(name: 'prefrontal', openaiBaseUrl: ''),

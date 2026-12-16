@@ -29,13 +29,13 @@ void main() {
         headers: const {'content-type': 'application/json; charset=utf-8'},
       );
 
-  /// 端脑（temporal lobe）返回的一条任务。
+  /// 大脑（temporal lobe）返回的一条任务。
   ///
   /// ⚠️ `status` / `priority` 是 serde 的**变体名**（PascalCase）——
   /// 线上就是这么发的，客户端得认。
   Map<String, dynamic> encephalonTask({
     String id = 'task-1',
-    String title = '端脑里的任务',
+    String title = '大脑里的任务',
     String status = 'InProgress',
     String priority = 'High',
     bool confirmed = true,
@@ -43,7 +43,7 @@ void main() {
     return {
       'id': id,
       'title': title,
-      'description': '来自端脑的描述',
+      'description': '来自大脑的描述',
       'status': status,
       'priority': priority,
       'due_time': '2026-10-31T09:00:00Z',
@@ -211,7 +211,7 @@ void main() {
     });
   });
 
-  /// 任务看板的数据源必须是**端脑**。
+  /// 任务看板的数据源必须是**大脑**。
   ///
   /// ⚠️ 这是一条**回归测试**：以前这里走的是前额叶方言的
   /// `/hippocampus/api/tasks`，而 `PrefrontalClient` 的 baseUrl 恒为
@@ -219,7 +219,7 @@ void main() {
   /// ⚠️ **2026-12-09 订正**：原文写「移动端又不编本地海马体」⇒ ⇒ **已作废**
   /// （发行默认档 `mobile-memory` 带海马体）⇒ ⇒ 真正的病因是**地址**与**端点归属**。
   group('TaskBoardScreen 数据源', () {
-    testWidgets('从端脑读任务，不碰前额叶方言', (WidgetTester tester) async {
+    testWidgets('从大脑读任务，不碰前额叶方言', (WidgetTester tester) async {
       final requested = <String>[];
       final mock = http_testing.MockClient((request) async {
         requested.add('${request.method} ${request.url.path}');
@@ -259,19 +259,19 @@ void main() {
       expect(
         requested,
         contains('GET /api/encephalon/tasks'),
-        reason: '任务看板必须走端脑方言 —— 嵌入式大脑的端脑面只有这一条任务路由',
+        reason: '任务看板必须走大脑方言 —— 嵌入式大脑的大脑面只有这一条任务路由',
       );
       expect(
         requested.where((r) => r.contains('/hippocampus/')),
         isEmpty,
-        reason: '任务看板只走端脑面：/hippocampus/api/* 那张面（默认档带海马体）与任务路由无关',
+        reason: '任务看板只走大脑面：/hippocampus/api/* 那张面（默认档带海马体）与任务路由无关',
       );
 
-      // 端脑返回的任务真的渲染出来了。
-      expect(find.text('端脑里的任务'), findsOneWidget);
+      // 大脑返回的任务真的渲染出来了。
+      expect(find.text('大脑里的任务'), findsOneWidget);
     });
 
-    testWidgets('端脑任务落到「进行中」列（InProgress → in-progress）', (
+    testWidgets('大脑任务落到「进行中」列（InProgress → in-progress）', (
       WidgetTester tester,
     ) async {
       final mock = http_testing.MockClient((request) async {
@@ -319,7 +319,7 @@ void main() {
       expect(state.tasks.single.dueTime, isNotNull);
     });
 
-    testWidgets('端脑读不到时给出可见的错误提示', (WidgetTester tester) async {
+    testWidgets('大脑读不到时给出可见的错误提示', (WidgetTester tester) async {
       final mock = http_testing.MockClient((request) async {
         return http.Response('boom', 500);
       });
@@ -363,7 +363,7 @@ void main() {
   /// In progress [608,888]（默认 800x600 测试视口里第 3 列中心 748 仍在屏内）
   /// ⇒ 从第一列拖到第三列已经跨过中间的「To do」，是完整的一条拖拽链路。
   group('TaskBoardScreen 长按拖拽改状态', () {
-    testWidgets('从「To do」拖到「In progress」⇒ 发端脑 update，卡片落进目标列', (
+    testWidgets('从「To do」拖到「In progress」⇒ 发大脑 update，卡片落进目标列', (
       WidgetTester tester,
     ) async {
       final posts = <http.Request>[];
@@ -389,7 +389,7 @@ void main() {
       // ⚠️ 目标列必须在 800x600 测试视口**内**：第 4 列「Done」中心 x≈1044
       // 在屏外 ⇒ 松手落在没有 DragTarget 的地方 ⇒ 拖拽被静默取消。
       // 「In progress」（第 3 列，中心 x≈748）是屏内最远的一条完整链路。
-      await longPressDragTo(tester, '端脑里的任务', 'In progress');
+      await longPressDragTo(tester, '大脑里的任务', 'In progress');
       await tester.pumpAndSettle();
 
       expect(posts, hasLength(1), reason: '落到别的列 ⇒ 必须恰好发一次 update');
@@ -399,12 +399,12 @@ void main() {
         body['status'],
         'InProgress',
         reason: '请求体状态 ＝ 落列的映射（In progress ⇒ InProgress，serde 变体名），'
-            '发小写会被端脑 400',
+            '发小写会被大脑 400',
       );
       expect(
         body.containsKey('title'),
         isFalse,
-        reason: '只改状态 ⇒ 请求体不许夹带别的字段（端脑「先全解析、后动库」）',
+        reason: '只改状态 ⇒ 请求体不许夹带别的字段（大脑「先全解析、后动库」）',
       );
       expect(body.containsKey('priority'), isFalse);
 
@@ -430,7 +430,7 @@ void main() {
       });
 
       final container = await pumpBoardWith(tester, mock);
-      await longPressDragTo(tester, '端脑里的任务', 'In progress');
+      await longPressDragTo(tester, '大脑里的任务', 'In progress');
       await tester.pumpAndSettle();
 
       expect(
@@ -445,7 +445,7 @@ void main() {
       expect(find.byIcon(Icons.error_outline), findsNothing);
     });
 
-    testWidgets('拖过去但端脑拒绝 ⇒ 卡片留在原列，失败看得见', (
+    testWidgets('拖过去但大脑拒绝 ⇒ 卡片留在原列，失败看得见', (
       WidgetTester tester,
     ) async {
       final mock = http_testing.MockClient((request) async {
@@ -460,7 +460,7 @@ void main() {
       });
 
       final container = await pumpBoardWith(tester, mock);
-      await longPressDragTo(tester, '端脑里的任务', 'In progress');
+      await longPressDragTo(tester, '大脑里的任务', 'In progress');
       await tester.pumpAndSettle();
 
       expect(container.read(tasksNotifierProvider).error, isNotNull);
@@ -472,7 +472,7 @@ void main() {
       expect(
         container.read(tasksNotifierProvider).tasks.single.status,
         TaskBoardColumn.todo,
-        reason: '端脑真值没变 ⇒ 卡片必须留在原列',
+        reason: '大脑真值没变 ⇒ 卡片必须留在原列',
       );
 
       // SnackBar 的自动关闭定时器还挂着 ⇒ 不排掉会以「Timer still pending」收场。
@@ -515,7 +515,7 @@ void main() {
       expect(
         container.read(tasksNotifierProvider).tasks.single.status,
         TaskBoardColumn.backlog,
-        reason: '没确认过的任务端脑不会调度 ⇒ 它还是「待规划」的事',
+        reason: '没确认过的任务大脑不会调度 ⇒ 它还是「待规划」的事',
       );
     });
 
@@ -541,7 +541,7 @@ void main() {
       });
 
       final container = await pumpBoardWith(tester, mock);
-      await longPressDragTo(tester, '端脑里的任务', 'To do');
+      await longPressDragTo(tester, '大脑里的任务', 'To do');
       await tester.pumpAndSettle();
 
       final body = jsonDecode(posts.single.body) as Map<String, dynamic>;
@@ -553,7 +553,7 @@ void main() {
       expect(
         container.read(tasksNotifierProvider).tasks.single.status,
         TaskBoardColumn.backlog,
-        reason: '没确认过 ⇒ 端脑真值还是 Pending＋false ⇒ 卡片如实落回「待规划」。'
+        reason: '没确认过 ⇒ 大脑真值还是 Pending＋false ⇒ 卡片如实落回「待规划」。'
             '要让它进「待办」，去详情里点确认 —— 拖拽不代做确认',
       );
     });
@@ -600,7 +600,7 @@ void main() {
       final l10n = l10nOf(tester);
 
       // 点卡片打开详情（顺带回归：拖拽上线后轻点仍是打开详情）。
-      await tester.tap(find.text('端脑里的任务'));
+      await tester.tap(find.text('大脑里的任务'));
       await tester.pumpAndSettle();
 
       expect(
@@ -632,7 +632,7 @@ void main() {
               body: TaskEditDialog(
                 task: TaskInfo(
                   id: 'task-1',
-                  title: '端脑里的任务',
+                  title: '大脑里的任务',
                   status: TaskBoardColumn.inProgress,
                   priority: 'high',
                   createdAt: DateTime(2026, 11, 11),
@@ -652,7 +652,7 @@ void main() {
       expect(find.text('InProgress'), findsNothing);
     });
 
-    test('serverStatusOf 同时认得 UI 列 id 与端脑 serde 变体名', () {
+    test('serverStatusOf 同时认得 UI 列 id 与大脑 serde 变体名', () {
       // serde 变体名（编辑弹窗直接传进来）—— 只认带连字符的写法时，
       // 'InProgress'/'Overdue' 会被 default 吞成 Pending：请求 200、
       // 库里存错状态。

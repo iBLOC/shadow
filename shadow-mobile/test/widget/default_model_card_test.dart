@@ -18,7 +18,7 @@ import 'test_helper.dart';
 
 /// 「默认模型」卡的 widget 测试（能力 tab 首卡）。
 ///
-/// 卡片是一张**按类的表**（不是二选一）：对话模型一行、端脑真的会读的
+/// 卡片是一张**按类的表**（不是二选一）：对话模型一行、大脑真的会读的
 /// 分档各一行、叶区各一行 —— 每一行各选各的。
 ///
 /// 卡片**直读大脑**（供应商目录 / 分档默认 / 原生叶区清单都是 FutureProvider
@@ -69,7 +69,7 @@ void main() {
         .setMockMethodCallHandler(channel, null);
   });
 
-  /// 端脑 HEAD 的形状：词表里有对话档、三档按引擎 id 解析的、还有端脑
+  /// 大脑 HEAD 的形状：词表里有对话档、三档按引擎 id 解析的、还有大脑
   /// 不读的档（向量）。
   const defaultView = CapabilityDefaultsView(
     capabilities: ['llm', 'asr', 'tts', 'embedding'],
@@ -80,7 +80,7 @@ void main() {
     },
   );
 
-  /// 当前那张卡用的假 client（[buildCard] 里现建，用例改它的「端脑当前值」）。
+  /// 当前那张卡用的假 client（[buildCard] 里现建，用例改它的「大脑当前值」）。
   _FakeEncephalonClient? fakeClient;
   _FakeAppSettings? fakeSettings;
 
@@ -143,7 +143,7 @@ void main() {
         // 设置仓储换内存版（真库那次读是真实文件 I/O，fake-async 卡死）。
         // 存进 [fakeSettings] —— 有用例要核「本地副本到底存了哪一份」。
         appSettingsRepositoryProvider.overrideWithValue(fakeSettings!),
-        // 端脑 client 换假的 —— 下发路由与分档默认都不真发 HTTP。
+        // 大脑 client 换假的 —— 下发路由与分档默认都不真发 HTTP。
         encephalonClientProvider.overrideWithValue(fakeClient!),
       ],
       child: const MaterialApp(
@@ -407,7 +407,7 @@ void main() {
         reason: '能力页添加的模型必须真的能被选为默认模型',
       );
       // ⚠️ providers 条目带 id/base_url/model，**不带 api_key** ——
-      // 供应商材料不出大脑，端脑按 id 从自己的商店解析。
+      // 供应商材料不出大脑，大脑按 id 从自己的商店解析。
       final providers = payload['providers'] as List;
       expect(providers, isNotEmpty);
       final entry = providers.first as Map;
@@ -490,7 +490,7 @@ void main() {
       );
     });
 
-    testWidgets('⚠️ 端脑不读的档不给下拉，只说一句「暂时没得选」', (tester) async {
+    testWidgets('⚠️ 大脑不读的档不给下拉，只说一句「暂时没得选」', (tester) async {
       await tester.pumpWidget(buildCard(providers: [brainProvider()]));
       await tester.pumpAndSettle();
 
@@ -503,7 +503,7 @@ void main() {
       expect(find.text(l10n.capEmbedding), findsNothing);
     });
 
-    testWidgets('端脑没说哪几档有读者（老端脑）⇒ 除对话档外原样全给，不编说明',
+    testWidgets('大脑没说哪几档有读者（老大脑）⇒ 除对话档外原样全给，不编说明',
         (tester) async {
       await tester.pumpWidget(buildCard(
         providers: [brainProvider()],
@@ -524,7 +524,7 @@ void main() {
     testWidgets('⚠️ 大脑面配的当前模型 id 要看得见（能力目录面那份**不带**默认值）',
         (tester) async {
       // ⚠️ 这一条钉的是「**当前值的真源**」—— 默认模型那份**迁到大脑面**
-      // （`GET /model/defaults`）⇒ ⇒ 端脑那条能力目录**不再带默认值**
+      // （`GET /model/defaults`）⇒ ⇒ 大脑那条能力目录**不再带默认值**
       // ⇒ ⇒ 界面必须从大脑面那份读当前值 ⇒ ⇒ 读不到就画成「没配过」
       // （失败长得像成功：别处配过、这儿看着像没配）。
       await tester.pumpWidget(buildCard(
@@ -907,7 +907,7 @@ void main() {
   });
 
   group('默认模型卡 · 默认视觉模型（带图对话的回落档）', () {
-    testWidgets('⚠️ 有视觉候选 ⇒ 行在；选一枚 ⇒ 先端脑后本地（别档基线保留）',
+    testWidgets('⚠️ 有视觉候选 ⇒ 行在；选一枚 ⇒ 先大脑后本地（别档基线保留）',
         (tester) async {
       await tester.pumpWidget(buildCard(
         providers: [
@@ -936,7 +936,7 @@ void main() {
       await pick(tester, visionDropdown, 'OpenAI · gpt-4o');
       await tester.pumpAndSettle();
 
-      // 先端脑：整份替换的基线里，别档（asr）必须原样带上。
+      // 先大脑：整份替换的基线里，别档（asr）必须原样带上。
       expect(lastCapabilityDefaultsPushed, isNotNull);
       final pushed = lastCapabilityDefaultsPushed!['defaults'] as Map;
       expect(pushed['vision'], 'gpt-4o');
@@ -997,7 +997,7 @@ void main() {
   });
 }
 
-/// 假的端脑 client —— 下发路由与分档默认都是纯本地的，
+/// 假的大脑 client —— 下发路由与分档默认都是纯本地的，
 /// 不该在 widget 测试里真发 HTTP。
 class _FakeEncephalonClient extends EncephalonClient {
   _FakeEncephalonClient() : super(baseUrl: 'http://127.0.0.1:1');
@@ -1005,7 +1005,7 @@ class _FakeEncephalonClient extends EncephalonClient {
   @override
   Future<List<RegisteredProvider>> listProviders() async => const [];
 
-  /// **已注册**的本地引擎（端脑「已注册」面）—— 本地候选读它。
+  /// **已注册**的本地引擎（大脑「已注册」面）—— 本地候选读它。
   List<NeuronRegisteredModel> registeredModels = const [];
 
   /// **目录面**（neuron `/v1/models`）—— 盘上但还没注册的那批。
@@ -1055,7 +1055,7 @@ class _FakeEncephalonClient extends EncephalonClient {
   /// 才能钉住「本机一次写不许把对方抹掉」。
   ///
   /// ⚠️ 默认模型的**唯一真源是大脑面**（2026-11-20 用户裁决）⇒ ⇒ 这两张表
-  /// 走 `GET /model/defaults` ⇒ ⇒ 端脑那条能力目录**不再带默认值**。
+  /// 走 `GET /model/defaults` ⇒ ⇒ 大脑那条能力目录**不再带默认值**。
   Map<String, String> serverDefaults = const {};
   Map<String, Map<String, String>> serverLobeDefaults = const {};
 
@@ -1072,7 +1072,7 @@ class _FakeEncephalonClient extends EncephalonClient {
 
   @override
   Future<Map<String, dynamic>> getCapabilityDefaults() async {
-    // ⚠️ **能力目录面**（端脑）—— 只有词表 / engine_resolved / registered
+    // ⚠️ **能力目录面**（大脑）—— 只有词表 / engine_resolved / registered
     // ⇒ ⇒ **不带默认值**（2026-11-20 默认模型迁大脑面）⇒ ⇒ 拿它当当前值
     // = 读到空表（失败长得像成功：界面看着「没配过」）。
     if (failCapabilityDefaultsRead) {

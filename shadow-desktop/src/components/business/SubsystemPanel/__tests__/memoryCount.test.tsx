@@ -39,7 +39,7 @@ describe('SubsystemPanel · 记忆数那一格', () => {
     expect(screen.getByText('10000+')).toBeInTheDocument();
   });
 
-  it('旧端脑没这一格（或无数据）⇒ 照常显示数字 / `-`，不崩', () => {
+  it('旧大脑没这一格（或无数据）⇒ 照常显示数字 / `-`，不崩', () => {
     setStats({ memory_count: 3, graph_node_count: 0, pending_consolidations: 0 });
     const { unmount } = render(<SubsystemPanel />);
     expect(screen.getByText('3')).toBeInTheDocument();

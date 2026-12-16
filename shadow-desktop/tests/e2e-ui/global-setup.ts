@@ -8,8 +8,8 @@ import { fileURLToPath } from 'url';
 
 import { encephalonServerPort, encephalonServerUrl } from '../support/encephalon-endpoint';
 
-// The standalone 端脑 binary was renamed in the 2026-09 rename chain.
-// 端脑 binary then moved again: `encephalon` became a **pure library**
+// The standalone 大脑 binary was renamed in the 2026-09 rename chain.
+// 大脑 binary then moved again: `encephalon` became a **pure library**
 // (no `src/main.rs`, no `[[bin]]`), and the deployable server is
 // `encephalon-server` in the `encephalon` repo
 // (`encephalon/src/bin/encephalon-server.rs`).
@@ -17,8 +17,8 @@ import { encephalonServerPort, encephalonServerUrl } from '../support/encephalon
 // It serves exactly the surface these specs expect, all on ONE port:
 //   /health                 neuron's health (neuron merges at the ROOT)
 //   /v1/chat/completions    neuron's OpenAI-compatible face
-//   /shadow/v1/*            端脑's shadow API (sessions / agents)
-//   /api/encephalon/*    端脑's admin face
+//   /shadow/v1/*            大脑's shadow API (sessions / agents)
+//   /api/encephalon/*    大脑's admin face
 //   /hippocampus/*          海马体
 //
 // The port comes from `--port`, so it is derived from ENCEPHALON_URL — one
@@ -54,18 +54,18 @@ const ENCEPHALON_BIN = defaultEncephalonBin();
 const ENCEPHALON_CWD = defaultEncephalonCwd();
 const TEST_DATA_DIR = process.env.SHADOW_TEST_DATA_DIR ?? join(tmpdir(), 'shadow-test-data');
 
-// ⚠️⚠️ **端脑的服务端日志必须活过 teardown**（2026-11-05 真机实测）——
+// ⚠️⚠️ **大脑的服务端日志必须活过 teardown**（2026-11-05 真机实测）——
 //   日志原本写在 `TEST_DATA_DIR/encephalon-server.log` ⇒ ⇒ 而
 //   `global-teardown.ts` 会 `rmSync(TEST_DATA_DIR, {recursive:true})`
 //   ⇒ ⇒ **日志在 workflow 上传之前就被删掉了** ⇒ ⇒ artifact 里只有各条
-//   spec 的 error-context.md，**没有服务端日志** ⇒ ⇒ ⇒ 「端脑为什么那样答」
+//   spec 的 error-context.md，**没有服务端日志** ⇒ ⇒ ⇒ 「大脑为什么那样答」
 //   在 CI 上**判不了** ⇒ ⇒ 修法：日志写在 `TEST_DATA_DIR` **之外**。
 const LOG_DIR = process.env.SHADOW_E2E_LOG_DIR ?? join(tmpdir(), 'shadow-e2e-logs');
 const SERVER_LOG_PATH = join(LOG_DIR, 'encephalon-server.log');
 
-// ⚠️ **admin 钥匙只有一把、只有一处来源** —— 端脑那侧只认环境变量
+// ⚠️ **admin 钥匙只有一把、只有一处来源** —— 大脑那侧只认环境变量
 //   `ENCEPHALON_ADMIN_KEY`（`encephalon/src/a2a_server.rs` 的
-//   `standalone_admin_token()`）⇒ ⇒ **没配就是没配** ⇒ ⇒ 端脑侧
+//   `standalone_admin_token()`）⇒ ⇒ **没配就是没配** ⇒ ⇒ 大脑侧
 //   **fail-closed**（2026-10-31 起不再发明 `dev-admin-key`）⇒ ⇒ ⇒
 //   客户端那侧必须带**同一个值**（头名只认 `x-admin-token`）。
 const ADMIN_KEY = process.env.SHADOW_E2E_ADMIN_KEY ?? '';
@@ -76,8 +76,8 @@ const ADMIN_KEY = process.env.SHADOW_E2E_ADMIN_KEY ?? '';
 //   ① 起一个回环 mock OpenAI 上游（同目录 `mock-llm-server.mjs`），用 neuron 自带的
 //      `NEURON_REMOTE_*` 注册通道（`neuron/src/server/state.rs`）把 `test-model-ui`
 //      注册成「代理到 mock」的引擎 ⇒ ⇒ CI 干净 runner 上推理面有货；
-//   ② 端脑 health 就绪后**再探推理面**（POST /v1/chat/completions ⇒
-//      端脑 → 叶区 → neuron → mock 全链）⇒ ⇒ 探针读数当场可见，
+//   ② 大脑 health 就绪后**再探推理面**（POST /v1/chat/completions ⇒
+//      大脑 → 叶区 → neuron → mock 全链）⇒ ⇒ 探针读数当场可见，
 //      不用等 spec 各自红再解析 trace。
 const MOCK_ENABLED = process.env.SHADOW_E2E_MOCK_LLM !== '0';
 const MOCK_PORT = process.env.SHADOW_E2E_MOCK_LLM_PORT ?? '18099';
@@ -117,7 +117,7 @@ function startMockLlmServer(): void {
 
 /**
  * ⚠️ **推理面就绪探针** —— 打的是**推理链路本身**（不是 /healthz）：
- *   POST /v1/chat/completions → 端脑（owner 门）→ 叶区 → neuron → mock 上游。
+ *   POST /v1/chat/completions → 大脑（owner 门）→ 叶区 → neuron → mock 上游。
  *   200 且 choices[0].message.content 非空 ⇒ 链路通；其余 ⇒ 把最后读数报出来。
  */
 async function probeInferenceFace(timeoutMs = 30000): Promise<{ ok: boolean; detail: string }> {
@@ -155,11 +155,11 @@ async function probeInferenceFace(timeoutMs = 30000): Promise<{ ok: boolean; det
 }
 
 /**
- * ⚠️⚠️ **把「模型」这个前提钉住** —— 不许让判据去猜端脑当前配的是哪个模型。
+ * ⚠️⚠️ **把「模型」这个前提钉住** —— 不许让判据去猜大脑当前配的是哪个模型。
  *
  * ## 为什么必须钉（2026-11-09 真机实测）
  *
- * 端脑的**颞叶默认** provider 是 `local_minicpm5`（模型 id `llm/minicpm5-1b`，
+ * 大脑的**颞叶默认** provider 是 `local_minicpm5`（模型 id `llm/minicpm5-1b`，
  * 见 `encephalon/src/api/llm_configure.rs`）⇒ ⇒ 那个模型在 CI 上**没有引擎**
  * ⇒ ⇒ 发消息 ⇒ **502 no_engine_for_model**。
  *
@@ -168,7 +168,7 @@ async function probeInferenceFace(timeoutMs = 30000): Promise<{ ok: boolean; det
  * ⇒ ⇒ 它内部是 502 ⇒ ⇒ **而旧的宽容断言把它原谅了** ⇒ ⇒ 「31 passed」里
  * ⇒ ⇒ ⇒ **有一部分是假绿**。
  *
- * ⇒ ⇒ 现在：setup 里**先把模型钉成 mock**（只对自己起的那个端脑做）
+ * ⇒ ⇒ 现在：setup 里**先把模型钉成 mock**（只对自己起的那个大脑做）
  * ⇒ ⇒ ⇒ 于是每一条 spec 的前提都一样 ⇒ ⇒ 「谁先跑」不再影响结论。
  */
 /** 只读检查：颞叶当前配的模型是不是 mock 那个（复用模式下只报不改）。 */
@@ -183,7 +183,7 @@ async function checkTemporalModel(): Promise<{ ok: boolean; detail: string }> {
     const temporal = body.lobes?.find((l) => l.name === 'temporal');
     const modelId = temporal?.config?.model_id ?? '(没配)';
     if (modelId === MOCK_MODEL_ID) return { ok: true, detail: `颞叶模型已是 ${modelId}` };
-    return { ok: false, detail: `复用的端脑颞叶模型是 ${modelId}（要 ${MOCK_MODEL_ID} 才对）` };
+    return { ok: false, detail: `复用的大脑颞叶模型是 ${modelId}（要 ${MOCK_MODEL_ID} 才对）` };
   } catch (e) {
     return { ok: false, detail: `读颞叶配置 THROW ${(e as Error).message}` };
   }
@@ -246,9 +246,9 @@ function isLoopbackUrl(url: string): boolean {
 }
 
 /**
- * 端脑的存活端点 —— **两条都探**。
+ * 大脑的存活端点 —— **两条都探**。
  *
- * ⚠️ 实测 2026-11-05：端脑 server 自己那面是 `/healthz`
+ * ⚠️ 实测 2026-11-05：大脑 server 自己那面是 `/healthz`
  *（`encephalon/src/a2a_server.rs`：`.route("/healthz", get(healthz))`）
  * ⇒ ⇒ 而 neuron 的 `/health` 是被 `build_full_app` **merge 在根上**的
  *（`neuron/src/server/mod.rs`：`.route("/health", get(health_handler))`）
@@ -272,7 +272,7 @@ async function isEncephalonRunning(): Promise<boolean> {
 }
 
 /**
- * 等待端脑就绪的时限（毫秒）。
+ * 等待大脑就绪的时限（毫秒）。
  *
  * ⚠️ 原来是 **15 秒** —— 那是在「本地已经热了」的前提下定的 ⇒ ⇒
  * CI 上是**冷启动**（datafusion / lance / wasmtime 初始化）⇒ ⇒ 15 秒
@@ -305,20 +305,20 @@ function readLogTail(path: string, n: number): string[] {
 
 async function globalSetup(_config: FullConfig) {
   if (await isEncephalonRunning()) {
-    console.log('[global-setup] 端脑 already running, reusing it');
+    console.log('[global-setup] 大脑 already running, reusing it');
     startMockLlmServer();
     // ⚠️ reuse 的进程递不进 env ⇒ 推理面探针只报读数、不拦路。
     const probe = await probeInferenceFace(15000);
     if (probe.ok) console.log(`[global-setup] 推理面就绪：${probe.detail}`);
     else console.warn(`[global-setup] ⚠️ 推理面未就绪（reuse 模式只报不拦）：${probe.detail}`);
-    // ⚠️ **复用模式不钉模型** —— 那个端脑**不是我们起的** ⇒ ⇒ 不许改它的配置
+    // ⚠️ **复用模式不钉模型** —— 那个大脑**不是我们起的** ⇒ ⇒ 不许改它的配置
     //    ⇒ ⇒ 但要**说清楚前提**：它的颞叶模型不是 mock ⇒ ⇒ 「发消息」那几条
     //    ⇒ ⇒ 会红（不是 bug，是前提没钉住）⇒ ⇒ 不许让人以为是回归。
     const pinned = await checkTemporalModel();
     if (!pinned.ok) {
       console.warn(`[global-setup] ⚠️ ${pinned.detail}`);
-      console.warn(`[global-setup]   ⇒ ⇒ 「发消息」那几条 spec 会红：端脑不可达时不许 skip ⇒ ⇒ 那是**前提没钉住**，不是产品回归`);
-      console.warn(`[global-setup]   ⇒ ⇒ 想让 E2E 自己起一个端脑 ⇒ ⇒ 用独立端口（SHADOW_ENCEPHALON_URL）`);
+      console.warn(`[global-setup]   ⇒ ⇒ 「发消息」那几条 spec 会红：大脑不可达时不许 skip ⇒ ⇒ 那是**前提没钉住**，不是产品回归`);
+      console.warn(`[global-setup]   ⇒ ⇒ 想让 E2E 自己起一个大脑 ⇒ ⇒ 用独立端口（SHADOW_ENCEPHALON_URL）`);
     }
     globalThis.__SHADOW_ENCEPHALON_AVAILABLE__ = true;
     return;
@@ -333,11 +333,11 @@ async function globalSetup(_config: FullConfig) {
   process.env.HIPPOCAMPUS_DATA_DIR = `${TEST_DATA_DIR}/lance`;
   process.env.LANCE_URI = `file://${TEST_DATA_DIR}/lance`;
   console.log(`[global-setup] Test data dir: ${TEST_DATA_DIR}`);
-  console.log(`[global-setup] 端脑 binary: ${ENCEPHALON_BIN}`);
-  console.log(`[global-setup] 端脑 cwd:    ${ENCEPHALON_CWD}`);
+  console.log(`[global-setup] 大脑 binary: ${ENCEPHALON_BIN}`);
+  console.log(`[global-setup] 大脑 cwd:    ${ENCEPHALON_CWD}`);
   console.log(`[global-setup] server 日志：${SERVER_LOG_PATH}`);
   console.log(`[global-setup] admin 面：${ADMIN_KEY ? '配了钥匙（开着）' : '没配钥匙（fail-closed 关着）'}`);
-  // ⚠️⚠️ **信封 id 的唯一注入口**（❼，2026-11-06 收口）：端脑 boot 读环境变量
+  // ⚠️⚠️ **信封 id 的唯一注入口**（❼，2026-11-06 收口）：大脑 boot 读环境变量
   //   `ENCEPHALON_CONFIG`（encephalon/src/boot.rs 的 build_app_state_with；
   //   旧别名 CORTEX_CONFIG 不再喂）⇒ 没配 ⇒ 落 EncephalonConfig::default()
   //   ⇒ encephalon.id 是空串 ⇒ /shadow/v1/agents 信封里 id 恒 "" ⇒
@@ -346,10 +346,10 @@ async function globalSetup(_config: FullConfig) {
   //   除 id 外逐字段贴 Default ⇒ 行为与「没有配置」完全同形，只有 id 变非空。
   const telConfigPath = join(E2E_DIR, 'encephalon-e2e-config.yaml');
   process.env.ENCEPHALON_CONFIG = telConfigPath;
-  console.log(`[global-setup] 端脑配置：${telConfigPath}`);
+  console.log(`[global-setup] 大脑配置：${telConfigPath}`);
 
   startMockLlmServer();
-  console.log('[global-setup] Starting the 端脑 server (encephalon-server)...');
+  console.log('[global-setup] Starting the 大脑 server (encephalon-server)...');
   // ⚠️⚠️ **必须把它的输出落盘** —— 原来 `stdio: 'ignore'` ⇒ ⇒ server 崩了/超时了
   //    **一个字都留不下** ⇒ ⇒ 「起不来」连一句原因都没有 ⇒ ⇒ 判不了。
   const serverLogPath = SERVER_LOG_PATH;
@@ -359,7 +359,7 @@ async function globalSetup(_config: FullConfig) {
   // ⚠️⚠️ **必须接住 spawn 的 'error' 事件** —— 二进制不存在（ENOENT）时，
   //    child process 会发一个 'error'；**没有 handler 就是未处理异常**
   //    ⇒ ⇒ 直接把整个 Playwright 跑**崩掉**（一个测试都跑不了）
-  //    ⇒ ⇒ 那是「端脑没起来」被放大成「整场测试没了」。
+  //    ⇒ ⇒ 那是「大脑没起来」被放大成「整场测试没了」。
   //    （本地实测：`Error: spawn ...encephalon-server.exe ENOENT` ⇒ 进程直接挂。）
   let spawnError: { code?: string; message: string } | null = null;
   // ⚠️⚠️ **这两个「回调里才赋值」的变量要用函数读** —— TS 的控制流分析
@@ -432,14 +432,14 @@ async function globalSetup(_config: FullConfig) {
     //   1. log a clear warning
     //   2. set a flag so each spec can self-skip via isEncephalonReachable()
     //   3. the 24/28 specs that don't hit :60080 still run
-    console.warn('[global-setup] 端脑 server failed to start; specs that need it will self-skip.');
+    console.warn('[global-setup] 大脑 server failed to start; specs that need it will self-skip.');
     console.warn(`  Tried: ${ENCEPHALON_BIN} --port ${encephalonPort()}`);
     console.warn(`  cwd:   ${ENCEPHALON_CWD}`);
     console.warn('  Override with SHADOW_ENCEPHALON_BIN / SHADOW_ENCEPHALON_CWD env vars to enable.');
     globalThis.__SHADOW_ENCEPHALON_AVAILABLE__ = false;
     return;
   }
-  console.log('[global-setup] 端脑 server started');
+  console.log('[global-setup] 大脑 server started');
   globalThis.__SHADOW_ENCEPHALON_AVAILABLE__ = true;
 
   // ⚠️⚠️ **先钉前提，再跑判据** —— 颞叶的默认模型在 CI 上**没有引擎**

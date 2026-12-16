@@ -8,7 +8,7 @@ import 'package:shadow_mobile/services/capabilities/capability_declaration.dart'
 /// 真正要哪一档，永远由**工具**说了算 ⇒ ⇒ 声明只是核对，不是授权。
 void main() {
   group('声明的词汇表', () {
-    test('能力 → token 就是能力名（与落盘的、发给端脑的同源）', () {
+    test('能力 → token 就是能力名（与落盘的、发给大脑的同源）', () {
       expect(capabilityPermissionToken(Capability.calendarRead), 'calendar_read');
       expect(capabilityPermissionToken(Capability.sms), 'sms');
     });

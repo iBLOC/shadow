@@ -17,7 +17,7 @@ import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import '../unit/agui_fakes.dart';
 import 'test_helper.dart';
 
-/// 端脑**真的**会回的那份 JSON —— 逐字照抄 Rust 那边的 serde 形状：
+/// 大脑**真的**会回的那份 JSON —— 逐字照抄 Rust 那边的 serde 形状：
 ///
 /// - `encephalon/src/api/shadow.rs` 的 `ConversationView`
 ///   `{ id, agent, created_at, updated_at, history[] }`
@@ -78,7 +78,7 @@ void main() {
     Future<http.Response> Function(http.Request) handler, {
     String? apiKey = 'shadow-key-abc',
     // ⚠️ **共用同一个运输层** —— AG-UI 那一路走**另一个** `http.Client`
-    // ⇒ ⇒ 不共用 ⇒ ⇒ 假端脑**看不见** AG-UI 的请求 ⇒ ⇒ 失败长得像成功。
+    // ⇒ ⇒ 不共用 ⇒ ⇒ 假的大脑**看不见** AG-UI 的请求 ⇒ ⇒ 失败长得像成功。
     http.Client? transport,
   }) => EncephalonClient(
     baseUrl: 'http://127.0.0.1:60080',
@@ -86,8 +86,8 @@ void main() {
     client: transport ?? MockClient(handler),
   );
 
-  group('端脑会话契约（真 client + 真 HTTP 传输层）', () {
-    test('列表：端脑那份 JSON 能被解析，且请求带着端脑面的钥匙', () async {
+  group('大脑会话契约（真 client + 真 HTTP 传输层）', () {
+    test('列表：大脑那份 JSON 能被解析，且请求带着大脑面的钥匙', () async {
       final seen = <http.Request>[];
       final client = liveClient((req) async {
         seen.add(req);
@@ -115,13 +115,13 @@ void main() {
       expect(list[0].createdAt.year, 2026);
       expect(list[0].updatedAt.month, 11);
 
-      // 请求打在哪、带没带钥匙 —— 端脑面是 **shadow ∪ admin** 的读门，
+      // 请求打在哪、带没带钥匙 —— 大脑面是 **shadow ∪ admin** 的读门，
       // 没带 `X-Shadow-Key` 就是 401 ⇒ 而 401 在旧 UI 上**长得像「没有会话」**。
       expect(seen.single.url.path, '/shadow/v1/conversations');
       expect(seen.single.headers['X-Shadow-Key'], 'shadow-key-abc');
     });
 
-    test('端脑拒了（401）⇒ 客户端**抛**，不是回一个空列表', () async {
+    test('大脑拒了（401）⇒ 客户端**抛**，不是回一个空列表', () async {
       final client = liveClient(
         (req) async => http.Response(
           jsonEncode({
@@ -138,7 +138,7 @@ void main() {
       );
     });
 
-    test('取单条会话：端脑那份 JSON 也能被解析', () async {
+    test('取单条会话：大脑那份 JSON 也能被解析', () async {
       final client = liveClient(
         (req) async => http.Response(
           jsonEncode(serverConversation('conv-a', 'temporal', _historyA)),
@@ -232,13 +232,13 @@ void main() {
 
       final l10n = l10nOf(tester);
       // ⚠️ 标题以前是**叶区名** ⇒ 同一个叶区的所有会话长得一模一样 ⇒
-      // 现在标题取**用户自己说过的第一句话**（端脑的 history 带着完整轮次 ⇒
+      // 现在标题取**用户自己说过的第一句话**（大脑的 history 带着完整轮次 ⇒
       // 零成本）。
       expect(find.text('第一条问题'), findsOneWidget);
       expect(find.text('另一条会话的问题'), findsOneWidget);
       // 叶区名没丢 —— 它在副标签那行。
       //
-      // ⚠️ 2026-11-26 改口径：副标签此前逐字显示端脑给的机器名，而仓里的
+      // ⚠️ 2026-11-26 改口径：副标签此前逐字显示大脑给的机器名，而仓里的
       // 规矩是「叶区名要走 i18n」（`widgets/models/lobe_labels.dart`）⇒ ⇒
       // 现在显示用户语言里的名字。**不变式没变**：叶区名仍在副标签里。
       expect(
@@ -284,7 +284,7 @@ void main() {
         // **故意不服务** ⇒ ⇒ 客户端退回 legacy ⇒ ⇒ 判据当场红。
         if (req.url.path.endsWith('/ag-ui:stream')) {
           // ⚠️ **AG-UI 的帧**（不是 legacy 的 delta）⇒ ⇒ 真 driver／真
-          // 协议归约**全在** ⇒ ⇒ 只有端脑那一面是假的。
+          // 协议归约**全在** ⇒ ⇒ 只有大脑那一面是假的。
           return http.Response(
             '${aguiText('续上的回复')}${aguiFinished()}',
             200,
@@ -298,7 +298,7 @@ void main() {
         );
       }
 
-      // ⚠️ **同一个运输层** —— AG-UI 那一路也走它 ⇒ ⇒ 假端脑看得见。
+      // ⚠️ **同一个运输层** —— AG-UI 那一路也走它 ⇒ ⇒ 假的大脑看得见。
       final MockClient transport = MockClient(handler);
       final client = liveClient(handler, transport: transport);
 
@@ -310,7 +310,7 @@ void main() {
       final ok = await notifier.switchTo('conv-a');
       expect(ok, isTrue);
 
-      // 拉的是**那条**会话（路径带 id），历史照端脑那份形状装进来。
+      // 拉的是**那条**会话（路径带 id），历史照大脑那份形状装进来。
       expect(requests.single.url.path, '/shadow/v1/conversations/conv-a');
       expect(notifier.state.sessionId, 'conv-a');
       expect(notifier.state.messages.length, 2);
@@ -354,7 +354,7 @@ void main() {
       final notifier = ChatNotifier(MockTtsEngine(), client);
       expect(await notifier.switchTo('conv-a'), isTrue);
 
-      // ⚠️ 端脑把会话的**人设**存成**第一条**轮次（`role=agent` +
+      // ⚠️ 大脑把会话的**人设**存成**第一条**轮次（`role=agent` +
       // `[system] ` 前缀）⇒ 原样画出来 ⇒ 用户看到**自己的配置原文**
       // 被当成大脑发言顶在最上面。
       // 口径与服务端一致：`history_of()` 喂模型时也**只跳人设**。
@@ -499,7 +499,7 @@ void main() {
       expect(notifier.state.activeConversationAgent, 'temporal');
     });
 
-    test('方言层：客户端认得端脑那两个机器前缀', () async {
+    test('方言层：客户端认得大脑那两个机器前缀', () async {
       final client = liveClient((req) async {
         return http.Response(
           jsonEncode(
@@ -556,7 +556,7 @@ void main() {
         systemPromptProvider: () => '你是影',
       );
 
-      // ⚠️ 「新对话」**不**建端脑会话（端脑**没有删会话的端点** ⇒ ⇒
+      // ⚠️ 「新对话」**不**建大脑会话（大脑**没有删会话的端点** ⇒ ⇒
       // 空会话一旦建了就**永久留着、还删不掉** ⇒ ⇒ 客户端不许制造垃圾）
       // ⇒ ⇒ 零请求。
       final ok = await notifier.startNewConversation();
@@ -566,7 +566,7 @@ void main() {
       expect(notifier.state.messages, isEmpty);
 
       // ⇒ ⇒ 第一条消息才建 —— 人设**照旧**随会话创建送过去
-      //（端脑把它记进会话并转发给叶区）。
+      //（大脑把它记进会话并转发给叶区）。
       await notifier.generateResponse('第一句');
       final posts = requests
           .where(
@@ -624,7 +624,7 @@ void main() {
 
       // ⚠️ **摘「等大脑就绪」门**（既有 harness 口径，同
       // conversation_screen_test.dart）—— 渲染 ChatScreen 时 a2ui 链会给
-      // 真 client 装「等大脑就绪」门；假端脑**永远不会**「起来」⇒ 门长开
+      // 真 client 装「等大脑就绪」门；假的大脑**永远不会**「起来」⇒ 门长开
       // ⇒ 路由级 `switchTo` 挂在 `_u()` 的 await 上 ⇒ 请求连假运输层都到不了。
       container.read(encephalonClientProvider).setReadinessGate(null);
 

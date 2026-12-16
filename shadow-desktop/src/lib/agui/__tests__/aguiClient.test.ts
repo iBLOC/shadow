@@ -20,7 +20,7 @@ import {
  */
 
 describe('parseSseDataLines', () => {
-  it('逐帧取 data —— 端脑只发 data(不带 event 名)', () => {
+  it('逐帧取 data —— 大脑只发 data(不带 event 名)', () => {
     const { payloads } = parseSseDataLines('data:{"type":"A"}\n\ndata:{"type":"B"}\n');
     expect(payloads).toEqual(['{"type":"A"}', '{"type":"B"}']);
   });
@@ -98,7 +98,7 @@ describe('reduceAguiEvent', () => {
     expect(s.status).toBe('running');
   });
 
-  it('CUSTOM(端脑的工具结果) ⇒ ⇒ 收进 customs(不许丢) —— lobe 本地工具只走这一条路', () => {
+  it('CUSTOM(大脑的工具结果) ⇒ ⇒ 收进 customs(不许丢) —— lobe 本地工具只走这一条路', () => {
     let s = initialAguiTurnState();
     s = reduceAguiEvent(
       s,
@@ -125,7 +125,7 @@ describe('reduceAguiEvent', () => {
     expect(f.runId).toBe('r-7');
   });
 
-  it('RUN_FINISHED 的 metadata.encephalonState ⇒ ⇒ 端脑自己的状态原样带出', () => {
+  it('RUN_FINISHED 的 metadata.encephalonState ⇒ ⇒ 大脑自己的状态原样带出', () => {
     const s = reduceAguiEvent(
       initialAguiTurnState(),
       parseAguiEvent(
@@ -146,7 +146,7 @@ describe('buildAguiUserContent', () => {
     ]);
   });
 
-  it('**没有**远程 URL 这条入口(端脑不去拉 ⇒ ⇒ 客户端必须内联)', () => {
+  it('**没有**远程 URL 这条入口(大脑不去拉 ⇒ ⇒ 客户端必须内联)', () => {
     const parts = buildAguiUserContent('x', [{ mediaType: 'application/pdf', base64: 'QUJD' }]);
     for (const p of parts) {
       if (p.type === 'text') continue;
@@ -154,7 +154,7 @@ describe('buildAguiUserContent', () => {
     }
   });
 
-  it('音频 ＋ 文档 ⇒ ⇒ part 类型按 MIME 分档(端脑按 type 收)', () => {
+  it('音频 ＋ 文档 ⇒ ⇒ part 类型按 MIME 分档(大脑按 type 收)', () => {
     const parts = buildAguiUserContent('', [
       { mediaType: 'audio/mpeg', base64: 'QQ==' },
       { mediaType: 'application/pdf', base64: 'QQ==' },
@@ -186,7 +186,7 @@ describe('AguiClient.streamTurn', () => {
     } as unknown as Response;
   }
 
-  it('逐事件吐出来 ⇒ ⇒ 请求体逐字是端脑认得的那份形状', async () => {
+  it('逐事件吐出来 ⇒ ⇒ 请求体逐字是大脑认得的那份形状', async () => {
     const calls: { url: string; init: RequestInit }[] = [];
     const fetchImpl = (async (url: string, init: RequestInit) => {
       calls.push({ url, init });
@@ -232,7 +232,7 @@ describe('AguiClient.streamTurn', () => {
     ]);
   });
 
-  it('非 2xx ⇒ 抛且**带上端脑的原话**(用户能看懂自己错在哪)', async () => {
+  it('非 2xx ⇒ 抛且**带上大脑的原话**(用户能看懂自己错在哪)', async () => {
     const fetchImpl = (async () =>
       fakeResponse([], 400, 'the image part points at a remote URL — inline the bytes')) as unknown as typeof fetch;
     const client = new AguiClient({

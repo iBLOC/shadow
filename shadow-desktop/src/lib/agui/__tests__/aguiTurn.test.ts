@@ -87,7 +87,7 @@ describe('runAguiTurn', () => {
     expect(res.toolCalls).toEqual([]);
   });
 
-  it('端脑点了名 ⇒ ⇒ 界面执行 ⇒ ⇒ 结果随**下一次请求**带回去(续答也吐出来)', async () => {
+  it('大脑点了名 ⇒ ⇒ 界面执行 ⇒ ⇒ 结果随**下一次请求**带回去(续答也吐出来)', async () => {
     const { client, calls } = makeClient([
       { chunks: TOOL_ROUND },
       {
@@ -152,7 +152,7 @@ describe('runAguiTurn', () => {
     expect(res.toolCalls).toEqual([{ id: 'tc1', name: 'set_theme', ok: false }]);
   });
 
-  it('RUN_ERROR ⇒ ⇒ 抛且**带上端脑的原话**', async () => {
+  it('RUN_ERROR ⇒ ⇒ 抛且**带上大脑的原话**', async () => {
     const { client } = makeClient([
       {
         chunks: [

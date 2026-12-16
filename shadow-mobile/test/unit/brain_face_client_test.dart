@@ -77,7 +77,7 @@ void main() {
 
       expect(result.source, 'ocr');
       expect(result.text, '认出来的字');
-      // ⚠️ **空 model** ⇒ ⇒ 端脑用「注册表里的第一枚 OCR」。
+      // ⚠️ **空 model** ⇒ ⇒ 大脑用「注册表里的第一枚 OCR」。
       expect(seen['ocrModel'], '');
       expect(seen.containsKey('POST /v1/ocr/recognize'), isTrue);
     });

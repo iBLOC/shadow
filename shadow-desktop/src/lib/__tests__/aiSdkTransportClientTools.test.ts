@@ -49,7 +49,7 @@ describe('AI SDK 路的客户端工具清单', () => {
     };
   }
 
-  it('随消息把**这台设备能跑的客户端工具**发给端脑', async () => {
+  it('随消息把**这台设备能跑的客户端工具**发给大脑', async () => {
     const request = await sendOne('把主题换成靛蓝');
 
     expect(request.text).toBe('把主题换成靛蓝');
@@ -64,7 +64,7 @@ describe('AI SDK 路的客户端工具清单', () => {
     expect(request.tools).toEqual(toOpenAiTools(desktopClientTools));
   });
 
-  it('形状是 OpenAI 的 function 形状（端脑按这个透传给 LLM）', async () => {
+  it('形状是 OpenAI 的 function 形状（大脑按这个透传给 LLM）', async () => {
     const request = await sendOne('把主题换成靛蓝');
 
     for (const tool of request.tools!) {
@@ -73,7 +73,7 @@ describe('AI SDK 路的客户端工具清单', () => {
     }
   });
 
-  it('声明「等结果」—— 端脑才能在同一回合里接着说', async () => {
+  it('声明「等结果」—— 大脑才能在同一回合里接着说', async () => {
     const request = await sendOne('把主题换成靛蓝');
 
     // 不声明的话，大脑不敢等 —— 那一回合就只剩一张沉默的卡片，

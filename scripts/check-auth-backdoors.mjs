@@ -75,7 +75,7 @@ function printHelp() {
     [
       '用法: node scripts/check-auth-backdoors.mjs [选项]',
       '',
-      '  --source <dir>   端脑仓根目录（默认 <repo>/../encephalon）',
+      '  --source <dir>   大脑仓根目录（默认 <repo>/../encephalon）',
       '  --brain <dir>    大脑仓根目录（默认 <repo>/../encephalon）—— 独立大脑服务器在它那儿',
       '  --desktop <dir>  桌面端仓根目录（默认 <repo>/shadow-desktop）',
       '  --mobile <dir>   移动端仓根目录（默认 <repo>/shadow-mobile）',

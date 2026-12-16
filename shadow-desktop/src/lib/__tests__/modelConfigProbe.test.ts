@@ -136,12 +136,12 @@ describe('probeCloudProviders —— 「问不到」与「确认空」必须分�
     await expect(probeCloudProviders()).resolves.toEqual({ known: false, count: 0 });
   });
 
-  it('④ 5xx（端脑坏了）⇒ known:false', async () => {
+  it('④ 5xx（大脑坏了）⇒ known:false', async () => {
     stubFetch([['http://encephalon.test/models/providers', { status: 500 }]]);
     await expect(probeCloudProviders()).resolves.toEqual({ known: false, count: 0 });
   });
 
-  it('⑤ 网络错（端脑没起）⇒ known:false', async () => {
+  it('⑤ 网络错（大脑没起）⇒ known:false', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => {
@@ -161,7 +161,7 @@ describe('probeCloudProviders —— 「问不到」与「确认空」必须分�
     await expect(probeCloudProviders()).resolves.toEqual({ known: false, count: 0 });
   });
 
-  it('⑦ 这一发打的是**端脑面**（不是 neuron 面）', async () => {
+  it('⑦ 这一发打的是**大脑面**（不是 neuron 面）', async () => {
     const fetchMock = stubFetch([['/models/providers', { status: 200, body: [] }]]);
     await probeCloudProviders();
     const urls = fetchMock.mock.calls.map((c) => String(c[0]));
@@ -169,7 +169,7 @@ describe('probeCloudProviders —— 「问不到」与「确认空」必须分�
     expect(urls.some((u) => u.startsWith('http://neuron.test'))).toBe(false);
   });
 
-  it('⑧ 这一发打的是 **client 的地址**（不是 platform 的写死值）—— 否则两发不是同一台端脑', async () => {
+  it('⑧ 这一发打的是 **client 的地址**（不是 platform 的写死值）—— 否则两发不是同一台大脑', async () => {
     // ⚠️⚠️ 这一条钉的是「**同一张面**」的**后半句**：地址。
     // ⇒ ⇒ 「列表」走 `encephalonClient.request()` ⇒ ⇒ 打的是 client 的地址
     // ⇒ ⇒ （用户可在设置里改 ⇒ 持久化 ⇒ 重启后复原）
@@ -273,7 +273,7 @@ describe('probeLocalModels —— 本地那半走大脑那张面', () => {
   });
 });
 
-describe('一张面，一个 base —— 两发必须打同一台端脑', () => {
+describe('一张面，一个 base —— 两发必须打同一台大脑', () => {
   it('① 本地那发与云那发打的是**同一个地址**', async () => {
     // ⚠️⚠️ 这一条钉的是「**一张面**」：两发必须落在同一台大脑 ⇒ ⇒
     // ⇒ ⇒ 用户改了大脑地址时两发一起改 ⇒ ⇒ 不会「一半新、一半旧」。

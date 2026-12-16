@@ -8,7 +8,7 @@ import 'package:shadow_mobile/agui/agui_events.dart';
 import 'package:shadow_mobile/agui/agui_tool_outcome_gate.dart';
 import 'package:shadow_mobile/agui/agui_types.dart';
 
-/// 一次工具调用的一轮（端脑点了名 ⇒ 设备执行 ⇒ 结果随下一次请求带回去）。
+/// 一次工具调用的一轮（大脑点了名 ⇒ 设备执行 ⇒ 结果随下一次请求带回去）。
 const String _toolRound =
     'data:{"type":"TOOL_CALL_START","toolCallId":"tc1","toolCallName":"set_theme"}\n\n'
     'data:{"type":"TOOL_CALL_ARGS","toolCallId":"tc1","delta":"{\\"color\\":\\"indigo\\"}"}\n\n'
@@ -92,7 +92,7 @@ void main() {
       expect(events.first.delta, '你好');
     });
 
-    test('端脑点了名 ⇒ ⇒ 设备跑完 ⇒ ⇒ 结果随**下一次请求**带回去(续轮)', () async {
+    test('大脑点了名 ⇒ ⇒ 设备跑完 ⇒ ⇒ 结果随**下一次请求**带回去(续轮)', () async {
       final List<String> executed = <String>[];
       final _Harness h = _harness(
         <String>[
@@ -173,7 +173,7 @@ void main() {
       expect((last['error'] as String).isNotEmpty, isTrue);
     });
 
-    test('RUN_ERROR ⇒ ⇒ 抛且**带上端脑的原话**', () async {
+    test('RUN_ERROR ⇒ ⇒ 抛且**带上大脑的原话**', () async {
       final _Harness h = _harness(<String>[
         'data:{"type":"RUN_ERROR","message":"设备拒绝了","metadata":{"runId":"r9"}}\n\n',
       ]);

@@ -17,13 +17,13 @@ import 'package:shadow_mobile/utils/failure_kind.dart';
 ///
 /// - 「没配」就是**真的没配**（空），**不许**静默兜底到任何端口；
 /// - 没配时请求**明确报错**（不许拼出相对 URI 变成说不清的连接错误）；
-/// - 两张面（端脑面 / 记忆面）的默认地址**同源**（同一处常量）。
+/// - 两张面（大脑面 / 记忆面）的默认地址**同源**（同一处常量）。
 ///
 /// ⚠️ **桌面端那一刀已在同一分支提交**（3f4f30f7，**未推远端**） —— 移动端这一面已经不假设固定端口了，但
 ///    「桌面端运行时把真实端口报上来」那一条**还没落地** ⇒ ⇒ 在那之前
 ///    跨设备续接只能靠**用户手填** `host:port`。
 void main() {
-  group('端脑面地址：没有「默认端口」', () {
+  group('大脑面地址：没有「默认端口」', () {
     test('两个 client 的默认地址**同源**且都是「未配置」（不是任何端口）', () {
       expect(PrefrontalClient.defaultBaseUrl, unconfiguredEndpoint);
       expect(EncephalonClient.defaultBaseUrl, unconfiguredEndpoint);
@@ -38,7 +38,7 @@ void main() {
       expect(EncephalonClient().baseUrl, isEmpty);
     });
 
-    test('端脑 client 没配地址时：请求**明确报错**（族码归「没配」）', () async {
+    test('大脑 client 没配地址时：请求**明确报错**（族码归「没配」）', () async {
       final client = EncephalonClient();
       Object? caught;
       try {

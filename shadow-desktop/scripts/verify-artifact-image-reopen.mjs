@@ -16,7 +16,7 @@
  *
  * ## 它怎么做（零依赖）
  *
- * · **假端脑**（http）：只答三件事 ——
+ * · **假的大脑**（http）：只答三件事 ——
  *   `GET /.well-known/agent.json`（web 形态的探活 ⇒ 不然页面**根本不渲染**）、
  *   `GET /hippocampus/api/documents/{tenant}/{id}/content`（**字节在这儿**）、
  *   其余一律 404（⇒ 「问不到」≠「没配好」⇒ ⇒ 不会被踢去向导）。
@@ -29,7 +29,7 @@
  *   ❷ **写盘**：点一下侧栏会话（真交互 ⇒ 真写盘）⇒ ⇒ **localStorage 里
  *      不再有 base64**，只剩 `artifactId`。
  *   ❸ **重开**：刷新页面 ⇒ ⇒ 卡片按引用去**资料库**取回字节 ⇒ ⇒
- *      `<img>` 的 src 是 **blob:**、`naturalWidth > 0`，且**假端脑确实收到了
+ *      `<img>` 的 src 是 **blob:**、`naturalWidth > 0`，且**假的大脑确实收到了
  *      那一次取字节**（⇒ 字节真的来自资料库，不是缓存里的 base64）。
  *
  * ## 用法
@@ -112,10 +112,10 @@ function makePng(width, height, rgb) {
   ]);
 }
 
-/* ------------------------------ 假端脑 ------------------------------ */
+/* ------------------------------ 假的大脑 ------------------------------ */
 
 /**
- * **假端脑** —— 只答三件事。
+ * **假的大脑** —— 只答三件事。
  *
  * ⚠️ **探活那一口是必须的** —— 桌面端在 `brainReady` 之前**根本不渲染**
  * ⇒ ⇒ 探活不答 ⇒ ⇒ 页面只有转圈 ⇒ ⇒ 「判不了」长得像「坏了」。
@@ -123,7 +123,7 @@ function makePng(width, height, rgb) {
 function startFakeBrain(pngBytes, negative) {
   const state = { contentHits: 0, healthHits: 0, paths: [] };
   // ⚠️ **CORS 是必须的** —— app 跑在 web 产物的 origin（127.0.0.1:随机口）
-  // ⇒ ⇒ 假端脑在**另一个口** ⇒ ⇒ 跨源 ⇒ ⇒ 不给头浏览器就把请求掐了
+  // ⇒ ⇒ 假的大脑在**另一个口** ⇒ ⇒ 跨源 ⇒ ⇒ 不给头浏览器就把请求掐了
   // ⇒ ⇒ 客户端看到的是「大脑起不来（network_error）」⇒ ⇒ 失败长得像
   // 「后端坏了」⇒ ⇒ 这里把头给足。
   const cors = {
@@ -414,7 +414,7 @@ async function main() {
   const brain = await startFakeBrain(png, negative);
   const web = await startStaticServer(WEB_ROOT);
   const appUrl = `http://127.0.0.1:${web.port}/chat`;
-  console.log('假端脑：127.0.0.1:' + brain.port + ' ｜ web 产物：http://127.0.0.1:' + web.port);
+  console.log('假的大脑：127.0.0.1:' + brain.port + ' ｜ web 产物：http://127.0.0.1:' + web.port);
 
   let browser = null;
   // ⚠️ **不预置** —— 截图路径在 ❺ 才产生（下面 552 行才赋值）⇒ ⇒ 预置一个
@@ -596,10 +596,10 @@ async function main() {
   console.log('');
   console.log('真浏览器级读数：' + (steps.length - failed.length) + '/' + steps.length + (failed.length ? ' ❌' : ' ✅'));
   console.log(JSON.stringify({
-    level: '真浏览器级（Chromium headless ＋ 桌面端 web 产物 ＋ 假端脑）',
+    level: '真浏览器级（Chromium headless ＋ 桌面端 web 产物 ＋ 假的大脑）',
     steps,
     screenshot: shot,
-    caveat: '⚠️ **不是 Tauri 壳**（桌面端客户端是纯 HTTP ⇒ 浏览器就是它的真运行面）｜⚠️ 资料库那一份字节是**假端脑**给的 ⇒ 证明的是**客户端那条链**（按引用取回 ⇒ 画出来），不是海马体那一面',
+    caveat: '⚠️ **不是 Tauri 壳**（桌面端客户端是纯 HTTP ⇒ 浏览器就是它的真运行面）｜⚠️ 资料库那一份字节是**假的大脑**给的 ⇒ 证明的是**客户端那条链**（按引用取回 ⇒ 画出来），不是海马体那一面',
   }, null, 2));
   process.exit(failed.length ? 1 : 0);
 }

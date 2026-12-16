@@ -7,17 +7,17 @@ import 'package:shadow_mobile/services/a2ui/a2ui_agent_service.dart';
 
 import '../support/a2ui_fixture.dart';
 
-/// **界面文案随用户的语言走** —— 端脑在 `Accept-Language` 里挑语言。
+/// **界面文案随用户的语言走** —— 大脑在 `Accept-Language` 里挑语言。
 ///
 /// ## 为什么这条测试承重
 ///
-/// 端脑画的**界面**里那些**字**也是端脑产的（`Tasks (1)` / `任务（1）`）
+/// 大脑画的**界面**里那些**字**也是大脑产的（`Tasks (1)` / `任务（1）`）
 /// ⇒ 那些字得跟用户说的话是同一种语言
 /// ⇒ 客户端必须报出「我要哪种语言」
 /// ⇒ 真相源在服务端（`encephalon/src/a2a/a2ui_i18n.rs`），
 /// 客户端只负责把语言**报出去**。
 ///
-/// ⚠️ **少了这个头不会报错** —— 端脑会**安静地**用英文作答
+/// ⚠️ **少了这个头不会报错** —— 大脑会**安静地**用英文作答
 /// ⇒ 界面上就是中英混排（标题英文、周边界面中文）
 /// ⇒ 这类「失败长得像成功」只能靠断言钉住。
 ///
@@ -30,7 +30,7 @@ void main() {
     // （`TestWidgetsFlutterBinding` 的 `_MockHttpOverrides`）⇒ 必须放开。
     HttpOverrides.global = null;
 
-    // 回放端脑那种 **v1.0** 的 SSE 字节 ⇒ 客户端会真的把它消费掉。
+    // 回放大脑那种 **v1.0** 的 SSE 字节 ⇒ 客户端会真的把它消费掉。
     final sse = conformantTasksSse();
 
     final arrivals = <Completer<void>>[];
@@ -65,7 +65,7 @@ void main() {
     await first.future.timeout(const Duration(seconds: 10));
     // ⚠️ **这一轮的响应真的消费完了** —— 信号是「连接状态回到已连接」
     //    （服务端处理完这一轮就会把它置上）⇒ ⇒ 不拿「列表变了」当信号
-    //    （**空列表** = 「这一轮开始了」，**非空列表** = 「端脑真的画了界面」
+    //    （**空列表** = 「这一轮开始了」，**非空列表** = 「大脑真的画了界面」
     //    —— 两义，见 `a2ui_surface_reset_test.dart`）。
     await _waitUntil(
       () => service.connectionStatus == ConnectionStatus.connected,

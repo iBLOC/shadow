@@ -15,7 +15,7 @@ import 'test_helper.dart';
 ///    **长得一模一样** ⇒ ⇒ 界面写「暂无历史」⇒ ⇒ **失败长得像成功**。
 ///    ⇒ ⇒ 现在失败**往上抛** ⇒ ⇒ 界面那一格**说真话**。
 class _FailingSoulService extends SoulService {
-  // ⚠️ **端脑 client**（2026-12-03 路由归属那一刀）—— 这一族改指端脑了。
+  // ⚠️ **大脑 client**（2026-12-03 路由归属那一刀）—— 这一族改指大脑了。
   _FailingSoulService() : super(client: EncephalonClient());
 
   @override
@@ -52,15 +52,15 @@ MaterialApp _localizedApp(Widget child) {
   );
 }
 
-/// **人格面这一跳现在有族可归了**（2026-12-03 路由归属那一刀）—— 端脑挂载
-/// 这一面以后，失败体是端脑自己的 `{"error":{"code":4040,…}}` ⇒ ⇒ **有数字码**
+/// **人格面这一跳现在有族可归了**（2026-12-03 路由归属那一刀）—— 大脑挂载
+/// 这一面以后，失败体是大脑自己的 `{"error":{"code":4040,…}}` ⇒ ⇒ **有数字码**
 /// ⇒ ⇒ 「这一格没有」在人格面上**说得出来**（以前这一面**归不了族**）。
 class _MissingSoulService extends SoulService {
   _MissingSoulService() : super(client: EncephalonClient());
 
   @override
   Future<String?> getCurrentSoul(String agentId) async {
-    // ⚠️ 端脑那枚 **4040**（＝「这一格没有」）⇒ ⇒ 界面**按族分因**。
+    // ⚠️ 大脑那枚 **4040**（＝「这一格没有」）⇒ ⇒ 界面**按族分因**。
     throw EncephalonException(
       'GET /api/encephalon/soul/test-agent → 404',
       status: 404,
@@ -102,7 +102,7 @@ void main() {
     expect(find.text(l10nOf(tester).soulNoHistory), findsNothing);
   });
 
-  testWidgets('⚠️ 端脑那枚**数字码** ⇒ ⇒ 人格面**按族分因**（有族可归了）', (
+  testWidgets('⚠️ 大脑那枚**数字码** ⇒ ⇒ 人格面**按族分因**（有族可归了）', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(

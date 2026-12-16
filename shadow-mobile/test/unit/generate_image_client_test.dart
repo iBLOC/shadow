@@ -8,7 +8,7 @@ import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 /// `EncephalonClient.generateImage` —— 图片生成门面的**运输那一半**。
 ///
 /// ⚠️ 钉三格：
-/// ① 打的是 `/api/encephalon/images/generations`（端脑门面，不是绕过去
+/// ① 打的是 `/api/encephalon/images/generations`（大脑门面，不是绕过去
 ///    直连供应商 / 直连 neuron 的 `/v1/images/generations`）；
 /// ② **admin 门** ⇒ `X-Admin-Token` 必须真的带上（空串会骗开门的纪律见
 ///    client 的 `_headers`）；
@@ -56,7 +56,7 @@ void main() {
     final client = EncephalonClient(
       baseUrl: 'http://127.0.0.1:60080',
       client: http_testing.MockClient((request) async {
-        // 端脑 `ApiError` 的形状：{ "error": { "code", "message" } }。
+        // 大脑 `ApiError` 的形状：{ "error": { "code", "message" } }。
         return http.Response(
           jsonEncode({
             'error': {

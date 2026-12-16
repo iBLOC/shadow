@@ -1,8 +1,8 @@
 import { expect } from '@wdio/globals';
 import { brainGet } from '../support/brain-api';
 
-describe('Shadow Desktop - 端脑 API', () => {
-  it('应该检查端脑健康状态', async () => {
+describe('Shadow Desktop - 大脑 API', () => {
+  it('应该检查大脑健康状态', async () => {
     // ⚠️ **探的是公开健康面 `/healthz`** —— `/health` 在**读门后** ⇒ ⇒ 403
     //   ⇒ ⇒ 而 403 的响应体是**空的** ⇒ ⇒ 「body 含 neuron」这种断言**永远不成立**
     //   ⇒ ⇒ 真机实测（2026-11-09）：`/healthz` → 200

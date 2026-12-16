@@ -149,7 +149,7 @@
  *
  *   L1 桌面端那条**活体**判据在，**且真的断言了那张任务卡画出来了**
  *      （同行肯定侧）＋ 不许降级成占位
- *   L2 它**真的打真大脑**（AGUI_LIVE_URL ＋ streamTurn）⇒ ⇒ 且**不许**拿
+ *   L2 它**真的打真的大脑**（AGUI_LIVE_URL ＋ streamTurn）⇒ ⇒ 且**不许**拿
  *      假 fetch（fetchImpl）冒充一台活脑
  *   L3 它**默认跳过**（skipIf(!live)）⇒ ⇒ 「大脑没起」不许变成一条红
  *   L4 它**逐字对账**（读仓里那份发布的契约 ＋ toEqual）⇒ ⇒ 真产出的面
@@ -1004,7 +1004,7 @@ export function evaluate(sources) {
   // ⇒ ⇒ 静态闸的职责是「**别把它悄悄降级成夹具级**」。
   if (!desktopLiveJudge) {
     add('L1', 'shadow-desktop/src/lib/agui/__tests__/aguiA2uiLive.test.tsx',
-      '桌面端没有「真大脑 ⇒ 真客户端 ⇒ 真 DOM」那一格的活体判据 ⇒ ⇒ 大脑吐的面与客户端画的面从没在同一个进程里对过账 ⇒ ⇒ 「面静默消失」在真机上会长得像成功');
+      '桌面端没有「真的大脑 ⇒ 真客户端 ⇒ 真 DOM」那一格的活体判据 ⇒ ⇒ 大脑吐的面与客户端画的面从没在同一个进程里对过账 ⇒ ⇒ 「面静默消失」在真机上会长得像成功');
   } else {
     if (!hasPositiveLine(desktopLiveJudge, 'a2ui-task-card', 'toBeTruthy')) {
       add('L1', 'shadow-desktop/src/lib/agui/__tests__/aguiA2uiLive.test.tsx',
@@ -1016,7 +1016,7 @@ export function evaluate(sources) {
     }
   }
 
-  // L2 —— 它**真的打真大脑**（不许拿假 fetch 冒充一台活脑）
+  // L2 —— 它**真的打真的大脑**（不许拿假 fetch 冒充一台活脑）
   if (desktopLiveJudge) {
     if (!hasCodeLine(desktopLiveJudge, 'AGUI_LIVE_URL')) {
       add('L2', 'shadow-desktop/src/lib/agui/__tests__/aguiA2uiLive.test.tsx',
@@ -1326,7 +1326,7 @@ function selfTest() {
       "for await (const ev of client.streamTurn(convId, {",
       "await waitFor(() => expect(screen.getByTestId('a2ui-task-card')).toBeTruthy());",
       "expect(screen.queryByTestId('a2ui-unknown-component')).toBeNull();",
-      "describe.skipIf(!live)('AG-UI 承载的那块面 ⇒ 真端脑 ⇒ 真 DOM', () => {",
+      "describe.skipIf(!live)('AG-UI 承载的那块面 ⇒ 真的大脑 ⇒ 真 DOM', () => {",
       "const contract = JSON.parse(readFileSync(resolve(process.cwd(), 'src/lib/agui/__tests__/fixtures/agui_activity_v1.json'), 'utf8'));",
       "expect(strip(card!)).toEqual(strip(contractCard));",
     ].join(NL),
@@ -1462,14 +1462,14 @@ function selfTest() {
     ['L1', '活体判据删了「任务卡真的画出来了」那一条', mutate(good, (c) => {
       c.desktopLiveJudge = c.desktopLiveJudge.replace("await waitFor(() => expect(screen.getByTestId('a2ui-task-card')).toBeTruthy());", '');
     })],
-    ['L2', '活体判据不读活大脑的地址了（打的不再是活的）', mutate(good, (c) => {
+    ['L2', '活体判据不读活的大脑的地址了（打的不再是活的）', mutate(good, (c) => {
       c.desktopLiveJudge = c.desktopLiveJudge.replace("const LIVE_URL = process.env.AGUI_LIVE_URL;", "const LIVE_URL = 'http://127.0.0.1:1';");
     })],
     ['L2', '活体判据拿假 fetch 冒充一台活脑', mutate(good, (c) => {
       c.desktopLiveJudge = c.desktopLiveJudge.replace("for await (const ev of client.streamTurn(convId, {", 'const fetchImpl = fakeFetch;' + NL + "for await (const ev of client.streamTurn(convId, {");
     })],
     ['L3', '活体判据不默认跳过了（大脑没起就变红 ⇒ 会被加白 ⇒ 那一格就永久死了）', mutate(good, (c) => {
-      c.desktopLiveJudge = c.desktopLiveJudge.replace("describe.skipIf(!live)('AG-UI 承载的那块面 ⇒ 真端脑 ⇒ 真 DOM', () => {", "describe('AG-UI 承载的那块面 ⇒ 真端脑 ⇒ 真 DOM', () => {");
+      c.desktopLiveJudge = c.desktopLiveJudge.replace("describe.skipIf(!live)('AG-UI 承载的那块面 ⇒ 真的大脑 ⇒ 真 DOM', () => {", "describe('AG-UI 承载的那块面 ⇒ 真的大脑 ⇒ 真 DOM', () => {");
     })],
     ['L4', '活体判据不逐字对账那张卡了', mutate(good, (c) => {
       c.desktopLiveJudge = c.desktopLiveJudge.replace('expect(strip(card!)).toEqual(strip(contractCard));', 'expect(strip(card!)).toBeDefined();');

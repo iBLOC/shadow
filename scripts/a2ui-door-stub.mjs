@@ -6,7 +6,7 @@
 // 真机上要验「**失败态说真话**」，最干净的一种失败是 **401**
 // （大脑那道 `require_shadow_key` 门：请求必须带 `X-Shadow-Key`）。
 //
-// ⚠️ **为什么不能用真大脑来造这个 401**：
+// ⚠️ **为什么不能用真的大脑来造这个 401**：
 // 手机上内嵌大脑的那把钥匙，宿主是**同一份**同时递给「大脑」与「客户端」的
 // （`MainActivity.kt:771` 一个 `shadowKey` 值 ⇒ `setShadowApiKey` + 返回给 Dart）
 // ⇒ ⇒ **内嵌大脑在结构上不可能对自家 App 回 401**（那是同一把钥匙）。
@@ -14,7 +14,7 @@
 //    （既有缺口）⇒ App 发出去的请求**不带钥匙** ⇒ 外部大脑回 401。
 //
 // ⇒ 所以本桩扮演的就是「**那台配了钥匙的外部大脑**」：
-//    - 请求带对钥匙 ⇒ 200 + SSE（大脑那句纯文本，形状与真大脑一致）；
+//    - 请求带对钥匙 ⇒ 200 + SSE（大脑那句纯文本，形状与真的大脑一致）；
 //    - 请求不带/带错钥匙 ⇒ **401 且响应体为空**
 //      （与 `encephalon/src/api/shadow_auth.rs` 的中间件一致：
 //       它 `Err(StatusCode::UNAUTHORIZED)` ⇒ axum 给的就是空体 401）。
@@ -49,7 +49,7 @@ const uuid = () =>
     return v.toString(16);
   });
 
-/** 真大脑的 SSE 形状（对照 `fixtures/a2ui/tasks_sse.txt`）。 */
+/** 真的大脑的 SSE 形状（对照 `fixtures/a2ui/tasks_sse.txt`）。 */
 function sseTextReply() {
   const evt = {
     result: {

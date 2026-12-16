@@ -137,7 +137,7 @@ describe('ProvidersPage（模型类型）', () => {
     expect(put).toHaveBeenCalledWith({ 'my-custom-model': null });
   });
 
-  it('写入失败 ⇒ 把端脑原话显示出来（不许静默）', async () => {
+  it('写入失败 ⇒ 把大脑原话显示出来（不许静默）', async () => {
     mockBackend([providerEntry()], {
       putRejects: new Error('encephalon 400: unknown capability word(s): foo'),
     });

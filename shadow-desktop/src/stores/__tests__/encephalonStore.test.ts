@@ -56,7 +56,7 @@ vi.mock('../../lib/platform', () => ({
 // ⚠️ store 模块在 import 时就会读 localStorage —— 必须在 mock 之后 import。
 const { useEncephalonStore } = await import('../encephalonStore');
 
-describe('encephalonStore —— 端脑连接配置', () => {
+describe('encephalonStore —— 大脑连接配置', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // ⚠️ `userConfigured` 是**新加的一格**（2026-12-10 随机端口那一刀）：
@@ -66,7 +66,7 @@ describe('encephalonStore —— 端脑连接配置', () => {
     });
   });
 
-  it('改了端脑地址 ⇒ 立刻同步给 client（不然请求还打老地址）', () => {
+  it('改了大脑地址 ⇒ 立刻同步给 client（不然请求还打老地址）', () => {
     useEncephalonStore.getState().setBaseUrl('http://192.168.1.50:7777');
 
     expect(setBaseUrlSpy).toHaveBeenCalledWith('http://192.168.1.50:7777');
@@ -75,7 +75,7 @@ describe('encephalonStore —— 端脑连接配置', () => {
     );
   });
 
-  it('设了 shadow key ⇒ 同步给 client（不然端脑一开鉴权就全量 401）', () => {
+  it('设了 shadow key ⇒ 同步给 client（不然大脑一开鉴权就全量 401）', () => {
     useEncephalonStore.getState().setApiKey('secret-key');
 
     expect(setApiKeySpy).toHaveBeenCalledWith('secret-key');

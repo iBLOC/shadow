@@ -273,7 +273,7 @@ export function judge(sources) {
 /**
  * 读真实源。
  *
- * ⚠️⚠️ **端脑仓的位置有两种布局，两个都得认**：
+ * ⚠️⚠️ **大脑仓的位置有两种布局，两个都得认**：
  *   ① **本地**：shadow 与 encephalon 是**兄弟**（各自独立仓）；
  *   ② **CI**：shadow 检出在**工作区根**，而兄弟仓被 actions/checkout 检到
  *      **工作区根之内**（checkout 拒绝工作区之外的路径）⇒ ⇒ 那里是
@@ -295,11 +295,11 @@ export function readSources() {
     brainRoot = brainRoots[0];
   } else if (brainRoots.length === 0) {
     problems.push(
-      '端脑仓（encephalon）没找到 ⇒ ⇒ 试过：' + brainCandidates.join(' / ')
+      '大脑仓（encephalon）没找到 ⇒ ⇒ 试过：' + brainCandidates.join(' / ')
     );
   } else {
     problems.push(
-      '端脑仓有**多份**（' + brainRoots.join(' / ') + '）⇒ ⇒ 闸不知道该看哪一份 ⇒ ⇒ 判定不成立'
+      '大脑仓有**多份**（' + brainRoots.join(' / ') + '）⇒ ⇒ 闸不知道该看哪一份 ⇒ ⇒ 判定不成立'
     );
   }
   const files = {

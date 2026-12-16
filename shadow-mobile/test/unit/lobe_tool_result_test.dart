@@ -3,7 +3,7 @@ import 'package:shadow_mobile/agui/lobe_tool_result.dart';
 
 /// 叶区本地工具的**载荷**判据。
 ///
-/// ⚠️ **这一份是跨端契约**：端脑 `agent_loop.rs` 产的形状改了，这里必须跟着改
+/// ⚠️ **这一份是跨端契约**：大脑 `agent_loop.rs` 产的形状改了，这里必须跟着改
 /// ⇒ ⇒ 桌面端 `src/lib/agui/__tests__/lobeToolResult.test.ts` 与这一份
 /// **逐字同口径**（同一个 `ok` 字段、同两句话）。
 void main() {
@@ -57,7 +57,7 @@ void main() {
       expect(r.output, isA<Map<String, dynamic>>());
     });
 
-    test('预览：端脑那族输出信封 ⇒ ⇒ 原文带出来', () {
+    test('预览：大脑那族输出信封 ⇒ ⇒ 原文带出来', () {
       final String? preview = lobeToolResultPreview(<String, dynamic>{
         'content': <dynamic>[
           <String, dynamic>{

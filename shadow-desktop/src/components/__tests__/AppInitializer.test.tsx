@@ -68,7 +68,7 @@ vi.mock('../../lib/encephalonClient', () => ({
 
 // ⚠️ **大脑就绪门要探活**（2026-11-23）。
 //
-// ⚠️⚠️ **不装替身会怎样**：真 store 的 `refreshStatus` 会去**打真大脑**
+// ⚠️⚠️ **不装替身会怎样**：真 store 的 `refreshStatus` 会去**打真的大脑**
 // ⇒ ⇒ 测试环境里那叫「连不上」⇒ ⇒ 门一直挡着 ⇒ ⇒ 下面那些
 // 「配没配好模型」的判据**永远等不到 child** ⇒ ⇒ 全红（而那不是缺陷，
 // 是我没给替身 ⇒ ⇒ **失败长得像实现坏了**）。
@@ -187,7 +187,7 @@ describe('AppInitializer —— 「有没有配好模型」', () => {
     expect(navigateMock).not.toHaveBeenCalledWith('/onboarding', { replace: true });
   });
 
-  it('①b 端脑那几发问不到（fetch 直接抛）⇒ 也是「问不到」⇒ **不**踢', async () => {
+  it('①b 大脑那几发问不到（fetch 直接抛）⇒ 也是「问不到」⇒ **不**踢', async () => {
     replies = [
       ['http://encephalon.test/models/providers', { status: 0, throws: 'network down' }],
       ['http://encephalon.test/v1/models', { status: 404 }],
@@ -221,7 +221,7 @@ describe('AppInitializer —— 「有没有配好模型」', () => {
     expect(navigateMock).not.toHaveBeenCalledWith('/onboarding', { replace: true });
   });
 
-  it('④ 本地模型那一发也打**大脑那张面**（neuron 路由挂在端脑面的根上）', async () => {
+  it('④ 本地模型那一发也打**大脑那张面**（neuron 路由挂在大脑面的根上）', async () => {
     replies = [
       ['http://encephalon.test/models/providers', { status: 401 }],
       ['http://encephalon.test/v1/models', { status: 200, body: { data: [{ available: true }] } }],

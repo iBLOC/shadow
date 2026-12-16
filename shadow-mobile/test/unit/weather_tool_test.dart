@@ -11,7 +11,7 @@ import 'package:shadow_mobile/services/weather/weather_client.dart';
 /// ## 为什么钉它
 ///
 /// 天气是**纯网络数据**：工具在**这台设备上**直连公开数据源（Open-Meteo，
-/// 免 Key、免注册），不走端脑 ⇒ ⇒ 不欠用户任何账号或密钥。
+/// 免 Key、免注册），不走大脑 ⇒ ⇒ 不欠用户任何账号或密钥。
 ///
 /// ⚠️ **两端同一份契约**（工具名 / 参数表 / 结果形状逐字一致）
 /// ⇒ ⇒ 桌面端 shadow-desktop/src/lib/clientTools.ts 同名工具同形。

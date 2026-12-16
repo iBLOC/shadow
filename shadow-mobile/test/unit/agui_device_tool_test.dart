@@ -7,12 +7,12 @@ import 'package:shadow_mobile/services/client_tools/client_tool_registry.dart';
 
 /// AG-UI 那一路的**纯函数层**判据。
 ///
-/// ⚠️ **为什么单独一层**：端脑在 AG-UI 这一路**只负责点名**
+/// ⚠️ **为什么单独一层**：大脑在 AG-UI 这一路**只负责点名**
 /// （工具名 ＋ 参数 JSON）⇒ ⇒ 「这台设备能不能干」「参数对不对」
 /// 「有没有被权限声明骗过」这几格判定**必须有地方住**。
 ///
 /// ⚠️ **失败不许长得像成功**：每一处判不下去都给出**原因**
-/// ⇒ ⇒ 那个原因会作为 AG-UI 的 `error` 字段回传 ⇒ ⇒ 端脑那边
+/// ⇒ ⇒ 那个原因会作为 AG-UI 的 `error` 字段回传 ⇒ ⇒ 大脑那边
 /// 「error 在场 ⇒ 状态就是 failed」⇒ ⇒ 模型能看见失败并改口径。
 void main() {
   ClientToolRegistry registryOf(List<ClientTool> tools) =>

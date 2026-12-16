@@ -8,8 +8,8 @@
 // lobe 配置 PATCH 对齐），零真模型、零新增产品面。
 //
 // ⚠️ **它得会「按语义分诊」**（2026-11-09 真机实测 + CI 产物取证）：
-// 端脑的**意图分类**调用要的是**一个 JSON 对象**，叶区自己回答要的是**散文**
-// ⇒ ⇒ 固定回散文 ⇒ ⇒ 端脑报 `the brain did not return intent JSON`
+// 大脑的**意图分类**调用要的是**一个 JSON 对象**，叶区自己回答要的是**散文**
+// ⇒ ⇒ 固定回散文 ⇒ ⇒ 大脑报 `the brain did not return intent JSON`
 // ⇒ ⇒ 502 ⇒ ⇒ 对话历史恒 0 ⇒ ⇒ Playwright 那一步**从来没跑绿过**。
 // ⇒ ⇒ 分诊逻辑在 `mock-llm-intent.mjs`（单独一个文件 ⇒ 好判、好测）。
 import http from 'node:http';

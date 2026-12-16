@@ -11,7 +11,7 @@ import 'package:shadow_mobile/services/a2ui/shadow_catalog.dart';
 
 import '../support/a2ui_fixture.dart';
 
-/// **跨端契约测试**：端脑产出的 A2UI 组件树，在客户端**真的渲染得出来**。
+/// **跨端契约测试**：大脑产出的 A2UI 组件树，在客户端**真的渲染得出来**。
 ///
 /// ## 为什么要有这个测试
 ///
@@ -33,7 +33,7 @@ import '../support/a2ui_fixture.dart';
 /// `shadow/fixtures/a2ui/tasks_surface.json` —— 放在**跨端仓**里，
 /// 两边读同一份：
 ///
-/// - 端脑侧：`encephalon/tests/a2ui.rs`
+/// - 大脑侧：`encephalon/tests/a2ui.rs`
 ///   （断言它的产出**逐字**等于这份 fixture）
 /// - 客户端侧（本文件）：断言这份 fixture **渲染得出来**
 ///
@@ -56,7 +56,7 @@ void main() {
   testWidgets('共享 fixture ⇒ 真的建得出 surface，TaskCard 也**解析得到**', (
     WidgetTester tester,
   ) async {
-    // ── 1. 契约 fixture（与端脑那份逐字节相同）────────────────────
+    // ── 1. 契约 fixture（与大脑那份逐字节相同）────────────────────
     final contract = _readContractFixture();
     expect(
       contract,
@@ -115,7 +115,7 @@ void main() {
     expect(find.byType(Card), findsOneWidget, reason: 'TaskCard 应该渲染成一张卡片');
 
     // ── **两个目录各归各位** ───────────────────────────────────
-    // ⚠️ **不写死组件 id** —— 端脑改了 id（`task-0` → `task0`）这里也不受影响。
+    // ⚠️ **不写死组件 id** —— 大脑改了 id（`task-0` → `task0`）这里也不受影响。
     final byType = <String, ComponentModel>{
       for (final c in surface.componentsModel.all) c.type: c,
     };
@@ -151,10 +151,10 @@ void main() {
     //    and agent emitters move to the `@` names.`
     //    ⇒ ⇒ **删掉那天**，裸写法**不再被认**。
     //
-    // ⚠️ **本刀已同刀迁移**（2026-12-11）—— 端脑
+    // ⚠️ **本刀已同刀迁移**（2026-12-11）—— 大脑
     //    （`telencephalon/src/a2a/a2ui_v1.rs`）与共享 fixture 现在都写
-    //    **`@catalogId`** ⇒ ⇒ **端脑不再依赖这条回落** ⇒ ⇒ 这一格
-    //    从「端脑形状的断言」变成**纯粹的「上游回落还在不在」的探针**：
+    //    **`@catalogId`** ⇒ ⇒ **大脑不再依赖这条回落** ⇒ ⇒ 这一格
+    //    从「大脑形状的断言」变成**纯粹的「上游回落还在不在」的探针**：
     //    它盯的是**别的**仍在用裸写法的生产者 ⇒ ⇒ 官方删回落那天它会红
     //    ⇒ ⇒ 那一刻的处置＝把**还写裸**的那一处也改成 `@catalogId`。
     //
@@ -176,7 +176,7 @@ void main() {
       isEmpty,
       reason: '裸 `catalogId` 今天必须仍被认 ⇒ ⇒ 若这里红了 ⇒ ⇒ '
           '**官方删掉了 legacy 回落（TODO(#4082)）** ⇒ ⇒ '
-          '**把还写裸的那一处也改成 `@catalogId`**（端脑已改）',
+          '**把还写裸的那一处也改成 `@catalogId`**（大脑已改）',
     );
     final surface = processor.model.getSurface('shadow.tasks');
     expect(surface, isNotNull);
@@ -200,7 +200,7 @@ void main() {
     //    ⇒ **连字符不行**）⇒ ⇒ `task-0` / `agent-0` **不合法**
     //    ⇒ ⇒ 官方 SDK **拒收整条 `createSurface`** ⇒ ⇒ **一个面都不会有**。
     //
-    // ⚠️ **端脑那侧必须用无连字符的 id**（`task0` / `agent0`）。
+    // ⚠️ **大脑那侧必须用无连字符的 id**（`task0` / `agent0`）。
     final processor = newProcessor();
     final errors = <A2uiRendererError>[];
     processor.model.onError.subscribe(errors.add);
@@ -234,7 +234,7 @@ void main() {
     // ⇒ ⇒ 新版 SDK **接受** `@catalogId`，且它**优先于**旧式裸
     //    `catalogId` ⇒ ⇒ 这一格**是**官方推荐的写法。
     //
-    // ⚠️ **本刀已同刀迁移**（2026-12-11）—— 端脑 `a2ui_v1.rs` 与共享
+    // ⚠️ **本刀已同刀迁移**（2026-12-11）—— 大脑 `a2ui_v1.rs` 与共享
     //    fixture 现在都写 **`@catalogId`** ⇒ ⇒ 这一格从「另一种写法也认」
     //    变成**主形状**的断言 ⇒ ⇒ 它与「共享 fixture 渲染得出来」那一格
     //    一起钉住「两端吃的是**同一份字节**」。
@@ -276,7 +276,7 @@ void main() {
     //    `catalogId`（旧）**同时**写在一个组件上 ⇒ ⇒ 官方报
     //    「cannot specify both」⇒ ⇒ **整条消息被拒**（不是被忽略）。
     //
-    // ⚠️ **这一格为什么重要** —— 端脑现在写**裸** `catalogId`，
+    // ⚠️ **这一格为什么重要** —— 大脑现在写**裸** `catalogId`，
     //    官方文档与 `ComponentModel.toJson()` 现在吐**`@catalogId`**
     //    ⇒ ⇒ 将来若有人「顺手改成新写法」而**没删掉旧的**，
     //    两个键会**并存** ⇒ ⇒ 整块面**画不出来**且**报得出来**
@@ -309,7 +309,7 @@ void main() {
   ) async {
     // ⚠️ **旧判据钉的是六个死目录项**（MemoryCard / ProgressStepper /
     //    NotificationToast / ToolCallCard / ConversationBubble /
-    //    QuickActionButton）—— 它们是**死定义**（端脑从不下发，客户端也从不用）
+    //    QuickActionButton）—— 它们是**死定义**（大脑从不下发，客户端也从不用）
     //    ⇒ ⇒ 断言改成钉**真实存在的两个**。
     final catalog = shadowCatalog();
 
@@ -347,7 +347,7 @@ void main() {
   });
 
   test('同一个 surface 重新 createSurface ⇒ 不会开出第二个 surface', () async {
-    // ⚠️ 这是**客户端自己的一个坑**：端脑按视图给**稳定**的 surface id
+    // ⚠️ 这是**客户端自己的一个坑**：大脑按视图给**稳定**的 surface id
     //    （`shadow.tasks`）⇒ 第二次请求同一个视图会**再来一条
     //    `createSurface`** ⇒ 旧 SDK 会再触发一次「surface 建好了」
     //    ⇒ 列表里出现两个一样的界面。
@@ -377,8 +377,8 @@ void main() {
     // ⚠️ **为什么要有这一格** —— 真机那条判据
     //    （`integration_test/a2ui_component_catalog_device_test.dart`）
     //    喂进去的字节是**移动端现拼**的那份（真机上**读不到**仓内文件）
-    //    ⇒ ⇒ 若现拼那份与端脑断言**逐字**相等的跨端仓 fixture 漂了
-    //    ⇒ ⇒ 真机那一格验的就**不是端脑那份形状**了
+    //    ⇒ ⇒ 若现拼那份与大脑断言**逐字**相等的跨端仓 fixture 漂了
+    //    ⇒ ⇒ 真机那一格验的就**不是大脑那份形状**了
     //    ⇒ ⇒ 失败长得像「协议坏了」，真因却是「fixture 漂了」。
     final shared = _readContractFixture();
     expect(shared, hasLength(1), reason: '跨端仓 fixture 是**一条** createSurface');
@@ -386,8 +386,8 @@ void main() {
       _canonicalJson(shared.first),
       _canonicalJson(conformantTasksMessage()),
       reason: '移动端现拼的那份必须与**跨端仓共享 fixture**逐键相等'
-          '（端脑的 Rust 测试断言它的产出逐字等于那份 ⇒ ⇒ 这一格钉的是'
-          '「真机那条验的确实是端脑那份」）',
+          '（大脑的 Rust 测试断言它的产出逐字等于那份 ⇒ ⇒ 这一格钉的是'
+          '「真机那条验的确实是大脑那份」）',
     );
   });
 }

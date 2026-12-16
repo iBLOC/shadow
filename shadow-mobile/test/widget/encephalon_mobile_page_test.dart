@@ -95,7 +95,7 @@ void main() {
         // 设置仓储换成内存版 —— 真库（SQLite）的那次读是**真实文件 I/O**，
         // 在 fake-async 区里永远不会完成 ⇒ 自动启动会一直卡在「启动中」。
         appSettingsRepositoryProvider.overrideWithValue(_FakeAppSettings()),
-        // 端脑 client 换成假的 —— 下发路由不该真发 HTTP。
+        // 大脑 client 换成假的 —— 下发路由不该真发 HTTP。
         encephalonClientProvider.overrideWithValue(_FakeEncephalonClient()),
       ],
       child: const MaterialApp(
@@ -283,7 +283,7 @@ void main() {
   });
 }
 
-/// 假的端脑 client —— 下发路由与供应商目录都是纯本地/覆盖注入的，
+/// 假的大脑 client —— 下发路由与供应商目录都是纯本地/覆盖注入的，
 /// 不该在 widget 测试里真发 HTTP。
 class _FakeEncephalonClient extends EncephalonClient {
   _FakeEncephalonClient()

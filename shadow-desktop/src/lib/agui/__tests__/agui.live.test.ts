@@ -49,7 +49,7 @@ const LIVE_ADMIN = process.env.AGUI_LIVE_ADMIN_TOKEN;
 
 const live = Boolean(LIVE_URL && LIVE_KEY && LIVE_ADMIN);
 
-/** 同一句 prompt ⇒ ⇒ 真大脑那一路的读数可比（也够短，不至于把真模型拖超时）。 */
+/** 同一句 prompt ⇒ ⇒ 真的大脑那一路的读数可比（也够短，不至于把真模型拖超时）。 */
 const PROMPT = '请只回两个字：收到';
 
 function base(): string {
@@ -84,8 +84,8 @@ function runRequest() {
   return { messages: [{ role: 'user' as const, content: buildAguiUserParts(PROMPT) }] };
 }
 
-describe.skipIf(!live)('AG-UI — 对着活的端脑（live）', () => {
-  it('端脑真的在 ag-ui:stream 上吐那 5 帧（客户端协议层吃得下）', async () => {
+describe.skipIf(!live)('AG-UI — 对着活的大脑（live）', () => {
+  it('大脑真的在 ag-ui:stream 上吐那 5 帧（客户端协议层吃得下）', async () => {
     const convId = await createConversation();
     try {
       const client = new AguiClient({
@@ -117,7 +117,7 @@ describe.skipIf(!live)('AG-UI — 对着活的端脑（live）', () => {
     }
   });
 
-  it('**客户端 driver 真的能对着活端脑跑完一轮**（收口事件 ＋ 真模型回话）', async () => {
+  it('**客户端 driver 真的能对着活的大脑跑完一轮**（收口事件 ＋ 真模型回话）', async () => {
     const convId = await createConversation();
     try {
       const client = new AguiClient({
@@ -132,7 +132,7 @@ describe.skipIf(!live)('AG-UI — 对着活的端脑（live）', () => {
         if (ev.kind === 'text') text += ev.delta ?? '';
       }
       // ⚠️ **收口那一格才是承重的**：没有 RUN_FINISHED ⇒ driver 会抛 ⇒ ⇒
-      // 这里能跑到最后 ⇒ ⇒ 真大脑那一路**真的**收口了。
+      // 这里能跑到最后 ⇒ ⇒ 真的大脑那一路**真的**收口了。
       expect(kinds[kinds.length - 1]).toBe('finished');
       expect(kinds.filter((k) => k === 'text').length).toBeGreaterThan(0);
       expect(text.trim().length).toBeGreaterThan(0);

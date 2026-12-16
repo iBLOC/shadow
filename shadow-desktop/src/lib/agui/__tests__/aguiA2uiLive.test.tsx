@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * **AG-UI 那块面 ⇒ 真大脑 ⇒ 真客户端 ⇒ 真 DOM**（活体那一格）。
+ * **AG-UI 那块面 ⇒ 真的大脑 ⇒ 真客户端 ⇒ 真 DOM**（活体那一格）。
  *
  * ## 这一格补的是哪一格
  *
@@ -16,7 +16,7 @@
  *
  * ## 这一格钉的四件事
  *
- * ❶ **真大脑真吐面**（真 HTTP ＋ 真 SSE ＋ **真任务表**）⇒ ⇒ 恰好一条
+ * ❶ **真的大脑真吐面**（真 HTTP ＋ 真 SSE ＋ **真任务表**）⇒ ⇒ 恰好一条
  *    `ACTIVITY_SNAPSHOT`，逐字是官方那五个字段。
  * ❷ **逐字对账** ⇒ ⇒ 真进程产出的**那张卡**与仓里那份**发布的契约**那张卡
  *    一字不差（只许 `id`／`title` 不同 —— 那是活体数据与本次建的探针）。
@@ -167,9 +167,9 @@ async function deleteTask(id: string): Promise<void> {
   }).catch(() => undefined);
 }
 
-describe.skipIf(!live)('AG-UI 承载的那块面 ⇒ 真端脑 ⇒ 真 DOM', () => {
+describe.skipIf(!live)('AG-UI 承载的那块面 ⇒ 真的大脑 ⇒ 真 DOM', () => {
   it(
-    '❶❷❸❹ 真端脑吐的面 ⇒ 真客户端吃下 ⇒ DOM 里那张卡真的画出来',
+    '❶❷❸❹ 真的大脑吐的面 ⇒ 真客户端吃下 ⇒ DOM 里那张卡真的画出来',
     async () => {
       const title = '活体联调探针 ' + Date.now();
       let convId = '';
@@ -214,7 +214,7 @@ describe.skipIf(!live)('AG-UI 承载的那块面 ⇒ 真端脑 ⇒ 真 DOM', () 
         const card = content[0].createSurface.components.find(
           (c) => c.component === 'TaskCard' && c.title === title,
         ) as Record<string, unknown> | undefined;
-        expect(card, '真端脑的任务表里那张卡（' + title + '）没进面').toBeTruthy();
+        expect(card, '真的大脑的任务表里那张卡（' + title + '）没进面').toBeTruthy();
         // ⚠️ **除 `id`／`title` 外一字不差**（id 是这次的位置、title 是活体数据）。
         const strip = (c: Record<string, unknown>) => {
           const { id: _id, title: _title, ...rest } = c;

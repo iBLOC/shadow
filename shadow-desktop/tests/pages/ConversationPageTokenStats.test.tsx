@@ -24,7 +24,7 @@ vi.mock('../../src/lib/encephalonClient', () => {
   };
 });
 
-/** 一份 AG-UI 的 SSE 响应（端脑每帧一行 data）。 */
+/** 一份 AG-UI 的 SSE 响应（大脑每帧一行 data）。 */
 function aguiSse(frames: string[]): Response {
   const encoder = new TextEncoder();
   let i = 0;

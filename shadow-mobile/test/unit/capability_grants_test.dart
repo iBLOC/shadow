@@ -172,9 +172,9 @@ class _FakeTts extends TtsEngine {
       const TtsSpeakResult.spoke();
 }
 
-/// 会发一串事件、并记录「结果回传」的端脑 mock。
+/// 会发一串事件、并记录「结果回传」的大脑 mock。
 ///
-/// ⚠️ **AG-UI 那一路**：端脑走 `ag-ui:stream`（POST ＋ SSE）⇒ ⇒ 这里假的是
+/// ⚠️ **AG-UI 那一路**：大脑走 `ag-ui:stream`（POST ＋ SSE）⇒ ⇒ 这里假的是
 /// **运输层**（[FakeAguiBrain]）⇒ ⇒ driver／协议解析／执行器**全是真的**
 /// ⇒ ⇒ 判据钉的是**生产那一路**。
 class _MockClient extends ToolMockClient {
@@ -182,10 +182,10 @@ class _MockClient extends ToolMockClient {
 
   final List<StreamEvent> events;
 
-  /// 端脑点名工具的那一帧组（**一轮的第一份**）。
+  /// 大脑点名工具的那一帧组（**一轮的第一份**）。
   late final List<String> _toolFrames = aguiFramesFromStreamEvents(events);
 
-  /// AG-UI 那一面的**假端脑**。
+  /// AG-UI 那一面的**假的大脑**。
   ///
   /// ⚠️ **每一轮都重新点名那个工具** —— 因为「每一轮」＝「用户又发了一条」
   /// ⇒ ⇒ 判据要验的是「**这一轮**的工具调用」⇒ ⇒ 「续轮」（请求里**带**
@@ -199,7 +199,7 @@ class _MockClient extends ToolMockClient {
             : _toolFrames,
   );
 
-  /// **legacy 形状**的回传记录（老判据断言「结果回传端脑了」用）。
+  /// **legacy 形状**的回传记录（老判据断言「结果回传大脑了」用）。
   ///
   /// ⚠️ AG-UI 这一路**没有** `/tool-results` 旁路 ⇒ ⇒ 结果随**下一次请求**
   /// 带回去 ⇒ ⇒ 这里那条记录是**把下一次请求里那条 tool 消息**翻译出来的
@@ -383,7 +383,7 @@ void main() {
       final notifier = ChatNotifier(
         _FakeTts(),
         client,
-        // ⚠️ **AG-UI 那一面的运输层** —— 端脑走 `ag-ui:stream`
+        // ⚠️ **AG-UI 那一面的运输层** —— 大脑走 `ag-ui:stream`
         // ⇒ ⇒ 这里假的是**运输层**⇒ ⇒ 真 driver／真协议／真执行器**全在**
         // ⇒ ⇒ 判据钉的是**生产那一路**。
         aguiHttpClient: client.brain,
@@ -406,7 +406,7 @@ void main() {
       await run;
     });
 
-    test('档位=完全访问 ⇒ 直接执行并回传端脑', () async {
+    test('档位=完全访问 ⇒ 直接执行并回传大脑', () async {
       final channel = FakeDeviceDataChannel(
         events: [
           <String, Object?>{'id': '1', 'title': '站会'},
@@ -422,7 +422,7 @@ void main() {
       final notifier = ChatNotifier(
         _FakeTts(),
         client,
-        // ⚠️ **AG-UI 那一面的运输层** —— 端脑走 `ag-ui:stream`
+        // ⚠️ **AG-UI 那一面的运输层** —— 大脑走 `ag-ui:stream`
         // ⇒ ⇒ 这里假的是**运输层**⇒ ⇒ 真 driver／真协议／真执行器**全在**
         // ⇒ ⇒ 判据钉的是**生产那一路**。
         aguiHttpClient: client.brain,
@@ -460,7 +460,7 @@ void main() {
       final notifier = ChatNotifier(
         _FakeTts(),
         client,
-        // ⚠️ **AG-UI 那一面的运输层** —— 端脑走 `ag-ui:stream`
+        // ⚠️ **AG-UI 那一面的运输层** —— 大脑走 `ag-ui:stream`
         // ⇒ ⇒ 这里假的是**运输层**⇒ ⇒ 真 driver／真协议／真执行器**全在**
         // ⇒ ⇒ 判据钉的是**生产那一路**。
         aguiHttpClient: client.brain,
@@ -496,7 +496,7 @@ void main() {
       final notifier = ChatNotifier(
         _FakeTts(),
         client,
-        // ⚠️ **AG-UI 那一面的运输层** —— 端脑走 `ag-ui:stream`
+        // ⚠️ **AG-UI 那一面的运输层** —— 大脑走 `ag-ui:stream`
         // ⇒ ⇒ 这里假的是**运输层**⇒ ⇒ 真 driver／真协议／真执行器**全在**
         // ⇒ ⇒ 判据钉的是**生产那一路**。
         aguiHttpClient: client.brain,
@@ -524,7 +524,7 @@ void main() {
       final notifier = ChatNotifier(
         _FakeTts(),
         client,
-        // ⚠️ **AG-UI 那一面的运输层** —— 端脑走 `ag-ui:stream`
+        // ⚠️ **AG-UI 那一面的运输层** —— 大脑走 `ag-ui:stream`
         // ⇒ ⇒ 这里假的是**运输层**⇒ ⇒ 真 driver／真协议／真执行器**全在**
         // ⇒ ⇒ 判据钉的是**生产那一路**。
         aguiHttpClient: client.brain,
@@ -664,7 +664,7 @@ void main() {
       expect(names, contains('set_theme'));
     });
 
-    test('端脑点名调一个「已关闭」的工具 ⇒ 明确失败 + 回传 + **没碰数据源**', () async {
+    test('大脑点名调一个「已关闭」的工具 ⇒ 明确失败 + 回传 + **没碰数据源**', () async {
       final channel = FakeDeviceDataChannel(
         events: [
           <String, Object?>{'id': '1', 'title': '站会'},
@@ -680,7 +680,7 @@ void main() {
       final notifier = ChatNotifier(
         _FakeTts(),
         client,
-        // ⚠️ **AG-UI 那一面的运输层** —— 端脑走 `ag-ui:stream`
+        // ⚠️ **AG-UI 那一面的运输层** —— 大脑走 `ag-ui:stream`
         // ⇒ ⇒ 这里假的是**运输层**⇒ ⇒ 真 driver／真协议／真执行器**全在**
         // ⇒ ⇒ 判据钉的是**生产那一路**。
         aguiHttpClient: client.brain,
@@ -722,7 +722,7 @@ void main() {
       final notifier = ChatNotifier(
         _FakeTts(),
         client,
-        // ⚠️ **AG-UI 那一面的运输层** —— 端脑走 `ag-ui:stream`
+        // ⚠️ **AG-UI 那一面的运输层** —— 大脑走 `ag-ui:stream`
         // ⇒ ⇒ 这里假的是**运输层**⇒ ⇒ 真 driver／真协议／真执行器**全在**
         // ⇒ ⇒ 判据钉的是**生产那一路**。
         aguiHttpClient: client.brain,
@@ -856,7 +856,7 @@ void main() {
       final notifier = ChatNotifier(
         _FakeTts(),
         client,
-        // ⚠️ **AG-UI 那一面的运输层** —— 端脑走 `ag-ui:stream`
+        // ⚠️ **AG-UI 那一面的运输层** —— 大脑走 `ag-ui:stream`
         // ⇒ ⇒ 这里假的是**运输层**⇒ ⇒ 真 driver／真协议／真执行器**全在**
         // ⇒ ⇒ 判据钉的是**生产那一路**。
         aguiHttpClient: client.brain,
@@ -894,7 +894,7 @@ void main() {
       final notifier = ChatNotifier(
         _FakeTts(),
         client,
-        // ⚠️ **AG-UI 那一面的运输层** —— 端脑走 `ag-ui:stream`
+        // ⚠️ **AG-UI 那一面的运输层** —— 大脑走 `ag-ui:stream`
         // ⇒ ⇒ 这里假的是**运输层**⇒ ⇒ 真 driver／真协议／真执行器**全在**
         // ⇒ ⇒ 判据钉的是**生产那一路**。
         aguiHttpClient: client.brain,
@@ -989,7 +989,7 @@ void main() {
       final notifier = ChatNotifier(
         _FakeTts(),
         client,
-        // ⚠️ **AG-UI 那一面的运输层** —— 端脑走 `ag-ui:stream`
+        // ⚠️ **AG-UI 那一面的运输层** —— 大脑走 `ag-ui:stream`
         // ⇒ ⇒ 这里假的是**运输层**⇒ ⇒ 真 driver／真协议／真执行器**全在**
         // ⇒ ⇒ 判据钉的是**生产那一路**。
         aguiHttpClient: client.brain,
@@ -1021,7 +1021,7 @@ void main() {
       final notifier = ChatNotifier(
         _FakeTts(),
         client,
-        // ⚠️ **AG-UI 那一面的运输层** —— 端脑走 `ag-ui:stream`
+        // ⚠️ **AG-UI 那一面的运输层** —— 大脑走 `ag-ui:stream`
         // ⇒ ⇒ 这里假的是**运输层**⇒ ⇒ 真 driver／真协议／真执行器**全在**
         // ⇒ ⇒ 判据钉的是**生产那一路**。
         aguiHttpClient: client.brain,
@@ -1036,7 +1036,7 @@ void main() {
       expect(call!.status, ToolCallStatus.failed);
       // ⚠️ 越权的声明 ⇒ ⇒ **一个字节都不许读**。
       expect(channel.calendarReads, 0);
-      // ⚠️ 失败要**回传端脑** ⇒ ⇒ 模型能学到下次改对。
+      // ⚠️ 失败要**回传大脑** ⇒ ⇒ 模型能学到下次改对。
       expect(client.reports, hasLength(1));
       expect(client.reports.single['ok'], isFalse);
       // ⚠️ 失败**带 error** ⇒ ⇒ 声明与要求都写在那句原因里（见上面那一格）。
@@ -1058,7 +1058,7 @@ void main() {
       final notifier = ChatNotifier(
         _FakeTts(),
         client,
-        // ⚠️ **AG-UI 那一面的运输层** —— 端脑走 `ag-ui:stream`
+        // ⚠️ **AG-UI 那一面的运输层** —— 大脑走 `ag-ui:stream`
         // ⇒ ⇒ 这里假的是**运输层**⇒ ⇒ 真 driver／真协议／真执行器**全在**
         // ⇒ ⇒ 判据钉的是**生产那一路**。
         aguiHttpClient: client.brain,

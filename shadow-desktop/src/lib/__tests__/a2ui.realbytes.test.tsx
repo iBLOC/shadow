@@ -14,7 +14,7 @@ import {
 import { A2uiToolSurface } from '../../components/chat/A2uiToolSurface';
 
 /**
- * **真大脑的字节** —— 这份 fixture **不是手写的**。
+ * **真的大脑的字节** —— 这份 fixture **不是手写的**。
  *
  * ## 它从哪儿来
  *
@@ -53,7 +53,7 @@ function eventsOf(name: string): unknown[] {
   return out;
 }
 
-describe('真端脑的字节（活端脑打下来的，不是手写的）', () => {
+describe('真的大脑的字节（活的大脑打下来的，不是手写的）', () => {
   const emptyEvents = eventsOf('tasks_sse_empty.txt');
 
   it('信封与 parts 形状 ⇒ 与另一份 fixture **逐字同形**', () => {

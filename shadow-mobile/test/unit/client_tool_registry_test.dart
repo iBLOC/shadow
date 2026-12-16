@@ -6,14 +6,14 @@ import 'package:shadow_mobile/services/client_tools/client_tool_registry.dart';
 /// 客户端工具注册表 —— **纯逻辑**那几块。
 ///
 /// 这批代码（注册表 + 参数解析 + 颜色解析）没有 UI 依赖 ⇒ 可以直接
-/// 单元测试，不用起 App、不用连端脑。
+/// 单元测试，不用起 App、不用连大脑。
 ///
 /// ⚠️ 测这几块的理由不是「覆盖率」，是**认错的后果太具体**：
 /// - 参数形态认错 ⇒ 「把主题换成靛蓝」退化成「换成默认色」，**看不出哪里错了**；
 /// - 颜色名乱猜 ⇒ 用户看到的主题色和模型说的完全不是一回事，而模型以为自己成功了。
 void main() {
   group('parseToolArgs', () {
-    test('字符串（JSON 文本）—— 端脑 `ToolCall.args` 的线上形态', () {
+    test('字符串（JSON 文本）—— 大脑 `ToolCall.args` 的线上形态', () {
       final args = parseToolArgs('{"color":"#71717A"}');
       expect(args['color'], '#71717A');
     });
@@ -196,7 +196,7 @@ void main() {
     test('参数认不出来 ⇒ **明确失败**，不默默什么也不做', () async {
       final registry = registryWith();
 
-      // ⚠️ 抛异常 = 执行失败 ⇒ 错误会回传给端脑，模型知道自己这条路走不通，
+      // ⚠️ 抛异常 = 执行失败 ⇒ 错误会回传给大脑，模型知道自己这条路走不通，
       // 而不是卡在等结果上。
       expect(
         () => registry.lookup('set_theme')!.execute({'nope': 1}),

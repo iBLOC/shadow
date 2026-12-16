@@ -10,11 +10,11 @@ import 'package:shadow_mobile/services/a2ui/shadow_key_sse_transport.dart';
 
 import '../support/a2ui_fixture.dart';
 
-/// **端脑面的钥匙**真的被 A2UI 请求带出去了吗？
+/// **大脑面的钥匙**真的被 A2UI 请求带出去了吗？
 ///
 /// ## 为什么这条测试承重
 ///
-/// 端脑的 `/a2a` 现在**要钥匙**（`encephalon/src/api/a2ui_gateway.rs`
+/// 大脑的 `/a2a` 现在**要钥匙**（`encephalon/src/api/a2ui_gateway.rs`
 /// —— 它会把任务标题、agent 名字渲染成界面吐出来 ⇒ 是数据面）。
 /// 而官方 A2UI SDK **没有**传输层（只有协议栈）⇒ ⇒ 这一层归我们自己
 /// （`services/a2ui/shadow_key_sse_transport.dart`）。
@@ -29,7 +29,7 @@ import '../support/a2ui_fixture.dart';
 /// ## 这条测试还钉住「钥匙是请求时现读」
 ///
 /// 真实时序是「**地址先到、钥匙后到**」：嵌入式大脑起来 ⇒ 状态里有了
-/// `agentPort` ⇒ A2UI 的地址确定了；宿主才把钥匙交给端脑 client。
+/// `agentPort` ⇒ A2UI 的地址确定了；宿主才把钥匙交给大脑 client。
 ///
 /// 若在**构造时**把钥匙焊死 ⇒ 有一个窗口「指着新地址、却还没带钥匙」
 /// ⇒ 请求 401 ⇒ 而 **401 比 connection refused 难查得多**。
@@ -66,7 +66,7 @@ void main() {
     // ❌ 空钥匙 ⇒ **不带**这个头（空串与「没这个头」在门那边等价）。
     expect(sent.single.headers.containsKey('x-shadow-key'), isFalse);
     expect(sent.single.headers.containsKey('x-admin-token'), isFalse);
-    // ✅ 协议常量头（**v1.0**）不能少 —— 少了端脑会回旧形状。
+    // ✅ 协议常量头（**v1.0**）不能少 —— 少了大脑会回旧形状。
     expect(
       sent.single.headers['x-a2a-extensions'],
       'https://a2ui.org/a2a-extension/a2ui/v1.0',
@@ -91,12 +91,12 @@ void main() {
     live2.close();
   });
 
-  test('A2UI 请求带上端脑面的钥匙，且钥匙是「请求时现读」', () async {
+  test('A2UI 请求带上大脑面的钥匙，且钥匙是「请求时现读」', () async {
     // ⚠️ 测试框架默认把**所有** HTTP 请求打成 400
     // （`TestWidgetsFlutterBinding` 的 `_MockHttpOverrides`）⇒ 必须放开。
     HttpOverrides.global = null;
 
-    // 回放端脑那种 **v1.0** 的 SSE 字节 ⇒ 客户端会真的把它消费掉
+    // 回放大脑那种 **v1.0** 的 SSE 字节 ⇒ 客户端会真的把它消费掉
     // （消费完才有「这一轮结束了」这个信号 ⇒ 可以确定地等到
     // 「请求已经结束」，dispose 才不会踩到还在飞的流）。
     final sse = conformantTasksSse();
@@ -153,7 +153,7 @@ void main() {
     expect(
       seenShadowKeys[0],
       isNull,
-      reason: '没有钥匙时不该带这个头（端脑在开发模式下也放行）',
+      reason: '没有钥匙时不该带这个头（大脑在开发模式下也放行）',
     );
     expect(
       seenShadowKeys[1],

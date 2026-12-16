@@ -12,7 +12,7 @@ import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 import 'agui_fakes.dart';
 
-/// 端脑 client 的 mock —— 对话走**端脑方言**
+/// 大脑 client 的 mock —— 对话走**大脑方言**
 /// （`/shadow/v1/conversations`），与桌面端同一条链路。
 ///
 /// 之前的 mock 是「前额叶方言」（`/api/sessions` + `/hippocampus/...`），
@@ -21,10 +21,10 @@ class MockEncephalonClient extends EncephalonClient {
   bool shouldSucceed = true;
   String mockResponse = '这是一条测试回复';
 
-  /// 建了几次会话 —— 用来断言「附件被拒时**根本没到端脑**」。
+  /// 建了几次会话 —— 用来断言「附件被拒时**根本没到大脑**」。
   int createConversationCalls = 0;
 
-  /// AG-UI 那一面的**假端脑**。
+  /// AG-UI 那一面的**假的大脑**。
   ///
   /// ⚠️ **只假运输层** —— driver／SSE 解析／协议归约／provider 的执行器
   /// **全都是真的** ⇒ ⇒ 判据钉的是**生产那一路**（与桌面端 `fetchImpl`
@@ -94,10 +94,10 @@ class MockTtsEngine extends TtsEngine {
 }
 
 void main() {
-  /// 造一个只连端脑的容器。
+  /// 造一个只连大脑的容器。
   ///
   /// 移动端本地 LiteRT 已下线 ⇒ `ChatNotifier` 现在**只有两个依赖**
-  /// （TTS + 端脑 client），没有 `skipInit` / `litertReady` 这两个参数了。
+  /// （TTS + 大脑 client），没有 `skipInit` / `litertReady` 这两个参数了。
   ProviderContainer makeContainer(
     MockTtsEngine tts,
     MockEncephalonClient client,
@@ -170,12 +170,12 @@ void main() {
       expect(mockTts.lastReportSkip, isFalse);
     });
 
-    test('端脑不可达时直接报错（不再有本地兜底）', () async {
-      // 以前这里是「端脑失败 → 回退本地引擎 → 本地也失败 → 报错」，
+    test('大脑不可达时直接报错（不再有本地兜底）', () async {
+      // 以前这里是「大脑失败 → 回退本地引擎 → 本地也失败 → 报错」，
       // 而本地引擎**从来没起来过**（`_getModelPath()` 给的是文件路径，
       // Kotlin 那边要的是目录）⇒ 静默回退只是把失败藏起来。
       //
-      // 现在端脑不通就是不通，错误**直接**抛给用户。
+      // 现在大脑不通就是不通，错误**直接**抛给用户。
       mockClient.shouldSucceed = false;
 
       await container.read(chatProvider.notifier).generateResponse('测试');
@@ -186,11 +186,11 @@ void main() {
       expect(state.messages[1].role, equals(ChatRole.system));
       expect(state.errorMessage, isNotNull);
       expect(state.isLoading, isFalse);
-      // 端脑答的不能再有本地兜底的第二次机会。
+      // 大脑答的不能再有本地兜底的第二次机会。
       expect(mockClient.brain.roundCount, 0);
     });
 
-    test('端脑返回空内容时视为失败', () async {
+    test('大脑返回空内容时视为失败', () async {
       mockClient.mockResponse = '';
 
       await container.read(chatProvider.notifier).generateResponse('测试');
@@ -200,7 +200,7 @@ void main() {
       expect(state.messages.last.role, equals(ChatRole.system));
     });
 
-    test('reset 清空消息并丢掉端脑会话 id', () async {
+    test('reset 清空消息并丢掉大脑会话 id', () async {
       await container.read(chatProvider.notifier).generateResponse('你好');
       expect(container.read(chatProvider).sessionId, isNotNull);
 
@@ -224,13 +224,13 @@ void main() {
       container = makeContainer(mockTts, mockClient);
     });
 
-    test('带图片 → 真的发到端脑，请求体里带着那张图', () async {
+    test('带图片 → 真的发到大脑，请求体里带着那张图', () async {
       // ⚠️ **这一格的口径变过两次**（2026-11-16）。
       //
-      // 第一次：「带图片 ⇒ 明确报错，且根本没到端脑」⇒ ⇒ 钉的是「端脑链路
+      // 第一次：「带图片 ⇒ 明确报错，且根本没到大脑」⇒ ⇒ 钉的是「大脑链路
       // 只处理纯文本」⇒ ⇒ 而那句话**现在是假的**（图片已经能发了）⇒ ⇒
       // 同一个意图（「不许静默丢附件」）**换一条更狠的钉法**：以前「没到
-      // 端脑」就能证明「没丢」（因为压根没发）⇒ ⇒ 现在图**真的发了** ⇒ ⇒
+      // 大脑」就能证明「没丢」（因为压根没发）⇒ ⇒ 现在图**真的发了** ⇒ ⇒
       // 「没丢」必须由**请求体里那张图**来证明。
       final dir = await Directory.systemTemp.createTemp('shadow-img-');
       addTearDown(() => dir.delete(recursive: true));
@@ -252,14 +252,14 @@ void main() {
       expect(state.errorMessage, isNull);
       // 图**真的**发出去了。
       expect(mockClient.brain.roundCount, 1);
-      // ⚠️ **这里抓到的就是「真正发出去的那个形状」** —— 假端脑是从**请求体
+      // ⚠️ **这里抓到的就是「真正发出去的那个形状」** —— 假的大脑是从**请求体
       // 的字节**里解出来的 ⇒ ⇒ 比 legacy 那个「请求对象」还靠下一层
       // ⇒ ⇒ 变异掉 `toJson`／附件映射**当场红**。
       final request = mockClient.brain.requests.single;
       final parts = aguiAttachmentParts(request);
       expect(parts, hasLength(1), reason: 'the request must carry the image');
       // ⚠️ **键名是接缝**：AG-UI 用 **mimeType**（驼峰），不是 legacy 的
-      // media_type ⇒ ⇒ 照抄键名 ⇒ ⇒ 端脑按错类型处理（把 PDF 当纯文本
+      // media_type ⇒ ⇒ 照抄键名 ⇒ ⇒ 大脑按错类型处理（把 PDF 当纯文本
       // 解 ⇒ ⇒ 乱码）⇒ ⇒ **失败长得像成功**。
       expect(aguiAttachmentMimeType(request), 'image/jpeg');
       final source = parts.first['source'] as Map<String, dynamic>;
@@ -340,7 +340,7 @@ void main() {
       // ⚠️ 文件名同样丢了（见上面那一格）⇒ ⇒ 这里只钉 MIME。
     });
 
-    test('**这一档还没接**（视频）→ 明确报错说清原因，且根本没到端脑', () async {
+    test('**这一档还没接**（视频）→ 明确报错说清原因，且根本没到大脑', () async {
       final dir = await Directory.systemTemp.createTemp('shadow-vid-');
       addTearDown(() => dir.delete(recursive: true));
       final file = File('${dir.path}/v.mp4');
@@ -369,10 +369,10 @@ void main() {
       expect(state.messages, isEmpty);
     });
 
-    test('格式不认识 → 明确报错，且根本没到端脑', () async {
+    test('格式不认识 → 明确报错，且根本没到大脑', () async {
       final dir = await Directory.systemTemp.createTemp('shadow-img-');
       addTearDown(() => dir.delete(recursive: true));
-      // ⚠️ 扩展名不在那张表里 ⇒ ⇒ 端脑那边没有「认这个格式」的办法
+      // ⚠️ 扩展名不在那张表里 ⇒ ⇒ 大脑那边没有「认这个格式」的办法
       // ⇒ ⇒ 必须在**发出去之前**就说清楚 ⇒ ⇒ 绝不许把一段未知字节
       // 假装成能发的东西发出去。
       final file = File('${dir.path}/IMG_1.heic');
@@ -398,7 +398,7 @@ void main() {
       expect(state.messages, isEmpty);
     });
 
-    test('附件读不出 → 明确报错，且根本没到端脑', () async {
+    test('附件读不出 → 明确报错，且根本没到大脑', () async {
       final attachment = MultimodalInput(
         type: MultimodalInputType.image,
         data: File('/definitely/not/here/IMG_1.jpg'),
@@ -419,7 +419,7 @@ void main() {
 
     test('带**相机照片** → 现在也能真发（它就是一张图片）', () async {
       // ⚠️ **这一格的口径也变了**：以前「带相机照片 ⇒ 明确报错」⇒ ⇒ 钉的
-      // 是「端脑只处理纯文本」⇒ ⇒ 现在图片能发了 ⇒ ⇒ **相机照片当然也能
+      // 是「大脑只处理纯文本」⇒ ⇒ 现在图片能发了 ⇒ ⇒ **相机照片当然也能
       // 发**（它落进同一个 image 档）⇒ ⇒ 判据不改就会红，而它红的原因不是
       // 代码坏了，是**它钉的那个世界变了**。
       final dir = await Directory.systemTemp.createTemp('shadow-cam-');
@@ -444,7 +444,7 @@ void main() {
           'image/jpeg');
     });
 
-    test('附件数超了 → 明确报错，且根本没到端脑', () async {
+    test('附件数超了 → 明确报错，且根本没到大脑', () async {
       final dir = await Directory.systemTemp.createTemp('shadow-many-');
       addTearDown(() => dir.delete(recursive: true));
       final file = File('${dir.path}/IMG_1.jpg');
@@ -472,7 +472,7 @@ void main() {
       expect(mockClient.brain.roundCount, 0);
     });
 
-    test('带音频字节（不是文件）→ 明确报错，且根本没到端脑', () async {
+    test('带音频字节（不是文件）→ 明确报错，且根本没到大脑', () async {
       // ⚠️ 这一格**不是**「音频不支持」⇒ ⇒ **wav/mp3 现在能发**⇒ ⇒ 这里
       // 报错的原因是**它不是一个文件**（data 是裸字节，不是路径）⇒ ⇒
       // 理由变了，判据要跟着变。
@@ -494,7 +494,7 @@ void main() {
       expect(mockClient.brain.roundCount, 0);
     });
 
-    test('没有附件时照常走端脑', () async {
+    test('没有附件时照常走大脑', () async {
       await container
           .read(chatProvider.notifier)
           .generateResponseWithAttachments('你好', const []);
@@ -632,7 +632,7 @@ void main() {
     });
   });
 
-  group('ChatNotifier 端脑链路（改嵌大脑）', () {
+  group('ChatNotifier 大脑链路（改嵌大脑）', () {
     late MockEncephalonClient mockClient;
     late ProviderContainer container;
 
@@ -641,11 +641,11 @@ void main() {
       container = makeContainer(MockTtsEngine(), mockClient);
     });
 
-    test('对话走端脑的 shadow 会话', () async {
+    test('对话走大脑的 shadow 会话', () async {
       await container.read(chatProvider.notifier).generateResponse('你好');
 
       final state = container.read(chatProvider);
-      // 会话 id 来自端脑（/shadow/v1/conversations），不是本地生成的。
+      // 会话 id 来自大脑（/shadow/v1/conversations），不是本地生成的。
       expect(state.sessionId, equals('test-conversation-123'));
       expect(state.messages.length, equals(2));
       expect(state.messages[1].content, equals('这是一条测试回复'));

@@ -278,7 +278,7 @@ void _migrationTests() {
 void _followDefaultTests() {
   testWidgets('本地档留空 ⇒ 目标是「跟随默认」（空 uri），不是把默认根写死',
       (tester) async {
-    // ⚠️ **空 uri ＝「跟随默认」**（端脑的语义：搬到默认根去搬、配置写回空
+    // ⚠️ **空 uri ＝「跟随默认」**（大脑的语义：搬到默认根去搬、配置写回空
     // ⇒ 之后宿主默认变了它跟着变）。写成绝对路径 ⇒ 「默认」就退化成「当时
     // 那次的路径」⇒ 默认位置变成只能看、不能选回去的东西。
     final client = _FakeClient(section: {

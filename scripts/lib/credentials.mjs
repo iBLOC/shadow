@@ -1783,9 +1783,9 @@ export function scanRustHost(sources, entries) {
         const pattern = rustPathPattern(pathArg);
         const attachText = helper.attaches.map((a) => a.via).join(',') || '无';
         if (p.ranges.some(([a, b]) => m.index >= a && m.index <= b)) {
-          // ⚠️ 测试区里的调用点**不在分母**（它们打的是假大脑），
+          // ⚠️ 测试区里的调用点**不在分母**（它们打的是假的大脑），
           // 但照实记录 —— 「分母 17」这个数要有出处。
-          test.push({ rel: p.rel, line, route: helper.chain.method + ' ' + (pattern || '(路径认不出)'), via: attachText, why: '测试区（假大脑）⇒ 不在分母' });
+          test.push({ rel: p.rel, line, route: helper.chain.method + ' ' + (pattern || '(路径认不出)'), via: attachText, why: '测试区（假的大脑）⇒ 不在分母' });
           continue;
         }
         // ⚠️ **先归面，再判门**：权威门表里有 `/v1/* * auto` 这样的行，
@@ -1835,7 +1835,7 @@ export function scanRustHost(sources, entries) {
       const line = p.lineOf(fn.start);
       const attachText = attaches.map((a) => a.via).join(',') || '无';
       if (p.ranges.some(([a, b]) => fn.start >= a && fn.start <= b)) {
-        test.push({ rel: p.rel, line, route: chain.method + ' ' + (pattern || '?'), via: attachText, why: '测试区（假大脑）⇒ 不在分母' });
+        test.push({ rel: p.rel, line, route: chain.method + ' ' + (pattern || '?'), via: attachText, why: '测试区（假的大脑）⇒ 不在分母' });
         continue;
       }
       const face = rustBaseFace(urlExpr);

@@ -300,7 +300,7 @@ async function selectOf(lobe: string, tierLabel: string): Promise<HTMLSelectElem
 }
 
 describe('LobeModelMatrixCard（叶区 × 类型）', () => {
-  it('行 = 端脑槽位表声明的档；「跟随全局」显示全局那一档的当前值', async () => {
+  it('行 = 大脑槽位表声明的档；「跟随全局」显示全局那一档的当前值', async () => {
     mockBackend();
     render(<LobeModelMatrixCard />);
 
@@ -499,7 +499,7 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
     expect(setLobe.mock.calls[1][0].lobe_models).toEqual({});
   });
 
-  it('⚠️ 老端脑没 per_lobe_capable ⇒ 退回旧口径（engine_resolved），不许自己造名单', async () => {
+  it('⚠️ 老大脑没 per_lobe_capable ⇒ 退回旧口径（engine_resolved），不许自己造名单', async () => {
     const legacy: CapabilityDefaultsView = {
       capabilities: capsView.capabilities,
       engine_resolved: ['asr', 'tts', 'image_gen'],
@@ -513,7 +513,7 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
     expect([...asrSel.options].map((o) => o.value)).toContain('whisper-model');
   });
 
-  it('⚠️ 海马体那两格：端脑逐格声明「空着 ⇒ 用全局那一枚」⇒ 界面照说', async () => {
+  it('⚠️ 海马体那两格：大脑逐格声明「空着 ⇒ 用全局那一枚」⇒ 界面照说', async () => {
     mockBackend({
       defaults: {
         defaults: { asr: 'global-asr', embedding: 'bge-m3-global' },
@@ -550,7 +550,7 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
     );
   });
 
-  it('⚠️ 端脑说这一档的全局默认**没人读** ⇒ 界面不许装懂', async () => {
+  it('⚠️ 大脑说这一档的全局默认**没人读** ⇒ 界面不许装懂', async () => {
     mockBackend({
       caps: { ...capsView, global_default_consumed: ['asr', 'tts', 'image_gen'] },
       defaults: {

@@ -36,9 +36,9 @@ test.describe('Business Flow UI: Task Creation End-to-End', () => {
 
     // 3. 验证响应
     // ⚠️⚠️ **原来这里是 `if (sendRes.ok()) { …断言… } else { 只断言「错误体非空」 }`**
-    //    ⇒ ⇒ 端脑 502（意图契约对不上 / 自调用丢钥匙 / 没配模型）时
+    //    ⇒ ⇒ 大脑 502（意图契约对不上 / 自调用丢钥匙 / 没配模型）时
     //    ⇒ ⇒ **这条测试照样绿** ⇒ ⇒ 「失败长得像成功」。
-    //    ⇒ ⇒ 现在端脑可达已经由 `requireEncephalon()` 断言过了
+    //    ⇒ ⇒ 现在大脑可达已经由 `requireEncephalon()` 断言过了
     //    ⇒ ⇒ ⇒ 502 不再是「可原谅的分支」，而是**真失败**。
     const sendBody = await sendRes.text();
     expect(sendRes.status(), `任务创建失败：${sendBody.slice(0, 300)}`).toBe(200);
@@ -59,12 +59,12 @@ test.describe('Business Flow UI: Task Creation End-to-End', () => {
       {
         // ⚠️ 模型名用 mock 通道注册的 `test-model-ui`（global-setup ⇒ NEURON_REMOTE_*）。
         //    这条 PATCH 测的是「管理面收下配置」（`{"status":"ok"}`），名字本身无所谓；
-        //    但 **端脑状态跨测试持久**：曾硬编码 `mimo-v2-flash` ⇒ 后续 history 测试发消息
+        //    但 **大脑状态跨测试持久**：曾硬编码 `mimo-v2-flash` ⇒ 后续 history 测试发消息
         //    ⇒ neuron `no_engine_for_model: 'mimo-v2-flash'` ⇒ 502 ⇒ history 恒 0
         //    （CI run 42074569869 与本地污染状态复跑逐字同形，均已归档）。
         //    与下方 `lobe 配置 PATCH 验证` 那条（同样 PATCH `test-model-ui`）同形状。
         data: { config: { model_id: 'test-model-ui' } },
-        // ⚠️ **凭据不再手写在这个请求上** —— 端脑只认 `x-admin-token`
+        // ⚠️ **凭据不再手写在这个请求上** —— 大脑只认 `x-admin-token`
         //    （`encephalon/src/security/api_key.rs`），而 `X-Admin-Key`
         //    **不是那扇门** ⇒ ⇒ 2026-11-05 真机实测：这条 PATCH 401。
         // ⇒ ⇒ 钥匙由 `playwright.config.ts` 的 `extraHTTPHeaders` 统一带
@@ -83,7 +83,7 @@ test.describe('Business Flow UI: Task Creation End-to-End', () => {
     );
 
     // ⚠️⚠️ **原来这里是 `if (sendRes.ok()) { … }`**（**没有 else**）
-    //    ⇒ ⇒ 端脑 502 ⇒ ⇒ **整条测试零断言通过** ⇒ ⇒ 连「失败」都没有，
+    //    ⇒ ⇒ 大脑 502 ⇒ ⇒ **整条测试零断言通过** ⇒ ⇒ 连「失败」都没有，
     //    ⇒ ⇒ 只有一个空壳 —— 最省电的那种「失败长得像成功」。
     const sendBody = await sendRes.text();
     expect(sendRes.status(), `发消息失败：${sendBody.slice(0, 300)}`).toBe(200);
@@ -152,7 +152,7 @@ test.describe('Business Flow UI: Task Creation End-to-End', () => {
       `${ENCEPHALON_URL}/api/encephalon/agents/temporal/config`,
       {
         data: { config: { model_id: 'test-model-ui' } },
-        // ⚠️ 同上：`X-Admin-Key` 不是端脑那扇门 ⇒ ⇒ 凭据统一在
+        // ⚠️ 同上：`X-Admin-Key` 不是大脑那扇门 ⇒ ⇒ 凭据统一在
         //    `playwright.config.ts` 的 `extraHTTPHeaders` 里。
       }
     );

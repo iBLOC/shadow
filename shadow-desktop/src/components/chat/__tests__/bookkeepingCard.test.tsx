@@ -92,7 +92,7 @@ describe('记账卡片', () => {
     expect(screen.queryByTestId('bookkeeping-card-approve')).not.toBeInTheDocument();
   });
 
-  it('失败：端脑原话逐字落在界面上', () => {
+  it('失败：大脑原话逐字落在界面上', () => {
     render(
       <ToolCallMessageCard
         call={call({

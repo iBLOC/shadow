@@ -13,7 +13,7 @@ import 'package:shadow_mobile/services/prefrontal_client.dart';
 ///
 /// 钉的是「聊天里生成的图片，重开会话还能看见」那条链的**每一格**：
 /// - 生成时归档（结果里带 `artifactId`）、回传载荷只带**引用**（永无 b64）；
-/// - 端脑落账的 `[tool_result]` 轮文本能被解析回来、重建成按引用取字节的工具卡；
+/// - 大脑落账的 `[tool_result]` 轮文本能被解析回来、重建成按引用取字节的工具卡；
 /// - 文档面客户端的上传是**裸字节**（不是 JSON）、删除回包是 snake_case 三件事实。
 void main() {
   // ---- pickReportPayload：引用过去，字节留下 ------------------------------
@@ -73,7 +73,7 @@ void main() {
       '[tool_result] generate_image → ok: {"report":"Generated image","artifacts":'
       '[{"id":"doc-1","mime":"image/png","name":"image-1.png","size":"1024x1024"}]}';
 
-  test('端脑落账的 [tool_result] 轮文本能解析回来（ok + JSON 载荷）', () {
+  test('大脑落账的 [tool_result] 轮文本能解析回来（ok + JSON 载荷）', () {
     final parsed = parseToolResultTurnText(turnText);
     expect(parsed, isNotNull);
     expect(parsed!.name, 'generate_image');

@@ -19,13 +19,13 @@
  * · **真 Chromium**（Playwright；`HEADED=1` ⇒ 真窗口，默认 headless）。
  * · **真前端**（web 形态：同一份 `src/`，真 React／真 store／真 persist／真
  *   fetch／真 localStorage）⇒ ⇒ 构建期地址用 `VITE_PREFRONTAL_URL` 指到
- *   **真端脑**。
- * · **真端脑**（默认 `http://127.0.0.1:41000` ⇒ adb 转发到设备上的端脑）
+ *   **真的大脑**。
+ * · **真的大脑**（默认 `http://127.0.0.1:41000` ⇒ adb 转发到设备上的大脑）
  *   ⇒ ⇒ 读数是**真部署**上的读数，不是替身。
  *
  * ## 退出码
  *
- * **0 绿 / 1 红 / 2 判不了**（设备不在／端脑不通／门关着 ⇒ ⇒ **≠ 没问题**）。
+ * **0 绿 / 1 红 / 2 判不了**（设备不在／大脑不通／门关着 ⇒ ⇒ **≠ 没问题**）。
  *
  * ## 钥匙
  *
@@ -44,7 +44,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DESKTOP = path.resolve(__dirname, '..');
 const OUT_ROOT = path.resolve(DESKTOP, '..', 'artifacts', 'desktop-ontology-truth');
 
-// ⚠️⚠️ **端口必须在端脑的 CORS 白名单里** —— `encephalon/src/api/cors.rs`
+// ⚠️⚠️ **端口必须在大脑的 CORS 白名单里** —— `encephalon/src/api/cors.rs`
 //   的 `default_allowed_origins()`：1420 / 5173 / 4173 ＋ tauri 两个 origin。
 //   ⇒ ⇒ 探针自己挑一个**白名单外**的端口 ⇒ ⇒ 浏览器**每一个**跨源请求都被挡
 //   ⇒ ⇒ 一屏 7 个红指向**探针**，不是产品（2026-11-24 实撞过一次）。
@@ -147,11 +147,11 @@ const netLog = [];
 try {
   if (!TOKEN) throw new Error('没有 SHADOW_ADMIN_TOKEN（本体面那扇门要它）');
 
-  // ── 前置：端脑在不在、门开不开、租户是谁 ──────────────────────────────
+  // ── 前置：大脑在不在、门开不开、租户是谁 ──────────────────────────────
   const agent = await httpGet(BRAIN + '/.well-known/agent.json');
-  if (agent.status !== 200) throw new Error('端脑身份面不通（' + agent.status + '）');
+  if (agent.status !== 200) throw new Error('大脑身份面不通（' + agent.status + '）');
   const ident = await httpGet(BRAIN + '/shadow/v1/identity', { 'X-Admin-Token': TOKEN });
-  if (ident.status !== 200) throw new Error('端脑身份读面不通（' + ident.status + '）');
+  if (ident.status !== 200) throw new Error('大脑身份读面不通（' + ident.status + '）');
   const persona = JSON.parse(ident.body).persona || 'default';
   const schema = await httpGet(BRAIN + '/hippocampus/api/ontology/' + persona + '/schema', { 'X-Admin-Token': TOKEN });
   if (schema.status !== 200) throw new Error('本体面读不通（' + schema.status + '）⇒ ⇒ 门没开');
@@ -165,7 +165,7 @@ try {
     if (await portFree(p)) { WEB_PORT = p; break; }
   }
   if (!WEB_PORT) throw new Error('白名单里的端口全被占了（' + WEB_PORT_CANDIDATES.join('/') + '）');
-  console.log('[web] 预览端口 ' + WEB_PORT + '（在端脑的 CORS 白名单里）');
+  console.log('[web] 预览端口 ' + WEB_PORT + '（在大脑的 CORS 白名单里）');
 
   await buildWeb();
   launch('preview', process.execPath,
@@ -224,7 +224,7 @@ try {
   await page.screenshot({ path: path.join(OUT_ROOT, 'ontology.png'), fullPage: true }).catch(() => {});
 
   const schemaHits = netLog.filter((n) => n.url.includes('/hippocampus/api/ontology/') && n.url.includes('/schema'));
-  check('③ 本体面：桌面端真的向真端脑要了 schema（不是替身）',
+  check('③ 本体面：桌面端真的向真的大脑要了 schema（不是替身）',
     schemaHits.length > 0 && schemaHits.every((h) => h.status === 200),
     schemaHits.map((h) => h.status + ' ' + h.url).join(' | ') || '(零请求)');
   check('③ 出厂骨架在屏上（出厂那一栏真的有条目）',
@@ -257,7 +257,7 @@ try {
   const modelText = await page.locator('body').innerText();
   await page.screenshot({ path: path.join(OUT_ROOT, 'models.png'), fullPage: true }).catch(() => {});
   const modelsHits = netLog.filter((n) => n.url.includes('/v1/models'));
-  check('② 模型面：真的向真端脑要了 /v1/models',
+  check('② 模型面：真的向真的大脑要了 /v1/models',
     modelsHits.length > 0 && modelsHits.every((h) => h.status === 200),
     modelsHits.map((h) => h.status + ' ' + h.url).join(' | ') || '(零请求)');
   check('② 模型卡上真的亮着模态徽章（来源＝上游标注）',

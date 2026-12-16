@@ -13,7 +13,7 @@ import 'package:shadow_mobile/services/log_service.dart';
 ///
 /// ## 这一刀钉住的是哪几件
 ///
-/// ❶ **假数据退场** —— 这一页以前硬塞了三条编造的示例日志（「端脑启动
+/// ❶ **假数据退场** —— 这一页以前硬塞了三条编造的示例日志（「大脑启动
 ///    成功」／「数据库超时」／「连不上海马体」）⇒ ⇒ 用户看见的是**谎话**
 ///    ⇒ ⇒ 现在页面只读日志面 ⇒ ⇒ 示例那三条必须**不在**页面上。
 /// ❷ **复制错误报告** —— 一次复制 ⇒ ⇒ 剪贴板里那份文本**带抬头、带栈、
@@ -41,7 +41,7 @@ void main() {
     });
 
     service = LogService();
-    service.addDartLog('EncephalonRuntime', 'INFO', '端脑启动成功');
+    service.addDartLog('EncephalonRuntime', 'INFO', '大脑启动成功');
     service.addClientError(tag: 'TtsEngine', message: '出声音失败');
     // ⚠️ **warning 级也在报告里** —— 用户逐字那一刀（告警也是失败）。
     service.addDartLog('ReminderInbox', 'WARNING', '提醒没送出去');
@@ -81,7 +81,7 @@ void main() {
     await tester.pump();
 
     expect(find.textContaining('出声音失败'), findsOneWidget);
-    expect(find.textContaining('端脑启动成功'), findsOneWidget);
+    expect(find.textContaining('大脑启动成功'), findsOneWidget);
     expect(find.textContaining(l10n.logsEncephalonStarted), findsNothing,
         reason: '以前那三条示例日志是编造的 ⇒ ⇒ 一条都不许再出现');
   });

@@ -164,7 +164,7 @@ describe('ontologyClient', () => {
     expect(outcome.tables[0].report.triples).toBe(2);
   });
 
-  it('从表格推断走端脑自己的面（**不带** /hippocampus 前缀）', async () => {
+  it('从表格推断走大脑自己的面（**不带** /hippocampus 前缀）', async () => {
     mockFetch.mockResolvedValue(
       jsonResponse({
         result: {
@@ -199,7 +199,7 @@ describe('ontologyClient', () => {
     expect(pkg.id).toBe('my_ontology');
   });
 
-  it('直接摄取走端脑那条路，body 带 defaultMap（**不建模板包**）', async () => {
+  it('直接摄取走大脑那条路，body 带 defaultMap（**不建模板包**）', async () => {
     // ⚠️ 「模板包不是必要的，没有模板包也应该支持用户任意格式的表格」⇒ ⇒
     // 这一格**不要求**先有模板包 ⇒ ⇒ 服务端按写死的规则推导映射 ⇒ ⇒
     // body 里带的是 `defaultMap` ⇒ ⇒ **不是** `inferOnly`（那一路不写事实）。

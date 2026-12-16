@@ -63,7 +63,7 @@ void main() {
       expect(out['asr']!.length, 1);
     });
 
-    test('空 id 不进候选（端脑按 id 选引擎 ⇒ 空 id 必失败）', () {
+    test('空 id 不进候选（大脑按 id 选引擎 ⇒ 空 id 必失败）', () {
       final out = capabilityCandidatesByCapability([
         provider('a', 'A', [(id: '  ', name: 'Blank', capability: 'asr')]),
       ]);
@@ -76,10 +76,10 @@ void main() {
   group('capabilityOptionsByCapability —— 「此刻能不能用」', () {
     // ⚠️ **目录面 ≠ 已注册面** —— 2026-11-09 实测的根因：
     //   目录面（`GET /models/providers`）的 asr id 形如 `whisper-base`，
-    //   而端脑真解析引擎时用的是**已注册面**（`asr_registry.runtime_for(id)`
+    //   而大脑真解析引擎时用的是**已注册面**（`asr_registry.runtime_for(id)`
     //   ⇒ 精确匹配已注册的 model_id）⇒ ⇒ 形如 `whisper-model`。
     //   两套只有 `sensevoice-small` / `voxcpm2` 恰好同名 ⇒ ⇒ 客户端拿目录面
-    //   的 id 去填 asr 档 ⇒ ⇒ 端脑永远解析不到 ⇒ ⇒ **存得进去、用不了**。
+    //   的 id 去填 asr 档 ⇒ ⇒ 大脑永远解析不到 ⇒ ⇒ **存得进去、用不了**。
     final catalog = {
       'asr': [
         const CapabilityModelCandidate(id: 'whisper-base', label: '本地 · whisper-base'),
@@ -104,7 +104,7 @@ void main() {
         },
       );
       // ⚠️ whisper-base 在目录面里，但**没注册** ⇒ ⇒ 不许出现在可选项里
-      //    （出现了就是「用户选了端脑永远解析不到」）。
+      //    （出现了就是「用户选了大脑永远解析不到」）。
       expect(out['asr']!.map((o) => o.id).toList(), ['sensevoice-small']);
       expect(out['tts']!.map((o) => o.id).toList(), ['voxcpm2']);
     });
@@ -152,14 +152,14 @@ void main() {
       expect(out['llm']!.length, 1);
     });
 
-    test('端脑没给 engineResolved ⇒ 全部按目录面（老端脑不许把界面画空）', () {
+    test('大脑没给 engineResolved ⇒ 全部按目录面（老大脑不许把界面画空）', () {
       final out = capabilityOptionsByCapability(catalog, const [], const {});
       expect(out['asr']!.length, 3);
       expect(out['tts']!.length, 1);
     });
   });
 
-  group('image_gen：候选＝已注册 ∪ 目录面（端脑那条云端腿）', () {
+  group('image_gen：候选＝已注册 ∪ 目录面（大脑那条云端腿）', () {
     test('⚠️ 已注册的在前、目录面的排后、同 id 只留一条且用目录面的显示名', () {
       final out = capabilityOptionsByCapability(
         const {
@@ -377,7 +377,7 @@ void main() {
       expect(out, isEmpty);
     });
 
-    test('端脑没给 engineResolved ⇒ 一条都不判（不许凭空指控）', () {
+    test('大脑没给 engineResolved ⇒ 一条都不判（不许凭空指控）', () {
       final out = unusableCapabilityDefaults(
         const {'asr': 'whisper-base'},
         const [],
@@ -386,10 +386,10 @@ void main() {
       expect(out, isEmpty);
     });
   });
-  // ⚠️ **两件事分居两面**（2026-11-20）—— 端脑面说「大脑有哪些档」（能力
+  // ⚠️ **两件事分居两面**（2026-11-20）—— 大脑面说「大脑有哪些档」（能力
   // 目录），大脑面说「用哪个」（默认模型）⇒ ⇒ 下面这两个 view 各读各的那
   // 一半 ⇒ ⇒ 混在一处读 = 读到空表（失败长得像成功）。
-  group('CapabilityDefaultsView.fromJson —— 能力目录面（端脑）', () {
+  group('CapabilityDefaultsView.fromJson —— 能力目录面（大脑）', () {
     test('解析词表', () {
       final view = CapabilityDefaultsView.fromJson({
         'capabilities': ['llm', 'asr'],
@@ -397,7 +397,7 @@ void main() {
       expect(view.capabilities, ['llm', 'asr']);
     });
 
-    test('形状不对时不炸（端脑改了形状也不能白屏）', () {
+    test('形状不对时不炸（大脑改了形状也不能白屏）', () {
       final view = CapabilityDefaultsView.fromJson({
         'capabilities': 'not-a-list',
         'engine_resolved': 'not-a-list',
@@ -429,11 +429,11 @@ void main() {
       expect(view.registered['tts'], isEmpty);
     });
 
-    test('⚠️ global_default_consumed 解析（新端脑那一格：全局默认有人读）', () {
+    test('⚠️ global_default_consumed 解析（新大脑那一格：全局默认有人读）', () {
       final view = CapabilityDefaultsView.fromJson({
         'capabilities': ['asr', 'tts', 'video_gen', 'translation'],
         'engine_resolved': ['asr', 'tts'],
-        // ⚠️ **翻译那一档的读者是颞叶进程**（端脑自己没有翻译端点）⇒ ⇒
+        // ⚠️ **翻译那一档的读者是颞叶进程**（大脑自己没有翻译端点）⇒ ⇒
         // 它**不在** engine_resolved 里，却**在**这一格里 ⇒ ⇒ 两列是
         // **两句话**（合并成一个字段 ⇒ 客户端会把「按 id 解析」误当成
         // 「没人读」）。
@@ -452,7 +452,7 @@ void main() {
       ]);
     });
 
-    test('⚠️ 老端脑（没有 global_default_consumed）⇒ null（端脑没说）', () {
+    test('⚠️ 老大脑（没有 global_default_consumed）⇒ null（大脑没说）', () {
       final view = CapabilityDefaultsView.fromJson({
         'capabilities': ['asr'],
         'engine_resolved': ['asr'],
@@ -460,11 +460,11 @@ void main() {
       expect(
         view.globalDefaultConsumed,
         isNull,
-        reason: 'null ＝ 端脑没说 ⇒ ⇒ 客户端退回旧口径（不许当成「一档都不支持」）',
+        reason: 'null ＝ 大脑没说 ⇒ ⇒ 客户端退回旧口径（不许当成「一档都不支持」）',
       );
     });
 
-    test('老端脑（没有 engine_resolved）⇒ 不许编出 registered', () {
+    test('老大脑（没有 engine_resolved）⇒ 不许编出 registered', () {
       final view = CapabilityDefaultsView.fromJson({
         'capabilities': ['asr'],
         // ⚠️ 目录面不带默认值了（2026-11-20 默认模型迁大脑面）⇒ ⇒ 当前
@@ -531,7 +531,7 @@ void main() {
   });
 
   group('mergeCapabilityDefaultsForPush', () {
-    test('基线 = 本地副本 ∪ 端脑当前值（别把另一边的档位抹掉）', () {
+    test('基线 = 本地副本 ∪ 大脑当前值（别把另一边的档位抹掉）', () {
       final next = mergeCapabilityDefaultsForPush(
         local: {'tts': 'tts-local'},
         remote: {'asr': 'whisper-1'},
@@ -558,7 +558,7 @@ void main() {
   });
 
   group('consumedCapabilityTiers / unconsumedCapabilityTiers —— 哪几档选了真有用', () {
-    // 端脑 HEAD 的词表（11 档，逐字照端脑的顺序）。
+    // 大脑 HEAD 的词表（11 档，逐字照大脑的顺序）。
     const capabilities = [
       'llm',
       'asr',
@@ -575,10 +575,10 @@ void main() {
       'translation',
     ];
     const engineResolved = ['asr', 'tts', 'image_gen'];
-    // ⚠️ **端脑 2026-11-22 新下发的那一格**：「全局默认**真的有人读**」的
+    // ⚠️ **大脑 2026-11-22 新下发的那一格**：「全局默认**真的有人读**」的
     // 那几档 —— 语音识别 / 语音合成 / 图片生成 / **视频生成** / **翻译**。
     //
-    // ⚠️ **翻译那一档的读者是颞叶进程**（不是端脑自己）⇒ ⇒ 它不在
+    // ⚠️ **翻译那一档的读者是颞叶进程**（不是大脑自己）⇒ ⇒ 它不在
     // `engine_resolved` 里（那一列说的是「按引擎 id 到注册表解析」）⇒ ⇒
     // 拿 `engine_resolved` 当代理 ⇒ ⇒ 视频与翻译**拿不到下拉**＝「存得进去、
     // 没人用」（用户原话：「全局视频模型 翻译模型 也需要支持配置」）。
@@ -590,7 +590,7 @@ void main() {
       'translation',
     ];
 
-    test('只给端脑说「全局默认有人读」的档；顺序跟端脑词表走', () {
+    test('只给大脑说「全局默认有人读」的档；顺序跟大脑词表走', () {
       expect(
         consumedCapabilityTiers(capabilities, globalDefaultConsumed),
         ['asr', 'tts', 'image_gen', 'video_gen', 'translation'],
@@ -602,18 +602,18 @@ void main() {
         consumedCapabilityTiers(capabilities, globalDefaultConsumed),
         isNot(contains(chatCapability)),
       );
-      // 也不算「端脑不读」—— 它有读者，只是不在这张表里。
+      // 也不算「大脑不读」—— 它有读者，只是不在这张表里。
       expect(
         unconsumedCapabilityTiers(capabilities, globalDefaultConsumed),
         isNot(contains(chatCapability)),
       );
     });
 
-    test('端脑不读的档单独列出来（拿去告诉用户，不给下拉）', () {
+    test('大脑不读的档单独列出来（拿去告诉用户，不给下拉）', () {
       expect(
         unconsumedCapabilityTiers(capabilities, globalDefaultConsumed),
         // ⚠️ **视频与翻译不在这一列了**（2026-11-22）—— 它们各自的全局
-        // 默认**真的有人读**（端脑的 videos 门面 ＋ 颞叶的翻译档）⇒ ⇒
+        // 默认**真的有人读**（大脑的 videos 门面 ＋ 颞叶的翻译档）⇒ ⇒
         // 界面给它们下拉是对的；说「没人读」才是撒谎。
         ['vad', 'rerank', 'embedding', 'vision', 'forecast'],
       );
@@ -629,7 +629,7 @@ void main() {
       expect(read.toSet().intersection(notRead.toSet()), isEmpty);
     });
 
-    test('⚠️ 端脑没说（老端脑没这一格）⇒ 退回旧口径（engine_resolved）', () {
+    test('⚠️ 大脑没说（老大脑没这一格）⇒ 退回旧口径（engine_resolved）', () {
       expect(
         consumedCapabilityTiers(capabilities, null, engineResolved),
         ['asr', 'tts', 'image_gen'],
@@ -652,7 +652,7 @@ void main() {
       );
     });
 
-    test('⚠️ 端脑说了「一档都不支持」⇒ 就一档都不给（不许退回全给）', () {
+    test('⚠️ 大脑说了「一档都不支持」⇒ 就一档都不给（不许退回全给）', () {
       expect(consumedCapabilityTiers(capabilities, const [], engineResolved), isEmpty);
       expect(
         unconsumedCapabilityTiers(capabilities, const [], engineResolved),
@@ -661,13 +661,13 @@ void main() {
     });
   });
 
-  /// ⚠️ **第 10 档 `video_gen`**（2026-11-16）—— 「词表里有」与「端脑
+  /// ⚠️ **第 10 档 `video_gen`**（2026-11-16）—— 「词表里有」与「大脑
   /// 服务」是**两句话**。
   ///
-  /// ⚠️ 端脑 → neuron **整条链没有视频生成端点** ⇒ ⇒ 这一档在词表里、
-  /// 端脑**不服务** ⇒ ⇒ 客户端必须说清「这一档现在调不了」。
-  group('第 10 档 video_gen —— 「词表里有」≠「端脑服务」', () {
-    test('端脑没给 served（老端脑）⇒ 视频那一档判为「不服务」', () {
+  /// ⚠️ 大脑 → neuron **整条链没有视频生成端点** ⇒ ⇒ 这一档在词表里、
+  /// 大脑**不服务** ⇒ ⇒ 客户端必须说清「这一档现在调不了」。
+  group('第 10 档 video_gen —— 「词表里有」≠「大脑服务」', () {
+    test('大脑没给 served（老大脑）⇒ 视频那一档判为「不服务」', () {
       expect(isServedCapability('video_gen', null), isFalse);
       // 负控：别的档照旧服务（不许一刀切全灭）。
       expect(isServedCapability('image_gen', null), isTrue);
@@ -675,7 +675,7 @@ void main() {
       expect(encephalonUnservedTiers, {'video_gen'});
     });
 
-    test('端脑给了 served ⇒ 以端脑为准（将来端脑真加了门面就自动放行）', () {
+    test('大脑给了 served ⇒ 以大脑为准（将来大脑真加了门面就自动放行）', () {
       expect(isServedCapability('video_gen', const ['llm', 'image_gen']), isFalse);
       expect(
         isServedCapability('video_gen', const ['llm', 'image_gen', 'video_gen']),
@@ -683,7 +683,7 @@ void main() {
       );
     });
 
-    test('配了视频那一档 ⇒ 要报「用不了」（端脑不服务，不是引擎没注册）', () {
+    test('配了视频那一档 ⇒ 要报「用不了」（大脑不服务，不是引擎没注册）', () {
       final out = unusableCapabilityDefaults(
         const {'video_gen': 'MiniMax-H3'},
         const [],
@@ -694,7 +694,7 @@ void main() {
       expect(out.single.modelId, 'MiniMax-H3');
     });
 
-    test('端脑说服务了这一档 ⇒ 不再报（端脑说了算）', () {
+    test('大脑说服务了这一档 ⇒ 不再报（大脑说了算）', () {
       final out = unusableCapabilityDefaults(
         const {'video_gen': 'MiniMax-H3'},
         const [],
@@ -704,7 +704,7 @@ void main() {
       expect(out, isEmpty);
     });
 
-    test('CapabilityDefaultsView 解析 served（老端脑没这个字段 ⇒ 空表）', () {
+    test('CapabilityDefaultsView 解析 served（老大脑没这个字段 ⇒ 空表）', () {
       final view = CapabilityDefaultsView.fromJson({
         'capabilities': ['llm', 'video_gen'],
         'served': ['llm'],
@@ -721,10 +721,10 @@ void main() {
   /// 但是还是能选是为什么」⇒ ⇒ 根因：**目录面里「还没下载」的本地权重被
   /// 整档并进下拉**（`image_gen` 在 `catalogResolvedTiers` 里、而**不在**
   /// `cloudOnlyUnionTiers` 里 ⇒ ⇒ 内置目录那半**整档并**）⇒ ⇒ 选它 ⇒ ⇒
-  /// 出图时端脑按 id 去引擎注册表找 ⇒ ⇒ 没下载就没注册 ⇒ ⇒
+  /// 出图时大脑按 id 去引擎注册表找 ⇒ ⇒ 没下载就没注册 ⇒ ⇒
   /// `ModelNotRegistered`（**存得进去、用不了**）。
   ///
-  /// ⚠️ **判据是端脑那一列 `available`（盘上真的有吗）** ⇒ ⇒ 客户端只搬运。
+  /// ⚠️ **判据是大脑那一列 `available`（盘上真的有吗）** ⇒ ⇒ 客户端只搬运。
   group('本地候选：没下载的权重不许进下拉（2026-12-06 那一刀）', () {
     test('⚠️ 本地（内置目录）候选 available=false ⇒ 不进下拉', () {
       final out = capabilityOptionsByCapability(
@@ -769,7 +769,7 @@ void main() {
       expect(out['image_gen']!.map((o) => o.id).toList(), ['moss-image']);
     });
 
-    test('⚠️ available 缺席（老端脑没这字段）⇒ 照旧进下拉', () {
+    test('⚠️ available 缺席（老大脑没这字段）⇒ 照旧进下拉', () {
       final out = capabilityOptionsByCapability(
         const {
           'image_gen': [
@@ -785,7 +785,7 @@ void main() {
       expect(
         out['image_gen']!.map((o) => o.id).toList(),
         ['moss-image'],
-        reason: '「判不了」不许被当成「没有」⇒ ⇒ 老端脑不许把候选清空',
+        reason: '「判不了」不许被当成「没有」⇒ ⇒ 老大脑不许把候选清空',
       );
     });
 
@@ -826,11 +826,11 @@ void main() {
       expect(
         out['image_gen']!.map((o) => o.id).toList(),
         ['moss-image'],
-        reason: '已注册面是「端脑此刻真的解析得到」的那一份 ⇒ 不许被目录面的标志挡掉',
+        reason: '已注册面是「大脑此刻真的解析得到」的那一份 ⇒ 不许被目录面的标志挡掉',
       );
     });
 
-    test('⚠️ 搬运判据：端脑那一列 available 真的被带进候选', () {
+    test('⚠️ 搬运判据：大脑那一列 available 真的被带进候选', () {
       final out = capabilityCandidatesByCapability([
         const RegisteredProvider(
           id: 'builtin-neuron',
@@ -870,7 +870,7 @@ void main() {
 
   group('盘上有的本地模型也并进来（2026-12-06 查出来的两端不同形）', () {
     // ⚠️ **为什么要有这一格**：asr/tts 那两档的目录面本地条目被
-    // 「端脑按 id 解析」挡在外面 ⇒ ⇒ 产品里「已注册面」是**空的**（没人设
+    // 「大脑按 id 解析」挡在外面 ⇒ ⇒ 产品里「已注册面」是**空的**（没人设
     // NEURON_TTS_RUNTIME）⇒ ⇒ 「下载完就能选」落空 ⇒ ⇒ 用户装了 42 MB 的
     // vits-zh-aishell3 却在下拉里看不见它。
     //

@@ -44,7 +44,7 @@ import type { AguiEvent } from '../types';
 
 /**
  * **发布的契约**（官方 `ACTIVITY_SNAPSHOT` 的形状）——
- * 与端脑仓那份**逐字一致**（父仓 `scripts/check-agui-a2ui-wire.mjs` 钉着）。
+ * 与大脑仓那份**逐字一致**（父仓 `scripts/check-agui-a2ui-wire.mjs` 钉着）。
  *
  * ⚠️ 这里读的是**仓里那一份文件** ⇒ ⇒ 契约漂了 ⇒ ⇒ 两端一起漂 ⇒ ⇒
  * 判据跟着漂 ⇒ ⇒ 所以父仓那道闸才是「漂了会红」的那一格。

@@ -57,7 +57,7 @@ class _SilentProbe implements CompanionVadProbe {
   Future<List<CompanionSegment>> detect(Uint8List pcm) async => const [];
 }
 
-/// **假的陪伴回路** —— 只为把「已经陪了几轮」那一格**摆出来**（真回路要端脑）。
+/// **假的陪伴回路** —— 只为把「已经陪了几轮」那一格**摆出来**（真回路要大脑）。
 class _FakeCompanionLoop extends CompanionLoopNotifier {
   _FakeCompanionLoop(CompanionLoopState initial)
     : super(

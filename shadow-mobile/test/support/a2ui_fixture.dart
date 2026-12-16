@@ -4,14 +4,14 @@ import 'dart:io';
 import 'package:shadow_mobile/services/a2ui/a2ui_agent_service.dart';
 import 'package:shadow_mobile/services/a2ui/shadow_catalog.dart';
 
-/// 端脑导出的**真实 SSE 字节** —— 权威样本。
+/// 大脑导出的**真实 SSE 字节** —— 权威样本。
 ///
 /// ⚠️ 它是**共享 fixture**（桌面端 `clientTools.a2ui.test.ts` 与
 /// `a2ui.inline.test.tsx` 断言的是**同一份**）
 /// ⇒ ⇒ 两端吃的是同一批事件 ⇒ ⇒ 两端的形状不会漂。
 String readA2uiSseFixture() => _readSharedFixture('fixtures/a2ui/tasks_sse.txt');
 
-/// 端脑的 **v0.8 旧形状** —— 跨端仓里**另一份**共享 fixture
+/// 大脑的 **v0.8 旧形状** —— 跨端仓里**另一份**共享 fixture
 /// （`fixtures/a2ui/tasks_sse_v08.txt`）。
 ///
 /// ⚠️ 它的用途是**钉住「版本没对上」那一档**：客户端声明的是 v1.0
@@ -41,7 +41,7 @@ String _readSharedFixture(String relative) {
 /// fixture 的每一行 `data: {...}` ⇒ 一个 A2A 事件对象。
 ///
 /// ⚠️ **逐字同形**的那一份：去掉 `data: ` 前缀，**不改字段**
-/// ⇒ ⇒ 这就是「端脑 `POST /a2a` 发出的那条事件本身」。
+/// ⇒ ⇒ 这就是「大脑 `POST /a2a` 发出的那条事件本身」。
 List<Map<String, Object?>> a2uiFixtureEvents() =>
     _eventsOfSse(readA2uiSseFixture());
 
@@ -61,9 +61,9 @@ List<Map<String, Object?>> _eventsOfSse(String sse) {
   return out;
 }
 
-/// 把一条 A2UI 消息包成端脑那种 **A2A 事件**。
+/// 把一条 A2UI 消息包成大脑那种 **A2A 事件**。
 ///
-/// ⚠️ **形状逐字照端脑**（`encephalon/src/a2a/a2ui.rs` 的 `a2ui_event`）
+/// ⚠️ **形状逐字照大脑**（`encephalon/src/a2a/a2ui.rs` 的 `a2ui_event`）
 /// ⇒ `result.status.message.parts[]` 里 `kind == "data"` 的那个 part
 /// 的 `data` 才是 A2UI 载荷 ⇒ ⇒ 客户端只认这一处路径。
 Map<String, Object?> a2aEventOf(Map<String, Object?> message) {
@@ -88,7 +88,7 @@ Map<String, Object?> a2aEventOf(Map<String, Object?> message) {
   };
 }
 
-/// 端脑那种 A2A 事件，但 `parts[].data` **装的是原始值**（可以是字符串）。
+/// 大脑那种 A2A 事件，但 `parts[].data` **装的是原始值**（可以是字符串）。
 ///
 /// ⚠️ 用来钉「载荷形状不对时客户端必须说真话」那一档 ——
 ///    官方 v1.0 要求 `data` 是对象；若对端发成 JSON 字符串 ⇒ ⇒ 官方 SDK 整条跳过
@@ -115,7 +115,7 @@ Map<String, Object?> a2aEventWithRawData(Object? data) {
   };
 }
 
-/// 端脑**真字节**的那批事件，但把 `parts[].data` 换成 **JSON 字符串**。
+/// 大脑**真字节**的那批事件，但把 `parts[].data` 换成 **JSON 字符串**。
 ///
 /// ⚠️ 形状除了一处（载荷的载体）与真字节**逐字相同** ⇒ ⇒ 测的正是
 ///    「载荷发成字符串时客户端会不会说真话」那一格。
@@ -169,11 +169,11 @@ List<Map<String, Object?>> a2uiFixtureEventsWithStringPayload() {
   return out;
 }
 
-/// 把一批 A2A 事件写成端脑那种 SSE 字节（`data: {…}\n\n`）。
+/// 把一批 A2A 事件写成大脑那种 SSE 字节（`data: {…}\n\n`）。
 String a2uiSseOf(List<Map<String, Object?>> events) =>
     events.map((e) => 'data: ${jsonEncode(e)}\n\n').join();
 
-/// 端脑的**纯文本**事件（没有 A2UI 载荷）—— 逐字照端脑的形状
+/// 大脑的**纯文本**事件（没有 A2UI 载荷）—— 逐字照大脑的形状
 /// （`encephalon/src/a2a/a2ui.rs` 的 `text_event`）。
 Map<String, Object?> a2aTextEventOf(String text) {
   return <String, Object?>{
@@ -209,7 +209,7 @@ Map<String, Object?> a2aTextEventOf(String text) {
 /// ❶ **负控**：把组件 id 换成不合规的（带连字符）⇒ ⇒ 官方 SDK **必须拒**
 ///    （v1.0 的 id 形状是 `[XID_Start_][XID_Continue]*` ⇒ **连字符不行**）。
 /// ❷ **叶区面板**：共享 fixture 里没有 `AgentStatusIndicator` 那张面
-///    ⇒ ⇒ 这里现拼一份（目录用 **`@catalogId`** 点名 —— 与端脑
+///    ⇒ ⇒ 这里现拼一份（目录用 **`@catalogId`** 点名 —— 与大脑
 ///    `a2ui_v1.rs` 的写法**逐字一致** ⇒ ⇒ 两端吃同一批字节）。
 ///
 /// ⚠️ **为什么是 `@catalogId`（带 @）** —— 官方 v1.0 的组件级目录键是
@@ -245,7 +245,7 @@ Map<String, Object?> conformantTasksMessage({
           'id': 'task0',
           'component': 'TaskCard',
           // ⚠️ 组件级目录键 = 官方 v1.0 的**正规写法** `@catalogId`（带 @）
-          //    —— 与端脑 `a2ui_v1.rs` **逐字一致**（官方 a2ui_core 0.10.0
+          //    —— 与大脑 `a2ui_v1.rs` **逐字一致**（官方 a2ui_core 0.10.0
           //    的 ComponentCommon schema 与 ComponentModel.toJson() 都用它；
           //    裸 `catalogId` 退成 legacy 双读兜底，TODO(#4082) 待删）。
           '@catalogId': shadowCatalogId,
@@ -259,7 +259,7 @@ Map<String, Object?> conformantTasksMessage({
   };
 }
 
-/// 合规的 v1.0 任务看板 ⇒ 端脑那种 **A2A 事件**（客户端吃的就是这一份）。
+/// 合规的 v1.0 任务看板 ⇒ 大脑那种 **A2A 事件**（客户端吃的就是这一份）。
 List<Map<String, Object?>> conformantTasksEvents({
   String surfaceId = 'shadow.tasks',
 }) {
@@ -268,20 +268,20 @@ List<Map<String, Object?>> conformantTasksEvents({
   ];
 }
 
-/// 端脑的**纯文本**事件 ⇒ **SSE 字节**（端脑 `POST /a2a` 发的那个形状）。
+/// 大脑的**纯文本**事件 ⇒ **SSE 字节**（大脑 `POST /a2a` 发的那个形状）。
 ///
-/// ⚠️ 端脑「这次没有可渲染的视图」时走这条 ⇒ ⇒ 客户端必须把那段话
+/// ⚠️ 大脑「这次没有可渲染的视图」时走这条 ⇒ ⇒ 客户端必须把那段话
 ///    **如实显示**（不许显示一个空 surface）。
 String a2aTextSse(String text) => 'data: ${jsonEncode(a2aTextEventOf(text))}\n\n';
 
-/// 合规的 v1.0 任务看板 ⇒ **SSE 字节**（端脑 `POST /a2a` 发的那个形状）。
+/// 合规的 v1.0 任务看板 ⇒ **SSE 字节**（大脑 `POST /a2a` 发的那个形状）。
 String conformantTasksSse({String surfaceId = 'shadow.tasks'}) {
   return 'data: ${jsonEncode(a2aEventOf(conformantTasksMessage(surfaceId: surfaceId)))}\n\n';
 }
 
 /// 合规的 v1.0 **叶区面板**（`AgentStatusIndicator` 那一个自建组件）。
 ///
-/// ⚠️ 目录用 **`@catalogId`** 点名（与端脑一致）⇒ ⇒ 它走**自建目录**
+/// ⚠️ 目录用 **`@catalogId`** 点名（与大脑一致）⇒ ⇒ 它走**自建目录**
 /// ⇒ ⇒ 标准组件（`Column`）走**面的默认目录**（官方基础目录）。
 Map<String, Object?> conformantAgentsMessage({
   String surfaceId = 'shadow.agents',
@@ -317,11 +317,11 @@ Map<String, Object?> conformantAgentsMessage({
   };
 }
 
-/// 一个**只会回放这段 SSE**的端脑 —— 但走的是**真的**传输层
+/// 一个**只会回放这段 SSE**的大脑 —— 但走的是**真的**传输层
 /// （`ShadowKeySseTransport` → 真 HTTP → SSE 解析）。
 ///
 /// ⚠️ **为什么不用假 fetcher**：假 fetcher 会把「传输层有没有把 `result`
-/// 信封包回去」这件事**测掉** ⇒ ⇒ 那样断言的就不是「端脑发的那条事件」
+/// 信封包回去」这件事**测掉** ⇒ ⇒ 那样断言的就不是「大脑发的那条事件」
 /// 了 ⇒ ⇒ 契约就漏检了。
 ///
 /// ⚠️ **客户端不再支持注入 `http.Client`**（`A2uiAgentService` 的构造
@@ -348,7 +348,7 @@ Future<A2uiAgentService> a2uiFixtureService({String? body}) async {
   );
 }
 
-/// 真的本地端脑 —— `dispose()` 时把那个 HTTP 服务一起关掉。
+/// 真的本地大脑 —— `dispose()` 时把那个 HTTP 服务一起关掉。
 class _FixtureAgentService extends A2uiAgentService {
   _FixtureAgentService({
     required super.serverUrl,

@@ -14,17 +14,17 @@ import 'package:shadow_mobile/services/a2ui/shadow_catalog.dart';
 /// ⇒ 画出来的是 `Icon + Text(agentName)`，没有 status 字样）
 /// ⇒ **颜色就是全部的话**。
 ///
-/// 而端脑启动时自己种下 4 条**占位**叶区（prefrontal / temporal / parietal /
-/// occipital）—— 它们**从来没被联系过** ⇒ 端脑在
+/// 而大脑启动时自己种下 4 条**占位**叶区（prefrontal / temporal / parietal /
+/// occipital）—— 它们**从来没被联系过** ⇒ 大脑在
 /// `GET /api/encephalon/agents` 上说的是 `"health_status":"unknown"`
 /// ⇒ A2UI 那张面必须说同一句话（`encephalon/src/a2a/a2ui_v1.rs`
 /// 的 `agent_status` ⇒ 报 `unknown`）。
 ///
-/// ⚠️ 以前目录里的 `switch` **没有 `unknown` 这一档** ⇒ 端脑发的 `unknown`
+/// ⚠️ 以前目录里的 `switch` **没有 `unknown` 这一档** ⇒ 大脑发的 `unknown`
 /// 落进 `default` ⇒ 而 `default` 是**绿色** ⇒
 /// **「失败长得像成功」**：从没被联系过的叶区在手机上一片绿灯。
 ///
-/// ⚠️ 而且端脑哪天**多说一个词**（客户端还不认识）⇒ 现在是**更响**的一种失败：
+/// ⚠️ 而且大脑哪天**多说一个词**（客户端还不认识）⇒ 现在是**更响**的一种失败：
 /// v1.0 的官方 SDK **按目录的 schema 校验** ⇒ 一个不在枚举里的 `status`
 /// ⇒ **整个面被拒**（`VALIDATION_FAILED`）⇒ ⇒ 界面上**什么都不会有**
 /// ⇒ ⇒ 更不会是一片绿灯（见下面第二条判据）。
@@ -109,7 +109,7 @@ void main() {
     expect(
       colorOf('parietal'),
       isNot(Colors.green),
-      reason: '端脑说 unknown（从没被探活过）⇒ 手机上不许显示成绿灯',
+      reason: '大脑说 unknown（从没被探活过）⇒ 手机上不许显示成绿灯',
     );
 
     // ⚠️ `idle`（就绪）**才是**绿的 ⇒ 上面的断言有分辨力，不是恒真。
@@ -131,7 +131,7 @@ void main() {
     processor.dispose();
   });
 
-  testWidgets('端脑说了个客户端**还不认识**的词 ⇒ 整个面被拒（绝不落绿）', (
+  testWidgets('大脑说了个客户端**还不认识**的词 ⇒ 整个面被拒（绝不落绿）', (
     WidgetTester tester,
   ) async {
     // ⚠️ **v1.0 的机制变了**：官方 SDK **按目录的 schema 校验**

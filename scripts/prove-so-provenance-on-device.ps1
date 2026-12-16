@@ -168,7 +168,7 @@ if ($ExpectSha) {
   Check '编出来的那份 == 预期具名提交产物' ($devSha -eq $ExpectSha.ToUpper()) ("dev=$devSha expect=$ExpectSha")
 }
 
-Write-Output '=== 2. 起 App + 读端脑面端口 ==='
+Write-Output '=== 2. 起 App + 读大脑面端口 ==='
 adb -s $Serial shell am force-stop $Package | Out-Null
 Start-Sleep -Seconds 2
 adb -s $Serial logcat -c

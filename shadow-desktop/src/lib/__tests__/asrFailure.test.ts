@@ -124,7 +124,7 @@ describe('语音输入失败的归因', () => {
 });
 
 describe('转写那条腿（lib/voiceTranscribe.ts）', () => {
-  it('❼ 端脑回「没装引擎」⇒ 抛的是**归因过的错**（不是原始 JSON）', async () => {
+  it('❼ 大脑回「没装引擎」⇒ 抛的是**归因过的错**（不是原始 JSON）', async () => {
     mockTranscribeAudio.mockRejectedValueOnce(
       new MockEncephalonError(503, BODY_NO_ENGINE, 'encephalon 503: ...'),
     );
@@ -139,7 +139,7 @@ describe('转写那条腿（lib/voiceTranscribe.ts）', () => {
     });
   });
 
-  it('❽ 端脑回「那枚没注册」⇒ 归因**逐字对上**', async () => {
+  it('❽ 大脑回「那枚没注册」⇒ 归因**逐字对上**', async () => {
     mockTranscribeAudio.mockRejectedValueOnce(
       new MockEncephalonError(
         503,
@@ -161,7 +161,7 @@ describe('转写那条腿（lib/voiceTranscribe.ts）', () => {
     await expect(transcribeBlobToText(new Blob(['x']))).resolves.toBe('你好');
   });
 
-  it('❿ 非端脑的错（原样冒出去）⇒ 不许被套上归因', async () => {
+  it('❿ 非大脑的错（原样冒出去）⇒ 不许被套上归因', async () => {
     mockTranscribeAudio.mockRejectedValueOnce(new Error('network down'));
     const { transcribeBlobToText } = await import('../voiceTranscribe');
 

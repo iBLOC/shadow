@@ -22,10 +22,10 @@ import 'test_helper.dart';
 /// 这一刀把「模型选择」**合并成一页**：叶区段从能力 tab 首卡搬到**代理
 /// （叶区）页**，每个叶区**只**显示**它自己需要**的模型槽位。
 ///
-/// ⚠️ 槽位表**由端脑给**（`GET /api/encephalon/lobes/model-slots`）⇒ ⇒
+/// ⚠️ 槽位表**由大脑给**（`GET /api/encephalon/lobes/model-slots`）⇒ ⇒
 /// 客户端不自己列举 ⇒ ⇒ 前额叶底下不会再冒出「语音识别 / 语音合成」。
 ///
-/// ⚠️ 端脑**不消费** per-lobe 覆盖的那几档（translation / forecast / vision）
+/// ⚠️ 大脑**不消费** per-lobe 覆盖的那几档（translation / forecast / vision）
 /// ⇒ ⇒ 只给一句状态说明，**绝不给下拉**（给了就是「选了没人用」）。
 void main() {
   testSetup();
@@ -76,7 +76,7 @@ void main() {
         .setMockMethodCallHandler(channel, null);
   });
 
-  /// 端脑的**分档默认视图** —— 端脑说 asr / tts 两档按引擎 id 解析
+  /// 大脑的**分档默认视图** —— 大脑说 asr / tts 两档按引擎 id 解析
   /// ⇒ ⇒ 它们在 `lobe_defaults` 面上有 per-lobe 读者（给下拉）。
   const defaultView = CapabilityDefaultsView(
     capabilities: ['llm', 'asr', 'tts', 'translation', 'forecast', 'vision'],
@@ -149,7 +149,7 @@ void main() {
         ),
         // 设置仓储换内存版（真库那次读是真实文件 I/O，fake-async 卡死）。
         appSettingsRepositoryProvider.overrideWithValue(fakeSettings!),
-        // 端脑 client 换假的 —— 叶区登记表、槽位表与下发都不真发 HTTP。
+        // 大脑 client 换假的 —— 叶区登记表、槽位表与下发都不真发 HTTP。
         encephalonClientProvider.overrideWithValue(fakeClient!),
       ],
       child: const MaterialApp(builder: astryxRootBuilder,
@@ -182,7 +182,7 @@ void main() {
         matching: find.byType(GlassCard),
       );
 
-  /// 某个叶区**所有**下拉（对话 ＋ 端脑会读的那几档）。
+  /// 某个叶区**所有**下拉（对话 ＋ 大脑会读的那几档）。
   Finder lobeDropdowns(String lobe) => find.descendant(
         of: agentCard(lobe),
         matching: find.byType(DropdownButton<String>),
@@ -242,7 +242,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      // ⚠️ **语音两档不在前额叶底下** —— 端脑的槽位表说前额叶只要对话。
+      // ⚠️ **语音两档不在前额叶底下** —— 大脑的槽位表说前额叶只要对话。
       expect(
         find.descendant(
           of: agentCard('prefrontal'),
@@ -281,7 +281,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      // asr / tts 两档端脑**真的会读** per-lobe 覆盖 ⇒ ⇒ 各给一个下拉。
+      // asr / tts 两档大脑**真的会读** per-lobe 覆盖 ⇒ ⇒ 各给一个下拉。
       expect(
         find.descendant(
           of: agentCard('temporal'),
@@ -318,7 +318,7 @@ void main() {
       );
     });
 
-    testWidgets('⚠️ 翻译那一档**只显示说明、没有下拉**（端脑不消费 per-lobe 覆盖）', (
+    testWidgets('⚠️ 翻译那一档**只显示说明、没有下拉**（大脑不消费 per-lobe 覆盖）', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(420, 3000));
@@ -352,10 +352,10 @@ void main() {
     });
 
     // ⚠️ **「没装引擎」与「不支持」必须说两句话**（2026-11-21 真机读到）：
-    // 海马体那两档（embedding/rerank）端脑**是读的**，只是这台大脑没注册
-    // 引擎 ⇒ ⇒ 混成一句「端脑暂不读这一档」＝**说反了**（失败长得像
+    // 海马体那两档（embedding/rerank）大脑**是读的**，只是这台大脑没注册
+    // 引擎 ⇒ ⇒ 混成一句「大脑暂不读这一档」＝**说反了**（失败长得像
     // 成功的又一族：界面把「没装引擎」说成「不支持」）。
-    testWidgets('⚠️ 有读者但没候选 ⇒ 说「没注册引擎」，不说「端脑不读」', (
+    testWidgets('⚠️ 有读者但没候选 ⇒ 说「没注册引擎」，不说「大脑不读」', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(420, 3000));
@@ -463,7 +463,7 @@ void main() {
       );
     });
 
-    testWidgets('⚠️ 读不到槽位表 ⇒ 显示端脑的原话，不画成「这个叶区不需要任何模型」', (
+    testWidgets('⚠️ 读不到槽位表 ⇒ 显示大脑的原话，不画成「这个叶区不需要任何模型」', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(420, 3000));
@@ -473,7 +473,7 @@ void main() {
       await pumpUntil(tester, () => find.text('prefrontal').evaluate().isNotEmpty);
 
       final l10n = l10nOf(tester);
-      // ⚠️ **端脑的原话**（不是「读不到」三个字，是它到底说了什么）。
+      // ⚠️ **大脑的原话**（不是「读不到」三个字，是它到底说了什么）。
       expect(find.textContaining('model-slots unreachable'), findsWidgets);
       // ⚠️ **不许**画成「这一叶区不需要任何模型」—— 一行下拉都不给。
       expect(find.byType(LobeModelOverrideRow), findsNothing);
@@ -655,7 +655,7 @@ void main() {
       );
     });
 
-    testWidgets('⚠️ 分档覆盖仍走 lobe_defaults 面（端脑存了才有人读）', (
+    testWidgets('⚠️ 分档覆盖仍走 lobe_defaults 面（大脑存了才有人读）', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(420, 3000));
@@ -715,7 +715,7 @@ void main() {
 
 // ── 测试替身 ─────────────────────────────────────────────────────────
 
-/// 端脑的**叶区模型槽位表**（逐叶区：哪个叶区要哪几档模型）。
+/// 大脑的**叶区模型槽位表**（逐叶区：哪个叶区要哪几档模型）。
 Map<String, dynamic> defaultSlots() => {
       'lobes': [
         {
@@ -800,7 +800,7 @@ Map<String, dynamic> defaultSlots() => {
               'type': 'vision',
               'required': false,
               // ⚠️ **顶上者是「视觉模型」不是「对话模型」**（用户原话：llm 不能
-              // 兼容成 vlm ⇒ ⇒ 纯文本模型看不了图）⇒ ⇒ 端脑下发 `vlm`。
+              // 兼容成 vlm ⇒ ⇒ 纯文本模型看不了图）⇒ ⇒ 大脑下发 `vlm`。
               'fallback': 'vlm',
               'input': ['image'],
               'output': ['detections'],
@@ -840,17 +840,17 @@ List<RegisteredProvider> defaultProviders() => [
       ),
     ];
 
-/// 端脑 client 的假：叶区登记表 ＋ 槽位表 ＋ 分档默认都是纯本地的。
+/// 大脑 client 的假：叶区登记表 ＋ 槽位表 ＋ 分档默认都是纯本地的。
 class _FakeEncephalonClient extends EncephalonClient {
   _FakeEncephalonClient() : super(baseUrl: 'http://127.0.0.1:1');
 
-  /// 端脑给的**叶区模型槽位表**。
+  /// 大脑给的**叶区模型槽位表**。
   Map<String, dynamic> slots = defaultSlots();
 
-  /// 读槽位表失败（大脑没起 / 钥匙不对 / 端脑还没这一条路由）。
+  /// 读槽位表失败（大脑没起 / 钥匙不对 / 大脑还没这一条路由）。
   bool failSlotsRead = false;
 
-  /// **已注册**的本地引擎（端脑「已注册」面）—— 本地候选读它。
+  /// **已注册**的本地引擎（大脑「已注册」面）—— 本地候选读它。
   List<NeuronRegisteredModel> registeredModels = const [];
 
   /// **目录面**（neuron /v1/models）—— 盘上但还没注册的那批。
@@ -859,7 +859,7 @@ class _FakeEncephalonClient extends EncephalonClient {
   /// 注册调用记录（**哪些 id 被送去注册了**）—— 判据看这个。
   final List<String> registeredModelIds = [];
 
-  /// 注册失败（端脑拒了 / 引擎名不对）—— 用来钉「注册不上就不许存」。
+  /// 注册失败（大脑拒了 / 引擎名不对）—— 用来钉「注册不上就不许存」。
   bool failRegisterModel = false;
 
   @override

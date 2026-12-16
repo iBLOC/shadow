@@ -18,7 +18,7 @@ import 'test_helper.dart';
 /// ⇒ 「点了一下像切了会话，实际没切」⇒ **失败长得像成功**；
 /// ② 会话列表页把 `sessionId` 用 `context.push(..., extra: {...})` 带过去，
 /// 而**路由压根不读 `state.extra`** ⇒ ⇒ 那个 id **带过去就丢了**；
-/// ③ 「新对话」对话框里那个**标题输入框无处可存**（端脑的会话没有标题
+/// ③ 「新对话」对话框里那个**标题输入框无处可存**（大脑的会话没有标题
 /// 字段）⇒ 而「创建」按钮只是 `Navigator.pop` ⇒ **什么也没创建**；
 /// ④ 会话管理页在 UI 上**没有入口** ⇒ 用户根本进不去。
 class MockEncephalonClient extends EncephalonClient {
@@ -26,10 +26,10 @@ class MockEncephalonClient extends EncephalonClient {
 
   int createConversationCalls = 0;
 
-  /// 端脑侧「存着」的会话。
+  /// 大脑侧「存着」的会话。
   final Map<String, Conversation> conversations = {};
 
-  /// ⚠️ **AG-UI 那一路**：端脑那一面走 `ag-ui:stream`（POST ＋ SSE）
+  /// ⚠️ **AG-UI 那一路**：大脑那一面走 `ag-ui:stream`（POST ＋ SSE）
   /// ⇒ ⇒ 这里假的是**运输层** ⇒ ⇒ 「消息发到哪条会话」从**路径**里看。
   final FakeAguiBrain brain = FakeAguiBrain(
     rounds: <List<String>>[
@@ -148,7 +148,7 @@ void main() {
       expect(container.read(chatProvider).errorMessage, isNotNull);
     });
 
-    test('startNewConversation：开一条**草稿** ⇒ 端脑那边**什么都没多**', () async {
+    test('startNewConversation：开一条**草稿** ⇒ 大脑那边**什么都没多**', () async {
       final client = clientWithHistory();
       final container = ProviderContainer(
         overrides: [
@@ -168,8 +168,8 @@ void main() {
           .startNewConversation();
       expect(ok, isTrue);
 
-      // ⚠️ **契约改了**（2026-11-01）：「新对话」**不在端脑建会话**。
-      // 端脑**没有删会话的端点** ⇒ ⇒ 点了就建 ⇒ 每点一次就多一条
+      // ⚠️ **契约改了**（2026-11-01）：「新对话」**不在大脑建会话**。
+      // 大脑**没有删会话的端点** ⇒ ⇒ 点了就建 ⇒ 每点一次就多一条
       // **永久留着、还删不掉**的空会话 ⇒ ⇒ 列表被自己的垃圾填满。
       final state = container.read(chatProvider);
       expect(state.sessionId, isNull);

@@ -7,8 +7,8 @@ import { useConversationStore } from '../../src/stores/conversationStore';
 import { useChatDisplayStore } from '../../src/stores/chatDisplayStore';
 
 // ⚠️ **页面级判据（AG-UI 那一路）** —— 钉的是**换线后页面真的做的那件事**：
-// ❶ 端脑点了名 ⇒ ⇒ 设备跑完 ⇒ ⇒ **结果随下一次请求带回去**（续轮闭环）；
-// ❷ 端脑报错 ⇒ ⇒ 界面落一条**错误**消息（不是一片空白）。
+// ❶ 大脑点了名 ⇒ ⇒ 设备跑完 ⇒ ⇒ **结果随下一次请求带回去**（续轮闭环）；
+// ❷ 大脑报错 ⇒ ⇒ 界面落一条**错误**消息（不是一片空白）。
 //
 // ⚠️ 换线前这个仓的页面判据只有 token stats 那一条（且它 mock 的是 legacy 的
 // `streamMessage`）⇒ ⇒ 那一条**不覆盖**工具闭环 ⇒ ⇒ 这里补上。
@@ -44,7 +44,7 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
-/** 一份 AG-UI 的 SSE 响应（端脑每帧一行 data）。 */
+/** 一份 AG-UI 的 SSE 响应（大脑每帧一行 data）。 */
 function aguiSse(frames: string[]): Response {
   const encoder = new TextEncoder();
   let i = 0;
@@ -131,7 +131,7 @@ describe('ConversationPage —— AG-UI 那一路', () => {
     });
   };
 
-  it('端脑点了名 ⇒ ⇒ 设备跑完 ⇒ ⇒ 结果随**下一次请求**带回去', async () => {
+  it('大脑点了名 ⇒ ⇒ 设备跑完 ⇒ ⇒ 结果随**下一次请求**带回去', async () => {
     const responses = [TOOL_TURN, AFTER_TOOL_TURN];
     const fetchMock = vi.fn(async () => aguiSse(responses[Math.min(fetchMock.mock.calls.length - 1, responses.length - 1)]));
     vi.stubGlobal('fetch', fetchMock);
@@ -148,7 +148,7 @@ describe('ConversationPage —— AG-UI 那一路', () => {
       expect(toolMessage?.tool_call?.status).toBe('succeeded');
     });
 
-    // ⚠️ **两次请求**：第二轮那条的末尾必须带着工具结果 ⇒ ⇒ 端脑那边就是「续轮」。
+    // ⚠️ **两次请求**：第二轮那条的末尾必须带着工具结果 ⇒ ⇒ 大脑那边就是「续轮」。
     // ⚠️ 只数 **AG-UI 那条路**的调用（页面还会去读能力词表 ⇒ ⇒ 那是别的 fetch）。
     const allCalls = fetchMock.mock.calls as unknown as [string, { body?: unknown }][];
     const aguiCalls = allCalls.filter((c) => String(c[0]).includes('/ag-ui:stream'));
@@ -156,7 +156,7 @@ describe('ConversationPage —— AG-UI 那一路', () => {
       expect(aguiCalls.length).toBeGreaterThanOrEqual(2);
     });
     // ⚠️ **工具清单也要随请求带出去**（模型才知道这台设备会什么）
-    // ⇒ ⇒ 且是**扁平**形状（不套 function —— 端脑自己包一次）。
+    // ⇒ ⇒ 且是**扁平**形状（不套 function —— 大脑自己包一次）。
     const first = JSON.parse(String(aguiCalls[0][1].body));
     expect(Array.isArray(first.tools)).toBe(true);
     const setTheme = (first.tools as { name: string }[]).find((t) => t.name === 'set_theme');
@@ -170,7 +170,7 @@ describe('ConversationPage —— AG-UI 那一路', () => {
     expect(String(last.content)).toContain('accent');
   });
 
-  it('端脑报错 ⇒ ⇒ 界面落一条**错误**消息(不是一片空白)', async () => {
+  it('大脑报错 ⇒ ⇒ 界面落一条**错误**消息(不是一片空白)', async () => {
     const fetchMock = vi.fn(async () =>
       aguiSse(['data:{"type":"RUN_ERROR","message":"设备拒绝了","metadata":{"runId":"r9"}}\n\n']),
     );
@@ -193,7 +193,7 @@ describe('ConversationPage —— AG-UI 那一路', () => {
     });
   });
 
-  // ⚠️ **叶区自己跑的工具结果**（端脑内部执行，比如 `web_fetch`）
+  // ⚠️ **叶区自己跑的工具结果**（大脑内部执行，比如 `web_fetch`）
   // ⇒ ⇒ 这一格以前是**空的** ⇒ ⇒ 用户在屏幕上**看不到**「模型点了工具」
   // ⇒ ⇒ 「取到了」与「背出来了」在眼前**长得一模一样**。
   const lobeToolFrame = (name: string, payload: unknown) =>
@@ -281,17 +281,17 @@ describe('ConversationPage —— AG-UI 那一路', () => {
     });
   });
 
-  // ⚠️ **活体那一格**：喂**真端脑吐的字节**（父仓 `run-l4-web-live-drill.ps1`
+  // ⚠️ **活体那一格**：喂**真的大脑吐的字节**（父仓 `run-l4-web-live-drill.ps1`
   //    用真引擎 ＋ 真模型抓下来的 SSE 原文）⇒ ⇒ 断言**真页面**上真的画出
   //    了那张卡。
   //
-  // ⚠️ **默认跳过**：没有那个文件就跳过（端脑没起 ⇒ ⇒ 不许变成一条红 ⇒ ⇒
+  // ⚠️ **默认跳过**：没有那个文件就跳过（大脑没起 ⇒ ⇒ 不许变成一条红 ⇒ ⇒
   //    否则它会被加白 ⇒ ⇒ 那一格就永久死了）。
   const liveSsePath = process.env.AGUI_LIVE_SSE ?? '';
   const describeLive = liveSsePath ? describe : describe.skip;
 
   describeLive('AG-UI 活体：叶区本地工具的结果', () => {
-    it('真端脑吐的真字节 ⇒ ⇒ 真 DOM 上有那张卡（不是一片空白）', async () => {
+    it('真的大脑吐的真字节 ⇒ ⇒ 真 DOM 上有那张卡（不是一片空白）', async () => {
       const raw = readFileSync(liveSsePath, 'utf8');
       const frames = raw
         .split(/\r?\n/)
@@ -305,7 +305,7 @@ describe('ConversationPage —— AG-UI 那一路', () => {
       renderPage();
       await send();
 
-      // ❶ 真字节里**真的有**那条叶区工具结果（端脑那一侧真的出声了）
+      // ❶ 真字节里**真的有**那条叶区工具结果（大脑那一侧真的出声了）
       const hasLobeResult = frames.some((f) => f.includes('encephalon_tool_result'));
       expect(hasLobeResult).toBe(true);
 

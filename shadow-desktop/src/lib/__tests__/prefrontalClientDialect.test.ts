@@ -62,7 +62,7 @@ function credsOf(call: unknown[]): string[] {
     .sort();
 }
 
-describe('prefrontalClient 方言（端脑返裸体）', () => {
+describe('prefrontalClient 方言（大脑返裸体）', () => {
   let mockFetch: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
@@ -77,7 +77,7 @@ describe('prefrontalClient 方言（端脑返裸体）', () => {
     vi.restoreAllMocks();
   });
 
-  it('端脑的裸体对象能被解开（createSession 不再抛）', async () => {
+  it('大脑的裸体对象能被解开（createSession 不再抛）', async () => {
     mockFetch.mockResolvedValue(okBody({
       id: 's1', session_id: 's1', tenant_id: 'default', title: null,
       status: 'active', created_at: '2026-11-01T00:00:00Z', closed_at: null,
@@ -88,7 +88,7 @@ describe('prefrontalClient 方言（端脑返裸体）', () => {
     expect(session.id).toBe('s1');
   });
 
-  it('端脑的裸体数组能被解开（listSessions 不再抛）', async () => {
+  it('大脑的裸体数组能被解开（listSessions 不再抛）', async () => {
     mockFetch.mockResolvedValue(okBody([{ id: 's1' }]));
     const { PrefrontalClient } = await import('../prefrontalClient');
     const client = new PrefrontalClient();
