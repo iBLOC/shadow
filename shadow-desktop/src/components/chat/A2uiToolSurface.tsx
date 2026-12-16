@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { buildSurfaceFromEvents, surfaceFromMessages } from '../../lib/a2uiProtocol';
+import { buildA2uiSurface, surfaceFromMessages } from '../../lib/a2uiProtocol';
 import type { A2uiMessage } from '../../lib/a2uiProtocol';
 import type { ActionListener } from '@a2ui/web_core';
 import { A2uiSurface } from './A2uiSurface';
@@ -50,10 +50,14 @@ export function a2uiEvents(result: unknown): readonly unknown[] | null {
  * AG-UI 内联这一条承载；本组件画的是「客户端工具结果」那一档。）
  */
 export function A2uiToolSurface({ events }: { events: readonly unknown[] }) {
-  const surface = useMemo(() => buildSurfaceFromEvents(events), [events]);
+  const { surface, errors } = useMemo(() => buildA2uiSurface(events), [events]);
 
   // ⚠️ 没收到 `beginRendering` ⇒ 半成品 ⇒ **不画**（与面板那条路同一套语义）。
-  if (!surface) return null;
+  // ⚠️ **但官方拒了 ⇒ ⇒ 必须说清**（见下面那段注释）⇒ ⇒ 没有错就仍然不画。
+  if (!surface) {
+    if (errors.length === 0) return null;
+    return <A2uiSurfaceError errors={errors} testId="a2ui-inline-surface-error" />;
+  }
 
   return (
     <div
@@ -61,6 +65,39 @@ export function A2uiToolSurface({ events }: { events: readonly unknown[] }) {
       data-testid="a2ui-inline-surface"
     >
       <A2uiSurface surface={surface} />
+      {errors.length > 0 ? <A2uiSurfaceError errors={errors} testId="a2ui-surface-error" /> : null}
+    </div>
+  );
+}
+
+/**
+ * **AG-UI 承载的那块面**（官方 `ACTIVITY_SNAPSHOT` 的 content）。
+ *
+ * ⚠️ 载荷已经是**官方 ops 数组**（A2UI v1.0 消息）⇒ ⇒ **零翻译**
+ * ⇒ ⇒ 大脑不合规就是官方 SDK 拒 ⇒ ⇒ 这里**如实不画**（不画一个假的空面板）。
+ */
+/**
+ * **官方 SDK 的错** —— 原样显示（官方已经人话化）⇒ ⇒ 不许换成自己编的文案。
+ *
+ * ⚠️ **为什么这一格必须存在**（2026-12-16 活体实测撞出来的）：
+ *   官方 SDK 对**不合规**的载荷会**整条拒**（例如组件 id 不是合法 UAX #31）
+ *   ⇒ ⇒ `surface` 是 null ⇒ ⇒ 组件返回 null
+ *   ⇒ ⇒ **界面上什么都没有** ⇒ ⇒ 用户只看到「未收到回复」
+ *   ⇒ ⇒ **失败长得像成功**。
+ *   ⇒ ⇒ 而 `lib/a2uiProtocol.ts` 的文件头写着「不合规就是一条明确的错误，不是一块空白」
+ *   ⇒ ⇒ 那句话**当时是假的**（错误数组被当成一次性垃圾桶丢掉了）⇒ ⇒ 现在补上。
+ */
+function A2uiSurfaceError({ errors, testId }: { errors: readonly string[]; testId: string }) {
+  return (
+    <div
+      className="mt-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
+      data-testid={testId}
+    >
+      {errors.map((message, index) => (
+        <div key={index} data-testid="a2ui-surface-error-message">
+          {message}
+        </div>
+      ))}
     </div>
   );
 }
@@ -84,11 +121,20 @@ export function A2uiOpsSurface({
    */
   onAction?: ActionListener;
 }) {
-  const surface = useMemo(
-    () => surfaceFromMessages(messages as A2uiMessage[], [], onAction),
-    [messages, onAction],
-  );
-  if (!surface) return null;
+  // ⚠️ **错误数组不许再是「一次性垃圾桶」** —— 官方 SDK 拒了载荷时，
+  //   那句原话就是**唯一**能让用户知道「面没出来、为什么」的东西
+  //   ⇒ ⇒ 收进状态 ⇒ ⇒ 画出来（**失败不许长得像成功**）。
+  const { surface, errors } = useMemo(() => {
+    const errs: string[] = [];
+    const built = surfaceFromMessages(messages as A2uiMessage[], errs, onAction);
+    return { surface: built, errors: errs };
+  }, [messages, onAction]);
+
+  // ⚠️ **没有面**：官方拒了 ⇒ ⇒ 说出错；本来就没内容 ⇒ ⇒ 仍然不画（半成品）。
+  if (!surface) {
+    if (errors.length === 0) return null;
+    return <A2uiSurfaceError errors={errors} testId="a2ui-surface-error" />;
+  }
 
   return (
     <div
@@ -96,6 +142,7 @@ export function A2uiOpsSurface({
       data-testid="a2ui-agui-surface"
     >
       <A2uiSurface surface={surface} />
+      {errors.length > 0 ? <A2uiSurfaceError errors={errors} testId="a2ui-surface-error" /> : null}
     </div>
   );
 }
