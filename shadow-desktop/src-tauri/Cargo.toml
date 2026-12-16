@@ -303,6 +303,9 @@ uiautomation = { version = "0.25", features = ["pattern"] }
 # Only the low-level keyboard hook surface is needed: Foundation
 # (LRESULT/WPARAM), WindowsAndMessaging (SetWindowsHookExW family) and
 # LibraryLoader (GetModuleHandleW). See src/global_keys.rs.
+# ⚠️ 桌面端自己的 windows **保持 0.61**（这一刀不动）—— 数字人接线踩到的 windows
+#   版本错配（Bevy 那条链）在下面 `[patch.crates-io] gpu-allocator` 那条注释里，
+#   那是 wgpu-hal／gpu-allocator 的事，不是本 crate 自己的事。
 windows = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_System_LibraryLoader",
@@ -333,6 +336,26 @@ windows = { version = "0.61", features = [
 # (cargo-test binaries died at load via muda's common-controls-v6
 # static import). Delete this patch once upstream flips the flag.
 tauri-plugin-wdio-webdriver = { path = "vendor/tauri-plugin-wdio-webdriver" }
+
+# ⚠️⚠️ **gpu-allocator 0.28.0 的 vendored 副本**（2026-12-16 数字人接线那一刀实测出来的）——
+#   桌面端接了 mirage（mirage-embed 的 `vrm` 档）⇒ ⇒ Bevy 0.20.1 把 **wgpu-hal 30.0.2**
+#   拉进依赖图 ⇒ ⇒ wgpu-hal 的 dx12 后端要 **gpu-allocator ^0.28**（0.28 是最后一版）
+#   ⇒ ⇒ 而 gpu-allocator 0.28.0 对 windows 的要求写的是 `>=0.53, <=0.62`
+#   ⇒ ⇒ semver 里 `<=0.62` 等价于 **≤ 0.62.0** ⇒ ⇒ **windows 0.62.1／0.62.2 根本不在范围内**
+#   ⇒ ⇒ 于是同一个 windows 出现了两个版本（0.61.3 给 tao／enigo／cpal，0.62.2 给
+#   wgpu-hal／uiautomation）⇒ ⇒ gpu-allocator 拿到 0.61.3 那份类型、wgpu-hal 传 0.62.2
+#   那份类型 ⇒ ⇒ `ID3D12Device` 成了**两个不同的名义类型** ⇒ ⇒ wgpu-hal 编译直接炸：
+#       error[E0308]: mismatched types（suballocation.rs:83）
+#       error[E0277]: the trait bound `ResourceCategory: From<&D3D12_RESOURCE_DESC>` …
+#   ⇒ ⇒ 索引里 gpu-allocator 只到 0.28.0（没有修好的新版）⇒ ⇒ **只能带一份改过的**。
+#   ⇒ ⇒ 改法只有一处：把 windows 的要求从 `>=0.53, <=0.62` 改成 **`>=0.62, <0.63`**
+#   ⇒ ⇒ （**下界也要动**：只放宽上界不够 —— `>=0.53, <0.63` 仍然允许 0.61.3，
+#   ⇒ ⇒ 而 0.61.3 早就被 tao／enigo／cpal 激活在图里 ⇒ ⇒ 解析器照样挑它 ⇒ ⇒ 同一个错）。
+#   ⇒ ⇒ 于是 gpu-allocator 与 wgpu-hal 一起落在 **windows 0.62.2**（uiautomation 的
+#   ^0.62.2 又把这一族的下界顶到 0.62.2）⇒ ⇒ 类型同一份 ⇒ ⇒ 编得过。
+#   ⇒ ⇒ **只改这一行**：版本号／features／源码一律照抄上游 0.28.0（vendor/gpu-allocator/）。
+#   ⇒ ⇒ 上游修好后（发了 0.28.1／0.29 之类把上界放宽的版本）**删掉这条补丁即可**。
+gpu-allocator = { path = "vendor/gpu-allocator" }
 
 # ⚠️⚠️ **sherpa-onnx：让 Windows 这一腿走「动态（/MD）」**（2026-12-13 出包一刀）。
 #
