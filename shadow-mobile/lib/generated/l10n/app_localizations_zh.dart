@@ -1255,6 +1255,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providersRefreshModels => '刷新模型';
 
   @override
+  String providersRefreshFailed(Object reason) {
+    return '刷新失败：$reason';
+  }
+
+  @override
   String get providersModelsNotFetched => '尚未获取';
 
   @override

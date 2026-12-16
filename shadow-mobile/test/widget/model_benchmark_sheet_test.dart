@@ -136,7 +136,7 @@ void main() {
     );
   });
 
-  testWidgets('端脑没起来 ⇒ 说清「没起来」，不是一句「没有模型」', (
+  testWidgets('大脑没起来 ⇒ 说清「没起来」，不是一句「没有模型」', (
     WidgetTester tester,
   ) async {
     final runner = DeviceBenchmarkRunner(
@@ -153,7 +153,7 @@ void main() {
       await tester.pump();
     }
 
-    expect(find.textContaining('端脑没起来'), findsOneWidget);
+    expect(find.textContaining('大脑没起来'), findsOneWidget);
   });
 
 

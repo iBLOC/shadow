@@ -32,6 +32,13 @@ class ProvidersState {
   /// **预设目录读不到**的原因（⇒ 只能自定义添加）。
   final String? presetError;
 
+  /// **每条供应商自己的错**（刷新模型失败等）—— 键＝供应商 id。
+  ///
+  /// ⚠️⚠️ **为什么与整页的 [error] 分开** —— 一次刷新失败**只是这一条**的事
+  /// ⇒ ⇒ 以前它写进整页的 `error` ⇒ ⇒ 界面把**整个列表**换成红屏 ⇒ ⇒
+  /// ⇒ 用户连别的供应商都点不了 ⇒ ⇒ 「一条坏了 ⇒ 全页坏了」（失败长得像全坏）。
+  final Map<String, String> providerErrors;
+
   const ProvidersState({
     this.providers = const [],
     this.presets = const [],
@@ -39,6 +46,7 @@ class ProvidersState {
     this.isLoadingPresets = false,
     this.error,
     this.presetError,
+    this.providerErrors = const {},
   });
 
   ProvidersState copyWith({
@@ -48,6 +56,7 @@ class ProvidersState {
     bool? isLoadingPresets,
     String? error,
     String? presetError,
+    Map<String, String>? providerErrors,
     bool clearError = false,
     bool clearPresetError = false,
   }) {
@@ -60,6 +69,8 @@ class ProvidersState {
       // ⇒ 就算界面想渲染错误也拿不到 ⇒ 这里改成「不传就保留」。
       error: clearError ? null : (error ?? this.error),
       presetError: clearPresetError ? null : (presetError ?? this.presetError),
+      // ⚠️ **每条自己的错**：整份换（不传就保留）⇒ ⇒ 记错／清错都只动这一条。
+      providerErrors: providerErrors ?? this.providerErrors,
     );
   }
 }
@@ -283,11 +294,31 @@ class ProvidersNotifier extends StateNotifier<ProvidersState> {
     try {
       await _client.fetchProviderModels(id);
       await loadProviders();
+      // ⚠️ **成功 ⇒ ⇒ 这一条的错清掉**（不许留旧错吓人）。
+      _clearProviderError(id);
       // ⚠️ **模型清单变了 ⇒ ⇒ 候选目录也变了 ⇒ ⇒ 缓存作废**。
       _catalogChanged();
     } catch (e) {
-      state = state.copyWith(error: e.toString());
+      // ⚠️⚠️ **一次刷新失败不许把整页变成红屏**（2026-12-16）—— 那是**这一条**
+      // 的事 ⇒ ⇒ 以前它写进整页的 `error` ⇒ ⇒ 界面把**整个列表**换成红屏
+      // ⇒ ⇒ 用户连别的供应商都点不了 ⇒ ⇒ 「一条坏了 ⇒ 全页坏了」。
+      // ⇒ ⇒ 现在错记在**这一条自己身上** ⇒ ⇒ 列表照旧（别的照样能点）。
+      _setProviderError(id, e.toString());
     }
+  }
+
+  /// **这一条自己的错**（刷新失败等）—— 记下来给那张卡显示。
+  void _setProviderError(String id, String reason) {
+    final next = Map<String, String>.of(state.providerErrors);
+    next[id] = reason;
+    state = state.copyWith(providerErrors: Map<String, String>.unmodifiable(next));
+  }
+
+  /// 成功 ⇒ ⇒ 清掉这一条的错（只动这一条）。
+  void _clearProviderError(String id) {
+    if (!state.providerErrors.containsKey(id)) return;
+    final next = Map<String, String>.of(state.providerErrors)..remove(id);
+    state = state.copyWith(providerErrors: Map<String, String>.unmodifiable(next));
   }
 }
 
@@ -432,6 +463,9 @@ class _ProviderCard extends ConsumerWidget {
         provider.models.where((m) => m.available != false).toList();
     final model = provider.selectedModel ??
         (downloaded.isNotEmpty ? downloaded.first.id : null);
+    // ⚠️ **这一条自己的错**（刷新失败等）—— 只落在**这一张卡**上
+    // ⇒ ⇒ 整页的列表照旧画（别的供应商照样能点）。
+    final providerError = ref.watch(providersNotifierProvider).providerErrors[provider.id];
     return GlassCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -648,6 +682,18 @@ class _ProviderCard extends ConsumerWidget {
               ],
             ),
           ),
+          // ⚠️⚠️ **这一条自己的错** —— 说人话（本地化标签 ＋ 原话）
+          // ⇒ ⇒ 原话留着（排查要靠它）⇒ ⇒ 标签不许硬编码中文。
+          if (providerError != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              l10n.providersRefreshFailed(providerError),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: AppColors.error),
+            ),
+          ],
           // ⚠️ 内置条目（neuron）**不可编辑/删除**（注册表里只读 ⇒ ⇒ 按了
           // 只会拿到 400）⇒ ⇒ 界面不给这两个按钮。
           if (!provider.builtin) ...[
