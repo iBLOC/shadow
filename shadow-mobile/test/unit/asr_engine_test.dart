@@ -62,7 +62,7 @@ void main() {
     }
   });
 
-  test('❶ 端口 0（端脑没起来）⇒ 压根不发请求，且说清原因', () async {
+  test('❶ 端口 0（大脑没起来）⇒ 压根不发请求，且说清原因', () async {
     AsrEngine.runtimeAgentPort = () => 0;
     final engine = AsrEngine(httpClient: scripted());
 
@@ -70,7 +70,7 @@ void main() {
 
     expect(seen, isEmpty);
     expect(result.ok, isFalse);
-    expect(result.reason, contains('端脑没起来'));
+    expect(result.reason, contains('大脑没起来'));
     expect(AsrEngine.lastFailure, isNotNull);
   });
 

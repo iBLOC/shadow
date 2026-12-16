@@ -582,6 +582,7 @@
   "providersPreviewModels": "Preview models",
   "providersSelectModel": "Select model",
   "providersRefreshModels": "Refresh models",
+  "providersRefreshFailed": "Refresh failed: {reason}",
   "providersModelsNotFetched": "Not fetched yet",
   "settingsMemoryUsage": "Memory usage",
   "settingsDeviceDiscovery": "Device discovery",
