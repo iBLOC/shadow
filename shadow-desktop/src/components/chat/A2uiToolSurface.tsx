@@ -84,7 +84,7 @@ export function A2uiToolSurface({ events }: { events: readonly unknown[] }) {
  *   ⇒ ⇒ `surface` 是 null ⇒ ⇒ 组件返回 null
  *   ⇒ ⇒ **界面上什么都没有** ⇒ ⇒ 用户只看到「未收到回复」
  *   ⇒ ⇒ **失败长得像成功**。
- *   ⇒ ⇒ 而 `lib/a2uiProtocol.ts` 的文件头写着「不合规就是一条明确的错误，不是���块空白」
+ *   ⇒ ⇒ 而 `lib/a2uiProtocol.ts` 的文件头写着「不合规就是一条明确的错误，不是一块空白」
  *   ⇒ ⇒ 那句话**当时是假的**（错误数组被当成一次性垃圾桶丢掉了）⇒ ⇒ 现在补上。
  */
 function A2uiSurfaceError({ errors, testId }: { errors: readonly string[]; testId: string }) {
