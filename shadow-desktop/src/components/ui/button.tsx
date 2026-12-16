@@ -1,10 +1,10 @@
 import * as React from "react"
-import { Slot } from "@radix-ui/react-slot"
 import { cva, type VariantProps } from "class-variance-authority"
 import { Loader2 } from "lucide-react"
 import { Button as AstryxButton } from "@astryxdesign/core/Button"
 
 import { cn } from "@/lib/utils"
+import { Slot } from "./slot"
 
 const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
@@ -92,8 +92,11 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
      *    astryx 渲染 `children ?? label` ⇒ 我们的 children（icon＋文本混合）
      *    原样进按钮，`label` 只作可访问名兜底。
      *
-     * asChild 例外：7 个调用点（Link 包装等）—— astryx 的 `as` 语义与
-     * Radix Slot 不同 ⇒ 这 7 处保持原 Slot 路径（仍是 CVA 类）。
+     * asChild 例外：7 个调用点（Link 包装等）—— astryx 的 as 语义与
+     *      * 「把 props 铺到子元素上」不同 ⇒ 这 7 处保持原 Slot 路径（仍是 CVA 类）。
+     * ⚠️ **2026-12-16**：那个 Slot 从 @radix-ui/react-slot 换成本仓自己的
+     * ./slot（语义逐字一致：className 合并、事件先跑子元素、
+     * preventDefault 则不跑我们的）⇒ ⇒ 少一个组件库。
      */
     if (asChild) {
       const Comp = Slot
