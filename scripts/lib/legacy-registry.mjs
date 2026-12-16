@@ -553,6 +553,19 @@ export const REGISTRY = {
     excludeDirs: [...COMMON_EXCLUDE_DIRS],
     excludeFiles: [...COMMON_EXCLUDE_FILES],
     allowed: [],
+    // ⚠️ 2026-12-16：**mirage 是纯本地仓** ⇒ ⇒ **GitHub 上没有这个仓名**
+    //    （2026-12-16 实测两处：`gh api repos/iBLOC/mirage` → HTTP 404；
+    //    本地 `git remote -v` **零行** ⇒ 这个仓**从来没配过 remote**；
+    //    按家族约定该仓**不推远端**）⇒ ⇒ 于是 actions/checkout **必然 404**。
+    //    ⇒ ⇒ 照注册表机械补 checkout ⇒ ⇒ **CI 的跨仓闸会死在 checkout 步骤**：
+    //    实测 run 49835587657 第 11 步「Checkout mirage」红 ⇒ ⇒ 排在它之后的
+    //    neuron／parietal／prefrontal／synapse／temporal／encephalon **一个都没检出**
+    //    ⇒ ⇒ **全部闸步骤被跳过** ⇒ ⇒ 读数是「0 道 ｜ 真判 0」——一盏说不出自己验了什么的灯。
+    //    ⇒ ⇒ 故登记成「CI 检不出」：**它不进 CI 的检出清单**（清单由 CI_CHECKOUT 算出）。
+    //    ⚠️ **这一格并没有因此没人判** —— 它在**本机** ⇒ ⇒ **本地**跨仓闸
+    //    （scripts/check-legacy-residue-all.mjs）**照判它** ⇒ ⇒ 覆盖面那节会印「本地已扫」。
+    ciCheckout: false,
+    ciReason: '**纯本地仓**（没有 remote ⇒ GitHub 上不存在这个仓名 ⇒ 按家族约定不推远端）⇒ ⇒ CI 检不出 ⇒ ⇒ 那一格由**本地**跨仓闸 scripts/check-legacy-residue-all.mjs 承担（本机有这一格 ⇒ 闸照判它）。',
   },
 
   // ── 以下仓**已确认干净**（2026-11-04 全仓 git grep 命中 0）────────────

@@ -81,6 +81,16 @@ const IS_CI = process.env.GITHUB_ACTIONS === 'true' || process.env.CI === 'true'
  *    标记 ⇒ ⇒ 那里「检出清单少一个仓」仍然**阻断**（那才是真缺口）。
  */
 const AS_SUBSCOPE = process.argv.includes('--as-subscope');
+/**
+ * ⚠️ 2026-12-16：**只对「CI 检出清单」**（不扫任何仓）⇒ ⇒ 用作 CI 的**前置自检**。
+ *
+ * ⚠️ 为什么要有这一档：清单里写错一个仓 ⇒ ⇒ actions/checkout 404 ⇒ ⇒
+ *    整个 job **死在 checkout 步骤** ⇒ ⇒ 后面的兄弟仓一个都检不出 ⇒ ⇒
+ *    **全部闸步骤被跳过** ⇒ ⇒ 读数「0 道 ｜ 真判 0」——一盏说不出自己验了什么的灯。
+ *    ⇒ ⇒ 这一档在**任何检出之前**先把清单对一遍 ⇒ ⇒ 坏了当场出声。
+ * ⚠️ 它**不是闸**（CI 里不走 run-gate-once）⇒ ⇒ 不落判读记录 ⇒ ⇒ 不重复计分母。
+ */
+const CI_MANIFEST_ONLY = process.argv.includes('--ci-manifest-only');
 
 const line = '='.repeat(72);
 console.log(line);
@@ -176,10 +186,38 @@ function readCiCheckoutList() {
   return [...names].sort();
 }
 
+/**
+ * **判据 ⑤**：给一份「检出清单」，指出里面**不该在**的仓。
+ *
+ * ⚠️ 为什么要单独拎出来（2026-12-16 真 CI 实测）：清单里混进一个**GitHub 上
+ *    不存在**的仓（当时是 mirage）⇒ ⇒ actions/checkout 404 ⇒ ⇒ **整个 job
+ *    死在 checkout 步骤** ⇒ ⇒ 后面的兄弟仓一个都检不出 ⇒ ⇒ 全部闸被跳过
+ *    ⇒ ⇒ 读数「0 道 ｜ 真判 0」——一盏**说不出自己验了什么**的灯。
+ * ⇒ ⇒ 这一族要在**检出之前**就被抓住 ⇒ ⇒ 故做成纯函数（可喂合成夹具做负控）。
+ *
+ * @param {string[]|null} list 仓名列表（ci.yml 的检出清单）
+ * @returns {{localOnly: string[], unregistered: string[]}}
+ */
+function ciListProblems(list) {
+  const names = list || [];
+  return {
+    // ⚠️ **CI 检不出的仓**（纯本地仓 / 不在 GitHub / 只是某个仓的 clone）
+    //    ⇒ ⇒ 它在 checkout 步骤**必然 404** ⇒ ⇒ 必须拦在清单之外。
+    localOnly: names.filter((n) => LOCAL_ONLY[n]),
+    // ⚠️ **没人管的仓**（不在注册表里）⇒ ⇒ 它的残留**没有闸在看**。
+    //    ⚠️ SELF_OWNED 的仓**不是坏仓** —— encephalon 检出是为判据 ④
+    //    比对引擎副本 ⇒ ⇒ 必须豁免。
+    unregistered: names.filter((n) => !REGISTRY[n] && !SELF_OWNED.has(n)),
+  };
+}
+
 let ciList = null;
 let ciMissing = [];
 let ciExtra = [];
 let ciSelfOwned = [];
+// ⚠️ 2026-12-16（**判据 ⑤**）：清单里混进的**两类坏仓**。
+let ciLocalOnly = [];
+let ciUnregistered = [];
 {
   ciList = readCiCheckoutList();
   const want = new Set(CI_CHECKOUT);
@@ -190,6 +228,13 @@ let ciSelfOwned = [];
   //    ⇒ ⇒ 把它剔出「多检」（否则会报一条**假的**漂移）⇒ ⇒ 但要**打印出来**。
   ciExtra = [...got].filter((n) => !want.has(n) && !SELF_OWNED.has(n));
   ciSelfOwned = [...got].filter((n) => SELF_OWNED.has(n) && n !== 'shadow');
+  // ⚠️ 2026-12-16（**判据 ⑤**）：「多检」这个笼统说法要**拆开** ——
+  //    ① **CI 检不出的仓**（LOCAL_ONLY）⇒ ⇒ 它**必然死在 checkout 步骤**；
+  //    ② **没人管的仓**（不在注册表里）⇒ ⇒ 它的残留**没有闸在看**。
+  //    ⇒ ⇒ 两类都**阻断**（原来「多检无害」的说法会把这一族放过去）。
+  const problems = ciListProblems(ciList);
+  ciLocalOnly = problems.localOnly;
+  ciUnregistered = problems.unregistered;
   console.log('');
   console.log('▶ CI 清单对账（ci.yml 的 legacy-residue-stack job ↔ 注册表）');
   if (ciList === null) {
@@ -203,14 +248,39 @@ let ciSelfOwned = [];
       console.log('  · 另检出 SELF_OWNED 的仓（判据 ④ 要比对引擎副本，**不被本闸扫描**）：' + ciSelfOwned.join(', '));
     }
     if (ciExtra.length > 0) {
-      console.log('  ✗ ci.yml 多检了：' + ciExtra.join(', ') + '  ⇒ 注册表里没有它们 ⇒ 多检无害但说明两边漂了。');
+      console.log('  ✗ ci.yml 多检了：' + ciExtra.join(', ') + '  ⇒ 这几仓要么「CI 检不出」要么「没人管」（明细见下面的判据 ⑤）⇒ ⇒ 说明两边漂了。');
     }
     if (ciMissing.length > 0) {
       console.log('  ✗ ci.yml **少检了**：' + ciMissing.join(', '));
       console.log('    ⇒ 这些仓的残留在 CI 上**没人判** ⇒ 阻断。');
       console.log('    ⇒ 修法：在 ci.yml 的 legacy-residue-stack job 里补 checkout 步骤。');
     }
+    // ⚠️ 2026-12-16（**判据 ⑤**）：下面两类**同样阻断** —— 原来它们被笼统地
+    //    叫「多检（无害）」⇒ ⇒ 而「无害」恰好是那一族的真名：清单里写一个
+    //    检不出的仓 ⇒ ⇒ 整个 job 死在 checkout 步骤 ⇒ ⇒ 一盏说不出自己验了什么的灯。
+    if (ciLocalOnly.length > 0) {
+      console.log('  ✗ ci.yml 清单里混进了 **CI 检不出的仓**：' + ciLocalOnly.join(', '));
+      console.log('    ⇒ 这些仓**在 GitHub 上不存在**（纯本地仓 / 不在 GitHub）⇒ ⇒ actions/checkout **必然 404**');
+      console.log('    ⇒ ⇒ 整个 job 会**死在 checkout 步骤** ⇒ ⇒ 后面的兄弟仓一个都检不出 ⇒ ⇒ 全部闸被跳过');
+      console.log('    ⇒ ⇒ 修法：从 ci.yml 的清单里去掉 ⇒ ⇒ 并在 lib/legacy-registry.mjs 登记 ciCheckout:false ＋ ciReason。');
+    }
+    if (ciUnregistered.length > 0) {
+      console.log('  ✗ ci.yml 清单里检出了 **没人管的仓**：' + ciUnregistered.join(', '));
+      console.log('    ⇒ 它们**不在注册表里** ⇒ ⇒ 它们的残留**没有闸在看** ⇒ ⇒ 阻断。');
+      console.log('    ⇒ ⇒ 修法：登记进 lib/legacy-registry.mjs（写清扫哪些目录）⇒ ⇒ 或者从清单里去掉。');
+    }
   }
+}
+
+// ⚠️ 2026-12-16：**只对清单**这一档（CI 的前置自检）⇒ ⇒ 不扫任何仓 ⇒ ⇒
+//    它的作用是「**在任何检出之前**就说清楚清单坏在哪」。
+if (CI_MANIFEST_ONLY) {
+  const bad = ciMissing.length > 0 || ciLocalOnly.length > 0 || ciUnregistered.length > 0;
+  console.log('');
+  console.log(bad
+    ? '✗ CI 检出清单**对不上**（见上面）⇒ ⇒ 修好再检出（这一步不扫仓）。'
+    : '✓ CI 检出清单对得上（判据 ③ 逐字一致 ＋ 判据 ⑤ 零坏仓）⇒ ⇒ 可以检出。');
+  process.exit(bad ? 1 : 0);
 }
 
 // ── 判据 ④：引擎副本一致性（两份必须**内容一致**）────────────────────
@@ -321,6 +391,26 @@ if (process.argv.includes('--self-test')) {
   console.log('▶ 自检（判据有没有分辨力）');
   let failed = 0;
   let tested = 0;
+  // ⚠️ 2026-12-16（**判据 ⑤**）：**清单负控** —— 证明这一族坏仓**会被抓住**
+  //    （不是「清单里没有就没事」的空转）⇒ ⇒ 喂合成夹具 ⇒ ⇒ 可数读数。
+  const manifestCases = [];
+  {
+    const clean = readCiCheckoutList();
+    const p0 = ciListProblems(clean);
+    manifestCases.push({
+      name: '正控：现装的清单 ⇒ 零坏仓',
+      ok: p0.localOnly.length === 0 && p0.unregistered.length === 0,
+    });
+    const localOnlyName = Object.keys(LOCAL_ONLY)[0];
+    manifestCases.push({
+      name: '负控 A：清单里混进「CI 检不出的仓」⇒ 必被抓住',
+      ok: ciListProblems([...(clean || []), localOnlyName]).localOnly.length === 1,
+    });
+    manifestCases.push({
+      name: '负控 B：清单里混进「没人管的仓」⇒ 必被抓住',
+      ok: ciListProblems([...(clean || []), 'not-a-registered-repo-xyz']).unregistered.length === 1,
+    });
+  }
   // ① shadow 仓根（它自己有闸，但这里也要证明引擎可用）
   {
     const r = runSelfTest({
@@ -364,8 +454,19 @@ if (process.argv.includes('--self-test')) {
   } else {
     console.error('✗ 自检：' + (tested - failed) + '/' + tested + ' 项红');
   }
+  // ⚠️ 清单负控的读数排在「仓全绿」那一档**之后** ⇒ ⇒ 判据纪律闸读的是
+  //    **第一个** N/N ⇒ ⇒ 不许被「3/3」顶掉（那一档才是这道闸的分母）。
+  const manifestFailed = manifestCases.filter((c) => !c.ok).length;
+  for (const c of manifestCases) {
+    console.log((c.ok ? '✓' : '✗') + ' 清单负控 —— ' + c.name);
+  }
+  if (manifestFailed === 0) {
+    console.log('✓ 清单负控：' + manifestCases.length + '/' + manifestCases.length + ' 通过');
+  } else {
+    console.error('✗ 清单负控：' + (manifestCases.length - manifestFailed) + '/' + manifestCases.length + ' 项红');
+  }
   console.log(line);
-  process.exit(failed > 0 ? 1 : 0);
+  process.exit(failed > 0 || manifestFailed > 0 ? 1 : 0);
 }
 
 /**
@@ -535,7 +636,9 @@ if (configGaps.length > 0) {
 
 console.log('');
 console.log(line);
-if (failed === 0 && unregistered.length === 0 && ciMissing.length === 0 && (AS_SUBSCOPE || ciRequiredMissing.length === 0) && configGaps.length === 0 && parityGaps.length === 0 && cannotJudge === 0) {
+// ⚠️ 2026-12-16：判据 ⑤ 的两格**必须**进「全绿」的条件 ⇒ ⇒ 否则会出现
+//    「一边印『✓ 全绿』，一边以退出码 1 结束」⇒ ⇒ 那是一盏自相矛盾的灯。
+if (failed === 0 && unregistered.length === 0 && ciMissing.length === 0 && (AS_SUBSCOPE || ciRequiredMissing.length === 0) && configGaps.length === 0 && parityGaps.length === 0 && cannotJudge === 0 && ciLocalOnly.length === 0 && ciUnregistered.length === 0) {
   console.log(AS_SUBSCOPE && checked === 0
     ? '✓ 本轮**没覆盖跨仓**（这个 job 没检出兄弟仓 ⇒ 扫了 0 个仓）⇒ ⇒ 这一格由 legacy-residue-stack job 负责 ⇒ ⇒ **不是「全绿」，是「没判」**。'
     : '✓ 全绿（扫了 ' + checked + ' 个仓 / ' + [...scanned.values()].reduce((a, b) => a + b, 0) + ' 个文件）');
@@ -549,6 +652,12 @@ if (failed === 0 && unregistered.length === 0 && ciMissing.length === 0 && (AS_S
   }
   if (ciMissing.length > 0) {
     console.error('✗ ci.yml 的 legacy-residue-stack job 少 checkout 了 ' + ciMissing.length + ' 个仓 ⇒ CI 上没人判它们 ⇒ 阻断。');
+  }
+  if (ciLocalOnly.length > 0) {
+    console.error('✗ ci.yml 的检出清单里混进了 ' + ciLocalOnly.length + ' 个「CI 检不出的仓」⇒ ⇒ 必然死在 checkout 步骤 ⇒ ⇒ 后面的仓与闸全被跳过 ⇒ 阻断。');
+  }
+  if (ciUnregistered.length > 0) {
+    console.error('✗ ci.yml 的检出清单里检出了 ' + ciUnregistered.length + ' 个「没人管的仓」⇒ ⇒ 它们的残留没有闸在看 ⇒ 阻断。');
   }
   if (ciRequiredMissing.length > 0 && IS_CI && !AS_SUBSCOPE) {
     console.error('✗ 另有 ' + ciRequiredMissing.length + ' 个登记在册的仓在 CI 上没检出 ⇒ 覆盖缺口 ⇒ 阻断。');
@@ -569,7 +678,7 @@ console.log(line);
 const blocked =
   failed > 0 || unregistered.length > 0 || ciMissing.length > 0 ||
   (IS_CI && !AS_SUBSCOPE && ciRequiredMissing.length > 0) || configGaps.length > 0 ||
-  parityGaps.length > 0;
+  parityGaps.length > 0 || ciLocalOnly.length > 0 || ciUnregistered.length > 0;
 if (blocked) process.exit(1);
 if (cannotJudge > 0) process.exit(2);
 process.exit(0);

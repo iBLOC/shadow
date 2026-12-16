@@ -925,6 +925,27 @@ jobs:
       - name: Checkout shadow
         uses: actions/checkout@v7
 
+      # ⚠️ 2026-12-16：Node **先架起来**（原来它在所有检出之后）⇒ ⇒ 因为下面
+      #    「检出清单对账」这一步要用 node 跑闸脚本（⇒ ⇒ 与后面的闸**同版本**）。
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ 2026-12-16：**检出清单先对账，再检出**（这一步在**任何 checkout 之前**）
+      #    ⇒ ⇒ 理由：**清单里写错一个仓 ⇒ ⇒ 整个 job 死在 checkout 步骤**
+      #    ⇒ ⇒ 排在它后面的兄弟仓一个都检不出 ⇒ ⇒ **全部闸步骤被跳过**
+      #    ⇒ ⇒ 读数是「0 道 ｜ 真判 0」⇒ ⇒ 一盏**说不出自己验了什么**的灯
+      #    （实测 run 49835587657：第 11 步「Checkout mirage」红 ⇒ ⇒ 后 20 步全 skipped）。
+      #    ⇒ ⇒ 这一步只做**清单对账**（判据 ③ 逐字一致 ＋ 判据 ⑤ 清单不许混进
+      #    「CI 检不出的仓」／「没人管的仓」）⇒ ⇒ 清单坏了 ⇒ ⇒ **当场出声**。
+      #    ⚠️ **它不阻断这个 job**（continue-on-error）⇒ ⇒ 判定权在**下面的跨仓闸**
+      #    （判据 ③／⑤ 会判红）⇒ ⇒ 这一步只是**提前说人话**（省得跑到一半才看懂）。
+      #    ⚠️ **它不是闸**（不走 run-gate-once）⇒ ⇒ 不落判读记录 ⇒ ⇒ 不重复计分母。
+      - name: 检出清单对账（先于任何 checkout）
+        continue-on-error: true
+        run: node scripts/check-legacy-residue-all.mjs --ci-manifest-only
+
       # ⚠️ 这份清单**必须与 scripts/lib/legacy-registry.mjs 算出来的 CI_CHECKOUT 一致**
       #    ⇒ 由 `node scripts/check-legacy-residue-all.mjs` 的「CI 清单对账」自动核对
       #    ⇒ YAML 少检一个仓 ⇒ **闸自己报红**（而不是 CI 悄悄少扫一半 ⇒ 假绿）。
@@ -948,6 +969,7 @@ jobs:
       #    ⇒ ⇒ 不检出 ⇒ ⇒ 那一格在 CI 上是空的（绿灯但什么都没查）。
       - name: Checkout agent-memory-benchmark
         uses: actions/checkout@v7
+        continue-on-error: true
         with:
           repository: iBLOC/agent-memory-benchmark
           path: agent-memory-benchmark
@@ -955,6 +977,7 @@ jobs:
 
       - name: Checkout amygdala
         uses: actions/checkout@v7
+        continue-on-error: true
         with:
           repository: iBLOC/amygdala
           path: amygdala
@@ -962,6 +985,7 @@ jobs:
 
       - name: Checkout diencephalon
         uses: actions/checkout@v7
+        continue-on-error: true
         with:
           repository: iBLOC/diencephalon
           path: diencephalon
@@ -969,6 +993,7 @@ jobs:
 
       - name: Checkout hengjian
         uses: actions/checkout@v7
+        continue-on-error: true
         with:
           repository: iBLOC/hengjian
           path: hengjian
@@ -976,6 +1001,7 @@ jobs:
 
       - name: Checkout hippocampus
         uses: actions/checkout@v7
+        continue-on-error: true
         with:
           repository: iBLOC/hippocampus
           path: hippocampus
@@ -983,22 +1009,29 @@ jobs:
 
       - name: Checkout lance-graph
         uses: actions/checkout@v7
+        continue-on-error: true
         with:
           repository: iBLOC/lance-graph
           path: lance-graph
           token: ${{ secrets.IBLOC_TOKEN }}
 
-      # ⚠️ 2026-12-03：mirage 登记进跨仓注册表 ⇒ ⇒ CI 必须检出它，否则
-      #    「登记在册但 CI 检不出」那一格当场报红（清单必须与注册表逐字一致）。
-      - name: Checkout mirage
-        uses: actions/checkout@v7
-        with:
-          repository: iBLOC/mirage
-          path: mirage
-          token: ${{ secrets.IBLOC_TOKEN }}
+      # ⚠️ 2026-12-16：**mirage 不在这里** —— 它是**纯本地仓**（没有 remote ⇒
+      #    GitHub 上不存在这个仓名 ⇒ 按家族约定不推远端）⇒ ⇒ actions/checkout
+      #    **必然 404** ⇒ ⇒ 2026-12-03 那一刀把它写进清单 ⇒ ⇒ 跨仓闸**死在
+      #    checkout 步骤**（实测 run 49835587657 第 11 步红 ⇒ ⇒ 排在它之后的
+      #    neuron／parietal／prefrontal／synapse／temporal／encephalon **一个都
+      #    没检出** ⇒ ⇒ **全部闸步骤被跳过** ⇒ ⇒ 读数「0 道 ｜ 真判 0」）。
+      #    ⇒ ⇒ 现在它登记成「CI 检不出」（scripts/lib/legacy-registry.mjs：
+      #    ciCheckout:false ＋ ciReason）⇒ ⇒ **不进 CI 的检出清单**。
+      #    ⚠️ **这一格并没有因此没人判** —— 它在**本机** ⇒ ⇒ **本地**跨仓闸
+      #    （scripts/check-legacy-residue-all.mjs）**照判它** ⇒ ⇒ 覆盖面那节
+      #    会印「本地已扫」⇒ ⇒ 「本地这一格干净」仍然有自动化证据。
+      #    ⚠️ **不许把它悄悄加回来** —— 判据 ⑤（清单里不许混进「CI 检不出的仓」）
+      #    会当场报红；清单与注册表必须逐字一致（判据 ③）。
 
       - name: Checkout neuron
         uses: actions/checkout@v7
+        continue-on-error: true
         with:
           repository: iBLOC/neuron
           path: neuron
@@ -1006,6 +1039,7 @@ jobs:
 
       - name: Checkout occipital
         uses: actions/checkout@v7
+        continue-on-error: true
         with:
           repository: iBLOC/occipital
           path: occipital
@@ -1013,6 +1047,7 @@ jobs:
 
       - name: Checkout parietal
         uses: actions/checkout@v7
+        continue-on-error: true
         with:
           repository: iBLOC/parietal
           path: parietal
@@ -1020,6 +1055,7 @@ jobs:
 
       - name: Checkout prefrontal
         uses: actions/checkout@v7
+        continue-on-error: true
         with:
           repository: iBLOC/prefrontal
           path: prefrontal
@@ -1027,6 +1063,7 @@ jobs:
 
       - name: Checkout resonance
         uses: actions/checkout@v7
+        continue-on-error: true
         with:
           repository: iBLOC/resonance
           path: resonance
@@ -1034,6 +1071,7 @@ jobs:
 
       - name: Checkout synapse
         uses: actions/checkout@v7
+        continue-on-error: true
         with:
           repository: iBLOC/synapse
           path: synapse
@@ -1044,6 +1082,7 @@ jobs:
       #    ⇒ ⇒ 检出它只为**比对两份引擎副本** ⇒ ⇒ 那一格才不是空的。
       - name: Checkout encephalon
         uses: actions/checkout@v7
+        continue-on-error: true
         with:
           repository: iBLOC/encephalon
           path: encephalon
@@ -1051,6 +1090,7 @@ jobs:
 
       - name: Checkout temporal
         uses: actions/checkout@v7
+        continue-on-error: true
         with:
           repository: iBLOC/temporal
           path: temporal
@@ -1062,15 +1102,11 @@ jobs:
       #    **逐字一致** ⇒ ⇒ 否则 check-legacy-residue-all.mjs 自己会报红。
       - name: Checkout ziti-rust
         uses: actions/checkout@v7
+        continue-on-error: true
         with:
           repository: iBLOC/ziti-rust
           path: ziti-rust
           token: ${{ secrets.IBLOC_TOKEN }}
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: '24'
 
       - name: Cross-repo Legacy residue check
         run: node scripts/run-gate-once.mjs --strict scripts/check-legacy-residue-all.mjs
