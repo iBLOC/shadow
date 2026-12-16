@@ -7,7 +7,13 @@ describe('Loading', () => {
     const { container } = render(<Loading />);
     const svg = container.querySelector('svg');
     expect(svg).toBeInTheDocument();
-    expect(svg).toHaveClass('animate-spin');
+    /**
+     * ⚠️ **2026-12-16：转圈那枚的底座从 lucide 的 Loader2 换成 astryx 的 Spinner**
+     * ⇒ ⇒ 动画不再由 Tailwind 的 `animate-spin` 类驱动（astryx 用自己的 keyframes）
+     * ⇒ ⇒ 判据从「**某个类名**在」改成「**转圈那枚**在」
+     * （astryx 的 Spinner 渲染 `role="progressbar"` 的 span ＋ 一枚 aria-hidden 的 svg）。
+     */
+    expect(container.querySelector('[role="progressbar"]')).toBeInTheDocument();
   });
 
   it('renders with text when provided', () => {

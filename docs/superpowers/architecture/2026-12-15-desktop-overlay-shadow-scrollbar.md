@@ -4,6 +4,15 @@
 > 基线＝master＝**1e1439c7**（已 rebase，零冲突）｜ 未合 master、未推远端
 > ⚠️ 2026-12-15 独立复核后的补正（闸的 2xl 失守 ＋ 两张废图）见 **⑩** 与 **§⑦.4**。
 > 用户原话：「桌面端这个菜单的阴影和滚动条问题一直没解决 已经换成最新的组件库方案了吗」
+>
+> ⚠️⚠️ **2026-12-16 更正（本刀之后，**本文件的「现状」段已过期**）** ——
+> **两个菜单的底座已从 Radix 换成 astryx**（用户裁定：astryx 是桌面端默认组件库，
+> 其他组件库要及时清理）。**换得动的根因**：astryx 的 `--shadow-low/med/high`
+> 现在是**我们 elevation 令牌的别名**（`src/styles/astryxTheme.ts`）
+> ⇒ ⇒ 「astryx 自带第二套阴影真相源」这个**否决理由已消**
+> ⇒ ⇒ 本文件 §② 里「astryx 不作为浮层主力」那一格**已作废**。
+> 详见 `2026-12-16-astryx-component-unification.md`。
+> ⚠️ **§⑦ 的真机读数仍是那一刀（Radix 底座）的读数** —— 描述的是当时的构建，不是今天的。
 
 ## ① 结论（一句话）
 
@@ -17,7 +26,7 @@
 1. **阴影**：Tailwind boxShadow 覆盖表补全 v4 内建刻度**全部档**（DEFAULT/2xs/xs/sm/md/lg/xl/2xl）⇒ 全部指向 var(--shadow-elevation-*)。
 2. **滚动条**：design-tokens.json 新增 scrollbar 段（明暗两套 thumb）⇒ 生成 --scrollbar-* ⇒ styles/scrollbar.css
    **标准属性（scrollbar-width / scrollbar-color）＋ WebKit 私有伪元素双写**，取值全部来自令牌。
-3. **浮层**：新建会话菜单与调试右键菜单改用 **Radix DropdownMenu / ContextMenu**（本仓 components/ui/ 封装），
+3. **浮层**：新建会话菜单与调试右键菜单改用**组件库原语**（⚠️ **2026-12-16 起是 astryx 的 DropdownMenu / ContextMenu**；本刀当时是 Radix），
    两个在用自制 modal 改走本仓 ui/dialog 原语 ⇒ 定位/翻转/贴边/关闭/焦点一次到位。
 
 ## ② 组件库选型：三个候选的**实读**对照
@@ -29,7 +38,7 @@
 |---|---|---|
 | **@shadcn/react@0.3.1** | package.json 的 exports **只有** ./message-scroller 与 ./questionnaire ⇒ **不提供任何菜单/浮层/滚动原语** | **出局**（它不是浮层方案） |
 | **@astryxdesign/core@0.7.17** | 有 DropdownMenu/ContextMenu/Popover/ScrollableArea，但：① 阴影走**它自己的** --shadow-low/med/high 命名空间（shadowVars）⇒ **第二套真相源**；② ScrollableArea.tsx:53-54 只写 scrollbar-color: var(--color-neutral) transparent ⇒ **无** scrollbar-width、**无** WebKit 私有伪元素；③ 菜单走原生 popover="auto" ＋ CSS anchor positioning（anchor-size()）＋ StyleX 原子类 | **不作为浮层主力**（浮层从未用过 astryx，仓内惯例是 components/ui/ 手写封装） |
-| **Radix（@radix-ui/react-*）** | 本仓已在用 react-alert-dialog / react-dialog / react-label / react-select / react-separator / react-slot ⇒ **同一族、同一心智**；浮层只需要补 react-dropdown-menu@2.2.4 ＋ react-context-menu@2.4.4 | **采用**（补齐已有组合缺的原语，**不构成换库**） |
+| **Radix（@radix-ui/react-*）** | 本仓已在用 react-alert-dialog / react-dialog / react-label / react-select / react-separator / react-slot ⇒ **同一族、同一心智**；浮层只需要补 react-dropdown-menu@2.2.4 ＋ react-context-menu@2.4.4 | **采用**（补齐已有组合缺的原语，**不构成换库**）· ⚠️ **2026-12-16 起作废**：菜单底座已回 astryx，react-dropdown-menu／react-context-menu／react-label／react-separator／react-slot **五个包已删**（见 `2026-12-16-astryx-component-unification.md`） |
 
 ### ②.1 为什么不用 @radix-ui/react-scroll-area（装了、读了源码、**卸载了**）
 
@@ -44,7 +53,7 @@ viewport 会**强制注入** data-radix-scroll-area-viewport 上的 scrollbar-wi
 
 ### ②.3 「不许为换库而换库」的守法
 
-本仓浮层的既有惯例是 components/ui/ 下 **Radix ＋ CVA ＋ cn ＋ Tailwind 类** 的手写封装
+本仓浮层的既有惯例是 components/ui/ 下 **Radix ＋ CVA ＋ cn ＋ Tailwind 类** 的手写封装（⚠️ 2026-12-16 起：菜单那一族是 **astryx ＋ 适配层**，其余仍是 Radix）
 （dialog.tsx / alert-dialog.tsx / select.tsx / modal.tsx）⇒ ⇒ 本次新增的 dropdown-menu.tsx / context-menu.tsx
 与它们**同构**（同一个 cn、同一套 Tailwind 原子类、同一套令牌）⇒ ⇒ **没有引入第二套 UI 框架**，
 astryx 仍然只在叶子组件（Button/Badge/Card/Divider/SideNav）上用。
@@ -122,7 +131,7 @@ design-tokens.json:160   "scrollbar" 段（width / radius / track / light.thumb 
 |---|---|---|
 | 逐处把 shadow-lg 改成 shadow-md、把 shadow-xl 改成 shadow-lg | Tailwind v4 **内建刻度还有 7 档**（DEFAULT/2xs/xs/sm/md/lg/xl/2xl）⇒ ⇒ 漏掉哪一档，哪一档就**落回内建 rgba**（实测产物 CSS：.shadow-xl{--tw-shadow:0 20px 25px -5px #0000001a, 0 8px 10px -6px #0000001a}） | **覆盖表**（tailwind.config.ts:84-92）把**全部档**接管 ⇒ ⇒ 新写任何一档都自动令牌化 ⇒ ⇒ 闸 R1 盯着「覆盖表必须盖住 v4 内建刻度全档」 |
 | 在全局 CSS 里加一条 ::-webkit-scrollbar | **私有伪元素只对 WebKit 生效** ⇒ ⇒ Firefox/标准引擎上**根本没有滑块**（改前实测 scrollbarWidth:"auto"、scrollbarColor:"auto" ⇒ **连标准属性都没写**）；且滑块色借用 --border ⇒ 两套主题都看不见 | **标准属性 ＋ 私有伪元素双写**，取值全部来自**独立于 --border** 的明暗两套令牌 ⇒ ⇒ 闸 R2 盯着「五个变量缺一即红 ＋ 明暗两套 thumb 必须不同」 |
-| 手搓菜单（role="menu" ＋ absolute ＋ z-20 ＋ 自己监听 document mousedown/Esc） | 定位/翻转/贴边/关闭/焦点**每一格都要自己写**，漏一格就出缝；且样式必然走散（手搓的会漏掉令牌） | **组件库原语**（Radix）接管行为，本仓只负责**样式归令牌** ⇒ ⇒ 闸 R3 盯着「src 内不许再出现手写 role=menu / 裸 fixed inset-0 模态」 |
+| 手搓菜单（role="menu" ＋ absolute ＋ z-20 ＋ 自己监听 document mousedown/Esc） | 定位/翻转/贴边/关闭/焦点**每一格都要自己写**，漏一格就出缝；且样式必然走散（手搓的会漏掉令牌） | **组件库原语**接管行为（本刀当时是 Radix；**2026-12-16 起是 astryx**），本仓只负责**样式归令牌** ⇒ ⇒ 闸 R3 盯着「src 内不许再出现手写 role=menu / 裸 fixed inset-0 模态」 |
 | 「改完了就完了」，没有尺子 | 没人记得 ⇒ ⇒ 下次照旧 | **防复发闸**（五族判据 ＋ **10 条变异用例并入普通跑**）⇒ ⇒ 掏空任一判据 ⇒ **普通跑 EXIT=1** |
 
 ## ⑥ 防复发闸

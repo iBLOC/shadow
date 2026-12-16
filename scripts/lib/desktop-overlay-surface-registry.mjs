@@ -7,7 +7,7 @@
  */
 
 /** 判据族数（自检要印 N/N） */
-export const RULE_COUNT = 5;
+export const RULE_COUNT = 7;
 
 /**
  * Tailwind v4 **内建**的阴影刻度 —— 覆盖表必须把它**整个**盖住。
@@ -71,6 +71,56 @@ export const ORPHAN_OVERLAYS = [
     rel: 'shadow-desktop/src/components/DelegateToPeerDialog.tsx',
     why: '同上（只有 tests/components/DelegateToPeerDialog.test.tsx 与 tests/e2e/discovery-flow.test.tsx 引用）。',
   },
+];
+
+/**
+ * **菜单浮层的底座＝astryx**（2026-12-16 用户裁定）。
+ *
+ * ⚠️ 为什么要有这一族：2026-12-15 那一刀把两个菜单做成 **Radix 底座**，
+ *   当时的理由是「astryx 的阴影走它自己的 --shadow-low/med/high ⇒ 第二套真相源」。
+ *   **2026-12-16 这个理由已被消掉**（见 ASTRYX_SHADOW_ALIASES）⇒ ⇒ 菜单回到 astryx。
+ *   ⇒ ⇒ 这一族把「底座」钉死：**改了就得改判据**，不许悄悄回退。
+ *
+ * 行为锚点＝**import 那几行**（不是类名、不是 DOM 形状）⇒ ⇒
+ * 上游改编译产物不会让这一族红，红只因「底座真的换了」。
+ */
+export const ASTRYX_MENU_BASE = [
+  {
+    rel: 'shadow-desktop/src/components/ui/dropdown-menu.tsx',
+    import: '@astryxdesign/core/DropdownMenu',
+  },
+  {
+    rel: 'shadow-desktop/src/components/ui/context-menu.tsx',
+    import: '@astryxdesign/core/ContextMenu',
+  },
+];
+
+/**
+ * **不许再出现的菜单底座 import**（全仓 src 面扫）。
+ * ⚠️ 只钉**菜单**这两个包 —— dialog / alert-dialog / select 还在 Radix 上
+ *   （理由见 2026-12-16 的方案文档：astryx 的 Dialog 走原生 <dialog>，
+ *   本仓 jsdom 台架没有 <dialog> 实现 ⇒ 迁移前要先补 polyfill）。
+ */
+export const FORBIDDEN_OVERLAY_IMPORTS = [
+  '@radix-ui/react-dropdown-menu',
+  '@radix-ui/react-context-menu',
+];
+
+/**
+ * **astryx 的阴影命名空间必须是我们 elevation 令牌的别名**。
+ *
+ * ⚠️ 这一族守的是「**单一真相源**」在 astryx 那一侧的落点：
+ *   astryx 的浮层读 --shadow-low/med/high（定义在 theme-neutral 的主题里）
+ *   ⇒ ⇒ 若这里不钉成别名，astryx 浮层的阴影就是**第二套真相源**
+ *   ⇒ ⇒ 菜单迁到 astryx 之后又会把阴影真相源劈成两半。
+ */
+export const ASTRYX_THEME_FILE = 'shadow-desktop/src/styles/astryxTheme.ts';
+
+/** [astryx 的 token 名, 必须指向的我们的令牌] */
+export const ASTRYX_SHADOW_ALIASES = [
+  ['--shadow-low', 'var(--shadow-elevation-sm)'],
+  ['--shadow-med', 'var(--shadow-elevation-md)'],
+  ['--shadow-high', 'var(--shadow-elevation-lg)'],
 ];
 
 /** 桌面端源码面（相对仓根） */
