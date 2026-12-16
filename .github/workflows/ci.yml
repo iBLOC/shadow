@@ -954,6 +954,11 @@ jobs:
       #    ⚠️ **它不阻断这个 job**（continue-on-error）⇒ ⇒ 判定权在**下面的跨仓闸**
       #    （判据 ③／⑤ 会判红）⇒ ⇒ 这一步只是**提前说人话**（省得跑到一半才看懂）。
       #    ⚠️ **它不是闸**（不走 run-gate-once）⇒ ⇒ 不落判读记录 ⇒ ⇒ 不重复计分母。
+      #    ⚠️ 2026-12-17：这条「不占分母」**现在有判据守着**（scripts/lib/gate-coverage.mjs
+      #    的 PRE_FLIGHT_FLAGS）⇒ ⇒ 豁免的**前提**是「**同一道脚本在同一个 job 里经由
+      #    判读通道判过**」⇒ ⇒ 下面那道通道步一旦被删 ⇒ ⇒ 这一步**立刻**回到
+      #    「没人收的闸」⇒ ⇒ Gate Tally Coverage **当场报红**（gate-step-not-tallied）
+      #    ⇒ ⇒ 不许有「没人收的洞」。
       - name: 检出清单对账（先于任何 checkout）
         continue-on-error: true
         run: node scripts/check-legacy-residue-all.mjs --ci-manifest-only

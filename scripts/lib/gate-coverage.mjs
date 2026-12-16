@@ -31,6 +31,10 @@
  *   · `--self-test` 的步 —— 那是**闸自己的夹具**，不是「一道闸」；
  *   · `--drill` 的步 —— 那是**副本演练**（绿→红→绿），不是一道闸；
  *   · `--report-only` 的步 —— 那是**普查/读数**，不阻断 ⇒ ⇒ 不该占分母。
+ *   · `--ci-manifest-only` 的步（**前置对账**，2026-12-17）—— 那是**清单那一格**
+ *     的前置读数（不扫仓／不判残留）⇒ ⇒ 判定权在**下面那道闸**（**同一道脚本**）
+ *     ⇒ ⇒ **前提**：同一道脚本在**同一个 job 里**经由判读通道判过
+ *     ⇒ ⇒ （前提不成立 ⇒ ⇒ 它**照旧**算一道闸 ⇒ ⇒ C1 照红 ⇒ ⇒ 不许有「没人收的洞」）。
  *
  * 用法：
  *   node scripts/lib/gate-coverage.mjs --self-test
@@ -46,6 +50,16 @@ const GATE_SCRIPT_RE = /(?:[\w.\-\/]*\/)?(check-[a-z0-9][a-z0-9-]*|gen_[a-z0-9_]
 
 /** 「不算闸步」的参数（见上面的口径）。 */
 export const NON_GATE_FLAGS = ['--self-test', '--drill', '--report-only'];
+
+/**
+ * 「**前置对账**」的参数（见上面的口径）—— ⚠️ 2026-12-17。
+ *
+ * ⚠️ 它**不是**无条件豁免：**前提**是同一道脚本在**同一个 job 里**经由判读通道判过
+ *    ⇒ ⇒ 那个主体**有人收**（⇒ ⇒ 这一步只是**提前说人话**，不是第二道闸）
+ *    ⇒ ⇒ 前提不成立 ⇒ ⇒ 它**照旧**算一道闸 ⇒ ⇒ C1 照红
+ *    ⇒ ⇒ 所以这条豁免**开不出**「没人收的洞」。
+ */
+export const PRE_FLIGHT_FLAGS = ['--ci-manifest-only'];
 
 export const CHANNEL_MARK = 'run-gate-once.mjs';
 export const TALLY_MARK = 'gate-tally.mjs';
@@ -146,27 +160,80 @@ export function gateScriptOf(step) {
 }
 
 /**
+ * 这一步是不是「**前置对账**」步（`--ci-manifest-only` 那一族）。
+ *
+ * ⚠️ 它**不是**「不算闸步」—— 它**要**看**有没有人收** ⇒ ⇒ 判定权在
+ *    `classifyJob`（那里知道本 job 里哪些脚本**经由通道**判过）。
+ *
+ * @param {{run:string}} step
+ * @returns {{script:string, flag:string}|null}
+ */
+export function preFlightScriptOf(step) {
+  const run = String((step && step.run) || '');
+  if (!run) return null;
+  for (const flag of NON_GATE_FLAGS) {
+    if (run.includes(flag)) return null;
+  }
+  for (const flag of PRE_FLIGHT_FLAGS) {
+    if (!run.includes(flag)) continue;
+    GATE_SCRIPT_RE.lastIndex = 0;
+    const m = GATE_SCRIPT_RE.exec(run);
+    if (!m) return null;
+    return { script: m[0], flag };
+  }
+  return null;
+}
+
+/**
  * 判一个 job：闸步清单 ／ 是否经由通道 ／ 有没有分母。
  * @param {{id:string, name:string, steps:{name:string, run:string}[]}} job
  */
 export function classifyJob(job) {
   const gates = [];
+  const preFlights = [];
   let viaChannel = false;
   let hasTally = false;
   let hasSink = false;
   const steps = job.steps || [];
+  // ⚠️ **第一遍**（2026-12-17）：先认「本 job 里**经由判读通道**判过哪些脚本」
+  //    ⇒ ⇒ 前置对账步的豁免**依赖它**（⇒ ⇒ 前提不成立 ⇒ ⇒ 照旧算一道闸 ⇒ ⇒ C1 照红）。
+  const channelScripts = new Set();
+  for (const step of steps) {
+    const run = String(step.run || '');
+    if (!run.includes(CHANNEL_MARK)) continue;
+    GATE_SCRIPT_RE.lastIndex = 0;
+    const m = GATE_SCRIPT_RE.exec(run);
+    if (m) channelScripts.add(m[0]);
+  }
   for (let i = 0; i < steps.length; i += 1) {
     const step = steps[i];
     const run = String(step.run || '');
     if (run.includes(CHANNEL_MARK)) viaChannel = true;
     if (run.includes(TALLY_MARK) && run.includes('--report')) hasTally = true;
     if (run.includes(SINK_MARK)) hasSink = true;
-    const g = gateScriptOf(step);
-    if (g) {
+    // ⚠️ **前置对账步**（2026-12-17）：它**不是**一道独立的闸 ⇒ ⇒ 不占分母
+    //    ⇒ ⇒ **前提**：同一道脚本在本 job 里**经由通道**判过（⇒ ⇒ 结论有人收）
+    //    ⇒ ⇒ 前提不成立 ⇒ ⇒ 下面那个 `gates.push` 照旧把它算成一道闸 ⇒ ⇒ C1 照红。
+    // ⚠️ **顺序要紧**：前置对账步**也是** `check-*.mjs` ⇒ ⇒ 必须**先**认它
+    //    ⇒ ⇒ 否则 `gateScriptOf` 会把它当普通闸步收走 ⇒ ⇒ 豁免永远轮不到。
+    const pf = preFlightScriptOf(step);
+    const g = pf ? null : gateScriptOf(step);
+    const pfCovered = pf ? channelScripts.has(pf.script) : false;
+    if (pf && pfCovered) {
+      preFlights.push({
+        name: step.name,
+        script: pf.script,
+        flag: pf.flag,
+        stepIndex: i + 1,
+        stepNo: i + 2,
+      });
+    } else if (g || pf) {
       gates.push({
         name: step.name,
-        script: g.script,
+        script: (g || pf).script,
         viaChannel: run.includes(CHANNEL_MARK),
+        // ⚠️ 这一步是不是**前置对账**（没被覆盖的那种）⇒ ⇒ 它**照旧**占分母。
+        preFlight: Boolean(pf),
         // ⚠️ **步号**（2026-11-11 本刀）—— 归因要能点名到「哪一步」。
         //    stepIndex ＝ **文件里**第几个步（1 起）；stepNo ＝ **GitHub 界面**里第几步。
         //    ⚠️ 两者**差 1** ⇒ ⇒ 因为界面把「Set up job」算作第 1 步
@@ -188,6 +255,8 @@ export function classifyJob(job) {
     name: job.name,
     needs: job.needs || [],
     gates,
+    // ⚠️ 前置对账步（**不占分母**，但**要可见**）—— 2026-12-17
+    preFlights,
     gateCount: gates.length,
     viaChannel,
     hasTally,
@@ -337,6 +406,16 @@ export function judgeWorkflow(text, opts) {
           '」（只是多等一会儿 ⇒ ⇒ 不判红）',
         );
       }
+    }
+  }
+  // ⚠️ 2026-12-17：前置对账步（**不占分母**）**要可见** ⇒ ⇒ 「放行 ≠ 看不见」。
+  for (const j of jobs) {
+    for (const pf of j.preFlights || []) {
+      notes.push(
+        'job「' + j.id + '」的第 ' + pf.stepIndex + ' 步「' + pf.name + '」（' + pf.script + ' ' + pf.flag +
+        '）⇒ ⇒ **前置对账**（不扫仓／不判残留）⇒ ⇒ 它的结论由**同一 job 里经由判读通道的同名闸步**收' +
+        ' ⇒ ⇒ 不占分母',
+      );
     }
   }
   return {
@@ -491,6 +570,71 @@ function selfTest() {
     const st = wf.replace('scripts/check-foo.mjs', 'scripts/check-foo.mjs --report-only');
     const res = judgeWorkflow(st, { file: 't.yml' });
     return res.gateCount === 0;
+  });
+
+  // ── 前置对账步（2026-12-17）—— 豁免**必须**带前提 ⇒ ⇒ 不许有「没人收的洞」──
+  const wfPreFlight = wf.replace(
+    '      - name: gate\n        run: node scripts/run-gate-once.mjs --strict scripts/check-foo.mjs\n',
+    '      - name: preflight\n        run: node scripts/check-foo.mjs --ci-manifest-only\n' +
+      '      - name: gate\n        run: node scripts/run-gate-once.mjs --strict scripts/check-foo.mjs\n',
+  );
+
+  add('前置对账步（--ci-manifest-only）＋ 同 job 的通道步 ⇒ ⇒ **不占分母**（结论有人收）', () => {
+    const res = judgeWorkflow(wfPreFlight, { file: 't.yml' });
+    const job = res.jobs[0];
+    return (
+      res.gateCount === 1 &&
+      res.findings.length === 0 &&
+      (job.preFlights || []).length === 1 &&
+      job.preFlights[0].script === 'scripts/check-foo.mjs' &&
+      job.preFlights[0].stepIndex === 2
+    );
+  });
+
+  add('前置对账步**没有**对应的通道步 ⇒ ⇒ **照红**（不许有「没人收的洞」）', () => {
+    const st = wf.replace(
+      '      - name: gate\n        run: node scripts/run-gate-once.mjs --strict scripts/check-foo.mjs\n',
+      '      - name: preflight\n        run: node scripts/check-foo.mjs --ci-manifest-only\n',
+    );
+    const res = judgeWorkflow(st, { file: 't.yml' });
+    return (
+      res.gateCount === 1 &&
+      res.findings.length === 1 &&
+      res.findings[0].kind === 'gate-step-not-tallied' &&
+      (res.jobs[0].preFlights || []).length === 0
+    );
+  });
+
+  add('前置对账步的脚本与通道步**不是同一个** ⇒ ⇒ 照红（豁免是**按脚本**走的）', () => {
+    const st = wfPreFlight.replace(
+      'node scripts/run-gate-once.mjs --strict scripts/check-foo.mjs',
+      'node scripts/run-gate-once.mjs --strict scripts/check-bar.mjs',
+    );
+    const res = judgeWorkflow(st, { file: 't.yml' });
+    return (
+      res.gateCount === 2 &&
+      res.findings.length === 1 &&
+      res.findings[0].kind === 'gate-step-not-tallied' &&
+      (res.jobs[0].preFlights || []).length === 0
+    );
+  });
+
+  add('continue-on-error **不构成**豁免（直跑仍红）', () => {
+    const st = wf.replace(
+      '      - name: gate\n        run: node scripts/run-gate-once.mjs --strict scripts/check-foo.mjs\n',
+      '      - name: gate\n        continue-on-error: true\n        run: node scripts/check-foo.mjs\n',
+    );
+    const res = judgeWorkflow(st, { file: 't.yml' });
+    return (
+      res.gateCount === 1 &&
+      res.findings.length === 1 &&
+      res.findings[0].kind === 'gate-step-not-tallied'
+    );
+  });
+
+  add('「该验几道」：前置对账步**不占**分母（分母不被前置读数撑大）', () => {
+    const res = expectedGates({ text: wfPreFlight, jobId: 'a' });
+    return res.expected === 1 && res.gates.length === 1;
   });
 
   add('生成器类闸（gen_tokens / gen_nav / gen-icons）**也算**闸步', () => {

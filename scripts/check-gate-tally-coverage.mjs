@@ -19,6 +19,8 @@
  * ## 它判什么（三条）
  *
  *   C1  闸步**必须**经由判读通道（`run-gate-once.mjs`）⇒ ⇒ 否则它的结论没人收
+ *       （**前置对账步**（`--ci-manifest-only`）例外 ⇒ ⇒ 但**前提**是同一道脚本
+ *        在**同一个 job 里**经由通道判过 ⇒ ⇒ 前提不成立 ⇒ ⇒ 它**照旧**红）
  *   C2  含闸步的 job **必须**有汇总步（`gate-tally.mjs --report`）⇒ ⇒ 否则那盏灯没分母
  *   C3  有汇总步的 job **必须**有落盘步（写 `GATE_RESULT_FILE=`）⇒ ⇒
  *       否则汇总会读到空文件 ⇒ ⇒ 它会报「一行记录都没有」⇒ ⇒ **看着像绿**
@@ -111,6 +113,26 @@ function selfTest() {
     'run: node scripts/run-gate-once.mjs --strict scripts/check-foo.mjs',
     'run: node scripts/check-foo.mjs',
   );
+  // ⚠️ 2026-12-17：**前置对账步**（--ci-manifest-only）＋ 通道步 ＋ 自检步
+  //    ⇒ ⇒ 这一盏灯的**分母是真的**（前置读数不占分母／自检不占分母／
+  //    ⇒ ⇒ 那道真闸的结论有人收）。
+  const preFlightJob = [
+    'jobs:',
+    '  a:',
+    '    runs-on: ubuntu-latest',
+    '    steps:',
+    '      - name: sink',
+    '        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/g.ndjson" >> "$GITHUB_ENV"',
+    '      - name: preflight',
+    '        run: node scripts/check-foo.mjs --ci-manifest-only',
+    '      - name: gate',
+    '        run: node scripts/run-gate-once.mjs --strict scripts/check-foo.mjs',
+    '      - name: selftest',
+    '        run: node scripts/check-foo.mjs --self-test',
+    '      - name: tally',
+    '        run: node scripts/lib/gate-tally.mjs --report',
+    '',
+  ].join('\n');
 
   const withDir = (files, fn) => {
     const dir = mkdtempSync(join(tmpdir(), 'gate-coverage-'));
@@ -150,6 +172,31 @@ function selfTest() {
     const { results } = withDir({ 'ci.yml': direct }, (dir) => auditDir(dir));
     const cmp = reconcileCoverage(results, {}, ['ci.yml']);
     return cmp.strictFindings.length >= 1 && cmp.unregistered.length === 0;
+  });
+
+  add('前置对账步 ＋ 通道步 ＋ 自检步 ⇒ ⇒ **零缺口**（那盏灯的分母是真的）', () => {
+    const { results } = withDir({ 'ci.yml': preFlightJob }, (dir) => auditDir(dir));
+    const cmp = reconcileCoverage(results, {}, ['ci.yml']);
+    const job = results[0].jobs[0];
+    return (
+      cmp.strictFindings.length === 0 &&
+      results[0].gateCount === 1 &&
+      results[0].talliedGates === 1 &&
+      (job.preFlights || []).length === 1
+    );
+  });
+
+  add('前置对账步**没有**通道步 ⇒ ⇒ **红**（结论没人收 ⇒ ⇒ 那盏灯的分母是假的）', () => {
+    const lone = preFlightJob.replace(
+      '      - name: gate\n        run: node scripts/run-gate-once.mjs --strict scripts/check-foo.mjs\n',
+      '',
+    );
+    const { results } = withDir({ 'ci.yml': lone }, (dir) => auditDir(dir));
+    const cmp = reconcileCoverage(results, {}, ['ci.yml']);
+    return (
+      cmp.strictFindings.length === 1 &&
+      cmp.strictFindings[0].kind === 'gate-step-not-tallied'
+    );
   });
 
   add('读数里**带分母**（闸步数 / 经由通道数 / 有分母的 job 数）', () => {
@@ -240,6 +287,18 @@ function main() {
           tolerated: cmp.tolerated,
           unregistered: cmp.unregistered,
           stale: cmp.stale,
+          preFlights: scanned.results.flatMap((r) =>
+            (r.jobs || []).flatMap((j) =>
+              (j.preFlights || []).map((pf) => ({
+                file: r.file,
+                job: j.id,
+                stepIndex: pf.stepIndex,
+                name: pf.name,
+                script: pf.script,
+                flag: pf.flag,
+              })),
+            ),
+          ),
           perFile: scanned.results.map((r) => ({
             file: r.file,
             gates: r.gateCount,
@@ -267,6 +326,19 @@ function main() {
           r.jobsWithGates + ' ｜ 有分母 ' + r.jobsWithDenominator,
       );
     }
+    // ⚠️ 2026-12-17：前置对账步（**不占分母**）**要可见** ⇒ ⇒ 「放行 ≠ 看不见」。
+    let preFlightCount = 0;
+    for (const r of scanned.results) {
+      for (const j of r.jobs || []) {
+        for (const pf of j.preFlights || []) {
+          preFlightCount += 1;
+          console.log(
+            'ℹ [前置对账·不占分母] workflow「' + r.file + '」的 job「' + j.id + '」第 ' + pf.stepIndex +
+              ' 步「' + pf.name + '」（' + pf.script + ' ' + pf.flag + '）⇒ ⇒ 它的结论由**同一 job 里经由判读通道的同名闸步**收 ⇒ ⇒ 不占分母',
+          );
+        }
+      }
+    }
     for (const t of cmp.tolerated) {
       console.log(
         '⚠ [存量债] workflow「' + t.file + '」的 ' + t.count + ' 条分母缺口已登记 ⇒ ⇒ 放行（但仍可见）',
@@ -280,7 +352,7 @@ function main() {
     if (hardFailures.length === 0) {
       console.log(
         '✅ 零违规（' + scanned.results.length + ' 个 workflow ｜ 存量债 ' +
-          cmp.tolerated.length + ' 条已登记）',
+          cmp.tolerated.length + ' 条已登记 ｜ 前置对账步 ' + preFlightCount + ' 处（不占分母））',
       );
     } else {
       console.error('❌ 共 ' + hardFailures.length + ' 条违规（另有存量债 ' + cmp.tolerated.length + ' 条）');
