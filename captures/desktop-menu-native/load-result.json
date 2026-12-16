@@ -1,0 +1,18 @@
+{
+  "origin": "http://127.0.0.1:5178",
+  "href": "http://127.0.0.1:5178/index.html",
+  "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36 Edg/148.0.0.0",
+  "overlay": "0 2px 6px 0 #0000002e, 0 24px 48px -12px #0000003d, inset 0 0 0 1px #ffffff1f",
+  "edge": "#ffffff1f",
+  "sbThumb": "#3f3f46",
+  "sbWidth": "10px",
+  "supportsWebkitPseudo": true,
+  "scripts": [
+    "/assets/index-DJpeAIxl.js"
+  ],
+  "styles": [
+    "https://fonts.googleapis.com/css2?family=Exo+2:wght@300;400;500;600;700&family=Orbitron:wght@400;500;600;700&display=swap",
+    "/assets/index-CCRaker4.css"
+  ],
+  "bodyText": ""
+}

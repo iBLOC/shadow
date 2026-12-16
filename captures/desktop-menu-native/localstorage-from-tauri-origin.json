@@ -1,0 +1,6 @@
+{
+  "shadow-encephalon-store": "{\"state\":{\"connection\":{\"apiKey\":\"\",\"baseUrl\":\"\",\"userConfigured\":false}},\"version\":3}",
+  "settings_migrated_to_store": "true",
+  "theme-storage": "{\"state\":{\"theme\":\"dark\",\"appearance\":{\"accentSeed\":\"#71717A\",\"glassIntensity\":1,\"surfaceOverride\":null,\"chatBackground\":null}},\"version\":0}",
+  "shadow-memory-storage": "{\"state\":{\"currentSessionId\":null,\"personaId\":null},\"version\":0}"
+}
