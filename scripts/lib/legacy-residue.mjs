@@ -75,6 +75,76 @@ import { join, relative, sep } from 'node:path';
 /** 「cortex」这个词（大小写不敏感）—— 判据的本体。 */
 const CORTEX_RE = /cortex/i;
 
+/*
+ * ⚠️⚠️ **「端脑」同族判据**（2026-12-16 加）—— 本引擎的**第二族**。
+ * ============================================================================
+ *
+ * ## 为什么加这一族（实测来的，不是拍脑袋）
+ *   跨仓 legacy 闸**只盯 cortex** ⇒ ⇒ 2026-12-12「端脑这一层废除」之后
+ *   「端脑」二字**在跨仓面上没人判** ⇒ ⇒ 「端脑清理完了」这件事**没有自动化证据**。
+ *   ⇒ ⇒ 这一族把那盏灯补上：**中文概念词「端脑」与 cortex 同族受判**。
+ *
+ * ## 为什么**只盯中文词**（不把 Latin「telencephalon」也塞进来）
+ *   实测（2026-12-16，跨仓闸全部 18 个仓的面）：Latin「telencephalon」共 503 处
+ *   ⇒ ⇒ 剥掉**形状化合同白名单**（环境变量名 / 路由前缀 / wire 键 / serde tag /
+ *   测试夹具串）之后**仍剩 161 处** ⇒ ⇒ 其中绝大多数是**标识符形态**
+ *   ⇒ ⇒ 那是**真契约**（改了会坏东西）⇒ ⇒ 用户 2026-12-16 定的范围明写
+ *   「**不清理兼容层保留标识符**」⇒ ⇒ 把它们塞进这一族 ⇒ ⇒ 要么登记几十条
+ *   契约 token（豁免清单变成垃圾桶）⇒ ⇒ 要么把白名单放宽到没有牙。
+ *   ⇒ ⇒ 故：Latin 族由**端脑残留闸的 R2 族**判（它的豁免表是「按仓按文件」的
+ *   形态级白名单 ⇒ ⇒ 恰好管得住那些契约形态）⇒ ⇒ 两道闸分工，不重叠。
+ *
+ * ## 史证词形
+ *   注释 / 文档行里的「端脑仓／端脑时代／端脑这一层／…」指的是**当时那个已废除的
+ *   端脑仓** ⇒ ⇒ 那是史证 ⇒ ⇒ 放行；**代码行里同样的话仍然判红**
+ *   （history 类豁免只在注释 / 文档行生效 —— 与本引擎既有纪律一致）。
+ *
+ * ## 假阳性复合词
+ *   「移动端脑」「桌面端脑」不是「端脑」这个词（是「移动端／桌面端」＋「脑（面）」）
+ *   ⇒ ⇒ 单列，任何位置都不算命中。
+ */
+const ENDBRAIN_CN = '端脑';
+const ENDBRAIN_FALSE_FORMS = ['移动端脑', '桌面端脑'];
+const ENDBRAIN_HISTORY_FORMS = [
+  '端脑仓',              // 端脑仓
+  '端脑时代',        // 端脑时代
+  '端脑这一层',  // 端脑这一层
+  '端脑并入',        // 端脑并入
+  '端脑已废',        // 端脑已废
+  '端脑退役',        // 端脑退役
+  '端脑那一代',  // 端脑那一代
+  '端脑 v0',                  // 端脑 v0.x
+  '端脑 crate',               // 端脑 crate
+  '端脑主检出', // 端脑主检出
+];
+
+/** 判据族 id —— **哪一族开在哪一层，由调用方登记**（families 参数）。 */
+export const FAMILY_IDS = ['cortex', 'endbrain'];
+
+/**
+ * ⚠️ **默认只开 cortex 族** —— 「端脑」族必须**显式登记**才生效。
+ *   ⇒ ⇒ 理由：判据族是**逐仓登记**的（各仓只提供数据）⇒ ⇒ 仓漏登记 ⇒ ⇒
+ *   那一格的「端脑」就没人判 ⇒ ⇒ 但**跨仓入口的「配置缺口」判据**当场报出来
+ *   （见 scripts/check-legacy-residue-all.mjs：families 字段缺 ⇒ ⇒ 判红）
+ *   ⇒ ⇒ 不许静默漏。
+ */
+export const DEFAULT_FAMILIES = ['cortex'];
+
+/**
+ * 这一段文字里有没有**真正的**「端脑」（假阳性复合词不算）。
+ * @param {string} text
+ * @returns {boolean}
+ */
+function hasEndbrain(text) {
+  let i = text.indexOf(ENDBRAIN_CN);
+  while (i >= 0) {
+    const win = text.slice(Math.max(0, i - 4), i + 6);
+    if (!ENDBRAIN_FALSE_FORMS.some((f) => win.includes(f))) return true;
+    i = text.indexOf(ENDBRAIN_CN, i + ENDBRAIN_CN.length);
+  }
+  return false;
+}
+
 /**
  * 二进制文件不扫（`.so` / `.exe` / 图片…）—— 文本扫它们只会产出噪声。
  * 判法：前 8KB 里有 NUL 字节 ⇒ 当二进制。
@@ -213,7 +283,7 @@ export function isDocLine(line) {
  * @param {boolean} [docFile] 这个文件是不是**文档文件**（.md / .mdx）⇒ 里面每一行都算文档行
  * @returns {{residual:boolean, matched:string[], leftover:string, doc:boolean}}
  */
-export function classifyLine(line, allowed, docFile = false) {
+export function classifyLine(line, allowed, docFile = false, families = DEFAULT_FAMILIES) {
   const doc = isDocLine(line) || docFile;
   let rest = line;
   const matched = [];
@@ -225,14 +295,26 @@ export function classifyLine(line, allowed, docFile = false) {
       rest = rest.split(a.token).join('\u0000'); // 换成不可能命中 CORTEX_RE 的占位
     }
   }
-  return { residual: CORTEX_RE.test(rest), matched, leftover: rest, doc };
+  // ⚠️ **「端脑」这一族的史证词形**（只在注释 / 文档行豁免）——
+  //   代码行里出现「端脑仓」**照样判红**（那不是史证，那是活代码里的旧层名）。
+  if (families.includes('endbrain') && doc) {
+    for (const form of ENDBRAIN_HISTORY_FORMS) {
+      if (rest.includes(form)) rest = rest.split(form).join('\u0000');
+    }
+  }
+  // ⚠️ **两族同判**：cortex（旧产品名）＋ 端脑（已废除的那一层）⇒ ⇒ 同一条线里
+  //   只要还有任一族没清干净 ⇒ ⇒ 这一行就是残留。
+  const residual =
+    (families.includes('cortex') && CORTEX_RE.test(rest)) ||
+    (families.includes('endbrain') && hasEndbrain(rest));
+  return { residual, matched, leftover: rest, doc };
 }
 
 /**
  * 扫一批文件。
  * @returns {{residual: {file:string,line:number,text:string}[], exempted: {file:string,line:number,token:string}[], seenTokens: Set<string>}}
  */
-export function scanCorpus(files, allowed) {
+export function scanCorpus(files, allowed, families = DEFAULT_FAMILIES) {
   const residual = [];
   const exempted = [];
   const seenTokens = new Set();
@@ -248,8 +330,10 @@ export function scanCorpus(files, allowed) {
     const lines = text.split(/\r?\n/);
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      if (!CORTEX_RE.test(line)) continue;
-      const r = classifyLine(line, allowed, isDocFile(file));
+      // ⚠️ **两族同判**（2026-12-16 加）⇒ ⇒ 预筛也得认「端脑」这一族
+      //   ⇒ ⇒ 否则「只有端脑、没有 cortex」的行会被预筛丢掉 ⇒ ⇒ 尺子失明。
+      if (!CORTEX_RE.test(line) && !(families.includes('endbrain') && hasEndbrain(line))) continue;
+      const r = classifyLine(line, allowed, isDocFile(file), families);
       // ⚠️ 「腐烂」看的是**这个 token 在仓库里还找不找得到**，不是「这一行有没有被豁免」。
       //    `history` 类只在**文档行**算数 —— 它出现在代码行就是真残留（会被判红）。
       for (const a of allowed) {
@@ -319,6 +403,7 @@ export function runGate(o) {
     excludeDirs = [],
     excludeFiles = [],
     allowed = [],
+    families = DEFAULT_FAMILIES,
     selfTest = false,
   } = o;
 
@@ -342,7 +427,22 @@ export function runGate(o) {
     }
   }
 
-  const { residual, exempted, seenTokens } = scanCorpus(files, allowed);
+  const { residual, exempted, seenTokens } = scanCorpus(files, allowed, families);
+
+  // ── **不许静默默认绿**：判据探针（普通跑里就验「我的牙还在」）────────────
+  // ⚠️ **为什么探针用**空的**豁免表**：豁免表是**数据**（各仓自己提供）
+  //   ⇒ ⇒ 若探针带着它跑，某个仓一旦登记了那个词，探针就会「被豁免」⇒ ⇒
+  //   ⇒ 探针失明 ⇒ ⇒ 尺子被关掉（失败长得像成功）。
+  // ⚠️ **为什么探针**不问调用方开了哪一族**：判据本体是**引擎**的属性 ⇒ ⇒
+  //   引擎里那一族被掏空 ⇒ ⇒ **每个**调用者都该红 ⇒ ⇒ 探针自己指定族。
+  const probes = [
+    { name: 'cortex（旧产品名）', line: 'const label = "Cortex";', family: 'cortex' },
+    { name: '端脑（已废除的那一层）', line: 'const label = "端脑";', family: 'endbrain' },
+  ];
+  const blinded = [];
+  for (const probe of probes) {
+    if (!classifyLine(probe.line, [], false, [probe.family]).residual) blinded.push(probe.name);
+  }
 
   // ── 豁免条目是否腐烂 ──────────────────────────────────────────
   const rotten = allowed.filter((a) => !seenTokens.has(a.token));
@@ -404,9 +504,18 @@ export function runGate(o) {
     }
   }
 
+  if (blinded.length > 0) {
+    say('');
+    say('✗ **判据探针失明**（这一族咬不住自己的坏样本 ⇒ ⇒ 判据被掏空／恒真）:');
+    for (const b of blinded) say('  · ' + b);
+    say('');
+    say('  ⇒ 这一格**当场红**（退出码 1）—— 失败长得像成功，最危险。');
+    return { code: 1, out: out.join('\n'), residual, exempted, rotten, blinded, scannedFiles: files.length };
+  }
+
   if (residual.length > 0) {
     say('');
-    say(`✗ 残留 ${residual.length} 处 —— 「cortex」出现在活代码里:`);
+    say(`✗ 残留 ${residual.length} 处 —— 「cortex」／「端脑」出现在活代码里:`);
     for (const r of residual) {
       say(`  ${relative(root, r.file).split(sep).join('/')}:${r.line}  ${r.text}`);
     }
@@ -499,7 +608,7 @@ function collectSelfTestFiles(o) {
 }
 
 export function runSelfTest(o) {
-  const { allowed = [], root, label = '（自检）' } = o;
+  const { allowed = [], root, label = '（自检）', families = DEFAULT_FAMILIES } = o;
   const lines = [];
   const say = (s = '') => lines.push(s);
   let fails = 0;
@@ -524,7 +633,7 @@ export function runSelfTest(o) {
       return { code: 2, out: lines.join('\n') };
     }
     const files = collectSelfTestFiles(o);
-    const r = scanCorpus([...files, probe], allowed);
+    const r = scanCorpus([...files, probe], allowed, families);
     const caught = r.residual.some((x) => x.file === probe);
     try { unlinkSync(probe); } catch { /* 临时目录里删不掉也无妨 */ }
     if (caught) {
@@ -604,9 +713,63 @@ export function runSelfTest(o) {
     }
   }
 
-  say('');
-  // ⚠️ 读数必须是 **N/N**（可数）⇒ ⇒ 否则闸纪律闸判「读数不可比」。
-  const total = 5; // ①②③④⑤
+  // ⑥ 「端脑」这一族（新族）必须有牙 ⇒ ⇒ 代码行里的「端脑」必须判红
+  {
+    const r = classifyLine('const label = "端脑";', [], false, ['endbrain']);
+    if (r.residual) {
+      say('✓ ⑥ 「端脑」这一族（新族）在代码行里判红');
+    } else {
+      say('✗ ⑥ 「端脑」这一族在新族在代码行里没判红 ⇒ ⇒ 它是恒绿的');
+      fails++;
+    }
+  }
+
+  // ⑦ 注释行里的「端脑」（非史证词形）⇒ ⇒ 也要判红
+  {
+    const r = classifyLine('// 端脑那张面还没起来', [], false, ['endbrain']);
+    if (r.residual) {
+      say('✓ ⑦ 注释行里的「端脑」（非史证词形）也判红');
+    } else {
+      say('✗ ⑦ 注释行里的「端脑」没判红 ⇒ ⇒ 注释面也是残留');
+      fails++;
+    }
+  }
+
+  // ⑧ 注释行里的**史证词形**「端脑仓」⇒ ⇒ 不判红
+  {
+    const r = classifyLine('// 端脑仓目录已删', [], false, ['endbrain']);
+    if (!r.residual) {
+      say('✓ ⑧ 注释行里的史证词形「端脑仓」不判红');
+    } else {
+      say('✗ ⑧ 注释行里的史证词形「端脑仓」也判红 ⇒ ⇒ 将史证当残留');
+      fails++;
+    }
+  }
+
+  // ⑨ **代码行**里的史证词形「端脑仓」⇒ ⇒ 照样判红（history 只在注释/文档行豁免）
+  {
+    const r = classifyLine('const d = "端脑仓";', [], false, ['endbrain']);
+    if (r.residual) {
+      say('✓ ⑨ 代码行里的史证词形仍判红（history 类只在注释/文档行豁免）');
+    } else {
+      say('✗ ⑨ 代码行里的史证词形也被放过 ⇒ ⇒ 活代码里的旧层名会漏过');
+      fails++;
+    }
+  }
+
+  // ⑩ 假阳性复合词「桌面端脑」⇒ ⇒ **不**判红（它是「桌面端」＋「脑面」）
+  {
+    const r = classifyLine('// 桌面端脑面内嵌的 neuron 登记同一批模型', [], false, ['endbrain']);
+    if (!r.residual) {
+      say('✓ ⑩ 假阳性复合词「桌面端脑」不判红（是「桌面端」＋「脑面」）');
+    } else {
+      say('✗ ⑩ 假阳性复合词也判红 ⇒ ⇒ 尺子误红 ⇒ ⇒ 尺子被关掉');
+      fails++;
+    }
+  }
+
+  say('');  // ⚠️ 读数必须是 **N/N**（可数）⇒ ⇒ 否则闸纪律闸判「读数不可比」。
+  const total = 10; // ①②③④⑤⑥⑦⑧⑨⑩
   if (fails === 0) {
     say('✓ 自检：' + total + '/' + total + ' 条全绿');
     return { code: 0, out: lines.join('\n') };

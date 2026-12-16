@@ -420,7 +420,13 @@ export const REGISTRY = {
   },
 
   neuron: {
-    scanDirs: ['src', 'tests', 'examples', 'scripts'],
+    // ⚠️ 2026-12-16（**G2**）：**顶层三目录（fixtures／perf／tools）此前不在仓清单里**
+    //    ⇒ ⇒ 跨仓闸的「配置本身要成立」判据（每个顶层目录都得有交代）当场报缺口
+    //    ⇒ ⇒ 闸**恒红**（退出码 1）—— 这就是 G2 那盏恒红的灯。
+    //    ⇒ ⇒ 实测三者旧词／端脑同族**零命中**（fixtures 38 个 golden 夹具／perf 5 个
+    //    性能记录／tools 9 个探针工具文件）⇒ ⇒ **纳入扫描**（不是登记成刻意不扫）
+    //    ⇒ ⇒ 闸**能判它** ⇒ ⇒ 缺口消失 ⇒ ⇒ 闸不再恒红。
+    scanDirs: ['src', 'tests', 'examples', 'scripts', 'fixtures', 'perf', 'tools'],
     scanFiles: ['README.md', 'Cargo.toml'],
     // ⚠️ models/ **不扫** —— 那是模型权重 / 分词词表（tokenizer.json 里
     //    会出现 'cortex' 这种**普通英文词**，它是 tokenizer 的机械产物，
@@ -510,7 +516,18 @@ export const REGISTRY = {
     scanFiles: ['README.md', 'Cargo.toml'],
     excludeDirs: [...COMMON_EXCLUDE_DIRS],
     excludeFiles: [...COMMON_EXCLUDE_FILES],
-    allowed: [],
+    allowed: [
+      // ⚠️ 2026-12-16：prefrontal/Cargo.toml 有一行**用户原话的逐字引用**
+      //    （「用户原话「prefrontal不是前额叶吗作为叶区从大脑到端脑传递进来不需要自己推理」））
+      //    ⇒ ⇒ 那是**用户当时说的原话** ⇒ ⇒ 改了就是把用户的话改假 ⇒ ⇒ 史证
+      //    ⇒ ⇒ **只在注释 / 文档行豁免** ⇒ ⇒ 代码行里照样判红（history 类既有纪律）。
+      //    ⇒ ⇒ 登记的是**精确词形**（不是裸的「端脑」）⇒ ⇒ 豁免清单不会变垃圾桶。
+      {
+        token: '从大脑到端脑传递进来',
+        kind: 'history',
+        reason: '**用户原话的逐字引用**（Cargo.toml:94「用户原话「prefrontal不是前额叶吗作为叶区从大脑到端脑传递进来不需要自己推理」」）⇒ ⇒ 那是用户当时说的原话 ⇒ ⇒ 改了就是把用户的话改假 ⇒ ⇒ 只在注释/文档行豁免 ⇒ ⇒ 代码行里照样判红。',
+      },
+    ],
   },
 
   resonance: {
@@ -729,6 +746,22 @@ export const REGISTRY = {
 };
 
 /** 已经在跑自己那道闸的仓（由它们自己的薄壳 + 自己的 CI 负责） */
+/**
+ * **判据族** —— 本表管到的仓**默认**开哪几族。
+ *
+ * ⚠️ **为什么是「默认全开」而不是「逐仓登记」**（2026-12-16 实测）：
+ *   「端脑」这一族若**逐仓登记** ⇒ ⇒ 每加一个仓都要记得勾上
+ *   ⇒ ⇒ 忘了勾 ⇒ ⇒ 那一格的「端脑」**没人判**（假绿）⇒ ⇒ 而「有闸但漏了」
+ *   比「没有闸」更危险（它读起来像「已经清干净了」）。
+ *   ⇒ ⇒ 故：**默认全开**；要关掉的仓必须**显式**写 `families: ['cortex']`
+ *   ⇒ ⇒ 且跨仓闸会把那一格**打印出来**（不许静默关）。
+ *
+ * ⚠️ **为什么「端脑」族要进这道闸**：2026-12-12「端脑这一层废除」之后，
+ *   跨仓面上**没有任何一道闸**盯「端脑」二字 ⇒ ⇒ 「端脑清理完了」这件事
+ *   **没有自动化证据** ⇒ ⇒ 这一族把那盏灯补上（判据本体见 scripts/lib/legacy-residue.mjs）。
+ */
+export const REPO_FAMILIES = ['cortex', 'endbrain'];
+
 export const SELF_OWNED = new Set([
   'shadow',
   'encephalon',

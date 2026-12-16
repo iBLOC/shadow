@@ -176,6 +176,103 @@ export const TEST_PATH_RE =
  * ⚠️ 规则本身**不扫 scripts/**（R3 的面＝产品代码面）⇒ ⇒ 这里是把排除写明，
  *   免得将来有人把面放宽时把这批夹具扫进来 ⇒ ⇒ 新闸当场自己红。
  */
+/**
+ * **判据内白名单**（**G4**，2026-12-16）—— 闸的**判据族文件**里那些**必须留**的「端脑」措辞。
+ * ============================================================================
+ *
+ * ## 为什么要有这张表（实测来的，不是拍脑袋）
+ *   闸的判据族文件**自己**就带着大量「端脑」措辞 —— 因为**尺子得写得出它在量什么**
+ *   （判据字面量／规则 id／允许清单／负控夹具／改名史条目）⇒ ⇒ 那些措辞是**尺子的
+ *   一部分**，不是「活代码里的残留」⇒ ⇒ 但它们**长在仓里**⇒ ⇒ 谁都看得见 ⇒ ⇒
+ *   「端脑还在不在」在判据族文件这一格里**永远是「在」**⇒ ⇒ 那一格的读数失真。
+ *   ⇒ ⇒ 故：**逐文件登记**（每条带「为什么留」＋「什么时候撤」）⇒ ⇒ 看得见的豁免。
+ *
+ * ## 纪律
+ *   · **只登记判据族文件**（尺子自己的文件）⇒ ⇒ 产品代码面里的「端脑」一个字都不许进这张表。
+ *   · 每条必须带 **why** ＋ **until** ⇒ ⇒ 没有到期条件的豁免＝永久白名单＝尺子会失明。
+ *   · **防腐烂**：登记了却已经**不再含「端脑」措辞**的文件 ⇒ ⇒ 闸当场报「这条已腐烂」
+ *     ⇒ ⇒ 撤得掉，才说明这张表是活的（由 scripts/check-endbrain-residue.mjs 验）。
+ *   · ⚠️ **这张表不豁免任何判定**（R1 的面仍不扫 scripts/）⇒ ⇒ 它是**账**不是**法**：
+ *     「判据族文件里那些「端脑」措辞都属哪一类」被**逐条写下来**⇒ ⇒ 不再是
+ *     「没人解释的一堆字」⇒ ⇒ 要不要把 R1 的面扩到 scripts/ 是**下一刀**的裁决。
+ */
+export const CRITERION_FAMILY_ALLOWED = [
+  {
+    file: 'scripts/lib/endbrain-residue.mjs',
+    why: '**判据本体**（R1–R6 的判定实现 ＋ 判据探针 ＋ 假阳性词形表）—— 尺子得写得出它在量什么 ⇒ ⇒ 这些「端脑」是**判据字面量**。',
+    until: '判据改口径时同步改这里（改完就重新对账）',
+  },
+  {
+    file: 'scripts/lib/endbrain-residue-registry.mjs',
+    why: '**判据族注册表**（扫描面／豁免表／史证词形／规则 id）⇒ ⇒ 「端脑」是**被量的那个词**。',
+    until: '同上（判据族改口径时同步）',
+  },
+  {
+    file: 'scripts/lib/endbrain-residue-ledger.mjs',
+    why: '**R1 字符串位登记台账**的生成产物（登记「哪个文件的哪个字面量里有端脑」）⇒ ⇒ 登记项本身就是**被登记的那个词**。',
+    until: '同上（台账重生成时同步）',
+  },
+  {
+    file: 'scripts/check-endbrain-residue.mjs',
+    why: '**本闸的入口**（判据族数／自检／判据探针的说明文字）⇒ ⇒ 提到「端脑」是在**说自己在量什么**。',
+    until: '同上（闸改口径时同步）',
+  },
+  {
+    file: 'scripts/check-landing-claims.mjs',
+    why: '**落地页措辞闸的 P12 判据本体**＋它的**负控夹具**（故意写的那句「端脑」标题）⇒ ⇒ 改它＝把闸的牙拔掉。',
+    until: '落地页闸改口径时同步',
+  },
+  {
+    file: 'scripts/lib/legacy-residue.mjs',
+    why: '**跨仓 legacy 闸的引擎副本**（判据本体 ＋ 豁免两分法）⇒ ⇒ 提到「端脑」是在**说自己在量什么**。',
+    until: 'legacy 闸改口径时同步（⚠️ 与脑仓那份副本必须逐字一致）',
+  },
+  {
+    file: 'scripts/lib/legacy-registry.mjs',
+    why: '**跨仓 legacy 闸的注册表**（各仓扫描面／豁免清单／退役仓登记）⇒ ⇒ 「端脑」要么是**被量的那个词**，要么是**退役仓登记项**。',
+    until: '同上',
+  },
+  {
+    file: 'scripts/check-legacy-residue-all.mjs',
+    why: '**跨仓 legacy 闸的入口**（覆盖面／判据 ①②③④）⇒ ⇒ 提到「端脑」是在**说自己在量什么**。',
+    until: '同上',
+  },
+  {
+    file: 'scripts/check-legacy-residue.mjs',
+    why: '**shadow 自有 legacy 闸的入口**（三范围 ＋ 允许清单）⇒ ⇒ 同上。',
+    until: '同上',
+  },
+  {
+    file: 'shadow-desktop/scripts/check-legacy-residue.mjs',
+    why: '**桌面端自有 legacy 闸的入口** ⇒ ⇒ 同上。',
+    until: '同上',
+  },
+  {
+    file: 'scripts/lib/accel-family.mjs',
+    why: '**自检夹具**（探针失败理由里那句「缺 telencephalon」）⇒ ⇒ 与 :60080 负控夹具同族 ⇒ ⇒ 改它＝把夹具改坏。',
+    until: '闸家族改成新口径后删掉',
+  },
+  {
+    file: 'scripts/check-neuron-ownership.mjs',
+    why: '**退役目录名与退役仓的登记簿**（9 个 tel* 退役目录名 ＋ 端脑仓副本的存在性判据）⇒ ⇒ 那些「端脑」指的是**当时那个已废除的仓** ⇒ ⇒ 史证。',
+    until: '永不（§8.4 必须留）',
+  },
+  {
+    file: 'scripts/check-neuron-accel-chain.mjs',
+    why: '**加速链的判据与改名史**（「端脑已并入大脑仓」「端脑那一跳的转发」）⇒ ⇒ 史证／判据说明。',
+    until: '永不（改名史）',
+  },
+  {
+    file: 'scripts/check-stale-mobile-hippocampus-claim.mjs',
+    why: '**过时宣称的判据**（「端脑不带海马体」是它要抓的那句旧宣称）⇒ ⇒ 判据本体。',
+    until: '该宣称彻底消失时删掉',
+  },
+  {
+    file: 'scripts/tools/gen-endbrain-ledger.mjs',
+    why: '**登记台账的生成器**（史证词形表／假阳性词形表）⇒ ⇒ 判据本体。',
+    until: '同上',
+  },
+];
 export const GATE_NEGATIVE_FIXTURES = [
   'scripts/lib/legacy-residue.mjs',
   'scripts/check-bind-exposure.mjs',

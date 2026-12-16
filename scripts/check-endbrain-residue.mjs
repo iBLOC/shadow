@@ -47,8 +47,10 @@
  *   「还留在盘上的旧检出」⇒ ⇒ 把「读不到」读成「读到了别的」。
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { runGate, evaluate, parseRepoRoots, REPO_ROOT, RULE_PROBES } from './lib/endbrain-residue.mjs';
-import { RULE_COUNT } from './lib/endbrain-residue-registry.mjs';
+import { RULE_COUNT, CRITERION_FAMILY_ALLOWED } from './lib/endbrain-residue-registry.mjs';
 
 const line = '='.repeat(72);
 
@@ -513,6 +515,30 @@ function main() {
     console.log('');
     console.log('⚠️ 判不了 ' + res.cannotJudge.length + ' 格（≠ 没问题）：');
     for (const c of res.cannotJudge) console.log('  · ' + (c.repo + (c.path ? ' / ' + c.path : '')) + ' ⇒ ' + c.why);
+  }
+
+  // ── **判据内白名单的防腐烂**（G4，2026-12-16）────────────────────────
+  //   ⚠️ 为什么要有这一格：白名单登记的是「判据族文件里那些**必须留**的「端脑」措辞」
+  //     ⇒ ⇒ 登记了却已经**不再含「端脑」**的文件 ⇒ ⇒ 这条登记已过期
+  //     ⇒ ⇒ **当场红**（撤得掉，才说明这张表是活的 —— 与豁免腐烂判据同族纪律）。
+  {
+    const rotten = [];
+    for (const e of CRITERION_FAMILY_ALLOWED) {
+      const abs = join(REPO_ROOT, e.file);
+      let text = null;
+      try { text = readFileSync(abs, 'utf8'); } catch { /* 读不到 ⇒ 下面报 */ }
+      if (text === null) { rotten.push(e.file + '（文件读不到或已不存在）'); continue; }
+      if (!text.includes('\u7aef\u8111')) rotten.push(e.file + '（已经不含「端脑」措辞 ⇒ ⇒ 这条登记已过期 ⇒ ⇒ 撤掉它）');
+    }
+    console.log('');
+    console.log('▶ 判据内白名单（判据族文件里必须留的「端脑」措辞）：' + CRITERION_FAMILY_ALLOWED.length + ' 个文件');
+    if (rotten.length > 0) {
+      console.log('✗ 白名单条目已腐烂（登记了却已不成立）:');
+      for (const r of rotten) console.log('  · ' + r);
+      console.log('  ⇒ 这一格**当场红**（退出码 1）—— 登记不是垃圾桶。');
+      process.exit(1);
+    }
+    console.log('  ✓ ' + CRITERION_FAMILY_ALLOWED.length + ' 条都在成立（文件在、且仍含必须留的措辞）');
   }
 
   console.log('');

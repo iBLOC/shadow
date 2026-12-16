@@ -60,6 +60,7 @@ import {
   CI_CHECKOUT,
   LOCAL_ONLY,
   COMMON_EXCLUDE_DIRS,
+  REPO_FAMILIES,
 } from './lib/legacy-registry.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -341,6 +342,7 @@ if (process.argv.includes('--self-test')) {
     const res = runSelfTest({
       root: r.path,
       label: r.name,
+      families: cfg.families || REPO_FAMILIES,
       allowed: [
         ...(cfg.allowed || []),
         // ⚠️ 假 token 是自检夹具（判据本体的测试件），不是守门人自己的命名 ⇒ 不随改名刀改姓
@@ -397,6 +399,12 @@ function checkRepoConfig(repoPath, cfg) {
     ...COMMON_EXCLUDE_DIRS,
     ...(cfg.ignoredTopDirs || []).map((x) => x.dir),
   ]);
+  // ⚠️ 2026-12-16（**G1**）：判据族必须**显式** —— 默认全开；
+  //    要关掉「端脑」这一族的仓**必须**写 familiesReason ⇒ ⇒ 不许静默关。
+  const fams = cfg.families || REPO_FAMILIES;
+  if (!fams.includes('endbrain') && !cfg.familiesReason) {
+    problems.push('这一仓**没开**「端脑」族（families=' + JSON.stringify(fams) + '）⇒ ⇒ 端脑残留没人判 ⇒ ⇒ 要么开，要么写 familiesReason 说明为什么');
+  }
   for (const d of topDirs) {
     if (accounted.has(d)) continue;
     // 点目录 = 工具/配置目录（.github / .idea / .venv …）⇒ 默认不扫
@@ -466,6 +474,9 @@ for (const r of repos) {
     excludeDirs: cfg.excludeDirs || [],
     excludeFiles: cfg.excludeFiles || [],
     allowed: cfg.allowed || [],
+    // ⚠️ 2026-12-16（**G1／G6**）：判据族**逐仓**登记 ⇒ ⇒ 「端脑」这一族
+    //    由注册表的 REPO_FAMILIES **默认全开**（漏登记 ⇒ ⇒ 假绿 ⇒ ⇒ 不许）。
+    families: cfg.families || REPO_FAMILIES,
   });
   // ⚠️ 判据 ①（加强）：**配置本身**也要成立 ⇒ 缺口列出来 ⇒ 阻断。
   for (const p of checkRepoConfig(r.path, cfg)) configGaps.push(r.name + '：' + p);
@@ -507,7 +518,8 @@ for (const r of repos) {
     console.log('  · ' + r.name.padEnd(24) + '⚠️ 未登记（阻断）');
     continue;
   }
-  console.log('  · ' + r.name.padEnd(24) + '扫了 ' + (scanned.get(r.name) ?? 0) + ' 个文件');
+  console.log('  · ' + r.name.padEnd(24) + '扫了 ' + (scanned.get(r.name) ?? 0) + ' 个文件'
+    + '（判据族：' + (REGISTRY[r.name].families || REPO_FAMILIES).join('＋') + '）');
 }
 for (const n of Object.keys(LOCAL_ONLY)) {
   console.log('  · ' + n.padEnd(24) + 'CI 检不出（' + LOCAL_ONLY[n] + '）'
