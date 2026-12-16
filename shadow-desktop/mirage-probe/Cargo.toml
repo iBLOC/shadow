@@ -1,0 +1,45 @@
+[package]
+name = "mirage-probe"
+version = "0.0.1"
+edition = "2021"
+description = "桌面端数字人核心层的承载级探针：真 VRM 真跑（帧指纹 ＋ 字节差）"
+
+# ⚠️ **独立 workspace** —— 这个探针夹在 shadow-desktop 目录里
+#    ⇒ ⇒ 不许被桌面端 src-tauri 那个 workspace 吸进去
+#    ⇒ ⇒ 空表就是「我自己的根」。
+[workspace]
+
+[[bin]]
+name = "mirage-probe"
+path = "src/main.rs"
+
+[dependencies]
+# ⚠️ **path 指向 mirage 的在飞工作树**（feat-desktop-host-wire-20261216）
+#    —— 理由有两条，都不是图省事：
+#    ① 那一支带着**渲染线程停机修复**（Drop 里断通道 ＋ 等线程退出）
+#       ⇒ ⇒ 探针跑的就是**修好之后**的库；
+#    ② 桌面端 Cargo.toml 用的是 **canonical** 路径（../../../../../mirage/crates/…）
+#       ⇒ ⇒ 改 master 之后，Bevy 那份产物要**整树重编**（本机磁盘不够）
+#       ⇒ ⇒ 探针用**工作树**的 crate ＋ 复用工作树 target 里的 Bevy 产物。
+#    ⇒ ⇒ **合线后**：桌面端那条 canonical 路径不动（那是合线顺序的要求），
+#       探针这一行可以改成 canonical 复用同一套读数。
+mirage-core = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-core" }
+mirage-embed = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-embed", features = ["vrm"] }
+mirage-render = { path = "../../../../../mirage/.worktrees/feat-desktop-host-wire-20261216/crates/mirage-render", features = ["vrm"] }
+# 桌面端核心层用到的那几个：serde（类型可序列化）／thiserror（错误族）／tracing（两行日志）。
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "1"
+tracing = "0.1"
+# 帧落成 PNG —— 人眼能看一眼「画面真的变了」。
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+# ⚠️ **profile 必须与 mirage 工作树逐字同档**（lto ＋ codegen-units）
+#    —— cargo 1.100 的新布局把产物按 **metadata hash** 放在
+#    target/release/build/<pkg>/<hash>/out/ ⇒ ⇒ profile 一差 ⇒ hash 就变
+#    ⇒ ⇒ Bevy 那 10 GB 产物**一个都用不上** ⇒ ⇒ 整树重编（本机磁盘不够）。
+#    ⇒ ⇒ 这里抄 mirage 仓根 Cargo.toml 的那一段。
+[profile.release]
+lto = "thin"
+codegen-units = 1
+

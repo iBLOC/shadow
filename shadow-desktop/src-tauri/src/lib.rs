@@ -26,6 +26,11 @@ mod inline_preview;
 pub mod lan_shared;
 mod logger;
 mod mdns;
+/// **数字人（mirage）** —— 帧的来源（规格 §3.1：主路 rlib，不过 C ABI）。
+mod mirage_avatar;
+/// **数字人核心那一层** —— 零 Tauri 依赖 ⇒ ⇒ 探针 crate 能直接 include **这一份**
+/// ⇒ ⇒ 验的是桌面端真正用的代码，不是抄一份（见该文件头注）。
+mod mirage_avatar_core;
 mod model_store;
 mod opencode_manager;
 mod preview_window;
@@ -524,6 +529,13 @@ pub fn run() {
             lan_shared_add_current_peer,
             lan_shared_remove,
             lan_shared_browse,
+            // ── 数字人（mirage）—— 帧 → canvas ──────────────────────────
+            // ⚠️ **主路是 rlib**（规格 §3.1）⇒ ⇒ 这里**不过 C ABI**。
+            mirage_avatar::mirage_avatar_status,
+            mirage_avatar::mirage_avatar_frame,
+            mirage_avatar::mirage_avatar_set_pose,
+            mirage_avatar::mirage_avatar_play_motion,
+            mirage_avatar::mirage_avatar_reset,
             // ── 局域网大脑共享（第 1 刀）───────────────────────────────
             lan_shared_pair_begin,
             lan_shared_pair_claims,

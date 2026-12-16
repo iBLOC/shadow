@@ -248,6 +248,18 @@ async-trait = "0.1"
 # `C:/Projects/iBLOC/synapse`）⇒ ⇒ 若这里走 `.worktrees/synapse` 那个 Junction
 # ⇒ ⇒ cargo 认成**两个不同的包** ⇒ ⇒ 锁文件写不下去（package collision）。
 synapse = { path = "../../../../../synapse" }
+
+# ── 数字人（mirage）—— 2026-12-16 接线 ────────────────────────────────
+# 规格：mirage 仓 docs/2026-12-16-host-wiring-spec.md §3.1
+#   桌面端**主路是 rlib**（use mirage_embed::Mirage）⇒ ⇒ **不过 C ABI**。
+#
+# ⚠️ **三个 path 依赖指向同一个仓**（mirage-core／mirage-embed／mirage-render）
+#    ⇒ ⇒ cargo 认成**同一个包实例** ⇒ ⇒ Bevy 只有一份（类型对得上、只编一次）。
+# ⚠️ **vrm feature 必须显式开** —— mirage-embed 默认**不开**（默认档零 Bevy 代价）
+#    ⇒ ⇒ 桌面端要真 VRM ⇒ ⇒ 显式开 ⇒ ⇒ 开销是**桌面端自己**的。
+mirage-core = { path = "../../../../../mirage/crates/mirage-core" }
+mirage-embed = { path = "../../../../../mirage/crates/mirage-embed", features = ["vrm"] }
+mirage-render = { path = "../../../../../mirage/crates/mirage-render", features = ["vrm"] }
 # Embedded inference comes from the embedded encephalon
 # (encephalon::Embedded::boot) — encephalon owns the single neuron
 # instance; shadow has no direct neuron dependency.
