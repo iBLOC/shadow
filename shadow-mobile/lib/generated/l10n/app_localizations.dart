@@ -2437,6 +2437,12 @@ abstract class AppLocalizations {
   /// **'Refresh models'**
   String get providersRefreshModels;
 
+  /// No description provided for @providersRefreshFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh failed: {reason}'**
+  String providersRefreshFailed(Object reason);
+
   /// No description provided for @providersModelsNotFetched.
   ///
   /// In en, this message translates to:
