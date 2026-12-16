@@ -54,12 +54,29 @@ import {
   FORBIDDEN_OVERLAY_IMPORTS,
   ASTRYX_THEME_FILE,
   ASTRYX_SHADOW_ALIASES,
+  OVERLAY_SHADOW_TOKEN,
+  OVERLAY_SHADOW_COMPOSED_FROM,
+  TOKENS_CSS,
+  INDEX_CSS,
+  ASTRYX_POPOVER_CLASS,
+  OVERLAY_CONTENT_ANCHORS,
+  SCROLLBAR_STANDARD_GUARD,
 } from './desktop-overlay-surface-registry.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(HERE, '..', '..');
 
 const V = (kind, rel, line, text, why) => ({ kind, rel, line, text, why });
+
+/**
+ * **阴影档位引用的合法形态** —— 每一档都必须解析到**我们的**令牌。
+ * · `var(--shadow-elevation-*)` —— 三档抬升（design-tokens.json 投影）
+ * · `var(--shadow-overlay)`     —— **浮层档**（2026-12-16）：elevation-lg ＋ 一道内描边
+ *   ⚠️ 它本身也是令牌（由 tokens.css 从 elevation-lg ＋ overlay-edge 组出来）
+ *   ⇒ ⇒ 不是第二套真相源。
+ * ⚠️ 任何**别处**的写法（写死 rgba / px / 任意值）都不在允许集合里。
+ */
+const SHADOW_TOKEN_REF = /var\(--shadow-(?:elevation-[a-z0-9]+|overlay)\)/;
 
 /** 读仓里的一段文件（相对仓根）—— 读不到返回 null（**不是**空串） */
 export function readRel(root, rel) {
@@ -165,7 +182,7 @@ export function ruleShadowTokens({ tailwindConfig, sources, builtinScale = null,
   const keys = table.entries.map((e) => e.key);
   for (const e of table.entries) {
     if (e.key === 'none') continue;
-    if (!/var\(--shadow-elevation-/.test(e.value)) {
+    if (!SHADOW_TOKEN_REF.test(e.value)) {
       violations.push(V(
         'shadow-not-token', TAILWIND_CONFIG, 0,
         `boxShadow.${e.key} = ${e.value}`,
@@ -207,7 +224,7 @@ export function ruleShadowTokens({ tailwindConfig, sources, builtinScale = null,
       const bm = /boxShadow\s*[:=]\s*['"`]([^'"`]*)['"`]/.exec(ln);
       if (bm) {
         const val = bm[1];
-        if (val !== 'none' && !/var\(--shadow-elevation-/.test(val)) {
+        if (val !== 'none' && !SHADOW_TOKEN_REF.test(val)) {
           violations.push(V(
             'shadow-inline-raw', f.rel, idx + 1, ln.trim(),
             '⇒ ⇒ 内联 boxShadow 没走令牌 ⇒ ⇒ 阴影有两套真相源。',
@@ -470,6 +487,228 @@ export function ruleSingleScrollbarSource({ cssFiles }) {
   return violations;
 }
 
+/* ============================ R8 浮层表面阴影走「浮层档」 ============================ */
+/**
+ * 浮层（菜单 / 下拉 / 对话框）表面的阴影必须走**浮层档** `--shadow-overlay`。
+ *
+ * ⚠️ **为什么单列一族**（R1 兜不住这一格）：R1 只判「有没有走令牌」，
+ *   判不了「走的是**哪一档**」⇒ ⇒ 2026-12-16 真机实测里菜单面的阴影
+ *   **确实**走了令牌（--shadow-elevation-sm）⇒ ⇒ 闸当时是绿的
+ *   ⇒ ⇒ 但那一档是 2px 虚线 ⇒ ⇒ 暗色下落在近黑底上 ＝ 肉眼零分层
+ *   ⇒ ⇒ 缺陷就这么漏过了闸 ⇒ ⇒ 这一族钉的是**档位**。
+ */
+export function ruleOverlaySurfaceShadow({ indexCss, tokensCss, selectTsx }) {
+  const violations = [];
+
+  // ---- (a) astryx 浮层表面（菜单 / 右键菜单） ----
+  if (indexCss == null) {
+    violations.push(V(
+      'astryx-overlay-shadow-unreadable', INDEX_CSS, 0,
+      '读不到 ' + INDEX_CSS,
+      '⇒ ⇒ astryx 浮层表面的阴影读不到 ⇒ ⇒ 走哪一档**判不了** ⇒ ⇒ 不许当干净。',
+    ));
+  } else {
+    const code = stripCssComments(indexCss);
+    const m = new RegExp('\\.' + ASTRYX_POPOVER_CLASS + '\\s*\\{[^}]*\\}').exec(code);
+    if (!m) {
+      violations.push(V(
+        'astryx-overlay-shadow-missing', INDEX_CSS, 0,
+        '没有 .' + ASTRYX_POPOVER_CLASS + ' 的阴影覆盖',
+        '⇒ ⇒ astryx 的浮层表面回到它自己的 --shadow-low（一档 2px 虚线）⇒ ⇒ 暗色下肉眼零分层 ⇒ ⇒ 真机实测就是这个形状（菜单像贴纸）。',
+      ));
+    } else if (!new RegExp('box-shadow:\\s*var\\(' + OVERLAY_SHADOW_TOKEN + '\\)').test(m[0])) {
+      violations.push(V(
+        'astryx-overlay-shadow-not-overlay-tier', INDEX_CSS, 0,
+        m[0].slice(0, 160),
+        '⇒ ⇒ astryx 浮层表面没走浮层档 ' + OVERLAY_SHADOW_TOKEN + ' ⇒ ⇒ 它的阴影档位不由我们定 ⇒ ⇒ 暗色下等于没有分层。',
+      ));
+    }
+  }
+
+  // ---- (b) 浮层档必须由 elevation 令牌算出来 ----
+  if (tokensCss == null) {
+    violations.push(V(
+      'overlay-token-unreadable', TOKENS_CSS, 0,
+      '读不到 ' + TOKENS_CSS,
+      '⇒ ⇒ 浮层档令牌读不到 ⇒ ⇒ 浮层阴影有没有源**判不了** ⇒ ⇒ 不许当干净。',
+    ));
+  } else {
+    const code = stripCssComments(tokensCss);
+    const m = new RegExp('--' + OVERLAY_SHADOW_TOKEN.replace(/^--/, '') + ':\\s*([^;]+);').exec(code);
+    if (!m) {
+      violations.push(V(
+        'overlay-token-missing', TOKENS_CSS, 0,
+        '没有 ' + OVERLAY_SHADOW_TOKEN,
+        '⇒ ⇒ 没有浮层档令牌 ⇒ ⇒ 浮层阴影只能写死数值 ⇒ ⇒ 第二套真相源。',
+      ));
+    } else if (!m[1].includes(OVERLAY_SHADOW_COMPOSED_FROM)) {
+      violations.push(V(
+        'overlay-token-not-composed', TOKENS_CSS, 0,
+        OVERLAY_SHADOW_TOKEN + ' = ' + m[1],
+        '⇒ ⇒ 浮层档没有从 ' + OVERLAY_SHADOW_COMPOSED_FROM + ' 算出来 ⇒ ⇒ 它自己是一套数值 ⇒ ⇒ 阴影真相源劈成两半。',
+      ));
+    }
+  }
+
+  // ---- (c) Radix 下拉（那三页的 Select）也要走浮层档 ----
+  if (selectTsx == null) {
+    violations.push(V(
+      'select-overlay-shadow-unreadable', 'shadow-desktop/src/components/ui/select.tsx', 0,
+      '读不到 select.tsx',
+      '⇒ ⇒ 下拉浮层的阴影读不到 ⇒ ⇒ **判不了** ⇒ ⇒ 不许当干净。',
+    ));
+  } else {
+    const cls = extractClassLiteral(selectTsx, 'max-h-[--radix-select-content-available-height]');
+    if (cls == null) {
+      violations.push(V(
+        'select-content-class-unreadable', 'shadow-desktop/src/components/ui/select.tsx', 0,
+        '认不出下拉内容层那串类名',
+        '⇒ ⇒ 下拉内容层的阴影读不到 ⇒ ⇒ **判不了** ⇒ ⇒ 不许当干净。',
+      ));
+    } else if (!/(^|\s)shadow-overlay(\s|$)/.test(cls)) {
+      violations.push(V(
+        'select-shadow-not-overlay-tier', 'shadow-desktop/src/components/ui/select.tsx', 0,
+        cls.slice(0, 160),
+        '⇒ ⇒ 下拉浮层没走浮层档（shadow-overlay）⇒ ⇒ 它和 astryx 菜单不是一个阴影语言 ⇒ ⇒ 用户看到的「菜单阴影不一样」就是这么来的。',
+      ));
+    }
+  }
+  return violations;
+}
+
+/**
+ * 从源码里**认出**某一层组件的类名字面量 —— 锚点是那串类名里的一个标记。
+ * ⚠️ 为什么不用「按文件读」：同一文件里有好几串类名（触发器 / 内容层 / 各项）
+ *   ⇒ ⇒ 必须按标记定位到**内容层**那一串。
+ */
+export function extractClassLiteral(text, marker) {
+  if (!text) return null;
+  const code = stripComments(text, {});
+  const idx = code.indexOf(marker);
+  if (idx < 0) return null;
+  // 往左找**包住**标记的那个引号（跳过被反斜杠转义的）
+  for (let i = idx - 1; i >= 0; i--) {
+    const ch = code[i];
+    if (ch !== '"' && ch !== "'" && ch !== '`') continue;
+    let bs = 0;
+    for (let k = i - 1; k >= 0 && code[k] === '\\'; k--) bs++;
+    if (bs % 2 === 1) continue;
+    const close = code.indexOf(ch, idx);
+    if (close < 0) return null;
+    return code.slice(i + 1, close);
+  }
+  return null;
+}
+
+/* ============================ R9 滚动条：两套写法不许同时生效 ============================ */
+/**
+ * 标准属性（scrollbar-width / scrollbar-color）与 WebKit 私有伪元素
+ * **必须互斥地生效**。
+ *
+ * ⚠️ **实测依据**（2026-12-16，真机原生窗口 ＝ WebView2/Chromium 148）：
+ *   元素上只要写了标准属性，Chromium 就**整族忽略** `::-webkit-scrollbar*`
+ *   ⇒ ⇒ 宽度/圆角/hover 这三件**只有伪元素做得到**的东西全成死代码。
+ * ⇒ ⇒ 所以标准属性必须关在「不认伪元素的引擎」那一支里
+ *   （`@supports not selector(::-webkit-scrollbar)`）。
+ */
+export function ruleScrollbarEngineIsolation({ scrollbarCss }) {
+  const violations = [];
+  if (scrollbarCss == null) {
+    violations.push(V(
+      'scrollbar-file-missing', SCROLLBAR_CSS, 0,
+      '读不到 ' + SCROLLBAR_CSS,
+      '⇒ ⇒ 滚动条规则读不到 ⇒ ⇒ **判不了** ⇒ ⇒ 不许当干净。',
+    ));
+    return violations;
+  }
+  const code = stripCssComments(scrollbarCss);
+  const guardIdx = code.indexOf(SCROLLBAR_STANDARD_GUARD);
+  if (guardIdx < 0) {
+    violations.push(V(
+      'scrollbar-standard-unconditional', SCROLLBAR_CSS, 0,
+      '没有 ' + SCROLLBAR_STANDARD_GUARD,
+      '⇒ ⇒ 标准属性与私有伪元素会**同时**生效 ⇒ ⇒ Chromium 会忽略伪元素 ⇒ ⇒ 宽度/圆角/hover 全成死代码（2026-12-16 真机实测）⇒ ⇒ 这就是「滚动条一直没做对」的真因。',
+    ));
+    return violations;
+  }
+  // 取 @supports 块的内容（括号配平）
+  const open = code.indexOf('{', guardIdx);
+  let depth = 0;
+  let end = -1;
+  for (let k = open; k < code.length; k++) {
+    const ch = code[k];
+    if (ch === '{') depth++;
+    else if (ch === '}') { depth--; if (depth === 0) { end = k; break; } }
+  }
+  const inner = end < 0 ? '' : code.slice(open + 1, end);
+  const outside = code.slice(0, guardIdx) + (end < 0 ? '' : code.slice(end));
+  for (const prop of ['scrollbar-width', 'scrollbar-color']) {
+    // ⚠️ 判的是**属性声明**（`scrollbar-width:`）不是令牌名 ——
+    //    `var(--scrollbar-width)` 是取值，出现在伪元素规则里是**应该的**。
+    const decl = new RegExp('(?:^|[;{}\\s])' + prop + '\\s*:');
+    if (!decl.test(inner)) {
+      violations.push(V(
+        'scrollbar-standard-not-guarded', SCROLLBAR_CSS, 0,
+        prop + ' 不在 ' + SCROLLBAR_STANDARD_GUARD + ' 里',
+        '⇒ ⇒ 不认私有伪元素的引擎（Firefox）就**没有**标准属性可读 ⇒ ⇒ 那一半引擎上滑块又回到浏览器默认。',
+      ));
+    }
+    if (decl.test(outside)) {
+      violations.push(V(
+        'scrollbar-standard-outside-guard', SCROLLBAR_CSS, 0,
+        prop + ' 出现在 ' + SCROLLBAR_STANDARD_GUARD + ' 之外',
+        '⇒ ⇒ 它会**无条件**作用到所有元素 ⇒ ⇒ Chromium 随即忽略整族 ::-webkit-scrollbar ⇒ ⇒ 宽度/圆角/hover 全成死代码（2026-12-16 真机实测）。',
+      ));
+    }
+  }
+  return violations;
+}
+
+/* ============================ R10 浮层内容层不许带裸 border 类 ============================ */
+/**
+ * 浮层内容层**不许**带裸 `border` 类。
+ *
+ * ⚠️ **实测依据**（2026-12-16 真机原生窗口）：裸 `border` 只给宽度不给颜色，
+ *   颜色回退 `currentcolor` ⇒ ⇒ 暗色下就是一道**近白描边**
+ *   （实测 `border: 1px solid rgb(250,250,250)`）。
+ *   ⇒ ⇒ 本仓 `@layer base` 里那条 `border-color: hsl(var(--border))` 兜不住：
+ *   **astryx 的 reset 层排在我们那层上面**（产物里层序＝base → reset → astryx-base）
+ *   ⇒ ⇒ 层序比较先于特异性 ⇒ ⇒ 只能由**内容层自己**显式给颜色（或干脆不要边框）。
+ */
+export function ruleOverlayContentBorder({ anchors, sources }) {
+  const violations = [];
+  const byRel = new Map(sources.map((f) => [f.rel, f.text]));
+  for (const a of anchors) {
+    const text = byRel.get(a.rel);
+    if (text == null) {
+      violations.push(V(
+        'overlay-content-unreadable', a.rel, 0,
+        '读不到 ' + a.rel,
+        '⇒ ⇒ 浮层内容层读不到 ⇒ ⇒ 它的边框颜色**判不了** ⇒ ⇒ 不许当干净。',
+      ));
+      continue;
+    }
+    const cls = extractClassLiteral(text, a.marker);
+    if (cls == null) {
+      violations.push(V(
+        'overlay-content-class-unreadable', a.rel, 0,
+        '认不出内容层那串类名（锚点 ' + a.marker + '）',
+        '⇒ ⇒ 内容层的类名读不到 ⇒ ⇒ **判不了** ⇒ ⇒ 不许当干净。',
+      ));
+      continue;
+    }
+    const tokens = cls.split(/\s+/).filter(Boolean);
+    if (tokens.includes('border')) {
+      violations.push(V(
+        'overlay-content-border-currentcolor', a.rel, 0,
+        '内容层带裸 border 类 ⇒ 边框颜色回退 currentcolor',
+        '⇒ ⇒ 暗色下是一道近白描边（真机实测 1px solid rgb(250,250,250)）⇒ ⇒ 浮层看着像「描了个白边」而不是「浮起来」⇒ ⇒ 要么显式给边框色，要么不要边框。',
+      ));
+    }
+  }
+  return violations;
+}
+
 /** ============================ 正控/负控（变异并入普通跑） ============================ */
 /**
  * ⚠️ **这几条不是「自检专属」** —— 它们在**普通跑**里也会执行。
@@ -498,6 +737,7 @@ const GOOD_TAILWIND = [
   '  "2xl": "var(--shadow-elevation-lg)",',
   '  "2xs": "var(--shadow-elevation-sm)",',
   '  xs: "var(--shadow-elevation-sm)",',
+  '  overlay: "var(--shadow-overlay)",',
   '  none: "none",',
   "}",
 ].join('\n');
@@ -676,6 +916,80 @@ export const POSITIVE_CONTROLS = [
       return r.some((x) => x.kind === 'astryx-shadow-alias-missing');
     },
   },
+  {
+    rule: 'R1',
+    name: '负控 R1：浮层档写死 rgba ⇒ 必须判红（新放行的那一档不许变漏斗）',
+    run: () => {
+      const cfg = GOOD_TAILWIND.replace('overlay: "var(--shadow-overlay)"', 'overlay: "0 4px 8px rgba(0,0,0,0.3)"');
+      const r = ruleShadowTokens({ tailwindConfig: cfg, sources: [] });
+      return r.some((x) => x.kind === 'shadow-not-token');
+    },
+  },
+  {
+    rule: 'R8',
+    name: '负控 R8：astryx 浮层表面回到 --shadow-low ⇒ 必须判红',
+    run: () => {
+      const r = ruleOverlaySurfaceShadow({
+        indexCss: '.astryx-popover { box-shadow: var(--shadow-low) !important; }',
+        tokensCss: ':root { --shadow-overlay: var(--shadow-elevation-lg), inset 0 0 0 1px #fff; }',
+        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] shadow-overlay'",
+      });
+      return r.some((x) => x.kind === 'astryx-overlay-shadow-not-overlay-tier');
+    },
+  },
+  {
+    rule: 'R8',
+    name: '负控 R8：下拉浮层回到 shadow-md ⇒ 必须判红',
+    run: () => {
+      const r = ruleOverlaySurfaceShadow({
+        indexCss: '.astryx-popover { box-shadow: var(--shadow-overlay) !important; }',
+        tokensCss: ':root { --shadow-overlay: var(--shadow-elevation-lg), inset 0 0 0 1px #fff; }',
+        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] shadow-md'",
+      });
+      return r.some((x) => x.kind === 'select-shadow-not-overlay-tier');
+    },
+  },
+  {
+    rule: 'R8',
+    name: '负控 R8：浮层档令牌不来自 elevation ⇒ 必须判红',
+    run: () => {
+      const r = ruleOverlaySurfaceShadow({
+        indexCss: '.astryx-popover { box-shadow: var(--shadow-overlay) !important; }',
+        tokensCss: ':root { --shadow-overlay: 0 4px 8px rgba(0,0,0,0.3); }',
+        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] shadow-overlay'",
+      });
+      return r.some((x) => x.kind === 'overlay-token-not-composed');
+    },
+  },
+  {
+    rule: 'R9',
+    name: '负控 R9：标准属性无条件写在元素上 ⇒ 必须判红（真机实测那一格）',
+    run: () => {
+      const css = '::-webkit-scrollbar { width: 10px; }\n* { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }';
+      const r = ruleScrollbarEngineIsolation({ scrollbarCss: css });
+      return r.some((x) => x.kind === 'scrollbar-standard-unconditional');
+    },
+  },
+  {
+    rule: 'R9',
+    name: '负控 R9：标准属性被移出 @supports ⇒ 必须判红',
+    run: () => {
+      const css = '@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; } }\n* { scrollbar-color: var(--scrollbar-thumb) transparent; }';
+      const r = ruleScrollbarEngineIsolation({ scrollbarCss: css });
+      return r.some((x) => x.kind === 'scrollbar-standard-outside-guard');
+    },
+  },
+  {
+    rule: 'R10',
+    name: '负控 R10：浮层内容层带裸 border 类 ⇒ 必须判红（暗色近白描边那一格）',
+    run: () => {
+      const r = ruleOverlayContentBorder({
+        anchors: [{ rel: 'shadow-desktop/src/components/ui/select.tsx', marker: 'max-h-[--radix-select-content-available-height]' }],
+        sources: [{ rel: 'shadow-desktop/src/components/ui/select.tsx', text: "const a = 'max-h-[--radix-select-content-available-height] rounded-md border bg-popover shadow-overlay'" }],
+      });
+      return r.some((x) => x.kind === 'overlay-content-border-currentcolor');
+    },
+  },
 ];
 
 /** 跑一遍所有变异用例 —— 返回没被抓住的（**空数组 = 判据都活着**） */
@@ -741,6 +1055,16 @@ export function runGate({ root = REPO_ROOT } = {}) {
     themeText: readRel(root, ASTRYX_THEME_FILE),
     aliases: ASTRYX_SHADOW_ALIASES,
   }));
+
+  // ⚠️ **2026-12-16**：R8（浮层表面阴影走「浮层档」）／R9（滚动条两套写法不许同时生效）
+  //   ／R10（浮层内容层不许带裸 border 类）—— 这三格都是**真机原生窗口**实测出来的。
+  violations.push(...ruleOverlaySurfaceShadow({
+    indexCss: readRel(root, INDEX_CSS),
+    tokensCss: readRel(root, TOKENS_CSS),
+    selectTsx: readRel(root, 'shadow-desktop/src/components/ui/select.tsx'),
+  }));
+  violations.push(...ruleScrollbarEngineIsolation({ scrollbarCss }));
+  violations.push(...ruleOverlayContentBorder({ anchors: OVERLAY_CONTENT_ANCHORS, sources }));
 
   // ⚠️ **变异用例并入普通跑** ⇒ ⇒ 判据被掏空时，普通路径就红。
   const controls = runPositiveControls();

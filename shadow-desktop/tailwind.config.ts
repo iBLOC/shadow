@@ -88,6 +88,9 @@ const config: Config = {
         lg: "var(--shadow-elevation-lg)",
         xl: "var(--shadow-elevation-lg)",
         "2xl": "var(--shadow-elevation-lg)",
+        // ⚠️ **浮层档**（2026-12-16）：菜单/下拉/对话框那一档 —— lg ＋ 一道内描边。
+        //    暗色下纯黑阴影落在近黑底上等于没有阴影 ⇒ ⇒ 边缘靠内描边画出来。
+        overlay: "var(--shadow-overlay)",
         "2xs": "var(--shadow-elevation-sm)",
         xs: "var(--shadow-elevation-sm)",
         none: "none",

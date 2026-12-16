@@ -247,6 +247,9 @@ export function buildCss(tokens) {
   L.push(`  --shadow-elevation-sm: ${tokens.shadow.light.sm};`);
   L.push(`  --shadow-elevation-md: ${tokens.shadow.light.md};`);
   L.push(`  --shadow-elevation-lg: ${tokens.shadow.light.lg};`);
+  L.push(`  --shadow-overlay-edge-width: ${tokens.shadow.overlay.edgeWidth};`);
+  L.push(`  --shadow-overlay-edge: ${tokens.shadow.overlay.light.edge};`);
+  L.push('  --shadow-overlay: var(--shadow-elevation-lg), inset 0 0 0 var(--shadow-overlay-edge-width) var(--shadow-overlay-edge);');
   L.push(`  --scrollbar-width: ${tokens.scrollbar.width};`);
   L.push(`  --scrollbar-radius: ${tokens.scrollbar.radius};`);
   L.push(`  --scrollbar-track: ${tokens.scrollbar.track};`);
@@ -285,6 +288,7 @@ export function buildCss(tokens) {
   L.push(`  --shadow-elevation-sm: ${tokens.shadow.dark.sm};`);
   L.push(`  --shadow-elevation-md: ${tokens.shadow.dark.md};`);
   L.push(`  --shadow-elevation-lg: ${tokens.shadow.dark.lg};`);
+  L.push(`  --shadow-overlay-edge: ${tokens.shadow.overlay.dark.edge};`);
   L.push(`  --scrollbar-thumb: ${tokens.scrollbar.dark.thumb};`);
   L.push(`  --scrollbar-thumb-hover: ${tokens.scrollbar.dark.thumbHover};`);
   L.push(`  --ambient-glow: ${rgbaString(rgbToHex({ ...hexToRgb(accent.seed), a: 0.16 }))};`);

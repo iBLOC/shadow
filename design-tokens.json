@@ -154,7 +154,16 @@
       "md": "0 1px 3px 0 rgba(0,0,0,0.06), 0 8px 20px -6px rgba(0,0,0,0.08)",
       "lg": "0 2px 6px 0 rgba(0,0,0,0.05), 0 24px 48px -12px rgba(0,0,0,0.10)"
     },
-    "_note": "sm/md/lg 三档是**唯一的阴影真相源** ⇒ 桌面端 tokens.css 投影成 --shadow-elevation-* ⇒ Tailwind 的 shadow-sm/md/lg 全部改写指到它们 ⇒ 浮层阴影不再有第二套数值。"
+    "overlay": {
+      "edgeWidth": "1px",
+      "light": {
+        "edge": "rgba(0,0,0,0.06)"
+      },
+      "dark": {
+        "edge": "rgba(255,255,255,0.12)"
+      }
+    },
+    "_note": "sm/md/lg 三档是**唯一的阴影真相源** ⇒ 桌面端 tokens.css 投影成 --shadow-elevation-* ⇒ Tailwind 的 shadow-sm/md/lg 全部改写指到它们 ⇒ 浮层阴影不再有第二套数值。｜**overlay 段**＝浮层（菜单/下拉/对话框）那一档：lg 的投影 ＋ 一道 1px 内描边 —— ⚠️ 暗色下纯黑阴影落在近黑底上等于没有阴影（2026-12-16 真机实测：菜单面阴影 0 1px 2px 0 rgba(0,0,0,0.28)，页面底色 rgb(10,10,11) ⇒ 肉眼零分层）⇒ ⇒ 暗色必须靠这道内描边把边缘画出来。"
   },
 
   "scrollbar": {
