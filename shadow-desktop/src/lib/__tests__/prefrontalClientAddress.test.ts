@@ -50,7 +50,7 @@ function persistedBaseUrl(): string | undefined {
   }
 }
 
-describe('端脑地址的真相源', () => {
+describe('大脑地址的真相源', () => {
   beforeEach(() => {
     localStorage.clear();
     // 模拟「用户上次配过一个远程大脑」—— 它躺在持久化层里。
@@ -65,7 +65,7 @@ describe('端脑地址的真相源', () => {
     vi.resetModules();
   });
 
-  it('客户端模块加载时不该抹掉用户配的端脑地址', async () => {
+  it('客户端模块加载时不该抹掉用户配的大脑地址', async () => {
     const { useEncephalonStore } = await import('../../stores/encephalonStore');
     await import('../prefrontalClient');
     await new Promise((r) => setTimeout(r, 0));
@@ -73,7 +73,7 @@ describe('端脑地址的真相源', () => {
     expect(useEncephalonStore.getState().connection.baseUrl).toBe(USER_BRAIN);
   });
 
-  it('用户配的端脑地址不该被默认值写回持久化层', async () => {
+  it('用户配的大脑地址不该被默认值写回持久化层', async () => {
     await import('../prefrontalClient');
     await new Promise((r) => setTimeout(r, 0));
 

@@ -18,7 +18,7 @@ test.describe('Visual QA Clarification Chip', () => {
     await page.waitForLoadState('networkidle');
   });
 
-  test('当端脑返回 clarification event 时,UI 显示候选 chip', async ({ page }) => {
+  test('当大脑返回 clarification event 时,UI 显示候选 chip', async ({ page }) => {
     await page.route('**/shadow/v1/conversations/*/messages:stream', async (route) => {
       const sseBody = [
         'data: {"type":"delta","agent":"temporal","delta":"[visual_qa] 请选择摄像头"}\n\n',

@@ -1,5 +1,5 @@
 /**
- * 真运行级读数 —— 桌面客户端 ↔ **真端脑**（不是 mock）。
+ * 真运行级读数 —— 桌面客户端 ↔ **真的大脑**（不是 mock）。
  *
  * ⚠️ **为什么要有这一份**：组件级判据（`EncephalonTaskSection.test.tsx`）用的是
  * **mock 客户端** ⇒ ⇒ mock **不校验请求体** ⇒ ⇒ 「请求体少一个字段」这一类缺陷
@@ -7,12 +7,12 @@
  * **真发出去**的判据。
  *
  * ⚠️ **它默认是跳过的**（`SHADOW_LIVE_ENCEPHALON` 不等于 `1` 就整份跳过）⇒ ⇒
- * CI 里没有端脑也不会红 ⇒ ⇒ 但它也**不假装绿**（跳过就是跳过，不是通过）。
+ * CI 里没有大脑也不会红 ⇒ ⇒ 但它也**不假装绿**（跳过就是跳过，不是通过）。
  *
- * ## 怎么跑（真端脑 ⇒ 真请求）
+ * ## 怎么跑（真的大脑 ⇒ 真请求）
  *
  * ```powershell
- * # 1. 起一个真端脑（独立形态：间脑+端脑+海马体+neuron 一个进程）
+ * # 1. 起一个真的大脑（独立形态：间脑+大脑+海马体+neuron 一个进程）
  * $env:ENCEPHALON_ADMIN_KEY = 'live-admin-token'
  * $env:ENCEPHALON_TASKS_FILE = 'C:/Projects/iBLOC/shadow/.local/live-tasks.json'
  * C:/Projects/iBLOC/encephalon/target/debug/encephalon-server.exe --port 60190 --bind 127.0.0.1
@@ -34,7 +34,7 @@ import { useTaskBoardDataStore } from '../../src/stores/taskBoardDataStore';
 
 const LIVE = process.env.SHADOW_LIVE_ENCEPHALON === '1';
 const TOKEN = process.env.SHADOW_LIVE_ADMIN_TOKEN ?? '';
-/** ⚠️ **必须显式给出** —— 本机 60080 上坐着**另一张真的端脑面**
+/** ⚠️ **必须显式给出** —— 本机 60080 上坐着**另一张真的大脑面**
  *  ⇒ ⇒ 蒙一个端口 = 把任务写进**别人的大脑**⇒ ⇒ 如实失败，别猜。 */
 const BASE_URL = process.env.SHADOW_LIVE_ENCEPHALON_URL ?? '';
 /** 上一轮跑出来的任务号 —— 用来验「**杀进程重启后还在**」。 */
@@ -50,12 +50,12 @@ function useToken(token: string | null): void {
   __resetAdminTokenCache();
 }
 
-describe.skipIf(!LIVE)('端脑任务面 —— 真端脑', () => {
+describe.skipIf(!LIVE)('大脑任务面 —— 真的大脑', () => {
   beforeAll(() => {
     // ⚠️ **没给地址 ⇒ ⇒ 如实失败**（不许蒙一个口）
     if (!BASE_URL) {
       throw new Error(
-        'SHADOW_LIVE_ENCEPHALON_URL 没设 ⇒ ⇒ 不知道真端脑在哪个口（本机 60080 上坐着另一张真的端脑面 ⇒ ⇒ 蒙端口 = 写进别人的大脑）'
+        'SHADOW_LIVE_ENCEPHALON_URL 没设 ⇒ ⇒ 不知道真的大脑在哪个口（本机 60080 上坐着另一张真的大脑面 ⇒ ⇒ 蒙端口 = 写进别人的大脑）'
       );
     }
     encephalonClient.setBaseUrl(BASE_URL);
@@ -74,10 +74,10 @@ describe.skipIf(!LIVE)('端脑任务面 —— 真端脑', () => {
   it('建一条 ⇒ 桌面的 store 看得见 ⇒ 确认 ⇒ 状态真的变', async () => {
     const created = await encephalonClient.createTask({
       title: '真运行级探针',
-      description: '桌面 → 真端脑',
+      description: '桌面 → 真的大脑',
     });
     const id: string = created?.id ?? created?.task_id;
-    expect(id, '端脑建出来的任务必须有任务号').toBeTruthy();
+    expect(id, '大脑建出来的任务必须有任务号').toBeTruthy();
     // eslint-disable-next-line no-console
     console.log(`LIVE_TASK_ID=${id}`);
 
@@ -87,7 +87,7 @@ describe.skipIf(!LIVE)('端脑任务面 —— 真端脑', () => {
     expect(state.encephalonError).toBeNull();
 
     const seen = state.encephalonTasks.find((t) => t.id === id);
-    expect(seen, '桌面任务板必须看得见这条端脑任务').toBeTruthy();
+    expect(seen, '桌面任务板必须看得见这条大脑任务').toBeTruthy();
     expect(seen?.title).toBe('真运行级探针');
     expect(seen?.confirmed, '刚建出来的任务还没点头').toBe(false);
 
@@ -100,9 +100,9 @@ describe.skipIf(!LIVE)('端脑任务面 —— 真端脑', () => {
     expect(after?.confirmed, '确认之后这条应当已经点头').toBe(true);
   });
 
-  it('建任务时带截止时间 ⇒ 端脑**真的**存下了（形状钉住）', async () => {
+  it('建任务时带截止时间 ⇒ 大脑**真的**存下了（形状钉住）', async () => {
     // ⚠️ 这一条钉的是**请求体的键名**：桌面以前把 dueTime（驼峰）发出去
-    // ⇒ ⇒ 端脑的 CreateTaskRequest 收 due_time（蛇形）⇒ ⇒ serde
+    // ⇒ ⇒ 大脑的 CreateTaskRequest 收 due_time（蛇形）⇒ ⇒ serde
     // **静默丢掉** ⇒ ⇒ 建出来的任务**永远没有截止时间**。
     // ⇒ ⇒ 客户端若哪天又改回驼峰 ⇒ ⇒ 这一条立刻红。
     const created = await encephalonClient.createTask({
@@ -110,18 +110,18 @@ describe.skipIf(!LIVE)('端脑任务面 —— 真端脑', () => {
       dueTime: '2030-01-02T03:04:05Z',
     });
     const id: string = created?.id ?? created?.task_id;
-    expect(id, '端脑建出来的任务必须有任务号').toBeTruthy();
+    expect(id, '大脑建出来的任务必须有任务号').toBeTruthy();
 
     const listed = await encephalonClient.getTasks();
     const raw = (listed as Array<Record<string, unknown>>).find((t) => t.id === id);
     expect(raw, '刚建的任务必须立刻在读面里').toBeTruthy();
     expect(
       raw?.due_time,
-      '截止时间必须以 **due_time** 发出去（发驼峰的 dueTime ⇒ 被端脑静默丢掉）',
+      '截止时间必须以 **due_time** 发出去（发驼峰的 dueTime ⇒ 被大脑静默丢掉）',
     ).toBeTruthy();
   });
 
-  it('改一条 ⇒ 读回来是新的（走生产那条路：store → 客户端 → 端脑）', async () => {
+  it('改一条 ⇒ 读回来是新的（走生产那条路：store → 客户端 → 大脑）', async () => {
     const created = await encephalonClient.createTask({ title: '待改的探针' });
     const id: string = created?.id ?? created?.task_id;
 
@@ -150,7 +150,7 @@ describe.skipIf(!LIVE)('端脑任务面 —— 真端脑', () => {
     const listed = await encephalonClient.getTasks();
     expect(
       (listed as Array<Record<string, unknown>>).some((t) => t.id === id),
-      '端脑那边也必须真的没了',
+      '大脑那边也必须真的没了',
     ).toBe(false);
   });
 
@@ -160,6 +160,6 @@ describe.skipIf(!LIVE)('端脑任务面 —— 真端脑', () => {
     const found = useTaskBoardDataStore
       .getState()
       .encephalonTasks.some((t) => t.id === EXPECT_ID);
-    expect(found, `重启后端脑任务 ${EXPECT_ID} 必须还在`).toBe(true);
+    expect(found, `重启后大脑任务 ${EXPECT_ID} 必须还在`).toBe(true);
   });
 });

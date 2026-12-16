@@ -22,11 +22,11 @@
 #    App 切到「外部大脑」形态（配置里写地址 + 用户喊停 ⇒ 不自动起内嵌大脑）
 #    ⇒ ⇒ 客户端指着 `127.0.0.1:<port>` ⇒ ⇒ adb reverse 把它接到宿主那台替身
 #    ⇒ ⇒ 替身给列表、给 A、**给 B 回 404**。
-#    ⇒ ⇒ 那个 404 的**响应体是从真大脑抓的原样**（真大脑对不存在会话的响应）
+#    ⇒ ⇒ 那个 404 的**响应体是从真的大脑抓的原样**（真的大脑对不存在会话的响应）
 #    ⇒ ⇒ 客户端看到的与「服务端真的找不到这条会话」**一模一样**。
 #
-# ⚠️ **为什么不能用「真大脑 + 代理转发」**：真大脑在手机上**跑在 App 进程里**
-#    ⇒ ⇒ App 一旦切到「外部大脑」形态，内嵌大脑就**不启动** ⇒ ⇒ 真大脑不在跑
+# ⚠️ **为什么不能用「真的大脑 + 代理转发」**：真的大脑在手机上**跑在 App 进程里**
+#    ⇒ ⇒ App 一旦切到「外部大脑」形态，内嵌大脑就**不启动** ⇒ ⇒ 真的大脑不在跑
 #    ⇒ ⇒ 代理转发给一个**死端口** ⇒ ⇒ 列表拉不到（2026-11-01 真机实测踩到）。
 #
 # ⇒ ⇒ 被验的是**客户端这一侧**：路由 → **真实 HTTP client** → **真 404**
@@ -225,7 +225,7 @@ function AllText {
   return $s
 }
 
-# ── HTTP 探针（直连设备上的真大脑，经 adb forward）─────────────────────────
+# ── HTTP 探针（直连设备上的真的大脑，经 adb forward）─────────────────────────
 function Probe($method, $path, $headers, $body) {
   $outFile = Join-Path $OutDir 'probe-out.txt'
   $a = @('-s', '-o', $outFile, '-w', '%{http_code}', '-X', $method, '--max-time', '25')
@@ -318,9 +318,9 @@ function Write-StubConfig([string[]]$failIds) {
 }
 
 try {
-  # ── (0) 先在**真大脑**上抓两样东西：404 的形状 + 会话视图的形状 ────────
+  # ── (0) 先在**真的大脑**上抓两样东西：404 的形状 + 会话视图的形状 ────────
   Say ''
-  Say '(0) 启动 App ⇒ 从**真大脑**抓 404 形状与会话视图形状'
+  Say '(0) 启动 App ⇒ 从**真的大脑**抓 404 形状与会话视图形状'
   adb -s $Serial shell ('cmd deviceidle whitelist +' + $Package) | Out-Null
   $agentPort = Start-App
   if (-not $agentPort) {
@@ -344,14 +344,14 @@ try {
   if ($list.Status -ne 200) { exit 2 }
 
   $bogus = Probe 'GET' '/shadow/v1/conversations/no-such-conversation-xyz' $SH $null
-  Say ('   真大脑的 404 形状：HTTP ' + $bogus.Status + ' body=' + $bogus.Body)
+  Say ('   真的大脑的 404 形状：HTTP ' + $bogus.Status + ' body=' + $bogus.Body)
   if ($bogus.Status -ne 404 -or -not $bogus.Body) {
-    Say '拿不到真大脑的 404 形状 ⇒ 注入会用假形状 ⇒ 什么都不探到。'
+    Say '拿不到真的大脑的 404 形状 ⇒ 注入会用假形状 ⇒ 什么都不探到。'
     exit 2
   }
   $script:notFoundBody = $bogus.Body
 
-  # 真大脑的一条真会话视图 ⇒ ⇒ 拿它当替身那条会话的**模板**（形状逐字对齐）。
+  # 真的大脑的一条真会话视图 ⇒ ⇒ 拿它当替身那条会话的**模板**（形状逐字对齐）。
   $template = $null
   $arr = @()
   try { $arr = @(ConvertFrom-Json $list.Body) } catch { }
@@ -368,12 +368,12 @@ try {
           updated_at = [string]$tpl.updated_at
           history = @($tpl.history)
         }
-        Say ('   真大脑的会话视图模板：id=' + $template.id + ' agent=' + $template.agent + ' created_at=' + $template.created_at)
+        Say ('   真的大脑的会话视图模板：id=' + $template.id + ' agent=' + $template.agent + ' created_at=' + $template.created_at)
       } catch { }
     }
   }
   if (-not $template) {
-    Say '拿不到真大脑的会话视图模板 ⇒ 什么都不探到。'
+    Say '拿不到真的大脑的会话视图模板 ⇒ 什么都不探到。'
     exit 2
   }
 

@@ -11,7 +11,7 @@ import 'package:shadow_mobile/services/prefrontal_client.dart';
 ///
 /// ⚠️ 2026-12-02：移动端的记忆中心走的是 `prefrontal_client` 打
 ///    `/hippocampus/api/*`（**海马体面**）⇒ ⇒ 它的失败体是**顶层**
-///    `{"code":"not_found",…}`（**字符串族码**）⇒ ⇒ 与端脑面的**数字码**
+///    `{"code":"not_found",…}`（**字符串族码**）⇒ ⇒ 与大脑面的**数字码**
 ///    是**两个码空间** ⇒ ⇒ 客户端**按族分支**，不读文案。
 ///
 /// ⚠️ **码不许被编出来** ⇒ ⇒ 解不出就是解不出（`null`）⇒ ⇒
@@ -45,7 +45,7 @@ void main() {
       expect(
         parseHippocampusErrorCode(jsonEncode({'code': 4040})),
         isNull,
-        reason: '数字码是端脑面的东西 ⇒ 海马体面不认它',
+        reason: '数字码是大脑面的东西 ⇒ 海马体面不认它',
       );
     });
 

@@ -14,7 +14,7 @@ import 'test_helper.dart';
 /// ⇒ ⇒ 界面上「什么都没有」⇒ ⇒ **失败长得像成功**。
 ///
 /// 桌面端那一侧**已经**会响亮报（`a2uiProtocol.ts` 的 `extractA2uiMessages`
-/// 会 push 一条 warning：「端脑把 A2UI 载荷发成了 JSON 字符串（官方 v1.0 要求是对象）」）
+/// 会 push 一条 warning：「大脑把 A2UI 载荷发成了 JSON 字符串（官方 v1.0 要求是对象）」）
 /// ⇒ ⇒ 本仓若还静默吞 ⇒ ⇒ **两端宽严不同**：同一个坏载荷，桌面端说得出
 /// 「这是字符串形状」，手机上什么都看不见 ⇒ ⇒ 跨端一致性那一格就开着了。
 ///
@@ -56,7 +56,7 @@ void main() {
 
     expect(
       service.lastError,
-      contains('端脑把 A2UI 载荷发成了 JSON 字符串'),
+      contains('大脑把 A2UI 载荷发成了 JSON 字符串'),
     );
     expect(
       errors.where((e) => e != null).join(),

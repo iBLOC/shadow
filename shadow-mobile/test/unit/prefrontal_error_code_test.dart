@@ -3,16 +3,16 @@ import 'package:shadow_mobile/services/prefrontal_client.dart';
 import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 import 'package:shadow_mobile/utils/failure_kind.dart';
 
-/// **两个码空间各管一面** —— 端脑那枚**数字码**在 `PrefrontalApiException`
+/// **两个码空间各管一面** —— 大脑那枚**数字码**在 `PrefrontalApiException`
 /// 上取得到（2026-12-03）。
 ///
-/// ⚠️ 以前那枚异常**只有**一个字符串 `code`（海马体面）⇒ ⇒ 端脑自己回的
+/// ⚠️ 以前那枚异常**只有**一个字符串 `code`（海马体面）⇒ ⇒ 大脑自己回的
 ///    错（`{"error":{"code":4040,…}}`）⇒ ⇒ **码取不到** ⇒ ⇒ 界面
 ///    **分不出因**（404 与 503 在它眼里是同一件事）。
 ///
 /// ⚠️ **不许互相冒充** —— 两个字段各管一面 ⇒ ⇒ 一个面的码不许塞进另一个面。
 void main() {
-  test('海马体面 ⇒ ⇒ 字符串族码在位、端脑数字码缺席', () {
+  test('海马体面 ⇒ ⇒ 字符串族码在位、大脑数字码缺席', () {
     final e = PrefrontalApiException(
       'API Error: 503 - body',
       status: 503,
@@ -23,7 +23,7 @@ void main() {
     expect(prefrontalFailureKindOf(e), FailureKind.notConfigured);
   });
 
-  test('端脑面 ⇒ ⇒ 数字码在位、字符串族码缺席', () {
+  test('大脑面 ⇒ ⇒ 数字码在位、字符串族码缺席', () {
     final e = PrefrontalApiException(
       'API Error: 404 - body',
       status: 404,
@@ -45,7 +45,7 @@ void main() {
     expect(prefrontalFailureKindOf(e), isNull);
   });
 
-  test('端脑那枚异常 ⇒ ⇒ 直接归族（数字码那一族）', () {
+  test('大脑那枚异常 ⇒ ⇒ 直接归族（数字码那一族）', () {
     final e = EncephalonException(
       'encephalon failed',
       status: 409,

@@ -31,8 +31,8 @@ test.describe('Complete E2E: Conversation Flow', () => {
 
     // 3. 验证响应
     // ⚠️⚠️ **原来这里是 `if (sendResponse.ok()) { … } else { 只断言「错误体非空」 }`**
-    //    ⇒ ⇒ 端脑 502 ⇒ ⇒ 这条测试照样绿 ⇒ ⇒ 「失败长得像成功」。
-    //    ⇒ ⇒ 端脑可达已经由 `requireEncephalon()` 断言过 ⇒ ⇒ 502 就是真失败。
+    //    ⇒ ⇒ 大脑 502 ⇒ ⇒ 这条测试照样绿 ⇒ ⇒ 「失败长得像成功」。
+    //    ⇒ ⇒ 大脑可达已经由 `requireEncephalon()` 断言过 ⇒ ⇒ 502 就是真失败。
     const text = await sendResponse.text();
     expect(sendResponse.status(), `发消息失败：${text.slice(0, 300)}`).toBe(200);
     expect(text).toBeTruthy();
@@ -73,7 +73,7 @@ test.describe('Complete E2E: Conversation Flow', () => {
     expect(agents.lobes.length).toBeGreaterThanOrEqual(4);
   });
 
-  test('验证端脑可达时对话必须成功（失败不许被原谅）', async ({ page }) => {
+  test('验证大脑可达时对话必须成功（失败不许被原谅）', async ({ page }) => {
     await requireEncephalon();
     // 创建对话
     const createConvResponse = await page.request.post(`${ENCEPHALON_URL}/shadow/v1/conversations`, {
@@ -90,9 +90,9 @@ test.describe('Complete E2E: Conversation Flow', () => {
 
     // ⚠️⚠️ **原来这条是「成功时零断言、失败时只断言错误体非空」**
     //    ⇒ ⇒ 它**什么都没验**（成功路径整段 if 不执行）
-    //    ⇒ ⇒ 而且它把「端脑不可达」当成**预期**（注释里写着 expected）
+    //    ⇒ ⇒ 而且它把「大脑不可达」当成**预期**（注释里写着 expected）
     //    ⇒ ⇒ 「失败」被写进了这条测试的前提里。
-    //    ⇒ ⇒ 现在：端脑可达已被 `requireEncephalon()` 断言过 ⇒ ⇒ 必须成功。
+    //    ⇒ ⇒ 现在：大脑可达已被 `requireEncephalon()` 断言过 ⇒ ⇒ 必须成功。
     const body = await sendResponse.text();
     expect(sendResponse.status(), `发消息失败：${body.slice(0, 300)}`).toBe(200);
     expect(body.length).toBeGreaterThan(0);

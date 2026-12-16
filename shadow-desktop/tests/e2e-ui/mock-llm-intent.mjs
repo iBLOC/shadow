@@ -3,9 +3,9 @@
 // ## 为什么它存在（2026-11-09 真机实测 + CI 产物取证）
 //
 // CI 上「Playwright E2E」那一步**从来没跑绿过** ⇒ ⇒ 本机复现拿到第一因：
-// 端脑的**意图分类**调用要求大脑回**一个 JSON 对象**
+// 大脑的**意图分类**调用要求大脑回**一个 JSON 对象**
 // （`encephalon/src/lobes/intent.rs` 的 `parse_intent_json`），
-// 而 mock 上游**固定回一句散文** ⇒ ⇒ 端脑报
+// 而 mock 上游**固定回一句散文** ⇒ ⇒ 大脑报
 // `the brain did not return intent JSON` ⇒ ⇒ 502 ⇒ ⇒ 对话历史恒 0
 // ⇒ ⇒ `business-flow-ui.spec.ts` 的「多轮对话验证 history 累积」
 // 与「验证 prefrontal dispatch 响应」两条**同一个第一因**、一起红。
@@ -16,10 +16,10 @@
 // ⚠️ **按语义，不按版式**：判据是「system 提示词是不是意图分类器那份」
 // ⇒ ⇒ 不是「第几次调用」「body 有几个字段」这种会随实现漂的东西。
 
-// 端脑意图分类器 system 提示词里的稳定标记。
+// 大脑意图分类器 system 提示词里的稳定标记。
 //
-// ⚠️ 它来自端脑自己的常量 `INTENT_SYSTEM_PROMPT`（`lobes/intent.rs`）
-// ⇒ ⇒ 端脑改了这句话，mock 的分诊就会失效 ⇒ ⇒ **那时这条判据会红**
+// ⚠️ 它来自大脑自己的常量 `INTENT_SYSTEM_PROMPT`（`lobes/intent.rs`）
+// ⇒ ⇒ 大脑改了这句话，mock 的分诊就会失效 ⇒ ⇒ **那时这条判据会红**
 // ⇒ ⇒ 而不是**悄悄变成散文**。
 export const INTENT_MARKER = '意图分类器';
 
@@ -66,10 +66,10 @@ export function extractUserUtterance(messages) {
   return after.split('\n\n[对话上下文]')[0].trim();
 }
 
-// 把一句话判成端脑契约里的意图。
+// 把一句话判成大脑契约里的意图。
 //
 // ⚠️ **只判「要不要建任务」这一件事** ⇒ ⇒ 其余一律 `chat`
-// ⇒ ⇒ 理由：mock 的职责是**让端脑的契约被走通**，不是**模拟一个聪明的大脑**
+// ⇒ ⇒ 理由：mock 的职责是**让大脑的契约被走通**，不是**模拟一个聪明的大脑**
 // ⇒ ⇒ 判得越多，mock 与真模型的差距越大 ⇒ ⇒ 越容易「绿得像假绿」。
 export function classifyIntent(text) {
   const t = String(text || '');
@@ -81,7 +81,7 @@ export function classifyIntent(text) {
 
 // 一次调用 ⇒ mock 该回什么内容。
 //
-// ⚠️ 意图分类 ⇒ **JSON**（端脑要解析它）；其它 ⇒ **散文**（叶区要读它）。
+// ⚠️ 意图分类 ⇒ **JSON**（大脑要解析它）；其它 ⇒ **散文**（叶区要读它）。
 export function buildMockReply(messages, reply) {
   if (isIntentClassificationCall(messages)) {
     return JSON.stringify(classifyIntent(extractUserUtterance(messages)));

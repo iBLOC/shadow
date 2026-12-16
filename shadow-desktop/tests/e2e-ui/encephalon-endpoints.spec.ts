@@ -10,13 +10,13 @@ import { requireEncephalon } from './e2e-strict';
  * runs after booting encephalon.
  *
  * ⚠️⚠️ **可达性门槛的语义在 2026-11-09 改过** —— 原来这里是
- * `test.skip(!await isEncephalonReachable(), …)` ⇒ ⇒ 端脑没起来 ⇒
+ * `test.skip(!await isEncephalonReachable(), …)` ⇒ ⇒ 大脑没起来 ⇒
  * ⇒ 整份 spec 被**跳过** ⇒ ⇒ Playwright 的退出码仍是 0 ⇒ ⇒ 「跳过也算绿」。
- * ⇒ ⇒ 现在走 `requireEncephalon()`：**CI 上端脑不可达 = 红**，本地仍 skip。
+ * ⇒ ⇒ 现在走 `requireEncephalon()`：**CI 上大脑不可达 = 红**，本地仍 skip。
  *
  * Related: `e2e-conversation-flow.spec.ts`, `e2e-task-scheduling.spec.ts`,
  * and `business-flow-ui.spec.ts` exercise higher-level flows that depend
- * on lobes + 端脑 agents + neuron. Those should remain soft-skipped
+ * on lobes + 大脑 agents + neuron. Those should remain soft-skipped
  * until encephalon's neuron_handle.shutdown hang bug is fixed.
  */
 
@@ -24,9 +24,9 @@ const BASE = TEST_CONFIG.ENCEPHALON_URL;
 
 test.describe('Encephalon endpoint smoke', () => {
   // ⚠️⚠️ 2026-11-05 真机实测：这一条原来打 `/health` ⇒ ⇒ 真 CI 上**红了**
-  //    —— 而**端脑是起来了的**（同一份 spec 里 `/.well-known/agent.json`
+  //    —— 而**大脑是起来了的**（同一份 spec 里 `/.well-known/agent.json`
   //    那条是绿的，`global-setup` 的健康探针也过了）⇒ ⇒ ⇒ **是路由名不对**：
-  //    独立端脑 server 的启动横幅逐字写着
+  //    独立大脑 server 的启动横幅逐字写着
   //      `GET  {addr}/healthz  — liveness`
   //    （`/health` 是**内嵌 neuron 面**上的路由 ⇒ 独立 server 不挂它）
   //    ⇒ ⇒ 探针改成「先 /healthz，再回落 /health」⇒ ⇒ 两张面都判得到。

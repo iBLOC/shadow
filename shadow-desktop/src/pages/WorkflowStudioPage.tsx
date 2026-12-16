@@ -412,7 +412,7 @@ export function WorkflowStudioPage() {
   const [schema, setSchema] = useState<FlowSchema | null>(null)
   const [schemaError, setSchemaError] = useState<string | null>(null)
   const [droppedKinds, setDroppedKinds] = useState<string[]>([])
-  // ⚠️ **「端脑已退役」单独一格**（2026-11-27 第四刀）—— 它与「端脑不认」
+  // ⚠️ **「大脑已停用」单独一格**（2026-11-27 第四刀）—— 它与「大脑不认」
   //   是**两件不同的事** ⇒ ⇒ 提示也不许混成一句。
   const [retiredKinds, setRetiredKinds] = useState<string[]>([])
 
@@ -449,8 +449,8 @@ export function WorkflowStudioPage() {
       if (raw) {
         const data = JSON.parse(raw)
         // ⚠️ **两族分开**（2026-11-27 第四刀）：
-        //   · 「端脑不认」＝ 目录里**压根没有**这一种（老画布抄的那一族）；
-        //   · 「端脑已退役」＝ 目录里**有**，但 available 为假（大脑**有意**
+        //   · 「大脑不认」＝ 目录里**压根没有**这一种（老画布抄的那一族）；
+        //   · 「大脑已停用」＝ 目录里**有**，但 available 为假（大脑**有意**
         //     不提供它 ⇒ ⇒ 画出来必定编不出来）。
         //   ⇒ ⇒ 两者都丢，但**说法必须不一样**（否则用户以为是自己写错了图）。
         const known = new Set(schema.kinds.map((k) => k.kind))

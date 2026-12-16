@@ -1,5 +1,5 @@
 /**
- * 端脑地址的**单一真源**（桌面测试族）。
+ * 大脑地址的**单一真源**（桌面测试族）。
  *
  * ## 为什么要有这个文件
  *
@@ -13,11 +13,11 @@
  *
  * | 面 | 谁在用 | 地址从哪来 | 默认 |
  * |---|---|---|---|
- * | **独立端脑 server**（`encephalon-server` 子进程，端口由 `--port` 给出） | e2e-ui 族 | `SHADOW_ENCEPHALON_URL` | `http://127.0.0.1:60080`（**只属于这个形态**，见下方） |
- * | **独立端脑 server**（同上） | **api-contract 族** | `SHADOW_ENCEPHALON_URL`（**必须显式给**） | **无默认** ⇒ 没配就报错（`requireStandaloneServerUrl`） |
+ * | **独立大脑 server**（`encephalon-server` 子进程，端口由 `--port` 给出） | e2e-ui 族 | `SHADOW_ENCEPHALON_URL` | `http://127.0.0.1:60080`（**只属于这个形态**，见下方） |
+ * | **独立大脑 server**（同上） | **api-contract 族** | `SHADOW_ENCEPHALON_URL`（**必须显式给**） | **无默认** ⇒ 没配就报错（`requireStandaloneServerUrl`） |
  * | **桌面端进程内那张脑面**（随机端口） | tauri-e2e 族、wdio 族 | `SHADOW_ENCEPHALON_URL`（**必须显式给**） | **无默认** ⇒ 没配就报错 |
  *
- * ⚠️ **60080 那个默认值只属于「独立端脑 server」形态，且**在那个形态下**真的成立**
+ * ⚠️ **60080 那个默认值只属于「独立大脑 server」形态，且**在那个形态下**真的成立**
  *   ——它成立的条件是「**那台 server 真的跑在那个口上**」⇒ ⇒ 而**谁**跑、**哪个口**
  *   是**运行方**才知道的事实 ⇒ ⇒ 于是：
  *
@@ -39,10 +39,10 @@
  * 的孪生 2 就是这一问）。
  */
 
-/** 独立端脑 server 的默认地址（**只有这一处**）。 */
+/** 独立大脑 server 的默认地址（**只有这一处**）。 */
 export const ENCEPHALON_SERVER_DEFAULT_URL = 'http://127.0.0.1:60080';
 
-/** 独立端脑 server 的地址 —— 环境变量优先，没配才落默认。 */
+/** 独立大脑 server 的地址 —— 环境变量优先，没配才落默认。 */
 export function encephalonServerUrl(): string {
   // ⚠️ **回落的是空串，不是写死的地址** ⇒ ⇒ 「写死的地址」只许出现**一次**
   //    （就在上面那行常量里）⇒ ⇒ 别的文件不许再内联一份。
@@ -51,7 +51,7 @@ export function encephalonServerUrl(): string {
 }
 
 /**
- * 独立端脑 server 的端口 —— **从地址解析** ⇒ ⇒ 地址与端口不许对不上。
+ * 独立大脑 server 的端口 —— **从地址解析** ⇒ ⇒ 地址与端口不许对不上。
  *
  * ⚠️ 解析不出来 ⇒ ⇒ 落回**默认地址**的端口（说真话），**不许**静默用
  * 一个与地址无关的数。
@@ -70,7 +70,7 @@ export function encephalonServerPort(): string {
  * 地址是不是**显式给**的 —— **没给 ⇒ 这一族不许蒙端口**。
  *
  * ⚠️ **为什么要有这一问**（2026-12-14 实测）：api-contract 族原先回落 60080
- * ⇒ ⇒ 而本机那个口上常常坐着**另一张真的端脑面** ⇒ ⇒ 「探针打到了别人的脑面」
+ * ⇒ ⇒ 而本机那个口上常常坐着**另一张真的大脑面** ⇒ ⇒ 「探针打到了别人的脑面」
  * 与「探针打空了」长得**一模一样**（都表现为「没有读数」）⇒ ⇒ ⇒
  * 「契约一条没测」被伪装成「服务器没开」⇒ ⇒ ⇒ **失败长得像成功**。
  * ⇒ ⇒ 所以那一族改成：**地址必须显式给**；没给 ⇒ ⇒ 判「不可达」并说清原因
@@ -81,9 +81,9 @@ export function encephalonServerUrlIsExplicit(): boolean {
 }
 
 /**
- * 独立端脑 server 形态的地址 —— **必须显式给出**（不许蒙端口）。
+ * 独立大脑 server 形态的地址 —— **必须显式给出**（不许蒙端口）。
  *
- * ⚠️ 这一族（api-contract）打的是**独立端脑 server**那张面 ⇒ ⇒ 它的端口
+ * ⚠️ 这一族（api-contract）打的是**独立大脑 server**那张面 ⇒ ⇒ 它的端口
  * 由**它自己**的 `--port` 给出 ⇒ ⇒ 「哪个口」是**运行方**才知道的事实
  * ⇒ ⇒ 没配 ⇒ ⇒ **报错**（说真话），而不是回落 60080 去撞运气。
  *
@@ -95,7 +95,7 @@ export function requireStandaloneServerUrl(): string {
   const url = (process.env.SHADOW_ENCEPHALON_URL ?? '').trim();
   if (url.length === 0) {
     throw new Error(
-      'SHADOW_ENCEPHALON_URL 没设 ⇒ ⇒ 不知道独立端脑 server 在哪个口 ⇒ ⇒ ' +
+      'SHADOW_ENCEPHALON_URL 没设 ⇒ ⇒ 不知道独立大脑 server 在哪个口 ⇒ ⇒ ' +
         '蒙端口 = 与**陌生的大脑**对话 ⇒ ⇒ 这一族**必须显式给地址**' +
         '（跑 shadow-desktop/scripts/run-api-contract-live.mjs，它会自己起一台并把地址喂进来）',
     );
@@ -104,18 +104,18 @@ export function requireStandaloneServerUrl(): string {
 }
 
 /**
- * 端脑地址 —— **必须显式给出**（不许蒙端口）。
+ * 大脑地址 —— **必须显式给出**（不许蒙端口）。
  *
  * ⚠️ 这一族打的是**某一张具体的脑面** ⇒ ⇒ 「哪个口」是**调用方**才知道的
  * 事实 ⇒ ⇒ 蒙一个写死的口 ＝ 与**陌生的大脑**对话（本机 60080 上就坐着
- * 一张**真的**端脑面 ⇒ ⇒ 界面看不出异常 ⇒ ⇒ 失败长得像成功）。
+ * 一张**真的**大脑面 ⇒ ⇒ 界面看不出异常 ⇒ ⇒ 失败长得像成功）。
  */
 export function requireEncephalonUrl(): string {
   const url = (process.env.SHADOW_ENCEPHALON_URL ?? '').trim();
   if (url.length === 0) {
     throw new Error(
-      'SHADOW_ENCEPHALON_URL 没设 ⇒ ⇒ 不知道端脑在哪个口 ⇒ ⇒ ' +
-      '蒙端口 = 与**陌生的大脑**对话（本机 60080 上就坐着一张**真的**端脑面）',
+      'SHADOW_ENCEPHALON_URL 没设 ⇒ ⇒ 不知道大脑在哪个口 ⇒ ⇒ ' +
+      '蒙端口 = 与**陌生的大脑**对话（本机 60080 上就坐着一张**真的**大脑面）',
     );
   }
   return url.trim().replace(/\/$/, '');

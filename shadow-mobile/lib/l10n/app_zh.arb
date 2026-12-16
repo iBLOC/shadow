@@ -560,6 +560,7 @@
   "providersPreviewModels": "预览模型",
   "providersSelectModel": "选择模型",
   "providersRefreshModels": "刷新模型",
+  "providersRefreshFailed": "刷新失败：{reason}",
   "providersModelsNotFetched": "尚未获取",
   "settingsMemoryUsage": "内存使用",
   "settingsDeviceDiscovery": "设备发现",

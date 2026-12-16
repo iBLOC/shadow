@@ -172,7 +172,7 @@ void main() {
               const CapabilityDefaultsView(
                 capabilities: ['llm', 'asr', 'tts', 'embedding', 'rerank'],
                 engineResolved: ['asr', 'tts'],
-                // ⚠️ 2026-11-21：海马体两档在 `per_lobe_capable` 里（端脑
+                // ⚠️ 2026-11-21：海马体两档在 `per_lobe_capable` 里（大脑
                 // 说了算）；候选取 registered 的键（注册面合成器认它）。
                 perLobeCapable: [
                   'asr',
@@ -205,7 +205,7 @@ void main() {
           ),
           // 设置仓储换内存版（真库那次读是真实文件 I/O，fake-async 卡死）。
           appSettingsRepositoryProvider.overrideWithValue(_FakeAppSettings()),
-          // 端脑 client 换假的 —— 叶区登记表与下发路由不真发 HTTP。
+          // 大脑 client 换假的 —— 叶区登记表与下发路由不真发 HTTP。
           encephalonClientProvider.overrideWithValue(_FakeAgentClient()),
         ],
         child: MaterialApp(builder: astryxRootBuilder,
@@ -268,7 +268,7 @@ void main() {
     });
 
     // ⚠️ **海马体卡在场**（2026-11-21 这一刀）—— 它不是注册叶区、不在
-    // agent 清单里，全靠端脑槽位表被看见；只按 agent 遍历 ⇒ 那张卡
+    // agent 清单里，全靠大脑槽位表被看见；只按 agent 遍历 ⇒ 那张卡
     // 根本不渲染 ⇒ 用户原话「rerank embedding 模型等等都无法被选择」。
     // ⚠️ **全局默认模型是收起的可展开区**（2026-11-23）—— 那张卡很高
     // ⇒ ⇒ 常驻展开会把下面的 agent 列表顶出懒加载视口 ⇒ ⇒ 前几个 agent
@@ -304,7 +304,7 @@ void main() {
       );
 
       expect(find.text('hippocampus'), findsOneWidget);
-      // 两档行都在（向量 ＋ 重排）——候选有没有由端脑 registered 说了算：
+      // 两档行都在（向量 ＋ 重排）——候选有没有由大脑 registered 说了算：
       // embedding 有注册候选 ⇒ 独立 label ＋ 下拉；rerank 此刻空 ⇒ 状态句
       // （档名嵌在整句里 ⇒ textContaining）。这一格钉的是**行在场**
       // （不渲染＝选不上的真身）。
@@ -400,7 +400,7 @@ List<RegisteredProvider> _brainProviders() => [
       ),
     ];
 
-/// 端脑 client 的假：叶区登记表给一个原生叶区＋一个 prompt agent。
+/// 大脑 client 的假：叶区登记表给一个原生叶区＋一个 prompt agent。
 class _FakeAgentClient extends EncephalonClient {
   _FakeAgentClient() : super(baseUrl: 'http://127.0.0.1:1');
 
@@ -436,10 +436,10 @@ class _FakeAgentClient extends EncephalonClient {
   @override
   Future<List<RegisteredProvider>> listProviders() async => _brainProviders();
 
-  /// 端脑的**叶区模型槽位表**（逐叶区：哪个叶区要哪几档模型）。
+  /// 大脑的**叶区模型槽位表**（逐叶区：哪个叶区要哪几档模型）。
   ///
   /// ⚠️ 颞叶要对话 ＋ 语音识别 ＋ 语音合成 ⇒ ⇒ 那张卡上**三行**（三个
-  /// 下拉）；翻译那一档端脑**不消费** per-lobe 覆盖 ⇒ ⇒ 只给一句说明，
+  /// 下拉）；翻译那一档大脑**不消费** per-lobe 覆盖 ⇒ ⇒ 只给一句说明，
   /// **没有下拉**。
   @override
   Future<Map<String, dynamic>> getLobeModelSlots() async => {

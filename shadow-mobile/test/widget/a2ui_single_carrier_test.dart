@@ -25,10 +25,10 @@ import 'test_helper.dart';
 /// ## 为什么摘掉它**不丢能力**
 ///
 /// ① 面板能给的只有 `tasks`／`agents` 两个视图；
-/// ② 端脑在 **AG-UI** 路里对**同样两个视图**用**同一套** `a2ui::render_view`
+/// ② 大脑在 **AG-UI** 路里对**同样两个视图**用**同一套** `a2ui::render_view`
 ///    产出面（`encephalon/src/api/shadow/agui.rs`）
 ///    ⇒ ⇒ 两边**逐字同形**（父仓 `check-agui-a2ui-wire.mjs` 的 W6 判据钉着）；
-/// ③ 端脑的**关键词兜底**同样生效（`resolve_view`：「任务」⇒ tasks）
+/// ③ 大脑的**关键词兜底**同样生效（`resolve_view`：「任务」⇒ tasks）
 ///    ⇒ ⇒ 用户在**对话框**里说一句「我的任务」就出面
 ///    ⇒ ⇒ 而且**这一条记会话**（面板那条不记）。
 ///
@@ -82,7 +82,7 @@ void main() {
       final l10n = l10nOf(tester);
       // 对话那个：「轻触输入 · 长按说话」
       expect(find.text(l10n.tapToTypeHoldToTalk), findsOneWidget);
-      // ⚠️ **面板那个输入框没了** —— 它的占位文案是「让端脑画界面…」
+      // ⚠️ **面板那个输入框没了** —— 它的占位文案是「让大脑画界面…」
       // ⇒ ⇒ 同屏两个输入框 = 用户分不清在跟谁说话 ⇒ ⇒ 那正是摘它的另一半理由。
       expect(find.text(l10n.askA2ui), findsNothing);
     });

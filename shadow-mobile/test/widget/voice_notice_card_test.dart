@@ -82,7 +82,7 @@ void main() {
         ),
       );
 
-  /// **一台「asr 档没指」的脑** —— 云腿命不中（端脑要先解析出一个 id）。
+  /// **一台「asr 档没指」的脑** —— 云腿命不中（大脑要先解析出一个 id）。
   EncephalonClient brainWithoutAsrTier() => EncephalonClient(
     baseUrl: 'http://127.0.0.1:60080',
     client: http_testing.MockClient((request) async {
@@ -354,14 +354,14 @@ void main() {
   testWidgets('❾ 负控：上游那条腿失败 ⇒ 不给「去选语音合成模型」（假出口）',
       (tester) async {
     TtsEngine.reportFailure(
-      '端脑合成失败（HTTP 500）',
+      '大脑合成失败（HTTP 500）',
       kind: TtsFailureKind.engineFailed,
     );
 
     await tester.pumpWidget(cardApp(const VoiceNoticeCard()));
     await tester.pump();
 
-    expect(find.textContaining('端脑合成失败'), findsOneWidget);
+    expect(find.textContaining('大脑合成失败'), findsOneWidget);
     expect(find.text('语音设置'), findsOneWidget);
     expect(find.text('去选语音合成模型'), findsNothing);
   });

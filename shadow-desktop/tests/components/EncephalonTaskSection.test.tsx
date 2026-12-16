@@ -11,7 +11,7 @@ vi.mock('../../src/lib/encephalonClient', () => ({
     updateTask: vi.fn(),
     deleteTask: vi.fn(),
   },
-  // ⚠️ 2026-12-03：组件现在**还要** `encephalonFailureKind`（端脑那枚
+  // ⚠️ 2026-12-03：组件现在**还要** `encephalonFailureKind`（大脑那枚
   //   数字码 ⇒ ⇒ 族）⇒ ⇒ mock 少给这个导出 ⇒ ⇒ **整个模块 import 就炸**
   //   ⇒ ⇒ 这一整个文件的判据全红 ⇒ ⇒ 通形:**mock 要跟上组件的依赖**。
   encephalonFailureKind: (code?: number | null) =>
@@ -23,7 +23,7 @@ const confirmTask = encephalonClient.confirmTask as unknown as ReturnType<typeof
 const updateTask = encephalonClient.updateTask as unknown as ReturnType<typeof vi.fn>;
 const deleteTask = encephalonClient.deleteTask as unknown as ReturnType<typeof vi.fn>;
 
-describe('端脑任务分区', () => {
+describe('大脑任务分区', () => {
   beforeEach(() => {
     getTasks.mockReset();
     confirmTask.mockReset();
@@ -38,7 +38,7 @@ describe('端脑任务分区', () => {
     deleteTask.mockResolvedValue(undefined);
   });
 
-  it('把端脑的任务画出来（对话里建的那些）', async () => {
+  it('把大脑的任务画出来（对话里建的那些）', async () => {
     render(<EncephalonTaskSection />);
     await waitFor(() => expect(screen.getByTestId('encephalon-task-task-1')).toBeInTheDocument());
     expect(screen.getByTestId('encephalon-task-task-2')).toBeInTheDocument();
@@ -52,7 +52,7 @@ describe('端脑任务分区', () => {
     expect(screen.queryByTestId('encephalon-task-task-2-confirm')).toBeNull();
   });
 
-  it('点确认 ⇒ 真的打端脑那张面（不是本地假装成功）', async () => {
+  it('点确认 ⇒ 真的打大脑那张面（不是本地假装成功）', async () => {
     render(<EncephalonTaskSection />);
     await waitFor(() => expect(screen.getByTestId('encephalon-task-task-1-confirm')).toBeInTheDocument());
     await userEvent.click(screen.getByTestId('encephalon-task-task-1-confirm'));
@@ -76,7 +76,7 @@ describe('端脑任务分区', () => {
     expect(screen.getByTestId('encephalon-task-task-2-delete')).toBeInTheDocument();
   });
 
-  it('点「改」⇒ 改标题与优先级 ⇒ 保存 ⇒ 真的打端脑那张面', async () => {
+  it('点「改」⇒ 改标题与优先级 ⇒ 保存 ⇒ 真的打大脑那张面', async () => {
     render(<EncephalonTaskSection />);
     await waitFor(() => expect(screen.getByTestId('encephalon-task-task-1-edit')).toBeInTheDocument());
 
@@ -114,14 +114,14 @@ describe('端脑任务分区', () => {
       expect(updateTask).toHaveBeenCalledWith(
         'task-1',
         expect.objectContaining({
-          // ⇒ ⇒ 发出去必须是**带时区**的瞬间（端脑的 parse_due_time 认 ISO8601）
+          // ⇒ ⇒ 发出去必须是**带时区**的瞬间（大脑的 parse_due_time 认 ISO8601）
           dueTime: expect.stringMatching(/Z$/),
         }),
       ),
     );
   });
 
-  it('点「删」⇒ 真的打端脑那张面（不是本地假装删掉）', async () => {
+  it('点「删」⇒ 真的打大脑那张面（不是本地假装删掉）', async () => {
     render(<EncephalonTaskSection />);
     await waitFor(() => expect(screen.getByTestId('encephalon-task-task-1-delete')).toBeInTheDocument());
     await userEvent.click(screen.getByTestId('encephalon-task-task-1-delete'));

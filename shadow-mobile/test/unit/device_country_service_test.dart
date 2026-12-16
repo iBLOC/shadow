@@ -18,7 +18,7 @@ class _RegionClient extends GeoCountryClient {
   String? deviceRegion() => _region;
 }
 
-/// 端脑答的形状（中文 ⇒ ⇒ 必须走 utf-8）。
+/// 大脑答的形状（中文 ⇒ ⇒ 必须走 utf-8）。
 http.Response _json(Object body, {int status = 200}) =>
     http.Response.bytes(
       utf8.encode(jsonEncode(body)),
@@ -59,7 +59,7 @@ void main() {
       handler = (_) => _json(<String, dynamic>{});
     });
 
-    test('坐标优先：有坐标 ⇒ 坐标判定（端脑内置边界表 ⇒ 离线）', () async {
+    test('坐标优先：有坐标 ⇒ 坐标判定（大脑内置边界表 ⇒ 离线）', () async {
       handler = (_) => _json({
         'determined': true,
         'iso2': 'FR',
@@ -199,7 +199,7 @@ void main() {
       expect(seen, isEmpty);
     });
 
-    test('失败要说真话：端脑这一跳失败 ⇒ 抛错，不降级成判不了', () async {
+    test('失败要说真话：大脑这一跳失败 ⇒ 抛错，不降级成判不了', () async {
       handler = (_) => _json({'error': 'boom'}, status: 500);
 
       final service = DeviceCountryService(
@@ -220,7 +220,7 @@ void main() {
       expect((caught! as GeoCountryException).status, 500);
     });
 
-    test('判不了是**正常回答**：端脑答 determined=false ⇒ 不抛', () async {
+    test('判不了是**正常回答**：大脑答 determined=false ⇒ 不抛', () async {
       handler = (_) => _json({
         'determined': false,
         'confidence': 'undetermined',

@@ -8,15 +8,15 @@
 //
 //   * `GET /shadow/v1/conversations`              ⇒ 会话列表（配置里给）；
 //   * `GET /shadow/v1/conversations/{id}`         ⇒ 那条会话；
-//   * **被注入的那条 id** ⇒ ⇒ **404**（响应体是**真大脑自己的 404 体**
-//     —— 脚本先从真大脑抓一份原样塞进配置）；
+//   * **被注入的那条 id** ⇒ ⇒ **404**（响应体是**真的大脑自己的 404 体**
+//     —— 脚本先从真的大脑抓一份原样塞进配置）；
 //   * `POST .../messages` 与 `.../messages:stream` ⇒ ⇒ **记账**（这次测试的
 //     「终局」就钉在它身上）＋ 回一个像样的回复。
 //
-// # 为什么不用「真大脑 + 代理转发」
+// # 为什么不用「真的大脑 + 代理转发」
 //
-// 真大脑在手机上**跑在 App 进程里** ⇒ ⇒ App 一旦切到「外部大脑」形态
-// （为了让客户端指着本进程），内嵌大脑就**不启动了** ⇒ ⇒ 真大脑根本不在跑
+// 真的大脑在手机上**跑在 App 进程里** ⇒ ⇒ App 一旦切到「外部大脑」形态
+// （为了让客户端指着本进程），内嵌大脑就**不启动了** ⇒ ⇒ 真的大脑根本不在跑
 // ⇒ ⇒ 代理转发给一个**死端口** ⇒ ⇒ 列表拉不到（2026-11-01 真机实测踩到）。
 //
 // ⇒ 所以大脑那一侧由**本桩**扮演；被验的是**客户端这一侧**：
@@ -27,7 +27,7 @@
 //   {
 //     "conversations": [ {id, agent, created_at, updated_at, history:[…]} ],
 //     "failIds": ["<被注入的会话 id>"],
-//     "notFoundBody": "<真大脑的 404 响应体原文>"
+//     "notFoundBody": "<真的大脑的 404 响应体原文>"
 //   }
 import http from 'node:http';
 import fs from 'node:fs';
@@ -94,7 +94,7 @@ const server = http.createServer((req, res) => {
     if (req.method === 'GET' && one) {
       const id = decodeURIComponent(one[1]);
       if (failIds.includes(id)) {
-        // 真大脑的 404 形状（原样回，只把 id 换成被注入的那条）。
+        // 真的大脑的 404 形状（原样回，只把 id 换成被注入的那条）。
         const tmpl =
           cfg.notFoundBody ||
           '{"error":{"code":4040,"message":"conversation not found: ' +

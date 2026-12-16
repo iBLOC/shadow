@@ -18,7 +18,7 @@ test.describe('Video Sources Card', () => {
   });
 
   test('shows empty state when no video sources configured', async ({ page }) => {
-    // Mock 端脑 API to return empty video sources
+    // Mock 大脑 API to return empty video sources
     await page.route('**/api/encephalon/video-sources', (route) => {
       route.fulfill({
         status: 200,
@@ -42,7 +42,7 @@ test.describe('Video Sources Card', () => {
   //    ⇒ ⇒ 诚实跳过并写明原因（不许「跳过也算绿」）。
   test.skip(true, '产品面已移除：src/ 里零引用 VideoSourcesCard ⇒ ⇒ 设置页没有视频源 section ⇒ ⇒ 诚实跳过');
   test('displays video source when configured', async ({ page }) => {
-    // Mock 端脑 API to return one video source
+    // Mock 大脑 API to return one video source
     await page.route('**/api/encephalon/video-sources', (route) => {
       route.fulfill({
         status: 200,

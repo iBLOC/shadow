@@ -8,16 +8,16 @@ import 'package:http/testing.dart';
 import 'package:shadow_mobile/asr_engine.dart';
 import 'package:shadow_mobile/services/app_config_service.dart';
 
-/// **语音输入**（端脑 `voice/transcribe` ＝ 能力页那张「语音识别」档说了算）
+/// **语音输入**（大脑 `voice/transcribe` ＝ 能力页那张「语音识别」档说了算）
 /// 的判据。
 ///
 /// ⚠️ 这一族钉的是 2026-11-15 真机那条链：
-///   ❶ 端脑面**没有** `/api/sessions/{id}/audio` 那条 WS 路由 ⇒ ⇒ 客户端
+///   ❶ 大脑面**没有** `/api/sessions/{id}/audio` 那条 WS 路由 ⇒ ⇒ 客户端
 ///      原来那条「实时流」腿在真机上**必然连不上** ⇒ ⇒ 「点语音对话」直接
 ///      `Failed to connect to audio service` ⇒ ⇒ **对话态根本进不去**；
-///   ❷ 端脑**有** `POST /api/encephalon/voice/transcribe`（请求-应答）
+///   ❷ 大脑**有** `POST /api/encephalon/voice/transcribe`（请求-应答）
 ///      ⇒ ⇒ 语音输入改走这一面 ⇒ ⇒ 与 TTS 那条腿**完全同形**；
-///   ❸ **请求体不带 model** ⇒ ⇒ 端脑按能力页那张表解析（客户端不猜模型）；
+///   ❸ **请求体不带 model** ⇒ ⇒ 大脑按能力页那张表解析（客户端不猜模型）；
 ///   ❹ 这一面是**写门** ⇒ ⇒ 必须带 admin token（优先用嵌入式大脑那把）。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -62,7 +62,7 @@ void main() {
     }
   });
 
-  test('❶ 端口 0（端脑没起来）⇒ 压根不发请求，且说清原因', () async {
+  test('❶ 端口 0（大脑没起来）⇒ 压根不发请求，且说清原因', () async {
     AsrEngine.runtimeAgentPort = () => 0;
     final engine = AsrEngine(httpClient: scripted());
 
@@ -70,7 +70,7 @@ void main() {
 
     expect(seen, isEmpty);
     expect(result.ok, isFalse);
-    expect(result.reason, contains('端脑没起来'));
+    expect(result.reason, contains('大脑没起来'));
     expect(AsrEngine.lastFailure, isNotNull);
   });
 
@@ -206,7 +206,7 @@ void main() {
 
   // ── 分因那一刀（2026-11-25）：「没配」与「坏了」不许混成一句 ──────
   //
-  // ⚠️ **端脑的真实回包形状**（照抄端脑 src/api/voice.rs）：
+  // ⚠️ **大脑的真实回包形状**（照抄大脑 src/api/voice.rs）：
   //   · 引擎一个都没注册 ⇒ **503** ＋ "neuron ASR: NoRegisteredModel:
   //     register at least one ASR model"
   //   · 配了但那枚没注册 ⇒ **503** ＋ "neuron ASR (lobe 'temporal'
@@ -215,7 +215,7 @@ void main() {
   //   · 引擎跑了但失败   ⇒ **503** ＋ "neuron ASR: <引擎自己的话>"
   // ⇒ ⇒ **状态码分不开前三族** ⇒ ⇒ 判据必须按**字形**判。
 
-  test('⓬ 503 + NoRegisteredModel ⇒ 说「没装语音识别引擎」，**不许**说「端脑转写失败」', () async {
+  test('⓬ 503 + NoRegisteredModel ⇒ 说「没装语音识别引擎」，**不许**说「大脑转写失败」', () async {
     final engine = AsrEngine(
       httpClient: scripted(
         status: 503,
@@ -233,10 +233,10 @@ void main() {
 
     expect(result.ok, isFalse);
     expect(result.reason, contains('还没装语音识别引擎'));
-    // ⚠️ **不许**把配置缺口说成端脑故障（那会让用户去查网络/端口/钥匙）。
-    expect(result.reason, isNot(contains('端脑转写失败')));
+    // ⚠️ **不许**把配置缺口说成大脑故障（那会让用户去查网络/端口/钥匙）。
+    expect(result.reason, isNot(contains('大脑转写失败')));
     // ⚠️ **界面不许糊一坨 JSON**（用户逐字：「这个提示太丑了」）⇒ ⇒
-    // ⇒ 端脑原话**只进日志**，不进这句人话。
+    // ⇒ 大脑原话**只进日志**，不进这句人话。
     expect(result.reason, isNot(contains('NoRegisteredModel')));
     expect(result.reason, isNot(contains('{')));
     // ⚠️ **归因要跟得上**（横幅据此决定给不给「去添加模型」的入口）。
@@ -262,14 +262,14 @@ void main() {
 
     expect(result.ok, isFalse);
     expect(result.reason, contains('还没注册'));
-    expect(result.reason, isNot(contains('端脑转写失败')));
+    expect(result.reason, isNot(contains('大脑转写失败')));
     // ⚠️ **界面那句干净**（原话不许糊在横幅上 ⇒ ⇒ 用户逐字「太丑了」）。
     expect(result.reason, isNot(contains('probe-asr-candle')));
     // ⚠️ **但证据不许丢** ⇒ ⇒ 原话住在 detail 那一格（＋ 日志里逐字留着）。
     expect(AsrEngine.lastFailureDetail, contains('probe-asr-candle'));
   });
 
-  test('⓮ 503 + 引擎自己的话 ⇒ **仍是**「端脑转写失败」（真失败不许被说成没配）', () async {
+  test('⓮ 503 + 引擎自己的话 ⇒ **仍是**「大脑转写失败」（真失败不许被说成没配）', () async {
     final engine = AsrEngine(
       httpClient: scripted(
         status: 503,
@@ -310,7 +310,7 @@ void main() {
 
     expect(result.ok, isFalse);
     expect(result.reason, contains('还没注册'));
-    expect(result.reason, isNot(contains('端脑转写失败')));
+    expect(result.reason, isNot(contains('大脑转写失败')));
   });
 
   test('⓰ 纯函数 classifyAsrFailure：三族 ＋ 负控（空体 ⇒ 真失败那一族）', () {

@@ -13,7 +13,7 @@ import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 /// 没有它 ⇒ ⇒ 拿假 id 判据会「绿成假象」）。
 ///
 /// ⚠️ 这七条**各归哪一档**＝大脑五档判据的结果（用户覆盖 → 上游标注 →
-/// 出厂清单 → 族缀推断 → 兜底 llm）⇒ ⇒ 那份判定在端脑仓
+/// 出厂清单 → 族缀推断 → 兜底 llm）⇒ ⇒ 那份判定在大脑仓
 /// `encephalon/src/api/providers.rs` 里有判据钉住 ⇒ ⇒ 两边合起来
 /// 才是「大脑真这么判」这整个契约。
 const List<String> mimoOfficialModelIds = [
@@ -149,7 +149,7 @@ void main() {
       );
 
       // ❸ **能力页（分档卡）的语音合成档**：可选 mimo-v2.5-tts（云供应商
-      // ⇒ 端脑真能代理 ⇒ 真能用）。
+      // ⇒ 大脑真能代理 ⇒ 真能用）。
       final catalog = capabilityCandidatesByCapability(providers);
       final options = capabilityOptionsByCapability(
         catalog,

@@ -15,13 +15,13 @@ import 'agui_fakes.dart';
 ///    （用户只看到一句笼统的 `Error: …`）。
 ///
 /// ⚠️ 现在挂在**真在跑**的那一跳上：`POST /shadow/v1/conversations`
-///    （端脑方言）⇒ ⇒ 失败体是端脑自己的
+///    （大脑方言）⇒ ⇒ 失败体是大脑自己的
 ///    `{"error":{"code":4040,…}}` ⇒ ⇒ **有数字码** ⇒ ⇒ 界面**按族分因**。
 ///
 /// ⚠️ 这里用的是**真 HTTP**（进程内一个临时端口）⇒ ⇒ 走的是**真客户端**
 ///    ⇒ ⇒ 不是把失败**塞进** provider 的假货。
 void main() {
-  test('会话创建失败 ⇒ ⇒ 原因、码都留住（端脑那枚数字码）', () async {
+  test('会话创建失败 ⇒ ⇒ 原因、码都留住（大脑那枚数字码）', () async {
     final server = await HttpServer.bind('127.0.0.1', 0);
     server.listen((req) async {
       req.response.statusCode = 404;
@@ -38,7 +38,7 @@ void main() {
     final notifier = ChatNotifier(
       MockTts(),
       EncephalonClient(baseUrl: 'http://127.0.0.1:${server.port}'),
-      // 大脑**在跑**（失败是端脑自己回的 404，不是「还没就绪」）。
+      // 大脑**在跑**（失败是大脑自己回的 404，不是「还没就绪」）。
       brainRunningProvider: () => true,
     );
     addTearDown(notifier.dispose);
@@ -57,7 +57,7 @@ void main() {
       ChatStateL10nKey.errorSessionCreateFailed,
     );
     expect(notifier.state.errorMessage, contains('4040'));
-    // ⚠️ **码留住**（端脑那枚数字码）⇒ ⇒ 界面**按族分因**不必从文案里猜。
+    // ⚠️ **码留住**（大脑那枚数字码）⇒ ⇒ 界面**按族分因**不必从文案里猜。
     expect(notifier.state.errorCode, 4040);
   });
 

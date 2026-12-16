@@ -953,7 +953,7 @@ jobs:
       #
       # ⚠️ encephalon **不在这里**：它自己仓里有自己的残留闸 job
       #    （2026-11-06 改名前叫 cortex-residue job）⇒ ⇒ 不重复检出
-      #    （它的闸还要 import 端脑仓里的引擎副本）。
+      #    （它的闸还要 import 大脑仓里的引擎副本）。
       # ⚠️ 2026-11-05：encephalon **现在要检出** —— 跨仓闸的**判据 ④**
       #    （引擎副本一致性）要比对引擎副本（shadow 侧今名 legacy-residue.mjs、
       #    大脑侧仍叫 cortex-residue.mjs）

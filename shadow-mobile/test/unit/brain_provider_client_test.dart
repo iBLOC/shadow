@@ -7,7 +7,7 @@ import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 /// 供应商接口的**契约测试** —— ⚠️ 钉的是「手机打的是**大脑**那张面」。
 ///
-/// ⚠️ 旧实现打的是前额叶方言 `/api/providers` ⇒ ⇒ 端脑不提供 ⇒ 404 ⇒
+/// ⚠️ 旧实现打的是前额叶方言 `/api/providers` ⇒ ⇒ 大脑不提供 ⇒ 404 ⇒
 /// ⇒ 界面永远画成「还没有供应商」⇒ ⇒ 失败长得像成功。
 void main() {
   EncephalonClient clientReturning(

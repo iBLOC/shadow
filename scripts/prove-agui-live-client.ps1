@@ -3,8 +3,8 @@
 # ## 它回答哪几格
 #   ① **客户端那一侧真的能跑**：影仓自己的 `AguiClient`（发请求 ＋ SSE 解析 ＋
 #      归约）＋ `AguiDriver`（收口）对着**活的**大脑跑完一轮 ⇒ ⇒ 这一跳不是
-#      手写 fetch 冒充的 ⇒ ⇒ **客户端代码本身**被真大脑验过
-#   ② **真大脑真的吐那 5 帧**（`RUN_STARTED → TEXT_MESSAGE_START →
+#      手写 fetch 冒充的 ⇒ ⇒ **客户端代码本身**被真的大脑验过
+#   ② **真的大脑真的吐那 5 帧**（`RUN_STARTED → TEXT_MESSAGE_START →
 #      TEXT_MESSAGE_CONTENT → TEXT_MESSAGE_END → RUN_FINISHED`）
 #   ③ **真模型真的回话了**（文本非空）
 #
@@ -134,5 +134,5 @@ adb -s $Serial forward --remove ("tcp:" + $LocalPort) 2>$null | Out-Null
 
 Say ('活体联调判据退出码 ' + $code)
 if ($code -ne 0) { exit 1 }
-Say '桌面端客户端 ⇄ 活大脑：AG-UI 那一路真跑通了 ✔'
+Say '桌面端客户端 ⇄ 活的大脑：AG-UI 那一路真跑通了 ✔'
 exit 0

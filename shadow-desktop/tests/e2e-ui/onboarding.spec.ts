@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
-// ⚠️ 2026-11-11 真机实测（刀 O）：端脑**可达**时 onboarding 会重定向到 /conversation
-//   ⇒ ⇒ 断言要按「可达与否」分流 ⇒ ⇒ 需要问「端脑可达吗」。
+// ⚠️ 2026-11-11 真机实测（刀 O）：大脑**可达**时 onboarding 会重定向到 /conversation
+//   ⇒ ⇒ 断言要按「可达与否」分流 ⇒ ⇒ 需要问「大脑可达吗」。
 import { isEncephalonReachable } from './global-setup';
 
 test.describe('Onboarding Page', () => {
@@ -23,10 +23,10 @@ test.describe('Onboarding Page', () => {
   });
 
   test('显示本地模型选项', async ({ page }) => {
-    // ⚠️ 2026-11-11 真机实测（刀 O）：端脑**可达**时 onboarding 会**重定向**到
+    // ⚠️ 2026-11-11 真机实测（刀 O）：大脑**可达**时 onboarding 会**重定向**到
     //   /conversation（模型可用 ⇒ 不需要 onboarding）⇒ ⇒ 原来找的「下载本地模型」
     //   **不存在** ⇒ ⇒ 软守卫恒 false ⇒ ⇒ 零断言通过（假绿）。
-    //   ⇒ ⇒ 现在按「端脑可达与否」分流，**两条分支都断言**（恒进）。
+    //   ⇒ ⇒ 现在按「大脑可达与否」分流，**两条分支都断言**（恒进）。
     if (await isEncephalonReachable()) {
       await expect(page).toHaveURL(/\/conversation/);
     } else {
@@ -46,7 +46,7 @@ test.describe('Onboarding Page', () => {
   });
 
   test('显示跳过按钮', async ({ page }) => {
-    // ⚠️ 2026-11-11 真机实测（刀 O）：端脑可达时那一屏**不出现**（重定向了）
+    // ⚠️ 2026-11-11 真机实测（刀 O）：大脑可达时那一屏**不出现**（重定向了）
     //   ⇒ ⇒ 原来软守卫恒 false ⇒ ⇒ 零断言通过。
     //   ⇒ ⇒ 现在按可达性分流：可达 ⇒ ⇒ 断言确实重定向了；
     //   ⇒ ⇒ 不可达 ⇒ ⇒ 断言「稍后配置」按钮真的在。

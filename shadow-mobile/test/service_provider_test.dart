@@ -108,7 +108,7 @@ void main() {
       expect(row.latencyMs, isNotNull);
       expect(row.error, isNull);
       // 探针必须打在**动态端口 + 免鉴权端点**上 ——
-      // `/health` 在端脑面上是 404（真机实测），别退回去。
+      // `/health` 在大脑面上是 404（真机实测），别退回去。
       expect(
         uris.single.toString(),
         'http://127.0.0.1:40771/.well-known/agent.json',
@@ -162,7 +162,7 @@ void main() {
         names,
         {'encephalon'},
         reason:
-            'Resonance / 桌面 sidecar 端脑(60080) / 本地海马体(8081) '
+            'Resonance / 桌面 sidecar 大脑(60080) / 本地海马体(8081) '
             '在手机上一个都不存在 —— 探它们只会产出假「离线」',
       );
       notifier.dispose();

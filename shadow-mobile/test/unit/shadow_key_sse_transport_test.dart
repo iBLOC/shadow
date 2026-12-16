@@ -6,7 +6,7 @@ import 'package:shadow_mobile/services/a2ui/shadow_key_sse_transport.dart';
 /// A2UI 那条 SSE 路**也是读面** ⇒ 它的凭据集合也得与门形一致。
 ///
 /// ⚠️ `POST /a2a` 在门形表里是 **read** ⇒ 读门 = **影子锁 ∪ admin token**
-/// ⇒ ⇒ 只递影子锁 ⇒ 在「外部端脑只认 admin token」时 ⇒ **401**
+/// ⇒ ⇒ 只递影子锁 ⇒ 在「外部大脑只认 admin token」时 ⇒ **401**
 /// ⇒ 而 A2UI 那侧把它画成「连不上」。
 ///
 /// ⚠️ 这条路**不走** `EncephalonClient._headers()` ⇒ 它自己带钥匙

@@ -90,7 +90,7 @@ describe('capabilityCandidatesByCapability', () => {
     expect(out.asr.length).toBe(1);
   });
 
-  it('空 id 不进候选（端脑按 id 选引擎 ⇒ 空 id 必失败）', () => {
+  it('空 id 不进候选（大脑按 id 选引擎 ⇒ 空 id 必失败）', () => {
     const out = capabilityCandidatesByCapability([
       { name: 'A', models: [{ id: '   ', name: 'Blank', capability: 'asr' }] },
     ]);
@@ -113,10 +113,10 @@ describe('capabilityCandidatesByCapability', () => {
 describe('capabilityOptionsByCapability —— 「此刻能不能用」', () => {
   // ⚠️ **目录面 ≠ 已注册面** —— 2026-11-09 实测的根因：
   //   目录面（`GET /models/providers`）的 asr id 形如 `whisper-base`，
-  //   而端脑真解析引擎时用的是**已注册面**（`asr_registry.runtime_for(id)`
+  //   而大脑真解析引擎时用的是**已注册面**（`asr_registry.runtime_for(id)`
   //   ⇒ 精确匹配已注册的 model_id）⇒ ⇒ 形如 `whisper-model`。
   //   两套只有 `sensevoice-small` / `voxcpm2` 恰好同名 ⇒ ⇒ 客户端拿目录面
-  //   的 id 去填 asr 档 ⇒ ⇒ 端脑永远解析不到 ⇒ ⇒ **存得进去、用不了**。
+  //   的 id 去填 asr 档 ⇒ ⇒ 大脑永远解析不到 ⇒ ⇒ **存得进去、用不了**。
   // ⚠️ 候选自 2026-11-14 起带 `cloud` 标记（内置目录＝false）—— asr/tts 档
   //    并目录面 id 时**只并云供应商的**（`CLOUD_ONLY_UNION_TIERS`）⇒ ⇒ 这组
   //    全是内置条目的夹具，并集后一个都不该出现 ⇒ ⇒ 与上面那句判据同语。
@@ -137,7 +137,7 @@ describe('capabilityOptionsByCapability —— 「此刻能不能用」', () => 
       registered: { asr: ['sensevoice-small'], tts: ['voxcpm2'] },
     });
     // ⚠️ whisper-base 在目录面里，但**没注册** ⇒ ⇒ 不许出现在可选项里
-    //    （出现了就是「用户选了端脑永远解析不到」）。
+    //    （出现了就是「用户选了大脑永远解析不到」）。
     expect(out.asr.map((o) => o.id)).toEqual(['sensevoice-small']);
     expect(out.tts.map((o) => o.id)).toEqual(['voxcpm2']);
   });
@@ -178,7 +178,7 @@ describe('capabilityOptionsByCapability —— 「此刻能不能用」', () => 
     expect(out.llm.length).toBe(1);
   });
 
-  it('端脑没给 engine_resolved ⇒ 全部按目录面（老端脑不许把界面画空）', () => {
+  it('大脑没给 engine_resolved ⇒ 全部按目录面（老大脑不许把界面画空）', () => {
     const out = capabilityOptionsByCapability(CATALOG, {
       engineResolved: [],
       registered: {},
@@ -216,7 +216,7 @@ describe('unusableCapabilityDefaults —— 当前默认值此刻用不了', () 
     expect(out).toEqual([]);
   });
 
-  it('端脑没给 engine_resolved ⇒ 一条都不判（不许凭空指控）', () => {
+  it('大脑没给 engine_resolved ⇒ 一条都不判（不许凭空指控）', () => {
     const out = unusableCapabilityDefaults(
       { asr: 'whisper-base' },
       { engineResolved: [], registered: {} },
@@ -226,7 +226,7 @@ describe('unusableCapabilityDefaults —— 当前默认值此刻用不了', () 
 });
 
 describe('mergeCapabilityDefaultsForPush', () => {
-  it('基线 = 本地副本 ∪ 端脑当前值（别把另一边的档位抹掉）', () => {
+  it('基线 = 本地副本 ∪ 大脑当前值（别把另一边的档位抹掉）', () => {
     const next = mergeCapabilityDefaultsForPush(
       { tts: 'tts-local' },
       { asr: 'whisper-1' },
@@ -251,7 +251,7 @@ describe('mergeCapabilityDefaultsForPush', () => {
     expect(next.tts).toBe('tts-1');
   });
 
-  it('端脑已有的那一档也要能被覆盖（远端值优先）', () => {
+  it('大脑已有的那一档也要能被覆盖（远端值优先）', () => {
     const next = mergeCapabilityDefaultsForPush(
       {},
       { asr: 'old-model' },

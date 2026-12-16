@@ -1,56 +1,67 @@
 /* ============================================================
  * Shadow 桌面端滚动条 —— 全局唯一真相源
  *
- * ⚠️⚠️ **标准属性与 WebKit 私有伪元素必须双写**（2026-12-15）
+ * ⚠️⚠️ **「双写」必须互斥地写，不能同族生效**（2026-12-16 真机实测改写）
  * ------------------------------------------------------------------
- * 这是两个开关，不是一套样式的两种写法：
- *   · 标准属性（scrollbar-width / scrollbar-color）
- *     —— Firefox 全系列、Chromium 121+、Safari 18.2+
- *   · 私有伪元素（::-webkit-scrollbar*）
- *     —— 旧 WebKit / 旧 Chromium，以及标准属性回退前的兜底
- * 只写一套 ⇒ ⇒ 另一半引擎上「滑块根本不在那儿」或「滑块看不见」。
+ * 2026-12-16 在**真机原生窗口**（WebView2 ＝ Chromium 148 / Edge 148）里量到：
+ *   在元素上写了标准属性（scrollbar-width / scrollbar-color）之后
+ *   ⇒ ⇒ **Chromium 会整族忽略 `::-webkit-scrollbar*` 私有伪元素**
+ *   （对照实验：只写 `::-webkit-scrollbar{width:20px}` 的元素，实测槽位仍是 10px）
+ *   ⇒ ⇒ 于是「**宽度 / 圆角 / hover 色**」这三件**只有伪元素能表达**的东西
+ *        在真正出货的引擎里**全是死代码** ⇒ ⇒ 这就是「滚动条一直没做对」的真因。
+ *
+ * ⇒ ⇒ 所以两套写法必须用 `@supports` **隔开**（不是同时生效）：
+ *      · Chromium / WebKit（认私有伪元素）⇒ ⇒ 只走伪元素 ⇒ 形状与 hover 都在；
+ *      · Firefox / Safari<18.2（不认）    ⇒ ⇒ 只走标准属性 ⇒ 滑块色与宽度也在。
+ *   ⇒ ⇒ 「双写」仍在（两个引擎各有一份），但**同一元素上不同时生效**。
  *
  * ⚠️ **取值全部来自令牌**（design-tokens.json 的 scrollbar 段 ⇒ tokens.css）
  * ⇒ ⇒ 明暗两套各有自己的滑块色 ⇒ ⇒ **不再复用 --border**：
  *    --border 在暗色下是 12% 白、亮色下是 90% 亮度
- *    ⇒ ⇒ 两套主题里滑块都几乎看不见 ⇒ ⇒ 这就是「滚动条一直没做对」的直接原因。
+ *    ⇒ ⇒ 两套主题里滑块都几乎看不见 ⇒ ⇒ 这是「滚动条看不见」的直接原因。
  *
  * ⚠️ **本文件是唯一真相源** —— App.css 里那 4 条旧规则已经删掉（它写死
  *    `hsl(var(--border))` 且没有标准属性）⇒ ⇒ 不许再在别处写第二条。
+ *
+ * ⚠️ **无层（unlayered）** —— astryx 自己的 `@layer astryx-base` 里也有滚动条
+ *    规则（ScrollableArea 的 scrollbar-color、Carousel/TabList 的
+ *    scrollbar-width:none…）⇒ ⇒ **有层规则会被它压过** ⇒ ⇒ 本文件不包
+ *    `@layer` ⇒ ⇒ 无层 > 有层 ⇒ ⇒ 我们的取值说了算。
  * ============================================================ */
 
-@layer base {
-  /* ---- 标准属性 ----
-   * 命中每一个可滚动元素（含 Radix portal 到 body 的浮层内容层）
-   * ⇒ ⇒ 浮层内部的滚动容器与页面滚动条是同一套取值。 */
+/* ---- WebKit / Chromium：宽度、圆角、hover 只有私有伪元素做得到 ---- */
+::-webkit-scrollbar {
+  width: var(--scrollbar-width);
+  height: var(--scrollbar-width);
+}
+
+::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: var(--scrollbar-radius);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
+/* 横向 + 纵向交叉的那个角 —— 旧规则漏了它 ⇒ ⇒ 角落里会露出一条
+   与滑块不同色的硬边（旧规则用 transparent 轨道 + 硬编码 thumb 色，
+   那条硬边在两套主题里都看得见）。 */
+::-webkit-scrollbar-corner {
+  background: var(--scrollbar-track);
+}
+
+/* ---- 标准属性：只给**不认**私有伪元素的引擎（Firefox 等）----
+ * ⚠️ 这里**不能**无条件写：一旦在元素上写了标准属性，Chromium 就忽略上面那组
+ *    伪元素 ⇒ ⇒ 宽度/圆角/hover 整族失效（2026-12-16 真机实测）。
+ * ⇒ ⇒ 用 @supports 把两者隔开：认伪元素的引擎走上面那组，不认的走这里。 */
+@supports not selector(::-webkit-scrollbar) {
   * {
     scrollbar-width: thin;
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
-  }
-
-  /* ---- WebKit 私有伪元素 ---- */
-  ::-webkit-scrollbar {
-    width: var(--scrollbar-width);
-    height: var(--scrollbar-width);
-  }
-
-  ::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-  }
-
-  ::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border-radius: var(--scrollbar-radius);
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    background: var(--scrollbar-thumb-hover);
-  }
-
-  /* 横向 + 纵向交叉的那个角 —— 旧规则漏了它 ⇒ ⇒ 角落里会露出一条
-     与滑块不同色的硬边（旧规则用 transparent 轨道 + 硬编码 thumb 色，
-     那条硬边在两套主题里都看得见）。 */
-  ::-webkit-scrollbar-corner {
-    background: var(--scrollbar-track);
   }
 }

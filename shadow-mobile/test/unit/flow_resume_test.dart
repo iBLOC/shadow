@@ -72,7 +72,7 @@ void main() {
     );
 
     // ⚠️ **存在性预检真的发生了**（先 GET 再 POST）—— 这一格是「客户端
-    //   自己把关」的那条腿，掉回「端脑说啥就是啥」⇒ ⇒ 界面静默无反应。
+    //   自己把关」的那条腿，掉回「大脑说啥就是啥」⇒ ⇒ 界面静默无反应。
     expect(seen.first.method, 'GET');
     expect(seen.first.url.path, '/api/flows/$flowId');
     final req = seen.last;

@@ -8,7 +8,7 @@ import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
 /// **视觉监控那一格的接线**（2026-11-23 这一刀）——
 ///
-/// 端脑那边（上一刀）已经就位：agent 铸一条 local:// 活源 ＋ 服务端
+/// 大脑那边（上一刀）已经就位：agent 铸一条 local:// 活源 ＋ 服务端
 /// **按 task id** 收帧 ⇒ ⇒ 客户端**只认 task id**。
 ///
 /// ⇒ ⇒ 缺的就是手机这一半 ⇒ ⇒ 这一刀钉的是**接线**：
@@ -17,7 +17,7 @@ import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 /// ❸ **推帧只递 task id**（投递地址不泄漏成契约）
 /// ❹ **App 起来就起泵**（不接在某个页面后面 ⇒ ⇒ 页面不打开就不喂）
 void main() {
-  test('❶ 列任务 ⇒ ⇒ 打端脑那张公开面（路径逐字）', () async {
+  test('❶ 列任务 ⇒ ⇒ 打大脑那张公开面（路径逐字）', () async {
     final List<http.Request> seen = <http.Request>[];
     final http.Client fake = MockClient((http.Request req) async {
       seen.add(req);
@@ -105,12 +105,12 @@ void main() {
     expect(
       src.contains('pushFrame: client.pushVisualTaskFrame'),
       isTrue,
-      reason: '推帧必须走端脑那个面（按 task id）',
+      reason: '推帧必须走大脑那个面（按 task id）',
     );
     expect(
       src.contains('client.listVisualTasks()'),
       isTrue,
-      reason: '任务 id 怎么送达手机 ⇒ ⇒ 靠**轮询**端脑那张公开面'
+      reason: '任务 id 怎么送达手机 ⇒ ⇒ 靠**轮询**大脑那张公开面'
           '（不许解析 agent 的散文回复）',
     );
     expect(

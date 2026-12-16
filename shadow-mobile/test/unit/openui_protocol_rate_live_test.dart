@@ -21,7 +21,7 @@ import 'package:shadow_mobile/services/openui/openui_widgets.dart';
 ///   · **请求面 ＝ 生产形状**：system ＝ 基线人设；user ＝ 官方提示词
 ///     （`openUiTurnInstruction`）＋ **一个换行** ＋ 用户那句。
 ///
-/// ⚠️ **那个换行不是装饰** —— 端脑 `content_text` 把多个 text part
+/// ⚠️ **那个换行不是装饰** —— 大脑 `content_text` 把多个 text part
 /// **直接拼起来**（`join("")`）⇒ ⇒ 移动端注入时自己带的那个 `\n`
 /// ⇒ ⇒ 这里**照抄生产那一份** ⇒ ⇒ 量出来的数**就是**生产会拿到的那个数。
 ///
@@ -38,7 +38,7 @@ import 'package:shadow_mobile/services/openui/openui_widgets.dart';
 void main() {
   final bool live = Platform.environment['SHADOW_OPENUI_LIVE'] == '1';
 
-  /// 端脑那个系统提示词的**基线**（与桌面端那份**逐字同款**）。
+  /// 大脑那个系统提示词的**基线**（与桌面端那份**逐字同款**）。
   const String baselineSystem = 'You are the shadow assistant.';
 
   /// 样本：任务那一族 ＋ 叶区状态那一族（两个组件都要被问到）。
@@ -52,7 +52,7 @@ void main() {
     '颞叶是不是卡住了？看看它现在的状态和一句话说明',
     '记一个任务：下周把回归测试补齐，中等优先级',
     '把「给客户发报价单」列为逾期任务',
-    '端脑的叶区现在谁在干活？给我看状态',
+    '大脑的叶区现在谁在干活？给我看状态',
     '列一个任务：更新依赖版本，低优先级',
   ];
 

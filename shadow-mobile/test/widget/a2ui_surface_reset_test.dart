@@ -20,7 +20,7 @@ import '../support/a2ui_fixture.dart';
 /// ⇒ ⇒ 那个代理信号**变了两义**：
 ///
 /// - 「空列表」= 「这一轮开始了，上一轮清干净了」；
-/// - 「非空列表」= 「端脑这次真的画了一个界面」。
+/// - 「非空列表」= 「大脑这次真的画了一个界面」。
 ///
 /// ⚠️ **拿空列表当「消费完了」⇒ 提前 dispose**
 /// ⇒ `dispose()` 会关掉 transport 的 `http.Client`
@@ -35,7 +35,7 @@ import '../support/a2ui_fixture.dart';
 ///
 /// ## ⚠️ 为什么两轮用**不同的 surface id**
 ///
-/// 端脑按视图给**稳定**的 surface id ⇒ 第二轮会再来一条**同名**的
+/// 大脑按视图给**稳定**的 surface id ⇒ 第二轮会再来一条**同名**的
 /// `createSurface` ⇒ 官方 SDK **拒收**重复创建 ⇒ 那一轮**拿不到面**
 /// ⇒ ⇒ 「空列表」就**又有了第二种含义** ⇒ ⇒ 这条判据就废了。
 ///
@@ -91,7 +91,7 @@ void main() {
       surfaceAts.add(DateTime.now());
     });
 
-    // 第一轮：等端脑真的画了一个界面（非空）。
+    // 第一轮：等大脑真的画了一个界面（非空）。
     service.sendMessage('我的任务');
     await _waitUntil(() => surfacesSeen >= 1);
 
@@ -114,12 +114,12 @@ void main() {
     expect(
       surfaceAts.length,
       greaterThanOrEqualTo(2),
-      reason: '两轮都应该真的看到端脑画出来的界面（**空列表不算**）',
+      reason: '两轮都应该真的看到大脑画出来的界面（**空列表不算**）',
     );
     expect(
       surfaceAts[1].isBefore(bodySentAts[1]),
       isFalse,
-      reason: '端脑画的界面不可能在**整个响应发完之前**就到了 —— '
+      reason: '大脑画的界面不可能在**整个响应发完之前**就到了 —— '
           '所以「非空更新」才真的是「响应消费完了」的信号；'
           '拿「空列表」当消费信号会**提前 dispose**（在飞的流报错 ⇒ 偶发红）',
     );
@@ -169,7 +169,7 @@ void main() {
 
   test('同名 surface 的第二轮 ⇒ 客户端先删旧面 ⇒ ⇒ 那一轮**照样拿得到**',
       () async {
-    // ⚠️ 端脑按视图给**稳定**的 surface id（`shadow.tasks`）⇒ 第二轮会
+    // ⚠️ 大脑按视图给**稳定**的 surface id（`shadow.tasks`）⇒ 第二轮会
     //    再来一条**同名**的 `createSurface` ⇒ ⇒ 官方 SDK **不许**同一个面
     //    被重复创建（`A2uiIntegrityError`：面已存在）⇒ ⇒ **客户端必须
     //    在每轮开始时把上一轮的面从模型里删掉**（`_resetRound` ⇒

@@ -151,7 +151,7 @@ jobs:
       # ⚠️ **AG-UI ／ A2UI 的 wire 形状闸**（跨仓：父仓 ＋ 大脑 ＋ 桌面端 ＋ 移动端）。
       # ⚠️ 2026-11-18 接线：它之前**没接进任何 workflow** ⇒ ⇒ 「有闸但没人跑」那一族
       #    ⇒ ⇒ 而它同一天加了 **V 组（上游词表对齐，@ag-ui/core@1.0.5）**
-      #    ⇒ ⇒ 「判据加了却没人跑」⇒ ⇒ 接进来（端脑仓在这个 workflow 里**已经 checkout**
+      #    ⇒ ⇒ 「判据加了却没人跑」⇒ ⇒ 接进来（大脑仓在这个 workflow 里**已经 checkout**
       #    ⇒ ⇒ 跨仓那一面读得到 ⇒ ⇒ 真判不是「判不了」）。
       # ⚠️ token 缺失 ⇒ ⇒ 大脑没检出 ⇒ ⇒ 闸自己报「判不了」（退出码 2）⇒ ⇒
       #    被 run-gate-once 转成「显眼但不阻断」⇒ ⇒ 不会因**无关原因**让 CI 变红。
@@ -257,7 +257,7 @@ jobs:
       #    （不许现编 UUID）、两端读同一个形状、by-name/invoke 零命中、
       #    run 调用点带 admin 凭据、失败面走 ApiError。
       # ⚠️ **CI 次序约束**（承父仓 U+37F9 条⑧③那条教训）：这道闸读**大脑的
-      #    源码** ⇒ ⇒ CI 上读的是端脑仓 **HEAD** ⇒ ⇒ **端脑那一侧必须先推**、
+      #    源码** ⇒ ⇒ CI 上读的是大脑仓 **HEAD** ⇒ ⇒ **大脑那一侧必须先推**、
       #    父仓后推 ⇒ ⇒ 否则 CI 红而真因是「次序」不是「形状」。
       # ⚠️ 大脑在这个 workflow 里**已经 checkout** ⇒ ⇒ 跨仓那一面读得到。
       - name: flow-wire
@@ -284,7 +284,7 @@ jobs:
       #    「三维合取（设备 × 网段 × SSID）／默认拒绝／缺维 fail-closed／
       #    共享面独立且默认关／Android 权限例外有界／不新增第三方依赖／
       #    设计稿口径」那一族（30 条判据）。
-      # ⚠️ 它是**跨仓闸**（判据源在端脑仓的 src/lan_shared/）⇒ ⇒ 端脑仓在这个
+      # ⚠️ 它是**跨仓闸**（判据源在大脑仓的 src/lan_shared/）⇒ ⇒ 大脑仓在这个
       #    workflow 里已经 checkout（encephalon/）⇒ ⇒ token 在位时**真判**；
       #    token 缺失 ⇒ ⇒ 闸自报「判不了」（退出码 2）⇒ ⇒ 不阻断、不当绿。
       - name: lan-shared-auth
@@ -338,8 +338,8 @@ jobs:
         run: node scripts/run-gate-once.mjs scripts/check-engine-readiness-tier.mjs
       - name: engine-readiness-tier (self-test)
         run: node scripts/check-engine-readiness-tier.mjs --self-test
-      # ⚠️ **大脑仓裸 HOME 回落闸**（2026-12-13 接线）—— 跨仓（判据源在端脑仓）
-      #    ⇒ ⇒ 端脑仓在 token 在位时已检出（encephalon/）⇒ ⇒ 真判；
+      # ⚠️ **大脑仓裸 HOME 回落闸**（2026-12-13 接线）—— 跨仓（判据源在大脑仓）
+      #    ⇒ ⇒ 大脑仓在 token 在位时已检出（encephalon/）⇒ ⇒ 真判；
       #    ⇒ ⇒ token 缺失 ⇒ ⇒ 闸自己报「判不了」（退出码 2）⇒ ⇒ 不阻断、不当绿。
       - name: brain-home-fallback
         run: node scripts/run-gate-once.mjs scripts/check-brain-home-fallback.mjs

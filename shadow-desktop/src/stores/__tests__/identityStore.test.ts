@@ -60,7 +60,7 @@ describe('identityStore', () => {
     mockFetch.mockResolvedValue(jsonResponse([]));
   });
 
-  it('端脑说背后有人 ⇒ 租户就是那个人格', async () => {
+  it('大脑说背后有人 ⇒ 租户就是那个人格', async () => {
     const { encephalonClient } = await import('../../lib/encephalonClient');
     vi.mocked(encephalonClient.getIdentity).mockResolvedValue(IDENTITY);
     const { useIdentityStore } = await import('../identityStore');
@@ -88,7 +88,7 @@ describe('identityStore', () => {
     expect(url).toContain('tenantId=persona-ada');
   });
 
-  it('端脑说背后没人 ⇒ 退回 default 桶（老部署不变）', async () => {
+  it('大脑说背后没人 ⇒ 退回 default 桶（老部署不变）', async () => {
     const { encephalonClient } = await import('../../lib/encephalonClient');
     vi.mocked(encephalonClient.getIdentity).mockResolvedValue({
       principal: null,
@@ -106,7 +106,7 @@ describe('identityStore', () => {
     expect(useIdentityStore.getState().resolved).toBe(true);
   });
 
-  it('端脑连不上 ⇒ 保持兜底租户、记下错误、且不标记 resolved（下次还会再试）', async () => {
+  it('大脑连不上 ⇒ 保持兜底租户、记下错误、且不标记 resolved（下次还会再试）', async () => {
     const { encephalonClient } = await import('../../lib/encephalonClient');
     vi.mocked(encephalonClient.getIdentity).mockRejectedValue(
       new Error('connection refused')
@@ -120,7 +120,7 @@ describe('identityStore', () => {
     expect(useIdentityStore.getState().error).toContain('connection refused');
   });
 
-  it('解析失败之后再来一次会重试（端脑起来就自动切过去）', async () => {
+  it('解析失败之后再来一次会重试（大脑起来就自动切过去）', async () => {
     const { encephalonClient } = await import('../../lib/encephalonClient');
     vi.mocked(encephalonClient.getIdentity)
       .mockRejectedValueOnce(new Error('connection refused'))
@@ -134,7 +134,7 @@ describe('identityStore', () => {
     expect(encephalonClient.getIdentity).toHaveBeenCalledTimes(2);
   });
 
-  it('端脑挂着不回 ⇒ 超时后回退兜底租户（不能永远挂着）', async () => {
+  it('大脑挂着不回 ⇒ 超时后回退兜底租户（不能永远挂着）', async () => {
     const { encephalonClient } = await import('../../lib/encephalonClient');
     vi.mocked(encephalonClient.getIdentity).mockReturnValue(
       new Promise(() => {}) // 永远不回
@@ -150,7 +150,7 @@ describe('identityStore', () => {
     expect(useIdentityStore.getState().error).toContain('timeout');
   });
 
-  it('并发的两次 resolve 只打一次端脑', async () => {
+  it('并发的两次 resolve 只打一次大脑', async () => {
     const { encephalonClient } = await import('../../lib/encephalonClient');
     let release: (v: typeof IDENTITY) => void = () => {};
     vi.mocked(encephalonClient.getIdentity).mockReturnValue(
@@ -168,7 +168,7 @@ describe('identityStore', () => {
     expect(encephalonClient.getIdentity).toHaveBeenCalledTimes(1);
   });
 
-  it('已经解析过就不再问端脑（看板每次拉取都调它）', async () => {
+  it('已经解析过就不再问大脑（看板每次拉取都调它）', async () => {
     const { encephalonClient } = await import('../../lib/encephalonClient');
     vi.mocked(encephalonClient.getIdentity).mockResolvedValue(IDENTITY);
     const { useIdentityStore } = await import('../identityStore');
@@ -179,7 +179,7 @@ describe('identityStore', () => {
     expect(encephalonClient.getIdentity).toHaveBeenCalledTimes(1);
   });
 
-  it('force 会重新问一次端脑（导入账号之后用）', async () => {
+  it('force 会重新问一次大脑（导入账号之后用）', async () => {
     const { encephalonClient } = await import('../../lib/encephalonClient');
     vi.mocked(encephalonClient.getIdentity)
       .mockResolvedValueOnce(IDENTITY)
@@ -193,7 +193,7 @@ describe('identityStore', () => {
     expect(encephalonClient.getIdentity).toHaveBeenCalledTimes(2);
   });
 
-  it('端脑答非 2xx 时当失败处理（不把错误当身份）', async () => {
+  it('大脑答非 2xx 时当失败处理（不把错误当身份）', async () => {
     const { encephalonClient } = await import('../../lib/encephalonClient');
     vi.mocked(encephalonClient.getIdentity).mockRejectedValue(
       new Error('encephalon 503: Service Unavailable')

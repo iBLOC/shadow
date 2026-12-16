@@ -61,7 +61,7 @@ void main() {
   });
 
   group('AG-UI 那一路：失败不许长得像成功', () {
-    test('RUN_ERROR ⇒ 如实抛，**带上端脑的原话**', () async {
+    test('RUN_ERROR ⇒ 如实抛，**带上大脑的原话**', () async {
       final brain = FakeAguiBrain(rounds: <List<String>>[
         <String>[aguiError('设备拒绝了这一轮')],
       ]);
@@ -85,7 +85,7 @@ void main() {
       expect(notifier.state.errorMessage, contains('without RUN_FINISHED'));
     });
 
-    test('非 2xx ⇒ 抛，**带上端脑的原话**', () async {
+    test('非 2xx ⇒ 抛，**带上大脑的原话**', () async {
       final brain = FakeAguiBrain(
         rounds: <List<String>>[
           <String>[aguiFinished()],
@@ -210,7 +210,7 @@ void main() {
   });
 
   group('AG-UI 那一路：叶区自己跑的工具结果', () {
-    /// 一条端脑发来的「叶区工具结果」帧（**真形状**：端脑 CUSTOM 面）。
+    /// 一条大脑发来的「叶区工具结果」帧（**真形状**：大脑 CUSTOM 面）。
     String lobeToolResultFrame({
       required String toolName,
       required String resultJson,
@@ -227,7 +227,7 @@ void main() {
       });
     }
 
-    test('端脑说它跑了 web_fetch ⇒ ⇒ 对话流里**那张卡真的在**', () async {
+    test('大脑说它跑了 web_fetch ⇒ ⇒ 对话流里**那张卡真的在**', () async {
       final brain = FakeAguiBrain(rounds: <List<String>>[
         <String>[
           lobeToolResultFrame(
@@ -303,12 +303,12 @@ void main() {
       expect(cards.single.toolCall!.errorText, kUnrecognizedResultShape);
     });
 
-    test('**活体那一格**：真端脑吐的真字节 ⇒ ⇒ 真对话流里有那张卡', () async {
-      // ⚠️ **默认跳过**：没有那个文件就跳过（端脑没起 ⇒ ⇒ 不许变成一条红
+    test('**活体那一格**：真的大脑吐的真字节 ⇒ ⇒ 真对话流里有那张卡', () async {
+      // ⚠️ **默认跳过**：没有那个文件就跳过（大脑没起 ⇒ ⇒ 不许变成一条红
       // ⇒ ⇒ 否则它会被加白 ⇒ ⇒ 那一格就永久死了）。
       final String path = Platform.environment['AGUI_LIVE_SSE'] ?? '';
       if (path.isEmpty) {
-        markTestSkipped('没有 AGUI_LIVE_SSE ⇒ ⇒ 端脑没起 ⇒ ⇒ 跳过');
+        markTestSkipped('没有 AGUI_LIVE_SSE ⇒ ⇒ 大脑没起 ⇒ ⇒ 跳过');
         return;
       }
       final File file = File(path);
@@ -324,7 +324,7 @@ void main() {
           .map((String l) => '$l\n\n')
           .toList();
       expect(frames.length, greaterThan(0));
-      // 真字节里**真的有**那条叶区工具结果（端脑那一侧真的出声了）。
+      // 真字节里**真的有**那条叶区工具结果（大脑那一侧真的出声了）。
       expect(raw.contains('encephalon_tool_result'), isTrue);
 
       final brain = FakeAguiBrain(rounds: <List<String>>[frames]);
@@ -386,7 +386,7 @@ void main() {
       expect(instruction, contains('TaskCard('));
       // 用户那句**在后面**（桌面端那一格**同款**）。
       expect((content.last as Map)['text'], '列个任务');
-      // ⚠️ **末尾那个换行** —— 端脑 `content_text` 把多个 text part
+      // ⚠️ **末尾那个换行** —— 大脑 `content_text` 把多个 text part
       // **直接拼起来**（`join("")`）⇒ ⇒ 不给换行 ⇒ ⇒ 用户那句会**粘在**
       // 提示词最后一行后面 ⇒ ⇒ 模型读到的是一句被粘住的话。
       expect(instruction.endsWith('\n'), isTrue);

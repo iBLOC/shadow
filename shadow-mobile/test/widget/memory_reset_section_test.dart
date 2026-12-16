@@ -89,7 +89,7 @@ void main() {
     expect(client.wipes, isEmpty);
   });
 
-  testWidgets('人脸格打了「完全删除」⇒ 端脑收到租户＋**逐字**那句', (tester) async {
+  testWidgets('人脸格打了「完全删除」⇒ 大脑收到租户＋**逐字**那句', (tester) async {
     await tester.pumpWidget(harness());
     await tester.pumpAndSettle();
 

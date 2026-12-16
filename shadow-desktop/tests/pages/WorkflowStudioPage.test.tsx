@@ -22,8 +22,8 @@ import {
 import { encephalonClient } from '../../src/lib/encephalonClient';
 
 /**
- * ⚠️ **canonical 的节点目录**（2026-11-27 这一刀）：画布**照着端脑给的目录**画
- *   ⇒ ⇒ 客户端不许另抄一份 kind 清单 ⇒ ⇒ 端脑加一种节点，这里自动多一个按钮。
+ * ⚠️ **canonical 的节点目录**（2026-11-27 这一刀）：画布**照着大脑给的目录**画
+ *   ⇒ ⇒ 客户端不许另抄一份 kind 清单 ⇒ ⇒ 大脑加一种节点，这里自动多一个按钮。
  *
  * ⚠️ 以前这页抄的是 **parietal 那一族**（source／transform／agent／sink／rule）
  *   ⇒ ⇒ 与服务端那 16 种**零重叠**⇒ ⇒ 用户画的图服务端根本不认。
@@ -49,9 +49,9 @@ const mocked = encephalonClient as unknown as {
 };
 
 /**
- * 端脑目录的形状（**假端脑也得照服务端那份形状** ⇒ ⇒ 夹具不许自成一族）。
+ * 大脑目录的形状（**假的大脑也得照服务端那份形状** ⇒ ⇒ 夹具不许自成一族）。
  *
- * ⚠️ **「可达」那一格**（2026-11-27 第四刀）：端脑把**退役**的 kind
+ * ⚠️ **「可达」那一格**（2026-11-27 第四刀）：大脑把**退役**的 kind
  *   **仍留在目录里**（老图仍要能反序列化）⇒ ⇒ 目录里带着 available 为假
  *   的那一种 ⇒ ⇒ 客户端不许给它按钮。
  */
@@ -105,7 +105,7 @@ const SCHEMA = {
       available: true,
       params: [{ name: 'value_template', ty: 'string', required: true }],
     },
-    // ⚠️ **已退役**（端脑没有插件面）⇒ ⇒ 仍在目录里，但画不出来。
+    // ⚠️ **已退役**（大脑没有插件面）⇒ ⇒ 仍在目录里，但画不出来。
     {
       kind: 'plugin',
       available: false,
@@ -176,7 +176,7 @@ describe('WorkflowStudioPage —— canonical 的节点目录', () => {
     installStorage({});
   });
 
-  it('目录读得到 ⇒ 画布按**端脑给的** kind 出按钮', async () => {
+  it('目录读得到 ⇒ 画布按**大脑给的** kind 出按钮', async () => {
     render(<WorkflowStudioPage />);
 
     await waitFor(() => {
@@ -197,7 +197,7 @@ describe('WorkflowStudioPage —— canonical 的节点目录', () => {
     }
   });
 
-  it('⚠️ **已退役的 kind 不许有按钮**（端脑仍把它留在目录里，但画出来必定编不出来）', async () => {
+  it('⚠️ **已退役的 kind 不许有按钮**（大脑仍把它留在目录里，但画出来必定编不出来）', async () => {
     render(<WorkflowStudioPage />);
 
     await waitFor(() => {
@@ -227,7 +227,7 @@ describe('WorkflowStudioPage —— canonical 的节点目录', () => {
     await waitFor(() => {
       expect(screen.getByTestId('workflow-retired-kinds')).toBeInTheDocument();
     });
-    // ⚠️ **两族各说各的** —— 「端脑不认」与「端脑已退役」是**两件事**。
+    // ⚠️ **两族各说各的** —— 「大脑不认」与「大脑已停用」是**两件事**。
     //   断言落在**真正发给用户的那句话**上（键透传量不到「两句是不是同一句」）。
     const retired = screen.getByTestId('workflow-retired-kinds').textContent ?? '';
     const dropped = screen.getByTestId('workflow-dropped-kinds').textContent ?? '';
@@ -368,7 +368,7 @@ describe('WorkflowStudioPage —— canonical 的节点目录', () => {
     expect(mocked.createFlow).not.toHaveBeenCalled();
   });
 
-  // ── 「没填」与「填了 0」是两格（端脑那侧 0 是 Some(0) ⇒ 立即超时） ──
+  // ── 「没填」与「填了 0」是两格（大脑那侧 0 是 Some(0) ⇒ 立即超时） ──
 
   it('⚠️ **可选数字不预填 0**：新建 llm 节点 ⇒ 存出的形状里**没有** temperature 键（「没填」不许被说成「填了 0」）', async () => {
     render(<WorkflowStudioPage />);

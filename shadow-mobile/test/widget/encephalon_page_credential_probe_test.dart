@@ -16,7 +16,7 @@ import 'test_helper.dart';
 /// 真机实证：大脑页在「目录请求 401 门关」时整页红屏（framework
 /// ErrorWidget），而旧测试把 client 换成假货 ⇒ 红屏异常在测试里
 /// 从不出现 ⇒ 「测试绿、真机红」。这里**不换 client**：本地起一个
-/// 返回 401 门文案的假端脑，真 client 真发 HTTP —— 页面必须
+/// 返回 401 门文案的假的大脑，真 client 真发 HTTP —— 页面必须
 /// **不红屏**，且把「读不到」说成真话。
 void main() {
   testSetup();
@@ -35,7 +35,7 @@ void main() {
   testWidgets(
     // ⚠️ **用例名里带挂起原因** ⇒ ⇒ CI 的输出里看得见（不是「悄悄少跑一条」）。
     '目录请求 401（门关）时：页面不红屏，error 说真话'
-    '（挂起：需要真设备上的大脑面 —— flutter 测试绑定里真 client 不会打到测试进程里的假端脑）',
+    '（挂起：需要真设备上的大脑面 —— flutter 测试绑定里真 client 不会打到测试进程里的假的大脑）',
     (tester) async {
     // ⚠️⚠️ **flutter_test 默认把 HttpClient 换成「一律 400」的假货**
     // （官方警告：测试里所有 HTTP 请求都不会真的发出去）⇒ ⇒ 这一条要验的
@@ -43,7 +43,7 @@ void main() {
     HttpOverrides.global = _RealHttpOverrides();
     addTearDown(() => HttpOverrides.global = null);
 
-    // 本地假端脑：所有请求都回 401 + 端脑门文案（与真机逐字同形）。
+    // 本地假的大脑：所有请求都回 401 + 大脑门文案（与真机逐字同形）。
     //
     // ⚠️⚠️ **真 socket 必须在 `runAsync` 里**（2026-11-15 修）：`HttpServer.bind`
     // 是**真 I/O** ⇒ ⇒ 在假时钟区 await 它 ⇒ **永远不返回** ⇒ ⇒ 整条用例挂到
@@ -64,7 +64,7 @@ void main() {
           'path': req.uri.path,
           'policy_line': 56,
           'detail':
-              '这台端脑面的这一扇门要凭据：读门认 shadow key 或 admin token，写门认 admin token',
+              '这台大脑面的这一扇门要凭据：读门认 shadow key 或 admin token，写门认 admin token',
         }));
         await req.response.close();
       });
@@ -81,7 +81,7 @@ void main() {
             'agentPort': agentPort,
             'healthy': true,
             // 本刀修复：getStatus 回传钥匙（isolate 重建后接管路径的
-            // 唯一取钥匙机会）。给一把假钥匙 ⇒ 门虽然回 401（假端脑
+            // 唯一取钥匙机会）。给一把假钥匙 ⇒ 门虽然回 401（假的大脑
             // 一律关门），但**请求必须带上头** —— 这是下一层断言。
             'shadowKey': 'sk-probe-key',
             'adminToken': 'probe-admin',
@@ -122,7 +122,7 @@ void main() {
 
     // ① 判据一：**真 HTTP 真的发生了** —— 这条用例的全部意义（旧的测试把
     //    client 换成假货 ⇒ ⇒ 红屏异常在测试里从不出现 ⇒ 「测试绿、真机红」）。
-    //    ⇒ ⇒ 断「请求真的到达了假端脑」，而不是断界面文案。
+    //    ⇒ ⇒ 断「请求真的到达了假的大脑」，而不是断界面文案。
     expect(
       requestCount.value,
       greaterThan(0),
@@ -151,7 +151,7 @@ void main() {
     // 它验的是「**真 client** 真发 HTTP 拿到 401 时页面不红屏」—— 而
     // flutter 的测试绑定**换掉了 HttpClient**（默认一律 400）⇒ ⇒ 要真发
     // HTTP 就得自己把 override 换回来（本文件已换：`_RealHttpOverrides`），
-    // **而且** 真 client 的就绪门在测试环境里**不会**指向那个假端脑 ⇒ ⇒
+    // **而且** 真 client 的就绪门在测试环境里**不会**指向那个假的大脑 ⇒ ⇒
     // 请求压根没发出去（实测 requestCount = 0）。
     //
     // ⇒ ⇒ 这条用例的**意图**（红屏异常不许被假 client 藏起来）是对的，

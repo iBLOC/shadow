@@ -6,7 +6,7 @@ import {
 import type { EndpointRejectReason } from '../../src/lib/encephalonEndpoint';
 
 /**
- * 端脑地址的**校验与规范化** —— 判据钉的是**规则**，不是实现细节。
+ * 大脑地址的**校验与规范化** —— 判据钉的是**规则**，不是实现细节。
  *
  * ⚠️ 为什么这层要单独钉：地址一旦写进 store（并持久化）⇒ ⇒ 它就是**所有页面**
  * 的真相源 ⇒ ⇒ 写坏了 ⇒ ⇒ 用户改不回来（那时还没有 UI 能改）⇒ ⇒
@@ -32,7 +32,7 @@ describe('normalizeEncephalonBaseUrl —— 不合格的地址不许进 store', 
   });
 
   it('不是 URL 的散文 ⇒ 拒绝（NOT_A_URL）', () => {
-    const r = normalizeEncephalonBaseUrl('我的端脑');
+    const r = normalizeEncephalonBaseUrl('我的大脑');
     expect(r.ok).toBe(false);
     expect(r.ok === false && r.reason).toBe('NOT_A_URL');
   });
@@ -58,7 +58,7 @@ describe('normalizeEncephalonBaseUrl —— 不合格的地址不许进 store', 
     expect(r2.ok === true && r2.value).toBe('http://127.0.0.1:60080');
   });
 
-  it('路径前缀 ⇒ **保留**（端脑挂在子路径下时它是地址的一部分）', () => {
+  it('路径前缀 ⇒ **保留**（大脑挂在子路径下时它是地址的一部分）', () => {
     const r = normalizeEncephalonBaseUrl('http://brain.local/brain/');
     expect(r.ok === true && r.value).toBe('http://brain.local/brain');
   });

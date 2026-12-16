@@ -194,7 +194,7 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     expect(screen.queryByText('forecast')).not.toBeInTheDocument();
   });
 
-  it('⚠️ 端脑说**没人读**的那几档 ⇒ ⇒ 不给下拉（但**要说出来**）', async () => {
+  it('⚠️ 大脑说**没人读**的那几档 ⇒ ⇒ 不给下拉（但**要说出来**）', async () => {
     mockBackend();
     render(<CapabilityDefaultsCard />);
 
@@ -207,7 +207,7 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     expect(screen.getByText('capabilityDefaults.tiersNotRead')).toBeTruthy();
   });
 
-  it('端脑说**有人读**的那几档 ⇒ ⇒ 照旧给下拉（含海马体那两档）', async () => {
+  it('大脑说**有人读**的那几档 ⇒ ⇒ 照旧给下拉（含海马体那两档）', async () => {
     mockBackend();
     render(<CapabilityDefaultsCard />);
 
@@ -229,7 +229,7 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     );
   });
 
-  it('⚠️ 端脑不服务那一档 ⇒ 那一档的候选**不可选**、且**说清原因**', async () => {
+  it('⚠️ 大脑不服务那一档 ⇒ 那一档的候选**不可选**、且**说清原因**', async () => {
     mockBackend();
     render(<CapabilityDefaultsCard />);
 
@@ -322,7 +322,7 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     expect(setLobeModels).not.toHaveBeenCalled();
   });
 
-  it('setLobeModels 拒绝 ⇒ 说真话报错，本地副本不落（先端脑后本地）', async () => {
+  it('setLobeModels 拒绝 ⇒ 说真话报错，本地副本不落（先大脑后本地）', async () => {
     mockBackend();
     const rejectedLobePush = vi
       .spyOn(encephalonClient, 'setLobeModels')

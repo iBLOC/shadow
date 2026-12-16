@@ -9,11 +9,11 @@ import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 /// **附件那道线**（2026-11-16 这一刀，从「只有图片」扩到**全类型**）。
 ///
 /// ⚠️ 这一族钉的是**协议那一面**：
-/// 文件 ⇒ ⇒ base64 + MIME + 文件名 ⇒ ⇒ 随消息发出去 ⇒ ⇒ 端脑按 MIME
+/// 文件 ⇒ ⇒ base64 + MIME + 文件名 ⇒ ⇒ 随消息发出去 ⇒ ⇒ 大脑按 MIME
 /// **分档** ⇒ ⇒ 变成模型认得的那种形状（`image_url`／`input_audio`／
 /// `file`／内联文字）。
 ///
-/// ⚠️ 之前**没有这一位** ⇒ ⇒ 移动端只有一道硬拦（「端脑链路当前只处理纯
+/// ⚠️ 之前**没有这一位** ⇒ ⇒ 移动端只有一道硬拦（「大脑链路当前只处理纯
 /// 文本」）⇒ ⇒ 照片拍完、发不出、发不出也不说为什么。
 void main() {
   late AttachmentEncoder encoder;
@@ -154,7 +154,7 @@ void main() {
       expect(result.payload!['data'], base64Encode(bytes));
     });
 
-    test('data 不带 data: 前缀（拼前缀是端脑那一端的活）', () async {
+    test('data 不带 data: 前缀（拼前缀是大脑那一端的活）', () async {
       final file = await write('IMG_1.jpg', [1, 2, 3]);
       final result = await encoder.encode(file);
       expect(result.payload!['data'], isNot(startsWith('data:')));
@@ -207,7 +207,7 @@ void main() {
       expect(first['filename'], 'a.jpg');
     });
 
-    test('没有附件 ⇒ 不带 attachments 这一键（老端脑不受影响）', () {
+    test('没有附件 ⇒ 不带 attachments 这一键（老大脑不受影响）', () {
       final request = SendMessageRequest(text: 'hello');
       expect(request.toJson().containsKey('attachments'), isFalse);
     });

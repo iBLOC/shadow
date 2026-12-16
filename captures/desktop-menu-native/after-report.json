@@ -1,0 +1,64 @@
+{
+  "theme": {
+    "href": "http://tauri.localhost/chat",
+    "ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36 Edg/148.0.0.0",
+    "theme": "dark",
+    "rootClass": "dark",
+    "vars": {
+      "shadowOverlay": "0 2px 6px 0 #0000002e, 0 24px 48px -12px #0000003d, inset 0 0 0 1px #ffffff1f",
+      "shadowOverlayEdge": "#ffffff1f",
+      "shadowOverlayEdgeWidth": "1px",
+      "elevSm": "0 1px 2px 0 #00000047",
+      "elevMd": "0 1px 3px 0 #00000038, 0 8px 20px -6px #0003",
+      "elevLg": "0 2px 6px 0 #0000002e, 0 24px 48px -12px #0000003d",
+      "sbWidth": "10px",
+      "sbRadius": "5px",
+      "sbThumb": "#3f3f46",
+      "sbTrack": "transparent",
+      "sbThumbHover": "#52525b"
+    },
+    "supportsSelector": true,
+    "supportsNotSelector": false
+  },
+  "astryxMenu": {
+    "triggerTestId": "conversation-new-button",
+    "itemCount": 3,
+    "firstItemText": "文本对话\n默认",
+    "surfaceTag": "DIV",
+    "surfaceAstryxCls": "astryx-popover",
+    "surfaceClsHead": "astryx-popover x1k57tk5 x1vidyx5 x1t137rt x1jhp3zv xx47ajj x1wfwxd8 x1vwwbsn x1n2onr6 x1prclbq xiki222 x11m9jtl x1i5ehqx",
+    "boxShadow": "rgba(0, 0, 0, 0.18) 0px 2px 6px 0px, rgba(0, 0, 0, 0.24) 0px 24px 48px -12px, rgba(255, 255, 255, 0.12) 0px 0px 0px 1px inset",
+    "background": "rgb(27, 27, 27)",
+    "borderRadius": "12px",
+    "rect": {
+      "x": 372,
+      "y": 81,
+      "w": 176,
+      "h": 108
+    },
+    "overlayVarOnSurface": "0 2px 6px 0 #0000002e, 0 24px 48px -12px #0000003d, inset 0 0 0 1px #ffffff1f",
+    "insetEdge": "#ffffff1f"
+  },
+  "radixSelect": {
+    "route": "/logs",
+    "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.18) 0px 2px 6px 0px, rgba(0, 0, 0, 0.24) 0px 24px 48px -12px, rgba(255, 255, 255, 0.12) 0px 0px 0px 1px inset",
+    "background": "rgb(17, 17, 19)",
+    "borderColor": "rgb(250, 250, 250)",
+    "borderWidth": "0px",
+    "borderStyle": "solid",
+    "borderRadius": "14px",
+    "contentCls": "relative z-50 max-h-[--radix-select-content-available-height] min-w-[8rem] overflow-y-auto overflow-x-hidden rounded-md bg-popover text-popover-foreground shadow-overlay data-[state=open]:animate-in data-[state=closed]:a",
+    "rect": {
+      "x": 779,
+      "y": 98,
+      "w": 160,
+      "h": 168
+    },
+    "optionCount": 5
+  },
+  "scroller": {
+    "route": "/logs",
+    "count": 0,
+    "rows": []
+  }
+}

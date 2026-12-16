@@ -59,7 +59,7 @@
  *
  * ## ⚠️ **这把闸不进 CI**（理由要写清，否则下个会话会踩）
  *
- * 它的**真值源在端脑仓**（`encephalon`）⇒ ⇒ 而 CI 的 `desktop-build` job
+ * 它的**真值源在大脑仓**（`encephalon`）⇒ ⇒ 而 CI 的 `desktop-build` job
  * 只 checkout **本仓** ⇒ ⇒ 在 CI 里大脑源码**读不出来** ⇒ ⇒ 闸会**判不了**
  * ⇒ ⇒ 退出码 2 ⇒ ⇒ **CI 会红**，而那条红是「环境缺料」，**不是**「口径漂了」
  * ⇒ ⇒ ⇒ **别把它加进 CI**（与 `check-conversation-prefix.mjs` 同理 —— 它也没进）。

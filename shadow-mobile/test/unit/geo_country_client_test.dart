@@ -16,7 +16,7 @@ class _FixedRegionClient extends GeoCountryClient {
   String? deviceRegion() => _region;
 }
 
-/// 端脑答的形状（中文 ⇒ ⇒ 必须走 utf-8，否则 body 编码会炸）。
+/// 大脑答的形状（中文 ⇒ ⇒ 必须走 utf-8，否则 body 编码会炸）。
 http.Response _json(Object body, {int status = 200}) =>
     http.Response.bytes(
       utf8.encode(jsonEncode(body)),
@@ -42,7 +42,7 @@ void main() {
       handler = (_) => _json(<String, dynamic>{});
     });
 
-    test('坐标判定：把经纬递到端脑，解析出国家与置信度', () async {
+    test('坐标判定：把经纬递到大脑，解析出国家与置信度', () async {
       handler = (_) => _json({
         'determined': true,
         'iso2': 'FR',
@@ -84,7 +84,7 @@ void main() {
       expect(r.evidence.first.source, 'coordinate');
       expect(r.evidence.first.detail, contains('法国'));
 
-      // ⚠️ 请求面：打的是端脑那一条路，body 里只有坐标。
+      // ⚠️ 请求面：打的是大脑那一条路，body 里只有坐标。
       expect(seen, hasLength(1));
       expect(seen.first.method, 'POST');
       expect(seen.first.url.path, '/shadow/v1/geo/country');
@@ -95,7 +95,7 @@ void main() {
       expect(body.containsKey('timezone'), isFalse);
     });
 
-    test('判不了：端脑答 determined=false ⇒ 如实说判不了（不是抛错）', () async {
+    test('判不了：大脑答 determined=false ⇒ 如实说判不了（不是抛错）', () async {
       handler = (_) => _json({
         'determined': false,
         'iso2': null,
@@ -115,7 +115,7 @@ void main() {
       expect(r.iso2, isNull);
     });
 
-    test('失败要说真话：端脑 500 ⇒ 抛 GeoCountryException 并带状态码', () async {
+    test('失败要说真话：大脑 500 ⇒ 抛 GeoCountryException 并带状态码', () async {
       handler = (_) => _json({'error': 'boom'}, status: 500);
 
       final client = GeoCountryClient(makeClient());

@@ -22,7 +22,7 @@ import 'test_helper.dart';
 ///
 ///  1. **EventChannel 桥**：宿主侧 AppLog（写入端抄送 + 回放）经
 ///     `com.ibloc.shadow/mnn_logs` 进面板 —— mock 通道在 onListen 时
-///     先推回放（端脑冷启动日志）再实时；
+///     先推回放（大脑冷启动日志）再实时；
 ///  2. **Dart logging 桥**：`wireDartLoggingIntoLogPanel` 把
 ///     `Logger.root.onRecord` 领进面板。
 ///
@@ -120,7 +120,7 @@ void main() {
     );
   });
 
-  testWidgets('EventChannel 桥：回放的端脑启动日志直接出现在面板里', (tester) async {
+  testWidgets('EventChannel 桥：回放的大脑启动日志直接出现在面板里', (tester) async {
     await pumpPanel(tester);
     await tester.pump(const Duration(milliseconds: 100));
 

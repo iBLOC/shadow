@@ -10,21 +10,21 @@ import 'package:shadow_mobile/providers/brain_model_source_provider.dart';
 
 void main() {
   test('目录面放行的档 = asr/tts/image_gen/video_gen（与桌面 CATALOG_RESOLVED_TIERS 一模一样）', () {
-    // video_gen 入列（2026-11-21）：端脑 `videos.rs` 门面走云供应商表，
+    // video_gen 入列（2026-11-21）：大脑 `videos.rs` 门面走云供应商表，
     // 目录面标 video_gen 的云 id 真的解析得到；不在列 ⇒ 能力页视频档
     // 候选永远空（用户原话「视频模型无法被选择」）。
     expect(catalogResolvedTiers, {'image_gen', 'asr', 'tts', 'video_gen'});
   });
 
   test('只并云条目的档 = asr/tts/video_gen（与桌面 CLOUD_ONLY_UNION_TIERS 一模一样）', () {
-    // 这三档的内置目录本地 id 端脑解析不到（另一套命名空间）⇒ 只并
+    // 这三档的内置目录本地 id 大脑解析不到（另一套命名空间）⇒ 只并
     // 云供应商条目；image_gen 维持整档并的原状。
     expect(cloudOnlyUnionTiers, {'asr', 'tts', 'video_gen'});
   });
 
   test('注册面兜底名单（vision/forecast）仍在，且合成器认 registered 的键', () {
     // ⚠️ 2026-11-21：注册面候选集 = engine_resolved ∪ **registered 的键**
-    // ∪ 这份老兜底 —— embedding/rerank 靠端脑下发的键进入候选（旧版只认
+    // ∪ 这份老兜底 —— embedding/rerank 靠大脑下发的键进入候选（旧版只认
     // 硬编码名单 ⇒ 海马体两档候选永远合成不出来）。
     expect(registeredFaceTiers, {'vision', 'forecast'});
     final options = capabilityOptionsByCapability(

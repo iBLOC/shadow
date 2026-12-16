@@ -55,7 +55,7 @@ void main() {
       ),
     );
 
-    // ⚠️ **不许**说「还没回传端脑」—— 结果**这一轮**已经被模型用掉了。
+    // ⚠️ **不许**说「还没回传大脑」—— 结果**这一轮**已经被模型用掉了。
     expect(find.textContaining('NOT reported to encephalon'), findsNothing);
     expect(find.textContaining('result used in this turn'), findsOneWidget);
     // 结果原文要看得见（否则只剩一个「成功了」的空壳）。
@@ -84,7 +84,7 @@ void main() {
     expect(find.textContaining('engine refused'), findsOneWidget);
   });
 
-  testWidgets('**不回归**：客户端自己跑的工具照旧说「已回传端脑」', (
+  testWidgets('**不回归**：客户端自己跑的工具照旧说「已回传大脑」', (
     WidgetTester tester,
   ) async {
     await pumpCard(

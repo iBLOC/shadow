@@ -8,8 +8,8 @@ import 'package:shadow_mobile/services/client_tools/client_tool_registry.dart';
 ///
 /// ## 为什么钉它
 ///
-/// 端脑把客户端声明的 `tools` 交给模型，模型决定调用时端脑发 `tool_call`，
-/// **设备执行**（这里 = 打端脑的图片生成门面），结果回传端脑喂回模型。
+/// 大脑把客户端声明的 `tools` 交给模型，模型决定调用时大脑发 `tool_call`，
+/// **设备执行**（这里 = 打大脑的图片生成门面），结果回传大脑喂回模型。
 ///
 /// ⚠️ **契约**（两端逐字一致）：
 /// 执行结果 = `{ report, images }`
@@ -74,7 +74,7 @@ void main() {
         'size': '512x512',
       }) as Map<String, dynamic>;
 
-      // ⚠️ 调的是**端脑门面**的运输那一半，body 原样带上（size 给了才带）。
+      // ⚠️ 调的是**大脑门面**的运输那一半，body 原样带上（size 给了才带）。
       expect(requests, hasLength(1));
       expect(requests.single['prompt'], '一只青色的日蚀');
       expect(requests.single['size'], '512x512');
@@ -142,7 +142,7 @@ void main() {
         registry.lookup('generate_image')!.execute({'prompt': '   '}),
         throwsFormatException,
       );
-      expect(called, 0, reason: '失败发生在打端脑**之前**');
+      expect(called, 0, reason: '失败发生在打大脑**之前**');
     });
   });
 

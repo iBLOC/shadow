@@ -306,7 +306,7 @@ describe('documentsClient —— 文档面端点契约', () => {
     expect(err!.message).not.toContain('Unexpected token');
   });
 
-  it('地址跟随端脑运行时配置（不是写死的 localhost）', async () => {
+  it('地址跟随大脑运行时配置（不是写死的 localhost）', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ documents: [] }));
     const { documentsClient } = await import('../documentsClient');
     const { useEncephalonStore } = await import(

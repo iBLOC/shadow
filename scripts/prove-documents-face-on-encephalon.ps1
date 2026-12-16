@@ -1,10 +1,10 @@
-﻿# 真大脑里的**文档面**（资源管理）—— 那条 URL 在**真大脑**上通不通、字节是不是逐字回来。
+﻿# 真的大脑里的**文档面**（资源管理）—— 那条 URL 在**真的大脑**上通不通、字节是不是逐字回来。
 #
 # ## 为什么要有它
 # 大脑**源码**里有那条路由 ≠ **编出来的那台大脑**里有 ≠ **那台大脑带着海马体面**
 # ≠ **那台大脑的海马体是新的** ⇒ ⇒ 四层都可能缺一环 ⇒ ⇒ 而桌面端的客户端
 # **打的就是大脑**（{大脑}/hippocampus/api/...，不是 localhost:8081）
-# ⇒ ⇒ 「桌面端能不能用」这件事**只能**在真大脑上验。
+# ⇒ ⇒ 「桌面端能不能用」这件事**只能**在真的大脑上验。
 #
 # ⚠️ **上一刀的读数只到「真海马体 ＋ 十几行代理」那一档** ⇒ ⇒ 代理把大脑那一层
 # （nest ＋ 门 ＋ 租户校验）**整个绕过去了** ⇒ ⇒ 「门会不会把这条 URL 掐断」
@@ -36,11 +36,11 @@
 # （只报字符长度）⇒ ⇒ 读到 401 ⇒ ⇒ **门关着** ⇒ ⇒ 退出码 3（缺凭据，**不**是「面不存在」）。
 #
 # ## -SelfTest（判据自己也要被审）
-# 起一个**本地假大脑**（纯 PowerShell，无外部依赖）⇒ ⇒ 把五种形状喂进去：
+# 起一个**本地假的大脑**（纯 PowerShell，无外部依赖）⇒ ⇒ 把五种形状喂进去：
 #   形状 1「文档面在」               ⇒ ⇒ 退出码 **0**
 #   形状 2「海马体在、文档面不在」   ⇒ ⇒ 退出码 **1**
 #   形状 3「整张海马体面没挂」       ⇒ ⇒ 退出码 **2**（正控失效 ⇒ 尺子瞎了）
-#   形状 4「假大脑撒谎（负控也回 200）」⇒ ⇒ 退出码 **2**（尺子瞎了）
+#   形状 4「假的大脑撒谎（负控也回 200）」⇒ ⇒ 退出码 **2**（尺子瞎了）
 #   形状 5「下载的字节是坏的」       ⇒ ⇒ 退出码 **1**（字节那一格有牙）
 # ⇒ ⇒ 这五道是**判据自己的变异** —— 不跑它们，这把尺的退出码只是「看起来对」。
 #
@@ -264,7 +264,7 @@ function Invoke-DocumentsProbe($base) {
   return 0
 }
 
-# ---- 自测：假大脑（纯 PowerShell，无外部依赖）-------------------------------
+# ---- 自测：假的大脑（纯 PowerShell，无外部依赖）-------------------------------
 $fakeScript = @'
 param([int]$Port = 0, [string]$Shape = 'documents')
 $ErrorActionPreference = 'Continue'
@@ -273,8 +273,8 @@ $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Lo
 $listener.Start()
 $store = @{}
 # ⚠️ 文档名也要存 —— 真面的改名会**落库**（handlers_documents.rs:572 重新索引）
-# ⇒ ⇒ 假大脑必须同形状：改名后列表里得看得到新名字 ⇒ ⇒ 否则「落库」那一格
-# 在自测里恒绿（假大脑压根不存名）⇒ ⇒ 尺子自己骗自己。
+# ⇒ ⇒ 假的大脑必须同形状：改名后列表里得看得到新名字 ⇒ ⇒ 否则「落库」那一格
+# 在自测里恒绿（假的大脑压根不存名）⇒ ⇒ 尺子自己骗自己。
 $names = @{}
 
 function Read-Request($stream) {
@@ -285,7 +285,7 @@ function Read-Request($stream) {
   $contentLength = 0
   while ($true) {
     # ⚠️ 内容读够了就**立刻**收手 —— 否则 GET（没有 body）会在等第一个字节时**死等**
-    # ⇒ ⇒ 假大脑不答 ⇒ ⇒ 每一发探针都要等满 curl 的超时 ⇒ ⇒ 自测拖死。
+    # ⇒ ⇒ 假的大脑不答 ⇒ ⇒ 每一发探针都要等满 curl 的超时 ⇒ ⇒ 自测拖死。
     if ($state -eq 'body' -and $ms.Length -ge $contentLength) { break }
     if ($stream.Read($buf, 0, 1) -le 0) { break }
     $b = $buf[0]
@@ -375,7 +375,7 @@ while ($true) {
           Send-Response $stream '404 Not Found' '' 'text/plain'
         }
       } elseif ($m -eq 'PATCH') {
-        # ⚠️ 真服务器的 PATCH 契约要 JSON 体 ⇒ ⇒ 假大脑必须**同形状**：
+        # ⚠️ 真服务器的 PATCH 契约要 JSON 体 ⇒ ⇒ 假的大脑必须**同形状**：
         # 读体里的 name ⇒ 回包照抄 ⇒ 并把它落到列表里（真面会重新索引）。
         $newName = ''
         try { $j = ([System.Text.Encoding]::UTF8.GetString($req.Body)) | ConvertFrom-Json; if ($j.name) { $newName = [string]$j.name } } catch { }
@@ -437,7 +437,7 @@ if ($SelfTest) {
     @{ Shape = 'documents'; Expect = 0; Why = '文档面在 → 字节逐字一致' },
     @{ Shape = 'nodocuments'; Expect = 1; Why = '海马体在、文档面不在 → 与负控同形' },
     @{ Shape = 'nohippocampus'; Expect = 2; Why = '整张海马体面没挂 → 正控失效 → 尺子瞎了' },
-    @{ Shape = 'lying'; Expect = 2; Why = '假大脑撒谎（负控也回 200）→ 尺子瞎了' },
+    @{ Shape = 'lying'; Expect = 2; Why = '假的大脑撒谎（负控也回 200）→ 尺子瞎了' },
     @{ Shape = 'corrupt'; Expect = 1; Why = '下载的字节是坏的 → 字节那一格有牙' }
   )
   $fails = 0
@@ -445,7 +445,7 @@ if ($SelfTest) {
     Say ('--- 形状 ' + $c.Shape + '（期望退出码 ' + $c.Expect + '）---')
     $fake = Start-FakeBrain $c.Shape $OutDir
     if (-not $fake.Ready) {
-      Say ('  ✗ 假大脑没起来（端口 ' + $fake.Port + '）')
+      Say ('  ✗ 假的大脑没起来（端口 ' + $fake.Port + '）')
       $fails = $fails + 1
       continue
     }

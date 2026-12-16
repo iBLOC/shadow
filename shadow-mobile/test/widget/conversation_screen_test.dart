@@ -16,7 +16,7 @@ import 'package:shadow_mobile/theme/astryx_bridge.dart';
 import 'package:shadow_mobile/theme/app_tokens.g.dart';
 import 'test_helper.dart';
 
-/// 端脑那边回什么。
+/// 大脑那边回什么。
 ///
 /// ⚠️ **为什么必须显式给一份响应**（这条以前踩过）：
 /// 不覆盖 client ⇒ 真 client 去打 `127.0.0.1:60080` ⇒ 本机没人监听
@@ -81,7 +81,7 @@ Future<void> pumpConversationScreen(
   // 列表一渲染就 watch 了 chatProvider ⇒ ⇒ a2ui 那条链
   // （a2uiAgentServiceProvider → a2uiServerUrlProvider）watch 了
   // encephalonMobileProvider ⇒ ⇒ EncephalonMobileNotifier 一构造就把
-  // 「等嵌入式大脑起来」的门挂到端脑 client 上 ⇒ ⇒ widget 测试里大脑
+  // 「等嵌入式大脑起来」的门挂到大脑 client 上 ⇒ ⇒ widget 测试里大脑
   // **永远不会起来**（没有平台通道）⇒ ⇒ 门后的**每一次** client 请求
   // 都挂着不返回 ⇒ ⇒ 归档／删除这些**写动作**从来没被这份测试碰到过
   //（也正因为如此，此前这份文件只测过 GET）。
@@ -92,7 +92,7 @@ Future<void> pumpConversationScreen(
   container.read(encephalonClientProvider).setReadinessGate(null);
 }
 
-/// 端脑**真的**会回的那份会话 JSON —— 逐字照抄 Rust 那边的 serde 形状。
+/// 大脑**真的**会回的那份会话 JSON —— 逐字照抄 Rust 那边的 serde 形状。
 ///
 /// 判据源：
 /// - `encephalon/src/api/shadow.rs` 的 `ConversationView`
@@ -249,7 +249,7 @@ void main() {
     testWidgets('shows empty state when no conversations', (
       WidgetTester tester,
     ) async {
-      // 端脑**真的**回了一个空数组 ⇒ 这才是「暂无会话」。
+      // 大脑**真的**回了一个空数组 ⇒ 这才是「暂无会话」。
       await pumpConversationScreen(tester, handler: _server('[]'));
 
       expect(find.text(l10nOf(tester).conversationEmpty), findsOneWidget);
@@ -283,7 +283,7 @@ void main() {
       expect(find.text('temporal'), findsNothing);
       // ⚠️ 但它**没丢** —— 副标签那行还带着它（两条 ⇒ 两处）。
       //
-      // ⚠️ 2026-11-26 改口径：副标签此前逐字显示端脑给的机器名 `temporal`
+      // ⚠️ 2026-11-26 改口径：副标签此前逐字显示大脑给的机器名 `temporal`
       // ⇒ ⇒ 而仓里的规矩是「叶区名要走 i18n」（`widgets/models/lobe_labels.dart`
       // 开头写着用户原话：「各个 agent 都是英语名称 这个需要 i18n 支持」）
       // ⇒ ⇒ 现在显示的是**用户语言**里的名字（中文「颞叶」）。
@@ -464,7 +464,7 @@ void main() {
 
   /// ====== 多选批量删除 ======
   ///
-  /// ⚠️ 这组判据的**断言承重**都落在「端脑那边收到了什么」上
+  /// ⚠️ 这组判据的**断言承重**都落在「大脑那边收到了什么」上
   /// （DELETE 的条数与 id）与「界面说了什么」上（已选 N 项／回执）——
   /// 不是断「某个函数被调过」⇒ ⇒ 函数搬了家判据也不钝。
   group('ConversationScreen 多选批量删除', () {
@@ -517,7 +517,7 @@ void main() {
       expect(find.byType(Checkbox), findsNWidgets(2));
 
       // 点另一条 ⇒ 只切换选中（2 selected）⇒ **不发任何请求**（没跳页、
-      // 没重拉）⇒ 「选择」是纯界面态，不碰端脑。
+      // 没重拉）⇒ 「选择」是纯界面态，不碰大脑。
       final before = requests.length;
       await tester.tap(find.text('问题-conv-b'));
       await tester.pumpAndSettle();
@@ -643,7 +643,7 @@ void main() {
       await tester.tap(find.text(l10nOf(tester).commonDelete));
       await tester.pumpAndSettle();
 
-      // ⚠️ 端脑只有单条 DELETE ⇒ 批量 = 逐条发 ⇒ **三条都要到**。
+      // ⚠️ 大脑只有单条 DELETE ⇒ 批量 = 逐条发 ⇒ **三条都要到**。
       expect(deletes.toSet(), {'conv-a', 'conv-b', 'conv-c'});
       expect(find.text(l10nOf(tester).conversationBatchDeleted(3)), findsOneWidget);
       // 成功 ⇒ 退出多选（标题回到「会话管理」，勾选框消失）。
@@ -693,7 +693,7 @@ void main() {
       expect(find.text('问题-conv-a'), findsNothing);
       expect(find.text('问题-conv-c'), findsNothing);
       expect(find.text('问题-conv-b'), findsOneWidget);
-      // 回执说真话：失败条数 ＋ 原话（带端脑回的状态码）。
+      // 回执说真话：失败条数 ＋ 原话（带大脑回的状态码）。
       expect(find.textContaining('1 failed to delete'), findsOneWidget);
       expect(find.textContaining('500'), findsWidgets);
       // 没删成的**留在选中集** ⇒ 标题是「已选 1 项」⇒ 用户能直接重试。

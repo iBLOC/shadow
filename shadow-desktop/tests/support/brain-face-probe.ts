@@ -17,7 +17,7 @@
  *    （带 `door` / `policy_line`）⇒ ⇒ 脑面**也在**（门关着而已）
  *    ⇒ ⇒ 这一格才是「脑面在」与「**别的服务在听同一个口**」的分辨力。
  *
- * ⚠️ 别的服务在同一个口上 ⇒ ⇒ 它**不会**答端脑的门表错误体 ⇒ ⇒ 判红。
+ * ⚠️ 别的服务在同一个口上 ⇒ ⇒ 它**不会**答大脑的门表错误体 ⇒ ⇒ 判红。
  */
 
 export interface BrainFaceProbe {
@@ -32,7 +32,7 @@ export interface BrainFaceProbe {
 /** 脑面**真实存在**的管理面路由（探针用的那一条）。 */
 export const BRAIN_FACE_PROBE_PATH = '/api/encephalon/status';
 
-/** 端脑门表的错误标记 —— 401 的时候**只有**它才说明「脑面在」。 */
+/** 大脑门表的错误标记 —— 401 的时候**只有**它才说明「脑面在」。 */
 export const DOOR_ERROR_MARKER = 'encephalon_door_closed';
 
 /**
@@ -49,7 +49,7 @@ export function classifyBrainFaceResponse(status: number, body: string): BrainFa
     return {
       ok: false,
       status,
-      reason: '401 但不是端脑门表的错 ⇒ ⇒ 那个口上**不是**脑面',
+      reason: '401 但不是大脑门表的错 ⇒ ⇒ 那个口上**不是**脑面',
     };
   }
   return { ok: false, status, reason: `脑面不在线（${status}）` };

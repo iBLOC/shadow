@@ -84,7 +84,7 @@ describe('AguiDriver', () => {
     expect(texts.join('')).toBe('你好');
   });
 
-  it('端脑点了名 ⇒ ⇒ 设备跑完 ⇒ ⇒ 结果随**下一次请求**带回去(续轮)', async () => {
+  it('大脑点了名 ⇒ ⇒ 设备跑完 ⇒ ⇒ 结果随**下一次请求**带回去(续轮)', async () => {
     const executed: string[] = [];
     const { driver, calls } = makeDriver(
       [
@@ -161,7 +161,7 @@ describe('AguiDriver', () => {
     expect(typeof last.error).toBe('string');
   });
 
-  it('RUN_ERROR ⇒ ⇒ 抛且**带上端脑的原话**', async () => {
+  it('RUN_ERROR ⇒ ⇒ 抛且**带上大脑的原话**', async () => {
     const { driver } = makeDriver([
       {
         chunks: [

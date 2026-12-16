@@ -104,7 +104,7 @@ describe('generate_video（视频生成客户端工具）', () => {
     expect(result.report).toContain('https://cdn.example.com/out.mp4');
   });
 
-  it('轮询用的是**端脑给回来的**模型 id（不是调用方给的那个）', async () => {
+  it('轮询用的是**大脑给回来的**模型 id（不是调用方给的那个）', async () => {
     const create = vi.spyOn(encephalonClient, 'generateVideo').mockResolvedValue({
       task_id: 't1',
       status: 'queued',
@@ -181,7 +181,7 @@ describe('generate_video（视频生成客户端工具）', () => {
     expect(query).toHaveBeenCalledWith('t4', 'MiniMax-H3');
   });
 
-  it('给了 task_id 却没给 model ⇒ 明确失败（端脑不落状态 ⇒ 少了它查不了）', async () => {
+  it('给了 task_id 却没给 model ⇒ 明确失败（大脑不落状态 ⇒ 少了它查不了）', async () => {
     const query = vi.spyOn(encephalonClient, 'queryVideo');
     await expect(theTool().execute({ task_id: 't5' }, {})).rejects.toThrow(/model/);
     expect(query).not.toHaveBeenCalled();

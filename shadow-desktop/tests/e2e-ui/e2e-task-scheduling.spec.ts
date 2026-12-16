@@ -28,10 +28,10 @@ test.describe('End-to-End: Conversation to Task Scheduling', () => {
       { data: { text: taskMessage } }
     );
     // ⚠️⚠️ **原来这里是 `expect([200, 502]).toContain(sendStatus)`**
-    //    ⇒ ⇒ **502 被明写进白名单** ⇒ ⇒ 端脑挂掉时这条测试照样绿
+    //    ⇒ ⇒ **502 被明写进白名单** ⇒ ⇒ 大脑挂掉时这条测试照样绿
     //    ⇒ ⇒ 而且后半段被 `if (sendStatus === 200)` 包着 ⇒ ⇒
     //    ⇒ ⇒ 502 时**history 那一串根本没验**。
-    //    ⇒ ⇒ 现在：端脑可达已被 `requireEncephalon()` 断言过 ⇒ ⇒ 502 就是红。
+    //    ⇒ ⇒ 现在：大脑可达已被 `requireEncephalon()` 断言过 ⇒ ⇒ 502 就是红。
     const sendBody = await sendResponse.text();
     expect(sendResponse.status(), `发消息失败：${sendBody.slice(0, 300)}`).toBe(200);
     const sendResult = JSON.parse(sendBody);
@@ -72,7 +72,7 @@ test.describe('End-to-End: Conversation to Task Scheduling', () => {
     expect(prefrontal).toBeTruthy();
     expect(prefrontal.config).toBeTruthy();
 
-    // ⚠️⚠️ **地址是可选的** —— 端脑对「内置占位 lobe」**故意不留地址**
+    // ⚠️⚠️ **地址是可选的** —— 大脑对「内置占位 lobe」**故意不留地址**
     //   （`encephalon/src/registry/store.rs`：占位记录**没有地址**
     //   ⇒ ⇒ 空着（说真话）⇒ ⇒ 而不是编一个 `.local:8082`），而
     //   `api/agents.rs` 的 `lobe_to_json` 原样输出 `"url": l.url`

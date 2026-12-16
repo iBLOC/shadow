@@ -4,7 +4,7 @@
 //
 // ## 背景（真机读数，2026-11-25）
 //
-// ⚠️ 端脑的 voice 面**有云腿**（`api/voice.rs` 的
+// ⚠️ 大脑的 voice 面**有云腿**（`api/voice.rs` 的
 // `effective_voice_model` ⇒ `provider_for_model` ⇒ 代理云端）⇒ ⇒
 // **云 ASR 是真的**（mock OpenAI 兼容上游实测：转写回
 // `MOCK_CLOUD_ASR_OK`）。
@@ -35,7 +35,7 @@ void main() {
     });
 
     test('❸ asr 档指着一枚**本地** id ⇒ ⇒ local（内置目录那一套不算云）', () {
-      // ⚠️ `whisper-base` 是内置 neuron 目录的本地 id —— 端脑的
+      // ⚠️ `whisper-base` 是内置 neuron 目录的本地 id —— 大脑的
       // `provider_for_model` 只在**云供应商**里找 ⇒ ⇒ 它永远命中不了云腿。
       expect(asrTierStateOf('whisper-base', ['mock-asr-1']), AsrTierState.local);
       expect(asrTierStateOf('whisper-base', []), AsrTierState.local);

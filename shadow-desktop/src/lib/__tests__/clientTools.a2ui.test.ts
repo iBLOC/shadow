@@ -184,7 +184,7 @@ describe('客户端工具 show_a2ui_surface', () => {
     expect(part.kind).toBe('data');
   });
 
-  it('端脑只回纯文本（没画界面）⇒ **如实说**，事件那一半是空的', async () => {
+  it('大脑只回纯文本（没画界面）⇒ **如实说**，事件那一半是空的', async () => {
     const result = await runTool(TEXT_ONLY_SSE);
 
     // ⚠️ **有事件 ≠ 画出来了** ⇒ 这里事件是空的（没画就没有界面）。
@@ -195,7 +195,7 @@ describe('客户端工具 show_a2ui_surface', () => {
     expect(result.report).not.toContain('已展开');
   });
 
-  it('端脑**既没画也没说话** ⇒ **仍然说「没画界面」**（不许说「已展开」）', async () => {
+  it('大脑**既没画也没说话** ⇒ **仍然说「没画界面」**（不许说「已展开」）', async () => {
     const result = await runTool(SILENT_SSE);
 
     expect(result.a2ui_events).toEqual([]);

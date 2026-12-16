@@ -176,7 +176,7 @@ void main() {
       expect(find.text(l10n.settingsMemoryUsage), findsOneWidget);
     });
 
-    testWidgets('手工「端脑后端地址」表单整条不在（只许选，不许填）', (
+    testWidgets('手工「大脑后端地址」表单整条不在（只许选，不许填）', (
       WidgetTester tester,
     ) async {
       await pumpSettings(tester);
@@ -351,7 +351,7 @@ void main() {
       expect(find.text('嵌入式 Prefrontal'), findsNothing);
     });
 
-    testWidgets('端脑流程与身份入口都在；共鸣入口已摘（共鸣只有网页版）', (
+    testWidgets('大脑流程与身份入口都在；共鸣入口已摘（共鸣只有网页版）', (
       WidgetTester tester,
     ) async {
       await pumpSettings(tester);

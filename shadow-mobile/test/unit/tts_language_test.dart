@@ -17,7 +17,7 @@ import 'package:shadow_mobile/tts_language.dart';
 ///
 /// ⚠️ **承重的那几格**：① 相对多数（不是「有没有汉字」）；② 「判不出」
 /// **不许**当成中文；③ **检测优先、提示兜底**（客户端写死 zh-CN 也不许
-/// 把英文判成中文）；④ 三条本地腿**都带语种**（以前端脑／neuron 那两条
+/// 把英文判成中文）；④ 三条本地腿**都带语种**（以前大脑／neuron 那两条
 /// **把 lang 丢掉** ⇒ ⇒ 英文喂进纯中文族 ⇒ ⇒ 胡话）。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -149,8 +149,8 @@ void main() {
     });
   });
 
-  group('三条本地腿都带语种（以前端脑／neuron 那两条把 lang 丢掉）', () {
-    test('端脑腿 ⇒ 请求体带 language（英文 ⇒ en）', () async {
+  group('三条本地腿都带语种（以前大脑／neuron 那两条把 lang 丢掉）', () {
+    test('大脑腿 ⇒ 请求体带 language（英文 ⇒ en）', () async {
       final seen = <http.Request>[];
       final engine = TtsEngine(
         httpClient: scripted(seen, bytes: List<int>.filled(16, 3)),
@@ -163,7 +163,7 @@ void main() {
       expect(body['language'], 'en');
     });
 
-    test('端脑腿 ⇒ 中文 ⇒ language=zh', () async {
+    test('大脑腿 ⇒ 中文 ⇒ language=zh', () async {
       final seen = <http.Request>[];
       final engine = TtsEngine(
         httpClient: scripted(seen, bytes: List<int>.filled(16, 3)),

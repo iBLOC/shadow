@@ -59,7 +59,7 @@ function componentsOfRealBytes(): Record<string, unknown>[] {
     if (parent === dir) break;
     dir = parent;
   }
-  if (!fixture) throw new Error('找不到端脑真字节 fixture');
+  if (!fixture) throw new Error('找不到大脑真字节 fixture');
 
   const out: Record<string, unknown>[] = [];
   const raw = readFileSync(fixture, 'utf8');
@@ -111,7 +111,7 @@ describe('发布目录契约（a2ui/catalogs/v1/catalog.json）', () => {
     ]);
   });
 
-  it('发布契约**接受**端脑真字节里的每一个业务组件', () => {
+  it('发布契约**接受**大脑真字节里的每一个业务组件', () => {
     const business = componentsOfRealBytes().filter(
       // ⚠️ 组件级目录键是 `@catalogId`（带 @）—— 官方 v1.0 的正规写法。
       (component) => component['@catalogId'] === SHADOW_CATALOG_ID,

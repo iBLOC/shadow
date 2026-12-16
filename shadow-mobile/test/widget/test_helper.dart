@@ -116,7 +116,7 @@ class MockThemeNotifier extends ThemeModeNotifier {
 }
 
 class MockChatNotifier extends ChatNotifier {
-  // 移动端本地 LiteRT 已下线 ⇒ notifier 只剩两个依赖（TTS + 端脑 client）。
+  // 移动端本地 LiteRT 已下线 ⇒ notifier 只剩两个依赖（TTS + 大脑 client）。
   // 以前是 `(LitertEngine, TtsEngine, EncephalonClient, skipInit: true)`。
   MockChatNotifier() : super(TtsEngine(), EncephalonClient());
 }

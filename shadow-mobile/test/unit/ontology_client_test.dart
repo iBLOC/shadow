@@ -20,8 +20,8 @@ import 'package:shadow_mobile/services/prefrontal_client.dart';
 /// - `POST /hippocampus/api/ontology/{tenant}/templates/{id}/ingest`
 ///   body `{ tables }` ⇒ `PackageIngestOutcome`（**这一发真写事实**）
 ///
-/// ⚠️ 这一面走**端脑透传** ⇒ ⇒ URL 前缀是 `/hippocampus` ⇒ ⇒ 拼错前缀 ⇒ ⇒
-/// 端脑回 404 ⇒ ⇒ 看起来像「本体面没实现」。
+/// ⚠️ 这一面走**大脑透传** ⇒ ⇒ URL 前缀是 `/hippocampus` ⇒ ⇒ 拼错前缀 ⇒ ⇒
+/// 大脑回 404 ⇒ ⇒ 看起来像「本体面没实现」。
 void main() {
   PrefrontalClient endpoint() {
     final pf = PrefrontalClient(baseUrl: 'http://127.0.0.1:60080');
@@ -218,7 +218,7 @@ void main() {
     expect(outcome.tables.single.report.triples, 2);
   });
 
-  test('从表格推断走端脑自己的面（**不带** /hippocampus 前缀）', () async {
+  test('从表格推断走大脑自己的面（**不带** /hippocampus 前缀）', () async {
     late http.Request captured;
     final client = OntologyClient(
       endpoint: endpoint(),
@@ -250,7 +250,7 @@ void main() {
       dataBase64: 'UEsDBA==',
     );
 
-    // ⚠️ `/hippocampus` 是**海马体**那一面的前缀 ⇒ ⇒ 打端脑自己的面带上它
+    // ⚠️ `/hippocampus` 是**海马体**那一面的前缀 ⇒ ⇒ 打大脑自己的面带上它
     // ⇒ ⇒ 404 ⇒ ⇒ 看着像「这条路没实现」。
     expect(
       captured.url.toString(),
@@ -266,7 +266,7 @@ void main() {
     expect(pkg.id, 'my_ontology');
   });
 
-  test('直接摄取走端脑那条路，body 带 defaultMap（**不建模板包**）', () async {
+  test('直接摄取走大脑那条路，body 带 defaultMap（**不建模板包**）', () async {
     // ⚠️ 「模板包不是必要的，没有模板包也应该支持用户任意格式的表格」⇒ ⇒
     // 这一格**不要求**先有模板包 ⇒ ⇒ body 里带的是 `defaultMap`
     // ⇒ ⇒ **不是** `inferOnly`（那一路不写事实）。

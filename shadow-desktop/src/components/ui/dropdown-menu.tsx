@@ -361,7 +361,7 @@ export const DropdownMenuSubContent = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement> & { children?: React.ReactNode; className?: string }
 >(({ className, children, ...props }, ref) => (
-  <div ref={ref} className={cn('z-50 min-w-[8rem] rounded-md border bg-popover p-1', className)} {...props}>
+  <div ref={ref} className={cn('z-50 min-w-[8rem] rounded-md bg-popover p-1', className)} {...props}>
     {children}
   </div>
 ));

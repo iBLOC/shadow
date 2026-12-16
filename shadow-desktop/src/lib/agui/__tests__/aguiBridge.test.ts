@@ -10,7 +10,7 @@ import { ClientToolRegistry, desktopClientTools } from '../../clientTools';
  * · 失败 ⇒ ⇒ **必须带 error**。
  */
 describe('toAguiTools', () => {
-  it('扁平形状 —— 不套 function(端脑自己包一次 ⇒ 两端不许各包一次)', () => {
+  it('扁平形状 —— 不套 function(大脑自己包一次 ⇒ 两端不许各包一次)', () => {
     const tools = toAguiTools(desktopClientTools);
     expect(tools.length).toBeGreaterThan(0);
     for (const t of tools) {
@@ -48,7 +48,7 @@ describe('parseDataUrl', () => {
 });
 
 describe('buildAguiUserParts', () => {
-  it('文本 ＋ 图片 ⇒ ⇒ 内联 data source(端脑不去拉)', () => {
+  it('文本 ＋ 图片 ⇒ ⇒ 内联 data source(大脑不去拉)', () => {
     const parts = buildAguiUserParts('这是什么', [
       { id: 'i1', dataUrl: 'data:image/png;base64,aGVsbG8=' },
     ]);

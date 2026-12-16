@@ -28,7 +28,7 @@ import {
   setRuntimeBrainAddr,
 } from '../runtimeBrainAddr';
 
-describe('端脑地址解析 —— 随机端口那一刀', () => {
+describe('大脑地址解析 —— 随机端口那一刀', () => {
   beforeEach(() => {
     setRuntimeBrainAddr(null);
   });

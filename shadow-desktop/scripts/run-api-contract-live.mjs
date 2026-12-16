@@ -11,7 +11,7 @@
  *
  * ## 这个脚本只干三件事（**判据一个字都不改**）
  *
- * ❶ **打一张真的脑面** —— 「独立端脑 server」形态（encephalon-server）
+ * ❶ **打一张真的脑面** —— 「独立大脑 server」形态（encephalon-server）
  *    ⇒ ⇒ 端口**当场挑一个空闲的回环口**（**不是** 60080 那个写死的口
  *    ⇒ ⇒ 那个口上可能坐着**用户桌面端自己的脑面**）⇒ ⇒ 地址由
  *    --port **显式给出** ⇒ ⇒ 再喂给 SHADOW_ENCEPHALON_URL
@@ -28,7 +28,7 @@
  *
  * ## 两种模式（**报告里会写明用了哪一种**）
  *
- * · **自带台架** —— 没给 SHADOW_ENCEPHALON_URL ⇒ 本脚本起一台独立端脑
+ * · **自带台架** —— 没给 SHADOW_ENCEPHALON_URL ⇒ 本脚本起一台独立大脑
  *   server（端口＝系统分配的空闲回环口，--port 显式给出）。
  * · **用现成的** —— 给了 SHADOW_ENCEPHALON_URL ⇒ 用调用方给的地址
  *   （CI 里由 workflow 起）。
@@ -38,7 +38,7 @@
  *   cd shadow-desktop
  *   pnpm test:api:live
  *
- * ⚠️ **找不到端脑二进制 ⇒ ⇒ 硬失败**（不许「静默跳过」）
+ * ⚠️ **找不到大脑二进制 ⇒ ⇒ 硬失败**（不许「静默跳过」）
  *   ⇒ ⇒ 编法：cargo build --bin encephalon-server --no-default-features
  *   --features "encephalon hippocampus" -j 1（产物在 target/debug）。
  */
@@ -58,7 +58,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const DESKTOP_ROOT = resolve(__dirname, '..');
 const REPO_ROOT = resolve(DESKTOP_ROOT, '..');
 
-/** 独立端脑 server 二进制的候选位置（**第一个存在的那个**）。 */
+/** 独立大脑 server 二进制的候选位置（**第一个存在的那个**）。 */
 function encephalonBinCandidates() {
   const out = [];
   if (process.env.SHADOW_ENCEPHALON_BIN) out.push(process.env.SHADOW_ENCEPHALON_BIN);
@@ -102,7 +102,7 @@ function randomKey() {
   return randomBytes(32).toString('base64url');
 }
 
-/** 端脑的 YAML —— 两把钥匙用**环境变量占位符**（不落明文）。 */
+/** 大脑的 YAML —— 两把钥匙用**环境变量占位符**（不落明文）。 */
 function writeServerConfig(dir, port) {
   const dollar = '$';
   const config = [
@@ -285,7 +285,7 @@ async function classifySkip(skip, headers, baseUrl) {
 }
 
 /**
- * 收工：把**自己起的那个**端脑停掉 ⇒ ⇒ **只停这一个 pid**（绝不按端口乱杀
+ * 收工：把**自己起的那个**大脑停掉 ⇒ ⇒ **只停这一个 pid**（绝不按端口乱杀
  * —— 那个口上可能坐着**用户的桌面端**）⇒ ⇒ 而且**必须等它真的退了**再走
  * ⇒ ⇒ 否则 Windows 上「kill 完立刻 exit」会撞 libuv 的
  * `UV_HANDLE_CLOSING` 断言（进程崩在收尾上 ⇒ ⇒ 退出码变成一个看不懂的数
@@ -318,7 +318,7 @@ async function main() {
   let baseUrl = explicitUrl;
   let addressSource = explicitUrl
     ? '调用方给的 SHADOW_ENCEPHALON_URL'
-    : '本脚本起的独立端脑 server（--port 显式给出的随机空闲回环口）';
+    : '本脚本起的独立大脑 server（--port 显式给出的随机空闲回环口）';
 
   try {
     let adminToken = (process.env.SHADOW_TEST_ADMIN_TOKEN ?? '').trim();
@@ -328,7 +328,7 @@ async function main() {
       const bin = findEncephalonBin();
       if (!bin) {
         console.error(
-          '[api-contract:live] 找不到「独立端脑 server」二进制 ⇒ ⇒ 硬失败（不许静默跳过）\n' +
+          '[api-contract:live] 找不到「独立大脑 server」二进制 ⇒ ⇒ 硬失败（不许静默跳过）\n' +
             '  找过：\n    - ' +
             encephalonBinCandidates().join('\n    - ') +
             '\n  编法：cd <iBLOC>/encephalon && cargo build --bin encephalon-server ' +
@@ -354,7 +354,7 @@ async function main() {
       const configPath = writeServerConfig(workDir, port);
 
       baseUrl = 'http://127.0.0.1:' + port;
-      log('起独立端脑 server：', bin);
+      log('起独立大脑 server：', bin);
       log('  地址（--port 显式给出）=', baseUrl, '｜ 端口来源＝系统分配的空闲回环口');
       log('  钥匙只写文件、不打印：admin=' + adminFile + ' shadow=' + shadowFile);
 
@@ -388,9 +388,9 @@ async function main() {
       const health = await waitForHealth(baseUrl, 120000);
       if (!health.ok) {
         console.error(
-          '[api-contract:live] 端脑没在 ' + baseUrl + ' 上活起来 ⇒ ⇒ 硬失败\n' +
+          '[api-contract:live] 大脑没在 ' + baseUrl + ' 上活起来 ⇒ ⇒ 硬失败\n' +
             '  最后一次读数：' + health.body + '\n' +
-            '  —— 端脑自己的日志（末尾 40 行）：\n' +
+            '  —— 大脑自己的日志（末尾 40 行）：\n' +
             serverLog.split('\n').slice(-40).join('\n'),
         );
         return 3;

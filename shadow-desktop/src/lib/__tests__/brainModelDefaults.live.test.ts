@@ -13,7 +13,7 @@
  *
  * ⚠️ **要一个真服务器**：先起「长驻的真脸」，它把地址写进文件：
  *   ❶ §cargo test --test model_defaults_http -- --ignored --nocapture§
- *      （端脑仓那一侧；§SHADOW_LIVE_BRAIN_ADDR_FILE§ 指到哪个文件）
+ *      （大脑仓那一侧；§SHADOW_LIVE_BRAIN_ADDR_FILE§ 指到哪个文件）
  *   ❷ 桌面端带着那个地址跑：
  *      §npx vitest run src/lib/__tests__/brainModelDefaults.live.test.ts§
  *
@@ -30,7 +30,7 @@ const ADMIN_TOKEN = process.env.SHADOW_LIVE_BRAIN_ADMIN_TOKEN ?? '';
 /** ⚠️ 没有真服务器 ⇒ **跳过**（不许拿「没跑」冒充「绿」）。 */
 const live = LIVE_URL ? describe : describe.skip;
 
-live('桌面端真客户端 ↔ 真大脑面', () => {
+live('桌面端真客户端 ↔ 真的大脑面', () => {
   let client: EncephalonClient;
 
   beforeAll(() => {
@@ -71,7 +71,7 @@ live('桌面端真客户端 ↔ 真大脑面', () => {
     expect(view.lobe_defaults?.hippocampus?.embedding).toBe('live-emb');
   });
 
-  it('❹ 能力目录读端脑新路由（且**不含** defaults 那两格）', async () => {
+  it('❹ 能力目录读大脑新路由（且**不含** defaults 那两格）', async () => {
     const caps = await client.getCapabilityDefaults();
     expect(caps).not.toHaveProperty('defaults');
     expect(caps).not.toHaveProperty('lobe_defaults');

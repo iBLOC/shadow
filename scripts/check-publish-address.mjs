@@ -184,7 +184,7 @@ function printHelp() {
       '用法: node scripts/check-publish-address.mjs [选项]',
       '',
       '  --root <dir>        兄弟仓的父目录（默认 <repo>/..）',
-      '  --source <dir>      端脑仓根目录（默认 <root>/encephalon）',
+      '  --source <dir>      大脑仓根目录（默认 <root>/encephalon）',
       '  --shared <dir>      共享库 synapse 仓根目录（默认 <root>/synapse）',
       '  --lobes             额外扫**叶区**那一档（杏仁核/颞叶/枕叶/顶叶）',
       '  --lobes-root <dir>  叶区各仓的父目录（默认 <root>）',

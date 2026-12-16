@@ -11,14 +11,14 @@ import 'package:shadow_mobile/services/client_tools/client_tool_registry.dart';
 Future<Object?> _noop(Map<String, dynamic> args) async => null;
 
 /// 形状转换层的判据 —— 钉的是**协议形状**：
-/// · 工具是**扁平**的（不套 `function`）—— 端脑自己再包一次；
+/// · 工具是**扁平**的（不套 `function`）—— 大脑自己再包一次；
 /// · data URL 形状不对 ⇒ ⇒ **响亮地拒**（不静默丢图）；
 /// · 失败 ⇒ ⇒ **必须带 error**。
 ///
 /// ⚠️ **与桌面端 `src/lib/agui/__tests__/aguiBridge.test.ts` 逐字对等**。
 void main() {
   group('toAguiTools', () {
-    test('扁平形状 —— 不套 function(端脑自己包一次 ⇒ 两端不许各包一次)', () {
+    test('扁平形状 —— 不套 function(大脑自己包一次 ⇒ 两端不许各包一次)', () {
       final ClientToolRegistry registry = ClientToolRegistry(<ClientTool>[
         const ClientTool(
           name: 'set_theme',
@@ -111,7 +111,7 @@ void main() {
     // ⚠️⚠️ **官方 fixed schema 的信封**（2026-11-18 这一刀）——
     //
     // 官方 `@ag-ui/a2ui-middleware` v0.0.16 写的是「backend tools return an
-    // `a2ui_operations` envelope」⇒ ⇒ 端脑在 **TOOL_CALL_RESULT** 上读它
+    // `a2ui_operations` envelope」⇒ ⇒ 大脑在 **TOOL_CALL_RESULT** 上读它
     // ⇒ ⇒ 把它 paint 成 activity ⇒ ⇒ 客户端**不必再走一次 A2A 取数**。
     test('带 A2UI 面 ⇒ ⇒ 回传里带官方信封 `a2ui_operations`', () {
       final AguiToolOutcome o = toToolOutcome(
@@ -136,7 +136,7 @@ void main() {
       expect(m.containsKey('a2ui_operations'), isTrue);
       expect(m['a2ui_operations'], isA<List<dynamic>>());
       expect((m['a2ui_operations']! as List<dynamic>).length, 1);
-      // ⚠️ **report 那一句还在** ⇒ ⇒ 端脑剥掉信封后模型仍看得见它。
+      // ⚠️ **report 那一句还在** ⇒ ⇒ 大脑剥掉信封后模型仍看得见它。
       expect(m['report'], '任务板已画出');
     });
 

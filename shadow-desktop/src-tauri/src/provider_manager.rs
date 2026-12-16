@@ -550,7 +550,7 @@ async fn fetch_models_best_effort(base: &str, id: &str) -> Option<ProviderEntry>
     }
 }
 
-/// 按预设添加（**地址单独一个参数** ⇒ ⇒ 单测能把它指向**假大脑**）。
+/// 按预设添加（**地址单独一个参数** ⇒ ⇒ 单测能把它指向**假的大脑**）。
 async fn provider_add_preset_at(
     base: &str,
     preset_id: String,
@@ -568,7 +568,7 @@ async fn provider_add_preset_at(
         .unwrap_or(entry))
 }
 
-/// 自定义供应商（**地址单独一个参数** ⇒ ⇒ 单测能把它指向**假大脑**）。
+/// 自定义供应商（**地址单独一个参数** ⇒ ⇒ 单测能把它指向**假的大脑**）。
 async fn provider_add_custom_at(
     base: &str,
     name: String,
@@ -749,7 +749,7 @@ pub fn new_manager() -> ProviderManager {
 #[cfg(test)]
 mod tests {
     use super::*;
-    // ⚠️ **假大脑**（wiremock）—— 「加完要拉模型清单」那一格必须**真的**发过
+    // ⚠️ **假的大脑**（wiremock）—— 「加完要拉模型清单」那一格必须**真的**发过
     // ⇒ ⇒ 那个请求 ⇒ ⇒ 判据落在**行为**上，不是落在「源码里出现过那一句」上。
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -866,10 +866,10 @@ mod tests {
     }
 
     // ------------------------------------------------------------------
-    // 对着**一台假大脑**跑真链路（⇒ 「失败长得像成功」这条路被堵死）
+    // 对着**一台假的大脑**跑真链路（⇒ 「失败长得像成功」这条路被堵死）
     // ------------------------------------------------------------------
 
-    /// 一台**假大脑** —— 只应答一次，并把收到的请求原样交回来。
+    /// 一台**假的大脑** —— 只应答一次，并把收到的请求原样交回来。
     ///
     /// ⚠️ 手写 TCP 而不用 axum ⇒ ⇒ 桌面端 crate 不必为了测一个代理
     /// 多背一个 web 框架依赖。

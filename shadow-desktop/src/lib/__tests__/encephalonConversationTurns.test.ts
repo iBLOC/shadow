@@ -38,7 +38,7 @@ const toolTurn: ConversationTurn = {
   at: '2026-11-01T09:00:02Z',
 };
 
-describe('端脑会话内容口径（桌面端）', () => {
+describe('大脑会话内容口径（桌面端）', () => {
   it('前缀常量与服务端一致', () => {
     expect(SYSTEM_TURN_PREFIX).toBe('[system] ');
     expect(TOOL_RESULT_TURN_PREFIX).toBe('[tool_result] ');
@@ -76,7 +76,7 @@ describe('端脑会话内容口径（桌面端）', () => {
   });
 });
 
-describe('端脑返回的人设不会变成大脑发言', () => {
+describe('大脑返回的人设不会变成大脑发言', () => {
   const originalFetch = global.fetch;
 
   beforeEach(() => {

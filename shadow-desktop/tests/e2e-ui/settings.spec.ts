@@ -14,11 +14,11 @@ test.describe('Settings Page', () => {
     await expect(page.getByRole('heading', { name: '设置' })).toBeVisible();
   });
 
-  test('显示端脑状态', async ({ page }) => {
-    // ⚠️ 2026-11-11 真机实测：这条原来找 heading「端脑」⇒ ⇒ 但设置页
+  test('显示大脑状态', async ({ page }) => {
+    // ⚠️ 2026-11-11 真机实测：这条原来找 heading「大脑」⇒ ⇒ 但设置页
     //    **改版成了侧栏 section 布局**（SettingsPage 的 activeSection）⇒ ⇒
-    //    「端脑」那个 heading **不再存在**⇒ ⇒ 恒红 ⇒ ⇒ 改认侧栏里的
-    //    「服务与智能体」那一项 ⇒ ⇒ 它就是端脑那一片。
+    //    「大脑」那个 heading **不再存在**⇒ ⇒ 恒红 ⇒ ⇒ 改认侧栏里的
+    //    「服务与智能体」那一项 ⇒ ⇒ 它就是大脑那一片。
     const serviceSection = page.getByRole('button', { name: /服务与智能体/ }).first();
     await expect(serviceSection).toBeVisible();
   });

@@ -87,7 +87,7 @@ import { parsePolicyText, doorOfCall } from './lib/door-policy.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const REPO = resolve(HERE, '..');
-// 端脑仓的位置：默认是**兄弟仓**（`../encephalon`）⇒ 可用
+// 大脑仓的位置：默认是**兄弟仓**（`../encephalon`）⇒ 可用
 // `--encephalon <path>` 或环境变量 `SHADOW_ENCEPHALON_DIR` 指到别处
 // （反向验证时就是要对着一个**历史 worktree** 跑）。
 let ENCEPHALON_DIR =
@@ -1097,7 +1097,7 @@ const RUST_SELF_TEST_CASES = [
     ],
   },
   {
-    name: 'R11 `#[cfg(test)]` 里的调用点 ⇒ 不在分母（假大脑）',
+    name: 'R11 `#[cfg(test)]` 里的调用点 ⇒ 不在分母（假的大脑）',
     want: 'test',
     files: [
       'fn brain_headers() -> HeaderMap {\n' +

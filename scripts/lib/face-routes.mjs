@@ -286,7 +286,7 @@ export function parseMergeList(text, span) {
 /**
  * **重建「这张脸挂着的路由」**。
  *
- * @param opts.crateSrc     端脑仓的 src/ 根（模块路径按它解析）
+ * @param opts.crateSrc     大脑仓的 src/ 根（模块路径按它解析）
  * @param opts.entryModule  装配清单所在模块（如 `api`）
  * @param opts.entryFn      装配清单所在函数（如 `build_unlocked`）
  * @param opts.profile      该构建开着的 feature 集合（Set）

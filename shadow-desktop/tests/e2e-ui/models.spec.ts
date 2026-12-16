@@ -89,7 +89,7 @@ test.describe('Models Page', () => {
     
     const nameInput = page.locator('input[placeholder="OpenAI"]');
     // ⚠️ 2026-11-11 真机实测（刀 O）：名字必须**唯一** ⇒ ⇒ 否则同一个名字
-    //   会被写进端脑**多次**（E2E 之间共享端脑状态）⇒ ⇒ 页面上出现多个同名卡片
+    //   会被写进大脑**多次**（E2E 之间共享大脑状态）⇒ ⇒ 页面上出现多个同名卡片
     //   ⇒ ⇒ Playwright strict mode 直接判红（实测：resolved to 2 elements）。
     const providerName = 'Test Provider ' + Date.now();
     await nameInput.fill(providerName);
@@ -105,7 +105,7 @@ test.describe('Models Page', () => {
     //   ⇒ ⇒ 补结果断言。
     //   ⚠️ 真机实测：提交后弹窗**没关**（按钮仍可见）⇒ ⇒ 不能断言它消失。
     //   ⇒ ⇒ 断言「供应商名字出现在页面上」——那才是「添加成功」被核到了。
-    //   ⚠️ 用 `.first()`：端脑里可能已经有**同名**的历史条目（E2E 共享状态）
+    //   ⚠️ 用 `.first()`：大脑里可能已经有**同名**的历史条目（E2E 共享状态）
     //   ⇒ ⇒ strict mode 会因为多个同名元素判红 ⇒ ⇒ 认第一个即可。
     await expect(page.getByText(providerName).first()).toBeVisible();
   });

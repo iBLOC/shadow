@@ -46,7 +46,7 @@ export async function setup(): Promise<void> {
   ].join('\n');
   writeFileSync(join(TEST_DIR, 'encephalon.yaml'), encephalonYaml, 'utf8');
 
-  // ⚠️ **先挑一个空闲口** ⇒ ⇒ 免得撞上本机那台**真的端脑面**（60080）。
+  // ⚠️ **先挑一个空闲口** ⇒ ⇒ 免得撞上本机那台**真的大脑面**（60080）。
   const port = await pickFreePort();
   brainFaceBaseUrl = `http://127.0.0.1:${port}`;
   // ⚠️ **夹具进程自己也要知道那个口**（`state-reset.ts` 等从这儿读）。
@@ -106,7 +106,7 @@ async function waitForUrl(url: string, label: string): Promise<void> {
 
 /**
  * 挑一个**空闲**的端口 —— 让 OS 当场分配一个 ⇒ ⇒ 免得撞上本机那台
- * **真的端脑面**（60080）⇒ ⇒ 撞车 = 夹具跟着一起坏。
+ * **真的大脑面**（60080）⇒ ⇒ 撞车 = 夹具跟着一起坏。
  *
  * ⚠️ **不是**「钉一个写死的口」—— 那是把撞车换了个地方。
  */

@@ -19,7 +19,7 @@ import 'test_helper.dart';
 /// ⇒ 列表里两条一模一样 ⇒ ⇒ 删哪条都像丢了一条。
 ///
 /// ⚠️ **这一格钉的是「大脑只收到一次」** —— 客户端的闩是第一道 ⇒ ⇒ 但
-/// ⇒ ⇒ 真正兜底的是**大脑那侧的去重**（端脑 `add_provider`）⇒ ⇒ 两道都要在。
+/// ⇒ ⇒ 真正兜底的是**大脑那侧的去重**（大脑 `add_provider`）⇒ ⇒ 两道都要在。
 void main() {
   testSetup();
 
@@ -157,7 +157,7 @@ void main() {
             return http.Response(jsonEncode(const []), 200);
           }
           if (req.method == 'POST' && req.url.path == '/models/providers') {
-            // ⚠️ 端脑的族映：`already_exists` ⇒ **4090**（端脑 `api/error.rs`）。
+            // ⚠️ 大脑的族映：`already_exists` ⇒ **4090**（大脑 `api/error.rs`）。
             return http.Response(
               jsonEncode({
                 'error': {

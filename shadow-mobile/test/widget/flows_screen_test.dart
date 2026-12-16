@@ -68,7 +68,7 @@ void main() {
     // 的那一条）。
     //
     // ⚠️ 文案为什么从「Encephalon Flows」变成「Brain Flows」⇒ ⇒ 用户
-    // 看到的界面不该出现内部架构名「端脑」⇒ ⇒ 产品名是「大脑」（见台账
+    // 看到的界面不该出现内部架构名「大脑」⇒ ⇒ 产品名是「大脑」（见台账
     // U+354E 条那一族）。
     await tester.pumpAndSettle();
     expect(find.text('Brain Flows'), findsOneWidget);

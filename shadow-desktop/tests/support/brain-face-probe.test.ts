@@ -19,7 +19,7 @@ describe('脑面在线判据 —— 404 不作数（2026-12-10 随机端口那�
     expect(v.ok).toBe(true);
   });
 
-  it('401 **且**是端脑门表的错 ⇒ ⇒ 脑面**也在**（门关着而已）', () => {
+  it('401 **且**是大脑门表的错 ⇒ ⇒ 脑面**也在**（门关着而已）', () => {
     const body = JSON.stringify({
       error: DOOR_ERROR_MARKER,
       door: 'read',

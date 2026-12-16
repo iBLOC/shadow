@@ -408,7 +408,7 @@ function rustScanSource(text) {
 
 /** Rust 的**生产与测试住在同一个文件**里（`#[cfg(test)] mod tests { … }`）
  *  ⇒ path-based 的 isTestClientFile 对 Rust 失效 ⇒ 测试区要按**区间**判。
- *  ⚠️ 不判这一格 ⇒ 测试区里打「假大脑」（裸 TcpListener）的调用点会被数成
+ *  ⚠️ 不判这一格 ⇒ 测试区里打「假的大脑」（裸 TcpListener）的调用点会被数成
  *  「生产调用方」⇒ 死链自称「有人在用」（与「名字出现 ≠ 有人调用」同族）。 */
 function rustTestRanges(text, mask) {
   const ranges = [];
@@ -513,7 +513,7 @@ function extractRustCallSites(text, external) {
     const close = matchParenBalanced(text, open, mask);
     if (close < 0) continue;
     if (inTest(m.index)) {
-      if (external) external.push('Rust ' + m[1] + '(…) 在 #[cfg(test)] 区（打的是**假大脑**，不进三面账）');
+      if (external) external.push('Rust ' + m[1] + '(…) 在 #[cfg(test)] 区（打的是**假的大脑**，不进三面账）');
       continue;
     }
     const baseEnd = firstTopLevelComma(text, open + 1, close, mask);
@@ -554,7 +554,7 @@ function extractRustCallSites(text, external) {
     const close = matchParenBalanced(text, open, mask);
     if (close < 0) continue;
     if (inTest(m.index)) {
-      if (external) external.push('Rust ' + m[1] + '.' + m[2] + '(...) 在 #[cfg(test)] 区（打的是假大脑，不进三面账）');
+      if (external) external.push('Rust ' + m[1] + '.' + m[2] + '(...) 在 #[cfg(test)] 区（打的是假的大脑，不进三面账）');
       continue;
     }
     const argEnd = firstTopLevelComma(text, open + 1, close, mask);
@@ -1875,10 +1875,10 @@ function buildUniverses(opts) {
   const encephalon = setOf(surfaceRoutes(opts.source));
   // ⚠️ 2026-11-29（另刀）：**大脑自己注册的那几格也在同一张面上**。
   // 客户端打 `/model/defaults`（GET/PUT），这条路由住在**大脑**的
-  // `encephalon/src/surface.rs`（`model_defaults_router` merge），不在端脑仓
-  // ⇒ ⇒ 三面账的服务端侧只解析端脑仓 ⇒ ⇒ 那四条调用点被判 `missing`
+  // `encephalon/src/surface.rs`（`model_defaults_router` merge），不在大脑仓
+  // ⇒ ⇒ 三面账的服务端侧只解析大脑仓 ⇒ ⇒ 那四条调用点被判 `missing`
   // ⇒ ⇒ 「服务端没有对应面」是**尺子视野**造成的假缺口（与「判据源搬家、
-  // 闸没搬家」同族：端脑面只是**一张 router**，注册者不止端脑仓）。
+  // 闸没搬家」同族：大脑面只是**一张 router**，注册者不止大脑仓）。
   // 读不到大脑仓 ⇒ 不装绿，**自报盲区**（那一格没量到 ≠ 那一格没有）。
   let brainRoutes = null;
   if (existsSync(join(opts.encephalon, 'src'))) {
@@ -2343,7 +2343,7 @@ function selfTest() {
     rustSites.filter((s) => s.path === '/models/providers/{param}').length === 2);
   check('Rust：HashMap 的 `map.get("key")` 不是请求（接收者必须是真客户端）',
     rustSites.every((s) => s.path.startsWith('/models')) && !rustSites.some((s) => s.path === 'key'));
-  check('Rust：#[cfg(test)] 区里的假大脑调用不进分母（测试区按区间判，isTestClientFile 对 Rust 失效）',
+  check('Rust：#[cfg(test)] 区里的假的大脑调用不进分母（测试区按区间判，isTestClientFile 对 Rust 失效）',
     rustExt.some((e) => e.indexOf('#[cfg(test)]') >= 0) && !rustSites.some((s) => s.path === '/shadow/v1/identity'));
 
   // 「找**第一个**同名绑定」会把后一次 GET 记成前一条路径 ⇒ 表里登记一条
@@ -2674,8 +2674,8 @@ if (opts.selfTest) {
   console.log('  ' + rows.length + ' 条登记 · ' + byStatus.aligned + ' aligned / ' + byStatus.outer + ' outer / ' + byStatus.differs + ' differs / ' + byStatus.missing + ' missing');
   console.log('客户端侧：' + files.length + ' 个文件 · ' + totalSites + ' 个调用点');
   console.log('服务端侧：脑面 ' + universes.encephalon.size + ' 条（含大脑注册 ' + (universes.brain ? universes.brain.size : 0) + ' 条） · hippocampus ' + universes.hippocampus.size + ' 条 · neuron ' + universes.neuron.size + ' 条');
-  // ⚠️ 2026-11-29（另刀）：「端脑面」不等于「端脑仓」——**大脑（encephalon）自己**
-  // 也注册路由（/model/defaults 等），只解析端脑仓 ⇒ 那几条调用点被判 missing
+  // ⚠️ 2026-11-29（另刀）：「大脑面」不等于「大脑仓」——**大脑（encephalon）自己**
+  // 也注册路由（/model/defaults 等），只解析大脑仓 ⇒ 那几条调用点被判 missing
   // ⇒ ⇒ 假缺口。大脑仓不在位时**自喊**，不装绿（与「判不了要自喊」同族）。
   if (!universes.brain) {
     console.log('  ⚠️ 大脑仓不在位（--encephalon） ⇒ 大脑注册的那张面**没量到** ⇒ missing 那一格可能偏大（不阻断，但读数不完整）');

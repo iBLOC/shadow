@@ -1292,6 +1292,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providersRefreshModels => 'Refresh models';
 
   @override
+  String providersRefreshFailed(Object reason) {
+    return 'Refresh failed: $reason';
+  }
+
+  @override
   String get providersModelsNotFetched => 'Not fetched yet';
 
   @override

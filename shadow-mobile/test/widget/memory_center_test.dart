@@ -322,7 +322,7 @@ class _CountingGraphClient extends _GraphClient {
       const <FlowTraceSummary>[];
 }
 
-/// 假端脑客户端：图里有两枚节点。
+/// 假的大脑客户端：图里有两枚节点。
 class _GraphClient extends EncephalonClient {
   _GraphClient() : super(baseUrl: 'http://127.0.0.1:1');
 

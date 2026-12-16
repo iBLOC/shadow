@@ -66,7 +66,7 @@ void main() {
       // Android 内置 tts」）⇒ ⇒ 默认腿不再写死 brain ⇒ ⇒ 这一格**对着新
       // 契约重写**（不是把断言删掉）。
       //
-      // ❶ **判不了**（还没读到大脑）⇒ ⇒ 不猜 ⇒ ⇒ 保持端脑腿。
+      // ❶ **判不了**（还没读到大脑）⇒ ⇒ 不猜 ⇒ ⇒ 保持大脑腿。
       TtsEngine.hasConfiguredTtsModel = null;
       final fresh = TtsEngine();
       await fresh.initialize();
@@ -79,7 +79,7 @@ void main() {
       await noModel.initialize();
       expect(noModel.engineType, TtsEngineType.androidBuiltIn);
 
-      // ❸ **配了模型** ⇒ ⇒ 默认腿仍是端脑（能力页那张表才是真相源 ⇒ ⇒
+      // ❸ **配了模型** ⇒ ⇒ 默认腿仍是大脑（能力页那张表才是真相源 ⇒ ⇒
       // 那一格不能被这次裁定吃掉）。
       TtsEngine.hasConfiguredTtsModel = true;
       final withModel = TtsEngine();

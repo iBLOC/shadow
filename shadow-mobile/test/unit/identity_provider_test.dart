@@ -13,15 +13,15 @@ import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 /// 「当前是谁」这一档的行为测试。
 ///
 /// 钉的是**语义**：
-/// - 端脑说背后有人 ⇒ 租户就是那个人格（海马体的读写都落在那个桶）；
-/// - 端脑说背后没人 ⇒ 退回 `"default"`（老部署不变）；
-/// - 端脑连不上 ⇒ **不**标记 resolved —— 大脑起来之后会自动切过去；
+/// - 大脑说背后有人 ⇒ 租户就是那个人格（海马体的读写都落在那个桶）；
+/// - 大脑说背后没人 ⇒ 退回 `"default"`（老部署不变）；
+/// - 大脑连不上 ⇒ **不**标记 resolved —— 大脑起来之后会自动切过去；
 /// - 并发的调用方共享同一次请求。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('IdentityNotifier', () {
-    test('端脑说背后有人 ⇒ 租户就是那个人格，海马体也跟着换桶', () async {
+    test('大脑说背后有人 ⇒ 租户就是那个人格，海马体也跟着换桶', () async {
       final prefrontal = PrefrontalClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((_) async => http.Response('[]', 200)),
@@ -56,7 +56,7 @@ void main() {
       expect(prefrontal.tenantId, 'persona-ada');
     });
 
-    test('端脑说背后没人 ⇒ 退回 default 桶（老部署不变）', () async {
+    test('大脑说背后没人 ⇒ 退回 default 桶（老部署不变）', () async {
       final prefrontal = PrefrontalClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((_) async => http.Response('[]', 200)),
@@ -85,7 +85,7 @@ void main() {
       expect(prefrontal.tenantId, 'default');
     });
 
-    test('端脑连不上 ⇒ 保持兜底租户、不标记 resolved（下次还会再试）', () async {
+    test('大脑连不上 ⇒ 保持兜底租户、不标记 resolved（下次还会再试）', () async {
       final prefrontal = PrefrontalClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((_) async => http.Response('[]', 200)),
@@ -105,7 +105,7 @@ void main() {
       expect(notifier.state.error, isNotNull);
     });
 
-    test('端脑挂着不回 ⇒ 超时后回退兜底租户（不能永远挂着）', () async {
+    test('大脑挂着不回 ⇒ 超时后回退兜底租户（不能永远挂着）', () async {
       final prefrontal = PrefrontalClient(
         baseUrl: 'http://127.0.0.1:60080',
         client: http_testing.MockClient((_) async => http.Response('[]', 200)),
@@ -128,7 +128,7 @@ void main() {
       expect(notifier.state.error, contains('timeout'));
     });
 
-    test('并发的两次 resolve 只打一次端脑', () async {
+    test('并发的两次 resolve 只打一次大脑', () async {
       var calls = 0;
       final prefrontal = PrefrontalClient(
         baseUrl: 'http://127.0.0.1:60080',
@@ -160,7 +160,7 @@ void main() {
       expect(calls, 1);
     });
 
-    test('解析过之后再调不会重复问端脑', () async {
+    test('解析过之后再调不会重复问大脑', () async {
       var calls = 0;
       final prefrontal = PrefrontalClient(
         baseUrl: 'http://127.0.0.1:60080',
@@ -187,7 +187,7 @@ void main() {
     // ⚠️ 下面两条钉的是「**失败之后还有没有下一次**」。
     //
     // 原来的写法：全 App 只有 `main.dart` 一处 `resolve()` ⇒ 大脑冷启动
-    // 那一次超时之后，**再也没人问过端脑** ⇒ 身份永远停在「背后没有人」、
+    // 那一次超时之后，**再也没人问过大脑** ⇒ 身份永远停在「背后没有人」、
     // 租户永远停在 `default` ⇒ 手机端往 `default` 桶写 ⇒ 两端其实没有
     // 读写同一份记忆（而且哪儿都不报错）。
     test('大脑后来才起来 ⇒ 解析自己会重试并切过去（不用谁来再调一次）', () async {
@@ -250,7 +250,7 @@ void main() {
       );
 
       expect(tenant, 'default');
-      expect(calls, 3, reason: '重试必须有上界，不能无限打端脑');
+      expect(calls, 3, reason: '重试必须有上界，不能无限打大脑');
       expect(notifier.state.resolved, isFalse);
       expect(notifier.state.error, isNotNull);
     });
@@ -443,7 +443,7 @@ void main() {
       expect(code, isNull);
     });
 
-    test('导入 ⇒ 端脑换人 ⇒ 租户跟着换（人格变了就得重问）', () async {
+    test('导入 ⇒ 大脑换人 ⇒ 租户跟着换（人格变了就得重问）', () async {
       var asked = 0;
       var imported = false;
       final prefrontal = PrefrontalClient(
@@ -493,7 +493,7 @@ void main() {
       expect(notifier.state.persona, 'persona-bob');
       // 租户也要落到海马体 client 上。
       expect(prefrontal.tenantId, 'persona-bob');
-      // 导入之后**又问了一次**端脑（而不是沿用旧答案）。
+      // 导入之后**又问了一次**大脑（而不是沿用旧答案）。
       expect(asked, 2);
     });
 

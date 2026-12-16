@@ -7,6 +7,7 @@ import '../client_tools/client_tool_registry.dart';
 import '../asr/asr_readiness.dart';
 import '../capabilities/capability_declaration.dart';
 import '../error_reporter.dart';
+import 'brain_transport.dart';
 import '../../utils/conversation_title.dart';
 import '../../utils/failure_kind.dart';
 
@@ -962,10 +963,75 @@ class EncephalonClient {
     }
   }
 
+  /// **所有发往脑面的请求都从这里走** —— **一处实现**（2026-12-16）。
+  ///
+  /// ⚠️ **为什么要有这一处** —— 连接断了（对端复位／写不进去）时，
+  /// `package:http` 抛的是 `ClientException`（Android 上逐字是
+  /// `Broken pipe`）⇒ ⇒ 以前**每一处**都把那个字符串原样甩给界面 ⇒ ⇒
+  /// 用户看到的是「ClientException: Broken pipe, uri=…」⇒ ⇒ **失败长得像
+  /// App 坏了** ⇒ ⇒ 而真因只是「那条连接死了，换一条就好」。
+  ///
+  /// ⚠️ **重试只做一次、且只给幂等的请求** —— 大脑回了 4xx／5xx 那是**判决**
+  /// ⇒ ⇒ 不重试；而**建会话／发消息／注册引擎**那种 POST **不幂等**
+  /// ⇒ ⇒ 重试会把同一条消息**发两遍** ⇒ ⇒ 那一族**不许重试**
+  /// ⇒ ⇒ （[idempotent] 默认 false ⇒ 要重试的必须**逐处点名**）。
+  ///
+  /// ⚠️ **重试用的是同一个 client** —— 实测（2026-12-16 主机实测）：Dart 会
+  /// 把那条坏连接从池里踢掉 ⇒ ⇒ 第二次**自动换一条新连接**。
+  Future<http.Response> _send(
+    String method,
+    Uri uri, {
+    Map<String, String>? headers,
+    String? body,
+    bool idempotent = false,
+    Future<Uri> Function()? refreshUri,
+  }) async {
+    Future<http.Response> once(Uri target) {
+      switch (method) {
+        case 'GET':
+          return _http.get(target, headers: headers);
+        case 'POST':
+          return _http.post(target, headers: headers, body: body);
+        case 'PUT':
+          return _http.put(target, headers: headers, body: body);
+        case 'PATCH':
+          return _http.patch(target, headers: headers, body: body);
+        case 'DELETE':
+          return _http.delete(target, headers: headers, body: body);
+        default:
+          throw ArgumentError('unsupported brain request method: $method');
+      }
+    }
+
+    try {
+      return await once(uri);
+    } catch (e) {
+      // ⚠️ **不是连接断了 ⇒ ⇒ 原样抛**（大脑的判决／形状不对／超时…）。
+      if (!isBrokenConnection(e)) rethrow;
+      // ⚠️ 断了，但这一发**不幂等** ⇒ ⇒ 不许重发（会把一条消息发两遍）。
+      if (!idempotent) throw BrainTransportException(uri.path, e);
+      try {
+        // ⚠️⚠️ **重发前重新问一次「脑面在哪」**（2026-12-16）—— 大脑的端口是
+        // **运行时随机**的 ⇒ ⇒ 它一重启就换了口 ⇒ ⇒ 拿旧地址重发一定还是
+        // ⇒ ⇒ 死的 ⇒ ⇒ 这一格必须重新解析地址（[refreshUri]）。
+        final again = refreshUri == null ? uri : await refreshUri();
+        return await once(again);
+      } catch (e2) {
+        throw BrainTransportException(uri.path, e2, retried: true);
+      }
+    }
+  }
+
   /// Raw GET — returns the decoded JSON body as-is. Use this for endpoints
   /// that answer with a JSON array; [_get] assumes an object body.
   Future<dynamic> _getJson(String path) async {
-    final r = await _http.get(await _u(path), headers: _headers());
+    final r = await _send(
+      'GET',
+      await _u(path),
+      headers: _headers(),
+      idempotent: true,
+      refreshUri: () => _u(path),
+    );
     if (r.statusCode != 200) {
       throw EncephalonException('GET $path → ${r.statusCode}: ${r.body}', status: r.statusCode, body: r.body);
     }
@@ -1097,12 +1163,16 @@ class EncephalonClient {
 
   Future<Map<String, dynamic>> _post(
     String path,
-    Map<String, dynamic> body,
-  ) async {
-    final r = await _http.post(
+    Map<String, dynamic> body, {
+    bool idempotent = false,
+  }) async {
+    final r = await _send(
+      'POST',
       await _u(path),
       headers: _headers(jsonBody: true),
       body: jsonEncode(body),
+      idempotent: idempotent,
+      refreshUri: () => _u(path),
     );
     if (r.statusCode != 200 && r.statusCode != 201) {
       throw EncephalonException('POST $path → ${r.statusCode}: ${r.body}', status: r.statusCode, body: r.body);
@@ -1121,10 +1191,12 @@ class EncephalonClient {
     String path, [
     Map<String, dynamic>? body,
   ]) async {
-    final r = await _http.post(
+    final r = await _send(
+      'POST',
       await _u(path),
       headers: _headers(jsonBody: true),
       body: jsonEncode(body ?? const {}),
+      refreshUri: () => _u(path),
     );
     if (r.statusCode != 200 && r.statusCode != 204) {
       throw EncephalonException('POST $path → ${r.statusCode}: ${r.body}', status: r.statusCode, body: r.body);
@@ -1135,10 +1207,12 @@ class EncephalonClient {
     String path,
     Map<String, dynamic> body,
   ) async {
-    final r = await _http.post(
+    final r = await _send(
+      'POST',
       await _u(path),
       headers: _headers(jsonBody: true),
       body: jsonEncode(body),
+      refreshUri: () => _u(path),
     );
     if (r.statusCode != 200 && r.statusCode != 201) {
       throw EncephalonException('POST $path → ${r.statusCode}: ${r.body}', status: r.statusCode, body: r.body);
@@ -1147,7 +1221,13 @@ class EncephalonClient {
   }
 
   Future<Map<String, dynamic>> _adminGet(String path) async {
-    final r = await _http.get(await _u(path), headers: _headers());
+    final r = await _send(
+      'GET',
+      await _u(path),
+      headers: _headers(),
+      idempotent: true,
+      refreshUri: () => _u(path),
+    );
     if (r.statusCode != 200) {
       throw EncephalonException('GET $path → ${r.statusCode}: ${r.body}', status: r.statusCode, body: r.body);
     }
@@ -1155,7 +1235,13 @@ class EncephalonClient {
   }
 
   Future<void> _adminDelete(String path) async {
-    final r = await _http.delete(await _u(path), headers: _headers());
+    final r = await _send(
+      'DELETE',
+      await _u(path),
+      headers: _headers(),
+      idempotent: true,
+      refreshUri: () => _u(path),
+    );
     if (r.statusCode != 200 && r.statusCode != 204) {
       throw EncephalonException('DELETE $path → ${r.statusCode}: ${r.body}', status: r.statusCode, body: r.body);
     }
@@ -1314,10 +1400,12 @@ class EncephalonClient {
     String path,
     Map<String, dynamic> body,
   ) async {
-    final r = await _http.patch(
+    final r = await _send(
+      'PATCH',
       await _u(path),
       headers: _headers(jsonBody: true),
       body: jsonEncode(body),
+      refreshUri: () => _u(path),
     );
     if (r.statusCode != 200) {
       throw EncephalonException('PATCH $path → ${r.statusCode}: ${r.body}', status: r.statusCode, body: r.body);
@@ -1636,6 +1724,8 @@ class EncephalonClient {
     request.headers.addAll(headers);
     request.body = jsonEncode(req.toJson());
 
+    // ⚠️ **流式这一发不走收口** —— 字节已经在流了 ⇒ ⇒ 重发等于把同一条
+    // 消息发两遍 ⇒ ⇒ 这一族**不许重试**（收口只管非流式请求）。
     final response = await _http.send(request);
     if (response.statusCode != 200) {
       throw EncephalonException('streamMessage → ${response.statusCode}', status: response.statusCode);
@@ -1679,7 +1769,7 @@ class EncephalonClient {
     final uri = (await _u('/api/flows')).replace(
       queryParameters: query.isEmpty ? null : query,
     );
-    final r = await _http.get(uri, headers: _headers());
+    final r = await _send('GET', uri, headers: _headers(), idempotent: true);
     if (r.statusCode != 200)
       throw EncephalonException('listFlows → ${r.statusCode}', status: r.statusCode);
     final list = jsonDecode(r.body) as List<dynamic>;
@@ -1803,7 +1893,7 @@ class EncephalonClient {
     //   「id 形态短路名字列表」那条契约**不变**（列表不查）⇒ ⇒
     //   而且多一次请求、只查这一条。
     final uri = await _u('/api/flows/${Uri.encodeComponent(id)}');
-    final r = await _http.get(uri, headers: _headers());
+    final r = await _send('GET', uri, headers: _headers(), idempotent: true);
     // ⚠️ **只把 404 说成「flow 不存在」** —— 网络断了／401／500 都不是这件事
     //   ⇒ ⇒ 原样抛出去（**不许谎报**，那会把真因盖掉）。
     if (r.statusCode == 404) {
@@ -2001,7 +2091,7 @@ class EncephalonClient {
     final uri = (await _u('/api/encephalon/agents/search')).replace(
       queryParameters: query.isEmpty ? null : query,
     );
-    final r = await _http.get(uri, headers: _headers());
+    final r = await _send('GET', uri, headers: _headers(), idempotent: true);
     if (r.statusCode != 200) {
       throw EncephalonException('searchAgents → ${r.statusCode}: ${r.body}', status: r.statusCode, body: r.body);
     }
@@ -2219,7 +2309,7 @@ class EncephalonClient {
   /// ⇒ ⇒ 大脑**配了影子锁**时，没钥匙就是 **401**。
   /// ⚠️ **旧注释在这两件事上都是错的**（2026-11-09 实测订正）：
   /// ① 「读是开放的」—— 实测：**不带任何凭据 ⇒ 401**；带**错的**影子锁 ⇒ 401；
-  ///    带 admin token ⇒ **200**（真大脑进程实测，不是读源码推断）。
+  ///    带 admin token ⇒ **200**（真的大脑进程实测，不是读源码推断）。
   /// ② 「任务存在大脑进程内存里 —— 进程重启就没了」—— 实测：**落盘层编进来了**
   ///    （`encephalon` 的 `mobile` feature 转发 `encephalon/flow` ⇒ `serde_json`
   ///    ⇒ `task_store` 的 `persist` 那段 `#[cfg]` 编译在）⇒ ⇒ 宿主又把
@@ -2445,9 +2535,11 @@ class EncephalonClient {
 
   /// 删一个供应商。
   Future<void> deleteProvider(String id) async {
-    final r = await _http.delete(
+    final r = await _send(
+      'DELETE',
       await _u('/models/providers/${Uri.encodeComponent(id)}'),
       headers: _headers(),
+      idempotent: true,
     );
     if (r.statusCode != 204 && r.statusCode != 200) {
       throw EncephalonException(
@@ -2475,7 +2567,18 @@ class EncephalonClient {
     if (baseUrl != null) body['api_base'] = baseUrl;
     if (apiStandard != null) body['api_standard'] = apiStandard;
     if (apiKey != null) body['api_key'] = apiKey;
-    final data = await _post('/models/providers/preview', body);
+    // ⚠️ **无状态预览 ⇒ ⇒ 幂等** ⇒ ⇒ 断了可以重发。
+    final data = await _post(
+      '/models/providers/preview',
+      body,
+      idempotent: true,
+    ).timeout(
+      providerModelsTimeout,
+      onTimeout: () => throw EncephalonException(
+        'POST /models/providers/preview'
+        ' → timed out after ${providerModelsTimeout.inSeconds}s',
+      ),
+    );
     return _modelsFrom(data);
   }
 
@@ -2484,9 +2587,18 @@ class EncephalonClient {
   /// ⚠️ 与桌面端 provider_refresh **同一个端点** ⇒ ⇒ 模型列表的**真相只有一份**
   /// ⇒ ⇒ 手机上刷新了，桌面端也看得到（反之亦然）。
   Future<List<RegisteredModel>> fetchProviderModels(String id) async {
+    // ⚠️ **幂等 ⇒ ⇒ 断了可以重发** —— 这一发只是「重新拉一次上游清单」
+    // ⇒ ⇒ 重发不会多建什么、不会发两遍消息 ⇒ ⇒ 断了重试是安全的。
     final data = await _post(
       '/models/providers/${Uri.encodeComponent(id)}/fetch-models',
       const <String, dynamic>{},
+      idempotent: true,
+    ).timeout(
+      providerModelsTimeout,
+      onTimeout: () => throw EncephalonException(
+        'POST /models/providers/${Uri.encodeComponent(id)}/fetch-models'
+        ' → timed out after ${providerModelsTimeout.inSeconds}s',
+      ),
     );
     return _modelsFrom(data);
   }
@@ -2560,7 +2672,8 @@ class EncephalonClient {
     required String engine,
     required String id,
   }) async {
-    final r = await _http.post(
+    final r = await _send(
+      'POST',
       await _u('/v1/models/pull'),
       headers: _headers(jsonBody: true),
       body: jsonEncode(<String, dynamic>{
@@ -2592,9 +2705,11 @@ class EncephalonClient {
 
   /// 取消一个下载任务（neuron `DELETE /v1/models/pull/{job_id}`）。
   Future<void> neuronPullCancel(String jobId) async {
-    final r = await _http.delete(
+    final r = await _send(
+      'DELETE',
       await _u('/v1/models/pull/${Uri.encodeComponent(jobId)}'),
       headers: _headers(),
+      idempotent: true,
     );
     if (r.statusCode != 200 && r.statusCode != 204) {
       throw EncephalonException(
@@ -2615,11 +2730,13 @@ class EncephalonClient {
     required String engine,
     required String id,
   }) async {
-    final r = await _http.delete(
+    final r = await _send(
+      'DELETE',
       await _u(
         '/v1/models/${Uri.encodeComponent(engine)}/${Uri.encodeComponent(id)}',
       ),
       headers: _headers(),
+      idempotent: true,
     );
     if (r.statusCode != 200 && r.statusCode != 204) {
       throw EncephalonException(
@@ -2650,7 +2767,8 @@ class EncephalonClient {
     required String engine,
     String? pathOrRepo,
   }) async {
-    final r = await _http.post(
+    final r = await _send(
+      'POST',
       await _u('/api/encephalon/neuron/admin/model'),
       headers: _headers(jsonBody: true),
       body: jsonEncode(<String, dynamic>{
@@ -2687,7 +2805,8 @@ class EncephalonClient {
     required String capability,
     required String modelId,
   }) async {
-    final r = await _http.post(
+    final r = await _send(
+      'POST',
       await _u('/api/encephalon/neuron/preview/test'),
       headers: _headers(jsonBody: true),
       body: jsonEncode(<String, dynamic>{
@@ -2842,11 +2961,13 @@ class EncephalonClient {
   ///
   /// ⚠️ 404（本来就没有）**不算失败** —— 目标状态已经成立。
   Future<void> deleteConfig(String section, String key) async {
-    final r = await _http.delete(
+    final r = await _send(
+      'DELETE',
       await _u(
         '/api/encephalon/config/${Uri.encodeComponent(section)}/${Uri.encodeComponent(key)}',
       ),
       headers: _headers(),
+      idempotent: true,
     );
     if (r.statusCode != 200 && r.statusCode != 204 && r.statusCode != 404) {
       throw EncephalonException(
@@ -2919,10 +3040,13 @@ class EncephalonClient {
     String path,
     Map<String, dynamic> body,
   ) async {
-    final r = await _http.put(
+    final r = await _send(
+      'PUT',
       await _u(path),
       headers: _headers(jsonBody: true),
       body: jsonEncode(body),
+      idempotent: true,
+      refreshUri: () => _u(path),
     );
     if (r.statusCode != 200) {
       throw EncephalonException('PUT $path → ${r.statusCode}: ${r.body}', status: r.statusCode, body: r.body);

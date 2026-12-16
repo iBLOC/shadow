@@ -11,16 +11,16 @@ import '../support/a2ui_fixture.dart';
 ///
 /// ## 为什么钉它
 ///
-/// 端脑把客户端声明的 `tools` 交给模型，模型决定调用时端脑发 `tool_call`，
-/// **设备执行**，结果回传端脑喂回模型 ⇒ ⇒ 这条路一通，
+/// 大脑把客户端声明的 `tools` 交给模型，模型决定调用时大脑发 `tool_call`，
+/// **设备执行**，结果回传大脑喂回模型 ⇒ ⇒ 这条路一通，
 /// 「对话中激活 A2ui」就不需要改协议。
 ///
 /// ⚠️ **契约**（两端逐字一致）：
 /// 执行结果 = `{ report, a2ui_events }`
-/// ⇒ `a2ui_events` 是端脑 `POST /a2a` 发的**同一批事件**
+/// ⇒ `a2ui_events` 是大脑 `POST /a2a` 发的**同一批事件**
 /// （fixture `fixtures/a2ui/tasks_sse.txt`）
 /// ⇒ ⇒ 移动端消费的是与桌面端**同一份字节**。
-/// 端脑「这里能看什么」那种**纯文本**回复 —— **有事件，但没画界面**。
+/// 大脑「这里能看什么」那种**纯文本**回复 —— **有事件，但没画界面**。
 void main() {
   ClientToolRegistry registryWith({
     A2uiSurfaceEventFetcher? fetchSurfaceEvents,
@@ -82,7 +82,7 @@ void main() {
   });
 
   group('执行', () {
-    test('端脑的 SSE 字节 ⇒ 事件**逐字同形**于 fixture', () async {
+    test('大脑的 SSE 字节 ⇒ 事件**逐字同形**于 fixture', () async {
       final service = await a2uiFixtureService();
       addTearDown(service.dispose);
 
@@ -175,8 +175,8 @@ void main() {
       expect(seen, 'tasks');
     });
 
-    test('端脑只回纯文本（没画界面）⇒ **如实说**，不假装成功', () async {
-      // 把 fixture 的 data 行去掉 ⇒ 端脑这次什么都没画。
+    test('大脑只回纯文本（没画界面）⇒ **如实说**，不假装成功', () async {
+      // 把 fixture 的 data 行去掉 ⇒ 大脑这次什么都没画。
       final service = await a2uiFixtureService(
         body: readA2uiSseFixture().replaceAll(RegExp(r'data: .*'), ''),
       );
@@ -197,8 +197,8 @@ void main() {
       );
     });
 
-    test('端脑只回**纯文本**（有事件，但**没画界面**）⇒ 如实说 + 把它的话带上', () async {
-      // ⚠️ **有事件 ≠ 画出来了** —— 端脑只回纯文本时**也有事件**
+    test('大脑只回**纯文本**（有事件，但**没画界面**）⇒ 如实说 + 把它的话带上', () async {
+      // ⚠️ **有事件 ≠ 画出来了** —— 大脑只回纯文本时**也有事件**
       // （那条事件里没有 `createSurface` ⇒ 没有面 ⇒ 画不出东西）。
       final service = await a2uiFixtureService(body: a2aTextSse('这里能看什么'));
       addTearDown(service.dispose);
@@ -212,7 +212,7 @@ void main() {
                 <String, dynamic>{'view': 'tasks'},
               ) as Map;
 
-      // 端脑**确实**回了一条事件（不是空响应）⇒ ⇒ 判据不能是「有没有事件」。
+      // 大脑**确实**回了一条事件（不是空响应）⇒ ⇒ 判据不能是「有没有事件」。
       expect((result['a2ui_events'] as List), hasLength(1));
       // ⚠️ **如实说没画界面**，并把**它自己的话**带给模型。
       expect(

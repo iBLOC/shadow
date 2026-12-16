@@ -9,12 +9,12 @@ import '../support/a2ui_fixture.dart';
 /// **发布出去**的那份目录契约（父仓 `a2ui/catalogs/v1/catalog.json`）。
 ///
 /// ⚠️ **它不是手写的** —— 它是本仓**发布**出去的那份目录契约
-/// （端脑在每个业务组件上写 `catalogId` 指它）。
+/// （大脑在每个业务组件上写 `catalogId` 指它）。
 /// ⇒ ⇒ 而两个客户端各自在**代码里**注册了同一份目录
 /// （移动端 `shadow_catalog.dart`、桌面端 `a2uiProtocol.ts`）
 /// ⇒ ⇒ **三份必须逐字一致**，否则：
 ///
-///   · 外部消费者按**发布那份**渲染 ⇒ 端脑发来的一个枚举值被目录拒掉
+///   · 外部消费者按**发布那份**渲染 ⇒ 大脑发来的一个枚举值被目录拒掉
 ///     ⇒ ⇒ 官方 SDK 整条拒收 ⇒ ⇒ **界面什么都没有，且不报错**；
 ///   · 客户端按**自己那份**校验 ⇒ 于是「发布出去的契约」在骗人。
 Map<String, Object?> readPublishedCatalog() {
@@ -36,7 +36,7 @@ Map<String, Object?> readPublishedCatalog() {
   );
 }
 
-/// 端脑真字节里的**每一个组件**（含官方基础目录的那些）。
+/// 大脑真字节里的**每一个组件**（含官方基础目录的那些）。
 List<Map<String, Object?>> componentsOfRealBytes() {
   final out = <Map<String, Object?>>[];
   for (final event in a2uiFixtureEvents()) {
@@ -121,10 +121,10 @@ void main() {
       }
     });
 
-    test('发布契约**接受**端脑真字节里的每一个业务组件', () {
+    test('发布契约**接受**大脑真字节里的每一个业务组件', () {
       final business = componentsOfRealBytes()
           // ⚠️ 组件级目录键 = 官方 v1.0 的**正规写法** `@catalogId`（带 @）
-          //    —— 与端脑 `a2ui_v1.rs` **逐字一致**。
+          //    —— 与大脑 `a2ui_v1.rs` **逐字一致**。
           .where((c) => c['@catalogId'] == shadowCatalogId)
           .toList();
       expect(business, isNotEmpty, reason: '真字节里至少要有一个业务组件');

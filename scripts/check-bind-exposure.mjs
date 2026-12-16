@@ -88,7 +88,7 @@ function printHelp() {
     [
       '用法: node scripts/check-bind-exposure.mjs [选项]',
       '',
-      '  --source <dir>   端脑仓根目录（默认 <repo>/../encephalon）',
+      '  --source <dir>   大脑仓根目录（默认 <repo>/../encephalon）',
       '  --brain <dir>    大脑仓根目录（默认 <repo>/../encephalon）',
       '  --desktop <dir>  桌面端仓根目录（默认 <repo>/shadow-desktop）',
       '  --lobes         额外扫**叶区**那一档（杏仁核/颞叶/枕叶/顶叶 + synapse 库默认）',

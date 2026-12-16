@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' as http_testing;
 import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
-/// 端脑任务（temporal lobe `TaskStore`）的客户端契约。
+/// 大脑任务（temporal lobe `TaskStore`）的客户端契约。
 ///
 /// 这里的形状是 `encephalon::lobes::task_store::Task` 的线上形状：
 /// - `status` / `priority` 是 serde 的**变体名**（PascalCase）；
@@ -183,7 +183,7 @@ void main() {
       expect(path, '/api/encephalon/tasks/task-1/update');
       expect(sent!['title'], '改过的标题');
       expect(sent!['priority'], 'urgent');
-      // ⚠️ **没给的字段不许出现** ⇒ ⇒ 端脑那边「只改给了的」才成立
+      // ⚠️ **没给的字段不许出现** ⇒ ⇒ 大脑那边「只改给了的」才成立
       // （发一个空字段 ⇒ 服务端会当成「改成空」⇒ ⇒ 静默改错）。
       expect(sent!.containsKey('status'), isFalse);
       expect(sent!.containsKey('due_time'), isFalse);
@@ -208,7 +208,7 @@ void main() {
       expect(path, '/api/encephalon/tasks/task-1');
     });
 
-    test('端脑读不到时抛的是 EncephalonException', () async {
+    test('大脑读不到时抛的是 EncephalonException', () async {
       final mock = http_testing.MockClient((request) async {
         return http.Response('boom', 500);
       });

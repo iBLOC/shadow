@@ -7,13 +7,13 @@ import 'package:shadow_mobile/providers/encephalon_provider.dart';
 import 'package:shadow_mobile/services/app_config_service.dart';
 import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
-/// 「端脑面归谁管」的单测 —— 所有权模型。
+/// 「大脑面归谁管」的单测 —— 所有权模型。
 ///
 /// ⚠️ 背景（2026-10-31 真机 + 代码审读）：
 ///
-/// 端脑面（`EncephalonClient`）的地址有**两个**竞争的主张：
+/// 大脑面（`EncephalonClient`）的地址有**两个**竞争的主张：
 ///
-/// - 内嵌大脑（手机上的那台，端脑面 = `127.0.0.1:<agentPort>`）；
+/// - 内嵌大脑（手机上的那台，大脑面 = `127.0.0.1:<agentPort>`）；
 /// - 用户配置（设置页「后端地址」里填的那个）。
 ///
 /// 以前是**各改各的**（内嵌大脑直接改 client，设置页也直接改 client，
@@ -29,7 +29,7 @@ import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 ///
 /// ⇒ 现在的模型是**同一时刻只有一个主人**：
 ///
-/// | 内嵌大脑 | 端脑面（client）归谁 | 记忆面（state）归谁 |
+/// | 内嵌大脑 | 大脑面（client）归谁 | 记忆面（state）归谁 |
 /// |---|---|---|
 /// | 在跑 | 内嵌大脑 | 配置 |
 /// | 没跑 | 配置 | 配置 |
@@ -76,7 +76,7 @@ void main() {
     return container;
   }
 
-  test('没人接管时：改配置 ⇒ 端脑面（client）跟着走', () async {
+  test('没人接管时：改配置 ⇒ 大脑面（client）跟着走', () async {
     await storeEndpoint(baseUrl: 'http://192.168.1.50:60080');
     final container = newContainer();
 
@@ -90,7 +90,7 @@ void main() {
     expect(container.read(encephalonClientProvider).adminToken, 'tok-xyz');
   });
 
-  test('内嵌大脑接管期间：改配置 **不动** 端脑面（聊天面不被拽走）', () async {
+  test('内嵌大脑接管期间：改配置 **不动** 大脑面（聊天面不被拽走）', () async {
     await storeEndpoint(baseUrl: 'http://192.168.1.50:60080');
     final container = newContainer();
 
@@ -104,7 +104,7 @@ void main() {
     // 用户改配置（把远端换成另一台）。
     notifier.setConfiguredEndpoint('http://10.0.0.9:60080', 'tok-xyz');
 
-    // ⇒ 端脑面**不动**：它归内嵌大脑管（改了就会被拽走 ⇒ 聊天 401）。
+    // ⇒ 大脑面**不动**：它归内嵌大脑管（改了就会被拽走 ⇒ 聊天 401）。
     expect(container.read(encephalonClientProvider).baseUrl,
         'http://127.0.0.1:43210');
     expect(container.read(encephalonClientProvider).adminToken,
@@ -114,7 +114,7 @@ void main() {
         'http://10.0.0.9:60080');
   });
 
-  test('内嵌大脑放手后：端脑面回到 **配置里那个**，不是默认地址', () async {
+  test('内嵌大脑放手后：大脑面回到 **配置里那个**，不是默认地址', () async {
     await storeEndpoint(
       baseUrl: 'http://192.168.1.50:60080',
       adminToken: 'external-token',
@@ -135,14 +135,14 @@ void main() {
     // ⚠️ 不是 `EncephalonClient.defaultBaseUrl`（= 没配过的默认值）。
     expect(container.read(encephalonClientProvider).baseUrl,
         'http://192.168.1.50:60080');
-    // admin token 也回到**外部那把**（内嵌那把只对内嵌端脑有效）。
+    // admin token 也回到**外部那把**（内嵌那把只对内嵌大脑有效）。
     expect(container.read(encephalonClientProvider).adminToken,
         'external-token');
-    // 影子锁是内嵌端脑的 ⇒ 放手后清掉（外部端脑的影子锁移动端没配过）。
+    // 影子锁是内嵌大脑的 ⇒ 放手后清掉（外部大脑的影子锁移动端没配过）。
     expect(container.read(encephalonClientProvider).apiKey, isNull);
   });
 
-  test('放手后再改配置 ⇒ 端脑面继续跟着走（没有「幽灵主人」）', () async {
+  test('放手后再改配置 ⇒ 大脑面继续跟着走（没有「幽灵主人」）', () async {
     await storeEndpoint(baseUrl: 'http://192.168.1.50:60080');
     final container = newContainer();
 

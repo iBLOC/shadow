@@ -7,7 +7,7 @@ import 'package:shadow_mobile/services/a2ui/a2ui_agent_service.dart';
 
 import '../support/a2ui_fixture.dart';
 
-/// **端到端回放测试**：端脑吐出的**真实 SSE 字节** ⇒ 真的 A2UI 客户端能解出界面。
+/// **端到端回放测试**：大脑吐出的**真实 SSE 字节** ⇒ 真的 A2UI 客户端能解出界面。
 ///
 /// ## 它补的是哪个洞
 ///
@@ -21,7 +21,7 @@ import '../support/a2ui_fixture.dart';
 /// 3. A2UI 载荷不在 `status.message.parts[].data` ⇒ **静默丢弃**
 ///
 /// ⇒ 光在**服务端**断言 JSON 结构，证明不了客户端真的收得到。
-/// 这个测试起一个**真的本地 HTTP 服务**把端脑的原始 SSE 字节回放出去，
+/// 这个测试起一个**真的本地 HTTP 服务**把大脑的原始 SSE 字节回放出去，
 /// 让**真的** `A2uiAgentService`（→ 自己的传输层 → SSE 解析 →
 /// `MessageProcessor`）去连它 ⇒ 只要有一个字节不对，surface 就不会出现，
 /// 测试就红。
@@ -30,7 +30,7 @@ import '../support/a2ui_fixture.dart';
 ///
 /// `shadow/fixtures/a2ui/tasks_sse.txt` —— 跨端仓里的**共享 fixture**。
 void main() {
-  test('端脑的 SSE 字节 ⇒ 传输层与解析层都读得出来', () async {
+  test('大脑的 SSE 字节 ⇒ 传输层与解析层都读得出来', () async {
     // ⚠️ 测试框架默认把**所有** HTTP 请求打成 400
     // （`TestWidgetsFlutterBinding` 的 `_MockHttpOverrides`）⇒ 必须放开。
     HttpOverrides.global = null;
@@ -41,7 +41,7 @@ void main() {
     // 真的走一遍传输层（真 HTTP → 真 SSE 解析）。
     final events = await service.fetchSurfaceEvents('tasks');
 
-    // ⚠️ **逐字同形** —— 客户端拿到的那条事件与端脑发出来的那条**一模一样**
+    // ⚠️ **逐字同形** —— 客户端拿到的那条事件与大脑发出来的那条**一模一样**
     //    ⇒ ⇒ 两端吃的是同一批字节。
     expect(events, hasLength(a2uiFixtureEvents().length));
     expect(events.first, equals(a2uiFixtureEvents().first));
@@ -54,14 +54,14 @@ void main() {
       a2uiRenderableSurfaceIdsFromEvents(events),
       <String>['shadow.tasks'],
       reason: '「画得出来」只认「有 createSurface」这件事 ⇒ '
-          '端脑加了新组件也不会被误判成空',
+          '大脑加了新组件也不会被误判成空',
     );
   });
 
   test('合规的 v1.0 字节 ⇒ 真的 A2UI 客户端能解出 surface', () async {
     HttpOverrides.global = null;
 
-    // 一个只会说合规 v1.0 SSE 的假端脑。
+    // 一个只会说合规 v1.0 SSE 的假的大脑。
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
       request.response.headers.contentType = ContentType(
@@ -112,7 +112,7 @@ void main() {
     // ⚠️ **这一条钉住「不许静默」** —— 官方 SDK 的校验错误只走 `onError`
     //    这一个出口 ⇒ ⇒ 客户端**必须**把它变成界面上的失败
     //    （`a2ui_agent_service.dart` 的 `_reportFailure`）
-    //    ⇒ ⇒ 否则用户看到的是「已连接，但端脑这次没有给出界面」
+    //    ⇒ ⇒ 否则用户看到的是「已连接，但大脑这次没有给出界面」
     //    ⇒ ⇒ **失败长得像成功**。
     //
     // ⚠️ 载荷用的是**不合规的组件 id**（`task-0` 不是合法的 UAX #31

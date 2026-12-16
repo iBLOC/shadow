@@ -76,7 +76,7 @@ void main() {
     ]);
   }
 
-  group('端脑 tool_call → 客户端执行 → 结果随**下一次请求**带回去', () {
+  group('大脑 tool_call → 客户端执行 → 结果随**下一次请求**带回去', () {
     test('执行成功：卡片是 succeeded，结果随下一次请求带回去', () async {
       final executed = <Map<String, dynamic>>[];
       final brain = FakeAguiBrain(
@@ -110,7 +110,7 @@ void main() {
       // 本地真的执行了，参数是对的。
       expect(executed.single['color'], '#4F46E5');
 
-      // ⚠️ **结果随下一次请求带回去**（端脑那头据此续轮）。
+      // ⚠️ **结果随下一次请求带回去**（大脑那头据此续轮）。
       expect(brain.roundCount, 2);
       final Map<String, dynamic>? toolMessage = toolMessageOf(brain.requests.last);
       expect(toolMessage, isNotNull);
@@ -120,7 +120,7 @@ void main() {
       expect(toolMessage['error'], isNull);
     });
 
-    test('发消息时工具清单**整份带上去** —— 端脑才知道这台设备会什么', () async {
+    test('发消息时工具清单**整份带上去** —— 大脑才知道这台设备会什么', () async {
       final brain = FakeAguiBrain(
         rounds: <List<String>>[
           <String>[aguiText('你好'), aguiFinished()],
@@ -138,7 +138,7 @@ void main() {
       final Map<String, dynamic> request = brain.requests.single;
       final List<dynamic> tools = request['tools'] as List<dynamic>;
       expect(tools, hasLength(1));
-      // ⚠️ AG-UI 的工具是**扁平**形状（**不套 function**）—— 端脑自己再包一次。
+      // ⚠️ AG-UI 的工具是**扁平**形状（**不套 function**）—— 大脑自己再包一次。
       expect((tools.single as Map)['name'], 'set_theme');
       expect((tools.single as Map).containsKey('function'), isFalse);
       // 用户那句话在 messages 里。
@@ -249,7 +249,7 @@ void main() {
   Future<void> waitDone(Future<void> done) async {
     await done.timeout(
       const Duration(seconds: 10),
-      onTimeout: () => fail('这一轮在 10 秒内没结束 ⇒ ⇒ 端脑在等一个不会来的结果'),
+      onTimeout: () => fail('这一轮在 10 秒内没结束 ⇒ ⇒ 大脑在等一个不会来的结果'),
     );
   }
 
@@ -285,7 +285,7 @@ void main() {
       final Future<void> done = notifier.generateResponse('全删了');
       await waitForStatus(notifier, ToolCallStatus.awaitingApproval);
       expect(executed, isEmpty);
-      // 还没点头 ⇒ **还不该有第二次请求**（端脑在等结果）。
+      // 还没点头 ⇒ **还不该有第二次请求**（大脑在等结果）。
       expect(brain.roundCount, 1);
 
       await notifier.approveToolCall('c1');
@@ -298,7 +298,7 @@ void main() {
       expect(toolMessage['error'], isNull);
     });
 
-    test('用户拒绝 → 失败**并且**把拒绝带回去（不许让端脑干等）', () async {
+    test('用户拒绝 → 失败**并且**把拒绝带回去（不许让大脑干等）', () async {
       final brain = FakeAguiBrain(
         rounds: <List<String>>[
           <String>[

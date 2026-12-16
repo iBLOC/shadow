@@ -6,7 +6,7 @@ import 'package:http/testing.dart';
 import 'package:shadow_mobile/services/benchmark/device_benchmark.dart';
 import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
-/// **端脑档评估器**的判据（2026-12-06）。
+/// **大脑档评估器**的判据（2026-12-06）。
 ///
 /// ⚠️ **这些用例钉的是「不许假数字」那几条**：
 /// · 速度**只**来自引擎自报的 token 数（usage.completion_tokens）——
@@ -69,7 +69,7 @@ http.Response _json(String body, [int status = 200]) => http.Response.bytes(
     );
 
 void main() {
-  group('端脑档评估器', () {
+  group('大脑档评估器', () {
     test('盘上真有的模型才评：没下载的那一枚一个请求都不发', () async {
       final calls = <String>[];
       final client = MockClient((http.Request req) async {
@@ -122,7 +122,7 @@ void main() {
       expect(speed * elapsedMs / 1000.0, closeTo(1000, 50));
     });
 
-    test('端脑没报 token 数 ⇒ 这一档没有速度（留空，不是猜一个）', () async {
+    test('大脑没报 token 数 ⇒ 这一档没有速度（留空，不是猜一个）', () async {
       final client = MockClient((http.Request req) async {
         return _json(jsonEncode(_chatBody()), 200);
       });
@@ -141,7 +141,7 @@ void main() {
       expect(run.containsKey('decode_tok_per_s'), isFalse);
     });
 
-    test('跑失败照实：端脑的原话带出去，不许吞成笼统失败', () async {
+    test('跑失败照实：大脑的原话带出去，不许吞成笼统失败', () async {
       final client = MockClient((http.Request req) async {
         return _json(
           jsonEncode(<String, dynamic>{'error': 'no_engine_for_model'}),
@@ -212,7 +212,7 @@ void main() {
       expect(model['runs'], isA<List>());
     });
 
-    test('端脑没起来 ⇒ 说清「没起来」，不是「没有模型」', () async {
+    test('大脑没起来 ⇒ 说清「没起来」，不是「没有模型」', () async {
       final runner = DeviceBenchmarkRunner(
         httpClient:
             MockClient((http.Request req) async => _json('{}', 200)),

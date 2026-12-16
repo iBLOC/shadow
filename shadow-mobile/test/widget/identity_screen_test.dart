@@ -14,7 +14,7 @@ import 'test_helper.dart';
 /// 「当前是谁」这一页的行为测试。
 ///
 /// 钉的是**语义**：
-/// - 显示的是端脑报出来的身份（人 / 人格 / 设备）与**有效租户**；
+/// - 显示的是大脑报出来的身份（人 / 人格 / 设备）与**有效租户**；
 /// - **导出的码默认不显示** —— 它不该出现在用户还没点之前（截屏/录屏）；
 /// - 导不出的时候要**说话**，不能静默。
 ///
@@ -69,7 +69,7 @@ void main() {
       expect(find.text(l10n.identityImportAction), findsWidgets);
     });
 
-    testWidgets('显示端脑报出来的身份与有效租户', (WidgetTester tester) async {
+    testWidgets('显示大脑报出来的身份与有效租户', (WidgetTester tester) async {
       await pumpIdentity(tester);
 
       final container = ProviderScope.containerOf(

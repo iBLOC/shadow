@@ -10,7 +10,7 @@ import {
 } from '../support/encephalon-endpoint';
 
 /**
- * 端脑地址的**单一真源**尺子（2026-12-10 · 「大脑那张面改随机端口」那一刀）。
+ * 大脑地址的**单一真源**尺子（2026-12-10 · 「大脑那张面改随机端口」那一刀）。
  *
  * ## 它守的是什么（不是「风格」，是**失败长得像成功**）
  *
@@ -37,7 +37,7 @@ const SELF_REL = 'tests/lib/encephalonEndpointSource.test.ts';
 const DEFAULT_URL = 'http://127.0.0.1:60080';
 /** localhost 那一份（IPv6 坑：先解析成 ::1 ⇒ ⇒ 打到没人听的地址）。 */
 const LOCALHOST_URL = 'http://localhost:60080';
-/** 端脑地址的环境变量名。 */
+/** 大脑地址的环境变量名。 */
 const ENV_NAME = 'SHADOW_ENCEPHALON_URL';
 
 /**
@@ -103,7 +103,7 @@ function countOccurrences(haystack: string, needle: string): number {
   return n;
 }
 
-describe('端脑地址的单一真源（桌面测试族）', () => {
+describe('大脑地址的单一真源（桌面测试族）', () => {
   it('R1：读那个环境变量**不许内联回落一个写死的地址**（只许真源解析）', () => {
     const holders: string[] = [];
     for (const rel of otherSources()) {

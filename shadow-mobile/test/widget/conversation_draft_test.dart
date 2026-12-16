@@ -17,7 +17,7 @@ import 'package:shadow_mobile/tts_engine.dart';
 import '../unit/agui_fakes.dart';
 import 'test_helper.dart';
 
-/// 端脑会回的那份会话 JSON —— 逐字照抄 Rust 的 serde 形状
+/// 大脑会回的那份会话 JSON —— 逐字照抄 Rust 的 serde 形状
 /// （encephalon/src/api/shadow.rs 的 ConversationView：
 /// id / agent / created_at / updated_at / history）。
 Map<String, dynamic> serverConversation(String id, String agent) => {
@@ -35,7 +35,7 @@ class MockTtsEngine extends TtsEngine {
       const TtsSpeakResult.spoke();
 }
 
-/// 端脑那边收到的一切请求 —— 记下来，才能断言「客户端没在端脑造垃圾」。
+/// 大脑那边收到的一切请求 —— 记下来，才能断言「客户端没在大脑造垃圾」。
 class Encephalon {
   final List<http.Request> requests = <http.Request>[];
   int createCount = 0;
@@ -44,10 +44,10 @@ class Encephalon {
   String? streamPath;
 
   /// ⚠️ **AG-UI 那一路用的**同一个**运输层** —— 真 `AguiClient`／真 SSE
-  /// 解析／真协议归约**全在** ⇒ ⇒ 只有端脑那一面是假的。
+  /// 解析／真协议归约**全在** ⇒ ⇒ 只有大脑那一面是假的。
   ///
   /// ⚠️ **为什么必须是同一个** —— `EncephalonClient` 自己那些调用走它
-  /// 自己的 `http.Client`，AG-UI 那一路走**另一个** ⇒ ⇒ 不共用 ⇒ ⇒ 假端脑
+  /// 自己的 `http.Client`，AG-UI 那一路走**另一个** ⇒ ⇒ 不共用 ⇒ ⇒ 假的大脑
   /// **看不见** AG-UI 的请求 ⇒ ⇒ 失败长得像成功。
   late final MockClient transport = MockClient(handle);
 
@@ -69,7 +69,7 @@ class Encephalon {
       streamCount++;
       streamPath = path;
       // ⚠️ **AG-UI 的帧**（不是 legacy 的 delta）⇒ ⇒ 真 driver／真协议
-      // 归约**全在** ⇒ ⇒ 只有端脑那一面是假的。
+      // 归约**全在** ⇒ ⇒ 只有大脑那一面是假的。
       return http.Response(
         '${aguiText('好，换好了')}${aguiFinished()}',
         200,
@@ -107,27 +107,27 @@ class Encephalon {
 EncephalonClient liveClient(Encephalon encephalon) => EncephalonClient(
   baseUrl: 'http://127.0.0.1:60080',
   apiKey: 'shadow-key-abc',
-  // ⚠️ **与 AG-UI 那一路共用同一个运输层** ⇒ ⇒ 假端脑两边都看得见。
+  // ⚠️ **与 AG-UI 那一路共用同一个运输层** ⇒ ⇒ 假的大脑两边都看得见。
   client: encephalon.transport,
 );
 
 void main() {
   testSetup();
 
-  group('草稿会话：客户端不许在端脑造垃圾', () {
-    test('「新对话」⇒ 端脑那边**一个请求都没有**', () async {
+  group('草稿会话：客户端不许在大脑造垃圾', () {
+    test('「新对话」⇒ 大脑那边**一个请求都没有**', () async {
       final encephalon = Encephalon();
       final notifier = ChatNotifier(
         MockTtsEngine(),
         liveClient(encephalon),
-        // ⚠️ **AG-UI 那一路的运输层** ⇒ ⇒ 假端脑**看得见**那些请求。
+        // ⚠️ **AG-UI 那一路的运输层** ⇒ ⇒ 假的大脑**看得见**那些请求。
         aguiHttpClient: encephalon.transport,
       );
       addTearDown(notifier.dispose);
 
       await notifier.startNewConversation();
 
-      // ⚠️ 端脑**没有删会话的端点**（shadow.rs 的路由表里只有
+      // ⚠️ 大脑**没有删会话的端点**（shadow.rs 的路由表里只有
       // list / create / get / messages / messages:stream / tool-results /
       // import）⇒ ⇒ 每点一次「新对话」就多一条**永久留着、还删不掉**的
       // 空会话 ⇒ ⇒ 列表被自己的垃圾填满 ⇒ ⇒ 客户端不许制造它。
@@ -146,7 +146,7 @@ void main() {
       final notifier = ChatNotifier(
         MockTtsEngine(),
         liveClient(encephalon),
-        // ⚠️ **AG-UI 那一路的运输层** ⇒ ⇒ 假端脑**看得见**那些请求。
+        // ⚠️ **AG-UI 那一路的运输层** ⇒ ⇒ 假的大脑**看得见**那些请求。
         aguiHttpClient: encephalon.transport,
       );
       addTearDown(notifier.dispose);
@@ -171,7 +171,7 @@ void main() {
       final notifier = ChatNotifier(
         MockTtsEngine(),
         liveClient(encephalon),
-        // ⚠️ **AG-UI 那一路的运输层** ⇒ ⇒ 假端脑**看得见**那些请求。
+        // ⚠️ **AG-UI 那一路的运输层** ⇒ ⇒ 假的大脑**看得见**那些请求。
         aguiHttpClient: encephalon.transport,
       );
       addTearDown(notifier.dispose);
@@ -191,7 +191,7 @@ void main() {
   });
 
   group('列表页的「新对话」按钮', () {
-    testWidgets('点「新对话」⇒ 端脑那边**什么都没多**', (tester) async {
+    testWidgets('点「新对话」⇒ 大脑那边**什么都没多**', (tester) async {
       final encephalon = Encephalon();
       final router = GoRouter(
         initialLocation: '/conversations',

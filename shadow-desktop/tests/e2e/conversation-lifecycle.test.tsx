@@ -265,7 +265,7 @@ describe('Conversation Lifecycle E2E', () => {
       expect(deleteBtns.length).toBe(1);
       if (deleteBtns[0]) {
         fireEvent.click(deleteBtns[0]);
-        // ⚠️ 删除现在**异步**（先问端脑、再动本地）⇒ ⇒ 得等它跑完。
+        // ⚠️ 删除现在**异步**（先问大脑、再动本地）⇒ ⇒ 得等它跑完。
         await waitFor(() =>
           expect(mockRemoveConversation).toHaveBeenCalledWith('conv-5')
         );

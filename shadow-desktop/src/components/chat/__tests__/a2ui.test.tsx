@@ -169,7 +169,7 @@ function fixtureComponentIds(): string[] {
 }
 
 describe('A2UI 协议 — 桌面端（官方 SDK）', () => {
-  it('把端脑的 SSE 字节切成 A2A 事件', () => {
+  it('把大脑的 SSE 字节切成 A2A 事件', () => {
     const decoder = new SseDecoder();
     const events = [...decoder.push(SSE_FIXTURE), ...decoder.flush()];
     expect(events).toHaveLength(1);
@@ -185,7 +185,7 @@ describe('A2UI 协议 — 桌面端（官方 SDK）', () => {
     expect(section.components).toHaveLength(3);
   });
 
-  it('**端脑发的就是 @catalogId，客户端原样交给官方 SDK**（客户端不做协议翻译）', () => {
+  it('**大脑发的就是 @catalogId，客户端原样交给官方 SDK**（客户端不做协议翻译）', () => {
     // ⚠️ 官方 v1.0 的组件目录键是 `@catalogId`（**带 @**）⇒ 大脑发的就是它
     // ⇒ ⇒ 客户端**一个字都不改** ⇒ ⇒ 目录解析由官方 SDK 做。
     //
@@ -226,7 +226,7 @@ describe('A2UI 协议 — 桌面端（官方 SDK）', () => {
     }
   });
 
-  it('官方 SDK 把端脑的字节吃成一块面（**TaskCard 落在自建目录里**）', () => {
+  it('官方 SDK 把大脑的字节吃成一块面（**TaskCard 落在自建目录里**）', () => {
     const surface = buildSurfaceFromEvents([a2aEvent(tasksMessage())]);
     expect(surface).not.toBeNull();
     expect(surface?.id).toBe('shadow.tasks');
@@ -243,7 +243,7 @@ describe('A2UI 协议 — 桌面端（官方 SDK）', () => {
     expect(card?.properties.priority).toBe('high');
   });
 
-  it('**组件 id 带连字符 ⇒ 官方必须拒**（负控：桌面端不替端脑改）', () => {
+  it('**组件 id 带连字符 ⇒ 官方必须拒**（负控：桌面端不替大脑改）', () => {
     // ⚠️ v1.0 的组件 id 必须是合法 UAX #31 标识符 ⇒ 连字符不合法
     // ⇒ ⇒ 官方 SDK 把那条组件拒掉 ⇒ ⇒ **界面上没有东西可画**，
     // 而且**必须报出来**（不许静悄悄地什么都不画）。
@@ -421,7 +421,7 @@ describe('A2UI surface renderer — 桌面端', () => {
     expect(screen.getByText('Tasks (1)')).toBeInTheDocument();
   });
 
-  it('**端脑发来 cancelled / overdue ⇒ 界面照样画得出来**', async () => {
+  it('**大脑发来 cancelled / overdue ⇒ 界面照样画得出来**', async () => {
     // ⚠️ 枚举少一档 ⇒ 官方 SDK 按目录 schema **拒掉整条消息**
     // ⇒ ⇒ 界面「什么都没有」⇒ 失败长得像成功。
     for (const status of ['cancelled', 'overdue'] as const) {

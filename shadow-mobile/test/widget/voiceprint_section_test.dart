@@ -174,7 +174,7 @@ void main() {
         findsOneWidget);
   });
 
-  testWidgets('端脑原话照贴（不许把失败画成没匹配）', (tester) async {
+  testWidgets('大脑原话照贴（不许把失败画成没匹配）', (tester) async {
     final client = _FakeClient(
       error: const VoiceprintException(
         'neuron 没有 /v1/audio/speaker-embeddings 这条路由 ⇒ 这个产物没编声纹那一档',
@@ -192,7 +192,7 @@ void main() {
     expect(
       find.textContaining('这个产物没编声纹那一档'),
       findsOneWidget,
-      reason: '端脑原话要原样到界面',
+      reason: '大脑原话要原样到界面',
     );
     expect(find.text('没匹配上 —— 这个声音可能还没登记过'), findsNothing);
   });

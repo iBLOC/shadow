@@ -7,12 +7,12 @@ import { resolve } from 'node:path';
  *
  * ## 为什么要有这一把
  *
- * 2026-11-09 真机实测：desktop-e2e 的「Run Playwright E2E against the 端脑 server」
+ * 2026-11-09 真机实测：desktop-e2e 的「Run Playwright E2E against the 大脑 server」
  * 那一格**第一次跑绿**（run 42591908404，日志逐字 `31 passed`）⇒ ⇒ 但逐行读那
  * 几份 CI 跑的 spec 时发现：**绿里面藏着好几个「失败被原谅」的洞** ——
  *
  *   ❶ `if (sendRes.ok()) { …断言… } else { 只断言「错误体非空」 }`
- *      ⇒ ⇒ 端脑 502 时这条测试**照样绿**；
+ *      ⇒ ⇒ 大脑 502 时这条测试**照样绿**；
  *   ❷ `if (sendRes.ok()) { … }`（**没有 else**）
  *      ⇒ ⇒ 502 时**整条测试零断言通过** —— 连「失败」都没有，只有一个空壳；
  *   ❸ `expect([200, 502]).toContain(sendStatus)`
@@ -20,10 +20,10 @@ import { resolve } from 'node:path';
  *   ❹ `if (await X.isVisible()) { …断言… }`
  *      ⇒ ⇒ 元素不在 ⇒ 整条零断言通过（"什么都没发生"被记成"通过"）；
  *   ❺ `test.skip(!await isEncephalonReachable(), …)`
- *      ⇒ ⇒ 端脑没起来 ⇒ 整条被**跳过** ⇒ ⇒ Playwright 的退出码仍是 0
+ *      ⇒ ⇒ 大脑没起来 ⇒ 整条被**跳过** ⇒ ⇒ Playwright 的退出码仍是 0
  *      ⇒ ⇒ **跳过也算绿**（在 Playwright 这一侧）。
  *
- * ⇒ ⇒ 那一格的绿**当时**是真的（端脑确实答对了）⇒ ⇒ 但它**不能保证下次还是**
+ * ⇒ ⇒ 那一格的绿**当时**是真的（大脑确实答对了）⇒ ⇒ 但它**不能保证下次还是**
  * ⇒ ⇒ ⇒ 所以要把「不许宽容」钉成**形状**，而不是钉在「今天恰好绿了」。
  *
  * ## 这把尺子守什么
@@ -31,7 +31,7 @@ import { resolve } from 'node:path';
  * · R1 —— **每个 test 块至少一条 `expect(`**（不许「零断言测试」）；
  * · R2 —— 不许 `if (X.ok())` / `if (!X.ok()) break`（不许「失败被原谅」）；
  * · R3 —— 不许把 **502** 写进白名单（不许「失败是预期」）；
- * · R4 —— 不许 `test.skip(!await isEncephalonReachable(`（端脑不可达在 CI 上必须红）。
+ * · R4 —— 不许 `test.skip(!await isEncephalonReachable(`（大脑不可达在 CI 上必须红）。
  *
  * ⚠️ **尺子自己也要能被验** —— 每条规则都配了**孪生负控**（坏样本必须被抓）
  * 与**正控**（好样本必须不被抓）⇒ ⇒ 尺子不是恒绿。
@@ -65,7 +65,7 @@ const RULES: Rule[] = [
   },
   {
     id: 'R4',
-    label: '端脑不可达自己 skip（CI 上跳过也算绿）',
+    label: '大脑不可达自己 skip（CI 上跳过也算绿）',
     re: /test\.skip\(\s*!await\s+isEncephalonReachable\(/,
   },
 ];

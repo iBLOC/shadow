@@ -7,7 +7,7 @@
  */
 
 /** 判据族数（自检要印 N/N） */
-export const RULE_COUNT = 7;
+export const RULE_COUNT = 10;
 
 /**
  * Tailwind v4 **内建**的阴影刻度 —— 覆盖表必须把它**整个**盖住。
@@ -145,3 +145,71 @@ export const SCROLLBAR_CSS = 'shadow-desktop/src/styles/scrollbar.css';
 /** Tailwind 主题配置（阴影覆盖表在这里） */
 export const TAILWIND_CONFIG = 'shadow-desktop/tailwind.config.ts';
 
+
+/**
+ * **浮层档阴影令牌**（2026-12-16）—— 菜单/下拉/对话框那一档。
+ *
+ * ⚠️ **为什么要有第四档**（真机原生窗口实测，2026-12-16）：
+ *   astryx 的 Popover 表面读 `var(--shadow-low)`，而 --shadow-low 的别名指向
+ *   `--shadow-elevation-sm`（一档 2px 虚线）⇒ ⇒ 真机实测菜单面的 computed
+ *   box-shadow = `rgba(0,0,0,0.28) 0px 1px 2px 0px`
+ *   ⇒ ⇒ 暗色下落在 rgb(10,10,11) 的页面上 ＝ **肉眼零分层**（菜单像贴纸）。
+ *   ⇒ ⇒ 而 astryx 原生那档是**两层**（0 1px 1px ＋ 0 2px 8px）、暗色还带一道
+ *   `inset 0 0 0 1px oklch(1 0 0 / 8%)` 内描边 ⇒ ⇒ 别名把这两样都抹掉了。
+ * ⇒ ⇒ 所以浮层表面要**显式**走「浮层档」：lg 的投影 ＋ 一道 1px 内描边。
+ */
+export const OVERLAY_SHADOW_TOKEN = '--shadow-overlay';
+
+/** 浮层档必须**由 elevation 令牌算出来**（不许自己写一套数值） */
+export const OVERLAY_SHADOW_COMPOSED_FROM = 'var(--shadow-elevation-lg)';
+
+/** 生成的 token 落地文件 */
+export const TOKENS_CSS = 'shadow-desktop/src/styles/tokens.css';
+
+/** 桌面端样式入口（astryx 浮层表面的阴影覆盖写在这里） */
+export const INDEX_CSS = 'shadow-desktop/src/index.css';
+
+/** astryx 画出来那层浮层表面的规范类名（astryx 自己文档：Canonical broad target） */
+export const ASTRYX_POPOVER_CLASS = 'astryx-popover';
+
+/**
+ * **浮层内容层的类名锚点** —— 每一项给一个「能认出内容层那串类名」的标记。
+ * ⚠️ 用途：内容层**不许带裸 `border` 类** —— 裸 `border` 只给宽度不给颜色，
+ *   颜色回退到 `currentcolor` ⇒ ⇒ 暗色下就是一道近白描边（真机实测
+ *   `border: 1px solid rgb(250,250,250)`）⇒ ⇒ 靠本仓 `@layer base` 的
+ *   `border-color` 兜底**兜不住**：astryx 的 reset 层排在我们那层**上面**。
+ */
+export const OVERLAY_CONTENT_ANCHORS = [
+  {
+    rel: 'shadow-desktop/src/components/ui/select.tsx',
+    marker: 'max-h-[--radix-select-content-available-height]',
+  },
+  {
+    rel: 'shadow-desktop/src/components/ui/dialog.tsx',
+    marker: 'fixed left-[50%] top-[50%]',
+  },
+  {
+    rel: 'shadow-desktop/src/components/ui/alert-dialog.tsx',
+    marker: 'fixed left-[50%] top-[50%]',
+  },
+  {
+    rel: 'shadow-desktop/src/components/ui/dropdown-menu.tsx',
+    marker: 'min-w-[8rem] rounded-md',
+  },
+  {
+    rel: 'shadow-desktop/src/components/ui/context-menu.tsx',
+    marker: 'min-w-[8rem] rounded-md',
+  },
+];
+
+/**
+ * **标准属性必须被 @supports 隔开**（2026-12-16 真机实测）。
+ *
+ * ⚠️ Chromium（WebView2 ＝ Chromium 148）的规则：**元素上一旦写了
+ *   `scrollbar-width` / `scrollbar-color`，`::-webkit-scrollbar*` 整族被忽略**
+ *   （对照实验：只写 `::-webkit-scrollbar{width:20px}` 的元素，实测槽位仍 10px）
+ * ⇒ ⇒ 于是宽度/圆角/hover 这三件**只有伪元素做得到**的东西在真正出货的
+ *   引擎里全是死代码 ⇒ ⇒ 这就是「滚动条一直没做对」的真因。
+ * ⇒ ⇒ 所以标准属性必须写在「不认伪元素的引擎」那一支里。
+ */
+export const SCROLLBAR_STANDARD_GUARD = '@supports not selector(::-webkit-scrollbar)';

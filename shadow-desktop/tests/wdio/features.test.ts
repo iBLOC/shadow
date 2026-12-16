@@ -5,11 +5,11 @@ import { brainGet } from '../support/brain-api';
  * 这一族原来**每一条**断言都是恒真的（2026-11-09 真机实测）：
  *   · `expect(url).toBeTruthy()` ⇒ ⇒ URL 永远非空；
  *   · `expect(text).toBeTruthy()` ⇒ ⇒ **任何渲染出来的页面都有文字** —— 包括
- *     「404 Not Found」「Unauthorized」那种 ⇒ ⇒ **端脑整个坏了它照样绿**。
+ *     「404 Not Found」「Unauthorized」那种 ⇒ ⇒ **大脑整个坏了它照样绿**。
  * ⇒ ⇒ 现在每条断言都指向它宣称的那件事：
  *   · **页面**用例 ⇒ ⇒ 路由对得上 ＋ **应用真的挂上了**（`#root` 有内容）；
- *   · **端脑**用例 ⇒ ⇒ **状态码**（带读门钥匙）＋ 回包里的**具体字段**。
- * ⇒ ⇒ 期望值取自**真端脑实测**（2026-11-09，`/api/encephalon/*` 实测回包）。
+ *   · **大脑**用例 ⇒ ⇒ **状态码**（带读门钥匙）＋ 回包里的**具体字段**。
+ * ⇒ ⇒ 期望值取自**真的大脑实测**（2026-11-09，`/api/encephalon/*` 实测回包）。
  */
 
 /** 允许出现的路由（没引导完时会被送到 setup / onboarding）。 */
@@ -33,7 +33,7 @@ describe('Shadow Desktop - 供应商管理', () => {
     expect((await root.getText()).trim().length).toBeGreaterThan(0);
   });
 
-  it('应该检查端脑 API 供应商列表', async () => {
+  it('应该检查大脑 API 供应商列表', async () => {
     const res = await brainGet('/models/providers');
     expect(res.status).toBe(200);
     expect(res.body).toContain('provider_type');
@@ -136,7 +136,7 @@ describe('Shadow Desktop - 记忆功能', () => {
   it('应该获取记忆列表', async () => {
     // ⚠️ 真机实测（2026-11-09）：这个端点**当前**回 200 ＋ 一段**存储错误文本**
     //   （lance 的 tenant_id schema 不匹配）⇒ ⇒ 这里只断言**状态码**
-    //   ⇒ ⇒ 端脑哪天把它删了（404）或门没开（401）⇒ ⇒ 才红。
+    //   ⇒ ⇒ 大脑哪天把它删了（404）或门没开（401）⇒ ⇒ 才红。
     const res = await brainGet('/hippocampus/api/memory');
     expect(res.status).toBe(200);
   });
@@ -193,8 +193,8 @@ describe('Shadow Desktop - 智能体调度 (prefrontal)', () => {
 
   it('lobe 重新配置这条路由在（只接 POST）', async () => {
     // ⚠️ 真机实测（2026-11-09）：GET 这条路由回 **405** ⇒ ⇒ 路由在、只接 POST
-    //   ⇒ ⇒ 断言「路由在」（405/200，而不是 404）⇒ ⇒ 端脑哪天删了它 ⇒ ⇒ 才红。
-    //   ⚠️ **没有**真的去 POST：那条请求会改端脑的 lobe 配置（副作用），
+    //   ⇒ ⇒ 断言「路由在」（405/200，而不是 404）⇒ ⇒ 大脑哪天删了它 ⇒ ⇒ 才红。
+    //   ⚠️ **没有**真的去 POST：那条请求会改大脑的 lobe 配置（副作用），
     //   ⇒ ⇒ 这一族**只证明路由在**，不证明「重新配置能成功」。
     const res = await brainGet('/api/encephalon/lobes/reconfigure/temporal');
     expect([200, 405]).toContain(res.status);

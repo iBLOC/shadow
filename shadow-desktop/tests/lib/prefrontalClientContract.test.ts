@@ -194,7 +194,7 @@ describe('PrefrontalClient contract tests', () => {
   describe('agents and tasks', () => {
     /**
      * ⚠️ **旧方言不许回来** —— `/api/agents` 这一面今天**不存在**
-     * （端脑的 agent 列表在 `GET /shadow/v1/agents`，已登记在
+     * （大脑的 agent 列表在 `GET /shadow/v1/agents`，已登记在
      * `scripts/client-endpoint-map.txt`）⇒ ⇒ 客户端上**不许**再有
      * `listAgents` / `getAgent` ⇒ ⇒ 这条把它们钉住。
      */
@@ -242,7 +242,7 @@ describe('PrefrontalClient contract tests', () => {
     // 记忆的读写**不再**走 PrefrontalClient —— 它打的是
     // `/api/memory/search`，而海马体没有这个端点（搜索是 `POST
     // /api/search`）。记忆统一走 `src/lib/hippocampusClient.ts`
-    // （端脑的 `/hippocampus/api/*`）。
+    // （大脑的 `/hippocampus/api/*`）。
 
     it('listConversations sends GET /api/conversations', async () => {
       mockFetch.mockResolvedValue(okJson([{ id: 'conv-1' }]));

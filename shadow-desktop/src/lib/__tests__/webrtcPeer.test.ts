@@ -118,7 +118,7 @@ function makePeer(opts: { sessionId?: string; modality?: 'text' | 'voice' | 'vid
 }
 
 describe('WebRtcPeer —— 标准 WebRTC 客户端', () => {
-  it('信令地址用端脑的**真实路由**（不是 /api/sessions/{id}/ws）', () => {
+  it('信令地址用大脑的**真实路由**（不是 /api/sessions/{id}/ws）', () => {
     expect(signalingUrl('http://127.0.0.1:9100', 'abc', 'voice')).toBe(
       'ws://127.0.0.1:9100/api/webrtc/voice/sessions/abc/ws',
     );
@@ -130,7 +130,7 @@ describe('WebRtcPeer —— 标准 WebRTC 客户端', () => {
     expect(a).toBe(b);
   });
 
-  it('发出去的 offer 帧与端脑的 `SignalingMessage::Offer` **逐字对齐**', async () => {
+  it('发出去的 offer 帧与大脑的 `SignalingMessage::Offer` **逐字对齐**', async () => {
     const { peer, pc, socket } = makePeer();
     const started = peer.start();
     pc.completeGathering();
@@ -175,7 +175,7 @@ describe('WebRtcPeer —— 标准 WebRTC 客户端', () => {
     expect(pc.remoteDescription?.type).toBe('answer');
   });
 
-  it('端脑的 `connected` 帧**不等于**媒体连上（状态仍 connecting）', async () => {
+  it('大脑的 `connected` 帧**不等于**媒体连上（状态仍 connecting）', async () => {
     const { peer, pc, socket, states } = makePeer();
     const started = peer.start();
     pc.completeGathering();
@@ -186,7 +186,7 @@ describe('WebRtcPeer —— 标准 WebRTC 客户端', () => {
     expect(states).not.toContain('connected');
   });
 
-  it('端脑报错 ⇒ 状态 error ＋ **原话冒出来**', async () => {
+  it('大脑报错 ⇒ 状态 error ＋ **原话冒出来**', async () => {
     const { peer, pc, socket, states } = makePeer();
     const started = peer.start();
     pc.completeGathering();

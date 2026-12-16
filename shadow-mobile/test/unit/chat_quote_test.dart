@@ -10,11 +10,11 @@ import 'agui_fakes.dart';
 /// ## 这一刀要钉住的是哪几格
 ///
 /// ❶ **纯函数层**：引文压成一行、截断、拼出来的话**引文在前**。
-/// ❷ **承重那一格（真的到了端脑）**：AG-UI 那一路**只发当轮那一条 user
+/// ❷ **承重那一格（真的到了大脑）**：AG-UI 那一路**只发当轮那一条 user
 ///    消息** ⇒ ⇒ 引用若只活在界面上 ⇒ ⇒ 模型**压根不知道** ⇒ ⇒
 ///    「界面上看着像引用了，其实没引用」—— **失败长得像成功**。
 ///    ⇒ ⇒ 这一层用**真 driver ＋ 假运输层**（[FakeAguiBrain]）⇒ ⇒ 断言
-///    端脑**真的收到**了被引的那句。
+///    大脑**真的收到**了被引的那句。
 /// ❸ **界面上那条气泡与发出去的那句是同一个字符串** ⇒ ⇒ 不会分叉。
 /// ❹ **引用用完即清** ⇒ ⇒ 下一句普通发言不会带着它。
 /// ❺ **重发旧消息不拼引用** ⇒ ⇒ 「重发原文」就是原文。
@@ -62,7 +62,7 @@ void main() {
     });
   });
 
-  group('那一格真的到了端脑（承重）', () {
+  group('那一格真的到了大脑（承重）', () {
     late FakeAguiBrain brain;
     late ProviderContainer container;
 
@@ -85,7 +85,7 @@ void main() {
       addTearDown(container.dispose);
     });
 
-    test('引用 ⇒ ⇒ 端脑收到的那一句里**含被引的那句**', () async {
+    test('引用 ⇒ ⇒ 大脑收到的那一句里**含被引的那句**', () async {
       final notifier = container.read(chatProvider.notifier);
       await notifier.generateResponse('第一句');
       notifier.quoteMessage(0);

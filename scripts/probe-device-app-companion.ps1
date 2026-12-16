@@ -135,7 +135,7 @@ if (-not ($raw | Where-Object { $_ -match '自测已受理' })) {
 } else { Ok '宿主收到了回执' }
 
 Write-Host ''
-Write-Host '=== ❸ 端脑面 ＋ 开麦 ===' -ForegroundColor Cyan
+Write-Host '=== ❸ 大脑面 ＋ 开麦 ===' -ForegroundColor Cyan
 $pm = $raw | Where-Object { $_ -match '脑面 port=(\d+)' } | Select-Object -Last 1
 if (-not $pm) { Bad '自测没报脑面端口 ⇒ ⇒ 红' }
 else {

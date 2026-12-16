@@ -138,7 +138,7 @@ void main() {
         }
         expect(captured.method, 'POST');
         expect(captured.url.path, '/api/encephalon/neuron/admin/model');
-        // ⚠️ **camelCase**（端脑 serde rename_all）⇒ ⇒ snake_case 会被
+        // ⚠️ **camelCase**（大脑 serde rename_all）⇒ ⇒ snake_case 会被
         // ⇒ ⇒ 400「missing field modelId」挡掉 ⇒ ⇒ **那一格探不成**。
         final body = jsonDecode(captured.body) as Map<String, dynamic>;
         expect(body['capability'], 'asr');
@@ -180,7 +180,7 @@ void main() {
 
     // 服务端（encephalon flow/api/drafts.rs）回的是**裸 JSON 数组**，元素是
     // DraftFlow = { flow, provenance }（嵌套）。旧实现用 `_get`（假定对象体）
-    // 对数组 cast 直接抛 ⇒ 端脑流程页整个进 error 态 —— 这三条钉住三种形状。
+    // 对数组 cast 直接抛 ⇒ 大脑流程页整个进 error 态 —— 这三条钉住三种形状。
     group('listDrafts()', () {
       Future<List<FlowDefinition>> draftsOf(Object body) async {
         final c = EncephalonClient(
@@ -271,7 +271,7 @@ void main() {
       expect(identity.personas.first.role, 'owner');
     });
 
-    // 导入账号：端脑立刻换身份 ⇒ 答回来的就是新身份。
+    // 导入账号：大脑立刻换身份 ⇒ 答回来的就是新身份。
     test('importAccount() posts the code and returns the new identity', () async {
       final identity = await client.importAccount('the-account-key');
       expect(identity.identified, isTrue);
@@ -521,7 +521,7 @@ void main() {
           listCalled = true;
           return http.Response(jsonEncode([]), 200);
         }
-        // ⚠️ **存在性校验**（2026-11-24 新增）：端脑对**已删除的 flow** 回
+        // ⚠️ **存在性校验**（2026-11-24 新增）：大脑对**已删除的 flow** 回
         //   200 + completed + outputs=null ⇒ ⇒ 客户端必须**自己**先确认它还在。
         if (request.url.path == '/api/flows/12345678-1234-1234-1234-123456789abc' &&
             request.method == 'GET') {
@@ -571,9 +571,9 @@ void main() {
     });
 
     test('runFlow with an id that NO LONGER EXISTS throws and never POSTs', () async {
-      // ⚠️ 端脑（线上 .so）对**已删除的 flow** 回 **200 + completed + outputs=null**
+      // ⚠️ 大脑（线上 .so）对**已删除的 flow** 回 **200 + completed + outputs=null**
       //   ⇒ ⇒ 客户端若不先确认它还在 ⇒ ⇒ **没有异常可抛** ⇒ ⇒ 界面**静默无反应**
-      //   （点了没反应、端脑零痕迹）⇒ ⇒ 那比「假成功」更坏。
+      //   （点了没反应、大脑零痕迹）⇒ ⇒ 那比「假成功」更坏。
       var runCalled = false;
       final mockClient = http_testing.MockClient((request) async {
         if (request.method == 'POST') runCalled = true;
@@ -593,7 +593,7 @@ void main() {
 
     test('存在性校验遇到 500 ⇒ 不许谎报成「flow 不存在」', () async {
       // ⚠️ **只有 404 才说明「这条 flow 没了」** ⇒ ⇒ 网络断了／401／500 都是
-      //   **别的事**（端脑崩了／门没开）⇒ ⇒ 原样抛出去 ⇒ ⇒ **不许**谎报成
+      //   **别的事**（大脑崩了／门没开）⇒ ⇒ 原样抛出去 ⇒ ⇒ **不许**谎报成
       //   「flow 不存在」—— 谎报会把真因盖掉 ⇒ ⇒ 用户会去删一条**还在**的 flow
       //   ⇒ ⇒ 那还是「失败长得像成功」的另一副面孔。
       var runCalled = false;
@@ -620,7 +620,7 @@ void main() {
         () async {
       // ⚠️ **2026-11-24 真机实测的那副面孔**（点 A 跑 B）：
       //   旧实现带 `orElse: () => flows.first` ⇒ ⇒ 列表**非空**但没有同名时
-      //   **静默跑列表第一条** ⇒ ⇒ 用户点 A、端脑跑 B，而界面显示
+      //   **静默跑列表第一条** ⇒ ⇒ 用户点 A、大脑跑 B，而界面显示
       //   「运行完成」、零提示、零错误 ⇒ ⇒ **失败长得像成功**。
       // ⇒ ⇒ 这里必须：**抛**，而且**绝不许**发 POST /run。
       // ⚠️ 注意：既有那条判据用的是**空列表** ⇒ ⇒ 那是「服务端没有 flow」，
@@ -843,7 +843,7 @@ void main() {
       addTearDown(c.dispose);
 
       c.setReadinessGate(() async {
-        // 模拟「等大脑起来」：门里把地址换成嵌入式大脑的端脑面。
+        // 模拟「等大脑起来」：门里把地址换成嵌入式大脑的大脑面。
         await Future<void>.delayed(const Duration(milliseconds: 20));
         c.setBaseUrl('http://127.0.0.1:41235');
       });
@@ -854,7 +854,7 @@ void main() {
       expect(
         seen.single.toString(),
         startsWith('http://127.0.0.1:41235'),
-        reason: '门开完之后拼的地址必须是门之后的那个端脑面',
+        reason: '门开完之后拼的地址必须是门之后的那个大脑面',
       );
     });
 
@@ -995,7 +995,7 @@ void main() {
     });
   });
 
-  // ⚠️ 归档 / 取回 / 删除 —— 端脑 2026-11-02 新增的三个端点。
+  // ⚠️ 归档 / 取回 / 删除 —— 大脑 2026-11-02 新增的三个端点。
   // 判据源：`encephalon/src/api/shadow.rs` 的路由 +
   // `encephalon/src/api/door_policy.txt`（写门 = admin token）。
   group('conversation archive / delete', () {

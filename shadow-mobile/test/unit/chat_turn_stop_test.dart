@@ -26,15 +26,15 @@ void main() {
   ChatNotifier notifierWith(FakeAguiBrain brain) {
     return ChatNotifier(
       MockTts(),
-      // ⚠️ **同一个假端脑** ⇒ ⇒ 「取消」那一跳（`ag-ui:cancel`）也走它
-      // ⇒ ⇒ 那一格才量得到「端脑真的被叫停了」。
+      // ⚠️ **同一个假的大脑** ⇒ ⇒ 「取消」那一跳（`ag-ui:cancel`）也走它
+      // ⇒ ⇒ 那一格才量得到「大脑真的被叫停了」。
       ToolMockClient(client: brain),
       aguiHttpClient: brain,
     );
   }
 
   group('停止：那一轮真的停了', () {
-    test('⚠️ 停止 ⇒ ⇒ 端脑的取消端点被调了 ＋ 那一发真的断了 ＋ 灯灭了', () async {
+    test('⚠️ 停止 ⇒ ⇒ 大脑的取消端点被调了 ＋ 那一发真的断了 ＋ 灯灭了', () async {
       // ⚠️ `holdOpen` ⇒ ⇒ 这一轮**一直开着** ⇒ ⇒ 「正在飞」那一格成立
       // ⇒ ⇒ 否则这一轮秒完 ⇒ ⇒ 「停止」根本没机会按。
       final FakeAguiBrain brain = FakeAguiBrain(
@@ -56,7 +56,7 @@ void main() {
       expect(
         brain.cancelCalls,
         1,
-        reason: '停止 ⇒ ⇒ 必须叫端脑取消（它要落库）',
+        reason: '停止 ⇒ ⇒ 必须叫大脑取消（它要落库）',
       );
       expect(
         brain.streamCancelled,

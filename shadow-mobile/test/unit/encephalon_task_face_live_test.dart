@@ -4,14 +4,14 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
-/// **真运行级** —— 移动端端脑**任务面**：真客户端（移动端那份）＋ 真端脑进程 ＋ 真 HTTP。
+/// **真运行级** —— 移动端大脑**任务面**：真客户端（移动端那份）＋ 真的大脑进程 ＋ 真 HTTP。
 ///
 /// 为什么要这一份：此前任务面的真跑读数只有**桌面端**那份客户端 ⇒ ⇒ 移动端那份客户端
 /// （encephalon_client.dart）的**请求体形状**（due_time / task_id / update / delete）
-/// **从来没被真端脑验过** ⇒ ⇒ 组件级 mock 全绿也照样可能真打过去 4xx。
+/// **从来没被真的大脑验过** ⇒ ⇒ 组件级 mock 全绿也照样可能真打过去 4xx。
 ///
 /// 怎么跑（PowerShell）：
-///   1. 起一个**独立**端脑（端口别跟桌面端那个 60080 撞）：
+///   1. 起一个**独立**大脑（端口别跟桌面端那个 60080 撞）：
 ///      C:/Projects/iBLOC/encephalon/target/debug/encephalon-server.exe --port 60180 --bind 127.0.0.1
 ///   2. 设环境变量后跑这一份：
 ///      SHADOW_LIVE_ENCEPHALON=1
@@ -20,13 +20,13 @@ import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 ///      SHADOW_LIVE_TASKS_FILE=C:/Projects/iBLOC/shadow/.local/live-tasks.json
 ///      flutter test test/unit/encephalon_task_face_live_test.dart
 ///
-/// ⚠️ **它默认是跳过的**（SHADOW_LIVE_ENCEPHALON 不等于 1 就整份跳过）⇒ ⇒ CI 里没有端脑
+/// ⚠️ **它默认是跳过的**（SHADOW_LIVE_ENCEPHALON 不等于 1 就整份跳过）⇒ ⇒ CI 里没有大脑
 /// 也不会红 ⇒ ⇒ 但它也**不假装绿**（跳过就是跳过，不是通过）。
 void main() {
   final live = Platform.environment['SHADOW_LIVE_ENCEPHALON'] == '1';
   final adminToken = Platform.environment['SHADOW_LIVE_ADMIN_TOKEN'] ?? '';
   final shadowKey = Platform.environment['SHADOW_LIVE_SHADOW_KEY'] ?? '';
-  /// ⚠️ **必须显式给出** —— 本机 60080 上坐着**另一张真的端脑面**
+  /// ⚠️ **必须显式给出** —— 本机 60080 上坐着**另一张真的大脑面**
   /// ⇒ ⇒ 蒙一个端口 = 把任务写进**别人的大脑** ⇒ ⇒ 如实失败，别猜。
   ///
   /// ⚠️ 而且桌面端那张面本身也改成**随机端口**了（端口运行时才知道，
@@ -37,8 +37,8 @@ void main() {
     // ⚠️ **没给地址 ⇒ ⇒ 如实失败**（不许蒙一个口）—— 与桌面对齐。
     if (live && baseUrl.isEmpty) {
       throw StateError(
-        'SHADOW_LIVE_ENCEPHALON_URL 没设 ⇒ ⇒ 不知道真端脑在哪个口 '
-        '（端脑面的端口运行时才知道 ⇒ ⇒ 蒙端口 = 写进别人的大脑）',
+        'SHADOW_LIVE_ENCEPHALON_URL 没设 ⇒ ⇒ 不知道真的大脑在哪个口 '
+        '（大脑面的端口运行时才知道 ⇒ ⇒ 蒙端口 = 写进别人的大脑）',
       );
     }
   });
@@ -73,17 +73,17 @@ void main() {
         ),
       ),
     );
-  }, skip: live ? false : '没有真端脑 ⇒ 跳过（不是通过）');
+  }, skip: live ? false : '没有真的大脑 ⇒ 跳过（不是通过）');
 
   test('建任务：线上形状钉住（id/标题/状态/优先级）', () async {
     final task = await makeTask('形状');
-    expect(task.id, isNotEmpty, reason: '端脑没给任务号');
+    expect(task.id, isNotEmpty, reason: '大脑没给任务号');
     expect(task.title, startsWith('真跑-形状-'));
     expect(task.status, 'Pending');
     expect(task.priority, 'High', reason: '优先级是 serde 变体名（PascalCase）');
-  }, skip: live ? false : '没有真端脑 ⇒ 跳过（不是通过）');
+  }, skip: live ? false : '没有真的大脑 ⇒ 跳过（不是通过）');
 
-  test('截止时间：发出去的 due_time 真被端脑收下（不是被静默丢掉）', () async {
+  test('截止时间：发出去的 due_time 真被大脑收下（不是被静默丢掉）', () async {
     final due = DateTime.now().toUtc().add(const Duration(hours: 2));
     final task = await client.createTask(
       title: '真跑-截止-${DateTime.now().microsecondsSinceEpoch}',
@@ -94,9 +94,9 @@ void main() {
     expect(
       task.dueTime!.toUtc().difference(due).inSeconds.abs(),
       lessThan(5),
-      reason: '端脑把截止时间改成了别的东西',
+      reason: '大脑把截止时间改成了别的东西',
     );
-  }, skip: live ? false : '没有真端脑 ⇒ 跳过（不是通过）');
+  }, skip: live ? false : '没有真的大脑 ⇒ 跳过（不是通过）');
 
   test('读回：刚建的那条在列表里，字段一致', () async {
     final created = await makeTask('读回');
@@ -104,13 +104,13 @@ void main() {
     final hit = tasks.where((t) => t.id == created.id).toList();
     expect(hit.length, 1, reason: '刚建的任务在列表里不见了');
     expect(hit.first.title, created.title);
-  }, skip: live ? false : '没有真端脑 ⇒ 跳过（不是通过）');
+  }, skip: live ? false : '没有真的大脑 ⇒ 跳过（不是通过）');
 
-  test('确认：确认位真被端脑记下', () async {
+  test('确认：确认位真被大脑记下', () async {
     final created = await makeTask('确认');
     final confirmed = await client.confirmTask(created.id, confirmed: true);
-    expect(confirmed.confirmed, isTrue, reason: '端脑没记下这次确认');
-  }, skip: live ? false : '没有真端脑 ⇒ 跳过（不是通过）');
+    expect(confirmed.confirmed, isTrue, reason: '大脑没记下这次确认');
+  }, skip: live ? false : '没有真的大脑 ⇒ 跳过（不是通过）');
 
   test('改：标题真被改掉（改完读回来是新标题）', () async {
     final created = await makeTask('改');
@@ -120,14 +120,14 @@ void main() {
     final hit = tasks.where((t) => t.id == created.id).toList();
     expect(hit.length, 1);
     expect(hit.first.title, newTitle, reason: '改完读回来还是旧标题');
-  }, skip: live ? false : '没有真端脑 ⇒ 跳过（不是通过）');
+  }, skip: live ? false : '没有真的大脑 ⇒ 跳过（不是通过）');
 
   test('删：删完列表里就没有它了', () async {
     final created = await makeTask('删');
     await client.deleteTask(created.id);
     final tasks = await client.listTasks();
     expect(tasks.where((t) => t.id == created.id).isEmpty, isTrue);
-  }, skip: live ? false : '没有真端脑 ⇒ 跳过（不是通过）');
+  }, skip: live ? false : '没有真的大脑 ⇒ 跳过（不是通过）');
 
   test('落盘：任务库文件里真有这条任务，且是**完整**的 JSON', () async {
     final created = await makeTask('落盘');
@@ -151,5 +151,5 @@ void main() {
     final decoded = jsonDecode(raw);
     expect(decoded, isA<Map<String, dynamic>>());
     expect((decoded as Map<String, dynamic>)['tasks'], isA<List>());
-  }, skip: live ? false : '没有真端脑 ⇒ 跳过（不是通过）');
+  }, skip: live ? false : '没有真的大脑 ⇒ 跳过（不是通过）');
 }

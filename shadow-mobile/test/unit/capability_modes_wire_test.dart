@@ -5,16 +5,16 @@ import 'package:shadow_mobile/services/capabilities/capability.dart';
 import 'package:shadow_mobile/services/capabilities/capability_declaration.dart';
 import 'package:shadow_mobile/services/encephalon/encephalon_client.dart';
 
-/// **「档位进端脑」那一格** —— 客户端把「用户给每个能力配了哪一档」
+/// **「档位进大脑」那一格** —— 客户端把「用户给每个能力配了哪一档」
 /// 随消息发出去。
 ///
 /// ⚠️ 为什么这一格要有判据：
-/// 「端脑知不知道用户配的档位」这件事，**在客户端这一侧**是可以钉死的
-/// ⇒ ⇒ 而它在端脑那一侧还欠着 ⇒ ⇒ **所以这一格不能靠「端脑以后会看到」
+/// 「大脑知不知道用户配的档位」这件事，**在客户端这一侧**是可以钉死的
+/// ⇒ ⇒ 而它在大脑那一侧还欠着 ⇒ ⇒ **所以这一格不能靠「大脑以后会看到」
 /// 来担保** ⇒ ⇒ 得有**自己**的读数。
 void main() {
   group('档位随消息发出去（客户端这一半）', () {
-    test('键名是 snake_case 的 capability_modes（与端脑那条规矩同形）', () {
+    test('键名是 snake_case 的 capability_modes（与大脑那条规矩同形）', () {
       expect(capabilityModesKey, 'capability_modes');
     });
 
@@ -58,14 +58,14 @@ void main() {
       expect(json.containsKey('capability_modes'), isFalse);
     });
 
-    test('⚠️ 老端脑不认识这个字段 ⇒ ⇒ 也不该报错（字段是可选的）', () {
-      // ⚠️ 这一格是「无害」的**前提**：端脑那边 serde 忽略未知字段。
-      // ⇒ ⇒ 所以客户端**不必等端脑先改**就能先把这半边做掉。
+    test('⚠️ 老大脑不认识这个字段 ⇒ ⇒ 也不该报错（字段是可选的）', () {
+      // ⚠️ 这一格是「无害」的**前提**：大脑那边 serde 忽略未知字段。
+      // ⇒ ⇒ 所以客户端**不必等大脑先改**就能先把这半边做掉。
       final json = SendMessageRequest(
         text: 'hi',
         capabilityModes: const {'calendar_read': 'ask'},
       ).toJson();
-      // ⇒ ⇒ 键是**多出来**的一个，不是**替掉**任何一个 ⇒ ⇒ 老端脑照常解析。
+      // ⇒ ⇒ 键是**多出来**的一个，不是**替掉**任何一个 ⇒ ⇒ 老大脑照常解析。
       expect(json.containsKey('text'), isTrue);
       expect(json.containsKey('capability_modes'), isTrue);
     });

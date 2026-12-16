@@ -10,7 +10,7 @@ import 'package:shadow_mobile/services/visual_task_frame_pump.dart';
 /// ❷ **没任务就不取帧**（省电 ⇒ ⇒ 「没接上」是**无活可干**，不是失败）
 /// ❸ **一个任务推失败不牵连别的**（但**必须记账** ⇒ ⇒ 不许静默）
 /// ❹ **相机开不起来／帧取不到 ⇒ ⇒ 说真话**
-/// ❺ **可喂的判定**（端脑字面量 ＋ **只有 `local://` 有投递地址**）
+/// ❺ **可喂的判定**（大脑字面量 ＋ **只有 `local://` 有投递地址**）
 void main() {
   test('❶ 一帧喂多个任务 ⇒ ⇒ 只取一次帧，推给所有可喂的任务', () async {
     int grabs = 0;
@@ -70,7 +70,7 @@ void main() {
     expect(pump.failedCount, 0);
     expect(pump.lastError, isNull);
 
-    // ⚠️ **body 形状逐字**（端脑 `VisualSnapshotFrame` —— 那是线上契约）。
+    // ⚠️ **body 形状逐字**（大脑 `VisualSnapshotFrame` —— 那是线上契约）。
     final Map<String, dynamic> body = bodies.first;
     expect(body['camera_id'], 'mobile-rear-camera');
     expect(body['format'], 'image/jpeg');
@@ -225,8 +225,8 @@ void main() {
     expect(pump.lastError, contains('camera not initialized'));
   });
 
-  test('❺ 可喂的判定：端脑字面量 ＋ **只有 local:// 有投递地址**', () {
-    // ⚠️ 端脑 `VisualTaskStatus` **没有** `rename_all` ⇒ ⇒ 字面量是
+  test('❺ 可喂的判定：大脑字面量 ＋ **只有 local:// 有投递地址**', () {
+    // ⚠️ 大脑 `VisualTaskStatus` **没有** `rename_all` ⇒ ⇒ 字面量是
     // `Running`（**不是** `running`）⇒ ⇒ 判据钉死大小写。
     const runningRef = const VisualTaskRef(
       id: 'a',
@@ -242,10 +242,10 @@ void main() {
     expect(
       lowercaseRef.isRunning,
       isFalse,
-      reason: '端脑字面量是 `Running`（不是 `running`）',
+      reason: '大脑字面量是 `Running`（不是 `running`）',
     );
 
-    // ⚠️ **投递地址**只有 `local://` 有（端脑 `local_delivery_id`）
+    // ⚠️ **投递地址**只有 `local://` 有（大脑 `local_delivery_id`）
     // ⇒ ⇒ 其余源**不可喂**（喂了也是 409）。
     const feedableRef = const VisualTaskRef(
       id: 'a',

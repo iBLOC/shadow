@@ -55,7 +55,7 @@
  *   node scripts/check-bookkeeping.mjs              # 判
  *   node scripts/check-bookkeeping.mjs --self-test  # 判据自检（N/N）
  *
- * 退出码：**0 绿 / 1 红 / 2 判不了**（端脑仓没 checkout ⇒ ≠ 没问题）。
+ * 退出码：**0 绿 / 1 红 / 2 判不了**（大脑仓没 checkout ⇒ ≠ 没问题）。
  */
 
 import { existsSync, readFileSync } from 'node:fs';

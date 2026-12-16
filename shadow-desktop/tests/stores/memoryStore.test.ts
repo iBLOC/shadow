@@ -4,7 +4,7 @@ import { useMemoryStore } from '../../src/stores/memoryStore';
 /**
  * 记忆 store 的行为。
  *
- * 记忆本体在**端脑里嵌着的海马体**（`{端脑}/hippocampus/api/*`），
+ * 记忆本体在**大脑里嵌着的海马体**（`{大脑}/hippocampus/api/*`），
  * 所以这里 mock 掉 `fetch`，断言的是「真的走了海马体端点」。
  * 端点细节另见 `src/lib/__tests__/hippocampusClient.test.ts`。
  */
@@ -59,7 +59,7 @@ describe('MemoryStore', () => {
       expect(state.error).toBeNull();
     });
 
-    it('不再持有自己的 apiBase —— 地址只来自端脑运行时配置', () => {
+    it('不再持有自己的 apiBase —— 地址只来自大脑运行时配置', () => {
       expect(useMemoryStore.getState()).not.toHaveProperty('apiBase');
       expect(useMemoryStore.getState()).not.toHaveProperty('setApiBase');
     });

@@ -49,7 +49,7 @@ const REPO = resolve(HERE, '..');
 // ⚠️ 方法表与门型名表在 `scripts/lib/door-policy.mjs`（**一处实现** ⇒ 别再各抄一份）。
 
 /**
- * 端脑仓的位置 —— **两种布局都要认**（2026-11-09 接 CI 时实测）：
+ * 大脑仓的位置 —— **两种布局都要认**（2026-11-09 接 CI 时实测）：
  *   · A（本机）：兄弟仓在 shadow 仓**之外**（`../encephalon`）
  *   · B（CI）：兄弟仓被 checkout 到 shadow 仓根**之下**（`encephalon/`）
  *

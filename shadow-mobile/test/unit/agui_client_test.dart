@@ -8,12 +8,12 @@ import 'package:shadow_mobile/agui/agui_events.dart';
 /// AG-UI 客户端（移动端）—— 判据钉的是**机制**，不是「跑过就算」。
 ///
 /// ⚠️ **与桌面端那份逐字对等**（19 条对 19 条）⇒ ⇒ 两端的协议口径不会各写各的
-/// ⇒ ⇒ 端脑改一处，两端都要改，且**改漏了会当场红**。
+/// ⇒ ⇒ 大脑改一处，两端都要改，且**改漏了会当场红**。
 ///
 /// ⚠️ 客户端这一层最危险的失败**长得像成功** ——
 /// · 事件被静默跳过 ⇒ ⇒ 用户看着「回复少了一段」却不知道为什么；
-/// · 附件 part 形状错 ⇒ ⇒ 端脑那边**静默丢掉** ⇒ ⇒ 图片发出去像没发；
-/// · 端脑的原话被改写/吞掉 ⇒ ⇒ 用户不知道自己该内联字节。
+/// · 附件 part 形状错 ⇒ ⇒ 大脑那边**静默丢掉** ⇒ ⇒ 图片发出去像没发；
+/// · 大脑的原话被改写/吞掉 ⇒ ⇒ 用户不知道自己该内联字节。
 class _FakeHttpClient extends http.BaseClient {
   _FakeHttpClient(this.body, {this.statusCode = 200});
 
@@ -29,11 +29,11 @@ class _FakeHttpClient extends http.BaseClient {
   }
 }
 
-/// **真端脑抓到的 AG-UI 帧**（**真形状，脱敏后**）—— 判据钉的是「端脑真发的那几帧，
+/// **真的大脑抓到的 AG-UI 帧**（**真形状，脱敏后**）—— 判据钉的是「大脑真发的那几帧，
 /// 客户端这一层吃得下吗」。
 ///
 /// ⚠️ 这份 fixture 是 `scripts/prove-agui-on-device.ps1` 在**真机**上抓到的
-/// （手机里那台端脑 ＋ **真模型**）⇒ ⇒ 脱敏后逐字照抄 ⇒ ⇒ **不是手写的形状**。
+/// （手机里那台大脑 ＋ **真模型**）⇒ ⇒ 脱敏后逐字照抄 ⇒ ⇒ **不是手写的形状**。
 const String _realDeviceFrames =
     r'data:{"type":"RUN_STARTED","threadId":"thread-1","runId":"run-1","timestamp":1794851814992}'
     '\n\n'
@@ -48,7 +48,7 @@ const String _realDeviceFrames =
 
 void main() {
   group('parseSseDataLines', () {
-    test('逐帧取 data —— 端脑只发 data(不带 event 名)', () {
+    test('逐帧取 data —— 大脑只发 data(不带 event 名)', () {
       final SseParseResult r = parseSseDataLines('data:{"type":"A"}\n\ndata:{"type":"B"}\n');
       expect(r.payloads, <String>['{"type":"A"}', '{"type":"B"}']);
     });
@@ -147,7 +147,7 @@ void main() {
       expect(s.status, 'running');
     });
 
-    test('CUSTOM(端脑的工具结果) ⇒ ⇒ 收进 customs(不许丢) —— lobe 本地工具只走这一条路',
+    test('CUSTOM(大脑的工具结果) ⇒ ⇒ 收进 customs(不许丢) —— lobe 本地工具只走这一条路',
         () {
       AguiTurnState s = initialAguiTurnState();
       s = reduceAguiEvent(s, AguiEvent.parse(
@@ -171,7 +171,7 @@ void main() {
       expect(f.runId, 'r-7');
     });
 
-    test('RUN_FINISHED 的 metadata.encephalonState ⇒ ⇒ 端脑自己的状态原样带出', () {
+    test('RUN_FINISHED 的 metadata.encephalonState ⇒ ⇒ 大脑自己的状态原样带出', () {
       final AguiTurnState s = reduceAguiEvent(
           initialAguiTurnState(),
           AguiEvent.parse(
@@ -200,7 +200,7 @@ void main() {
       ]);
     });
 
-    test('归档引用 ⇒ 进 part 的 metadata（端脑落进会话轮）', () {
+    test('归档引用 ⇒ 进 part 的 metadata（大脑落进会话轮）', () {
       final List<Map<String, dynamic>> parts = buildAguiUserContent(
         'x',
         <AguiInlineFile>[
@@ -216,7 +216,7 @@ void main() {
       });
     });
 
-    test('**没有**远程 URL 这条入口(端脑不去拉 ⇒ ⇒ 客户端必须内联)', () {      final List<Map<String, dynamic>> parts = buildAguiUserContent(
+    test('**没有**远程 URL 这条入口(大脑不去拉 ⇒ ⇒ 客户端必须内联)', () {      final List<Map<String, dynamic>> parts = buildAguiUserContent(
         'x',
         <AguiInlineFile>[const AguiInlineFile(mediaType: 'application/pdf', base64: 'QUJD')],
       );
@@ -227,7 +227,7 @@ void main() {
       }
     });
 
-    test('音频 ＋ 文档 ⇒ ⇒ part 类型按 MIME 分档(端脑按 type 收)', () {
+    test('音频 ＋ 文档 ⇒ ⇒ part 类型按 MIME 分档(大脑按 type 收)', () {
       final List<Map<String, dynamic>> parts = buildAguiUserContent(
         '',
         <AguiInlineFile>[
@@ -243,7 +243,7 @@ void main() {
   });
 
   group('AguiClient.streamTurn', () {
-    test('逐事件吐出来 ⇒ ⇒ 请求体逐字是端脑认得的那份形状', () async {
+    test('逐事件吐出来 ⇒ ⇒ 请求体逐字是大脑认得的那份形状', () async {
       final _FakeHttpClient fake = _FakeHttpClient(
         'data:{"type":"RUN_STARTED","threadId":"t","runId":"r","protocolVersion":"1.0"}\n\n'
         'data:{"type":"TEXT_MESSAGE_START","messageId":"m1","role":"assistant"}\n\n'
@@ -300,7 +300,7 @@ void main() {
       ]);
     });
 
-    test('非 2xx ⇒ 抛且**带上端脑的原话**(用户能看懂自己错在哪)', () async {
+    test('非 2xx ⇒ 抛且**带上大脑的原话**(用户能看懂自己错在哪)', () async {
       final _FakeHttpClient fake = _FakeHttpClient(
         'the image part points at a remote URL — inline the bytes',
         statusCode: 400,
@@ -335,7 +335,7 @@ void main() {
       expect(seen, <String>['RUN_FINISHED']);
     });
   });
-  group('真端脑抓到的 AG-UI 帧（真机 fixture）', () {
+  group('真的大脑抓到的 AG-UI 帧（真机 fixture）', () {
     test('逐字归约 ⇒ ⇒ 一条消息、文本逐字、状态 finished', () {
       final SseParseResult parsed = parseSseDataLines(_realDeviceFrames);
       expect(parsed.payloads, hasLength(5));
@@ -351,7 +351,7 @@ void main() {
     });
 
     test('真帧**没有** protocolVersion ⇒ ⇒ 客户端**仍**认得(可选字段 ⇒ 不许炸)', () {
-      // ⚠️ 真机上那台端脑**没发** protocolVersion（端脑仓 §6f 说 producer 必须
+      // ⚠️ 真机上那台大脑**没发** protocolVersion（大脑仓 §6f 说 producer 必须
       // 声明 ⇒ ⇒ 真机那台 sidecar 比仓 HEAD 旧）⇒ ⇒ 客户端这一格**不许**因此炸掉。
       final SseParseResult parsed = parseSseDataLines(_realDeviceFrames);
       expect(parsed.payloads.first.contains('protocolVersion'), isFalse);

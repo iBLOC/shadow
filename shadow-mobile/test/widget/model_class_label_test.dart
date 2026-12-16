@@ -71,8 +71,8 @@ void main() {
 
   testWidgets('⚠️ 认不出的形态原样显示（不吞、不编）', (tester) async {
     final l10n = await zhL10n(tester);
-    // ⚠️ 端脑将来若下发新形态词，客户端**原样显示**（不静默换成别的说法
-    // —— 换了就是「界面说的那一类」与「端脑说的那一类」不是一回事）。
+    // ⚠️ 大脑将来若下发新形态词，客户端**原样显示**（不静默换成别的说法
+    // —— 换了就是「界面说的那一类」与「大脑说的那一类」不是一回事）。
     expect(modelClassLabel(l10n, 'xsr'), 'xsr');
     expect(modelClassLabel(l10n, null), '');
   });

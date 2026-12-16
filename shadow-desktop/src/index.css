@@ -214,6 +214,28 @@
   background-color: var(--color-background-card) !important;
 }
 
+/* ⚠️⚠️ **astryx 浮层表面（菜单 / 右键菜单）的阴影 —— 走「浮层档」令牌**
+   （2026-12-16 真机原生窗口实测）
+   ------------------------------------------------------------------
+   ⚠️ **为什么不能靠 astryx 自己的 --shadow-low**：astryx 的 Popover 表面读
+      `var(--shadow-low)`，而我们的别名把 --shadow-low 指到 --shadow-elevation-sm
+      （一档 2px 虚线）⇒ ⇒ 真机实测菜单面的 computed box-shadow =
+      `rgba(0,0,0,0.28) 0px 1px 2px 0px`
+      ⇒ ⇒ 暗色下它落在 rgb(10,10,11) 的页面上 ＝ **肉眼零分层**（菜单像贴纸）。
+      ⇒ ⇒ 而且 astryx 原生那档是**两层**（0 1px 1px ＋ 0 2px 8px）、暗色还带一道
+      `inset 0 0 0 1px oklch(1 0 0 / 8%)` 内描边 ⇒ ⇒ 别名把这两样都抹掉了。
+   ⇒ ⇒ 修法：浮层表面**显式**走「浮层档」令牌 --shadow-overlay
+      （＝ elevation-lg ＋ 1px 内描边）⇒ ⇒ 暗色下边缘画得出来。
+   ⚠️ 必须**无层 ＋ !important**：astryx 那条规则在 `@layer astryx-base` 里
+      （`.x…:not(#\#):not(#\#){box-shadow:var(--shadow-low)}`）
+      ⇒ ⇒ 只有无层规则才压得过它。
+   ⚠️ `astryx-popover` 是 astryx 自己文档里写明的**画出来的那层表面**的规范类名
+      （Popover.doc.mjs："Canonical broad target for the painted Popover surface"）
+      ⇒ ⇒ 菜单、右键菜单、astryx 的 popover 一次全覆盖。 */
+.astryx-popover {
+  box-shadow: var(--shadow-overlay) !important;
+}
+
 /* ⚠️ **root 也要压** —— astryx 自己的 root 类是 display:flex ＋ **wrap**，
    且宽度受它内部 max-width 约束 ⇒ 内容 66px 被塞进 42px ⇒ 竖排。
    无层＋后注入 ⇒ 必须 !important。w-full 调用点排除（它们要真的占满）。 */

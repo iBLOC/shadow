@@ -81,8 +81,8 @@ describe('system prompt wiring', () => {
     });
   });
 
-  describe('端脑链路（Tauri 桌面端）', () => {
-    it('Tauri 下开会话仍然打端脑，不回退到本地桩', async () => {
+  describe('大脑链路（Tauri 桌面端）', () => {
+    it('Tauri 下开会话仍然打大脑，不回退到本地桩', async () => {
       (window as any).__TAURI_INTERNALS__ = {};
       mockFetch.mockResolvedValue({
         ok: true,
@@ -108,7 +108,7 @@ describe('system prompt wiring', () => {
       );
     });
 
-    it('Tauri 下消息流走端脑的 messages:stream，绝不直连 neuron', async () => {
+    it('Tauri 下消息流走大脑的 messages:stream，绝不直连 neuron', async () => {
       (window as any).__TAURI_INTERNALS__ = {};
       const encoder = new TextEncoder();
       const sse = [

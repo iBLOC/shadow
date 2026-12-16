@@ -54,7 +54,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('端脑状态页：读请求递两把钥匙', () => {
+describe('大脑状态页：读请求递两把钥匙', () => {
   it('status 这一发递影子锁 + admin token，**而且页面真的把数据画出来了**', async () => {
     adminState.token = 'admin-1';
     const fetchMock = vi.fn(async (_input: unknown, _init?: RequestInit) => ({

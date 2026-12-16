@@ -21,7 +21,7 @@ void main() {
   final shadowKey = Platform.environment['SHADOW_LIVE_BRAIN_SHADOW_KEY'] ?? '';
   final adminToken = Platform.environment['SHADOW_LIVE_BRAIN_ADMIN_TOKEN'] ?? '';
 
-  test('移动端真客户端 ↔ 真大脑面', () async {
+  test('移动端真客户端 ↔ 真的大脑面', () async {
     if (url == null || url.isEmpty) {
       markTestSkipped('没有 SHADOW_LIVE_BRAIN_URL ⇒ 真服务器没起 ⇒ 这一格没量');
       return;
@@ -62,7 +62,7 @@ void main() {
     expect(after['defaults']['tts'], 'live-voice-2');
     expect(after['lobe_defaults']['hippocampus']['embedding'], 'live-emb');
 
-    // ❹ 目录那一半（端脑）**不含** defaults 那两格
+    // ❹ 目录那一半（大脑）**不含** defaults 那两格
     final caps = await client.getCapabilityDefaults();
     expect(caps.containsKey('defaults'), isFalse, reason: '$caps');
     expect(caps.containsKey('lobe_defaults'), isFalse, reason: '$caps');

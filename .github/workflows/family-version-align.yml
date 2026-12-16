@@ -74,7 +74,7 @@ jobs:
           path: synapse
           token: ${{ env.IBLOC_TOKEN }}
 
-      - name: Checkout encephalon（端脑仓（大脑仓））
+      - name: Checkout encephalon（大脑仓）
         if: ${{ env.IBLOC_TOKEN != '' }}
         uses: actions/checkout@v7
         with:
