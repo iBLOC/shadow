@@ -192,6 +192,14 @@ export const OVERLAY_CONTENT_ANCHORS = [
     rel: 'shadow-desktop/src/components/ui/alert-dialog.tsx',
     marker: 'fixed left-[50%] top-[50%]',
   },
+  {
+    rel: 'shadow-desktop/src/components/ui/dropdown-menu.tsx',
+    marker: 'min-w-[8rem] rounded-md',
+  },
+  {
+    rel: 'shadow-desktop/src/components/ui/context-menu.tsx',
+    marker: 'min-w-[8rem] rounded-md',
+  },
 ];
 
 /**
