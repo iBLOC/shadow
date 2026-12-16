@@ -151,6 +151,15 @@
     "brandName": "Shadow",
     "brandSubtitle": "影"
   },
+  "mirage": {
+    "title": "数字人",
+    "description": "真 VRM ＋ 全身取景 —— 帧从 Rust 侧逐帧拿",
+    "open": "打开数字人",
+    "raiseArm": "抬右臂",
+    "playMotion": "播动作",
+    "reset": "回中性",
+    "fallback": "数字人起不来 —— 退回那张 2D 脸"
+  },
   "nav": {
     "tasks": "任务看板",
     "taskInbox": "任务收件箱",

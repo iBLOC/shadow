@@ -498,6 +498,18 @@ jobs:
       - name: Desktop overlay surface check (self-test)
         run: node scripts/check-desktop-overlay-surface.mjs --self-test
 
+      # 桌面端 ↔ 数字人（mirage）接线闸 —— 「**桌面端真的接上数字人了**」这句话的守门人。
+      # ⚠️ 2026-12-16 那一刀：桌面端按规格 §3.1 走 **rlib 主路**（`use mirage_embed::Mirage`，
+      #    **不过 C ABI**）⇒ ⇒ 帧 → canvas ⇒ ⇒ 模型载不动 ⇒ ⇒ 退回那张 2D 脸（§6）。
+      # ⚠️ 判据**单仓可判**（只读本仓的桌面端源码）⇒ ⇒ **能进 CI**。
+      # ⚠️ **这一格只管「接线在不在」** —— 画面好不好看是**真跑**那一格
+      #    （shadow-desktop/mirage-probe/ 那道承载级探针，**宿主级**跑）。
+      - name: Mirage desktop wiring check
+        run: node scripts/run-gate-once.mjs --strict scripts/check-mirage-desktop.mjs
+
+      - name: Mirage desktop wiring check (self-test)
+        run: node scripts/check-mirage-desktop.mjs --self-test
+
       # 「一轮对话的控制面」闸 —— **等待回复期间**两端能做什么，钉在同一份口径上。
       # ⚠️ 2026-11-26 那一刀：用户逐字提的「撤销没用／没有终止按钮／发不了下一条／
       #   下一条要能排队或打断／队列里的也能推入打断」⇒ ⇒ 两端**曾经一件都不成立**

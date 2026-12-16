@@ -151,6 +151,15 @@
     "brandName": "Shadow",
     "brandSubtitle": "影"
   },
+  "mirage": {
+    "title": "Digital human",
+    "description": "Real VRM, full-body framing — frames come from the Rust side",
+    "open": "Open the digital human",
+    "raiseArm": "Raise the right arm",
+    "playMotion": "Play a motion",
+    "reset": "Back to neutral",
+    "fallback": "The digital human did not come up — falling back to the 2D face"
+  },
   "nav": {
     "tasks": "Task Board",
     "taskInbox": "Task Inbox",
