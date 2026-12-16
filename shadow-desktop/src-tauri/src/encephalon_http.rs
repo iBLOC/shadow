@@ -123,6 +123,49 @@ pub fn bind_addr() -> SocketAddr {
     addr
 }
 
+/// **大脑内部那些「问 neuron」的查找打的是哪个地址** —— 由**宿主**告诉它。
+///
+/// ⚠️⚠️ **这一格是 2026-12-16「桌面端大脑一直起不来」的根因**（真机实测读数）：
+///
+/// * 桌面脑面绑的是 `127.0.0.1:0` ⇒ ⇒ **端口是系统当场分配的** ⇒ ⇒
+///   大脑**自己猜不出**那个口；
+/// * 而大脑内部凡是「问 neuron」的查找（`api/system_status.rs` 的模型目录、
+///   `visual_qa` 的推理面、叶区的兜底端点）读的是**进程环境**里的
+///   `ENCEPHALON_NEURON_URL` ⇒ ⇒ 宿主**没设** ⇒ ⇒ 它们落回**写死的
+///   `http://localhost:60080`** ⇒ ⇒ 那个口上**没人听** ⇒ ⇒ 每一次查找
+///   都要烧掉一次 TCP 连接超时（本机实测 ~2.4s）⇒ ⇒ `/api/encephalon/status`
+///   **一次要 ~5s** ⇒ ⇒ 前端那道「等大脑就绪」的门（**3 秒上界**）**每一跳
+///   都超时** ⇒ ⇒ 界面永远停在「正在启动大脑…」⇒ ⇒ 而**大脑面其实好好地
+///   活着**（同一张面别的端点 8ms 就答）。
+///
+/// ⇒ ⇒ 所以：**绑上口之后、开机之前，把「neuron 在哪」告诉它**。
+pub const NEURON_URL_ENV: &str = "ENCEPHALON_NEURON_URL";
+
+/// 「neuron 在哪」——**面根**（**不带** `/v1`）。
+///
+/// ⚠️ **为什么是根**：大脑那个旋钮的读法是「根 ＋ 路径」——
+/// `system_status` 拼 `/v1/info`、`visual_qa` 拼 `/v1/chat/completions`
+/// ⇒ ⇒ 塞进去的必须是**根** ⇒ ⇒ 塞 `…/v1` 会拼出 `…/v1/v1/info`。
+/// ⚠️ 这也正是旧默认 `http://localhost:60080` 的形状 ⇒ ⇒ 形状不变。
+pub fn neuron_url_for_bound(addr: SocketAddr) -> String {
+    format!("http://{addr}")
+}
+
+/// 把「neuron 在哪」写进**进程环境**（大脑读的那一个旋钮）。
+///
+/// ⚠️ **必须在开机之前** ⇒ ⇒ 大脑 boot 期建叶区注册表时会读它
+/// ⇒ ⇒ 晚了就只对「每次请求现读」的那几处生效。
+/// ⚠️ 这里**不是**密钥 ⇒ ⇒ 放进环境不违反「凭据不进环境」那条纪律
+/// ⇒ ⇒ （那条守的是 admin token / 影子锁）。
+fn publish_neuron_url(addr: SocketAddr) {
+    let url = neuron_url_for_bound(addr);
+    std::env::set_var(NEURON_URL_ENV, &url);
+    tracing::info!(
+        "neuron url published to the embedded brain = {url} \
+         (大脑内部那些「问 neuron」的查找从此打的是**这张面自己**)"
+    );
+}
+
 /// 大脑的 shadow API 前缀（会话 / agent）—— 前端 `encephalonClient.ts`
 /// 的 `createConversation` / `streamMessage` 打的就是这里。
 pub const SHADOW_API_PREFIX: &str = "/shadow/v1";
@@ -275,6 +318,14 @@ pub async fn serve(stack: &Embedded, hippocampus_data_dir: Option<String>, face:
     // ⚠️ **地址从「真的那个 listener」取** —— 不是从常量猜 ⇒ ⇒ 端口被换过
     //    （将来桌面端换口）时，海马体拿到的仍然是**真在监听的那个**。
     let bound_addr = listener.local_addr().unwrap_or(bind_target);
+
+    // ⚠️⚠️ **把「neuron 在哪」告诉大脑**（2026-12-16 真机实测撞出来的根因）——
+    // ⇒ ⇒ 必须在**开机之前** ⇒ ⇒ 大脑 boot 期建叶区注册表时就会读它。
+    // ⇒ ⇒ 不告诉 ⇒ ⇒ 大脑内部那些「问 neuron」的查找落回**写死的 60080**
+    // ⇒ ⇒ 那个口上没人听 ⇒ ⇒ `/api/encephalon/status` 一次要 ~5s
+    // ⇒ ⇒ 前端那道 3 秒上界的就绪门**每一跳都超时** ⇒ ⇒ 界面永远停在
+    // 「正在启动大脑…」⇒ ⇒ 而大脑面其实好好地活着。
+    publish_neuron_url(bound_addr);
 
     // ⚠️ **内部接线留在回环**：`build_face` / `note_bound` 递出去的地址是
     //    海马体与叶区**自己打自己**用的 ⇒ ⇒ 递回环派生地址（同一个端口，
@@ -854,5 +905,60 @@ mod tests {
                 "lobe {expected} must be registered — otherwise that capability is unreachable"
             );
         }
+    }
+
+    /// ⚠️⚠️ **「neuron 在哪」的形状** —— **面根**，**不带** `/v1`。
+    ///
+    /// ⚠️ **为什么钉这一格**：大脑那个旋钮的读法是「根 ＋ 路径」
+    /// ⇒ ⇒ 塞 `…/v1` 会拼出 `…/v1/v1/info` ⇒ ⇒ 那一发**问不到**
+    /// ⇒ ⇒ 而「问不到」在桌面端的表现是**模型目录永远空**
+    /// ⇒ ⇒ **失败长得像成功**。
+    #[test]
+    fn the_neuron_url_is_the_face_root_without_the_v1_suffix() {
+        let addr: SocketAddr = "127.0.0.1:54321".parse().unwrap();
+        assert_eq!(
+            neuron_url_for_bound(addr),
+            "http://127.0.0.1:54321",
+            "the brain knob wants the face root — it appends /v1/info and /v1/chat/completions itself"
+        );
+        assert!(
+            !neuron_url_for_bound(addr).ends_with("/v1"),
+            "a base that already carries /v1 would make the brain ask for /v1/v1/info"
+        );
+    }
+
+    /// ⚠️⚠️ **旋钮名必须是**大脑**当前的**那个** —— 不是旧拼法。
+    ///
+    /// ⚠️ 大脑读的是 `ENCEPHALON_NEURON_URL`（旧拼法 `CORTEX_NEURON_URL`
+    /// 只是过渡层，命中会打一条弃用警告）⇒ ⇒ 宿主必须写当前那个。
+    #[test]
+    fn the_neuron_url_knob_is_the_current_spelling() {
+        assert_eq!(NEURON_URL_ENV, "ENCEPHALON_NEURON_URL");
+    }
+
+    /// ⚠️⚠️⚠️ **顺序钉桩：告诉大脑必须在「绑上之后、开机之前」**。
+    ///
+    /// ⇒ ⇒ 早于 bind ⇒ ⇒ 大脑拿到的是**请求**的地址（端口 0）⇒ ⇒ 问不到；
+    /// ⇒ ⇒ 晚于 build_face ⇒ ⇒ 大脑 boot 期建叶区注册表时读到的还是**旧值**
+    /// ⇒ ⇒ 叶区的兜底端点指着**没人听的旧口** ⇒ ⇒ 「失败长得像成功」。
+    #[test]
+    fn the_neuron_url_is_published_after_bind_and_before_boot() {
+        let src = include_str!("encephalon_http.rs");
+        let product = src.split_once("mod tests {").map(|(head, _)| head).unwrap_or(src);
+        let bind_at = product.find("bind_until_owned(").expect("the bind call must exist");
+        // ⚠️ 找的是**调用**（`publish_neuron_url(bound_addr)`）——
+        // ⇒ ⇒ 函数**定义**在文件更靠前 ⇒ ⇒ 找定义会把顺序判反。
+        let publish_at = product
+            .find("publish_neuron_url(bound_addr)")
+            .expect("the publish call must exist");
+        let build_at = product.find("build_face(").expect("the build call must exist");
+        assert!(
+            bind_at < publish_at,
+            "the brain may only be told the port after the port is actually ours"
+        );
+        assert!(
+            publish_at < build_at,
+            "the brain must be told the port before it boots — its lobe registry reads it at boot time"
+        );
     }
 }
