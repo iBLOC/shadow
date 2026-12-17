@@ -1,3 +1,42 @@
+**Updated**: 2026-12-17 (㰭 **「桌面端是同一个病的第二个实例 —— 而这一刀真正的收获:**「**『同一个病，第二个客户端』不是把上一刀的补丁复制过去就完了 —— 上一刀那把尺是按**移动端**的形状定的，桌面端的形状根本不同（它每一轮**只发当前这一条**，历史全在服务端）⇒ ⇒ 脑侧那一刀**在它身上一点用没有**（请求里压根没有那张图）⇒ ⇒ 这一刀的价值是**把尺子变成跨客户端的一把**（只带图／排除本轮已带／份数与字节预算／从近往远）**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-17 | authority=measured | scope=project | source=用户原话「好像直接发送图片也有类似的问题，图片不会被带到聊天上下文中。」＋ 上一刀台账 ④❸「桌面端那一半没验（待证）」 | 改动=**shadow 隔离工作树**〔**新** `shadow-desktop/src/lib/agui/carriedMedia.ts`（接缝：`collectCarriedMedia` ＋ `priorImageArtifactIds` ＋ 两份预算常量）｜**改** `shadow-desktop/src/lib/agui/conversationTurn.ts`（`ConversationTurnRequest` 增 `carriedMedia?`；请求里那条 user 消息的 content ＝ 本轮 ＋ 前面几轮带过的图）｜**改** `shadow-desktop/src/pages/ConversationPage.tsx`（`startTurn` 里按 artifactId 从**资料库**取回字节（`documentsClient.download`）⇒ ⇒ 成本轮 `carriedMedia`）｜**新** `shadow-desktop/src/lib/agui/__tests__/carriedMedia.test.ts`（11 条）｜**改** `shadow-desktop/src/lib/agui/__tests__/aguiTurn.test.ts`（＋1 条：请求里那条 user 消息的 content 含那张图）｜**改** `scripts/check-conversation-media.mjs`（**六条 → 九条**：M7 桌面端再带一次／M8 按 artifactId 取回字节／M9 同一把尺；`--self-test` **5 → 8**）〕 —— **本刀只动父仓这一棵隔离工作树**：**脑仓零改动**（那一半上一刀已进 master）、**移动端零改动**；未改任何版本号｜未改 API 契约（端点集合一字未增）｜未动其它 workflow／闸｜**未合 master、未推远端**（本机到 github.com 的 push 通道 SNI 级不通 ⇒ ⇒ 推与合线由主对话执行） | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么**
+　❶ **「桌面端白捡」被证死（这一刀最值钱的一条）** —— 上一刀台账 ④❸ 写的是「桌面端也许白捡、也许没捡，**待证**」⇒ ⇒ 本刀先把这一格**证死**：`shadow-desktop/src/lib/agui/conversationTurn.ts` 的 `runAguiTurn` 只组 **一条** user 消息（`[{ role: 'user', content: request.content }]`）⇒ ⇒ 桌面端**每一轮只发当前这一条**，历史**全在服务端** ⇒ ⇒ 而服务端的会话史**只有文字** ⇒ ⇒ 上一轮那张图**根本不在请求里** ⇒ ⇒ 脑侧那一刀（收整份请求的媒体）**在桌面端一点用没有** ⇒ ⇒ 「白捡」**不成立** ⇒ ⇒ 桌面端是**同一个病的第二个实例**，且**只能客户端自己修**。
+　❷ **桌面端那一半**（`shadow-desktop/src/lib/agui/carriedMedia.ts`）：接缝 `collectCarriedMedia`（按 artifactId 从**资料库**取回字节 ⇒ ⇒ 只带图 ／ 排除本轮已带 ／ 份数 3 ／ 字节 8MB ／ **从近往远** ／ 结果**时间序**）＋ `priorImageArtifactIds`（这段对话里**前面几轮**的图引用：近→远、只取 user 那一面、同一张不重复）。
+　❸ **接线**：`ConversationTurnRequest` 增 `carriedMedia?` ⇒ ⇒ `runAguiTurn` 组请求时 content ＝ **本轮 ＋ 前面几轮带过的图**；`ConversationPage.startTurn` 里**按 artifactId 从资料库取回字节**（`documentsClient.download`）⇒ ⇒ 取不回来 ⇒ ⇒ **跳过那一张，不许把这一轮打死**（但要留一笔痕）。
+　❹ **逐字同尺**：这份接缝与移动端那份（`shadow-mobile/lib/services/conversation_media.dart`）**同一把尺**（只带图／排除本轮已带／份数与字节预算／从近往远／结果时间序）⇒ ⇒ 两端不会「这一端放行、那一端截断」。
+　❺ **跨仓闸扩到桌面端**：`scripts/check-conversation-media.mjs` **六条 → 九条**（M7 桌面端再带一次／M8 按 artifactId 取回字节／M9 同一把尺）＋ `--self-test` **5 → 8**（新增三个负控：桌面端不再带 ⇒ M7 红／不按引用取回字节 ⇒ M8 红／这个接缝什么都带 ⇒ M9 红）。
+
+② **⚠ 真撞**
+　❶ **「上一刀的尺是按移动端的形状定的」** —— 第一版想直接把移动端那套搬过去 ⇒ ⇒ 搬不动：桌面端的图**早就归档进资料库了**（`buildAguiUserParts` 带 artifactId ⇒ 消息里只存引用），**但**它的请求**只带当前这一条** ⇒ ⇒ 「带过的图」不是一个进程内的记忆，而是**要按引用去取回字节** ⇒ ⇒ 这一格比移动端多一步（移动端那份靠进程内记忆；移动端**跨重启**那一格另欠 ⇒ 见 ④❸）。
+　❷ **两端请求形状根本不同** —— 移动端按 AG-UI 的约定**每轮重发全量 `messages[]`**；桌面端**只发当前这条** ⇒ ⇒ 「脑侧收整份请求的媒体」这一刀**对移动端有效、对桌面端无效** ⇒ ⇒ **同一族病，两种形状** ⇒ ⇒ 修法不能是「把上一刀的补丁复制过去」。
+　❸ **字节预算的口径必须与两端一致** —— 第一版想「超预算就跳掉那一张、后面继续」⇒ ⇒ 移动端那一档是**整批停**（`if (bytes + size > maxBytes) break;`）⇒ ⇒ 改成**整批停**，两端同一把尺。
+　❹ **这一轮自己刚带的那张不许带两遍** —— 用户刚发的那张图既在「本轮内容」里、又在「前面几轮」里 ⇒ ⇒ 带两遍就是白跑一趟字节 ⇒ ⇒ 用 `excludeArtifactIds` 排除（与移动端 `sentArtifactIds` 同形）。
+　❺ **取号那一格也真撞** —— 桌面端候选窗口里 **U+3C09（码位串命中 126）**、**U+3C08（字形 4／串 6，被另一棵隔离工作树占着）** 都是「已被占」⇒ ⇒ 落到 **U+3C06**（字形 0／串 0）⇒ ⇒ 父仓那一枚取 **U+3C2D**（字形 0／串 0）⇒ ⇒ 两枚都补查过**主检出**（官方扫描根不含主检出）。
+
+③ **⚠ 读数与权威等级**
+　❶ **判据级（桌面端，主机）** —— 本刀两文件：`vitest run src/lib/agui/__tests__/carriedMedia.test.ts src/lib/agui/__tests__/aguiTurn.test.ts` ⇒ ⇒ **18 passed / 0 failed**（接缝 11 ＋ 驱动 7）。
+　❷ **判据级（桌面端全量，主机）** —— 本刀工作树全量：**3 文件红 / 16 条红 / 2185 过 / 31 跳 / 19 errors**（270 文件）；**基线（master 主检出）逐条同源**：**3 文件红 / 16 条红 / 2173 过 / 31 跳 / 19 errors**（269 文件）⇒ ⇒ **同一批红、同一个数** ⇒ ⇒ **零新增红**，且**净增 12 条绿**（＝本刀那 11 ＋ 驱动那 1）⇒ ⇒ 红的那批是**存量债**（`SettingsPage.test.tsx` 那一族 React 未捕获错误等），**不是本刀引入**。
+　❸ **编译级（桌面端，主机）** —— `npx tsc -b` ⇒ ⇒ **EXIT=0（零 error）**；`npx vite build` ⇒ ⇒ **✓ built in 5.55s（EXIT=0）**。
+　❹ **闸级（跨仓，主机）** —— `node scripts/check-conversation-media.mjs` ⇒ ⇒ **EXIT=0「会话媒体闸绿：9/9 条判据」**（脑仓指向含上一刀的那棵树）；`--self-test` ⇒ ⇒ **8/8**；**负控**：脑仓指回旧码 ⇒ ⇒ **如期红 7 条**（M1／M2／M3）⇒ ⇒ 尺子有牙且**量的是对的东西**。
+　❺ **真机级 —— 未测到**（桌面端本机窗口那一格还没取：新包 ＋ GUI 发图 ＋ 追问）⇒ ⇒ **不许**把主机级读数说成真机已验。
+　❻ **CI 级 —— 未测到**（未推远端；本机 push 通道 SNI 级不通）。
+
+④ **⚠ 仍然欠着的**
+　❶ **桌面端真机级那一格**：新包（含新脑）装上 ⇒ ⇒ GUI 里发一张图 ⇒ ⇒ 追问「它的轮毂呢」⇒ ⇒ 模型这一轮仍要看得见那张图 ⇒ ⇒ **这一格没取到之前不许说「修好了」**。
+　❷ **桌面端整包没编**：本刀**只过到前端产物**（`vite build`）⇒ ⇒ Tauri release ＋ NSIS 那一格还欠 ⇒ ⇒ 真机那格差这一步。
+　❸ **移动端跨重启那一格**（上一刀 ④❷）：客户端的「带过」是**进程内**的 ⇒ ⇒ App 重启后那批图不再被带 ⇒ ⇒ 要按 artifactId 从资料库取回字节才补得上（**桌面端这一刀已经把取回那条路写好了**，移动端还没接）。
+　❹ **桌面端那份「带过的图」是从会话记录反查的** ⇒ ⇒ 换会话天然隔离（不必额外清）⇒ ⇒ **同一会话**重开应用后那批图靠**会话记录**仍在 ⇒ ⇒ 这一格因此比移动端好一格。
+　❺ **预算（三张／8MB）是暂定值** ⇒ ⇒ 要按真机读数调（移动端那一格同样欠）。
+
+⑤ **⚠ 圈码**
+　⚠ 本条占 **U+3C2D（㰭）** —— 官方口径 `check-ledger-codepoint-take.mjs --next`：**逐 space 给窗口**（父仓水位 U+3C25 ⇒ 候选 U+3C26…U+3C2D）⇒ ⇒ **逐枚双查**（字形 ＋ 码位串）：U+3C2D（**0／0 ⇒ CLEAN**）⇒ ⇒ 取**最高**的一枚双零；同一遍的负控＝已占的 U+3C25 ⇒ ⇒ 字形命中 **14** ／ 码位串命中 **42** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔
+　⚠ 取号纪律：候选窗口内**逐枚双查**，取**最高**的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）｜⚠️ **字形由码位算出**（`String.fromCodePoint`），不凭手打｜⚠️ **桌面端那条另占一枚 U+3C06（㰆）**（桌面端那一档自己的水位 U+3C00 ⇒ 窗口里 U+3C09／U+3C08 都已被占 ⇒ ⇒ 落到 U+3C06，字形 0／串 0）
+
+⑥ **⚠ 落笔后取号闸读数**
+　`node scripts/check-ledger-codepoint-take.mjs --verify U+3C2D` ⇒ ⇒ 落笔后**已被本条占用**（落笔前 0／0 ⇒ CLEAN）｜`node scripts/check-ledger-codepoints.mjs` ⇒ ⇒ **三面零违规**｜`node scripts/check-ledger-readability.mjs` ⇒ ⇒ **EXIT=0（6/6 × 三面）**｜分支与提交：`feat/image-context-desktop-20261217`（工作树 `.worktrees/image-context-desktop-20261217`，基线 master `390e437a`）＋ 代码提交 `bd753a0e`。
 **Updated**: 2026-12-17 (㰥 **「别人的改造漏了一个调用点 —— 而这一刀真正的收获:**「**『必填参数一加，调用点不会自己跟上』⇒ ⇒ master 从那一刻起就编不出包 ⇒ ⇒ 而失败长得像『别人的错』：报错的是自测文件，真相是上一刀只改了一半**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-17 | authority=measured | scope=project | source=上一刀（Android TLS 咽喉）出包时 `flutter build apk --debug` **红**：「lib/services/companion_self_test.dart:45:43: Error: Required named parameter 'attachAudioFeed' must be provided.」 | 改动=**影仓（shadow）主检出**〔**改** `shadow-mobile/lib/services/companion_self_test.dart`（＋9／−2：补 `attachAudioFeed: (callback) => recorder.onAudioChunk = callback` ＋ 删掉旧的「自己挂一次」那一行）〕 —— **本刀只动影仓一个文件**：已进 master（提交 `c4f6eb21`）；在飞脏项（`.scratch/`／`abi_min_host.obj`／benchmark reports）**一字未动**；未改任何版本号｜未改 API 契约（端点集合一字未增）｜未动其它 workflow／闸 | 读数=见 ③ | status=active | supersedes=none

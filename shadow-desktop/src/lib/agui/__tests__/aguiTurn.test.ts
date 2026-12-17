@@ -87,6 +87,45 @@ describe('runAguiTurn', () => {
     expect(res.toolCalls).toEqual([]);
   });
 
+  it('前面几轮带过的图 ⇒ ⇒ **这一轮的内容里带上它**（大脑只记引用 ⇒ ⇒ 客户端再带一次）', async () => {
+    const { client, calls } = makeClient([
+      {
+        chunks: [
+          'data:{"type":"TEXT_MESSAGE_CONTENT","messageId":"m1","delta":"它的轮毂呢"}\n\n',
+          'data:{"type":"RUN_FINISHED","threadId":"t","runId":"r1"}\n\n',
+        ],
+      },
+    ]);
+    await runAguiTurn(
+      client,
+      {
+        conversationId: 'c1',
+        content: [{ type: 'text', text: '它的轮毂呢' }],
+        carriedMedia: [
+          {
+            type: 'image',
+            source: { type: 'data', value: 'aGVsbG8=', mimeType: 'image/png' },
+            metadata: { artifactId: 'a1' },
+          },
+        ],
+      },
+      {
+        onTextDelta: () => {},
+        onToolCall: async () => ({ ok: true, content: '' }),
+        onToolFailed: () => {},
+        onToolResult: () => {},
+      },
+    );
+    expect(calls).toHaveLength(1);
+    const content = calls[0].body.messages[0].content as {
+      type: string;
+      source?: { type: string; value: string; mimeType?: string };
+    }[];
+    expect(content[0]).toEqual({ type: 'text', text: '它的轮毂呢' });
+    expect(content[1].type).toBe('image');
+    expect(content[1].source?.value).toBe('aGVsbG8=');
+  });
+
   it('大脑点了名 ⇒ ⇒ 界面执行 ⇒ ⇒ 结果随**下一次请求**带回去(续答也吐出来)', async () => {
     const { client, calls } = makeClient([
       { chunks: TOOL_ROUND },
