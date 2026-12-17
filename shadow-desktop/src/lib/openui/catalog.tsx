@@ -67,7 +67,7 @@ export const OpenUiTaskCard = defineComponent({
     priority: z.enum(OPENUI_TASK_PRIORITY_VALUES).optional(),
   }),
   description:
-    'One concrete task on the task board. Use it for a task, a to-do item or a ' +
+    'One concrete task on the task board. Use it for a task, a to-do item or ' +
     'work item — with its title, an optional description, its lifecycle status ' +
     '(pending, in_progress, completed, cancelled, overdue) and its priority ' +
     '(low, medium, high).',

@@ -54,12 +54,23 @@ describe('官方提示词', () => {
     expect(prompt).toContain('You are the shadow assistant.');
   });
 
-  it('末尾两条规则说清「两个组件都能当根」与「位置参数」', () => {
+  it('末尾三条规则说清「两个组件都能当根」「位置参数」与「用户语言」', () => {
     const prompt = openUiSystemPrompt();
     for (const rule of OPENUI_ROOT_RULES) {
       expect(prompt).toContain(rule);
     }
     expect(prompt).toContain('`root = AgentStatusIndicator(...)`');
+    // ⚠️ **语言规则不许消失** —— 「OpenUI 回英文」那道防线：
+    //   可见文案随用户语言 ＋ 协议值（status/priority）照词表原样、绝不翻译。
+    expect(OPENUI_ROOT_RULES).toContain(
+      'Language: write every user-visible string (title, description, message) in ' +
+        'the language the user is writing in. Keep the enumerated values ' +
+        '(status, priority) exactly as the vocabulary lists them — those are ' +
+        'protocol values, never translated.',
+    );
+    expect(prompt.indexOf('Language: write every user-visible string')).toBeGreaterThan(
+      prompt.indexOf('Optional arguments are positional'),
+    );
   });
 
   it('用户轮附加的那一段 = 官方提示词（逐字）', () => {
