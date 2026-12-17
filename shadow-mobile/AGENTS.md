@@ -1,3 +1,27 @@
+**Updated**: 2026-12-17 (㭹 **「这段对话带过的图，下一轮要一起带上」—— 而这一刀真正的收获:**「**媒体留在上下文里**是跨两仓的一件事 ⇒ ⇒ 大脑管对话史、客户端管字节 ⇒ ⇒ 少一头就断」** —— 父仓 `shadow/AGENTS.md` 那条记**跨两仓那一面**，本条记**移动端这一侧**。)
+> 信封：epoch=2026-12-17 | authority=measured | scope=project | source=用户原话「好像直接发送图片也有类似的问题，图片不会被带到聊天上下文中。」 | 改动=**新** `lib/services/conversation_media.dart`（会话媒体接缝）＋ **改** `lib/providers/chat_provider.dart`（`_submit` 带上带过的图 ＋ 切会话／新对话／清空就清）＋ **新** `test/unit/conversation_media_test.dart`（7 条） | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么**
+　❶ **接缝**（`ConversationMedia`）：**只带图**（文本类内联进 prompt ⇒ 每轮都带就顶爆上下文）、≤3 张、≤8MB、**本轮已经带过的那几张排除**（带两遍＝白跑一趟字节）、**换会话／新对话／清空就清**（上一段对话的图不属于下一段）。
+　❷ **接线**：`_submit`（发出去那一个漏斗）把「这段对话带过的图」与本轮的新附件**一起**发给大脑 ⇒ ⇒ 大脑那一轮**看得见**上一轮那张图。
+　❸ **为什么是客户端带**：大脑的会话记录**只记引用、不记字节**（字节在资料库）⇒ ⇒ 大脑手上**没有**那份字节 ⇒ ⇒ 下一轮要图 ⇒ ⇒ **客户端再带一次**。
+
+② **⚠ 真撞**
+　❶ **两个发送入口**（带附件的那条与纯文本的那条）⇒ ⇒ 接线必须落在**共同的漏斗**上 ⇒ ⇒ 落在 `_submit` ⇒ ⇒ 两条路都带上。
+　❷ **用户刚发的那张图**既在「本轮附件」里、又在「带过的图」里 ⇒ ⇒ 带两遍就是白跑一趟字节 ⇒ ⇒ 按 artifactId 排除。
+
+③ **⚠ 读数与权威等级**
+　❶ `flutter test test/unit/conversation_media_test.dart` ⇒ **7/7 绿**；❷ `dart analyze` 本刀三个文件 ⇒ **零新增**；❸ 跨仓闸 `scripts/check-conversation-media.mjs` ⇒ **EXIT=0（6/6）**；❹ **真机级 —— 未测到**（本机无活的大脑、LX04 装不下正式包）；❺ **CI 级 —— 未测到**（未推远端）。
+
+④ **⚠ 仍然欠着的**
+　❶ **真机复现**（发图 → 追问 ⇒ 模型这一轮还看得见）；❷ **App 重启后那批图不再被带**（进程内的记忆 ⇒ ⇒ 要按 artifactId 从资料库取回字节才补得上）；❸ **每轮重带字节的代价**与预算（三张／8MB）待真机读数调。
+
+⑤ **⚠ 圈码**
+　⚠ 本条占 **U+3B79（㭹）** —— 官方口径窗口 U+3B74–U+3B7D 里**最高**的一枚双零（字形 0 ／ 码位串 0）⇒ ⇒ ⚠ 上一刀那条占 U+3B7B ⇒ ⇒ 避开；⇒ ⇒ **主检出手动补查**零命中。
+
+⑥ **⚠ 落笔后取号闸读数**
+　`node scripts/check-ledger-codepoint-take.mjs --verify U+3B79` ⇒ ⇒ 落笔后字形命中 6 ／ 码位串命中 6 ⇒ ⇒ 已被本条占用（落笔前 0／0 ⇒ CLEAN）；撞号闸三面零违规 EXIT=0。
+
 **Updated**: 2026-12-17 (㭳 **「陪伴模式「显示 vad 开启，但说什么都收不到回应」—— 而这一刀真正的收获:**「**『没人收』和『没人判』是同一族的两种病 —— 这次是**那根线没人接**：麦克风开着、界面写着「我在听」，而那根 PCM 回调**在别人手里被摘掉了** ⇒ ⇒ 一个字节都进不了端点判定 ⇒ ⇒ VAD 一次都不问 ⇒ ⇒ **零错误、零回应**（失败长得像成功）**」** —— 用户逐字（「陪伴模式显示vad开启但是实际说什么都收不到回应排查陪伴模式」)，本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-17 | authority=measured | scope=project | source=用户逐字（「陪伴模式显示vad开启但是实际说什么都收不到回应排查陪伴模式」） | 改动=**shadow 隔离工作树**〔**改** `shadow-mobile/lib/providers/companion_loop_provider.dart`（**订阅归消费者**：新增 `attachAudioFeed` 缝；`start()` 挂／`stop()`＋`shutdown()` 摘；**失聪探针**：麦开着但 6 秒没来一块 PCM ⇒ ⇒ 说真话；`chunksSeen` 公开读法）｜**改** `shadow-mobile/lib/screens/chat_screen.dart`（**删掉**那个把 PCM 回调置空的遗留监听）｜**改** `shadow-mobile/lib/l10n/app_zh.arb` ＋ `app_en.arb`（**新 1 键** `companionModeAudioStalled`）｜**改** `shadow-mobile/lib/generated/l10n/`（`flutter gen-l10n` EXIT=0）｜**改** `shadow-mobile/test/unit/companion_loop_test.dart` ＋ `shadow-mobile/test/widget/companion_mode_test.dart`（存量判据补那条新缝）｜**新** `shadow-mobile/test/unit/companion_audio_feed_test.dart`（**7 条**）｜**改** `shadow-mobile/AGENTS.md`（本条）〕 —— **本刀只动隔离工作树**（`.worktrees/companion-audio-feed-20261217`，分支 `feat/companion-audio-feed-20261217`，基线 master `57f4f1f5`）：主检出里**上一刀那批在飞的移动端改动一字未动**｜未改任何版本号｜未改 API 契约｜未删任何闸｜未跳过任何自检｜未改闸的允许清单／负控夹具 | 读数=见 ③ | status=active | supersedes=none
@@ -3090,3 +3114,5 @@ Sibling desktop has the same shape — see E2E assessment §3.6-3.9 for the desk
 | (older — see git log) | Cortex client wiring (Sprint 1+2); main_agent + mobile_action_agent split; WebRTC companion mode; wake-word service; multimodal input; session transfer |
 
 > The mobile project shares its git repository with shadow-desktop (`https://github.com/iBLOC/shadow/.git`), so commits are interleaved. Filter with `git log --author ...` or by `feat(mobile)` / `feat(shadow-mobile)` prefix.
+
+
