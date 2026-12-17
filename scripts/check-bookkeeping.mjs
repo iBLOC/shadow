@@ -49,6 +49,12 @@
  *      移动三处**逐字一致**（只改一端 ⇒ 画得出来、按下去没人管）。
  *   K18 **会话轮存图片引用**：用户轮的 `artifact_ids` 落盘（同一格事实信封）、
  *      AG-UI part 带 `metadata.artifactId`、移动端按引用重画（重开不走丢）。
+ *      ⚠️ **逐段认形状**（2026-12-17 那一刀）：这条链有五段（归档 → part 的
+ *      metadata → 大脑取值 → 落盘 → 重开重画）⇒ ⇒ 断**任何一段**都是「图
+ *      发出去了、重开就没了」⇒ ⇒ 失败长得像成功 ⇒ ⇒ 每段各有一格。
+ *      ⚠️ **接线那一格**认的是「那个**按下标**存归档 id 的 Map 有没有被**传进**
+ *      parts 构造函数」，**不是**「文件里出现过 `artifactId` 这个词」
+ *      （注释里写一遍就绿 ⇒ ⇒ 灯没接线也照样绿）。
  *
  * ## 用法
  *
@@ -100,6 +106,21 @@ function toolBlock(src, marker) {
     (n) => n > 0,
   );
   return rest.slice(0, cuts.length ? Math.min(...cuts) : rest.length);
+}
+
+/**
+ * 取一个**函数体**（从标记到下一个**顶格** `}`）—— **认形状不认关键词**。
+ *
+ * ⚠️ **为什么不用固定窗口**：窗口会把下一个函数算进来 ⇒ ⇒ 「缺格」被邻居
+ *   喂饱 ⇒ ⇒ 变异零红（这一族的老教训）。
+ * ⚠️ **为什么切到顶格 `}`**：函数体里的嵌套收口都是缩进的 ⇒ ⇒ 顶格那个
+ *   才是这个函数的结尾。
+ */
+function fnBody(src, marker) {
+  const i = src.indexOf(marker);
+  if (i < 0) return '';
+  const j = src.indexOf('\n}', i);
+  return j < 0 ? src.slice(i) : src.slice(i, j);
 }
 
 /** 工具块里的 description（单行双引号）——两端都按这一份形状抽取。 */
@@ -173,6 +194,14 @@ export function readSources() {
       join(REPO_ROOT, 'shadow-mobile', 'lib', 'services', 'encephalon', 'encephalon_client.dart'),
     ),
     mobileChat: readText(join(REPO_ROOT, 'shadow-mobile', 'lib', 'providers', 'chat_provider.dart')),
+    // AG-UI part 的 metadata（移动端那一半 —— 与桌面端 `client.ts` 逐字对等）。
+    mobileAguiClient: readText(
+      join(REPO_ROOT, 'shadow-mobile', 'lib', 'agui', 'agui_client.dart'),
+    ),
+    // 移动端：legacy 载荷 ⇒ AG-UI 内联附件（`artifactId` 在这儿从载荷取出来）。
+    mobileAguiDeviceTool: readText(
+      join(REPO_ROOT, 'shadow-mobile', 'lib', 'agui', 'agui_device_tool.dart'),
+    ),
     // 用户气泡按引用重画（重开时旧轮没有本地路径）。
     mobileLocalChat: readText(
       join(REPO_ROOT, 'shadow-mobile', 'lib', 'widgets', 'chat', 'local_chat_view.dart'),
@@ -742,27 +771,81 @@ export function evaluate(s) {
 
   // ── K18 会话轮存图片引用（重开按引用重画）────────────────────────
   {
-    const brainOk =
+    // ⚠️ **认形状，不认关键词**（2026-12-17 那一刀）：原来那三格是
+    //   `includes('artifactId')` / `includes('turn.artifactIds')`
+    //   ⇒ ⇒ **注释里写一遍那个词就绿** ⇒ ⇒ 「灯没接线」也照样绿
+    //   ⇒ ⇒ 现在逐段按**函数体**与**调用形状**认。
+    //
+    // ⚠️ **为什么必须逐段认**：这条链有五段（归档 → part 的 metadata →
+    //   大脑取值 → 落盘 → 重开重画）⇒ ⇒ 断**任何一段**都是「图发出去了、
+    //   重开就没了」⇒ ⇒ 失败长得像成功 ⇒ ⇒ 每段都要有自己的格子。
+    //
+    // ⚠️ **接线那一格**（老教训：认形状不认关键词）：桌面端那个「**按下标**
+    //   存归档 id 的 Map」必须**真的被传进** parts 构造函数 ⇒ ⇒ 只声明不用
+    //   ＝ 灯没接线 ⇒ ⇒ 这里认的是「传没传」。
+    const brainPersist =
       s.brainConversations.includes('pub artifact_ids: Vec<String>') &&
       s.brainConversations.includes('pub fn with_artifacts') &&
       s.brainConversations.includes('pub fn turn_facts_of') &&
       s.brainShadow.includes('user_turn_with_artifacts') &&
-      s.brainShadow.includes('artifact_id: Option<String>') &&
-      s.brainAgui.includes('"artifactId"');
-    const desktopOk = s.desktopAguiClient.includes('artifactId');
-    const mobileOk =
+      s.brainShadow.includes('artifact_id: Option<String>');
+    // 大脑取值：**part 转换那个函数体**里从 metadata 取 artifactId。
+    const brainRead = (() => {
+      const body = fnBody(s.brainAgui, 'fn agui_part_to_attachment');
+      return body.includes('.get("metadata")') && body.includes('.get("artifactId")');
+    })();
+    // 桌面端 part：metadata 块里真的有 artifactId **键**（函数体内；注释不算）。
+    const desktopPart = /artifactId\s*:/.test(
+      fnBody(s.desktopAguiClient, 'export function buildAguiUserContent'),
+    );
+    // 桌面端接线：**按下标存**归档 id 的那个 Map 必须被传进 parts 构造函数。
+    const desktopWire = (() => {
+      const m = /const\s+(\w+)\s*=\s*new Map<number,\s*string>\(\)/.exec(
+        s.desktopConversation,
+      );
+      if (!m) return false;
+      return new RegExp(
+        'buildAguiUserParts\\([\\s\\S]{0,400}?\\b' + m[1] + '\\b',
+      ).test(s.desktopConversation);
+    })();
+    // 移动端 part：同上（Dart 那一半）。
+    const mobilePart = /'artifactId'\s*:/.test(
+      fnBody(s.mobileAguiClient, 'List<Map<String, dynamic>> buildAguiUserContent'),
+    );
+    // 移动端接线：写进载荷 ＋ 从载荷取出来塞进 `AguiInlineFile`。
+    const mobileWire =
+      /\[\s*'artifactId'\s*\]\s*=/.test(s.mobileChat) &&
+      /artifactId\s*:\s*payload\s*\[\s*'artifactId'\s*\]/.test(s.mobileAguiDeviceTool);
+    // 重开按引用重画（移动端那一半：读历史引用 ＋ 按引用画）。
+    const mobileDraw =
       s.mobileClient.includes('artifact_ids') &&
       s.mobileChat.includes('turn.artifactIds') &&
       s.mobileLocalChat.includes('ArtifactImageTile');
-    if (!brainOk || !desktopOk || !mobileOk) {
+    if (
+      !brainPersist ||
+      !brainRead ||
+      !desktopPart ||
+      !desktopWire ||
+      !mobilePart ||
+      !mobileWire ||
+      !mobileDraw
+    ) {
       fail(
         'K18',
         'turn artifacts',
-        !brainOk
+        !brainPersist
           ? '大脑没有把这一轮的图片引用落进会话轮（重开就丢图）'
-          : !desktopOk
-            ? '桌面端 AG-UI part 没带 artifactId'
-            : '移动端没读/没按引用重画（旧轮图片看不见）',
+          : !brainRead
+            ? '大脑不从 part 的 metadata 里取 artifactId（图引用落不进会话轮）'
+            : !desktopPart
+              ? '桌面端的 AG-UI part 没在 metadata 里带 artifactId'
+              : !desktopWire
+                ? '桌面端归档了图却没把引用传进 parts（灯没接线）'
+                : !mobilePart
+                  ? '移动端的 AG-UI part 没在 metadata 里带 artifactId'
+                  : !mobileWire
+                    ? '移动端没把归档引用写进载荷／没取出来（旧轮图片看不见）'
+                    : '移动端没读/没按引用重画（旧轮图片看不见）',
       );
     }
   }
@@ -1014,6 +1097,58 @@ function selfTest() {
           'pub artifact_ids: Vec<String>,',
           '',
         );
+      },
+    },
+    {
+      rule: 'K18',
+      label: 'K18（桌面端 part 不带 artifactId 键）',
+      mutate: (s) => {
+        // ⚠️ 删的是**函数体里那一行**（不是注释、不是接口声明）⇒ ⇒
+        //   旧判据（`includes('artifactId')`）照样绿 ⇒ ⇒ 这就是
+        //   「认关键词没牙」的直接证据。
+        s.desktopAguiClient = s.desktopAguiClient.replace(
+          '...(f.artifactId ? { artifactId: f.artifactId } : {}),',
+          '',
+        );
+      },
+    },
+    {
+      rule: 'K18',
+      label: 'K18（桌面端归档了却没把引用传进 parts）',
+      mutate: (s) => {
+        // ⚠️ **不许带 `\n`**（2026-12-17 实测）：那个文件是 **CRLF**
+        //   ⇒ ⇒ `'...\n'` 匹配不上 ⇒ ⇒ 变异没生效 ⇒ ⇒ 自检报「零条」。
+        s.desktopConversation = s.desktopConversation.replace(
+          '      artifactIdByImage,',
+          '',
+        );
+      },
+    },
+    {
+      rule: 'K18',
+      label: 'K18（移动端 part 不带 artifactId 键）',
+      mutate: (s) => {
+        s.mobileAguiClient = s.mobileAguiClient.replace(
+          "if (f.artifactId != null) 'artifactId': f.artifactId,",
+          '',
+        );
+      },
+    },
+    {
+      rule: 'K18',
+      label: 'K18（移动端没把归档引用从载荷取出来）',
+      mutate: (s) => {
+        s.mobileAguiDeviceTool = s.mobileAguiDeviceTool.replace(
+          "artifactId: payload['artifactId'],",
+          '',
+        );
+      },
+    },
+    {
+      rule: 'K18',
+      label: 'K18（大脑不从 metadata 取 artifactId）',
+      mutate: (s) => {
+        s.brainAgui = s.brainAgui.replace('.get("artifactId")', '.get("artifact_id")');
       },
     },
   ];
