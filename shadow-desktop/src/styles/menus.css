@@ -64,10 +64,76 @@
   box-shadow: var(--shadow-overlay) !important;
   padding: var(--menu-surface-padding) !important;
   min-width: var(--menu-surface-min-width) !important;
+  /* ⚠️ **面宽上限** —— 见下一节「② 面宽上限」⇒ ⇒ 不是只有一个下限就够了 */
+  max-width: var(--menu-surface-max-width) !important;
 }
 
 /* ============================================================
- * ② 列表（行容器）—— 高度与滚动归它
+ * ② 面宽上限 —— 「浮层不许宽于侧栏」
+ * ============================================================ */
+
+/**
+ * ⚠️⚠️ **为什么要有这一格**（2026-12-17 真渲染实测，**Chromium 159.0.8154.6**
+ *   （Playwright 自带，headless），1440×900，vite dev server 的 web 形态）：
+ *   菜单面**只有下限、没有上限** ⇒ ⇒ 面的宽度由**内容**说了算
+ *   ⇒ ⇒ 而 Radix 的 Select 带一条「**内容与触发器同宽**」的惯例：
+ *   ❶ Viewport 自带 `min-w-[var(--radix-select-trigger-width)]`；
+ *   ❷ Radix 在 position() 里把 `contentWrapper.style.minWidth` 写成
+ *      **触发器的像素宽**（`contentWrapper.style.minWidth = minContentWidth + "px"`）
+ *   ⇒ ⇒ **触发器多宽，面就多宽**。
+ *
+ *   ⚠️ **实测（修前，/memory 那一格筛选器）**：触发器 **1132px**
+ *   ⇒ ⇒ 面板 **1140px** ⇒ ⇒ **比侧栏（260px）宽 4.4 倍**
+ *   ⇒ ⇒ 这就是「菜单比侧边栏宽」那一格的真正成因。
+ *   ⇒ ⇒ 修后同一格：面板 **260px**（正好等于侧栏宽）⇒ ⇒ 内部无横向溢出
+ *   ⇒ ⇒ （修后实测 scrollWidth 260 ＝ clientWidth 260）。
+ *
+ * ⚠️ **口径（推断，不是抄来的约定）**：仓里**没有**既有的
+ *   「菜单面与侧栏宽度关系」约定（2026-12-17 菜单规格只写了最小宽与最大高）
+ *   ⇒ ⇒ 这一格按**最保守口径**取「**浮层宽度不超过侧边栏容器宽度**」
+ *   ⇒ ⇒ 260px ＝ 主导航侧栏的宽度（d12636da 钉死的那一档：astryx SideNav
+ *   量到 293px ⇒ 修回 `w-[260px]`）⇒ ⇒ **这一档是推断**。
+ *
+ * ⚠️⚠️ **要压住的是三层，不是一层**（只改一个常量＝治不了）：
+ *   ❶ **表面**（`.menu-surface` / `[popover] > [role='menu']`）⇒ max-width；
+ *   ❷ **Radix 的 popper 外壳**（`[data-radix-popper-content-wrapper]`）
+ *      ⇒ 它被 Radix 用**行内样式**写成 `min-width: <触发器宽>px`
+ *      ⇒ ⇒ 行内普通样式压不住 ⇒ 只有作者的 `!important` 压得住；
+ *   ❸ **Radix 的 viewport**（`[data-radix-select-viewport]`）
+ *      ⇒ 它自带的 `min-w-[var(--radix-select-trigger-width)]` 也要上限化
+ *      ⇒ ⇒ 否则内容从面板里溢出去。
+ */
+
+/* ❶ 表面 —— 宽度上限（上面那条表面规则里已写，这里只补口径注释） */
+
+/* ❷ Radix 的 popper 外壳 —— 把它那行「跟触发器同宽」的行内 min-width 压回 0
+   ⇒ ⇒ 外壳不再是一只横跨整行的透明大盒子（它会挡住底下那行的点击） */
+[data-radix-popper-content-wrapper] {
+  min-width: 0 !important;
+}
+
+/* ❸ 下拉选择的**内容层**（role=listbox）——
+   宽度 ＝ max(菜单下限, min(触发器宽, 面上限))
+   ⇒ ⇒ 触发器窄时面板仍跟着触发器（Radix 的惯例保留）
+   ⇒ ⇒ 触发器宽时面板被上限压住（这一格就是修的那一刀） */
+[role='listbox'] {
+  min-width: max(
+    var(--menu-surface-min-width),
+    min(var(--radix-select-trigger-width), var(--menu-surface-max-width))
+  ) !important;
+}
+
+/* ❸ viewport —— 它自带的 min-w-[var(--radix-select-trigger-width)] 也要上限化
+   ⇒ ⇒ 这里给 **0** 而不是「同一个带」：viewport 是 `w-full`（内容盒的 100%）
+   ⇒ ⇒ 它的下限应该是**内容盒**（表面宽 − 内边距），不是表面宽
+   ⇒ ⇒ 否则下限比内容盒大 8px（内边距 4×2）⇒ ⇒ 面板内部横向溢出 8px
+   ⇒ ⇒ （实测：上限压住后 scrollWidth 268 vs clientWidth 260） */
+[role='listbox'] [data-radix-select-viewport] {
+  min-width: 0 !important;
+}
+
+/* ============================================================
+ * ③ 列表（行容器）—— 高度与滚动归它
  * ============================================================ */
 [role='menu'] {
   max-height: var(--menu-surface-max-height) !important;
@@ -90,7 +156,7 @@
 }
 
 /* ============================================================
- * ③ 行（row）
+ * ④ 行（row）
  * ============================================================ */
 .astryx-item,
 .menu-row {
@@ -147,7 +213,7 @@
 }
 
 /* ============================================================
- * ④ 分隔线（separator）
+ * ⑤ 分隔线（separator）
  * ============================================================ */
 .astryx-divider,
 .menu-separator {
@@ -159,7 +225,7 @@
 }
 
 /* ============================================================
- * ⑤ 分组标题 / 快捷键位（本仓自己画的那两格 —— astryx 无等价物）
+ * ⑥ 分组标题 / 快捷键位（本仓自己画的那两格 —— astryx 无等价物）
  * ============================================================ */
 .menu-label {
   padding-block: var(--menu-row-padding-block) !important;
@@ -180,7 +246,7 @@
 }
 
 /* ============================================================
- * ⑥ 原生 <select>（迁移期兜底）
+ * ⑦ 原生 <select>（迁移期兜底）
  * ============================================================
  * ⚠️ 18 处原生 select 正在迁到组件库的 Select；这一段是**过渡期的兜底**：
  *    万一还有漏网的原生控件，弹层底色/文字色不许掉回浏览器默认

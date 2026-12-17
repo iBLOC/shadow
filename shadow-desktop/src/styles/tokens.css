@@ -65,6 +65,7 @@
   --menu-surface-radius: 10px;
   --menu-surface-padding: 4px;
   --menu-surface-min-width: 160px;
+  --menu-surface-max-width: 260px;
   --menu-surface-max-height: 320px;
   --menu-row-radius: 6px;
   --menu-row-min-height: 32px;

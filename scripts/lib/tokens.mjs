@@ -260,6 +260,7 @@ export function buildCss(tokens) {
   L.push(`  --menu-surface-radius: ${tokens.menu.surfaceRadius};`);
   L.push(`  --menu-surface-padding: ${tokens.menu.surfacePadding};`);
   L.push(`  --menu-surface-min-width: ${tokens.menu.surfaceMinWidth};`);
+  L.push(`  --menu-surface-max-width: ${tokens.menu.surfaceMaxWidth};`);
   L.push(`  --menu-surface-max-height: ${tokens.menu.surfaceMaxHeight};`);
   L.push(`  --menu-row-radius: ${tokens.menu.rowRadius};`);
   L.push(`  --menu-row-min-height: ${tokens.menu.rowMinHeight};`);
