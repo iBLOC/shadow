@@ -76,6 +76,22 @@
         "desktop-gpu",
         "mobile-android"
       ]
+    },
+    {
+      "id": "vad-silero",
+      "file": "models/vad/silero-vad/silero_vad.onnx",
+      "bytes": 1807522,
+      "sha256": "A35EBF52FD3CE5F1469B2A36158DBA761BC47B973EA3382B3186CA15B1F5AF28",
+      "license": "MIT（Silero VAD 模型本体）· Apache-2.0（sherpa-onnx 的 VAD 绑定与分发仓）",
+      "upstream": "Silero VAD（sherpa-onnx 官方绑定的 VAD 图；上游仓 csukuangfj/vad 整仓 1.15 GB ⇒ ⇒ 只取引擎吃的那一件）",
+      "kind": "file",
+      "url": "https://hf-mirror.com/csukuangfj/vad/resolve/main/silero_vad.onnx",
+      "mirror": "https://huggingface.co/csukuangfj/vad/resolve/main/silero_vad.onnx",
+      "role": "语音活动检测（Silero VAD）—— 陪伴／唤醒循环的第一道闸；**只有 1.8 MB** ⇒ ⇒ 内置几乎不涨体积 ⇒ ⇒ 首装即用（不必先下载）",
+      "feature": "vad",
+      "channels": [
+        "mobile-android"
+      ]
     }
   ]
 }

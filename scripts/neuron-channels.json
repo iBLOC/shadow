@@ -326,7 +326,8 @@
         "tract"
       ],
       "bundled_models": [
-        "campplus"
+        "campplus",
+        "vad-silero"
       ],
       "note": "✅ **MNN 的 LLM 腿与 llama.cpp 腿都进了这一档的产品链**（2026-12-07）：大脑（encephalon）的 manifest 加了 `mnn` / `llamacpp` 两档转发（→ `neuron/mnn` / `neuron/llamacpp`）⇒ ⇒ 大脑（encephalon）同一跳转发 ⇒ ⇒ **并进 `mobile-base`**（发行脚本只传 `mobile-memory` ⇒ ⇒档位不在 profile 里 ＝ 那条腿**根本没编** ⇒ ⇒ 「出厂档」在**产物**上才成立）⇒ ⇒ App 里那份 libencephalon.so 从今天起**带**这两条腿（此前只有 **bench 侧的独立 neuron 实例**带 ⇒ ⇒产品链那一跳从未转发过 ⇒ ⇒ 渠道表那一栏**不许**写它们 ⇒ ⇒ 闸 G15 逐跳对账）。⚠️ **MNN 的 C++ 静态编进 .so** ⇒ ⇒ APK 里**没有** libMNN*.so（闸 N19 的产物层）⇒ ⇒ 宿主只许走neuron 的对外接口（架构硬约束）。⚠️ **mnn-vulkan 不进产品链**（仍是 bench 侧那一档）：① MNN 的 Vulkan 后端在 Z Fold 5 上**三档都回落 CPU**（vulkan/opencl/npu 三档都没有 GPU 占用）⇒ ⇒那条加速路径**没有一格真跑在 GPU 上的读数** ⇒ ⇒ 未证实的路不进出厂链；② 它要 NDK API 24（libvulkan.so 的桩库只在 API 24+）⇒ ⇒ 会抬高整个 App 的 minSdk（产品级的决定，不是加一个 feature的事）；③ 体积。⚠️ **构建期前置条件变了**（见 release.requires）：llama.cpp 要 cmake ＋ C++ 工具链（Windows 上要 `CMAKE_GENERATOR=Ninja`：默认的 MSBuild 生成器会炸）＋ Android 上要`libc++_shared.so`（APK 的 jniLibs 已带）；MNN 要它的 C++ 源码（`MNN_SOURCE_PATH`）＋ cmake ＋ ninja⇒ ⇒ **缺前置条件就编不过这一档**（`missing_requirement_behavior` ＝ fail-the-build ⇒ ⇒ 不许静默编出一个没有这两条腿的 .so）。",
       "platforms": [

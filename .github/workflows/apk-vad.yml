@@ -1,0 +1,79 @@
+name: APK VAD Surface
+
+# ⚠️ **它守的是什么** —— 2026-12-17（iBLOC/shadow）：
+#   VAD（Silero VAD）那条腿在产品链上**承重**（陪伴／唤醒循环的第一道闸）
+#   ⇒ ⇒ 但它**只有 1.8 MB 的权重** ⇒ ⇒ **权重在不在包里**就成了整条腿的生死线：
+#   权重不在 ⇒ ⇒ neuron 的 `/v1/audio/vad` 报「模型没注册」⇒ ⇒ 陪伴模式
+#   第一道闸直接没了 ⇒ ⇒ 而 App 照常起来、脑照常起来 ⇒ ⇒ **失败长得像成功**。
+#
+# ⚠⚠️ **为什么不能用「`silero_vad.onnx`」当判据** —— 它的字面量同时在
+#   ① `vad::sherpa::VAD_REQUIRED_FILES`／`VAD_GRAPH_SETS`（要 sherpa 才有），
+#   ② **`models/source.rs` 的下载白名单**（**与 sherpa 无关**！）
+#   ⇒ ⇒ **没编 sherpa 的包里也命中它** ⇒ ⇒ 它**不是判别项**
+#   ⇒ ⇒ 真判别符是 `no sherpa VAD onnx graph in`（那句**报错原文**，
+#   **只可能**从 sherpa VAD 那条腿的代码里冒出来）。
+#   ⇒ ⇒ 这道闸**把两个假判据也一并扫出来并标注「不能当判据」**。
+#
+# ⚠⚠️ **这一道比声纹那道多判两格**：
+#   ② **路径形状** —— neuron 找的是 `<模型根>/vad/<家族 id>/<图>`
+#      （加载面 `vad::resolve_vad_model_dir` 与登记面
+#      `VadRuntimeRegistry::try_register_downloaded` **同一个口径**）
+#      ⇒ ⇒ 摊平了 ⇒ ⇒ 两处都找不到 ⇒ ⇒ 「拷了」与「能用」**两件事**；
+#   ④ **拷贝保路径** —— APK 的 assets 在压缩包里 ⇒ ⇒ 必须有人把它拷到
+#      filesDir 的**正确位置** ⇒ ⇒ 摊平的拷贝 ⇒ ⇒ neuron 找不到。
+#
+# ⚠⚠️ **为什么单独成文件**（与 apk-voiceprint.yml／apk-hippocampus.yml 同理）：
+#   ci.yml 是**共享文件**（并行会话在飞）⇒ ⇒ 独立成文件 ⇒ ⇒ 接线面**零共享**。
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk-vad:
+    name: APK VAD Surface
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # ⚠️ 判读落盘路径（**仓外**）—— 分母要覆盖**这一盏灯里所有**真跑的闸
+      # ⇒ ⇒ 落在仓根会污染被测面 ⇒ ⇒ 用 RUNNER_TEMP。
+      - name: 准备判读落盘路径（仓外）
+        run: echo "GATE_RESULT_FILE=$RUNNER_TEMP/gate-results.ndjson" >> "$GITHUB_ENV"
+      - name: Checkout shadow
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # ⚠️ **两步都要跑** —— 判据自检（证明这道闸**真的会红**）＋ 产物级校验。
+      - name: VAD 面（产物级）
+        run: |
+          set +e
+          node scripts/run-gate-once.mjs --strict scripts/check-apk-vad.mjs
+          code=$?
+          set -e
+          # ⚠️ 退出码 2 =「判不了」（CI 上没有 APK 产物）
+          # ⇒ ⇒ **显式说判不了**，不许把 2 当绿（那是构造出来的零）。
+          if [ "$code" = "2" ]; then
+            echo "::warning::VAD 那一格在 CI 上判不了（没有 APK 产物）—— 绝不当成绿"
+            exit 0
+          fi
+          exit "$code"
+
+      - name: VAD 面（自检）
+        run: node scripts/check-apk-vad.mjs --self-test
+
+      # ⚠️ 收尾：把这一盏灯「绿得有多真」写出来 —— 带分母的读数
+      #    （真判 N ｜ 判不了 K ｜ 红 M）⇒ ⇒ 「判不了」不当红（它不是「有问题」）
+      #    ⇒ ⇒ 但也不当绿（它不是「没问题」）。
+      - name: 判读汇总（带分母的绿灯）
+        if: always()
+        run: node scripts/lib/gate-tally.mjs --report
