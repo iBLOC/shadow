@@ -7,8 +7,13 @@ import 'package:shadow_mobile/agui/agui_events.dart';
 
 /// AG-UI 客户端（移动端）—— 判据钉的是**机制**，不是「跑过就算」。
 ///
-/// ⚠️ **与桌面端那份逐字对等**（19 条对 19 条）⇒ ⇒ 两端的协议口径不会各写各的
+/// ⚠️ **与桌面端那份逐字对等** ⇒ ⇒ 两端的协议口径不会各写各的
 /// ⇒ ⇒ 大脑改一处，两端都要改，且**改漏了会当场红**。
+///
+/// ⚠️ **条数**：本文件 **23** 条 ／ 桌面端那份 **22** 条（2026-12-17 实测）
+/// ⇒ ⇒ 两边各有几条**对方那份没有**（桌面端那两条是「中止信号」，移动端
+/// 那三条是「归档引用」＋「真机 fixture 归约」）⇒ ⇒ **不许**再把这句
+/// 「逐字对等」写成一个假的数 ⇒ ⇒ 数以实测为准。
 ///
 /// ⚠️ 客户端这一层最危险的失败**长得像成功** ——
 /// · 事件被静默跳过 ⇒ ⇒ 用户看着「回复少了一段」却不知道为什么；
@@ -298,6 +303,44 @@ void main() {
           },
         },
       ]);
+    });
+
+    test('界面文案随用户的语言走 ⇒ ⇒ 请求带 Accept-Language(少了它就是英文面)', () async {
+      final _FakeHttpClient fake = _FakeHttpClient(
+        'data:{"type":"RUN_FINISHED","threadId":"t","runId":"r"}\n\n',
+      );
+      final AguiClient client = AguiClient(
+        baseUrl: 'http://127.0.0.1:60080',
+        readHeaders: () async => <String, String>{},
+        localeProvider: () => 'zh',
+        httpClient: fake,
+      );
+      final List<String> seen = <String>[];
+      await for (final AguiEvent ev in client.streamTurn(
+        'conv-1',
+        <String, dynamic>{'messages': <Map<String, dynamic>>[]},
+      )) {
+        seen.add(ev.type);
+      }
+      expect(seen, <String>['RUN_FINISHED']);
+      expect((fake.captured! as http.Request).headers['Accept-Language'], 'zh');
+
+      // ⚠️ **拿不到语言 ⇒ ⇒ 那个头不许塞空串**(空串＝「说了一个没说的话」)。
+      final _FakeHttpClient bareFake = _FakeHttpClient(
+        'data:{"type":"RUN_FINISHED","threadId":"t","runId":"r"}\n\n',
+      );
+      final AguiClient bareClient = AguiClient(
+        baseUrl: 'http://127.0.0.1:60080',
+        readHeaders: () async => <String, String>{},
+        httpClient: bareFake,
+      );
+      await for (final AguiEvent ev in bareClient.streamTurn(
+        'conv-1',
+        <String, dynamic>{'messages': <Map<String, dynamic>>[]},
+      )) {
+        expect(ev.type, 'RUN_FINISHED');
+      }
+      expect(bareFake.captured!.headers.containsKey('Accept-Language'), isFalse);
     });
 
     test('非 2xx ⇒ 抛且**带上大脑的原话**(用户能看懂自己错在哪)', () async {

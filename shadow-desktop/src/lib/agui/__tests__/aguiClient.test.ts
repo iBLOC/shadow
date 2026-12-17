@@ -232,6 +232,45 @@ describe('AguiClient.streamTurn', () => {
     ]);
   });
 
+  it('界面文案随用户的语言走 ⇒ ⇒ 请求带 Accept-Language(少了它就是英文面)', async () => {
+    const calls: { init: RequestInit }[] = [];
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      calls.push({ init });
+      return fakeResponse(['data:{"type":"RUN_FINISHED","threadId":"t","runId":"r"}\n\n']);
+    }) as unknown as typeof fetch;
+
+    const client = new AguiClient({
+      baseUrl: 'http://127.0.0.1:8787',
+      readHeaders: async () => ({}),
+      locale: () => 'zh-CN',
+      fetchImpl,
+    });
+    const seen: string[] = [];
+    for await (const ev of client.streamTurn('conv-1', { messages: [] })) {
+      seen.push(ev.type);
+    }
+    expect(seen).toEqual(['RUN_FINISHED']);
+    const headers = calls[0].init.headers as Record<string, string>;
+    expect(headers['Accept-Language']).toBe('zh-CN');
+
+    // ⚠️ **拿不到语言 ⇒ ⇒ 那个头不许塞空串**(空串＝「说了一个没说的话」)。
+    const bareCalls: { init: RequestInit }[] = [];
+    const bareFetch = (async (_url: string, init: RequestInit) => {
+      bareCalls.push({ init });
+      return fakeResponse(['data:{"type":"RUN_FINISHED","threadId":"t","runId":"r"}\n\n']);
+    }) as unknown as typeof fetch;
+    const bareClient = new AguiClient({
+      baseUrl: 'http://127.0.0.1:8787',
+      readHeaders: async () => ({}),
+      fetchImpl: bareFetch,
+    });
+    for await (const ev of bareClient.streamTurn('conv-1', { messages: [] })) {
+      expect(ev.type).toBe('RUN_FINISHED');
+    }
+    const bareHeaders = bareCalls[0].init.headers as Record<string, string>;
+    expect(bareHeaders['Accept-Language']).toBeUndefined();
+  });
+
   it('非 2xx ⇒ 抛且**带上大脑的原话**(用户能看懂自己错在哪)', async () => {
     const fetchImpl = (async () =>
       fakeResponse([], 400, 'the image part points at a remote URL — inline the bytes')) as unknown as typeof fetch;

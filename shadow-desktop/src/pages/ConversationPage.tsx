@@ -140,7 +140,7 @@ function fileToDataUrl(file: File): Promise<string> {
 }
 
 export function ConversationPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const {
     conversations,
     activeConversationId,
@@ -898,6 +898,10 @@ export function ConversationPage() {
             // ⚠️ 大脑可能换端口 ⇒ ⇒ **每次发请求前读一次**（不缓存）。
             baseUrl: encephalonClient.getBaseUrl(),
             readHeaders: () => encephalonClient.readHeaders(),
+            // ⚠️ **界面文案随用户的语言走** —— 大脑在 `Accept-Language` 里挑
+            // 语言 ⇒ ⇒ 少了这个头 ⇒ ⇒ 脑仓画出来的是**英文**面
+            // （`Tasks (0)` / `No tasks yet.`）⇒ ⇒ 中文界面里中英混排。
+            locale: () => i18n.language,
           });
           const turn = await runAguiTurn(
             aguiClient,

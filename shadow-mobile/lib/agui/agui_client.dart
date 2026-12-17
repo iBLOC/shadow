@@ -177,11 +177,23 @@ class AguiClient {
   /// 读门头（影子锁 ∪ admin token）—— 与既有 transport 同一条纪律。
   final Future<Map<String, String>> Function() readHeaders;
 
+  /// 「用户现在用什么语言」—— 发请求的那一刻才调用。
+  ///
+  /// ⚠️ **界面文案随用户的语言走**：大脑在 `Accept-Language` 里挑语言
+  /// （`encephalon/src/a2a/a2ui_i18n.rs`）⇒ ⇒ **少了这个头 ⇒ ⇒ 脑仓
+  /// 画出的是英文界面**（`Tasks (0)` / `No tasks yet.`）⇒ ⇒ 中文 App
+  /// 里中英混排。
+  ///
+  /// ⚠️ **形状要说清**：脑仓按**连字符**切主语言（`zh-CN` ⇒ `zh`）⇒ ⇒
+  /// 这里给的是 App 的语言码（`zh` / `en`，见 `AppLocalizations.localeName`）。
+  final String? Function()? localeProvider;
+
   final http.Client _http;
 
   AguiClient({
     required String baseUrl,
     required this.readHeaders,
+    this.localeProvider,
     http.Client? httpClient,
   })  : baseUrl =
             baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl,
@@ -201,6 +213,12 @@ class AguiClient {
       'Content-Type': 'application/json',
       ...await readHeaders(),
     };
+    // ⚠️ **界面文案随用户的语言走** —— 少了这个头 ⇒ ⇒ 脑仓画出来的是英文面。
+    // ⚠️ **拿不到就不带那个头**（绝不塞空串 ⇒ ⇒ 那是「说了一个没说的话」）。
+    final String? locale = localeProvider?.call();
+    if (locale != null && locale.isNotEmpty) {
+      headers['Accept-Language'] = locale;
+    }
     final http.Request req = http.Request(
       'POST',
       Uri.parse('$baseUrl${aguiStreamPath(conversationId)}'),
