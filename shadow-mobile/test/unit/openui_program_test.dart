@@ -55,7 +55,7 @@ void main() {
       expect(instruction.contains('TaskCard(title: string'), isTrue);
     });
 
-    test('⚠️ 指令末尾是那两条追加规则（模型最后读到的那一段）', () {
+    test('⚠️ 指令末尾是那三条追加规则（模型最后读到的那一段）', () {
       final instruction = openUiTurnInstruction();
       expect(
         instruction.indexOf('Root component: the root statement must be exactly one of'),
@@ -67,6 +67,14 @@ void main() {
           instruction.indexOf(
             'Root component: the root statement must be exactly one of',
           ),
+        ),
+      );
+      // ⚠️ **语言规则是最后一条** —— 它是模型最后读到的那一句
+      // ⇒ ⇒ 「OpenUI 回英文」那道防线（协议值不许翻译也在这一条里）。
+      expect(
+        instruction.indexOf('Language: write every user-visible string'),
+        greaterThan(
+          instruction.indexOf('Optional arguments are positional'),
         ),
       );
     });

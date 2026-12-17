@@ -87,10 +87,23 @@ jobs:
         if: always()
         run: node scripts/check-openui-port-parity.mjs --self-test
 
-      # ⚠️ 目录漂移闸（真相 ≡ 生成物 ≡ A2UI 那份的词表）—— 纯 node ⇒ ⇒ 无外部依赖
+      # ⚠️ 目录漂移闸（真相 ≡ 生成物 ≡ A2UI 那份的词表 ≡ 桌面端那份的描述）
+      #   —— 纯 node ⇒ ⇒ 无外部依赖
       - name: "Check: OpenUI catalog (跨端一份真相)"
         if: always()
         run: node scripts/run-gate-once.mjs --strict scripts/check-openui-catalog.mjs
+
+      # ⚠️ **模型可见面·追加规则**闸（2026-12-17 加）——
+      #   钉的是「模型最后读到的那一段」⇒ ⇒ 跨端逐字同款 ＋ 必须含语言规则
+      #   ＋ 真接到提示词生成器上 ⇒ ⇒ 「OpenUI 回英文」那道防线不许被悄悄拆掉。
+      # ⚠️ **纯 node**（不碰官方运行时、不碰 dart）⇒ ⇒ 无外部依赖 ⇒ ⇒ 可以 --strict。
+      - name: "Self-test: OpenUI lang rules (判据自检)"
+        if: always()
+        run: node scripts/check-openui-lang-rules.mjs --self-test
+
+      - name: "Check: OpenUI lang rules (跨端逐字同款 ＋ 必须含语言规则)"
+        if: always()
+        run: node scripts/run-gate-once.mjs --strict scripts/check-openui-lang-rules.mjs
 
       # ⚠️ 用**非** `--strict`：官方运行时缺失时退出码 2（判不了）⇒ ⇒ 不当红
       - name: "Check: OpenUI port parity (与官方解析器逐条对拍)"

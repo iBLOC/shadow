@@ -20,7 +20,14 @@
 #   · `benchmark/suites/neuron-android-matrix.json` —— golden（Node 对照物逐字比它）；
 #   · `benchmark/docs/neuron-android-matrix.md`     —— 人看的清单（视图）；
 #   · `benchmark/suites/neuron-android-schema.json`  —— 版本化 schema；
-#   · `benchmark/tests/fixtures/neuron-android-matrix-reference.mjs` —— 独立对照物。
+#   · `benchmark/tests/fixtures/neuron-android-matrix-reference.mjs` —— 独立对照物；
+#   · `shadow-mobile/lib/services/openui/openui_catalog.g.dart` —— OpenUI 目录投影物（生成物）；
+#   · `fixtures/openui/library.schema.json`                      —— OpenUI 目录的官方形状 schema。
+#
+# ⚠️ **后两份是 2026-12-17 补的** —— 它们被 `scripts/check-openui-catalog.mjs`
+#   逐字比对 ⇒ ⇒ 而 Windows 开发机检出成 CRLF、生成器产出 LF ⇒ ⇒ 那个闸在
+#   Windows 上**恒红**（假红）、在 Linux CI 上恒绿 ⇒ ⇒ 同一个 commit 两台机器
+#   结论相反 ⇒ ⇒ 补钉（判据本身也补了归一，见 scripts/lib/eol.mjs）。
 #
 # ## 口径
 #
@@ -34,3 +41,5 @@ benchmark/suites/neuron-android-matrix.json text eol=lf
 benchmark/docs/neuron-android-matrix.md text eol=lf
 benchmark/suites/neuron-android-schema.json text eol=lf
 benchmark/tests/fixtures/neuron-android-matrix-reference.mjs text eol=lf
+shadow-mobile/lib/services/openui/openui_catalog.g.dart text eol=lf
+fixtures/openui/library.schema.json text eol=lf

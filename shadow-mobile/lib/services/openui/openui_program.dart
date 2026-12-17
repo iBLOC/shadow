@@ -73,6 +73,10 @@ const List<String> openUiRootRules = <String>[
   'Optional arguments are positional. To leave an optional argument in the '
       'middle empty, pass null for it — e.g. `root = TaskCard("Ship the release", '
       'null, "in_progress", "high")`. Never use `name: value` syntax.',
+  'Language: write every user-visible string (title, description, message) in '
+      'the language the user is writing in. Keep the enumerated values '
+      '(status, priority) exactly as the vocabulary lists them — those are '
+      'protocol values, never translated.',
 ];
 
 /// 官方系统提示词（**官方生成器**出的，不是手抄的）。
