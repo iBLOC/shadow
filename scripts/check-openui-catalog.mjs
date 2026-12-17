@@ -4,18 +4,24 @@
  *
  * ## 这道闸钉的是什么
  *
- * 业务组件（TaskCard／AgentStatusIndicator）现在住在**四处**：
+ * 业务组件（TaskCard／AgentStatusIndicator）现在住在**五处**：
  *
- *   ❶ `fixtures/openui/catalog.json` —— **真相**（本闸钉它）；
- *   ❷ 移动端 `shadow-mobile/lib/services/openui/openui_catalog.g.dart` —— **投影**（生成物）；
- *   ❸ 移动端 A2UI 那份 `shadow-mobile/lib/services/a2ui/shadow_catalog.dart` —— **另一条协议**；
- *   ❹ 桌面端 `shadow-desktop/src/lib/openui/catalog.tsx` —— **手写**那份（描述是模型可见面）。
+ *   ❦ `fixtures/openui/catalog.json` —— **真相**（本闸钉它）；
+ *   ❧ `shadow-mobile/lib/services/openui/openui_catalog.g.dart` —— **投影**（生成物）；
+ *   ❨ `shadow-mobile/lib/services/a2ui/shadow_catalog.dart` —— **另一条协议**；
+ *   ❩ `shadow-desktop/src/lib/openui/catalog.tsx` —— **手写**那份（描述是模型可见面）。
+ *   ❪ 两份**朗读口径投影**（桌面端 `speech.generated.ts` ＋ 移动端 `openui_speech.g.dart`）
+ *      —— 从同一份真相长出来的**人话**那一层。
  *
- * ⇒ ⇒ 四处各写一遍 ⇒ ⇒ 词表漂了 ⇒ ⇒ 「同一个任务在 A2UI 面显示 pending、
+ * ⇒ ⇒ 五处各写一遍 ⇒ ⇒ 词表漂了 ⇒ ⇒ 「同一个任务在 A2UI 面显示 pending、
  * 在 OpenUI 面显示 in_progress」⇒ ⇒ **界面在说两套话**。
  *
  * ⚠️ **描述也是模型可见面** —— 组件描述会被官方提示词生成器印进组件签名
  * ⇒ ⇒ 描述漂了 ⇒ ⇒ 模型看到的是**另一个组件** ⇒ ⇒ 桌面端那份必须逐字跟着真相走。
+ *
+ * ⚠️ **朗读口径也是模型产物的一部分** —— 模型写出「程序」之后，客户端要把它
+ * 念出来 ⇒ ⇒ 念法不该散落在 UI 里 ⇒ ⇒ 它该住在**真相的 speech 一节**，
+ * 两端各自投影一份 ⇒ ⇒ 两端都在说两套话时，界面读出来也是两套话。
  *
  * ⚠️ **行尾不是内容** —— 比对前把 CRLF 归一成 LF（仓里所有 blob 都是 LF）
  * ⇒ ⇒ 否则 Windows 工作树（autocrlf 检出 CRLF）会**恒红**，Linux CI 恒绿
@@ -32,9 +38,14 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { buildDart, buildLibrarySchema } from './gen-openui-catalog.mjs';
+import {
+  buildDart,
+  buildDartSpeech,
+  buildDesktopSpeech,
+  buildLibrarySchema,
+} from './gen-openui-catalog.mjs';
 import { normalizeEol } from './lib/eol.mjs';
 import {
   findAllCodeMatches,
@@ -69,9 +80,25 @@ const DESKTOP_CATALOG = join(
   'openui',
   'catalog.tsx'
 );
+const DART_SPEECH = join(
+  REPO_ROOT,
+  'shadow-mobile',
+  'lib',
+  'services',
+  'openui',
+  'openui_speech.g.dart'
+);
+const DESKTOP_SPEECH = join(
+  REPO_ROOT,
+  'shadow-desktop',
+  'src',
+  'lib',
+  'openui',
+  'speech.generated.ts'
+);
 
 /** 判据条数（自检与「N/N」读数都用它 ⇒ ⇒ 不许手写一个会漂的数）。 */
-export const RULE_COUNT = 5;
+export const RULE_COUNT = 8;
 
 /** 出现次数（纯字符串计数 ⇒ ⇒ 不引正则 ⇒ ⇒ 不用怕反斜杠被吃）。 */
 export function hits(src, needle) {
@@ -86,12 +113,24 @@ export function hits(src, needle) {
 export function evaluate(sources) {
   const findings = [];
   const add = (rule, file, detail) => findings.push({ rule, file, detail });
-  const { catalog, dart, schema, a2ui, desktop } = sources;
+  const {
+    catalog,
+    dart,
+    schema,
+    a2ui,
+    desktop,
+    dartSpeech,
+    desktopSpeech,
+  } = sources;
 
   if (!catalog) {
     add('C1', 'fixtures/openui/catalog.json', '真相读不到 ⇒ ⇒ 判不了');
     return findings;
   }
+
+  // ⚠️ **比对前归一行尾**（scripts/lib/eol.mjs）—— 仓里所有 blob 都是 LF，
+  // 但工作树的行尾取决于 checkout（Windows autocrlf ⇒ CRLF）⇒ ⇒ 不归一
+  // ⇒ ⇒ **同一个 commit 在两台机器上结论相反** ⇒ ⇒ 那是**假绿／假红**，不是判据。
 
   // C1 —— 生成物（移动端那份 Dart 目录）必须与真相**逐字一致**
   if (normalizeEol(dart) !== normalizeEol(buildDart(catalog))) {
@@ -180,6 +219,160 @@ export function evaluate(sources) {
       }
     }
   }
+
+  // C6 —— 桌面端那份（朗读口径的 TS 投影）必须与真相**逐字一致**
+  //
+  // ⚠️ **为什么这一格必须有** —— 朗读口径（程序 ⇒ 人话）是**跨端一份真相**
+  // ⇒ ⇒ 桌面端 TS 与移动端 Dart 两份投影**都从它长出来** ⇒ ⇒ 哪一份漂了
+  // ⇒ ⇒ 两端就在说两套话（一个念「待办」、一个念 pending）。
+  const wantDesktopSpeech = buildDesktopSpeech(catalog);
+  if (
+    wantDesktopSpeech !== null &&
+    normalizeEol(desktopSpeech) !== normalizeEol(wantDesktopSpeech)
+  ) {
+    add(
+      'C6',
+      'shadow-desktop/src/lib/openui/speech.generated.ts',
+      '它与真相对不上 ⇒ ⇒ 有人手改了生成物（或改了真相没重新生成）'
+    );
+  }
+
+  // C7 —— 移动端那份（朗读口径的 Dart 投影）必须与真相**逐字一致**
+  const wantDartSpeech = buildDartSpeech(catalog);
+  if (
+    wantDartSpeech !== null &&
+    normalizeEol(dartSpeech) !== normalizeEol(wantDartSpeech)
+  ) {
+    add(
+      'C7',
+      'shadow-mobile/lib/services/openui/openui_speech.g.dart',
+      '它与真相对不上 ⇒ ⇒ 有人手改了生成物（或改了真相没重新生成）'
+    );
+  }
+
+  // C8 —— 朗读口径那一节**自洽**（两端都靠它 ⇒ ⇒ 它错了 ⇒ ⇒ 两端一起说错话）
+  const speech = catalog.speech;
+  if (!speech) {
+    add(
+      'C8',
+      'fixtures/openui/catalog.json',
+      '真相里没有 speech 一节 ⇒ ⇒ 朗读口径没定义（OpenUI 程序只能被原样念）'
+    );
+  } else {
+    const locales = Object.keys(speech.locales ?? {});
+    if (!locales.includes(speech.fallbackLocale)) {
+      add(
+        'C8',
+        'fixtures/openui/catalog.json',
+        '兜底语种「' +
+          speech.fallbackLocale +
+          '」不在 locales 里 ⇒ ⇒ 兜底那一档自己也念不出来'
+      );
+    }
+    const componentNames = (catalog.components ?? []).map((c) => c.name);
+    for (const name of Object.keys(speech.components ?? {})) {
+      if (!componentNames.includes(name)) {
+        add(
+          'C8',
+          'fixtures/openui/catalog.json',
+          '朗读口径里有组件「' + name + '」⇒ ⇒ 目录里没有这个组件（幽灵组件）'
+        );
+      }
+    }
+    for (const c of catalog.components ?? []) {
+      const spec = speech.components?.[c.name];
+      if (!spec) {
+        add(
+          'C8',
+          'fixtures/openui/catalog.json',
+          '组件「' + c.name + '」没有朗读口径 ⇒ ⇒ 它只能被原样念（源码）'
+        );
+        continue;
+      }
+      const propNames = (c.props ?? []).map((p) => p.name);
+      for (const slot of spec.slots ?? []) {
+        if (!propNames.includes(slot.prop)) {
+          add(
+            'C8',
+            'fixtures/openui/catalog.json',
+            '组件「' +
+              c.name +
+              '」的朗读槽位指向不存在的字段「' +
+              slot.prop +
+              '」'
+          );
+        }
+        if (slot.kind === 'enum') {
+          if (!catalog.vocab?.[slot.vocab]) {
+            add(
+              'C8',
+              'fixtures/openui/catalog.json',
+              '组件「' +
+                c.name +
+                '」的槽位引用了不存在的词表「' +
+                slot.vocab +
+                '」'
+            );
+          }
+          for (const locale of locales) {
+            if (!slot.label?.[locale]) {
+              add(
+                'C8',
+                'fixtures/openui/catalog.json',
+                '组件「' +
+                  c.name +
+                  '」的槽位「' +
+                  slot.prop +
+                  '」缺语种「' +
+                  locale +
+                  '」的前缀'
+              );
+            }
+          }
+        }
+      }
+    }
+    for (const [vocab, values] of Object.entries(speech.labels ?? {})) {
+      const declared = catalog.vocab?.[vocab];
+      if (!declared) {
+        add(
+          'C8',
+          'fixtures/openui/catalog.json',
+          '朗读口径里有词表「' + vocab + '」⇒ ⇒ 目录里没有这个词表'
+        );
+        continue;
+      }
+      for (const value of declared) {
+        if (!values?.[value]) {
+          add(
+            'C8',
+            'fixtures/openui/catalog.json',
+            '词表「' +
+              vocab +
+              '」的「' +
+              value +
+              '」没有念法 ⇒ ⇒ 这一档只能被原样念（字母）'
+          );
+          continue;
+        }
+        for (const locale of locales) {
+          if (!values[value]?.[locale]) {
+            add(
+              'C8',
+              'fixtures/openui/catalog.json',
+              '词表「' +
+                vocab +
+                '」的「' +
+                value +
+                '」缺语种「' +
+                locale +
+                '」的念法'
+            );
+          }
+        }
+      }
+    }
+  }
   return findings;
 }
 
@@ -207,14 +400,39 @@ export function selfTest() {
       {
         name: 'TaskCard',
         description: 'd',
-        props: [{ name: 'title', type: 'string', required: true }],
+        props: [
+          { name: 'title', type: 'string', required: true },
+          { name: 'status', type: 'string', required: false, enum: 'task_status' },
+        ],
       },
     ],
     vocab: { task_status: ['pending'] },
+    speech: {
+      locales: {
+        'zh-CN': { join: '。', end: '。' },
+        'en-US': { join: '. ', end: '.' },
+      },
+      fallbackLocale: 'en-US',
+      components: {
+        TaskCard: {
+          slots: [
+            { kind: 'text', prop: 'title' },
+            {
+              kind: 'enum',
+              prop: 'status',
+              vocab: 'task_status',
+              label: { 'zh-CN': '状态：', 'en-US': 'Status: ' },
+            },
+          ],
+        },
+      },
+      labels: {
+        task_status: {
+          pending: { 'zh-CN': '待办', 'en-US': 'pending' },
+        },
+      },
+    },
   };
-  const dart = buildDart(base);
-  const schema = JSON.stringify(buildLibrarySchema(base), null, 2) + '\n';
-  const a2ui = "const x = 'pending';";
   // ⚠️ 桌面端那份（手写）的**合成**形态 —— props 里那一格 description: z.string()
   //    **不是**组件描述 ⇒ ⇒ 提取器必须只认「紧邻字面量」的那一格。
   const desktopSource = (descs) =>
@@ -230,47 +448,93 @@ export function selfTest() {
           "',\n});"
       )
       .join('\n');
-  const desktop = desktopSource(['d']);
+  const withCatalog = (catalog) => ({
+    catalog,
+    dart: buildDart(catalog),
+    schema: JSON.stringify(buildLibrarySchema(catalog), null, 2) + '\n',
+    a2ui: "const x = 'pending';",
+    desktop: desktopSource((catalog.components ?? []).map((c) => c.description ?? '')),
+    dartSpeech: buildDartSpeech(catalog),
+    desktopSpeech: buildDesktopSpeech(catalog),
+  });
   const cases = [
     {
       name: '一切一致 ⇒ 不该红',
-      sources: { catalog: base, dart, schema, a2ui, desktop },
+      sources: withCatalog(base),
       expect: 0,
     },
     {
       name: '生成物被人手改过 ⇒ 该红',
-      sources: { catalog: base, dart: dart + '// 改了一行', schema, a2ui, desktop },
+      sources: { ...withCatalog(base), dart: withCatalog(base).dart + '// 改了一行' },
       expect: 1,
     },
     {
       name: 'A2UI 那份少一档词表 ⇒ 该红',
-      sources: { catalog: base, dart, schema, a2ui: 'const x = 1;', desktop },
+      sources: { ...withCatalog(base), a2ui: 'const x = 1;' },
       expect: 1,
     },
     {
       name: '⚠️ 只有行尾不同（CRLF vs LF）⇒ 不该红（行尾不是内容）',
       sources: {
-        catalog: base,
-        dart: dart.replace(/\n/g, '\r\n'),
-        schema: schema.replace(/\n/g, '\r\n'),
-        a2ui,
-        desktop,
+        ...withCatalog(base),
+        dart: withCatalog(base).dart.replace(/\n/g, '\r\n'),
+        schema: withCatalog(base).schema.replace(/\n/g, '\r\n'),
       },
       expect: 0,
     },
     {
       name: '⚠️ 桌面端那份的组件描述漂了 ⇒ 该红（C5）',
-      sources: { catalog: base, dart, schema, a2ui, desktop: desktopSource(['e']) },
+      sources: { ...withCatalog(base), desktop: desktopSource(['e']) },
       expect: 1,
     },
     {
       name: '⚠️ 桌面端那份少一个组件 ⇒ 该红（C5）',
-      sources: { catalog: base, dart, schema, a2ui, desktop: desktopSource([]) },
+      sources: { ...withCatalog(base), desktop: desktopSource([]) },
       expect: 1,
     },
     {
       name: '⚠️ 桌面端那份读不到 ⇒ 该红（C5 判不了）',
-      sources: { catalog: base, dart, schema, a2ui, desktop: null },
+      sources: { ...withCatalog(base), desktop: null },
+      expect: 1,
+    },
+    {
+      name: '桌面端朗读投影被人手改过 ⇒ 该红（C6）',
+      sources: {
+        ...withCatalog(base),
+        desktopSpeech: withCatalog(base).desktopSpeech + '// 改了一行',
+      },
+      expect: 1,
+    },
+    {
+      name: '移动端朗读投影被人手改过 ⇒ 该红（C7）',
+      sources: {
+        ...withCatalog(base),
+        dartSpeech: withCatalog(base).dartSpeech + '// 改了一行',
+      },
+      expect: 1,
+    },
+    {
+      name: '朗读槽位指向不存在的字段 ⇒ 该红（C8）',
+      sources: withCatalog({
+        ...base,
+        speech: {
+          ...base.speech,
+          components: { TaskCard: { slots: [{ kind: 'text', prop: 'nope' }] } },
+        },
+      }),
+      expect: 1,
+    },
+    {
+      name: '词表少一档念法 ⇒ 该红（C8）',
+      sources: withCatalog({
+        ...base,
+        speech: { ...base.speech, labels: { task_status: {} } },
+      }),
+      expect: 1,
+    },
+    {
+      name: '真相里没有 speech 一节 ⇒ 该红（C8）',
+      sources: withCatalog({ ...base, speech: undefined }),
       expect: 1,
     },
   ];
@@ -315,6 +579,8 @@ function main() {
     schema: existsSync(SCHEMA_OUT) ? readFileSync(SCHEMA_OUT, 'utf8') : null,
     a2ui: existsSync(A2UI_CATALOG) ? readFileSync(A2UI_CATALOG, 'utf8') : '',
     desktop: existsSync(DESKTOP_CATALOG) ? readFileSync(DESKTOP_CATALOG, 'utf8') : null,
+    dartSpeech: existsSync(DART_SPEECH) ? readFileSync(DART_SPEECH, 'utf8') : null,
+    desktopSpeech: existsSync(DESKTOP_SPEECH) ? readFileSync(DESKTOP_SPEECH, 'utf8') : null,
   };
   const findings = evaluate(sources);
   if (findings.length > 0) {
@@ -323,7 +589,7 @@ function main() {
     process.exit(1);
   }
   console.log(
-    '✓ 组件目录：真相 ≡ 移动端生成物 ≡ 官方形状 schema ≡ A2UI 那份的词表 ≡ 桌面端那份的组件描述（' +
+    '✓ 组件目录：真相 ≡ 移动端生成物 ≡ 官方形状 schema ≡ A2UI 那份的词表 ≡ 桌面端那份的组件描述 ≡ 两端朗读口径投影（' +
       RULE_COUNT +
       ' 条判据）'
   );
@@ -331,6 +597,8 @@ function main() {
   for (const pair of [
     ['openui_catalog.g.dart', sources.dart],
     ['library.schema.json', sources.schema],
+    ['openui_speech.g.dart', sources.dartSpeech],
+    ['speech.generated.ts', sources.desktopSpeech],
   ]) {
     if (typeof pair[1] === 'string' && /\r\n/.test(pair[1])) {
       console.log(
@@ -343,4 +611,8 @@ function main() {
   process.exit(0);
 }
 
-main();
+// ⚠️ **只有被直接执行时才跑** —— 别的闸 import 这个文件（取纯函数）时
+// ⇒ ⇒ 不许跑 main（那会 process.exit 掉 import 的那一方）。
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}

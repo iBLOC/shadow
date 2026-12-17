@@ -69,7 +69,7 @@ import { VisualQaClarificationChip } from '../components/chat/VisualQaClarificat
 import { ConversationModeSwitcher } from '../components/chat/ConversationModeSwitcher';
 import { FeishuPublishedCard } from '../components/chat/FeishuPublishedCard';
 import { AudioEventChip } from '../components/chat/AudioEventChip';
-import { MessageSpeakButton } from '../components/chat/MessageSpeakButton';
+import { AssistantSpeakButton } from '../components/chat/AssistantSpeakButton';
 import { ToolCallMessageCard } from '../components/chat/ToolCallMessageCard';
 import { A2uiOpsSurface } from '../components/chat/A2uiToolSurface';
 import { OpenUiSurface } from '../components/chat/OpenUiSurface';
@@ -1747,8 +1747,10 @@ export function ConversationPage() {
                           )}
                           {/* 朗读 —— TTS 兜底策略的最前端落点：有模型走大脑，
                               没模型系统默认语音接上（见 MessageSpeakButton / lib/tts）。 */}
-                          {msg.role === 'assistant' && msg.content.trim() !== '' && (
-                            <MessageSpeakButton text={msg.content} />
+                          {msg.role === 'assistant' && (
+                            /* ⚠️ **要念什么由这一格说了算** —— OpenUI 程序
+                               ⇒ ⇒ 念「人话」，不念源码（缺陷真身，2026-12-17）。 */
+                            <AssistantSpeakButton content={msg.content} />
                           )}
                         </div>
                       </div>

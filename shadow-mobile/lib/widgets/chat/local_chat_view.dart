@@ -560,9 +560,15 @@ class _LocalChatViewState extends ConsumerState<LocalChatView> {
                             !isImage &&
                             !isVideo &&
                             !isFile &&
-                            msg.toolCall == null &&
-                            // ⚠️ **程序不朗读** —— 念一段代码对用户没有意义。
-                            !isOpenUiProgram)
+                            msg.toolCall == null)
+                          // ⚠️ **OpenUI 程序这一格现在也有喇叭按钮**（2026-12-17）——
+                          // 以前这里藏起来，理由是「念一段代码对用户没有意义」；
+                          // 现在程序会被派生成**人话**再念（lib/services/openui/
+                          // openui_speech.dart）⇒ ⇒ 那个理由**不成立了** ⇒ ⇒
+                          // 按钮留着（想再听一遍时用得上）。
+                          //
+                          // ⚠️ **这一格念的是「最后一条」回复**（既有行为：
+                          // 喇叭按钮一直是这个语义）—— 不在这一刀里改。
                           IconButton(
                             icon: const Icon(Icons.volume_up, size: 20),
                             onPressed: widget.onSpeak,

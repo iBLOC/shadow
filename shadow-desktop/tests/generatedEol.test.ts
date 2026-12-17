@@ -31,6 +31,9 @@ const GENERATOR_SCRIPTS = [
   'scripts/gen_tokens.mjs',
   'scripts/gen_nav.mjs',
   'scripts/check-agent-surface.mjs',
+  // ⚠️ OpenUI 目录那个生成器（2026-12-17）—— 它产出**两份**朗读口径投影
+  // （桌面端 TS ＋ 移动端 Dart）⇒ ⇒ 同属这一族 ⇒ ⇒ 也要守这条契约。
+  'scripts/gen-openui-catalog.mjs',
   // brand 的图标生成器有同样的坑（ShadowMark.tsx 曾经硬编码 CRLF）。
   'brand/gen-icons.mjs',
 ];
@@ -43,6 +46,15 @@ const GENERATED_TARGETS = [
   { path: 'shadow-mobile/lib/theme/shad_scheme.g.dart', script: 'scripts/gen_tokens.mjs' },
   { path: 'shadow-desktop/src/navigation/nav.g.ts', script: 'scripts/gen_nav.mjs' },
   { path: 'shadow-mobile/lib/navigation/nav.g.dart', script: 'scripts/gen_nav.mjs' },
+  // ⚠️ OpenUI 朗读口径的两份投影（2026-12-17）—— 生成器不许静默少产一个。
+  {
+    path: 'shadow-desktop/src/lib/openui/speech.generated.ts',
+    script: 'scripts/gen-openui-catalog.mjs',
+  },
+  {
+    path: 'shadow-mobile/lib/services/openui/openui_speech.g.dart',
+    script: 'scripts/gen-openui-catalog.mjs',
+  },
 ];
 
 describe('生成器的行尾契约', () => {

@@ -22,6 +22,7 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { normalizeEol } from './lib/eol.mjs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -29,6 +30,8 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const FIXTURE = join(REPO_ROOT, 'fixtures', 'openui', 'catalog.json');
 const DART_OUT = join(REPO_ROOT, 'shadow-mobile', 'lib', 'services', 'openui', 'openui_catalog.g.dart');
 const SCHEMA_OUT = join(REPO_ROOT, 'fixtures', 'openui', 'library.schema.json');
+const DART_SPEECH_OUT = join(REPO_ROOT, 'shadow-mobile', 'lib', 'services', 'openui', 'openui_speech.g.dart');
+const DESKTOP_SPEECH_OUT = join(REPO_ROOT, 'shadow-desktop', 'src', 'lib', 'openui', 'speech.generated.ts');
 
 /** 词表常量名（fixture 里的 key ⇒ Dart 常量名）。 */
 const VOCAB_CONST = {
@@ -163,6 +166,210 @@ export function buildDart(catalog) {
   return L.join('\n') + '\n';
 }
 
+/** TS 字符串字面量（JSON 的转义与 TS 兼容）。 */
+function tsStr(s) {
+  return JSON.stringify(String(s));
+}
+
+/** Dart 字符串字面量（⚠️ Dart 的插值是 $ ⇒ ⇒ 必须转义；单引号与反斜杠同理）。 */
+function dartStr(s) {
+  const out = [];
+  for (const ch of String(s)) {
+    if (ch === '\\') out.push('\\\\');
+    else if (ch === "'") out.push("\\'");
+    else if (ch === '$') out.push('\\$');
+    else if (ch === '\n') out.push('\\n');
+    else if (ch === '\r') out.push('\\r');
+    else out.push(ch);
+  }
+  return "'" + out.join('') + "'";
+}
+
+/** 一张「语种 ⇒ 文本」的小表 ⇒ 两端各自的字面量。 */
+function localeEntries(byLocale, quote) {
+  return Object.entries(byLocale ?? {})
+    .map(([locale, text]) => quote(locale) + ': ' + quote(text))
+    .join(', ');
+}
+/**
+ * 桌面端那份（生成物）—— 朗读口径的 **TS 投影**。
+ *
+ * ⚠️ **生成物不是真相** —— 真相是 fixtures/openui/catalog.json 的 speech 一节。
+ * ⚠️ **不进模型**（模型看的只是组件签名）⇒ ⇒ 它只管「这段程序怎么念给人听」。
+ */
+export function buildDesktopSpeech(catalog) {
+  const speech = catalog.speech;
+  if (!speech) return null;
+  const L = [];
+  L.push('// ============================================================');
+  L.push('// Shadow OpenUI Lang 朗读口径 —— 由 scripts/gen-openui-catalog.mjs 生成');
+  L.push('// 请勿手改。改 fixtures/openui/catalog.json 后重新运行：');
+  L.push('//     node scripts/gen-openui-catalog.mjs');
+  L.push('// 另见：scripts/check-openui-catalog.mjs（漂移闸）');
+  L.push('// ============================================================');
+  L.push('');
+  L.push('/** 一个朗读槽位 —— 「这个组件的哪一格、怎么念」。 */');
+  L.push('export type OpenUiSpeechSlot =');
+  L.push("  | { kind: 'text'; prop: string }");
+  L.push("  | { kind: 'enum'; prop: string; vocab: string; label: Record<string, string> };");
+  L.push('');
+  L.push('/** 一个组件的朗读槽位表。 */');
+  L.push('export interface OpenUiSpeechComponent {');
+  L.push('  slots: OpenUiSpeechSlot[];');
+  L.push('}');
+  L.push('');
+  L.push('/** 一个语种的拼句规矩（怎么分段、怎么收尾）。 */');
+  L.push('export interface OpenUiSpeechLocale {');
+  L.push('  /** 段与段之间。 */');
+  L.push('  join: string;');
+  L.push('  /** 整句收尾。 */');
+  L.push('  end: string;');
+  L.push('}');
+  L.push('');
+  L.push('/** 语种 ⇒ 拼句规矩（跨端一份真相）。 */');
+  L.push('export const OPENUI_SPEECH_LOCALES: Record<string, OpenUiSpeechLocale> = {');
+  for (const [locale, spec] of Object.entries(speech.locales ?? {})) {
+    L.push('  ' + tsStr(locale) + ': { join: ' + tsStr(spec.join) + ', end: ' + tsStr(spec.end) + ' },');
+  }
+  L.push('};');
+  L.push('');
+  L.push('/** 兜底语种（内容语种不在上面那张表里时用这一档）。 */');
+  L.push('export const OPENUI_SPEECH_FALLBACK_LOCALE = ' + tsStr(speech.fallbackLocale ?? 'en-US') + ';');
+  L.push('');
+  L.push('/** 组件名 ⇒ 它的朗读槽位表。 */');
+  L.push('export const OPENUI_SPEECH_COMPONENTS: Record<string, OpenUiSpeechComponent> = {');
+  for (const [name, spec] of Object.entries(speech.components ?? {})) {
+    L.push('  ' + tsStr(name) + ': {');
+    L.push('    slots: [');
+    for (const slot of spec.slots ?? []) {
+      if (slot.kind === 'text') {
+        L.push("      { kind: 'text', prop: " + tsStr(slot.prop) + ' },');
+      } else {
+        L.push('      {');
+        L.push("        kind: 'enum',");
+        L.push('        prop: ' + tsStr(slot.prop) + ',');
+        L.push('        vocab: ' + tsStr(slot.vocab) + ',');
+        L.push('        label: { ' + localeEntries(slot.label, tsStr) + ' },');
+        L.push('      },');
+      }
+    }
+    L.push('    ],');
+    L.push('  },');
+  }
+  L.push('};');
+  L.push('');
+  L.push('/** 词表名 ⇒ 档位 ⇒ 语种 ⇒ 念出来的那句话。 */');
+  L.push('export const OPENUI_SPEECH_LABELS: Record<string, Record<string, Record<string, string>>> = {');
+  for (const [vocab, values] of Object.entries(speech.labels ?? {})) {
+    L.push('  ' + tsStr(vocab) + ': {');
+    for (const [value, byLocale] of Object.entries(values)) {
+      L.push('    ' + tsStr(value) + ': { ' + localeEntries(byLocale, tsStr) + ' },');
+    }
+    L.push('  },');
+  }
+  L.push('};');
+  L.push('');
+  return L.join('\n') + '\n';
+}
+
+/**
+ * 移动端那份（生成物）—— 朗读口径的 **Dart 投影**。
+ *
+ * ⚠️ 与桌面端那份**逐字同源**（同一份真相、同一个生成器）⇒ ⇒ 两端不许各写各的。
+ */
+export function buildDartSpeech(catalog) {
+  const speech = catalog.speech;
+  if (!speech) return null;
+  const L = [];
+  L.push('// ============================================================');
+  L.push('// Shadow OpenUI Lang 朗读口径 —— 由 scripts/gen-openui-catalog.mjs 生成');
+  L.push('// 请勿手改。改 fixtures/openui/catalog.json 后重新运行：');
+  L.push('//     node scripts/gen-openui-catalog.mjs');
+  L.push('// 另见：scripts/check-openui-catalog.mjs（漂移闸）');
+  L.push('// ============================================================');
+  L.push('');
+  L.push('/// 一个朗读槽位 —— 「这个组件的哪一格、怎么念」。');
+  L.push('class OpenUiSpeechSlot {');
+  L.push('  const OpenUiSpeechSlot.text(this.prop)');
+  L.push('      : vocab = null,');
+  L.push('        label = const <String, String>{};');
+  L.push('');
+  L.push('  /// ⚠️ 名字里带 enumSlot 而不是 enum —— enum 是 Dart 的保留字。');
+  L.push('  const OpenUiSpeechSlot.enumSlot(this.prop, this.vocab, this.label);');
+  L.push('');
+  L.push('  /// 组件的哪一格。');
+  L.push('  final String prop;');
+  L.push('');
+  L.push('  /// 这一格是词表值时，词表的名字（null ⇒ 这一格是自由文本）。');
+  L.push('  final String? vocab;');
+  L.push('');
+  L.push('  /// 这一格念出来时的前缀（按语种）。');
+  L.push('  final Map<String, String> label;');
+  L.push('');
+  L.push('  /// 这一格是不是自由文本。');
+  L.push('  bool get isText => vocab == null;');
+  L.push('}');
+  L.push('');
+  L.push('/// 一个组件的朗读槽位表。');
+  L.push('class OpenUiSpeechComponent {');
+  L.push('  const OpenUiSpeechComponent(this.slots);');
+  L.push('');
+  L.push('  final List<OpenUiSpeechSlot> slots;');
+  L.push('}');
+  L.push('');
+  L.push('/// 一个语种的拼句规矩（怎么分段、怎么收尾）。');
+  L.push('class OpenUiSpeechLocale {');
+  L.push('  const OpenUiSpeechLocale(this.join, this.end);');
+  L.push('');
+  L.push('  final String join;');
+  L.push('  final String end;');
+  L.push('}');
+  L.push('');
+  L.push('/// 语种 ⇒ 拼句规矩（跨端一份真相）。');
+  L.push('const Map<String, OpenUiSpeechLocale> openUiSpeechLocales =');
+  L.push('    <String, OpenUiSpeechLocale>{');
+  for (const [locale, spec] of Object.entries(speech.locales ?? {})) {
+    L.push('  ' + dartStr(locale) + ': OpenUiSpeechLocale(' + dartStr(spec.join) + ', ' + dartStr(spec.end) + '),');
+  }
+  L.push('};');
+  L.push('');
+  L.push('/// 兜底语种（内容语种不在上面那张表里时用这一档）。');
+  L.push('const String openUiSpeechFallbackLocale = ' + dartStr(speech.fallbackLocale ?? 'en-US') + ';');
+  L.push('');
+  L.push('/// 组件名 ⇒ 它的朗读槽位表。');
+  L.push('const Map<String, OpenUiSpeechComponent> openUiSpeechComponents =');
+  L.push('    <String, OpenUiSpeechComponent>{');
+  for (const [name, spec] of Object.entries(speech.components ?? {})) {
+    L.push('  ' + dartStr(name) + ': OpenUiSpeechComponent(<OpenUiSpeechSlot>[');
+    for (const slot of spec.slots ?? []) {
+      if (slot.kind === 'text') {
+        L.push('    OpenUiSpeechSlot.text(' + dartStr(slot.prop) + '),');
+      } else {
+        L.push('    OpenUiSpeechSlot.enumSlot(');
+        L.push('      ' + dartStr(slot.prop) + ',');
+        L.push('      ' + dartStr(slot.vocab) + ',');
+        L.push('      <String, String>{' + localeEntries(slot.label, dartStr) + '},');
+        L.push('    ),');
+      }
+    }
+    L.push('  ]),');
+  }
+  L.push('};');
+  L.push('');
+  L.push('/// 词表名 ⇒ 档位 ⇒ 语种 ⇒ 念出来的那句话。');
+  L.push('const Map<String, Map<String, Map<String, String>>> openUiSpeechLabels =');
+  L.push('    <String, Map<String, Map<String, String>>>{');
+  for (const [vocab, values] of Object.entries(speech.labels ?? {})) {
+    L.push('  ' + dartStr(vocab) + ': <String, Map<String, String>>{');
+    for (const [value, byLocale] of Object.entries(values)) {
+      L.push('    ' + dartStr(value) + ': <String, String>{' + localeEntries(byLocale, dartStr) + '},');
+    }
+    L.push('  },');
+  }
+  L.push('};');
+  L.push('');
+  return L.join('\n') + '\n';
+}
 function main() {
   const check = process.argv.includes('--check');
   if (!existsSync(FIXTURE)) {
@@ -178,21 +385,32 @@ function main() {
   }
   const dart = buildDart(catalog);
   const schema = JSON.stringify(buildLibrarySchema(catalog), null, 2) + '\n';
+  const desktopSpeech = buildDesktopSpeech(catalog);
+  const dartSpeech = buildDartSpeech(catalog);
+  if (!desktopSpeech || !dartSpeech) {
+    console.error('判不了：真相里没有 speech 一节 ⇒ ⇒ 朗读口径没定义（不许默默跳过）');
+    process.exit(2);
+  }
   const artifacts = [
     { path: DART_OUT, content: dart },
     { path: SCHEMA_OUT, content: schema },
+    { path: DART_SPEECH_OUT, content: dartSpeech },
+    { path: DESKTOP_SPEECH_OUT, content: desktopSpeech },
   ];
   if (check) {
     let bad = 0;
     for (const a of artifacts) {
       const cur = existsSync(a.path) ? readFileSync(a.path, 'utf8') : null;
-      if (cur !== a.content) {
+      // ⚠️ **比对前归一行尾**（scripts/lib/eol.mjs）—— 工作树的行尾取决于
+      // checkout（Windows autocrlf ⇒ CRLF）⇒ ⇒ 不归一 ⇒ ⇒ **同一个 commit
+      // 在两台机器上结论相反** ⇒ ⇒ 那是**假绿／假红**，不是判据。
+      if (normalizeEol(cur) !== normalizeEol(a.content)) {
         bad++;
         console.error('产物与真相不一致：' + a.path);
       }
     }
     if (bad) process.exit(1);
-    console.log('✓ 两份产物与真相一致');
+    console.log('✓ 四份产物与真相一致');
     return;
   }
   for (const a of artifacts) {

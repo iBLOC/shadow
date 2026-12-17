@@ -80,5 +80,138 @@
       "error",
       "unknown"
     ]
+  },
+  "speech": {
+    "comment": "OpenUI Lang 的**朗读口径** —— 一段程序 ⇒ 要念的「人话」（跨端一份真相：桌面端 TS ＋ 移动端 Dart 都从这里长出来）。",
+    "caveat": [
+      "⚠️ 这一节**不进模型**（模型看的只是组件签名）⇒ ⇒ 它只管「这段程序怎么念给人听」。",
+      "⚠️ **不许念源码** —— 一段 OpenUI 程序原样进 TTS 就会念成「root 等于 TaskCard …」那种胡话 ⇒ ⇒ 这里的槽位决定「念哪几格、怎么措辞」。",
+      "⚠️ 词表值（status／priority）**不许原样念**（念出来是一串字母）⇒ ⇒ 用 labels 里的本地化说法。",
+      "⚠️ 两端（桌面端 TS ／ 移动端 Dart）**逐字同款** ⇒ ⇒ 由 scripts/check-openui-catalog.mjs 钉着（生成物 ≡ 真相）。"
+    ],
+    "locales": {
+      "zh-CN": {
+        "join": "。",
+        "end": "。"
+      },
+      "en-US": {
+        "join": ". ",
+        "end": "."
+      }
+    },
+    "fallbackLocale": "en-US",
+    "components": {
+      "TaskCard": {
+        "slots": [
+          {
+            "kind": "text",
+            "prop": "title"
+          },
+          {
+            "kind": "text",
+            "prop": "description"
+          },
+          {
+            "kind": "enum",
+            "prop": "status",
+            "vocab": "task_status",
+            "label": {
+              "zh-CN": "状态：",
+              "en-US": "Status: "
+            }
+          },
+          {
+            "kind": "enum",
+            "prop": "priority",
+            "vocab": "task_priority",
+            "label": {
+              "zh-CN": "优先级：",
+              "en-US": "Priority: "
+            }
+          }
+        ]
+      },
+      "AgentStatusIndicator": {
+        "slots": [
+          {
+            "kind": "text",
+            "prop": "agentName"
+          },
+          {
+            "kind": "text",
+            "prop": "message"
+          },
+          {
+            "kind": "enum",
+            "prop": "status",
+            "vocab": "agent_status",
+            "label": {
+              "zh-CN": "状态：",
+              "en-US": "Status: "
+            }
+          }
+        ]
+      }
+    },
+    "labels": {
+      "task_status": {
+        "pending": {
+          "zh-CN": "待办",
+          "en-US": "pending"
+        },
+        "in_progress": {
+          "zh-CN": "进行中",
+          "en-US": "in progress"
+        },
+        "completed": {
+          "zh-CN": "已完成",
+          "en-US": "completed"
+        },
+        "cancelled": {
+          "zh-CN": "已取消",
+          "en-US": "cancelled"
+        },
+        "overdue": {
+          "zh-CN": "已逾期",
+          "en-US": "overdue"
+        }
+      },
+      "task_priority": {
+        "low": {
+          "zh-CN": "低",
+          "en-US": "low"
+        },
+        "medium": {
+          "zh-CN": "中",
+          "en-US": "medium"
+        },
+        "high": {
+          "zh-CN": "高",
+          "en-US": "high"
+        }
+      },
+      "agent_status": {
+        "idle": {
+          "zh-CN": "空闲",
+          "en-US": "idle"
+        },
+        "thinking": {
+          "zh-CN": "思考中",
+          "en-US": "thinking"
+        },
+        "executing": {
+          "zh-CN": "执行中",
+          "en-US": "executing"
+        },
+        "error": {
+          "zh-CN": "出错",
+          "en-US": "error"
+        },
+        "unknown": {
+          "zh-CN": "状态未知",
+          "en-US": "status unknown"
+        }
+      }
+    }
   }
 }
