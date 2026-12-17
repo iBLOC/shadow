@@ -138,9 +138,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     // `/api/sessions/{id}/audio` 那条路由（大脑的语音面只有**请求-应答**的
     // `voice/transcribe` / `voice/synthesize`）⇒ ⇒ 推过去是**死流量**，
     // 而转写改走松手时的**一次性请求**（见 `_stopRecordingAndSend`）。
-    ref.listen<ConversationState>(conversationModeProvider, (previous, next) {
-      ref.read(chatProvider.notifier).setAudioChunkCallback(null);
-    });
+    //
+    // ⚠️⚠️ **但这一页不许再碰「麦克风 PCM 回调」那一格**（2026-12-17 那一刀）——
+    // 以前这里挂着一个监听：**形态一变就把那个回调置空**（WS 死腿留下的）⇒ ⇒
+    // 而陪伴回路**不是** autoDispose ⇒ ⇒ 置空之后**没人再挂回来**⇒ ⇒
+    // **第二次**进陪伴模式（或陪伴中切视频）⇒ ⇒ 麦克风开着、界面写着「我在听」
+    // ⇒ ⇒ 但**一个字节都进不了回路**⇒ ⇒ VAD 一次都不问 ⇒ ⇒ **零错误、零回应**
+    // （静默失聪）⇒ ⇒ **失败长得像成功**。
+    //
+    // ⇒ ⇒ **订阅归消费者**：陪伴回路自己挂、自己摘（见
+    // `providers/companion_loop_provider.dart`）⇒ ⇒ **那一格只有一个主人**
+    // ⇒ ⇒ 判据钉住（`test/unit/companion_audio_feed_test.dart`）。
 
     // 「本地模型没准备好就弹下载框」那一段**整块删掉**了 ——
     // 移动端本地 LiteRT 已下线，模型不再由客户端下载，

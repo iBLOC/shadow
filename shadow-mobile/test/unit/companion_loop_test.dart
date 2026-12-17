@@ -147,6 +147,8 @@ void main() {
           if (!sentDone.isCompleted) sentDone.complete(pcm);
           return true;
         },
+        // ⚠️ **订阅归回路自己**（2026-12-17）—— 这一格判据不关心 PCM 那一格。
+        attachAudioFeed: (_) {},
       );
 
       expect(await notifier.start(), isTrue);
@@ -207,6 +209,8 @@ void main() {
           order.add('replied');
           return true;
         },
+        // ⚠️ **订阅归回路自己**（2026-12-17）—— 这一格判据不关心 PCM 那一格。
+        attachAudioFeed: (_) {},
       );
 
       expect(await notifier.start(), isTrue);
@@ -263,6 +267,8 @@ void main() {
         },
         closeMic: () async {},
         sendUtterance: (pcm) async => true,
+        // ⚠️ **订阅归回路自己**（2026-12-17）—— 这一格判据不关心 PCM 那一格。
+        attachAudioFeed: (_) {},
         // ⚠️ **朗读还没停** ⇒ ⇒ 回路得在这儿等。
         awaitPlayback: () async {
           if (!playbackReached.isCompleted) playbackReached.complete();
@@ -300,6 +306,8 @@ void main() {
         openMic: () async => false,
         closeMic: () async {},
         sendUtterance: (pcm) async => true,
+        // ⚠️ **订阅归回路自己**（2026-12-17）—— 这一格判据不关心 PCM 那一格。
+        attachAudioFeed: (_) {},
       );
       expect(await notifier.start(), isFalse);
       expect(notifier.state.phase, CompanionPhase.idle);
@@ -315,6 +323,8 @@ void main() {
         openMic: () async => true,
         closeMic: () async {},
         sendUtterance: (pcm) async => true,
+        // ⚠️ **订阅归回路自己**（2026-12-17）—— 这一格判据不关心 PCM 那一格。
+        attachAudioFeed: (_) {},
       );
       await notifier.start();
       notifier.handleChunk(_pcm(1600));

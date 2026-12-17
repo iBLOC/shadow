@@ -1063,6 +1063,12 @@ abstract class AppLocalizations {
   /// **'That turn did not go through (transcription failed? no reply?)'**
   String get companionModeUtteranceFailed;
 
+  /// No description provided for @companionModeAudioStalled.
+  ///
+  /// In en, this message translates to:
+  /// **'The microphone is open but no audio data is arriving - your speech is not being heard'**
+  String get companionModeAudioStalled;
+
   /// No description provided for @companionModeBrainFailed.
   ///
   /// In en, this message translates to:

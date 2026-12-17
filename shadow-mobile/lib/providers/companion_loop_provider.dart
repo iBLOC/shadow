@@ -152,6 +152,25 @@ class CompanionLoopNotifier extends StateNotifier<CompanionLoopState> {
   /// ⇒ ⇒ 这一格是那道防线的**唯一**所在地 ⇒ ⇒ 必须**能判**（缝从缝里进来）。
   final Future<void> Function()? awaitPlayback;
 
+  /// **挂上／摘掉麦克风的 PCM 回调**（订阅归**消费者**所有）。
+  ///
+  /// ⚠️ **为什么这一格归回路自己**（2026-12-17 那一刀）—— 以前这个回调是在
+  /// ⇒ ⇒ **provider 的构造函数**里挂一次 ⇒ ⇒ 而聊天页那个遗留监听会把它
+  /// ⇒ ⇒ **置空**（WS 死腿留下的）⇒ ⇒ 而 provider **不是** autoDispose
+  /// ⇒ ⇒ 置空之后**没人再挂回来** ⇒ ⇒ **第二次**进陪伴模式（或陪伴中切视频）
+  /// ⇒ ⇒ 麦克风开着、界面写着「我在听」⇒ ⇒ 但**一个字节都进不了回路**
+  /// ⇒ ⇒ VAD 一次都不问 ⇒ ⇒ **零错误、零回应**（静默失聪）。
+  ///
+  /// ⇒ ⇒ 修法不是「再挂一次」⇒ ⇒ 是**订阅归消费者**：进陪伴时挂、退陪伴时摘
+  /// ⇒ ⇒ 别的页面**不许碰**这一格（判据钉住：那个回调只有一个主人）。
+  final void Function(void Function(Uint8List)? callback) attachAudioFeed;
+
+  /// **时钟（毫秒）** —— 可注入 ⇒ ⇒ 判据不用真等。
+  final int Function() nowMs;
+
+  /// **失聪探针多久看一眼**（可注入 ⇒ ⇒ 判据不用真等）。
+  final Duration livenessCheckPeriod;
+
   /// **端点判定**（纯 ⇒ ⇒ 可注入假时钟与假 VAD）。
   final CompanionEndpointWatcher watcher;
 
@@ -172,6 +191,13 @@ class CompanionLoopNotifier extends StateNotifier<CompanionLoopState> {
   /// ⇒ ⇒ 不许只落成「在听」。
   String? get error => state.error;
 
+  /// **收到几块 PCM 了**（公开读法）—— 「麦克风真的在送数据」的证据。
+  int get chunksSeen => _chunksSeen;
+
+  /// **麦克风哑了没**（公开读法）——
+  /// ⇒ ⇒ **真源**＝「最近一块 PCM 是什么时候到的」⇒ ⇒ 不是「用户说话没」。
+  bool get audioStalled => _running && (nowMs() - _lastChunkMs) >= stallMs;
+
   bool _running = false;
 
   /// **不许重入** —— 一次只问一个 VAD（两个并发 ⇒ ⇒ 两份切口 ⇒ ⇒ 乱）。
@@ -182,9 +208,15 @@ class CompanionLoopNotifier extends StateNotifier<CompanionLoopState> {
     required this.openMic,
     required this.closeMic,
     required this.sendUtterance,
+    required this.attachAudioFeed,
     this.awaitPlayback,
+    int Function()? nowMs,
+    Duration? livenessCheckPeriod,
     CompanionEndpointWatcher? watcher,
   }) : watcher = watcher ?? CompanionEndpointWatcher(probe: probe),
+       nowMs = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
+       livenessCheckPeriod =
+           livenessCheckPeriod ?? const Duration(seconds: 1),
        super(const CompanionLoopState());
 
   /// **进陪伴** —— 麦克风常开。
@@ -192,9 +224,16 @@ class CompanionLoopNotifier extends StateNotifier<CompanionLoopState> {
     if (_running) return true;
     if (!mounted) return false;
     state = state.copyWith(phase: CompanionPhase.listening, error: null);
+    // ⚠️ **先挂订阅，再开麦** —— 开麦那一瞬就有 PCM 块 ⇒ ⇒ 挂晚了会丢头。
+    // ⚠️ **订阅归回路自己**（2026-12-17）—— 别的页面碰这一格 ⇒ ⇒ 回路失聪。
+    _running = true;
+    attachAudioFeed(handleChunk);
     final ok = await openMic();
     if (!ok) {
       // ⚠️ **失败要说真话** —— 麦克风没开起来却显示「在听」⇒ ⇒ 失败长得像成功。
+      _running = false;
+      attachAudioFeed(null);
+      _disarmLiveness();
       state = state.copyWith(
         phase: CompanionPhase.idle,
         // ⚠️ **走 l10n**（2026-12-13）—— 以前这里写死中文 ⇒ ⇒ 英文界面下
@@ -203,7 +242,7 @@ class CompanionLoopNotifier extends StateNotifier<CompanionLoopState> {
       );
       return false;
     }
-    _running = true;
+    _armLiveness();
     state = state.copyWith(phase: CompanionPhase.listening, error: null);
     return true;
   }
@@ -227,6 +266,9 @@ class CompanionLoopNotifier extends StateNotifier<CompanionLoopState> {
   /// ⇒ ⇒ 『_lifecycleState != _ElementLifecycle.defunct』）。
   Future<void> shutdown() async {
     _running = false;
+    _disarmLiveness();
+    // ⚠️ **退订** —— 麦都关了 ⇒ ⇒ 回调不许还挂着（挂着就是白收数据）。
+    attachAudioFeed(null);
     try {
       await closeMic();
     } catch (_) {
@@ -240,6 +282,9 @@ class CompanionLoopNotifier extends StateNotifier<CompanionLoopState> {
   /// ⇒ ⇒ 不确定 ⇒ ⇒ 落态会抛「Tried to use … after dispose」⇒ ⇒ 直接挡掉。
   Future<void> stop() async {
     _running = false;
+    _disarmLiveness();
+    // ⚠️ **退订**（同上）⇒ ⇒ 退出陪伴之后不许还在收 PCM。
+    attachAudioFeed(null);
     await closeMic();
     if (!mounted) return;
     state = state.copyWith(phase: CompanionPhase.idle);
@@ -248,9 +293,64 @@ class CompanionLoopNotifier extends StateNotifier<CompanionLoopState> {
   /// **麦克风的 PCM 往这儿送**（逐块）。
   void handleChunk(Uint8List chunk) {
     if (!_running) return;
+    // ⚠️ **数据到了** ⇒ ⇒ 「麦克风哑了」那一行收走（失败说得住，但不许赖着）。
+    _chunksSeen++;
+    _lastChunkMs = nowMs();
+    if (state.error != null) {
+      final stall = currentL10n().companionModeAudioStalled;
+      if (state.error == stall) state = state.copyWith(error: null);
+    }
     watcher.onChunk(chunk);
     if (!watcher.dueForPoll) return;
     unawaited(_poll());
+  }
+
+  /// **哑多久算哑**（毫秒）——
+  ///
+  /// ⚠️ 真机读数：原生那条流每 4096 字节发一块（16 kHz／16 bit 单声道 ⇒
+  /// ⇒ ⇒ 约每 128 ms 一块）⇒ ⇒ 连着 6 秒一块没来 ⇒ ⇒ **不是**「用户没说话」
+  /// ⇒ ⇒ 是**这条流死了**（回调被摘／录音器哑了／原生流断了）。
+  static const int stallMs = 6000;
+
+  /// **收到几块 PCM 了**。
+  int _chunksSeen = 0;
+
+  /// **最近一块 PCM 的时刻**（毫秒）。
+  int _lastChunkMs = 0;
+
+  /// **失聪探针**（定时器）。
+  Timer? _livenessTimer;
+
+  /// **装上失聪探针**（每 [livenessCheckPeriod] 看一眼）。
+  void _armLiveness() {
+    _livenessTimer?.cancel();
+    _lastChunkMs = nowMs();
+    _livenessTimer = Timer.periodic(livenessCheckPeriod, (_) {
+      checkAudioLiveness();
+    });
+  }
+
+  /// **卸掉失聪探针**。
+  void _disarmLiveness() {
+    _livenessTimer?.cancel();
+    _livenessTimer = null;
+  }
+
+  /// **看一眼麦克风是不是哑了**（公开 ⇒ ⇒ 判据能直接打它）——
+  /// ⇒ ⇒ 定时器调它 ⇒ ⇒ 界面那一格因此**会说真话**。
+  ///
+  /// ⚠️ **为什么这一格必须有**（2026-12-17）—— 回路失聪时**一个错误都不报**
+  /// ⇒ ⇒ 界面还在写「我在听」⇒ ⇒ 用户说话没人应 ⇒ ⇒ **失败长得像成功**。
+  void checkAudioLiveness() {
+    if (!mounted || !_running) return;
+    final phase = state.phase;
+    if (phase != CompanionPhase.listening && phase != CompanionPhase.hearing) {
+      return;
+    }
+    if (!audioStalled) return;
+    final stall = currentL10n().companionModeAudioStalled;
+    if (state.error == stall) return;
+    state = state.copyWith(error: stall);
   }
 
   /// **问一次 VAD** ⇒ ⇒ 有端点就交出去。
@@ -325,6 +425,8 @@ class CompanionLoopNotifier extends StateNotifier<CompanionLoopState> {
     // ⚠️ **回到聆听** —— 这才是「陪伴」而不是「发一条」：
     // ⇒ ⇒ 这一轮走完了 ⇒ ⇒ **麦克风自己又开了** ⇒ ⇒ 下一轮自动接上。
     final reopened = await openMic();
+    // ⚠️ **重新开麦 ⇒ ⇒ 失聪探针重新计时**（关麦那一段时间没有 PCM 是正常的）。
+    if (reopened) _armLiveness();
     state = state.copyWith(
       phase: reopened ? CompanionPhase.listening : CompanionPhase.idle,
       error: reopened ? null : currentL10n().companionModeMicResumeFailed,
@@ -398,6 +500,9 @@ final companionLoopProvider =
         closeMic: () async {
           await chat.stopAudioRecording(keepAttachment: false);
         },
+        // ⚠️ **订阅归回路自己**（2026-12-17）—— 进陪伴时挂、退陪伴时摘。
+        // ⚠️ **别处不许碰这一格** ⇒ ⇒ 碰了 ⇒ ⇒ 回路失聪而界面还在说「我在听」。
+        attachAudioFeed: (callback) => chat.setAudioChunkCallback(callback),
         // ⚠️ **等朗读播完** —— 麦克风 reopen 之前 ⇒ ⇒ 不然录进去的是**它自己的
         // ⇒ ⇒ 朗读**（手机同时放声音和收声音 ⇒ ⇒ 没有回声消除 ⇒ ⇒ 这一格是
         // ⇒ ⇒ 唯一的防线）⇒ ⇒ 不等 ⇒ ⇒ 下一轮会把 agent 的话当成用户的话。
@@ -433,8 +538,8 @@ final companionLoopProvider =
         },
       );
 
-      // ⚠️ **麦克风的 PCM 往回路里送**（一份真源 ⇒ ⇒ 别在别处再造一份「振幅」）。
-      chat.setAudioChunkCallback(notifier.handleChunk);
+      // ⚠️ **麦克风的 PCM 往回路里送** —— **订阅由回路自己挂**（见 [attachAudioFeed]）
+      // ⇒ ⇒ 这里**不许**再挂一次 ⇒ ⇒ 挂两次 ⇒ ⇒ 退订时只摘掉一份 ⇒ ⇒ 漏一份。
 
       ref.onDispose(() {
         chat.setAudioChunkCallback(null);

@@ -196,6 +196,7 @@
   "companionModeVadModelMissing": "This brain has no voice activity detection model yet - download it under Capabilities > Models",
   "companionModeVadUnavailable": "Cannot reach the brain's voice activity detection service - is the brain up yet?",
   "companionModeUtteranceFailed": "That turn did not go through (transcription failed? no reply?)",
+  "companionModeAudioStalled": "The microphone is open but no audio data is arriving - your speech is not being heard",
   "companionModeBrainFailed": "The brain failed to start - companion mode cannot reach it ({reason})",
   "@companionModeBrainFailed": {
     "placeholders": {

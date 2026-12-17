@@ -65,6 +65,8 @@ class _FakeCompanionLoop extends CompanionLoopNotifier {
         openMic: () async => true,
         closeMic: () async {},
         sendUtterance: (pcm) async => true,
+        // ⚠️ **订阅归回路自己**（2026-12-17）—— 这一份判据不关心 PCM 那一格。
+        attachAudioFeed: (_) {},
       ) {
     state = initial;
   }

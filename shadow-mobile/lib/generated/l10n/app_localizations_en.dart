@@ -534,6 +534,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'That turn did not go through (transcription failed? no reply?)';
 
   @override
+  String get companionModeAudioStalled =>
+      'The microphone is open but no audio data is arriving - your speech is not being heard';
+
+  @override
   String companionModeBrainFailed(String reason) {
     return 'The brain failed to start - companion mode cannot reach it ($reason)';
   }

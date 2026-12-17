@@ -511,6 +511,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get companionModeUtteranceFailed => '这一句没送出去（转写没成？大脑没回？）';
 
   @override
+  String get companionModeAudioStalled => '麦克风开着，但没收到音频数据 —— 说话没被听见';
+
+  @override
   String companionModeBrainFailed(String reason) {
     return '大脑没能起来 —— 陪伴模式接不上（$reason）';
   }
