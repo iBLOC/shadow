@@ -1,3 +1,38 @@
+**Updated**: 2026-12-17 (㮏 **「移动端打开摄像头时要收起键盘」—— 而这一刀真正的收获:**「**键盘是**系统窗口** ⇒ ⇒ 它压在 Flutter 视图**上面** ⇒ ⇒ 而**快门在面板底边** ⇒ ⇒ 键盘不收 ⇒ ⇒ **快门就在键盘底下** ⇒ ⇒ 「按了 📷 却拍不了」—— 失败长得像「相机坏了」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+> 信封：epoch=2026-12-17 | authority=measured | scope=project | source=用户逐字「移动端打开摄像头时要收起键盘」 | 改动=**改** `shadow-mobile/lib/widgets/chat/in_app_camera_overlay.dart`（新 `dismissKeyboardForCamera()` ＋ 相机层 `initState` 调它）｜**改** `shadow-mobile/lib/screens/chat_screen.dart`（`cameraDriverFactory` 判据注入的缝 ＋ 透传给相机层）｜**新** `shadow-mobile/test/widget/fake_in_app_camera_driver.dart`（假驱动**共享件**）｜**改** `shadow-mobile/test/widget/in_app_camera_overlay_test.dart`（抽走本地那份假驱动 ＋ 新增 ⓭）｜**改** `shadow-mobile/test/widget/chat_screen_test.dart`（新增承载级那一条） —— 未改任何版本号｜未改 API 契约（端点集合一字未增）｜未删任何闸｜未改任何闸｜未删任何依赖 | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么**
+　❶ **真因钉死**（逐格取证，不是猜的）—— 键盘是**系统窗口**（Android 的 IME）⇒ ⇒ 它压在 Flutter 视图**上面** ⇒ ⇒ 而**快门在面板底边**（`in_app_camera_view.dart` 的 `_buildBottomBar`：`Positioned(bottom: 0)`，只避系统手势条 `MediaQuery.paddingOf(context).bottom`）⇒ ⇒ 键盘不收 ⇒ ⇒ **快门就在键盘底下** ⇒ ⇒ 用户「按了 📷 却拍不了」⇒ ⇒ 失败长得像「相机坏了」。
+　❷ **修法落在相机那一层**（不是聊天页那个漏斗）—— `InAppCameraOverlay` 的 `initState` 调 `dismissKeyboardForCamera()` ⇒ ⇒ **谁把相机挂上来都算** ⇒ ⇒ 这一族病在**结构上**不会复发（将来别的页面开相机也不会漏）。
+　❸ **为什么走「焦点」那一格而不是「命令键盘收起来」** —— IME 是跟着 `TextInputConnection` 走的 ⇒ ⇒ 焦点一走 ⇒ ⇒ 连接关 ⇒ ⇒ 键盘自己退 ⇒ ⇒ 而且**输入框里已经打的字不丢**（`TextEditingController` 不受焦点影响）⇒ ⇒ 「一体化」那一条（打字中也能拍照）**不破**。
+　❹ **`unfocus()` 的默认 disposition 是读源码来的** —— Flutter `focus_manager.dart`：`unfocus()` 默认 `UnfocusDisposition.scope` ⇒ ⇒ 那个 scope 的「上次聚焦的孩子」被清掉 ⇒ ⇒ **不会**又把同一个输入框叫回来（那才叫「收不掉」）。
+　❺ **兜底那一格** —— Android 上 IME 偶尔在焦点走掉之后还赖着 ⇒ ⇒ 追加 `TextInput.hide`（Flutter **自己的**通道，不是私造协议）⇒ ⇒ 失败时也不许炸（`catchError` 兜住）。
+　❻ **判据注入的缝** —— `ChatScreen.cameraDriverFactory`（**透传**相机那一层自带的 `driverFactory` ⇒ ⇒ 一份实现不许两份）⇒ ⇒ 承载级判据（聊天页上真按 📷）才有牙。
+
+② **⚠ 真撞**
+　❶ **被压住的是「快门」，不是「输入框」** —— 第一反应是「输入框被键盘挡住看不见了」⇒ ⇒ 那一格其实不是：输入框在聊天页**底部**、键盘也压着底部 ⇒ ⇒ 但**相机那一层是整屏**（白边那一刀）⇒ ⇒ 被压住的是**快门** ⇒ ⇒ 「拍不了」比「看不清字」严重得多。
+　❷ **判据若「相机一开始就在」＝ 假绿** —— 相机一开始就挂上 ⇒ ⇒ 键盘**还没弹** ⇒ ⇒ 测不到这一族 ⇒ ⇒ 判据得**照聊天页的时序**：先打字（键盘弹着）⇒ ⇒ 再按 📷。
+　❸ **真插件在判据环境里起不来** —— `PluginInAppCameraDriver.open()` 走 `Permission.camera`（Pigeon 通道）⇒ ⇒ 判据环境里 MissingPluginException ⇒ ⇒ 承载级判据必须**注入假驱动** ⇒ ⇒ 缝开在 `ChatScreen`（**透传**，不另写一份相机实现）。
+　❹ **假驱动也要一份** —— 相机叠加层那一族与聊天页承载级那一族都要假驱动 ⇒ ⇒ 抽成 `test/widget/fake_in_app_camera_driver.dart`（一份实现不许两份）⇒ ⇒ 顺带把那 15 处 `_FakeDriver` 收成一处。
+　❺ **「键盘收掉了」在判据里量什么** —— `tester.testTextInput.isVisible`（flutter_test 那个桩**照着**平台收到的 `TextInput.show`／`hide`／`clearClient` 记）⇒ ⇒ 它是**平台侧那一格**的真读数，不是「我调了个函数」的假读数。
+
+③ **⚠ 读数与权威等级**
+　❶ **判据级 ✔** —— `flutter test test/widget/in_app_camera_overlay_test.dart test/widget/chat_screen_test.dart` ⇒ ⇒ **23/23 全绿**（EXIT=0）⇒ ⇒ 本刀新增两条：⓭（相机层那一格：键盘收掉 ＋ 焦点走了 ＋ **字不丢**）＋ 聊天页承载级那一条（打字中按 📷 ⇒ ⇒ 键盘收掉）。
+　❷ **负控（尺子有牙）✔** —— 把根因修法**拆掉**（`initState` 里不调 `dismissKeyboardForCamera()`）⇒ ⇒ **新那两条逐条红**（**+21 −2**，EXIT=1，报错原文「相机上屏 ⇒ ⇒ 键盘必须收掉（快门在面板底边）」）⇒ ⇒ 其余 21 条**不受影响**⇒ ⇒ 跑完**按字节还原**（sha256 与换装前**逐字相同**：`BE1385BC…E800`；手法＝备份字节 → 换装 → 跑判据 → 逐字节还原，**不用** `git restore`／`git checkout-index`）。
+　❸ **编译级 ✔** —— `dart analyze`（本刀 5 个文件）⇒ ⇒ **零 issue**（EXIT=0）。
+　❹ **格式级 ✔** —— `dart format` 的差异**只落在存量**那一处（`compactHeight` 那行，HEAD 上就那样）⇒ ⇒ **本刀新增的代码格式零偏离**（没有顺手重排存量行 ⇒ ⇒ diff 里没有噪音）。
+　❺ **真机级 —— 未测到**（本机只连着 LX04（armeabi-v7a）⇒ ⇒ 装不下 arm64-only 的包；截图那台 `adb-RFCW70FK31W`＝`192.168.31.193:40567` 连不上）｜**CI 级 —— 未测到**（本刀**未推远端**）。
+
+④ **⚠ 仍然欠着的**
+　❶ **真机那一格仍欠** —— 「打字中按 📷 ⇒ ⇒ 键盘立刻退 ⇒ ⇒ 快门露出来」这一轮**没在真机上跑**；精确重试步骤：⓪ `adb mdns services` 取那台**当前**端口 → `adb connect <ip:port>`；① `adb -s <serial> install -r -d shadow-mobile/build/app/outputs/flutter-apk/app-debug.apk`（**带 `-d`**：本包 versionCode=1；**不卸载、不删用户数据**）；② 进聊天页 ⇒ ⇒ 点输入框（键盘弹起）⇒ ⇒ 按 📷 ⇒ ⇒ 期望**键盘立刻退** ＋ 快门看得见；③ 若键盘还在 ⇒ ⇒ logcat 抓 `flutter`／`[neuron]` 那几行。
+　❷ **半屏那一档没量** —— 相机**默认全屏**（白边那一刀）⇒ ⇒ 快门在屏幕底边；**半屏**（点预览收成 58%）那一档下快门**仍在面板底边** ⇒ ⇒ 键盘同样会压着它 ⇒ ⇒ 本刀那一格（收键盘）对两档都成立，但**半屏**的真机观感未测。
+　❸ **桌面端那一格不适用**（桌面端没有 IME 那一族）｜**移动端 CI 仍不编 APK**（沿用存量欠账）。
+　❹ **在飞面** —— 父仓还有桌面端那一批在飞的改动 ⇒ ⇒ **本刀只动 5 个文件**（全在 `shadow-mobile/`）⇒ ⇒ 两边互不相干。
+
+⑤ **⚠️ 圈码** —— 本条占 **U+3B8F（㮏）** —— 官方口径（`scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`，**落笔前**那一遍才作数，2026-12-17）⇒ ⇒ 第一窗 U+3B7C…U+3B86 **8 枚全被占**（逐枚双查，字形／码位串**均有命中**）⇒ ⇒ 往后延一窗 ⇒ ⇒ U+3B87／U+3B8B／U+3B8D **已被占**（码位串命中 ⇒ ⇒ 兄弟仓的隔离副本／worktree 说过话）⇒ ⇒ 其余**双零** ⇒ ⇒ 取**最高**的一枚双零 ＝ **U+3B8F**｜⚠️ 取号纪律：候选窗口内**逐枚双查**，取**最高**的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）｜⚠️ **字形由码位算出**（`String.fromCodePoint`），不凭手打。
+
+⑥ **⚠️ 落笔后取号闸读数** —— `node scripts/check-ledger-codepoint-take.mjs --verify U+3B8F`（落笔**后**那一遍）⇒ ⇒ 字形命中 **4** ／ 码位串命中 **4** ⇒ ⇒ **已被本条占用**（落笔前是 0／0 ⇒ CLEAN；命中全在 `shadow-mobile/AGENTS.md` 工作树面 ＋ 家族根扫到的那一份）｜同一遍的负控 U+3C50 ⇒ ⇒ 字形命中 **12** ／ 码位串命中 **30** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜`node scripts/check-ledger-codepoints.mjs`（撞号闸）⇒ ⇒ **EXIT=0**（工作树面 **1161** 条 ／ 索引面 **1160** ／ 提交树面 **1160** 条条目：码位两两不同 ＋ 注解与真实码位一致；**48** 条既存撞号 ＋ **234** 处歧义引用 ＝ 基线豁免的 R1 那笔债 ⇒ ⇒ 本条**不重复红**）｜`node scripts/check-ledger-readability.mjs`（可读性闸）⇒ ⇒ **EXIT=0**（可读性 6/6 × 三个面）。
+
 **Updated**: 2026-12-17 (㭹 **「这段对话带过的图，下一轮要一起带上」—— 而这一刀真正的收获:**「**媒体留在上下文里**是跨两仓的一件事 ⇒ ⇒ 大脑管对话史、客户端管字节 ⇒ ⇒ 少一头就断」** —— 父仓 `shadow/AGENTS.md` 那条记**跨两仓那一面**，本条记**移动端这一侧**。)
 > 信封：epoch=2026-12-17 | authority=measured | scope=project | source=用户原话「好像直接发送图片也有类似的问题，图片不会被带到聊天上下文中。」 | 改动=**新** `lib/services/conversation_media.dart`（会话媒体接缝）＋ **改** `lib/providers/chat_provider.dart`（`_submit` 带上带过的图 ＋ 切会话／新对话／清空就清）＋ **新** `test/unit/conversation_media_test.dart`（7 条） | 读数=见 ③ | status=active | supersedes=none
 
