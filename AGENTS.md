@@ -69,6 +69,55 @@
 
 ⑥ **⚠️ 落笔后取号闸读数** —— `scripts/check-ledger-codepoint-take.mjs --verify U+3C75`（落笔**后**那一遍）⇒ ⇒ **已被本条占用**（字形命中 **12** ／ 码位串命中 **12**；落笔前是 0／0 ⇒ ⇒ CLEAN；逐面：工作树面 **3** ／ 索引面 **3** ／ 提交树面 **3** —— 标题 ＋ ⑤ 注解 ＋ 㱘④❺ 订正里那处引用）｜同一遍的负控＝已占的 U+3C65 ⇒ ⇒ 字形命中 **10** ／ 码位串命中 **26** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜`node scripts/check-ledger-codepoints.mjs`（撞号闸）⇒ ⇒ **EXIT=0**（工作树面 **1168** ／ 索引面 **1167** ／ 提交树面 **1166** 条条目：码位两两不同 ＋ 注解与真实码位一致；**48** 条既存撞号 ＋ **234** 处歧义引用 ＝ 基线豁免的 R1 那笔债 ⇒ ⇒ 本条**不重复红**）｜`node scripts/check-ledger-readability.mjs`（可读性闸）⇒ ⇒ **EXIT=0**（可读性 6/6 × 三个面）｜闸纪律 ⇒ ⇒ **EXIT=1**（**60 ＋ 1** ＝ 与基线同数 ⇒ ⇒ 本刀**零新增**）｜分支与提交：**父仓 master**（**未推远端** —— 本机到 github.com 的 push 通道 SNI 级不通 ⇒ ⇒ 推与合线由主对话执行）—— 本刀提交 **`aca46acf`**（K18 升级 ＋ 5 条变异 ＋ 㱘④❺ 订正 ＋ 本条目）＋ 一条**补读数**提交。
 
+**Updated**: 2026-12-17 (㱭 **「界面上那个『需要 X GB』要真 —— 而这一刀真正的收获:**「**『估』与『算』之间隔着一条腿** —— 旧口径对**所有**腿一律按 f32（4 字节/参数）算 ⇒ ⇒ mistralrs 腿（ISQ q4 ≈ 0.5 字节/参数）**高估 3～5 倍**、candle 族（盘上 bf16 = 2 字节/参数）**高估 2 倍** ⇒ ⇒ 界面上那 9 条『本机装不下』里**多数是误杀** —— 而真因**不是『那张表不准』**，是**『没问这条腿会怎么物化』**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
+
+> 信封：epoch=2026-12-17 | authority=measured | scope=project | source=用户逐字「开始修复」（承评估报告 `shadow/docs/superpowers/architecture/2026-12-17-model-memory-ledger-assessment.md`）| 改动=**neuron**〔改 `src/scheduler/mem_probe.rs`（**新** `available_memory_bytes()` ＋ 各平台 `available()`：Linux/Android 读 `/proc/meminfo` 的 `MemAvailable`；Windows 读 `GlobalMemoryStatusEx.ullAvailPhys`；macOS 与其它＝0「测不到」）｜改 `src/scheduler/mod.rs`（**新** `capacity_bytes()`／`effective_budget()`／`budget_bytes()`（活读的那把尺，1 秒缓存）／`budget_with_resident()`／`available_now()`；`resolve_budget` 只定**容量上限**；准入闸加「此刻真装得下」那一格；`status()` 报同一把尺）｜改 `src/scheduler/profile.rs`（**新** `params_billion()`：先查表、再从 id 解析）｜改 `src/accel.rs`（抽出 `plan_from_facts`；**新** `synthetic_resident_bytes`：mistralrs ⇒ ISQ 量化体积／candle 族 ⇒ 最省无损档 bf16／别的腿 ⇒ `None` ＝ **不猜**）｜改 `src/llm/mod.rs`（**新** `LlmImpl::engine_name()`）｜改 `src/llm/registry.rs`（**新** `resident_bytes_from_disk`／`safetensors_dir_for`／`engine_for`）｜改 `src/models/catalog.rs`（**新** `engine_impl_of`：腿从目录解析，**不另抄名单**）｜改 `src/models/handlers.rs`（目录面那一列 ＋ 判据改新期望）｜改 `src/server/state.rs`（**新** `llm_resident_weight_bytes` 三段式；`memory_fit_for` **签名不变**）｜改 `src/server/dispatch.rs`（准入闸同吃那把尺）｜改 `src/models/resumable.rs`（一条**既有 flaky** 判据改成确定性）〕—— **脑仓**〔改 `src/api/lobe_runtime.rs`（路由面**补上**「装不下就拒」那一格 ＋ **新**判据）｜改 `tests/model_defaults_memory_fit.rs`（预算**真钉** ＋ 逐叶区那一格改打路由面）〕—— **父仓**〔改 `docs/superpowers/architecture/2026-12-17-model-memory-ledger-assessment.md`（**新** §13 实施记录；§9 加指针）｜改 `docs/superpowers/architecture/INDEX.md`（措辞同步为「已实施」）〕 —— 未改任何版本号｜未改 API 契约（端点集合一字未增）｜**未动影仓客户端**（Dart 一字未碰 —— 它只搬运 `/v1/models` 的 `memory` 列）｜未删任何闸｜未改任何闸｜**未推远端**（neuron／脑仓／父仓都**未合 master、未推**）｜**未出包、没装机** | 读数=见 ③ | status=active | supersedes=none
+
+① **✅ 这一刀落了什么** ——
+　❶ **需求侧改成了「这条腿真会物化的那一档」** —— 三段式：**盘上有事实 ⇒ 策略层的计划数**（跟着降档走）→ **还没下载 ⇒ 用参数量 ＋ 这条腿的物化规则合成** → **判不了 ⇒ 回落参考表（不猜）**。
+　　· **mistralrs 腿** ⇒ ISQ 量化（默认 q4）⇒ 每参数 ≈ **0.5 字节** ＋ 10% 量化元数据；
+　　· **candle 族**（含 candle 自带的家族实现 `mage_vl`）⇒ 盘上 2 字节/参数 ⇒ 最省的**无损档 bf16**；
+　　· **别的腿**（GGUF／tflite／mnn）⇒ 体积由**盘上文件**决定 ⇒ ⇒ 还没下载**判不了** ⇒ ⇒ **不猜**。
+　　⇒ ⇒ **实测的新旧对照（8 枚，宿主机同一台）**：Qwen3.5-4B **20.8 → 2.86 GB**、Qwen3.8-27B **140.4 → 19.3 GB**、WeVisOne-VL-2B **10.4 → 1.43 GB**（mistralrs 腿，**−86%**）；chatglm-3-6b **32.2 → 16.1 GB**、llama-3-8b **41.6 → 20.8 GB**、mistral-7b **37.7 → 18.9 GB**、Mage-VL **16.0 → 7.8 GB**、minicpm5-2b **13.1 → 6.55 GB**（candle 族，**−50%**）。
+　　⇒ ⇒ **旧那把尺（总量×0.8 ≈ 9.4 GB）下，这 8 枚**全被误杀**（每一枚都 > 9.4 GB）⇒ ⇒ 新口径下 4 枚（2.86／7.8／6.55／1.43）**进得来**。
+　❷ **预算侧改成了「此刻真能装多少」** —— `预算 ＝ min(容量上限 − 我们此刻占着的, 此刻系统说真能给多少)`；容量上限 ＝ 总量×0.8（测不到落 12 GiB 兜底常量）；「现在可用」＝ Linux/Android `MemAvailable`／Windows `ullAvailPhys`／macOS 与其它 ＝ 0（测不到 ⇒ 回落容量口径，**不是** 0 预算）。**活读**（1 秒缓存 ⇒ 目录面每行问一次 `/proc/meminfo` 是白花的 syscall）⇒ ⇒ 数字**此刻**是真的。
+　❸ **显示与准入**同吃**一把尺** —— 目录面（客户端「需要 ~X GB／本机预算 Y GB」）与调度器准入闸（运行时真拒）**同一个数** ⇒ ⇒ 「界面说装得下、运行时却拒」（或反过来）**不许发生**。
+　❹ **脑仓只搬运、不另算** —— `neuron_embed.rs` 照旧调 `neuron::MemoryFit` ⇒ ⇒ 大脑那一面**没有第二把尺**。
+　❺ **`memory_fit_for` 的签名不许变** —— 脑仓在调它 ⇒ ⇒ **加参数会把另一个仓编译打断** ⇒ ⇒ 腿（`engine_impl`）由 neuron **自己**从目录解析（`catalog::engine_impl_of`）⇒ ⇒ 调用方不用知道腿这一件事。
+　❻ **口径写在代码注释里**（`synthetic_resident_bytes` 的 doc）—— 「报最省的无损档」是**产品决定**：这一栏回答的是「**这台机器跑不跑得动**」⇒ ⇒ 报最省档**判「装不下」永不错**（内存够时运行时用 f32，占更多但仍跑得动）⇒ ⇒ 报 f32 才会误杀。
+
+② **⚠ 真撞** ——
+　❶ **「估」与「算」之间隔着一条腿** —— 第一反应是「那张出厂表不准 ⇒ ⇒ 换一张更准的表」⇒ ⇒ 但表**本来就写着** `source: "derived"` ＋ 自陈 *approximate* ⇒ ⇒ 真因是**公式**：它对**所有**腿一律按 f32（4 字节/参数）算 ⇒ ⇒ 而运行时**按腿物化**（mistralrs 量化 0.5 字节／candle 盘上 bf16 2 字节）⇒ ⇒ **同一枚模型在账本与在运行时不是一个数** ⇒ ⇒ 修法不是「再估一次」，是**「让账本去问这条腿」**。
+　❷ **预算的第一版是「双算」** —— 第一版我写成 `min(总量×0.8, 现在可用)`，后来发现**我们自己占的那部分已经���「现在可用」里扣掉了** ⇒ ⇒ 再减一次就偏小 ⇒ ⇒ 「刚加载完模型，预算就只剩几百 MB」⇒ ⇒ 改成 `min(容量上限−我们占着的, 现在可用)` ⇒ ⇒ **减的是容量那一栏**（「现在可用」那一栏原样用）⇒ ⇒ 不双算。
+　❸ **「显式配置」在脑面**到不了** —— 脑仓那条 e2e 的注释写着「预算钉死（64 MB）⇒ 判读的假案不靠机器内存」⇒ ⇒ **那一句是假话**：脑面起 neuron 走 `NeuronConfig::new()`（**程序化构造，不读环境**）⇒ ⇒ `NEURON_SCHEDULER_BUDGET_MB` **从来到不了它** ⇒ ⇒ 那一格其实**一直在考机器** ⇒ ⇒ 它以前绿是因为**旧口径把 Qwen3-0.6B 虚报成 3.12 GB**（恰好超过真机预算）⇒ ⇒ **换口径就翻红** ⇒ ⇒ 现在改成**配置里显式钉**（`scheduler.budget_bytes`）⇒ ⇒ 假案不靠机器内存。
+　❹ **逐叶区那面的闸跟着搬家丢了** —— 逐叶区的 llm 选择搬到了路由面（`POST /api/encephalon/lobes/models`）⇒ ⇒ 「装不下就拒」**没跟过去** ⇒ ⇒ 装不下的本地模型**能从那一面写进叶区** ⇒ ⇒ 保护**静默消失**（失败长得像成功）⇒ ⇒ 补在那一面（同一个 `reject_models_that_do_not_fit`、同一句原话）＋ 配判据。
+　❺ **一条既有 flaky 判据挡在读数前面** —— `models::resumable.rs` 那条取消测试固定睡 300 ms ⇒ ⇒ 机器一忙就在**第一块还没落盘**时取消 ⇒ ⇒ 「part 文件不存在」⇒ ⇒ **有时红有时绿**（本轮实测 3 次：2 红 1 绿）⇒ ⇒ 改成**轮询到落盘为止** ⇒ ⇒ 4/4 绿 ⇒ ⇒ 判据**不许自己会骗人**。
+　❻ **两条 cargo 同时跑会把 target 目录搞坏** —— 后台整库测试与前台库测试并行 ⇒ ⇒ 报 `invalid metadata files`／`rlib format` ⇒ ⇒ 那是**产物竞争**不是代码问题 ⇒ ⇒ `cargo clean -p neuron`（5.9 GiB）后单跑即绿 ⇒ ⇒ **本条所有读数都是单跑取到的**。
+
+③ **⚠ 读数与权威等级** ——
+　❶ **判据级（neuron，主机）✔** —— `cargo test --lib` ⇒ ⇒ **1349 passed / 0 failed / 17 ignored**（EXIT=0）｜本刀**新增 8 条**判据（预算口径 4 条 ＋ 参数量 1 条 ＋ 每腿定价 1 条 ＋ 目录面新读数 1 条 ＋ 准入那一把尺 1 条）｜**新读数被钉死**：目录面那一列在**空的临时模型目录**下逐枚钉住（⇒ ⇒ **判据不机器相关**）。
+　❷ **判据级（neuron 集成）✔/⚠** —— 14 个集成目标全绿｜⚠️ `http_integration` 那 8 条**红是环境性的**：它自己文件头写着「These tests require a running neuron server」⇒ ⇒ 8083 上没人监听 ⇒ ⇒ 与本刀零交集。
+　❸ **判据级（脑仓，主机）✔** —— `cargo check --lib` ⇒ EXIT=0（零 error）｜`cargo test --lib` ⇒ ⇒ **1561 passed / 0 failed**（EXIT=0）｜`cargo test --test model_defaults_memory_fit` ⇒ ⇒ **1 passed**（EXIT=0）｜**新**判据 `lobe_models_route_refuses_local_models_that_cannot_fit` ✔
+　❹ **主机级读数（这台宿主自己）** —— 总量 **15.91 GiB**、`FreePhysicalMemory` **1.65 GiB**、`MemAvailable` 口径读到 **1.05 GiB** ⇒ ⇒ 旧口径的预算 **12.73 GiB** 是真正可用的 **7.7～12 倍** ⇒ ⇒ 这就是「总量×0.8 是真正可用的 1.85 倍」那句话在本机的今日版（手机那台是 43% ⇒ 1.85 倍）。
+　❺ **产物级 ⛔** —— 本刀**没出包、没装机** ⇒ ⇒ APK／`.so` 里的新数字**没有读数**。
+　❻ **真机级 ⛔** —— 截图那台 12 GB 手机**没连回**（`adb devices` 只有 LX04）⇒ ⇒ 9.4 GB 仍是**反推值**；新口径在它上面显示什么**未验**。
+　❼ **CI 级 ⛔** —— 三个仓都**未推远端** ⇒ ⇒ CI 从未见过这一刀。
+
+④ **⚠ 仍然欠着的** ——
+　❶ **真机读数**：出包 → 装到那台 12 GB 手机 → 看「本机装不下的模型」那一栏现在显示什么。
+　❷ **净效果**（哪些从灰翻绿、哪些从亮变灰）—— 取决于那台手机**此刻**的可用内存（**没直读** ⇒ 算不出）。
+　❸ **真跑起来的占用** —— 「最省无损档」是**账本口径**；运行时真占多少仍要实跑 ＋ RSS 回写（EWMA 那条链）。
+　❹ **GGUF 那条腿的净效果** —— 盘上事实那条路已接上（`resident_bytes_from_disk`），但**没在设备上跑过**。
+　❺ **macOS 的「现在可用」** —— 仓内**没有**这条腿（返回 0 ＝ 测不到 ⇒ 回落容量口径）⇒ ⇒ 桌面 macOS 那一档的预算**仍是旧的乐观口径**。
+　❻ **桌面端** —— 同一套代码，但**没出包、没装机** ⇒ ⇒ 面板上的新数字**未验**。
+　❼ **移动端 CI 仍不编 APK**（沿用旧欠账）—— 这一刀是靠**判据**兜住「口径」这类破口的，不是靠产物闸。
+　❽ **`models/resumable.rs` 那条 flaky** 只是**这一条**被治了；仓里还有没有同族的「固定 sleep 等真事件」的判据**未排查**。
+
+⑤ **⚠ 圈码** —— 本条占 **U+3C6D（㱭）** —— 官方口径（`scripts/check-ledger-codepoint-take.mjs --next` ＋ `--verify`，**落笔前**那一遍才作数，2026-12-17，父仓 HEAD `81ead790`）⇒ ⇒ 父仓水位 **U+3C65** ⇒ 候选窗 **U+3C66…U+3C6D**（8 枚）⇒ ⇒ **逐枚双查**（字形 ＋ 码位串）：**U+3C6D 0/0** ✔、U+3C6C 0/0 ✔、U+3C6B 0/0 ✔、U+3C6A 0/0 ✔、**U+3C69 已被占**（码位串 71）✔、U+3C68 0/0 ✔、**U+3C67 已被占**（码位串 16）✔、**U+3C66 已被占**（码位串 8）✔ ⇒ ⇒ 取**最高**的一枚双零 ＝ **本条占的那枚** ⇒ ⇒ 落笔前 `--verify U+3C6D` ⇒ 字形 **0** ／ 码位串 **0** ⇒ ⇒ **CLEAN（真空闲）**｜同一遍的负控＝已占的 U+3C65 ⇒ 字形 **8** ／ 码位串 **16** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔
+｜⚠️ 取号纪律：候选窗口内**逐枚双查**，取**最高**的一枚双零（占用即占号，预留也算）｜⚠️ **本条不写别的裸号当候选**（写出来＝占号）｜⚠️ **字形由码位算出**（`String.fromCodePoint`），不凭手打。
+
+⑥ **⚠ 落笔后取号闸读数** —— `scripts/check-ledger-codepoint-take.mjs --verify U+3C6D`（落笔**后**那一遍）⇒ ⇒ 字形命中 **4** ／ 码位串命中 **8** ⇒ ⇒ **已被本条占用**（落笔前是 0/0 ⇒ ⇒ CLEAN）｜同一遍的负控＝已占的 U+3C65 ⇒ 字形命中 **8** ／ 码位串命中 **20** ⇒ ⇒ 扫描器**不是恒零的假读数** ✔｜`node scripts/check-ledger-codepoints.mjs`（撞号闸）⇒ ⇒ **EXIT=0**（工作树面 **1167** 条 ／ 索引面 **1165** ／ 提交树面 **1165** 条条目：码位两两不同 ＋ 注解与真实码位一致；**48** 条既存撞号 ＋ **234** 处歧义引用 ＝ 基线豁免的 R1 那笔债 ⇒ ⇒ 本条**不重复红**）｜`node scripts/check-ledger-readability.mjs`（可读性闸）⇒ ⇒ **EXIT=0**（可读性 **6/6** × 三个面）｜分支与提交：**三个仓都未提交、未推远端**（neuron `main` ／ 脑仓 `master` ／ 父仓 `master` 工作树面上）⇒ ⇒ 推与合线由主对话执行。
+
 **Updated**: 2026-12-17 (㱥 **「移动端 CI 那盏红灯 —— 而这一刀真正的收获:**「**「pumpAndSettle 超时」不是「测试写得脆」，是「那一格在判据环境里永远不落地」—— 而它之所以不落地，是因为它**没有缝**：产品真去读盘（真文件 I/O ＋ `path_provider`），判据环境里那两者**都不落地** ⇒ ⇒ 加载态（不定进度条）永远在动 ⇒ ⇒ **整页**的用例全红 —— 而红的那些用例跟这一格**毫无关系**」**」** —— 本条记**落了什么**、**真撞**、**读数**，以及**仍然欠着的**.)
 
 > 信封：epoch=2026-12-17 | authority=measured | scope=project | source=用户逐字「继续」（自主挑最有价值的一环：移动端 CI 那盏红灯）| 改动=**影仓**〔**新** `lib/providers/legacy_import_provider.dart`（`legacyImportServiceProvider`＝那一段服务的**缝**）｜改 `lib/widgets/settings/legacy_import_section.dart`（服务改从 provider 取，**不许在 widget 里就地 new** ＋ `_load()` 加 catch ⇒ 读失败**说真话** ＋ **新**「读不到」那一格带重试）｜改 `lib/l10n/app_en.arb` ＋ `app_zh.arb` ＋ `lib/generated/l10n/*`（**新 2 键**：`legacyImportUnreadable` ／ `legacyImportRetry`）｜改 `lib/services/conversation_media.dart`（**新** `isSame()`：按**字节**判「是不是同一张」，`artifactId` 降级为**兜底** ＋ `carried(excludePayloads:)` 按字节排除）｜改 `lib/providers/chat_provider.dart`（这一轮刚带过的那几张**按字节**排除）｜改 `test/widget/test_helper.dart`（`FakeSettingsClient` ＋ **新** `FakeLegacyImportService`＝当场就答、一个字节都不读盘）｜改 `test/widget/settings_screen_test.dart` ＋ `test/widget/management_hub_screen_test.dart`（两处都 override 那两个 provider）｜改 `test/unit/conversation_media_test.dart`（夹具改成**每张图字节不同** ＋ **新 4 条**判据，含**负控**）〕 —— **父仓**〔改 `.github/workflows/mobile-ci.yml`：删掉那句**已过期**的「移动端 CI 现在有**已知红**」⇒ 改成真话（两处根因 ＋ 修法 ＋ 「这一盏灯现在全绿」＋ 「拦不拦住发布是**另一条决策**」）〕 —— 未改任何版本号｜未改 API 契约（端点集合一字未增）｜未删任何闸｜未改任何闸｜**未动在飞项**（别的会话正在改的 `chat_screen.dart` ／ `in_app_camera_overlay.dart` ／ `shadow-desktop/*` 一族一字未碰）｜**未写移动端那本账**（`shadow-mobile/AGENTS.md` 正被别会话改 ⇒ ⇒ 逐路径提交会混进别人的在飞内容 ⇒ ⇒ 本条只记父仓这一面）｜未推远端 | 读数=见 ③ | status=active | supersedes=none
