@@ -34,6 +34,11 @@
 /* 滚动条（标准属性 + WebKit 私有伪元素双写）—— 全局唯一真相源。
    必须在 tokens.css **之后**：它读的就是 tokens.css 里的 --scrollbar-* 变量。 */
 @import './styles/scrollbar.css';
+/* 菜单统一语言（2026-12-17 菜单整体重建那一刀）——
+   四个菜单面（下拉／右键／子菜单／下拉选择）的表面／行／分隔线／标题／快捷键位
+   全在这一份文件里 ⇒ ⇒ 菜单不再一处一处打补丁。
+   ⚠️ 必须在 astryx 的三份 CSS **之后** import（要压得住它的原子类）。 */
+@import './styles/menus.css';
 
 /* astryx：预编译 CSS（**不需要构建插件**）—— reset（语义复位）＋ 组件样式
    ＋ 主题 token。theme.css 由 `@astryxdesign/theme-neutral` 提供，用的是
@@ -78,13 +83,8 @@
   .dark {
     color-scheme: dark;
   }
-  select option {
-    background-color: hsl(var(--popover));
-    color: hsl(var(--popover-foreground));
-  }
-  select option:disabled {
-    color: hsl(var(--muted-foreground));
-  }
+  /* ⚠️ 原生 <select> 弹层的 option 配色已挪到 styles/menus.css
+     （菜单语言只有一份 —— 2026-12-17 菜单整体重建那一刀）。 */
 }
 
 @layer components {

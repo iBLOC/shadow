@@ -2,6 +2,9 @@ export { Button, buttonVariants } from './button';
 export { Input } from './input';
 export { Textarea } from './textarea';
 export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';
+// ⚠️ 2026-12-17 菜单重建：原生 <select> 的**迁移适配层**（18 处调用点换装用）。
+//    底下仍是组件库的 Select 原语 ⇒ ⇒ 不引第二套 UI 框架。
+export { NativeSelect } from './native-select';
 export { Label } from './label';
 export { Badge, badgeVariants } from './badge';
 export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from './card';

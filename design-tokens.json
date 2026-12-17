@@ -181,6 +181,21 @@
     "_note": "滚动条是**桌面端浏览器原生控件** ⇒ 它的两套写法（标准 scrollbar-width/scrollbar-color ＋ WebKit 私有伪元素）必须同时存在，否则 Firefox 与 Chromium 各走一半。取值按明暗分两套 —— 旧实现取 hsl(var(--border))，那个值在暗色下是 12% 白、在亮色下是 90% 亮度 ⇒ 两套主题里滑块都几乎看不见。"
   },
 
+  "menu": {
+    "surfaceRadius": "10px",
+    "surfacePadding": "4px",
+    "surfaceMinWidth": "160px",
+    "surfaceMaxHeight": "320px",
+    "rowRadius": "6px",
+    "rowMinHeight": "32px",
+    "rowPaddingBlock": "6px",
+    "rowPaddingInline": "10px",
+    "rowGap": "8px",
+    "iconSize": "16px",
+    "separatorInset": "6px",
+    "_note": "菜单几何 —— 桌面端**所有**菜单面（下拉／右键／子菜单／下拉选择）共用这一把尺（2026-12-17 菜单整体重建那一刀）。｜表面：圆角 10px ＋ 内边距 4px ＋ 最小宽 160px ＋ 最大高 320px（超出在面内滚动，滚动条走全局令牌那一套）。｜行：最小高 32px ＋ 圆角 6px ＋ 纵向内边距 6px ＋ 横向内边距 10px ＋ 图标与文字间距 8px ＋ 图标位 16px。｜**表面阴影不在这里** —— 那一档是 --shadow-overlay（由 elevation-lg ＋ 1px 内描边组出来），菜单面与其它浮层共用同一个令牌。"
+  },
+
   "radius": {
     "xs": "4px",
     "sm": "8px",

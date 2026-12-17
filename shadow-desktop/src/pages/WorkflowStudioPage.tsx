@@ -1,3 +1,4 @@
+import { NativeSelect } from '../components/ui/native-select';
 // 顶叶 Workflow Studio — 工作流编排画布。
 //
 // ⚠️ **canonical 是大脑**（2026-11-27 这一刀）：节点种类与参数**由大脑导出**
@@ -1036,7 +1037,7 @@ export function WorkflowStudioPage() {
                       {p.required ? ' *' : ''}
                     </Label>
                     {p.ty === 'enum' ? (
-                      <select
+                      <NativeSelect
                         className="h-7 rounded-md border border-border bg-transparent px-2 text-xs"
                         value={String(selectedNode.params[p.name] ?? '')}
                         onChange={(e) => updateParam(selectedNode.id, p.name, e.target.value)}
@@ -1047,7 +1048,7 @@ export function WorkflowStudioPage() {
                             {v}
                           </option>
                         ))}
-                      </select>
+                      </NativeSelect>
                     ) : p.ty === 'bool' ? (
                       <input
                         type="checkbox"
@@ -1106,7 +1107,7 @@ export function WorkflowStudioPage() {
                               <span className="font-mono text-[11px] text-muted-foreground">
                                 → {e.to}
                               </span>
-                              <select
+                              <NativeSelect
                                 className="h-7 rounded-md border border-border bg-transparent px-2 text-xs"
                                 value={e.branch ?? ''}
                                 onChange={(ev) => updateEdgeBranch(e.from, e.to, ev.target.value)}
@@ -1118,7 +1119,7 @@ export function WorkflowStudioPage() {
                                     {label}
                                   </option>
                                 ))}
-                              </select>
+                              </NativeSelect>
                             </div>
                           ))}
                         {unbound.map((b) => (

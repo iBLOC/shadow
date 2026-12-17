@@ -20,6 +20,9 @@ import {
   unboundBranchErrors,
 } from '../../src/pages/WorkflowStudioPage';
 import { encephalonClient } from '../../src/lib/encephalonClient';
+// ⚠️ 2026-12-17 菜单重建那一刀：边上的分支绑定下拉从原生 `<select>` 换成了
+//   组件库的 Select ⇒ ⇒ 判据走 tests/helpers/select 那一把尺（开／读／选）。
+import { selectValue } from '../helpers/select';
 
 /**
  * ⚠️ **canonical 的节点目录**（2026-11-27 这一刀）：画布**照着大脑给的目录**画
@@ -554,7 +557,7 @@ describe('WorkflowStudioPage —— canonical 的节点目录', () => {
     fireEvent.change(screen.getByTestId('workflow-param-branches'), { target: { value: 'yes' } });
     fireEvent.click(screen.getByTestId(/^workflow-connect-condition/));
     fireEvent.click(screen.getByTestId(/^workflow-connect-answer/));
-    fireEvent.change(screen.getByTestId(/^workflow-edge-branch-condition/), { target: { value: 'yes' } });
+    await selectValue(screen.getByTestId(/^workflow-edge-branch-condition/), 'yes');
 
     fireEvent.click(screen.getByTestId('workflow-save'));
     await waitFor(() => expect(mocked.createFlow).toHaveBeenCalledTimes(1));
@@ -583,7 +586,7 @@ describe('WorkflowStudioPage —— canonical 的节点目录', () => {
     fireEvent.change(screen.getByTestId('workflow-param-branches'), { target: { value: 'yes\nno' } });
     fireEvent.click(screen.getByTestId(/^workflow-connect-condition/));
     fireEvent.click(screen.getAllByTestId(/^workflow-connect-answer/)[0]);
-    fireEvent.change(screen.getByTestId(/^workflow-edge-branch-condition/), { target: { value: 'yes' } });
+    await selectValue(screen.getByTestId(/^workflow-edge-branch-condition/), 'yes');
 
     // inline：**哪一个**分支没绑定，原话说出来（不许泛泛「分支有问题」）
     const inline = screen.getByTestId('workflow-branch-error-no');
@@ -602,7 +605,7 @@ describe('WorkflowStudioPage —— canonical 的节点目录', () => {
     fireEvent.click(screen.getByTestId(/^workflow-connect-condition/));
     fireEvent.click(screen.getAllByTestId(/^workflow-connect-answer/)[1]);
     const selects = screen.getAllByTestId(/^workflow-edge-branch-condition/);
-    fireEvent.change(selects[1], { target: { value: 'no' } });
+    await selectValue(selects[1], 'no');
     expect(screen.queryByTestId('workflow-branch-error-no')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('workflow-save'));

@@ -112,7 +112,7 @@ function main() {
   console.log('桌面端浮层与滚动条闸 —— 阴影走令牌、滚动条双写、浮层走原语');
   console.log(line);
   console.log('▶ 扫描面：' + res.files + ' 个文件（' + res.sources + ' 个 ts/tsx ＋ CSS）｜ 仓根 ' + res.root);
-  console.log('▶ 判据族：R1 阴影令牌化 / R2 滚动条双写 / R3 浮层走原语 / R4 孤儿浮层 / R5 单一真相源 / R6 菜单底座＝astryx / R7 astryx 阴影别名 / R8 浮层表面走浮层档 / R9 滚动条两套写法互斥 / R10 浮层内容层不许裸 border');
+  console.log('▶ 判据族：R1 阴影令牌化 / R2 滚动条双写 / R3 浮层走原语 / R4 孤儿浮层 / R5 单一真相源 / R6 菜单底座＝astryx / R7 astryx 阴影别名 / R8 浮层表面走浮层档 / R9 滚动条两套写法互斥 / R10 浮层内容层不许裸 border / R11 菜单面同一把尺 / R12 菜单滚动继承全局');
   console.log('▶ 内建阴影刻度：' + (res.builtinScale ? res.builtinScale.join('／') : '（读不到）') + ' ｜ 来源：' + res.builtinScaleSource);
 
   if (res.violations.length) {

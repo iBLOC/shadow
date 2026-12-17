@@ -1,0 +1,196 @@
+/* ============================================================
+ * Shadow 桌面端 —— 菜单统一语言（2026-12-17 菜单整体重建那一刀）
+ * ============================================================
+ *
+ * ## 这一刀为什么存在
+ *
+ * 用户原话：「整体重新设计菜单使用组件库组件」——
+ * ⇒ ⇒ 桌面端**所有**菜单面（下拉／右键／子菜单／下拉选择／原生 select）
+ *      必须共用**一把尺**，而不是一处一处打补丁。
+ *
+ * ## 四个菜单面 ＋ 谁画表面
+ *
+ *   ① astryx DropdownMenu（下拉）    表面＝`.astryx-popover`（popover 宿主里那一层）
+ *   ② astryx ContextMenu（右键）     表面＝popover 宿主的**直接子**（role=menu 那个 div）
+ *   ③ astryx DropdownMenuSubMenu     表面＝同上（子菜单的 flyout 也是一个 role=menu）
+ *   ④ Radix Select（下拉选择）        表面＝role=listbox 那个 div（我们自己挂类）
+ *
+ *   ⇒ ⇒ ①③④ 用 `.menu-surface`（我们自己的类，挂在表面上）；
+ *      ②③ 没有类名钩子（astryx 的子菜单 flyout 内部画）⇒ ⇒ 用结构选择器兜住。
+ *
+ * ⚠️⚠️ **为什么这里自己写几何，不靠 astryx 的**
+ *   实测（2026-12-17，Chromium 148 真渲染）：astryx 的样式里所有
+ *   `spacingVars['--spacing-1']` / `radiusVars['--radius-container']`
+ *   走的是 **stylex 编译出的哈希变量**（`--x---_spacing-1`），
+ *   而本仓**没有**提供那套 stylex theme ⇒ ⇒ 那些声明在解析期就**被丢弃**
+ *   ⇒ ⇒ 菜单面自己的内边距实测是 **0px**（行贴着圆角边缘），
+ *      行高/圆角其实是**我们 wrapper 的 Tailwind 类**在撑着。
+ *   ⇒ ⇒ 所以「菜单几何」的真身必须在这一份文件里（令牌化），
+ *      而不是散在两套库各自的变量里。
+ *
+ * ⚠️ **为什么要 `!important`**：astryx 的原子类（StyleX）是**无层**的
+ *   （运行时注入）⇒ ⇒ 无层规则压不过有层规则，但**同层同权重时按源码顺序**，
+ *   而运行时注入的 <style> 在我们这份样式表**之后** ⇒ ⇒
+ *   ⇒ 凡是 astryx 也声明了的属性（背景／圆角／内边距／投影／行高／圆角），
+ *      这里都必须 `!important` 才压得住。
+ *
+ * ⚠️ **不许在这里写滚动条规则** —— 滚动条的真身是 `styles/scrollbar.css`
+ *   （标准属性给不认私有伪元素的引擎 ＋ 私有伪元素给 Chromium/WebKit，
+ *   两套互斥）⇒ ⇒ 菜单内的滚动**继承**全局那一套，不许自带第二条。
+ *   （闸 R12 盯着这一格。）
+ */
+
+/* ⚠️⚠️ **为什么类名是 `menu-*` 而不是 `shadow-menu-*`**（2026-12-17 实测踩到）
+ *   本仓的 `cn()` ＝ twMerge(clsx(...)) ⇒ ⇒ twMerge 会把 `shadow-menu-surface`
+ *   当成 Tailwind 的 `shadow-{值}` 工具类 ⇒ ⇒ 与同一串里的 `shadow-overlay`
+ *   **互相冲突** ⇒ ⇒ twMerge 把 `shadow-menu-surface` **丢掉**
+ *   （实测：Radix Select 的内容层一度变成「无底色、圆角 0、内边距 0」）
+ *   ⇒ ⇒ 所以本仓自己的菜单类**不许用 shadow-/bg-/text- 等工具类前缀**。
+ * ============================================================ */
+
+/* ⚠️ 菜单几何的数值**不在这里** —— 真身是 design-tokens.json 的 menu 段
+   ⇒ 生成到 tokens.css（--menu-* 那一组）⇒ ⇒ 本文件只写「表现层规则」。
+   ⇒ ⇒ 改数值要改 design-tokens.json 再跑 node scripts/gen_tokens.mjs。 */
+
+/* ============================================================
+ * ① 表面（surface）—— 四个菜单面共用的那一个盒子
+ * ============================================================ */
+.menu-surface,
+[popover] > [role='menu'] {
+  background-color: hsl(var(--popover)) !important;
+  color: hsl(var(--popover-foreground)) !important;
+  border-radius: var(--menu-surface-radius) !important;
+  /* 投影走**浮层档**（elevation-lg ＋ 1px 内描边）—— 与对话框／其它浮层同一档 */
+  box-shadow: var(--shadow-overlay) !important;
+  padding: var(--menu-surface-padding) !important;
+  min-width: var(--menu-surface-min-width) !important;
+}
+
+/* ============================================================
+ * ② 列表（行容器）—— 高度与滚动归它
+ * ============================================================ */
+[role='menu'] {
+  max-height: var(--menu-surface-max-height) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+}
+
+/* ⚠️ Radix Select 的内容层是 role=listbox —— 它的**高度上限**由 Radix 自己
+   的 --radix-select-content-available-height 决定（贴着视口边），
+   不许被我们的 320px 顶掉 ⇒ ⇒ 这里只给滚动，不给高度。 */
+[role='listbox'] {
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+}
+
+/* ⚠️ 下拉面（①）的表面是外层那个 `.astryx-popover`，
+ *    列表在它里面 ⇒ ⇒ 列表自己不再加一层内边距（否则 4px ＋ 4px ＝ 8px）。 */
+.astryx-popover > [role='menu'] {
+  padding: 0 !important;
+}
+
+/* ============================================================
+ * ③ 行（row）
+ * ============================================================ */
+.astryx-item,
+.menu-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: var(--menu-row-gap) !important;
+  min-height: var(--menu-row-min-height) !important;
+  padding-block: var(--menu-row-padding-block) !important;
+  padding-inline: var(--menu-row-padding-inline) !important;
+  border-radius: var(--menu-row-radius) !important;
+  color: hsl(var(--popover-foreground)) !important;
+  font-size: 14px !important;
+  line-height: 20px !important;
+  cursor: pointer !important;
+  user-select: none !important;
+}
+
+/* hover / 键盘焦点：**同一块底色**（不许一个走 overlay 令牌、另一个走 accent） */
+.astryx-item:hover,
+.astryx-item:focus,
+.menu-row:hover,
+.menu-row[data-highlighted] {
+  background-color: hsl(var(--accent)) !important;
+  color: hsl(var(--accent-foreground)) !important;
+}
+
+/* 禁用态 */
+.astryx-item[aria-disabled='true'],
+.astryx-item:disabled,
+.menu-row[aria-disabled='true'],
+.menu-row:disabled {
+  opacity: 0.45 !important;
+  cursor: default !important;
+}
+
+/* 危险项（删除一类）—— 只改文字色，hover 底色仍是同一块 */
+.astryx-item.menu-danger,
+.menu-row.menu-danger {
+  color: hsl(var(--destructive)) !important;
+}
+.astryx-item.menu-danger:hover,
+.astryx-item.menu-danger:focus,
+.menu-row.menu-danger:hover,
+.menu-row.menu-danger:focus {
+  color: hsl(var(--destructive)) !important;
+}
+
+/* 图标位：固定 16px ⇒ 同一个菜单里图标行与纯文字行左缘对齐 */
+.astryx-item svg,
+.menu-row svg {
+  width: var(--menu-icon-size) !important;
+  height: var(--menu-icon-size) !important;
+  flex: 0 0 auto !important;
+}
+
+/* ============================================================
+ * ④ 分隔线（separator）
+ * ============================================================ */
+.astryx-divider,
+.menu-separator {
+  height: 1px !important;
+  margin-block: var(--menu-separator-inset) !important;
+  margin-inline: calc(var(--menu-surface-padding) * -1) !important;
+  background-color: hsl(var(--muted)) !important;
+  border: 0 !important;
+}
+
+/* ============================================================
+ * ⑤ 分组标题 / 快捷键位（本仓自己画的那两格 —— astryx 无等价物）
+ * ============================================================ */
+.menu-label {
+  padding-block: var(--menu-row-padding-block) !important;
+  padding-inline: var(--menu-row-padding-inline) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 16px !important;
+  color: hsl(var(--muted-foreground)) !important;
+}
+
+.menu-shortcut {
+  margin-left: auto !important;
+  padding-left: var(--menu-row-gap) !important;
+  font-size: 12px !important;
+  line-height: 16px !important;
+  letter-spacing: 0.04em !important;
+  color: hsl(var(--muted-foreground)) !important;
+}
+
+/* ============================================================
+ * ⑥ 原生 <select>（迁移期兜底）
+ * ============================================================
+ * ⚠️ 18 处原生 select 正在迁到组件库的 Select；这一段是**过渡期的兜底**：
+ *    万一还有漏网的原生控件，弹层底色/文字色不许掉回浏览器默认
+ *    （暗色底 ＋ 黑字 ＝ 看不见）。取值全部来自令牌。
+ */
+select option {
+  background-color: hsl(var(--popover));
+  color: hsl(var(--popover-foreground));
+}
+
+select option:disabled {
+  color: hsl(var(--muted-foreground));
+}

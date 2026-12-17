@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { NativeSelect } from '../ui/native-select';
 import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 import { Button, Input, Label, Textarea } from '../ui';
@@ -174,7 +175,7 @@ export function TaskEditDialog({
                 <Label htmlFor="task-edit-priority">
                   {t('tasks.edit.priorityField', '优先级')}
                 </Label>
-                <select
+                <NativeSelect
                   id="task-edit-priority"
                   value={priority}
                   onChange={(e) =>
@@ -188,7 +189,7 @@ export function TaskEditDialog({
                       {opt.label}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
             )}
 
@@ -196,7 +197,7 @@ export function TaskEditDialog({
               <Label htmlFor="task-edit-status">
                 {t('tasks.edit.statusField', '状态')}
               </Label>
-              <select
+              <NativeSelect
                 id="task-edit-status"
                 value={status}
                 onChange={(e) => setStatus(e.target.value as Task['status'])}
@@ -208,7 +209,7 @@ export function TaskEditDialog({
                     {s}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </div>
           </div>
 

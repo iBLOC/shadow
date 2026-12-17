@@ -2,6 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { EncephalonTaskSection } from '../../src/components/task/EncephalonTaskSection';
+// ⚠️ 2026-12-17 菜单重建那一刀：优先级那个下拉从原生 `<select>` 换成了
+//   组件库的 Select ⇒ ⇒ 判据走 tests/helpers/select 那一把尺（开／读／选）。
+import { selectValue } from '../helpers/select';
 import { encephalonClient } from '../../src/lib/encephalonClient';
 
 vi.mock('../../src/lib/encephalonClient', () => ({
@@ -84,7 +87,7 @@ describe('大脑任务分区', () => {
     const titleInput = screen.getByTestId('encephalon-task-task-1-edit-title');
     await userEvent.clear(titleInput);
     await userEvent.type(titleInput, '改过的标题');
-    await userEvent.selectOptions(
+    await selectValue(
       screen.getByTestId('encephalon-task-task-1-edit-priority'),
       'High',
     );

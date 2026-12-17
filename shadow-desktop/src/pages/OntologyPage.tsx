@@ -16,6 +16,7 @@
  * **先保存**⇒ ⇒ 界面把「保存」放在前面，并按状态说清楚。
  */
 import { useEffect, useMemo, useState } from 'react';
+import { NativeSelect } from '../components/ui/native-select';
 import { useTranslation } from 'react-i18next';
 import {
   Layers,
@@ -732,7 +733,7 @@ export function OntologyPage() {
                 )
               }
             />
-            <select
+            <NativeSelect
               className={inputClass}
               style={{ maxWidth: 160 }}
               value={row.datatype ?? ''}
@@ -756,7 +757,7 @@ export function OntologyPage() {
               <option value="number">{t('ontology.typeNumber')}</option>
               <option value="bool">{t('ontology.typeBool')}</option>
               <option value="date">{t('ontology.typeDate')}</option>
-            </select>
+            </NativeSelect>
             <Button
               variant="ghost"
               size="sm"

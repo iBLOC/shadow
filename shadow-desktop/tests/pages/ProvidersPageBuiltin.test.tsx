@@ -125,7 +125,10 @@ describe('ProvidersPage built-in provider card', () => {
     const card = cardOf('OpenAI');
     expect(within(card).getByText('common.edit')).toBeInTheDocument();
     expect(within(card).getByText('common.delete')).toBeInTheDocument();
-    expect(card.querySelector('select')).not.toBeNull();
+    // ⚠️ 2026-12-17 菜单重建那一刀：这张卡上的模型下拉从原生 `<select>`
+    //   换成了组件库的 Select ⇒ ⇒ DOM 里**再没有 select 元素**
+    //   ⇒ ⇒ 判据改认**触发器**（role=combobox）—— 找「控件」，不找「标签名」。
+    expect(card.querySelector('[role="combobox"]')).not.toBeNull();
     // 启停开关 + 刷新 + **导出到外部工具** + 编辑 + 删除。
     // ⚠️ 「导出」是 ae76841（外部工具接线）加进来的 ⇒ ⇒ 这条正对照测试的计数
     //    从 4 变 5 ⇒ ⇒ **数得对，但要说清多出来的是哪一个**（否则下一个人不知道）。

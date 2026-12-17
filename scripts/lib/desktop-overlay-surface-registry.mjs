@@ -7,7 +7,7 @@
  */
 
 /** 判据族数（自检要印 N/N） */
-export const RULE_COUNT = 10;
+export const RULE_COUNT = 12;
 
 /**
  * Tailwind v4 **内建**的阴影刻度 —— 覆盖表必须把它**整个**盖住。
@@ -194,11 +194,11 @@ export const OVERLAY_CONTENT_ANCHORS = [
   },
   {
     rel: 'shadow-desktop/src/components/ui/dropdown-menu.tsx',
-    marker: 'min-w-[8rem] rounded-md',
+    marker: 'menu-surface',
   },
   {
     rel: 'shadow-desktop/src/components/ui/context-menu.tsx',
-    marker: 'min-w-[8rem] rounded-md',
+    marker: 'menu-surface',
   },
 ];
 
@@ -213,3 +213,53 @@ export const OVERLAY_CONTENT_ANCHORS = [
  * ⇒ ⇒ 所以标准属性必须写在「不认伪元素的引擎」那一支里。
  */
 export const SCROLLBAR_STANDARD_GUARD = '@supports not selector(::-webkit-scrollbar)';
+
+/**
+ * **菜单统一语言的文件**（2026-12-17 菜单整体重建那一刀）。
+ *
+ * ⚠️ 为什么要有这一族：2026-12-17 之前，桌面端的菜单面**散在四个地方**：
+ *   下拉面靠 index.css 的 `.astryx-popover` 一条规则，右键菜单与子菜单
+ *   走 astryx 自己的 `--shadow-low`（单层黑硬边），下拉选择走 Tailwind 的
+ *   `shadow-overlay`，原生 select 走浏览器自己 ⇒ ⇒ 四种长相、四套规则。
+ * ⇒ ⇒ 这一族把「四个菜单面共用一把尺」钉成**行为锚点**：
+ *   ① 表面必须走**浮层档**（--shadow-overlay）；
+ *   ② 三个原语必须各自挂上同一个表面类；
+ *   ③ 几何数值必须在令牌里（tokens.css ← design-tokens.json 的 menu 段）。
+ */
+export const MENU_CSS = 'shadow-desktop/src/styles/menus.css';
+
+/** 表面类（三个原语都挂它）—— 改名会红（那一格就是「同一把尺」的锚点）。 */
+export const MENU_SURFACE_CLASS = 'menu-surface';
+
+/** 行类 */
+export const MENU_ROW_CLASS = 'menu-row';
+
+/** 三个菜单原语 —— 每一个都必须挂上表面类。 */
+export const MENU_SURFACE_ANCHORS = [
+  { rel: 'shadow-desktop/src/components/ui/dropdown-menu.tsx' },
+  { rel: 'shadow-desktop/src/components/ui/context-menu.tsx' },
+  { rel: 'shadow-desktop/src/components/ui/select.tsx' },
+];
+
+/** 菜单几何令牌 —— 数值必须在令牌里（不许散写在 CSS 里）。 */
+export const MENU_GEOMETRY_TOKENS = [
+  '--menu-surface-radius',
+  '--menu-surface-padding',
+  '--menu-surface-min-width',
+  '--menu-surface-max-height',
+  '--menu-row-radius',
+  '--menu-row-min-height',
+  '--menu-row-padding-block',
+  '--menu-row-padding-inline',
+  '--menu-row-gap',
+];
+
+/**
+ * **菜单内不许自带滚动条规则**。
+ *
+ * ⚠️ 为什么：滚动条的真身是 styles/scrollbar.css（标准属性给不认私有伪元素的
+ *   引擎 ＋ 私有伪元素给 Chromium/WebKit，**两套互斥**）⇒ ⇒ 菜单内的滚动
+ *   **继承**全局那一套；若菜单文件自己再写一份 ⇒ ⇒ 就成了第二处真相源
+ *   ⇒ ⇒ 宽度/圆角/hover 三件在 Chromium 上又会整族失效（2026-12-16 真机实测）。
+ */
+export const MENU_SCROLLBAR_FORBIDDEN = ['::-webkit-scrollbar', 'scrollbar-width', 'scrollbar-color'];

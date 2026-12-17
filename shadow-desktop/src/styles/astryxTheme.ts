@@ -90,6 +90,14 @@ export const shadowAstryxTheme = defineTheme({
     //   ⚠️ 明暗两套：`--shadow-elevation-*` 在 tokens.css 里是
     //   `:root`（亮）与 `.dark`（暗）两份 ⇒ ⇒ 别名自动跟着明暗走
     //   ⇒ ⇒ 不需要在这里再分两套。
+    // ⚠️⚠️ **2026-12-17（菜单整体重建那一刀）：浮层底色接到我们的令牌**
+    //   astryx 的菜单面（右键菜单／子菜单）底色读 --color-background-popover
+    //   （上游 neutral 把浅色档与深色档**都写死** ⇒ ⇒ 暗色下那一档是
+    //   rgb(27,27,27) ⇒ ⇒ 与本仓 --popover（暗色 240 5.6% 7.1% ＝ rgb(18,18,20)）**不是同一个色**
+    //   ⇒ ⇒ 同一个界面里两种菜单底色不同 ⇒ ⇒ 菜单看起来像两套东西。
+    //   ⇒ ⇒ 这里把它改写成**我们**的 --popover ⇒ ⇒ 底色只有一处真相源。
+    //   ⚠️ 不用 light-dark()：我们的明暗两套本来就由 .dark 类上的令牌分着。
+    '--color-background-popover': 'hsl(var(--popover))',
     '--shadow-low': 'var(--shadow-elevation-sm)',
     '--shadow-med': 'var(--shadow-elevation-md)',
     '--shadow-high': 'var(--shadow-elevation-lg)',

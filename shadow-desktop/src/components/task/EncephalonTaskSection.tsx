@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { NativeSelect } from '../ui/native-select';
 import { useTranslation } from 'react-i18next';
 import { RefreshCw, Clock, Pencil, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
@@ -278,7 +279,7 @@ export function EncephalonTaskSection() {
                   {/* ⚠️ **原生 select**（不是 Radix 的）—— ⇒ 判据能用
                       `fireEvent.change` 真的改它 ⇒ ⇒ Radix 在 jsdom 里
                       只能靠指针事件，判据就钉不住了。 */}
-                  <select
+                  <NativeSelect
                     className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
                     value={draftPriority}
                     onChange={(e) =>
@@ -293,7 +294,7 @@ export function EncephalonTaskSection() {
                         </option>
                       ),
                     )}
-                  </select>
+                  </NativeSelect>
                 </label>
                 <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                   {t('tasks.dueDate')}

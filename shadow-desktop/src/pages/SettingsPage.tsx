@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { NativeSelect } from '../components/ui/native-select';
 import { useTranslation } from 'react-i18next';
 import {
   Database, Globe, Monitor, Sun, Moon, RefreshCw, Server,
@@ -1037,7 +1038,7 @@ function InternalAgentCard({
       {onModelChange && providers && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-muted-foreground">{t('agents.defaultModel')}:</span>
-          <select
+          <NativeSelect
             className="flex-1 rounded-md border border-border bg-popover px-2 py-1 text-xs text-popover-foreground"
             value={config?.model_id as string || ''}
             onChange={(e) => onModelChange(lobe.name, e.target.value)}
@@ -1057,7 +1058,7 @@ function InternalAgentCard({
                 ))}
               </>
             )}
-          </select>
+          </NativeSelect>
           {providersUnreadable && (
             <span className="text-xs text-muted-foreground">{t('agents.providersUnreadableHint')}</span>
           )}

@@ -62,6 +62,17 @@
   --scrollbar-track: transparent;
   --scrollbar-thumb: #D4D4D8;
   --scrollbar-thumb-hover: #A1A1AA;
+  --menu-surface-radius: 10px;
+  --menu-surface-padding: 4px;
+  --menu-surface-min-width: 160px;
+  --menu-surface-max-height: 320px;
+  --menu-row-radius: 6px;
+  --menu-row-min-height: 32px;
+  --menu-row-padding-block: 6px;
+  --menu-row-padding-inline: 10px;
+  --menu-row-gap: 8px;
+  --menu-icon-size: 16px;
+  --menu-separator-inset: 6px;
   --logo-ink: #09090B;
 }
 

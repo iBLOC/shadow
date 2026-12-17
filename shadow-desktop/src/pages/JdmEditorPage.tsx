@@ -13,6 +13,7 @@
 // Layout.tsx 加 "JDM Editor" 一项，本页用 React 函数式组件。
 
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import { NativeSelect } from '../components/ui/native-select';
 import { useTranslation } from 'react-i18next';
 import {
   Play, FileCode, Save, Download, Upload, X,
@@ -508,7 +509,7 @@ function RuleSection({ title, items, onChange }: RuleSectionProps) {
             onChange={(e) => update(i, { variable: e.target.value })}
             placeholder={t('jdmEditor.variable')}
           />
-          <select
+          <NativeSelect
             className="border rounded px-2 py-1 bg-background text-foreground"
             value={r.op}
             onChange={(e) => update(i, { op: e.target.value as ComparisonRule['op'] })}
@@ -518,7 +519,7 @@ function RuleSection({ title, items, onChange }: RuleSectionProps) {
             <option value="eq">=</option>
             <option value="between">{t('jdmEditor.opBetween')}</option>
             <option value="outside">{t('jdmEditor.opOutside')}</option>
-          </select>
+          </NativeSelect>
           <Input
             className="w-20"
             type="number"
