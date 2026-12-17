@@ -8,6 +8,7 @@ import {
   SideNavSection,
 } from '@astryxdesign/core/SideNav';
 import { ShadowMark } from './brand/ShadowMark';
+import { CompanionWidget } from './pet/CompanionWidget';
 import { useEncephalonStore } from '../stores/encephalonStore';
 import { desktopNav, type NavItem, type NavSection } from '../navigation/nav.g';
 import { cn } from '../lib/utils';
@@ -171,6 +172,10 @@ export function Layout() {
       <main className="flex-1 overflow-auto p-6">
         <Outlet />
       </main>
+
+      {/* ⚠️ **陪伴形态：应用内**那一份（**常驻**）—— 形象一直看得见。
+          应用关掉之后 ⇒ ⇒ 换成桌面上那只透明桌宠（见 PetSurface）。 */}
+      <CompanionWidget />
     </div>
   );
 }

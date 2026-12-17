@@ -17,7 +17,7 @@
 //! ⚠️ **失败必须说得出为什么** —— 「数字人起不来」对用户没有用
 //!    ⇒ ⇒ 错误带**真实原因**（模型找不到／GPU 起不来／这个 build 没带 vrm）。
 
-use super::mirage_avatar_core::{Avatar, AvatarError, AvatarPose};
+use super::mirage_avatar_core::{encode_error, encode_frame, Avatar, AvatarError, AvatarPose};
 use std::sync::{Arc, Mutex};
 
 pub use super::mirage_avatar_core::{AvatarFrame, AvatarStatus};
@@ -42,16 +42,34 @@ pub async fn mirage_avatar_status() -> Result<AvatarStatus, AvatarError> {
 }
 
 /// 取一帧 —— **真像素**（RGBA8，第 0 行是图像的上）。
+///
+/// ⚠️ **走二进制**（不是 JSON）—— 帧是 360×640＝**921 600 字节**
+///    ⇒ ⇒ 走 JSON（`number[]`）每帧约 **3.7 MB 文本** ⇒ ⇒ 12 fps 就是
+///    **44 MB/s** 的字符串 ⇒ ⇒ 桌宠那种**连续取帧**根本扛不住
+///    ⇒ ⇒ 这里返回**原始字节**（`tauri::ipc::Response`）⇒ ⇒ 前端拿到
+///    **ArrayBuffer**，一次 memcpy 就完事。
+///
+/// ⚠️ **线格式** —— 见核心层的 `FRAME_HEADER_BYTES`（宽高 ＋ 失败原因
+///    都跟着帧走）⇒ ⇒ 前端**不许**再另问一次状态来对齐尺寸。
 #[tauri::command]
-pub async fn mirage_avatar_frame() -> Result<AvatarFrame, AvatarError> {
+pub async fn mirage_avatar_frame() -> tauri::ipc::Response {
     let out = tauri::async_runtime::spawn_blocking(|| {
         let mut guard = avatar().lock().unwrap_or_else(|e| e.into_inner());
         guard.frame()
     })
     .await;
     match out {
-        Ok(r) => r,
-        Err(e) => Err(AvatarError::Render(format!("渲染任务没跑完：{e}"))),
+        Ok(Ok(frame)) => tauri::ipc::Response::new(encode_frame(&frame)),
+        // ⚠️ **失败也走同一条通道** —— `Response` 带不了错误对象
+        //    ⇒ ⇒ 把真实原因编进线格式（前端据此退回 2D 脸 ＋ 显示原因）。
+        Ok(Err(e)) => {
+            tracing::error!(error = %e, "取帧失败");
+            tauri::ipc::Response::new(encode_error(&e.to_string()))
+        }
+        Err(e) => {
+            tracing::error!(error = %e, "渲染任务没跑完");
+            tauri::ipc::Response::new(encode_error(&format!("渲染任务没跑完：{e}")))
+        }
     }
 }
 

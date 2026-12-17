@@ -5,17 +5,13 @@ import { Button } from '../ui/button';
 import { AvatarFace } from '../brand/AvatarFace';
 import {
   MIRAGE_RAISE_ARM,
-  drawAvatarFrame,
-  fetchAvatarFrame,
   fetchAvatarStatus,
   playAvatarMotion,
   resetAvatar,
   sendAvatarPose,
   type AvatarStatus,
 } from '../../lib/mirageAvatar';
-
-/** 取帧的间隔（毫秒）—— 10 fps（小窗档；见 lib/mirageAvatar.ts 的带宽口径）。 */
-const FRAME_INTERVAL_MS = 100;
+import { useAvatarFrames } from '../../lib/useAvatarFrames';
 
 /**
  * 数字人 —— 对话页右上角那张脸点开的那一块。
@@ -58,30 +54,11 @@ export function MirageAvatarDialog({
     };
   }, [isOpen]);
 
-  // ❷ **帧循环** —— 只有数字人真的在才跑（不在 ⇒ 不画空白 canvas）。
-  useEffect(() => {
-    if (!isOpen || !status?.ready) return;
-    let stop = false;
-    let inFlight = false;
-    const tick = async () => {
-      if (stop || inFlight) return;
-      inFlight = true;
-      try {
-        const r = await fetchAvatarFrame();
-        if (!stop && r.ok) drawAvatarFrame(canvasRef.current, r.value);
-      } finally {
-        inFlight = false;
-      }
-    };
-    void tick();
-    const timer = window.setInterval(() => {
-      void tick();
-    }, FRAME_INTERVAL_MS);
-    return () => {
-      stop = true;
-      window.clearInterval(timer);
-    };
-  }, [isOpen, status?.ready]);
+  // ❷ **帧** —— 订阅**共用**的那个泵。
+  //
+  // ⚠️ **为什么不自己拉帧** —— 渲染器只有一份 ⇒ ⇒ 应用里**常驻**那一块
+  //    与这里共用一个泵 ⇒ ⇒ 谁都不掉帧（各拉各的会互相抢锁）。
+  useAvatarFrames(canvasRef, isOpen && status?.ready === true, setReason);
 
   const ready = status?.ready === true;
 
@@ -104,7 +81,10 @@ export function MirageAvatarDialog({
             width={status.width}
             height={status.height}
             data-testid="mirage-canvas"
-            className="rounded-md border border-border"
+            // ⚠️ **帧是 360×640**（桌宠要清晰）⇒ ⇒ 弹窗里按比例缩小显示
+            //    ⇒ ⇒ 不许把它撑到弹窗外面去。
+            className="h-auto max-h-[55vh] w-auto max-w-full rounded-md border border-border"
+            style={{ aspectRatio: `${status.width} / ${status.height}` }}
           />
         ) : (
           <div data-testid="mirage-fallback" className="flex flex-col items-center gap-2">

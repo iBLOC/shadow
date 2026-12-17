@@ -3,6 +3,8 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import { AstryxThemeProvider } from "./components/AstryxThemeProvider";
 import { ErrorBoundary } from "./components/error/ErrorBoundary";
+import { PetSurface } from "./components/pet/PetSurface";
+import { isPetWindow } from "./lib/petWindow";
 import { installErrorLogBridge } from "./stores/errorLogStore";
 import { installGlobalErrorHandlers } from "./lib/errorTriggers";
 import { installHttpErrorInterceptor } from "./lib/httpInterceptor";
@@ -13,13 +15,24 @@ installGlobalErrorHandlers();
 installHttpErrorInterceptor();
 installErrorLogBridge();
 
+// ⚠️ **桌宠那一面不走主界面** —— 桌宠是**贴在桌面上**的小窗
+//    ⇒ ⇒ 它**不要**主界面的主题层与底色（那会把一块矩形色块糊在桌面上）
+//    ⇒ ⇒ 只画它自己那一块画布。
+const petSurface = isPetWindow();
+
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
+  petSurface ? (
     <ErrorBoundary>
-      {/* astryx 主题层（B1）—— 明暗跟随 themeStore，只有一处真相源。 */}
-      <AstryxThemeProvider>
-        <App />
-      </AstryxThemeProvider>
+      <PetSurface />
     </ErrorBoundary>
-  </React.StrictMode>,
+  ) : (
+    <React.StrictMode>
+      <ErrorBoundary>
+        {/* astryx 主题层（B1）—— 明暗跟随 themeStore，只有一处真相源。 */}
+        <AstryxThemeProvider>
+          <App />
+        </AstryxThemeProvider>
+      </ErrorBoundary>
+    </React.StrictMode>
+  ),
 );

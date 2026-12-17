@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "pet",
+  "description": "桌宠窗口 —— 透明背景的桌面宠物（拖动窗口要 start-dragging 权限）",
+  "windows": ["pet"],
+  "permissions": [
+    "core:default",
+    "core:webview:default",
+    "core:window:allow-start-dragging"
+  ]
+}

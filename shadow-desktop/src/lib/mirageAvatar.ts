@@ -6,9 +6,12 @@
  *   · §3.3 帧 → canvas（canvas ＋ ctx ＋ putImageData —— 抄 videoFrameSampler.ts 的形状）。
  *   · §6   数字人起不来 ⇒ ⇒ **退回那张 2D 脸**（不是一块空白）。
  *
- * ⚠️ **帧是逐帧过 IPC 的** —— RGBA8 180×320 ＝ 57 600 像素 ＝ **230 400 字节／帧**
- *    ⇒ ⇒ 走 JSON（`number[]`）约 0.9 MB/帧 ⇒ ⇒ 10 fps 约 **8.8 MB/s** ⇒ ⇒ **小窗档**可接受。
- *    ⚠️ **全屏档不能这么走**（1080p25 ＝ 207 MB/s 原始，JSON 更大）⇒ ⇒ 那一条**欠着**（零拷贝帧）。
+ * ⚠️ **帧是逐帧过 IPC 的** —— RGBA8 360×640 ＝ 230 400 **像素**
+ *    ＝ **921 600 字节／帧**
+ *    ⇒ ⇒ 走 JSON（`number[]`）每帧约 **3.7 MB 文本** ⇒ ⇒ 12 fps 就是
+ *    **44 MB/s** 的字符串 ⇒ ⇒ 桌宠那种**连续取帧**根本扛不住
+ *    ⇒ ⇒ **走二进制**（ArrayBuffer）⇒ ⇒ 一次 memcpy。
+ *    ⚠️ 线格式（头部 13 字节）与 Rust 侧 `FRAME_HEADER_BYTES` 一一对应。
  *
  * ⚠️ **web 构建没有这一层** —— 命令调不到 ⇒ ⇒ 界面退回 2D 脸（§6）。
  */
@@ -23,11 +26,16 @@ export interface AvatarStatus {
   model: string | null;
 }
 
-/** 一帧像素 —— RGBA8，第 0 行是图像的**上**（帧契约）。 */
+/**
+ * 一帧像素 —— RGBA8，第 0 行是图像的**上**（帧契约）。
+ *
+ * ⚠️ **是 `Uint8ClampedArray`（不是 number[]）** —— 帧走二进制
+ *    ⇒ ⇒ 像素**原样**就是画布要的东西 ⇒ ⇒ 不用把 57 万个数再转一遍。
+ */
 export interface AvatarFrame {
   width: number;
   height: number;
-  rgba: number[];
+  rgba: Uint8ClampedArray;
 }
 
 /** 一次驱骨 —— 骨名 ＋ 欧拉角（度，XYZ 序）。 */
@@ -51,12 +59,122 @@ async function callAvatar<T>(cmd: string, args?: Record<string, unknown>): Promi
 /** 「抬右臂」那一档 —— 右臂绕 Z ＋70 度（实测看画面才定下来的）。 */
 export const MIRAGE_RAISE_ARM: AvatarPose = { bone: 'RightUpperArm', euler: [0, 0, 70] };
 
+/**
+ * 帧的**线格式**头部长度 —— 与 Rust 侧 `FRAME_HEADER_BYTES` 一一对应。
+ *
+ * | 偏移 | 长度 | 含义 |
+ * |------|------|------|
+ * | 0    | 1    | 状态：0 = 正常，1 = 失败 |
+ * | 1    | 4    | 宽（u32，小端） |
+ * | 5    | 4    | 高（u32，小端） |
+ * | 9    | 4    | 原因文字的字节数（u32，小端） |
+ * | 13   | n    | 原因文字（UTF-8）—— 只有失败时才有 |
+ * | 13+n | w*h*4 | RGBA8 像素（第 0 行是图像的**上**） |
+ */
+export const FRAME_HEADER_BYTES = 13;
+
 export function fetchAvatarStatus(): Promise<AvatarCall<AvatarStatus>> {
   return callAvatar<AvatarStatus>('mirage_avatar_status');
 }
 
-export function fetchAvatarFrame(): Promise<AvatarCall<AvatarFrame>> {
-  return callAvatar<AvatarFrame>('mirage_avatar_frame');
+/**
+ * 取一帧 —— **二进制**。
+ *
+ * ⚠️ **失败也要说得出为什么** —— 失败那一帧**没有像素**，只有一段
+ *    UTF-8 原文（渲染侧的真实原因）⇒ ⇒ 这里原样带回来。
+ */
+export async function fetchAvatarFrame(): Promise<AvatarCall<AvatarFrame>> {
+  try {
+    const payload = await safeInvokeOrThrow<ArrayBuffer>('mirage_avatar_frame');
+    return parseAvatarFrame(payload);
+  } catch (e) {
+    return { ok: false, reason: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** 解析一帧（线格式 → 画布要的形状）。 */
+export function parseAvatarFrame(payload: ArrayBuffer): AvatarCall<AvatarFrame> {
+  if (!payload || payload.byteLength < FRAME_HEADER_BYTES) {
+    return {
+      ok: false,
+      reason: `帧太短（${payload?.byteLength ?? 0} 字节，连头部都不够）`,
+    };
+  }
+  const view = new DataView(payload);
+  const status = view.getUint8(0);
+  const width = view.getUint32(1, true);
+  const height = view.getUint32(5, true);
+  const reasonBytes = view.getUint32(9, true);
+  if (status !== 0) {
+    const reason = new TextDecoder().decode(
+      new Uint8Array(payload, FRAME_HEADER_BYTES, reasonBytes),
+    );
+    return { ok: false, reason: reason || '渲染侧没说出原因' };
+  }
+  const need = width * height * 4;
+  if (payload.byteLength < FRAME_HEADER_BYTES + need) {
+    return {
+      ok: false,
+      reason: `帧的像素不全（要 ${need} 字节，只有 ${payload.byteLength - FRAME_HEADER_BYTES} 字节）`,
+    };
+  }
+  return {
+    ok: true,
+    value: {
+      width,
+      height,
+      rgba: new Uint8ClampedArray(payload, FRAME_HEADER_BYTES, need),
+    },
+  };
+}
+
+/** 取帧的间隔（毫秒）—— 12 fps。 */
+export const FRAME_INTERVAL_MS = 83;
+
+/** 帧的订阅者 —— 一个**泵**取帧，**多块画布**共用。 */
+export type FrameListener = (frame: AvatarFrame | null, reason?: string) => void;
+
+const frameListeners = new Set<FrameListener>();
+let pumpTimer: number | null = null;
+let pumpInFlight = false;
+
+async function pumpTick() {
+  if (pumpInFlight) return;
+  pumpInFlight = true;
+  try {
+    const r = await fetchAvatarFrame();
+    if (r.ok) {
+      frameListeners.forEach((l) => l(r.value));
+    } else {
+      frameListeners.forEach((l) => l(null, r.reason));
+    }
+  } finally {
+    pumpInFlight = false;
+  }
+}
+
+/**
+ * 订阅帧 —— 返回退订函数。
+ *
+ * ⚠️ **为什么是「一个泵，多块画布」** —— 渲染器**只有一份**
+ *    （进程里那一个 `Avatar`）⇒ ⇒ 渲染要抢同一把锁
+ *    ⇒ ⇒ 两处各拉各的 ⇒ ⇒ 打开控制面板时，常驻那一块会被**分走一半帧率**
+ *    ⇒ ⇒ 一个泵取一次、**广播**给所有画布 ⇒ ⇒ 谁都不掉帧。
+ */
+export function subscribeFrames(listener: FrameListener): () => void {
+  frameListeners.add(listener);
+  if (pumpTimer === null) {
+    pumpTimer = window.setInterval(() => {
+      void pumpTick();
+    }, FRAME_INTERVAL_MS);
+  }
+  return () => {
+    frameListeners.delete(listener);
+    if (frameListeners.size === 0 && pumpTimer !== null) {
+      window.clearInterval(pumpTimer);
+      pumpTimer = null;
+    }
+  };
 }
 
 export function sendAvatarPose(pose: AvatarPose): Promise<AvatarCall<boolean>> {
@@ -74,8 +192,8 @@ export function resetAvatar(): Promise<AvatarCall<boolean>> {
 /**
  * 帧 → canvas —— **真的把它画出来**（不是「拿到帧就算数」）。
  *
- * ⚠️ **两条路都留着** —— 有 ImageData 构造器就走它（规格 §3.3 的形状）；
- *    没有（某些测试台架）就走 createImageData ＋ data.set。
+ * ⚠️ **alpha 留着** —— 桌宠是**透明背景**的 ⇒ ⇒ 画布的底色要透出来
+ *    ⇒ ⇒ `putImageData` 不许把 alpha 抹平。
  */
 export function drawAvatarFrame(canvas: HTMLCanvasElement | null, frame: AvatarFrame): boolean {
   if (!canvas) return false;
@@ -89,7 +207,7 @@ export function drawAvatarFrame(canvas: HTMLCanvasElement | null, frame: AvatarF
 
 function toImageData(ctx: CanvasRenderingContext2D, frame: AvatarFrame): ImageData | null {
   if (typeof ImageData !== 'undefined') {
-    return new ImageData(new Uint8ClampedArray(frame.rgba), frame.width, frame.height);
+    return new ImageData(frame.rgba, frame.width, frame.height);
   }
   const image = ctx.createImageData(frame.width, frame.height);
   image.data.set(frame.rgba);
