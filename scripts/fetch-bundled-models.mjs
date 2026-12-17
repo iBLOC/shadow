@@ -10,7 +10,10 @@
  *
  * # 契约
  *
- * - 读 `scripts/neuron-bundled-models.json`（唯一真相）；
+ * - 读**两本清单**（两份真相源，各管一域）：
+ *   · `scripts/neuron-bundled-models.json` —— neuron 推理权重；
+ *   · `scripts/avatar-bundled-assets.json` —— 数字人资产（VRM 形象本体）；
+ *   （数字人模型**不是**推理权重 ⇒ ⇒ 不塞进第一本）；
  * - 逐个文件：已在位且 sha256 对得上 ⇒ 跳过（幂等）；
  * - 否则下载 ⇒ 校验 sha256 ⇒ **对不上就删掉并以退出码 2 失败**（不装坏字节）；
  * - `kind: "archive-member"` 的条目从 zip 里解出指定成员（自带最小 ZIP 解包器，
@@ -30,7 +33,12 @@ import { inflateRawSync } from 'node:zlib';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
-const MANIFEST = join(HERE, 'neuron-bundled-models.json');
+// ⚠️ **两本清单**（两份真相源，各管一域）—— 推理权重那本 ＋ 数字人资产那本。
+//    ⇒ ⇒ 拉取器两本都读 ⇒ ⇒ 一条命令把「发行包要带的内置资产」全拉齐。
+const MANIFESTS = [
+  join(HERE, 'neuron-bundled-models.json'),
+  join(HERE, 'avatar-bundled-assets.json'),
+];
 
 const argv = process.argv.slice(2);
 const CHECK_ONLY = argv.includes('--check');
@@ -93,13 +101,30 @@ async function download(url) {
 }
 
 async function main() {
-  if (!existsSync(MANIFEST)) {
-    console.error('FAIL —— 读不到 ' + MANIFEST);
-    process.exitCode = 2;
-    return;
+  const all = [];
+  for (const mf of MANIFESTS) {
+    if (!existsSync(mf)) {
+      console.error('FAIL —— 读不到 ' + mf);
+      process.exitCode = 2;
+      return;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(readFileSync(mf, 'utf8'));
+    } catch (e) {
+      console.error('FAIL —— ' + mf + ' 解析失败：' + e.message);
+      process.exitCode = 2;
+      return;
+    }
+    // ⚠️ **两本清单的条目键不一样** —— 推理权重那本叫 models，数字人资产那本叫 assets。
+    const entries = Array.isArray(parsed.models)
+      ? parsed.models
+      : Array.isArray(parsed.assets)
+        ? parsed.assets
+        : [];
+    for (const m of entries) all.push(m);
   }
-  const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8'));
-  const all = manifest.models || [];
+  }
   if (!all.length) {
     console.error('FAIL —— 清单里一个权重都没有 ⇒ ⇒ 判不了');
     process.exitCode = 2;
