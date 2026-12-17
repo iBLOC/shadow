@@ -41,7 +41,8 @@
       "resources/bin/sherpa-onnx-c-api.dll": "sherpa-onnx-c-api.dll",
       "resources/bin/sherpa-onnx-cxx-api.dll": "sherpa-onnx-cxx-api.dll",
       "resources/bin/onnxruntime.dll": "onnxruntime.dll",
-      "resources/bin/onnxruntime_providers_shared.dll": "onnxruntime_providers_shared.dll"
+      "resources/bin/onnxruntime_providers_shared.dll": "onnxruntime_providers_shared.dll",
+      "resources/models/anna.vrm": "models/anna.vrm"
     },
     "icon": [
       "icons/32x32.png",

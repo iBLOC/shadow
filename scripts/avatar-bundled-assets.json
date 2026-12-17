@@ -1,0 +1,24 @@
+{
+  "note": "随发行包走的**数字人资产** —— 「数字人开箱即用」的兑现处。",
+  "discipline": [
+    "每个文件都必须钉 sha256 —— 装进安装包的形象必须是那一份字节（半路被换过 = 不是那个模型）。",
+    "资产**不入库**（7.7 MB 二进制）⇒ ⇒ 发行构建前跑 scripts/fetch-bundled-models.mjs 拉下来并校验。",
+    "许可必须逐条写清 —— 内置进安装包 = 随产品分发 ⇒ ⇒ 许可不清就是法务风险。",
+    "「源码里有」与「产品里有」之间隔着一个**发行构建** —— 没跑 fetch 脚本的发行包 = 没有形象 ⇒ ⇒ 界面退回 2D 脸（规格 §6）。",
+    "**数字人模型不是 neuron 权重** ⇒ ⇒ 不进 scripts/neuron-bundled-models.json（那一本是「渠道 ↔ 推理权重」）⇒ ⇒ 两本清单各自一份真相源，拉取器两本都读。"
+  ],
+  "assets": [
+    {
+      "id": "avatar-vrm-anna",
+      "file": "models/anna.vrm",
+      "bytes": 7744412,
+      "sha256": "8694D2A0C09014524D5BC7FDF870F55B6EFB8DBD5B399D91BDE353B779502779",
+      "license": "CC0-1.0",
+      "upstream": "Polygonal Mind「100 Avatars」（R3 #270）· 作者 0xded150f6c599b08950919cfb0b97516b6235a36b · 聚合站直链 vtubeme.com/media/free/cc0/anna/anna.vrm（出处清单：github.com/ToxSam/open-source-avatars 的 manifest.json）",
+      "kind": "file",
+      "url": "https://vtubeme.com/media/free/cc0/anna/anna.vrm",
+      "role": "数字人（mirage）默认 VRM —— 桌面端数字人界面的形象本体（VRM 0.0／单网格 1 个／9 个 morph 目标／humanoid 52 骨）",
+      "note": "**测试替身**：用户回头会用自己的 3D 生成模型 ⇒ ⇒ 接线只认「一个模型路径」，换一个路径就能用别的模型。许可以**文件自己写的字段**为准（extensions.VRM.meta：licenseName=CC0／licenseType=0／allowRedistribution=true）。"
+    }
+  ]
+}

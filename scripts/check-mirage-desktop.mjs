@@ -65,6 +65,9 @@ export function judgeWiring(sources) {
   const comp = sources.comp || '';
   const zh = sources.zh || '';
   const en = sources.en || '';
+  const conf = sources.conf || '';
+  const avatarManifest = sources.avatarManifest || '';
+  const fetcher = sources.fetcher || '';
 
   // ⚠️ **实现形状在两层里** —— 命令层是薄壳，核心层才有实现 ⇒ ⇒ 两层合起来读。
   const rustAll = rust + '\n' + rustCore;
@@ -172,6 +175,51 @@ export function judgeWiring(sources) {
     'Rust 侧没有 SHADOW_MIRAGE_VRM 这个口子 ⇒ ⇒ 用户没法换模型',
   );
 
+  // ❻′ **模型随包走** —— 「数字人开箱即用」这句话的守门人。
+  //
+  // ⚠️ **三处必须对得上** —— 清单（是哪一份字节）⇒ 打包位（装进哪个路径）
+  //    ⇒ 运行时（从哪儿找）⇒ ⇒ 少一处 ⇒ ⇒ **出包即退回 2D 脸**（规格 §6）。
+  let avatarAssets = [];
+  try {
+    const am = JSON.parse(avatarManifest);
+    avatarAssets = Array.isArray(am.assets) ? am.assets : [];
+  } catch (e) {
+    avatarAssets = [];
+  }
+  const vrm = avatarAssets.find((a) => a.file === 'models/anna.vrm');
+  check(
+    '❻′ 数字人模型在**资产清单**里（sha256／bytes／许可／上游都钉死）',
+    !!vrm &&
+      /^[0-9A-F]{64}$/i.test(vrm.sha256 || '') &&
+      Number.isInteger(vrm.bytes) &&
+      !!vrm.license &&
+      !!vrm.upstream &&
+      !!vrm.url,
+    'scripts/avatar-bundled-assets.json 里没有 models/anna.vrm 那一条（或没钉 sha256／bytes／许可／上游）',
+  );
+  let bundleRes = {};
+  try {
+    const tc = JSON.parse(conf);
+    bundleRes = (tc && tc.bundle && tc.bundle.resources) || {};
+  } catch (e) {
+    bundleRes = {};
+  }
+  check(
+    '❻′ **打包位**映射了那个模型（tauri bundle.resources）',
+    bundleRes['resources/models/anna.vrm'] === 'models/anna.vrm',
+    'tauri.conf.json 的 bundle.resources 没有把 resources/models/anna.vrm 映射成 models/anna.vrm ⇒ ⇒ 安装包里没有形象 ⇒ ⇒ 出包即退回 2D 脸',
+  );
+  check(
+    '❻′ **运行时**找得到打包位（exe 同级 models/anna.vrm）',
+    rustAll.includes('join("models")') && rustAll.includes('anna.vrm'),
+    'Rust 侧 find_model() 没有找 exe 同级的 models/anna.vrm ⇒ ⇒ 装了也找不到',
+  );
+  check(
+    '❻′ **拉取器**读那本资产清单（发行构建前把字节拉下来）',
+    fetcher.includes('avatar-bundled-assets.json'),
+    'scripts/fetch-bundled-models.mjs 没有读 avatar-bundled-assets.json ⇒ ⇒ 发行构建不会拉那个模型 ⇒ ⇒ 包里没有',
+  );
+
   // ❼ **两端文案** —— 用户可见的词不许只在一端有。
   let zhMirage = {};
   let enMirage = {};
@@ -215,13 +263,31 @@ function fixture() {
       'mirage-render = { path = "../../../../../mirage/crates/mirage-render", features = ["vrm"] }',
     rust: 'use super::mirage_avatar_core::{Avatar, AvatarError, AvatarPose};\n',
     rustCore:
-      'use mirage_embed::Mirage;\nVrmShot::FullBody\nSHADOW_MIRAGE_VRM\n',
+      'use mirage_embed::Mirage;\nVrmShot::FullBody\nSHADOW_MIRAGE_VRM\ndir.join("models").join("anna.vrm")\n',
     probe: '#[path = "../../src-tauri/src/mirage_avatar_core.rs"]\nmod core;\n',
     libRs: COMMANDS.map((c) => 'mirage_avatar::' + c + ',').join('\n'),
     ts: COMMANDS.join(' ') + '\nputImageData\n',
     comp: 'drawAvatarFrame(canvas, frame)\nAvatarFace\nmirage-reason\n',
     zh: i18n,
     en: i18n,
+    conf: JSON.stringify({
+      bundle: { resources: { 'resources/models/anna.vrm': 'models/anna.vrm' } },
+    }),
+    avatarManifest: JSON.stringify({
+      assets: [
+        {
+          id: 'avatar-vrm-anna',
+          file: 'models/anna.vrm',
+          bytes: 7744412,
+          sha256: '8694D2A0C09014524D5BC7FDF870F55B6EFB8DBD5B399D91BDE353B779502779',
+          license: 'CC0-1.0',
+          upstream: 'x',
+          url: 'https://example.invalid/anna.vrm',
+        },
+      ],
+    }),
+    fetcher:
+      "const MANIFESTS = [join(HERE, 'neuron-bundled-models.json'), join(HERE, 'avatar-bundled-assets.json')];",
   };
 }
 
@@ -273,6 +339,24 @@ function selfTest() {
     const v = with_({ rustCore: good.rustCore + 'tauri::command\n' });
     return v.errors.some((e) => e.includes('零 Tauri'));
   });
+  add('资产清单里没有那个模型 ⇒ ⇒ 红', () => {
+    const v = with_({ avatarManifest: JSON.stringify({ assets: [] }) });
+    return v.errors.some((e) => e.includes('资产清单'));
+  });
+  add('打包位没有映射那个模型 ⇒ ⇒ 红', () => {
+    const v = with_({ conf: JSON.stringify({ bundle: { resources: {} } }) });
+    return v.errors.some((e) => e.includes('打包位'));
+  });
+  add('运行时找的是别的位置 ⇒ ⇒ 红', () => {
+    const v = with_({
+      rustCore: good.rustCore.replace('dir.join("models").join("anna.vrm")', 'dir.join("other")'),
+    });
+    return v.errors.some((e) => e.includes('运行时'));
+  });
+  add('拉取器不读那本清单 ⇒ ⇒ 红', () => {
+    const v = with_({ fetcher: "const MANIFEST = join(HERE, 'neuron-bundled-models.json');" });
+    return v.errors.some((e) => e.includes('拉取器'));
+  });
   add('探针没引桌面端那份文件 ⇒ ⇒ 红', () => {
     const v = with_({ probe: 'mod core;\n' });
     return v.errors.some((e) => e.includes('真正用的那份文件'));
@@ -307,6 +391,9 @@ const FILES = {
   comp: 'shadow-desktop/src/components/chat/MirageAvatarDialog.tsx',
   zh: 'shadow-desktop/src/i18n/zh-CN.json',
   en: 'shadow-desktop/src/i18n/en-US.json',
+  conf: 'shadow-desktop/src-tauri/tauri.conf.json',
+  avatarManifest: 'scripts/avatar-bundled-assets.json',
+  fetcher: 'scripts/fetch-bundled-models.mjs',
 };
 
 const missing = Object.values(FILES).filter((f) => !existsSync(join(ROOT, f)));

@@ -248,26 +248,35 @@ fn build() -> (Option<Mirage>, Option<String>, Option<String>) {
 
 /// 模型文件在哪 —— 候选按「越明确越靠前」排。
 ///
-/// ⚠️ **出包后模型得在资源目录里** —— 这一刀**不动打包流程**
-///    ⇒ ⇒ 现在只有「开发期从源码仓取」与「exe 同级 models/」两条能用
-///    ⇒ ⇒ 两条都落空 ⇒ ⇒ **明确失败**（前端退回 2D 脸，规格 §6）。
+/// ⚠️ **出包后模型得在资源目录里** —— 现在它**随包走**了
+///    ⇒ ⇒ tauri 的 bundle.resources 把 resources/models/anna.vrm
+///    ⇒ ⇒ 映射成 models/anna.vrm ⇒ ⇒ **装在 exe 同级**
+///    ⇒ ⇒ 下面第 ② 条候选就是**安装包里的那个位置**。
+///    ⇒ ⇒ 全部落空 ⇒ ⇒ **明确失败**（前端退回 2D 脸，规格 §6）。
 pub fn find_model() -> Option<PathBuf> {
     let mut candidates: Vec<PathBuf> = Vec::new();
+    // ① 用户点名（环境变量）—— 换模型的口子。
     if let Ok(p) = std::env::var("SHADOW_MIRAGE_VRM") {
         candidates.push(PathBuf::from(p));
     }
-    // 开发期：源码仓里那一份真模型（CC0，VRM 0.0）。
-    candidates.push(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../../../mirage/crates/mirage-render/assets/anna.vrm"),
-    );
-    // 运行目录旁边（出包后把模型放 exe 同级 models/）。
+    // ② **打包位**（出包后模型就在这儿 —— exe 同级 models/anna.vrm）。
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
             candidates.push(dir.join("models").join("anna.vrm"));
             candidates.push(dir.join("anna.vrm"));
         }
     }
+    // ③ 开发期：**打包位的那一份**（同一个 resources/ 目录）
+    //    ⇒ ⇒ 开发与发行**同一个位置** ⇒ ⇒ 开发时看见的就是发行时带的。
+    candidates.push(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources/models/anna.vrm"),
+    );
+    // ④ 开发期兜底：源码仓里那一份真模型（CC0，VRM 0.0）
+    //    ⇒ ⚠️ 这条**只在工作树布局下成立**（五级相对路径）⇒ ⇒ 兜底，不是主路。
+    candidates.push(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../../../mirage/crates/mirage-render/assets/anna.vrm"),
+    );
     candidates.into_iter().find(|p| p.is_file())
 }
 
