@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { CapabilityDefaultsCard } from '../CapabilityDefaultsCard';
 import {
   encephalonClient,
@@ -9,6 +8,17 @@ import {
   type ModelProvider,
 } from '../../../lib/encephalonClient';
 import { CAPABILITY_DEFAULTS_STORAGE_KEY } from '../../../lib/capabilityDefaults';
+// ⚠️ **下拉判据的同一把尺**（2026-12-17 菜单重建那一刀）—— 原生 `<select>`
+// 换成了组件库 Select（Radix 底座 ＋ 我们的菜单语言）⇒ ⇒ DOM 里**再没有
+// `<select>`／`<option>`** ⇒ ⇒ 读数改走「**触发器**（role=combobox）＋
+// **弹层里的候选**（role=option）」⇒ ⇒ 开／读／选三件事的仪式收在共享抓手里。
+import {
+  closeOptions,
+  openOptions,
+  selectValue,
+  selectedValue,
+  triggerOf,
+} from '../../../../tests/helpers/select';
 
 // ⚠️ stub 还原纪律（与仓库其它 vitest 同一条）：不还原会泄漏给同 worker
 // 的后续文件 ⇒ 失败长得像成功。
@@ -152,12 +162,18 @@ function mockBackend(
   ]);
 }
 
-/** 找「某一档」的 select（卡片每档一行 label + select）。 */
-async function findRowSelect(labelKey: string) {
+
+/**
+ * 找「某一档」的**下拉触发器**（卡片每档一行 label ＋ 下拉）。
+ *
+ * ⚠️ **按角色找，不按标签名找** —— 换装之后 DOM 里再没有 `<select>` 元素
+ * ⇒ ⇒ 找**控件**（role=combobox）才是找下拉 ⇒ ⇒ 找错就永远红。
+ */
+async function findRowTrigger(labelKey: string) {
   const label = await screen.findByText(labelKey);
   const row = label.closest('label');
   expect(row).not.toBeNull();
-  return row!.querySelector('select') as HTMLSelectElement;
+  return triggerOf(row!);
 }
 
 // ⚠️ setup 的 t(key, 'default') 返回 **default 串** ⇒ llm 行的标签是
@@ -169,15 +185,16 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     mockBackend();
     render(<CapabilityDefaultsCard />);
 
-    const llmSelect = await findRowSelect(LLM_ROW_LABEL);
-    const values = [...llmSelect.options].map((o) => o.value);
+    const llmTrigger = await findRowTrigger(LLM_ROW_LABEL);
+    const values = (await openOptions(llmTrigger)).map((o) => o.value);
     expect(values).toContain('qwenai-qwen38-max'); // 云模型（capability=chat）进文本模型档
     expect(values).toContain('minicpm5-1b'); // 内置（capability=llm）照旧
 
     // ⚠️ **有下拉的行数＝「大脑说有人读的那几档」＋ 对话档**（2026-11-23）——
     // 大脑说**没人读**的那三档（vad／vision／forecast）**不给下拉**（选了没人用
-    // ＝ 失败长得像成功）⇒ ⇒ 11 档 − 3 档 ＋ 对话档 ＝ 8 个 select。
-    expect(document.querySelectorAll('select')).toHaveLength(8);
+    // ＝ 失败长得像成功）⇒ ⇒ 11 档 − 3 档 ＋ 对话档 ＝ 8 个下拉。
+    // ⚠️ 数的是**触发器**（role=combobox）—— 换装之后 DOM 里没有 `<select>` 了。
+    expect(document.querySelectorAll('[role="combobox"]')).toHaveLength(8);
   });
 
   it('image_gen 档的标签是「图片生成」（兜底词表十档齐全，不再露出原始能力词）', async () => {
@@ -187,7 +204,7 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     // 修前：image_gen 不在 CAPABILITY_FALLBACK_LABELS ⇒ t(key, cap) 的
     // default 就是 'image_gen' 原样露出；修后十档每档都有中文兜底，
     // 且 i18n 表（zh/en）补了 capabilityDefaults.image_gen ⇒ 真翻译也在。
-    const row = await findRowSelect('图片生成');
+    const row = await findRowTrigger('图片生成');
     expect(row).not.toBeNull();
     // 认得出的能力词不允许以原始词形态出现在标签上。
     expect(screen.queryByText('image_gen')).not.toBeInTheDocument();
@@ -199,10 +216,10 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     render(<CapabilityDefaultsCard />);
 
     // ⚠️ **大脑说没人读的那三档**（vad／vision／forecast）⇒ ⇒ 那一行**不许
-    // 存在**（给了个没人用的下拉 ＝ 失败长得像成功）⇒ ⇒ 行数由 select 数钉住
+    // 存在**（给了个没人用的下拉 ＝ 失败长得像成功）⇒ ⇒ 行数由下拉数钉住
     // （11 档 − 3 档 ＋ 对话档 ＝ 8，见上一条用例）。
     await screen.findByText(LLM_ROW_LABEL);
-    expect(document.querySelectorAll('select')).toHaveLength(8);
+    expect(document.querySelectorAll('[role="combobox"]')).toHaveLength(8);
     // ⚠️ **但要说出来**（不是悄悄藏掉）—— 用户会找「向量模型去哪了」。
     expect(screen.getByText('capabilityDefaults.tiersNotRead')).toBeTruthy();
   });
@@ -214,17 +231,17 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     // ⚠️ **海马体那两档**（2026-11-23 产品刀）⇒ ⇒ 大脑把它们加进「有人读」名单
     // ⇒ ⇒ 界面**必须给下拉**（用户原话：「rerank embedding 模型等等都无法被
     // 选择」）⇒ ⇒ 这一格不许因为「清单变了」就把下拉收掉。
-    const embRow = await findRowSelect('向量模型');
+    const embRow = await findRowTrigger('向量模型');
     expect(embRow).not.toBeNull();
-    const rerankRow = await findRowSelect('重排模型');
+    const rerankRow = await findRowTrigger('重排模型');
     expect(rerankRow).not.toBeNull();
   });
 
   it('负控：对话档（文本模型）**照旧有下拉**（它的全局默认走路由面）', async () => {
     mockBackend();
     render(<CapabilityDefaultsCard />);
-    const llmSelect = await findRowSelect(LLM_ROW_LABEL);
-    expect([...llmSelect.options].map((o) => o.value)).toContain(
+    const llmTrigger = await findRowTrigger(LLM_ROW_LABEL);
+    expect((await openOptions(llmTrigger)).map((o) => o.value)).toContain(
       'qwenai-qwen38-max',
     );
   });
@@ -235,20 +252,24 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
 
     // 视频那一档：大脑整条链没有视频生成端点 ⇒ ⇒ 大脑的 `served` 里没有它
     // ⇒ ⇒ 它的候选必须**不可选**（不许给用户一个必然失败的选项）。
-    const videoSelect = await findRowSelect('视频生成');
-    const videoOptions = [...videoSelect.options].filter((o) => o.value !== '');
+    const videoTrigger = await findRowTrigger('视频生成');
+    const videoOptions = (await openOptions(videoTrigger)).filter(
+      (o) => o.value !== '',
+    );
     expect(videoOptions.length).toBeGreaterThan(0);
     for (const o of videoOptions) {
       expect(o.disabled).toBe(true);
       // ⚠️ 只标 disabled 只会让用户以为「这个模型没了」⇒ ⇒ 必须说清原因
       // （setup 的 t 是**键透传** ⇒ ⇒ 断言里看到的是**键名**；真翻译由
       // i18n 键位完整性闸管）。
-      expect(o.textContent).toContain('capabilityDefaults.optionUnserved');
+      expect(o.label).toContain('capabilityDefaults.optionUnserved');
     }
 
     // 负控：大脑**服务**的那档照旧可选（不许一刀切全禁）。
-    const llmSelect = await findRowSelect(LLM_ROW_LABEL);
-    const llmOptions = [...llmSelect.options].filter((o) => o.value !== '');
+    // ⚠️ 先关掉上一个弹层 —— 否则两个弹层的候选同在 DOM 里 ⇒ ⇒ 读到串台。
+    await closeOptions(videoTrigger);
+    const llmTrigger = await findRowTrigger(LLM_ROW_LABEL);
+    const llmOptions = (await openOptions(llmTrigger)).filter((o) => o.value !== '');
     expect(llmOptions.length).toBeGreaterThan(0);
     expect(llmOptions.every((o) => !o.disabled)).toBe(true);
   });
@@ -267,9 +288,9 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     vi.spyOn(encephalonClient, 'setCapabilityDefaults').mockResolvedValue(brainDefaultsView());
 
     render(<CapabilityDefaultsCard />);
-    const llmSelect = await findRowSelect(LLM_ROW_LABEL);
+    const llmTrigger = await findRowTrigger(LLM_ROW_LABEL);
 
-    await userEvent.selectOptions(llmSelect, 'qwenai-qwen38-max');
+    await selectValue(llmTrigger, 'qwenai-qwen38-max');
 
     await waitFor(() => expect(setLobeModels).toHaveBeenCalledTimes(1));
     // ⚠️ 路由键是**上游 id**（model_id='qwen3.8-max'），不是目录复合 id。
@@ -299,10 +320,10 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     vi.spyOn(encephalonClient, 'setCapabilityDefaults').mockResolvedValue(brainDefaultsView());
 
     render(<CapabilityDefaultsCard />);
-    const llmSelect = await findRowSelect(LLM_ROW_LABEL);
-    expect(llmSelect).toHaveValue('qwenai-qwen38-max');
+    const llmTrigger = await findRowTrigger(LLM_ROW_LABEL);
+    expect(selectedValue(llmTrigger)).toBe('qwenai-qwen38-max');
 
-    await userEvent.selectOptions(llmSelect, '');
+    await selectValue(llmTrigger, '');
 
     await waitFor(() => expect(setLobeModels).toHaveBeenCalledTimes(1));
     expect(setLobeModels).toHaveBeenCalledWith({ providers: [], default_model: null });
@@ -314,9 +335,9 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     vi.spyOn(encephalonClient, 'setCapabilityDefaults').mockResolvedValue(brainDefaultsView());
 
     render(<CapabilityDefaultsCard />);
-    const llmSelect = await findRowSelect(LLM_ROW_LABEL);
+    const llmTrigger = await findRowTrigger(LLM_ROW_LABEL);
 
-    await userEvent.selectOptions(llmSelect, 'minicpm5-1b');
+    await selectValue(llmTrigger, 'minicpm5-1b');
 
     await waitFor(() => expect(encephalonClient.setCapabilityDefaults).toHaveBeenCalledTimes(1));
     expect(setLobeModels).not.toHaveBeenCalled();
@@ -330,9 +351,9 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
     vi.spyOn(encephalonClient, 'setCapabilityDefaults').mockResolvedValue(brainDefaultsView());
 
     render(<CapabilityDefaultsCard />);
-    const llmSelect = await findRowSelect(LLM_ROW_LABEL);
+    const llmTrigger = await findRowTrigger(LLM_ROW_LABEL);
 
-    await userEvent.selectOptions(llmSelect, 'qwenai-qwen38-max');
+    await selectValue(llmTrigger, 'qwenai-qwen38-max');
 
     // ⚠️ **必须核替身真被调用过** —— 只断言文案与 localStorage 的话，这个
     // reject 替身生不生效都看不出来（闸 R5「替身空转」抓的就是恒绿用例：
@@ -348,12 +369,12 @@ describe('CapabilityDefaultsCard（分档默认卡 · llm 路由真消费面）'
 // 桌面那个音色下拉**从没有过判据**（移动端有 ＋ 自检在 CI 里）⇒ ⇒
 // 两端不对等 ⇒ ⇒ 这一段补齐。
 describe('CapabilityDefaultsCard（TTS 音色行 · 目录面 voices 驱动）', () => {
-  /** 音色那一行的 select（标签是 `t('capabilityDefaults.voice', '音色')`）。 */
-  async function findVoiceSelect() {
+  /** 音色那一行的**下拉触发器**（标签是 `t('capabilityDefaults.voice', '音色')`）。 */
+  async function findVoiceTrigger() {
     const label = await screen.findByText('音色');
     const row = label.closest('label');
     expect(row).not.toBeNull();
-    return row!.querySelector('select') as HTMLSelectElement;
+    return triggerOf(row!);
   }
 
   /** MiMo（小米）那族的九枚官方预置音色 —— **文档出处**。 */
@@ -377,15 +398,15 @@ describe('CapabilityDefaultsCard（TTS 音色行 · 目录面 voices 驱动）',
     });
     render(<CapabilityDefaultsCard />);
 
-    const voiceSelect = await findVoiceSelect();
-    const values = [...voiceSelect.options].map((o) => o.value);
+    const voiceTrigger = await findVoiceTrigger();
+    const values = (await openOptions(voiceTrigger)).map((o) => o.value);
     // ⚠️ **voice id 可以是中文**（MiniMax 那族是英文连字符）⇒ ⇒ 一个
     // 「只认 ASCII id」的界面在这一族上**会整列丢掉** ⇒ ⇒ 逐枚点清。
     for (const v of MIMO_VOICES) {
       expect(values).toContain(v);
     }
     // 当前那枚也要是对的那枚（换模型后现音色不在清单里时另有话说）。
-    expect(voiceSelect).toHaveValue('mimo_default');
+    expect(selectedValue(voiceTrigger)).toBe('mimo_default');
   });
 
   it('选一枚中文音色 ⇒ 只写第三格（不碰别的档）', async () => {
@@ -399,8 +420,8 @@ describe('CapabilityDefaultsCard（TTS 音色行 · 目录面 voices 驱动）',
       .mockResolvedValue(brainDefaultsView({ tts: 'mimo-v2.5-tts' }, '冰糖'));
     render(<CapabilityDefaultsCard />);
 
-    const voiceSelect = await findVoiceSelect();
-    await userEvent.selectOptions(voiceSelect, '冰糖');
+    const voiceTrigger = await findVoiceTrigger();
+    await selectValue(voiceTrigger, '冰糖');
 
     await waitFor(() => expect(setDefaults).toHaveBeenCalledTimes(1));
     const [defaults, lobeDefaults, ttsVoice] = setDefaults.mock.calls[0];
@@ -418,9 +439,9 @@ describe('CapabilityDefaultsCard（TTS 音色行 · 目录面 voices 驱动）',
     });
     render(<CapabilityDefaultsCard />);
 
-    const voiceSelect = await findVoiceSelect();
+    const voiceTrigger = await findVoiceTrigger();
     // 现音色**仍在下拉里**（抹掉它＝静默改设置）⇒ ⇒ 并且说清它不在清单里。
-    expect([...voiceSelect.options].map((o) => o.value)).toContain('female-shaonv');
+    expect((await openOptions(voiceTrigger)).map((o) => o.value)).toContain('female-shaonv');
     expect(await screen.findByText(/capabilityDefaults\.voiceNotInList/)).toBeInTheDocument();
   });
 

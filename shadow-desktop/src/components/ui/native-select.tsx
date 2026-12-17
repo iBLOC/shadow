@@ -37,7 +37,7 @@ import {
  *   ⇒ ⇒ 这一刀先把**长相**统一（视觉与可达性），
  *   行为逐字不动 ⇒ ⇒ 后续刀再把 18 处逐个改成 Select 原生 API。
  *
- * ## 两个必须知道的语义差
+ * ## 三个必须知道的语义差
  *
  * ❶ **空串 value**：Radix 的 `<Select.Item>` **不接受空串**（会抛错）
  *    ⇒ ⇒ 这里用一个哨兵值（`__shadow_empty_option__`）把「空串」搬进搬出
@@ -46,6 +46,18 @@ import {
  *    这里给的是一个**窄接口**（只有 `target.value`）⇒ ⇒ 调用点读 `e.target.value`
  *    照旧работает；读别的字段（比如 `e.target.selectedOptions`）会读不到
  *    ⇒ ⇒ 本仓 18 处**没有一处**读那些字段（已逐处核对）。
+ * ❸ **不给 value 时选中第一枚**：原生 `<select>` 不给 `value` 时**选中第一项**
+ *    （不是空值）⇒ ⇒ 不受控时这里取 `defaultValue ?? 第一枚候选`，逐字同构。
+ *
+ * ## 为什么值要挂到 DOM 上（`data-value`）
+ *
+ * ⚠️ **实读**（@radix-ui/react-select 2.4 的 `dist/index.mjs`）：候选项上只有
+ * `role="option"` / `aria-labelledby` / `data-state` / `data-disabled`
+ * ⇒ ⇒ **value 不在 DOM 里** ⇒ ⇒ 「这一档的候选里有没有那个模型 id」这句话
+ * 在组件库面上**无处可读**。
+ * ⇒ ⇒ 所以：**触发器挂 `data-value`（当前值）、每一枚候选挂 `data-value`（自己的值）**
+ * ⇒ ⇒ 判据读的是**真值**（原生口径，不是 Radix 的哨兵）⇒ ⇒ e2e 与界面级判据
+ * 也有一把同样的尺。
  */
 
 const EMPTY_SENTINEL = '__shadow_empty_option__';
@@ -71,6 +83,7 @@ export interface NativeSelectProps {
 }
 
 interface ParsedOption {
+  /** **原生口径**的 value（空串就是空串 —— 哨兵只在交给 Radix 的那一刻才出现）。 */
   value: string;
   label: React.ReactNode;
   disabled: boolean;
@@ -94,9 +107,8 @@ export function parseNativeSelectChildren(children: React.ReactNode): ParsedGrou
           disabled?: boolean;
           children?: React.ReactNode;
         };
-        const raw = props.value === undefined ? '' : String(props.value);
         const option: ParsedOption = {
-          value: raw === '' ? EMPTY_SENTINEL : raw,
+          value: props.value === undefined ? '' : String(props.value),
           label: props.children,
           disabled: !!props.disabled,
         };
@@ -121,6 +133,18 @@ export function toRadixValue(value: string | number | undefined): string | undef
   return s === '' ? EMPTY_SENTINEL : s;
 }
 
+/**
+ * 原生 value → Radix value（**非空**那一档 —— 候选项的值不许是 undefined）。
+ *
+ * ⚠️ 为什么单开一个函数：`toRadixValue` 还要应付「没有值」那种 undefined
+ *   （根上的 value 可以是 undefined）⇒ ⇒ 候选项那边拿它会得到
+ *   `string | undefined` ⇒ ⇒ Radix 的 `Select.Item` 的 value 只收 `string`
+ *   ⇒ ⇒ **类型不过**（TS2322，实测 2026-12-17）。
+ */
+export function toRadixItemValue(value: string): string {
+  return value === '' ? EMPTY_SENTINEL : value;
+}
+
 /** Radix value → 原生 value（哨兵 → 空串）。 */
 export function toNativeValue(value: string): string {
   return value === EMPTY_SENTINEL ? '' : value;
@@ -140,25 +164,36 @@ export function NativeSelect({
 }: NativeSelectProps) {
   const groups = React.useMemo(() => parseNativeSelectChildren(children), [children]);
 
+  // ⚠️ **不受控时的初值＝defaultValue，否则＝第一枚候选** —— 原生 `<select>`
+  // 不给 value 时选中的是**第一项**（不是空值）⇒ ⇒ 这里逐字同构，
+  // 否则「没给初值」这一格会从「选中第一项」退化成「空着」。
+  const firstValue = groups[0]?.options[0]?.value ?? '';
+  const [inner, setInner] = React.useState<string>(() => String(defaultValue ?? firstValue));
+  const controlled = value !== undefined;
+  const current = controlled ? String(value) : inner;
+
   const handleValueChange = React.useCallback(
     (next: string) => {
-      onChange?.({ target: { value: toNativeValue(next) } });
+      const native = toNativeValue(next);
+      if (!controlled) setInner(native);
+      onChange?.({ target: { value: native } });
     },
-    [onChange],
+    [controlled, onChange],
   );
 
   return (
     <Select
-      value={toRadixValue(value)}
-      defaultValue={toRadixValue(defaultValue)}
+      value={toRadixValue(current)}
       onValueChange={handleValueChange}
       disabled={disabled}
     >
+      {/* ⚠️ `data-value`＝**当前值**（原生口径）⇒ ⇒ 判据与 e2e 读的是真值。 */}
       <SelectTrigger
         className={cn('w-full', className)}
         style={style}
         id={id}
         title={title}
+        data-value={current}
         {...rest}
       >
         <SelectValue />
@@ -171,7 +206,8 @@ export function NativeSelect({
               {group.options.map((option) => (
                 <SelectItem
                   key={option.value}
-                  value={option.value}
+                  value={toRadixItemValue(option.value)}
+                  data-value={option.value}
                   disabled={option.disabled}
                 >
                   {option.label}
@@ -182,7 +218,8 @@ export function NativeSelect({
             group.options.map((option) => (
               <SelectItem
                 key={option.value}
-                value={option.value}
+                value={toRadixItemValue(option.value)}
+                data-value={option.value}
                 disabled={option.disabled}
               >
                 {option.label}

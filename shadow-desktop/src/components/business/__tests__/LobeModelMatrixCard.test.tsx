@@ -14,12 +14,18 @@
  * - **video_gen 候选来自目录面云 id**（注册表没有视频引擎）。
  *
  * ⚠️ 全局 setup 把 `t` 做成「键透传」⇒ 断言里用键名；但 `t(key, default)`
- * 返回的是 default 串（与 CapabilityDefaultsCard 的测试同一口径）。
+ *   返回的是 default 串（与 CapabilityDefaultsCard 的测试同一口径）。
+ *
+ * ⚠️ **下拉那一族的读数换了面**（2026-12-17 菜单重建那一刀）—— 18 处原生
+ *   `<select>` 换成了组件库 Select（Radix 底座 ＋ 我们的菜单语言）⇒ ⇒ DOM 里
+ *   **再没有 `<select>`／`<option>`** ⇒ ⇒ 判据改走「**触发器**
+ *   （role=combobox）＋ **弹层里的候选**（role=option）」⇒ ⇒ 开／读／选三件事
+ *   的仪式收在共享抓手里（`tests/helpers/select.ts`）⇒ ⇒ 本文件只判「哪一格
+ *   是哪一格」，不各写各的开弹层仪式。
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen, waitFor } from '@testing-library/react';
 import { LobeModelMatrixCard } from '../LobeModelMatrixCard';
 import {
   encephalonClient,
@@ -29,6 +35,17 @@ import {
   type LobeRoutingView,
   type ModelProvider,
 } from '../../../lib/encephalonClient';
+// ⚠️ **下拉判据的同一把尺**（2026-12-17 菜单重建那一刀）—— 原生 `<select>`
+// 换成了组件库 Select（Radix 底座 ＋ 我们的菜单语言）⇒ ⇒ DOM 里**再没有
+// `<select>`／`<option>`** ⇒ ⇒ 读数改走「**触发器**（role=combobox）＋
+// **弹层里的候选**（role=option）」⇒ ⇒ 开／读／选三件事的仪式收在共享抓手里。
+import {
+  closeOptions,
+  openOptions,
+  selectValue,
+  selectedValue,
+  triggerOf,
+} from '../../../../tests/helpers/select';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -288,15 +305,37 @@ function mockBackend(over: Partial<{
   );
 }
 
-/** 取某叶区某档那一行的 select（label 里既有叶区名也有档名）。 */
-async function selectOf(lobe: string, tierLabel: string): Promise<HTMLSelectElement> {
+
+/**
+ * 取某叶区某档那一行的**下拉触发器**（label 里既有叶区名也有档名）。
+ *
+ * ⚠️ **按角色找，不按标签名找** —— 换装之后 DOM 里再没有 `<select>` 元素
+ * ⇒ ⇒ 找**控件**（role=combobox）才是找下拉 ⇒ ⇒ 找错就永远红。
+ */
+async function triggerOfRow(lobe: string, tierLabel: string): Promise<HTMLElement> {
   const section = (await screen.findByText(lobe)).closest('section');
   expect(section).not.toBeNull();
   const label = [...section!.querySelectorAll('label')].find((l) =>
     (l.textContent ?? '').includes(tierLabel),
   );
   expect(label).toBeTruthy();
-  return label!.querySelector('select') as HTMLSelectElement;
+  return triggerOf(label!);
+}
+
+/**
+ * ⚠️ **等一次写真的落地**（换装后多出来的一条时序）—— 共享抓手的
+ * `selectValue` 等的是「弹层关了」，**不等**「异步写路径跑完了」（写之前要
+ * 先重读大脑那份 ⇒ ⇒ 那是几条 promise 链）⇒ ⇒ 直接读 `mock.calls[0]` 有可能
+ * 读到**还没写**的那一格 ⇒ ⇒ 这里等它真的被调用过。
+ * ⚠️ **不新增断言**（只是把「读到的是写完之后的读数」变成确定的）。
+ */
+async function awaitWritten(
+  spy: { mock: { calls: unknown[] } },
+  count = 1,
+): Promise<void> {
+  await waitFor(() => {
+    if (spy.mock.calls.length < count) throw new Error('写还没落地');
+  });
 }
 
 describe('LobeModelMatrixCard（叶区 × 类型）', () => {
@@ -306,24 +345,27 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
 
     await screen.findByText('parietal');
     // llm 的兜底标签是中文串（t(key, default) 返回 default）。
-    const llmSel = await selectOf('parietal', '文本模型');
-    expect(llmSel.value).toBe(''); // 跟随全局
-    const first = [...llmSel.options][0];
-    expect(first.textContent).toContain('lobeModelMatrix.followGlobalLocal');
+    const llmTrigger = await triggerOfRow('parietal', '文本模型');
+    expect(selectedValue(llmTrigger)).toBe(''); // 跟随全局
+    const llmOptions = await openOptions(llmTrigger);
+    expect(llmOptions[0].label).toContain('lobeModelMatrix.followGlobalLocal');
+    await closeOptions(llmTrigger);
 
     // asr 档：全局**有值** ⇒ 跟随全局那一项是「带值」那一条文案
     // （测试里 `t` 是键透传 ⇒ 认键名；真界面上它渲染成「跟随全局（global-asr）」）。
-    const asrSel = await selectOf('temporal', 'asr');
-    expect([...asrSel.options][0].textContent).toContain(
-      'lobeModelMatrix.followGlobalWith',
-    );
+    const asrTrigger = await triggerOfRow('temporal', 'asr');
+    const asrOptions = await openOptions(asrTrigger);
+    expect(asrOptions[0].label).toContain('lobeModelMatrix.followGlobalWith');
+    await closeOptions(asrTrigger);
     // tts 档：全局没配 ⇒ 另一条文案（本地 / 第一个可用）。
-    const ttsSel = await selectOf('temporal', 'tts');
-    expect([...ttsSel.options][0].textContent).toContain(
-      'lobeModelMatrix.followGlobalLocal',
-    );
+    const ttsTrigger = await triggerOfRow('temporal', 'tts');
+    const ttsOptions = await openOptions(ttsTrigger);
+    expect(ttsOptions[0].label).toContain('lobeModelMatrix.followGlobalLocal');
+    await closeOptions(ttsTrigger);
     // 候选来自**已注册面 ∪ 目录面云腿**（与 CapabilityDefaultsCard 同一套合成）。
-    expect([...asrSel.options].map((o) => o.value)).toContain('whisper-model');
+    // ⚠️ asr 那一列的读数在上面已经取过 ⇒ ⇒ 弹层必须先关掉（否则串台），
+    // 这里读的是**同一批候选**（不是重新开一次弹层）。
+    expect(asrOptions.map((o) => o.value)).toContain('whisper-model');
   });
 
   it('⚠️ 前额叶式越界不再发生：parietal 没有 asr 行（行由槽位表决定）', async () => {
@@ -344,8 +386,10 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
     render(<LobeModelMatrixCard />);
     await screen.findByText('hippocampus');
     // embedding 有已注册候选 ⇒ 给下拉。
-    const embSel = await selectOf('hippocampus', 'embedding');
-    expect([...embSel.options].map((o) => o.value)).toContain('bge-m3');
+    const embTrigger = await triggerOfRow('hippocampus', 'embedding');
+    const embOptions = await openOptions(embTrigger);
+    expect(embOptions.map((o) => o.value)).toContain('bge-m3');
+    await closeOptions(embTrigger);
     // rerank 此刻没注册 ⇒ **不画空下拉**，只给状态说明（选了没人用＝谎话）。
     const section = (await screen.findByText('hippocampus')).closest('section');
     expect(section!.textContent).toContain('lobeModelMatrix.noRegisteredEngine');
@@ -354,10 +398,12 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
   it('⚠️ video_gen 行在颞叶，候选来自目录面云 id（没有本地视频注册表）', async () => {
     mockBackend();
     render(<LobeModelMatrixCard />);
-    const videoSel = await selectOf('temporal', 'video_gen');
-    expect([...videoSel.options].map((o) => o.value)).toContain(
+    const videoTrigger = await triggerOfRow('temporal', 'video_gen');
+    const videoOptions = await openOptions(videoTrigger);
+    expect(videoOptions.map((o) => o.value)).toContain(
       'qianwenai-video-3.1',
     );
+    await closeOptions(videoTrigger);
   });
 
   it('选引擎档 ⇒ setCapabilityDefaults(defaults, lobe_defaults)，不碰路由面', async () => {
@@ -368,9 +414,10 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
     const setLobe = vi.spyOn(encephalonClient, 'setLobeModels');
     render(<LobeModelMatrixCard />);
 
-    const asrSel = await selectOf('temporal', 'asr');
-    await userEvent.selectOptions(asrSel, 'whisper-model');
+    const asrTrigger = await triggerOfRow('temporal', 'asr');
+    await selectValue(asrTrigger, 'whisper-model');
 
+    await awaitWritten(setCaps);
     expect(setCaps).toHaveBeenCalledTimes(1);
     const [defaults, lobeDefaults] = setCaps.mock.calls[0];
     expect(defaults).toEqual({ asr: 'global-asr', tts: '' });
@@ -393,9 +440,10 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
 
     // 先让卡片读到「hippocampus 有覆盖」的视图（getBrainModelDefaults 已被
     // mock 成这份）⇒ 改 temporal 的 asr ⇒ 下发里 hippocampus 那条还在。
-    const asrSel = await selectOf('temporal', 'asr');
-    await userEvent.selectOptions(asrSel, 'whisper-model');
+    const asrTrigger = await triggerOfRow('temporal', 'asr');
+    await selectValue(asrTrigger, 'whisper-model');
 
+    await awaitWritten(setCaps);
     expect(setCaps.mock.calls[0][1]).toEqual({
       hippocampus: { embedding: 'bge-m3' },
       temporal: { asr: 'whisper-model' },
@@ -414,10 +462,11 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
       .mockResolvedValue({ ...defaultsView, lobe_defaults: {} });
     render(<LobeModelMatrixCard />);
 
-    const asrSel = await selectOf('temporal', 'asr');
-    expect(asrSel.value).toBe('whisper-model');
-    await userEvent.selectOptions(asrSel, '');
+    const asrTrigger = await triggerOfRow('temporal', 'asr');
+    expect(selectedValue(asrTrigger)).toBe('whisper-model');
+    await selectValue(asrTrigger, '');
 
+    await awaitWritten(setCaps);
     expect(setCaps.mock.calls[0][1]).toEqual({ temporal: { tts: 'voxcpm2' } });
   });
 
@@ -436,10 +485,11 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
       .mockResolvedValue({ ...defaultsView, lobe_defaults: {} });
     render(<LobeModelMatrixCard />);
 
-    const asrSel = await selectOf('temporal', 'asr');
-    expect(asrSel.value).toBe('whisper-model');
-    await userEvent.selectOptions(asrSel, '');
+    const asrTrigger = await triggerOfRow('temporal', 'asr');
+    expect(selectedValue(asrTrigger)).toBe('whisper-model');
+    await selectValue(asrTrigger, '');
 
+    await awaitWritten(setCaps);
     const [, lobeDefaults] = setCaps.mock.calls[0];
     expect(lobeDefaults).toEqual({});
     expect(lobeDefaults).toBeDefined();
@@ -459,11 +509,14 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
     const setCaps = vi.spyOn(encephalonClient, 'setCapabilityDefaults');
     render(<LobeModelMatrixCard />);
 
-    const llmSel = await selectOf('parietal', '文本模型');
+    const llmTrigger = await triggerOfRow('parietal', '文本模型');
     // 云模型（capability=chat）必须出现在文本档的候选里（chat→llm 别名）。
-    expect([...llmSel.options].map((o) => o.value)).toContain('qwenai-qwen38-max');
-    await userEvent.selectOptions(llmSel, 'qwenai-qwen38-max');
+    const llmOptions = await openOptions(llmTrigger);
+    expect(llmOptions.map((o) => o.value)).toContain('qwenai-qwen38-max');
+    await closeOptions(llmTrigger);
+    await selectValue(llmTrigger, 'qwenai-qwen38-max');
 
+    await awaitWritten(setLobe);
     expect(setLobe).toHaveBeenCalledTimes(1);
     const req = setLobe.mock.calls[0][0];
     expect(req.providers).toEqual([]);
@@ -479,23 +532,29 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
     });
     const setLobe = vi
       .spyOn(encephalonClient, 'setLobeModels')
-      .mockResolvedValue({
+      // ⚠️ **大脑回声**：响应里的 `overrides` 是「写完之后的覆盖表」⇒ ⇒ 夹具
+      // 照线上回声（写 `parietal: null` 却回 `{}` ＝ 大脑忘了自己刚写的 ⇒ ⇒
+      // 界面立刻显示「跟随全局」⇒ ⇒ 下一次「选跟随全局」就不再是一次真变化
+      // ⇒ ⇒ 那一格**判不到**——Radix 只在值真变了时才回调 onChange）。
+      .mockImplementation(async (req) => ({
         default_model: null,
         applied: {},
-        overrides: {},
+        overrides: { ...(req.lobe_models ?? {}) },
         unknown: [],
         registered: 0,
-      });
+      }));
     render(<LobeModelMatrixCard />);
 
-    const llmSel = await selectOf('parietal', '文本模型');
-    expect(llmSel.value).toBe('qwenai-qwen38-max');
+    const llmTrigger = await triggerOfRow('parietal', '文本模型');
+    expect(selectedValue(llmTrigger)).toBe('qwenai-qwen38-max');
 
-    await userEvent.selectOptions(llmSel, '__local__');
+    await selectValue(llmTrigger, '__local__');
+    await awaitWritten(setLobe);
     expect(setLobe.mock.calls[0][0].lobe_models).toEqual({ parietal: null });
 
     // 下一次写（跟随全局）⇒ 键被删掉，整份表变空。
-    await userEvent.selectOptions(llmSel, '');
+    await selectValue(llmTrigger, '');
+    await awaitWritten(setLobe, 2);
     expect(setLobe.mock.calls[1][0].lobe_models).toEqual({});
   });
 
@@ -509,8 +568,10 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
     mockBackend({ caps: legacy, lobes: legacyLobes });
     render(<LobeModelMatrixCard />);
     // asr 在 engine_resolved 里 ⇒ 仍给下拉（与移动端 lobe_model_slots.dart 同规则）。
-    const asrSel = await selectOf('temporal', 'asr');
-    expect([...asrSel.options].map((o) => o.value)).toContain('whisper-model');
+    const asrTrigger = await triggerOfRow('temporal', 'asr');
+    const asrOptions = await openOptions(asrTrigger);
+    expect(asrOptions.map((o) => o.value)).toContain('whisper-model');
+    await closeOptions(asrTrigger);
   });
 
   it('⚠️ 海马体那两格：大脑逐格声明「空着 ⇒ 用全局那一枚」⇒ 界面照说', async () => {
@@ -522,15 +583,17 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
     });
     render(<LobeModelMatrixCard />);
 
-    const embSel = await selectOf('hippocampus', 'embedding');
+    const embTrigger = await triggerOfRow('hippocampus', 'embedding');
+    const embOptions = await openOptions(embTrigger);
     // ⚠️ **大脑逐格声明**（槽位线上 `global_default: true`）⇒ ⇒ 空选项说的
     // 是「用全局那一枚」⇒ ⇒ **不是**那句泛泛的「跟随全局」。
-    expect([...embSel.options][0].textContent).toContain(
+    expect(embOptions[0].label).toContain(
       'lobeModelMatrix.slotUsesGlobalDefault',
     );
-    expect([...embSel.options][0].textContent).not.toContain(
+    expect(embOptions[0].label).not.toContain(
       'lobeModelMatrix.followGlobalWith',
     );
+    await closeOptions(embTrigger);
   });
 
   it('⚠️ 全局那一格**也空着** ⇒ 说真话（这一档此刻没有模型），不许说「本地 / 第一个可用」', async () => {
@@ -539,15 +602,17 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
     mockBackend();
     render(<LobeModelMatrixCard />);
 
-    const embSel = await selectOf('hippocampus', 'embedding');
-    expect([...embSel.options][0].textContent).toContain(
+    const embTrigger = await triggerOfRow('hippocampus', 'embedding');
+    const embOptions = await openOptions(embTrigger);
+    expect(embOptions[0].label).toContain(
       'lobeModelMatrix.slotUsesGlobalButGlobalEmpty',
     );
     // ⚠️ **负控** —— 那句「跟随全局（本地 / 第一个可用）」对海马体向量档是
     // **谎话**（那一档**没有本地兜底**：对话模型给不出向量）。
-    expect([...embSel.options][0].textContent).not.toContain(
+    expect(embOptions[0].label).not.toContain(
       'lobeModelMatrix.followGlobalLocal',
     );
+    await closeOptions(embTrigger);
   });
 
   it('⚠️ 大脑说这一档的全局默认**没人读** ⇒ 界面不许装懂', async () => {
@@ -560,10 +625,12 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
     });
     render(<LobeModelMatrixCard />);
 
-    const embSel = await selectOf('hippocampus', 'embedding');
-    expect([...embSel.options][0].textContent).toContain(
+    const embTrigger = await triggerOfRow('hippocampus', 'embedding');
+    const embOptions = await openOptions(embTrigger);
+    expect(embOptions[0].label).toContain(
       'lobeModelMatrix.slotGlobalNotRead',
     );
+    await closeOptions(embTrigger);
   });
 
   it('读不到槽位表 ⇒ 说真话，不画成「没有叶区」', async () => {
@@ -588,25 +655,31 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
     render(<LobeModelMatrixCard />);
 
     // 枕叶的对话槽带 `image`（大脑槽位表逐字）⇒ ⇒ 这一格只列能看图的。
-    const llmSel = await selectOf('occipital', '文本模型');
-    const ids = [...llmSel.options].map((o) => o.value);
+    const llmTrigger = await triggerOfRow('occipital', '文本模型');
+    const llmOptions = await openOptions(llmTrigger);
+    const ids = llmOptions.map((o) => o.value);
     expect(ids).toContain('microsoft/Mage-VL');
     expect(ids).toContain('tencent/WeVisOne-VL-2B');
+    await closeOptions(llmTrigger);
   });
 
   it('⚠️ 负控：本机**纯文本**模型不许进枕叶那一档（llm 不能兼容成 vlm）', async () => {
     mockBackend({ providers: [cloudProvider, builtinNeuronProvider] });
     render(<LobeModelMatrixCard />);
 
-    const llmSel = await selectOf('occipital', '文本模型');
-    const ids = [...llmSel.options].map((o) => o.value);
+    const llmTrigger = await triggerOfRow('occipital', '文本模型');
+    const llmOptions = await openOptions(llmTrigger);
+    const ids = llmOptions.map((o) => o.value);
     expect(ids).not.toContain('Qwen/Qwen3-0.6B');
+    await closeOptions(llmTrigger);
     // ⚠️ **对照**（同一份夹具、同一枚模型）⇒ ⇒ 纯文本槽位那一格**列得出**
     // 它 ⇒ ⇒ 证明筛的是「枕叶那一格」，不是「把本机模型全藏起来」。
-    const parietalSel = await selectOf('parietal', '文本模型');
-    expect([...parietalSel.options].map((o) => o.value)).toContain(
+    const parietalTrigger = await triggerOfRow('parietal', '文本模型');
+    const parietalOptions = await openOptions(parietalTrigger);
+    expect(parietalOptions.map((o) => o.value)).toContain(
       'Qwen/Qwen3-0.6B',
     );
+    await closeOptions(parietalTrigger);
   });
 
   it('⚠️ 本地视觉引擎在枕叶的**视觉档**里仍然列着（形态没从 vlm 掉成 llm）', async () => {
@@ -616,7 +689,9 @@ describe('LobeModelMatrixCard（叶区 × 类型）', () => {
     // ⚠️ 能力档 `vision` 的那一族（detr／rf-detr／rtdetr／yolo）—— 形态
     // 必须仍是 `vlm` ⇒ ⇒ 上一刀「兜底 text 吃掉回落层」那族回归在这一格
     // 也要被钉住（否则本地视觉引擎会从枕叶消失 ⇒ ⇒ 失败长得像成功）。
-    const visionSel = await selectOf('occipital', 'vision');
-    expect([...visionSel.options].map((o) => o.value)).toContain('rf-detr-base');
+    const visionTrigger = await triggerOfRow('occipital', 'vision');
+    const visionOptions = await openOptions(visionTrigger);
+    expect(visionOptions.map((o) => o.value)).toContain('rf-detr-base');
+    await closeOptions(visionTrigger);
   });
 });

@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen, waitFor } from '@testing-library/react';
+// ⚠️ 2026-12-17 菜单重建那一刀：这一页的「模型类型」下拉从原生 `<select>`
+//   换成了组件库的 Select ⇒ ⇒ DOM 里**再没有 select/option 元素**
+//   ⇒ ⇒ 「读当前值／读候选／选一枚」统一走 tests/helpers/select 那一把尺。
+import { selectValue, selectedValue, triggerOf } from '../../../tests/helpers/select';
 import { ProvidersPage } from '../ProvidersPage';
 import { encephalonClient } from '../../lib/encephalonClient';
 
@@ -103,12 +106,12 @@ describe('ProvidersPage（模型类型）', () => {
     await openTypeBlock();
 
     const row = screen.getByTestId('model-type-row-my-custom-model');
-    const select = row.querySelector('select') as HTMLSelectElement;
-    expect(select.value).toBe('embedding');
+    const select = triggerOf(row);
+    expect(selectedValue(select)).toBe('embedding');
 
     const inferredRow = screen.getByTestId('model-type-row-kimi-k3.1-pro');
-    const inferredSelect = inferredRow.querySelector('select') as HTMLSelectElement;
-    expect(inferredSelect.value).toBe('');
+    const inferredSelect = triggerOf(inferredRow);
+    expect(selectedValue(inferredSelect)).toBe('');
   });
 
   it('改类型 ⇒ PUT { modelId: "asr" } 并重读列表', async () => {
@@ -117,8 +120,8 @@ describe('ProvidersPage（模型类型）', () => {
     await openTypeBlock();
 
     const row = screen.getByTestId('model-type-row-kimi-k3.1-pro');
-    const select = row.querySelector('select') as HTMLSelectElement;
-    await userEvent.selectOptions(select, 'asr');
+    const select = triggerOf(row);
+    await selectValue(select, 'asr');
 
     await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
     expect(put).toHaveBeenCalledWith({ 'kimi-k3.1-pro': 'asr' });
@@ -130,8 +133,8 @@ describe('ProvidersPage（模型类型）', () => {
     await openTypeBlock();
 
     const row = screen.getByTestId('model-type-row-my-custom-model');
-    const select = row.querySelector('select') as HTMLSelectElement;
-    await userEvent.selectOptions(select, '');
+    const select = triggerOf(row);
+    await selectValue(select, '');
 
     await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
     expect(put).toHaveBeenCalledWith({ 'my-custom-model': null });
@@ -145,9 +148,10 @@ describe('ProvidersPage（模型类型）', () => {
     await openTypeBlock();
 
     const row = screen.getByTestId('model-type-row-kimi-k3.1-pro');
-    const select = row.querySelector('select') as HTMLSelectElement;
-    // userEvent 会因 select 值回弹而报错；用 fireEvent 直接触发 change。
-    fireEvent.change(select, { target: { value: 'asr' } });
+    const select = triggerOf(row);
+    // ⚠️ 选一枚候选 ⇒ ⇒ 适配层照样发 onChange(e.target.value) ⇒ ⇒
+    //   「写入失败 ⇒ 把大脑原话显示出来」这一格量的是**写入面**，不是事件面。
+    await selectValue(select, 'asr');
 
     await waitFor(() =>
       expect(

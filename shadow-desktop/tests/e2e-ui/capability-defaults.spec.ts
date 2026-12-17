@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 
 /**
  * 「按能力分档的默认模型」—— **界面级**守卫（浏览器里真跑）。
@@ -106,14 +106,28 @@ test('候选只给「大脑此刻真的解析得到」的 id ＋ 红条点名用
     page.getByText('按能力分档的默认模型', { exact: true }).first(),
   ).toBeVisible({ timeout: 30000 });
 
-  const asrSelect = page.locator('label:has(span:text-is("语音识别")) select');
-  const ttsSelect = page.locator('label:has(span:text-is("语音合成")) select');
-  const llmSelect = page.locator('label:has(span:text-is("文本模型")) select');
+  // ⚠️ 2026-12-17 菜单重建那一刀：这三个下拉从原生 `<select>` 换成了组件库的
+  //   Select（Radix 底座 ＋ 我们那份菜单语言）⇒ ⇒ DOM 里**再没有 select/option
+  //   元素** ⇒ ⇒ 触发器是 `[role="combobox"]`，候选项**在弹层里**
+  //   （`[role="option"]`）⇒ ⇒ 读候选必须**先开弹层**。
+  const asrSelect = page.locator('label:has(span:text-is("语音识别")) [role="combobox"]');
+  const ttsSelect = page.locator('label:has(span:text-is("语音合成")) [role="combobox"]');
+  const llmSelect = page.locator('label:has(span:text-is("文本模型")) [role="combobox"]');
   await expect(asrSelect).toBeVisible();
 
-  const asrOptions = (await asrSelect.locator('option').allTextContents()).join(' | ');
-  const ttsOptions = (await ttsSelect.locator('option').allTextContents()).join(' | ');
-  const llmOptions = (await llmSelect.locator('option').allTextContents()).join(' | ');
+  /** 开一次弹层 ⇒ ⇒ 读候选文字 ⇒ ⇒ 关掉（Esc）⇒ ⇒ 下一档再来一次。 */
+  const readOptionTexts = async (trigger: Locator): Promise<string> => {
+    await trigger.click();
+    const options = page.locator('[role="option"]');
+    await expect(options.first()).toBeVisible();
+    const texts = (await options.allTextContents()).join(' | ');
+    await page.keyboard.press('Escape');
+    return texts;
+  };
+
+  const asrOptions = await readOptionTexts(asrSelect);
+  const ttsOptions = await readOptionTexts(ttsSelect);
+  const llmOptions = await readOptionTexts(llmSelect);
 
   // ❶ 按引擎 id 解析的档 ⇒ 候选**只有已注册的那几个**
   expect(asrOptions).toContain('SenseVoice Small');
@@ -134,7 +148,8 @@ test('候选只给「大脑此刻真的解析得到」的 id ＋ 红条点名用
 
   // ❹ 当前默认值「whisper-base」不在候选里 ⇒ 界面仍显示它（不许静默改掉
   //    用户设置）⇒ ⇒ 但红条同时点名它用不了。
-  await expect(asrSelect).toHaveValue('whisper-base');
+  // ⚠️ 当前值挂在触发器的 `data-value` 上（原生口径的值，不是 Radix 的哨兵）。
+  await expect(asrSelect).toHaveAttribute('data-value', 'whisper-base');
 
   await page.screenshot({
     path: testInfo.outputPath('capability-defaults.png'),
