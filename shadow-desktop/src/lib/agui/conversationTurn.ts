@@ -34,6 +34,15 @@ export interface ConversationTurnRequest {
   conversationId: string;
   /** 这一轮的用户内容（文本 ＋ 内联附件）。 */
   content: AguiContentPart[];
+  /**
+   * **前面几轮**带过的图 ⇒ ⇒ 这一轮要再带一次的那些 part。
+   *
+   * ⚠️ **为什么**（2026-12-17 这一刀 · 桌面端那一半）：大脑那边的**对话史只有
+   * 文字** ⇒ ⇒ 用户上一轮发的那张图**不在下一轮的上下文里** ⇒ ⇒ 模型看不见它
+   * ⇒ ⇒ 「图发出去了、对话里却没有」⇒ ⇒ **失败长得像成功**。
+   * ⇒ ⇒ 字节在资料库 ⇒ ⇒ 大脑只记引用 ⇒ ⇒ **得由客户端再带一次**。
+   */
+  carriedMedia?: AguiContentPart[];
   /** 这台设备会干的工具（AG-UI 的扁平形状）。 */
   tools?: AguiTool[];
 }
@@ -74,7 +83,14 @@ export async function runAguiTurn(
       ? { maxContinuations: opts.maxContinuations }
       : {}),
   });
-  const messages: AguiMessage[] = [{ role: 'user', content: request.content }];
+  // ⚠️ **这一轮的内容 ＝ 本轮的 ＋ 前面几轮带过的图**（与移动端逐字同口径）：
+  //   大脑的会话史只留文字 ⇒ ⇒ 上一轮那张图不在下一轮的上下文里 ⇒ ⇒ 模型看不见
+  //   它 ⇒ ⇒ 「图发出去了、对话里却没有」⇒ ⇒ 失败长得像成功。
+  const content: AguiContentPart[] = [
+    ...request.content,
+    ...(request.carriedMedia ?? []),
+  ];
+  const messages: AguiMessage[] = [{ role: 'user', content }];
   let text = '';
   let firstDeltaAt: number | null = null;
   for await (const ev of driver.streamTurn(

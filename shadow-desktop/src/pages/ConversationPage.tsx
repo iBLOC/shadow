@@ -5,6 +5,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { composeSystemPrompt, encephalonClient } from '../lib/encephalonClient';
 import { AguiClient } from '../lib/agui/client';
 import { runAguiTurn } from '../lib/agui/conversationTurn';
+import { collectCarriedMedia, priorImageArtifactIds } from '../lib/agui/carriedMedia';
 import type { AguiContentPart } from '../lib/agui/types';
 import type { ActionPayload } from '@a2ui/web_core';
 import {
@@ -826,6 +827,29 @@ export function ConversationPage() {
     try {
       const conversation = conversations.find(c => c.id === convLocalId);
       let conversationId = conversation?.sessionId;
+      // ⚠️ **前面几轮带过的图 ⇒ ⇒ 这一轮要再带一次**（2026-12-17 这一刀 · 桌面端那一半）。
+      // ⚠️ 为什么：大脑那边的**对话史只有文字** ⇒ ⇒ 上一轮那张图**不在下一轮的上下文里**
+      //   ⇒ ⇒ 模型看不见它 ⇒ ⇒ 「图发出去了、对话里却没有」⇒ ⇒ 失败长得像成功。
+      // ⚠️ 字节在**资料库**（发出去那一刻就归档了）⇒ ⇒ 大脑只记引用、不记字节 ⇒ ⇒
+      //   这一格按 artifactId **取回字节**再带上 ⇒ ⇒ 与移动端那一格逐字同尺。
+      const carriedMedia = await collectCarriedMedia({
+        artifactIds: priorImageArtifactIds(
+          conversation?.messages ?? [],
+          message.id,
+        ),
+        // ⚠️ 这一轮自己刚带的那几张**不许带两遍**。
+        excludeArtifactIds: message.artifactIds ?? [],
+        fetchBytes: async (id) => {
+          try {
+            const content = await documentsClient.download(id);
+            return { bytes: content.bytes, mime: content.mime };
+          } catch (err) {
+            // ⚠️ 取不回来 ⇒ ⇒ 跳过那一张，**不许把这一轮打死**（但要留一笔痕）。
+            console.warn('carried media fetch failed', id, err);
+            return null;
+          }
+        },
+      });
       let lastError: Error | null = null;
       // ⚠️ **流式气泡的 id 提到循环外** ⇒ ⇒ 「被停止」那一格要能找到它
       // ⇒ ⇒ 把半截回复**标出来**（不许让它看起来像一条完整的回复）。
@@ -893,6 +917,8 @@ export function ConversationPage() {
                     ...message.content,
                   ]
                 : message.content,
+              // ⚠️ **前面几轮那几张图 ⇒ ⇒ 这一轮一起带**（客户端再带一次）。
+              carriedMedia,
               // **这台设备能跑的工具**告诉模型 —— 大脑透传给 LLM，
               // 模型才知道 `set_theme` 要吃一个 `color`。
               tools: toAguiTools(desktopClientTools),
