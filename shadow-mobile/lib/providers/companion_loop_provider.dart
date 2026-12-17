@@ -507,8 +507,14 @@ final companionLoopProvider =
         // ⇒ ⇒ 朗读**（手机同时放声音和收声音 ⇒ ⇒ 没有回声消除 ⇒ ⇒ 这一格是
         // ⇒ ⇒ 唯一的防线）⇒ ⇒ 不等 ⇒ ⇒ 下一轮会把 agent 的话当成用户的话。
         awaitPlayback: () async {
-          final ttsDeadline = DateTime.now().add(const Duration(seconds: 30));
-          while (await ref.read(ttsEngineProvider).isSpeaking() &&
+          // ⚠️ **等的是「这一轮真的结束了」** —— 不是「原生此刻在不在播」。
+          // ⇒ ⇒ 「还在合成」那一段（原生还没出声）也算「没结束」⇒ ⇒ 麦克风
+          // 不会提前开 ⇒ ⇒ 不会录进 agent 自己的朗读 ⇒ ⇒ 用户的话被吞掉。
+          //
+          // ⚠️ **与桌面端同形** —— 桌面端 `ttsService.isBusy()`
+          // ⇒ ⇒ 两端同一契约。
+          final ttsDeadline = DateTime.now().add(const Duration(seconds: 60));
+          while (ref.read(ttsEngineProvider).isBusy &&
               DateTime.now().isBefore(ttsDeadline)) {
             await Future<void>.delayed(const Duration(milliseconds: 150));
           }
@@ -521,16 +527,21 @@ final companionLoopProvider =
           if (!result.ok) return false;
           final text = result.text ?? '';
           if (text.isEmpty) return false;
-          ref.read(chatProvider.notifier).generateResponse(text);
-          // ⚠️ **等这一轮走完** —— 回复没走完就开麦 ⇒ ⇒ 麦克风会录到**自己的朗读**
-          // ⇒ ⇒ 用户说的话被吞掉 ⇒ ⇒ **失败长得像成功**。
-          final startDeadline = DateTime.now().add(const Duration(seconds: 8));
-          while (!ref.read(chatProvider).isLoading &&
-              DateTime.now().isBefore(startDeadline)) {
-            await Future<void>.delayed(const Duration(milliseconds: 80));
-          }
+          // ⚠️ **等这一轮真的走完（含朗读）** ⇒ ⇒ 等的是「它自己这一轮」⇒ ⇒
+          // 不是「全局有没有人在忙」⇒ ⇒ 不会等错、不会提前开麦。
+          //
+          // ⚠️ **为什么必须 await** —— 以前是「发起 + 轮询 isLoading」⇒ ⇒ 那个
+          // 轮询在 `closeTurn`（= isLoading 变假）那一刻就放行 ⇒ ⇒ 而朗读的
+          // **合成**恰恰从那一刻才开始 ⇒ ⇒ 麦克风提前开 ⇒ ⇒ 要么录进 agent
+          // 自己的朗读，要么 `startAudioRecording` 里的 `_ttsEngine.stop()` 把
+          // **它自己刚发出去的那一轮**掐掉（epoch 作废在途合成）⇒ ⇒
+          // 「回复有字没声」（失败长得像成功）。
+          await ref.read(chatProvider.notifier).generateResponse(text);
+          // ⚠️ **兜底**：万一这一轮被排进了队列（`generateResponse` 早退了）⇒ ⇒
+          // ⇒ 等它真的跑完（上限照旧 180 秒）⇒ ⇒ 别在它还在跑的时候开麦。
           final endDeadline = DateTime.now().add(const Duration(seconds: 180));
-          while (ref.read(chatProvider).isLoading &&
+          while ((ref.read(chatProvider).isLoading ||
+                  ref.read(chatProvider).turn.queue.isNotEmpty) &&
               DateTime.now().isBefore(endDeadline)) {
             await Future<void>.delayed(const Duration(milliseconds: 150));
           }

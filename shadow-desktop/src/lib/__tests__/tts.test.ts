@@ -219,6 +219,7 @@ describe('ttsService — Web Speech fallback', () => {
     await expect(ttsService.speak('hello')).resolves.toEqual({
       spoke: false,
       skippedMuted: false,
+      interrupted: false,
     });
   });
 
@@ -256,7 +257,7 @@ describe('ttsService — 设备静音 ⇒ 不烧 TTS 算力', () => {
     // ⚠️ **零请求**才是这一刀的目的（省 TTS 算力）—— 不是「少放一次」。
     expect(mockSpeech).not.toHaveBeenCalled();
     expect(mockSpeechSynthesis.speak).not.toHaveBeenCalled();
-    expect(result).toEqual({ spoke: false, skippedMuted: true });
+    expect(result).toEqual({ spoke: false, skippedMuted: true, interrupted: false });
   });
 
   it('「查不到」⇒ **照常合成**（宁可多烧一次，也绝不静默吞掉声音）', async () => {

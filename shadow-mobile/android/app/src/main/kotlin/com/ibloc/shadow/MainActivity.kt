@@ -581,8 +581,19 @@ class MainActivity : FlutterActivity() {
                 "speak" -> {
                     val text = call.argument<String>("text") ?: ""
                     val lang = call.argument<String>("lang") ?: "zh-CN"
-                    ttsManager?.speak(text, lang)
-                    result.success(true)
+                    // ⚠️ **在轮末才 resolve** —— 「这一轮结束了没有」是**两端同一
+                    // 契约**（桌面端 `ttsService.speak()` 等到轮末才返回）⇒ ⇒
+                    // 原生在播完／被打断时才回话 ⇒ ⇒ Dart 侧才判得出「播到一半
+                    // 被用户语音输入掐断了」⇒ ⇒ 「被打断」那一格报得出来。
+                    var settled = false
+                    val settle: (Boolean) -> Unit = { ok ->
+                        if (!settled) {
+                            settled = true
+                            result.success(ok)
+                        }
+                    }
+                    val manager = ttsManager
+                    if (manager == null) settle(false) else manager.speak(text, lang, settle)
                 }
                 "playAudio" -> {
                     // ⚠️ **端脑合成回来的音频** —— 真播（MediaPlayer 在 TtsManager 里）。
@@ -595,7 +606,24 @@ class MainActivity : FlutterActivity() {
                         AppLog.e("ShadowTts", "playAudio: base64 decode failed: $e")
                         ByteArray(0)
                     }
-                    result.success(ttsManager?.playAudioBytes(bytes) ?: false)
+                    // ⚠️ **同 [speak]** —— 在轮末才 resolve（播完 true ／ 被打断或
+                    // 出错 false）⇒ ⇒ Dart 侧那一格才判得出「被掐断」。
+                    var settled = false
+                    val settle: (Boolean) -> Unit = { ok ->
+                        if (!settled) {
+                            settled = true
+                            result.success(ok)
+                        }
+                    }
+                    val manager = ttsManager
+                    if (manager == null) {
+                        settle(false)
+                    } else {
+                        val started = manager.playAudioBytes(bytes, settle)
+                        // ⚠️ **没起来 ⇒ ⇒ 自己了结**（原生不会回调）⇒ ⇒ 别让
+                        // Dart 那边永远等在「轮末」上。
+                        if (!started) settle(false)
+                    }
                 }
                 "stop" -> {
                     ttsManager?.stop()

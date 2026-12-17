@@ -363,6 +363,7 @@
     "speak": "Read aloud",
     "stopSpeaking": "Stop speaking",
     "speakSkippedMuted": "Device is muted — read-aloud skipped",
+    "speakInterrupted": "Read-aloud interrupted (you started speaking)",
     "speakAnyway": "Read aloud anyway",
     "speakDowngraded": "The configured speech model cannot run on this device; using the system voice: {{reason}}"
   },
