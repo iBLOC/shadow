@@ -29,7 +29,7 @@ export function App() {
           <SideNavHeading
             heading="Shadow"
             superheading="iBLOC"
-            subheading="端脑已连接"
+            subheading="大脑已连接"
           />
         }
         footer={
