@@ -95,18 +95,21 @@ async function download(url) {
 async function main() {
   if (!existsSync(MANIFEST)) {
     console.error('FAIL —— 读不到 ' + MANIFEST);
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
   const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8'));
   const all = manifest.models || [];
   if (!all.length) {
     console.error('FAIL —— 清单里一个权重都没有 ⇒ ⇒ 判不了');
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
   const models = ONLY.length ? all.filter((m) => ONLY.includes(m.id)) : all;
   if (!models.length) {
     console.error('FAIL —— 点名的权重在清单里一个都没有（' + ONLY.join('、') + '）⇒ ⇒ 判不了');
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
   const archives = new Map();
   let failed = 0;
@@ -160,12 +163,20 @@ async function main() {
   console.log('');
   if (failed) {
     console.error('FAIL —— ' + failed + '/' + models.length + ' 个权重没就位');
-    process.exit(2);
+    // ⚠️ **不许在这里 `process.exit(2)`** —— 网络失败时 undici 的 socket 可能
+    //    正处在「closing」态 ⇒ ⇒ Windows 上 `process.exit()` 会撞 libuv 的
+    //    `UV_HANDLE_CLOSING` 断言 ⇒ ⇒ 退出码变成 3221226505（**不是**约定的 2）
+    //    ⇒ ⇒ 调用方（release-desktop.mjs／release.yml）只认「退出码 2」这一条
+    //    ⇒ ⇒ **失败长得像别的东西** ⇒ ⇒ 改成设 exitCode 并让事件循环自然退出
+    //    （socket 自己会收干净）⇒ ⇒ 退出码就是约定的 2。
+    process.exitCode = 2;
+    return;
   }
   console.log('OK —— ' + models.length + ' 个权重就位且 sha256 全部通过（' + OUT_ROOT + '）');
+  process.exitCode = 0;
 }
 
 main().catch((e) => {
   console.error('FAIL —— ' + (e && e.stack ? e.stack : e));
-  process.exit(2);
+  process.exitCode = 2;
 });

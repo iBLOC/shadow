@@ -848,20 +848,23 @@ jobs:
         working-directory: shadow/shadow-mobile
         run: flutter pub get
 
-      # ⚠️ **内置权重（声纹）必须进 APK 的 assets**（2026-11-25）——
+      # ⚠️ **内置权重（声纹 ＋ VAD）必须进 APK 的 assets**（2026-11-25／2026-12-17）——
       #   APK 的 assets 是**压缩包里的条目**，neuron（.so）读不到 ⇒ ⇒
       #   Kotlin 启动时把 assets/models/campplus.onnx 拷到 filesDir/models
       #   ⇒ ⇒ 大脑把那个目录指给 neuron（NEURON_MODELS_DIR）⇒ ⇒ 零配置。
-      # ⚠️ **权重不入库**（28 MB 二进制）⇒ ⇒ 出包前必须先拉并校验 sha256
+      # ⚠️ **VAD 那份必须保路径** —— neuron 找的是
+      #   <模型根>/vad/silero-vad/silero_vad.onnx ⇒ ⇒ 清单里的 file 字段
+      #   写成 models/vad/silero-vad/silero_vad.onnx（闸 check-apk-vad 判形状）。
+      # ⚠️ **权重不入库**（二进制）⇒ ⇒ 出包前必须先拉并校验 sha256
       #   ⇒ ⇒ 拉不到／校验不过 ⇒ ⇒ **不构建**（宁可没有包，不发一个没权重的包）。
       - name: Fetch the bundled weights into the APK assets
         shell: bash
         run: |
           set -euo pipefail
           node shadow/scripts/fetch-bundled-models.mjs \
-            --only campplus \
+            --only campplus,vad-silero \
             --out shadow/shadow-mobile/android/app/src/main/assets
-          ls -l shadow/shadow-mobile/android/app/src/main/assets/models/
+          ls -lR shadow/shadow-mobile/android/app/src/main/assets/models/
 
       - name: Build APK
         working-directory: shadow/shadow-mobile
@@ -909,6 +912,27 @@ jobs:
           set -e
           if [ "$code" = "2" ]; then
             echo "::warning::声纹那一格判不了（读不了这个 APK）—— 绝不当成绿"
+            exit 0
+          fi
+          exit "$code"
+
+      # ⚠️⚠️ **第五道产物闸：发出去的包里**到底有没有**VAD 那条腿**** —— 2026-12-17 补齐。
+      #   声纹那道闸判的是**声纹** ⇒ ⇒ 「包里带了声纹」**不等于**「包里带了 VAD」
+      #   （两个族各带各的权重）⇒ ⇒ 必须**单独判**。
+      #   这一道判四格：① 权重在包里 ＋ sha256 与清单逐字一致 ② 路径形状对不对
+      #   （neuron 找 <模型根>/vad/<家族 id>/<图>）③ 腿在 .so 里（真判别符是
+      #   "no sherpa VAD onnx graph in"，**不是** "silero_vad.onnx" 那个假判据）
+      #   ④ Kotlin 点名了**而且保路径**（摊平 ⇒ neuron 找不到 ⇒ 失败长得像成功）。
+      #   ⚠️ 退出码 2 =「判不了」⇒ ⇒ 显式说判不了，不许当成绿。
+      - name: Verify the shipped APK carries the VAD leg
+        shell: bash
+        run: |
+          set +e
+          node shadow/scripts/check-apk-vad.mjs --apk shadow/shadow-mobile/build/app/outputs/flutter-apk/app-release.apk
+          code=$?
+          set -e
+          if [ "$code" = "2" ]; then
+            echo "::warning::VAD 那一格判不了（读不了这个 APK）—— 绝不当成绿"
             exit 0
           fi
           exit "$code"
