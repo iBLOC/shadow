@@ -68,6 +68,15 @@ export function judgeWiring(sources) {
   const conf = sources.conf || '';
   const avatarManifest = sources.avatarManifest || '';
   const fetcher = sources.fetcher || '';
+  // ⚠️ **桌宠那一组** —— 透明背景的桌面宠物（窗体 + 那一面 + 权限）。
+  const petRust = sources.petRust || '';
+  const petTs = sources.petTs || '';
+  const mainTs = sources.mainTs || '';
+  const capPet = sources.capPet || '';
+  const tauriConf = sources.tauriConf || '';
+  const widgetTs = sources.widgetTs || '';
+  const layoutTs = sources.layoutTs || '';
+  const hookTs = sources.hookTs || '';
 
   // ⚠️ **实现形状在两层里** —— 命令层是薄壳，核心层才有实现 ⇒ ⇒ 两层合起来读。
   const rustAll = rust + '\n' + rustCore;
@@ -150,10 +159,18 @@ export function judgeWiring(sources) {
     ts.includes('putImageData'),
     '帧没有用 putImageData 画到 canvas 上（规格 §3.3 钉的形状）',
   );
+  // ⚠️ **画帧现在在那个接缝里** —— 面板／常驻块／桌宠都**订阅**那个
+  //    共用泵（一个渲染器 ⇒ 一处拉帧、多块画布）⇒ ⇒ 判据拆成两格：
+  //    订阅方（组件）＋ 真的画的那一处（接缝）。
   check(
-    '❹ 画帧的函数真的被调用了（不是「拿到帧就算数」）',
-    comp.includes('drawAvatarFrame('),
-    '组件没有调用画帧函数 ⇒ ⇒ 拿到的帧不会出现在画面上',
+    '❹ 组件**订阅**了帧（不是「拿到帧就算数」）',
+    comp.includes('drawAvatarFrame(') || comp.includes('useAvatarFrames('),
+    '组件没有订阅帧（useAvatarFrames）⇒ ⇒ 拿到的帧不会出现在画面上',
+  );
+  check(
+    '❹ **画帧函数**真的被调用了（接缝里那一处）',
+    hookTs.includes('drawAvatarFrame('),
+    '接缝里没有调用画帧函数（drawAvatarFrame）⇒ ⇒ 拿到的帧不会出现在画面上',
   );
 
   // ❺ **2D 脸兜底**（规格 §6）—— 数字人起不来 ⇒ ⇒ 退回那张脸 ＋ 说真实原因。
@@ -242,6 +259,111 @@ export function judgeWiring(sources) {
     );
   }
 
+  // ❽ **桌宠形态** —— 数字人在桌面端的形态是**透明背景的桌面宠物**。
+  //
+  // ⚠️ **三格** —— ❶ 窗体是**独立的小窗**（透明/无边框/置顶/不进任务栏）
+  //    ❷ 前端**有那一面**（且那一面的底色是透明的）
+  //    ❸ 帧**带 alpha**（走二进制 ⇒ ⇒ 像素自带透明 ⇒ ⇒ 不许宿主侧抠色）
+  //
+  // ⚠️ **为什么抠色是错的** —— 抠色会把形象身上与背景同色的地方一起打穿
+  //    ⇒ ⇒ alpha 必须**来自渲染侧**（离屏相机清屏色 alpha=0）。
+  check(
+    '❽ 桌宠是**独立的窗**（不是聊天界面里的一块）',
+    /"label"\s*:\s*"pet"/.test(tauriConf) && petRust.includes('PET_LABEL'),
+    'tauri.conf.json 里没有声明 label=pet 的独立窗 ⇒ ⇒ 桌宠那个形态根本不存在',
+  );
+  // ⚠️ **窗属性在**配置**里**（tauri.conf.json 的 app.windows[label=pet]）
+  //    ⇒ ⇒ 判定也读配置 —— 不许只看 Rust 那一侧。
+  const petWindowBits = [
+    [/"transparent"\s*:\s*true/, '透明'],
+    [/"decorations"\s*:\s*false/, '无边框'],
+    [/"alwaysOnTop"\s*:\s*true/, '置顶'],
+    [/"skipTaskbar"\s*:\s*true/, '不进任务栏'],
+  ];
+  for (const [re, what] of petWindowBits) {
+    check(
+      '❽ 桌宠窗口**' + what + '**',
+      re.test(tauriConf),
+      'tauri.conf.json 的桌宠窗缺「' + what + '」⇒ ⇒ 那不是桌宠，是一块浮在桌面上的方块',
+    );
+  }
+  // ⚠️ **只查代码行** —— 文档里**提到**那个 API 不算「用了它」。
+  const petRustCode = petRust
+    .split('\n')
+    .filter((l) => !l.trim().startsWith('//'))
+    .join('\n');
+  check(
+    '❽ 桌宠窗**不许运行时建**（配置声明 ⇒ 与主窗同一条创建路径）',
+    !/WebviewWindowBuilder\s*::\s*new/.test(petRustCode),
+    'pet_window.rs 又在运行时建窗了 ⇒ ⇒ 真机读数：窗建出来了、webview 停在 about:blank、命令线程不返回 ⇒ ⇒ 而托盘事件跑在主线程上 ⇒ ⇒ 会把整个应用冻住',
+  );
+  check(
+    '❽ 切陪伴形态只做**显隐**（不重建窗）',
+    petRust.includes('show()') && petRust.includes('hide()'),
+    'pet_window.rs 里没有显隐 ⇒ ⇒ 每次切形态都在重建 webview ⇒ ⇒ 走到那条不通的路上',
+  );
+  check(
+    '❽ 托盘能**切陪伴形态**',
+    libRs.includes('"pet"') &&
+      (libRs.includes('pet_window::enter_pet_mode') ||
+        libRs.includes('pet_window::toggle_pet')),
+    'lib.rs 的托盘菜单里没有桌宠那一项 ⇒ ⇒ 用户没法切陪伴形态',
+  );
+  check(
+    '❽ 陪伴形态**两态互斥**（应用内 ⇄ 桌面上）',
+    petRust.includes('enter_app_mode') && petRust.includes('enter_pet_mode'),
+    'pet_window.rs 里没有那两个切态函数 ⇒ ⇒ 两个形态会同时在场（两只形象）',
+  );
+  check(
+    '❽ **主窗口一关 ⇒ ⇒ 形象变成桌宠**',
+    libRs.includes('pet_window::enter_pet_mode') &&
+      libRs.includes('CloseRequested'),
+    'lib.rs 没有在主窗口关闭时切到桌宠态 ⇒ ⇒ 「关掉应用变成透明桌宠」不成立',
+  );
+  check(
+    '❽ **回应用内那态**会把桌宠收掉（两态互斥）',
+    petRust.includes('close_pet') && petRust.includes('enter_app_mode'),
+    '进应用内那态时没收掉桌宠 ⇒ ⇒ 两个形态同时在场',
+  );
+  check(
+    '❽ 应用里**常驻**那一份形象',
+    layoutTs.includes('CompanionWidget') && widgetTs.includes('companion-canvas'),
+    'Layout 里没挂常驻那一块 ⇒ ⇒ 应用开着时看不到形象（只能点开面板才见）',
+  );
+  check(
+    '❽ 前端**分流**出桌宠那一面',
+    mainTs.includes('isPetWindow') && mainTs.includes('PetSurface'),
+    'src/main.tsx 没有按窗口身份分流 ⇒ ⇒ 桌宠窗口会画出整个主界面',
+  );
+  check(
+    '❽ 桌宠那一面**底色透明**（否则是一块矩形色块）',
+    /background:\s*['"]?transparent/.test(petTs),
+    'PetSurface 没有把底色设成透明 ⇒ ⇒ 桌宠是一块盖在桌面上的矩形',
+  );
+  check(
+    '❽ 桌宠**能被拖走**',
+    petTs.includes('startDragging'),
+    'PetSurface 没有 startDragging ⇒ ⇒ 桌宠钉死在屏幕角落，挪不动',
+  );
+  check(
+    '❽ 帧走**二进制**（JSON 扛不住连续取帧）',
+    rust.includes('ipc::Response') &&
+      rust.includes('encode_frame') &&
+      ts.includes('ArrayBuffer') &&
+      ts.includes('FRAME_HEADER_BYTES'),
+    '帧没有走二进制 ⇒ ⇒ 每帧几 MB 的 JSON 文本 ⇒ ⇒ 桌宠会卡',
+  );
+  check(
+    '❽ **不许宿主侧抠色**（alpha 必须来自渲染侧）',
+    !/key_?[Cc]olor|chroma[Kk]ey/.test(ts + petTs + rustCore),
+    '前端/核心层出现了抠色逻辑 ⇒ ⇒ 形象身上与背景同色的地方会被打穿',
+  );
+  check(
+    '❽ 桌宠窗口**有拖动权限**（capability 单独给它一份）',
+    capPet.includes('core:window:allow-start-dragging') && capPet.includes('"pet"'),
+    'capabilities/pet.json 里没有 start-dragging 权限 ⇒ ⇒ 桌宠拖不动',
+  );
+
   return { errors, checks };
 }
 
@@ -261,13 +383,17 @@ function fixture() {
     cargo:
       'mirage-embed = { path = "../../../../../mirage/crates/mirage-embed", features = ["vrm"] }\n' +
       'mirage-render = { path = "../../../../../mirage/crates/mirage-render", features = ["vrm"] }',
-    rust: 'use super::mirage_avatar_core::{Avatar, AvatarError, AvatarPose};\n',
+    rust:
+      'use super::mirage_avatar_core::{Avatar, AvatarError, AvatarPose};\n' +
+      'tauri::ipc::Response::new(encode_frame(&frame))\n',
     rustCore:
       'use mirage_embed::Mirage;\nVrmShot::FullBody\nSHADOW_MIRAGE_VRM\ndir.join("models").join("anna.vrm")\n',
     probe: '#[path = "../../src-tauri/src/mirage_avatar_core.rs"]\nmod core;\n',
-    libRs: COMMANDS.map((c) => 'mirage_avatar::' + c + ',').join('\n'),
-    ts: COMMANDS.join(' ') + '\nputImageData\n',
-    comp: 'drawAvatarFrame(canvas, frame)\nAvatarFace\nmirage-reason\n',
+    libRs:
+      COMMANDS.map((c) => 'mirage_avatar::' + c + ',').join('\n') +
+      '\npet_window::enter_pet_mode\npet_window::enter_app_mode\n"pet"\nCloseRequested\n',
+    ts: COMMANDS.join(' ') + '\nputImageData\nArrayBuffer\nFRAME_HEADER_BYTES\n',
+    comp: 'useAvatarFrames(canvasRef, ready)\nAvatarFace\nmirage-reason\n',
     zh: i18n,
     en: i18n,
     conf: JSON.stringify({
@@ -288,6 +414,31 @@ function fixture() {
     }),
     fetcher:
       "const MANIFESTS = [join(HERE, 'neuron-bundled-models.json'), join(HERE, 'avatar-bundled-assets.json')];",
+    petRust:
+      'pub const PET_LABEL: &str = "pet";\n' +
+      'pub fn open_pet\npub fn close_pet\n' +
+      'w.show();\nw.hide();\n' +
+      'pub fn enter_app_mode\npub fn enter_pet_mode\nclose_pet(app)\n',
+    tauriConf:
+      '{\n' +
+      '  "app": {\n' +
+      '    "windows": [\n' +
+      '      { "label": "main" },\n' +
+      '      { "label": "pet", "transparent": true, "decorations": false, "alwaysOnTop": true, "skipTaskbar": true, "visible": false }\n' +
+      '    ]\n' +
+      '  }\n' +
+      '}\n',
+    petTs:
+      "style.textContent = 'html, body, #root { background: transparent !important; }';\n" +
+      'await getCurrentWindow().startDragging();\n',
+    mainTs: 'isPetWindow()\n<PetSurface />\n',
+    widgetTs: 'data-testid="companion-canvas"\n',
+    layoutTs: '<CompanionWidget />\n',
+    hookTs: 'drawAvatarFrame(canvasRef.current, frame)\n',
+    capPet: JSON.stringify({
+      windows: ['pet'],
+      permissions: ['core:window:allow-start-dragging'],
+    }),
   };
 }
 
@@ -324,8 +475,26 @@ function selfTest() {
     return v.errors.filter((e) => e.includes('前端调得到')).length === 5;
   });
   add('画帧函数没被调用 ⇒ ⇒ 红', () => {
-    const v = with_({ comp: good.comp.replace('drawAvatarFrame(', 'void 0; (') });
+    const v = with_({ hookTs: good.hookTs.replace('drawAvatarFrame(', 'void 0; (') });
     return v.errors.some((e) => e.includes('画帧函数'));
+  });
+  add('又用运行时建窗 ⇒ ⇒ 红（那条路真机不通）', () => {
+    const v = with_({
+      petRust:
+        good.petRust +
+        'WebviewWindowBuilder::new(app, PET_LABEL, WebviewUrl::App("index.html".into()))\n',
+    });
+    return v.errors.some((e) => e.includes('不许运行时建'));
+  });
+  add('切形态不显隐 ⇒ ⇒ 红', () => {
+    const v = with_({
+      petRust: good.petRust.replace('w.show();', '').replace('w.hide();', ''),
+    });
+    return v.errors.some((e) => e.includes('显隐'));
+  });
+  add('组件没订阅帧 ⇒ ⇒ 红', () => {
+    const v = with_({ comp: good.comp.replace('useAvatarFrames(', 'void 0; (') });
+    return v.errors.some((e) => e.includes('订阅帧'));
   });
   add('取景不是全身 ⇒ ⇒ 红（驱骨要看得见）', () => {
     const v = with_({ rustCore: good.rustCore.replace('VrmShot::FullBody', 'VrmShot::Head') });
@@ -362,6 +531,57 @@ function selfTest() {
     return v.errors.some((e) => e.includes('真正用的那份文件'));
   });
 
+  add('桌宠窗不透明 ⇒ ⇒ 红', () => {
+    const v = with_({ tauriConf: good.tauriConf.replace('"transparent": true', '"transparent": false') });
+    return v.errors.some((e) => e.includes('透明'));
+  });
+  add('桌宠窗有边框 ⇒ ⇒ 红', () => {
+    const v = with_({ tauriConf: good.tauriConf.replace('"decorations": false', '"decorations": true') });
+    return v.errors.some((e) => e.includes('无边框'));
+  });
+  add('桌宠不置顶 ⇒ ⇒ 红', () => {
+    const v = with_({ tauriConf: good.tauriConf.replace('"alwaysOnTop": true', '"alwaysOnTop": false') });
+    return v.errors.some((e) => e.includes('置顶'));
+  });
+  add('桌宠进任务栏 ⇒ ⇒ 红', () => {
+    const v = with_({ tauriConf: good.tauriConf.replace('"skipTaskbar": true', '"skipTaskbar": false') });
+    return v.errors.some((e) => e.includes('不进任务栏'));
+  });
+  add('托盘没有桌宠那一项 ⇒ ⇒ 红', () => {
+    const v = with_({ libRs: good.libRs.replace('"pet"', '') });
+    return v.errors.some((e) => e.includes('陪伴形态'));
+  });
+  add('主窗口关了不切桌宠 ⇒ ⇒ 红', () => {
+    const v = with_({ libRs: good.libRs.replace('pet_window::enter_pet_mode', '') });
+    return v.errors.some((e) => e.includes('主窗口一关'));
+  });
+  add('应用里没有常驻那一份 ⇒ ⇒ 红', () => {
+    const v = with_({ layoutTs: '' });
+    return v.errors.some((e) => e.includes('常驻'));
+  });
+  add('桌宠那一面底色不透明 ⇒ ⇒ 红', () => {
+    const v = with_({ petTs: good.petTs.replace('background: transparent', 'background: #222') });
+    return v.errors.some((e) => e.includes('底色透明'));
+  });
+  add('桌宠拖不动 ⇒ ⇒ 红', () => {
+    const v = with_({ petTs: good.petTs.replace('startDragging', 'noop') });
+    return v.errors.some((e) => e.includes('拖走'));
+  });
+  add('帧走回 JSON ⇒ ⇒ 红', () => {
+    const v = with_({ ts: good.ts.replace('ArrayBuffer', 'number[]') });
+    return v.errors.some((e) => e.includes('二进制'));
+  });
+  add('宿主侧抠色 ⇒ ⇒ 红', () => {
+    const v = with_({ ts: good.ts + '\nconst keyColor = 0x2b2c2f;\n' });
+    return v.errors.some((e) => e.includes('抠色'));
+  });
+  add('桌宠没有拖动权限 ⇒ ⇒ 红', () => {
+    const v = with_({
+      capPet: JSON.stringify({ windows: ['pet'], permissions: [] }),
+    });
+    return v.errors.some((e) => e.includes('拖动权限'));
+  });
+
   let failed = 0;
   for (const c of cases) {
     let ok = false;
@@ -394,6 +614,14 @@ const FILES = {
   conf: 'shadow-desktop/src-tauri/tauri.conf.json',
   avatarManifest: 'scripts/avatar-bundled-assets.json',
   fetcher: 'scripts/fetch-bundled-models.mjs',
+  petRust: 'shadow-desktop/src-tauri/src/pet_window.rs',
+  petTs: 'shadow-desktop/src/components/pet/PetSurface.tsx',
+  mainTs: 'shadow-desktop/src/main.tsx',
+  capPet: 'shadow-desktop/src-tauri/capabilities/pet.json',
+  tauriConf: 'shadow-desktop/src-tauri/tauri.conf.json',
+  widgetTs: 'shadow-desktop/src/components/pet/CompanionWidget.tsx',
+  layoutTs: 'shadow-desktop/src/components/Layout.tsx',
+  hookTs: 'shadow-desktop/src/lib/useAvatarFrames.ts',
 };
 
 const missing = Object.values(FILES).filter((f) => !existsSync(join(ROOT, f)));

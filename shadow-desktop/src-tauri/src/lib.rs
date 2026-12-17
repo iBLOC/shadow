@@ -34,6 +34,8 @@ mod mirage_avatar_core;
 mod model_store;
 mod opencode_manager;
 mod preview_window;
+/// **桌宠窗口** —— 透明背景的桌面宠物（独立的、无边框的、置顶的小窗）。
+mod pet_window;
 mod provider_manager;
 mod recording;
 mod result_manager;
@@ -144,9 +146,12 @@ struct WorkflowState {
 fn setup_tray<R: Runtime>(app: &tauri::App<R>) -> Result<(), Box<dyn std::error::Error>> {
     let show_i = MenuItem::with_id(app, "show", "显示窗口 / Show", true, None::<&str>)?;
     let hide_i = MenuItem::with_id(app, "hide", "隐藏窗口 / Hide", true, None::<&str>)?;
+    // ⚠️ **桌宠那一项** —— 数字人在桌面端的形态是**透明背景的桌面宠物**
+    //    ⇒ ⇒ 它得**能被收起来**（否则用户没法把它请下屏幕）。
+    let pet_i = MenuItem::with_id(app, "pet", "桌宠 / Pet", true, None::<&str>)?;
     let quit_i = MenuItem::with_id(app, "quit", "退出 / Quit", true, None::<&str>)?;
 
-    let menu = Menu::with_items(app, &[&show_i, &hide_i, &quit_i])?;
+    let menu = Menu::with_items(app, &[&show_i, &hide_i, &pet_i, &quit_i])?;
 
     // ⚠️ 托盘图标必须与窗口 / 任务栏 / exe / 安装包用**同一份**图标 ⇒ ⇒ 这里取
     // 编译期就嵌进二进制的 `default_window_icon`（Windows 上 = `icons/icon.ico`
@@ -175,14 +180,22 @@ fn setup_tray<R: Runtime>(app: &tauri::App<R>) -> Result<(), Box<dyn std::error:
     let _tray = tray
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.set_focus();
-                }
+                // ⚠️ **进「应用内」那态** —— 主窗口出来，桌宠（如果在场）收掉。
+                pet_window::enter_app_mode(app);
             }
             "hide" => {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.hide();
+                // ⚠️ **进「桌面上」那态** —— 主窗口收起来，形象变成透明桌宠。
+                if let Err(e) = pet_window::enter_pet_mode(app) {
+                    tracing::error!("切到桌宠态失败：{e}");
+                }
+            }
+            "pet" => {
+                // ⚠️ **切陪伴形态** —— 现在是桌宠 ⇒ ⇒ 回应用；否则 ⇒ ⇒ 上桌宠。
+                //    出错也要**说出来**（不许静默失败）。
+                if pet_window::pet_visible(app) {
+                    pet_window::enter_app_mode(app);
+                } else if let Err(e) = pet_window::enter_pet_mode(app) {
+                    tracing::error!("切到桌宠态失败：{e}");
                 }
             }
             "quit" => {
@@ -461,6 +474,10 @@ pub fn run() {
                 tracing::error!("Failed to setup tray: {}", e);
             }
 
+            // ⚠️ **启动时是「应用内」那态** —— 陪伴形态是两态互斥：
+            //    主窗口开着 ⇒ ⇒ 形象在**应用里** ⇒ ⇒ **不开桌宠窗**。
+            //    （桌宠是**主窗口关掉之后**才顶上来的那一只。）
+
             // Low-level keyboard hook for global shortcuts + Bluetooth
             // remote buttons (Windows). Runs after the AppHandle exists
             // so the hook thread can emit gk-trigger / gk-capture.
@@ -469,10 +486,16 @@ pub fn run() {
             let main_window = app.get_webview_window("main");
             if let Some(window) = main_window {
                 let window_clone = window.clone();
+                let companion_handle = app.handle().clone();
                 window.on_window_event(move |event| {
                     if let WindowEvent::CloseRequested { api, .. } = event {
                         api.prevent_close();
                         let _ = window_clone.hide();
+                        // ⚠️ **陪伴形态（两态互斥）** —— 主窗口一关 ⇒ ⇒ 形象
+                        //    变成**桌面上那只透明桌宠**（应用窗口不再在场）。
+                        if let Err(e) = pet_window::enter_pet_mode(&companion_handle) {
+                            tracing::error!("切到桌宠态失败：{e}");
+                        }
                     }
                 });
             }
@@ -536,6 +559,12 @@ pub fn run() {
             mirage_avatar::mirage_avatar_set_pose,
             mirage_avatar::mirage_avatar_play_motion,
             mirage_avatar::mirage_avatar_reset,
+            // ── 桌宠（透明背景的桌面宠物）────────────────────────────
+            // ⚠️ **窗体在 Rust 那一侧**（透明/无边框/置顶/不进任务栏）
+            //    ⇒ ⇒ 前端只管画那一块画布。
+            pet_window::pet_window_open,
+            pet_window::pet_window_close,
+            pet_window::pet_window_toggle,
             // ── 局域网大脑共享（第 1 刀）───────────────────────────────
             lan_shared_pair_begin,
             lan_shared_pair_claims,
@@ -741,21 +770,17 @@ fn restart_app(app: tauri::AppHandle) {
     app.restart();
 }
 
+/// 把主窗口叫回来 —— **进「应用内」那态**（桌宠同时收掉，两态互斥）。
 #[tauri::command]
 fn show_window(app: tauri::AppHandle) -> Result<(), String> {
-    if let Some(window) = app.get_webview_window("main") {
-        window.show().map_err(|e| e.to_string())?;
-        window.set_focus().map_err(|e| e.to_string())?;
-    }
+    pet_window::enter_app_mode(&app);
     Ok(())
 }
 
+/// 把主窗口收起来 —— **进「桌面上」那态**（形象变成透明桌宠）。
 #[tauri::command]
 fn hide_window(app: tauri::AppHandle) -> Result<(), String> {
-    if let Some(window) = app.get_webview_window("main") {
-        window.hide().map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    pet_window::enter_pet_mode(&app).map_err(|e| e.to_string())
 }
 /// Tauri command: dry-run a JDM graph against an input snapshot
 /// without going through the hot path. The JDM editor page

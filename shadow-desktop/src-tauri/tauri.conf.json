@@ -24,6 +24,23 @@
         "decorations": true,
         "visible": true,
         "focus": true
+      },
+      {
+        "label": "pet",
+        "title": "Shadow 桌宠 / Pet",
+        "url": "index.html",
+        "width": 270,
+        "height": 480,
+        "center": false,
+        "resizable": false,
+        "fullscreen": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false,
+        "visible": false,
+        "focus": false
       }
     ],
     "security": {

@@ -23,16 +23,19 @@ use mirage_embed::Mirage;
 use mirage_render::{BevyRenderer, VrmShot};
 use serde::{Deserialize, Serialize};
 
-/// 帧的宽（**小窗档**）。
+/// 帧的宽。
 ///
-/// ⚠️ **为什么是 180×320** —— 帧要**逐帧**过 IPC（§3.3 的口径）
-///    ⇒ ⇒ RGBA8 180×320 ＝ 57 600 **像素** ＝ **230 400 字节／帧**（探针实测 230 400）
-///    ⇒ ⇒ 走 JSON（`number[]`）时每帧约 0.9 MB 文本 ⇒ ⇒ 10 fps 约 **8.8 MB/s**
-///    ⇒ ⇒ 小窗档可接受；**全屏档**（1080p25 ＝ **207 MB/s** 原始）**必须**换零拷贝帧
-///    ⇒ ⇒ 那一条是**欠着的**（不是这一刀的）。
-pub const FRAME_WIDTH: u32 = 180;
-/// 帧的高（**小窗档**）。
-pub const FRAME_HEIGHT: u32 = 320;
+/// ⚠️ **为什么是 360×640** —— 桌宠是**贴在桌面上**的形象（透明背景的桌面宠物）
+///    ⇒ ⇒ 形象要**经得起放大看** ⇒ ⇒ 180×320 在 2x 屏上就是一张糊的。
+///    ⇒ ⇒ 360×640 ＝ 230 400 **像素** ＝ **921 600 字节／帧**。
+///
+/// ⚠️ **为什么带宽不是问题** —— 帧**走二进制**（不是 JSON）
+///    ⇒ ⇒ 921 600 字节／帧 ＋ 12 fps ≈ **11 MB/s**（进程内 IPC）
+///    ⇒ ⇒ 走 JSON（`number[]`）的话每帧约 **3.7 MB 文本** ⇒ ⇒ 44 MB/s
+///    ⇒ ⇒ 那才是扛不住的那个。
+pub const FRAME_WIDTH: u32 = 360;
+/// 帧的高。
+pub const FRAME_HEIGHT: u32 = 640;
 
 /// 数字人**此刻**的状态 —— 界面照它说。
 #[derive(Debug, Clone, Serialize)]
@@ -56,6 +59,48 @@ pub struct AvatarFrame {
     pub width: u32,
     pub height: u32,
     pub rgba: Vec<u8>,
+}
+
+/// 帧的**线格式** —— 前端照这个解析（`src/lib/mirageAvatar.ts` 里有一份同样的表）。
+///
+/// | 偏移 | 长度 | 含义 |
+/// |------|------|------|
+/// | 0    | 1    | 状态：0 = 正常，1 = 失败 |
+/// | 1    | 4    | 宽（u32，小端） |
+/// | 5    | 4    | 高（u32，小端） |
+/// | 9    | 4    | 原因文字的字节数（u32，小端；0 = 没有） |
+/// | 13   | n    | 原因文字（UTF-8）—— 只有失败时才有 |
+/// | 13+n | w*h*4 | RGBA8 像素（第 0 行是图像的**上**）—— 只有正常时才有 |
+///
+/// ⚠️ **为什么宽高跟着帧走** —— 桌宠是**连续取帧**的 ⇒ ⇒ 前端不能
+///    「先问一次状态、再拿帧」（两次调用之间尺寸可能已经变了）
+///    ⇒ ⇒ 尺寸必须**同帧**对齐。
+///
+/// ⚠️ **为什么失败走同一条通道** —— 失败必须**说得出为什么**
+///    ⇒ ⇒ 头部带一段 UTF-8 原文（渲染侧的真实原因），不是一句「加载失败」。
+pub const FRAME_HEADER_BYTES: usize = 13;
+
+/// 把一帧编码成线格式。
+pub fn encode_frame(frame: &AvatarFrame) -> Vec<u8> {
+    let mut out = Vec::with_capacity(FRAME_HEADER_BYTES + frame.rgba.len());
+    out.push(0);
+    out.extend_from_slice(&frame.width.to_le_bytes());
+    out.extend_from_slice(&frame.height.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&frame.rgba);
+    out
+}
+
+/// 把一次失败编码成线格式 —— **没有像素**，只有真实原因。
+pub fn encode_error(message: &str) -> Vec<u8> {
+    let bytes = message.as_bytes();
+    let mut out = Vec::with_capacity(FRAME_HEADER_BYTES + bytes.len());
+    out.push(1);
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
+    out.extend_from_slice(bytes);
+    out
 }
 
 /// 一次驱骨 —— 骨名 ＋ 欧拉角（度，XYZ 序）。
@@ -325,6 +370,47 @@ mod tests {
         let rot = track.keys[1].rot;
         assert!(rot.z > 0.57 && rot.z < 0.58, "z 分量是 {rot:?}");
         assert!(rot.w > 0.81 && rot.w < 0.83, "w 分量是 {rot:?}");
+    }
+
+    #[test]
+    fn the_frame_wire_format_carries_its_own_size() {
+        let frame = AvatarFrame {
+            width: 2,
+            height: 1,
+            rgba: vec![1, 2, 3, 4, 5, 6, 7, 8],
+        };
+        let bytes = encode_frame(&frame);
+        assert_eq!(bytes.len(), FRAME_HEADER_BYTES + 8);
+        assert_eq!(bytes[0], 0, "状态字节必须是 0（正常）");
+        assert_eq!(
+            u32::from_le_bytes([bytes[1], bytes[2], bytes[3], bytes[4]]),
+            2,
+            "宽必须跟着帧走（前端不许另问一次）"
+        );
+        assert_eq!(
+            u32::from_le_bytes([bytes[5], bytes[6], bytes[7], bytes[8]]),
+            1,
+            "高必须跟着帧走"
+        );
+        assert_eq!(
+            &bytes[FRAME_HEADER_BYTES..],
+            &frame.rgba[..],
+            "像素原样跟在头部后面"
+        );
+    }
+
+    #[test]
+    fn a_failed_frame_carries_the_real_reason() {
+        let bytes = encode_error("GPU 起不来");
+        assert_eq!(bytes[0], 1, "状态字节必须是 1（失败）");
+        let len =
+            u32::from_le_bytes([bytes[9], bytes[10], bytes[11], bytes[12]]) as usize;
+        assert_eq!(
+            String::from_utf8(bytes[FRAME_HEADER_BYTES..FRAME_HEADER_BYTES + len].to_vec())
+                .expect("原因必须是 UTF-8"),
+            "GPU 起不来",
+            "失败必须带真实原因"
+        );
     }
 
     #[test]

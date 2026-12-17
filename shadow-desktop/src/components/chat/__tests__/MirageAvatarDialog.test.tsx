@@ -46,6 +46,13 @@ vi.mock('../../../lib/mirageAvatar', () => ({
     avatar.drawn.push(frame);
     return true;
   },
+  // ⚠️ **帧泵** —— 面板改成订阅那个共用泵了 ⇒ ⇒ 替身要**立刻喂一帧**
+  //    （测试不等真实计时器）。
+  subscribeFrames: (listener: (frame: unknown) => void) => {
+    avatar.calls.push('subscribe');
+    if (avatar.frame) listener(avatar.frame);
+    return () => {};
+  },
 }));
 
 // ⚠️ **模态框原语在 jsdom 里不出内容** —— 这一族钉的是数字人那一格

@@ -1,10 +1,10 @@
-import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { desktopNav } from '../../navigation/nav.g';
 import { cn } from '../../lib/utils';
 import { AvatarFace } from '../brand/AvatarFace';
 import { MirageAvatarDialog } from './MirageAvatarDialog';
+import { useAvatarPanelStore } from '../../stores/avatarPanelStore';
 
 /**
  * 对话形态切换器。
@@ -20,7 +20,11 @@ export function ConversationModeSwitcher() {
   const location = useLocation();
   const modes = desktopNav.conversationModes;
   // 数字人（mirage）—— 2026-12-16 接线：点那张脸就开。
-  const [avatarOpen, setAvatarOpen] = useState(false);
+  //
+  // ⚠️ **状态在外面** —— 应用里**常驻**那一块也要能开**同一个**面板
+  //    ⇒ ⇒ 局部 state 只能自己开自己那份 ⇒ ⇒ 用 store。
+  const avatarOpen = useAvatarPanelStore((s) => s.open);
+  const setAvatarOpen = useAvatarPanelStore((s) => s.setOpen);
 
   // ⚠️ 形态只有一种时**切换器本身**不显示（桌面端目前是「对话 / 语音」）
   // ⇒ ⇒ 但**这一条栏**还在（它现在是「影」的那张脸的窝）
