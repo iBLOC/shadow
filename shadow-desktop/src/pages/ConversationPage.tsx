@@ -1298,7 +1298,11 @@ export function ConversationPage() {
   return (
     <div className="flex h-[calc(100vh-3rem)] overflow-hidden rounded-lg border border-border bg-card">
       {/* Sidebar */}
-      <aside className="flex w-[280px] flex-shrink-0 flex-col border-r border-border bg-card">
+      {/* ⚠️ **宽度与主导航侧栏对齐**（2026-12-17 宽度那一刀）—— 此前是
+          `w-[280px]` ⇒ ⇒ 比主导航侧栏（Layout.tsx 的 `w-[260px]`）宽 20px
+          ⇒ ⇒ 左边两列宽度不一致（实测：侧栏 260px vs 本列 280px）
+          ⇒ ⇒ 那 280px 是 ee529464 带进来的，从没跟侧栏对齐过 ⇒ ⇒ 现在对齐。 */}
+      <aside className="flex w-[260px] flex-shrink-0 flex-col border-r border-border bg-card">
         <div className="flex items-center justify-between border-b border-border p-4">
           <div className="flex items-center gap-1">
             <h3 className="text-sm font-semibold text-foreground">
