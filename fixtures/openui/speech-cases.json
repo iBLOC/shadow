@@ -1,0 +1,100 @@
+{
+  "comment": "OpenUI 朗读口径的**跨端契约** —— 桌面端 TS 与移动端 Dart 两份实现**逐字同款**的期望值。",
+  "caveat": [
+    "⚠️ 这份是「两端该念出同一句话」的**期望值** ⇒ ⇒ 两端各断言它 ⇒ ⇒ 哪一端漂了，那一端当场红。",
+    "⚠️ text 为 null ⇒ ⇒ 期望「**没有可念的人话**」⇒ ⇒ 那时**绝不回落成念源码**（那正是这个缺陷本身）。",
+    "⚠️ 用例覆盖每一档词表、两种语种、缺字段、未知组件、不是程序、官方消息协议 ⇒ ⇒ 少一条 ⇒ ⇒ 那一格就没人钉了。"
+  ],
+  "cases": [
+    {
+      "id": "A-task-zh",
+      "program": "root = TaskCard(\"写完发布说明\", \"截止时间：明天上午\", \"in_progress\", \"high\")",
+      "text": "写完发布说明。截止时间：明天上午。状态：进行中。优先级：高。",
+      "locale": "zh-CN"
+    },
+    {
+      "id": "B-task-en",
+      "program": "root = TaskCard(\"Ship the release\", \"cut the tag\", \"in_progress\", \"high\")",
+      "text": "Ship the release. cut the tag. Status: in progress. Priority: high.",
+      "locale": "en-US"
+    },
+    {
+      "id": "C-task-title-only",
+      "program": "root = TaskCard(\"Only title\")",
+      "text": "Only title.",
+      "locale": "en-US"
+    },
+    {
+      "id": "D-task-pending-low",
+      "program": "root = TaskCard(\"写周报\", null, \"pending\", \"low\")",
+      "text": "写周报。状态：待办。优先级：低。",
+      "locale": "zh-CN"
+    },
+    {
+      "id": "E-agent-zh",
+      "program": "root = AgentStatusIndicator(\"前额叶\", \"thinking\", \"正在整理这一轮\")",
+      "text": "前额叶。正在整理这一轮。状态：思考中。",
+      "locale": "zh-CN"
+    },
+    {
+      "id": "F-agent-en",
+      "program": "root = AgentStatusIndicator(\"prefrontal\", \"thinking\", \"整理这一轮\")",
+      "text": "prefrontal. 整理这一轮. Status: thinking.",
+      "locale": "en-US"
+    },
+    {
+      "id": "G-task-completed-high",
+      "program": "root = TaskCard(\"上线发布说明\", \"已经写完\", \"completed\", \"high\")",
+      "text": "上线发布说明。已经写完。状态：已完成。优先级：高。",
+      "locale": "zh-CN"
+    },
+    {
+      "id": "H-task-cancelled",
+      "program": "root = TaskCard(\"砍掉那条需求\", null, \"cancelled\", \"medium\")",
+      "text": "砍掉那条需求。状态：已取消。优先级：中。",
+      "locale": "zh-CN"
+    },
+    {
+      "id": "I-task-overdue",
+      "program": "root = TaskCard(\"补交测试报告\", null, \"overdue\", \"low\")",
+      "text": "补交测试报告。状态：已逾期。优先级：低。",
+      "locale": "zh-CN"
+    },
+    {
+      "id": "J-agent-executed",
+      "program": "root = AgentStatusIndicator(\"temporal\", \"executing\", \"正在合成语音\")",
+      "text": "temporal. 正在合成语音. Status: executing.",
+      "locale": "en-US"
+    },
+    {
+      "id": "K-agent-error",
+      "program": "root = AgentStatusIndicator(\"大脑\", \"error\", \"合成失败\")",
+      "text": "大脑。合成失败。状态：出错。",
+      "locale": "zh-CN"
+    },
+    {
+      "id": "L-unknown-component",
+      "program": "root = NotAComponent(\"x\")",
+      "text": null,
+      "locale": null
+    },
+    {
+      "id": "L2-task-empty-text",
+      "program": "root = TaskCard(\"\", \"\", \"pending\", \"low\")",
+      "text": null,
+      "locale": null
+    },
+    {
+      "id": "M-not-a-program",
+      "program": "好的，我来帮你。",
+      "text": null,
+      "locale": null
+    },
+    {
+      "id": "N-official-message-protocol",
+      "program": "]]>openui:content\nroot = TaskCard(\"写周报\", null, \"pending\", \"low\")",
+      "text": "写周报。状态：待办。优先级：低。",
+      "locale": "zh-CN"
+    }
+  ]
+}

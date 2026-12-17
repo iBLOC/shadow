@@ -39,7 +39,18 @@ export function pickVoiceLocale(text: string, uiLanguage?: string | null): strin
   return localeForLanguage(lang);
 }
 
-export function MessageSpeakButton({ text }: { text: string }) {
+export function MessageSpeakButton({
+  text,
+  lang: langOverride,
+}: {
+  text: string;
+  /**
+   * **语种覆盖**（可选）—— OpenUI 程序那条路上语种**已经判好了**
+   * （嘴和词必须同一档 ⇒ ⇒ 否则是「胡话」）⇒ ⇒ 那一档由外面给。
+   * 不给 ⇒ ⇒ 照旧按**内容**判（界面语言只兜底）。
+   */
+  lang?: string;
+}) {
   const { t, i18n } = useTranslation();
   const [speaking, setSpeaking] = useState(false);
   const [skippedMuted, setSkippedMuted] = useState(false);
@@ -70,7 +81,7 @@ export function MessageSpeakButton({ text }: { text: string }) {
     try {
       // ⚠️ lang 只影响 Web Speech 兜底腿的音色选择 ⇒ ⇒ 按**内容**判语种
       // （界面语言只兜底）⇒ ⇒ 中文界面里的英文答复不会被中文嗓子念。
-      const lang = pickVoiceLocale(text, i18n.language);
+      const lang = langOverride ?? pickVoiceLocale(text, i18n.language);
       const result = await ttsService.speak(text, { lang });
       // ⚠️ **静音跳过要看得见**（见文件头注释）—— 跳过不是失败，但也
       // 不许静默。
@@ -100,7 +111,7 @@ export function MessageSpeakButton({ text }: { text: string }) {
     setSpeaking(true);
     setDowngradedReason(null);
     try {
-      const lang = pickVoiceLocale(text, i18n.language);
+      const lang = langOverride ?? pickVoiceLocale(text, i18n.language);
       // ⚠️ **force** ⇒ ⇒ 用户既然点了，就别替他省这一次算力。
       await ttsService.speak(text, { lang, force: true });
       if (mounted.current) setSkippedMuted(false);

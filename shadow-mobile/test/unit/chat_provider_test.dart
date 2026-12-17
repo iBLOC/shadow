@@ -569,6 +569,61 @@ void main() {
     });
   });
 
+
+  group('ChatNotifier OpenUI 朗读口径', () {
+    late MockTtsEngine mockTts;
+    late MockEncephalonClient mockClient;
+    late ProviderContainer container;
+
+    setUp(() {
+      mockTts = MockTtsEngine();
+      mockClient = MockEncephalonClient();
+      container = makeContainer(mockTts, mockClient);
+    });
+
+    test('自动朗读：OpenUI 程序 ⇒ ⇒ 念「人话」，**不念源码**（缺陷真身，2026-12-17）',
+        () async {
+      mockClient.mockResponse =
+          'root = TaskCard("写完发布说明", "截止时间：明天上午", "in_progress", "high")';
+
+      await container.read(chatProvider.notifier).generateResponse('测试');
+
+      expect(mockTts.speakCalled, isTrue);
+      expect(
+        mockTts.lastText,
+        equals('写完发布说明。截止时间：明天上午。状态：进行中。优先级：高。'),
+      );
+      // ⚠️ **绝不念源码** ⇒ ⇒ 那段程序一个字都不许进 TTS。
+      expect(mockTts.lastText, isNot(contains('root =')));
+      expect(mockTts.lastText, isNot(contains('TaskCard(')));
+    });
+
+    test('手动朗读：**同一条口径**（自动与手动不许两套话）', () async {
+      await container.read(chatProvider.notifier).speakText(
+        'root = TaskCard("写周报", null, "pending", "low")',
+      );
+
+      expect(mockTts.lastText, equals('写周报。状态：待办。优先级：低。'));
+      expect(mockTts.lastText, isNot(contains('root =')));
+    });
+
+    test('普通回复 ⇒ ⇒ 原样念（普通对话**一个字都不受影响**）', () async {
+      await container
+          .read(chatProvider.notifier)
+          .speakText('这是一条测试回复');
+
+      expect(mockTts.lastText, equals('这是一条测试回复'));
+    });
+
+    test('程序但没有可念的人话 ⇒ ⇒ **不出声**（绝不回落成念源码）', () async {
+      await container
+          .read(chatProvider.notifier)
+          .speakText('root = NotAComponent("x")');
+
+      expect(mockTts.speakCalled, isFalse);
+    });
+  });
+
   group('ChatNotifier playVoiceMessage', () {
     late MockTtsEngine mockTts;
     late MockEncephalonClient mockClient;

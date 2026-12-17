@@ -28,6 +28,7 @@ import '../services/capabilities/capability.dart';
 import '../services/capabilities/capability_declaration.dart';
 import '../services/capabilities/sensitive_packages.dart';
 import '../services/openui/openui_program.dart';
+import '../services/openui/openui_speech.dart';
 import '../utils/chat_quote.dart';
 import 'capability_policy_provider.dart';
 import 'a2ui_provider.dart';
@@ -1575,16 +1576,25 @@ class ChatNotifier extends StateNotifier<ChatState> {
         // 一次）⇒ ⇒ 设备静音时跳过（省 TTS 算力）是**尊重用户意图**，
         // 不是故障 ⇒ ⇒ 不弹横幅（每轮弹一次 ⇒ ⇒ 变成噪音）⇒ ⇒ 手动朗读／
         // 试听那两条路才报出去。
-        final speakResult = await _ttsEngine.speak(
-          response,
-          lobe: state.activeConversationAgent,
-          reportSkip: false,
-        );
+        // ⚠️ **OpenUI 程序 ⇒ ⇒ 念「人话」，不念源码**（缺陷真身，2026-12-17）——
+        // 以前这里念的是 `response`（那段程序源码）⇒ ⇒ 念出来是「root 等于
+        // TaskCard …」那种胡话 ⇒ ⇒ 现在从程序里派生人话。
+        //
+        // ⚠️ **程序但没有可念的人话 ⇒ ⇒ 不出声** ⇒ ⇒ **绝不回落成念源码**。
+        final say = _speechFor(response);
+        final speakResult = say.speakable
+            ? await _ttsEngine.speak(
+                say.text,
+                lang: say.locale,
+                lobe: state.activeConversationAgent,
+                reportSkip: false,
+              )
+            : null;
         // ⚠️ **但「回复处」要看得见**（用户 2026-11-16 原话：「回复的时候给
         // 个开关提示如果用户执意要打开也可以打开」）⇒ ⇒ 就地在那条气泡旁
         // 标一行「已跳过朗读」＋ 一个「仍要朗读」开关 ⇒ ⇒ 不弹全局横幅
         // （那会打断阅读）⇒ ⇒ 跳过不吞死：他点一下就能听。
-        if (speakResult.skipped) {
+        if (speakResult != null && speakResult.skipped) {
           _markLastAssistantTtsSkipped(speakResult.reason);
         }
       }
@@ -2294,16 +2304,44 @@ class ChatNotifier extends StateNotifier<ChatState> {
   ///
   /// [force] **用户点「仍要朗读」** ⇒ ⇒ 绕过安静判定（他执意要听 ⇒ ⇒ 替
   /// 他省算力就是替他做主）。
+  ///
+  /// ⚠️ **OpenUI 程序 ⇒ ⇒ 念「人话」，不念源码**（与自动朗读**同一条口径**）
+  /// ⇒ ⇒ 「自动朗读念源码、手动朗读念人话」那种两套话不会发生。
   Future<void> speakText(String text, {bool force = false}) async {
     if (text.isEmpty) return;
+    final say = _speechFor(text);
+    // ⚠️ **程序但没有可念的人话 ⇒ ⇒ 不出声** ⇒ ⇒ **绝不回落成念源码**
+    // （那正是这个缺陷本身：用户点了朗读，念出来却是代码）。
+    if (!say.speakable) return;
     final result = await _ttsEngine.speak(
-      text,
+      say.text,
+      lang: say.locale,
       lobe: state.activeConversationAgent,
       force: force,
     );
     if (result.skipped) {
       _markLastAssistantTtsSkipped(result.reason);
     }
+  }
+
+  /// **这一段回复 ⇒ 要念的话**（+ 念它用哪个语种）。
+  ///
+  /// ⚠️ **OpenUI 程序 ⇒ ⇒ 念「人话」，不念源码**（缺陷真身，2026-12-17）：
+  /// 自动朗读与手动朗读**都走这一条** ⇒ ⇒ 两端**同一口径**
+  /// （桌面端那份在 lib/openui/speech.ts ⇒ ⇒ 跨端契约由
+  /// fixtures/openui/speech-cases.json 钉着）。
+  ///
+  /// ⚠️ **普通回复 ⇒ ⇒ 原样念**（普通对话**一个字都不受影响**）。
+  ({String text, String locale, bool speakable}) _speechFor(String raw) {
+    final reply = speakableReply(raw);
+    if (reply == null) {
+      return (text: '', locale: 'zh-CN', speakable: false);
+    }
+    return (
+      text: reply.text,
+      locale: reply.locale ?? 'zh-CN',
+      speakable: reply.text.trim().isNotEmpty,
+    );
   }
 
   /// **把「这条回复被跳过了朗读」标到气泡上** ⇒ ⇒ 用户看得见「为什么没
