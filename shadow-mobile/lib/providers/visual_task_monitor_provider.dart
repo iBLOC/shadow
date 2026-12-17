@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/encephalon/encephalon_client.dart';
 import '../services/video_frame_collector.dart';
-import '../services/visual_snapshot_pusher.dart';
 import '../services/visual_task_frame_pump.dart';
 import 'conversation_mode_provider.dart';
 import 'encephalon_provider.dart';
@@ -86,7 +85,7 @@ final visualTaskMonitorProvider = Provider<VisualTaskMonitor>((ref) {
     },
     // ⚠️ **取帧** —— 复用快照那一档**同一份**实现（相机没初始化 ⇒ ⇒ 抛
     // ⇒ ⇒ 泵把它记成失败，不静默）。
-    grabFrame: () => grabFrameBytesFrom(collector.controller),
+    grabFrame: collector.grabFrameBytes,
     // ⚠️ **推帧** —— **只递 task id**（投递地址不泄漏成契约）。
     pushFrame: client.pushVisualTaskFrame,
     openCamera: () async {
@@ -104,23 +103,18 @@ final visualTaskMonitorProvider = Provider<VisualTaskMonitor>((ref) {
           }
           return CameraOpenOutcome.success(displaced: displaced);
         case VideoCollectorOpenStatus.permissionDenied:
-          return const CameraOpenOutcome.failure(
-            'camera permission denied（要引导去设置）',
-          );
         case VideoCollectorOpenStatus.noCamera:
-          return const CameraOpenOutcome.failure(
-            'this device has no usable camera',
-          );
         case VideoCollectorOpenStatus.noRequestedLens:
-          return const CameraOpenOutcome.failure(
-            'this device has no rear camera（监控要后摄）',
-          );
         case VideoCollectorOpenStatus.cameraBusy:
-          return const CameraOpenOutcome.failure(
-            'camera is held by another holder',
-          );
         case VideoCollectorOpenStatus.failed:
-          return const CameraOpenOutcome.failure('camera open failed');
+          // ⚠️ **人话只有一份**（`videoCollectorOpenFailureText`）⇒ ⇒
+          // 监控那一格与视觉问答那一格**说同一句话** ⇒ ⇒ 不会漂。
+          return CameraOpenOutcome.failure(
+            videoCollectorOpenFailureText(
+              status,
+              lensHint: '（监控要后摄）',
+            ),
+          );
       }
     },
     releaseCamera: () async {

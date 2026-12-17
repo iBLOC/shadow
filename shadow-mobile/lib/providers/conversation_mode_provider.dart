@@ -434,7 +434,7 @@ final conversationModeProvider =
       final encephalonClient = ref.watch(encephalonClientProvider);
       final collector = ref.watch(videoCollectorProvider);
       final pusher = VisualSnapshotPusher(
-        grabFrame: () => grabFrameBytesFrom(collector.controller),
+        grabFrame: collector.grabFrameBytes,
         post: encephalonClient.pushVisualSnapshot,
       );
       ref.onDispose(() => pusher.dispose());

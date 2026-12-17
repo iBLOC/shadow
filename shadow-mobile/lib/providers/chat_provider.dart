@@ -28,8 +28,10 @@ import '../services/capabilities/capability.dart';
 import '../services/capabilities/capability_declaration.dart';
 import '../services/capabilities/sensitive_packages.dart';
 import '../services/openui/openui_program.dart';
+import '../services/visual_snapshot_capture.dart';
 import '../utils/chat_quote.dart';
 import 'capability_policy_provider.dart';
+import 'conversation_mode_provider.dart';
 import 'a2ui_provider.dart';
 import 'encephalon_provider.dart';
 import 'shadow_name_provider.dart';
@@ -2568,6 +2570,26 @@ final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
     // 主题色 / 明暗走的是**用户的外观偏好** provider，和设置页改的
     // 是同一份 ⇒ 模型让手机换主题，换完设置页里也是同一个值。
     clientTools: buildMobileClientTools(
+      // ⚠️ **「大脑问这台设备要一帧」那一半**（2026-12-17 这一刀）——
+      // 相机开一下 → 拍**一**帧 → 推进大脑的槽 ⇒ ⇒ 续轮里大脑就有画面了。
+      //
+      // ⚠️ **失败不许长得像成功**：拍不到 ⇒ ⇒ 工具**抛** ⇒ ⇒ 大脑那边
+      // 「error 在场 ⇒ 状态就是 failed」⇒ ⇒ 原因原样冒给用户。
+      captureVisualSnapshot: () async {
+        final VisualSnapshotCapture capture = buildVisualSnapshotCapture(
+          collector: ref.read(videoCollectorProvider),
+          pushSnapshot:
+              ref.read(encephalonClientProvider).pushVisualSnapshot,
+        );
+        final VisualSnapshotCaptureResult result =
+            await capture.captureAndPush();
+        return <String, dynamic>{
+          'ok': result.ok,
+          if (result.error != null) 'error': result.error,
+          if (result.cameraId != null) 'camera_id': result.cameraId,
+          if (result.bytes != null) 'bytes': result.bytes,
+        };
+      },
       setAccentColor: (color) =>
           ref.read(themeAppearanceProvider.notifier).setAccentColor(color),
       setDarkMode: (dark) async => ref

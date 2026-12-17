@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:permission_handler/permission_handler.dart';
@@ -23,6 +26,14 @@ enum CameraHolder {
 
   /// 视觉监控（后摄）。
   monitor,
+
+  /// **视觉一次性问答**（后摄）—— 大脑问设备要一帧的那一次（2026-12-17）。
+  ///
+  /// ⚠️ **为什么单独一档**：它是**一次性的**（拍一帧就还）⇒ ⇒ 不能跟
+  /// 「聊天自视」那一档混（那一档是**常驻**的）⇒ ⇒ 混了 ⇒ ⇒ 用户开着
+  /// 自视时按需取帧会把**他的自视**顶掉 ⇒ ⇒ 界面看着没变、镜头已经转了
+  /// ⇒ ⇒ 失败长得像成功。
+  visualQa,
 }
 
 /// **相机占位账本**（纯记账 ⇒ ⇒ **不碰相机** ⇒ ⇒ 单测里能造）。
@@ -64,6 +75,32 @@ class CameraLease {
   }
 }
 
+/// **这一档开不起来时的**人话**（2026-12-17 这一刀）——
+///
+/// ⚠️ **为什么住在采集器这一层**：它才有那个枚举 ⇒ ⇒ 「权限被拒」与
+/// 「没摄像头」与「没那颗镜头」与「被别人占着」**各有各的一档真话**
+/// ⇒ ⇒ 一处实现 ⇒ ⇒ 监控那一格与视觉问答那一格**说同一句话**
+/// ⇒ ⇒ 不会两处各写各的、慢慢漂成两种口径。
+String videoCollectorOpenFailureText(
+  VideoCollectorOpenStatus status, {
+  String lensHint = '',
+}) {
+  switch (status) {
+    case VideoCollectorOpenStatus.permissionDenied:
+      return 'camera permission denied（要引导去设置）';
+    case VideoCollectorOpenStatus.noCamera:
+      return 'this device has no usable camera';
+    case VideoCollectorOpenStatus.noRequestedLens:
+      return 'this device has no rear camera$lensHint';
+    case VideoCollectorOpenStatus.cameraBusy:
+      return 'camera is held by another holder';
+    case VideoCollectorOpenStatus.failed:
+      return 'camera open failed';
+    case VideoCollectorOpenStatus.ok:
+      return 'camera open failed';
+  }
+}
+
 enum VideoCollectorOpenStatus {
   ok,
   /// 相机权限被拒 ⇒ ⇒ **要引导去设置**（重试没用）。
@@ -99,6 +136,19 @@ class VideoFrameCollector {
   /// **相机占位账本**（谁占着／谁被顶掉了）⇒ ⇒ **纯逻辑**，不碰相机。
   final CameraLease _lease = CameraLease();
   final List<VideoFrame> _frames = [];
+
+  /// **取帧队列的尾巴**（2026-12-17 这一刀）—— 同一颗相机上**同时只允许
+  /// 一个**取帧者。
+  ///
+  /// ⚠️ **为什么**：相机插件的 `takePicture()` 是**独占**的 ⇒ ⇒ 两个取帧者
+  /// （推帧器 1 Hz ＋ VAD 采集 1 Hz ＋ 按需取帧）撞在一起 ⇒ ⇒ 后到那个抛
+  /// `CameraException` ⇒ ⇒ **失败长得像成功**（帧没到，用户只看到大脑说
+  /// 「还没有帧」，看不到「相机被自己人挤掉了」）。
+  ///
+  /// ⚠️ **为什么是「队列」而不是「标志位」**：标志位只能**拒绝**后来的那一个
+  /// ⇒ ⇒ 那一帧就**丢了** ⇒ ⇒ 队列让后来的那一个**等前一个拍完** ⇒ ⇒
+  /// 两边都拿到帧。
+  Future<void> _grabTail = Future<void>.value();
 
   bool get isInitialized => _isInitialized;
   bool get isCapturing => _isCapturing;
@@ -292,6 +342,37 @@ class VideoFrameCollector {
     return status == VideoCollectorOpenStatus.ok;
   }
 
+  /// **串行取一帧**（2026-12-17 这一刀）—— 同一颗相机上**同时只允许一个**
+  /// 取帧者。
+  ///
+  /// ⚠️ **失败要出声**：相机没初始化 ⇒ ⇒ **抛**（不是返空帧）⇒ ⇒ 调用方
+  /// 把它记成失败 ⇒ ⇒ 不静默。
+  Future<String> grabFramePath() {
+    final Completer<String> completer = Completer<String>();
+    _grabTail = _grabTail.then((_) async {
+      try {
+        final CameraController? controller = _controller;
+        if (controller == null || !controller.value.isInitialized) {
+          throw StateError('camera not initialized');
+        }
+        final file = await controller.takePicture();
+        completer.complete(file.path);
+      } catch (e, s) {
+        completer.completeError(e, s);
+      }
+    });
+    return completer.future;
+  }
+
+  /// **取一帧的字节**（推帧器／按需取帧用）。
+  ///
+  /// ⚠️ **为什么读成字节而不是给路径**：大脑要的是**字节** ⇒ ⇒ base64
+  /// ⇒ ⇒ 那个文件对大脑**没有用**。
+  Future<Uint8List> grabFrameBytes() async {
+    final String path = await grabFramePath();
+    return File(path).readAsBytes();
+  }
+
   Future<void> startCapturing() async {
     if (!_isInitialized || _isCapturing) return;
 
@@ -308,8 +389,11 @@ class VideoFrameCollector {
     if (!_isCapturing || _controller == null) return;
 
     try {
-      final file = await _controller!.takePicture();
-      _frames.add(VideoFrame(path: file.path, timestamp: DateTime.now()));
+      // ⚠️ **走串行那一条**（2026-12-17 这一刀）—— 这一格与推帧器、
+      // 按需取帧**共用一颗相机** ⇒ ⇒ `takePicture()` 是**独占**的 ⇒ ⇒
+      // 两个取帧者撞车 ⇒ ⇒ 后到那个抛异常 ⇒ ⇒ **失败长得像成功**。
+      final String path = await grabFramePath();
+      _frames.add(VideoFrame(path: path, timestamp: DateTime.now()));
     } catch (e) {
       // ⚠️ **失败要出声**（2026-11-18 这一刀）：以前这里是**空的 catch**
       // ⇒ ⇒ 「抓帧失败」与「抓帧成功但画面是黑的」**长得一模一样**

@@ -1,9 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
-
-import 'package:camera/camera.dart';
 
 /// **把摄像头最新一帧推进大脑**（2026-11-18 这一刀）。
 ///
@@ -114,18 +111,11 @@ class VisualSnapshotPusher {
   }
 }
 
-/// 从 [CameraController] 取一帧**字节**。
+/// ⚠️ **取帧那一半住在采集器上**（2026-12-17 这一刀）—— 以前这里是
+/// 一个自由函数 [`grabFrameBytesFrom`] ⇒ ⇒ 谁都能自己去 `takePicture()`
+/// ⇒ ⇒ 同一颗相机上**两个取帧者**撞车 ⇒ ⇒ 后到那个抛 `CameraException`
+/// ⇒ ⇒ **失败长得像成功**（帧没到，用户只看到大脑说「还没有帧」）。
 ///
-/// ⚠️ **为什么不是「文件路径」**：相机插件的 `takePicture()` 给的是**文件**
-/// ⇒ ⇒ 那个文件对大脑**没有用**（大脑要的是**字节** ⇒ ⇒ base64）⇒ ⇒
-/// 这一步把文件**读成字节**。
-///
-/// ⚠️ **相机没初始化 ⇒ ⇒ 抛**（不是返空帧）⇒ ⇒ 推帧器会记下失败
-/// ⇒ ⇒ 不静默。
-Future<Uint8List> grabFrameBytesFrom(CameraController? controller) async {
-  if (controller == null || !controller.value.isInitialized) {
-    throw StateError('camera not initialized');
-  }
-  final file = await controller.takePicture();
-  return File(file.path).readAsBytes();
-}
+/// ⇒ ⇒ 现在**只有一个**入口（`VideoFrameCollector.grabFrameBytes`）
+/// ⇒ ⇒ 它**串行**（一个拍完下一个才拍）⇒ ⇒ 推帧器／VAD 采集／按需取帧
+/// 三家**共用一条队列** ⇒ ⇒ 不再自己人挤自己人。
