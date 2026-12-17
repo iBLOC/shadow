@@ -47,7 +47,10 @@ class InAppCameraView extends StatefulWidget {
   /// ⇒ ⇒ 判据只能靠假实现驱动 ⇒ ⇒ 判据才有牙。
   final InAppCameraDriver Function()? driverFactory;
 
-  /// 全屏（true）还是半屏叠在聊天页上（false）。
+  /// 面板是不是**占满整屏**（true）还是半屏（false）。
+  ///
+  /// ⚠ 全屏时面板顶边＝屏幕顶边、底边＝屏幕底边 ⇒ ⇒ 上要避状态栏、
+  /// 下要避系统手势条；半屏时顶边在屏幕中间、底边仍是屏幕底边。
   final bool expanded;
 
   /// 点预览区 ⇒ ⇒ 在「半屏／全屏」之间翻。
@@ -256,6 +259,8 @@ class _InAppCameraViewState extends State<InAppCameraView> {
   }
 
   Widget _buildTopBar(AppLocalizations l10n) {
+    // ⚠ 全屏时面板顶边＝屏幕顶边 ⇒ ⇒ 关闭／翻转那两枚要避开状态栏；
+    // 半屏时面板顶边在屏幕中间 ⇒ ⇒ 不避（避了会悬空）。
     final topInset = widget.expanded
         ? MediaQuery.paddingOf(context).top
         : 0.0;
@@ -331,11 +336,10 @@ class _InAppCameraViewState extends State<InAppCameraView> {
     final label = _recording
         ? l10n.stopRecording
         : (isVideo ? l10n.recordVideo : l10n.shutter);
-    // ⚠️ 半屏时这一层的底边**不是**屏幕底边 ⇒ ⇒ 不能用 SafeArea
-    // ⇒ ⇒ 只有全屏时才避开系统栏。
-    final bottomInset = widget.expanded
-        ? MediaQuery.paddingOf(context).bottom
-        : 0.0;
+    // ⚠️ 这一层的底边**就是屏幕底边**（相机挂根 Overlay ⇒ ⇒ 面板一路落到
+    // 屏幕底，连底 tab 都被它盖住）⇒ ⇒ 快门**必须**避开系统手势条
+    // ⇒ ⇒ 不分全屏／半屏。
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     final shutterSize = widget.expanded ? 72.0 : 58.0;
 
     return Positioned(
