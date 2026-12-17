@@ -73,6 +73,7 @@ export function judgeWiring(sources) {
   const petTs = sources.petTs || '';
   const mainTs = sources.mainTs || '';
   const capPet = sources.capPet || '';
+  const tauriConf = sources.tauriConf || '';
   const widgetTs = sources.widgetTs || '';
   const layoutTs = sources.layoutTs || '';
   const hookTs = sources.hookTs || '';
@@ -268,22 +269,39 @@ export function judgeWiring(sources) {
   //    ⇒ ⇒ alpha 必须**来自渲染侧**（离屏相机清屏色 alpha=0）。
   check(
     '❽ 桌宠是**独立的窗**（不是聊天界面里的一块）',
-    petRust.includes('WebviewWindowBuilder') && petRust.includes('PET_LABEL'),
-    'src-tauri/src/pet_window.rs 里没有独立窗 ⇒ ⇒ 桌宠那个形态根本不存在',
+    /"label"\s*:\s*"pet"/.test(tauriConf) && petRust.includes('PET_LABEL'),
+    'tauri.conf.json 里没有声明 label=pet 的独立窗 ⇒ ⇒ 桌宠那个形态根本不存在',
   );
+  // ⚠️ **窗属性在**配置**里**（tauri.conf.json 的 app.windows[label=pet]）
+  //    ⇒ ⇒ 判定也读配置 —— 不许只看 Rust 那一侧。
   const petWindowBits = [
-    ['.transparent(true)', '透明'],
-    ['.decorations(false)', '无边框'],
-    ['.always_on_top(true)', '置顶'],
-    ['.skip_taskbar(true)', '不进任务栏'],
+    [/"transparent"\s*:\s*true/, '透明'],
+    [/"decorations"\s*:\s*false/, '无边框'],
+    [/"alwaysOnTop"\s*:\s*true/, '置顶'],
+    [/"skipTaskbar"\s*:\s*true/, '不进任务栏'],
   ];
-  for (const [bit, what] of petWindowBits) {
+  for (const [re, what] of petWindowBits) {
     check(
       '❽ 桌宠窗口**' + what + '**',
-      petRust.includes(bit),
-      '桌宠窗口缺「' + what + '」（' + bit + '）⇒ ⇒ 那不是桌宠，是一块浮在桌面上的方块',
+      re.test(tauriConf),
+      'tauri.conf.json 的桌宠窗缺「' + what + '」⇒ ⇒ 那不是桌宠，是一块浮在桌面上的方块',
     );
   }
+  // ⚠️ **只查代码行** —— 文档里**提到**那个 API 不算「用了它」。
+  const petRustCode = petRust
+    .split('\n')
+    .filter((l) => !l.trim().startsWith('//'))
+    .join('\n');
+  check(
+    '❽ 桌宠窗**不许运行时建**（配置声明 ⇒ 与主窗同一条创建路径）',
+    !/WebviewWindowBuilder\s*::\s*new/.test(petRustCode),
+    'pet_window.rs 又在运行时建窗了 ⇒ ⇒ 真机读数：窗建出来了、webview 停在 about:blank、命令线程不返回 ⇒ ⇒ 而托盘事件跑在主线程上 ⇒ ⇒ 会把整个应用冻住',
+  );
+  check(
+    '❽ 切陪伴形态只做**显隐**（不重建窗）',
+    petRust.includes('show()') && petRust.includes('hide()'),
+    'pet_window.rs 里没有显隐 ⇒ ⇒ 每次切形态都在重建 webview ⇒ ⇒ 走到那条不通的路上',
+  );
   check(
     '❽ 托盘能**切陪伴形态**',
     libRs.includes('"pet"') &&
@@ -398,9 +416,18 @@ function fixture() {
       "const MANIFESTS = [join(HERE, 'neuron-bundled-models.json'), join(HERE, 'avatar-bundled-assets.json')];",
     petRust:
       'pub const PET_LABEL: &str = "pet";\n' +
-      'WebviewWindowBuilder::new(app, PET_LABEL, WebviewUrl::App("index.html".into()))\n' +
-      '.transparent(true)\n.decorations(false)\n.always_on_top(true)\n.skip_taskbar(true)\n' +
+      'pub fn open_pet\npub fn close_pet\n' +
+      'w.show();\nw.hide();\n' +
       'pub fn enter_app_mode\npub fn enter_pet_mode\nclose_pet(app)\n',
+    tauriConf:
+      '{\n' +
+      '  "app": {\n' +
+      '    "windows": [\n' +
+      '      { "label": "main" },\n' +
+      '      { "label": "pet", "transparent": true, "decorations": false, "alwaysOnTop": true, "skipTaskbar": true, "visible": false }\n' +
+      '    ]\n' +
+      '  }\n' +
+      '}\n',
     petTs:
       "style.textContent = 'html, body, #root { background: transparent !important; }';\n" +
       'await getCurrentWindow().startDragging();\n',
@@ -451,6 +478,20 @@ function selfTest() {
     const v = with_({ hookTs: good.hookTs.replace('drawAvatarFrame(', 'void 0; (') });
     return v.errors.some((e) => e.includes('画帧函数'));
   });
+  add('又用运行时建窗 ⇒ ⇒ 红（那条路真机不通）', () => {
+    const v = with_({
+      petRust:
+        good.petRust +
+        'WebviewWindowBuilder::new(app, PET_LABEL, WebviewUrl::App("index.html".into()))\n',
+    });
+    return v.errors.some((e) => e.includes('不许运行时建'));
+  });
+  add('切形态不显隐 ⇒ ⇒ 红', () => {
+    const v = with_({
+      petRust: good.petRust.replace('w.show();', '').replace('w.hide();', ''),
+    });
+    return v.errors.some((e) => e.includes('显隐'));
+  });
   add('组件没订阅帧 ⇒ ⇒ 红', () => {
     const v = with_({ comp: good.comp.replace('useAvatarFrames(', 'void 0; (') });
     return v.errors.some((e) => e.includes('订阅帧'));
@@ -491,19 +532,19 @@ function selfTest() {
   });
 
   add('桌宠窗不透明 ⇒ ⇒ 红', () => {
-    const v = with_({ petRust: good.petRust.replace('.transparent(true)', '') });
+    const v = with_({ tauriConf: good.tauriConf.replace('"transparent": true', '"transparent": false') });
     return v.errors.some((e) => e.includes('透明'));
   });
   add('桌宠窗有边框 ⇒ ⇒ 红', () => {
-    const v = with_({ petRust: good.petRust.replace('.decorations(false)', '') });
+    const v = with_({ tauriConf: good.tauriConf.replace('"decorations": false', '"decorations": true') });
     return v.errors.some((e) => e.includes('无边框'));
   });
   add('桌宠不置顶 ⇒ ⇒ 红', () => {
-    const v = with_({ petRust: good.petRust.replace('.always_on_top(true)', '') });
+    const v = with_({ tauriConf: good.tauriConf.replace('"alwaysOnTop": true', '"alwaysOnTop": false') });
     return v.errors.some((e) => e.includes('置顶'));
   });
   add('桌宠进任务栏 ⇒ ⇒ 红', () => {
-    const v = with_({ petRust: good.petRust.replace('.skip_taskbar(true)', '') });
+    const v = with_({ tauriConf: good.tauriConf.replace('"skipTaskbar": true', '"skipTaskbar": false') });
     return v.errors.some((e) => e.includes('不进任务栏'));
   });
   add('托盘没有桌宠那一项 ⇒ ⇒ 红', () => {
@@ -577,6 +618,7 @@ const FILES = {
   petTs: 'shadow-desktop/src/components/pet/PetSurface.tsx',
   mainTs: 'shadow-desktop/src/main.tsx',
   capPet: 'shadow-desktop/src-tauri/capabilities/pet.json',
+  tauriConf: 'shadow-desktop/src-tauri/tauri.conf.json',
   widgetTs: 'shadow-desktop/src/components/pet/CompanionWidget.tsx',
   layoutTs: 'shadow-desktop/src/components/Layout.tsx',
   hookTs: 'shadow-desktop/src/lib/useAvatarFrames.ts',

@@ -62,9 +62,32 @@ export function PetSurface() {
     };
   }, []);
 
+  // ⚠️ **只在「看得见」的时候拉帧** —— 桌宠窗是**启动时就建好**的
+  //    （配置声明 ⇒ 与主窗同一条创建路径）⇒ ⇒ 它大部分时间是**藏着的**
+  //    ⇒ ⇒ 藏着还拉帧 ＝ 白烧 360×640×4 的 IPC 带宽（12 fps ≈ 11 MB/s）
+  //    ⇒ ⇒ 藏着就不拉。
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const check = async () => {
+      try {
+        const v = await getCurrentWindow().isVisible();
+        if (alive) setVisible(v);
+      } catch {
+        // 拿不到可见性 ⇒ ⇒ 当作不可见（宁可不拉帧，也不要白烧带宽）。
+      }
+    };
+    void check();
+    const timer = window.setInterval(check, 1000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+
   // ❷ **帧** —— 订阅那个**共用**的泵（这个窗口是一个**独立**的 JS 上下文
   //    ⇒ ⇒ 它有自己那一份泵 ⇒ ⇒ 桌面上的桌宠与应用内那一份**互不抢帧**）。
-  useAvatarFrames(canvasRef, status?.ready === true, setReason);
+  useAvatarFrames(canvasRef, status?.ready === true && visible, setReason);
 
   const startDragging = useCallback(async () => {
     try {
