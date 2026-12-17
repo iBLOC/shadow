@@ -43,9 +43,6 @@ object BuiltinModels {
     /** 日志标签 —— 失败要**出声**（静默的 catch ＝「失败长得像成功」）。 */
     private const val TAG = "BuiltinModels"
 
-    /** assets 里的权重路径**相对模型根**（filesDir/models）的那一段前缀。 */
-    private const val MODELS_PREFIX = "models/"
-
     /** 声纹权重：CAM++（192 维）—— 随 APK 走。 */
     const val SPEAKER_EMBEDDING = "models/campplus.onnx"
 
@@ -72,7 +69,10 @@ object BuiltinModels {
         if (!modelsDir.exists() && !modelsDir.mkdirs()) return null
         for (asset in ASSETS) {
             // ⚠️ **保路径**（不许摊平）—— 见文件头那一节。
-            val rel = asset.removePrefix(MODELS_PREFIX)
+            // ⚠️ 口径**只此一份**（在纯 Kotlin 的 `BuiltinModelPaths` 里）
+            //    ⇒ ⇒ JVM 单测钉的是**这一格真正在用的那份** ⇒ ⇒ 否则
+            //    「判据钉住一份没人调的函数」＝ **灯没接线**。
+            val rel = BuiltinModelPaths.relativeToModelRoot(asset)
             val target = File(modelsDir, rel)
             val expected = assetSize(context, asset)
             if (expected > 0 && target.exists() && target.length() == expected) continue

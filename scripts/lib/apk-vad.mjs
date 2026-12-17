@@ -161,6 +161,15 @@ export function judgeVadKotlin(text, weightFile) {
         ' ⇒ ⇒ 「拷了」与「能用」两件事（失败长得像成功）'
     );
   }
+  // ⚠ **接线** —— 拷贝那一格必须**调**那个纯函数（`BuiltinModelPaths.relativeToModelRoot`）
+  //    ⇒ ⇒ 否则 JVM 单测（`BuiltinModelPathsTest`）钉的是一份**没人调**的副本
+  //    ⇒ ⇒ **灯没接线**（「判据钉住一份没人调的函数」＝「尺子量的是别的东西」）。
+  if (!/BuiltinModelPaths\s*\.\s*relativeToModelRoot\s*\(/.test(code)) {
+    problems.push(
+      'BuiltinModels.kt 的拷贝那一格**没有调** `BuiltinModelPaths.relativeToModelRoot`' +
+        ' ⇒ ⇒ JVM 单测钉的那份**没人调** ⇒ ⇒ 灯没接线'
+    );
+  }
   // ⚠ **落点自洽** —— 保路径时，落点＝去掉 `models/` 前缀后的相对路径。
   const rel = file.replace(/^models\//, '');
   const expected = `vad/${VAD_FAMILY_ID}/`;

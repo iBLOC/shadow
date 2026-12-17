@@ -252,19 +252,21 @@ function runSelfTest() {
   check('**图名不在 VAD_GRAPH_SETS 里** ⇒ 红', !l4.ok, JSON.stringify(l4));
 
   // ④ 拷贝那一格：点名 / 摊平 / 落点自洽。
-  const goodKt = 'private val ASSETS = listOf("models/campplus.onnx", "models/vad/silero-vad/silero_vad.onnx")\nval rel = asset.removePrefix("models/")';
+  const goodKt = 'private val ASSETS = listOf("models/campplus.onnx", "models/vad/silero-vad/silero_vad.onnx")\nval rel = BuiltinModelPaths.relativeToModelRoot(asset)';
   const k1 = judgeVadKotlin(goodKt, 'models/vad/silero-vad/silero_vad.onnx');
-  check('Kotlin 点名 + 保路径 ⇒ 绿', k1.ok, JSON.stringify(k1));
-  const k2 = judgeVadKotlin(goodKt.replace('val rel = asset.removePrefix("models/")', 'val rel = asset.substringAfterLast(\'/\')'), 'models/vad/silero-vad/silero_vad.onnx');
-  check('Kotlin **摊平**（substringAfterLast）⇒ 红', !k2.ok, JSON.stringify(k2));
+  check('Kotlin 点名 + 保路径 + 接线 ⇒ 绿', k1.ok, JSON.stringify(k1));
+  const k2 = judgeVadKotlin(goodKt.replace('BuiltinModelPaths.relativeToModelRoot(asset)', 'asset.substringAfterLast(\'/\')'), 'models/vad/silero-vad/silero_vad.onnx');
+  check('Kotlin **摊平**（substringAfterLast）⇒ 红', !k2.ok && k2.problems.some((p) => p.includes('摊平')), JSON.stringify(k2));
+  const k6 = judgeVadKotlin(goodKt.replace('BuiltinModelPaths.relativeToModelRoot(asset)', 'asset.removePrefix("models/")'), 'models/vad/silero-vad/silero_vad.onnx');
+  check('拷贝那一格**没调**那个纯函数 ⇒ 红（灯没接线）', !k6.ok && k6.problems.some((p) => p.includes('没人调')), JSON.stringify(k6));
   const k3 = judgeVadKotlin('private val ASSETS = listOf("models/campplus.onnx")', 'models/vad/silero-vad/silero_vad.onnx');
   check('Kotlin **没点名** ⇒ 红', !k3.ok, JSON.stringify(k3));
   // ⚠ **注释不许开火** —— 文件头往往**写着**那个函数的来龙去脉
   //    ⇒ ⇒ 不剥注释 ⇒ ⇒ 判据对着自己的说明文字开火 ⇒ ⇒ 假红（尺子坏了）。
-  const k4 = judgeVadKotlin('// 早先是 asset.substringAfterLast(\"/\")\nprivate val ASSETS = listOf("models/vad/silero-vad/silero_vad.onnx")\nval rel = asset.removePrefix("models/")', 'models/vad/silero-vad/silero_vad.onnx');
+  const k4 = judgeVadKotlin('// 早先是 asset.substringAfterLast(\"/\")\nprivate val ASSETS = listOf("models/vad/silero-vad/silero_vad.onnx")\nval rel = BuiltinModelPaths.relativeToModelRoot(asset)', 'models/vad/silero-vad/silero_vad.onnx');
   check('摊平只出现在**注释**里 ⇒ **不许**判红', k4.ok, JSON.stringify(k4));
-  const k5 = judgeVadKotlin('val rel = asset.substringAfterLast(\"/\")\nprivate val ASSETS = listOf("models/vad/silero-vad/silero_vad.onnx")', 'models/vad/silero-vad/silero_vad.onnx');
-  check('摊平在**代码**里 ⇒ 红', !k5.ok, JSON.stringify(k5));
+  const k5 = judgeVadKotlin('val rel = BuiltinModelPaths.relativeToModelRoot(asset)\nval other = asset.substringAfterLast(\"/\")\nprivate val ASSETS = listOf("models/vad/silero-vad/silero_vad.onnx")', 'models/vad/silero-vad/silero_vad.onnx');
+  check('摊平在**代码**里 ⇒ 红', !k5.ok && k5.problems.some((p) => p.includes('摊平')), JSON.stringify(k5));
 
   console.log('  判据自检：' + pass + '/' + (pass + failN));
   if (failN) process.exit(1);
