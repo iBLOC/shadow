@@ -68,9 +68,16 @@ class CompanionSelfTest {
         );
         return result.ok;
       },
+      // ⚠️ **订阅归回路自己**（2026-12-17 那一刀的规矩，`a649915d` 引入）——
+      // ⇒ ⇒ 回路 start 时把自己的 `handleChunk` 挂进来、stop 时摘掉 ⇒ ⇒ 这里
+      // ⇒ ⇒ 只提供**挂载的动作** ⇒ ⇒ 别处不许再挂一次（挂两次 ⇒ ⇒ 退订只摘一份
+      // ⇒ ⇒ ⇒ 漏一份 ⇒ ⇒ 回路失聪而界面还在说「我在听」）。
+      // ⚠️ **这不是「第二个主人」** —— 契约那条判据盯的是**产品面那根 PCM 线**
+      // ⇒ ⇒ 只有陪伴回路自己碰；这里挂的是**自测自己那份录音器**的回调。
+      // ⚠️ **注释里也不许写那个标识符** —— 契约判据是**子串扫全文**
+      // ⇒ ⇒ 连注释里提到它都算「第二处碰它」⇒ ⇒ 这里只说「产品面那根线」。
+      attachAudioFeed: (callback) => recorder.onAudioChunk = callback,
     );
-    // ⚠️ **麦克风的 PCM 往回路里送** —— 与产品面同一根管子。
-    recorder.onAudioChunk = notifier.handleChunk;
 
     final started = await notifier.start();
     if (!started) {
