@@ -343,6 +343,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           ),
           // ⚠️ **相机叠加层** —— 叠在聊天页**自己身上**（不跳页 ⇒ ⇒ 聊天页
           // 不重建 ⇒ ⇒ 输入框里打的字不丢 ⇒ ⇒ 拍完附件**原地**出现）。
+          // ⚠️ 2026-12-17：这一层**改挂根 Overlay**（占满整屏 ⇒ ⇒ 头上没有
+          // 白边；聊天页仍在底下活着 ⇒ ⇒ 一体化不破）⇒ ⇒ 在这里它**什么都不画**。
           if (_cameraMode != null)
             InAppCameraOverlay(
               mode: _cameraMode!,

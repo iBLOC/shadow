@@ -64,6 +64,17 @@ abstract class InAppCameraDriver {
   /// 当前是不是前置摄像头（前置预览要镜像）。
   bool get isFrontCamera;
 
+  /// 预览帧的**原始**宽高比（传感器横放那一档的 width/height）。
+  ///
+  /// ⚠️ 为什么要有它（2026-12-17「挤压感」那一刀）：相机插件的预览自己带
+  /// 一个 `AspectRatio`，但**外层一给紧约束，它那个比例就被顶掉**
+  /// （Flutter 源码：`RenderAspectRatio` 遇紧约束直接返回紧尺寸）
+  /// ⇒ ⇒ 纹理被硬拉成面板比例 ⇒ ⇒ 画面**挤压**。
+  /// ⇒ ⇒ 界面要自己拿到**这一帧的真实比例**，才能把它按比例摆回去。
+  ///
+  /// ⚠️ null ＝ 拿不到 ⇒ ⇒ 界面**不纠正比例**（宁可不动，不许瞎猜一个）。
+  double? get previewAspectRatio;
+
   /// 预览层（真机是 CameraPreview）。
   Widget buildPreview();
 
@@ -100,6 +111,17 @@ class PluginInAppCameraDriver implements InAppCameraDriver {
       (_cameras != null &&
           _index < _cameras!.length &&
           _cameras![_index].lensDirection == CameraLensDirection.front);
+
+  @override
+  double? get previewAspectRatio {
+    final c = _controller;
+    if (c == null || !c.value.isInitialized || c.value.previewSize == null) {
+      return null;
+    }
+    // ⚠️ 插件的 `CameraValue.aspectRatio` ＝ previewSize.width/height
+    // ⇒ ⇒ 那是**横放**那一档的比例（竖屏时取倒数才是屏上那一帧）。
+    return c.value.aspectRatio;
+  }
 
   @override
   Future<InAppCameraOpenStatus> open({

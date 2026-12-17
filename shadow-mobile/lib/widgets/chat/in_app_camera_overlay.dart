@@ -1,19 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../services/in_app_camera_service.dart';
 import 'in_app_camera_view.dart';
 
-/// **相机叠加层** —— 叠在**聊天页自己身上**的一层。
+/// **相机叠加层** —— 挂在**根 Overlay**上的一层（不是聊天页 body 里的一块）。
 ///
-/// ⚠️ 为什么要「叠加」而不是「跳页」（2026-11-16 那一刀）：
-/// 跳页（Navigator.push）⇒ ⇒ 聊天页**整页重建** ⇒ ⇒ 输入框里已经打的字
-/// **可能丢**、滚动位置**跳回**、附件行**闪一下** ⇒ ⇒ 用户感觉「换了个页」。
-/// ⇒ ⇒ 叠在同一棵 widget 树上 ⇒ ⇒ 聊天页**一秒都没动过** ⇒ ⇒ 拍完附件
-/// **原地**出现在候选行上 ⇒ ⇒ 那才叫一体化。
+/// ⚠ **2026-12-17 那一刀（白边那一刀）** —— 相机原先挂在**聊天页 body 的
+/// Stack**里，形态是**半屏**（屏高 58%）⇒ ⇒ 上方那 42% 露的是**聊天页本体**
+/// ⇒ ⇒ 空会话时那一整条是**白底** ⇒ ⇒ 真机观感＝「相机浮在一大片白边上」
+/// （用户逐字：「打开摄像头会导致对话页面上方出现大白边」）。
+/// ⇒ ⇒ 修法不是「把白底染深」——是**相机占满整屏**：这一层改挂**根 Overlay**
+/// ⇒ ⇒ 它盖住 AppBar、盖住底 tab、盖到状态栏底下 ⇒ ⇒ **头上没有白边可留**。
+/// ⇒ ⇒ 而聊天页**仍然活着**（只是被盖住）⇒ ⇒ 输入框里打的字、滚动位置、
+/// 拍完附件原地出现 —— 一条都不丢（2026-11-16 那一刀的约定不破）。
 ///
-/// ⚠️ 形态：**默认半屏**（底部那块，上面的聊天**仍然可见、可点**）
-/// ⇒ ⇒ 拍照时还能看见对方刚发的消息（拍屏幕、拍文档都用得上）。
-/// ⇒ ⇒ 取景不够就**点一下预览区放大成全屏**，再点一下收回来。
+/// ⚠ **半屏还在** —— 点一下预览区 ⇒ ⇒ 收成半屏（底下 58%）⇒ ⇒ 聊天**露着**
+/// ⇒ ⇒ 「边看对方刚发的消息、边取景」这个能力**不许丢**（用户当初要的就是
+/// 「一体化」）⇒ ⇒ 只是**默认态**从半屏翻成全屏（半屏那个空会话白底才是
+/// 白边的真身）。
 class InAppCameraOverlay extends StatefulWidget {
   const InAppCameraOverlay({
     super.key,
@@ -40,43 +45,117 @@ class InAppCameraOverlay extends StatefulWidget {
 }
 
 class _InAppCameraOverlayState extends State<InAppCameraOverlay> {
-  /// 现在是全屏还是半屏。
-  bool _expanded = false;
+  /// 相机这一层在**根 Overlay**里的那一条。
+  OverlayEntry? _entry;
+
+  /// 插入**只许一次**（widget 重建不许插出第二条）。
+  bool _scheduled = false;
+
+  /// 现在是全屏还是半屏 —— ⚠ **默认全屏**（白边那一刀）。
+  bool _expanded = true;
 
   /// 半屏占屏高多少 —— 上面的聊天要**留着**。
   static const double _compactFraction = 0.58;
 
   @override
-  Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.sizeOf(context).height;
-    final compactHeight = (screenHeight * _compactFraction)
-        .clamp(240.0, screenHeight);
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_scheduled) return;
+    _scheduled = true;
+    // ⚠ 插入必须**等这一帧画完** —— OverlayState.insert 内部 setState
+    // ⇒ ⇒ 在 build 期间调它会被 Flutter 判成「build 里改树」⇒ ⇒ 下一帧挂。
+    WidgetsBinding.instance.addPostFrameCallback((_) => _mount());
+  }
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        // ⚠️ 只有**相机那一块**吃触摸 ⇒ ⇒ 上面的聊天**照常能点**。
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: AnimatedContainer(
-            // ⚠️ 这块是「相机本体」⇒ ⇒ 判据靠它量形态（半屏／全屏）。
-            key: const Key('in_app_camera_panel'),
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOut,
-            height: _expanded ? screenHeight : compactHeight,
-            width: double.infinity,
-            color: Colors.black,
-            child: InAppCameraView(
-              mode: widget.mode,
-              expanded: _expanded,
-              driverFactory: widget.driverFactory,
-              onCaptured: widget.onCaptured,
-              onCancel: widget.onCancel,
-              onToggleExpand: () => setState(() => _expanded = !_expanded),
-            ),
-          ),
+  void _mount() {
+    if (!mounted) return;
+    // ⚠ **根 Overlay**（不是最近的那个）⇒ ⇒ 相机这一层在**整个 App 之上**
+    // ⇒ ⇒ AppBar／底 tab 都在它底下 ⇒ ⇒ 头上不会露出白边。
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) {
+      // 没有 Overlay（纯 widget 判据环境）⇒ ⇒ 说实话，不装死。
+      debugPrint('InAppCameraOverlay: 找不到根 Overlay ⇒ ⇒ 相机这一层挂不上');
+      return;
+    }
+    final entry = OverlayEntry(builder: (_) => _buildLayer());
+    _entry = entry;
+    overlay.insert(entry);
+  }
+
+  @override
+  void dispose() {
+    // 层被摘掉 ⇒ ⇒ 里面的 View dispose ⇒ ⇒ 摄像头释放（判据 ❺ 钉的就是
+    // 这条链：层没了 ⇒ ⇒ 摄像头必须让出来）。
+    _entry?.remove();
+    _entry = null;
+    super.dispose();
+  }
+
+  /// 半屏 ⇄ 全屏 —— 点一下预览区。
+  void _toggle() {
+    setState(() => _expanded = !_expanded);
+    // ⚠ 这一层住在**别人的 Overlay**里 ⇒ ⇒ 光 setState 不够 ⇒ ⇒ 得叫它
+    // 「重画」。
+    _entry?.markNeedsBuild();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // ⚠ 相机本体**不住在这一层**（它住在根 Overlay 里）⇒ ⇒ 这里**什么都不画**
+    // ⇒ ⇒ 聊天页那一层**一像素都没被它动过**。
+    return const SizedBox.shrink();
+  }
+
+  Widget _buildLayer() {
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final compactHeight =
+        (screenHeight * _compactFraction).clamp(240.0, screenHeight);
+
+    return Positioned.fill(
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        // ⚠ 预览是**黑的** ⇒ ⇒ 状态栏那套「亮底深字」会看不见 ⇒ ⇒ 相机
+        // 这一层自己说一句（它画在最上面 ⇒ ⇒ 它说了算）。
+        key: const Key('in_app_camera_system_ui'),
+        value: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+          systemNavigationBarColor: Colors.black,
+          systemNavigationBarIconBrightness: Brightness.light,
         ),
-      ],
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // ⚠ 只有**相机那一块**吃触摸 ⇒ ⇒ 半屏时上面的聊天**照常能点**。
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: AnimatedContainer(
+                // ⚠ 这块是「相机本体」⇒ ⇒ 判据靠它量形态（全屏／半屏）。
+                key: const Key('in_app_camera_panel'),
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOut,
+                height: _expanded ? screenHeight : compactHeight,
+                width: double.infinity,
+                color: Colors.black,
+                // ⚠ 这一层搬进**根 Overlay** ⇒ ⇒ 它**不在** Scaffold 的
+                // Material 底下了 ⇒ ⇒ InkWell 会喊「没有 Material」⇒ ⇒
+                // 相机**自带一块 Material**（黑底 ＋ 墨迹落在这块黑上）。
+                child: Material(
+                  color: Colors.black,
+                  child: InAppCameraView(
+                    mode: widget.mode,
+                    expanded: _expanded,
+                    driverFactory: widget.driverFactory,
+                    onCaptured: widget.onCaptured,
+                    onCancel: widget.onCancel,
+                    onToggleExpand: _toggle,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

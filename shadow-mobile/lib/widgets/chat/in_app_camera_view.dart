@@ -47,7 +47,10 @@ class InAppCameraView extends StatefulWidget {
   /// ⇒ ⇒ 判据只能靠假实现驱动 ⇒ ⇒ 判据才有牙。
   final InAppCameraDriver Function()? driverFactory;
 
-  /// 全屏（true）还是半屏叠在聊天页上（false）。
+  /// 面板是不是**占满整屏**（true）还是半屏（false）。
+  ///
+  /// ⚠ 全屏时面板顶边＝屏幕顶边、底边＝屏幕底边 ⇒ ⇒ 上要避状态栏、
+  /// 下要避系统手势条；半屏时顶边在屏幕中间、底边仍是屏幕底边。
   final bool expanded;
 
   /// 点预览区 ⇒ ⇒ 在「半屏／全屏」之间翻。
@@ -237,7 +240,7 @@ class _InAppCameraViewState extends State<InAppCameraView> {
     // 点预览区 ⇒ ⇒ 「半屏／全屏」之间翻（一体化：取景不够就放大）。
     final previewBox = KeyedSubtree(
       key: const Key('in_app_camera_preview'),
-      child: preview,
+      child: _frameCorrected(preview),
     );
     final tappable = widget.onToggleExpand == null
         ? previewBox
@@ -255,7 +258,51 @@ class _InAppCameraViewState extends State<InAppCameraView> {
     );
   }
 
+  /// **比例纠正** —— 把那一帧按它**自己的**比例摆回去（不去变形）。
+  ///
+  /// ⚠️ 根因（2026-12-17「挤压感」那一刀）：相机插件的预览**自己**带一个
+  /// `AspectRatio`，但外层一旦给**紧约束**，Flutter 的 `RenderAspectRatio`
+  /// 会**直接忽略那个比例**（源码 `proxy_box.dart`：`constraints.isTight
+  /// ⇒ return constraints.smallest`）⇒ ⇒ 纹理被硬拉成**面板**的比例
+  /// ⇒ ⇒ 画面**挤压**（竖屏 9:16 那一帧被塞进 0.45 的屏宽里 ⇒ 横向挤掉两成）。
+  /// ⇒ ⇒ 这里自己拿到**那一帧的真实比例**，按比例摆 ⇒ ⇒ **不变形**。
+  ///
+  /// ⚠️ 摆法取**裁得少**的那一种：那一帧比屏**宽** ⇒ ⇒ 铺满（裁两侧，不留黑边）；
+  /// 比屏**窄** ⇒ ⇒ 完整（两侧留黑，不裁掉取景）。
+  Widget _frameCorrected(Widget preview) {
+    final raw = _driver.previewAspectRatio;
+    // ⚠️ 拿不到比例 ⇒ ⇒ **不纠正**（宁可不动，不许瞎猜一个比例）。
+    if (raw == null || raw <= 0 || !raw.isFinite) return preview;
+    // 横放那一档的比例 ⇒ ⇒ 竖屏时取倒数才是屏上那一帧的比例。
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final frameAspect = isLandscape ? raw : 1 / raw;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final panelAspect = constraints.maxWidth / constraints.maxHeight;
+        final fit =
+            frameAspect >= panelAspect ? BoxFit.cover : BoxFit.contain;
+        return ClipRect(
+          child: FittedBox(
+            fit: fit,
+            alignment: Alignment.center,
+            // ⚠️ 这一格就是「那一帧的盒子」⇒ ⇒ 它的比例＝那一帧的比例
+            // ⇒ ⇒ 纹理落进来时**等比**（插件自己的 `AspectRatio` 在紧约束下
+            // 会放弃自己的比例，但这一格的盒子比例**正是**它要的那个）。
+            child: SizedBox(
+              width: frameAspect * 1000,
+              height: 1000,
+              child: preview,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildTopBar(AppLocalizations l10n) {
+    // ⚠ 全屏时面板顶边＝屏幕顶边 ⇒ ⇒ 关闭／翻转那两枚要避开状态栏；
+    // 半屏时面板顶边在屏幕中间 ⇒ ⇒ 不避（避了会悬空）。
     final topInset = widget.expanded
         ? MediaQuery.paddingOf(context).top
         : 0.0;
@@ -331,11 +378,10 @@ class _InAppCameraViewState extends State<InAppCameraView> {
     final label = _recording
         ? l10n.stopRecording
         : (isVideo ? l10n.recordVideo : l10n.shutter);
-    // ⚠️ 半屏时这一层的底边**不是**屏幕底边 ⇒ ⇒ 不能用 SafeArea
-    // ⇒ ⇒ 只有全屏时才避开系统栏。
-    final bottomInset = widget.expanded
-        ? MediaQuery.paddingOf(context).bottom
-        : 0.0;
+    // ⚠️ 这一层的底边**就是屏幕底边**（相机挂根 Overlay ⇒ ⇒ 面板一路落到
+    // 屏幕底，连底 tab 都被它盖住）⇒ ⇒ 快门**必须**避开系统手势条
+    // ⇒ ⇒ 不分全屏／半屏。
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     final shutterSize = widget.expanded ? 72.0 : 58.0;
 
     return Positioned(
