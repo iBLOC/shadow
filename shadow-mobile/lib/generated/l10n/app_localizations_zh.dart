@@ -499,6 +499,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get companionModeVadDownloading => '正在下载语音活动检测模型（1.7MB）……';
+
+  @override
+  String get companionModeVadModelMissing => '这台大脑还没装语音活动检测模型 —— 去『能力→模型』下载它';
+
+  @override
+  String get companionModeVadUnavailable => '连不上大脑的语音活动检测服务 —— 大脑还没起来？';
+
+  @override
   String get companionModeUtteranceFailed => '这一句没送出去（转写没成？大脑没回？）';
 
   @override

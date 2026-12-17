@@ -2,6 +2,7 @@
 //
 // ⚠️ **这一份是「产品面」** —— 不是自测腿。
 // ⇒ ⇒ 陪伴回路**真的在用**它 ⇒ ⇒ 自测腿只是**复用**同一份 ⇒ ⇒ 一份实现。
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -10,13 +11,58 @@ import 'package:http/http.dart' as http;
 import '../asr_engine.dart';
 
 /// **VAD 那一面回错了** —— 说清是哪一类，不许吞成「没人说话」。
+///
+/// ⚠️ **[kind] 是这一格后来长出来的那一半**（2026-12-16 真机一刀）：
+/// ⇒ ⇒ 「模型没在盘上」与「那张面根本打不通」**是两件事**
+/// ⇒ ⇒ 前者**能自愈**（把它下下来就好）⇒ ⇒ 后者**重试只是白等**
+/// ⇒ ⇒ 不许把两者压成同一句话 ⇒ ⇒ 界面也分不出该做什么。
 class CompanionVadException implements Exception {
   final String reason;
 
-  const CompanionVadException(this.reason);
+  /// **哪一类**（默认「那张面回了别的错」⇒ ⇒ 老的构造点不用改）。
+  final CompanionVadFailureKind kind;
+
+  const CompanionVadException(
+    this.reason, {
+    this.kind = CompanionVadFailureKind.rejected,
+  });
 
   @override
   String toString() => 'CompanionVadException: $reason';
+}
+
+/// **VAD 那一面失败的几种病因** —— 分开，是因为**能做的事不一样**。
+enum CompanionVadFailureKind {
+  /// **那枚模型没在盘上**（大脑回 `ModelNotRegistered`）⇒ ⇒ **能自愈**：
+  /// 把它下下来就好 ⇒ ⇒ 自愈那一层就住在这个分支上。
+  modelNotRegistered,
+
+  /// **正在下**（自愈已经发起了）⇒ ⇒ 这不是「失败」，是**进行中**。
+  provisioning,
+
+  /// **连不上那张面**（大脑没起来／端口不对／网络栈报错）。
+  unreachable,
+
+  /// **那张面回了别的错**（非 200，但不是「模型没装」）。
+  rejected,
+
+  /// **回包解不开**（回的不是预期形状）。
+  decodeFailed,
+}
+
+/// **把那张面的回包归类** —— 「模型没装」与「别的原因」必须分得开。
+///
+/// ⚠️ **为什么按回包里的字样判**：大脑那一句是
+/// `model_not_registered: ModelNotRegistered: silero-vad`
+/// ⇒ ⇒ 真机实测 2026-12-16 ⇒ ⇒ 两种拼法都在 ⇒ ⇒ 都认。
+CompanionVadFailureKind classifyCompanionVadStatus(int status, String body) {
+  final b = body.toLowerCase();
+  if (b.contains('modelnotregistered') ||
+      b.contains('model_not_registered') ||
+      b.contains('no vad model registered')) {
+    return CompanionVadFailureKind.modelNotRegistered;
+  }
+  return CompanionVadFailureKind.rejected;
 }
 
 /// **一个语音区间** —— VAD 切出来的一段。
@@ -121,11 +167,17 @@ class CompanionVadClient implements CompanionVadProbe {
       // ⇒ ⇒ ⇒ 判据会「绿着测一个不存在的东西」）。
       response = await http.Response.fromStream(await _http.send(request));
     } catch (e) {
-      throw CompanionVadException('VAD 那张面打不通：$e');
+      throw CompanionVadException(
+        'VAD 那张面打不通：$e',
+        kind: CompanionVadFailureKind.unreachable,
+      );
     }
     if (response.statusCode != 200) {
       throw CompanionVadException(
         'VAD 那张面回了 ${response.statusCode}：${response.body}',
+        // ⚠️ **归类**（2026-12-16 真机一刀）—— 「模型没在盘上」是**能自愈**
+        // 的那一种 ⇒ ⇒ 不归类就分不出「该去下它」还是「重试只是白等」。
+        kind: classifyCompanionVadStatus(response.statusCode, response.body),
       );
     }
     try {
@@ -139,7 +191,10 @@ class CompanionVadClient implements CompanionVadProbe {
         );
       }).toList();
     } catch (e) {
-      throw CompanionVadException('VAD 回包解不开：$e');
+      throw CompanionVadException(
+        'VAD 回包解不开：$e',
+        kind: CompanionVadFailureKind.decodeFailed,
+      );
     }
   }
 }
@@ -283,5 +338,94 @@ class CompanionEndpointWatcher {
       startSec: startSec,
       endSec: endSec,
     );
+  }
+}
+
+/// **自愈那一层** —— 「那枚模型没在盘上 ⇒ ⇒ 自己把它下下来 ⇒ ⇒ 再问一次」。
+///
+/// ## 为什么是「备货」而不是「客户端那套振幅判定」
+///
+/// ⚠️ 客户端那套是**启发式**（滚动低分位 ＋ 相对阈值）⇒ ⇒ 轻声时
+/// 切不出、噪声大时误切 ⇒ ⇒ 「这句话说完没有」判错 ⇒ ⇒ **整条陪伴回路跟着错**。
+/// ⇒ ⇒ 与其再造第二套判定器（**一份实现**那条纪律不许破）⇒ ⇒ **宁可把模型
+/// 备齐**（1.7 MB，走产品链）⇒ ⇒ 判定器还是引擎那份。
+///
+/// ## 真机依据（2026-12-16）
+///
+/// ⇒ ⇒ 那台手机上**一个本地模型都没装** ⇒ ⇒ 大脑回
+/// `model_not_registered: ModelNotRegistered: silero-vad` ⇒ ⇒ 陪伴模式直接
+/// 抛一条原始异常 ⇒ ⇒ 界面写「VAD 那一面打不通：CompanionVadException: …」
+/// ⇒ ⇒ **失败长得像成功**那一族（其实整条陪伴回路静默失灵）。
+/// ⇒ ⇒ 用 App 自己的下载链把 `silero-vad`（1.7 MB）下下来 ⇒ ⇒ **当场就好**
+/// ⇒ ⇒ **懒登记**也验过（大脑不用重启，下完下一问就能切）。
+class CompanionVadAutoProbe implements CompanionVadProbe {
+  /// **真的那一份**（产品面：打大脑那张 `/v1/audio/vad` 面）。
+  final CompanionVadProbe inner;
+
+  /// **备货** —— 「把那枚模型弄到盘上」⇒ ⇒ 成 true。
+  final Future<bool> Function() provision;
+
+  /// **备过没有**（一次会话只备一次 ⇒ ⇒ 不许反复下）。
+  bool _attempted = false;
+
+  /// **备好了没有**（null ＝ 还没备完）。
+  bool? _ready;
+
+  /// **备货正在跑**。
+  bool _provisioning = false;
+
+  CompanionVadAutoProbe({required this.inner, required this.provision});
+
+  @override
+  Future<List<CompanionSegment>> detect(Uint8List pcm) async {
+    try {
+      return await inner.detect(pcm);
+    } on CompanionVadException catch (e) {
+      // ⚠️ **只有「模型没装」才自愈** —— 别的原因（连不上／回包坏）⇒ ⇒
+      // 重试只是白等 ⇒ ⇒ 原样往上抛 ⇒ ⇒ 界面说真话。
+      if (e.kind != CompanionVadFailureKind.modelNotRegistered) rethrow;
+
+      // ❶ 备好了 ⇒ ⇒ **再问一次**（这一枚现在该在盘上了）。
+      if (_ready == true) return await inner.detect(pcm);
+
+      // ❷ 备过但没成 ⇒ ⇒ 说人话，**不再下第二次**（下到天亮也下不成）。
+      if (_attempted && _ready != true) {
+        throw CompanionVadException(
+          '那枚语音活动检测模型没下下来',
+          kind: CompanionVadFailureKind.modelNotRegistered,
+        );
+      }
+
+      // ❸ 正在备货 ⇒ ⇒ 这一问回「进行中」（不是失败）。
+      if (_provisioning) {
+        throw const CompanionVadException(
+          '正在下载语音活动检测模型',
+          kind: CompanionVadFailureKind.provisioning,
+        );
+      }
+
+      // ❹ 第一次撞上「没装」⇒ ⇒ **后台**去下（**不堵这一问**）⇒ ⇒
+      // 界面这一格显示的是「正在下载…」，不是「失败」。
+      _attempted = true;
+      unawaited(_runProvision());
+      throw const CompanionVadException(
+        '正在下载语音活动检测模型',
+        kind: CompanionVadFailureKind.provisioning,
+      );
+    }
+  }
+
+  /// **备货** —— 成败都只记在 [_ready]（失败不许抛出去 ⇒ ⇒ 界面那一格
+  /// 由「进行中」翻成「没下下来」⇒ ⇒ 不是由异常翻的）。
+  Future<void> _runProvision() async {
+    _provisioning = true;
+    var ok = false;
+    try {
+      ok = await provision();
+    } catch (_) {
+      ok = false;
+    }
+    _ready = ok;
+    _provisioning = false;
   }
 }

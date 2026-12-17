@@ -1039,6 +1039,24 @@ abstract class AppLocalizations {
   /// **'The VAD surface is not reachable: {reason}'**
   String companionModeVadFailed(String reason);
 
+  /// No description provided for @companionModeVadDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading the voice activity detection model (1.7 MB)...'**
+  String get companionModeVadDownloading;
+
+  /// No description provided for @companionModeVadModelMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'This brain has no voice activity detection model yet - download it under Capabilities > Models'**
+  String get companionModeVadModelMissing;
+
+  /// No description provided for @companionModeVadUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot reach the brain\'s voice activity detection service - is the brain up yet?'**
+  String get companionModeVadUnavailable;
+
   /// No description provided for @companionModeUtteranceFailed.
   ///
   /// In en, this message translates to:

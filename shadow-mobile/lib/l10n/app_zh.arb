@@ -185,6 +185,9 @@
       }
     }
   },
+  "companionModeVadDownloading": "正在下载语音活动检测模型（1.7MB）……",
+  "companionModeVadModelMissing": "这台大脑还没装语音活动检测模型 —— 去『能力→模型』下载它",
+  "companionModeVadUnavailable": "连不上大脑的语音活动检测服务 —— 大脑还没起来？",
   "companionModeUtteranceFailed": "这一句没送出去（转写没成？大脑没回？）",
   "companionModeBrainFailed": "大脑没能起来 —— 陪伴模式接不上（{reason}）",
   "@companionModeBrainFailed": {

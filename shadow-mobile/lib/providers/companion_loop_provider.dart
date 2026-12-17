@@ -6,7 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../asr_engine.dart';
 import '../l10n/current_l10n.dart';
 import '../services/companion_vad.dart';
+import '../services/companion_vad_provisioner.dart';
+import '../services/encephalon/encephalon_client.dart';
 import 'chat_provider.dart';
+import 'neuron_pull_provider.dart';
 
 /// **陪伴回路走到哪一步了**。
 enum CompanionPhase {
@@ -261,11 +264,14 @@ class CompanionLoopNotifier extends StateNotifier<CompanionLoopState> {
       } catch (e) {
         // ⚠️ **VAD 那一面打不通 ⇒ ⇒ 说真话**（不许静默 ⇒ ⇒ 界面还显示「在听」
         // ⇒ ⇒ 而其实端点永远判不出来 ⇒ ⇒ 陪伴模式静默失灵）。
-        state = state.copyWith(
-          error: currentL10n().companionModeVadFailed(e.toString()),
-        );
+        // ⚠️ **但说人话**（2026-12-16 真机一刀）—— 「CompanionVadException: …」
+        // 用户读不懂 ⇒ ⇒ 按病因分派（模型没装／正在下／连不上／其它）。
+        state = state.copyWith(error: _vadFailureText(e));
         return;
       }
+      // ⚠️ **VAD 那一格通了 ⇒ ⇒ 把「正在下载…」那一行收走**（下载完了不许
+      // 还挂着它）⇒ ⇒ 但**别的**失败不许被这一格顺手抹掉。
+      _clearVadNotice();
       if (endpoint == null) {
         if (watcher.hasSpeech && state.phase == CompanionPhase.listening) {
           state = state.copyWith(phase: CompanionPhase.hearing);
@@ -275,6 +281,21 @@ class CompanionLoopNotifier extends StateNotifier<CompanionLoopState> {
       await _deliver(endpoint);
     } finally {
       _polling = false;
+    }
+  }
+
+  /// **VAD 那一格通了 ⇒ ⇒ 把「正在下载…」那一行收走**。
+  ///
+  /// ⚠️ **只收 VAD 那一格的** ⇒ ⇒ 「这一句没送出去」那种别的失败不许被
+  /// 这一格顺手抹掉（失败要说得住，不是说完就没）。
+  void _clearVadNotice() {
+    final l10n = currentL10n();
+    final e = state.error;
+    if (e == null) return;
+    if (e == l10n.companionModeVadDownloading ||
+        e == l10n.companionModeVadModelMissing ||
+        e == l10n.companionModeVadUnavailable) {
+      state = state.copyWith(error: null);
     }
   }
 
@@ -311,6 +332,31 @@ class CompanionLoopNotifier extends StateNotifier<CompanionLoopState> {
   }
 }
 
+/// **VAD 那一面回错了 ⇒ ⇒ 界面那一格说人话**（2026-12-16 真机一刀）。
+///
+/// ⚠️ **不许把原始异常串直接怼到界面上** —— 「CompanionVadException: …」
+/// 用户读不懂 ⇒ ⇒ 也不知道该做什么 ⇒ ⇒ 按**病因**分派：
+/// · 「模型没装」⇒ ⇒ 说清去哪儿下载（那一格有出口）；
+/// · 「正在下」⇒ ⇒ 那是**进行中**，不是失败；
+/// · 「连不上」⇒ ⇒ 说清大脑可能还没起来；
+/// · 其余 ⇒ ⇒ 原话带上（细节不许丢）。
+String _vadFailureText(Object e) {
+  if (e is CompanionVadException) {
+    switch (e.kind) {
+      case CompanionVadFailureKind.provisioning:
+        return currentL10n().companionModeVadDownloading;
+      case CompanionVadFailureKind.modelNotRegistered:
+        return currentL10n().companionModeVadModelMissing;
+      case CompanionVadFailureKind.unreachable:
+        return currentL10n().companionModeVadUnavailable;
+      case CompanionVadFailureKind.rejected:
+      case CompanionVadFailureKind.decodeFailed:
+        break;
+    }
+  }
+  return currentL10n().companionModeVadFailed(e.toString());
+}
+
 /// **陪伴回路的 provider** —— 把四条缝接上**真的**那几份。
 ///
 /// ⚠️ **缝从缝里进来** ⇒ ⇒ notifier 本身**不知道** chat provider 长什么样
@@ -319,12 +365,31 @@ final companionLoopProvider =
     StateNotifierProvider<CompanionLoopNotifier, CompanionLoopState>((ref) {
       final chat = ref.read(chatProvider.notifier);
 
+      // ⚠️ **备货那一件**（2026-12-16 真机一刀）—— 「那枚模型没在盘上」
+      // ⇒ ⇒ 走 App 自己的下载链把它下下来 ⇒ ⇒ 这一格能**自愈**
+      // ⇒ ⇒ 不用用户自己跑去设置页找。
+      // ⚠️ **下载链只有一份**（neuronPullProvider ＝ 唯一主人）⇒ ⇒ 这里
+      // 只是**调它**⇒ ⇒ 不另造一条实现。
+      final pull = ref.read(neuronPullProvider.notifier);
+      final provisioner = CompanionVadProvisioner(
+        loadCatalog: () async {
+          await pull.load();
+          return ref.read(neuronPullProvider).catalog ?? const <NeuronCatalogEntry>[];
+        },
+        startDownload: (entry) => pull.download(entry),
+        jobs: () => ref.read(neuronPullProvider).jobs.values.toList(),
+        delay: (d) => Future<void>.delayed(d),
+      );
+
       final notifier = CompanionLoopNotifier(
-        probe: CompanionVadClient(
-          // ⚠️ **现读** ⇒ ⇒ 大脑重启／端口变了都跟得上。
-          port: () => AsrEngine.runtimeAgentPort?.call() ?? 0,
-          token: () => (AsrEngine.runtimeAdminToken?.call() ?? '').trim(),
-          model: 'silero-vad',
+        probe: CompanionVadAutoProbe(
+          inner: CompanionVadClient(
+            // ⚠️ **现读** ⇒ ⇒ 大脑重启／端口变了都跟得上。
+            port: () => AsrEngine.runtimeAgentPort?.call() ?? 0,
+            token: () => (AsrEngine.runtimeAdminToken?.call() ?? '').trim(),
+            model: 'silero-vad',
+          ),
+          provision: provisioner.ensureReady,
         ),
         openMic: () async {
           await chat.startAudioRecording();

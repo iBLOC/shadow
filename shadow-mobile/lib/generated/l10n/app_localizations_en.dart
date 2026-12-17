@@ -518,6 +518,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get companionModeVadDownloading =>
+      'Downloading the voice activity detection model (1.7 MB)...';
+
+  @override
+  String get companionModeVadModelMissing =>
+      'This brain has no voice activity detection model yet - download it under Capabilities > Models';
+
+  @override
+  String get companionModeVadUnavailable =>
+      'Cannot reach the brain\'s voice activity detection service - is the brain up yet?';
+
+  @override
   String get companionModeUtteranceFailed =>
       'That turn did not go through (transcription failed? no reply?)';
 
