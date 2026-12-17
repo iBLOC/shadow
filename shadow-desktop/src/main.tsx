@@ -7,6 +7,9 @@ import { installErrorLogBridge } from "./stores/errorLogStore";
 import { installGlobalErrorHandlers } from "./lib/errorTriggers";
 import { installHttpErrorInterceptor } from "./lib/httpInterceptor";
 import "./index.css";
+/* ⚠️ **菜单表面（右键菜单 / 子菜单浮出层）的浮层档阴影** —— 独立文件，
+   不进 index.css（那条正被另一条在途改动碰着）⇒ ⇒ 规则见 styles/menu-surface.css。 */
+import "./styles/menu-surface.css";
 import "./i18n";
 
 installGlobalErrorHandlers();

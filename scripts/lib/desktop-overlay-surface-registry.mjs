@@ -213,3 +213,34 @@ export const OVERLAY_CONTENT_ANCHORS = [
  * ⇒ ⇒ 所以标准属性必须写在「不认伪元素的引擎」那一支里。
  */
 export const SCROLLBAR_STANDARD_GUARD = '@supports not selector(::-webkit-scrollbar)';
+/**
+ * **菜单表面（右键菜单 / 子菜单浮出层）走浮层档** —— 规则所在文件。
+ *
+ * ⚠️ **为什么单独一个文件**（2026-12-17）：index.css 此刻正被另一条在途改动
+ *   碰着 ⇒ ⇒ 这一刀的新样式另立一处 ⇒ ⇒ 合线时不打架。
+ *   载入点＝`shadow-desktop/src/main.tsx`（闸会查「有没有入口 import 它」）。
+ */
+export const MENU_SURFACE_CSS = 'shadow-desktop/src/styles/menu-surface.css';
+
+/**
+ * **本仓自己的右键菜单表面类** —— 必须由接线传给 astryx 的 ContextMenu。
+ * ⚠️ 为什么不用 `.astryx-popover`：那条类名是 astryx **Popover** 表面自己
+ *   带的（规范目标类名）⇒ ⇒ astryx 的 **ContextMenu**（右键菜单）**不吃**它
+ *   ⇒ ⇒ 真机原生窗口实测：右键菜单面的 computed box-shadow =
+ *   `rgba(0,0,0,0.28) 0px 1px 2px 0px`（单层，来自 --shadow-low）。
+ */
+export const MENU_SURFACE_CLASS = 'shadow-menu-surface';
+
+/**
+ * **子菜单浮出层的调用方可控锚点** —— astryx 的 `menuDataTestId`。
+ * ⚠️ astryx **不给**浮出层那层表面任何 caller 可传的类名 ⇒ ⇒ 这是唯一的
+ *   锚点（它落在子菜单那个 `role="menu"` ＝ **画表面**的那一层上）。
+ */
+export const SUBMENU_SURFACE_TEST_ID = 'shadow-menu-submenu';
+
+/** 右键菜单的接线文件（表面类必须在这里交给 astryx 的 ContextMenu） */
+export const CONTEXT_MENU_TSX = 'shadow-desktop/src/components/ui/context-menu.tsx';
+
+/** 下拉菜单的接线文件（子菜单浮出层的锚点在这里接线） */
+export const DROPDOWN_MENU_TSX = 'shadow-desktop/src/components/ui/dropdown-menu.tsx';
+

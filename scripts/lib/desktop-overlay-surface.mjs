@@ -61,6 +61,11 @@ import {
   ASTRYX_POPOVER_CLASS,
   OVERLAY_CONTENT_ANCHORS,
   SCROLLBAR_STANDARD_GUARD,
+  MENU_SURFACE_CSS,
+  MENU_SURFACE_CLASS,
+  SUBMENU_SURFACE_TEST_ID,
+  CONTEXT_MENU_TSX,
+  DROPDOWN_MENU_TSX,
 } from './desktop-overlay-surface-registry.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -497,7 +502,7 @@ export function ruleSingleScrollbarSource({ cssFiles }) {
  *   ⇒ ⇒ 但那一档是 2px 虚线 ⇒ ⇒ 暗色下落在近黑底上 ＝ 肉眼零分层
  *   ⇒ ⇒ 缺陷就这么漏过了闸 ⇒ ⇒ 这一族钉的是**档位**。
  */
-export function ruleOverlaySurfaceShadow({ indexCss, tokensCss, selectTsx }) {
+export function ruleOverlaySurfaceShadow({ indexCss, tokensCss, selectTsx, menuSurfaceCss, contextMenuTsx, dropdownMenuTsx, menuSurfaceCssImported }) {
   const violations = [];
 
   // ---- (a) astryx 浮层表面（菜单 / 右键菜单） ----
@@ -572,6 +577,118 @@ export function ruleOverlaySurfaceShadow({ indexCss, tokensCss, selectTsx }) {
         '⇒ ⇒ 下拉浮层没走浮层档（shadow-overlay）⇒ ⇒ 它和 astryx 菜单不是一个阴影语言 ⇒ ⇒ 用户看到的「菜单阴影不一样」就是这么来的。',
       ));
     }
+  }
+
+  // ---- (d) 菜单表面（右键菜单 / 子菜单浮出层）也要走浮层档 ----
+  //
+  // ⚠️ **2026-12-17 真机原生窗口实测（WebView2/Chromium 148）**：
+  //   右键菜单表面（astryx 的 ContextMenu **自己画**的那层）的 computed
+  //   box-shadow = `rgba(0, 0, 0, 0.28) 0px 1px 2px 0px`
+  //   ⇒ ⇒ **单层**（来自 astryx 的 --shadow-low ＝ 我们的 --shadow-elevation-sm）
+  //   ⇒ ⇒ 暗色下落在 rgb(27,27,27) 的底上 ＝ 肉眼零分层（菜单像贴纸）。
+  //   ⚠️ **为什么 R8 原来没逮住它**：R8 只看 `.astryx-popover` 那一条规则
+  //   ⇒ ⇒ 而 `astryx-popover` 是 astryx **Popover** 表面自己带的规范类名
+  //   ⇒ ⇒ 下拉菜单（走 Popover）吃到它、右键菜单（**不走** Popover）吃不到
+  //   ⇒ ⇒ 「下拉对了、右键错了」这个形状，闸当时看不见。
+  //   ⇒ ⇒ 这一段把**右键菜单表面**与**子菜单浮出层表面**也钉进浮层档，
+  //   并且钉住**本仓的接线**（不然规则在、线没接 ⇒ 等于没修）。
+  if (menuSurfaceCss == null) {
+    violations.push(V(
+      'menu-surface-css-unreadable', MENU_SURFACE_CSS, 0,
+      '读不到 ' + MENU_SURFACE_CSS,
+      '⇒ ⇒ 菜单表面（右键菜单 / 子菜单）的阴影读不到 ⇒ ⇒ 它们走哪一档**判不了** ⇒ ⇒ 不许当干净。',
+    ));
+  } else {
+    const code = stripCssComments(menuSurfaceCss);
+    const overlayDecl = new RegExp(
+      'box-shadow:\\s*var\\(' + OVERLAY_SHADOW_TOKEN + '\\)\\s*!important',
+    );
+    const surfaceRule = new RegExp('\\.' + MENU_SURFACE_CLASS + '\\s*\\{[^}]*\\}').exec(code);
+    if (!surfaceRule) {
+      violations.push(V(
+        'menu-surface-shadow-missing', MENU_SURFACE_CSS, 0,
+        '没有 .' + MENU_SURFACE_CLASS + ' 的规则',
+        '⇒ ⇒ 右键菜单表面没有被本仓的类接管 ⇒ ⇒ 它回到 astryx 的 --shadow-low（单层）⇒ ⇒ 暗色下肉眼零分层（2026-12-17 真机实测）。',
+      ));
+    } else if (!overlayDecl.test(surfaceRule[0])) {
+      violations.push(V(
+        'menu-surface-shadow-not-overlay-tier', MENU_SURFACE_CSS, 0,
+        surfaceRule[0].slice(0, 160),
+        '⇒ ⇒ 右键菜单表面没走浮层档 ' + OVERLAY_SHADOW_TOKEN + ' ⇒ ⇒ 它的阴影档位不由我们定 ⇒ ⇒ 和下拉菜单不是一个阴影语言。',
+      ));
+    }
+    const subRule = new RegExp(
+      '\\[data-testid=["\']' + SUBMENU_SURFACE_TEST_ID + '["\']\\]\\s*\\{[^}]*\\}',
+    ).exec(code);
+    if (!subRule) {
+      violations.push(V(
+        'submenu-surface-shadow-missing', MENU_SURFACE_CSS, 0,
+        '没有 [' + SUBMENU_SURFACE_TEST_ID + '] 的规则',
+        '⇒ ⇒ 子菜单浮出层表面没有被接管 ⇒ ⇒ 它落到 astryx 的 --shadow-low（单层）⇒ ⇒ 子菜单与它的父菜单不是一个阴影语言。',
+      ));
+    } else if (!overlayDecl.test(subRule[0])) {
+      violations.push(V(
+        'submenu-surface-shadow-not-overlay-tier', MENU_SURFACE_CSS, 0,
+        subRule[0].slice(0, 160),
+        '⇒ ⇒ 子菜单浮出层表面没走浮层档 ' + OVERLAY_SHADOW_TOKEN + ' ⇒ ⇒ 它的阴影档位不由我们定。',
+      ));
+    }
+  }
+
+  // ---- (e) 接线：表面类必须真的交给 astryx 的 ContextMenu ----
+  if (contextMenuTsx == null) {
+    violations.push(V(
+      'context-menu-unreadable', CONTEXT_MENU_TSX, 0,
+      '读不到 ' + CONTEXT_MENU_TSX,
+      '⇒ ⇒ 右键菜单的接线读不到 ⇒ ⇒ 表面类有没有交出去**判不了** ⇒ ⇒ 不许当干净。',
+    ));
+  } else {
+    const code = stripComments(contextMenuTsx, {});
+    const idx = code.indexOf('<AstryxContextMenu');
+    const block = idx >= 0 ? code.slice(idx, idx + 1500) : '';
+    if (!new RegExp('className=\\{[^}]*' + MENU_SURFACE_CLASS).test(block)) {
+      violations.push(V(
+        'context-menu-surface-class-missing', CONTEXT_MENU_TSX, 0,
+        '没有把 ' + MENU_SURFACE_CLASS + ' 交给 astryx 的 ContextMenu',
+        '⇒ ⇒ 右键菜单表面没有本仓的类 ⇒ ⇒ CSS 那条规则命不中它 ⇒ ⇒ 规则在、线没接 ⇒ ⇒ 等于没修。',
+      ));
+    }
+    if (!new RegExp('menuDataTestId=["\']' + SUBMENU_SURFACE_TEST_ID + '["\']').test(code)) {
+      violations.push(V(
+        'submenu-hook-missing', CONTEXT_MENU_TSX, 0,
+        '子菜单没传 menuDataTestId="' + SUBMENU_SURFACE_TEST_ID + '"',
+        '⇒ ⇒ 子菜单浮出层那个锚点断了 ⇒ ⇒ CSS 那条规则命不中它 ⇒ ⇒ 子菜单还是单层硬边。',
+      ));
+    }
+  }
+
+  if (dropdownMenuTsx == null) {
+    violations.push(V(
+      'dropdown-menu-unreadable', DROPDOWN_MENU_TSX, 0,
+      '读不到 ' + DROPDOWN_MENU_TSX,
+      '⇒ ⇒ 下拉菜单的接线读不到 ⇒ ⇒ 子菜单浮出层的锚点**判不了** ⇒ ⇒ 不许当干净。',
+    ));
+  } else {
+    const code = stripComments(dropdownMenuTsx, {});
+    if (!new RegExp('menuDataTestId=["\']' + SUBMENU_SURFACE_TEST_ID + '["\']').test(code)) {
+      violations.push(V(
+        'submenu-hook-missing', DROPDOWN_MENU_TSX, 0,
+        '子菜单没传 menuDataTestId="' + SUBMENU_SURFACE_TEST_ID + '"',
+        '⇒ ⇒ 下拉菜单里的子菜单浮出层没有锚点 ⇒ ⇒ 它还是单层硬边（和右键菜单里的子菜单同一个病）。',
+      ));
+    }
+  }
+
+  // ---- (f) 规则必须**进产物** ----
+  // ⚠️ **为什么单独判这一条**：2026-12-16 那一刀学到的那一格 ——
+  //   「规则在文件里」≠「规则生效」（滚动条那族的教训：写对了但引擎不认）。
+  //   ⇒ ⇒ 这个 CSS 必须被某个入口 import，否则它永远不生效。
+  if (menuSurfaceCssImported === false) {
+    violations.push(V(
+      'menu-surface-css-not-imported', MENU_SURFACE_CSS, 0,
+      '没有任何入口 import 它',
+      '⇒ ⇒ 规则在文件里但**没进产物** ⇒ ⇒ 右键菜单还是那一档单层阴影 ⇒ ⇒ 「规则在」≠「规则生效」。',
+    ));
   }
   return violations;
 }
@@ -752,6 +869,18 @@ const GOOD_SCROLLBAR_CSS = [
   '::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); }',
   '::-webkit-scrollbar-corner { background: var(--scrollbar-track); }',
 ].join('\n');
+
+/* ---- R8 新增段的「好样本」—— 供负控用（变异用例必须能判红） ---- */
+const GOOD_MENU_SURFACE_CSS = [
+  '.shadow-menu-surface { box-shadow: var(--shadow-overlay) !important; }',
+  "[data-testid='shadow-menu-submenu'] { box-shadow: var(--shadow-overlay) !important; }",
+].join('\n');
+const GOOD_CONTEXT_MENU_TSX = [
+  "<AstryxContextMenu className={cn('shadow-menu-surface', contentProps.className)}>",
+  '<AstryxContextMenuSubMenu menuDataTestId="shadow-menu-submenu" />',
+].join('\n');
+const GOOD_DROPDOWN_MENU_TSX =
+  '<AstryxDropdownMenuSubMenu menuDataTestId="shadow-menu-submenu" />';
 
 export const POSITIVE_CONTROLS = [
   {
@@ -962,6 +1091,89 @@ export const POSITIVE_CONTROLS = [
     },
   },
   {
+    rule: 'R8',
+    name: '负控 R8：右键菜单表面回到 --shadow-low ⇒ 必须判红（2026-12-17 真机那一格）',
+    run: () => {
+      const r = ruleOverlaySurfaceShadow({
+        indexCss: '.astryx-popover { box-shadow: var(--shadow-overlay) !important; }',
+        tokensCss: ':root { --shadow-overlay: var(--shadow-elevation-lg), inset 0 0 0 1px #fff; }',
+        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] shadow-overlay'",
+        menuSurfaceCss: GOOD_MENU_SURFACE_CSS.replace(
+          '.shadow-menu-surface { box-shadow: var(--shadow-overlay) !important; }',
+          '.shadow-menu-surface { box-shadow: var(--shadow-low) !important; }',
+        ),
+        contextMenuTsx: GOOD_CONTEXT_MENU_TSX,
+        dropdownMenuTsx: GOOD_DROPDOWN_MENU_TSX,
+        menuSurfaceCssImported: true,
+      });
+      return r.some((x) => x.kind === 'menu-surface-shadow-not-overlay-tier');
+    },
+  },
+  {
+    rule: 'R8',
+    name: '负控 R8：子菜单浮出层的规则被删 ⇒ 必须判红',
+    run: () => {
+      const r = ruleOverlaySurfaceShadow({
+        indexCss: '.astryx-popover { box-shadow: var(--shadow-overlay) !important; }',
+        tokensCss: ':root { --shadow-overlay: var(--shadow-elevation-lg), inset 0 0 0 1px #fff; }',
+        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] shadow-overlay'",
+        menuSurfaceCss: '.shadow-menu-surface { box-shadow: var(--shadow-overlay) !important; }',
+        contextMenuTsx: GOOD_CONTEXT_MENU_TSX,
+        dropdownMenuTsx: GOOD_DROPDOWN_MENU_TSX,
+        menuSurfaceCssImported: true,
+      });
+      return r.some((x) => x.kind === 'submenu-surface-shadow-missing');
+    },
+  },
+  {
+    rule: 'R8',
+    name: '负控 R8：右键菜单的接线没把表面类交给 astryx ⇒ 必须判红（规则在、线没接）',
+    run: () => {
+      const r = ruleOverlaySurfaceShadow({
+        indexCss: '.astryx-popover { box-shadow: var(--shadow-overlay) !important; }',
+        tokensCss: ':root { --shadow-overlay: var(--shadow-elevation-lg), inset 0 0 0 1px #fff; }',
+        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] shadow-overlay'",
+        menuSurfaceCss: GOOD_MENU_SURFACE_CSS,
+        contextMenuTsx: GOOD_CONTEXT_MENU_TSX.replace("cn('shadow-menu-surface', contentProps.className)", 'contentProps.className'),
+        dropdownMenuTsx: GOOD_DROPDOWN_MENU_TSX,
+        menuSurfaceCssImported: true,
+      });
+      return r.some((x) => x.kind === 'context-menu-surface-class-missing');
+    },
+  },
+  {
+    rule: 'R8',
+    name: '负控 R8：子菜单的 menuDataTestId 锚点断了 ⇒ 必须判红',
+    run: () => {
+      const r = ruleOverlaySurfaceShadow({
+        indexCss: '.astryx-popover { box-shadow: var(--shadow-overlay) !important; }',
+        tokensCss: ':root { --shadow-overlay: var(--shadow-elevation-lg), inset 0 0 0 1px #fff; }',
+        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] shadow-overlay'",
+        menuSurfaceCss: GOOD_MENU_SURFACE_CSS,
+        contextMenuTsx: GOOD_CONTEXT_MENU_TSX.replace(' menuDataTestId="shadow-menu-submenu"', ''),
+        dropdownMenuTsx: GOOD_DROPDOWN_MENU_TSX,
+        menuSurfaceCssImported: true,
+      });
+      return r.some((x) => x.kind === 'submenu-hook-missing');
+    },
+  },
+  {
+    rule: 'R8',
+    name: '负控 R8：菜单表面的 CSS 没被任何入口 import ⇒ 必须判红（「规则在」≠「规则生效」）',
+    run: () => {
+      const r = ruleOverlaySurfaceShadow({
+        indexCss: '.astryx-popover { box-shadow: var(--shadow-overlay) !important; }',
+        tokensCss: ':root { --shadow-overlay: var(--shadow-elevation-lg), inset 0 0 0 1px #fff; }',
+        selectTsx: "const a = 'max-h-[--radix-select-content-available-height] shadow-overlay'",
+        menuSurfaceCss: GOOD_MENU_SURFACE_CSS,
+        contextMenuTsx: GOOD_CONTEXT_MENU_TSX,
+        dropdownMenuTsx: GOOD_DROPDOWN_MENU_TSX,
+        menuSurfaceCssImported: false,
+      });
+      return r.some((x) => x.kind === 'menu-surface-css-not-imported');
+    },
+  },
+  {
     rule: 'R9',
     name: '负控 R9：标准属性无条件写在元素上 ⇒ 必须判红（真机实测那一格）',
     run: () => {
@@ -1062,6 +1274,15 @@ export function runGate({ root = REPO_ROOT } = {}) {
     indexCss: readRel(root, INDEX_CSS),
     tokensCss: readRel(root, TOKENS_CSS),
     selectTsx: readRel(root, 'shadow-desktop/src/components/ui/select.tsx'),
+    // ⚠️ **2026-12-17 真机原生窗口实测那一格**：右键菜单表面（astryx ContextMenu
+    //   自己画的那层）＋子菜单浮出层表面 ⇒ ⇒ 它们也必须走浮层档。
+    menuSurfaceCss: readRel(root, MENU_SURFACE_CSS),
+    contextMenuTsx: readRel(root, CONTEXT_MENU_TSX),
+    dropdownMenuTsx: readRel(root, DROPDOWN_MENU_TSX),
+    // ⚠️ 「规则在」≠「规则生效」⇒ ⇒ 必须有入口 import 那个 CSS。
+    menuSurfaceCssImported: sources.some(
+      (s) => typeof s.text === 'string' && s.text.includes('styles/menu-surface.css'),
+    ),
   }));
   violations.push(...ruleScrollbarEngineIsolation({ scrollbarCss }));
   violations.push(...ruleOverlayContentBorder({ anchors: OVERLAY_CONTENT_ANCHORS, sources }));

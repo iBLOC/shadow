@@ -341,6 +341,13 @@ export function DropdownMenuSub({ children }: DropdownMenuSubProps) {
     <AstryxDropdownMenuSubMenu
       label={menuRowLabel(triggerProps.children)}
       className={triggerProps.className}
+      /**
+       * ⚠️ **子菜单浮出层的表面锚点** —— astryx 的 flyout 自己那层表面读
+       *   `--shadow-low`（单层）⇒ ⇒ 这里用 astryx 唯一的调用方可控锚点
+       *   （`menuDataTestId`）把它认出来
+       *   ⇒ ⇒ 规则在 `src/styles/menu-surface.css`。
+       */
+      menuDataTestId="shadow-menu-submenu"
     >
       {contentProps.children}
     </AstryxDropdownMenuSubMenu>

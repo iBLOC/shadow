@@ -1,0 +1,42 @@
+/* ============================================================
+ * 菜单表面（右键菜单 / 子菜单浮出层）—— 阴影走「浮层档」
+ * ============================================================
+ *
+ * ⚠️ **为什么单独立一个文件**（不塞进 index.css）：
+ *   index.css 此刻正被另一条在途改动碰着 ⇒ ⇒ 这一刀的新样式另立一处
+ *   ⇒ ⇒ 两边合线时不打架（合线由协调方做）。
+ *   载入点：`src/main.tsx`（`import './styles/menu-surface.css'`）。
+ *
+ * ⚠️ **为什么右键菜单不吃 `.astryx-popover` 那条规则**：
+ *   astryx 的 **Popover** 表面会自己带上 `astryx-popover` 这个规范类名
+ *   （Popover.doc.mjs：「Canonical broad target for the painted Popover
+ *   surface」）⇒ ⇒ 走 astryx Popover 的**下拉菜单**已经吃到 index.css
+ *   里那条浮层档规则（真机实测：三层投影 ＋ 1px 内描边 ✔）。
+ *   而 astryx 的 **ContextMenu**（右键菜单）**自己画表面**，那层的类名是
+ *   `astryx-context-menu` ⇒ ⇒ 它**不吃**那条规则
+ *   ⇒ ⇒ 真机原生窗口实测（2026-12-17，WebView2/Chromium 148）：
+ *   它的 computed box-shadow = `rgba(0, 0, 0, 0.28) 0px 1px 2px 0px`
+ *   （**单层**，来自 astryx 的 `--shadow-low` ＝ 我们的 --shadow-elevation-sm）
+ *   ⇒ ⇒ 暗色下落在 rgb(27,27,27) 的底上 ＝ 肉眼零分层（菜单像贴纸）。
+ *
+ * ⚠️ **为什么必须无层 ＋ !important**：
+ *   astryx 那条规则在 `@layer astryx-base` 里 ⇒ ⇒ **层序比较先于特异性**
+ *   ⇒ ⇒ 只有**无层**规则才压得过它（这与 index.css 里 .astryx-popover 同理）。
+ */
+
+/* 右键菜单表面 —— 本仓自己的类（由 components/ui/context-menu.tsx 传给 astryx 的 ContextMenu）。 */
+.shadow-menu-surface {
+  box-shadow: var(--shadow-overlay) !important;
+}
+
+/* ⚠️ **子菜单浮出层（astryx 的 flyout）** —— 它自己那层表面读 `--shadow-low`
+ *   （astryx DropdownMenuSubMenu 里 flyoutSurface / menu 两处）⇒ ⇒ 同样落回单层。
+ *   ⚠️ astryx **不给**这层任何 caller 可传的类名 ⇒ ⇒ 这里用 astryx 唯一的
+ *   **调用方可控**锚点：`menuDataTestId`（它落在子菜单那个 `role="menu"`
+ *   元素上 —— 也就是**画表面**的那一层）⇒ ⇒ 本仓在
+ *   `components/ui/dropdown-menu.tsx` 与 `components/ui/context-menu.tsx`
+ *   里把它传成 'shadow-menu-submenu'（两边同一个值 ⇒ 同一个钩子）。
+ */
+[data-testid='shadow-menu-submenu'] {
+  box-shadow: var(--shadow-overlay) !important;
+}

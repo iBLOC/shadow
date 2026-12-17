@@ -92,7 +92,13 @@ export function ContextMenu({
        * 消息列里的那个 flex item，否则用户消息的 `self-end` 会落空。
        */
       triggerXstyle={{ display: 'contents' }}
-      className={contentProps.className}
+      /**
+       * ⚠️ **右键菜单表面自己画阴影**（astryx 的 ContextMenu 不走 Popover
+       *   ⇒ ⇒ 它**不吃** index.css 里 `.astryx-popover` 那条浮层档规则）
+       *   ⇒ ⇒ 这里把本仓自己的表面类交给它
+       *   ⇒ ⇒ 规则在 `src/styles/menu-surface.css`（无层 ＋ !important）。
+       */
+      className={cn('shadow-menu-surface', contentProps.className)}
       menuWidth="10rem"
     >
       {triggerProps.children}
@@ -305,6 +311,13 @@ export function ContextMenuSub({ children }: { children?: React.ReactNode }) {
     <AstryxContextMenuSubMenu
       label={menuRowLabel(triggerProps.children)}
       className={triggerProps.className}
+      /**
+       * ⚠️ **子菜单浮出层的表面锚点** —— astryx 不给这层任何 caller 可传的类名
+       *   ⇒ ⇒ 这里用 astryx 唯一的调用方可控锚点（`menuDataTestId`，
+       *   它落在子菜单那个 `role="menu"` ＝ 画表面那一层上）
+       *   ⇒ ⇒ 规则在 `src/styles/menu-surface.css`（与下拉菜单同一个值）。
+       */
+      menuDataTestId="shadow-menu-submenu"
     >
       {contentProps.children}
     </AstryxContextMenuSubMenu>
