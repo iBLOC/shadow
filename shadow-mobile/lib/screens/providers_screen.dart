@@ -8,6 +8,7 @@ import '../providers/encephalon_provider.dart';
 // ⇒ ⇒ 目录 ⇒ ⇒ 新加的供应商在下拉里永远不出现 ⇒ ⇒ 「重启 app 才可以选」）。
 import '../providers/brain_model_source_provider.dart';
 import '../services/error_reporter.dart';
+import '../services/encephalon/brain_transport.dart';
 import '../services/encephalon/encephalon_client.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/models/neuron_download_sheet.dart';
@@ -820,6 +821,23 @@ class _AddProviderSheet extends ConsumerStatefulWidget {
   ConsumerState<_AddProviderSheet> createState() => _AddProviderSheetState();
 }
 
+/// **把一次失败说成人话**（2026-12-17）—— 传输层失败（大脑没接上）与大脑的
+/// **判决**分开说。
+///
+/// ⚠ **为什么**：原来直接 `e.toString()` ⇒ ⇒ 界面上挂着一整句 socket 层的
+/// 英文（`BrainTransportException: brain transport failure on …`）⇒ ⇒ 用户
+/// 看到的是「App 坏了」，而不是「这一发没发出去」。
+///
+/// ⚠ **原话必须留着** —— 排查要靠它（是哪条连接断的、断在写还是在读）⇒ ⇒
+/// 这里**加一句人话，不替掉原话**。
+String describeBrainFailure(AppLocalizations l10n, Object error) {
+  final raw = error.toString();
+  if (error is BrainTransportException) {
+    return '${l10n.connectionError} ($raw)';
+  }
+  return raw;
+}
+
 class _AddProviderSheetState extends ConsumerState<_AddProviderSheet> {
   String _selectedPresetId = _kCustom;
   final _apiKeyController = TextEditingController();
@@ -1258,6 +1276,8 @@ class _AddProviderSheetState extends ConsumerState<_AddProviderSheet> {
   /// 「测试并获取模型」—— **无状态**预览（大脑面 POST /models/providers/preview）。
   Future<void> _doPreview() async {
     final notifier = ref.read(providersNotifierProvider.notifier);
+    // ⚠ **词表** —— 「说人话」那句要用它的键（2026-12-17）。
+    final l10n = AppLocalizations.of(context)!;
     final key = _apiKeyController.text.trim();
     final preset = isCustom ? null : _presetFor(_selectedPresetId);
     setState(() {
@@ -1290,7 +1310,8 @@ class _AddProviderSheetState extends ConsumerState<_AddProviderSheet> {
     } catch (e) {
       if (!mounted) return;
       ErrorReporter.report(tag: 'providers_screen', error: e);
-      setState(() => _previewError = e.toString());
+      // ⚠ **说人话 ＋ 保留原话**（2026-12-17）—— 原话不许替掉（排查靠它）。
+      setState(() => _previewError = describeBrainFailure(l10n, e));
     } finally {
       if (mounted) setState(() => _previewing = false);
     }
