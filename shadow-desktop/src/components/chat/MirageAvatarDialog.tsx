@@ -7,15 +7,22 @@ import {
   MIRAGE_RAISE_ARM,
   drawAvatarFrame,
   fetchAvatarFrame,
+  fetchAvatarNaturalState,
   fetchAvatarStatus,
   playAvatarMotion,
   resetAvatar,
   sendAvatarPose,
+  setAvatarNaturalEnabled,
+  setAvatarNaturalSpeaking,
+  type AvatarNaturalState,
   type AvatarStatus,
 } from '../../lib/mirageAvatar';
 
 /** 取帧的间隔（毫秒）—— 10 fps（小窗档；见 lib/mirageAvatar.ts 的带宽口径）。 */
 const FRAME_INTERVAL_MS = 100;
+
+/** 读自然动作状态的间隔（毫秒）—— 读数面不必跟帧一样快。 */
+const NATURAL_POLL_MS = 400;
 
 /**
  * 数字人 —— 对话页右上角那张脸点开的那一块。
@@ -37,6 +44,7 @@ export function MirageAvatarDialog({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [status, setStatus] = useState<AvatarStatus | null>(null);
   const [reason, setReason] = useState<string | null>(null);
+  const [natural, setNatural] = useState<AvatarNaturalState | null>(null);
 
   // ❶ **问一次状态** —— 数字人在不在、为什么不在。
   useEffect(() => {
@@ -77,6 +85,41 @@ export function MirageAvatarDialog({
     const timer = window.setInterval(() => {
       void tick();
     }, FRAME_INTERVAL_MS);
+    return () => {
+      stop = true;
+      window.clearInterval(timer);
+    };
+  }, [isOpen, status?.ready]);
+
+  // ❸ **自然动作层** —— 形象待机时也要有活气（不是只循环一个写死的动作）。
+  //
+  // ⚠️ **开着它 ⇒ ⇒ 宿主自己会挑动作**（冷却 ＋ 防抖 ＋ 去重 ＋ 可复现随机源）
+  // ⇒ ⇒ 界面只要负责「把读数显示出来」。
+  useEffect(() => {
+    if (!isOpen || !status?.ready) return;
+    let stop = false;
+    void (async () => {
+      const r = await setAvatarNaturalEnabled(true);
+      if (!stop && !r.ok) setReason(r.reason);
+    })();
+    return () => {
+      stop = true;
+    };
+  }, [isOpen, status?.ready]);
+
+  // ❹ **「现在在播哪条」** —— 读数轮询（**不是那个正式的场景报告通道**）。
+  useEffect(() => {
+    if (!isOpen || !status?.ready) return;
+    let stop = false;
+    const tick = async () => {
+      const r = await fetchAvatarNaturalState();
+      if (stop) return;
+      if (r.ok) setNatural(r.value);
+    };
+    void tick();
+    const timer = window.setInterval(() => {
+      void tick();
+    }, NATURAL_POLL_MS);
     return () => {
       stop = true;
       window.clearInterval(timer);
@@ -124,7 +167,55 @@ export function MirageAvatarDialog({
             ) : null}
           </div>
         )}
+        {natural ? (
+          // ⚠️ **后两行是诊断读数**（key=value）—— 它们是**读数面**，不是 UI 文案
+          //    ⇒ ⇒ 与「真实原因」同一族：不塞进 i18n 模板。
+          <div
+            data-testid="mirage-natural"
+            className="flex w-full flex-col items-center gap-1 text-xs text-muted-foreground"
+          >
+            <p data-testid="mirage-natural-now">
+              {t('mirage.naturalNowPlaying')}：
+              {natural.currentNameZh ?? t('mirage.naturalIdleNow')}
+              {natural.currentId
+                ? `（${natural.currentId} · ${natural.positionMs}/${natural.durationMs ?? 0} ms）`
+                : ''}
+            </p>
+            <p data-testid="mirage-natural-switches">
+              {t('mirage.naturalSwitches')}：
+              {natural.switches.length > 0
+                ? natural.switches
+                    .map((s) => `${s.atMs}ms ${s.id}`)
+                    .join(' · ')
+                : '—'}
+            </p>
+            <p data-testid="mirage-natural-counters">
+              counters: played={natural.played} debounce={natural.rejectedDebounce} gap=
+              {natural.rejectedGap} dedup={natural.rejectedDuplicate} cooldown=
+              {natural.rejectedCooldown} skipped={natural.cooldownSkipped} library=
+              {natural.libraryLen}
+            </p>
+          </div>
+        ) : null}
         <div className="flex flex-wrap items-center justify-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!ready}
+            data-testid="mirage-natural-toggle"
+            onClick={() => void run(() => setAvatarNaturalEnabled(!(natural?.enabled ?? false)))}
+          >
+            {t('mirage.naturalToggle')}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!ready}
+            data-testid="mirage-natural-speaking"
+            onClick={() => void run(() => setAvatarNaturalSpeaking(!(natural?.speaking ?? false)))}
+          >
+            {natural?.speaking ? t('mirage.naturalSpeaking') : t('mirage.naturalIdle')}
+          </Button>
           <Button
             size="sm"
             variant="outline"

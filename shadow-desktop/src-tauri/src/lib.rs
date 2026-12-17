@@ -536,6 +536,10 @@ pub fn run() {
             mirage_avatar::mirage_avatar_set_pose,
             mirage_avatar::mirage_avatar_play_motion,
             mirage_avatar::mirage_avatar_reset,
+            // ── 自然动作层（2026-12-18）—— 会挑动作 ＋ 「现在在播哪条」 ──
+            mirage_avatar::mirage_avatar_natural_enabled,
+            mirage_avatar::mirage_avatar_natural_speaking,
+            mirage_avatar::mirage_avatar_natural_state,
             // ── 局域网大脑共享（第 1 刀）───────────────────────────────
             lan_shared_pair_begin,
             lan_shared_pair_claims,

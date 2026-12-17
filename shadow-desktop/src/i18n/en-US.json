@@ -158,7 +158,14 @@
     "raiseArm": "Raise the right arm",
     "playMotion": "Play a motion",
     "reset": "Back to neutral",
-    "fallback": "The digital human did not come up — falling back to the 2D face"
+    "fallback": "The digital human did not come up — falling back to the 2D face",
+    "naturalToggle": "Natural motion",
+    "naturalSpeaking": "Speaking",
+    "naturalIdle": "Idle",
+    "naturalNowPlaying": "Now playing",
+    "naturalIdleNow": "Nothing playing",
+    "naturalSwitches": "Motion switches",
+    "naturalCounters": "Counters"
   },
   "nav": {
     "tasks": "Task Board",
