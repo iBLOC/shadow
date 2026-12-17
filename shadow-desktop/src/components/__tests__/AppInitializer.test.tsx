@@ -89,6 +89,7 @@ vi.mock('../../stores/encephalonStore', () => ({
 }));
 
 import { AppInitializer } from '../AppInitializer';
+import { STARTUP_EXIT_MS } from '../StartupScreen';
 
 type Reply = { status: number; body?: unknown; throws?: string };
 
@@ -156,6 +157,23 @@ function renderInit() {
 /** 等探测跑完（跑完才会把 children 放出来）。 */
 async function settled() {
   await waitFor(() => expect(screen.getByTestId('child')).toBeTruthy());
+}
+
+/**
+ * **假时钟下**让「探活 ⇒ 就绪 ⇒ 问模型 ⇒ 门开」这条微任务链走完。
+ *
+ * ⚠️ 为什么要两步 —— 第一推只走到「链开始跑」；链本身全是微任务 ⇒ ⇒ 要等
+ * `act` 收尾时才冲干净 ⇒ ⇒ 门一开时挂上的那个摘除定时器落在**第一推之后**
+ * ⇒ ⇒ 所以再推一步 0ms，让「已经在门开那一刻到点」的定时器也发得出去。
+ * （推完假时钟 ≤ 100ms —— 离退场起点远不到 STARTUP_EXIT_MS。）
+ */
+async function settleGate() {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(100);
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
 }
 
 beforeEach(() => {
@@ -259,7 +277,9 @@ describe('AppInitializer —— 「有没有配好模型」', () => {
  * ❸ **不再有 10 秒硬放行**（⇒ 推过 11 秒**仍然不放行**）；
  * ❹ **探活挂住 ⇒ 门不冻**（⇒ 上界到了就换下一跳 ⇒ 循环还在跳）；
  * ❺ 过了逃生窗口 ⇒ 出现「不等了，进入」（⇒ 用户**自己**决定）；
- * ❻ **「起不来」专屏**（⇒ 原话 ＋ 「重试」）与「没拿到钥匙」那一格。
+ * ❻ **「起不来」专屏**（⇒ 原话 ＋ 「重试」）与「没拿到钥匙」那一格；
+ * ❼ **门一开 ⇒ 页面立刻挂载、启动画面在页面之上淡出**（⇒ 功能上一步不等动画）；
+ * ❽ **系统要求「减少动效」⇒ 不演淡出，立刻摘**。
  */
 describe('AppInitializer —— 大脑就绪门（盖住每一个页面）', () => {
   it('❶ 大脑没起来 ⇒ **页面不渲染** ＋ 加载文案在场', async () => {
@@ -274,10 +294,59 @@ describe('AppInitializer —— 大脑就绪门（盖住每一个页面）', () 
     expect(screen.getByTestId('brain-waiting')).toBeTruthy();
   });
 
-  it('❷ 大脑起来 ⇒ 放行（页面这时才渲染）', async () => {
+  it('❷ 大脑起来 ⇒ 放行（页面**立刻**挂载；启动画面盖在上面淡出，淡完才摘）', async () => {
     renderInit();
     await settled();
+    // ⚠️ 页面一出来，启动画面**还在** —— 它是在页面之上淡出去的，
+    // 不是「啪」地消失（退场层的形状见 ❼）。
+    expect(screen.getByText('brainStartup.starting')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('brainStartup.starting')).toBeNull());
+  });
+
+  it('❼ 门一开 ⇒ 页面立刻挂载（请求不等动画），启动画面盖在上面退场 ⇒ 演完那一下才摘', async () => {
+    vi.useFakeTimers();
+
+    renderInit();
+    await settleGate();
+    // ⚠️ **承重** —— 页面已经在 DOM 里（功能上一步没等），而启动画面还在。
+    expect(screen.getByTestId('child')).toBeTruthy();
+    const splash = screen.getByText('brainStartup.starting').closest('.startup');
+    expect(splash).toHaveAttribute('data-leaving');
+    expect(splash).toHaveClass('fixed', 'inset-0', 'z-50', 'pointer-events-none');
+    expect(splash).toHaveAttribute('aria-hidden', 'true');
+    // 退场中不画按钮（这一层已经不接事件了）。
+    expect(screen.queryByTestId('brain-skip')).toBeNull();
+
+    // 淡出没演完 ⇒ ⇒ 还在（settle 之后假时钟离退场起点不足 200ms ＜ 320ms）。
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    expect(screen.getByText('brainStartup.starting')).toBeTruthy();
+
+    // 演完 ⇒ ⇒ 摘掉；页面一直都在。
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STARTUP_EXIT_MS);
+    });
     expect(screen.queryByText('brainStartup.starting')).toBeNull();
+    expect(document.querySelector('.startup')).toBeNull();
+    expect(screen.getByTestId('child')).toBeTruthy();
+    vi.useRealTimers();
+  });
+
+  it('❽ 系统要求「减少动效」⇒ 门一开启动画面**立刻**摘（不演淡出）', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('prefers-reduced-motion: reduce'),
+      media: query,
+    }));
+
+    renderInit();
+    await settleGate();
+    // ⚠️ 与 ❼ 同一个时刻：那边启动画面**还在**淡出 ⇒ ⇒ 这边必须已经摘了。
+    expect(screen.getByTestId('child')).toBeTruthy();
+    expect(screen.queryByText('brainStartup.starting')).toBeNull();
+    expect(document.querySelector('.startup')).toBeNull();
+    vi.useRealTimers();
   });
 
   it('❸ **没有 10 秒硬放行**了 ⇒ ⇒ 推过 11 秒**仍然不放行**', async () => {

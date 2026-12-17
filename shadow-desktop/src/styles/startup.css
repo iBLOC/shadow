@@ -1,0 +1,269 @@
+/* ============================================================
+ * Shadow 桌面端启动画面 —— 表现层（components/StartupScreen.tsx 专用）
+ *
+ * ⚠️ **这里只有「怎么摆、怎么动」** —— 颜色一个都不在这里造：
+ *   · 轨道       —— --border
+ *   · 彗星       —— --primary（主色是反色：暗底上是一道光、亮底上是一道影）
+ *   · 光晕       —— --primary ＋ --ambient-glow（跟用户主题色走的那片光）
+ *   · 起不来那一圈 —— --destructive（状态色）
+ *
+ * ## 三条取舍（与「跨端视觉语言」逐条对齐）
+ *
+ * ❶ **动＝在干活，静＝停了** —— 只有「还在启动」才转圈、才呼吸；
+ *    「起不来 / 没钥匙」那一圈是**静止**的整圈、光晕**不呼吸**
+ *    ⇒ ⇒ 发光是信号，不是装饰（视觉语言硬规则 4）。
+ * ❷ **蚀标不参与入场动画** —— `index.html` 的第一帧画的也是它，
+ *    同一个位置、同一个尺寸 ⇒ ⇒ React 一接手，观者看不到「换了一张」；
+ *    入场只演「后来才出现的东西」（轨道 / 光晕 / 字标 / 状态区）。
+ * ❸ **蚀标永远钉在视口正中** —— 状态区的行数会变（探活原话到了、
+ *    出口按钮冒出来）⇒ ⇒ 蚀标不许跟着挪 ⇒ ⇒ 舞台与状态区**各占各的
+ *    绝对位置**，状态区的高度**先留够**。
+ *
+ * ⚠️ **动效只在 `prefers-reduced-motion: no-preference` 下声明** ⇒ ⇒
+ *    系统要求减少动效时这里**一张都不演**（文字照旧换、秒数照旧走；
+ *    退场那一下由组件直接摘掉，不演淡出）。
+ * ============================================================ */
+
+@layer components {
+  .startup {
+    --startup-orbit-period: 2.6s;
+    --startup-breathe-period: 5.2s;
+  }
+
+  /* ------------------------------------------------------------
+   * 舞台：蚀标 ＋ 轨道 ＋ 光晕 —— 钉在视口正中
+   * ------------------------------------------------------------ */
+  .startup-stage {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* 144px ＝ 蚀标 72px ＋ 两侧各 36px 的轨道余量 */
+    width: 9rem;
+    height: 9rem;
+    transform: translate(-50%, -50%);
+  }
+
+  /* 蚀标压在轨道与光晕之上（它自己不动 —— 见取舍 ❷） */
+  .startup-mark {
+    position: relative;
+  }
+
+  /* —— 光晕（半影）：跟主题色走的那片光 —— */
+  .startup-halo {
+    position: absolute;
+    /* 舞台 144px ＋ 两侧各 104px ⇒ ⇒ 352px 的那一圈 */
+    inset: -6.5rem;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  .startup-halo::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+      closest-side,
+      hsl(var(--primary) / 0.16),
+      hsl(var(--primary) / 0.05) 45%,
+      transparent 72%
+    );
+  }
+
+  /* —— 轨道：一圈细线（::before）＋ 一颗扫过的彗星（::after）——
+   * 彗星＝转圈本体：亮的那头是「头」，往后渐隐的那段是「尾」。 */
+  .startup-orbit {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+  }
+  .startup-orbit::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 1px solid hsl(var(--border));
+    border-radius: 50%;
+  }
+  .startup-orbit::after {
+    content: '';
+    position: absolute;
+    /* 比轨道粗一圈、且骑在轨道正中 */
+    inset: -1px;
+    border-radius: 50%;
+    background: conic-gradient(
+      from 0deg,
+      transparent 0%,
+      transparent 58%,
+      hsl(var(--primary)) 94%,
+      transparent 100%
+    );
+    /* 环形遮罩 —— 只留最外圈那 2px，其余全部挖掉 */
+    -webkit-mask: radial-gradient(
+      farthest-side,
+      transparent calc(100% - 2.5px),
+      #000 calc(100% - 1.5px)
+    );
+    /* ⚠️ 标准属性放最后 —— 压缩器去重时保留的是它（与 .glass 那一刀同族） */
+    mask: radial-gradient(
+      farthest-side,
+      transparent calc(100% - 2.5px),
+      #000 calc(100% - 1.5px)
+    );
+  }
+
+  /* —— 起不来 / 没钥匙：整圈静止、读状态色；光晕不呼吸 —— */
+  .startup[data-phase='failed'] .startup-orbit::before,
+  .startup[data-phase='unauthorized'] .startup-orbit::before {
+    border-color: transparent;
+  }
+  .startup[data-phase='failed'] .startup-orbit::after,
+  .startup[data-phase='unauthorized'] .startup-orbit::after {
+    background: hsl(var(--destructive) / 0.6);
+    animation: none;
+  }
+  .startup[data-phase='failed'] .startup-halo,
+  .startup[data-phase='unauthorized'] .startup-halo {
+    opacity: 0.45;
+  }
+  .startup[data-phase='failed'] .startup-halo::before,
+  .startup[data-phase='unauthorized'] .startup-halo::before {
+    animation: none;
+  }
+
+  /* ------------------------------------------------------------
+   * 字标：蚀标下面一行 —— 品牌名（拉开字距）＋ 副名
+   * ------------------------------------------------------------ */
+  .startup-lockup {
+    position: absolute;
+    /* 轨道下沿在 +72px ⇒ ⇒ 再留 20px */
+    top: calc(50% + 5.75rem);
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .startup-lockup-name {
+    /* 末字母后面多出来的那一个字距会把整行拽偏 ⇒ ⇒ 补回来 */
+    padding-left: 0.42em;
+    font-weight: 600;
+    letter-spacing: 0.42em;
+    text-transform: uppercase;
+  }
+  .startup-lockup-sub {
+    color: hsl(var(--muted-foreground));
+  }
+
+  /* ------------------------------------------------------------
+   * 状态区：状态句 / 已等多久 / 探活原话 / 出口的按钮
+   * ⚠️ 高度**先留够**（含按钮那一行）⇒ ⇒ 行数怎么变，上面的蚀标都不挪
+   * ------------------------------------------------------------ */
+  .startup-panel {
+    position: absolute;
+    top: calc(50% + 8rem);
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 9rem;
+    padding: 0 1.5rem;
+    text-align: center;
+  }
+  /* 出口按钮钉在预留区的底上 ⇒ ⇒ 冒出来时不挤别人 */
+  .startup-actions {
+    margin-top: auto;
+  }
+
+  /* ============================================================
+   * 动效 —— 只在「系统没要求减少动效」时声明
+   * ============================================================ */
+  @media (prefers-reduced-motion: no-preference) {
+    /* —— 入场：只演「后来才出现的东西」，蚀标不动 —— */
+    .startup-halo {
+      animation: startup-fade-in 900ms ease-out both;
+    }
+    .startup-orbit {
+      animation: startup-fade-in 600ms ease-out both;
+    }
+    .startup-orbit::after {
+      animation:
+        startup-fade-in 600ms ease-out both,
+        startup-orbit var(--startup-orbit-period) linear infinite;
+    }
+    .startup-halo::before {
+      animation: startup-breathe var(--startup-breathe-period) ease-in-out infinite;
+    }
+    .startup-rise {
+      animation: startup-rise 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-delay: var(--startup-rise-delay, 0ms);
+    }
+    .startup-lockup {
+      --startup-rise-delay: 140ms;
+    }
+    /* 状态区按行错开 ⇒ ⇒ 像一句话一句话地醒过来 */
+    .startup-panel > :nth-child(1) { --startup-rise-delay: 240ms; }
+    .startup-panel > :nth-child(2) { --startup-rise-delay: 320ms; }
+    .startup-panel > :nth-child(3) { --startup-rise-delay: 400ms; }
+    .startup-panel > :nth-child(4) { --startup-rise-delay: 480ms; }
+    .startup-actions { --startup-rise-delay: 560ms; }
+
+    /* —— 退场：整层淡出，蚀标轻轻放大一点（像光散开）—— */
+    .startup--leaving {
+      animation: startup-leave var(--startup-exit-ms) cubic-bezier(0.4, 0, 1, 1) both;
+    }
+    .startup--leaving .startup-stage {
+      animation: startup-leave-stage var(--startup-exit-ms) cubic-bezier(0.4, 0, 1, 1) both;
+    }
+  }
+}
+
+@keyframes startup-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes startup-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes startup-orbit {
+  to { transform: rotate(1turn); }
+}
+
+@keyframes startup-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes startup-leave {
+  to { opacity: 0; }
+}
+
+/* ⚠️ 舞台的 transform 本来就带着「回到正中」的那一半 ⇒ ⇒ 这里必须一起写 */
+@keyframes startup-leave-stage {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.06);
+  }
+}
